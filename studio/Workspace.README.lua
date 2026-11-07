@@ -6446,7 +6446,7 @@ notice        Kit.Settings.FlashNotice.Words through the same pill and
               it. While no form fits beside the open panel it holds,
               unmarked, until the panel closes; a panel opening over a shown
               notice swaps or hides it. No form fitting a screen with no
-              panel, even at the Label size, shows TightWords at the Chip size
+              panel, even at the Label size, shows TightWords at the Label size
               past the margins with a warning. It waits for the player's settings
               to load. Once the pill has been in view for the toast's
               ToastSeconds in all, it marks the venue's hidden flag through
@@ -7504,11 +7504,14 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                the level's beat flashes (Rave, Event) do as well; each FLASH_ON
                seconds, room and own flashes together spaced by Comfort.flashRate.
                Off under reduce motion and with no music.
-               From a peak drop's lead through the ease after it, every head
-               aims by the moment's shape at floor level, inside the floor's
-               edge (the Beams' MomentRing and MomentAir), so its pools move
-               across the crowd, in the cones' level, whatever the scene gives
-               (StadiumMoments, ECLIPSE's ClubRave.momentAim); a staff cue wins.
+               From a peak drop's lead through the ease after it, MomentPools
+               heads of the innermost ring, evenly round, aim by the moment's
+               shape at floor level, inside the floor's edge (the Beams'
+               MomentRing and MomentAir), in the cones' level, whatever the scene
+               gives (StadiumMoments, ECLIPSE's ClubRave.momentAim), and every
+               other head goes dark and fades back over the ease. Their pools
+               land MomentPoolWidth long at MomentPatchT, so the crowd sees a
+               ring of pools with dark floor between them; a staff cue wins.
                The 12 rig_sensor and 24 perimeter_monitor lenses (StadiumFixtures,
                under the Sensors model beside the rig, each streaming whole)
                take the frame's wash colour at LED_DIM * (1 - the level), with no

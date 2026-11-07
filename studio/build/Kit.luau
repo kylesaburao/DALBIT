@@ -8604,6 +8604,23 @@ do
 				-- share of the way from the floor up to the head's height at which a special moment aims (StadiumMoments, in
 				-- place of the rave's Air): the floor itself, so the shape's pools move across the crowd
 				MomentAir = 0,
+				-- share of a lap of the eight a special moment's lit heads are strung along (in place of the rave's
+				-- MomentChain, which bunches this few on a short stretch): not a whole lap, as heads half a lap apart meet at
+				-- the eight's crossing, and this far round keeps every pair apart at it
+				MomentChain = 0.9,
+				-- the heads a special moment keeps lit, and so the pools it lands (the rest go dark for it): that many of
+				-- the innermost ring's columns, evenly round, so the crowd sees a ring of pools with dark floor between
+				-- them. A whole share of the columns, so the spacing is even all the way round
+				MomentPools = 8,
+				-- studs: the long axis of a special moment's pools on the floor, whatever the throw, so a pool doesn't swell
+				-- as it spins to the head's far side. Under the fan's spacing, the closest of the shapes
+				MomentPoolWidth = 36,
+				-- a special moment's pool's transparency at a full level (in place of PatchT): dimmer than the ordinary
+				-- pool, so its ring reads as light on the floor and the floor still shows through
+				MomentPatchT = 0.6,
+				-- the steps a pool's size and strength blend back in over the moment's ease: the level's own, so each
+				-- strength's transparencies are made once
+				MomentPoolSteps = Kit.Detail.BEAM_FADE_STEPS,
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,

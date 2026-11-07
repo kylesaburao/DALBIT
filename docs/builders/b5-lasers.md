@@ -46,5 +46,5 @@ from the club area. Peers' laser and show knowledge: `docs/builders/b6-club.md`.
 
 ## Branches
 
-All merged: `b14-82`, `b14-notice`, `b14-notice2`, `b5-46-flash`, `-notice`, `-seen`, `-burst`, `-burst2`, `-land`, `-fire`, `-shapes`, `-turns`, `-pair`. Worktrees under the
+All merged: `b14-82`, `b14-notice`, `b14-notice2`, `b14-notice3`, `b5-46-flash`, `-notice`, `-seen`, `-burst`, `-burst2`, `-land`, `-fire`, `-shapes`, `-turns`, `-pair`. Worktrees under the
 session's scratchpad can go.
