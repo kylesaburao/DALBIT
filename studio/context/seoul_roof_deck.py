@@ -699,14 +699,17 @@ def _joints(shell: geom.Shell, bay: Bay, cuts: list[float]) -> list[Joint]:
 Ends = tuple[Optional[Joint], Optional[Joint]]
 
 
-def _cut_run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int]
-             ) -> tuple[list[float], list[Fit], list[Ends]]:
+CutRun = tuple[list[float], list[Fit], list[Ends], int]   # (cuts, each board's fit, each board's ends, splits made)
+
+
+def _cut_run(shell: geom.Shell, bay: Bay, sz: Sizes) -> CutRun:
     x0, x1 = _extent(bay)
     cap = BOARD_L if bay.taper <= 0 else min(BOARD_L, (sz.rib_w - SEAM_W) / 2 / bay.taper)
     n = max(1, math.ceil((x1 - x0) / cap))
     cuts = [x0 + (x1 - x0) * i / n for i in range(n + 1)]
     fits: list[Fit] = []
     ends: list[Ends] = []
+    splits = 0
     for r in range(SPLIT_ROUNDS + 1):
         joints = _joints(shell, bay, cuts)
         ends = [(None if k == 0 else joints[k - 1], None if k == len(cuts) - 2 else joints[k])
@@ -716,10 +719,10 @@ def _cut_run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int]
                  if _over(f, sz) and (cuts[k + 1] - cuts[k]) / 2 >= BOARD_MIN]
         if len(split) == 0 or r == SPLIT_ROUNDS:
             break
-        counts[N_SPLIT] += len(split)
+        splits += len(split)
         for k in reversed(split):
             cuts.insert(k + 1, (cuts[k] + cuts[k + 1]) / 2)
-    return cuts, fits, ends
+    return cuts, fits, ends, splits
 
 
 def _lifted(f: Fit, bay: Bay, ends: Ends, sz: Sizes, lift: float) -> tuple[list[P2], float, Sizes]:
@@ -736,8 +739,18 @@ def _lifted(f: Fit, bay: Bay, ends: Ends, sz: Sizes, lift: float) -> tuple[list[
     return region, f.under + lift, sz._replace(t=t)
 
 
-def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int], lifts: dict[str, float]) -> list[Board]:
-    cuts, fits, ends = _cut_run(shell, bay, sz, counts)
+def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int], lifts: dict[str, float],
+         held: dict[str, CutRun]) -> list[Board]:
+    # Exact: _cut_run reads only the shell (one per _deck), the bay and the sizes, whose repr tells apart every value,
+    # and never the lifts, and nothing below edits its result; so a later lay of an equal bay gets the same run. Its
+    # one effect, the splits it counts, is added again per lay.
+    key = repr((bay, sz))
+    run = held.get(key)
+    if run is None:
+        run = _cut_run(shell, bay, sz)
+        held[key] = run
+    cuts, fits, ends, splits = run
+    counts[N_SPLIT] += splits
     out = []
     number = 0
     for k, f in enumerate(fits):
@@ -772,11 +785,12 @@ def _deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], c
     if curves is not None:
         others += _member_rows(shell, dims, curves)
     lifts: dict[str, float] = {}
-    d = _lay_deck(shell, dims, spines, lifts)
+    held: dict[str, CutRun] = {}
+    d = _lay_deck(shell, dims, spines, lifts, held)
     for _ in range(LIFT_ROUNDS):
         if not _add_lifts(d, others, lifts):
             break
-        d = _lay_deck(shell, dims, spines, lifts)
+        d = _lay_deck(shell, dims, spines, lifts, held)
     return d
 
 
@@ -793,14 +807,16 @@ def _add_lifts(d: Deck, others: list[list[Any]], lifts: dict[str, float]) -> boo
     return len(deepest) > 0
 
 
-def _lay_deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], lifts: dict[str, float]) -> Deck:
+def _lay_deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], lifts: dict[str, float],
+              held: dict[str, CutRun]) -> Deck:
+    """The boards with these lifts; held: the bays' cut runs so far, across this shell's lays (_run)."""
     sz = sizes(dims)
     covers = cover(shell, dims, spines)
     counts = {k: 0 for k in (N_RUNS, N_BOARDS, N_BOXES, N_WEDGES, N_SPLIT, N_MISFIT, N_DROPPED, N_EMPTY)}
     boards: list[Board] = []
     for k, (firsts, _) in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
         for bay in bays(shell, dims, k, firsts, covers[k]):
-            got = _run(shell, bay, sz, counts, lifts)
+            got = _run(shell, bay, sz, counts, lifts, held)
             counts[N_RUNS] += 1 if len(got) > 0 else 0
             boards += got
     parts = [p for b in boards for p in b.parts]
