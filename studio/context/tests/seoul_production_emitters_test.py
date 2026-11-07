@@ -64,8 +64,10 @@ def test_slots():
     free = em.free_slots(36.0, 180.0, [(180.0, 18.0), (0.0, 18.0)])
     check("free_slots: the grid through the phase less each span's slot", free == [36.0, 72.0, 108.0, 144.0, 216.0,
                                                                                   252.0, 288.0, 324.0], "%r" % free)
-    wide = em.free_slots(36.0, 180.0, [(180.0, 21.0), (0.0, 21.0)])
-    check("free_slots: a wider span that reaches no other slot's centre takes no more", wide == free, "%r" % wide)
+    for half in (21.0, 24.0):
+        wide = em.free_slots(36.0, 180.0, [(180.0, half), (0.0, half)])
+        check("free_slots: a wider span (half %g) that reaches no other slot's centre takes no more" % half,
+              wide == free, "%r" % wide)
     edge = em.free_slots(36.0, 180.0, [(180.0, 36.0)])
     check("free_slots: a slot on a span's end is in the span", 144.0 not in edge and 216.0 not in edge, "%r" % edge)
     try:
