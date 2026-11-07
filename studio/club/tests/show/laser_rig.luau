@@ -241,6 +241,8 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 		local clusterSector: { [string]: number } = {}
 		local sectorCluster: { [number]: string } = {}
 		local keys: { [string]: number } = {}
+		-- a set on the deck's slot grid stands on its slots (the free ones, so not evenly round); any other evenly
+		local slot = if set.Slot ~= nil then math.rad(set.Slot) else nil
 		local step = TURN / #list
 		for k, e in list do
 			aims = aims
@@ -263,7 +265,12 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 			if set.LensMin ~= nil then
 				lenses = lenses and e.position.z - centre.z >= set.LensMin
 			end
-			even = even and near(azimuth(e), azimuth(list[1]) + (k - 1) * step)
+			if slot ~= nil then
+				local off = (azimuth(e) - azimuth(list[1])) % slot
+				even = even and math.min(off, slot - off) < EPS
+			else
+				even = even and near(azimuth(e), azimuth(list[1]) + (k - 1) * step)
+			end
 		end
 		local count = 0
 		for _, n in keys do
@@ -285,7 +292,7 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 			`stadium {name}: one cluster per mount (Set), per side of the DJ sets' axis (Half) or per side of the bowl (Zone)`
 		)
 		check(lenses, `stadium {name}: every lens stands at or over LensMin`)
-		check(even, `stadium {name}: evenly round the floor's centre`)
+		check(even, `stadium {name}: evenly round the floor's centre, or on its Slot grid`)
 	end
 end
 

@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Seoul 2100 (brief 51 items 43, 44, 46, 49 and 70): the checks of the stadium's new laser sets and the ring rig's gap
-windows, s3's. They run on the sets as seoul_production_laserrows.layout places them, whether or not Kit has them live.
+"""Seoul 2100 (brief 51 items 43, 44, 46, 49, 70 and 84): the checks of the stadium's new laser sets and the ring
+rig's gap windows, s3's. They run on the sets as seoul_production_laserrows.layout places them, whether or not Kit has
+them live.
 
 checks(ctx, prod) -> list of (passed, message):
 - each new set has Kit's Count of emitters;
 - a deck set (Kit On Deck): Kit marks it Stage and its aim only rises (its window's Low over level), the lens-height
-  rule's named exception (stage_exempt); every unit's footprint on the deck clear of the deck's opening (deckOpeningR)
-  and inside the DJ counters' inner face and the stage parapet's (s2's PARAPET_INNER_R); off every DJ approach line
-  (each Spots.Approach leg), the least gap and how far the units reach into a walking lane (LANE_W) beside a line said;
-  the lowest beam, along the radius at its window's Low, at or over the clearance plane by the floor's inner edge
-  (Floor.InnerR), where the crowd starts;
+  rule's named exception (stage_exempt); its aim's Low is the layout's derived lowest tilt (the clearance rule, at the
+  plan's PRECISION); every unit's footprint on the deck clear of the deck's opening (deckOpeningR), outside the DJs'
+  walk band (Spots.Walk.R1) and inside the stage parapet's inner face (s2's parapetR), both least clearances said
+  (item 84); clear of every DJ set's counter (seoul_stadium_djgear.set_geoms: its radii over the set's span, as an
+  annular sector); off every DJ approach line (each Spots.Approach leg), the least gap and how far the units reach into
+  a walking lane (LANE_W) beside a line said; the lowest beam, along the radius at its window's Low, at or over the
+  clearance plane by the floor's inner edge (Floor.InnerR), where the crowd starts;
 - a rim set (Kit On Rim): every post's footprint clear of every Floor.Exclusions box (the compounds' fences and the
   monitor masts), the least gap said; clear of the stair wells by the monitors' keep (seoul_production_monitors.keep);
   inside the floor's rim band, from the compounds' fences' outermost reach to the floor's outer edge; every lens at or
@@ -34,9 +37,9 @@ EM = SP["_part"]("seoul_production_emitters")
 MON = SP["_part"]("seoul_production_monitors")
 RAMS = SP["_part"]("seoul_production_rams")
 GEOM = SP["_part"]("seoul_stadium_geom")
-PARAPET_INNER_R = SP["_part"]("seoul_stadium_dims")["PARAPET_INNER_R"]  # s2's: metres from the stage's centre
+DJGEAR = SP["_part"]("seoul_stadium_djgear")  # s2's DJ sets' counters (set_geoms)
 LANE_W = SP["_part"]("seoul_stadium_floor")["LANE_W"]  # s2's walking lane, the house's primary route
-Role, _stadium_value = SP["Role"], SP["_stadium_value"]
+_stadium_value = SP["_stadium_value"]
 SET_FIELD = "Set"    # a row's or emitter's set (RigTypes.StadiumRow)
 LEVEL = 0            # an aim's elevation when level
 LISTED = 5           # offenders named per failing check
@@ -61,23 +64,35 @@ def _radius(centre, p):
     return math.hypot(p[0] - centre[0], p[1] - centre[1])
 
 
+def _counter_hits(ctx, c, emitters, unit):
+    """The emitters whose footprint overlaps a DJ set's counter: its radii over its span, as an annular sector."""
+    sectors = [(ctx.studs(g.r0), ctx.studs(g.r1), ctx.yaw(g.a0), g.sweep) for g in DJGEAR["set_geoms"](ctx)]
+    return [e["Id"] for e in emitters for r0, r1, a0, sweep in sectors
+            if EM["sector_overlaps"](c, r0, r1, a0, a0 + sweep, EM["unit_footprint"](e, unit))]
+
+
 def _check_deck(ctx, prod, lay, name, emitters):
-    rig, unit, floor = lay["Rig"], lay["Unit"], prod["Spots"]["Floor"]
+    rig, unit, spots = lay["Rig"], lay["Unit"], prod["Spots"]
+    floor, derived = spots["Floor"], lay["Deck"][name]
     c = floor["Centre"]
     aim = rig["Aims"][rig["Sets"][name]["Aim"]]
     out = [(all(stage_exempt(e, rig) for e in emitters), "%s: a stage set (Kit Stage) aiming only upward (Low %g over "
             "level): the lens-height rule's named exception" % (name, aim["Low"]))]
+    out.append((aim["Low"] == SP["_r"](derived["Low"]), "%s: Kit's Low %g is the clearance rule's lowest tilt %.3f "
+                "(the lens at r %.3f, z %.3f to the clearance plane at the floor's inner edge)"
+                % (name, aim["Low"], derived["Low"], derived["R"], derived["Z"])))
     radii = [_radius(c, p) for e in emitters for p in EM["unit_footprint"](e, unit)]
     opening = _stadium_value(ctx, "deckOpeningR")
-    counters = ctx.studs(min(o["geometry"]["inner_radius_m"] for o in ctx.role(Role.COUNTER)))
-    parapet = ctx.studs(PARAPET_INNER_R)
+    walk, parapet = spots["Walk"]["R1"], SP["_podium"](ctx)[LR["PARAPET_INNER"]]
     out.append((min(radii) >= opening, "%s: every unit clear of the deck's opening (least radius %.3f, opening %.3f)"
                 % (name, min(radii), opening)))
-    out.append((max(radii) <= counters, "%s: every unit inside the DJ counters' inner face (most radius %.3f, face "
-                "%.3f)" % (name, max(radii), counters)))
+    out.append((min(radii) >= walk, "%s: every unit outside the DJs' walk band (least radius %.3f, the band's outer "
+                "edge %.3f: clearance %.3f)" % (name, min(radii), walk, min(radii) - walk)))
     out.append((max(radii) <= parapet, "%s: every unit inside the stage parapet's inner face (most radius %.3f, face "
-                "%.3f)" % (name, max(radii), parapet)))
-    legs = [(a["Points"][i], a["Points"][i + 1]) for a in prod["Spots"]["Approach"] for i in range(len(a["Points"]) - 1)]
+                "%.3f: clearance %.3f)" % (name, max(radii), parapet, parapet - max(radii))))
+    hits = _counter_hits(ctx, c, emitters, unit)
+    out.append((not hits, "%s: every unit clear of the DJ sets' counters%s" % (name, _listed(hits))))
+    legs = [(a["Points"][i], a["Points"][i + 1]) for a in spots["Approach"] for i in range(len(a["Points"]) - 1)]
     least = min(EM["segment_gap"](EM["unit_footprint"](e, unit), p, q) for e in emitters for p, q in legs)
     out.append((least > 0, "%s: every unit off every DJ approach line (least gap %.3f; the units reach %.3f into a "
                 "%g-stud walking lane beside a line)" % (name, least, max(0.0, LANE_W / 2 - least), LANE_W)))
