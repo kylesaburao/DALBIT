@@ -123,7 +123,8 @@ function PanelLights.new(ui: PanelUi.Ui, parent: Instance, club: Club, changed: 
 	local RUNNING = names.Player.Running
 	local lives: { Instance } = {} -- each Configuration, once it is here
 	local livesByName: { [string]: Instance } = {} -- the same, by name
-	local warned: { [string]: boolean } = {} -- the venues warned of, unreadable plan or no Configuration, once each
+	local planWarned: { [string]: boolean } = {} -- the venues whose plan couldn't be read, warned once each
+	local configWarned: { [string]: boolean } = {} -- the venues found with no Configuration, warned once each
 	local function read(): string
 		return LightsRow.lit(player:GetAttribute(RUNNING), AUTO)
 	end
@@ -134,14 +135,14 @@ function PanelLights.new(ui: PanelUi.Ui, parent: Instance, club: Club, changed: 
 	end
 	-- a press's wait: the attribute on the Configuration of the venue the press acts on, nil where it names none
 	local function readOf(attr: string): (() -> string)?
-		local venueId = venueHere(club, player, warned)
+		local venueId = venueHere(club, player, planWarned)
 		local target = LightsRow.target(venueId, club.default, function(id: string): string?
 			return club.venueAt.configFor(Kit.ShowVenues, id, club.default)
 		end)
 		if target == nil then
 			local id = tostring(venueId)
-			if warned[id] == nil then
-				warned[id] = true
+			if configWarned[id] == nil then
+				configWarned[id] = true
 				warn(WARN_PREFIX .. "no show venue " .. id .. "; a LIGHTS press there starts no pending outline")
 			end
 			return nil
