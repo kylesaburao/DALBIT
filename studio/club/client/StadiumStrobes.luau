@@ -125,7 +125,7 @@ end
 function StadiumStrobes.own(s: Strobes, wanted: boolean, gap: number, flashOn: number, dt: number): boolean
 	s.clock += dt
 	local since = s.clock - s.lastFlash
-	return wanted and (since >= gap or (s.on and since < flashOn))
+	return wanted and (if s.on then since < flashOn else since >= gap)
 end
 
 function StadiumStrobes.lit(strobe: boolean?, over: Over?, calm: boolean, own: boolean?): boolean
@@ -133,8 +133,8 @@ function StadiumStrobes.lit(strobe: boolean?, over: Over?, calm: boolean, own: b
 	if cue ~= nil then
 		return cue and not calm
 	end
-	if strobe ~= nil then
-		return strobe
+	if strobe == true then
+		return true
 	end
 	return own == true and over == nil and not calm
 end
