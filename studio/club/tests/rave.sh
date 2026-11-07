@@ -2,7 +2,7 @@
 # Runs the rave tests (rave.luau's header names the set and its parts) with the sources they need: Plan, Kit, ClubRig
 # (the facade over its ClubRig* parts), ClubRig at BASE (the tests strip its hook lines to make the template), RaveRig,
 # ClubRig at PREV (the hook before the bus's headDown, which the headDown tests run beside today's), RaveRig's parts
-# (RaveRigState and the rest), ClubRig at SPLIT (the last one-file ClubRig, which the split test runs beside today's) and
+# (RaveRigState and the rest), ClubRig at SPLIT (the last one-file ClubRig, which rave_bus's split test runs beside today's) and
 # ClubRig's parts (ClubRigNames and the rest). From the repo root, with the parts to run (each a test file in
 # studio/club/tests, without .luau), or none for every part in PARTS, one after another:
 #     sh studio/club/tests/rave.sh [<part> ...]
@@ -22,7 +22,7 @@ set -e
 BASE=946df14e
 PREV=b0f7a11c
 SPLIT=d336b6bf
-PARTS="rave rave_hook rave_bus rave_split rave_room"
+PARTS="rave rave_hook rave_bus rave_room"
 SHARED="RaveSuite RaveRoblox RaveMock"
 LUAU_FLAGS="-O2 --codegen"
 MODE=""
