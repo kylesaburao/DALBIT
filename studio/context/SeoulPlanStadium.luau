@@ -3887,6 +3887,30 @@ return {
 		deckBottom = 7.333,
 		deckOpeningR = 23.333,
 		djStandR = 31.965,
+		stageR = 35,
+		parapetR = 33.533,
+		djSets = {
+			{
+				id = "house.stage.dj_set.001",
+				deg = 270,
+				yaw = 180,
+				halfDeg = 18,
+				x = 1673.035,
+				y = -200,
+				djs = 4,
+			},
+			{
+				id = "house.stage.dj_set.002",
+				deg = 90,
+				yaw = 0,
+				halfDeg = 18,
+				x = 1726.965,
+				y = -200,
+				djs = 4,
+			},
+		},
+		djWalkR0 = 23.965,
+		djWalkR1 = 29.965,
 	},
 	built = {
 		{
