@@ -12,6 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
+import seoul_memo  # noqa: E402 (one build per process for a set of inputs: layout)
 from seoul_below_base import (  # noqa: E402
     AISLE, BOH, CHOICES, CHORD_DEG, COL, DRAIN_FALL, DRAIN_W, ENCLOSED, EST, FINISH_T, FLUSH, GOODS_PLAZA, IMPLEMENTED,
     L12_STAIRS, LANDING, LIFT_DOOR, LOBBY, Layout, M_PER_STUD, PIT_SIDES, PLANT_L2, PRIMARY, SLAB_SPAN, SLAB_T,
@@ -25,6 +26,9 @@ from seoul_below_routes import (  # noqa: E402
 from seoul_below_service import dock, ne_service, show_control  # noqa: E402
 from seoul_below_slots import CROWN, tower_slots  # noqa: E402
 from seoul_below_stair import KEY_HEAD  # noqa: E402
+
+
+LAYOUT_MEMO = "below_layout"   # seoul_memo.process's name for _built's layouts
 
 
 # ---- the goods lift's stops ---------------------------------------------------------------------------------------
@@ -208,7 +212,8 @@ def columns(L):
 # ---- the layout ----------------------------------------------------------------------------------------------------
 def layout(ctx):
     """The whole layout in the local frame, cached on ctx for the Production table it was made with (plate_openings
-    runs before the sections, on the archive's shapes; section() after s3's)."""
+    runs before the sections, on the archive's shapes; section() after s3's). Each ctx holds its own copy of the build
+    (_built)."""
     key = id(ctx.tables.get("Production"))
     cache = getattr(ctx, "_below_layout", None)
     if cache is not None and cache[0] == key:
@@ -217,7 +222,21 @@ def layout(ctx):
         if v not in IMPLEMENTED[k]:
             raise ValueError(f"seoul_below: CHOICES[{k!r}] = {v!r} isn't built (built: {IMPLEMENTED[k]})")
     O = _others(ctx)
-    L = Layout(ctx, O, level_table(ctx, O))
+    H = level_table(ctx, O)
+    # Exact: the steps read ctx only through objects, constants, root and its transforms of those, and every section's
+    # table only through O, and repr tells apart every value in them (floats to the bit, 1 from 1.0, dict order), so
+    # an equal key builds the same layout: the district's own ctx and the first section's, on one archive.
+    built = seoul_memo.process(LAYOUT_MEMO, repr((ctx.objects, ctx.constants, ctx.root, O, H)),
+                               lambda: _built(ctx, O, H))
+    built.ctx = ctx
+    ctx._below_layout = (key, built)
+    return built
+
+
+def _built(ctx, O, H):
+    """A Layout from every step, in order, holding no ctx (layout gives each copy its own; seoul_memo.process copies
+    what it holds, and a ctx brings the archive and the sections' namespaces with it)."""
+    L = Layout(ctx, O, H)
     stage(L)
     galleries(L)
     risers(L)
@@ -235,7 +254,7 @@ def layout(ctx):
     perimeter_footing(L)
     drainage(L)
     columns(L)
-    ctx._below_layout = (key, L)
+    L.ctx = None
     return L
 
 
