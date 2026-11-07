@@ -1,6 +1,6 @@
 --!strict
 -- The stadium rig's drum washes and haze cabinets (brief 46 item 41), and its sensors' and monitors' lenses (item 52), on
--- the show's frame, for VenueRigSession. Thin Roblox glue over VenueLevel, with no state beyond each handle's. Washes and
+-- the show's frame, for RigStadium. Thin Roblox glue over VenueLevel, with no state beyond each handle's. Washes and
 -- cabinets are bound by their fixture model's Name (the plan rows' BindingKey, SeoulRoom.keys) through the session's
 -- RigWatch, as they stream in and out. The lenses are every part named BuildNames.Rig.Lens under the model
 -- StadiumRigNames.SensorsModel beside the rig, through a RigWatch of their own: that model stands outside the Atomic rig,
@@ -35,7 +35,7 @@
 --   StadiumFixtures.counts(f) -> (washes, cabinets): those bound
 -- State: each handle's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumFixtures. Mirror of studio/club/client/StadiumFixtures.luau.
--- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
+-- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_fixtures.luau (its header has the sources).
 local ClubWarn = require("./ClubWarn")
 local FixturePose = require("./FixturePose")
 local RigWatch = require("./RigWatch")

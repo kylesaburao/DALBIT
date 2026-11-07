@@ -1,13 +1,13 @@
 --!strict
 -- A venue's room families on the bus (brief 41 item 20, answer 27; docs/detail-notes/show-control/eclipse-room.md),
--- for the rig session (RaveRigSession, the bus's one writer): the strobes, the wash, the LED walls, glass and leak, and
+-- for the rig session on either venue, ECLIPSE or the stadium (RigSession, RoomBus.write's one caller): the strobes, the wash, the LED walls, glass and leak, and
 -- the VIP inlay, each from the venue session's frame through its own writer (RoomStrobe, RoomWash, RoomLed, RoomVip),
 -- one call a frame for all four. Pure Luau, no Roblox API and no Kit: the caller passes the venue's Show values, its
 -- fixtures and its bus; every value is the handle's, none at module level, so two venues run side by side.
 --   RoomBus.new(deps, bus) -> Handle
 --     the four writers over bus (RaveBuses.of the venue's id): deps.show the venue's Show values (its Families'
 --     Strobes, Wash, LedWalls, Glass, Leak and Vip switches and its Arch's floor, read once here), deps.fixtures the venue's LED groups and inlay (its Room
---     builder's fixtures, EclipseRoom.fixtures for ECLIPSE; nil with no Room builder or no show session: RoomLed then
+--     builder's fixtures, EclipseRoom.fixtures for ECLIPSE, SeoulRoom.fixtures for the stadium; nil with no Room builder or no show session: RoomLed then
 --     has no groups and RoomVip no inlay, each warning once for a switch that is on), deps.warn the writers' output
 --   RoomBus.calm(level, lease) -> boolean
 --     whether the four stay ClubRig's own: at the Normal level (reduce motion included, RaveLevel) or under the staff's

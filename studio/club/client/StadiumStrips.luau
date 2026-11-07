@@ -1,5 +1,5 @@
 --!strict
--- A venue's LED strips and bars with no ClubRig script (brief 46 item 36): VenueRigSession's parts for ClubRigLed.show,
+-- A venue's LED strips and bars with no ClubRig script (brief 46 item 36): RigStadium's parts for ClubRigLed.show,
 -- ECLIPSE's one LED path. Thin Roblox glue, with no state beyond each handle's. It holds one ClubRigFixtures.Wall per
 -- LED fixture, its panels the parts present now, as they stream in and out:
 --   - every instance tagged VenueNames.Tag.Fixture whose VenueNames.Attr.Venue is the venue's, wherever it stands: a run
@@ -40,9 +40,9 @@
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
 --     back too, so one that returns is bound at its built values
 --   StadiumStrips.counts(s) -> (parts, runs): the parts bound and the tagged runs held
---   StadiumStrips.Names: the part attributes' names, mirroring SeoulNames.Attr (server-only; stadium_render checks them)
+--   StadiumStrips.Names: the part attributes' names, mirroring SeoulNames.Attr (server-only; stadium_render_leds checks them)
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumStrips. Mirror of studio/club/client/StadiumStrips.luau.
--- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
+-- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_leds.luau (its header has the sources).
 local CollectionService = game:GetService("CollectionService")
 
 local ClubRigLed = require("./ClubRigLed")
