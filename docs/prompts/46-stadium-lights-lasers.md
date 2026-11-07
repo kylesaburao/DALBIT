@@ -406,3 +406,17 @@ Settled by the director so nothing is left open:
     rebuild and a movement-data update. Owner: b8.
     Strips stay centred on their bands on all five rings, and the secondary ring's strip breaks around its 10 PA carriers (the user, 2026-11-06:
     "Break the strip at carriers"; against-rec, the rec was lowering every strip to a quarter of the band's depth).
+68. **The stadium DJ's laptop sits on the counter** (the user, 2026-11-06: "why is the laptop floating above air"; answer, the rec: "Move it onto the counter").
+    On all 10 counters the laptop and its stand sit fully on the counter top, with nothing past its edge, and the DJ's reach is adjusted to match. The check
+    proves every laptop part's plan position is on the counter, not just the legs. Needs a Stadium rebuild, batched with the next one. Owner: b3.
+69. **What "less intense" meant for the floor pool** (the user, 2026-11-06: "less intense was mainly because too many firing at the same time was overwhelming").
+    This clarifies the "less intense" request: the overwhelm was mainly how many heads fired together, which item 63's 2/3 cap addresses. Each pool need not stay faint, and may be
+    raised so it reads as the diffuse gradient the user asked for. Owner: b9.
+70. **The stadium crowd spreads across the floor** (the user, 2026-11-06, asked how the full crowd of 120 should sit, today one band 46 to 56 studs from the centre on a floor reaching 221: "Spread across the floor";
+    against-rec, the rec was keeping the front-of-stage crush). Dancers fill out much more of the floor, walkers get through, and the crush at the stage's front goes. This overrides the density rule for the stadium's floor. Owner: b3.
+71. **Less clutter from the stadium lasers at full firing** (the user, 2026-11-06, with a screenshot: "The lasers at full firing count looks like a mess"; three answers the rec, one the user's own).
+    - How many: "About a third, taking turns": at the highest energy about 24 of the 72 lasers fire at a time, swapping by group on the beat. Every laser together only in whole-rig bursts on peak drops.
+    - How they move: "Mirror across the stadium": each group moves in step with its mirror image on the far side, so crossings form clean X and V shapes.
+    - The fan: "3 beams, normal scenes": 3 beams per laser, going to 5 only for tower shapes (item 64) and peak bursts.
+    - The line: "Very slightly thinner" (the user's own; the rec was thinner and less bright): a very small width reduction, brightness unchanged.
+    ECLIPSE doesn't change. Items 62 and 64 keep their own firing inside these limits. Owner: b9, with b5 for items 62 and 64.
