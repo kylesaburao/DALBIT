@@ -42,6 +42,9 @@ export type Ring = { center: Vec3, radiusX: number, radiusZ: number }
 
 local TAU = 2 * math.pi
 
+-- the per-sample route, read once here instead of through PathRate's table on each sample
+local pathWorstShare = PathRate.worstShare
+
 local RingPath = {}
 
 function RingPath.of(zone: Zone): Ring
@@ -72,7 +75,7 @@ function RingPath.worstShare(
 	-- RingPath.point's target (Patterns.orbit at height 0), with its operand order
 	local px, py, pz = center.x + rx * rho * c, center.y + 0, center.z + rz * rho * s
 	local vx, vz = rx * (rhoRate * c - rho * w * s), rz * (rhoRate * s + rho * w * c)
-	return PathRate.worstShare(fixture, limits, worst, px, py, pz, vx, 0, vz)
+	return pathWorstShare(fixture, limits, worst, px, py, pz, vx, 0, vz)
 end
 
 function RingPath.rateScale(worst: number, budget: number, motionScale: number): (number, boolean)

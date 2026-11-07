@@ -110,6 +110,9 @@ local EXTRA = ShowNames.Extra
 
 local Tide = {}
 
+-- the rate check's per-sample route, read once here instead of through PathRate's table on each sample
+local worstShare = PathRate.worstShare
+
 -- spatial wave cycles across the slots: one broad wave
 Tide.CYCLES = 1
 -- the swell's floor, a share of the full amplitude
@@ -119,7 +122,8 @@ Tide.SWELL_PERIODS = 2
 -- the share of the reversal interval the rate takes to turn either side of each mark
 Tide.REVERSAL_SHARE = 1 / 8
 -- the rate check's points along a wave segment and its amplitude levels
-Tide.SAMPLES = 64
+local SAMPLES = 64
+Tide.SAMPLES = SAMPLES
 Tide.LEVELS = 64
 
 -- the shape's extras; the reversal windows either side of each mark never overlap, so the share is at most HALF
@@ -201,13 +205,15 @@ local function shareAt(prepared: TideFixture, speed: number, f: number, floor: n
 	local v = speed * b
 	local alongX = prepared.alongX
 	local vx, vz = if alongX then 0 else v, if alongX then v else 0
+	local fixture = prepared.fixture
 	local place = prepared.place
+	local placeX, placeY, placeZ = place.x, place.y, place.z
 	local worst = floor
-	for i = 0, Tide.SAMPLES do
-		local across = b * (2 * i / Tide.SAMPLES - 1)
-		local px = if alongX then place.x else place.x + across
-		local pz = if alongX then place.z + across else place.z
-		worst = PathRate.worstShare(prepared.fixture, limits, worst, px, place.y, pz, vx, 0, vz)
+	for i = 0, SAMPLES do
+		local across = b * (2 * i / SAMPLES - 1)
+		local px = if alongX then placeX else placeX + across
+		local pz = if alongX then placeZ + across else placeZ
+		worst = worstShare(fixture, limits, worst, px, placeY, pz, vx, 0, vz)
 	end
 	return worst
 end
