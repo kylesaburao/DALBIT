@@ -209,7 +209,8 @@ first name in the street lobby's path, `Kit.Lifts`) or `Workspace.DalbitContext.
 built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
 that plan's chunk: `DistrictPlan.GROUND.D.chunk` or `SkyGardenPlan.CHUNK`. Neither root
 has a version attribute, so `apply` takes no `stamp` and writes nothing outside the
-section. The expected list is `git log <last-live-sha>..main -- studio/build studio/context`;
+section. The kit root must have the live root's name: a differently named district folder
+lists as one changed unit, the whole root. The expected list is `git log <last-live-sha>..main -- studio/build studio/context`;
 `Traffic` holds a clone of `DistrictPlan`, so any plan change also lists
 `Traffic > DistrictPlan`. A root-level refusal goes to `Build5o.swap`, as the Seoul route's
 goes to `SeoulBuild.swap`.
