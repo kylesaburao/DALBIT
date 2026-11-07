@@ -4538,6 +4538,29 @@ local function distTo(r, p)
 end
 Joint.distTo = distTo
 
+-- How far a and b's shadows on the unit axis n overlap (d = a.pos - b.pos).
+local function overlapAlong(a, b, d, n)
+	return halfAlong(a, n) + halfAlong(b, n) - math.abs(vdot(d, n))
+end
+-- How deep two blocks' solids run into each other: the least overlap of their shadows over the separating axes (each
+-- box's three axes and the nine crosses of one's axes with the other's; a cross of two parallel axes is none). Below
+-- 0 they stand that far clear; 0 they touch. For two boxes one of these fifteen axes gives the true depth.
+local function interpenetration(a, b)
+	local d = vsub(a.pos, b.pos)
+	local least = math.huge
+	for i = 1, 3 do
+		least = math.min(least, overlapAlong(a, b, d, a.axes[i]), overlapAlong(a, b, d, b.axes[i]))
+		for j = 1, 3 do
+			local n = vcross(a.axes[i], b.axes[j])
+			local l = vlen(n)
+			if l > 0 then
+				least = math.min(least, overlapAlong(a, b, d, vmul(n, 1 / l)))
+			end
+		end
+	end
+	return least
+end
+
 -- How the gate reads a record as linear members: a list of views
 --   { rec, kind = "run" | "stack", axis (unit), hl (half length), thin, other (the section's axes),
 --     sec = { larger side, smaller side } }
@@ -4796,8 +4819,9 @@ end
 --   "end"     parallel (within the planner's straight-on snap) and end to end: gap = the open length
 --             between the ends; plane / height = the offset between their centre lines at the end,
 --             across the member's thin side / its other side
---   "lap"     parallel, one running back past the other's end, their sections overlapping: gap = the
---             overlap
+--   "lap"     parallel, one running back past the other's end, their solids overlapping by more than
+--             JOINT_TOL (the least overlap of the two boxes over their separating axes): gap = the overlap
+--             along the member
 --   "corner"  meeting at an angle, both ends at the crossing of their centre lines (a free end running
 --             on past the other's outer face is a stub, flagged by the poke): gap = the larger
 --             of how far either end stops short of the inner corner's line across it and how far
@@ -4942,9 +4966,11 @@ function Joint.audit(records, opts)
 					return
 				end
 				report("end", M, N, E, math.max(gap, 0), plane, height)
-			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tol then
+			elseif gap + 2 * halfAlong(N.rec, u) + 2 * M.hl > tol and interpenetration(M.rec, N.rec) > tol then
 				-- N runs back over M (one lying past M's other end meets that end instead: a member shorter
-				-- than JOINT_REACH has its neighbours beyond both ends in reach)
+				-- than JOINT_REACH has its neighbours beyond both ends in reach), their solids overlapping. Their
+				-- whole boxes read against each other's sides above can overlap while the solids stand clear: a
+				-- slight turn between them widens each box across the other by its length times the turn.
 				report("lap", M, N, E, -gap, plane, height)
 			end
 			return
