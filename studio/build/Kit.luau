@@ -8638,7 +8638,9 @@ do
 	-- the stadium's clearance (item 69, the user: "11 studs over a standing player's head"): two standing heights over
 	-- a head, the house's own overhead clearance (render_plan.py's CLUB_RIG_MIN_Z, 2 x AVATAR_H)
 	local STADIUM_OVER_FLOOR = Plan.AVATAR_H + Plan.CLUB_RIG_MIN_Z
-	local STADIUM_CENTRE_COUNT = 8 -- item 43: "about 8 lasers in a ring on the DJ platform's top"
+	local STADIUM_CENTRE_COUNT = 8 -- item 84: 8 lasers on the DJ platform, on the slots the two DJ sets leave free
+	-- item 84: the deck's slot grid, degrees between slot centres, the grid through the main DJ set's bearing
+	local STADIUM_CENTRE_SLOT = 36
 	local STADIUM_EDGE_COUNT = 12 -- item 44: "about 12 lasers round the floor's rim"
 	-- today's stadium lasers' scan (brief 46 item 39), read by hanmadang.Beams (VenueBeams.laserScan) and the Rig's
 	-- windows for today's classes. PanOut and PanIn: degrees either side of the bowl's centre, for the classes built
@@ -8655,10 +8657,9 @@ do
 				Live = true,
 				Stage = false,
 			}),
-			-- the DJ platform's ring on the deck: a neighbour group per walk side, either side of the DJ sets'
-			-- axis. RadiusShare:
-			-- the ring's radius as a share of the way from the deck's opening (deckOpeningR) out to the DJs' stand
-			-- (djStandR), so the lenses stand clear of both
+			-- the DJ platform's lasers (item 84): one on each Slot of the grid the DJ sets' spans leave free, in the
+			-- two walk sectors between the sets, the generator placing them (seoul_production_laserrows' Centre
+			-- rule); a neighbour group per walk side, either side of the DJ sets' axis
 			[RIG.Set.Centre] = table.freeze({
 				Count = STADIUM_CENTRE_COUNT,
 				Aim = RIG.Aim.Deck,
@@ -8667,7 +8668,7 @@ do
 				Live = false,
 				Stage = true,
 				On = RIG.On.Deck,
-				RadiusShare = 0.5,
+				Slot = STADIUM_CENTRE_SLOT,
 			}),
 			-- the floor rim's posts (item 49), evenly round, each on its own post: a neighbour group is the posts on
 			-- one side of the bowl (its ring sector, between the radial trusses). MastShare: the posts' offset from the monitor masts' grid as a share of the masts' step (the
@@ -8693,11 +8694,14 @@ do
 			[RIG.Aim.Down] = table.freeze({ Pan = STADIUM_SCAN.PanOut, High = STADIUM_SCAN.DownHigh }),
 			[RIG.Aim.Wall] = table.freeze({ Pan = STADIUM_SCAN.PanIn, High = STADIUM_SCAN.InHigh }),
 			[RIG.Aim.Speaker] = table.freeze({ Pan = STADIUM_SCAN.PanIn, High = STADIUM_SCAN.InHigh }),
-			-- a deck lens aims outward and up only. Pan: one ring spacing either side, so neighbours' fans overlap and a
-			-- spoke reaches every bearing. Low: a beam from a lens on the deck at this rises past the stadium clearance
-			-- before the crowd's inner edge (the generator's clearance check holds it); High: steep, for the star and
-			-- the roof's sunburst and vortex through the ring rig's gaps
-			[RIG.Aim.Deck] = table.freeze({ Pan = 360 / STADIUM_CENTRE_COUNT, Low = 35, High = 80 }),
+			-- a deck lens aims outward and up only. Pan: one slot either side (item 84), so neighbours' fans overlap.
+			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value at the plan's
+			-- precision (seoul_production_laserrows' Centre rule; its rig check holds Kit to it): the radial line from
+			-- a lens (midway between the DJs' walk and the parapet, its underside at the parapet's top) to the
+			-- clearance plane (Clearance.OverFloor) at the floor's inner edge, the podium's; an outward beam never
+			-- crosses the DJs' walk, inside the lenses. High: steep, for the star and the roof's sunburst and vortex
+			-- through the ring rig's gaps
+			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_SLOT, Low = 46.428, High = 80 }),
 			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
 			-- the bowl's centre reaches the floor's rim on both sides. Low: level, never down from the clearance height;
 			-- High: just short of upright, so a wall's beams keep a pan
