@@ -9,8 +9,8 @@ API
         table the Production table's data (Compounds, Rig, Fixtures, Sensors, Monitors, Spots, Detail, Finish, Names);
         fascia s2's inner fascia as seoul_production.fascia(ctx) gives it; runs the LED strip runs [{Id, Ring, Pieces,
         BindingKey}]. On one writer (ctx.rows()) it runs the compounds (seoul_production_compounds), the rig's
-        structure (seoul_production_rig), the fixtures (seoul_production_fixtures), handing them the surfaces of the
-        mounts written before them and every Fixtures row but the strips' (STRIP_FAMILY), then the rings' Tower white
+        structure (seoul_production_rig) with the PA carriers' rams (seoul_production_rams), the fixtures
+        (seoul_production_fixtures), handing them the surfaces of the mounts written before them and every Fixtures row but the strips' (STRIP_FAMILY), then the rings' Tower white
         underside lines (seoul_production_rig.underside_rows), broken round every part the fixtures wrote, every part
         under the rig's Frame locked (FLAG_STRUCTURAL, its lit lines too), then the LED strips
         (seoul_production_strips) last, under the fixtures' Rig.
@@ -31,6 +31,7 @@ import seoul_rows as sr  # noqa: E402
 import seoul_production_compounds as compounds  # noqa: E402
 import seoul_production_fixtures as fixtures  # noqa: E402
 import seoul_production_rig as rig  # noqa: E402
+import seoul_production_rams as rams  # noqa: E402
 import seoul_production_strips as strips  # noqa: E402
 
 COMPOUND_NAME = compounds.COMPOUND_NAME
@@ -78,6 +79,7 @@ def build(ctx, table, fascia, runs):
     rs = ctx.rows()
     compounds.rows(rs, table)
     structure = rig.rows(rs, table)
+    rams.rows(rs, table, structure)
     strip = table["Names"]["Family"][STRIP_FAMILY]
     hung = dict(table, Fixtures=[f for f in table["Fixtures"] if f["Family"] != strip])
     mounts = mount_surfaces(hung, rs.decoded(), fascia)

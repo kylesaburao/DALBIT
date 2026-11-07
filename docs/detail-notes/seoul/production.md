@@ -54,6 +54,15 @@ them), Hangers (9 ring hangers: a ring per spine), Rings (3: { Id, Role, Centre,
 The Rig table is built by `seoul_production_rigtable.py` (the archive read through ctx, the portal's decisions below
 and the spines); seoul_production.py's `_rig`, `rig_envelopes` and `spine_lines` call it.
 
+The PA rams (`seoul_production_rams.py`, brief 46 item 81) have no row in the Rig table: each is derived from its Pa row's
+Carrier and its ring, and written as four parts in Frame's `PaSteel` chunk under Meta with the carrier's id and a
+ComponentType per part (`seoul_production_rig.py`'s `RAM_*`): a fixed bracket flat on the bar's side at its still end, a
+sleeve (matte black, the `technical` finish) pivoted there, a rod (stainless, `steel_light`) sliding in it, and a ring
+bracket on the band's outer face above the LED strip, on the side of the bar away from any joint collar too near. Part
+attributes `PaRamSpan` (sleeve, rod: the pins' rest distance) and `PaRamRing` (sleeve, rod, ring bracket: the ring's id)
+are what StadiumRings reads. Lengths come from the ring's travel, `Kit.ShowVenues.hanmadang.Ripple.Travel`, so the rod
+stays `ROD_OVERLAP` inside the sleeve at the greatest reach and `ROD_STOP` off the fixed pin at the least.
+
 The portal against the towers (seoul_production_rigtable.py, by archive id):
 - `DROPPED_BEAMS`: NEEDLE's and GUST's collecting beams (`rigging.portal_collecting_beam.001` and `.003`) are not
   built (answer 137: the spines end at the towers' shoes, so they hold nothing). The six columns stay; the one-for-one

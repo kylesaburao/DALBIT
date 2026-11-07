@@ -25,8 +25,9 @@
 --     the confetti's emit boxes: blasts.Confetti.Wedges wedges (StadiumHazePlan.ring) of BandWidth centred on each ring's
 --     radius, config.Depth thick with their underside BelowRing under the ring's height; life Land, and rate Density
 --     times the wedge's floor area
---   StadiumBlastsPlan.puffCount(burst, peakBurst, peak, share) -> number
---     the puffs one point blows: burst, peakBurst times it on a peak, at share of that, rounded, at least 1
+--   StadiumBlastsPlan.puffCount(burst, peakBurst, peak, share, puffShare) -> number
+--     the puffs one point blows: burst, peakBurst times it on a peak, at share (reduce motion's) and puffShare
+--     (blasts.Fog.PuffShare) of that, rounded, at least 1
 -- Types: PlanInput, Values, Nozzle, Ring, Fall. Test: studio/club/tests/show/stadium_blasts.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumBlastsPlan. Mirror of studio/club/client/StadiumBlastsPlan.luau.
 local ClubBlastsConfig = require("./ClubBlastsConfig")
@@ -52,7 +53,7 @@ export type Values = {
 		Fade: number,
 		Density: number,
 	},
-	Fog: { Size: number, Rate: number },
+	Fog: { Size: number, Rate: number, PuffShare: number },
 }
 export type Nozzle = { id: string, at: Vec3 }
 export type Ring = { radius: number, z: number }
@@ -188,8 +189,14 @@ function StadiumBlastsPlan.falls(plan: PlanInput, config: ClubBlastsConfig.Confe
 	return out
 end
 
-function StadiumBlastsPlan.puffCount(burst: number, peakBurst: number, peak: boolean, share: number): number
-	local count = burst * (if peak then peakBurst else 1) * share
+function StadiumBlastsPlan.puffCount(
+	burst: number,
+	peakBurst: number,
+	peak: boolean,
+	share: number,
+	puffShare: number
+): number
+	local count = burst * (if peak then peakBurst else 1) * share * puffShare
 	return math.max(MIN_PUFFS, math.round(count))
 end
 

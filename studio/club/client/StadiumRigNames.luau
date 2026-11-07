@@ -28,10 +28,13 @@
 --                                     under the same root (SeoulNames.Models.Stadium)
 --   StadiumRigNames.DjFrontLight     -- each platform Counter's DJ front light in that section: its Kit.Light key, which
 --                                     Kit.light names it by
---   StadiumRigNames.PartAttr         -- the steel parts' attributes the rings' ride reads, mirroring SeoulNames.Attr (server-only)
+--   StadiumRigNames.PartAttr         -- the steel parts' attributes the rings' ride reads: SourceObjectId and ComponentType
+--                                     mirroring SeoulNames.Attr (server-only); PaRamSpan and PaRamRing a PA ram part's
+--                                     (seoul_production_rig.py's RAM_ATTR_SPAN and RAM_ATTR_RING)
 --   StadiumRigNames.Component        -- a Frame part's ComponentType values the ride picks: the 15 ring hangers (PrimaryHanger,
 --                                     RingHanger), the cross members and the PA carriers (the member ids' roles in
---                                     seoul_production_rigtable.py's rows)
+--                                     seoul_production_rigtable.py's rows), and the PA rams' parts
+--                                     (seoul_production_rig.py's RAM_*)
 -- Test: studio/club/tests/stadium_render_heads.luau (checks the Python mirror against this table);
 -- studio/club/tests/stadium_render_rings.luau (checks PartAttr and Component against the built rows).
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumRigNames. Mirror of studio/club/client/StadiumRigNames.luau.
@@ -50,8 +53,17 @@ export type StadiumRigNames = {
 	SensorsModel: string,
 	StadiumSection: string,
 	DjFrontLight: string,
-	PartAttr: { SourceObjectId: string, ComponentType: string },
-	Component: { PrimaryHanger: string, RingHanger: string, Cross: string, PaCarrier: string },
+	PartAttr: { SourceObjectId: string, ComponentType: string, PaRamSpan: string, PaRamRing: string },
+	Component: {
+		PrimaryHanger: string,
+		RingHanger: string,
+		Cross: string,
+		PaCarrier: string,
+		PaRamFixedBracket: string,
+		PaRamSleeve: string,
+		PaRamRod: string,
+		PaRamRingBracket: string,
+	},
 }
 
 local NAMES: StadiumRigNames = {
@@ -73,12 +85,21 @@ local NAMES: StadiumRigNames = {
 	SensorsModel = "Sensors",
 	StadiumSection = "Stadium",
 	DjFrontLight = "DjFront",
-	PartAttr = table.freeze({ SourceObjectId = "SourceObjectId", ComponentType = "ComponentType" }),
+	PartAttr = table.freeze({
+		SourceObjectId = "SourceObjectId",
+		ComponentType = "ComponentType",
+		PaRamSpan = "PaRamSpan",
+		PaRamRing = "PaRamRing",
+	}),
 	Component = table.freeze({
 		PrimaryHanger = "primary_hanger",
 		RingHanger = "ring_hanger",
 		Cross = "cross_member",
 		PaCarrier = "central_pa_carrier",
+		PaRamFixedBracket = "pa_ram_fixed_bracket",
+		PaRamSleeve = "pa_ram_sleeve",
+		PaRamRod = "pa_ram_rod",
+		PaRamRingBracket = "pa_ram_ring_bracket",
 	}),
 }
 
