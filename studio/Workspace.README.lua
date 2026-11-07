@@ -7503,6 +7503,37 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                A Play check forces a scene with the rig
                model's attribute named Show.ForceScene, set on that client
                (RigStadium); cleared, the plan plays.
+Rings          The five top rings ripple on each client (StadiumRings over
+               RingRipple's maths; Kit.ShowVenues.hanmadang.Ripple; brief 46 item
+               77): each stays flat and level and falls from its built height,
+               the top of its travel, by Travel / 2 * (1 - cos(2 pi (phase - i *
+               LagCycles))) * envelope, i counting rings inner to outer by radius.
+               Phase and envelope are pure functions of the song position, so
+               every player sees one wave, on a seek and a late join too: per
+               track, once, in memory, its downbeats walked (ClubBeat) adding each
+               bar's rate, from the saved energy at its downbeat (EnergyCalm to
+               EnergyHigh: CalmBarsPerCycle to HighBarsPerCycle). The rings ease
+               down over a song's first EaseBars and up over its last. A shown
+               drop moves at most SlewMax a second, which only a seek or a skip
+               meets. Reduce motion holds every ring at the top. What rides: ring
+               steel, underside lines, LED strips and bars, heads, ring lasers,
+               the cones' carriers, all in StadiumRig's one BulkMoveTo, under
+               every cue (STROBE BURST too). Each part is picked by its plan
+               row's Mount or its Frame SourceObjectId, never by group: the 60 PA
+               speakers are in the ring group, mounted on their hangers. The 15
+               hangers stretch with their tops fixed, saddles still. Each of the
+               36 cross members runs between its two rings' current heights. Each
+               of the 10 PA carriers slants from its inner end on the secondary
+               ring to its outer end on the still PA hanger. PA hangers and
+               modules, sensors and roof steel stay. A head tilts, past its slew,
+               so its beam crosses the floor where it did. A ring laser's pitch
+               takes atan(tan(pitch) + drop / D), D its plan run to LaserWall, so
+               it crosses the wall where it did and never under its top; its built
+               origin stays the aim's, a rebind included. BeamLimit lowers each
+               band by its ring's drop. Nothing replicates: the server's parts stay
+               at the built height. A part leaving goes back as built, so a part
+               returning is at its built frame, and rejoins its ring next frame;
+               no music and release restore every frame and size.
 Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
