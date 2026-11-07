@@ -19,9 +19,13 @@
 --     nil for nothing, one record reused every frame:
 --       BLACKOUT DROP  dark true and lit false: heads, cones, lasers and strips dark until the rules hand back;
 --       STROBE BURST   hold true: the heads, cones, lasers, washes and cabinets stay as they stand, so nothing else flashes
---                      (the cap counts the whole room); lit: the strips and bars full for flashOn of each flashGap counted from the cue's At, so every client
---                      flashes together and the cap holds whatever the frame rate; under reduce motion lit stays true,
---                      steady, with no flash;
+--                      (the cap counts the whole room); lit: the strips and bars flash once in each flashGap period counted from
+--                      the cue's At, so every client flashes together: a period's first frame lights, and stays lit while within
+--                      the period's first flashOn. A first frame right after a lit one stays dark, so its flash shows as an edge
+--                      (lit is written as it stands, with no gate of the writers' own), and the next frame lights, in that period
+--                      or the next. So one flash a period at most, and every period gets one while the frames leave a dark
+--                      frame between flashes; frames longer than half a flashGap flash every other frame. Under reduce motion
+--                      lit stays true, steady, with no flash;
 --       LASER SWEEP    lasers: one LaserFrame per projector, every ray lit, moved by RaveLasers.lasers with s.unison at the
 --                      Rave level (ECLIPSE's one swing, tilt and period, each ray in its place; RaveLasers.beam's first
 --                      unit, so every laser takes the same frame), on the track's beats at its tempo. Under reduce motion
@@ -61,6 +65,8 @@ export type Values = {
 export type Over = { dark: boolean, hold: boolean, lit: boolean?, lasers: { RoomTypes.LaserFrame }? }
 -- the rays of every projector with one ray count, and the rave state that moves them
 type Bank = { n: number, rays: { RoomTypes.LaserRay }, state: RaveFrame.State }
+-- STROBE BURST's flashes: the cue's At they count from, the last period that started one, and whether last frame was lit
+type Burst = { at: number?, period: number?, lit: boolean }
 export type State = {
 	values: Values,
 	published: ClubLightsRules.Published,
@@ -74,6 +80,7 @@ export type State = {
 	banks: { Bank },
 	frames: { RoomTypes.LaserFrame },
 	over: Over,
+	burst: Burst,
 }
 
 local StadiumLightsRules = {}
@@ -120,6 +127,7 @@ function StadiumLightsRules.new(values: Values): State
 		banks = banks,
 		frames = frames,
 		over = { dark = false, hold = false, lit = nil, lasers = nil },
+		burst = { at = nil, period = nil, lit = false },
 	}
 end
 
@@ -185,6 +193,26 @@ local function sweepFrames(s: State, pos: number, bpm: number?): { RoomTypes.Las
 	return s.frames
 end
 
+-- whether STROBE BURST's strips and bars are lit this frame, for the cue pressed at at
+local function burstLit(s: State, at: number, now: number): boolean
+	local v, b = s.values, s.burst
+	if at ~= b.at then
+		b.at, b.period, b.lit = at, nil, false
+	end
+	local since = now - at
+	local period = math.floor(since / v.flashGap)
+	local started = b.period
+	if started == nil or period > started then
+		b.lit = not b.lit
+		if b.lit then
+			b.period = period
+		end
+	else
+		b.lit = b.lit and period == started and since % v.flashGap < v.flashOn
+	end
+	return b.lit
+end
+
 function StadiumLightsRules.step(
 	s: State,
 	key: string?,
@@ -202,9 +230,13 @@ function StadiumLightsRules.step(
 		return over, kind
 	elseif cue == CUE.Strobe then
 		local at = s.published.at
-		local v = s.values
 		over.hold = true
-		over.lit = calm or (at ~= nil and (now - at) % v.flashGap < v.flashOn)
+		if calm then
+			s.burst.at = nil
+			over.lit = true
+		else
+			over.lit = at ~= nil and burstLit(s, at, now)
+		end
 		return over, kind
 	elseif kind == K.Sweep and not calm then
 		over.lasers = sweepFrames(s, pos, if track ~= nil then track.bpm else nil)
