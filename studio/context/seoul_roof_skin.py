@@ -14,11 +14,6 @@ What it owns
   is at most PIECE_MAX_OF_PITCH rib pitches long and is halved (down to SAG_MIN_PIECE) while S's sagitta along it
   passes SAG_MAX. A strip with a stretch where an edge is never inside its lobe (a sliver along the boundary) is laid
   as its two halves, at most SPLIT_DEPTH times.
-- The clash pass: each lobe is laid again (at most SPLIT_PASSES times) with one more halving (down to SAG_MIN_PIECE)
-  of each plate that seoul_roof_skin_checks.clashes finds the joints gate reading as meeting a neighbour it doesn't
-  join (the gate reads a bar's whole box, so lapping plates that turn apart along their length read as meeting; a
-  halved wide plate reads as a tile), that sinks into another part past seoul_stadium_checks.PENETRATION_TOL, or that
-  strays off S past seoul_roof_skin_checks.ON_S_TOL.
 - The plates: a strip's plates are a chain of chords: each plate's centre line runs between joint points over the
   strip's centre line, its mid-plane's level over S along S's normal there, raised by the larger of the two plates'
   rise (S's mean over a plate's footprint, its ends, centre and edge midpoints, over the chord at its middle; a free
@@ -118,7 +113,6 @@ CLIP_INSET = 1e-4         # a strip's edge is clipped this far inside it, so an 
 JOINT_ASPECT = sc.kit_detail("JOINT_ASPECT")   # the joints gate reads a block this many times as long as wide as a bar
 END_PIECE_OF_WIDTH = 2 / JOINT_ASPECT   # an end piece is at least this share of the strip's width long (twice what
                                         # keeps it from reading as a bar across the strip), else its cut is dropped
-SPLIT_PASSES = 4          # a lobe is laid again at most this many times to halve the plates the gate reads as clashing
 MIN_PIECE = 0.5           # a cut closer than this to the last one or to the strip's squared ends is dropped: no sliver
                           # shingle, shorter than a head joint's opening, whose ends would cross
 WEDGE_MIN = COPLANAR_SET  # an end triangle whose legs are shorter than this is left out (under the house's step)
@@ -489,8 +483,6 @@ class _Lay(NamedTuple):
     cells: list[Cell]
     dropped: list[str]
     gaps: list[tuple[float, Point2]]
-    split: frozenset[Any] = frozenset()   # the pieces (_Spec.key) to halve once more (the clash pass's)
-    keys: Optional[dict[int, Any]] = None  # each shingle plate's piece, by its index in out
 
 
 Ends = tuple[tuple[Point2, Point2], tuple[Point2, Point2]]   # each edge's (entry, exit), plan
@@ -504,24 +496,18 @@ class _Spec(NamedTuple):
     x1: float
     hz: float
     cell: tuple[Optional[int], Optional[int]]
-    key: Any = None       # the piece: its strip, the strip's origin and its cut range
-
-
-def _key(strip: _Strip, a: float, b: float) -> tuple[str, Point2, float, float]:
-    return (strip.tag[0], strip.o, a, b)
 
 
 def _refine(lay: _Lay, strip: _Strip, cuts: list[tuple[float, Optional[int]]]
             ) -> list[tuple[float, Optional[int], tuple[Optional[int], Optional[int]]]]:
     """Every cut with its piece's cell, pieces bisected (to SAG_MIN_PIECE) while S's sagitta along them passes
-    SAG_MAX (the plate, through S's mean, lies within half of it), or once when the clash pass names them."""
+    SAG_MAX (the plate, through S's mean, lies within half of it)."""
     out = [(cuts[0][0], cuts[0][1], (None, None))]
     for (ta, ja), (tb, jb) in zip(cuts, cuts[1:]):
         stack = [(ta, tb)]
         while len(stack) > 0:
             a, b = stack.pop()
-            if (_key(strip, a, b) in lay.split and b - a > SAG_MIN_PIECE) or (
-                    _plate(lay.shell, strip.point(a), strip.point(b), 0.0, strip.half(b)).sag > SAG_MAX
+            if (_plate(lay.shell, strip.point(a), strip.point(b), 0.0, strip.half(b)).sag > SAG_MAX
                     and b - a > 2 * SAG_MIN_PIECE):
                 stack += [((a + b) / 2, b), (a, (a + b) / 2)]
                 continue
@@ -564,10 +550,7 @@ def _lay(lay: _Lay, strip: _Strip, poly: Sequence[Point2]) -> None:
         cuts = _refine(lay, strip, _cuts(t0, t1, lay.joints, PIECE_MAX_OF_PITCH * lay.d.RIB_PITCH, short))
         specs = _joints(lay, _chain(lay, strip, ends, cuts, t0))
         for sp in specs:
-            n = len(lay.out)
             _box(lay.out, strip.kind, sp.pl, (sp.x0, sp.x1), (-sp.hz, sp.hz), lay.d.SHINGLE_T, 0.0, strip.tag)
-            if lay.keys is not None and len(lay.out) > n:
-                lay.keys[n] = sp.key
         if strip.whole and lay.pick is not None:
             _cells(lay, strip, specs)
 
@@ -662,7 +645,7 @@ def _chain(lay: _Lay, strip: _Strip, ends: Ends, cuts: Sequence[tuple[float, Opt
         hp = _half_width(strip, ext)
         pl = _chord(lay.shell, ja, jb, hp)
         spec = _piece(lay, strip, ends, (pl, pl.half_across(hp)), (ta, tb), (at_ends, tapers), cell)
-        specs.append(spec._replace(key=_key(strip, ta, tb)))
+        specs.append(spec)
     return specs
 
 
@@ -694,8 +677,6 @@ def _piece(lay: _Lay, strip: _Strip, ends: Ends, frame: tuple[_Plate, float], ts
         w = _wedge(pl, (x[e], zs[k]), (xs[k], zs[k]), (x[e], zs[1 - k]), lay.d.SHINGLE_T, strip.tag)
         if w is not None:
             lay.out.append(w)
-            if lay.keys is not None:
-                lay.keys[len(lay.out) - 1] = _key(strip, *ts)
     return _Spec(pl, x[0], x[1], hz, cell)
 
 
@@ -835,63 +816,6 @@ def _lobe_poly(shell: geom.Shell, k: int, d: Any) -> list[Point2]:
     return poly
 
 
-def _lobe(lay: _Lay, k: int, count: list[int]) -> None:
-    """Lobe k's courses, laid again (at most SPLIT_PASSES times) with every plate the joints gate reads as clashing
-    with a neighbour (seoul_roof_skin_checks.clashes) halved once more."""
-    import seoul_roof_skin_checks as skin_checks   # the gate's reading of the plates (it reads this module)
-    first, split = count[0], frozenset()
-    for _ in range(SPLIT_PASSES):
-        count[0] = first
-        sub = lay._replace(out=[], cells=[], dropped=[], gaps=[], split=split, keys={})
-        _courses(sub, k, count)
-        base = len(lay.out)
-        found = skin_checks.clashes(lay.out + sub.out, base)
-        table = _rows(sub.out, lay.d)
-        sunk = sc.solids(table, rows.corners)["offenders"]
-        pairs = ([tuple(i - base for i in pair if i >= base) for pair in found] + [(i - 1, j - 1) for i, j, _ in sunk]
-                 + [(i,) for i in skin_checks.off_s(lay.shell, lay.d, table)])
-        more = split | _to_halve(sub, pairs)
-        if more == split:
-            break
-        split = more
-    lay.out.extend(sub.out)
-    lay.cells.extend(sub.cells)
-    lay.dropped.extend(sub.dropped)
-    lay.gaps.extend(sub.gaps)
-
-
-def _rows(parts: Sequence[SkinPart], d: Any) -> list[list[Any]]:
-    """The parts as seoul_rows Parts rows, in order."""
-    w = rows.RowWriter()
-    model = w.model(SKIN_MODEL)
-    writers = {rows.SHAPE_BOX: w.box, rows.SHAPE_WEDGE: w.wedge, rows.SHAPE_CYL: w.cyl}
-    for p in parts:
-        writers[p.shape](*p.centre, *p.size, *angles(p.x_axis, p.y_axis), finish=rows.FINISH_PALETTE + d.SKIN,
-                         model=model)
-    return w.decoded()[rows.KEY_PARTS]
-
-
-def _to_halve(lay: _Lay, pairs: Sequence[tuple[int, int]]) -> frozenset[Any]:
-    """For each clashing pair, the piece to halve: the one whose halves are no longer bars to the gate (shorter than
-    JOINT_ASPECT times their width), else the longer; a piece too short to halve (2 SAG_MIN_PIECE) is passed over."""
-    keys = lay.keys if lay.keys is not None else {}
-
-    def can(i: int) -> bool:
-        key = keys.get(i)
-        return key is not None and key[3] - key[2] > SAG_MIN_PIECE
-
-    out = set()
-    for pair in pairs:
-        ok = [i for i in pair if can(i)]
-        if len(ok) == 0:
-            continue
-        sizes = {i: lay.out[i].size for i in ok}
-        tiles = [i for i in ok if sizes[i][0] / 2 < JOINT_ASPECT * sizes[i][1]]
-        pick = tiles if len(tiles) > 0 else ok
-        out.add(keys[max(pick, key=lambda i: sizes[i][0])])
-    return frozenset(out)
-
-
 def _courses(lay: _Lay, k: int, count: list[int]) -> None:
     shell, d = lay.shell, lay.d
     poly = _lobe_poly(shell, k, d)
@@ -946,7 +870,7 @@ def _layout(shell: geom.Shell, d: Any) -> Layout:
     lay = _Lay(shell, d, [], pick, crown.clear, [], [], [], [])
     count = [0]
     for k in range(len(shell.seats)):
-        _lobe(lay, k, count)
+        _courses(lay, k, count)
     _caps(lay, crown)
     return Layout(lay.out, lay.cells, lay.dropped, crown.hub_r, max((g for g, _ in lay.gaps), default=0.0), lay.gaps)
 
