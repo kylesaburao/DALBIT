@@ -122,14 +122,16 @@ Kit.Sound.PlacedZoneAttribute is set; the roll-off comes from the Placed row (b3
 
 ### Spots (for b4's crowd and DJ consumers; b4's shape, 2026-11-02)
 
-- `Counters` (10): `{ Id, Station, Stand }`, in plan azimuth order round the ring (b4's rotation spreads DJs by index):
-  the stand point on the deck behind each counter, from experience.dj_location. No Wait or Gear (absent: no waiting
-  spot, no console gear animations).
-- `Approach` (10, by station): `{ Points }`: each counter's last walked points from the floor to its Stand (up the
-  stage's stair head, s2's, to the deck, then to the stand).
-- `Floor`: `{ Centre, InnerR, OuterR, Z, Exclusions }`: an annulus, InnerR the platform's edge, OuterR about 223 (the
-  drum's inside face less a margin), Z the floor's level; `Exclusions` the eight compounds' fenced boxes and the
-  monitor masts. Dancers face Centre.
+- `Sets` (2, brief 53; the main set first): `{ Id, Set, Facing, Stands }`: s2's DJ sets (`house.stage.dj_set.00n`,
+  Set 1 and 2), Facing the plan yaw its DJs face (outward), Stands its four stand points on the deck, left to right as
+  the DJs face (seoul_stadium_djsets). They stand for the archive's ten experience.dj_location points.
+- `Approach` (one per stand): `{ Set, Stand, Points }`: from the spiral stair's step-off, out along its step-off lane,
+  to the DJs' stand ring, then along it round the archive 180-degree side to the stand (s2's djApproach).
+- `Walk`: `{ R0, R1 }`: the DJs' walk band round the deck (the stand ring +/- CLEAR_AISLE / 2).
+- `Stage`: `{ ParapetR, ParapetTop }`: the parapet's centreline radius and its top, where the stage jets stand.
+- `Floor`: `{ Centre, InnerR, OuterR, Z, Exclusions }`: an annulus, InnerR the podium's edge (s2's stageR), OuterR
+  about 223 (the drum's inside face less a margin), Z the floor's level; `Exclusions` the eight compounds' fenced boxes
+  and the monitor masts. Dancers face Centre.
 - `Entrances` (s2's 4 grand-entrance keys) and `Exits` (s2's 12 exit keys), separate lists of references, never copies
   (read from the Stadium section's entrance records). Spawn and despawn happen there, out of sight.
 - `Zone`: `{ Min, Max }`: the "in the venue" box (the shake, glowsticks, the DANCE HUD tab).
