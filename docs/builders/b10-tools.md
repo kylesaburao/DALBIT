@@ -20,9 +20,9 @@ Spec: `docs/prompts/48-tool-optimization.md`. b11 owns the show tools.
 
 ## In flight
 
-Worktree `stadium` under the session scratchpad's `b10/`, branch `b10-stadiumchecks`: the parent's serial work first, because wall barely moved when the forked checks got cheaper (back to back at load 4: CPU 283.3 to 239.0 s, wall 173.1 to 169.1 s, landed as 7d768550). Then Roof checks and the next costs by profile (`stadium2-scratch/profile_plan.py`, `analyse_profile.py`), then the review loop. Landing needs a merged-main candidate: real write clean on Python 3.9.6, numerics `--check`, `which_suites.py`'s list, the gate.
+Brief 48's Seoul plan section is closed by the user's stop after this round: close-out in `docs/reviews/2026-11-07-seoul-plan-tool-speed.md`. Last landing b5a86b18. Left: `b10-seoul3-item1`, the Below `layout` cache-key bug fix, which changes a generated plan and waits for the director's MOONLIGHT release.
 
-Item 9 (plan-only mode): no existing suite gains. `generate()` has two callers, `seoul_plan.py` and `seoul_plan_check.py`, and both need the checks; tests wanting rows already call `section()` directly. The survey read call sites and headers, not every test body. The only use left is a flag for a builder's mid-work write. Don't add it: when the serial work and checks are done, re-measure a mid-work write and take that number to the director. Item 10 (compiled code) is unmeasured since the algorithmic fixes.
+Item 9 (plan-only mode): no existing suite gains; the flag for a mid-work write was never added. Item 10 (compiled code): not tried.
 
 ## Handed to b11
 
