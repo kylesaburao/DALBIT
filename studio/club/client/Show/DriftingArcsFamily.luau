@@ -79,6 +79,9 @@ local SHARE_MAX = 1
 
 local NO_SHARES: { number } = table.freeze({})
 
+-- the mesh's per-sample route, read once here instead of through PathRate's table on each sample
+local worstSumShare = PathRate.worstSumShare
+
 -- the drift's largest |dn/dbeat| on one axis
 local function slopeBound(periodBeats: number): number
 	local d = 0
@@ -102,11 +105,14 @@ local function shareAt(
 	local worst = floor
 	local alongX, alongZ = vx * f, vz * f
 	local cx, cy, cz = d.center.x, d.center.y, d.center.z
+	local spreadX, spreadZ = d.spreadX, d.spreadZ
 	for i = 0, GRID - 1 do
+		local u = SIGNED_SCALE * i / (GRID - 1) - SIGNED_SHIFT
+		local px = cx + f * spreadX * u
 		for j = 0, GRID - 1 do
-			local u, w = SIGNED_SCALE * i / (GRID - 1) - SIGNED_SHIFT, SIGNED_SCALE * j / (GRID - 1) - SIGNED_SHIFT
-			local px, pz = cx + f * d.spreadX * u, cz + f * d.spreadZ * w
-			worst = PathRate.worstSumShare(fixture, limits, worst, px, cy, pz, alongX, 0, 0, 0, 0, alongZ)
+			local w = SIGNED_SCALE * j / (GRID - 1) - SIGNED_SHIFT
+			local pz = cz + f * spreadZ * w
+			worst = worstSumShare(fixture, limits, worst, px, cy, pz, alongX, 0, 0, 0, 0, alongZ)
 		end
 	end
 	return worst
