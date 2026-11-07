@@ -83,6 +83,7 @@ HOUSE_ID = "house.roof.%s.%03d"
 H_MOUTH, H_TOWER, H_SPINE = "mouth_edge", "tower_edge", "spine_light"
 C_BEAM, C_CORE, C_END, C_SPRINGER = "edge_beam", "edge_core", "end_plate", "springer"
 C_LINE, C_UPLIGHT, C_TOWER_EDGE = "light_line", "uplight", "tower_edge"
+C_LINE_FILL = "light_fill"              # the glow wedges at the light line's corner bends
 MODEL_MOUTH = "RoofMouth%s%s"           # the two towers' keys
 MODEL_TOWER = "RoofTowerEdge%s"
 MODEL_SPINE = "RoofSpineLights%s"     # the uplights along a spine
@@ -120,6 +121,8 @@ CENTRE_STEPS = 4          # passes of the stations' heights over their lengths' 
 COPLANAR_SET = schecks.kit_detail(DETAIL_COPLANAR_SET)
 JOINT_TOL = schecks.kit_detail(DETAIL_JOINT_TOL)
 FIT_TOL = 1e-3            # studs: a position read back from the rows, or matched against a peer's
+TOWER_CHORD_MIN = 2.0     # a tower edge's shortest chord: a rounded corner's slivers join into chords this long
+TOWER_CHORD_SHIFT = 0.4   # the most a joined chord moves the tower edge's plan line off the chain (the director's limit)
 UP: Vec = (0.0, 0.0, 1.0)
 
 
@@ -215,6 +218,7 @@ class Mouth(NamedTuple):
     lengths: list[tuple[Vec, Vec]]   # the oak lengths' axis ends, from seat k's end
     joints: list[Joint]              # the stations between lengths j and j + 1
     strips: list[tuple[Vec, Vec]]    # the light line under each length
+    fills: list[Wedge]               # the glow wedges closing the line's corner bends
     at: list[float]                  # each length's middle along the beam from seat k's end face
     lit: list[int]                   # the lengths whose strip carries a line light
     uplights: list[tuple[Vec, Vec]]  # the housings' axis ends
@@ -358,13 +362,12 @@ def _mouth(shell: geom.Shell, k: int, dims: Any) -> Mouth:
     last, s2 = _end(b_key, ROLE_EDGE_R, pts[n], db, normals[n - 1], _flat(off[n - 1], z[n - 1]), dims)
     axis = [first.start, s1] + [_flat(off[j], z[j]) for j in range(2, n - 1)] + [s2, last.start]
     pulls, joints = _joints(axis, dims)
-    lengths, strips = [], []
+    lengths = []
     for j in range(len(axis) - 1):
         u = _unit(_sub(axis[j + 1], axis[j]))
         a, b = _add(axis[j], _mul(u, pulls[j])), _sub(axis[j + 1], _mul(u, pulls[j + 1]))
         lengths.append((a, b))
-        o = _mul(_up_of(u), -(dims.EDGE_H + dims.EDGE_LIGHT_T) / 2)
-        strips.append((_add(_add(a, o), _mul(u, COPLANAR_SET)), _sub(_add(b, o), _mul(u, COPLANAR_SET))))
+    strips, fills = _strips(axis, lengths, dims)
     run = [0.0]
     for a, b in zip(axis, axis[1:]):
         run.append(run[-1] + math.dist(a, b))
@@ -372,7 +375,65 @@ def _mouth(shell: geom.Shell, k: int, dims: Any) -> Mouth:
     at = [END_PLATE_T + (run[j] + run[j + 1]) / 2 for j in range(len(lengths))]
     lit = _nearest(at, total, LIGHT_PITCH, range(len(lengths)))
     ups = [_housing(lengths[j], dims) for j in _nearest(at, total, dims.UPLIGHT_PITCH, range(1, len(lengths) - 1))]
-    return Mouth(k, MODEL_MOUTH % (a_key, b_key), (first, last), lengths, joints, strips, at, lit, ups, total)
+    return Mouth(k, MODEL_MOUTH % (a_key, b_key), (first, last), lengths, joints, strips, fills, at, lit, ups, total)
+
+
+def _half(u: Vec, d: Vec, dims: Any) -> float:
+    """A light strip along u: its section's half extent along the direction d (the member's frame, roll 0)."""
+    up = _up_of(u)
+    return dims.EDGE_LIGHT_W / 2 * abs(_dot(_cross(u, up), d)) + dims.EDGE_LIGHT_T / 2 * abs(_dot(up, d))
+
+
+def _straight_on(a: Vec, b: Vec, dims: Any) -> bool:
+    """Whether the joints gate reads two strips meeting at an angle as one straight run (Kit's joint lines: the
+    section's half width in the bend's plane times the bend's sine within JOINT_TOL (1 + its cosine))."""
+    nb = _cross(a, b)
+    sn = math.sqrt(_dot(nb, nb))
+    if sn < geom.EPS:
+        return True
+    n = _mul(nb, 1 / sn)
+    h = max(_half(a, _cross(n, a), dims), _half(b, _cross(n, b), dims))
+    return h * sn <= JOINT_TOL * (1 + abs(_dot(a, b)))
+
+
+def _fill(v: Vec, t: Vec, nb: Vec, pull: float, sign: float, dims: Any) -> Wedge:
+    """The glow wedge filling the opening between a strip's end face (pull from the station's vertex v along its
+    direction t, sign -1 for the arriving strip, +1 for the leaving one) and the bisector plane (normal nb): its right
+    angle on the end face's outer edge, its legs along the end face to the inner corner and twice pull along t to the
+    outer corner, both corners on the bisector, as thick as the section across the bend."""
+    g = _unit(_sub(nb, _mul(t, _dot(nb, t))))
+    h = _half(t, g, dims)
+    e = _add(v, _mul(t, sign * pull))
+    r = _add(e, _mul(g, sign * h))
+    return Wedge(r, _sub(e, _mul(g, sign * h)), _sub(r, _mul(t, sign * 2 * pull)),
+                 2 * _half(t, _unit(_cross(t, g)), dims))
+
+
+def _strips(axis: Sequence[Vec], lengths: Sequence[tuple[Vec, Vec]], dims: Any) -> tuple[list[tuple[Vec, Vec]],
+                                                                                         list[Wedge]]:
+    """The light line under the lengths, unbroken: at each station the strips' centre lines meet at one vertex, half
+    the line's depth under both lengths (the two lengths' downward offsets mitred), and each strip stops on the bend's
+    bisector plane through it, its nearest corner on the plane (the two strips touch there and never overlap). The
+    line's two ends stay under the springing lengths' ends, COPLANAR_SET in. At a bend the joints gate reads as a
+    corner (_straight_on), a glow wedge each side (_fill) closes the opening on the bend's outer side."""
+    d = (dims.EDGE_H + dims.EDGE_LIGHT_T) / 2
+    us = [_unit(_sub(b, a)) for a, b in zip(axis, axis[1:])]
+    ups = [_up_of(u) for u in us]
+    verts = [_add(_sub(lengths[0][0], _mul(ups[0], d)), _mul(us[0], COPLANAR_SET))]
+    for j in range(1, len(axis) - 1):
+        verts.append(_sub(axis[j], _mul(_add(ups[j - 1], ups[j]), d / (1 + _dot(ups[j - 1], ups[j])))))
+    verts.append(_sub(_sub(lengths[-1][1], _mul(ups[-1], d)), _mul(us[-1], COPLANAR_SET)))
+    dirs = [_unit(_sub(b, a)) for a, b in zip(verts, verts[1:])]
+    ends = [list(ab) for ab in zip(verts, verts[1:])]
+    fills: list[Wedge] = []
+    for j in range(1, len(verts) - 1):
+        a, b, v = dirs[j - 1], dirs[j], verts[j]
+        nb = _unit(_add(a, b))
+        pa, pb = _half(a, nb, dims) / _dot(a, nb), _half(b, nb, dims) / _dot(b, nb)
+        ends[j - 1][1], ends[j][0] = _sub(v, _mul(a, pa)), _add(v, _mul(b, pb))
+        if not _straight_on(a, b, dims):
+            fills += [_fill(v, a, nb, pa, -1.0, dims), _fill(v, b, nb, pb, 1.0, dims)]
+    return [(ab[0], ab[1]) for ab in ends], fills
 
 
 def _housing(length: tuple[Vec, Vec], dims: Any) -> tuple[Vec, Vec]:
@@ -389,7 +450,7 @@ def _housing(length: tuple[Vec, Vec], dims: Any) -> tuple[Vec, Vec]:
 # --------------------------------------------------------------------------------------------- the tower edges
 def _merged(chain: Sequence[Vec2]) -> list[Vec2]:
     """The chain without the points that lie on the line of their kept neighbours (within FIT_TOL, the slot
-    edge's own tolerance, so the merged chain keeps within it of the slot off the tower)."""
+    edge's own tolerance)."""
     out = [chain[0]]
     for j in range(1, len(chain) - 1):
         a, b, c = out[-1], chain[j], chain[j + 1]
@@ -397,6 +458,82 @@ def _merged(chain: Sequence[Vec2]) -> list[Vec2]:
         if abs((b[0] - a[0]) * e[1] - (b[1] - a[1]) * e[0]) > FIT_TOL:
             out.append(b)
     out.append(chain[-1])
+    return out
+
+
+def _seg_dist(p: Vec2, a: Vec2, b: Vec2) -> float:
+    d = (b[0] - a[0], b[1] - a[1])
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1])))
+    return math.dist(p, (a[0] + d[0] * t, a[1] + d[1] * t))
+
+
+def _meet(p: Vec2, da: Vec2, q: Vec2, db: Vec2) -> Optional[tuple[float, float]]:
+    """Where the line through p along da meets the line through q along db: (how far along da from p, how far along
+    db from q), or None for parallel lines."""
+    den = da[0] * db[1] - da[1] * db[0]
+    if abs(den) < geom.EPS:
+        return None
+    w = (q[0] - p[0], q[1] - p[1])
+    return (w[0] * db[1] - w[1] * db[0]) / den, (w[0] * da[1] - w[1] * da[0]) / den
+
+
+def _corner(pts: Sequence[Vec2], s: int, e: int) -> list[Vec2]:
+    """The vertices replacing pts[s..e] (a run of short chords between the chords ending at pts[s] and starting at
+    pts[e]). A run turning right (toward the tower, the stage on the chain's left) keeps both chords' lines: they meet
+    at their crossing, outside the rounded corner, when it lies within TOWER_CHORD_SHIFT of the chain, else a chamfer
+    TOWER_CHORD_MIN long joins the two lines (each of its ends equally far from the crossing). A run turning left, or
+    between parallel lines, is the chord from pts[s] to pts[e] (its dropped points lie toward the tower)."""
+    p, q = pts[s], pts[e]
+    da, db = geom.unit2((p[0] - pts[s - 1][0], p[1] - pts[s - 1][1])), geom.unit2((pts[e + 1][0] - q[0],
+                                                                                  pts[e + 1][1] - q[1]))
+    turn = da[0] * db[1] - da[1] * db[0]
+    hit = _meet(p, da, q, db)
+    if turn >= 0 or hit is None or hit[0] < 0 or hit[1] > 0:
+        return [p, q]
+    x = (p[0] + da[0] * hit[0], p[1] + da[1] * hit[0])
+    if min(_seg_dist(x, a, b) for a, b in zip(pts[s:e], pts[s + 1:e + 1])) <= TOWER_CHORD_SHIFT:
+        return [x]
+    reach = TOWER_CHORD_MIN / (2 * math.cos(_angle(_flat(da), _flat(db)) / 2))
+    return [(x[0] - da[0] * reach, x[1] - da[1] * reach), (x[0] + db[0] * reach, x[1] + db[1] * reach)]
+
+
+def _shift(old: Sequence[Vec2], new: Sequence[Vec2]) -> float:
+    """The most either polyline's vertices lie off the other."""
+    def off(pts: Sequence[Vec2], line: Sequence[Vec2]) -> float:
+        return max(min(_seg_dist(v, a, b) for a, b in zip(line, line[1:])) for v in pts)
+    return max(off(old, new), off(new, old))
+
+
+def chords(chain: Sequence[Vec2]) -> list[Vec2]:
+    """The tower edge's chords: the merged chain (_merged) with each run of short chords (a rounded corner's slivers)
+    between two chords at least TOWER_CHORD_MIN long, or the chain's end chords, replaced by _corner's vertices. The
+    long chords keep their lines and both ends of the chain stay. Raises if a chord comes out shorter than
+    TOWER_CHORD_MIN (an end chord: than it was) or the line moves more than TOWER_CHORD_SHIFT off the chain."""
+    pts = _merged(chain)
+    n = len(pts) - 1
+    anchor = [j == 0 or j == n - 1 or math.dist(pts[j], pts[j + 1]) >= TOWER_CHORD_MIN for j in range(n)]
+    out = [pts[0]]
+    j = 0
+    while j < n:
+        if anchor[j]:
+            out.append(pts[j + 1])
+            j += 1
+            continue
+        e = j
+        while not anchor[e]:
+            e += 1
+        out[-1:] = _corner(pts, j, e)
+        out.append(pts[e + 1])
+        j = e + 1
+    lengths = [math.dist(a, b) for a, b in zip(out, out[1:])]
+    least = [min(TOWER_CHORD_MIN, math.dist(pts[0], pts[1]))] + [TOWER_CHORD_MIN] * (len(lengths) - 2) + [
+        min(TOWER_CHORD_MIN, math.dist(pts[-2], pts[-1]))]
+    short = [k for k, (a, b) in enumerate(zip(lengths, least)) if a < b - FIT_TOL]
+    shift = _shift(pts, out)
+    if len(short) > 0 or shift > TOWER_CHORD_SHIFT:
+        raise ValueError("seoul_roof_edges: the tower edge's chords at %s come out %s long and move its line %.3f studs "
+                         "(at least %g long, at most %g)" % (out[0], ["%.3f" % lengths[k] for k in short], shift,
+                                                             TOWER_CHORD_MIN, TOWER_CHORD_SHIFT))
     return out
 
 
@@ -518,7 +655,7 @@ def _tower(shell: geom.Shell, i: int, mouths: Sequence[Mouth], dims: Any, gap: f
     n_seats = len(shell.seats)
     right = mouths[(i - 1) % n_seats].ends[1]    # the mouth arriving at this tower's right end
     left = mouths[i].ends[0]                     # the mouth leaving its left end
-    chain = _extended(_merged(shell.tower_edge(i)), (right, left), dims.TOWER_EDGE_W)
+    chain = _extended(chords(shell.tower_edge(i)), (right, left), dims.TOWER_EDGE_W)
     quads, sides = _band(chain, dims.TOWER_EDGE_W)
     foot = shell.spine_foot(i)
     ccw = _left(geom.unit2((foot[0] - shell.root[0], foot[1] - shell.root[1])))
@@ -615,10 +752,11 @@ def _wedge_row(w: Any, wd: Wedge, kw: dict[str, Any]) -> int:
     return w.wedge(c[0], c[1], c[2], wd.thick, math.dist(wd.r, wd.f), math.dist(wd.r, wd.u), yaw, pitch, roll, **kw)
 
 
-def _wedge(w: Any, rec: Record, name: str, sid: str, wd: Wedge, finish: str) -> int:
-    kw = {"finish": finish, "meta": _style(w, rec, name, sid, C_SPRINGER), "flags": LOCKED, "model": rec.models[name]}
+def _wedge(w: Any, rec: Record, at: tuple[str, str, str], wd: Wedge, finish: str, flags: str) -> int:
+    name, sid, component = at
+    kw = {"finish": finish, "meta": _style(w, rec, name, sid, component), "flags": flags, "model": rec.models[name]}
     i = _wedge_row(w, wd, kw)
-    rec.parts[name][C_SPRINGER].append(i)
+    rec.parts[name][component].append(i)
     return i
 
 
@@ -629,7 +767,7 @@ def _emit_mouth(w: Any, rec: Record, m: Mouth, dims: Any) -> None:
     for e in m.ends:
         _member(w, rec, (m.name, sid, C_END), e.plate, full, fin, LOCKED)
         for wd in e.wedges:
-            _wedge(w, rec, m.name, sid, wd, fin)
+            _wedge(w, rec, (m.name, sid, C_SPRINGER), wd, fin, LOCKED)
     for ab in m.lengths:
         _member(w, rec, (m.name, sid, C_BEAM), ab, full, oak, LOCKED)
     for j in m.joints:
@@ -638,6 +776,8 @@ def _emit_mouth(w: Any, rec: Record, m: Mouth, dims: Any) -> None:
         i = _member(w, rec, (m.name, sid, C_LINE), ab, (dims.EDGE_LIGHT_W, dims.EDGE_LIGHT_T), glow, GLOW_FLAGS)
         if n in m.lit:
             w.light(i, LINE_LIGHT_KIND, LINE_LIGHT_FACE, 0, 0, 0, NO_COLOUR)
+    for wd in m.fills:
+        _wedge(w, rec, (m.name, sid, C_LINE_FILL), wd, glow, GLOW_FLAGS)
     for ab in m.uplights:
         i = _member(w, rec, (m.name, sid, C_UPLIGHT), ab, (UPLIGHT_D, UPLIGHT_H), fin, TRIM_FLAGS)
         w.light(i, rows.LIGHT_KIT + dims.UPLIGHT_KIND, UPLIGHT_FACE, 0, 0, 0, NO_COLOUR)

@@ -3,8 +3,11 @@
 lights) on the real archive through seoul_plan's ctx and seoul_roof's shell: the rows' transform of angles() against
 seoul_rows.corners, the springers' wedges on their planned corners, each end plate's outer top edge on the mouth's
 edge line and square to Shell.mouth_dir, the models and their parts (the spines' uplights built from
-seoul_roof.spine_curves), a repeat build writing the same tables, and
-every line of the module's checks passing on its own rows.
+seoul_roof.spine_curves), a repeat build writing the same tables, the tower edges' chords (a rounded corner's slivers
+joined, every chord at least TOWER_CHORD_MIN, the line within TOWER_CHORD_SHIFT, the vertices outside the slot), the
+mouths' light lines unbroken (each strip's centre line meeting the next one's, the strips never overlapping, a pair of
+glow wedges at each bend the joints gate reads as a corner), and every line of the module's checks passing on its own
+rows.
 Run from the repo root: python3 studio/context/tests/seoul_roof_edges_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -136,6 +139,60 @@ def test_piece_slivers():
     check(sorted(kinds) == ["box", "wedge"], "a turning quad keeps its wedge (%s)" % kinds)
 
 
+ARC_R = 2.0          # a test corner's radius about its centre (the slot's width off a tower corner)
+ARC_STEP = 2.0       # degrees between a test corner's sliver points
+RUN = 20.0           # a test corner's straight chords either side
+
+
+def _rounded(turn):
+    """A chain turning right by turn degrees round (0, 0) at ARC_R in ARC_STEP slivers, RUN straight either side."""
+    pts = []
+    n = max(1, round(turn / ARC_STEP))
+    for k in range(n + 1):
+        a = math.radians(90.0 - turn * k / n)
+        pts.append((ARC_R * math.cos(a), ARC_R * math.sin(a)))
+    d0 = (1.0, 0.0)
+    a1 = math.radians(-turn)
+    d1 = (math.cos(a1), math.sin(a1))
+    return [(pts[0][0] - d0[0] * RUN, pts[0][1])] + pts + [(pts[-1][0] + d1[0] * RUN, pts[-1][1] + d1[1] * RUN)]
+
+
+def test_chords(shell):
+    for turn in (12.0, 60.0, 90.0):
+        chain = _rounded(turn)
+        out = edges.chords(chain)
+        lengths = [math.dist(a, b) for a, b in zip(out, out[1:])]
+        check(min(lengths) >= edges.TOWER_CHORD_MIN - TOL, "a %g degree corner's chords at least %g (%s)" % (
+            turn, edges.TOWER_CHORD_MIN, ["%.2f" % x for x in lengths]))
+        check(out[0] == chain[0] and out[-1] == chain[-1], "a %g degree corner keeps the chain's ends" % turn)
+        check(edges._shift(chain, out) <= edges.TOWER_CHORD_SHIFT, "a %g degree corner moves the line %.3f (at most "
+              "%g)" % (turn, edges._shift(chain, out), edges.TOWER_CHORD_SHIFT))
+        check(min(math.hypot(v[0], v[1]) for v in out) >= ARC_R - TOL, "a %g degree corner's vertices stay outside "
+              "its arc" % turn)
+    for i, seat in enumerate(shell.seats):
+        out = edges.chords(shell.tower_edge(i))
+        inner = [math.dist(a, b) for a, b in zip(out[1:-1], out[2:-1])]
+        least = min(inner, default=math.inf)
+        check(least >= edges.TOWER_CHORD_MIN - TOL, "%s's tower edge: its inner chords at least %g (least %.3f)" % (
+            seat.key, edges.TOWER_CHORD_MIN, least))
+
+
+def test_light_lines(p):
+    for m in p.mouths:
+        corners = 0
+        for j, (sa, sb) in enumerate(zip(m.strips, m.strips[1:])):
+            a, b = edges._unit(edges._sub(sa[1], sa[0])), edges._unit(edges._sub(sb[1], sb[0]))
+            gap, meet = edges._line_gap(sa[0], a, sb[0], b)
+            nb = edges._unit(edges._add(a, b))
+            past = max(edges._dot(edges._sub(sa[1], meet), nb) + edges._half(a, nb, dims),
+                       -edges._dot(edges._sub(sb[0], meet), nb) + edges._half(b, nb, dims))
+            check(gap <= edges.JOINT_TOL and past <= TOL, "%s station %d: the strips' centre lines meet (%.5f apart), "
+                  "neither past the bisector (%.6f)" % (m.name, j + 1, gap, past))
+            corners += 0 if edges._straight_on(a, b, dims) else 1
+        check(len(m.fills) == 2 * corners and corners > 0, "%s: %d glow wedges at its %d corner bends" % (
+            m.name, len(m.fills), corners))
+
+
 def main():
     test_piece_slivers()
     ctx = make_ctx()
@@ -146,6 +203,8 @@ def main():
     test_angles()
     test_springers(w, rec, p)
     test_ends(shell, p)
+    test_chords(shell)
+    test_light_lines(p)
     test_models(w, rec, shell, curves)
     test_checks(ctx, shell, w)
     if failures:
