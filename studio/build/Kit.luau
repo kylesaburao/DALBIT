@@ -8515,8 +8515,9 @@ do
 			-- the roof's sunburst and vortex through the ring rig's gaps
 			[RIG.Aim.Deck] = table.freeze({ Pan = 360 / STADIUM_CENTRE_COUNT, Low = 35, High = 80 }),
 			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
-			-- the bowl's centre reaches the floor's rim on both sides. Low: level, never down from the clearance height;
-			-- High: just short of upright, so a wall's beams keep a pan
+			-- the bowl's centre reaches the floor's rim on both sides. Low: item 69's clearance rule (laser_aim_windows):
+			-- the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt whose ray stays at or
+			-- over it; High: just short of upright, so a wall's beams keep a pan
 			[RIG.Aim.Rim] = table.freeze({ Pan = 60, Low = 0, High = 85 }),
 		}),
 		Mirror = table.freeze({ Rule = RIG.Mirror.Round, Default = true }),
@@ -8604,8 +8605,9 @@ do
 				High = math.deg(math.atan2(ECLIPSE_UNDER - STACK_LENS, stackReach)),
 			}),
 			-- the booth's lenses face the floor. Pan: the dance floor's half width seen from the LED wall, so the fans
-			-- reach the floor's sides; Low: level, never down from the clearance height; High: up to the star's point
-			-- over the booth
+			-- reach the floor's sides; Low: item 69's clearance rule (laser_aim_windows): the lowest lens stands at the
+			-- clearance plane (LensMin), so level is the lowest tilt whose ray stays at or over it; High: up to the star's
+			-- point over the booth
 			[RIG.Aim.Booth] = table.freeze({
 				Pan = math.deg(
 					math.atan2(
@@ -8617,7 +8619,8 @@ do
 				High = 45,
 			}),
 			-- a wall's lenses throw sheets across the floor. Pan: a third of a turn either side reaches the floor's ends
-			-- from a side wall; Low: level; High: the stacks' highest tilt, as the low ceiling allows
+			-- from a side wall; Low: item 69's clearance rule (laser_aim_windows), level from a lens at the plane (LensMin);
+			-- High: the stacks' highest tilt, as the low ceiling allows
 			[RIG.Aim.Sheet] = table.freeze({ Pan = 60, Low = 0, High = Kit.Detail.LASER_TILT }),
 		}),
 		Mirror = table.freeze({ Rule = RIG.Mirror.Across, Default = true }),
