@@ -93,8 +93,11 @@ def caps(p1: Optional[layout.Piece], p2: Optional[layout.Piece], sz: layout.Size
     with its cap."""
     if p1 is None or p2 is None or not _live(p1, p2):
         return Capped((p1, p2), [], 0)
-    cuts = corner.caps(_read(_piece_part(p1, sz, layout.C_RIB, "", ("", 0, 0))),
-                       _read(_piece_part(p2, sz, layout.C_RIB, "", ("", 0, 0))), layout.JOINT_TOL, JOINT_SECTION)
+    M, N = _read(_piece_part(p1, sz, layout.C_RIB, "", ("", 0, 0))), _read(_piece_part(p2, sz, layout.C_RIB, "", ("", 0, 0)))
+    if corner.snaps(M, N, layout.JOINT_TOL):
+        mean = (p1.f.length - p1.hi + p2.lo) / 2   # one straight run to the gate: both ends stand the mitre's mean back
+        return Capped((p1._replace(hi=p1.f.length - mean), p2._replace(lo=mean)), [], 0)
+    cuts = corner.caps(M, N, layout.JOINT_TOL, JOINT_SECTION)
     pieces: list[layout.Piece] = [p1, p2]
     out: list[layout.Part] = []
     no_room = 0

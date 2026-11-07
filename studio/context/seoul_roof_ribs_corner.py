@@ -226,17 +226,27 @@ def _closest(M: Box, a: Vec, N: Box, b: Vec) -> tuple[float, float, Vec, Vec]:
     return t, r, _add(M.c, _mul(a, t)), _add(N.c, _mul(b, r))
 
 
+def snaps(M: Box, N: Box, tol: float) -> bool:
+    """Whether the gate reads M and N as one straight run (its snap): neither box's reach square to its run in the
+    pair's plane turns past tol over the turn. It reads the boxes' axes and sections alone, never where their ends lie."""
+    a, b = _bar(M)[0], _bar(N)[0]
+    x = _cross(a, b)
+    sn, c = _len(x), abs(_dot(a, b))
+    if sn == 0.0:
+        return True
+    n = _mul(x, 1.0 / sn)
+    return max(half_along(M, _cross(n, a)), half_along(N, _cross(n, b))) * sn <= tol * (1 + c)
+
+
 def corner(M: Box, N: Box, tol: float, section: float) -> Optional[Corner]:
     """The gate's corner from M's end at the crossing (module docstring)."""
     a, hl_m = _bar(M)
     b, hl_n = _bar(N)
     x = _cross(a, b)
     sn, c = _len(x), abs(_dot(a, b))
-    if sn == 0.0:
+    if sn == 0.0 or snaps(M, N, tol):
         return None
     n = _mul(x, 1.0 / sn)
-    if max(half_along(M, _cross(n, a)), half_along(N, _cross(n, b))) * sn <= tol * (1 + c):
-        return None
     dm, dn = 2 * half_along(M, n), 2 * half_along(N, n)
     if abs(dm - dn) > section * max(dm, dn):
         return None
