@@ -10,7 +10,8 @@
 --     Workspace named spec.folderName) and their emitters, spec.nozzles' order being the blaster's. A handle's co2(),
 --     co2Nozzles(ids) and confetti() are as the module's below, at spec's values (each fall's rate its own). fog(seconds)
 --     blows every fog point for seconds at spec.fog.rate and speed (a later call starts it again from there); puff(count,
---     color) has every fog point emit count puffs in color; both warn once and do nothing with no spec.fog. stop() ends
+--     color) has every fog point emit count puffs in color; both warn once and do nothing with no spec.fog. A blast's
+--     stream takes spec.fog.emission as its LightEmission, the puffs spec.fog.puffEmission. stop() ends
 --     any blast and destroys what new made; the confetti's accent is spec.startAccent, then spec.accent() at each fall and
 --     at paintAccent(). While
 --     spec.calm() is true every rate, the jets' speed and a fog blast's rate run at spec.reduceShare
@@ -69,6 +70,7 @@ export type Fog = {
 	spin: number,
 	color: Color3,
 	emission: number,
+	puffEmission: number,
 	influence: number,
 	brightness: number,
 	texture: string,
@@ -188,7 +190,7 @@ local function confettiEmitter(
 end
 
 -- one fog emitter on a point (off: a blast enables it, a puff emits), fading in and out over fade of a puff's life
-local function fogEmitter(name: string, parent: Part, F: Fog): ParticleEmitter
+local function fogEmitter(name: string, parent: Part, F: Fog, emission: number): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Name = name
 	e.Enabled = false
@@ -206,7 +208,7 @@ local function fogEmitter(name: string, parent: Part, F: Fog): ParticleEmitter
 	})
 	e.Rotation = NumberRange.new(-HALF_TURN, HALF_TURN)
 	e.RotSpeed = NumberRange.new(-F.spin, F.spin)
-	e.LightEmission = F.emission
+	e.LightEmission = emission
 	e.LightInfluence = F.influence
 	e.Brightness = F.brightness
 	e.Parent = parent
@@ -286,10 +288,10 @@ local function make(spec: Spec): State
 	if F ~= nil then
 		for _, at in F.points do
 			local point = carrier(N.Made.Fog, part, CFrame.new(at), folder)
-			local blast = fogEmitter(N.Made.FogBlast, point, F)
+			local blast = fogEmitter(N.Made.FogBlast, point, F, F.emission)
 			blast.Speed = NumberRange.new(F.speed)
 			blast.SpreadAngle = Vector2.new(F.puffSpread, F.puffSpread)
-			local puffs = fogEmitter(N.Made.FogPuff, point, F)
+			local puffs = fogEmitter(N.Made.FogPuff, point, F, F.puffEmission)
 			puffs.Speed = NumberRange.new(F.puffSpeed * PUFF_SLOW, F.puffSpeed)
 			puffs.Drag = F.puffDrag
 			puffs.SpreadAngle = Vector2.new(F.puffSpread, F.puffSpread)

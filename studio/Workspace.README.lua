@@ -7656,8 +7656,10 @@ Blasts         CO2 jets, fog and confetti, particles on each client only
                (their own Size, Rate and Brightness). They fire on ECLIPSE's event rows through
                RoomBlasts and on HanmadangLife's cue map peaks as ECLIPSE's do
                (BlastsPeakStep), the confetti on the stadium's own event
-               (Event_hanmadang); the show's puffs blow the fog. STAFF's CONFETTI
-               and FOG BLAST pressed in the stadium stamp HanmadangLife, as every LIGHTS kind does.
+               (Event_hanmadang); the show's puffs blow the fog, at Fog.PuffShare of
+               Rave.Haze's Burst and PeakBurst and Rave.Haze's Emission. STAFF's CONFETTI
+               and FOG BLAST pressed in the stadium stamp HanmadangLife, as every LIGHTS kind does;
+               the FOG BLAST's stream keeps the venue Haze's Emission.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.

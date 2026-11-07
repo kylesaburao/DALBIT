@@ -8874,6 +8874,9 @@ do
 					Size = 3 * Kit.Detail.HAZE_SIZE,
 					-- puffs a second from each point through a FOG BLAST: fewer than ECLIPSE's machines, each being wider
 					Rate = 10,
+					-- the share of Rave.Haze's Burst and PeakBurst a fog point blows at a show's puff: with every point's
+					-- wide puffs together, the fog stays clear of a blow-out under Bloom
+					PuffShare = 0.5,
 				}),
 			}),
 		}),
