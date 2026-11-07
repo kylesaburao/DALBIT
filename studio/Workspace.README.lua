@@ -7617,8 +7617,10 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                LaserVenueInput.stadium (the plan's laser rows through
                RigRows, partners by Rig.Mirror's Round rule, the plan's
                Anchors, each lens's span from the Beams' scan windows): it
-               prepares the venue once (LaserEngine.job, on the first room
-               compile) and compiles the playing track. The room's flash plan
+               builds the venue's record once (LaserEngine.rig, on the first
+               room compile; no cast) and compiles the playing track. ECLIPSE
+               keeps today's laser looks and has no LaserHost until its Booth
+               and Walls sets are live (LaserVenueInput.eclipseLive). The room's flash plan
                takes the engine's onsets in place of the laser rows'
                (RoomConfig.laserOnsets), so the room's laser gate is the
                engine's flash gate. Each frame StadiumLasers evaluates the

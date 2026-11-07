@@ -191,8 +191,8 @@ end
 
 -- the Shot for beam k of the laser being written
 local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, u: LaserSystem.Unit, k: number)
-	local l, beams, colours = fan.laser, fan.engine, fan.colours
-	if l == nil or beams == nil or colours == nil then
+	local l, beams, colours, pair = fan.laser, fan.engine, fan.colours, fan.pair
+	if l == nil or beams == nil or colours == nil or pair == nil then
 		return
 	end
 	local e = l.beams[k]
@@ -206,7 +206,7 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 		e.due = true
 		return
 	end
-	local colour = VenueColours.laser(colours, b.colour, fan.pair)
+	local colour = VenueColours.laser(colours, b.colour, pair)
 	out.accented = colour ~= colours.palette.white
 	local beam = u.beams[k]
 	beam.since += fan.dt
@@ -430,7 +430,7 @@ function LaserFan.writeEngine(
 	fan: Fan,
 	l: Laser,
 	beams: { LaserDraw.BeamOut },
-	pair: LaserNames.ColourPair?,
+	pair: LaserNames.ColourPair,
 	colours: VenueColours.Colours,
 	dt: number
 )

@@ -25,8 +25,8 @@
 --     any lit engine beam is in an accepted flash (LaserEngine's BeamOut.flash) is the heads' hit; flash as hits'
 --   VenueColours.laser(c, role, pair) -> Vec3
 --     an engine beam's colour (items 24 and 47): role a LaserNames.Colour, pair the track's LaserNames.ColourPair (room
---     accents). Hero the pair's hero accent's colour, Accent its accent's, White the palette's white. A pair nil, or an
---     accent colours doesn't hold, takes the frame's accent, warned. Always one of the tables colours gave
+--     accents, required). Hero the pair's hero accent's colour, Accent its accent's, White the palette's white. An accent
+--     colours doesn't hold takes the frame's accent, warned. Always one of the tables colours gave
 --   VenueColours.head(c) -> Vec3
 --     every head's colour: white on the heads' hit, otherwise this frame's wash colour (the accent, or toward blue on an
 --     ambient wash), whatever the bus's headWhite or an intent's colour says
@@ -56,7 +56,7 @@ type ColourRole = RoomTypes.ColourRole
 local MODULE = "VenueColours"
 local NO_ACCENT = "the frame's accent has no colour; the last accent stays"
 local NO_ROLE = "an unknown colour role on the wash leaves the accent alone"
-local NO_PAIR = "an engine beam's colour pair is missing or names no accent; it takes the frame's accent"
+local NO_PAIR = "an engine beam's colour pair names an accent with no colour; it takes the frame's accent"
 local LASER_COLOUR = LaserNames.Colour
 -- a hit's role, typed as the role union
 local IMPACT_WHITE: ColourRole = RoomNames.ColourRole.ImpactWhite
@@ -157,14 +157,14 @@ function VenueColours.engineHits(c: Colours, laserFlash: boolean, flash: number)
 	c.stripHit = flash > 0
 end
 
-function VenueColours.laser(c: Colours, role: LaserNames.Colour, pair: LaserNames.ColourPair?): Vec3
+function VenueColours.laser(c: Colours, role: LaserNames.Colour, pair: LaserNames.ColourPair): Vec3
 	if role == LASER_COLOUR.White then
 		return c.palette.white
 	end
-	local name = if pair == nil then nil elseif role == LASER_COLOUR.Hero then pair.hero else pair.accent
-	local own = if name ~= nil then c.palette.accents[name] else nil
+	local name = if role == LASER_COLOUR.Hero then pair.hero else pair.accent
+	local own = c.palette.accents[name]
 	if own == nil then
-		c.warnOnce(NO_PAIR, if name ~= nil then name else role)
+		c.warnOnce(NO_PAIR, name)
 		return c.accent
 	end
 	return own

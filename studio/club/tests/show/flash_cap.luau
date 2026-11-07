@@ -31,6 +31,7 @@ local EclipseRoom = require("../../client/EclipseRoom")
 local FlashGuard = require("../../client/Show/FlashGuard")
 local BeatMap = require("../../client/Show/BeatMap")
 local LaserEngine = require("../../client/Show/Laser/LaserEngine")
+local LaserForce = require("../../client/Show/Laser/LaserForce")
 local LaserHost = require("../../client/Show/Laser/LaserHost")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local RaveRigNames = require("../../client/RaveRigNames")
@@ -656,6 +657,8 @@ test("StadiumLightsCues: every venue with a Config takes the cap's gap for its S
 		["./ClubLightsNames"] = ClubLightsNames,
 		["./ClubRave"] = ClubRave,
 		["./ClubWarn"] = ClubWarn,
+		["./Show/Laser/LaserForce"] = LaserForce,
+		["./Show/Laser/LaserNames"] = LaserNames,
 		["./Show/RoomTypes"] = RoomTypes,
 		["./StadiumLightsRules"] = StadiumLightsRules,
 		["../DalbitShared/Kit"] = Kit,
