@@ -9,8 +9,8 @@ s1's seoul_plan.py loads this file with runpy and calls:
     stadium_heads(ctx) -> dict      s2's slab cuts over my stairs
     layout(ctx) -> Layout           the layout in the local frame (seoul_below_layout's; the render and the tests)
     luau_types(ctx) -> dict         LiftFields' Luau type (seoul_below_lifts.LIFT_FIELDS_TYPE), which the module exports
-plate_openings, raft_slots and stadium_heads come from layout(ctx), which needs no section table and reads those ctx holds
-(Sources, below), so what each returns follows the tables present when it's called.
+plate_openings, raft_slots and stadium_heads come from layout(ctx), which needs no section table and reads those ctx
+holds (Sources, below), so what each returns follows the tables present when it's called.
 
 The section is split over siblings, each loaded by import with this folder on sys.path:
     seoul_below_base     house values, choices, constants, geometry, the adapter to the other sections, the Layout
