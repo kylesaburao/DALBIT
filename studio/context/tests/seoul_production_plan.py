@@ -102,6 +102,8 @@ def test_tables(ctx, prod):
     washes = [f for f in prod["Fixtures"] if f["Family"] == "Wash"]
     expect(washes[0]["Id"] == sp.WASH_ID % 1, "wash ids start at 001")
     test_strips(prod)
+    test_ring_sections(ctx, prod)
+    test_carrier_breaks(prod)
     test_house_heads(prod)
 
 
@@ -127,6 +129,74 @@ def test_house_heads(prod):
     expect(rest == [sp.BINDING_KEY % (sp.FAMILY["Head"], n) for n in places],
            "the archive heads keep their BindingKeys")
     expect(per == sum(1 for f in heads if f["Mount"] == house[0]["Id"]), "every ring keeps as many heads")
+
+
+def test_ring_sections(ctx, prod):
+    """Every ring's section is THICKEN times the archive's, top kept; the production ring keeps its inner face, the
+    other archive rings their outer, the house rings stand on its section and the archive's outermost spacing."""
+    by_role = {r["Role"]: r for r in prod["Rig"]["Rings"]}
+    archive = {role: ctx.objects[by_role[role]["Id"]]["geometry"] for role in sp.RING_ROLES}
+
+    def within(a, b):
+        return abs(a - b) <= ROW_TOL
+
+    for role, g in archive.items():
+        r = by_role[role]
+        expect(within(r["OuterR"] - r["InnerR"], rings.THICKEN * ctx.studs(g["outer_radius_m"] - g["inner_radius_m"]))
+               and within(r["ZMax"] - r["ZMin"], rings.THICKEN * ctx.studs(g["z_max"] - g["z_min"]))
+               and within(r["ZMax"], ctx.z(g["z_max"])), "ring section THICKEN times the archive's: " + role)
+        kept = ctx.studs(g["inner_radius_m"]) if role == sp.Role.PRODUCTION_RING else ctx.studs(g["outer_radius_m"])
+        face = r["InnerR"] if role == sp.Role.PRODUCTION_RING else r["OuterR"]
+        expect(within(face, kept), "ring keeps its face: " + role)
+    mid = lambda r: (r["InnerR"] + r["OuterR"]) / 2
+    arch = lambda g: ctx.studs((g["inner_radius_m"] + g["outer_radius_m"]) / 2)
+    step = arch(archive[sp.Role.PRODUCTION_RING]) - arch(archive[sp.Role.SECONDARY_RING])
+    production = by_role[sp.Role.PRODUCTION_RING]
+    house = [r for r in prod["Rig"]["Rings"] if r["Role"] == rings.NEW_RING_ROLE]
+    expect(all(within(mid(r), mid(production) + k * step) and within(r["ZMin"], production["ZMin"])
+               and within(r["OuterR"] - r["InnerR"], production["OuterR"] - production["InnerR"])
+               for k, r in enumerate(house, 1)), "house rings on the production ring's section, the archive's spacing")
+
+
+def test_carrier_breaks(prod):
+    """On the real rows: only the secondary's strips break, round its PA carriers; its underside lines don't read the
+    carriers, and every ring piece keeps an underside run (a side break leaves no underside gap)."""
+    carriers = [rig.carrier_corners(h[rig.PA_CARRIER]) for h in prod["Rig"][rig.RIG_PA]]
+    broken = {r["Id"]: [k for k in range(r["Segments"]) if len(strips.strip_runs(r, k, carriers)) > 1]
+              for r in prod["Rig"]["Rings"]}
+    secondary = next(r for r in prod["Rig"]["Rings"] if r["Role"] == sp.Role.SECONDARY_RING)
+    expect(len(broken[secondary["Id"]]) > 0, "the PA carriers break the secondary's strips")
+    expect(all(len(v) == 0 for rid, v in broken.items() if rid != secondary["Id"]), "no other ring's strip breaks")
+    pieces = rig.ring_pieces(secondary)
+    for k in broken[secondary["Id"]]:
+        expect(rig.underside_segments(secondary, pieces, k, carriers)[1]
+               == rig.underside_segments(secondary, pieces, k, [])[1], "carriers leave piece %d's underside whole" % k)
+    t = sr.reader(prod).decoded()
+    col = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    meta = t[sr.KEY_META]
+    white = sp.FINISH[rig.FINISH_LIT]
+    runs = {}
+    for row in t[sr.KEY_PARTS]:
+        if row[col["finish"]] == white and row[col["meta"]] > 0:
+            runs.setdefault(meta[row[col["meta"]] - 1][0], []).append(row)
+    for r in prod["Rig"]["Rings"]:
+        step = 360 / r["Segments"]
+        have = {math.floor(((math.degrees(math.atan2(q[col["cy"]] - r["Centre"][1], q[col["cx"]] - r["Centre"][0]))
+                             - rig.RING_PHASE) % 360) / step) for q in runs.get(r["Id"], [])}
+        expect(have == set(range(r["Segments"])), "an underside run under every piece of " + r["Id"])
+    # the line passes under each break: a run covers the strip's cut on a broken piece
+    for k in broken[secondary["Id"]]:
+        parts = strips.strip_runs(secondary, k, carriers)
+        (x0, y0, _), (x1, y1, _) = parts[0][0], parts[1][0]
+        gap_mid = ((x0 + x1) / 2, (y0 + y1) / 2)
+        covered = False
+        for q in runs[secondary["Id"]]:
+            yaw = math.radians(q[col["yaw"]])
+            d = (gap_mid[0] - q[col["cx"]]) * math.cos(yaw) + (gap_mid[1] - q[col["cy"]]) * math.sin(yaw)
+            side = (gap_mid[0] - q[col["cx"]]) * -math.sin(yaw) + (gap_mid[1] - q[col["cy"]]) * math.cos(yaw)
+            if abs(d) <= q[col["sx"]] / 2 and abs(side) < secondary["OuterR"] - secondary["InnerR"] + strips.STRIP_T:
+                covered = True
+        expect(covered, "the underside line passes under piece %d's break" % k)
 
 
 def test_strips(prod):
