@@ -30,6 +30,10 @@
 --     state: Rest its own KeyRingTransparency ring, Lit the Lit ring (or the accent), Unavailable the Disabled ring;
 --     its label stays Primary.
 --   HudChips.state(chip, state, tween?), HudChips.fill(chip, on), HudChips.text(chip | pill, text).
+--   HudChips.pending(chip, still) -> stop: the chip's ring pulses (HudPulse.ring; the accent, else Led) until stop, which
+--     repaints the ring for the chip's state at once; `still` holds it steady. Meanwhile HudChips.state leaves the ring to
+--     the pulse (its text, face and key ring still update), and the label and fill never change for it. A new pending on
+--     the same chip ends the last one. stop is safe to call twice and after the chip is destroyed.
 --   HudChips.pair(parent, optsA, optsB) -> (Chip, Chip, Frame): two chips (kind default Footer) in equal halves
 --     RowGap apart, in a transparent row ChipHeight tall and its parent's width.
 --   HudChips.pill(parent, opts) -> Pill: `text`, `size` (PillSize: Small PillSmallHeight with the label size and
@@ -48,6 +52,7 @@ local TweenService = game:GetService("TweenService")
 local HudIcons = require("./HudIcons")
 local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
+local HudPulse = require("./HudPulse")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 
@@ -87,6 +92,7 @@ export type Chip = {
 	ink: boolean,
 	pressable: boolean,
 	activated: RBXScriptConnection,
+	pending: (() -> ())?, -- the stop of the pending pulse on its ring, while one runs (HudChips.pending)
 }
 
 export type PillOptions = {
@@ -217,6 +223,19 @@ local function paintKeyRing(chip: Chip, tween: TweenInfo?)
 	end
 end
 
+-- a chip's own ring for its kind and state
+local function paintChipRing(chip: Chip, tween: TweenInfo?)
+	local state = chip.state
+	if chip.kind == ChipKind.Cancel and state ~= State.Unavailable then
+		local fill = HudLook.number(N.CancelFillTransparency)
+		paintRing(chip.ring, HudLook.color(N.Led), HudLayout.over(fill, fill), tween)
+	elseif state == State.Lit and chip.accent ~= nil then
+		paintRing(chip.ring, chip.accent, HudLook.number(N.RingLitTransparency), tween)
+	else
+		HudText.ringRole(chip.ring, RING_ROLE[state], tween)
+	end
+end
+
 function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	assert(TEXT_ROLE[state] ~= nil, "HudChips: no state " .. tostring(state))
 	chip.state = state
@@ -231,17 +250,30 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	if chip.icon ~= nil then
 		HudIcons.tint(chip.icon, role, tween)
 	end
-	if cancel and usable then
-		local fill = HudLook.number(N.CancelFillTransparency)
-		paintRing(chip.ring, HudLook.color(N.Led), HudLayout.over(fill, fill), tween)
-	elseif state == State.Lit and chip.accent ~= nil then
-		paintRing(chip.ring, chip.accent, HudLook.number(N.RingLitTransparency), tween)
-	else
-		HudText.ringRole(chip.ring, RING_ROLE[state], tween)
+	if chip.pending == nil then -- a new tween on the ring would end the pulse; its stop repaints it
+		paintChipRing(chip, tween)
 	end
 	paintKeyRing(chip, tween)
 	local colour, alpha = face(chip)
 	paintFace(chip.root, colour, alpha, tween)
+end
+
+function HudChips.pending(chip: Chip, still: boolean): () -> ()
+	local last = chip.pending
+	if last ~= nil then
+		last()
+	end
+	local stopPulse = HudPulse.ring(chip.ring, if chip.accent ~= nil then chip.accent else HudLook.color(N.Led), still)
+	local stop: () -> ()
+	stop = function()
+		stopPulse()
+		if chip.pending == stop then
+			chip.pending = nil
+			paintChipRing(chip)
+		end
+	end
+	chip.pending = stop
+	return stop
 end
 
 function HudChips.fill(chip: Chip, on: boolean)

@@ -11,14 +11,16 @@
 -- CONFETTI are momentary actions beside the cue, each on its own channel on every venue's Configuration (ClubLife and the
 -- stadium's; VenueAt.channels): lit from its latest time stamp (FogAt, ConfettiAt)
 -- for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest. It
--- follows the state, never the tap.
+-- follows the state, never the tap. A press's outline pends (ui.pending, one for the row) until what it asks changes on
+-- any venue's Configuration: a cue's and AUTO's until the server's raw At (LightsRow.pends: not AUTO while AUTO is lit,
+-- which asks for the state in force), FOG BLAST's until FogAt, CONFETTI's until ConfettiAt.
 --   PanelLights.club(folder) -> Club   the club's names and values this row reads, required from
 --     ReplicatedStorage.DalbitClub (ClubLightsNames, ClubClientNames, ClubLightsConfig and ClubBlastsConfig, found by
 --     SkyNames.Other's names, and VenueAt by ClubLightsNames.Module's, typed from their fixed places)
 --   PanelLights.labels(club) -> { string }   the actions' labels, in KINDS' order
 --   PanelLights.new(ui, parent, club, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; club: PanelLights.club's; changed: the panel's refresh, called when
---     each Configuration arrives, when its FogAt or ConfettiAt or the player's Running changes, and when a momentary action's
+--     each Configuration arrives, when its At, FogAt or ConfettiAt or the player's Running changes, and when a momentary action's
 --     window ends (its connections, its finder and its one wake in ui.scope).
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelLights. Mirror of studio/sky/client/PanelLights.luau in the project
 -- folder.
@@ -28,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
 local LightsRow = require("./LightsRow")
+local PendingRules = require("./PendingRules")
 local Kit = require("../DalbitShared/Kit")
 
 type ClubLightsNamesApi = typeof(require(ReplicatedStorage.DalbitClub.ClubLightsNames))
@@ -69,22 +72,39 @@ function PanelLights.new(ui: PanelUi.Ui, parent: Instance, club: Club, changed: 
 	local A, AUTO = names.Attr, names.Kind.Auto
 	local box = ui.section(parent)
 	local now = ui.row(box, PanelUi.WORDS.Lights)
-	local chips = ui.actions(box, PanelLights.labels(club), function(index: number)
-		ui.ask(N.Request.Lights, names.KINDS[index])
-	end)
-
 	local player = Players.LocalPlayer
 	local RUNNING = names.Player.Running
 	local lives: { Instance } = {} -- each Configuration, once it is here
+	local function read(): string
+		return LightsRow.lit(player:GetAttribute(RUNNING), AUTO)
+	end
+	-- a press's wait: the attribute on every Configuration found so far
+	local function readOf(attr: string): () -> string
+		return function(): string
+			local count = #lives
+			local values = table.create(count)
+			for i, life in lives do
+				values[i] = life:GetAttribute(attr)
+			end
+			return PendingRules.token(table.unpack(values, 1, count))
+		end
+	end
+	local chips: { PanelUi.Chip }
+	chips = ui.actions(box, PanelLights.labels(club), function(index: number)
+		local kind = names.KINDS[index]
+		if LightsRow.pends(kind, read(), AUTO) then
+			local m = moments[kind]
+			ui.pending.chip(box, chips[index], readOf(if m ~= nil then m.attr else A.At))
+		end
+		ui.ask(N.Request.Lights, kind)
+	end)
+
 	local wake: thread? = nil -- the refresh when a momentary action's window next ends
 	local function stopWake()
 		if wake ~= nil then
 			task.cancel(wake)
 			wake = nil
 		end
-	end
-	local function read(): string
-		return LightsRow.lit(player:GetAttribute(RUNNING), AUTO)
 	end
 	-- a momentary action's seconds left lit, the longest of any venue's, or nil
 	local function momentLeft(m: Moment): number?
@@ -120,7 +140,7 @@ function PanelLights.new(ui: PanelUi.Ui, parent: Instance, club: Club, changed: 
 		ui.spawn(function()
 			local found = ReplicatedStorage:WaitForChild(name)
 			table.insert(lives, found)
-			for _, attr in { A.FogAt, A.ConfettiAt } do
+			for _, attr in { A.At, A.FogAt, A.ConfettiAt } do
 				ui.scope:add(found:GetAttributeChangedSignal(attr):Connect(stateChanged))
 			end
 			stateChanged()

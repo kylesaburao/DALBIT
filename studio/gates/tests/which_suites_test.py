@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Offline checks of studio/gates/which_suites.py on a small temporary tree, never the repo. Each check names the failure
-it catches. Prints PASS or FAIL per check, then DONE, and exits nonzero on a failure. Run from the repo root:
+"""Offline checks of studio/gates/which_suites.py on a small temporary tree, plus one read of the real numerics README and
+manifest. Each check names the failure it catches. Prints PASS or FAIL per check, then DONE, and exits nonzero on a failure. Run from the repo root:
     python3 studio/gates/tests/which_suites_test.py
 """
+import json
 import os
 import sys
 import tempfile
@@ -150,7 +151,22 @@ def old_new(old_needle, new_needle=None):
     return kit_map.merge(kit_map.kit_change(KIT, [(line_of(old_needle), 1)]), kit_map.kit_change(KIT, [new_range]))
 
 
+def check_numerics_commands():
+    """The real README's commands against what the reminder prints for a real manifest input."""
+    with open(os.path.join(ws.REPO, ws.NUMERICS_MANIFEST), encoding="utf-8") as f:
+        an_input = next(iter(json.load(f)[ws.NUMERICS_DEPENDENCIES]))
+    with open(os.path.join(ws.REPO, ws.NUMERICS_README), encoding="utf-8") as f:
+        blocks = f.read().split("```")[1::2]
+    script = "generate_numerics.py"
+    documented = [line for block in blocks for line in block.split("\n") if script in line]
+    printed = [line.strip() for line in ws.numerics_lines(ws.REPO, {an_input})[1:]]
+    check("the numerics reminder prints the README's fenced commands, or a README command change leaves "
+          "\"regenerate, then check:\" with nothing after it",
+          documented != [] and printed == documented, (printed, documented))
+
+
 def main():
+    check_numerics_commands()
     with tempfile.TemporaryDirectory() as root:
         for path, text in FILES.items():
             full = os.path.join(root, path)
