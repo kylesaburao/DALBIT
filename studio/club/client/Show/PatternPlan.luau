@@ -1,7 +1,7 @@
 --!strict
 -- PatternPlan: which stretches of a track play a high-energy laser pattern (brief 46 items 62 and 64), compiled once per
 -- track. A phrase's energy is its mean Energy over the track's top phrase mean. A cue with a room row, inside a phrase,
--- takes a pattern when:
+-- takes a pattern when (a calm row only inside a drop: a drop phrase or a phrase holding a major drop):
 --   - its row has rapid and the phrase's energy reaches rapid.minEnergy; or
 --   - the phrase holds a major drop (a peak, high energy by definition); or
 --   - the phrase is a drop phrase (dropShare of its beats in drop sections) or the track is in the hard set, and its
@@ -13,7 +13,7 @@
 -- 16th past the cap plays as an 8th. Before the first phrase start the grid runs back by the first phrase's length.
 --
 -- API:
---   PatternPlan.pick(params, rapid, hard, drop, peak, energy) -> boolean
+--   PatternPlan.pick(params, rapid, hard, drop, peak, energy, calm?) -> boolean
 --     whether a phrase's stretch takes a pattern, by the rules above;
 --   PatternPlan.compile(input) -> Outcome<Plan>
 --     the plan's spans in beat order, each with its LaserRow (a look of RoomNames' RapidFire or TowerShapes), frozen.
@@ -84,8 +84,12 @@ function PatternPlan.pick(
 	hard: boolean,
 	drop: boolean,
 	peak: boolean,
-	energy: number
+	energy: number,
+	calm: boolean?
 ): boolean
+	if calm == true then
+		return drop or peak
+	end
 	if peak or (rapid ~= nil and energy >= rapid.minEnergy) then
 		return true
 	end
@@ -204,7 +208,7 @@ function PatternPlan.compile(input: PlanInput): Outcome<Plan>
 			local row = entry.row
 			if row ~= nil and b - a >= p.minBeats then
 				local own = row.laser
-				if PatternPlan.pick(p, own.rapid, input.hard, phrase.drop, phrase.peak, phrase.energy) then
+				if PatternPlan.pick(p, own.rapid, input.hard, phrase.drop, phrase.peak, phrase.energy, own.calm) then
 					if pattern == nil then
 						turns += 1
 						pattern = if turns % 2 == 1 then PATTERN.Fire else PATTERN.Shapes

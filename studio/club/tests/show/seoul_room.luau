@@ -192,6 +192,22 @@ local function checkTowers(projectors: { RoomTypes.Projector }, perTower: number
 	eq(drawn, perTower * #P.Pylons, "the lasers that draw a shape")
 end
 
+test("the quiet scenes are calm rows, off the hard scenes' rapid, and rapid_fire mirrors", function()
+	local calm = { "Void", "Nocturne", "Afterglow", "Rest", "Orbit" }
+	local isCalm: { [string]: boolean } = {}
+	for _, scene in calm do
+		isCalm[scene] = true
+	end
+	local show = Kit.ShowVenues.hanmadang.Show
+	for scene, row in show.Rooms do
+		eq(row.laser.calm == true, isCalm[scene] == true, scene .. "'s calm")
+		if isCalm[scene] == true then
+			eq(row.laser.rapid, nil, scene .. "'s rapid")
+		end
+	end
+	eq(show.Lasers.patterns.fireRelationship, RoomNames.Relationship.Mirrored, "rapid_fire's relationship")
+end)
+
 test("tower shapes: Kit's perTower of each tower's Wall and Speaker lasers draw, one value moves it", function()
 	local show = Kit.ShowVenues.hanmadang.Show
 	checkTowers(ROOM.lasers.projectors, show.TowerShapes.perTower)

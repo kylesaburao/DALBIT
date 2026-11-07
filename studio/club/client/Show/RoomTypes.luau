@@ -51,7 +51,8 @@ export type LaserSpan = {
 }
 
 -- a scene's laser row: its look, how the banks relate, the look's period in beats and the share of rays lit. rapid: the
--- scene always takes the patterns (nil: only where PatternPlan's other rules say). span: set only on the rows
+-- scene always takes the patterns (nil: only where PatternPlan's other rules say). calm: a quiet scene, which takes them
+-- only inside a drop whatever the track or the energy. span: set only on the rows
 -- PatternPlan makes for the looks rapid_fire and tower_shapes, which need one
 export type LaserRow = {
 	look: LaserLook,
@@ -59,6 +60,7 @@ export type LaserRow = {
 	periodBeats: number,
 	activeShare: number,
 	rapid: LaserRapid?,
+	calm: boolean?,
 	span: LaserSpan?,
 }
 
@@ -86,13 +88,15 @@ export type LaserRay = { x: number, y: number, intensity: number, role: ColourRo
 export type LaserShape = { offset: number, level: number, white: boolean, scan: number }
 
 -- one projector's frame: rays[i] is its ray i, width the beam width scale and brightness the projector's level. shape:
--- set while the projector draws tower_shapes, when its rays carry the level and the role but no aim
+-- set while the projector draws tower_shapes, when its rays carry the level and the role but no aim. limited: true while
+-- the frame's look selects its own lit lasers within the item 71 limit (rapid_fire), so the render's gate leaves it alone
 export type LaserFrame = {
 	projectorId: string,
 	rays: { LaserRay },
 	width: number,
 	brightness: number,
 	shape: LaserShape?,
+	limited: boolean?,
 }
 
 -- the high-energy patterns' tuning (Show/PatternPlan, Lasers, LaserLooks), from the venue's Kit. Beats are musical beats,
