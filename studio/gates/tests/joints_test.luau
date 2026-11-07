@@ -661,6 +661,68 @@ do
 		"undersides on z = 0 whose offsets are -0: one overlap, on z = 0 (" .. #under .. ")")
 end
 
+-- 8e2. Coplanar overlaps far from the origin: the gap is measured along a face's normal ----------------------------
+do
+	local tolC = D.COPLANAR_TOL
+	local FAR = 1800 -- world coordinates of the Seoul roof's skin, where the offsets of two faces read wrong
+	local TILT = 0.004 -- the angle between the two faces' normals: inside one normal key (rounded to tolC)
+	local s, c = math.sin(TILT), math.cos(TILT)
+	-- a plate whose top face (normal +Y) has its centre at top, and a sign over it tilted TILT about Z, the sign's top
+	-- face centred at sign; each record list both ways round
+	local function pair(top, sign, tilted)
+		local plate = {
+			path = "Plate",
+			shape = "Block",
+			pos = { top[1], top[2] - 0.5, top[3] },
+			axes = { X, Y, Z },
+			size = { 20, 1, 20 },
+			key = "Stone",
+		}
+		local t = tilted and TILT or 0
+		local ax, ay = { math.cos(t), math.sin(t), 0 }, { -math.sin(t), math.cos(t), 0 }
+		local hy = 0.05
+		local sgn = {
+			path = "Sign",
+			shape = "Block",
+			pos = { sign[1] - ay[1] * hy, sign[2] - ay[2] * hy, sign[3] - ay[3] * hy },
+			axes = { ax, ay, Z },
+			size = { 4, 2 * hy, 2 },
+			key = "Metal",
+		}
+		return #J.coplanar({ plate, sgn }).overlaps, #J.coplanar({ sgn, plate }).overlaps, ay
+	end
+	local function offset(n, p)
+		return n[1] * p[1] + n[2] * p[2] + n[3] * p[3]
+	end
+	-- a sign gap above the plate, at the x where its tilted offset equals the plate's: the two faces' own offsets
+	-- agree within tolC though the faces stand gap apart
+	local function apart(gap)
+		local y = FAR
+		local x = (c * (y + gap) - y) / s
+		local sign = { x, y + gap, FAR }
+		local a, b, ay = pair({ x, y, FAR }, sign, true)
+		local same = math.abs(offset(ay, sign) - y) <= tolC
+		return a, b, same
+	end
+	for _, gap in { 0.16, 0.9 } do
+		local a, b, same = apart(gap)
+		local what = string.format("a sign %s over a plate at %s studs, normals %s apart", gap, FAR, TILT)
+		check(
+			same and a == 0 and b == 0,
+			what .. ", the faces' own offsets within COPLANAR_TOL: no overlap (" .. a .. ", " .. b .. ")"
+		)
+	end
+	local a, b = pair({ FAR, FAR, FAR }, { FAR, FAR, FAR })
+	check(a == 1 and b == 1, "a sign flush in a plate at " .. FAR .. " studs: one overlap (" .. a .. ", " .. b .. ")")
+	-- the tilted sign flush at its centre, near the origin (where its offset and the plate's agree): its face within
+	-- tolC of the plate's plane across the overlap
+	a, b = pair({ 0, 1, 0 }, { 0, 1, 0 }, true)
+	check(
+		a == 1 and b == 1,
+		"a sign flush in a plate, normals " .. TILT .. " apart: one overlap (" .. a .. ", " .. b .. ")"
+	)
+end
+
 -- 8f. Working swing doors: no pairing or face check across a door's boundary ----------------------
 do
 	local led = { across = D.GLOW_W, depth = D.DIFFUSER_T }
