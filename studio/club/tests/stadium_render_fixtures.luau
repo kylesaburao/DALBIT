@@ -22,7 +22,9 @@
 --   the DJ front lights (StadiumDjLights over a stub counter): the light's name is a Kit.Light key; absent warns once and
 --     writes nothing; bound, each frame's Brightness and Color are DjBrightness times ClubRave.dj's level, the accent while
 --     it takes it, else white, as ClubRave.dj moves; a frame with no level or a cleared bus, a light leaving, and the
---     scope's clean each put it back as built;
+--     scope's clean each put it back as built; a dark cue holds it at Brightness 0, written once, over no level and for a
+--     light streaming in, and cleared it plays again, or stands as built with no level; through the session, a dark cue
+--     darkens it, a held cue doesn't, cleared it plays and no music clears the dark;
 local StadiumRenderKit = require("./StadiumRenderKit")
 local StadiumRenderSession = require("./StadiumRenderSession")
 
@@ -501,7 +503,7 @@ do
 	local bus: any = { heads = { 1 }, headWhite = {} }
 	local said: { string } = {}
 	local djScope = K.Scope.new()
-	DjLights.start(rig, levels, bus, djScope, "stub", function(m: string)
+	local dj = DjLights.start(rig, levels, bus, djScope, "stub", function(m: string)
 		table.insert(said, m)
 	end)
 	K.render:Fire(1 / 60)
@@ -548,11 +550,107 @@ do
 	stub.DescendantAdded:Fire(light)
 	K.render:Fire(1 / 60)
 	check(light.Brightness ~= built, "a light streaming back is rebound")
+	-- a staff dark cue: dark over every state, written once; cleared, it plays this call
+	local NO_LIGHT = 0
+	local playing = light.Brightness
+	check(playing > NO_LIGHT, "a playing light gives light")
+	DjLights.dark(dj, true)
+	check(light.Brightness == NO_LIGHT, "a dark cue darkens the light at once")
+	K.render:Fire(1 / 60)
+	check(light.Brightness == NO_LIGHT, "under a dark cue a frame doesn't play the light")
+	local UNWRITTEN = -1
+	light.Brightness = UNWRITTEN
+	DjLights.dark(dj, true)
+	K.render:Fire(1 / 60)
+	check(light.Brightness == UNWRITTEN, "the dark is written only on a change")
+	light.Brightness = NO_LIGHT
+	levels.level = nil
+	K.render:Fire(1 / 60)
+	check(light.Brightness == NO_LIGHT, "a dark cue holds it dark with no level, where it'd stand as built")
+	DjLights.dark(dj, false)
+	check(light.Brightness == built and light.Color == builtColor, "cleared with no level, it stands as built")
+	levels.level = K.ClubRave.RAVE
+	DjLights.dark(dj, true)
+	stub.DescendantRemoving:Fire(light)
+	check(light.Brightness == built, "leaving under a dark cue, it goes back as built")
+	stub.DescendantAdded:Fire(light)
+	check(light.Brightness == NO_LIGHT, "streaming in under a dark cue, it's dark")
+	DjLights.dark(dj, false)
+	level = K.ClubRave.dj(state, P)
+	check(light.Brightness == C.DjBrightness * level, "cleared, the light plays ClubRave.dj's level again")
+	check(light.Color == P.RedLight, "cleared, the light plays the state's accent again")
+	DjLights.dark(dj, true)
 	djScope:clean()
 	check(light.Brightness == built and light.Color == builtColor, "release restores built Brightness and Color")
 	K.render:Fire(1 / 60)
 	check(light.Brightness == built, "released, the light isn't written")
 	check(#said == 1, "the warning stays one")
+	local noLevels = K.Scope.new()
+	check(DjLights.start(rig, nil, bus, noLevels, "stub", function() end) == nil, "no head levels gives no handle")
+	noLevels:clean()
+end
+
+-- the DJ front lights' dark cue through the session's frame, on the real head levels
+do
+	local NO_LIGHT, DT = 0, 1 / 60
+	local name = K.StadiumRigNames.DjFrontLight
+	local built = K.Kit.Light[name].Brightness
+	local realWrite = K.levelsSeen.write
+	K.levelsSeen.write = function(
+		h: any,
+		target: any,
+		key: any,
+		t: number,
+		swell: number,
+		calm: boolean,
+		event: boolean
+	)
+		h.grids[K.TRACK] = { cues = {}, anchor = 0, beatLen = 0.5 }
+		realWrite(h, target, key, t, swell, calm, event)
+	end
+	-- a plain stub: the mock's IsA knows only a class's own name, and a SurfaceLight is a Light in Roblox
+	local light: any = {
+		Name = name,
+		Brightness = built,
+		Color = K.Kit.LightColorLed,
+		IsA = function(_: any, class: string): boolean
+			return class == "Light"
+		end,
+	}
+	local session = K.startSession(K.venue, K.handle)
+	K.stadiumSection.DescendantAdded:Fire(light)
+	K.cueCalls.over = nil
+	K.render:Fire(DT)
+	K.render:Fire(DT)
+	check(light.Brightness > NO_LIGHT, "through the session, the light plays")
+	K.cueCalls.over = { dark = true, hold = false, lit = false }
+	K.render:Fire(DT)
+	check(light.Brightness == NO_LIGHT, "through the session, a dark cue darkens the light")
+	K.render:Fire(DT)
+	check(light.Brightness == NO_LIGHT, "through the session, a dark cue holds it dark")
+	K.cueCalls.over = { dark = false, hold = true, lit = true }
+	K.render:Fire(DT)
+	check(light.Brightness > NO_LIGHT, "through the session, a held cue leaves it playing")
+	K.cueCalls.over = { dark = true, hold = false, lit = false }
+	K.render:Fire(DT)
+	K.cueCalls.over = nil
+	K.render:Fire(DT)
+	check(light.Brightness > NO_LIGHT, "through the session, the dark cue cleared, it plays again")
+	K.cueCalls.over = { dark = true, hold = false, lit = false }
+	K.render:Fire(DT)
+	check(light.Brightness == NO_LIGHT, "through the session, dark again")
+	K.tagRemoved:Fire(K.music)
+	K.render:Fire(DT)
+	check(light.Brightness == built, "no music clears the dark: as built")
+	K.tagAdded:Fire(K.music)
+	K.cueCalls.over = nil
+	K.render:Fire(DT)
+	K.render:Fire(DT)
+	check(light.Brightness > NO_LIGHT, "the music back, it plays")
+	session.scope:clean()
+	session.release()
+	check(light.Brightness == built, "stop puts the light back as built")
+	K.levelsSeen.write = realWrite
 end
 
 do
