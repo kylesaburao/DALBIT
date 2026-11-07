@@ -16,10 +16,17 @@
 --     LASER_FRAMES: the laser ray count and a hash of the rays' x, y and intensity, from RoomShow.evaluate at
 --     SAMPLE_RATE;
 --     OUTPUT and LASER_OUTPUT: a hash of RoomShow's output over the same samples, split by the output's top-level keys:
---     the lasers' frames and hasLasers on the laser side; context, architecture, wash, strobe and atmosphere on the other.
+--     the lasers' frames and hasLasers on the laser side; context, architecture, wash, strobe and atmosphere on the other;
+--     ROOMRATE: the highest rate of the plan's accepted cluster starts over the guard's window, every family together,
+--     and the cap Flash.MaxRate; CALMRATE: the same for the reduced-motion plan (which accepts no flash) against
+--     Flash.CalmRate;
+--     NOLASER_ACCEPTED, NOLASER_ROOMRATE and NOLASER_OUTPUT: ACCEPTED, ROOMRATE and OUTPUT again for the room with no
+--     lasers: the guard's plan over every other family's onsets (noLaserPlan) and a fresh compile played with the gates
+--     over it (withPlan). They read no laser value, so a change to the lasers alone leaves them the same.
 -- The flash budget is shared: every family's onsets go through one FlashGuard plan (RoomShow.compile), where a laser
 -- onset can start or join another family's cluster and takes budget before the events' lower rank. So a change to the
--- lasers alone can also move ACCEPTED and, through the architecture's flash gate and the accepted events, OUTPUT.
+-- lasers alone can also move ACCEPTED, ROOMRATE and, through the architecture's flash gate, OUTPUT; the NOLASER_ lines
+-- show those lines' values without the lasers. CUES and ONSETS read no flash plan, so they have no NOLASER_ line.
 -- Every hash step's operand stays where % is exact, so the plain interpreter and native code print the same text.
 -- It does not cover reduced motion, forced scenes, the moving heads' evaluate or what the Roblox renderers do with these
 -- values. It compares nothing itself: it exits nonzero only on an error, and ends with DONE. To run it alone, from the
@@ -33,6 +40,7 @@ local FlashGuard = require("../../client/Show/FlashGuard")
 local RaveShow = require("../../client/RaveShow")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomShow = require("../../client/Show/RoomShow")
+local RoomTypes = require("../../client/Show/RoomTypes")
 local Semantic = require("../../client/Show/Semantic")
 local TrackData = require("../../client/Show/TrackData")
 local VenueTrack = require("../../client/VenueTrack")
@@ -59,6 +67,8 @@ local LASER_WORD = "laser"
 -- keys that hold laser values without LASER_WORD in their name: Kit.ClubLife.Show.RoomClub, the lasers at Club
 local LASER_KEYS: { [any]: boolean } = table.freeze({ RoomClub = true })
 local LASER_PREFIX = "LASER_"
+local NOLASER_PREFIX = "NOLASER_"
+local RATE_FORMAT = "%.3f"
 local LASER_REQUEST = RoomShow.requestId(RoomNames.RoomFamily.Lasers, "")
 
 local function sortedKeys(t: { [any]: any }): { any }
@@ -270,35 +280,105 @@ local deps: any = {
 }
 local comfort: any = { flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = false }
 
-for _, key in Kit.Sound.Party.Eclipse do
-	local t: any = VenueTrack.compile(deps, key, TrackData[key].duration, comfort, ClubWarn.new("compile", warnLine))
+local flashKit = venue.Show.Flash
+
+-- every sample of the track t at SAMPLE_RATE where its clock and semantic stream answer: show evaluated, then frame
+-- with its output
+local function play(t: any, show: any, duration: number, frame: (output: any) -> ())
+	local sample, state, inputs = t.sample, t.state, t.inputs
+	for i = 0, math.floor(duration * SAMPLE_RATE) do
+		local song = i / SAMPLE_RATE
+		if Beat.sample(t.clock, song, sample) and Semantic.at(show.semantic, song, state) then
+			inputs.beat, inputs.beatSeconds = sample.beat, sample.period
+			inputs.accent = state.accent or RoomNames.Accent.AccentA
+			inputs.allAccent, inputs.energy = state.allAccent, state.energy
+			inputs.reduceMotion, inputs.flashMaxRate = false, t.flashMaxRate
+			RoomShow.evaluate(show, song, inputs)
+			frame(show.output)
+		end
+	end
+end
+
+-- the guard's normal-motion plan over a compiled room's onsets of every family but the lasers, with the room's flash
+-- params: the plan a room with no lasers compiles, since no other family's onsets read the lasers (RoomShow
+-- familyOnsets)
+local function noLaserPlan(r: any): any
+	local requests: { RoomTypes.FlashRequest } = {}
+	for family, onsets in r.onsets do
+		if family ~= RoomNames.RoomFamily.Lasers then
+			for _, onset in onsets do
+				local id = RoomShow.requestId(family, onset.id)
+				table.insert(requests, { time = onset.time, family = family, priority = onset.priority, id = id })
+			end
+		end
+	end
+	local plan = FlashGuard.compile(requests, room.flash, false)
+	if not plan.ok then
+		error("eclipse_dump: the no-laser flash plan failed: " .. tostring(plan.reason))
+	end
+	return plan.value
+end
+
+-- the compiled room r with plan as its flash plan and every family's gate over it, as RoomShow.compile makes them
+local function withPlan(r: any, plan: any): any
+	local show = table.clone(r)
+	show.flash = plan
+	show.laserGate = FlashGuard.gate(plan, RoomNames.RoomFamily.Lasers, room.flashTolerance)
+	show.archGate = FlashGuard.gate(plan, RoomNames.RoomFamily.Architecture, room.flashTolerance)
+	show.headsGate = FlashGuard.gate(plan, RoomNames.RoomFamily.Heads, room.flashTolerance)
+	return show
+end
+
+-- the plan's highest rate of accepted cluster starts over the guard's window, and the cap it is held to
+local function printRate(name: string, key: string, plan: any, cap: number)
+	local most = 0
+	for _, start in plan.starts do
+		most = math.max(most, FlashGuard.count(plan, start - room.flash.window, start))
+	end
+	print(name, key, string.format(RATE_FORMAT, most / room.flash.window), string.format(RATE_FORMAT, cap))
+end
+
+-- one track's lines with the room as compiled
+local function printTrack(key: string, duration: number)
+	local t: any = VenueTrack.compile(deps, key, duration, comfort, ClubWarn.new("compile", warnLine))
 	local r = t.room
 	printPartition("CUES", key, r.cues.entries)
 	printPartition("ONSETS", key, r.onsets)
 	local acceptedFree, acceptedLaser = splitAccepted(FlashGuard.acceptedIds(r.flash))
 	printSplit("ACCEPTED", key, acceptedFree, acceptedLaser)
-	local sample, state, inputs = t.sample, t.state, t.inputs
 	local rays, n, free, laser = 0, 0, 0, 0
-	for i = 0, math.floor(TrackData[key].duration * SAMPLE_RATE) do
-		local song = i / SAMPLE_RATE
-		if Beat.sample(t.clock, song, sample) and Semantic.at(r.semantic, song, state) then
-			inputs.beat, inputs.beatSeconds = sample.beat, sample.period
-			inputs.accent = state.accent or RoomNames.Accent.AccentA
-			inputs.allAccent, inputs.energy = state.allAccent, state.energy
-			inputs.reduceMotion, inputs.flashMaxRate = false, t.flashMaxRate
-			RoomShow.evaluate(r, song, inputs)
-			for _, f in r.output.lasers do
-				for _, ray in f.rays do
-					rays = foldRay(rays, ray)
-					n += 1
-				end
+	play(t, r, duration, function(output: any)
+		for _, f in output.lasers do
+			for _, ray in f.rays do
+				rays = foldRay(rays, ray)
+				n += 1
 			end
-			free = digestSide(free, r.output, false)
-			laser = digestSide(laser, r.output, true)
 		end
-	end
+		free = digestSide(free, output, false)
+		laser = digestSide(laser, output, true)
+	end)
 	print(LASER_PREFIX .. "FRAMES", key, n, rays)
 	print("OUTPUT", key, free)
 	print(LASER_PREFIX .. "OUTPUT", key, laser)
+	printRate("ROOMRATE", key, r.flash, flashKit.MaxRate)
+	printRate("CALMRATE", key, r.calmFlash, flashKit.CalmRate)
+end
+
+-- one track's NOLASER_ lines: a fresh compile (its own rigs and output) played under the plan with no laser onsets
+local function printBare(key: string, duration: number)
+	local t: any = VenueTrack.compile(deps, key, duration, comfort, ClubWarn.new("compile", warnLine))
+	local plan = noLaserPlan(t.room)
+	print(NOLASER_PREFIX .. "ACCEPTED", key, canon(FlashGuard.acceptedIds(plan)))
+	printRate(NOLASER_PREFIX .. "ROOMRATE", key, plan, flashKit.MaxRate)
+	local free = 0
+	play(t, withPlan(t.room, plan), duration, function(output: any)
+		free = digestSide(free, output, false)
+	end)
+	print(NOLASER_PREFIX .. "OUTPUT", key, free)
+end
+
+for _, key in Kit.Sound.Party.Eclipse do
+	printTrack(key, TrackData[key].duration)
+	printBare(key, TrackData[key].duration)
 end
 print("DONE")
