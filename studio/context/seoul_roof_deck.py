@@ -70,7 +70,9 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_deck_joints as joints_of   # the board joints under the joints gate
 import seoul_roof_ribs as ribs
+import seoul_roof_ribs_corner as corr   # the gate's corner measure's boxes
 import seoul_roof_ribs_layout as rlay
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -110,6 +112,8 @@ COVER_STEP = 2.0          # the cover check's grid
 COVER_CELL = 8.0          # the cover check's plan hash
 BIG = 1.0e6               # an open end of a board's window
 LIFT_THIN_MIN = 0.25      # a lifted board keeps at least this share of its thickness
+LIFT_STEP = sc.kit_detail("JOINT_TOL")   # consecutive boards' lifts differ by at most this, their centre lines
+                          # within half of it (seoul_roof_deck_joints)
 LIFT_ROUNDS = 4           # rounds of lifting boards off what they meet (a lift can change the axis their overlap reads on)
 CHAIN_SHARE = 0.5         # a board at least this share of a joint member's aspect (Kit.Detail.JOINT_ASPECT) long for its
                           # width shares its end lines with such neighbours
@@ -852,14 +856,24 @@ def _cut_run(shell: geom.Shell, bay: Bay, sz: Sizes) -> CutRun:
     splits = 0
     for r in range(SPLIT_ROUNDS + 1):
         fits, ends = _fit_run(shell, bay, cuts, sz)
+        turns = joints_of.corner_turns([_box(f, sz) for f in fits], BAR_ASPECT, JOINT_TOL)
+        longer = {k if cuts[k + 1] - cuts[k] >= cuts[k + 2] - cuts[k + 1] else k + 1 for k in turns}
         split = [k for k, f in enumerate(fits)
-                 if _over(f, sz) and (cuts[k + 1] - cuts[k]) / 2 >= BOARD_MIN]
+                 if (_over(f, sz) or k in longer) and (cuts[k + 1] - cuts[k]) / 2 >= BOARD_MIN]
         if len(split) == 0 or r == SPLIT_ROUNDS:
             break
         splits += len(split)
         for k in reversed(split):
             cuts.insert(k + 1, (cuts[k] + cuts[k + 1]) / 2)
     return cuts, fits, ends, splits
+
+
+def _box(f: Fit, sz: Sizes) -> corr.Box:
+    """A board as the joints gate reads it (seoul_roof_ribs_corner.Box): its region's s and w extents, sz.t thick."""
+    if len(f.region) < 3:
+        return corr.box(f.fr.o, f.fr.t, f.fr.n, 0.0, 0.0, sz.t)
+    ss, ws = [p[0] for p in f.region], [p[1] for p in f.region]
+    return corr.box(f.fr.o, f.fr.t, f.fr.n, max(ss) - min(ss), max(ws) - min(ws), sz.t)
 
 
 def _lifted(f: Fit, bay: Bay, ends: Ends, sz: Sizes, lift: float) -> tuple[list[P2], float, Sizes]:
@@ -925,10 +939,20 @@ def _deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], c
     held: dict[str, CutRun] = {}
     d = _lay_deck(shell, dims, spines, lifts, held)
     for _ in range(LIFT_ROUNDS):
-        if not _add_lifts(d, others, lifts):
+        met = _add_lifts(d, others, lifts)
+        if not (joints_of.even(_runs(d), lifts, LIFT_STEP) or met):
             break
         d = _lay_deck(shell, dims, spines, lifts, held)
     return d
+
+
+def _runs(d: Deck) -> list[list[str]]:
+    """The boards' ids by run, in order (a run is a bay's: its owner number less the board's)."""
+    out: dict[tuple[int, int], list[str]] = {}
+    for b in d.boards:
+        owner = b.parts[0].owner
+        out.setdefault((owner[1], owner[2] // OWNER_STRIDE), []).append(b.sid)
+    return list(out.values())
 
 
 def _add_lifts(d: Deck, others: list[list[Any]], lifts: dict[str, float]) -> bool:
