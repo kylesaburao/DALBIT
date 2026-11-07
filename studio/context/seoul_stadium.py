@@ -13,8 +13,10 @@ API (seoul_plan's section contract):
     entrances   the entrances module's records {key, sourceId, kind, x, y, inX, inY, yaw, width} ([] until it exists)
     interfaces  plan studs peers read: washR, washZ0, washZ1 (s3's wash mounts on the concourse roof's inner fascia),
                 drumTop, finR (the fins' outer radius), glazingR (the glazing's outer face), slabBottom, deckTop,
-                deckBottom, deckOpeningR (s5's heads stay inside it), djStandR (the DJs' stand ring,
-                seoul_stadium_stage.dj_stand_r)
+                deckBottom, deckOpeningR (s5's heads stay inside it), djStandR (the DJs' stand ring today,
+                seoul_stadium_stage.dj_stand_r); brief 53's podium: stageR (dims.PODIUM_R), parapetR (its parapet's
+                inner face, dims.PODIUM_PARAPET_INNER_R), djSets (dj_sets: the two DJ sets, the main one first),
+                djWalkR0 and djWalkR1 (the DJs' walk band: dj_walk_r -/+ Plan.luau's CLEAR_AISLE / 2)
     omitted     [{id, reason}]: archive objects deliberately not built (omitted(ctx))
     built       [{module, parts}]: the modules that ran, in order, and the Parts rows each added (rows are appended
                 in that order, so module k owns the rows after the first k - 1 modules' counts)
@@ -113,6 +115,9 @@ OMITTED_KEY = "omitted"
 BUILT_KEY = "built"
 BUILT_MODULE, BUILT_PARTS = "module", "parts"
 OMITTED_ID, OMITTED_REASON = "id", "reason"
+# interfaces' djSets records (dj_sets)
+DJ_SET_ID, DJ_SET_DEG, DJ_SET_YAW, DJ_SET_HALF_DEG = "id", "deg", "yaw", "halfDeg"
+DJ_SET_X, DJ_SET_Y, DJ_SET_DJS = "x", "y", "djs"
 
 # peer_openings' keys: the polygon lists, then the step-off lists parallel to them (present with s5's heads).
 OPEN_RISERS, OPEN_WELLS, OPEN_ARRIVAL, OPEN_DECK = "risers", "wells", "arrival", "deck"
@@ -288,10 +293,42 @@ def _check_exit_columns(ctx: Any) -> list[Check]:
              % len(on))]
 
 
-def interfaces(ctx: Any) -> dict[str, float]:
-    """The numbers peers read, in plan studs (s3's keys)."""
+def dj_walk_r(ctx: Any) -> float:
+    """The DJs' stand ring on brief 53's podium, plan studs: today's ring (seoul_stadium_stage.dj_stand_r, the archive's
+    counters on the archive's parapet) moved by dims.PODIUM_SHIFT, as the counters move with the parapet onto
+    dims.PODIUM_R. The DJs' walk band is this ring +/- Plan.luau's CLEAR_AISLE / 2."""
     import seoul_stadium_stage as stage  # here: it imports this module for its opening keys
 
+    return stage.dj_stand_r(ctx) + ctx.studs(dims.PODIUM_SHIFT)
+
+
+def _clear_aisle() -> float:
+    """Plan.luau's aisle minimum, studs (rules.md "Clearance standard")."""
+    import seoul_plan  # the house's Plan.luau values; loaded here so the section's import stays light
+    import seoul_stadium_walk as walk
+
+    return float(seoul_plan.CP["P"][walk.PLAN_CLEAR_AISLE])
+
+
+def dj_sets(ctx: Any) -> list[dict[str, Any]]:
+    """Brief 53's two DJ sets (dims.DJ_SETS, the main set first), plan studs: DJ_SET_ID, DJ_SET_DEG (archive degrees),
+    DJ_SET_YAW (plan yaw of the set's bearing: the way its DJs face, outward), DJ_SET_HALF_DEG (half its span),
+    DJ_SET_X and DJ_SET_Y (its centre on the DJs' stand ring, dj_walk_r) and DJ_SET_DJS (the DJs it holds)."""
+    r = dj_walk_r(ctx) / ctx.studs(1.0)   # metres
+    out: list[dict[str, Any]] = []
+    for set_id, deg in dims.DJ_SETS:
+        a = math.radians(deg)
+        x, y = ctx.xy(r * math.cos(a), r * math.sin(a))
+        out.append({DJ_SET_ID: set_id, DJ_SET_DEG: deg, DJ_SET_YAW: ctx.yaw(deg), DJ_SET_HALF_DEG: dims.DJ_SET_HALF_DEG,
+                    DJ_SET_X: x, DJ_SET_Y: y, DJ_SET_DJS: dims.DJ_SET_DJS})
+    return out
+
+
+def interfaces(ctx: Any) -> dict[str, Any]:
+    """The values peers read, in plan studs (s3's keys)."""
+    import seoul_stadium_stage as stage  # here: it imports this module for its opening keys
+
+    walk_r, aisle = dj_walk_r(ctx), _clear_aisle()
     return {
         "washR": ctx.studs(dims.INNER_FASCIA_R),
         "washZ0": ctx.z(dims.CONCOURSE_CLEAR),
@@ -304,6 +341,11 @@ def interfaces(ctx: Any) -> dict[str, float]:
         "deckBottom": ctx.z(dims.DECK_BOTTOM),
         "deckOpeningR": ctx.studs(dims.OPENINGS_INSIDE_R),
         "djStandR": stage.dj_stand_r(ctx),
+        "stageR": ctx.studs(dims.PODIUM_R),
+        "parapetR": ctx.studs(dims.PODIUM_PARAPET_INNER_R),
+        "djSets": dj_sets(ctx),
+        "djWalkR0": walk_r - aisle / 2,
+        "djWalkR1": walk_r + aisle / 2,
     }
 
 
