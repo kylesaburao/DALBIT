@@ -120,6 +120,9 @@ local function laserParams(): LaserParams
 	}
 end
 
+-- no energy curve, so Energy reads the sections' energies
+local NO_CURVES: any = {}
+
 -- a 120 BPM track of 8 phrases, with these (startBeat, endBeat, label, energy) sections
 local function analysisOf(sections: { ShowTypes.Section }): ShowTypes.TrackAnalysis
 	local beats: { number } = {}
@@ -142,7 +145,7 @@ local function analysisOf(sections: { ShowTypes.Section }): ShowTypes.TrackAnaly
 		downbeats = downbeats,
 		phrases = phrases,
 		sections = sections,
-		curves = {} :: any,
+		curves = NO_CURVES,
 		missing = {},
 	}
 end
@@ -164,14 +167,20 @@ local function roomRow(rapid: RoomTypes.LaserRapid?): RoomTypes.RoomRow
 	return row
 end
 
-local function scoreOf(cues: { { any } }): ShowTypes.ShowScore
+type TestCue = { scene: ShowTypes.SceneId, a: number, b: number }
+
+local function cue(scene: ShowTypes.SceneId, a: number, b: number): TestCue
+	return { scene = scene, a = a, b = b }
+end
+
+local function scoreOf(cues: { TestCue }): ShowTypes.ShowScore
 	local list: { ShowTypes.ScoreCue } = {}
 	for i, c in cues do
 		list[i] = {
 			id = "c" .. i,
-			sceneId = c[1],
-			startBeat = c[2],
-			endBeat = c[3],
+			sceneId = c.scene,
+			startBeat = c.a,
+			endBeat = c.b,
 			variation = 0,
 			variationKey = "k",
 		}
@@ -182,7 +191,7 @@ end
 
 local function planOf(
 	sections: { ShowTypes.Section },
-	cues: { { any } },
+	cues: { TestCue },
 	rows: { [ShowTypes.SceneId]: RoomTypes.RoomRow },
 	hard: boolean,
 	peaks: { number },
@@ -208,7 +217,7 @@ end
 
 -- a plain row over the whole track, the sections' energy 1 in drops and low elsewhere
 local ROWS = { [SCENE.Tidal] = roomRow(nil), [SCENE.Hammer] = roomRow({ minEnergy = 0.5 }) }
-local WHOLE = { { SCENE.Tidal, 0, TRACK_BEATS } }
+local WHOLE = { cue(SCENE.Tidal, 0, TRACK_BEATS) }
 
 local function patternAt(plan: PatternPlan.Plan, beat: number): RoomTypes.LaserLook?
 	local row = PatternPlan.rowAt(plan, beat)
@@ -244,7 +253,7 @@ test("a hard track's loud phrases take turns; a rapid row plays under the bar; a
 	local hard = planOf(sections, WHOLE, ROWS, true, {}, CAP_FAST)
 	check(patternAt(hard, 10) == LOOK.RapidFire and patternAt(hard, 40) == LOOK.TowerShapes, "hard's turns")
 	check(patternAt(hard, 130) == nil, "hard under the bar")
-	local rapid = planOf(sections, { { SCENE.Hammer, 0, TRACK_BEATS } }, ROWS, false, {}, CAP_FAST)
+	local rapid = planOf(sections, { cue(SCENE.Hammer, 0, TRACK_BEATS) }, ROWS, false, {}, CAP_FAST)
 	check(patternAt(rapid, 130) ~= nil, "a rapid row at 0.6 of the top")
 	local peak = planOf(sections, WHOLE, ROWS, false, { 140 }, CAP_FAST)
 	check(patternAt(peak, 130) == LOOK.RapidFire and patternAt(peak, 170) == nil, "the peak's phrase alone")
@@ -252,10 +261,10 @@ end)
 
 test("a short stretch and BASELINE keep their own look, and a phrase's stretches share a turn", function()
 	local cues = {
-		{ SCENE.Baseline, 0, 32 },
-		{ SCENE.Ignition, 32, 36 },
-		{ SCENE.Tidal, 36, 64 },
-		{ SCENE.Hammer, 64, TRACK_BEATS },
+		cue(SCENE.Baseline, 0, 32),
+		cue(SCENE.Ignition, 32, 36),
+		cue(SCENE.Tidal, 36, 64),
+		cue(SCENE.Hammer, 64, TRACK_BEATS),
 	}
 	local rows = table.clone(ROWS)
 	rows[SCENE.Ignition] = roomRow(nil)
@@ -466,14 +475,13 @@ test("rapid_fire and tower_shapes allocate nothing per frame", function()
 	local ctx = context(32, false)
 	Lasers.evaluate(rig, FIRE, ctx, p, nil)
 	Lasers.evaluate(rig, shapes, ctx, p, nil)
-	collectgarbage("collect")
-	local before = collectgarbage("count")
+	local before = gcinfo()
 	for i = 1, ALLOC_RUNS do
 		ctx.beat = 32 + (i % 128) * 0.25
 		ctx.songTime = ctx.beat * BEAT_SECONDS
 		Lasers.evaluate(rig, if i % 2 == 0 then FIRE else shapes, ctx, p, nil)
 	end
-	local grown = collectgarbage("count") - before
+	local grown = gcinfo() - before
 	check(grown <= ALLOC_MARGIN_KB, "allocated " .. grown .. " KB")
 end)
 
