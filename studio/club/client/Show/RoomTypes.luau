@@ -81,7 +81,8 @@ export type RoomRow = { laser: LaserRow, arch: ArchRow, atmosphere: AtmosphereRo
 -- one laser projector: coordinate is its v in [0, 1] from the venue topology, side its bank (-1 or +1). tower: its tower's
 -- 1-based index by ring order when it draws tower_shapes (nil: it goes dark for them), towerPlace its 1-based order among
 -- that tower's rows, set with tower. group: its turn among the rig's
--- lasers (LaserGroups; nil: rapid_fire holds it to no turns)
+-- lasers (LaserGroups; nil: rapid_fire holds it to no turns). pair: the key it and its mirror partner share, so rapid_fire's
+-- random draw lights them together (LaserGroups; nil: its own id, a draw of its own)
 export type Projector = {
 	id: string,
 	rayCount: number,
@@ -90,6 +91,7 @@ export type Projector = {
 	tower: number?,
 	towerPlace: number?,
 	group: number?,
+	pair: string?,
 }
 
 -- one ray's intent: x in [-1, 1] across its projector's pan span, y in [0, 1] of its tilt range (0 the lowest allowed)
