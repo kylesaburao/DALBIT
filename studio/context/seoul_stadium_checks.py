@@ -90,7 +90,8 @@ FACE_SHAPES = ("box", "wedge")  # the shapes whose corners are their own vertice
 PLANE_EPS = 1e-9          # a corner this close to a candidate face plane (relative to the solid's size) lies on it
 CELL = 16.0               # the plan hash's cell, studs: about the drum's bay, so a cell holds a few dozen parts
 NORMAL_DOT = 1.0 - 1e-6   # two unit normals with a dot above this face the same way (about 0.08 degrees apart)
-SOLID_MEMO = 50000        # entries each solid memo (faces, _part_faces, _axes) holds before it starts afresh
+SOLID_MEMO = 100000       # entries each solid memo (faces, _part_faces, _axes) holds before it starts afresh: past the
+                          # 73,622 the Seoul plan's largest process holds (the parent's before its fork, plus one job's)
 
 _IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
 _ALIAS = re.compile(r"^([ \t]*)local\s+(%s)\s*=\s*%s\.(%s)\s*(?:--[^\n]*)?$" % (_IDENT, KIT, _IDENT), re.M)
