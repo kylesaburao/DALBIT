@@ -61,7 +61,7 @@ API
 from __future__ import annotations
 
 import math
-from typing import Callable, NamedTuple, Optional, Sequence, Union
+from typing import Any, Callable, NamedTuple, Optional, Sequence, Union
 
 Vec = tuple[float, float, float]
 
@@ -117,6 +117,16 @@ def from_corners(pts: Sequence[Vec], sx: float, sy: float, sz: float) -> Box:
     along X, Z and Y (seoul_rows' order)."""
     c = _mul(_add(pts[0], pts[7]), 0.5)
     return box(c, _unit(_sub(pts[4], pts[0])), _unit(_sub(pts[2], pts[0])), sx, sy, sz)
+
+
+ROW_NUMBERS = 10   # a Parts row's shape then its nine numbers (centre, sizes, angles: seoul_rows FIELDS)
+SIZE_X, SIZE_Y, SIZE_Z = 4, 5, 6   # a Parts row's sizes along local X, Z and Y (seoul_rows FIELDS sx, sy, sz)
+
+
+def read(row: Sequence[Any], corners: Callable[[Sequence[Any]], Sequence[Vec]], digits: int) -> Box:
+    """A box row as the plan holds it (its numbers rounded to digits) and the gate reads it; corners: seoul_rows.corners."""
+    written = list(row[:1]) + [round(v, digits) for v in row[1:ROW_NUMBERS]] + list(row[ROW_NUMBERS:])
+    return from_corners(corners(written), written[SIZE_X], written[SIZE_Y], written[SIZE_Z])
 
 
 def half_along(b: Box, d: Vec) -> float:
