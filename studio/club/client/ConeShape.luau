@@ -1,13 +1,13 @@
 --!strict
--- A stadium head's drawn light cone (brief 44 answers 2 to 5), the pure half of StadiumCones: the cone's far radius,
--- the ring of ribbons round its surface, where they stop on a plane, its floor pool (which surfaces it lands on, its
--- stretch and lean) and a level's transparency. Pure Luau, no Roblox API: the lens radius, the angle, the
--- counts and the vectors are passed in as plain numbers.
+-- A stadium head's drawn light cone (brief 44 answers 2 to 5, brief 46 item 66), the pure half of StadiumCones: the
+-- cone's far radius, the corners round its far ring, where they stop on a plane, its one length, its floor pool (which
+-- surfaces it lands on, its stretch and lean) and a level's transparency. Pure Luau, no Roblox API: the lens radius, the
+-- angle, the counts and the vectors are passed in as plain numbers.
 -- The cone runs from the lens (radius r0, the built core beam's half Width0) along its axis for a length L, opening at
--- its full angle. Its N ribbons are the faces of the N-sided prism-like cone inscribed in it: ribbon k's centre line
--- sits at the polygon's apothem off the axis, its edges at the cone's radius, so neighbouring ribbons meet edge to edge.
--- A ribbon's far edge runs between two corners on the cone's surface; each ribbon has its own length, set by the corner
--- that meets a plane first, so no point of that edge is below the plane.
+-- its full angle. N corners sampled round its surface each stop on a plane; the cone's one length is the smallest, so no
+-- corner of its far ring is below the plane. The corners come from the N ribbons, the faces of the N-sided prism-like
+-- cone inscribed in it: ribbon k's centre line sits at the polygon's apothem off the axis, its edges at the cone's radius.
+-- StadiumCones reads only a ribbon's corner: nothing in the game draws the faces, or reads chord, apothem or ribbonLength.
 --   ConeShape.Axis            the attachment axes a ribbon's face normal may lie along (X, Y or Z)
 --   ConeShape.farRadius(r0, angle, length) -> number
 --     the cone's radius at length: r0 + length * tan(angle / 2), angle the full opening in degrees
@@ -31,6 +31,8 @@
 --     (no limit) when the corner moves off the plane (that denominator >= 0)
 --   ConeShape.ribbonLength(a, b) -> number
 --     a ribbon's length from its two corners' lengths: the smaller, so neither end of its far edge is below the plane
+--   ConeShape.coneLength(limits) -> number
+--     the cone's one length from its corners' lengths: the smallest, so no corner is below a plane (math.huge for none)
 --   ConeShape.LAND_MIN_NY     the least hit normal's Y a pool lands on: cos 30 degrees, so floors, stand tiers, the podium's
 --     top and shallow slopes count and a truss's or the podium's side doesn't
 --   ConeShape.landsOn(ny, min) -> boolean
@@ -45,6 +47,10 @@
 --     on to the surface (no lean) any unit direction across it
 --   ConeShape.transparency(t, level) -> number
 --     a part's or a beam's Transparency at a level (0..1) for its transparency t at a full level: 1 - (1 - t) * level
+--   ConeShape.shaftTransparency(t, level, shaft) -> number
+--     a cone beam's Transparency at the lens for its transparency t: 1 - (1 - t) * level * shaft, floored at 0, as a boosted
+--     level (over 1) and a shaft over 1 can pass full
+--   ConeShape.SHAFT_END_T     a cone beam's Transparency at its far end, Roblox's top, so no far edge shows
 -- Allocation: ribbons and faceAxes allocate their records; every other function takes and returns plain numbers.
 -- Test: studio/club/tests/show/cone_shape.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ConeShape. Mirror of studio/club/client/ConeShape.luau.
@@ -69,6 +75,7 @@ local ConeShape = {}
 
 ConeShape.Axis = table.freeze({ X = "X" :: Axis, Y = "Y" :: Axis, Z = "Z" :: Axis })
 ConeShape.LAND_MIN_NY = math.cos(math.rad(30))
+ConeShape.SHAFT_END_T = 1
 
 local function vec(x: number, y: number, z: number): Vec
 	return { x = x, y = y, z = z }
@@ -177,6 +184,14 @@ function ConeShape.ribbonLength(a: number, b: number): number
 	return math.min(a, b)
 end
 
+function ConeShape.coneLength(limits: { number }): number
+	local smallest = math.huge
+	for _, limit in limits do
+		smallest = math.min(smallest, limit)
+	end
+	return smallest
+end
+
 function ConeShape.stretch(dx: number, dy: number, dz: number, nx: number, ny: number, nz: number, max: number): number
 	local c = math.abs(dx * nx + dy * ny + dz * nz)
 	if c * max <= 1 then
@@ -204,6 +219,10 @@ end
 
 function ConeShape.transparency(t: number, level: number): number
 	return 1 - (1 - t) * level
+end
+
+function ConeShape.shaftTransparency(t: number, level: number, shaft: number): number
+	return math.max(0, 1 - (1 - t) * level * shaft)
 end
 
 function ConeShape.landsOn(ny: number, min: number): boolean

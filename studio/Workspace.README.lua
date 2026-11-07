@@ -7386,22 +7386,26 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                lines, on BASELINE and under reduce motion too. The heads go
                white on the frames the lasers do (an accepted stab or
                heartbeat), the strips on an accepted arch flash (the room's
-               strobe strength). Each head's light is a 14-degree cone of 6 ribbon
-               Beams (FaceCamera off) on a client carrier outside the rig,
-               with one soft pool where the lens axis lands: one flat Beam quad
+               strobe strength). Each head's light is a Beams.HeadAngle cone drawn
+               ECLIPSE's way: a core and a wider glow Beam (FaceCamera on, Beams.
+               ConeBrightness, the glow with the smoke texture), hot at the lens
+               (Beams.ConeShaft) and fading to nothing at the far end, on a client
+               carrier outside the rig, with one soft pool where the lens axis
+               lands: one flat Beam quad
                on a see-through part, unlit and additive, showing PatchImage
                (the user's uploaded white radial gradient, which fades to
                nothing at its rim) tinted the head's colour, an ellipse along
                the lean, uniform PatchT at a full level. With no PatchImage
                the cones draw no pools, warned once. A pool lands only on upward faces (ConeShape.
                LAND_MIN_NY, a slope up to 30 degrees); on a truss's or the
-               podium's side it hides and the ribbons still stop there. The
+               podium's side it hides and the cone still stops there. The
                built core and glow strips and the heads' SpotLights stay off
-               while the cones draw (StadiumCones, ConeShape). Each ribbon has its own length: the least of
-               ConeReach, its stop PatchLift over the plan's floor and, with
-               a hit, its stop on the plane of what the axis hit. So no
-               ribbon reaches the floor's surface at any tilt, streamed in
-               or not. At most Beams.HeadLitShare of the 48 overhead ring
+               while the cones draw (StadiumCones, ConeShape). A cone has one
+               length, the least over Beams.ConeBeams corners sampled round its
+               far ring of ConeReach, the corner's stop PatchLift over the plan's
+               floor and, with a hit, its stop on the plane of what the axis hit.
+               So no corner reaches the floor's surface at any tilt, streamed in
+               or not, and a leaning cone may fade out above the floor. At most Beams.HeadLitShare of the 48 overhead ring
                heads are lit at any instant (StadiumHeadCap): each azimuth
                holds one standing down when the show would light more, on a
                different ring from its neighbour, a few moving each bar on
@@ -7440,7 +7444,7 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                The level follows ECLIPSE's rule (VenueHeadLevels): Event during
                the stadium's own event (VenueEvent, Event_hanmadang), Rave on its
                hard tracks, and it picks the head flashes' FlashBoost, on a
-               BASELINE flash or a scene's accepted hit (the ribbons' Brightness
+               BASELINE flash or a scene's accepted hit (the cone beams' Brightness
                and Transparency carry it, and the heads' lenses and Displays
                take that level; levels only, no new onset), and the
                lasers' look (below). The bowl's haze takes the wash, toned by
