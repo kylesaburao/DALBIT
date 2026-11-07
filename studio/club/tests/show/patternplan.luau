@@ -487,7 +487,9 @@ test(
 				group = (i - 1) % 3 + 1,
 			})
 		end
-		local rig = assert(Lasers.new(projectors).value, "rig")
+		local made = Lasers.new(projectors)
+		assert(made.ok, "rig")
+		local rig = made.value
 		local function lit(frame: RoomTypes.LaserFrame): number
 			local n = 0
 			for _, ray in frame.rays do
