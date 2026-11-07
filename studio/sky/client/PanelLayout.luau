@@ -19,6 +19,11 @@
 --     MusicResume). items (a title per key, the key where none), selected (the playing one's place), rowState (PLAYING
 --     or PAUSED on it), heading (PAUSED as the alert while paused, else the playing title in its own case), hold
 --     (pause, or resume while paused) and holdLit (resume lit).
+--   PanelLayout.skipPends(keys, track, paused) -> boolean
+--     whether SKIP's press starts its pending outline (brief 49 item 7): keys the zone's list in force, track the
+--     playing key, paused its pause. The server plays the list's track after the playing one (wrapping, Shuffle.after)
+--     and every start clears the pause, so it pends unless nothing would come back: no list, or one track that is the
+--     one playing, unpaused (it starts again as the same track).
 --   PanelLayout.keepInView(index, rows, total, y, span) -> number?
 --     a list box of `total` like rows, `rows` of them in its window, scrolled y down a range of span (y and span in the
 --     list's own scroll units, the range its canvas less its window): nil while row `index` stands wholly in the
@@ -169,6 +174,13 @@ function PanelLayout.music(
 		hold = if paused then resume else pause,
 		holdLit = paused,
 	}
+end
+
+function PanelLayout.skipPends(keys: { string }, track: unknown, paused: boolean): boolean
+	if #keys == 0 then
+		return false
+	end
+	return paused or #keys > 1 or keys[1] ~= track
 end
 
 function PanelLayout.bannerClears(text: string, sent: string?, answer: unknown, taken: string): boolean
