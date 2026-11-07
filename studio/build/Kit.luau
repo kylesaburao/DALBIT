@@ -9141,8 +9141,8 @@ end
 Kit.ClubLife.Venue = Kit.ShowVenues.eclipse.Id
 -- The laser engine's per-track data and tuning (brief 51 items 22 to 25, 27, 37, 50, 54, 59 and 60), one table for both
 -- show venues: the engine is venue-agnostic and a track keeps its signature wherever it plays, so no venue's Show holds
--- a copy. Read by the club clients' laser engine (Show/Laser: SectionMap, LaserScore) alone; no Build or context
--- constructor reads either table.
+-- a copy. Read by the club clients' laser engine (Show/Laser: SectionMap, LaserScore, and LaserField with the three
+-- shape levels for LaserEngine.Shapes) alone; no Build or context constructor reads either table.
 -- LaserTracks: a track's genre is techno when its Kit.Sound.Assets key holds TechnoMarker, else EDM (EDM and house).
 -- Overrides, by track key, may set any of: genre (a Show/Laser/LaserNames Genre value), hero (its signature drop hero, a
 -- LaserNames Shape value from its genre's drop heroes) and colourPair (an index into LaserNames.ColourPairs); the rest
@@ -9151,7 +9151,8 @@ Kit.LaserTracks = table.freeze({
 	TechnoMarker = "Techno",
 	Overrides = table.freeze({}),
 })
--- LaserEngine: the section map's and the score's tuning. Shares are of a track's bars, energies of its loudest bar's.
+-- LaserEngine: the section map's, the score's and the shape fields' tuning. In Sections and Score, shares are of a
+-- track's bars, energies of its loudest bar's.
 Kit.LaserEngine = table.freeze({
 	Sections = table.freeze({
 		BarBeats = Kit.ClubLife.BarBeats,
