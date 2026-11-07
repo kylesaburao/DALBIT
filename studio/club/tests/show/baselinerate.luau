@@ -303,6 +303,22 @@ test("the worst-share forms match testing every sample, with an unreachable samp
 	end
 end)
 
+test("levelShares hands each level the level below as its floor, and a lower measure can't lower the table", function()
+	local measured = { 0.5, 0.25, 0.75 }
+	local floors: { number } = {}
+	local shares = PathRate.levelShares(#measured, function(scale: number, floor: number): number
+		local k = math.round(scale * #measured)
+		floors[k] = floor
+		return measured[k]
+	end)
+	for k, want in { 0, 0.5, 0.5 } do
+		assert(floors[k] == want, "the floor of level " .. k)
+	end
+	for k, want in { 0, 0.5, 0.5, 0.75 } do
+		assert(shares[k] == want, "the share of level " .. k)
+	end
+end)
+
 test("a footprint applies once, before the reach bound", function()
 	local plain = Rig.fixture("probe", Rig.RING_INNER, Rig.INNER, 135, 0)
 	local f = table.clone(plain)

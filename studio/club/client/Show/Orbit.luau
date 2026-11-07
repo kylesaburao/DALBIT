@@ -84,13 +84,13 @@ function Orbit.valid(params: OrbitParams, zones: { [string]: Zone }): boolean
 		and params.peak <= SHARE_MAX
 end
 
--- the worst share of the caps round the circle at radius factor f, the circle taking periodSeconds
-local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number): number
+-- the worst share of the caps round the circle at radius factor f, the circle taking periodSeconds, at least floor
+local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number, floor: number): number
 	local limits = prepared.fixture.limits
 	if limits == nil then
 		return 0
 	end
-	local worst = 0
+	local worst = floor
 	local w = TAU / periodSeconds
 	local rx, rz = prepared.radiusX * f, prepared.radiusZ * f
 	for i = 0, Orbit.SAMPLES - 1 do
@@ -120,8 +120,8 @@ function Orbit.prepare(
 	}
 	if fixture.limits ~= nil then
 		local period = params.periodBeats * shortestBeat
-		prepared.shares = PathRate.levelShares(Orbit.LEVELS, function(f: number): number
-			return shareAt(prepared, period, f)
+		prepared.shares = PathRate.levelShares(Orbit.LEVELS, function(f: number, floor: number): number
+			return shareAt(prepared, period, f, floor)
 		end)
 	end
 	return table.freeze(prepared)

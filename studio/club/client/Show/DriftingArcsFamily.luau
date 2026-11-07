@@ -88,9 +88,18 @@ local function slopeBound(periodBeats: number): number
 	return d
 end
 
--- the worst share of the caps over the footprint at drift factor f, the target moving at most (vx, 0, vz) at f = 1
-local function shareAt(fixture: Fixture, limits: Limits, d: Drifter, vx: number, vz: number, f: number): number
-	local worst = 0
+-- the worst share of the caps over the footprint at drift factor f, the target moving at most (vx, 0, vz) at f = 1,
+-- at least floor
+local function shareAt(
+	fixture: Fixture,
+	limits: Limits,
+	d: Drifter,
+	vx: number,
+	vz: number,
+	f: number,
+	floor: number
+): number
+	local worst = floor
 	local alongX, alongZ = vx * f, vz * f
 	local cx, cy, cz = d.center.x, d.center.y, d.center.z
 	for i = 0, GRID - 1 do
@@ -110,8 +119,8 @@ local function drifter(scene: SceneContext, fixture: Fixture, center: Vec3): Dri
 	if limits ~= nil then
 		local perSecond = slopeBound(scene.spec.periodBeats) / scene.shortestBeat
 		local vx, vz = d.spreadX * perSecond, d.spreadZ * perSecond
-		d.shares = PathRate.levelShares(LEVELS, function(f: number): number
-			return shareAt(fixture, limits, d, vx, vz, f)
+		d.shares = PathRate.levelShares(LEVELS, function(f: number, floor: number): number
+			return shareAt(fixture, limits, d, vx, vz, f, floor)
 		end)
 	end
 	return table.freeze(d)
