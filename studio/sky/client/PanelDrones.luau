@@ -3,7 +3,8 @@
 -- card-footer action across the row (HudChips, Footer), at rest. With no show live it reads START and asks for
 -- ("Drones", On), a drone light show from now; while one is live (SkySync's DronesStart and DronesEnd, DroneShow.live)
 -- the heading shows LIVE and it reads STOP and asks for ("Drones", Off), which ends the show now (PanelLayout.drones).
--- A show's start, its end (a stop moves DronesEnd) and a wake at DronesEnd refresh it.
+-- A show's start, its end (a stop moves DronesEnd) and a wake at DronesEnd refresh it. A press's outline pends until
+-- DronesStart or DronesEnd changes (ui.pending).
 --   PanelDrones.new(ui, parent, sync, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; sync: ReplicatedStorage.SkySync; changed: the panel's refresh, called
 --     when DronesStart or DronesEnd changes and at the show's end (its connections and its wake in ui.scope).
@@ -12,6 +13,7 @@
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
 local PanelLayout = require("./PanelLayout")
+local PendingRules = require("./PendingRules")
 local DroneConfig = require("./DroneConfig")
 local DroneShow = require("./DroneShow")
 
@@ -22,10 +24,15 @@ function PanelDrones.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, chang
 	local box = ui.section(parent)
 	local now = ui.row(box, W.Drones)
 	local value = DroneConfig.On -- what the action asks for now: On, or Off while a show is live
-	local action = ui.hudChips.chip(box, {
+	local function readShow(): string
+		return PendingRules.token(sync:GetAttribute(N.Attr.DronesStart), sync:GetAttribute(N.Attr.DronesEnd))
+	end
+	local action: PanelUi.Chip
+	action = ui.hudChips.chip(box, {
 		text = W.Start,
 		kind = ui.names.ChipKind.Footer,
 		onActivated = function()
+			ui.pending.chip(box, action, readShow)
 			ui.ask(N.Request.Drones, value)
 		end,
 	})

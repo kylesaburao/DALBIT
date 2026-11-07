@@ -7,7 +7,8 @@
 -- CrowdAttribute), and the heading names it on the right (CrowdRow.state). While SkySync's lock (the Panel's
 -- LockAttribute) is true (an automatic event night, which staff can't end) EVENT is selected, the levels are the
 -- track's unavailable tabs (HudTracks.available: dim and not selectable) and take no press, and the lock's reason (the
--- Panel's LockReason) stands under the heading in the Disabled role.
+-- Panel's LockReason) stands under the heading in the Disabled role. A press that asks has its tab's outline pend until
+-- the crowd's level, Event or the lock changes (ui.pending).
 --   PanelCrowd.segments(values) -> { string }   the track's tabs: the crowd levels, then EVENT
 --   PanelCrowd.new(ui, parent, sync, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; sync: ReplicatedStorage.SkySync; changed: the panel's refresh, called
@@ -21,6 +22,7 @@ local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
 local PanelLayout = require("./PanelLayout")
 local CrowdRow = require("./CrowdRow")
+local PendingRules = require("./PendingRules")
 
 local PanelCrowd = {}
 
@@ -47,12 +49,19 @@ function PanelCrowd.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, change
 	local now = ui.row(box, PanelUi.WORDS.Crowd)
 	local reason = reasonOf(ui, box)
 	local open: { [string]: boolean } = {} -- each tab: whether it takes a press now
-	local tabs = tracks.tabs(box, {
+	local crowdCfg: Instance? = nil -- the crowd level's Configuration, once it is here
+	local function readCrowd(): string
+		local level = if crowdCfg ~= nil then crowdCfg:GetAttribute(LEVEL) else nil
+		return PendingRules.token(level, sync:GetAttribute(N.Attr.Event), sync:GetAttribute(LOCK))
+	end
+	local tabs: PanelUi.Tabs
+	tabs = tracks.tabs(box, {
 		labels = segments,
 		columns = #segments,
 		onSelect = function(index: number)
 			local segment = segments[index]
 			if open[segment] == true then
+				ui.pending.tab(box, tabs, index, readCrowd)
 				if segment == EVENT then
 					ui.ask(N.Request.Event, v.EventOn)
 				else
@@ -66,7 +75,6 @@ function PanelCrowd.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, change
 	ui.scope:add(sync:GetAttributeChangedSignal(N.Attr.Event):Connect(changed))
 	ui.scope:add(sync:GetAttributeChangedSignal(LOCK):Connect(changed))
 
-	local crowdCfg: Instance? = nil -- the crowd level's Configuration, once it is here
 	ui.spawn(function()
 		local found = ReplicatedStorage:WaitForChild(v.CrowdFolder):WaitForChild(v.CrowdName)
 		crowdCfg = found

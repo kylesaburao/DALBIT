@@ -34,6 +34,10 @@
 --   ConeShape.lean(dx, dy, dz, nx, ny, nz) -> (x, y, z)
 --     the unit direction across the surface along which the beam leans: d less its part along n; for an axis straight
 --     on to the surface (no lean) any unit direction across it
+--   ConeShape.poolScale(long, width, blend) -> number
+--     what a special moment multiplies a pool's two diameters by, long the ordinary rim's long axis (studs), width the long
+--     axis the moment's pools land at (PoolLook.width) and blend how far the moment stands (0 .. 1): at 1 the share that
+--     brings long down to width (never over 1, so a pool never grows), at 0 exactly 1, so the ellipse keeps its shape
 --   ConeShape.transparency(t, level) -> number
 --     a part's or a beam's Transparency at a level (0..1) for its transparency t at a full level: 1 - (1 - t) * level
 --   ConeShape.coreOpacity(level, restLevel, restT, peakT) -> number
@@ -61,6 +65,9 @@
 
 export type Vec = { x: number, y: number, z: number }
 export type Axis = "X" | "Y" | "Z"
+-- how a special moment shows a pool (StadiumMoments writes one, StadiumCones reads it): how far the moment stands (0 .. 1),
+-- the long axis its pools land at (studs) and the pool's transparency at a full level, in place of the ordinary
+export type PoolLook = { blend: number, width: number, patchT: number }
 
 -- a lean shorter than this is taken as none (a unit vector's part, so a pure number with no unit)
 local TINY = 1e-9
@@ -150,6 +157,10 @@ function ConeShape.lean(
 		return lx / m, ly / m, lz / m
 	end
 	return acrossXYZ(nx, ny, nz)
+end
+
+function ConeShape.poolScale(long: number, width: number, blend: number): number
+	return 1 + (math.min(1, width / long) - 1) * blend
 end
 
 function ConeShape.transparency(t: number, level: number): number

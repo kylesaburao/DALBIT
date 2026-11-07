@@ -11,7 +11,8 @@
 -- stays, else the box scrolls the least that brings it in; before the box is laid out HudTracks.scrollTo places it
 -- the same way). Each asks the sky server on SkySync's Request for ("Music", "<zone> <verb>"), a row ("Music",
 -- "<zone> Pick <key>"); the sky server hands it to the sound's playlists. A rule stands between two zones' sections.
--- SKIP lights for nothing. Each show venue's CROWD row (PanelVenueCrowd, made by venues.build) stands right after its
+-- SKIP lights for nothing. A press's outline pends (ui.pending, one per zone): SKIP's and a row's until Track_<zone> or
+-- Paused_<zone> changes, PAUSE's until Paused_<zone> does. Each show venue's CROWD row (PanelVenueCrowd, made by venues.build) stands right after its
 -- music zone's section, a rule between, and a venue whose zone has no section here (its zone not yet a staff zone)
 -- after the last one, with a warning (PanelLayout.musicSlots).
 --   PanelMusic.new(ui, parent, titles, changed, venues) -> PanelUi.Section
@@ -28,6 +29,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
 local PanelLayout = require("./PanelLayout")
+local PendingRules = require("./PendingRules")
 
 type SoundNamesApi = typeof(require(ReplicatedStorage.DalbitSound.SoundNames))
 
@@ -38,9 +40,14 @@ export type Venues = { zones: { string }, build: (index: number) -> PanelUi.Sect
 
 local WORD_SEPARATOR = " " -- between the words of a music request, and of a zone's heading
 
--- a zone's section: its heading's state label, its PAUSE half, its list box, the list's keys in order, its pause
+-- what a zone's presses wait on, each read by the zone: the playing track and pause, and the pause alone
+type Reads = { play: (zone: string) -> string, paused: (zone: string) -> string }
+
+-- a zone's section: its heading's state label, its SKIP and PAUSE halves, its list box, the list's keys in order, its
+-- pause
 type Zone = {
 	now: TextLabel,
+	skip: PanelUi.Chip,
 	hold: PanelUi.Chip,
 	list: PanelUi.List,
 	keys: { string },
@@ -49,20 +56,35 @@ type Zone = {
 }
 
 -- the zone's section: its heading, SKIP and PAUSE, its list box
-local function zoneOf(ui: PanelUi.Ui, parent: Instance, zone: string, label: string, ask: (...string) -> ()): Zone
+local function zoneOf(
+	ui: PanelUi.Ui,
+	parent: Instance,
+	zone: string,
+	label: string,
+	ask: (...string) -> (),
+	reads: Reads
+): Zone
 	local v = ui.values
 	local box = ui.section(parent)
 	local now = ui.row(box, PanelUi.WORDS.Music .. WORD_SEPARATOR .. label, ui.hud.Keep.Track)
+	local function readPlay(): string
+		return reads.play(zone)
+	end
+	local function readPaused(): string
+		return reads.paused(zone)
+	end
 	local z: Zone
 	-- HudChips.pair's halves are Footer chips
-	local _, hold, pair = ui.hudChips.pair(box, {
+	local skip, hold, pair = ui.hudChips.pair(box, {
 		text = v.MusicSkip,
 		onActivated = function()
+			ui.pending.chip(box, z.skip, readPlay)
 			ask(zone, v.MusicSkip)
 		end,
 	}, {
 		text = v.MusicPause,
 		onActivated = function()
+			ui.pending.chip(box, z.hold, readPaused)
 			ask(zone, if z.paused then v.MusicResume else v.MusicPause)
 		end,
 	})
@@ -73,12 +95,13 @@ local function zoneOf(ui: PanelUi.Ui, parent: Instance, zone: string, label: str
 		onSelect = function(index: number)
 			local key = z.keys[index]
 			if key ~= nil then
+				ui.pending.option(box, z.list, index, readPlay)
 				ask(zone, v.MusicPick, key)
 			end
 		end,
 	})
 	ui.place(list.root)
-	z = { now = now, hold = hold, list = list, keys = {}, paused = false, scrolled = nil }
+	z = { now = now, skip = skip, hold = hold, list = list, keys = {}, paused = false, scrolled = nil }
 	return z
 end
 
@@ -87,7 +110,8 @@ local function slotsOf(
 	ui: PanelUi.Ui,
 	parent: Instance,
 	venues: Venues,
-	ask: (...string) -> ()
+	ask: (...string) -> (),
+	reads: Reads
 ): ({ [string]: Zone }, { PanelUi.Section })
 	local v = ui.values
 	local zones, labels = PanelUi.split(v.MusicZones), PanelUi.split(v.MusicLabels)
@@ -98,7 +122,7 @@ local function slotsOf(
 		end
 		local zone, venue = slot.zone, slot.venue
 		if zone ~= nil then
-			rows[zone] = zoneOf(ui, parent, zone, labels[table.find(zones, zone) :: number], ask)
+			rows[zone] = zoneOf(ui, parent, zone, labels[table.find(zones, zone) :: number], ask, reads)
 		elseif venue ~= nil then
 			if not slot.placed then
 				warn(
@@ -126,7 +150,22 @@ function PanelMusic.new(
 		ui.ask(N.Request.Music, table.concat({ ... }, WORD_SEPARATOR))
 		changed()
 	end
-	local rows, crowds = slotsOf(ui, parent, venues, ask)
+	-- the playlists' names (ReplicatedStorage.DalbitSound.SoundNames): SoundSync and its per-zone attributes
+	local sound = ReplicatedStorage:WaitForChild(N.Other.DalbitSound)
+	local SoundNames = require(sound:WaitForChild(N.Other.SoundNames)) :: SoundNamesApi
+	local LIST, TRACK, PAUSED = SoundNames.Prefix.List, SoundNames.Prefix.Track, SoundNames.Prefix.Paused
+	local soundSync: Instance? = nil -- the playlists' state, once it is here
+	local function soundAttr(name: string): unknown
+		return if soundSync ~= nil then soundSync:GetAttribute(name) else nil
+	end
+	local rows, crowds = slotsOf(ui, parent, venues, ask, {
+		play = function(zone: string): string
+			return PendingRules.token(soundAttr(TRACK .. zone), soundAttr(PAUSED .. zone))
+		end,
+		paused = function(zone: string): string
+			return PendingRules.token(soundAttr(PAUSED .. zone))
+		end,
+	})
 	-- each track's title by key (the Panel's TrackTitles, published once)
 	local titleOf: { [string]: string } = {}
 	for key, title in titles:GetAttributes() do
@@ -134,12 +173,6 @@ function PanelMusic.new(
 			titleOf[key] = title
 		end
 	end
-
-	-- the playlists' names (ReplicatedStorage.DalbitSound.SoundNames): SoundSync and its per-zone attributes
-	local sound = ReplicatedStorage:WaitForChild(N.Other.DalbitSound)
-	local SoundNames = require(sound:WaitForChild(N.Other.SoundNames)) :: SoundNamesApi
-	local LIST, TRACK, PAUSED = SoundNames.Prefix.List, SoundNames.Prefix.Track, SoundNames.Prefix.Paused
-	local soundSync: Instance? = nil -- the playlists' state, once it is here
 
 	-- the zone's list keys and its list box's items, from its list in force (none before SoundSync or while it has
 	-- none)

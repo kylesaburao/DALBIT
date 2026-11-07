@@ -15,6 +15,8 @@
 --     selectable and without the crescent (unlike a ghost).
 --   HudTracks.ghost(tabs, label, ghosted): a tab ghosted or selectable.
 --   HudTracks.available(tabs, label, available): a tab selectable or unavailable.
+--   HudTracks.pendingTab(tabs, index, still) -> stop: a Led outline (HudPulse.outline) on that tab until stop; `still`
+--     holds it steady. Nothing else draws a tab's outline. A tab that doesn't exist warns and draws nothing.
 --   HudTracks.list(parent, opts: ListOptions) -> List: a list box (the track's fill and line, ListRadius corners) of
 --     `rows` (default OptionRows) OptionHeight options TrackPadding apart: a two-digit number and the name, the
 --     selected one Led-filled with ink text and its state on the right; a ScrollBarWidth scrollbar on the right whose
@@ -27,6 +29,10 @@
 --     only the rows of options gone are destroyed and only new options get rows.
 --   HudTracks.choose(list, index?, state?): the selected option and the state it shows (nil: none).
 --   HudTracks.scrollTo(list, index): scrolls the least that brings option `index` into view.
+--   HudTracks.pendingOption(list, index, still) -> stop: an outline (HudPulse.outline) on that option's row until stop, in
+--     Led, or InvertInk while the row is the selected (Led-filled) one, so its edge shows; its colour follows the selection
+--     (a press selects the row until the refresh shows the state in force). It stays on the row through HudTracks.items; a
+--     row destroyed takes it along and stop stays safe. An option that doesn't exist warns and draws nothing.
 --   HudTracks.destroy(handle): destroys its root, which ends every connection it holds.
 -- Handles hold only connections on their own instances, so root:Destroy() ends them.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudTracks. Mirror of studio/player/client/HudTracks.luau in the project
@@ -35,6 +41,7 @@ local HudIcons = require("./HudIcons")
 local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
+local HudPulse = require("./HudPulse")
 local HudText = require("./HudText")
 
 local N = HudLook.Name
@@ -77,7 +84,14 @@ export type ListOptions = {
 }
 
 -- an option's row; index its place now (it moves with its key when the items change)
-type Row = { button: TextButton, number: TextLabel, name: TextLabel, state: TextLabel, index: number }
+type Row = {
+	button: TextButton,
+	number: TextLabel,
+	name: TextLabel,
+	state: TextLabel,
+	index: number,
+	pendingEdge: UIStroke?, -- the pending outline on its button, while one runs (HudTracks.pendingOption)
+}
 
 export type List = {
 	root: Frame,
@@ -241,6 +255,16 @@ function HudTracks.tabs(parent: Instance?, opts: TabsOptions): Tabs
 	return tabs
 end
 
+function HudTracks.pendingTab(tabs: Tabs, index: number, still: boolean): () -> ()
+	local button: TextButton? = tabs.buttons[index]
+	if button == nil then
+		warn(WARN .. "pendingTab: no tab " .. tostring(index) .. "; no outline")
+		return function() end
+	end
+	local stop = HudPulse.outline(button, HudLook.color(N.Led), still)
+	return stop
+end
+
 function HudTracks.select(tabs: Tabs, index: number)
 	local label = tabs.labels[index]
 	if label == nil then
@@ -284,6 +308,11 @@ end
 
 -- ---------------------------------------------------------------- list box
 
+-- a pending outline's colour on a row: its edge against the row's fill
+local function pendingColour(isSelected: boolean): Color3
+	return HudLook.color(if isSelected then N.InvertInk else N.Led)
+end
+
 local function paintRow(list: List, index: number)
 	local row = list.options[index]
 	local isSelected = list.selected == index
@@ -294,6 +323,9 @@ local function paintRow(list: List, index: number)
 	local state = if isSelected then list.state else nil
 	HudText.text(row.state, if state ~= nil then state else "")
 	row.state.Visible = state ~= nil
+	if row.pendingEdge ~= nil then
+		row.pendingEdge.Color = pendingColour(isSelected)
+	end
 end
 
 local function paintRows(list: List)
@@ -505,6 +537,22 @@ function HudTracks.choose(list: List, index: number?, state: string?)
 	end
 	list.selected, list.state = index, state
 	paintRows(list)
+end
+
+function HudTracks.pendingOption(list: List, index: number, still: boolean): () -> ()
+	local row = list.options[index]
+	if row == nil then
+		warn(WARN .. "pendingOption: no option " .. tostring(index) .. "; no outline")
+		return function() end
+	end
+	local stopOutline, edge = HudPulse.outline(row.button, pendingColour(list.selected == index), still)
+	row.pendingEdge = edge
+	return function()
+		stopOutline()
+		if row.pendingEdge == edge then
+			row.pendingEdge = nil
+		end
+	end
 end
 
 function HudTracks.scrollTo(list: List, index: number)
