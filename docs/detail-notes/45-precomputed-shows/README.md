@@ -28,7 +28,7 @@ package after those inputs are combined. One agent may hold more than one role.
 |---|---|
 | Stage/pit/floor elevation or footprint, target position, aiming-zone bounds, fixture placement/orientation, rest pose, capability or movement limit | Update the authoritative geometry and exported manifest inputs, then regenerate movement numerics. Reconcile the actual built rig with those inputs. |
 | Movement-family formulas, scene parameters, tempo/beat analysis, seed derivation, venue beam overrides, track membership or relevant Kit values | Regenerate using the authoritative compiler and current venue lists. Check affected normal, reduced-motion and forced outputs. |
-| Cosmetic geometry/material change or runtime-only control with no numerical input change | Run freshness validation. A passing hash check covers recorded inputs; separately check any changed obstruction or visible beam clearance. Regenerate if an exported calculation input changed. |
+| Cosmetic geometry/material change, runtime-only control or Kit value the compiler doesn't read | Run freshness validation. A pass means every recorded input file and every Kit value the compiler read is unchanged; separately check any changed obstruction or visible beam clearance. A failure names the changed file or Kit read: regenerate. A venue's `Beams` fields regenerate even when only the runtime uses them (see the freshness section below). |
 
 ECLIPSE inputs include `studio/build/Plan.luau`, its plan sources, Kit, the
 `Build/ClubRig*` construction and `studio/club/client/EclipseManifest.luau` /
@@ -113,6 +113,9 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s docs/detail-notes/45-p
 python3 studio/club/tests/prepared_freshness.py
 ```
 
+`generate_numerics.py --verify-reads` is run once when the fingerprint's mechanism
+changes, not by a suite: see below.
+
 `--oracle-first` is an explicit experiment-only extraction of the complete saved
 first-song oracle. Default/check modes do not require it. Full generation uses `generate_numerics.py` without staging flags, followed by
 `generate_numerics.py --check`. Normal generation calls the authoritative offline
@@ -127,7 +130,7 @@ It invokes the narrow generator's full `--check`, without a staging bypass:
 python3 studio/gates/run_suites.py --only prepared_freshness
 ```
 
-Any change that could change what ECLIPSE writes also runs `sh studio/club/tests/show/eclipse_proofs.sh <ref>` against its base. `ECLIPSE PROOFS SAME` proves the show core's compile-level values in normal motion are unchanged, with ECLIPSE's flashes through `eclipse_dump`'s `ACCEPTED` lines and Hanmadang's through `flash_probe`; it does not cover reduced motion, forced scenes or the session's write order. A change to the rig session also runs `sh studio/club/tests/rave_golden.sh <ref>`: `GOLDEN SAME` proves ECLIPSE's bus fields, rig attributes, writes and warnings are unchanged across its matrix of tracks, staff cues, calm and both handler orders. Blasts aren't in it; ClubBlastsWire is checked in Play.
+Any change that could change what ECLIPSE writes also runs `sh studio/club/tests/show/eclipse_proofs.sh <ref>` against its base. `ECLIPSE PROOFS SAME` proves the show core's compile-level values in normal motion are unchanged, with ECLIPSE's flashes through `eclipse_dump`'s `ACCEPTED` lines and Hanmadang's through `flash_probe`; it does not cover reduced motion, forced scenes or the session's write order. This step is run by hand: no suite runs `eclipse_proofs.sh` in either form, and with no ref it only prints the two dumps and fails when one doesn't reach `DONE`. A change to the rig session also runs `sh studio/club/tests/rave_golden.sh <ref>`: `GOLDEN SAME` proves ECLIPSE's bus fields, rig attributes, writes and warnings are unchanged across its matrix of tracks, staff cues, calm and both handler orders. Blasts aren't in it; ClubBlastsWire is checked in Play.
 
 When these two run (the director, 2026-11-06): only when the diff touches code ECLIPSE runs, or its show's data inputs. A stadium-only change skips both, and shows that with a `git diff --name-only` against its base. Each runs once per change, on the final candidate; merging main doesn't repeat them unless the merge brought in code ECLIPSE runs. The full suite and a change that's meant to move ECLIPSE aren't affected.
 
@@ -140,22 +143,59 @@ Hanmadang34 and ECLIPSE10 venue/track pairs. Runtime inputs such as current time
 comfort, Instances and baseline levels are not saved.
 
 `tools/numerics_manifest.json` records schema/kind/input identity, exact key and
-scene-stage inventory, analysis revision/duration, canonical dependency hashes
-and each output's SHA-256/byte count. `--check` rejects stale compiler/Kit/plan/
-generator inputs, missing keys/stages, incompatible kind/versions and missing or
-modified generated files. Exact directory validation rejects unlisted files,
-subdirectories and symlinks, counts every mapped source byte, and never deletes
-obsolete modules. Regeneration with obsolete entries fails and requests an
-explicit safe migration. Generated sinks, Git HEAD and unrelated documentation
-are excluded from the digest. No full source hash runs on clients.
+scene-stage inventory, analysis revision/duration, canonical dependency hashes,
+the Kit values the compiler read and each output's SHA-256/byte count. `--check`
+rejects stale compiler/plan/generator inputs, a changed Kit read, missing
+keys/stages, incompatible kind/versions and missing or modified generated files.
+Exact directory validation rejects unlisted files, subdirectories and symlinks,
+counts every mapped source byte, and never deletes obsolete modules. Regeneration
+with obsolete entries fails and requests an explicit safe migration. Generated
+sinks, Git HEAD and unrelated documentation are excluded from the digest. No full
+source hash runs on clients.
+
+Every input file is hashed whole except Kit's two source files. In their place
+`dependencies` holds the virtual key `studio/build/Kit.luau#reads`, the digest of
+the evaluated Kit values the compiler reads, listed per path under `kitReads`. The
+compiler is deterministic and its other inputs are hashed whole, so if every Kit
+value it read is unchanged it reads and writes the same. An edit to a Kit value no
+compile reads, or to a comment, passes `--check` with no regeneration; an edit to
+one it reads fails, naming the first read path that changed.
+
+Full generation records the reads (`studio/club/tests/KitReads.luau`). After Kit
+loads, its dict tables are converted in place, so function upvalues and local
+aliases are traced too. A read records every route to the table, since an edit
+could later un-share it; iterating a table records its keys in `next` order and
+all its values. Tables with a non-string key, a metatable (the Roblox stubs) or no
+entries are recorded whole where they are read; Plan's tables are a token, as
+Plan is hashed as a file. Kit's freezes are deferred until the conversion, then
+applied. Raw `next`/`pairs` on a traced table gets a trap entry that errors when
+used, and any write to a Kit table errors. `--check` evaluates Kit untraced inside
+its coverage run and recomputes each saved path's value.
+
+A read is any access, not only a value that reaches the output. The compile's
+range checks count: `VenueBeams.of` checks every field of a venue's `Beams` and an
+invalid value aborts the compile, so all those fields are reads, and editing one
+regenerates even when only the runtime uses it (for example the stadium pool's
+`PatchT`). Fields the compile never touches, such as a venue's `Haze`, don't.
+
+A read function has no value to hash, so it hashes its source (`tools/kit_reads.py`):
+its `function Kit.x` statement and the top-level locals it names, transitively,
+with any top-level statement that could write them and without comments. When that
+can't be bounded (no such statement, or a local computed from Kit values), it
+hashes the whole Kit text, so any Kit edit fails.
+
+`generate_numerics.py --verify-reads` compiles every track on a Kit pruned to the
+saved read paths and compares every module's bytes with the saved package, writing
+nothing. A difference means a read the trace missed mattered. It costs a full
+compile, so it runs once when the mechanism changes, not in a suite.
 
 A reviewed emitter/checker-only change can use `generate_numerics.py --from-saved`:
 it first verifies the exact saved directory and all hashes, permits changed
 inputs only in the three Python emitter helpers, and requires current evaluated
 coverage to match. It then re-emits the verified scene numerics through the same
 serializer/interner with zero expensive preparation calls. Any Luau/compiler,
-Kit, plan or other input change rejects this path and requires ordinary
-generation. It updates fingerprints reproducibly; manifests are never hand-edited.
+plan or other input change, or a changed Kit read, rejects this path and requires
+ordinary generation. It updates fingerprints reproducibly; manifests are never hand-edited.
 
 Finite numbers use17 significant digits including signed zero; intentional
 infinities are explicit `math.huge`/`-math.huge`; NaN/non-data values fail.
@@ -221,7 +261,7 @@ final source: server-confirmed player position/current rig, real current/next
 track, seek, comfort and re-entry, plus isolated cold-clone load/prepare timings
 and counters. NoData is covered offline; no second Play run is needed for it.
 ECLIPSE's force reader uses `Kit.ClubLife.Show.ForceScene`; Hanmadang's
-`VenueRigSession` reads the rig model's attribute named the venue's
+`RigStadium` reads the rig model's attribute named the venue's
 `Show.ForceScene`, set on that client for a Play check, which is not a stadium
 UI control. No Studio run or live acceptance has been
 performed by the exporter.

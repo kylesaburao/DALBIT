@@ -3,7 +3,7 @@
 -- answers 143 and 144), on the stadium's own manifest (SeoulManifest over SeoulShowPlan) and Kit's published rave values
 -- (ClubRave.params of Kit.ClubLife.Client): a real venue session (VenueShow over Kit.ClubLife.Show) whose heads'
 -- BASELINE light is RaveShow.baselineSource over the venue's bus, the levels written there before each step as
--- VenueRigSession does. It checks: in a BASELINE frame every head's intensity is the level on the bus, and the levels
+-- RigStadium does. It checks: in a BASELINE frame every head's intensity is the level on the bus, and the levels
 -- are lit (not 0) and flash (above the cones' Glow at some frame, back to it at another); a hard track (the stadium's
 -- Lists.Hard list) runs at Rave, a festival track at Club; under reduce motion every head holds the Glow on every frame
 -- (nothing flashing); no track puts every head at 0; a track with no logged analysis holds the Glow, warned once;
@@ -129,7 +129,7 @@ end
 local NORMAL: ComfortPolicy = { flashMaxRate = SHOW.Flash.MaxRate, reduceMotion = false }
 local CALM: ComfortPolicy = { flashMaxRate = SHOW.Flash.CalmRate, reduceMotion = true }
 
--- one frame as VenueRigSession runs it: the levels on the bus, then the session's BASELINE step
+-- one frame as RigStadium runs it: the levels on the bus, then the session's BASELINE step
 local function frame(
 	bus: RaveBuses.Bus,
 	session: VenueShow.Session,

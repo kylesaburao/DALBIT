@@ -79,12 +79,13 @@ def dependency_state() -> tuple[dict[str, str], str]:
     return dependencies, digest(json.dumps(dependencies, sort_keys=True, separators=(",", ":")).encode())
 
 
-def run_compiler(mode: str, runner: Path = RUNNER) -> tuple[list[dict], list[dict]]:
+def run_compiler(mode: str, runner: Path = RUNNER, extra: tuple[str, ...] = ()) -> tuple[list[dict], list[dict]]:
     """Reuse luau_bundle's source transport/mirror; the driver lives at the test-relative import location."""
     source = runner.read_text()
     bundled = luau_bundle.bundle_text(source, ["kit", "studio/npc/tests/kit.luau"])
-    # Mode is a data argument, inserted before luau_bundle's closing call.
-    bundled = bundled.removesuffix(luau_bundle.WRAP_END) + ",\n" + json.dumps(mode) + luau_bundle.WRAP_END
+    # Mode and any extra strings are data arguments, inserted before luau_bundle's closing call.
+    arguments = ",\n".join(json.dumps(value, ensure_ascii=False) for value in (mode, *extra))
+    bundled = bundled.removesuffix(luau_bundle.WRAP_END) + ",\n" + arguments + luau_bundle.WRAP_END
     with tempfile.TemporaryDirectory(prefix="prepared-shows-") as temp:
         script = Path(luau_bundle.mirror(temp, VIRTUAL_RUNNER))
         script.write_text(bundled)

@@ -11,7 +11,7 @@
 --   DjLight.back(h)             -- the held light back at its built Brightness and Color, and let go
 -- State: the handle's light and its built values, written here only.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DjLight. Mirror of studio/club/client/DjLight.luau.
--- Test: studio/club/tests/stadium_render.luau, and studio/club/tests/rave.sh through RaveRigDj.
+-- Test: studio/club/tests/stadium_render_fixtures.luau, and studio/club/tests/rave.sh through RaveRigDj.
 local ClubRave = require("./ClubRave")
 
 export type Held = { light: Light?, brightness: number, color: Color3 }

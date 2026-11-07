@@ -3,7 +3,9 @@
 -- - Fixtures: a tag, Locked, an attribute, Light.Enabled, an attachment move, a name change, a moved part, an unknown class
 --   (changed even against itself), an unreadable property, a value of an unknown type, a loose part under a descended
 --   container, repeated sibling names with one twin differing, sibling order swapped (equal), a chunk crossing the cap, a
---   descended container's own line, the fields of every class FIELDS names, references, the yield pace.
+--   descended container's own line, the fields of every class FIELDS names, real values of each constructor-set class and
+--   property group (unions, spawns, sign frames, modules, sign text, emitters, beams, prompts, a part's pivot), references,
+--   the yield pace.
 -- - Real sections: the six built twice from this tree by the real constructors (seoul_patch_real.luau), the real Walls
 --   included: equal, 0 unknown classes and 0 cross-chunk references, printing each section's counts and the classes seen.
 -- - The partial-rebuilds report's claim, by running it: Snapshot.rows(BelowSection, true) errors on a name with "/" and
@@ -194,10 +196,10 @@ do
 	check(#both.changed == 1 and both.unknownClasses[1] == UNKNOWN, "an unknown class on one side only is named too")
 end
 do
-	-- a Script whose Source can't be read at this capability
-	local function closedScript(): any
+	-- a script or module whose Source can't be read at this capability
+	local function closedScript(class: string): any
 		local s = fixture()
-		local script_ = Mock.new("Script")
+		local script_ = Mock.new(class)
 		local closed = setmetatable({}, {
 			__index = function(_, k)
 				if k == "Source" then
@@ -215,12 +217,14 @@ do
 		table.insert(assert(rawget(s:FindFirstChild(CHUNK_B), "_c")), closed)
 		return s
 	end
-	local c = compared(closedScript(), closedScript())
-	check(
-		not c.equal and c.changed[1].path == path(CHUNK_B) and c.changed[1].reason == Reason.Unknown,
-		"an unreadable property changes its chunk"
-	)
-	check(c.unknownClasses[1] == "Script.Source", "and the result names it")
+	for _, class in { "Script", "ModuleScript" } do
+		local c = compared(closedScript(class), closedScript(class))
+		check(
+			not c.equal and c.changed[1].path == path(CHUNK_B) and c.changed[1].reason == Reason.Unknown,
+			`an unreadable {class} Source changes its chunk`
+		)
+		check(c.unknownClasses[1] == class .. ".Source", "and the result names it")
+	end
 end
 do
 	local function odd(): any
@@ -320,6 +324,58 @@ do
 	table.sort(misses)
 	check(#misses == 0, "every field FIELDS names changes its chunk " .. table.concat(misses, " "))
 end
+-- each constructor-set class and property group, with two real values that differ
+local CONSTRUCTOR_SET: { { string } } = {
+	{ "UnionOperation", "TopSurface", "Enum.SurfaceType.Smooth", "Enum.SurfaceType.Studs" },
+	{ "UnionOperation", "AudioCanCollide", "true", "false" },
+	{ "UnionOperation", "PivotOffset", "CFrame.new(1, 2, 3)", "CFrame.new(3, 2, 1)" },
+	{ "UnionOperation", "UsePartColor", "true", "false" },
+	{ "UnionOperation", "Locked", "true", "false" },
+	{ "SpawnLocation", "Duration", "0", "5" },
+	{ "SpawnLocation", "CanQuery", "true", "false" },
+	{ "SpawnLocation", "PivotOffset", "CFrame.new(1, 2, 3)", "CFrame.new(3, 2, 1)" },
+	{ "Frame", "Size", "UDim2.new(1, 0, 1, 0)", "UDim2.new(0.5, 0, 1, 0)" },
+	{ "Frame", "Position", "UDim2.new(0, 4, 0, 4)", "UDim2.new(0, 8, 0, 4)" },
+	{ "Frame", "BackgroundTransparency", "1", "0" },
+	{ "ModuleScript", "Source", '"return 1"', '"return 2"' },
+	{ "TextLabel", "TextSize", "14", "28" },
+	{ "TextLabel", "LineHeight", "1", "1.2" },
+	{ "TextLabel", "TextXAlignment", "Enum.TextXAlignment.Left", "Enum.TextXAlignment.Right" },
+	{ "TextLabel", "Rotation", "0", "90" },
+	{ "ParticleEmitter", "EmissionDirection", "Enum.NormalId.Top", "Enum.NormalId.Right" },
+	{ "Beam", "Brightness", "1", "2" },
+	{ "Beam", "Texture", '"rbxassetid://1"', '"rbxassetid://2"' },
+	{ "Beam", "TextureMode", "Enum.TextureMode.Stretch", "Enum.TextureMode.Wrap" },
+	{ "Beam", "TextureLength", "1", "2" },
+	{ "ProximityPrompt", "ObjectText", '"A"', '"B"' },
+	{ "ProximityPrompt", "MaxActivationDistance", "10", "20" },
+	{ "Part", "PivotOffset", "CFrame.new(1, 2, 3)", "CFrame.new(3, 2, 1)" },
+	{ "WedgePart", "PivotOffset", "CFrame.Angles(0, 0, 0)", "CFrame.Angles(0, 1, 0)" },
+	{ "Seat", "PivotOffset", "CFrame.new(1, 2, 3)", "CFrame.new(3, 2, 1)" },
+}
+do
+	local function probed(class: string, field: string, src: string): any
+		local s = fixture()
+		new(class, "Probe", firstOf(s))[field] = value(src)
+		return s
+	end
+	for _, t in CONSTRUCTOR_SET do
+		local class, field = t[1], t[2]
+		local same = compared(probed(class, field, t[3]), probed(class, field, t[3]))
+		local differs = compared(probed(class, field, t[3]), probed(class, field, t[4]))
+		check(same.equal and #same.unknownClasses == 0, `{class}.{field}: the same value is equal`)
+		check(
+			#differs.changed == 1 and differs.changed[1].reason == Reason.Content and #differs.unknownClasses == 0,
+			`{class}.{field}: a different value changes its chunk`
+		)
+	end
+	local parts = SeoulFingerprint.take(probed("UnionOperation", "Name", '"Cut"'), DEPS).parts
+	check(
+		parts == SeoulFingerprint.take(probed("SpawnLocation", "Name", '"Spawn"'), DEPS).parts,
+		"a union and a spawn count alike"
+	)
+	check(parts == SeoulFingerprint.take(probed("Part", "Name", '"Plain"'), DEPS).parts, "and both count as parts")
+end
 -- each Roblox type's values, two that differ
 local TYPED = {
 	{ "Vector3.new(1, 2, 3)", "Vector3.new(3, 2, 1)" },
@@ -328,6 +384,7 @@ local TYPED = {
 	{ "CFrame.Angles(0, 0, 0)", "CFrame.Angles(0, 1, 0)" },
 	{ "Color3.new(1, 0, 0)", "Color3.new(0, 1, 0)" },
 	{ "UDim2.new(1, 0, 1, 0)", "UDim2.new(0, 1, 0, 1)" },
+	{ "Rect.new(1, 2, 3, 4)", "Rect.new(1, 2, 3, 5)" },
 	{ "NumberRange.new(1, 2)", "NumberRange.new(2, 3)" },
 	{ "NumberSequence.new(0.5)", "NumberSequence.new(0.25)" },
 	{ "ColorSequence.new(Color3.new(1, 0, 0))", "ColorSequence.new(Color3.new(0, 1, 0))" },

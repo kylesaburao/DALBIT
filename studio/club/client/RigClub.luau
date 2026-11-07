@@ -55,7 +55,6 @@
 -- State: each session's own, made at start and dropped at stop; the module holds none.
 -- Nothing it sets replicates. ModuleScript at ReplicatedStorage.DalbitClub.RigClub. Mirror of
 -- studio/club/client/RigClub.luau in the project folder.
--- RaveRigSession is the forward over this module and RigSession.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

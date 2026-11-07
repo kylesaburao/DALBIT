@@ -20,7 +20,7 @@
 --   StadiumBaseLasers.clear(b)
 --     the ease back to 0 (the rig at rest)
 -- The frames and rays are this record's own, refilled. Allocation per frame: none. State: each record's own; the module
--- holds none. Test: studio/club/tests/stadium_render.luau. ModuleScript at ReplicatedStorage.DalbitClub.StadiumBaseLasers.
+-- holds none. Test: studio/club/tests/stadium_render_lasers.luau. ModuleScript at ReplicatedStorage.DalbitClub.StadiumBaseLasers.
 -- Mirror of studio/club/client/StadiumBaseLasers.luau.
 local ClubRave = require("./ClubRave")
 local ClubSweep = require("./ClubSweep")

@@ -22,7 +22,8 @@
 -- LookVector); CFrame.lookAt and fromMatrix keep only the position. An Enum's FromName(name) answers its item for a capitalised word, else nil.
 -- NumberSequence and ColorSequence hold Keypoints as Roblox's do (Time, Value, a NumberSequence's Envelope), a ColorSequence
 -- from one colour keeping it as Color too; UDim2 reads as Roblox's (X and Y, each Scale and Offset) and as the list of its
--- arguments; NumberRange and Vector2 keep what they are given, and Font.new its family and weight, in the normal style.
+-- arguments; NumberRange and Vector2 keep what they are given, Rect its corners as Min and Max, and Font.new its family and
+-- weight, in the normal style.
 -- RaycastParams.new() is a plain table (a test stubs workspace's Raycast itself). Mock.Random stands in for Roblox's
 -- Random (a seeded draw: only its range matters to these tests), and the loaded module's global Random is it.
 -- A module's typeof answers Roblox's name for each of these values and for a stand-in Instance (each value's metatable
@@ -201,7 +202,7 @@ end
 
 local ENUM = enumProxy("Enum")
 local ATTACHMENT = "Attachment"
-local PART_CLASSES = { Part = true, WedgePart = true, Seat = true }
+local PART_CLASSES = { Part = true, WedgePart = true, Seat = true, SpawnLocation = true, UnionOperation = true }
 local LIGHT_CLASSES = { PointLight = true, SpotLight = true, SurfaceLight = true }
 local COLOUR = { [BRAND] = "Color3" }
 local function colour(r: number, g: number, b: number): any
@@ -219,6 +220,7 @@ local PART_DEFAULTS = {
 	CanTouch = true,
 	CastShadow = true,
 	Locked = false,
+	UsePartColor = false,
 	Position = V3.new(0, 0, 0),
 	Orientation = V3.new(0, 0, 0),
 	Size = V3.new(4, 1.2, 2),
@@ -455,6 +457,11 @@ local env = setmetatable({
 			return udim2(x, 0, y, 0)
 		end,
 		new = udim2,
+	},
+	Rect = {
+		new = function(x0, y0, x1, y1)
+			return branded("Rect", { Min = { X = x0, Y = y0 }, Max = { X = x1, Y = y1 } })
+		end,
 	},
 	NumberRange = {
 		new = function(a, b)

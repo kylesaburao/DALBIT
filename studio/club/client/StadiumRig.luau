@@ -1,6 +1,6 @@
 --!strict
 -- A venue rig with no ClubRig script, rendered from its venue's show session (brief 42 answers 143 and 144; the
--- stadium's, built by studio/context/SeoulProduction.luau from seoul_production_fixtures.py): VenueRigSession's rig.
+-- stadium's, built by studio/context/SeoulProduction.luau from seoul_production_fixtures.py): RigStadium's rig.
 -- It finds the rig's fixture models as they stream in (each model under the rig carrying StadiumRigNames.Attr.Family)
 -- and drops them as they leave, and each frame poses and lights them from the session frame. A head is the model named
 -- by a manifest fixture's bindingKey (StadiumHeads); a laser is any other fixture model with a lens and beam targets
@@ -42,7 +42,7 @@
 --     (StadiumBaseLasers), written in place of the room's; a cue's dark or sweep wins over them. The room's and base's
 --     frames take turns (LaserGroups, by the laser's group and beat): only a third of the rig lit, each laser on its three
 --     rays nearest the middle of those its frame lit. A frame with frame.allAccent is a burst: every laser, every valid ray at
---     the frame's brightest level. A cue's sweep and an exempt frame (LaserGroups.exempt) are written whole. calm (the
+--     the frame's brightest level (full with none lit). A cue's sweep and an exempt frame (LaserGroups.exempt) are written whole. calm (the
 --     player's reduce motion) holds the group and takes no burst; with a nil beat the group holds too
 --   StadiumRig.look(rig, level)
 --     the lasers' look for this frame's level (LaserFan.look: VenueHeadLevels.level's; nil: Club's)
@@ -51,7 +51,7 @@
 --     and its lens as built: the rig as built
 --   StadiumRig.close(rig)
 --     the cones' instances destroyed (StadiumCones.close), each carrier taken off its head; nothing for a rig with no
---     cones. VenueRigSession's scope runs it at stop
+--     cones. RigStadium's scope runs it at stop
 --   StadiumRig.counts(rig) -> (heads, lasers)
 --     the heads and lasers bound
 -- Allocation per frame: none but the moved parts' frames (CFrames), a NumberSequence per new level step and full
@@ -82,6 +82,7 @@ type Laser = LaserFan.Laser
 type GateFrame = RoomTypes.LaserFrame & LaserGroups.Exempting
 
 local MODULE = "StadiumRig"
+local FULL_LEVEL = 1 -- a ray's whole level
 local A = StadiumRigNames.Attr
 
 -- the plan fields the lasers' stops and their scan read
@@ -428,7 +429,7 @@ local function heads(
 	end
 end
 
--- the brightest level of the frames the gate applies to: a burst's level for every ray
+-- a burst's level for every ray: the brightest of the frames the gate applies to, full when none is lit
 local function burstLevelOf(list: { RoomTypes.LaserFrame }, steps: number): number
 	local most = 0
 	for _, f in list do
@@ -438,7 +439,7 @@ local function burstLevelOf(list: { RoomTypes.LaserFrame }, steps: number): numb
 			end
 		end
 	end
-	return most
+	return if most > 0 then most else FULL_LEVEL
 end
 
 -- the gate for this laser's frame, its turn set; nil when the frame is written whole

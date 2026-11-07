@@ -5,7 +5,7 @@
 -- (toast.notice). Counted, it marks the venue's hidden flag through the settings' remote, there and then; a notice still
 -- queued has marked nothing. Not counted, it warns once per venue, the venue stays unmarked and it asks again at once.
 -- While a notice is out (queued or on screen, in view or hidden) its venue gets no second one. Before the player's
--- settings have loaded it watches them and asks once when they have. While neither form of its words fits beside the
+-- settings have loaded it watches them and asks once when they have. While no form of its words fits beside the
 -- open MOON panel it holds, warning once per venue: the venue stays unmarked and the next ask (MoonHud's as the panel
 -- closes, or a later entry) shows it.
 --   FlashNotice.new(deps) -> Notice
@@ -25,7 +25,13 @@ local Scope = require("../DalbitShared/Scope")
 local MODULE = "FlashNotice"
 local REMOTE_EVENT = "RemoteEvent"
 
-export type Values = { Words: string, ShortWords: string, Seconds: number, Seen: { [string]: string } }
+export type Values = {
+	Words: string,
+	ShortWords: string,
+	TightWords: string,
+	Seconds: number,
+	Seen: { [string]: string },
+}
 export type Deps = {
 	player: Player,
 	folder: Instance,
@@ -44,7 +50,8 @@ function FlashNotice.new(deps: Deps): Notice
 	local player = deps.player
 	local values = deps.notice
 	local names: FlashNoticeRules.Names = { seen = values.Seen, prefix = deps.prefix, reduce = deps.reduceMotion }
-	local forms: FlashNoticeRules.Forms = table.freeze({ full = values.Words, short = values.ShortWords })
+	local forms: FlashNoticeRules.Forms =
+		table.freeze({ full = values.Words, short = values.ShortWords, tight = values.TightWords })
 	local session: { [string]: boolean } = {} -- the venues seen or with a notice out: no repeat, whatever the save does
 	local held: { [string]: boolean } = {} -- the venues whose hold has warned
 	local missed: { [string]: boolean } = {} -- the venues whose uncounted notice has warned

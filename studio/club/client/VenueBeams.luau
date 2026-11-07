@@ -11,8 +11,6 @@
 --                    level), in (0, MAX_TILT_DEG]: the heads' tilt cap
 --       LaserRange   studs, positive: the lasers' reach (ClubRig's LaserMax)
 --       HeadAngle    degrees in (0, MAX_ANGLE_DEG]: the heads' SpotLight Angle and the drawn cone's full opening
---       ConeBeams    a whole number, at least CONE_BEAMS_MIN: the corners sampled round each cone's far ring for its one
---                    length
 --       ConeReach    studs, positive: a cone's length when its axis hits nothing
 --       ConeRefresh  seconds, positive: between a still head's raycasts
 --       ConeStep     studs, positive: the least change in a cone's length that is written
@@ -21,15 +19,23 @@
 --                    that step in turn
 --       HeadRestFade  seconds, positive: a head's fade as it stands down or comes back
 --       ConeBrightness  in [0, BRIGHTNESS_MAX]: the cone's two beams' Beam.Brightness
---       ConeCoreT, ConeGlowT  in [0, 1]: the core's and the glow's transparency at the lens, at a full level before ConeShaft
+--       ConeCoreT, ConeGlowT  in [0, 1]: their opacities' ratio sets the glow's opacity against the core's
 --       ConeGlowWidth  at least 1: the glow's widths over the core's
---       ConeShaft    positive: the level's multiple at the lens; over 1 runs the lens end hot
+--       ConeRestT, ConePeakT  in [0, 1]: the core's transparency at the lens at ConeRestLevel and at a full level
+--       ConeRestLevel  in (0, 1]: the head's level at which the core stands at ConeRestT
+--       ConeFadePower  positive: the power of (1 - t) the beams' opacity falls by along their length
+--       ConeSegments  a whole number, positive: each beam's Beam.Segments
+--       ConeWidthCapLength  studs, positive: the length past which a beam's width stops growing
+--       ConeCloseNear, ConeCloseFar  studs, positive: a viewer's distance from a beam at or under which it dims to
+--                    ConeCloseMin, and at or over which it doesn't dim
+--       ConeCloseMin  in (0, 1]: what's left of a beam's opacity at ConeCloseNear
+--       ConeCloseSteps  a whole number, positive: the steps the dimming moves in
 --       ConeGlowTexture  the glow's texture's content id: a non-empty string, else its heads draw no cones
 --       PatchT              in [0, 1]: the floor pool's transparency at a full level, uniform over its image
 --       PatchBrightness     in [0, BRIGHTNESS_MAX]: the floor pool's Beam.Brightness
 --       PatchImage          the pool's image's content id; empty is none (the cones draw and StadiumCones warns of no pools)
 --       PatchHaloScale      at least 1: the pool's rim radius over the cone's own radius
---       PatchLift, PatchThick  studs, positive: the pool's height over the surface hit (and the cone's corners' over the
+--       PatchLift, PatchThick  studs, positive: the pool's height over the surface hit (and the cone's stop over the
 --                           plan's floor), the size of its part
 --       PatchStretchMax     at least 1: the pool ellipse's stretch along the beam's lean at most
 --       LaserWidth   positive: the lasers' width scale over the room's
@@ -50,10 +56,11 @@
 --     or a Beams that isn't a table, is left out (nil: today's value), warned through warn with the venue's id as
 --     detail; a PatchImage or a ConeGlowTexture that isn't a string likewise, and an empty ConeGlowTexture
 --   VenueBeams.hasCones(beams) -> boolean
---     true when every cone and patch field is set (headAngle, coneBeams, coneReach, coneRefresh, coneStep,
---     coneBrightness, coneCoreT, coneGlowT, coneGlowWidth, coneShaft, coneGlowTexture, patchT, patchBrightness,
---     patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only then; patchImage isn't among
---     them, as it says only whether they have pools
+--     true when every cone and patch field is set (headAngle, coneReach, coneRefresh, coneStep,
+--     coneBrightness, coneCoreT, coneGlowT, coneGlowWidth, coneRestT, conePeakT, coneRestLevel, coneFadePower,
+--     coneSegments, coneWidthCapLength, coneCloseNear, coneCloseFar, coneCloseMin, coneCloseSteps, coneGlowTexture, patchT,
+--     patchBrightness, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only then; patchImage
+--     isn't among them, as it says only whether they have pools
 --   VenueBeams.headCap(beams) -> StadiumHeadCap.Values?
 --     the ring heads' cap with its four fields set; else nil, no cap
 --   VenueBeams.laserScan(beams) -> LaserScan.Classes?
@@ -84,7 +91,6 @@ local MAX_TILT_DEG = 180 -- the steepest cap from straight down: straight up
 local MAX_ANGLE_DEG = 180 -- a SpotLight's widest Angle (the SpotLight reference: 0 to 180)
 local MAX_PAN_DEG = 180 -- a pan's widest half: all the way round
 local MAX_PITCH_DEG = 90 -- an elevation's limit: straight up or straight down
-local CONE_BEAMS_MIN = 3 -- the fewest corners that go round a cone's far ring rather than along a line
 local BRIGHTNESS_MAX = 10000 -- Beam.Brightness's top (the Beam reference: 0 to 10000)
 local EMISSION_MAX = 1 -- Beam.LightEmission's top (the Beam reference: 0 to 1)
 local SCALE_MIN = 1 -- a scale that may not shrink: a halo no smaller than its core, a stretch no shorter than a circle
@@ -103,7 +109,6 @@ export type Beams = {
 	headRestStepBeats: number?,
 	headRestGroups: number?,
 	headRestFade: number?,
-	coneBeams: number?,
 	coneReach: number?,
 	coneRefresh: number?,
 	coneStep: number?,
@@ -111,7 +116,16 @@ export type Beams = {
 	coneCoreT: number?,
 	coneGlowT: number?,
 	coneGlowWidth: number?,
-	coneShaft: number?,
+	coneRestT: number?,
+	conePeakT: number?,
+	coneRestLevel: number?,
+	coneFadePower: number?,
+	coneSegments: number?,
+	coneWidthCapLength: number?,
+	coneCloseNear: number?,
+	coneCloseFar: number?,
+	coneCloseMin: number?,
+	coneCloseSteps: number?,
 	coneGlowTexture: string?,
 	patchT: number?,
 	patchBrightness: number?,
@@ -144,7 +158,6 @@ type Raw = {
 	HeadRestStepBeats: unknown?,
 	HeadRestGroups: unknown?,
 	HeadRestFade: unknown?,
-	ConeBeams: unknown?,
 	ConeReach: unknown?,
 	ConeRefresh: unknown?,
 	ConeStep: unknown?,
@@ -152,7 +165,16 @@ type Raw = {
 	ConeCoreT: unknown?,
 	ConeGlowT: unknown?,
 	ConeGlowWidth: unknown?,
-	ConeShaft: unknown?,
+	ConeRestT: unknown?,
+	ConePeakT: unknown?,
+	ConeRestLevel: unknown?,
+	ConeFadePower: unknown?,
+	ConeSegments: unknown?,
+	ConeWidthCapLength: unknown?,
+	ConeCloseNear: unknown?,
+	ConeCloseFar: unknown?,
+	ConeCloseMin: unknown?,
+	ConeCloseSteps: unknown?,
 	ConeGlowTexture: unknown?,
 	PatchT: unknown?,
 	PatchBrightness: unknown?,
@@ -187,7 +209,6 @@ end
 local POSITIVE = rangeOf(0, INF, false, false, "a finite positive number")
 local TILT = rangeOf(0, MAX_TILT_DEG, false, false, "a number of degrees from straight down in its range")
 local ANGLE = rangeOf(0, MAX_ANGLE_DEG, false, false, "a number of degrees in a SpotLight's range")
-local COUNT = rangeOf(CONE_BEAMS_MIN, INF, true, true, "a whole number of corners, enough to go round a cone")
 local UNIT = rangeOf(0, 1, true, false, "a transparency from 0 to 1")
 local SHARE = rangeOf(0, 1, false, false, "a share over 0 and up to 1")
 local WHOLE = rangeOf(0, INF, false, true, "a whole positive number")
@@ -275,7 +296,6 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		headRestStepBeats = field(raw.HeadRestStepBeats, "HeadRestStepBeats", WHOLE, uncapped),
 		headRestGroups = field(raw.HeadRestGroups, "HeadRestGroups", WHOLE, uncapped),
 		headRestFade = field(raw.HeadRestFade, "HeadRestFade", POSITIVE, uncapped),
-		coneBeams = field(raw.ConeBeams, "ConeBeams", COUNT, cones),
 		coneReach = field(raw.ConeReach, "ConeReach", POSITIVE, cones),
 		coneRefresh = field(raw.ConeRefresh, "ConeRefresh", POSITIVE, cones),
 		coneStep = field(raw.ConeStep, "ConeStep", POSITIVE, cones),
@@ -283,7 +303,16 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		coneCoreT = field(raw.ConeCoreT, "ConeCoreT", UNIT, cones),
 		coneGlowT = field(raw.ConeGlowT, "ConeGlowT", UNIT, cones),
 		coneGlowWidth = field(raw.ConeGlowWidth, "ConeGlowWidth", SCALE, cones),
-		coneShaft = field(raw.ConeShaft, "ConeShaft", POSITIVE, cones),
+		coneRestT = field(raw.ConeRestT, "ConeRestT", UNIT, cones),
+		conePeakT = field(raw.ConePeakT, "ConePeakT", UNIT, cones),
+		coneRestLevel = field(raw.ConeRestLevel, "ConeRestLevel", SHARE, cones),
+		coneFadePower = field(raw.ConeFadePower, "ConeFadePower", POSITIVE, cones),
+		coneSegments = field(raw.ConeSegments, "ConeSegments", WHOLE, cones),
+		coneWidthCapLength = field(raw.ConeWidthCapLength, "ConeWidthCapLength", POSITIVE, cones),
+		coneCloseNear = field(raw.ConeCloseNear, "ConeCloseNear", POSITIVE, cones),
+		coneCloseFar = field(raw.ConeCloseFar, "ConeCloseFar", POSITIVE, cones),
+		coneCloseMin = field(raw.ConeCloseMin, "ConeCloseMin", SHARE, cones),
+		coneCloseSteps = field(raw.ConeCloseSteps, "ConeCloseSteps", WHOLE, cones),
 		coneGlowTexture = glowTextureOf(raw.ConeGlowTexture, id, warn),
 		patchT = field(raw.PatchT, "PatchT", UNIT, cones),
 		patchBrightness = field(raw.PatchBrightness, "PatchBrightness", BRIGHTNESS, cones),
@@ -310,7 +339,6 @@ end
 
 function VenueBeams.hasCones(beams: Beams): boolean
 	return beams.headAngle ~= nil
-		and beams.coneBeams ~= nil
 		and beams.coneReach ~= nil
 		and beams.coneRefresh ~= nil
 		and beams.coneStep ~= nil
@@ -318,7 +346,16 @@ function VenueBeams.hasCones(beams: Beams): boolean
 		and beams.coneCoreT ~= nil
 		and beams.coneGlowT ~= nil
 		and beams.coneGlowWidth ~= nil
-		and beams.coneShaft ~= nil
+		and beams.coneRestT ~= nil
+		and beams.conePeakT ~= nil
+		and beams.coneRestLevel ~= nil
+		and beams.coneFadePower ~= nil
+		and beams.coneSegments ~= nil
+		and beams.coneWidthCapLength ~= nil
+		and beams.coneCloseNear ~= nil
+		and beams.coneCloseFar ~= nil
+		and beams.coneCloseMin ~= nil
+		and beams.coneCloseSteps ~= nil
 		and beams.coneGlowTexture ~= nil
 		and beams.patchT ~= nil
 		and beams.patchBrightness ~= nil

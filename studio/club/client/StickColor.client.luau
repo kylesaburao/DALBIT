@@ -2,7 +2,7 @@
 -- The glowsticks follow their venue's colour (brief 27, the user: "when inside ECLIPSE club, the glowsticks color follow
 -- the club's color. Outside, they remain purple."; brief 46 item 51 for the stadium). Which venue: the one the player's
 -- root is in (VenueHere.at, StickTone.source). In a venue with no ClubRig (the stadium) its own Configuration gives the
--- box, the wash (VenueStickWash, VenueRigSession's) and a crowd folder scanned beside ECLIPSE's; anywhere else every value
+-- box, the wash (VenueStickWash, RigStadium's) and a crowd folder scanned beside ECLIPSE's; anywhere else every value
 -- is ClubLife's, ECLIPSE's alone, as below. Inside the club (ClubLife's ClubMin..ClubMax, vestibule included,
 -- the zone of the crowd) every glowstick, a player's or the crowd's, takes the wash colour of ClubRig on this client,
 -- the Neon stick and its PointLight alike; outside it is the stick's own colour (StickColor, StickLightColor).
