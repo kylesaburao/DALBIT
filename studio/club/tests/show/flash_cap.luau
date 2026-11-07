@@ -1,7 +1,10 @@
 --!strict
--- Offline tests for the two flash rates (brief 46 item 61), read from Kit: on every track of both venues through
--- VenueTrack.compile, normal policy's accepted flashes stay within Show.Flash.MaxRate over any Window; under reduce motion
--- (Show.Flash.CalmRate) none are accepted and RoomShow's strobe is 0 at every sample. ClubRigLook gives no flash under
+-- Offline tests for the two flash rates (brief 46 item 61), read from Kit: on every track of both venues, normal policy's
+-- accepted flashes stay within Show.Flash.MaxRate over any Window; under reduce motion (Show.Flash.CalmRate) none are
+-- accepted and RoomShow's strobe is 0 at every sample. Each track compiles once under normal policy (VenueTrack.compile),
+-- shared by those two tests and released after its last read, and its room recompiles for the policy a test reads
+-- (VenueTrack.compileRoom, the live toggle); each venue's first track also compiles fresh under reduce motion, with the
+-- same assertions. ClubRigLook gives no flash under
 -- reduce motion with the Strobe cue, and without it starts at the cap's average at 60, 30 and 24 frames a second, carrying
 -- each frame's overshoot, the rises staying on rampGap; STROBE BURST flashes at the cap by its own clock at those frame
 -- rates (its line in the run gives each count, and what a frame longer than FLASH_ON gives), its flashes reach a bar's
@@ -168,13 +171,49 @@ for _, venueId in { "eclipse", "hanmadang" } do
 	local flash = venue.Show.Flash
 	local deps = venueDeps(venue)
 	local keys = tracksOf(venue)
+	local normalPolicy = { flashMaxRate = flash.MaxRate, reduceMotion = false }
+	local calmPolicy = { flashMaxRate = flash.CalmRate, reduceMotion = true }
+	local shared: { [string]: any } = {}
+
+	-- the key's track, compiled on the first ask under normal policy and kept only once that succeeds, with its room
+	-- under comfort: so a test's result doesn't depend on which test ran first, or on whether the other failed
+	local function sharedTrack(key: string, comfort: any): any
+		local t = shared[key]
+		if t == nil then
+			t = compiled(deps, key, normalPolicy)
+			shared[key] = t
+		end
+		if VenueTrack.comfortChanged(t, comfort) then
+			VenueTrack.compileRoom(deps, t, comfort, ClubWarn.new("compile", warnLine))
+		end
+		return t
+	end
+
+	-- a track compiled for reduce motion accepts no flash and its strobe is 0 at every sample
+	local function assertCalm(key: string, t: any)
+		local room = assert(t.room, key)
+		eq(next(FlashGuard.acceptedIds(room.calmFlash)), nil, key .. " accepted")
+		eq(#t.onsetTimes, 0, key .. " head onsets")
+		local sample, state, inputs = t.sample, t.state, t.inputs
+		for i = 0, math.floor(TrackData[key].duration * SAMPLE_RATE) do
+			local song = i / SAMPLE_RATE
+			if Beat.sample(t.clock, song, sample) and Semantic.at(room.semantic, song, state) then
+				inputs.beat, inputs.beatSeconds = sample.beat, sample.period
+				inputs.accent = state.accent or RoomNames.Accent.AccentA
+				inputs.allAccent, inputs.energy = state.allAccent, state.energy
+				inputs.reduceMotion, inputs.flashMaxRate = true, flash.CalmRate
+				RoomShow.evaluate(room, song, inputs)
+				eq(room.output.strobe, 0, key .. " strobe at " .. song)
+			end
+		end
+	end
 
 	test(venueId .. ": normal play's accepted flashes stay within MaxRate over any Window", function()
 		assert(#keys > 0, "no tracks")
 		local allowed = math.floor(flash.MaxRate * flash.Window)
 		local total = 0
 		for _, key in keys do
-			local room = assert(compiled(deps, key, { flashMaxRate = flash.MaxRate, reduceMotion = false }).room, key)
+			local room = assert(sharedTrack(key, normalPolicy).room, key)
 			for _, at in room.flash.starts do
 				local count = FlashGuard.count(room.flash, at - flash.Window, at)
 				assert(count <= allowed, key .. ": " .. count .. " within a Window of " .. at)
@@ -185,24 +224,12 @@ for _, venueId in { "eclipse", "hanmadang" } do
 	end)
 
 	test(venueId .. ": under reduce motion no flash is accepted and the strobe is 0 at every sample", function()
+		assert(#keys > 0, "no tracks")
 		for _, key in keys do
-			local t = compiled(deps, key, { flashMaxRate = flash.CalmRate, reduceMotion = true })
-			local room = assert(t.room, key)
-			eq(next(FlashGuard.acceptedIds(room.calmFlash)), nil, key .. " accepted")
-			eq(#t.onsetTimes, 0, key .. " head onsets")
-			local sample, state, inputs = t.sample, t.state, t.inputs
-			for i = 0, math.floor(TrackData[key].duration * SAMPLE_RATE) do
-				local song = i / SAMPLE_RATE
-				if Beat.sample(t.clock, song, sample) and Semantic.at(room.semantic, song, state) then
-					inputs.beat, inputs.beatSeconds = sample.beat, sample.period
-					inputs.accent = state.accent or RoomNames.Accent.AccentA
-					inputs.allAccent, inputs.energy = state.allAccent, state.energy
-					inputs.reduceMotion, inputs.flashMaxRate = true, flash.CalmRate
-					RoomShow.evaluate(room, song, inputs)
-					eq(room.output.strobe, 0, key .. " strobe at " .. song)
-				end
-			end
+			assertCalm(key, sharedTrack(key, calmPolicy))
+			shared[key] = nil -- the last read in file order; a later ask would compile it again, to the same result
 		end
+		assertCalm(keys[1], compiled(deps, keys[1], calmPolicy))
 	end)
 
 	test(venueId .. ": the comfort pair recompiles on a live toggle, each way", function()
