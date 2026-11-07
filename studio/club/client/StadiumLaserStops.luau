@@ -25,6 +25,9 @@
 --     again at its next paramsFor
 --   StadiumLaserStops.paramsFor(stops, name) -> RaycastParams
 --     the params for the laser whose model is named name
+--   StadiumLaserStops.ringOf(stops, name) -> number?
+--     the plan ring (Production.Rings' index, the limit's) the laser named name hangs on: its row's Mount is that ring's
+--     Id. nil for a laser on no ring, or with no plan
 --   stops.limit: BeamLimit.Limit?
 -- Allocation per frame: none; the lists when streaming changes them. State: each Stops record's own; the module holds
 -- none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumLaserStops. Mirror of
@@ -42,7 +45,7 @@ export type Plan = {
 	Production: {
 		Names: { Family: { Speaker: string } },
 		Rings: { BeamLimit.RingRow },
-		Fixtures: { { BindingKey: string, Pylon: number } },
+		Fixtures: { { BindingKey: string, Pylon: number, Mount: string } },
 		Spots: { Floor: { Centre: { x: number, y: number }, Z: number } },
 	},
 	Roof: { DryZone: { Polygons: { { BeamLimit.Point } }, ZMax: number, ZTop: number } }?,
@@ -63,6 +66,8 @@ export type Stops = {
 	folder: Instance?,
 	bodies: { string },
 	pylonOf: { [string]: number }?,
+	-- each laser's plan ring by BindingKey
+	rings: { [string]: number },
 	speaker: string?,
 	limit: BeamLimit.Limit?,
 	-- the lists' generation, and each params with the generation it was last listed at
@@ -105,6 +110,7 @@ function StadiumLaserStops.new(deps: Deps): Stops
 		folder = deps.folder,
 		bodies = deps.bodies,
 		pylonOf = nil,
+		rings = {},
 		speaker = nil,
 		limit = nil,
 		generation = 0,
@@ -124,6 +130,13 @@ function StadiumLaserStops.new(deps: Deps): Stops
 		pylonOf[row.BindingKey] = row.Pylon
 	end
 	stops.pylonOf = pylonOf
+	local ringIndex: { [string]: number } = {}
+	for i, ring in plan.Production.Rings do
+		ringIndex[ring.Id] = i
+	end
+	for _, row in plan.Production.Fixtures do
+		stops.rings[row.BindingKey] = ringIndex[row.Mount]
+	end
 	stops.speaker = plan.Production.Names.Family.Speaker
 	stops.limit = limitOf(plan, deps.dryZone, deps.warn)
 	return stops
@@ -206,6 +219,10 @@ function StadiumLaserStops.paramsFor(stops: Stops, name: string): RaycastParams
 		params.FilterDescendantsInstances = listOf(stops, own)
 	end
 	return params
+end
+
+function StadiumLaserStops.ringOf(stops: Stops, name: string): number?
+	return stops.rings[name]
 end
 
 return table.freeze(StadiumLaserStops)

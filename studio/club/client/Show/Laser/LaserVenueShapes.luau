@@ -4,7 +4,7 @@
 -- centre, the halo, the clearance plane, the ring rig's gaps). A shape that lights one beam per laser (item 1: a
 -- venue-wide shape is many lasers of one beam) lights its fan's middle beam. Mirrored shapes (item 6) are drawn by each
 -- pair's primary and mirrored to its partner; the star is symmetric by its one point (on the mirror's axis), the halo
--- runs one way round, and the roof shapes aim each beam through its own gap. Targets are held to the clearance by LaserField (LaserClearance). Angles and lengths are
+-- runs one way round, and the roof shapes aim each beam through its own gap. Targets are held to the clearance by LaserField (LaserHeadroom). Angles and lengths are
 -- Kit.LaserEngine.Shapes.Venue's; the turn the frame's (item 34). θ is an emitter's azimuth about the floor's centre.
 --   star         -- every beam meets the stage point (item 11); one beam per laser; a hit on each bar's downbeat
 --   ceiling      -- each fan across the floor to the rim opposite (θ + half a turn, its beams HaloSpread apart), at the
@@ -40,7 +40,7 @@
 -- Pure: no Roblox API, no Kit, no random source. Allocation: none. State: none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserVenueShapes. Mirror of studio/club/client/Show/Laser/LaserVenueShapes.luau.
 -- Test: studio/club/tests/show/laser_venue_shapes.luau.
-local LaserClearance = require("./LaserClearance")
+local LaserHeadroom = require("./LaserHeadroom")
 local LaserField = require("./LaserField")
 local LaserNames = require("./LaserNames")
 
@@ -114,7 +114,7 @@ end
 -- a roof beam's end: through the gap window at the azimuth, else under the rig
 local function roof(layout: Layout, i: number, a: number): (number, number, number, boolean)
 	local e = layout.emitters[i]
-	return LaserClearance.roofTarget(layout.bounds, e.position, a, layout.tuning.Venue.RoofLift)
+	return LaserHeadroom.roofTarget(layout.bounds, e.position, a, layout.tuning.Venue.RoofLift)
 end
 
 -- whether a beam is its fan's middle

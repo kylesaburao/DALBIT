@@ -213,6 +213,9 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 				return StadiumLaserStops.paramsFor(stops, name)
 			end,
 			limit = stops.limit,
+			ringOf = function(name: string): number?
+				return StadiumLaserStops.ringOf(stops, name)
+			end,
 			plan = deps.plan,
 			warn = warnOnce,
 		}),

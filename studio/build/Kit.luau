@@ -9157,6 +9157,7 @@ Kit.LaserEngine = table.freeze({
 	Sections = table.freeze({
 		BarBeats = Kit.ClubLife.BarBeats,
 		BuildStepBars = 2, -- a build's speed and density step up every this many bars (item 23)
+		LeadInBars = 8, -- a drop with no marked build takes this many bars before it as its build (item 73)
 		RestAfterBars = 16, -- high bars in a row before a rest (item 25)
 		RestBars = 4, -- a rest's calm bars (item 25)
 		HighEnergy = 0.85, -- a bar at least this loud counts as high energy, as a drop bar does

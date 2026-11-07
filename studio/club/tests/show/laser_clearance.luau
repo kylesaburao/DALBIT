@@ -1,22 +1,25 @@
 --!strict
--- Offline tests for the laser engine's clearance rule and shared field (studio/club/client/Show/Laser/LaserClearance.luau
--- and LaserField.luau, brief 51 items 6, 26, 34, 35, 40, 46 and 69), on the rig fixture's anchors
--- (studio/club/tests/show/fixtures/laserrig.luau), the real stadium plan's lasers and Kit's Rig and
--- LaserEngine.Shapes. Each check names the failure it catches. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_clearance.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/LaserClearance.luau studio/club/client/Show/Laser/LaserField.luau studio/club/client/Show/Laser/LaserAimWorld.luau
+-- Offline tests for the laser clearance check (brief 51 items 46, 63 and 69:
+-- studio/club/tests/show/LaserClearance.luau, StadiumClearance.luau and EclipseClearance.luau), on the real Kit and
+-- plans and the rig contract's fixture (studio/club/tests/show/fixtures/laserrig.luau): the primitives' known answers;
+-- then in each venue, beams from the fixture's emitters to ends built from plan values. The stadium (whose hangers and
+-- cross members all ride the ring rig's ripple): one clean, one stopped by a ring band at its built height, one stopped
+-- only at the ripple's lowest, one under the crowd's clearance and one threading a ring gap window between two cross
+-- members. ECLIPSE (no ring rig, so no ripple or gap): one clean, one stopped by a moving head, one under the crowd's
+-- clearance and one rising into the overhead rig's band, which an end on the rig allows.
+-- Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_clearance.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local kitSrc, stubsSrc, clearanceSrc, fieldSrc, aimSrc = ...
-local Fixture = require("./fixtures/laserrig")
-local LaserClearance = require("../../client/Show/Laser/LaserClearance")
-local LaserField = require("../../client/Show/Laser/LaserField")
-local LaserNames = require("../../client/Show/Laser/LaserNames")
+local kitSrc, stubsSrc = ...
+local EclipseClearance = require("./EclipseClearance")
+local LaserClearance = require("./LaserClearance")
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
-local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
-local Shapes = require("./fixtures/lasershapes")
-local Kit = require("../KitShim")(kitSrc, stubsSrc)
-
-type Point = RigTypes.Point
+local SeoulPlanProduction = require("../../../context/SeoulPlanProduction")
+local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
+local StadiumClearance = require("./StadiumClearance")
+local Fixture = require("./fixtures/laserrig")
+local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
 local passed, failed = 0, 0
 local function check(ok: boolean, what: string)
@@ -29,228 +32,260 @@ local function check(ok: boolean, what: string)
 	end
 end
 
--- studs and radians: arithmetic rounding
-local EPS = 1e-9
+type Point = RigTypes.Point
+type Finding = LaserClearance.Finding
+type Segment = LaserClearance.Segment
+
+local RULE, END, KIND = LaserClearance.Rule, LaserClearance.End, LaserClearance.Kind
 local NAMES: RigTypes.KitNames = Kit.LaserRigNames
-local STADIUM: RigTypes.KitRig = Kit.ShowVenues.hanmadang.Rig
-local ECLIPSE: RigTypes.KitRig = Kit.ShowVenues.eclipse.Rig
-local TUNING: LaserField.Tuning = Kit.LaserEngine.Shapes
-local PHASE = LaserNames.Phase
+local HANMADANG = Kit.ShowVenues.hanmadang
+local STADIUM_RIG: RigTypes.KitRig = HANMADANG.Rig
+local ECLIPSE_RIG: RigTypes.KitRig = Kit.ShowVenues.eclipse.Rig
+local TRAVEL: number = HANMADANG.Ripple.Travel
+local TUPLE, HALO = RigTypes.TUPLE, RigTypes.HALO
+local EPS = 1e-9 -- the primitives' answers are exact up to rounding
+-- studs a threading beam passes under a ring's lowest underside: a clear margin, not a plan value
+local THREAD_MARGIN = 1
+local PROBE = "probe" -- the emitter id of a beam from no rig emitter
 
-local function noWarn() end
-
-local stadium = RigRows.stadiumAnchors(Fixture.Stadium.Anchors :: RigTypes.StadiumAnchors)
-local eclipse = RigRows.eclipseAnchors(Fixture.Eclipse :: RigTypes.EclipsePlan, noWarn) :: RigTypes.Anchors
-local sb = LaserClearance.bounds(stadium, STADIUM.Clearance)
-local eb = LaserClearance.bounds(eclipse, ECLIPSE.Clearance)
-local floor = stadium.floorCentre
-
-local function at(x: number, y: number, z: number): Point
-	return { x = x, y = y, z = z }
-end
-
--- the bounds read the anchors and Kit's clearance (catches a plane or a band measured from the wrong floor)
-do
-	check(
-		sb.low == stadium.ceiling and sb.high == nil,
-		"stadium: the plane is the ceiling anchor, with no band over it"
-	)
-	check(
-		math.abs(
-			(eb.high :: number) - (eclipse.ceiling - ECLIPSE.Clearance.OverFloor + (ECLIPSE.Clearance.Under :: number))
-		) < EPS,
-		"ECLIPSE: the band's top is Under over the floor the plane stands OverFloor over"
-	)
-	local lowest = math.huge
-	for _, g in stadium.ringGaps :: { RigTypes.Gap } do
-		lowest = math.min(lowest, g.zLowest)
+-- the findings' summary for a failing line: rule and id each
+local function said(found: { Finding }): string
+	local parts: { string } = {}
+	for _, f in found do
+		table.insert(parts, f.rule .. ":" .. f.id)
 	end
-	check(
-		LaserClearance.rigUnder(sb) == lowest and LaserClearance.rigUnder(eb) == nil,
-		"the rig's underside is the lowest gap's"
-	)
+	return if #parts > 0 then " [" .. table.concat(parts, ", ") .. "]" else ""
 end
 
--- the floor's stretch of a beam (catches a wrong ellipse test)
-do
-	local r = stadium.halo.rx
-	local _, _, outside = LaserClearance.over(sb, at(floor.x + 2 * r, floor.y, 50), floor.x + 2 * r, floor.y + r)
-	local ta, tb, across = LaserClearance.over(sb, at(floor.x - 2 * r, floor.y, 50), floor.x + 2 * r, floor.y)
-	check(not outside, "a beam wholly off the floor has no stretch over it")
-	check(
-		across and math.abs(ta - 0.25) < EPS and math.abs(tb - 0.75) < EPS,
-		"a beam across the floor's middle is over it from a quarter to three quarters"
-	)
-end
-
--- the fit (catches a target left under the plane, a lens under it passed, a stage lens refused)
-do
-	local high = at(floor.x - stadium.halo.rx - 10, floor.y, 65)
-	local z, ok = LaserClearance.fit(sb, high, floor.x, floor.y, 0, false, false)
-	check(ok and math.abs(z - sb.low) < EPS, "a target on the floor is lifted to the plane")
-	local far, okFar = LaserClearance.fit(sb, high, floor.x + stadium.halo.rx + 20, floor.y, 0, false, false)
-	check(
-		okFar and LaserClearance.holds(sb, high, floor.x + stadium.halo.rx + 20, floor.y, far, false, false),
-		"a beam crossing the floor to a low point past it is lifted until its stretch over the floor clears"
-	)
-	local _, under = LaserClearance.fit(sb, at(floor.x, floor.y, 1), floor.x + 10, floor.y, 40, false, false)
-	check(not under, "a lens under the plane over the crowd can't keep the rule")
-	local zs, stage = LaserClearance.fit(sb, at(floor.x, floor.y, 1), floor.x + 10, floor.y, 40, true, false)
-	check(stage and zs == 40, "a stage lens rising from the deck keeps a target over the plane")
-	local zr = LaserClearance.fit(sb, high, floor.x, floor.y, 200, false, false)
-	check(zr == LaserClearance.rigUnder(sb), "a beam that isn't a roof beam ends under the ring rig")
-	local ze, okE = LaserClearance.fit(
-		eb,
-		at(eclipse.stage.x, eclipse.stage.y, eclipse.stage.z),
-		eclipse.floorCentre.x,
-		eclipse.floorCentre.y,
-		40,
-		false,
-		false
-	)
-	check(okE and math.abs(ze - (eb.high :: number)) < EPS, "ECLIPSE: a target over the band is brought down to Under")
-	local stands = stadium.stands :: RigTypes.Stands
-	local sx = floor.x + (stands.innerR + stands.outerR) / 2
-	local zt = LaserClearance.fit(sb, at(floor.x, floor.y, 60), sx, floor.y, 0, false, false)
-	check(
-		math.abs(zt - ((stands.zMin + stands.zMax) / 2 + STADIUM.Clearance.OverFloor)) < EPS,
-		"a target in the stands stays OverFloor over the terrace"
-	)
-end
-
--- the ring rig's gaps (catches a roof beam through a ring or a cross member)
-do
-	local g = (stadium.ringGaps :: { RigTypes.Gap })[1]
-	local mid = (g.from + g.to) / 2
-	local r = (g.innerR + g.outerR) / 2
-	local x, y = floor.x + r * math.cos(mid), floor.y + r * math.sin(mid)
-	check(LaserClearance.threads(sb, at(x, y, 0), x, y, 200), "an upright beam in a gap's middle threads it")
-	local mx, my =
-		floor.x + r * math.cos(g.to + (2 * math.pi / 4 - (g.to - g.from)) / 2),
-		floor.y + r * math.sin(g.to + (2 * math.pi / 4 - (g.to - g.from)) / 2)
-	check(
-		not LaserClearance.threads(sb, at(mx, my, 0), mx, my, 200),
-		"an upright beam through a cross member doesn't thread"
-	)
-	local lens = at(floor.x + r, floor.y, 9)
-	local tx, ty, tz, threaded = LaserClearance.roofTarget(sb, lens, mid, TUNING.Venue.RoofLift)
-	check(
-		threaded and LaserClearance.holds(sb, lens, tx, ty, tz, true, true),
-		"a deck lens's roof target threads a gap and keeps the rule"
-	)
-	local _, _, ez, eThreaded =
-		LaserClearance.roofTarget(eb, at(eclipse.stage.x, eclipse.stage.y, eclipse.stage.z), mid, TUNING.Venue.RoofLift)
-	check(not eThreaded and ez == eb.high, "ECLIPSE, with no gaps: a roof target stays under the overhead rig")
-end
-
--- the field's timing and meeting points (items 27, 34 and 35)
-do
-	local x0, y0, z0 = LaserField.meetPoint(stadium, TUNING, 0)
-	local x1, y1, z1 = LaserField.meetPoint(stadium, TUNING, 1)
-	local x2, y2, z2 = LaserField.meetPoint(stadium, TUNING, 2)
-	local xw, yw = LaserField.meetPoint(stadium, TUNING, TUNING.Meet.Spots + 2)
-	local share = TUNING.Meet.RadiusShare * stadium.halo.rx
-	check(
-		x0 == stadium.stage.x and y0 == stadium.stage.y and z0 == stadium.stage.z,
-		"the first meeting point is the stage point"
-	)
-	check(x1 == floor.x and y1 == floor.y and z1 == stadium.stage.z, "the second is over the floor's centre")
-	check(
-		math.abs(x2 - (stadium.halo.centre.x + share)) < EPS and y2 == stadium.halo.centre.y and z2 == stadium.stage.z,
-		"then round the bowl, from east"
-	)
-	check(xw == x0 and yw == y0, "and round again to the stage")
-	local bars = TUNING.TurnBars
-	check(
-		LaserField.turnBars(TUNING, PHASE.Drop) == bars.Drop
-			and LaserField.turnBars(TUNING, PHASE.Main) == bars.Main
-			and LaserField.turnBars(TUNING, PHASE.Calm) == bars.Calm
-			and LaserField.turnBars(TUNING, PHASE.Build, 0, 4) == bars.Calm
-			and LaserField.turnBars(TUNING, PHASE.Build, 4, 4) == bars.Drop,
-		"a turn takes Calm's bars, Main's, Drop's, and a build steps from Calm's to Drop's"
-	)
-	local mid = LaserField.turnBars(TUNING, PHASE.Build, 2, 4)
-	check(mid < bars.Calm and mid > bars.Drop, "a build's middle step turns between")
-	local frame: LaserField.Frame = {
-		bar = 0,
-		length = 4,
-		beat = 0,
-		barBeats = 4,
-		turnBars = 1,
-		chaseStep = 1 / 16,
-		meet = stadium.stage,
-		energy = 1,
-	}
-	local seen: { number } = {}
-	for step = 0, 9 do
-		frame.bar = step / 16
-		table.insert(seen, LaserField.chase(frame, 5, true))
+local function has(found: { Finding }, rule: string, id: string?): boolean
+	for _, f in found do
+		if f.rule == rule and (id == nil or f.id == id) then
+			return true
+		end
 	end
-	check(
-		table.concat(seen, " ") == "1 2 3 4 5 4 3 2 1 2",
-		"a chase there and back walks 1 to 5 and back a step at a time"
-	)
-	frame.beat = 1.1
-	local onBeat, onDown = LaserField.hit(frame, TUNING, false), LaserField.hit(frame, TUNING, true)
-	check(onBeat and not onDown, "a hit falls at each beat's start, and only the bar's first for a downbeat hit")
-	check(
-		LaserField.spread(1, 5) == -1 and LaserField.spread(5, 5) == 1 and LaserField.spread(1, 1) == 0,
-		"a fan's beams spread from -1 to 1"
-	)
+	return false
 end
 
--- the layout over today's stadium lasers (catches lost pairs, groups or an unwarned stand-in core)
+local function only(found: { Finding }, rule: string): boolean
+	for _, f in found do
+		if f.rule ~= rule then
+			return false
+		end
+	end
+	return #found > 0
+end
+
+local function one(venue: LaserClearance.Venue, seg: Segment): { Finding }
+	return LaserClearance.check(venue, { seg })
+end
+
+-- the primitives
 do
-	local said: { string } = {}
-	local emitters = RigRows.stadium(SeoulPlan.Production, STADIUM, NAMES, noWarn)
-	local layout = LaserField.layout(emitters, stadium, STADIUM, NAMES, TUNING, function(reason: string)
-		table.insert(said, reason)
+	local slab = LaserClearance.slab(0, 0, 2, 2, 4, 4, 0, 1)
+	local down = slab.hit({ x = 0, y = 0, z = 2 }, { x = 0, y = 0, z = -1 })
+	local across = slab.hit({ x = -10, y = 0, z = 0.5 }, { x = 10, y = 0, z = 0.5 })
+	local band = slab.hit({ x = 3, y = 0, z = 2 }, { x = 3, y = 0, z = -1 })
+	check(
+		down == nil and across ~= nil and math.abs(across - 0.3) < EPS and band ~= nil and math.abs(band - 1 / 3) < EPS,
+		"slab: the hole is clear, the band is met where the beam enters it"
+	)
+	local oval = LaserClearance.slab(0, 0, 1, 2, 2, 4, 0, 1)
+	local inHole = oval.hit({ x = 0, y = -6, z = 0.5 }, { x = 0, y = 6, z = 0.5 })
+	check(inHole ~= nil and math.abs(inHole - 1 / 6) < EPS, "slab: an elliptic band is met at its outer semi-axis")
+	local member = LaserClearance.member({ x = 0, y = 0, z = 0 }, { x = 10, y = 10, z = 0 }, 1, 2)
+	local under = member.hit({ x = 5, y = 5, z = -3 }, { x = 5, y = 5, z = 3 })
+	local beside = member.hit({ x = 6, y = 4, z = -3 }, { x = 6, y = 4, z = 3 })
+	check(
+		under ~= nil and math.abs(under - 1 / 3) < EPS and beside == nil,
+		"member: met inside its width and height only"
+	)
+	local room = LaserClearance.room({ x = 0, y = 0, z = 0 }, { x = 10, y = 10, z = 10 })
+	local out = room.hit({ x = 5, y = 5, z = 5 }, { x = 15, y = 5, z = 5 })
+	check(
+		out ~= nil and math.abs(out - 0.5) < EPS and room.hit({ x = 1, y = 1, z = 1 }, { x = 9, y = 9, z = 9 }) == nil,
+		"room: a beam is stopped where it leaves"
+	)
+	local short = LaserClearance.check(
+		{ groups = {}, crowd = {} },
+		{ { emitter = PROBE, from = { x = 0, y = 0, z = 0 }, to = { x = 0, y = 0, z = 0 }, ends = END.Open } }
+	)
+	check(#short == 1 and short[1].rule == RULE.Short, "a beam within the slacks is reported, not passed")
+end
+
+-- the stadium
+local stadium = StadiumClearance.venue(STADIUM_RIG, TRAVEL)
+do
+	local warned: { string } = {}
+	local production: RigTypes.StadiumProduction = { Names = Fixture.Stadium.Names, Fixtures = {} }
+	for _, row in Fixture.Stadium.Fixtures do
+		table.insert(production.Fixtures, row :: RigTypes.PlanRow)
+	end
+	local emitters = RigRows.stadium(production, STADIUM_RIG, NAMES, function(reason: string, detail: string?)
+		table.insert(warned, reason .. (if detail ~= nil then " " .. detail else ""))
 	end)
-	local mutual, covered = true, 0
-	for i, j in layout.partner do
-		mutual = mutual and layout.partner[j] == i and layout.primary[i] ~= layout.primary[j]
+	check(#warned == 0, "stadium: the fixture's emitters read with no warning")
+	-- every hanger and cross member hangs from or spans the rings, so each rides one and sweeps with the ripple
+	local members, riding = 0, 0
+	for _, ob in stadium.groups[1].obstacles do
+		if ob.kind == KIND.Member then
+			members += 1
+			riding += if ob.lowest ~= nil then 1 else 0
+		end
 	end
-	for _, members in layout.groups do
-		covered += #members
-	end
-	check(mutual and next(layout.partner) ~= nil, "every pair names each other and one of the two is primary")
-	check(covered == #layout.order and #layout.order == #emitters, "the groups hold every live emitter once")
-	local x, y, z = LaserField.mirrorPoint(layout, 10, 20, 5)
-	local bx, by = LaserField.mirrorPoint(layout, x, y, z)
-	check(math.abs(bx - 10) < EPS and math.abs(by - 20) < EPS and z == 5, "the Round mirror twice is no move")
-	local count = STADIUM.Sets[NAMES.Set.Centre].Count :: number
 	check(
-		#said == 1 and #layout.core >= count,
-		"with no Centre ring live, the nearest live lasers stand in, warned once"
+		members == #SeoulPlanProduction.Rig.Hangers + #SeoulPlanProduction.Rig.CrossMembers and riding == members,
+		"stadium: every hanger and cross member rides a ring through the ripple"
 	)
-	local ring = layout.emitters[layout.core[1]].position
-	local r1 = math.sqrt((ring.x - floor.x) ^ 2 + (ring.y - floor.y) ^ 2)
-	local same = true
-	for _, i in layout.core do
-		local p = layout.emitters[i].position
-		same = same and math.abs(math.sqrt((p.x - floor.x) ^ 2 + (p.y - floor.y) ^ 2) - r1) < 1e-3
+	local floor = SeoulShowPlan.Production.Spots.Floor
+	local cx, cy = floor.Centre.x, floor.Centre.y
+	local rings = SeoulShowPlan.Production.Rings
+	local function radius(p: Point): number
+		return math.sqrt((p.x - cx) ^ 2 + (p.y - cy) ^ 2)
 	end
-	check(same, "the stand-ins are one whole ring of equals")
+	local function bearing(p: Point): number
+		return math.deg(math.atan2(p.y - cy, p.x - cx)) % 360
+	end
+	local function radial(deg: number, r: number, z: number): Point
+		return { x = cx + r * math.cos(math.rad(deg)), y = cy + r * math.sin(math.rad(deg)), z = z }
+	end
+	local function apart(a: number, b: number): number
+		local d = math.abs(a - b) % 360
+		return math.min(d, 360 - d)
+	end
+	-- the members' bearings, so a beam's bearing keeps clear of them
+	local memberBearings: { number } = {}
+	local function addBearing(a: { number }, b: { number })
+		table.insert(
+			memberBearings,
+			bearing({ x = (a[TUPLE.X] + b[TUPLE.X]) / 2, y = (a[TUPLE.Y] + b[TUPLE.Y]) / 2, z = 0 })
+		)
+	end
+	for _, row in SeoulPlanProduction.Rig.CrossMembers do
+		addBearing(row.A, row.B)
+	end
+	for _, row in SeoulPlanProduction.Rig.Hangers do
+		addBearing(row.A, row.B)
+	end
+	local function clearance(deg: number): number
+		local least = math.huge
+		for _, m in memberBearings do
+			least = math.min(least, apart(deg, m))
+		end
+		return least
+	end
+	-- the centre ring's emitter farthest in bearing from every member, and an edge emitter
+	local centre: RigTypes.Emitter? = nil
+	local edge: RigTypes.Emitter? = nil
+	for _, e in emitters do
+		if
+			e.set == NAMES.Set.Centre
+			and (centre == nil or clearance(bearing(e.position)) > clearance(bearing(centre.position)))
+		then
+			centre = e
+		elseif e.set == NAMES.Set.Edge and edge == nil then
+			edge = e
+		end
+	end
+	assert(centre ~= nil and edge ~= nil, "the fixture has centre and edge emitters")
+	local c, ed = centre.position, edge.position
+	local az, edgeAz = bearing(c), bearing(ed)
+	-- the rings by radius: the band the gap lies in is between the two inner rings that cross members span
+	local byRadius = table.clone(rings)
+	table.sort(byRadius, function(a, b)
+		return a.InnerR < b.InnerR
+	end)
+	local inner, outer = byRadius[2], byRadius[3]
+	local function seg(from: Point, to: Point, emitter: string): Segment
+		return { emitter = emitter, from = from, to = to, ends = END.Open }
+	end
+
+	local clean = one(
+		stadium,
+		seg(ed, radial(edgeAz, (floor.InnerR + floor.OuterR) / 2, ed.z + STADIUM_RIG.Clearance.OverFloor), edge.id)
+	)
+	check(#clean == 0, "stadium: an edge beam rising over the crowd is clear" .. said(clean))
+
+	local mid = (outer.InnerR + outer.OuterR) / 2
+	local built = one(stadium, seg(c, radial(az, mid, outer.ZMax + (outer.ZMax - outer.ZMin)), centre.id))
+	check(
+		has(built, RULE.Blocked, outer.Id),
+		"stadium: a beam up through a ring band is stopped at its built height" .. said(built)
+	)
+
+	local trough = one(stadium, seg(c, radial(az, mid, outer.ZMin - TRAVEL / 2), centre.id))
+	check(
+		only(trough, RULE.BlockedLowest) and has(trough, RULE.BlockedLowest, outer.Id),
+		"stadium: a beam ending under a ring is stopped only at the ripple's lowest" .. said(trough)
+	)
+
+	local crowdEnd = radial(edgeAz, (floor.InnerR + floor.OuterR) / 2, floor.Z + STADIUM_RIG.Clearance.OverFloor / 2)
+	local low = one(stadium, seg(ed, crowdEnd, edge.id))
+	check(only(low, RULE.Crowd), "stadium: a beam dipping over the crowd is under the clearance" .. said(low))
+
+	-- through the gap between the inner ring and the next, under the inner ring's lowest underside and over the next
+	-- ring's top, on the bearing midway between two cross members
+	local under = { r = inner.OuterR, z = inner.ZMin - TRAVEL - THREAD_MARGIN }
+	local rise = (under.z - c.z) / (under.r - radius(c))
+	local far = outer.InnerR
+	local farZ = under.z + rise * (far - under.r)
+	assert(farZ > outer.ZMax, "the threading beam clears the next ring's top")
+	local inWindow = false
+	for _, gap in Fixture.Stadium.Anchors.RingGaps :: { RigTypes.StadiumGap } do
+		inWindow = inWindow
+			or (gap.InnerR == inner.OuterR and gap.OuterR == outer.InnerR and az >= gap.From and az <= gap.To)
+	end
+	check(inWindow, "stadium: the threading bearing lies in one of the fixture's ring gap windows")
+	local thread = one(stadium, seg(c, radial(az, far, farZ), centre.id))
+	check(#thread == 0, "stadium: a beam threading a ring gap between cross members is clear" .. said(thread))
 end
 
--- ECLIPSE's Across mirror (catches a reflection about the wrong line)
+-- ECLIPSE
+local eclipse = EclipseClearance.venue(Plan, Kit.Detail, ECLIPSE_RIG)
 do
-	local layout = LaserField.layout({}, eclipse, ECLIPSE, NAMES, TUNING, noWarn)
-	local s = eclipse.stage
-	local x, y = LaserField.mirrorPoint(layout, s.x, s.y, s.z)
-	local ox, oy = LaserField.mirrorPoint(layout, s.x, s.y + 7, s.z)
-	check(math.abs(x - s.x) < EPS and math.abs(y - s.y) < EPS, "ECLIPSE: the stage point is its own mirror image")
-	check(
-		math.abs(ox - s.x) < EPS and math.abs(oy - (s.y - 7)) < EPS,
-		"ECLIPSE: a point beside the axis mirrors across it"
-	)
-	check(LaserField.mirrorBeam(layout, 1, 5) == 5, "ECLIPSE: a reflected fan's first beam is its partner's last")
-end
+	local booth = Fixture.Eclipse.CLUB_LASERS_BOOTH
+	local wall = Fixture.Eclipse.CLUB_LASERS_WALL
+	local function at(t: { number }): Point
+		return { x = t[TUPLE.X], y = t[TUPLE.Y], z = t[TUPLE.Z] }
+	end
+	local o = Plan.HALO_OUTER
+	-- the first booth lens past the DJ's axis: its level beam passes between the halo's fixtures
+	local pick = #booth // 2 + 1
+	local lens = at(booth[pick])
+	local function seg(to: Point, ends: string): Segment
+		return { emitter = NAMES.Set.Booth .. pick, from = lens, to = to, ends = ends }
+	end
 
--- no random source in the laser path (item 66)
-for name, src in { LaserClearance = clearanceSrc, LaserField = fieldSrc, LaserAimWorld = aimSrc } do
-	local found = Shapes.randomRequires(src)
-	check(#found == 0, `{name} names no random source {table.concat(found, ", ")}`)
+	local clean = one(eclipse, seg({ x = o[HALO.X] - o[HALO.RX], y = lens.y, z = lens.z }, END.Open))
+	check(#clean == 0, "ECLIPSE: a level booth beam across the floor under the halo is clear" .. said(clean))
+
+	local headZ = (Plan.CLUB_RIG_MIN_Z + Kit.Detail.HALO_Z) / 2
+	local headX = o[HALO.X] + o[HALO.RX] -- the outer halo's head at 0 degrees
+	local blocked = one(eclipse, seg({ x = headX - Kit.Detail.HEAD_BASE_L, y = o[HALO.Y], z = headZ }, END.Open))
+	check(
+		#blocked > 0 and blocked[1].rule == RULE.Blocked and blocked[1].kind == KIND.Fixture,
+		"ECLIPSE: a beam through a moving head's hang is stopped there" .. said(blocked)
+	)
+
+	local floorMid = { x = (Plan.DANCE[1] + Plan.DANCE[3]) / 2, y = (Plan.DANCE[2] + Plan.DANCE[4]) / 2 }
+	local wallLens = at(wall[1])
+	local low = LaserClearance.check(eclipse, {
+		{
+			emitter = NAMES.Set.Walls .. 1,
+			from = wallLens,
+			to = { x = floorMid.x, y = floorMid.y, z = Plan.Z_LOWER + ECLIPSE_RIG.Clearance.OverFloor / 2 },
+			ends = END.Open,
+		},
+	})
+	check(only(low, RULE.Crowd), "ECLIPSE: a wall beam dipping over the floor is under the clearance" .. said(low))
+
+	local high = { x = o[HALO.X], y = o[HALO.Y], z = (Kit.Detail.HALO_TOP + Plan.Z_LOWER_CEIL) / 2 }
+	local rising = one(eclipse, seg(high, END.Open))
+	check(
+		has(rising, RULE.RigBand),
+		"ECLIPSE: a beam rising over the halo's underside enters the rig band" .. said(rising)
+	)
+	local onRig = one(eclipse, seg(high, END.Rig))
+	check(not has(onRig, RULE.RigBand), "ECLIPSE: a beam meant to end on the rig may enter its band" .. said(onRig))
 end
 
 print(`{passed} passed, {failed} failed`)

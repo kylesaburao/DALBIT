@@ -2,7 +2,7 @@
 -- Offline tests for the laser engine's fan level (studio/club/client/Show/Laser/LaserFanMoves.luau, brief 51 items 7, 9,
 -- 13 and 30) on the real stadium plan's lasers, the rig fixture's new sets and ECLIPSE's tuples, laid out by LaserField
 -- with Kit.LaserEngine.Shapes (studio/club/tests/show/fixtures/lasershapes.luau). Each check names the failure it
--- catches: a non-finite target; a lit beam that breaks the clearance (by LaserClearance's rule and by sampling the
+-- catches: a non-finite target; a lit beam that breaks the clearance (by LaserHeadroom's rule and by sampling the
 -- beam); a fan lighting more than its 5 beams; a frame drawing differently twice; a random source in the module. The
 -- reach of every move by aim class prints as INFO lines (the share of lit beams outside their emitter's span, under the
 -- class windows as they stand and with today's classes' low opened), and the moves today's stadium lasers throw clear

@@ -162,6 +162,24 @@ test("a build ends with the dark beat right before the drop's downbeat (catches 
 	check(pauses > 0, "no real track has a build before a drop")
 end)
 
+test("every drop landing with a bar before it follows a build slot with its dark beat (catches item 73)", function()
+	local landings = 0
+	eachScore(function(key, score, map)
+		for i, slot in score.slots do
+			local before = score.slots[i - 1]
+			local landing = slot.phase == PHASE.Drop and map.bars[slot.startBar].dropStart
+			if landing and before ~= nil and before.phase ~= PHASE.Between then
+				landings += 1
+				check(
+					before.phase == PHASE.Build and before.darkBeat == slot.startBeat - 1,
+					key .. ": drop with no build"
+				)
+			end
+		end
+	end)
+	check(landings > 0, "no real drop landing")
+end)
+
 test("the same track key gives the same score (catches a non-deterministic score)", function()
 	eachScore(function(key, score, map)
 		local again = LaserScore.compile(inputOf(map, TRACKS))
