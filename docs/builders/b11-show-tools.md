@@ -11,14 +11,12 @@ Spec: `docs/prompts/48-tool-optimization.md`, "Show tools and tests" and "The re
 
 ## Landed
 
-- 32108324 (commit 4e83fc87): rave log filters keep each line's target. `rave_hook` 92.4 to 25.0 CPU-s, `rave_bus` 65.7 to 44.1, `rave_room` 37.1 to 21.3 (one run each, loaded machine). GOLDEN SAME.
-- f3332234: `flash_cap` compiles each track once, 90.1 to 49.9 CPU-s, peak RSS 61.5 to 366.9 MB. Both routes compared exactly on all 43 tracks. Also the gate baseline for 19 numerics modules main had renamed, by `--rebaseline`, at zero.
+CPU-s are user + sys, one run each on a loaded machine; quote them as rough. A base run re-measured under contention gave 37.07, 69.04 and 31.85 for `rave_hook`, `rave_bus` and `rave_room`, against the 25.0, 44.1 and 21.3 below.
 
-## Measured, not yet landed
-
-- `b11-rates`, the rate shares: one compile of all 43 tracks 19.25 to 7.63 CPU-s under `-O2 --codegen`.
-- `b11-tools`, native flags: `flash_cap` 116.2 to 56.3 CPU-s, `rave_show` 105.4 to 49.3, `prepared_parity_repertoire` 81.2 to 43.0, `eclipse_show` 23.4 to 11.2; numerics generation with the StyLua batch 91.0 to 55.6. Before `flash_cap`'s own fix.
-- `luau --profile` shares, interpreter: `rave_show` 90% in `PathRate.levelShares`; `rave_hook` after the filter fix `fmt` 23.7% and `logWrite` 20.8% inclusive, `ClubRigHaze.step` 39%.
+- 32108324: rave log filters keep each line's target. `rave_hook` 92.4 to 25.0, `rave_bus` 65.7 to 44.1, `rave_room` 37.1 to 21.3.
+- f3332234: `flash_cap` compiles each track once, 90.1 to 49.9, peak RSS 61.5 to 366.9 MB, before native flags.
+- 1b8f8b31, the combined candidate: rate shares (one compile of all 43 tracks 19.25 to 7.63 under `-O2 --codegen`); native flags (`rave_show` 105.4 to 49.3, `prepared_parity_repertoire` 81.2 to 43.0, `eclipse_show` 23.4 to 11.2, before the rate shares); numerics generation 91.0 to 55.6 with the StyLua batch, before the rate shares; the mirror clone (b10: 77.2 to 3.4 over 117 suites); `VenueHeadLimits`; the plain route; the streaming `rave_golden` (saves no measured CPU: 86.1 and 113.2 against 106.6; about 2.5 GB less temporary disk, by reading the code). b9's 45013591 and b8's a31768cf are in it. Full suite 463 of 463 on 91c5966d; gate and `--check --plain` on the landed tree. ECLIPSE PROOFS SAME on plain, GOLDEN SAME.
+- 9ad6619a: rave log keep filters: `rave_hook` 25.0 to 14.34, `rave_bus` 44.1 to 28.93, `rave_room` 21.3 to 10.61. RSS 909 to 889, 1,372 to 1,410, 776 to 692 MB. GOLDEN SAME, 12 of 12 focused suites, gate included.
 
 ## The user's decision on native flags
 
@@ -30,19 +28,11 @@ Everyday suites run `-O2 --codegen`; each delivery's final numerics generation a
 
 ## In flight
 
-Worktrees are under `<scratchpad>/b11/`; heavy runs go through `b11/one_at_a_time.py`. An implementer whose run ends doesn't always wake, so check its log and resume it.
-
-**Land next, in this order:**
-1. `b11-candidate` (worktree `cand`, logs `cand-scratch/`): rates, head limits, tools (flags, mirror clone, StyLua, fold, `--plain`), golden, b9's 45013591, b8's a31768cf, the one plain regeneration and `--rebaseline`. ECLIPSE PROOFS SAME, GOLDEN SAME and numerics identical are measured; the full suite (`cand-scratch/full.log`), `test_numerics.py` and `test_generate.py` must pass. Then merge main, run the folder check, push to main, and send the director the sha with the full suite's result. Tell b8 the sha. If main moved numerics inputs, regenerate on the plain route once more.
-2. `b11-ravelog` (worktree `ravelog`), the rave log's keep filters: `rave_room` 21.3 to 12.6, `rave_hook` 25.0 to 21.9, `rave_bus` 44.1 to 41.5 CPU-s before its later ideas. Needs its implementer's report, then `which_suites.py` and the gate.
-
-Superseded, nothing to land by themselves: `b11-rates`, `b11-headlimits`, `b11-tools`, `b11-golden`, `b11-flashcap`.
-
-`b11-golden` saves no measured CPU: 86.1 and 113.2 CPU-s for two runs of the same dumps, against 106.6 on the old form. It saves about 2.5 GB of temporary disk, by reading the code.
+Nothing of b11's is unlanded. Stale worktrees under `<scratchpad>/b11/` can go.
 
 ## Next
 
-Combined candidate, then re-profile; a share memo for a repeat compile of one track if the profile still justifies it; profile `eclipse_proofs`, the other `prepared_*` suites and the numerics child; then the review loop (a new `reviewer` each round, brief 48).
+Re-profile; a share memo for a repeat compile of one track if the profile still justifies it; profile `eclipse_proofs`, the other `prepared_*` suites and the numerics child; then the review loop (a new `reviewer` each round, brief 48).
 
 ## Open
 

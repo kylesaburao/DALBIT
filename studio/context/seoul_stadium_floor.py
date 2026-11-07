@@ -21,7 +21,7 @@ What it owns
   - the arrival runner on the arrival axis: BlackStone edged in Brass, from the slab's edge in to dims.CONCOURSE_R0,
     either side of the arrival well (Moonlight's G hall runner).
 - Inlays laid on the slab's top, Kit.Detail.INLAY_STEP or two proud (flush to the eye, never sunk into the slab or
-  into each other): the pale Stone bands every RING_PITCH (BAND_LAYER steps; each piece a facet's common span, its
+  into each other): the warm Brass bands every RING_PITCH (BAND_LAYER steps; each piece a facet's common span, its
   ends cut back to the sides of the radial joint between it and the next); the radial joints (F_JOINT) on every
   JOINT_EVERY-th facet line, running on between the band pieces; the concourse's brass lines every BRASS_LINE_EVERY
   bays, mid-way between the columns, from the inner glazed wall's kick to the drum's glazing; the channel's slot
@@ -79,8 +79,8 @@ Polygon = list[Point]
 Check = tuple[bool, str]
 
 # --- the audience floor's pattern (answer 58) ----------------------------------------------------------------------
-RING_PITCH = 7.0          # a pale band every 23 studs: a few metres, so the rings read across a 444-stud floor
-BAND_W = 0.6              # a band 2 studs wide: a stride's width, pale against the BlackStone at a distance
+RING_PITCH = 7.0          # a warm line every 23 studs: a few metres, so the rings read across a 444-stud floor
+BAND_W = 0.6              # a band 2 studs wide: a stride's width, warm against the BlackStone at a distance
 FIRST_BAND_R = dims.STAGE_R + RING_PITCH   # the first band one pitch out from the stage's base
 LAST_BAND_CLEAR = RING_PITCH / 2           # the last band ends at least half a pitch inside the audience floor's edge
 BAND_FACETS = dims.STAGE_FACETS            # each band piece spans two of the floor edge's facets
@@ -123,7 +123,7 @@ STRIP_MIN = sc.kit_detail("COPLANAR_SET")   # a fill's strip lower than this is 
 
 # --- finishes (Kit.Palette, frozen) --------------------------------------------------------------------------------
 F_FIELD = rows.FINISH_PALETTE + "BlackStone"
-F_BAND = rows.FINISH_PALETTE + "Stone"
+F_BAND = rows.FINISH_PALETTE + "Brass"
 F_JOINT = rows.FINISH_PALETTE + "Hood"     # one step darker than BlackStone, matte: a shadowed joint
 F_SLOT = rows.FINISH_PALETTE + "Hood"      # the channel's slot: the dark under the grate
 F_GRATE = rows.FINISH_PALETTE + "Grate"
@@ -483,7 +483,7 @@ def _centroid(poly: Sequence[Point]) -> Point:
 
 # --- the inlays ------------------------------------------------------------------------------------------------------
 def _bands(out: _Out, keepouts: Sequence[Polygon]) -> None:
-    """The pale bands: each band's pieces are the common spans of its BAND_FACETS-gon ring's facets, each end cut back
+    """The warm bands: each band's pieces are the common spans of its BAND_FACETS-gon ring's facets, each end cut back
     to the side of the radial joint on its facet line (the joint runs on between them)."""
     ctx = out.ctx
     c = ctx.xy(0.0, 0.0)

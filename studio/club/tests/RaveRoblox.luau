@@ -3,38 +3,55 @@
 -- and attributes, signals, and the datatypes the scripts use (Vector3, CFrame with no turn, Color3, NumberSequence,
 -- ColorSequence, NumberRange, Vector2). Every property and attribute write is logged as "<frame> <writer> <path>.<name>=<value>" while a log
 -- is open; the writer is the script whose handler is running.
---   RaveRoblox.state: the log's state (log, targets, writer, frame, posesOn), set by RaveMock's runs; this module owns it, and
---     each part's process requires it once
+--   RaveRoblox.state: the log's state (log, targets, keep, writer, frame, posesOn), set by RaveMock's runs; this module owns it,
+--     and each part's process requires it once
 --   RaveRoblox.new(class, name, parent?, props?) an instance; .data[o] its record (class, name, parent, children, attrs,
 --     props, its signals); .methods its methods (RaveMock's world adds the services'); .put(o, k, v) a property the
 --     harness sets, not logged; .path(o) its path; .fmt(v) a value as the log writes it; .linePrefix() a line's start
 --   RaveRoblox.signal(), .v3, .Vector3, .cframe, .color, .NumberSequence, .ColorSequence, .NumberRange, .Vector2 and their
 --     metatables (V3, CF, C3, seqMeta)
---   RaveRoblox.openLog() and .closeLog() -> its lines: a log whose lines keep their targets beside them; .logWrite(log,
---     target, value) one write's line
+--   RaveRoblox.openLog(keep?) and .closeLog() -> its lines: a log whose lines keep their targets beside them, and with a
+--     keep (a filter or a target pass) only the writes whose target it passes (a skipped write isn't formatted);
+--     .wanted(target) whether the open log keeps a write's target; .logWrite(log, target, value) one write's line
 --   RaveRoblox.targetsOf(lines) a list's targets, one per line, each what "^%d+ %S+ ([^=]+)=" captures in its line or ""
 --     when that doesn't match: kept beside a closed log and a targetFilter's output, parsed from the lines for any other
 --     list; .targetFilter(pass) -> (lines) -> lines, the lines whose target passes, pass asked once per distinct target;
 --     .onTarget(pattern) that filter for the targets the pattern finds; .memoTarget(pass) pass asked once per distinct
 --     target; .lineHead(line, target) -> a line's frame, writer and where
 --     its value starts, for a line and its target from targetsOf (all nil for the target "")
--- A path is kept on its instance until a Parent or Name write; a line's "<frame> <writer> " start until either changes.
+--   RaveRoblox.keepAny(...) and .keepAll(...) a keep that passes a target when any or all of its arguments do, each a
+--     targetFilter's or onTarget's filter (its own pass, so a keep can't drift from the filter it stands for) or a
+--     target pass. A run logged under keepAny(f1, ..., fn) gives each fi the lines it gives on the full log, in order.
+-- A path and its property and attribute targets are kept on the instance until a Parent or Name write; a line's
+-- "<frame> <writer> " start until either changes.
 local RaveRoblox = {}
 
 -- the fake instances and their records are as dynamic as the scripts that read them, so a fake's value is any
 export type Fake = any
 -- whether a write's target passes a filter
 export type TargetPass = (target: string) -> boolean
+-- the lines of a list whose targets pass
+export type LogFilter = ({ string }) -> { string }
 
 -- the log's state, which RaveMock's runs set and every write reads: the open log (nil: closed), its targets (nil: this
--- log keeps none, as rave_golden's own logs), the writer (the script whose handler is running, "-" between) and the
--- frame; posesOn adds the BulkMoveTo lines (RaveMock's withPoses)
-local state: { log: { string }?, targets: { string }?, writer: string, frame: number, posesOn: boolean } =
-	{ log = nil, targets = nil, writer = "-", frame = 0, posesOn = false }
+-- log keeps none, as rave_golden's own logs), the targets it keeps (nil: every one), the writer (the script whose handler
+-- is running, "-" between) and the frame; posesOn adds the BulkMoveTo lines (RaveMock's withPoses)
+local state: {
+	log: { string }?,
+	targets: { string }?,
+	keep: TargetPass?,
+	writer: string,
+	frame: number,
+	posesOn: boolean,
+} =
+	{ log = nil, targets = nil, keep = nil, writer = "-", frame = 0, posesOn = false }
 RaveRoblox.state = state
 -- a list of lines' targets, by the list; a list gone from memory takes its targets with it
 local logTargets: { [{ string }]: { string } } = {}
 setmetatable(logTargets, { __mode = "k" })
+-- a filter's pass, by the filter
+local filterPass: { [any]: TargetPass } = {}
+setmetatable(filterPass, { __mode = "k" })
 local data: { [any]: any } = {}
 setmetatable(data, { __mode = "k" })
 local Inst = {}
@@ -49,9 +66,29 @@ local ISA = {
 	Configuration = {},
 }
 
+-- a number's text, the texts kept (the rig's numbers repeat), cleared at NUMBER_TEXTS so a long dump's stay small. Zero
+-- and NaN aren't kept: a table can't tell -0 from 0 or hold NaN as a key
+local NUMBER_TEXTS = 2 ^ 18
+local numberTexts: { [number]: string } = {}
+local numberTextCount = 0
+local function numberText(v: number): string
+	local text = numberTexts[v]
+	if text == nil then
+		text = string.format("%.17g", v)
+		if v == v and v ~= 0 then
+			if numberTextCount >= NUMBER_TEXTS then
+				table.clear(numberTexts)
+				numberTextCount = 0
+			end
+			numberTexts[v] = text
+			numberTextCount += 1
+		end
+	end
+	return text
+end
 local function fmt(v: any): string
 	if type(v) == "number" then
-		return string.format("%.17g", v)
+		return numberText(v)
 	elseif type(v) == "table" and data[v] then
 		return "@" .. data[v].name
 	end
@@ -97,8 +134,40 @@ local function path(o: any): string
 		return d.path
 	end
 	local p = if d.parent ~= nil then path(d.parent) .. "." .. d.name else d.name
-	d.path, d.pathEpoch = p, pathEpoch
+	d.path, d.pathEpoch, d.propTargets, d.attrTargets = p, pathEpoch, nil, nil
 	return p
+end
+-- a write's target, "<path>.<property>" or "<path>@<attribute>", kept on the instance with its path
+local function propTarget(o: any, d: any, k: any): string
+	local p = if d.pathEpoch == pathEpoch then d.path else path(o)
+	local made = d.propTargets
+	if made == nil then
+		made = {}
+		d.propTargets = made
+	end
+	local target = made[k]
+	if target == nil then
+		target = p .. "." .. k
+		made[k] = target
+	end
+	return target
+end
+local function attrTarget(o: any, d: any, k: any): string
+	local p = if d.pathEpoch == pathEpoch then d.path else path(o)
+	local made = d.attrTargets
+	if made == nil then
+		made = {}
+		d.attrTargets = made
+	end
+	local target = made[k]
+	if target == nil then
+		target = p .. "@" .. k
+		made[k] = target
+	end
+	return target
+end
+RaveRoblox.propTarget = function(o: any, k: any): string
+	return propTarget(o, data[o], k)
 end
 -- a log line's start, "<frame> <writer> ", made again only when the frame or the writer changes; lineStartPlain: that
 -- start is what the target's pattern reads up to, so the target a write names is the line's unless it holds "="
@@ -128,21 +197,37 @@ local function logWrite(log: { string }, target: string, value: string)
 	end
 end
 RaveRoblox.logWrite = logWrite
-local function record(o: any, k: any, v: any)
+-- whether the open log keeps a write to this target, read as the write's line would carry it
+local function wanted(target: string): boolean
+	local keep = state.keep
+	if keep == nil then
+		return true
+	end
+	local lineStartNow = linePrefix()
+	local carried = lineStartPlain and string.find(target, "=", 1, true) == nil
+	return keep(if carried then target else lineTarget(lineStartNow .. target .. "="))
+end
+RaveRoblox.wanted = wanted
+local function record(o: any, d: any, k: any, v: any)
 	local log = state.log
 	if log then
-		logWrite(log, path(o) .. "." .. k, fmt(v))
+		local target = propTarget(o, d, k)
+		if wanted(target) then
+			logWrite(log, target, fmt(v))
+		end
 	end
 end
-local function openLog()
+local function openLog(keep: any?)
 	state.log = {}
 	state.targets = {}
+	state.keep = if keep ~= nil then filterPass[keep] or keep else nil
 end
 local function closeLog(): { string }
 	local out: any = state.log
 	local targets = state.targets
 	state.log = nil
 	state.targets = nil
+	state.keep = nil
 	if out ~= nil and targets ~= nil then
 		logTargets[out] = targets
 	end
@@ -162,9 +247,20 @@ local function targetsOf(lines: { string }): { string }
 	return parsed
 end
 RaveRoblox.targetsOf = targetsOf
-RaveRoblox.targetFilter = function(pass: TargetPass): ({ string }) -> { string }
+RaveRoblox.memoTarget = function(pass: TargetPass): TargetPass
 	local memo: { [string]: boolean } = {}
-	return function(lines: { string }): { string }
+	return function(target: string): boolean
+		local keep = memo[target]
+		if keep == nil then
+			keep = pass(target)
+			memo[target] = keep
+		end
+		return keep
+	end
+end
+RaveRoblox.targetFilter = function(pass: TargetPass): LogFilter
+	local memo: { [string]: boolean } = {}
+	local function filter(lines: { string }): { string }
 		local out, outTargets = {}, {}
 		for i, target in targetsOf(lines) do
 			local keep = memo[target]
@@ -180,15 +276,7 @@ RaveRoblox.targetFilter = function(pass: TargetPass): ({ string }) -> { string }
 		logTargets[out] = outTargets
 		return out
 	end
-end
-RaveRoblox.onTarget = function(pattern: string): ({ string }) -> { string }
-	return RaveRoblox.targetFilter(function(target: string): boolean
-		return string.find(target, pattern) ~= nil
-	end)
-end
-RaveRoblox.memoTarget = function(pass: TargetPass): TargetPass
-	local memo: { [string]: boolean } = {}
-	return function(target: string): boolean
+	filterPass[filter] = function(target: string): boolean
 		local keep = memo[target]
 		if keep == nil then
 			keep = pass(target)
@@ -196,6 +284,43 @@ RaveRoblox.memoTarget = function(pass: TargetPass): TargetPass
 		end
 		return keep
 	end
+	return filter
+end
+RaveRoblox.onTarget = function(pattern: string): LogFilter
+	return RaveRoblox.targetFilter(function(target: string): boolean
+		return string.find(target, pattern) ~= nil
+	end)
+end
+-- the passes of a keep's arguments, each a filter or a pass
+local function passesOf(...: any): { TargetPass }
+	local passes = {}
+	for i = 1, select("#", ...) do
+		local given = select(i, ...)
+		passes[i] = filterPass[given] or given
+	end
+	return passes
+end
+RaveRoblox.keepAny = function(...: any): TargetPass
+	local passes = passesOf(...)
+	return RaveRoblox.memoTarget(function(target: string): boolean
+		for _, pass in passes do
+			if pass(target) then
+				return true
+			end
+		end
+		return false
+	end)
+end
+RaveRoblox.keepAll = function(...: any): TargetPass
+	local passes = passesOf(...)
+	return RaveRoblox.memoTarget(function(target: string): boolean
+		for _, pass in passes do
+			if not pass(target) then
+				return false
+			end
+		end
+		return true
+	end)
 end
 RaveRoblox.lineHead = function(line: string, target: string): (string?, string?, number?)
 	if target == "" then
@@ -252,7 +377,7 @@ Inst.__newindex = function(o: any, k: any, v: any)
 		d.name = v
 	end
 	d.props[k] = v
-	record(o, k, v)
+	record(o, d, k, v)
 end
 Inst.__tostring = function(o: any)
 	return path(o)
@@ -319,10 +444,14 @@ function methods.GetAttributes(o: any)
 	return table.clone(data[o].attrs)
 end
 function methods.SetAttribute(o: any, name: any, v: any)
-	data[o].attrs[name] = v
+	local d = data[o]
+	d.attrs[name] = v
 	local log = state.log
 	if log then
-		logWrite(log, path(o) .. "@" .. name, fmt(v))
+		local target = attrTarget(o, d, name)
+		if wanted(target) then
+			logWrite(log, target, fmt(v))
+		end
 	end
 end
 function methods.Emit() end
@@ -379,7 +508,7 @@ V3.__eq = function(a: any, b: any)
 	return a.X == b.X and a.Y == b.Y and a.Z == b.Z
 end
 V3.__tostring = function(v: any)
-	return string.format("(%.17g,%.17g,%.17g)", v.X, v.Y, v.Z)
+	return "(" .. numberText(v.X) .. "," .. numberText(v.Y) .. "," .. numberText(v.Z) .. ")"
 end
 local Vector3 = { new = v3, zero = v3(0, 0, 0) }
 -- a CFrame with no turn (the mock's lenses face +X): enough for the lasers, for ClubRig's head loop and for the heads'
@@ -423,7 +552,7 @@ C3.__eq = function(a: any, b: any)
 	return a.R == b.R and a.G == b.G and a.B == b.B
 end
 C3.__tostring = function(c: any)
-	return string.format("RGB(%.17g,%.17g,%.17g)", c.R, c.G, c.B)
+	return "RGB(" .. numberText(c.R) .. "," .. numberText(c.G) .. "," .. numberText(c.B) .. ")"
 end
 local function color(r: any, g: any, b: any)
 	return setmetatable({ R = r, G = g, B = b }, C3)

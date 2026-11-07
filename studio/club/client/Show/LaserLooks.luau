@@ -38,8 +38,8 @@
 --   rapid_fire: the pendulum's fan and sweep, its mask the step's group: a sector of chaseSectors chasing round the ring,
 --     alternate sectors of alternateSectors, each ray by a keyed draw per step under randomShare (seekable), or all (burst);
 --     all under calm. A projector with a laserGroup (LaserGroups) lights these only on its turn of turnBeats, and at most
---     LaserGroups' three rays nearest the middle; the frame's burst lights every ray of every laser; calm holds one group
---     steady on those three rays with no burst;
+--     the one ray LaserGroups keeps, nearest the middle; the frame's burst lights every ray of every laser; calm holds one
+--     group steady on that ray with no burst;
 --   tower_shapes: a held fan; the renderer aims it from LaserFrame.shape, which Lasers fills.
 -- Pulse kinds: none (smooth), gate (every gateStepBeats, every ray), alternate (every gateStepBeats, group step % 2),
 -- stab (every periodBeats, attack and decay), heartbeat (every periodBeats, two pulses heartbeatSpacingBeats apart),
