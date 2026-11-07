@@ -12,7 +12,11 @@ API (seoul_plan's section contract; plan studs, z above the street):
   written, else {} (Roof left empty).
 - checks(ctx, tables) -> [(bool, str)]: seoul_roof_fit's (the contract's fit against the drum, the terraces, the
   towers, the rings, the rig and the fixtures, and the part estimate), then each module's `checks(ctx, tables, shell,
-  dims)`.
+  dims)`: check_jobs' results joined in order.
+- check_jobs(ctx, tables) -> [() -> [(bool, str)]]: checks() as one job for the fit and one per module, which
+  seoul_plan.run_sections runs in forked processes. Independent: each reads ctx, tables and inputs(ctx) (built by
+  section() before the fork) and writes only memos that hand back what building would (seoul_memo.on_object,
+  seoul_stadium_checks' solid memos).
 - client(ctx, tables) -> {DRY_ZONE: dry_zone(ctx)}: SeoulShowPlan.Roof (studio/sky's rain reads it, answer 129).
 - roof_springs(ctx) -> [{tower, role, point, dir, section}], three per tower (b3 builds the shoes there): tower a
   tower key (s4's, seoul_towers_values.TOWERS: Needle, Gust, SkyGate); role ROLE_SPINE, ROLE_EDGE_L or ROLE_EDGE_R
@@ -69,6 +73,7 @@ Peers (each read through its owner, a stand-in printing PROVISIONAL through `log
 """
 from __future__ import annotations
 
+import functools
 import importlib
 import importlib.util
 import math
@@ -759,15 +764,24 @@ def section(ctx: Any) -> dict[str, Any]:
     return tables
 
 
-def checks(ctx: Any, tables: dict[str, Any]) -> list[tuple[bool, str]]:
+def _fit_checks(ctx: Any) -> list[tuple[bool, str]]:
     fit = importlib.import_module(FIT_MODULE)
     ins = inputs(ctx)
-    out = fit.checks(ctx, ctx.tables, ins, springs_of(ins), spine_curves_of(ins), depth_max(ins), rig_envelopes(ctx))
-    for name in MODULES:
-        mod = stadium.sibling(name, log=None)
-        if mod is not None:
-            out += mod.checks(ctx, tables, ins.shell, dims)
-    return out
+    return fit.checks(ctx, ctx.tables, ins, springs_of(ins), spine_curves_of(ins), depth_max(ins), rig_envelopes(ctx))
+
+
+def _module_checks(ctx: Any, tables: dict[str, Any], name: str) -> list[tuple[bool, str]]:
+    mod = stadium.sibling(name, log=None)
+    return [] if mod is None else mod.checks(ctx, tables, inputs(ctx).shell, dims)
+
+
+def check_jobs(ctx: Any, tables: dict[str, Any]) -> list[Callable[[], list[tuple[bool, str]]]]:
+    return [functools.partial(_fit_checks, ctx)] + [functools.partial(_module_checks, ctx, tables, name)
+                                                    for name in MODULES]
+
+
+def checks(ctx: Any, tables: dict[str, Any]) -> list[tuple[bool, str]]:
+    return [check for job in check_jobs(ctx, tables) for check in job()]
 
 
 def client(ctx: Any, tables: dict[str, Any]) -> dict[str, Any]:
