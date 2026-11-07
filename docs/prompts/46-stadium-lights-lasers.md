@@ -401,6 +401,7 @@ Settled by the director so nothing is left open:
     eclipse, the stadium lights looked bugged out like flat 2d triangles", so a plain copy is known to fail: the cause must be found first. Owner: b6.
     Answers (the user, 2026-11-06, both the rec, after seeing captures): "ECLIPSE's fade + hotter lens": ECLIPSE's two fading, camera-facing beams replace the ribbons, with its smoke and brightness, and a hot
     lens end, and a new capture is shown before it's accepted. "Yes, fade out above the floor": this changes brief 44's reach. A cone may visibly die out above the floor, and the pool marks where it lands.
+    Levels (the user, 2026-11-06, the rec, after seeing peak captures: "Raise rest, cap peak"): between bursts the cones rest at about double today's light, peaks stop short so violet keeps its colour, and beams dim when the viewer is close to them. Stadium only, no rebuild. Starting values rest core T 0.72 and peak core T 0.35, tuned in Kit. A capture of rest and burst comes before it's called done.
 67. **Thicker LEDs, thinner rings** (the user, 2026-11-06: "make the LED strips on the stadium rings thicker themselves, and the outer rings
     thinner to 0.6x. My initial request to make the rings thicker REFERRED to the LEDs"; answers, both the rec). This corrects brief 43
     item 15. Every ring's structure, old and new, goes to 0.6x of today's section (1.8x the original, from 3x). The strips, side and
