@@ -7,7 +7,7 @@ It unit-tests seoul_stadium_checks.coplanar() on hand-made rows (an overlapping 
 touching but facing opposite ways, and a Kit.Detail.COPLANAR_SET stand-off, are fine) and solids() (boxes overlapping
 by a quarter of their side, or one turned 30 degrees across another, are offenders; boxes touching face to face or
 overlapping by half the tolerance, and a box above a wedge's slope inside its bounding box, are fine; a cylinder is
-left out and counted), PairSweep (a row edited in place is tested again), then checks peer_openings() (the risers one
+left out and counted), PairSweep (a row edited in place is tested again), a negative sliver raising, then checks peer_openings() (the risers one
 per seoul_production.riser_boxes record, and an
 ImportError without riser_boxes; every key present from s5's stadium_heads, and without it HeadsMissing, a section of
 no module and exactly one FAIL from checks naming seoul_below.stadium_heads), heads_openings() on a fake
@@ -135,6 +135,23 @@ def test_solids() -> None:
     counted = sc.solids(deep + [rod], rows.corners)
     check(counted["skipped"] == 1 and counted["checked"] == len(deep) and len(counted["offenders"]) == 1,
           "solids: a cylinder through two boxes is left out and counted")
+
+
+def _raises_on_negative_sliver(call: Any) -> bool:
+    try:
+        call()
+    except ValueError:
+        return True
+    return False
+
+
+def test_negative_sliver() -> None:
+    """The failure this catches: faces _pair_overlap skips have area 0, which a negative sliver would report as a hit."""
+    parts = [_box(0, 0, 0, UNIT, UNIT, UNIT), _box(0, 0, UNIT, UNIT, UNIT, UNIT)]
+    check(_raises_on_negative_sliver(lambda: sc.coplanar(parts, rows.corners, sliver=-UNIT)),
+          "coplanar: a negative sliver raises")
+    check(_raises_on_negative_sliver(lambda: sc.PairSweep(rows.corners, sliver=-UNIT)),
+          "PairSweep: a negative sliver raises")
 
 
 def test_pair_sweep() -> None:
@@ -455,6 +472,7 @@ def test_section(ctx: Any) -> None:
 def main() -> int:
     test_coplanar()
     test_solids()
+    test_negative_sliver()
     test_pair_sweep()
     test_walk_round()
     objects, constants, _ = seoul_plan.load_archive()
