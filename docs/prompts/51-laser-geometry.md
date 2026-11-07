@@ -72,3 +72,27 @@ Not yet a spec: the user is discussing it. The director's reading of today's cod
 55. **The drop's first beat:** "One shared hit" (the rec): lasers, moving heads, strobes and CO2 land together, and nothing else changes on that beat.
 56. **Between tracks:** "Fade to a slow halo" (the rec); the next track's first look snaps in on its first downbeat.
 57. **Intros:** "Sparse calm look" (the rec): one slow fan per side or a faint ceiling, building only once the music does.
+
+## The spec (the director, 2026-11-07, after the user's "keep asking 3 rounds of questions then start")
+
+Items 1 to 57 are the spec, with the later item winning where two disagree (22 over 3, 26 over 19, 29 over 17, 52 over 8). The director's calls below are for the user to overrule.
+
+### Shape and ownership
+
+58. **One engine for both venues.** One venue-agnostic level engine (fan, group, venue), whose shapes are fields over world-space anchors (points, planes, rings) and each venue's rig as data: emitter ids, positions, pan and tilt spans, groups (a stadium tower's lasers, adjacent towers, ECLIPSE's truss or wall), mirror partners and the venue's anchors (the stage point, the floor centre, the bowl's halo ring, the 11-stud ceiling plane, the ring rig's gaps). No venue keeps its own copy of a look, as `BusColour` did for colour (brief 50 item 24). The builder applies the conceptual-first rule to the restructure of `Show/Lasers`, `LaserLooks`, `PatternPlan` and `TowerShapes`.
+59. **Per-track data.** Genre is a Kit table keyed by track key (techno or EDM), defaulting from the key's name ("Techno" in the key is techno; everything else EDM) and overridable per track. The shape order (item 37), the signature hero and colour pair (item 50) and the section map (items 2, 30 to 33) derive from `TrackData`'s sections and phrases plus a stable keyed pick from the track key, with a small override table in Kit. No random draw at runtime.
+60. **Shape length (item 54):** 2 bars in EDM drops and fills, 4 bars by default, 8 bars in calm sections and on techno tracks.
+61. **Comfort binds every look:** the flash cap of 10 a second, `FlashGate` and the calm rate of brief 46 item 61, and REDUCE MOTION's no flashes. `flash_cap` and `FlashGate` aren't changed.
+
+### The rig's new emitters (items 43 to 45, 48, 49)
+
+62. **The contract first.** Before any geometry is built, the rig-data names are fixed in Kit: the stadium's DJ-platform ring (8), the edge ring (12, on posts at the floor's rim at 11 studs or more), ECLIPSE's booth set and wall set (a few each), with ids, positions, spans and groups. The engine is written and tested offline against these names while the geometry is built.
+63. **Clearance check (item 46):** an offline geometric test, run with the suites (no Studio loop): every beam of every shape, from its emitter to its intended end, clear of the ring rig (its plan radii and hang heights) and of every built part the plan knows, and every beam over the crowd at 11 studs or more. The ring rig's heights are read from the plan data; if they aren't in it, that comes to the director.
+
+### Delivery
+
+64. **Ship what's ready.** The engine lands first on today's lasers (72 in the stadium, ECLIPSE's rig as built), through Rojo with no rebuild, with the shapes that today's emitters can throw. The new emitters follow in a Production/Stadium rebuild after the roof's MOONLIGHT turn, and in an ECLIPSE rebuild; the shapes that need them switch on with them.
+65. **The proofs change on purpose.** `eclipse_proofs.sh` and `rave_golden.sh` will differ. The proof for this brief is: the dump diff is confined to the laser rows (nothing else in a frame moves), and the movement-data procedure (CLAUDE.md) keeps geometry, show plans and generated data in step. After the user approves the look in Play, the golden and dump references are re-recorded as part of the delivery, not before.
+66. **Offline checks** for every track in both venues: beams on screen at most 40 (stadium) and 24 (ECLIPSE) outside peak bursts; no still beam longer than its genre's hold (item 22); shapes change only on their bar lines; no random draw in the laser path; lasers on for roughly two-thirds of a hard track with the rests of item 25.
+67. **Supersessions.** This brief replaces brief 46 items 39 and 44 (roof lasers), 62 (rapid fire), 64 and 76 (tower shapes and turns), 71 (1 beam, 24 lasers, mirror everywhere), 79 (random pairs) and 82 (shape and fire spells), and brief 50 items 11 (the full strobe burst) and 16 (even halves). Their answer-check rows read "moved to 51".
+68. **Owners.** b2: the engine, the section map, per-track data, the STAFF shape row (item 53), the haze coupling (item 28), the offline checks of item 66, the movement-data procedure for the engine's landing. b1: the rig-data contract (item 62, first, so b2 can start against it), the clearance check (item 63), the new emitters' geometry in both venues, the answer-check rows of item 67, and the rebuild preparation. b3 keeps the roof. Play: a new `playtest` subagent per run, one per venue after the engine lands, then after each rebuild.
