@@ -5,7 +5,7 @@ Give this file's path to python3, from the repo root, with no arguments. It arch
 STEPS into a temporary folder outside the repo (removed on exit), through seoul_fingerprint_replay's helpers, and runs
 seoul_graft_replay.luau in one luau process that holds a slot of the machine pool. That process builds all six sections at
 the first commit, then grafts them forward a commit at a time, each commit's full build being its kit (only Snapshot,
-SeoulTree, SeoulFingerprint and SeoulGraft come from this tree).
+SeoulTree, SeoulFingerprint, SeoulNames and SeoulGraft come from this tree).
 
 A section's line prints PASS or FAIL per step, with units and parts moved. A FAIL names the path or the row. A last DONE
 line ends the output, with total parts moved against the parts a whole-section swap of each changed section would move; the
@@ -22,7 +22,7 @@ import tempfile
 import seoul_fingerprint_replay as replay
 
 STEPS = ("d837fd3b", "e09cb73c", "574a99ca", "dce17eed", "7ff37e83")
-MINE = (*replay.MINE, ("graft", "studio/context/SeoulGraft.luau"))
+MINE = (*replay.MINE, ("names", "studio/context/SeoulNames.luau"), ("graft", "studio/context/SeoulGraft.luau"))
 DRIVER = "seoul_graft_replay.luau"
 TEMP_PREFIX = "seoul_graft_replay-"
 ENTRY = "entry.luau"
