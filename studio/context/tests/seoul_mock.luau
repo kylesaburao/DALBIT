@@ -12,8 +12,11 @@
 --   Mock.warnings: every warn's message, in order (cleared by Mock.clearWarnings()); Mock.waits: the task.wait calls
 --     so far.
 -- A stand-in Instance keeps its properties, children (GetChildren, GetDescendants, FindFirstChild), attributes
--- (SetAttribute, GetAttribute), tags (AddTag, HasTag; game's CollectionService:AddTag too) and ancestry
--- (IsDescendantOf); Destroy takes it out of its parent. A CFrame keeps its position and its rotation (CFrame.new,
+-- (SetAttribute, GetAttribute, GetAttributes), tags (AddTag, RemoveTag, HasTag, GetTags; game's
+-- CollectionService:AddTag too) and ancestry (IsDescendantOf); Destroy takes it out of its parent. A part or light
+-- answers what studio/build/Snapshot.luau reads: an unset property reads as Roblox's default (a Roblox class default is
+-- the one thing these tables copy), a part's Position and Orientation follow its CFrame (a Position set by itself stays
+-- as set), and IsA("Light") holds for the three light classes. Vector3s and CFrames compare by value. A CFrame keeps its position and its rotation (CFrame.new,
 -- CFrame.Angles as Roblox composes it, products, Inverse, ToObjectSpace, PointToObjectSpace, VectorToWorldSpace,
 -- VectorToObjectSpace, RightVector, UpVector,
 -- LookVector); CFrame.lookAt and fromMatrix keep only the position. An Enum's FromName(name) answers its item for a capitalised word, else nil.
@@ -67,6 +70,9 @@ V3.__mul = function(a: Vec | number, b: Vec | number): Vec
 end
 V3.__div = function(a: Vec, b: number): Vec
 	return V3.new(a.X / b, a.Y / b, a.Z / b)
+end
+V3.__eq = function(a: Vec, b: Vec): boolean
+	return a.X == b.X and a.Y == b.Y and a.Z == b.Z
 end
 function V3.new(x: number?, y: number?, z: number?): Vec
 	local v: Vec = { X = x or 0, Y = y or 0, Z = z or 0 }
@@ -133,6 +139,17 @@ CF.__mul = function(a: Frame, b: Frame | Vec): Frame | Vec
 	end
 	return shift(a.Position, rotate(a.R, b :: Vec))
 end
+CF.__eq = function(a: Frame, b: Frame): boolean
+	if a.Position ~= b.Position then
+		return false
+	end
+	for i, v in a.R do
+		if v ~= b.R[i] then
+			return false
+		end
+	end
+	return true
+end
 function CF.Inverse(c: Frame): Frame
 	local t = transpose(c.R)
 	local p = rotate(t, c.Position)
@@ -161,17 +178,62 @@ local function angles(rx: number, ry: number, rz: number): Frame
 	return cf(nil, matMul(matMul(x, y), z))
 end
 
+-- Roblox's Orientation of a rotation R = Ry * Rx * Rz, in degrees
+local function orientation(r: Mat): Vec
+	return V3.new(
+		math.deg(math.asin(math.clamp(-r[6], -1, 1))),
+		math.deg(math.atan2(r[3], r[9])),
+		math.deg(math.atan2(r[4], r[5]))
+	)
+end
+
+local ENUM = enumProxy("Enum")
 local PART_CLASSES = { Part = true, WedgePart = true, Seat = true }
+local LIGHT_CLASSES = { PointLight = true, SpotLight = true, SurfaceLight = true }
+local WHITE = { R = 1, G = 1, B = 1 }
+-- Roblox's class defaults for what Snapshot reads, answered when a property was never set
+local PART_DEFAULTS = {
+	Shape = ENUM.PartType.Block,
+	Material = ENUM.Material.Plastic,
+	Color = { R = 163 / 255, G = 162 / 255, B = 165 / 255 },
+	Transparency = 0,
+	Reflectance = 0,
+	CanCollide = true,
+	CanTouch = true,
+	CastShadow = true,
+	Locked = false,
+	Position = V3.new(0, 0, 0),
+	Orientation = V3.new(0, 0, 0),
+	Size = V3.new(4, 1.2, 2),
+}
+local LIGHT_DEFAULTS = {
+	Color = WHITE,
+	Brightness = 1,
+	Range = 16,
+	Shadows = false,
+	Angle = 90,
+	Face = ENUM.NormalId.Front,
+}
 local Inst = {}
-Inst.__index = function(t, k)
+Inst.__index = function(t: any, k: any)
 	local m = rawget(Inst, k)
 	if m then
 		return m
 	end
-	return rawget(t, "_p")[k]
+	local props: any = rawget(t, "_p")
+	local v = props[k]
+	if v ~= nil then
+		return v
+	end
+	if PART_CLASSES[props.ClassName] then
+		return PART_DEFAULTS[k]
+	elseif LIGHT_CLASSES[props.ClassName] then
+		return LIGHT_DEFAULTS[k]
+	end
+	return nil
 end
-Inst.__newindex = function(t, k, v)
-	local props = rawget(t, "_p")
+Inst.__newindex = function(t: any, k: any, v: any)
+	local props: any = rawget(t, "_p")
 	if k == "Parent" then
 		local old = props.Parent
 		if old then
@@ -188,6 +250,9 @@ Inst.__newindex = function(t, k, v)
 		end
 	elseif k == "Size" and PART_CLASSES[props.ClassName] then
 		assert(v.X > 0 and v.Y > 0 and v.Z > 0, (props.Name or props.ClassName) .. ": a part's size must be positive")
+	elseif k == "CFrame" and PART_CLASSES[props.ClassName] and v.R ~= nil then
+		props.Position = v.Position
+		props.Orientation = orientation(v.R)
 	end
 	props[k] = v
 end
@@ -208,6 +273,8 @@ end
 function Inst:IsA(class)
 	if class == "BasePart" then
 		return PART_CLASSES[self.ClassName] == true
+	elseif class == "Light" then
+		return LIGHT_CLASSES[self.ClassName] == true
 	end
 	return self.ClassName == class
 end
@@ -224,14 +291,27 @@ end
 function Inst:AddTag(tag)
 	rawget(self, "_t")[tag] = true
 end
+Inst.RemoveTag = function(self: any, tag: string)
+	rawget(self, "_t")[tag] = nil
+end
 function Inst:HasTag(tag)
 	return rawget(self, "_t")[tag] == true
+end
+Inst.GetTags = function(self: any): { string }
+	local out = {}
+	for tag in rawget(self, "_t") do
+		table.insert(out, tag)
+	end
+	return out
 end
 function Inst:SetAttribute(k, v)
 	rawget(self, "_a")[k] = v
 end
 function Inst:GetAttribute(k)
 	return rawget(self, "_a")[k]
+end
+Inst.GetAttributes = function(self: any): { [string]: any }
+	return table.clone(rawget(self, "_a"))
 end
 function Inst:GetFullName()
 	local p = rawget(self, "_p")
@@ -350,7 +430,7 @@ local env = setmetatable({
 			return {}
 		end,
 	},
-	Enum = enumProxy("Enum"),
+	Enum = ENUM,
 	task = {
 		wait = function()
 			Mock.waits += 1
