@@ -196,10 +196,8 @@ end)
 
 test("isPhone: by width alone, too narrow for both columns side by side", function()
 	local wide = V.RailWidth + V.PaneWidth + DISC + GAP + 2 * MARGIN
-	eq(StaffLayout.isPhone({ w = wide, h = 1 }, 1, V), false, "both fit exactly, however short")
-	eq(StaffLayout.isPhone({ w = wide - 1, h = 10 * wide }, 1, V), true, "a px too narrow, however tall")
-	eq(StaffLayout.isPhone({ w = 2 * wide, h = 1 }, 2, V), false, "in the GUI's units at the scale")
-	eq(StaffLayout.isPhone({ w = wide, h = 1 }, 2, V), true, "the same px at twice the scale")
+	eq(StaffLayout.isPhone({ w = wide, h = 1 }, V), false, "both fit exactly in screen px, however short")
+	eq(StaffLayout.isPhone({ w = wide - 1, h = 10 * wide }, V), true, "a px too narrow, however tall")
 end)
 
 test("isPhone with Kit's values: 844 by 390 a phone, 1280 by 720 and 1920 by 1080 desktops", function()
@@ -213,8 +211,7 @@ test("isPhone with Kit's values: 844 by 390 a phone, 1280 by 720 and 1920 by 108
 		ButtonGap = D.ButtonGap,
 	}
 	local function phone(w: number, h: number): boolean
-		local s = math.clamp(h / D.ReferenceHeight, D.MinScale, D.MaxScale)
-		return StaffLayout.isPhone({ w = w, h = h }, s, values)
+		return StaffLayout.isPhone({ w = w, h = h }, values)
 	end
 	eq(phone(844, 390), true, "844 by 390")
 	eq(phone(1280, 720), false, "1280 by 720")

@@ -21,10 +21,9 @@
 --     (with its back chip) while open, each at most the screen's room beside the disc. The height is the content's:
 --     contentH (the tallest shown column's content, inside its ColumnPadding) and that padding, never past
 --     ScreenMargin from the screen's top or bottom; a taller column scrolls inside it.
---   StaffLayout.isPhone(viewport, s, values) -> boolean
---     whether a viewport (px) at the HUD scale s shows one column at a time, by its width alone: in the GUI's units
---     (viewport over s) it can't hold the rail, the pane, the disc, the gap to it and ScreenMargin at both edges side
---     by side. A short screen keeps both columns, and a column taller than the panel scrolls.
+--   StaffLayout.isPhone(viewport, values) -> boolean
+--     whether a viewport shows one column at a time, by its width alone: in raw screen pixels it can't hold the rail,
+--     the pane, the disc, the gap to it and ScreenMargin at both edges side by side at scale 1. A short screen keeps both columns, and a column taller than the panel scrolls.
 --   StaffLayout.inset(rect, pad) -> Rect   rect less pad on every side (never below zero)
 -- Types: Rect, Chip, Flow, Band, RailGroup, RailGroupBands, RailBands, Screen, Disc, Values, Column, Frame.
 -- ModuleScript at ReplicatedStorage.DalbitSky.StaffLayout. Mirror of studio/sky/client/StaffLayout.luau in the project
@@ -112,10 +111,10 @@ function StaffLayout.inset(rect: Rect, pad: number): Rect
 	}
 end
 
-function StaffLayout.isPhone(viewport: Screen, s: number, values: Values): boolean
+function StaffLayout.isPhone(viewport: Screen, values: Values): boolean
 	local v = values
 	local sideBySide = v.RailWidth + v.PaneWidth + v.ButtonSize + v.ButtonGap + 2 * v.ScreenMargin
-	return viewport.w / s < sideBySide
+	return viewport.w < sideBySide
 end
 
 local function column(x: number, w: number, h: number, pad: number): Column
