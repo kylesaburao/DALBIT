@@ -1,0 +1,292 @@
+--!strict
+-- Offline tests for the laser engine's section map (studio/club/client/Show/Laser/SectionMap.luau, brief 51 items 2, 23
+-- and 25), on every track TrackData holds and on small hand-made analyses, with the tuning read from Kit.LaserEngine.
+-- Each test names the failure it catches. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_sectionmap.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/SectionMap.luau
+-- The runner passes Kit's source, the Roblox stubs' host and SectionMap's own text in as `...`. It prints one line per
+-- test and ends with the totals; it exits with an error when a test fails.
+local kitSrc, stubsSrc, sectionMapSrc = ...
+local BeatMap = require("../../client/Show/BeatMap")
+local SectionMap = require("../../client/Show/Laser/SectionMap")
+local ShowNames = require("../../client/Show/ShowNames")
+local ShowTypes = require("../../client/Show/ShowTypes")
+local TrackData = require("../../client/Show/TrackData")
+local Kit = require("../KitShim")(kitSrc, stubsSrc)
+
+type Map = SectionMap.Map
+type Bar = SectionMap.Bar
+type TrackAnalysis = ShowTypes.TrackAnalysis
+
+local PARAMS: SectionMap.Params = Kit.LaserEngine.Sections
+local LABEL = ShowNames.SectionLabel
+-- the labels a dark bar may carry (SectionMap's header)
+local DARK_LABELS = { LABEL.Main, LABEL.Breakdown, LABEL.Outro }
+-- the text a pick or random draw would need in a module's source
+local RANDOM_TEXT = { "KeyedRandom", "math.random", "Random.new" }
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok: boolean, err: unknown = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function check(cond: boolean, what: string)
+	if not cond then
+		error(what, 2)
+	end
+end
+
+-- every track's key, sorted, and its compiled map
+local KEYS: { string } = {}
+for key in TrackData do
+	table.insert(KEYS, key)
+end
+table.sort(KEYS)
+local MAPS: { [string]: Map } = {}
+for _, key in KEYS do
+	local outcome = SectionMap.compile(TrackData[key], PARAMS)
+	if outcome.ok then
+		MAPS[key] = outcome.value
+	end
+end
+
+local function eachMap(fn: (key: string, map: Map, analysis: TrackAnalysis) -> ())
+	for _, key in KEYS do
+		local map = MAPS[key]
+		check(map ~= nil, key .. ": no map")
+		fn(key, map, TrackData[key])
+	end
+end
+
+-- a hand-made analysis: beats every half second from 0, downbeats every 4 beats from 0, phrases every 32, the sections
+-- given as Parts
+type Part = { startBeat: number, endBeat: number, label: ShowTypes.SectionLabel, energy: number }
+local function analysisOf(beats: number, sections: { Part }): TrackAnalysis
+	local times, downbeats, phrases = {}, {}, {}
+	for i = 0, beats do
+		table.insert(times, i * 0.5)
+	end
+	for b = 0, beats - 1, PARAMS.BarBeats do
+		table.insert(downbeats, b)
+	end
+	for b = 0, beats - 1, 32 do
+		table.insert(phrases, b)
+	end
+	local list: { ShowTypes.Section } = {}
+	for _, s in sections do
+		table.insert(
+			list,
+			{ startBeat = s.startBeat, endBeat = s.endBeat, label = s.label, energy = s.energy, confidence = 1 }
+		)
+	end
+	return {
+		key = "Synthetic",
+		revision = 1,
+		duration = beats * 0.5,
+		beats = times,
+		firstBeat = 0,
+		downbeats = downbeats,
+		phrases = phrases,
+		sections = list,
+		curves = {},
+		missing = {},
+	}
+end
+
+test("every real track compiles (catches a map that refuses a track the venues play)", function()
+	for _, key in KEYS do
+		check(MAPS[key] ~= nil, key .. ": compile refused it")
+	end
+end)
+
+test("bars are gapless over the whole track (catches lost or doubled beats)", function()
+	eachMap(function(key, map, analysis)
+		check(map.bars[1].startBeat == analysis.firstBeat, key .. ": first bar not at the first knot")
+		check(map.endBeat == analysis.firstBeat + #analysis.beats - 1, key .. ": end not the last knot")
+		for i, bar in map.bars do
+			check(bar.index == i and bar.endBeat > bar.startBeat, key .. ": bar " .. i .. " empty or misnumbered")
+			check(i == #map.bars or map.bars[i + 1].startBeat == bar.endBeat, key .. ": gap after bar " .. i)
+			check(
+				bar.number == BeatMap.bisectRight(analysis.downbeats, bar.startBeat),
+				key .. ": bar number off Beat's"
+			)
+		end
+	end)
+end)
+
+test("each bar takes its section's label, never unknown (catches a misread section)", function()
+	eachMap(function(key, map, analysis)
+		for _, bar in map.bars do
+			check(bar.label ~= LABEL.Unknown, key .. ": unknown label kept")
+			local s = analysis.sections[bar.section]
+			if s ~= nil and s.label ~= LABEL.Unknown then
+				check(s.label == bar.label, key .. ": bar " .. bar.index .. " not its section's label")
+				check(bar.startBeat >= s.startBeat and bar.startBeat < s.endBeat, key .. ": section index off")
+			end
+		end
+	end)
+end)
+
+test("drop starts are each drop run's first downbeat (catches a drop landing mid-drop or on the pickup)", function()
+	eachMap(function(key, map)
+		local listed = 0
+		for i, bar in map.bars do
+			local before = map.bars[i - 1]
+			local after = before == nil or before.label ~= LABEL.Drop or before.number == 0
+			local first = bar.label == LABEL.Drop and bar.number > 0 and after
+			check(bar.dropStart == first, key .. ": bar " .. i .. " drop start wrong")
+			if first then
+				listed += 1
+				check(map.dropBeats[listed] == bar.startBeat, key .. ": dropBeats out of step")
+			end
+		end
+		check(listed == #map.dropBeats, key .. ": dropBeats count")
+	end)
+end)
+
+test("builds step every BuildStepBars and end with the dark beat before the drop (catches a missing pause)", function()
+	local darkBeats = 0
+	eachMap(function(key, map)
+		local runStart = 0
+		for i, bar in map.bars do
+			if bar.label ~= LABEL.Build then
+				check(bar.buildStep == nil and bar.darkBeat == nil, key .. ": step outside a build")
+				runStart = 0
+				continue
+			end
+			runStart = if runStart == 0 then i else runStart
+			check(bar.buildStep == (i - runStart) // PARAMS.BuildStepBars + 1, key .. ": build step " .. i)
+			local nextBar = map.bars[i + 1]
+			local last = nextBar == nil or nextBar.label ~= LABEL.Build
+			check(bar.lastBuildBar == last, key .. ": last build bar " .. i)
+			if last and nextBar ~= nil and nextBar.dropStart then
+				check(bar.darkBeat == nextBar.startBeat - 1, key .. ": dark beat not one beat before the drop")
+				check((bar.darkBeat or -math.huge) >= bar.startBeat, key .. ": dark beat outside the build's last bar")
+				darkBeats += 1
+			else
+				check(bar.darkBeat == nil, key .. ": dark beat without a drop after it")
+			end
+		end
+	end)
+	check(darkBeats > 0, "no real track has a build before a drop")
+end)
+
+test("a hand-made 7-bar build steps 1,1,2,2,3,3,4 and goes dark on its last beat (catches the step count)", function()
+	local a = analysisOf(64, {
+		{ startBeat = 0, endBeat = 28, label = LABEL.Build, energy = 0.3 },
+		{ startBeat = 28, endBeat = 64, label = LABEL.Drop, energy = 0.9 },
+	})
+	local outcome = SectionMap.compile(a, PARAMS)
+	check(outcome.ok, "refused")
+	local bars = outcome.value.bars
+	for i = 1, 7 do
+		check(bars[i].buildStep == (i - 1) // PARAMS.BuildStepBars + 1, "step " .. i)
+	end
+	check(bars[7].lastBuildBar and bars[7].darkBeat == 27, "dark beat")
+	check(bars[8].dropStart, "drop start")
+end)
+
+test("a long high stretch rests, never on a drop's landing or a build (catches 16+ bars at full tilt)", function()
+	local rests = 0
+	eachMap(function(key, map)
+		local run = 0
+		for _, bar in map.bars do
+			if bar.rest then
+				rests += 1
+				check(bar.high and not bar.dropStart and bar.label ~= LABEL.Build, key .. ": rest on the wrong bar")
+				run = 0
+			elseif bar.high and not bar.dropStart then
+				run += 1
+				check(run <= PARAMS.RestAfterBars + PARAMS.RestBars, key .. ": no rest in a long high stretch")
+			else
+				run = 0
+			end
+		end
+	end)
+	check(rests > 0, "no real track rests")
+end)
+
+test(
+	"dark bars sit only in quiet main, breakdown or outro stretches, no shorter than MinDarkBars (catches flicker)",
+	function()
+		local darkTotal = 0
+		eachMap(function(key, map)
+			local dark, run = 0, 0
+			for i, bar in map.bars do
+				if bar.dark then
+					dark += 1
+					run += 1
+					check(table.find(DARK_LABELS, bar.label) ~= nil, key .. ": dark in a " .. bar.label)
+					check(
+						not bar.high and not bar.rest and bar.number > 0,
+						key .. ": dark on a high, rest or pickup bar"
+					)
+					check(bar.energy <= PARAMS.QuietEnergy, key .. ": dark bar not quiet")
+				end
+				local ends = bar.dark and (i == #map.bars or not map.bars[i + 1].dark)
+				if ends then
+					check(run >= PARAMS.MinDarkBars, key .. ": dark run of " .. run)
+					run = 0
+				end
+			end
+			check(dark <= math.floor(PARAMS.DarkShare * #map.bars), key .. ": more than DarkShare dark")
+			darkTotal += dark
+		end)
+		check(darkTotal > 0, "no real track goes dark")
+	end
+)
+
+test("barAt finds each bar by binary search and nil outside the track (catches an off-by-one lookup)", function()
+	eachMap(function(key, map)
+		for _, bar in map.bars do
+			check(SectionMap.barAt(map, bar.startBeat) == bar, key .. ": barAt start")
+			check(SectionMap.barAt(map, (bar.startBeat + bar.endBeat) / 2) == bar, key .. ": barAt middle")
+		end
+		check(SectionMap.barAt(map, map.bars[1].startBeat - 1) == nil, key .. ": before the track")
+		check(SectionMap.barAt(map, map.endBeat) == nil, key .. ": at the end")
+		check(SectionMap.barAt(map, 0 / 0) == nil, key .. ": NaN")
+	end)
+end)
+
+test("the same analysis compiles to the same map (catches order- or state-dependent bars)", function()
+	for _, key in KEYS do
+		local again = SectionMap.compile(TrackData[key], PARAMS)
+		check(again.ok, key .. ": refused the second time")
+		local a, b = MAPS[key].bars, again.value.bars
+		check(#a == #b, key .. ": bar count differs")
+		for i, bar in a do
+			local o = b[i]
+			local same = bar.startBeat == o.startBeat and bar.endBeat == o.endBeat and bar.label == o.label
+			same = same and bar.energy == o.energy and bar.buildStep == o.buildStep and bar.darkBeat == o.darkBeat
+			same = same and bar.rest == o.rest and bar.dark == o.dark and bar.dropStart == o.dropStart
+			check(same, key .. ": bar " .. i .. " differs")
+		end
+	end
+end)
+
+test("invalid params are refused (catches a zero step or share past 1 compiling)", function()
+	local a = TrackData[KEYS[1]]
+	local zeroStep: SectionMap.Params = table.clone(PARAMS)
+	zeroStep.BuildStepBars = 0
+	check(not SectionMap.compile(a, zeroStep).ok, "zero build step")
+	local pastOne: SectionMap.Params = table.clone(PARAMS)
+	pastOne.DarkShare = 2
+	check(not SectionMap.compile(a, pastOne).ok, "share past 1")
+end)
+
+test("the section map makes no keyed or random pick (catches a pick outside LaserScore)", function()
+	check(type(sectionMapSrc) == "string", "pass SectionMap's source (see the header)")
+	for _, text in RANDOM_TEXT do
+		check(string.find(sectionMapSrc, text, 1, true) == nil, "SectionMap mentions " .. text)
+	end
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("laser_sectionmap: " .. #failed .. " failed")
+end
