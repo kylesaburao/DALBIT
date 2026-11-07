@@ -14,7 +14,7 @@
 -- sections in PanelLayout.ORDER with a rule between each: TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), a
 -- MUSIC section per staff zone (PanelMusic), each show venue's CROWD row (PanelVenueCrowd, Kit.ShowCrowd) right after its
 -- zone's MUSIC section, CROWD (PanelCrowd), LIGHTS (PanelLights: ECLIPSE's LIGHTS cues, the club's
--- names from ReplicatedStorage.DalbitClub), LASERS (PanelLasers: the laser shape force at FAN, GROUP or VENUE level),
+-- names from ReplicatedStorage.DalbitClub), LASERS (PanelLasers: the laser shape force at FAN, GROUP or VENUE level; out of PanelLayout.ORDER until the laser engine reads it),
 -- BANNER (PanelBanner), VISIT (PanelVisit) and TELEPORT with the teleport's
 -- fade (PanelTeleport). Each control fires SkySync's RemoteEvent Request (the Panel's Remote,
 -- Kit.Atmosphere.Staff.remote) with (request, value); each section's module names its requests.
