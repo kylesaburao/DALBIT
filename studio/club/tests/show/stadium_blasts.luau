@@ -140,22 +140,32 @@ test("the three rings' radii come from their Head rows, inside out", function()
 	end
 end)
 
-test("the jets' merge takes Speed, Size, Rate and Brightness from Kit; the column is about 30 studs high", function()
-	local co2 = StadiumBlastsPlan.co2(ClubBlastsConfig.Co2, B)
-	eq(co2.Speed, B.Co2.Speed, "speed")
-	eq(co2.Size, B.Co2.Size, "size")
-	eq(co2.Rate, B.Co2.Rate, "rate")
-	eq(co2.Brightness, B.Co2.Brightness, "brightness")
-	eq(co2.Drag, ClubBlastsConfig.Co2.Drag, "drag")
-	eq(ClubBlastsConfig.Co2.Speed[1] ~= co2.Speed[1], true, "ECLIPSE's speed is its own")
-	eq(ClubBlastsConfig.Co2.Rate ~= co2.Rate, true, "ECLIPSE's rate is its own")
-	eq(ClubBlastsConfig.Co2.Brightness ~= co2.Brightness, true, "ECLIPSE's brightness is its own")
-	-- under Drag a puff rises speed / Drag * (1 - exp(-Drag * life))
-	local middle = (co2.Speed[1] + co2.Speed[2]) / 2
-	local life = (co2.Life[1] + co2.Life[2]) / 2
-	local column = middle / co2.Drag * (1 - math.exp(-co2.Drag * life))
-	assert(column >= COLUMN_MIN and column <= COLUMN_MAX, "column " .. column)
-end)
+test(
+	"the jets' merge takes Speed, Size, Rate, Brightness and LightInfluence from Kit; the column is about 30 studs high",
+	function()
+		local original = table.clone(ClubBlastsConfig.Co2)
+		local co2 = StadiumBlastsPlan.co2(ClubBlastsConfig.Co2, B)
+		-- a merge that dropped LightInfluence would leave ECLIPSE's, greying the jets again
+		eq(co2.LightInfluence, B.Co2.LightInfluence, "light influence")
+		eq(table.isfrozen(ClubBlastsConfig.Co2), true, "ECLIPSE's table stays frozen")
+		for key, value in original do
+			eq(ClubBlastsConfig.Co2[key], value, "ECLIPSE's " .. key .. " unchanged by the call")
+		end
+		eq(co2.Speed, B.Co2.Speed, "speed")
+		eq(co2.Size, B.Co2.Size, "size")
+		eq(co2.Rate, B.Co2.Rate, "rate")
+		eq(co2.Brightness, B.Co2.Brightness, "brightness")
+		eq(co2.Drag, ClubBlastsConfig.Co2.Drag, "drag")
+		eq(ClubBlastsConfig.Co2.Speed[1] ~= co2.Speed[1], true, "ECLIPSE's speed is its own")
+		eq(ClubBlastsConfig.Co2.Rate ~= co2.Rate, true, "ECLIPSE's rate is its own")
+		eq(ClubBlastsConfig.Co2.LightInfluence ~= co2.LightInfluence, true, "ECLIPSE's light influence is its own")
+		-- under Drag a puff rises speed / Drag * (1 - exp(-Drag * life))
+		local middle = (co2.Speed[1] + co2.Speed[2]) / 2
+		local life = (co2.Life[1] + co2.Life[2]) / 2
+		local column = middle / co2.Drag * (1 - math.exp(-co2.Drag * life))
+		assert(column >= COLUMN_MIN and column <= COLUMN_MAX, "column " .. column)
+	end
+)
 
 test("the confetti: wedges under the rings, Land seconds at the middle speed, rates of Density", function()
 	local cfg = ClubBlastsConfig.Confetti
