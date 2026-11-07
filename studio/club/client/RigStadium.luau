@@ -408,8 +408,8 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 				frameInput.flashMaxRate,
 				dt
 			)
-			local room = StadiumStrobes.room(strobes, deps.bus.strobe, 1 / frameInput.flashMaxRate)
-			StadiumStrobes.write(strobes, StadiumStrobes.lit(room, over, calm, own))
+			local roomStrobe = StadiumStrobes.room(strobes, deps.bus.strobe, 1 / frameInput.flashMaxRate)
+			StadiumStrobes.write(strobes, StadiumStrobes.lit(roomStrobe, over, calm, own))
 		end
 		if fixtures ~= nil then
 			if over ~= nil and over.dark then
