@@ -8511,13 +8511,31 @@ do
 				-- glow, each fading to nothing at its far end, so no far edge shows and the pool marks where it lands (item 66).
 				-- Each one's Beam.Brightness:
 				ConeBrightness = Kit.Detail.BEAM_BRIGHTNESS,
-				-- the core's and the glow's transparency at the lens, at a full level before ConeShaft
+				-- ECLIPSE's core and glow transparencies: their opacities' ratio sets the glow's opacity against the core's
 				ConeCoreT = Kit.Detail.BEAM_T,
 				ConeGlowT = Kit.Detail.BEAM_GLOW_T,
 				-- the glow's widths over the core's
 				ConeGlowWidth = Kit.Detail.BEAM_GLOW_W,
-				-- the level's multiple at the lens, ECLIPSE's Rave cones': over 1, so the lens end runs hot
-				ConeShaft = Kit.ClubLife.Rave.Cones.Shaft,
+				-- the core's transparency at the lens between bursts (at ConeRestLevel) and at a full level: the rests read
+				-- against the dark, the peaks stop short so violet keeps its colour (brief 46 item 66)
+				ConeRestT = 0.72,
+				ConePeakT = 0.35,
+				-- the head's level between the show's bursts, read in Play
+				ConeRestLevel = 0.12,
+				-- the power of (1 - t) the beams' opacity falls by along their length: over 1 dies off faster than linear
+				ConeFadePower = 2,
+				-- each beam's Beam.Segments: enough to show the fade's keypoints, which a Beam applies by segment
+				ConeSegments = 8,
+				-- studs along a beam past which its width stops growing, so a long one doesn't read as a flat panel
+				ConeWidthCapLength = 60,
+				-- studs: a viewer's distance from a beam's axis at or over which it stands undimmed, and at or under which
+				-- it dims to ConeCloseMin, so walking into a beam doesn't fill the screen
+				ConeCloseFar = 60,
+				ConeCloseNear = 20,
+				-- the share of a beam's opacity left at ConeCloseNear
+				ConeCloseMin = 0.15,
+				-- the steps that dimming moves in, so a walking viewer rewrites a beam's fade only now and then
+				ConeCloseSteps = 8,
 				-- the glow's texture, stretched once along it, so its edges fade
 				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
