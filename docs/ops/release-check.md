@@ -40,6 +40,16 @@ steps and its lean Play run are in b1's `docs/detail-notes/5o/place-runbook.md` 
    map or tempo belongs on ECLIPSE's tracks only, and one on another venue's key fails.
    A failure: stop and report (the save waits for the fix). Report each `WARN` line for the user: an ECLIPSE track with
    no cue map ships on the light rig's loudness detector, so it ships only by the user's choice.
+8. **The show numerics came from the plain interpreter (offline, from the repo root on main).** A delivery's final
+   numerics generation and proofs run on it, because native `%` differs from the VM's once its operand passes 2^53, so a
+   difference is caught before anything ships. This ends `PASS`:
+
+
+       python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check --plain
+
+   The delivery's own steps are `generate_numerics.py --plain` and `sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>`
+   against its base ([the procedure](../detail-notes/45-precomputed-shows/README.md#generation-and-required-validation)).
+   A failure: stop and report (the save waits for the plain generation).
 
 Conventions: world = (plan x, height, -plan y). Heights: lower floor 0, stair landing 10, main floor 20; every lift floor's
 level (G, 150, 151, 181) is `Kit.Lifts.Floors[key].z` (server). Client calls are `execute_luau` with datamodel Client, server calls with Server.
@@ -302,7 +312,8 @@ On each client run 1.2's music read at about the same time. Pass: on both, every
 
 The place is already live (6e), so this is an update: Publish overwrites it.
 
-1. The release check passed, its section 0 step 7 (the music's metadata) included; Studio in Edit; no Play running.
+1. The release check passed, its section 0 steps 7 (the music's metadata) and 8 (the show numerics) included; Studio in
+   Edit; no Play running.
 2. ServerStorage holds `DalbitBuild`, `DalbitContext`, `DalbitAnims` and `__Rojo_SessionLock` (the director's Rojo
    stays connected; it is harmless in the file). Any `Building_*`, `DalbitBuild_*` or `*_Pre5o` backup, or the
    5c1 backups (listed in `docs/STATE.md`), is a leftover: b1 deletes its own; the others go only with your yes.

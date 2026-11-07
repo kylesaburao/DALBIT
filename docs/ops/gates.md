@@ -57,6 +57,20 @@ The gate run as a suite counts the slot its parent holds for it as its first wor
 (`MOONLIGHT_LOCK_HELD`), so it always progresses. `--self-test-lock` checks the pool
 (holders, waiters, a killed holder) on a small temporary pool in seconds.
 
+Bundled suites and numerics generation run `luau -O2 --codegen`; `studio/gates/luau_bundle.py` owns those flags and its
+plain switch. A delivery's final numerics generation and proofs run on the plain interpreter, because native `%` differs
+from the VM's once its operand passes 2^53, so a difference is caught before anything ships:
+
+```
+python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --plain
+python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check --plain
+sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>
+```
+
+`--check --plain` fails on a manifest generated on native. Everyday `--check`, which `prepared_freshness` runs, passes on
+either and prints a `NOTE` on native. The steps are in the
+[saved movement-data procedure](../detail-notes/45-precomputed-shows/README.md#generation-and-required-validation).
+
 ## Code quality: `studio/gates/tests/code_quality_test.py`
 
 The enforcement of the Code quality rule ([rules.md](rules.md)): a per-file
