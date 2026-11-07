@@ -23,7 +23,7 @@
 --     cabinets, fences, pads and risers (on the floor, outside the crowd's annulus), the PA (the plan's Rig.Pa lists
 --     are empty) and the towers outside the drum (behind the stands).
 -- Allocation: each call builds the venue. State: none. Test: studio/club/tests/show/laser_clearance.luau.
-local LaserClearance = require("./LaserClearance")
+local LaserClearance = require("../../client/LaserClearance")
 local RigTypes = require("../../client/RigTypes")
 local SeoulNames = require("../../../context/SeoulNames")
 local SeoulPlanProduction = require("../../../context/SeoulPlanProduction")

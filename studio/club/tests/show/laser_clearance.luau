@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the laser clearance check (brief 51 items 46, 63 and 69:
--- studio/club/tests/show/LaserClearance.luau, StadiumClearance.luau and EclipseClearance.luau), on the real Kit and
+-- studio/club/client/LaserClearance.luau, StadiumClearance.luau and EclipseClearance.luau here), on the real Kit and
 -- plans and the rig contract's fixture (studio/club/tests/show/fixtures/laserrig.luau): the primitives' known answers;
 -- then in each venue, beams from the fixture's emitters to ends built from plan values. The stadium (whose hangers and
 -- cross members all ride the ring rig's ripple): one clean, one stopped by a ring band at its built height, one stopped
@@ -12,7 +12,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc = ...
 local EclipseClearance = require("./EclipseClearance")
-local LaserClearance = require("./LaserClearance")
+local LaserClearance = require("../../client/LaserClearance")
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
 local SeoulPlanProduction = require("../../../context/SeoulPlanProduction")
