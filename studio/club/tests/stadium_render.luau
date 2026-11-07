@@ -4781,7 +4781,7 @@ local function towerShapes()
 			shapeLasers += 1
 			local o, now = laserEnd(key, 1)
 			local column = assert(TowerShapes.column(PLAN.Pylons, row.Pylon, 3, o.X, -o.Z))
-			local low = TowerShapes.low(shapes, (PLAN :: any).LaserWall)
+			local low = PLAN.LaserWall.Z
 			local z = TowerShapes.height(shapes, low, column.z, 0.5, 1, PLAN.LaserBeams)
 			local x, y, w, reach = TowerShapes.aim(o.X, o.Y, o.Z, column, SeoulShowPlan.Root.z + z, shapes.past)
 			local want = o + ScanVector.new(x, y, w) * reach
