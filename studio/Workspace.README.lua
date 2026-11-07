@@ -7491,9 +7491,10 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                seconds, room and own flashes together spaced by Comfort.flashRate.
                Off under reduce motion and with no music.
                From a peak drop's lead through the ease after it, every head
-               aims by the moment's shape at the venue's own floor, in the
-               cones' level, whatever the scene gives (StadiumMoments, ECLIPSE's
-               ClubRave.momentAim); a staff cue wins.
+               aims by the moment's shape at floor level, inside the floor's
+               edge (the Beams' MomentRing and MomentAir), so its pools move
+               across the crowd, in the cones' level, whatever the scene gives
+               (StadiumMoments, ECLIPSE's ClubRave.momentAim); a staff cue wins.
                The 12 rig_sensor and 24 perimeter_monitor lenses (StadiumFixtures,
                under the Sensors model beside the rig, each streaming whole)
                take the frame's wash colour at LED_DIM * (1 - the level), with no
@@ -7648,7 +7649,8 @@ Blasts         CO2 jets, fog and confetti, particles on each client only
                item 37; values Kit.ShowVenues.hanmadang.Blasts over ECLIPSE's). Jets
                and fog stand on the stage parapet at the 10 Reveal stations and on
                the 8 Haze cabinets at the pylons' feet; confetti falls from wedges
-               under the 3 big rings. They fire on ECLIPSE's event rows through
+               under the 3 big rings. The jets are thin, separate white columns
+               (their own Size, Rate and Brightness). They fire on ECLIPSE's event rows through
                RoomBlasts and on HanmadangLife's cue map peaks as ECLIPSE's do
                (BlastsPeakStep), the confetti on the stadium's own event
                (Event_hanmadang); the show's puffs blow the fog. STAFF's CONFETTI

@@ -20,6 +20,9 @@
 --       HeadRestStepBeats, HeadRestGroups  whole numbers, positive: the beats a selection step lasts and the groups of azimuths
 --                    that step in turn
 --       HeadRestFade  seconds, positive: a head's fade as it stands down or comes back
+--       MomentRing   in (0, 1]: a special moment's shapes' size, a share of the floor's half (StadiumMoments)
+--       MomentAir    in [0, 1]: the share of the way from the floor up to a head's height a special moment aims at; 0 is
+--                    the floor
 --       ConeBrightness  in [0, BRIGHTNESS_MAX]: the cone's two beams' Beam.Brightness
 --       ConeCoreT, ConeGlowT  in [0, 1]: their opacities' ratio sets the glow's opacity against the core's
 --       ConeGlowWidth  at least 1: the glow's widths over the core's
@@ -104,6 +107,8 @@ export type Beams = {
 	headRestStepBeats: number?,
 	headRestGroups: number?,
 	headRestFade: number?,
+	momentRing: number?,
+	momentAir: number?,
 	coneReach: number?,
 	coneRefresh: number?,
 	coneStep: number?,
@@ -153,6 +158,8 @@ type Raw = {
 	HeadRestStepBeats: unknown?,
 	HeadRestGroups: unknown?,
 	HeadRestFade: unknown?,
+	MomentRing: unknown?,
+	MomentAir: unknown?,
 	ConeReach: unknown?,
 	ConeRefresh: unknown?,
 	ConeStep: unknown?,
@@ -198,6 +205,7 @@ local POSITIVE = VenueHeadLimits.POSITIVE
 local ANGLE = rangeOf(0, MAX_ANGLE_DEG, false, false, "a number of degrees in a SpotLight's range")
 local UNIT = rangeOf(0, 1, true, false, "a transparency from 0 to 1")
 local SHARE = rangeOf(0, 1, false, false, "a share over 0 and up to 1")
+local SHARE_OR_NONE = rangeOf(0, 1, true, false, "a share from 0 to 1")
 local WHOLE = rangeOf(0, INF, false, true, "a whole positive number")
 local SCALE = rangeOf(SCALE_MIN, INF, true, false, "a finite scale of at least " .. SCALE_MIN)
 local BRIGHTNESS = rangeOf(0, BRIGHTNESS_MAX, true, false, "a Beam brightness in its range")
@@ -247,6 +255,7 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 	local cones, lasers = "its heads draw no cones", "its lasers keep the room's look"
 	local fans = "its lasers run their built fans"
 	local uncapped = "its ring heads have no cap"
+	local moments = "its special moments keep the rave's ring and air"
 	local outHigh = field(raw.LaserPitchOutHigh, "LaserPitchOutHigh", PITCH, fans)
 	local downHigh = field(raw.LaserPitchDownHigh, "LaserPitchDownHigh", PITCH, fans)
 	local inHigh = field(raw.LaserPitchInHigh, "LaserPitchInHigh", PITCH, fans)
@@ -261,6 +270,8 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		headRestStepBeats = field(raw.HeadRestStepBeats, "HeadRestStepBeats", WHOLE, uncapped),
 		headRestGroups = field(raw.HeadRestGroups, "HeadRestGroups", WHOLE, uncapped),
 		headRestFade = field(raw.HeadRestFade, "HeadRestFade", POSITIVE, uncapped),
+		momentRing = field(raw.MomentRing, "MomentRing", SHARE, moments),
+		momentAir = field(raw.MomentAir, "MomentAir", SHARE_OR_NONE, moments),
 		coneReach = field(raw.ConeReach, "ConeReach", POSITIVE, cones),
 		coneRefresh = field(raw.ConeRefresh, "ConeRefresh", POSITIVE, cones),
 		coneStep = field(raw.ConeStep, "ConeStep", POSITIVE, cones),

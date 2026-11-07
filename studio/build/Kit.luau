@@ -8589,6 +8589,13 @@ do
 				HeadRestGroups = 4,
 				-- seconds a head standing down fades out, and its replacement in, so neither pops
 				HeadRestFade = 0.6,
+				-- share of the floor's half: the size of a special moment's shapes on the floor (StadiumMoments, in place of
+				-- the rave's MomentRing). The floor is round and the fan's ends reach root 2 of this, its farthest, so this is
+				-- the largest round share that keeps the circle, the fan and the eight inside the floor's edge
+				MomentRing = 0.7,
+				-- share of the way from the floor up to the head's height at which a special moment aims (StadiumMoments, in
+				-- place of the rave's Air): the floor itself, so the shape's pools move across the crowd
+				MomentAir = 0,
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,
@@ -8630,7 +8637,7 @@ do
 				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
 				-- strong since HeadLitShare keeps too many from firing at once (items 34 and 69)
-				PatchT = 0.5,
+				PatchT = 0.35,
 				-- the pool's Beam.Brightness, its own since the cone's beams run at ConeBrightness: PatchT and its image set
 				-- its look at this
 				PatchBrightness = 1,
@@ -8833,8 +8840,13 @@ do
 				Co2 = table.freeze({
 					-- studs a second straight up: under ClubBlastsConfig's Drag and Life, a column about 30 studs high
 					Speed = table.freeze({ 66, 86 }),
-					-- studs across at the nozzle and at the end of its life: ECLIPSE's three times, as the column is
-					Size = table.freeze({ 3.6, 15 }),
+					-- studs across at the nozzle and at the end of its life: thin, so the jets stand as separate columns
+					-- round the stage and never merge into one oval
+					Size = table.freeze({ 1.2, 5 }),
+					-- puffs a second from each jet: half of ECLIPSE's, thinning each column
+					Rate = 45,
+					-- under ECLIPSE's: with the thin columns, a jet reads white under Bloom and not as a glow
+					Brightness = 0.7,
 				}),
 				Confetti = table.freeze({
 					-- studs across a ring's band, centred on its heads' radius: the three outer rings' bands, which
@@ -11650,6 +11662,13 @@ Kit.SeoulSwap = {
 -- lit and driven by the stadium's show (answer 63). LiftDoor names Kit.Finish's lift leaf
 -- finish for the Seoul rows' "K:" finish keys. Each entry is shaped as a Kit.Palette swatch ({ material, colour }), so a
 -- finish resolver applies it as any swatch.
+-- The stadium floor's bands (brief 46 item 75, the user: "Brass, but not metal"): Palette Brass's colour, matte.
+Kit.SeoulStadium = {
+	Finish = {
+		FloorBand = { M.SmoothPlastic, Kit.Palette.Brass[2] },
+	},
+}
+
 Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },

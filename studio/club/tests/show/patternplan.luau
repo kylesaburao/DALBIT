@@ -477,7 +477,7 @@ test(
 	"rapid_fire with groups: one group's turn at a time, one beam each, every ray on a burst, one held group when calm",
 	function()
 		local p = laserParams()
-		p.patterns = assert(p.patterns)
+		p.patterns = assert(p.patterns, "patterns")
 		local projectors: { RoomTypes.Projector } = {}
 		for i = 1, 6 do
 			table.insert(projectors, {
@@ -525,6 +525,59 @@ test(
 				)
 			end
 		end
+	end
+)
+
+test(
+	"rapid_fire's random group: partners draw alike, each lit laser's partner lit on the same ray, at the same share",
+	function()
+		local p = laserParams()
+		local patterns = assert(p.patterns, "patterns")
+		local half = 3
+		local rays = 5
+		local projectors: { RoomTypes.Projector } = {}
+		for i = 1, 2 * half do
+			table.insert(projectors, {
+				id = "G" .. i,
+				rayCount = rays,
+				coordinate = (i - 1) / (2 * half),
+				side = if i <= half then -1 else 1,
+				group = (i - 1) % half + 1,
+				pair = "G" .. (i - 1) % half + 1,
+			})
+		end
+		local made = Lasers.new(projectors)
+		assert(made.ok, "rig")
+		local rig = made.value
+		local function litRay(frame: RoomTypes.LaserFrame): number
+			for k, ray in frame.rays do
+				if ray.intensity > 0 then
+					return k
+				end
+			end
+			return 0
+		end
+		local frames = Lasers.frames(rig)
+		local turns, lit = 0, 0
+		for variation = 0, 39 do
+			for beat = 32, 63.75, 0.25 do
+				local ctx = context(beat + 0.01, false)
+				ctx.variation = variation
+				check(Lasers.evaluate(rig, FIRE, ctx, p, nil), "evaluates")
+				if rig.state.fireGroup == GROUP.Random then
+					for i = 1, half do
+						local mine, theirs = litRay(frames[i]), litRay(frames[i + half])
+						check(mine == theirs, "partners light the same ray")
+						turns += if rig.projectors[i].group == math.floor(beat) % half + 1 then 1 else 0
+						lit += if mine > 0 then 1 else 0
+					end
+				end
+			end
+		end
+		check(turns > 0, "the random group plays")
+		-- a laser on its turn lights if any of its rays draws under randomShare
+		local expected = 1 - (1 - patterns.randomShare) ^ rays
+		check(math.abs(lit / turns - expected) < 0.05, `the share of lit turns stays ({lit / turns} of {expected})`)
 	end
 )
 
