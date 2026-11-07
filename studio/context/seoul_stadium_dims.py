@@ -84,7 +84,7 @@ PODIUM_SHIFT = PODIUM_R - ARCHIVE_STAGE_R   # every ring on the podium (parapet,
 FLOOR_BAND_ANCHOR_R = ARCHIVE_STAGE_R       # the floor's bands keep the archive's stage edge (brief 53 item 12)
 STAGE_TOP = 2.5           # the deck's top (the archive's stage top)
 DECK_BOTTOM = 2.2         # the deck slab's underside (s5's shaft and stair stop under it)
-STAGE_FACETS = 60         # 6-degree facets: each DJ set's span is six
+STAGE_FACETS = 60         # 6-degree facets, a vertex on each set's bearing
 PARAPET_DEPTH = 0.44      # stage.parapet.001's thickness_m: its outer face is the stage's edge
 PARAPET_INNER_R = PODIUM_R - PARAPET_DEPTH        # the parapet's inner face on the podium: the deck's edge
 PARAPET_CENTRE_R = PODIUM_R - PARAPET_DEPTH / 2   # its centreline (the stage jets stand on it)
@@ -92,7 +92,7 @@ OPENINGS_INSIDE_R = 7.0   # s5's lift head and spiral opening stay inside this r
 
 # --- brief 53's two DJ sets ----------------------------------------------------------------------------------------
 FULL_TURN, HALF_TURN = 360.0, 180.0
-DJ_SET_FACETS = 6         # each set spans six of the STAGE_FACETS facets: 36 degrees (item 13)
+DJ_SET_FACETS = 8         # each set spans eight of the STAGE_FACETS facets, centred on its bearing (item 17)
 DJ_SET_HALF_DEG = DJ_SET_FACETS / 2 * FULL_TURN / STAGE_FACETS
 DJ_SET_DJS = 4            # the whole group plays at one set (answers 3 and 5); a set holds a media player per DJ
 DJ_SET_MAIN_DEG = ARRIVAL[1]          # the main set faces the arrival portal, on the boulevard's axis (answer 1)
