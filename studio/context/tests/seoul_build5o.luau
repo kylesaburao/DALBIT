@@ -24,9 +24,18 @@ local function check(ok: boolean, what: string)
 end
 
 local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
-local SeoulBuild =
-	Mock.load(buildSrc, "SeoulBuild", { SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulPlan = SeoulPlan })
 local seoulKit = Mock.seoulKit(kitSrc)
+-- SeoulBuild's DalbitBuild and Build5o's BuildRoot hold Kit, which require answers by name
+local KIT = "Kit"
+local dalbitBuild = Mock.new("Folder")
+dalbitBuild[KIT] = KIT
+local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
+	SeoulNames = SeoulNames,
+	SeoulParts = SeoulParts,
+	SeoulPlan = SeoulPlan,
+	DalbitBuild = dalbitBuild,
+	[KIT] = seoulKit.Kit,
+})
 -- SeoulBuild with build bound to the offline deps; swap is the real one
 local seoulBuild = {
 	build = function(folder)
@@ -34,8 +43,6 @@ local seoulBuild = {
 	end,
 	swap = SeoulBuild.swap,
 }
--- Build5o's DalbitBuild (BuildRoot) holds Kit, which require answers by name
-local KIT = "Kit"
 local Build5o = Mock.load(b5oSrc, "Build5o", {
 	BuildRoot = { [KIT] = KIT },
 	[KIT] = seoulKit.Kit,
