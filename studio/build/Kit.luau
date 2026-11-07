@@ -8601,7 +8601,9 @@ do
 	--             -- only while true: at the set's rebuild), Stage (a stage set: low on the deck and aiming only upward,
 	--             -- the plan's laser lens-height rule's named exception; the clearance check still holds its beams over
 	--             -- the crowd at Clearance), On (where it mounts, LaserRigNames.On), LensMin (studs over the floor every
-	--             -- lens stands at or above; nil for a stage set), and the mounting rule's own shares beside it
+	--             -- lens stands at or above; nil for a stage set), Lens (studs over the floor every lens stands at, for a
+	--             -- set whose lenses all stand at one height and whose positions aren't in the plan's tuples; nil
+	--             -- elsewhere), and the mounting rule's own shares beside it
 	--   Aims      -- every aim class's window in degrees: Pan either side of the emitter's yaw, Low and High the
 	--             -- elevations a beam runs between (no Low where each lens's lowest comes from the plan at run time)
 	--   Mirror    -- Rule (a LaserRigNames.Mirror rule) and Default (looks mirror unless they say otherwise: item 6)
@@ -8725,6 +8727,8 @@ do
 				Beams = Kit.Detail.LASER_BEAMS,
 				Live = true,
 				Stage = false,
+				-- both stacks' lens, studs over the club's floor (STACK_LENS): Plan.CLUB_LASERS carries x and y only
+				Lens = STACK_LENS,
 			}),
 			-- behind the DJ booth (item 45), for the star and the sunburst: two mirrored pairs across the DJ's axis, and
 			-- four fans of FAN_BEAMS stay inside the club's beam limit (item 51), so the booth throws a whole star alone

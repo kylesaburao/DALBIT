@@ -167,6 +167,7 @@ do
 	-- rises past the halo's underside or dips under OverFloor before it meets the club box's walls, and the farthest
 	-- corner's beams touch both
 	local lens = Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
+	check(ECLIPSE.Sets[NAMES.Set.Stacks].Lens == lens, "ECLIPSE stacks: the set's Lens is the built lens's height")
 	local w = ECLIPSE.Aims[NAMES.Aim.Stack]
 	local low = w.Low
 	check(low ~= nil, "ECLIPSE stacks: the aim window has a fixed Low")
