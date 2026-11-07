@@ -9177,6 +9177,8 @@ Kit.LaserEngine = table.freeze({
 	-- the shape fields' tuning (Show/Laser: LaserField, LaserFanMoves, LaserGroupShapes, LaserVenueShapes): angles in
 	-- degrees, lengths in studs, shares of the named whole
 	Shapes = table.freeze({
+		-- beams a fan lights (item 7): every new set's fan
+		FanBeams = Kit.ShowVenues.hanmadang.Rig.Sets[Kit.LaserRigNames.Set.Centre].Beams,
 		-- bars a shape takes for one turn (item 34): Calm in calm stretches, Main in main sections, Drop in drops; a
 		-- build steps from Calm to Drop over its steps
 		TurnBars = table.freeze({ Calm = 4, Main = 2, Drop = 1 }),
@@ -9184,11 +9186,12 @@ Kit.LaserEngine = table.freeze({
 		-- floor's centre, at the stage point's height
 		Meet = table.freeze({ Spots = 8, RadiusShare = 1 / 2 }),
 		HitBeats = 1 / 4, -- a hit's length, as a share of a beat
+		EnergyFloor = 1 / 2, -- a motion's share of its swing at no energy; full energy swings it all
 		Fan = table.freeze({
 			Spread = 40, -- a fan's full width
 			Narrow = 1 / 4, -- open and close: the closed fan's share of Spread
 			Sweep = 30, -- sweep: the fan's swing either way
-			Scissor = 15, -- scissor: each half's swing either way
+			Scissor = 15, -- scissor: how far the two halves part up and down as they swing through each other
 			Cone = 10, -- cone: the circle's angular radius at its widest
 			ConeClose = 0.9, -- cone: the share of its radius a cone closes by over its shape
 			Wave = 8, -- height wave: each beam's rise and fall either way
