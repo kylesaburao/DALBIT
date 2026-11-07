@@ -27,7 +27,12 @@
 --     first target; warned once when it has a target its beams don't reach in order. old is the record it replaces: the
 --     lens and beams old holds keep the built values old read, so a bind during the show never takes the show's for built
 --   LaserFan.write(fan, l, f, colours, dt)
---     the room's laser frame f on the laser through LaserSystem.drive. Beam k from ray k: its level FixturePose.rayLevel,
+--     the room's laser frame f on the laser through LaserSystem.drive. With f.shape (TowerShapes.Shape) every beam takes the
+--     shape in place of its ray: lit at FixturePose.level of the shape's level, the accent's colour (white on its white, as
+--     a white ray is), its Transparency, Brightness and width as a ray's, aimed at its share of the fan up the column
+--     TowerShapes picks from the plan's Pylons and the laser's row, at values.shapes, its length the aim's reach: no scan
+--     window, reach or clip, only the cast. It casts when the offset or scan moved, at the refresh, or on its first lit frame.
+--     A laser with no tower, or a fan with no values.shapes, stays dark, warned once. Otherwise beam k from ray k: its level FixturePose.rayLevel,
 --     on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness times f.brightness
 --     (showing a colour, not the palette's white: values.brightnessColour where set, whatever f.brightness, as that cap is
 --     what keeps the colour; the level's Transparency fades it), its width values.width times f.width, its colour VenueColours.ray of colours (a ColorSequence made
@@ -57,6 +62,7 @@ local FixturePose = require("./FixturePose")
 local LaserScan = require("./LaserScan")
 local LaserSystem = require("./LaserSystem")
 local StadiumRigNames = require("./StadiumRigNames")
+local TowerShapes = require("./TowerShapes")
 local VenueColours = require("./VenueColours")
 local RoomTypes = require("./Show/RoomTypes")
 local ShowTypes = require("./Show/ShowTypes")
@@ -66,12 +72,13 @@ local R = BuildNames.Rig
 local PREFIX = StadiumRigNames.TargetPrefix
 local NO_RAY = math.huge -- a ray x and y no ray has (they run -1..1 and 0..1), so the first aim always lands
 local NO_LEVEL = -1 -- a level no beam has, so a new look's Transparency lands whatever the beam's level
+local NO_OFFSET = 0 -- an offset no shape asks for (the shapes' steps count from 1)
 
 -- the values a laser reads: its beams' Transparency at full, the Brightness and width scales (brightnessColour, a
 -- coloured beam's Brightness; nil: brightness), the level's steps, the lens's Transparency with no beam lit (dim),
 -- their LightEmission (nil: the built one), a still beam's seconds between casts, the least length change written, the
 -- classes' scans (nil: every laser's built fan), a scanning beam's longest length (nil: as long as built), the share of
--- a scan window's pan the look takes (nil: all of it) and the levels' looks (nil: none)
+-- a scan window's pan the look takes (nil: all of it), the tower shapes' fan (nil: none) and the levels' looks (nil: none)
 export type Values = {
 	laserT: number,
 	brightness: number,
@@ -85,6 +92,7 @@ export type Values = {
 	scan: LaserScan.Classes?,
 	reach: number?,
 	sweep: number?,
+	shapes: TowerShapes.Values?,
 	looks: { [string]: Values }?,
 }
 -- a level's beams (Kit's Rave.Levels entry, Show.RoomClub)
@@ -99,8 +107,11 @@ export type Deps = {
 	plan: LaserScan.Plan?,
 	warn: Warn,
 }
+-- a frame as this reads it: RoomTypes.LaserFrame and its shape
+type ShapedFrame = RoomTypes.LaserFrame & { shape: TowerShapes.Shape? }
 -- what the aim keeps per beam: the built reach, rise and length, the last x and y with their lens-local direction and
--- longest length, and whether a cast is due whatever the ray does
+-- longest length (x and y NO_RAY while a shape's aim holds them, with its offset and scan), and whether a cast is due
+-- whatever the ray does
 type FanBeam = {
 	reach: number,
 	rise: number,
@@ -110,6 +121,8 @@ type FanBeam = {
 	dir: Vector3?,
 	max: number,
 	due: boolean,
+	offset: number,
+	scan: number,
 	-- the look it last showed (the fan's era)
 	era: number,
 }
@@ -124,6 +137,10 @@ export type Laser = {
 	scan: Scan?,
 	-- the origin in the world
 	from: Vector3,
+	-- its row's tower (nil: none), and the target column for columnOffset (NO_OFFSET: none asked yet)
+	tower: number?,
+	column: TowerShapes.Column?,
+	columnOffset: number,
 }
 export type Fan = {
 	warn: Warn,
@@ -138,12 +155,17 @@ export type Fan = {
 	-- LaserMinZ as a world height (nil: no plan, no clip), and the plan's landings
 	minY: number?,
 	landings: { BeamLimit.Landing },
+	-- the plan's towers and lowest aim, each row's tower by BindingKey, and the world height of plan z 0
+	pylons: { TowerShapes.Pylon },
+	wall: TowerShapes.Wall?,
+	towers: { [string]: number },
+	rootZ: number,
 	aim: LaserSystem.Aim,
 	drive: LaserSystem.Drive,
 	-- the one unit drive runs over, and what the aim reads during LaserFan.write
 	one: { LaserSystem.Unit },
 	laser: Laser?,
-	frame: RoomTypes.LaserFrame?,
+	frame: ShapedFrame?,
 	colours: VenueColours.Colours?,
 	dt: number,
 	-- each colour's key, its ColorSequence and its Color3, made once
@@ -198,6 +220,102 @@ local function aimAt(fan: Fan, l: Laser, e: FanBeam, x: number, y: number): Vect
 	return made
 end
 
+-- a lit beam's Shot at its level and colour, whichever aim it has
+local function styleShot(
+	fan: Fan,
+	values: Values,
+	seq: Seq,
+	out: LaserSystem.Shot,
+	f: ShapedFrame,
+	colours: VenueColours.Colours,
+	colour: ShowTypes.Vec3,
+	q: number
+)
+	out.level = q
+	out.t = seq(values.laserT, q)
+	local tinted = values.brightnessColour
+	out.brightness = if tinted ~= nil and colour ~= colours.palette.white
+		then tinted
+		else values.brightness * f.brightness
+	out.width = values.width * f.width
+	out.key = keyOf(fan, colour)
+end
+
+-- the laser's target column for this offset, found when the offset changes; nil, warned once, with no tower or column
+local function columnFor(fan: Fan, l: Laser, offset: number): TowerShapes.Column?
+	if l.columnOffset == offset then
+		return l.column
+	end
+	local tower, from = l.tower, l.from
+	local column = if tower ~= nil then TowerShapes.column(fan.pylons, tower, offset, from.X, -from.Z) else nil
+	l.column, l.columnOffset = column, offset
+	if column == nil then
+		fan.warn(l.name .. ":tower", "laser " .. l.name .. " has no tower in the plan; it stays dark in a tower shape")
+	end
+	return column
+end
+
+-- beam k's aim at the shape, kept until its offset or scan changes or a ray takes the beam; true when it moved
+local function aimAtShape(
+	fan: Fan,
+	shapes: TowerShapes.Values,
+	l: Laser,
+	e: FanBeam,
+	shape: TowerShapes.Shape,
+	column: TowerShapes.Column,
+	k: number
+): boolean
+	if e.dir ~= nil and e.x == NO_RAY and e.offset == shape.offset and e.scan == shape.scan then
+		return false
+	end
+	local from = l.from
+	local low = TowerShapes.low(shapes, fan.wall)
+	local z = TowerShapes.height(shapes, low, column.z, shape.scan, k, #l.beams)
+	local x, y, w, reach = TowerShapes.aim(from.X, from.Y, from.Z, column, fan.rootZ + z, shapes.past)
+	e.dir = l.unit.lens.CFrame:VectorToObjectSpace(Vector3.new(x, y, w))
+	e.max = reach
+	e.x, e.y, e.offset, e.scan = NO_RAY, NO_RAY, shape.offset, shape.scan
+	return true
+end
+
+-- the Shot for beam k of a laser whose frame has a shape
+local function shootShape(
+	fan: Fan,
+	values: Values,
+	seq: Seq,
+	out: LaserSystem.Shot,
+	u: LaserSystem.Unit,
+	f: ShapedFrame,
+	shape: TowerShapes.Shape,
+	colours: VenueColours.Colours,
+	l: Laser,
+	k: number
+)
+	local e = l.beams[k]
+	local colour = if shape.white then colours.palette.white else colours.accent
+	out.accented = colour ~= colours.palette.white
+	local shapes = values.shapes
+	local column = columnFor(fan, l, shape.offset)
+	if shapes == nil then
+		fan.warn("shapes", "a tower shape's frame came with no values.shapes; its lasers stay dark")
+	end
+	local q = FixturePose.level(shape.level, values.steps)
+	if shapes == nil or column == nil or q <= 0 then
+		e.due = true
+		return
+	end
+	local b = u.beams[k]
+	b.since += fan.dt
+	local refresh = values.refresh
+	local moved = aimAtShape(fan, shapes, l, e, shape, column, k)
+	local fire = e.due or moved or (refresh ~= nil and b.since >= refresh)
+	if fire then
+		b.since, e.due = 0, false
+	end
+	out.dir, out.max, out.fire = e.dir, e.max, fire
+	styleShot(fan, values, seq, out, f, colours, colour, q)
+end
+
 -- the Shot for beam k of the laser being written (LaserFan.write's)
 local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, u: LaserSystem.Unit, k: number)
 	local l, f, colours = fan.laser, fan.frame, fan.colours
@@ -208,6 +326,11 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 	if e.era ~= fan.era then
 		e.era, e.dir, e.due = fan.era, nil, true
 		u.beams[k].level = NO_LEVEL
+	end
+	local shape = f.shape
+	if shape ~= nil then
+		shootShape(fan, values, seq, out, u, f, shape, colours, l, k)
+		return
 	end
 	local ray = f.rays[k]
 	local colour = if ray ~= nil then VenueColours.ray(colours, ray.role) else colours.palette.white
@@ -227,14 +350,8 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 	if fire then
 		b.since, e.due = 0, false
 	end
-	out.level, out.max, out.fire = q, e.max, fire
-	out.t = seq(values.laserT, q)
-	local tinted = values.brightnessColour
-	out.brightness = if tinted ~= nil and colour ~= colours.palette.white
-		then tinted
-		else values.brightness * f.brightness
-	out.width = values.width * f.width
-	out.key = keyOf(fan, colour)
+	out.max, out.fire = e.max, fire
+	styleShot(fan, values, seq, out, f, colours, colour, q)
 end
 
 -- the lens's colour key by ECLIPSE's rule (LaserAims' lensKey): the accent while a lit beam shows it, or with none lit
@@ -262,6 +379,20 @@ local function aimsOf(plan: LaserScan.Plan?): { [string]: string }
 	return aims
 end
 
+-- each row's tower by BindingKey: the row's Pylon where one of the plan's towers has that Index
+local function towersOf(plan: LaserScan.Plan?): { [string]: number }
+	local towers: { [string]: number } = {}
+	if plan ~= nil then
+		local pylons = plan.Production.Pylons
+		for _, row in plan.Production.Fixtures do
+			if pylons[row.Pylon] ~= nil then
+				towers[row.BindingKey] = row.Pylon
+			end
+		end
+	end
+	return towers
+end
+
 function LaserFan.new(deps: Deps): Fan
 	local values, seq, paramsFor, limit, plan = deps.values, deps.seq, deps.paramsFor, deps.limit, deps.plan
 	local fan: Fan
@@ -280,6 +411,10 @@ function LaserFan.new(deps: Deps): Fan
 		aims = aimsOf(plan),
 		minY = if plan ~= nil then plan.Root.z + plan.Production.LaserMinZ else nil,
 		landings = if plan ~= nil then BeamLimit.landings(plan.Production.Landings, plan.Root.z) else {},
+		pylons = if plan ~= nil then plan.Production.Pylons else {},
+		wall = if plan ~= nil then plan.Production.LaserWall else nil,
+		towers = towersOf(plan),
+		rootZ = if plan ~= nil then plan.Root.z else 0,
 		aim = function(out: LaserSystem.Shot, _: number, u: LaserSystem.Unit, k: number, _: number)
 			shoot(fan, fan.values, seq, out, u, k)
 		end,
@@ -465,6 +600,8 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 			dir = nil,
 			max = d.Magnitude,
 			due = true,
+			offset = NO_OFFSET,
+			scan = NO_RAY,
 			era = fan.era,
 		}
 	end
@@ -481,11 +618,14 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 		half = half,
 		scan = scanOf(fan, model.Name, from),
 		from = from,
+		tower = fan.towers[model.Name],
+		column = nil,
+		columnOffset = NO_OFFSET,
 	}
 end
 
 function LaserFan.write(fan: Fan, l: Laser, f: RoomTypes.LaserFrame, colours: VenueColours.Colours, dt: number)
-	fan.laser, fan.frame, fan.colours, fan.dt = l, f, colours, dt
+	fan.laser, fan.frame, fan.colours, fan.dt = l, f :: ShapedFrame, colours, dt
 	fan.one[1] = l.unit
 	LaserSystem.drive(fan.one, fan.aim, fan.drive)
 end

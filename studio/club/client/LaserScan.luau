@@ -23,12 +23,19 @@ export type Classes = { out: Window, down: Window, inward: Window }
 export type Names = { Out: string, Wall: string, Speaker: string, Down: string }
 local BeamLimit = require("./BeamLimit")
 
--- the plan fields a laser's scan and head clips read (the venue's SeoulShowPlan)
+-- a truss tower in the plan (Production.Pylons): its ring Index and each column's top as a point
+export type Column = { x: number, y: number, z: number }
+export type Pylon = { Index: number, Columns: { Column } }
+-- the plan's lowest stadium laser aim (Production.LaserWall); only Z is read here
+export type Wall = { Z: number }
+-- the plan fields a laser's scan, head clips and tower shapes read (the venue's SeoulShowPlan)
 export type Plan = {
 	Root: { z: number },
 	Production: {
 		Names: { LaserAim: Names },
-		Fixtures: { { BindingKey: string, Aim: string? } },
+		Fixtures: { { BindingKey: string, Aim: string?, Pylon: number } },
+		Pylons: { Pylon },
+		LaserWall: Wall?,
 		Spots: { Floor: { Centre: { x: number, y: number } } },
 		LaserMinZ: number,
 		Landings: { BeamLimit.LandingRow },
