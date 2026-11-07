@@ -8,8 +8,11 @@ radius and top height (the concourse roof's fascia, STADIUM_PLACEHOLDER_M's wash
 aim at (LaserScan.lowest), Rings: every Rig.Rings band
 {Id, Centre {x, y}, InnerR, OuterR, ZMin, ZMax}, which stop a beam where a ring isn't streamed in (BeamLimit), and Pylons:
 per truss tower in ring order, its Index and each column's top as a point, the towers' lasers aim at (TowerShapes; a Fixtures
-row's Pylon is its tower's Index, its Aim its class). A Fixtures row's Aim, Fan,
-Rise, Reach and AimSpeaker are a laser's own and SP's NO_LASER on any other row, so every row has one shape. Every point
+row's Pylon is its tower's Index, its Aim its class), and Anchors (brief 51 item 58, RigTypes.StadiumAnchors): the
+laser shapes' world anchors by Kit.LaserRigNames.Anchor, every one the venue's Rig.Anchors lists (_anchors gives each
+one's rule). A Fixtures row's Aim, Fan,
+Rise, Reach and AimSpeaker are a laser's own and SP's NO_LASER on any other row, so every row has one shape but a new
+laser set's row (brief 51), which adds its Set and Cluster (RigTypes.StadiumRow). Every point
 and size here is an {x, y, z} dict (the manifest's PlanVec); the server-side tables keep tuples. A strip part finds its
 domain and sample by its ShowDomain and ShowSample attributes, not by a Parts index: SeoulPlan is server-only and a
 built part carries no row index.
@@ -39,6 +42,12 @@ PAN_SPEED_DEG = SP["_kit_number"]("MomentPanSpeed")
 TILT_SPEED_DEG = SP["_kit_number"]("MomentTiltSpeed")
 ACCEL_DEG = SP["_kit_number"]("MomentAccel")
 FIXTURES = SP["_part"]("seoul_production_rows")["fixtures"]  # the fixture models, as seoul_production loads them
+EM = SP["_part"]("seoul_production_emitters")   # the anchors' geometry
+KR = SP["_part"]("seoul_production_kitrig")     # the venue's Rig and the rig's names, Kit's
+RAMS = SP["_part"]("seoul_production_rams")     # the ripple's travel, Kit's (kit_travel)
+STADIUM = SP["_part"]("seoul_stadium")          # s2's view of s4's tower joints and their terraces
+TERRACE_DEPTH = SP["_part"]("seoul_towers_joint")["TERRACE_OUT"]  # s4's: how far a terrace stands out of its tower
+NEW_ROW_KEYS = ("Set", "Cluster")               # a new laser set's row's own fields (RigTypes.StadiumRow)
 
 
 
@@ -59,7 +68,7 @@ def _client_fixtures(prod):
                          Station=f["Station"], Pylon=f["Pylon"], Position=f["Position"], Yaw=_r(f["Yaw"] % 360),
                          Tilt=f["Tilt"], Azimuth=_r(_plan_azimuth(_tuple(f["Position"]), fc)), Mount=f["Mount"],
                          BindingKey=key, Zone=_zone_of(f), Aim=f["Aim"], Fan=f["Fan"], Rise=f["Rise"],
-                         Reach=f["Reach"], AimSpeaker=f["AimSpeaker"]))
+                         Reach=f["Reach"], AimSpeaker=f["AimSpeaker"], **{k: f[k] for k in NEW_ROW_KEYS if k in f}))
     return rows
 
 
@@ -141,6 +150,50 @@ def _client_spots(spots):
         Zone=dict(Min=_xyz(spots["Zone"]["Min"]), Max=_xyz(spots["Zone"]["Max"])))
 
 
+def _stands(ctx, floor):
+    """The terraces' band (seoul_production_emitters.stands): s4's foot-ring terraces round the three towers, from
+    their nearest edge to the floor's centre out TERRACE_DEPTH, from their floor to a standing head over it."""
+    joints = [STADIUM["tower_joint"](ctx, name) for name in STADIUM["TOWER_NAMES"]]
+    zs = {j[STADIUM["J_TERRACE"]][STADIUM["T_Z"]] for j in joints}
+    if len(zs) != 1:
+        raise ValueError("seoul_production_client: the towers' terraces stand at %d heights, expected one" % len(zs))
+    outlines = [j[STADIUM["J_RING"]][STADIUM["R_OUTLINE"]] for j in joints]
+    band = EM["stands"](floor["Centre"], outlines, zs.pop(), TERRACE_DEPTH, AVATAR_H)
+    return {k: _r(v) for k, v in band.items()}
+
+
+def _anchors(ctx, prod):
+    """Production.Anchors, by Kit.LaserRigNames.Anchor (seoul_production_emitters' rules):
+    Stage       over the floor's centre, midway from the clearance plane to the rings' lowest underside at the trough;
+    FloorCentre Spots.Floor.Centre;
+    Halo        the floor's rim (Floor.OuterR) about its centre, at the first inner wall's top (LaserWall.Z): where the
+                floor meets the bowl's wall, the lowest a beam aims at;
+    Ceiling     the clearance plane, Kit's Clearance.OverFloor over the floor;
+    RingGaps    the ring rig's clear windows round Rig.Rings, cut at Rig.CrossMembers and Rig.Hangers;
+    Stands      the terraces' band (_stands)."""
+    rig, names = KR["rig"](), KR["names"]()["Anchor"]
+    floor = prod["Spots"]["Floor"]
+    c = floor["Centre"]
+    rings = prod["Rig"]["Rings"]
+    travel = RAMS["kit_travel"]()
+    ceiling = floor["Z"] + rig["Clearance"]["OverFloor"]
+    gaps = EM["ring_gaps"](rings, prod["Rig"]["CrossMembers"] + prod["Rig"]["Hangers"], travel)
+    out = {
+        names["Stage"]: _xyz(_v((c[0], c[1], EM["stage_z"](ceiling, rings, travel)))),
+        names["FloorCentre"]: _xyz(c),
+        names["Halo"]: dict(Centre=dict(x=c[0], y=c[1]), Radius=floor["OuterR"],
+                            Z=_r(SP["_stadium_value"](ctx, "washZ1"))),
+        names["Ceiling"]: dict(Z=_r(ceiling)),
+        names["RingGaps"]: [dict(InnerR=_r(g["InnerR"]), OuterR=_r(g["OuterR"]), From=_r(g["From"]), To=_r(g["To"]),
+                                 Z=dict(Built=_r(g["Z"]["Built"]), Lowest=_r(g["Z"]["Lowest"]))) for g in gaps],
+        names["Stands"]: _stands(ctx, floor),
+    }
+    missing = [a for a in rig["Anchors"] if a not in out]
+    if len(missing) > 0:
+        raise ValueError("seoul_production_client: Kit's Rig lists anchors with no rule here: %s" % ", ".join(missing))
+    return out
+
+
 def client(ctx, tables):
     """SeoulShowPlan.Production. Every head's Yaw is its mount yaw in Kit.yaw's convention: mount-local -Z faces
     the stadium centre, so Yaw = Azimuth + 90 (Azimuth the plan angle about the centre, [0, 360)); its rest aim is
@@ -158,4 +211,4 @@ def client(ctx, tables):
         SoundPoints=[dict(p, Position=_xyz(p["Position"])) for p in prod["SoundPoints"]],
         Spots=_client_spots(prod["Spots"]), ArchDomains=prod["ArchDomains"], LaserBeams=FIXTURES.LASER["BEAMS"],
         LaserWall=dict(R=_r(SP["_stadium_value"](ctx, "washR")), Z=_r(SP["_stadium_value"](ctx, "washZ1"))),
-        Rings=_client_rings(prod), Pylons=_client_pylons(prod))
+        Rings=_client_rings(prod), Pylons=_client_pylons(prod), Anchors=_anchors(ctx, prod))

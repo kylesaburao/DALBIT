@@ -764,11 +764,13 @@ def _reveals(ctx):
 
 def _fixtures(ctx, rig, led_rows, compounds):
     """Every fixture row in table order (led_rows the LED strip runs' rows), each with its BindingKey: the reveals' s2
-    model names, the house heads' own keys (seoul_production_rings.NEW_HEAD_KEY) and the added lasers', which sort after
-    the rest of their family; the rest BINDING_KEY by family and their count in that family so far (the fixture model's
-    name and the client's key), a dropped ring head still taking its number."""
+    model names, the house heads' own keys (seoul_production_rings.NEW_HEAD_KEY) and the added lasers' (brief 46's, and
+    brief 51's sets while Kit has them live), which sort after the rest of their family; the rest BINDING_KEY by family
+    and their count in that family so far (the fixture model's name and the client's key), a dropped ring head still
+    taking its number."""
     rows = _pylon_fixtures(ctx) + _ring_fixtures(ctx, rig) + _drum_washes(ctx) + _reveals(ctx) + led_rows
-    rows += _part("seoul_production_laserrows")["rows"](ctx, rig, compounds, rows)
+    laser_rows = _part("seoul_production_laserrows")
+    rows += laser_rows["rows"](ctx, rig, compounds, rows) + laser_rows["rig_rows"](ctx)
     rows.sort(key=lambda f: (FAMILY_ORDER.index(f["Family"]), "BindingKey" in f, f["Id"]))
     counts = {}
     for f in rows:
