@@ -50,7 +50,7 @@ export type Tuning = {
 	IntroLevel: number,
 	BetweenLevel: number,
 	ReduceFadeBeats: number,
-	Select: { Turns: number, Progress: number, Beats: number, StepFrames: number },
+	Select: { Turns: number, Progress: number, Beats: number, StepFrames: number, PassShare: number },
 	Check: { StillDegrees: number, StepBeats: number, ClearanceBars: number },
 }
 -- a venue prepared once (LaserSelect.prepare): its layout, opened spans, ray obstacles, beam cap and every shape's pick

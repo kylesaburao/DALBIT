@@ -22,6 +22,8 @@
 --             -- nearest the stage point in plan (and any as near as the last), standing in until the sets are built;
 --             -- in azimuth order
 --   groupTop  -- each group's highest lens
+--   meetZ     -- the meeting points' height: the stage point's, raised in a venue with a ring rig to its highest live
+--             -- lens under the rig's lowest underside (item 79: meeting points reached level or from below)
 --   member    -- whether emitter i takes part in the shape being drawn (select below); a scratch the shapes reuse
 -- A Frame is one moment of a shape: bar (bars into the shape, fractional), length (the shape's bars), beat (the beat in
 -- its bar, fractional), barBeats, turnBars (bars per turn, item 34: turnBars below), chaseStep (a chase's step as a
@@ -47,9 +49,10 @@
 --                                                            fan's other end under Across (a reflection turns a fan)
 --   LaserField.fanBeams(layout, i) -> (first, count)        the beams of emitter i a fan lights: Tuning.FanBeams of
 --                                                            them (item 7) at the middle of its own
---   LaserField.meetPoint(anchors, tuning, hop) -> (x, y, z)  the meeting point of a phrase hop (item 35): 0 over the
---                                                            stage, 1 over the floor's centre, then Meet.Spots places
---                                                            round the bowl, all at the stage point's height
+--   LaserField.meetPoint(anchors, tuning, hop, height) -> (x, y, z)  the meeting point of a phrase hop (item 35): 0
+--                                                            over the stage, 1 over the floor's centre, then Meet.Spots
+--                                                            places round the bowl, all at height (nil: the stage
+--                                                            point's; the engine passes the layout's meetZ)
 --   LaserField.turnBars(tuning, phase, step, steps) -> number   bars per turn (item 34): Calm, Main in main sections,
 --                                                            Drop in drops; a build's turning speed steps evenly from
 --                                                            Calm's to Drop's over its steps
@@ -138,6 +141,7 @@ export type Layout = {
 	slot: { [number]: number },
 	groupCentre: { Point },
 	groupTop: { number },
+	meetZ: number,
 	anchors: Anchors,
 	bounds: LaserHeadroom.Bounds,
 	across: boolean,
@@ -262,6 +266,23 @@ local function partnersOf(layout: Layout)
 	end
 end
 
+-- the meeting points' height (item 79: reached level or from below): the stage point's, raised in a venue with a ring
+-- rig to its highest live lens under the rig's lowest underside, so every such lens reaches it level or from below and
+-- its ray carries on up
+local function meetHeight(layout: Layout): number
+	local z, under = layout.anchors.stage.z, layout.bounds.rigLow
+	if under == nil then
+		return z
+	end
+	for _, i in layout.order do
+		local lens = layout.emitters[i].position.z
+		if lens < under and not layout.emitters[i].stage then
+			z = math.max(z, lens)
+		end
+	end
+	return z
+end
+
 function LaserField.layout(
 	emitters: { Emitter },
 	anchors: Anchors,
@@ -294,6 +315,7 @@ function LaserField.layout(
 		slot = {},
 		groupCentre = {},
 		groupTop = {},
+		meetZ = anchors.stage.z,
 		anchors = anchors,
 		bounds = LaserHeadroom.bounds(anchors, rig.Clearance),
 		across = across,
@@ -323,6 +345,7 @@ function LaserField.layout(
 	partnersOf(layout)
 	groupsOf(layout, cx, cy)
 	coreOf(layout)
+	layout.meetZ = meetHeight(layout)
 	return layout
 end
 
@@ -446,17 +469,18 @@ function LaserField.fanBeams(layout: Layout, i: number): (number, number)
 	return (n - count) // 2 + 1, count
 end
 
-function LaserField.meetPoint(anchors: Anchors, tuning: Tuning, hop: number): (number, number, number)
+function LaserField.meetPoint(anchors: Anchors, tuning: Tuning, hop: number, height: number?): (number, number, number)
 	local stage, centre = anchors.stage, anchors.floorCentre
+	local z = if height ~= nil then height else stage.z
 	local place = hop % (tuning.Meet.Spots + 2)
 	if place == 0 then
-		return stage.x, stage.y, stage.z
+		return stage.x, stage.y, z
 	elseif place == 1 then
-		return centre.x, centre.y, stage.z
+		return centre.x, centre.y, z
 	end
 	local a = TURN * (place - 2) / tuning.Meet.Spots
 	local halo, share = anchors.halo, tuning.Meet.RadiusShare
-	return halo.centre.x + share * halo.rx * math.cos(a), halo.centre.y + share * halo.ry * math.sin(a), stage.z
+	return halo.centre.x + share * halo.rx * math.cos(a), halo.centre.y + share * halo.ry * math.sin(a), z
 end
 
 function LaserField.turnBars(tuning: Tuning, phase: LaserNames.Phase, step: number?, steps: number?): number

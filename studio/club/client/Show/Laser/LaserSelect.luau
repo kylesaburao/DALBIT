@@ -3,8 +3,9 @@
 -- before any track compiles. For every shape at its level (LaserNames.LevelOf's, and the venue sweep of item 39), each live
 -- emitter is tried on Tuning.Select's frames: every meeting point hop (item 35), per hop Turns turn phases, Progress
 -- places through a shape's length, Beats places in a beat (on a hit and off it) and no energy and full. An emitter takes
--- the shape when every beam it lights on every frame passes LaserDraw.aim (inside its span; its ray to its first hit an
--- intended surface, clear of the crowd and the band). Mirror partners take a shape together or not at all (item 6's
+-- the shape when at least Select.PassShare of the beams it lights over those frames pass LaserDraw.aim (inside its
+-- span; its ray to its first hit an intended surface, clear of the crowd and the band); the frame leaves the rest dark,
+-- warned, since LaserFrame checks every lit beam. Mirror partners take a shape together or not at all (item 6's
 -- default: a pair is never half drawn); a failed emitter and its partner stop being drawn for the rest of the shape's
 -- frames. A shape whose geometry depends on who draws it (the roof shapes number their
 -- spokes round the drawing lasers) is tried again on the emitters that passed, until the set holds (at most
@@ -89,7 +90,7 @@ local function frames(input: Input, layout: Layout): { Frame }
 	local length = input.shapeBars
 	local out: { Frame } = {}
 	for hop = 0, t.Meet.Spots + 1 do
-		local x, y, z = LaserField.meetPoint(layout.anchors, t, hop)
+		local x, y, z = LaserField.meetPoint(layout.anchors, t, hop, layout.meetZ)
 		for p = 0, s.Progress - 1 do
 			local progress = if s.Progress > 1 then p / (s.Progress - 1) else 0
 			for k = 0, s.Turns - 1 do
@@ -139,8 +140,12 @@ local function tryOn(
 ): ({ boolean }, { number })
 	local layout = rig.layout
 	local ok: { boolean }, lit: { number } = {}, {}
+	-- each member's beams tried and refused so far, and its beam count (the most it can light on a frame)
+	local tried: { number }, refused: { number }, allowed: { number } = {}, {}, {}
+	local share = 1 - rig.tuning.Select.PassShare
 	for _, i in members do
-		ok[i], lit[i] = true, 0
+		ok[i], lit[i], tried[i], refused[i] = true, 0, 0, 0
+		allowed[i] = #layout.beams[i]
 	end
 	local fixed = c.level == LEVEL.Venue and LaserVenueShapes.Roof[c.shape] == true
 	local active = members
@@ -157,10 +162,13 @@ local function tryOn(
 				for _, beam in layout.beams[i] do
 					if beam.lit then
 						count += 1
-						ok[i] = ok[i] and (LaserDraw.aim(rig, i, beam))
+						tried[i] += 1
+						refused[i] += if LaserDraw.aim(rig, i, beam) then 0 else 1
 					end
 				end
 				lit[i] = math.max(lit[i], count)
+				-- refused past what its share allows even if every beam it may still light passes: it can't pass
+				ok[i] = refused[i] <= share * (tried[i] + (#all - n) * allowed[i])
 				failed = failed or not ok[i]
 			end
 		end
@@ -170,6 +178,9 @@ local function tryOn(
 				break
 			end
 		end
+	end
+	for _, i in members do
+		ok[i] = ok[i] and refused[i] <= share * tried[i]
 	end
 	return ok, lit
 end

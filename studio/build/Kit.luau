@@ -9280,7 +9280,9 @@ Kit.LaserEngine = table.freeze({
 		-- the frames an emitter is tried on before it takes a shape (item 79): the meeting point's every hop, and per
 		-- hop this many turn phases, shape progresses and beats in a bar, at no energy and full. StepFrames: the sampled
 		-- frames one step of a preparation spread over frames tries (LaserSelect.job), a few milliseconds of a frame
-		Select = table.freeze({ Turns = 8, Progress = 3, Beats = 2, StepFrames = 48 }),
+		-- PassShare: the share of an emitter's sampled beams that must pass for it to take a shape; the frame leaves the
+		-- rest dark (a beam that grazes a tower or misses its end), so a shape isn't lost to a few frames
+		Select = table.freeze({ Turns = 8, Progress = 3, Beats = 2, StepFrames = 48, PassShare = 0.9 }),
 		-- the offline checks (item 66): a beam is still while its direction stays within StillDegrees; sampled every
 		-- StepBeats, with the full clearance check every ClearanceBars bars
 		Check = table.freeze({ StillDegrees = 1, StepBeats = 1 / 4, ClearanceBars = 4 }),
