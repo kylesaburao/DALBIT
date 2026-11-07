@@ -98,15 +98,24 @@ def test_levels():
 
 
 def test_cuts():
-    """A head joint closer than MIN_PIECE to a strip's ends or the last joint is dropped: no sliver shingle."""
+    """A head joint closer than MIN_PIECE to the last joint is dropped (no sliver shingle), and one leaving an end
+    piece shorter than the end's least piece; an end piece under END_PIECE_MIN is kept where its neighbour would grow
+    by half the strip's width or more."""
     near = skin.MIN_PIECE / 2
+    least = (skin.END_PIECE_MIN, skin.END_PIECE_MIN)
     joints = [(near, 1), (5.0, 2), (5.0 + near, 3), (10.0 - near, 4)]
-    cuts = [t for t, _ in skin._cuts(0.0, 10.0, joints, 100.0)]
+    cuts = [t for t, _ in skin._cuts(0.0, 10.0, joints, 100.0, least)]
     check(cuts == [0.0, 5.0, 10.0], "cuts keep MIN_PIECE apart and off the ends (%s)" % cuts)
-    wide = 2 * skin.MIN_PIECE
-    cuts = [t for t, _ in skin._cuts(0.0, 10.0, [(wide / 2 + near, 1), (5.0, 2)], 100.0, (wide, skin.MIN_PIECE))]
-    check(cuts == [0.0, 5.0, 10.0], "a cut leaving an end piece shorter than its share of the width is dropped (%s)"
-          % cuts)
+    half = skin.END_PIECE_MIN / 4
+    strip = skin._Strip((((0.0, -half), (1.0, 0.0)), ((0.0, half), (1.0, 0.0))), 0.0, 0.0, ("s", 0, 0, 0),
+                        skin.K_SHINGLE, True, None)
+    ends = skin._end_pieces(strip, 0.0, 10.0)
+    short = (ends[0] + skin.END_PIECE_MIN) / 2
+    cuts = [t for t, _ in skin._cuts(0.0, 10.0, [(short, 1), (5.0, 2)], 100.0, ends)]
+    check(cuts == [0.0, short, 5.0, 10.0], "on a strip %.2f wide an end piece %.2f long (under END_PIECE_MIN) is kept "
+          "(%s)" % (2 * half, short, cuts))
+    cuts = [t for t, _ in skin._cuts(0.0, 10.0, [(short, 1), (5.0, 2)], 100.0, least)]
+    check(cuts == [0.0, 5.0, 10.0], "on a wide strip an end piece under END_PIECE_MIN has its cut dropped (%s)" % cuts)
 
 
 def _half_along(spec, t, u):
