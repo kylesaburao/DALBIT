@@ -827,7 +827,7 @@ test(
 )
 
 -- ---------------------------------------------------------------- the venue runner (brief 41 item 21)
--- RaveRig runs one session per show rig (RaveRigSession), each writing only its venue's bus (RaveBuses.of its id)
+-- RaveRig runs one session per show rig (RigSession), each writing only its venue's bus (RaveBuses.of its id)
 test("venues: two rigs of two venues run two sessions on two buses; unknown and dormant venues run none", function()
 	local VENUE_B, VENUE_D, VENUE_NONE = "venue_b", "venue_d", "venue_none"
 	local base = withHeads(false)

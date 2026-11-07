@@ -2,7 +2,7 @@
 -- Offline tests for the room families on the bus (studio/club/client/RoomBus.luau), the rig session's one call a frame
 -- for the strobes, wash, LED walls, glass, leak and VIP inlay, end to end on the house Plan and Kit: a real venue session
 -- over EclipseRoom's room values and fixtures, stepped through VenueStep over a logged track, its frames written to a
--- bus as RaveRigSession writes them. On every frame bus.strobe, wash, led and vip equal what the room output says
+-- bus as RigSession writes them. On every frame bus.strobe, wash, led and vip equal what the room output says
 -- (each by its writer's rule: strobe, led and vip on a row with architecture, wash on a row with a wash) and all four
 -- are nil without a row (BASELINE included, nothing carried over from a lit frame); on a lit frame the Normal level and
 -- the staff's Off lease leave all four nil (calm) while the Strobe lease doesn't; each switch off leaves its own field

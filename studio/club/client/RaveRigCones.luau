@@ -13,7 +13,7 @@
 --   RaveRigCones.write(h, ctx, c, params, C, music, track)
 --                               -- this frame's cones on the bus, from ctx.state (below); the bus active
 --   RaveRigCones.off(h)         -- the bus cleared, so nothing carries over a hand-off
---   h.comfort                   -- the show core's comfort policy; RaveRig writes reduceMotion each frame (the player's)
+--   h.comfort                   -- the show core's comfort policy; RigSession writes reduceMotion and flashMaxRate each frame
 -- Each head's and par's level and colour (white, or the room's accent where the wash takes it) at its place (its
 -- pair's with Kit's Mirror, else its own), and each head's aim into the pit's box: across it by u, along it by v toward
 -- its own end (its side; the middle line for a cone on it), on the floor or up at Air of the way to its own height.
@@ -37,8 +37,8 @@
 -- its strobes and wash cut keeping the Kit map's. Both nil on every other frame (the flag off, a track with no list, a
 -- special moment and its ease, the core's fallback), so ClubRig's own drops and RaveRig's beat flashes flash the heads.
 -- State: the heads' beat flash's last key, drop and end (h.headFlash), written here only.
--- State: the handle's show, comfort, warner and the heads' own cue State, written here only (comfort.reduceMotion by
--- RaveRig); the bus is the one the rig session passes (its venue's).
+-- State: the handle's show, comfort, warner and the heads' own cue State, written here only (the comfort's fields by
+-- RigSession); the bus is the one the rig session passes (its venue's).
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveRigCones. Mirror of studio/club/client/RaveRigCones.luau in the
 -- project folder.
 local ClubRave = require("./ClubRave")
@@ -154,7 +154,7 @@ end
 -- with Kit.ClubLife.Show.Heads, outside a special moment and its ease: the core's aim, levels and speed for every head
 -- on the bus (RaveShow.fill, BASELINE lit by the levels just put there); false when RaveRig keeps its own cone maths
 -- this frame (the flag off, a moment running, or the core's reason, warned once per reason and track)
-local function headsShown(h: Cones, c: Cache, hs: ClubRave.State, music: AudioPlayer?, track: string?): boolean
+local function headsShown(h: Cones, hs: ClubRave.State, music: AudioPlayer?, track: string?): boolean
 	local show = h.show
 	if show == nil or hs.momentBlend ~= nil then
 		return false
@@ -167,7 +167,6 @@ local function headsShown(h: Cones, c: Cache, hs: ClubRave.State, music: AudioPl
 	if stepper == nil then
 		return false
 	end
-	h.comfort.flashMaxRate = RigCache.flashRate(c, h.comfort.reduceMotion)
 	local reason = show.fill(h.bus, VenueStep.frame(stepper), music.TimePosition, h.comfort)
 	if reason ~= nil then
 		h.warnShow(reason, track)
@@ -285,7 +284,7 @@ function RaveRigCones.write(
 	end
 	-- the heads' aims: the show core's (its speed, accel and blend over the above) and their own drop flash, else this
 	-- module's own aims
-	if headsShown(h, c, hs, music, track) then
+	if headsShown(h, hs, music, track) then
 		if own then
 			headDown(bus, c, hs, beat)
 		end

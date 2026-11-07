@@ -1,5 +1,5 @@
 --!strict
--- A venue rig's colours for a rig with no ClubRig script (StadiumRig, VenueRigSession, brief 46 items 7 and 49): one
+-- A venue rig's colours for a rig with no ClubRig script (StadiumRig, RigStadium, brief 46 items 7 and 49): one
 -- frame's wash, each head's colour, each laser ray's and the LED strips' tint. The wash and the ray carry over ClubRigLook.wash and
 -- busWash, ClubRigHook.roleColor and LaserAims.writeRoom's ray rule; the heads and strips are mostly colour with white on
 -- hits (the user: "Mostly colour, like the lasers"), which only this rig has. Pure Luau, no Roblox API: the colours (Vec3,

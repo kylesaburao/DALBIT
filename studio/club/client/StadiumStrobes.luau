@@ -1,6 +1,6 @@
 --!strict
 -- The stadium's strobes (brief 46 item 51): the SurfaceLight on each LED bar's lens, on the bus's strobe field, for
--- VenueRigSession. Thin Roblox glue, with no state beyond each handle's. A bar's lens is the part named BuildNames.Rig.Lens
+-- RigStadium. Thin Roblox glue, with no state beyond each handle's. A bar's lens is the part named BuildNames.Rig.Lens
 -- whose parent's name is in deps.bars' samples, found through the session's RigWatch as bars stream in and out; its light
 -- is built off, at Kit.Light.ClubStrobe's Brightness and Color, and this writes only its Enabled. The lens itself is
 -- StadiumStrips'.
