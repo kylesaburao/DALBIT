@@ -26,6 +26,8 @@
 --       bars(level, shape, atBeat)   the force's length in whole bars: the section's shape length at that level for the
 --                          section holding atBeat (shape nil), or the sweep's length (shape Sweep); nil or not a
 --                          positive integer reads as Invalid
+--   LaserForce.running(force, nowBeat) -> Level?
+--     the level a force plays at nowBeat: its level from its atBeat until its untilBeat, nil before, after or with none
 --   LaserForce.Why        the reasons, by name
 -- The result is a new table per call. Pure: no Roblox API, no Kit. Test: studio/club/tests/show/laser_force.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserForce. Mirror of
@@ -156,6 +158,13 @@ function LaserForce.read(input: Input): (Force?, Why?)
 		return nil, WHY.Expired
 	end
 	return { level = level, shape = shape, atBeat = atBeat, untilBeat = untilBeat }, nil
+end
+
+function LaserForce.running(force: Force?, nowBeat: number): Level?
+	if force == nil or nowBeat < force.atBeat or nowBeat >= force.untilBeat then
+		return nil
+	end
+	return force.level
 end
 
 return table.freeze(LaserForce)
