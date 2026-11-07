@@ -47,7 +47,7 @@ def digest(data: bytes) -> str:
 def dependency_paths() -> list[Path]:
     """Conservative closure: every show family, adapter imports, Kit, plans and offline host."""
     paths = set((REPO / "studio/club/client/Show").glob("*.luau"))
-    roots = ["EclipseManifest", "EclipseRoom", "SeoulManifest", "SeoulRoom", "VenueBeams", "VenueLists", "VenueTrack", "PreparedTrackTypes"]
+    roots = ["EclipseManifest", "EclipseRoom", "SeoulManifest", "SeoulRoom", "VenueHeadLimits", "VenueLists", "VenueTrack", "PreparedTrackTypes"]
     paths.update(REPO / "studio/club/client" / (name + ".luau") for name in roots)
     paths.update(REPO / path for path, _ in kit_source.kit_files(str(REPO)))
     paths.update([REPO / "studio/build/Plan.luau", REPO / "studio/club/tests/KitShim.luau",
