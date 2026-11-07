@@ -11,7 +11,7 @@
 --     found(child) once, for parent's child of that name: at once when it is there, else when it arrives. scope ends the
 --     wait. A model beside the rig streams in on its own, so its reader starts here
 -- State: each Watch's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.RigWatch. Mirror of
--- studio/club/client/RigWatch.luau. Test: studio/club/tests/stadium_render.luau.
+-- studio/club/client/RigWatch.luau. Test: studio/club/tests/stadium_render_leds.luau.
 local Scope = require("../DalbitShared/Scope")
 
 type Reader = (inst: Instance) -> ()

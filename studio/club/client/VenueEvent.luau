@@ -7,7 +7,7 @@
 --     whether the venue's event is on. false until the Configuration arrives: the sky hasn't published an event yet, so
 --     nothing is lost. Found once with FindFirstChild, kept while it stays in the place
 -- State: each record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.VenueEvent. Mirror of
--- studio/club/client/VenueEvent.luau. Test: stadium_render stands in for it (a Configuration read); the rule is
+-- studio/club/client/VenueEvent.luau. Test: stadium_render_session stands in for it (a Configuration read); the rule is
 -- VenueCrowdRules'.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
