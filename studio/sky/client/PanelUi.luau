@@ -173,7 +173,7 @@ export type Ui = {
 	subscope: () -> Scope,
 	nextOrder: () -> number,
 	corner: (inst: Instance, radius: UDim) -> (),
-	pad: (inst: Instance, x: number, y: number) -> (),
+	pad: (inst: Instance, x: number, y: number) -> UIPadding,
 	scale: (viewH: number?) -> number,
 	label: (parent: Instance, text: string, size: UDim2, role: string, keep: string?) -> TextLabel,
 	width: (text: string, size: string?, keep: string?) -> number,
@@ -199,6 +199,7 @@ PanelUi.WORDS = table.freeze({
 	Start = "Start",
 	Stop = "Stop",
 	Live = "Live",
+	Ready = "Ready",
 	Lights = "Lights",
 	Lasers = "Lasers",
 	Build = "Build",
@@ -271,8 +272,8 @@ function PanelUi.new(
 		corner = function(inst: Instance, radius: UDim)
 			HudLayout.corner(inst, radius)
 		end,
-		pad = function(inst: Instance, x: number, y: number)
-			HudLayout.pad(inst, x, y)
+		pad = function(inst: Instance, x: number, y: number): UIPadding
+			return HudLayout.pad(inst, x, y)
 		end,
 		scale = function(viewH: number?): number
 			return HudLayout.scale(viewH, values)
