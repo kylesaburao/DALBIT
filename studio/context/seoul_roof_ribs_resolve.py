@@ -6,8 +6,8 @@ The suite: python3 studio/context/tests/seoul_roof_ribs_test.py
 What it does: up to MAX_RESOLVE rounds over the parts' volumes and faces (seoul_stadium_checks.PairSweep, the solids and
 coplanar tests retesting only the pairs with a part changed since the last round, the members' stand-in boxes included,
 never two stand-ins against each other). Of each meeting pair it fits or leaves
-out one part (loser): a fill that clears a node when shortened, else a node (its plate, bolt caps and tenon ends
-together), else a fill (shortened clear when it can be, its tip drawn back toward its rib's end), else the shorter rib
+out one part (loser): a fill meeting a node (shortened clear, else left out: the plate holds a turn's corner point
+under its rib), else a node (its plate, bolt caps and tenon ends together), else a fill (shortened clear when it can be, its tip drawn back toward its rib's end), else the shorter rib
 piece. A rib piece is shortened from its end toward
 the part it meets, the longest that clears it, so that end lands on that part, when the end is no station (two pieces
 of one rib meeting) and the piece keeps at least COPLANAR_SET; else it keeps what clears the part from each end, two
@@ -213,12 +213,12 @@ def _run_neighbour_on(live: list[Optional[Part]], pick: int, cut_low: bool, reac
 
 
 def _loser(live: list[Optional[Part]], a: int, b: int) -> Optional[int]:
-    """The part to fit or leave out of a meeting pair: a fill that clears when shortened (its thin tip gives way before
-    a node's whole detail), else a node, else a fill, else the shorter rib piece (never a member's stand-in)."""
+    """The part to fit or leave out of a meeting pair: a fill meeting a node (shortened clear, else left out: a node's
+    plate holds a turn's corner point under the rib), else a node, else a fill, else the shorter rib piece (never a
+    member's stand-in)."""
     for x, y in ((a, b), (b, a)):
         p, q = live[x], live[y]
-        if p is not None and q is not None and p.component == C_FILL and q.component == C_PLATE \
-                and fit_fill(p, q) is not None:
+        if p is not None and q is not None and p.component == C_FILL and q.component == C_PLATE:
             return x
     for comp in (C_PLATE, C_FILL):
         for x in (b, a):

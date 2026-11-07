@@ -413,7 +413,8 @@ def walks(s, o):
                     return p[0] + u[0] * t + n[0] * off, p[1] + u[1] * t + n[1] * off
                 end = max(a, min(b, ln - lap) if over else b)   # flush to here, then over the next face's walk
                 if end > a:
-                    path(o, f"{walk_prefix(fi)}walk{i + 1}{k + 1}", at(a), at(end), W, "primary")
+                    path(o, f"{walk_prefix(fi)}walk{i + 1}{k + 1}", at(a), at(end), W, "primary",
+                         bed_lip=(-n[0], -n[1]))   # the bed runs on under the joint to the face
                 if end < b:
                     path(o, f"{walk_prefix(fi)}corner{i + 1}{k + 1}", at(end), at(b), W, "primary", top=L(L_WALK),
                          family="Walks")
@@ -478,6 +479,9 @@ def face_kerbs(s, o):
                     r = clip_all(local_rect(p, u, t0, t1, d0, d1), others, JOINT)
                     if r is not None:
                         o.box(r, -D["tile_t"], L(level), F_DARK, "Kerbs", meta, surface=SURF_OVER, base=True)
+                    lip = clip_all(local_rect(p, u, t0, t1, 0.0, d0), others, JOINT)   # the bed under the joint to the face
+                    if lip is not None:
+                        o.box(lip, ROAD_Z, -D["tile_t"], F_BED, "Kerbs", meta, base=True)
 
 
 def kerb_pieces(centre, radius, p, u, span, across, near):

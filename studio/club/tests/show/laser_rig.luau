@@ -75,7 +75,7 @@ local TODAY = { [NAMES.Set.Towers] = true, [NAMES.Set.Stacks] = true }
 
 -- each venue's Rig: every name resolves, every rule's values in range
 local function rigChecks(label: string, rig: KitRig)
-	local named, live, sized, windows, lenses, stage = true, true, true, true, true, true
+	local named, live, windows, lenses, stage = true, true, true, true, true
 	for name, set in rig.Sets do
 		named = named
 			and SETS[name] == true
@@ -83,10 +83,6 @@ local function rigChecks(label: string, rig: KitRig)
 			and (set.Aim == nil or (AIMS[set.Aim] == true and rig.Aims[set.Aim] ~= nil))
 			and (set.On == nil or ONS[set.On] == true)
 		live = live and set.Live == (TODAY[name] == true)
-		if set.Cluster == NAMES.Cluster.Run then
-			local size, count = set.ClusterSize, set.Count
-			sized = sized and size ~= nil and count ~= nil and size > 0 and count % size == 0
-		end
 		if set.LensMin ~= nil then
 			lenses = lenses and set.LensMin >= rig.Clearance.OverFloor
 		end
@@ -105,7 +101,6 @@ local function rigChecks(label: string, rig: KitRig)
 	end
 	check(named, label .. ": every set, cluster rule, aim and mount names a Kit.LaserRigNames entry")
 	check(live, label .. ": today's set is live and every new set is off until its rebuild")
-	check(sized, label .. ": every run's ClusterSize divides its set's Count")
 	check(windows, label .. ": every aim window names an aim class, with a pan and any Low at or under High")
 	check(lenses, label .. ": every set's LensMin is at or over the venue's clearance")
 	check(stage, label .. ": a stage set aims only upward and has no lens floor")
@@ -216,6 +211,11 @@ for _, e in emitters do
 	table.insert(list, e)
 end
 local centre = Fixture.Stadium.Anchors.FloorCentre
+-- each fixture row's ring sector, by its emitter's id
+local sectorOf: { [string]: number } = {}
+for _, row in Fixture.Stadium.Fixtures do
+	sectorOf[row.BindingKey] = row.Sector
+end
 
 local function azimuth(e: Emitter): number
 	return math.atan2(e.position.y - centre.y, e.position.x - centre.x) % TURN
@@ -237,7 +237,10 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 	check(list ~= nil and #list == set.Count, `stadium {name}: the fixture's rows are the set's Count`)
 	if list ~= nil then
 		local aims, partners, clusters, lenses, even = true, true, true, true, true
-		local sizes: { [string]: number } = {}
+		-- each cluster's sector and each sector's cluster, for the Zone rule's one group per side
+		local clusterSector: { [string]: number } = {}
+		local sectorCluster: { [number]: string } = {}
+		local keys: { [string]: number } = {}
 		local step = TURN / #list
 		for k, e in list do
 			aims = aims
@@ -247,18 +250,40 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 				and e.beams == set.Beams
 			local p = if e.partner ~= nil then byId[e.partner] else nil
 			partners = partners and p ~= nil and p.set == name and near(azimuth(p), azimuth(e) + TURN / 2)
-			sizes[e.cluster] = (sizes[e.cluster] or 0) + 1
+			keys[e.cluster] = (keys[e.cluster] or 0) + 1
+			local sector = sectorOf[e.id]
+			if set.Cluster == NAMES.Cluster.Zone then
+				local had, held = clusterSector[e.cluster], sectorCluster[sector]
+				clusters = clusters and (had == nil or had == sector) and (held == nil or held == e.cluster)
+				clusterSector[e.cluster], sectorCluster[sector] = sector, e.cluster
+			end
+			if set.Cluster == NAMES.Cluster.Half then
+				clusters = clusters and p ~= nil and p.cluster ~= e.cluster
+			end
 			if set.LensMin ~= nil then
 				lenses = lenses and e.position.z - centre.z >= set.LensMin
 			end
 			even = even and near(azimuth(e), azimuth(list[1]) + (k - 1) * step)
 		end
-		for _, n in sizes do
-			clusters = clusters and n == set.ClusterSize
+		local count = 0
+		for _, n in keys do
+			count += 1
+			-- the Half rule's two sides each hold one of every mirror pair
+			if set.Cluster == NAMES.Cluster.Half then
+				clusters = clusters and n * 2 == #list
+			end
+		end
+		if set.Cluster == NAMES.Cluster.Set then
+			clusters = clusters and count == 1
+		elseif set.Cluster == NAMES.Cluster.Half then
+			clusters = clusters and count == 2
 		end
 		check(aims, `stadium {name}: every emitter's aim, stage and beams are its set's, the aim in the plan's names`)
 		check(partners, `stadium {name}: every emitter's partner is in its set, half a turn round`)
-		check(clusters, `stadium {name}: every cluster holds ClusterSize neighbours`)
+		check(
+			clusters,
+			`stadium {name}: one cluster per mount (Set), per side of the DJ sets' axis (Half) or per side of the bowl (Zone)`
+		)
 		check(lenses, `stadium {name}: every lens stands at or over LensMin`)
 		check(even, `stadium {name}: evenly round the floor's centre`)
 	end

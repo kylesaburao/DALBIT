@@ -1,19 +1,23 @@
 --!strict
--- The STAFF panel's show-venue Configurations (README section 15), the runtime the LIGHTS and LASERS rows share: each
--- venue's Configuration (ClubLife and the stadium's; PanelLights.Club's lives) as it arrives, the refresh when one
--- arrives or one of the row's attributes changes on it, and a press's wait on the venue the press acts on, found here as
--- the server finds it (the local root part's position, VenueAt.find over Kit.ShowVenues with VenuePlans.find, then
--- LightsRow.target and LightsRow.read), so another venue's change leaves it. A press whose venue names no Configuration
--- waits on nothing, with a warning once per venue; a venue plan that can't be read warns once and counts as not there,
--- as on the server.
---   PanelVenues.new(ui, finder, row) -> Venues
---     ui: PanelUi's kit (the waits and connections in ui.scope); finder: what finds a press's venue (PanelLights.Club
---     carries it); row: the row's heading, for the warnings.
+-- The STAFF panel's show-venue Configurations (README section 15; brief 54 item 2), the runtime the LIGHTS and LASERS
+-- categories share, and the owner of the venue their VENUE chips chose: each venue's Configuration (ClubLife and the
+-- stadium's; PanelLights.Club's lives) as it arrives, the refresh when one arrives or one of the category's attributes
+-- changes on it, the chosen venue (its presses act on it: the request carries its id), the venue the local player
+-- stands in, found as the server finds it (the local root part's position, VenueAt.find over Kit.ShowVenues with
+-- VenuePlans.find), where a pane opens, and a press's wait on the chosen venue's Configuration (LightsRow.target and
+-- LightsRow.read), so another venue's change leaves it. A venue that names no Configuration waits on nothing, with a
+-- warning once per venue; a venue plan that can't be read warns once and counts as not there, as on the server.
+--   PanelVenues.new(ui, finder, row, first) -> Venues
+--     ui: PanelUi's kit (the waits and connections in ui.scope); finder: what finds a venue (PanelLights.Club carries
+--     it); row: the category's name, for the warnings; first: the venue chosen until a chip chooses another.
 --   venues.watch(attrs, changed)       waits for every Configuration; calls changed when each arrives and when one of
---                                       attrs changes on it. Called once, after the row has made what changed reads
+--                                       attrs changes on it. Called once, after the category has made what changed reads
 --   venues.lives: { Instance }         each Configuration once it is here, in arrival order
---   venues.waitOn(attr) -> (() -> string)?   a press's wait on attr (PendingRules.token of its value) on its venue's
---                                       Configuration; nil, warned once, where the venue names none
+--   venues.here() -> string?           the show venue the local player stands in (nil outside every one)
+--   venues.choose(id), venues.chosen() -> string   the chosen venue (one of Kit.ShowVenues' ids)
+--   venues.attr(attr) -> unknown       attr on the chosen venue's Configuration (nil while it isn't here)
+--   venues.waitOn(attr) -> (() -> string)?   a press's wait on attr (PendingRules.token of its value) on the chosen
+--                                       venue's Configuration; nil, warned once, where the venue names none
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelVenues. Mirror of studio/sky/client/PanelVenues.luau in the project
 -- folder.
 local Players = game:GetService("Players")
@@ -40,6 +44,10 @@ export type Finder = {
 export type Venues = {
 	watch: (attrs: { string }, changed: () -> ()) -> (),
 	lives: { Instance },
+	here: () -> string?,
+	choose: (id: string) -> (),
+	chosen: () -> string,
+	attr: (attr: string) -> unknown,
 	waitOn: (attr: string) -> (() -> string)?,
 }
 
@@ -64,16 +72,17 @@ local function venueHere(finder: Finder, player: Player, warned: { [string]: boo
 					.. id
 					.. "'s plan isn't readable ("
 					.. tostring(why)
-					.. "); a "
+					.. "); the "
 					.. row
-					.. " press there waits on ECLIPSE"
+					.. " pane counts it as outside every venue and opens on its first chip"
 			)
 		end
 	end)
 end
 
-function PanelVenues.new(ui: PanelUi.Ui, finder: Finder, row: string): Venues
+function PanelVenues.new(ui: PanelUi.Ui, finder: Finder, row: string, first: string): Venues
 	local player = Players.LocalPlayer
+	local chosen = first -- the venue the VENUE chips chose
 	local lives: { Instance } = {}
 	local byName: { [string]: Instance } = {} -- the same, by name
 	local planWarned: { [string]: boolean } = {} -- the venues whose plan couldn't be read, warned once each
@@ -83,20 +92,20 @@ function PanelVenues.new(ui: PanelUi.Ui, finder: Finder, row: string): Venues
 		local life: Instance? = byName[config]
 		return if life ~= nil then life:GetAttribute(attr) else nil
 	end
-	local function waitOn(attr: string): (() -> string)?
-		local venueId = venueHere(finder, player, planWarned, row)
-		local target = LightsRow.target(venueId, finder.default, function(id: string): string?
+	-- the chosen venue's Configuration's name; nil, warned once, where it names none
+	local function target(): string?
+		local name = LightsRow.target(chosen, finder.default, function(id: string): string?
 			return finder.venueAt.configFor(Kit.ShowVenues, id, finder.default)
 		end)
-		if target == nil then
-			local id = tostring(venueId)
-			if configWarned[id] == nil then
-				configWarned[id] = true
-				warn(WARN_PREFIX .. "no show venue " .. id .. "; a " .. row .. " press there starts no pending outline")
-			end
-			return nil
+		if name == nil and configWarned[chosen] == nil then
+			configWarned[chosen] = true
+			warn(WARN_PREFIX .. "no show venue " .. chosen .. "; a " .. row .. " press there starts no pending outline")
 		end
-		return LightsRow.read(target, attr, attrOf, PendingRules.token)
+		return name
+	end
+	local function waitOn(attr: string): (() -> string)?
+		local name = target()
+		return if name ~= nil then LightsRow.read(name, attr, attrOf, PendingRules.token) else nil
 	end
 	local function watch(attrs: { string }, changed: () -> ())
 		for _, name in finder.lives do
@@ -111,7 +120,24 @@ function PanelVenues.new(ui: PanelUi.Ui, finder: Finder, row: string): Venues
 			end)
 		end
 	end
-	return { watch = watch, lives = lives, waitOn = waitOn }
+	return {
+		watch = watch,
+		lives = lives,
+		here = function(): string?
+			return venueHere(finder, player, planWarned, row)
+		end,
+		choose = function(id: string)
+			chosen = id
+		end,
+		chosen = function(): string
+			return chosen
+		end,
+		attr = function(attr: string): unknown
+			local name = target()
+			return if name ~= nil then attrOf(name, attr) else nil
+		end,
+		waitOn = waitOn,
+	}
 end
 
 return table.freeze(PanelVenues)
