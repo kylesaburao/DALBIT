@@ -56,22 +56,30 @@ test("the list: children exactly the content wide, the bar centred in the right 
 	eq(g.right >= clip, true, "room for a chip's hairline right")
 end)
 
-test("the sections' order: TIME first, TELEPORT last, every section once", function()
+test("the sections' order: TIME first, TELEPORT last, every section once but LASERS, held out", function()
 	local S, order = PanelLayout.Section, PanelLayout.ORDER
+	-- LASERS is held out of the panel until the laser engine reads its force (brief 51 slice 5): every other section
+	-- stands in the order exactly once, and LASERS not at all
+	local HELD_OUT = { [S.Lasers] = true }
 	eq(order[1], S.Time, "first")
 	eq(order[#order], S.Teleport, "last")
 	local seen, count = {}, 0
 	for _, name in order do
 		eq(seen[name], nil, name .. " once")
+		eq(HELD_OUT[name], nil, name .. " is held out of the order")
 		seen[name] = true
 		count += 1
 	end
 	local sections: { [string]: string } = S
+	local expected = 0
 	for _, name in sections do
-		eq(seen[name], true, name .. " in the order")
+		if HELD_OUT[name] == nil then
+			eq(seen[name], true, name .. " in the order")
+			expected += 1
+		end
 	end
-	eq(count, 10, "ten sections")
-	eq(table.find(order, S.Lasers), nil, "LASERS stays out of the panel until the laser engine reads its force")
+	eq(count, expected, "every section but the held-out ones")
+	eq(count, 9, "nine sections in the panel")
 end)
 
 test("actions two to a row; an odd last one alone", function()

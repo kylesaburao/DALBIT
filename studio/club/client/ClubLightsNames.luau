@@ -27,7 +27,8 @@
 --                               -- STAFF panel's LIGHTS row reads it)
 --   ClubLightsNames.Life.<l>    -- ReplicatedStorage.ClubLife's attributes ClubLightsRig reads (Kit.ClubLife.Client's
 --                               -- CueLead, ClubNames.Config's)
--- export type Kind: one of Kind's values; export type LaserLevel: one of Laser.Level's (LaserNames.Level).
+-- export type Kind: one of Kind's values. Laser's levels are plain strings here; LaserForce narrows them to
+-- LaserNames.Level.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubLightsNames. Mirror of studio/club/client/ClubLightsNames.luau in
 -- the project folder.
 local ClubNames = require("./ClubNames")
@@ -35,7 +36,6 @@ local RaveNames = require("./RaveNames")
 local LaserNames = require("./Show/Laser/LaserNames")
 
 export type Kind = string
-export type LaserLevel = LaserNames.Level
 
 local Kind = table.freeze({
 	Blackout = "Blackout",
@@ -46,7 +46,13 @@ local Kind = table.freeze({
 	Confetti = "Confetti",
 })
 
-local LaserLevel = LaserNames.Level
+local LaserLevel = LaserNames.Level -- the levels' values, as strings
+-- each level's chip text, keyed by plain string so a level read as a string looks it up
+local LASER_LABEL: { [string]: string } = {}
+LASER_LABEL[LaserLevel.Fan] = "FAN"
+LASER_LABEL[LaserLevel.Group] = "GROUP"
+LASER_LABEL[LaserLevel.Venue] = "VENUE"
+local LASER_LEVELS: { string } = { LaserLevel.Fan, LaserLevel.Group, LaserLevel.Venue }
 
 local ClubLightsNames = table.freeze({
 	Kind = Kind,
@@ -70,12 +76,8 @@ local ClubLightsNames = table.freeze({
 	}),
 	Laser = table.freeze({
 		Level = LaserLevel,
-		LEVELS = table.freeze({ LaserLevel.Fan, LaserLevel.Group, LaserLevel.Venue }) :: { LaserLevel },
-		Label = table.freeze({
-			[LaserLevel.Fan] = "FAN",
-			[LaserLevel.Group] = "GROUP",
-			[LaserLevel.Venue] = "VENUE",
-		}) :: { [LaserLevel]: string },
+		LEVELS = table.freeze(LASER_LEVELS),
+		Label = table.freeze(LASER_LABEL),
 	}),
 	Module = table.freeze({
 		ClubLights = "ClubLights",
