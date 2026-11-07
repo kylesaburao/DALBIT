@@ -2,7 +2,7 @@
 -- RaveRig's venue runner and RigSession (brief 46 item 50), with one rig of each kind side by side: a rig carrying ClubRig
 -- (the real RigClub over the real ClubRig) and a rig with none. The second rig's drive is a stand-in over the real RigSession
 -- and its venue's real show session, real room writers and real bus: StadiumRig needs the real stadium rig, so RigStadium's
--- own hooks run in studio/club/tests/stadium_render.luau. It checks:
+-- own hooks run in studio/club/tests/stadium_render_session.luau. It checks:
 --   the runner picks each rig's drive by its ClubRig script;
 --   RigSession's order: the comfort and the input before the heads, the heads before the frame, the room's fields before the
 --     render; with no input, rest alone;
