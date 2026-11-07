@@ -12,6 +12,10 @@
 -- API:
 --   RingPath.of(zone) -> Ring                                                the zone's floor ring
 --   RingPath.point(ring, turns, rho) -> Vec3                                 the target (allocates Patterns.orbit's)
+--   RingPath.direction(turns) -> (number, number)                            cos and sin of the ring angle at turns
+--   RingPath.worstShareAt(fixture, ring, c, s, turnRate, rho, rhoRate, worst) -> number
+--       worstShare at the angle RingPath.direction gave c and s for, so a caller holding one angle over many samples
+--       computes its sine and cosine once
 --   RingPath.worstShare(fixture, ring, turns, turnRate, rho, rhoRate, worst) -> number
 --       worst, or max(pan rate / pan cap, tilt rate / tilt cap) following the moving target when that is larger
 --       (PathRate.worstShare: exact, linear in the rates, so an unreachable target costs a reach check only when its
@@ -56,10 +60,17 @@ function RingPath.point(ring: Ring, turns: number, rho: number): Vec3
 	return Patterns.orbit(ring.center, ring.radiusX * rho, ring.radiusZ * rho, turns, 0)
 end
 
-function RingPath.worstShare(
+local function direction(turns: number): (number, number)
+	local a = TAU * turns
+	return math.cos(a), math.sin(a)
+end
+RingPath.direction = direction
+
+local function worstShareAt(
 	fixture: Fixture,
 	ring: Ring,
-	turns: number,
+	c: number,
+	s: number,
 	turnRate: number,
 	rho: number,
 	rhoRate: number,
@@ -69,13 +80,26 @@ function RingPath.worstShare(
 	if limits == nil then
 		return worst
 	end
-	local a, w = TAU * turns, TAU * turnRate
-	local c, s = math.cos(a), math.sin(a)
+	local w = TAU * turnRate
 	local center, rx, rz = ring.center, ring.radiusX, ring.radiusZ
 	-- RingPath.point's target (Patterns.orbit at height 0), with its operand order
 	local px, py, pz = center.x + rx * rho * c, center.y + 0, center.z + rz * rho * s
 	local vx, vz = rx * (rhoRate * c - rho * w * s), rz * (rhoRate * s + rho * w * c)
 	return pathWorstShare(fixture, limits, worst, px, py, pz, vx, 0, vz)
+end
+RingPath.worstShareAt = worstShareAt
+
+function RingPath.worstShare(
+	fixture: Fixture,
+	ring: Ring,
+	turns: number,
+	turnRate: number,
+	rho: number,
+	rhoRate: number,
+	worst: number
+): number
+	local c, s = direction(turns)
+	return worstShareAt(fixture, ring, c, s, turnRate, rho, rhoRate, worst)
 end
 
 function RingPath.rateScale(worst: number, budget: number, motionScale: number): (number, boolean)

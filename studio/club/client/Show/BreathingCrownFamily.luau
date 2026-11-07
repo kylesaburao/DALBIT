@@ -68,6 +68,9 @@ local INNER_SHARE_DEF = SceneExtras.def(
 )
 local EXTRAS: { ExtraDef } = table.freeze({ INNER_SHARE_DEF })
 
+-- the rate check's per-sample route, read once here instead of through RingPath's table on each sample
+local worstShareAt = RingPath.worstShareAt
+
 local function positive(x: number): boolean
 	return Vec.finite(x) and x > 0
 end
@@ -80,22 +83,25 @@ local function valid(spec: SceneSpec, zones: { [string]: Zone }): boolean
 		and SceneExtras.valid(spec, EXTRAS)
 end
 
--- the worst share of fixture f's caps round one breath of depth g along its line at angle turns, at least floor
+-- the worst share of fixture f's caps round one breath of depth g along its line at the angle whose cosine and sine are
+-- c and s, at least floor; rise[i] and sinPsi[i] are the breath's 1 - cos psi and sin psi at sample i
 local function breathShare(
 	f: Fixture,
 	ring: Ring,
-	turns: number,
+	c: number,
+	s: number,
 	inner: number,
 	depth: number,
 	periodSeconds: number,
-	floor: number
+	floor: number,
+	rise: { number },
+	sinPsi: { number }
 ): number
 	local worst = floor
-	for i = 0, SAMPLES - 1 do
-		local psi = TAU * i / SAMPLES
-		local rho = inner + depth * (1 - math.cos(psi)) / 2
-		local rhoRate = depth * math.sin(psi) * math.pi / periodSeconds
-		worst = RingPath.worstShare(f, ring, turns, 0, rho, rhoRate, worst)
+	for i = 1, SAMPLES do
+		local rho = inner + depth * rise[i] / 2
+		local rhoRate = depth * sinPsi[i] * math.pi / periodSeconds
+		worst = worstShareAt(f, ring, c, s, 0, rho, rhoRate, worst)
 	end
 	return worst
 end
@@ -104,11 +110,18 @@ end
 local function measure(scene: SceneContext, ring: Ring, inner: number, depth: number): { number }
 	local period = scene.spec.periodBeats * scene.shortestBeat
 	local worst: { number } = table.create(LEVELS + 1, 0)
+	-- each sample's phase depends on no depth or fixture: built once here, dropped when this returns
+	local rise: { number }, sinPsi: { number } = table.create(SAMPLES), table.create(SAMPLES)
+	for i = 0, SAMPLES - 1 do
+		local psi = TAU * i / SAMPLES
+		rise[i + 1] = 1 - math.cos(psi)
+		sinPsi[i + 1] = math.sin(psi)
+	end
 	for i, f in scene.fixtures do
 		if scene.aims[i] and f.limits ~= nil then
-			local turns = scene.grouped.slots[i].u
+			local c, s = RingPath.direction(scene.grouped.slots[i].u)
 			local shares = PathRate.levelShares(LEVELS, function(g: number, floor: number): number
-				return breathShare(f, ring, turns, inner, depth * g, period, floor)
+				return breathShare(f, ring, c, s, inner, depth * g, period, floor, rise, sinPsi)
 			end)
 			for k, share in shares do
 				worst[k] = math.max(worst[k], share)
