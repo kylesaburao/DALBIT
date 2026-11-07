@@ -13,8 +13,8 @@
 --     and with no music, as built on release, and one streaming out goes back and is rebound;
 --   the forced scene: the rig's attribute (the venue's Show.ForceScene) reaches the frame's input as a SceneId, a bad
 --     value warns once and plays the plan, and clearing it returns to the plan.
---   the bars' strobe lights (StadiumStrobes over the session; ECLIPSE's own flashes where the bus's strobe is nil: strobesOwn
---     below): every bar's lens has one SurfaceLight, Kit.Light.ClubStrobe's,
+--   the bars' strobe lights (StadiumStrobes over the session; own flashes on a drop under any bus strobe and on a level's beat
+--     where it is nil, spaced with the room's: strobesOwn below): every bar's lens has one SurfaceLight, Kit.Light.ClubStrobe's,
 --     built off; on while bus.strobe is true, off on false and, with no drop or beat flash, on nil (reduce motion, BASELINE, the Strobes switch off);
 --     written only on a change; a staff dark cue holds them off, STROBE BURST follows its lit and stays off under reduce
 --     motion, LASER SWEEP leaves the bus's; a light streaming out goes off, one streaming in mid-flash takes the flash, its
@@ -654,7 +654,7 @@ do
 end
 
 do
-	-- the strobe lights' own flashes where the bus's strobe is nil: ECLIPSE's rule, through the real session and head levels
+	-- the strobe lights' own flashes, alone and with the room's, through the real session and head levels
 	local function strobesOwn()
 		local DROP_AT, DT = 20, 1 / 60
 		local DROP_SECONDS, FLASH_ON = K.Kit.Detail.DROP_TIME, K.Kit.Detail.FLASH_ON
@@ -700,7 +700,14 @@ do
 		local BASELINE: any = { heads = {}, headCount = 0, room = nil, row = nil, accent = K.ACCENT_A, energy = 0 }
 		-- runs the session from song time from to upto on the frame shown, its room's strobe strength at t from roomAt when
 		-- given: { starts, seconds lit each, mixed lights seen }
-		local function run(v: any, from: number, upto: number, shown: any, dt: number?, roomAt: ((number) -> number)?): any
+		local function run(
+			v: any,
+			from: number,
+			upto: number,
+			shown: any,
+			dt: number?,
+			roomAt: ((number) -> number)?
+		): any
 			local step = if dt ~= nil then dt else DT
 			local session = K.startSession(v, K.handle)
 			local starts, spans, mixed = {}, {}, false
@@ -833,9 +840,7 @@ do
 		local underRow = run(K.venue, DROP_AT - 2, DROP_AT + DROP_SECONDS + 2, noFlash)
 		check(K.bus.strobe == nil, "and the stop clears the bus")
 		check(
-			#underRow.starts > 0
-				and underRow.starts[1] >= DROP_AT - EPS
-				and underRow.starts[1] < DROP_AT + DT + EPS,
+			#underRow.starts > 0 and underRow.starts[1] >= DROP_AT - EPS and underRow.starts[1] < DROP_AT + DT + EPS,
 			`a drop under a row flashes from its time ({underRow.starts[1]})`
 		)
 		local lastRow = underRow.starts[#underRow.starts]
@@ -847,10 +852,16 @@ do
 			#underRow.starts >= math.floor(DROP_SECONDS / (GAP + DT)) and #underRow.starts <= DROP_SECONDS * MAX_RATE,
 			`a drop under a row strobes at about the cap ({#underRow.starts} flashes in {DROP_SECONDS} s)`
 		)
-		check(longest(underRow.spans) <= FLASH_ON + DT + EPS, `each holds its flash-on time ({longest(underRow.spans)})`)
+		check(
+			longest(underRow.spans) <= FLASH_ON + DT + EPS,
+			`each holds its flash-on time ({longest(underRow.spans)})`
+		)
 
 		-- past the drop's time the level's flash keys are wanted (rave, above) and the bus's false still blocks them
-		check(#run(K.venue, pastDrop, flashesEnd + 2, noFlash).starts == 0, "the bus's false blocks a level's flash keys")
+		check(
+			#run(K.venue, pastDrop, flashesEnd + 2, noFlash).starts == 0,
+			"the bus's false blocks a level's flash keys"
+		)
 
 		-- room flashes over a drop, off the own flashes' cycle at each phase: the lights' every start, whichever lit them,
 		-- stands at least the gap from the last, at three frame rates
@@ -858,9 +869,16 @@ do
 		for _, step in { 1 / 240, 1 / 60, 1 / 25 } do
 			for _, phase in { 0, 0.2, 0.4, 0.6, 0.8 } do
 				local first = DROP_AT - 1 + phase * GAP
-				local both = run(K.venue, DROP_AT - 1, DROP_AT + DROP_SECONDS + 1, K.roomFrame(1, 0, K.ACCENT_A), step, function(t)
-					return if t >= first and (t - first) % ROOM_EVERY < ROOM_ON then 0.5 else 0
-				end)
+				local both = run(
+					K.venue,
+					DROP_AT - 1,
+					DROP_AT + DROP_SECONDS + 1,
+					K.roomFrame(1, 0, K.ACCENT_A),
+					step,
+					function(t)
+						return if t >= first and (t - first) % ROOM_EVERY < ROOM_ON then 0.5 else 0
+					end
+				)
 				check(
 					#both.starts > DROP_SECONDS * (MAX_RATE / 2) and closest(both.starts) >= GAP - EPS,
 					`room and own flashes at least the gap apart ({closest(both.starts)} at phase {phase}, step {step})`
@@ -922,7 +940,10 @@ do
 		K.cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
 		check(#run(K.venue, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "a cue with no lit under a row: no flash")
 		K.cueCalls.over = nil
-		check(#run(switchedOff, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "the Strobes switch off under a row: no flash")
+		check(
+			#run(switchedOff, DROP_AT, DROP_AT + 1, noFlash).starts == 0,
+			"the Strobes switch off under a row: no flash"
+		)
 
 		-- writes only on a change: a light moved by hand stays through a frame that keeps the state
 		local session = K.startSession(K.venue, K.handle)
