@@ -89,7 +89,14 @@ local function gatedBeams(f: any, beat: number, burst: boolean): number
 	if LaserGroups.exempt(f) then
 		return count
 	elseif burst then
-		return #f.rays
+		-- LaserGroups.level lights only a burst's valid rays, so a dark projector stays dark
+		count = 0
+		for _, ray in f.rays do
+			if ray.valid then
+				count += 1
+			end
+		end
+		return count
 	end
 	local entry = groups[f.projectorId]
 	if entry == nil or not LaserGroups.lit(entry.group, math.floor(beat), groupStep, false) then
