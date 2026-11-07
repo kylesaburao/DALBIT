@@ -48,7 +48,8 @@ outputs, not editing surfaces.
    must be represented in these sources before a durable delivery: the offline
    compiler cannot discover an unexported change in the live place.
 2. **Regenerate once on the integrated inputs.** In an isolated worktree, run the
-   full `generate_numerics.py` command below, then its full `--check`. Generate
+   full `generate_numerics.py --plain` command below, then its full
+   `--check --plain`. Generate
    coverage from current Kit/venue lists and configured scenes for both venues;
    do not use a fixed historical song/fixture count as the expected inventory.
    Commit the complete `studio/club/client/PreparedNumerics/` output and
@@ -104,14 +105,22 @@ hypothesis. This maintenance procedure does not mark that live check complete.
 
 ## Generation and required validation
 
-Commands run from the repository root with `luau` and `stylua` on PATH:
+Commands run from the repository root with `luau` and `stylua` on PATH. A delivery's
+final generation and check use the plain forms:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py
-PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check
+PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --plain
+PYTHONDONTWRITEBYTECODE=1 python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check --plain
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s docs/detail-notes/45-precomputed-shows/tools -p 'test_*.py'
 python3 studio/club/tests/prepared_freshness.py
 ```
+
+Everyday runs leave out `--plain` and use the default in `studio/gates/luau_bundle.py`,
+`-O2 --codegen`. `--plain` runs Luau's plain interpreter. Native `%` differs from the
+VM's once its operand passes 2^53, so a delivery's final numbers and proofs come from
+the plain interpreter, and a difference is caught before anything ships. The manifest
+records the mode outside every digest: `--check` passes on either and prints a `NOTE`
+on native, `--check --plain` fails on native.
 
 `generate_numerics.py --verify-reads` is run once when the fingerprint's mechanism
 changes, not by a suite: see below.
@@ -124,13 +133,13 @@ complete cue/window/room artifacts or prepares work during client/server startup
 
 `studio/club/tests/prepared_freshness.py` declares its command in its header, so
 existing `studio/gates/run_suites.py` discovery makes publish freshness required.
-It invokes the narrow generator's full `--check`, without a staging bypass:
+It invokes the narrow generator's full everyday `--check`, without a staging bypass:
 
 ```sh
 python3 studio/gates/run_suites.py --only prepared_freshness
 ```
 
-Any change that could change what ECLIPSE writes also runs `sh studio/club/tests/show/eclipse_proofs.sh <ref>` against its base. `ECLIPSE PROOFS SAME` proves the show core's compile-level values in normal motion are unchanged, with ECLIPSE's flashes through `eclipse_dump`'s `ACCEPTED` lines and Hanmadang's through `flash_probe`; it does not cover reduced motion, forced scenes or the session's write order. This step is run by hand: no suite runs `eclipse_proofs.sh` in either form, and with no ref it only prints the two dumps and fails when one doesn't reach `DONE`. A change to the rig session also runs `sh studio/club/tests/rave_golden.sh <ref>`: `GOLDEN SAME` proves ECLIPSE's bus fields, rig attributes, writes and warnings are unchanged across its matrix of tracks, staff cues, calm and both handler orders. Blasts aren't in it; ClubBlastsWire is checked in Play.
+Any change that could change what ECLIPSE writes also runs `sh studio/club/tests/show/eclipse_proofs.sh <ref>` against its base; a delivery's final run is `sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>`, plain on both sides. `ECLIPSE PROOFS SAME` proves the show core's compile-level values in normal motion are unchanged, with ECLIPSE's flashes through `eclipse_dump`'s `ACCEPTED` lines and Hanmadang's through `flash_probe`; it does not cover reduced motion, forced scenes or the session's write order. This step is run by hand: no suite runs `eclipse_proofs.sh` in either form, and with no ref it only prints the two dumps and fails when one doesn't reach `DONE`. A change to the rig session also runs `sh studio/club/tests/rave_golden.sh <ref>`: `GOLDEN SAME` proves ECLIPSE's bus fields, rig attributes, writes and warnings are unchanged across its matrix of tracks, staff cues, calm and both handler orders. Blasts aren't in it; ClubBlastsWire is checked in Play.
 
 When these two run (the director, 2026-11-06): only when the diff touches code ECLIPSE runs, or its show's data inputs. A stadium-only change skips both, and shows that with a `git diff --name-only` against its base. Each runs once per change, on the final candidate; merging main doesn't repeat them unless the merge brought in code ECLIPSE runs. The full suite and a change that's meant to move ECLIPSE aren't affected.
 
