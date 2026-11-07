@@ -54,12 +54,40 @@ export type Why = "none" | "expired" | "invalid" | "no_downbeat"
 local WHY: { None: Why, Expired: Why, Invalid: Why, NoDownbeat: Why } =
 	{ None = "none", Expired = "expired", Invalid = "invalid", NoDownbeat = "no_downbeat" }
 
--- the levels, as a set
-local IS_LEVEL: { [unknown]: Level } = {}
-for _, level in LaserNames.Level do
-	IS_LEVEL[level] = level
+-- LaserNames' level and shape names, as sets of plain strings: LaserNames.Level's values and LaserNames.LevelOf's keys
+local IS_LEVEL: { [string]: boolean } = {}
+for _, name in LaserNames.Level do
+	if type(name) == "string" then
+		IS_LEVEL[name] = true
+	end
 end
 table.freeze(IS_LEVEL)
+local IS_SHAPE: { [string]: boolean } = {}
+for name in LaserNames.LevelOf do
+	if type(name) == "string" then
+		IS_SHAPE[name] = true
+	end
+end
+table.freeze(IS_SHAPE)
+
+-- the Level a value names (an attribute's, any type), nil for anything else: the set check narrows the string
+local function levelOf(x: unknown): Level?
+	if type(x) == "string" and IS_LEVEL[x] == true then
+		return x :: Level -- checked against LaserNames.Level's values just above
+	end
+	return nil
+end
+-- the Shape a name names, nil for anything else
+local function shapeOf(x: string): Shape?
+	if IS_SHAPE[x] == true then
+		return x :: Shape -- checked against LaserNames.LevelOf's shapes just above
+	end
+	return nil
+end
+
+-- LASER SWEEP's force: the venue level with the sweep shape
+local VENUE: Level = assert(levelOf(LaserNames.Level.Venue), "LaserForce: LaserNames.Level has no venue")
+local SWEEP: Shape = assert(shapeOf(LaserNames.Shape.Sweep), "LaserForce: LaserNames.LevelOf has no sweep")
 
 local LaserForce = {}
 
@@ -74,13 +102,14 @@ end
 
 -- the press in force: its level, shape and server time, the newer of the LASERS press and LASER SWEEP; nil when neither
 local function pressOf(input: Input): (Level?, Shape?, number?)
-	local level, pressedAt = IS_LEVEL[input.level], finite(input.pressedAt)
+	local level: Level? = levelOf(input.level)
+	local pressedAt = finite(input.pressedAt)
 	local laserAt = if level ~= nil then pressedAt else nil
 	local sweepAt = if input.kind == ClubLightsNames.Kind.Sweep then finite(input.at) else nil
 	if laserAt ~= nil and (sweepAt == nil or laserAt >= sweepAt) then
 		return level, nil, laserAt
 	elseif sweepAt ~= nil then
-		return LaserNames.Level.Venue, LaserNames.Shape.Sweep, sweepAt
+		return VENUE, SWEEP, sweepAt
 	end
 	return nil, nil, nil
 end
@@ -102,7 +131,7 @@ local function wholeBars(n: number?): number?
 end
 
 function LaserForce.read(input: Input): (Force?, Why?)
-	local level, shape, serverAt = pressOf(input)
+	local level: Level?, shape: Shape?, serverAt: number? = pressOf(input)
 	if level == nil or serverAt == nil then
 		return nil, WHY.None
 	end

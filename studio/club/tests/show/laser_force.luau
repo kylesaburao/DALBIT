@@ -221,7 +221,7 @@ test("the LASERS row's levels are the engine's levels, each labelled", function(
 		i.level, i.pressedAt = level, START + 1
 		local force = LaserForce.read(i)
 		eq(force ~= nil and force.level == level, true, "reads " .. level)
-		local label = laser.Label[level :: LaserNames.Level]
+		local label = laser.Label[level]
 		eq(type(label) == "string" and label == string.upper(label), true, level .. "'s label upper case")
 		eq(string.find(label, "\u{00B7}", 1, true), nil, level .. "'s label has no middle dot")
 	end
