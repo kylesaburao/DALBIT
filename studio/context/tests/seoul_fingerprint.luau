@@ -384,6 +384,7 @@ local TYPED = {
 	{ "CFrame.Angles(0, 0, 0)", "CFrame.Angles(0, 1, 0)" },
 	{ "Color3.new(1, 0, 0)", "Color3.new(0, 1, 0)" },
 	{ "UDim2.new(1, 0, 1, 0)", "UDim2.new(0, 1, 0, 1)" },
+	{ "Rect.new(1, 2, 3, 4)", "Rect.new(1, 2, 3, 5)" },
 	{ "NumberRange.new(1, 2)", "NumberRange.new(2, 3)" },
 	{ "NumberSequence.new(0.5)", "NumberSequence.new(0.25)" },
 	{ "ColorSequence.new(Color3.new(1, 0, 0))", "ColorSequence.new(Color3.new(0, 1, 0))" },

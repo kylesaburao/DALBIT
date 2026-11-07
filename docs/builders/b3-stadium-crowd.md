@@ -33,21 +33,37 @@ Play on c230b6fd (MOONLIGHT): drop check 23 of 26 dancers changed at the peak ti
 30 at 0.25 to 0.5 at +5 s (the lock nudges, ECLIPSE's rule; left). Player dance phase error -0.010 beat. 3 NpcWalk Stuck lines at radius
 47-49 on the stadium floor, no solid near them: likely dancers blocking walkers at 4-stud spacing; left for density.
 
-## Next Play list (one run, once the rebuild is live)
+## TestPlace2 batch on 053bfb12 (plan 238d4862ad48; reports `scratchpad/b3/play3a.md`, `play3c1.md`, `play3c2.md`, `play3c3.md`, ephemeral)
 
-DJ drop move at a natural peak; hands-up timed against a peak; bounce by A/B (Root Transform Y by beat phase, DanceBounce on then
-disabled); a stadium throw and the HUD's breath; drift, push-back and crowd throws; gear acts in both venues, including ECLIPSE's drop
-tick through `DjMix`; screens in both venues; the console's laptop, headphones and front light; roof thunder and steps, EVENTS tab, MOON
-disc, VISIT stamp; each Stuck line's bodies-within count.
+Seen: spread at Full r 53-195, nearest other median 18.6; laptop 0.0000 past the brass edge on all 10 stations, chain counter top, riser
+legs, plate, base; rings' halves one sample; hype lines never name ECLIPSE; screens show within 60 studs, gone at 61; event disc 3.21 s
+off, 1.61 s on, level reacts through `SkySync.Request("VenueEvent", "hanmadang On")`; pairs 4 in 180 s at Full, 0 at Low; music plays in
+both venues. Writing `Setting_hanmadang` or `Event_hanmadang` directly doesn't resolve the level: use the sky's request.
+
+Warnings printed while the character is at spawn are warn-once startup states (`RigStadium`, `ClubShake`, `DjGear`, `DanceBounce`,
+`ClubBlastsWire`): the stadium's player streams to the client only near it.
+
+## Open from that batch
+
+1. **Peaks don't line up, needs a cause:** on BigRoomHouseD the cue map's 99.64 drew hype Jump, hands-up and sticks at about 105.3 (5.7 s
+   later); on PeakTimeTechno a natural pass over 224.63 and 239.4 drew no Jump and no strobe through 243.8, while strobes pulsed at
+   213.81-218.79 and 233.92. A 27.62 peak was +0.35 s and MOONLIGHT's 330.50 +0.05 s. Compare the server's `VenueDance` follower with
+   `ClubBeat`'s track events and the cue map. b4 holds strobes (a) and baseline (c) and is probing offline.
+2. `DjgLoad` from the headliner: closest hand 2.10 studs to the trackpad, left 4.42, stand 5.3. Hina's `DjgLoad` didn't run in 6 min, so
+   the compare isn't established: her other acts come 4.04-4.72 from that point, root 6.10. Close as the animation's limit if about the
+   same; if not, a laptop move goes to the director.
+3. Not established: crowd throws on a peak; bounce's per-phase curve (dip 0.0798 vs depth 0.08 on one clean dancer); stadium VISIT +25.
+4. Second pass waits on the director's next TestPlace2 move: items 71, 62, 64, 72, 73's flash stop, and b6's near-white cones capture
+   (`a00416a562bc87366`). b5's item 61 parts 2 (per-second peak) and 3 (early close) and 4 (portrait) weren't established; b4's (b) and
+   (d) not run; (d) stays not checked by b4's word.
+5. The pool (b9's): quad T 0.69-0.95 at capture gave no visible pool from 40 above; captures in `scratchpad/b9/pool-captures/`; step 2 not run.
+6. The shove walks back to about 2 studs, not 0 (`SpotReach`).
 
 ## Open
 
-- Item 68, held for a rebuild: branch `b3-laptop`, worktree `../k-bbq-roblox-b3-laptop`. The laptop and stand sit on the counter; the
-  DJ stand ring moves about 1.13 studs out (`djStandR`). It merges only at the writer's turn, because the DJs read `Stand` from the plan.
-- Item 57 is live (main 911c47de, plan version 78a322841ac1). Item 70 is on main c00692fa: crowd over r 52-196, spacing 12 to 40, pods,
-  `DriftRoom` 10; not Play-tested. The next Play also reads its walks and look, pairs at Low (a miss is silent), `Event_hanmadang` on and
-  off with the disc's period, WEATHER with the panel open, VISIT, ECLIPSE screens, "Hands up, STADIUM" (f047095c) and the nearest body
-  at a Stuck line (6844659f makes the count true).
+- Item 57 is live (main 911c47de, plan 78a322841ac1). Items 67 and 68 are in candidate `origin/b8-rings` 053bfb12, in TestPlace2, unsaved;
+  they merge only at the writer's turn, because the DJs read `Stand` from the plan. Item 70 is on main c00692fa: crowd over r 52-196,
+  spacing 12 to 40, pods, `DriftRoom` 10.
 - Finding 9's cache: dropped as optional (one part measured about 0.2%).
 - Filed as brief item 58: stadium sticks keep their own colour outside ECLIPSE's box (b2's item 51); `MaxOnFloor` 30 shared across
   venues; no per-area VISIT label anywhere; screens take Kit.Display's colours, not the accent; `facade_recess` splits at its next edit;

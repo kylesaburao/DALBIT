@@ -20,7 +20,13 @@ local Snapshot = Mock.load(mine.snapshot, "Snapshot", {})
 local SeoulTree = Mock.load(mine.tree, "SeoulTree", {})
 local SeoulFingerprint = Mock.load(mine.fingerprint, "SeoulFingerprint", { SeoulTree = SeoulTree })
 local SeoulNames = Mock.load(mine.names, "SeoulNames", {})
-local SeoulGraft = Mock.load(mine.graft, "SeoulGraft", { SeoulFingerprint = SeoulFingerprint, SeoulNames = SeoulNames })
+local SeoulRewire =
+	Mock.load(mine.rewire, "SeoulRewire", { SeoulFingerprint = SeoulFingerprint, SeoulTree = SeoulTree })
+local SeoulGraft = Mock.load(
+	mine.graft,
+	"SeoulGraft",
+	{ SeoulFingerprint = SeoulFingerprint, SeoulNames = SeoulNames, SeoulRewire = SeoulRewire }
+)
 
 local function builder(side: any): (string) -> any
 	return side.Real.builder(side.Mock, {
@@ -113,7 +119,7 @@ for i = 2, #steps do
 			cap = cap,
 			storage = Mock.ServerStorage,
 			label = `{sha}_{section}`,
-			version = version,
+			stamp = SeoulGraft.sectionStamp(version),
 		})
 		local prefix = `{sha} {section}`
 		local fails = report(prefix, result, want, measured(plan.section))
