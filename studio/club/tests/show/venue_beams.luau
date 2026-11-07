@@ -431,12 +431,48 @@ local FIELDS: { FieldCase } = {
 		cone = true,
 	},
 	{
-		name = "ConeT",
+		name = "ConeCoreT",
 		get = function(b: Beams): number?
-			return b.coneT
+			return b.coneCoreT
 		end,
 		good = { 0, 0.65, 1 },
 		bad = { -0.01, 1.01 },
+		cone = true,
+	},
+	{
+		name = "ConeGlowT",
+		get = function(b: Beams): number?
+			return b.coneGlowT
+		end,
+		good = { 0, 0.65, 1 },
+		bad = { -0.01, 1.01 },
+		cone = true,
+	},
+	{
+		name = "ConeGlowWidth",
+		get = function(b: Beams): number?
+			return b.coneGlowWidth
+		end,
+		good = { 1, 1.8 },
+		bad = { 0.99, 0 },
+		cone = true,
+	},
+	{
+		name = "ConeShaft",
+		get = function(b: Beams): number?
+			return b.coneShaft
+		end,
+		good = { 0.1, 2.5 },
+		bad = { 0, -1 },
+		cone = true,
+	},
+	{
+		name = "PatchBrightness",
+		get = function(b: Beams): number?
+			return b.patchBrightness
+		end,
+		good = { 0, 1, 10000 },
+		bad = { -1, 10001 },
 		cone = true,
 	},
 	{
@@ -542,9 +578,15 @@ local function count(b: Beams): number
 	return n
 end
 
+-- a stand-in for the glow's texture, a string field beside FIELDS' numbers
+local GLOW_TEXTURE = "rbxassetid://stub-glow"
+
 -- a raw Beams with every cone and patch field at its first good value, but the one named skip
 local function coneRaw(skip: string?): { [string]: unknown }
 	local raw: { [string]: unknown } = {}
+	if skip ~= "ConeGlowTexture" then
+		raw.ConeGlowTexture = GLOW_TEXTURE
+	end
 	for _, c in FIELDS do
 		if c.cone and c.name ~= skip then
 			raw[c.name] = c.good[1]
@@ -656,6 +698,47 @@ test(
 )
 
 test(
+	"ConeGlowTexture: a non-empty string kept; absent unset; empty or anything else warned; hasCones needs it",
+	function()
+		local function textured(texture: unknown): (Beams, { string })
+			local raw = coneRaw("ConeGlowTexture")
+			raw.ConeGlowTexture = texture
+			local warn, lines = warner()
+			return VenueBeams.of(venue(raw), warn), lines
+		end
+		local kept, keptLines = textured(GLOW_TEXTURE)
+		eq(kept.coneGlowTexture, GLOW_TEXTURE, "a string texture")
+		eq(#keptLines, 0, "a string texture's warnings")
+		assert(VenueBeams.hasCones(kept), "cones with a texture")
+		local absent, absentLines = textured(nil)
+		eq(absent.coneGlowTexture, nil, "no texture")
+		eq(#absentLines, 0, "no texture's warnings")
+		assert(not VenueBeams.hasCones(absent), "cones with no texture")
+		local bad: { unknown } = { "", 12 }
+		for _, v in bad do
+			local b, lines = textured(v)
+			eq(b.coneGlowTexture, nil, "a bad texture")
+			eq(#lines, 1, "a bad texture's warnings")
+			assert(string.find(lines[1], ID, 1, true) ~= nil, "the warning names no venue")
+			assert(not VenueBeams.hasCones(b), "cones with a bad texture")
+		end
+	end
+)
+
+test("the stadium's cone values are ECLIPSE's, and the pool's brightness its own", function()
+	local b = Kit.ShowVenues.hanmadang.Beams
+	local D = Kit.Detail
+	eq(b.ConeCoreT, D.BEAM_T, "ConeCoreT")
+	eq(b.ConeGlowT, D.BEAM_GLOW_T, "ConeGlowT")
+	eq(b.ConeGlowWidth, D.BEAM_GLOW_W, "ConeGlowWidth")
+	eq(b.ConeBrightness, D.BEAM_BRIGHTNESS, "ConeBrightness")
+	eq(b.ConeGlowTexture, D.HAZE_TEXTURE, "ConeGlowTexture")
+	eq(b.ConeShaft, Kit.ClubLife.Rave.Cones.Shaft, "ConeShaft")
+	-- the pool's look is pinned: this literal is the check, the brightness PatchT and its image were set at
+	eq(b.PatchBrightness, 1, "PatchBrightness")
+end)
+
+test(
 	"the real Kit's stadium entry sets every brief 44 field with no warning and draws cones; ECLIPSE's none",
 	function()
 		local entry = Kit.ShowVenues.hanmadang
@@ -668,6 +751,7 @@ test(
 			assert(v ~= nil, "the stadium's " .. c.name .. " is not set")
 			eq(v, raw[c.name], "the stadium's " .. c.name)
 		end
+		eq(b.coneGlowTexture, raw.ConeGlowTexture, "the stadium's ConeGlowTexture")
 		assert(b.headRange ~= nil and b.headTiltMax ~= nil, "the stadium's head limits")
 		assert(VenueBeams.hasCones(b), "the stadium draws no cones")
 		local eclipse = VenueBeams.of(Kit.ShowVenues.eclipse, warn)
