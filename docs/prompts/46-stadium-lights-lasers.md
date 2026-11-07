@@ -420,7 +420,7 @@ Settled by the director so nothing is left open:
 71. **Less clutter from the stadium lasers at full firing** (the user, 2026-11-06, with a screenshot: "The lasers at full firing count looks like a mess"; three answers the rec, one the user's own).
     - How many: "About a third, taking turns": at the highest energy about 24 of the 72 lasers fire at a time, swapping by group on the beat. Every laser together only in whole-rig bursts on peak drops.
     - How they move: "Mirror across the stadium": each group moves in step with its mirror image on the far side, so crossings form clean X and V shapes.
-    - The fan: "3 beams, normal scenes": 3 beams per laser, going to 5 only for tower shapes (item 64) and peak bursts.
+    - The fan: "1 beam per laser" (the user, 2026-11-06, seeing 3 beams at full firing still read as a lattice; the rec): 1 beam per laser in normal scenes and rapid firing, going to 5 only for tower shapes (item 64) and peak bursts.
     - The line: "Very slightly thinner" (the user's own; the rec was thinner and less bright): a very small width reduction, brightness unchanged.
     ECLIPSE doesn't change. Items 62 and 64 keep their own firing inside these limits. Owner: b9, with b5 for items 62 and 64.
     Tower shapes follow the limit (the user: "3 per tower, 24 lasers", the rec): item 64's shapes use 3 lasers on each of the 8 towers, 5 beams each.
