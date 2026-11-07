@@ -425,19 +425,34 @@ def _solids(parts: Sequence[Row], corners: CornersFn) -> tuple[dict[int, Solid],
 
 def _pairs(boxes: dict[int, Box3], pad: float) -> list[tuple[int, int]]:
     """Each pair i < j of boxes that touch within `pad` (overlap by more than -pad when pad is negative), once, through
-    the CELL plan hash."""
+    the CELL plan hash, each cell swept along x. The sweep's stop is exact: a cell's boxes run by rising x0, so once one
+    starts past a's reach (a[3] + pad, the test _touch makes) so do the rest. No box's x is NaN or infinite here, since
+    _cells has floored it. Callers sort what they make of the pairs, so the pairs' order is free."""
     grid: dict[tuple[int, int], list[int]] = {}
-    for index in sorted(boxes):
+    for index in boxes:
         for cell in _cells(boxes[index], max(pad, 0.0)):
             grid.setdefault(cell, []).append(index)
     out: list[tuple[int, int]] = []
     seen: set[tuple[int, int]] = set()
     for members in grid.values():
-        for i, j in itertools.combinations(members, 2):
-            if (i, j) in seen or not _touch(boxes[i], boxes[j], pad):
-                continue
-            seen.add((i, j))
-            out.append((i, j))
+        members.sort(key=lambda m: boxes[m][0])
+        count = len(members)
+        for at, i in enumerate(members):
+            a = boxes[i]
+            reach = a[3] + pad
+            for later in range(at + 1, count):
+                j = members[later]
+                b = boxes[j]
+                if not b[0] <= reach:
+                    break
+                # _touch's other five comparisons, in line: this runs for millions of pairs
+                if not (a[0] <= b[3] + pad and a[1] <= b[4] + pad and b[1] <= a[4] + pad and a[2] <= b[5] + pad
+                        and b[2] <= a[5] + pad):
+                    continue
+                pair = (i, j) if i < j else (j, i)
+                if pair not in seen:
+                    seen.add(pair)
+                    out.append(pair)
     return out
 
 
