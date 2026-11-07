@@ -1,17 +1,21 @@
 --!strict
--- The stadium's special moments on its heads (ECLIPSE's rule, RaveRigCones.aimHeads; brief 46 item 51): from a peak
--- drop's lead through the ease after it every head aims by the moment's shape (ClubRave.momentAim) at the venue's own
--- floor, up at Air of the way to its own height, in the cones' level (the lead's black, the moment's pulse, the ease's
+-- The stadium's special moments on its heads (ECLIPSE's rule, RaveRigCones.aimHeads; brief 46 items 51 and 80): from a
+-- peak drop's lead through the ease after it every head aims by the moment's shape (ClubRave.momentAim) on the venue's own
+-- floor, the shape the Beams' MomentRing of the floor's half and the aim MomentAir of the way up to the head's own height
+-- (0: the floor, so the pools move across the crowd), in the cones' level (the lead's black, the moment's pulse, the ease's
 -- looks) whatever the scene gives, at MomentPanSpeed. The aim is momentBlend of the way from the session's aim to the
--- shape's, the two taken as world points as ClubRig lerps them. Pure Luau, no Roblox API: every value is passed in.
---   StadiumMoments.factor(manifest, C, warn) -> number?
+-- shape's, the two taken as world points as ClubRig lerps them. Pure Luau, no Roblox API: every value is passed in. C, the
+-- rave's cones values, stay as they are: ECLIPSE aims by them.
+--   StadiumMoments.factor(manifest, C, beams, warn) -> number?
 --     how much faster than the lap the circle turns the fastest-turning beam, over the venue's heads and floor
---     (ClubRave.momentFactor at MomentRing of the floor's short half): VenueHeadLevels' deps.momentFactor. nil, warned,
---     with no floor
---   StadiumMoments.new(manifest, C, warn) -> Moments?
+--     (ClubRave.momentFactor at the moment's ring of the floor's short half): VenueHeadLevels' deps.momentFactor. nil,
+--     warned, with no floor
+--   StadiumMoments.new(manifest, C, beams, warn) -> Moments?
 --     the moments over manifest (its fixtures are the heads, head N's level the State's coneG[N]), C the rave's cones
---     values (ClubRave.params' cones). The floor is the one manifest zone other zones name as their parent, its centre
---     and plan halves in world studs. nil, warned, with no such zone: the rig runs with no moments
+--     values (ClubRave.params' cones), beams the venue's (VenueBeams.of): a frozen copy of C with the Beams' momentRing and
+--     momentAir as its MomentRing and Air, made once here. Beams missing either keep C's two, warned. The floor is the one
+--     manifest zone other zones name as their parent, its centre and plan halves in world studs. nil, warned, with no such
+--     zone: the rig runs with no moments
 --   StadiumMoments.write(m, s, frame) -> { FixtureIntent }?
 --     s the heads' State this frame (VenueHeadLevels.state; nil under reduce motion, with no track or no grid). While
 --     s has a moment, an intent for each of frame.heads[1 .. frame.headCount], in their order, in records m holds and
@@ -26,6 +30,7 @@ local Aim = require("./Show/Aim")
 local ClubRave = require("./ClubRave")
 local ClubWarn = require("./ClubWarn")
 local ShowTypes = require("./Show/ShowTypes")
+local VenueBeams = require("./VenueBeams")
 
 type FixtureIntent = ShowTypes.FixtureIntent
 type Fixture = ShowTypes.Fixture
@@ -33,11 +38,13 @@ type Manifest = ShowTypes.Manifest
 type Zone = ShowTypes.Zone
 type Vec3 = ShowTypes.Vec3
 type Values = ClubRave.Values
+type Beams = VenueBeams.Beams
 
 local MODULE = "StadiumMoments"
 local TURN = 2 * math.pi -- a full turn, in radians
 local NO_FLOOR = "the manifest has no one zone that other zones name as their parent; the heads run no moments"
 local NOT_IN_MANIFEST = "an intent names a fixture that isn't in the manifest; it keeps the session's intent"
+local NO_SHARES = "the venue's Beams have no MomentRing or no MomentAir; its special moments keep the rave's"
 local NO_AIM = "a session intent has no aim through a moment; the head takes the shape's aim alone"
 
 -- a head: its fixture, its bearing round the floor's middle (a share of a turn, ClubRave.momentAim's a) and its speed
@@ -81,22 +88,35 @@ local function floorY(floor: Zone): number
 	return floor.center.y - floor.halfExtents.y
 end
 
-function StadiumMoments.factor(manifest: Manifest, C: Values, warn: (message: string) -> ()): number?
+-- C with the Beams' ring and air in place of its own, C itself (warned) when the Beams lack either
+local function conesOf(C: Values, beams: Beams, warn: (message: string) -> ()): Values
+	local ring, air = beams.momentRing, beams.momentAir
+	if ring == nil or air == nil then
+		warn(MODULE .. ": " .. NO_SHARES)
+		return C
+	end
+	local cones = table.clone(C)
+	cones.MomentRing, cones.Air = ring, air
+	return table.freeze(cones)
+end
+
+function StadiumMoments.factor(manifest: Manifest, C: Values, beams: Beams, warn: (message: string) -> ()): number?
 	local floor = floorOf(manifest)
 	if floor == nil then
 		warn(MODULE .. ": " .. NO_FLOOR)
 		return nil
 	end
+	local cones = conesOf(C, beams, warn)
 	local c, y = floor.center, floorY(floor)
 	local heads: { ClubRave.Head } = {}
 	for i, f in manifest.fixtures do
 		local dx, dz = f.position.x - c.x, f.position.z - c.z
-		heads[i] = { r = math.sqrt(dx * dx + dz * dz), drop = (1 - C.Air) * (f.position.y - y) }
+		heads[i] = { r = math.sqrt(dx * dx + dz * dz), drop = (1 - cones.Air) * (f.position.y - y) }
 	end
-	return ClubRave.momentFactor(C.MomentRing * math.min(floor.halfExtents.x, floor.halfExtents.z), heads)
+	return ClubRave.momentFactor(cones.MomentRing * math.min(floor.halfExtents.x, floor.halfExtents.z), heads)
 end
 
-function StadiumMoments.new(manifest: Manifest, C: Values, warn: (message: string) -> ()): Moments?
+function StadiumMoments.new(manifest: Manifest, C: Values, beams: Beams, warn: (message: string) -> ()): Moments?
 	local floor = floorOf(manifest)
 	if floor == nil then
 		warn(MODULE .. ": " .. NO_FLOOR)
@@ -115,7 +135,7 @@ function StadiumMoments.new(manifest: Manifest, C: Values, warn: (message: strin
 		out[i] = { fixtureId = f.id, intensity = 0, valid = true }
 	end
 	return {
-		cones = C,
+		cones = conesOf(C, beams, warn),
 		floor = floor,
 		places = places,
 		byId = byId,

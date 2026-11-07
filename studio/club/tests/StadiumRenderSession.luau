@@ -140,6 +140,28 @@ local function loadSessionModules(K: World)
 	K.modules.ClubRigLed = K.Mock.load(K.ledSrc, "ClubRigLed", K.modules)
 	K.modules.RigWatch = K.Mock.load(K.watchSrc, "RigWatch", K.modules)
 	K.RigWatch = K.modules.RigWatch
+	-- the shared beat, which ClubBeatPlace reads from the published Configuration, over the same tracks and the venue's values;
+	-- the mock's task has no spawn, and the source answers at once
+	K.Mock.load("return task", "task", {}).spawn = function(fn: (...any) -> ())
+		fn()
+	end
+	K.modules.ClubBeatPlace = {
+		source = function(_: string): any
+			local beat = K.Kit.ShowVenues.hanmadang.Beat
+			return K.modules.ClubBeat.new({
+				venue = "hanmadang",
+				tracks = require("../client/Show/TrackData"),
+				tempo = {},
+				beatsPerBar = K.Kit.ClubLife.BarBeats,
+				params = { energyStep = beat.EnergyStep, maxLate = beat.MaxLate, accent = nil },
+				cuesOf = function(_: string): any
+					return {}
+				end,
+			})
+		end,
+	}
+	K.modules.StadiumRings = K.Mock.load(K.ringsSrc, "StadiumRings", K.modules)
+	K.StadiumRings = K.modules.StadiumRings
 	K.modules.VenueLevel = K.VenueLevel
 	K.modules.StadiumStrips = K.Mock.load(K.stripsSrc, "StadiumStrips", K.modules)
 	K.StadiumStrips = K.modules.StadiumStrips

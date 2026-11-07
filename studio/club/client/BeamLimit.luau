@@ -8,15 +8,16 @@
 --     input.polygons, .zMax and .zTop are the plan's Roof.DryZone, .ground its Root.z, .inside DryZone.inside, .centreX,
 --     .centreY and .floorZ the plan's Floor.Centre and Floor.Z, .rings the plan's Production.Rings. The footprint's radius is
 --     precomputed: the largest distance from the centre to a polygon's vertex
---   BeamLimit.allowed(limit, ox, oy, oz, ex, ey, ez) -> number
---     the studs of the world segment origin to end the beam may draw, the least of:
+--   BeamLimit.allowed(limit, ox, oy, oz, ex, ey, ez, drops?) -> number
+--     drops (nil: none) how far each plan ring stands under its plan height now (RingRipple's), by input.rings' index. The studs of the world segment origin to end the beam may draw, the least of:
 --       the segment's whole length;
 --       a beam that starts at or below ZMax and rises past it, where it crosses ZMax over a polygon (over none it goes
 --         out into the open, and rule three leaves it alone);
 --       any other beam, where it leaves the footprint's radius from the centre (none for a beam never inside it), and
 --         one that starts above ZMax and rises past ZTop, the roof's highest, where it crosses ZTop over a polygon;
 --       a beam that starts above the floor and reaches it, at the floor;
---       where it first enters a ring's band (its annulus between ZMin and ZMax), but for a band it starts inside.
+--       where it first enters a ring's band (its annulus between ZMin and ZMax, lowered by its drop), but for a band it
+--         starts inside.
 -- Allocation: none. State: each Limit's own, read only; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.BeamLimit. Mirror of studio/club/client/BeamLimit.luau.
 -- Test: studio/club/tests/show/beam_limit.luau.
@@ -153,7 +154,16 @@ local function bandShare(b: Band, ox: number, oy: number, oz: number, dx: number
 	return if lo > 0 and lo <= hi then lo else 1
 end
 
-function BeamLimit.allowed(l: Limit, ox: number, oy: number, oz: number, ex: number, ey: number, ez: number): number
+function BeamLimit.allowed(
+	l: Limit,
+	ox: number,
+	oy: number,
+	oz: number,
+	ex: number,
+	ey: number,
+	ez: number,
+	drops: { number }?
+): number
 	local dx, dy, dz = ex - ox, ey - oy, ez - oz
 	local share = 1
 	if oy <= l.topY and ey > l.topY then
@@ -173,8 +183,10 @@ function BeamLimit.allowed(l: Limit, ox: number, oy: number, oz: number, ex: num
 	if oy > l.floorY and ey < l.floorY then
 		share = math.min(share, (l.floorY - oy) / dy)
 	end
-	for _, band in l.bands do
-		share = math.min(share, bandShare(band, ox, oy, oz, dx, dy, dz))
+	for i, band in l.bands do
+		-- a band lowered by its drop is the beam raised by it
+		local lift = if drops ~= nil then drops[i] else 0
+		share = math.min(share, bandShare(band, ox, oy + lift, oz, dx, dy, dz))
 	end
 	return share * math.sqrt(dx * dx + dy * dy + dz * dz)
 end

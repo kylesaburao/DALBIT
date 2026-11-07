@@ -37,6 +37,12 @@ the `SharedFamilyScene*` files by name first, then generate; unchanged ones retu
 (`/usr/bin/python3`): 3.15 rewrites most plan files while still printing ALL PASS. A merge of numerics inputs makes the
 data stale, so a landing needs a hold on those merges from the director.
 
+## Item 75, the floor's bands
+Matte brass: `Kit.SeoulStadium.Finish.FloorBand` (SmoothPlastic, Palette Brass's colour), `F_BAND` in `seoul_stadium_floor.py`. Live in MOONLIGHT at plan version ef8c6331da6c. The up-lights under the floor stay as built, since dancers passed; reopen only if matte brings the wash back.
+
+## Item 77, the rings' ripple (client only)
+`RingRipple.luau` (pure: phase from song position through `ClubBeat`'s public API, drops, re-aim), `StadiumRings.luau` (glue, binds through `RigWatch`, queues into StadiumRig's one `BulkMoveTo`), `Kit.ShowVenues.hanmadang.Ripple` (Travel 6, LagCycles 1/8, CalmBarsPerCycle 16, HighBarsPerCycle 4, EnergyCalm 0, EnergyHigh 0.6, EaseBars 4, DropStep 0.02, SlewMax 8). Rings, lines, strips, heads, lasers and bars ride; 15 hangers stretch, 36 cross members follow their two rings, 10 PA carriers slant to the still PA hanger. Lasers re-aim through `LaserFan`, heads through tilt, `BeamLimit` takes each ring's drop. Reduce motion holds at the top. Tests: `show/ring_ripple`, `stadium_render_rings` (item 65 over every ring laser, yaw, y and d). Only Play can judge the carriers' clearance and look, the ride under streaming and far-end steadiness.
+
 ## Live
 Grafted in MOONLIGHT from main 81a92085, plan version 5e47d48c88b0, 2026-11-06: Production 100 chunks, Stadium 10. Stamps
 `BuildVersion_Production` and `BuildVersion_Stadium`; the root's `BuildVersion` stays 78a322841ac1. Below, Roof, Site and
