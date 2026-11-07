@@ -11,7 +11,8 @@
 -- cue's progress in [0, 1]; motion the comfort motion scale; step the current gate step; chaseOffset and chaseStride
 -- the fragmented chase's keyed walk; swap whether the projector leads with its other group; ring the projector's
 -- coordinate, seed its keyed hash, fireGroup the rapid_fire step's group and calm whether reduced motion holds a pulse
--- look steady. Outputs: x, y; mask in
+-- look steady; beat the frame's beat, burst the frame's whole-rig burst and laserGroup the projector's turn (NO_GROUP: none).
+-- Outputs: x, y; mask in
 -- [0, 1] (the ray's share of its look's intensity); group 0 or 1 (which pulse or colour group the ray is in).
 -- Every motion term is multiplied by motion (the tunnel scales its rotation speed instead); progress-driven growth is
 -- not motion and isn't scaled. Every reversal is sinusoidal (no triangle waves). A field may write a direction outside
@@ -36,7 +37,9 @@
 --     so tiltAmplitude alone sets how low it reaches;
 --   rapid_fire: the pendulum's fan and sweep, its mask the step's group: a sector of chaseSectors chasing round the ring,
 --     alternate sectors of alternateSectors, each ray by a keyed draw per step under randomShare (seekable), or all (burst);
---     all under calm;
+--     all under calm. A projector with a laserGroup (LaserGroups) lights these only on its turn of turnBeats, and at most
+--     LaserGroups' three rays nearest the middle; the frame's burst lights every ray of every laser; calm holds one group
+--     steady on those three rays with no burst;
 --   tower_shapes: a held fan; the renderer aims it from LaserFrame.shape, which Lasers fills.
 -- Pulse kinds: none (smooth), gate (every gateStepBeats, every ray), alternate (every gateStepBeats, group step % 2),
 -- stab (every periodBeats, attack and decay), heartbeat (every periodBeats, two pulses heartbeatSpacingBeats apart),
@@ -47,6 +50,7 @@
 -- Pure: no Roblox API, no Kit, no state; allocates nothing. ModuleScript at ReplicatedStorage.DalbitClub.Show.LaserLooks.
 -- Mirror of studio/club/client/Show/LaserLooks.luau.
 local KeyedRandom = require("./KeyedRandom")
+local LaserGroups = require("../LaserGroups")
 local Motion = require("./Motion")
 local RoomNames = require("./RoomNames")
 local RoomTypes = require("./RoomTypes")
@@ -82,6 +86,10 @@ local ACCENT_USE: { None: AccentUse, Group: AccentUse, All: AccentUse } =
 	{ None = "none", Group = "group", All = "all" }
 LaserLooks.AccentUse = table.freeze(ACCENT_USE)
 
+-- a RaySample.laserGroup with no turn; LaserGroups' groups count from 1
+local NO_GROUP = 0
+LaserLooks.NO_GROUP = NO_GROUP
+
 export type RaySample = {
 	index: number,
 	count: number,
@@ -99,6 +107,9 @@ export type RaySample = {
 	seed: number,
 	fireGroup: RoomTypes.FireGroup,
 	calm: boolean,
+	beat: number,
+	burst: boolean,
+	laserGroup: number,
 	x: number,
 	y: number,
 	mask: number,
@@ -267,19 +278,40 @@ end
 
 local FIRE_GROUP = RoomNames.FireGroup
 
+-- whether this step's group picks ray k of the sample's projector
+local function firePicks(s: RaySample, p: RoomTypes.LaserPatternParams, k: number): boolean
+	local group = s.fireGroup
+	if s.calm or group == FIRE_GROUP.Burst then
+		return true
+	elseif group == FIRE_GROUP.Chase then
+		return math.floor(s.ring * p.chaseSectors) == s.step % p.chaseSectors
+	elseif group == FIRE_GROUP.Alternate then
+		return math.floor(s.ring * p.alternateSectors) % GROUPS == s.step % GROUPS
+	end
+	local draw = KeyedRandom.extendInt(KeyedRandom.extendInt(s.seed, k), s.step)
+	return KeyedRandom.toUnit(draw) < p.randomShare
+end
+
 -- the share of its look's intensity a rapid_fire ray takes on this step: the one place that says which rays of which
 -- lasers a step lights
 local function fireMask(s: RaySample, p: RoomTypes.LaserPatternParams): number
-	local group = s.fireGroup
-	if s.calm or group == FIRE_GROUP.Burst then
+	if s.laserGroup == NO_GROUP then
+		return if firePicks(s, p, s.index) then 1 else 0
+	elseif s.burst and not s.calm then
 		return 1
-	elseif group == FIRE_GROUP.Chase then
-		return if math.floor(s.ring * p.chaseSectors) == s.step % p.chaseSectors then 1 else 0
-	elseif group == FIRE_GROUP.Alternate then
-		return if math.floor(s.ring * p.alternateSectors) % GROUPS == s.step % GROUPS then 1 else 0
 	end
-	local draw = KeyedRandom.extendInt(KeyedRandom.extendInt(s.seed, s.index), s.step)
-	return if KeyedRandom.toUnit(draw) < p.randomShare then 1 else 0
+	-- a nil beat holds one group, so reduced motion doesn't take turns
+	local beat = if s.calm then nil else s.beat
+	if not (LaserGroups.lit(s.laserGroup, beat, p.turnBeats, false) and firePicks(s, p, s.index)) then
+		return 0
+	end
+	local picked = 0
+	for k = 1, s.count do
+		if firePicks(s, p, k) then
+			picked = LaserGroups.with(picked, k)
+		end
+	end
+	return if LaserGroups.keep(s.index, picked) then 1 else 0
 end
 
 local function rapidFire(s: RaySample, p: LaserParams)

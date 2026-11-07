@@ -8401,15 +8401,17 @@ do
 		}),
 	})
 	-- the lasers' tuning the stadium changes from Show.Lasers. spreadShare + scanAmplitude reaches x 1 and no further, as a
-	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt rests every look low over the
-	-- crowd in the Beams' pitch windows; tiltAmplitude lifts one to the rings' height and drops a roof sweep from the top;
+	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt rests every look low across
+	-- the bowl in the Beams' pitch windows; tiltAmplitude lifts one to the rings' height and drops a roof sweep from the top;
 	-- tunnelRadius and tunnelCenterY keep SUPERNOVA's ring wide, from the bottom of the tilt range to a little short of the
 	-- top; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on hits"). Pulse timings and
 	-- levels stay ECLIPSE's. patterns: rapid firing and tower shapes (Show/RoomTypes.LaserPatternParams gives each field):
 	-- on a club track a phrase takes them at 0.8 of its track's top phrase energy, 16ths from 0.9, a stretch of at least 8
-	-- beats, which leaves a drop's 4-beat landing alone; a hard track gives them its drops, then its loudest phrases up to
-	-- hardShare of its phrase time (item 72, the user: "About half of a hard track"); each fire group holds 2 bars, each shape 4 (the user's answer), the shapes
+	-- beats, which leaves a drop's 4-beat landing alone; a hard track gives them its peaks, its drops, then its other phrases, each
+	-- loudest first, up to hardShare of its phrase time (item 72, the user: "About half of a hard track"); each fire group holds 2 bars, each shape 4 (the user's answer), the shapes
 	-- in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross
+	-- the beats of each laser group's turn, for the room's looks and for rapid_fire alike (item 71, LaserGroups)
+	local STADIUM_LASER_STEP_BEATS = 1
 	local STADIUM_LASER_PATTERNS = table.freeze({
 		minEnergy = 0.8,
 		fastEnergy = 0.9,
@@ -8427,6 +8429,7 @@ do
 		chaseSectors = 8,
 		alternateSectors = 8,
 		randomShare = 0.3,
+		turnBeats = STADIUM_LASER_STEP_BEATS,
 		shapeOffsets = table.freeze({ 1, 2, 3, 4 }),
 		shapeBars = 4,
 		cutBeats = 1,
@@ -8463,13 +8466,12 @@ do
 		Leak = true,
 		Vip = true,
 	})
-	-- the tower shapes' fan (brief 46 item 64, TowerShapes), hanmadang.Show.TowerShapes: lowZ, the lowest a beam aims, in
-	-- plan studs above the street, is a placeholder at the first inner wall's top (house.stadium.inner_glazing.*) until
-	-- item 65 names that height; fanShare, the share of the height from lowZ to a column's top that the fan's beams span,
+	-- the tower shapes' fan (brief 46 item 64, TowerShapes), hanmadang.Show.TowerShapes, from the plan's LaserWall up a
+	-- column: fanShare, the share of the height from there to the column's top that the fan's beams span,
 	-- which the scan moves it through; past, the studs a beam reaches beyond its column's axis, to meet the column in a cast;
 	-- perTower, how many of each tower's Wall and Speaker lasers draw the shape, in their rows' order (item 71: "3 per
 	-- tower, 24 lasers"), the rest going dark with the other lasers
-	local STADIUM_TOWER_SHAPES = table.freeze({ lowZ = 30, fanShare = 0.5, past = 1, perTower = 3 })
+	local STADIUM_TOWER_SHAPES = table.freeze({ fanShare = 0.5, past = 1, perTower = 3 })
 	-- CL.Show with the stadium's laser rows and tuning, its own Families and its TowerShapes: every other field is
 	-- CL.Show's own table
 	local function stadiumShow()
@@ -8619,8 +8621,10 @@ do
 				-- the pool ellipse's longest stretch along the beam's lean (1 / cos of the incidence, held here so a
 				-- grazing beam's pool stays a pool)
 				PatchStretchMax = 3,
-				-- the stadium lasers' width over the room's (answer 1: five times as thick)
-				LaserWidth = 5,
+				-- the stadium lasers' width over the room's
+				LaserWidth = 4.5,
+				-- beats each group of lasers fires before the next group's turn (LaserGroups)
+				LaserStepBeats = STADIUM_LASER_STEP_BEATS,
 				-- the lasers' Beam.Brightness: its documented top (the Beam reference: 0 to 10000) (answer 1)
 				LaserBrightness = 10000,
 				-- the Beam.Brightness of a laser showing a colour; white keeps LaserBrightness. A Beam washes to white at
@@ -8631,22 +8635,20 @@ do
 				-- (answer 1)
 				LaserEmission = 1,
 				-- studs: a scanning laser beam's longest length: past the far drum from any lens, so only a hit, the
-				-- plan's limits or the head clip end a beam
+				-- plan's limits end a beam
 				LaserReach = 500,
 				-- degrees: a laser's pan either side of the bowl's centre, for the classes built facing out (Out, Down)
 				-- and in (Wall, Speaker)
 				LaserPanOut = 60,
 				LaserPanIn = 45,
-				-- degrees of elevation a ray's y runs between. A look's rest (Show.Lasers' baseTilt) aims down over the
-				-- bowl and crowd, where the head clip ends the beam; its lift reaches the rings' height; a roof sweep's
-				-- top is steep enough for a pylon lens to clear the outermost ring. Down hangs under that ring, so it
-				-- stops at level: any rise would end on its own band
-				LaserPitchOutLow = -40,
+				-- degrees of elevation a ray's y climbs to, from the lowest its lens and yaw may aim: the top of the first
+				-- inner wall (the plan's LaserWall). A roof sweep's top is steep enough for a pylon lens to clear the
+				-- outermost ring. Down hangs under that ring, so it stops at level: any rise would end on its own band
 				LaserPitchOutHigh = 65,
-				LaserPitchDownLow = -60,
 				LaserPitchDownHigh = 0,
-				LaserPitchInLow = -40,
 				LaserPitchInHigh = 80,
+				-- the power y climbs by: a look's rest and lift stay near level, and only a roof sweep is steep
+				LaserPitchCurve = 2,
 				-- studs: a lit drum wash's SpotLight Range (StadiumFixtures). The built ClubPar's stops short of the floor:
 				-- the highest wash reaches the floor about 37 along its aim, so this is comfortably past that
 				WashRange = 45,
@@ -8668,9 +8670,35 @@ do
 				LeaveRate = LEAVE_RATE,
 				Looks = "SeoulLookData",
 				StartDancing = CL.StartDancing,
-				-- floor spots a drift may range over per dancer: the floor holds far more spots than dancers, so with more
-				-- the crowd would thin out over the bowl; half as many spots again leaves room to drift and keeps it dense
-				DriftRoom = 1.5,
+				-- floor spots a drift may range over per dancer: at the Low count, every spot Spread makes (a dancer's own and
+				-- its Pod, for each of the Full count), so every level's dancers have their pods to drift over
+				DriftRoom = 10,
+				-- the crowd's spots over the floor (FloorSpots.spread; brief 46 item 70, the user: "Spread across the floor"):
+				-- no band at the stage's front, walkers pass between the dancers, and a smaller crowd is a thinner one
+				Spread = table.freeze({
+					-- studs from the floor's centre every spot keeps within: the stage's solids end about 45 out and the
+					-- rim's rails begin about 203 out, each cleared by CL.SpotInset
+					Inner = 52,
+					Outer = 196,
+					-- studs: the spacing a dancer keeps at Inner and at Outer, a falloff so the front stays denser
+					Near = 12,
+					Far = 40,
+					-- draws a dancer's spot is the best of: enough for an even spread with no grid in it
+					Candidates = 40,
+					-- spots round each dancer's own, a drift's next spots: so a dancer drifts where it arrived and the
+					-- crowd's shape holds over a night
+					Pod = 4,
+					-- studs a pod's spot stands from its dancer's: inside the drift's reach, and any two a quarter turn
+					-- apart in reach of each other
+					PodR = table.freeze({ 4.5, 5.5 }),
+					-- draws a pod's spots or a partner's spot may take before it goes without
+					PodTries = 40,
+					Reach = CL.DriftReach,
+					-- every this-many-th dancer stands a pair's gap from the one before, so pairs still form on a floor
+					-- where no others stand that near
+					PairEvery = 10,
+					PairGap = CL.PairGap,
+				}),
 				Shake = table.freeze({
 					Club = CL.Client.ShakeClub,
 					Pit = CL.Client.ShakePit,

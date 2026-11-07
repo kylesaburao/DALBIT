@@ -33,25 +33,7 @@ local R = SeoulNames.Rows
 local K, C = R.Key, R.Columns
 
 -- ---------------------------------------------------------------- stand-ins
--- Roblox's Random: a seeded linear congruential draw (only its range matters to StreetKit)
-local LCG_A, LCG_C, LCG_M = 1103515245, 12345, 2 ^ 31
-local function newRandom(seed: number)
-	local state = math.floor(math.abs(seed)) % LCG_M
-	local function draw(): number
-		state = (LCG_A * state + LCG_C) % LCG_M
-		return state / LCG_M
-	end
-	local rng = {}
-	function rng.NextNumber(_self, lo: number?, hi: number?): number
-		local a, b = lo or 0, hi or 1
-		return a + (b - a) * draw()
-	end
-	function rng.NextInteger(_self, lo: number, hi: number): number
-		return lo + math.floor(draw() * (hi - lo + 1))
-	end
-	return rng
-end
-local RandomStandIn = { new = newRandom }
+local RandomStandIn = Mock.Random
 
 -- the house's Build modules StreetKit calls: Fitout.planter puts a part and returns its soil's height; Hall isn't
 -- called

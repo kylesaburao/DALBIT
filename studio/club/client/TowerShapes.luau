@@ -7,11 +7,9 @@
 --     the Index of the tower offset steps round a ring of count towers from tower index
 --   TowerShapes.column(pylons, index, offset, planX, planY) -> Column?
 --     the column of tower index's target nearest the plan point; nil when pylons has no such tower or it has no columns
---   TowerShapes.low(values, wall) -> number
---     the plan z a fan's low end stands at: wall.Z (the plan's Production.LaserWall, the lowest a stadium laser fires), else
---     values.lowZ while the plan names no wall
 --   TowerShapes.height(values, low, top, scan, k, n) -> number
---     beam k of n's plan z up a column whose top is at top: the fan spans values.fanShare of the height from low to top,
+--     beam k of n's plan z up a column whose top is at top, from low, the plan's Production.LaserWall.Z, the lowest a stadium
+--     laser fires: the fan spans values.fanShare of the height from low to top,
 --     and scan (held to 0..1) places it there: at 0 beam 1 stands at low, at 1 beam n at top
 --   TowerShapes.aim(fromX, fromY, fromZ, column, worldY, past) -> (x, y, z, reach)
 --     the world unit direction from a world point to the column's axis at the world height, and the beam's longest length:
@@ -24,8 +22,7 @@ local LaserScan = require("./LaserScan")
 
 export type Column = LaserScan.Column
 export type Pylon = LaserScan.Pylon
-export type Values = { lowZ: number, fanShare: number, past: number, perTower: number }
-export type Wall = LaserScan.Wall
+export type Values = { fanShare: number, past: number, perTower: number }
 
 local TowerShapes = {}
 
@@ -48,10 +45,6 @@ function TowerShapes.column(pylons: { Pylon }, index: number, offset: number, pl
 		end
 	end
 	return nearest
-end
-
-function TowerShapes.low(values: Values, wall: Wall?): number
-	return if wall ~= nil then wall.Z else values.lowZ
 end
 
 function TowerShapes.height(values: Values, low: number, top: number, scan: number, k: number, n: number): number

@@ -34,9 +34,10 @@
 --       LaserReach   studs, positive: a scanning laser beam's longest length
 --       LaserPanOut, LaserPanIn  degrees in (0, MAX_PAN_DEG]: the pan either side of the bowl's centre, for the classes
 --                    built to face out (Out, Down) and in (Wall, Speaker)
---       LaserPitchOutLow, LaserPitchOutHigh, LaserPitchDownLow, LaserPitchDownHigh, LaserPitchInLow, LaserPitchInHigh
---                    degrees of elevation in [-MAX_PITCH_DEG, MAX_PITCH_DEG]: what a ray's y runs between, per class (Out,
---                    Down, and Wall with Speaker). A pair whose low isn't under its high is left out, warned
+--       LaserPitchOutHigh, LaserPitchDownHigh, LaserPitchInHigh
+--                    degrees of elevation in [-MAX_PITCH_DEG, MAX_PITCH_DEG]: what a ray's y climbs to, per class (Out,
+--                    Down, and Wall with Speaker), from the lowest its lens may aim (LaserScan.lowest)
+--       LaserPitchCurve  positive: the power y climbs by
 --       WashRange    studs in (0, LIGHT_RANGE_MAX]: a lit drum wash's SpotLight Range
 --     as the same names in camelCase: headTiltMax in the show core's tilt (radians, 0 level, positive up, the degrees
 --     less a quarter turn, as EclipseManifest's tiltMax), the rest as given. A field that isn't a number in its range,
@@ -114,12 +115,10 @@ export type Beams = {
 	laserReach: number?,
 	laserPanOut: number?,
 	laserPanIn: number?,
-	laserPitchOutLow: number?,
 	laserPitchOutHigh: number?,
-	laserPitchDownLow: number?,
 	laserPitchDownHigh: number?,
-	laserPitchInLow: number?,
 	laserPitchInHigh: number?,
+	laserPitchCurve: number?,
 	washRange: number?,
 }
 -- a Beams record before its checks
@@ -151,12 +150,10 @@ type Raw = {
 	LaserReach: unknown?,
 	LaserPanOut: unknown?,
 	LaserPanIn: unknown?,
-	LaserPitchOutLow: unknown?,
 	LaserPitchOutHigh: unknown?,
-	LaserPitchDownLow: unknown?,
 	LaserPitchDownHigh: unknown?,
-	LaserPitchInLow: unknown?,
 	LaserPitchInHigh: unknown?,
+	LaserPitchCurve: unknown?,
 	WashRange: unknown?,
 }
 
@@ -234,19 +231,10 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 	local cones, lasers = "its heads draw no cones", "its lasers keep the room's look"
 	local fans = "its lasers run their built fans"
 	local uncapped = "its ring heads have no cap"
-	-- a class's pitch pair checked: both nil (warned) when the low isn't under the high
-	local function pair(low: unknown, high: unknown, name: string): (number?, number?)
-		local lo = field(low, "LaserPitch" .. name .. "Low", PITCH, fans)
-		local hi = field(high, "LaserPitch" .. name .. "High", PITCH, fans)
-		if lo ~= nil and hi ~= nil and lo >= hi then
-			warn("the venue's Beams.LaserPitch" .. name .. "Low is not under its High; " .. fans, id)
-			return nil, nil
-		end
-		return lo, hi
-	end
-	local outLow, outHigh = pair(raw.LaserPitchOutLow, raw.LaserPitchOutHigh, "Out")
-	local downLow, downHigh = pair(raw.LaserPitchDownLow, raw.LaserPitchDownHigh, "Down")
-	local inLow, inHigh = pair(raw.LaserPitchInLow, raw.LaserPitchInHigh, "In")
+	local outHigh = field(raw.LaserPitchOutHigh, "LaserPitchOutHigh", PITCH, fans)
+	local downHigh = field(raw.LaserPitchDownHigh, "LaserPitchDownHigh", PITCH, fans)
+	local inHigh = field(raw.LaserPitchInHigh, "LaserPitchInHigh", PITCH, fans)
+	local curve = field(raw.LaserPitchCurve, "LaserPitchCurve", POSITIVE, fans)
 	local tilt = field(raw.HeadTiltMax, "HeadTiltMax", TILT, "its heads keep today's tilt cap")
 	return table.freeze({
 		headRange = field(raw.HeadRange, "HeadRange", POSITIVE, "its heads keep today's reach"),
@@ -276,12 +264,10 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		laserReach = field(raw.LaserReach, "LaserReach", POSITIVE, fans),
 		laserPanOut = field(raw.LaserPanOut, "LaserPanOut", PAN, fans),
 		laserPanIn = field(raw.LaserPanIn, "LaserPanIn", PAN, fans),
-		laserPitchOutLow = outLow,
 		laserPitchOutHigh = outHigh,
-		laserPitchDownLow = downLow,
 		laserPitchDownHigh = downHigh,
-		laserPitchInLow = inLow,
 		laserPitchInHigh = inHigh,
+		laserPitchCurve = curve,
 		washRange = field(raw.WashRange, "WashRange", LIGHT_RANGE, "its drum washes keep their built reach"),
 	})
 end
@@ -311,31 +297,21 @@ function VenueBeams.headCap(beams: Beams): StadiumHeadCap.Values?
 end
 
 -- a class's window in radians from its degrees
-local function windowOf(pan: number, low: number, high: number): LaserScan.Window
-	return table.freeze({ pan = math.rad(pan), low = math.rad(low), high = math.rad(high) })
+local function windowOf(pan: number, high: number, curve: number): LaserScan.Window
+	return table.freeze({ pan = math.rad(pan), high = math.rad(high), curve = curve })
 end
 
 function VenueBeams.laserScan(beams: Beams): LaserScan.Classes?
 	local panOut, panIn = beams.laserPanOut, beams.laserPanIn
-	local outLow, outHigh = beams.laserPitchOutLow, beams.laserPitchOutHigh
-	local downLow, downHigh = beams.laserPitchDownLow, beams.laserPitchDownHigh
-	local inLow, inHigh = beams.laserPitchInLow, beams.laserPitchInHigh
-	if
-		panOut == nil
-		or panIn == nil
-		or outLow == nil
-		or outHigh == nil
-		or downLow == nil
-		or downHigh == nil
-		or inLow == nil
-		or inHigh == nil
-	then
+	local outHigh, downHigh = beams.laserPitchOutHigh, beams.laserPitchDownHigh
+	local inHigh, curve = beams.laserPitchInHigh, beams.laserPitchCurve
+	if panOut == nil or panIn == nil or outHigh == nil or downHigh == nil or inHigh == nil or curve == nil then
 		return nil
 	end
 	return table.freeze({
-		out = windowOf(panOut, outLow, outHigh),
-		down = windowOf(panOut, downLow, downHigh),
-		inward = windowOf(panIn, inLow, inHigh),
+		out = windowOf(panOut, outHigh, curve),
+		down = windowOf(panOut, downHigh, curve),
+		inward = windowOf(panIn, inHigh, curve),
 	})
 end
 

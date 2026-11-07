@@ -77,8 +77,16 @@ export type EventRow = { jets: EventPermission, confetti: EventPermission, spark
 export type RoomRow = { laser: LaserRow, arch: ArchRow, atmosphere: AtmosphereRow, events: EventRow }
 
 -- one laser projector: coordinate is its v in [0, 1] from the venue topology, side its bank (-1 or +1). tower: its tower's
--- 1-based index by ring order when it draws tower_shapes (nil: it goes dark for them)
-export type Projector = { id: string, rayCount: number, coordinate: number, side: number, tower: number? }
+-- 1-based index by ring order when it draws tower_shapes (nil: it goes dark for them). group: its turn among the rig's
+-- lasers (LaserGroups; nil: rapid_fire holds it to no turns)
+export type Projector = {
+	id: string,
+	rayCount: number,
+	coordinate: number,
+	side: number,
+	tower: number?,
+	group: number?,
+}
 
 -- one ray's intent: x in [-1, 1] across its projector's pan span, y in [0, 1] of its tilt range (0 the lowest allowed)
 export type LaserRay = { x: number, y: number, intensity: number, role: ColourRole, valid: boolean }
@@ -104,7 +112,7 @@ export type LaserFrame = {
 --   minEnergy: the share a phrase needs to take a pattern, for a scene with no rapid; fastEnergy: the share at and above
 --     which rapid_fire asks for fastStep, not slowStep;
 --   dropShare: the share of a phrase's beats in drop sections that makes it a drop phrase;
---   hardShare: the share of a hard-set track's phrase time its patterns aim for, past which only its drops play them;
+--   hardShare: the share of a hard-set track's phrase time its patterns aim for;
 --   minBeats: a stretch shorter than this keeps the scene's own look (a drop's four-beat landing);
 --   fastStep, slowStep: rapid_fire's asked-for step in beats, slowed by Comfort.subdivision past the flash cap;
 --   fireDuty: the share of a step its rays stay on, in (0, 1]; hitEvery: the beats between rapid_fire's white hits;
@@ -112,6 +120,7 @@ export type LaserFrame = {
 --   fireGroups, groupBars: its group order and the bars each group holds;
 --   chaseSectors, alternateSectors: the ring's sectors for the chase and the alternating groups;
 --   randomShare: the share of rays a random step lights;
+--   turnBeats: the beats of each laser group's turn (LaserGroups.lit);
 --   shapeOffsets, shapeBars: the shape order (LaserShape.offset) and the bars each shape holds;
 --   cutBeats: how long the beams stay off before a change; whiteBeats: how long a refire stays white;
 --   scanBeats: the beats of one scan up and down a tower, before comfort's motion scale;
@@ -133,6 +142,7 @@ export type LaserPatternParams = {
 	chaseSectors: number,
 	alternateSectors: number,
 	randomShare: number,
+	turnBeats: number,
 	shapeOffsets: { number },
 	shapeBars: number,
 	cutBeats: number,

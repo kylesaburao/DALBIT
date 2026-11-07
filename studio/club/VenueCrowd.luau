@@ -13,7 +13,8 @@
 --       -- (CrowdLevel). Kit.ShowVenues.eclipse.Crowd.Counts is the same rule (the venue test checks the two agree).
 --   VenueCrowd.spots(o, warn) -> { Point }
 --       -- the venue's dancing spots: o.spots (an explicit list, ECLIPSE's ClubSpots pit spots) when given, else
---       -- FloorSpots.ring(o.floor, o.spacing, o.inset); empty, with a warning, when it has neither or the ring is empty
+--       -- FloorSpots.spread(o.floor, o.spread) when o.spread is (the stadium's), else FloorSpots.ring(o.floor, o.spacing,
+--       -- o.inset); empty, with a warning, when it has no floor or the floor gives none
 --   VenueCrowd.new(o) -> Runner
 --       -- a stopped runner for one venue (Opts below); runner:start() subscribes to the level's changed signal and
 --       -- the tick source, runner:stop() disconnects both and retires every body it holds (idempotent)
@@ -45,8 +46,8 @@
 --             -- (out of sight at the exit it stands at), look(arrival) -> lookIndex (the looks provider); optional
 --             -- at(body) -> Point?: where a body that moves off its arrival spot dances now, for its exit (nil: that spot)
 --   warn      -- (reason, detail?) -> (): ClubWarn's Warner shape, which says each reason and detail once
--- Leavers go newest arrival first, so the spots nearest the list's start (a ring's centre) keep their dancers; an
--- arrival takes the first free spot in the list's order.
+-- Leavers go newest arrival first, so the spots nearest the list's start (a spread's first dancers, spread over the whole
+-- floor; a ring's centre) keep their dancers; an arrival takes the first free spot in the list's order.
 -- Mirror of studio/club/VenueCrowd.luau in the project folder.
 
 local CrowdFlow = require("./CrowdFlow")
@@ -59,6 +60,7 @@ export type Point = CrowdFlow.Point
 export type Levels = CrowdLevel.Levels
 export type Counts = CrowdLevel.Counts
 export type Floor = FloorSpots.Floor
+export type Spread = FloorSpots.Spread
 export type Body = unknown
 export type Disconnect = () -> ()
 export type Warner = (reason: string, detail: string?) -> ()
@@ -69,7 +71,13 @@ export type Adapter = {
 	look: (arrival: number) -> number,
 	at: ((body: Body) -> Point?)?,
 }
-export type SpotOpts = { spots: { Point }?, floor: Floor?, spacing: number, inset: number }
+export type SpotOpts = {
+	spots: { Point }?,
+	floor: Floor?,
+	spacing: number,
+	inset: number,
+	spread: FloorSpots.SpreadOpts?,
+}
 export type Opts = {
 	id: string,
 	levels: Levels,
@@ -137,8 +145,9 @@ end
 
 function VenueCrowd.spots(o: SpotOpts, warn: Warner): { Point }
 	local list = o.spots
-	if list == nil and o.floor ~= nil then
-		list = FloorSpots.ring(o.floor, o.spacing, o.inset)
+	local floor, spread = o.floor, o.spread
+	if list == nil and floor ~= nil then
+		list = if spread ~= nil then FloorSpots.spread(floor, spread) else FloorSpots.ring(floor, o.spacing, o.inset)
 	end
 	if list == nil or #list == 0 then
 		warn(REASON.NoSpots)

@@ -399,6 +399,8 @@ Settled by the director so nothing is left open:
     floor, read as 3D) stand. The user adds: "To me, Eclipse reads as a 3d cone despite it being 2d", so ECLIPSE's flat, camera-facing way of drawing
     meets brief 44's ask to read as 3D, and is allowed here. The user also recalls: "in the first iteration where I assume stadium lights copied
     eclipse, the stadium lights looked bugged out like flat 2d triangles", so a plain copy is known to fail: the cause must be found first. Owner: b6.
+    Answers (the user, 2026-11-06, both the rec, after seeing captures): "ECLIPSE's fade + hotter lens": ECLIPSE's two fading, camera-facing beams replace the ribbons, with its smoke and brightness, and a hot
+    lens end, and a new capture is shown before it's accepted. "Yes, fade out above the floor": this changes brief 44's reach. A cone may visibly die out above the floor, and the pool marks where it lands.
 67. **Thicker LEDs, thinner rings** (the user, 2026-11-06: "make the LED strips on the stadium rings thicker themselves, and the outer rings
     thinner to 0.6x. My initial request to make the rings thicker REFERRED to the LEDs"; answers, both the rec). This corrects brief 43
     item 15. Every ring's structure, old and new, goes to 0.6x of today's section (1.8x the original, from 3x). The strips, side and
@@ -421,3 +423,8 @@ Settled by the director so nothing is left open:
     - The line: "Very slightly thinner" (the user's own; the rec was thinner and less bright): a very small width reduction, brightness unchanged.
     ECLIPSE doesn't change. Items 62 and 64 keep their own firing inside these limits. Owner: b9, with b5 for items 62 and 64.
     Tower shapes follow the limit (the user: "3 per tower, 24 lasers", the rec): item 64's shapes use 3 lasers on each of the 8 towers, 5 beams each.
+    More answers (the user, 2026-11-06, all the rec): "At most 24 everywhere": never more than about 24 lasers at any energy, except peak-drop bursts. "Yes, mirror everywhere": every stadium look moves in mirrored pairs, which ends Hypnosis's and Tidal's ring chase and Machine's alternating swap in the stadium, not ECLIPSE. "Stays whole-rig": STAFF's LASER SWEEP lights every laser. "10% thinner": `LaserWidth` 5 to 4.5.
+    The director's call, for the user to overrule: reduce motion holds one group, with no swaps or bursts.
+72. **How much of a track the firing patterns take, and the notice's shortest text** (the user, 2026-11-06, both the rec). "About half of a hard track": rapid firing and tower shapes (items 62, 64), measured at 58% overall and 89% on
+    StadiumRave, take about half of a hard track, and calm scenes fire them only inside a drop. "Use that wording": where item 61's notice doesn't fit, including portrait phones (`ScreenOrientation` is `Sensor`), its shortest form is
+    "Flashing lights: REDUCE MOTION". If measuring shows it clips, b5 brings a shorter one to the user. Owner: b5.

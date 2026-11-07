@@ -79,6 +79,7 @@ local PATTERNS: LaserPatternParams = {
 	chaseSectors = 4,
 	alternateSectors = 4,
 	randomShare = 0.3,
+	turnBeats = 1,
 	shapeOffsets = { 1, 2, 3, 4 },
 	shapeBars = 4,
 	cutBeats = 1,
@@ -266,7 +267,7 @@ test("a hard track's loud phrases take turns; a rapid row plays under the bar; a
 	check(patternAt(peak, 130) == LOOK.RapidFire and patternAt(peak, 170) == nil, "the peak's phrase alone")
 end)
 
-test("a hard track gives its drops, then its loudest phrases, up to hardShare; drops past it stay", function()
+test("a hard track gives its peaks, its drops, then its loudest phrases, up to hardShare", function()
 	local plan = planOf({
 		section(0, 64, LABEL.Drop, 0.2),
 		section(64, 128, LABEL.Main, 0.5),
@@ -277,11 +278,19 @@ test("a hard track gives its drops, then its loudest phrases, up to hardShare; d
 	check(patternAt(plan, 70) ~= nil, "the loudest phrases bring it to the share")
 	check(patternAt(plan, 130) == nil and patternAt(plan, 200) == nil, "the rest keep their own look")
 	local drops = planOf({
-		section(0, 192, LABEL.Drop, 0.3),
-		section(192, 256, LABEL.Main, 0.5),
+		section(0, 96, LABEL.Drop, 0.5),
+		section(96, 192, LABEL.Drop, 0.3),
+		section(192, 256, LABEL.Main, 0.9),
 	}, WHOLE, ROWS, true, {}, CAP_FAST)
-	check(patternAt(drops, 150) ~= nil, "every drop stays past the share")
-	check(patternAt(drops, 200) == nil, "nothing joins them, however loud")
+	check(patternAt(drops, 10) ~= nil and patternAt(drops, 100) ~= nil, "the loudest drops up to the share")
+	check(patternAt(drops, 130) == nil, "drops past the share keep their own look")
+	check(patternAt(drops, 200) == nil, "louder phrases wait for the drops")
+	local peaked = planOf({
+		section(0, 128, LABEL.Drop, 0.5),
+		section(128, 256, LABEL.Main, 0.2),
+	}, WHOLE, ROWS, true, { 240 }, CAP_FAST)
+	check(patternAt(peaked, 230) ~= nil, "a peak's phrase before any drop, however quiet")
+	check(patternAt(peaked, 90) ~= nil and patternAt(peaked, 100) == nil, "then the drops up to the share")
 end)
 
 test("on a hard track a calm row fires only in a drop, and its stretches don't count toward the share", function()
@@ -462,6 +471,59 @@ test("rapid_fire's groups: all four in turn, each lighting its own rays and movi
 		end
 	end
 end)
+
+test(
+	"rapid_fire with groups: one group's turn at a time, three beams, every ray on a burst, one held group when calm",
+	function()
+		local p = laserParams()
+		p.patterns = assert(p.patterns)
+		local projectors: { RoomTypes.Projector } = {}
+		for i = 1, 6 do
+			table.insert(projectors, {
+				id = "G" .. i,
+				rayCount = 5,
+				coordinate = (i - 1) / 6,
+				side = if i <= 3 then -1 else 1,
+				group = (i - 1) % 3 + 1,
+			})
+		end
+		local rig = assert(Lasers.new(projectors).value, "rig")
+		local function lit(frame: RoomTypes.LaserFrame): number
+			local n = 0
+			for _, ray in frame.rays do
+				n += if ray.intensity > 0 then 1 else 0
+			end
+			return n
+		end
+		-- a beat of each group's turn, over a whole group hold, so that burst, chase, alternate and random all play
+		for beat = 32, 64, 0.25 do
+			Lasers.evaluate(rig, FIRE, context(beat + 0.01, false), p, nil)
+			local turn = math.floor(beat + 0.01) % 3 + 1
+			for i, frame in Lasers.frames(rig) do
+				check(
+					lit(frame) <= (if rig.projectors[i].group == turn then 3 else 0),
+					"the turn's lasers, three beams at most"
+				)
+			end
+		end
+		local burst = context(32.01, false)
+		burst.allAccent = true
+		Lasers.evaluate(rig, FIRE, burst, p, nil)
+		check(litCount(rig) == 30, "a burst lights every ray of every laser")
+		local first: { number } = {}
+		for beat = 32, 40, 0.25 do
+			Lasers.evaluate(rig, FIRE, context(beat, true), p, nil)
+			for i, frame in Lasers.frames(rig) do
+				first[i] = if first[i] == nil then lit(frame) else first[i]
+				check(lit(frame) == first[i], "calm holds its lasers steady")
+				check(
+					lit(frame) == (if rig.projectors[i].group == 1 then 3 else 0),
+					"calm holds one group on three beams"
+				)
+			end
+		end
+	end
+)
 
 test("rapid_fire: off between steps, sweeping while it fires, white on hits, the rest accent; seekable", function()
 	local rig, p = newRig(), laserParams()

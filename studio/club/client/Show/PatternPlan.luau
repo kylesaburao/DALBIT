@@ -4,8 +4,9 @@
 -- takes a pattern when the stretch is at least minBeats, so a drop's four-beat landing keeps its own look, and:
 --   - a calm row: never outside a drop, a drop phrase (dropShare of its beats in drop sections) or a phrase holding a major
 --     drop (a peak), and inside one by the rules below;
---   - on a track in the hard set: its drop phrases first, however long, then its loudest other phrases while each brings
---     the patterns' time nearer hardShare of the track's phrase time. Their calm rows' stretches don't fire or count;
+--   - on a track in the hard set: its phrases holding a peak, then its drop phrases, then the others, each kind loudest
+--     first, while each brings the patterns' time nearer hardShare of the track's phrase time. A calm row's stretch off a
+--     drop doesn't fire or count;
 --   - on any other track: its row has rapid and the phrase's energy reaches rapid.minEnergy; or the phrase holds a peak;
 --     or it is a drop phrase and its energy reaches params.minEnergy.
 -- Otherwise, and on BASELINE (no row), the scene's own look plays. Patterns take turns: the track's first phrase with a pattern fires, the next draws
@@ -73,7 +74,10 @@ local function validParams(p: LaserPatternParams): boolean
 	local energies = unit(p.minEnergy) and unit(p.fastEnergy) and unit(p.dropShare) and unit(p.hardShare)
 	local steps = positive(p.fastStep) and positive(p.slowStep) and positive(p.hitEvery) and positive(p.firePeriod)
 	local fire = p.fireDuty > 0 and p.fireDuty <= 1 and #p.fireGroups > 0 and positive(p.groupBars)
-	local groups = positive(p.chaseSectors) and positive(p.alternateSectors) and unit(p.randomShare)
+	local groups = positive(p.chaseSectors)
+		and positive(p.alternateSectors)
+		and unit(p.randomShare)
+		and positive(p.turnBeats)
 	local shapes = #p.shapeOffsets > 0 and positive(p.shapeBars) and positive(p.cutBeats) and positive(p.whiteBeats)
 	local calm = positive(p.scanBeats) and unit(p.calmDim) and positive(p.calmFadeBeats)
 	return energies and steps and fire and groups and shapes and calm and positive(p.minBeats)
@@ -168,30 +172,33 @@ local function stretchSeconds(input: PlanInput, phrase: Phrase, withCalm: boolea
 	return total
 end
 
--- the phrases a hard-set track gives its patterns: every drop, then the loudest others (ties the earliest) while each
--- brings the patterns' time nearer hardShare of the track's phrase time
+-- a phrase's place in a hard-set track's order: a peak's, a drop's, then any other
+local function tierOf(phrase: Phrase): number
+	return if phrase.peak then 1 elseif phrase.drop then 2 else 3
+end
+
+-- the phrases a hard-set track gives its patterns: by tier, the loudest first (ties the earliest), while each brings the
+-- patterns' time nearer hardShare of the track's phrase time
 local function hardPhrases(input: PlanInput, phrases: { Phrase }): { [Phrase]: boolean }
-	local chosen: { [Phrase]: boolean } = {}
-	local others: { Phrase } = {}
-	local taken, total = 0, 0
+	local total = 0
 	for _, phrase in phrases do
 		total += secondsOf(input.clock.map, phrase.startBeat, phrase.endBeat)
-		if phrase.drop or phrase.peak then
-			chosen[phrase] = true
-			taken += stretchSeconds(input, phrase, true)
-		else
-			table.insert(others, phrase)
-		end
 	end
-	table.sort(others, function(a: Phrase, b: Phrase): boolean
-		if a.energy ~= b.energy then
+	local ordered = table.clone(phrases)
+	table.sort(ordered, function(a: Phrase, b: Phrase): boolean
+		local tierA, tierB = tierOf(a), tierOf(b)
+		if tierA ~= tierB then
+			return tierA < tierB
+		elseif a.energy ~= b.energy then
 			return a.energy > b.energy
 		end
 		return a.startBeat < b.startBeat
 	end)
+	local chosen: { [Phrase]: boolean } = {}
 	local target = input.params.hardShare * total
-	for _, phrase in others do
-		local seconds = stretchSeconds(input, phrase, false)
+	local taken = 0
+	for _, phrase in ordered do
+		local seconds = stretchSeconds(input, phrase, phrase.drop or phrase.peak)
 		if seconds > 0 and taken + seconds / 2 <= target then
 			chosen[phrase] = true
 			taken += seconds
