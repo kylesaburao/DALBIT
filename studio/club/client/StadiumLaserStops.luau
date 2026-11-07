@@ -28,7 +28,7 @@
 --   stops.limit: BeamLimit.Limit?
 -- Allocation per frame: none; the lists when streaming changes them. State: each Stops record's own; the module holds
 -- none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumLaserStops. Mirror of
--- studio/club/client/StadiumLaserStops.luau. Test: studio/club/tests/stadium_render.luau.
+-- studio/club/client/StadiumLaserStops.luau. Test: studio/club/tests/stadium_render_lasers.luau.
 local BeamCast = require("./BeamCast")
 local BeamLimit = require("./BeamLimit")
 local StadiumRigNames = require("./StadiumRigNames")

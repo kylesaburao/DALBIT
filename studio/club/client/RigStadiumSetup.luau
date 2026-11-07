@@ -53,7 +53,7 @@
 --   the plan; all warned and left as built with no plan.
 -- State: none at module level; what each function makes is its session's. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.RigStadiumSetup. Mirror of studio/club/client/RigStadiumSetup.luau.
--- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
+-- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_session.luau (its header has the sources).
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

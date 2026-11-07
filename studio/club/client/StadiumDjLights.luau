@@ -18,7 +18,7 @@
 --     Warned once: no light bound at the first frame (not streamed in, or not built), no section to look in
 -- State: each start's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumDjLights. Mirror of
 -- studio/club/client/StadiumDjLights.luau.
--- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
+-- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_fixtures.luau (its header has the sources).
 local RunService = game:GetService("RunService")
 
 local ClubRave = require("./ClubRave")

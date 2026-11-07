@@ -64,7 +64,7 @@
 -- its size moved a step; the colour sequence once per colour change; the beams' fades once per level and close step in a
 -- Cones record's cache.
 -- State: each Cones record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumCones.
--- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render.luau.
+-- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render_heads.luau.
 local BeamCast = require("./BeamCast")
 local ConeShape = require("./ConeShape")
 local FixturePose = require("./FixturePose")
