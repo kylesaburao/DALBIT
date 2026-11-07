@@ -33,7 +33,7 @@ Brief: `docs/prompts/46-stadium-lights-lasers.md`. Choices with the user's words
 | 63 | Stronger, narrower cones; at most 2/3 of the 48 ring heads lit (`StadiumHeadCap`); pylons aren't counted | 884d8915 |
 | 65 | Lowest aim: `Production.LaserWall` {R 223.333, Z 30} through `LaserScan.lowest`, near-level rests by `LaserPitchCurve`. Head and landing clips removed | 693579d5 |
 | 69 | Pool starting values `PatchT` 0.5, `PatchHaloScale` 2.2, for the user's eye | 68105873 |
-| 71 | `LaserGroups`, called from `StadiumRig`: 3 groups of 12 mirror pairs, 2 lasers per tower, at most 24 lit at every energy, swapping on the beat; every laser only on `allAccent` bursts; 3 beams, 5 only for tower shapes and bursts; `mirrored` rows in the stadium; `LaserWidth` 4.5; reduce motion holds one group. Exempt: STAFF's sweep, `f.shape`, `f.limited`. Client only, no rebuild | 776fc79f |
+| 71 | `LaserGroups`, called from `StadiumRig`: 3 groups of 12 mirror pairs, 2 lasers per tower, at most 24 lit at every energy, swapping on the beat; every laser only on `allAccent` bursts; 1 beam, 5 only for tower shapes and bursts (`MAX_KEPT`); `mirrored` rows in the stadium; `LaserWidth` 4.5; reduce motion holds one group. Exempt: STAFF's sweep, `f.shape`, `f.limited`. Client only, no rebuild | 776fc79f |
 
 rave.sh on 884d8915: 97 passed, 0 failed.
 
@@ -41,7 +41,7 @@ rave.sh on 884d8915: 97 passed, 0 failed.
 
 ## In flight
 
-**The floor pool isn't settled (item 69).** Reads: quads Enabled, image fetch Success, ends on the floor. From above, with item 66's beams hidden, only a soft curved rim showed at a frame's edge, at a very low level, so flat is supported, not proven. No capture yet has a pool at a real level with the stadium's own music confirmed; that item is in b3's Play batch. The capture decides `PatchT` and `PatchHaloScale`.
+**The floor pool's values aren't settled (item 69).** The quad stood edge-on until cff65ee7 (`POOL_FACE`); it now draws a soft gradient with no wedges (MOONLIGHT 8f69fed7, on a pylon's platform). `PatchT` 0.5 and `PatchHaloScale` 2.2 were set before that. No capture yet shows a pool on the bowl floor at a real level, and how often pools land there is unknown (0 of 15 at one read). A capture or the user's eye sets the values.
 
 ## Next Play list
 
@@ -49,7 +49,7 @@ Rays ending on rings; stubs at a ring's own band and no mid-air ends over the fl
 
 ## Things a successor should know
 
-A helper's turn ending to wait is forced into a hand-back: expect "not finished" reports. A helper stopped on a Monitor's end may need a message to continue. Name each run's log. `Kit` is a numerics input, and main moves often: land with one job that merges main, takes either side of generated files, regenerates and pushes when current. TestPlace2's ground is older than MOONLIGHT's.
+A helper's turn ending to wait is forced into a hand-back: expect "not finished" reports. A helper stopped on a Monitor's end may need a message to continue. A peak burst inside a rapid-firing phrase strobes all 72 (`limited` frames, at most 10 a second): by design of items 62 and 71. Name each run's log. `Kit` is a numerics input, and main moves often: land with one job that merges main, takes either side of generated files, regenerates and pushes when current. TestPlace2's ground is older than MOONLIGHT's.
 
 ## Brief 41 answer 27 (item 20's ClubRig families, Haze and Blasts on; no Play run)
 
