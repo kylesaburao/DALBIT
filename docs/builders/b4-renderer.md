@@ -11,7 +11,8 @@ area as a whole is in `docs/builders/b6-club.md`; b9 holds the club and rig area
 - e8819634 the tracked ECLIPSE proofs; f922eee1 `rave_golden.sh`; 6d7b2303 RigFamilies; 08d05153 RoomBus on the stadium,
   RigClub, StadiumStrobes; 746aa870 RigStadium; 4a3fda15 BASELINE lasers; 898dd60b special moments; 65254e41 RigSession;
   3d90c911 bar strobes on drops and beat flashes; 410dd45c the forwards deleted; 8ad5bef3, b1edba8e tests; 881da412 the DJ
-  front lights' dark cue (`StadiumDjLights.dark`) and the README.; 472f071e a drop's strobes under a room row.
+  front lights' dark cue (`StadiumDjLights.dark`) and the README.; 472f071e a drop's strobes under a room row; d3b9e554
+  item 80, a moment aims at floor level on a ring inside the floor's edge (hanmadang `Beams` `MomentRing` 0.7, `MomentAir` 0).
 - The frame's order is `RigSession`'s: input, begin, heads, frame, step, RoomBus, render. Everything that differs between
   venues is a drive hook or data; `RigFamilies.check` warns one line at start for any family on with no module turning it
   into light, and for any `Show.Families` key it doesn't know.
@@ -31,7 +32,8 @@ advancing. Lasers, strips, Swell and ECLIPSE's ask ran; no RigFamilies line; no 
 lead from 99.267 and lit from 99.704. Under a room row a drop's strobes fire in the stadium, where ECLIPSE's room row wins.
 
 **Open items:**
-- Not yet seen live: a moment's aim shape (only its cone counts were read), an ECLIPSE peak blast. `Emit` isn't readable
+- Not yet seen live: item 80's floor shape, an ECLIPSE peak blast (by reading it can fire; its startup console lines aren't a break).
+  A moment's beam can stop on what stands inside `InnerR` 40 for about 7.5% of the eight's samples. `Emit` isn't readable
   from a property, and `VenueShows.of` read from `execute_luau` returned nil while ECLIPSE's session ran, so that read can't
   prove the wire.
 - ECLIPSE's rig hand-back on streaming out wasn't exercised in Play (the rig stayed present at distance); golden's

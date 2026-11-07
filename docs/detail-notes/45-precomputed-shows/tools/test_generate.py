@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Generator-specific checks: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s docs/detail-notes/45-precomputed-shows/tools -p 'test_*.py'."""
+import contextlib
 import importlib.util
+import io
 import json
 import math
 from pathlib import Path
@@ -13,6 +15,66 @@ from unittest.mock import patch
 SPEC = importlib.util.spec_from_file_location("generate", Path(__file__).with_name("generate.py"))
 GENERATOR = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(GENERATOR)
+
+
+def run_fake_compiler(source):
+    """Drives run_compiler with a small Luau runner; returns its result and what it printed."""
+    with tempfile.TemporaryDirectory() as temp:
+        runner = Path(temp) / "fake_runner.luau"
+        runner.write_text(source)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            return GENERATOR.run_compiler("mode", runner=runner), printed.getvalue()
+
+
+class RunCompilerTests(unittest.TestCase):
+    # luau's stdout is block-buffered on a pipe and its error text is not. Sharing one stream splits a large record
+    # at a buffer boundary around the error text, and the record's JSON error then hides the child's own message.
+    # A 1 MB record shows the split on luau's real buffer; the size is several times the tail left in that buffer.
+    LONG = 'string.rep("x", 1000000)'
+    ABORT = '\nerror("the message")\n'
+
+    def test_failed_child_reports_its_own_error_over_any_record(self):
+        records = {
+            "whole": f"""print('{GENERATOR.RECORD_PREFIX}{{"data":"' .. {self.LONG} .. '"}}')""",
+            "partial": f"""print('{GENERATOR.RECORD_PREFIX}{{"data":"' .. {self.LONG})""",
+        }
+        for name, record in records.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(ValueError, "the message"):
+                    run_fake_compiler(record + self.ABORT)
+
+    def test_large_error_text_does_not_block_the_child(self):
+        with self.assertRaisesRegex(ValueError, "x{1000000}"):
+            run_fake_compiler(f"error({self.LONG})\n")
+
+    def test_unparsable_record_still_raises_when_the_child_succeeds(self):
+        with self.assertRaises(json.JSONDecodeError):
+            run_fake_compiler(f"""print('{GENERATOR.RECORD_PREFIX}{{"data":')\n""")
+
+    def test_success_keeps_phase_lines_and_records(self):
+        first, second = '{"venueId":"v","count":1}', '{"data":{"a":2}}'
+        source = f"""print("PHASE work start")
+print('{GENERATOR.RECORD_PREFIX}{first}')
+print('{GENERATOR.RECORD_PREFIX}{second}')
+"""
+        (coverage, prepared), printed = run_fake_compiler(source)
+        self.assertEqual(coverage, [{"venueId": "v", "count": 1.0}])
+        self.assertEqual(prepared, [{"data": {"a": 2.0}, "transportBytes": len(second)}])
+        lines = printed.splitlines()
+        self.assertEqual(lines[0], "PHASE work start")
+        self.assertEqual([line.split(" seconds=")[0] for line in lines[1:3]], [f"PHASE parse record start transport_bytes={len(first)}", "PHASE parse record done"])
+        self.assertEqual(len(lines), 5)
+
+    def test_success_prints_the_childs_stderr(self):
+        with tempfile.TemporaryDirectory() as temp:
+            child = Path(temp) / "fake_luau"
+            child.write_text("#!/bin/sh\necho a note >&2\n")
+            child.chmod(0o755)
+            printed = io.StringIO()
+            with patch.object(GENERATOR.luau_bundle, "LUAU", str(child)), contextlib.redirect_stdout(printed):
+                self.assertEqual(GENERATOR.run_compiler("mode"), ([], []))
+        self.assertEqual(printed.getvalue(), "a note\n")
 
 
 class GeneratorTests(unittest.TestCase):
