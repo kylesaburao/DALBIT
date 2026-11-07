@@ -8,7 +8,7 @@ a 3D cone or a flat triangle, judged by viewing captures, never by a playtest's 
 ## Files
 Owned for this item: `studio/club/client/StadiumCones.luau`, `ConeShape.luau`, the cone values in
 `Kit.ShowVenues.hanmadang.Beams`, tests `studio/club/tests/show/cone_shape.luau` and the cone part of
-`stadium_render.luau`. Shared: `StadiumHeads` (b2's item 63 cap works on the same level), `RigStadium` and `RigSession`
+`stadium_render_heads.luau`. Shared: `StadiumHeads` (b2's item 63 cap works on the same level), `RigStadium` and `RigSession`
 (b4's renderer merge), `Kit.ShowVenues.hanmadang.Haze` (changing it is the user's question). ECLIPSE doesn't change.
 
 ## State
