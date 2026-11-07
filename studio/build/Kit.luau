@@ -289,6 +289,10 @@ do
 	-- seconds of one breath of a disc glowing at rest (MOON's), and of its quicker pulse when something is new
 	D.BreathePeriod = 3.2
 	D.PulsePeriod = 1.6
+	-- a pressed button's edge while it waits on the server (HudPulse): seconds of one fade out and back, about twice a
+	-- second, and the outline's faint end (its strong end is RingLitTransparency)
+	D.PendingPulsePeriod = 0.5
+	D.PendingRingLowTransparency = 0.85
 end
 -- The lift arrow (brief 26 item 6, the user: "replace the blocky arrow with a more smooth arrow design"): every lift
 -- arrow (the HUD's, the landing and car displays', the call LEDs' and the call buttons') is one solid triangle with
@@ -1596,6 +1600,8 @@ Kit.Atmosphere.Panel = {
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 	TeleportFadeColor = rgb(0, 0, 0), -- the full-screen sheet the teleport fades through: black
+	-- the longest a press's outline runs without an answer (PanelPending), then the panel shows the state in force
+	PendingSeconds = 5,
 	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
 	             -- PanelPadding each side and ScrollPadding round its content
 	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in
