@@ -14,7 +14,7 @@
 --   UndersideMap.lineCount(m) -> the lines held
 -- Allocates only when a strip or line is first added. State: each Map's own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.UndersideMap. Mirror of studio/club/client/UndersideMap.luau.
--- Test: studio/club/tests/stadium_render.luau (its header has the run command).
+-- Test: studio/club/tests/stadium_render_leds.luau (its header has the run command).
 
 type Side = { key: string, col: number, x: number, z: number }
 type Line = { x: number, z: number, best: number, key: string?, col: number? }
