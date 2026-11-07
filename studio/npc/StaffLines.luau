@@ -12,7 +12,9 @@
 --                               -- CollectEmpties, Goodbye;
 --                               -- a posted worker's greeting to a guest at its post (CoatCheck, Security, VipHost,
 --                               -- HallDj, BarGreet: Kit.Npc.Speech.Greeters names the roles); ECLIPSE's DJs (DjHype,
---                               -- DjSetEnd, said by DalbitClub)
+--                               -- DjSetEnd, said by DalbitClub); the stadium's hype DJs (StadiumDjHype, said by
+--                               -- DalbitClub: Kit.ShowVenues.hanmadang.Djs.HypeAction names it, and its venue word is
+--                               -- that venue's Kit.ShowCrowd label, which studio/npc/tests/kit.luau checks)
 --   StaffLines.LINES[action]    -- the action's variants; ITEMS in a line stands for the item phrase
 --   StaffLines.jobActions(KIND) -- a Service job kind -> the action named after it, from Service.KIND passed in (Order,
 --                               -- Bill, Visit, Plate, Carry and the table jobs; Cook and Lift have none and say nothing)
@@ -73,6 +75,7 @@ local ACTION = keyed({
 	"HallDj",
 	"BarGreet",
 	"DjHype",
+	"StadiumDjHype",
 	"DjSetEnd",
 })
 StaffLines.ACTION = ACTION
@@ -173,6 +176,11 @@ StaffLines.LINES = table.freeze({
 	[ACTION.DjHype] = table.freeze({
 		"Make some noise",
 		"Hands up, ECLIPSE",
+		"Here we go",
+	}),
+	[ACTION.StadiumDjHype] = table.freeze({
+		"Make some noise",
+		"Hands up, STADIUM",
 		"Here we go",
 	}),
 	[ACTION.DjSetEnd] = table.freeze({
