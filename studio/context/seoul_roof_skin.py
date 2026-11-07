@@ -15,9 +15,10 @@ What it owns
   passes SAG_MAX. A strip with a stretch where an edge is never inside its lobe (a sliver along the boundary) is laid
   as its two halves, at most SPLIT_DEPTH times.
 - The plates: a strip's plates are a chain of chords: each plate's centre line runs between joint points over the
-  strip's centre line, its mid-plane's level over S along S's normal there, raised by the larger of the two plates'
-  rise (S's mean over a plate's footprint, its ends, centre and edge midpoints, over the chord at its middle; a free
-  end never below S's level), so neighbours meet in line. Each plate is turned about its centre line to S's secant
+  strip's centre line, its mid-plane's level over S along S's normal there, raised by the two plates' rise (S's mean
+  over a plate's footprint, its ends, centre and edge midpoints, over the chord at its middle): the larger on a high
+  course, their mean on a low one, so the laps stay clear. A chain's free ends are where its end plate, fitted to S's
+  mean over its own footprint, ends. So neighbours meet in line. Each plate is turned about its centre line to S's secant
   across its middle and is as wide as its strip at the stretch's wider end, or on a high course at its narrower end,
   so on a tapering strip it never reaches past its laps toward the next high course. Each head joint is opened at
   its joint point by the mean of how far each plate's end face, turned a little from the other's, reaches back past
@@ -624,29 +625,38 @@ def _reach(lay: _Lay, strip: _Strip, ends: Ends, ts: tuple[float, float], at_end
 def _chain(lay: _Lay, strip: _Strip, ends: Ends, cuts: Sequence[tuple[float, Optional[int], Any]], t0: float
            ) -> list[_Spec]:
     """A stretch's plates as one chain of chords: each plate's centre line runs between joint points over the
-    strip's centre line (_joint_point, at the plates' mid-plane over S), so neighbours meet in line. Each joint point
-    is raised by the larger of the two plates' rise (_sagitta: S's mean over a plate's footprint over its chord), a
-    free end by its plate's and never below S's level, so no plate sinks under S where it bends."""
+    strip's centre line, so neighbours meet in line. The chain's two free ends are where the plate fitted to S over its
+    own footprint (_plate) ends; each joint between two plates lies over S at the plates' mid-plane (_joint_point),
+    raised by _joint_raise of the two plates' rise (_sagitta: S's mean over a plate's footprint over its chord)."""
     last = len(cuts) - 2
     pieces = []
     for n, ((ta, _, _), (tb, _, cell)) in enumerate(zip(cuts, cuts[1:])):
         at_ends = (n == 0 and t0 > strip.t_min, n == last)
         ext, tapers = _reach(lay, strip, ends, (ta, tb), at_ends)
         pieces.append((ext, at_ends, tapers, cell))
+    c = _mid(lay.d, strip.lift)
     sags = [_sagitta(lay.shell, strip.point(ext[0]), strip.point(ext[1]), _half_width(strip, ext))
             for ext, _, _, _ in pieces]
-    raises = ([max(sags[0], 0.0)] + [max(sags[n - 1], sags[n]) for n in range(1, len(sags))]
-              + [max(sags[-1], 0.0)])
-    c = _mid(lay.d, strip.lift)
+    first, end = (_plate(lay.shell, strip.point(ext[0]), strip.point(ext[1]), c, _half_width(strip, ext))
+                  for ext in (pieces[0][0], pieces[-1][0]))
+    joints = ([_add(first.o, first.x, -first.half)]
+              + [_joint_point(lay.shell, strip.point(pieces[n][0][0]), c, _joint_raise(strip, sags[n - 1], sags[n]))
+                 for n in range(1, len(pieces))]
+              + [_add(end.o, end.x, end.half)])
     specs = []
     for n, ((ta, _, _), (tb, _, _)) in enumerate(zip(cuts, cuts[1:])):
         ext, at_ends, tapers, cell = pieces[n]
-        ja, jb = (_joint_point(lay.shell, strip.point(ext[k]), c, raises[n + k]) for k in (0, 1))
         hp = _half_width(strip, ext)
-        pl = _chord(lay.shell, ja, jb, hp)
-        spec = _piece(lay, strip, ends, (pl, pl.half_across(hp)), (ta, tb), (at_ends, tapers), cell)
-        specs.append(spec)
+        pl = _chord(lay.shell, joints[n], joints[n + 1], hp)
+        specs.append(_piece(lay, strip, ends, (pl, pl.half_across(hp)), (ta, tb), (at_ends, tapers), cell))
     return specs
+
+
+def _joint_raise(strip: _Strip, sag_a: float, sag_b: float) -> float:
+    """How far a joint between plates of rise sag_a and sag_b stands over S's level: on a high course the larger rise,
+    so neither plate sinks toward the low courses it laps; on a low course their mean, so neither rises into the high
+    courses' laps over it."""
+    return max(sag_a, sag_b) if strip.lift > 0 else (sag_a + sag_b) / 2
 
 
 def _half_width(strip: _Strip, ext: tuple[float, float]) -> float:
