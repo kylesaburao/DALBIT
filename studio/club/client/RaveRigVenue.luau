@@ -1,7 +1,7 @@
 --!strict
 -- A show rig's venue show session (brief 41 items 16, 20 and 21, docs/detail-notes/show-control/venues.md section 4),
 -- for RaveRig's runner on each client: it builds the rig's one VenueShow from its Kit.ShowVenues entry, which the rig
--- session (RaveRigSession, deps.show) then reads through its VenueStep, so the venue's show compiles once per track.
+-- session (RigSession, deps.show) then reads through its VenueStep, so the venue's show compiles once per track.
 --   RaveRigVenue.start(deps) -> Handle?
 --     deps.venueId, deps.venue: the rig's venue id and its Kit.ShowVenues entry; deps.bus: its venue's bus (the heads'
 --     BASELINE reads the levels the rig puts there); deps.module: the instance whose children are the venue's
@@ -37,9 +37,8 @@
 --   handle.tracks     the logged analyses the session, its stepper and the heads' renderer read (deps' tracks above)
 --   handle.room       the room values the session compiles (nil: none; the rig session then keeps RoomLights)
 --   handle.fixtures   the venue's LED groups, inlay and lit bars, its Room builder's fixtures over the same plan, Kit and
---                     the bus's LED names: EclipseRoom.fixtures for ECLIPSE, which RaveRigSession's RoomBus writes;
---                     SeoulRoom.fixtures for the stadium, which only VenueRigSession's own RoomLed reads (no RoomBus runs
---                     there); nil with no Room builder (or its module missing) or one that exports no fixtures, so the
+--                     the bus's LED names: EclipseRoom.fixtures for ECLIPSE and SeoulRoom.fixtures for the
+--                     stadium, both read by RigSession's RoomBus; nil with no Room builder (or its module missing) or one that exports no fixtures, so the
 --                     LED and VIP writers stay off
 --   handle.stop()     the handle lifecycle hook (no background preparation to stop)
 -- State: each handle's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.RaveRigVenue. Mirror of

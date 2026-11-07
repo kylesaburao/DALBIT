@@ -14,7 +14,7 @@
 -- per-frame callback): the lit violet ring and its glow rise and fall with it (EdgeDisc.level while lit); otherwise
 -- EdgeDisc.level is nil. ECLIPSE's rig is the Model named Rig under Workspace.Dalbit.Building holding the ClubRig script
 -- (it streams in and out whole), with that script's own GlowMin; another venue's is the Model tagged VenueNames.Tag.Rig
--- naming the venue (VenueNames.Attr.Venue; VenueRigSession writes its Swell), with config.venueGlowMin.
+-- naming the venue (VenueNames.Attr.Venue; RigStadium writes its Swell), with config.venueGlowMin.
 --
 --   DanceHudLook.new(env) -> Look   env: { player, config, view, state, tabs, randomChoices(), throwReady(),
 --                                   venue() (DanceHudVenue's id: the show venue the player is in) }

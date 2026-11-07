@@ -5,10 +5,10 @@
 --     the shared folder's ModuleScript of that name, found with no yield and required under pcall (a failed require
 --     fails again, so there is no retry), or nil and why: no such ModuleScript there, or its require's error. The
 --     module comes back unknown; each caller casts it to the plan type it reads (RaveRig to RaveRigVenue.VenuePlan,
---     VenueRigSession to StadiumHaze.PlanInput). The reason names the module, ready for the caller's warning.
+--     RigStadiumSetup to StadiumHaze.PlanInput). The reason names the module, ready for the caller's warning.
 -- State: none. Nothing it sets replicates. ModuleScript at ReplicatedStorage.DalbitClub.VenuePlans. Mirror of
 -- studio/club/client/VenuePlans.luau.
--- Test: studio/club/tests/stadium_render.luau drives it through VenueRigSession (its header has the sources).
+-- Test: studio/club/tests/stadium_render_session.luau drives it through RigStadium (its header has the sources).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local PlaceNames = require("../DalbitShared/PlaceNames")
