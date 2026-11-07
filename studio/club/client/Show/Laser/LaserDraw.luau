@@ -11,12 +11,13 @@
 -- traced here: the renderer's per-beam cast (BeamCast) draws each lit beam to its first hit and is the hit test.
 --
 -- The renderer's contract (item 92), on Out every frame:
---   Out.epoch      -- a number that changes exactly when any layer's shape changes on a bar line: a new stretch or
---                  -- step shape (a build's last-bar sweep included), the start or end of a STAFF force, a REDUCE
---                  -- MOTION stretch change, entering or leaving between tracks. It is constant within a shape (hold
---                  -- blanks, a build's dark beat and the burst's star to sunburst on its second beat don't move it).
---                  -- A renderer darkens a laser and its mirror partner whose cast hits the rig's frame steel or a
---                  -- pylon, or dips under item 69's clearance, until epoch changes
+--   Out.epoch      -- a number that changes exactly when any layer's shape changes: a new stretch or step shape (a
+--                  -- build's last-bar sweep included), a peak burst's star and its sunburst on the burst's second
+--                  -- beat (item 41), the start or end of a STAFF force, a REDUCE MOTION stretch change, entering or
+--                  -- leaving between tracks. It is constant within a shape (hold blanks and a build's dark beat don't
+--                  -- move it). A renderer darkens a laser and its mirror partner whose cast hits the rig's frame steel
+--                  -- or a pylon, or dips under item 69's clearance, until epoch changes: the dark flag belongs to a
+--                  -- shape
 --   BeamOut.layer  -- the layer that lit the beam: Layers.Hero (the hero, or the only layer), Layers.Accent (a drop's
 --                  -- accent), Layers.None when unlit
 --   Out.hero, Out.accent -- the layers' shape names
@@ -61,7 +62,6 @@ export type Tuning = {
 	IntroLevel: number,
 	BetweenLevel: number,
 	ReduceFadeBeats: number,
-	Check: { StillDegrees: number },
 }
 -- a venue's input (LaserPlan.rig): its emitters, anchors, Kit rig and names, each emitter's span by its index
 -- (LaserAimWorld.spans; windows without a Low are opened here), the shape fields' and the engine's tuning, the bar's beats
@@ -103,8 +103,9 @@ export type Layer = {
 -- one stretch of a track's plan, [startBeat, endBeat) over SectionMap bars startBar .. endBar: its layers (hero, a drop's
 -- accent; nil when dark), the burst's star and sunburst (a peak drop's first bar), the narrowing sweep of a build's last
 -- bar, the build's dark beat, and the frame's timing: shapeBar and shapeBars (the bar its shape counts from and its
--- length), turnBars (item 34) and holdBars (item 22). epoch is Out.epoch while its hero and accent draw, burstEpoch
--- over the burst's bar and sweepEpoch over the narrowing sweep's bar (each set only with its layers)
+-- length), turnBars (item 34) and holdBars (item 22). epoch is Out.epoch while its hero and accent draw, starEpoch over
+-- the burst's star beat, sunburstEpoch over the rest of its bar, and sweepEpoch over the narrowing sweep's bar (each set
+-- only with its layers)
 export type Step = {
 	phase: LaserNames.Phase,
 	startBeat: number,
@@ -124,7 +125,8 @@ export type Step = {
 	dropStart: boolean,
 	whiteHits: boolean,
 	epoch: number,
-	burstEpoch: number?,
+	starEpoch: number?,
+	sunburstEpoch: number?,
 	sweepEpoch: number?,
 	-- the stretch's shape at each level, for a force that names none
 	atLevel: { [string]: Layer },
