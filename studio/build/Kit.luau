@@ -1107,7 +1107,7 @@ Kit.Sound.Sync.PressLead = 0.6
 -- the Playlists function each calls, as a request names them (README section 14)
 Kit.Sound.Staff = {
 	zones = { "Dj", "Hwa", "Eclipse", "Hanmadang" },
-	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE", Hanmadang = "STADIUM" },
+	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE", Hanmadang = "HANMADANG" },
 	verbs = { skip = "Skip", pause = "Pause", resume = "Resume", pick = "Pick" },
 	-- a Studio and staff test hook (the music Script's watch, server only): a number set on ReplicatedStorage.SoundSync
 	-- as this prefix and the zone ("Seek_Eclipse") seeks that zone's track there (Playlists.seek), then is cleared
@@ -1160,9 +1160,21 @@ end
 for _, zone in Kit.Sound.Staff.zones do
 	assert(Kit.Sound.Playlists[zone] and Kit.Sound.Staff.labels[zone], "Kit.Sound.Staff: no playlist or label for " .. zone)
 end
--- a track's short title, its Kit.Sound.Assets name up to the credit in brackets (the library's English title): its
--- pick chip in the STAFF panel
+-- The titles players see in place of a track's library title, by Kit.Sound.Assets key (brief 54 item 14): the venue's
+-- name where the library's title names it otherwise. The asset's name, its library credit, is unchanged
+Kit.Sound.DisplayTitles = table.freeze({
+	StadiumRave = "Hanmadang Rave",
+})
+for key in Kit.Sound.DisplayTitles do
+	assert(Kit.Sound.Assets[key], "Kit.Sound.DisplayTitles: no asset " .. key)
+end
+-- a track's short title, its Kit.Sound.DisplayTitles entry, else its Kit.Sound.Assets name up to the credit in brackets
+-- (the library's English title): its pick chip in the STAFF panel
 function Kit.trackTitle(key)
+	local shown = Kit.Sound.DisplayTitles[key]
+	if shown ~= nil then
+		return shown
+	end
 	local name = Kit.Sound.Assets[key].name
 	return string.match(name, "^(.-)%s*%(") or name
 end
@@ -9903,7 +9915,7 @@ if Kit.Lifts.StreetLevel ~= nil then
 	local HANMADANG_AXIS_Y = -200
 	for _, stop in
 		{
-			{ key = "Hanmadang_FLOOR", label = "STADIUM FLOOR", x = 1600 },
+			{ key = "Hanmadang_FLOOR", label = "FLOOR", x = 1600 },
 			{ key = "Hanmadang_ENTRY", label = "MAIN ENTRY", x = 1438 },
 		}
 	do
@@ -12195,7 +12207,7 @@ do
 		Clock = table.freeze({ day = Level.Low, night = Level.Night, event = Level.Full }),
 		Venues = table.freeze({
 			table.freeze({ id = "eclipse", zone = "Eclipse", label = "ECLIPSE", ownEvent = false }),
-			table.freeze({ id = "hanmadang", zone = "Hanmadang", label = "STADIUM", ownEvent = true }),
+			table.freeze({ id = "hanmadang", zone = "Hanmadang", label = "HANMADANG", ownEvent = true }),
 		}),
 		autoFormat = "%s (%s)",
 	}

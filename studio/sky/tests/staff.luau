@@ -138,6 +138,21 @@ test("/music: the zone by key or label, the verb and a pick's title, any case", 
 	eq(chat("hall pick dja"), "Dj Pick DjA", "a key")
 	eq(chat("hall pick dark techno"), nil, "a title off the zone's list")
 	eq(chat("hall skip now"), nil, "words after a skip")
+	eq(chat("stadium skip"), nil, "an alias whose zone is not a staff zone")
+	local aliasZones = table.clone(ZONES)
+	table.insert(aliasZones, "Hanmadang")
+	local aliasLabels = table.clone(LABELS)
+	aliasLabels.Hanmadang = "HANMADANG"
+	eq(
+		StaffRules.chatMusic("hanmadang skip", aliasZones, aliasLabels, VERBS, listOf, TITLES),
+		"Hanmadang Skip",
+		"label"
+	)
+	eq(
+		StaffRules.chatMusic("STADIUM pause", aliasZones, aliasLabels, VERBS, listOf, TITLES),
+		"Hanmadang Pause",
+		"alias"
+	)
 	eq(chat("umbra skip"), nil, "not a staff zone")
 	eq(chat("hall"), nil, "no verb")
 end)
@@ -285,6 +300,16 @@ test("Kit: the staff zones start with the hall, HWA and ECLIPSE, each labelled a
 		assert(type(S.labels[zone]) == "string" and S.labels[zone] ~= "", zone .. ": no label")
 	end
 	eq(Kit.Atmosphere.Panel.MusicPick, S.verbs.pick, "the pick verb published")
+	for word, zone in StaffRules.ZoneAliases do
+		assert(table.find(S.zones, zone) ~= nil, word .. ": an alias of " .. zone .. ", not a staff zone")
+		eq(word, string.lower(word), word .. ": an alias in lower case")
+		for z, label in S.labels do
+			assert(string.lower(label) ~= word and string.lower(z) ~= word, word .. ": also " .. z .. "'s key or label")
+		end
+	end
+	eq(StaffRules.ZoneAliases.stadium, "Hanmadang", "/music stadium still reaches Hanmadang (brief 54 item 14)")
+	eq(Kit.trackTitle("StadiumRave"), "Hanmadang Rave", "Stadium Rave's shown title (brief 54 item 14)")
+	assert(string.find(Kit.Sound.Assets.StadiumRave.name, "Stadium Rave", 1, true) ~= nil, "its library credit kept")
 end)
 
 test("Kit: the party lists (ECLIPSE's hard set, the hall's two), each pickable", function()
