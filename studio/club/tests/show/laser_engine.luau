@@ -23,7 +23,9 @@
 -- error when a check fails.
 -- The item 66 checks, sampled every Kit.LaserEngine.Engine.Check.StepBeats of every track:
 --   - beams lit at once at most the venue's cap (Engine.BeamCap) outside a peak drop's burst bar;
---   - no lit beam still (its direction within Check.StillDegrees) longer than its stretch's genre hold (item 22);
+--   - no lit beam still (its direction within Check.StillDegrees) longer than its genre hold (item 22): the hold of the
+--     stretch it is in, or of the one its still run began in when that was longer (a techno drop's held sheet running on
+--     into a main stretch blanks on the main stretch's grid);
 --   - the hero and accent shapes change only on bar lines (the burst's star to sunburst on its second beat aside);
 --   - lasers lit on at least 1 - Sections.DarkShare of a track's samples less a hold's blank share, and the measured
 --     share per hard track (INFO);
@@ -500,12 +502,12 @@ local function measure(venue: Venue, engine: Engine): Measure
 				if not b.lit then
 					anchor[id] = nil
 				elseif a == nil or angle(a[1], a[2], a[3], b.dx, b.dy, b.dz) >= CHECK.StillDegrees then
-					anchor[id] = { b.dx, b.dy, b.dz, beat }
-				elseif beat - a[4] > hold then
+					anchor[id] = { b.dx, b.dy, b.dz, beat, hold }
+				elseif beat - a[4] > math.max(hold, a[5]) then
 					m.stillOver += 1
 					local by = `{out.phase} {out.hero or "none"}/{out.accent or "none"}`
 					m.stillBy[by] = (m.stillBy[by] or 0) + 1
-					anchor[id] = { b.dx, b.dy, b.dz, beat }
+					anchor[id] = { b.dx, b.dy, b.dz, beat, hold }
 				end
 				m.flashes += if b.flash then 1 else 0
 			end
