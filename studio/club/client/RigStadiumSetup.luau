@@ -112,6 +112,40 @@ local function bodiesOf(venue: Venue): { string }
 	return bodies
 end
 
+-- the beams' opacity, fade, width cap and dimming values, or nil when any is unset
+local function coneLookOf(b: VenueBeams.Beams): StadiumCones.Look?
+	local restT, peakT, restLevel, fadePower, segments =
+		b.coneRestT, b.conePeakT, b.coneRestLevel, b.coneFadePower, b.coneSegments
+	local widthCap, closeNear, closeFar, closeMin, closeSteps =
+		b.coneWidthCapLength, b.coneCloseNear, b.coneCloseFar, b.coneCloseMin, b.coneCloseSteps
+	if
+		restT == nil
+		or peakT == nil
+		or restLevel == nil
+		or fadePower == nil
+		or segments == nil
+		or widthCap == nil
+		or closeNear == nil
+		or closeFar == nil
+		or closeMin == nil
+		or closeSteps == nil
+	then
+		return nil
+	end
+	return {
+		restT = restT,
+		peakT = peakT,
+		restLevel = restLevel,
+		fadePower = fadePower,
+		segments = segments,
+		widthCap = widthCap,
+		closeNear = closeNear,
+		closeFar = closeFar,
+		closeMin = closeMin,
+		closeSteps = closeSteps,
+	}
+end
+
 -- the venue's cone values, or nil when any is unset (VenueBeams.hasCones: the venue draws no cones) or the plan gives
 -- no floor (start warns it)
 local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Values?
@@ -120,8 +154,8 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 	end
 	local angle, count, reach, refresh, step, brightness =
 		b.headAngle, b.coneBeams, b.coneReach, b.coneRefresh, b.coneStep, b.coneBrightness
-	local coreT, glowT, glowWidth, shaft, glowTexture =
-		b.coneCoreT, b.coneGlowT, b.coneGlowWidth, b.coneShaft, b.coneGlowTexture
+	local coreT, glowT, glowWidth, glowTexture = b.coneCoreT, b.coneGlowT, b.coneGlowWidth, b.coneGlowTexture
+	local look = coneLookOf(b)
 	local patchT, patchBrightness, haloScale, lift, thick, stretchMax =
 		b.patchT, b.patchBrightness, b.patchHaloScale, b.patchLift, b.patchThick, b.patchStretchMax
 	if
@@ -134,7 +168,7 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 		or coreT == nil
 		or glowT == nil
 		or glowWidth == nil
-		or shaft == nil
+		or look == nil
 		or glowTexture == nil
 		or patchT == nil
 		or patchBrightness == nil
@@ -155,7 +189,7 @@ local function conesOf(b: VenueBeams.Beams, floorY: number?): StadiumCones.Value
 		coreT = coreT,
 		glowT = glowT,
 		glowWidth = glowWidth,
-		shaft = shaft,
+		look = look,
 		glowTexture = glowTexture,
 		patchT = patchT,
 		patchBrightness = patchBrightness,

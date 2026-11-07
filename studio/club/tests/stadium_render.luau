@@ -55,9 +55,9 @@
 --     all dark and the frame after takes the cap's places at once; a flash adds none; a selection's step fades with no pop;
 --   the drawn cones (brief 44, StadiumCones over the session with hanmadang's Beams, every cone value set): every bound
 --     head has its carrier with two beams (core and glow) and their two attachments in the client cones folder outside
---     the rig, FaceCamera on, one segment, the widths from the lens and the far radius (the glow's times ConeGlowWidth),
---     the glow with ConeGlowTexture stretched once, each beam's Brightness the Beams' ConeBrightness and its lens end
---     ConeShape.shaftTransparency of its ConeCoreT or ConeGlowT at ConeShaft and its far end ConeShape.SHAFT_END_T, the built core and glow beams off while lit, the
+--     the rig, FaceCamera on, ConeSegments segments, the widths from the lens and ConeShape.farWidth at ConeWidthCapLength (the glow's times ConeGlowWidth),
+--     the glow with ConeGlowTexture stretched once, each beam's Brightness the Beams' ConeBrightness and its fade keypoints
+--     ConeShape.fadeTransparency of ConeShape.coreOpacity (the glow's ConeShape.glowOpacity of it), clear at the far end, a cone close to the camera dimmed and its pool not, the built core and glow beams off while lit, the
 --     SpotLight off while lit and its Angle the Beams' HeadAngle whatever an intent's beamWidth says; the raycast excludes the rig, that folder, every character and the NPC
 --     body folders, so a character under the axis isn't its hit plane; over a stubbed floor at
 --     the plan's a head at rest gets a cone whose far end reaches the hit (within ConeStep) and a pool of one Beam quad of the
@@ -1878,14 +1878,19 @@ check(VenueBeams.hasCones(VenueBeams.of(venue, ClubWarn.new("stadium_render", re
 -- the surface the stubbed raycast hits: level, at the plan's floor (the cones stop there whatever the cast finds), or
 -- none when floorStub is nil (the floor not streamed in); the casts' params recorded
 local Vector3Mock = Mock.load("return Vector3", "Vector3", {})
--- the mock's NumberSequence keeps only its first value: here it also keeps its second, as End, so a cone beam's far end shows
+-- the mock's NumberSequence keeps its two values as keypoints: here it also keeps its last, as End, so a cone beam's far end shows
 local NumberSequenceMock = Mock.load("return NumberSequence", "NumberSequence", {})
 local firstValueOnly = NumberSequenceMock.new
 NumberSequenceMock.new = function(first: any, second: any): any
-	local made = firstValueOnly(first)
-	made.End = second
+	local made = firstValueOnly(first, second)
+	made.End = if type(first) == "table" then first[#first].Value else second
 	return made
 end
+-- the viewer, too far from any cone to dim one, until a check moves it
+local CFrameMock = Mock.load("return CFrame", "CFrame", {})
+local FAR_VIEWER = CFrameMock.new(Vector3Mock.new(0, 100 * B.ConeReach, 0))
+local camera = { CFrame = FAR_VIEWER }
+rawset(Mock.workspace, "CurrentCamera", camera)
 local UP = Vector3Mock.new(0, 1, 0)
 local FLOOR_Y = SeoulShowPlan.Root.z + SeoulShowPlan.Production.Spots.Floor.Z
 local floorStub: number? = FLOOR_Y
@@ -2139,15 +2144,15 @@ local function runFarRing()
 		local from, dir = axisOf(f.bindingKey)
 		local far = carrier.CFrame * core.Attachment1.Position
 		local length = (far - from).Magnitude
-		local width1 = 2 * ConeShape.farRadius(builtCore.Width0 / 2, B.HeadAngle, length)
+		local width1 = ConeShape.farWidth(builtCore.Width0 / 2, B.HeadAngle, length, B.ConeWidthCapLength)
 		return core.Attachment0 == glow.Attachment0
 			and core.Attachment1 == glow.Attachment1
 			and (carrier.CFrame * core.Attachment0.Position - axisStart).Magnitude < 1e-4
 			and (far - (from + dir * length)).Magnitude < 1e-4
 			and core.FaceCamera == true
 			and glow.FaceCamera == true
-			and core.Segments == 1
-			and glow.Segments == 1
+			and core.Segments == B.ConeSegments
+			and glow.Segments == B.ConeSegments
 			and core.LightEmission == builtCore.LightEmission
 			and glow.LightEmission == builtCore.LightEmission
 			and core.LightInfluence == builtCore.LightInfluence
@@ -2195,15 +2200,29 @@ local function runFarRing()
 		poolBeams == #manifest.fixtures and poolEnds == 2 * poolBeams,
 		`{#manifest.fixtures} heads make {poolBeams} pool Beams and {poolEnds} of their attachments`
 	)
-	-- whether the carrier's two beams' lens ends stand at a level, each Brightness its ConeBrightness times a boost
-	local function lensEnds(carrier: any, level: number, boost: number): boolean
+	-- whether a fade's keypoints are its opacity's at each of the fade's points, clear at the far end
+	local function fadesFrom(sequence: any, opacity: number): boolean
+		local keypoints = sequence.Keypoints
+		local ok = #keypoints == #ConeShape.FADE_POINTS and sequence.End == ConeShape.SHAFT_END_T
+		for k, t in ConeShape.FADE_POINTS do
+			local want = ConeShape.fadeTransparency(opacity, t, B.ConeFadePower)
+			ok = ok and keypoints[k].Time == t and math.abs(keypoints[k].Value - want) < EPS
+		end
+		return ok
+	end
+	-- the core's opacity at the lens at a level, and the glow's from it
+	local function opacities(level: number): (number, number)
+		local core = ConeShape.coreOpacity(level, B.ConeRestLevel, B.ConeRestT, B.ConePeakT)
+		return core, ConeShape.glowOpacity(core, B.ConeCoreT, B.ConeGlowT)
+	end
+	-- whether the carrier's two beams stand at a level with share of their opacity left, each Brightness its ConeBrightness
+	-- times a boost
+	local function lensEnds(carrier: any, level: number, boost: number, share: number?): boolean
 		local core, glow = coneBeams(carrier)
-		local coreT = ConeShape.shaftTransparency(B.ConeCoreT, level, B.ConeShaft)
-		local glowT = ConeShape.shaftTransparency(B.ConeGlowT, level, B.ConeShaft)
-		return math.abs(core.Transparency.Keypoints[1].Value - coreT) < EPS
-			and math.abs(glow.Transparency.Keypoints[1].Value - glowT) < EPS
-			and core.Transparency.End == ConeShape.SHAFT_END_T
-			and glow.Transparency.End == ConeShape.SHAFT_END_T
+		local left = if share ~= nil then share else 1
+		local coreO, glowO = opacities(level)
+		return fadesFrom(core.Transparency, coreO * left)
+			and fadesFrom(glow.Transparency, glowO * left)
 			and math.abs(core.Brightness - B.ConeBrightness * boost) < EPS
 			and math.abs(glow.Brightness - B.ConeBrightness * boost) < EPS
 	end
@@ -2219,11 +2238,11 @@ local function runFarRing()
 	end
 	check(
 		litCones,
-		"both beams are lit at the Beams' ConeBrightness, their fades from each T at ConeShaft to the far end's"
+		"both beams are lit at the Beams' ConeBrightness, their fades from the peak's opacity to a clear far end"
 	)
 	check(builtOff, "every head's SpotLight and its built core and glow beams stay off while the head is lit")
 	check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
-	-- a flash's boost: the ribbons' Transparency and Brightness take it, and it goes with the flash
+	-- a flash's boost: the beams' Brightness takes it, their opacity stays at the peak, and it goes with the flash
 	local BOOST = venue.Rave.Levels.Event.FlashBoost
 	forceBoost = BOOST
 	render:Fire(1 / 60)
@@ -2235,7 +2254,7 @@ local function runFarRing()
 	end
 	check(
 		boosted,
-		"a flash's boost lifts both beams' Brightness and Transparency by the level's FlashBoost, not the pool's"
+		"a flash's boost lifts both beams' Brightness by the level's FlashBoost at the peak's opacity, not the pool's"
 	)
 	forceBoost = nil
 	render:Fire(1 / 60)
@@ -2386,14 +2405,15 @@ local function runFarRing()
 				return a.X * b.X + a.Y * b.Y + a.Z * b.Z
 			end
 			-- each corner the cone samples round its far ring, in the world: the corners ConeShape.ribbons gives round its axis
-			-- in the carrier's own space (where StadiumCones takes them), out by the core's far radius from the far end
+			-- in the carrier's own space (where StadiumCones takes them), out by the cone's true radius from the far end
 			local function eachCorner(carrier: any, fn: (corner: any) -> ())
 				local core = coneBeams(carrier)
 				local near, far = core.Attachment0.Position, core.Attachment1.Position
 				local dir = (far - near).Unit
 				local axis: ConeShape.Vec = { x = dir.X, y = dir.Y, z = dir.Z }
 				for _, r in ConeShape.ribbons(axis, B.HeadAngle, B.ConeBeams, ConeShape.Axis.Y) do
-					local out = Vector3Mock.new(r.corner.x, r.corner.y, r.corner.z) * (core.Width1 / 2)
+					local radius = ConeShape.farRadius(core.Width0 / 2, B.HeadAngle, (far - near).Magnitude)
+					local out = Vector3Mock.new(r.corner.x, r.corner.y, r.corner.z) * radius
 					fn(carrier.CFrame * (far + out))
 				end
 			end
@@ -2591,6 +2611,60 @@ local function runFarRing()
 			frame = aimAll(REST.pan, REST.tilt, 1)
 			render:Fire(1)
 			render:Fire(1)
+
+			-- a cone close to the camera: dimmed in steps, with its pool as it was, and back with the camera gone; the camera
+			-- is read once a sweep and a fade is rewritten only when its step moves
+			local closeKey = manifest.fixtures[1].bindingKey
+			local closeCarrier = carrierOf(closeKey)
+			local closeFrom, closeDir = axisOf(closeKey)
+			local closeCore = coneBeams(closeCarrier)
+			local closePool = quadOf(closeCarrier).Transparency
+			local fullFade = closeCore.Transparency
+			local function viewFrom(gap: number)
+				local across = (Vector3Mock.new(1, 0, 0) - closeDir * closeDir.X).Unit
+				camera.CFrame = CFrameMock.new(closeFrom + closeDir + across * gap)
+				render:Fire(1 / 60)
+			end
+			viewFrom(0)
+			check(lensEnds(closeCarrier, 1, 1, B.ConeCloseMin), "a cone with the camera on its axis is at ConeCloseMin")
+			check(
+				rawequal(quadOf(closeCarrier).Transparency, closePool),
+				"the camera's closeness leaves the pool as it was"
+			)
+			local nearFade = closeCore.Transparency
+			render:Fire(1 / 60)
+			check(rawequal(closeCore.Transparency, nearFade), "a camera that stays near rewrites no fade")
+			viewFrom((B.ConeCloseNear + B.ConeCloseFar) / 2)
+			local midShare = ConeShape.stepShare(
+				ConeShape.closeStep((B.ConeCloseMin + 1) / 2, B.ConeCloseMin, B.ConeCloseSteps),
+				B.ConeCloseMin,
+				B.ConeCloseSteps
+			)
+			check(
+				lensEnds(closeCarrier, 1, 1, midShare),
+				"a camera between the two distances dims the cone in a step between"
+			)
+			viewFrom(B.ConeCloseFar + 1)
+			check(
+				rawequal(closeCore.Transparency, fullFade),
+				"a camera past ConeCloseFar leaves the cone at its full fade"
+			)
+			viewFrom(0)
+			camera.CFrame = FAR_VIEWER
+			render:Fire(1 / 60)
+			check(rawequal(closeCore.Transparency, fullFade), "with the camera gone the cone is back at its full fade")
+			rawset(Mock.workspace, "CurrentCamera", nil)
+			local warnedBefore = #Mock.warnings
+			render:Fire(1 / 60)
+			render:Fire(1 / 60)
+			check(rawequal(closeCore.Transparency, fullFade), "with no camera a cone stays undimmed")
+			local lastWarned = Mock.warnings[#Mock.warnings]
+			check(
+				#Mock.warnings == warnedBefore + 1 and string.find(lastWarned, "no current camera", 1, true) ~= nil,
+				`no camera warns once ({#Mock.warnings - warnedBefore})`
+			)
+			rawset(Mock.workspace, "CurrentCamera", camera)
+			render:Fire(1 / 60)
 
 			-- a dark frame
 			frame = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A, energy = 0 } :: any
@@ -4487,14 +4561,12 @@ do
 				`the session keeps every pylon head's cone lit ({capLitOthers})`
 			)
 			local capFull = true
-			local capCoreT: number = assert(realBeams.coneCoreT, "the stadium has no ConeCoreT")
-			local capShaft: number = assert(realBeams.coneShaft, "the stadium has no ConeShaft")
-			local capLensT = ConeShape.shaftTransparency(capCoreT, 1, capShaft)
+			local capPeakT: number = assert(realBeams.conePeakT, "the stadium has no ConePeakT")
 			for _, c in capFirst do
 				capFull = capFull and c.Brightness == realBeams.coneBrightness
-				capFull = capFull and math.abs(c.Transparency.Keypoints[1].Value - capLensT) < EPS
+				capFull = capFull and math.abs(c.Transparency.Keypoints[1].Value - capPeakT) < EPS
 			end
-			check(capFull, "the session's lit cones stand at the Beams' ConeBrightness, ConeCoreT and ConeShaft")
+			check(capFull, "the session's lit cones stand at the Beams' ConeBrightness and ConePeakT")
 			forceBoost = venue.Rave.Levels.Event.FlashBoost
 			render:Fire(BEAT_FRAME)
 			local capBoosted = FixturePose.level(1, STEPS, forceBoost)
