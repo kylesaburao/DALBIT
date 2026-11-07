@@ -46,7 +46,7 @@ def resolve(b: Any) -> None:
     live: list[Optional[Part]] = list(b.parts) + [None] * SPARE_SPLITS + list(b.members.boxes())
     stations = {(j.part, j.high) for j in b.joints if j.point is not None}
     after: dict[int, int] = {}     # a piece's index -> the second stretch split from it (built right after it)
-    sweep = _LiveSweep(sc.PairSweep(rows.corners, sliver=FIT_SLIVER), {})
+    sweep = sc.PairSweep(rows.corners, sliver=FIT_SLIVER)
     _rounds(b, live, mine, stations, after, sweep)
     if _close_ends(b, live, mine, after):
         _rounds(b, live, mine, stations, after, sweep)
@@ -125,29 +125,10 @@ def _close_ends(b: Any, live: list[Optional[Part]], mine: int, after: dict[int, 
     return changed
 
 
-class _LiveSweep(NamedTuple):
-    """The rounds' PairSweep, and the row it was last given per live index with the part it was written from: a part
-    still in its place keeps its row object, which is how the sweep knows it hasn't changed."""
-    sweep: Any
-    held: dict[int, tuple[Part, list[Any]]]
-
-
-def _live_rows(live: list[Optional[Part]], held: dict[int, tuple[Part, list[Any]]]) -> dict[int, list[Any]]:
-    out: dict[int, list[Any]] = {}
-    for i, p in enumerate(live):
-        if p is None:
-            continue
-        got = held.get(i)
-        if got is None or got[0] is not p:
-            got = held[i] = (p, part_row(p))
-        out[i] = got[1]
-    return out
-
-
 def _rounds(b: Any, live: list[Optional[Part]], mine: int, stations: set[tuple[int, bool]], after: dict[int, int],
-            sweep: _LiveSweep) -> None:
+            sweep: sc.PairSweep) -> None:
     for _ in range(MAX_RESOLVE):
-        deep, flat = sweep.sweep.offenders(_live_rows(live, sweep.held))
+        deep, flat = sweep.offenders({i: part_row(p) for i, p in enumerate(live) if p is not None})
         changed = False
         unresolved = 0
         for x, y, _ in deep + flat:

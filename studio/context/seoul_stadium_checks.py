@@ -38,7 +38,7 @@ API:
 - PairSweep(corners, deep_tol=PENETRATION_TOL, flat_tol=COPLANAR_TOL, sliver=SLIVER_AREA): solids and coplanar over rows
   that change a few at a time. offenders(rows) takes {key: row} and returns (solids' offenders, coplanar's offenders),
   each [(i, j, value)] with keys i < j, sorted: what those two would return for the rows in key order, with keys for row
-  positions. Only pairs with a row that isn't the same object as last call are tested again (PairSweep's docstring).
+  positions. Only pairs with a row whose contents differ from the last call's are tested again (PairSweep's docstring).
 - intrusions(volumes, parts, corners, tol=PENETRATION_TOL) -> list[(volume, row, depth)]: every box or wedge row whose
   solid overlaps one of the convex volumes (each given by its corner points, a box's eight) by more than `tol`, by the
   same separating axis test as solids: volume a 0-based index into volumes, row 1-based, sorted. Cylinders and balls
@@ -542,12 +542,15 @@ def _changed_pairs(grid: dict[tuple[int, int], set[int]], boxes: dict[int, Box3]
 class PairSweep:
     """The module docstring's API. A pair's result depends on its two rows and on the topology the rows' shapes take from
     their first row in key order (_solids), so while the topologies hold, an unchanged pair's result stands; when one
-    differs, every pair is tested again."""
+    differs, every pair is tested again. A row counts as unchanged only when its repr matches the one held: that compares
+    contents, so a row edited in place is tested again, and a repr round-trips each float's bits, signed zeros included,
+    which == would not tell apart."""
 
     def __init__(self, corners: CornersFn, deep_tol: float = PENETRATION_TOL, flat_tol: float = COPLANAR_TOL,
                  sliver: float = SLIVER_AREA) -> None:
         self._corners, self._deep_tol, self._flat_tol, self._sliver = corners, deep_tol, flat_tol, sliver
         self._rows: dict[int, Row] = {}
+        self._held: dict[int, str] = {}             # each row's repr at the last call
         self._points: dict[int, list[Vec]] = {}     # the box and wedge rows' corners
         self._boxes: dict[int, Box3] = {}
         self._topology: dict[tuple[str, int], list[tuple[int, ...]]] = {}
@@ -561,6 +564,7 @@ class PairSweep:
 
     def _remove(self, k: int) -> None:
         self._rows.pop(k, None)
+        self._held.pop(k, None)
         box = self._boxes.pop(k, None)
         if box is None:
             return
@@ -573,6 +577,7 @@ class PairSweep:
 
     def _add(self, k: int, row: Row) -> None:
         self._rows[k] = row
+        self._held[k] = repr(row)
         if row[SHAPE_COLUMN] not in FACE_SHAPES:
             return
         self._points[k] = list(self._corners(row))
@@ -611,7 +616,7 @@ class PairSweep:
 
     def offenders(self, rows: dict[int, Row]) -> tuple[list[tuple[int, int, float]], list[tuple[int, int, float]]]:
         gone = [k for k in self._rows if k not in rows]
-        changed = [k for k, row in rows.items() if self._rows.get(k) is not row]
+        changed = [k for k, row in rows.items() if self._held.get(k) != repr(row)]
         for k in gone + changed:
             self._remove(k)
         for k in changed:
