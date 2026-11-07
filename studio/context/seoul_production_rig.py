@@ -12,6 +12,7 @@ API
             rings     ring id -> its band pieces' Parts indices, in order round the ring (Segments of them)
             pieces    ring id -> its band pieces' centre-line ends [(a, b)], a and b plan points (x, y, z)
             chunks    [(Models index, name, parts)] (underside_rows appends its own)
+            writer    the chunk writer, for what seoul_production_rams adds to these chunks
             frame     the Frame model's Models index
             lowestChordZ, lowestChordUnder: the lowest truss chord's centre-line z and its underside z
     ring_pieces(ring) -> [(a, b)]: a ring's band pieces' centre-line ends, the shared corners of its polygon.
@@ -52,7 +53,7 @@ What it builds (house detail per answer 22; every size is a named constant below
 - Ring hangers (Rig.Hangers: the archive's primary hangers and the house's, seoul_production_spines.ring_hangers):
   one part each, in the structural finish (answer 139: bronze hangers), with its Saddle wedge when it has one (a sloped
   soffit's bearing, seoul_production_spines). Cross members, PA carriers and PA hangers: the
-  archive members.
+  archive members. Each carrier's ram goes in the same chunk (seoul_production_rams, called after rows()).
 - Rings: in the ring's own archive material, Segments straight box pieces whose centre-line ends are the shared
   corners of a regular polygon on the ring's mid radius, each band stopping short of the corners so neighbours' inner
   edges meet there without overlapping; a collar sleeve at every corner that encloses the joint; for a section at
@@ -218,6 +219,16 @@ CHUNK_CROSS = "CrossMembers"
 CHUNK_PA = "PaSteel"
 CHUNK_RING_LINES = "RingLines"
 CHUNK_SEP = "_"
+
+# The PA carriers' rams (seoul_production_rams writes them into CHUNK_PA): each part's Meta component, and the attributes
+# the client reads (StadiumRigNames.Component and .PartAttr mirror these).
+RAM_FIXED_BRACKET = "pa_ram_fixed_bracket"
+RAM_SLEEVE = "pa_ram_sleeve"
+RAM_ROD = "pa_ram_rod"
+RAM_RING_BRACKET = "pa_ram_ring_bracket"
+RAM_COMPONENTS = (RAM_FIXED_BRACKET, RAM_SLEEVE, RAM_ROD, RAM_RING_BRACKET)
+RAM_ATTR_SPAN = "PaRamSpan"
+RAM_ATTR_RING = "PaRamRing"
 
 FLAGS_STEEL = sr.FLAG_STRUCTURAL
 FLAGS_LIT = sr.FLAG_DECOR + sr.FLAG_NO_SHADOW
@@ -662,14 +673,15 @@ def envelope_contains(envelope, point, tol=0.0):
 
 
 # ---------------------------------------------------------------------------------------------------- writing
-def _meta(rs, source_id):
-    """The Meta row of a member: its group and role from its id (after the house prefix on a house id)."""
+def _meta(rs, source_id, component=None):
+    """The Meta row of a member: its group and role from its id (after the house prefix on a house id), component in
+    the role's place when given."""
     parts = source_id.split(ID_SEP)
     if len(parts) > 0 and parts[0] == HOUSE:
         parts = parts[1:]
     if len(parts) < 3:
         raise ValueError("seoul_production_rig: %r isn't a [house.]<group>.<role>.<nnn> id" % (source_id,))
-    return rs.meta(source_id, parts[0], parts[1], PLACEMENT)
+    return rs.meta(source_id, parts[0], parts[1] if component is None else component, PLACEMENT)
 
 
 class _Chunks:
@@ -695,10 +707,11 @@ class _Chunks:
             self.current[name] = model
         return model
 
-    def write(self, name, source_id, specs):
-        """Writes one member's specs into one chunk; returns their Parts indices in order."""
+    def write(self, name, source_id, specs, component=None):
+        """Writes one member's specs into one chunk, under component's Meta when given; returns their Parts indices in
+        order."""
         model = self.room(name, len(specs))
-        meta = _meta(self.rs, source_id)
+        meta = _meta(self.rs, source_id, component)
         out = []
         for spec in specs:
             if spec[0] == SPEC_MEMBER:
@@ -793,6 +806,7 @@ def rows(rs, tables):
     _plain(chunks, CHUNK_PA, [carrier for carrier, _ in hangs], structural, members)
     _plain(chunks, CHUNK_PA, [hanger for _, hanger in hangs], light, members)
     report["chunks"] = [(m, name, rs.parts_in(m)) for m, name in chunks.listed]
+    report["writer"] = chunks
     report["frame"] = frame
     report["lowestChordZ"], report["lowestChordUnder"] = (None, None) if low is None else low
     return report

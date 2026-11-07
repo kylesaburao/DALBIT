@@ -56,6 +56,7 @@ TRUSS_ROLES = dict(Chords=Role.CHORD, Verticals=Role.VERTICAL, Diagonals=Role.TR
 PA_MODULES = 6
 GATE_COUNT = 8      # one working gate per compound
 MOUNT_TOL = 0.01    # studs: a fixture's mount part this close to its mount's surface touches it
+RAM_SWEEP_STEP = 0.25  # studs of a ring's fall between the PA rams' clash samples (the plan test's are finer)
 POINT_KIND = "point"  # an archive object's kind when it is a point (a spot or a small unit)
 SOUND_POINT_COUNT = 18
 # Fixture rows that name a member built elsewhere in the table (a haze cabinet, a speaker module): data references,
@@ -812,6 +813,16 @@ def _check_ring_neighbours(prod, t):
     return out
 
 
+def _check_rams(prod, t):
+    """Every PA ram part clear of its neighbours over the ring's travel, and its brackets on their seats."""
+    rams = RW["rams"]
+    gaps = rams.sweep(prod, t, RAM_SWEEP_STEP)
+    bad = rams.problems(gaps)
+    least = min(gaps.items(), key=lambda kv: kv[1][0] if kv[0][1] != rams.NEAR_SEAT else math.inf)
+    return [(len(bad) == 0, "rows: PA rams clear over the ring's travel at steps of %g, least %.4f (%s against %s)%s"
+             % (RAM_SWEEP_STEP, least[1][0], least[0][0], least[0][1], ": " + "; ".join(bad) if bad else ""))]
+
+
 def _aabb(points):
     return tuple(min(p[i] for p in points) for i in range(3)), tuple(max(p[i] for p in points) for i in range(3))
 
@@ -820,7 +831,8 @@ def _check_rows(ctx, prod):
     t = sr.reader(prod).decoded()
     return (_check_parts(ctx, prod, t) + _check_frame_locked(t) + _check_dark(t) + _check_mounts(ctx, prod, t)
             + _check_ring_clearance(prod, t) + _check_strip_runs(prod, t) + _check_strip_parts(prod, t)
-            + _check_strips_carriers(prod, t) + _check_tower_white(prod, t) + _check_strips_clear(prod, t) + _check_ring_neighbours(prod, t))
+            + _check_strips_carriers(prod, t) + _check_tower_white(prod, t) + _check_strips_clear(prod, t) + _check_ring_neighbours(prod, t)
+            + _check_rams(prod, t))
 
 
 def _kit_finishes():
