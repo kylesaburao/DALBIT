@@ -23,6 +23,9 @@
 --     rings; 0 stands down first. A pure function of the song's beat and the head's place, the same on every client
 --   StadiumHeadCap.stepOf(beat, stepBeats) -> number
 --     the selection step of a whole beat
+--   StadiumHeadCap.slots(fixtures) -> (slots, byId, rings)
+--     the ring heads as slots in column order, each column from its innermost head (ring 1), with the most heads a column
+--     holds; none with no ring heads
 --   StadiumHeadCap.new(fixtures, values, steps) -> Cap?
 --     the cap over a manifest's fixtures (index i is fixture i), steps the level's steps (FixturePose.level). nil with no
 --     ring heads
@@ -105,8 +108,7 @@ local function radius(f: Fixture): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
--- the ring heads as slots in column and ring order, with the most heads a column holds
-local function slotsOf(fixtures: { Fixture }): ({ Slot }, { [string]: Slot }, number)
+function StadiumHeadCap.slots(fixtures: { Fixture }): ({ Slot }, { [string]: Slot }, number)
 	local indices: { number } = {}
 	for i, f in fixtures do
 		if f.coordinate.ringPhase ~= nil then
@@ -139,7 +141,7 @@ local function slotsOf(fixtures: { Fixture }): ({ Slot }, { [string]: Slot }, nu
 end
 
 function StadiumHeadCap.new(fixtures: { Fixture }, values: Values, steps: number): Cap?
-	local slots, byId, rings = slotsOf(fixtures)
+	local slots, byId, rings = StadiumHeadCap.slots(fixtures)
 	if #slots == 0 then
 		return nil
 	end

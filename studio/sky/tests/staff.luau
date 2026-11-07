@@ -647,6 +647,11 @@ test("the LIGHTS row's lit chip: the cue the rig shows while it runs; else AUTO"
 	eq(LightsRow.lit(blackout, auto), blackout, "the rig's running cue is lit")
 	eq(LightsRow.lit(nil, auto), auto, "the rig shows none (its drop came, or no cue): AUTO")
 	eq(LightsRow.lit(7, auto), auto, "a value that isn't a kind: AUTO")
+	-- a pulse with no answer coming would run its whole length on AUTO; a cue pressed again would show nothing if barred
+	eq(LightsRow.pends(auto, auto, auto), false, "AUTO while AUTO is lit asks for the state in force: no pending")
+	eq(LightsRow.pends(auto, blackout, auto), true, "AUTO while a cue runs: pending")
+	eq(LightsRow.pends(blackout, blackout, auto), true, "a lit cue pressed again: the server stamps it, pending")
+	eq(LightsRow.pends(blackout, auto, auto), true, "a cue from AUTO: pending")
 end)
 
 test("the LIGHTS row's momentary actions: lit for their seconds from their own channel's stamp", function()

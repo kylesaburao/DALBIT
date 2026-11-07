@@ -377,6 +377,51 @@ local FIELDS: { FieldCase } = {
 		cone = false,
 	},
 	{
+		name = "MomentChain",
+		get = function(b: Beams): number?
+			return b.momentChain
+		end,
+		good = { 0.5, 1 },
+		bad = { 0, -0.5, 1.5 },
+		cone = false,
+	},
+	{
+		name = "MomentPools",
+		get = function(b: Beams): number?
+			return b.momentPools
+		end,
+		good = { 1, 8 },
+		bad = { 0, -1, 2.5 },
+		cone = false,
+	},
+	{
+		name = "MomentPoolWidth",
+		get = function(b: Beams): number?
+			return b.momentPoolWidth
+		end,
+		good = { 0.5, 36 },
+		bad = { 0, -1 },
+		cone = false,
+	},
+	{
+		name = "MomentPatchT",
+		get = function(b: Beams): number?
+			return b.momentPatchT
+		end,
+		good = { 0, 0.5, 1 },
+		bad = { -0.5, 1.5 },
+		cone = false,
+	},
+	{
+		name = "MomentPoolSteps",
+		get = function(b: Beams): number?
+			return b.momentPoolSteps
+		end,
+		good = { 1, 50 },
+		bad = { 0, -1, 2.5 },
+		cone = false,
+	},
+	{
 		name = "HeadRestStepBeats",
 		get = function(b: Beams): number?
 			return b.headRestStepBeats

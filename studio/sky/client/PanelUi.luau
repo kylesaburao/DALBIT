@@ -7,14 +7,17 @@
 -- rule itself: the components do. SkyPanel requires the components, makes one Ui with new() and hands it to PanelFrame
 -- and to each section's module (PanelTime, PanelRain, PanelDrones, PanelMusic with the show venues' PanelVenueCrowd,
 -- PanelCrowd, PanelLights, PanelBanner, PanelVisit, PanelTeleport).
---   PanelUi.new(values, look, hud, comps, remote, contentW) -> Ui
+--   PanelUi.new(values, look, hud, comps, remote, contentW, reduced) -> Ui
 --     values: the Panel Configuration's attributes; look: ReplicatedStorage.DalbitDisplay's; hud: DalbitPlayer.HudText;
 --     comps: the shared components (Comps); remote: SkySync's Request RemoteEvent (the Panel's Remote,
---     Kit.Atmosphere.Staff.remote); contentW: the panel's content width (PanelLayout.contentWidth).
+--     Kit.Atmosphere.Staff.remote); contentW: the panel's content width (PanelLayout.contentWidth); reduced: whether the
+--     player's REDUCE MOTION is on.
 --   ui.values, ui.look, ui.hud, ui.contentW, ui.fade (the dance HUD's fade: the Panel's FadeTime), ui.scope (the panel's
 --     one lifetime, DalbitShared.Scope: every connection, thread and per-zone scope its parts make is added to it)
 --   ui.names, ui.hudChips, ui.hudTracks, ui.hudInputs, ui.hudLines   the shared components
 --   ui.ask(name, value)            fires the request (name, value) on the remote
+--   ui.pending                     the pressed controls' pending outlines (PanelPending; the Panel's PendingSeconds): a
+--                                  section calls its method just before ui.ask, with its section frame as the slot
 --   ui.fadeOver(seconds) -> TweenInfo   the panel's one easing over `seconds` (ui.fade is it over FadeTime)
 --   ui.spawn(fn) -> thread         fn on a thread of its own (a wait for another system's instance), cancelled with
 --                                  ui.scope if it is still waiting then
@@ -36,7 +39,7 @@
 --   PanelUi.split(list) -> { string }   a list the server publishes as one comma-joined attribute
 --   PanelUi.WORDS                  the panel's own words: its headings, the tools' actions and box, the states it shows,
 --                                  and BUILD before the header's build version (PanelVersion)
--- Types: PanelValues, Look, Comps, Chip, List, Section (what each section's module returns), Ui, HudTextApi and the
+-- Types: PanelValues, Look, Comps, Chip, Tabs, List, Section (what each section's module returns), Ui, HudTextApi and the
 -- components' Api types.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelUi. Mirror of studio/sky/client/PanelUi.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,6 +47,7 @@ local TweenService = game:GetService("TweenService")
 
 local N = require("./SkyNames")
 local PanelLayout = require("./PanelLayout")
+local PanelPending = require("./PanelPending")
 
 local O, ROLE = N.Other, N.Role
 
@@ -55,6 +59,9 @@ export type HudInputsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudInpu
 export type HudLinesApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudLines))
 -- a chip's handle, as HudChips.chip makes it
 export type Chip = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips).chip(Instance.new("Frame"), {}))
+-- a tab track's handle, as HudTracks.tabs makes it
+export type Tabs =
+	typeof(require(ReplicatedStorage.DalbitPlayer.HudTracks).tabs(Instance.new("Frame"), { labels = {} }))
 -- a list box's handle, as HudTracks.list makes it
 export type List = typeof(require(ReplicatedStorage.DalbitPlayer.HudTracks).list(Instance.new("Frame"), { items = {} }))
 type HudLayoutApi = typeof(require(ReplicatedStorage.DalbitShared.HudLayout))
@@ -129,6 +136,7 @@ export type PanelValues = {
 	ChipPaddingX: number,
 	LabelHeight: number,
 	FadeTime: number,
+	PendingSeconds: number,
 	Unit: number,
 	ScrollBarWidth: number,
 	CornerRadius: number,
@@ -168,6 +176,7 @@ export type Ui = {
 	hudInputs: HudInputsApi,
 	hudLines: HudLinesApi,
 	ask: (name: string, value: string) -> (),
+	pending: PanelPending.Pending,
 	fadeOver: (seconds: number) -> TweenInfo,
 	spawn: (fn: () -> ()) -> thread,
 	subscope: () -> Scope,
@@ -327,7 +336,8 @@ function PanelUi.new(
 	hud: HudTextApi,
 	comps: Comps,
 	remote: RemoteEvent,
-	contentW: number
+	contentW: number,
+	reduced: () -> boolean
 ): Ui
 	local order = 0
 	local function nextOrder(): number
@@ -357,6 +367,7 @@ function PanelUi.new(
 		ask = function(name: string, value: string)
 			remote:FireServer(name, value)
 		end,
+		pending = PanelPending.new(values.PendingSeconds, reduced, comps.chips, comps.tracks, scope),
 		fadeOver = fadeOver,
 		spawn = function(fn: () -> ()): thread
 			local thread = task.spawn(fn)

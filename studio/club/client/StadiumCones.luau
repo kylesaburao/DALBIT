@@ -40,7 +40,7 @@
 --     off with values.cones)
 --   StadiumCones.drop(cones, index)
 --     that head's cone destroyed, its beams and pool with its carrier (it left the rig)
---   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq)
+--   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq, look)
 --     after StadiumHeads.step and light: the cone's light from h.lit (both beams on while lit, their Color the head's
 --     colour, their Brightness coneBrightness at any level; the pool's quad's Color the
 --     head's colour and its Transparency seq(patchT, level), which the viewer's distance never touches), each written only
@@ -56,7 +56,10 @@
 --     and when longer only once it grew by coneStep or more. With
 --     a hit on an upward face (ConeShape.landsOn at ConeShape.LAND_MIN_NY) the pool's frame goes into parts and frames and
 --     its quad's size is written when either diameter moved by coneStep or more; with no hit or any other face the quad
---     is disabled and the pool stays where it was
+--     is disabled and the pool stays where it was. look (nil, the ordinary path: none) is a special moment's
+--     (ConeShape.PoolLook; StadiumMoments): the pool's Transparency seq(look.patchT, level) in place of patchT, written also
+--     when that strength moves, and both its diameters times ConeShape.poolScale, a cast due when its blend moves, so a still
+--     head follows it. With no look the pool is the ordinary one again
 --   StadiumCones.dark(cones, index)
 --     both beams and the pool's quad off (the head is dark)
 --   StadiumCones.close(cones, heads)
@@ -160,11 +163,13 @@ export type Cone = {
 	-- the axis in the world at the last cast, which a moving head makes every frame and a lit one before its first fade
 	from: Vector3,
 	along: Vector3,
-	-- what was last written: the cone's length, the pool's cone-radius diameters, the level, the fades' level and close
-	-- step, the colour and whether the pool's quad is on
+	-- what was last written: the cone's length, the pool's cone-radius diameters and strength, the moment's blend they
+	-- stand at, the level, the fades' level and close step, the colour and whether the pool's quad is on
 	length: number,
 	major: number,
 	minor: number,
+	patchT: number,
+	blend: number,
 	level: number,
 	fadeLevel: number,
 	closeStep: number,
@@ -373,6 +378,8 @@ local function make(cones: Cones, h: Head): Cone?
 		length = values.reach,
 		major = NEVER,
 		minor = NEVER,
+		patchT = NEVER,
+		blend = 0,
 		level = NEVER,
 		fadeLevel = NEVER,
 		closeStep = NEVER,
@@ -496,17 +503,18 @@ local function dim(cones: Cones, c: Cone)
 end
 
 -- the beams' on, the pool's quad's level and the head's colour on them, each written only when it moved a step
-local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: StadiumHeads.Seq)
-	local values = cones.values
+local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: StadiumHeads.Seq, look: ConeShape.PoolLook?)
 	local level = if lit.on then lit.level else 0
+	local patchT = if look ~= nil then look.patchT else cones.values.patchT
 	local pool = c.pool
+	local on = level > 0
+	if on and pool ~= nil and (level ~= c.level or patchT ~= c.patchT) then
+		c.patchT = patchT
+		pool.quad.Transparency = seq(patchT, level)
+	end
 	if level ~= c.level then
 		c.level = level
-		local on = level > 0
 		c.core.Enabled, c.glow.Enabled = on, on
-		if on and pool ~= nil then
-			pool.quad.Transparency = seq(values.patchT, level)
-		end
 	end
 	if not lit.on or (lit.r == c.r and lit.g == c.g and lit.b == c.b) then
 		return
@@ -535,12 +543,17 @@ local function patch(
 	dir: Vector3,
 	parts: { BasePart },
 	frames: { CFrame },
-	v: Values
+	v: Values,
+	look: ConeShape.PoolLook?
 )
 	local n = result.Normal
 	local stretch = ConeShape.stretch(dir.X, dir.Y, dir.Z, n.X, n.Y, n.Z, v.stretchMax)
 	local minor = 2 * ConeShape.farRadius(c.r0, v.angle, result.Distance)
 	local major = minor * stretch
+	if look ~= nil then
+		local scale = ConeShape.poolScale(major * v.haloScale, look.width, look.blend)
+		major, minor = major * scale, minor * scale
+	end
 	if math.abs(major - c.major) >= v.step or math.abs(minor - c.minor) >= v.step then
 		c.major, c.minor = major, minor
 		spread(pool, major * v.haloScale / 2, minor * v.haloScale / 2)
@@ -566,7 +579,7 @@ end
 
 -- the cone's length and the pool from a cast along the axis this frame; the cone stops on any hit's plane, the pool
 -- lands only on an upward face
-local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames: { CFrame })
+local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames: { CFrame }, look: ConeShape.PoolLook?)
 	local v = cones.values
 	local lens = StadiumHeads.tiltFrame(h) * c.offset
 	local from = lens * c.origin
@@ -578,7 +591,7 @@ local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames:
 	local pool = c.pool
 	c.hit = landed
 	if result ~= nil and landed and pool ~= nil then
-		patch(c, pool, result, dir, parts, frames, v)
+		patch(c, pool, result, dir, parts, frames, v, look)
 	end
 end
 
@@ -590,19 +603,24 @@ function StadiumCones.update(
 	dt: number,
 	parts: { BasePart },
 	frames: { CFrame },
-	seq: StadiumHeads.Seq
+	seq: StadiumHeads.Seq,
+	look: ConeShape.PoolLook?
 )
 	local c = cones.byIndex[index]
 	if c == nil then
 		return
 	end
 	local values = cones.values
-	light(cones, c, h.lit, seq)
+	light(cones, c, h.lit, seq, look)
+	local blend = if look ~= nil then look.blend else 0
+	if blend ~= c.blend then
+		c.blend, c.due = blend, true
+	end
 	if c.level > 0 then
 		c.since += dt
 		if moved or c.due or c.since >= values.refresh then
 			c.since, c.due = 0, false
-			cast(cones, c, h, parts, frames)
+			cast(cones, c, h, parts, frames, look)
 		end
 		dim(cones, c)
 	else

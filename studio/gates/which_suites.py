@@ -107,7 +107,7 @@ NUMERICS_TOOLS = "docs/detail-notes/45-precomputed-shows/tools"
 NUMERICS_MANIFEST = NUMERICS_TOOLS + "/numerics_manifest.json"
 NUMERICS_DEPENDENCIES = "dependencies"
 NUMERICS_README = "docs/detail-notes/45-precomputed-shows/README.md"
-NUMERICS_COMMAND = re.compile(r"^PYTHONDONTWRITEBYTECODE=1 python3 \S*generate_numerics\.py(?: --check)?$", re.M)
+NUMERICS_COMMAND = re.compile(r"^PYTHONDONTWRITEBYTECODE=1 python3 \S*generate_numerics\.py(?: --\S+)*$", re.M)
 # Each proof with the dump that holds ECLIPSE's own entry points. eclipse_proofs.sh's other dump, flash_probe, is Hanmadang's
 # and requires the stadium's modules, so it doesn't say what ECLIPSE runs.
 PROOFS = (("studio/club/tests/show/eclipse_proofs.sh", "studio/club/tests/show/eclipse_dump.luau"),

@@ -63,6 +63,7 @@ HudLook.Name = table.freeze({
 	RailBorderTransparency = "RailBorderTransparency",
 	-- an accent's fill inside a chip (HudChips.fill)
 	AccentFillTransparency = "AccentFillTransparency",
+	PendingRingLowTransparency = "PendingRingLowTransparency", -- a pending outline's faint end (HudPulse)
 	StripGlowTransparency = "StripGlowTransparency", -- the LED strip's faint glow line
 	-- label insets
 	TagPaddingX = "TagPaddingX",
@@ -119,6 +120,7 @@ HudLook.Name = table.freeze({
 	-- timings (seconds)
 	BreathePeriod = "BreathePeriod",
 	PulsePeriod = "PulsePeriod",
+	PendingPulsePeriod = "PendingPulsePeriod",
 })
 
 -- an attribute's value, or an error naming it when Kit.Display lacks it or holds another type
