@@ -16,8 +16,9 @@
 --     the lens to the bowl's centre, its lowest elevation LaserScan.lowest's at that bearing (its line meets the wall
 --     of plan radius wallR at height wallZ), its highest the window's
 --   LaserAimWorld.spans(emitters, rig, scan, warn) -> { Span? }
---     each emitter's span by its index: windowSpan when rig.Aims has its aim class, else scanSpan when scan is given and
---     LaserScan.window knows the class; nil, warned with the emitter's id, when neither applies
+--     each emitter's span by its index: windowSpan when rig.Aims has its aim class with a Low, else scanSpan when scan
+--     is given and LaserScan.window knows the class (today's stadium classes: their Rig.Aims windows carry no Low, as
+--     their lowest is the plan's LaserScan.lowest); nil, warned with the emitter's id, when neither applies
 --   LaserAimWorld.solve(span, from, x, y, z) -> (yaw, pitch, clamped)
 --     the world yaw and pitch from the point from to (x, y, z), clamped into span; clamped is true when either moved, or
 --     when the target is at the lens (no direction: the span's centre at its lowest)
@@ -61,10 +62,14 @@ local function wrap(a: number): number
 end
 
 function LaserAimWorld.windowSpan(emitter: Emitter, window: RigTypes.KitWindow): Span
+	local low = window.Low
+	if low == nil then
+		error(`a Rig.Aims window without Low has no window span ({emitter.id})`)
+	end
 	return table.freeze({
 		centre = emitter.yaw,
 		pan = math.rad(window.Pan),
-		low = math.rad(window.Low),
+		low = math.rad(low),
 		high = math.rad(window.High),
 	})
 end
@@ -88,7 +93,7 @@ function LaserAimWorld.spans(emitters: { Emitter }, rig: RigTypes.KitRig, scan: 
 	for i, e in emitters do
 		local window = rig.Aims[e.aim]
 		local scanWindow = if scan ~= nil then LaserScan.window(scan.classes, scan.names, e.aim) else nil
-		if window ~= nil then
+		if window ~= nil and window.Low ~= nil then
 			out[i] = LaserAimWorld.windowSpan(e, window)
 		elseif scan ~= nil and scanWindow ~= nil then
 			out[i] = LaserAimWorld.scanSpan(e, scanWindow, scan.centre, scan.wallR, scan.wallZ)
