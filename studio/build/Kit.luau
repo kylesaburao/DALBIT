@@ -9261,6 +9261,25 @@ Kit.LaserEngine = table.freeze({
 			Sweep = 45, -- the venue sweep: every beam's swing either way
 		}),
 	}),
+	-- the engine's rules (Show/Laser: LaserSelect, LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61,
+	-- 66 and 79): beats are a beat's share, angles degrees
+	Engine = table.freeze({
+		-- beams lit at once outside a peak drop's burst, by Kit.ShowVenues id (item 1: about 40; item 51: about 24)
+		BeamCap = table.freeze({ [Kit.ShowVenues.hanmadang.Id] = 40, [Kit.ShowVenues.eclipse.Id] = 24 }),
+		AccentShare = 1 / 4, -- a drop's accent layer: at most this share of the lit lasers (item 29)
+		-- a still beam blanks for this many beats at the end of each genre hold (item 22: it moves, blanks or changes
+		-- shape within its hold)
+		HoldBlankBeats = 1 / 2,
+		IntroLevel = 1 / 2, -- an intro's faint ceiling, a share of full level (item 57)
+		BetweenLevel = 1 / 2, -- the slow halo between tracks (item 56)
+		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
+		-- the frames an emitter is tried on before it takes a shape (item 79): the meeting point's every hop, and per
+		-- hop this many turn phases, shape progresses and beats in a bar, at no energy and full
+		Select = table.freeze({ Turns = 8, Progress = 3, Beats = 2 }),
+		-- the offline checks (item 66): a beam is still while its direction stays within StillDegrees; sampled every
+		-- StepBeats, with the full clearance check every ClearanceBars bars
+		Check = table.freeze({ StillDegrees = 1, StepBeats = 1 / 4, ClearanceBars = 4 }),
+	}),
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
