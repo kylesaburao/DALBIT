@@ -55,6 +55,35 @@ local function sortedKeys(t: { [any]: any }): { any }
 	return keys
 end
 
+-- Each table's sorted keys, kept per table for this run: RoomShow fills its output tables in place, so one table holds
+-- the same keys frame after frame. A key count and membership check on every call re-sorts a table whose keys changed.
+type KnownKeys = { keys: { any }, set: { [any]: boolean } }
+local knownKeys: { [any]: KnownKeys } = {}
+
+local function memoSortedKeys(t: { [any]: any }): { any }
+	local known = knownKeys[t]
+	if known ~= nil then
+		local count = 0
+		for k in t do
+			if known.set[k] == nil then
+				count = -1
+				break
+			end
+			count += 1
+		end
+		if count == #known.keys then
+			return known.keys
+		end
+	end
+	local keys = sortedKeys(t)
+	local set: { [any]: boolean } = {}
+	for _, k in keys do
+		set[k] = true
+	end
+	knownKeys[t] = { keys = keys, set = set }
+	return keys
+end
+
 local function canon(v: any): string
 	if type(v) == "table" then
 		local out = {}
@@ -88,7 +117,7 @@ end
 local function digest(h: number, v: any): number
 	local kind = type(v)
 	if kind == "table" then
-		for _, k in sortedKeys(v) do
+		for _, k in memoSortedKeys(v) do
 			h = digest(digest(h, k), v[k])
 		end
 		return h
