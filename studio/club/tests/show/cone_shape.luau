@@ -1,18 +1,15 @@
 --!strict
 -- Offline tests for a stadium head's drawn cone (studio/club/client/ConeShape.luau): the far radius from the lens
--- radius, angle and length; the chord widths that make neighbouring ribbons meet edge to edge (each ribbon's edges on
--- the cone's circle at both ends, its neighbour's edge the same point); each ribbon's radial, slant and face normal
--- (unit, the normal outward and at right angles to the slant and the width, the slant on the cone's surface between
--- the two rings) and its attachment axes for each face choice; the patch's stretch (1 for a beam straight on, 1 / cos
--- of the incidence when leaning, held to the max) and its lean across the surface; the level's transparency; the core's
--- opacity from a head's level (zero, up to rest, rest to peak, held over 1) and the glow's from it; a beam's fade along its
--- length to a clear far end; the width cap; a point's distance from a cone's axis, the close share and its steps; each
--- ribbon's corner radials against its edges, its stop on a plane (no point of its far edge below the plane, one corner on
--- it, no limit moving off it, never negative); the cone's one length, its smallest corner's; which faces a pool lands on.
+-- radius, angle and length; faceAxes for each face choice; the patch's stretch (1 for a beam straight on, 1 / cos of the
+-- incidence when leaning, held to the max) and its lean across the surface; the level's transparency; the core's opacity
+-- from a head's level (zero, up to rest, rest to peak, held over 1) and the glow's from it; a beam's fade along its length
+-- to a clear far end; the width cap; a point's distance from a cone's axis, the close share and its steps; a surface
+-- point's stop on a plane (no limit moving off it, never negative); the cone's stop on a plane (the least over a sampled
+-- ring of radials, its far ring's lowest point on the plane); which faces a pool lands on.
 -- Run from the repo root:
 --     luau studio/club/tests/show/cone_shape.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The radii, angles,
--- counts and lengths are the test's own values.
+-- ring sizes and lengths are the test's own values.
 local ConeShape = require("../../client/ConeShape")
 
 type Vec = ConeShape.Vec
@@ -50,66 +47,20 @@ local function vnear(a: Vec, b: Vec): boolean
 end
 
 -- ---------------------------------------------------------------- radii and widths
-local R0, ANGLE, L, N = 0.2, 35, 120, 6
+local R0, ANGLE, L = 0.2, 35, 120
 local R1 = ConeShape.farRadius(R0, ANGLE, L)
 check(near(R1, R0 + L * math.tan(math.rad(ANGLE / 2))), "the far radius opens at half the full angle")
 check(near(ConeShape.farRadius(R0, ANGLE, 0), R0), "at length 0 the far radius is the lens radius")
-check(near(ConeShape.chord(1, 6), 1), "six ribbons on a unit ring are each a unit wide (a hexagon's side)")
-check(near(ConeShape.apothem(1, 6), math.cos(math.pi / 6)), "a ribbon's centre sits at the polygon's apothem")
 
--- ---------------------------------------------------------------- the ribbons
-local function ribbonChecks(dir: Vec, label: string)
-	local ribbons = ConeShape.ribbons(dir, ANGLE, N, ConeShape.Axis.Y)
-	local d = { x = dir.x / len(dir), y = dir.y / len(dir), z = dir.z / len(dir) }
-	check(#ribbons == N, `{label}: one ribbon per count`)
-	local units, perpendicular, outward, onSurface, edges, spaced = true, true, true, true, true, true
-	for k, r in ribbons do
-		units = units and near(len(r.radial), 1) and near(len(r.slant), 1) and near(len(r.normal), 1)
-		perpendicular = perpendicular
-			and near(dot(r.radial, d), 0)
-			and near(dot(r.normal, r.slant), 0)
-			and near(dot(r.normal, cross(d, r.radial)), 0)
-		outward = outward and dot(r.normal, r.radial) > 0
-		spaced = spaced and near(r.angle, 2 * math.pi * (k - 1) / N)
-		-- the centre line runs from the near ring's apothem to the far ring's, along the slant
-		local a = add({ x = 0, y = 0, z = 0 }, r.radial, ConeShape.apothem(R0, N))
-		local b = add(add({ x = 0, y = 0, z = 0 }, d, L), r.radial, ConeShape.apothem(R1, N))
-		local run = add(b, a, -1)
-		onSurface = onSurface and near(dot(run, r.slant), len(run), 1e-6)
-		-- the ribbon's edge at each end: its centre plus half the chord across; on the circle, and its neighbour's
-		local width = cross(d, r.radial)
-		local nextR = ribbons[k % N + 1]
-		local edgeNear = add(a, width, ConeShape.chord(R0, N) / 2)
-		local nextNear = add(
-			add({ x = 0, y = 0, z = 0 }, nextR.radial, ConeShape.apothem(R0, N)),
-			cross(d, nextR.radial),
-			-ConeShape.chord(R0, N) / 2
-		)
-		local edgeFar = add(b, width, ConeShape.chord(R1, N) / 2)
-		local offAxis = add(edgeFar, d, -L)
-		edges = edges and near(len(edgeNear), R0) and vnear(edgeNear, nextNear) and near(len(offAxis), R1, 1e-6)
-	end
-	check(units, `{label}: radials, slants and normals are unit`)
-	check(perpendicular, `{label}: radial across the axis, normal across the slant and the width`)
-	check(outward, `{label}: every face normal points outward`)
-	check(spaced, `{label}: the ribbons are spaced evenly round the axis`)
-	check(onSurface, `{label}: each slant runs from the near ring to the far ring`)
-	check(edges, `{label}: the ribbons' edges lie on the cone's circles and neighbours meet`)
-end
-ribbonChecks({ x = 1, y = 0, z = 0 }, "along +X")
-ribbonChecks({ x = 0.3, y = -2, z = 0.5 }, "a leaning axis")
-
+-- ---------------------------------------------------------------- a flat beam's attachment axes
+local NORMAL: Vec, ALONG: Vec = { x = 0, y = 1, z = 0 }, { x = 0.6, y = 0, z = 0.8 }
 local faceOk = true
-for _, face in { ConeShape.Axis.X, ConeShape.Axis.Y, ConeShape.Axis.Z } do
-	for _, r in ConeShape.ribbons({ x = 0, y = -1, z = 0 }, ANGLE, N, face) do
-		local z = cross(r.axis, r.secondary)
-		local normalOn = if face == ConeShape.Axis.X then r.axis elseif face == ConeShape.Axis.Y then r.secondary else z
-		faceOk = faceOk
-			and vnear(normalOn, r.normal)
-			and near(dot(r.axis, r.secondary), 0)
-			and near(len(r.axis), 1)
-			and near(len(r.secondary), 1)
-	end
+local FACES: { ConeShape.Axis } = { ConeShape.Axis.X, ConeShape.Axis.Y, ConeShape.Axis.Z }
+for _, face in FACES do
+	local x, y = ConeShape.faceAxes(face, NORMAL, ALONG)
+	local z = cross(x, y)
+	local normalOn = if face == ConeShape.Axis.X then x elseif face == ConeShape.Axis.Y then y else z
+	faceOk = faceOk and vnear(normalOn, NORMAL) and near(dot(x, y), 0) and near(len(x), 1) and near(len(y), 1)
 end
 check(faceOk, "each face choice puts the normal on that attachment axis in a right-handed unit frame")
 
@@ -216,94 +167,75 @@ for step = 0, STEPS do
 end
 check(nearestStep, "each step's share comes back to its own step")
 
--- ---------------------------------------------------------------- where a ribbon stops on a plane
+-- ---------------------------------------------------------------- where a cone stops on a plane
 local TAN = ConeShape.tanHalf(ANGLE)
 check(near(TAN, math.tan(math.rad(ANGLE / 2))), "tanHalf is the tangent of half the full angle")
+check(ConeShape.planeLength(-60, 0.5, 0, R0, TAN) == math.huge, "a point moving off the plane has no limit")
+check(ConeShape.planeLength(-60, 0, 0, R0, TAN) == math.huge, "a point running along the plane has no limit")
+check(ConeShape.planeLength(60, -1, 0, R0, TAN) == 0, "a plane behind the lens stops the point at 0, never below")
 
 local function unitOf(a: Vec): Vec
 	local m = len(a)
 	return { x = a.x / m, y = a.y / m, z = a.z / m }
 end
 local ZERO: Vec = { x = 0, y = 0, z = 0 }
--- a corner's offset from the lens at length L
-local function cornerAt(d: Vec, u: Vec, length: number): Vec
-	return add(add(ZERO, d, length), u, R0 + length * TAN)
-end
-
--- the ribbon's far corners as ribbons' geometry places them: the centre line at the apothem, half a chord across
-local function cornerChecks(dir: Vec, label: string)
-	local d = unitOf(dir)
-	local ribbons = ConeShape.ribbons(dir, ANGLE, N, ConeShape.Axis.Y)
-	local onEdges, units = true, true
-	for k, r in ribbons do
-		local nextCorner = ribbons[k % N + 1].corner
-		units = units and near(len(r.corner), 1) and near(dot(r.corner, d), 0)
-		local centre = add(add(ZERO, d, L), r.radial, ConeShape.apothem(R1, N))
-		local width = cross(d, r.radial)
-		local before = add(centre, width, -ConeShape.chord(R1, N) / 2)
-		local after = add(centre, width, ConeShape.chord(R1, N) / 2)
-		local tol = 1e-6
-		onEdges = onEdges
-			and len(add(before, cornerAt(d, r.corner, L), -1)) <= tol
-			and len(add(after, cornerAt(d, nextCorner, L), -1)) <= tol
-	end
-	check(units, `{label}: the corner radials are unit and across the axis`)
-	check(onEdges, `{label}: the corner formula lands on each ribbon's far edge's two ends`)
-end
-cornerChecks({ x = 1, y = 0, z = 0 }, "along +X")
-cornerChecks({ x = 0.3, y = -2, z = 0.5 }, "a leaning axis")
-
--- how far a computed corner may sit off its plane through rounding, studs
+-- radials sampled round the axis to compare the cone's stop against
+local RING = 720
+-- how far a ring this fine may land from the exact stop, studs
+local RING_TOLERANCE = 0.01
+-- how far a point at the exact stop may sit under the plane through rounding, studs
 local PLANE_TOLERANCE = 1e-6
--- points checked along a far edge between its corners
-local EDGE_SAMPLES = 8
--- each ribbon stopped on the plane: above it along its whole far edge, its lower corner on it
-local function planeChecks(dir: Vec, point: Vec, normal: Vec, label: string)
+-- the unit radial k of RING round the unit axis d
+local function radialOf(d: Vec, k: number): Vec
+	local helper: Vec = if math.abs(d.x) < 0.9 then { x = 1, y = 0, z = 0 } else { x = 0, y = 1, z = 0 }
+	local e1 = unitOf(cross(d, helper))
+	local e2 = cross(d, e1)
+	local a = 2 * math.pi * k / RING
+	return add(add(ZERO, e1, math.cos(a)), e2, math.sin(a))
+end
+-- the cone's stop on the plane against the ring's: never over any radial's, and within the ring's error of the least; at
+-- that length no sampled point of the far ring is under the plane
+local function stopChecks(dir: Vec, point: Vec, normal: Vec, label: string)
 	local d, m = unitOf(dir), unitOf(normal)
 	local gap, along = dot(point, m), dot(d, m)
-	local ribbons = ConeShape.ribbons(dir, ANGLE, N, ConeShape.Axis.Y)
-	local above, onIt = true, true
-	for k, r in ribbons do
-		local nextCorner = ribbons[k % N + 1].corner
-		local a = ConeShape.planeLength(gap, along, dot(r.corner, m), R0, TAN)
-		local b = ConeShape.planeLength(gap, along, dot(nextCorner, m), R0, TAN)
-		local length = ConeShape.ribbonLength(a, b)
-		if length < math.huge then
-			local p, q = cornerAt(d, r.corner, length), cornerAt(d, nextCorner, length)
-			local lowest = math.huge
-			for i = 0, EDGE_SAMPLES do
-				local x = add(p, add(q, p, -1), i / EDGE_SAMPLES)
-				lowest = math.min(lowest, dot(add(x, point, -1), m))
-			end
-			above = above and lowest >= -PLANE_TOLERANCE
-			onIt = onIt and near(lowest, 0, PLANE_TOLERANCE)
-		end
+	local stop = ConeShape.planeStop(gap, along, R0, TAN)
+	local least, lowest = math.huge, math.huge
+	for k = 1, RING do
+		local u = radialOf(d, k)
+		least = math.min(least, ConeShape.planeLength(gap, along, dot(u, m), R0, TAN))
+		local ring = add(add(ZERO, d, stop), u, R0 + stop * TAN)
+		lowest = math.min(lowest, dot(add(ring, point, -1), m))
 	end
-	check(above, `{label}: no point of a ribbon's far edge is below the plane`)
-	check(onIt, `{label}: each stopped ribbon's lower corner is on the plane`)
+	check(
+		stop <= least and near(stop, least, RING_TOLERANCE),
+		`{label}: the stop is the ring's least ({stop}, {least})`
+	)
+	check(
+		near(lowest, 0, RING_TOLERANCE) and lowest >= -PLANE_TOLERANCE,
+		`{label}: the far ring's lowest point is on the plane ({lowest})`
+	)
 end
 local BELOW: Vec = { x = 0, y = -60, z = 0 }
 local UP: Vec = { x = 0, y = 1, z = 0 }
-planeChecks({ x = 0, y = -1, z = 0 }, BELOW, UP, "straight down")
-planeChecks({ x = 1, y = -1, z = 0 }, BELOW, UP, "45 degrees down")
-planeChecks({ x = 0.3, y = -2, z = 0.5 }, BELOW, UP, "a leaning axis")
-planeChecks({ x = 1, y = -0.1, z = 0 }, BELOW, UP, "nearly level")
-planeChecks({ x = 1, y = -1, z = 0 }, { x = 40, y = 0, z = 0 }, { x = -1, y = 0, z = 0 }, "onto a wall")
+stopChecks({ x = 0, y = -1, z = 0 }, BELOW, UP, "straight down")
+stopChecks({ x = 1, y = -1, z = 0 }, BELOW, UP, "45 degrees down")
+stopChecks({ x = 0.3, y = -2, z = 0.5 }, BELOW, UP, "a leaning axis")
+stopChecks({ x = 1, y = -0.4, z = 0 }, BELOW, UP, "a low lean")
+stopChecks({ x = 1, y = -1, z = 0 }, { x = 40, y = 0, z = 0 }, { x = -1, y = 0, z = 0 }, "onto a wall")
+-- the axis moves off the plane, but the opening still brings the ring's lowest point down to it
+stopChecks({ x = 1, y = 0.05, z = 0 }, BELOW, UP, "an axis a little above level")
 
-local straight = ConeShape.ribbons({ x = 0, y = -1, z = 0 }, ANGLE, N, ConeShape.Axis.Y)
-local even = true
-for _, r in straight do
-	even = even and near(ConeShape.planeLength(-60, -1, dot(r.corner, UP), R0, TAN), 60)
+check(near(ConeShape.planeStop(-60, -1, R0, TAN), 60), "straight down, the stop is the axis's own distance")
+check(ConeShape.planeStop(-60, 1, R0, TAN) == math.huge, "straight off the plane, no limit")
+local AWAY = math.sin(math.rad(ANGLE))
+local awayOk = ConeShape.planeStop(-60, AWAY, R0, TAN) == math.huge
+for k = 1, RING do
+	local u = radialOf({ x = math.cos(math.rad(ANGLE)), y = AWAY, z = 0 }, k)
+	awayOk = awayOk and ConeShape.planeLength(-60, AWAY, u.y, R0, TAN) == math.huge
 end
-check(even, "straight down, every corner stops at the axis's own distance")
-check(ConeShape.planeLength(-60, 0.5, 0, R0, TAN) == math.huge, "a corner moving off the plane has no limit")
-check(ConeShape.planeLength(-60, 0, 0, R0, TAN) == math.huge, "a corner running along the plane has no limit")
-check(ConeShape.planeLength(60, -1, 0, R0, TAN) == 0, "a plane behind the lens stops the corner at 0, never below")
-check(ConeShape.ribbonLength(3, 7) == 3 and ConeShape.ribbonLength(7, 3) == 3, "a ribbon takes its smaller corner")
-check(ConeShape.coneLength({ 7, 3, 5 }) == 3, "a cone takes its smallest corner")
-check(ConeShape.coneLength({ 4 }) == 4, "one corner is the cone's length")
-check(ConeShape.coneLength({ math.huge, 9 }) == 9, "a corner with no limit doesn't set the length")
-check(ConeShape.coneLength({}) == math.huge, "no corners, no limit")
+check(awayOk, "aimed off the plane by more than the opening, no radial has a limit")
+check(ConeShape.planeStop(60, -1, R0, TAN) == 0, "a plane behind the lens stops the cone at 0, never below")
+check(ConeShape.planeStop(-60, -1.0000001, R0, TAN) >= 0, "an along just past 1 through rounding leaves a real radial")
 
 -- ---------------------------------------------------------------- which faces a pool lands on
 local LAND = ConeShape.LAND_MIN_NY
