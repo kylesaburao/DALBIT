@@ -65,6 +65,9 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   accent, Unavailable the disabled ring); its label stays Primary.
   - `HudChips.state(chip, state, tween?)`, `HudChips.text(chip, text)`, `HudChips.fill(chip, on)`.
   - Lit = ring and text 100% (or the accent); Rest = ring 40%, text 55%; Unavailable = 20%, not clickable (unless `pressable`).
+  - `HudChips.pending(chip, still) -> stop`: the chip's ring pulses (HudPulse.ring, in the accent or LED) until stop,
+    which repaints the ring for the chip's state; `HudChips.state` leaves the ring alone meanwhile and the label and
+    fill never change. `still` (reduce motion) holds the ring at its strong end.
 - `HudChips.pair(parent, optsA, optsB) -> (Chip, Chip, Frame)`: two Footer or Cancel chips in equal halves, 8 apart
   (JOIN and NOT NOW, SWITCH and KEEP).
 - `HudChips.pill(parent, opts) -> Pill`: `text`, `size` (PillSize), `icon?`, `keep?` (HudText.Keep). Glass 85%,
@@ -82,6 +85,8 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   ink text. Width is yours (`root.Size` X); height follows the rows.
   - `HudTracks.select(tabs, index)`, `HudTracks.ghost(tabs, label, ghosted)`,
     `HudTracks.available(tabs, label, available)`.
+  - `HudTracks.pendingTab(tabs, index, still) -> stop`: an LED outline (HudPulse.outline) on that tab until stop. Tabs
+    have no outline otherwise.
 - `HudTracks.list(parent, opts) -> List`: `items: {{ name: string, state: string?, key: string? }}`, `selected: number?`,
   `rows: number?` (default 3), `keep?` (HudText.Keep.Track for track titles), `repress?` (default false: a press on the
   selected option reaches onSelect too, for a list whose selected option is a live action, as VISIT's act on stage;
@@ -91,6 +96,9 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   - `HudTracks.items(list, items)`, `HudTracks.choose(list, index, state?)`, `HudTracks.scrollTo(list, index)`.
     `items` keeps each option's row by its key (`key`, default its name; HudLayout.rowPlan), so a hover or press on a
     row survives a refresh; only rows of options gone are destroyed and only new options get rows.
+  - `HudTracks.pendingOption(list, index, still) -> stop`: an outline (HudPulse.outline) on that option's row until stop,
+    in LED, or ink while the row is the selected, LED-filled one, its colour following the selection. Options have no
+    outline otherwise. The outline stays on the row through `items`; a row destroyed takes it along.
 
 ### HudInputs: stepper, switch, slider, field
 - `HudInputs.stepper(parent, opts) -> Stepper`: `value`, `max`, `min?` (0), `onChange(value)`. 120 px capsule, 30 px
@@ -132,6 +140,14 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
     and the still lit look while lit.
   - The "something new" signal is b2's (MoonRing / MoonHudState): b2 calls `EdgeDisc.motion(disc, Pulse)`.
 
+### HudPulse: the one pending pulse
+- `HudPulse.ring(ring, colour, still) -> stop`: drives an existing UIStroke from RingLitTransparency to
+  PendingRingLowTransparency and back over PendingPulsePeriod, looped; `still` holds it at RingLitTransparency. stop
+  ends the motion and leaves the stroke's paint to its owner.
+- `HudPulse.outline(button, colour, still) -> (stop, stroke)`: a new RingWidth stroke inside the button's edge under
+  the same pulse; stop also destroys it.
+- `HudChips.pending` and `HudTracks.pendingTab`, `pendingOption` draw with these; a caller holds no look of its own.
+
 ### HudLook and HudLayout (internal; usable)
 - `HudLook`: the components' Kit.Display values by name (`HudLook.Name`, `number`, `color`, `text`), and
   `HudLook.textLook(role) -> (Color3, number)`: a HudText role's colour and transparency.
@@ -161,11 +177,11 @@ Style alone).
   TextSecondaryTransparency, TextDisabledTransparency, PlateSolidTransparency, RuleTransparency,
   TrackFillTransparency, TrackBorderTransparency, CancelFillTransparency, HighlightTransparency,
   HoverRingTransparency, KeyRingTransparency, FieldRingTransparency, RailFillTransparency, RailBorderTransparency,
-  AccentFillTransparency, StripGlowTransparency.
+  AccentFillTransparency, StripGlowTransparency, PendingRingLowTransparency.
 - Lines and padding: RingWidth, Hairline, IconStroke; TagPaddingX, KeyPaddingX, PillLargePaddingX, StripPaddingX.
 - Sizes: Unit, RowGap, SectionGap, PanelPadding, LabelHeight, CornerRadius, ButtonSize, KnobSize, ChipHeight,
   ChipPaddingX, RowActionWidth, PillSmallHeight, KeyCapSize, KeyCapRadius, TagHeight, StripHeight, TabHeight,
   TrackPadding, TrackRadius, ListRadius, OptionHeight, OptionRows, ScrollBarWidth, ScrollThumbMin,
   StepperButtonWidth, SwitchWidth, SwitchHeight, SwitchThumb, RailHeight, SliderHitHeight, IconSmall, IconMedium,
   IconRegular, IconLarge, TitleTextSize.
-- Motion: BreathePeriod, PulsePeriod.
+- Motion: BreathePeriod, PulsePeriod, PendingPulsePeriod.

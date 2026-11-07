@@ -11,7 +11,7 @@ from the club area. Peers' laser and show knowledge: `docs/builders/b6-club.md`.
   `Show.Flash.CalmRate`, the floor every fade, ramp, lead and half-time beat count keeps. `Comfort.flashRate` picks by
   reduce motion, which still shows no flashes. STROBE BURST's gates carry the frame's overshoot (`ClubRigLook.startFlash`;
   stadium `StadiumLightsRules`, one rise each period).
-- **Notice.** `FlashNotice` and `FlashNoticeRules`, two forms in `Kit.Settings.FlashNotice`, once per venue per player,
+- **Notice.** `FlashNotice` and `FlashNoticeRules`, two forms in `Kit.Settings.FlashNotice`, the tight one at `LabelTextSize` where it doesn't fit at the Chip size (fits down to 333 wide at height 882; not seen in Studio), once per venue per player,
   saved as a hidden `FlashSeen_<venue>` setting once the pill has been in view for `ToastSeconds` in all.
 - **Rapid firing and tower shapes (items 62, 64).** `Show/PatternPlan` picks phrases; `rapid_fire` and `tower_shapes` are
   looks in `Show/Lasers` and `LaserLooks`; `TowerShapes` aims 5 still beams at the top third of the target's nearest column, from the floor's height
@@ -46,5 +46,5 @@ from the club area. Peers' laser and show knowledge: `docs/builders/b6-club.md`.
 
 ## Branches
 
-All merged: `b5-46-flash`, `-notice`, `-seen`, `-burst`, `-burst2`, `-land`, `-fire`, `-shapes`, `-turns`, `-pair`. Worktrees under the
+All merged: `b14-82`, `b14-notice`, `b14-notice2`, `b14-notice3`, `b5-46-flash`, `-notice`, `-seen`, `-burst`, `-burst2`, `-land`, `-fire`, `-shapes`, `-turns`, `-pair`. Worktrees under the
 session's scratchpad can go.

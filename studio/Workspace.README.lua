@@ -3816,6 +3816,19 @@ the venue's setting or event, and the show system's crowds read it. The
 rows follow the Configuration, never the tap. The one set of rules is
 ReplicatedStorage.DalbitSky.VenueCrowdRules (offline test
 studio/sky/tests/venuecrowd.luau).
+Pending outline (brief 49): the panel's requests are one-way with no
+acknowledgement, so a pressed control that changes a state (TIME, RAIN,
+DRONES, MUSIC's SKIP, PAUSE and rows, CROWD, a venue's tabs and EVENT, LIGHTS,
+VISIT's RANDOM and rows; not BANNER or TELEPORT) has its outline pulse from the
+press, its fill and label unchanged, until the state it waits on changes,
+whoever changed it, a new press in its row replaces it, or
+Kit.Atmosphere.Panel.PendingSeconds pass, when the panel just shows the state
+in force. It fades over Kit.Display.PendingPulsePeriod and holds steady under
+REDUCE MOTION. A press asking for the state in force starts none. The one rule
+is ReplicatedStorage.DalbitSky.PendingRules, run by PanelPending (ui.pending)
+and swept by every panel refresh; HudChips.pending and HudTracks.pendingTab and
+pendingOption draw it through HudPulse (offline test
+studio/sky/tests/pendingrules.luau).
 LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the kind follows the venue the player stands in (ClubLights.venueOf); the running cue's action is lit as this client shows it, ECLIPSE's ClubLightsRig or the stadium's StadiumLightsCues (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at
 most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
@@ -6424,7 +6437,8 @@ lights        studio/player/tests/flash_notice.luau) shows
 notice        Kit.Settings.FlashNotice.Words through the same pill and
               queue on one row, no icon (TightWords where Words' measured
               pill exceeds the screen or the strip left of the open MOON
-              panel), for its own
+              panel, at Kit.Display's Label text size where only that
+              fits), for its own
               Seconds, on a player's first entry
               to each show venue (ECLIPSE, the stadium), read from the
               LocalPlayer's VenueHere attribute. Skipped and not marked while
@@ -6432,8 +6446,8 @@ notice        Kit.Settings.FlashNotice.Words through the same pill and
               it. While no form fits beside the open panel it holds,
               unmarked, until the panel closes; a panel opening over a shown
               notice swaps or hides it. No form fitting a screen with no
-              panel shows TightWords past the margins with a warning (a screen
-              narrower than a phone's, as a folding phone's cover). It waits for the player's settings
+              panel, even at the Label size, shows TightWords at the Label size
+              past the margins with a warning. It waits for the player's settings
               to load. Once the pill has been in view for the toast's
               ToastSeconds in all, it marks the venue's hidden flag through
               SettingsChange (a flag's known name, only true; section 29's
@@ -7294,7 +7308,7 @@ Files          studio/context/seoul_production.py (section, checks, client,
                seoul_production.luau, seoul_production_real.luau,
                seoul_production_sound.luau; and
                studio/club/tests/show/seoul_manifest.luau.
-Tree           Workspace.DalbitSeoul.Production, 10,717 parts:
+Tree           Workspace.DalbitSeoul.Production, 11,530 parts:
                  Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
                                  Fence, Cabinets, Pylon, Ladder, Gate
                  Frame           Atomic Footings, Columns, Beams, Trusses,
@@ -7490,11 +7504,14 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                the level's beat flashes (Rave, Event) do as well; each FLASH_ON
                seconds, room and own flashes together spaced by Comfort.flashRate.
                Off under reduce motion and with no music.
-               From a peak drop's lead through the ease after it, every head
-               aims by the moment's shape at floor level, inside the floor's
-               edge (the Beams' MomentRing and MomentAir), so its pools move
-               across the crowd, in the cones' level, whatever the scene gives
-               (StadiumMoments, ECLIPSE's ClubRave.momentAim); a staff cue wins.
+               From a peak drop's lead through the ease after it, MomentPools
+               heads of the innermost ring, evenly round, aim by the moment's
+               shape at floor level, inside the floor's edge (the Beams'
+               MomentRing and MomentAir), in the cones' level, whatever the scene
+               gives (StadiumMoments, ECLIPSE's ClubRave.momentAim), and every
+               other head goes dark and fades back over the ease. Their pools
+               land MomentPoolWidth long at MomentPatchT, so the crowd sees a
+               ring of pools with dark floor between them; a staff cue wins.
                The 12 rig_sensor and 24 perimeter_monitor lenses (StadiumFixtures,
                under the Sensors model beside the rig, each streaming whole)
                take the frame's wash colour at LED_DIM * (1 - the level), with no
@@ -7525,8 +7542,13 @@ Rings          The five top rings ripple on each client (StadiumRings over
                hangers stretch with their tops fixed, saddles still. Each of the
                36 cross members runs between its two rings' current heights. Each
                of the 10 PA carriers slants from its inner end on the secondary
-               ring to its outer end on the still PA hanger. PA hangers and
-               modules, sensors and roof steel stay. A head tilts, past its slew,
+               ring to its outer end on the still PA hanger, and a ram lies beside
+               it: a fixed bracket on the bar's still end holds a matte black
+               sleeve, a ring bracket on the band's outer face above the LED strip
+               holds a stainless rod, and both turn on the line between the two
+               brackets as the rod slides in the sleeve. No part changes size, and
+               a build without rams runs the same. PA hangers and modules, the
+               rams' fixed brackets, sensors and roof steel stay. A head tilts, past its slew,
                so its beam crosses the floor where it did. A ring laser's pitch
                takes atan(tan(pitch) + drop / D), D its plan run to LaserWall, so
                it crosses the wall where it did and never under its top; its built
@@ -7655,8 +7677,10 @@ Blasts         CO2 jets, fog and confetti, particles on each client only
                (their own Size, Rate and Brightness). They fire on ECLIPSE's event rows through
                RoomBlasts and on HanmadangLife's cue map peaks as ECLIPSE's do
                (BlastsPeakStep), the confetti on the stadium's own event
-               (Event_hanmadang); the show's puffs blow the fog. STAFF's CONFETTI
-               and FOG BLAST pressed in the stadium stamp HanmadangLife, as every LIGHTS kind does.
+               (Event_hanmadang); the show's puffs blow the fog, at Fog.PuffShare of
+               Rave.Haze's Burst and PeakBurst and Rave.Haze's Emission. STAFF's CONFETTI
+               and FOG BLAST pressed in the stadium stamp HanmadangLife, as every LIGHTS kind does;
+               the FOG BLAST's stream keeps the venue Haze's Emission.
 Values         Plan studs from the archive through s1's ctx (answer 39's
                transform); finishes Kit.Palette keys and
                K:SeoulTowers.TowerWhite only.

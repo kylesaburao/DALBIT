@@ -289,6 +289,10 @@ do
 	-- seconds of one breath of a disc glowing at rest (MOON's), and of its quicker pulse when something is new
 	D.BreathePeriod = 3.2
 	D.PulsePeriod = 1.6
+	-- a pressed button's edge while it waits on the server (HudPulse): seconds of one fade out and back, about twice a
+	-- second, and the outline's faint end (its strong end is RingLitTransparency)
+	D.PendingPulsePeriod = 0.5
+	D.PendingRingLowTransparency = 0.85
 end
 -- The lift arrow (brief 26 item 6, the user: "replace the blocky arrow with a more smooth arrow design"): every lift
 -- arrow (the HUD's, the landing and car displays', the call LEDs' and the call buttons') is one solid triangle with
@@ -1596,6 +1600,8 @@ Kit.Atmosphere.Panel = {
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 	TeleportFadeColor = rgb(0, 0, 0), -- the full-screen sheet the teleport fades through: black
+	-- the longest a press's outline runs without an answer (PanelPending), then the panel shows the state in force
+	PendingSeconds = 5,
 	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
 	             -- PanelPadding each side and ScrollPadding round its content
 	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in
@@ -8598,6 +8604,23 @@ do
 				-- share of the way from the floor up to the head's height at which a special moment aims (StadiumMoments, in
 				-- place of the rave's Air): the floor itself, so the shape's pools move across the crowd
 				MomentAir = 0,
+				-- share of a lap of the eight a special moment's lit heads are strung along (in place of the rave's
+				-- MomentChain, which bunches this few on a short stretch): not a whole lap, as heads half a lap apart meet at
+				-- the eight's crossing, and this far round keeps every pair apart at it
+				MomentChain = 0.9,
+				-- the heads a special moment keeps lit, and so the pools it lands (the rest go dark for it): that many of
+				-- the innermost ring's columns, evenly round, so the crowd sees a ring of pools with dark floor between
+				-- them. A whole share of the columns, so the spacing is even all the way round
+				MomentPools = 8,
+				-- studs: the long axis of a special moment's pools on the floor, whatever the throw, so a pool doesn't swell
+				-- as it spins to the head's far side. Under the fan's spacing, the closest of the shapes
+				MomentPoolWidth = 36,
+				-- a special moment's pool's transparency at a full level (in place of PatchT): dimmer than the ordinary
+				-- pool, so its ring reads as light on the floor and the floor still shows through
+				MomentPatchT = 0.6,
+				-- the steps a pool's size and strength blend back in over the moment's ease: the level's own, so each
+				-- strength's transparencies are made once
+				MomentPoolSteps = Kit.Detail.BEAM_FADE_STEPS,
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,
@@ -8874,6 +8897,9 @@ do
 					Size = 3 * Kit.Detail.HAZE_SIZE,
 					-- puffs a second from each point through a FOG BLAST: fewer than ECLIPSE's machines, each being wider
 					Rate = 10,
+					-- the share of Rave.Haze's Burst and PeakBurst a fog point blows at a show's puff: with every point's
+					-- wide puffs together, the fog stays clear of a blow-out under Bloom
+					PuffShare = 0.5,
 				}),
 			}),
 		}),

@@ -396,7 +396,8 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			else nil
 		local base = baseFrames(baseLasers, levels, frame, over, pos, dt)
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
-		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat, calm)
+		local look = if moment ~= nil and moments ~= nil then moments.look else nil
+		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat, calm, look)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local hit = VenueLevel.hit(
 			ledHit,
