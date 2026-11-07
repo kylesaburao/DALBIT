@@ -3723,10 +3723,12 @@ pane is cut short at its end (StaffLayout.flow, PanelControls). A setting
 chip is outlined, and selected with its full ring and a light fill; an
 action pill is filled and lights while what it started runs; lists (tracks,
 acts) are rows with a tag on the chosen row only. Phone mode
-(StaffLayout.isPhone) depends on the width alone: where the screen, in the
-GUI's units, can't hold the rail, the pane, the disc, ButtonGap and
-ScreenMargin at both edges side by side, the panel shows one column at a
-time, the rail while closed and the pane while open, with a back chip
+(StaffLayout.phone) is on for a touch-first device (TouchEnabled without
+KeyboardEnabled) or where the screen's width, in raw pixels, can't hold the
+side-by-side footprint (StaffLayout.isPhone: the disc's inset, the disc,
+ButtonGap, the rail, the pane, the edge line and ScreenMargin); the SkyPanel
+ScreenGui's boolean attribute ForcePhone overrides it while set. In phone
+mode the panel shows one column at a time, the rail while closed and the pane while open, with a back chip
 (STAFF) on the pane's left, its title centred and its close button on the
 right. A short desktop screen (1280 by 720) keeps both columns, and the rail
 scrolls. VENUE chips (MUSIC, CROWD, LIGHTS, LASERS) head their pane, one

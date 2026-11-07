@@ -30,6 +30,9 @@
 --     whether a viewport shows one column at a time, by its width alone: its raw screen pixels (scale 1) are fewer than
 --     the footprint with `disc` the STAFF disc's slot. A short screen keeps both columns, and a column taller than the
 --     panel scrolls.
+--   StaffLayout.phone(touchFirst, viewport, disc, values, ringWidth) -> boolean
+--     phone mode: true on a touch-first device (touchFirst, the caller's reading of its input) or when isPhone says
+--     the footprint doesn't fit.
 --   StaffLayout.inset(rect, pad) -> Rect   rect less pad on every side (never below zero)
 -- Types: Rect, Chip, Flow, Band, RailGroup, RailGroupBands, RailBands, Screen, Disc, Values, Column, Frame.
 -- ModuleScript at ReplicatedStorage.DalbitSky.StaffLayout. Mirror of studio/sky/client/StaffLayout.luau in the project
@@ -129,6 +132,16 @@ end
 
 function StaffLayout.isPhone(viewport: Screen, disc: Disc, values: Values, ringWidth: number): boolean
 	return viewport.w < StaffLayout.footprint(disc, values, ringWidth)
+end
+
+function StaffLayout.phone(
+	touchFirst: boolean,
+	viewport: Screen,
+	disc: Disc,
+	values: Values,
+	ringWidth: number
+): boolean
+	return touchFirst or StaffLayout.isPhone(viewport, disc, values, ringWidth)
 end
 
 local function column(x: number, w: number, h: number, pad: number): Column

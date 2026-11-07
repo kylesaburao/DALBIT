@@ -2,10 +2,10 @@
 -- Offline tests for the STAFF panel's dashboard geometry (the pure module studio/sky/client/StaffLayout.luau): the
 -- controls' flow (wrapping, never squeezing, no label past its control's edge, an over-wide label capped and marked),
 -- the column padding on every side, the category rail's rows, the panel closed and open with the pane away from the
--- discs on the right and on the left, its height from its content, one column at a time on a phone, and which
--- viewports are phones (by width alone, against the side-by-side footprint, printed in its test's line) with Kit's own
--- values (Kit.Atmosphere.Panel and Kit.Display, loaded offline through studio/npc/tests/kitload.luau) and the disc's
--- slot from EdgeSlot. The other tests' widths and values are their own. Run from the repo root:
+-- discs on the right and on the left, its height from its content, one column at a time on a phone, phone mode
+-- (touch-first, or the footprint), and which viewports are phones (by width alone, against the side-by-side
+-- footprint, printed in its test's line) with Kit's own values (Kit.Atmosphere.Panel and Kit.Display, loaded offline
+-- through studio/npc/tests/kitload.luau) and the disc's slot from EdgeSlot. The other tests' widths and values are their own. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/sky/tests/stafflayout.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local StaffLayout = require("../client/StaffLayout")
@@ -203,6 +203,13 @@ test("isPhone: by width alone, against the side-by-side footprint", function()
 	eq(fr.panel.x - RING, MARGIN, "frame's open panel and its edge line end ScreenMargin from the far edge")
 	eq(StaffLayout.isPhone({ w = wide, h = 1 }, RIGHT, V, RING), false, "both fit exactly in screen px, however short")
 	eq(StaffLayout.isPhone({ w = wide - 1, h = 10 * wide }, RIGHT, V, RING), true, "a px too narrow, however tall")
+end)
+
+test("phone: a touch-first device, or a footprint that doesn't fit", function()
+	local wide = StaffLayout.footprint(RIGHT, V, RING)
+	eq(StaffLayout.phone(true, { w = 10 * wide, h = wide }, RIGHT, V, RING), true, "touch-first on a wide screen")
+	eq(StaffLayout.phone(false, { w = wide, h = 1 }, RIGHT, V, RING), false, "not touch-first, the footprint fits")
+	eq(StaffLayout.phone(false, { w = wide - 1, h = 1 }, RIGHT, V, RING), true, "not touch-first, a px too narrow")
 end)
 
 do
