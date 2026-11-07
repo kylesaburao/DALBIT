@@ -47,6 +47,10 @@ From the merged profile of 2026-11-06 17:46; seconds are profiler ceilings and o
 
 Not yet analysed. In the audit: `rave_hook` 169 CPU-s, `flash_cap` 168, `rave_split` 156, `rave_show` 126, `eclipse_proofs` 84, `prepared_*` 152; `rave_golden` at about 1.27 GB per dump, and numerics generation. Find what each actually computes, then apply the same rules.
 
+### Native compile mode (the user's decision, 2026-11-06: "Native, plain at delivery")
+
+`--codegen` rounds `%` differently from the VM above 2^53, which changed `eclipse_dump`'s hash; all 9,647,120 show outputs on the 5 affected tracks were byte-identical. Everyday suites run `-O2 --codegen`. The dump's hash fold stays below 2^53. Each delivery's final numerics generation and `eclipse_proofs.sh` run on the plain interpreter, so a difference is caught before anything ships.
+
 ## Python 3.15 (director, after this batch lands)
 
 The user asked for a repo `.python-version` on 3.15. It stays out until the Seoul plan change is understood. Find the decision that flips, one variable at a time (`numpy` version, Python version); if it's a borderline fit, make it stop depending on the last digit; then add the file and rebuild once if geometry truly changes.
