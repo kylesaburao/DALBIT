@@ -41,3 +41,14 @@ Not yet a spec: the user is discussing it. The director's reading of today's cod
 27. **Chase timing:** "Yes" (the rec). Chases step by 1/16 of a bar on fast tracks and 1/8 on slower ones, finishing within one bar.
 28. **Haze timing:** "Yes" (the rec). Haze swells on the last bar of a build-up and eases back 2 to 4 bars after the drop, within the half density of brief 50 item 10.
 29. **Hero and accent** (refines item 17): "Yes" (the rec). In drops, one hero shape on most lasers and one accent shape on at most about a quarter of them.
+
+## Shapes by section (the user, 2026-11-07)
+
+30. **Calm parts and breakdowns:** laser ceiling (slow sheet, gently rising and dipping); a slow halo (a still ring round the bowl, one wave crawling round it); a single slow fan (one laser per side, drifting); a tunnel (a group's tube, turning slowly).
+31. **Build-ups:** converge, tightening each step; group chase, speeding every 2 bars; vortex, speeding each step; cone, closing toward a single beam before the drop.
+32. **Drop heroes:** star over the stage; fans firing (open and close on the beat); crossfire; sunburst flashing on the beat.
+33. **Drop accents (at most a quarter of the lasers):** flicker chase; scissor; light walls; grid ceiling (above 11 studs).
+34. **Turning speed:** "Tied to bars" (the rec): one turn per 4 bars in calm parts, one per bar in drops, stepping up through a build.
+35. **The moving meeting point:** "Jumps on phrase lines" (the rec): stage, floor centre, then round the bowl, snapping to a new spot every 4 or 8 bars.
+36. **Genre looks:** "Yes" (the rec). Techno: ceilings, sheets, tunnels, slow scans, hard on/off hits, few colours. EDM and house: fans, stars, sunbursts, crossfire, big drop hits, full colour.
+37. **Shape order:** "Set order per track" (the rec): each track has its own fixed order through its sections' shapes, the same every play.
