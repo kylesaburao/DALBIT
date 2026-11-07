@@ -6,7 +6,7 @@
 --   RigStadiumSetup.bodiesOf(venue) -> { string }             the Workspace folders of every NPC body the venue's rays can meet
 --   RigStadiumSetup.values(venue, beams, floorY) -> heads, lasers, cones?    the values below
 --   RigStadiumSetup.paletteOf() -> VenueColours.Palette       the rig's colours
---   RigStadiumSetup.levelsOf(deps, show) -> Levels?           the heads' BASELINE levels
+--   RigStadiumSetup.levelsOf(deps, show, beams) -> Levels?    the heads' BASELINE levels
 --   RigStadiumSetup.baseLasersOf(deps, show, levels) -> Base?  the lasers' BASELINE look (StadiumBaseLasers), on ECLIPSE's
 --     published rave values (levels'), the room's projectors, the ease's Kit.Detail.LASER_FADE and the flash gap, the Club
 --     sweep's Kit.Detail LASER_FAN, LASER_SWEEP, LASER_PERIOD, LASER_TILT_PERIOD, HEAD_SPREAD_MIN and DROP_TIME, Show.RoomClub's
@@ -280,7 +280,7 @@ end
 
 -- the heads' BASELINE levels on ECLIPSE's published rave values (the header's), or nil, warned, when the venue's Rave
 -- isn't ECLIPSE's or the values don't parse
-local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.Levels?
+local function levelsOf(deps: Deps, show: RaveRigVenue.Handle, beams: VenueBeams.Beams): VenueHeadLevels.Levels?
 	local venue = deps.venue
 	local P = if venue.Rave == Kit.ClubLife.Rave then ClubRave.params(Kit.ClubLife.Client) else nil
 	if P == nil then
@@ -313,7 +313,7 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 		calmRate = venue.Show.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = deps.warn,
-		momentFactor = StadiumMoments.factor(show.manifest, P.cones, deps.warn),
+		momentFactor = StadiumMoments.factor(show.manifest, P.cones, beams, deps.warn),
 	})
 end
 

@@ -8589,6 +8589,13 @@ do
 				HeadRestGroups = 4,
 				-- seconds a head standing down fades out, and its replacement in, so neither pops
 				HeadRestFade = 0.6,
+				-- share of the floor's half: the size of a special moment's shapes on the floor (StadiumMoments, in place of
+				-- the rave's MomentRing). The floor is round and the fan's ends reach root 2 of this, its farthest, so this is
+				-- the largest round share that keeps the circle, the fan and the eight inside the floor's edge
+				MomentRing = 0.7,
+				-- share of the way from the floor up to the head's height at which a special moment aims (StadiumMoments, in
+				-- place of the rave's Air): the floor itself, so the shape's pools move across the crowd
+				MomentAir = 0,
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,
