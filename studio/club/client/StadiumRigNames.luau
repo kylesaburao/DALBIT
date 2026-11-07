@@ -28,7 +28,7 @@
 --                                     under the same root (SeoulNames.Models.Stadium)
 --   StadiumRigNames.DjFrontLight     -- each platform Counter's DJ front light in that section: its Kit.Light key, which
 --                                     Kit.light names it by
--- Test: studio/club/tests/stadium_render.luau (checks the Python mirror against this table).
+-- Test: studio/club/tests/stadium_render_heads.luau (checks the Python mirror against this table).
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumRigNames. Mirror of studio/club/client/StadiumRigNames.luau.
 
 export type StadiumRigNames = {

@@ -9911,6 +9911,7 @@ Kit.Settings = {
 	FlashNotice = {
 		Words = "Flashing lights here. REDUCE MOTION in Settings calms them.", -- in its own case: the toast keeps it
 		ShortWords = "Flashing lights. REDUCE MOTION calms them.", -- where Words' pill exceeds its row (FlashNoticeRules.pick)
+		TightWords = "Flashing lights: REDUCE MOTION", -- where ShortWords' pill exceeds it too: a tall portrait phone's row
 		Seconds = 7, -- its time on screen: a sentence and a pointer to a setting, read once, longer than a points toast
 		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
 		Seen = {}, -- a venue's id -> its flag's name, filled below

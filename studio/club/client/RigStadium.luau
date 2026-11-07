@@ -81,7 +81,7 @@
 --     StadiumStrips.rest, StadiumStrobes.rest, StadiumFixtures.rest), its Swell unset and the bus's head levels and room fields cleared
 -- State: each session's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.RigStadium. Mirror of studio/club/client/RigStadium.luau.
--- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau (its header has the sources).
+-- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_session.luau (its header has the sources).
 local Players = game:GetService("Players")
 
 local ClubNames = require("./ClubNames")

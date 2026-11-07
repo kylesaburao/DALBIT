@@ -24,7 +24,7 @@
 -- and the fog blast by ClubLightsRules' confetti and fog, read when the Config arrives too. Confetti's event night is
 -- the stadium's own event. Reduce motion is ClubBlastsConfig.ReduceShare, as ECLIPSE's.
 -- State: each handle's own; the module holds none. Test: the plan is StadiumBlastsPlan's
--- (studio/club/tests/show/stadium_blasts.luau) and the session's wiring studio/club/tests/stadium_render.luau.
+-- (studio/club/tests/show/stadium_blasts.luau) and the session's wiring studio/club/tests/stadium_render_session.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumBlasts. Mirror of studio/club/client/StadiumBlasts.luau.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
