@@ -104,13 +104,13 @@ function RaveRigBeat.tick(
 	local beat = r:GetAttribute(N.Live.Beat) :: number?
 	local env = if beat ~= nil then beat else 0
 	if env >= 1 and h.lastEnv < 1 then
-		ClubRave.onset(clockNow, ctx.clock, params.OnsetSlowest, c.fastest)
+		ClubRave.onset(clockNow, ctx.clock, params.OnsetSlowest, c.slowGap)
 	end
 	h.lastEnv = env
 	local tempo = if track ~= nil then lf:GetAttribute(N.Life.TempoPrefix .. track) else nil
 	local bpm = if type(tempo) == "number" then tempo else nil
 	if bpm ~= nil then
-		local beatLen = ClubRave.tempoBeat(bpm, 1 / c.fastest)
+		local beatLen = ClubRave.tempoBeat(bpm, 1 / c.slowGap)
 		return clockNow, (pos - h.anchor) / beatLen, beatLen, 0, 0, bpm
 	end
 	return clockNow, ClubRave.onsetBeats(clockNow, ctx.clock), clockNow.len, clockNow.base, clockNow.phrases, nil

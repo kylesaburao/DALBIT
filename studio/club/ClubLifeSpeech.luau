@@ -4,7 +4,10 @@
 -- rate limit. Without the staff speech the line is skipped, warned once (ClubLifeNames.Warn.StaffSpeech, booked in
 -- venue.warned).
 --
---   ClubLifeSpeech.hype(venue, npc) -> boolean    -- a hype DJ's line at its drop move (StaffSpeech.ACTION.DjHype)
+--   ClubLifeSpeech.hype(venue, npc, action?) -> boolean
+--                                                 -- a hype DJ's line at its drop move: action's (a StaffSpeech action, a
+--                                                 -- Kit.ShowVenues entry's Djs.HypeAction), else StaffSpeech.ACTION.DjHype
+--                                                 -- (ECLIPSE's, whose entry names none)
 --   ClubLifeSpeech.setEnd(venue, npc) -> boolean  -- a DJ's line as its set ends, leaving the deck (StaffSpeech.ACTION.DjSetEnd)
 --   Each returns whether the line was said. venue (Venue below) is ECLIPSE's state (ClubLifeState) or a show venue's stage
 --   (VenueStage), which both carry those two fields; npc is the DJ's record, whose model speaks.
@@ -27,12 +30,12 @@ local function speech(venue: Venue): D.StaffSpeech?
 	return found
 end
 
-function ClubLifeSpeech.hype(venue: Venue, npc: Npc): boolean
+function ClubLifeSpeech.hype(venue: Venue, npc: Npc, action: string?): boolean
 	local found = speech(venue)
 	if found == nil then
 		return false
 	end
-	return found.say(npc.model, found.ACTION.DjHype)
+	return found.say(npc.model, if action ~= nil then action else found.ACTION.DjHype)
 end
 
 function ClubLifeSpeech.setEnd(venue: Venue, npc: Npc): boolean

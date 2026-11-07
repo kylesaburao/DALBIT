@@ -203,7 +203,7 @@ end
 
 test("STROBE BURST: the strips flash within the cap for its span, then stop", function()
 	local cap = VENUE.Show.Flash.MaxRate
-	eq(cap, Kit.Detail.FLASH_MAX_RATE, "the venue's cap is ClubRig's")
+	eq(cap, Kit.Detail.FLASH_CAP_RATE, "the venue's cap is ClubRig's")
 	local span = ClubLightsConfig.Span[K.Strobe]
 	for _, dt in { 1 / 240, 1 / 60, 1 / 30 } do
 		local count, litFrames = flashes(dt)
