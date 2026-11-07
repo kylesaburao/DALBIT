@@ -22,7 +22,8 @@ import tempfile
 import seoul_fingerprint_replay as replay
 
 STEPS = ("d837fd3b", "e09cb73c", "574a99ca", "dce17eed", "7ff37e83")
-MINE = (*replay.MINE, ("names", "studio/context/SeoulNames.luau"), ("graft", "studio/context/SeoulGraft.luau"))
+MINE = (*replay.MINE, ("names", "studio/context/SeoulNames.luau"), ("rewire", "studio/context/SeoulRewire.luau"),
+        ("graft", "studio/context/SeoulGraft.luau"))
 DRIVER = "seoul_graft_replay.luau"
 TEMP_PREFIX = "seoul_graft_replay-"
 ENTRY = "entry.luau"

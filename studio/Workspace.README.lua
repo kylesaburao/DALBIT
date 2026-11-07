@@ -7427,11 +7427,11 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                podium's side it hides and the cone still stops there. The
                built core and glow strips and the heads' SpotLights stay off
                while the cones draw (StadiumCones, ConeShape). A cone has one
-               length, the least over Beams.ConeBeams corners sampled round its
-               far ring of ConeReach, the corner's stop PatchLift over the plan's
-               floor and, with a hit, its stop on the plane of what the axis hit.
-               So no corner reaches the floor's surface at any tilt, streamed in
-               or not, and a leaning cone may fade out above the floor. At most Beams.HeadLitShare of the 48 overhead ring
+               length, the least of ConeReach, its far ring's lowest point's stop
+               PatchLift over the plan's floor and, with a hit, its stop on the
+               plane of what the axis hit. So the far ring never reaches the
+               floor's surface at any tilt, streamed in or not, and a leaning
+               cone may fade out above the floor. At most Beams.HeadLitShare of the 48 overhead ring
                heads are lit at any instant (StadiumHeadCap): each azimuth
                holds one standing down when the show would light more, on a
                different ring from its neighbour, a few moving each bar on

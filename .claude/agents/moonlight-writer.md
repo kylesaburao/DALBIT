@@ -35,6 +35,8 @@ root), the commits being deployed, the release from the director, and the gates 
   `result.equal` must be true, or stop. Its gates run on the section, and old chunks (`SeoulGraft_<label>`) stay in
   ServerStorage until the director says the user has saved. `plan.refused` or a section that is itself the unit goes to
   `SeoulBuild.swap`, and tag or Locked changes with no geometry go to `SeoulPatch`.
+- **The Building may take the chunk route** (`docs/ops/build.md` "The Building"): a kit unparented and named `Building`,
+  `cap = SeoulGraft.BUILDING_CAP`, no stamp; units holding a union always list, and `plan.refused` goes to the whole swap.
 - Trial diff: `S.diff(live, kit, false)`. Compare it with the expected diff line by line. **Stop and report** on
   any change outside the expected diff, an unanchored part, a change outside `Workspace.Dalbit` (or the context
   root), a part-cap breach (the cap in `docs/ops/rules.md` "The part cap"), or a script error. Don't improvise a fix on the live

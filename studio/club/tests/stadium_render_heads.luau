@@ -34,7 +34,7 @@
 --     at the level, one quad a head and no more; at
 --     full tilt, aimed above level with no hit, the cone is ConeReach long and the pool hidden; aimed down with no hit it
 --     stops PatchLift over the plan's floor, pool hidden; at rest, 45 degrees and full down the cone's one length puts every
---     sampled far corner on or above the surface, the lowest PatchLift over the floor or on a raised hit, with a leaning
+--     point of a sampled far ring on or above the surface, the lowest PatchLift over the floor or on a raised hit, with a leaning
 --     head's length short of its axis's hit; a leaning head's pool follows it as it pans, on its
 --     axis's hit, an ellipse along its lean; a stubbed vertical hit hides the pool and doesn't move it, the cone still
 --     stops on its plane, and a following floor hit shows it again; a dark frame turns both beams off and hides the pools, and
@@ -635,16 +635,22 @@ local function runFarRing()
 			local function vdot(a: any, b: any): number
 				return a.X * b.X + a.Y * b.Y + a.Z * b.Z
 			end
-			-- each corner the cone samples round its far ring, in the world: the corners ConeShape.ribbons gives round its axis
-			-- in the carrier's own space (where StadiumCones takes them), out by the cone's true radius from the far end
+			-- radials the test samples round a cone's far ring: fine enough that the sampled lowest point sits within
+			-- OVER_FLOOR of the true one
+			local RING_RADIALS = 64
+			-- each point of a ring of radials round the cone's far end, in the world: out by the cone's true radius, in the
+			-- carrier's own space
 			local function eachCorner(carrier: any, fn: (corner: any) -> ())
 				local core = coneBeams(carrier)
 				local near, far = core.Attachment0.Position, core.Attachment1.Position
 				local dir = (far - near).Unit
-				local axis: StadiumRenderKit.Vec = { x = dir.X, y = dir.Y, z = dir.Z }
-				for _, r in K.ConeShape.ribbons(axis, K.B.HeadAngle, K.B.ConeBeams, K.ConeShape.Axis.Y) do
-					local radius = K.ConeShape.farRadius(core.Width0 / 2, K.B.HeadAngle, (far - near).Magnitude)
-					local out = K.Vector3Mock.new(r.corner.x, r.corner.y, r.corner.z) * radius
+				local radius = K.ConeShape.farRadius(core.Width0 / 2, K.B.HeadAngle, (far - near).Magnitude)
+				local ux, uy, uz = K.ConeShape.lean(1, 0, 0, dir.X, dir.Y, dir.Z)
+				local vx, vy, vz = dir.Y * uz - dir.Z * uy, dir.Z * ux - dir.X * uz, dir.X * uy - dir.Y * ux
+				for k = 1, RING_RADIALS do
+					local a = 2 * math.pi * k / RING_RADIALS
+					local c, s = math.cos(a) * radius, math.sin(a) * radius
+					local out = K.Vector3Mock.new(c * ux + s * vx, c * uy + s * vy, c * uz + s * vz)
 					fn(carrier.CFrame * (far + out))
 				end
 			end
@@ -725,7 +731,10 @@ local function runFarRing()
 				local axisLength = (K.FLOOR_Y - from.Y) / dir.Y
 				return (farMiddle(carrier) - from).Magnitude < axisLength
 			end)
-			check(shortOk, "at 45 degrees the cone's one length, its lowest corner's, stops short of its axis's hit")
+			check(
+				shortOk,
+				"at 45 degrees the cone's one length, its far ring's lowest point's, stops short of its axis's hit"
+			)
 
 			-- a vertical face under the axis: the pool hides where it was, the cone stops on the face's plane; the floor again shows it
 			local WALL_AT = 5
