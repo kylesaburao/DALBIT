@@ -1,5 +1,5 @@
 --!strict
--- A show rig's wash for the glowsticks on a venue with no ClubRig (brief 46 item 51): VenueRigSession's writer of what
+-- A show rig's wash for the glowsticks on a venue with no ClubRig (brief 46 item 51): RigStadium's writer of what
 -- ClubRigLook writes for ECLIPSE. The attribute that Kit.ClubLife.StickWashAttribute names, on the venue's own Configuration,
 -- on this client alone, so StickColor reads the wash of the venue the player is in. Thin glue, with no yield.
 --   VenueStickWash.new(configName, warn) -> Publisher
