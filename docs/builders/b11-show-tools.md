@@ -46,9 +46,15 @@ b11's CPU-s below are one run each on a loaded machine and quote as rough. A bas
 
 - 8024fdcf (b13), `PathRate`'s per-sample path: one call per sample, written out in `worstShare` with its operand order, and the cone asked only of a share above worst. `flash_probe` back to back: native 8.12 to 6.21 (load 11 to 14) and 11.21 to 8.21 (load 23 to 28); plain 30.57 to 23.17 (load 31 to 33) and 30.10 to 21.75 (load 23 to 26); output identical. Numerics changed only the manifest and Index's digest lines. PROOFS SAME on plain, GOLDEN SAME, 56 of 56 focused suites, gate included. The other compile suites and a whole plain generation weren't timed. Aim stays the only owner of its footprint formula (the director).
 
+- a27d1952: the rave mock's log makes a line's text only when read. `rave_bus` about 25%, `rave_room` flat. GOLDEN SAME.
+- 2bf8b01e: `which_suites`' numerics reminder prints the README's `--plain` commands.
+- 00359ce7: `eclipse_dump` keeps each table's sorted keys (plain 6.14 to 3.70, 5.81 to 3.69); `prepared_parity` and `rave_show` share each scene context's first `prepareData`, test-only (7.97 to 4.60, 18.53 to 13.47). Old and new dump byte-identical on plain.
+
+
 ## Latest profile
 
 Plain, main 8024fdcf, one run each, percentages only. Numerics: `levelShares` 65% inclusive, `PathRate.worstShare` 34% self, `Orbit.shareAt` 8%, `footprintXZ` 7%, `ShowCompile.forced` 44% inclusive. `prepared_parity_repertoire`: `levelShares` 54%, compare 39%, both inclusive.
+
 
 ## Ruled out
 
@@ -63,18 +69,9 @@ Everyday suites run `-O2 --codegen`; each delivery's final numerics generation a
 
 `eclipse_proofs` as a whole on plain, `rave_golden` on the streaming form, numerics generation with its StyLua step on current main.
 
-## In flight
+## Left, not landed
 
-Worktrees under `<scratchpad>/b13/`, branches `b13-*`:
-
-- `b13-ravemock` (`ravemock/`): the rave mock's write log. Needs `rave_golden` at landing.
-- `b13-raveshow` (`raveshow/`): `rave_show`'s calm test shares the every-head test's ECLIPSE adapter, if that's a few lines. The route through `deps.numerics` is out: those tests would stop exercising the real compile.
-
-Tools in `<scratchpad>/b13/`: `compare_cpu.py`, `compare_cpu_rave.py`, `land.sh`, `fold.sh`. `exp/` is instrumented, never profile it. `hotbase/` is an unchanged tree at 4ce1c390.
-
-## Next
-
-Land those two, then the review loop (a new `reviewer` each round, brief 48), without waiting for further micro-fixes.
+The review loop ended after round 1 without a clean round, by the user's decision (`docs/reviews/2026-11-07-show-tool-speed.md`, which holds every figure and what wasn't measured). Nothing of b13's is running. `origin/b13-r1b` holds the per-sample show loops with partial figures, and needs plain numerics, proofs and golden; `origin/b13-r1c`, `origin/b13-r1d` (only 62fb675a) and `origin/b13-r1e` hold dropped items. Item 9, a rave log row's frame and writer read without its text, wasn't tried.
 
 ## Open
 

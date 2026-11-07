@@ -26,10 +26,12 @@
 -- VenueLists.keys over VenueNames.Default's venue alone) gets a list with drops and at least one peak (one line per
 -- track gives its drop, peak, break, build and burst counts), and a report with a reason gives nil (the Kit cue
 -- map) with one warning naming RaveShow. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/show/rave_show.luau kit studio/npc/tests/kit.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/rave_show.luau kit studio/npc/tests/kit.luau studio/club/client/VenueShow.luau studio/club/client/VenueTrack.luau studio/club/client/Show/ShowCore.luau studio/club/client/Show/ShowCompile.luau studio/club/client/EclipseShow.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim loads
--- Kit behind those stubs and gives back studio/build/Plan.luau. It prints one line per test and ends with the totals;
--- it exits with an error when a test fails.
+-- Kit behind those stubs and gives back studio/build/Plan.luau. The other sources load the real compile path through
+-- prepared_parity_probe, whose scene memo (its contract) shares each distinct scene context's first family.prepareData
+-- across every test's sessions and adapters. It prints one line per test and ends with the totals; it exits with an
+-- error when a test fails.
 local RaveShow = require("../../client/RaveShow")
 local EclipseShow = require("../../client/EclipseShow")
 local EclipseManifest = require("../../client/EclipseManifest")
@@ -48,8 +50,15 @@ local VenueShow = require("../../client/VenueShow")
 local VenueStep = require("../../client/VenueStep")
 local VenueLists = require("../../client/VenueLists")
 local VenueNames = require("../../client/VenueNames")
-local kitSrc, stubsHostSrc = ...
+local Probe = require("./prepared_parity_probe")
+local kitSrc, stubsHostSrc, venueSrc, trackSrc, coreSrc, compileSrc, eclipseSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
+local compilePath = Probe.new(
+	{ venue = venueSrc, track = trackSrc, core = coreSrc, compile = compileSrc, eclipse = eclipseSrc },
+	{} :: Probe.SceneMemo
+)
+local Sessions = compilePath.module
+local Adapters = assert(compilePath.eclipse, "rave_show: no EclipseShow source")
 
 type Vec3 = ShowTypes.Vec3
 type Bus = RaveShow.Target<Vec3>
@@ -182,7 +191,7 @@ local function rigOf(bus: Bus, opts: RigOpts?): Rig
 	end
 	local source = RaveShow.baselineSource(m, levels, emit)
 	assert(source ~= nil, "RaveShow.baselineSource failed")
-	local session = VenueShow.new({
+	local session = Sessions.new({
 		venueId = Names.Venue,
 		show = kit.ClubLife.Show,
 		kit = kit,
@@ -306,7 +315,7 @@ test(
 			assert(warm(show, key), key .. ": warm failed")
 			-- the same intents from an adapter with the reader's light, to read what the fill folds into the bus
 			local light: ShowTypes.BaselineLight = { intensity = 0 }
-			local made = EclipseShow.new({
+			local made = Adapters.new({
 				manifest = manifest,
 				kit = Kit,
 				tracks = TrackData,
@@ -365,7 +374,7 @@ test("fill: under reduce motion no accel, and every speed at most CalmShare of t
 		local bus = prefilled()
 		local show = showOf(bus)
 		assert(warm(show, key), key .. ": warm failed")
-		local adapter = EclipseShow.new({
+		local adapter = Adapters.new({
 			manifest = manifest,
 			kit = Kit,
 			tracks = TrackData,
@@ -679,7 +688,7 @@ local function stadiumSession(
 	speedScale: number?,
 	warnings: { string }
 ): VenueShow.Session
-	return VenueShow.new({
+	return Sessions.new({
 		venueId = STADIUM.venueId,
 		show = SHOW,
 		kit = Kit,
@@ -776,7 +785,7 @@ test("speedScale: the stadium's BASELINE runs at its own caps; ECLIPSE's venue s
 	assert(moving > 0, "no BASELINE head asked for a speed")
 	-- ECLIPSE's session given its venue scale (RaveRigVenue's) steps exactly as one with none
 	local function eclipseSession(speedScale: number?): VenueShow.Session
-		return VenueShow.new({
+		return Sessions.new({
 			venueId = Names.Venue,
 			show = SHOW,
 			kit = Kit,
