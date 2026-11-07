@@ -189,7 +189,7 @@ def _piece(b: Any, k: int, rib: Any, neighbour: Any, through: Sequence[Any], x: 
         b.counts[layout.N_CROSS_LEFT] += 1
         return
     start, end = own[0], after[0]
-    if end[0] - start[1] < b.sz.w:   # the next rib stands closer than a rib's width: no diamond to fill
+    if end[0] - start[1] < layout.COPLANAR_SET:   # the two ribs' sections meet along its line: no diamond to fill
         return
     first_face, last_face = start[3], end[2]
     for h, _ in holes:   # ribs crossing where the two it runs between do: their faces are its ends' too
