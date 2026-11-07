@@ -69,6 +69,14 @@ Warnings printed while the character is at spawn are warn-once startup states (`
 7. Not checked: ECLIPSE blast (`Emit` isn't readable; b4 reads the console lines as startup prints), early panel close, one-pill count, portrait, crowd throws on a peak, sticks against every peak (4 at +0.59 on 99.64, none on 133.93), bounce's per-phase curve, stadium VISIT +25.
 8. The shove walks back to about 2 studs, not 0 (`SpotReach`).
 
+**Runs U and V, MOONLIGHT on 7d44f13f** (`scratchpad/b12/playU.md`, `playV.md`, ephemeral):
+- Item 77: ripple, carriers, hangers, streaming, wall top, strobes and sensors pass. Far ends and two clients not checked; reduce motion's drop at most 0.0015 at +10 s.
+- Item 78: separate wisps at floor level, one soft glow from raised; a large white wash over the stage at a real peak in one floor-up capture, source not proven. With b9's successor.
+- `PatchT` 0.35: soft, but a big white-grey patch at T about 0.44. Item 80: on r 155 by numbers, but the floor floods red and no ring reads. With the director, b4 and b9's successor.
+- Item 79: random 0; chase has up to 4 lit lasers with no lit partner on low-count steps; with b5.
+- Matte bands: dim with amber edges at floor level, clear from raised; dancers keep their colours.
+- MOONLIGHT's Bloom is Intensity 0.5, Size 24, Threshold 1.8.
+
 ## Open
 
 - Item 57 is live (main 911c47de, plan 78a322841ac1). Items 67 and 68 are in candidate `origin/b8-rings` 053bfb12, in TestPlace2, unsaved;
