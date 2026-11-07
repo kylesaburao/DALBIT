@@ -18,6 +18,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 import seoul_memo
 import seoul_roof_geom as geom
 import seoul_roof_ribs_follow as follow
+import seoul_roof_ribs_wedge as wedges   # the fills' and mitres' wedges (it reads this module's records back)
 from seoul_roof_ribs_follow import Vec, _add, _at, _cross, _dot, _mul, _sub, _unit
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -55,6 +56,7 @@ N_NO_STOP = "ends running toward none of their face's planes, left at their stat
 N_OFF_SOLID = "ends meeting none of their face's solids, left at its plane"
 N_SPLIT = "rib pieces split either side of another"
 N_NO_RUN = "ribs wholly inside the member they meet"
+N_MITRES = "mitre fills closing a turn's outer corner at a station"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
 RIB_SAG_SHARE = 0.5       # a piece's chord sags at most this share of the deck boards' thickness (dims.DECK_T) under S
@@ -577,7 +579,7 @@ class Builder:
         self.first_extent: dict[tuple[int, int], tuple[float, float]] = {}   # (lobe, rib) -> its built plan range
         self.counts = {k: 0 for k in (N_RIBS, N_PIECES, N_FILLS, N_NODES, N_NODE_PARTS, N_NO_NODE, N_NO_FILL, N_SHORT,
                                       N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE, N_OFF_SOLID,
-                                      N_FIT_FILL, N_FIT_PIECE, N_NO_RUN, N_SPLIT)}
+                                      N_FIT_FILL, N_FIT_PIECE, N_NO_RUN, N_SPLIT, N_MITRES)}
         self.quads = [_foot(m) for m in self.members.boxes()]
         self.quad_boxes = [geom.plan_box(q) for q in self.quads]
         self.slack = self.sz.w + self.sz.h      # past a run's end guess its corners can still reach this far
@@ -702,6 +704,11 @@ class Builder:
         for high, end in ((False, run.start), (True, run.end)):
             if end.face is not None:
                 self.end_at(pieces, end.face, high, r, sid, owner, extras, face_joints)
+        for k in range(len(backs)):
+            for part in wedges.mitre(pieces[k], pieces[k + 1], self.sz, sid, owner):
+                extras.append(part)
+                self.seat_fill(r, part, False)
+                self.counts[N_MITRES] += 1
         live = [(k, pc) for k, pc in enumerate(pieces) if pc is not None]
         if r.family == FIRST and len(live) > 0:
             (k0, p0), (k1, p1) = live[0], live[-1]
@@ -745,11 +752,15 @@ class Builder:
                 self.second_frames.setdefault((r.lobe, face.key), []).append(pc.f)
             if wedge is not None:
                 extras.append(wedge)
-                if r.family == FIRST:
-                    self.first_fills.setdefault((r.lobe, r.index), []).append(
-                        ((wedge.c[0], wedge.c[1]), math.hypot(wedge.sx, wedge.sy, wedge.sz) / 2,
-                         _wedge_solid(wedge, got.across)))
+                self.seat_fill(r, wedge, got.across)
             return
+
+    def seat_fill(self, r: RibLine, wedge: Part, across: bool) -> None:
+        """A first family rib's fill, kept as a solid the second family's ends land on (across: its thickness is the
+        rib's depth, so its faces across it are left out, as _wedge_solid says)."""
+        if r.family == FIRST:
+            self.first_fills.setdefault((r.lobe, r.index), []).append(
+                ((wedge.c[0], wedge.c[1]), math.hypot(wedge.sx, wedge.sy, wedge.sz) / 2, _wedge_solid(wedge, across)))
 
     def emit(self, pieces: list[Optional[Piece]], backs: list[float], face_joints: list[tuple[int, bool, Plane]],
              extras: list[Part], sid: str, owner: Owner) -> dict[int, int]:
@@ -781,24 +792,13 @@ class Builder:
         return index
 
     def fill(self, f: Frame, stop: Stop, high: bool, sid: str, owner: Owner) -> tuple[Part, float]:
-        """The oak wedge between a piece's square end at stop.s and the face: its right angle along the lagging edge,
-        one leg across the end from it (the rib's width, or its depth), the other stop.fill along the rib, its
-        thickness the end's other side (seoul_rows' wedge: local +Y leg, local -Z leg, local +X its thickness). It
-        runs straight on from the piece over S's curve, so it turns tip down (seoul_roof_ribs_follow.Turn) until its
+        """The oak wedge between a piece's square end at stop.s and the face (seoul_roof_ribs_wedge.wedge). It runs
+        straight on from the piece over S's curve, so it turns tip down (seoul_roof_ribs_follow.Turn) until its
         top stands at most RIB_RISE over S, the rib's own rule. Returns the wedge and how far the piece's end draws back
         to stay clear of it."""
         sz = self.sz
-        if stop.across:
-            edge = _at(f.o, (f.t, stop.s), (f.b, stop.far), (f.up, -sz.h / 2))
-            ey, leg, thick = _mul(f.b, -1.0 if stop.far > 0 else 1.0), sz.w, sz.h
-        else:
-            edge = _at(f.o, (f.t, stop.s), (f.up, -stop.far))
-            ey, leg, thick = _mul(f.up, 1.0 if stop.far > 0 else -1.0), sz.h, sz.w
-        along = f.t if high else _mul(f.t, -1.0)
-        ez = _mul(along, -1.0)
-        c = _at(edge, (ey, leg / 2), (along, stop.fill / 2))
-        part = _part(rows.SHAPE_WEDGE, c, (thick, stop.fill, leg), _cross(ey, ez), ey, sz.oak, LOCKED, C_FILL, sid,
-                     owner)
+        part = wedges.wedge(f, sz, stop, high, sid, owner)
+        ey, along = part.ey, f.t if high else _mul(f.t, -1.0)
         pivot = _at(f.o, (f.t, stop.s), (f.up, -sz.h))
         angle = follow.pitch_down(self.sh.height, _top_points(part, f, sz.h), pivot, along, f.up, RIB_RISE)
         if angle <= 0.0:
