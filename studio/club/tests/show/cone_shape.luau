@@ -246,6 +246,12 @@ check(not ConeShape.landsOn(math.cos(math.rad(31)), LAND), "a slope past the thr
 check(not ConeShape.landsOn(0, LAND), "a truss's or the podium's vertical side doesn't")
 check(not ConeShape.landsOn(-1, LAND), "an underside doesn't")
 
+-- a special moment's pool scale
+check(near(ConeShape.poolScale(100, 25, 1), 0.25), "a whole moment brings the long axis to the moment's width")
+check(ConeShape.poolScale(100, 25, 0) == 1, "no moment: exactly the ordinary size")
+check(near(ConeShape.poolScale(100, 25, 0.5), 0.625), "half a blend: half way")
+check(ConeShape.poolScale(20, 25, 1) == 1, "a pool under the moment's width doesn't grow")
+
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
 	error(`{failed} test(s) failed`)

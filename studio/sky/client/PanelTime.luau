@@ -3,7 +3,7 @@
 -- jumps in the day's order (the Panel's Keys, Kit.Atmosphere.Jumps: go to that time and hold it) then the other sky
 -- cues (the Panel's Cues: Cycle, the automatic day on the shared clock), KeyColumns to a row. A tab asks for ("Cue",
 -- its cue); the cue in force (SkySync's Cue) is the selected tab and the heading shows it on its right. It follows the
--- state, never the tap.
+-- state, never the tap. A pressed tab's outline pends until Cue changes (ui.pending).
 --   PanelTime.new(ui, parent, sync, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; sync: ReplicatedStorage.SkySync; changed: the panel's refresh, called
 --     when SkySync's Cue changes and after a tap (its connection in ui.scope).
@@ -12,6 +12,7 @@
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
 local PanelLayout = require("./PanelLayout")
+local PendingRules = require("./PendingRules")
 
 local PanelTime = {}
 
@@ -23,10 +24,15 @@ function PanelTime.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, changed
 	end
 	local box = ui.section(parent)
 	local now = ui.row(box, PanelUi.WORDS.Time)
-	local tabs = ui.hudTracks.tabs(box, {
+	local function readCue(): string
+		return PendingRules.token(sync:GetAttribute(N.Attr.Cue))
+	end
+	local tabs: PanelUi.Tabs
+	tabs = ui.hudTracks.tabs(box, {
 		labels = cues,
 		columns = v.KeyColumns,
 		onSelect = function(index: number)
+			ui.pending.tab(box, tabs, index, readCue)
 			ui.ask(N.Request.Cue, cues[index])
 			changed()
 		end,

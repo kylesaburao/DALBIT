@@ -8,6 +8,8 @@
 -- EVENT card-footer action across the row under the track, lit while its Event_<id> is true, asking for
 -- ("VenueEvent", "<id> On"), or "<id> Off" while it is on (VenueCrowdRow.event; the Panel's EventOn and EventOff).
 -- Every state follows the venues' crowd Configuration (ReplicatedStorage.<Kit.ShowCrowd folder>.<name>), never the tap.
+-- A pressed tab's outline pends until Setting_<id> changes, the EVENT action's until Event_<id> does (ui.pending, one per
+-- venue).
 --   PanelVenueCrowd.new(ui, parent, venue, C, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; venue: the Kit.ShowCrowd.Venues entry; C: Kit.ShowCrowd; changed:
 --     the panel's refresh, called when the Configuration arrives, when one of the venue's attributes changes and after
@@ -21,17 +23,28 @@ local PanelUi = require("./PanelUi")
 local PanelLayout = require("./PanelLayout")
 local VenueCrowdRules = require("./VenueCrowdRules")
 local VenueCrowdRow = require("./VenueCrowdRow")
+local PendingRules = require("./PendingRules")
 
 local PanelVenueCrowd = {}
 
 local WORD_SEPARATOR = " " -- between the heading's words
 
--- the venue's EVENT action under the track (a venue with its own event); `word` is what a press asks for
-local function eventOf(ui: PanelUi.Ui, box: Frame, id: string, word: () -> string, changed: () -> ()): PanelUi.Chip
-	local chip = ui.hudChips.chip(box, {
+-- the venue's EVENT action under the track (a venue with its own event); `word` is what a press asks for, `read` the
+-- state it waits on
+local function eventOf(
+	ui: PanelUi.Ui,
+	box: Frame,
+	id: string,
+	word: () -> string,
+	read: () -> string,
+	changed: () -> ()
+): PanelUi.Chip
+	local chip: PanelUi.Chip
+	chip = ui.hudChips.chip(box, {
 		text = PanelUi.WORDS.Event,
 		kind = ui.names.ChipKind.Footer,
 		onActivated = function()
+			ui.pending.chip(box, chip, read)
 			ui.ask(N.Request.VenueEvent, VenueCrowdRules.value(id, word()))
 			changed()
 		end,
@@ -52,10 +65,19 @@ function PanelVenueCrowd.new(
 	local EVENT = VenueCrowdRules.eventAttribute(C, id)
 	local box = ui.section(parent)
 	local now = ui.row(box, PanelUi.WORDS.Crowd .. WORD_SEPARATOR .. venue.label)
-	local tabs = tracks.tabs(box, {
+	local cfg: Instance? = nil -- the venues' crowd Configuration, once it is here
+	local function readOf(attr: string): () -> string
+		return function(): string
+			return PendingRules.token(if cfg ~= nil then cfg:GetAttribute(attr) else nil)
+		end
+	end
+	local readSetting = readOf(SETTING)
+	local tabs: PanelUi.Tabs
+	tabs = tracks.tabs(box, {
 		labels = C.order,
 		columns = #C.order,
 		onSelect = function(index: number)
+			ui.pending.tab(box, tabs, index, readSetting)
 			ui.ask(N.Request.VenueCrowd, VenueCrowdRules.value(id, C.order[index]))
 			changed()
 		end,
@@ -65,10 +87,9 @@ function PanelVenueCrowd.new(
 	local event: PanelUi.Chip? = if venue.ownEvent
 		then eventOf(ui, box, id, function(): string
 			return eventWord
-		end, changed)
+		end, readOf(EVENT), changed)
 		else nil
 
-	local cfg: Instance? = nil -- the venues' crowd Configuration, once it is here
 	ui.spawn(function()
 		local found = ReplicatedStorage:WaitForChild(C.folder):WaitForChild(C.name)
 		cfg = found

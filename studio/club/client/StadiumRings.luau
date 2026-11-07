@@ -14,8 +14,14 @@
 --   - cross members (Component.Cross): each end follows the ring whose band holds it, so it slants and stretches between them;
 --   - PA carriers (Component.PaCarrier): the inner end rides the ring whose band holds it, the outer stays at the still PA
 --     hanger, so the bar slants. A member's ends come from its built frame and Size.X, its long axis (SeoulShowPlan has no
---     such rows). A hanger, member or carrier with no ring at an end that needs one stays still, warned once.
--- PA hangers and modules, roof steel, columns and sensors stay still.
+--     such rows). A hanger, member or carrier with no ring at an end that needs one stays still, warned once;
+--   PA rams (Component.PaRamRingBracket, PaRamSleeve, PaRamRod; a build without them runs the same, as the ride only picks what
+--     stands): the ring bracket rides as a rider. Sleeve and rod lie on the line from the fixed pin to the ring pin, which
+--     turns and lengthens as the ring falls, and keep their sizes: the sleeve, its -X end the fixed pin, turns about it; the
+--     rod, its +X end the ring pin, falls with the ring and turns about that pin, so it slides. Each reads the pins' rest
+--     distance from PartAttr.PaRamSpan and its ring from PartAttr.PaRamRing, so it needs no other part. One without them
+--     stays still, warned once.
+-- PA hangers and modules, the rams' fixed brackets, roof steel, columns and sensors stay still.
 -- Streaming: each part's built frame and size are held per instance in weak-keyed tables and never read again while held, and
 -- a part leaving goes back to them at once, so one that returns stands at its built frame, as StadiumHeads and LaserFan take a
 -- new part to. A part's ring is marked to write again when one arrives, so it joins its ring on the next frame.
@@ -34,7 +40,7 @@
 --     for StadiumRig.carry. queue appends the frames of each ring whose drop moved, and writes the Sizes of hangers and
 --     members. rest takes every drop to 0, each part back at its built frame and size
 --   StadiumRings.counts(r) -> Counts
---     the parts held now: riders, hangers, members and carriers
+--     the parts held now: riders, hangers, members, carriers and rams (each ram's sleeve and rod)
 -- Allocation per frame: the moved parts' frames. State: each record's own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumRings. Mirror of studio/club/client/StadiumRings.luau.
 -- Test: studio/club/tests/stadium_render_rings.luau.
@@ -73,7 +79,7 @@ export type Deps = {
 	scope: Scope.Scope,
 	warn: (message: string) -> (),
 }
-export type Counts = { riders: number, hangers: number, members: number, carriers: number }
+export type Counts = { riders: number, hangers: number, members: number, carriers: number, rams: number }
 
 -- a part lowered with its ring, its place in its ring's list
 type Rider = { part: BasePart, rest: CFrame, ring: number, at: number }
@@ -89,6 +95,21 @@ type Member = {
 	upZ: number,
 	dropA: number,
 	dropB: number,
+}
+-- a PA ram's sleeve or rod: pin its rest frame at its pin, arm the pin to its centre, rides whether the pin falls with the ring
+-- (the rod), span the pins' rest distance, up the world's up in its own space, fall the drop it last took
+type Ram = {
+	part: BasePart,
+	rest: CFrame,
+	pin: CFrame,
+	arm: CFrame,
+	ring: number,
+	rides: boolean,
+	span: number,
+	upX: number,
+	upY: number,
+	upZ: number,
+	fall: number,
 }
 export type Rings = {
 	deps: Deps,
@@ -107,6 +128,7 @@ export type Rings = {
 	written: { number },
 	riders: { [BasePart]: Rider },
 	members: { [BasePart]: Member },
+	rams: { [BasePart]: Ram },
 	-- built frames and sizes per instance
 	rests: { [BasePart]: CFrame },
 	sizes: { [BasePart]: Vector3 },
@@ -208,6 +230,51 @@ local function addMember(r: Rings, part: BasePart, hanger: boolean)
 	}
 end
 
+-- a PA ram's sleeve or rod on its ring (see the header)
+local function addRam(r: Rings, part: BasePart, ring: number, rides: boolean)
+	if r.rams[part] ~= nil then
+		return
+	end
+	local span = part:GetAttribute(PA.PaRamSpan)
+	if type(span) ~= "number" then
+		r.warnOnce("a PA ram part with no span stays still", part.Name)
+		return
+	end
+	local rest = r.rests[part]
+	local half = r.sizes[part].X / 2
+	local reach = if rides then half else -half
+	local up = rest:VectorToObjectSpace(WORLD_UP)
+	r.rams[part] = {
+		part = part,
+		rest = rest,
+		pin = rest * CFrame.new(reach, 0, 0),
+		arm = CFrame.new(-reach, 0, 0),
+		ring = ring,
+		rides = rides,
+		span = span,
+		upX = up.X,
+		upY = up.Y,
+		upZ = up.Z,
+		fall = 0,
+	}
+end
+
+-- a PA ram's ring bracket, sleeve or rod, by its ring's id
+local function takeRam(r: Rings, ringIds: { [string]: number }, part: BasePart, kind: unknown)
+	local id = part:GetAttribute(PA.PaRamRing)
+	local ring = if type(id) == "string" then ringIds[id] else nil
+	if ring == nil then
+		r.warnOnce("a PA ram part with no ring stays still", part.Name)
+		return
+	end
+	held(r, part)
+	if kind == C.PaRamRingBracket then
+		addRider(r, part, ring)
+	else
+		addRam(r, part, ring, kind == C.PaRamRod)
+	end
+end
+
 -- a part of the rig: a rider of its fixture's ring, or a head's moving part, its built frame held all the same
 local function takeRig(r: Rings, inst: Instance)
 	if not inst:IsA("BasePart") then
@@ -238,6 +305,8 @@ local function takeFrame(r: Rings, ringIds: { [string]: number }, inst: Instance
 	elseif kind == C.Cross or kind == C.PaCarrier then
 		held(r, inst)
 		addMember(r, inst, false)
+	elseif kind == C.PaRamRingBracket or kind == C.PaRamSleeve or kind == C.PaRamRod then
+		takeRam(r, ringIds, inst, kind)
 	end
 end
 
@@ -255,6 +324,7 @@ local function drop(r: Rings, inst: Instance)
 		r.members[inst] = nil
 		inst.Size = r.sizes[inst]
 	end
+	r.rams[inst] = nil
 	inst.CFrame = rest
 end
 
@@ -311,6 +381,25 @@ local function queueMembers(r: Rings, parts: { BasePart }, frames: { CFrame })
 	end
 end
 
+-- the queue's frames for each ram part whose ring moved; at 0 its built frame, exactly
+local function queueRams(r: Rings, parts: { BasePart }, frames: { CFrame })
+	local drops = r.carry.drops
+	for part, m in r.rams do
+		local d = drops[m.ring]
+		if d ~= m.fall then
+			m.fall = d
+			local frame = m.rest
+			if d ~= 0 then
+				local _, turnZ, turnY = RingRipple.member(m.span, m.upX, m.upY, m.upZ, 0, d)
+				local turned = m.pin * CFrame.Angles(0, 0, turnZ) * CFrame.Angles(0, turnY, 0) * m.arm
+				frame = if m.rides then CFrame.new(0, -d, 0) * turned else turned
+			end
+			table.insert(parts, part)
+			table.insert(frames, frame)
+		end
+	end
+end
+
 -- the plan rings' Ids, and each fixture key's plan ring by its Mount
 local function ringMaps(plan: Plan): ({ [string]: number }, { [string]: number })
 	local ringIds: { [string]: number } = {}
@@ -349,6 +438,7 @@ function StadiumRings.new(deps: Deps): Rings
 	local function queue(parts: { BasePart }, frames: { CFrame })
 		queueRiders(r, parts, frames)
 		queueMembers(r, parts, frames)
+		queueRams(r, parts, frames)
 	end
 	r = {
 		deps = deps,
@@ -376,6 +466,7 @@ function StadiumRings.new(deps: Deps): Rings
 		written = written,
 		riders = {},
 		members = {},
+		rams = {},
 		rests = rests,
 		sizes = sizes,
 		warnOnce = ClubWarn.new(MODULE, deps.warn),
@@ -444,7 +535,11 @@ function StadiumRings.counts(r: Rings): Counts
 		members += if kind == C.Cross then 1 else 0
 		carriers += if kind == C.PaCarrier then 1 else 0
 	end
-	return { riders = riders, hangers = hangers, members = members, carriers = carriers }
+	local rams = 0
+	for _ in r.rams do
+		rams += 1
+	end
+	return { riders = riders, hangers = hangers, members = members, carriers = carriers, rams = rams }
 end
 
 return table.freeze(StadiumRings)

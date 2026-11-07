@@ -28,7 +28,7 @@
 --     the rings' ride (RingRipple.Carry, StadiumRings' record; nil, the default: no ride) on the rig: each frame every head
 --     and laser on a ring takes its ring's drop first (StadiumHeads.ride, LaserFan.ride), whatever the frame's intents and
 --     under every cue, and the ring's parts join the frame's one BulkMoveTo, so no head or laser parts from its ring
---   StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat, calm)
+--   StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat, calm, look)
 --     binds what changed, takes the ride, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
 --     intent (frame.heads, frame.headCount) on the head whose manifest fixture id it names (StadiumHeads.step and light
 --     in VenueColours.head's colour, then its cone: StadiumCones.update), every head and cone dark while the frame has
@@ -47,7 +47,9 @@
 --     frames take turns (LaserGroups, by the laser's group and beat): only a third of the rig lit, each laser on the one
 --     ray nearest the middle of those its frame lit. A frame with frame.allAccent is a burst: every laser, every valid ray at
 --     the frame's brightest level (full with none lit). A cue's sweep and an exempt frame (LaserGroups.exempt) are written whole. calm (the
---     player's reduce motion) holds the group and takes no burst; with a nil beat the group holds too
+--     player's reduce motion) holds the group and takes no burst; with a nil beat the group holds too. look (nil: none) is how a
+--     special moment shows its pools (ConeShape.PoolLook; StadiumMoments), read only with moment's intents, on each cone
+--     (StadiumCones.update)
 --   StadiumRig.look(rig, level)
 --     the lasers' look for this frame's level (LaserFan.look: VenueHeadLevels.level's; nil: Club's)
 --   StadiumRig.rest(rig)
@@ -393,7 +395,8 @@ local function heads(
 	dark: boolean,
 	boost: number?,
 	moment: { ShowTypes.FixtureIntent }?,
-	beat: number?
+	beat: number?,
+	look: ConeShape.PoolLook?
 )
 	if dark then
 		headsDark(rig, frame, dt)
@@ -410,6 +413,7 @@ local function heads(
 	rig.headsLit = true
 	local colour = VenueColours.head(colours)
 	local intents = if moment ~= nil then moment else frame.heads
+	local poolLook = if moment ~= nil then look else nil
 	local cap = rig.cap
 	if cap ~= nil then
 		StadiumHeadCap.step(cap, intents, frame.headCount, beat, dt, boost)
@@ -426,7 +430,7 @@ local function heads(
 			local shown = if cap ~= nil then StadiumHeadCap.boost(cap, index, boost) else boost
 			StadiumHeads.light(h, intent, colour, values, rig.seq, shown)
 			if cones ~= nil then
-				StadiumCones.update(cones, index, h, moved, dt, rig.parts, rig.frames, rig.seq)
+				StadiumCones.update(cones, index, h, moved, dt, rig.parts, rig.frames, rig.seq, poolLook)
 			end
 		else
 			rig.warnOnce(
@@ -577,7 +581,8 @@ function StadiumRig.render(
 	moment: { ShowTypes.FixtureIntent }?,
 	base: { RoomTypes.LaserFrame }?,
 	beat: number?,
-	calm: boolean?
+	calm: boolean?,
+	look: ConeShape.PoolLook?
 )
 	refresh(rig)
 	ride(rig)
@@ -586,7 +591,7 @@ function StadiumRig.render(
 		move(rig)
 		return
 	end
-	heads(rig, frame, colours, dt, over ~= nil and over.dark, boost, if over == nil then moment else nil, beat)
+	heads(rig, frame, colours, dt, over ~= nil and over.dark, boost, if over == nil then moment else nil, beat, look)
 	local still = calm == true
 	if beat ~= nil and not still then
 		rig.groupBeat = beat

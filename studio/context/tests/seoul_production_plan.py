@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import seoul_production as sp  # noqa: E402
 import seoul_production_fixtures as fixtures  # noqa: E402
+import seoul_production_rams as rams  # noqa: E402
 import seoul_production_rig as rig  # noqa: E402
 import seoul_production_rings as rings  # noqa: E402
 import seoul_production_spines as spines  # noqa: E402
@@ -40,6 +41,7 @@ ROW_TOL = 2 * 10 ** -sp.PRECISION
 ARCHIVE_BEAMS = 3   # the archive's portal collecting beams (rigging.ndjson)
 SPINES = 3          # the roof's main spines, in the place of the archive's three radial trusses (answer 123)
 RING_COUNT = len(sp.RING_ROLES) + rings.NEW_RINGS   # the archive's rings and the house rings
+RAM_STEP = 0.05     # studs of a ring's fall between the PA rams' samples
 FAILS = []
 
 
@@ -104,6 +106,7 @@ def test_tables(ctx, prod):
     test_strips(prod)
     test_ring_sections(ctx, prod)
     test_carrier_breaks(prod)
+    test_rams(prod)
     test_house_heads(prod)
 
 
@@ -156,6 +159,91 @@ def test_ring_sections(ctx, prod):
     expect(all(within(mid(r), mid(production) + k * step) and within(r["ZMin"], production["ZMin"])
                and within(r["OuterR"] - r["InnerR"], production["OuterR"] - production["InnerR"])
                for k, r in enumerate(house, 1)), "house rings on the production ring's section, the archive's spacing")
+
+
+def _ram_rows(t):
+    """{(carrier id, component): (Parts index, row)} of the rams' rows."""
+    col = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    out = {}
+    for i, row in enumerate(t[sr.KEY_PARTS], 1):
+        m = row[col["meta"]]
+        if m > 0 and t[sr.KEY_META][m - 1][2] in rig.RAM_COMPONENTS:
+            out[(t[sr.KEY_META][m - 1][0], t[sr.KEY_META][m - 1][2])] = (i, row)
+    return out
+
+
+def _bar_covers(hang, ram, d):
+    """Whether the fixed pin's place on the carrier's side lies on the bar, slanted at d."""
+    carrier = hang[rig.PA_CARRIER]
+    a, b = carrier["A"], carrier["B"]
+    run, rise = math.hypot(b[0] - a[0], b[1] - a[1]), d
+    length = math.hypot(run, rise)
+    out, up = (ram.fixed[0] - b[0]) * ram.along[0] + (ram.fixed[1] - b[1]) * ram.along[1], ram.fixed[2] - b[2]
+    at = (out * run + up * rise) / length
+    off = (-out * rise + up * run) / length
+    return -length <= at <= 0 and abs(off) <= carrier["H"] / 2
+
+
+def _ring_face_gap(ring, ram, corners):
+    """How far the ring bracket's inner face stands from the band piece's outer face, at rest."""
+    t = math.radians(ram.face_yaw)
+    n = ring["Segments"]
+    mid = (ring["InnerR"] + ring["OuterR"]) / 2
+    face = mid * math.cos(math.pi / n) + (ring["OuterR"] - ring["InnerR"]) / 2
+    c = ring["Centre"]
+    return min((p[0] - c[0]) * math.cos(t) + (p[1] - c[1]) * math.sin(t) for p in corners) - face
+
+
+def test_rams(prod):
+    """On the real rows: each carrier's four parts as layout says, only in the PA chunk; the rod in its sleeve and short
+    of the fixed pin at every drop; the brackets on their seats; every part clear of its neighbours (the least gaps
+    printed)."""
+    t = sr.reader(prod).decoded()
+    col = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    models = t[sr.KEY_MODELS]
+    found = _ram_rows(t)
+    pa = prod["Rig"][rig.RIG_PA]
+    expect(len(found) == len(rig.RAM_COMPONENTS) * len(pa), "four ram parts per carrier (%d)" % len(found))
+    attrs = {}
+    for part, name, value in t[sr.KEY_PART_ATTRS]:
+        attrs.setdefault(part, {})[name] = value
+    travel = rams.kit_travel()
+    steps = int(round(travel / RAM_STEP))
+    for hang in pa:
+        carrier = hang[rig.PA_CARRIER]
+        ring = rams.carrier_ring(carrier, prod["Rig"][rig.RIG_RINGS])
+        ram = rams.layout(carrier, ring, travel)
+        at_rest = rams.parts_at(ram, 0.0)
+        for component, corners in at_rest.items():
+            i, row = found[(carrier["Id"], component)]
+            have = sr.corners(row)
+            lo = [min(p[k] for p in have) - min(p[k] for p in corners) for k in range(3)]
+            hi = [max(p[k] for p in have) - max(p[k] for p in corners) for k in range(3)]
+            expect(max(abs(v) for v in lo + hi) <= 2 * ROW_TOL, "%s's %s row as layout says" % (carrier["Id"], component))
+            expect(models[row[col["model"]] - 1][0] == rig.CHUNK_PA, "%s is in the PA chunk" % component)
+            expect(sr.FLAG_STRUCTURAL in row[col["flags"]], "%s is steel" % component)
+        for component in (rig.RAM_SLEEVE, rig.RAM_ROD):
+            mine = attrs[found[(carrier["Id"], component)][0]]
+            expect(abs(mine[rig.RAM_ATTR_SPAN] - ram.rest) <= ROW_TOL and mine[rig.RAM_ATTR_RING] == ring["Id"],
+                   "%s's %s carries the span and ring" % (carrier["Id"], component))
+        ring_part = found[(carrier["Id"], rig.RAM_RING_BRACKET)]
+        expect(attrs[ring_part[0]][rig.RAM_ATTR_RING] == ring["Id"], "the ring bracket carries its ring")
+        expect(abs(_ring_face_gap(ring, ram, sr.corners(ring_part[1]))) <= rams.SEAT_TOL,
+               "%s's ring bracket sits on the band's face" % carrier["Id"])
+        for k in range(steps + 1):
+            d = travel * k / steps
+            inside, stop = rams.fit_at(ram, d)
+            expect(inside >= rams.ROD_OVERLAP - ROW_TOL, "%s's rod in its sleeve at d %.2f (%.3f)" % (carrier["Id"], d,
+                                                                                                     inside))
+            expect(stop >= rams.ROD_STOP - ROW_TOL, "%s's rod short of its pin at d %.2f (%.3f)" % (carrier["Id"], d,
+                                                                                                    stop))
+            expect(_bar_covers(hang, ram, d), "%s's fixed bracket stays on the bar at d %.2f" % (carrier["Id"], d))
+    gaps = rams.sweep(prod, t, RAM_STEP)
+    for bad in rams.problems(gaps):
+        expect(False, "ram clash: " + bad)
+    for (component, label), (gap, cid, d) in sorted(gaps.items()):
+        print("  %s against %s: %.4f (%s at d %.2f)" % (component, label, gap, cid, d))
+    expect(all((c, rams.NEAR_SEAT) in gaps for c in (rig.RAM_FIXED_BRACKET, rig.RAM_RING_BRACKET)), "both brackets seat")
 
 
 def test_carrier_breaks(prod):
