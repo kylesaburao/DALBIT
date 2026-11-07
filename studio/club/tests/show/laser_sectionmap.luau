@@ -119,13 +119,14 @@ test("bars are gapless over the whole track (catches lost or doubled beats)", fu
 	end)
 end)
 
-test("each bar takes its section's label, never unknown (catches a misread section)", function()
+test("each bar takes its section's label, a lead-in bar build, never unknown (catches a misread section)", function()
 	eachMap(function(key, map, analysis)
 		for _, bar in map.bars do
 			check(bar.label ~= LABEL.Unknown, key .. ": unknown label kept")
 			local s = analysis.sections[bar.section]
 			if s ~= nil and s.label ~= LABEL.Unknown then
-				check(s.label == bar.label, key .. ": bar " .. bar.index .. " not its section's label")
+				local expected = if bar.leadIn then LABEL.Build else s.label
+				check(bar.label == expected, key .. ": bar " .. bar.index .. " not its section's label")
 				check(bar.startBeat >= s.startBeat and bar.startBeat < s.endBeat, key .. ": section index off")
 			end
 		end
@@ -174,6 +175,84 @@ test("builds step every BuildStepBars and end with the dark beat before the drop
 		end
 	end)
 	check(darkBeats > 0, "no real track has a build before a drop")
+end)
+
+-- the bars of a hand-made map whose label is build, and how many of them are lead-in bars
+local function buildBars(bars: { Bar }, from: number, to: number): (number, number)
+	local builds, leadIns = 0, 0
+	for i = from, to do
+		builds += if bars[i].label == LABEL.Build then 1 else 0
+		leadIns += if bars[i].leadIn then 1 else 0
+	end
+	return builds, leadIns
+end
+
+test("every drop on every real track has a build ending in its dark beat (catches a drop with no lead-in)", function()
+	local drops = 0
+	eachMap(function(key, map)
+		for i, bar in map.bars do
+			local before = map.bars[i - 1]
+			-- a free bar: one before the landing that isn't the pickup (a drop can't follow a drop bar)
+			if bar.dropStart and before ~= nil and before.number > 0 then
+				drops += 1
+				check(
+					before.label == LABEL.Build and before.lastBuildBar,
+					key .. ": drop at bar " .. i .. " has no build"
+				)
+				check(before.darkBeat == bar.startBeat - 1, key .. ": drop at bar " .. i .. " has no dark beat")
+			end
+		end
+	end)
+	check(drops > 0, "no real drop with a bar before it")
+end)
+
+test("a marked build keeps its own length; lead-ins never enter one (catches a lead-in stretching a build)", function()
+	eachMap(function(key, map, analysis)
+		for s, section in analysis.sections do
+			if section.label ~= LABEL.Build then
+				continue
+			end
+			for _, bar in map.bars do
+				if bar.section == s then
+					check(bar.label == LABEL.Build and not bar.leadIn, key .. ": marked build bar changed")
+				end
+			end
+		end
+	end)
+	-- a 3-bar marked build before a drop stays 3 bars with no lead-in
+	local a = analysisOf(64, {
+		{ startBeat = 0, endBeat = 36, label = LABEL.Main, energy = 0.3 },
+		{ startBeat = 36, endBeat = 48, label = LABEL.Build, energy = 0.4 },
+		{ startBeat = 48, endBeat = 64, label = LABEL.Drop, energy = 0.9 },
+	})
+	local bars = SectionMap.compile(a, PARAMS).value.bars
+	local builds, leadIns = buildBars(bars, 1, #bars)
+	check(builds == 3 and leadIns == 0, "marked build length " .. builds .. ", lead-ins " .. leadIns)
+end)
+
+test("a lead-in takes LeadInBars, or the bars there are after a drop or the start (catches the short case)", function()
+	local beatsPer = PARAMS.BarBeats
+	local long = PARAMS.LeadInBars + 4 -- main bars before the first drop: more than a lead-in
+	local short = PARAMS.LeadInBars - 5 -- main bars between the two drops: fewer than a lead-in
+	local d1 = long * beatsPer
+	local d1End = d1 + 4 * beatsPer
+	local d2 = d1End + short * beatsPer
+	local a = analysisOf(d2 + 4 * beatsPer, {
+		{ startBeat = 0, endBeat = d1, label = LABEL.Main, energy = 0.3 },
+		{ startBeat = d1, endBeat = d1End, label = LABEL.Drop, energy = 0.9 },
+		{ startBeat = d1End, endBeat = d2, label = LABEL.Main, energy = 0.3 },
+		{ startBeat = d2, endBeat = d2 + 4 * beatsPer, label = LABEL.Drop, energy = 0.9 },
+	})
+	local bars = SectionMap.compile(a, PARAMS).value.bars
+	local _, firstLeadIn = buildBars(bars, 1, long)
+	check(firstLeadIn == PARAMS.LeadInBars and not bars[long - PARAMS.LeadInBars].leadIn, "first lead-in")
+	local _, secondLeadIn = buildBars(bars, long + 5, long + 4 + short)
+	check(secondLeadIn == short, "short lead-in takes " .. secondLeadIn .. " of " .. short)
+	check(bars[long + 4 + short].darkBeat == d2 - 1, "short lead-in's dark beat")
+	-- a drop on the first downbeat has no bar before it: no build
+	local onStart = analysisOf(32, { { startBeat = 0, endBeat = 32, label = LABEL.Drop, energy = 0.9 } })
+	local startBars = SectionMap.compile(onStart, PARAMS).value.bars
+	check(select(1, buildBars(startBars, 1, #startBars)) == 0, "a build before the track's first beat")
 end)
 
 test("a hand-made 7-bar build steps 1,1,2,2,3,3,4 and goes dark on its last beat (catches the step count)", function()
