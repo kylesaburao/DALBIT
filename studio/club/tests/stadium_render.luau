@@ -366,6 +366,7 @@ modules.StadiumCones = Mock.load(conesSrc, "StadiumCones", modules)
 modules.BeamLimit = Mock.load(limitSrc, "BeamLimit", modules)
 modules.LaserSystem = Mock.load(systemSrc, "LaserSystem", modules)
 modules.LaserScan = LaserScan
+modules.LaserGroups = require("../client/LaserGroups")
 modules.LaserFan = Mock.load(fanSrc, "LaserFan", modules)
 modules.StadiumLaserStops = Mock.load(stopsSrc, "StadiumLaserStops", modules)
 local StadiumRig = Mock.load(rigSrc, "StadiumRig", modules)
@@ -446,6 +447,7 @@ local rig = StadiumRig.new(rigModel, {
 	manifest = manifest,
 	heads = headValues,
 	lasers = laserValues,
+	groupStep = realBeams.laserStepBeats,
 	plan = SeoulShowPlan,
 	dryZone = DryZone,
 	bodies = { CROWD_ROOT },
@@ -733,7 +735,7 @@ local function laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, 
 		for k = 1, SeoulShowPlan.Production.LaserBeams do
 			rays[k] = fn(k)
 		end
-		table.insert(frames, { projectorId = key, rays = rays, width = width, brightness = brightness })
+		table.insert(frames, { projectorId = key, rays = rays, width = width, brightness = brightness, limited = true } :: any)
 	end
 	return {
 		heads = {},
@@ -823,6 +825,127 @@ do
 	)
 	StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1)
 	check(spotOf(lens).Enabled == true, "the frame after a dark cue the heads are lit")
+end
+
+-- the turns (LaserGroups): at most a third of the rig on three beams each, whole on a burst, a cue's sweep and exempt frames whole
+do
+	local LaserGroups = modules.LaserGroups
+	local TURN_LIT, TURN_BEAMS, WHOLE = #laserKeys // LaserGroups.COUNT, 3, #laserKeys
+	-- a room frame the gate applies to, each ray from fn
+	local function turnFrame(fn: (k: number) -> RoomTypes.LaserRay): any
+		local f: any = laserFrame(fn, 2, 0.5)
+		for _, one in f.room.lasers do
+			one.limited = nil
+		end
+		return f
+	end
+	local function ray(level: number, valid: boolean?): (k: number) -> RoomTypes.LaserRay
+		return function(k: number): RoomTypes.LaserRay
+			return { x = restX(k), y = 0.5, intensity = level, role = BASE, valid = valid ~= false }
+		end
+	end
+	-- lasers with a beam on, the beams on, and the first laser lit
+	local function counts(): (number, number, string?)
+		local lit, beams, first = 0, 0, nil
+		for _, key in laserKeys do
+			local on = 0
+			for _, b in laserBeams(key) do
+				on += if b.Enabled then 1 else 0
+			end
+			if on > 0 then
+				lit += 1
+				first = if first == nil then key else first
+			end
+			beams += on
+		end
+		return lit, beams, first
+	end
+	local dt = 1 / 60
+	local full = turnFrame(ray(1))
+	local function show(frame: any, over: any?, base: any?, beat: number?, calm: boolean?)
+		StadiumRig.render(rig, frame, colours, dt, over, nil, nil, base, beat, calm)
+	end
+	show(full, nil, nil, 0)
+	local lit0, beams0, first0 = counts()
+	check(lit0 == TURN_LIT and beams0 == TURN_LIT * TURN_BEAMS, `a room frame lights {TURN_LIT} lasers on 3 beams ({lit0}, {beams0})`)
+	local middle = true
+	for _, key in laserKeys do
+		local b = laserBeams(key)
+		middle = middle and not b[1].Enabled and not b[5].Enabled
+	end
+	check(middle, "the kept beams are the fan's middle three")
+	show(full, nil, nil, 1)
+	local lit1, _, first1 = counts()
+	check(lit1 == TURN_LIT and first1 ~= first0, "the next beat is another group's turn")
+	show(full, nil, nil, nil)
+	local _, _, firstHeld = counts()
+	check(firstHeld == first1, "a nil beat holds the group")
+	show(full, nil, nil, LaserGroups.COUNT)
+	local _, _, firstBack = counts()
+	check(firstBack == first0, "the turns come round")
+	show(full, nil, nil, 0)
+	local one = turnFrame(function(k: number): RoomTypes.LaserRay
+		return { x = restX(k), y = 0.5, intensity = if k == 1 then 1 else 0, role = BASE, valid = true }
+	end)
+	show(one, nil, nil, 0)
+	local litOne, beamsOne = counts()
+	check(litOne == TURN_LIT and beamsOne == TURN_LIT, "a laser lighting one ray keeps it")
+	-- base's frames take turns too
+	show(turnFrame(ray(0)), nil, full.room.lasers, 0)
+	local litBase, beamsBase = counts()
+	check(litBase == TURN_LIT and beamsBase == TURN_LIT * TURN_BEAMS, "BASELINE's frames take turns")
+	-- a burst
+	local burst = turnFrame(function(k: number): RoomTypes.LaserRay
+		return { x = restX(k), y = 0.5, intensity = if k == 3 then 0.5 else 0, role = BASE, valid = true }
+	end)
+	burst.allAccent = true
+	show(burst, nil, nil, 0)
+	local litBurst, beamsBurst = counts()
+	check(litBurst == WHOLE and beamsBurst == WHOLE * BEAMS, `a burst fires every laser on every beam ({litBurst}, {beamsBurst})`)
+	local sameLevel = true
+	for _, key in laserKeys do
+		for _, b in laserBeams(key) do
+			sameLevel = sameLevel and b.Enabled
+		end
+	end
+	check(sameLevel, "a burst lights the rays the row left dark")
+	local unsafe = turnFrame(function(k: number): RoomTypes.LaserRay
+		return { x = restX(k), y = 0.5, intensity = if k == 3 then 1 else 0, role = BASE, valid = k ~= 1 }
+	end)
+	unsafe.allAccent = true
+	show(unsafe, nil, nil, 0)
+	local _, beamsUnsafe = counts()
+	check(beamsUnsafe == WHOLE * (BEAMS - 1), "a burst leaves an invalid ray dark")
+	-- reduce motion: one group held, no burst
+	show(full, nil, nil, 0)
+	local _, _, firstCalm = counts()
+	show(full, nil, nil, 1, true)
+	local litCalm, _, heldCalm = counts()
+	check(litCalm == TURN_LIT and heldCalm == firstCalm, "reduce motion holds the group through the beats")
+	show(burst, nil, nil, 2, true)
+	local litCalmBurst = counts()
+	check(litCalmBurst == TURN_LIT, "reduce motion takes no burst")
+	-- exempt
+	show(turnFrame(ray(0)), { dark = false, lasers = full.room.lasers }, nil, 0)
+	local litSweep, beamsSweep = counts()
+	check(litSweep == WHOLE and beamsSweep == WHOLE * BEAMS, "a cue's sweep stays whole-rig on every beam")
+	local limited = turnFrame(ray(1))
+	for _, f in limited.room.lasers do
+		f.limited = true
+	end
+	show(limited, nil, nil, 0)
+	local litLimited = counts()
+	check(litLimited == WHOLE, "a limited frame selects itself")
+	local shaped = turnFrame(ray(1))
+	for _, f in shaped.room.lasers do
+		f.shape = {}
+	end
+	show(shaped, nil, nil, 0)
+	local litShaped, beamsShaped = counts()
+	check(litShaped == WHOLE and beamsShaped == WHOLE * BEAMS, "a tower shape keeps its five beams")
+	show(turnFrame(ray(0)), nil, nil, 0)
+	local dark = counts()
+	check(dark == 0, "the turns leave a dark frame dark")
 end
 
 -- a laser's beam ends in the world, from its model's name and beam number
