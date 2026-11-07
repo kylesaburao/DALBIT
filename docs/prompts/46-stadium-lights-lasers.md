@@ -399,6 +399,8 @@ Settled by the director so nothing is left open:
     floor, read as 3D) stand. The user adds: "To me, Eclipse reads as a 3d cone despite it being 2d", so ECLIPSE's flat, camera-facing way of drawing
     meets brief 44's ask to read as 3D, and is allowed here. The user also recalls: "in the first iteration where I assume stadium lights copied
     eclipse, the stadium lights looked bugged out like flat 2d triangles", so a plain copy is known to fail: the cause must be found first. Owner: b6.
+    Answers (the user, 2026-11-06, both the rec, after seeing captures): "ECLIPSE's fade + hotter lens": ECLIPSE's two fading, camera-facing beams replace the ribbons, with its smoke and brightness, and a hot
+    lens end, and a new capture is shown before it's accepted. "Yes, fade out above the floor": this changes brief 44's reach. A cone may visibly die out above the floor, and the pool marks where it lands.
 67. **Thicker LEDs, thinner rings** (the user, 2026-11-06: "make the LED strips on the stadium rings thicker themselves, and the outer rings
     thinner to 0.6x. My initial request to make the rings thicker REFERRED to the LEDs"; answers, both the rec). This corrects brief 43
     item 15. Every ring's structure, old and new, goes to 0.6x of today's section (1.8x the original, from 3x). The strips, side and
