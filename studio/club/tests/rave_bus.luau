@@ -46,7 +46,7 @@ local withHeads = mock.withHeads
 local FLASH_HEADS = mock.FLASH_HEADS
 local clearBus = mock.clearBus
 local withPoses = mock.withPoses
-local poseCount = mock.poseCount
+local hasPoses = mock.hasPoses
 local openLog, closeLog = mock.openLog, mock.closeLog
 local keepAny = RaveRoblox.keepAny
 
@@ -854,7 +854,7 @@ test("the split: under a scripted bus today's ClubRig writes what SPLIT's does, 
 				opts.angles, opts.floorCap = true, true
 				local what = set[1] .. (o.calm and " calm" or "") .. (o.cue and " " .. o.cue or "")
 				local now, before = busRun(rigSrc, set[2], opts), busRun(splitSrc, set[2], opts)
-				truthy(poseCount(now) > 0 and poseCount(before) > 0, what .. ": no poses logged")
+				truthy(hasPoses(now) and hasPoses(before), what .. ": no poses logged")
 				sameLogs(now, before, what)
 			end
 		end

@@ -9,7 +9,7 @@
 --       (RaveRoblox.keepAny); openLog(keep?) and closeLog() around a test's own run; once(fn) fn's results kept per first
 --       two arguments (by identity), for a run several tests read the same way and none changes;
 --     the log filters and checks the parts share, over RaveRoblox's targets (offHaze, offStick, offLens, onHazeEmitter,
---       hazeWrites, sameLogs, byFrame, isLoop, poseCount), the Kit views (withShow, withHeads, KIT_TODAY, ROOM_OFF, ROOM_ON), the rig's values (TRACK_CLUB,
+--       hazeWrites, sameLogs, byFrame, isLoop, hasPoses), the Kit views (withShow, withHeads, KIT_TODAY, ROOM_OFF, ROOM_ON), the rig's values (TRACK_CLUB,
 --       TRACK_HARD, TEST_MAP, RIG_ATTRS, LED_WHITE, BUILT_BLUE, BUILT_LENS, ROOM_TILES, tileAt, FLASH_HEADS) and the bus
 --       helpers (clearBus, withPoses).
 -- Its state is RaveRoblox.state and the world each run makes.
@@ -99,7 +99,7 @@ export type Mock = {
 	FLASH_HEADS: any,
 	clearBus: Helper,
 	withPoses: Helper,
-	poseCount: Helper,
+	hasPoses: Helper,
 	openLog: Helper,
 	closeLog: Helper,
 }
@@ -931,15 +931,14 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			error(err, 0)
 		end
 	end
-	-- the pose lines in a log (withPoses)
-	local function poseCount(lines: { string }): number
-		local n = 0
+	-- whether a log has a pose line (withPoses)
+	local function hasPoses(lines: { string }): boolean
 		for _, line in lines do
 			if string.find(line, ".Pose=", 1, true) then
-				n += 1
+				return true
 			end
 		end
-		return n
+		return false
 	end
 
 	return {
@@ -980,7 +979,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		FLASH_HEADS = FLASH_HEADS,
 		clearBus = clearBus,
 		withPoses = withPoses,
-		poseCount = poseCount,
+		hasPoses = hasPoses,
 		openLog = openLog,
 		closeLog = closeLog,
 	}
