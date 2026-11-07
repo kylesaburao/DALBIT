@@ -10,7 +10,7 @@
 --       --   every z raised by the number at Base when the entry names one; VenueRun.geometry), in the plan's own shape
 --       --   when the entry names Gates (the path to the plan's gate records: VenueGeometry.fromPlan);
 --       --   its looks (entry.Crowd.Looks, VenueLooks.list: the crowd list for the dancers, the DJ list for the cast);
---       --   the crowd (Crowd.Runner on): a VenueCrowd runner on FloorSpots.ring over the geometry's Floor, through its
+--       --   the crowd (Crowd.Runner on): a VenueCrowd runner on the geometry's Floor (VenueRun.crowd's spots), through its
 --       --   Entrances and Exits, at the venue's crowd level (VenueSignals.level), its bodies in Workspace.<Names.Crowd>,
 --       --   walked on the navmesh (NpcWalk) and dancing through the venue's controller from its arrival (VenueDance):
 --       --   its moves by ClubDance's draw at the music's tempo and on its beat, a new one every Kit.ClubLife.MoveChange,
@@ -90,7 +90,10 @@ type Warner = VenueSignals.Warner
 -- the Seoul names this module reads (SeoulNames, in ServerStorage.DalbitContext)
 type SeoulNames = { Root: string, Models: { Below: string }, Rows: DjSwapRoute.Rows }
 -- a venue entry's Djs as the stage reads them
-type DjsEntry = VenueRun.DjsEntry & VenueGeometry.WalkEntry & { Runner: boolean?, Cast: VenueRun.CastNames? }
+type DjsEntry =
+	VenueRun.DjsEntry
+	& VenueGeometry.WalkEntry
+	& { Runner: boolean?, Cast: VenueRun.CastNames?, HypeAction: string? }
 -- the parts of a Kit.ShowVenues entry the stage reads (an entry other than ECLIPSE's names all of them)
 export type Entry = Venue.Entry & {
 	Crowd: VenueRun.CrowdEntry & { Runner: boolean?, Looks: string?, DriftRoom: number? },
@@ -109,6 +112,7 @@ type Stage = {
 	warn: Warner,
 	speech: D.SpeechLookup, -- with warned, what ClubLifeSpeech reads of a venue
 	warned: { [string]: boolean },
+	hypeAction: string?, -- the entry's Djs.HypeAction: the action of its hype DJs' line (ClubLifeSpeech.hype)
 	alive: () -> boolean,
 	tick: (callback: (now: number) -> ()) -> () -> (),
 	dance: VenueDance.Dance,
@@ -520,7 +524,7 @@ local function djAdapters(st: Stage, headliner: string): VenueDjs.Adapters<Look,
 				if track ~= false then
 					-- VenueDjs plays this on its hype DJs alone
 					st.dance.dropMove(npc, track, moveName, function()
-						Speech.hype(st, npc)
+						Speech.hype(st, npc, st.hypeAction)
 					end)
 				end
 			end
@@ -829,6 +833,7 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 	folder.Parent = workspace
 	local cfg = table.clone(C)
 	cfg.FloorExclude = { folder }
+	cfg.CrowdFolders = { folder } -- the bodies a failed walk's line counts (NpcSense.bodies)
 	cfg.WalkFail = Kit.Npc.WalkFail
 	local function alive(): boolean
 		return owner.Parent ~= nil
@@ -845,6 +850,7 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 		warn = warner,
 		speech = { found = nil, failed = false },
 		warned = {},
+		hypeAction = if entry.Djs ~= nil then entry.Djs.HypeAction else nil,
 		alive = alive,
 		tick = VenueSignals.clock(alive, C.Tick),
 		dance = VenueDance.start({

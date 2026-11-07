@@ -3,13 +3,24 @@
 -- platform with compound boxes cut out. ECLIPSE keeps its oval pit spots through ClubSpots. Pure: no Roblox API, no
 -- Kit, no state; points are plan points { x, y, z } (z the height), and the caller passes the floor (the venue plan's
 -- Floor), the spacing and the inset (Kit.ClubLife.SpotSpacing and Kit.ClubLife.SpotInset), so the offline tests
--- (studio/club/tests/crowdflow.luau) drive it.
+-- (studio/club/tests/crowdflow.luau) drive it. FloorSpots.spread is the stadium's own rule (brief 46 item 70), with its
+-- own test (studio/club/tests/floorspots.luau).
 --
 --   FloorSpots.ring(floor, spacing, inset) -> { Point }
 --       -- the spots on a spacing grid from floor.Centre (plan x and y), at floor.Z: every spot at least InnerR + inset
 --       -- and at most OuterR - inset from the centre, and outside every exclusion box grown by inset on each side
 --       -- (boxes test plan x and y only); in a fixed order, nearest the centre first, then by angle anticlockwise
 --       -- from plan +x; empty when spacing is not positive or the inset leaves no ring (the caller warns)
+--   FloorSpots.spread(floor, o) -> { Point }
+--       -- a crowd spread over the floor, o: SpreadOpts below, the same for the same key. The first o.count spots are the
+--       -- dancers', any first part of them spread over the whole of Inner..Outer (so a smaller crowd is a thinner one, never
+--       -- a smaller ring), each the best of Candidates draws for its distance to those before it over the local spacing
+--       -- (Near at Inner to Far at Outer: denser toward the stage). Every PairEvery-th stands PairGap from the one before,
+--       -- when it has the room, so a Jumpstyle pair can form. Then, dancer by dancer, up to Pod spots from PodR[1] to
+--       -- PodR[2] of each dancer's own, at least Reach[1] from every other spot, so a dancer has spots to drift to within
+--       -- Reach (a drift's DriftReach) and stays where it arrived. Every spot lies within Inner..Outer and the floor's
+--       -- InnerR + inset..OuterR - inset, outside every exclusion box grown by inset. Fewer spots when the floor has no room
+--       -- for them; empty when it has none (the caller warns)
 -- Mirror of studio/club/FloorSpots.luau in the project folder.
 
 local FloorSpots = {}
@@ -22,6 +33,29 @@ export type Floor = {
 	OuterR: number,
 	Z: number,
 	Exclusions: { Box },
+}
+
+-- a stadium crowd's values (Kit.ShowVenues[id].Crowd.Spread)
+export type Spread = {
+	Inner: number,
+	Outer: number,
+	Near: number,
+	Far: number,
+	Candidates: number,
+	Pod: number,
+	PodR: { number },
+	PodTries: number,
+	Reach: { number },
+	PairEvery: number,
+	PairGap: number,
+}
+-- values; count: the dancers at most; inset: as ring's; key: the venue's id; unit: KeyedRandom.unit
+export type SpreadOpts = {
+	values: Spread,
+	count: number,
+	inset: number,
+	key: string,
+	unit: (fields: { string }) -> number,
 }
 
 type Cell = { i: number, j: number, r2: number, angle: number }
@@ -73,6 +107,147 @@ function FloorSpots.ring(floor: Floor, spacing: number, inset: number): { Point 
 		table.insert(out, { x = cx + c.i * spacing, y = cy + c.j * spacing, z = floor.Z })
 	end
 	return out
+end
+
+-- the keys' kinds of a spread's draws
+local DRAW = table.freeze({
+	Radius = "radius",
+	Angle = "angle",
+	PartnerAngle = "partner",
+	PodRadius = "podRadius",
+	PodAngle = "podAngle",
+})
+
+-- a spread's run: its values, the bounds it keeps to and the spots placed so far
+type Run = {
+	o: SpreadOpts,
+	floor: Floor,
+	inner: number,
+	outer: number,
+	spots: { Point },
+}
+
+local function gap(a: Point, x: number, y: number): number
+	local dx, dy = a.x - x, a.y - y
+	return math.sqrt(dx * dx + dy * dy)
+end
+
+-- a keyed draw: the key's text last, as a hash of the fields mixes a field only through the bytes after it
+local function draw(run: Run, kind: string, owner: number, try: number): number
+	return run.o.unit({ kind, tostring(owner), tostring(try), run.o.key })
+end
+
+-- whether a spot may stand at (x, y)
+local function placeable(run: Run, x: number, y: number): boolean
+	local r = gap(run.floor.Centre, x, y)
+	return r >= run.inner and r <= run.outer and not excluded(x, y, run.floor.Exclusions, run.o.inset)
+end
+
+-- the local spacing at radius r: Near at Inner, Far at Outer
+local function localSpacing(run: Run, r: number): number
+	local v = run.o.values
+	return v.Near + (v.Far - v.Near) * (r - v.Inner) / (v.Outer - v.Inner)
+end
+
+-- how far (x, y) stands from the spots placed, each over the local spacing
+local function score(run: Run, x: number, y: number): number
+	local here = localSpacing(run, gap(run.floor.Centre, x, y))
+	local best = math.huge
+	for _, p in run.spots do
+		best = math.min(best, gap(p, x, y) / here)
+	end
+	return best
+end
+
+-- the best of the Candidates draws for dancer i, nil when none may stand
+local function bestCandidate(run: Run, i: number): Point?
+	local v, centre = run.o.values, run.floor.Centre
+	local r0, r1 = v.Inner * v.Inner, v.Outer * v.Outer
+	local chosen: Point? = nil
+	local top = -math.huge
+	for try = 1, v.Candidates do
+		local r = math.sqrt(r0 + (r1 - r0) * draw(run, DRAW.Radius, i, try))
+		local a = TURN * draw(run, DRAW.Angle, i, try)
+		local x, y = centre.x + r * math.cos(a), centre.y + r * math.sin(a)
+		if placeable(run, x, y) then
+			local s = score(run, x, y)
+			if s > top then
+				top = s
+				chosen = { x = x, y = y, z = run.floor.Z }
+			end
+		end
+	end
+	return chosen
+end
+
+-- (x, y) stands at least Reach[1] from every spot placed but beside
+local function isClear(run: Run, x: number, y: number, beside: Point?): boolean
+	local least = run.o.values.Reach[1]
+	for _, p in run.spots do
+		if p ~= beside and gap(p, x, y) < least then
+			return false
+		end
+	end
+	return true
+end
+
+-- a spot PairGap from the dancer before i, clear of every other, nil when it has no room
+local function partner(run: Run, i: number): Point?
+	local v, prior = run.o.values, run.spots[i - 1]
+	for try = 1, v.PodTries do
+		local a = TURN * draw(run, DRAW.PartnerAngle, i, try)
+		local x, y = prior.x + v.PairGap * math.cos(a), prior.y + v.PairGap * math.sin(a)
+		if placeable(run, x, y) and isClear(run, x, y, prior) then
+			return { x = x, y = y, z = run.floor.Z }
+		end
+	end
+	return nil
+end
+
+-- up to Pod spots round dancer i's
+local function pod(run: Run, i: number)
+	local v, home = run.o.values, run.spots[i]
+	local placed = 0
+	for try = 1, v.PodTries do
+		if placed >= v.Pod then
+			return
+		end
+		local r = v.PodR[1] + (v.PodR[2] - v.PodR[1]) * draw(run, DRAW.PodRadius, i, try)
+		local a = TURN * draw(run, DRAW.PodAngle, i, try)
+		local x, y = home.x + r * math.cos(a), home.y + r * math.sin(a)
+		if placeable(run, x, y) and isClear(run, x, y, nil) then
+			table.insert(run.spots, { x = x, y = y, z = run.floor.Z })
+			placed += 1
+		end
+	end
+end
+
+function FloorSpots.spread(floor: Floor, o: SpreadOpts): { Point }
+	local v = o.values
+	local run: Run = {
+		o = o,
+		floor = floor,
+		inner = math.max(v.Inner, floor.InnerR + o.inset),
+		outer = math.min(v.Outer, floor.OuterR - o.inset),
+		spots = {},
+	}
+	if run.outer < run.inner then
+		return {}
+	end
+	for i = 1, o.count do
+		local spot = if i % v.PairEvery == 0 then partner(run, i) else nil
+		if spot == nil then
+			spot = bestCandidate(run, i)
+		end
+		if spot == nil then
+			break
+		end
+		table.insert(run.spots, spot)
+	end
+	for i = 1, #run.spots do
+		pod(run, i)
+	end
+	return run.spots
 end
 
 return table.freeze(FloorSpots)
