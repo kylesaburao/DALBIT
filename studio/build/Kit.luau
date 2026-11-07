@@ -5077,9 +5077,10 @@ end
 
 -- Coplanar overlaps (Kit.Detail.COPLANAR_TOL; studio/gates/joints.luau reports them as their own count): every
 -- face of every block record (wedges and cylinders are left out) against every other record's faces with the same
--- outward normal (within COPLANAR_TOL across the face) and in one plane (within COPLANAR_TOL): when the two
--- rectangles overlap by more than COPLANAR_TOL both ways in that plane, the pair z-fights (a sign or trim flush with
--- the wall it is set into, two caps over one strip). Faces that only meet at an edge, or face each other (one part
+-- outward normal (within COPLANAR_TOL across the face) and in one plane (the other face's centre within COPLANAR_TOL
+-- of the face's plane, measured along the face's own normal, so the test reads the same anywhere in the world): when
+-- the two rectangles overlap by more than COPLANAR_TOL both ways in that plane, the pair z-fights (a sign or trim
+-- flush with the wall it is set into, two caps over one strip). Either face's plane may pass the pair. Faces that only meet at an edge, or face each other (one part
 -- on another), are not overlaps, nor is a shared face buried in a solid (just outside it, at the overlap's centre,
 -- another part). opts.skip(rec) as Joint.audit's. Returns { faces, overlaps = list of
 -- { a, b (paths), at (the overlap's centre), normal, area, same (one finish: the flicker shows least) } } (each
@@ -5186,7 +5187,11 @@ function Joint.coplanar(records, opts)
 	local overlaps, seen = {}, {}
 	local near = cellIndex(records, Kit.Detail.JOINT_REACH)
 	local function try(f, g)
-		if g.rec == f.rec or math.abs(g.d - f.d) > tol or records[g.rec].door ~= records[f.rec].door then
+		if
+			g.rec == f.rec
+			or math.abs(vdot(f.n, vsub(g.c, f.c))) > tol
+			or records[g.rec].door ~= records[f.rec].door
+		then
 			return
 		end
 		local a, b = math.min(f.rec, g.rec), math.max(f.rec, g.rec)
@@ -5218,8 +5223,8 @@ function Joint.coplanar(records, opts)
 	-- reaches g's; so some point y of g's rectangle lies, in g's plane, within f's projection on it, and on every world
 	-- axis a, g.c - f.c = (g.c - y) + (y - f.c) is at most g's box (its extent e[a]) plus f's projection's extent
 	-- (at most (f.hu + f.hv) sqrt(1 - g.n[a]^2)) plus how far f.c lies off g's plane times |g.n[a]|. That offset is
-	-- g.d - f.d (at most tol, as try requires) less f.c . (g.n - f.n) (at most f.c's size per axis times the spread
-	-- of the normals in the key). A face reads its buckets' levelGrids (each face filed by its box) over the box those
+	-- g.d - f.d (under 2 tol: g lies in f's slab or a neighbour) less f.c . (g.n - f.n) (at most f.c's size per axis
+	-- times the spread of the normals in the key). A face reads its buckets' levelGrids (each face filed by its box) over the box those
 	-- terms give it, the key's normals taken at their least and greatest per axis, and a CELL more, far over the
 	-- rounding of float32 axes. The faces it skips are ones whose try would do nothing, and the rest run in the order
 	-- the bucket's big list and its cells give them, so each pair's first overlap and the list's order are those of
@@ -5282,7 +5287,7 @@ function Joint.coplanar(records, opts)
 		return ids
 	end
 	for _, f in faces do
-		local sp, off = spread[f.key], tol
+		local sp, off = spread[f.key], 2 * tol
 		for a = 1, 3 do
 			off += (sp.hi[a] - sp.lo[a]) * math.abs(f.c[a])
 		end
