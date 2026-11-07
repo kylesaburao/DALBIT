@@ -9,21 +9,30 @@ What it owns
   first tower's family at d_alpha / dims.COURSE_DIV, so every COURSE_DIV-th seam lies over a rib), continued over the
   whole lobe (every ray from the focus that crosses it, also those entering by the mouth or the next tower's edge).
   Each strip is cut into shingles where the second family's rays cross its centre line, on every HEAD_STRIDE-th ray
-  of that family's course pencil (still on every rib), so the head joints follow the second rib family. A shingle is
-  at most PIECE_MAX_OF_PITCH rib pitches long and is halved (down to SAG_MIN_PIECE) while S's sagitta along it passes
-  SAG_MAX. A strip with a stretch where an edge is never inside its lobe (a sliver along the boundary) is laid as its
-  two halves, at most SPLIT_DEPTH times.
-- The plates: each shingle is a flat plate on the plane through S's mean over its footprint (its ends, centre and edge
-  midpoints), turned by the secants along and across it, raised along that plane's normal to its level, its x-axis
-  over its strip's centre line. Each head joint is opened by what its two plates (turned a little apart on the curved
-  shell) need to stop JOINT_GAP short of each other at their nearest corners, and at least JOINT_GAP past the turn
-  of their thickness, so their side faces (in one plane) never overlap; a joint's widest opening is a hairline
-  (Layout.joint_max, reported).
+  of that family's course pencil (still on every rib), so the head joints follow the second rib family; a cut that
+  would leave an end piece shorter than END_PIECE_OF_WIDTH of the strip's width (or MIN_PIECE) is dropped. A shingle
+  is at most PIECE_MAX_OF_PITCH rib pitches long and is halved (down to SAG_MIN_PIECE) while S's sagitta along it
+  passes SAG_MAX. A strip with a stretch where an edge is never inside its lobe (a sliver along the boundary) is laid
+  as its two halves, at most SPLIT_DEPTH times.
+- The clash pass: each lobe is laid again (at most SPLIT_PASSES times) with one more halving (down to SAG_MIN_PIECE)
+  of each plate that seoul_roof_skin_checks.clashes finds the joints gate reading as meeting a neighbour it doesn't
+  join (the gate reads a bar's whole box, so lapping plates that turn apart along their length read as meeting; a
+  halved wide plate reads as a tile), that sinks into another part past seoul_stadium_checks.PENETRATION_TOL, or that
+  strays off S past seoul_roof_skin_checks.ON_S_TOL.
+- The plates: a strip's plates are a chain of chords: each plate's centre line runs between joint points over the
+  strip's centre line, its mid-plane's level over S along S's normal there, raised by the larger of the two plates'
+  rise (S's mean over a plate's footprint, its ends, centre and edge midpoints, over the chord at its middle; a free
+  end never below S's level), so neighbours meet in line. Each plate is turned about its centre line to S's secant
+  across its middle and is as wide as its strip at the stretch's wider end, or on a high course at its narrower end,
+  so on a tapering strip it never reaches past its laps toward the next high course. Each head joint is opened at
+  its joint point by the mean of how far each plate's end face, turned a little from the other's, reaches back past
+  it, and JOINT_HAIR more; a joint's widest opening, at its farther corners, is a hairline (Layout.joint_max,
+  reported).
 - The laps (dims' layers): courses alternate between two levels over the boards' line S + dims.DECK_T (the top of
-  seoul_roof_deck's boards, which that module owns and builds; this module builds none), even courses
-  low (their underside on that line) and odd courses high (high_lift more), and each high course is dims.SHINGLE_LAP
-  wider each side than its strip, so it laps both low neighbours; a high course's underside clears a low course's top
-  by high_lift - SHINGLE_T.
+  seoul_roof_deck's boards, which that module owns and builds; this module builds none), even courses low (their
+  underside on that line) and odd courses high (high_lift more), and each high course is dims.SHINGLE_LAP wider each
+  side than its strip (at its plates' narrower ends), so it laps both low neighbours; a high course's underside clears
+  a low course's top by high_lift - SHINGLE_T.
 - The ends: every strip runs to its lobe's boundary (tower_set short of the tower edges, the mouth, and spine_setback
   short of each spine's line, under its cap), so the skin stops on the tower edges' and edge beams' tops at the outline. Where the
   boundary crosses a strip at a slant the shingle stops square where both its edges are still inside and a wedge of
@@ -52,7 +61,8 @@ API (seoul_roof's module contract)
         apart, more than COVER_EDGE_TOL inside it), no coplanar overlap or interpenetration among the skin's parts
         (seoul_stadium_checks.coplanar and solids; the offenders' distances from the mouth springs reported), the
         raised tiles' count (COUNT_TOL of one in TILE_MOD) and spread (SPREAD_TOL per lobe and SPREAD_BAND radial
-        band), every strip laid, the chunks at most seoul_plan.CHUNK, and the part count (INFO); written in
+        band), no two plates the joints gate reads as meeting unjoined, every strip laid, the chunks at most
+        seoul_plan.CHUNK, and the part count (INFO); written in
         seoul_roof_skin_checks (with skin_rows(tables) and the checks' values).
     layout(shell, dims) -> Layout: the pure plan of every part (SkinPart, in build order) and its cells, built once per
         shell and dims (seoul_memo.on_object): the build and its checks read the same plan.
@@ -97,12 +107,18 @@ HEAD_STRIDE = 2          # the head joints lie on every second ray of the second
 PIECE_MAX_OF_PITCH = 1.5  # a shingle is at most this many rib pitches long (plan), so it stays on the curved shell
 SAG_MAX = 4 * COPLANAR_SET   # a plate is halved while S's sagitta along it passes this (it strays half of it)
 SAG_MIN_PIECE = 2.0       # but not below this long (where S creases, by the tower edges' corners, it stays off more)
-JOINT_GAP = sc.COPLANAR_TOL  # every head joint opens at least this much (flush to the eye), so no two plates share a face
+JOINT_GAP = sc.COPLANAR_TOL  # an end triangle's tapered plates stand this far apart, so no two share a face
+JOINT_HAIR = sc.kit_detail("JOINT_TOL") / 2   # a head joint opens this much past its plates' end faces' overhang:
+                                              # flush to the eye, and the joints gate's end gap within its tolerance
 END_MAX_OF_PITCH = 0.5    # an end triangle longer than this many rib pitches tapers in plates of at most that length
 SPLIT_DEPTH = 2           # a strip with an edge never inside the lobe (a sliver at the boundary) halves this often
 RAISED_LIP = 0.15         # the shingle's margin left showing round a raised tile (half a stud): its lip
 MIN_PLATE = 2 * RAISED_LIP   # a raised tile narrower or shorter than this is left out
 CLIP_INSET = 1e-4         # a strip's edge is clipped this far inside it, so an edge on a spine's line counts as inside
+JOINT_ASPECT = sc.kit_detail("JOINT_ASPECT")   # the joints gate reads a block this many times as long as wide as a bar
+END_PIECE_OF_WIDTH = 2 / JOINT_ASPECT   # an end piece is at least this share of the strip's width long (twice what
+                                        # keeps it from reading as a bar across the strip), else its cut is dropped
+SPLIT_PASSES = 4          # a lobe is laid again at most this many times to halve the plates the gate reads as clashing
 MIN_PIECE = 0.5           # a cut closer than this to the last one or to the strip's squared ends is dropped: no sliver
                           # shingle, shorter than a head joint's opening, whose ends would cross
 WEDGE_MIN = COPLANAR_SET  # an end triangle whose legs are shorter than this is left out (under the house's step)
@@ -334,6 +350,36 @@ def _plate(shell: geom.Shell, a: Point2, b: Point2, c: float, hp: float) -> _Pla
     return _Plate(centre, x, n, _cross(x, n), d, v, math.dist(pa, pb) / 2, sag)
 
 
+def _sagitta(shell: geom.Shell, a: Point2, b: Point2, hp: float) -> float:
+    """How far S's mean over the footprint of a plate from plan a to b, hp each side across (its ends, centre and two
+    edge midpoints), stands over the chord between S at a and at b at its middle (vertical, signed)."""
+    m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    d = geom.unit2((b[0] - a[0], b[1] - a[1]))
+    pts = (a, b, m, (m[0] + d[1] * hp, m[1] - d[0] * hp), (m[0] - d[1] * hp, m[1] + d[0] * hp))
+    return sum(shell.height(*q) for q in pts) / len(pts) - (shell.height(*a) + shell.height(*b)) / 2
+
+
+def _joint_point(shell: geom.Shell, p: Point2, c: float, raise_: float) -> Vec:
+    """The point over plan p where a chain's plates meet: c over S along S's normal there, raised raise_ more."""
+    return (p[0], p[1], shell.height(*p) + c / shell.normal(*p)[2] + raise_)
+
+
+def _chord(shell: geom.Shell, ja: Vec, jb: Vec, hp: float) -> _Plate:
+    """The plate whose centre line is the chord from ja to jb (a chain's joint points), hp each side across in plan,
+    turned about that line to S's secant across it at its middle."""
+    a, b = (ja[0], ja[1]), (jb[0], jb[1])
+    m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    d = geom.unit2((b[0] - a[0], b[1] - a[1]))
+    v = (-d[1], d[0])
+    e1, e2 = shell.point(m[0] - v[0] * hp, m[1] - v[1] * hp), shell.point(m[0] + v[0] * hp, m[1] + v[1] * hp)
+    x = _unit(_add(jb, ja, -1.0))
+    n = _unit(_cross(x, _add(e2, e1, -1.0)))
+    if n[2] < 0:
+        n = (-n[0], -n[1], -n[2])
+    centre = ((ja[0] + jb[0]) / 2, (ja[1] + jb[1]) / 2, (ja[2] + jb[2]) / 2)
+    return _Plate(centre, x, n, _cross(x, n), d, v, math.dist(ja, jb) / 2, abs(_sagitta(shell, a, b, 0.0)))
+
+
 def _box(out: list[SkinPart], kind: str, pl: _Plate, xs: tuple[float, float], zs: tuple[float, float], t: float,
          up: float, tag: Tag) -> None:
     """The plate's box over x xs[0]..xs[1] and z zs[0]..zs[1], t thick, its mid-plane up over the plate's; none when
@@ -414,13 +460,13 @@ def _edge_ends(strip: _Strip, poly: Sequence[Point2], k: int, c0: float, c1: flo
     return min(found, key=strip.t_of), max(found, key=strip.t_of)
 
 
-def _cuts(t0: float, t1: float, joints: Sequence[tuple[float, int]], piece_max: float
-          ) -> list[tuple[float, Optional[int]]]:
-    """t0, the head joints strictly inside (MIN_PIECE apart), t1, each with its head ray (None at an end or a split);
-    a stretch longer than piece_max is split evenly."""
+def _cuts(t0: float, t1: float, joints: Sequence[tuple[float, int]], piece_max: float,
+          ends: tuple[float, float] = (MIN_PIECE, MIN_PIECE)) -> list[tuple[float, Optional[int]]]:
+    """t0, the head joints strictly inside (MIN_PIECE apart, and the end pieces at least ends[0] and ends[1] long), t1,
+    each with its head ray (None at an end or a split); a stretch longer than piece_max is split evenly."""
     out: list[tuple[float, Optional[int]]] = [(t0, None)]
     for t, j in joints:
-        if t0 + MIN_PIECE < t < t1 - MIN_PIECE and t - out[-1][0] > MIN_PIECE:
+        if t0 + ends[0] < t < t1 - ends[1] and t - out[-1][0] > MIN_PIECE:
             out.append((t, j))
     out.append((t1, None))
     split: list[tuple[float, Optional[int]]] = [out[0]]
@@ -443,6 +489,8 @@ class _Lay(NamedTuple):
     cells: list[Cell]
     dropped: list[str]
     gaps: list[tuple[float, Point2]]
+    split: frozenset[Any] = frozenset()   # the pieces (_Spec.key) to halve once more (the clash pass's)
+    keys: Optional[dict[int, Any]] = None  # each shingle plate's piece, by its index in out
 
 
 Ends = tuple[tuple[Point2, Point2], tuple[Point2, Point2]]   # each edge's (entry, exit), plan
@@ -456,19 +504,25 @@ class _Spec(NamedTuple):
     x1: float
     hz: float
     cell: tuple[Optional[int], Optional[int]]
+    key: Any = None       # the piece: its strip, the strip's origin and its cut range
+
+
+def _key(strip: _Strip, a: float, b: float) -> tuple[str, Point2, float, float]:
+    return (strip.tag[0], strip.o, a, b)
 
 
 def _refine(lay: _Lay, strip: _Strip, cuts: list[tuple[float, Optional[int]]]
             ) -> list[tuple[float, Optional[int], tuple[Optional[int], Optional[int]]]]:
     """Every cut with its piece's cell, pieces bisected (to SAG_MIN_PIECE) while S's sagitta along them passes
-    SAG_MAX (the plate, through S's mean, lies within half of it)."""
+    SAG_MAX (the plate, through S's mean, lies within half of it), or once when the clash pass names them."""
     out = [(cuts[0][0], cuts[0][1], (None, None))]
     for (ta, ja), (tb, jb) in zip(cuts, cuts[1:]):
         stack = [(ta, tb)]
         while len(stack) > 0:
             a, b = stack.pop()
-            if _plate(lay.shell, strip.point(a), strip.point(b), 0.0, strip.half(b)).sag > SAG_MAX \
-                    and b - a > 2 * SAG_MIN_PIECE:
+            if (_key(strip, a, b) in lay.split and b - a > SAG_MIN_PIECE) or (
+                    _plate(lay.shell, strip.point(a), strip.point(b), 0.0, strip.half(b)).sag > SAG_MAX
+                    and b - a > 2 * SAG_MIN_PIECE):
                 stack += [((a + b) / 2, b), (a, (a + b) / 2)]
                 continue
             out.append((b, jb if b == tb else None, (ja, jb)))
@@ -506,13 +560,14 @@ def _lay(lay: _Lay, strip: _Strip, poly: Sequence[Point2]) -> None:
         if t1 - t0 < MIN_STRETCH:
             lay.dropped.append("%s %s: no full-width stretch at t %.1f" % (strip.kind, strip.tag[0], c0))
             continue
-        cuts = _refine(lay, strip, _cuts(t0, t1, lay.joints, PIECE_MAX_OF_PITCH * lay.d.RIB_PITCH))
-        last = len(cuts) - 2
-        specs = [_piece(lay, strip, ends, (ta, tb), (n == 0 and t0 > strip.t_min, n == last), cell)
-                 for n, ((ta, _, _), (tb, _, cell)) in enumerate(zip(cuts, cuts[1:]))]
-        specs = _joints(lay, specs)
+        short = tuple(max(MIN_PIECE, 2 * strip.half(t) * END_PIECE_OF_WIDTH) for t in (t0, t1))
+        cuts = _refine(lay, strip, _cuts(t0, t1, lay.joints, PIECE_MAX_OF_PITCH * lay.d.RIB_PITCH, short))
+        specs = _joints(lay, _chain(lay, strip, ends, cuts, t0))
         for sp in specs:
+            n = len(lay.out)
             _box(lay.out, strip.kind, sp.pl, (sp.x0, sp.x1), (-sp.hz, sp.hz), lay.d.SHINGLE_T, 0.0, strip.tag)
+            if lay.keys is not None and len(lay.out) > n:
+                lay.keys[n] = sp.key
         if strip.whole and lay.pick is not None:
             _cells(lay, strip, specs)
 
@@ -530,16 +585,22 @@ def _reaches(a: _Spec, b: _Spec, t: float) -> list[float]:
     return out
 
 
+def _overhang(a: _Spec, b: _Spec, t: float) -> float:
+    """How far b's end face, turned a little from a's on the chain, reaches back along a's x past its own centre:
+    the plate's half thickness and half width each times the turn's share along a's x."""
+    return t / 2 * abs(_dot(b.pl.y, a.pl.x)) + b.hz * abs(_dot(b.pl.z, a.pl.x))
+
+
 def _joints(lay: _Lay, specs: list[_Spec]) -> list[_Spec]:
-    """Each head joint opened so its two plates (on frames turned a little apart on the curved shell) stop JOINT_GAP
-    short of each other at their nearest corners, and at least JOINT_GAP past the turn of their thickness (so their
-    side faces, in one plane, never overlap); the opening is shared between the two ends and its widest is recorded."""
+    """Each head joint, where two plates of a chain meet with their centre lines through one joint point, opened at
+    that point by the mean of how far each plate's end face reaches back past the other's (_overhang, so their faces
+    neither cross nor overlap) and JOINT_HAIR more, shared between the two ends; the opening at the joint's farther
+    corners is recorded."""
     out = list(specs)
     t = lay.d.SHINGLE_T
     for k in range(len(out) - 1):
         a, b = out[k], out[k + 1]
-        turn = math.sqrt(max(0.0, 1.0 - _dot(a.pl.x, b.pl.x) ** 2))      # the sine of the angle between them
-        s = max(JOINT_GAP + t * turn, max(_reaches(a, b, t)) + JOINT_GAP) / 2
+        s = ((_overhang(a, b, t) + _overhang(b, a, t)) / 2 + JOINT_HAIR) / 2
         out[k], out[k + 1] = a._replace(x1=a.x1 - s), b._replace(x0=b.x0 + s)
         at = out[k].pl.at(out[k].x1, 0.0)
         lay.gaps.append((-min(_reaches(out[k], out[k + 1], t)), (at[0], at[1])))
@@ -557,15 +618,14 @@ def _far(xs: Sequence[float], at: int) -> int:
     return 0 if xs[0] > xs[1] else 1
 
 
-def _frame(lay: _Lay, strip: _Strip, ends: Ends, ts: tuple[float, float], at_ends: tuple[bool, bool]
-           ) -> tuple[_Plate, float, list[float], list[bool]]:
-    """The piece's plate (over its own stretch and every short end triangle beyond it), across half-width, the edges'
-    sides and which ends taper (a triangle longer than END_MAX_OF_PITCH rib pitches)."""
+def _reach(lay: _Lay, strip: _Strip, ends: Ends, ts: tuple[float, float], at_ends: tuple[bool, bool]
+           ) -> tuple[tuple[float, float], list[bool]]:
+    """The piece's stretch (its own, and every short end triangle beyond it at the strip's ends) and which ends taper
+    (a triangle longer than END_MAX_OF_PITCH rib pitches), judged on the plate fitted over its own stretch."""
     end_max = END_MAX_OF_PITCH * lay.d.RIB_PITCH
-    lift = _mid(lay.d, strip.lift)
     ext = list(ts)
     tapers = [False, False]
-    pl = _plate(lay.shell, strip.point(ts[0]), strip.point(ts[1]), lift, strip.half(ts[1]))
+    pl = _plate(lay.shell, strip.point(ts[0]), strip.point(ts[1]), _mid(lay.d, strip.lift), strip.half(ts[1]))
     zs = [pl.side(ends[k][0]) * pl.half_across(strip.half(ts[1])) for k in (0, 1)]
     for at in (0, 1):
         if at_ends[at]:
@@ -575,30 +635,67 @@ def _frame(lay: _Lay, strip: _Strip, ends: Ends, ts: tuple[float, float], at_end
             else:
                 reach = [strip.t_of(ends[k][at]) for k in (0, 1)]
                 ext[at] = min(reach) if at == 0 else max(reach)
-    if ext != list(ts):
-        pl = _plate(lay.shell, strip.point(ext[0]), strip.point(ext[1]), lift, strip.half(max(ext)))
-    hz = pl.half_across(strip.half(max(ext)))
-    return pl, hz, [pl.side(ends[k][0]) * hz for k in (0, 1)], tapers
+    return (ext[0], ext[1]), tapers
 
 
-def _piece(lay: _Lay, strip: _Strip, ends: Ends, ts: tuple[float, float], at_ends: tuple[bool, bool],
-           cell: tuple[Optional[int], Optional[int]]) -> _Spec:
-    """One plate over ts on the strip's centre, squared off where it meets the boundary at a slant and finished there
-    with a wedge (or a taper); the plate itself is written after the joints are opened."""
-    pl, hz, zs, tapers = _frame(lay, strip, ends, ts, at_ends)
+def _chain(lay: _Lay, strip: _Strip, ends: Ends, cuts: Sequence[tuple[float, Optional[int], Any]], t0: float
+           ) -> list[_Spec]:
+    """A stretch's plates as one chain of chords: each plate's centre line runs between joint points over the
+    strip's centre line (_joint_point, at the plates' mid-plane over S), so neighbours meet in line. Each joint point
+    is raised by the larger of the two plates' rise (_sagitta: S's mean over a plate's footprint over its chord), a
+    free end by its plate's and never below S's level, so no plate sinks under S where it bends."""
+    last = len(cuts) - 2
+    pieces = []
+    for n, ((ta, _, _), (tb, _, cell)) in enumerate(zip(cuts, cuts[1:])):
+        at_ends = (n == 0 and t0 > strip.t_min, n == last)
+        ext, tapers = _reach(lay, strip, ends, (ta, tb), at_ends)
+        pieces.append((ext, at_ends, tapers, cell))
+    sags = [_sagitta(lay.shell, strip.point(ext[0]), strip.point(ext[1]), _half_width(strip, ext))
+            for ext, _, _, _ in pieces]
+    raises = ([max(sags[0], 0.0)] + [max(sags[n - 1], sags[n]) for n in range(1, len(sags))]
+              + [max(sags[-1], 0.0)])
+    c = _mid(lay.d, strip.lift)
+    specs = []
+    for n, ((ta, _, _), (tb, _, _)) in enumerate(zip(cuts, cuts[1:])):
+        ext, at_ends, tapers, cell = pieces[n]
+        ja, jb = (_joint_point(lay.shell, strip.point(ext[k]), c, raises[n + k]) for k in (0, 1))
+        hp = _half_width(strip, ext)
+        pl = _chord(lay.shell, ja, jb, hp)
+        spec = _piece(lay, strip, ends, (pl, pl.half_across(hp)), (ta, tb), (at_ends, tapers), cell)
+        specs.append(spec._replace(key=_key(strip, ta, tb)))
+    return specs
+
+
+def _half_width(strip: _Strip, ext: tuple[float, float]) -> float:
+    """A plate's plan half-width over its stretch ext of the strip: the strip's at the stretch's wider end, or on a
+    lifted strip (a high course, which laps its low neighbours) at its narrower end, so on a tapering strip it never
+    reaches past its laps toward the next high course."""
+    return strip.half(min(ext) if strip.lift > 0 else max(ext))
+
+
+def _piece(lay: _Lay, strip: _Strip, ends: Ends, frame: tuple[_Plate, float], ts: tuple[float, float],
+           at: tuple[tuple[bool, bool], list[bool]], cell: tuple[Optional[int], Optional[int]]) -> _Spec:
+    """One plate (its frame and across half-width) over ts on the strip's centre, squared off where it meets the
+    boundary at a slant and finished there with a wedge (or a taper); the plate itself is written after the joints are
+    opened."""
+    pl, hz = frame
+    at_ends, tapers = at
+    zs = [pl.side(ends[k][0]) * hz for k in (0, 1)]
     x = [pl.plane_x(strip.point(ts[0]), 0.0), pl.plane_x(strip.point(ts[1]), 0.0)]
-    for at in (0, 1):
-        if not at_ends[at]:
+    for e in (0, 1):
+        if not at_ends[e]:
             continue
-        xs = _end_xs(pl, ends, zs, at)
-        k = _far(xs, at)
-        x[at] = xs[1 - k]
-        if tapers[at]:
+        xs = _end_xs(pl, ends, zs, e)
+        k = _far(xs, e)
+        x[e] = xs[1 - k]
+        if tapers[e]:
             _taper(lay, strip, pl, (xs[1 - k], xs[k]), (zs[1 - k], zs[k]))
             continue
-        w = _wedge(pl, (x[at], zs[k]), (xs[k], zs[k]), (x[at], zs[1 - k]), lay.d.SHINGLE_T, strip.tag)
+        w = _wedge(pl, (x[e], zs[k]), (xs[k], zs[k]), (x[e], zs[1 - k]), lay.d.SHINGLE_T, strip.tag)
         if w is not None:
             lay.out.append(w)
+            if lay.keys is not None:
+                lay.keys[len(lay.out) - 1] = _key(strip, *ts)
     return _Spec(pl, x[0], x[1], hz, cell)
 
 
@@ -739,6 +836,63 @@ def _lobe_poly(shell: geom.Shell, k: int, d: Any) -> list[Point2]:
 
 
 def _lobe(lay: _Lay, k: int, count: list[int]) -> None:
+    """Lobe k's courses, laid again (at most SPLIT_PASSES times) with every plate the joints gate reads as clashing
+    with a neighbour (seoul_roof_skin_checks.clashes) halved once more."""
+    import seoul_roof_skin_checks as skin_checks   # the gate's reading of the plates (it reads this module)
+    first, split = count[0], frozenset()
+    for _ in range(SPLIT_PASSES):
+        count[0] = first
+        sub = lay._replace(out=[], cells=[], dropped=[], gaps=[], split=split, keys={})
+        _courses(sub, k, count)
+        base = len(lay.out)
+        found = skin_checks.clashes(lay.out + sub.out, base)
+        table = _rows(sub.out, lay.d)
+        sunk = sc.solids(table, rows.corners)["offenders"]
+        pairs = ([tuple(i - base for i in pair if i >= base) for pair in found] + [(i - 1, j - 1) for i, j, _ in sunk]
+                 + [(i,) for i in skin_checks.off_s(lay.shell, lay.d, table)])
+        more = split | _to_halve(sub, pairs)
+        if more == split:
+            break
+        split = more
+    lay.out.extend(sub.out)
+    lay.cells.extend(sub.cells)
+    lay.dropped.extend(sub.dropped)
+    lay.gaps.extend(sub.gaps)
+
+
+def _rows(parts: Sequence[SkinPart], d: Any) -> list[list[Any]]:
+    """The parts as seoul_rows Parts rows, in order."""
+    w = rows.RowWriter()
+    model = w.model(SKIN_MODEL)
+    writers = {rows.SHAPE_BOX: w.box, rows.SHAPE_WEDGE: w.wedge, rows.SHAPE_CYL: w.cyl}
+    for p in parts:
+        writers[p.shape](*p.centre, *p.size, *angles(p.x_axis, p.y_axis), finish=rows.FINISH_PALETTE + d.SKIN,
+                         model=model)
+    return w.decoded()[rows.KEY_PARTS]
+
+
+def _to_halve(lay: _Lay, pairs: Sequence[tuple[int, int]]) -> frozenset[Any]:
+    """For each clashing pair, the piece to halve: the one whose halves are no longer bars to the gate (shorter than
+    JOINT_ASPECT times their width), else the longer; a piece too short to halve (2 SAG_MIN_PIECE) is passed over."""
+    keys = lay.keys if lay.keys is not None else {}
+
+    def can(i: int) -> bool:
+        key = keys.get(i)
+        return key is not None and key[3] - key[2] > SAG_MIN_PIECE
+
+    out = set()
+    for pair in pairs:
+        ok = [i for i in pair if can(i)]
+        if len(ok) == 0:
+            continue
+        sizes = {i: lay.out[i].size for i in ok}
+        tiles = [i for i in ok if sizes[i][0] / 2 < JOINT_ASPECT * sizes[i][1]]
+        pick = tiles if len(tiles) > 0 else ok
+        out.add(keys[max(pick, key=lambda i: sizes[i][0])])
+    return frozenset(out)
+
+
+def _courses(lay: _Lay, k: int, count: list[int]) -> None:
     shell, d = lay.shell, lay.d
     poly = _lobe_poly(shell, k, d)
     step = geom.rib_step(shell.params) / d.COURSE_DIV
