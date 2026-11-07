@@ -52,3 +52,8 @@ Not yet a spec: the user is discussing it. The director's reading of today's cod
 35. **The moving meeting point:** "Jumps on phrase lines" (the rec): stage, floor centre, then round the bowl, snapping to a new spot every 4 or 8 bars.
 36. **Genre looks:** "Yes" (the rec). Techno: ceilings, sheets, tunnels, slow scans, hard on/off hits, few colours. EDM and house: fans, stars, sunbursts, crossfire, big drop hits, full colour.
 37. **Shape order:** "Set order per track" (the rec): each track has its own fixed order through its sections' shapes, the same every play.
+38. **Older looks:** "Rebuild or retire" (the rec). Looks that fit a level are rebuilt on it (roof sweep as a venue sweep over the roof, pendulum as a group sweep); the rest are retired.
+39. **STAFF's LASER SWEEP:** "As a venue shape" (the rec): it fires a whole-venue sweep from the new menu, snapping in on the next downbeat.
+40. **The stadium roof:** "Sunburst and vortex" (the rec) reach across the roof's oak underside; other shapes stay lower. Supersedes brief 46 items 39 and 44's roof lasers.
+41. **Peak-drop bursts:** "Star then sunburst" (the rec): every laser hits the star over the stage, then bursts into a full sunburst on the next beat. Supersedes brief 50 item 11 ("Keep it", the full strobe).
+42. **More emitters** (the user, 2026-11-07: "Add in additional laser emitters if required to improve shape generation"): new laser emitters may be added in either venue where a shape needs them; placement comes to the user.
