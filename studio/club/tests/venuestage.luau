@@ -938,7 +938,7 @@ local function onStageAt(track: number): { string }
 	return names
 end
 
--- the next track that sends the headliner walking
+-- the next track that sends the DJs walking to the other set
 local function walkOn(h: any)
 	local walkers = h.walkers
 	for _ = 1, #h.venue.lists[LIST] do
@@ -948,7 +948,7 @@ local function walkOn(h: any)
 			return
 		end
 	end
-	error("no track change moved the headliner")
+	error("no track change moved the DJs")
 end
 
 -- ---------------------------------------------------------------- the tests
@@ -1005,13 +1005,38 @@ test("each hype DJ plays a looped Dances track at Action at its counter", functi
 	end
 end)
 
+-- the hype DJs on stage, by look name, and whether each is the DJ playing
+local function heads(h: any): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for name, body in h.bodies do
+		if body.root.Anchored and body.model:GetAttribute(CL.Client.DjRole) ~= nil then
+			out[name] = body.isHead == true
+		end
+	end
+	return out
+end
+
 test("a walk clears the act and the same track starts again on arrival", function()
 	local h = start()
 	h.pump()
 	h.tick()
-	local npc = h.bodies[HEADLINER]
-	local track, loaded = npc.action, #npc.animator.tracks
+	local before = heads(h)
+	local tracks: { [string]: any } = {}
+	for name in before do
+		tracks[name] = { h.bodies[name].action, #h.bodies[name].animator.tracks }
+	end
 	walkOn(h)
+	-- a DJ that walks and neither takes nor hands over the role keeps its act
+	local name: string? = nil
+	for n, was in before do
+		local npc = h.bodies[n]
+		if not was and npc.isHead ~= true and npc.root.Anchored == false then
+			name = n
+		end
+	end
+	assert(name ~= nil, "a DJ walking that keeps its role")
+	local npc = h.bodies[name]
+	local track, loaded = tracks[name][1], tracks[name][2]
 	eq(npc.action, nil, "no action on the walk")
 	eq(npc.acting, false, "the gait plays")
 	eq(track.isPlaying, false, "the act is stopped")
@@ -1044,19 +1069,27 @@ test("the headliner alone is the primary DJ, the others hype, standing: not on a
 	eq(npc.model:GetAttribute(attr), primary, "primary again on arrival")
 end)
 
-test("the headliner's counter is its deck for the clients' gear: walking on a walk, no slot on a hype DJ", function()
+test("the playing DJ's stand is its deck for the clients' gear: walking on a walk, no slot on any other", function()
 	local h = start()
 	h.pump()
 	h.tick()
-	local npc = h.bodies[HEADLINER]
 	local attr = CL.Client.DjSlot
-	eq(npc.model:GetAttribute(attr), CL.Client.DjDeck, "the deck at its counter")
+	eq(h.bodies[HEADLINER].model:GetAttribute(attr), CL.Client.DjDeck, "the deck at the first stand, playing first")
 	for i, body in h.bodies do
 		if i ~= HEADLINER then
 			eq(body.model:GetAttribute(attr), nil, i .. " has no slot, so no gear acts")
 		end
 	end
 	walkOn(h)
+	local npc: any = nil
+	for i, body in h.bodies do
+		if body.isHead == true then
+			npc = body
+		else
+			eq(body.model:GetAttribute(attr), nil, i .. " not playing: no slot")
+		end
+	end
+	assert(npc ~= nil, "a DJ playing")
 	eq(npc.model:GetAttribute(attr), CL.Client.DjWalking, "walking")
 	h.land()
 	eq(npc.model:GetAttribute(attr), CL.Client.DjDeck, "the deck where it stands now")
@@ -1425,7 +1458,15 @@ test("a swap: the DJ coming sets off before the change, the DJ going at it, the 
 	h.landAll()
 	eq(coming.root.Anchored, true, "the DJ coming stands at the counter")
 	check(coming.action ~= nil, "its act plays again")
-	eq(coming.model:GetAttribute(attr), hypeRole, "its role at the counter")
+	local role = if coming.isHead == true then CL.Client.DjPrimary else hypeRole
+	eq(coming.model:GetAttribute(attr), role, "its role at the stand: primary when its stand plays")
+	local primaries = 0
+	for _, body in h.bodies do
+		if body.model:GetAttribute(attr) == CL.Client.DjPrimary then
+			primaries += 1
+		end
+	end
+	eq(primaries, 1, "one DJ playing")
 	eq(going.root.Anchored, true, "the DJ going stands in the green room")
 	check(going.action ~= nil, "its act plays again there")
 	eq(h.doorAttrs[h.DOOR.HoldOpen], nil, "the door let go at the end")

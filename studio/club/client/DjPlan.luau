@@ -77,6 +77,10 @@
 --   DjPlan.key(step)                    -- a step's identity across plans: its name and start
 --   DjPlan.has(steps, key)              -- whether a plan still has the step `key` (a new plan after a track change,
 --                                       -- a skip or a seek drops the old track's: DjGear fades out such a one-shot)
+--   DjPlan.atStand(times) -> Times      -- times less the steps that reach off the DJ's own stand (the laptop load,
+--                                       -- whose side step carries the DJ to ECLIPSE's laptop): a stadium DJ's gear is
+--                                       -- the gear in front of its stand (brief 53), so its mix closes up and it digs
+--                                       -- no crate
 --   DjPlan.prep(s)                      -- the upcoming B2B DJ's prep at now from its side (1 south, 2 north): never
 --                                       -- the on-air player nor any control the deck DJ holds; south: player A, else
 --                                       -- the desk headphones (DjgPrepPhonesS); north: the laptop, else player B, else
@@ -207,6 +211,12 @@ end
 -- a step's contact second, 0 for none
 local function hitOf(s: Step): number
 	return if s.hit ~= nil then s.hit else 0
+end
+
+function DjPlan.atStand(times: Times): Times
+	local out = table.clone(times)
+	out[ANIM.load] = nil
+	return table.freeze(out)
 end
 
 function DjPlan.mix(nextStart: number, incoming: string, times: Times, cfg: Cfg): { Step }

@@ -2,8 +2,8 @@
 -- Offline tests for the Seoul 2100 stadium's blasts plan (studio/club/client/StadiumBlastsPlan.luau, brief 46 item 37) on
 -- the real generated data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit's
 -- Kit.ShowVenues.hanmadang.Blasts. It checks: a jet per Reveal and Haze row, ids in Azimuth order round the bowl; a stage
--- jet on the parapet at its row's azimuth, a pylon jet over its cabinet, in the world's mapping, and each clear of every
--- DJ counter; the confetti's rings are the 3 big rings only (brief 50 answer 19), one inside each of the three largest
+-- jet on the parapet (the plan's Spots.Stage) at its row's azimuth, one per DJ set, a pylon jet over its cabinet, in the
+-- world's mapping, and each clear of every DJ stand; the confetti's rings are the 3 big rings only (brief 50 answer 19), one inside each of the three largest
 -- annuli of SeoulShowPlan's Rings, and every ring's Head row stands in one of them; a column about 30 studs high; the
 -- confetti's wedges under the rings, its speed landing in Land seconds, its rates summing to Density times the bands; the fog at about three times
 -- ECLIPSE's puff size; ECLIPSE's values untouched by the merges; and the puff counts. Under seoul_mock's instances, on
@@ -25,7 +25,7 @@ local kitSrc, stubsHostSrc, clubBlastsSrc, stadiumBlastsSrc, stadiumHazeSrc = ..
 local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
 
 local TOL = 1e-6
-local STAGE_JETS, PYLON_JETS = 10, 8
+local PYLON_JETS = 8
 -- the user's "3 big rings only" (brief 50 answer 19): the client plan's Rings carry no role, so the count is the answer's
 local BIG_RINGS = 3
 -- the briefed look (brief 46 item 37's answers), each as a range: "about"
@@ -34,6 +34,9 @@ local FOG_TIMES_MIN, FOG_TIMES_MAX = 2.5, 3.5
 local B = Kit.ShowVenues.hanmadang.Blasts
 local P = SeoulPlan.Production
 local C = P.Spots.Floor.Centre
+local STAGE = P.Spots.Stage
+-- a stage jet per Reveal row, one per DJ set (brief 53)
+local STAGE_JETS = #P.Spots.Sets
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
@@ -73,7 +76,7 @@ local function rowsOf(family: string): { [string]: typeof(P.Fixtures[1]) }
 end
 
 local LIFT = ClubBlastsConfig.Co2.Height
-local JETS = StadiumBlastsPlan.jets(SeoulPlan, B, LIFT)
+local JETS = StadiumBlastsPlan.jets(SeoulPlan, LIFT)
 
 test("a jet per Reveal and Haze row, ids in Azimuth order, and SeoulRoom's event rows", function()
 	eq(#JETS, STAGE_JETS + PYLON_JETS, "jets")
@@ -106,11 +109,11 @@ test("a stage jet stands on the parapet at its row's azimuth; a pylon jet over i
 		local row = reveal[jet.id]
 		if row ~= nil then
 			stage += 1
-			near(math.sqrt((x - C.x) ^ 2 + (y - C.y) ^ 2), B.ParapetR, jet.id .. " radius")
-			near(z, B.ParapetTop + LIFT, jet.id .. " height")
+			near(math.sqrt((x - C.x) ^ 2 + (y - C.y) ^ 2), STAGE.ParapetR, jet.id .. " radius")
+			near(z, STAGE.ParapetTop + LIFT, jet.id .. " height")
 			-- beside its reveal row, on the same bearing from the centre
 			local gap = math.sqrt((x - row.Position.x) ^ 2 + (y - row.Position.y) ^ 2)
-			assert(gap < P.Spots.Floor.InnerR - B.ParapetR + 1, jet.id .. " is off its row's azimuth")
+			assert(gap < P.Spots.Floor.InnerR - STAGE.ParapetR + 1, jet.id .. " is off its row's azimuth")
 		else
 			local cabinet = haze[jet.id]
 			assert(cabinet ~= nil, jet.id .. " has no row")
@@ -122,15 +125,16 @@ test("a stage jet stands on the parapet at its row's azimuth; a pylon jet over i
 	end
 	eq(stage, STAGE_JETS, "stage jets")
 	eq(pylon, PYLON_JETS, "pylon jets")
-	assert(B.ParapetR < P.Spots.Floor.InnerR, "the parapet stands inside the stage's rim")
+	assert(STAGE.ParapetR < P.Spots.Floor.InnerR, "the parapet stands inside the stage's rim")
 end)
 
-test("every jet stands clear of every DJ counter's stand, by more than the jet is wide at its nozzle", function()
+test("every jet stands clear of every DJ stand, by more than the jet is wide at its nozzle", function()
 	for _, jet in JETS do
-		for _, counter in P.Spots.Counters do
-			local s = counter.Stand
-			local gap = math.sqrt((jet.at.x - s.x) ^ 2 + (-jet.at.z - s.y) ^ 2)
-			assert(gap > B.Co2.Size[1], jet.id .. " against " .. counter.Id .. ": " .. gap)
+		for _, set in P.Spots.Sets do
+			for i, s in set.Stands do
+				local gap = math.sqrt((jet.at.x - s.x) ^ 2 + (-jet.at.z - s.y) ^ 2)
+				assert(gap > B.Co2.Size[1], jet.id .. " against " .. set.Id .. " stand " .. i .. ": " .. gap)
+			end
 		end
 	end
 end)

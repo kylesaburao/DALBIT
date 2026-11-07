@@ -8,8 +8,8 @@
 -- stage. Plays run 1, 2, 3...; the show's queue numbers its entries q = 0, 1, 2... and entry q is hype DJ q % hype. At play
 -- t the entries t - 1 .. t - 1 + onHype - 1 are on stage and the rest of one lap of the queue wait: each change takes off
 -- the entry on longest (t - 2, going into play t) and brings up the one off longest (t - 2 + onHype).
--- An entry on stage holds slot q % onHype (slot j is the counter DjRotation.assign gives its seats[1 + j], which never
--- move), so the DJ coming up takes the slot of the DJ going. An entry waiting holds spot q % (hype - onHype), so the DJ
+-- An entry on stage holds slot q % onHype (slot j is stand j + 1 at the set the stage stands at: VenueDjs), so the DJ
+-- coming up takes the slot of the DJ going. An entry waiting holds spot q % (hype - onHype), so the DJ
 -- going down takes the spot of the DJ who came up.
 --
 --   DjRoster.swaps(hype, onHype) -> boolean          -- whether anyone can swap: 1 <= onHype < hype

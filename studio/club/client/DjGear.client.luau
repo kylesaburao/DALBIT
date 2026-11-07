@@ -27,8 +27,9 @@
 -- (VenueSets.scanVenue, as the bounce's). Its pieces are DjGearVenue's, built on first use in a spawned setup (VenueSets);
 -- until they are built, or for good if that failed (warned once), the last venue stays current. A change of venue stops
 -- what this client's DJs show and starts the plan afresh, the old venue's DJs back on the server's loops alone. In the
--- stadium the deck DJ is the headliner while it stands at a counter (VenueStage), and a walk or a swap takes its role, so
--- it shows nothing here; its hype DJs have no slot and show nothing here; nobody carries DjNext.
+-- stadium the deck DJ is the DJ playing while it stands at its stand (VenueStage), and a walk or a swap takes its role, so
+-- it shows nothing here; its other DJs have no slot and show nothing here; nobody carries DjNext. Each venue's deck DJ
+-- plans with its Gear.times (DjGearVenue: the stadium's DJs use the gear in front of their stand).
 -- The shared beat: with the venue's ShowBeatDjs true (Kit.ClubLife.ShowBeat.Djs) and a ClubBeat Track for the playing
 -- key (the venue's client source, ClubBeatPlace.source), the
 -- idle chain and the crate dig take their bars from the track's beat map (DjPlan.idleOn and digOn on DjPlan.gridFrom,
@@ -389,7 +390,7 @@ local function planInputs(m: Music, onAir: string, into: string, mixEnd: unknown
 end
 
 -- the deck DJ's steps (the mix, builds and drops) and those with the idle chain under them, for m
-local function makePlan(m: Music, onAir: string, into: string, mixEnd: number?, hyped: boolean)
+local function makePlan(m: Music, times: DjPlan.Times, onAir: string, into: string, mixEnd: number?, hyped: boolean)
 	plan = DjPlan.deck({
 		nextStart = m.nextStart,
 		trackStart = m.start,
@@ -399,7 +400,7 @@ local function makePlan(m: Music, onAir: string, into: string, mixEnd: number?, 
 		players = PLAYERS,
 		key = m.key,
 		cues = m.cues,
-		times = TIMES,
+		times = times,
 		cfg = cfg,
 	})
 	shown = table.clone(plan)
@@ -415,7 +416,7 @@ local function makePlan(m: Music, onAir: string, into: string, mixEnd: number?, 
 		players = PLAYERS,
 		hyped = hyped,
 		company = company,
-		times = TIMES,
+		times = times,
 		cfg = cfg,
 	}
 	-- on the shared beat, the idle's bars are the beat map's (its song seconds from TrackStart)
@@ -461,7 +462,7 @@ local function deckPlan(gear: DjGearVenue.Gear, m: Music?): ({ DjPlan.Step }, { 
 		table.insert(mixes, 1, { into = into, start = m.nextStart })
 		mixes[MIXES_KEPT + 1] = nil
 	end
-	makePlan(m, onAir, into, if type(mixEnd) == "number" then mixEnd else nil, hyped)
+	makePlan(m, gear.times, onAir, into, if type(mixEnd) == "number" then mixEnd else nil, hyped)
 	return plan, shown, true
 end
 
@@ -566,7 +567,7 @@ local function prepNext(gear: DjGearVenue.Gear, dj: Model, steps: { DjPlan.Step 
 		drops = drops,
 		bpm = if m ~= nil then m.bpm else nil,
 		now = now,
-		times = TIMES,
+		times = gear.times,
 		cfg = cfg,
 	})
 	if name ~= nil then

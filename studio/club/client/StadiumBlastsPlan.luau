@@ -6,14 +6,15 @@
 -- X = plan x, Y = Root.z + plan z, Z = -plan y).
 --   StadiumBlastsPlan.Names: the folder StadiumBlasts makes and the confetti's one emitter id
 --   StadiumBlastsPlan.jetIds(plan) -> { string }
---     every jet's id, a row's BindingKey: the 10 Reveal rows (the stage's rim) and the 8 Haze rows (the pylons' feet),
---     in Azimuth order round the bowl, so a left_right sequence sweeps round it and a mirrored one closes on the far side
+--     every jet's id, a row's BindingKey: the Reveal rows (one per DJ set, on the stage's rim) and the Haze rows (the
+--     pylons' feet), in Azimuth order round the bowl, so a left_right sequence sweeps round it and a mirrored one closes
+--     on the far side
 --   StadiumBlastsPlan.emitters(plan) -> RoomTypes.EventEmitters
 --     SeoulRoom's event rows: Jets the jetIds, Confetti the one id
---   StadiumBlastsPlan.jets(plan, blasts, lift) -> { Nozzle }
---     each jet's id and point in jetIds' order, lift studs over its base: a stage jet on the parapet (blasts.ParapetR
---     from the floor's Centre at its Reveal row's Azimuth, on blasts.ParapetTop), a pylon jet on its Haze row's Position
---     (the cabinet's top). Fog stands at the same points
+--   StadiumBlastsPlan.jets(plan, lift) -> { Nozzle }
+--     each jet's id and point in jetIds' order, lift studs over its base: a stage jet on the parapet (the plan's
+--     Production.Spots.Stage: ParapetR from the floor's Centre at its Reveal row's Azimuth, on ParapetTop), a pylon jet
+--     on its Haze row's Position (the cabinet's top). Fog stands at the same points
 --   StadiumBlastsPlan.rings(plan) -> { Ring }
 --     the Head rows of Names.Group.Ring by radius round the Centre, inside out: each ring's radius and the rows' height
 --   StadiumBlastsPlan.co2(config, blasts) -> ClubBlastsConfig.Co2
@@ -41,8 +42,6 @@ export type Vec3 = StadiumHazePlan.Vec3
 
 -- Kit.ShowVenues.hanmadang.Blasts
 export type Values = {
-	ParapetR: number,
-	ParapetTop: number,
 	Co2: { Speed: { number }, Size: { number }, Brightness: number, LightInfluence: number },
 	Confetti: {
 		BandWidth: number,
@@ -104,16 +103,16 @@ function StadiumBlastsPlan.emitters(plan: PlanInput): RoomTypes.EventEmitters
 	}
 end
 
-function StadiumBlastsPlan.jets(plan: PlanInput, blasts: Values, lift: number): { Nozzle }
+function StadiumBlastsPlan.jets(plan: PlanInput, lift: number): { Nozzle }
 	local P = plan.Production
-	local c = P.Spots.Floor.Centre
+	local c, stage = P.Spots.Floor.Centre, P.Spots.Stage
 	local out: { Nozzle } = {}
 	for _, row in jetRows(plan) do
 		local x, y, z = row.Position.x, row.Position.y, row.Position.z
 		if row.Family == P.Names.Family.Reveal then
 			local a = math.rad(row.Azimuth)
-			x, y = c.x + blasts.ParapetR * math.cos(a), c.y + blasts.ParapetR * math.sin(a)
-			z = blasts.ParapetTop
+			x, y = c.x + stage.ParapetR * math.cos(a), c.y + stage.ParapetR * math.sin(a)
+			z = stage.ParapetTop
 		end
 		table.insert(out, { id = row.BindingKey, at = { x = x, y = plan.Root.z + z + lift, z = -y } })
 	end

@@ -12,9 +12,10 @@
 --     and a few dancers a tick, each arrival spawns at its keyed entrance, each leaver walks to the exit nearest its
 --     spot and is retired there, and every dancer walks to a FloorSpots spot inside the ring and outside every
 --     compound box (grown by the inset);
---   - VenueDjs across the track changes: the headliner leaves its counter at each change for one no hype DJ holds
---     (DjRotation.at's for that track), walking the ring lane in steps no longer than Djs.Step, and the hype DJs
---     keep their counters and play the drop move once on each drop the follower fires, the headliner never;
+--   - VenueDjs across the track changes: the DJs on stage play at the set DjRotation.runAt gives each play, the one
+--     playing passing stand by stand; at a change of set all of them walk to the same stands at the other set round
+--     the lane in steps no longer than Djs.Step, and otherwise nobody walks; each DJ on its stand, not playing and not
+--     walking, plays the drop move once on each drop the follower fires;
 --   - an ECLIPSE-shaped second venue alongside (its own oval spots, lift-front entrance and exit, the handover kind,
 --     its own ClubBeat Source): it holds its own count through the stadium's changes, and the two share no spot
 --     claims, bodies or beat sources, and VenueDjs refuses its handover kind.
@@ -251,7 +252,17 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- a venue's fake DJs: bodies with their place, yaw, walks and moves; the track and drop signals
 ---------------------------------------------------------------------------------------------------------------------
-type DjBody = { look: string, at: Point, yaw: number, moves: number, paths: { { Point } }, removed: boolean }
+type DjBody = {
+	look: string,
+	at: Point,
+	yaw: number,
+	moves: number,
+	paths: { { Point } },
+	removed: boolean,
+	playing: boolean,
+	walking: boolean,
+	owed: number, -- the drops it should have danced: those fired while it stood, not playing
+}
 type FakeDjs = {
 	bodies: { DjBody },
 	trackListeners: { (track: VenueDjs.TrackId) -> () },
@@ -274,8 +285,18 @@ local function djAdapters(f: FakeDjs): VenueDjs.Adapters<string, DjBody>
 		enabled = function(): boolean
 			return true
 		end,
-		spawn = function(look: string, at: Point, yaw: number): DjBody
-			local body: DjBody = { look = look, at = at, yaw = yaw, moves = 0, paths = {}, removed = false }
+		spawn = function(look: string, at: Point, yaw: number, playing: boolean): DjBody
+			local body: DjBody = {
+				look = look,
+				at = at,
+				yaw = yaw,
+				moves = 0,
+				paths = {},
+				removed = false,
+				playing = playing,
+				walking = false,
+				owed = 0,
+			}
 			table.insert(f.bodies, body)
 			return body
 		end,
@@ -284,8 +305,10 @@ local function djAdapters(f: FakeDjs): VenueDjs.Adapters<string, DjBody>
 		end,
 		walkPath = function(body: DjBody, points: { Point }, done: () -> ())
 			table.insert(body.paths, points)
+			body.walking = true
 			table.insert(pendingDone, function()
 				body.at = points[#points]
+				body.walking = false
 				done()
 			end)
 		end,
@@ -298,6 +321,9 @@ local function djAdapters(f: FakeDjs): VenueDjs.Adapters<string, DjBody>
 		play = function(body: DjBody, move: string)
 			eq(move, DROP_MOVE, "the drop move")
 			body.moves += 1
+		end,
+		role = function(body: DjBody, playing: boolean)
+			body.playing = playing
 		end,
 		trackChanged = function(callback: (track: VenueDjs.TrackId) -> ()): () -> ()
 			return listen(f.trackListeners, callback)
@@ -315,12 +341,12 @@ local function djOpts(
 	f: FakeDjs,
 	id: string,
 	djs: VenueDjs.Djs<string>,
-	counters: { VenueDjs.Counter },
+	sets: { VenueDjs.DjSet },
 	centre: Point
 ): VenueDjs.Opts<string, DjBody>
 	return {
 		id = id,
-		counters = counters,
+		sets = sets,
 		centre = centre,
 		djs = djs,
 		lists = { Fixture.TRACKS },
@@ -392,17 +418,25 @@ local eclipseRunner = crowdRunner(
 
 local stadiumDjs: FakeDjs = { bodies = {}, trackListeners = {}, dropListeners = {}, warnings = {} }
 local eclipseDjs: FakeDjs = { bodies = {}, trackListeners = {}, dropListeners = {}, warnings = {} }
-local counters: { VenueDjs.Counter } = {}
-for _, c in PLAN.Counters do
-	table.insert(counters, { Station = c.Station, Stand = c.Stand, Facing = c.Facing })
-end
-local djRunner, djReason = VenueDjs.new(djOpts(stadiumDjs, VENUE.Id, VENUE.Djs, counters, PLAN.Floor.Centre))
-local eclipseBooth: { VenueDjs.Counter } = { { Station = "Booth", Stand = ECLIPSE_LIFT, Facing = 0 } }
+-- the stadium's Djs as VenueRun.djs gives them: WalkVia in radians
+local stadiumDjSet: VenueDjs.Djs<string> = {
+	Cast = VENUE.Djs.Cast,
+	OnStage = VENUE.Djs.OnStage,
+	Rotation = VENUE.Djs.Rotation,
+	Lane = VENUE.Djs.Lane,
+	Step = VENUE.Djs.Step,
+	Run = VENUE.Djs.Run,
+	WalkVia = math.rad(VENUE.Djs.WalkVia),
+}
+local djRunner, djReason = VenueDjs.new(djOpts(stadiumDjs, VENUE.Id, stadiumDjSet, PLAN.Sets, PLAN.Floor.Centre))
+local eclipseBooth: { VenueDjs.DjSet } = { { Id = "Booth", Set = 1, Facing = 0, Stands = { ECLIPSE_LIFT } } }
 local eclipseDjSet: VenueDjs.Djs<string> = {
 	Cast = { Headliner = "Hina", Hype = { "Yena", "Riku" } },
 	Rotation = { Kind = Fixture.ROTATION.Handover, Every = 2 },
 	Lane = VENUE.Djs.Lane,
 	Step = VENUE.Djs.Step,
+	Run = VENUE.Djs.Run,
+	WalkVia = 0,
 }
 local eclipseDjRunner, eclipseDjReason =
 	VenueDjs.new(djOpts(eclipseDjs, ECLIPSE_ID, eclipseDjSet, eclipseBooth, ECLIPSE_LIFT))
@@ -424,11 +458,9 @@ local SCHEDULE: { { at: number, crowd: FakeCrowd, level: string } } = {
 type Sample = { at: number, stadium: number, stadiumBodies: number, eclipse: number }
 type Change = {
 	track: number,
-	from: string,
-	to: string,
-	hypeBefore: { string },
-	hypeAfter: { string },
-	expected: DjRotation.Assignment?,
+	before: VenueDjs.State,
+	after: VenueDjs.State,
+	paths: { number }, -- each body's walks so far, after the change
 }
 
 local samples: { Sample } = {}
@@ -437,14 +469,6 @@ local changes: { Change } = {}
 local dropsFired, dropsExpected, eclipseDrops = 0, 0, 0
 local stadiumTracks: { Track } = {}
 local eclipseTracks: { Track } = {}
-
-local function hypeSeats(a: DjRotation.Assignment): { string }
-	local out = {}
-	for i = 2, a.castSize do
-		table.insert(out, a.seats[i])
-	end
-	return out
-end
 
 local function runSchedule()
 	for _, s in SCHEDULE do
@@ -462,6 +486,13 @@ local function fireDrops(events: { SemanticEvent }, listeners: { () -> () }): nu
 	for _, e in events do
 		if ClubBeat.isDrop(e) then
 			n += 1
+			if listeners == stadiumDjs.dropListeners then
+				for _, body in stadiumDjs.bodies do
+					if not body.playing and not body.walking then
+						body.owed += 1
+					end
+				end
+			end
 			for _, fn in listeners do
 				fn()
 			end
@@ -472,20 +503,18 @@ end
 
 local function changeTrack(play: number)
 	local runner = djRunner :: VenueDjs.Runner
-	local before = runner.assignment()
+	local before = runner.state()
 	for _, fn in stadiumDjs.trackListeners do
 		fn(play)
 	end
-	local after = runner.assignment()
-	local expected = DjRotation.at(before.stations, before.castSize, play, VENUE.Id, KEYED)
-	table.insert(changes, {
-		track = play,
-		from = before.seats[1],
-		to = after.seats[1],
-		hypeBefore = hypeSeats(before),
-		hypeAfter = hypeSeats(after),
-		expected = expected,
-	})
+	if play == 1 then
+		return -- the first signal names the track playing
+	end
+	local paths = {}
+	for i, body in stadiumDjs.bodies do
+		paths[i] = #body.paths
+	end
+	table.insert(changes, { track = play, before = before, after = runner.state(), paths = paths })
 end
 
 local function playTrack(play: number)
@@ -495,9 +524,7 @@ local function playTrack(play: number)
 	local track, eclipseTrack = trackOf(stadiumSource, k), trackOf(eclipseSource, other)
 	table.insert(stadiumTracks, track)
 	table.insert(eclipseTracks, eclipseTrack)
-	if play > 1 then
-		changeTrack(play)
-	end
+	changeTrack(play)
 	local start = now
 	local duration = TrackData[k].duration
 	local last = 0
@@ -626,54 +653,62 @@ test("every dancer stands on a ring spot outside every compound", function()
 	end
 end)
 
-test("the headliner takes a new counter each track, along the ring", function()
-	local byStation: { [string]: VenueDjs.Counter } = {}
-	for _, c in PLAN.Counters do
-		byStation[c.Station] = c
-	end
+test("the group plays at the run's set, the role passing, walking to the other set only at a change of set", function()
 	local centre = PLAN.Floor.Centre
-	local headliner = stadiumDjs.bodies[1]
-	eq(headliner.look, VENUE.Djs.Cast.Headliner, "the first body's look")
-	eq(#headliner.paths, #changes, "the headliner's walks")
-	for i, c in changes do
-		local expected = c.expected :: DjRotation.Assignment
-		check(c.to ~= c.from, "track " .. c.track .. ": the headliner stayed")
-		check(table.find(c.hypeAfter, c.to) == nil, "track " .. c.track .. ": onto a hype DJ's counter")
-		eq(c.to, expected.seats[1], "track " .. c.track .. ": not DjRotation.at's counter")
-		local path = headliner.paths[i]
-		check(dist2(path[1], byStation[c.from].Stand) < EPS, "track " .. c.track .. ": the walk starts off its Stand")
-		check(dist2(path[#path], byStation[c.to].Stand) < EPS, "track " .. c.track .. ": the walk ends off the Stand")
-		local lane = math.sqrt(dist2(byStation[c.from].Stand, centre)) + VENUE.Djs.Lane
-		for p = 2, #path - 1 do
-			check(math.abs(math.sqrt(dist2(path[p], centre)) - lane) < EPS, "track " .. c.track .. ": off the lane")
-			if p > 2 then
+	local onStage = VENUE.Djs.OnStage
+	eq(#stadiumDjs.bodies, onStage, "DJ bodies")
+	eq(stadiumDjs.bodies[1].look, VENUE.Djs.Cast.Headliner, "the first body's look")
+	local walked = 0
+	for c, change in changes do
+		local run = assert(DjRotation.runAt(change.track, #PLAN.Sets, VENUE.Id, KEYED, VENUE.Djs.Run))
+		eq(change.after.play, change.track, "play " .. change.track)
+		eq(change.after.set, run.set, "play " .. change.track .. ": the run's set")
+		eq(change.after.playing, DjRotation.playing(change.track, onStage), "play " .. change.track .. ": the stand")
+		local moved = change.after.set ~= change.before.set
+		for i, body in stadiumDjs.bodies do
+			local before = if c > 1 then changes[c - 1].paths[i] else 0
+			eq(change.paths[i] - before, if moved then 1 else 0, "play " .. change.track .. ": DJ " .. i .. "'s walks")
+			if moved then
+				local path = body.paths[change.paths[i]]
+				local from, to = PLAN.Sets[change.before.set], PLAN.Sets[change.after.set]
 				check(
-					math.sqrt(dist2(path[p], path[p - 1])) <= VENUE.Djs.Step + EPS,
-					"track " .. c.track .. ": a lane step past Step"
+					dist2(path[1], from.Stands[i]) < EPS,
+					"play " .. change.track .. ": the walk starts off its stand"
 				)
+				check(
+					dist2(path[#path], to.Stands[i]) < EPS,
+					"play " .. change.track .. ": the walk ends off its stand"
+				)
+				local lane = math.sqrt(dist2(from.Stands[i], centre)) + VENUE.Djs.Lane
+				for p = 2, #path - 1 do
+					check(math.abs(math.sqrt(dist2(path[p], centre)) - lane) < EPS, "off the lane")
+					if p > 2 then
+						check(math.sqrt(dist2(path[p], path[p - 1])) <= VENUE.Djs.Step + EPS, "a lane step past Step")
+					end
+				end
+				walked += 1
 			end
 		end
 	end
-	local last = byStation[changes[#changes].to]
-	check(dist2(headliner.at, last.Stand) < EPS and math.abs(headliner.yaw - last.Facing) < EPS, "the last walk's end")
+	check(walked > 0, "the night saw no change of set")
+	local last = PLAN.Sets[changes[#changes].after.set]
+	for i, body in stadiumDjs.bodies do
+		check(
+			dist2(body.at, last.Stands[i]) < EPS and math.abs(body.yaw - last.Facing) < EPS,
+			"DJ " .. i .. " at the end"
+		)
+	end
 end)
 
-test("the hype DJs keep their counters and play every drop", function()
-	eq(#stadiumDjs.bodies, VENUE.Djs.OnStage, "DJ bodies")
-	for _, c in changes do
-		for j, station in c.hypeBefore do
-			eq(c.hypeAfter[j], station, "track " .. c.track .. ": hype DJ " .. j .. " moved")
-		end
-	end
+test("each DJ plays every drop it stands for, not playing and not walking", function()
 	check(dropsFired > 0, "no drop fired")
 	eq(dropsFired, dropsExpected, "drops fired")
-	eq(stadiumDjs.bodies[1].moves, 0, "the headliner's drop moves")
-	for i = 2, #stadiumDjs.bodies do
-		local body = stadiumDjs.bodies[i]
-		eq(body.look, VENUE.Djs.Cast.Hype[i - 1], "hype DJ " .. (i - 1) .. "'s look")
-		eq(body.moves, dropsFired, "hype DJ " .. (i - 1) .. "'s drop moves")
-		check(#body.paths == 0, "hype DJ " .. (i - 1) .. " walked")
+	local danced = 0
+	for i, body in stadiumDjs.bodies do
+		eq(body.moves, body.owed, "DJ " .. i .. "'s drop moves")
+		danced += body.moves
 	end
+	check(danced > 0, "nobody danced")
 	eq(#stadiumDjs.warnings, 0, "the stadium DJs' warnings: " .. table.concat(stadiumDjs.warnings, "; "))
 end)
 
