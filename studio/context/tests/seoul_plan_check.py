@@ -2,9 +2,14 @@
 """The Seoul 2100 plan's suite (brief 42): seoul_plan.py's checks pass, and the committed generated modules are what
 it writes now. Run from the repo root:
     python3 studio/context/tests/seoul_plan_check.py
-It runs `seoul_plan.py --check` (every core and section check; a GATED line doesn't fail it), compares every committed
-module the generator writes (SeoulPlan.luau, each SeoulPlan<Section>.luau and its pages, any unused one, and
-SeoulShowPlan.luau) with its output (a stale or missing export is a FAIL: re-run seoul_plan.py), checks that every
+It loads seoul_plan.py and calls its generate() once, in this process, which is all `seoul_plan.py --check` does before
+it prints its summary (every core and section check; a GATED line doesn't fail it). What generate prints is held, as
+that command's caller would hold it: its FAIL lines are printed, then a PASS or FAIL line with the summary, and on a
+failure the tail of what went to stderr. A crash while loading or generating is a FAIL with its traceback's tail, and
+the checks that read the generated modules don't run (a NOTE line says so); the writer's check at the end needs none of
+them, so it still runs if the load succeeded. The suite is its own process, so the generation is a fresh one. It
+compares every committed module the generator writes (SeoulPlan.luau, each SeoulPlan<Section>.luau and its pages, any
+unused one, and SeoulShowPlan.luau) with its output (a stale or missing export is a FAIL: re-run seoul_plan.py), checks that every
 `require("./X")` in a generated module names a module the generator writes, beside it, checks that SeoulShowPlan's
 Root agrees with SeoulPlan's on every field it carries (version included), checks that SeoulShowPlan exports its
 type (`export type SeoulShowPlan = `) and returns the local typed with it, checks that each type a section module
@@ -14,11 +19,13 @@ every section's table empty, as an absent section script or a present one whose 
 SeoulPlan holds each section as {} and requires nothing, and no section module is written. Prints PASS or FAIL per
 check, then "ALL PASS" or the failure count; exits 1 on a failure.
 """
+import contextlib
+import io
 import re
 import runpy
-import subprocess
 import sys
 import tempfile
+import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -55,25 +62,31 @@ def check_empty_sections(plan, keys, check):
           f"with every section empty SeoulPlan requires nothing and only it and SeoulShowPlan are written: {written}")
 
 
-def main():
-    failures = []
-
-    def check(ok, what):
-        print(("PASS " if ok else "FAIL ") + what)
-        if not ok:
-            failures.append(what)
-
-    done = subprocess.run([sys.executable, str(GENERATOR), "--check"], capture_output=True, text=True, check=False)
-    lines = done.stdout.splitlines()
-    for line in lines:
+def run_generator(check):
+    """Loads seoul_plan.py and runs generate() with its output held, and reports both as `seoul_plan.py --check` would:
+    its FAIL lines, the PASS or FAIL line with its summary, and on a failure the tail of its stderr. Returns (the
+    plan's namespace, or None if it wouldn't load; the generated texts, or None if it crashed)."""
+    out, err = io.StringIO(), io.StringIO()
+    plan, ok, texts, crash = None, False, None, None
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            plan = runpy.run_path(str(GENERATOR), run_name="notmain")
+            ok, texts = plan["generate"]()
+        except (Exception, SystemExit) as e:    # a SystemExit too: the command would have ended there, with no summary
+            crash = f"{type(e).__name__}: {e}".splitlines()[0]
+            traceback.print_exc()
+    for line in out.getvalue().splitlines():
         if line.startswith("FAIL"):
             print(line)
-    check(done.returncode == 0, "seoul_plan.py --check: " + (lines[-1] if lines else done.stderr.strip()[-200:]))
-    if done.returncode != 0 and done.stderr:
-        print("\n".join(done.stderr.splitlines()[-TAIL:]))
+    summary = f"crashed: {crash}" if crash is not None else "ALL PASS" if ok else "FAILED"
+    check(ok, "seoul_plan.py --check: " + summary)
+    if not ok and err.getvalue():
+        print("\n".join(err.getvalue().splitlines()[-TAIL:]))
+    return plan, texts
 
-    plan = runpy.run_path(str(GENERATOR), run_name="notmain")
-    _, texts = plan["generate"](lambda *_: None)
+
+def check_generated(plan, texts, check):
+    """Every check that reads the generated modules: current against the committed files, and their shape."""
     for path, text in texts.items():
         name = path.relative_to(plan["REPO"])
         committed = path.read_text(encoding="utf-8") if path.exists() else None
@@ -113,7 +126,23 @@ def main():
     root_key = plan["LUAU"]["ROOT_KEY"]
     check(top == [root_key] + keys, f"SeoulPlan holds {root_key}, then the {len(keys)} sections in "
           f"order: {', '.join(top)}")
-    check_empty_sections(plan, keys, check)
+
+
+def main():
+    failures = []
+
+    def check(ok, what):
+        print(("PASS " if ok else "FAIL ") + what)
+        if not ok:
+            failures.append(what)
+
+    plan, texts = run_generator(check)
+    if texts is not None:
+        check_generated(plan, texts, check)
+    else:
+        print("NOTE generate() returned no modules: the checks that read them did not run")
+    if plan is not None:
+        check_empty_sections(plan, [k for k, _ in plan["SECTIONS"]], check)
 
     print("ALL PASS" if not failures else f"{len(failures)} FAILED")
     return 1 if failures else 0

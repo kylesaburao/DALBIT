@@ -1,5 +1,5 @@
 --!strict
--- sh studio/club/tests/show/eclipse_proofs.sh [ref]
+-- Run by: sh studio/club/tests/show/eclipse_proofs.sh [ref]
 -- Prints ECLIPSE's show core as one canonical text, so two trees can be compared byte for byte: same text, same values
 -- at compile level. eclipse_proofs.sh runs it on the working tree and on a ref and compares the two. The lines:
 --   KITSHOW, VENUESHOW: Kit.ClubLife.Show in full, and that the venue reads that same table;
