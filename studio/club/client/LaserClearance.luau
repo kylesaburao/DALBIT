@@ -10,7 +10,10 @@
 --     where each ellipse is a circle, a solid elliptic cylinder where the inner semi-axes are 0);
 --   - a box: an oriented box, its centre, three unit axes and the half extents along them;
 --   - a room: an axis-aligned box whose inside is clear, so a beam is stopped where it leaves it (walls, floor and
---     ceiling).
+--     ceiling);
+--   - a zone under a clearance (under, slabUnder): an axis-aligned box or a slab whose top face is open, so a point at
+--     exactly its top is outside it: a beam level at the top, or one only touching it, is clear, and one any amount
+--     below it is not. Every other face is closed, as in the other primitives.
 -- Frames: every point is in the venue's plan frame, studs, z up (RigTypes' frames).
 --
 -- API:
@@ -18,6 +21,8 @@
 --   LaserClearance.box(centre, u, v, w, half) -> Shape       -- u, v, w unit and square to each other; half a Point of
 --                                                            -- the half extents along u, v and w
 --   LaserClearance.aabb(lo, hi) -> Shape                     -- an axis-aligned box from its least to greatest corner
+--   LaserClearance.under(lo, hi) -> Shape                    -- aabb with its top face (z = hi.z) open
+--   LaserClearance.slabUnder(cx, cy, inX, inY, outX, outY, z0, z1) -> Shape -- slab with its top face (z = z1) open
 --   LaserClearance.member(a, b, width, height) -> Shape      -- a straight member from a to b, width across it level
 --                                                            -- and height across it upright (a vertical member's
 --                                                            -- width runs along x)
@@ -26,13 +31,15 @@
 --   LaserClearance.check(venue, segments) -> { Finding }     -- the one entry the engine's suite calls per track, with
 --                                                            -- every beam of every shape
 --   Shape.hit(a, b) -> number?                               -- the first t in 0..1 where a + t (b - a) is inside the
---                                                            -- shape (for a room: outside it); nil, never
+--                                                            -- shape (for a room: outside it; for an open top face,
+--                                                            -- where the beam crosses down through it); nil, never
 -- A Venue is { groups, crowd, band? }:
 --   groups    -- { Group }: each { bounds?, obstacles }, its obstacles skipped for a beam that misses bounds (a shape
 --             -- round all of them, their lowest included; nil: always checked). An Obstacle is id (its plan id), kind
 --             -- (a Kind), shape at its built place, and lowest (the space it sweeps through as it moves, the stadium
 --             -- ring rig over its ripple; nil for what stays still)
---   crowd     -- { Zone }: the volumes over the crowd's floor below the clearance (Rig.Clearance.OverFloor)
+--   crowd     -- { Zone }: the volumes over the crowd's floor below the clearance (Rig.Clearance.OverFloor), each
+--             -- built with under or slabUnder, so a beam at exactly the clearance is clear ("at or above" it)
 --   band      -- Zone?: the overhead rig's band, above Rig.Clearance.Under (ECLIPSE's; nil in the stadium)
 -- A Segment is { emitter (its Emitter id), from, to (its intended end), ends (an End) }.
 -- check reports, in the segments' order and along each beam from its emitter, one Finding per obstacle or zone met:
@@ -123,10 +130,19 @@ local function along(a: Point, d: Point, t: number): Point
 	return { x = a.x + d.x * t, y = a.y + d.y * t, z = a.z + d.z * t }
 end
 
--- the interval of t in lo..hi where p + t d lies in [s0, s1] (one axis's slab test); nil when empty
-local function slabInterval(p: number, d: number, s0: number, s1: number, lo: number, hi: number): (number?, number?)
+-- the interval of t in lo..hi where p + t d lies in [s0, s1] (one axis's slab test); nil when empty. With isOpenTop
+-- the face s1 is open: a level run at s1 is outside, and onlyTop rejects an interval that is the face's point alone
+local function slabInterval(
+	p: number,
+	d: number,
+	s0: number,
+	s1: number,
+	lo: number,
+	hi: number,
+	isOpenTop: boolean?
+): (number?, number?)
 	if math.abs(d) < FLAT then
-		if p < s0 or p > s1 then
+		if p < s0 or p > s1 or (isOpenTop == true and p == s1) then
 			return nil, nil
 		end
 		return lo, hi
@@ -140,6 +156,20 @@ local function slabInterval(p: number, d: number, s0: number, s1: number, lo: nu
 		return nil, nil
 	end
 	return a, b
+end
+
+-- the t where a beam meets an open top face s1 (the same expression slabInterval bounds it with, so the two compare
+-- exactly); nil when the face is closed or the run level (slabInterval holds that case)
+local function topFace(p: number, d: number, s1: number, isOpenTop: boolean): number?
+	if not isOpenTop or math.abs(d) < FLAT then
+		return nil
+	end
+	return (s1 - p) / d
+end
+
+-- whether t0..t1 is only the open top face's point, which is outside the shape
+local function onlyTop(t0: number, t1: number, top: number?): boolean
+	return top ~= nil and t0 == t1 and t0 == top
 end
 
 -- the closed interval of t where (x + t dx, y + t dy) lies inside the ellipse of semi-axes rx, ry about the origin;
@@ -161,7 +191,8 @@ local function ellipseInterval(x: number, y: number, dx: number, dy: number, rx:
 	return (-qb - root) / (2 * qa), (-qb + root) / (2 * qa)
 end
 
-function LaserClearance.slab(
+-- a slab, its top face open where isOpenTop
+local function makeSlab(
 	cx: number,
 	cy: number,
 	inX: number,
@@ -169,20 +200,23 @@ function LaserClearance.slab(
 	outX: number,
 	outY: number,
 	z0: number,
-	z1: number
+	z1: number,
+	isOpenTop: boolean
 ): Shape
 	local function hit(a: Point, b: Point): number?
-		local lo, hi = slabInterval(a.z, b.z - a.z, z0, z1, 0, 1)
+		local dz = b.z - a.z
+		local lo, hi = slabInterval(a.z, dz, z0, z1, 0, 1, isOpenTop)
 		if lo == nil or hi == nil then
 			return nil
 		end
+		local top = topFace(a.z, dz, z1, isOpenTop)
 		local x, y, dx, dy = a.x - cx, a.y - cy, b.x - a.x, b.y - a.y
 		local o0, o1 = ellipseInterval(x, y, dx, dy, outX, outY)
 		if o0 == nil or o1 == nil then
 			return nil
 		end
 		local p0, p1 = math.max(lo, o0), math.min(hi, o1)
-		if p0 > p1 then
+		if p0 > p1 or onlyTop(p0, p1, top) then
 			return nil
 		end
 		if inX <= 0 or inY <= 0 then
@@ -193,12 +227,38 @@ function LaserClearance.slab(
 		if i0 == nil or i1 == nil or p0 <= i0 or p0 >= i1 then
 			return p0
 		end
-		if i1 <= p1 then
+		if i1 <= p1 and not onlyTop(i1, p1, top) then
 			return i1
 		end
 		return nil
 	end
 	return { hit = hit }
+end
+
+function LaserClearance.slab(
+	cx: number,
+	cy: number,
+	inX: number,
+	inY: number,
+	outX: number,
+	outY: number,
+	z0: number,
+	z1: number
+): Shape
+	return makeSlab(cx, cy, inX, inY, outX, outY, z0, z1, false)
+end
+
+function LaserClearance.slabUnder(
+	cx: number,
+	cy: number,
+	inX: number,
+	inY: number,
+	outX: number,
+	outY: number,
+	z0: number,
+	z1: number
+): Shape
+	return makeSlab(cx, cy, inX, inY, outX, outY, z0, z1, true)
 end
 
 function LaserClearance.box(centre: Point, u: Point, v: Point, w: Point, half: Point): Shape
@@ -229,6 +289,24 @@ function LaserClearance.aabb(lo: Point, hi: Point): Shape
 	local centre = { x = (lo.x + hi.x) / 2, y = (lo.y + hi.y) / 2, z = (lo.z + hi.z) / 2 }
 	local half = { x = (hi.x - lo.x) / 2, y = (hi.y - lo.y) / 2, z = (hi.z - lo.z) / 2 }
 	return LaserClearance.box(centre, X_AXIS, Y_AXIS, Z_AXIS, half)
+end
+
+function LaserClearance.under(lo: Point, hi: Point): Shape
+	local function hit(a: Point, b: Point): number?
+		local dz = b.z - a.z
+		local t0, t1 = slabInterval(a.x, b.x - a.x, lo.x, hi.x, 0, 1)
+		if t0 ~= nil and t1 ~= nil then
+			t0, t1 = slabInterval(a.y, b.y - a.y, lo.y, hi.y, t0, t1)
+		end
+		if t0 ~= nil and t1 ~= nil then
+			t0, t1 = slabInterval(a.z, dz, lo.z, hi.z, t0, t1, true)
+		end
+		if t0 == nil or t1 == nil or onlyTop(t0, t1, topFace(a.z, dz, hi.z, true)) then
+			return nil
+		end
+		return t0
+	end
+	return { hit = hit }
 end
 
 function LaserClearance.member(a: Point, b: Point, width: number, height: number): Shape
