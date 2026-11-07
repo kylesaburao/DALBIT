@@ -11493,6 +11493,14 @@ Kit.CityScreen = {
 	Inset = 0.25,
 }
 
+-- SeoulBuild.swap's mover (brief 47). overCap is how far past SeoulPlan's Root.chunk one write, and one stretch between
+-- yields, may go: a container just over a chunk moves whole, because splitting it costs far more writes than the extra
+-- parts cost. Gust's RoofSeat, 80 parts over Root.chunk, is the case it fits, with 20 parts of room so a small edit to
+-- it doesn't split it again. Read only by the swap, never by a constructor.
+Kit.SeoulSwap = {
+	overCap = 100,
+}
+
 -- ======== brief 42: the Seoul 2100 towers (studio/context's Seoul constructors, Workspace.DalbitSeoul) ========
 -- The towers' own finishes, outside the frozen Kit.Palette. TowerWhite lights the towers' megaframe edges and the
 -- stadium rig's strips (its megacolumn corners and ring underside, s3's): a Neon cool white, brighter and bluer than

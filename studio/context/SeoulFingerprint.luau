@@ -25,7 +25,7 @@
 -- A node's hash: Snapshot.sum over its own line and its children's (name, hash) entries, sorted, so order never matters.
 -- A gap never passes as equal: a class FIELDS doesn't know, an unreadable property (GUARDED fields, read in pcall) or a
 -- value of a type ENCODE doesn't know makes its unit changed, even against itself, and names itself in unknownClasses.
--- Units are SeoulBuild.move's chunks, walked over both trees together, because a chunk can cross the cap between live and
+-- Units are this module's own chunks, walked over both trees together, because a chunk can cross the cap between live and
 -- kit: a pair of containers (Model or Folder) descends when either holds more than cap parts and both hold containers;
 -- anything else is one unit. Each child of a descended pair is matched by name; same-name siblings pair by sorted hash, so
 -- equal twins match first and only the rest are listed. A descended pair whose own lines differ is a changed unit itself,
