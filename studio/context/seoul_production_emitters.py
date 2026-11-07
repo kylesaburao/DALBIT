@@ -6,9 +6,9 @@ anchors).
 
 The rules
 - A set stands evenly round a ring about the floor's centre, numbered counter-clockwise from its first azimuth, so a
-  set's runs and half-turn partners follow its numbers. A lens faces OUTWARD (its yaw its azimuth) or INWARD.
-- A set's neighbour groups (Kit's Cluster rule Run): runs of ClusterSize neighbours in number order, keyed
-  RUN_KEY % (the set's name in lower case, the run's number from 1).
+  set's half-turn partners follow its numbers. A lens faces OUTWARD (its yaw its azimuth) or INWARD.
+- A set's neighbour group keys: GROUP_KEY % (the set's name in lower case, the group's number), the number its Cluster
+  rule gives (seoul_production_laserrows: 1 for a set on one mount, the ring sector for a side).
 - The ring rig's gaps: each radial band between two neighbouring ring bands, cut at every azimuth a cross member or a
   hanger stands over; what is left is the band's clear windows. A member's footprint is its plan rectangle (a level
   member A to B, W wide); a hanging member (A over B) is the square that holds its section turned any way (side the
@@ -27,13 +27,15 @@ API
     ring(centre, radius, z, first, count, facing, tilt) -> [emitter]   {Position (x, y, z), Azimuth, Yaw, Tilt}
     grid_phase(azimuths, count, tol) -> degrees in [0, step): the grid every azimuth stands on, within tol degrees
                                           (ValueError when one is off)
-    run_keys(name, count, size) -> [key]  each emitter's run key, in number order
+    group_key(name, number) -> key        a neighbour group's key
     unit_footprint(emitter, size) -> polygon   a unit's plan rectangle (size x along its yaw)
     member_footprint(member) -> polygon   a cross member's or hanger's plan footprint {A, B, W, H}
     angular_extent(poly, centre, r0, r1) -> (lo, hi) or None   the azimuths poly covers inside the band r0..r1
     free_windows(blocked) -> [(from, to)]   the azimuths of a turn left by blocked (lo, hi) intervals
     ring_gaps(rings, members, travel) -> [gap]   {InnerR, OuterR, From, To, Z {Built, Lowest}}: every clear window
-    sector(centre, r0, r1, a0, a1, step) -> polygon   an annular sector, its arcs sampled at least every step degrees
+    sector_overlaps(centre, r0, r1, a0, a1, poly) -> bool   whether a convex polygon overlaps the annular sector r0..r1,
+                                          a0..a1 (degrees counter-clockwise, a0 < a1 within a turn's span) with a
+                                          positive area: exact, up to the float epsilons of seoul_stadium_geom
     segment_gap(poly, a, b) -> studs      a convex polygon to a segment's distance, 0 when they meet
     stage_z(ceiling_z, rings, travel) -> z
     stands(wall_r, glazing_r, roof_z, drum_z) -> {InnerR, OuterR, ZMin, ZMax}   (ValueError when it inverts)
@@ -51,7 +53,7 @@ MODULE = "seoul_production_emitters"
 FULL_TURN = 360.0
 HALF_TURN = 180.0
 OUTWARD, INWARD = 0.0, HALF_TURN
-RUN_KEY = "%s.%d"
+GROUP_KEY = "%s.%d"
 HALF = 0.5         # the middle of an interval
 
 
@@ -90,11 +92,9 @@ def grid_phase(azimuths, count, tol):
     return phase
 
 
-def run_keys(name, count, size):
-    """The module docstring's run_keys."""
-    if count % size != 0:
-        raise ValueError("%s: %s's %d emitters don't fall into runs of %d" % (MODULE, name, count, size))
-    return [RUN_KEY % (name.lower(), k // size + 1) for k in range(count)]
+def group_key(name, number):
+    """The module docstring's group_key."""
+    return GROUP_KEY % (name.lower(), number)
 
 
 def unit_footprint(emitter, size):
@@ -178,13 +178,43 @@ def ring_gaps(rings, members, travel):
     return out
 
 
-def sector(centre, r0, r1, a0, a1, step):
-    """The module docstring's sector: the outer arc a0 to a1, then the inner arc back."""
-    n = max(1, math.ceil((a1 - a0) / step))
-    angles = [math.radians(a0 + (a1 - a0) * k / n) for k in range(n + 1)]
-    outer = [(centre[0] + r1 * math.cos(t), centre[1] + r1 * math.sin(t)) for t in angles]
-    inner = [(centre[0] + r0 * math.cos(t), centre[1] + r0 * math.sin(t)) for t in reversed(angles)]
-    return outer + inner
+def _polar(centre, r, deg):
+    return centre[0] + r * math.cos(math.radians(deg)), centre[1] + r * math.sin(math.radians(deg))
+
+
+def _point_segment(point, p, q):
+    """point's distance to the segment p..q."""
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    run = dx * dx + dy * dy
+    t = 0.0 if run <= 0 else min(1.0, max(0.0, ((point[0] - p[0]) * dx + (point[1] - p[1]) * dy) / run))
+    return math.hypot(p[0] + t * dx - point[0], p[1] + t * dy - point[1])
+
+
+def _wedge_overlaps(centre, r0, r1, b0, b1, poly):
+    """sector_overlaps on one piece b0..b1 of at most a quarter turn. The wedge out to r1 is the quadrilateral of the
+    centre, the arc's ends and the meeting of the arc's end tangents, so poly clipped to it is poly inside the wedge
+    (convex and counter-clockwise, as clip_convex gives it, its radii a closed interval); it meets the open band with an
+    area exactly when that interval does."""
+    half = (b1 - b0) / 2
+    tip = r1 / math.cos(math.radians(half))
+    wedge = [centre, _polar(centre, r1, b0), _polar(centre, tip, b0 + half), _polar(centre, r1, b1)]
+    piece = geom.clip_convex(poly, wedge)
+    if geom.polygon_area(piece) <= geom.AREA_EPS:
+        return False
+    most = max(math.hypot(p[0] - centre[0], p[1] - centre[1]) for p in piece)
+    edges = [(piece[i], piece[(i + 1) % len(piece)]) for i in range(len(piece))]
+    inside = all((q[0] - p[0]) * (centre[1] - p[1]) - (q[1] - p[1]) * (centre[0] - p[0]) >= 0 for p, q in edges)
+    least = 0.0 if inside else min(_point_segment(centre, p, q) for p, q in edges)
+    return least < r1 - geom.LENGTH_EPS and most > r0 + geom.LENGTH_EPS
+
+
+def sector_overlaps(centre, r0, r1, a0, a1, poly):
+    """The module docstring's sector_overlaps: the window cut into equal pieces of at most a quarter turn, each convex."""
+    if a1 <= a0:
+        return False
+    n = math.ceil((a1 - a0) / geom.QUARTER_TURN_DEG)
+    cuts = [a0 + (a1 - a0) * k / n for k in range(n + 1)]
+    return any(_wedge_overlaps(centre, r0, r1, cuts[k], cuts[k + 1], poly) for k in range(n))
 
 
 def _crosses(p, q, a, b):

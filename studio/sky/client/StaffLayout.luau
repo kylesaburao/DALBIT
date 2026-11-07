@@ -21,11 +21,18 @@
 --     (with its back chip) while open, each at most the screen's room beside the disc. The height is the content's:
 --     contentH (the tallest shown column's content, inside its ColumnPadding) and that padding, never past
 --     ScreenMargin from the screen's top or bottom; a taller column scrolls inside it.
---   StaffLayout.isPhone(viewport, s, values, railH) -> boolean
---     whether a viewport (px) at the HUD scale s shows one column at a time: in the GUI's units (viewport over s) it
---     can't hold the rail, the pane, the disc, the gap to it and ScreenMargin at both edges side by side, or it can't
---     hold the closed rail's whole content (railH, StaffLayout.rail's height) with its ColumnPadding and ScreenMargin
---     over and under it.
+--   StaffLayout.footprint(disc, values, ringWidth) -> number
+--     the width the panel takes open side by side, as frame lays it out: from the disc's screen edge its inset, the
+--     disc, ButtonGap, the rail, the pane, the panel's edge line beyond the far column (ringWidth, Kit.Display's RingWidth; HudText.plate's
+--     UIStroke draws outside the frame, and its near side lies inside ButtonGap) and ScreenMargin at the far edge. The
+--     divider between the columns stands inside the panel and adds nothing.
+--   StaffLayout.isPhone(viewport, disc, values, ringWidth) -> boolean
+--     whether a viewport shows one column at a time, by its width alone: its raw screen pixels (scale 1) are fewer than
+--     the footprint with `disc` the STAFF disc's slot. A short screen keeps both columns, and a column taller than the
+--     panel scrolls.
+--   StaffLayout.phone(touchFirst, viewport, disc, values, ringWidth) -> boolean
+--     phone mode: true on a touch-first device (touchFirst, the caller's reading of its input) or when isPhone says
+--     the footprint doesn't fit.
 --   StaffLayout.inset(rect, pad) -> Rect   rect less pad on every side (never below zero)
 -- Types: Rect, Chip, Flow, Band, RailGroup, RailGroupBands, RailBands, Screen, Disc, Values, Column, Frame.
 -- ModuleScript at ReplicatedStorage.DalbitSky.StaffLayout. Mirror of studio/sky/client/StaffLayout.luau in the project
@@ -113,11 +120,28 @@ function StaffLayout.inset(rect: Rect, pad: number): Rect
 	}
 end
 
-function StaffLayout.isPhone(viewport: Screen, s: number, values: Values, railH: number): boolean
+-- from the disc's screen edge to the panel's near edge
+local function nearEdge(disc: Disc, v: Values): number
+	return disc.inset + disc.size + v.ButtonGap
+end
+
+function StaffLayout.footprint(disc: Disc, values: Values, ringWidth: number): number
 	local v = values
-	local sideBySide = v.RailWidth + v.PaneWidth + v.ButtonSize + v.ButtonGap + 2 * v.ScreenMargin
-	local wholeRail = railH + 2 * v.ColumnPadding + 2 * v.ScreenMargin
-	return viewport.w / s < sideBySide or viewport.h / s < wholeRail
+	return nearEdge(disc, v) + v.RailWidth + v.PaneWidth + ringWidth + v.ScreenMargin
+end
+
+function StaffLayout.isPhone(viewport: Screen, disc: Disc, values: Values, ringWidth: number): boolean
+	return viewport.w < StaffLayout.footprint(disc, values, ringWidth)
+end
+
+function StaffLayout.phone(
+	touchFirst: boolean,
+	viewport: Screen,
+	disc: Disc,
+	values: Values,
+	ringWidth: number
+): boolean
+	return touchFirst or StaffLayout.isPhone(viewport, disc, values, ringWidth)
 end
 
 local function column(x: number, w: number, h: number, pad: number): Column
@@ -145,7 +169,7 @@ function StaffLayout.frame(
 ): Frame
 	local v = values
 	local h, top = vertical(screen, disc, v, contentH)
-	local near = disc.inset + disc.size + v.ButtonGap -- from the disc's screen edge to the panel's near edge
+	local near = nearEdge(disc, v)
 	local pad = v.ColumnPadding
 	local rail: Column?, pane: Column?
 	local w: number

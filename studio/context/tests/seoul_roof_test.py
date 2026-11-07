@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_roof.py (the stadium roof's facade) on the real archive through seoul_plan's
-ctx, with whatever towers the branch has (s4's, or the PROVISIONAL stand-ins): the published functions' shapes
+ctx, with s4's towers (seoul_towers_roof_seat.face_band): the published functions' shapes
 (roof_springs, roof_edge, roof_envelopes, spine_curves, dry_zone and client), the springs' stable order, the springs
 and spines read without s3's rig functions, the section's built tables (parts and their Lowest), and the roof's checks
 (seoul_roof_fit's and every module's) all passing on them with the Production section's tables.

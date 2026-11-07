@@ -414,10 +414,12 @@ def house_meta(o, role, placement):
     return o.w.meta(f"house.site.{role}.001", "site", role, placement)
 
 
-def path(o, name, a, b, width, cls, top=0.0, family="Paths"):
+def path(o, name, a, b, width, cls, top=0.0, family="Paths", bed_lip=None):
     """A paved path from a to b, `width` wide, its top at `top`: Stone tiles on the 8 grid (at most 8 across) with a
     Paving band at every second line, on a Concrete bed; each piece cut round o.blocks where it meets one, in pieces
-    whose cuts lie within the kerb round the block (D frame), which covers them (clip_fit). Returns its rect."""
+    whose cuts lie within the kerb round the block (D frame), which covers them (clip_fit). bed_lip, a direction (x, y),
+    widens the bed by one JOINT to the path's side that direction points to, so the bed runs under the joint there.
+    Returns its rect."""
     ln = math.hypot(b[0] - a[0], b[1] - a[1])
     if ln < D["min_piece"]:
         return None
@@ -431,7 +433,12 @@ def path(o, name, a, b, width, cls, top=0.0, family="Paths"):
         for q in clip_fit(r, o.blocks, 0.0, D["frame"]):
             o.box(q, z0, top if surface is not None else top - tt, finish, family, meta, surface=surface, base=base)
     rect = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ln / 2, width / 2, yaw)
-    lay(rect, ROAD_Z if top == 0 else -tt, F_BED, None, base=True)   # an overlay's bed stands on the paving
+    bed = rect
+    if bed_lip is not None:
+        side = 1 if bed_lip[0] * -uy + bed_lip[1] * ux > 0 else -1
+        shift = side * JOINT / 2
+        bed = (rect[0] - uy * shift, rect[1] + ux * shift, ln / 2, (width + JOINT) / 2, yaw)
+    lay(bed, ROAD_Z if top == 0 else -tt, F_BED, None, base=True)   # an overlay's bed stands on the paving
     n_across = math.ceil(width / GRID)
     tw = (width - (n_across - 1) * JOINT) / n_across
     k, s0 = 0, 0.0

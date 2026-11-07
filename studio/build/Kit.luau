@@ -1599,24 +1599,17 @@ Kit.Atmosphere.Staff = {
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look is the house UI
 -- kit's (Kit.Display) through the shared HUD components; its spacing is the dance HUD's (set from Kit.ClubLife.Client
--- below it); its tabs are the cues themselves, in these orders (each comma-joined). TIME's track holds the jumps then
--- the other sky cues (Cycle), KeyColumns to a row; the rain cues share one row. The teleports (Teleports and
--- TeleportLabels, set with Kit.Lifts below) stand two to a row. Every section scrolls in one list under the heading,
--- so the panel stands at most MaxHeight of the screen.
+-- below it); its chips are the cues themselves, in these orders (each comma-joined): TIME's the jumps then the other
+-- sky cues (Cycle), RAIN's the rain cues. The teleports (Teleports and TeleportLabels) are set with Kit.Lifts below. A
+-- rail of categories, and one detail pane beside it (brief 54).
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- TIME's tabs per row: the six jumps in two rows, Cycle on the third
-	Title = "Staff", -- the disc's hover label and the panel's first heading (alone on its row), in capitals
+	Title = "Staff", -- the disc's hover label and the rail's title, in capitals
 	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
-	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
-	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 	TeleportFadeColor = rgb(0, 0, 0), -- the full-screen sheet the teleport fades through: black
 	-- the longest a press's outline runs without an answer (PanelPending), then the panel shows the state in force
 	PendingSeconds = 5,
-	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
-	             -- PanelPadding each side and ScrollPadding round its content
-	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in
 	-- an automatic event night's lock (brief 18 item 15): while SkySync's LockAttribute is true the server refuses crowd
 	-- and event changes, and the CROWD row shows EVENT lit, the levels disabled, and LockReason under its heading.
 	-- LockAttribute and LockReason are Kit.Atmosphere.EventNights' own, set below it
@@ -1631,6 +1624,10 @@ Kit.Atmosphere.Panel = {
 	FadeHeight = 7 * Kit.Display.Unit, -- the bottom fade over a scrolling column: the cue that more lies below
 	-- px between the rail's rows, off the grid: a hairline of air, so a lit row's ring never meets the next
 	RailGap = 2,
+	-- the two titles' text sizes (px at ReferenceHeight; v5): the rail's STAFF a step past a chip's label
+	-- (Kit.Display.ChipTextSize), the pane's title a step past STAFF; every other text is at Kit.Display's sizes
+	RailTitleTextSize = 16,
+	PaneTitleTextSize = 18,
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
@@ -8357,9 +8354,11 @@ Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter
 --   Aim     -- the new sets' aim classes, each with its own window in its venue's Rig.Aims. Today's stadium classes are
 --           -- the plan's own (SeoulShowPlan's Production.Names.LaserAim: Out, Wall, Speaker, Down); Stack is ECLIPSE's
 --           -- stacks' scan. ECLIPSE's wall set aims as Sheet, since the stadium plan's Wall already names a tower class
---   Cluster -- how a set's emitters fall into neighbour groups (item 10): Zone, by the plan row's Zone (a tower, or a
---           -- ring sector); Run, runs of the set's ClusterSize neighbours round its ring, as the generator numbers them;
---           -- Set, the whole set; Wall, by the wall each is on (item 12)
+--   Cluster -- how a set's emitters fall into neighbour groups (items 10 and 89: the neighbouring lasers on one mount
+--           -- or one side): Zone, by the side of the bowl each stands on (today's rows by their plan Zone, a tower or a
+--           -- ring sector; a new set's by its ring sector, keyed within its set); Half, by the side of the DJ sets'
+--           -- axis each stands on (item 84's mirrored halves of the deck); Set, the whole set, on one mount; Wall, by
+--           -- the wall each is on (item 12)
 --   Mirror  -- a venue's mirror rule: Round, partners half a turn apart about the floor's centre, in the same set and
 --           -- class; Across, partners reflected across the line through the stage point and the floor's centre
 --   On      -- where a new set mounts: Deck (the DJ platform's top), Rim (posts at the floor's rim), Booth (behind the DJ
@@ -8388,7 +8387,7 @@ Kit.LaserRigNames = table.freeze({
 		Booth = "Booth",
 		Sheet = "Sheet",
 	}),
-	Cluster = table.freeze({ Zone = "Zone", Run = "Run", Set = "Set", Wall = "Wall" }),
+	Cluster = table.freeze({ Zone = "Zone", Half = "Half", Set = "Set", Wall = "Wall" }),
 	Mirror = table.freeze({ Round = "Round", Across = "Across" }),
 	On = table.freeze({ Deck = "Deck", Rim = "Rim", Booth = "Booth", Walls = "Walls" }),
 	Anchor = table.freeze({
@@ -8619,9 +8618,9 @@ do
 	-- are studio/club/client/RigTypes.luau's). Kit holds the names, counts, rules and windows; the plan generators emit
 	-- every position (the stadium's SeoulShowPlan rows and Anchors, ECLIPSE's Plan tuples). No live code reads Rig yet.
 	--   Sets      -- by Kit.LaserRigNames.Set: Count (nil for today's sets, whose plan rows are their count), Aim (the
-	--             -- set's aim class; nil where each row carries its own), Cluster (a LaserRigNames.Cluster rule) and
-	--             -- ClusterSize (Run's neighbours), Beams (rays in each fan), Live (the generator emits the set's rows
-	--             -- only while true: at the set's rebuild), Stage (a stage set: low on the deck and aiming only upward,
+	--             -- set's aim class; nil where each row carries its own), Cluster (a LaserRigNames.Cluster rule), Beams
+	--             -- (rays in each fan), Live (the generator emits the set's rows only while true: at the set's
+	--             -- rebuild), Stage (a stage set: low on the deck and aiming only upward,
 	--             -- the plan's laser lens-height rule's named exception; the clearance check still holds its beams over
 	--             -- the crowd at Clearance), On (where it mounts, LaserRigNames.On), LensMin (studs over the floor every
 	--             -- lens stands at or above; nil for a stage set), Lens (studs over the floor every lens stands at, for a
@@ -8656,28 +8655,27 @@ do
 				Live = true,
 				Stage = false,
 			}),
-			-- the DJ platform's ring: pairs of neighbours, four clusters, each facing a quarter of the bowl. RadiusShare:
+			-- the DJ platform's ring on the deck: a neighbour group per walk side, either side of the DJ sets'
+			-- axis. RadiusShare:
 			-- the ring's radius as a share of the way from the deck's opening (deckOpeningR) out to the DJs' stand
 			-- (djStandR), so the lenses stand clear of both
 			[RIG.Set.Centre] = table.freeze({
 				Count = STADIUM_CENTRE_COUNT,
 				Aim = RIG.Aim.Deck,
-				Cluster = RIG.Cluster.Run,
-				ClusterSize = 2,
+				Cluster = RIG.Cluster.Half,
 				Beams = FAN_BEAMS,
 				Live = false,
 				Stage = true,
 				On = RIG.On.Deck,
 				RadiusShare = 0.5,
 			}),
-			-- the floor rim's posts (item 49), evenly round, runs of three neighbours, four clusters, a quarter of the
-			-- rim each. MastShare: the posts' offset from the monitor masts' grid as a share of the masts' step (the
+			-- the floor rim's posts (item 49), evenly round, each on its own post: a neighbour group is the posts on
+			-- one side of the bowl (its ring sector, between the radial trusses). MastShare: the posts' offset from the monitor masts' grid as a share of the masts' step (the
 			-- plan's Monitors, a turn over their count), half a step so every post stands midway between two masts
 			[RIG.Set.Edge] = table.freeze({
 				Count = STADIUM_EDGE_COUNT,
 				Aim = RIG.Aim.Rim,
-				Cluster = RIG.Cluster.Run,
-				ClusterSize = 3,
+				Cluster = RIG.Cluster.Zone,
 				Beams = FAN_BEAMS,
 				Live = false,
 				Stage = false,
