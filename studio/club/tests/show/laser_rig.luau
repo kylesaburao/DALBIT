@@ -12,6 +12,8 @@
 local kitSrc, stubsSrc = ...
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
+local LaserScan = require("../../client/LaserScan")
+local VenueBeams = require("../../client/VenueBeams")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Fixture = require("./fixtures/laserrig")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
@@ -93,7 +95,7 @@ local function rigChecks(label: string, rig: KitRig)
 		end
 	end
 	for aim, w in rig.Aims do
-		windows = windows and AIMS[aim] == true and w.Pan > 0 and w.Low <= w.High
+		windows = windows and AIMS[aim] == true and w.Pan > 0 and (w.Low == nil or w.Low <= w.High)
 	end
 	local anchored = MIRRORS[rig.Mirror.Rule] == true
 	for _, a in rig.Anchors do
@@ -102,13 +104,34 @@ local function rigChecks(label: string, rig: KitRig)
 	check(named, label .. ": every set, cluster rule, aim and mount names a Kit.LaserRigNames entry")
 	check(live, label .. ": today's set is live and every new set is off until its rebuild")
 	check(sized, label .. ": every run's ClusterSize divides its set's Count")
-	check(windows, label .. ": every aim window names an aim class, with a pan and Low at or under High")
+	check(windows, label .. ": every aim window names an aim class, with a pan and any Low at or under High")
 	check(lenses, label .. ": every set's LensMin is at or over the venue's clearance")
 	check(stage, label .. ": a stage set aims only upward and has no lens floor")
 	check(anchored, label .. ": the mirror rule and every anchor name a Kit.LaserRigNames entry")
 end
 rigChecks("stadium", STADIUM)
 rigChecks("ECLIPSE", ECLIPSE)
+
+-- today's stadium classes: each Rig window is the scan LaserScan.window gives its plan Aim from the venue's Beams, with
+-- no Low (each lens's lowest is LaserScan.lowest's, from the plan at run time)
+do
+	local w, s = collect()
+	local classes = VenueBeams.laserScan(VenueBeams.of(Kit.ShowVenues.hanmadang, w))
+	local planAims = SeoulPlan.Production.Names.LaserAim
+	local ok = classes ~= nil and #s == 0
+	for _, aim in { planAims.Out, planAims.Down, planAims.Wall, planAims.Speaker } do
+		local mine = STADIUM.Aims[aim]
+		local scan = if classes ~= nil then LaserScan.window(classes, planAims, aim) else nil
+		ok = ok
+			and (NAMES.Aim :: { [string]: string })[aim] == aim
+			and mine ~= nil
+			and scan ~= nil
+			and mine.Low == nil
+			and math.abs(math.rad(mine.Pan) - scan.pan) < EPS
+			and math.abs(math.rad(mine.High) - scan.high) < EPS
+	end
+	check(ok, "stadium: the Out, Down, Wall and Speaker windows are LaserScan.window's for today's Beams, with no Low")
+end
 
 -- beams per fan: every new set's the stadium plan's (item 7), today's ECLIPSE stacks' their build's
 do
