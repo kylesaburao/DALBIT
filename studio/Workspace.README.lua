@@ -6422,9 +6422,10 @@ Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
 Flashing      FlashNotice (wired by MoonHud; rule in FlashNoticeRules, tests
 lights        studio/player/tests/flash_notice.luau) shows
 notice        Kit.Settings.FlashNotice.Words through the same pill and
-              queue on one row, no icon (ShortWords where Words' measured
+              queue on one row, no icon (TightWords where Words' measured
               pill exceeds the screen or the strip left of the open MOON
-              panel, TightWords where ShortWords' does too), for its own
+              panel, at Kit.Display's Label text size where only that
+              fits), for its own
               Seconds, on a player's first entry
               to each show venue (ECLIPSE, the stadium), read from the
               LocalPlayer's VenueHere attribute. Skipped and not marked while
@@ -6432,8 +6433,8 @@ notice        Kit.Settings.FlashNotice.Words through the same pill and
               it. While no form fits beside the open panel it holds,
               unmarked, until the panel closes; a panel opening over a shown
               notice swaps or hides it. No form fitting a screen with no
-              panel shows TightWords past the margins with a warning (a screen
-              narrower than a phone's, as a folding phone's cover). It waits for the player's settings
+              panel, even at the Label size, shows TightWords at the Chip size
+              past the margins with a warning. It waits for the player's settings
               to load. Once the pill has been in view for the toast's
               ToastSeconds in all, it marks the venue's hidden flag through
               SettingsChange (a flag's known name, only true; section 29's
@@ -7606,8 +7607,9 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                lasers clear the rings onto the roof's underside at the top of
                their tilt, the rest stop on the rings); VOID and NOCTURNE stay
                slow. High-energy phrases take a pattern in place of the scene's
-               look (Show/PatternPlan, per track): the phrases take turns between
-               rapid_fire and tower_shapes, a pattern changing only on a phrase.
+               look (Show/PatternPlan, per track): inside each pattern phrase,
+               4 bars of tower_shapes then 4 of rapid_fire, repeating, counted from
+               the phrase's start and clipped to its stretches.
                A hard track gives them about half its phrase time (hardShare),
                peak phrases first, then drop phrases, then the rest, each kind
                loudest first; any other track gives them a rapid row's phrases
@@ -7625,11 +7627,12 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                Wall or Speaker lasers on each of the 8 towers (TowerShapes.perTower,
                24 lasers) take turns firing 5 still beams, evenly spread over the
                top third of another tower's nearest column: an octagon, two
-               squares, a star and a cross in turn, changing every 4 bars. One
+               squares, a star and a cross in turn, a shape changing every 2 bars,
+               so each 4-bar spell shows two and the list runs on over the track. One
                laser per tower is lit, all 8 towers changing together on 8ths from
                the refire (each a FlashGuard onset; a refused one keeps the laser
                before it), so 8 lasers and 40 beams draw the shape. The beams cut
-               one beat before the bar and refire white on the downbeat; every
+               one beat before each change and refire white on its downbeat; every
                other laser is dark while heads, strips and other lights keep
                running. Reduce motion has no sequence, no cut and no white: the
                first laser of each tower stays lit, with a dim crossfade. Its beams are

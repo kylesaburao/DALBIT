@@ -8409,8 +8409,9 @@ do
 	-- levels stay ECLIPSE's. patterns: rapid firing and tower shapes (Show/RoomTypes.LaserPatternParams gives each field):
 	-- on a club track a phrase takes them at 0.8 of its track's top phrase energy, 16ths from 0.9, a stretch of at least 8
 	-- beats, which leaves a drop's 4-beat landing alone; a hard track gives them its peaks, its drops, then its other phrases, each
-	-- loudest first, up to hardShare of its phrase time (item 72, the user: "About half of a hard track"); each fire group holds 2 bars, each shape 4 (the user's answer), the shapes
-	-- in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross; one laser per tower takes each
+	-- loudest first, up to hardShare of its phrase time (item 72, the user: "About half of a hard track"); inside a phrase, 4 bars of shapes
+	-- then 4 of firing (spellBars, item 82: "Rapid firing"), repeating; each fire group holds 2 bars, each shape 2 ("Faster,
+	-- two shapes a spell"), the shapes in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross; one laser per tower takes each
 	-- sequenceStep (item 76: 8ths)
 	-- the beats of each laser group's turn, for the room's looks and for rapid_fire alike (item 71, LaserGroups)
 	local STADIUM_LASER_STEP_BEATS = 1
@@ -8433,7 +8434,8 @@ do
 		randomShare = 0.3,
 		turnBeats = STADIUM_LASER_STEP_BEATS,
 		shapeOffsets = table.freeze({ 1, 2, 3, 4 }),
-		shapeBars = 4,
+		shapeBars = 2,
+		spellBars = 4,
 		cutBeats = 1,
 		whiteBeats = 0.25,
 		sequenceStep = 0.5,
@@ -8653,8 +8655,8 @@ do
 				-- the glow's texture, stretched once along it, so its edges fade
 				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
-				-- strong since HeadLitShare keeps too many from firing at once (items 34 and 69)
-				PatchT = 0.35,
+				-- soft, so the floor still shows through, since HeadLitShare keeps too many from firing at once (items 34 and 69)
+				PatchT = 0.45,
 				-- the pool's Beam.Brightness, its own since the cone's beams run at ConeBrightness: PatchT and its image set
 				-- its look at this
 				PatchBrightness = 1,
@@ -10071,10 +10073,9 @@ Kit.Settings = {
 	-- the flashing-lights notice (brief 46 item 61; FlashNotice): shown on a player's first entry to each show venue,
 	-- its own hidden flag in this store for each venue (Client.Flags: stored and carried as a setting, no panel row)
 	FlashNotice = {
-		Words = "Flashing lights here. REDUCE MOTION in Settings calms them.", -- in its own case: the toast keeps it
-		ShortWords = "Flashing lights. REDUCE MOTION calms them.", -- where Words' pill exceeds its row (FlashNoticeRules.pick)
-		TightWords = "Flashing lights: REDUCE MOTION", -- where ShortWords' pill exceeds it too: a tall portrait phone's row
-		Seconds = 7, -- its time on screen: a sentence and a pointer to a setting, read once, longer than a points toast
+		Words = "Flashing lights: REDUCE MOTION in Settings", -- in its own case: the toast keeps it
+		TightWords = "Flashing lights: REDUCE MOTION", -- where Words' pill exceeds its row (FlashNoticeRules.pick)
+		Seconds = 7, -- its time on screen: a warning and a pointer to a setting, read once, longer than a points toast
 		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
 		Seen = {}, -- a venue's id -> its flag's name, filled below
 	},
