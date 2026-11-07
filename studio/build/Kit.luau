@@ -9109,9 +9109,6 @@ Kit.LaserEngine = table.freeze({
 		IntroLevel = 1 / 2, -- an intro's faint ceiling, a share of full level (item 57)
 		BetweenLevel = 1 / 2, -- the slow halo between tracks (item 56)
 		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
-		-- the offline checks (item 66): a beam is still while its direction stays within StillDegrees. They sample every
-		-- Score.ChaseStep.Fast bar (item 27's fastest step)
-		Check = table.freeze({ StillDegrees = 1 }),
 	}),
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are

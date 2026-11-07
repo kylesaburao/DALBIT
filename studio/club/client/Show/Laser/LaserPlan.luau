@@ -24,8 +24,8 @@
 --   - every layer blanks at the end of each hold (LaserFrame): holdBars the genre's (item 22), a techno track's longer
 --     hold only in a drop, while its accent layer moves;
 --   - each stretch's epochs (LaserDraw's contract): consecutive stretches keep one epoch while their hero and accent
---     shapes are the same, and take a new one where either changes; the burst's bar and a build's sweep bar take their
---     own. Between tracks, each REDUCE MOTION stretch and each forceable shape have epochs apart from the stretches'.
+--     shapes are the same, and take a new one where either changes; the burst's star beat, its sunburst and a build's
+--     sweep bar take their own. Between tracks, each REDUCE MOTION stretch and each forceable shape have epochs apart from the stretches'.
 -- REDUCE MOTION's stretches (item 52) take the score's reduced slots, a still ceiling. Between tracks: the score's
 -- Between look, faint (BetweenLevel; item 56). Every shape is forceable (ctx.force; items 39 and 53), thinned to the
 -- cap; a force naming no shape takes the stretch's own at its level, else its menu's first at that level.
@@ -447,7 +447,8 @@ local function stepOf(engine: Engine, score: LaserScore.Score, slot: Slot, input
 		dropStart = slot.phase == PHASE.Drop and bars[slot.startBar].dropStart,
 		whiteHits = slot.whiteHits,
 		epoch = 0,
-		burstEpoch = nil,
+		starEpoch = nil,
+		sunburstEpoch = nil,
 		sweepEpoch = nil,
 		atLevel = table.freeze(atLevel),
 	}
@@ -490,8 +491,8 @@ local function shapesKey(hero: Layer?, accent: Layer?): string
 	return string.format(EPOCH_KEY, h, a)
 end
 
--- every epoch of the engine (the header): between's first, then the stretches' in time order (the burst's bar, the
--- hero's, the sweep's bar), each new where its shapes differ from the part before; then each REDUCE MOTION stretch's
+-- every epoch of the engine (the header): between's first, then the stretches' in time order (the burst's star and
+-- its sunburst, the hero's, the sweep's bar), each new where its shapes differ from the part before; then each REDUCE MOTION stretch's
 -- and each forceable shape's, apart. Steps and reduced stretches are frozen here
 local function epochsOf(engine: Engine)
 	engine.betweenEpoch = BETWEEN_EPOCH
@@ -507,7 +508,8 @@ local function epochsOf(engine: Engine)
 			step.epoch, last = engine.betweenEpoch, shapesKey(engine.between, nil)
 		else
 			if step.star ~= nil and step.sunburst ~= nil then
-				step.burstEpoch = advance(shapesKey(step.star, step.sunburst))
+				step.starEpoch = advance(shapesKey(step.star, nil))
+				step.sunburstEpoch = advance(shapesKey(step.sunburst, nil))
 			end
 			step.epoch = advance(shapesKey(step.hero, step.accent))
 			if step.sweep ~= nil then

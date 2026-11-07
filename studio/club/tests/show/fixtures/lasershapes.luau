@@ -47,6 +47,8 @@ export type Stats = {
 	classes: { [string]: { lit: number, clamps: number, open: number } },
 	overFan: number,
 	unthreaded: number,
+	-- lit beams whose target is behind their laser (item 93: each laser draws the part of a shape it faces)
+	behind: number,
 }
 export type Evaluate = (shape: string, layout: Layout, frame: Frame, members: { number }?) -> boolean
 
@@ -340,6 +342,9 @@ local function measure(stats: Stats, layout: Layout, case: Case, fanBeams: numbe
 				if roof and not isRoof then
 					stats.unthreaded += 1
 				end
+				if not LaserField.ahead(layout, i, b.x, b.y) then
+					stats.behind += 1
+				end
 				local clamped = clampedBy(case.spans[i], p, b)
 				if clamped then
 					stats.clamps += 1
@@ -369,6 +374,7 @@ function Shapes.run(Kit: any, evaluate: Evaluate, shape: string, case: Case, roo
 		classes = {},
 		overFan = 0,
 		unthreaded = 0,
+		behind = 0,
 	}
 	for _, frame in Shapes.frames(Kit, layout) do
 		LaserField.clear(layout)
@@ -471,12 +477,19 @@ end
 local function safety(Kit: any, level: Level, cases: { Case }, check: Check): { [string]: { [string]: Stats } }
 	local all: { [string]: { [string]: Stats } } = {}
 	for _, case in cases do
-		local bad: { [string]: { string } } = { finite = {}, closed = {}, sampled = {}, fan = {} }
+		local bad: { [string]: { string } } = { finite = {}, closed = {}, sampled = {}, fan = {}, behind = {} }
 		all[case.name] = {}
 		for _, shape in level.shapes do
 			local s = Shapes.run(Kit, level.evaluate, shape, case, level.roof[shape] == true)
 			all[case.name][shape] = s
-			for key, n in { finite = s.nonFinite, closed = s.breaks, sampled = s.sampledBreaks, fan = s.overFan } do
+			local counts = {
+				finite = s.nonFinite,
+				closed = s.breaks,
+				sampled = s.sampledBreaks,
+				fan = s.overFan,
+				behind = s.behind,
+			}
+			for key, n in counts do
 				if n > 0 then
 					table.insert(bad[key], shape)
 				end
@@ -499,6 +512,10 @@ local function safety(Kit: any, level: Level, cases: { Case }, check: Check): { 
 			`{level.label}, {case.name}: sampled along its length, every lit beam keeps the clearance{named(bad.sampled)}`
 		)
 		check(#bad.fan == 0, `{level.label}, {case.name}: no emitter lights more than a fan's beams{named(bad.fan)}`)
+		check(
+			#bad.behind == 0,
+			`{level.label}, {case.name}: no lit beam's target is behind its laser (item 93){named(bad.behind)}`
+		)
 	end
 	return all
 end
