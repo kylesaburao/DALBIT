@@ -64,9 +64,13 @@ local SHARE_MAX = 1
 -- a keyed unit value below this turns the orbit one way, at or above it the other
 local DIRECTION_SPLIT = 0.5
 
+-- the rate check's per-sample route, read once here instead of through PathRate's table on each sample
+local worstShare = PathRate.worstShare
+
 local Orbit = {}
 
-Orbit.SAMPLES = 192
+local SAMPLES = 192
+Orbit.SAMPLES = SAMPLES
 Orbit.LEVELS = 64
 
 local function positive(x: number): boolean
@@ -94,14 +98,15 @@ local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number,
 	local w = TAU / periodSeconds
 	local rx, rz = prepared.radiusX * f, prepared.radiusZ * f
 	local center = prepared.center
-	for i = 0, Orbit.SAMPLES - 1 do
-		local a = TAU * i / Orbit.SAMPLES
+	local fixture = prepared.fixture
+	for i = 0, SAMPLES - 1 do
+		local a = TAU * i / SAMPLES
 		-- Patterns.orbit's point at phase i / SAMPLES and height 0, with its operand order: this angle divides first, so
 		-- it can round differently from a
-		local phaseAngle = TAU * (i / Orbit.SAMPLES)
+		local phaseAngle = TAU * (i / SAMPLES)
 		local px, py, pz = center.x + rx * math.cos(phaseAngle), center.y + 0, center.z + rz * math.sin(phaseAngle)
 		local vx, vz = -rx * w * math.sin(a), rz * w * math.cos(a)
-		worst = PathRate.worstShare(prepared.fixture, limits, worst, px, py, pz, vx, 0, vz)
+		worst = worstShare(fixture, limits, worst, px, py, pz, vx, 0, vz)
 	end
 	return worst
 end
