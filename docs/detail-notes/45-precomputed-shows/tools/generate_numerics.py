@@ -3,7 +3,9 @@
 
 Production: python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py
 Required validation: add --check; --first is a staging scope, never publish acceptance.
-A delivery's final generation and validation add --plain: Luau's plain interpreter instead of native code.
+A delivery's final generation and validation add --plain: Luau's plain interpreter instead of native code, recorded in
+the manifest, and --check --plain fails on a manifest generated on native. Everyday --check passes on either and prints a
+NOTE on native.
 Once, when the fingerprint's mechanism changes: add --verify-reads, which writes nothing.
 """
 import argparse
@@ -25,6 +27,7 @@ KIT_READS_TRACER = REPO / "studio/club/tests/KitReads.luau"
 KIT_FILE = export.kit_source.KIT_MODULES[0]
 KIT_READS_KEY = KIT_FILE + "#reads"
 FORMAT_VERSION = 1
+LUAU_MODE_KEY = 'luauMode'  # the manifest's record of the mode, outside every digest: modes differ only in this field
 
 
 def dependency_state(kit_reads_digest):
@@ -70,6 +73,21 @@ def validate(coverage, tracks, first):
         for field in ('kind', 'schemaVersion', 'inputVersion'):
             if track[field] != venue[field]:
                 raise ValueError('incompatible numerical data version: ' + field)
+
+
+def manifest_mode(metadata):
+    """The Luau mode a manifest records; one that records none counts as native, so --check --plain refuses it."""
+    return metadata.get(LUAU_MODE_KEY, export.luau_bundle.MODE_NATIVE)
+
+
+def check_mode(metadata, plain):
+    """Fails a delivery's check (plain) on a manifest not generated plain; an everyday check prints a NOTE instead."""
+    mode = manifest_mode(metadata)
+    if mode == export.luau_bundle.MODE_PLAIN:
+        return
+    if plain:
+        raise ValueError('numerics generated on %s Luau; a delivery generates them with --plain' % mode)
+    print('NOTE scene numerical package: generated on %s Luau; a delivery regenerates it with --plain' % mode, flush=True)
 
 
 def directory_inventory(expected, allow_missing=False):
@@ -127,11 +145,13 @@ def reflow_saved():
         path.write_text(driver)
         _,prepared=export.run_compiler('saved',runner=path)
     print('PHASE reflow saved scene numerics; expensive preparation calls=0; changed emitters='+str(sorted(changed)),flush=True)
-    write_package(coverage,prepared,first,saved_reads)
+    write_package(coverage,prepared,first,saved_reads,manifest_mode(metadata))
 
 
-def write_package(coverage, prepared, first, kit_read_digests=None):
+def write_package(coverage, prepared, first, kit_read_digests=None, luau_mode=None):
+    """Writes the modules and manifest. luau_mode is the mode that computed the numbers, by default this run's."""
     kit_read_digests = kit_read_digests if kit_read_digests is not None else {}
+    luau_mode = luau_mode if luau_mode is not None else export.luau_bundle.luau_mode()
     tracks = [{**{key: record['data'][key] for key in ('kind','venueId','trackKey','duration','analysisRevision','schemaVersion','inputVersion')},
                'scenes': sorted(record['data']['scenes'])} for record in prepared]
     validate(coverage, tracks, first)
@@ -143,7 +163,7 @@ def write_package(coverage, prepared, first, kit_read_digests=None):
         (OUTPUT/name).write_bytes(content)
     actual_bytes = sum(directory_inventory(modules).values())
     metadata = {'moduleBytes':actual_bytes,'formatVersion':FORMAT_VERSION,'scope':'first' if first else 'all','sourceDigest':source_digest,
-                'dependencies':dependencies,'kitReads':kit_read_digests,'coverage':coverage,'tracks':tracks,
+                'dependencies':dependencies,'kitReads':kit_read_digests,'coverage':coverage,'tracks':tracks,LUAU_MODE_KEY:luau_mode,
                 'transportBytes':sum(record.get('transportBytes',0) for record in prepared),
                 'sharedModuleCount':sum(name.startswith('Shared') for name in modules),
                 'sharedBytes':sum(len(content) for name,content in modules.items() if name.startswith('Shared')),
@@ -189,8 +209,9 @@ def build_modules(prepared, source_digest):
     return export.format_luau_batch(sources)
 
 
-def check_package(first=False):
+def check_package(first=False, plain=False):
     metadata = json.loads(MANIFEST.read_text())
+    check_mode(metadata, plain)
     saved_reads = metadata.get('kitReads',{})
     dependencies,digest = dependency_state(kit_reads.overall_digest(saved_reads))
     if metadata['formatVersion'] != FORMAT_VERSION or metadata['sourceDigest'] != digest or metadata['dependencies'] != dependencies:
@@ -234,13 +255,13 @@ def main(argv=None):
     parser.add_argument('--check',action='store_true')
     parser.add_argument('--from-saved',action='store_true',help='re-emit verified saved numerics only when canonical preparation inputs are unchanged')
     parser.add_argument('--verify-reads',action='store_true',help='compile on a Kit pruned to the saved read paths and compare every module; writes nothing')
-    parser.add_argument('--plain',action='store_true',help="run on Luau's plain interpreter (a delivery's form)")
+    parser.add_argument('--plain',action='store_true',help="run on Luau's plain interpreter (a delivery's form); with --check, also fail on a manifest generated on native")
     args=parser.parse_args(argv)
     if args.plain:
         export.luau_bundle.use_plain()
     try:
         if args.check:
-            check_package(args.first)
+            check_package(args.first,args.plain)
         elif args.verify_reads:
             verify_reads()
         elif args.from_saved:
