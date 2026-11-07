@@ -6,12 +6,15 @@
 -- DescendantAdded watch and StadiumHeads' lens beams never see it), anchored, with no collision, query, touch or shadow
 -- and fully transparent, carried at the lens by StadiumHeads.carry (moved with the Tilt in the frame's one BulkMoveTo).
 -- It holds two Attachments, at the axis's start and at the cone's length along it, and two Beams between them, ECLIPSE's
--- way of drawing a head (ClubRigHeads, Build/Club's headBeams): a core and a wider glow, FaceCamera on, one segment, no
--- curve, Brightness the venue's coneBrightness, LightEmission, LightInfluence, ZOffset and texture the built core beam's,
--- the glow instead showing the venue's glowTexture once over its length. The core's Width0 is the lens's diameter (the
--- built core's Width0) and its Width1 the cone's diameter at its length, opening at the venue's head angle; the glow's are
--- those times glowWidth. Each fades from ConeShape.shaftTransparency at the lens to ConeShape.SHAFT_END_T at the far end,
--- so no far edge shows. The cone's axis is the built core beam's Attachment0 to Attachment1, in the lens's own space. It
+-- way of drawing a head (ClubRigHeads, Build/Club's headBeams): a core and a wider glow, FaceCamera on, look.segments
+-- segments, no curve, Brightness the venue's coneBrightness, LightEmission, LightInfluence, ZOffset and texture the built
+-- core beam's, the glow instead showing the venue's glowTexture once over its length. The core's Width0 is the lens's
+-- diameter (the built core's Width0) and its Width1 ConeShape.farWidth at its length, opening at the venue's head angle up
+-- to look.widthCap studs; the glow's are those times glowWidth. The core's opacity at the lens is ConeShape.coreOpacity at
+-- the head's level, the glow's ConeShape.glowOpacity of that, both times the share left near the viewer
+-- (ConeShape.closeShare, in look.closeSteps steps). Each fades by ConeShape.fadeTransparency over ConeShape.FADE_POINTS to
+-- ConeShape.SHAFT_END_T at the far end, so no far edge shows. The cone's axis is the built core beam's Attachment0 to
+-- Attachment1, in the lens's own space. It
 -- also holds the pool, one soft gradient where the axis lands on an upward face: a see-through part (StadiumRigNames.Pool,
 -- patchThick across) lying on the surface hit, lifted patchLift, its X along the beam's lean and its Y the surface's
 -- normal, holding two Attachments on its X and one Beam between them, a flat quad over the pool's whole ellipse. The quad
@@ -37,14 +40,17 @@
 --     that head's cone destroyed, its beams and pool with its carrier (it left the rig)
 --   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq)
 --     after StadiumHeads.step and light: the cone's light from h.lit (both beams on while lit, their Color the head's
---     colour, their Transparency each its own fade at the level and their Brightness coneBrightness times the level when
---     a boost lifts it over 1; the pool's quad's Color the head's colour and its Transparency seq(patchT, level)), each
---     written only when the level step or colour changes. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
+--     colour, their Brightness coneBrightness at any level; the pool's quad's Color the
+--     head's colour and its Transparency seq(patchT, level), which the viewer's distance never touches), each written only
+--     when the level step or colour changes, and both beams' Transparency written only when the level step or the
+--     viewer's close step changes. The viewer is workspace.CurrentCamera, read once per sweep of the cones; with no camera
+--     a beam doesn't dim, warned once. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
 --     this frame (moved: StadiumHeads.step's answer) or coneRefresh seconds after its last cast or on its first lit
 --     frame. The cone has one length, the smallest over its count corners round the far ring (ConeShape.ribbons,
 --     ConeShape.coneLength) of coneReach, the corner's stop on the plan's floor plane (world Y floorY plus lift, normal up,
 --     always, so no corner reaches the floor's surface) and its stop on the axis hit's plane (when there is a hit), by
---     ConeShape.planeLength, so a leaning cone stops short of its axis's hit and fades out above the floor. The far
+--     ConeShape.planeLength with the cone's true radius, which is never under the drawn width's, so a leaning cone stops
+--     short of its axis's hit and fades out above the floor. The far
 --     attachment and both Width1s are written at once when the length is shorter than the one written, so no corner is
 --     ever under a plane, and when longer only once it grew by coneStep or more. With
 --     a hit on an upward face (ConeShape.landsOn at ConeShape.LAND_MIN_NY) the pool's frame goes into parts and frames and
@@ -54,10 +60,11 @@
 --     both beams and the pool's quad off (the head is dark)
 --   StadiumCones.close(cones, heads)
 --     every cone destroyed, each carrier first taken off its head (heads: StadiumRig's by index), and the folder
--- Allocation per frame: none but the pools' and moved heads' frames and a quad's two positions when its size moved a step;
--- the colour sequence once per colour change; a beam's fade once per transparency and level step in a Cones record's cache.
+-- Allocation per frame: none but the camera's one frame, the pools' and moved heads' frames and a quad's two positions when
+-- its size moved a step; the colour sequence once per colour change; the beams' fades once per level and close step in a
+-- Cones record's cache.
 -- State: each Cones record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumCones.
--- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render.luau.
+-- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render_heads.luau.
 local BeamCast = require("./BeamCast")
 local ConeShape = require("./ConeShape")
 local FixturePose = require("./FixturePose")
@@ -74,6 +81,7 @@ local HIDDEN = 1 -- a part's Transparency when fully see-through (Roblox's top)
 local NEVER = -1 -- a written level, channel or size no cone ever has, so the first write always lands
 local UP = Vector3.new(0, 1, 0) -- the plan floor's normal
 local POOL_IMAGE_WARNING = "pool:image" -- the once-only key of the warning that the venue has no pool image
+local CAMERA_WARNING = "cones:camera" -- the once-only key of the warning that there is no camera to dim the beams for
 -- a pool's normal and its X in its own part's space: the part's Y is the surface's normal, its X the beam's lean
 local POOL_NORMAL: ConeShape.Vec = table.freeze({ x = 0, y = 1, z = 0 })
 local POOL_LEAN: ConeShape.Vec = table.freeze({ x = 1, y = 0, z = 0 })
@@ -85,11 +93,27 @@ local POOL_INFLUENCE = 0 -- LightInfluence's bottom: the scene's light doesn't s
 local POOL_SEGMENTS = 1 -- one straight quad
 local POOL_SCROLL = 0 -- TextureSpeed: the image stays still
 
+-- the beams' look: restT and peakT the core's transparency at the lens at restLevel and at a full level, fadePower the
+-- power its opacity falls by along the length, segments each beam's Beam.Segments, widthCap (studs) the length past which
+-- the width stops growing, closeNear and closeFar (studs) a viewer's distance at which a beam dims to closeMin and at which
+-- it doesn't dim, in closeSteps steps
+export type Look = {
+	restT: number,
+	peakT: number,
+	restLevel: number,
+	fadePower: number,
+	segments: number,
+	widthCap: number,
+	closeNear: number,
+	closeFar: number,
+	closeMin: number,
+	closeSteps: number,
+}
 -- the venue's cone values (StadiumRig's deps.cones; RigStadium reads them from VenueBeams): angle the full opening
 -- (degrees), count the corners sampled round the far ring, reach (studs) the length with no hit, refresh (seconds) a
 -- still head's casts, step (studs) the least growth in a length, or change in a size, written, brightness the two beams'
--- Beam.Brightness, coreT and glowT their transparency at the lens before shaft, glowWidth the glow's widths over the
--- core's, shaft the level's multiple at the lens, glowTexture the glow's texture, patchT the pool's transparency,
+-- Beam.Brightness, coreT and glowT the transparencies whose opacities' ratio sets the glow against the core, glowWidth the
+-- glow's widths over the core's, look the beams' look, glowTexture the glow's texture, patchT the pool's transparency,
 -- patchBrightness its Beam.Brightness, image its Beam.Texture (nil: no pools), haloScale its rim radius over the cone's
 -- own, lift and thick (studs) its lift off the surface (and the corners' off the plan floor) and its part's size,
 -- stretchMax the ellipse's stretch at most, floorY the world height of the venue's plan floor
@@ -103,7 +127,7 @@ export type Values = {
 	coreT: number,
 	glowT: number,
 	glowWidth: number,
-	shaft: number,
+	look: Look,
 	glowTexture: string,
 	patchT: number,
 	patchBrightness: number,
@@ -138,12 +162,17 @@ export type Cone = {
 	tanHalf: number,
 	-- nil when the venue has no image
 	pool: Pool?,
-	-- what was last written: the cone's length, the pool's cone-radius diameters, the level, the colour and whether
-	-- the pool's quad is on
+	-- the axis in the world at the last cast, which a moving head makes every frame and a lit one before its first fade
+	from: Vector3,
+	along: Vector3,
+	-- what was last written: the cone's length, the pool's cone-radius diameters, the level, the fades' level and close
+	-- step, the colour and whether the pool's quad is on
 	length: number,
 	major: number,
 	minor: number,
 	level: number,
+	fadeLevel: number,
+	closeStep: number,
 	r: number,
 	g: number,
 	b: number,
@@ -151,7 +180,11 @@ export type Cone = {
 	hit: boolean,
 	since: number,
 	due: boolean,
+	-- the sweep this cone last asked for the viewer in
+	sweep: number,
 }
+-- a level and close step's two fades
+type Fade = { core: NumberSequence, glow: NumberSequence }
 export type Cones = {
 	root: Instance,
 	bodies: { string },
@@ -160,8 +193,11 @@ export type Cones = {
 	values: Values,
 	byIndex: { [number]: Cone },
 	warn: StadiumHeads.Warn,
-	-- each beam's fade by its transparency and level step, made once
-	fades: { [number]: { [number]: NumberSequence } },
+	-- the beams' fades by level (a boost's held at a full one) and close step, made once
+	fades: { [number]: { [number]: Fade } },
+	-- the sweep's count, moved on by the first cone to ask a second time, and the viewer's place read for it
+	sweep: number,
+	viewer: Vector3?,
 }
 
 local StadiumCones = {}
@@ -187,6 +223,8 @@ function StadiumCones.new(root: Instance, values: Values, warn: StadiumHeads.War
 		byIndex = {},
 		warn = warn,
 		fades = {},
+		sweep = 0,
+		viewer = nil,
 	}
 	StadiumCones.relist(cones)
 	if values.image == nil then
@@ -260,7 +298,7 @@ end
 local function shaftBeam(core: Beam, values: Values, near: Attachment, far: Attachment, width0: number): Beam
 	local b = dressed(core, values.brightness)
 	b.FaceCamera = true
-	b.Segments = 1
+	b.Segments = values.look.segments
 	b.Width0 = width0
 	b.Attachment0, b.Attachment1 = near, far
 	return b
@@ -269,7 +307,7 @@ end
 -- the cone's far end at length: its far attachment on the axis and both beams' far widths
 local function lengthen(c: Cone, length: number, values: Values)
 	c.length = length
-	local width = 2 * ConeShape.farRadius(c.r0, values.angle, length)
+	local width = ConeShape.farWidth(c.r0, values.angle, length, values.look.widthCap)
 	c.far.Position = c.origin + c.dir * length
 	c.core.Width1, c.glow.Width1 = width, width * values.glowWidth
 end
@@ -333,10 +371,14 @@ local function make(cones: Cones, h: Head): Cone?
 		r0 = core.Width0 / 2,
 		tanHalf = ConeShape.tanHalf(values.angle),
 		pool = pool,
+		from = frame.Position,
+		along = dir,
 		length = values.reach,
 		major = NEVER,
 		minor = NEVER,
 		level = NEVER,
+		fadeLevel = NEVER,
+		closeStep = NEVER,
 		r = NEVER,
 		g = NEVER,
 		b = NEVER,
@@ -344,6 +386,7 @@ local function make(cones: Cones, h: Head): Cone?
 		hit = false,
 		since = 0,
 		due = true,
+		sweep = cones.sweep,
 	}
 	local shape = ConeShape.ribbons({ x = dir.X, y = dir.Y, z = dir.Z }, values.angle, values.count, FACE_AXIS)
 	for k, r in shape do
@@ -391,23 +434,75 @@ local function show(c: Cone)
 	end
 end
 
--- a cone beam's fade at transparency t and a level step, from its Transparency at the lens to none at its far end
-local function fade(cones: Cones, t: number, level: number): NumberSequence
-	local byLevel = cones.fades[t]
-	if byLevel == nil then
-		byLevel = {}
-		cones.fades[t] = byLevel
+-- a beam's fade from its opacity at the lens to none at its far end
+local function fadeOf(opacity: number, power: number): NumberSequence
+	local points = table.create(#ConeShape.FADE_POINTS)
+	for k, t in ConeShape.FADE_POINTS do
+		points[k] = NumberSequenceKeypoint.new(t, ConeShape.fadeTransparency(opacity, t, power))
 	end
-	local found: NumberSequence? = byLevel[level]
+	return NumberSequence.new(points)
+end
+
+-- the two beams' fades at a level and a close step, made once
+local function fades(cones: Cones, level: number, step: number): Fade
+	local byStep = cones.fades[level]
+	if byStep == nil then
+		byStep = {}
+		cones.fades[level] = byStep
+	end
+	local found: Fade? = byStep[step]
 	if found ~= nil then
 		return found
 	end
-	local made = NumberSequence.new(ConeShape.shaftTransparency(t, level, cones.values.shaft), ConeShape.SHAFT_END_T)
-	byLevel[level] = made
+	local v, look = cones.values, cones.values.look
+	local share = ConeShape.stepShare(step, look.closeMin, look.closeSteps)
+	local core = ConeShape.coreOpacity(level, look.restLevel, look.restT, look.peakT)
+	local made: Fade = {
+		core = fadeOf(core * share, look.fadePower),
+		glow = fadeOf(ConeShape.glowOpacity(core, v.coreT, v.glowT) * share, look.fadePower),
+	}
+	byStep[step] = made
 	return made
 end
 
--- the level on the beams and the pool's quad and the head's colour on them, each written only when it moved a step
+-- the viewer's place, read once a frame: StadiumRig updates the cones one by one with no call for the frame, so the first
+-- cone to ask a second time since the last read starts a new sweep. Nil with no camera, warned once
+local function viewerOf(cones: Cones, c: Cone): Vector3?
+	if c.sweep == cones.sweep then
+		cones.sweep += 1
+		local camera: Camera? = workspace.CurrentCamera
+		if camera ~= nil then
+			cones.viewer = camera.CFrame.Position
+		else
+			cones.viewer = nil
+			cones.warn(CAMERA_WARNING, "there is no current camera; the cones' beams don't dim near the viewer")
+		end
+	end
+	c.sweep = cones.sweep
+	return cones.viewer
+end
+
+-- the beams' fades at the level and the viewer's close step, written only when either moved a step; a boost's level is
+-- held at a full one, as its opacity is
+local function dim(cones: Cones, c: Cone)
+	local look = cones.values.look
+	local share = 1
+	local viewer = viewerOf(cones, c)
+	if viewer ~= nil then
+		local o, d = c.from, c.along
+		local distance = ConeShape.axisDistance(viewer.X, viewer.Y, viewer.Z, o.X, o.Y, o.Z, d.X, d.Y, d.Z, c.length)
+		share = ConeShape.closeShare(distance, look.closeNear, look.closeFar, look.closeMin)
+	end
+	local level = math.min(c.level, 1)
+	local step = ConeShape.closeStep(share, look.closeMin, look.closeSteps)
+	if level ~= c.fadeLevel or step ~= c.closeStep then
+		c.fadeLevel, c.closeStep = level, step
+		local fade = fades(cones, level, step)
+		c.core.Transparency, c.glow.Transparency = fade.core, fade.glow
+	end
+end
+
+-- the beams' on, the pool's quad's level and the head's colour on them, each written only when it moved a step
 local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: StadiumHeads.Seq)
 	local values = cones.values
 	local level = if lit.on then lit.level else 0
@@ -416,13 +511,6 @@ local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: Stadium
 		c.level = level
 		local on = level > 0
 		c.core.Enabled, c.glow.Enabled = on, on
-		if on then
-			c.core.Transparency = fade(cones, values.coreT, level)
-			c.glow.Transparency = fade(cones, values.glowT, level)
-			-- a boosted flash's level is over 1: the beams take it in Brightness too, as their fade may already be full
-			local brightness = values.brightness * math.max(level, 1)
-			c.core.Brightness, c.glow.Brightness = brightness, brightness
-		end
 		if on and pool ~= nil then
 			pool.quad.Transparency = seq(values.patchT, level)
 		end
@@ -508,6 +596,7 @@ local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames:
 	local lens = StadiumHeads.tiltFrame(h) * c.offset
 	local from = lens * c.origin
 	local dir = lens * (c.origin + c.dir) - from
+	c.from, c.along = from, dir
 	local result = workspace:Raycast(from, dir * v.reach, cones.params)
 	fit(c, lens, from, dir, result, v)
 	local landed = result ~= nil and ConeShape.landsOn(result.Normal.Y, ConeShape.LAND_MIN_NY)
@@ -540,6 +629,7 @@ function StadiumCones.update(
 			c.since, c.due = 0, false
 			cast(cones, c, h, parts, frames)
 		end
+		dim(cones, c)
 	else
 		c.due = true
 	end

@@ -201,7 +201,7 @@ end
 
 local ENUM = enumProxy("Enum")
 local ATTACHMENT = "Attachment"
-local PART_CLASSES = { Part = true, WedgePart = true, Seat = true }
+local PART_CLASSES = { Part = true, WedgePart = true, Seat = true, SpawnLocation = true, UnionOperation = true }
 local LIGHT_CLASSES = { PointLight = true, SpotLight = true, SurfaceLight = true }
 local COLOUR = { [BRAND] = "Color3" }
 local function colour(r: number, g: number, b: number): any
@@ -219,6 +219,7 @@ local PART_DEFAULTS = {
 	CanTouch = true,
 	CastShadow = true,
 	Locked = false,
+	UsePartColor = false,
 	Position = V3.new(0, 0, 0),
 	Orientation = V3.new(0, 0, 0),
 	Size = V3.new(4, 1.2, 2),

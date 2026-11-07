@@ -1758,8 +1758,13 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   tag ShowRig, and until the build turn the untagged ECLIPSE
                   rig), the rig's ShowVenue attribute (unset: eclipse) naming
                   its Kit.ShowVenues entry; each session writes only its
-                  venue's bus (RaveBuses), which that rig's ClubRig reads
-                  (ClubRigBus). Each session runs its venue's show session
+                  venue's bus (RaveBuses), which a rig's ClubRig reads
+                  (ClubRigBus). RigSession owns the frame's order, the room
+                  writers (RoomBus), the family check (RigFamilies: a family
+                  nothing lights warns once at the start) and the venue's
+                  VenueShows entry, over two drives: RigClub for a rig with a
+                  ClubRig script, RigStadium for a rig with none. Each session
+                  runs its venue's show session
                   (VenueShow, made by RaveRigVenue: immutable numerical scene
                   data is generated offline in PreparedNumerics; each requested
                   track lazily binds it and builds its cues, transitions and
@@ -2052,8 +2057,8 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   anywhere else it stays on ClubLife. In the stadium, over
                   ClubLightsRules' timing and on the rig's own session:
                   BLACKOUT DROP holds the heads (still moving with the
-                  show), cones, lasers, strips and bars dark, the washes
-                  and cabinets off, until the next
+                  show), cones, lasers, strips, bars and DJ front lights dark,
+                  the washes and cabinets off, until the next
                   mapped drop's lead (or its give-up), then all return at
                   once; STROBE BURST flashes the strips and bars and the
                   bars' strobe lights (StadiumStrobes) for 4 s at the rig's
@@ -6419,15 +6424,16 @@ lights        studio/player/tests/flash_notice.luau) shows
 notice        Kit.Settings.FlashNotice.Words through the same pill and
               queue on one row, no icon (ShortWords where Words' measured
               pill exceeds the screen or the strip left of the open MOON
-              panel), for its own Seconds, on a player's first entry
+              panel, TightWords where ShortWords' does too), for its own
+              Seconds, on a player's first entry
               to each show venue (ECLIPSE, the stadium), read from the
               LocalPlayer's VenueHere attribute. Skipped and not marked while
               REDUCE MOTION is on, so a later entry with it off still shows
-              it. While neither form fits beside the open panel it holds,
+              it. While no form fits beside the open panel it holds,
               unmarked, until the panel closes; a panel opening over a shown
-              notice swaps or hides it. Neither form fitting a screen with no
-              panel shows ShortWords past the margins with a warning (a tall
-              portrait phone's HUD scale). It waits for the player's settings
+              notice swaps or hides it. No form fitting a screen with no
+              panel shows TightWords past the margins with a warning (a screen
+              narrower than a phone's, as a folding phone's cover). It waits for the player's settings
               to load. Once the pill has been in view for the toast's
               ToastSeconds in all, it marks the venue's hidden flag through
               SettingsChange (a flag's known name, only true; section 29's
@@ -6817,7 +6823,10 @@ Axis           Arrival runs straight east along the boulevard to the grand
                (SeoulPlan.Root.landmarks). The archive's objects span plan x
                1335 to 2273 and y -742 to 342 (Root.bounds).
 Root           Workspace.DalbitSeoul (SeoulNames.Root), a Model carrying
-               BuildVersion (SeoulPlan.Root.version), with six section
+               BuildVersion (SeoulPlan.Root.version, the last whole-root
+               build) and one version per section (SeoulNames.Attr.
+               SectionVersion, for example BuildVersion_Stadium: the plan the
+               section last matched), with six section
                models in this order, each built by its module in
                ServerStorage.DalbitContext (SeoulNames.Models, .Modules):
                  Site        SeoulSite        plaza, grounds, exits' paving,
@@ -6878,7 +6887,15 @@ Build          Build5o's seoul kind: Build5o.seoul(folder) runs SeoulBuild.
                Build5o.swap("seoul", built) is SeoulBuild.swap: the live
                Workspace.DalbitSeoul goes to ServerStorage.DalbitSeoul_PreSeoul
                (an existing backup refuses it) and the sibling build takes its
-               place a chunk per write; a Workspace holding two roots refuses.
+               place, no write moving more than Root.chunk +
+               Kit.SeoulSwap.overCap parts; a Workspace holding two roots
+               refuses. The default for a Seoul change is smaller: SeoulGraft
+               compares a section built unparented with the live one
+               (SeoulFingerprint) and swaps only the chunks that differ, keeping
+               the old chunks in ServerStorage as SeoulGraft_<label> until after
+               the user saves, and SeoulPatch copies tags and Locked with no
+               swap (docs/ops/build.md "Seoul: swap only the chunks that
+               differ").
 District       district_plan.py takes the Site's district-facing values
                (seoul_site.district, through seoul_plan.district_interface):
                  Boulevard   Dalbit-daero runs on east of Saebyeok-gil (a
@@ -7378,7 +7395,8 @@ Sound          SeoulProduction builds the stadium's music zone last, through
                Kit.Sound.PlacedTag, so DalbitSound's placed zones play it. A
                missing input warns and builds no music.
 Show look      Client-side, on each client's RigStadium (briefs 44 and
-               46), values in Kit.ShowVenues.hanmadang's Beams and Haze.
+               46), RigSession's drive for a rig with no ClubRig, values in
+               Kit.ShowVenues.hanmadang's Beams and Haze.
                Mostly colour, white on hits: violet, red and blue, one accent
                at a time across the stadium, through the room frame's accent
                and roles and VenueColours, for heads (their lenses and base
@@ -7389,8 +7407,15 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                heartbeat), the strips on an accepted arch flash (the room's
                strobe strength). Each head's light is a Beams.HeadAngle cone drawn
                ECLIPSE's way: a core and a wider glow Beam (FaceCamera on, Beams.
-               ConeBrightness, the glow with the smoke texture), hot at the lens
-               (Beams.ConeShaft) and fading to nothing at the far end, on a client
+               ConeBrightness, the glow with the smoke texture). The head's level
+               is pressed so rests read and peaks keep their colour (core
+               transparency Beams.ConeRestT at ConeRestLevel, ConePeakT at full
+               and over, the glow's at ECLIPSE's ratio to it). Each fades with the
+               ConeFadePower of the length left, over ConeSegments segments, to
+               nothing at the far end, its width growing only up to
+               ConeWidthCapLength, and dims to ConeCloseMin (in ConeCloseSteps
+               steps) as the camera comes from ConeCloseFar to ConeCloseNear of
+               it, leaving its pool alone. They sit on a client
                carrier outside the rig, with one soft pool where the lens axis
                lands: one flat Beam quad
                on a see-through part, unlit and additive, showing PatchImage
@@ -7456,12 +7481,18 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                ECLIPSE's DJ front light (ClubRave.dj on the heads' levels):
                DjBrightness by its level, the accent while it takes it, else
                white; as built under reduce motion, with no music or track and
-               on release. Until the Stadium rows carry them: warned once, nothing.
-               The 10 Counter models' DjFront lights (StadiumDjLights) play as
-               ECLIPSE's DJ front light (ClubRave.dj on the heads' levels):
-               DjBrightness by its level, the accent while it takes it, else
-               white; as built under reduce motion, with no music or track and
-               on release. Until the Stadium rows carry them: warned once, nothing.
+               on release. A staff dark cue holds them at Brightness 0, in each
+               state, one streaming in too; cleared, they play.
+               The 24 LED bars' strobe lights (StadiumStrobes) follow the bus's
+               strobe, or a staff cue's lit in its place. Where the strobe is
+               nil and Families.Strobes is on, ECLIPSE's own flashes: through a
+               drop's first DROP_TIME seconds and on the level's beat flashes
+               (Rave, Event), each FLASH_ON seconds, spaced by Comfort.flashRate.
+               Off under reduce motion and with no music.
+               From a peak drop's lead through the ease after it, every head
+               aims by the moment's shape at the venue's own floor, in the
+               cones' level, whatever the scene gives (StadiumMoments, ECLIPSE's
+               ClubRave.momentAim); a staff cue wins.
                The 12 rig_sensor and 24 perimeter_monitor lenses (StadiumFixtures,
                under the Sensors model beside the rig, each streaming whole)
                take the frame's wash colour at LED_DIM * (1 - the level), with no
@@ -7527,7 +7558,11 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                their tilt, the rest stop on the rings); VOID and NOCTURNE stay
                slow with a beam on every laser. Its beams are
                the show's accent (Lasers' accentRest), white only on an
-               accepted stab or heartbeat.
+               accepted stab or heartbeat. On a BASELINE phrase they show
+               ECLIPSE's look for the level as laser frames (StadiumBaseLasers):
+               ClubRave.lasers at Rave and Event, at Club the club sweep lit only
+               through a burst; none with Families.Lasers off, under reduce
+               motion or a dark cue.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
                8 cabinets' Outlet emitters run with the show (StadiumFixtures):
