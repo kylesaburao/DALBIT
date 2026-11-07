@@ -167,7 +167,7 @@ local function headsShown(h: Cones, c: Cache, hs: ClubRave.State, music: AudioPl
 	if stepper == nil then
 		return false
 	end
-	h.comfort.flashMaxRate = 1 / c.fastest
+	h.comfort.flashMaxRate = RigCache.flashRate(c, h.comfort.reduceMotion)
 	local reason = show.fill(h.bus, VenueStep.frame(stepper), music.TimePosition, h.comfort)
 	if reason ~= nil then
 		h.warnShow(reason, track)
@@ -248,7 +248,8 @@ function RaveRigCones.write(
 	local bus, state = h.bus, ctx.state
 	bus.headDown, bus.headBoost = nil, nil
 	local n = if C.Mirror then c.half else c.count
-	ClubRave.cones(state, params, n, c.fastest)
+	local fastest = RigCache.gap(c, h.comfort.reduceMotion)
+	ClubRave.cones(state, params, n, fastest)
 	if c.momentAir ~= C.Air then
 		-- the heads' drop to the circle: (1 - Air) of their height over the floor, made again when Air changes
 		c.momentAir = C.Air
@@ -258,8 +259,8 @@ function RaveRigCones.write(
 	end
 	local ring = C.MomentRing * math.min(c.pitHalf.X, c.pitHalf.Z)
 	local factor = ClubRave.momentFactor(ring, c.momentHeads)
-	ClubRave.moment(state, params, n, ctx.momentAge, ctx.momentShape, c.fastest, factor)
-	local hs = headState(h, ctx, params, n, c.fastest, factor, track)
+	ClubRave.moment(state, params, n, ctx.momentAge, ctx.momentShape, fastest, factor)
+	local hs = headState(h, ctx, params, n, fastest, factor, track)
 	-- the heads' own State (not the Kit map's): their beat flash, followed on every frame
 	local own = hs ~= state
 	local beat = if own then headBeat(h.headFlash, hs, h.headCues.sec, ctx.clock, c.flashOn) else nil

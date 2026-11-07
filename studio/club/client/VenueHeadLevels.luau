@@ -16,8 +16,8 @@
 --     deps.tempo         hand tempos by track key (Kit.ClubLife.Tempo); a track with none takes BeatMap.meanBpm of its
 --                        analysis
 --     deps.cues          the heads' cue list maker (RaveShow.trackCues of the venue's Show.Cues), asked once a track
---     deps.flashMaxRate  the venue's Show.Flash.MaxRate: the beat is counted half time while faster, and no head
---                        flashes more often
+--     deps.flashMaxRate  the venue's Show.Flash.MaxRate: no head flashes more often
+--     deps.calmRate      the venue's Show.Flash.CalmRate: the beat is counted half time while faster
 --     deps.flashOn       seconds a beat flash stays lit (Kit.Detail.FLASH_ON): the time flashBoost holds
 --     deps.warn          prints one warning line (Roblox's warn at runtime); each reason warned once per track
 --     deps.momentFactor  the circle's turn over the lap's for the moment's lap (StadiumMoments.factor, ClubRave.momentFactor);
@@ -42,7 +42,7 @@
 --     baseline false (a scene's frame): while hit, the frame's accepted heads' hit (VenueColours), so a scene's steady
 --     head never pulses on the grid
 --   VenueHeadLevels.beat(h) -> number?
---     the last write's whole beat on the heads' grid (the flash cap's: a beat never comes faster than deps.flashMaxRate);
+--     the last write's whole beat on the heads' grid (a beat never comes faster than deps.calmRate);
 --     nil with no grid (no write yet, no track, no tempo, reduce motion)
 --   VenueHeadLevels.clear(bus)
 --     the bus's head levels and whites cleared (the rig at rest)
@@ -91,6 +91,7 @@ export type Deps = {
 	tempo: { [string]: number },
 	cues: RaveShow.CueMaker,
 	flashMaxRate: number,
+	calmRate: number,
 	flashOn: number,
 	warn: (message: string) -> (),
 	momentFactor: number?,
@@ -202,8 +203,7 @@ local function gridOf(h: Levels, trackKey: string): Grid?
 		h.warnOnce(NO_LIST, trackKey)
 	end
 	local cues = if made ~= nil then made else NO_CUES
-	local grid: Grid =
-		{ cues = cues, anchor = ClubRave.anchor(cues), beatLen = ClubRave.tempoBeat(bpm, deps.flashMaxRate) }
+	local grid: Grid = { cues = cues, anchor = ClubRave.anchor(cues), beatLen = ClubRave.tempoBeat(bpm, deps.calmRate) }
 	h.grids[trackKey] = grid
 	return grid
 end

@@ -372,7 +372,7 @@ test("strobe ring: an Event peak strobes at most once a beat for StrobeBeats, wh
 		last = hi
 	end
 	truthy(edges == L.StrobeBeats, edges .. " strobes, want " .. L.StrobeBeats)
-	-- one strobe a beat, and RaveRig's clock never runs a beat shorter than 1 / FLASH_MAX_RATE
+	-- one strobe a beat, and RaveRig's clock never runs a beat shorter than 1 / FLASH_CALM_RATE
 	truthy(edges / L.StrobeBeats <= 1, "more than a strobe a beat")
 	for _, level in { "Club", "Rave" } do
 		for k = 0, 40 do

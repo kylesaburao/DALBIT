@@ -84,7 +84,7 @@ local FRAME = 1 / 30
 local RUN = 24
 local TOL = 1e-12
 local SHOW = Kit.ClubLife.Show
-local comfort: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+local comfort: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 
 local passed, failed = 0, {}
 

@@ -76,7 +76,7 @@ function RaveCones.coneLook(s: State, P: Params): (string?, number)
 end
 
 -- The cones' flash grid at level values CL for a beat of beatLen seconds, `fastest` the least time between flashes
--- (1 / FlashMaxRate): its step in beats and the steps between one group's flashes. CapMode Rig (the cap on the whole
+-- (RigCache.gap): its step in beats and the steps between one group's flashes. CapMode Rig (the cap on the whole
 -- rig): the level's Step, doubled until a step lasts `fastest`, every group on every step. CapMode Cone (the cap on each
 -- cone): the level's Step kept, each group flashing only every so many steps, its turn by its number, so no cone
 -- flashes within `fastest` of its last flash (the rig's flashes spread over the steps between)
@@ -315,7 +315,7 @@ end
 -- full), coneU, coneV, coneDown (its aim), coneAccent (the room's accent, else white), coneOn (flashing this step);
 -- s.coneLook, s.conePeak (a flash's peak now), s.coneLit (the share of the places flashing this cycle), s.coneHit (the
 -- all-cone hit).
--- `fastest` the least time between flashes, in seconds (1 / FlashMaxRate). Nil look at Normal.
+-- `fastest` the least time between flashes, in seconds (RigCache.gap). Nil look at Normal.
 function RaveCones.cones(s: State, P: Params, n: number, fastest: number)
 	coneArrays(s)
 	local C = P.cones
