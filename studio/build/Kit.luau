@@ -9174,6 +9174,45 @@ Kit.LaserEngine = table.freeze({
 		-- bars either side of a drop's downbeat within which a peak beat makes it a peak drop (item 41's burst)
 		PeakBars = 1,
 	}),
+	-- the shape fields' tuning (Show/Laser: LaserField, LaserFanMoves, LaserGroupShapes, LaserVenueShapes): angles in
+	-- degrees, lengths in studs, shares of the named whole
+	Shapes = table.freeze({
+		-- bars a shape takes for one turn (item 34): Calm in calm stretches, Main in main sections, Drop in drops; a
+		-- build steps from Calm to Drop over its steps
+		TurnBars = table.freeze({ Calm = 4, Main = 2, Drop = 1 }),
+		-- the moving meeting point (item 35): Spots places round the bowl, RadiusShare of the halo's radii out from the
+		-- floor's centre, at the stage point's height
+		Meet = table.freeze({ Spots = 8, RadiusShare = 1 / 2 }),
+		HitBeats = 1 / 4, -- a hit's length, as a share of a beat
+		Fan = table.freeze({
+			Spread = 40, -- a fan's full width
+			Narrow = 1 / 4, -- open and close: the closed fan's share of Spread
+			Sweep = 30, -- sweep: the fan's swing either way
+			Scissor = 15, -- scissor: each half's swing either way
+			Cone = 10, -- cone: the circle's angular radius at its widest
+			ConeClose = 0.9, -- cone: the share of its radius a cone closes by over its shape
+			Wave = 8, -- height wave: each beam's rise and fall either way
+			Drift = 10, -- the single slow fan's drift either way
+		}),
+		Group = table.freeze({
+			Converge = 12, -- converge: the targets' ring radius round the meeting point as the shape opens; it closes to 0
+			SheetShare = 0.6, -- sheet and cage: a sheet's line across the floor, a share of the halo's radius either way
+			SheetSwing = 1 / 4, -- sheet: the line's drift across the floor, a share of the halo's radius either way
+			Joined = 60, -- joined fan: the group's whole fan width
+			Cross = 20, -- crossfire: the meeting line's half length
+			Cage = 30, -- cage: each group's sheet turned this either way of square to its bearing
+			Tunnel = 8, -- tunnel: the tube's radius at the meeting point
+		}),
+		Venue = table.freeze({
+			CeilingBob = 4, -- the laser ceiling's rise and dip over the clearance plane
+			HaloSpread = 6, -- halo: the angle round the ring between an emitter's beams
+			HaloWave = 1 / 8, -- halo: the running wave's length, a share of the ring
+			ColumnRise = 1 / 3, -- tower columns: the fan's height up the target tower, a share of its top over the halo
+			Walls = 30, -- light walls: a curtain's height as an angle, from the clearance plane up
+			RoofLift = 6, -- sunburst and vortex: a roof beam's end over the ring rig's built height
+			Sweep = 45, -- the venue sweep: every beam's swing either way
+		}),
+	}),
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
