@@ -41,7 +41,8 @@
 --                  -- centre (r washR to the glazing's outer face, z the concourse roof's top to the drum's top)
 --
 -- ECLIPSE's plan shapes (Plan, from render_plan.py): tuples of numbers, read by RigTypes.TUPLE and RigTypes.HALO:
---   CLUB_LASERS          -- today's stacks: { x, y } each (their lens height and yaw are the build's)
+--   CLUB_LASERS          -- today's stacks: { x, y } each (their lens height is the stacks set's Lens in Kit's Rig, their
+--                        -- yaw the build's)
 --   CLUB_LASERS_BOOTH    -- the booth set: { x, y, z, yaw } each
 --   CLUB_LASERS_WALL     -- the wall set: { x, y, z, yaw, face } each; face is the Plan.FACE_* value of the wall's inner
 --                        -- face (the way it looks, as CLUB_ACOUSTIC_RUNS'), the emitter's cluster
@@ -88,6 +89,9 @@ export type KitSet = {
 	Stage: boolean,
 	On: string?,
 	LensMin: number?,
+	-- studs over the venue's floor every lens stands at, for a set whose lenses all stand at one height and whose
+	-- positions aren't in the plan's tuples (ECLIPSE's stacks, CLUB_LASERS); nil where the plan carries each lens's z
+	Lens: number?,
 	RadiusShare: number?,
 	MastShare: number?,
 }
