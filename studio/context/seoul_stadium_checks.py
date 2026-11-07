@@ -64,7 +64,7 @@ import os
 import re
 import struct
 import sys
-from typing import Any, Callable, NamedTuple, Optional, Sequence
+from typing import Any, Callable, Iterator, NamedTuple, Optional, Sequence
 
 import seoul_stadium_geom as geom
 
@@ -413,7 +413,9 @@ def coplanar(parts: Sequence[Row], corners: CornersFn, tol: float = COPLANAR_TOL
 
 
 # --- interpenetration ----------------------------------------------------------------------------------------------
-Axes = tuple[list[Vec], list[Vec]]  # (unique face normals, unique edge directions), unit vectors up to sign
+Span = tuple[float, float]
+# (unique face normals, unique edge directions, the solid's own span along each of those normals), unit vectors up to sign
+Axes = tuple[list[Vec], list[Vec], list[Span]]
 
 
 def _add_axis(out: list[Vec], d: Vec) -> None:
@@ -423,7 +425,7 @@ def _add_axis(out: list[Vec], d: Vec) -> None:
 
 def _axes(points: list[Vec], topology: list[tuple[int, ...]]) -> Axes:
     held = _memo(_AXES, (_bits(points), tuple(topology)), lambda: tuple(tuple(x) for x in _build_axes(points, topology)))
-    return list(held[0]), list(held[1])
+    return list(held[0]), list(held[1]), list(held[2])
 
 
 def _build_axes(points: list[Vec], topology: list[tuple[int, ...]]) -> Axes:
@@ -434,27 +436,35 @@ def _build_axes(points: list[Vec], topology: list[tuple[int, ...]]) -> Axes:
     for idx in topology:
         for a, b in zip(idx, idx[1:] + idx[:1]):
             _add_axis(edges, _unit(_sub(points[b], points[a])))
-    return normals, edges
+    return normals, edges, [_span(points, n) for n in normals]
 
 
-def _span(points: list[Vec], axis: Vec) -> tuple[float, float]:
+def _span(points: list[Vec], axis: Vec) -> Span:
     d = [_dot(axis, p) for p in points]
     return min(d), max(d)
 
 
-def _depth(pa: list[Vec], xa: Axes, pb: list[Vec], xb: Axes, tol: float) -> float:
-    """The least overlap of two convex solids over the separating axes, or 0 when some axis overlaps them by at most
-    tol (they are apart or only touch)."""
-    axes = xa[0] + xb[0]
+def _axis_spans(pa: list[Vec], xa: Axes, pb: list[Vec], xb: Axes) -> Iterator[tuple[float, float, float, float]]:
+    """Both solids' spans (a0, a1, b0, b1) along each separating axis in turn: a's face normals, b's, then the cross
+    products of their edge directions. Lazy, so the axes after a separating one are never built."""
+    for axis, own in zip(xa[0], xa[2]):
+        yield (*own, *_span(pb, axis))
+    for axis, own in zip(xb[0], xb[2]):
+        yield (*_span(pa, axis), *own)
     for ea in xa[1]:
         for eb in xb[1]:
             c = _cross(ea, eb)
             if math.sqrt(_dot(c, c)) > AXIS_EPS:
-                axes.append(_unit(c))
+                axis = _unit(c)
+                yield (*_span(pa, axis), *_span(pb, axis))
+
+
+def _depth(pa: list[Vec], xa: Axes, pb: list[Vec], xb: Axes, tol: float) -> float:
+    """The least overlap of two convex solids over the separating axes, or 0 when some axis overlaps them by at most
+    tol (they are apart or only touch). One such axis fixes the answer at 0 whatever the others hold, so stopping there
+    is exact; the least overlap is only returned once every axis has counted toward it."""
     least = math.inf
-    for axis in axes:
-        a0, a1 = _span(pa, axis)
-        b0, b1 = _span(pb, axis)
+    for a0, a1, b0, b1 in _axis_spans(pa, xa, pb, xb):
         overlap = min(a1, b1) - max(a0, b0)
         if overlap <= tol:
             return 0.0
@@ -465,10 +475,11 @@ def _depth(pa: list[Vec], xa: Axes, pb: list[Vec], xb: Axes, tol: float) -> floa
 def solids(parts: Sequence[Row], corners: CornersFn, tol: float = PENETRATION_TOL) -> dict[str, Any]:
     """Pairs of parts whose volumes overlap by more than tol (module docstring)."""
     found, skipped = _solids(parts, corners)
-    axes = {i: _axes(points, topo) for i, (points, topo) in found.items()}
     boxes = {i: _box3(points) for i, (points, _) in found.items()}
+    pairs = _pairs(boxes, -tol)
+    axes = {i: _axes(*found[i]) for i in {k for pair in pairs for k in pair}}
     offenders: list[tuple[int, int, float]] = []
-    for i, j in _pairs(boxes, -tol):
+    for i, j in pairs:
         depth = _depth(found[i][0], axes[i], found[j][0], axes[j], tol)
         if depth > tol:
             offenders.append((i, j, depth))
