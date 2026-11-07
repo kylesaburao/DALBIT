@@ -4,13 +4,16 @@
 -- it leaves the footprint's radius (the farthest polygon vertex from the centre, the centre off the origin), and one
 -- outside it isn't cut; a beam stops at the floor; one inside every limit keeps its length; a beam stops where it first
 -- enters a ring's band, from outside, under or the hole, but not over or under one, or for a band it starts in; the
--- world's Z is plan -y.
+-- world's Z is plan -y. On SeoulShowPlan's own rows: a ring laser's beam aimed up into the ring it hangs on is never cut
+-- at its own band, so it runs past the band's top and as far as with that ring gone (the failure: every hung ring laser's
+-- beam aimed up and in ended about 2 studs from its lens, at its own band's underside).
+-- These numbers, but for the last block's, are the test's own (SeoulShowPlan's shape, not its values).
 -- Run from the repo root:
 --     luau studio/club/tests/show/beam_limit.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan and its
--- numbers are the test's own (SeoulShowPlan's shape, not its values).
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local BeamLimit = require("../../client/BeamLimit")
 local DryZone = require("../../../sky/client/DryZone")
+local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 
 local TOLERANCE = 1e-9
 local passed, failed = 0, 0
@@ -157,6 +160,71 @@ local steep = RADIUS / math.cos(math.rad(30))
 check(near(along(Z_MAX + 5, 30, steep + 300), steep), "above ZMax it stops at the footprint's radius")
 local toFloor = 30 / math.sin(math.rad(30))
 check(toFloor < RADIUS and near(along(FLOOR_Z + 30, -30, 500), toFloor), "at 30 degrees down it stops at the floor")
+
+-- f) a ring laser's own ring, on the plan's rows: each beam aimed from its lens at the middle of its ring's band (on the
+-- lens's bearing from the ring's centre), as long as the row's Reach
+local P = SeoulShowPlan.Production
+local function planLimit(rings: { BeamLimit.RingRow }): BeamLimit.Limit
+	local dry = SeoulShowPlan.Roof.DryZone
+	return BeamLimit.new({
+		rings = rings,
+		polygons = dry.Polygons,
+		zMax = dry.ZMax,
+		zTop = dry.ZTop,
+		ground = SeoulShowPlan.Root.z,
+		inside = DryZone.inside,
+		centreX = P.Spots.Floor.Centre.x,
+		centreY = P.Spots.Floor.Centre.y,
+		floorZ = P.Spots.Floor.Z,
+	})
+end
+-- the plan's rings as the limit's rows, but for the one numbered skip (nil: none)
+local function ringRows(skip: number?): { BeamLimit.RingRow }
+	local rows: { BeamLimit.RingRow } = {}
+	for i, ring in P.Rings do
+		if i ~= skip then
+			local c = ring.Centre
+			table.insert(rows, {
+				Centre = { x = c.x, y = c.y },
+				InnerR = ring.InnerR,
+				OuterR = ring.OuterR,
+				ZMin = ring.ZMin,
+				ZMax = ring.ZMax,
+			})
+		end
+	end
+	return rows
+end
+local planned = planLimit(ringRows(nil))
+local ringIndex: { [string]: number } = {}
+for i, ring in P.Rings do
+	ringIndex[ring.Id] = i
+end
+local hung, cut = 0, {}
+for _, row in P.Fixtures do
+	local own = ringIndex[row.Mount]
+	local reach = row.Reach
+	if row.Family == P.Names.Family.Laser and own ~= nil and reach ~= nil then
+		hung += 1
+		local ring = P.Rings[own]
+		local p, g = row.Position, SeoulShowPlan.Root.z
+		local rx, ry = p.x - ring.Centre.x, p.y - ring.Centre.y
+		local mid = (ring.InnerR + ring.OuterR) / 2 / math.sqrt(rx * rx + ry * ry)
+		local tx, ty, tz = ring.Centre.x + rx * mid, ring.Centre.y + ry * mid, (ring.ZMin + ring.ZMax) / 2
+		local dx, dy, dz = tx - p.x, ty - p.y, tz - p.z
+		local scale = reach / math.sqrt(dx * dx + dy * dy + dz * dz)
+		local ex, ey, ez = p.x + dx * scale, p.y + dy * scale, p.z + dz * scale
+		local got = BeamLimit.allowed(planned, p.x, g + p.z, -p.y, ex, g + ez, -ey, nil, own)
+		local without = BeamLimit.allowed(planLimit(ringRows(own)), p.x, g + p.z, -p.y, ex, g + ez, -ey)
+		if got <= ring.ZMax - p.z or not near(got, without) then
+			table.insert(cut, `{row.BindingKey} {string.format("%.3f", got)}`)
+		end
+	end
+end
+check(
+	hung > 0 and #cut == 0,
+	`{hung} hung ring lasers' beams aimed up into their own ring run past its band (cut: {table.concat(cut, ", ")})`
+)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
