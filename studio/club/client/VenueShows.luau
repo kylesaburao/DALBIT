@@ -11,7 +11,7 @@
 --   VenueShows.of(venueId) -> Session?
 --     the venue's session, nil while no rig session of the venue runs one (a dormant venue, a rig not streamed in)
 -- State: the registry (venue id to session) is this module's one state. Its one writer is the rig session
--- (RaveRigSession: set at start, clear at stop); every other module only reads it through of. Pure Luau, no Roblox API.
+-- (RigSession: set at start, clear at stop); every other module only reads it through of. Pure Luau, no Roblox API.
 -- Test: studio/club/tests/show/venue_wire.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueShows. Mirror of studio/club/client/VenueShows.luau.
 local VenueShow = require("./VenueShow")

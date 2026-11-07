@@ -1,6 +1,6 @@
 --!strict
 -- A show rig's BASELINE head levels for a rig with no ClubRig script (brief 42 answers 143 and 144: the Seoul
--- stadium's), on each client: VenueRigSession puts them on the venue's bus once a frame, before the venue session steps,
+-- stadium's), on each client: RigStadium puts them on the venue's bus once a frame, before the venue session steps,
 -- so the heads' BASELINE light (RaveShow.baselineSource over the bus, RaveRigVenue's) reads this frame's. The rule is
 -- ECLIPSE's for its heads under Kit.ClubLife.Show.Heads (RaveRigCones' levels on the heads' own State): RaveHeadCues on
 -- the logged track's cue list, so each head's level is the cones' (ClubRave.cones: the level's looks, flash grid, peak
@@ -41,6 +41,9 @@
 --     nearer the last than deps.flashMaxRate allows left out, as ClubRigLook holds a beat flash back.
 --     baseline false (a scene's frame): while hit, the frame's accepted heads' hit (VenueColours), so a scene's steady
 --     head never pulses on the grid
+--   VenueHeadLevels.dropping(h, seconds) -> boolean
+--     whether the last write stands in a drop of the heads' State, within seconds of its start, at any level (RaveRigCones'
+--     rule for a drop's flash); false with no State
 --   VenueHeadLevels.beat(h) -> number?
 --     the last write's whole beat on the heads' grid (a beat never comes faster than deps.calmRate);
 --     nil with no grid (no write yet, no track, no tempo, reduce motion)
@@ -159,6 +162,11 @@ end
 
 function VenueHeadLevels.state(h: Levels): ClubRave.State?
 	return if h.level ~= nil then h.headCues.state else nil
+end
+
+function VenueHeadLevels.dropping(h: Levels, seconds: number): boolean
+	local s = VenueHeadLevels.state(h)
+	return s ~= nil and s.section == ClubRave.DROP and s.dropAge * s.beatLen < seconds
 end
 
 function VenueHeadLevels.beat(h: Levels): number?

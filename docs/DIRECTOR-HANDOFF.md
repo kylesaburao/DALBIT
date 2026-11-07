@@ -2,25 +2,26 @@
 
 ## Live state (2026-11-06, briefs 46 and 47 active): read this first
 
-The spec is `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 67) and `docs/prompts/47-partial-rebuilds.md`. Gaps: `docs/reviews/2026-11-06-stadium-gaps.md`.
+The spec is `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 72) and `docs/prompts/47-partial-rebuilds.md`. Reviews: `docs/reviews/2026-11-06-stadium-gaps.md`, `-partial-rebuilds.md`, `-test-audit.md`. The user's top complaint: "It takes way too long to get anything done". Speed rules are at the top of `docs/DIRECTOR.md` and `docs/BUILDER.md`. No new parallel streams until this batch lands.
 
-**Places and serves.** MOONLIGHT `210641bd-9888-4220-b8f3-ba75848fe02f`; TestPlace2 `9dc08133-d961-4d7f-a016-b7fb994ae384` (older district; b2's old lane); TestPlace `f3ab8759-a2cd-4416-afa9-f54486fef43e` (b7's replay). Serves 34872 main, 34873 TestPlace2, 34874 TestPlace; `/private/tmp/moonlight-director/autopull.py` follows main and writes `BuildVersion.txt`. All stay up through compaction.
+**Places and serves.** MOONLIGHT `210641bd-9888-4220-b8f3-ba75848fe02f` (Edit, free, last saved after item 57's rebuild; don't publish). TestPlace2 `9dc08133-d961-4d7f-a016-b7fb994ae384`, checkout a969bf13, the second Play lane, held by b3. TestPlace `f3ab8759-a2cd-4416-afa9-f54486fef43e`, checkout 7ff37e83, b7's replay, finished. Serves 34872 main, 34873 TestPlace2, 34874 TestPlace (task bmafnzswc); `/private/tmp/moonlight-director/autopull.py` follows main. All stay up through compaction. Checkouts move only by the director.
 
-**Live agents** (address by id; each may be force-handed-back and must be woken by a message; implementers' reports sometimes come to the director, so relay them to their builder):
-- b2 `ab9dbbf1b79fdefbc` (over 570k, winding down): items 63 (branch `b2-46-headcap`), 65, the `Rig.Rings` export and sweep harness fix, then its handover in `docs/builders/b6-club.md`.
-- b3 `a4540be8dd390ea8f`: the rebuild turn (item 57, writer `a10a9c9db418ae271` running on Stadium, Roof, Towers). After the swap it counts DayNight-tagged GardenUplight 139 and GardenBollard 51, then one Play from `docs/builders/b3-stadium-crowd.md`'s list. At the time of writing nothing had swapped: Counter01 72 parts, 0 tagged, root BuildVersion bb180cb3fbe4.
-- b4 `aa99d600e14a0e1ba`: item 50, slices 1 to 5 and strobes merged; slice 6 (`b4-50-sess`), moments, BASELINE lasers (`b4-50-base`), slice 7, `stadium_render` split.
-- b5 `ae60eb3904fabae8f`: item 61 (`b5-46-flash`, `b5-46-notice`, unmerged, sends me ECLIPSE's moved lines), then 62 and 64 as one pattern.
-- b6 `a00416a562bc87366`: item 66, ECLIPSE's cone look; find why a plain copy looked like flat triangles; options with captures first.
-- b7 `a80b7d9b836944037`: brief 47, starting at step 1; holds TestPlace.
-- b8 `a99118af520abc45f`: item 67, rings 0.6x and strips 3x, on a branch, then a rebuild turn I release.
-- b1 stopped at 518k and doesn't get new work.
+**Live agents** (address by id; each may be force-handed-back and must be woken by a message; implementers' reports sometimes come to the director, so relay them):
+- b3 `a4540be8dd390ea8f` (about 500k; handover at 600k): holds TestPlace2. On b8's sha, asks the director to move the checkout, rebuilds Production and Stadium there with no save, runs the batch Play: its list, b5's, b4's and b9's items, including the floor pool at a peak. Item 68's laptop is on `origin/b3-laptop` ab6e4bb3, folded into b8's candidate.
+- b4 `aa99d600e14a0e1ba`: item 50's renderer merge is done (slice 7, 410dd45c); bar strobes 3d90c911; `stadium_render` split left.
+- b5 `ae60eb3904fabae8f` (about 440k): landing burst fix and third notice text from `b5-46-burst` f595191c (numerics, gate, proofs, push, then the sha to b3). Then items 62, 64 and 72 on `b5-46-fire`, which can't merge until item 71 lands. Area file `docs/builders/b5-lasers.md` not written.
+- b6 `a00416a562bc87366`: item 66. ECLIPSE's fade is on main (27a5ac75). Now building "Raise rest, cap peak" and close-beam dimming; also looks at the flat trapezoid edges in `peak-full`. Rest and burst captures come to the user. Captures in `<scratchpad>/b6/wt/docs/66-captures/`.
+- b7 `a80b7d9b836944037`: brief 47. Steps 1 to 5 proven in TestPlace, largest graft 2.8 s; mover 63e6110c, Towers 305 writes. Step 6 and step 7's audit are with implementers. First real graft: b8's rebuild.
+- b8 `a99118af520abc45f`: items 67 and 68 candidate on `b8-rings` (3e1c5fa2, regenerating), sends the sha to the director and b3. MOONLIGHT's rebuild is released by the director, by graft.
+- b9 `a20906e0e0e81fcf7` (replaced b2): item 65 on main (693579d5). Item 71 on `b9-46-71` d83294f4 with implementer `af53e46fab3b171b4`: measurement, suites, numerics, then push and tell b5. Pool values 68105873; final values wait for the peak capture. Area file `docs/builders/b6-club.md`.
+- b10 `a612e11cb97770a20`: `docs/builders/b10-tooling.md`. Top item: `seoul_plan_check.py` generates once (687 s of a 700 s run). Numerics digest, stylua batch, `luau_bundle`, shared plan build, golden caching, which-suites helper. The user's approved deletions: `rave_split`, dead test files plus `closing_pass.luau`, `laser_pin` with its mock, after moving cases only it holds. Rows 9 to 12 aren't approved.
+- Rust benchmark `a568ee2c8c4c95e0d`: `rust-rows-bench` 4f122339, unpushed. Raw Rust about 85x, called from Python about 2x (provisional), Python alone computing `sin` and `cos` once about 2.7x; `corners` is about 5% of the plan check. Final report pending. Advice given: don't do a partial port.
 
-**Play coverage.** The last full Play passed on 530a878c. Everything after it isn't Play-tested: crowd drift and throws, DJ gear and screens, stadium event, flashes, glowsticks, haze colour, lenses, the image floor pool, strobes, item 60, teleports (item 59, 64b40569). The user was told to hold publishing until the next Play reports.
+**Play coverage.** Passed on 898dd60b (b3): drop moves, gear, screens, DJ front lights, day-off tags, strobes, lenses, rain. b5's Play: notice on entry passed; panel overlap and reduce motion through the real Settings panel not proven; burst read 8 a second before the fix. b4's Play: the "no music player" warning is a startup state, stadium show runs. Not Play-tested: items 65, 69, 70, moments, new bar strobes, hype line, slice 7. Use a Server `execute_luau` to seek to drops. Stuck `start_stop_play`: `docs/ops/studio-mcp.md`.
 
-**Open with the user:** Rust steps (queue the cheap fixes and re-measuring? `docs` has no report; findings were in chat: 78 Seoul Python suites are 68% of 4,167 CPU-s, Luau game code 24%; share the built plan, stop `luau_bundle` copying `studio/`, try newer Python, profile the plan's workers, then a PyO3 kernel for hot loops only). Moving heads on the roof, after seeing the lasers there. b3's stuck-dancer spacing call. Item 48's dropped rib crossings. Old joints list: no owner. Sky bars parked (item 43). `FlashMaxRate` removal waits for a Building rebuild. Stray `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau` goes at the next serve restart, since its folder vanishes.
+**Open with the user:** failed saved-data load gets reduce motion off for that session (b5 and the director would leave it). Moving heads on the roof, after seeing the lasers there. Item 48's dropped rib crossings. Old joints list: no owner. Sky bars parked (item 43). Whether to take MOONLIGHT's rebuild before TestPlace2's Play (offered, not answered). `FlashMaxRate` removal waits for a Building rebuild. Stray `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau` goes at the next serve restart. Full suite on final sha, the answer check, ROADMAP row and worktree cleanup close the briefs.
 
-**Process rules added today:** placeholders get an owner, narrowed scope is explicit, an answer check closes each brief (`docs/ops/briefs.md`). Search earlier briefs before calling something new.
+**Publishing:** on hold until the batch Play and the rebuild pass.
 
 ## STOPPED at the user's request — 2026-11-06
 
