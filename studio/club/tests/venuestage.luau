@@ -1182,6 +1182,15 @@ test("a drop's move says each hype DJ's line at a counter: the headliner and the
 	eq(linesOf(h, h.bodies[HEADLINER]), 0, "the headliner's")
 end)
 
+test("the stage's bodies name their crowd folder, for a failed walk's count of bodies", function()
+	local h = start()
+	h.pump()
+	h.tick()
+	local cfg = h.bodies[HEADLINER].cfg
+	eq(#cfg.CrowdFolders, 1, "one folder")
+	eq(cfg.CrowdFolders[1], cfg.FloorExclude[1], "the crowd's own")
+end)
+
 test("an entry naming no hype action says DjHype, ECLIPSE's", function()
 	local h = start({ noHypeAction = true })
 	h.pump()
