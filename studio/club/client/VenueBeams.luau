@@ -11,7 +11,6 @@
 --                    level), in (0, MAX_TILT_DEG]: the heads' tilt cap
 --       LaserRange   studs, positive: the lasers' reach (ClubRig's LaserMax)
 --       HeadAngle    degrees in (0, MAX_ANGLE_DEG]: the heads' SpotLight Angle and the drawn cone's full opening
---       ConeBeams    a whole number, at least CONE_BEAMS_MIN: the ribbons round each cone's surface
 --       ConeReach    studs, positive: a cone's length when its axis hits nothing
 --       ConeRefresh  seconds, positive: between a still head's raycasts
 --       ConeStep     studs, positive: the least change in a cone's length that is written
@@ -19,13 +18,25 @@
 --       HeadRestStepBeats, HeadRestGroups  whole numbers, positive: the beats a selection step lasts and the groups of azimuths
 --                    that step in turn
 --       HeadRestFade  seconds, positive: a head's fade as it stands down or comes back
---       ConeBrightness  in [0, BRIGHTNESS_MAX]: the ribbons' Beam.Brightness
---       ConeT        in [0, 1]: the ribbons' transparency at a full level
+--       ConeBrightness  in [0, BRIGHTNESS_MAX]: the cone's two beams' Beam.Brightness
+--       ConeCoreT, ConeGlowT  in [0, 1]: their opacities' ratio sets the glow's opacity against the core's
+--       ConeGlowWidth  at least 1: the glow's widths over the core's
+--       ConeRestT, ConePeakT  in [0, 1]: the core's transparency at the lens at ConeRestLevel and at a full level
+--       ConeRestLevel  in (0, 1]: the head's level at which the core stands at ConeRestT
+--       ConeFadePower  positive: the power of (1 - t) the beams' opacity falls by along their length
+--       ConeSegments  a whole number, positive: each beam's Beam.Segments
+--       ConeWidthCapLength  studs, positive: the length past which a beam's width stops growing
+--       ConeCloseNear, ConeCloseFar  studs, positive: a viewer's distance from a beam at or under which it dims to
+--                    ConeCloseMin, and at or over which it doesn't dim
+--       ConeCloseMin  in (0, 1]: what's left of a beam's opacity at ConeCloseNear
+--       ConeCloseSteps  a whole number, positive: the steps the dimming moves in
+--       ConeGlowTexture  the glow's texture's content id: a non-empty string, else its heads draw no cones
 --       PatchT              in [0, 1]: the floor pool's transparency at a full level, uniform over its image
+--       PatchBrightness     in [0, BRIGHTNESS_MAX]: the floor pool's Beam.Brightness
 --       PatchImage          the pool's image's content id; empty is none (the cones draw and StadiumCones warns of no pools)
 --       PatchHaloScale      at least 1: the pool's rim radius over the cone's own radius
---       PatchLift, PatchThick  studs, positive: the pool's height over the surface hit (and the ribbons' over the plan's
---                           floor), the size of its part
+--       PatchLift, PatchThick  studs, positive: the pool's height over the surface hit (and the cone's stop over the
+--                           plan's floor), the size of its part
 --       PatchStretchMax     at least 1: the pool ellipse's stretch along the beam's lean at most
 --       LaserWidth   positive: the lasers' width scale over the room's
 --       LaserBrightness  in [0, BRIGHTNESS_MAX]: the lasers' Beam.Brightness
@@ -34,18 +45,21 @@
 --       LaserReach   studs, positive: a scanning laser beam's longest length
 --       LaserPanOut, LaserPanIn  degrees in (0, MAX_PAN_DEG]: the pan either side of the bowl's centre, for the classes
 --                    built to face out (Out, Down) and in (Wall, Speaker)
---       LaserPitchOutLow, LaserPitchOutHigh, LaserPitchDownLow, LaserPitchDownHigh, LaserPitchInLow, LaserPitchInHigh
---                    degrees of elevation in [-MAX_PITCH_DEG, MAX_PITCH_DEG]: what a ray's y runs between, per class (Out,
---                    Down, and Wall with Speaker). A pair whose low isn't under its high is left out, warned
+--       LaserPitchOutHigh, LaserPitchDownHigh, LaserPitchInHigh
+--                    degrees of elevation in [-MAX_PITCH_DEG, MAX_PITCH_DEG]: what a ray's y climbs to, per class (Out,
+--                    Down, and Wall with Speaker), from the lowest its lens may aim (LaserScan.lowest)
+--       LaserPitchCurve  positive: the power y climbs by
 --       WashRange    studs in (0, LIGHT_RANGE_MAX]: a lit drum wash's SpotLight Range
 --     as the same names in camelCase: headTiltMax in the show core's tilt (radians, 0 level, positive up, the degrees
 --     less a quarter turn, as EclipseManifest's tiltMax), the rest as given. A field that isn't a number in its range,
 --     or a Beams that isn't a table, is left out (nil: today's value), warned through warn with the venue's id as
---     detail; a PatchImage that isn't a string likewise
+--     detail; a PatchImage or a ConeGlowTexture that isn't a string likewise, and an empty ConeGlowTexture
 --   VenueBeams.hasCones(beams) -> boolean
---     true when every cone and patch field is set (headAngle, coneBeams, coneReach, coneRefresh, coneStep,
---     coneBrightness, coneT, patchT, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only
---     then; patchImage isn't among them, as it says only whether they have pools
+--     true when every cone and patch field is set (headAngle, coneReach, coneRefresh, coneStep,
+--     coneBrightness, coneCoreT, coneGlowT, coneGlowWidth, coneRestT, conePeakT, coneRestLevel, coneFadePower,
+--     coneSegments, coneWidthCapLength, coneCloseNear, coneCloseFar, coneCloseMin, coneCloseSteps, coneGlowTexture, patchT,
+--     patchBrightness, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only then; patchImage
+--     isn't among them, as it says only whether they have pools
 --   VenueBeams.headCap(beams) -> StadiumHeadCap.Values?
 --     the ring heads' cap with its four fields set; else nil, no cap
 --   VenueBeams.laserScan(beams) -> LaserScan.Classes?
@@ -76,7 +90,6 @@ local MAX_TILT_DEG = 180 -- the steepest cap from straight down: straight up
 local MAX_ANGLE_DEG = 180 -- a SpotLight's widest Angle (the SpotLight reference: 0 to 180)
 local MAX_PAN_DEG = 180 -- a pan's widest half: all the way round
 local MAX_PITCH_DEG = 90 -- an elevation's limit: straight up or straight down
-local CONE_BEAMS_MIN = 3 -- the fewest ribbons that read as a round cone rather than a flat strip
 local BRIGHTNESS_MAX = 10000 -- Beam.Brightness's top (the Beam reference: 0 to 10000)
 local EMISSION_MAX = 1 -- Beam.LightEmission's top (the Beam reference: 0 to 1)
 local SCALE_MIN = 1 -- a scale that may not shrink: a halo no smaller than its core, a stretch no shorter than a circle
@@ -95,13 +108,26 @@ export type Beams = {
 	headRestStepBeats: number?,
 	headRestGroups: number?,
 	headRestFade: number?,
-	coneBeams: number?,
 	coneReach: number?,
 	coneRefresh: number?,
 	coneStep: number?,
 	coneBrightness: number?,
-	coneT: number?,
+	coneCoreT: number?,
+	coneGlowT: number?,
+	coneGlowWidth: number?,
+	coneRestT: number?,
+	conePeakT: number?,
+	coneRestLevel: number?,
+	coneFadePower: number?,
+	coneSegments: number?,
+	coneWidthCapLength: number?,
+	coneCloseNear: number?,
+	coneCloseFar: number?,
+	coneCloseMin: number?,
+	coneCloseSteps: number?,
+	coneGlowTexture: string?,
 	patchT: number?,
+	patchBrightness: number?,
 	patchImage: string?,
 	patchHaloScale: number?,
 	patchLift: number?,
@@ -114,12 +140,10 @@ export type Beams = {
 	laserReach: number?,
 	laserPanOut: number?,
 	laserPanIn: number?,
-	laserPitchOutLow: number?,
 	laserPitchOutHigh: number?,
-	laserPitchDownLow: number?,
 	laserPitchDownHigh: number?,
-	laserPitchInLow: number?,
 	laserPitchInHigh: number?,
+	laserPitchCurve: number?,
 	washRange: number?,
 }
 -- a Beams record before its checks
@@ -132,13 +156,26 @@ type Raw = {
 	HeadRestStepBeats: unknown?,
 	HeadRestGroups: unknown?,
 	HeadRestFade: unknown?,
-	ConeBeams: unknown?,
 	ConeReach: unknown?,
 	ConeRefresh: unknown?,
 	ConeStep: unknown?,
 	ConeBrightness: unknown?,
-	ConeT: unknown?,
+	ConeCoreT: unknown?,
+	ConeGlowT: unknown?,
+	ConeGlowWidth: unknown?,
+	ConeRestT: unknown?,
+	ConePeakT: unknown?,
+	ConeRestLevel: unknown?,
+	ConeFadePower: unknown?,
+	ConeSegments: unknown?,
+	ConeWidthCapLength: unknown?,
+	ConeCloseNear: unknown?,
+	ConeCloseFar: unknown?,
+	ConeCloseMin: unknown?,
+	ConeCloseSteps: unknown?,
+	ConeGlowTexture: unknown?,
 	PatchT: unknown?,
+	PatchBrightness: unknown?,
 	PatchImage: unknown?,
 	PatchHaloScale: unknown?,
 	PatchLift: unknown?,
@@ -151,12 +188,10 @@ type Raw = {
 	LaserReach: unknown?,
 	LaserPanOut: unknown?,
 	LaserPanIn: unknown?,
-	LaserPitchOutLow: unknown?,
 	LaserPitchOutHigh: unknown?,
-	LaserPitchDownLow: unknown?,
 	LaserPitchDownHigh: unknown?,
-	LaserPitchInLow: unknown?,
 	LaserPitchInHigh: unknown?,
+	LaserPitchCurve: unknown?,
 	WashRange: unknown?,
 }
 
@@ -171,7 +206,6 @@ end
 local POSITIVE = rangeOf(0, INF, false, false, "a finite positive number")
 local TILT = rangeOf(0, MAX_TILT_DEG, false, false, "a number of degrees from straight down in its range")
 local ANGLE = rangeOf(0, MAX_ANGLE_DEG, false, false, "a number of degrees in a SpotLight's range")
-local COUNT = rangeOf(CONE_BEAMS_MIN, INF, true, true, "a whole number of ribbons, enough for a round cone")
 local UNIT = rangeOf(0, 1, true, false, "a transparency from 0 to 1")
 local SHARE = rangeOf(0, 1, false, false, "a share over 0 and up to 1")
 local WHOLE = rangeOf(0, INF, false, true, "a whole positive number")
@@ -209,6 +243,17 @@ local function imageOf(v: unknown, id: string, warn: Warner): string?
 	return nil
 end
 
+-- the glow's texture: a non-empty string, else nil (warned when it is anything else; absent is only unset)
+local function glowTextureOf(v: unknown, id: string, warn: Warner): string?
+	if type(v) == "string" and v ~= "" then
+		return v
+	end
+	if v ~= nil then
+		warn("the venue's Beams.ConeGlowTexture is not a content id; its heads draw no cones", id)
+	end
+	return nil
+end
+
 function VenueBeams.of(entry: Entry, warn: Warner): Beams
 	local beams = entry.Beams
 	if beams == nil then
@@ -234,19 +279,10 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 	local cones, lasers = "its heads draw no cones", "its lasers keep the room's look"
 	local fans = "its lasers run their built fans"
 	local uncapped = "its ring heads have no cap"
-	-- a class's pitch pair checked: both nil (warned) when the low isn't under the high
-	local function pair(low: unknown, high: unknown, name: string): (number?, number?)
-		local lo = field(low, "LaserPitch" .. name .. "Low", PITCH, fans)
-		local hi = field(high, "LaserPitch" .. name .. "High", PITCH, fans)
-		if lo ~= nil and hi ~= nil and lo >= hi then
-			warn("the venue's Beams.LaserPitch" .. name .. "Low is not under its High; " .. fans, id)
-			return nil, nil
-		end
-		return lo, hi
-	end
-	local outLow, outHigh = pair(raw.LaserPitchOutLow, raw.LaserPitchOutHigh, "Out")
-	local downLow, downHigh = pair(raw.LaserPitchDownLow, raw.LaserPitchDownHigh, "Down")
-	local inLow, inHigh = pair(raw.LaserPitchInLow, raw.LaserPitchInHigh, "In")
+	local outHigh = field(raw.LaserPitchOutHigh, "LaserPitchOutHigh", PITCH, fans)
+	local downHigh = field(raw.LaserPitchDownHigh, "LaserPitchDownHigh", PITCH, fans)
+	local inHigh = field(raw.LaserPitchInHigh, "LaserPitchInHigh", PITCH, fans)
+	local curve = field(raw.LaserPitchCurve, "LaserPitchCurve", POSITIVE, fans)
 	local tilt = field(raw.HeadTiltMax, "HeadTiltMax", TILT, "its heads keep today's tilt cap")
 	return table.freeze({
 		headRange = field(raw.HeadRange, "HeadRange", POSITIVE, "its heads keep today's reach"),
@@ -257,13 +293,26 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		headRestStepBeats = field(raw.HeadRestStepBeats, "HeadRestStepBeats", WHOLE, uncapped),
 		headRestGroups = field(raw.HeadRestGroups, "HeadRestGroups", WHOLE, uncapped),
 		headRestFade = field(raw.HeadRestFade, "HeadRestFade", POSITIVE, uncapped),
-		coneBeams = field(raw.ConeBeams, "ConeBeams", COUNT, cones),
 		coneReach = field(raw.ConeReach, "ConeReach", POSITIVE, cones),
 		coneRefresh = field(raw.ConeRefresh, "ConeRefresh", POSITIVE, cones),
 		coneStep = field(raw.ConeStep, "ConeStep", POSITIVE, cones),
 		coneBrightness = field(raw.ConeBrightness, "ConeBrightness", BRIGHTNESS, cones),
-		coneT = field(raw.ConeT, "ConeT", UNIT, cones),
+		coneCoreT = field(raw.ConeCoreT, "ConeCoreT", UNIT, cones),
+		coneGlowT = field(raw.ConeGlowT, "ConeGlowT", UNIT, cones),
+		coneGlowWidth = field(raw.ConeGlowWidth, "ConeGlowWidth", SCALE, cones),
+		coneRestT = field(raw.ConeRestT, "ConeRestT", UNIT, cones),
+		conePeakT = field(raw.ConePeakT, "ConePeakT", UNIT, cones),
+		coneRestLevel = field(raw.ConeRestLevel, "ConeRestLevel", SHARE, cones),
+		coneFadePower = field(raw.ConeFadePower, "ConeFadePower", POSITIVE, cones),
+		coneSegments = field(raw.ConeSegments, "ConeSegments", WHOLE, cones),
+		coneWidthCapLength = field(raw.ConeWidthCapLength, "ConeWidthCapLength", POSITIVE, cones),
+		coneCloseNear = field(raw.ConeCloseNear, "ConeCloseNear", POSITIVE, cones),
+		coneCloseFar = field(raw.ConeCloseFar, "ConeCloseFar", POSITIVE, cones),
+		coneCloseMin = field(raw.ConeCloseMin, "ConeCloseMin", SHARE, cones),
+		coneCloseSteps = field(raw.ConeCloseSteps, "ConeCloseSteps", WHOLE, cones),
+		coneGlowTexture = glowTextureOf(raw.ConeGlowTexture, id, warn),
 		patchT = field(raw.PatchT, "PatchT", UNIT, cones),
+		patchBrightness = field(raw.PatchBrightness, "PatchBrightness", BRIGHTNESS, cones),
 		patchImage = imageOf(raw.PatchImage, id, warn),
 		patchHaloScale = field(raw.PatchHaloScale, "PatchHaloScale", SCALE, cones),
 		patchLift = field(raw.PatchLift, "PatchLift", POSITIVE, cones),
@@ -276,25 +325,36 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		laserReach = field(raw.LaserReach, "LaserReach", POSITIVE, fans),
 		laserPanOut = field(raw.LaserPanOut, "LaserPanOut", PAN, fans),
 		laserPanIn = field(raw.LaserPanIn, "LaserPanIn", PAN, fans),
-		laserPitchOutLow = outLow,
 		laserPitchOutHigh = outHigh,
-		laserPitchDownLow = downLow,
 		laserPitchDownHigh = downHigh,
-		laserPitchInLow = inLow,
 		laserPitchInHigh = inHigh,
+		laserPitchCurve = curve,
 		washRange = field(raw.WashRange, "WashRange", LIGHT_RANGE, "its drum washes keep their built reach"),
 	})
 end
 
 function VenueBeams.hasCones(beams: Beams): boolean
 	return beams.headAngle ~= nil
-		and beams.coneBeams ~= nil
 		and beams.coneReach ~= nil
 		and beams.coneRefresh ~= nil
 		and beams.coneStep ~= nil
 		and beams.coneBrightness ~= nil
-		and beams.coneT ~= nil
+		and beams.coneCoreT ~= nil
+		and beams.coneGlowT ~= nil
+		and beams.coneGlowWidth ~= nil
+		and beams.coneRestT ~= nil
+		and beams.conePeakT ~= nil
+		and beams.coneRestLevel ~= nil
+		and beams.coneFadePower ~= nil
+		and beams.coneSegments ~= nil
+		and beams.coneWidthCapLength ~= nil
+		and beams.coneCloseNear ~= nil
+		and beams.coneCloseFar ~= nil
+		and beams.coneCloseMin ~= nil
+		and beams.coneCloseSteps ~= nil
+		and beams.coneGlowTexture ~= nil
 		and beams.patchT ~= nil
+		and beams.patchBrightness ~= nil
 		and beams.patchHaloScale ~= nil
 		and beams.patchLift ~= nil
 		and beams.patchThick ~= nil
@@ -311,31 +371,21 @@ function VenueBeams.headCap(beams: Beams): StadiumHeadCap.Values?
 end
 
 -- a class's window in radians from its degrees
-local function windowOf(pan: number, low: number, high: number): LaserScan.Window
-	return table.freeze({ pan = math.rad(pan), low = math.rad(low), high = math.rad(high) })
+local function windowOf(pan: number, high: number, curve: number): LaserScan.Window
+	return table.freeze({ pan = math.rad(pan), high = math.rad(high), curve = curve })
 end
 
 function VenueBeams.laserScan(beams: Beams): LaserScan.Classes?
 	local panOut, panIn = beams.laserPanOut, beams.laserPanIn
-	local outLow, outHigh = beams.laserPitchOutLow, beams.laserPitchOutHigh
-	local downLow, downHigh = beams.laserPitchDownLow, beams.laserPitchDownHigh
-	local inLow, inHigh = beams.laserPitchInLow, beams.laserPitchInHigh
-	if
-		panOut == nil
-		or panIn == nil
-		or outLow == nil
-		or outHigh == nil
-		or downLow == nil
-		or downHigh == nil
-		or inLow == nil
-		or inHigh == nil
-	then
+	local outHigh, downHigh = beams.laserPitchOutHigh, beams.laserPitchDownHigh
+	local inHigh, curve = beams.laserPitchInHigh, beams.laserPitchCurve
+	if panOut == nil or panIn == nil or outHigh == nil or downHigh == nil or inHigh == nil or curve == nil then
 		return nil
 	end
 	return table.freeze({
-		out = windowOf(panOut, outLow, outHigh),
-		down = windowOf(panOut, downLow, downHigh),
-		inward = windowOf(panIn, inLow, inHigh),
+		out = windowOf(panOut, outHigh, curve),
+		down = windowOf(panOut, downHigh, curve),
+		inward = windowOf(panIn, inHigh, curve),
 	})
 end
 

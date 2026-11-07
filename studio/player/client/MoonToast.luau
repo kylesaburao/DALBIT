@@ -9,10 +9,11 @@
 -- The pill is the shared HudChips.pill at PillSize Large, its glyph HudIcons' crescent or gift. It sizes itself to its
 -- words (AutomaticSize X); the toast wraps it in a CanvasGroup as wide as it, inset by the ring's width, so it fades
 -- whole without clipping the ring, and places itself anew whenever that width settles.
--- A notice (FlashNotice) comes in two forms and shows the one FlashNoticeRules.pick takes for its row
+-- A notice (FlashNotice) comes in three forms and shows the one FlashNoticeRules.pick takes for its row
 -- (MoonRules.toastRoom, its pill MoonRules.toastWidth over the words' HudText.width at the Chip size): picked as it
--- starts and on every placing, so a panel opening over it changes its words, and hides it while neither fits. Neither
--- fitting the whole screen shows the short form past the margins with a warning, once. A notice reports once whether it
+-- starts and on every placing, so a panel opening over it changes its words, and hides it while none fits. None fitting
+-- the whole screen (one narrower than a phone's, as a folding phone's cover) shows the tight form past the margins with a
+-- warning, once. A notice reports once whether it
 -- was seen: true the moment it has been in view (on the GUI, not hidden, before its fade out) for ToastSeconds in
 -- all, the time a points toast gets (FlashNoticeRules.sighting); false once it has gone if its show ended short of that.
 --   MoonToast.new(gui, look, state, V, sync, panelLeft) -> Toast
@@ -141,10 +142,11 @@ function MoonToast.new(
 		local fullW = MoonRules.toastWidth(measured[forms.full], padX, look.ringWidth, s)
 		local shortW = MoonRules.toastWidth(measured[forms.short], padX, look.ringWidth, s)
 		local room = MoonRules.toastRoom(gui.AbsoluteSize.X, left, s, V)
-		local words = FlashNoticeRules.pick(forms, fullW, shortW, room, left ~= nil)
-		if words == forms.short and shortW > room and not spilled then
+		local tightW = MoonRules.toastWidth(measured[forms.tight], padX, look.ringWidth, s)
+		local words = FlashNoticeRules.pick(forms, fullW, shortW, tightW, room, left ~= nil)
+		if words == forms.tight and tightW > room and not spilled then
 			spilled = true
-			warn(string.format("%s: %s is %.0f px on %.0f px of room", MODULE, forms.short, shortW, room))
+			warn(string.format("%s: %s is %.0f px on %.0f px of room", MODULE, forms.tight, tightW, room))
 		end
 		return words
 	end
@@ -246,11 +248,12 @@ function MoonToast.new(
 	function toast.fits(forms: FlashNoticeRules.Forms): boolean
 		textWidth(forms.full)
 		textWidth(forms.short)
+		textWidth(forms.tight)
 		return pick(forms) ~= nil
 	end
 
 	function toast.notice(forms: FlashNoticeRules.Forms, seconds: number, done: (counted: boolean) -> ())
-		if measured[forms.full] == nil or measured[forms.short] == nil then
+		if measured[forms.full] == nil or measured[forms.short] == nil or measured[forms.tight] == nil then
 			warn(MODULE .. ": a notice without a fits first: its words dropped: " .. forms.full)
 			done(false)
 			return

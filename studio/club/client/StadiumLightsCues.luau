@@ -1,5 +1,5 @@
 --!strict
--- The stadium's staff LIGHTS cues on each client (brief 46 item 38): VenueRigSession's receiver for the cue ClubLights
+-- The stadium's staff LIGHTS cues on each client (brief 46 item 38): RigStadium's receiver for the cue ClubLights
 -- publishes on the venue's Configuration (ClubLightsNames.Attr: Kind, At, Until). Thin runtime glue over StadiumLightsRules,
 -- which says what each kind shows; the session shows it on its own rig. CONFETTI and FOG BLAST are StadiumBlasts'.
 --   StadiumLightsCues.start(deps) -> Handle?
@@ -20,7 +20,7 @@
 -- it set; a cue running in both venues at once shows the last written until one ends.
 -- ECLIPSE's Sweep flag isn't set here (RaveRig reads it). State: each handle's own; the module holds none. Nothing it sets
 -- replicates. Test: the decisions are StadiumLightsRules' (studio/club/tests/show/stadium_lights.luau) and the session's
--- wiring studio/club/tests/stadium_render.luau. ModuleScript at ReplicatedStorage.DalbitClub.StadiumLightsCues. Mirror of
+-- wiring studio/club/tests/stadium_render_leds.luau. ModuleScript at ReplicatedStorage.DalbitClub.StadiumLightsCues. Mirror of
 -- studio/club/client/StadiumLightsCues.luau.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

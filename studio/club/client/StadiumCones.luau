@@ -1,22 +1,28 @@
 --!strict
--- The stadium heads' drawn light cones and floor patches (brief 44 answers 2 to 5), for StadiumRig when the venue's
--- Beams set every cone value (VenueBeams.hasCones). Roblox glue over ConeShape's maths; client-side, nothing replicates.
+-- The stadium heads' drawn light cones and floor patches (brief 44 answers 2 to 5, brief 46 item 66), for StadiumRig when
+-- the venue's Beams set every cone value (VenueBeams.hasCones). Roblox glue over ConeShape's maths; client-side, nothing replicates.
 -- Each bound head with a lens and a core beam gets, once per bind of its model (kept across a rebind of the same model):
 -- a carrier part in one client Folder under workspace (StadiumRigNames.ConesFolder, outside the rig, so the rig's
 -- DescendantAdded watch and StadiumHeads' lens beams never see it), anchored, with no collision, query, touch or shadow
 -- and fully transparent, carried at the lens by StadiumHeads.carry (moved with the Tilt in the frame's one BulkMoveTo).
--- It holds 2N Attachments and N Beams (N the venue's coneBeams, FaceCamera off, one segment, no curve, Brightness the
--- venue's coneBrightness, LightEmission, LightInfluence, ZOffset and texture the built core beam's): the ribbons round
--- the cone's surface (ConeShape.ribbons), each facing outward by FACE_AXIS, from the lens's radius (half the core's
--- Width0) opening at the venue's head angle. The cone's axis is the built core beam's Attachment0 to Attachment1, in the lens's own space. It
+-- It holds two Attachments, at the axis's start and at the cone's length along it, and two Beams between them, ECLIPSE's
+-- way of drawing a head (ClubRigHeads, Build/Club's headBeams): a core and a wider glow, FaceCamera on, look.segments
+-- segments, no curve, Brightness the venue's coneBrightness, LightEmission, LightInfluence, ZOffset and texture the built
+-- core beam's, the glow instead showing the venue's glowTexture once over its length. The core's Width0 is the lens's
+-- diameter (the built core's Width0) and its Width1 ConeShape.farWidth at its length, opening at the venue's head angle up
+-- to look.widthCap studs; the glow's are those times glowWidth. The core's opacity at the lens is ConeShape.coreOpacity at
+-- the head's level, the glow's ConeShape.glowOpacity of that, both times the share left near the viewer
+-- (ConeShape.closeShare, in look.closeSteps steps). Each fades by ConeShape.fadeTransparency over ConeShape.FADE_POINTS to
+-- ConeShape.SHAFT_END_T at the far end, so no far edge shows. The cone's axis is the built core beam's Attachment0 to
+-- Attachment1, in the lens's own space. It
 -- also holds the pool, one soft gradient where the axis lands on an upward face: a see-through part (StadiumRigNames.Pool,
 -- patchThick across) lying on the surface hit, lifted patchLift, its X along the beam's lean and its Y the surface's
 -- normal, holding two Attachments on its X and one Beam between them, a flat quad over the pool's whole ellipse. The quad
 -- shows the venue's image (values.image, a white radial gradient) once over its length and width (TextureMode Stretch),
 -- so the image's own alpha is the falloff. A Beam, not a Decal or a SurfaceGui: LightEmission POOL_EMISSION adds it to the
 -- dark floor and LightInfluence POOL_INFLUENCE keeps the scene's light off it, Color tints the white image, and a new size
--- is two attachments and a width, with no part to resize (dressed as the ribbons, FaceCamera off, facing up by FACE_AXIS,
--- Segments POOL_SEGMENTS, the ribbons' brightness). Its rim radius is the cone's far radius times patchHaloScale, stretched
+-- is two attachments and a width, with no part to resize (FaceCamera off, facing up by FACE_AXIS, Segments POOL_SEGMENTS,
+-- Brightness the venue's patchBrightness). Its rim radius is the cone's far radius times patchHaloScale, stretched
 -- along the lean (ConeShape.stretch and lean). Its Transparency is uniform: seq(patchT, level). With no image the cones
 -- draw no pools, warned once.
 --   StadiumCones.new(root, values, warn, bodies) -> Cones
@@ -31,28 +37,33 @@
 --     or core attachments gets none, warned once per head. Its SpotLight is off from now on (StadiumHeads.light keeps it
 --     off with values.cones)
 --   StadiumCones.drop(cones, index)
---     that head's cone destroyed (it left the rig)
+--     that head's cone destroyed, its beams and pool with its carrier (it left the rig)
 --   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq)
---     after StadiumHeads.step and light: the cone's light from h.lit (the ribbons on while lit, their Color the head's
---     colour and Transparency seq(coneT, level); the pool's quad's Color the head's colour and its Transparency
---     seq(patchT, level)), each written only when the level step or colour changes. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
+--     after StadiumHeads.step and light: the cone's light from h.lit (both beams on while lit, their Color the head's
+--     colour, their Brightness coneBrightness at any level; the pool's quad's Color the
+--     head's colour and its Transparency seq(patchT, level), which the viewer's distance never touches), each written only
+--     when the level step or colour changes, and both beams' Transparency written only when the level step or the
+--     viewer's close step changes. The viewer is workspace.CurrentCamera, read once per sweep of the cones; with no camera
+--     a beam doesn't dim, warned once. While lit it casts workspace:Raycast from the lens along the axis for coneReach when the head moved
 --     this frame (moved: StadiumHeads.step's answer) or coneRefresh seconds after its last cast or on its first lit
---     frame. Each ribbon has its own length, the smallest of coneReach, its stop on the plan's floor plane (world Y
---     floorY plus lift, normal up, always, so no attachment reaches the floor's surface) and its stop on the axis hit's plane (when there is a hit), by ConeShape.planeLength at
---     its far edge's two corners, so no ribbon is drawn under either; a high-side ribbon runs on past the axis's length
---     to the plane. A ribbon's far attachment and width are written at once when its length is shorter than the one
---     written, so its far edge is never under a plane, and when longer only once it grew by coneStep or more. With
+--     frame. The cone has one length, the smallest of coneReach, its stop on the plan's floor plane (world Y floorY plus
+--     lift, normal up, always, so its far ring never reaches the floor's surface) and its stop on the axis hit's plane
+--     (when there is a hit), each by ConeShape.planeStop with the cone's true radius, which is never under the drawn
+--     width's, so a leaning cone stops short of its axis's hit and fades out above the floor. The far attachment and both
+--     Width1s are written at once when the length is shorter than the one written, so the far ring is never under a plane,
+--     and when longer only once it grew by coneStep or more. With
 --     a hit on an upward face (ConeShape.landsOn at ConeShape.LAND_MIN_NY) the pool's frame goes into parts and frames and
 --     its quad's size is written when either diameter moved by coneStep or more; with no hit or any other face the quad
 --     is disabled and the pool stays where it was
 --   StadiumCones.dark(cones, index)
---     the ribbons and the pool's quad off (the head is dark)
+--     both beams and the pool's quad off (the head is dark)
 --   StadiumCones.close(cones, heads)
 --     every cone destroyed, each carrier first taken off its head (heads: StadiumRig's by index), and the folder
--- Allocation per frame: none but the pools' and moved heads' frames and a quad's two positions when its size moved a step;
--- the colour sequence once per colour change.
+-- Allocation per frame: none but the camera's one frame, the pools' and moved heads' frames and a quad's two positions when
+-- its size moved a step; the colour sequence once per colour change; the beams' fades once per level and close step in a
+-- Cones record's cache.
 -- State: each Cones record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumCones.
--- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render.luau.
+-- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render_heads.luau.
 local BeamCast = require("./BeamCast")
 local ConeShape = require("./ConeShape")
 local FixturePose = require("./FixturePose")
@@ -61,39 +72,61 @@ local StadiumRigNames = require("./StadiumRigNames")
 
 type Head = StadiumHeads.Head
 
--- which attachment axis carries a ribbon's face normal (the cone's outward radial at its angle): Roblox doesn't
--- document which axis a FaceCamera-off Beam faces, so the choice is held here alone; the Y axis (the attachment's
--- UpVector, its SecondaryAxis). The Play run checks it: a wrong axis shows ribbons edge-on round the axis
+-- which attachment axis carries a flat Beam's face normal (the pool's): Roblox doesn't document which axis a FaceCamera-off
+-- Beam faces, so the choice is held here alone; the Y axis (the attachment's UpVector, its SecondaryAxis). The Play run checks it: a wrong axis shows the pool edge-on
 local FACE_AXIS: ConeShape.Axis = ConeShape.Axis.Y
 local HIDDEN = 1 -- a part's Transparency when fully see-through (Roblox's top)
 local NEVER = -1 -- a written level, channel or size no cone ever has, so the first write always lands
-local UP = Vector3.new(0, 1, 0) -- the plan floor's normal
 local POOL_IMAGE_WARNING = "pool:image" -- the once-only key of the warning that the venue has no pool image
+local CAMERA_WARNING = "cones:camera" -- the once-only key of the warning that there is no camera to dim the beams for
 -- a pool's normal and its X in its own part's space: the part's Y is the surface's normal, its X the beam's lean
 local POOL_NORMAL: ConeShape.Vec = table.freeze({ x = 0, y = 1, z = 0 })
 local POOL_LEAN: ConeShape.Vec = table.freeze({ x = 1, y = 0, z = 0 })
+-- what makes a stretched image lie once along a Beam (TextureLength under TextureMode Stretch: the Beam reference's meaning)
+local STRETCHED_ONCE = 1
 -- what makes a pool's Beam one lit, unshaded quad of the whole image (the Beam reference's meanings, so not Kit's looks):
 local POOL_EMISSION = 1 -- LightEmission's top: its colour adds to what is behind it
 local POOL_INFLUENCE = 0 -- LightInfluence's bottom: the scene's light doesn't shade it
 local POOL_SEGMENTS = 1 -- one straight quad
-local POOL_REPEATS = 1 -- TextureLength under TextureMode Stretch: the image once over the whole length
 local POOL_SCROLL = 0 -- TextureSpeed: the image stays still
 
--- the venue's cone values (StadiumRig's deps.cones; VenueRigSession reads them from VenueBeams): angle the full opening
--- (degrees), count the ribbons, reach (studs) the length with no hit, refresh (seconds) a still head's casts, step
--- (studs) the least growth in a length, or change in a size, written, brightness the ribbons' Beam.Brightness, coneT the
--- ribbons' transparency at a full level, patchT the pool's, image its Beam.Texture (nil: no pools), haloScale its rim
--- radius over the cone's own, lift and thick (studs) its lift off the surface (and the ribbons' off the plan floor) and its
--- part's size, stretchMax the ellipse's stretch at most, floorY the world height of the venue's plan floor
+-- the beams' look: restT and peakT the core's transparency at the lens at restLevel and at a full level, fadePower the
+-- power its opacity falls by along the length, segments each beam's Beam.Segments, widthCap (studs) the length past which
+-- the width stops growing, closeNear and closeFar (studs) a viewer's distance at which a beam dims to closeMin and at which
+-- it doesn't dim, in closeSteps steps
+export type Look = {
+	restT: number,
+	peakT: number,
+	restLevel: number,
+	fadePower: number,
+	segments: number,
+	widthCap: number,
+	closeNear: number,
+	closeFar: number,
+	closeMin: number,
+	closeSteps: number,
+}
+-- the venue's cone values (StadiumRig's deps.cones; RigStadium reads them from VenueBeams): angle the full opening
+-- (degrees), reach (studs) the length with no hit, refresh (seconds) a still head's casts, step (studs) the least growth in
+-- a length, or change in a size, written, brightness the two beams' Beam.Brightness, coreT and glowT the transparencies
+-- whose opacities' ratio sets the glow against the core, glowWidth the glow's widths over the core's, look the beams' look,
+-- glowTexture the glow's texture, patchT the pool's transparency, patchBrightness its Beam.Brightness, image its
+-- Beam.Texture (nil: no pools), haloScale its rim radius over the cone's own, lift and thick (studs) its lift off the
+-- surface (and the cone's stop off the plan floor) and its part's size, stretchMax the ellipse's stretch at most, floorY
+-- the world height of the venue's plan floor
 export type Values = {
 	angle: number,
-	count: number,
 	reach: number,
 	refresh: number,
 	step: number,
 	brightness: number,
-	coneT: number,
+	coreT: number,
+	glowT: number,
+	glowWidth: number,
+	look: Look,
+	glowTexture: string,
 	patchT: number,
+	patchBrightness: number,
 	image: string?,
 	haloScale: number,
 	lift: number,
@@ -112,13 +145,9 @@ export type Cone = {
 	model: Model,
 	carrier: Part,
 	offset: CFrame,
-	far: { Attachment },
-	beams: { Beam },
-	radials: { Vector3 },
-	-- each ribbon's corner radial in the lens's space (its edge shared with the previous ribbon; its other edge is the
-	-- next ribbon's corner) and each corner's length this cast, reused so a cast allocates nothing
-	corners: { Vector3 },
-	limits: { number },
+	far: Attachment,
+	core: Beam,
+	glow: Beam,
 	-- the axis in the lens's space: its start at the lens and its unit direction
 	origin: Vector3,
 	dir: Vector3,
@@ -126,12 +155,17 @@ export type Cone = {
 	tanHalf: number,
 	-- nil when the venue has no image
 	pool: Pool?,
-	-- what was last written: each ribbon's length, the pool's cone-radius diameters, the level, the colour and whether
-	-- the pool's quad is on
-	lengths: { number },
+	-- the axis in the world at the last cast, which a moving head makes every frame and a lit one before its first fade
+	from: Vector3,
+	along: Vector3,
+	-- what was last written: the cone's length, the pool's cone-radius diameters, the level, the fades' level and close
+	-- step, the colour and whether the pool's quad is on
+	length: number,
 	major: number,
 	minor: number,
 	level: number,
+	fadeLevel: number,
+	closeStep: number,
 	r: number,
 	g: number,
 	b: number,
@@ -139,7 +173,11 @@ export type Cone = {
 	hit: boolean,
 	since: number,
 	due: boolean,
+	-- the sweep this cone last asked for the viewer in
+	sweep: number,
 }
+-- a level and close step's two fades
+type Fade = { core: NumberSequence, glow: NumberSequence }
 export type Cones = {
 	root: Instance,
 	bodies: { string },
@@ -148,6 +186,11 @@ export type Cones = {
 	values: Values,
 	byIndex: { [number]: Cone },
 	warn: StadiumHeads.Warn,
+	-- the beams' fades by level (a boost's held at a full one) and close step, made once
+	fades: { [number]: { [number]: Fade } },
+	-- the sweep's count, moved on by the first cone to ask a second time, and the viewer's place read for it
+	sweep: number,
+	viewer: Vector3?,
 }
 
 local StadiumCones = {}
@@ -172,6 +215,9 @@ function StadiumCones.new(root: Instance, values: Values, warn: StadiumHeads.War
 		values = values,
 		byIndex = {},
 		warn = warn,
+		fades = {},
+		sweep = 0,
+		viewer = nil,
 	}
 	StadiumCones.relist(cones)
 	if values.image == nil then
@@ -219,13 +265,13 @@ local function part(size: Vector3, frame: CFrame, name: string): Part
 	return p
 end
 
--- a new Beam dressed as the core beam, the venue's brightness, one that stays off until lit
-local function dressed(core: Beam, values: Values): Beam
+-- a new Beam dressed as the core beam, at brightness, one that stays off until lit
+local function dressed(core: Beam, brightness: number): Beam
 	local b = Instance.new("Beam")
 	b.FaceCamera = false
 	b.CurveSize0, b.CurveSize1 = 0, 0
 	b.LightEmission, b.LightInfluence, b.Brightness, b.ZOffset =
-		core.LightEmission, core.LightInfluence, values.brightness, core.ZOffset
+		core.LightEmission, core.LightInfluence, brightness, core.ZOffset
 	b.Texture, b.TextureLength, b.TextureMode, b.TextureSpeed =
 		core.Texture, core.TextureLength, core.TextureMode, core.TextureSpeed
 	b.Color, b.Transparency = core.Color, core.Transparency
@@ -233,32 +279,30 @@ local function dressed(core: Beam, values: Values): Beam
 	return b
 end
 
--- one ribbon: its two attachments at the lens's ring (its far one put by length) and its Beam, like the core
-local function ribbon(c: Cone, core: Beam, r: ConeShape.Ribbon, k: number, values: Values)
-	local radial = Vector3.new(r.radial.x, r.radial.y, r.radial.z)
-	local x = Vector3.new(r.axis.x, r.axis.y, r.axis.z)
-	local y = Vector3.new(r.secondary.x, r.secondary.y, r.secondary.z)
-	local near = Instance.new("Attachment")
-	near.CFrame = CFrame.fromMatrix(c.origin + radial * ConeShape.apothem(c.r0, values.count), x, y)
-	near.Parent = c.carrier
-	local far = Instance.new("Attachment")
-	far.CFrame = CFrame.fromMatrix(c.origin + c.dir * values.reach, x, y)
-	far.Parent = c.carrier
-	local b = dressed(core, values)
-	b.Segments = 1
-	b.Width0 = ConeShape.chord(c.r0, values.count)
-	b.Attachment0, b.Attachment1 = near, far
-	b.Parent = c.carrier
-	c.radials[k], c.far[k], c.beams[k] = radial, far, b
-	c.corners[k], c.limits[k] = Vector3.new(r.corner.x, r.corner.y, r.corner.z), values.reach
+-- an attachment on the carrier at position, in the carrier's space
+local function endAt(carrier: Part, position: Vector3): Attachment
+	local a = Instance.new("Attachment")
+	a.Position = position
+	a.Parent = carrier
+	return a
 end
 
--- ribbon k's far end at length: its far attachment on its centre line and its far width
-local function lengthen(c: Cone, k: number, length: number, values: Values)
-	c.lengths[k] = length
-	local r1 = ConeShape.farRadius(c.r0, values.angle, length)
-	c.far[k].Position = c.origin + c.dir * length + c.radials[k] * ConeShape.apothem(r1, values.count)
-	c.beams[k].Width1 = ConeShape.chord(r1, values.count)
+-- one of the cone's camera-facing beams between its two ends, width0 at the lens; its Width1 comes with the length
+local function shaftBeam(core: Beam, values: Values, near: Attachment, far: Attachment, width0: number): Beam
+	local b = dressed(core, values.brightness)
+	b.FaceCamera = true
+	b.Segments = values.look.segments
+	b.Width0 = width0
+	b.Attachment0, b.Attachment1 = near, far
+	return b
+end
+
+-- the cone's far end at length: its far attachment on the axis and both beams' far widths
+local function lengthen(c: Cone, length: number, values: Values)
+	c.length = length
+	local width = ConeShape.farWidth(c.r0, values.angle, length, values.look.widthCap)
+	c.far.Position = c.origin + c.dir * length
+	c.core.Width1, c.glow.Width1 = width, width * values.glowWidth
 end
 
 -- an attachment on the pool's part, at its centre until spread, its X along the part's and FACE_AXIS the surface's normal
@@ -275,11 +319,11 @@ local function poolOn(carrier: Part, core: Beam, frame: CFrame, values: Values, 
 	local thick = values.thick
 	local pool = part(Vector3.new(thick, thick, thick), frame, StadiumRigNames.Pool)
 	local near, far = poolEnd(pool), poolEnd(pool)
-	local b = dressed(core, values)
+	local b = dressed(core, values.patchBrightness)
 	b.LightEmission, b.LightInfluence = POOL_EMISSION, POOL_INFLUENCE
 	b.Segments = POOL_SEGMENTS
 	b.Texture, b.TextureMode, b.TextureLength, b.TextureSpeed =
-		image, Enum.TextureMode.Stretch, POOL_REPEATS, POOL_SCROLL
+		image, Enum.TextureMode.Stretch, STRETCHED_ONCE, POOL_SCROLL
 	b.Width0, b.Width1 = 0, 0
 	b.Attachment0, b.Attachment1 = near, far
 	b.Parent = pool
@@ -287,7 +331,7 @@ local function poolOn(carrier: Part, core: Beam, frame: CFrame, values: Values, 
 	return { part = pool, quad = b, near = near, far = far }
 end
 
--- a new cone for h: its carrier at the lens, its ribbons and its patch, or nil (warned)
+-- a new cone for h: its carrier at the lens, its two beams and its patch, or nil (warned)
 local function make(cones: Cones, h: Head): Cone?
 	local lens, origin, dir, offset = axisOf(cones, h)
 	local core = h.core
@@ -299,24 +343,33 @@ local function make(cones: Cones, h: Head): Cone?
 	local carrier = part(lens.Size, frame, h.model.Name)
 	local image = values.image
 	local pool = if image ~= nil then poolOn(carrier, core, frame, values, image) else nil
+	local near = endAt(carrier, origin)
+	local far = endAt(carrier, origin + dir * values.reach)
+	local coreBeam = shaftBeam(core, values, near, far, core.Width0)
+	local glow = shaftBeam(core, values, near, far, core.Width0 * values.glowWidth)
+	glow.Texture, glow.TextureMode, glow.TextureLength = values.glowTexture, Enum.TextureMode.Stretch, STRETCHED_ONCE
+	coreBeam.Parent = carrier
+	glow.Parent = carrier
 	local c: Cone = {
 		model = h.model,
 		carrier = carrier,
 		offset = offset,
-		far = table.create(values.count),
-		beams = table.create(values.count),
-		radials = table.create(values.count),
-		corners = table.create(values.count),
-		limits = table.create(values.count),
+		far = far,
+		core = coreBeam,
+		glow = glow,
 		origin = origin,
 		dir = dir,
 		r0 = core.Width0 / 2,
 		tanHalf = ConeShape.tanHalf(values.angle),
 		pool = pool,
-		lengths = table.create(values.count),
+		from = frame.Position,
+		along = dir,
+		length = values.reach,
 		major = NEVER,
 		minor = NEVER,
 		level = NEVER,
+		fadeLevel = NEVER,
+		closeStep = NEVER,
 		r = NEVER,
 		g = NEVER,
 		b = NEVER,
@@ -324,12 +377,9 @@ local function make(cones: Cones, h: Head): Cone?
 		hit = false,
 		since = 0,
 		due = true,
+		sweep = cones.sweep,
 	}
-	local shape = ConeShape.ribbons({ x = dir.X, y = dir.Y, z = dir.Z }, values.angle, values.count, FACE_AXIS)
-	for k, r in shape do
-		ribbon(c, core, r, k, values)
-		lengthen(c, k, values.reach, values)
-	end
+	lengthen(c, values.reach, values)
 	carrier.Parent = cones.folder
 	return c
 end
@@ -371,21 +421,83 @@ local function show(c: Cone)
 	end
 end
 
--- the level on the ribbons and the pool's quad and the head's colour on both, each written only when it moved a step
-local function light(c: Cone, lit: FixturePose.Light, values: Values, seq: StadiumHeads.Seq)
+-- a beam's fade from its opacity at the lens to none at its far end
+local function fadeOf(opacity: number, power: number): NumberSequence
+	local points = table.create(#ConeShape.FADE_POINTS)
+	for k, t in ConeShape.FADE_POINTS do
+		points[k] = NumberSequenceKeypoint.new(t, ConeShape.fadeTransparency(opacity, t, power))
+	end
+	return NumberSequence.new(points)
+end
+
+-- the two beams' fades at a level and a close step, made once
+local function fades(cones: Cones, level: number, step: number): Fade
+	local byStep = cones.fades[level]
+	if byStep == nil then
+		byStep = {}
+		cones.fades[level] = byStep
+	end
+	local found: Fade? = byStep[step]
+	if found ~= nil then
+		return found
+	end
+	local v, look = cones.values, cones.values.look
+	local share = ConeShape.stepShare(step, look.closeMin, look.closeSteps)
+	local core = ConeShape.coreOpacity(level, look.restLevel, look.restT, look.peakT)
+	local made: Fade = {
+		core = fadeOf(core * share, look.fadePower),
+		glow = fadeOf(ConeShape.glowOpacity(core, v.coreT, v.glowT) * share, look.fadePower),
+	}
+	byStep[step] = made
+	return made
+end
+
+-- the viewer's place, read once a frame: StadiumRig updates the cones one by one with no call for the frame, so the first
+-- cone to ask a second time since the last read starts a new sweep. Nil with no camera, warned once
+local function viewerOf(cones: Cones, c: Cone): Vector3?
+	if c.sweep == cones.sweep then
+		cones.sweep += 1
+		local camera: Camera? = workspace.CurrentCamera
+		if camera ~= nil then
+			cones.viewer = camera.CFrame.Position
+		else
+			cones.viewer = nil
+			cones.warn(CAMERA_WARNING, "there is no current camera; the cones' beams don't dim near the viewer")
+		end
+	end
+	c.sweep = cones.sweep
+	return cones.viewer
+end
+
+-- the beams' fades at the level and the viewer's close step, written only when either moved a step; a boost's level is
+-- held at a full one, as its opacity is
+local function dim(cones: Cones, c: Cone)
+	local look = cones.values.look
+	local share = 1
+	local viewer = viewerOf(cones, c)
+	if viewer ~= nil then
+		local o, d = c.from, c.along
+		local distance = ConeShape.axisDistance(viewer.X, viewer.Y, viewer.Z, o.X, o.Y, o.Z, d.X, d.Y, d.Z, c.length)
+		share = ConeShape.closeShare(distance, look.closeNear, look.closeFar, look.closeMin)
+	end
+	local level = math.min(c.level, 1)
+	local step = ConeShape.closeStep(share, look.closeMin, look.closeSteps)
+	if level ~= c.fadeLevel or step ~= c.closeStep then
+		c.fadeLevel, c.closeStep = level, step
+		local fade = fades(cones, level, step)
+		c.core.Transparency, c.glow.Transparency = fade.core, fade.glow
+	end
+end
+
+-- the beams' on, the pool's quad's level and the head's colour on them, each written only when it moved a step
+local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: StadiumHeads.Seq)
+	local values = cones.values
 	local level = if lit.on then lit.level else 0
 	local pool = c.pool
 	if level ~= c.level then
 		c.level = level
 		local on = level > 0
-		for _, b in c.beams do
-			b.Enabled = on
-			if on then
-				b.Transparency = seq(values.coneT, level)
-				-- a boosted flash's level is over 1: the ribbons take it in Brightness too, as a 0.9 Transparency hardly moves
-				b.Brightness = values.brightness * math.max(level, 1)
-			end
-		end
+		c.core.Enabled, c.glow.Enabled = on, on
 		if on and pool ~= nil then
 			pool.quad.Transparency = seq(values.patchT, level)
 		end
@@ -396,9 +508,7 @@ local function light(c: Cone, lit: FixturePose.Light, values: Values, seq: Stadi
 	c.r, c.g, c.b = lit.r, lit.g, lit.b
 	local colour = Color3.new(lit.r, lit.g, lit.b)
 	local s = ColorSequence.new(colour)
-	for _, b in c.beams do
-		b.Color = s
-	end
+	c.core.Color, c.glow.Color = s, s
 	if pool ~= nil then
 		pool.quad.Color = s
 	end
@@ -434,49 +544,30 @@ local function patch(
 	table.insert(frames, CFrame.fromMatrix(result.Position + n * v.lift, lean, n))
 end
 
--- each corner's length held to its stop on a plane: normal the plane's unit normal in the lens's space, gap and along
--- the plane's distance from the lens along it and the axis's run along it
-local function clip(c: Cone, gap: number, along: number, normal: Vector3)
-	for k, u in c.corners do
-		local dot = u.X * normal.X + u.Y * normal.Y + u.Z * normal.Z
-		c.limits[k] = math.min(c.limits[k], ConeShape.planeLength(gap, along, dot, c.r0, c.tanHalf))
-	end
-end
-
--- a world direction in the lens's space, from the lens's frame and the axis's start in the world and in that frame
-local function inFrame(lens: CFrame, from: Vector3, origin: Vector3, direction: Vector3): Vector3
-	return lens:PointToObjectSpace(from + direction) - origin
-end
-
--- the ribbons' lengths from the floor's plane and the hit's: a shorter one written at once, a longer one after a step
-local function fit(c: Cone, lens: CFrame, from: Vector3, dir: Vector3, result: RaycastResult?, v: Values)
-	for k in c.limits do
-		c.limits[k] = v.reach
-	end
-	clip(c, v.floorY + v.lift - from.Y, dir.Y, inFrame(lens, from, c.origin, UP))
+-- the cone's one length from the floor's plane and the hit's: a shorter one written at once, a longer one after a step
+local function fit(c: Cone, from: Vector3, dir: Vector3, result: RaycastResult?, v: Values)
+	local length = math.min(v.reach, ConeShape.planeStop(v.floorY + v.lift - from.Y, dir.Y, c.r0, c.tanHalf))
 	if result ~= nil then
 		local n = result.Normal
 		local to = result.Position - from
 		local gap = to.X * n.X + to.Y * n.Y + to.Z * n.Z
-		clip(c, gap, dir.X * n.X + dir.Y * n.Y + dir.Z * n.Z, inFrame(lens, from, c.origin, n))
+		length = math.min(length, ConeShape.planeStop(gap, dir.X * n.X + dir.Y * n.Y + dir.Z * n.Z, c.r0, c.tanHalf))
 	end
-	for k, a in c.limits do
-		local length = ConeShape.ribbonLength(a, c.limits[k % v.count + 1])
-		if length < c.lengths[k] or length - c.lengths[k] >= v.step then
-			lengthen(c, k, length, v)
-		end
+	if length < c.length or length - c.length >= v.step then
+		lengthen(c, length, v)
 	end
 end
 
--- the ribbons' lengths and the pool from a cast along the axis this frame; the ribbons stop on any hit's plane, the pool
+-- the cone's length and the pool from a cast along the axis this frame; the cone stops on any hit's plane, the pool
 -- lands only on an upward face
 local function cast(cones: Cones, c: Cone, h: Head, parts: { BasePart }, frames: { CFrame })
 	local v = cones.values
 	local lens = StadiumHeads.tiltFrame(h) * c.offset
 	local from = lens * c.origin
 	local dir = lens * (c.origin + c.dir) - from
+	c.from, c.along = from, dir
 	local result = workspace:Raycast(from, dir * v.reach, cones.params)
-	fit(c, lens, from, dir, result, v)
+	fit(c, from, dir, result, v)
 	local landed = result ~= nil and ConeShape.landsOn(result.Normal.Y, ConeShape.LAND_MIN_NY)
 	local pool = c.pool
 	c.hit = landed
@@ -500,13 +591,14 @@ function StadiumCones.update(
 		return
 	end
 	local values = cones.values
-	light(c, h.lit, values, seq)
+	light(cones, c, h.lit, seq)
 	if c.level > 0 then
 		c.since += dt
 		if moved or c.due or c.since >= values.refresh then
 			c.since, c.due = 0, false
 			cast(cones, c, h, parts, frames)
 		end
+		dim(cones, c)
 	else
 		c.due = true
 	end
@@ -520,9 +612,7 @@ function StadiumCones.dark(cones: Cones, index: number)
 	end
 	if c.level ~= 0 then
 		c.level = 0
-		for _, b in c.beams do
-			b.Enabled = false
-		end
+		c.core.Enabled, c.glow.Enabled = false, false
 	end
 	c.due = true
 	show(c)
