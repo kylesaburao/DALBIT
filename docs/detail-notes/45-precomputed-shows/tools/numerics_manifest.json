@@ -1012,8 +1012,8 @@
   ],
   "dependencies": {
     "docs/detail-notes/45-precomputed-shows/tools/extract_numerics.luau": "54d4a7766e8ba7c87e383d3d8fae0b115f1d263e73dc26960c0b078215953d21",
-    "docs/detail-notes/45-precomputed-shows/tools/generate.py": "86bf88a4d7efd79bab00fe58ab6771531e851cbfe15cf8f06fd77c3d40ebf11c",
-    "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py": "a522520d148424a51e3889f2c4915d0ac1aca20fe757c07c1ceb86b3dd8dfec2",
+    "docs/detail-notes/45-precomputed-shows/tools/generate.py": "00d636bdfe0d9489921ec67e566b7ea8b934c04730fc5d410f5523e2294f9322",
+    "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py": "874e19293394d47ec912f44184fd5ce488d540c2d36ec0e1caad253894703f5e",
     "docs/detail-notes/45-precomputed-shows/tools/kit_reads.py": "511e5e9e95071fc6dc10b819ec7dad969d135fc0c4ecde3ebea8fe37aea568a2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "f5a22675c814f05626ecfc598c1fa40c6782fa4fa1f8f6f4f852f25249943adc",
     "docs/detail-notes/45-precomputed-shows/tools/sharing.py": "308f76c2450ad9ed733058c61c2cda4744d5ab3f8df043613e1bd5b28ec47170",
@@ -1148,7 +1148,7 @@
     "studio/club/tests/KitReads.luau": "fb80bce7e0212d271e54d5f8ae0c7ef5e8c8b2a3ab2549280ee1466f63c415b6",
     "studio/club/tests/KitShim.luau": "468a4f089541d1e05f2b9ea1dcbd3be44523a4d0719d5a761f079001b84c57bd",
     "studio/gates/kit_source.py": "4576a8a81f7df1c45f4ca46ae84dd46da3dcc0f98e5a79ea53fa6bd40791996a",
-    "studio/gates/luau_bundle.py": "a2bf5a5febaf1f794feb3c80f11bad36421629158914cfe1974c98874876be81",
+    "studio/gates/luau_bundle.py": "480a91304d4d9a8e5fc826f99f91d0e0e0a7da70833da4ef5c413bc7ea4c8f75",
     "studio/gates/tests/build_mock_test.py": "58fef243af3a75101b3760f7cccb94cf6a37389c0a6ab4ec88f8113c66429811",
     "studio/npc/ClubSpots.luau": "405c56c9a4cde1138cf351fff40160d2a47d884725125454b4875c1c6655f96d",
     "studio/npc/Clubbers.luau": "d6af1106409276fd581c9c3603143b51de9a9be1bff757ead8f89c55defc337a",
@@ -4015,6 +4015,7 @@
     "Kit.Sound.Playlists.Hanmadang": "11b3240fb2276fd3586a3d8d252ca512b3cadd05e682f789b7bbc3bbb9657208",
     "Kit.Y0": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
   },
+  "luauMode": "plain",
   "moduleBytes": 20600657,
   "modules": {
     "EclipseEclipseAcidWasteland.luau": {
@@ -4195,7 +4196,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "8166fc7ca5b85efde6c1ac13315a04b74070cc547d7ef612eb3e59d9c1e7f227"
+      "sha256": "d5b84c765521cd5bbd267bbfdd60972a7509eb2033fc9c3c4122f8551beb1ef8"
     },
     "SharedFamilyScene15604287ed3a8657.luau": {
       "bytes": 73194,
@@ -4289,7 +4290,7 @@
   "scope": "all",
   "sharedBytes": 1956371,
   "sharedModuleCount": 22,
-  "sourceDigest": "aad0f922dc80048852a53b5dbc9962d9ba4e2a7de58a175b23b053d6a2576417",
+  "sourceDigest": "4a925d0f8fea35e19ce60e6958b20cdb1bfcdcfa1fd514e3cf2be7a28ef89b93",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
