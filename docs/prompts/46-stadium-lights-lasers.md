@@ -438,3 +438,11 @@ Settled by the director so nothing is left open:
     - Every laser's 5-beam fan holds still, evenly spread across the top third of the target tower (the user, 2026-11-06: "distribute evenly across the top third of the target tower"). No beam moves.
     - Everything else in item 64 stays: shapes rotate every 4 bars, beams cut one beat before the bar, refire white on the downbeat, then the accent. The first 8th after the refire starts with laser 1.
     - Reduce motion: one laser per tower stays lit and steady, no sequence. Owner: b5.
+77. **The stadium's top rings ripple up and down in a sine wave** (the user, 2026-11-06: "the top rings in the stadium move up and down, and they collectively follow a sinusodial pattern"; all the rec except the travel, the user's own).
+    - Pattern: "Ripple, inner to outer": each of the five rings stays a flat, level circle and rises and falls a little behind its neighbour, so a sine wave travels outward.
+    - Travel: "About 6 studs", downward only: the rest position is the top of the movement, because the ring tops sit 0.5 studs under the roof steel.
+    - Timing: "Always, speed follows energy": about one cycle per 16 bars in calm scenes, quickening to one per 4 bars at high energy, locked to the music's beat grid so every player sees the same position.
+    - Hangers: "Stretch with the ring": the 15 hangers lengthen and shorten with their top ends fixed, so rings always look hung.
+    - What moves: rings with everything mounted on them (heads, lasers, LED bars, LED strips, underside lines). The PA, roof steel and cross members stay still.
+    - Lasers: "Beams re-aim to keep the limit": ring lasers and heads ride the ring and their angle corrects, so no laser dips under the wall top (item 65) and a beam's far end stays steady.
+    - Reduce motion: "Hold still at the top". ECLIPSE doesn't change. Owner: b8.

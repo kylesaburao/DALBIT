@@ -2,7 +2,7 @@
 -- Offline tests for the stadium's laser turns (studio/club/client/LaserGroups.luau), on the real plan's rows and the real
 -- room's projector sides: every laser in one group, partners in one group, in one class, at one height and radius, on
 -- opposite sides; 24 lit at every beat and 2 on every tower; every laser on a burst; a nil beat answers one group; keep
--- gives min(lit, 3) nearest the middle; the gate's level; the exempt frames. Run from the repo root:
+-- gives min(lit, 1) nearest the middle; the gate's level; the exempt frames. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_groups.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc = ...
@@ -26,7 +26,7 @@ local P = SeoulPlan.Production
 local STEP = Kit.ShowVenues.hanmadang.Beams.LaserStepBeats
 local LASERS, TOWERS, TOWER_LIT, RING_PAIRS = 72, 8, 2, 12
 local PER_GROUP = LASERS // LaserGroups.COUNT
-local KEPT = 3
+local KEPT = 1
 
 local rows: { [string]: any } = {}
 local list: { any } = {}
@@ -167,10 +167,18 @@ do
 	for k = 1, 5 do
 		whole = LaserGroups.with(whole, k)
 	end
-	middle = LaserGroups.keep(3, whole) and LaserGroups.keep(2, whole) and LaserGroups.keep(4, whole)
-	middle = middle and not LaserGroups.keep(1, whole) and not LaserGroups.keep(5, whole)
-	check(right, "keep gives min(lit, 3) of the lit rays, for every mask")
-	check(middle, "keep takes the middle three of five")
+	middle = LaserGroups.keep(3, whole)
+	for _, k in { 1, 2, 4, 5 } do
+		middle = middle and not LaserGroups.keep(k, whole)
+	end
+	-- with the middle dark the next in order holds the one beam
+	local outer = LaserGroups.with(LaserGroups.with(0, 2), 4)
+	check(
+		LaserGroups.keep(2, outer) and not LaserGroups.keep(4, outer),
+		"with the middle dark, keep takes ray 2 over 4"
+	)
+	check(right, "keep gives min(lit, 1) of the lit rays, for every mask")
+	check(middle, "keep takes the middle one of five")
 	check(LaserGroups.with(0, 1) == 1 and LaserGroups.with(1, 3) == 5, "with sets a ray's bit")
 end
 

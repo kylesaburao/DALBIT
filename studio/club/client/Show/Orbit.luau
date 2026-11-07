@@ -6,7 +6,7 @@
 --     direction (+1 or -1) is the cue's keyed variation (KeyedRandom over the cue's variationKey), fixed per cue;
 --   - f = min(motionScale, allowed): the comfort motion scale shrinks the circle (Comfort.motionScale, never above 1),
 --     and allowed is the rate check. At prepare the circle is measured at LEVELS radius factors k / LEVELS, each over
---     SAMPLES points with the path's analytic velocity at the beat map's shortest beat (PathRate.instantRates;
+--     SAMPLES points with the path's analytic velocity at the beat map's shortest beat (PathRate.worstShare;
 --     samples inside PathRate.SINGULAR_COSINE's cone round the pan axis and unreachable samples are skipped, those
 --     passes left to the renderer's caps), keeping the worst share of the caps per level, nondecreasing
 --     (PathRate.levelShares). Per frame allowed is PathRate.allowedScale at speed motionScale: the largest factor
@@ -84,23 +84,24 @@ function Orbit.valid(params: OrbitParams, zones: { [string]: Zone }): boolean
 		and params.peak <= SHARE_MAX
 end
 
--- the worst share of the caps round the circle at radius factor f, the circle taking periodSeconds
-local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number): number
+-- the worst share of the caps round the circle at radius factor f, the circle taking periodSeconds, at least floor
+local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number, floor: number): number
 	local limits = prepared.fixture.limits
 	if limits == nil then
 		return 0
 	end
-	local worst = 0
+	local worst = floor
 	local w = TAU / periodSeconds
 	local rx, rz = prepared.radiusX * f, prepared.radiusZ * f
+	local center = prepared.center
 	for i = 0, Orbit.SAMPLES - 1 do
 		local a = TAU * i / Orbit.SAMPLES
-		local point = Patterns.orbit(prepared.center, rx, rz, i / Orbit.SAMPLES, 0)
-		local velocity = Vec.new(-rx * w * math.sin(a), 0, rz * w * math.cos(a))
-		local pan, tilt, cosTilt = PathRate.instantRates(prepared.fixture, point, velocity)
-		if pan ~= nil and tilt ~= nil and cosTilt >= PathRate.SINGULAR_COSINE then
-			worst = math.max(worst, PathRate.ratio(limits, pan, tilt))
-		end
+		-- Patterns.orbit's point at phase i / SAMPLES and height 0, with its operand order: this angle divides first, so
+		-- it can round differently from a
+		local phaseAngle = TAU * (i / Orbit.SAMPLES)
+		local px, py, pz = center.x + rx * math.cos(phaseAngle), center.y + 0, center.z + rz * math.sin(phaseAngle)
+		local vx, vz = -rx * w * math.sin(a), rz * w * math.cos(a)
+		worst = PathRate.worstShare(prepared.fixture, limits, worst, px, py, pz, vx, 0, vz)
 	end
 	return worst
 end
@@ -123,8 +124,8 @@ function Orbit.prepare(
 	}
 	if fixture.limits ~= nil then
 		local period = params.periodBeats * shortestBeat
-		prepared.shares = PathRate.levelShares(Orbit.LEVELS, function(f: number): number
-			return shareAt(prepared, period, f)
+		prepared.shares = PathRate.levelShares(Orbit.LEVELS, function(f: number, floor: number): number
+			return shareAt(prepared, period, f, floor)
 		end)
 	end
 	return table.freeze(prepared)
