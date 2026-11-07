@@ -14,6 +14,10 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Process rules (the user, 2026-10-30): these override anything below
 
+- **Fast lane for simple requests** (the user, 2026-11-06: "My problem is it seems to take 1 hour to make a relatively simple feature request"). A request is simple when it changes tuning values or a small runtime behaviour in one system, needs no rebuild and changes nothing shared between venues. The director hands it straight to one `implementer` on its own branch, with no builder, briefing round or Play slot first. It runs the suites that read what changed plus per-file checks, regenerates numerics only if its check says they're stale, merges main, and pushes: Rojo has it live at once. The gate runs once on that candidate. Proofs, the full suite and a Play are skipped; the change joins the next batch's Play, and the user can overrule by looking at it live. Anything bigger takes the normal route.
+- **Plays run in batches** (same answer): builders send checklist items to the director, who runs one Play per batch of merged work, not one per builder. A look the user must judge can jump the queue.
+- **Few messages to the user** (same answer): the user hears about decisions, things to do, finished work and bad news. Waiting states and routine progress stay out of their view unless they ask.
+
 - **Speed first: changes reach MOONLIGHT as soon as possible** (the user, 2026-11-06: "In general I want changes in moonlight in ASAP"; interview answers, all the rec):
   - **Code-only changes** (no rebuild) merge to main once the focused suites and the code-quality gate pass. The Play run and any heavier suite follow against main, and a bug they find gets a quick fix on main.
   - **Ship what's ready.** Anything that works on today's rig goes as soon as it's ready, and the rebuild follows. Don't hold finished work for a slower piece of the same job.
