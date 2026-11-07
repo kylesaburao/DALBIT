@@ -433,7 +433,8 @@ end)
 
 test("the quiet scenes light more than ECLIPSE's, and every scene moves in mirrored pairs", function()
 	for scene, row in ROWS do
-		assert(row.laser.relationship == RoomNames.Relationship.Mirrored, `{scene} isn't mirrored`)
+		local mirrored = row.laser.relationship == RoomNames.Relationship.Mirrored
+		assert(mirrored or row.laser.activeShare == 0, `{scene} lights lasers and isn't mirrored`)
 	end
 	for _, name in { "Void", "Nocturne" } do
 		local scene = (ShowNames.SceneId :: any)[name]

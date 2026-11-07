@@ -7492,7 +7492,7 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                SweepScale over Club's). A coloured beam's Brightness stays
                LaserBrightnessColour at any level, its Transparency fading it; a
                white beam's is LaserBrightness times the frame's share. It is at
-               most LaserReach long, 5 times wider at Brightness 10000 and
+               most LaserReach long, LaserWidth times wider at Brightness 10000 and
                LightEmission 1; a beam showing a colour takes
                LaserBrightnessColour instead, as a Beam washes to white at
                high Brightness. It stops at the first thing it hits: any part
@@ -7513,14 +7513,27 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                table; ECLIPSE's unchanged). Families is the stadium's own off
                switches (brief 46 item 54), so one moves only this venue. Each scene keeps its pulse kind and its stab
                or heartbeat period, so the flash plan's laser onsets are the same
-               as ECLIPSE's rows'. HAMMER's whole bowl swings as one and lands
-               at each end on the beat; HYPNOSIS, TIDAL, VOID and ORBIT chase
-               round the ring (the ring_chase relationship: a laser's phase
-               lags by its coordinate, one wave a period); ORBIT and AFTERGLOW
+               as ECLIPSE's rows'. Every look with lit lasers moves in mirrored
+               pairs (the mirrored relationship, and on BASELINE ClubRave.beam's
+               unit by the projector's side), so crossings form X and V shapes.
+               A partner stands across the bowl in the same class at the same
+               height (LaserGroups.assign). The lasers take turns: 3 groups, each
+               8 tower pairs and 4 ring pairs, so 24 of the 72 and 2 on every
+               tower, the next group on each LaserStepBeats of the heads' whole
+               beat (VenueHeadLevels.beat, counted half time above FLASH_CALM_RATE; no
+               beat holds the group). A lit laser
+               shows up to 3 of the rays its frame lit, nearest the fan's middle,
+               the others off with no rebuild. On a peak drop's PeakRedBeats
+               (frame.allAccent) a burst fires every laser on all 5 rays at the
+               frame's brightest level, valid rays only. LASER SWEEP stays
+               whole-rig, and a frame with a tower shape or limited selects its
+               own (LaserGroups.exempt). Reduce motion holds one group: no swaps,
+               no bursts. A group swap is a laser going dark and another lit, not
+               a flash under FlashGuard's plan, which counts onsets only. ORBIT and AFTERGLOW
                alone stay aimed up (the roof_sweep look: the pylon
                lasers clear the rings onto the roof's underside at the top of
                their tilt, the rest stop on the rings); VOID and NOCTURNE stay
-               slow with a beam on every laser. Its beams are
+               slow. Its beams are
                the show's accent (Lasers' accentRest), white only on an
                accepted stab or heartbeat.
 Haze           36 emitter cells over the floor annulus, thin always and
