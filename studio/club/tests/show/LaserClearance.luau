@@ -51,7 +51,7 @@ local RigTypes = require("../../client/RigTypes")
 
 type Point = RigTypes.Point
 export type Hit = (a: Point, b: Point) -> number?
-export type Shape = { form: string, hit: Hit }
+export type Shape = { hit: Hit }
 export type Obstacle = { id: string, kind: string, shape: Shape, lowest: Shape? }
 export type Zone = { id: string, kind: string, shape: Shape }
 export type Group = { bounds: Shape?, obstacles: { Obstacle } }
@@ -69,7 +69,6 @@ export type Finding = {
 
 local LaserClearance = {}
 
-LaserClearance.Form = table.freeze({ Slab = "Slab", Box = "Box", Room = "Room" })
 LaserClearance.Kind = table.freeze({
 	Ring = "Ring",
 	Member = "Member",
@@ -98,7 +97,7 @@ LaserClearance.Rule = table.freeze({
 })
 LaserClearance.End = table.freeze({ Open = "Open", Rig = "Rig" })
 
-local FORM, KIND, RULE, END = LaserClearance.Form, LaserClearance.Kind, LaserClearance.Rule, LaserClearance.End
+local KIND, RULE, END = LaserClearance.Kind, LaserClearance.Rule, LaserClearance.End
 
 -- studs from its emitter a beam is checked from: a lens sits in its own housing and on its mount, which the plan's
 -- obstacles hold (a tower laser on its pylon's column, a ring laser on its ring), so the beam's first half stud is its
@@ -198,7 +197,7 @@ function LaserClearance.slab(
 		end
 		return nil
 	end
-	return { form = FORM.Slab, hit = hit }
+	return { hit = hit }
 end
 
 function LaserClearance.box(centre: Point, u: Point, v: Point, w: Point, half: Point): Shape
@@ -218,7 +217,7 @@ function LaserClearance.box(centre: Point, u: Point, v: Point, w: Point, half: P
 		lo, hi = slabInterval(px * w.x + py * w.y + pz * w.z, dx * w.x + dy * w.y + dz * w.z, -half.z, half.z, lo, hi)
 		return lo
 	end
-	return { form = FORM.Box, hit = hit }
+	return { hit = hit }
 end
 
 local X_AXIS: Point = table.freeze({ x = 1, y = 0, z = 0 })
@@ -255,13 +254,12 @@ end
 
 function LaserClearance.room(lo: Point, hi: Point): Shape
 	local function hit(a: Point, b: Point): number?
-		local d = sub(b, a)
-		local t0, t1 = slabInterval(a.x, d.x, lo.x, hi.x, 0, 1)
+		local t0, t1 = slabInterval(a.x, b.x - a.x, lo.x, hi.x, 0, 1)
 		if t0 ~= nil and t1 ~= nil then
-			t0, t1 = slabInterval(a.y, d.y, lo.y, hi.y, t0, t1)
+			t0, t1 = slabInterval(a.y, b.y - a.y, lo.y, hi.y, t0, t1)
 		end
 		if t0 ~= nil and t1 ~= nil then
-			t0, t1 = slabInterval(a.z, d.z, lo.z, hi.z, t0, t1)
+			t0, t1 = slabInterval(a.z, b.z - a.z, lo.z, hi.z, t0, t1)
 		end
 		if t0 == nil or t1 == nil or t0 > 0 then
 			return 0 -- the beam starts outside the room
@@ -271,7 +269,7 @@ function LaserClearance.room(lo: Point, hi: Point): Shape
 		end
 		return nil
 	end
-	return { form = FORM.Room, hit = hit }
+	return { hit = hit }
 end
 
 local function finding(seg: Segment, index: number, rule: string, id: string, kind: string, t: number): Finding

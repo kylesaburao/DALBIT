@@ -2,11 +2,11 @@
 -- Offline tests for the laser clearance check (brief 51 items 46, 63 and 69:
 -- studio/club/tests/show/LaserClearance.luau, StadiumClearance.luau and EclipseClearance.luau), on the real Kit and
 -- plans and the rig contract's fixture (studio/club/tests/show/fixtures/laserrig.luau): the primitives' known answers;
--- then in each venue, beams from the fixture's emitters to ends built from plan values. The stadium: one clean, one
--- stopped by a ring band at its built height, one stopped only at the ripple's lowest, one under the crowd's clearance
--- and one threading a ring gap window between two cross members. ECLIPSE (no ring rig, so no ripple or gap): one clean,
--- one stopped by a moving head, one under the crowd's clearance and one rising into the overhead rig's band, which an
--- end on the rig allows.
+-- then in each venue, beams from the fixture's emitters to ends built from plan values. The stadium (whose hangers and
+-- cross members all ride the ring rig's ripple): one clean, one stopped by a ring band at its built height, one stopped
+-- only at the ripple's lowest, one under the crowd's clearance and one threading a ring gap window between two cross
+-- members. ECLIPSE (no ring rig, so no ripple or gap): one clean, one stopped by a moving head, one under the crowd's
+-- clearance and one rising into the overhead rig's band, which an end on the rig allows.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_clearance.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -124,6 +124,18 @@ do
 		table.insert(warned, reason .. (if detail ~= nil then " " .. detail else ""))
 	end)
 	check(#warned == 0, "stadium: the fixture's emitters read with no warning")
+	-- every hanger and cross member hangs from or spans the rings, so each rides one and sweeps with the ripple
+	local members, riding = 0, 0
+	for _, ob in stadium.groups[1].obstacles do
+		if ob.kind == KIND.Member then
+			members += 1
+			riding += if ob.lowest ~= nil then 1 else 0
+		end
+	end
+	check(
+		members == #SeoulPlanProduction.Rig.Hangers + #SeoulPlanProduction.Rig.CrossMembers and riding == members,
+		"stadium: every hanger and cross member rides a ring through the ripple"
+	)
 	local floor = SeoulShowPlan.Production.Spots.Floor
 	local cx, cy = floor.Centre.x, floor.Centre.y
 	local rings = SeoulShowPlan.Production.Rings
