@@ -36,6 +36,7 @@ local WORDS: PanelLayout.Words = {
 	OnStage = "w-onstage",
 	Waiting = "w-waiting",
 	Live = "w-live",
+	Ready = "w-ready",
 	Start = "w-start",
 	Stop = "w-stop",
 }
@@ -121,16 +122,19 @@ test("states: one key per set of row states, changing with any of them", functio
 	eq(PanelLayout.states(a.items), PanelLayout.states(a.items), "same")
 end)
 
-test("drones: START asking for on at rest; STOP asking for off while live, LIVE in the heading", function()
-	local rest = PanelLayout.drones(false, WORDS, "v-on", "v-off")
-	eq(rest.text, WORDS.Start, "START")
-	eq(rest.value, "v-on", "asks for on")
-	eq(rest.heading, "", "no heading state")
-	local live = PanelLayout.drones(true, WORDS, "v-on", "v-off")
-	eq(live.text, WORDS.Stop, "STOP")
-	eq(live.value, "v-off", "asks for off")
-	eq(live.heading, WORDS.Live, "LIVE")
-end)
+test(
+	"drones: START asking for on and READY in the heading at rest; STOP asking for off while live, LIVE in the heading",
+	function()
+		local rest = PanelLayout.drones(false, WORDS, "v-on", "v-off")
+		eq(rest.text, WORDS.Start, "START")
+		eq(rest.value, "v-on", "asks for on")
+		eq(rest.heading, WORDS.Ready, "READY")
+		local live = PanelLayout.drones(true, WORDS, "v-on", "v-off")
+		eq(live.text, WORDS.Stop, "STOP")
+		eq(live.value, "v-off", "asks for off")
+		eq(live.heading, WORDS.Live, "LIVE")
+	end
+)
 
 test("banner: the field clears only when the server took the text it still holds", function()
 	local TAKEN, REFUSED = "Taken", "Refused"

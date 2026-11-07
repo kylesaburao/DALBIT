@@ -12,8 +12,10 @@
 -- HudLines rule between; on a phone (StaffLayout.phone: a touch-first device, TouchEnabled without KeyboardEnabled,
 -- or a screen too narrow for the footprint) one column at a time, the rail while closed, the pane while
 -- open. Each column is a ScrollingFrame (its thin bar ScrollBarWidth in its padding) with ColumnPadding inside on every
--- side, its canvas its content's height; a column taller than the panel scrolls, with a FadeHeight fade at its foot
--- (the glass over its content, clear to GlassTransparency) as the cue that more lies below; rows never shrink.
+-- side, its canvas its content's height; a column taller than the panel scrolls (StaffLayout.scroll): its view stops
+-- ColumnPadding above the panel's foot, a FadeHeight fade (the glass over its content, clear to GlassTransparency)
+-- stands at the view's foot as the cue that more lies below, and the canvas ends FadeHeight under the content, so the
+-- last line (the rail's build version) scrolls clear of the fade; rows never shrink.
 -- The pane's header: its title (PaneTitleTextSize) on the left on a desktop; on a phone the back chip (the Panel's Title,
 -- STAFF) left, the title centred and the close button right.
 --   PanelFrame.new(ui, player, edge) -> Shell
@@ -68,8 +70,8 @@ export type Shell = {
 	refreshDisc: () -> (),
 }
 
--- a column: its scrolling frame, its content and its foot's fade
-type Column = { scroll: ScrollingFrame, content: Frame, fade: Frame }
+-- a column: its scrolling frame, its canvas padding, its content and its foot's fade
+type Column = { scroll: ScrollingFrame, padding: UIPadding, content: Frame, fade: Frame }
 
 local PanelFrame = {}
 
@@ -108,7 +110,7 @@ local function columnOf(ui: PanelUi.Ui, panel: Frame): Column
 	scroll.ScrollBarImageColor3 = k.Ring
 	scroll.ScrollBarImageTransparency = k.RingTransparency
 	scroll.CanvasSize = UDim2.new()
-	ui.pad(scroll, v.ColumnPadding, v.ColumnPadding)
+	local padding = ui.pad(scroll, v.ColumnPadding, v.ColumnPadding)
 	scroll.Parent = panel
 	local content = Instance.new("Frame")
 	content.BackgroundTransparency = CLEAR
@@ -124,7 +126,7 @@ local function columnOf(ui: PanelUi.Ui, panel: Frame): Column
 	gradient.Transparency = NumberSequence.new(CLEAR, k.GlassTransparency)
 	gradient.Parent = fade
 	fade.Parent = panel
-	return { scroll = scroll, content = content, fade = fade }
+	return { scroll = scroll, padding = padding, content = content, fade = fade }
 end
 
 -- the pane's header: the title, the phone's back chip (STAFF) and close button
@@ -143,7 +145,8 @@ local function headerOf(ui: PanelUi.Ui, pane: Frame, icons: HudIconsApi): (Frame
 	return head, title, back.root, close.root
 end
 
--- a column at its place, its canvas its content's height and its fade shown while it scrolls; hidden when not shown
+-- a column at its place, its view and canvas by StaffLayout.scroll and its fade shown while it scrolls; hidden when not
+-- shown
 local function place(col: Column, at: StaffLayout.Column?, contentH: number, v: PanelUi.PanelValues)
 	col.scroll.Visible = at ~= nil
 	if at == nil then
@@ -151,13 +154,15 @@ local function place(col: Column, at: StaffLayout.Column?, contentH: number, v: 
 		return
 	end
 	local r = at.rect
+	local view = StaffLayout.scroll(r.h, contentH, v.ColumnPadding, v.FadeHeight)
 	col.scroll.Position = UDim2.fromOffset(r.x, r.y)
-	col.scroll.Size = UDim2.fromOffset(r.w, r.h)
-	col.scroll.CanvasSize = UDim2.fromOffset(0, contentH + 2 * v.ColumnPadding)
+	col.scroll.Size = UDim2.fromOffset(r.w, view.viewH)
+	col.padding.PaddingBottom = UDim.new(0, view.padBottom)
+	col.scroll.CanvasSize = UDim2.fromOffset(0, view.canvasH)
 	col.content.Size = UDim2.new(1, 0, 0, contentH)
-	col.fade.Position = UDim2.fromOffset(r.x, r.y + r.h - v.FadeHeight)
+	col.fade.Position = UDim2.fromOffset(r.x, r.y + view.viewH - v.FadeHeight)
 	col.fade.Size = UDim2.fromOffset(r.w, v.FadeHeight)
-	col.fade.Visible = contentH + 2 * v.ColumnPadding > r.h
+	col.fade.Visible = view.scrolls
 end
 
 -- phone mode: the gui's ForcePhone attribute while it is a boolean, else StaffLayout.phone on the device's input
