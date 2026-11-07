@@ -8666,10 +8666,29 @@ do
 			RIG.Anchor.Stands,
 		}),
 	})
-	-- ECLIPSE's clearance (item 69, the user: "just under its overhead rig, at least about 11 studs over the floor"):
-	-- from the rig's lowest point over a walkable floor up to the halo's underside, over the club's floor
-	local ECLIPSE_OVER_FLOOR = Plan.CLUB_RIG_MIN_Z - Plan.Z_LOWER
+	-- ECLIPSE's clearance (item 69, the user: "just under its overhead rig, at least about 11 studs over the floor";
+	-- item 78): the rig's clearance over the club's highest floor (the VIP ledge and the DJ plinth) up to the halo's
+	-- underside, each over the club's floor
+	local ECLIPSE_OVER_FLOOR = Plan.CLUB_RIG_MIN_Z + math.max(Plan.VIP_RISE, Plan.DJ_PLINTH) - Plan.Z_LOWER
 	local ECLIPSE_UNDER = Kit.Detail.HALO_Z - Plan.Z_LOWER
+	-- today's stacks' lens over the club's floor, as Build places it (Club.laser on a speaker stack's top over the DJ
+	-- plinth: the base's yoke plate, then half the emitter); the lens stands over LASER_MIN_Z, so no stand lifts it
+	local STACK_LENS = Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
+	assert(STACK_LENS >= Kit.Detail.LASER_MIN_Z, "Kit: the stacks' lens stands under LASER_MIN_Z (Club.laser lifts it)")
+	assert(
+		STACK_LENS >= ECLIPSE_OVER_FLOOR and STACK_LENS < ECLIPSE_UNDER,
+		"Kit: the stacks' lens is outside ECLIPSE's clearance band"
+	)
+	-- a stack beam's longest run in plan: from either stack to the club box's farthest corner (the west wall's face,
+	-- the partition's face, the glass lines), so the rise or dip over it bounds every beam's over the room
+	local stackReach = 0
+	for _, q in Plan.CLUB_LASERS do
+		for _, x in { Plan.INT_X + Plan.INT_WALL, Plan.PLATE - Plan.GLASS_IN } do
+			for _, y in { Plan.PARTITION_Y + Plan.PARTITION_T, Plan.PLATE - Plan.GLASS_IN } do
+				stackReach = math.max(stackReach, math.sqrt((x - q[1]) ^ 2 + (y - q[2]) ^ 2))
+			end
+		end
+	end
 	local ECLIPSE_RIG = table.freeze({
 		Sets = table.freeze({
 			-- today's two lasers on the DJ's speaker stacks (Plan.CLUB_LASERS), as built
@@ -8708,11 +8727,14 @@ do
 			}),
 		}),
 		Aims = table.freeze({
-			-- today's stacks' scan: the sweep either way, from the fan's lowest tilt to its highest
+			-- the stacks' scan stays in the clearance band (the director's call, item 69): Pan, the sweep either way;
+			-- High, the tilt that reaches the halo's underside only at the farthest corner (stackReach); Low, the dip
+			-- that reaches OverFloor only there. The whole window lies under LASER_RISE, the built fan's lowest tilt,
+			-- which lifts a beam over a standing head on the climbable tops by the west wall before it gets there
 			[RIG.Aim.Stack] = table.freeze({
 				Pan = Kit.Detail.LASER_SWEEP,
-				Low = Kit.Detail.LASER_RISE,
-				High = Kit.Detail.LASER_TILT,
+				Low = -math.deg(math.atan2(STACK_LENS - ECLIPSE_OVER_FLOOR, stackReach)),
+				High = math.deg(math.atan2(ECLIPSE_UNDER - STACK_LENS, stackReach)),
 			}),
 			-- the booth's lenses face the floor. Pan: the dance floor's half width seen from the LED wall, so the fans
 			-- reach the floor's sides; Low: level, never down from the clearance height; High: up to the star's point
