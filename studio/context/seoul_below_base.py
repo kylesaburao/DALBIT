@@ -78,6 +78,8 @@ SETBACK = float(re.search(r"^SETBACK = (-?[\d.]+)", DISTRICT_TEXT, re.M).group(1
                                              # off the towers' footprints (answer 78)
 PLAZA_FLOOR = float(re.search(r"^LEVELS = dict\(.*\bstreet=(-?[\d.]+)", DISTRICT_TEXT, re.M).group(1))   # the
                                              # district's walking level: the plaza's paving top a street landing meets
+PRODUCTION_KEY, STADIUM_KEY, TOWERS_KEY = "Production", "Stadium", "Towers"   # seoul_plan.SECTIONS' keys of the tables
+OTHERS_TABLES = (PRODUCTION_KEY, STADIUM_KEY, TOWERS_KEY)   # every section table _others reads, through its calls too
 LOBBY_FLOOR_KEY = "floor_z"                  # scene.json's constant s4 lays each tower lobby's floor at
 
 
@@ -383,7 +385,7 @@ def _plan_box(ctx, box, ident):
 def _others(ctx):
     """Every other section's solid and datum this section reads, in the local frame: from its table when it has the
     value, else derived from the archive (or the owner's agreed figure above) the same way. The one place that knows."""
-    prod = ctx.tables.get("Production") or {}
+    prod = ctx.tables.get(PRODUCTION_KEY) or {}
     comps = prod.get("Compounds") or []
     if comps:
         pads = [_plan_box(ctx, c["Pad"], c["Pad"]["Id"]) for c in comps]
@@ -404,10 +406,10 @@ def _others(ctx):
     cols = (prod.get("Rig") or {}).get("Columns") or []
     megacolumns = ([_plan_box(ctx, c, c["Id"]) for c in cols] if cols
                    else [_archive_box(ctx, o) for o in ctx.role("portal_column")])
-    omitted = {o["id"] for o in (ctx.tables.get("Stadium") or {}).get("omitted") or []} | {ENTRANCE_COLUMN}
+    omitted = {o["id"] for o in (ctx.tables.get(STADIUM_KEY) or {}).get("omitted") or []} | {ENTRANCE_COLUMN}
     columns = [_archive_box(ctx, o) for o in ctx.role("perimeter_column")]
     raft = [_archive_box(ctx, o) for o in ctx.role("tower_foundation")]
-    stadium = (ctx.tables.get("Stadium") or {}).get("interfaces") or {}
+    stadium = (ctx.tables.get(STADIUM_KEY) or {}).get("interfaces") or {}
     return dict(
         pads=pads, risers=risers, footings=footings, towers=_towers(ctx),
         raft_z=(min(f["z0"] for f in raft), max(f["z1"] for f in raft)),
@@ -538,7 +540,7 @@ def tower_heads_path(name):
 
 def _tower_ko(ctx, name):
     """A tower's Korean name from s4's Towers table (its Facade's tower records), None until that table is in ctx."""
-    for t in (((ctx.tables.get("Towers") or {}).get("Facade") or {}).get("towers") or []):
+    for t in (((ctx.tables.get(TOWERS_KEY) or {}).get("Facade") or {}).get("towers") or []):
         if t.get("nameEn") == name:
             return t.get("nameKo")
     return None
