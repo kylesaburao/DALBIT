@@ -180,7 +180,7 @@ StaffLines.LINES = table.freeze({
 	}),
 	[ACTION.StadiumDjHype] = table.freeze({
 		"Make some noise",
-		"Hands up, STADIUM",
+		"Hands up, HANMADANG",
 		"Here we go",
 	}),
 	[ACTION.DjSetEnd] = table.freeze({

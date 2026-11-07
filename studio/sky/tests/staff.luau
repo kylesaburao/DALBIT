@@ -1,7 +1,7 @@
 -- Offline tests for the staff tools' rules (the pure module studio/sky/StaffRules.luau: the MUSIC, CROWD, BANNER and
 -- EVENT requests, /music's words, the VISIT press's answer, the LIGHTS request against the club's ClubLightsNames, and a
 -- request's front checks before the staff check: StaffRules.admit, the shared Limiter, the group check's retry;
--- the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip and momentary windows, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
+-- the LASERS request against ClubLightsNames.Laser; the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip and momentary windows, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
 -- entries; SkyNames' SkySync attributes, requests and commands against Kit's). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
@@ -138,6 +138,21 @@ test("/music: the zone by key or label, the verb and a pick's title, any case", 
 	eq(chat("hall pick dja"), "Dj Pick DjA", "a key")
 	eq(chat("hall pick dark techno"), nil, "a title off the zone's list")
 	eq(chat("hall skip now"), nil, "words after a skip")
+	eq(chat("stadium skip"), nil, "an alias whose zone is not a staff zone")
+	local aliasZones = table.clone(ZONES)
+	table.insert(aliasZones, "Hanmadang")
+	local aliasLabels = table.clone(LABELS)
+	aliasLabels.Hanmadang = "HANMADANG"
+	eq(
+		StaffRules.chatMusic("hanmadang skip", aliasZones, aliasLabels, VERBS, listOf, TITLES),
+		"Hanmadang Skip",
+		"label"
+	)
+	eq(
+		StaffRules.chatMusic("STADIUM pause", aliasZones, aliasLabels, VERBS, listOf, TITLES),
+		"Hanmadang Pause",
+		"alias"
+	)
 	eq(chat("umbra skip"), nil, "not a staff zone")
 	eq(chat("hall"), nil, "no verb")
 end)
@@ -285,6 +300,16 @@ test("Kit: the staff zones start with the hall, HWA and ECLIPSE, each labelled a
 		assert(type(S.labels[zone]) == "string" and S.labels[zone] ~= "", zone .. ": no label")
 	end
 	eq(Kit.Atmosphere.Panel.MusicPick, S.verbs.pick, "the pick verb published")
+	for word, zone in StaffRules.ZoneAliases do
+		assert(table.find(S.zones, zone) ~= nil, word .. ": an alias of " .. zone .. ", not a staff zone")
+		eq(word, string.lower(word), word .. ": an alias in lower case")
+		for z, label in S.labels do
+			assert(string.lower(label) ~= word and string.lower(z) ~= word, word .. ": also " .. z .. "'s key or label")
+		end
+	end
+	eq(StaffRules.ZoneAliases.stadium, "Hanmadang", "/music stadium still reaches Hanmadang (brief 54 item 14)")
+	eq(Kit.trackTitle("StadiumRave"), "Hanmadang Rave", "Stadium Rave's shown title (brief 54 item 14)")
+	assert(string.find(Kit.Sound.Assets.StadiumRave.name, "Stadium Rave", 1, true) ~= nil, "its library credit kept")
 end)
 
 test("Kit: the party lists (ECLIPSE's hard set, the hall's two), each pickable", function()
@@ -564,6 +589,26 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		local own = (DroneConfig.Commands :: any)[key] ~= nil or (LightsRow.Commands :: any)[key] ~= nil
 		eq(A.Staff.commands[key] ~= nil or own, true, "Kit.Atmosphere.Staff.commands." .. key .. " or a sky config")
 		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
+	end
+end)
+
+test("a LASERS request: one of the club's laser levels exactly as the panel sends it; never locked", function()
+	local laser = ClubLightsNames.Laser
+	local levels = laser.LEVELS
+	eq(#levels, 3, "FAN, GROUP and VENUE")
+	for _, level in levels do
+		eq(StaffRules.cue(levels, level), level, "the chip's level " .. level)
+		local label = laser.Label[level]
+		eq(type(label) == "string" and label == string.upper(label), true, "an upper-case chip label for " .. level)
+		eq(string.find(label, "\u{00B7}", 1, true), nil, level .. "'s label has no middle dot")
+	end
+	eq(StaffRules.cue(levels, string.upper(levels[1])), nil, "the request's level is exact")
+	eq(StaffRules.cue(levels, "laser"), nil, "an unknown level")
+	eq(StaffRules.cue(levels, 2), nil, "not a string")
+	eq(StaffRules.cue(levels, nil), nil, "nothing")
+	eq(SkyNames.Request.Lasers ~= SkyNames.Request.Lights, true, "its own request")
+	for _, name in Kit.Atmosphere.EventNights.Locks do
+		eq(name ~= SkyNames.Request.Lasers, true, "Lasers is not locked on event nights")
 	end
 end)
 
