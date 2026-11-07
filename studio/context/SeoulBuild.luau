@@ -12,9 +12,18 @@
 --     and its plan table isn't empty, it calls the module's build(sectionModel, plan, kit) with the whole plan, then
 --     yields; a section it skips warns once, naming the reason.
 --   SeoulBuild.swap(built) -> Model: a sibling build's swap. The live Workspace.DalbitSeoul goes to ServerStorage as
---     <Root><SeoulNames.BackupSuffix> (refusing an existing backup) and built takes its place, moved a chunk per write
---     (Root.chunk parts) with a task.wait() after each, as Build5o.swap moves. It refuses a built root already in the
---     DataModel and a Workspace holding more than one root, so there is never a duplicate.
+--     <Root><SeoulNames.BackupSuffix> (refusing an existing backup) and built takes its place. It refuses a built root
+--     already in the DataModel and a Workspace holding more than one root, so there is never a duplicate. The result
+--     is the same tree with the same names; a Model it splits keeps its PrimaryPart.
+-- The limit is Root.chunk + Kit.SeoulSwap.overCap parts. No single write moves more than the limit, and each tree is
+-- scanned once, before anything moves: an instance holding at most the limit moves whole, of any class and whatever it
+-- holds; one over it is split, moving with none of its children, and each child then answers the same rule. So each
+-- piece leaves its parent at most once and comes back once, at any depth.
+-- Nothing runs long without a yield (Build5o's rule, docs/ops/studio-mcp.md "Long runs must yield"). The scan yields
+-- every limit instances. A write into or out of the DataModel yields first with task.wait() if it would take the
+-- stretch since the last yield past the limit, where a write counts its parts and at least 1, so a stretch holds at
+-- most the limit in parts and in writes, across both trees of a swap. Taking apart a tree outside the DataModel touches
+-- no live world, so it doesn't wait.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulBuild. Mirror of studio/context/SeoulBuild.luau in the project
 -- folder.
 local ServerStorage = game:GetService("ServerStorage")
@@ -76,6 +85,10 @@ function SeoulBuild.buildWith(folder: Instance, deps: Deps): Model
 	return root
 end
 
+local function requireKit()
+	return require(script.Parent.Parent.DalbitBuild.Kit)
+end
+
 function SeoulBuild.deps(): Deps
 	local here = script.Parent
 	assert(here ~= nil, "SeoulBuild: the module has no parent folder")
@@ -92,7 +105,7 @@ function SeoulBuild.deps(): Deps
 	return {
 		plan = plan,
 		kit = {
-			Kit = require(script.Parent.Parent.DalbitBuild.Kit),
+			Kit = requireKit(),
 			Finish = require("./Context").Finish,
 			Walls = require(script.Parent.Parent.DalbitBuild.Build.Walls),
 			VenueNames = require(game:GetService("ReplicatedStorage").DalbitClub.VenueNames),
@@ -106,44 +119,123 @@ function SeoulBuild.build(folder: Instance): Model
 end
 
 -- ---------------------------------------------------------------- swap into the place
-local function partsOver(inst: Instance, cap: number): boolean
-	local n = 0
-	for _, d in inst:GetDescendants() do
+-- One write of a split tree: inst goes to parent carrying parts parts.
+type Step = {
+	inst: Instance,
+	parent: Instance,
+	parts: number,
+}
+
+-- A tree's moves. rootParts is what the root's own write carries; steps lists the pieces outside the root, each
+-- piece's step before its children's; primaries are the split Models' PrimaryParts.
+type MovePlan = {
+	root: Instance,
+	rootParts: number,
+	steps: { Step },
+	primaries: { [Model]: BasePart },
+}
+
+local function ownParts(inst: Instance): number
+	return if inst:IsA("BasePart") then 1 else 0
+end
+
+-- A function that yields once per every calls.
+local function yieldEvery(every: number): () -> ()
+	local seen = 0
+	return function()
+		seen += 1
+		if seen >= every then
+			seen = 0
+			task.wait()
+		end
+	end
+end
+
+-- The parts each instance under root would carry (itself and its descendants); an instance holding none has no entry.
+local function partCounts(root: Instance, breathe: () -> ()): { [Instance]: number }
+	local counts: { [Instance]: number } = { [root] = ownParts(root) }
+	for _, d in root:GetDescendants() do
 		if d:IsA("BasePart") then
-			n += 1
-			if n > cap then
-				return true
+			local at: Instance? = d
+			while at ~= nil and at ~= root do
+				counts[at] = (counts[at] or 0) + 1
+				at = at.Parent
 			end
+			counts[root] += 1
 		end
+		breathe()
 	end
-	return false
+	return counts
 end
 
-local function holdsContainers(inst: Instance): boolean
-	for _, c in inst:GetChildren() do
-		if c:IsA("Model") or c:IsA("Folder") then
-			return true
-		end
+-- Appends the steps of inst's children, inst being over limit.
+local function splitInto(
+	plan: MovePlan,
+	inst: Instance,
+	counts: { [Instance]: number },
+	limit: number,
+	breathe: () -> ()
+)
+	if inst:IsA("Model") and inst.PrimaryPart ~= nil then
+		plan.primaries[inst] = inst.PrimaryPart
 	end
-	return false
+	for _, child in inst:GetChildren() do
+		local parts = counts[child] or 0
+		local whole = parts <= limit
+		table.insert(plan.steps, { inst = child, parent = inst, parts = if whole then parts else ownParts(child) })
+		if not whole then
+			splitInto(plan, child, counts, limit, breathe)
+		end
+		breathe()
+	end
 end
 
--- Moves inst into parent (nil: out of the DataModel) a chunk per write with a task.wait() after each: a container over
--- cap parts that holds containers moves empty and its children follow one by one; anything else moves whole.
-local function move(inst: Instance, parent: Instance?, cap: number)
-	if not partsOver(inst, cap) or not holdsContainers(inst) then
-		inst.Parent = parent
-		task.wait()
-		return
+-- Scans root, once, and decides every write of its move.
+local function planMove(root: Instance, limit: number): MovePlan
+	local breathe = yieldEvery(limit)
+	local counts = partCounts(root, breathe)
+	local whole = counts[root] <= limit
+	local plan: MovePlan =
+		{ root = root, rootParts = if whole then counts[root] else ownParts(root), steps = {}, primaries = {} }
+	if not whole then
+		splitInto(plan, root, counts, limit, breathe)
 	end
-	local kids = inst:GetChildren()
-	for _, k in kids do
-		move(k, nil, cap)
+	return plan
+end
+
+-- The call made before each paced write, with the parts it carries: yields first if the write would take the stretch
+-- past limit.
+local function paceTo(limit: number): (parts: number) -> ()
+	local moved = 0
+	return function(parts: number)
+		local weight = math.max(parts, 1)
+		if moved + weight > limit then
+			task.wait()
+			moved = 0
+		end
+		moved += weight
 	end
-	inst.Parent = parent
-	task.wait()
-	for _, k in kids do
-		move(k, inst, cap)
+end
+
+-- Carries out a plan: the pieces leave deepest first, the emptied root moves, then the pieces return top down.
+local function runMove(plan: MovePlan, parent: Instance, pace: (parts: number) -> ())
+	local leavesDataModel = plan.root:IsDescendantOf(game)
+	local steps = plan.steps
+	for i = #steps, 1, -1 do
+		local step = steps[i]
+		if leavesDataModel then
+			pace(step.parts)
+		end
+		step.inst.Parent = nil
+	end
+	pace(plan.rootParts)
+	plan.root.Parent = parent
+	for _, step in steps do
+		pace(step.parts)
+		step.inst.Parent = step.parent
+	end
+	for model, primary in plan.primaries do
+		model.PrimaryPart = primary
 	end
 end
 
@@ -158,22 +250,27 @@ local function roots(): { Instance }
 end
 
 function SeoulBuild.swap(built: Model): Model
-	local cap = require("./SeoulPlan").Root.chunk
+	local limit = require("./SeoulPlan").Root.chunk + requireKit().SeoulSwap.overCap
 	assert(not built:IsDescendantOf(game), `SeoulBuild.swap: the new {SeoulNames.Root} must be outside the DataModel`)
 	local live = roots()
 	assert(#live <= 1, `SeoulBuild.swap: Workspace holds {#live} {SeoulNames.Root} models; keep one before a swap`)
+	local backup = SeoulNames.Root .. SeoulNames.BackupSuffix
 	if #live == 1 then
-		local old = live[1]
-		local backup = SeoulNames.Root .. SeoulNames.BackupSuffix
 		assert(
 			ServerStorage:FindFirstChild(backup) == nil,
 			`SeoulBuild.swap: ServerStorage.{backup} exists already: delete it or keep the live {SeoulNames.Root}`
 		)
-		old.Name = backup
-		move(old, ServerStorage, cap)
+	end
+	local builtPlan = planMove(built, limit)
+	local pace = paceTo(limit)
+	if #live == 1 then
+		local oldPlan = planMove(live[1], limit)
+		live[1].Name = backup
+		runMove(oldPlan, ServerStorage, pace)
 	end
 	built.Name = SeoulNames.Root
-	move(built, workspace, cap)
+	runMove(builtPlan, workspace, pace)
+	task.wait()
 	return built
 end
 
