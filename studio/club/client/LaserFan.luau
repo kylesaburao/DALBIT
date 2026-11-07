@@ -27,7 +27,7 @@
 --     first target; warned once when it has a target its beams don't reach in order. old is the record it replaces: the
 --     lens and beams old holds keep the built values old read, so a bind during the show never takes the show's for built
 --   LaserFan.write(fan, l, f, colours, dt)
---     the room's laser frame f on the laser through LaserSystem.drive. With f.shape (TowerShapes.Shape) every beam takes the
+--     the room's laser frame f on the laser through LaserSystem.drive. With f.shape (RoomTypes.LaserShape) every beam takes the
 --     shape in place of its ray: lit at FixturePose.level of the shape's level, the accent's colour (white on its white, as
 --     a white ray is), its Transparency, Brightness and width as a ray's, aimed at its share of the fan up the column
 --     TowerShapes picks from the plan's Pylons and the laser's row, at values.shapes, its length the aim's reach: no scan
@@ -107,8 +107,6 @@ export type Deps = {
 	plan: LaserScan.Plan?,
 	warn: Warn,
 }
--- a frame as this reads it: RoomTypes.LaserFrame and its shape
-type ShapedFrame = RoomTypes.LaserFrame & { shape: TowerShapes.Shape? }
 -- what the aim keeps per beam: the built reach, rise and length, the last x and y with their lens-local direction and
 -- longest length (x and y NO_RAY while a shape's aim holds them, with its offset and scan), and whether a cast is due
 -- whatever the ray does
@@ -165,7 +163,7 @@ export type Fan = {
 	-- the one unit drive runs over, and what the aim reads during LaserFan.write
 	one: { LaserSystem.Unit },
 	laser: Laser?,
-	frame: ShapedFrame?,
+	frame: RoomTypes.LaserFrame?,
 	colours: VenueColours.Colours?,
 	dt: number,
 	-- each colour's key, its ColorSequence and its Color3, made once
@@ -226,7 +224,7 @@ local function styleShot(
 	values: Values,
 	seq: Seq,
 	out: LaserSystem.Shot,
-	f: ShapedFrame,
+	f: RoomTypes.LaserFrame,
 	colours: VenueColours.Colours,
 	colour: ShowTypes.Vec3,
 	q: number
@@ -261,7 +259,7 @@ local function aimAtShape(
 	shapes: TowerShapes.Values,
 	l: Laser,
 	e: FanBeam,
-	shape: TowerShapes.Shape,
+	shape: RoomTypes.LaserShape,
 	column: TowerShapes.Column,
 	k: number
 ): boolean
@@ -285,8 +283,8 @@ local function shootShape(
 	seq: Seq,
 	out: LaserSystem.Shot,
 	u: LaserSystem.Unit,
-	f: ShapedFrame,
-	shape: TowerShapes.Shape,
+	f: RoomTypes.LaserFrame,
+	shape: RoomTypes.LaserShape,
 	colours: VenueColours.Colours,
 	l: Laser,
 	k: number
@@ -625,7 +623,7 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 end
 
 function LaserFan.write(fan: Fan, l: Laser, f: RoomTypes.LaserFrame, colours: VenueColours.Colours, dt: number)
-	fan.laser, fan.frame, fan.colours, fan.dt = l, f :: ShapedFrame, colours, dt
+	fan.laser, fan.frame, fan.colours, fan.dt = l, f, colours, dt
 	fan.one[1] = l.unit
 	LaserSystem.drive(fan.one, fan.aim, fan.drive)
 end

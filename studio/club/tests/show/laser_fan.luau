@@ -705,7 +705,7 @@ do
 	local values = table.clone(VALUES) :: any
 	values.brightnessColour = 7
 	values.scan = CLASSES
-	values.shapes = { lowZ = Z_LOW - 5, fanShare = 0.5, past = 1 } :: TowerShapes.Values
+	values.shapes = { lowZ = Z_LOW - 5, fanShare = 0.5, past = 1, perTower = 1 } :: TowerShapes.Values
 	local function shapeFan(fanValues: any): any
 		return LaserFan.new({
 			values = fanValues,
@@ -723,7 +723,7 @@ do
 	assert(towerLaser ~= nil, "the tower's laser binds")
 	local function shaped(level: number, white: boolean, scan: number): any
 		local f = frameOf(ownX, 1, BASE)
-		f.shape = { offset = 1, level = level, white = white, scan = scan } :: TowerShapes.Shape
+		f.shape = { offset = 1, level = level, white = white, scan = scan }
 		return f
 	end
 	-- the beam's end from the lens's origin, in the world

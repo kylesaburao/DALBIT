@@ -29,7 +29,7 @@ local function near(a: number, b: number): boolean
 end
 
 -- ---------------------------------------------------------------- the pure rules
-local VALUES: TowerShapes.Values = { lowZ = 20, fanShare = 0.5, past = 1 }
+local VALUES: TowerShapes.Values = { lowZ = 20, fanShare = 0.5, past = 1, perTower = 1 }
 check(TowerShapes.target(1, 1, 8) == 2 and TowerShapes.target(8, 1, 8) == 1, "the next tower, round the ring")
 check(TowerShapes.target(7, 4, 8) == 3 and TowerShapes.target(4, 4, 8) == 8, "the tower opposite, round the ring")
 

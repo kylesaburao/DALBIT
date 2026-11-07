@@ -8437,8 +8437,10 @@ do
 	-- the tower shapes' fan (brief 46 item 64, TowerShapes), hanmadang.Show.TowerShapes: lowZ, the lowest a beam aims, in
 	-- plan studs above the street, is a placeholder at the first inner wall's top (house.stadium.inner_glazing.*) until
 	-- item 65 names that height; fanShare, the share of the height from lowZ to a column's top that the fan's beams span,
-	-- which the scan moves it through; past, the studs a beam reaches beyond its column's axis, to meet the column in a cast
-	local STADIUM_TOWER_SHAPES = table.freeze({ lowZ = 30, fanShare = 0.5, past = 1 })
+	-- which the scan moves it through; past, the studs a beam reaches beyond its column's axis, to meet the column in a cast;
+	-- perTower, how many of each tower's Wall and Speaker lasers draw the shape, in their rows' order (item 71: "3 per
+	-- tower, 24 lasers"), the rest going dark with the other lasers
+	local STADIUM_TOWER_SHAPES = table.freeze({ lowZ = 30, fanShare = 0.5, past = 1, perTower = 3 })
 	-- CL.Show with the stadium's laser rows and tuning, its own Families and its TowerShapes: every other field is
 	-- CL.Show's own table
 	local function stadiumShow()
