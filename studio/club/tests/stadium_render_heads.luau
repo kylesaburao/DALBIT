@@ -447,15 +447,14 @@ local function runFarRing()
 		return core, K.ConeShape.glowOpacity(core, K.B.ConeCoreT, K.B.ConeGlowT)
 	end
 	-- whether the carrier's two beams stand at a level with share of their opacity left, each Brightness its ConeBrightness
-	-- times a boost
-	local function lensEnds(carrier: any, level: number, boost: number, share: number?): boolean
+	local function lensEnds(carrier: any, level: number, share: number?): boolean
 		local core, glow = coneBeams(carrier)
 		local left = if share ~= nil then share else 1
 		local coreO, glowO = opacities(level)
 		return fadesFrom(core.Transparency, coreO * left)
 			and fadesFrom(glow.Transparency, glowO * left)
-			and math.abs(core.Brightness - K.B.ConeBrightness * boost) < K.EPS
-			and math.abs(glow.Brightness - K.B.ConeBrightness * boost) < K.EPS
+			and math.abs(core.Brightness - K.B.ConeBrightness) < K.EPS
+			and math.abs(glow.Brightness - K.B.ConeBrightness) < K.EPS
 	end
 	local litCones, builtOff, angled = true, true, true
 	for _, f in K.manifest.fixtures do
@@ -465,7 +464,7 @@ local function runFarRing()
 		angled = angled and spot.Angle == K.B.HeadAngle
 		local carrier = K.carrierOf(f.bindingKey)
 		local core, glow = coneBeams(carrier)
-		litCones = litCones and core.Enabled == true and glow.Enabled == true and lensEnds(carrier, 1, 1)
+		litCones = litCones and core.Enabled == true and glow.Enabled == true and lensEnds(carrier, 1)
 	end
 	check(
 		litCones,
@@ -473,25 +472,25 @@ local function runFarRing()
 	)
 	check(builtOff, "every head's SpotLight and its built core and glow beams stay off while the head is lit")
 	check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
-	-- a flash's boost: the beams' Brightness takes it, their opacity stays at the peak, and it goes with the flash
+	-- a flash's boost: the beams' Brightness ignores it, their opacity stays at the peak, and it goes with the flash
 	local BOOST = K.venue.Rave.Levels.Event.FlashBoost
 	K.forceBoost = BOOST
 	K.render:Fire(1 / 60)
 	local boostedLevel = math.round(BOOST * K.Kit.Detail.BEAM_FADE_STEPS) / K.Kit.Detail.BEAM_FADE_STEPS
 	local boosted = true
 	for _, f in K.manifest.fixtures do
-		boosted = boosted and lensEnds(K.carrierOf(f.bindingKey), boostedLevel, boostedLevel)
+		boosted = boosted and lensEnds(K.carrierOf(f.bindingKey), boostedLevel)
 		boosted = boosted and K.quadOf(K.carrierOf(f.bindingKey)).Brightness == K.B.PatchBrightness
 	end
 	check(
 		boosted,
-		"a flash's boost lifts both beams' Brightness by the level's FlashBoost at the peak's opacity, not the pool's"
+		"a flash's boost leaves both beams' Brightness at ConeBrightness at the peak's opacity, and the pool's as before"
 	)
 	K.forceBoost = nil
 	K.render:Fire(1 / 60)
 	local unboosted = true
 	for _, f in K.manifest.fixtures do
-		unboosted = unboosted and lensEnds(K.carrierOf(f.bindingKey), 1, 1)
+		unboosted = unboosted and lensEnds(K.carrierOf(f.bindingKey), 1)
 	end
 	check(unboosted, "with the flash gone both beams are back at the Beams' ConeBrightness")
 	K.eventOn = true
@@ -861,7 +860,7 @@ local function runFarRing()
 			end
 			viewFrom(0)
 			check(
-				lensEnds(closeCarrier, 1, 1, K.B.ConeCloseMin),
+				lensEnds(closeCarrier, 1, K.B.ConeCloseMin),
 				"a cone with the camera on its axis is at ConeCloseMin"
 			)
 			check(
@@ -878,7 +877,7 @@ local function runFarRing()
 				K.B.ConeCloseSteps
 			)
 			check(
-				lensEnds(closeCarrier, 1, 1, midShare),
+				lensEnds(closeCarrier, 1, midShare),
 				"a camera between the two distances dims the cone in a step between"
 			)
 			viewFrom(K.B.ConeCloseFar + 1)
