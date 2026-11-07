@@ -1227,6 +1227,30 @@ test("Kit.Npc.Speech.Greeters: roster roles saying StaffLines actions that have 
 	end
 end)
 
+test("Kit.ShowVenues' HypeAction: a StaffLines action naming its venue's Kit.ShowCrowd label alone", function()
+	for _, shown in Kit.ShowCrowd.Venues do
+		local action = Kit.ShowVenues[shown.id].Djs.HypeAction
+		if action ~= nil then
+			truthy(StaffLines.ACTION[action] ~= nil, shown.id .. " says '" .. action .. "', not a StaffLines action")
+			local named = 0
+			for _, line in StaffLines.LINES[action] do
+				if string.find(line, shown.label, 1, true) ~= nil then
+					named += 1
+				end
+				for _, other in Kit.ShowCrowd.Venues do
+					truthy(
+						other.id == shown.id or string.find(line, other.label, 1, true) == nil,
+						shown.id .. "'s line '" .. line .. "' names " .. other.label
+					)
+				end
+			end
+			truthy(named > 0, shown.id .. "'s lines never name " .. shown.label)
+		end
+	end
+	truthy(Kit.ShowVenues.hanmadang.Djs.HypeAction ~= nil, "the stadium has no hype action of its own")
+	truthy(Kit.ShowVenues.eclipse.Djs.HypeAction == nil, "ECLIPSE keeps DjHype")
+end)
+
 test("Kit's copies of the NPC names equal NpcNames' (the NPC tag, the sit prompt attribute, the house folder)", function()
 	truthy(Kit.Npc.Tag == NpcNames.Tag.Npc, "Kit.Npc.Tag is not NpcNames.Tag.Npc")
 	truthy(Kit.Sound.Footsteps.npcTag == NpcNames.Tag.Npc, "Kit.Sound.Footsteps.npcTag is not NpcNames.Tag.Npc")

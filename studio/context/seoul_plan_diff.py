@@ -4,7 +4,7 @@ SeoulPlan* pages can be reviewed. A page diff is mostly encoding noise (Strings 
 position); this one compares decoded content. Read-only: it reads the pages with `git archive` into a temp folder and
 runs no generator, checkout or worktree move.
 
-    python3 studio/context/seoul_plan_diff.py <old-sha> <new-sha> [--section NAME] [--rows]
+    python3 studio/context/seoul_plan_diff.py <old-sha> <new-sha> [--section NAME] [--rows] [--chunks]
 
 Loading: the `luau` CLI requires the commit's SeoulPlan and prints it as JSON (PLAN_DUMP), and seoul_rows.reader decodes
 each section with the working tree's seoul_rows, so the encoded column order must match across the commits compared.
@@ -22,7 +22,8 @@ What it reports per section
 - chunks: a chunk is the highest model whose subtree holds at most Root.chunk plan parts (each commit's own Root), and a
   model over the cap that holds parts directly is a chunk of those parts. A chunk changed when a row removed or added
   lies in it, including one that vanished. "of N" counts the new commit's chunks holding parts and "parts in them" the
-  new commit's parts, so a vanished chunk adds to the changed count but to neither of those.
+  new commit's parts, so a vanished chunk adds to the changed count but to neither of those. --chunks lists each changed
+  chunk's name: the section and its model path, joined as SeoulTree.child joins them.
 - lights: Lights rows compared by their fields and the host's geometry and finish, and again by their fields and the
   host's position alone, which is what Snapshot's light line carries.
 - models: Models rows compared by path and content, which shows a change to a model holding no parts.
@@ -37,7 +38,8 @@ API
     section_diff(old, new, old_tables, new_tables) -> SectionDiff, from two Sections and their encoded tables.
     plan_diff(store, old_sha, new_sha, section=None) -> PlanDiff: root_fields (changed Root fields) and sections
         ({name: SectionDiff}, None for a section with no change).
-    render(diff, with_rows=False) -> the report's lines.
+    render(diff, with_rows=False, with_chunks=False) -> the report's lines.
+    chunk_name(section_name, path) -> a chunk's name, for a path in SectionDiff.changed_chunks.
 
 The suite: python3 studio/context/tests/seoul_plan_diff_test.py
 """
@@ -68,6 +70,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 PAGE_DIR = "studio/context"
 PAGE_GLOB = ":(glob)" + PAGE_DIR + "/SeoulPlan*.luau"
 DUMP_NAME = "plan_dump.luau"
+CHUNK_NAME_JOIN = " > "  # as SeoulTree.child joins a readable path
 ROOT_CHUNK = "chunk"  # Root's field holding the parts a chunk model holds at most
 SUBPROCESS_TIMEOUT_S = 300
 # A row key's closures that sit on the part their first column names, the rest of the row being content.
@@ -165,6 +168,7 @@ class SectionDiff:
     flags_only: int
     same_geometry_other: int
     chunks_changed: int
+    changed_chunks: tuple[tuple, ...]  # their paths, sorted
     chunks_total: int
     chunk_parts: int
     lights_removed: int
@@ -334,6 +338,7 @@ def section_diff(old: Section, new: Section, old_tables: dict[str, Any], new_tab
         flags_only=flags_only,
         same_geometry_other=other,
         chunks_changed=len(changed),
+        changed_chunks=tuple(sorted(changed)),
         chunks_total=len(new.chunk_parts),
         chunk_parts=sum(new.chunk_parts[chunk] for chunk in changed),
         lights_removed=sum((old.lights - new.lights).values()),
@@ -413,7 +418,11 @@ def _changed_rows(diff: SectionDiff) -> list[str]:
     return lines
 
 
-def _section_lines(name: str, diff: Optional[SectionDiff], with_rows: bool) -> list[str]:
+def chunk_name(section_name: str, path: tuple) -> str:
+    return CHUNK_NAME_JOIN.join((section_name,) + path)
+
+
+def _section_lines(name: str, diff: Optional[SectionDiff], with_rows: bool, with_chunks: bool) -> list[str]:
     if diff is None:
         return [name + ": no change"]
     removed, added = diff.not_same_geometry
@@ -429,17 +438,19 @@ def _section_lines(name: str, diff: Optional[SectionDiff], with_rows: bool) -> l
     ]
     if len(diff.other_keys) > 0:
         lines.append("  changed, rows don't cover it: " + ", ".join(diff.other_keys))
+    if with_chunks:
+        lines += ["    chunk " + chunk_name(name, path) for path in diff.changed_chunks]
     if with_rows:
         lines += _changed_rows(diff)
     return lines
 
 
-def render(diff: PlanDiff, with_rows: bool = False) -> list[str]:
+def render(diff: PlanDiff, with_rows: bool = False, with_chunks: bool = False) -> list[str]:
     lines = ["%s to %s" % (diff.old_sha, diff.new_sha)]
     if len(diff.root_fields) > 0:
         lines.append("%s changed: %s" % (ROOT_KEY, ", ".join(diff.root_fields)))
     for name, section in diff.sections.items():
-        lines += _section_lines(name, section, with_rows)
+        lines += _section_lines(name, section, with_rows, with_chunks)
     lines.append(LIMITS)
     return lines
 
@@ -450,13 +461,14 @@ def main() -> int:
     parser.add_argument("new_sha")
     parser.add_argument("--section", help="only this section")
     parser.add_argument("--rows", action="store_true", help="list the changed decoded rows")
+    parser.add_argument("--chunks", action="store_true", help="list the changed chunks' names")
     args = parser.parse_args()
     try:
         diff = plan_diff(PlanStore(), args.old_sha, args.new_sha, args.section)
     except PlanLoadError as err:
         print("seoul_plan_diff: %s" % err, file=sys.stderr)
         return 2
-    print("\n".join(render(diff, args.rows)))
+    print("\n".join(render(diff, args.rows, args.chunks)))
     return 0
 
 
