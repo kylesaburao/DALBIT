@@ -1,5 +1,5 @@
 --!strict
--- A venue's LED strips and bars with no ClubRig script (brief 46 item 36): VenueRigSession's parts for ClubRigLed.show,
+-- A venue's LED strips and bars with no ClubRig script (brief 46 item 36): RigStadium's parts for ClubRigLed.show,
 -- ECLIPSE's one LED path. Thin Roblox glue, with no state beyond each handle's. It holds one ClubRigFixtures.Wall per
 -- LED fixture, its panels the parts present now, as they stream in and out:
 --   - every instance tagged VenueNames.Tag.Fixture whose VenueNames.Attr.Venue is the venue's, wherever it stands: a run

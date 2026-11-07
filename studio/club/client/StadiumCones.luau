@@ -85,7 +85,7 @@ local POOL_INFLUENCE = 0 -- LightInfluence's bottom: the scene's light doesn't s
 local POOL_SEGMENTS = 1 -- one straight quad
 local POOL_SCROLL = 0 -- TextureSpeed: the image stays still
 
--- the venue's cone values (StadiumRig's deps.cones; VenueRigSession reads them from VenueBeams): angle the full opening
+-- the venue's cone values (StadiumRig's deps.cones; RigStadium reads them from VenueBeams): angle the full opening
 -- (degrees), count the corners sampled round the far ring, reach (studs) the length with no hit, refresh (seconds) a
 -- still head's casts, step (studs) the least growth in a length, or change in a size, written, brightness the two beams'
 -- Beam.Brightness, coreT and glowT their transparency at the lens before shaft, glowWidth the glow's widths over the
