@@ -7294,7 +7294,7 @@ Files          studio/context/seoul_production.py (section, checks, client,
                seoul_production.luau, seoul_production_real.luau,
                seoul_production_sound.luau; and
                studio/club/tests/show/seoul_manifest.luau.
-Tree           Workspace.DalbitSeoul.Production, 10,757 parts:
+Tree           Workspace.DalbitSeoul.Production, 11,530 parts:
                  Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
                                  Fence, Cabinets, Pylon, Ladder, Gate
                  Frame           Atomic Footings, Columns, Beams, Trusses,
