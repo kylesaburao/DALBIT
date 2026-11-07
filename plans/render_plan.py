@@ -214,6 +214,7 @@ Z_RAFT = Z_MAIN + 24
 Z_SOFFIT = Z_MAIN + 48
 Z_DECK_TOP = Z_SOFFIT + 12
 AVATAR_H = 5.5
+PLAYER_W = 1                                # the narrowest a player collides: Roblox's HumanoidRootPart is 2 x 2 x 1
 DOOR_H = 10                                 # every door and sliding opening but the lifts'
 LIFT_DOOR_H = 8.5                           # the lift doors' openings and leaves, landing and car: lower than
                                             # the house's doors, a lift's proportion
