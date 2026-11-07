@@ -5,7 +5,7 @@ Area: the stadium's floor pools, the white on hits, the CO2 jets and the peak pu
 Closed: no worktree.
 
 ## Live on main
-- Item 83: `PatchT` 0.45 (c949aca4). The compiler doesn't read it.
+- Item 83: `PatchT` 0.45 (c949aca4). The show compiler and the movement data don't read it; the client does, at runtime (`VenueBeams`, `RigStadiumSetup`, `StadiumCones`).
 - Item 78's puff: `Rave.Haze.Emission` on the puff emitter and `Blasts.Fog.PuffShare` 0.5 (4af479cf). In Play X, forced and at a real peak, no white core and the far side stays visible.
 
 ## Findings, read offline at main 7e37ec5e (a probe over RoomShow.evaluate and the real VenueColours and RoomWash)

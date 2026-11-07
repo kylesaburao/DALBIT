@@ -15,3 +15,4 @@ Area: how a built change reaches MOONLIGHT. Brief `docs/prompts/47-partial-rebui
 
 The report's Production rows counted encoded PartAttrs cells, so 247 unchanged LED parts showed as changed. Decoded, rig is
 2,289 removed and 929 added, and second is 43 and 58. Its cross-check is unaffected.
+- Item 57's rebuild (brief 46, main 911c47de, 2026-11-06, plan version 78a322841ac1): Stadium, Roof and Towers; Below and the Building not. Roof 139 GardenUplight and Towers 51 GardenBollard `DayNight` tags. Detail in `docs/builders/s3.md`.
