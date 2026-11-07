@@ -412,3 +412,5 @@ Settled by the director so nothing is left open:
 69. **What "less intense" meant for the floor pool** (the user, 2026-11-06: "less intense was mainly because too many firing at the same time was overwhelming").
     This clarifies the "less intense" request: the overwhelm was mainly how many heads fired together, which item 63's 2/3 cap addresses. Each pool need not stay faint, and may be
     raised so it reads as the diffuse gradient the user asked for. Owner: b9.
+70. **The stadium crowd spreads across the floor** (the user, 2026-11-06, asked how the full crowd of 120 should sit, today one band 46 to 56 studs from the centre on a floor reaching 221: "Spread across the floor";
+    against-rec, the rec was keeping the front-of-stage crush). Dancers fill out much more of the floor, walkers get through, and the crush at the stage's front goes. This overrides the density rule for the stadium's floor. Owner: b3.
