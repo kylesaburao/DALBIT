@@ -12,14 +12,21 @@
 --     song by the server clock now against pos; the flash gate the room's laser gate (roomShow.laserGate, the RoomShow
 --     playing), or with no room one that accepts no flash, so nothing flashes outside the room's flash plan. The record
 --     and its Out are the same tables every frame
+--     The local player's ClubLightsNames.Player.LaserForce (client only, never replicated; StadiumLasers its one writer)
+--     holds the level the force plays (LaserForce.running at the beat), unset otherwise and with no track or engine;
+--     written only when it changes, for the STAFF panel's LASERS row
 --   StadiumLasers.flash(frame) -> boolean
 --     whether a lit beam of the frame is in a flash: the heads' hit (VenueColours.engineHits)
 -- Allocation per frame: none (a compile on a track change, LaserHost's). State: each record's own; the module holds none.
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumLasers. Mirror of studio/club/client/StadiumLasers.luau.
 -- Test: studio/club/tests/show/laser_stadium.luau (the engine's frames through StadiumRig).
+local Players = game:GetService("Players")
+
 local BeatMap = require("./Show/BeatMap")
+local ClubLightsNames = require("./ClubLightsNames")
 local ClubWarn = require("./ClubWarn")
 local LaserEngine = require("./Show/Laser/LaserEngine")
+local LaserForce = require("./Show/Laser/LaserForce")
 local LaserHost = require("./Show/Laser/LaserHost")
 local LaserNames = require("./Show/Laser/LaserNames")
 local RoomShow = require("./Show/RoomShow")
@@ -28,6 +35,7 @@ local StadiumLightsCues = require("./StadiumLightsCues")
 local StadiumRig = require("./StadiumRig")
 
 local MODULE = "StadiumLasers"
+local FORCE_ATTR = ClubLightsNames.Player.LaserForce
 
 export type Lasers = {
 	host: LaserHost.Host,
@@ -41,6 +49,8 @@ export type Lasers = {
 	now: number,
 	engine: LaserEngine.Engine?,
 	force: StadiumLightsCues.ForceInput,
+	-- the level last written on the local player's LaserForce attribute
+	shown: string?,
 }
 
 local function refuse(_time: number): boolean
@@ -65,6 +75,7 @@ function StadiumLasers.new(
 		pos = 0,
 		now = 0,
 		engine = nil,
+		shown = nil,
 		force = {
 			nowBeat = 0,
 			beatAt = function(serverTime: number): number?
@@ -98,6 +109,18 @@ local function framed(s: Lasers, engine: LaserEngine.Engine): StadiumRig.Lasers
 	return made
 end
 
+-- the local player's LaserForce attribute, written when the level changes
+local function show(s: Lasers, level: string?)
+	if level == s.shown then
+		return
+	end
+	s.shown = level
+	local player = Players.LocalPlayer
+	if player ~= nil then
+		player:SetAttribute(FORCE_ATTR, level)
+	end
+end
+
 function StadiumLasers.step(
 	s: Lasers,
 	key: string?,
@@ -109,11 +132,13 @@ function StadiumLasers.step(
 	local analysis = if key ~= nil then s.tracks[key] else nil
 	if key == nil or analysis == nil then
 		s.engine = nil
+		show(s, nil)
 		return nil
 	end
 	local engine, map = LaserHost.engine(s.host, key, analysis)
 	s.engine, s.map = engine, map
 	if engine == nil or map == nil then
+		show(s, nil)
 		return nil
 	end
 	local beat = BeatMap.beatAt(map, pos)
@@ -127,6 +152,7 @@ function StadiumLasers.step(
 	local force = s.force
 	force.nowBeat, force.downbeats, force.beatsPerBar = beat, engine.barStarts, engine.rig.barBeats
 	ctx.force = if cues ~= nil then StadiumLightsCues.laserForce(cues, key, force) else nil
+	show(s, LaserForce.running(ctx.force, beat))
 	LaserEngine.evaluate(engine, ctx, if roomShow ~= nil then roomShow.laserGate else refuse)
 	return framed(s, engine)
 end
