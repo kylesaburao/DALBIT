@@ -7,10 +7,11 @@
 --     DalbitContext (as CityScreens finds Kit, BuildRoot's first choice); Context.Finish; VenueNames, from
 --     ReplicatedStorage.DalbitClub; and each section module present beside this one (SeoulNames.Modules).
 --   SeoulBuild.buildWith(folder, deps) -> Model: a Model named SeoulNames.Root, built unparented and parented into
---     folder when whole, carrying BuildVersion (Root.version). It holds the six section models (SeoulNames.Models) in
---     SeoulPlan's fixed order: Site, Stadium, Production, Towers, Below, Roof. For each, when its module is present
---     and its plan table isn't empty, it calls the module's build(sectionModel, plan, kit) with the whole plan, then
---     yields; a section it skips warns once, naming the reason.
+--     folder when whole, carrying BuildVersion (Root.version, the last whole-root build) and all six section versions
+--     (SeoulNames.Attr.SectionVersion, Root.version too; SeoulGraft moves one on after that). It holds the six section
+--     models (SeoulNames.Models) in SeoulPlan's fixed order: Site, Stadium, Production, Towers, Below, Roof. For each,
+--     when its module is present and its plan table isn't empty, it calls the module's build(sectionModel, plan, kit)
+--     with the whole plan, then yields; a section it skips warns once, naming the reason.
 --   SeoulBuild.swap(built) -> Model: a sibling build's swap. The live Workspace.DalbitSeoul goes to ServerStorage as
 --     <Root><SeoulNames.BackupSuffix> (refusing an existing backup) and built takes its place. It refuses a built root
 --     already in the DataModel and a Workspace holding more than one root, so there is never a duplicate. The result
@@ -68,6 +69,7 @@ function SeoulBuild.buildWith(folder: Instance, deps: Deps): Model
 	root.Name = SeoulNames.Root
 	root:SetAttribute(SeoulNames.Attr.BuildVersion, plan.Root.version)
 	for _, s in sections(plan) do
+		root:SetAttribute(SeoulNames.Attr.SectionVersion[s.model], plan.Root.version)
 		local m = Instance.new("Model")
 		m.Name = s.model
 		m.Parent = root
