@@ -2,7 +2,8 @@
 -- The driver of seoul_fingerprint_replay.py, which hands it two commits' trees and this tree's modules; not a suite (see
 -- that file). For each of the six sections it builds the old commit as the live side and the new one as the kit, and
 -- prints tab-separated lines for the script to read:
---   SECTION <section> <counts>; CHUNK <section> <changed|onlyLive|onlyKit> <reason> <partsLive> <partsKit> <parent> <path>
+--   SECTION <section> <counts>; CHUNK <section> <changed|onlyLive|onlyKit> <reason> <partsLive> <partsKit> <parent> <path>,
+--   where parent is a loose unit's descended container and empty for any other unit
 --   UNKNOWN <section> <name>; CROSS <section> <side> <from> <field> <to>
 --   TAGS <section> tag <adds> <tag>, or TAGS <section> <other kind> <count>, where a section differs: what SeoulPatch.plan
 --   finds there, as a removed tag, Locked flips, other attributes and unmatched paths.
@@ -26,6 +27,10 @@ local function emit(...: any)
 		table.insert(parts, tostring(v))
 	end
 	print(table.concat(parts, FIELD))
+end
+
+local function parentOf(row: any): string
+	return if row.loose then row.parent or NO_PARENT else NO_PARENT
 end
 
 local function builder(side: any): (string) -> any
@@ -68,13 +73,13 @@ for _, section in { P.Site, P.Stadium, P.Production, P.Towers, P.Below, P.Roof }
 		`{c.total.live} units live, {c.total.kit} kit; {#c.changed} changed, {#c.onlyLive} only live, {#c.onlyKit} only kit`
 	)
 	for _, row in c.changed do
-		emit("CHUNK", section, CHANGED, row.reason, row.partsLive, row.partsKit, row.parent or NO_PARENT, row.path)
+		emit("CHUNK", section, CHANGED, row.reason, row.partsLive, row.partsKit, parentOf(row), row.path)
 	end
 	for _, row in c.onlyLive do
-		emit("CHUNK", section, ONLY_LIVE, NO_REASON, row.parts, 0, row.parent or NO_PARENT, row.path)
+		emit("CHUNK", section, ONLY_LIVE, NO_REASON, row.parts, 0, parentOf(row), row.path)
 	end
 	for _, row in c.onlyKit do
-		emit("CHUNK", section, ONLY_KIT, NO_REASON, 0, row.parts, row.parent or NO_PARENT, row.path)
+		emit("CHUNK", section, ONLY_KIT, NO_REASON, 0, row.parts, parentOf(row), row.path)
 	end
 	for _, name in c.unknownClasses do
 		emit("UNKNOWN", section, name)
@@ -82,7 +87,7 @@ for _, section in { P.Site, P.Stadium, P.Production, P.Towers, P.Below, P.Roof }
 	for _, r in c.crossReferences do
 		emit("CROSS", section, r.side, r.from, r.field, r.to)
 	end
-	if not c.equal and old.sha == "f9c1d19b" then
+	if not c.equal and trees.tagCase then
 		tagLines(section, live, kit, structural)
 	end
 end
