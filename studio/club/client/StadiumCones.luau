@@ -57,7 +57,7 @@
 -- Allocation per frame: none but the pools' and moved heads' frames and a quad's two positions when its size moved a step;
 -- the colour sequence once per colour change; a beam's fade once per transparency and level step in a Cones record's cache.
 -- State: each Cones record's own; the module holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumCones.
--- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render.luau.
+-- Mirror of studio/club/client/StadiumCones.luau. Test: studio/club/tests/stadium_render_heads.luau.
 local BeamCast = require("./BeamCast")
 local ConeShape = require("./ConeShape")
 local FixturePose = require("./FixturePose")
