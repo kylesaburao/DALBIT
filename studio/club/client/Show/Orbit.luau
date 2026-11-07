@@ -56,6 +56,9 @@ export type OrbitFixture = {
 	shares: { number },
 }
 
+-- the rate check's sines and cosines per sample, at the point's angle and the velocity's
+type SampleTrig = { cosPhase: { number }, sinPhase: { number }, sinAngle: { number }, cosAngle: { number } }
+
 local REASON = ShowNames.Reason
 local TAU = 2 * math.pi
 -- shares and intensities are in [0, 1]
@@ -89,7 +92,13 @@ function Orbit.valid(params: OrbitParams, zones: { [string]: Zone }): boolean
 end
 
 -- the worst share of the caps round the circle at radius factor f, the circle taking periodSeconds, at least floor
-local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number, floor: number): number
+local function shareAt(
+	prepared: OrbitFixture,
+	trig: SampleTrig,
+	periodSeconds: number,
+	f: number,
+	floor: number
+): number
 	local limits = prepared.fixture.limits
 	if limits == nil then
 		return 0
@@ -99,16 +108,38 @@ local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number,
 	local rx, rz = prepared.radiusX * f, prepared.radiusZ * f
 	local center = prepared.center
 	local fixture = prepared.fixture
+	local cx, cz = center.x, center.z
+	local py = center.y + 0
+	-- -rx * w * sin a is (-rx * w) * sin a, and rz * w * cos a is (rz * w) * cos a
+	local alongCos, alongSin = -rx * w, rz * w
+	local cosPhase, sinPhase, sinAngle, cosAngle = trig.cosPhase, trig.sinPhase, trig.sinAngle, trig.cosAngle
+	for i = 1, SAMPLES do
+		local px, pz = cx + rx * cosPhase[i], cz + rz * sinPhase[i]
+		local vx, vz = alongCos * sinAngle[i], alongSin * cosAngle[i]
+		worst = worstShare(fixture, limits, worst, px, py, pz, vx, 0, vz)
+	end
+	return worst
+end
+
+-- each sample's sines and cosines, which depend on no radius factor: built once per prepare, dropped when it returns
+local function sampleTrig(): SampleTrig
+	local trig: SampleTrig = {
+		cosPhase = table.create(SAMPLES),
+		sinPhase = table.create(SAMPLES),
+		sinAngle = table.create(SAMPLES),
+		cosAngle = table.create(SAMPLES),
+	}
 	for i = 0, SAMPLES - 1 do
 		local a = TAU * i / SAMPLES
 		-- Patterns.orbit's point at phase i / SAMPLES and height 0, with its operand order: this angle divides first, so
 		-- it can round differently from a
 		local phaseAngle = TAU * (i / SAMPLES)
-		local px, py, pz = center.x + rx * math.cos(phaseAngle), center.y + 0, center.z + rz * math.sin(phaseAngle)
-		local vx, vz = -rx * w * math.sin(a), rz * w * math.cos(a)
-		worst = worstShare(fixture, limits, worst, px, py, pz, vx, 0, vz)
+		trig.cosPhase[i + 1] = math.cos(phaseAngle)
+		trig.sinPhase[i + 1] = math.sin(phaseAngle)
+		trig.sinAngle[i + 1] = math.sin(a)
+		trig.cosAngle[i + 1] = math.cos(a)
 	end
-	return worst
+	return trig
 end
 
 function Orbit.prepare(
@@ -129,8 +160,9 @@ function Orbit.prepare(
 	}
 	if fixture.limits ~= nil then
 		local period = params.periodBeats * shortestBeat
+		local trig = sampleTrig()
 		prepared.shares = PathRate.levelShares(Orbit.LEVELS, function(f: number, floor: number): number
-			return shareAt(prepared, period, f, floor)
+			return shareAt(prepared, trig, period, f, floor)
 		end)
 	end
 	return table.freeze(prepared)
