@@ -473,7 +473,7 @@ test("rapid_fire's groups: all four in turn, each lighting its own rays and movi
 end)
 
 test(
-	"rapid_fire with groups: one group's turn at a time, three beams, every ray on a burst, one held group when calm",
+	"rapid_fire with groups: one group's turn at a time, one beam each, every ray on a burst, one held group when calm",
 	function()
 		local p = laserParams()
 		p.patterns = assert(p.patterns)
@@ -503,8 +503,8 @@ test(
 			local turn = math.floor(beat + 0.01) % 3 + 1
 			for i, frame in Lasers.frames(rig) do
 				check(
-					lit(frame) <= (if rig.projectors[i].group == turn then 3 else 0),
-					"the turn's lasers, three beams at most"
+					lit(frame) <= (if rig.projectors[i].group == turn then 1 else 0),
+					"the turn's lasers, one beam at most"
 				)
 			end
 		end
@@ -519,8 +519,8 @@ test(
 				first[i] = if first[i] == nil then lit(frame) else first[i]
 				check(lit(frame) == first[i], "calm holds its lasers steady")
 				check(
-					lit(frame) == (if rig.projectors[i].group == 1 then 3 else 0),
-					"calm holds one group on three beams"
+					lit(frame) == (if rig.projectors[i].group == 1 then 1 else 0),
+					"calm holds one group on one beam each"
 				)
 			end
 		end

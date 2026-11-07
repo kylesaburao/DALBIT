@@ -7559,7 +7559,7 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                tower, the next group on each LaserStepBeats of the heads' whole
                beat (VenueHeadLevels.beat, counted half time above FLASH_CALM_RATE; no
                beat holds the group). A lit laser
-               shows up to 3 of the rays its frame lit, nearest the fan's middle,
+               shows 1 of the rays its frame lit, the nearest the fan's middle,
                the others off with no rebuild. On a peak drop's PeakRedBeats
                (frame.allAccent) a burst fires every laser on all 5 rays at the
                frame's brightest level (full with none lit), valid rays only. LASER SWEEP stays
@@ -7582,9 +7582,10 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                off while the beams keep sweeping, 16ths at high energy and 8ths
                at lower or where 16ths would pass the flash cap, each step an
                onset under FlashGuard: its groups change through a chase round
-               the ring, alternating groups, random individuals and whole fan
-               bursts, accent with white on hits, and it keeps within LaserGroups'
-               24 lasers and 3 beams itself (its frames are limited). Reduce
+               the ring, alternating groups, random individuals and all of the
+               turn's lasers, accent with white on hits, and it keeps within LaserGroups'
+               24 lasers and 1 beam each itself (its frames are limited), every
+               ray only in a peak drop's burst. Reduce
                motion holds a steady calm sweep with no onset. tower_shapes has 3
                Wall or Speaker lasers on each of the 8 towers (TowerShapes.perTower,
                24 lasers) fire 5 beams each at another tower's nearest column: an
