@@ -237,9 +237,9 @@ do
 		"district: the same tree, named from the lobby path"
 	)
 
-	local secondRoot = regions(DISTRICT_LIMIT)
+	local districtRoot = regions(DISTRICT_LIMIT)
 	local n = metered(function()
-		Build5o.swap(DISTRICT, secondRoot)
+		Build5o.swap(DISTRICT, districtRoot)
 	end)
 	check(n.writes == 2 * WRITES_PER_TREE, `district: the live tree out and the new in ({n.writes} writes)`)
 	check(n.maxStretch <= DISTRICT_LIMIT, `district: no stretch over the limit across both trees ({n.maxStretch})`)
@@ -248,7 +248,7 @@ do
 		"district: the live root is the backup"
 	)
 	check(not pcall(Build5o.swap, DISTRICT, regions(DISTRICT_LIMIT)), "district: a standing backup is refused")
-	check(secondRoot.Parent == Mock.workspace and secondRoot.Name == DISTRICT_ROOT, "district: and the live root stays")
+	check(districtRoot.Parent == Mock.workspace and districtRoot.Name == DISTRICT_ROOT, "district: and the live root stays")
 	check(not pcall(Build5o.swap, DISTRICT, second), "district: a root already in the DataModel is refused")
 
 	local flat = Mock.new(FOLDER)
