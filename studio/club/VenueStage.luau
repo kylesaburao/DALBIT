@@ -833,6 +833,7 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 	folder.Parent = workspace
 	local cfg = table.clone(C)
 	cfg.FloorExclude = { folder }
+	cfg.CrowdFolders = { folder } -- the bodies a failed walk's line counts (NpcSense.bodies)
 	cfg.WalkFail = Kit.Npc.WalkFail
 	local function alive(): boolean
 		return owner.Parent ~= nil

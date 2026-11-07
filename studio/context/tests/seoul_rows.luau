@@ -404,7 +404,7 @@ local a0 = tilted ~= nil and tilted:FindFirstChild("A0") or nil
 check(a0 ~= nil and vnear(a0.Position, 1, 3, -2), "an attachment's offset (ox, oy, oz) is Position (ox, oz, -oy)")
 local beam = tilted ~= nil and tilted:FindFirstChild("Beam") or nil
 check(beam ~= nil and beam.Attachment0 == a0 and beam.LightInfluence == 0 and beam.Segments == 8, "a beam on part0")
-check(beam ~= nil and beam.Transparency.Keypoints == Kit.Detail.BEAM_T, "a beam's transparency is the row's")
+check(beam ~= nil and beam.Transparency.Keypoints[1].Value == Kit.Detail.BEAM_T, "a beam's transparency is the row's")
 
 -- gate, haze, signs, interior, tablet
 check(

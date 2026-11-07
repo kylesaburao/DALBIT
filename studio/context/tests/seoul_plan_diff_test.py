@@ -148,6 +148,9 @@ def test_report_lines(store: PlanStore, diffs: dict[tuple[str, str], seoul_plan_
     one = plan_diff(store, *BELOW_TURN, BELOW)
     equal(list(one.sections), [BELOW], "--section keeps one section")
     rows = [line for line in render(one, True) if line.startswith("    ")]
+    chunks = [line.strip() for line in render(one, False, True) if line.startswith("    chunk ")]
+    section_diff = next(d for d in one.sections.values() if d is not None)
+    equal(len(chunks), section_diff.chunks_changed, "--chunks lists each changed chunk")
     equal(Counter(line.split()[0] for line in rows), Counter({"-": 16, "+": 16}), "--rows lists the changed rows")
 
 

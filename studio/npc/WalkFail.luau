@@ -23,7 +23,8 @@
 --
 -- The line names the walker and why, its plan point and the goal's, the waypoint it was heading for (its index of the
 -- path's count and its plan point; none for a walk that found no path, whose bodies are counted round the goal), how
--- many bodies (tagged NPCs, walkers and players, the walker itself left out) stood within reach of that point, how it
+-- many bodies (NpcSense.bodies: tagged NPCs and walkers, or a cfg's CrowdFolders, and players, the walker itself left
+-- out) stood within reach of that point, how it
 -- walked (Formation), the floor its feet stood on (HouseRules.floorNear over cfg.WalkFail.Floors and Band; "none" off
 -- every one), how many times it was tried again and whether it stepped out of a pocket. report takes points into plan
 -- through cfg.WalkFail.World (Kit.world) and counts the bodies on the level (within AgentHeight) of the waypoint the
