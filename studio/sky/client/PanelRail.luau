@@ -15,7 +15,6 @@
 --   rail.select(section?)       the outlined row: the open category's, or none
 --   rail.version: TextLabel     the foot's build line (PanelVersion's label)
 --   rail.height: number         the content's height, the version line included
---   rail.rows: number           StaffLayout.rail's height (the header, groups and rows), for StaffLayout.isPhone
 -- Every connection is in ui.scope. Types: Rail.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelRail. Mirror of studio/sky/client/PanelRail.luau in the project
 -- folder.
@@ -36,7 +35,6 @@ export type Rail = {
 	select: (section: string?) -> (),
 	version: TextLabel,
 	height: number,
-	rows: number,
 }
 
 local PanelRail = {}
@@ -130,7 +128,6 @@ function PanelRail.new(
 		end,
 		version = version,
 		height = foot.y + foot.h,
-		rows = bands.height,
 	}
 end
 

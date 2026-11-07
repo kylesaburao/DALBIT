@@ -2,7 +2,7 @@
 -- Offline tests for the STAFF panel's categories and states (the pure module studio/sky/client/PanelLayout.luau): the
 -- rail's groups (every category once, LASERS among the venues), a press opening, switching and closing the pane, the
 -- venue chip a pane opens on, the MUSIC zones' rows and headings and MUSIC's rail state, VISIT's rows (ON STAGE the only
--- tag), RANDOM and heading, DRONES' START or STOP, BANNER's time left and LASERS' forced level while it lasts.
+-- tag), RANDOM and heading, DRONES' START or STOP, BANNER's time left and LASERS' rail state (AUTO, or a forced level's label).
 -- The widths, keys and words are the tests' own.
 -- Run from the repo root:
 --     luau studio/sky/tests/panellayout.luau
@@ -198,13 +198,11 @@ test("music rail: the count playing, PAUSED when only pauses stand, else nothing
 	eq(PanelLayout.musicRail({}, WORDS), "", "no zones")
 end)
 
-test("laser state: the forced level while it lasts, else AUTO", function()
+test("laser state: AUTO with no forced level, else the level's label", function()
 	local labels = { Fan = "FAN", Group = "GROUP" }
-	eq(PanelLayout.laserState("Fan", 100, 103, 5, labels, "AUTO"), "FAN", "a press 3 s ago")
-	eq(PanelLayout.laserState("Fan", 100, 105, 5, labels, "AUTO"), "AUTO", "over at its end")
-	eq(PanelLayout.laserState(nil, nil, 105, 5, labels, "AUTO"), "AUTO", "no press")
-	eq(PanelLayout.laserState("Spin", 100, 101, 5, labels, "AUTO"), "AUTO", "not a level")
-	eq(PanelLayout.laserState("Group", "x", 101, 5, labels, "AUTO"), "AUTO", "not a time")
+	eq(PanelLayout.laserState(nil, labels, "AUTO"), "AUTO", "no forced level")
+	eq(PanelLayout.laserState("Fan", labels, "AUTO"), "FAN", "a forced level")
+	eq(PanelLayout.laserState("Spin", labels, "AUTO"), "AUTO", "not a level")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

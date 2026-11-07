@@ -2,8 +2,8 @@
 -- The STAFF panel's categories and states, its pure half (README section 15; brief 54 items 6 to 12): the categories and
 -- their rail groups, which pane a press opens, which venue chip a pane opens on, and what each list, rail row and
 -- control shows (the MUSIC zones' tracks and PAUSED, MUSIC's rail state over its zones, VISIT's acts with ON STAGE,
--- DRONES' START or STOP, BANNER's time left, LASERS' forced level). Pure Luau on plain values, no Roblox API, so
--- SkyPanel's parts draw from it and the offline test (studio/sky/tests/panellayout.luau) drives it.
+-- DRONES' START or STOP, BANNER's time left, LASERS' forced level or AUTO). Pure Luau on plain values, no Roblox API,
+-- so SkyPanel's parts draw from it and the offline test (studio/sky/tests/panellayout.luau) drives it.
 --   PanelLayout.Section, PanelLayout.Group   the categories' names and the rail groups' names
 --   PanelLayout.GROUPS             the rail: each group's name and its categories, top to bottom (EVERYWHERE: TIME, RAIN,
 --                                  DRONES, BANNER; VENUES: MUSIC, CROWD, LIGHTS, LASERS; PEOPLE: VISIT, TELEPORT)
@@ -38,10 +38,10 @@
 --   PanelLayout.drones(live, words, on, off) -> Drones   while a show is live STOP asking for off and LIVE as its state,
 --     else START asking for on (on and off: DroneConfig's request values)
 --   PanelLayout.bannerLeft(at, now, hold, fade) -> number?   seconds the banner sent at `at` still shows, nil if none
---   PanelLayout.laserState(level, at, now, seconds, labels, auto) -> string
---     LASERS' rail state for its chosen venue: the forced level's label (labels[level]; the Configuration's LaserLevel
---     and LaserAt, as read) while now is within `seconds` of the press, else auto (AUTO); a level with no label or a
---     time that isn't a number is no press.
+--   PanelLayout.laserState(active, labels, auto) -> string
+--     LASERS' rail state for its chosen venue: the label of the forced level in force there (active, one of
+--     ClubLightsNames.Laser.LEVELS; labels its Label table), else auto (AUTO); a level with no label is none. The panel
+--     reads no forced level yet (the club's client publishes none), so its caller passes nil and the rail shows AUTO.
 -- Types: Item, Heading, MusicView, MusicZone, VisitView, Drones, Words, RailGroup.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelLayout. Mirror of studio/sky/client/PanelLayout.luau in the project
 -- folder.
@@ -246,19 +246,9 @@ function PanelLayout.bannerLeft(at: unknown, now: number, hold: number, fade: nu
 	return if left > 0 then left else nil
 end
 
-function PanelLayout.laserState(
-	level: unknown,
-	at: unknown,
-	now: number,
-	seconds: number,
-	labels: { [string]: string },
-	auto: string
-): string
-	local label = if type(level) == "string" then labels[level] else nil
-	if label == nil or type(at) ~= "number" or now - at >= seconds then
-		return auto
-	end
-	return label
+function PanelLayout.laserState(active: string?, labels: { [string]: string }, auto: string): string
+	local label = if active ~= nil then labels[active] else nil
+	return if label ~= nil then label else auto
 end
 
 return table.freeze(PanelLayout)

@@ -148,7 +148,7 @@ rail = PanelRail.new(ui, frame.rail, TITLES, edgeParts.icons, function(name: str
 end, function()
 	closePanel()
 end)
-frame.railHeight(rail.height, rail.rows)
+frame.railHeight(rail.height)
 -- the build version at the rail's foot: the value Rojo syncs into this script's folder (ReplicatedStorage.DalbitSky)
 local skyFolder = script.Parent
 if skyFolder ~= nil then

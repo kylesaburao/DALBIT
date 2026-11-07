@@ -5,16 +5,15 @@
 -- showing its Label), in a flow (PanelControls). A press asks for ("Lasers", "<venue id> <level>", VenueCrowdRules.value)
 -- on the chosen venue; the server hands it to the club's ClubLights.laser with that venue, which stamps LaserLevel and
 -- LaserAt on its Configuration, and the laser engine (LaserForce) forces a shape at that level from the next downbeat.
--- The pills stay at rest. The rail reads the chosen venue's last forced level (LaserLevel's label) while it lasts, else
--- AUTO (ClubLightsNames.Label's): PanelLayout.laserState over the press's LaserAt. A force's end is the song's beat,
--- which the panel doesn't read, so "while it lasts" is the press's pending window (the Panel's PendingSeconds), with a
--- wake at its end. A press's outline pends (ui.pending, one for the pane; brief 49) until LaserAt changes on the chosen
--- venue's Configuration (PanelVenues' waitOn); every press stamps it again, so every press pends.
+-- The pills stay at rest. The rail shows the chosen venue's forced level while one is in force, else AUTO
+-- (ClubLightsNames.Label's), through PanelLayout.laserState; the panel reads no forced level yet, so it shows AUTO. A
+-- press's outline pends (ui.pending, one for the pane; brief 49) until LaserAt changes on the chosen venue's
+-- Configuration (PanelVenues' waitOn); every press stamps it again, so every press pends.
 --   PanelLasers.labels(club) -> { string }   the actions' labels, in Laser.LEVELS' order
 --   PanelLasers.new(ui, page, club, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; page: the category's page in the pane; club: PanelLights.club's; changed: the panel's refresh,
---     called when each Configuration arrives, when its LaserAt changes and when the forced level's window ends
---     (PanelVenues' connections and the wake in ui.scope).
+--     called when each Configuration arrives and when its LaserAt changes (PanelVenues' connections), which sweeps the
+--     pending outline.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelLasers. Mirror of studio/sky/client/PanelLasers.luau in the project
 -- folder.
 local N = require("./SkyNames")
@@ -37,9 +36,8 @@ end
 
 function PanelLasers.new(ui: PanelUi.Ui, page: Frame, club: PanelLights.Club, changed: () -> ()): PanelUi.Section
 	local names = club.names
-	local laser, AT, LEVEL = names.Laser, names.Attr.LaserAt, names.Attr.LaserLevel
+	local laser, AT = names.Laser, names.Attr.LaserAt
 	local auto = names.Label[names.Kind.Auto]
-	local window = ui.values.PendingSeconds
 	local venues, opened = PanelLights.venues(ui, page, club, PanelUi.WORDS.Lasers, changed)
 	local box = PanelControls.group(ui, page)
 	local chips: { PanelUi.Chip }
@@ -51,33 +49,11 @@ function PanelLasers.new(ui: PanelUi.Ui, page: Frame, club: PanelLights.Club, ch
 		ui.ask(N.Request.Lasers, VenueCrowdRules.value(venues.chosen(), laser.LEVELS[index]))
 	end)
 
-	local wake: thread? = nil -- the refresh when a press's window ends
-	local function stopWake()
-		if wake ~= nil then
-			task.cancel(wake)
-			wake = nil
-		end
-	end
-	local function pressed()
-		stopWake()
-		wake = task.delay(window, function()
-			wake = nil
-			changed()
-		end)
-		changed()
-	end
-	ui.scope:add(stopWake)
-	venues.watch({ AT }, pressed)
+	venues.watch({ AT }, changed)
 
+	-- the forced level in force on the chosen venue: the club's client publishes none yet
 	local function railState(): string
-		return PanelLayout.laserState(
-			venues.attr(LEVEL),
-			venues.attr(AT),
-			workspace:GetServerTimeNow(),
-			window,
-			laser.Label,
-			auto
-		)
+		return PanelLayout.laserState(nil, laser.Label, auto)
 	end
 	-- nothing to refresh: the pending outline is the panel's sweep, which runs before every category's refresh
 	return {

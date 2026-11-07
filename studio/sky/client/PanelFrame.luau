@@ -24,9 +24,7 @@
 --   frame.title                    the pane's title label
 --   frame.back, frame.close        the phone's back chip and the pane's close button (their presses are the caller's)
 --   frame.open(isOpen)             the pane shown or not, and the panel placed again
---   frame.railHeight(h, rows)      the rail's content height and its rows' (PanelRail's height and rows: isPhone reads
---                                  the rows', so the version line alone never makes a desktop a phone), and the panel
---                                  placed again
+--   frame.railHeight(h)            the rail's content height (PanelRail's height), and the panel placed again
 --   frame.rescale()                the UIScale by the viewport's height, the disc's place and the panel's
 --   frame.refreshDisc()            the disc lit while the panel is open, at rest otherwise (EdgeDisc.lit)
 -- The ScreenGui and its connections (the pane's content size, the GUI's size, EdgeSlot.watch) are added to ui.scope.
@@ -60,7 +58,7 @@ export type Shell = {
 	back: TextButton,
 	close: TextButton,
 	open: (isOpen: boolean) -> (),
-	railHeight: (h: number, rows: number) -> (),
+	railHeight: (h: number) -> (),
 	rescale: () -> (),
 	refreshDisc: () -> (),
 }
@@ -182,7 +180,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	local divider = ui.hudLines.rule(panel, { vertical = true })
 	-- the phone's title stands between the back chip and the close button, each side kept as wide as the wider
 	local side = math.max(ui.width(v.Title) + 2 * v.ChipPaddingX, v.ChipHeight) + v.RowGap
-	local isOpen, railH, railRows = false, 0, 0
+	local isOpen, railH = false, 0
 	local spacing =
 		{ ScreenMargin = v.ScreenMargin, ButtonSize = v.ButtonSize, ButtonGap = v.ButtonGap, RowGap = v.RowGap }
 
@@ -200,7 +198,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 			return -- the disc isn't present (staff revoked): the GUI is off and has nothing to place
 		end
 		toggle.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
-		local phone = StaffLayout.isPhone({ w = px.X, h = px.Y }, s, v, railRows)
+		local phone = StaffLayout.isPhone({ w = px.X, h = px.Y }, s, v)
 		local paneH = paneList.AbsoluteContentSize.Y / s
 		local contentH = if phone
 			then (if isOpen then paneH else railH)
@@ -241,8 +239,8 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 			isOpen = open
 			rescale()
 		end,
-		railHeight = function(h: number, rows: number)
-			railH, railRows = h, rows
+		railHeight = function(h: number)
+			railH = h
 			rescale()
 		end,
 		rescale = rescale,
