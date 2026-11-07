@@ -62,10 +62,15 @@ type RestPose = ShowTypes.RestPose
 
 local PathRate = {}
 
+-- the per-sample route's calls, read once here instead of through Aim's table on each sample
+local footprintXZ = Aim.footprintXZ
+local reachable = Aim.reachable
+
 -- the forward difference's step in seconds: short against any beat, long against rounding
 PathRate.STEP = 1e-3
 -- |cos tilt| below this is within about 5.7 degrees of the pan axis, where the pan rate is skipped
-PathRate.SINGULAR_COSINE = 0.1
+local SINGULAR_COSINE = 0.1
+PathRate.SINGULAR_COSINE = SINGULAR_COSINE
 
 -- the pose at point and the rates following it, or nil when either end is unreachable
 local function measured(fixture: Fixture, rest: RestPose, point: Vec3, velocity: Vec3): (RestPose?, number, number)
@@ -139,7 +144,7 @@ PathRate.ratio = ratio
 -- whether a mount-frame point counts for a worst share: off the pan axis and outside the SINGULAR_COSINE cone (>=, so a
 -- NaN cosine doesn't count)
 local function outsideCone(rho: number, length: number): boolean
-	return offAxis(rho, length) and rho / length >= PathRate.SINGULAR_COSINE
+	return offAxis(rho, length) and rho / length >= SINGULAR_COSINE
 end
 
 -- worst, or share when it is larger and the target at the mount-frame point is reachable
@@ -152,13 +157,13 @@ local function raised(
 	z: number,
 	rho: number
 ): number
-	if share > worst and Aim.reachable(limits, math.atan2(x, -z), math.atan2(y, rho)) then
+	if share > worst and reachable(limits, math.atan2(x, -z), math.atan2(y, rho)) then
 		return share
 	end
 	return worst
 end
 
-function PathRate.worstWorldShare(
+local function worstWorldShare(
 	fixture: Fixture,
 	limits: Limits,
 	worst: number,
@@ -179,6 +184,7 @@ function PathRate.worstWorldShare(
 	local pan, tilt = jointRates(fixture.rotation, x, y, z, flat, rho, vx, vy, vz)
 	return raised(limits, worst, ratio(limits, pan, tilt), x, y, z, rho)
 end
+PathRate.worstWorldShare = worstWorldShare
 
 function PathRate.worstShare(
 	fixture: Fixture,
@@ -193,11 +199,11 @@ function PathRate.worstShare(
 ): number
 	local footprint = fixture.footprint
 	if footprint == nil then
-		return PathRate.worstWorldShare(fixture, limits, worst, px, py, pz, vx, vy, vz)
+		return worstWorldShare(fixture, limits, worst, px, py, pz, vx, vy, vz)
 	end
-	local x, z = Aim.footprintXZ(footprint, px, pz)
+	local x, z = footprintXZ(footprint, px, pz)
 	local scale = footprint.scale
-	return PathRate.worstWorldShare(fixture, limits, worst, x, py, z, vx * scale, vy, vz * scale)
+	return worstWorldShare(fixture, limits, worst, x, py, z, vx * scale, vy, vz * scale)
 end
 
 function PathRate.worstSumShare(
@@ -217,7 +223,7 @@ function PathRate.worstSumShare(
 	local footprint = fixture.footprint
 	if footprint ~= nil then
 		local scale = footprint.scale
-		px, pz = Aim.footprintXZ(footprint, px, pz)
+		px, pz = footprintXZ(footprint, px, pz)
 		ax, az, bx, bz = ax * scale, az * scale, bx * scale, bz * scale
 	end
 	local x, y, z = mountPoint(fixture, px, py, pz)
