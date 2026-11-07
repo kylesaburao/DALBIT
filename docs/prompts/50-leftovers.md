@@ -81,5 +81,30 @@ Rows so far (b1, brief 51 item 67); the rest of the brief's items are added as t
 |---|---|---|---|---|---|
 | 11 | Burst strobe inside rapid fire | moved to brief 51 (item 67) | | Brief 51 item 41: a peak drop's burst is the star then the sunburst. | N (superseded) |
 | 16 | Rapid fire's alternate halves | moved to brief 51 (item 67) | 9e5b419d | Today, until brief 51's engine lands: `alternateSectors` 4, 12 and 12 a turn (`laser_groups.luau`). Brief 51 item 5 folds rapid fire into ordered fan chases. | N (superseded) |
+| 1 | Old worktrees | live | | b3 removed 270 of 314 (`git worktree remove`); 34 kept with unpushed or uncommitted work, listed in b3's report | N |
+| 2 | Stray `.kitcheck` file | open | 8d9adb04 (unmerged) | Lands at the next planned serve restart (its folder vanishes) | N |
+| 3 | b16's "Not seen live" note | live | 9e40a920 | Read | N |
+| 4 | TestPlace2's backups | live | | None existed (scan to depth 3) | N |
+| 5 | Answer check of briefs 46 to 49 | live | 47cb55fd | Tables at each brief's end | N |
+| 6 | Show tool speed (b13-r1b) | live | d16161d1 | Proofs SAME, golden SAME, 59 suites; flash_probe native about 20% less | N |
+| 7, 15 | Rapid fire 16 then 8; roof heads | moved | | To items 16 and 17 | N |
+| 8 | Other open stage items | moved | | Answered in items 9 to 14 | N |
+| 9, 22 | Roof cross ribs | open | | Replaced by item 30; b3 building | Y, at the roof turn |
+| 10 | Stadium haze at half | live | 681e9aae | User approved the before and after captures | N |
+| 12 | Failed saved-data load | dropped | | The user: "Leave as is" | N |
+| 13 | 11 flashes in a sampled second | dropped | | The director's call: frame rounding; cap stays 10 | N |
+| 14, 23 | Roof joints closed | open | e6202fda (coplanar fix) | b3 building; roof at 6,103 offenders mid-way | Y, at the roof turn |
+| 17 | Roof heads | dropped | | The user: "Lasers only"; superseded by brief 51 item 40 | N |
+| 18 | Speaker-row laser aim | dropped | | The user: "Drop it" | N |
+| 19 | Confetti under the 3 big rings | live | 9c6c3791 | Already so; Play: only the 48 emitters at r 89, 115, 139 fire | done |
+| 20 | Floor pools capped at a boost | live | df348323 | Play: lowest Transparency 0.4816 over 8,545 frames at an Event | done |
+| 21 | 15 saddles | dropped | | The user: "Keep 15" | N |
+| 24 | Colour rule reused (`BusColour`) | live | 0a2228e2 | Probe hashes same before and after; GOLDEN SAME | Y (no warnings: partly read) |
+| 25 | STAFF LIGHTS pending per venue; SKIP rule | live | 8513e90e | Pure-rule tests | Y |
+| 26 | Brief 47 D2, P4, P5 | open | | At the roof's rebuild turn | Y |
+| 27 | Stand-ins and later stadium rebuild items | open | ae34f1d3 (roof's, unmerged) | Roof's removed by b3; the rest moved to the next stadium rebuild | N |
+| 28 | Full suite | live | 681e9aae | 469 passed, 0 failed | N |
+| 29 | Stale records; LiftStub | live | a32bff89 | Read; TestPlace LiftStub deleted | N |
+| 30 to 35 | Roof rib fill, budget, glow lines, director's roof calls, shingle ends, no halving | open | | b3 building | Y, at the roof turn |
 34. **Shingle ends** (the user, 2026-11-07): "Allow it" (the rec). At the few strip ends where a cut would leave a piece under 1 stud, the piece is dropped and the neighbouring shingle grows by less than half the strip's width. An exception to brief 43 answer 3 ("No shingle is joined or enlarged") at those ends only.
 35. **No halving to dodge the gate** (the director's call): a plate halved so the gate's 4x rule stops checking it doesn't close a joint. The lap reading in `Kit.Joint.audit` is fixed to measure the real gap, as the coplanar fix (item 33's e6202fda), with tests and counts per root (b3).

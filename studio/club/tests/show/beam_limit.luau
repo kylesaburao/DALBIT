@@ -4,7 +4,9 @@
 -- it leaves the footprint's radius (the farthest polygon vertex from the centre, the centre off the origin), and one
 -- outside it isn't cut; a beam stops at the floor; one inside every limit keeps its length; a beam stops where it first
 -- enters a ring's band, from outside, under or the hole, but not over or under one, or for a band it starts in; the
--- world's Z is plan -y.
+-- world's Z is plan -y. BeamLimit.under: a steep beam from a lens hung under its band comes down to pass under it, with
+-- the lens's hang to spare past the band's inner edge, and on into the hole; a low beam, one aimed away, one from a lens
+-- at the underside's height and a line that never passes under the band keep their pitch.
 -- Run from the repo root:
 --     luau studio/club/tests/show/beam_limit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan and its
@@ -64,7 +66,7 @@ check(near(limit.radius, RADIUS), "the footprint's radius is its farthest vertex
 local WIDE = 1000
 local ROOFLESS = { { { x = CX - WIDE, y = CY }, { x = CX + WIDE, y = CY }, { x = CX, y = CY + WIDE } } }
 local ringed = BeamLimit.new({
-	rings = { { Centre = { x = CX, y = CY }, InnerR = 20, OuterR = 30, ZMin = 50, ZMax = 60 } },
+	rings = { { Id = "band", Centre = { x = CX, y = CY }, InnerR = 20, OuterR = 30, ZMin = 50, ZMax = 60 } },
 	polygons = ROOFLESS,
 	zMax = 1000,
 	ground = GROUND,
@@ -87,6 +89,33 @@ check(near(ringAllowed(25, 55, 50, 55), 25), "a beam that starts inside a band i
 check(
 	near(ringAllowed(-35, 40, 35, 40 + 70), math.sqrt(2) * 10),
 	"a sloped beam: where it reaches the band's height over it"
+)
+-- BeamLimit.under: a lens hung 2 under the band at radius 31 (1 past its outer face), its plan yaw 0 (world +X) inward
+-- from the -X side. The span over the annulus from it is 1 to 11; the cap reaches the underside 2 past its end
+local function under(x0: number, z0: number, yaw: number, degrees: number): number
+	return BeamLimit.under(ringed, 1, CX + x0, GROUND + z0, -CY, yaw, math.rad(degrees))
+end
+local CAP = math.atan(2 / (11 + 2))
+check(near(under(-31, 48, 0, 60), CAP), "a steep beam from a lens under its band comes down under it")
+check(near(under(-31, 48, 0, math.deg(CAP)), CAP), "the cap itself stands")
+check(near(under(-31, 48, 0, 5), math.rad(5)), "a low beam that passes under the band keeps its pitch")
+check(near(under(-31, 48, math.pi, 60), math.rad(60)), "a beam aimed away from the band keeps its pitch")
+check(near(under(-31, 50, 0, 60), math.rad(60)), "a lens at the band's underside height isn't held")
+check(near(under(-31, 48, math.pi / 2, 60), math.rad(60)), "a line that never passes under the band keeps its pitch")
+check(
+	near(
+		BeamLimit.allowed(
+			ringed,
+			CX - 31,
+			GROUND + 48,
+			-CY,
+			CX - 31 + 40 * math.cos(CAP),
+			GROUND + 48 + 40 * math.sin(CAP),
+			-CY
+		),
+		40
+	),
+	"at the cap the beam passes under its band into the hole"
 )
 
 -- a) rising through ZMax over a polygon: straight up from the centre, from 40 under ZMax

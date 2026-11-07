@@ -573,6 +573,107 @@ do
 		deep.offenders[1] and deep.offenders[1].plane or -1, #deep.offenders))
 end
 
+-- 8b2. Laps: parallel members one over the other's end are a lap only when their solids overlap -------------------
+do
+	local tolJ = D.JOINT_TOL
+	local FAR = 1800 -- world coordinates of the Seoul roof's skin
+	local TURN = 0.018 -- the pitch between two neighbouring skin plates, about their width axis
+	local LEN, THICK, WIDE = 16, 0.2, 1.4 -- a plate: long enough that its length times TURN passes the clearances
+	local OVER = 1 -- how far the upper plate's low end runs back over the lower plate's end
+	-- a lower plate along X at the origin and an upper plate pitched TURN about Z (rising along X), whose low end's
+	-- underside stands clear above the lower plate's top, OVER back from its end; both moved by at
+	local function plates(clear, at)
+		local c, s = math.cos(TURN), math.sin(TURN)
+		local ux, uy = { c, s, 0 }, { -s, c, 0 }
+		local low = { LEN / 2 - OVER, THICK / 2 + clear, 0 }
+		local mid = add(low, add(mul(ux, LEN / 2), mul(uy, THICK / 2)))
+		return {
+			{
+				path = "Low",
+				shape = "Block",
+				pos = table.clone(at),
+				axes = { X, Y, Z },
+				size = { LEN, THICK, WIDE },
+				key = "Metal",
+			},
+			{
+				path = "High",
+				shape = "Block",
+				pos = add(at, mid),
+				axes = { ux, uy, Z },
+				size = { LEN, THICK, WIDE },
+				key = "Metal",
+			},
+		}
+	end
+	local function laps(res)
+		local n = 0
+		for _, o in res.offenders do
+			if o.kind == "lap" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local far = { FAR, FAR, FAR }
+	for _, clear in { 0.035, 0.1 } do
+		local res = audit(plates(clear, far))
+		check(
+			#res.offenders == 0 and res.joints.lap == 0,
+			string.format(
+				"plates %s clear, pitched %s apart, at %s studs: not a lap (%d offenders, %d laps)",
+				clear,
+				TURN,
+				FAR,
+				#res.offenders,
+				res.joints.lap
+			)
+		)
+	end
+	-- run into each other by twice the tolerance: a lap, near and far
+	for _, at in { { 0, 0, 0 }, far } do
+		local res = audit(plates(-2 * tolJ, at))
+		check(
+			laps(res) == 1,
+			string.format(
+				"plates run %s into each other, pitched %s apart, at %s: one lap (%d)",
+				2 * tolJ,
+				TURN,
+				at[1],
+				laps(res)
+			)
+		)
+	end
+	-- touching, or within the tolerance: only touching (as members apart are), not a lap
+	for _, clear in { 0, -tolJ / 2 } do
+		local res = audit(plates(clear, far))
+		check(
+			laps(res) == 0 and res.joints.lap == 0,
+			string.format(
+				"plates %s clear (touching within JOINT_TOL), at %s studs: not a lap (%d)",
+				clear,
+				FAR,
+				laps(res)
+			)
+		)
+	end
+	-- two rails on one line, one running 1 back over the other: a lap
+	local R = 0.3
+	local rails = {
+		{ path = "RailA", shape = "Block", pos = { 5, 0, 1 }, axes = { X, Y, Z }, size = { 10, R, R }, key = "Wood" },
+		{ path = "RailB", shape = "Block", pos = { 14, 0, 1 }, axes = { X, Y, Z }, size = { 10, R, R }, key = "Wood" },
+	}
+	local res = audit(rails)
+	check(
+		laps(res) == 1 and near(res.offenders[1].gap, 1, 1e-9),
+		string.format(
+			"two rails on one line, one running 1 back over the other: one lap, gap %.4f (%d)",
+			res.offenders[1] and res.offenders[1].gap or -1,
+			laps(res)
+		)
+	)
+end
+
 -- 8c. The gate's scope (Kit.Joint.member) ----------------------------------------------------------
 do
 	local function m(path, structural, material)
