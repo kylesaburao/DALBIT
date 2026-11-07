@@ -70,7 +70,8 @@ def main() -> None:
     check(err == "".join("err %d\n" % i for i in range(JOBS)), "run_ordered: stderr in job order")
     check(STATE["edits"] == 0, "run_ordered: a job's edits stay in its child")
     values, _, _, _ = captured([edits_and_reads] * (seoul_fork.WORKERS_MAX * 2))
-    check(values == [1] * (seoul_fork.WORKERS_MAX * 2), "run_ordered: more jobs than workers, no job sees another's edits")
+    check(values == [1] * (seoul_fork.WORKERS_MAX * 2),
+          "run_ordered: more jobs than workers, no job sees another's edits")
     values, out, _, raised = captured([functools.partial(failing, i) for i in range(JOBS)])
     check(raised is not None and "job %d fails" % FAIL_AT in str(raised), "run_ordered: a raising job raises JobError")
     check(out.startswith("".join("out %d\n" % i for i in range(FAIL_AT))), "run_ordered: the jobs before it are written")
