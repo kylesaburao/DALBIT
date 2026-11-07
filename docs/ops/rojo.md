@@ -179,7 +179,7 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
 
 ## No more disconnects (the user, 2026-10-31)
 
-"you cannot allow a disconnect again. If a disconnect occurs, consider the ROJO connection lost." Once a place is connected, nothing may stop or restart its serve without a reason. Test-place checkouts move only by a fast-forward along main whose range passes the folder check in "Rojo quirks"; otherwise they stay put and builders write sources through MCP. Changes to `default.project.json`, and any range where a folder vanishes, need the user's explicit yes first. If a serve dies anyway, the director restarts it and asks the user to reconnect.
+"you cannot allow a disconnect again. If a disconnect occurs, consider the ROJO connection lost." Once a place is connected, nothing may stop or restart its serve without a reason. Test-place checkouts move to any commit whose range from the current one passes the folder check in "Rojo quirks", fast-forward or not (the user, 2026-11-07: "Move it", on a checkout sitting on a branch commit main never took in); otherwise they stay put and builders write sources through MCP. Changes to `default.project.json`, and any range where a folder vanishes, need the user's explicit yes first. If a serve dies anyway, the director restarts it and asks the user to reconnect.
 
 ## Connected, and reconnecting
 
