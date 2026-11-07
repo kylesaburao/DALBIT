@@ -28,6 +28,7 @@ FORMAT_VERSION = 1
 MAX_FORMAT_PASSES = 3
 FORMAT_TIMEOUT_SECONDS = 60  # One StyLua run on one module.
 STYLUA = ("stylua", "--config-path", str(REPO / "stylua.toml"))
+STYLUA_BATCH = (*STYLUA, "--num-threads", "1")  # StyLua's thread pool costs more CPU than the batch saves.
 GENERATED_SINKS = tuple(REPO / "studio/club/client" / name for name in ("PreparedData", "PreparedNumerics", "PreparedNumericsExperiment"))
 RECORD_PREFIX = "PREPARED "
 NUMBER_TAG = "__preparedNumber"
@@ -181,7 +182,7 @@ def run_stylua_files(paths: dict[str, Path]) -> None:
     with exit status 0, so each file is named. The timeout gives each module its own budget, as one run per module does."""
     timeout = FORMAT_TIMEOUT_SECONDS * len(paths)
     try:
-        result = subprocess.run([*STYLUA, *map(str, paths.values())], capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run([*STYLUA_BATCH, *map(str, paths.values())], capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired as error:
         raise ValueError(f"formatter exceeded {timeout} seconds for {len(paths)} modules") from error
     if result.returncode:
