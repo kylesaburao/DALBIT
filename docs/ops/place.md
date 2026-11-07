@@ -50,6 +50,15 @@ quirks are in [studio-mcp.md](studio-mcp.md); build recipes in
   in. Keep the old copy as a backup in ServerStorage (`Building_*`,
   `DalbitBuild_*`) until the phase gate passes; then the builder deletes its
   own backups without asking.
+- **Seoul's swap unit may be the chunk.** `Workspace.DalbitSeoul` takes a sibling
+  build, unparented, a section at a time, and a trial diff; `SeoulGraft` then swaps only the chunks that differ, the old and new never overlapping
+  ([build.md](build.md) "Seoul: swap only the chunks that differ"). Whole-root
+  swaps stay for large changes.
+- **The exception to the backup rule.** Seoul's old chunks stay in ServerStorage
+  (`SeoulGraft_<label>`) until after the user saves, not until the phase gate;
+  the director tells the writer when the save is done, then they go. A
+  `SeoulPatch` of tags and Locked takes no backup, since a repeat of its plan
+  shows nothing and its undo is its own reverse.
 - Module changes reach `ServerStorage.DalbitBuild` (or `DalbitContext`) only
   by merging their mirrors into main, which Rojo syncs ([rojo.md](rojo.md)).
   Never retype a module through a tool call. Rojo maps `Workspace.README`

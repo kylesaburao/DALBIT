@@ -6816,7 +6816,10 @@ Axis           Arrival runs straight east along the boulevard to the grand
                (SeoulPlan.Root.landmarks). The archive's objects span plan x
                1335 to 2273 and y -742 to 342 (Root.bounds).
 Root           Workspace.DalbitSeoul (SeoulNames.Root), a Model carrying
-               BuildVersion (SeoulPlan.Root.version), with six section
+               BuildVersion (SeoulPlan.Root.version, the last whole-root
+               build) and one version per section (SeoulNames.Attr.
+               SectionVersion, for example BuildVersion_Stadium: the plan the
+               section last matched), with six section
                models in this order, each built by its module in
                ServerStorage.DalbitContext (SeoulNames.Models, .Modules):
                  Site        SeoulSite        plaza, grounds, exits' paving,
@@ -6877,7 +6880,15 @@ Build          Build5o's seoul kind: Build5o.seoul(folder) runs SeoulBuild.
                Build5o.swap("seoul", built) is SeoulBuild.swap: the live
                Workspace.DalbitSeoul goes to ServerStorage.DalbitSeoul_PreSeoul
                (an existing backup refuses it) and the sibling build takes its
-               place a chunk per write; a Workspace holding two roots refuses.
+               place, no write moving more than Root.chunk +
+               Kit.SeoulSwap.overCap parts; a Workspace holding two roots
+               refuses. The default for a Seoul change is smaller: SeoulGraft
+               compares a section built unparented with the live one
+               (SeoulFingerprint) and swaps only the chunks that differ, keeping
+               the old chunks in ServerStorage as SeoulGraft_<label> until after
+               the user saves, and SeoulPatch copies tags and Locked with no
+               swap (docs/ops/build.md "Seoul: swap only the chunks that
+               differ").
 District       district_plan.py takes the Site's district-facing values
                (seoul_site.district, through seoul_plan.district_interface):
                  Boulevard   Dalbit-daero runs on east of Saebyeok-gil (a

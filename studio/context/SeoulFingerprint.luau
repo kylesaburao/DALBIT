@@ -26,6 +26,7 @@
 -- typed values, then FIELDS' values for its class and its references. A reference is written as its target's path from the
 -- section, class and own values and its parent's Snapshot line, so a repeated name can't hide which target it means; a
 -- target outside the section is written by its full name. Numbers round to NUMBER_FORMAT, as Snapshot's.
+-- The root's section versions (SeoulNames.Attr.SectionVersion) sit above the section, so no print of a section reads them.
 -- A node's hash: Snapshot.sum over its own line and its children's (name, hash) entries, sorted, so order never matters.
 -- A gap never passes as equal: a class FIELDS doesn't know, an unreadable property (GUARDED fields, read in pcall) or a
 -- value of a type ENCODE doesn't know makes its unit changed, even against itself, and names itself in unknownClasses.
