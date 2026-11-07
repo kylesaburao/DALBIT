@@ -6433,7 +6433,7 @@ notice        Kit.Settings.FlashNotice.Words through the same pill and
               it. While no form fits beside the open panel it holds,
               unmarked, until the panel closes; a panel opening over a shown
               notice swaps or hides it. No form fitting a screen with no
-              panel, even at the Label size, shows TightWords at the Chip size
+              panel, even at the Label size, shows TightWords at the Label size
               past the margins with a warning. It waits for the player's settings
               to load. Once the pill has been in view for the toast's
               ToastSeconds in all, it marks the venue's hidden flag through
