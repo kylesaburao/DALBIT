@@ -17,6 +17,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_ribs_cross as cross   # the diamond-angle pieces (it reads this module's records back)
 import seoul_roof_ribs_follow as follow
 import seoul_roof_ribs_wedge as wedges   # the fills' and mitres' wedges (it reads this module's records back)
 from seoul_roof_ribs_follow import Vec, _add, _at, _cross, _dot, _mul, _sub, _unit
@@ -29,12 +30,13 @@ Owner = tuple[str, int, int]              # (component, lobe, the rib's or node'
 # --- names ---------------------------------------------------------------------------------------------------------
 MODEL_LATTICE = "Lattice%02d"
 GROUP = "roof"
-RIB_ID = "house.roof.rib.%d.%d.%03d"      # lobe, family (FIRST or SECOND), rib index
+RIB_ID = "house.roof.rib.%d.%d.%03d"      # lobe, family (FIRST, SECOND or CROSS), rib or cross piece index
 NODE_ID = "house.roof.node.%d.%04d"       # lobe, node number from 1
 C_RIB, C_FILL = "rib", "rib_fill"
 C_PLATE, C_BOLT, C_NODE_TENON = "node_plate", "node_bolt", "node_tenon"
 C_MEMBER = "member"                       # a member's stand-in box (the checks' only; never written)
 FIRST, SECOND = 0, 1                      # a lobe's families: its first tower's, the next tower's
+CROSS = 2                                 # the diamond-angle pieces in the first family's uncrossed stretches
 KIND_RIB = "rib"                          # a face that is a rib's side (beside geom's SPINE_KIND, MOUTH_KIND, ...)
 KIND_HUB = "hub"                          # the crown hub's clearance round the root
 PENDING, WARN = "PENDING", "WARN"
@@ -57,6 +59,8 @@ N_OFF_SOLID = "ends meeting none of their face's solids, left at its plane"
 N_SPLIT = "rib pieces split either side of another"
 N_NO_RUN = "ribs wholly inside the member they meet"
 N_MITRES = "mitre fills closing a turn's outer corner at a station"
+N_CROSS = "diamond-angle cross pieces in uncrossed stretches"
+N_CROSS_LEFT = "diamond-angle cross pieces left out (no neighbouring rib on their bearing)"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
 RIB_SAG_SHARE = 0.5       # a piece's chord sags at most this share of the deck boards' thickness (dims.DECK_T) under S
@@ -504,6 +508,11 @@ class RibLine(NamedTuple):
     end: Face
 
 
+def rib_key(r: RibLine) -> tuple[int, int]:
+    """A rib's records' key: (lobe, family * FAMILY_STRIDE + index), so both families' ribs keep their own."""
+    return (r.lobe, r.family * FAMILY_STRIDE + r.index)
+
+
 def _plan_hit(a: geom.Point2, d: geom.Point2, plane: Plane) -> float:
     """The plan parameter where the line a + s d crosses a plumb face's plane (a station's guess)."""
     den = d[0] * plane.m[0] + d[1] * plane.m[1]
@@ -536,12 +545,27 @@ def _sag(sh: geom.Shell, p: geom.Point2, q: geom.Point2) -> float:
     return sh.height(*m) - (sh.height(*p) + sh.height(*q)) / 2
 
 
+def _centred(frames: list[Frame], depth: float) -> list[Frame]:
+    """The pieces' frames with every station's centre lines meeting: each station's centre point is S's point there,
+    depth / 2 under along the mean of its pieces' ups; each piece runs between its two centre points keeping its own
+    up (squared to its new run), its top centre line depth / 2 over its centre line."""
+    tops = [f.o for f in frames] + [_at(frames[-1].o, (frames[-1].t, frames[-1].length))]
+    ups = [frames[0].up] + [_unit(_add(a.up, b.up)) for a, b in zip(frames, frames[1:])] + [frames[-1].up]
+    cs = [_at(q, (n, -depth / 2)) for q, n in zip(tops, ups)]
+    out = []
+    for f, c0, c1 in zip(frames, cs, cs[1:]):
+        t = _unit(_sub(c1, c0))
+        up = _unit(_at(f.up, (t, -_dot(f.up, t))))
+        out.append(Frame(_at(c0, (up, depth / 2)), t, up, _cross(t, up), math.dist(c0, c1)))
+    return out
+
+
 def _bend_back(f1: Frame, f2: Frame, sz: Sizes) -> float:
     """How far both ends draw back where piece f1 meets the next piece f2 at a station: the least that keeps every
     corner of each end behind the other's end plane, so the corner that reaches furthest lies on it. Each end's plane
-    runs through its top centre, the station's point less the draw-back along its own piece."""
-    far1 = max(_dot(off, f2.t) for _, _, off in _offsets(f1, sz.w / 2, 0.0, sz.h))
-    far2 = max(-_dot(off, f1.t) for _, _, off in _offsets(f2, sz.w / 2, 0.0, sz.h))
+    runs through its centre, the station's centre point (_centred) less the draw-back along its own piece."""
+    far1 = max(_dot(off, f2.t) for _, _, off in _offsets(f1, sz.w / 2, -sz.h / 2, sz.h / 2))
+    far2 = max(-_dot(off, f1.t) for _, _, off in _offsets(f2, sz.w / 2, -sz.h / 2, sz.h / 2))
     back = max(0.0, far1, far2) / (1.0 + _dot(f1.t, f2.t))
     if 2 * back > sz.w * STATION_REACH_SHARE:     # a bend this sharp is no station to the checks: its ends must touch,
         return max(0.0, back - JOINT_TOL)         # and S's roll across it keeps that corner off the other's end face
@@ -573,16 +597,19 @@ class Builder:
         self.node_parts: dict[int, list[int]] = {}      # plate index -> the node's part indices
         self.first_frames: dict[tuple[int, int], list[Frame]] = {}    # (lobe, crossing) -> the FIRST rib's pieces
         self.second_frames: dict[tuple[int, int], list[Frame]] = {}   # and the SECOND rib's pieces ending there
-        self.first_pieces: dict[tuple[int, int], list[tuple[float, float, Frame]]] = {}   # (lobe, rib) -> pieces
-        self.first_parts: dict[tuple[int, int], list[tuple[float, float, int]]] = {}   # (lobe, rib) -> built pieces
-        self.first_fills: dict[tuple[int, int], list[Placed]] = {}   # (lobe, rib) -> its fills' solids
-        self.first_extent: dict[tuple[int, int], tuple[float, float]] = {}   # (lobe, rib) -> its built plan range
+        # a first or second family rib's records, by its key (rib_key): what other ribs' ends land on
+        self.rib_pieces: dict[tuple[int, int], list[tuple[float, float, Frame]]] = {}   # its pieces' frames
+        self.rib_parts: dict[tuple[int, int], list[tuple[float, float, int]]] = {}   # its built pieces
+        self.rib_fills: dict[tuple[int, int], list[Placed]] = {}   # its fills' solids
+        self.rib_extent: dict[tuple[int, int], tuple[float, float]] = {}   # its built plan range
         self.counts = {k: 0 for k in (N_RIBS, N_PIECES, N_FILLS, N_NODES, N_NODE_PARTS, N_NO_NODE, N_NO_FILL, N_SHORT,
                                       N_SKIPPED, N_UNRESOLVED, N_GRAZE, N_HUB, N_NO_STOP, N_NO_PIECE, N_OFF_SOLID,
-                                      N_FIT_FILL, N_FIT_PIECE, N_NO_RUN, N_SPLIT, N_MITRES)}
+                                      N_FIT_FILL, N_FIT_PIECE, N_NO_RUN, N_SPLIT, N_MITRES,
+                                      N_CROSS, N_CROSS_LEFT)}
         self.quads = [_foot(m) for m in self.members.boxes()]
         self.quad_boxes = [geom.plan_box(q) for q in self.quads]
         self.slack = self.sz.w + self.sz.h      # past a run's end guess its corners can still reach this far
+        self.cross_index: dict[int, int] = {}   # lobe -> its last cross piece's index
 
     # --- the rib lines
     def rib_line(self, lobe: int, family: int, line: geom.Line) -> RibLine:
@@ -657,10 +684,10 @@ class Builder:
         return s0, s1, f0, f1
 
     def rib_face(self, first: RibLine, a0: float, a1: float, side: float, number: int) -> Face:
-        """The first family rib's side faces over its parameters a0..a1 (its pieces there, else S's frame at the
-        middle), on its left in plan (side 1) or its right (side -1); number the crossing's (0 where the ribs only
-        come close)."""
-        frames = [f for s0, s1, f in self.first_pieces.get((first.lobe, first.index), []) if s0 <= a1 and s1 >= a0]
+        """A rib's side faces over its parameters a0..a1 (its pieces there, else S's frame at the middle), on its left
+        in plan (side 1) or its right (side -1): the first family's for a second family rib's ends, either family's
+        for a cross piece's; number the crossing's (0 where the ribs only come close)."""
+        frames = [f for s0, s1, f in self.rib_pieces.get(rib_key(first), []) if s0 <= a1 and s1 >= a0]
         if len(frames) == 0:
             xy = _xy(first, (a0 + a1) / 2)
             n, t, b = self.sh.frame(xy[0], xy[1], first.d)
@@ -670,9 +697,9 @@ class Builder:
         for f in frames:
             m = _mul(f.b, 1.0 if f.b[0] * across[0] + f.b[1] * across[1] >= 0 else -1.0)
             planes.append(Plane(_at(f.o, (m, self.sz.w / 2)), m))
-        solids = tuple(_box_solid(self.parts[k]) for s0, s1, k in self.first_parts.get((first.lobe, first.index), [])
+        solids = tuple(_box_solid(self.parts[k]) for s0, s1, k in self.rib_parts.get(rib_key(first), [])
                        if s0 <= a1 + self.slack and s1 >= a0 - self.slack)
-        solids += tuple(x[2] for x in self.first_fills.get((first.lobe, first.index), []))
+        solids += tuple(x[2] for x in self.rib_fills.get(rib_key(first), []))
         return Face(planes[0], None, KIND_RIB, number, tuple(planes[1:]), solids)
 
     # --- pieces of a run
@@ -685,11 +712,11 @@ class Builder:
             ss += _sag_split(self.sh, r, s0, s1, self.sz.sag, self.sz.w * RISE_MIN_SHARE)[1:]
             if k < len(inner):
                 at[inner[k][1]] = len(ss) - 1
-        frames = [_frame(self.sh, _xy(r, s0), _xy(r, s1)) for s0, s1 in zip(ss, ss[1:])]
+        frames = _centred([_frame(self.sh, _xy(r, s0), _xy(r, s1)) for s0, s1 in zip(ss, ss[1:])], self.sz.h)
         for number, m in at.items():
             self.first_frames[(r.lobe, number)] = [frames[m - 1], frames[m]]
-        if r.family == FIRST:
-            self.first_pieces.setdefault((r.lobe, r.index), []).extend(
+        if r.family != CROSS:
+            self.rib_pieces.setdefault(rib_key(r), []).extend(
                 (s0, s1, f) for s0, s1, f in zip(ss, ss[1:], frames))
         pieces: list[Optional[Piece]] = [Piece(f, 0.0, f.length) for f in frames]
         backs = [_bend_back(f1, f2, self.sz) for f1, f2 in zip(frames, frames[1:])]
@@ -710,15 +737,15 @@ class Builder:
                 self.seat_fill(r, part, False)
                 self.counts[N_MITRES] += 1
         live = [(k, pc) for k, pc in enumerate(pieces) if pc is not None]
-        if r.family == FIRST and len(live) > 0:
+        if r.family != CROSS and len(live) > 0:
             (k0, p0), (k1, p1) = live[0], live[-1]
             ext = (ss[k0] + p0.lo * (ss[k0 + 1] - ss[k0]) / p0.f.length,
                    ss[k1] + p1.hi * (ss[k1 + 1] - ss[k1]) / p1.f.length)
-            was = self.first_extent.get((r.lobe, r.index), ext)
-            self.first_extent[(r.lobe, r.index)] = (min(was[0], ext[0]), max(was[1], ext[1]))
+            was = self.rib_extent.get(rib_key(r), ext)
+            self.rib_extent[rib_key(r)] = (min(was[0], ext[0]), max(was[1], ext[1]))
         index = self.emit(pieces, backs, face_joints, extras, sid, owner)
-        if r.family == FIRST:
-            self.first_parts.setdefault((r.lobe, r.index), []).extend((ss[k], ss[k + 1], i) for k, i in index.items())
+        if r.family != CROSS:
+            self.rib_parts.setdefault(rib_key(r), []).extend((ss[k], ss[k + 1], i) for k, i in index.items())
 
     def end_at(self, pieces: list[Optional[Piece]], face: Face, high: bool, r: RibLine, sid: str, owner: Owner,
                extras: list[Part], face_joints: list[tuple[int, bool, Plane]]) -> None:
@@ -756,10 +783,10 @@ class Builder:
             return
 
     def seat_fill(self, r: RibLine, wedge: Part, across: bool) -> None:
-        """A first family rib's fill, kept as a solid the second family's ends land on (across: its thickness is the
+        """A first or second family rib's fill, kept as a solid other ribs' ends land on (across: its thickness is the
         rib's depth, so its faces across it are left out, as _wedge_solid says)."""
-        if r.family == FIRST:
-            self.first_fills.setdefault((r.lobe, r.index), []).append(
+        if r.family != CROSS:
+            self.rib_fills.setdefault(rib_key(r), []).append(
                 ((wedge.c[0], wedge.c[1]), math.hypot(wedge.sx, wedge.sy, wedge.sz) / 2, _wedge_solid(wedge, across)))
 
     def emit(self, pieces: list[Optional[Piece]], backs: list[float], face_joints: list[tuple[int, bool, Plane]],
@@ -880,7 +907,7 @@ class Builder:
         for j, r in enumerate(ribs[SECOND]):
             holes = []
             for i, first in enumerate(ribs[FIRST]):
-                extent = self.first_extent.get((k, first.index))
+                extent = self.rib_extent.get(rib_key(first))
                 if extent is None:
                     continue
                 hole = self.hole(r, first, extent, numbers.get((i, j), 0))
@@ -892,6 +919,7 @@ class Builder:
             for run in self.second_runs(spans[SECOND][j], holes):
                 self.run(r, run)
         self.counts[N_RIBS] += len(ribs[FIRST]) + len(ribs[SECOND])
+        cross.lobe(self, k, ribs)
         for number, (node, _, _) in enumerate(kept, start=1):
             self.node(k, number, ribs[FIRST][node.first], ribs[SECOND][node.second], node.xy)
 
