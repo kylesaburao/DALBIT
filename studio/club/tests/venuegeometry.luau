@@ -4,16 +4,16 @@
 --     python3 studio/gates/luau_bundle.py studio/club/tests/venuegeometry.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau in as `...`; KitShim (beside this test) loads Kit
 -- behind those stubs. It checks:
---   - fromPlan on a small plan-shaped table: numeric stations as strings, each counter facing the way its approach
---     ends, the approach rows as a map, a turned exclusion as the plan-aligned box holding it, gate keys resolved at
---     the floor's height, Zone { Min, Max } as { min, max }; an unknown gate key and a counter without an approach are
---     refused with their reasons;
---   - walk: an entry's own Lane and Step pass through, the shares derive the two, and an entry with neither is refused;
+--   - fromPlan on a small plan-shaped table: the sets in order, each Facing in radians, the walk band, a turned
+--     exclusion as the plan-aligned box holding it, gate keys resolved at the floor's height, Zone { Min, Max } as
+--     { min, max }; an unknown gate key and a malformed set or walk band are refused with their reasons;
+--   - walk: an entry's own Lane and Step pass through, the shares derive the two, and an entry with neither, or a
+--     geometry with no set of two stands, is refused;
 --   - the real stadium (Kit.ShowVenues.hanmadang over the real SeoulPlan, as VenueStage reads it): its geometry reads
---     (every counter, entrance and exit, each exclusion a box), each counter's Facing agrees with the Stadium
---     section's StageRecord facingYaw, every gate is its entrance record raised by Root.z, the derived Lane and Step
---     are the rule's numbers and every headliner walk between two counters keeps to the deck between the stair's head
---     and the stands; and the stage's whole data path runs with no warning: the venue (ClubLifeVenue.new), the crowd
+--     (every set and stand, entrance and exit, each exclusion a box), each set's Facing agrees with the Stadium
+--     section's djSets yaw, every gate is its entrance record raised by Root.z, the derived Lane and Step are the
+--     rule's numbers and every walk between the sets keeps to the walk band; and the stage's whole data path runs with
+--     no warning: the venue (ClubLifeVenue.new), the crowd
 --     (VenueRun.crowd), the cast in SeoulLookData's DJ looks, the DJs' data (VenueRun.djs) and a VenueDjs runner on
 --     fake adapters.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -90,17 +90,16 @@ local function radius(p: Point, centre: Point): number
 	return math.sqrt((p.x - centre.x) ^ 2 + (p.y - centre.y) ^ 2)
 end
 
--- a small venue in the plan's shape: two counters east and north of the origin, approached outward from the centre
+-- a small venue in the plan's shape: two sets west and east of the origin, two stands each 4 apart on a 10 ring,
+-- facing out, and a walk band 8 to 12
 local function smallPlan(): { [string]: any }
 	return {
-		Counters = {
-			{ Id = "a", Station = 1, Stand = { 10, 0, 2 } },
-			{ Id = "b", Station = 2, Stand = { 0, 10, 2 } },
+		Sets = {
+			{ Id = "a", Set = 1, Facing = 180, Stands = { { -10, -2, 2 }, { -10, 2, 2 } } },
+			{ Id = "b", Set = 2, Facing = 0, Stands = { { 10, 2, 2 }, { 10, -2, 2 } } },
 		},
-		Approach = {
-			{ Station = 1, Points = { { 4, 0, 2 }, { 10, 0, 2 } } },
-			{ Station = 2, Points = { { 0, 4, 2 }, { 0, 10, 2 } } },
-		},
+		Walk = { R0 = 8, R1 = 12 },
+		Stage = { ParapetR = 11, ParapetTop = 3 },
 		Floor = {
 			Centre = { 0, 0, 0 },
 			InnerR = 12,
@@ -124,10 +123,13 @@ test("fromPlan: the plan's shape becomes VenueRun's", function()
 	local geo, whyGeo = VenueRun.geometry(raw, 0)
 	check(geo ~= nil, "VenueRun reads it: " .. tostring(whyGeo))
 	local g = geo :: VenueRun.Geometry
-	eq(g.Counters[1].Station, "1", "a numeric station as a string")
-	near(g.Counters[1].Facing, 0, "the east counter faces east, the way its approach ends")
-	near(g.Counters[2].Facing, math.pi / 2, "the north counter faces north")
-	eq(#g.Approach["2"], 2, "the approach rows as a map by station")
+	eq(#g.Sets, 2, "both sets")
+	eq(g.Sets[1].Id, "a", "the main set first")
+	near(g.Sets[1].Facing, math.pi, "the west set faces west, in radians")
+	near(g.Sets[2].Facing, 0, "the east set faces east")
+	eq(#g.Sets[2].Stands, 2, "its stands")
+	eq(g.Sets[2].Stands[1].y, 2, "left to right as given")
+	eq(g.Walk.R0, 8, "the walk band")
 	local box = g.Floor.Exclusions[1]
 	near(box.min.x, 29, "a quarter-turned box swaps its extents (x)")
 	near(box.max.y, 2, "a quarter-turned box swaps its extents (y)")
@@ -142,17 +144,22 @@ test("fromPlan: the plan's shape becomes VenueRun's", function()
 	eq(raised.Entrances[1].z, 100, "the base raises the gates with the rest")
 end)
 
-test("fromPlan refuses an unknown gate key or a counter without an approach", function()
+test("fromPlan refuses an unknown gate key, a malformed set or no walk band", function()
 	local plan = smallPlan()
 	plan.Exits = { "South", "Nowhere" }
 	local raw, why = VenueGeometry.fromPlan(plan, SMALL_GATES)
 	eq(raw, nil, "an unknown gate key")
 	check(contains(why, VenueGeometry.Reason.NoGate) and contains(why, "Nowhere"), "the reason names the key")
 	plan = smallPlan()
-	table.remove(plan.Approach, 2)
+	plan.Sets[2].Stands = { { 1, 2 } }
 	raw, why = VenueGeometry.fromPlan(plan, SMALL_GATES)
-	eq(raw, nil, "a counter without an approach")
-	check(contains(why, VenueGeometry.Reason.NoApproach), "its reason")
+	eq(raw, nil, "a stand that is no point")
+	check(contains(why, VenueGeometry.Reason.BadField) and contains(why, "Sets"), "its reason names the field")
+	plan = smallPlan()
+	plan.Walk = nil
+	raw, why = VenueGeometry.fromPlan(plan, SMALL_GATES)
+	eq(raw, nil, "no walk band")
+	check(contains(why, "Walk"), "its reason names the field")
 	eq((VenueGeometry.fromPlan(nil, SMALL_GATES)), nil, "no spots")
 end)
 
@@ -161,13 +168,20 @@ test("walk: the entry's own values, the shares' derivation, or refused", functio
 	local own = assert(VenueGeometry.walk({ Lane = -1, Step = 2 }, geo))
 	eq(own.Lane, -1, "the entry's Lane")
 	eq(own.Step, 2, "the entry's Step")
-	-- stands at 10, approaches from 4: half way back is -3, and one counter's spacing round a radius of 7 of two
-	local derived = assert(VenueGeometry.walk({ LaneShare = 0.5, StepShare = 1 }, geo))
-	near(derived.Lane, -3, "Lane half way from the stands back to the approaches' start")
-	near(derived.Step, TAU * 7 / 2, "Step one counter's spacing round the lane")
+	-- stands at root 104 from the centre, the band 8 to 12: a quarter across is 9, the stands 4 apart
+	local standR = math.sqrt(104)
+	local derived = assert(VenueGeometry.walk({ LaneShare = 0.25, StepShare = 0.5 }, geo))
+	near(derived.Lane, 9 - standR, "Lane a quarter across the band, from the stands' radius")
+	near(derived.Step, 2, "Step half the stands' gap")
 	local none, why = VenueGeometry.walk({}, geo)
 	eq(none, nil, "neither")
 	eq(why, VenueGeometry.Reason.NoWalk, "its reason")
+	local lone = smallPlan()
+	lone.Sets = { { Id = "a", Set = 1, Facing = 0, Stands = { { 10, 0, 2 } } } }
+	local loneGeo = assert(VenueRun.geometry(assert(VenueGeometry.fromPlan(lone, SMALL_GATES)), 0))
+	none, why = VenueGeometry.walk({ LaneShare = 0.5, StepShare = 1 }, loneGeo)
+	eq(none, nil, "no set of two stands")
+	eq(why, VenueGeometry.Reason.NoStands, "its reason")
 end)
 
 -- the stadium's geometry as VenueStage reads it from the real SeoulPlan
@@ -185,7 +199,10 @@ end
 test("the real stadium's geometry reads, every gate resolved", function()
 	local g = stadium()
 	local spots = SeoulPlan.Production.Spots
-	eq(#g.Counters, #spots.Counters, "every counter")
+	eq(#g.Sets, #spots.Sets, "every set")
+	for i, set in g.Sets do
+		eq(#set.Stands, #spots.Sets[i].Stands, "every stand of set " .. i)
+	end
 	eq(#g.Entrances, #spots.Entrances, "every entrance")
 	eq(#g.Exits, #spots.Exits, "every exit")
 	eq(#g.Floor.Exclusions, #spots.Floor.Exclusions, "every exclusion")
@@ -206,59 +223,61 @@ test("the real stadium's geometry reads, every gate resolved", function()
 	end
 	resolved(g.Entrances, spots.Entrances)
 	resolved(g.Exits, spots.Exits)
-	for _, c in g.Counters do
-		check(g.Approach[c.Station] ~= nil, "counter " .. c.Station .. " has its approach")
-	end
 end)
 
-test("each stadium counter faces as the Stadium's StageRecord says", function()
+test("each stadium set faces as the Stadium's djSets say", function()
 	local g = stadium()
-	local byStation: { [string]: number } = {}
-	for _, s in SeoulPlan.Stadium.StageRecord.stations do
-		byStation[tostring(s.station)] = math.rad(s.facingYaw)
+	local byId: { [string]: number } = {}
+	for _, r in SeoulPlan.Stadium.interfaces.djSets do
+		byId[r.id] = math.rad(r.yaw)
 	end
-	for _, c in g.Counters do
-		local yaw = byStation[c.Station]
-		check(yaw ~= nil, "station " .. c.Station .. " is in the StageRecord")
-		near(wrap(c.Facing - yaw), 0, "station " .. c.Station .. "'s facing", PLAN_EPS)
+	for _, set in g.Sets do
+		local yaw = byId[set.Id]
+		check(yaw ~= nil, set.Id .. " is in the djSets")
+		near(wrap(set.Facing - yaw), 0, set.Id .. "'s facing", PLAN_EPS)
 	end
 end)
 
-test("the stadium's walk: Lane and Step by the rule, every walk on the deck", function()
+test("the stadium's walk: Lane and Step by the rule, every walk between the sets in the walk band", function()
 	local g = stadium()
 	local djs = HANMADANG.Djs
 	local walk = assert(VenueGeometry.walk(djs, g))
-	local centre = g.Floor.Centre
-	local standR = radius(g.Counters[1].Stand, centre)
-	local startR = radius(g.Approach[g.Counters[1].Station][1], centre)
-	near(walk.Lane, djs.LaneShare * (startR - standR), "Lane", PLAN_EPS)
-	near(walk.Step, djs.StepShare * TAU * (standR + walk.Lane) / #g.Counters, "Step", PLAN_EPS)
+	local centre, band = g.Floor.Centre, g.Walk
+	local standSum, stands, gapSum, gaps = 0, 0, 0, 0
+	for _, set in g.Sets do
+		for i, p in set.Stands do
+			standSum += radius(p, centre)
+			stands += 1
+			if i > 1 then
+				local q = set.Stands[i - 1]
+				gapSum += math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2)
+				gaps += 1
+			end
+		end
+	end
+	local standR = standSum / stands
+	near(walk.Lane, band.R0 + djs.LaneShare * (band.R1 - band.R0) - standR, "Lane", PLAN_EPS)
+	near(walk.Step, djs.StepShare * gapSum / gaps, "Step", PLAN_EPS)
 	print(
 		string.format(
-			"      stands %.3f, stair's head %.3f: Lane %.3f, Step %.3f",
+			"      stands %.3f, band %.3f to %.3f: Lane %.3f, Step %.3f",
 			standR,
-			startR,
+			band.R0,
+			band.R1,
 			walk.Lane,
 			walk.Step
 		)
 	)
-	local ring: { DjRotation.Counter } = {}
-	for _, c in g.Counters do
-		table.insert(ring, { Station = c.Station, Stand = c.Stand })
-	end
-	for _, a in g.Counters do
-		for _, b in g.Counters do
-			if a.Station ~= b.Station then
-				local path = assert(DjRotation.ringPath(ring, centre, a.Station, b.Station, walk))
-				-- the first and last points are the two Stands; every point between, and every leg's midpoint, on
-				-- the deck between the stair's head and the stands
-				for i = 2, #path - 1 do
-					local r = radius(path[i], centre)
-					check(r > startR and r < standR, "a lane point off the deck: " .. r)
-				end
-				for i = 1, #path - 1 do
-					local m = { x = (path[i].x + path[i + 1].x) / 2, y = (path[i].y + path[i + 1].y) / 2, z = 0 }
-					check(radius(m, centre) > startR, "a leg crosses the stair's head")
+	for _, a in g.Sets do
+		for _, b in g.Sets do
+			if a ~= b then
+				for i = 1, math.min(#a.Stands, #b.Stands) do
+					local path =
+						assert(DjRotation.bandPath(a.Stands[i], b.Stands[i], centre, walk, math.rad(djs.WalkVia)))
+					for _, p in path do
+						local r = radius(p, centre)
+						check(r >= band.R0 - PLAN_EPS and r <= band.R1 + PLAN_EPS, "a walk point off the band: " .. r)
+					end
 				end
 			end
 		end
@@ -319,7 +338,7 @@ test("the stadium's whole data path runs with no warning", function()
 	local spawned = 0
 	local runner, reason = VenueDjs.new({
 		id = d.id,
-		counters = d.counters,
+		sets = d.sets,
 		centre = d.centre,
 		djs = d.djs,
 		lists = d.lists,
@@ -331,7 +350,7 @@ test("the stadium's whole data path runs with no warning", function()
 			enabled = function(): boolean
 				return true
 			end,
-			spawn = function(_look: SeoulLookData.Look, _at: Point, _yaw: number): { [string]: any }
+			spawn = function(_look: SeoulLookData.Look, _at: Point, _yaw: number, _playing: boolean): { [string]: any }
 				spawned += 1
 				return {}
 			end,
@@ -342,6 +361,7 @@ test("the stadium's whole data path runs with no warning", function()
 			place = function(_body: { [string]: any }, _at: Point, _yaw: number) end,
 			face = function(_body: { [string]: any }, _yaw: number) end,
 			play = function(_body: { [string]: any }, _move: string) end,
+			role = function(_body: { [string]: any }, _playing: boolean) end,
 			trackChanged = function(_callback: (VenueDjs.TrackId) -> ()): () -> ()
 				return function() end
 			end,
@@ -354,7 +374,7 @@ test("the stadium's whole data path runs with no warning", function()
 		},
 	})
 	check(runner ~= nil, "the DJs' runner: " .. tostring(reason))
-	eq(spawned, HANMADANG.Djs.OnStage, "every DJ on stage spawned on a counter")
+	eq(spawned, HANMADANG.Djs.OnStage, "every DJ on stage spawned on a stand")
 	check(HANMADANG.Djs.OnStage < HANMADANG.Djs.Count, "the rest of the cast stays off stage")
 	local started = runner :: VenueDjs.Runner
 	started.stop()

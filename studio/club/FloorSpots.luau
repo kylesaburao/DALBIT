@@ -13,13 +13,14 @@
 --       -- from plan +x; empty when spacing is not positive or the inset leaves no ring (the caller warns)
 --   FloorSpots.spread(floor, o) -> { Point }
 --       -- a crowd spread over the floor, o: SpreadOpts below, the same for the same key. The first o.count spots are the
---       -- dancers', any first part of them spread over the whole of Inner..Outer (so a smaller crowd is a thinner one, never
---       -- a smaller ring), each the best of Candidates draws for its distance to those before it over the local spacing
---       -- (Near at Inner to Far at Outer: denser toward the stage). Every PairEvery-th stands PairGap from the one before,
+--       -- dancers', any first part of them spread over the whole of inner..Outer, inner the floor's InnerR + inset (so a
+--       -- smaller crowd is a thinner one, never a smaller ring), each the best of Candidates draws for its distance to those
+--       -- before it over the local spacing (Near at inner to Far at Outer: denser toward the stage). Every PairEvery-th
+--       -- stands PairGap from the one before,
 --       -- when it has the room, so a Jumpstyle pair can form. Then, dancer by dancer, up to Pod spots from PodR[1] to
 --       -- PodR[2] of each dancer's own, at least Reach[1] from every other spot, so a dancer has spots to drift to within
---       -- Reach (a drift's DriftReach) and stays where it arrived. Every spot lies within Inner..Outer and the floor's
---       -- InnerR + inset..OuterR - inset, outside every exclusion box grown by inset. Fewer spots when the floor has no room
+--       -- Reach (a drift's DriftReach) and stays where it arrived. Every spot lies within the floor's InnerR + inset..the
+--       -- lesser of Outer and OuterR - inset, outside every exclusion box grown by inset. Fewer spots when the floor has no room
 --       -- for them; empty when it has none (the caller warns)
 -- Mirror of studio/club/FloorSpots.luau in the project folder.
 
@@ -37,7 +38,6 @@ export type Floor = {
 
 -- a stadium crowd's values (Kit.ShowVenues[id].Crowd.Spread)
 export type Spread = {
-	Inner: number,
 	Outer: number,
 	Near: number,
 	Far: number,
@@ -143,10 +143,10 @@ local function placeable(run: Run, x: number, y: number): boolean
 	return r >= run.inner and r <= run.outer and not excluded(x, y, run.floor.Exclusions, run.o.inset)
 end
 
--- the local spacing at radius r: Near at Inner, Far at Outer
+-- the local spacing at radius r: Near at the spots' inner edge, Far at Outer
 local function localSpacing(run: Run, r: number): number
 	local v = run.o.values
-	return v.Near + (v.Far - v.Near) * (r - v.Inner) / (v.Outer - v.Inner)
+	return v.Near + (v.Far - v.Near) * (r - run.inner) / (v.Outer - run.inner)
 end
 
 -- how far (x, y) stands from the spots placed, each over the local spacing
@@ -162,7 +162,7 @@ end
 -- the best of the Candidates draws for dancer i, nil when none may stand
 local function bestCandidate(run: Run, i: number): Point?
 	local v, centre = run.o.values, run.floor.Centre
-	local r0, r1 = v.Inner * v.Inner, v.Outer * v.Outer
+	local r0, r1 = run.inner * run.inner, v.Outer * v.Outer
 	local chosen: Point? = nil
 	local top = -math.huge
 	for try = 1, v.Candidates do
@@ -227,7 +227,7 @@ function FloorSpots.spread(floor: Floor, o: SpreadOpts): { Point }
 	local run: Run = {
 		o = o,
 		floor = floor,
-		inner = math.max(v.Inner, floor.InnerR + o.inset),
+		inner = floor.InnerR + o.inset,
 		outer = math.min(v.Outer, floor.OuterR - o.inset),
 		spots = {},
 	}

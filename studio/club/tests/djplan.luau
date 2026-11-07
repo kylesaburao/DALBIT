@@ -125,6 +125,18 @@ test("a natural end: PLAY's hit lands exactly on NextStart, the chain backward b
 	eq(steps[4].control, "B", "the jog holds the incoming player")
 end)
 
+test("at a stand (the stadium): no laptop load, the mix closes up, PLAY still on NextStart", function()
+	local at = DjPlan.atStand(TIMES)
+	eq(at.DjgLoad, nil, "no load")
+	truthy(TIMES.DjgLoad ~= nil, "the full times keep it")
+	local nextStart = Transport.nextStart(1000, 300)
+	local steps = DjPlan.mix(nextStart, "B", at, CFG)
+	eq(steps[1].name, "DjgMixCueB", "the chain starts at the mixer")
+	eq(find(steps, "DjgLoad"), nil, "no load step")
+	local play = find(steps, "DjgPlay") :: any
+	near(play.start + play.hit, nextStart, "PLAY's contact")
+end)
+
 test("a skip or pick: the track starts one reach after it loads and PLAY's hit lands on it", function()
 	local loaded = 2000
 	local nextStart = Transport.pressAt(loaded, PRESS_LEAD)
@@ -179,8 +191,15 @@ end)
 test("the deck plan: the drop action outranks the mix; a build rides the filter to its drop", function()
 	local cues = ClubCues.parse("10.00 build, 16.05 drop, 96.05 drop peak")
 	local steps = DjPlan.deck({
-		nextStart = 1300, trackStart = 1000, mixEnd = 1016, onAir = "A", players = PLAYERS, key = "MusicEclipse",
-		cues = cues, times = TIMES, cfg = CFG,
+		nextStart = 1300,
+		trackStart = 1000,
+		mixEnd = 1016,
+		onAir = "A",
+		players = PLAYERS,
+		key = "MusicEclipse",
+		cues = cues,
+		times = TIMES,
+		cfg = CFG,
 	})
 	local s = DjPlan.at(steps, 1016.05)
 	truthy(s and string.sub(s.name, 1, 7) == "DjgDrop", "the drop action at the drop")
@@ -205,8 +224,18 @@ local function track(key: string, start: number, hyped: boolean, company: boolea
 	end
 	local cues = ClubCues.parse(table.concat(parts, ", ") .. " peak")
 	local s = {
-		trackStart = start, nextStart = start + TRACK, mixEnd = start + MIX_END, downbeat = 2, bpm = BPM, key = key,
-		cues = cues, onAir = onAir or "A", players = PLAYERS, hyped = hyped, company = company == true, times = TIMES,
+		trackStart = start,
+		nextStart = start + TRACK,
+		mixEnd = start + MIX_END,
+		downbeat = 2,
+		bpm = BPM,
+		key = key,
+		cues = cues,
+		onAir = onAir or "A",
+		players = PLAYERS,
+		hyped = hyped,
+		company = company == true,
+		times = TIMES,
 		cfg = CFG,
 	}
 	return s, DjPlan.idle(s)
@@ -235,7 +264,7 @@ local function expected(hyped: boolean, without: string?)
 end
 
 local SHARE_TOL = 0.05 -- the shares' tolerance over TRACKS tracks (the free deck's slots end on their last step, a
-                       -- little under a whole slot, and the dig and track ends cut slots short)
+-- little under a whole slot, and the dig and track ends cut slots short)
 local TRACKS = 60
 -- the stem tuning's share (Kit.ClubLife.Gear.Tuning's entries) of a share table
 local function tuning(shares: { [string]: number }): number
@@ -271,16 +300,25 @@ test("the idle: each entry's share near its weight's, the ride under RideShare, 
 		print("      " .. (if hyped then "hyped: " else "club:  ") .. table.concat(line, ", "))
 		truthy((time.DjgRide or 0) / total < Kit.ClubLife.Gear.RideShare, "the ride over RideShare")
 		truthy(want.DjgRide < Kit.ClubLife.Gear.RideShare, "the ride's expected share over RideShare")
-		truthy(expected(hyped, DjPlan.FREE_DECK).DjgRide < Kit.ClubLife.Gear.RideShare,
-			"with company, the ride over RideShare")
+		truthy(
+			expected(hyped, DjPlan.FREE_DECK).DjgRide < Kit.ClubLife.Gear.RideShare,
+			"with company, the ride over RideShare"
+		)
 		local shares = {}
 		for name, t in time do
 			shares[name] = t / total
 		end
 		local G = Kit.ClubLife.Gear
 		tuned[hyped] = tuning(shares)
-		print(string.format("      tuning %.2f (%.2f), with company %.2f, under GearShare %.2f", tuned[hyped], tuning(want),
-			tuning(expected(hyped, DjPlan.FREE_DECK)), G.GearShare))
+		print(
+			string.format(
+				"      tuning %.2f (%.2f), with company %.2f, under GearShare %.2f",
+				tuned[hyped],
+				tuning(want),
+				tuning(expected(hyped, DjPlan.FREE_DECK)),
+				G.GearShare
+			)
+		)
 		truthy(tuned[hyped] < G.GearShare, "the tuning over GearShare")
 		truthy(tuning(want) < G.GearShare, "the tuning's expected share over GearShare")
 		truthy(tuning(expected(hyped, DjPlan.FREE_DECK)) < G.GearShare, "with company, the tuning over GearShare")
@@ -318,8 +356,10 @@ test("the idle: no entry twice in a row; the chain covers the track; the same se
 	end
 	local _, a = track("EclipseA", 9000, false)
 	local _, b = track("EclipseB", 9000, false)
-	truthy(#a ~= #b or a[2].name ~= b[2].name or a[3].name ~= b[3].name or a[4].name ~= b[4].name,
-		"another track, another chain")
+	truthy(
+		#a ~= #b or a[2].name ~= b[2].name or a[3].name ~= b[3].name or a[4].name ~= b[4].name,
+		"another track, another chain"
+	)
 end)
 
 test("the crate dig: once a track, near its middle, never in the mix or DropClear of a drop", function()
@@ -339,8 +379,10 @@ test("the crate dig: once a track, near its middle, never in the mix or DropClea
 					if c.kind == "drop" then
 						local d = s.trackStart + c.t
 						local clear = Kit.ClubLife.Gear.DropClear * beat
-						truthy(x.start + x.length <= d - clear or x.start >= d + clear,
-							string.format("the dig at %.2f within DropClear of the drop at %.2f", x.start, d))
+						truthy(
+							x.start + x.length <= d - clear or x.start >= d + clear,
+							string.format("the dig at %.2f within DropClear of the drop at %.2f", x.start, d)
+						)
 					end
 				end
 				truthy(math.abs(x.start - (s.trackStart + TRACK / 2)) < TRACK / 4, "near the middle")
@@ -367,8 +409,10 @@ test("the free deck's prep: JogFind and CUE on the player not on air, never PLAY
 				truthy(string.sub(x.name, 1, 7) ~= "DjgPlay", "PLAY in the idle")
 				if x.entry == DjPlan.FREE_DECK then
 					seen += 1
-					truthy(x.name == "DjgJogFind" .. free or x.name == "DjgCue" .. free,
-						"on air " .. onAir .. ": " .. x.name)
+					truthy(
+						x.name == "DjgJogFind" .. free or x.name == "DjgCue" .. free,
+						"on air " .. onAir .. ": " .. x.name
+					)
 					eq(x.control, free, "holds the free player")
 				end
 				truthy(x.control ~= onAir, "the idle holds the on-air player: " .. x.name)
@@ -381,8 +425,15 @@ end)
 test("the deck DJ's idle sits under the mix, builds and drops", function()
 	local s, idle = track("EclipseTrack3", 3000, false)
 	local steps = DjPlan.deck({
-		nextStart = s.nextStart, trackStart = s.trackStart, mixEnd = s.mixEnd, onAir = "A", players = PLAYERS,
-		key = s.key, cues = s.cues, times = TIMES, cfg = CFG,
+		nextStart = s.nextStart,
+		trackStart = s.trackStart,
+		mixEnd = s.mixEnd,
+		onAir = "A",
+		players = PLAYERS,
+		key = s.key,
+		cues = s.cues,
+		times = TIMES,
+		cfg = CFG,
 	})
 	local all = table.clone(steps)
 	for _, x in idle do
@@ -398,68 +449,88 @@ test("the deck DJ's idle sits under the mix, builds and drops", function()
 	end
 end)
 
-test("a skip mid drop action: PLAY's contact on the new NextStart, the drop action cut, CUE and PLAY never late", function()
-	local start, drop = 1000, 50
-	local cues = ClubCues.parse(string.format("%.2f drop", drop))
-	local key = "EclipseDarkHouse"
-	local d = DjPlan.drop(key, start + drop, false, "B", TIMES, CFG) :: any
-	-- the skip lands inside the drop action, before its end
-	local loaded = d.start + d.length - PRESS_LEAD
-	local nextStart = Transport.pressAt(loaded, PRESS_LEAD)
-	local steps = DjPlan.deck({
-		nextStart = nextStart, trackStart = start, mixEnd = start + 16, onAir = "A", players = PLAYERS, key = key,
-		cues = cues, times = TIMES, cfg = CFG,
-	})
-	-- the next mix's (the plan starts with the mix into trackStart)
-	local play, cue
-	for _, x in steps do
-		if x.start > start then
-			play = if string.sub(x.name, 1, 7) == "DjgPlay" then x else play
-			cue = if string.sub(x.name, 1, 6) == "DjgCue" then x else cue
-		end
-	end
-	near(play.start + play.hit, nextStart, "PLAY's contact on the new NextStart")
-	local cut = find(steps, d.name) :: any
-	truthy(cut.start + cut.length <= cue.start + EPS, "the drop action cut at the CUE")
-	local s = DjPlan.at(steps, play.start + play.hit)
-	eq(s, play, "PLAY showing at its contact")
-	local first, elapsed = DjPlan.at(steps, loaded)
-	truthy(first == cue or first == play, "the CUE or PLAY at the load, not the drop action")
-	eq(DjPlan.late(first :: any, elapsed, CFG), false, "kept, though reached late")
-	eq(DjPlan.late(play, play.hit + 0.2, CFG), false, "PLAY never dropped as late")
-end)
-
-test("a seek: the mix and drops move with the new TrackStart and NextStart; the old plan's one-shot is dropped", function()
-	local length, drop = 300, 120
-	local cues = ClubCues.parse(string.format("10.00 build, %.2f drop", drop))
-	local function plan(start)
-		return DjPlan.deck({
-			nextStart = Transport.nextStart(start, length), trackStart = start, mixEnd = start + 16, onAir = "A",
-			players = PLAYERS, key = "EclipseHardstyle", cues = cues, times = TIMES, cfg = CFG,
+test(
+	"a skip mid drop action: PLAY's contact on the new NextStart, the drop action cut, CUE and PLAY never late",
+	function()
+		local start, drop = 1000, 50
+		local cues = ClubCues.parse(string.format("%.2f drop", drop))
+		local key = "EclipseDarkHouse"
+		local d = DjPlan.drop(key, start + drop, false, "B", TIMES, CFG) :: any
+		-- the skip lands inside the drop action, before its end
+		local loaded = d.start + d.length - PRESS_LEAD
+		local nextStart = Transport.pressAt(loaded, PRESS_LEAD)
+		local steps = DjPlan.deck({
+			nextStart = nextStart,
+			trackStart = start,
+			mixEnd = start + 16,
+			onAir = "A",
+			players = PLAYERS,
+			key = key,
+			cues = cues,
+			times = TIMES,
+			cfg = CFG,
 		})
-	end
-	local before = plan(1000)
-	-- the deck DJ in the drop action at 1000 + drop, then a seek to 15 s before the end
-	local now = 1000 + drop + 0.1
-	local held = DjPlan.at(before, now) :: any
-	truthy(string.sub(held.name, 1, 7) == "DjgDrop", "the drop action showing")
-	local start = Transport.resume(Transport.seek(-15, length), now)
-	local after = plan(start)
-	eq(DjPlan.has(after, DjPlan.key(held)), false, "the old drop action is not in the new plan (faded out)")
-	local play
-	for _, x in after do
-		if x.start > start and string.sub(x.name, 1, 7) == "DjgPlay" then
-			play = x
+		-- the next mix's (the plan starts with the mix into trackStart)
+		local play, cue
+		for _, x in steps do
+			if x.start > start then
+				play = if string.sub(x.name, 1, 7) == "DjgPlay" then x else play
+				cue = if string.sub(x.name, 1, 6) == "DjgCue" then x else cue
+			end
 		end
+		near(play.start + play.hit, nextStart, "PLAY's contact on the new NextStart")
+		local cut = find(steps, d.name) :: any
+		truthy(cut.start + cut.length <= cue.start + EPS, "the drop action cut at the CUE")
+		local s = DjPlan.at(steps, play.start + play.hit)
+		eq(s, play, "PLAY showing at its contact")
+		local first, elapsed = DjPlan.at(steps, loaded)
+		truthy(first == cue or first == play, "the CUE or PLAY at the load, not the drop action")
+		eq(DjPlan.late(first :: any, elapsed, CFG), false, "kept, though reached late")
+		eq(DjPlan.late(play, play.hit + 0.2, CFG), false, "PLAY never dropped as late")
 	end
-	near(play.start + play.hit, now + 15, "PLAY's contact on the new NextStart")
-	local d = DjPlan.drop("EclipseHardstyle", start + drop, false, "B", TIMES, CFG) :: any
-	truthy(DjPlan.has(after, DjPlan.key(d)), "the drop action at the new start's drop time")
-	-- a seek to 5 s before the drop: its action's contact 5 s on
-	start = Transport.resume(Transport.seek(drop - 5, length), now)
-	local s = DjPlan.at(plan(start), now + 5) :: any
-	near(s.start + s.hit, now + 5, "the drop action's contact on the drop")
-end)
+)
+
+test(
+	"a seek: the mix and drops move with the new TrackStart and NextStart; the old plan's one-shot is dropped",
+	function()
+		local length, drop = 300, 120
+		local cues = ClubCues.parse(string.format("10.00 build, %.2f drop", drop))
+		local function plan(start)
+			return DjPlan.deck({
+				nextStart = Transport.nextStart(start, length),
+				trackStart = start,
+				mixEnd = start + 16,
+				onAir = "A",
+				players = PLAYERS,
+				key = "EclipseHardstyle",
+				cues = cues,
+				times = TIMES,
+				cfg = CFG,
+			})
+		end
+		local before = plan(1000)
+		-- the deck DJ in the drop action at 1000 + drop, then a seek to 15 s before the end
+		local now = 1000 + drop + 0.1
+		local held = DjPlan.at(before, now) :: any
+		truthy(string.sub(held.name, 1, 7) == "DjgDrop", "the drop action showing")
+		local start = Transport.resume(Transport.seek(-15, length), now)
+		local after = plan(start)
+		eq(DjPlan.has(after, DjPlan.key(held)), false, "the old drop action is not in the new plan (faded out)")
+		local play
+		for _, x in after do
+			if x.start > start and string.sub(x.name, 1, 7) == "DjgPlay" then
+				play = x
+			end
+		end
+		near(play.start + play.hit, now + 15, "PLAY's contact on the new NextStart")
+		local d = DjPlan.drop("EclipseHardstyle", start + drop, false, "B", TIMES, CFG) :: any
+		truthy(DjPlan.has(after, DjPlan.key(d)), "the drop action at the new start's drop time")
+		-- a seek to 5 s before the drop: its action's contact 5 s on
+		start = Transport.resume(Transport.seek(drop - 5, length), now)
+		local s = DjPlan.at(plan(start), now + 5) :: any
+		near(s.start + s.hit, now + 5, "the drop action's contact on the drop")
+	end
+)
 
 -- DjGear's plan across a track change: TrackStart and NextStart (the AudioPlayer's) and DjOnAir (ClubLife's, a Tick
 -- later on the server) may reach a client in either order; the mixes remembered by NextStart hold the PLAY
@@ -474,8 +545,16 @@ test("a track change holds the PLAY whichever of the start and DjOnAir arrives f
 				table.insert(mixes, 1, { into = into, start = nextStart })
 			end
 			local steps = DjPlan.deck({
-				nextStart = nextStart, trackStart = start, mixEnd = start + 16, onAir = onAir, into = into,
-				players = PLAYERS, key = "MusicEclipse", cues = {}, times = TIMES, cfg = CFG,
+				nextStart = nextStart,
+				trackStart = start,
+				mixEnd = start + 16,
+				onAir = onAir,
+				into = into,
+				players = PLAYERS,
+				key = "MusicEclipse",
+				cues = {},
+				times = TIMES,
+				cfg = CFG,
 			})
 			local s = DjPlan.at(steps, now)
 			return s and (s.name .. "@" .. s.start)
@@ -517,8 +596,15 @@ test("the upcoming DJ never preps on the on-air player, nor on any control the d
 			for k = 0, 400 do
 				local now = 1280 + k * 0.05
 				local name = DjPlan.prep({
-					side = side, onAir = onAir, players = PLAYERS, deckSteps = deckSteps, drops = {}, bpm = BPM,
-					now = now, times = TIMES, cfg = CFG,
+					side = side,
+					onAir = onAir,
+					players = PLAYERS,
+					deckSteps = deckSteps,
+					drops = {},
+					bpm = BPM,
+					now = now,
+					times = TIMES,
+					cfg = CFG,
 				})
 				local control = name and PREP_CONTROL[name]
 				if control then
@@ -543,13 +629,27 @@ end)
 
 test("the upcoming DJ hypes each drop", function()
 	local name = DjPlan.prep({
-		side = 1, onAir = "B", players = PLAYERS, deckSteps = {}, drops = { 500 }, bpm = BPM, now = 501,
-		times = TIMES, cfg = CFG,
+		side = 1,
+		onAir = "B",
+		players = PLAYERS,
+		deckSteps = {},
+		drops = { 500 },
+		bpm = BPM,
+		now = 501,
+		times = TIMES,
+		cfg = CFG,
 	})
 	eq(name, nil, "hype through the drop")
 	name = DjPlan.prep({
-		side = 1, onAir = "B", players = PLAYERS, deckSteps = {}, drops = { 500 }, bpm = BPM, now = 505,
-		times = TIMES, cfg = CFG,
+		side = 1,
+		onAir = "B",
+		players = PLAYERS,
+		deckSteps = {},
+		drops = { 500 },
+		bpm = BPM,
+		now = 505,
+		times = TIMES,
+		cfg = CFG,
 	})
 	eq(name, "DjgPrepJogA", "back to prep after HypeBeats")
 end)
@@ -613,8 +713,12 @@ test("the deck DJ's load: the north waiting DJ stands aside, so the bodies never
 		local shift = if t >= load.start and t < load.start + load.length then G.LoadShift else 0
 		local deck = box(B.Deck[1], B.Deck[2] + shift)
 		-- the north DJ: at its spot, stepping back over `walk`, on the back line, stepping in after `to`
-		local u = if t < from then 0 elseif t < from + walk then (t - from) / walk elseif t < to then 1
-			elseif t < to + walk then 1 - (t - to) / walk else 0
+		local u = if t < from
+			then 0
+			elseif t < from + walk then (t - from) / walk
+			elseif t < to then 1
+			elseif t < to + walk then 1 - (t - to) / walk
+			else 0
 		local nx = north[1] + (B.Back - north[1]) * u
 		truthy(not overlap(deck, box(nx, north[2])), "the bodies overlap at " .. t)
 	end
