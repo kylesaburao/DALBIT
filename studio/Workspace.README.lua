@@ -7294,7 +7294,7 @@ Files          studio/context/seoul_production.py (section, checks, client,
                seoul_production.luau, seoul_production_real.luau,
                seoul_production_sound.luau; and
                studio/club/tests/show/seoul_manifest.luau.
-Tree           Workspace.DalbitSeoul.Production, 10,717 parts:
+Tree           Workspace.DalbitSeoul.Production, 10,757 parts:
                  Compound01..08  Atomic: Ground (pad, plinth, riser hatch),
                                  Fence, Cabinets, Pylon, Ladder, Gate
                  Frame           Atomic Footings, Columns, Beams, Trusses,
@@ -7525,8 +7525,13 @@ Rings          The five top rings ripple on each client (StadiumRings over
                hangers stretch with their tops fixed, saddles still. Each of the
                36 cross members runs between its two rings' current heights. Each
                of the 10 PA carriers slants from its inner end on the secondary
-               ring to its outer end on the still PA hanger. PA hangers and
-               modules, sensors and roof steel stay. A head tilts, past its slew,
+               ring to its outer end on the still PA hanger, and a ram lies beside
+               it: a fixed bracket on the bar's still end holds a matte black
+               sleeve, a ring bracket on the band's outer face above the LED strip
+               holds a stainless rod, and both turn on the line between the two
+               brackets as the rod slides in the sleeve. No part changes size, and
+               a build without rams runs the same. PA hangers and modules, the
+               rams' fixed brackets, sensors and roof steel stay. A head tilts, past its slew,
                so its beam crosses the floor where it did. A ring laser's pitch
                takes atan(tan(pitch) + drop / D), D its plan run to LaserWall, so
                it crosses the wall where it did and never under its top; its built

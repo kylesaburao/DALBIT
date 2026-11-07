@@ -14,7 +14,10 @@
 --   item 65: every ring laser, every yaw and y, and every drop in 0..Travel crossing the wall at or over its top, by the plan's
 --     values and through LaserFan's own beams, a still beam, a held cue and a rebind mid-ride; BeamLimit lowers the bands;
 --   the steps: reduce motion, a real track's drops, a first step landing at once, a seek capped; a track with no grid warned;
---   streaming: a part leaving goes back as built and rejoins lowered; rest restores frames and sizes; the session's wiring.
+--   streaming: a part leaving goes back as built and rejoins lowered; rest restores frames and sizes; the session's wiring;
+--   the PA rams (item 81): their names mirror the generator's; a build without them runs with no warning; at sampled drops each
+--     fixed bracket stays, each ring bracket rides, each sleeve holds the fixed pin and each rod the fallen ring pin, on one
+--     line with the rod inside the sleeve; a ram part leaving goes back as built; a part with no attributes warned once.
 local StadiumRenderKit = require("./StadiumRenderKit")
 local StadiumRenderSession = require("./StadiumRenderSession")
 
@@ -34,6 +37,67 @@ local CENTRE = RINGS[1].Centre
 local V = K.Kit.ShowVenues.hanmadang.Ripple
 local PA, C = K.StadiumRigNames.PartAttr, K.StadiumRigNames.Component
 local NEAR = 1e-2 -- studs: a built part's frame against the plan's rounded row
+
+-- ---------------------------------------------------------------- a build without rams
+check(
+	string.match(K.framePySrc, '\nRAM_FIXED_BRACKET = "([%w_]+)"') == C.PaRamFixedBracket,
+	"RAM_FIXED_BRACKET mirrored"
+)
+check(string.match(K.framePySrc, '\nRAM_SLEEVE = "([%w_]+)"') == C.PaRamSleeve, "RAM_SLEEVE mirrored")
+check(string.match(K.framePySrc, '\nRAM_ROD = "([%w_]+)"') == C.PaRamRod, "RAM_ROD mirrored")
+check(string.match(K.framePySrc, '\nRAM_RING_BRACKET = "([%w_]+)"') == C.PaRamRingBracket, "RAM_RING_BRACKET mirrored")
+check(string.match(K.framePySrc, '\nRAM_ATTR_SPAN = "([%w_]+)"') == PA.PaRamSpan, "RAM_ATTR_SPAN mirrored")
+check(string.match(K.framePySrc, '\nRAM_ATTR_RING = "([%w_]+)"') == PA.PaRamRing, "RAM_ATTR_RING mirrored")
+local RAM_KINDS: { [string]: boolean } = {
+	[C.PaRamFixedBracket] = true,
+	[C.PaRamSleeve] = true,
+	[C.PaRamRod] = true,
+	[C.PaRamRingBracket] = true,
+}
+local function ramParts(): { any }
+	local out = {}
+	for _, d in K.frameModel:GetDescendants() do
+		if d:IsA("BasePart") and RAM_KINDS[d:GetAttribute(PA.ComponentType)] == true then
+			table.insert(out, d)
+		end
+	end
+	return out
+end
+local function ridePlan(scope: any): any
+	return K.StadiumRings.new({
+		venueId = K.venue.Id,
+		rig = K.rigModel,
+		plan = K.SeoulShowPlan,
+		values = V,
+		floorY = ROOT_Z + PROD.Spots.Floor.Z,
+		source = K.modules.ClubBeatPlace.source,
+		watch = K.RigWatch.new(K.rigModel, scope),
+		scope = scope,
+		warn = K.record,
+	})
+end
+local rams = ramParts()
+check(#rams == 4 * #RIG.Pa, `four ram parts per PA carrier ({#rams})`)
+local ramHome: { [any]: any } = {}
+for _, part in rams do
+	ramHome[part] = part.Parent
+	part.Parent = nil
+end
+K.Mock.clearWarnings()
+local bareScope = K.Scope.new()
+local bare = ridePlan(bareScope)
+for p in bare.carry.drops do
+	bare.carry.drops[p] = V.Travel
+end
+local bareParts, bareFrames = {}, {}
+bare.carry.queue(bareParts, bareFrames)
+bare.carry.rest(bareParts, bareFrames)
+check(K.StadiumRings.counts(bare).rams == 0, "a build without rams holds none")
+check(#K.Mock.warnings == 0, `a build without rams runs with no warning ({#K.Mock.warnings})`)
+bareScope:clean()
+for part, home in ramHome do
+	part.Parent = home
+end
 
 K.Mock.clearWarnings()
 K.scope = K.Scope.new()
@@ -107,7 +171,8 @@ print(
 	`  riders {total} ({counts.riders} placed by StadiumRings, {headMoving} heads' Pan and Tilt parts by StadiumHeads), hangers {counts.hangers}, cross members {counts.members}, PA carriers {counts.carriers}`
 )
 check(total == counts.riders + headMoving, "every rider is StadiumRings' or a head's")
-check(total == 2921, `the rings carry the survey's 2,921 riders ({total})`)
+check(total == 2921 + #RIG.Pa, `the rings carry the survey's 2,921 riders and each ram's ring bracket ({total})`)
+check(counts.rams == 2 * #RIG.Pa, `each ram's sleeve and rod follow its line ({counts.rams})`)
 check(counts.hangers == 15 and counts.hangers == #RIG.Hangers, `the 15 hangers stretch ({counts.hangers})`)
 check(counts.members == 36 and counts.members == #RIG.CrossMembers, `the 36 cross members ride ({counts.members})`)
 check(counts.carriers == 10 and counts.carriers == #RIG.Pa, `the 10 PA carriers slant ({counts.carriers})`)
@@ -162,7 +227,7 @@ local function frameParts(): { [string]: any }
 	for _, d in K.frameModel:GetDescendants() do
 		if d:IsA("BasePart") then
 			local id = d:GetAttribute(PA.SourceObjectId)
-			if type(id) == "string" then
+			if type(id) == "string" and RAM_KINDS[d:GetAttribute(PA.ComponentType)] ~= true then
 				out[id] = d
 			end
 		end
@@ -176,6 +241,52 @@ local function lands(part: any, a: any, b: any): boolean
 	local one, two = endsOf(part)
 	return (K.vecNear(one, a, NEAR) and K.vecNear(two, b, NEAR))
 		or (K.vecNear(one, b, NEAR) and K.vecNear(two, a, NEAR))
+end
+
+-- each carrier's four ram parts by component
+local ramOf: { [string]: { [string]: any } } = {}
+for _, part in ramParts() do
+	local id, kind = part:GetAttribute(PA.SourceObjectId), part:GetAttribute(PA.ComponentType)
+	ramOf[id] = ramOf[id] or {}
+	ramOf[id][kind] = part
+end
+
+-- at these drops, every ram as the header says: the fixed bracket still, the ring bracket lowered, the sleeve on the fixed pin and
+-- the rod on the fallen ring pin, on one line, the rod's inner end inside the sleeve
+local function ramsLand(): (boolean, string)
+	local ring = RingRipple.ringAt(RINGS, radiusOf(RIG.Pa[1].Carrier.A[1], RIG.Pa[1].Carrier.A[2])) :: number
+	local fall = K.Vector3Mock.new(0, drops[ring], 0)
+	for _, hang in RIG.Pa do
+		local ram = ramOf[hang.Carrier.Id]
+		local fixed, sleeve, rod, bracket =
+			ram[C.PaRamFixedBracket], ram[C.PaRamSleeve], ram[C.PaRamRod], ram[C.PaRamRingBracket]
+		if not K.cfNear(fixed.CFrame, builtFrame[fixed]) then
+			return false, "the fixed bracket moved"
+		end
+		if not K.vecNear(bracket.CFrame.Position, builtFrame[bracket].Position - fall, 1e-6) then
+			return false, "the ring bracket isn't with its ring"
+		end
+		if sleeve.Size ~= builtSize[sleeve] or rod.Size ~= builtSize[rod] then
+			return false, "a size changed"
+		end
+		local builtFixed = builtFrame[sleeve].Position - builtFrame[sleeve].RightVector * (builtSize[sleeve].X / 2)
+		local builtPin = builtFrame[rod].Position + builtFrame[rod].RightVector * (builtSize[rod].X / 2)
+		local fixedNow, pinNow = endsOf(sleeve), select(2, endsOf(rod))
+		if not K.vecNear(fixedNow, builtFixed, NEAR) or not K.vecNear(pinNow, builtPin - fall, NEAR) then
+			return false, "a pin moved off"
+		end
+		local line = pinNow - fixedNow
+		local length = line.Magnitude
+		local unit = line / length
+		if (sleeve.CFrame.RightVector - unit).Magnitude > NEAR or (rod.CFrame.RightVector - unit).Magnitude > NEAR then
+			return false, "sleeve and rod left the line"
+		end
+		local inner = length - builtSize[rod].X
+		if inner <= 0 or inner >= builtSize[sleeve].X then
+			return false, `the rod's inner end at {inner} of a sleeve {builtSize[sleeve].X}`
+		end
+	end
+	return true, ""
 end
 
 local SAMPLES = {
@@ -222,6 +333,7 @@ for n, sample in SAMPLES do
 		local kind = d:GetAttribute(PA.ComponentType)
 		local rides = rings.riders[d] ~= nil
 			or rings.members[d] ~= nil
+			or rings.rams[d] ~= nil
 			or (
 				d:IsDescendantOf(K.rigModel)
 				and K.rig ~= nil
@@ -246,6 +358,8 @@ for n, sample in SAMPLES do
 	check(carriersOk, `sample {n}: each PA carrier from its ring to its still hanger`)
 	check(ridersOk, `sample {n}: every ring part lowered with its ring`)
 	check(stillOk, `sample {n}: saddles, PA hangers and modules, speakers and all the rest stay`)
+	local ramsOk, ramWhy = ramsLand()
+	check(ramsOk, `sample {n}: every PA ram on its line {ramWhy}`)
 end
 
 -- ---------------------------------------------------------------- heads
@@ -533,6 +647,23 @@ check(
 K.frameModel.DescendantAdded:Fire(member)
 frameNow({ 2, 2, 2, 2, 2 })
 frameNow(DEEP)
+local rodLeaving = ramOf[RIG.Pa[1].Carrier.Id][C.PaRamRod]
+K.frameModel.DescendantRemoving:Fire(rodLeaving)
+check(K.cfNear(rodLeaving.CFrame, builtFrame[rodLeaving]), "a rod leaving goes back as built")
+check(rings.rams[rodLeaving] == nil, "a rod leaving is off the ride")
+K.frameModel.DescendantAdded:Fire(rodLeaving)
+frameNow(DEEP)
+local rodBack, rodWhy = ramsLand()
+check(rodBack, `a rod returning joins its line on the next frame {rodWhy}`)
+local unmarked = K.Mock.new("Part")
+unmarked:SetAttribute(PA.ComponentType, C.PaRamRod)
+unmarked.Parent = K.frameModel
+K.Mock.clearWarnings()
+K.frameModel.DescendantAdded:Fire(unmarked)
+K.frameModel.DescendantAdded:Fire(unmarked)
+check(#K.Mock.warnings == 1, `a ram part with no attributes warns once ({#K.Mock.warnings})`)
+check(rings.rams[unmarked] == nil, "and stays off the ride")
+unmarked.Parent = nil
 K.StadiumRig.rest(K.rig)
 local allBack = true
 for d, cf in builtFrame do
