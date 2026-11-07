@@ -279,6 +279,8 @@ test("genre comes from the key, an override wins, a bad override is refused (cat
 	check(outcome.ok, "a valid override refused")
 	check(outcome.value.genre == GENRE.Techno and outcome.value.hero == LaserNames.Shape.Tunnel, "override ignored")
 	check(outcome.value.colourPair == LaserNames.ColourPairs[2], "colour pair override ignored")
+	tracks.Overrides[key] = { genre = LaserNames.Shape.Halo }
+	check(not LaserScore.compile(inputOf(MAPS[key], tracks)).ok, "an unknown genre compiled")
 	tracks.Overrides[key] = { hero = LaserNames.Shape.Halo }
 	check(not LaserScore.compile(inputOf(MAPS[key], tracks)).ok, "a hero outside the drop heroes compiled")
 	tracks.Overrides[key] = { colourPair = #LaserNames.ColourPairs + 1 }

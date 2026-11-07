@@ -16,7 +16,8 @@
 --     drop's downbeat; map.dropBeats lists them all);
 --   - high: a drop bar, or one whose energy reaches params.HighEnergy;
 --   - rest (item 25): after params.RestAfterBars high bars in a row, the next params.RestBars high bars rest (a calm
---     look), then the count starts again. A rest never takes a drop's first bar or a build bar;
+--     look), then the count starts again. A drop's first bar starts the count afresh, so a rest never falls in a drop's
+--     first params.RestAfterBars bars, and a build bar never rests;
 --   - dark (item 25): lasers off in some quiet stretches. A bar may go dark when it is labelled main, breakdown or
 --     outro, isn't high, a rest or the pickup, and its energy is at most params.QuietEnergy. The quietest such bars go
 --     dark (the earlier on a tie) until the dark bars reach params.DarkShare of the track's bars; a dark run shorter than
@@ -238,8 +239,11 @@ local function markRests(bars: { Bar }, params: Params)
 	for _, bar in bars do
 		if not bar.high then
 			run, resting = 0, 0
+		elseif bar.dropStart then
+			-- a drop's landing starts a new high stretch: its first bars never rest
+			run, resting = 1, 0
 		elseif resting > 0 then
-			bar.rest = not bar.dropStart and bar.label ~= LABEL.Build
+			bar.rest = bar.label ~= LABEL.Build
 			resting -= 1
 		else
 			run += 1
