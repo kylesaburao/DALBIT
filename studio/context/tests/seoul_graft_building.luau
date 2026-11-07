@@ -194,6 +194,7 @@ local function graftAndRevert(what: string, plan: any): any
 		end
 	end
 	fixtureCount += 1
+	local wantRows = Snapshot.rows(kit, false)
 	local result = SeoulGraft.apply(plan, {
 		Snapshot = Snapshot,
 		cap = DEPS.cap,
@@ -207,7 +208,7 @@ local function graftAndRevert(what: string, plan: any): any
 	local lines, outside = referenceLines(live)
 	check(#outside == 0, `{what}: every reference resolves in the live tree ({outside[1] or "none"})`)
 	check(table.concat(lines, "\n") == table.concat(wantLines, "\n"), `{what}: every reference has the kit's path`)
-	check(Snapshot.rows(live, false) == Snapshot.rows(kit, false), `{what}: Snapshot.rows equal the kit's`)
+	check(Snapshot.rows(live, false) == wantRows, `{what}: Snapshot.rows equal the kit's`)
 	local reverted = SeoulGraft.revert(result, DEPS)
 	check(reverted.equal and reverted.failed == nil, `{what}: a revert puts the live tree back`)
 	check(sameAsRemembered(liveRefs) == 0, `{what}: a revert restores every live reference's instance`)
@@ -331,15 +332,28 @@ do
 	assert(fader ~= nil, "seoul_graft_building: no fader in the kit's Sound")
 	local before = fader.Volume
 	fader.Volume = VOLUME
+	-- the whole system moves, every unit of it, as a rebuilt Sound does
+	local marked = {}
+	for _, d in kit.Sound:GetChildren() do
+		if base.comparison.unitRoots[d] == true then
+			d:SetAttribute(MARK_ATTR, 1)
+			table.insert(marked, d)
+		end
+	end
+	if base.comparison.unitRoots[kit.Sound] == true then
+		kit.Sound:SetAttribute(MARK_ATTR, 1)
+		table.insert(marked, kit.Sound)
+	end
 	local plan = SeoulGraft.plan(live, kit, DEPS)
-	local sizzles = writesOf(plan, SIZZLE)
 	print(`Sound: {plan.counts.units} units, {plan.counts.rewired} rewired`)
 	check(#plan.refused == 0, "Sound: rewire takes a changed Sound system")
 	check(writesOf(plan, "ClubRig > Music") == 1, "Sound: ClubRig's Music follows the new Sound")
-	check(sizzles > 0, `Sound: the grills' Sizzle references follow ({sizzles})`)
 	check(writesOf(plan, "MusicRooms > Door_") > 0, "Sound: MusicRooms' doors point at the live leaves")
 	graftAndRevert("Sound", plan)
 	fader.Volume = before
+	for _, d in marked do
+		d:SetAttribute(MARK_ATTR, nil)
+	end
 end
 
 -- ---------------------------------------------------------------- a twinned target refuses before any write

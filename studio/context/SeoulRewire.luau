@@ -11,7 +11,8 @@
 --       a holder moving out: it goes to the backup as it is.
 --     A reference that touches no moved unit passes untouched, a target outside the section included.
 --     refused: readable lines. A holder moving in with a target outside the section (a graft never writes outside it), a
---       holder or target with no partner, or one with a twin SeoulTree.twinned can't tell apart.
+--       holder or target with no partner, or one with a twin SeoulTree.twinned can't tell apart. Twin holders are told apart
+--       by what they point at (the seats of one booth share a name in a tablet's SeatList).
 --     Write { holder, holderParent, field, path, before, after, done }: path is for reading.
 --   SeoulRewire.stale(rewire) -> { string }: read-only: why a write no longer holds, before any move.
 --   SeoulRewire.perform(rewire) -> string?: each write not done yet, in order; the first error's text.
@@ -52,6 +53,8 @@ type Planner = {
 
 local Side = SeoulFingerprint.Side
 local NO_PARTNER, TWINNED = "has no partner", "has a twin no pairing can tell apart"
+-- between a target key's fields: appears in no name or Snapshot line
+local KEY_JOIN = "\0"
 
 local SeoulRewire = {}
 
@@ -149,6 +152,62 @@ local function counterpart(p: Planner, d: Instance): (Instance?, string?)
 	return found, nil
 end
 
+-- What a reference points at, read the same on either side: its path from its root, its class and its Snapshot line.
+local function targetKey(p: Planner, target: Instance?, root: Instance): string?
+	if target == nil or not within(target, root) then
+		return nil
+	end
+	local names = {}
+	local at: Instance? = target
+	while at ~= nil and at ~= root do
+		table.insert(names, 1, at.Name)
+		at = at.Parent
+	end
+	table.insert(names, target.ClassName)
+	table.insert(names, p.snapshot.line(target) or "")
+	return table.concat(names, KEY_JOIN)
+end
+
+-- A holder's instance on the other side. Twin holders match by what each points at; more than one match can't be told apart.
+local function holderCounterpart(p: Planner, holder: Instance, field: string): (Instance?, string?)
+	if not SeoulTree.twinned(holder, p.snapshot) then
+		return counterpart(p, holder)
+	end
+	local parent = holder.Parent
+	if parent == nil then
+		return nil, NO_PARTNER
+	end
+	local otherParent, why = counterpart(p, parent)
+	if otherParent == nil then
+		return nil, why
+	end
+	local mine, other = p.live, p.kit
+	if within(holder, p.kit) then
+		mine, other = p.kit, p.live
+	end
+	local key = targetKey(p, read(holder, field), mine)
+	if key == nil then
+		return nil, TWINNED
+	end
+	local found: Instance? = nil
+	for _, candidate in otherParent:GetChildren() do
+		if
+			candidate.ClassName == holder.ClassName
+			and candidate.Name == holder.Name
+			and targetKey(p, read(candidate, field), other) == key
+		then
+			if found ~= nil then
+				return nil, TWINNED
+			end
+			found = candidate
+		end
+	end
+	if found == nil then
+		return nil, NO_PARTNER
+	end
+	return found, nil
+end
+
 local function addWrite(p: Planner, holder: Instance, field: string, after: Instance, path: string)
 	local fields = p.written[holder]
 	if fields == nil then
@@ -192,7 +251,7 @@ local function planKitRef(p: Planner, r: SeoulFingerprint.CrossReference)
 			addWrite(p, r.holder, r.field, after, r.from)
 		end
 	elseif targetMoves and not holderMoves then
-		local holder, why = counterpart(p, r.holder)
+		local holder, why = holderCounterpart(p, r.holder, r.field)
 		if holder == nil then
 			refuse(p, r, `the holder {why}`)
 		else
@@ -214,7 +273,7 @@ local function planLiveRef(p: Planner, r: SeoulFingerprint.CrossReference)
 	if fields ~= nil and fields[r.field] == true then
 		return
 	end
-	local kitHolder, whyHolder = counterpart(p, r.holder)
+	local kitHolder, whyHolder = holderCounterpart(p, r.holder, r.field)
 	if kitHolder == nil then
 		refuse(p, r, `the holder {whyHolder}`)
 		return

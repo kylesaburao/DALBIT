@@ -439,6 +439,29 @@ do
 	check(#result.moves == 0 and child(live, CHUNK_A) == liveA, "and nothing moves")
 end
 do
+	-- twin holders in a staying chunk: told apart by what each points at, and refused when they point at the same thing
+	local function list(sameTarget: boolean): any
+		local section = fixture()
+		local chunkB = child(section, CHUNK_B)
+		local a = child(section, CHUNK_A)
+		for i = 1, 2 do
+			local ref = new("ObjectValue", "Twin", chunkB)
+			ref.Value = child(a, if sameTarget then "P1" else "P" .. i)
+		end
+		return section
+	end
+	local live, kit = list(false), list(false)
+	child(child(kit, CHUNK_A), "P3").Position = value("Vector3.new(99, 0, 0)")
+	local plan = SeoulGraft.plan(live, kit, DEPS)
+	check(#plan.refused == 0 and plan.counts.rewired == 2, "twin holders with different targets are told apart")
+	local result = SeoulGraft.apply(plan, applyDeps())
+	check(result.equal, "and the graft is equal")
+	local live2, kit2 = list(true), list(true)
+	child(child(kit2, CHUNK_A), "P3").Position = value("Vector3.new(99, 0, 0)")
+	local refused = SeoulGraft.plan(live2, kit2, DEPS).refused
+	check(#refused >= 1 and string.find(refused[1], "twin", 1, true) ~= nil, "twin holders with one target refuse")
+end
+do
 	-- a unit holding a union always swaps, and its row doesn't stop equal
 	local function cut(): any
 		local section = fixture()
