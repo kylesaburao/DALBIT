@@ -42,10 +42,13 @@ disc, VISIT stamp; each Stuck line's bodies-within count.
 
 ## Open
 
-- Item 57's rebuild: branch `b3-console` (not on main until the turn), worktree `../k-bbq-roblox-b3-console`, with b2's `5c83ba61`.
-  The stadium's trackpad is about 1.4 studs past `DjgLoad`'s reach, so the hands won't touch it.
-- Finding 9's cache: one instrumented run of the other four rave parts decides; build only if compile passes 10% of a part's CPU (one
-  part measured about 0.2%).
+- Item 68, held for a rebuild: branch `b3-laptop`, worktree `../k-bbq-roblox-b3-laptop`. The laptop and stand sit on the counter; the
+  DJ stand ring moves about 1.13 studs out (`djStandR`). It merges only at the writer's turn, because the DJs read `Stand` from the plan.
+- Item 57 is live (main 911c47de, plan version 78a322841ac1). Item 70 is on main c00692fa: crowd over r 52-196, spacing 12 to 40, pods,
+  `DriftRoom` 10; not Play-tested. The next Play also reads its walks and look, pairs at Low (a miss is silent), `Event_hanmadang` on and
+  off with the disc's period, WEATHER with the panel open, VISIT, ECLIPSE screens, "Hands up, STADIUM" (f047095c) and the nearest body
+  at a Stuck line (6844659f makes the count true).
+- Finding 9's cache: dropped as optional (one part measured about 0.2%).
 - Filed as brief item 58: stadium sticks keep their own colour outside ECLIPSE's box (b2's item 51); `MaxOnFloor` 30 shared across
   venues; no per-area VISIT label anywhere; screens take Kit.Display's colours, not the accent; `facade_recess` splits at its next edit;
   `VenueStage` is near the 1,000-line split; other PROVISIONAL stand-ins in `seoul_roof`, `seoul_roof_fit`, `seoul_stadium`.
