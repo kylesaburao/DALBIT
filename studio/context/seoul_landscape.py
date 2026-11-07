@@ -67,7 +67,8 @@ from seoul_landscape_base import (  # noqa: E402
     F_YARD_BED, GRATE, GRID, JOINT, KEY_KINDS, KEY_LOWEST, KEY_PIECES, L, LAMP, L_BAY, L_COLLAR, L_EXIT, L_FRAME, L_PAD,
     S5, door_gap, door_point, head_door_point, L_EXIT_LINE, L_FACE, L_FOOT, L_MARK, L_THRESHOLD, L_THRESHOLD_LINE, L_WALK, MAX_PART, Out,
     PAVILION_LIGHT, PIECE_KINDS,
-    ROAD_Z, ROWS, SET, SIGN_FONT, SP, STREET, SURF_LAWN, SURF_OVER, SURF_PAVE, Site, TREE, house_meta, pad, path,
+    ROAD_Z, ROWS, SET, SIGN_FONT, SP, STREET, SURF_LAWN, SURF_OVER, SURF_PAVE, Site, TREE, house_meta, kit_detail, pad,
+    path,
 )
 import seoul_landscape_checks  # noqa: E402,F401  (seoul_site.checks reaches it through this namespace)
 from seoul_landscape_entry import (  # noqa: E402
@@ -79,6 +80,7 @@ from seoul_landscape_geom import (  # noqa: E402
     nearest_in, overlap, poly_center, rect_pts,
 )
 
+JOINT_TOL = kit_detail("JOINT_TOL")   # the joint gate's tolerance (Kit.Detail.JOINT_TOL)
 YARD_LINK = "yard_needle"   # the path from the yard to the east tower's walk (yard_link)
 
 
@@ -459,7 +461,8 @@ def face_kerbs(s, o):
     """The dark-stone kerb (an overlay, frame wide) along each tower's faces over the plaza, from where its walk stops
     to the drum, every course cut against the tower ending under it (tower_cut); each face's kerb runs on past its end
     vertex over the corner (a layer over the next face's where the corner is blunter than a right angle). Near the drum
-    it runs in short lengths, each cut back clear of the drum; each piece cut clear of the other owners."""
+    it runs in short lengths, each cut back clear of the drum; each piece cut clear of the other owners. Under the
+    joint between the kerb and the face lies a bed (face_beds)."""
     meta = house_meta(o, "tower_kerb", "plaza")
     K, g, W = D["frame"], JOINT, D["walk"]
     centre, drum = (s.cx, s.cy), s.drum + JOINT
@@ -479,9 +482,58 @@ def face_kerbs(s, o):
                     r = clip_all(local_rect(p, u, t0, t1, d0, d1), others, JOINT)
                     if r is not None:
                         o.box(r, -D["tile_t"], L(level), F_DARK, "Kerbs", meta, surface=SURF_OVER, base=True)
-                    lip = clip_all(local_rect(p, u, t0, t1, 0.0, d0), others, JOINT)   # the bed under the joint to the face
-                    if lip is not None:
-                        o.box(lip, ROAD_Z, -D["tile_t"], F_BED, "Kerbs", meta, base=True)
+        face_beds(s, o, poly, (centre, drum), others, meta)
+
+
+def face_beds(s, o, poly, drum, others, meta):
+    """The bed under the joint between each face's kerb and the face over the plaza (bed_runs), clear of the drum
+    (centre, radius), in equal lengths of at most MAX_PART that meet end to end; a short face's deeper bed and a
+    run-on block past a convex corner (bed_runs) each a COPLANAR_SET inside the beds' top and bottom; each piece cut
+    clear of the other owners."""
+    z0, z1 = ROAD_Z, -D["tile_t"]
+    for p, u, a, b, run, depth in bed_runs(s, poly):
+        inset = SET if depth > JOINT else 0.0
+        near = disc_span(drum[0], drum[1], p, u, 0.0, depth)
+        clear = near is None or near[1] <= a or near[0] >= b   # a face clear of the drum keeps its bed however short
+        for x, y in ([(a, b)] if clear and b > a else free_spans(a, b, [near] if near is not None else [])):
+            k = max(1, math.ceil((y - x) / MAX_PART))
+            for j in range(k):
+                bed = clip_all(local_rect(p, u, x + (y - x) * j / k, x + (y - x) * (j + 1) / k, 0.0, depth), others,
+                               JOINT)
+                if bed is not None:
+                    o.box(bed, z0 + inset, z1 - inset, F_BED, "Kerbs", meta, base=True)
+        if run > 0:
+            block = clip_all(local_rect(p, u, b, b + run, 0.0, JOINT), others, JOINT)
+            if block is not None:
+                o.box(block, z0 + SET, z1 - SET, F_BED, "Kerbs", meta, base=True)
+
+
+def bed_runs(s, poly):
+    """Each face's bed (face_beds) as (p, u, a, b, run, depth): over t a..b along the face from p (direction u), its
+    span over the plaza from vertex to vertex, out `depth` from the face, for each face over the plaza. Consecutive beds
+    share the vertex between them. A face shorter than min_piece between two bedded faces has a deeper bed, out to
+    where the neighbouring beds' centre lines pass over its middle and a JOINT_TOL more (the joint gate probes the
+    middle of the opening between those beds), else depth is a JOINT. At a convex corner past the joint gate's
+    straight-on reading (half a JOINT times tan(turn / 2) over JOINT_TOL) the first face's bed runs on `run` past it
+    in a block, to where the two beds' outer edges meet; else run is 0."""
+    edges = tower_edges(poly)
+    n = len(edges)
+    over = [plaza_span(s, p, u, JOINT, JOINT + D["walk"]) for _, p, u, _, _, _ in edges]
+    out = []
+    for i, (_, p, u, _, ln, turn) in enumerate(edges):
+        if over[i] is None:
+            continue
+        prev, nxt = (i - 1) % n, (i + 1) % n
+        run, depth = 0.0, JOINT
+        if over[i][1] >= ln and over[nxt] is not None and over[nxt][0] <= 0 and turn > 0 \
+                and JOINT / 2 * math.tan(turn / 2) > JOINT_TOL:
+            run = JOINT * math.tan(turn / 2)
+        if ln < D["min_piece"] and over[prev] is not None and over[nxt] is not None:
+            back = edges[prev][5]   # the turn onto this face from the previous one
+            depth = max(JOINT, JOINT / 2 * math.cos(back) - ln / 2 * math.sin(back),
+                        JOINT / 2 * math.cos(turn) + ln / 2 * math.sin(turn)) + JOINT_TOL
+        out.append((p, u, max(over[i][0], 0.0), min(over[i][1], ln), run, depth))
+    return out
 
 
 def kerb_pieces(centre, radius, p, u, span, across, near):
