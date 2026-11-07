@@ -1,7 +1,7 @@
 """The joints gate's corner measure, mirrored, and the mitre that closes a turn under it (brief 50 items 9 and
 23; b1's section `Roof`): pure geometry, values passed in, no rows and no ctx. The lattice's mitres
 (seoul_roof_ribs_wedge), the mouths' light-line bends (seoul_roof_edges) and the deck's board turns
-(seoul_roof_deck) read it.
+(seoul_roof_deck_joints) read it.
 The suite: python3 studio/context/tests/seoul_roof_ribs_test.py
 
 What it mirrors (Kit.Joint.audit's "corner", studio/build/Kit.luau)
@@ -12,6 +12,9 @@ What it mirrors (Kit.Joint.audit's "corner", studio/build/Kit.luau)
   inner faces meet.
 - The gap is open where an end stops short of I's line across it (probed half way along the shortfall on the end's
   centre line), or where O or I lies more than JOINT_TOL from both members; a probe point inside another part is met.
+  Its plane reading is the poke: how far either end's corners stand past the other's outer face.
+- A turn whose reach square to the run in the pair's plane, times its sine, is within JOINT_TOL (1 + cos) is no corner
+  (snaps): the gate reads the two as one straight run, end to end.
 - So a turn whose pieces are boxes keeping their own ups (S's roll) has O and I off both members wherever the turn is
   not about either piece's own axes, and I's line moves along the run by the two reaches' difference over the turn's
   sine: the draw-backs and the mitre wedges below are set by these same points.
@@ -23,6 +26,10 @@ What it shapes
   the gate's straight-on snap the line moves far (the reaches' difference over a small sine): where either draw-back
   would cut either piece back past BACK_SHARE of its length, both stand back the symmetric mitre's (their mean)
   rather than run one piece on through the next.
+- A turn's caps (caps): an end standing through I whose reach across the turn is the larger pokes past the other's
+  outer face by twice the reaches' difference. It draws back by its poke over the turn's sine, so its corners stand on
+  that face, and a cap of its own section (seoul_roof_ribs_wedge) fills the length drawn back: not a member to the gate
+  (short of JOINT_ASPECT times its section), it holds the end's shortfall probe, and the rib reads unchanged.
 - A turn's mitre wedge (wedge): one, on the end that stands further back, filling the notch between its end plane and
   the other's in the gate's own frame: its right angle on its end plane at the outer side, one leg across the end to
   I (2 hwM), the other along its outer line to the other's end plane (seoul_rows' wedge: local +Y leg, local -Z leg,
@@ -35,6 +42,9 @@ What it shapes
   wedge standing on the nearer piece's face under it: its underside on the face, its full face's top edge through
   the point, pad_size across, so on the top it stands in the deck's seam over the rib. Under the rib at a node, where
   the pad would meet the plate, the resolve pass leaves it out: the plate, COPLANAR_SET under the rib, holds the point.
+  It stands on the nearest of the pieces and the turn's caps, along the first of its face's PAD_WAYS that meets none
+  of the turn's parts (the caller's clear test), at most PAD_REACH of the piece's thinner side tall. No wedge longer
+  than either piece is laid (a turn at a sliver of a piece is no mitre).
 
 API
     Box(c, axes, size): a block as the gate reads it (axes unit, size along each), its first axis its run (a bar's
@@ -42,20 +52,29 @@ API
         from a part's centre, local +X and +Y and its sizes along X, Z and Y (seoul_rows' order); from_corners(pts, sx,
         sy, sz) -> Box from its corners. Callers lay closers on the boxes as written (their numbers rounded, read back
         through from_corners): the gate measures the rounded numbers, and a slight turn's corner points move by the
-        rounding over its sine.
+        rounding over its sine. read(row, corners, digits) -> Box: a box row as the plan holds it (rounded).
     corner(M, N, tol, section) -> Optional[Corner]: the gate's corner between M and N, measured from whichever end of M
         lies at the crossing; None when they run straight on (the gate's snap), have no crossing at an end of M, or
         differ in depth there by more than section (one dies into the other). Corner.gap(solids) -> the open gap with
         solids (Boxes, or (Box, True) for a wedge) filling probe points; Corner.points: every probe point.
+    snaps(M, N, tol) -> bool: whether the gate reads M and N as one straight run. straight(t1, axes1, t2, axes2, w, h,
+        tol) -> bool: the same from two pieces' runs and axes.
+    pokes(g) -> (poke M, poke N, sine): the gate's poke of each end at corner g, and the turn's sine.
+    caps(M, N, tol, section) -> (cut M, cut N): how far each end draws back so neither pokes past tol (0 where it
+        doesn't).
     backs(t1, axes1, len1, t2, axes2, len2, w, h) -> (back1, back2): how far piece 1's end (running along t1 into the
         turn) and piece 2's (running from it along t2) stand back from the crossing; axes each piece's (b, up) for its w
-        and h, len each piece's length.
+        and h, len each piece's length. reach_backs(t1, axes1, t2, axes2, w, h) -> Optional[(back1, back2)]: the same
+        through I, before BACK_SHARE (None for no turn).
     wedge(g, thick) -> Optional[(c, ex, ey, size)]: the mitre wedge on M's end at corner g, size along (X, Z, Y) as a
         part's; None when its run to N's end plane is under tol. thick(g) -> float: the thickest it may be (inside M's
         top and underside). back(g) -> float: how far M's end stands back from the crossing.
-    pad(b, p, size, tol) -> Optional[(c, ex, ey, size)]: the pad holding p off box b's nearest face, size along b's
-        run and across it; None when p lies within tol of b.
-    closers(M, N, tol, section, pad_size, written) -> [(c, ex, ey, size)]: the mitre wedge and pads closing a turn.
+    pad(b, p, size, tol, way) -> Optional[(c, ex, ey, size)]: the pad holding p off box b's nearest face, size along
+        one of the face's axes (way) and across it; None when p lies within tol of b.
+    closers(M, N, tol, section, pad_size, written, held, clear) -> [(c, ex, ey, size)]: the mitre wedge and pads
+        closing a turn, the wedge shaped on M and N at their full ends, the pads laid where the gate finds O and I on
+        the pieces as written with the caps (held) as solids; clear(pad, laid) -> whether a pad meets none of the
+        turn's parts.
     dist_to(b, p, wedge) -> float: Kit.Joint's distance from a point to a box or wedge (0 inside).
 """
 from __future__ import annotations
@@ -268,7 +287,7 @@ def corner(M: Box, N: Box, tol: float, section: float) -> Optional[Corner]:
     return Corner(M, N, tol, P, O, I, ends, u, i_m, hw_m, n)   # type: ignore[arg-type]
 
 
-def _raw(t1: Vec, axes1: tuple[Vec, Vec], t2: Vec, axes2: tuple[Vec, Vec], w: float, h: float
+def reach_backs(t1: Vec, axes1: tuple[Vec, Vec], t2: Vec, axes2: tuple[Vec, Vec], w: float, h: float
          ) -> Optional[tuple[float, float]]:
     x = _cross(t1, t2)
     sn, c = _len(x), _dot(t1, t2)
@@ -293,7 +312,7 @@ def straight(t1: Vec, axes1: tuple[Vec, Vec], t2: Vec, axes2: tuple[Vec, Vec], w
 def backs(t1: Vec, axes1: tuple[Vec, Vec], len1: float, t2: Vec, axes2: tuple[Vec, Vec], len2: float, w: float, h: float
           ) -> tuple[float, float]:
     """Each end's draw-back from the crossing (module docstring)."""
-    got = _raw(t1, axes1, t2, axes2, w, h)
+    got = reach_backs(t1, axes1, t2, axes2, w, h)
     if got is None:
         return 0.0, 0.0
     b1, b2 = got
