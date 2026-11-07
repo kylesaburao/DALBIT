@@ -109,7 +109,8 @@ local function input(scene: string?, t: number, accent: string?): Input
 		allAccent = false,
 		energy = 0.6,
 		reduceMotion = false,
-		flashMaxRate = D.FLASH_MAX_RATE,
+		flashMaxRate = D.FLASH_CAP_RATE,
+		rampGap = 1 / D.FLASH_CALM_RATE,
 		dt = DT,
 	}
 end
@@ -303,8 +304,8 @@ test(
 
 test("today's cap: a projector's or ring's samples jump at most once a flash gap; the rest ramp", function()
 	local room = RoomLights.new(eclipseDeps())
-	local gap = 1 / D.FLASH_MAX_RATE
-	local ramp = DT / gap
+	local gap = 1 / D.FLASH_CAP_RATE
+	local ramp = DT * D.FLASH_CALM_RATE
 	for _, scene in scenes() do
 		local lastL: { [number]: { number } } = {}
 		local jumpL: { [number]: number } = {}

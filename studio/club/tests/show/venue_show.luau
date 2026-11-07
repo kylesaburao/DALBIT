@@ -33,8 +33,8 @@ type Frame = VenueShow.Frame
 local FRAME = 1 / 30
 local SCENE = ShowNames.SceneId
 local TOL = 1e-12
-local NORMAL: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
-local CALM: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = true }
+local NORMAL: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
+local CALM: ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CALM_RATE, reduceMotion = true }
 
 local passed, failed = 0, {}
 

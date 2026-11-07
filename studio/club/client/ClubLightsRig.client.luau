@@ -7,7 +7,7 @@
 -- decides when, on server time and the set's track time):
 --   BLACKOUT DROP  Off until the next mapped drop's lead (CueLead and ClubLightsConfig.DropMargin before it), then Music,
 --                  so ClubRig's drop fires everything at once; Music at its Until with no drop (the give-up);
---   STROBE BURST   Strobe for its span (ClubRig keeps the 3-a-second flash cap and reduce motion's steady glow);
+--   STROBE BURST   Strobe for its span (ClubRig keeps the flash cap and reduce motion's steady glow);
 --   LASER SWEEP    the local player's ClubLightsNames.Player.Sweep true for 8 bars at the track's tempo: RaveRig then
 --                  runs at Rave at least with every laser group in unison (reduce motion keeps RaveRig's Normal);
 --   FOG BLAST      its own channel, beside the running cue: each haze machine's nozzle emitter

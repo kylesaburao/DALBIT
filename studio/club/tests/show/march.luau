@@ -378,8 +378,8 @@ test(
 		local t1 = BeatMap.timeAt(map, map.firstBeat + SHOW_BEATS)
 		assert(t0 ~= nil and t1 ~= nil, "times")
 		local comforts: { ComfortPolicy } = {
-			{ flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false },
-			{ flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = true },
+			{ flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false },
+			{ flashMaxRate = Kit.Detail.FLASH_CALM_RATE, reduceMotion = true },
 		}
 		for _, comfort in comforts do
 			local before: { FixtureIntent }, now: { FixtureIntent }, after: { FixtureIntent } = {}, {}, {}

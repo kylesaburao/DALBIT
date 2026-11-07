@@ -60,7 +60,7 @@ for _, venue in { Kit.ShowVenues.hanmadang, Kit.ShowVenues.eclipse } do
 		warn = warnCollect,
 	}
 	local normal: ShowTypes.ComfortPolicy = { flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = false }
-	local calm: ShowTypes.ComfortPolicy = { flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = true }
+	local calm: ShowTypes.ComfortPolicy = { flashMaxRate = venue.Show.Flash.CalmRate, reduceMotion = true }
 	local configured, forcedCoverage = {}, {}
 	for ordinal, key in keys do
 		local data = Index.get(venue.Id, key)

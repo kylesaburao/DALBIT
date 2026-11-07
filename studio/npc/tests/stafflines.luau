@@ -150,6 +150,23 @@ test("allow: a cap per floor in a window", function()
 	eq(StaffLines.allow(book, "f", "151", 11, CFG), true, "b's line out of the window")
 end)
 
+test("a stadium hype DJ's lines never name ECLIPSE; ECLIPSE keeps its own and shares the rest", function()
+	local stadium = StaffLines.LINES[StaffLines.ACTION.StadiumDjHype]
+	local eclipse = StaffLines.LINES[StaffLines.ACTION.DjHype]
+	eq(#stadium, #eclipse, "the same number of lines")
+	local named = 0
+	for _, line in stadium do
+		eq(string.find(line, "ECLIPSE", 1, true), nil, line)
+		if string.find(line, "STADIUM", 1, true) ~= nil then
+			named += 1
+		else
+			truthy(table.find(eclipse, line) ~= nil, line .. " is not one of ECLIPSE's lines")
+		end
+	end
+	eq(named, 1, "the stadium's lines naming the stadium")
+	truthy(table.find(eclipse, "Hands up, ECLIPSE") ~= nil, "ECLIPSE keeps its line")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)
