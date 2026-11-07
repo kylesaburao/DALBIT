@@ -74,29 +74,29 @@ EXITS = tuple(("Exit%02d" % n, exit_deg(n), "operations.exit_threshold.%03d" % n
 JOINT_EXIT_OFFSET = (exit_deg(2) - exit_deg(1)) / 2
 JOINT_HALF_DEG = JOINT_EXIT_OFFSET + math.degrees((EXIT_CLEAR / 2 + OPENING_FRAME) / GLAZING_R)
 
-# --- the DJ platform (stage.*) -------------------------------------------------------------------------------------
-# STAGE_R and PARAPET_INNER_R are the archive's podium, which the stage and the floor build today. Brief 53's podium
-# (PODIUM_R, the user's answer 2) and its two DJ sets (answer 1) are published through seoul_stadium.interfaces; the
-# floor's bands and joints stay anchored on FLOOR_BAND_ANCHOR_R (item 12).
-STAGE_R = 12.0            # stage.stage_base.001
+# --- the DJ platform: brief 53's podium (stage.*, the archive's stage moved in to PODIUM_R) -------------------------
+# The podium is the archive's stage (stage.stage_base.001, radius ARCHIVE_STAGE_R) with its edge, parapet and counters
+# moved in by PODIUM_SHIFT (the user's answer 2), carrying two DJ sets (answer 1) in place of the ten stations. The
+# floor's bands and joints stay anchored on the archive's stage edge (item 12).
+ARCHIVE_STAGE_R = 12.0    # stage.stage_base.001's radius_m
+PODIUM_R = 10.5           # the podium's outer radius (brief 53, the user's answer 2)
+PODIUM_SHIFT = PODIUM_R - ARCHIVE_STAGE_R   # every ring on the podium (parapet, reveal, counters, the DJs' stand)
+FLOOR_BAND_ANCHOR_R = ARCHIVE_STAGE_R       # the floor's bands keep the archive's stage edge (brief 53 item 12)
 STAGE_TOP = 2.5           # the deck's top (the archive's stage top)
 DECK_BOTTOM = 2.2         # the deck slab's underside (s5's shaft and stair stop under it)
-STAGE_FACETS = 60         # 6-degree facets: each station's 36 degrees is six
-PARAPET_INNER_R = 11.56  # stage.parapet.001: centreline 11.78, 0.44 thick
+STAGE_FACETS = 60         # 6-degree facets: each DJ set's span is six
+PARAPET_DEPTH = 0.44      # stage.parapet.001's thickness_m: its outer face is the stage's edge
+PARAPET_INNER_R = PODIUM_R - PARAPET_DEPTH        # the parapet's inner face on the podium: the deck's edge
+PARAPET_CENTRE_R = PODIUM_R - PARAPET_DEPTH / 2   # its centreline (the stage jets stand on it)
 OPENINGS_INSIDE_R = 7.0   # s5's lift head and spiral opening stay inside this radius (the DJs' walkway outside it)
-FLOOR_BAND_ANCHOR_R = STAGE_R   # the floor's bands and joints keep the archive's stage edge (brief 53 item 12)
 
-# --- brief 53's podium: two DJ sets on a smaller deck ---------------------------------------------------------------
-PODIUM_R = 10.5           # the podium's outer radius (brief 53, the user's answer 2)
-PODIUM_SHIFT = PODIUM_R - STAGE_R   # every ring on the podium (parapet, counters, the DJs' stand) moves by this
-PARAPET_DEPTH = STAGE_R - PARAPET_INNER_R           # the parapet's inner face in from the podium's edge
-PODIUM_PARAPET_INNER_R = PODIUM_R - PARAPET_DEPTH   # the parapet's inner face on the podium
-PODIUM_PARAPET_CENTRE_R = PODIUM_R - PARAPET_DEPTH / 2   # its centreline
+# --- brief 53's two DJ sets ----------------------------------------------------------------------------------------
 FULL_TURN, HALF_TURN = 360.0, 180.0
 DJ_SET_FACETS = 6         # each set spans six of the STAGE_FACETS facets: 36 degrees (item 13)
 DJ_SET_HALF_DEG = DJ_SET_FACETS / 2 * FULL_TURN / STAGE_FACETS
-DJ_SET_DJS = 4            # the whole group plays at one set (answers 3 and 5)
+DJ_SET_DJS = 4            # the whole group plays at one set (answers 3 and 5); a set holds a media player per DJ
 DJ_SET_MAIN_DEG = ARRIVAL[1]          # the main set faces the arrival portal, on the boulevard's axis (answer 1)
 DJ_SET_SECOND_DEG = (DJ_SET_MAIN_DEG + HALF_TURN) % FULL_TURN   # the second set, opposite
 # (id, centre bearing in archive degrees), the main set first
 DJ_SETS = (("house.stage.dj_set.001", DJ_SET_MAIN_DEG), ("house.stage.dj_set.002", DJ_SET_SECOND_DEG))
+DJ_WALK_VIA_DEG = HALF_TURN   # the DJs walk between the sets and from the stair round this side (item 13)

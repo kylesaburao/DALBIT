@@ -4,9 +4,9 @@
 -- SeoulStadium.build (and so SeoulRows.build) and checks, against the plan's own rows: no error and no warning; the
 -- part count is the Parts rows'; each top-level model holds the parts its rows put under it (nested models'
 -- included) and the section model none of its own beyond the rows with model 0; every Models row's model exists under
--- its parent; every ModelAttrs row is set on its model (Station, FacingYaw, RouteId); each of StageRecord's stations
--- has its Counter and Reveal model, named by SeoulNames.Stadium's prefix and NumberFormat, carrying its Station
--- attribute, and there are no other Counter or Reveal models; the lights and the signs are as many as the Lights and
+-- its parent; every ModelAttrs row is set on its model (Station, FacingYaw, RouteId); each of StageRecord's DJ sets
+-- has its Set and Reveal model, named by SeoulNames.Stadium's prefix and NumberFormat, carrying its Station
+-- attribute, and there are no other Set or Reveal models; the lights and the signs are as many as the Lights and
 -- Signs rows.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_stadium.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulStadium.luau
@@ -151,17 +151,17 @@ for _, row in modelAttrs do
 end
 check(#unset == 0, `every model attribute the plan gives is set ({#modelAttrs}; wrong: {table.concat(unset, ", ")})`)
 
--- ---------------------------------------------------------------- the stations
+-- ---------------------------------------------------------------- the DJ sets
 local record = section[N.Key.StageRecord]
-local stations: { any } = if record ~= nil then record[N.StageRecord.Stations] else {}
-check(#stations > 0, `StageRecord lists the stations ({#stations})`)
+local sets: { any } = if record ~= nil then record[N.StageRecord.Sets] else {}
+check(#sets > 0, `StageRecord lists the DJ sets ({#sets})`)
 local function numbered(prefix: string, n: number): string
 	return prefix .. string.format(N.NumberFormat, n)
 end
 local bad: { string } = {}
-for _, s in stations do
-	local n = s[N.StageRecord.Station]
-	for _, pair in { { N.Model.Counter, s[N.StageRecord.Counter] }, { N.Model.Reveal, s[N.StageRecord.Reveal] } } do
+for _, s in sets do
+	local n = s[N.StageRecord.Set]
+	for _, pair in { { N.Model.Set, s[N.StageRecord.Model] }, { N.Model.Reveal, s[N.StageRecord.Reveal] } } do
 		local name = numbered(pair[1], n)
 		local m = stadium:FindFirstChild(name)
 		if name ~= pair[2] or m == nil or m:GetAttribute(N.Attr.Station) ~= n then
@@ -169,10 +169,7 @@ for _, s in stations do
 		end
 	end
 end
-check(
-	#bad == 0,
-	`each station's Counter and Reveal exist with their Station attribute (wrong: {table.concat(bad, ", ")})`
-)
+check(#bad == 0, `each DJ set's Set and Reveal exist with their Station attribute (wrong: {table.concat(bad, ", ")})`)
 local function prefixed(prefix: string): number
 	local n = 0
 	for _, c in stadium:GetChildren() do
@@ -182,10 +179,10 @@ local function prefixed(prefix: string): number
 	end
 	return n
 end
-local counters, reveals = prefixed(N.Model.Counter), prefixed(N.Model.Reveal)
+local setModels, reveals = prefixed(N.Model.Set), prefixed(N.Model.Reveal)
 check(
-	counters == #stations and reveals == #stations,
-	`one Counter and one Reveal per station ({counters} and {reveals} for {#stations})`
+	setModels == #sets and reveals == #sets,
+	`one Set and one Reveal per DJ set ({setModels} and {reveals} for {#sets})`
 )
 
 -- ---------------------------------------------------------------- lights and signs

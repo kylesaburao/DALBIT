@@ -126,7 +126,7 @@ CABINET_KIND = {Role.DISTRIBUTION: "Distribution", Role.NETWORK: "Network", Role
 FAMILY_ORDER = ("Head", "Laser", "LedBar", "Haze", "Speaker", "Wash", "Reveal", "LedStrip")
 # Sentinels: rows in one list share one shape and the core's writer takes no None, so a field that doesn't apply
 # holds one of these.
-NO_STATION = 0      # a fixture's Station when it isn't a platform fixture (stations are 1..10)
+NO_STATION = 0      # a fixture's Station when it isn't a platform fixture (a platform reveal's is its DJ set's)
 NO_PYLON = 0        # a fixture's Pylon when it isn't a pylon fixture (pylons are 1..8)
 NO_SOURCE = ""      # a fixture's SourceObjectId when it has no archive object (the drum washes)
 # A row's laser columns when it isn't a laser: Aim (a Names.LaserAim value), Fan and Rise (degrees), Reach (studs) and
@@ -213,15 +213,19 @@ STADIUM_PLACEHOLDER_M = dict(
 STADIUM_HEIGHTS = ("washZ0", "washZ1", "drumTop")  # the placeholders that are heights (ctx.z); the rest are lengths
 ENTRANCES_PLACEHOLDER = ("GalleryA", "GalleryB", "GalleryC", "Arrival")  # s2's grand and joint entrance keys
 EXITS_PLACEHOLDER = tuple("Exit%02d" % n for n in range(1, 13))          # s2's exit keys
-REVEAL_MODEL = "Reveal%02d"   # s2's reveal Models under its Stage, by station: the reveal rows' BindingKey
+REVEAL_MODEL = "Reveal%02d"   # s2's reveal Models, one per DJ set by its number: the reveal rows' BindingKey
 BINDING_KEY = "%s%03d"        # every other fixture's BindingKey: its family and its count in that family
 # s2's inner fascia is a regular polygon with a vertex every FASCIA_FACET_DEG archive degrees from 0 (s2's 3-degree
 # grid) and vertex radius washR; the washes sit mid-facet, so each mounts on its facet's plane at the apothem. The plan
 # turns the archive by a quarter turn, a multiple of the step, so the vertices fall on the same multiples in plan.
 FASCIA_FACET_DEG = 3
 WASH_MOUNT_ID = "house.stadium.inner_fascia.001"  # the washes' Mount: s2's inner fascia, a placeholder id
-DJ_STAND_KEY = "djStandR"     # s2's DJ stand ring; until it lands, each Stand is its archive point
-DECK_TOP_KEY = "deckTop"      # s2's deck top; until it lands, the archive's stage top
+# s2's podium (brief 53) through its interfaces: the DJ sets and their stands, the walk band, the stage's edge, the
+# parapet's centreline and top, and each stand's approach (seoul_stadium_djsets' records, its field names)
+PODIUM_KEYS = dict(Sets="djSets", Approach="djApproach", WalkR0="djWalkR0", WalkR1="djWalkR1", StageR="stageR",
+                   ParapetR="parapetCentreR", ParapetTop="parapetTop")
+STADIUM_MODULE = "seoul_stadium"        # s2's facade: its interfaces(ctx) while the Stadium table isn't in ctx
+DJSETS_MODULE = "seoul_stadium_djsets"  # s2's DJ sets: the records' field names
 L1_FLOOR_M = -6.0             # s5's L1 finished floor (the archive's -6 m level): every riser's foot
 
 
@@ -736,28 +740,36 @@ def _drum_washes(ctx):
     return out
 
 
-def _stations(ctx):
-    """[(station, archive azimuth in [0, 360), dj_location object)] by station."""
-    rows = [(o["metadata"]["station_number"], o["metadata"]["azimuth_deg"] % 360, o) for o in ctx.role(Role.DJ)]
-    return sorted(rows, key=lambda r: r[0])
+def _podium(ctx):
+    """s2's interfaces holding the podium's keys: the Stadium table's, or seoul_stadium.interfaces(ctx) while that table
+    isn't in ctx (then without djApproach, which needs the built stage)."""
+    have = _interfaces(ctx)
+    if PODIUM_KEYS["Sets"] in have:
+        return have
+    import importlib  # s2's facade, loaded only on this path
+
+    return importlib.import_module(STADIUM_MODULE).interfaces(ctx)
 
 
 def _reveals(ctx):
-    """The platform reveal: one segment per station on the stage's lighting reveal, at its station's azimuth."""
+    """The platform reveal: one segment per DJ set on the stage's lighting reveal (its archive band moved onto s2's
+    podium, stageR), at its set's bearing over the set's span."""
     reveal = _one(ctx, Role.REVEAL)
     g = reveal["geometry"]
-    mid_r = (g["inner_radius_m"] + g["outer_radius_m"]) / 2
+    have, ds = _podium(ctx), _part(DJSETS_MODULE)
+    shift = _metres(ctx, have[PODIUM_KEYS["StageR"]]) - _one(ctx, Role.STAGE)["geometry"]["radius_m"]
+    mid_r = (g["inner_radius_m"] + g["outer_radius_m"]) / 2 + shift
     z = (g["z_min"] + g["z_max"]) / 2
-    stations = _stations(ctx)
-    size = _size(ctx, (2 * math.pi * mid_r / len(stations), g["outer_radius_m"] - g["inner_radius_m"],
-                       g["z_max"] - g["z_min"]))
     cx, cy = g["center_xy"]
     out = []
-    for station, a, _ in stations:
+    for record in have[PODIUM_KEYS["Sets"]]:
+        n, a = record[ds["DJ_SET_N"]], record[ds["DJ_SET_DEG"]]
+        size = _size(ctx, (math.radians(2 * record[ds["DJ_SET_HALF_DEG"]]) * mid_r,
+                           g["outer_radius_m"] - g["inner_radius_m"], g["z_max"] - g["z_min"]))
         ux, uy = _unit(a)
         row = _fixture(ctx, None, FAMILY["Reveal"], GROUP["Platform"], (cx + mid_r * ux, cy + mid_r * uy, z),
-                       a, 0, reveal["id"], station=station, size=size)
-        row.update(Id=REVEAL_ID % station, SourceObjectId=reveal["id"], BindingKey=REVEAL_MODEL % station)
+                       a, 0, reveal["id"], station=n, size=size)
+        row.update(Id=REVEAL_ID % n, SourceObjectId=reveal["id"], BindingKey=REVEAL_MODEL % n)
         out.append(row)
     return out
 
@@ -879,37 +891,29 @@ def _floor(ctx):
         p = m["Position"]
         exclusions.append(dict(Id=m["Id"], C=_v((p[0], p[1], (z + p[2]) / 2)),
                                S=_v((MONITOR_CLEAR, MONITOR_CLEAR, p[2] - z)), Yaw=0))
-    return dict(Centre=_v((cx, cy, z)), InnerR=_r(ctx.studs(stage["radius_m"])),
+    return dict(Centre=_v((cx, cy, z)), InnerR=_r(_podium(ctx)[PODIUM_KEYS["StageR"]]),
                 OuterR=_r(_stadium_value(ctx, "washR") - FLOOR_EDGE_MARGIN), Z=_r(z),
                 Exclusions=exclusions)
 
 
 def _spots(ctx):
-    """b4's spots. Counters run round the ring by plan azimuth ascending (b4 spreads DJs by index and walks by angle);
-    each Approach runs from the deck's centre opening (the stair's head) across the deck to its Stand. A Stand is on the
-    station's azimuth at s2's djStandR, or its archive point while s2 gives none."""
-    stage = _one(ctx, Role.STAGE)["geometry"]
-    cx, cy = stage["center_xy"]
-    have = _interfaces(ctx)
-    deck = _metres(ctx, have[DECK_TOP_KEY]) if DECK_TOP_KEY in have else stage["z_max"]
-    opening = _metres(ctx, _stadium_value(ctx, "deckOpeningR"))
-    rows = []
-    for station, a, o in _stations(ctx):
-        ux, uy = _unit(a)
-        pos = o["geometry"]["position_m"]
-        stand_r = _metres(ctx, have[DJ_STAND_KEY]) if DJ_STAND_KEY in have else None
-        stand = _pt(ctx, pos if stand_r is None else (cx + stand_r * ux, cy + stand_r * uy, pos[2]))
-        rim = _pt(ctx, (cx + opening * ux, cy + opening * uy, deck))
-        rows.append((ctx.yaw(a) % 360, station, o["id"], stand, rim))
-    rows.sort()
-    counters = [dict(Id=i, Station=s, Stand=stand) for _, s, i, stand, _ in rows]  # no Wait or Gear (b4: absent)
-    approach = [dict(Station=s, Points=[rim, stand]) for _, s, _, stand, rim in rows]
+    """b4's spots. Sets: s2's two DJ sets (brief 53), the main set first, each {Id, Set, Facing (the plan yaw its DJs
+    face), Stands (left to right as they face)}; Walk: the DJs' walk band {R0, R1}; Stage: the parapet's centreline
+    radius and top, where the stage jets stand {ParapetR, ParapetTop}; Approach: each stand's walk from the spiral
+    stair's step-off along the walk band {Set, Stand, Points} (s2's djApproach, none before the stage is built)."""
+    have, ds = _podium(ctx), _part(DJSETS_MODULE)
+    sets = [dict(Id=r[ds["DJ_SET_ID"]], Set=r[ds["DJ_SET_N"]], Facing=_r(r[ds["DJ_SET_YAW"]]),
+                 Stands=[_v(p) for p in r[ds["DJ_SET_STANDS"]]]) for r in have[PODIUM_KEYS["Sets"]]]
+    approach = [dict(Set=w[ds["WALK_SET"]], Stand=w[ds["WALK_STAND"]], Points=[_v(p) for p in w[ds["WALK_POINTS"]]])
+                for w in have.get(PODIUM_KEYS["Approach"], [])]
     floor = _floor(ctx)
     face = _stadium_value(ctx, "washR")
     top = _stadium_value(ctx, "drumTop")
     fc = floor["Centre"]
-    return dict(Counters=counters, Approach=approach, Floor=floor,
-                Entrances=_entrance_keys(ctx, ENTRANCE_KINDS, ENTRANCES_PLACEHOLDER),
+    return dict(Sets=sets, Approach=approach,
+                Walk=dict(R0=_r(have[PODIUM_KEYS["WalkR0"]]), R1=_r(have[PODIUM_KEYS["WalkR1"]])),
+                Stage=dict(ParapetR=_r(have[PODIUM_KEYS["ParapetR"]]), ParapetTop=_r(have[PODIUM_KEYS["ParapetTop"]])),
+                Floor=floor, Entrances=_entrance_keys(ctx, ENTRANCE_KINDS, ENTRANCES_PLACEHOLDER),
                 Exits=_entrance_keys(ctx, EXIT_KINDS, EXITS_PLACEHOLDER),
                 Zone=dict(Min=_v((fc[0] - face, fc[1] - face, fc[2])), Max=_v((fc[0] + face, fc[1] + face, top))))
 
