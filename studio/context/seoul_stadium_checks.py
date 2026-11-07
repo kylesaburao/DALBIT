@@ -24,7 +24,7 @@ API:
   bounding boxes touch (within tol) and that have two faces with the same outward normal, in one plane within tol,
   overlapping in that plane by more than `sliver` in area. Parts are Parts rows (seoul_rows COLUMNS order); `corners`
   maps a row to its plan-space corner points. Cylinders and balls are skipped (their corners bound them; those boxes'
-  faces are not surfaces), as Kit.Joint.coplanar skips them. A spatial hash on the plan (CELL studs) keeps the search
+  faces are not surfaces), as Kit.Joint.coplanar skips them. A negative sliver raises ValueError. A spatial hash on the plan (CELL studs) keeps the search
   near linear. Returns {"offenders": [(i, j, area)] with 1-based row indices i < j, each pair once; "checked": parts
   compared; "skipped": cylinder and ball rows left out}.
 - PENETRATION_TOL: COPLANAR_TOL, the deepest two solids may overlap and still count as touching.
@@ -35,6 +35,10 @@ API:
   its depth is the least overlap over those axes (the distance that would part them). Cylinders and balls are skipped
   and counted, as coplanar skips them, over the same CELL plan hash. Returns {"offenders": [(i, j, depth)] with
   1-based row indices i < j, each pair once, sorted; "checked": parts compared; "skipped": cylinder and ball rows}.
+- PairSweep(corners, deep_tol=PENETRATION_TOL, flat_tol=COPLANAR_TOL, sliver=SLIVER_AREA): solids and coplanar over rows
+  that change a few at a time. offenders(rows) takes {key: row} and returns (solids' offenders, coplanar's offenders),
+  each [(i, j, value)] with keys i < j, sorted: what those two would return for the rows in key order, with keys for row
+  positions. Only pairs with a row whose contents differ from the last call's are tested again (PairSweep's docstring).
 - intrusions(volumes, parts, corners, tol=PENETRATION_TOL) -> list[(volume, row, depth)]: every box or wedge row whose
   solid overlaps one of the convex volumes (each given by its corner points, a box's eight) by more than `tol`, by the
   same separating axis test as solids: volume a 0-based index into volumes, row 1-based, sorted. Cylinders and balls
@@ -64,7 +68,7 @@ import os
 import re
 import struct
 import sys
-from typing import Any, Callable, NamedTuple, Optional, Sequence
+from typing import Any, Callable, Iterable, Iterator, NamedTuple, Optional, Sequence
 
 import seoul_stadium_geom as geom
 
@@ -293,6 +297,13 @@ def _faces(points: Sequence[Vec]) -> list[tuple[int, ...]]:
 
 
 Face = tuple[Vec, float, list[Vec]]  # (outward unit normal, plane offset n . p, corners in boundary order)
+# Two unit normals with a dot of at least NORMAL_DOT lie within sqrt(2 * (1 - NORMAL_DOT)) of each other, and so do their
+# projections on any unit axis. A cell twice that wide keeps such a pair's keys (_normal_key) at most one cell apart,
+# rounding included. Any unit axis is exact; an oblique one keeps a box's six normals in different cells.
+NORMAL_KEY_AXIS = _unit((0.57, 0.69, 0.45))
+NORMAL_KEY_CELL = 2.0 * math.sqrt(2.0 * (1.0 - NORMAL_DOT))
+NORMAL_KEY_FLOOR = 2      # added to a key so a neighbour's cell (key - 1) is never a negative bit, projection -1 included
+NEIGHBOUR_CELLS = 7       # the bits of three cells side by side: a key's own and its two neighbours
 
 
 def _part_faces(points: Sequence[Vec], topology: list[tuple[int, ...]]) -> list[Face]:
@@ -330,6 +341,27 @@ def _overlap(fa: Face, fb: Face, tol: float) -> float:
     return geom.polygon_area(shared)
 
 
+def _normal_key(n: Vec) -> int:
+    return math.floor((_dot(n, NORMAL_KEY_AXIS) + 1.0) / NORMAL_KEY_CELL) + NORMAL_KEY_FLOOR
+
+
+class FaceIndex(NamedTuple):
+    """A part's faces with each normal's key, and its keys as bit masks, so a pair of parts tests them in one AND."""
+    faces: list[Face]
+    keys: list[int]
+    own: int      # a bit per key
+    reach: int    # a bit per key and per neighbour of a key
+
+
+def _face_index(faces_: list[Face]) -> FaceIndex:
+    keys = [_normal_key(f[0]) for f in faces_]
+    own = reach = 0
+    for key in keys:
+        own |= 1 << key
+        reach |= NEIGHBOUR_CELLS << (key - 1)
+    return FaceIndex(faces_, keys, own, reach)
+
+
 # --- the search ----------------------------------------------------------------------------------------------------
 Box3 = tuple[float, float, float, float, float, float]
 
@@ -349,12 +381,24 @@ def _cells(box: Box3, tol: float) -> list[tuple[int, int]]:
     return [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
 
 
-def _pair_overlap(fa: list[Face], fb: list[Face], tol: float, sliver: float) -> float:
-    for f in fa:
-        for g in fb:
-            area = _overlap(f, g, tol)
-            if area > sliver:
-                return area
+def _require_sliver(sliver: float) -> None:
+    """_pair_overlap skips faces whose area is 0, which a negative sliver would count as a hit: no such sliver is taken."""
+    if sliver < 0.0:
+        raise ValueError("seoul_stadium_checks: sliver %r is negative; an overlap area has to exceed at least 0" % sliver)
+
+
+def _pair_overlap(fa: FaceIndex, fb: FaceIndex, tol: float, sliver: float) -> float:
+    """The area of the first faces, in fa's then fb's order, overlapping by more than sliver (never negative,
+    _require_sliver); 0 when none do. Faces whose keys are over a cell apart don't face the same way, so _overlap would
+    give them 0 and they can't be that first hit."""
+    if fa.reach & fb.own == 0:
+        return 0.0
+    for f, key in zip(fa.faces, fa.keys):
+        for g, other in zip(fb.faces, fb.keys):
+            if -1 <= key - other <= 1:
+                area = _overlap(f, g, tol)
+                if area > sliver:
+                    return area
     return 0.0
 
 
@@ -400,20 +444,24 @@ def _pairs(boxes: dict[int, Box3], pad: float) -> list[tuple[int, int]]:
 def coplanar(parts: Sequence[Row], corners: CornersFn, tol: float = COPLANAR_TOL,
              sliver: float = SLIVER_AREA) -> dict[str, Any]:
     """Coplanar overlaps among the rows (module docstring)."""
+    _require_sliver(sliver)
     solids_, skipped = _solids(parts, corners)
-    part_faces = {i: _part_faces(points, topo) for i, (points, topo) in solids_.items()}
     boxes = {i: _box3(points) for i, (points, _) in solids_.items()}
+    pairs = _pairs(boxes, tol)
+    index = {i: _face_index(_part_faces(*solids_[i])) for i in {k for pair in pairs for k in pair}}
     offenders: list[tuple[int, int, float]] = []
-    for i, j in _pairs(boxes, tol):
-        area = _pair_overlap(part_faces[i], part_faces[j], tol, sliver)
+    for i, j in pairs:
+        area = _pair_overlap(index[i], index[j], tol, sliver)
         if area > sliver:
             offenders.append((i, j, area))
     offenders.sort()
-    return {"offenders": offenders, "checked": len(part_faces), "skipped": skipped}
+    return {"offenders": offenders, "checked": len(solids_), "skipped": skipped}
 
 
 # --- interpenetration ----------------------------------------------------------------------------------------------
-Axes = tuple[list[Vec], list[Vec]]  # (unique face normals, unique edge directions), unit vectors up to sign
+Span = tuple[float, float]
+# (unique face normals, unique edge directions, the solid's own span along each of those normals), unit vectors up to sign
+Axes = tuple[list[Vec], list[Vec], list[Span]]
 
 
 def _add_axis(out: list[Vec], d: Vec) -> None:
@@ -423,7 +471,7 @@ def _add_axis(out: list[Vec], d: Vec) -> None:
 
 def _axes(points: list[Vec], topology: list[tuple[int, ...]]) -> Axes:
     held = _memo(_AXES, (_bits(points), tuple(topology)), lambda: tuple(tuple(x) for x in _build_axes(points, topology)))
-    return list(held[0]), list(held[1])
+    return list(held[0]), list(held[1]), list(held[2])
 
 
 def _build_axes(points: list[Vec], topology: list[tuple[int, ...]]) -> Axes:
@@ -434,27 +482,35 @@ def _build_axes(points: list[Vec], topology: list[tuple[int, ...]]) -> Axes:
     for idx in topology:
         for a, b in zip(idx, idx[1:] + idx[:1]):
             _add_axis(edges, _unit(_sub(points[b], points[a])))
-    return normals, edges
+    return normals, edges, [_span(points, n) for n in normals]
 
 
-def _span(points: list[Vec], axis: Vec) -> tuple[float, float]:
+def _span(points: list[Vec], axis: Vec) -> Span:
     d = [_dot(axis, p) for p in points]
     return min(d), max(d)
 
 
-def _depth(pa: list[Vec], xa: Axes, pb: list[Vec], xb: Axes, tol: float) -> float:
-    """The least overlap of two convex solids over the separating axes, or 0 when some axis overlaps them by at most
-    tol (they are apart or only touch)."""
-    axes = xa[0] + xb[0]
+def _axis_spans(pa: list[Vec], xa: Axes, pb: list[Vec], xb: Axes) -> Iterator[tuple[float, float, float, float]]:
+    """Both solids' spans (a0, a1, b0, b1) along each separating axis in turn: a's face normals, b's, then the cross
+    products of their edge directions. Lazy, so the axes after a separating one are never built."""
+    for axis, own in zip(xa[0], xa[2]):
+        yield (*own, *_span(pb, axis))
+    for axis, own in zip(xb[0], xb[2]):
+        yield (*_span(pa, axis), *own)
     for ea in xa[1]:
         for eb in xb[1]:
             c = _cross(ea, eb)
             if math.sqrt(_dot(c, c)) > AXIS_EPS:
-                axes.append(_unit(c))
+                axis = _unit(c)
+                yield (*_span(pa, axis), *_span(pb, axis))
+
+
+def _depth(pa: list[Vec], xa: Axes, pb: list[Vec], xb: Axes, tol: float) -> float:
+    """The least overlap of two convex solids over the separating axes, or 0 when some axis overlaps them by at most
+    tol (they are apart or only touch). One such axis fixes the answer at 0 whatever the others hold, so stopping there
+    is exact; the least overlap is only returned once every axis has counted toward it."""
     least = math.inf
-    for axis in axes:
-        a0, a1 = _span(pa, axis)
-        b0, b1 = _span(pb, axis)
+    for a0, a1, b0, b1 in _axis_spans(pa, xa, pb, xb):
         overlap = min(a1, b1) - max(a0, b0)
         if overlap <= tol:
             return 0.0
@@ -465,15 +521,130 @@ def _depth(pa: list[Vec], xa: Axes, pb: list[Vec], xb: Axes, tol: float) -> floa
 def solids(parts: Sequence[Row], corners: CornersFn, tol: float = PENETRATION_TOL) -> dict[str, Any]:
     """Pairs of parts whose volumes overlap by more than tol (module docstring)."""
     found, skipped = _solids(parts, corners)
-    axes = {i: _axes(points, topo) for i, (points, topo) in found.items()}
     boxes = {i: _box3(points) for i, (points, _) in found.items()}
+    pairs = _pairs(boxes, -tol)
+    axes = {i: _axes(*found[i]) for i in {k for pair in pairs for k in pair}}
     offenders: list[tuple[int, int, float]] = []
-    for i, j in _pairs(boxes, -tol):
+    for i, j in pairs:
         depth = _depth(found[i][0], axes[i], found[j][0], axes[j], tol)
         if depth > tol:
             offenders.append((i, j, depth))
     offenders.sort()
     return {"offenders": offenders, "checked": len(found), "skipped": skipped}
+
+
+def _changed_pairs(grid: dict[tuple[int, int], set[int]], boxes: dict[int, Box3], changed: Iterable[int], pad: float
+                   ) -> set[tuple[int, int]]:
+    """Each pair i < j with a changed member whose boxes touch within pad, through its plan hash."""
+    cell_pad = max(pad, 0.0)
+    out: set[tuple[int, int]] = set()
+    for k in changed:
+        for cell in _cells(boxes[k], cell_pad):
+            for m in grid[cell]:
+                if m != k and (min(k, m), max(k, m)) not in out and _touch(boxes[k], boxes[m], pad):
+                    out.add((min(k, m), max(k, m)))
+    return out
+
+
+class PairSweep:
+    """The module docstring's API. A pair's result depends on its two rows and on the topology the rows' shapes take from
+    their first row in key order (_solids), so while the topologies hold, an unchanged pair's result stands; when one
+    differs, every pair is tested again. A row counts as unchanged only when its repr matches the one held: that compares
+    contents, so a row edited in place is tested again, and a repr round-trips each float's bits, signed zeros included,
+    which == would not tell apart."""
+
+    def __init__(self, corners: CornersFn, deep_tol: float = PENETRATION_TOL, flat_tol: float = COPLANAR_TOL,
+                 sliver: float = SLIVER_AREA) -> None:
+        _require_sliver(sliver)
+        self._corners, self._deep_tol, self._flat_tol, self._sliver = corners, deep_tol, flat_tol, sliver
+        self._rows: dict[int, Row] = {}
+        self._held: dict[int, str] = {}             # each row's repr at the last call
+        self._points: dict[int, list[Vec]] = {}     # the box and wedge rows' corners
+        self._boxes: dict[int, Box3] = {}
+        self._topology: dict[tuple[str, int], list[tuple[int, ...]]] = {}
+        self._deep_grid: dict[tuple[int, int], set[int]] = {}
+        self._flat_grid: dict[tuple[int, int], set[int]] = {}
+        self._grids = ((self._deep_grid, max(-deep_tol, 0.0)), (self._flat_grid, max(flat_tol, 0.0)))
+        self._axes: dict[int, Axes] = {}
+        self._index: dict[int, FaceIndex] = {}
+        self._deep: dict[tuple[int, int], float] = {}
+        self._flat: dict[tuple[int, int], float] = {}
+
+    def _remove(self, k: int) -> None:
+        self._rows.pop(k, None)
+        self._held.pop(k, None)
+        box = self._boxes.pop(k, None)
+        if box is None:
+            return
+        del self._points[k]
+        self._axes.pop(k, None)
+        self._index.pop(k, None)
+        for grid, pad in self._grids:
+            for cell in _cells(box, pad):
+                grid[cell].discard(k)
+
+    def _add(self, k: int, row: Row) -> None:
+        self._rows[k] = row
+        self._held[k] = repr(row)
+        if row[SHAPE_COLUMN] not in FACE_SHAPES:
+            return
+        self._points[k] = list(self._corners(row))
+        box = self._boxes[k] = _box3(self._points[k])
+        for grid, pad in self._grids:
+            for cell in _cells(box, pad):
+                grid.setdefault(cell, set()).add(k)
+
+    def _shape_key(self, k: int) -> tuple[str, int]:
+        return self._rows[k][SHAPE_COLUMN], len(self._points[k])
+
+    def _first_topologies(self, keys: list[int]) -> dict[tuple[str, int], list[tuple[int, ...]]]:
+        out: dict[tuple[str, int], list[tuple[int, ...]]] = {}
+        for k in keys:
+            if k in self._points:
+                key = self._shape_key(k)
+                if key not in out:
+                    out[key] = faces(self._points[k])
+        return out
+
+    def _test_deep(self, i: int, j: int) -> None:
+        for k in (i, j):
+            if k not in self._axes:
+                self._axes[k] = _axes(self._points[k], self._topology[self._shape_key(k)])
+        depth = _depth(self._points[i], self._axes[i], self._points[j], self._axes[j], self._deep_tol)
+        if depth > self._deep_tol:
+            self._deep[(i, j)] = depth
+
+    def _test_flat(self, i: int, j: int) -> None:
+        for k in (i, j):
+            if k not in self._index:
+                self._index[k] = _face_index(_part_faces(self._points[k], self._topology[self._shape_key(k)]))
+        area = _pair_overlap(self._index[i], self._index[j], self._flat_tol, self._sliver)
+        if area > self._sliver:
+            self._flat[(i, j)] = area
+
+    def offenders(self, rows: dict[int, Row]) -> tuple[list[tuple[int, int, float]], list[tuple[int, int, float]]]:
+        gone = [k for k in self._rows if k not in rows]
+        changed = [k for k, row in rows.items() if self._held.get(k) != repr(row)]
+        for k in gone + changed:
+            self._remove(k)
+        for k in changed:
+            self._add(k, rows[k])
+        topology = self._first_topologies(sorted(rows))
+        if topology != self._topology:
+            self._topology = topology
+            self._axes, self._index, self._deep, self._flat = {}, {}, {}, {}
+            changed = list(self._points)
+        else:
+            touched = set(gone + changed)
+            self._deep = {p: v for p, v in self._deep.items() if p[0] not in touched and p[1] not in touched}
+            self._flat = {p: v for p, v in self._flat.items() if p[0] not in touched and p[1] not in touched}
+            changed = [k for k in changed if k in self._points]
+        for i, j in _changed_pairs(self._deep_grid, self._boxes, changed, -self._deep_tol):
+            self._test_deep(i, j)
+        for i, j in _changed_pairs(self._flat_grid, self._boxes, changed, self._flat_tol):
+            self._test_flat(i, j)
+        return ([(i, j, v) for (i, j), v in sorted(self._deep.items())],
+                [(i, j, v) for (i, j), v in sorted(self._flat.items())])
 
 
 def intrusions(volumes: Sequence[Sequence[Vec]], parts: Sequence[Row], corners: CornersFn,

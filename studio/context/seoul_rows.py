@@ -313,27 +313,27 @@ def _finish(what, field, v):
             field, FINISH_PALETTE, FINISH_CONTEXT, FINISH_KIT, FINISH_KIT_SEP, v))
 
 
-# Rotations of a point (x, y, z) by Roblox's right-handed CFrame.Angles matrices, one axis each, degrees.
-def _rot_x(v, deg):
-    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-    return (v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c)
-
-
-def _rot_y(v, deg):
-    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-    return (v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c)
-
-
-def _rot_z(v, deg):
-    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-    return (v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2])
+def _plan_points(row, local):
+    """Local points (Roblox part space: X along sx, Y along sz, Z along sy) to plan (x, y, z) by the row's CFrame:
+    Roblox's right-handed CFrame.Angles rotations about X by roll, Z by pitch and Y by yaw (degrees), then the centre.
+    One sine and cosine per angle for the whole row."""
+    roll, pitch, yaw = math.radians(row[_P["roll"]]), math.radians(row[_P["pitch"]]), math.radians(row[_P["yaw"]])
+    c1, s1 = math.cos(roll), math.sin(roll)
+    c2, s2 = math.cos(pitch), math.sin(pitch)
+    c3, s3 = math.cos(yaw), math.sin(yaw)
+    cx, cy, cz = row[_P["cx"]], row[_P["cy"]], row[_P["cz"]]
+    out = []
+    for x, y, z in local:
+        y, z = y * c1 - z * s1, y * s1 + z * c1
+        x, y = x * c2 - y * s2, x * s2 + y * c2
+        x, z = x * c3 + z * s3, -x * s3 + z * c3
+        out.append((x + cx, -(z - cy), y + cz))
+    return out
 
 
 def _to_plan(row, local):
-    """A local point (Roblox part space: X along sx, Y along sz, Z along sy) to plan (x, y, z) by the row's CFrame."""
-    w = _rot_y(_rot_z(_rot_x(local, row[_P["roll"]]), row[_P["pitch"]]), row[_P["yaw"]])
-    wx, wy, wz = w[0] + row[_P["cx"]], w[1] + row[_P["cz"]], w[2] - row[_P["cy"]]
-    return (wx, -wz, wy)
+    """One local point to plan by the row's CFrame (_plan_points)."""
+    return _plan_points(row, (local,))[0]
 
 
 def _local_box(hx, hy, hz):
@@ -357,7 +357,7 @@ def corners(row):
         local = _local_box(hx, hx, hx)
     else:
         _fail("corners", "unknown shape %r" % (shape,))
-    return [_to_plan(row, p) for p in local]
+    return _plan_points(row, local)
 
 
 def bounds(rows):

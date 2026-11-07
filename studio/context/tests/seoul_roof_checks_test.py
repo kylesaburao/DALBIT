@@ -152,6 +152,16 @@ def test_towers():
     seated_bar = box((10, 10, 100), (40, 1, 1), zones=[shoe])
     check(not rc.tower_lines([seated_bar], [band], 2.0, rc.JOINT_TOL)[0][0], "a seated bar through the tower fails")
     check(rc.plan_gap([(-5, 9), (25, 9), (25, 11), (-5, 11)], square) < 0.0, "a crossing bar reaches in")
+    # the failure these catch: a row skipped for lying far from the outline's boundary when it lies far inside it. The
+    # first row is the slot off the outline, so it is measured and sets the best.
+    slot_off = box((24, 10, 100), (4, 4, 4))
+    check(rc.tower_lines([slot_off], [band], 2.0, rc.JOINT_TOL)[0][0], "a Roof row the slot off the outline passes")
+    deep = box((10, 10, 100), (4, 4, 4))
+    check(not rc.tower_lines([slot_off, deep], [band], 2.0, rc.JOINT_TOL)[0][0], "a row deep inside, after that, fails")
+    far = box((24, 24, 100), (4, 4, 4))
+    alone = rc.tower_lines([slot_off], [band], 2.0, rc.JOINT_TOL)
+    check(rc.tower_lines([slot_off, far], [band], 2.0, rc.JOINT_TOL) == alone,
+          "a row further than the best changes nothing")
 
 
 def test_overlap():

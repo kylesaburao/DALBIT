@@ -259,7 +259,17 @@ def poly_dist(poly, p):
     """Distance from p to a convex CCW polygon (0 inside)."""
     if inside(poly, p):
         return 0.0
-    return min(seg_dist(p, poly[k], poly[(k + 1) % len(poly)]) for k in range(len(poly)))
+    px, py = p
+    best = math.inf
+    ax, ay = poly[-1]
+    for bx, by in poly:   # seg_dist(p, a, b) per edge, the same arithmetic in line; min over the edges in any order
+        abx, aby = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((px - ax) * abx + (py - ay) * aby) / max(abx * abx + aby * aby, EPS)))
+        d = math.hypot(px - (ax + abx * t), py - (ay + aby * t))
+        if d < best:
+            best = d
+        ax, ay = bx, by
+    return best
 
 
 def hull(points):
@@ -689,7 +699,9 @@ def _standing(view, z_floor):
 
 
 def _clearances(grid, x0, y0, step, obstacles, radius_max):
-    """Lowers each open cell's clearance to its distance from each obstacle (plan footprint, aabb) near it."""
+    """Lowers each open cell's clearance to its distance from each obstacle (plan footprint, aabb) near it. A cell whose
+    distance to the obstacle's aabb is already its clearance or more keeps it, without poly_dist: the footprint lies in
+    the aabb, so its distance is at least that, and EPS is slack far over the rounding of either distance."""
     ny, nx = len(grid), len(grid[0])
     ex0, ey0, ex1, ey1 = x0, y0, x0 + nx * step, y0 + ny * step
     for foot, a in obstacles:
@@ -703,9 +715,14 @@ def _clearances(grid, x0, y0, step, obstacles, radius_max):
         j1 = min(ny - 1, int((a[4] + radius_max - y0) / step) + 1)
         for j in range(j0, j1 + 1):
             row = grid[j]
+            py = y0 + j * step
+            gap_y = max(a[1] - py, py - a[4], 0.0)
             for i in range(i0, i1 + 1):
-                if row[i] > 0:
-                    row[i] = min(row[i], poly_dist(foot, (x0 + i * step, y0 + j * step)))
+                cell = row[i]
+                if cell > 0:
+                    px = x0 + i * step
+                    if math.hypot(max(a[0] - px, px - a[3], 0.0), gap_y) - EPS < cell:
+                        row[i] = min(cell, poly_dist(foot, (px, py)))
 
 
 def region_free_grid(view, rings, z_floor, radius_max, step, extra=()):

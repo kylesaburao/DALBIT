@@ -6,8 +6,8 @@
   `DjScreenLevels`, `ClubShake`, `DanceBounce`), `MoonVenueEvents` and the stadium's weather sound rule. The club builder owns
   ECLIPSE's show and the renderers (`VenueRigSession`, `RaveRigSession`, `VenueAt`, Kit's `hanmadang` Beams and Blasts): check with it
   before touching those. ECLIPSE stays identical on every shared path.
-- **Peers:** the director `main`. Club builder b2 `ab9dbbf1b79fdefbc`. b4 `aa99d600e14a0e1ba` (the one-renderer identity proof).
-- **Test place:** none. Offline, then Play in MOONLIGHT through the director.
+- **Peers:** the director `main`. Current holder b12. Club and rig b9 `a20906e0e0e81fcf7`, lasers b5 `ae60eb3904fabae8f`, renderer b4 `aa99d600e14a0e1ba`, rings b8 `a99118af520abc45f`.
+- **Test place:** TestPlace2 (placeId 72231162201649), Rojo-served on 34873; the director moves its checkout.
 - **Landing:** every merge goes through a script that merges main, runs the slice's suites, `code_quality_test.py --rebaseline`
   and numerics `--check`, and pushes only if all pass. A generated numerics conflict takes either side and regenerates. A wait on a
   numerics-and-suites log must key on the suites' own end line: `DONE scene numerics` isn't the end.
@@ -43,24 +43,30 @@ both venues. Writing `Setting_hanmadang` or `Event_hanmadang` directly doesn't r
 Warnings printed while the character is at spawn are warn-once startup states (`RigStadium`, `ClubShake`, `DjGear`, `DanceBounce`,
 `ClubBlastsWire`): the stadium's player streams to the client only near it.
 
-## Open from that batch
+## Second Play pass (b12, TestPlace2 on 81a92085; runs A to D by new Sonnet playtests; reports `scratchpad/b12/play{A,B,C,D}.md`, recipe `scratchpad/b12/recipe.md`, ephemeral)
 
-1. **Peaks don't line up, needs a cause:** on BigRoomHouseD the cue map's 99.64 drew hype Jump, hands-up and sticks at about 105.3 (5.7 s
-   later); on PeakTimeTechno a natural pass over 224.63 and 239.4 drew no Jump and no strobe through 243.8, while strobes pulsed at
-   213.81-218.79 and 233.92. A 27.62 peak was +0.35 s and MOONLIGHT's 330.50 +0.05 s. Compare the server's `VenueDance` follower with
-   `ClubBeat`'s track events and the cue map. b4 holds strobes (a) and baseline (c) and is probing offline.
-   b4's offline windows for `StadiumBigRoomHouseD` (print `Kit.House.ReduceMotion` and the staff cue state first, sample every frame): baseline
-   lasers lit 133.83-136.67 only; on `StadiumRave` forced baseline lights about 29.65-123.25; a moment: seek to about 97, heads' moment
-   99.2-116.8, lit from 99.64; the room's flash 103.07-103.18 today; the drop's strobes 99.65-101.65 and 133.93-135.93 wait on b4's fix.
-2. `DjgLoad` from the headliner: closest hand 2.10 studs to the trackpad, left 4.42, stand 5.3. Hina's `DjgLoad` didn't run in 6 min, so
-   the compare isn't established: her other acts come 4.04-4.72 from that point, root 6.10. Close as the animation's limit if about the
-   same; if not, a laptop move goes to the director.
-3. Not established: crowd throws on a peak; bounce's per-phase curve (dip 0.0798 vs depth 0.08 on one clean dancer); stadium VISIT +25.
-4. Second pass waits on the director's next TestPlace2 move: items 71, 62, 64, 72, 73's flash stop, and b6's near-white cones capture
-   (`a00416a562bc87366`). b5's item 61 parts 2 (per-second peak) and 3 (early close) and 4 (portrait) weren't established; b4's (b) and
-   (d) not run; (d) stays not checked by b4's word.
-5. The pool (b9's): quad T 0.69-0.95 at capture gave no visible pool from 40 above; captures in `scratchpad/b9/pool-captures/`; step 2 not run.
-6. The shove walks back to about 2 studs, not 0 (`SpotReach`).
+**How to run these** (the recipe's lessons, all seen in Play):
+- Seek only through `SoundSync:SetAttribute("Seek_Hanmadang"|"Seek_Eclipse", t)`. A `TimePosition` write splits the client's clock from the server's `TrackStart`: last pass's Jump at +5.7 s was that. Through the attribute, clocks agree within 0.05 and Jump lands +0.08 to +0.19.
+- `screen_capture` ignores a client Scriptable camera: pass `camera_position` and `look_at_position`.
+- Lit laser = any `Beam.Enabled` on its `Lens`; the rig's 504 beams include heads'.
+- ECLIPSE has no `ShowRig` tag and its music is an AudioPlayer: `workspace.Dalbit.Building.Lower.Eclipse.Rig`, `workspace.Dalbit.Building.Sound.Sound_Eclipse.MusicEclipse`. Atomic rig: wait near it.
+- The Settings row toggles by mouse at x772.8, y486, not by instance path.
+- Cuts come only at a shape change inside a shapes span, never at a fire/shape hand-over. Whole-rig bursts inside shapes are exempt, so Legendary has none; PeakTime 239.42-240.33 and BigRoom 27.63-28.48, 99.65-100.50 have one.
+
+**Passed:**
+- Items 62, 64, 72 on PeakTime: phrases take turns, cut 93.10, refire 93.615 white, beams on columns (median 0.9 studs), reduce motion steady.
+- Item 65: 0 of 4494 beams under the wall top.
+- b4's strobes (at most 9 in a sliding second), forced baseline 133.883-136.613.
+- Jump against peaks. DjgLoad: Hina right 1.63, left 4.36, root 6.10; headliner right 1.84, left 4.29, stand 5.3: about the same, so it closes as the animation's limit.
+
+**Open from it:**
+1. ECLIPSE STROBE BURST reads 3.0 a lens a second against 10, lockstep, Cue Strobe throughout; with b5. Lead: `rampGap`.
+2. Item 71: full-firing capture, mirrored crossings and rapid-firing counts get retaken at 1 beam (the user's choice) after the director's TestPlace2 move, same camera [1913,-1968,240], look [1500,-1950,200]. A burst capture needs a lit frame: lit alternates 72 and 0.
+3. Pool: both quad ends turned 90 about X give a soft wash; as built a straight-edged band; with b9.
+4. A white-violet blob over the stage at BigRoom's peak, `docs/46-captures/b12b-burst.jpg` (ephemeral); song time not pinned; with b9.
+5. Moment's aim shape: pool positions read scattered, no movement; with b4, not a proven failure.
+6. Not checked: ECLIPSE blast (`Emit` isn't readable), early panel close, one-pill count, portrait, crowd throws on a peak, sticks against every peak (4 at +0.59 on 99.64, none on 133.93), bounce's per-phase curve, stadium VISIT +25.
+7. The shove walks back to about 2 studs, not 0 (`SpotReach`).
 
 ## Open
 

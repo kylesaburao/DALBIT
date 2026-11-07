@@ -17,7 +17,7 @@ local FullTypes = require("../client/PreparedTrackTypes")
 local ShowTypes = require("../client/Show/ShowTypes")
 local TrackData = require("../client/Show/TrackData")
 local TrackCues = require("../client/Show/TrackCues")
-local VenueBeams = require("../client/VenueBeams")
+local VenueHeadLimits = require("../client/VenueHeadLimits")
 local VenueLists = require("../client/VenueLists")
 local VenueTrack = require("../client/VenueTrack")
 local KitLoad = require("../../npc/tests/kitload")
@@ -125,7 +125,7 @@ for _, venue in VENUES do
 		{ flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = false },
 		{ flashMaxRate = venue.Show.Flash.CalmRate, reduceMotion = true },
 	}
-	local beams = VenueBeams.of(venue, fail)
+	local limits = VenueHeadLimits.of(venue, fail)
 	local manifest = if venue.Id == FIRST_VENUE
 		then SeoulManifest.build(SeoulPlan, Kit)
 		else EclipseManifest.build(Plan, Kit)
@@ -143,8 +143,8 @@ for _, venue in VENUES do
 	local deps: VenueTrack.Deps = {
 		venueId = venue.Id,
 		show = venue.Show,
-		kit = VenueBeams.kit(Kit, beams),
-		manifest = VenueBeams.manifest(manifest, beams, fail),
+		kit = VenueHeadLimits.kit(Kit, limits),
+		manifest = VenueHeadLimits.manifest(manifest, limits, fail),
 		hardTracks = if venue.Lists.Hard ~= nil then Kit.Sound.Party[venue.Lists.Hard] else {},
 		tracks = TrackData,
 		baselineSource = dark,

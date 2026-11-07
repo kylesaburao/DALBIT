@@ -417,6 +417,7 @@ def terrace_lines(roof_solids: Sequence[Solid], terraces: Sequence[Terrace], hea
 
 
 # --------------------------------------------------------------------------------------------- the towers' outlines
+GAP_SLACK = 1e-6          # studs over a gap's lower bound before it rules an outline out: far above their rounding
 OutlineAt = Callable[[float], list[geom.Point2]]
 BandOutlines = Callable[[float, float], list[list[geom.Point2]]]
 
@@ -465,9 +466,34 @@ def plan_gap(hull: Sequence[geom.Point2], outline: Sequence[geom.Point2]) -> flo
     return gap
 
 
-def _row_gap(s: Solid, band: TowerBand) -> float:
-    hull = _plan_hull(s)
-    return min(plan_gap(hull, outline) for outline in _outlines(band, s.box[2], s.box[5]))
+def _sure_further(centre: geom.Point2, reach: float, outline: Sequence[geom.Point2], past: float) -> bool:
+    """Whether a footprint within `reach` of `centre` is sure to stay outside the outline by more than `past`, at least
+    0. Its centre lies outside and that far plus the reach from the boundary, so no point of the footprint gets nearer
+    than the difference, nothing crosses, and plan_gap can only be above `past` (GAP_SLACK covers the rounding)."""
+    return (geom.boundary_distance(outline, centre) - reach > max(past, 0.0) + GAP_SLACK
+            and not geom.point_in_polygon(outline, centre))
+
+
+def _row_gap(s: Solid, band: TowerBand, beyond: float = math.inf) -> float:
+    """The least plan_gap over the tower's outlines at the row's heights, or inf when each is sure to be further than
+    `beyond`. An outline sure to be further than both beyond and the row's least so far (_sure_further) can't be the
+    least or tie it, so skipping it changes no result."""
+    outlines = _outlines(band, s.box[2], s.box[5])
+    if len(outlines) == 0:
+        raise ValueError("seoul_roof_checks: %s has no outline at %s row %d's heights" % (band.key, s.owner, s.index))
+    centre = ((s.box[0] + s.box[3]) / 2, (s.box[1] + s.box[4]) / 2)
+    reach = math.hypot((s.box[3] - s.box[0]) / 2, (s.box[4] - s.box[1]) / 2)
+    hull: Optional[list[geom.Point2]] = None
+    least = math.inf
+    for outline in outlines:
+        past = min(beyond, least)
+        if past < math.inf and _sure_further(centre, reach, outline, past):
+            continue
+        hull = _plan_hull(s) if hull is None else hull
+        gap = plan_gap(hull, outline)
+        if gap < least:
+            least = gap
+    return least
 
 
 def _band_box(band: TowerBand, z0: float, z1: float, pad: float) -> tuple[float, float, float, float]:
@@ -488,7 +514,9 @@ def tower_lines(roof_solids: Sequence[Solid], bands: Sequence[TowerBand], slot: 
         for s in roof_solids:
             if _plan_box_apart(s.box, x0, y0, x1, y1):
                 continue
-            here = (_row_gap(s, band), "%s row %d" % (s.owner, s.index))
+            # the bests this row could lower: a seated row counts toward the least alone, inside[0] <= free[0] holds
+            beyond = inside[0] if len(s.seats) > 0 else free[0]
+            here = (_row_gap(s, band, beyond), "%s row %d" % (s.owner, s.index))
             inside = min(inside, here)
             free = min(free, here) if len(s.seats) == 0 else free
         if inside[1] == "":
