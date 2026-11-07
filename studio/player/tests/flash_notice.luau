@@ -281,8 +281,15 @@ test("the words: Kit values longer on screen than a toast, no middle dot, each n
 end)
 
 -- ---------------------------------------------------------------- the form for the row
--- the pill's width and its room on a screen, the panel's left edge from the same sums MoonPanel.layout and .left do
-local function row(words: string, screenW: number, screenH: number, open: boolean): (number, number, number)
+-- the pill's width at text size textSize and its room on a screen, the panel's left edge from the same sums
+-- MoonPanel.layout and .left do
+local function rowAt(
+	textSize: number,
+	words: string,
+	screenW: number,
+	screenH: number,
+	open: boolean
+): (number, number, number)
 	local s = SettingsRules.scale(screenH, DISPLAY)
 	local shown = {}
 	for _, name in string.split(DISPLAY.EdgeButtons, ",") do
@@ -292,15 +299,20 @@ local function row(words: string, screenW: number, screenH: number, open: boolea
 	assert(slot ~= nil, "the MOON disc has its slot")
 	local right = SettingsRules.panel(screenW - slot.inset, screenH / 2 - slot.rise, slot.size, 0, screenH, s, DISPLAY)
 	local left: number? = if open then right - Kit.MoonPanel.PanelWidth * s else nil
-	local textW = TextWidth.width(words, DISPLAY.ChipTextSize) * CASE_ALLOWANCE
+	local textW = TextWidth.width(words, textSize) * CASE_ALLOWANCE
 	local pillW = MoonRules.toastWidth(textW, DISPLAY.PillLargePaddingX, DISPLAY.RingWidth, s)
 	return pillW, MoonRules.toastRoom(screenW, left, s, DISPLAY), s
 end
 
-local function pickOn(screenW: number, screenH: number, open: boolean): string?
+local function row(words: string, screenW: number, screenH: number, open: boolean): (number, number, number)
+	return rowAt(DISPLAY.ChipTextSize, words, screenW, screenH, open)
+end
+
+local function pickOn(screenW: number, screenH: number, open: boolean): (string?, boolean)
 	local fullW, room = row(NOTICE.Words, screenW, screenH, open)
 	local tightW = row(NOTICE.TightWords, screenW, screenH, open)
-	return FlashNoticeRules.pick(FORMS, fullW, tightW, room, open)
+	local tightSmallW = rowAt(DISPLAY.LabelTextSize, NOTICE.TightWords, screenW, screenH, open)
+	return FlashNoticeRules.pick(FORMS, fullW, tightW, tightSmallW, room, open)
 end
 
 test(
@@ -308,27 +320,60 @@ test(
 	function()
 		local fullW = row(NOTICE.Words, 844, 390, false)
 		local tightW = row(NOTICE.TightWords, 844, 390, false)
+		local smallW = rowAt(DISPLAY.LabelTextSize, NOTICE.TightWords, 844, 390, false)
 		local _, covered = row(NOTICE.Words, 390, 844, true)
 		truthy(tightW < fullW, "the tight pill narrower than the full one")
 		truthy(covered < 0, "a portrait panel leaves no room")
-		truthy(FlashNoticeRules.pick(FORMS, fullW, tightW, fullW, false) == FORMS.full, "full fits exactly")
+		truthy(FlashNoticeRules.pick(FORMS, fullW, tightW, smallW, fullW, false) == FORMS.full, "full fits exactly")
 		truthy(
-			FlashNoticeRules.pick(FORMS, fullW, tightW, fullW - ONE_PX, true) == FORMS.tight,
+			FlashNoticeRules.pick(FORMS, fullW, tightW, smallW, fullW - ONE_PX, true) == FORMS.tight,
 			"the strip takes the tight form"
 		)
-		truthy(FlashNoticeRules.pick(FORMS, fullW, tightW, fullW - ONE_PX, false) == FORMS.tight, "a narrow screen too")
-		truthy(FlashNoticeRules.pick(FORMS, fullW, tightW, tightW, true) == FORMS.tight, "tight fits exactly: not held")
 		truthy(
-			FlashNoticeRules.pick(FORMS, fullW, tightW, tightW - ONE_PX, true) == nil,
-			"neither beside a panel: held"
+			FlashNoticeRules.pick(FORMS, fullW, tightW, smallW, fullW - ONE_PX, false) == FORMS.tight,
+			"a narrow screen too"
 		)
-		truthy(FlashNoticeRules.pick(FORMS, fullW, tightW, covered, true) == nil, "a panel covering the screen: held")
 		truthy(
-			FlashNoticeRules.pick(FORMS, fullW, tightW, tightW - ONE_PX, false) == FORMS.tight,
+			FlashNoticeRules.pick(FORMS, fullW, tightW, smallW, tightW, true) == FORMS.tight,
+			"tight fits exactly: not held"
+		)
+		truthy(
+			FlashNoticeRules.pick(FORMS, fullW, tightW, smallW, smallW - ONE_PX, true) == nil,
+			"none beside a panel: held"
+		)
+		truthy(
+			FlashNoticeRules.pick(FORMS, fullW, tightW, smallW, covered, true) == nil,
+			"a panel covering the screen: held"
+		)
+		truthy(
+			FlashNoticeRules.pick(FORMS, fullW, tightW, smallW, smallW - ONE_PX, false) == FORMS.tight,
 			"no panel to wait for: tight"
 		)
 	end
 )
+
+-- catches the smaller size taken while the Chip size fits (needlessly small words), not taken when only it fits (the
+-- notice spilling or held), or kept on a spill or a hold
+test("pick: the smaller size only where the tight words fit at it and not at the Chip size", function()
+	local fullW = row(NOTICE.Words, 844, 390, false)
+	local tightW = row(NOTICE.TightWords, 844, 390, false)
+	local smallW = rowAt(DISPLAY.LabelTextSize, NOTICE.TightWords, 844, 390, false)
+	truthy(smallW < tightW, "the Label size narrower than the Chip size")
+	local cases = {
+		{ room = fullW, open = false, words = FORMS.full, small = false, what = "full fits" },
+		{ room = tightW, open = false, words = FORMS.tight, small = false, what = "tight fits at Chip" },
+		{ room = tightW, open = true, words = FORMS.tight, small = false, what = "tight fits at Chip, panel open" },
+		{ room = tightW - ONE_PX, open = false, words = FORMS.tight, small = true, what = "only Label fits" },
+		{ room = smallW, open = true, words = FORMS.tight, small = true, what = "only Label fits, panel open" },
+		{ room = smallW - ONE_PX, open = false, words = FORMS.tight, small = false, what = "none fits: spills" },
+		{ room = smallW - ONE_PX, open = true, words = nil :: string?, small = false, what = "none fits: held" },
+	}
+	for _, case in cases do
+		local words, small = FlashNoticeRules.pick(FORMS, fullW, tightW, smallW, case.room, case.open)
+		truthy(words == case.words, case.what .. ": words")
+		truthy(small == case.small, case.what .. ": size")
+	end
+end)
 
 test("landscape phones, panel closed: the full words on one row", function()
 	truthy(pickOn(667, 375, false) == NOTICE.Words, "667 wide")
@@ -346,7 +391,9 @@ test(
 	"portrait phones, panel closed: one row inside the margins, the full words at 375 wide, the tight at 390 by 844",
 	function()
 		truthy(pickOn(375, 667, false) == NOTICE.Words, "375 wide")
-		truthy(pickOn(390, 844, false) == NOTICE.TightWords, "390 wide")
+		local tightAt390, smallAt390 = pickOn(390, 844, false)
+		truthy(tightAt390 == NOTICE.TightWords, "390 wide")
+		truthy(not smallAt390, "390 wide: still the Chip size")
 		for _, screen in { { 375, 667 }, { 390, 844 } } do
 			local words = assert(pickOn(screen[1], screen[2], false), "a form")
 			local w, room, s = row(words, screen[1], screen[2], false)
@@ -360,12 +407,28 @@ test(
 	end
 )
 
-test("a screen narrower than a phone's, panel closed: the tight words past its margins, not held", function()
-	local words = pickOn(344, 882, false)
-	truthy(words == NOTICE.TightWords, "a folding phone's cover screen")
-	local w, room = row(NOTICE.TightWords, 344, 882, false)
-	print(string.format("      344x882: the tight words %.1f px on %.1f of room", w, room))
-	truthy(w > room, "this case exists while it spills")
+-- catches the notice spilling past the margins on a folding phone's cover screen, where the Chip size doesn't fit
+test("344 by 882, panel closed: the tight words at the Label size, inside the margins", function()
+	local words, small = pickOn(344, 882, false)
+	truthy(words == NOTICE.TightWords, "the tight words")
+	truthy(small, "at the Label size")
+	local chipW = row(NOTICE.TightWords, 344, 882, false)
+	local w, room, s = rowAt(DISPLAY.LabelTextSize, NOTICE.TightWords, 344, 882, false)
+	print(
+		string.format(
+			"      344x882 s %.3f: the tight words %.1f px at Chip, %.1f px at Label on %.1f of room, text %.1f px on screen",
+			s,
+			chipW,
+			w,
+			room,
+			DISPLAY.LabelTextSize * s
+		)
+	)
+	truthy(chipW > room, "the Chip size doesn't fit here")
+	truthy(w <= room, string.format("%.1f px on %.1f of room", w, room))
+	-- the HUD scale follows the height alone, so the pill's width holds at any width of this screen
+	local narrowest = math.ceil(w + 2 * DISPLAY.ScreenMargin * s)
+	print(string.format("      height 882: the Label size fits down to %d wide", narrowest))
 end)
 
 test("portrait phones, MOON panel open: it covers the screen, the notice held", function()
