@@ -25,3 +25,8 @@ Not yet a spec: the user is discussing it. The director's reading of today's cod
 14. **More group shapes:** crossfire (groups on opposite sides fire beams that meet head-on over the middle of the floor); cage (two groups' sheets cross at an angle into a grid); group chase (lit beams run across the group's lasers one by one, then back); tunnel (the group's beams form a tube of light).
 15. **More venue shapes:** sunburst (spokes from the bowl's centre); vortex (a spiral of beams turning slowly over the floor); light walls (upright curtains of beams ringing the floor); grid ceiling (two crossed sheets over the crowd).
 16. **Changing shape:** "Snap on the downbeat" (the rec): the next shape hits exactly on a bar's first beat.
+17. **Layering:** "Two layers in drops" (the rec): in drops, one venue-wide shape plus one fan or group layer together, within the ~40-beam limit; elsewhere one level at a time.
+18. **Meeting points:** above the stage; over the floor's centre; a moving point that travels round the bowl to the music.
+19. **Ceiling height:** "Just over heads" (the rec): a laser or grid ceiling sits a few studs over a standing player.
+20. **The stands:** "Yes, some shapes" (the rec): sweeps, the halo and the sunburst reach the stands and balconies; nothing is aimed into faces.
+21. **Research** (the user, 2026-11-07: "use sonnet agent to research laser patterns and firing patterns ... edm events, techno, modern"): a Sonnet research report feeds the spec; `docs/detail-notes/51-laser-research.md`.
