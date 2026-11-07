@@ -117,8 +117,9 @@ RUN_RISE = 0.5            # studs: a spine envelope run near its spring rises at
 RUN_STEP = 0.25           # studs: the spine's centre line is sampled this often (plan) near its spring
 STREET_Z = 0.0            # the dry zone's floor: the street
 
-# --- the part budget (answers 130 and 145: full detail, about 48,000 to 50,000 parts with the oak deck boards) --------
-BUDGET_MIN, BUDGET_MAX = 40000, 52000
+# --- the part budget (answers 130 and 145: full detail with the oak deck boards; brief 50: every joint closed, about
+# 57,000 at most) -----------------------------------------------------------------------------------------------------
+BUDGET_MIN, BUDGET_MAX = 40000, 57000
 PARTS_PER_NODE = 1 + NODE_BOLTS + 2      # the plate, its bolt caps, two tenon ends
 
 
