@@ -37,7 +37,7 @@
 --     tolerance, a closure built once per family for the family's evaluate gate argument; it allocates nothing per
 --     call;
 --   count(plan, from: number, to: number) -> number: the accepted cluster starts in (from, to], for tests and
---     diagnostics.
+--     diagnostics, with RoomMath.FLASH_SLACK on the open end as the guard's own window.
 -- Pure: no Roblox API, no Kit, no state. ModuleScript at ReplicatedStorage.DalbitClub.Show.FlashGuard. Mirror of
 -- studio/club/client/Show/FlashGuard.luau.
 local BeatMap = require("./BeatMap")
@@ -235,7 +235,7 @@ function FlashGuard.gate(plan: FlashPlan, family: RoomFamily, tolerance: number)
 end
 
 function FlashGuard.count(plan: FlashPlan, from: number, to: number): number
-	return bisectRight(plan.starts, to) - bisectRight(plan.starts, from)
+	return bisectRight(plan.starts, to) - bisectRight(plan.starts, from + RoomMath.FLASH_SLACK)
 end
 
 return table.freeze(FlashGuard)

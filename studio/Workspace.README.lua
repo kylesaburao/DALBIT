@@ -7319,20 +7319,20 @@ Rig            Six portal megacolumns founded at grade. SKY GATE's two
                the truss's own end), re-panelled to it with
                every archive member kept. Five rings (brief 43 answers 15
                to 20, seoul_production_rings): the archive's three, each
-               section three times the archive's (THICKEN), grown down
+               section 1.8 times the archive's (THICKEN), grown down
                from its kept top and across from one kept face: the
                production ring outward from its inner face (the PA hangs
                inside it), the others inward from their outer faces. Two
                house rings (house.rigging.outer_annulus.001, 002, mid
-               radii 120.0 and 143.75 studs) keep the archive's outermost
-               spacing from the tripled production ring, with its section
+               radii 116.5 and 140.25 studs) keep the archive's outermost
+               spacing from the thickened production ring, with its section
                and heights. The rings and their units keep FIXTURE_CLEAR
                from the PA and the compounds, except the secondary ring,
                which carries the PA: its hangers and modules may come to
                2.6 (answer 20). Fifteen bronze hangers hang them from the spines,
                their tops at the archive's heights (the production ring
                plumb from the trusses' inner ends, the others raking from
-               them). The cross members end at the tripled rings' faces.
+               them). The cross members end at the thickened rings' faces.
                The PA hangs stay where they are. Contract: production.md
                "Spines".
 Players        Each compound's gate is a working swing gate any player opens
@@ -7346,7 +7346,7 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                ring), 24 LED bars, 8 haze, 124 speaker modules, 24 drum washes, 10
                platform reveal ids (s2 builds them) and 30 LED strip runs
                (one per ring per sector). Ring units hang under their
-               rings' tripled undersides. Ring heads keep their numbers with
+               rings' thickened undersides. Ring heads keep their numbers with
                gaps: Head025, Head073 and Head121 plus 3k, k = 0..15, at
                azimuth 270 + 22.5k on each ring. Lasers Laser029..060 are the
                pylons' added four each: two Wall (lower lens, fans clear of
@@ -7484,10 +7484,11 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                on release. A staff dark cue holds them at Brightness 0, in each
                state, one streaming in too; cleared, they play.
                The 24 LED bars' strobe lights (StadiumStrobes) follow the bus's
-               strobe, or a staff cue's lit in its place. Where the strobe is
-               nil and Families.Strobes is on, ECLIPSE's own flashes: through a
-               drop's first DROP_TIME seconds and on the level's beat flashes
-               (Rave, Event), each FLASH_ON seconds, spaced by Comfort.flashRate.
+               strobe, or a staff cue's lit in its place. With Families.Strobes
+               on, a drop's first DROP_TIME seconds flash them under a room row
+               too (ECLIPSE's room row wins there), and where the strobe is nil
+               the level's beat flashes (Rave, Event) do as well; each FLASH_ON
+               seconds, room and own flashes together spaced by Comfort.flashRate.
                Off under reduce motion and with no music.
                From a peak drop's lead through the ease after it, every head
                aims by the moment's shape at the venue's own floor, in the
@@ -7528,7 +7529,7 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                SweepScale over Club's). A coloured beam's Brightness stays
                LaserBrightnessColour at any level, its Transparency fading it; a
                white beam's is LaserBrightness times the frame's share. It is at
-               most LaserReach long, 5 times wider at Brightness 10000 and
+               most LaserReach long, LaserWidth times wider at Brightness 10000 and
                LightEmission 1; a beam showing a colour takes
                LaserBrightnessColour instead, as a Beam washes to white at
                high Brightness. It stops at the first thing it hits: any part
@@ -7549,14 +7550,51 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                table; ECLIPSE's unchanged). Families is the stadium's own off
                switches (brief 46 item 54), so one moves only this venue. Each scene keeps its pulse kind and its stab
                or heartbeat period, so the flash plan's laser onsets are the same
-               as ECLIPSE's rows'. HAMMER's whole bowl swings as one and lands
-               at each end on the beat; HYPNOSIS, TIDAL, VOID and ORBIT chase
-               round the ring (the ring_chase relationship: a laser's phase
-               lags by its coordinate, one wave a period); ORBIT and AFTERGLOW
+               as ECLIPSE's rows'. Every look with lit lasers moves in mirrored
+               pairs (the mirrored relationship, and on BASELINE ClubRave.beam's
+               unit by the projector's side), so crossings form X and V shapes.
+               A partner stands across the bowl in the same class at the same
+               height (LaserGroups.assign). The lasers take turns: 3 groups, each
+               8 tower pairs and 4 ring pairs, so 24 of the 72 and 2 on every
+               tower, the next group on each LaserStepBeats of the heads' whole
+               beat (VenueHeadLevels.beat, counted half time above FLASH_CALM_RATE; no
+               beat holds the group). A lit laser
+               shows up to 3 of the rays its frame lit, nearest the fan's middle,
+               the others off with no rebuild. On a peak drop's PeakRedBeats
+               (frame.allAccent) a burst fires every laser on all 5 rays at the
+               frame's brightest level (full with none lit), valid rays only. LASER SWEEP stays
+               whole-rig, and a frame with a tower shape or limited selects its
+               own (LaserGroups.exempt). Reduce motion holds one group: no swaps,
+               no bursts. A group swap is a laser going dark and another lit, not
+               a flash under FlashGuard's plan, which counts onsets only. ORBIT and AFTERGLOW
                alone stay aimed up (the roof_sweep look: the pylon
                lasers clear the rings onto the roof's underside at the top of
                their tilt, the rest stop on the rings); VOID and NOCTURNE stay
-               slow with a beam on every laser. Its beams are
+               slow. High-energy phrases take a pattern in place of the scene's
+               look (Show/PatternPlan, per track): the phrases take turns between
+               rapid_fire and tower_shapes, a pattern changing only on a phrase.
+               A hard track gives them about half its phrase time (hardShare),
+               peak phrases first, then drop phrases, then the rest, each kind
+               loudest first; any other track gives them a rapid row's phrases
+               (MACHINE, HAMMER, SUPERNOVA) at its minEnergy, a peak phrase, or a
+               loud drop phrase. A calm row (REST, NOCTURNE, ORBIT, VOID,
+               AFTERGLOW) takes them only inside a drop. rapid_fire fires on and
+               off while the beams keep sweeping, 16ths at high energy and 8ths
+               at lower or where 16ths would pass the flash cap, each step an
+               onset under FlashGuard: its groups change through a chase round
+               the ring, alternating groups, random individuals and whole fan
+               bursts, accent with white on hits, and it keeps within LaserGroups'
+               24 lasers and 3 beams itself (its frames are limited). Reduce
+               motion holds a steady calm sweep with no onset. tower_shapes has 3
+               Wall or Speaker lasers on each of the 8 towers (TowerShapes.perTower,
+               24 lasers) fire 5 beams each at another tower's nearest column: an
+               octagon, two squares, a star and a cross in turn, changing every 4
+               bars. The beams cut one beat before the bar and refire white on
+               the downbeat (a FlashGuard onset), and scan in a wave round the
+               ring over the height from the plan's LaserWall to the column's
+               top; every other laser is dark while heads, strips and
+               other lights keep running. Reduce motion has no cut and no white,
+               a dim crossfade and a slow scan. Its beams are
                the show's accent (Lasers' accentRest), white only on an
                accepted stab or heartbeat. On a BASELINE phrase they show
                ECLIPSE's look for the level as laser frames (StadiumBaseLasers):

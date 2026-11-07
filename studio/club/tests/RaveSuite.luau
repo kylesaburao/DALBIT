@@ -1,7 +1,7 @@
 --!strict
 -- The rave tests' shared start (studio/club/tests/rave.luau's header names the set): the sources rave.sh hands every
 -- part as its `...`, the test runner and its checks, and Kit and Plan loaded from their sources. Not a suite: each part
--- (rave.luau, rave_hook.luau, rave_bus.luau, rave_split.luau, rave_room.luau, rave_runner.luau) requires it and names its
+-- (rave.luau, rave_hook.luau, rave_bus.luau, rave_room.luau, rave_runner.luau) requires it and names its
 -- own command.
 --   RaveSuite.new(...) -> Suite, from the part's `...` (rave.sh's sources, in its order):
 --     planSrc, kitSrc, rigSrc (ClubRig), baseSrc (ClubRig at rave.sh's BASE, its hook lines stripped: the template),

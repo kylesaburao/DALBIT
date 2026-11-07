@@ -53,16 +53,9 @@ local openLog = mock.openLog
 local closeLog = mock.closeLog
 
 test("cones off: ClubRig's pars at Rave and Event are today's ClubRig's levels (the accent's colours aside)", function()
-	local function parLevels(lines: { string }): { string }
-		local out = {}
-		for _, line in lines do
-			local target: any = string.match(line, "^%d+ %S+ ([^=]+)=")
-			if string.find(target, "%.Pars%.") and not string.find(target, "%.Color$") then
-				table.insert(out, line)
-			end
-		end
-		return out
-	end
+	local parLevels = RaveRoblox.targetFilter(function(target: string): boolean
+		return string.find(target, "%.Pars%.") ~= nil and string.find(target, "%.Color$") == nil
+	end)
 	for _, opts in
 		{
 			{ track = TRACK_HARD, tempo = 120, conesOff = true },
@@ -76,6 +69,10 @@ test("cones off: ClubRig's pars at Rave and Event are today's ClubRig's levels (
 end)
 
 test("cones off: the floods dark and still at Club, Rave, Event and Normal; the DJ front light RaveRig's", function()
+	local onHead = RaveRoblox.onTarget("%.Heads%.")
+	local onDjFront = RaveRoblox.targetFilter(function(target: string): boolean
+		return string.find(target, "DjFront", 1, true) ~= nil
+	end)
 	truthy(
 		type(CLIENT.RaveCone_Enabled) == "boolean" and CLIENT.RaveCone_Floods == #Kit.Detail.HALO_FLOODS,
 		"Kit's switch"
@@ -90,14 +87,9 @@ test("cones off: the floods dark and still at Club, Rave, Event and Normal; the 
 	do
 		local what = opts.calm and "Normal" or opts.event and "Event" or opts.track == TRACK_HARD and "Rave" or "Club"
 		local lines, w = writes(opts, { "ClubRig", "RaveRig" })
-		local djWrites = 0
-		for _, line in lines do
-			local target: any = string.match(line, "^%d+ %S+ ([^=]+)=")
-			truthy(not string.find(target, "%.Heads%."), what .. ": wrote " .. target)
-			if string.find(target, "DjFront", 1, true) then
-				djWrites += 1
-			end
-		end
+		local headTarget = RaveRoblox.targetsOf(onHead(lines))[1]
+		truthy(headTarget == nil, what .. ": wrote " .. tostring(headTarget))
+		local djWrites = #onDjFront(lines)
 		truthy(#w.rig.Heads:GetChildren() == CLIENT.RaveCone_Floods, what .. ": the floods")
 		for _, h in w.rig.Heads:GetChildren() do
 			local lens = h.Pan.Tilt.Lens
@@ -378,6 +370,87 @@ test("leases: with Show.Heads on, Strobe keeps the level; ClubRig flashes the he
 	end
 end)
 
+-- whole-rig truth for the Strobe cue: each strobe lens's and its SpotLight's flash starts over STROBE_SECONDS at frame time dt
+local STROBE_SECONDS = 4
+local function strobeStarts(w: any, dt: number): { { lens: number, light: number, apart: number } }
+	local out = {}
+	local fixtures = {}
+	for i, m in w.rig.Strobes:GetChildren() do
+		out[i] = { lens = 0, light = 0, apart = 0 }
+		fixtures[i] = m.Lens
+	end
+	local wasLens, wasLight = {}, {}
+	local frames = math.round(STROBE_SECONDS / dt)
+	-- a frame's writes are read before the next frame; one more frame reads the last
+	play(w, 0, frames + 1, false, function(f: number)
+		if f == 0 then
+			return
+		end
+		for i, lens in fixtures do
+			local on, bright = lens.Transparency == 0, lens.SpotLight.Brightness > 0
+			if on and not wasLens[i] then
+				out[i].lens += 1
+			end
+			if bright and not wasLight[i] then
+				out[i].light += 1
+			end
+			if on ~= (fixtures[1].Transparency == 0) then
+				out[i].apart += 1
+			end
+			wasLens[i], wasLight[i] = on, bright
+		end
+	end, dt)
+	return out
+end
+
+for _, dt in { 1 / 60, 1 / 30 } do
+	local fps = math.round(1 / dt)
+	for _, case in
+		{
+			{ name = "ClubRig alone", rave = false, track = TRACK_CLUB },
+			{ name = "with RaveRig", rave = true, track = TRACK_HARD },
+		}
+	do
+		test(
+			string.format("the Strobe cue at %d, %s: every lens flashes at the cap, all together", fps, case.name),
+			function()
+				local w
+				if case.rave then
+					w = leaseWorld({ track = case.track, tempo = 120, cue = "Strobe", kit = withHeads(true) })
+				else
+					w = world({ track = case.track, tempo = 120, cue = "Strobe" })
+					run(w, "ClubRig", rigSrc)
+				end
+				local counts = strobeStarts(w, dt)
+				truthy(#counts > 0, "no strobes")
+				for i, c in counts do
+					print(
+						string.format(
+							"      %d, %s, lens %d: %d lens starts, %d light starts in %d s, %d frames apart",
+							fps,
+							case.name,
+							i,
+							c.lens,
+							c.light,
+							STROBE_SECONDS,
+							c.apart
+						)
+					)
+					truthy(
+						math.abs(c.lens - Kit.Detail.FLASH_CAP_RATE * STROBE_SECONDS) <= 1,
+						"lens " .. i .. ": " .. c.lens
+					)
+					truthy(
+						math.abs(c.light - Kit.Detail.FLASH_CAP_RATE * STROBE_SECONDS) <= 1,
+						"light " .. i .. ": " .. c.light
+					)
+					truthy(c.apart == 0, "lens " .. i .. " flashes apart on " .. c.apart .. " frames")
+				end
+			end
+		)
+	end
+end
+
 test("leases: with every show switch off, Off and Strobe ask nothing and leave the bus off", function()
 	for _, cue in { "Off", "Strobe" } do
 		local w = leaseWorld({ track = TRACK_HARD, tempo = 120, cue = cue, kit = withHeads(false) })
@@ -399,16 +472,25 @@ test("leases: the show switches are Kit.ClubLife.Show's booleans", function()
 end)
 
 local RIG_PATH = "game%.Workspace%.Dalbit%.Building%.Eclipse%.Rig%."
-local HEAD_COLOR = "^(%d+) %S+ " .. RIG_PATH .. "Heads%.Head_1%.Pan%.Tilt%.Lens%.SpotLight%.Color=(%S+)$"
-local HEAD_BRIGHT = "^(%d+) %S+ " .. RIG_PATH .. "Heads%.Head_1%.Pan%.Tilt%.Lens%.SpotLight%.Brightness=(%S+)$"
-local STROBE_LIT = "^(%d+) %S+ " .. RIG_PATH .. "Strobes%.Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)$"
+-- a rig write the frame checks read: its line's pattern (frame, value) and a filter to the lines on its target
+type RigWrite = { line: string, on: ({ string }) -> { string } }
+local function rigWrite(at: string): RigWrite
+	local target = "^" .. RIG_PATH .. at .. "$"
+	return {
+		line = "^(%d+) %S+ " .. RIG_PATH .. at .. "=(%S+)$",
+		on = RaveRoblox.onTarget(target),
+	}
+end
+local HEAD_COLOR = rigWrite("Heads%.Head_1%.Pan%.Tilt%.Lens%.SpotLight%.Color")
+local HEAD_BRIGHT = rigWrite("Heads%.Head_1%.Pan%.Tilt%.Lens%.SpotLight%.Brightness")
+local STROBE_LIT = rigWrite("Strobes%.Strobe_1%.Lens%.SpotLight%.Brightness")
 local FLASH_FRAMES = math.ceil(RIG_ATTRS.FlashOn / DT) -- the frames a flash stays lit
 
--- the frames a pattern's write matched where keep(value) holds
-local function framesOf(lines: { string }, pattern: string, keep: (string) -> boolean): { number }
+-- the frames a rig write matched where keep(value) holds
+local function framesOf(lines: { string }, write: RigWrite, keep: (string) -> boolean): { number }
 	local out = {}
-	for _, line in lines do
-		local f: any, v: any = string.match(line, pattern)
+	for _, line in write.on(lines) do
+		local f: any, v: any = string.match(line, write.line)
 		if f ~= nil and keep(v) then
 			table.insert(out, tonumber(f) :: number)
 		end
@@ -422,18 +504,10 @@ local function isLit(v: string): boolean
 	return tonumber(v) > 0
 end
 -- the lines that write the strobes
-local function strobeLines(lines: { string }): { string }
-	local out = {}
-	for _, line in lines do
-		if string.find(line, RIG_PATH .. "Strobes%.") then
-			table.insert(out, line)
-		end
-	end
-	return out
-end
+local strobeLines = RaveRoblox.onTarget(RIG_PATH .. "Strobes%.")
 -- the door's leak and the VIP inlay's tiles (a world's opts.room)
-local LEAK_T = "^(%d+) %S+ " .. RIG_PATH .. "DoorLeak%.Transparency=(%S+)$"
-local TILE_T = "^(%d+) %S+ " .. RIG_PATH .. "VipDance%.DanceTile%.Transparency=(%S+)$"
+local LEAK_T = rigWrite("DoorLeak%.Transparency")
+local TILE_T = rigWrite("VipDance%.DanceTile%.Transparency")
 local function isAny(_: string): boolean
 	return true
 end
@@ -548,8 +622,8 @@ test(
 		for _, f in heads do
 			white[f] = true
 		end
-		for _, line in now do
-			local f: any, v: any = string.match(line, HEAD_BRIGHT)
+		for _, line in HEAD_BRIGHT.on(now) do
+			local f: any, v: any = string.match(line, HEAD_BRIGHT.line)
 			f, v = tonumber(f), tonumber(v)
 			if f ~= nil and f >= on and f < off then
 				near(v, if white[f] then flash else 0, "a drop flash's head at frame " .. f)
@@ -706,9 +780,9 @@ end
 -- by frame, the values a target's writes took in order (target: a pattern on the written "path.Property")
 local function valuesOf(lines: { string }, target: string): { [number]: { string } }
 	local out = {}
-	for _, line in lines do
-		local f: any, at: any, v: any = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
-		if f ~= nil and string.find(at, target) then
+	for _, line in RaveRoblox.onTarget(target)(lines) do
+		local f: any, _, v: any = string.match(line, "^(%d+) %S+ ([^=]+)=(.*)$")
+		if f ~= nil then
 			local k = assert(tonumber(f))
 			out[k] = out[k] or {}
 			table.insert(out[k], v)
@@ -919,7 +993,12 @@ test(
 		check(RIG_AT .. "DoorLeak%.Transparency$", 1, { fmt(DIM * (1 - LEAK)) }, "the leak")
 		check(RIG_AT .. "DoorLeak%.Light%.Brightness$", 1, { fmt(RIG_ATTRS.LeakBrightness * LEAK) }, "the leak's light")
 		-- no colour write on any of them
-		for _, line in lines do
+		local onRoomColour = RaveRoblox.targetFilter(function(target: string): boolean
+			return string.find(target, "LedWall%.[%w%.]*Color$") ~= nil
+				or string.find(target, "GlassLines%.[%w%.]*Color$") ~= nil
+				or string.find(target, "DoorLeak%.[%w%.]*Color$") ~= nil
+		end)
+		for _, line in onRoomColour(lines) do
 			truthy(
 				not string.find(line, "LedWall%.[%w%.]*Color=")
 					and not string.find(line, "GlassLines%.[%w%.]*Color=")

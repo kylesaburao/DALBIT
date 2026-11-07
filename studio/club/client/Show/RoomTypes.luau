@@ -17,6 +17,8 @@ local ShowTypes = require("./ShowTypes")
 
 export type LaserLook = RoomNames.LaserLook
 export type Relationship = RoomNames.Relationship
+export type LaserPattern = RoomNames.LaserPattern
+export type FireGroup = RoomNames.FireGroup
 export type ArchField = RoomNames.ArchField
 export type AtmospherePreset = RoomNames.AtmospherePreset
 export type EventPermission = RoomNames.EventPermission
@@ -28,8 +30,39 @@ export type SemanticKind = RoomNames.SemanticKind
 export type DomainTopology = RoomNames.DomainTopology
 export type EventSequence = RoomNames.EventSequence
 
--- a scene's laser row: its look, how the banks relate, the look's period in beats and the share of rays lit
-export type LaserRow = { look: LaserLook, relationship: Relationship, periodBeats: number, activeShare: number }
+-- a scene that takes the high-energy laser patterns wherever it plays (Show/PatternPlan): minEnergy, the share of the
+-- track's top phrase energy its phrases need
+export type LaserRapid = { minEnergy: number }
+
+-- one stretch of a pattern over beats [startBeat, endBeat), inside one cue and one phrase (Show/PatternPlan):
+--   anchorBeat: its phrase's start, which its steps, group changes and shape changes count from;
+--   stepBeats: rapid_fire's step, or tower_shapes' beats between shape changes;
+--   groupBeats: rapid_fire's beats between group changes;
+--   firstShape: tower_shapes' place in the shape order at the anchor (0-based, counted over the track);
+--   restShare: the rays rapid_fire lights steadily under reduced motion, the scene's own active share
+export type LaserSpan = {
+	anchorBeat: number,
+	startBeat: number,
+	endBeat: number,
+	stepBeats: number,
+	groupBeats: number,
+	firstShape: number,
+	restShare: number,
+}
+
+-- a scene's laser row: its look, how the banks relate, the look's period in beats and the share of rays lit. rapid: the
+-- scene always takes the patterns (nil: only where PatternPlan's other rules say). calm: a quiet scene, which takes them
+-- only inside a drop whatever the track or the energy. span: set only on the rows
+-- PatternPlan makes for the looks rapid_fire and tower_shapes, which need one
+export type LaserRow = {
+	look: LaserLook,
+	relationship: Relationship,
+	periodBeats: number,
+	activeShare: number,
+	rapid: LaserRapid?,
+	calm: boolean?,
+	span: LaserSpan?,
+}
 
 -- a scene's architecture row: its field, the field's intensity and its period in beats
 export type ArchRow = { field: ArchField, intensity: number, periodBeats: number }
@@ -43,14 +76,81 @@ export type EventRow = { jets: EventPermission, confetti: EventPermission, spark
 -- one scene's room row: its laser, architecture, atmosphere and event rows
 export type RoomRow = { laser: LaserRow, arch: ArchRow, atmosphere: AtmosphereRow, events: EventRow }
 
--- one laser projector: coordinate is its v in [0, 1] from the venue topology, side its bank (-1 or +1)
-export type Projector = { id: string, rayCount: number, coordinate: number, side: number }
+-- one laser projector: coordinate is its v in [0, 1] from the venue topology, side its bank (-1 or +1). tower: its tower's
+-- 1-based index by ring order when it draws tower_shapes (nil: it goes dark for them). group: its turn among the rig's
+-- lasers (LaserGroups; nil: rapid_fire holds it to no turns)
+export type Projector = {
+	id: string,
+	rayCount: number,
+	coordinate: number,
+	side: number,
+	tower: number?,
+	group: number?,
+}
 
 -- one ray's intent: x in [-1, 1] across its projector's pan span, y in [0, 1] of its tilt range (0 the lowest allowed)
 export type LaserRay = { x: number, y: number, intensity: number, role: ColourRole, valid: boolean }
 
--- one projector's frame: rays[i] is its ray i, width the beam width scale and brightness the projector's level
-export type LaserFrame = { projectorId: string, rays: { LaserRay }, width: number, brightness: number }
+-- a tower shape's intent for one projector: offset the rotation step to the target tower (1 octagon, 2 squares, 3 star,
+-- 4 cross), level 0 in the cut and 1 lit, white true on the refire's onset only, scan the fan's place in [0, 1] up the tower
+export type LaserShape = { offset: number, level: number, white: boolean, scan: number }
+
+-- one projector's frame: rays[i] is its ray i, width the beam width scale and brightness the projector's level. shape:
+-- set while the projector draws tower_shapes, when its rays carry the level and the role but no aim. limited: true while
+-- the frame's look selects its own lit lasers within the item 71 limit (rapid_fire), so the render's gate leaves it alone
+export type LaserFrame = {
+	projectorId: string,
+	rays: { LaserRay },
+	width: number,
+	brightness: number,
+	shape: LaserShape?,
+	limited: boolean?,
+}
+
+-- the high-energy patterns' tuning (Show/PatternPlan, Lasers, LaserLooks), from the venue's Kit. Beats are musical beats,
+-- energies shares of the track's top phrase energy:
+--   minEnergy: the share a phrase needs to take a pattern, for a scene with no rapid; fastEnergy: the share at and above
+--     which rapid_fire asks for fastStep, not slowStep;
+--   dropShare: the share of a phrase's beats in drop sections that makes it a drop phrase;
+--   hardShare: the share of a hard-set track's phrase time its patterns aim for;
+--   minBeats: a stretch shorter than this keeps the scene's own look (a drop's four-beat landing);
+--   fastStep, slowStep: rapid_fire's asked-for step in beats, slowed by Comfort.subdivision past the flash cap;
+--   fireDuty: the share of a step its rays stay on, in (0, 1]; hitEvery: the beats between rapid_fire's white hits;
+--   firePeriod, fireRelationship: its sweep's period and how the fans' sweeps relate;
+--   fireGroups, groupBars: its group order and the bars each group holds;
+--   chaseSectors, alternateSectors: the ring's sectors for the chase and the alternating groups;
+--   randomShare: the share of rays a random step lights;
+--   turnBeats: the beats of each laser group's turn (LaserGroups.lit);
+--   shapeOffsets, shapeBars: the shape order (LaserShape.offset) and the bars each shape holds;
+--   cutBeats: how long the beams stay off before a change; whiteBeats: how long a refire stays white;
+--   scanBeats: the beats of one scan up and down a tower, before comfort's motion scale;
+--   calmDim, calmFadeBeats: reduced motion's level at a shape change and the beats either side it dims over.
+export type LaserPatternParams = {
+	minEnergy: number,
+	fastEnergy: number,
+	dropShare: number,
+	hardShare: number,
+	minBeats: number,
+	fastStep: number,
+	slowStep: number,
+	fireDuty: number,
+	hitEvery: number,
+	firePeriod: number,
+	fireRelationship: Relationship,
+	fireGroups: { FireGroup },
+	groupBars: number,
+	chaseSectors: number,
+	alternateSectors: number,
+	randomShare: number,
+	turnBeats: number,
+	shapeOffsets: { number },
+	shapeBars: number,
+	cutBeats: number,
+	whiteBeats: number,
+	scanBeats: number,
+	calmDim: number,
+	calmFadeBeats: number,
+}
 
 -- the laser looks' tuning, from the venue's Kit (Lasers.luau and LaserLooks.luau read it). x shares are of the
 -- normalized pan range [-1, 1], y shares of the tilt range [0, 1], beats are musical beats:
@@ -75,7 +175,8 @@ export type LaserFrame = { projectorId: string, rays: { LaserRay }, width: numbe
 --   onsetPriority: the priority each laser flash onset carries to the flash guard;
 --   widths: each look's beam width scale, > 0;
 --   accentRest: true, every ray is accent but an accepted stab's or heartbeat's, which is impact white; nil, each look's
---     own accent use (Lasers' roles).
+--     own accent use (Lasers' roles);
+--   patterns: the high-energy patterns' tuning; nil, the venue plays each scene's own look throughout.
 export type LaserParams = {
 	fadeBeats: number,
 	floor: number,
@@ -103,6 +204,7 @@ export type LaserParams = {
 	onsetPriority: number,
 	widths: { [LaserLook]: number },
 	accentRest: boolean?,
+	patterns: LaserPatternParams?,
 }
 
 -- one architecture domain: origin is u of sample 1, direction (-1 or +1) the way u runs, and radius in [0, 1] its

@@ -1,11 +1,15 @@
 --!strict
--- Offline tests for the two flash rates (brief 46 item 61), read from Kit: on every track of both venues through
--- VenueTrack.compile, normal policy's accepted flashes stay within Show.Flash.MaxRate over any Window; under reduce motion
--- (Show.Flash.CalmRate) none are accepted and RoomShow's strobe is 0 at every sample. ClubRigLook gives no flash under
+-- Offline tests for the two flash rates (brief 46 item 61), read from Kit: on every track of both venues, normal policy's
+-- accepted flashes stay within Show.Flash.MaxRate over any Window; under reduce motion (Show.Flash.CalmRate) none are
+-- accepted, RoomShow's strobe is 0 at every sample, and the stadium's rapid_fire and tower_shapes (both must play) show no
+-- white, no firing and no cut. Each track compiles once under normal policy (VenueTrack.compile), shared by those two tests
+-- and released after its last read, and its room recompiles for the policy a test reads (VenueTrack.compileRoom, the live
+-- toggle); each venue's first track also compiles fresh under reduce motion, with the same assertions. ClubRigLook gives no flash under
 -- reduce motion with the Strobe cue, and without it starts at the cap's average at 60, 30 and 24 frames a second, carrying
 -- each frame's overshoot, the rises staying on rampGap; STROBE BURST flashes at the cap by its own clock at those frame
--- rates (its line in the run gives each count, and what a frame longer than FLASH_ON gives) and holds lit steady under
--- reduce motion, the stadium's strobes off; VenueLevel.hit gives no strip hit; the comfort pair
+-- rates (its line in the run gives each count, and what a frame longer than FLASH_ON gives), its flashes reach a bar's
+-- strobe light as edges on uneven frames, and it holds lit steady under reduce motion, the stadium's strobes off;
+-- VenueLevel.hit gives no strip hit; the comfort pair
 -- is recompiled on a live toggle; the fades' floors don't move with the cap; a real RigCache and StadiumLightsCues take the
 -- cap's gap; DjScreens' pulse stays on the floor's rate. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/flash_cap.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumLightsCues.luau studio/club/client/DjScreens.client.luau
@@ -25,6 +29,8 @@ local Comfort = require("../../client/Show/Comfort")
 local EclipseManifest = require("../../client/EclipseManifest")
 local EclipseRoom = require("../../client/EclipseRoom")
 local FlashGuard = require("../../client/Show/FlashGuard")
+local Lasers = require("../../client/Show/Lasers")
+local PatternPlan = require("../../client/Show/PatternPlan")
 local RaveRigNames = require("../../client/RaveRigNames")
 local RaveShow = require("../../client/RaveShow")
 local RoomTypes = require("../../client/Show/RoomTypes")
@@ -110,7 +116,7 @@ local ClubRigLook = loaded(lookSrc, "ClubRigLook", {
 })
 local StadiumStrobes = loaded(strobesSrc, "StadiumStrobes", {
 	["./ClubWarn"] = ClubWarn,
-	["./RigWatch"] = {},
+	["./RigWatch"] = { add = function() end },
 	["./RoomBus"] = {},
 	["../DalbitShared/BuildNames"] = BuildNames,
 })
@@ -162,18 +168,97 @@ local function compiled(deps: any, key: string, comfort: any): any
 	return VenueTrack.compile(deps, key, TrackData[key].duration, comfort, ClubWarn.new("compile", warnLine))
 end
 
+type PatternsSeen = { fire: number, shapes: number, steady: { [any]: { [any]: number } } }
+
+-- this sample's laser frames under reduce motion, where a high-energy pattern plays: no white on any ray or shape; a
+-- rapid_fire ray holds its one level over its span, so it never fires; a tower shape never cuts, dimming to calmDim at most
+local function calmPatterns(room: any, song: number, key: string, seen: PatternsSeen)
+	local plan, ctx = room.patterns, room.output.context
+	local row = if plan ~= nil then PatternPlan.rowAt(plan, ctx.beat) else nil
+	if row == nil then
+		return
+	end
+	local where = key .. " at " .. song
+	local fire = row.look == RoomNames.LaserLook.RapidFire
+	if fire then
+		seen.fire += 1
+	else
+		seen.shapes += 1
+	end
+	local firstLevels = seen.steady[row]
+	if firstLevels == nil then
+		firstLevels = {}
+		seen.steady[row] = firstLevels
+	end
+	for _, frame in Lasers.frames(room.laserRig) do
+		local shape = frame.shape
+		if shape ~= nil then
+			eq(shape.white, false, where .. " a shape's white")
+			assert(shape.level >= room.laserParams.patterns.calmDim, where .. " a shape cut to " .. shape.level)
+		end
+		for _, ray in frame.rays do
+			eq(ray.role == RoomNames.ColourRole.ImpactWhite, false, where .. " a white ray")
+			if fire then
+				local first = firstLevels[ray]
+				if first == nil then
+					firstLevels[ray] = ray.intensity
+				else
+					eq(ray.intensity, first, where .. " a firing ray's level")
+				end
+			end
+		end
+	end
+end
+
 for _, venueId in { "eclipse", "hanmadang" } do
 	local venue = Kit.ShowVenues[venueId]
 	local flash = venue.Show.Flash
 	local deps = venueDeps(venue)
 	local keys = tracksOf(venue)
+	local normalPolicy = { flashMaxRate = flash.MaxRate, reduceMotion = false }
+	local calmPolicy = { flashMaxRate = flash.CalmRate, reduceMotion = true }
+	local shared: { [string]: any } = {}
+
+	-- the key's track, compiled on the first ask under normal policy and kept only once that succeeds, with its room
+	-- under comfort: so a test's result doesn't depend on which test ran first, or on whether the other failed
+	local function sharedTrack(key: string, comfort: any): any
+		local t = shared[key]
+		if t == nil then
+			t = compiled(deps, key, normalPolicy)
+			shared[key] = t
+		end
+		if VenueTrack.comfortChanged(t, comfort) then
+			VenueTrack.compileRoom(deps, t, comfort, ClubWarn.new("compile", warnLine))
+		end
+		return t
+	end
+
+	-- a track compiled for reduce motion accepts no flash and its strobe is 0 at every sample
+	local function assertCalm(key: string, t: any, seen: PatternsSeen)
+		local room = assert(t.room, key)
+		eq(next(FlashGuard.acceptedIds(room.calmFlash)), nil, key .. " accepted")
+		eq(#t.onsetTimes, 0, key .. " head onsets")
+		local sample, state, inputs = t.sample, t.state, t.inputs
+		for i = 0, math.floor(TrackData[key].duration * SAMPLE_RATE) do
+			local song = i / SAMPLE_RATE
+			if Beat.sample(t.clock, song, sample) and Semantic.at(room.semantic, song, state) then
+				inputs.beat, inputs.beatSeconds = sample.beat, sample.period
+				inputs.accent = state.accent or RoomNames.Accent.AccentA
+				inputs.allAccent, inputs.energy = state.allAccent, state.energy
+				inputs.reduceMotion, inputs.flashMaxRate = true, flash.CalmRate
+				RoomShow.evaluate(room, song, inputs)
+				eq(room.output.strobe, 0, key .. " strobe at " .. song)
+				calmPatterns(room, song, key, seen)
+			end
+		end
+	end
 
 	test(venueId .. ": normal play's accepted flashes stay within MaxRate over any Window", function()
 		assert(#keys > 0, "no tracks")
 		local allowed = math.floor(flash.MaxRate * flash.Window)
 		local total = 0
 		for _, key in keys do
-			local room = assert(compiled(deps, key, { flashMaxRate = flash.MaxRate, reduceMotion = false }).room, key)
+			local room = assert(sharedTrack(key, normalPolicy).room, key)
 			for _, at in room.flash.starts do
 				local count = FlashGuard.count(room.flash, at - flash.Window, at)
 				assert(count <= allowed, key .. ": " .. count .. " within a Window of " .. at)
@@ -184,23 +269,17 @@ for _, venueId in { "eclipse", "hanmadang" } do
 	end)
 
 	test(venueId .. ": under reduce motion no flash is accepted and the strobe is 0 at every sample", function()
+		assert(#keys > 0, "no tracks")
+		-- how many samples played each pattern, and each rapid_fire ray's first intensity in its span
+		local seen: PatternsSeen = { fire = 0, shapes = 0, steady = {} }
 		for _, key in keys do
-			local t = compiled(deps, key, { flashMaxRate = flash.CalmRate, reduceMotion = true })
-			local room = assert(t.room, key)
-			eq(next(FlashGuard.acceptedIds(room.calmFlash)), nil, key .. " accepted")
-			eq(#t.onsetTimes, 0, key .. " head onsets")
-			local sample, state, inputs = t.sample, t.state, t.inputs
-			for i = 0, math.floor(TrackData[key].duration * SAMPLE_RATE) do
-				local song = i / SAMPLE_RATE
-				if Beat.sample(t.clock, song, sample) and Semantic.at(room.semantic, song, state) then
-					inputs.beat, inputs.beatSeconds = sample.beat, sample.period
-					inputs.accent = state.accent or RoomNames.Accent.AccentA
-					inputs.allAccent, inputs.energy = state.allAccent, state.energy
-					inputs.reduceMotion, inputs.flashMaxRate = true, flash.CalmRate
-					RoomShow.evaluate(room, song, inputs)
-					eq(room.output.strobe, 0, key .. " strobe at " .. song)
-				end
-			end
+			assertCalm(key, sharedTrack(key, calmPolicy), seen)
+			shared[key] = nil -- the last read in file order; a later ask would compile it again, to the same result
+		end
+		assertCalm(keys[1], compiled(deps, keys[1], calmPolicy), seen)
+		if venue.Show.Lasers.patterns ~= nil then
+			assert(seen.fire > 0, "no track played rapid_fire under reduce motion")
+			assert(seen.shapes > 0, "no track played tower_shapes under reduce motion")
 		end
 	end)
 
@@ -479,6 +558,48 @@ test("STROBE BURST: a frame longer than FLASH_ON can miss a window, and stays un
 	)
 	assert(missed > 0, "this rate misses windows")
 	assert(rises <= D.FLASH_CAP_RATE * span, rises .. " flashes in " .. span .. " seconds")
+end)
+
+test("STROBE BURST: every flash of an uneven run reaches a bar's strobe light as an edge", function()
+	local K = ClubLightsNames.Kind
+	local A = ClubLightsNames.Attr
+	local AT, TRACK = 1000, "TestTrack"
+	local venue = Kit.ShowVenues.hanmadang
+	local span = ClubLightsConfig.Span[K.Strobe]
+	local s = StadiumLightsRules.new({
+		flashGap = 1 / venue.Show.Flash.MaxRate,
+		flashOn = D.FLASH_ON,
+		beat = venue.Rave.NominalBeat,
+		params = assert(ClubRave.params(Kit.ClubLife.Client)),
+		warn = function(_reason: string, _what: string?) end,
+	} :: any)
+	local attrs: { [string]: any } = { [A.Kind] = K.Strobe, [A.At] = AT, [A.Until] = AT + span }
+	local function read(name: string): unknown
+		return attrs[name]
+	end
+	StadiumLightsRules.read(s, read)
+	local edges = 0
+	local light: any = setmetatable({}, {
+		__newindex = function(_: any, key: string, on: boolean)
+			eq(key, "Enabled", "the property written")
+			if on then
+				edges += 1
+			end
+		end,
+	})
+	local strobes =
+		StadiumStrobes.new({ venueId = venue.Id, bars = { samples = {} }, watch = {}, warn = warnLine } :: any)
+	strobes.lights[light] = true
+	local frames = { FRAME, FRAME, 4 * FRAME } -- the long frame is longer than FLASH_ON
+	local t, k = 0, 1
+	while t < span - SLACK do
+		local over = StadiumLightsRules.step(s, TRACK, 0, false, AT + t, read)
+		StadiumStrobes.write(strobes, StadiumStrobes.lit(nil, over, false, nil))
+		t += frames[k]
+		k = k % #frames + 1
+	end
+	print(string.format("      burst on the light, uneven frames: %d edges in %.1f s", edges, span))
+	assert(math.abs(edges - D.FLASH_CAP_RATE * span) <= 1, edges .. " edges")
 end)
 
 test("VenueLevel.hit: no strip hit under reduce motion", function()
