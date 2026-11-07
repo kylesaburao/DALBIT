@@ -17,8 +17,8 @@ The rules
   cross azimuth 0 is cut there, so every window runs From < To inside one turn.
 - The stage point: over the floor's centre, midway up the clear volume from the clearance plane to the rings' lowest
   reach (the lowest underside, ZMin, at the ripple's trough).
-- The stands: the band about the floor's centre from the terraces' nearest edge out the terraces' depth, from the
-  terraces' floor to a standing head over it.
+- The stands: the concourse roof's band about the floor's centre, from the first inner wall out to the glazing and
+  from the roof's top to the drum's top; a band that doesn't run outward and upward is refused.
 
 API
     OUTWARD, INWARD                       a lens's yaw off its azimuth
@@ -36,7 +36,7 @@ API
     sector(centre, r0, r1, a0, a1, step) -> polygon   an annular sector, its arcs sampled at least every step degrees
     segment_gap(poly, a, b) -> studs      a convex polygon to a segment's distance, 0 when they meet
     stage_z(ceiling_z, rings, travel) -> z
-    stands(centre, outlines, z, depth, head) -> {InnerR, OuterR, ZMin, ZMax}
+    stands(wall_r, glazing_r, roof_z, drum_z) -> {InnerR, OuterR, ZMin, ZMax}   (ValueError when it inverts)
 Run its test from the repo root: python3 studio/context/tests/seoul_production_emitters_test.py
 """
 import math
@@ -206,13 +206,10 @@ def stage_z(ceiling_z, rings, travel):
     return share_between(ceiling_z, min(r["ZMin"] for r in rings) - travel, HALF)
 
 
-def _nearest(centre, outline):
-    return min(monitors._segment_distance(centre, outline[i], outline[(i + 1) % len(outline)])
-               for i in range(len(outline)))
-
-
-def stands(centre, outlines, z, depth, head):
-    """The module docstring's stands: outlines the terraces' plan outlines, z their floor, depth how deep each is, head
-    a standing head's height over it."""
-    near = min(_nearest(centre, o) for o in outlines)
-    return dict(InnerR=near, OuterR=near + depth, ZMin=z, ZMax=z + head)
+def stands(wall_r, glazing_r, roof_z, drum_z):
+    """The module docstring's stands: wall_r the first inner wall's radius, glazing_r the glazing's, roof_z the
+    concourse roof's top, drum_z the drum's top."""
+    if wall_r >= glazing_r or roof_z >= drum_z:
+        raise ValueError("seoul_production_emitters: the stands' band inverts (r %r to %r, z %r to %r)"
+                         % (wall_r, glazing_r, roof_z, drum_z))
+    return dict(InnerR=wall_r, OuterR=glazing_r, ZMin=roof_z, ZMax=drum_z)
