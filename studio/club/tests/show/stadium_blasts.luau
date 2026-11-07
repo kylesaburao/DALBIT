@@ -141,7 +141,7 @@ test("the three rings' radii come from their Head rows, inside out", function()
 end)
 
 test(
-	"the jets' merge takes Speed, Size, Rate, Brightness and LightInfluence from Kit; the column is about 30 studs high",
+	"the jets' merge takes Speed, Size, Brightness and LightInfluence from Kit and keeps ECLIPSE's Rate; the column is about 30 studs high",
 	function()
 		local original = table.clone(ClubBlastsConfig.Co2)
 		local co2 = StadiumBlastsPlan.co2(ClubBlastsConfig.Co2, B)
@@ -153,11 +153,10 @@ test(
 		end
 		eq(co2.Speed, B.Co2.Speed, "speed")
 		eq(co2.Size, B.Co2.Size, "size")
-		eq(co2.Rate, B.Co2.Rate, "rate")
+		eq(co2.Rate, ClubBlastsConfig.Co2.Rate, "the stadium's jets take ECLIPSE's rate")
 		eq(co2.Brightness, B.Co2.Brightness, "brightness")
 		eq(co2.Drag, ClubBlastsConfig.Co2.Drag, "drag")
 		eq(ClubBlastsConfig.Co2.Speed[1] ~= co2.Speed[1], true, "ECLIPSE's speed is its own")
-		eq(ClubBlastsConfig.Co2.Rate ~= co2.Rate, true, "ECLIPSE's rate is its own")
 		eq(ClubBlastsConfig.Co2.LightInfluence ~= co2.LightInfluence, true, "ECLIPSE's light influence is its own")
 		-- under Drag a puff rises speed / Drag * (1 - exp(-Drag * life))
 		local middle = (co2.Speed[1] + co2.Speed[2]) / 2

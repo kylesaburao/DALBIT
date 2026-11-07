@@ -17,7 +17,8 @@
 --   StadiumBlastsPlan.rings(plan) -> { Ring }
 --     the Head rows of Names.Group.Ring by radius round the Centre, inside out: each ring's radius and the rows' height
 --   StadiumBlastsPlan.co2(config, blasts) -> ClubBlastsConfig.Co2
---     ECLIPSE's jet values with blasts.Co2's Speed, Size, Rate, Brightness and LightInfluence
+--     ECLIPSE's jet values with blasts.Co2's Speed, Size, Brightness and LightInfluence
+--     (Rate stays ClubBlastsConfig.Co2.Rate)
 --   StadiumBlastsPlan.confetti(plan, config, blasts) -> ClubBlastsConfig.Confetti
 --     ECLIPSE's confetti values with blasts.Confetti's Size and Fade, and Speed the middle speed (the fall from the
 --     lowest ring's emit plane to the floor, over Land seconds) less and plus SpeedSpread of it
@@ -42,7 +43,7 @@ export type Vec3 = StadiumHazePlan.Vec3
 export type Values = {
 	ParapetR: number,
 	ParapetTop: number,
-	Co2: { Speed: { number }, Size: { number }, Rate: number, Brightness: number, LightInfluence: number },
+	Co2: { Speed: { number }, Size: { number }, Brightness: number, LightInfluence: number },
 	Confetti: {
 		BandWidth: number,
 		Wedges: number,
@@ -144,7 +145,7 @@ end
 function StadiumBlastsPlan.co2(config: ClubBlastsConfig.Co2, blasts: Values): ClubBlastsConfig.Co2
 	local c = table.clone(config)
 	c.Speed, c.Size = blasts.Co2.Speed, blasts.Co2.Size
-	c.Rate, c.Brightness = blasts.Co2.Rate, blasts.Co2.Brightness
+	c.Brightness = blasts.Co2.Brightness
 	c.LightInfluence = blasts.Co2.LightInfluence
 	return table.freeze(c)
 end
