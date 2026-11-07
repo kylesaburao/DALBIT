@@ -1,8 +1,8 @@
 --!strict
 -- The laser rig contract's fixture (brief 51 item 62): plan data in the shape the generators will emit for the new
 -- emitter sets, so the level engine is written and tested before the geometry exists. Hand-written, ILLUSTRATIVE: the
--- generators place the real emitters (b1's next step) and the user sees the placements first. Read through the contract
--- by studio/club/tests/show/laser_rig.luau; its shapes are studio/club/client/RigTypes.luau's.
+-- generators place the real emitters (plans/render_plan.py's CLUB_LASERS_BOOTH and CLUB_LASERS_WALL). Read through the
+-- contract by studio/club/tests/show/laser_rig.luau; its shapes are studio/club/client/RigTypes.luau's.
 --
 -- Stadium, Production: Names (the laser family and the plan's aim classes with the new Deck and Rim), Fixtures (the new
 -- sets' 20 rows, appended after today's 72 in the real plan, ids Laser073 on) and Anchors. Positions are SeoulShowPlan's
