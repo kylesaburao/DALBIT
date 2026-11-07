@@ -1,20 +1,21 @@
 --!strict
 -- PatternPlan: which stretches of a track play a high-energy laser pattern (brief 46 items 62 and 64), compiled once per
 -- track. A phrase's energy is its mean Energy over the track's top phrase mean. A cue with a room row, inside a phrase,
--- takes a pattern when (a calm row only inside a drop: a drop phrase or a phrase holding a major drop):
---   - its row has rapid and the phrase's energy reaches rapid.minEnergy; or
---   - the phrase holds a major drop (a peak, high energy by definition); or
---   - the phrase is a drop phrase (dropShare of its beats in drop sections) or the track is in the hard set, and its
---     energy reaches params.minEnergy;
--- and the stretch is at least minBeats, so a drop's four-beat landing keeps its own look. Otherwise, and on BASELINE (no
--- row), the scene's own look plays. Patterns take turns: the track's first phrase with a pattern fires, the next draws
+-- takes a pattern when the stretch is at least minBeats, so a drop's four-beat landing keeps its own look, and:
+--   - a calm row: never outside a drop, a drop phrase (dropShare of its beats in drop sections) or a phrase holding a major
+--     drop (a peak), and inside one by the rules below;
+--   - on a track in the hard set: its drop phrases first, however long, then its loudest other phrases while each brings
+--     the patterns' time nearer hardShare of the track's phrase time. Their calm rows' stretches don't fire or count;
+--   - on any other track: its row has rapid and the phrase's energy reaches rapid.minEnergy; or the phrase holds a peak;
+--     or it is a drop phrase and its energy reaches params.minEnergy.
+-- Otherwise, and on BASELINE (no row), the scene's own look plays. Patterns take turns: the track's first phrase with a pattern fires, the next draws
 -- shapes, and so on; a phrase's stretches share one pattern, so a pattern changes only on a phrase. rapid_fire's step is
 -- fastStep at fastEnergy and over, else slowStep, through Comfort.subdivision at the stretch's tempo and the flash cap, so a
 -- 16th past the cap plays as an 8th. Before the first phrase start the grid runs back by the first phrase's length.
 --
 -- API:
---   PatternPlan.pick(params, rapid, hard, drop, peak, energy, calm?) -> boolean
---     whether a phrase's stretch takes a pattern, by the rules above;
+--   PatternPlan.pick(params, rapid, drop, peak, energy, calm?) -> boolean
+--     whether a phrase's stretch on a track outside the hard set takes a pattern, by the rules above;
 --   PatternPlan.compile(input) -> Outcome<Plan>
 --     the plan's spans in beat order, each with its LaserRow (a look of RoomNames' RapidFire or TowerShapes), frozen.
 --     Reason.InvalidInput for invalid params or a non-positive flash cap;
@@ -69,7 +70,7 @@ local function unit(x: number): boolean
 end
 
 local function validParams(p: LaserPatternParams): boolean
-	local energies = unit(p.minEnergy) and unit(p.fastEnergy) and unit(p.dropShare)
+	local energies = unit(p.minEnergy) and unit(p.fastEnergy) and unit(p.dropShare) and unit(p.hardShare)
 	local steps = positive(p.fastStep) and positive(p.slowStep) and positive(p.hitEvery) and positive(p.firePeriod)
 	local fire = p.fireDuty > 0 and p.fireDuty <= 1 and #p.fireGroups > 0 and positive(p.groupBars)
 	local groups = positive(p.chaseSectors) and positive(p.alternateSectors) and unit(p.randomShare)
@@ -81,19 +82,18 @@ end
 function PatternPlan.pick(
 	params: LaserPatternParams,
 	rapid: LaserRapid?,
-	hard: boolean,
 	drop: boolean,
 	peak: boolean,
 	energy: number,
 	calm: boolean?
 ): boolean
-	if calm == true then
-		return drop or peak
+	if calm == true and not (drop or peak) then
+		return false
 	end
 	if peak or (rapid ~= nil and energy >= rapid.minEnergy) then
 		return true
 	end
-	return (drop or hard) and energy >= params.minEnergy
+	return drop and energy >= params.minEnergy
 end
 
 -- the beats of [a, b) that lie in drop sections
@@ -149,6 +149,57 @@ local function phrasesOf(input: PlanInput): { Phrase }
 	return phrases
 end
 
+-- the seconds from one beat to another, 0 off the map
+local function secondsOf(map: BeatMap.BeatMap, a: number, b: number): number
+	local from, to = BeatMap.timeAt(map, a), BeatMap.timeAt(map, b)
+	return if from ~= nil and to ~= nil then to - from else 0
+end
+
+-- the seconds of a phrase's stretches long enough for a pattern, calm rows' only when withCalm
+local function stretchSeconds(input: PlanInput, phrase: Phrase, withCalm: boolean): number
+	local total = 0
+	for _, entry in input.cues.entries do
+		local a, b = math.max(entry.startBeat, phrase.startBeat), math.min(entry.endBeat, phrase.endBeat)
+		local row = entry.row
+		if row ~= nil and b - a >= input.params.minBeats and (withCalm or row.laser.calm ~= true) then
+			total += secondsOf(input.clock.map, a, b)
+		end
+	end
+	return total
+end
+
+-- the phrases a hard-set track gives its patterns: every drop, then the loudest others (ties the earliest) while each
+-- brings the patterns' time nearer hardShare of the track's phrase time
+local function hardPhrases(input: PlanInput, phrases: { Phrase }): { [Phrase]: boolean }
+	local chosen: { [Phrase]: boolean } = {}
+	local others: { Phrase } = {}
+	local taken, total = 0, 0
+	for _, phrase in phrases do
+		total += secondsOf(input.clock.map, phrase.startBeat, phrase.endBeat)
+		if phrase.drop or phrase.peak then
+			chosen[phrase] = true
+			taken += stretchSeconds(input, phrase, true)
+		else
+			table.insert(others, phrase)
+		end
+	end
+	table.sort(others, function(a: Phrase, b: Phrase): boolean
+		if a.energy ~= b.energy then
+			return a.energy > b.energy
+		end
+		return a.startBeat < b.startBeat
+	end)
+	local target = input.params.hardShare * total
+	for _, phrase in others do
+		local seconds = stretchSeconds(input, phrase, false)
+		if seconds > 0 and taken + seconds / 2 <= target then
+			chosen[phrase] = true
+			taken += seconds
+		end
+	end
+	return chosen
+end
+
 -- rapid_fire's step at the stretch's tempo, under the cap
 local function stepOf(input: PlanInput, phrase: Phrase, startBeat: number, endBeat: number): number
 	local p = input.params
@@ -200,7 +251,9 @@ function PatternPlan.compile(input: PlanInput): Outcome<Plan>
 	end
 	local spans: { Span }, starts: { number } = {}, {}
 	local turns, shapes = 0, 0
-	for _, phrase in phrasesOf(input) do
+	local phrases = phrasesOf(input)
+	local chosen = if input.hard then hardPhrases(input, phrases) else nil
+	for _, phrase in phrases do
 		local pattern: LaserPattern? = nil
 		local firstShape = shapes
 		for _, entry in input.cues.entries do
@@ -208,7 +261,11 @@ function PatternPlan.compile(input: PlanInput): Outcome<Plan>
 			local row = entry.row
 			if row ~= nil and b - a >= p.minBeats then
 				local own = row.laser
-				if PatternPlan.pick(p, own.rapid, input.hard, phrase.drop, phrase.peak, phrase.energy, own.calm) then
+				local inDrop = phrase.drop or phrase.peak
+				local takes = if chosen == nil
+					then PatternPlan.pick(p, own.rapid, phrase.drop, phrase.peak, phrase.energy, own.calm)
+					else chosen[phrase] == true and (own.calm ~= true or inDrop)
+				if takes then
 					if pattern == nil then
 						turns += 1
 						pattern = if turns % 2 == 1 then PATTERN.Fire else PATTERN.Shapes

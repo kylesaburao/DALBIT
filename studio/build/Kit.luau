@@ -8406,13 +8406,15 @@ do
 	-- tunnelRadius and tunnelCenterY keep SUPERNOVA's ring wide, from the bottom of the tilt range to a little short of the
 	-- top; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on hits"). Pulse timings and
 	-- levels stay ECLIPSE's. patterns: rapid firing and tower shapes (Show/RoomTypes.LaserPatternParams gives each field):
-	-- a phrase takes them at 0.8 of its track's top phrase energy, 16ths from 0.9, a stretch of at least 8 beats, which
-	-- leaves a drop's 4-beat landing alone; each fire group holds 2 bars, each shape 4 (the user's answer), the shapes
+	-- on a club track a phrase takes them at 0.8 of its track's top phrase energy, 16ths from 0.9, a stretch of at least 8
+	-- beats, which leaves a drop's 4-beat landing alone; a hard track gives them its drops, then its loudest phrases up to
+	-- hardShare of its phrase time (item 72, the user: "About half of a hard track"); each fire group holds 2 bars, each shape 4 (the user's answer), the shapes
 	-- in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross
 	local STADIUM_LASER_PATTERNS = table.freeze({
 		minEnergy = 0.8,
 		fastEnergy = 0.9,
 		dropShare = 0.5,
+		hardShare = 0.5,
 		minBeats = 8,
 		fastStep = 0.25,
 		slowStep = 0.5,
