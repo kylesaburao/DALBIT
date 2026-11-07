@@ -6,7 +6,7 @@
 --   RigStadiumSetup.bodiesOf(venue) -> { string }             the Workspace folders of every NPC body the venue's rays can meet
 --   RigStadiumSetup.values(venue, beams, floorY) -> heads, lasers, cones?    the values below
 --   RigStadiumSetup.paletteOf() -> VenueColours.Palette       the rig's colours
---   RigStadiumSetup.levelsOf(deps, show) -> Levels?           the heads' BASELINE levels
+--   RigStadiumSetup.levelsOf(deps, show, beams) -> Levels?    the heads' BASELINE levels
 --   RigStadiumSetup.baseLasersOf(deps, show, levels) -> Base?  the lasers' BASELINE look (StadiumBaseLasers), on ECLIPSE's
 --     published rave values (levels'), the room's projectors, the ease's Kit.Detail.LASER_FADE and the flash gap, the Club
 --     sweep's Kit.Detail LASER_FAN, LASER_SWEEP, LASER_PERIOD, LASER_TILT_PERIOD, HEAD_SPREAD_MIN and DROP_TIME, Show.RoomClub's
@@ -19,6 +19,7 @@
 --   RigStadiumSetup.stripsOf(deps, show, scope, watch, keys) -> Strips?   the LED strips and bars
 --   RigStadiumSetup.strobesOf(deps, show, watch) -> Strobes?  the LED bars' strobe lights
 --   RigStadiumSetup.fixturesOf(deps, watch, keys, washRange) -> Fixtures?  the washes and cabinets
+--   RigStadiumSetup.ringsOf(deps, plan, floorY, watch, scope) -> Rings?  the five rings' ride
 --   The head levels run on ECLIPSE's published rave values (ClubRave.params of Kit.ClubLife.Client, Kit's publishing of
 --   Kit.ClubLife.Rave), the venue's hard list (Kit.Sound.Party of its Lists.Hard), Kit.ClubLife.Tempo, the heads' cue list
 --   of the venue's Show.Cues (RaveShow.trackCues) and its Show.Flash.MaxRate; a venue whose Rave isn't Kit.ClubLife.Rave
@@ -51,6 +52,9 @@
 --   The LED bars' strobe lights: StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound.
 --   The drum washes, haze cabinets and sensor and monitor lenses: StadiumFixtures, the first two's keys SeoulRoom.keys of
 --   the plan; all warned and left as built with no plan.
+--   The rings' ride: StadiumRings over the venue entry's Ripple (RingRipple.Values) and the venue's shared beat
+--   (ClubBeatPlace.source, required at the call, since it waits for the published Configuration). An entry with no Ripple, or
+--   no plan or floor, warns once and the rings stay at the top.
 -- State: none at module level; what each function makes is its session's. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.RigStadiumSetup. Mirror of studio/club/client/RigStadiumSetup.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_session.luau (its header has the sources).
@@ -63,6 +67,7 @@ local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
 local RoomSettings = require("./RoomSettings")
 local RigWatch = require("./RigWatch")
+local RingRipple = require("./RingRipple")
 local SeoulRoom = require("./SeoulRoom")
 local LaserFan = require("./LaserFan")
 local StadiumBaseLasers = require("./StadiumBaseLasers")
@@ -71,6 +76,7 @@ local StadiumCones = require("./StadiumCones")
 local StadiumFixtures = require("./StadiumFixtures")
 local StadiumHaze = require("./StadiumHaze")
 local StadiumMoments = require("./StadiumMoments")
+local StadiumRings = require("./StadiumRings")
 local StadiumStrips = require("./StadiumStrips")
 local StadiumStrobes = require("./StadiumStrobes")
 local VenueBeams = require("./VenueBeams")
@@ -101,6 +107,8 @@ export type Deps = {
 -- the venue entry fields the plan lookup and the haze read (a Kit.ShowVenues entry; only the stadium's has a Haze and a
 -- Plan)
 type HazeEntry = { Id: string, Plan: string?, Haze: unknown? }
+-- the venue entry field the rings' ride reads (only the stadium's has it)
+type RippleEntry = { Ripple: unknown? }
 -- the fields of a venue's plan module the cones read, each checked as it is read
 type FloorPlan = { Root: { z: number }?, Production: { Spots: { Floor: { Z: number }? }? }? }
 
@@ -280,7 +288,7 @@ end
 
 -- the heads' BASELINE levels on ECLIPSE's published rave values (the header's), or nil, warned, when the venue's Rave
 -- isn't ECLIPSE's or the values don't parse
-local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.Levels?
+local function levelsOf(deps: Deps, show: RaveRigVenue.Handle, beams: VenueBeams.Beams): VenueHeadLevels.Levels?
 	local venue = deps.venue
 	local P = if venue.Rave == Kit.ClubLife.Rave then ClubRave.params(Kit.ClubLife.Client) else nil
 	if P == nil then
@@ -313,7 +321,7 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 		calmRate = venue.Show.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = deps.warn,
-		momentFactor = StadiumMoments.factor(show.manifest, P.cones, deps.warn),
+		momentFactor = StadiumMoments.factor(show.manifest, P.cones, beams, deps.warn),
 	})
 end
 
@@ -517,6 +525,35 @@ local function fixturesOf(
 	})
 end
 
+-- the five rings' ride (the header's), or nil, warned, with no Ripple, plan or floor
+local function ringsOf(
+	deps: Deps,
+	plan: unknown?,
+	floorY: number?,
+	watch: RigWatch.Watch,
+	scope: Scope.Scope
+): StadiumRings.Rings?
+	local entry: RippleEntry = deps.venue
+	local ripple = entry.Ripple
+	if ripple == nil or type(ripple) ~= "table" or plan == nil or floorY == nil then
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): no Ripple, plan or floor; the rings stay at the top")
+		return nil
+	end
+	return StadiumRings.new({
+		venueId = deps.venueId,
+		rig = deps.rig,
+		plan = plan :: StadiumRings.Plan,
+		values = ripple :: RingRipple.Values,
+		floorY = floorY,
+		source = function(venue: string)
+			return require("./ClubBeatPlace").source(venue)
+		end,
+		watch = watch,
+		scope = scope,
+		warn = deps.warn,
+	})
+end
+
 return table.freeze({
 	MODULE = MODULE,
 	bodiesOf = bodiesOf,
@@ -532,4 +569,5 @@ return table.freeze({
 	stripsOf = stripsOf,
 	strobesOf = strobesOf,
 	fixturesOf = fixturesOf,
+	ringsOf = ringsOf,
 })

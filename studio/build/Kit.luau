@@ -8589,6 +8589,13 @@ do
 				HeadRestGroups = 4,
 				-- seconds a head standing down fades out, and its replacement in, so neither pops
 				HeadRestFade = 0.6,
+				-- share of the floor's half: the size of a special moment's shapes on the floor (StadiumMoments, in place of
+				-- the rave's MomentRing). The floor is round and the fan's ends reach root 2 of this, its farthest, so this is
+				-- the largest round share that keeps the circle, the fan and the eight inside the floor's edge
+				MomentRing = 0.7,
+				-- share of the way from the floor up to the head's height at which a special moment aims (StadiumMoments, in
+				-- place of the rave's Air): the floor itself, so the shape's pools move across the crowd
+				MomentAir = 0,
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,
@@ -8798,6 +8805,29 @@ do
 				Fade = 4,
 				-- the level is kept in this many steps, so the emitters are written only when it moves a step
 				Steps = Kit.Detail.BEAM_FADE_STEPS,
+			}),
+			-- the five top rings' sine ripple, inner to outer (RingRipple, StadiumRings; brief 46 item 77). Client only: no Build or
+			-- context constructor and no show compile reads it
+			Ripple = table.freeze({
+				-- studs a ring falls from its built height at the wave's trough; the built height is the top of its travel
+				Travel = 6,
+				-- cycles each ring runs behind the next ring in: half a wave across the five
+				LagCycles = 1 / 8,
+				-- bars per cycle at or under EnergyCalm and at or over EnergyHigh; between them the rate in cycles per bar
+				-- runs linearly
+				CalmBarsPerCycle = 16,
+				HighBarsPerCycle = 4,
+				-- the show's saved energy at a downbeat (Show/Energy, in Beat.EnergyStep buckets): the stadium's tracks read
+				-- 0 to 0.6 but for two bars at 0.8 in one ECLIPSE track
+				EnergyCalm = 0,
+				EnergyHigh = 0.6,
+				-- bars the rings take to ease down from the top at a song's first downbeat, and back up before its last beat
+				EaseBars = 4,
+				-- studs a ring's shown drop must move before anything is written again
+				DropStep = 0.02,
+				-- studs a second a ring may move toward its place after a seek, a skip or a reduce motion change: over the
+				-- fastest the wave itself moves (pi * Travel per cycle, at HighBarsPerCycle and any track's tempo)
+				SlewMax = 8,
 			}),
 			-- the stadium's CO2 jets, fog and confetti (StadiumBlastsPlan, StadiumBlasts; brief 46 item 37): only what
 			-- differs from ECLIPSE's (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). No Build or context
@@ -11632,6 +11662,13 @@ Kit.SeoulSwap = {
 -- lit and driven by the stadium's show (answer 63). LiftDoor names Kit.Finish's lift leaf
 -- finish for the Seoul rows' "K:" finish keys. Each entry is shaped as a Kit.Palette swatch ({ material, colour }), so a
 -- finish resolver applies it as any swatch.
+-- The stadium floor's bands (brief 46 item 75, the user: "Brass, but not metal"): Palette Brass's colour, matte.
+Kit.SeoulStadium = {
+	Finish = {
+		FloorBand = { M.SmoothPlastic, Kit.Palette.Brass[2] },
+	},
+}
+
 Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
