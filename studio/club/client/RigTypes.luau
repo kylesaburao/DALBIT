@@ -24,7 +24,8 @@
 --            -- (the rings at the ripple's lowest)
 --
 -- Kit's shape (Kit.ShowVenues.<id>.Rig; each field's meaning beside STADIUM_RIG in Kit): KitRig, KitSet, KitWindow, and
--- KitNames for Kit.LaserRigNames.
+-- KitNames for Kit.LaserRigNames. A KitWindow's Low is nil where each lens's lowest comes from the plan at run time
+-- (today's stadium classes, Out, Wall, Speaker and Down); KitNames.Aim holds those classes and the new sets'.
 --
 -- The stadium plan's shapes (SeoulShowPlan.Production, emitted by the seoul_production generators):
 --   PlanRow        -- a Fixtures row as the plan types it today
@@ -88,7 +89,7 @@ export type KitSet = {
 	RadiusShare: number?,
 	MastShare: number?,
 }
-export type KitWindow = { Pan: number, Low: number, High: number }
+export type KitWindow = { Pan: number, Low: number?, High: number }
 export type KitRig = {
 	Sets: { [string]: KitSet },
 	Aims: { [string]: KitWindow },
@@ -98,7 +99,17 @@ export type KitRig = {
 }
 export type KitNames = {
 	Set: { Towers: string, Centre: string, Edge: string, Stacks: string, Booth: string, Walls: string },
-	Aim: { Deck: string, Rim: string, Stack: string, Booth: string, Sheet: string },
+	Aim: {
+		Out: string,
+		Wall: string,
+		Speaker: string,
+		Down: string,
+		Deck: string,
+		Rim: string,
+		Stack: string,
+		Booth: string,
+		Sheet: string,
+	},
 	Cluster: { Zone: string, Run: string, Set: string, Wall: string },
 	Mirror: { Round: string, Across: string },
 	On: { Deck: string, Rim: string, Booth: string, Walls: string },

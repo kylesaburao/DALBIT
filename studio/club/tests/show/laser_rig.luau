@@ -91,11 +91,13 @@ local function rigChecks(label: string, rig: KitRig)
 			lenses = lenses and set.LensMin >= rig.Clearance.OverFloor
 		end
 		if set.Stage and set.Aim ~= nil then
-			stage = stage and rig.Aims[set.Aim].Low > 0 and set.LensMin == nil
+			local low = rig.Aims[set.Aim].Low
+			stage = stage and low ~= nil and low > 0 and set.LensMin == nil
 		end
 	end
 	for aim, w in rig.Aims do
-		windows = windows and AIMS[aim] == true and w.Pan > 0 and (w.Low == nil or w.Low <= w.High)
+		local low = w.Low
+		windows = windows and AIMS[aim] == true and w.Pan > 0 and (low == nil or low <= w.High)
 	end
 	local anchored = MIRRORS[rig.Mirror.Rule] == true
 	for _, a in rig.Anchors do
@@ -166,21 +168,25 @@ do
 	-- corner's beams touch both
 	local lens = Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
 	local w = ECLIPSE.Aims[NAMES.Aim.Stack]
-	local west, south = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T
-	local glass = Plan.PLATE - Plan.GLASS_IN
-	local inside, touches = true, false
-	for _, q in Plan.CLUB_LASERS do
-		for _, corner in { { west, south }, { west, glass }, { glass, south }, { glass, glass } } do
-			local run = math.sqrt((corner[1] - q[1]) ^ 2 + (corner[2] - q[2]) ^ 2)
-			local hi, lo = lens + run * math.tan(math.rad(w.High)), lens + run * math.tan(math.rad(w.Low))
-			inside = inside and hi <= under + EPS and lo >= e.OverFloor - EPS
-			touches = touches or (math.abs(hi - under) < EPS and math.abs(lo - e.OverFloor) < EPS)
+	local low = w.Low
+	check(low ~= nil, "ECLIPSE stacks: the aim window has a fixed Low")
+	if low ~= nil then
+		local west, south = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T
+		local glass = Plan.PLATE - Plan.GLASS_IN
+		local inside, touches = true, false
+		for _, q in Plan.CLUB_LASERS do
+			for _, corner in { { west, south }, { west, glass }, { glass, south }, { glass, glass } } do
+				local run = math.sqrt((corner[1] - q[1]) ^ 2 + (corner[2] - q[2]) ^ 2)
+				local hi, lo = lens + run * math.tan(math.rad(w.High)), lens + run * math.tan(math.rad(low))
+				inside = inside and hi <= under + EPS and lo >= e.OverFloor - EPS
+				touches = touches or (math.abs(hi - under) < EPS and math.abs(lo - e.OverFloor) < EPS)
+			end
 		end
+		check(
+			w.Pan == Kit.Detail.LASER_SWEEP and low < 0 and w.High > 0 and inside and touches,
+			"ECLIPSE stacks: the aim window keeps every beam between OverFloor and the halo's underside across the club"
+		)
 	end
-	check(
-		w.Pan == Kit.Detail.LASER_SWEEP and w.Low < 0 and w.High > 0 and inside and touches,
-		"ECLIPSE stacks: the aim window keeps every beam between OverFloor and the halo's underside across the club"
-	)
 end
 
 -- the stadium: today's rows and the fixture's as emitters
