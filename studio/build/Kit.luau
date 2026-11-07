@@ -1608,6 +1608,17 @@ Kit.Atmosphere.Panel = {
 	-- an automatic event night's lock (brief 18 item 15): while SkySync's LockAttribute is true the server refuses crowd
 	-- and event changes, and the CROWD row shows EVENT lit, the levels disabled, and LockReason under its heading.
 	-- LockAttribute and LockReason are Kit.Atmosphere.EventNights' own, set below it
+	-- the control dashboard (brief 54 items 6 to 9, StaffLayout), px at ReferenceHeight on Kit.Display's grid: the
+	-- category rail, and the one detail pane that opens beside it on the side away from the edge discs
+	RailWidth = 70 * Kit.Display.Unit, -- the rail: a category's name and its state on one row
+	PaneWidth = 112 * Kit.Display.Unit, -- the detail pane: a venue's four chips on one row, a track's title and its tag
+	CategoryHeight = 11 * Kit.Display.Unit, -- a category row and a pane's list row: a step past a chip, a touch target
+	ColumnPadding = 6 * Kit.Display.Unit, -- inside the rail and the pane on every side: a step past PanelPadding
+	-- a rail group's heading (EVERYWHERE, VENUES, PEOPLE): its line and the air above it that parts the groups
+	GroupHeadHeight = 7 * Kit.Display.Unit,
+	FadeHeight = 7 * Kit.Display.Unit, -- the bottom fade over a scrolling column: the cue that more lies below
+	-- px between the rail's rows, off the grid: a hairline of air, so a lit row's ring never meets the next
+	RailGap = 2,
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
