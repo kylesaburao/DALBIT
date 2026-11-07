@@ -3,6 +3,7 @@
 
 Production: python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py
 Required validation: add --check; --first is a staging scope, never publish acceptance.
+Once, when the fingerprint's mechanism changes: add --verify-reads, which writes nothing.
 """
 import argparse
 import hashlib
@@ -12,21 +13,43 @@ import sys
 import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generate as export
+import kit_reads
 
 TOOLS = Path(__file__).resolve().parent
 REPO = export.REPO
 RUNNER = TOOLS / "extract_numerics.luau"
 OUTPUT = REPO / "studio/club/client/PreparedNumerics"
 MANIFEST = TOOLS / "numerics_manifest.json"
+KIT_READS_TRACER = REPO / "studio/club/tests/KitReads.luau"
+KIT_FILE = export.kit_source.KIT_MODULES[0]
+KIT_READS_KEY = KIT_FILE + "#reads"
 FORMAT_VERSION = 1
 
 
-def dependency_state():
+def dependency_state(kit_reads_digest):
+    """Every input file's hash, with Kit's files replaced by the digest of the Kit values the compiler reads."""
     dependencies, _ = export.dependency_state()
-    for path in [Path(__file__).resolve(), RUNNER]:
+    for path, _text in export.kit_source.kit_files(str(REPO)):
+        del dependencies[path]
+    for path in [Path(__file__).resolve(), TOOLS / "kit_reads.py", RUNNER, KIT_READS_TRACER]:
         dependencies[str(path.relative_to(REPO))] = export.digest(path.read_bytes())
+    dependencies[KIT_READS_KEY] = kit_reads_digest
     digest = export.digest(json.dumps(dependencies, sort_keys=True, separators=(",", ":")).encode())
     return dependencies, digest
+
+
+def compile_tracks(mode, read_paths=()):
+    """Runs the compiler; returns its coverage, its prepared tracks and {read path: digest} of Kit's values."""
+    records, prepared = export.run_compiler(mode, runner=RUNNER, extra=("\n".join(read_paths),))
+    coverage = [record for record in records if 'kitReads' not in record]
+    rows = [row for record in records if 'kitReads' in record for row in record['kitReads']]
+    files = dict(export.kit_source.kit_files(str(REPO)))
+    return coverage, prepared, kit_reads.read_digests(rows, files[KIT_FILE], ''.join(files.values()))
+
+
+def first_changed_read(saved, current):
+    """The first read path, in sorted order, whose value differs from the saved one; None when all match."""
+    return next((path for path in sorted(set(saved) | set(current)) if saved.get(path) != current.get(path)), None)
 
 
 def validate(coverage, tracks, first):
@@ -78,12 +101,16 @@ def verify_modules(metadata):
 def reflow_saved():
     metadata = json.loads(MANIFEST.read_text())
     verify_modules(metadata)
-    dependencies,_ = dependency_state()
+    saved_reads = metadata['kitReads']
+    dependencies,_ = dependency_state(kit_reads.overall_digest(saved_reads))
     changed = {path for path in set(dependencies)|set(metadata['dependencies']) if dependencies.get(path) != metadata['dependencies'].get(path)}
     emitters = {str(TOOLS.relative_to(REPO)/name) for name in ('generate.py','generate_numerics.py','sharing.py')}
     if changed-emitters:
         raise ValueError('saved numerical inputs changed; full regeneration required: '+str(sorted(changed-emitters)))
-    coverage,_ = export.run_compiler('coverage',runner=RUNNER)
+    coverage,_,current_reads = compile_tracks('coverage',sorted(saved_reads))
+    changed_read = first_changed_read(saved_reads,current_reads)
+    if changed_read is not None:
+        raise ValueError('saved numerical inputs changed; full regeneration required: Kit read '+changed_read)
     if coverage != metadata['coverage']:
         raise ValueError('saved numerical input/key/scene inventory changed; full regeneration required')
     first = metadata['scope']=='first'
@@ -99,14 +126,33 @@ def reflow_saved():
         path.write_text(driver)
         _,prepared=export.run_compiler('saved',runner=path)
     print('PHASE reflow saved scene numerics; expensive preparation calls=0; changed emitters='+str(sorted(changed)),flush=True)
-    write_package(coverage,prepared,first)
+    write_package(coverage,prepared,first,saved_reads)
 
 
-def write_package(coverage, prepared, first):
+def write_package(coverage, prepared, first, kit_read_digests=None):
+    kit_read_digests = kit_read_digests if kit_read_digests is not None else {}
     tracks = [{**{key: record['data'][key] for key in ('kind','venueId','trackKey','duration','analysisRevision','schemaVersion','inputVersion')},
                'scenes': sorted(record['data']['scenes'])} for record in prepared]
     validate(coverage, tracks, first)
-    dependencies, source_digest = dependency_state()
+    dependencies, source_digest = dependency_state(kit_reads.overall_digest(kit_read_digests))
+    modules = build_modules(prepared, source_digest)
+    directory_inventory(modules,allow_missing=True)
+    OUTPUT.mkdir(parents=True,exist_ok=True)
+    for name,content in modules.items():
+        (OUTPUT/name).write_bytes(content)
+    actual_bytes = sum(directory_inventory(modules).values())
+    metadata = {'moduleBytes':actual_bytes,'formatVersion':FORMAT_VERSION,'scope':'first' if first else 'all','sourceDigest':source_digest,
+                'dependencies':dependencies,'kitReads':kit_read_digests,'coverage':coverage,'tracks':tracks,
+                'transportBytes':sum(record.get('transportBytes',0) for record in prepared),
+                'sharedModuleCount':sum(name.startswith('Shared') for name in modules),
+                'sharedBytes':sum(len(content) for name,content in modules.items() if name.startswith('Shared')),
+                'modules':{name:{'bytes':len(content),'sha256':export.digest(content)} for name,content in sorted(modules.items())}}
+    MANIFEST.write_text(json.dumps(metadata,sort_keys=True,indent=2)+'\n')
+    print('DONE scene numerics: %d tracks, %d modules, %d raw source bytes' % (len(tracks),len(modules),sum(map(len,modules.values()))),flush=True)
+
+
+def build_modules(prepared, source_digest):
+    """The package's module sources from the prepared tracks; writes nothing."""
     modules = {'Freeze.luau': export.format_luau(export.FREEZE_SOURCE, 'NumericsFreeze')}
     names = {}
     sharing = export.ShowSharing()
@@ -139,27 +185,19 @@ def write_package(coverage, prepared, first):
     source += 'function Index.supported(venueId:string,trackKey:string):boolean\nlocal venue=LOADERS[venueId]\nreturn venue~=nil and venue[trackKey]~=nil\nend\n'
     source += 'function Index.get(venueId:string,trackKey:string):Types.TrackNumerics?\nlocal venue=LOADERS[venueId]\nlocal load=if venue~=nil then venue[trackKey] else nil\nreturn if load~=nil then load() else nil\nend\nreturn table.freeze(Index)\n'
     modules['Index.luau'] = export.format_luau(source, 'NumericsIndex')
-    directory_inventory(modules,allow_missing=True)
-    OUTPUT.mkdir(parents=True,exist_ok=True)
-    for name,content in modules.items():
-        (OUTPUT/name).write_bytes(content)
-    actual_bytes = sum(directory_inventory(modules).values())
-    metadata = {'moduleBytes':actual_bytes,'formatVersion':FORMAT_VERSION,'scope':'first' if first else 'all','sourceDigest':source_digest,
-                'dependencies':dependencies,'coverage':coverage,'tracks':tracks,
-                'transportBytes':sum(record.get('transportBytes',0) for record in prepared),
-                'sharedModuleCount':sum(name.startswith('Shared') for name in modules),
-                'sharedBytes':sum(len(content) for name,content in modules.items() if name.startswith('Shared')),
-                'modules':{name:{'bytes':len(content),'sha256':export.digest(content)} for name,content in sorted(modules.items())}}
-    MANIFEST.write_text(json.dumps(metadata,sort_keys=True,indent=2)+'\n')
-    print('DONE scene numerics: %d tracks, %d modules, %d raw source bytes' % (len(tracks),len(modules),sum(map(len,modules.values()))),flush=True)
+    return modules
 
 
 def check_package(first=False):
     metadata = json.loads(MANIFEST.read_text())
-    dependencies,digest = dependency_state()
+    saved_reads = metadata.get('kitReads',{})
+    dependencies,digest = dependency_state(kit_reads.overall_digest(saved_reads))
     if metadata['formatVersion'] != FORMAT_VERSION or metadata['sourceDigest'] != digest or metadata['dependencies'] != dependencies:
-        raise ValueError('stale numerical compiler/Kit/plan/generator inputs; regenerate saved scene data')
-    coverage,_ = export.run_compiler('coverage',runner=RUNNER)
+        raise ValueError('stale numerical compiler/plan/generator inputs; regenerate saved scene data')
+    coverage,_,current_reads = compile_tracks('coverage',sorted(saved_reads))
+    changed_read = first_changed_read(saved_reads,current_reads)
+    if changed_read is not None:
+        raise ValueError('stale numerical Kit read: '+changed_read+'; regenerate saved scene data')
     if coverage != metadata['coverage']:
         raise ValueError('stale numerical key/scene-stage inventory')
     validate(coverage,metadata['tracks'],first)
@@ -169,22 +207,45 @@ def check_package(first=False):
     print('PASS scene numerical package: exact inputs, keys, scene stages and file hashes current')
 
 
+def verify_reads():
+    """Compiles every track on a Kit pruned to the saved read paths; any byte different means an untraced read mattered."""
+    metadata = json.loads(MANIFEST.read_text())
+    verify_modules(metadata)
+    saved_reads = metadata['kitReads']
+    dependencies,digest = dependency_state(kit_reads.overall_digest(saved_reads))
+    if metadata['sourceDigest'] != digest or metadata['dependencies'] != dependencies:
+        raise ValueError('stale numerical inputs; regenerate before verifying the Kit reads')
+    coverage,prepared,_ = compile_tracks('verify',sorted(saved_reads))
+    if coverage != metadata['coverage']:
+        raise ValueError('pruned Kit changed the numerical key/scene inventory: an untraced Kit read matters')
+    modules = build_modules(prepared,digest)
+    different = sorted(name for name in set(modules)|set(metadata['modules'])
+                       if name not in modules or export.digest(modules[name]) != metadata['modules'].get(name,{}).get('sha256'))
+    if different:
+        raise ValueError('pruned Kit changed %d modules, first %s: an untraced Kit read matters' % (len(different),different[0]))
+    print('PASS verify-reads: %d modules identical on a Kit pruned to %d read paths' % (len(modules),len(saved_reads)))
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--first',action='store_true')
     parser.add_argument('--oracle-first',action='store_true',help='extract first song from the preserved full oracle without numerical planning')
     parser.add_argument('--check',action='store_true')
     parser.add_argument('--from-saved',action='store_true',help='re-emit verified saved numerics only when canonical preparation inputs are unchanged')
+    parser.add_argument('--verify-reads',action='store_true',help='compile on a Kit pruned to the saved read paths and compare every module; writes nothing')
     args=parser.parse_args(argv)
     try:
         if args.check:
             check_package(args.first)
+        elif args.verify_reads:
+            verify_reads()
         elif args.from_saved:
             reflow_saved()
         else:
             first=args.first or args.oracle_first
             mode='oracle' if args.oracle_first else ('first' if first else 'all')
-            write_package(*export.run_compiler(mode,runner=RUNNER),first)
+            coverage,prepared,digests = compile_tracks(mode)
+            write_package(coverage,prepared,first,digests)
     except (OSError,ValueError,KeyError) as error:
         print('FAIL scene numerical package: '+str(error),file=sys.stderr)
         return 1

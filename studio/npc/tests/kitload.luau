@@ -32,9 +32,15 @@ function KitLoad.stubs(hostSrc: string): string
 	return string.sub(hostSrc, first + 1, last)
 end
 
--- Kit, from its source with the host's stubs in front; Kit's require of Plan returns `plan`.
-function KitLoad.load(kitSrc: string, stubsHostSrc: string, plan: any): any
+-- Kit, from its source with the host's stubs in front; Kit's require of Plan returns `plan`. `globals`, when given,
+-- are extra globals Kit loads with (studio/club/tests/KitReads.luau's stand-in `table` library).
+function KitLoad.load(kitSrc: string, stubsHostSrc: string, plan: any, globals: { [string]: any }?): any
 	local env: { [string]: any } = setmetatable({}, { __index = getfenv(1) }) :: any
+	if globals ~= nil then
+		for name, value in globals do
+			env[name] = value
+		end
+	end
 	env.require = function(m: any): any
 		local stubScript = rawget(env, "script")
 		assert(stubScript ~= nil and m == stubScript.Parent.Plan, MODULE .. ": Kit requires only Plan offline")
