@@ -8810,8 +8810,13 @@ do
 				Co2 = table.freeze({
 					-- studs a second straight up: under ClubBlastsConfig's Drag and Life, a column about 30 studs high
 					Speed = table.freeze({ 66, 86 }),
-					-- studs across at the nozzle and at the end of its life: ECLIPSE's three times, as the column is
-					Size = table.freeze({ 3.6, 15 }),
+					-- studs across at the nozzle and at the end of its life: thin, so the jets stand as separate columns
+					-- round the stage and never merge into one oval
+					Size = table.freeze({ 1.2, 5 }),
+					-- puffs a second from each jet: half of ECLIPSE's, thinning each column
+					Rate = 45,
+					-- under ECLIPSE's: with the thin columns, a jet reads white under Bloom and not as a glow
+					Brightness = 0.7,
 				}),
 				Confetti = table.freeze({
 					-- studs across a ring's band, centred on its heads' radius: the three outer rings' bands, which
