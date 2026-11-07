@@ -35,6 +35,10 @@ API:
   its depth is the least overlap over those axes (the distance that would part them). Cylinders and balls are skipped
   and counted, as coplanar skips them, over the same CELL plan hash. Returns {"offenders": [(i, j, depth)] with
   1-based row indices i < j, each pair once, sorted; "checked": parts compared; "skipped": cylinder and ball rows}.
+- PairSweep(corners, deep_tol=PENETRATION_TOL, flat_tol=COPLANAR_TOL, sliver=SLIVER_AREA): solids and coplanar over rows
+  that change a few at a time. offenders(rows) takes {key: row} and returns (solids' offenders, coplanar's offenders),
+  each [(i, j, value)] with keys i < j, sorted: what those two would return for the rows in key order, with keys for row
+  positions. Only pairs with a row that isn't the same object as last call are tested again (PairSweep's docstring).
 - intrusions(volumes, parts, corners, tol=PENETRATION_TOL) -> list[(volume, row, depth)]: every box or wedge row whose
   solid overlaps one of the convex volumes (each given by its corner points, a box's eight) by more than `tol`, by the
   same separating axis test as solids: volume a 0-based index into volumes, row 1-based, sorted. Cylinders and balls
@@ -64,7 +68,7 @@ import os
 import re
 import struct
 import sys
-from typing import Any, Callable, Iterator, NamedTuple, Optional, Sequence
+from typing import Any, Callable, Iterable, Iterator, NamedTuple, Optional, Sequence
 
 import seoul_stadium_geom as geom
 
@@ -520,6 +524,114 @@ def solids(parts: Sequence[Row], corners: CornersFn, tol: float = PENETRATION_TO
             offenders.append((i, j, depth))
     offenders.sort()
     return {"offenders": offenders, "checked": len(found), "skipped": skipped}
+
+
+def _changed_pairs(grid: dict[tuple[int, int], set[int]], boxes: dict[int, Box3], changed: Iterable[int], pad: float
+                   ) -> set[tuple[int, int]]:
+    """Each pair i < j with a changed member whose boxes touch within pad, through its plan hash."""
+    cell_pad = max(pad, 0.0)
+    out: set[tuple[int, int]] = set()
+    for k in changed:
+        for cell in _cells(boxes[k], cell_pad):
+            for m in grid[cell]:
+                if m != k and (min(k, m), max(k, m)) not in out and _touch(boxes[k], boxes[m], pad):
+                    out.add((min(k, m), max(k, m)))
+    return out
+
+
+class PairSweep:
+    """The module docstring's API. A pair's result depends on its two rows and on the topology the rows' shapes take from
+    their first row in key order (_solids), so while the topologies hold, an unchanged pair's result stands; when one
+    differs, every pair is tested again."""
+
+    def __init__(self, corners: CornersFn, deep_tol: float = PENETRATION_TOL, flat_tol: float = COPLANAR_TOL,
+                 sliver: float = SLIVER_AREA) -> None:
+        self._corners, self._deep_tol, self._flat_tol, self._sliver = corners, deep_tol, flat_tol, sliver
+        self._rows: dict[int, Row] = {}
+        self._points: dict[int, list[Vec]] = {}     # the box and wedge rows' corners
+        self._boxes: dict[int, Box3] = {}
+        self._topology: dict[tuple[str, int], list[tuple[int, ...]]] = {}
+        self._deep_grid: dict[tuple[int, int], set[int]] = {}
+        self._flat_grid: dict[tuple[int, int], set[int]] = {}
+        self._grids = ((self._deep_grid, max(-deep_tol, 0.0)), (self._flat_grid, max(flat_tol, 0.0)))
+        self._axes: dict[int, Axes] = {}
+        self._index: dict[int, FaceIndex] = {}
+        self._deep: dict[tuple[int, int], float] = {}
+        self._flat: dict[tuple[int, int], float] = {}
+
+    def _remove(self, k: int) -> None:
+        self._rows.pop(k, None)
+        box = self._boxes.pop(k, None)
+        if box is None:
+            return
+        del self._points[k]
+        self._axes.pop(k, None)
+        self._index.pop(k, None)
+        for grid, pad in self._grids:
+            for cell in _cells(box, pad):
+                grid[cell].discard(k)
+
+    def _add(self, k: int, row: Row) -> None:
+        self._rows[k] = row
+        if row[SHAPE_COLUMN] not in FACE_SHAPES:
+            return
+        self._points[k] = list(self._corners(row))
+        box = self._boxes[k] = _box3(self._points[k])
+        for grid, pad in self._grids:
+            for cell in _cells(box, pad):
+                grid.setdefault(cell, set()).add(k)
+
+    def _shape_key(self, k: int) -> tuple[str, int]:
+        return self._rows[k][SHAPE_COLUMN], len(self._points[k])
+
+    def _first_topologies(self, keys: list[int]) -> dict[tuple[str, int], list[tuple[int, ...]]]:
+        out: dict[tuple[str, int], list[tuple[int, ...]]] = {}
+        for k in keys:
+            if k in self._points:
+                key = self._shape_key(k)
+                if key not in out:
+                    out[key] = faces(self._points[k])
+        return out
+
+    def _test_deep(self, i: int, j: int) -> None:
+        for k in (i, j):
+            if k not in self._axes:
+                self._axes[k] = _axes(self._points[k], self._topology[self._shape_key(k)])
+        depth = _depth(self._points[i], self._axes[i], self._points[j], self._axes[j], self._deep_tol)
+        if depth > self._deep_tol:
+            self._deep[(i, j)] = depth
+
+    def _test_flat(self, i: int, j: int) -> None:
+        for k in (i, j):
+            if k not in self._index:
+                self._index[k] = _face_index(_part_faces(self._points[k], self._topology[self._shape_key(k)]))
+        area = _pair_overlap(self._index[i], self._index[j], self._flat_tol, self._sliver)
+        if area > self._sliver:
+            self._flat[(i, j)] = area
+
+    def offenders(self, rows: dict[int, Row]) -> tuple[list[tuple[int, int, float]], list[tuple[int, int, float]]]:
+        gone = [k for k in self._rows if k not in rows]
+        changed = [k for k, row in rows.items() if self._rows.get(k) is not row]
+        for k in gone + changed:
+            self._remove(k)
+        for k in changed:
+            self._add(k, rows[k])
+        topology = self._first_topologies(sorted(rows))
+        if topology != self._topology:
+            self._topology = topology
+            self._axes, self._index, self._deep, self._flat = {}, {}, {}, {}
+            changed = list(self._points)
+        else:
+            touched = set(gone + changed)
+            self._deep = {p: v for p, v in self._deep.items() if p[0] not in touched and p[1] not in touched}
+            self._flat = {p: v for p, v in self._flat.items() if p[0] not in touched and p[1] not in touched}
+            changed = [k for k in changed if k in self._points]
+        for i, j in _changed_pairs(self._deep_grid, self._boxes, changed, -self._deep_tol):
+            self._test_deep(i, j)
+        for i, j in _changed_pairs(self._flat_grid, self._boxes, changed, self._flat_tol):
+            self._test_flat(i, j)
+        return ([(i, j, v) for (i, j), v in sorted(self._deep.items())],
+                [(i, j, v) for (i, j), v in sorted(self._flat.items())])
 
 
 def intrusions(volumes: Sequence[Sequence[Vec]], parts: Sequence[Row], corners: CornersFn,
