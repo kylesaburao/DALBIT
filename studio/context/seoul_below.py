@@ -50,8 +50,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    CHOICES, DOOR_H, PIT_STOP, S1_PLATE_CUT, STAGE_LEVELS, STOP_NAMES, grow, heading, DOCK_PASSAGE, RAMP_HEAD,
-    RAMP_HEAD_KEY,
+    CHOICES, DOOR_H, PIT_STOP, PRODUCTION_KEY, S1_PLATE_CUT, STAGE_LEVELS, STOP_NAMES, grow, heading, DOCK_PASSAGE,
+    RAMP_HEAD, RAMP_HEAD_KEY,
 )
 from seoul_below_yard import HEAD_DOOR, HEAD_DOOR_FROM, HEAD_DOOR_LINE, HEAD_DOOR_TO, NO_DOOR  # noqa: E402
 from seoul_below_routes import (  # noqa: E402
@@ -298,7 +298,7 @@ def section(ctx):
         raise ValueError(f"seoul_below: the row keys {clash} collide with the layout's records")
     table[LIFT_FIELDS] = fitout.lift_fields(table)
     table.update(rows)
-    ctx._below_fit = (id(ctx.tables.get("Production")), fit.spans)
+    ctx._below_fit = (id(ctx.tables.get(PRODUCTION_KEY)), fit.spans)
     out = export.uniform(table)
     if export.records(out) != table:
         raise ValueError("seoul_below: the written table does not read back to the layout's records")
@@ -306,9 +306,11 @@ def section(ctx):
 
 
 def fit_spans(ctx, table):
-    """The fit-out modules' Parts spans for this table: section()'s, cached on ctx, else a fresh run on its records."""
+    """The fit-out modules' Parts spans for this table: section()'s, cached on ctx, else a fresh run on its records.
+    The cache can't go stale when a later section adds its table: fitout.build reads no section table, only the records
+    it's given, so the spans follow from section()'s table alone, and that is the table checks() reads back."""
     cache = getattr(ctx, "_below_fit", None)
-    if cache is not None and cache[0] == id(ctx.tables.get("Production")):
+    if cache is not None and cache[0] == id(ctx.tables.get(PRODUCTION_KEY)):
         return cache[1]
     fitout = _fitout()
     return fitout.build(ctx, {k: v for k, v in table.items() if k not in fitout.ROW_KEYS}).spans
