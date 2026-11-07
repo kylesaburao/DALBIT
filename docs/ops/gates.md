@@ -190,13 +190,13 @@ For a Seoul section `SeoulFingerprint` covers the trial diff's blind spot.
 `S.diff(live, kit, false)` runs too, and `SeoulFingerprint.compare` of the same
 two sections adds, per node: ClassName, Name, the Snapshot line, Locked, sorted
 tags, sorted attributes with their types, and for each class what Snapshot doesn't
-read: a part's TopSurface, BottomSurface, AudioCanCollide and CanQuery; a Seat's
-Disabled; a light's Enabled; a Model's ModelStreamingMode and PrimaryPart; an
+read: a part's TopSurface, BottomSurface, AudioCanCollide, CanQuery and PivotOffset; a
+SpawnLocation's Duration; a Seat's Disabled; a light's Enabled; a Model's ModelStreamingMode and PrimaryPart; an
 Attachment's position and orientation; every Beam and ParticleEmitter field a
 constructor sets, with a Beam's attachments; a SurfaceGui, TextLabel and text
-constraint's fields; a ProximityPrompt's ActionText and RequiresLineOfSight; an
-ObjectValue's target; a Wire's ends; a Script's Enabled, RunContext and Source (the
-full list is the module's `FIELDS`). A reference is written by its target's path
+constraint's fields; a Frame's size, position and background transparency; a
+ProximityPrompt's text, range and RequiresLineOfSight; an ObjectValue's target; a Wire's
+ends; a Script's Enabled, RunContext and Source; a ModuleScript's Source (the full list is the module's `FIELDS`). A reference is written by its target's path
 and values. A class or value it can't read never passes as equal: it marks its
 unit changed and names itself in `unknownClasses`, and `SeoulGraft` then lists it
 in `gapUnits`. The root's section versions sit above the section, so no section's
