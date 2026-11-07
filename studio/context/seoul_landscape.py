@@ -479,6 +479,9 @@ def face_kerbs(s, o):
                     r = clip_all(local_rect(p, u, t0, t1, d0, d1), others, JOINT)
                     if r is not None:
                         o.box(r, -D["tile_t"], L(level), F_DARK, "Kerbs", meta, surface=SURF_OVER, base=True)
+                    lip = clip_all(local_rect(p, u, t0, t1, 0.0, d0), others, JOINT)   # the bed under the joint to the face
+                    if lip is not None:
+                        o.box(lip, ROAD_Z, -D["tile_t"], F_BED, "Kerbs", meta, base=True)
 
 
 def kerb_pieces(centre, radius, p, u, span, across, near):
