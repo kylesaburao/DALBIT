@@ -1599,24 +1599,17 @@ Kit.Atmosphere.Staff = {
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look is the house UI
 -- kit's (Kit.Display) through the shared HUD components; its spacing is the dance HUD's (set from Kit.ClubLife.Client
--- below it); its tabs are the cues themselves, in these orders (each comma-joined). TIME's track holds the jumps then
--- the other sky cues (Cycle), KeyColumns to a row; the rain cues share one row. The teleports (Teleports and
--- TeleportLabels, set with Kit.Lifts below) stand two to a row. Every section scrolls in one list under the heading,
--- so the panel stands at most MaxHeight of the screen.
+-- below it); its chips are the cues themselves, in these orders (each comma-joined): TIME's the jumps then the other
+-- sky cues (Cycle), RAIN's the rain cues. The teleports (Teleports and TeleportLabels) are set with Kit.Lifts below. A
+-- rail of categories, and one detail pane beside it (brief 54).
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- TIME's tabs per row: the six jumps in two rows, Cycle on the third
-	Title = "Staff", -- the disc's hover label and the panel's first heading (alone on its row), in capitals
+	Title = "Staff", -- the disc's hover label and the rail's title, in capitals
 	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
-	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
-	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 	TeleportFadeColor = rgb(0, 0, 0), -- the full-screen sheet the teleport fades through: black
 	-- the longest a press's outline runs without an answer (PanelPending), then the panel shows the state in force
 	PendingSeconds = 5,
-	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
-	             -- PanelPadding each side and ScrollPadding round its content
-	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in
 	-- an automatic event night's lock (brief 18 item 15): while SkySync's LockAttribute is true the server refuses crowd
 	-- and event changes, and the CROWD row shows EVENT lit, the levels disabled, and LockReason under its heading.
 	-- LockAttribute and LockReason are Kit.Atmosphere.EventNights' own, set below it
@@ -1631,6 +1624,10 @@ Kit.Atmosphere.Panel = {
 	FadeHeight = 7 * Kit.Display.Unit, -- the bottom fade over a scrolling column: the cue that more lies below
 	-- px between the rail's rows, off the grid: a hairline of air, so a lit row's ring never meets the next
 	RailGap = 2,
+	-- the two titles' text sizes (px at ReferenceHeight; v5): the rail's STAFF a step past a chip's label
+	-- (Kit.Display.ChipTextSize), the pane's title a step past STAFF; every other text is at Kit.Display's sizes
+	RailTitleTextSize = 16,
+	PaneTitleTextSize = 18,
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues

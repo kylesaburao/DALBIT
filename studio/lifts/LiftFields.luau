@@ -9,7 +9,9 @@
 --   LiftFields.towers(plan, group) -> ({ Tower }, { string })   plan's lift records as Tower records, in order, and a
 --       problem line for each record left out (one naming its id when it is not a table, its group is not group or a
 --       floor has no level); none at all when plan has no Below.LiftFields
---   LiftFields.chips(towers, group) -> { Chip }   the staff teleports of towers' floors that carry one
+--   LiftFields.chips(towers, group) -> { Chip }   the staff teleports of towers' floors that carry one, each chip's
+--       label its tower's English name (its directory's en: SeoulPlan.Towers.Facade.towers' nameEn) and the floor's
+--       English name (NEEDLE LOBBY) when the tower is named, else the floor's figure and English name (B1 DOCK)
 --   LiftFields.stops(plan, group) -> ({ Chip }, { string })   the staff teleports that are no lift's (Below.StaffStops,
 --       the pit floor's), at absolute levels, and a problem line for each record left out; none without the key
 --       (LiftTowers.teleports), each chip's label the floor's figure and English name, as Moonlight's chips read
@@ -44,7 +46,7 @@ export type Chip = { key: string, label: string, group: string, x: number, y: nu
 
 local TABLE, STRING, NUMBER = "table", "string", "number"
 local PROBLEM = "LiftFields: %s: %s"
-local CHIP_JOIN = " " -- between a chip's figure and its English name
+local CHIP_JOIN = " " -- between a chip's figure (or its tower's name) and its English name
 
 local Key = LiftFields.Key
 
@@ -127,11 +129,19 @@ function LiftFields.towers(plan: unknown, group: string): ({ Tower }, { string }
 end
 
 function LiftFields.chips(towers: { Tower }, group: string): { Chip }
+	local names: { [string]: string } = {}
+	for _, tower in towers do
+		local directory = tower.directory
+		if directory ~= nil then
+			names[tower.id] = directory.en
+		end
+	end
 	local out: { Chip } = {}
 	for _, tp in LiftTowers.teleports(towers, group) do
+		local name = names[tp.tower]
 		table.insert(out, {
 			key = tp.key,
-			label = tp.label .. CHIP_JOIN .. tp.en,
+			label = (if name ~= nil then name else tp.label) .. CHIP_JOIN .. tp.en,
 			group = tp.group,
 			x = tp.x,
 			y = tp.y,
