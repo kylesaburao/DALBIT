@@ -26,8 +26,9 @@
 --       -- (a hype DJ not found is left out)
 --   VenueRun.crowd(o) -> (CrowdData?, string?)
 --       -- VenueCrowd.new's venue data: id, counts (the entry's Crowd.Counts), flow (its ArriveRate and LeaveRate),
---       -- spots (VenueCrowd.spots over the geometry's Floor, or o.spots when given), entrances, exits and seed
---       -- (crowdSeed); nil and the reason when it has no spots, entrances or exits
+--       -- spots (VenueCrowd.spots over the geometry's Floor, by the entry's Crowd.Spread for its Full count when it has
+--       -- one, or o.spots when given), entrances, exits and seed (crowdSeed); nil and the reason when it has no spots,
+--       -- entrances or exits
 --   VenueRun.djs(o) -> (DjData?, string?)
 --       -- VenueDjs.new's venue data: id, counters (the geometry's, in ring order), centre (its Floor.Centre), djs (the
 --       -- entry's Djs with the cast), lists, dropMove (Djs.DropMove), rotation (Kit.ShowVenueRotation); nil and the
@@ -62,6 +63,7 @@ export type CrowdEntry = {
 	Counts: Counts,
 	ArriveRate: number,
 	LeaveRate: number,
+	Spread: VenueCrowd.Spread?,
 }
 export type DjsEntry = {
 	Rotation: VenueDjs.Rotation,
@@ -340,11 +342,15 @@ end
 
 function VenueRun.crowd(o: CrowdOpts): (CrowdData?, string?)
 	local geo = o.geometry
+	local values = o.crowd.Spread
 	local spots = VenueCrowd.spots({
 		spots = o.spots,
 		floor = if geo ~= nil then geo.Floor else nil,
 		spacing = o.spacing,
 		inset = o.inset,
+		spread = if values ~= nil
+			then { values = values, count = o.crowd.Counts.Full, inset = o.inset, key = o.id, unit = o.keyed.unit }
+			else nil,
 	}, o.warn)
 	local entrances = if o.entrances ~= nil then o.entrances elseif geo ~= nil then geo.Entrances else {}
 	local exits = if o.exits ~= nil then o.exits elseif geo ~= nil then geo.Exits else {}
