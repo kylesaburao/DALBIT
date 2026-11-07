@@ -76,7 +76,10 @@ local beforePayload = Fixture.copy(DATA)
 Fixture.assertFrozen(DATA)
 local passed = 0
 for _, reduced in { false, true } do
-	local policy: Comfort = { flashMaxRate = venue.Show.Flash.MaxRate, reduceMotion = reduced }
+	local policy: Comfort = {
+		flashMaxRate = if reduced then venue.Show.Flash.CalmRate else venue.Show.Flash.MaxRate,
+		reduceMotion = reduced,
+	}
 	local oracle, hydrated = VenueShow.new(deps(KEY, nil)), VenueShow.new(deps(KEY, DATA))
 	local spectator = VenueShow.new(deps(KEY, DATA))
 	assert(spectator.prepare(KEY, nil, policy), "spectator hydration failed")

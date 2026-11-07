@@ -16,10 +16,12 @@
 --     deps.tempo         hand tempos by track key (Kit.ClubLife.Tempo); a track with none takes BeatMap.meanBpm of its
 --                        analysis
 --     deps.cues          the heads' cue list maker (RaveShow.trackCues of the venue's Show.Cues), asked once a track
---     deps.flashMaxRate  the venue's Show.Flash.MaxRate: the beat is counted half time while faster, and no head
---                        flashes more often
+--     deps.flashMaxRate  the venue's Show.Flash.MaxRate: no head flashes more often
+--     deps.calmRate      the venue's Show.Flash.CalmRate: the beat is counted half time while faster
 --     deps.flashOn       seconds a beat flash stays lit (Kit.Detail.FLASH_ON): the time flashBoost holds
 --     deps.warn          prints one warning line (Roblox's warn at runtime); each reason warned once per track
+--     deps.momentFactor  the circle's turn over the lap's for the moment's lap (StadiumMoments.factor, ClubRave.momentFactor);
+--                        nil: 1, the cap's own lap
 --   VenueHeadLevels.write(h, bus, trackKey, songTime, swell, calm, event)
 --     this frame's head levels on bus.heads[N] and bus.headWhite[N] for N = 1 .. deps.heads: the cones' level and
 --     white unless the level's fixtures take the wash's accent and the head's group the room's accent (RaveRigCones'
@@ -40,7 +42,7 @@
 --     baseline false (a scene's frame): while hit, the frame's accepted heads' hit (VenueColours), so a scene's steady
 --     head never pulses on the grid
 --   VenueHeadLevels.beat(h) -> number?
---     the last write's whole beat on the heads' grid (the flash cap's: a beat never comes faster than deps.flashMaxRate);
+--     the last write's whole beat on the heads' grid (a beat never comes faster than deps.calmRate);
 --     nil with no grid (no write yet, no track, no tempo, reduce motion)
 --   VenueHeadLevels.clear(bus)
 --     the bus's head levels and whites cleared (the rig at rest)
@@ -68,7 +70,7 @@ local MODULE = "VenueHeadLevels"
 local GRID_BASE = 0
 -- a head with no track: dark
 local DARK = 0
--- the moment's lap factor: the cap's own lap (no ring geometry here; the lap moves aims, never a level)
+-- the moment's lap factor with no deps.momentFactor: the cap's own lap
 local OWN_LAP = 1
 -- a track whose heads' cue list can't be made runs with none
 local NO_CUES: { Cue } = table.freeze({})
@@ -89,8 +91,10 @@ export type Deps = {
 	tempo: { [string]: number },
 	cues: RaveShow.CueMaker,
 	flashMaxRate: number,
+	calmRate: number,
 	flashOn: number,
 	warn: (message: string) -> (),
+	momentFactor: number?,
 }
 
 -- a track's grid: its heads' cue list, its anchor and its beat length (nil: no grid, the heads hold the Glow)
@@ -199,8 +203,7 @@ local function gridOf(h: Levels, trackKey: string): Grid?
 		h.warnOnce(NO_LIST, trackKey)
 	end
 	local cues = if made ~= nil then made else NO_CUES
-	local grid: Grid =
-		{ cues = cues, anchor = ClubRave.anchor(cues), beatLen = ClubRave.tempoBeat(bpm, deps.flashMaxRate) }
+	local grid: Grid = { cues = cues, anchor = ClubRave.anchor(cues), beatLen = ClubRave.tempoBeat(bpm, deps.calmRate) }
 	h.grids[trackKey] = grid
 	return grid
 end
@@ -240,7 +243,8 @@ function VenueHeadLevels.write(
 	f.b, f.beatLen, f.pos = (songTime - grid.anchor) / grid.beatLen, grid.beatLen, songTime
 	h.beat = math.floor(f.b)
 	f.breath, f.base, f.phraseBase = swell, GRID_BASE, GRID_BASE
-	f.unison, f.forced, f.n, f.fastest, f.factor = nil, nil, heads, 1 / deps.flashMaxRate, OWN_LAP
+	f.unison, f.forced, f.n, f.fastest = nil, nil, heads, 1 / deps.flashMaxRate
+	f.factor = if deps.momentFactor ~= nil then deps.momentFactor else OWN_LAP
 	local s = RaveHeadCues.frame(h.headCues, grid.cues, P, f)
 	local L = s.L
 	h.boost = if L ~= nil then L.FlashBoost else nil

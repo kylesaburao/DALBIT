@@ -25,6 +25,7 @@ local ClubLightsNames = require("../client/ClubLightsNames")
 local SoundNames = require("../../sound/client/SoundNames")
 local ClubNames = require("../client/ClubNames")
 local RaveNames = require("../client/RaveNames")
+local ClubSweep = require("../client/ClubSweep")
 local ClubWarn = require("../client/ClubWarn")
 local InlayTiles = require("../client/InlayTiles")
 local RaveShow = require("../client/RaveShow")
@@ -281,6 +282,16 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		local venues = setmetatable({ [VenueNames.Default] = eclipse }, { __index = Kit.ShowVenues })
 		return setmetatable({ ClubLife = life, ShowVenues = venues }, { __index = Kit })
 	end
+	-- a Kit view with the flash cap at the floor. The older ClubRigs the comparisons run (BASE, PREV, SPLIT) have one
+	-- rate, FlashMaxRate, the floor's value, so a run beside one takes opts.floorCap to compare writes at one rate
+	local function atFloor(kit: any)
+		local calm = Kit.Detail.FLASH_CALM_RATE
+		local flash = setmetatable({ MaxRate = calm }, { __index = kit.ClubLife.Show.Flash })
+		local show = setmetatable({ Flash = flash }, { __index = kit.ClubLife.Show })
+		local life = setmetatable({ Show = show }, { __index = kit.ClubLife })
+		local detail = setmetatable({ FLASH_CAP_RATE = calm }, { __index = kit.Detail })
+		return setmetatable({ ClubLife = life, Detail = detail }, { __index = kit })
+	end
 	-- the room's families (brief 41 item 20) off and on: the runs of today's code take them off
 	local ROOM_OFF = table.freeze({ Lasers = false, Loop = false })
 	local ROOM_ON = table.freeze({ Lasers = true, Loop = true })
@@ -399,6 +410,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				ClubFixtures = ClubFixtures,
 				ClubLightsNames = ClubLightsNames,
 				ClubNames = ClubNames,
+				ClubSweep = ClubSweep,
 				ClubWarn = ClubWarn,
 				InlayTiles = InlayTiles,
 				RaveShow = sceneShow(opts.scene),
@@ -423,11 +435,11 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 				VenueShows = VenueShows,
 				VenueStep = VenueStep,
 				VenueBeams = VenueBeams,
-				-- the session for a rig with no ClubRig (the stadium's); every rig here carries ClubRig, so RaveRig never
-				-- starts it, and a start fails the test
-				VenueRigSession = {
+				-- the drive for a rig with no ClubRig (the stadium's): opts.stadium (rave_runner's stand-in), else none, every
+				-- rig here carrying ClubRig, so RaveRig never starts it and a start fails the test
+				RigStadium = opts.stadium or {
 					start = function()
-						error("RaveRig started VenueRigSession for a rig carrying ClubRig")
+						error("RaveRig started RigStadium for a rig carrying ClubRig")
 					end,
 				},
 				-- the venue plan finder; no rig here names a Plan (every venue runs on the house Plan), so a lookup fails the test
@@ -466,7 +478,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		data[new("ModuleScript", "PlaceNames", shared)].module = PlaceNames
 		-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads and .Families; with opts.kit, that Kit in place of the repo's
 		-- with the room's families off)
-		data[new("ModuleScript", "Kit", shared)].module = opts.kit or KIT_TODAY
+		local kit = opts.kit or KIT_TODAY
+		data[new("ModuleScript", "Kit", shared)].module = if opts.floorCap then atFloor(kit) else kit
 		data[new("ModuleScript", "Plan", shared)].module = Plan
 		data[new("ModuleScript", "Scope", shared)].module = Scope
 		-- the rig
