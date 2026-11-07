@@ -32,7 +32,6 @@ from seoul_roof_ribs_follow import _at, _cross, _mul
 
 JOINT_SECTION = sc.kit_detail("JOINT_SECTION")   # two bars one family when their sections match within this share
 JOINT_ASPECT = sc.kit_detail("JOINT_ASPECT")     # a block this many times as long as its section is a joint member
-ROW_NUMBERS = 10      # a Parts row's shape then its nine numbers (centre, sizes, angles: seoul_rows FIELDS)
 FIT_SLIVER = sc.SLIVER_AREA / 2   # the resolve pass's coplanar area (seoul_roof_ribs_resolve.FIT_SLIVER)
 PAD = sc.kit_detail("COPLANAR_SET")   # a turn's pad is this long along its piece and across it (seoul_roof_ribs_corner.pad)
 
@@ -54,9 +53,7 @@ def wedge(f: layout.Frame, sz: layout.Sizes, stop: layout.Stop, high: bool, sid:
 
 def _read(part: layout.Part) -> corner.Box:
     """A box part as the plan holds it (its row's numbers rounded), as the gate reads it."""
-    row = layout.part_row(part)
-    written = row[:1] + [round(v, DIGITS) for v in row[1:ROW_NUMBERS]] + row[ROW_NUMBERS:]
-    return corner.from_corners(rows.corners(written), written[4], written[5], written[6])
+    return corner.read(layout.part_row(part), rows.corners, DIGITS)
 
 
 def _piece_part(pc: layout.Piece, sz: layout.Sizes, component: str, sid: str, owner: layout.Owner) -> layout.Part:

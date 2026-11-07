@@ -25,7 +25,10 @@ import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_rows as rows  # noqa: E402
+import seoul_stadium_checks as schecks  # noqa: E402
+from seoul_plan_luau import DIGITS  # noqa: E402
 
 TOL = 1e-6
 FRAMES = (((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), ((0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
@@ -177,19 +180,47 @@ def test_chords(shell):
             seat.key, edges.TOWER_CHORD_MIN, least))
 
 
+def _fill_solid(wd):
+    """A glow wedge or pad (edges.Wedge) as the joints gate reads it: its box and that it is a wedge."""
+    y, z = edges._unit(edges._sub(wd.u, wd.r)), edges._unit(edges._sub(wd.r, wd.f))
+    c = edges._mul(edges._add(wd.u, wd.f), 0.5)
+    return (corner.box(c, edges._cross(y, z), y, wd.thick, math.dist(wd.r, wd.f), math.dist(wd.r, wd.u)), True)
+
+
+def _strip_row(ab):
+    w = rows.RowWriter()
+    i = w.member(*ab[0], *ab[1], dims.EDGE_LIGHT_W, dims.EDGE_LIGHT_T, finish=rows.FINISH_PALETTE + dims.GLOW, model=0)
+    return w.part(i)
+
+
 def test_light_lines(p):
+    """Each mouth's light line is unbroken: at every station the strips' centre lines meet and the two strips don't
+    overlap; on a bend the joints gate reads as straight on neither passes the bisector; at a corner bend the gate's
+    gap (Kit.Joint.audit's corner, seoul_roof_ribs_corner) is within JOINT_TOL with the glow wedges and pads as solids."""
     for m in p.mouths:
         corners = 0
+        solids = [_fill_solid(wd) for wd in m.fills]
         for j, (sa, sb) in enumerate(zip(m.strips, m.strips[1:])):
             a, b = edges._unit(edges._sub(sa[1], sa[0])), edges._unit(edges._sub(sb[1], sb[0]))
             gap, meet = edges._line_gap(sa[0], a, sb[0], b)
-            nb = edges._unit(edges._add(a, b))
-            past = max(edges._dot(edges._sub(sa[1], meet), nb) + edges._half(a, nb, dims),
-                       -edges._dot(edges._sub(sb[0], meet), nb) + edges._half(b, nb, dims))
-            check(gap <= edges.JOINT_TOL and past <= TOL, "%s station %d: the strips' centre lines meet (%.5f apart), "
-                  "neither past the bisector (%.6f)" % (m.name, j + 1, gap, past))
-            corners += 0 if edges._straight_on(a, b, dims) else 1
-        check(len(m.fills) == 2 * corners and corners > 0, "%s: %d glow wedges at its %d corner bends" % (
+            pair = [_strip_row(sa), _strip_row(sb)]
+            apart = len(schecks.solids(pair, rows.corners, tol=edges.JOINT_TOL)["offenders"]) == 0
+            check(gap <= edges.JOINT_TOL and apart, "%s station %d: the strips' centre lines meet (%.5f apart) and the "
+                  "strips don't overlap (%s)" % (m.name, j + 1, gap, apart))
+            if edges._straight_on(a, b, dims):
+                nb = edges._unit(edges._add(a, b))
+                past = max(edges._dot(edges._sub(sa[1], meet), nb) + edges._half(a, nb, dims),
+                           -edges._dot(edges._sub(sb[0], meet), nb) + edges._half(b, nb, dims))
+                check(past <= TOL, "%s station %d: neither strip past the bisector (%.6f)" % (m.name, j + 1, past))
+                continue
+            corners += 1
+            boxes = [corner.read(r, rows.corners, DIGITS) for r in pair]
+            seen = [g for g in (corner.corner(boxes[0], boxes[1], edges.JOINT_TOL, edges.JOINT_SECTION),
+                                corner.corner(boxes[1], boxes[0], edges.JOINT_TOL, edges.JOINT_SECTION)) if g is not None]
+            worst = max((g.gap(solids) for g in seen), default=0.0)
+            check(worst <= edges.JOINT_TOL, "%s station %d: the gate's corner gap %.4f within JOINT_TOL"
+                  % (m.name, j + 1, worst))
+        check(len(m.fills) >= corners > 0, "%s: %d glow wedges and pads at its %d corner bends" % (
             m.name, len(m.fills), corners))
 
 

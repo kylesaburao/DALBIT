@@ -68,6 +68,8 @@ import math
 from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_roof_geom as geom
+from seoul_plan_luau import DIGITS   # the plan's decimal places: the gate reads the rows rounded to them
+import seoul_roof_ribs_corner as corner   # the joints gate's corner measure: the light line's bends
 import seoul_rows as rows
 import seoul_stadium as stadium
 import seoul_stadium_checks as schecks
@@ -83,7 +85,7 @@ HOUSE_ID = "house.roof.%s.%03d"
 H_MOUTH, H_TOWER, H_SPINE = "mouth_edge", "tower_edge", "spine_light"
 C_BEAM, C_CORE, C_END, C_SPRINGER = "edge_beam", "edge_core", "end_plate", "springer"
 C_LINE, C_UPLIGHT, C_TOWER_EDGE = "light_line", "uplight", "tower_edge"
-C_LINE_FILL = "light_fill"              # the glow wedges at the light line's corner bends
+C_LINE_FILL = "light_fill"              # the glow wedges and pads at the light line's corner bends
 MODEL_MOUTH = "RoofMouth%s%s"           # the two towers' keys
 MODEL_TOWER = "RoofTowerEdge%s"
 MODEL_SPINE = "RoofSpineLights%s"     # the uplights along a spine
@@ -98,7 +100,7 @@ ROLE_EDGE_L, ROLE_EDGE_R = "edge_l", "edge_r"   # seoul_roof.ROLE_EDGE_L / ROLE_
 K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION = "tower", "role", "point", "dir", "section"   # roof_springs' keys
 K_POINTS = "points"                     # spine_curves' centre points (with K_TOWER and K_SECTION)
 SPINE_SIDES = (1.0, -1.0)               # an uplight each side of a spine, left then right of its run
-DETAIL_COPLANAR_SET, DETAIL_JOINT_TOL = "COPLANAR_SET", "JOINT_TOL"
+DETAIL_COPLANAR_SET, DETAIL_JOINT_TOL, DETAIL_SECTION = "COPLANAR_SET", "JOINT_TOL", "JOINT_SECTION"
 F_YAW, F_PITCH, F_SX, F_MODEL = "yaw", "pitch", "sx", "model"   # seoul_rows FIELDS of a Parts row
 F_CENTRE = ("cx", "cy", "cz")
 F_FINISH = "finish"
@@ -120,6 +122,8 @@ SOLVE_STEPS = 12          # fixed-point steps of a springing length's direction 
 CENTRE_STEPS = 4          # passes of the stations' heights over their lengths' pitches
 COPLANAR_SET = schecks.kit_detail(DETAIL_COPLANAR_SET)
 JOINT_TOL = schecks.kit_detail(DETAIL_JOINT_TOL)
+JOINT_SECTION = schecks.kit_detail(DETAIL_SECTION)
+LINE_PAD = COPLANAR_SET   # a bend's glow pad (seoul_roof_ribs_corner.pad) is this long and across
 FIT_TOL = 1e-3            # studs: a position read back from the rows, or matched against a peer's
 TOWER_CHORD_MIN = 2.0     # a tower edge's shortest chord: a rounded corner's slivers join into chords this long
 TOWER_CHORD_SHIFT = 0.4   # the most a joined chord moves the tower edge's plan line off the chain (the director's limit)
@@ -218,7 +222,7 @@ class Mouth(NamedTuple):
     lengths: list[tuple[Vec, Vec]]   # the oak lengths' axis ends, from seat k's end
     joints: list[Joint]              # the stations between lengths j and j + 1
     strips: list[tuple[Vec, Vec]]    # the light line under each length
-    fills: list[Wedge]               # the glow wedges closing the line's corner bends
+    fills: list[Wedge]               # the glow wedges and pads closing the line's corner bends
     at: list[float]                  # each length's middle along the beam from seat k's end face
     lit: list[int]                   # the lengths whose strip carries a line light
     uplights: list[tuple[Vec, Vec]]  # the housings' axis ends
@@ -396,26 +400,39 @@ def _straight_on(a: Vec, b: Vec, dims: Any) -> bool:
     return h * sn <= JOINT_TOL * (1 + abs(_dot(a, b)))
 
 
-def _fill(v: Vec, t: Vec, nb: Vec, pull: float, sign: float, dims: Any) -> Wedge:
-    """The glow wedge filling the opening between a strip's end face (pull from the station's vertex v along its
-    direction t, sign -1 for the arriving strip, +1 for the leaving one) and the bisector plane (normal nb): its right
-    angle on the end face's outer edge, its legs along the end face to the inner corner and twice pull along t to the
-    outer corner, both corners on the bisector, as thick as the section across the bend."""
-    g = _unit(_sub(nb, _mul(t, _dot(nb, t))))
-    h = _half(t, g, dims)
-    e = _add(v, _mul(t, sign * pull))
-    r = _add(e, _mul(g, sign * h))
-    return Wedge(r, _sub(e, _mul(g, sign * h)), _sub(r, _mul(t, sign * 2 * pull)),
-                 2 * _half(t, _unit(_cross(t, g)), dims))
+def _strip_box(ab: Sequence[Vec], dims: Any) -> corner.Box:
+    """A light strip as the joints gate reads it (seoul_rows.member: roll 0, EDGE_LIGHT_W across, EDGE_LIGHT_T up)."""
+    a, b = ab
+    u = _unit(_sub(b, a))
+    return corner.box(_mul(_add(a, b), 0.5), u, _up_of(u), math.dist(a, b), dims.EDGE_LIGHT_W, dims.EDGE_LIGHT_T)
+
+
+def _strip_read(ab: Sequence[Vec], dims: Any) -> corner.Box:
+    """A light strip as the plan holds it (written as _emit_mouth writes it, its numbers rounded), as the gate reads it."""
+    a, b = ab
+    w = rows.RowWriter()
+    i = w.member(a[0], a[1], a[2], b[0], b[1], b[2], dims.EDGE_LIGHT_W, dims.EDGE_LIGHT_T,
+                 finish=rows.FINISH_PALETTE + dims.GLOW, model=0)
+    return corner.read(w.part(i), rows.corners, DIGITS)
+
+
+def _as_wedge(shape: corner.Shape) -> Wedge:
+    """A corner module wedge (centre, local X, local Y, size along X, Z, Y) as a right-triangle prism."""
+    c, ex, ey, size = shape
+    ez = _cross(ex, ey)
+    r = _add(c, _add(_mul(ey, -size[2] / 2), _mul(ez, size[1] / 2)))
+    return Wedge(r, _add(r, _mul(ey, size[2])), _sub(r, _mul(ez, size[1])), size[0])
 
 
 def _strips(axis: Sequence[Vec], lengths: Sequence[tuple[Vec, Vec]], dims: Any) -> tuple[list[tuple[Vec, Vec]],
                                                                                          list[Wedge]]:
     """The light line under the lengths, unbroken: at each station the strips' centre lines meet at one vertex, half
-    the line's depth under both lengths (the two lengths' downward offsets mitred), and each strip stops on the bend's
-    bisector plane through it, its nearest corner on the plane (the two strips touch there and never overlap). The
-    line's two ends stay under the springing lengths' ends, COPLANAR_SET in. At a bend the joints gate reads as a
-    corner (_straight_on), a glow wedge each side (_fill) closes the opening on the bend's outer side."""
+    the line's depth under both lengths (the two lengths' downward offsets mitred). Each strip stops where the joints
+    gate reads its end met: on a bend it reads as straight on (_straight_on), on the bisector plane through the vertex,
+    its nearest corner on the plane; on a corner bend, its end plane through the gate's inner corner
+    (seoul_roof_ribs_corner.backs), so the two touch and never overlap, and a glow wedge closes the opening on the
+    bend's outer side with glow pads where the gate's corner points stand off the strips (seoul_roof_ribs_corner.closers).
+    The line's two ends stay under the springing lengths' ends, COPLANAR_SET in."""
     d = (dims.EDGE_H + dims.EDGE_LIGHT_T) / 2
     us = [_unit(_sub(b, a)) for a, b in zip(axis, axis[1:])]
     ups = [_up_of(u) for u in us]
@@ -425,14 +442,23 @@ def _strips(axis: Sequence[Vec], lengths: Sequence[tuple[Vec, Vec]], dims: Any) 
     verts.append(_sub(_sub(lengths[-1][1], _mul(ups[-1], d)), _mul(us[-1], COPLANAR_SET)))
     dirs = [_unit(_sub(b, a)) for a, b in zip(verts, verts[1:])]
     ends = [list(ab) for ab in zip(verts, verts[1:])]
-    fills: list[Wedge] = []
+    sec = (dims.EDGE_LIGHT_W, dims.EDGE_LIGHT_T)
+    corners = []
     for j in range(1, len(verts) - 1):
         a, b, v = dirs[j - 1], dirs[j], verts[j]
-        nb = _unit(_add(a, b))
-        pa, pb = _half(a, nb, dims) / _dot(a, nb), _half(b, nb, dims) / _dot(b, nb)
+        if _straight_on(a, b, dims):
+            nb = _unit(_add(a, b))
+            pa, pb = _half(a, nb, dims) / _dot(a, nb), _half(b, nb, dims) / _dot(b, nb)
+        else:
+            pa, pb = corner.backs(a, (_cross(a, _up_of(a)), _up_of(a)), math.dist(verts[j - 1], v),
+                                  b, (_cross(b, _up_of(b)), _up_of(b)), math.dist(v, verts[j + 1]), *sec)
+            corners.append(j)
         ends[j - 1][1], ends[j][0] = _sub(v, _mul(a, pa)), _add(v, _mul(b, pb))
-        if not _straight_on(a, b, dims):
-            fills += [_fill(v, a, nb, pa, -1.0, dims), _fill(v, b, nb, pb, 1.0, dims)]
+    fills: list[Wedge] = []
+    for j in corners:
+        fills += [_as_wedge(x) for x in corner.closers(_strip_box(ends[j - 1], dims), _strip_box(ends[j], dims),
+                                                        JOINT_TOL, JOINT_SECTION, LINE_PAD,
+                                                        (_strip_read(ends[j - 1], dims), _strip_read(ends[j], dims)))]
     return [(ab[0], ab[1]) for ab in ends], fills
 
 
