@@ -2,15 +2,15 @@
 -- LaserEngine: the laser engine's one entry for both show venues (brief 51 items 58, 64, 66 and 79; slice 4). A venue is
 -- prepared once (which emitters throw each shape on today's rig), then each track compiles on it, then every frame
 -- evaluates. The parts:
---   LaserSelect  -- prepare: the venue's layout, its spans opened by item 79's rule, its ray obstacles and each shape's
---                -- throwers (LaserDraw.aim on sampled frames)
+--   LaserSelect  -- prepare: the venue's layout, its spans opened by item 79's rule and each shape's throwers (every
+--                -- beam inside its span on sampled frames, LaserDraw.aim; no ray traced in game, item 87)
 --   LaserPlan    -- compile: the track's SectionMap and LaserScore, its stretches' layers (fallbacks along the menu,
 --                -- the beam cap, the accent's share, the burst, the build's steps), its REDUCE MOTION stretches, its
 --                -- forceable layers and its flash onsets
 --   LaserFrame   -- evaluate: the frame's beams, each a target, a unit world direction from its lens, a brightness, a
 --                -- colour role and a flash flag, in buffers reused every frame
---   LaserRay     -- the venue's obstacle sets from client plan data and the first-hit rule
--- evaluate's require graph holds no random source: the keyed pick of LaserScore runs at compile only.
+-- evaluate's require graph holds no random source: the keyed pick of LaserScore runs at compile only. Nothing the engine
+-- requires traces a ray: the first-hit rule (studio/club/tests/show/LaserRay.luau) is the engine's suite's proof.
 --
 -- API:
 --   LaserEngine.prepare(input) -> Outcome<Rig>            once per venue (LaserSelect.Input); Infeasible when no live

@@ -6,7 +6,9 @@
 --     track's keyed order (LaserScore.order) at the same level that the venue throws, never a random one; with none, the
 --     layer stays dark. Each such change is recorded in engine.fallbacks;
 --   - its members: the pick's emitters, thinned evenly round the venue (mirror partners kept together) to the beam
---     cap (Tuning.BeamCap: the cap over the most beams one lights). An intro's slow fan is one unit (a mirrored pair, or
+--     cap (Tuning.BeamCap: the cap over the most beams one lights). A roof shape (LaserVenueShapes.Roof) numbers its
+--     spokes round its drawers, so it is drawn only by its whole pick, the set LaserSelect tried, or not at all; a drop
+--     with a roof hero gives the accent the other emitters. An intro's slow fan is one unit (a mirrored pair, or
 --     one laser), its ceiling faint (IntroLevel; item 57). A build's lasers rise with its steps (item 23: its share
 --     step over steps), its turn quickening (LaserField.turnBars), its last bar narrowing to one unit's fan sweep and
 --     its dark beat before the drop. A drop's accent (item 29) takes at most AccentShare of the lit lasers, from the
@@ -43,6 +45,7 @@ local LaserField = require("./LaserField")
 local LaserFrame = require("./LaserFrame")
 local LaserNames = require("./LaserNames")
 local LaserScore = require("./LaserScore")
+local LaserVenueShapes = require("./LaserVenueShapes")
 local SectionMap = require("./SectionMap")
 local ShowNames = require("../ShowNames")
 local ShowTypes = require("../ShowTypes")
@@ -123,6 +126,20 @@ local function thin(rig: Rig, members: { number }, count: number): { number }
 	return {}
 end
 
+-- whether a shape is drawn only by its whole pick: a roof shape numbers its spokes round its drawers
+-- (LaserVenueShapes.Roof), so only the set its pick was tried on (LaserSelect) aims where it was tried
+local function whole(level: string, shape: string): boolean
+	return level == LEVEL.Venue and LaserVenueShapes.Roof[shape :: Shape] == true
+end
+
+-- at most count of a pick's members: a whole-pick shape's all or none, any other's thinned evenly
+local function fit(rig: Rig, level: string, shape: string, members: { number }, count: number): { number }
+	if whole(level, shape) then
+		return if #members <= count then members else {}
+	end
+	return thin(rig, members, count)
+end
+
 local function pickOf(rig: Rig, level: string, shape: string): LaserDraw.Pick?
 	return rig.picks[LaserDraw.key(level, shape)]
 end
@@ -191,7 +208,7 @@ local function layerOf(
 		return nil
 	end
 	local most = math.max(1, pick.perEmitter)
-	local members = thin(rig, pick.members, math.min(count, beams // most))
+	local members = fit(rig, level, shape, pick.members, math.min(count, beams // most))
 	return newLayer(level, shape, table.clone(members), colour, bright)
 end
 
@@ -265,21 +282,43 @@ local function dropLayers(engine: Engine, score: LaserScore.Score, slot: Slot, h
 	end
 	local level, shape = pick.level, pick.shape
 	local heroPick = pickOf(rig, hero.level, hero.shape) :: LaserDraw.Pick
+	local heroWhole = whole(hero.level, hero.shape)
 	local taken: { [number]: boolean } = {}
 	local count = math.floor(rig.tuning.AccentShare * (#hero.members + #pick.members))
 	local beamsLeft = rig.cap
-	local accentMembers = thin(rig, pick.members, math.min(count, beamsLeft // math.max(1, pick.perEmitter)))
+	local from = pick.members
+	if heroWhole then
+		-- a whole-pick hero keeps every drawer; the accent takes from the rest (a whole-pick accent only untouched)
+		for _, i in hero.members do
+			taken[i] = true
+		end
+		beamsLeft -= #hero.members * heroPick.perEmitter
+		from = {}
+		for _, i in pick.members do
+			if not taken[i] then
+				table.insert(from, i)
+			end
+		end
+		if whole(level, shape) and #from < #pick.members then
+			from = {}
+		end
+	end
+	local accentMembers =
+		fit(rig, level, shape, from, math.min(count, math.max(0, beamsLeft) // math.max(1, pick.perEmitter)))
 	for _, i in accentMembers do
 		taken[i] = true
 	end
 	beamsLeft -= #accentMembers * pick.perEmitter
-	local rest: { number } = {}
-	for _, i in heroPick.members do
-		if not taken[i] then
-			table.insert(rest, i)
+	local heroMembers = hero.members
+	if not heroWhole then
+		local rest: { number } = {}
+		for _, i in heroPick.members do
+			if not taken[i] then
+				table.insert(rest, i)
+			end
 		end
+		heroMembers = thin(rig, rest, beamsLeft // math.max(1, heroPick.perEmitter))
 	end
-	local heroMembers = thin(rig, rest, beamsLeft // math.max(1, heroPick.perEmitter))
 	local colour: Colour = COLOUR.Accent
 	local accentColour = slot.accentColour
 	if accentColour ~= nil then
@@ -472,6 +511,7 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 		rig = rig,
 		trackKey = map.trackKey,
 		genre = score.genre,
+		colourPair = score.colourPair,
 		bars = map.bars,
 		barStarts = map.starts,
 		endBeat = map.endBeat,

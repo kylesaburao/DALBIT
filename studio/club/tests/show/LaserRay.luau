@@ -31,12 +31,12 @@
 --   LaserRay.cast(set, from, dx, dy, dz) -> (distance?, Obstacle?)   the first hit along the unit direction from the
 --                                                                    lens, skipping the lens's own mount; nil when none
 --   LaserRay.passes(set, from, dx, dy, dz, stage) -> (ok, distance)  the rule above; distance the first hit's (0 when none)
+-- Test-only (item 87: no ray is traced in game): the laser engine's suite proves with it that every lit beam of every
+-- track's frames meets the rule, and nothing the engine requires reaches it. Not a suite: laser_engine.luau requires it.
 -- Pure: no Roblox API, no Kit, no random source. Allocation: stadium and eclipse build their sets; cast and passes none
--- (each set holds two scratch points). State: the scratch points, rewritten on every call. ModuleScript at
--- ReplicatedStorage.DalbitClub.Show.Laser.LaserRay. Mirror of studio/club/client/Show/Laser/LaserRay.luau. Test:
--- studio/club/tests/show/laser_engine.luau.
-local LaserClearance = require("../../LaserClearance")
-local RigTypes = require("../../RigTypes")
+-- (each set holds two scratch points). State: the scratch points, rewritten on every call.
+local LaserClearance = require("../../client/LaserClearance")
+local RigTypes = require("../../client/RigTypes")
 
 type Point = RigTypes.Point
 type Point2 = RigTypes.Point2

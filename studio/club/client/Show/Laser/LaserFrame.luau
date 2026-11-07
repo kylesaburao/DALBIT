@@ -16,7 +16,8 @@
 -- one stretch into the next still blanks in time; a force blanks on the EDM hold. A drop's first HitBeats of a beat are one shared hit on every lit beam
 -- (item 55). A hit is a flash (white, item 47) only where the stretch has white hits, REDUCE MOTION is off and the
 -- flash gate (the room's FlashGuard, item 61) accepts the hit's onset; otherwise the beam keeps its layer's colour. A
--- lit beam LaserDraw.aim refuses (its aim or its ray to its first hit) stays dark, warned with the emitter's id.
+-- lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark, warned with the emitter's id; the engine's
+-- suite fails on any such warning, so no track's frame relies on it.
 --
 -- API:
 --   LaserFrame.evaluate(engine, ctx, gate) -> Out     the frame, in engine.out (the same tables every frame)
@@ -230,7 +231,7 @@ local function emit(engine: Engine, i: number, k: number, shared: boolean, flash
 	local layer = engine.owner[i]
 	local ok, dx, dy, dz = LaserDraw.aim(rig, i, beam)
 	if not ok or layer == nil then
-		rig.warn("a drawn beam's aim or its ray to its first hit is refused; it stays dark", rig.layout.emitters[i].id)
+		rig.warn("a drawn beam's target is outside its aim span; it stays dark", rig.layout.emitters[i].id)
 		return
 	end
 	b.x, b.y, b.z, b.dx, b.dy, b.dz = beam.x, beam.y, beam.z, dx, dy, dz
