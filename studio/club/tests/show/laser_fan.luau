@@ -34,6 +34,7 @@ local modules: { [string]: any } = {
 	BeamLimit = BeamLimit,
 	FixturePose = FixturePose,
 	LaserScan = LaserScan,
+	RingRipple = require("../../client/RingRipple"),
 	StadiumRigNames = StadiumRigNames,
 	TowerShapes = TowerShapes,
 	VenueColours = VenueColours,

@@ -118,6 +118,7 @@ export type World = {
 	StadiumHazePlan: any,
 	StadiumLightsRules: any,
 	StadiumRig: any,
+	StadiumRings: any,
 	StadiumRigNames: any,
 	StadiumStrips: any,
 	StepTint: any,
@@ -260,6 +261,7 @@ export type World = {
 	rigModel: any,
 	rigRuns: any,
 	rigSessionSrc: any,
+	ringsSrc: any,
 	rigSetupSrc: any,
 	rigSrc: any,
 	rigStadiumSrc: any,
@@ -509,6 +511,8 @@ local function loadRenderer(K: World)
 		VenueStep = K.VenueStep,
 		VenueColours = K.VenueColours,
 		StadiumMoments = require("../client/StadiumMoments"),
+		ClubBeat = require("../client/ClubBeat"),
+		RingRipple = require("../client/RingRipple"),
 		["Show/Aim"] = require("../client/Show/Aim"),
 		["Show/ShowTypes"] = K.ShowTypes,
 		["Show/Comfort"] = require("../client/Show/Comfort"),
@@ -780,9 +784,9 @@ end
 
 function StadiumRenderKit.new(...): World
 	local K: World = {} :: any
-	K.kitSrc, K.partsSrc, K.readSrc, K.rowsSrc, K.showSrc, K.prodSrc, K.soundSrc, K.headsSrc, K.fanSrc, K.rigSrc, K.pySrc, K.conesSrc, K.hazeSrc, K.plansSrc, K.limitSrc, K.stopsSrc, K.compoundsSrc, K.castSrc, K.systemSrc, K.framePySrc, K.stripsSrc, K.ledSrc, K.watchSrc, K.fixturesSrc, K.djLightSrc, K.djLightsSrc, K.strobesSrc, K.rigSetupSrc, K.rigStadiumSrc, K.rigSessionSrc =
+	K.kitSrc, K.partsSrc, K.readSrc, K.rowsSrc, K.showSrc, K.prodSrc, K.soundSrc, K.headsSrc, K.fanSrc, K.rigSrc, K.pySrc, K.conesSrc, K.hazeSrc, K.plansSrc, K.limitSrc, K.stopsSrc, K.compoundsSrc, K.castSrc, K.systemSrc, K.framePySrc, K.stripsSrc, K.ledSrc, K.watchSrc, K.fixturesSrc, K.djLightSrc, K.djLightsSrc, K.strobesSrc, K.rigSetupSrc, K.rigStadiumSrc, K.rigSessionSrc, K.ringsSrc =
 		...
-	assert(K.rigSessionSrc ~= nil, "pass the sources the header lists")
+	assert(K.ringsSrc ~= nil, "pass the sources the header lists")
 	loadModules(K)
 	addCheck(K)
 	function K.finish()
