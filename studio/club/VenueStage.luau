@@ -90,7 +90,10 @@ type Warner = VenueSignals.Warner
 -- the Seoul names this module reads (SeoulNames, in ServerStorage.DalbitContext)
 type SeoulNames = { Root: string, Models: { Below: string }, Rows: DjSwapRoute.Rows }
 -- a venue entry's Djs as the stage reads them
-type DjsEntry = VenueRun.DjsEntry & VenueGeometry.WalkEntry & { Runner: boolean?, Cast: VenueRun.CastNames? }
+type DjsEntry =
+	VenueRun.DjsEntry
+	& VenueGeometry.WalkEntry
+	& { Runner: boolean?, Cast: VenueRun.CastNames?, HypeAction: string? }
 -- the parts of a Kit.ShowVenues entry the stage reads (an entry other than ECLIPSE's names all of them)
 export type Entry = Venue.Entry & {
 	Crowd: VenueRun.CrowdEntry & { Runner: boolean?, Looks: string?, DriftRoom: number? },
@@ -109,6 +112,7 @@ type Stage = {
 	warn: Warner,
 	speech: D.SpeechLookup, -- with warned, what ClubLifeSpeech reads of a venue
 	warned: { [string]: boolean },
+	hypeAction: string?, -- the entry's Djs.HypeAction: the action of its hype DJs' line (ClubLifeSpeech.hype)
 	alive: () -> boolean,
 	tick: (callback: (now: number) -> ()) -> () -> (),
 	dance: VenueDance.Dance,
@@ -520,7 +524,7 @@ local function djAdapters(st: Stage, headliner: string): VenueDjs.Adapters<Look,
 				if track ~= false then
 					-- VenueDjs plays this on its hype DJs alone
 					st.dance.dropMove(npc, track, moveName, function()
-						Speech.hype(st, npc)
+						Speech.hype(st, npc, st.hypeAction)
 					end)
 				end
 			end
@@ -845,6 +849,7 @@ local function stageOf(owner: Script, entry: Entry, warner: Warner): Stage?
 		warn = warner,
 		speech = { found = nil, failed = false },
 		warned = {},
+		hypeAction = if entry.Djs ~= nil then entry.Djs.HypeAction else nil,
 		alive = alive,
 		tick = VenueSignals.clock(alive, C.Tick),
 		dance = VenueDance.start({

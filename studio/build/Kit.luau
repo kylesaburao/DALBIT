@@ -8587,6 +8587,7 @@ do
 				Cast = STADIUM_CAST,
 				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Counter, Every = Kit.ShowVenueRotation.Track }),
 				DropMove = CL.B2B.DropMove,
+				HypeAction = "StadiumDjHype", -- the StaffLines action of a hype DJ's line (ClubLifeSpeech.hype)
 				LaneShare = 0.5,
 				StepShare = 1,
 				Runner = true,
