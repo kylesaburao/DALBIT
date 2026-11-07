@@ -14,6 +14,8 @@
 --   EMPTY: number: the hash of no fields;
 --   extend(hash: number, field: string) -> number: the hash with one more field appended, so hash({ a, b }) is
 --     extend(extend(EMPTY, a), b). A per-frame caller hashes through it without building a fields table;
+--   extendInt(hash: number, n: number) -> number: the hash with n's low 32 bits appended as 4 bytes big-endian: no text
+--     and no allocation, for a keyed value drawn per frame. It is not extend(hash, fromInt(n));
 --   toUnit(hash: number) -> number: a hash as a unit value, hash / 2^32.
 -- An invalid argument (a field of 2^32 bytes or more, a non-integer or non-finite fromInt) raises an error naming
 -- the module: these are programming errors, not runtime conditions.
@@ -59,6 +61,14 @@ function KeyedRandom.extend(hash: number, field: string): number
 	end
 	for index = 1, length do
 		h = byteStep(h, string.byte(field, index))
+	end
+	return h
+end
+
+function KeyedRandom.extendInt(hash: number, n: number): number
+	local h = hash
+	for shift = LENGTH_TOP_SHIFT, 0, -BITS_PER_BYTE do
+		h = byteStep(h, math.floor(n / (2 ^ shift)) % BYTE)
 	end
 	return h
 end
