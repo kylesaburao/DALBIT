@@ -132,7 +132,6 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	local signal = RaveRoblox.signal
 	local methods = RaveRoblox.methods
 	local new = RaveRoblox.new
-	local path = RaveRoblox.path
 	local put = RaveRoblox.put
 	local v3 = RaveRoblox.v3
 	local Vector3 = RaveRoblox.Vector3
