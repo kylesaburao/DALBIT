@@ -445,4 +445,5 @@ Settled by the director so nothing is left open:
     - Hangers: "Stretch with the ring": the 15 hangers lengthen and shorten with their top ends fixed, so rings always look hung.
     - What moves: rings with everything mounted on them (heads, lasers, LED bars, LED strips, underside lines). The PA, roof steel and cross members stay still.
     - Lasers: "Beams re-aim to keep the limit": ring lasers and heads ride the ring and their angle corrects, so no laser dips under the wall top (item 65) and a beam's far end stays steady.
+    - More answers (the user, 2026-11-06, all the rec), after b8's route: cross members "Move with the rings": each follows the two rings it joins, which changes "stay still" for them. PA carriers "Slant with the ring": the 10 bars pivot between the moving ring and the still PA hanger, up to about 46 degrees; roof rods only if it looks wrong. Lag 1/8 of a cycle between neighbours. "Ease at start and end": rings settle at the top over a song's first and last few bars.
     - Reduce motion: "Hold still at the top". ECLIPSE doesn't change. Owner: b8.
