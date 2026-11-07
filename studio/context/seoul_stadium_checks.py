@@ -293,6 +293,13 @@ def _faces(points: Sequence[Vec]) -> list[tuple[int, ...]]:
 
 
 Face = tuple[Vec, float, list[Vec]]  # (outward unit normal, plane offset n . p, corners in boundary order)
+# Two unit normals with a dot of at least NORMAL_DOT lie within sqrt(2 * (1 - NORMAL_DOT)) of each other, and so do their
+# projections on any unit axis. A cell twice that wide keeps such a pair's keys (_normal_key) at most one cell apart,
+# rounding included. Any unit axis is exact; an oblique one keeps a box's six normals in different cells.
+NORMAL_KEY_AXIS = _unit((0.57, 0.69, 0.45))
+NORMAL_KEY_CELL = 2.0 * math.sqrt(2.0 * (1.0 - NORMAL_DOT))
+NORMAL_KEY_FLOOR = 2      # added to a key so a neighbour's cell (key - 1) is never a negative bit, projection -1 included
+NEIGHBOUR_CELLS = 7       # the bits of three cells side by side: a key's own and its two neighbours
 
 
 def _part_faces(points: Sequence[Vec], topology: list[tuple[int, ...]]) -> list[Face]:
@@ -330,6 +337,27 @@ def _overlap(fa: Face, fb: Face, tol: float) -> float:
     return geom.polygon_area(shared)
 
 
+def _normal_key(n: Vec) -> int:
+    return math.floor((_dot(n, NORMAL_KEY_AXIS) + 1.0) / NORMAL_KEY_CELL) + NORMAL_KEY_FLOOR
+
+
+class FaceIndex(NamedTuple):
+    """A part's faces with each normal's key, and its keys as bit masks, so a pair of parts tests them in one AND."""
+    faces: list[Face]
+    keys: list[int]
+    own: int      # a bit per key
+    reach: int    # a bit per key and per neighbour of a key
+
+
+def _face_index(faces_: list[Face]) -> FaceIndex:
+    keys = [_normal_key(f[0]) for f in faces_]
+    own = reach = 0
+    for key in keys:
+        own |= 1 << key
+        reach |= NEIGHBOUR_CELLS << (key - 1)
+    return FaceIndex(faces_, keys, own, reach)
+
+
 # --- the search ----------------------------------------------------------------------------------------------------
 Box3 = tuple[float, float, float, float, float, float]
 
@@ -349,12 +377,18 @@ def _cells(box: Box3, tol: float) -> list[tuple[int, int]]:
     return [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
 
 
-def _pair_overlap(fa: list[Face], fb: list[Face], tol: float, sliver: float) -> float:
-    for f in fa:
-        for g in fb:
-            area = _overlap(f, g, tol)
-            if area > sliver:
-                return area
+def _pair_overlap(fa: FaceIndex, fb: FaceIndex, tol: float, sliver: float) -> float:
+    """The area of the first faces, in fa's then fb's order, overlapping by more than sliver (at least 0); 0 when none
+    do. Faces whose keys are over a cell apart don't face the same way, so _overlap would give them 0 and they can't be
+    that first hit."""
+    if fa.reach & fb.own == 0:
+        return 0.0
+    for f, key in zip(fa.faces, fa.keys):
+        for g, other in zip(fb.faces, fb.keys):
+            if -1 <= key - other <= 1:
+                area = _overlap(f, g, tol)
+                if area > sliver:
+                    return area
     return 0.0
 
 
@@ -401,15 +435,16 @@ def coplanar(parts: Sequence[Row], corners: CornersFn, tol: float = COPLANAR_TOL
              sliver: float = SLIVER_AREA) -> dict[str, Any]:
     """Coplanar overlaps among the rows (module docstring)."""
     solids_, skipped = _solids(parts, corners)
-    part_faces = {i: _part_faces(points, topo) for i, (points, topo) in solids_.items()}
     boxes = {i: _box3(points) for i, (points, _) in solids_.items()}
+    pairs = _pairs(boxes, tol)
+    index = {i: _face_index(_part_faces(*solids_[i])) for i in {k for pair in pairs for k in pair}}
     offenders: list[tuple[int, int, float]] = []
-    for i, j in _pairs(boxes, tol):
-        area = _pair_overlap(part_faces[i], part_faces[j], tol, sliver)
+    for i, j in pairs:
+        area = _pair_overlap(index[i], index[j], tol, sliver)
         if area > sliver:
             offenders.append((i, j, area))
     offenders.sort()
-    return {"offenders": offenders, "checked": len(part_faces), "skipped": skipped}
+    return {"offenders": offenders, "checked": len(solids_), "skipped": skipped}
 
 
 # --- interpenetration ----------------------------------------------------------------------------------------------
