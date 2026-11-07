@@ -414,3 +414,9 @@ Settled by the director so nothing is left open:
     raised so it reads as the diffuse gradient the user asked for. Owner: b9.
 70. **The stadium crowd spreads across the floor** (the user, 2026-11-06, asked how the full crowd of 120 should sit, today one band 46 to 56 studs from the centre on a floor reaching 221: "Spread across the floor";
     against-rec, the rec was keeping the front-of-stage crush). Dancers fill out much more of the floor, walkers get through, and the crush at the stage's front goes. This overrides the density rule for the stadium's floor. Owner: b3.
+71. **Less clutter from the stadium lasers at full firing** (the user, 2026-11-06, with a screenshot: "The lasers at full firing count looks like a mess"; three answers the rec, one the user's own).
+    - How many: "About a third, taking turns": at the highest energy about 24 of the 72 lasers fire at a time, swapping by group on the beat. Every laser together only in whole-rig bursts on peak drops.
+    - How they move: "Mirror across the stadium": each group moves in step with its mirror image on the far side, so crossings form clean X and V shapes.
+    - The fan: "3 beams, normal scenes": 3 beams per laser, going to 5 only for tower shapes (item 64) and peak bursts.
+    - The line: "Very slightly thinner" (the user's own; the rec was thinner and less bright): a very small width reduction, brightness unchanged.
+    ECLIPSE doesn't change. Items 62 and 64 keep their own firing inside these limits. Owner: b9, with b5 for items 62 and 64.
