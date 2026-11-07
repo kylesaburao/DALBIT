@@ -25,7 +25,12 @@
 --     own while its group is lit and keep holds it, else 0
 --   LaserGroups.exempt(frame) -> boolean
 --     a laser frame that selects its own lit lasers and beams: a tower shape, or limited; the gate leaves it alone
--- Allocation: only assign allocates. State: none. ModuleScript at ReplicatedStorage.DalbitClub.LaserGroups. Mirror of
+--   LaserGroups.chaseRings(projectors) -> { number }
+--     each projector's position in rapid_fire's chase, in [0, 1), by its index in projectors: its coordinate with no pair;
+--     with one, its pair's, the same on both partners: the pair's first projector's coordinate folded so the far half of
+--     the ring lies on the near half, as a pair's even rank among its group's pairs in that order. The towers' azimuths
+--     clump, so even ranks and not the folded position itself leave no sector of a group empty
+-- Allocation: only assign and chaseRings allocate. State: none. ModuleScript at ReplicatedStorage.DalbitClub.LaserGroups. Mirror of
 -- studio/club/client/LaserGroups.luau. Test: studio/club/tests/show/laser_groups.luau.
 
 local LaserGroups = {}
@@ -39,12 +44,20 @@ local KEEP_ORDER = table.freeze({ 3, 2, 4, 1, 5 })
 local RING = 0
 local NO_AIM = ""
 local KEY_JOIN = "|"
+-- the chase's bucket for pairs with no group
+local NO_GROUP = 0
+-- a pair's partners stand about half a turn apart, so twice a ring position lays the far half on the near half
+local FOLD = 2
+-- a rank's position sits in the middle of its even share of the ring
+local RANK_MIDDLE = 0.5
 
 LaserGroups.COUNT = COUNT
 
 export type Row = { BindingKey: string, Pylon: number, Aim: string?, Position: { z: number } }
 export type Entry = { group: number, partner: string, pair: string }
 export type Assignment = { [string]: Entry }
+-- the fields of a projector chaseRings reads
+export type ChaseMember = { coordinate: number, group: number?, pair: string? }
 -- the fields of a laser frame the gate reads
 export type Exempting = { shape: unknown?, limited: boolean? }
 
@@ -193,6 +206,49 @@ end
 
 function LaserGroups.exempt(frame: Exempting): boolean
 	return frame.shape ~= nil or frame.limited == true
+end
+
+type ChasePair = { key: string, folded: number }
+
+local function byFolded(a: ChasePair, b: ChasePair): boolean
+	if a.folded ~= b.folded then
+		return a.folded < b.folded
+	end
+	return a.key < b.key
+end
+
+function LaserGroups.chaseRings(projectors: { ChaseMember }): { number }
+	local rings: { number } = table.create(#projectors, 0)
+	local byGroup: { [number]: { ChasePair } } = {}
+	local known: { [string]: boolean } = {}
+	for j, p in projectors do
+		rings[j] = p.coordinate
+		local key = p.pair
+		if key ~= nil and known[key] == nil then
+			known[key] = true
+			local group = if p.group ~= nil then p.group else NO_GROUP
+			local members = byGroup[group]
+			if members == nil then
+				members = {}
+				byGroup[group] = members
+			end
+			table.insert(members, { key = key, folded = (FOLD * p.coordinate) % 1 })
+		end
+	end
+	local ranked: { [string]: number } = {}
+	for _, members in byGroup do
+		table.sort(members, byFolded)
+		for rank, member in members do
+			ranked[member.key] = (rank - RANK_MIDDLE) / #members
+		end
+	end
+	for j, p in projectors do
+		local key = p.pair
+		if key ~= nil then
+			rings[j] = ranked[key]
+		end
+	end
+	return rings
 end
 
 return table.freeze(LaserGroups)
