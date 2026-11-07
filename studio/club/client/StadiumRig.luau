@@ -16,14 +16,15 @@
 --     (StadiumCones.bind) and a head dropped loses it. deps.plan and deps.dryZone give the lasers' stops
 --     (StadiumLaserStops.new, its extra folder the cones'), and deps.plan their scan and head clip (LaserFan.new).
 --     deps.headCap (nil: none) the ring heads' cap's values (StadiumHeadCap); a manifest with no ring heads warns once and runs
---     none
+--     none. deps.groupStep (nil, or no plan: warned once, no turns) the beats of each laser group's turn (LaserGroups.assign
+--     over the plan's rows)
 --   StadiumRig.watch(rig, scope)
 --     the rig's DescendantAdded and DescendantRemoving connected into scope: a fixture model whose parts change is
 --     bound again at the next frame (its pose and built looks kept), one that left the rig dropped, its look back as built; and the section's (the rig's
 --     parent) ChildAdded and ChildRemoved, since a compound's streaming changes the lasers' stops; and Players'
 --     PlayerAdded, each player's CharacterAdded and workspace's ChildAdded of a deps.bodies folder, which list the cones
 --     (StadiumCones.relist) and the lasers' stops again, so a ray's lists cost nothing per frame
---   StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat)
+--   StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat, calm)
 --     binds what changed, then the frame (VenueShow.Frame) in this frame's colours (VenueColours.Colours): each head
 --     intent (frame.heads, frame.headCount) on the head whose manifest fixture id it names (StadiumHeads.step and light
 --     in VenueColours.head's colour, then its cone: StadiumCones.update), every head and cone dark while the frame has
@@ -38,7 +39,11 @@
 --     cap, the intents shown (the moment's while there is one) step it and each head's light takes the boost at its gain
 --     (StadiumHeadCap.step and boost, at beat, the heads' whole beat, VenueHeadLevels.beat; nil holds the selection); a dark
 --     or held cue moves no gain, and the rig going dark resets them. base (nil: none) is this frame's BASELINE laser frames
---     (StadiumBaseLasers), written in place of the room's; a cue's dark or sweep wins over them
+--     (StadiumBaseLasers), written in place of the room's; a cue's dark or sweep wins over them. The room's and base's
+--     frames take turns (LaserGroups, by the laser's group and beat): only a third of the rig lit, each laser on its three
+--     rays nearest the middle of those its frame lit. A frame with frame.allAccent is a burst: every laser, every valid ray at
+--     the frame's brightest level. A cue's sweep and an exempt frame (LaserGroups.exempt) are written whole. calm (the
+--     player's reduce motion) holds the group and takes no burst; with a nil beat the group holds too
 --   StadiumRig.look(rig, level)
 --     the lasers' look for this frame's level (LaserFan.look: VenueHeadLevels.level's; nil: Club's)
 --   StadiumRig.rest(rig)
@@ -55,7 +60,9 @@
 local Players = game:GetService("Players")
 
 local ConeShape = require("./ConeShape")
+local FixturePose = require("./FixturePose")
 local LaserFan = require("./LaserFan")
+local LaserGroups = require("./LaserGroups")
 local LaserScan = require("./LaserScan")
 local StadiumCones = require("./StadiumCones")
 local StadiumHeadCap = require("./StadiumHeadCap")
@@ -76,13 +83,14 @@ local MODULE = "StadiumRig"
 local A = StadiumRigNames.Attr
 
 -- the plan fields the lasers' stops and their scan read
-export type Plan = StadiumLaserStops.Plan & LaserScan.Plan
+export type Plan = StadiumLaserStops.Plan & LaserScan.Plan & { Production: { Fixtures: { LaserGroups.Row } } }
 export type Deps = {
 	manifest: ShowTypes.Manifest,
 	heads: StadiumHeads.Values,
 	lasers: LaserFan.Values,
 	cones: StadiumCones.Values?,
 	headCap: StadiumHeadCap.Values?,
+	groupStep: number?,
 	plan: Plan?,
 	dryZone: StadiumLaserStops.DryZone?,
 	bodies: { string },
@@ -90,6 +98,8 @@ export type Deps = {
 }
 -- a staff LIGHTS cue on top of a frame (render's over)
 export type Over = { dark: boolean, hold: boolean?, lasers: { RoomTypes.LaserFrame }? }
+-- what the lasers' gate reads, set per laser per frame: its group lit, the burst's level (nil: none), its rays lit
+type Turn = { lit: boolean, burstLevel: number?, mask: number }
 export type Rig = {
 	root: Model,
 	deps: Deps,
@@ -102,6 +112,11 @@ export type Rig = {
 	cap: StadiumHeadCap.Cap?,
 	stops: StadiumLaserStops.Stops,
 	fan: LaserFan.Fan,
+	-- the lasers' groups (nil: no turns), the beat that picks the group, and the gate over turn
+	groups: LaserGroups.Assignment?,
+	groupBeat: number?,
+	turn: Turn,
+	gate: LaserFan.Gate,
 	headCount: number,
 	laserCount: number,
 	dirty: { [Model]: boolean },
@@ -168,6 +183,7 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		byLevel[level] = made
 		return made
 	end
+	local turn: Turn = { lit = false, burstLevel = nil, mask = 0 }
 	local rig: Rig = {
 		root = root,
 		deps = deps,
@@ -188,6 +204,12 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 			plan = deps.plan,
 			warn = warnOnce,
 		}),
+		groups = nil,
+		groupBeat = nil,
+		turn = turn,
+		gate = function(k: number, q: number, valid: boolean): number
+			return LaserGroups.level(k, q, valid, turn.lit, turn.burstLevel, turn.mask)
+		end,
 		headCount = 0,
 		laserCount = 0,
 		dirty = {},
@@ -209,6 +231,12 @@ function StadiumRig.new(root: Model, deps: Deps): Rig
 		if rig.cap == nil then
 			warnOnce("cap", "the manifest has no ring heads for the venue's head cap; it runs no cap")
 		end
+	end
+	local plan = deps.plan
+	if plan ~= nil and deps.groupStep ~= nil then
+		rig.groups = LaserGroups.assign(plan.Production.Fixtures)
+	else
+		warnOnce("groups", "the lasers have no group step or no plan; every laser fires, with no turns")
 	end
 	if deps.lasers.refresh == nil then
 		warnOnce("refresh", "the lasers have no refresh seconds; a still beam casts only on a change")
@@ -398,7 +426,51 @@ local function heads(
 	end
 end
 
-local function lasers(rig: Rig, list: { RoomTypes.LaserFrame }?, colours: VenueColours.Colours, dt: number)
+-- the brightest level of the frames the gate applies to: a burst's level for every ray
+local function burstLevelOf(list: { RoomTypes.LaserFrame }, steps: number): number
+	local most = 0
+	for _, f in list do
+		if not LaserGroups.exempt(f) then
+			for _, ray in f.rays do
+				most = math.max(most, FixturePose.rayLevel(ray, steps))
+			end
+		end
+	end
+	return most
+end
+
+-- the gate for this laser's frame, its turn set; nil when the frame is written whole
+local function gateFor(rig: Rig, f: RoomTypes.LaserFrame, burstLevel: number?): LaserFan.Gate?
+	local groups, step = rig.groups, rig.deps.groupStep
+	if groups == nil or step == nil or LaserGroups.exempt(f) then
+		return nil
+	end
+	local entry = groups[f.projectorId]
+	if entry == nil then
+		rig.warnOnce("group", "a laser frame names a laser with no group; it fires outside the turns")
+		return nil
+	end
+	local steps = rig.deps.lasers.steps
+	local mask = 0
+	for k, ray in f.rays do
+		if FixturePose.rayLevel(ray, steps) > 0 then
+			mask = LaserGroups.with(mask, k)
+		end
+	end
+	local turn = rig.turn
+	turn.lit = LaserGroups.lit(entry.group, rig.groupBeat, step, burstLevel ~= nil)
+	turn.burstLevel, turn.mask = burstLevel, mask
+	return rig.gate
+end
+
+local function lasers(
+	rig: Rig,
+	list: { RoomTypes.LaserFrame }?,
+	colours: VenueColours.Colours,
+	dt: number,
+	gated: boolean,
+	burst: boolean
+)
 	if list == nil then
 		if rig.lasersLit then
 			rig.lasersLit = false
@@ -409,10 +481,11 @@ local function lasers(rig: Rig, list: { RoomTypes.LaserFrame }?, colours: VenueC
 		return
 	end
 	rig.lasersLit = true
+	local burstLevel = if burst then burstLevelOf(list, rig.deps.lasers.steps) else nil
 	for _, f in list do
 		local l = rig.lasers[f.projectorId]
 		if l ~= nil then
-			LaserFan.write(rig.fan, l, f, colours, dt)
+			LaserFan.write(rig.fan, l, f, colours, dt, if gated then gateFor(rig, f, burstLevel) else nil)
 		else
 			rig.warnOnce(
 				"laser",
@@ -431,22 +504,23 @@ local function move(rig: Rig)
 	table.clear(rig.frames)
 end
 
--- the laser frames to write: none while dark, the cue's while it has them, else base's, else the room's
+-- the laser frames to write: none while dark, the cue's while it has them, else base's, else the room's; and whether
+-- they take turns (all but the cue's)
 local function laserFrames(
 	frame: VenueShow.Frame,
 	over: Over?,
 	base: { RoomTypes.LaserFrame }?
-): { RoomTypes.LaserFrame }?
+): ({ RoomTypes.LaserFrame }?, boolean)
 	if over ~= nil then
 		if over.dark then
-			return nil
+			return nil, false
 		end
 		local list = over.lasers
 		if list ~= nil then
-			return list
+			return list, false
 		end
 	end
-	return if base ~= nil then base else (VenueStep.lasers(frame))
+	return if base ~= nil then base else (VenueStep.lasers(frame)), true
 end
 
 function StadiumRig.render(
@@ -458,14 +532,20 @@ function StadiumRig.render(
 	boost: number?,
 	moment: { ShowTypes.FixtureIntent }?,
 	base: { RoomTypes.LaserFrame }?,
-	beat: number?
+	beat: number?,
+	calm: boolean?
 )
 	refresh(rig)
 	if over ~= nil and over.hold == true then
 		return
 	end
 	heads(rig, frame, colours, dt, over ~= nil and over.dark, boost, if over == nil then moment else nil, beat)
-	lasers(rig, laserFrames(frame, over, base), colours, dt)
+	local still = calm == true
+	if beat ~= nil and not still then
+		rig.groupBeat = beat
+	end
+	local list, gated = laserFrames(frame, over, base)
+	lasers(rig, list, colours, dt, gated, gated and frame.allAccent == true and not still)
 	move(rig)
 end
 
@@ -482,7 +562,7 @@ function StadiumRig.rest(rig: Rig)
 	for _, l in rig.lasers do
 		LaserFan.rest(rig.fan, l)
 	end
-	rig.headsLit, rig.lasersLit = false, false
+	rig.headsLit, rig.lasersLit, rig.groupBeat = false, false, nil
 	move(rig)
 end
 

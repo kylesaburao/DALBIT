@@ -8301,25 +8301,25 @@ do
 	-- the stadium's own lasers (brief 46 item 39, the festival rig): hanmadang.Show is CL.Show but for these. Each scene's
 	-- laser row, as Rooms' above; a look here keeps its scene's pulse kind, and a stab or heartbeat its period, so the
 	-- room's flash plan sees the same laser onsets as ECLIPSE's rows. Shares are multiples of a fifth, so with a laser's
-	-- five rays every laser lights the same count and no arc of the ring goes dark. Big scenes run short periods: HAMMER's
-	-- whole bowl swings as one and lands at each end on the beat; HYPNOSIS and TIDAL chase round the ring. Quiet scenes
-	-- float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW alone stay aimed up (the
+	-- five rays every laser lights the same count and no arc of the ring goes dark. Every look moves in mirrored pairs, so
+	-- crossings form clean X and V shapes (LaserGroups' partners). Big scenes run short periods: HAMMER swings and lands at
+	-- each end on the beat. Quiet scenes float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW alone stay aimed up (the
 	-- pylon lasers clearing the rings onto the roof's underside at the top of their tilt, the rest stopping on the rings)
 	local STADIUM_LASER_ROWS = table.freeze({
-		Nocturne = table.freeze({ look = "curtain", relationship = "independent", periodBeats = 32, activeShare = 0.2 }),
-		Orbit = table.freeze({ look = "roof_sweep", relationship = "ring_chase", periodBeats = 16, activeShare = 0.4 }),
-		Tidal = table.freeze({ look = "pendulum", relationship = "ring_chase", periodBeats = 16, activeShare = 0.4 }),
+		Nocturne = table.freeze({ look = "curtain", relationship = "mirrored", periodBeats = 32, activeShare = 0.2 }),
+		Orbit = table.freeze({ look = "roof_sweep", relationship = "mirrored", periodBeats = 16, activeShare = 0.4 }),
+		Tidal = table.freeze({ look = "pendulum", relationship = "mirrored", periodBeats = 16, activeShare = 0.4 }),
 		Hypnosis = table.freeze({
 			look = "counter_sweep",
-			relationship = "ring_chase",
+			relationship = "mirrored",
 			periodBeats = 8,
 			activeShare = 0.4,
 		}),
-		Machine = table.freeze({ look = "lattice", relationship = "inverted", periodBeats = 4, activeShare = 0.6 }),
-		Hammer = table.freeze({ look = "pendulum", relationship = "identical", periodBeats = 4, activeShare = 0.4 }),
+		Machine = table.freeze({ look = "lattice", relationship = "mirrored", periodBeats = 4, activeShare = 0.6 }),
+		Hammer = table.freeze({ look = "pendulum", relationship = "mirrored", periodBeats = 4, activeShare = 0.4 }),
 		Fracture = table.freeze({
 			look = "fragmented_chase",
-			relationship = "independent",
+			relationship = "mirrored",
 			periodBeats = 4,
 			activeShare = 0.4,
 		}),
@@ -8329,19 +8329,19 @@ do
 			periodBeats = 16,
 			activeShare = 0.6,
 		}),
-		Void = table.freeze({ look = "curtain", relationship = "ring_chase", periodBeats = 16, activeShare = 0.2 }),
+		Void = table.freeze({ look = "curtain", relationship = "mirrored", periodBeats = 16, activeShare = 0.2 }),
 		Bloom = table.freeze({ look = "collapse_bloom", relationship = "mirrored", periodBeats = 8, activeShare = 0.6 }),
 		Ignition = table.freeze({ look = "fan", relationship = "mirrored", periodBeats = 4, activeShare = 0.6 }),
 		Supernova = table.freeze({ look = "tunnel", relationship = "mirrored", periodBeats = 8, activeShare = 0.8 }),
 		Afterglow = table.freeze({
 			look = "roof_sweep",
-			relationship = "independent",
+			relationship = "mirrored",
 			periodBeats = 32,
 			activeShare = 0.2,
 		}),
 		Counterpoint = table.freeze({
 			look = "rhythmic_gate",
-			relationship = "independent",
+			relationship = "mirrored",
 			periodBeats = 4,
 			activeShare = 0.4,
 		}),
