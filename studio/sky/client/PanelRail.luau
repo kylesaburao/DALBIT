@@ -1,9 +1,10 @@
 --!strict
 -- The STAFF panel's rail (brief 54 items 6 and 11; README section 15): the column of categories. Its header holds the
 -- STAFF title (the Panel's Title at RailTitleTextSize) and the close button (a Square chip, HudIcons' plus turned to a
--- cross), which closes the whole panel. Then each group's heading (PanelLayout.GROUPS: EVERYWHERE, VENUES, PEOPLE;
--- GroupHeadHeight, LabelTextSize, Secondary) and its category rows (PanelControls.row, CategoryHeight tall, RailGap
--- apart): the name left at ChipTextSize, its state right at LabelTextSize in Secondary, cut short at its end when long;
+-- cross), which closes the whole panel. Then each group's heading (PanelLayout.GROUPS: EVERYWHERE, VENUES, PEOPLE; a
+-- LabelHeight line of LabelTextSize in Secondary at the foot of its GroupHeadHeight band, raised RingWidth so a lit
+-- first row's ring, which stands RingWidth outside its row, keeps RailGap clear of it as of the row beside it) and its
+-- category rows (PanelControls.row, CategoryHeight tall, RailGap apart): the name left at ChipTextSize, its state right at LabelTextSize in Secondary, cut short at its end when long;
 -- the open category's row outlined (its ring and a light fill). The build version stands small at the foot (a
 -- LabelTextSize line SectionGap under the last row, filled in by PanelVersion). Every place comes from
 -- StaffLayout.rail; the rail's content is `rail.height` tall, from its column's content top.
@@ -99,9 +100,10 @@ function PanelRail.new(
 	local states: { [string]: TextLabel } = {}
 	for g, group in PanelLayout.GROUPS do
 		local gb = bands.groups[g]
-		local head = ui.label(at(parent, gb.head), groupWords[group.name], UDim2.fromScale(1, 1), ROLE.Secondary)
+		local line = UDim2.new(1, 0, 0, v.LabelHeight)
+		local head = ui.label(at(parent, gb.head), groupWords[group.name], line, ROLE.Secondary)
+		head.Position = UDim2.fromOffset(0, gb.head.h - ui.look.RingWidth - v.LabelHeight)
 		head.TextXAlignment = Enum.TextXAlignment.Left
-		head.TextYAlignment = Enum.TextYAlignment.Bottom
 		for r, section in group.sections do
 			local row, state = categoryRow(ui, at(parent, gb.rows[r]), titles[section])
 			rows[section], states[section] = row, state

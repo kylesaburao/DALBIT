@@ -1,7 +1,7 @@
 --!strict
 -- The STAFF panel's DRONES category (README section 15; brief 34; brief 54 item 7): its pane holds one action pill
 -- (PanelControls, sized for the wider of START and STOP), at rest. With no show live it reads START and asks for
--- ("Drones", On), a drone light show from now; while one is live (SkySync's DronesStart and DronesEnd, DroneShow.live)
+-- ("Drones", On), a drone light show from now, and the rail shows READY; while one is live (SkySync's DronesStart and DronesEnd, DroneShow.live)
 -- the rail shows LIVE and it reads STOP and asks for ("Drones", Off), which ends the show now (PanelLayout.drones).
 -- A show's start, its end (a stop moves DronesEnd) and a wake at DronesEnd refresh it. A press's outline pends until
 -- DronesStart or DronesEnd changes (ui.pending).
@@ -23,7 +23,7 @@ local PanelDrones = {}
 function PanelDrones.new(ui: PanelUi.Ui, page: Frame, sync: Instance, changed: () -> ()): PanelUi.Section
 	local W = PanelUi.WORDS
 	local box = PanelControls.group(ui, page)
-	local heading = "" -- the rail's state: LIVE while a show is live
+	local heading = W.Ready -- the rail's state: LIVE while a show is live, else READY
 	local value = DroneConfig.On -- what the action asks for now: On, or Off while a show is live
 	local function readShow(): string
 		return PendingRules.token(sync:GetAttribute(N.Attr.DronesStart), sync:GetAttribute(N.Attr.DronesEnd))
