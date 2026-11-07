@@ -7570,7 +7570,31 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                alone stay aimed up (the roof_sweep look: the pylon
                lasers clear the rings onto the roof's underside at the top of
                their tilt, the rest stop on the rings); VOID and NOCTURNE stay
-               slow. Its beams are
+               slow. High-energy phrases take a pattern in place of the scene's
+               look (Show/PatternPlan, per track): the phrases take turns between
+               rapid_fire and tower_shapes, a pattern changing only on a phrase.
+               A hard track gives them about half its phrase time (hardShare),
+               peak phrases first, then drop phrases, then the rest, each kind
+               loudest first; any other track gives them a rapid row's phrases
+               (MACHINE, HAMMER, SUPERNOVA) at its minEnergy, a peak phrase, or a
+               loud drop phrase. A calm row (REST, NOCTURNE, ORBIT, VOID,
+               AFTERGLOW) takes them only inside a drop. rapid_fire fires on and
+               off while the beams keep sweeping, 16ths at high energy and 8ths
+               at lower or where 16ths would pass the flash cap, each step an
+               onset under FlashGuard: its groups change through a chase round
+               the ring, alternating groups, random individuals and whole fan
+               bursts, accent with white on hits, and it keeps within LaserGroups'
+               24 lasers and 3 beams itself (its frames are limited). Reduce
+               motion holds a steady calm sweep with no onset. tower_shapes has 3
+               Wall or Speaker lasers on each of the 8 towers (TowerShapes.perTower,
+               24 lasers) fire 5 beams each at another tower's nearest column: an
+               octagon, two squares, a star and a cross in turn, changing every 4
+               bars. The beams cut one beat before the bar and refire white on
+               the downbeat (a FlashGuard onset), and scan in a wave round the
+               ring over the height from the plan's LaserWall to the column's
+               top; every other laser is dark while heads, strips and
+               other lights keep running. Reduce motion has no cut and no white,
+               a dim crossfade and a slow scan. Its beams are
                the show's accent (Lasers' accentRest), white only on an
                accepted stab or heartbeat. On a BASELINE phrase they show
                ECLIPSE's look for the level as laser frames (StadiumBaseLasers):
