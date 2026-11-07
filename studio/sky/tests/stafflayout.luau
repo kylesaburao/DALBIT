@@ -3,13 +3,15 @@
 -- controls' flow (wrapping, never squeezing, no label past its control's edge, an over-wide label capped and marked),
 -- the column padding on every side, the category rail's rows, the panel closed and open with the pane away from the
 -- discs on the right and on the left, its height from its content, one column at a time on a phone, and which
--- viewports are phones (by width alone) with Kit's own values (Kit.Atmosphere.Panel and Kit.Display, loaded offline
--- through studio/npc/tests/kitload.luau). The other tests' widths and values are their own. Run from the repo root:
+-- viewports are phones (by width alone, against the side-by-side footprint, printed in its test's line) with Kit's own
+-- values (Kit.Atmosphere.Panel and Kit.Display, loaded offline through studio/npc/tests/kitload.luau) and the disc's
+-- slot from EdgeSlot. The other tests' widths and values are their own. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/sky/tests/stafflayout.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local StaffLayout = require("../client/StaffLayout")
 local KitLoad = require("../../npc/tests/kitload")
 local Plan = require("../../build/Plan")
+local EdgeSlot = require("../../player/client/EdgeSlot")
 
 local kitSrc, stubsHostSrc = ...
 assert(type(kitSrc) == "string" and type(stubsHostSrc) == "string", "pass Kit's source and the stubs' host (header)")
@@ -35,7 +37,7 @@ local function eq(actual: unknown, expected: unknown, what: string)
 end
 
 -- the tests' own values, in the Panel's shape
-local MARGIN, GAP, DISC, PAD = 10, 6, 40, 12
+local MARGIN, GAP, DISC, PAD, RING = 10, 6, 40, 12, 2
 local V: StaffLayout.Values = {
 	RailWidth = 200,
 	PaneWidth = 300,
@@ -194,13 +196,16 @@ test("phone: one column at a time, the pane with its back chip", function()
 	eq(pane.rect.w, open.panel.w, "the pane fills the panel")
 end)
 
-test("isPhone: by width alone, too narrow for both columns side by side", function()
-	local wide = V.RailWidth + V.PaneWidth + DISC + GAP + 2 * MARGIN
-	eq(StaffLayout.isPhone({ w = wide, h = 1 }, V), false, "both fit exactly in screen px, however short")
-	eq(StaffLayout.isPhone({ w = wide - 1, h = 10 * wide }, V), true, "a px too narrow, however tall")
+test("isPhone: by width alone, against the side-by-side footprint", function()
+	local wide = MARGIN + DISC + GAP + V.RailWidth + V.PaneWidth + RING + MARGIN
+	eq(StaffLayout.footprint(RIGHT, V, RING), wide, "the footprint")
+	local fr = StaffLayout.frame({ w = wide, h = 1 }, RIGHT, V, true, false, CONTENT)
+	eq(fr.panel.x - RING, MARGIN, "frame's open panel and its edge line end ScreenMargin from the far edge")
+	eq(StaffLayout.isPhone({ w = wide, h = 1 }, RIGHT, V, RING), false, "both fit exactly in screen px, however short")
+	eq(StaffLayout.isPhone({ w = wide - 1, h = 10 * wide }, RIGHT, V, RING), true, "a px too narrow, however tall")
 end)
 
-test("isPhone with Kit's values: 844 by 390 a phone, 1280 by 720 and 1920 by 1080 desktops", function()
+do
 	local P, D = Kit.Atmosphere.Panel, Kit.Display
 	local values: StaffLayout.Values = {
 		RailWidth = P.RailWidth,
@@ -210,13 +215,30 @@ test("isPhone with Kit's values: 844 by 390 a phone, 1280 by 720 and 1920 by 108
 		ButtonSize = D.ButtonSize,
 		ButtonGap = D.ButtonGap,
 	}
-	local function phone(w: number, h: number): boolean
-		return StaffLayout.isPhone({ w = w, h = h }, values)
+	local spacing =
+		{ ScreenMargin = D.ScreenMargin, ButtonSize = D.ButtonSize, ButtonGap = D.ButtonGap, RowGap = D.RowGap }
+	local shown: { [string]: boolean } = {} -- every disc present
+	local function disc(h: number): StaffLayout.Disc
+		local slot = EdgeSlot.place(D.EdgeButtons, P.EdgeName, shown, h, 1, spacing)
+		assert(slot ~= nil, "the STAFF disc has a slot")
+		return { inset = slot.inset, rise = slot.rise, size = slot.size, right = true }
 	end
-	eq(phone(844, 390), true, "844 by 390")
-	eq(phone(1280, 720), false, "1280 by 720")
-	eq(phone(1920, 1080), false, "1920 by 1080")
-end)
+	local at = disc(1080)
+	local width = StaffLayout.footprint(at, values, D.RingWidth)
+	test(
+		string.format(
+			"isPhone with Kit's values: footprint %d px (disc inset %d), 1280 by 720 and 1920 by 1080 desktops",
+			width,
+			at.inset
+		),
+		function()
+			eq(StaffLayout.isPhone({ w = width, h = 1080 }, at, values, D.RingWidth), false, "exactly the footprint")
+			eq(StaffLayout.isPhone({ w = width - 1, h = 1080 }, at, values, D.RingWidth), true, "a px under it")
+			eq(StaffLayout.isPhone({ w = 1280, h = 720 }, disc(720), values, D.RingWidth), false, "1280 by 720")
+			eq(StaffLayout.isPhone({ w = 1920, h = 1080 }, at, values, D.RingWidth), false, "1920 by 1080")
+		end
+	)
+end
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then

@@ -187,7 +187,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	-- The UIScale by the viewport's height; the disc where EdgeSlot puts it; the panel by StaffLayout.frame from the
 	-- shown columns' content heights. All in the GUI's own units (screen pixels over the scale).
 	local function rescale()
-		local camera = workspace.CurrentCamera
+		local camera: Camera? = workspace.CurrentCamera
 		uiScale.Scale = ui.scale(if camera ~= nil then camera.ViewportSize.Y else nil)
 		local s = uiScale.Scale
 		local px = gui.AbsoluteSize
@@ -198,13 +198,13 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 			return -- the disc isn't present (staff revoked): the GUI is off and has nothing to place
 		end
 		toggle.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
-		local phone = StaffLayout.isPhone({ w = px.X, h = px.Y }, v)
+		local at = { inset = slot.inset, rise = slot.rise, size = slot.size, right = true }
+		local phone = StaffLayout.isPhone({ w = px.X, h = px.Y }, at, v, k.RingWidth)
 		local paneH = paneList.AbsoluteContentSize.Y / s
 		local contentH = if phone
 			then (if isOpen then paneH else railH)
 			elseif isOpen then math.max(railH, paneH)
 			else railH
-		local at = { inset = slot.inset, rise = slot.rise, size = slot.size, right = true }
 		local f = StaffLayout.frame(screen, at, v, isOpen, phone, contentH)
 		panel.Position = UDim2.fromOffset(f.panel.x, f.panel.y)
 		panel.Size = UDim2.fromOffset(f.panel.w, f.panel.h)
