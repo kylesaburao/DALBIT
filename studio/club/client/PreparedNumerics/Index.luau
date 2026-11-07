@@ -140,7 +140,7 @@ local LOADERS: { [string]: { [string]: Loader } } = {
 }
 deepFreeze(LOADERS)
 local Index = {}
-Index.SourceDigest = "5df90d783051c3bc3861acb7b3c3163b8da6658ffb226407c7928add8d8af6fa"
+Index.SourceDigest = "3f48847aefa2983e2197983d13fca71cc4c23bc4bfbb03132558acaf130fa318"
 Index.Kind = Types.Kind
 Index.SchemaVersion = Types.SchemaVersion
 Index.InputVersion = Types.InputVersion
