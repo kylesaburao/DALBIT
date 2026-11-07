@@ -304,14 +304,19 @@ local function fakeRaycast(K: World)
 	-- the surface the stubbed raycast hits: level, at the plan's floor (the cones stop there whatever the cast finds), or
 	-- none when floorStub is nil (the floor not streamed in); the casts' params recorded
 	K.Vector3Mock = K.Mock.load("return Vector3", "Vector3", {})
-	-- the mock's NumberSequence keeps only its first value: here it also keeps its second, as End, so a cone beam's far end shows
+	-- the mock's NumberSequence keeps its two values as keypoints: here it also keeps its last, as End, so a cone beam's far end shows
 	K.NumberSequenceMock = K.Mock.load("return NumberSequence", "NumberSequence", {})
 	K.firstValueOnly = K.NumberSequenceMock.new
 	K.NumberSequenceMock.new = function(first: any, second: any): any
-		local made = K.firstValueOnly(first)
-		made.End = second
+		local made = K.firstValueOnly(first, second)
+		made.End = if type(first) == "table" then first[#first].Value else second
 		return made
 	end
+	-- the viewer, too far from any cone to dim one, until a check moves it
+	K.CFrameMock = K.Mock.load("return CFrame", "CFrame", {})
+	K.FAR_VIEWER = K.CFrameMock.new(K.Vector3Mock.new(0, 100 * K.B.ConeReach, 0))
+	K.camera = { CFrame = K.FAR_VIEWER }
+	rawset(K.Mock.workspace, "CurrentCamera", K.camera)
 	K.UP = K.Vector3Mock.new(0, 1, 0)
 	K.FLOOR_Y = K.SeoulShowPlan.Root.z + K.SeoulShowPlan.Production.Spots.Floor.Z
 	K.floorStub = K.FLOOR_Y

@@ -7407,8 +7407,15 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                heartbeat), the strips on an accepted arch flash (the room's
                strobe strength). Each head's light is a Beams.HeadAngle cone drawn
                ECLIPSE's way: a core and a wider glow Beam (FaceCamera on, Beams.
-               ConeBrightness, the glow with the smoke texture), hot at the lens
-               (Beams.ConeShaft) and fading to nothing at the far end, on a client
+               ConeBrightness, the glow with the smoke texture). The head's level
+               is pressed so rests read and peaks keep their colour (core
+               transparency Beams.ConeRestT at ConeRestLevel, ConePeakT at full
+               and over, the glow's at ECLIPSE's ratio to it). Each fades with the
+               ConeFadePower of the length left, over ConeSegments segments, to
+               nothing at the far end, its width growing only up to
+               ConeWidthCapLength, and dims to ConeCloseMin (in ConeCloseSteps
+               steps) as the camera comes from ConeCloseFar to ConeCloseNear of
+               it, leaving its pool alone. They sit on a client
                carrier outside the rig, with one soft pool where the lens axis
                lands: one flat Beam quad
                on a see-through part, unlit and additive, showing PatchImage
