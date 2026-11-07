@@ -329,6 +329,8 @@ def wedge(g: Corner, thickness: float) -> Optional[tuple[Vec, Vec, Vec, Vec]]:
     return c, _cross(g.i_m, _mul(g.u, -1.0)), g.i_m, (thickness, fill, hi - lo)
 
 
+PAD_REACH = 0.5   # a pad stands at most this share of its piece's thinner side off its face (past it the point is no
+                  # corner of the turn's to hold)
 PAD_WAYS = 4   # a pad's ways on its face: along either of the face's two axes, either way
 
 
@@ -370,6 +372,8 @@ def closers(M: Box, N: Box, tol: float, section: float, pad_size: float,
     if thickness <= tol:
         return []
     w = wedge(max(got, key=back), thickness)
+    if w is not None and w[3][1] > min(M.size[0], N.size[0]):
+        w = None   # a wedge longer than either piece is no mitre: the turn is at a sliver of a piece
     out = [] if w is None else [w]
     solids: list[Solid] = list(held) + [(box(c, ex, ey, *size), True) for c, ex, ey, size in out]
     Mw, Nw = written if written is not None else (M, N)
@@ -382,7 +386,7 @@ def closers(M: Box, N: Box, tol: float, section: float, pad_size: float,
                 continue
             near = min([Mw, Nw, *held], key=lambda b: dist_to(b, point))
             ways = [x for x in (pad(near, point, pad_size, tol, way) for way in range(PAD_WAYS)) if x is not None]
-            fit = [x for x in ways if clear is None or clear(x, out)]
+            fit = [x for x in ways if x[3][2] <= min(Mw.size[1:]) * PAD_REACH and (clear is None or clear(x, out))]
             got_pad = fit[0] if len(fit) > 0 else None
             if got_pad is not None:
                 out.append(got_pad)
