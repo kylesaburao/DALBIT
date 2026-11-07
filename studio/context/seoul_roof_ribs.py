@@ -14,7 +14,11 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   own up. Where the rib turns, each end draws back until its end plane passes through the joints gate's inner corner
   (seoul_roof_ribs_corner.backs), so the two touch and nothing overlaps, and an oak wedge closes the outer corner
   between the two end planes, with small oak pads where the gate's corner points stand off a face
-  (seoul_roof_ribs_wedge.mitre), but where the gate reads the turn as straight on.
+  (seoul_roof_ribs_wedge.mitre). An end whose reach across the turn is the larger, and so would poke past the other's
+  outer face, draws back off it and an oak cap of its own section fills the length (seoul_roof_ribs_wedge.caps), the
+  rib reading unchanged. Where the gate reads the turn as straight on both ends stand the mitre's mean back, end to
+  end on one line, with no wedge. Where a turn is too slight for a short piece beside it, its sag and rise splits are
+  merged or moved while the sag rule and RIB_RISE hold (seoul_roof_ribs_stations).
 - Crossings: the lobe's first family (FIRST, fanning from the lobe's first tower) runs through; a second family rib
   stops wherever its section meets a first family rib's (at a crossing, or where the two only come close), on that
   rib's built pieces and fills: each piece ends where its first corner lands on one (on a piece's side, or its end in
@@ -50,7 +54,7 @@ The members' faces come from the shell and dims alone (members are plumb, as Row
 Models: LatticeNN (MODEL_LATTICE, Atomic, parent 0), filled in build order (lobe by lobe: the first family's ribs, the
 second's, then the nodes) with at most seoul_plan.CHUNK parts each. Meta: source id RIB_ID (lobe, family, rib index)
 for a rib's pieces and fills, NODE_ID (lobe, node number in crossings' order) for a node's parts; group GROUP,
-components C_*, placement the model's name. Ribs, fills and plates are structural (locked); bolt caps and tenon ends
+components C_*, placement the model's name. Ribs, fills, caps and plates are structural (locked); bolt caps and tenon ends
 are decor.
 
 API (seoul_roof's module contract)

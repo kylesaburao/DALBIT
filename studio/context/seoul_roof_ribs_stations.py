@@ -35,7 +35,7 @@ def _slight(f1: layout.Frame, f2: layout.Frame, sz: layout.Sizes) -> bool:
     """Whether the turn from f1 to f2 is a corner to the joints gate yet too slight for its pieces (module docstring)."""
     if corner.straight(f1.t, (f1.b, f1.up), f2.t, (f2.b, f2.up), sz.w, sz.h, layout.JOINT_TOL):
         return False
-    got = corner._raw(f1.t, (f1.b, f1.up), f2.t, (f2.b, f2.up), sz.w, sz.h)
+    got = corner.reach_backs(f1.t, (f1.b, f1.up), f2.t, (f2.b, f2.up), sz.w, sz.h)
     return got is not None and max(got[0] / f1.length, got[1] / f2.length) > corner.BACK_SHARE
 
 
@@ -92,10 +92,7 @@ def _settle(sh: Any, r: layout.RibLine, ss: list[float], fixed_s: set[float], sz
         for new in _tries(ss, k, frames, fixed):
             if not all(_chord_ok(sh, r, a, b, sz) for a, b in _changed(ss, new)):
                 continue
-            nf = _frames(sh, r, new, sz)
-            if any(_slight(f1, f2, sz) for f1, f2 in zip(nf, nf[1:])
-                   if min(abs(f1.length - f.length) for f in frames) >= 0.0) and \
-                    _first_slight(nf, sz, set()) is not None and _count(nf, sz) >= _count(frames, sz):
+            if _count(_frames(sh, r, new, sz), sz) >= _count(frames, sz):
                 continue
             ss = new
             break

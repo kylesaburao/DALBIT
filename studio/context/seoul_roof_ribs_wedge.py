@@ -6,18 +6,28 @@ What it shapes
 - A fill's wedge (wedge): between a piece's square end and the face it stops at, its right angle along the end's lagging
   edge, one leg across the end from it (the rib's width, or its depth), the other the Stop's fill along the rib, its
   thickness the end's other side (seoul_rows' wedge: local +Y leg, local -Z leg, local +X its thickness).
-- A station's mitre (mitre): where a rib turns at a station each piece draws back until its end plane passes through
-  the joints gate's inner corner (seoul_roof_ribs_layout._bend_back, seoul_roof_ribs_corner.backs), which leaves the
-  outer corner open. The end standing further back gains a wedge out to the other's end plane in the gate's own frame
-  (seoul_roof_ribs_corner.wedge): it closes the outer corner and holds both the gate's corner points, the turn reading
-  as one mitred rib. A turn the gate reads as straight on (Kit.Joint's snap) is one
-  run, its ends square on the point, and takes none.
+- A station's caps (caps): where the gate reads the turn as straight on (seoul_roof_ribs_corner.snaps, on the pieces as
+  written) both ends stand the mitre's mean back from the station, so the two meet end to end on one line. Else each
+  end standing through the gate's inner corner (seoul_roof_ribs_layout._bend_back, seoul_roof_ribs_corner.backs) that
+  would poke past the other's outer face draws back by its poke over the turn's sine (seoul_roof_ribs_corner.caps,
+  at least COPLANAR_SET), and a cap of the piece's section (C_CAP) fills the length drawn back: the rib reads
+  unchanged, and the cap, short of a joint member, holds the end's shortfall probe. A cap moves its piece's rounded
+  centre, and so a slight turn's crossing, so the layout lays the caps again on the pieces as built until none is
+  added. An end with no room for its cap (the cap a member's length, or its piece left under COPLANAR_SET) keeps its
+  end, counted.
+- A station's mitre (mitre): the end standing further back gains a wedge out to the other's end plane in the gate's
+  own frame (seoul_roof_ribs_corner.closers), shaped on the pieces at their full ends: it closes the outer corner, the
+  turn reading as one mitred rib, and small pads hold the gate's corner points the wedge leaves off the pieces as built
+  (after every station's caps), standing clear of the turn's pieces, caps and wedge (the resolve pass's test). A turn
+  the gate reads as straight on takes none.
 
 API
     wedge(f, sz, stop, high, sid, owner) -> Part: a fill wedge for Stop `stop` at a piece's high (+X) or low end.
-    mitre(p1, p2, sz, sid, owner) -> [Part]: the wedge closing the turn where piece p1's high end
-        meets piece p2's low end at their shared station; none when either piece is left out or under COPLANAR_SET, or
-        the gate reads no corner there (straight on).
+    caps(p1, p2, sz, sid, owner) -> Capped(pieces, caps, no_room): the turn where piece p1's high end meets p2's low end
+        at their shared station, its poking ends drawn back with their caps (or both at the mean back where it snaps).
+    mitre(full, built, held, sz, sid, owner) -> [Part]: the wedge and pads closing that turn (full: the two pieces
+        before any cap, built: after every station's, held: this turn's caps); none when either piece is left out or
+        under COPLANAR_SET, or the gate reads no corner there.
 """
 from __future__ import annotations
 
