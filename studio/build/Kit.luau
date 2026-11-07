@@ -11502,12 +11502,11 @@ Kit.CityScreen = {
 	Inset = 0.25,
 }
 
--- The swaps' mover (studio/context/SwapMover.luau, brief 47). overCap is how far past a plan's chunk (SeoulPlan's Root.chunk,
--- DistrictPlan's GROUND.D.chunk, SkyGardenPlan.CHUNK) one write, and one stretch between yields, may go: a container just
--- over a chunk moves whole, because splitting it costs far more writes than the extra parts cost. Gust's RoofSeat, 80 parts
--- over Root.chunk, is the case it fits, with 20 parts of room so a small edit to it doesn't split it again. Read only by the
--- swaps, never by a constructor.
-Kit.SwapMover = {
+-- SeoulBuild.swap's mover (brief 47). overCap is how far past SeoulPlan's Root.chunk one write, and one stretch between
+-- yields, may go: a container just over a chunk moves whole, because splitting it costs far more writes than the extra
+-- parts cost. Gust's RoofSeat, 80 parts over Root.chunk, is the case it fits, with 20 parts of room so a small edit to
+-- it doesn't split it again. Read only by the swap, never by a constructor.
+Kit.SeoulSwap = {
 	overCap = 100,
 }
 
