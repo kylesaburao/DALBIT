@@ -587,7 +587,7 @@ end
 check(forward, "tilt 0 points every lens's beam along its mount's forward (-Z)")
 check(lit, "intensity 1 lights every SpotLight and both beams")
 check(bright, "the SpotLight's Brightness is Kit.Light.ClubHead's at full")
-local seq = beamsOf(lens1)[1].Transparency.Keypoints
+local seq = beamsOf(lens1)[1].Transparency.Keypoints[1].Value
 check(type(seq) == "number" and math.abs(seq - Kit.Detail.BEAM_T) < EPS, "a full beam's transparency is its built one")
 
 StadiumRig.render(rig, aimAll(0.5, 0, 1), colours, 1)
@@ -775,7 +775,7 @@ for _, key in laserKeys do
 		if k % 2 == 1 then
 			scaled = scaled
 				and math.abs(b.Brightness - laserValues.brightness * 0.5) < EPS
-				and math.abs(b.Transparency.Keypoints - laserValues.laserT) < EPS
+				and math.abs(b.Transparency.Keypoints[1].Value - laserValues.laserT) < EPS
 		end
 	end
 end
@@ -2198,7 +2198,7 @@ local function runFarRing()
 					and c.Enabled == true
 					and c.FaceCamera == false
 					and c.Brightness == B.ConeBrightness
-					and math.abs(c.Transparency.Keypoints - B.ConeT) < EPS
+					and math.abs(c.Transparency.Keypoints[1].Value - B.ConeT) < EPS
 			end
 		end
 	end
@@ -2217,7 +2217,7 @@ local function runFarRing()
 			if c.ClassName == "Beam" then
 				boosted = boosted
 					and math.abs(c.Brightness - B.ConeBrightness * boostedLevel) < EPS
-					and math.abs(c.Transparency.Keypoints - (1 - (1 - B.ConeT) * boostedLevel)) < EPS
+					and math.abs(c.Transparency.Keypoints[1].Value - (1 - (1 - B.ConeT) * boostedLevel)) < EPS
 			end
 		end
 	end
@@ -2285,7 +2285,7 @@ local function runFarRing()
 		local r1 = ConeShape.farRadius(coreOf(f.bindingKey).Width0 / 2, B.HeadAngle, t)
 		local rim = r1 * B.PatchHaloScale
 		local tolerance = B.ConeStep * B.PatchHaloScale
-		patchOk = patchOk and math.abs(quad.Transparency.Keypoints - ConeShape.transparency(B.PatchT, 1)) < EPS
+		patchOk = patchOk and math.abs(quad.Transparency.Keypoints[1].Value - ConeShape.transparency(B.PatchT, 1)) < EPS
 		sizeOk = sizeOk
 			and math.abs(quad.Attachment0.Position.X + rim) <= tolerance
 			and math.abs(quad.Attachment1.Position.X - rim) <= tolerance
@@ -2525,7 +2525,7 @@ local function runFarRing()
 					end
 					return poolShown(carrier)
 						and math.abs(
-								quadOf(carrier).Transparency.Keypoints - ConeShape.transparency(B.PatchT, shown)
+								quadOf(carrier).Transparency.Keypoints[1].Value - ConeShape.transparency(B.PatchT, shown)
 							)
 							< EPS
 				end)
@@ -4421,7 +4421,7 @@ do
 			local neverOver, sawFade, biggest = true, false, 0
 			local capBefore: { [string]: number } = {}
 			for _, f in manifest.fixtures do
-				capBefore[f.id] = coreOf(f.bindingKey).Transparency.Keypoints
+				capBefore[f.id] = coreOf(f.bindingKey).Transparency.Keypoints[1].Value
 			end
 			for _ = 1, math.ceil(2 * capValues.fade / BEAT_FRAME) do
 				StadiumRig.render(capRig, capLit, colours, BEAT_FRAME, nil, nil, nil, nil, beat)
@@ -4429,7 +4429,7 @@ do
 				for _, f in manifest.fixtures do
 					local core = coreOf(f.bindingKey)
 					if core.Enabled and isRing[f.id] then
-						local t = core.Transparency.Keypoints
+						local t = core.Transparency.Keypoints[1].Value
 						local capMoved = math.abs(t - capBefore[f.id])
 						sawFade = sawFade or (capMoved > 0 and t > headValues.coreT)
 						biggest = math.max(biggest, if capBefore[f.id] < 1 then capMoved else 0)
@@ -4490,7 +4490,7 @@ do
 			local capFull = true
 			for _, c in capFirst do
 				capFull = capFull and c.Brightness == realBeams.coneBrightness
-				capFull = capFull and math.abs(c.Transparency.Keypoints - realBeams.coneT) < EPS
+				capFull = capFull and math.abs(c.Transparency.Keypoints[1].Value - realBeams.coneT) < EPS
 			end
 			check(capFull, "the session's lit cones stand at the Beams' ConeBrightness and ConeT")
 			forceBoost = venue.Rave.Levels.Event.FlashBoost
