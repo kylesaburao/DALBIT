@@ -17,7 +17,8 @@
 --   LaserGroups.with(mask, k) -> number
 --     the lit-ray mask with ray k added (a bit per ray)
 --   LaserGroups.keep(k, litMask) -> boolean
---     whether ray k stays lit: of the rays lit in litMask, up to MAX_KEPT, nearest the fan's middle first (KEEP_ORDER)
+--     whether ray k stays lit: of the rays lit in litMask, up to MAX_KEPT (one beam a laser), nearest the fan's middle
+--     first (KEEP_ORDER)
 --   LaserGroups.level(k, q, valid, lit, burstLevel, litMask) -> number
 --     ray k's level through the gate, q its own: with burstLevel (nil: no burst) every valid ray at that level, else its
 --     own while its group is lit and keep holds it, else 0
@@ -28,9 +29,9 @@
 
 local LaserGroups = {}
 
--- the groups taking turns and the rays kept per laser: their own definition, a third of the rig on three of five beams
+-- the groups taking turns and the rays kept per laser: their own definition, a third of the rig on one of five beams
 local COUNT = 3
-local MAX_KEPT = 3
+local MAX_KEPT = 1
 -- the rays of a five-beam fan, nearest the middle first
 local KEEP_ORDER = table.freeze({ 3, 2, 4, 1, 5 })
 -- a ring row's Pylon, and the Aim of a row that isn't a laser

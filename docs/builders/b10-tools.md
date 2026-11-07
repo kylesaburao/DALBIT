@@ -20,7 +20,9 @@ Spec: `docs/prompts/48-tool-optimization.md`. b11 owns the show tools.
 
 ## In flight
 
-Worktree `stadium` under the session scratchpad's `b10/`, branch `b10-stadiumchecks`: the next group by re-profile (`scratchpad/p3.py`), then brief 48 items 9 and 10 by measured cost, then the review loop. Landing needs a merged-main candidate: real write clean on Python 3.9.6, numerics `--check`, `which_suites.py`'s list, the gate. A plan page or Kit change waits while a MOONLIGHT writer runs.
+Worktree `stadium` under the session scratchpad's `b10/`, branch `b10-stadiumchecks`: the parent's serial work first, because wall barely moved when the forked checks got cheaper (back to back at load 4: CPU 283.3 to 239.0 s, wall 173.1 to 169.1 s, landed as 7d768550). Then Roof checks and the next costs by profile (`stadium2-scratch/profile_plan.py`, `analyse_profile.py`), then the review loop. Landing needs a merged-main candidate: real write clean on Python 3.9.6, numerics `--check`, `which_suites.py`'s list, the gate.
+
+Item 9 (plan-only mode): no existing suite gains. `generate()` has two callers, `seoul_plan.py` and `seoul_plan_check.py`, and both need the checks; tests wanting rows already call `section()` directly. The survey read call sites and headers, not every test body. The only use left is a flag for a builder's mid-work write. Don't add it: when the serial work and checks are done, re-measure a mid-work write and take that number to the director. Item 10 (compiled code) is unmeasured since the algorithmic fixes.
 
 ## Handed to b11
 

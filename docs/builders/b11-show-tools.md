@@ -11,14 +11,12 @@ Spec: `docs/prompts/48-tool-optimization.md`, "Show tools and tests" and "The re
 
 ## Landed
 
-- 32108324 (commit 4e83fc87): rave log filters keep each line's target. `rave_hook` 92.4 to 25.0 CPU-s, `rave_bus` 65.7 to 44.1, `rave_room` 37.1 to 21.3 (one run each, loaded machine). GOLDEN SAME.
-- f3332234: `flash_cap` compiles each track once, 90.1 to 49.9 CPU-s, peak RSS 61.5 to 366.9 MB. Both routes compared exactly on all 43 tracks. Also the gate baseline for 19 numerics modules main had renamed, by `--rebaseline`, at zero.
+CPU-s are user + sys, one run each on a loaded machine; quote them as rough. A base run re-measured under contention gave 37.07, 69.04 and 31.85 for `rave_hook`, `rave_bus` and `rave_room`, against the 25.0, 44.1 and 21.3 below.
 
-## Measured, not yet landed
-
-- `b11-rates`, the rate shares: one compile of all 43 tracks 19.25 to 7.63 CPU-s under `-O2 --codegen`.
-- `b11-tools`, native flags: `flash_cap` 116.2 to 56.3 CPU-s, `rave_show` 105.4 to 49.3, `prepared_parity_repertoire` 81.2 to 43.0, `eclipse_show` 23.4 to 11.2; numerics generation with the StyLua batch 91.0 to 55.6. Before `flash_cap`'s own fix.
-- `luau --profile` shares, interpreter: `rave_show` 90% in `PathRate.levelShares`; `rave_hook` after the filter fix `fmt` 23.7% and `logWrite` 20.8% inclusive, `ClubRigHaze.step` 39%.
+- 32108324: rave log filters keep each line's target. `rave_hook` 92.4 to 25.0, `rave_bus` 65.7 to 44.1, `rave_room` 37.1 to 21.3.
+- f3332234: `flash_cap` compiles each track once, 90.1 to 49.9, peak RSS 61.5 to 366.9 MB, before native flags.
+- 1b8f8b31, the combined candidate: rate shares (one compile of all 43 tracks 19.25 to 7.63 under `-O2 --codegen`); native flags (`rave_show` 105.4 to 49.3, `prepared_parity_repertoire` 81.2 to 43.0, `eclipse_show` 23.4 to 11.2, before the rate shares); numerics generation 91.0 to 55.6 with the StyLua batch, before the rate shares; the mirror clone (b10: 77.2 to 3.4 over 117 suites); `VenueHeadLimits`; the plain route; the streaming `rave_golden` (saves no measured CPU: 86.1 and 113.2 against 106.6; about 2.5 GB less temporary disk, by reading the code). b9's 45013591 and b8's a31768cf are in it. Full suite 463 of 463 on 91c5966d; gate and `--check --plain` on the landed tree. ECLIPSE PROOFS SAME on plain, GOLDEN SAME.
+- 9ad6619a: rave log keep filters: `rave_hook` 25.0 to 14.34, `rave_bus` 44.1 to 28.93, `rave_room` 21.3 to 10.61. RSS 909 to 889, 1,372 to 1,410, 776 to 692 MB. GOLDEN SAME, 12 of 12 focused suites, gate included.
 
 ## The user's decision on native flags
 
@@ -30,22 +28,12 @@ Everyday suites run `-O2 --codegen`; each delivery's final numerics generation a
 
 ## In flight
 
-All worktrees are under `<scratchpad>/b11/`, proofs through `b11/one_at_a_time.py`, logs in `b11/<name>-scratch/`. An implementer's Monitor ending doesn't always wake it, so a builder resumes it with SendMessage when its `finished` notice comes.
-
-Held on the director's word until the user has saved, then one combined regeneration (plain, `generate_numerics.py --plain`, then `--check --plain`), `--rebaseline` for renamed numerics modules, and `code_quality_test` on the candidate:
-- `b11-rates` (`rates`), done at 6ed0475a. Leave its regenerated commits out when folding. One compile of all 43 tracks 19.25 to 7.63 CPU-s. Numerics SAME, ECLIPSE PROOFS SAME.
-- `b11-tools` (`wt`), at 1ed0f907: mirror clone, flags, StyLua batch on one thread, the fold below 2^53, `--plain`, `luauMode` in the manifest, delivery docs. Proofs across the flag change SAME on native and plain, mutation DIFF. Bundle suites pending. Leave regenerated commits (c963cedd, d2f011ea, 1ed0f907) out when folding.
-- `b11-headlimits` (`headlimits`), at db37260f: mutations 2a to 2d and suites pending, `headlimits-scratch/mutations.log`. Leave 3db4bb19 and db37260f out when folding. Numerics SAME apart from the digest line; condition 1 confirmed on the narrowed `which_suites.py` (21 suites, `venue_beams` among them).
-- b9's `b9-46-fan`: the director passes its sha; it goes in the same regeneration.
-
-Not held:
-- `b11-golden` (`golden`), at 41502062: lands when `eclipse_proofs` and `which_suites` end; the builder runs `code_quality_test`. GOLDEN SAME and the mutation DIFF are done. It saves no measured CPU (two runs of the same dumps took 86.1 and 113.2 CPU-s against 106.6 on the old form); it saves about 2.5 GB of temporary disk, by reading the code.
-- `b11-ravelog` (`ravelog`), uncommitted: keep filters and shared runs in the rave parts. So far `rave_room` 21.3 to 12.6, `rave_hook` 25.0 to 21.9, `rave_bus` 44.1 to 41.5 CPU-s. Still to do: ideas 3 to 5, equivalence check, mutation, `rave_golden.sh`.
+Nothing of b11's is unlanded. Stale worktrees under `<scratchpad>/b11/` can go.
 
 ## Next
 
-Combined candidate, then re-profile; a share memo for a repeat compile of one track if the profile still justifies it; profile `eclipse_proofs`, the other `prepared_*` suites and the numerics child; then the review loop (a new `reviewer` each round, brief 48).
+Re-profile; a share memo for a repeat compile of one track if the profile still justifies it; profile `eclipse_proofs`, the other `prepared_*` suites and the numerics child; then the review loop (a new `reviewer` each round, brief 48).
 
 ## Open
 
-`PathRate.instantRates`, `worldRates` and `RingPath.share` have only test callers once `b11-rates` lands. Decide at the review loop. Each regeneration renames hash-named numerics modules, so the gate's baseline needs a `--rebaseline` with it. `rave.sh` keeps its own `-O2 --codegen`, outside the plain route, as the user's decision covers numerics and `eclipse_proofs` only.
+A bad `HeadRange` aborts a full generation with a JSON parse error instead of the range warning (`--check` shows the warning); the likely cause, unconfirmed, is the abort's text landing in a record in `run_compiler`. `PathRate.instantRates`, `worldRates` and `RingPath.share` have only test callers once `b11-rates` lands. Decide at the review loop. Each regeneration renames hash-named numerics modules, so the gate's baseline needs a `--rebaseline` with it. `rave.sh` keeps its own `-O2 --codegen`, outside the plain route, as the user's decision covers numerics and `eclipse_proofs` only.

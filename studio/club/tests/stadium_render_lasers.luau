@@ -6,7 +6,7 @@
 -- directly. StadiumRenderKit builds the world; the colours, tower shapes and BASELINE lasers are stadium_render_shapes.
 -- It checks:
 --   the lasers' turns (LaserGroups through StadiumRig and LaserFan's gate): a room or BASELINE frame on a third of the rig on
---     its middle three beams, the next group each beat, a nil beat holding; a burst on every laser and valid ray, at full on a
+--     its middle beam, the next group each beat, a nil beat holding; a burst on every laser and valid ray, at full on a
 --     frame with no lit ray; reduce motion holding the group with no burst; a cue's sweep, a tower shape and a limited frame whole;
 --   lasers: each beam on or off with its ray, its transparency, brightness and widths from the ray and the frame; on the
 --     real Kit's scan, at x 0 every class pans at the bowl's centre, x and y move yaw and pitch through the class's
@@ -93,10 +93,10 @@ do
 	check(K.spotOf(lens).Enabled == true, "the frame after a dark cue the heads are lit")
 end
 
--- the turns (LaserGroups): at most a third of the rig on three beams each, whole on a burst, a cue's sweep and exempt frames whole
+-- the turns (LaserGroups): at most a third of the rig on one beam each, whole on a burst, a cue's sweep and exempt frames whole
 do
 	local LaserGroups = K.modules.LaserGroups
-	local TURN_LIT, TURN_BEAMS, WHOLE = #K.laserKeys // LaserGroups.COUNT, 3, #K.laserKeys
+	local TURN_LIT, TURN_BEAMS, WHOLE = #K.laserKeys // LaserGroups.COUNT, 1, #K.laserKeys
 	-- a room frame the gate applies to, each ray from fn
 	local function turnFrame(fn: (k: number) -> StadiumRenderKit.LaserRay): any
 		local f: any = K.laserFrame(fn, 2, 0.5)
@@ -135,14 +135,14 @@ do
 	local lit0, beams0, first0 = counts()
 	check(
 		lit0 == TURN_LIT and beams0 == TURN_LIT * TURN_BEAMS,
-		`a room frame lights {TURN_LIT} lasers on 3 beams ({lit0}, {beams0})`
+		`a room frame lights {TURN_LIT} lasers on {TURN_BEAMS} beam each ({lit0}, {beams0})`
 	)
 	local middle = true
 	for _, key in K.laserKeys do
 		local b = K.laserBeams(key)
-		middle = middle and not b[1].Enabled and not b[5].Enabled
+		middle = middle and not b[1].Enabled and not b[2].Enabled and not b[4].Enabled and not b[5].Enabled
 	end
-	check(middle, "the kept beams are the fan's middle three")
+	check(middle, "the kept beam is the fan's middle one")
 	show(full, nil, nil, 1)
 	local lit1, _, first1 = counts()
 	check(lit1 == TURN_LIT and first1 ~= first0, "the next beat is another group's turn")
@@ -219,7 +219,7 @@ do
 	for _, row in K.SeoulShowPlan.Production.Fixtures do
 		for _, f in shaped.room.lasers do
 			if f.projectorId == row.BindingKey and towers[row.Pylon] ~= nil then
-				f.shape = { offset = 1, level = 1, white = false, scan = 0.5 }
+				f.shape = { offset = 1, level = 1, white = false }
 				onTowers += 1
 			end
 		end

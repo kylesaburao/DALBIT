@@ -37,6 +37,7 @@ export type LaserRapid = { minEnergy: number }
 -- one stretch of a pattern over beats [startBeat, endBeat), inside one cue and one phrase (Show/PatternPlan):
 --   anchorBeat: its phrase's start, which its steps, group changes and shape changes count from;
 --   stepBeats: rapid_fire's step, or tower_shapes' beats between shape changes;
+--   sequenceBeats: tower_shapes' beats between one tower laser's turn and the next;
 --   groupBeats: rapid_fire's beats between group changes;
 --   firstShape: tower_shapes' place in the shape order at the anchor (0-based, counted over the track);
 --   restShare: the rays rapid_fire lights steadily under reduced motion, the scene's own active share
@@ -45,6 +46,7 @@ export type LaserSpan = {
 	startBeat: number,
 	endBeat: number,
 	stepBeats: number,
+	sequenceBeats: number,
 	groupBeats: number,
 	firstShape: number,
 	restShare: number,
@@ -77,7 +79,8 @@ export type EventRow = { jets: EventPermission, confetti: EventPermission, spark
 export type RoomRow = { laser: LaserRow, arch: ArchRow, atmosphere: AtmosphereRow, events: EventRow }
 
 -- one laser projector: coordinate is its v in [0, 1] from the venue topology, side its bank (-1 or +1). tower: its tower's
--- 1-based index by ring order when it draws tower_shapes (nil: it goes dark for them). group: its turn among the rig's
+-- 1-based index by ring order when it draws tower_shapes (nil: it goes dark for them), towerPlace its 1-based order among
+-- that tower's rows, set with tower. group: its turn among the rig's
 -- lasers (LaserGroups; nil: rapid_fire holds it to no turns)
 export type Projector = {
 	id: string,
@@ -85,6 +88,7 @@ export type Projector = {
 	coordinate: number,
 	side: number,
 	tower: number?,
+	towerPlace: number?,
 	group: number?,
 }
 
@@ -92,11 +96,11 @@ export type Projector = {
 export type LaserRay = { x: number, y: number, intensity: number, role: ColourRole, valid: boolean }
 
 -- a tower shape's intent for one projector: offset the rotation step to the target tower (1 octagon, 2 squares, 3 star,
--- 4 cross), level 0 in the cut and 1 lit, white true on the refire's onset only, scan the fan's place in [0, 1] up the tower
-export type LaserShape = { offset: number, level: number, white: boolean, scan: number }
+-- 4 cross), level 0 in the cut and 1 lit, white true on the refire's onset only
+export type LaserShape = { offset: number, level: number, white: boolean }
 
 -- one projector's frame: rays[i] is its ray i, width the beam width scale and brightness the projector's level. shape:
--- set while the projector draws tower_shapes, when its rays carry the level and the role but no aim. limited: true while
+-- set while the projector has its turn in tower_shapes, when its rays carry the level and the role but no aim. limited: true while
 -- the frame's look selects its own lit lasers within the item 71 limit (rapid_fire), so the render's gate leaves it alone
 export type LaserFrame = {
 	projectorId: string,
@@ -123,7 +127,8 @@ export type LaserFrame = {
 --   turnBeats: the beats of each laser group's turn (LaserGroups.lit);
 --   shapeOffsets, shapeBars: the shape order (LaserShape.offset) and the bars each shape holds;
 --   cutBeats: how long the beams stay off before a change; whiteBeats: how long a refire stays white;
---   scanBeats: the beats of one scan up and down a tower, before comfort's motion scale;
+--   sequenceStep: the beats asked for between one tower laser's turn and the next, slowed by Comfort.subdivision past
+--     the flash cap;
 --   calmDim, calmFadeBeats: reduced motion's level at a shape change and the beats either side it dims over.
 export type LaserPatternParams = {
 	minEnergy: number,
@@ -147,7 +152,7 @@ export type LaserPatternParams = {
 	shapeBars: number,
 	cutBeats: number,
 	whiteBeats: number,
-	scanBeats: number,
+	sequenceStep: number,
 	calmDim: number,
 	calmFadeBeats: number,
 }

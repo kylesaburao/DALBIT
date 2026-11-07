@@ -36,7 +36,7 @@ export type Plan = {
 		Names: { LaserAim: Names },
 		Fixtures: { { BindingKey: string, Aim: string?, Pylon: number } },
 		Pylons: { Pylon },
-		Spots: { Floor: { Centre: { x: number, y: number } } },
+		Spots: { Floor: { Centre: { x: number, y: number, z: number } } },
 		LaserWall: { R: number, Z: number },
 	},
 }

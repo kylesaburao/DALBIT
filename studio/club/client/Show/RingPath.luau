@@ -17,6 +17,9 @@
 --       linear in the rates); 0 without limits, for an unreachable target and inside PathRate.SINGULAR_COSINE's cone
 --       round the pan axis (that pass is the renderer's caps', as Orbit's). Allocates one velocity record and the
 --       point: compile time only.
+--   RingPath.worstShare(fixture, ring, turns, turnRate, rho, rhoRate, worst) -> number
+--       worst, or the same share when it is larger (PathRate.worstShare, so an unreachable target costs a reach check
+--       only when its share would raise worst); worst without limits. Allocates nothing
 --   RingPath.rateScale(worst, budget, motionScale) -> (number, boolean)
 --       the largest factor up to motionScale whose rates (worst share times the factor, rates being linear in the
 --       path's speed) stay within budget, and whether it is below motionScale (the caller's reason Downgraded, I12)
@@ -73,6 +76,28 @@ function RingPath.share(
 		return 0
 	end
 	return PathRate.ratio(limits, pan, tilt)
+end
+
+function RingPath.worstShare(
+	fixture: Fixture,
+	ring: Ring,
+	turns: number,
+	turnRate: number,
+	rho: number,
+	rhoRate: number,
+	worst: number
+): number
+	local limits = fixture.limits
+	if limits == nil then
+		return worst
+	end
+	local a, w = TAU * turns, TAU * turnRate
+	local c, s = math.cos(a), math.sin(a)
+	local center, rx, rz = ring.center, ring.radiusX, ring.radiusZ
+	-- RingPath.point's target (Patterns.orbit at height 0), with its operand order
+	local px, py, pz = center.x + rx * rho * c, center.y + 0, center.z + rz * rho * s
+	local vx, vz = rx * (rhoRate * c - rho * w * s), rz * (rhoRate * s + rho * w * c)
+	return PathRate.worstShare(fixture, limits, worst, px, py, pz, vx, 0, vz)
 end
 
 function RingPath.rateScale(worst: number, budget: number, motionScale: number): (number, boolean)

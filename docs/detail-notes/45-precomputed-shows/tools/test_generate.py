@@ -33,6 +33,16 @@ class GeneratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             GENERATOR.literal(float("nan"))
 
+    def test_batch_format_names_the_rejected_module_and_keeps_order(self):
+        good = {"Second.luau": "local b=2\nreturn b\n", "First.luau": "local a=1\nreturn a\n"}
+        formatted = GENERATOR.format_luau_batch(good)
+        self.assertEqual(list(formatted), list(good))
+        for name, source in good.items():
+            self.assertEqual(formatted[name], GENERATOR.format_luau(source, name))
+        with tempfile.TemporaryDirectory() as kept, patch.object(GENERATOR, "preserve_format_inputs", return_value=Path(kept)):
+            with self.assertRaisesRegex(ValueError, r"rejected generated modules \['Broken.luau'\]"):
+                GENERATOR.format_luau_batch({**good, "Broken.luau": "local = = {\n"})
+
     def test_domain_sharing_keeps_type_boundaries(self):
         sharing = GENERATOR.ShowSharing()
         geometry = [{"x": i, "y": i + 1, "z": i + 2} for i in range(100)]

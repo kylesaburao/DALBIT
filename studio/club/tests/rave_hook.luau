@@ -24,7 +24,9 @@ local baseWrites = mock.baseWrites
 local offHaze = mock.offHaze
 local offStick = mock.offStick
 local offLens = mock.offLens
+local onHazeEmitter = mock.onHazeEmitter
 local hazeWrites = mock.hazeWrites
+local once = mock.once
 local sameLogs = mock.sameLogs
 local withHeads = mock.withHeads
 local byFrame = mock.byFrame
@@ -32,11 +34,28 @@ local isLoop = mock.isLoop
 local targetFilter = RaveRoblox.targetFilter
 local targetsOf = RaveRoblox.targetsOf
 local lineHead = RaveRoblox.lineHead
+local keepAny = RaveRoblox.keepAny
+local keepAll = RaveRoblox.keepAll
 
 -- a pit patch's rate writes, a beam end's position writes and the first strobe's brightness writes
 local onPatchRate = RaveRoblox.onTarget("%.HazePatch%.Rate$")
 local onBeamEnd = RaveRoblox.onTarget("Target%.Position$")
 local onStrobe = RaveRoblox.onTarget("Strobe_1%.Lens%.SpotLight%.Brightness$")
+-- the targets each of the runs below reads: the rest of the haze (the field's emitters, the patches' other writes) is
+-- never formatted. A Normal run's base is read off the haze and through hazeWrites; its hooked run off the haze, the
+-- lens and the stick and through hazeWrites and onPatchRate; the handlers-reversed run off them alone
+local NORMAL_READ = keepAll(offHaze, offLens, offStick)
+local KEEP_NORMAL_BASE = keepAny(offHaze, onHazeEmitter)
+local KEEP_NORMAL = keepAny(NORMAL_READ, onHazeEmitter, onPatchRate)
+local KEEP_STROBE = keepAny(onStrobe)
+-- the runs more than one test reads as they are: the hard track at its tempo and today's ClubRig at Club
+local HARD_TEMPO = { track = TRACK_HARD, tempo = 120 }
+local hardTempo = once(function()
+	return writes(HARD_TEMPO, { "ClubRig", "RaveRig" })
+end)
+local clubBase = once(function()
+	return baseWrites({ track = TRACK_CLUB })
+end)
 
 test("Normal: reduce motion and staff cues write exactly what today's ClubRig writes, with RaveRig running", function()
 	local NORMAL_RUNS: { any } = {
@@ -66,13 +85,14 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 			.. (opts.calm and " calm" or "")
 			.. (opts.cue and " " .. opts.cue or "")
 			.. (opts.kit and (if opts.kit.ClubLife.Show.Heads then " shows" else " no shows") or "")
-		local base = baseWrites(opts)
+		local base = baseWrites(opts, KEEP_NORMAL_BASE)
 		truthy(#base > 0, "the base wrote nothing")
-		local lines = writes(opts, { "ClubRig", "RaveRig" })
-		sameLogs(offStick(offLens(offHaze(lines))), offHaze(base), what)
+		local baseOff = offHaze(base)
+		local lines = writes(opts, { "ClubRig", "RaveRig" }, false, KEEP_NORMAL)
+		sameLogs(offStick(offLens(offHaze(lines))), baseOff, what)
 		sameLogs(
-			offStick(offLens(offHaze(writes(opts, { "ClubRig", "RaveRig" }, true)))),
-			offHaze(base),
+			offStick(offLens(offHaze(writes(opts, { "ClubRig", "RaveRig" }, true, NORMAL_READ)))),
+			baseOff,
 			what .. ", handlers reversed"
 		)
 		-- the pit's haze: today's, its rate Base of today's and its glow Glow of today's, and no patch lit
@@ -95,10 +115,13 @@ end)
 
 test("Rave with the hook: RaveRig drives the lasers and the loop once ClubRig yields; never both in a frame", function()
 	for _, reversed in { false, true } do
-		for _, opts in
-			{ { track = TRACK_HARD }, { track = TRACK_HARD, tempo = 120 }, { track = TRACK_CLUB, event = true } }
-		do
-			local lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed)
+		for _, opts in { { track = TRACK_HARD }, HARD_TEMPO, { track = TRACK_CLUB, event = true } } do
+			local lines, w
+			if opts == HARD_TEMPO and not reversed then
+				lines, w = hardTempo()
+			else
+				lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed)
+			end
 			local raveLoop, raveBeam = 0, 0
 			for f, targets in byFrame(lines) do
 				for target, who in targets do
@@ -146,8 +169,8 @@ test("Rave with the hook: the strobes flash on the beats after a drop, never fas
 		return starts
 	end
 	local prefix = "game%.Workspace%.Dalbit%.Building%.Eclipse%.Rig%.Strobes%."
-	local base = flashes(baseWrites({ track = TRACK_HARD }), prefix)
-	local rave = flashes(writes({ track = TRACK_HARD, tempo = 120 }, { "ClubRig", "RaveRig" }), prefix)
+	local base = flashes(baseWrites({ track = TRACK_HARD }, KEEP_STROBE), prefix)
+	local rave = flashes((hardTempo()), prefix)
 	truthy(#rave > #base, "flashes: rave " .. #rave .. ", today " .. #base)
 	for k = 2, #rave do
 		truthy(
@@ -167,7 +190,7 @@ test("FlashBoost: the beat flashes RaveRig starts are brighter; a drop's own fla
 	local ownTo = (4 + RIG_ATTRS.DropTime) * 60
 	local raveTo = (4 + CLIENT.Rave_Rave_FlashBeats * 60 / 120) * 60
 	local own, rave = 0, 0
-	for _, line in onStrobe(writes({ track = TRACK_HARD, tempo = 120 }, { "ClubRig", "RaveRig" })) do
+	for _, line in onStrobe((hardTempo())) do
 		local f: any, v: any = string.match(line, "^(%d+) %S+ " .. strobe)
 		f, v = tonumber(f), tonumber(v)
 		if f and v > 0 and f >= 4 * 60 then
@@ -182,7 +205,7 @@ test("FlashBoost: the beat flashes RaveRig starts are brighter; a drop's own fla
 	end
 	truthy(own > 0 and rave > 0, "flash frames: own " .. own .. ", rave " .. rave)
 	-- at Normal every flash stays at the strobes' own brightness
-	for _, line in onStrobe(baseWrites({ track = TRACK_CLUB })) do
+	for _, line in onStrobe((clubBase())) do
 		local v = tonumber((string.match(line, strobe)))
 		truthy(not v or v == 0 or v == base, "Normal flash " .. tostring(v))
 	end
@@ -227,6 +250,10 @@ end)
 local onFlash = targetFilter(function(target: string): boolean
 	return string.find(target, "@" .. CLIENT.Rave_Flash, 1, true) ~= nil
 end)
+-- what the Club test reads: the base off the loop, colour, cones and haze; the hooked runs off those, the lens and the
+-- stick too, and their loop writes and flashes
+local KEEP_CLUB_BASE = keepAll(offLoop, offColour, offCones, offHaze)
+local KEEP_CLUB = keepAny(keepAll(KEEP_CLUB_BASE, offLens, offStick), onLoopWrite, onFlash)
 
 test(
 	"Club: every write off the loop is today's ClubRig's; the loop is RaveRig's (HaloShow), never ClubRig's",
@@ -238,12 +265,12 @@ test(
 				{ track = TRACK_CLUB, violet = 0.5, floorCap = true },
 			}
 		do
-			local base = baseWrites(opts)
+			local baseOff = offHaze(offCones(offColour(offLoop(baseWrites(opts, KEEP_CLUB_BASE)))))
 			for _, reversed in { false, true } do
-				local lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed)
+				local lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed, KEEP_CLUB)
 				sameLogs(
 					offStick(offLens(offHaze(offCones(offColour(offLoop(lines)))))),
-					offHaze(offCones(offColour(offLoop(base)))),
+					baseOff,
 					"Club, off the loop, the accent's colours and the cones" .. (reversed and ", reversed" or "")
 				)
 				local raveLoop = 0
@@ -265,8 +292,8 @@ test(
 		end
 		-- a ClubRig without the hook keeps its own show at Club
 		sameLogs(
-			offRaveAttributes(writes({ track = TRACK_CLUB }, { "Base", "RaveRig" })),
-			baseWrites({ track = TRACK_CLUB }),
+			offRaveAttributes(writes({ track = TRACK_CLUB }, { "Base", "RaveRig" }, false, keepAny(offRaveAttributes))),
+			clubBase(),
 			"Club, no hook"
 		)
 	end
