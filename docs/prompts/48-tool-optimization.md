@@ -28,6 +28,10 @@ Each builder, b10 and b11, repeats this for its own area once its listed work ha
 
 A style nit that changes nothing isn't a minor issue. A reviewer's suspicion it can't support with file:line goes to the builder to check, not into the count.
 
+**The loop ends early (the user, 2026-11-07, the rec: "Stop after this round").** This replaces "until a whole new round finds nothing" above. Each area lands its current round's bug fixes and the savings that measure well, then the brief closes. Smaller savings wait until after delivery. No new review round starts.
+
+**Two savings that weaken a check are refused (the user, 2026-11-07, the rec: "Allow neither").** Numerics generation keeps its room and cue planning, and `flash_cap` keeps its independent compile.
+
 ## Seoul plan (b10)
 
 From the merged profile of 2026-11-06 17:46; seconds are profiler ceilings and overlap. Stage 1 generation is about a third of its CPU; stage 2, the sections' checks and client tables in forked jobs, is about two-thirds.
