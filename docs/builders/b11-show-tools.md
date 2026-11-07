@@ -49,6 +49,7 @@ b11's CPU-s below are one run each on a loaded machine and quote as rough. A bas
 - a27d1952: the rave mock's log makes a line's text only when read. `rave_bus` about 25%, `rave_room` flat. GOLDEN SAME.
 - 2bf8b01e: `which_suites`' numerics reminder prints the README's `--plain` commands.
 - 00359ce7: `eclipse_dump` keeps each table's sorted keys (plain 6.14 to 3.70, 5.81 to 3.69); `prepared_parity` and `rave_show` share each scene context's first `prepareData`, test-only (7.97 to 4.60, 18.53 to 13.47). Old and new dump byte-identical on plain.
+- d421565b (b2, brief 50 item 6): b13-r1b's per-sample show loops (items 1, 3 to 7), rebased on main as `b2-r1b-rebase`, numerics regenerated on plain (only the manifest and Index's digest lines changed). `--check --plain` exit 0, PROOFS SAME on plain and GOLDEN SAME against main fc83bc81, 59 of 59 focused suites with the gate. `flash_probe` back to back, base to new: native 5.07 to 3.90 (load 10.6 to 10.2), 4.97 to 4.05 (9.8 to 10.0); plain 12.97 to 10.60 (9.7 to 10.6), 13.82 to 13.56 (9.8 to 11.6). Numerics compile not measured (the timed `--check` counted only its parent process).
 
 
 ## Latest profile
@@ -71,7 +72,7 @@ Everyday suites run `-O2 --codegen`; each delivery's final numerics generation a
 
 ## Left, not landed
 
-The review loop ended after round 1 without a clean round, by the user's decision (`docs/reviews/2026-11-07-show-tool-speed.md`, which holds every figure and what wasn't measured). Nothing of b13's is running. `origin/b13-r1b` holds the per-sample show loops with partial figures, and needs plain numerics, proofs and golden; `origin/b13-r1c`, `origin/b13-r1d` (only 62fb675a) and `origin/b13-r1e` hold dropped items. Item 9, a rave log row's frame and writer read without its text, wasn't tried.
+The review loop ended after round 1 without a clean round, by the user's decision (`docs/reviews/2026-11-07-show-tool-speed.md`, which holds every figure and what wasn't measured). Nothing of b13's is running. b13-r1b landed as d421565b; `origin/b13-r1c`, `origin/b13-r1d` (only 62fb675a) and `origin/b13-r1e` hold dropped items. Item 9, a rave log row's frame and writer read without its text, wasn't tried.
 
 ## Open
 
