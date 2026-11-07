@@ -62,3 +62,13 @@ Add nothing beyond these items. Every brief that touches Studio: never change `H
 27. Brief 46 item 58's PROVISIONAL stand-ins in `seoul_roof` and `seoul_roof_fit` are settled with the roof (b3); those in `seoul_stadium`, item 57's built FlashMaxRate and its dead names, and item 67's 0.55-stud dark stretch (under the 0.6 minimum) move to the next stadium rebuild, owner the building code area. Python 3.15 (brief 48) moves to a later brief, same owner.
 28. The full suite reruns on main after items 16, 19, 20 and 24 land (b2).
 29. Stale records (b6-club, b8-rings, b15, s3) are corrected by b1. In TestPlace both copies of the repo-less `DalbitLifts.LiftStub` are deleted; identical duplicate pairs stay until the next serve restart.
+
+## The roof: the user's answers after b3's survey (2026-11-07)
+
+30. **Rib fill (replaces item 22's reading):** in the uncrossed bands the two families run 0.2 to 5 degrees apart, so the missing family's rays can't cross anything. The user: "Diamond-angle pieces" (the rec): short cross pieces every `RIB_PITCH` along the first family, at the bearing the second family had at its last real crossing on that rib, ending as the second family's ends do. Owner: b3.
+31. **Roof budget:** "Raise to about 57,000" (the rec). The roof's part budget rises from 52,000 to about 57,000 so that every joint closes, the 630 plane misalignments included (item 23). The place stays far under its part cap.
+32. **Mouth glow lines:** "Unbroken line" (the rec). Each glow strip under an edge beam extends to meet its neighbour.
+
+## The director's calls on the roof, for the user to overrule
+
+33. Deck ends butt (the 0.1 reveal goes; 120 to 220 studs up, not seen from the floor). The spines' hidden bronze web diagonals get a bronze wedge per end (option B, detail kept). The oak spines' bronze band sits flush (no 0.6 recess). The tower edges' slivers merge into chords of at least 2 studs (the edge line moves 0.4 or less). The skin's head joints are re-fitted to share end faces; if any accepted skin limit would rise, b3 stops and reports.
