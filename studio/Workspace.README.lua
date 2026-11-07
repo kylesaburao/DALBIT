@@ -7587,14 +7587,16 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                24 lasers and 3 beams itself (its frames are limited). Reduce
                motion holds a steady calm sweep with no onset. tower_shapes has 3
                Wall or Speaker lasers on each of the 8 towers (TowerShapes.perTower,
-               24 lasers) fire 5 beams each at another tower's nearest column: an
-               octagon, two squares, a star and a cross in turn, changing every 4
-               bars. The beams cut one beat before the bar and refire white on
-               the downbeat (a FlashGuard onset), and scan in a wave round the
-               ring over the height from the plan's LaserWall to the column's
-               top; every other laser is dark while heads, strips and
-               other lights keep running. Reduce motion has no cut and no white,
-               a dim crossfade and a slow scan. Its beams are
+               24 lasers) take turns firing 5 still beams, evenly spread over the
+               top third of another tower's nearest column: an octagon, two
+               squares, a star and a cross in turn, changing every 4 bars. One
+               laser per tower is lit, all 8 towers changing together on 8ths from
+               the refire (each a FlashGuard onset; a refused one keeps the laser
+               before it), so 8 lasers and 40 beams draw the shape. The beams cut
+               one beat before the bar and refire white on the downbeat; every
+               other laser is dark while heads, strips and other lights keep
+               running. Reduce motion has no sequence, no cut and no white: the
+               first laser of each tower stays lit, with a dim crossfade. Its beams are
                the show's accent (Lasers' accentRest), white only on an
                accepted stab or heartbeat. On a BASELINE phrase they show
                ECLIPSE's look for the level as laser frames (StadiumBaseLasers):

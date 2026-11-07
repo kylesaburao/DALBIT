@@ -31,7 +31,7 @@
 --     shape in place of its ray: lit at FixturePose.level of the shape's level, the accent's colour (white on its white, as
 --     a white ray is), its Transparency, Brightness and width as a ray's, aimed at its share of the fan up the column
 --     TowerShapes picks from the plan's Pylons and the laser's row, at values.shapes, its length the aim's reach: no scan
---     window, reach or clip, only the cast. It casts when the offset or scan moved, at the refresh, or on its first lit frame.
+--     window, reach or clip, only the cast. It casts when the offset moved, at the refresh, or on its first lit frame.
 --     A laser with no tower, or a fan with no values.shapes, stays dark, warned once. Otherwise beam k from ray k: its level FixturePose.rayLevel,
 --     through gate (nil: none; StadiumRig's turns, LaserGroups.level, for a frame neither shaped nor limited) where f has the ray, on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness times f.brightness
 --     (showing a colour, not the palette's white: values.brightnessColour where set, whatever f.brightness, as that cap is
@@ -109,7 +109,7 @@ export type Deps = {
 	warn: Warn,
 }
 -- what the aim keeps per beam: the built reach, rise and length, the last x and y with their lens-local direction and
--- longest length (x and y NO_RAY while a shape's aim holds them, with its offset and scan), and whether a cast is due
+-- longest length (x and y NO_RAY while a shape's aim holds them, with its offset), and whether a cast is due
 -- whatever the ray does
 type FanBeam = {
 	reach: number,
@@ -121,7 +121,6 @@ type FanBeam = {
 	max: number,
 	due: boolean,
 	offset: number,
-	scan: number,
 	-- the look it last showed (the fan's era)
 	era: number,
 }
@@ -158,10 +157,11 @@ export type Fan = {
 	plan: LaserScan.Plan?,
 	-- each row's Aim by BindingKey, from the plan once
 	aims: { [string]: string },
-	-- the plan's towers, the height of its lowest aim (0 with no plan, which has no towers), each row's tower by BindingKey,
-	-- and the world height of plan z 0
+	-- the plan's towers, the height of its lowest aim and of the floor they stand on (0 with no plan, which has no towers),
+	-- each row's tower by BindingKey, and the world height of plan z 0
 	pylons: { TowerShapes.Pylon },
 	wallZ: number,
+	floorZ: number,
 	towers: { [string]: number },
 	rootZ: number,
 	aim: LaserSystem.Aim,
@@ -260,7 +260,7 @@ local function columnFor(fan: Fan, l: Laser, offset: number): TowerShapes.Column
 	return column
 end
 
--- beam k's aim at the shape, kept until its offset or scan changes or a ray takes the beam; true when it moved
+-- beam k's aim at the shape, kept until its offset changes or a ray takes the beam; true when it moved
 local function aimAtShape(
 	fan: Fan,
 	shapes: TowerShapes.Values,
@@ -270,15 +270,15 @@ local function aimAtShape(
 	column: TowerShapes.Column,
 	k: number
 ): boolean
-	if e.dir ~= nil and e.x == NO_RAY and e.offset == shape.offset and e.scan == shape.scan then
+	if e.dir ~= nil and e.x == NO_RAY and e.offset == shape.offset then
 		return false
 	end
 	local from = l.from
-	local z = TowerShapes.height(shapes, fan.wallZ, column.z, shape.scan, k, #l.beams)
+	local z = TowerShapes.height(shapes, fan.floorZ, fan.wallZ, column.z, k, #l.beams)
 	local x, y, w, reach = TowerShapes.aim(from.X, from.Y, from.Z, column, fan.rootZ + z, shapes.past)
 	e.dir = l.unit.lens.CFrame:VectorToObjectSpace(Vector3.new(x, y, w))
 	e.max = reach
-	e.x, e.y, e.offset, e.scan = NO_RAY, NO_RAY, shape.offset, shape.scan
+	e.x, e.y, e.offset = NO_RAY, NO_RAY, shape.offset
 	return true
 end
 
@@ -419,6 +419,7 @@ function LaserFan.new(deps: Deps): Fan
 		aims = aimsOf(plan),
 		pylons = if plan ~= nil then plan.Production.Pylons else {},
 		wallZ = if plan ~= nil then plan.Production.LaserWall.Z else 0,
+		floorZ = if plan ~= nil then plan.Production.Spots.Floor.Centre.z else 0,
 		towers = towersOf(plan),
 		rootZ = if plan ~= nil then plan.Root.z else 0,
 		aim = function(out: LaserSystem.Shot, _: number, u: LaserSystem.Unit, k: number, _: number)
@@ -616,7 +617,6 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 			max = d.Magnitude,
 			due = true,
 			offset = NO_OFFSET,
-			scan = NO_RAY,
 			era = fan.era,
 		}
 	end

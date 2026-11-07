@@ -84,7 +84,7 @@ local PATTERNS: LaserPatternParams = {
 	shapeBars = 4,
 	cutBeats = 1,
 	whiteBeats = 0.25,
-	scanBeats = 8,
+	sequenceStep = 0.5,
 	calmDim = 0.25,
 	calmFadeBeats = 2,
 }
@@ -373,9 +373,9 @@ end)
 
 -- the rig: 4 projectors round the ring, 2 of them on towers, 4 rays each
 local PROJECTORS: { Projector } = {
-	{ id = "a", rayCount = 4, coordinate = 0, side = -1, tower = 1 },
+	{ id = "a", rayCount = 4, coordinate = 0, side = -1, tower = 1, towerPlace = 1 },
 	{ id = "b", rayCount = 4, coordinate = 0.25, side = -1 },
-	{ id = "c", rayCount = 4, coordinate = 0.5, side = 1, tower = 2 },
+	{ id = "c", rayCount = 4, coordinate = 0.5, side = 1, tower = 2, towerPlace = 1 },
 	{ id = "d", rayCount = 4, coordinate = 0.75, side = 1 },
 }
 
@@ -413,6 +413,7 @@ local function spanRow(
 		startBeat = startBeat,
 		endBeat = endBeat,
 		stepBeats = step,
+		sequenceBeats = 0.5,
 		groupBeats = 8,
 		firstShape = first,
 		restShare = 0.5,
@@ -605,43 +606,46 @@ test("the onsets: one per step on the anchor's grid, inside the span", function(
 	check(out[1].time == 36 * BEAT_SECONDS, "from the span's start")
 	local shapes: { Onset } = {}
 	local draw = spanRow(LOOK.TowerShapes, 16, 36, 64, 0)
-	check(Lasers.onsets(draw, p, 36, 64, beatTime, shapes) == 2, "the span's start and its one change")
-	check(shapes[1].time == 36 * BEAT_SECONDS and shapes[2].time == 48 * BEAT_SECONDS, "on the anchor's grid")
+	-- 8ths from 36 up to the cut a beat before 48, then from 48 to the span's end with no cut
+	check(Lasers.onsets(draw, p, 36, 64, beatTime, shapes) == 22 + 32, "the refires and their turns, none in the cut")
+	check(shapes[1].time == 36 * BEAT_SECONDS and shapes[2].time == 36.5 * BEAT_SECONDS, "from the span's start")
+	check(
+		shapes[22].time == 46.5 * BEAT_SECONDS and shapes[23].time == 48 * BEAT_SECONDS,
+		"the change on the anchor's grid"
+	)
+	local ids: { [string]: boolean } = {}
+	for _, onset in shapes do
+		check(ids[onset.id] == nil, "each onset's id is its own")
+		ids[onset.id] = true
+	end
 end)
 
-test(
-	"tower_shapes: the order, cut a beat before the bar, white on the refire, others dark, a wave round the ring",
-	function()
-		local rig, p = newRig(), laserParams()
-		local row = spanRow(LOOK.TowerShapes, 16, 32, 80, 1)
-		local frames = Lasers.frames(rig)
-		local function at(beat: number): RoomTypes.LaserShape
-			check(Lasers.evaluate(rig, row, context(beat, false), p, nil), "evaluates")
-			return frames[1].shape :: RoomTypes.LaserShape
-		end
-		local refire = at(32.1)
-		check(refire.offset == 2 and refire.level == 1 and refire.white, "the refire")
-		check(frames[1].rays[1].role == ROLE.ImpactWhite and frames[1].rays[1].intensity == 1, "its rays carry it")
-		check(frames[2].shape == nil and frames[2].brightness == 0 and not frames[2].rays[1].valid, "others dark")
-		check(frames[4].rays[2].intensity == 0, "others have every ray dark")
-		local held = at(40)
-		check(held.level == 1 and not held.white and frames[1].rays[1].role == ROLE.Accent, "held in the accent")
-		local a = (frames[1].shape :: RoomTypes.LaserShape).scan
-		local c = (frames[3].shape :: RoomTypes.LaserShape).scan
-		check(math.abs(a - c) > TOLERANCE, "the two towers scan on different phases")
-		check(a >= 0 and a <= 1 and c >= 0 and c <= 1, "scan in [0, 1]")
-		check(at(46.9).level == 1, "still lit before the cut")
-		local cut = at(47.5)
-		check(cut.level == 0 and cut.offset == 2, "the cut keeps the shape")
-		local next = at(48)
-		check(next.offset == 3 and next.level == 1 and next.white, "the next refires on the downbeat")
-		check(at(79.5).level == 1, "no cut at the span's end")
-		local other = at(70)
-		check(other.offset == 4, "in order, from the span's first")
-		Lasers.evaluate(rig, spanRow(LOOK.RapidFire, 0.25, 32, 64, 0), context(40, false), p, nil)
-		check(frames[1].shape == nil, "another look clears the shape")
+test("tower_shapes: the order, cut a beat before the bar, white on the refire, others dark", function()
+	local rig, p = newRig(), laserParams()
+	local row = spanRow(LOOK.TowerShapes, 16, 32, 80, 1)
+	local frames = Lasers.frames(rig)
+	local function at(beat: number): RoomTypes.LaserShape
+		check(Lasers.evaluate(rig, row, context(beat, false), p, nil), "evaluates")
+		return frames[1].shape :: RoomTypes.LaserShape
 	end
-)
+	local refire = at(32.1)
+	check(refire.offset == 2 and refire.level == 1 and refire.white, "the refire")
+	check(frames[1].rays[1].role == ROLE.ImpactWhite and frames[1].rays[1].intensity == 1, "its rays carry it")
+	check(frames[2].shape == nil and frames[2].brightness == 0 and not frames[2].rays[1].valid, "others dark")
+	check(frames[4].rays[2].intensity == 0, "others have every ray dark")
+	local held = at(40)
+	check(held.level == 1 and not held.white and frames[1].rays[1].role == ROLE.Accent, "held in the accent")
+	check(at(46.9).level == 1, "still lit before the cut")
+	local cut = at(47.5)
+	check(cut.level == 0 and cut.offset == 2, "the cut keeps the shape")
+	local next = at(48)
+	check(next.offset == 3 and next.level == 1 and next.white, "the next refires on the downbeat")
+	check(at(79.5).level == 1, "no cut at the span's end")
+	local other = at(70)
+	check(other.offset == 4, "in order, from the span's first")
+	Lasers.evaluate(rig, spanRow(LOOK.RapidFire, 0.25, 32, 64, 0), context(40, false), p, nil)
+	check(frames[1].shape == nil, "another look clears the shape")
+end)
 
 test("tower_shapes: a refused refire has no cut and no white", function()
 	local rig, p = newRig(), laserParams()
@@ -655,7 +659,7 @@ test("tower_shapes: a refused refire has no cut and no white", function()
 	check(not (rig.frames[1].shape :: RoomTypes.LaserShape).white, "no white")
 end)
 
-test("tower_shapes under reduced motion: no cut, no white, a dim change, a slower scan", function()
+test("tower_shapes under reduced motion: no cut, no white, a dim change", function()
 	local rig, p = newRig(), laserParams()
 	local row = spanRow(LOOK.TowerShapes, 16, 32, 80, 0)
 	local frames = rig.frames
@@ -667,11 +671,66 @@ test("tower_shapes under reduced motion: no cut, no white, a dim change, a slowe
 		lowest = math.min(lowest, shape.level)
 	end
 	check(math.abs(lowest - PATTERNS.calmDim) < TOLERANCE, "dims to calmDim at a change, no lower")
-	Lasers.evaluate(rig, row, context(40, true), p, nil)
-	local calm = (frames[1].shape :: RoomTypes.LaserShape).scan
-	Lasers.evaluate(rig, row, context(40, false), p, nil)
-	local full = (frames[1].shape :: RoomTypes.LaserShape).scan
-	check(calm ~= full, "comfort's motion scales the scan")
+end)
+
+test("tower_shapes: one laser per tower on 8ths from the refire, a refused turn keeping the one before", function()
+	local list: { Projector } = {}
+	for tower = 1, 2 do
+		for place = 1, 3 do
+			-- the rig sorts by coordinate, against the rows' order, so a place can only come from its row
+			local coordinate = (tower - 1) * 0.5 + (3 - place) * 0.1
+			local id = `t{tower}p{place}`
+			table.insert(
+				list,
+				{ id = id, rayCount = 4, coordinate = coordinate, side = 1, tower = tower, towerPlace = place }
+			)
+		end
+	end
+	local made = Lasers.new(list)
+	assert(made.ok, "rig")
+	local rig, p = made.value, laserParams()
+	local row = spanRow(LOOK.TowerShapes, 16, 32, 80, 0)
+	local function litAt(beat: number, reduce: boolean, gate: RoomTypes.FlashGate?): string
+		check(Lasers.evaluate(rig, row, context(beat, reduce), p, gate), "evaluates")
+		local names: { string } = {}
+		for _, frame in rig.frames do
+			local on = frame.rays[1].intensity > 0
+			check(on == (frame.shape ~= nil and frame.shape.level > 0), "the rays carry the shape")
+			if on then
+				table.insert(names, frame.projectorId)
+			end
+		end
+		table.sort(names)
+		return table.concat(names, " ")
+	end
+	check(litAt(32.1, false, nil) == "t1p1 t2p1", "the refire: place 1 on both towers")
+	check(litAt(32.6, false, nil) == "t1p2 t2p2", "the next 8th: place 2")
+	check(litAt(33.1, false, nil) == "t1p3 t2p3", "then place 3")
+	check(litAt(33.6, false, nil) == "t1p1 t2p1", "and round")
+	check(litAt(48.1, false, nil) == "t1p1 t2p1", "each shape starts at place 1")
+	check(litAt(47.5, false, nil) == "", "the cut darkens them")
+	local function refuse(from: number, to: number): RoomTypes.FlashGate
+		return function(t: number): boolean
+			return not (t >= (from - 0.01) * BEAT_SECONDS and t <= (to + 0.01) * BEAT_SECONDS)
+		end
+	end
+	check(litAt(32.6, false, refuse(32.5, 32.5)) == "t1p1 t2p1", "a refused turn keeps the one before")
+	check(litAt(33.1, false, refuse(32.5, 32.5)) == "t1p3 t2p3", "the next accepted turn is its own")
+	check(litAt(33.1, false, refuse(32.5, 33)) == "t1p1 t2p1", "two refused keep the same")
+	check(
+		litAt(47.6, false, refuse(48, 48)) == litAt(46.6, false, nil),
+		"a refused refire: no cut, the last turn holds"
+	)
+	row = spanRow(LOOK.TowerShapes, 16, 36, 80, 0)
+	check(litAt(36.1, false, nil) == "t1p1 t2p1", "a span off the grid: place 1 at its own refire")
+	check(litAt(37.1, false, nil) == "t1p3 t2p3", "counting from there")
+	for i = 0, 40 do
+		check(litAt(36 + i * 0.3, true, nil) == "t1p1 t2p1", "reduced motion: place 1, steady")
+	end
+end)
+
+test("Lasers.new: a tower with no place is invalid", function()
+	check(not Lasers.new({ { id = "x", rayCount = 1, coordinate = 0, side = 1, tower = 1 } }).ok, "refused")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -15,8 +15,8 @@ no Play yet.
 - **Notice.** `FlashNotice` and `FlashNoticeRules`, three forms in `Kit.Settings.FlashNotice`, once per venue per player,
   saved as a hidden `FlashSeen_<venue>` setting once the pill has been in view for `ToastSeconds` in all.
 - **Rapid firing and tower shapes (items 62, 64).** `Show/PatternPlan` picks phrases; `rapid_fire` and `tower_shapes` are
-  looks in `Show/Lasers` and `LaserLooks`; `TowerShapes` aims at the target's nearest column from
-  `Production.LaserWall.Z` to its top. Frames with `shape` or `limited` skip item 71's render gate.
+  looks in `Show/Lasers` and `LaserLooks`; `TowerShapes` aims 5 still beams at the top third of the target's nearest column, from the floor's height
+  (never below `Production.LaserWall.Z`); each tower's 3 lasers take turns on 8ths (`sequenceStep`, item 76). Frames with `shape` or `limited` skip item 71's render gate.
 - **Share (item 72).** `hardShare` 0.5: on a hard track, peak phrases, then drops loudest first, then others loudest first;
   calm rows (Rest, Nocturne, Orbit, Void, Afterglow) only inside a drop.
 

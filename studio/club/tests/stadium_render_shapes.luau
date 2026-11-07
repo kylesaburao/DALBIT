@@ -360,7 +360,7 @@ local function towerShapes()
 		for _, f in (made :: any).room.lasers do
 			local aim = rowOf[f.projectorId].Aim
 			if aim == AIM.Wall or aim == AIM.Speaker then
-				(f :: any).shape = { offset = 3, level = level, white = white, scan = 0.5 }
+				(f :: any).shape = { offset = 3, level = level, white = white }
 			end
 		end
 		return made
@@ -382,7 +382,8 @@ local function towerShapes()
 			shapeLasers += 1
 			local o, now = laserEnd(key, 1)
 			local column = assert(TowerShapes.column(PLAN.Pylons, row.Pylon, 3, o.X, -o.Z))
-			local z = TowerShapes.height(shapes, PLAN.LaserWall.Z, column.z, 0.5, 1, PLAN.LaserBeams)
+			local z =
+				TowerShapes.height(shapes, PLAN.Spots.Floor.Centre.z, PLAN.LaserWall.Z, column.z, 1, PLAN.LaserBeams)
 			local x, y, w, reach = TowerShapes.aim(o.X, o.Y, o.Z, column, K.SeoulShowPlan.Root.z + z, shapes.past)
 			local want = o + ScanVector.new(x, y, w) * reach
 			if (now - want).Magnitude < 1e-3 then

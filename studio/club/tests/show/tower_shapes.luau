@@ -4,7 +4,7 @@
 -- segment against box over SeoulPlan's own part rows with StadiumLaserStops' excludes, each shape on every Wall and Speaker
 -- laser at the real Kit's values: the first thing each beam meets is the target tower's lattice and no beam crosses its
 -- own truss. Cylinders count as their boxes and every part as solid, so this is the plan's geometry and not a Studio cast.
--- Each shape's share prints as a PASS line.
+-- Each shape's share prints as a PASS line, and the fan's base, top and low end print once.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/tower_shapes.luau kit studio/npc/tests/kit.luau
 local kitSrc, stubsHostSrc = ...
@@ -29,7 +29,7 @@ local function near(a: number, b: number): boolean
 end
 
 -- ---------------------------------------------------------------- the pure rules
-local VALUES: TowerShapes.Values = { fanShare = 0.5, past = 1, perTower = 1 }
+local VALUES: TowerShapes.Values = { topShare = 0.25, past = 1, perTower = 1 }
 check(TowerShapes.target(1, 1, 8) == 2 and TowerShapes.target(8, 1, 8) == 1, "the next tower, round the ring")
 check(TowerShapes.target(7, 4, 8) == 3 and TowerShapes.target(4, 4, 8) == 8, "the tower opposite, round the ring")
 
@@ -43,16 +43,14 @@ check(nearest ~= nil and nearest.x == 20, "the target's column nearest the lens"
 check(TowerShapes.column(PYLONS, 2, 1, 0, 0) == nil, "a target with no columns has none")
 
 local TOP = 100
-local LOW = 20
-check(TowerShapes.height(VALUES, LOW, TOP, 0, 1, 5) == LOW, "at scan 0 the first beam stands at the low end")
-check(near(TowerShapes.height(VALUES, LOW, TOP, 0, 5, 5), 60), "at scan 0 the last beam spans the fan's share")
-check(near(TowerShapes.height(VALUES, LOW, TOP, 1, 5, 5), TOP), "at scan 1 the last beam stands at the top")
-check(near(TowerShapes.height(VALUES, LOW, TOP, 1, 1, 5), 60), "at scan 1 the first beam a fan's share under it")
-check(near(TowerShapes.height(VALUES, LOW, TOP, 0.5, 3, 5), 60), "at scan 0.5 the fan's middle is the middle")
-check(
-	near(TowerShapes.height(VALUES, LOW, TOP, 2, 5, 5), TOP) and TowerShapes.height(VALUES, LOW, TOP, -1, 1, 5) == LOW,
-	"the scan holds to 0..1"
-)
+local FLOOR = 20
+local WALL = 30
+check(near(TowerShapes.low(VALUES, FLOOR, WALL, TOP), 80), "the low end: the top share of the height from the floor")
+check(near(TowerShapes.low(VALUES, FLOOR, 90, TOP), 90), "held at the wall when that fires below it")
+check(near(TowerShapes.height(VALUES, FLOOR, WALL, TOP, 1, 5), 80), "the first beam at the low end")
+check(near(TowerShapes.height(VALUES, FLOOR, WALL, TOP, 2, 5), 85), "evenly spaced")
+check(near(TowerShapes.height(VALUES, FLOOR, WALL, TOP, 5, 5), TOP), "the last beam at the top")
+check(near(TowerShapes.height(VALUES, FLOOR, WALL, TOP, 1, 1), 90), "a lone beam at the middle")
 
 -- plan (13, 4), world Z -4, from the world's origin at level: a 3-4-5 run, and 12 up makes 13
 local dx, dy, dz, reach = TowerShapes.aim(10, 5, 0, { x = 13, y = 4, z = 80 }, 17, 1)
@@ -63,6 +61,7 @@ check(near(reach, 14), "the reach is the distance and past")
 local PROD = SeoulShowPlan.Production
 local ACTUAL: TowerShapes.Values = Kit.ShowVenues.hanmadang.Show.TowerShapes
 local ACTUAL_LOW = PROD.LaserWall.Z
+local ACTUAL_FLOOR = PROD.Spots.Floor.Centre.z
 local AIMS = PROD.Names.LaserAim
 local COMPOUNDS = #SeoulPlan.Production.Compounds
 check(#PROD.Pylons == COMPOUNDS, "Pylons has every tower")
@@ -267,7 +266,6 @@ local TOWERS = #PROD.Pylons
 check(#lenses == 4 * TOWERS, "every Wall and Speaker laser has a lens: " .. #lenses)
 
 local SHAPE_NAMES = table.freeze({ "octagon", "squares", "star", "cross" })
-local SCANS = table.freeze({ 0, 0.25, 0.5, 0.75, 1 })
 
 -- one shape over every lens: beams on target, beams in all, beams that cross their own truss
 local function runShape(offset: number): (number, number, number)
@@ -276,39 +274,41 @@ local function runShape(offset: number): (number, number, number)
 		local target = TowerShapes.target(lens.tower, offset, TOWERS)
 		local column = assert(TowerShapes.column(PROD.Pylons, lens.tower, offset, lens.x, -lens.z))
 		local list = nearLine(lens.x, lens.z, column.x, -column.y)
-		for _, scan in SCANS do
-			for k = 1, PROD.LaserBeams do
-				local z = TowerShapes.height(ACTUAL, ACTUAL_LOW, column.z, scan, k, PROD.LaserBeams)
-				local ux, uy, uz, far = TowerShapes.aim(lens.x, lens.y, lens.z, column, z, ACTUAL.past)
-				local first: Box? = nil
-				local at = far
-				local crosses = false
-				for _, b in list do
-					local own = b.compound == lens.tower or b.speaker == lens.tower
-					if not b.rig then
-						local lo, hi = enters(b, lens.x, lens.y, lens.z, ux, uy, uz)
-						if lo <= hi and lo > 0 and lo < far then
-							if own then
-								crosses = crosses or b.lattice or b.speaker == lens.tower
-							elseif lo < at then
-								first, at = b, lo
-							end
+		for k = 1, PROD.LaserBeams do
+			local z = TowerShapes.height(ACTUAL, ACTUAL_FLOOR, ACTUAL_LOW, column.z, k, PROD.LaserBeams)
+			local ux, uy, uz, far = TowerShapes.aim(lens.x, lens.y, lens.z, column, z, ACTUAL.past)
+			local first: Box? = nil
+			local at = far
+			local crosses = false
+			for _, b in list do
+				local own = b.compound == lens.tower or b.speaker == lens.tower
+				if not b.rig then
+					local lo, hi = enters(b, lens.x, lens.y, lens.z, ux, uy, uz)
+					if lo <= hi and lo > 0 and lo < far then
+						if own then
+							crosses = crosses or b.lattice or b.speaker == lens.tower
+						elseif lo < at then
+							first, at = b, lo
 						end
 					end
 				end
-				total += 1
-				if first ~= nil and first.compound == target and first.lattice then
-					onTarget += 1
-				end
-				if crosses then
-					crossed += 1
-				end
+			end
+			total += 1
+			if first ~= nil and first.compound == target and first.lattice then
+				onTarget += 1
+			end
+			if crosses then
+				crossed += 1
 			end
 		end
 	end
 	return onTarget, total, crossed
 end
 
+local TOP_Z = PROD.Pylons[1].Columns[1].z
+print(
+	`the fan: base z {ACTUAL_FLOOR}, top z {TOP_Z}, low end z {TowerShapes.low(ACTUAL, ACTUAL_FLOOR, ACTUAL_LOW, TOP_Z)}, wall z {ACTUAL_LOW}`
+)
 for offset, name in SHAPE_NAMES do
 	local onTarget, total, crossed = runShape(offset)
 	check(onTarget == total, `{name}: {onTarget} of {total} beams land on the target's lattice`)
