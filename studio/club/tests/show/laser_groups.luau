@@ -3,11 +3,13 @@
 -- room's projector sides: every laser in one group, partners in one group and pair key, in one class, at one height and
 -- radius, on opposite sides; 24 lit at every beat and 2 on every tower; every laser on a burst; a nil beat answers one group; keep
 -- gives min(lit, 1) nearest the middle; the gate's level; the exempt frames; rapid_fire on the real rig, every group, over
--- variations: no lit laser without its lit partner, at most a group lit, no dark chase step. Run from the repo root:
+-- variations: no lit laser without its lit partner, at most a group lit, no dark chase step, the alternate family's turns
+-- even halves of every group. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_groups.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc = ...
 local LaserGroups = require("../../client/LaserGroups")
+local LaserLooks = require("../../client/Show/LaserLooks")
 local Lasers = require("../../client/Show/Lasers")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomTypes = require("../../client/Show/RoomTypes")
@@ -283,6 +285,27 @@ do
 		return mask
 	end
 	local lonely, most, darkChase = {} :: { [string]: number }, 0, 0
+	-- the alternate family's turns (LaserLooks.Group, by step), and the lasers each lights, by group
+	local turnCount = 0
+	for _ in LaserLooks.Group do
+		turnCount += 1
+	end
+	local alternateTurns: { { [number]: { [string]: boolean } } } = {}
+	for g = 1, LaserGroups.COUNT do
+		alternateTurns[g] = {}
+		for t = 0, turnCount - 1 do
+			alternateTurns[g][t] = {}
+		end
+	end
+	local function noteAlternate()
+		local turn = rig.state.step % turnCount
+		for j, frame in frames do
+			if litMask(frame) ~= 0 then
+				local p = rig.projectors[j]
+				alternateTurns[assert(p.group, "grouped")][turn][p.id] = true
+			end
+		end
+	end
 	local played = {} :: { [string]: boolean }
 	local start = 32
 	for _, step in { patterns.fastStep, patterns.slowStep } do
@@ -324,6 +347,9 @@ do
 				assert(Lasers.evaluate(rig, row, ctx, venue.params, nil), "evaluates")
 				local family = rig.state.fireGroup
 				played[family] = true
+				if family == RoomNames.FireGroup.Alternate then
+					noteAlternate()
+				end
 				local lit = 0
 				for j, frame in frames do
 					local mine = litMask(frame)
@@ -350,6 +376,33 @@ do
 	end
 	check(most == PER_GROUP, `at most {PER_GROUP} lasers lit ({most})`)
 	check(darkChase == 0, `no chase step is dark ({darkChase})`)
+	-- in every group the alternate family's turns light equal shares of the group, apart, together the whole group: an
+	-- uneven split (16 and 8 when the ring's mirror pairs fall unevenly in its sectors) fails
+	local alternate = RoomNames.FireGroup.Alternate
+	local even = true
+	for g, turns in alternateTurns do
+		local counts: { number } = {}
+		local union: { [string]: boolean } = {}
+		local total = 0
+		for t = 0, turnCount - 1 do
+			local n = 0
+			for id in turns[t] do
+				n += 1
+				if union[id] == nil then
+					union[id] = true
+					total += 1
+				end
+			end
+			counts[t + 1] = n
+			even = even and n * turnCount == PER_GROUP
+		end
+		even = even and total == PER_GROUP
+		print(`  group {g}: {alternate} turns light {table.concat(counts, " and ")} of {total}`)
+	end
+	check(
+		even,
+		`{alternate}: every group's turns light {PER_GROUP // turnCount} lasers each, apart, {PER_GROUP} together`
+	)
 end
 
 print(`{passed} passed, {failed} failed`)
