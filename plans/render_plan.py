@@ -2027,6 +2027,89 @@ CLUB_HAZE_FLOOR = ((DJ_CLUB[0] - CLUB_HAZE_SET, (DJ_CLUB_SPEAKERS[0][1] + DJ_CLU
                                             # it and the console is the DJs' way into the booth (brief 18 item 26)
 CLUB_HAZE = ((DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB[3] + DJ_CLUB_SPEAKERS[1][1]) / 2),)   # on the platform, in the
                                             # gap between the console's north end and the north speakers
+# ---- brief 51: ECLIPSE's laser rig (items 12, 45, 58, 62, 69, 70). The tuples' layouts are the rig contract's
+# (studio/club/client/RigTypes.luau, RigTypes.TUPLE and RigTypes.HALO); yaw is degrees counter-clockwise from plan +x,
+# face a FACE_* value. Wall gear and overhead, so nothing here is registered; Kit.ShowVenues.eclipse.Rig holds the sets'
+# counts, aims and switches. ----
+laser_z = CLUB_RIG_MIN_Z + max(VIP_RISE, DJ_PLINTH)   # every new emitter's lens: the rig's clearance over the
+                                            # highest floor in the club (the VIP ledge and the DJ plinth, a riser
+                                            # up), so a level beam stays that clearance over every floor
+CLUB_LASER_CEILING = laser_z                # the laser ceiling's plane: the lenses' own, so the walls' level sheets
+                                            # lie in it
+CLUB_LASER_STAGE = ((DJ_CLUB[0] + DJ_CLUB[2]) / 2, (DJ_CLUB[1] + DJ_CLUB[3]) / 2,
+                    Z_LOWER + DJ_PLINTH + SPEAKER_H)   # (x, y, z) the star's point: over the console's centre, level
+                                            # with the speaker stacks' tops (today's lasers' lenses), over the lens
+                                            # plane so the booth's beams rise to it
+CLUB_LASER_FLOOR = ((DANCE[0] + DANCE[2]) / 2, (DANCE[1] + DANCE[3]) / 2, Z_LOWER - PIT_DEPTH)   # (x, y, z) the
+                                            # dance floor's centre, on the pit's floor
+CLUB_LASER_HALO = CORONA + (laser_z,)       # (cx, cy, rx, ry, z) the ring round the floor: the pit's inscribed oval
+                                            # (the corona's, outside the halo rig's rings and clear of its cables and
+                                            # the line arrays in plan: corona_report) in the lens plane
+
+
+def laser_bearing(x0, y0, x1, y1):
+    """Degrees counter-clockwise from plan +x, from (x0, y0) toward (x1, y1), in (-180, 180]."""
+    a = math.degrees(math.atan2(y1 - y0, x1 - x0))
+    return 180.0 if a <= -180 else a + 0.0
+
+
+def laser_face_yaw(face):
+    """The yaw (degrees counter-clockwise from plan +x) a wall's inner face looks along: its inward normal."""
+    nx, ny = {FACE_N: (0, 1), FACE_S: (0, -1), FACE_E: (1, 0), FACE_W: (-1, 0)}[face]
+    return laser_bearing(0, 0, nx, ny)
+
+
+def laser_mirror(x, y, yaw):
+    """(x, y, yaw) reflected across the line through the stage point and the floor's centre (Mirror Across)."""
+    (ax, ay), (bx, by) = CLUB_LASER_STAGE[:2], CLUB_LASER_FLOOR[:2]
+    ux, uy = (bx - ax) / math.dist((ax, ay), (bx, by)), (by - ay) / math.dist((ax, ay), (bx, by))
+    t = (x - ax) * ux + (y - ay) * uy
+    rx, ry = 2 * (ax + t * ux) - x, 2 * (ay + t * uy) - y
+    axis = math.degrees(math.atan2(uy, ux))
+    return rx, ry, laser_bearing(0, 0, math.cos(math.radians(2 * axis - yaw)), math.sin(math.radians(2 * axis - yaw)))
+
+
+def laser_partners(rows):
+    """Each row (x, y, z, yaw, ...) with its mirror partner's 1-based place inserted after the yaw: of the rows whose
+    yaw is the row's mirrored yaw, the one nearest its mirrored point. Partners must be mutual."""
+    out = []
+    for (x, y, z, yaw, *rest) in rows:
+        mx, my, myaw = laser_mirror(x, y, yaw)
+        same = [k for k, r in enumerate(rows) if abs(math.remainder(r[3] - myaw, 360)) < 1e-6]
+        k = min(same, key=lambda j: math.dist((mx, my), rows[j][:2]))
+        out.append((x, y, z, yaw, k + 1, *rest))
+    assert all(out[r[4] - 1][4] == i + 1 for i, r in enumerate(out)), "render_plan: laser partners aren't mutual"
+    return tuple(out)
+
+
+laser_booth_slots = 4                       # Kit.ShowVenues.eclipse.Rig's Booth Count, which the plan can't read
+CLUB_LASERS_BOOTH = laser_partners(tuple(
+    ((DJ_CLUB[2] + CLUB_LED_WALL[0]) / 2, DJ_CLUB[1] + (k + 0.5) * (DJ_CLUB[3] - DJ_CLUB[1]) / laser_booth_slots,
+     laser_z, laser_bearing(*CLUB_LASER_STAGE[:2], *CLUB_LASER_FLOOR[:2]))
+    for k in range(laser_booth_slots)))     # (x, y, z, yaw, partner) behind the DJ booth: midway from the console's
+                                            # back to the LED wall's face (on a bar between the speaker stacks' tops),
+                                            # evenly along the console's length, facing down the DJ's axis to the
+                                            # floor; two pairs mirrored across that axis
+laser_west = INT_X + INT_WALL               # the west wall's inner face
+laser_west_off = (VESTIBULE[3] + SERVICE_BACK[1]) / 2 - CLUB_AXIS_Y   # the west pair's offset from the axis: the
+                                            # middle of the clear gap between the vestibule and the service back-bar
+                                            # (both climbable, so no lens over them); its mirror lands on the
+                                            # acoustic run south of the vestibule
+laser_south = PARTITION_Y + PARTITION_T     # the south partition's ECLIPSE face
+laser_ns_x = ((SPEAK_DOOR[0] + SPEAK_DOOR[1]) / 2, (VIP_RESTROOM_DOOR[0] + VIP_RESTROOM_DOOR[1]) / 2)   # the north
+                                            # and south pairs' x: over the partition's two doors west of the VIP,
+                                            # the partition's only stretches clear of the acoustic runs and the
+                                            # champagne wall at the lens height; the north glass straight across
+CLUB_LASERS_WALL = laser_partners(
+    tuple((laser_west, CLUB_AXIS_Y + s * laser_west_off, laser_z, laser_face_yaw(FACE_E), FACE_E)
+          for s in (-1, 1))
+    + tuple((x, club_e, laser_z, laser_face_yaw(FACE_S), FACE_S) for x in laser_ns_x)
+    + tuple((x, laser_south, laser_z, laser_face_yaw(FACE_N), FACE_N) for x in laser_ns_x)
+)                                           # (x, y, z, yaw, partner, face) a pair on each of the west wall, the north
+                                            # glass and the south partition, on the wall's face line (Build stands each
+                                            # bar off it), each facing in along the wall's inward normal; the west pair
+                                            # mirror each other, the north pair the south pair
+# ---- end brief 51 ----
 CLUB_ACOUSTIC_RUNS = (                      # (x0, y0, x1, y1, face): black fabric panels on the wall faces, skipping
                                             # the vestibule, the back-bar, the doors, the champagne wall and the
                                             # SW speakers
@@ -2812,6 +2895,10 @@ def eclipse_fitout(v):
         out.append(v.rect(bx, by - 1, bx + 1, by + 1, fill=BLACK, stroke=CLUB_INK, stroke_width=0.6))
     out.append(v.rect(*CLUB_LED_WALL, fill=edge, opacity="0.85"))
     for (x, y) in CLUB_LASERS:
+        out.append(v.circle(x, y, 0.8, fill=violet))
+    for (x, y, _z, yaw, *_rest) in CLUB_LASERS_BOOTH + CLUB_LASERS_WALL:   # brief 51's sets, a tick along each yaw
+        t = math.radians(yaw)
+        out.append(v.line(x, y, x + 2 * math.cos(t), y + 2 * math.sin(t), stroke=violet, stroke_width=0.4))
         out.append(v.circle(x, y, 0.8, fill=violet))
     for (x, y) in CLUB_HAZE + CLUB_HAZE_FLOOR:
         out.append(v.circle(x, y, 0.7, fill="#9a9389"))

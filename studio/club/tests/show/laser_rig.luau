@@ -5,7 +5,9 @@
 -- clusters, mounts, mirror rule and anchors resolve to Kit's names; the new sets are off (Live false) and today's on;
 -- each fan's beams the plan's; the clearances derive from Plan.AVATAR_H and the rigs' heights; the stadium's rows (today's
 -- 72 and the fixture's) read as emitters with their sets' counts, aims, clusters and half-turn partners, its anchors
--- as the engine's record; ECLIPSE's tuples in the contract's layout, its anchors read and a plan without them warned.
+-- as the engine's record; ECLIPSE's tuples in the contract's layout, its anchors read and a plan without them warned;
+-- ECLIPSE's real plan (render_plan.py's emitters and anchors) as emitters: counts, clusters, mirror partners across the
+-- stage's axis, lenses and anchors inside the clearance band, and a plan or tuple the adapter can't read warned.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_rig.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -271,7 +273,7 @@ do
 	local under = ECLIPSE.Clearance.Under :: number
 	local laid = true
 	for _, t in booth do
-		laid = laid and #t == TUPLE.Yaw and t[TUPLE.Z] >= (boothSet.LensMin :: number) and t[TUPLE.Z] <= under
+		laid = laid and #t == TUPLE.Partner and t[TUPLE.Z] >= (boothSet.LensMin :: number) and t[TUPLE.Z] <= under
 	end
 	local faces = { [Plan.FACE_N] = 0, [Plan.FACE_E] = 0, [Plan.FACE_S] = 0, [Plan.FACE_W] = 0 }
 	for _, t in walls do
@@ -314,6 +316,114 @@ do
 		same = same and xy[TUPLE.X] == plan.CLUB_LASERS[k][TUPLE.X] and xy[TUPLE.Y] == plan.CLUB_LASERS[k][TUPLE.Y]
 	end
 	check(same, "ECLIPSE: the fixture's stacks are Plan's")
+end
+
+-- ECLIPSE's real plan (render_plan.py) through the adapter
+local function mirrorOf(stage: RigTypes.Point, floor: RigTypes.Point, e: Emitter): (number, number, number)
+	-- along the stage's axis (stage to floor centre), across it, and the yaw reflected across it
+	local ux, uy = floor.x - stage.x, floor.y - stage.y
+	local len = math.sqrt(ux * ux + uy * uy)
+	ux, uy = ux / len, uy / len
+	local dx, dy = e.position.x - stage.x, e.position.y - stage.y
+	return dx * ux + dy * uy, dx * -uy + dy * ux, 2 * math.atan2(uy, ux) - e.yaw
+end
+
+do
+	local plan = Plan :: RigTypes.EclipsePlan
+	local w, s = collect()
+	local list = RigRows.eclipse(plan, ECLIPSE, NAMES, w)
+	local anchors = RigRows.eclipseAnchors(plan, w)
+	check(#s == 0 and anchors ~= nil, "ECLIPSE plan: every emitter and anchor reads with no warning")
+	local byIdE: { [string]: Emitter } = {}
+	local counts: { [string]: number } = {}
+	local clusters: { [string]: number } = {}
+	for _, e in list do
+		byIdE[e.id] = e
+		counts[e.set] = (counts[e.set] or 0) + 1
+		clusters[e.cluster] = (clusters[e.cluster] or 0) + 1
+	end
+	local boothSet, wallSet = ECLIPSE.Sets[NAMES.Set.Booth], ECLIPSE.Sets[NAMES.Set.Walls]
+	check(
+		counts[NAMES.Set.Booth] == boothSet.Count and counts[NAMES.Set.Walls] == wallSet.Count,
+		"ECLIPSE plan: the booth and wall sets are their Counts"
+	)
+	local paired = true
+	for key, n in clusters do
+		paired = paired and (n == 2 or key == NAMES.Set.Booth)
+	end
+	check(paired and clusters[NAMES.Set.Booth] == boothSet.Count, "ECLIPSE plan: one booth cluster, a pair per wall")
+	if anchors ~= nil then
+		local under, over = ECLIPSE.Clearance.Under :: number, ECLIPSE.Clearance.OverFloor
+		local highest = Plan.Z_LOWER + math.max(Plan.VIP_RISE, Plan.DJ_PLINTH)
+		local mirrored, banded, aimed = true, true, true
+		for _, e in list do
+			local p = if e.partner ~= nil then byIdE[e.partner] else nil
+			local along, across, yaw = mirrorOf(anchors.stage, anchors.floorCentre, e)
+			if p == nil then
+				mirrored = false
+			else
+				local pAlong, pAcross = mirrorOf(anchors.stage, anchors.floorCentre, p)
+				mirrored = mirrored
+					and p.partner == e.id
+					and p.set == e.set
+					and near(p.yaw, yaw)
+					and math.abs(pAlong - along) < EPS
+					and across * pAcross < 0
+			end
+			banded = banded and e.position.z - highest >= over and e.position.z <= under
+			banded = banded and e.position.z >= (ECLIPSE.Sets[e.set].LensMin :: number)
+			if e.set == NAMES.Set.Booth then
+				-- the booth faces down the stage's axis, and its beams rise to the star's point (its aim's Low is level)
+				local axis =
+					math.atan2(anchors.floorCentre.y - anchors.stage.y, anchors.floorCentre.x - anchors.stage.x)
+				aimed = aimed and near(e.yaw, axis) and anchors.stage.z >= e.position.z
+			end
+		end
+		check(mirrored, "ECLIPSE plan: every partner is mutual, in its set, mirrored across the stage's axis")
+		check(banded, "ECLIPSE plan: every lens stands the clearance over the highest floor, under the halo")
+		check(aimed, "ECLIPSE plan: the booth faces the floor down the stage's axis, under the star's point")
+		check(
+			anchors.ceiling - highest >= over
+				and anchors.ceiling <= under
+				and anchors.halo.z == anchors.ceiling
+				and anchors.stage.z <= under
+				and anchors.floorCentre.z == Plan.Z_LOWER - Plan.PIT_DEPTH,
+			"ECLIPSE plan: the ceiling and halo in the clearance band, the star under the halo, the floor the pit's"
+		)
+	end
+end
+
+-- ECLIPSE's wall emitters: on their walls' faces, each facing in along its wall's inward normal
+do
+	local walls = Plan.CLUB_LASERS_WALL :: { { number } }
+	local west, south, glass =
+		Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.PLATE - Plan.GLASS_IN
+	-- a wall's inner face as its plan yaw (Plan.FACE_*), its line, and its inward normal's yaw (radians from +x)
+	local faces = {
+		[Plan.FACE_E] = { at = TUPLE.X, line = west, yaw = 0 },
+		[Plan.FACE_N] = { at = TUPLE.Y, line = south, yaw = math.pi / 2 },
+		[Plan.FACE_S] = { at = TUPLE.Y, line = glass, yaw = -math.pi / 2 },
+	}
+	local ok = #walls > 0
+	for _, t in walls do
+		local f = faces[t[TUPLE.Face]]
+		ok = ok and f ~= nil and t[f.at] == f.line and near(math.rad(t[TUPLE.Yaw]), f.yaw)
+	end
+	check(ok, "ECLIPSE plan: every wall emitter on the west wall, the south partition or the north glass, facing in")
+end
+
+-- tuples the adapter can't read are left out and warned
+do
+	local booth = Plan.CLUB_LASERS_BOOTH :: { { number } }
+	local short = { table.clone(booth[1]), table.clone(booth[2]) }
+	table.remove(short[1])
+	short[2][TUPLE.Partner] = 1
+	local w, s = collect()
+	local out = RigRows.eclipse({ CLUB_LASERS = Plan.CLUB_LASERS, CLUB_LASERS_BOOTH = short }, ECLIPSE, NAMES, w)
+	check(
+		#out == 1 and out[1].partner == nil and #s == 3,
+		"ECLIPSE: a short tuple left out, a one-sided partner dropped and a missing set, each warned"
+	)
 end
 
 print(`{passed} passed, {failed} failed`)

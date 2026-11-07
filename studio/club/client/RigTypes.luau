@@ -39,12 +39,15 @@
 --
 -- ECLIPSE's plan shapes (Plan, from render_plan.py): tuples of numbers, read by RigTypes.TUPLE and RigTypes.HALO:
 --   CLUB_LASERS          -- today's stacks: { x, y } each (their lens height and yaw are the build's)
---   CLUB_LASERS_BOOTH    -- the booth set: { x, y, z, yaw } each
---   CLUB_LASERS_WALL     -- the wall set: { x, y, z, yaw, face } each; face is the Plan.FACE_* value of the wall's inner
---                        -- face (the way it looks, as CLUB_ACOUSTIC_RUNS'), the emitter's cluster
+--   CLUB_LASERS_BOOTH    -- the booth set: { x, y, z, yaw, partner } each
+--   CLUB_LASERS_WALL     -- the wall set: { x, y, z, yaw, partner, face } each; face is the Plan.FACE_* value of the
+--                        -- wall's inner face (the way it looks, as CLUB_ACOUSTIC_RUNS'), the emitter's cluster
+--   partner              -- the place in the same list of the emitter's mirror partner (the venue's Mirror rule, Across:
+--                        -- reflected across the line through the stage point and the floor's centre); partners are
+--                        -- mutual
 --   CLUB_LASER_STAGE     -- { x, y, z }; CLUB_LASER_FLOOR { x, y, z }; CLUB_LASER_HALO { cx, cy, rx, ry, z };
 --   CLUB_LASER_CEILING   -- z
---   Each emitter list is in the plan's order, which is the set's id order (place k is id k).
+--   Each emitter list is in the plan's order, which is the set's id order (place k is id k, RigRows.eclipseId).
 -- Allocation: none. State: none. ModuleScript at ReplicatedStorage.DalbitClub.RigTypes. Mirror of
 -- studio/club/client/RigTypes.luau. Test: studio/club/tests/show/laser_rig.luau.
 
@@ -192,8 +195,9 @@ export type EclipsePlan = {
 
 local RigTypes = {}
 
--- an ECLIPSE emitter or point tuple's places: x, y, z, then an emitter's yaw (degrees) and a wall emitter's face
-RigTypes.TUPLE = table.freeze({ X = 1, Y = 2, Z = 3, Yaw = 4, Face = 5 })
+-- an ECLIPSE emitter or point tuple's places: x, y, z, then an emitter's yaw (degrees) and mirror partner's place, and a
+-- wall emitter's face
+RigTypes.TUPLE = table.freeze({ X = 1, Y = 2, Z = 3, Yaw = 4, Partner = 5, Face = 6 })
 -- the ECLIPSE halo tuple's places: its centre, its two semi-axes and its height
 RigTypes.HALO = table.freeze({ X = 1, Y = 2, RX = 3, RY = 4, Z = 5 })
 
