@@ -56,6 +56,15 @@
 --     line runs across the built fan at its built rise, as long as built, and y is not read. The lens: Transparency
 --     values.dim * (1 - the brightest lit level), Color the accent while a lit beam shows it (with none lit, while any of
 --     its rays' roles would), else the palette's white; each Color made once per colour
+--   LaserFan.writeEngine(fan, l, beams, pair, colours, dt)
+--     the laser engine's frame for this laser (brief 51; LaserEngine's Out.beams[i], i the laser's emitter): beam k from
+--     engine beam k, lit while its bright gives a level over 0 (FixturePose.level at values.steps), its Transparency
+--     seq(values.laserT, level), Brightness and width as a ray's at full (values.brightnessColour for a colour), its
+--     colour VenueColours.laser of its role and pair (the track's LaserNames.ColourPair). It aims along the beam's plan
+--     direction (dx, dy, dz) as the world's (dx, dz, -dy), held under the band of the ring the laser hangs on
+--     (BeamLimit.under from the built origin, with deps.limit), cast from the lens as it stands (a ring laser's live mount),
+--     at most values.reach long (nil: as long as built), to its first hit. It casts when the direction changed, at the
+--     refresh, or on its first lit frame. An engine beam missing for beam k leaves it dark. The lens as write's
 --   LaserFan.dark(fan, l)
 --     every beam off, the ends kept; each casts again on its next lit frame. The lens at values.dim in white (as built
 --     before any write)
@@ -75,6 +84,8 @@ local RingRipple = require("./RingRipple")
 local StadiumRigNames = require("./StadiumRigNames")
 local TowerShapes = require("./TowerShapes")
 local VenueColours = require("./VenueColours")
+local LaserDraw = require("./Show/Laser/LaserDraw")
+local LaserNames = require("./Show/Laser/LaserNames")
 local RoomTypes = require("./Show/RoomTypes")
 local ShowTypes = require("./Show/ShowTypes")
 local BuildNames = require("../DalbitShared/BuildNames")
@@ -139,6 +150,8 @@ type FanBeam = {
 	-- the laser's drop its dir was aimed at, and its drop at its last cast
 	drop: number,
 	castDrop: number,
+	-- the engine's world direction it last aimed along (nil: none)
+	world: Vector3?,
 }
 -- a scanning laser's aim: the bearing to the bowl's centre, its class's window, the centre, and the wall (wallY a world height)
 type Scan = {
@@ -189,6 +202,9 @@ export type Fan = {
 	one: { LaserSystem.Unit },
 	laser: Laser?,
 	frame: RoomTypes.LaserFrame?,
+	-- the engine's beams for the laser being written (nil: a room frame or none), and the track's colour pair
+	engine: { LaserDraw.BeamOut }?,
+	pair: LaserNames.ColourPair?,
 	colours: VenueColours.Colours?,
 	dt: number,
 	gate: Gate?,
@@ -351,16 +367,86 @@ local function shootShape(
 	styleShot(fan, values, seq, out, f, colours, colour, q)
 end
 
--- the Shot for beam k of the laser being written (LaserFan.write's)
+-- the world direction of an engine beam, held under the band of the laser's ring
+local function engineWorld(fan: Fan, l: Laser, b: LaserDraw.BeamOut): Vector3
+	local ring, limit = l.ring, fan.limit
+	if ring == nil or limit == nil then
+		return Vector3.new(b.dx, b.dz, -b.dy)
+	end
+	local yaw = math.atan2(b.dy, b.dx)
+	local pitch = math.atan2(b.dz, math.sqrt(b.dx * b.dx + b.dy * b.dy))
+	local from = l.from
+	local held = BeamLimit.under(limit, ring, from.X, from.Y, from.Z, yaw, pitch)
+	if held == pitch then
+		return Vector3.new(b.dx, b.dz, -b.dy)
+	end
+	return Vector3.new(LaserScan.direction(yaw, held))
+end
+
+-- the Shot for beam k of a laser written from the engine (LaserFan.writeEngine's)
+local function shootEngine(
+	fan: Fan,
+	values: Values,
+	seq: Seq,
+	out: LaserSystem.Shot,
+	u: LaserSystem.Unit,
+	l: Laser,
+	beams: { LaserDraw.BeamOut },
+	colours: VenueColours.Colours,
+	k: number
+)
+	local e = l.beams[k]
+	local b = beams[k]
+	local q = if b ~= nil and b.lit then FixturePose.level(b.bright, values.steps) else 0
+	if b == nil or q <= 0 then
+		e.due = true
+		return
+	end
+	local colour = VenueColours.laser(colours, b.colour, fan.pair)
+	out.accented = colour ~= colours.palette.white
+	local beam = u.beams[k]
+	beam.since += fan.dt
+	local world = engineWorld(fan, l, b)
+	local refresh = values.refresh
+	local moved = e.world ~= world or e.dir == nil
+	if moved then
+		e.world = world
+		e.dir = u.lens.CFrame:VectorToObjectSpace(world)
+		local reach = values.reach
+		e.max = if reach ~= nil then reach else e.full
+		e.x, e.y = NO_RAY, NO_RAY
+	end
+	local fire = e.due or moved or (refresh ~= nil and beam.since >= refresh)
+	if fire then
+		beam.since, e.due = 0, false
+	end
+	out.dir, out.max, out.fire = e.dir, e.max, fire
+	out.level = q
+	out.t = seq(values.laserT, q)
+	local tinted = values.brightnessColour
+	out.brightness = if tinted ~= nil and colour ~= colours.palette.white then tinted else values.brightness
+	out.width = values.width
+	out.key = keyOf(fan, colour)
+end
+
+-- the Shot for beam k of the laser being written (LaserFan.write's or writeEngine's)
 local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, u: LaserSystem.Unit, k: number)
 	local l, f, colours = fan.laser, fan.frame, fan.colours
-	if l == nil or f == nil or colours == nil then
+	if l == nil or colours == nil then
 		return
 	end
 	local e = l.beams[k]
 	if e.era ~= fan.era then
-		e.era, e.dir, e.due = fan.era, nil, true
+		e.era, e.dir, e.due, e.world = fan.era, nil, true, nil
 		u.beams[k].level = NO_LEVEL
+	end
+	local engine = fan.engine
+	if engine ~= nil then
+		shootEngine(fan, values, seq, out, u, l, engine, colours, k)
+		return
+	end
+	if f == nil then
+		return
 	end
 	local shape = f.shape
 	if shape ~= nil then
@@ -504,6 +590,8 @@ function LaserFan.new(deps: Deps): Fan
 		one = {},
 		laser = nil,
 		frame = nil,
+		engine = nil,
+		pair = nil,
 		colours = nil,
 		dt = 0,
 		gate = nil,
@@ -663,6 +751,7 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 			era = fan.era,
 			drop = drop,
 			castDrop = drop,
+			world = nil,
 		}
 	end
 	local centre, half = FixturePose.fan(first, last)
@@ -711,13 +800,29 @@ function LaserFan.write(
 	gate: Gate?
 )
 	fan.laser, fan.frame, fan.colours, fan.dt, fan.gate = l, f, colours, dt, gate
+	fan.engine = nil
 	fan.one[1] = l.unit
 	LaserSystem.drive(fan.one, fan.aim, fan.drive)
 end
 
+function LaserFan.writeEngine(
+	fan: Fan,
+	l: Laser,
+	beams: { LaserDraw.BeamOut },
+	pair: LaserNames.ColourPair?,
+	colours: VenueColours.Colours,
+	dt: number
+)
+	fan.laser, fan.frame, fan.colours, fan.dt, fan.gate = l, nil, colours, dt, nil
+	fan.engine, fan.pair = beams, pair
+	fan.one[1] = l.unit
+	LaserSystem.drive(fan.one, fan.aim, fan.drive)
+	fan.engine = nil
+end
+
 function LaserFan.dark(fan: Fan, l: Laser)
 	-- a drive with no frame: every beam's level 0 (its end kept), and the lens follows them
-	fan.laser, fan.frame = l, nil
+	fan.laser, fan.frame, fan.engine = l, nil, nil
 	fan.one[1] = l.unit
 	LaserSystem.drive(fan.one, fan.aim, fan.drive)
 	for _, e in l.beams do
@@ -733,7 +838,7 @@ function LaserFan.rest(fan: Fan, l: Laser)
 	l.unit.lens.Transparency = l.unit.builtT
 	l.drop = 0
 	for _, e in l.beams do
-		e.x, e.y, e.dir, e.due = NO_RAY, NO_RAY, nil, true
+		e.x, e.y, e.dir, e.due, e.world = NO_RAY, NO_RAY, nil, true, nil
 		e.drop, e.castDrop = 0, 0
 	end
 end

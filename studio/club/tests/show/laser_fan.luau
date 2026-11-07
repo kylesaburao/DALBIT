@@ -12,7 +12,8 @@
 -- no class warns and runs its built fan; LaserScan.window's classes. A frame's shape (TowerShapes): each beam aimed up the
 -- target's nearest column whatever its ray says, the reach, the fan moved by the scan, level 0 dark with no cast, accent and white on
 -- its brightnesses, casts on a move and at the refresh, a ray taking the beam back and the shape again; no tower or no
--- values warns once and stays dark.
+-- values warns once and stays dark. An engine frame (writeEngine): each beam along its plan direction as the world's,
+-- casting on the first lit frame and on a change only, an unlit beam dark.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_fan.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/BeamCast.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The laser and its
@@ -39,6 +40,8 @@ local modules: { [string]: any } = {
 	TowerShapes = TowerShapes,
 	VenueColours = VenueColours,
 	["Show/RoomTypes"] = RoomTypes,
+	["Show/Laser/LaserDraw"] = require("../../client/Show/Laser/LaserDraw"),
+	["Show/Laser/LaserNames"] = require("../../client/Show/Laser/LaserNames"),
 	["Show/ShowTypes"] = ShowTypes,
 	["../DalbitShared/BuildNames"] = BuildNames,
 }
@@ -777,6 +780,44 @@ do
 	check(not bareBeams[1].Enabled and #warnings == 1, "a fan with no shape values stays dark, warned once")
 	table.clear(warnings)
 	table.clear(seen)
+end
+
+-- the engine's frames (writeEngine)
+do
+	local LaserNames = require("../../client/Show/Laser/LaserNames")
+	local engineFan = newFan(nil)
+	table.clear(warnings)
+	table.clear(seen)
+	local engineModel, engineBeams = laser("EngineA")
+	local e = LaserFan.bind(engineFan, engineModel)
+	assert(e ~= nil, "the laser binds")
+	local pair: LaserNames.ColourPair = { hero = ACCENT_A, accent = ACCENT_A }
+	local function beam(on: boolean, dx: number, dy: number, dz: number, colour: LaserNames.Colour): any
+		return { lit = on, bright = 1, colour = colour, flash = false, x = 0, y = 0, z = 0, dx = dx, dy = dy, dz = dz }
+	end
+	local out = {
+		beam(true, 1, 0, 0, LaserNames.Colour.Hero),
+		beam(true, 0, 1, 0, LaserNames.Colour.White),
+		beam(false, 1, 0, 0, LaserNames.Colour.Hero),
+	}
+	casts = 0
+	LaserFan.writeEngine(engineFan, e, out, pair, colours, 1 / 60)
+	local a1, a2 = engineBeams[1].Attachment1.Position, engineBeams[2].Attachment1.Position
+	check(
+		engineBeams[1].Enabled and near(a1.X, FULL) and near(a1.Y, 0) and near(a1.Z, 0),
+		"an engine beam runs along its plan direction (plan +x is world +X), as long as built with no reach"
+	)
+	check(near(a2.X, 0) and near(a2.Z, -FULL), "plan +y is world -Z")
+	check(not engineBeams[3].Enabled, "an unlit engine beam is dark")
+	check(casts == 2, "the first lit frame casts each lit beam")
+	casts = 0
+	LaserFan.writeEngine(engineFan, e, out, pair, colours, 1 / 60)
+	check(casts == 0, "a still engine beam doesn't cast again before the refresh")
+	out[1] = beam(true, 0, 0, 1, LaserNames.Colour.Hero)
+	LaserFan.writeEngine(engineFan, e, out, pair, colours, 1 / 60)
+	local up = engineBeams[1].Attachment1.Position
+	check(casts == 1 and near(up.Y, FULL), "a moved engine beam casts again, plan +z is world +Y")
+	check(#warnings == 0, "an engine frame warns nothing")
 end
 
 print(`{passed} passed, {failed} failed`)
