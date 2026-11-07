@@ -2092,9 +2092,9 @@ CLUB_LASERS_BOOTH = laser_partners(tuple(
                                             # floor; two pairs mirrored across that axis
 laser_west = INT_X + INT_WALL               # the west wall's inner face
 laser_west_off = (VESTIBULE[3] + SERVICE_BACK[1]) / 2 - CLUB_AXIS_Y   # the west pair's offset from the axis: the
-                                            # middle of the clear gap between the vestibule and the service back-bar
-                                            # (both climbable, so no lens over them); its mirror lands on the
-                                            # acoustic run south of the vestibule
+                                            # middle of the clear gap between the vestibule and the service back-bar;
+                                            # both west lenses stand on CLUB_ACOUSTIC_RUNS entries (y 100-156 and
+                                            # 184-192) on stand-off brackets
 laser_south = PARTITION_Y + PARTITION_T     # the south partition's ECLIPSE face
 laser_ns_x = ((SPEAK_DOOR[0] + SPEAK_DOOR[1]) / 2, (VIP_RESTROOM_DOOR[0] + VIP_RESTROOM_DOOR[1]) / 2)   # the north
                                             # and south pairs' x: over the partition's two doors west of the VIP,
