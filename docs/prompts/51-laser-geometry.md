@@ -61,3 +61,14 @@ Not yet a spec: the user is discussing it. The director's reading of today's cod
 44. **Stadium edge ring:** "Yes, at the floor's edge" (the rec): about 12 lasers round the floor's rim, mounted at ceiling height (11 studs or more over a player), throwing level sheets across the bowl and upright walls.
 45. **ECLIPSE emitters:** "Yes, same idea, smaller" (the rec): a few behind the DJ booth for the star and sunburst, and a few along the walls at ceiling height for sheets.
 46. **The suspended ring rig** (the user, 2026-11-07: "there is an overhead circular ring rig suspended from the roof, so lasers that attempt to fire above or through it will have the shape disrupted"; beams stop at their first hit, `BeamCast`). "Design around it" (the rec): shapes below the rig stay under its underside; the roof shapes (sunburst, vortex) thread their beams through the open gaps between rings; an offline check proves every beam of every shape reaches its intended end unblocked, in both venues (ECLIPSE's own overhead rig included).
+47. **Drop colour:** "Hero one colour, accent another" (the rec): the hero shape in the track's colour, the accent layer in a contrasting one; white only on hits.
+48. **New emitters' look:** "Bars in today's finish" (the rec, after the user picked both): slim bar units with a row of lenses, in today's lasers' housing colour and finish, for both new sets in both venues.
+49. **Edge mount:** "On short posts" (the rec): slim posts at the floor's rim lift each laser to ceiling height, spaced evenly.
+50. **Track identity:** "Yes, a signature per track" (the rec): each track picks its own favourite hero shape and colour pair.
+51. **ECLIPSE's beam limit:** "About 24 beams" (the rec); peak bursts go beyond it as in the stadium.
+52. **REDUCE MOTION's shape** (refines item 8): "Laser ceiling" (the rec): a still sheet at 11 studs or more, fading to a new colour on phrase lines.
+53. **STAFF:** "Add a laser shape row", against the rec (no new buttons): buttons that force a fan, group or venue shape, snapping in on the next downbeat; the pending outline of brief 49 applies.
+54. **Shape length** (the user's own answer): "2,4,8 bars depending on energy genre etc": 2 bars in high-energy EDM drops and fills, 4 bars by default, 8 bars for calm sections and techno; always changing on those bar lines.
+55. **The drop's first beat:** "One shared hit" (the rec): lasers, moving heads, strobes and CO2 land together, and nothing else changes on that beat.
+56. **Between tracks:** "Fade to a slow halo" (the rec); the next track's first look snaps in on its first downbeat.
+57. **Intros:** "Sparse calm look" (the rec): one slow fan per side or a faint ceiling, building only once the music does.
