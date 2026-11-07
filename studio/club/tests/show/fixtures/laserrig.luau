@@ -10,7 +10,9 @@
 --   - the floor's centre (1700, -200) at z 0 (Spots.Floor.Centre, Floor.Z);
 --   - Centre (8): a ring on the DJ platform's deck, radius midway from the deck's opening (deckOpeningR 23.333) to the
 --     DJs' stand (djStandR 31.965), Kit's RadiusShare a half: 27.649; lens half a stud over deckTop 8.333; every 45
---     degrees from the bearing of monitor mast 001 (270), facing out; one cluster, the deck's one mount (Kit's Set);
+--     degrees from the bearing of monitor mast 001 (270), facing out; a cluster per side of the DJ sets'
+--     axis (Kit's Half: 270 and 90, the arrival axis), centre.1 counter-clockwise of 270 (the unit at 270 included),
+--     centre.2 from 90;
 --   - Edge (12): posts on the monitor masts' ring (mast 001 at (1700, -420): radius 220, a 15-degree grid from 270),
 --     every 30 degrees from 277.5, half a mast step off the grid (Kit's MastShare), facing in; lens z 17, the masts'
 --     own height, over the stadium clearance (Plan.AVATAR_H + Plan.CLUB_RIG_MIN_Z, 16.5); a cluster per side of the
@@ -151,7 +153,7 @@ return {
 				Reach = 300,
 				AimSpeaker = "",
 				Set = "Centre",
-				Cluster = "centre.1",
+				Cluster = "centre.2",
 			},
 			{
 				Id = "production.laser_projector.078",
@@ -173,7 +175,7 @@ return {
 				Reach = 300,
 				AimSpeaker = "",
 				Set = "Centre",
-				Cluster = "centre.1",
+				Cluster = "centre.2",
 			},
 			{
 				Id = "production.laser_projector.079",
@@ -195,7 +197,7 @@ return {
 				Reach = 300,
 				AimSpeaker = "",
 				Set = "Centre",
-				Cluster = "centre.1",
+				Cluster = "centre.2",
 			},
 			{
 				Id = "production.laser_projector.080",
@@ -217,7 +219,7 @@ return {
 				Reach = 300,
 				AimSpeaker = "",
 				Set = "Centre",
-				Cluster = "centre.1",
+				Cluster = "centre.2",
 			},
 			{
 				Id = "production.laser_projector.081",

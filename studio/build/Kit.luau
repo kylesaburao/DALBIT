@@ -8356,8 +8356,9 @@ Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter
 --           -- stacks' scan. ECLIPSE's wall set aims as Sheet, since the stadium plan's Wall already names a tower class
 --   Cluster -- how a set's emitters fall into neighbour groups (items 10 and 89: the neighbouring lasers on one mount
 --           -- or one side): Zone, by the side of the bowl each stands on (today's rows by their plan Zone, a tower or a
---           -- ring sector; a new set's by its ring sector, keyed within its set); Set, the whole set, on one mount;
---           -- Wall, by the wall each is on (item 12)
+--           -- ring sector; a new set's by its ring sector, keyed within its set); Half, by the side of the DJ sets'
+--           -- axis each stands on (item 84's mirrored halves of the deck); Set, the whole set, on one mount; Wall, by
+--           -- the wall each is on (item 12)
 --   Mirror  -- a venue's mirror rule: Round, partners half a turn apart about the floor's centre, in the same set and
 --           -- class; Across, partners reflected across the line through the stage point and the floor's centre
 --   On      -- where a new set mounts: Deck (the DJ platform's top), Rim (posts at the floor's rim), Booth (behind the DJ
@@ -8386,7 +8387,7 @@ Kit.LaserRigNames = table.freeze({
 		Booth = "Booth",
 		Sheet = "Sheet",
 	}),
-	Cluster = table.freeze({ Zone = "Zone", Set = "Set", Wall = "Wall" }),
+	Cluster = table.freeze({ Zone = "Zone", Half = "Half", Set = "Set", Wall = "Wall" }),
 	Mirror = table.freeze({ Round = "Round", Across = "Across" }),
 	On = table.freeze({ Deck = "Deck", Rim = "Rim", Booth = "Booth", Walls = "Walls" }),
 	Anchor = table.freeze({
@@ -8654,13 +8655,14 @@ do
 				Live = true,
 				Stage = false,
 			}),
-			-- the DJ platform's ring, every unit on the deck: one mount, so one neighbour group. RadiusShare:
+			-- the DJ platform's ring on the deck: a neighbour group per walk side, either side of the DJ sets'
+			-- axis. RadiusShare:
 			-- the ring's radius as a share of the way from the deck's opening (deckOpeningR) out to the DJs' stand
 			-- (djStandR), so the lenses stand clear of both
 			[RIG.Set.Centre] = table.freeze({
 				Count = STADIUM_CENTRE_COUNT,
 				Aim = RIG.Aim.Deck,
-				Cluster = RIG.Cluster.Set,
+				Cluster = RIG.Cluster.Half,
 				Beams = FAN_BEAMS,
 				Live = false,
 				Stage = true,
