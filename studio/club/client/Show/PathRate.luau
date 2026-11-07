@@ -174,14 +174,27 @@ local function worstWorldShare(
 	vy: number,
 	vz: number
 ): number
-	local x, y, z = mountPoint(fixture, px, py, pz)
+	-- Every target of every level comes through here, so this writes out mountPoint and jointRates, which the compiler
+	-- won't inline, with their operand order; they stay the formula's owners. flat + y * y is computed once.
+	local r, l = fixture.rotation, fixture.position
+	local r00, r01, r02 = r.r00, r.r01, r.r02
+	local r10, r11, r12 = r.r10, r.r11, r.r12
+	local r20, r21, r22 = r.r20, r.r21, r.r22
+	local ox, oy, oz = px - l.x, py - l.y, pz - l.z
+	local x = r00 * ox + r10 * oy + r20 * oz
+	local y = r01 * ox + r11 * oy + r21 * oz
+	local z = r02 * ox + r12 * oy + r22 * oz
 	local flat = x * x + z * z
 	local rho = math.sqrt(flat)
-	local length = math.sqrt(flat + y * y)
-	if not outsideCone(rho, length) then
+	local squared = flat + y * y
+	if not outsideCone(rho, math.sqrt(squared)) then
 		return worst
 	end
-	local pan, tilt = jointRates(fixture.rotation, x, y, z, flat, rho, vx, vy, vz)
+	local mx = r00 * vx + r10 * vy + r20 * vz
+	local my = r01 * vx + r11 * vy + r21 * vz
+	local mz = r02 * vx + r12 * vy + r22 * vz
+	local rhoRate = (x * mx + z * mz) / rho
+	local pan, tilt = math.abs(x * mz - z * mx) / flat, math.abs(rho * my - y * rhoRate) / squared
 	return raised(limits, worst, ratio(limits, pan, tilt), x, y, z, rho)
 end
 PathRate.worstWorldShare = worstWorldShare
