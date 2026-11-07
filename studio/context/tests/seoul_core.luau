@@ -23,9 +23,18 @@ local function check(ok: boolean, what: string)
 end
 
 local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
-local SeoulBuild =
-	Mock.load(buildSrc, "SeoulBuild", { SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulPlan = SeoulPlan })
 local kit = Mock.seoulKit(kitSrc)
+-- SeoulBuild's DalbitBuild holds Kit, which require answers by name
+local KIT = "Kit"
+local dalbitBuild = Mock.new("Folder")
+dalbitBuild[KIT] = KIT
+local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
+	SeoulNames = SeoulNames,
+	SeoulParts = SeoulParts,
+	SeoulPlan = SeoulPlan,
+	DalbitBuild = dalbitBuild,
+	[KIT] = kit.Kit,
+})
 local M = SeoulNames.Models
 local ORDER = { M.Site, M.Stadium, M.Production, M.Towers, M.Below, M.Roof }
 
