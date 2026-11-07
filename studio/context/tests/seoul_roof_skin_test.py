@@ -3,8 +3,8 @@
 against seoul_rows' own transform (a box's and a wedge's corners where the layout means them), the levels inside dims'
 layers, the head-joint cuts, two chained plates' end gaps as the joints gate reads them, and on the real archive
 through seoul_plan's ctx (with whatever towers the branch has) the Roof section's skin: every part P:Stainless in a
-Skin chunk, the raised tiles on cells geom.raised picks, and every one of the module's checks passing (layout match, on S, coverage, no coplanar overlap or interpenetration, the tiles' count and spread, the
-chunks), printing its lines.
+Skin chunk, the raised tiles on cells geom.raised picks, and every one of the module's checks passing (layout match,
+on S, coverage, no coplanar overlap or interpenetration, the tiles' count and spread, the chunks), printing its lines.
 Run from the repo root: python3 studio/context/tests/seoul_roof_skin_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
