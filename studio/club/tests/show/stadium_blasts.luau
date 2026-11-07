@@ -3,8 +3,9 @@
 -- the real generated data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit's
 -- Kit.ShowVenues.hanmadang.Blasts. It checks: a jet per Reveal and Haze row, ids in Azimuth order round the bowl; a stage
 -- jet on the parapet at its row's azimuth, a pylon jet over its cabinet, in the world's mapping, and each clear of every
--- DJ counter; the three rings' radii from the Head rows; a column about 30 studs high; the confetti's wedges under the
--- rings, its speed landing in Land seconds, its rates summing to Density times the bands; the fog at about three times
+-- DJ counter; the confetti's rings are the 3 big rings only (brief 50 answer 19), one inside each of the three largest
+-- annuli of SeoulShowPlan's Rings, and every ring's Head row stands in one of them; a column about 30 studs high; the
+-- confetti's wedges under the rings, its speed landing in Land seconds, its rates summing to Density times the bands; the fog at about three times
 -- ECLIPSE's puff size; ECLIPSE's values untouched by the merges; and the puff counts. Under seoul_mock's instances, on
 -- the real StadiumBlasts, ClubBlasts and StadiumHaze: the puffs' count and emission, the FOG BLAST stream's emission, the
 -- ambient cells' emission and ECLIPSE's spec with no fog. Run from the repo root:
@@ -24,7 +25,9 @@ local kitSrc, stubsHostSrc, clubBlastsSrc, stadiumBlastsSrc, stadiumHazeSrc = ..
 local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
 
 local TOL = 1e-6
-local STAGE_JETS, PYLON_JETS, RING_COUNT = 10, 8, 3
+local STAGE_JETS, PYLON_JETS = 10, 8
+-- the user's "3 big rings only" (brief 50 answer 19): the client plan's Rings carry no role, so the count is the answer's
+local BIG_RINGS = 3
 -- the briefed look (brief 46 item 37's answers), each as a range: "about"
 local COLUMN_MIN, COLUMN_MAX = 25, 35
 local FOG_TIMES_MIN, FOG_TIMES_MAX = 2.5, 3.5
@@ -132,11 +135,40 @@ test("every jet stands clear of every DJ counter's stand, by more than the jet i
 	end
 end)
 
-test("the three rings' radii come from their Head rows, inside out", function()
+-- the BIG_RINGS annuli of SeoulShowPlan's Rings with the largest OuterR, inside out
+local function bigAnnuli(): typeof(P.Rings)
+	local all = table.clone(P.Rings)
+	table.sort(all, function(a, b): boolean
+		return a.OuterR > b.OuterR
+	end)
+	local big: typeof(P.Rings) = {}
+	for i = BIG_RINGS, 1, -1 do
+		table.insert(big, all[i])
+	end
+	return big
+end
+
+test("the confetti's rings are the 3 big rings only, one in each of the largest annuli, inside out", function()
 	local rings = StadiumBlastsPlan.rings(SeoulPlan)
-	eq(#rings, RING_COUNT, "rings")
-	for i = 2, #rings do
-		assert(rings[i].radius > rings[i - 1].radius, "ring " .. i .. " order")
+	local big = bigAnnuli()
+	eq(#rings, BIG_RINGS, "rings")
+	for i, ring in rings do
+		local a = big[i]
+		assert(
+			ring.radius >= a.InnerR and ring.radius <= a.OuterR,
+			"ring " .. i .. " in " .. a.Id .. ": " .. ring.radius
+		)
+	end
+	-- the smaller annuli carry no ring heads, so no confetti falls under them
+	for _, row in P.Fixtures do
+		if row.Family == P.Names.Family.Head and row.Group == P.Names.Group.Ring then
+			local r = math.sqrt((row.Position.x - C.x) ^ 2 + (row.Position.y - C.y) ^ 2)
+			local inBig = false
+			for _, a in big do
+				inBig = inBig or (r >= a.InnerR and r <= a.OuterR)
+			end
+			assert(inBig, row.BindingKey .. " at " .. r .. " is under a big ring")
+		end
 	end
 end)
 
