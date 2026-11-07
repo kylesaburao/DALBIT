@@ -8306,11 +8306,31 @@ do
 	-- float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW alone stay aimed up (the
 	-- pylon lasers clearing the rings onto the roof's underside at the top of their tilt, the rest stopping on the rings).
 	-- rapid (Show/PatternPlan, items 62 and 64): the hard scenes take the high-energy patterns anywhere, at this lower
-	-- bar of their track's top phrase energy
+	-- bar of their track's top phrase energy. calm (item 72): the quiet scenes that float take them only inside a drop
 	local STADIUM_RAPID = table.freeze({ minEnergy = 0.6 })
 	local STADIUM_LASER_ROWS = table.freeze({
-		Nocturne = table.freeze({ look = "curtain", relationship = "independent", periodBeats = 32, activeShare = 0.2 }),
-		Orbit = table.freeze({ look = "roof_sweep", relationship = "ring_chase", periodBeats = 16, activeShare = 0.4 }),
+		-- ECLIPSE's dark Rest row, calm so that its share of 0 stays dark outside a drop
+		Rest = table.freeze({
+			look = "negative_space",
+			relationship = "identical",
+			periodBeats = 64,
+			activeShare = 0,
+			calm = true,
+		}),
+		Nocturne = table.freeze({
+			look = "curtain",
+			relationship = "independent",
+			periodBeats = 32,
+			activeShare = 0.2,
+			calm = true,
+		}),
+		Orbit = table.freeze({
+			look = "roof_sweep",
+			relationship = "ring_chase",
+			periodBeats = 16,
+			activeShare = 0.4,
+			calm = true,
+		}),
 		Tidal = table.freeze({ look = "pendulum", relationship = "ring_chase", periodBeats = 16, activeShare = 0.4 }),
 		Hypnosis = table.freeze({
 			look = "counter_sweep",
@@ -8344,7 +8364,13 @@ do
 			periodBeats = 16,
 			activeShare = 0.6,
 		}),
-		Void = table.freeze({ look = "curtain", relationship = "ring_chase", periodBeats = 16, activeShare = 0.2 }),
+		Void = table.freeze({
+			look = "curtain",
+			relationship = "ring_chase",
+			periodBeats = 16,
+			activeShare = 0.2,
+			calm = true,
+		}),
 		Bloom = table.freeze({ look = "collapse_bloom", relationship = "mirrored", periodBeats = 8, activeShare = 0.6 }),
 		Ignition = table.freeze({ look = "fan", relationship = "mirrored", periodBeats = 4, activeShare = 0.6 }),
 		Supernova = table.freeze({
@@ -8359,6 +8385,7 @@ do
 			relationship = "independent",
 			periodBeats = 32,
 			activeShare = 0.2,
+			calm = true,
 		}),
 		Counterpoint = table.freeze({
 			look = "rhythmic_gate",
@@ -8392,7 +8419,7 @@ do
 		fireDuty = 0.5,
 		hitEvery = 2,
 		firePeriod = 8,
-		fireRelationship = "ring_chase",
+		fireRelationship = "mirrored",
 		fireGroups = table.freeze({ "chase", "alternate", "random", "burst" }),
 		groupBars = 2,
 		chaseSectors = 8,

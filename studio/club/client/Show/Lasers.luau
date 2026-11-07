@@ -47,7 +47,7 @@
 --     anchor, inside the span. An accepted step's rays are on for fireDuty of it, at peak, and off (0, not floor) otherwise,
 --     so a refused step stays dark; there is no cue-edge fade. Each groupBeats takes the next of fireGroups (the variation
 --     offsets the start). A step on a whole hitEvery from the anchor is impact white. Under reduced motion: no onset
---     counts, restShare of the rays hold steady at peak in the accent on a calm sweep;
+--     counts, restShare of the rays hold steady at peak in the accent on a calm sweep. Its frames carry limited = true;
 --   - tower_shapes, a row with a span and params.patterns: a projector with a tower gets frame.shape (the rig's own record,
 --     written in place) and every other projector goes dark. A shape holds stepBeats from the anchor and the next
 --     follows in shapeOffsets; its refire, a flash onset, starts the span and each change inside it. The beams are off
@@ -353,6 +353,7 @@ local function darkAll(rig: LaserRig)
 	for _, frame in rig.frames do
 		frame.brightness = 0
 		frame.shape = nil
+		frame.limited = nil
 		for _, ray in frame.rays do
 			ray.intensity = 0
 			ray.valid = false
@@ -591,6 +592,7 @@ local function fillProjector(rig: LaserRig, j: number, spec: LookSpec, row: Lase
 	frame.brightness = st.fade
 	frame.width = st.width
 	frame.shape = nil
+	frame.limited = if spec.pulse == PULSE.Rapid then true else nil
 	if count == 0 then
 		return
 	end
@@ -691,6 +693,7 @@ local function fillShapes(rig: LaserRig, span: LaserSpan, pat: LaserPatternParam
 	for j, frame in rig.frames do
 		local shape = rig.shapes[j]
 		frame.shape = shape
+		frame.limited = nil
 		frame.width = st.width
 		frame.brightness = if shape ~= nil then 1 else 0
 		for _, ray in frame.rays do

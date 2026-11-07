@@ -232,6 +232,9 @@ test("pick reads a peak, a rapid row's bar, and drop or hard at minEnergy", func
 	check(not PatternPlan.pick(PATTERNS, nil, false, true, false, 0.79), "drop under it")
 	check(PatternPlan.pick(PATTERNS, nil, true, false, false, 0.8), "hard at the bar")
 	check(not PatternPlan.pick(PATTERNS, nil, false, false, false, 1), "a plain club phrase never")
+	check(not PatternPlan.pick(PATTERNS, nil, true, false, false, 1, true), "a calm row off a drop, on a hard track")
+	check(PatternPlan.pick(PATTERNS, nil, false, true, false, 0, true), "a calm row in a drop phrase, any energy")
+	check(PatternPlan.pick(PATTERNS, nil, false, false, true, 0, true), "a calm row with a major drop")
 end)
 
 test("drop phrases take turns, the rest keep their look, and the energy is a share of the track's top", function()
@@ -441,6 +444,7 @@ test("rapid_fire: off between steps, sweeping while it fires, white on hits, the
 	Lasers.evaluate(rig, FIRE, context(atHit + 0.01, false), p, nil)
 	check(Lasers.frames(rig)[1].rays[1].role == ROLE.ImpactWhite, "white on a hit")
 	check(Lasers.frames(rig)[1].shape == nil, "fire has no shape")
+	check(Lasers.frames(rig)[1].limited == true, "fire selects within the limit itself")
 	Lasers.evaluate(rig, FIRE, context(burst + 0.26, false), p, nil)
 	local again = newRig()
 	Lasers.evaluate(again, FIRE, context(burst + 0.26, false), p, nil)
