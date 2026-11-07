@@ -3,7 +3,7 @@
 -- the layout a venue's rig is laid out in once (its live emitters, mirror partners, neighbour groups and the output
 -- buffer every shape writes), and the small helpers of timing and geometry the three level modules
 -- (LaserFanMoves, LaserGroupShapes, LaserVenueShapes) build on. Every beam a shape writes goes through put or putPair,
--- which hold it to LaserClearance's rule, so no shape writes a target the rule hasn't seen.
+-- which hold it to LaserHeadroom's rule, so no shape writes a target the rule hasn't seen.
 --
 -- The layout (built once per rig, read by every frame; nothing here allocates per frame):
 --   emitters  -- the rig's emitters, as given; beams[i][k] is emitter i's beam k, a target point and whether it is lit
@@ -35,7 +35,7 @@
 --   LaserField.leads(layout, i) -> boolean           whether member i computes its own beams in a mirrored shape: it
 --                                                    has no member partner, or it is its pair's primary
 --   LaserField.put(layout, i, k, x, y, z, lit, hit, roof)
---     emitter i's beam k at the target, its height fitted by LaserClearance (roof: a roof beam, item 40); a target
+--     emitter i's beam k at the target, its height fitted by LaserHeadroom (roof: a roof beam, item 40); a target
 --     the rule can't hold, or a dead emitter, is written unlit, the first warned with the emitter's id
 --   LaserField.putPair(layout, i, k, x, y, z, lit, hit)
 --     put for primary i, and its partner's mirrored beam at the mirror image, both at one height that holds for both;
@@ -66,7 +66,7 @@
 -- Allocation: layout builds the layout; the rest none. State: none beyond the layout a caller holds. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserField. Mirror of studio/club/client/Show/Laser/LaserField.luau.
 -- Test: studio/club/tests/show/laser_field.luau.
-local LaserClearance = require("./LaserClearance")
+local LaserHeadroom = require("./LaserHeadroom")
 local LaserNames = require("./LaserNames")
 local RigTypes = require("../../RigTypes")
 
@@ -139,7 +139,7 @@ export type Layout = {
 	groupCentre: { Point },
 	groupTop: { number },
 	anchors: Anchors,
-	bounds: LaserClearance.Bounds,
+	bounds: LaserHeadroom.Bounds,
 	across: boolean,
 	axisX: number,
 	axisY: number,
@@ -295,7 +295,7 @@ function LaserField.layout(
 		groupCentre = {},
 		groupTop = {},
 		anchors = anchors,
-		bounds = LaserClearance.bounds(anchors, rig.Clearance),
+		bounds = LaserHeadroom.bounds(anchors, rig.Clearance),
 		across = across,
 		axisX = if axis > 0 then ax / axis else 1,
 		axisY = if axis > 0 then ay / axis else 0,
@@ -370,7 +370,7 @@ function LaserField.put(
 	if b == nil then
 		return
 	end
-	local fitted, ok = LaserClearance.fit(layout.bounds, e.position, x, y, z, e.stage, roof)
+	local fitted, ok = LaserHeadroom.fit(layout.bounds, e.position, x, y, z, e.stage, roof)
 	if not ok then
 		layout.warn("a beam's target can't keep the clearance; it is left dark", e.id)
 	end
@@ -409,8 +409,8 @@ function LaserField.putPair(
 	local e, f = layout.emitters[i], layout.emitters[j]
 	local mx, my = LaserField.mirrorPoint(layout, x, y, z)
 	local b = layout.bounds
-	local low1, high1, ok1 = LaserClearance.range(b, e.position, x, y, e.stage, false)
-	local low2, high2, ok2 = LaserClearance.range(b, f.position, mx, my, f.stage, false)
+	local low1, high1, ok1 = LaserHeadroom.range(b, e.position, x, y, e.stage, false)
+	local low2, high2, ok2 = LaserHeadroom.range(b, f.position, mx, my, f.stage, false)
 	local low, high = math.max(low1, low2), math.min(high1, high2)
 	local ok = ok1 and ok2 and low <= high
 	if not ok then

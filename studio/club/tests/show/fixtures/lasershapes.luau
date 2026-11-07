@@ -15,7 +15,7 @@
 -- mirror image (Kit's Across rule); clusters the set, or a wall's face.
 local Fixture = require("./laserrig")
 local LaserAimWorld = require("../../../client/Show/Laser/LaserAimWorld")
-local LaserClearance = require("../../../client/Show/Laser/LaserClearance")
+local LaserHeadroom = require("../../../client/Show/Laser/LaserHeadroom")
 local LaserField = require("../../../client/Show/Laser/LaserField")
 local LaserScan = require("../../../client/LaserScan")
 local RigRows = require("../../../client/RigRows")
@@ -65,7 +65,7 @@ local NOT_A_SHAPE = "not_a_shape"
 local Shapes = {}
 
 -- the spans with today's stadium classes' low opened to straight down: the reading in which a beam ends at its target
--- and LaserClearance alone keeps it off the crowd, so the scan's lowest (a beam running on to its first hit) no longer
+-- and LaserHeadroom alone keeps it off the crowd, so the scan's lowest (a beam running on to its first hit) no longer
 -- binds. The new sets' windows (Rig.Aims) stand as they are
 function Shapes.openLow(emitters: { Emitter }, spans: { Span? }, rig: RigTypes.KitRig): { Span? }
 	local out: { Span? } = {}
@@ -265,7 +265,7 @@ local function finite(v: number): boolean
 	return v == v and v ~= math.huge and v ~= -math.huge
 end
 
--- an independent check of the clearance rule (LaserClearance's header), by sampling the beam rather than through its
+-- an independent check of the clearance rule (LaserHeadroom's header), by sampling the beam rather than through its
 -- closed form: over the crowd's floor at or over the plane (a stage lens once its beam has risen to it) and under Under,
 -- a target in the stands OverFloor over the terrace, a beam that isn't a roof beam ending under the ring rig
 local function sampledBreak(layout: Layout, e: Emitter, b: LaserField.Beam, roof: boolean): boolean
@@ -326,8 +326,8 @@ local function measure(stats: Stats, layout: Layout, case: Case, fanBeams: numbe
 			elseif b.lit then
 				lit += 1
 				local p = e.position
-				local isRoof = roof and b.z > p.z and LaserClearance.threads(layout.bounds, p, b.x, b.y, b.z)
-				if not LaserClearance.holds(layout.bounds, p, b.x, b.y, b.z, e.stage, isRoof) then
+				local isRoof = roof and b.z > p.z and LaserHeadroom.threads(layout.bounds, p, b.x, b.y, b.z)
+				if not LaserHeadroom.holds(layout.bounds, p, b.x, b.y, b.z, e.stage, isRoof) then
 					stats.breaks += 1
 				end
 				if sampledBreak(layout, e, b, isRoof) then

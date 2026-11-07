@@ -1,5 +1,5 @@
 --!strict
--- LaserClearance: the one clearance rule every laser shape's beam obeys (brief 51 items 19, 26, 46 and 69). A beam is
+-- LaserHeadroom: the one clearance rule every laser shape's beam obeys (brief 51 items 19, 26, 46 and 69). A beam is
 -- the straight segment from its emitter's lens to its target. The shapes give a target; this module moves only its
 -- height, so the beam keeps its plan line and its shape.
 --
@@ -18,28 +18,28 @@
 --     underside. Without gaps (ECLIPSE) every beam keeps under Under as above.
 --
 -- API:
---   LaserClearance.bounds(anchors, clearance) -> Bounds
---   LaserClearance.over(bounds, from, tx, ty) -> (ta, tb, crosses)
+--   LaserHeadroom.bounds(anchors, clearance) -> Bounds
+--   LaserHeadroom.over(bounds, from, tx, ty) -> (ta, tb, crosses)
 --     the stretch [ta, tb] of the beam (0 the lens, 1 the target) over the crowd's floor; crosses false when none
---   LaserClearance.range(bounds, from, tx, ty, stage, roof) -> (low, high, ok)
+--   LaserHeadroom.range(bounds, from, tx, ty, stage, roof) -> (low, high, ok)
 --     the heights a target at (tx, ty) may take; ok false when none (a lens under the plane over the crowd, or bounds
 --     that cross)
---   LaserClearance.fit(bounds, from, tx, ty, tz, stage, roof) -> (z, ok)
+--   LaserHeadroom.fit(bounds, from, tx, ty, tz, stage, roof) -> (z, ok)
 --     tz moved into range; ok as range's
---   LaserClearance.holds(bounds, from, tx, ty, tz, stage, roof) -> boolean
+--   LaserHeadroom.holds(bounds, from, tx, ty, tz, stage, roof) -> boolean
 --     whether the beam keeps the rule, within HOLD_EPS; a roof beam must also thread a gap where gaps exist
---   LaserClearance.threads(bounds, from, tx, ty, tz) -> boolean
+--   LaserHeadroom.threads(bounds, from, tx, ty, tz) -> boolean
 --     whether the beam passes the ring rig's heights inside one gap window; true without gaps or when the beam stays
 --     under the rig
---   LaserClearance.roofTarget(bounds, from, azimuth, lift) -> (x, y, z, threaded)
+--   LaserHeadroom.roofTarget(bounds, from, azimuth, lift) -> (x, y, z, threaded)
 --     a roof beam's end near the azimuth about the floor's centre: through the gap window there that the beam threads,
 --     lift over the rig's highest, on the line from the lens through the window's middle (of the windows the beam
 --     threads, the one nearest the azimuth); threaded false when none threads (the nearest window's middle at the
 --     rig's lowest underside) or the venue has no gaps (the halo's point at the azimuth, at Under, else the plane)
---   LaserClearance.rigUnder(bounds) -> number?   the rig's lowest underside; nil without gaps
+--   LaserHeadroom.rigUnder(bounds) -> number?   the rig's lowest underside; nil without gaps
 -- Pure: no Roblox API, no Kit. Allocation: bounds builds its record; the rest none. State: none. ModuleScript at
--- ReplicatedStorage.DalbitClub.Show.Laser.LaserClearance. Mirror of studio/club/client/Show/Laser/LaserClearance.luau.
--- Test: studio/club/tests/show/laser_clearance.luau.
+-- ReplicatedStorage.DalbitClub.Show.Laser.LaserHeadroom. Mirror of studio/club/client/Show/Laser/LaserHeadroom.luau.
+-- Test: studio/club/tests/show/laser_headroom.luau.
 local RigTypes = require("../../RigTypes")
 
 type Point = RigTypes.Point
@@ -68,9 +68,9 @@ local T_EPS = 1e-9
 -- a window's band is near straight across its width, so a few samples bound it
 local THREAD_SAMPLES = 5
 
-local LaserClearance = {}
+local LaserHeadroom = {}
 
-function LaserClearance.bounds(anchors: RigTypes.Anchors, clearance: { OverFloor: number, Under: number? }): Bounds
+function LaserHeadroom.bounds(anchors: RigTypes.Anchors, clearance: { OverFloor: number, Under: number? }): Bounds
 	local floorZ = anchors.ceiling - clearance.OverFloor
 	local rigLow, rigHigh = math.huge, -math.huge
 	local gaps = anchors.ringGaps
@@ -95,11 +95,11 @@ function LaserClearance.bounds(anchors: RigTypes.Anchors, clearance: { OverFloor
 	})
 end
 
-function LaserClearance.rigUnder(b: Bounds): number?
+function LaserHeadroom.rigUnder(b: Bounds): number?
 	return b.rigLow
 end
 
-function LaserClearance.over(b: Bounds, from: Point, tx: number, ty: number): (number, number, boolean)
+function LaserHeadroom.over(b: Bounds, from: Point, tx: number, ty: number): (number, number, boolean)
 	local x0, y0 = (from.x - b.cx) / b.rx, (from.y - b.cy) / b.ry
 	local dx, dy = (tx - from.x) / b.rx, (ty - from.y) / b.ry
 	local a = dx * dx + dy * dy
@@ -156,7 +156,7 @@ local function floorRange(b: Bounds, oz: number, ta: number, tb: number, stage: 
 	return low, high, ok
 end
 
-function LaserClearance.range(
+function LaserHeadroom.range(
 	b: Bounds,
 	from: Point,
 	tx: number,
@@ -165,7 +165,7 @@ function LaserClearance.range(
 	roof: boolean
 ): (number, number, boolean)
 	local low, high, ok = -math.huge, math.huge, true
-	local ta, tb, crosses = LaserClearance.over(b, from, tx, ty)
+	local ta, tb, crosses = LaserHeadroom.over(b, from, tx, ty)
 	if crosses then
 		low, high, ok = floorRange(b, from.z, ta, tb, stage)
 	end
@@ -180,7 +180,7 @@ function LaserClearance.range(
 	return low, high, ok and low <= high
 end
 
-function LaserClearance.fit(
+function LaserHeadroom.fit(
 	b: Bounds,
 	from: Point,
 	tx: number,
@@ -189,7 +189,7 @@ function LaserClearance.fit(
 	stage: boolean,
 	roof: boolean
 ): (number, boolean)
-	local low, high, ok = LaserClearance.range(b, from, tx, ty, stage, roof)
+	local low, high, ok = LaserHeadroom.range(b, from, tx, ty, stage, roof)
 	if not ok then
 		return tz, false
 	end
@@ -231,7 +231,7 @@ local function threadsGap(b: Bounds, g: Gap, from: Point, tx: number, ty: number
 	return true
 end
 
-function LaserClearance.threads(b: Bounds, from: Point, tx: number, ty: number, tz: number): boolean
+function LaserHeadroom.threads(b: Bounds, from: Point, tx: number, ty: number, tz: number): boolean
 	local gaps, rigLow, rigHigh = b.gaps, b.rigLow, b.rigHigh
 	if gaps == nil or rigLow == nil or rigHigh == nil then
 		return true
@@ -247,7 +247,7 @@ function LaserClearance.threads(b: Bounds, from: Point, tx: number, ty: number, 
 	return false
 end
 
-function LaserClearance.holds(
+function LaserHeadroom.holds(
 	b: Bounds,
 	from: Point,
 	tx: number,
@@ -256,12 +256,12 @@ function LaserClearance.holds(
 	stage: boolean,
 	roof: boolean
 ): boolean
-	local low, high, ok = LaserClearance.range(b, from, tx, ty, stage, roof)
+	local low, high, ok = LaserHeadroom.range(b, from, tx, ty, stage, roof)
 	if not ok or tz < low - HOLD_EPS or tz > high + HOLD_EPS then
 		return false
 	end
 	if roof then
-		return LaserClearance.threads(b, from, tx, ty, tz)
+		return LaserHeadroom.threads(b, from, tx, ty, tz)
 	end
 	return true
 end
@@ -292,7 +292,7 @@ local function throughWindow(b: Bounds, g: Gap, from: Point, angle: number, top:
 	return from.x + t * (wx - from.x), from.y + t * (wy - from.y)
 end
 
-function LaserClearance.roofTarget(
+function LaserHeadroom.roofTarget(
 	b: Bounds,
 	from: Point,
 	azimuth: number,
@@ -323,4 +323,4 @@ function LaserClearance.roofTarget(
 	return nearX, nearY, rigLow, false
 end
 
-return table.freeze(LaserClearance)
+return table.freeze(LaserHeadroom)

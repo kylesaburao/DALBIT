@@ -18,6 +18,14 @@
 --       a beam that starts above the floor and reaches it, at the floor;
 --       where it first enters a ring's band (its annulus between ZMin and ZMax, lowered by its drop), but for a band it
 --         starts inside.
+--   BeamLimit.under(limit, ring, ox, oy, oz, yaw, pitch) -> number
+--     the elevation (radians) at most pitch a beam from the world point on the plan yaw may take and stay under ring's band
+--     (input.rings' index, at its plan height: pass the point at its built height) where it first passes beneath it: the
+--     band's footprint the line starts in or first meets. A pitch that would reach the band's underside inside that span
+--     comes down to the one that reaches the underside's height as far past the span's end as the point hangs under it,
+--     so the beam passes under the band's inner edge with room for the built steel there (its collars, its chords hung
+--     under the band and its straight pieces cutting inside the annulus): a lens hung under its ring never fires into it.
+--     pitch as it is for a point at or above the underside, or a line that never passes under the band
 -- Allocation: none. State: each Limit's own, read only; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.BeamLimit. Mirror of studio/club/client/BeamLimit.luau.
 -- Test: studio/club/tests/show/beam_limit.luau.
@@ -27,6 +35,7 @@ export type Point = { x: number, y: number }
 export type Inside = (pts: { Point }, x: number, y: number) -> boolean
 -- a plan's ring band
 export type RingRow = {
+	Id: string,
 	Centre: Point,
 	InnerR: number,
 	OuterR: number,
@@ -189,6 +198,52 @@ function BeamLimit.allowed(
 		share = math.min(share, bandShare(band, ox, oy + lift, oz, dx, dy, dz))
 	end
 	return share * math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+-- the first span (along the line, from 0) of the plan yaw's line from the world point over the band's annulus, or nil
+local function firstSpan(b: Band, ox: number, oz: number, ux: number, uz: number): (number?, number?)
+	local rx, rz = ox - b.x, oz - b.z
+	local half = rx * ux + rz * uz
+	local q = rx * rx + rz * rz
+	local outer = half * half - (q - b.outerSq)
+	if outer <= 0 then
+		return nil, nil
+	end
+	local root = math.sqrt(outer)
+	local enter, leave = -half - root, -half + root
+	local inner = half * half - (q - b.innerSq)
+	if inner > 0 then
+		-- the line crosses the hole: the span before it, else the one after
+		local through = math.sqrt(inner)
+		if -half - through > 0 then
+			return math.max(0, enter), -half - through
+		end
+		enter = -half + through
+	end
+	if leave > 0 then
+		return math.max(0, enter), leave
+	end
+	return nil, nil
+end
+
+function BeamLimit.under(l: Limit, ring: number, ox: number, oy: number, oz: number, yaw: number, pitch: number): number
+	local b = l.bands[ring]
+	local below = b.lowY - oy
+	if below <= 0 then
+		return pitch
+	end
+	local from, to = firstSpan(b, ox, oz, math.cos(yaw), -math.sin(yaw))
+	if from == nil or to == nil then
+		return pitch
+	end
+	-- the run past the span's end (as far as the point hangs) where the beam may first reach the underside's height; a beam
+	-- over the band's top where the span starts is clear of it
+	local clear = to + below
+	local rise = math.tan(pitch)
+	if rise * clear <= below or rise * from > b.highY - oy then
+		return pitch
+	end
+	return math.atan(below / clear)
 end
 
 return table.freeze(BeamLimit)

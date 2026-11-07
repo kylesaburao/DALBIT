@@ -2,7 +2,7 @@
 -- Offline tests for the laser engine's group level (studio/club/client/Show/Laser/LaserGroupShapes.luau, brief 51 items 10, 12,
 -- 14, 30, 31 and 32) on the real stadium plan's lasers, the rig fixture's new sets and ECLIPSE's tuples, laid out by LaserField
 -- with Kit.LaserEngine.Shapes (studio/club/tests/show/fixtures/lasershapes.luau). Each check names the failure it
--- catches: a non-finite target; a lit beam that breaks the clearance (by LaserClearance's rule and by sampling the
+-- catches: a non-finite target; a lit beam that breaks the clearance (by LaserHeadroom's rule and by sampling the
 -- beam); a fan lighting more than its 5 beams; a frame drawing differently twice; a mirrored shape whose partner beams
 -- aren't its primaries' mirror images; converge not meeting at the meeting point; a random source in the module. The reach of
 -- every shape by aim class prints as INFO lines (the share of lit beams outside their emitter's span, under the
