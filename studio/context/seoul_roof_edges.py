@@ -125,8 +125,10 @@ JOINT_TOL = schecks.kit_detail(DETAIL_JOINT_TOL)
 JOINT_SECTION = schecks.kit_detail(DETAIL_SECTION)
 LINE_PAD = COPLANAR_SET   # a bend's glow pad (seoul_roof_ribs_corner.pad) is this long and across
 FIT_TOL = 1e-3            # studs: a position read back from the rows, or matched against a peer's
-TOWER_CHORD_MIN = 2.0     # a tower edge's shortest chord: a rounded corner's slivers join into chords this long
-TOWER_CHORD_SHIFT = 0.4   # the most a joined chord moves the tower edge's plan line off the chain (the director's limit)
+TOWER_CHORD_MIN = 2.0     # a construction parameter, a tower edge's shortest chord: a rounded corner's slivers join
+                          # into chords this long, so no edge member is a sliver the eye reads as a crack
+TOWER_CHORD_SHIFT = 0.4   # a construction parameter, the most a joined chord moves the tower edge's plan line off the
+                          # chain (the director's limit), so the edge still follows the tower's glass
 UP: Vec = (0.0, 0.0, 1.0)
 
 

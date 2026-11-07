@@ -149,13 +149,12 @@ def test_uncrossed():
 
 
 def check_crossed(shell, lat):
-    """No stretch of either family's ribs runs longer than UNCROSSED_PITCHES pitches with no crossing: a first
-    family rib over its built extent, a second family rib within each of its runs (seoul_roof_ribs_cross.runs)."""
+    """Every rib of either family is crossed (the user's "Continue the diamonds" and "Close everything"): over its built
+    extent (seoul_roof_ribs_cross.runs) it meets at least one piece end of the other family or a diamond-angle piece."""
     by_sid = {}
     for p in lat.parts:
         if p.component == layout.C_RIB:
             by_sid.setdefault(p.sid, []).append(p)
-    limit = cross.UNCROSSED_PITCHES * dims.RIB_PITCH
     reach = dims.RIB_W + dims.RIB_H
     bad = []
     for k, families in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
@@ -170,14 +169,10 @@ def check_crossed(shell, lat):
                 r = layout.RibLine(k, fam, line.index, line, geom.unit2((line.b[0] - line.a[0], line.b[1] - line.a[1])),
                                    math.dist(line.a, line.b), None, None)
                 extents = cross.runs(r, own, dims.RIB_W)
-                if fam == layout.FIRST:
-                    extents = [(extents[0][0], extents[-1][1])]
-                found = cross.crossings(r, others, reach)
-                for extent in extents:
-                    bad += [(k, fam, line.index, round(a), round(b)) for a, b, _ in
-                            cross.uncrossed(extent, found, limit, r.d, 0.0)]
-    check(len(bad) == 0, "no rib of either family runs %g studs with no crossing (%d stretches: %s)"
-          % (limit, len(bad), bad[:6]))
+                a, b = extents[0][0], extents[-1][1]
+                if not any(a <= s <= b for s, _ in cross.crossings(r, others, reach)):
+                    bad.append((k, fam, line.index, round(a), round(b)))
+    check(len(bad) == 0, "every rib of either family is crossed (%d ribs with no crossing: %s)" % (len(bad), bad[:6]))
 
 
 CAP_SINE = 0.04          # test_caps' turn (a slight one, as the lattice's are)

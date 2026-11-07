@@ -95,7 +95,8 @@ OWN_MODULE = os.path.splitext(os.path.basename(__file__))[0]   # this module's n
 PROJECT_STEPS = 6           # fixed-point steps of a plate's up line onto S (each shrinks the miss by S's slope)
 BOX_CORNERS = 8              # a box row's corners (a wedge has fewer)
 CELL = 8.0                  # studs: the contact search's hash cell (over a piece's end and a node's reach)
-PARALLEL_SIN = 1e-6         # two pieces turning less than this (sine) meet on one line: no crossing to find
+PARALLEL_SIN = 1e-6         # a construction parameter: two pieces turning less than this (sine) meet on one line, no
+                            # crossing to find (the crossing's solve divides by the turn's sine squared)
 
 
 def _sub(a: Sequence[float], b: Sequence[float]) -> Vec:

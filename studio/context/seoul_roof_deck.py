@@ -115,13 +115,14 @@ LIFT_THIN_MIN = 0.25      # a lifted board keeps at least this share of its thic
 LIFT_STEP = sc.kit_detail("JOINT_TOL")   # consecutive boards' lifts differ by at most this, their centre lines
                           # within half of it (seoul_roof_deck_joints)
 LIFT_ROUNDS = 4           # rounds of lifting boards off what they meet (a lift can change the axis their overlap reads on)
-CHAIN_SHARE = 0.5         # a board at least this share of a joint member's aspect (Kit.Detail.JOINT_ASPECT) long for its
-                          # width shares its end lines with such neighbours
+CHAIN_SHARE = 0.5         # a construction parameter: a board at least this share of a joint member's aspect
+                          # (Kit.Detail.JOINT_ASPECT) long for its width shares its end lines with such neighbours, so
+                          # boards near the gate's member length already meet it on one line before they reach it
 SAGITTA_DIV = 8.0         # a chord L long on a curve bending k per stud stands k L^2 / SAGITTA_DIV off it
 
 SEAM_W = sc.kit_detail("SEAM_W")
 BAR_ASPECT = sc.kit_detail("JOINT_ASPECT")   # a box at least this many times as long as wide is a joint member (bar)
-CHAIN_ASPECT = CHAIN_SHARE * BAR_ASPECT
+CHAIN_ASPECT = CHAIN_SHARE * BAR_ASPECT   # a construction parameter: the aspect CHAIN_SHARE gives (above)
 COPLANAR_SET = ribs.COPLANAR_SET
 SKIN_DIP = 3 * COPLANAR_SET   # a skin plate strays half seoul_roof_skin.SAG_MAX (2 COPLANAR_SET) under the boards' line:
                               # the board's top stays under it, COPLANAR_SET to spare so the two never share a plane
