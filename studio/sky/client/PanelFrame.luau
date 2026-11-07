@@ -28,8 +28,8 @@
 --   frame.railHeight(h)            the rail's content height (PanelRail's height), and the panel placed again
 --   frame.rescale()                the UIScale by the viewport's height, the disc's place and the panel's
 --   frame.refreshDisc()            the disc lit while the panel is open, at rest otherwise (EdgeDisc.lit)
--- The force seam: the SkyPanel ScreenGui's boolean attribute ForcePhone (SkyNames.Attr.ForcePhone) overrides phone
--- mode while set, true for the phone's one column and false for the desktop's two; nil (unset) leaves it to
+-- The force seam: the SkyPanel ScreenGui's boolean attribute ForcePhone (SkyNames.PanelAttr.ForcePhone) overrides
+-- phone mode while set, true for the phone's one column and false for the desktop's two; nil (unset) leaves it to
 -- StaffLayout.phone. A playtest sets it from the client's command bar and the panel is placed again at once.
 -- The ScreenGui and its connections (the pane's content size, the GUI's size, EdgeSlot.watch) are added to ui.scope.
 -- Types: Shell, Edge, EdgeSlotApi, EdgeDiscApi, HudIconsApi.
@@ -168,7 +168,7 @@ local function phoneMode(
 	v: PanelUi.PanelValues,
 	ringWidth: number
 ): boolean
-	local forced = gui:GetAttribute(N.Attr.ForcePhone)
+	local forced = gui:GetAttribute(N.PanelAttr.ForcePhone)
 	if type(forced) == "boolean" then
 		return forced
 	end
@@ -243,7 +243,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	end
 	ui.scope:add(paneList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale))
 	ui.scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
-	ui.scope:add(gui:GetAttributeChangedSignal(N.Attr.ForcePhone):Connect(rescale))
+	ui.scope:add(gui:GetAttributeChangedSignal(N.PanelAttr.ForcePhone):Connect(rescale))
 	for _, c in edgeSlot.watch(player, k.EdgePresence, rescale) do
 		ui.scope:add(c)
 	end
