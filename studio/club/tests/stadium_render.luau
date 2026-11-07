@@ -2916,16 +2916,25 @@ local function cornersAtBuilt(): boolean
 	end
 	return true
 end
--- every ring piece's side strip has a line: no ring's lines fall to another ring's strips
-local stripsUsed: { [any]: boolean } = {}
+-- every ring piece's side strip has a line: no ring's lines fall to another ring's strips. A sample a PA carrier breaks
+-- in two has its line at the nearer half, so this counts samples, not parts
+local samplesUsed: { [string]: boolean } = {}
 for _, l in lines do
-	stripsUsed[lineStrip[l.part]] = true
+	local strip = lineStrip[l.part]
+	samplesUsed[`{strip.key}:{strip.col}`] = true
 end
-local usedCount = 0
-for _ in stripsUsed do
+local samplesAll: { [string]: boolean } = {}
+for _, l in strips do
+	samplesAll[`{l.key}:{l.col}`] = true
+end
+local usedCount, sampleCount = 0, 0
+for _ in samplesUsed do
 	usedCount += 1
 end
-check(usedCount == #strips, `every side strip has a line nearest it ({usedCount} of {#strips})`)
+for _ in samplesAll do
+	sampleCount += 1
+end
+check(usedCount == sampleCount, `every side strip's sample has a line nearest it ({usedCount} of {sampleCount})`)
 local allLit = table.clone(strips)
 table.move(bars, 1, #bars, #allLit + 1, allLit)
 table.move(reveals, 1, #reveals, #allLit + 1, allLit)
