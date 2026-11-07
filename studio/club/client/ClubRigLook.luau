@@ -3,7 +3,12 @@
 -- lasers each draw from.
 --   ClubRigLook.flashes(s)  -- the flashes: the strobes (s.strobing, s.flashing) and the heads (s.headStrobing,
 --       s.headFlashing) flash on a drop and under the "Strobe" cue, at most one a flash gap (one gate for both,
---       s.lastFlash), each FlashOn seconds long; none with reduce motion on (the heads hold their wash instead). Under
+--       s.lastFlash), each FlashOn seconds long; none with reduce motion on (the heads hold their wash instead). The gate
+--       keeps the frame's overshoot: s.lastFlash moves on by whole gaps, never past s.clock, so at any frame rate the starts
+--       average the gap's rate over a run and stay within one start of it; two in a row are more than the gap less the
+--       earlier one's frame apart, and only one lands in each gap counted from the run's first. A start more than its own
+--       frame late (the flashes were idle, or a frame outlasted the gap) sets s.lastFlash to s.clock, so what comes after
+--       it waits a whole gap. A start's own frame is always lit. Under
 --       the rave's Rave_OwnAll (ClubRigHook) RaveRig's beat flashes join them: one the cap holds back is left out, so the
 --       heads never go dark for it, and those it starts (not a drop's or the Strobe cue's) light the heads and strobes
 --       FlashBoost times as bright (s.raveBoost, s.headBoost). While the bus carries headDown (Kit.ClubLife.Show.Heads,
@@ -65,6 +70,16 @@ local function busFlashes(s: State, busDown: boolean): (boolean, number)
 	return headsDown, if busBeat ~= nil and cue ~= CUE.Strobe then busBeat else 1
 end
 
+-- whether a flash starts on this frame, the gate moved on if so
+local function startFlash(s: State, gap: number): boolean
+	local late = s.clock - s.lastFlash - gap
+	if late < 0 then
+		return false
+	end
+	s.lastFlash = if late < s.dt and late < gap then s.lastFlash + gap else s.clock
+	return true
+end
+
 function ClubRigLook.flashes(s: State)
 	local c, cue, clock = s.cfg, s.cue, s.clock
 	local gap = gapOf(s)
@@ -84,16 +99,15 @@ function ClubRigLook.flashes(s: State)
 		down = cue == CUE.Strobe or room.strobe
 	end
 	local strobing = down and not s.calm
-	if strobing and clock - s.lastFlash >= gap then
-		s.lastFlash = clock
-	end
 	local headStrobing = headsDown and not s.calm
-	if headStrobing and clock - s.lastFlash >= gap then
-		s.lastFlash = clock
+	local started = strobing and startFlash(s, gap)
+	if headStrobing and startFlash(s, gap) then
+		started = true
 	end
+	local lit = started or clock - s.lastFlash < c.flashOn
 	s.down, s.headsDown, s.headBoost, s.raveBoost = down, headsDown, headBoost, raveBoost
-	s.strobing, s.flashing = strobing, strobing and clock - s.lastFlash < c.flashOn
-	s.headStrobing, s.headFlashing = headStrobing, headStrobing and clock - s.lastFlash < c.flashOn
+	s.strobing, s.flashing = strobing, strobing and lit
+	s.headStrobing, s.headFlashing = headStrobing, headStrobing and lit
 end
 
 function ClubRigLook.levels(s: State)

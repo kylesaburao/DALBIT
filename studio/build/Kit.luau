@@ -8496,9 +8496,6 @@ do
 				HeadRestGroups = 4,
 				-- seconds a head standing down fades out, and its replacement in, so neither pops
 				HeadRestFade = 0.6,
-				-- corners sampled round each cone's far ring (ConeShape.ribbons) for its one length, the smallest corner's
-				-- stop on a plane; the cone draws two beams whatever this says (brief 46 item 66)
-				ConeBeams = 6,
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,
@@ -8511,13 +8508,31 @@ do
 				-- glow, each fading to nothing at its far end, so no far edge shows and the pool marks where it lands (item 66).
 				-- Each one's Beam.Brightness:
 				ConeBrightness = Kit.Detail.BEAM_BRIGHTNESS,
-				-- the core's and the glow's transparency at the lens, at a full level before ConeShaft
+				-- ECLIPSE's core and glow transparencies: their opacities' ratio sets the glow's opacity against the core's
 				ConeCoreT = Kit.Detail.BEAM_T,
 				ConeGlowT = Kit.Detail.BEAM_GLOW_T,
 				-- the glow's widths over the core's
 				ConeGlowWidth = Kit.Detail.BEAM_GLOW_W,
-				-- the level's multiple at the lens, ECLIPSE's Rave cones': over 1, so the lens end runs hot
-				ConeShaft = Kit.ClubLife.Rave.Cones.Shaft,
+				-- the core's transparency at the lens between bursts (at ConeRestLevel) and at a full level: the rests read
+				-- against the dark, the peaks stop short so violet keeps its colour (brief 46 item 66)
+				ConeRestT = 0.72,
+				ConePeakT = 0.35,
+				-- the head's level between the show's bursts, read in Play
+				ConeRestLevel = 0.12,
+				-- the power of (1 - t) the beams' opacity falls by along their length: over 1 dies off faster than linear
+				ConeFadePower = 2,
+				-- each beam's Beam.Segments: enough to show the fade's keypoints, which a Beam applies by segment
+				ConeSegments = 8,
+				-- studs along a beam past which its width stops growing, so a long one doesn't read as a flat panel
+				ConeWidthCapLength = 60,
+				-- studs: a viewer's distance from a beam's axis at or over which it stands undimmed, and at or under which
+				-- it dims to ConeCloseMin, so walking into a beam doesn't fill the screen
+				ConeCloseFar = 60,
+				ConeCloseNear = 20,
+				-- the share of a beam's opacity left at ConeCloseNear
+				ConeCloseMin = 0.15,
+				-- the steps that dimming moves in, so a walking viewer rewrites a beam's fade only now and then
+				ConeCloseSteps = 8,
 				-- the glow's texture, stretched once along it, so its edges fade
 				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
@@ -8532,7 +8547,7 @@ do
 				PatchImage = "rbxassetid://138008987916418",
 				-- the pool's rim radius (the image's edge) over the cone's own radius
 				PatchHaloScale = 2.2,
-				-- studs the pool floats over the surface it lands on and the cone's corners stop over the plan's floor, so
+				-- studs the pool floats over the surface it lands on and the cone's far ring stops over the plan's floor, so
 				-- neither z-fights it
 				PatchLift = 0.05,
 				-- studs: the size of the see-through part that holds the pool's image
@@ -9911,6 +9926,7 @@ Kit.Settings = {
 	FlashNotice = {
 		Words = "Flashing lights here. REDUCE MOTION in Settings calms them.", -- in its own case: the toast keeps it
 		ShortWords = "Flashing lights. REDUCE MOTION calms them.", -- where Words' pill exceeds its row (FlashNoticeRules.pick)
+		TightWords = "Flashing lights: REDUCE MOTION", -- where ShortWords' pill exceeds it too: a tall portrait phone's row
 		Seconds = 7, -- its time on screen: a sentence and a pointer to a setting, read once, longer than a points toast
 		SeenPrefix = "FlashSeen_", -- a venue's flag: SeenPrefix .. its Kit.ShowVenues id
 		Seen = {}, -- a venue's id -> its flag's name, filled below
