@@ -32,7 +32,7 @@ from seoul_below_base import (  # noqa: E402
     dirv, door_to_corridor, grow, heading, open_corridor, patch, project, rect_poly, room, seg_poly,
 )
 from seoul_below_clear import (  # noqa: E402
-    blocks, clear, exit_bands, exit_gap, frame_rect, gallery_gap, l12_reserve, l2_reserve, on_plaza, towers_clear,
+    blocks, clear, exit_bands, exits_under, frame_rect, gallery_gap, l12_reserve, l2_reserve, on_plaza, towers_clear,
 )
 from seoul_below_routes import switchback, switchback_runs  # noqa: E402
 from seoul_below_yard import HEAD_DOOR, HEAD_DOOR_LINE, door_face  # noqa: E402
@@ -102,7 +102,7 @@ def ne_service(L):
             if not on_plaza(L, env) or not towers_clear(L, env, SETBACK) or gallery_gap(L, env) < GALLERY_GAP:
                 continue
             head = _ne_head(L, g, side, s_near + run, s_near + run - BOH - run2, t_in, t_out)
-            if exit_gap(bands, head)[0] < SITE_HEAD_MARGIN - 1e-6:
+            if exits_under(bands, head, SITE_HEAD_MARGIN - 1e-6):
                 continue
             pas = frame_rect(g, s_p - BOH / 2 - L.WT, s_p + BOH / 2 + L.WT, side * wall_t, side * (t_in - L.RWT))
             if not towers_clear(L, pas, 0.0) or clear(env, blk) or clear(pas, blk):
