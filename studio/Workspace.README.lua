@@ -3816,6 +3816,19 @@ the venue's setting or event, and the show system's crowds read it. The
 rows follow the Configuration, never the tap. The one set of rules is
 ReplicatedStorage.DalbitSky.VenueCrowdRules (offline test
 studio/sky/tests/venuecrowd.luau).
+Pending outline (brief 49): the panel's requests are one-way with no
+acknowledgement, so a pressed control that changes a state (TIME, RAIN,
+DRONES, MUSIC's SKIP, PAUSE and rows, CROWD, a venue's tabs and EVENT, LIGHTS,
+VISIT's RANDOM and rows; not BANNER or TELEPORT) has its outline pulse from the
+press, its fill and label unchanged, until the state it waits on changes,
+whoever changed it, a new press in its row replaces it, or
+Kit.Atmosphere.Panel.PendingSeconds pass, when the panel just shows the state
+in force. It fades over Kit.Display.PendingPulsePeriod and holds steady under
+REDUCE MOTION. A press asking for the state in force starts none. The one rule
+is ReplicatedStorage.DalbitSky.PendingRules, run by PanelPending (ui.pending)
+and swept by every panel refresh; HudChips.pending and HudTracks.pendingTab and
+pendingOption draw it through HudPulse (offline test
+studio/sky/tests/pendingrules.luau).
 LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the kind follows the venue the player stands in (ClubLights.venueOf); the running cue's action is lit as this client shows it, ECLIPSE's ClubLightsRig or the stadium's StadiumLightsCues (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at
 most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row

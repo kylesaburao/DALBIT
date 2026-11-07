@@ -18,7 +18,8 @@
 -- fade (PanelTeleport). Each control fires SkySync's RemoteEvent Request (the Panel's Remote,
 -- Kit.Atmosphere.Staff.remote) with (request, value); each section's module names its requests.
 -- Every section's selections and heading states follow the state, never the tap: any change one section watches calls
--- the panel's refresh, which refreshes every section and the disc. This script owns Request's one client connection
+-- the panel's refresh, which ends the pending outlines whose state changed (PanelPending, ui.pending), then refreshes
+-- every section and the disc. This script owns Request's one client connection
 -- and hands the server's ("VisitAnswer", text) to VISIT, ("BannerAnswer", verdict) to BANNER and ("Fade", way) to
 -- TELEPORT. Every word is English
 -- (docs/ops/rules.md, "Screen UI") and goes through ReplicatedStorage.DalbitPlayer.HudText.
@@ -89,7 +90,10 @@ local comps: PanelUi.Comps = {
 local club = PanelLights.club(ReplicatedStorage:WaitForChild(O.DalbitClub))
 
 local contentW = PanelLayout.contentWidth(P.Width, P.PanelPadding, K.RingWidth, P.ScrollPadding)
-local ui = PanelUi.new(P, K, HudText, comps, remote, contentW)
+local function reducedMotion(): boolean
+	return player:GetAttribute(Kit.House.ReduceMotion) == true
+end
+local ui = PanelUi.new(P, K, HudText, comps, remote, contentW, reducedMotion)
 local frame = PanelFrame.new(ui, player, edgeParts)
 local list = frame.list
 -- the build version in the heading row: the value Rojo syncs into this script's folder (ReplicatedStorage.DalbitSky)
@@ -103,6 +107,7 @@ end
 -- every section, in the panel's order; refresh shows each from the state in force, then the disc
 local sections: { PanelUi.Section } = {}
 local function refresh()
+	ui.pending.sweep()
 	for _, section in sections do
 		section.refresh()
 	end
