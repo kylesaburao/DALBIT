@@ -10,7 +10,8 @@ area as a whole is in `docs/builders/b6-club.md`; b9 holds the club and rig area
 **What's live (all in `studio/club`, no `studio/build` change, no folder vanished):**
 - e8819634 the tracked ECLIPSE proofs; f922eee1 `rave_golden.sh`; 6d7b2303 RigFamilies; 08d05153 RoomBus on the stadium,
   RigClub, StadiumStrobes; 746aa870 RigStadium; 4a3fda15 BASELINE lasers; 898dd60b special moments; 65254e41 RigSession;
-  3d90c911 bar strobes on drops and beat flashes; 410dd45c the forwards deleted; 8ad5bef3, b1edba8e tests.
+  3d90c911 bar strobes on drops and beat flashes; 410dd45c the forwards deleted; 8ad5bef3, b1edba8e tests; 881da412 the DJ
+  front lights' dark cue (`StadiumDjLights.dark`) and the README.
 - The frame's order is `RigSession`'s: input, begin, heads, frame, step, RoomBus, render. Everything that differs between
   venues is a drive hook or data; `RigFamilies.check` warns one line at start for any family on with no module turning it
   into light, and for any `Show.Families` key it doesn't know.
@@ -36,7 +37,9 @@ advancing. Lasers, strips, Swell and ECLIPSE's ask ran; no RigFamilies line; no 
   StadiumBaseLasers. A lift should use the public one; RaveRigCones' copy runs on ECLIPSE's path, so run the golden.
 - Differences kept on purpose: the stadium's BASELINE lasers are dark under reduce motion where ECLIPSE's ClubRig fades them
   in on bursts; a Club-level burst comes from the heads' cue list, not loudness detection; no MomentForce in the stadium.
+  Under a staff dark cue the stadium's DJ front lights go to Brightness 0; ECLIPSE's Off lease hands its light back as built,
+  which is lit (the director has this as a decision).
 
 **Worktrees and branches that can go:** `../k-bbq-roblox-b4-50`, `-b4-50-rows`, `-b4-50-fam`, `-b4-50-bus`, `-b4-50-strobe`,
 `-b4-50-club`, `-b4-50-train`, `-b4-50-stad`, `-b4-50-base`, `-b4-50-moment`, `-b4-50-sess`, `-b4-50-del`, `-b4-50-play`,
-`-b4-51-strobe`, `-b4-split`, `-b4-close`, with their branches, once `b4-close` has landed.
+`-b4-51-strobe`, `-b4-split`, `-b4-close`, with their branches.

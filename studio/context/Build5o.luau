@@ -23,7 +23,7 @@
 -- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls).
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup and parents the new one where it is
 -- expected (Kit.Lifts.Floors' lobby paths; for seoul, Workspace). Every kind moves through SwapMover, its limit its own
--- plan's chunk plus Kit.SwapMover.overCap (limitOf below): no single write and no stretch between yields carries more,
+-- plan's chunk plus Kit.SeoulSwap.overCap (limitOf below): no single write and no stretch between yields carries more,
 -- across every tree of the swap.
 -- Build5o.settings() sets Workspace.FallenPartsDestroyHeight from ContextPlan.FALL_Z.
 -- Nothing here runs long without a yield (the user's rule): the constructors yield after every chunk (Kit.chunk's
@@ -231,12 +231,12 @@ end
 
 -- ---------------------------------------------------------------- swap into the place
 -- The limit of a kind's swap: its own plan's chunk (DistrictPlan's GROUND.D.chunk, SkyGardenPlan.CHUNK) plus
--- Kit.SwapMover.overCap. The context's plan has no chunk value, so it takes SkyGardenPlan's.
+-- Kit.SeoulSwap.overCap. The context's plan has no chunk value, so it takes SkyGardenPlan's.
 local function limitOf(kind: string): number
 	local chunk = if kind == KINDS.district
 		then require("./DistrictPlan").GROUND.D.chunk
 		else require("./SkyGardenPlan").CHUNK
-	return chunk + kit().SwapMover.overCap
+	return chunk + kit().SeoulSwap.overCap
 end
 
 -- What a swap moves when given built: built itself if it carries the name, else its child of that name.
