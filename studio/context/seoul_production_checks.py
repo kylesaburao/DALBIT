@@ -7,7 +7,8 @@ against s2's stair wells (seoul_production_monitors), and the part rows
 (read back through seoul_rows.reader: the per-model part cap, every archive object's id in Meta, the part total, the
 gates, every light, beam and emitter dark, the fixture models' names, every fixture touching its mount, the LED strip
 runs with their show attributes and domains, and the Tower white strips), and the LED strip runs against the venue's run
-contract (seoul_show_runs.validate).
+contract (seoul_show_runs.validate), and brief 51's new laser sets and the ring rig's gap windows
+(seoul_production_rigchecks).
 Loaded by seoul_production.py (its checks(ctx, tables) calls this file's), which it loads by path in turn for the
 names it shares: the archive roles, the table names, the sentinels and the geometry helpers.
 """
@@ -44,10 +45,11 @@ QUARTER_TURN, PRECISION = SP["QUARTER_TURN"], SP["PRECISION"]
 RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows.py"), run_name="notmain")
 sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
 MON = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_monitors.py"), run_name="notmain")
+RC = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rigchecks.py"), run_name="notmain")
 MONITOR_CLEAR, _pt = SP["MONITOR_CLEAR"], SP["_pt"]
 
 # The acceptance counts: brief 42's (answers 22 and 24, the contract's Counts), with brief 46's kept ring heads
-# (answer 1) and added lasers (answer 3).
+# (answer 1) and added lasers (answer 3); brief 51's new laser sets add their ring rows while Kit has them live.
 FIXTURE_COUNTS = dict(Head=72, Laser=72, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
 GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 48, "ring": 24},
                     Speaker={"pylon": 64, "ring": 60})
@@ -131,11 +133,16 @@ def _check_one_for_one(ctx, prod):
 
 def _check_fixtures(ctx, prod):
     fx = prod["Fixtures"]
+    kit_rig = RC["LR"]["KR"]["rig"]()
+    added = RC["live_lasers"](kit_rig)
+    laser, ring = FAMILY["Laser"], SP["GROUP"]["Ring"]
+    counts = dict(FIXTURE_COUNTS, **{laser: FIXTURE_COUNTS[laser] + added})
+    groups_by = dict(GROUP_COUNTS, **{laser: dict(GROUP_COUNTS[laser], **{ring: GROUP_COUNTS[laser][ring] + added})})
     out = []
-    for fam, n in FIXTURE_COUNTS.items():
+    for fam, n in counts.items():
         got = sum(1 for f in fx if f["Family"] == fam)
         out.append((got == n, "fixtures: %d %s (expected %d)" % (got, fam, n)))
-    for fam, groups in GROUP_COUNTS.items():
+    for fam, groups in groups_by.items():
         for grp, n in groups.items():
             got = sum(1 for f in fx if f["Family"] == fam and f["Group"] == grp)
             out.append((got == n, "fixtures: %d %s %s (expected %d)" % (got, grp, fam, n)))
@@ -149,9 +156,10 @@ def _check_fixtures(ctx, prod):
     refs = [f["Id"] for f in fx if f["Family"] in REFERENCE_FAMILIES and f["Id"] not in known]
     out.append((not refs, "every haze and speaker row names a built member"))
     laser_min = prod["Detail"]["LaserMinZ"]
-    low = [f["Id"] for f in fx if f["Family"] == FAMILY["Laser"] and f["Position"]["z"] < laser_min]
-    out.append((not low, "every laser lens at or above LaserMinZ %.2f%s" % (laser_min, ": " + ", ".join(low) if low
-                                                                               else "")))
+    low = [f["Id"] for f in fx if f["Family"] == FAMILY["Laser"] and f["Position"]["z"] < laser_min
+           and not RC["stage_exempt"](f, kit_rig)]
+    out.append((not low, "every laser lens at or above LaserMinZ %.2f but a stage set's (brief 51 item 70)%s"
+                % (laser_min, ": " + ", ".join(low) if low else "")))
     return out + _check_added_lasers(prod)
 
 
@@ -863,6 +871,7 @@ def checks(ctx, tables):
     out += _check_spots(ctx, prod)
     out += _check_monitors(ctx, prod)
     out += _check_rows(ctx, prod)
+    out += RC["checks"](ctx, prod)
     # the rig's LED strip runs against the venue's run contract (the towers' runs join in s4's checks, which run later)
     out += SHOW_RUNS["validate"](SHOW_RUNS["section_runs"](prod), prod["ArchDomains"])
     missing = sorted({o["material"] for r in PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
