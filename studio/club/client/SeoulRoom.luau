@@ -109,12 +109,26 @@ local function warnShortTowers(found: { [number]: number }, perTower: number?, s
 	end
 end
 
+-- every laser's turn among the rig's lasers
+local function groupsOf(plan: PlanInput): LaserGroups.Assignment
+	local rows: { LaserGroups.Row } = {}
+	for _, row: FixtureRow in plan.Production.Fixtures do
+		table.insert(rows, {
+			BindingKey = row.BindingKey,
+			Pylon = row.Pylon,
+			Aim = row.Aim,
+			Position = { z = row.Position.z },
+		})
+	end
+	return LaserGroups.assign(rows)
+end
+
 local function projectorsOf(plan: PlanInput, perTower: number?, say: Warn): { Projector }
 	local names = plan.Production.Names
 	local laser, rays = names.Family.Laser, plan.Production.LaserBeams
 	local out: { Projector } = {}
 	local found: { [number]: number } = {}
-	local groups = LaserGroups.assign(plan.Production.Fixtures)
+	local groups = groupsOf(plan)
 	for _, row: FixtureRow in plan.Production.Fixtures do
 		if row.Family == laser then
 			local tower: number? = nil
