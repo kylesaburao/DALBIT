@@ -20,3 +20,11 @@ The user rejected v1 ("the hierarchical layout is convoluted") and v2 ("still to
 7. **Open:** pressing a category opens one detail pane (448 wide) beside the rail, on the side away from the edge discs, so the panel grows outward; pressing it again or another category switches. The pane has its title (a step larger than STAFF) and only that category's controls: a VENUE chip row first for the venue categories (LIGHTS and LASERS act on the chosen venue, item 2), settings as outlined chips (selected: full ring and a light fill), one-shot actions as filled pills (SKIP, PAUSE, BLACKOUT DROP...), list rows (tracks, acts) as 44-tall rows with a tag on the right only for the active state (PLAYING, ON STAGE; no WAITING tag on every row).
 8. **Phone:** one column at a time: the rail, then a pane with a back chip (STAFF), the title centred and the close button; both scroll, with a bottom fade as the cue; rows never shrink.
 9. **Spacing:** 24 px inside each column on every side; Kit.Display's values throughout; every control sized from its measured label (HudText) plus its padding, wrapping rather than squeezing. Every state is checked against a capture for padding and fit before it's reported.
+
+## The director's calls on b1's survey (2026-11-07), for the user to overrule
+
+10. CROWD's venue row reads HOUSE, ECLIPSE, HANMADANG (HOUSE is the house-wide crowd). MUSIC's reads the four zones; LIGHTS and LASERS the two show venues. Each pane opens on the venue the staff member stands in, else the first chip.
+11. The BUILD version line sits small at the rail's foot, under PEOPLE.
+12. LASERS' rail state reads the chosen venue's last forced level (FAN, GROUP, VENUE) while it lasts, else AUTO.
+13. Text sizes come from Kit.Display (names 14, states and labels 12); only the two title sizes and the rail, pane, row and inset sizes are added, to Kit.Atmosphere.Panel; Kit.Display is unchanged.
+14. "Stadium Rave" shows as "Hanmadang Rave" through a display-title override; the library credit stays. The STAFF chat command becomes `/music hanmadang`, with "stadium" kept as a hidden alias. The DJ's hype line follows the label ("Hands up, HANMADANG").
