@@ -511,8 +511,6 @@ local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: Stadium
 		c.level = level
 		local on = level > 0
 		c.core.Enabled, c.glow.Enabled = on, on
-		if on then
-		end
 		if on and pool ~= nil then
 			pool.quad.Transparency = seq(values.patchT, level)
 		end
