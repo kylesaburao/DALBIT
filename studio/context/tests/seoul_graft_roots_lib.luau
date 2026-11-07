@@ -5,13 +5,13 @@
 -- gets this file's text from its driver (seoul_graft_roots.py) and loads it with loadstring.
 --   Lib.install(ctx): teaches the mock what SeoulFingerprint and Snapshot read that the mock leaves out: a part's Orientation
 --     (from its CFrame), Roblox's class defaults for the properties they read and no constructor set (DEFAULTS), UDim2,
---     NumberRange, NumberSequence, ColorSequence and Font as Roblox holds them, typeof's EnumItem and warn's list. Call it
+--     Rect, NumberRange, NumberSequence, ColorSequence and Font as Roblox holds them, typeof's EnumItem and warn's list. Call it
 --     first, before anything is loaded.
 --   Lib.warnings: every warn's message since install, in order.
 --   Lib.tree(ctx, sources) -> Tree { folder, build, context, require }: a fresh tree, as Build5o.fresh makes in Studio: a
 --     Folder holding a new DalbitBuild and a new DalbitContext from sources (build_mock_test.entries' table), so no module's
 --     state carries over from another build. Each ModuleScript and template holds its text as Source.
---   Lib.tools(ctx, sources) -> Tools { Snapshot, SeoulTree, SeoulFingerprint, SeoulNames, SeoulGraft, SwapMover }: one tree's
+--   Lib.tools(ctx, sources) -> Tools { Snapshot, SeoulTree, SeoulFingerprint, SeoulNames, SeoulRewire, SeoulGraft, SwapMover }: one tree's
 --     graft modules, from a table holding those modules' text by name.
 --   Lib.district(ctx, tree, name) -> Folder: District.build into a new unparented Folder of that name.
 --   Lib.garden(ctx, tree) -> Model: SkyGarden.build's model, in a new unparented Folder.
@@ -63,6 +63,14 @@ local function colourPoint(time: number, value: any): any
 end
 
 local function installValues(env: any, Enum: any)
+	env.Rect = {
+		new = function(a: any, b: any, c: any, d: any): any
+			if c == nil then
+				return kinded("Rect", { Min = a, Max = b })
+			end
+			return kinded("Rect", { Min = env.Vector2.new(a, b), Max = env.Vector2.new(c, d) })
+		end,
+	}
 	env.UDim2 = {
 		new = udim2,
 		fromScale = function(x: number, y: number): any
@@ -144,6 +152,12 @@ local function installReads(ctx: any)
 		Face = Enum.NormalId.Front,
 		Shadows = false,
 	}
+	-- an audio instance's, by class
+	local audioDefaults: { [string]: { [string]: any } } = {
+		AudioFader = { Volume = 1 },
+		AudioPlayer = { Volume = 1, Looping = false, AutoPlay = false },
+		AudioFilter = { Frequency = 2000 },
+	}
 	local probe = env.Instance.new(FOLDER)
 	local meta: any = getmetatable(probe)
 	local original = meta.__index
@@ -171,7 +185,12 @@ local function installReads(ctx: any)
 				end
 			end
 		end
-		return original(o, k)
+		local found = original(o, k)
+		if found == nil then
+			local audio = audioDefaults[o.ClassName]
+			return if audio ~= nil then audio[k] else nil
+		end
+		return found
 	end
 	ctx.methods.IsDescendantOf = function(o: any, ancestor: any): boolean
 		local at = o.Parent
