@@ -9,8 +9,8 @@
 --   FlashNoticeRules.shouldShow(venue, seen, reduceMotion, loaded) -> boolean
 --       whether an entry to venue (nil: outside them all) shows the notice: never before the load, never with reduce
 --       motion on, once per venue
---   FlashNoticeRules.pick(forms, fullW, shortW, tightW, room, panelOpen) -> words?
---       which of forms { full, short, tight } a pill shows on one row: the first whose width (fullW, shortW, tightW) fits
+--   FlashNoticeRules.pick(forms, fullW, tightW, room, panelOpen) -> words?
+--       which of forms { full, tight } a pill shows on one row: the first whose width (fullW, tightW) fits
 --       room, all in the px of room (MoonRules.toastWidth, MoonRules.toastRoom). None fitting: nil to hold it while an edge
 --       panel is open (closing the panel gives it the screen), and tight with none open, since nothing would ever release it
 --   FlashNoticeRules.sighting(minimum) -> Sighting
@@ -28,7 +28,7 @@ local FlashNoticeRules = {}
 
 export type Names = { seen: { [string]: string }, prefix: string, reduce: string }
 export type Reading = { loaded: boolean, reduceMotion: boolean, seen: { [string]: boolean } }
-export type Forms = { full: string, short: string, tight: string }
+export type Forms = { full: string, tight: string }
 export type Sighting = { note: (visible: boolean, now: number) -> number? }
 
 function FlashNoticeRules.read(names: Names, get: (string) -> any, session: { [string]: boolean }): Reading
@@ -54,19 +54,9 @@ function FlashNoticeRules.shouldShow(
 	return venue ~= nil and loaded and not reduceMotion and seen[venue] ~= true
 end
 
-function FlashNoticeRules.pick(
-	forms: Forms,
-	fullW: number,
-	shortW: number,
-	tightW: number,
-	room: number,
-	panelOpen: boolean
-): string?
+function FlashNoticeRules.pick(forms: Forms, fullW: number, tightW: number, room: number, panelOpen: boolean): string?
 	if fullW <= room then
 		return forms.full
-	end
-	if shortW <= room then
-		return forms.short
 	end
 	if tightW <= room or not panelOpen then
 		return forms.tight
