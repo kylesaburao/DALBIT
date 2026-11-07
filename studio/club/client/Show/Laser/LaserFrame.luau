@@ -11,8 +11,9 @@
 --   - a peak drop's first bar (item 41): the star on its first beat, the sunburst to the bar's end, every laser of each;
 --   - a build's last bar: its narrowing sweep (item 23);
 --   - otherwise the hero layer and, in a drop, the accent layer (items 17 and 29).
--- A still layer (its beams hold their aim) blanks its beams for the last HoldBlankBeats of each hold of holdBars bars
--- counted from its shape's first bar (item 22). A drop's first HitBeats of a beat are one shared hit on every lit beam
+-- Every layer blanks its beams for the last HoldBlankBeats of each hold of holdBars bars (item 22: a beam moves, blanks
+-- or changes shape within its genre's hold), on one grid counted from the track's first bar, so a beam held still from
+-- one stretch into the next still blanks in time; a force blanks on the EDM hold. A drop's first HitBeats of a beat are one shared hit on every lit beam
 -- (item 55). A hit is a flash (white, item 47) only where the stretch has white hits, REDUCE MOTION is off and the
 -- flash gate (the room's FlashGuard, item 61) accepts the hit's onset; otherwise the beam keeps its layer's colour. A
 -- lit beam LaserDraw.aim refuses (its aim or its ray to its first hit) stays dark, warned with the emitter's id.
@@ -73,13 +74,10 @@ local function time(engine: Engine, beat: number, shapeBar: number, shapeBars: n
 	f.meet.x, f.meet.y, f.meet.z = x, y, z
 end
 
--- whether a still layer is in its blank at the end of a hold
-local function blanked(engine: Engine, layer: Layer, step: Step, beat: number): boolean
-	if not layer.still then
-		return false
-	end
-	local hold = step.holdBars * engine.rig.barBeats
-	local into = (beat - engine.bars[step.shapeBar].startBeat) % hold
+-- whether a beat is in the blank at the end of a hold of holdBars bars, on the track's one grid
+local function blanked(engine: Engine, holdBars: number, beat: number): boolean
+	local hold = holdBars * engine.rig.barBeats
+	local into = (beat - engine.barStarts[1]) % hold
 	return into >= hold - engine.rig.tuning.HoldBlankBeats
 end
 
@@ -93,7 +91,7 @@ end
 
 -- a stretch's layer at the beat, unless it is in a hold's blank
 local function drawIn(engine: Engine, layer: Layer?, step: Step, beat: number)
-	if layer ~= nil and not blanked(engine, layer, step, beat) then
+	if layer ~= nil and not blanked(engine, step.holdBars, beat) then
 		time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, false)
 		drawLayer(engine, layer)
 	end
@@ -111,9 +109,12 @@ local function drawStep(engine: Engine, step: Step, beat: number): boolean
 	local star, sunburst = step.star, step.sunburst
 	if star ~= nil and sunburst ~= nil and beat < first.endBeat then
 		local layer = if beat < first.startBeat + 1 then star else sunburst
+		out.hero = layer.shape
+		if blanked(engine, step.holdBars, beat) then
+			return false
+		end
 		time(engine, beat, step.startBar, step.shapeBars, step.turnBars, false)
 		drawLayer(engine, layer)
-		out.hero = layer.shape
 		return beat - first.startBeat < engine.hitBeats
 	end
 	local sweep = step.sweep
@@ -141,6 +142,10 @@ local function drawForce(engine: Engine, ctx: LaserDraw.Context): boolean
 	end
 	if layer == nil then
 		return false
+	end
+	engine.out.hero = layer.shape
+	if blanked(engine, engine.forceHold, ctx.beat) then
+		return true
 	end
 	local k = math.max(1, indexAt(engine.barStarts, engine.endBeat, force.atBeat))
 	local bars = (force.untilBeat - force.atBeat) / engine.rig.barBeats

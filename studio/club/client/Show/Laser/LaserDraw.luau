@@ -50,7 +50,7 @@ export type Tuning = {
 	IntroLevel: number,
 	BetweenLevel: number,
 	ReduceFadeBeats: number,
-	Select: { Turns: number, Progress: number, Beats: number },
+	Select: { Turns: number, Progress: number, Beats: number, StepFrames: number },
 	Check: { StillDegrees: number, StepBeats: number, ClearanceBars: number },
 }
 -- a venue prepared once (LaserSelect.prepare): its layout, opened spans, ray obstacles, beam cap and every shape's pick
@@ -66,15 +66,13 @@ export type Rig = {
 	warn: LaserField.Warn,
 }
 
--- one layer of a stretch: a shape at its level drawn by its members, in a colour role at a brightness (0 to 1); still
--- when its beams hold their aim (LaserPlan's STILL), so the frame blanks them at the end of each genre hold
+-- one layer of a stretch: a shape at its level drawn by its members, in a colour role at a brightness (0 to 1)
 export type Layer = {
 	level: string,
 	shape: string,
 	members: { number },
 	colour: LaserNames.Colour,
 	bright: number,
-	still: boolean,
 }
 -- one stretch of a track's plan, [startBeat, endBeat) over SectionMap bars startBar .. endBar: its layers (hero, a drop's
 -- accent; nil when dark), the burst's star and sunburst (a peak drop's first bar), the narrowing sweep of a build's last
@@ -148,6 +146,8 @@ export type Engine = {
 	between: Layer?,
 	forced: { [string]: Layer },
 	sweepBars: number,
+	-- the hold a force blanks on (Score.HoldBars.Edm)
+	forceHold: number,
 	hops: { number },
 	chaseStep: number,
 	hitBeats: number,

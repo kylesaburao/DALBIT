@@ -13,7 +13,9 @@
 -- evaluate's require graph holds no random source: the keyed pick of LaserScore runs at compile only.
 --
 -- API:
---   LaserEngine.prepare(input) -> Outcome<Rig>            once per venue (LaserSelect.Input)
+--   LaserEngine.prepare(input) -> Outcome<Rig>            once per venue (LaserSelect.Input); Infeasible when no live
+--                                                         emitter throws a shape (the venue keeps its own looks)
+--   LaserEngine.job(input) -> Job                         the same spread over frames: job.step() until an outcome
 --   LaserEngine.compile(input) -> Outcome<Engine>         once per track on a prepared venue (LaserPlan.Input)
 --   LaserEngine.evaluate(engine, ctx, gate) -> Out         per frame: ctx { beat, songTime, reduceMotion, force? }, gate
 --                                                         the lasers' FlashGate (FlashGuard.gate) or nil; allocates nothing
@@ -35,10 +37,12 @@ export type Context = LaserDraw.Context
 export type Force = LaserDraw.Force
 export type PrepareInput = LaserSelect.Input
 export type CompileInput = LaserPlan.Input
+export type Job = LaserSelect.Job
 
 local LaserEngine = {}
 
 LaserEngine.prepare = LaserSelect.prepare
+LaserEngine.job = LaserSelect.job
 LaserEngine.compile = LaserPlan.compile
 LaserEngine.evaluate = LaserFrame.evaluate
 LaserEngine.onsets = LaserPlan.onsets
