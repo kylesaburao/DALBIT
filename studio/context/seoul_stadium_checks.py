@@ -24,7 +24,7 @@ API:
   bounding boxes touch (within tol) and that have two faces with the same outward normal, in one plane within tol,
   overlapping in that plane by more than `sliver` in area. Parts are Parts rows (seoul_rows COLUMNS order); `corners`
   maps a row to its plan-space corner points. Cylinders and balls are skipped (their corners bound them; those boxes'
-  faces are not surfaces), as Kit.Joint.coplanar skips them. A spatial hash on the plan (CELL studs) keeps the search
+  faces are not surfaces), as Kit.Joint.coplanar skips them. A negative sliver raises ValueError. A spatial hash on the plan (CELL studs) keeps the search
   near linear. Returns {"offenders": [(i, j, area)] with 1-based row indices i < j, each pair once; "checked": parts
   compared; "skipped": cylinder and ball rows left out}.
 - PENETRATION_TOL: COPLANAR_TOL, the deepest two solids may overlap and still count as touching.
@@ -381,10 +381,16 @@ def _cells(box: Box3, tol: float) -> list[tuple[int, int]]:
     return [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
 
 
+def _require_sliver(sliver: float) -> None:
+    """_pair_overlap skips faces whose area is 0, which a negative sliver would count as a hit: no such sliver is taken."""
+    if sliver < 0.0:
+        raise ValueError("seoul_stadium_checks: sliver %r is negative; an overlap area has to exceed at least 0" % sliver)
+
+
 def _pair_overlap(fa: FaceIndex, fb: FaceIndex, tol: float, sliver: float) -> float:
-    """The area of the first faces, in fa's then fb's order, overlapping by more than sliver (at least 0); 0 when none
-    do. Faces whose keys are over a cell apart don't face the same way, so _overlap would give them 0 and they can't be
-    that first hit."""
+    """The area of the first faces, in fa's then fb's order, overlapping by more than sliver (never negative,
+    _require_sliver); 0 when none do. Faces whose keys are over a cell apart don't face the same way, so _overlap would
+    give them 0 and they can't be that first hit."""
     if fa.reach & fb.own == 0:
         return 0.0
     for f, key in zip(fa.faces, fa.keys):
@@ -438,6 +444,7 @@ def _pairs(boxes: dict[int, Box3], pad: float) -> list[tuple[int, int]]:
 def coplanar(parts: Sequence[Row], corners: CornersFn, tol: float = COPLANAR_TOL,
              sliver: float = SLIVER_AREA) -> dict[str, Any]:
     """Coplanar overlaps among the rows (module docstring)."""
+    _require_sliver(sliver)
     solids_, skipped = _solids(parts, corners)
     boxes = {i: _box3(points) for i, (points, _) in solids_.items()}
     pairs = _pairs(boxes, tol)
@@ -548,6 +555,7 @@ class PairSweep:
 
     def __init__(self, corners: CornersFn, deep_tol: float = PENETRATION_TOL, flat_tol: float = COPLANAR_TOL,
                  sliver: float = SLIVER_AREA) -> None:
+        _require_sliver(sliver)
         self._corners, self._deep_tol, self._flat_tol, self._sliver = corners, deep_tol, flat_tol, sliver
         self._rows: dict[int, Row] = {}
         self._held: dict[int, str] = {}             # each row's repr at the last call
