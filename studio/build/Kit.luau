@@ -9096,8 +9096,8 @@ Kit.LaserEngine = table.freeze({
 			Sweep = 45, -- the venue sweep: every beam's swing either way
 		}),
 	}),
-	-- the engine's rules (Show/Laser: LaserSelect, LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61,
-	-- 66 and 79): beats are a beat's share, angles degrees
+	-- the engine's rules (Show/Laser: LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61, 66, 79 and
+	-- 92): beats are a beat's share, angles degrees
 	Engine = table.freeze({
 		-- beams lit at once outside a peak drop's burst, by Kit.ShowVenues id (item 1: about 40; item 51: about 24)
 		BeamCap = table.freeze({ [Kit.ShowVenues.hanmadang.Id] = 40, [Kit.ShowVenues.eclipse.Id] = 24 }),
@@ -9108,15 +9108,9 @@ Kit.LaserEngine = table.freeze({
 		IntroLevel = 1 / 2, -- an intro's faint ceiling, a share of full level (item 57)
 		BetweenLevel = 1 / 2, -- the slow halo between tracks (item 56)
 		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
-		-- the frames an emitter is tried on before it takes a shape (item 79): the meeting point's every hop, and per
-		-- hop this many turn phases, shape progresses and beats in a bar, at no energy and full. StepFrames: the sampled
-		-- frames one step of a preparation spread over frames tries (LaserSelect.job), a few milliseconds of a frame
-		-- PassShare: the share of an emitter's sampled beams that must pass for it to take a shape; the frame leaves the
-		-- rest dark (a beam that grazes a tower or misses its end), so a shape isn't lost to a few frames
-		Select = table.freeze({ Turns = 8, Progress = 3, Beats = 2, StepFrames = 48, PassShare = 0.9 }),
-		-- the offline checks (item 66): a beam is still while its direction stays within StillDegrees; sampled every
-		-- StepBeats, with the full clearance check every ClearanceBars bars
-		Check = table.freeze({ StillDegrees = 1, StepBeats = 1 / 4, ClearanceBars = 4 }),
+		-- the offline checks (item 66): a beam is still while its direction stays within StillDegrees. They sample every
+		-- Score.ChaseStep.Fast bar (item 27's fastest step)
+		Check = table.freeze({ StillDegrees = 1 }),
 	}),
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are

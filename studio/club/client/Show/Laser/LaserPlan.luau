@@ -1,31 +1,42 @@
 --!strict
--- LaserPlan: a track's laser engine, compiled once per track on a prepared venue (LaserSelect) from its analysis
--- (brief 51 items 1, 17, 22, 23, 29, 41, 47, 52, 55 to 57 and 79). It builds the track's SectionMap and LaserScore,
--- then turns each score slot into a stretch (LaserDraw.Step) of layers drawn by the emitters that throw them:
---   - a layer's shape is the slot's; when the venue's pick for it is empty, the next shape of the slot's menu in the
---     track's keyed order (LaserScore.order) at the same level that the venue throws, never a random one; with none, the
---     layer stays dark. Each such change is recorded in engine.fallbacks;
---   - its members: the pick's emitters, thinned evenly round the venue (mirror partners kept together) to the beam
---     cap (Tuning.BeamCap: the cap over the most beams one lights). An intro's slow fan is one unit (a mirrored pair, or
---     one laser), its ceiling faint (IntroLevel; item 57). A build's lasers rise with its steps (item 23: its share
---     step over steps), its turn quickening (LaserField.turnBars), its last bar narrowing to one unit's fan sweep and
---     its dark beat before the drop. A drop's accent (item 29) takes at most AccentShare of the lit lasers, from the
---     accent's pick, the hero the rest of its own; the cap holds both together;
---   - a peak drop's first bar (item 41) is the burst: every laser of the star's pick on its first beat, of the
---     sunburst's to the bar's end, past the cap;
+-- LaserPlan: a venue's record and a track's laser engine (brief 51 items 1, 17, 22, 23, 29, 41, 47, 52, 55 to 57, 79
+-- and 92). The engine selects nothing: no cast and no sampling here or anywhere it requires.
+-- rig(input) builds a venue's record once, cheaply: its layout (LaserField.layout), its spans opened by item 79's rule
+-- (LaserDraw.openSpans), its beam cap, and every shape's members from the layout: the live lasers in azimuth order
+-- (layout.order) at every level, the venue's core (layout.core) for a roof shape (LaserVenueShapes.Roof), each with the
+-- most beams one lights (1 for a shape that lights one beam per laser, LaserVenueShapes.OneBeam; else the most fan beams
+-- of its members, LaserField.fanBeams).
+-- compile builds the track's SectionMap and LaserScore, then turns each score slot into a stretch (LaserDraw.Step) of
+-- layers:
+--   - a layer's shape is the slot's; a shape with no members (a venue with no live laser) leaves its layer dark, warned;
+--   - its members: the shape's, thinned to the beam cap (Tuning.BeamCap over the most beams one lights) by a fixed rule
+--     with no random draw: units (a mirrored pair together, else one laser) in azimuth order, the most n of them that
+--     fit taken evenly round the venue (unit floor((u - 1) * total / n) + 1 for u = 1 .. n). A roof shape numbers its
+--     spokes round its drawers, so it is drawn by its whole core or not at all; a drop with a roof hero gives the
+--     accent the other lasers. An intro's slow fan is one unit, its ceiling faint (IntroLevel; item 57). A build's
+--     lasers rise with its steps (item 23: its share step over steps), its turn quickening (LaserField.turnBars), its
+--     last bar narrowing to one unit's fan sweep and its dark beat before the drop. A drop's accent (item 29) takes at
+--     most AccentShare of the lit lasers, the hero the rest; the cap holds both together;
+--   - a peak drop's first bar (item 41) is the burst: every laser of the star on its first beat, of the sunburst to
+--     the bar's end, past the cap;
 --   - colours (items 24 and 47): the hero layer the slot's hero colour, the accent its accent colour; white on hits only
 --     in drops (LaserFrame);
 --   - every layer blanks at the end of each hold (LaserFrame): holdBars the genre's (item 22), a techno track's longer
---     hold only in a drop, while its accent layer moves.
--- REDUCE MOTION's stretches (item 52) take the score's reduced slots, a still ceiling (or the calm menu's next venue
--- shape the venue throws). Between tracks: the score's Between look, faint (BetweenLevel; item 56). Every shape the
--- venue throws is forceable (ctx.force; items 39 and 53), thinned to the cap; a force naming no shape takes the
--- stretch's own at its level, else its menu's first at that level the venue throws.
+--     hold only in a drop, while its accent layer moves;
+--   - each stretch's epochs (LaserDraw's contract): consecutive stretches keep one epoch while their hero and accent
+--     shapes are the same, and take a new one where either changes; the burst's bar and a build's sweep bar take their
+--     own. Between tracks, each REDUCE MOTION stretch and each forceable shape have epochs apart from the stretches'.
+-- REDUCE MOTION's stretches (item 52) take the score's reduced slots, a still ceiling. Between tracks: the score's
+-- Between look, faint (BetweenLevel; item 56). Every shape is forceable (ctx.force; items 39 and 53), thinned to the
+-- cap; a force naming no shape takes the stretch's own at its level, else its menu's first at that level.
 -- Flash onsets (items 55 and 61): every beat where a drawn beam's hit starts or moves to another beam in a stretch
 -- with white hits, found by LaserFrame.hitAt on a grid of half a hit; onsets(engine, ...) appends them in the form
 -- Show/Lasers.onsets gives the room's flash guard ({ id, time, priority }, id "<shape>:<beat>").
 --
 -- API:
+--   LaserPlan.rig(input) -> Outcome<Rig>          a venue's record (LaserDraw.RigInput); Reason.InvalidInput when the
+--                                                 venue has no beam cap in Tuning.BeamCap or the spans don't match the
+--                                                 emitters; Reason.Infeasible, warned, when it has no live laser
 --   LaserPlan.compile(input) -> Outcome<Engine>   Reason.InvalidInput when the section map or the score refuses the
 --                                                 track or the analysis has no beat times
 --   LaserPlan.forceBars(engine, level, shape, atBeat) -> number?   a STAFF force's length in bars (LaserForce's bars):
@@ -34,7 +45,7 @@
 --   LaserPlan.onsets(engine, startBeat, endBeat, beatTime, priority, out) -> number
 --     appends the onsets in [startBeat, endBeat), in time order, and returns how many
 -- Pure: no Roblox API, no Kit; the score's keyed pick (LaserScore, at compile) is the only keyed choice. Allocation:
--- compile builds the engine; onsets its onsets. State: none. ModuleScript at
+-- rig builds the record; compile builds the engine; onsets its onsets. State: none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserPlan. Mirror of studio/club/client/Show/Laser/LaserPlan.luau. Test:
 -- studio/club/tests/show/laser_engine.luau.
 local BeatMap = require("../BeatMap")
@@ -43,6 +54,7 @@ local LaserField = require("./LaserField")
 local LaserFrame = require("./LaserFrame")
 local LaserNames = require("./LaserNames")
 local LaserScore = require("./LaserScore")
+local LaserVenueShapes = require("./LaserVenueShapes")
 local SectionMap = require("./SectionMap")
 local ShowNames = require("../ShowNames")
 local ShowTypes = require("../ShowTypes")
@@ -75,12 +87,28 @@ local LEVEL = LaserNames.Level
 local PHASE = LaserNames.Phase
 local COLOUR = LaserNames.Colour
 local GENRE = LaserNames.Genre
+local LAYERS = LaserDraw.Layers
 local ONSET_ID = "%s:%.4f"
 local LEVELS: { string } = { LEVEL.Fan, LEVEL.Group, LEVEL.Venue }
 -- the onset grid as a share of a hit's length: half, so every hit's start and every chase step lands on it
 local GRID_SHARE = 1 / 2
+-- a stretch part's shapes as one key (shapesKey): its hero's key and its accent's
+local EPOCH_KEY = "%s|%s"
+-- between tracks' epoch; every other epoch counts up from it
+local BETWEEN_EPOCH = 0
 
 local LaserPlan = {}
+
+-- every shape at its level, and the venue sweep (item 39), in key order: the shapes a venue's record holds
+local SHAPES: { { level: Level, shape: Shape } } = {}
+for shape: Shape, level: Level in LaserNames.LevelOf do
+	table.insert(SHAPES, table.freeze({ level = level, shape = shape }))
+end
+table.insert(SHAPES, table.freeze({ level = LEVEL.Venue, shape = SHAPE.Sweep }))
+table.sort(SHAPES, function(a, b): boolean
+	return LaserDraw.key(a.level, a.shape) < LaserDraw.key(b.level, b.shape)
+end)
+table.freeze(SHAPES)
 
 -- the members as units round the venue: a mirrored pair together, else one laser
 local function units(rig: Rig, members: { number }): { { number } }
@@ -103,7 +131,7 @@ local function units(rig: Rig, members: { number }): { { number } }
 	return out
 end
 
--- at most count members, as units spread evenly round the venue
+-- at most count members, as units spread evenly round the venue (the header's rule)
 local function thin(rig: Rig, members: { number }, count: number): { number }
 	if #members <= count then
 		return members
@@ -123,60 +151,94 @@ local function thin(rig: Rig, members: { number }, count: number): { number }
 	return {}
 end
 
-local function pickOf(rig: Rig, level: string, shape: string): LaserDraw.Pick?
-	return rig.picks[LaserDraw.key(level, shape)]
+-- whether a shape is drawn only by its whole core: a roof shape numbers its spokes round its drawers
+-- (LaserVenueShapes.Roof), so a thinned core would aim its spokes elsewhere
+local function whole(level: string, shape: string): boolean
+	return level == LEVEL.Venue and LaserVenueShapes.Roof[shape :: Shape] == true
 end
 
-local function throws(rig: Rig, level: string, shape: string): boolean
-	local pick = pickOf(rig, level, shape)
-	return pick ~= nil and #pick.members > 0
+-- at most count of a shape's members: a whole-core shape's all or none, any other's thinned evenly
+local function fit(rig: Rig, level: string, shape: string, members: { number }, count: number): { number }
+	if whole(level, shape) then
+		return if #members <= count then members else {}
+	end
+	return thin(rig, members, count)
 end
 
--- the shape the venue throws for a wanted one, walking the menu's order at its level; recorded when it changes
-local function resolve(
-	engine: Engine,
-	order: { Shape }?,
-	shape: string,
-	startBar: number,
-	phase: Phase
-): LaserDraw.Pick?
-	local rig, level = engine.rig, LaserDraw.levelOf(shape)
-	if level == nil then
+-- a shape's members from the layout (the header)
+local function membersOf(layout: LaserField.Layout, level: string, shape: string): LaserDraw.Members
+	local members: { number } = if whole(level, shape) then layout.core else layout.order
+	local most = 0
+	for _, i in members do
+		local _, n = LaserField.fanBeams(layout, i)
+		most = math.max(most, n)
+	end
+	if level == LEVEL.Venue and LaserVenueShapes.OneBeam[shape :: Shape] == true then
+		most = math.min(most, 1)
+	end
+	local out: LaserDraw.Members =
+		{ level = level, shape = shape, members = table.freeze(table.clone(members)), perEmitter = most }
+	return table.freeze(out)
+end
+
+function LaserPlan.rig(input: LaserDraw.RigInput): ShowTypes.Outcome<Rig>
+	local cap = input.tuning.BeamCap[input.venue]
+	if cap == nil or #input.spans > #input.emitters then
+		return { ok = false, reason = ShowNames.Reason.InvalidInput }
+	end
+	local layout = LaserField.layout(input.emitters, input.anchors, input.rig, input.names, input.shapes, input.warn)
+	if #layout.order == 0 then
+		input.warn("the venue has no live laser; the engine declines it, which keeps its own looks", input.venue)
+		return { ok = false, reason = ShowNames.Reason.Infeasible }
+	end
+	local members: { [string]: LaserDraw.Members } = {}
+	for _, c in SHAPES do
+		members[LaserDraw.key(c.level, c.shape)] = membersOf(layout, c.level, c.shape)
+	end
+	local rig: Rig = {
+		venue = input.venue,
+		layout = layout,
+		spans = LaserDraw.openSpans(input.emitters, input.spans, input.rig),
+		cap = cap,
+		members = table.freeze(members),
+		tuning = input.tuning,
+		barBeats = input.barBeats,
+		warn = input.warn,
+	}
+	return { ok = true, value = rig }
+end
+
+-- a wanted shape's members on the venue; nil, warned, for a shape with none or that isn't at a level
+local function shapeOf(rig: Rig, shape: string): LaserDraw.Members?
+	local level = LaserDraw.levelOf(shape)
+	local found = if level ~= nil then rig.members[LaserDraw.key(level, shape)] else nil
+	if found == nil or #found.members == 0 then
+		rig.warn("a shape has no lasers on this venue; its layer stays dark", shape)
 		return nil
-	elseif throws(rig, level, shape) then
-		return pickOf(rig, level, shape)
 	end
-	local found: string? = nil
-	if order ~= nil then
-		local at = 0
-		for k, other in order do
-			if other == shape then
-				at = k
-			end
-		end
-		for k = 1, #order do
-			local other: string = order[(at + k - 1) % #order + 1]
-			if found == nil and LaserDraw.levelOf(other) == level and throws(rig, level, other) then
-				found = other
-			end
-		end
-	end
-	table.insert(engine.fallbacks, { startBar = startBar, phase = phase, from = shape, to = found })
-	return if found ~= nil then pickOf(rig, level, found) else nil
+	return found
 end
 
-local function newLayer(level: string, shape: string, members: { number }, colour: Colour, bright: number): Layer
+local function newLayer(
+	level: string,
+	shape: string,
+	members: { number },
+	colour: Colour,
+	bright: number,
+	index: number
+): Layer
 	local layer: Layer = {
 		level = level,
 		shape = shape,
 		members = table.freeze(members),
 		colour = colour,
 		bright = bright,
+		index = index,
 	}
 	return table.freeze(layer)
 end
 
--- a layer of a shape at its level, its members capped to count lasers and the beam cap left
+-- a hero layer of a shape at its level, its members capped to count lasers and the beam cap left
 local function layerOf(
 	rig: Rig,
 	level: string,
@@ -186,13 +248,13 @@ local function layerOf(
 	colour: Colour,
 	bright: number
 ): Layer?
-	local pick = pickOf(rig, level, shape)
-	if pick == nil or #pick.members == 0 then
+	local found = rig.members[LaserDraw.key(level, shape)]
+	if found == nil or #found.members == 0 then
 		return nil
 	end
-	local most = math.max(1, pick.perEmitter)
-	local members = thin(rig, pick.members, math.min(count, beams // most))
-	return newLayer(level, shape, table.clone(members), colour, bright)
+	local most = math.max(1, found.perEmitter)
+	local members = fit(rig, level, shape, found.members, math.min(count, beams // most))
+	return newLayer(level, shape, table.clone(members), colour, bright, LAYERS.Hero)
 end
 
 -- a slot's hero colour role (the score sets it on every lit slot)
@@ -201,7 +263,7 @@ local function heroColour(slot: Slot): Colour
 	return if colour ~= nil then colour :: Colour else COLOUR.Hero
 end
 
--- the forceable layer of the first shape of a menu at a level the venue throws
+-- the forceable layer of the first shape of a menu at a level
 local function firstAt(engine: Engine, order: { Shape }?, level: string): Layer?
 	if order == nil then
 		return nil
@@ -226,17 +288,17 @@ local function turnPhase(phase: Phase): Phase
 end
 
 -- a slot's hero layer by its phase (the header)
-local function heroLayer(engine: Engine, score: LaserScore.Score, slot: Slot, input: Input): Layer?
+local function heroLayer(engine: Engine, slot: Slot, input: Input): Layer?
 	local hero = slot.hero
 	if hero == nil then
 		return nil
 	end
 	local rig = engine.rig
-	local pick = resolve(engine, LaserScore.order(score, slot.phase, false), hero, slot.startBar, slot.phase)
-	if pick == nil then
+	local found = shapeOf(rig, hero)
+	if found == nil then
 		return nil
 	end
-	local level, shape, all = pick.level, pick.shape, pick.members
+	local level, shape, all = found.level, found.shape, found.members
 	local colour: Colour = heroColour(slot)
 	if slot.sparse then
 		local bright = if level == LEVEL.Fan then 1 else rig.tuning.IntroLevel
@@ -253,66 +315,88 @@ local function heroLayer(engine: Engine, score: LaserScore.Score, slot: Slot, in
 end
 
 -- a drop's accent and its hero, the accent at most AccentShare of the lit lasers and both within the cap
-local function dropLayers(engine: Engine, score: LaserScore.Score, slot: Slot, hero: Layer?): (Layer?, Layer?)
+local function dropLayers(rig: Rig, slot: Slot, hero: Layer?): (Layer?, Layer?)
 	local accent = slot.accent
 	if accent == nil or hero == nil then
 		return hero, nil
 	end
-	local rig = engine.rig
-	local pick = resolve(engine, LaserScore.order(score, slot.phase, true), accent, slot.startBar, slot.phase)
+	local pick = shapeOf(rig, accent)
 	if pick == nil then
 		return hero, nil
 	end
 	local level, shape = pick.level, pick.shape
-	local heroPick = pickOf(rig, hero.level, hero.shape) :: LaserDraw.Pick
+	local heroPick = rig.members[LaserDraw.key(hero.level, hero.shape)]
+	local heroWhole = whole(hero.level, hero.shape)
 	local taken: { [number]: boolean } = {}
 	local count = math.floor(rig.tuning.AccentShare * (#hero.members + #pick.members))
 	local beamsLeft = rig.cap
-	local accentMembers = thin(rig, pick.members, math.min(count, beamsLeft // math.max(1, pick.perEmitter)))
+	local from = pick.members
+	if heroWhole then
+		-- a whole-pick hero keeps every drawer; the accent takes from the rest (a whole-pick accent only untouched)
+		for _, i in hero.members do
+			taken[i] = true
+		end
+		beamsLeft -= #hero.members * heroPick.perEmitter
+		from = {}
+		for _, i in pick.members do
+			if not taken[i] then
+				table.insert(from, i)
+			end
+		end
+		if whole(level, shape) and #from < #pick.members then
+			from = {}
+		end
+	end
+	local accentMembers =
+		fit(rig, level, shape, from, math.min(count, math.max(0, beamsLeft) // math.max(1, pick.perEmitter)))
 	for _, i in accentMembers do
 		taken[i] = true
 	end
 	beamsLeft -= #accentMembers * pick.perEmitter
-	local rest: { number } = {}
-	for _, i in heroPick.members do
-		if not taken[i] then
-			table.insert(rest, i)
+	local heroMembers = hero.members
+	if not heroWhole then
+		local rest: { number } = {}
+		for _, i in heroPick.members do
+			if not taken[i] then
+				table.insert(rest, i)
+			end
 		end
+		heroMembers = thin(rig, rest, beamsLeft // math.max(1, heroPick.perEmitter))
 	end
-	local heroMembers = thin(rig, rest, beamsLeft // math.max(1, heroPick.perEmitter))
 	local colour: Colour = COLOUR.Accent
 	local accentColour = slot.accentColour
 	if accentColour ~= nil then
 		colour = accentColour :: Colour
 	end
-	local newHero = newLayer(hero.level, hero.shape, table.clone(heroMembers), hero.colour, hero.bright)
+	local newHero = newLayer(hero.level, hero.shape, table.clone(heroMembers), hero.colour, hero.bright, LAYERS.Hero)
 	if #accentMembers == 0 then
 		return newHero, nil
 	end
-	return newHero, newLayer(level, shape, table.clone(accentMembers), colour, 1)
+	return newHero, newLayer(level, shape, table.clone(accentMembers), colour, 1, LAYERS.Accent)
 end
 
--- the burst's two layers: every laser of each pick
+-- the burst's two layers: every laser of each shape
 local function burstLayers(rig: Rig, slot: Slot): (Layer?, Layer?)
 	local burst = LaserScore.Burst
 	local colour: Colour = heroColour(slot)
 	local star = layerOf(rig, LEVEL.Venue, burst[1], math.huge, math.huge, colour, 1)
 	local sunburst = layerOf(rig, LEVEL.Venue, burst[2], math.huge, math.huge, colour, 1)
 	if star == nil or sunburst == nil then
-		rig.warn("a peak drop's burst isn't thrown on this venue; the drop opens on its hero", slot.phase)
+		rig.warn("a peak drop's burst has no lasers on this venue; the drop opens on its hero", slot.phase)
 		return nil, nil
 	end
 	return star, sunburst
 end
 
+-- a stretch, its epochs not yet set (compile's epochs)
 local function stepOf(engine: Engine, score: LaserScore.Score, slot: Slot, input: Input): Step
 	local rig, map = engine.rig, input.sections
 	local isBuild = slot.phase == PHASE.Build
 	local steps = if isBuild then math.ceil(slot.shapeBars / map.BuildStepBars) else nil
-	local hero = heroLayer(engine, score, slot, input)
+	local hero = heroLayer(engine, slot, input)
 	local accent: Layer? = nil
 	if slot.phase == PHASE.Drop then
-		hero, accent = dropLayers(engine, score, slot, hero)
+		hero, accent = dropLayers(rig, slot, hero)
 	end
 	local star, sunburst = nil, nil
 	if slot.burst then
@@ -320,11 +404,10 @@ local function stepOf(engine: Engine, score: LaserScore.Score, slot: Slot, input
 	end
 	local sweep: Layer? = nil
 	if isBuild and slot.lastBuildBar then
-		sweep = layerOf(rig, LEVEL.Fan, SHAPE.Sweep, 1, rig.cap, COLOUR.Hero, 1)
-		local pick = pickOf(rig, LEVEL.Fan, SHAPE.Sweep)
-		if pick ~= nil and #pick.members > 0 then
-			local unit = units(rig, pick.members)[1]
-			sweep = newLayer(LEVEL.Fan, SHAPE.Sweep, table.clone(unit), COLOUR.Hero, 1)
+		local fan = rig.members[LaserDraw.key(LEVEL.Fan, SHAPE.Sweep)]
+		if #fan.members > 0 then
+			local unit = units(rig, fan.members)[1]
+			sweep = newLayer(LEVEL.Fan, SHAPE.Sweep, table.clone(unit), COLOUR.Hero, 1, LAYERS.Hero)
 		end
 	end
 	local atLevel: { [string]: Layer } = {}
@@ -363,9 +446,12 @@ local function stepOf(engine: Engine, score: LaserScore.Score, slot: Slot, input
 		darkBeat = slot.darkBeat,
 		dropStart = slot.phase == PHASE.Drop and bars[slot.startBar].dropStart,
 		whiteHits = slot.whiteHits,
+		epoch = 0,
+		burstEpoch = nil,
+		sweepEpoch = nil,
 		atLevel = table.freeze(atLevel),
 	}
-	return table.freeze(step)
+	return step
 end
 
 local function reducedOf(engine: Engine, score: LaserScore.Score): { LaserDraw.Reduced }
@@ -373,13 +459,14 @@ local function reducedOf(engine: Engine, score: LaserScore.Score): { LaserDraw.R
 	local out: { LaserDraw.Reduced } = {}
 	local from: LaserNames.Colour = COLOUR.Hero
 	for _, r in score.reduced do
-		local order = LaserScore.order(score, PHASE.Calm, false)
-		local pick = resolve(engine, order, r.shape, r.startBar, PHASE.Calm)
+		local found = shapeOf(rig, r.shape)
 		local layer: Layer? = nil
-		if pick ~= nil then
-			layer = layerOf(rig, pick.level, pick.shape, math.huge, rig.cap, r.colour, 1)
+		if found ~= nil then
+			layer = layerOf(rig, found.level, found.shape, math.huge, rig.cap, r.colour, 1)
 		end
-		table.insert(out, table.freeze({ startBeat = r.startBeat, endBeat = r.endBeat, layer = layer, from = from }))
+		local reduced: LaserDraw.Reduced =
+			{ startBeat = r.startBeat, endBeat = r.endBeat, layer = layer, from = from, epoch = 0 }
+		table.insert(out, reduced)
 		from = r.colour
 	end
 	return out
@@ -387,13 +474,62 @@ end
 
 local function forcedOf(rig: Rig): { [string]: Layer }
 	local out: { [string]: Layer } = {}
-	for key, pick in rig.picks do
-		local layer = layerOf(rig, pick.level, pick.shape, math.huge, rig.cap, COLOUR.Hero, 1)
+	for key, found in rig.members do
+		local layer = layerOf(rig, found.level, found.shape, math.huge, rig.cap, COLOUR.Hero, 1)
 		if layer ~= nil then
 			out[key] = layer
 		end
 	end
 	return out
+end
+
+-- a stretch part's shapes as one key: its hero's and its accent's
+local function shapesKey(hero: Layer?, accent: Layer?): string
+	local h = if hero ~= nil then LaserDraw.key(hero.level, hero.shape) else ""
+	local a = if accent ~= nil then LaserDraw.key(accent.level, accent.shape) else ""
+	return string.format(EPOCH_KEY, h, a)
+end
+
+-- every epoch of the engine (the header): between's first, then the stretches' in time order (the burst's bar, the
+-- hero's, the sweep's bar), each new where its shapes differ from the part before; then each REDUCE MOTION stretch's
+-- and each forceable shape's, apart. Steps and reduced stretches are frozen here
+local function epochsOf(engine: Engine)
+	engine.betweenEpoch = BETWEEN_EPOCH
+	local n, last = BETWEEN_EPOCH, shapesKey(engine.between, nil)
+	local function advance(key: string): number
+		if key ~= last then
+			n, last = n + 1, key
+		end
+		return n
+	end
+	for k, step in engine.steps do
+		if step.phase == PHASE.Between then
+			step.epoch, last = engine.betweenEpoch, shapesKey(engine.between, nil)
+		else
+			if step.star ~= nil and step.sunburst ~= nil then
+				step.burstEpoch = advance(shapesKey(step.star, step.sunburst))
+			end
+			step.epoch = advance(shapesKey(step.hero, step.accent))
+			if step.sweep ~= nil then
+				step.sweepEpoch = advance(shapesKey(step.sweep, step.accent))
+			end
+		end
+		engine.steps[k] = table.freeze(step)
+	end
+	for k, r in engine.reduced do
+		n += 1
+		r.epoch = n
+		engine.reduced[k] = table.freeze(r)
+	end
+	local keys: { string } = {}
+	for key in engine.forced do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	for _, key in keys do
+		n += 1
+		engine.forcedEpoch[key] = n
+	end
 end
 
 -- each bar's meeting point hop: the phrase lines passed (item 35)
@@ -416,6 +552,7 @@ local function newOut(rig: Rig): LaserDraw.Out
 		for k = 1, #list do
 			beams[i][k] = {
 				lit = false,
+				layer = LAYERS.None,
 				bright = 0,
 				colour = COLOUR.Hero,
 				flash = false,
@@ -428,7 +565,14 @@ local function newOut(rig: Rig): LaserDraw.Out
 			}
 		end
 	end
-	return { beams = beams, lit = 0, phase = PHASE.Between, colourFrom = COLOUR.Hero, blend = 1 }
+	return {
+		beams = beams,
+		lit = 0,
+		epoch = BETWEEN_EPOCH,
+		phase = PHASE.Between,
+		colourFrom = COLOUR.Hero,
+		blend = 1,
+	}
 end
 
 -- the hit signature at a beat (0: no hit): which beam's hit leads, so a chase moving to another beam is a new onset
@@ -472,6 +616,7 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 		rig = rig,
 		trackKey = map.trackKey,
 		genre = score.genre,
+		colourPair = score.colourPair,
 		bars = map.bars,
 		barStarts = map.starts,
 		endBeat = map.endBeat,
@@ -480,7 +625,9 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 		reduced = {},
 		reducedStarts = {},
 		between = nil,
+		betweenEpoch = BETWEEN_EPOCH,
 		forced = forcedOf(rig),
+		forcedEpoch = {},
 		sweepBars = input.sweepBars,
 		forceHold = input.score.HoldBars.Edm,
 		hops = hopsOf(map),
@@ -489,7 +636,6 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 		onsetBeats = {},
 		onsetTimes = {},
 		onsetShapes = {},
-		fallbacks = {},
 		out = newOut(rig),
 		frame = {
 			bar = 0,
@@ -545,6 +691,7 @@ function LaserPlan.compile(input: Input): ShowTypes.Outcome<Engine>
 	for _, r in engine.reduced do
 		table.insert(engine.reducedStarts, r.startBeat)
 	end
+	epochsOf(engine)
 	findOnsets(engine, beatMap.value)
 	return { ok = true, value = engine }
 end

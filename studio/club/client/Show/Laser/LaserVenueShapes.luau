@@ -36,6 +36,7 @@
 --   LaserVenueShapes.Shapes: { Shape }               the shapes this module draws
 --   LaserVenueShapes.Mirrored: { [Shape]: true }      the shapes drawn mirrored
 --   LaserVenueShapes.Roof: { [Shape]: true }          the roof shapes, drawn by the venue's core (LaserField's core)
+--   LaserVenueShapes.OneBeam: { [Shape]: true }       the shapes that light one beam per laser (its fan's middle)
 --   LaserVenueShapes.evaluate(shape, layout, frame, members) -> boolean
 --     writes every member's beams for the frame (members: emitter indices, nil every live one; a roof shape draws only
 --     the members in the core); false, writing nothing, for a shape this level doesn't draw
@@ -222,6 +223,8 @@ local MIRRORED: { [Shape]: true } = {
 	[SHAPE.Sweep] = true,
 }
 local ROOF: { [Shape]: true } = { [SHAPE.Sunburst] = true, [SHAPE.Vortex] = true }
+-- the fields that light only their fan's middle beam (middle above)
+local ONE_BEAM: { [Shape]: true } = { [SHAPE.Star] = true, [SHAPE.Sweep] = true }
 
 local SHAPES: { Shape } = {}
 for shape in FIELDS do
@@ -234,6 +237,7 @@ local LaserVenueShapes = {}
 LaserVenueShapes.Shapes = table.freeze(SHAPES)
 LaserVenueShapes.Mirrored = table.freeze(MIRRORED)
 LaserVenueShapes.Roof = table.freeze(ROOF)
+LaserVenueShapes.OneBeam = table.freeze(ONE_BEAM)
 
 -- one emitter's fan beams by the field, the rest dark; mirrored to its partner when the shape mirrors
 local function draw(layout: Layout, frame: Frame, field: Field, i: number, j0: number, jn: number, mirrored: boolean)
