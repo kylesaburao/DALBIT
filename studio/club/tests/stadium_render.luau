@@ -117,8 +117,9 @@
 --     back on the next frame; no music clears the cue and stop stops it; through a whole STROBE BURST on the real rules, over a
 --     frame whose heads and lasers pulse, no head, cone, laser, wash or cabinet changes (the same frames do without the cue)
 --     and the strips' flashes a second stay at or under the venue's Show.Flash.MaxRate;
---   the bars' strobe lights (StadiumStrobes over the session): every bar's lens has one SurfaceLight, Kit.Light.ClubStrobe's,
---     built off; on while bus.strobe is true, off on false and on nil (reduce motion, BASELINE, the Strobes switch off);
+--   the bars' strobe lights (StadiumStrobes over the session; ECLIPSE's own flashes where the bus's strobe is nil: strobesOwn
+--     below): every bar's lens has one SurfaceLight, Kit.Light.ClubStrobe's,
+--     built off; on while bus.strobe is true, off on false and, with no drop or beat flash, on nil (reduce motion, BASELINE, the Strobes switch off);
 --     written only on a change; a staff dark cue holds them off, STROBE BURST follows its lit and stays off under reduce
 --     motion, LASER SWEEP leaves the bus's; a light streaming out goes off, one streaming in mid-flash takes the flash, its
 --     lens arriving first or itself; off with no music and on release; no light bound warns once;
@@ -2525,7 +2526,8 @@ local function runFarRing()
 					end
 					return poolShown(carrier)
 						and math.abs(
-								quadOf(carrier).Transparency.Keypoints[1].Value - ConeShape.transparency(B.PatchT, shown)
+								quadOf(carrier).Transparency.Keypoints[1].Value
+									- ConeShape.transparency(B.PatchT, shown)
 							)
 							< EPS
 				end)
@@ -4775,6 +4777,218 @@ local function baselineLasers()
 	check(runSession(venue) == 0, "with no state (reduce motion, no grid) the session's lasers stay dark")
 end
 baselineLasers()
+
+do
+	-- the strobe lights' own flashes where the bus's strobe is nil: ECLIPSE's rule, through the real session and head levels
+	local function strobesOwn()
+		local DROP_AT, DT = 20, 1 / 60
+		local DROP_SECONDS, FLASH_ON = Kit.Detail.DROP_TIME, Kit.Detail.FLASH_ON
+		local MAX_RATE = venue.Show.Flash.MaxRate
+		local GAP = 1 / MAX_RATE
+		local EPS = 1e-6
+		local SLOW_BEAT = 0.5
+		local cues = { { t = DROP_AT, kind = ClubRave.CUE.DROP, peak = false } }
+		-- the session's levels run this grid and hard set; the track is otherwise unknown to them
+		local grid = { cues = cues, anchor = 0, beatLen = SLOW_BEAT }
+		local hard = false
+		local realWrite = levelsSeen.write
+		levelsSeen.write = function(
+			h: any,
+			target: any,
+			key: any,
+			t: number,
+			swell: number,
+			calm: boolean,
+			event: boolean
+		)
+			h.grids[TRACK] = grid
+			h.deps.hard = if hard then { [TRACK] = true } else {}
+			realWrite(h, target, key, t, swell, calm, event)
+		end
+		local lights: { any } = {}
+		for _, l in bars do
+			for _, child in l.part:GetChildren() do
+				if child:IsA(Kit.Light.ClubStrobe.class) then
+					table.insert(lights, child)
+				end
+			end
+		end
+		check(#lights > 0, "strobes' own: the bars' lights found")
+		local function allAre(on: boolean): boolean
+			for _, light in lights do
+				if light.Enabled ~= on then
+					return false
+				end
+			end
+			return true
+		end
+		local BASELINE: any = { heads = {}, headCount = 0, room = nil, row = nil, accent = ACCENT_A, energy = 0 }
+		-- runs the session from song time from to upto with no room row: { starts, seconds lit each, mixed lights seen }
+		local function run(v: any, from: number, upto: number, shown: any, dt: number?): any
+			local step = if dt ~= nil then dt else DT
+			local session = startLeds(v, handle)
+			local starts, spans, mixed = {}, {}, false
+			local t, was, began = from, false, 0
+			while t < upto do
+				music.TimePosition = t
+				frame = shown
+				render:Fire(step)
+				local on = allAre(true)
+				mixed = mixed or (not on and not allAre(false))
+				if on and not was then
+					table.insert(starts, t)
+					began = t
+				elseif was and not on then
+					table.insert(spans, t - began)
+				end
+				was = on
+				t += step
+			end
+			session.scope:clean()
+			session.release()
+			check(allAre(false), "strobes' own: the session's stop leaves every light off")
+			return { starts = starts, spans = spans, mixed = mixed }
+		end
+		local function closest(starts: { number }): number
+			local least = math.huge
+			for i = 2, #starts do
+				least = math.min(least, starts[i] - starts[i - 1])
+			end
+			return least
+		end
+		local function longest(spans: { number }): number
+			local most = 0
+			for _, span in spans do
+				most = math.max(most, span)
+			end
+			return most
+		end
+		-- the most flash starts inside any one second
+		local function busiest(starts: { number }): number
+			local most = 0
+			for i, at in starts do
+				local inside = 0
+				for j = i, #starts do
+					inside += if starts[j] < at + 1 then 1 else 0
+				end
+				most = math.max(most, inside)
+			end
+			return most
+		end
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+		forceBoost = nil
+
+		-- the rule alone: the bus's true or false decides, nil leaves the own flash but for calm and any staff cue
+		local litRule = modules.StadiumStrobes.lit
+		check(litRule(nil, nil, false, true) == true, "lit: nil on the bus shows the own flash")
+		check(litRule(nil, nil, false, false) == false, "lit: nil on the bus and no flash is off")
+		check(litRule(false, nil, false, true) == false, "lit: the bus's false wins over the own flash")
+		check(litRule(true, nil, false, false) == true, "lit: the bus's true wins with no own flash")
+		check(litRule(nil, nil, true, true) == false, "lit: calm holds the own flash off")
+		check(litRule(nil, { lit = false }, false, true) == false, "lit: a dark cue holds the own flash off")
+		check(litRule(nil, {}, false, true) == false, "lit: a cue with no lit holds the own flash off")
+
+		-- a drop at Club, where no level's beat flash joins: flashes from its time through its drop seconds, then none
+		local club = run(venue, DROP_AT - 2, DROP_AT + DROP_SECONDS + 2, BASELINE)
+		check(#club.starts > 0 and not club.mixed, `a drop at Club flashes every light together ({#club.starts})`)
+		check(
+			club.starts[1] >= DROP_AT - EPS and club.starts[1] < DROP_AT + DT + EPS,
+			`the first flash stands on the drop's time ({club.starts[1]})`
+		)
+		local lastClub = club.starts[#club.starts]
+		check(
+			lastClub < DROP_AT + DROP_SECONDS and lastClub > DROP_AT + DROP_SECONDS - 2 * GAP,
+			`the flashes run the whole drop time and stop there ({lastClub})`
+		)
+		check(
+			#club.starts >= math.floor(DROP_SECONDS / (GAP + DT)) and #club.starts <= DROP_SECONDS * MAX_RATE + 1,
+			`a drop strobes at about the cap ({#club.starts} flashes in {DROP_SECONDS} s)`
+		)
+		check(longest(club.spans) <= FLASH_ON + DT + EPS, `each flash holds its flash-on time ({longest(club.spans)})`)
+
+		-- at Rave past the drop's time: the level's flash keys alone, one each FlashEvery beats through FlashBeats
+		hard = true
+		local L = Kit.ClubLife.Rave.Levels.Rave
+		local pastDrop = DROP_AT + DROP_SECONDS
+		local flashesEnd = DROP_AT + L.FlashBeats * SLOW_BEAT
+		local rave = run(venue, pastDrop, flashesEnd + 2, BASELINE)
+		local expected = {}
+		local beat = DROP_SECONDS / SLOW_BEAT
+		while beat < L.FlashBeats do
+			if beat % L.FlashEvery == 0 then
+				table.insert(expected, DROP_AT + beat * SLOW_BEAT)
+			end
+			beat += 1
+		end
+		check(
+			#expected > 0 and #rave.starts == #expected,
+			`one flash a flash key at Rave ({#rave.starts} of {#expected})`
+		)
+		local onKeys = true
+		for i, at in expected do
+			onKeys = onKeys and rave.starts[i] ~= nil and math.abs(rave.starts[i] - at) <= DT + EPS
+		end
+		check(onKeys, "each flash stands on its flash key's beat")
+		check(
+			longest(rave.spans) <= FLASH_ON + DT + EPS,
+			`a beat flash holds its flash-on time ({longest(rave.spans)})`
+		)
+
+		-- the rate: keys far faster than the cap (the grid's beat shorter than the gap), at three frame rates
+		grid.beatLen = GAP / 4
+		for _, step in { 1 / 240, 1 / 60, 1 / 25 } do
+			local fast = run(venue, DROP_AT - 1, DROP_AT + DROP_SECONDS + 4, BASELINE, step)
+			check(
+				#fast.starts > 1 and closest(fast.starts) >= GAP - EPS,
+				`flashes at least the gap apart ({closest(fast.starts)})`
+			)
+			check(busiest(fast.starts) <= MAX_RATE + 1, `at most the flash rate in any second ({busiest(fast.starts)})`)
+		end
+		grid.beatLen = SLOW_BEAT
+
+		-- the bus's false wins over a drop and its true over no drop
+		local noFlash = roomFrame(1, 0, ACCENT_A)
+		check(#run(venue, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "the bus's false holds them off through a drop")
+		check(bus.strobe == nil, "and the stop clears the bus")
+		local flashing = roomFrame(1, 0, ACCENT_A)
+		flashing.room.strobe = 0.5
+		local held = run(venue, DROP_AT - 2, DROP_AT - 1, flashing)
+		check(#held.starts == 1 and #held.spans == 0, "the bus's true holds them on, off any drop")
+
+		-- reduce motion, a staff cue and the Strobes switch
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
+		check(#run(venue, DROP_AT, DROP_AT + 1, BASELINE).starts == 0, "reduce motion: no flash through a drop")
+		localPlayer:SetAttribute(Kit.House.ReduceMotion, false)
+		cueCalls.over = { dark = true, hold = false, lit = false }
+		check(#run(venue, DROP_AT, DROP_AT + 1, BASELINE).starts == 0, "a dark cue: no flash through a drop")
+		cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
+		check(#run(venue, DROP_AT, DROP_AT + 1, BASELINE).starts == 0, "a cue with no lit: no flash through a drop")
+		cueCalls.over = nil
+		local switchedOff = table.clone(venue)
+		switchedOff.Show = table.clone(venue.Show)
+		switchedOff.Show.Families = table.clone(venue.Show.Families)
+		switchedOff.Show.Families.Strobes = false
+		check(
+			#run(switchedOff, DROP_AT, DROP_AT + 1, BASELINE).starts == 0,
+			"the Strobes switch off: no flash through a drop"
+		)
+
+		-- writes only on a change: a light moved by hand stays through a frame that keeps the state
+		local session = startLeds(venue, handle)
+		frame = BASELINE
+		music.TimePosition = DROP_AT - 2
+		render:Fire(DT)
+		lights[1].Enabled = true
+		render:Fire(DT)
+		check(lights[1].Enabled == true, "an unchanged off frame writes no light")
+		lights[1].Enabled = false
+		session.scope:clean()
+		session.release()
+		hard = false
+		levelsSeen.write = realWrite
+	end
+	strobesOwn()
+end
 
 if failures > 0 then
 	error(`{failures} check(s) failed`)
