@@ -7484,10 +7484,11 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                on release. A staff dark cue holds them at Brightness 0, in each
                state, one streaming in too; cleared, they play.
                The 24 LED bars' strobe lights (StadiumStrobes) follow the bus's
-               strobe, or a staff cue's lit in its place. Where the strobe is
-               nil and Families.Strobes is on, ECLIPSE's own flashes: through a
-               drop's first DROP_TIME seconds and on the level's beat flashes
-               (Rave, Event), each FLASH_ON seconds, spaced by Comfort.flashRate.
+               strobe, or a staff cue's lit in its place. With Families.Strobes
+               on, a drop's first DROP_TIME seconds flash them under a room row
+               too (ECLIPSE's room row wins there), and where the strobe is nil
+               the level's beat flashes (Rave, Event) do as well; each FLASH_ON
+               seconds, room and own flashes together spaced by Comfort.flashRate.
                Off under reduce motion and with no music.
                From a peak drop's lead through the ease after it, every head
                aims by the moment's shape at the venue's own floor, in the
