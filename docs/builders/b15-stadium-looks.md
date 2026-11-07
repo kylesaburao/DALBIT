@@ -20,6 +20,6 @@ Closed: no worktree.
 - `LightEmission` 0.3 on the puffs: no white, a violet haze, but about 65% of the frame across from the floor. The sky had darkened by then, so those captures aren't like for like.
 
 ## Closed (the user asked to close this up)
-- Item 78's jets: `Blasts.Co2` `Size` {2, 8}, `Brightness` 1, `LightInfluence` 0.2, and `Rate` is ECLIPSE's (cf2567b0). Not seen in Play at this rate.
+- Item 78's jets: `Blasts.Co2` `Size` {2, 8}, `Brightness` 1, `LightInfluence` 0.2, and `Rate` is ECLIPSE's (cf2567b0). In a Play run stopped early: 18 of 18 on at `Rate` 90, no columns from the raised view and four small puffs on the stage wall from the floor (reported by the playtest; images not opened).
 - Item 83: a floor pool at a full level was never captured. The closest read was T 0.648, a faint red wash at night.
 - The moment stays as it is, by the user's choice.
