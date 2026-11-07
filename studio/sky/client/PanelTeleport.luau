@@ -2,7 +2,8 @@
 -- The STAFF panel's TELEPORT category and its fade (README section 15; brief 54 item 7): its pane holds an action pill
 -- per teleport target, group by group (TeleportTargets.groups over the Panel's Teleports, TeleportLabels and
 -- TeleportGroupOf, in TeleportGroupIds' order: Moonlight's lift floors lowest first, labelled by the key and the English
--- name as the lift HUD shows them, then the Seoul towers' floors, the stadium's street-level stops and the levels below),
+-- name as the lift HUD shows them, then each Seoul tower's floors under its own name (SkyTeleports), the stadium's
+-- street-level stops and the levels below),
 -- each group's pills in a flow (PanelControls). Each group with chips stands under its heading (TeleportGroupLabels)
 -- while more than one group has chips (TeleportTargets.headed); a group with none draws nothing. A chip the published
 -- lists can't place warns once and is left out. An action asks for ("Teleport", its key) and lights for nothing; the
