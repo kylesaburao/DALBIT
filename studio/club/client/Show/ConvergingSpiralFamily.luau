@@ -109,8 +109,8 @@ local function fixtureShares(
 		local rho = floor + (start - floor) * k / RINGS
 		for i = 0, SAMPLES - 1 do
 			local turns = i / SAMPLES
-			rotation = math.max(rotation, RingPath.share(f, ring, turns, turnRate, rho, 0))
-			shrink = math.max(shrink, RingPath.share(f, ring, turns, 0, rho, rhoRate))
+			rotation = RingPath.worstShare(f, ring, turns, turnRate, rho, 0, rotation)
+			shrink = RingPath.worstShare(f, ring, turns, 0, rho, rhoRate, shrink)
 		end
 	end
 	return rotation, shrink

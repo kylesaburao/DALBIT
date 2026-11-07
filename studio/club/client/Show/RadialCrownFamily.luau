@@ -10,7 +10,7 @@
 --     angle round the zone centre; a fallback grouping's rank still spreads the heads round the ring), direction (+1
 --     or -1) Orbit.direction of the cue's variationKey, fixed per cue, rotation turns a period;
 --   - s is the turn's factor (I12): at prepare each Aim fixture's worst share of its caps round the whole rim at the
---     full turn rate (the beat map's shortest beat; RingPath.share, skipping the singular cone and unreachable
+--     full turn rate (the beat map's shortest beat; RingPath.worstShare, skipping the singular cone and unreachable
 --     samples as Orbit does) is measured and the scene keeps the worst, so the crown turns as one. Rates are linear
 --     in the turn rate, so at compile s is RingPath.rateScale(worst, m, m) at motion scale m: under comfort the crown
 --     turns m times as fast, and a turn the caps can't follow is slower, down to a held crown, with reason Downgraded
@@ -82,7 +82,7 @@ local function measure(scene: SceneContext, ring: Ring, rim: number, rotation: n
 	for i, f in scene.fixtures do
 		if scene.aims[i] then
 			for k = 0, SAMPLES - 1 do
-				worst = math.max(worst, RingPath.share(f, ring, k / SAMPLES, turnRate, rim, 0))
+				worst = RingPath.worstShare(f, ring, k / SAMPLES, turnRate, rim, 0, worst)
 			end
 		end
 	end

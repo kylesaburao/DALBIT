@@ -12,7 +12,7 @@
 --   - g is the breath's depth factor, min(motionScale, allowed). The radius derivative is the crown's whole motor
 --     demand (the angle holds): at prepare each Aim fixture's worst share of its caps along its own radial line is
 --     measured at LEVELS depths k / LEVELS, SAMPLES points round the breath each, with the target's analytic
---     velocity dr/dt = g dr sin(psi) pi / (periodBeats * the beat map's shortest beat) (RingPath.share; the singular
+--     velocity dr/dt = g dr sin(psi) pi / (periodBeats * the beat map's shortest beat) (RingPath.worstShare; the singular
 --     cone and unreachable samples are skipped, as Orbit's), kept nondecreasing (PathRate.levelShares); the scene
 --     keeps each level's worst over its fixtures, so the crown breathes as one. allowed is PathRate.allowedScale at
 --     speed motionScale. Under comfort the breath is motionScale as deep; a breath the caps can't follow is shallower
@@ -94,7 +94,7 @@ local function breathShare(
 		local psi = TAU * i / SAMPLES
 		local rho = inner + depth * (1 - math.cos(psi)) / 2
 		local rhoRate = depth * math.sin(psi) * math.pi / periodSeconds
-		worst = math.max(worst, RingPath.share(f, ring, turns, 0, rho, rhoRate))
+		worst = RingPath.worstShare(f, ring, turns, 0, rho, rhoRate, worst)
 	end
 	return worst
 end
