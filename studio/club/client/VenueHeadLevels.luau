@@ -41,6 +41,9 @@
 --     nearer the last than deps.flashMaxRate allows left out, as ClubRigLook holds a beat flash back.
 --     baseline false (a scene's frame): while hit, the frame's accepted heads' hit (VenueColours), so a scene's steady
 --     head never pulses on the grid
+--   VenueHeadLevels.dropping(h, seconds) -> boolean
+--     whether the last write stands in a drop of the heads' State, within seconds of its start, at any level (RaveRigCones'
+--     rule for a drop's flash); false with no State
 --   VenueHeadLevels.beat(h) -> number?
 --     the last write's whole beat on the heads' grid (a beat never comes faster than deps.calmRate);
 --     nil with no grid (no write yet, no track, no tempo, reduce motion)
@@ -159,6 +162,11 @@ end
 
 function VenueHeadLevels.state(h: Levels): ClubRave.State?
 	return if h.level ~= nil then h.headCues.state else nil
+end
+
+function VenueHeadLevels.dropping(h: Levels, seconds: number): boolean
+	local s = VenueHeadLevels.state(h)
+	return s ~= nil and s.section == ClubRave.DROP and s.dropAge * s.beatLen < seconds
 end
 
 function VenueHeadLevels.beat(h: Levels): number?
