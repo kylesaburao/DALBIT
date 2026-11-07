@@ -2,7 +2,7 @@
 
 ## Closed up (2026-11-07 14:30, briefs 50 to 54): read this first
 
-The user asked to close out at 14:30. Every builder wrote its area file; nothing is running. Rojo serves and the main auto-pull are stopped (start them again on resume, `docs/ops/rojo.md`). Nothing needs a save (the user's rule: never ask for saves).
+The user asked to close out at 14:30. Every builder wrote its area file; nothing is running. Rojo serves and the main auto-pull are stopped (start them again on resume, `docs/ops/rojo.md`). The stray `.kitcheck` Kit copy was deleted after the serves stopped (36efdb5d), so no reconnect was lost to it. Nothing needs a save (the user's rule: never ask for saves).
 
 **Live in MOONLIGHT (this session).**
 - Built (write turns, no save asked): the stadium roof rebuilt (brief 50, Roof 56,545 parts, budget 57,000, from main a02b5862); brief 52 (tower aprons +243, 183 seats turned, a22b513a); the Site kerb beds and widened tower walks (17,706, then the seam fix to 17,716 at e23736d9). Place 383,111 parts. No grafts or backups remain.
