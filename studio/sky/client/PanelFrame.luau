@@ -198,7 +198,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 			return -- the disc isn't present (staff revoked): the GUI is off and has nothing to place
 		end
 		toggle.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
-		local phone = StaffLayout.isPhone({ w = px.X, h = px.Y }, s, v)
+		local phone = StaffLayout.isPhone({ w = px.X, h = px.Y }, v)
 		local paneH = paneList.AbsoluteContentSize.Y / s
 		local contentH = if phone
 			then (if isOpen then paneH else railH)
