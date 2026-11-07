@@ -9,7 +9,8 @@
 -- (nothing flashing); no track puts every head at 0; a track with no logged analysis holds the Glow, warned once;
 -- clear empties the bus's heads; lasersTakeAccent follows the level's fixtures and is true with no level; the venue's
 -- event takes the level to Event, level reading nil with no track and under reduce motion; flashBoost's onsets on every
--- hard track, Rave and Event, stay at or under Show.Flash.MaxRate. The special moments over them (StadiumMoments): a peak
+-- hard track, Rave and Event, stay at or under Show.Flash.MaxRate; the flash gate and the cones' grid run on MaxRate, not
+-- on CalmRate. The special moments over them (StadiumMoments): a peak
 -- drop's moment takes every head to the shape's point, computed here by hand for the circle and the fan on the plan's own
 -- floor, black in the lead, in the State's pulse after the drop, blends back to the session's aim over the ease and ends;
 -- none on a plain drop, under reduce motion or with no track; the writes allocate nothing. Run from the repo root:
@@ -292,6 +293,64 @@ test("the LED strips' hits on the grid stay at or under Show.Flash.MaxRate, at R
 	print("LIFT peak " .. top .. " a second over " .. count .. " onsets, cap " .. SHOW.Flash.MaxRate)
 end)
 
+-- levels on one head over a track with two drops, the second gap seconds after the first
+local function twoDrops(gap: number): (any, VenueHeadLevels.Levels)
+	local cues: { ClubRave.Cue } = {
+		{ t = START, kind = ClubRave.CUE.DROP },
+		{ t = START + gap, kind = ClubRave.CUE.DROP },
+	}
+	return RaveBuses.new(),
+		VenueHeadLevels.new({
+			params = P,
+			heads = 1,
+			hard = HARD,
+			tracks = TrackData,
+			tempo = Kit.ClubLife.Tempo,
+			cues = function(): { ClubRave.Cue }?
+				return cues
+			end,
+			flashMaxRate = SHOW.Flash.MaxRate,
+			calmRate = SHOW.Flash.CalmRate,
+			flashOn = Kit.Detail.FLASH_ON,
+			warn = function() end,
+		})
+end
+
+test("the flash gate is the cap's: a drop inside the floor's gap flashes, one inside the cap's doesn't", function()
+	local capGap, floorGap = 1 / SHOW.Flash.MaxRate, 1 / SHOW.Flash.CalmRate
+	local function flashing(levels: VenueHeadLevels.Levels, bus: any, t: number): boolean
+		VenueHeadLevels.write(levels, bus, HARD_KEY, t, 1, false, false)
+		return VenueHeadLevels.flashBoost(levels, true, false) ~= nil
+	end
+	local between = (capGap + floorGap) / 2
+	local bus, levels = twoDrops(between)
+	truthy(flashing(levels, bus, START), "the first drop flashes")
+	truthy(not flashing(levels, bus, START + (Kit.Detail.FLASH_ON + between) / 2), "its flash ends before the second")
+	truthy(flashing(levels, bus, START + between), "a drop between the cap's gap and the floor's flashes")
+	local inside = capGap / 2
+	bus, levels = twoDrops(inside)
+	truthy(flashing(levels, bus, START), "the first drop flashes")
+	truthy(not flashing(levels, bus, START + inside), "a drop inside the cap's gap is left out")
+end)
+
+test("the cones' grid counts the cap's gap, not the floor's", function()
+	local bus = RaveBuses.new()
+	local _, _, levels = rig({})
+	local seen = 0
+	for i = 0, FRAMES - 1 do
+		VenueHeadLevels.write(levels, bus, HARD_KEY, START + i * FRAME, 1, false, true)
+		local s: any = assert(VenueHeadLevels.state(levels), "the heads' State")
+		if s.coneLook ~= nil then
+			local capStep = ClubRave.coneGrid(s.levelCones, P.cones, s.beatLen, 1 / SHOW.Flash.MaxRate)
+			local floorStep = ClubRave.coneGrid(s.levelCones, P.cones, s.beatLen, 1 / SHOW.Flash.CalmRate)
+			truthy(capStep ~= floorStep, "the two gaps give different steps on this track")
+			truthy(s.coneStep == capStep, "the step is the cap's: " .. tostring(s.coneStep))
+			seen += 1
+		end
+	end
+	truthy(seen > 0, "the cones have a look")
+end)
+
 test("under reduce motion every head holds the Glow on every frame", function()
 	local same, high, low = run(HARD_KEY, CALM)
 	truthy(same, "every head's intensity is its bus level")
@@ -472,6 +531,7 @@ local function momentLevels(): (any, VenueHeadLevels.Levels)
 			tempo = Kit.ClubLife.Tempo,
 			cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", noWarn)),
 			flashMaxRate = SHOW.Flash.MaxRate,
+			calmRate = SHOW.Flash.CalmRate,
 			flashOn = Kit.Detail.FLASH_ON,
 			warn = noWarn,
 			momentFactor = FACTOR,

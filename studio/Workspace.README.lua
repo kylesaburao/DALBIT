@@ -6426,10 +6426,12 @@ notice        Kit.Settings.FlashNotice.Words through the same pill and
               notice swaps or hides it. Neither form fitting a screen with no
               panel shows ShortWords past the margins with a warning (a tall
               portrait phone's HUD scale). It waits for the player's settings
-              to load, then marks the
-              venue's hidden flag through SettingsChange (a flag's known
-              name, only true; section 29's store). A failed load or save
-              may show it again in a later session, never twice in one.
+              to load. Once the pill has been in view for the toast's
+              ToastSeconds in all, it marks the venue's hidden flag through
+              SettingsChange (a flag's known name, only true; section 29's
+              store). A notice queued, dropped or hidden before that stays
+              unmarked and shows again. A failed load or save may show it
+              again in a later session.
 31. THE FOOD LOOP (phase 6b1; brief 22; docs/detail-notes/6b-design.md)
 -----------------------------------------------------------------------
 The runtime contract every 6b and 6c builder builds against is
@@ -7398,7 +7400,12 @@ Show look      Client-side, on each client's VenueRigSession (briefs 44 and
                ConeReach, its stop PatchLift over the plan's floor and, with
                a hit, its stop on the plane of what the axis hit. So no
                ribbon reaches the floor's surface at any tilt, streamed in
-               or not.
+               or not. At most Beams.HeadLitShare of the 48 overhead ring
+               heads are lit at any instant (StadiumHeadCap): each azimuth
+               holds one standing down when the show would light more, on a
+               different ring from its neighbour, a few moving each bar on
+               the song's beat with a fade (HeadRestFade), so it never pops
+               and never reads as a flash. The pylon heads aren't counted.
                The 30 LED strip runs, the 24 LED bars' lenses, the 10
                platform reveals (every part of a Reveal model, each a child
                of the Stadium section, found by name) and the rings' underside

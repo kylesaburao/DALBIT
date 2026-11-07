@@ -1,5 +1,6 @@
 --!strict
--- Offline tests for the flashing-lights notice (brief 46 item 61): the pure rule studio/player/client/FlashNoticeRules.luau,
+-- Offline tests for the flashing-lights notice (brief 46 item 61): the pure rule studio/player/client/FlashNoticeRules.luau
+-- (whether it shows, when a sent one counts as seen),
 -- the hidden flags in studio/player/client/SettingsRules.luau on Kit's own values, the venues' entry signal
 -- (DanceHudRules.venueAttributes, VenueHereRules.rows) and the words' one row on a phone. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/flash_notice.luau kit studio/npc/tests/kit.luau
@@ -74,6 +75,154 @@ test("skipped with reduce motion on, the venue stays unseen: a later entry with 
 	local seen = {}
 	truthy(not FlashNoticeRules.shouldShow(VENUE, seen, true, true), "skipped")
 	truthy(FlashNoticeRules.shouldShow(VENUE, seen, false, true), "shown once it is off")
+end)
+
+-- ---------------------------------------------------------------- when it counts as seen
+local NAMES = { seen = { [VENUE] = "Seen" }, prefix = "P_", reduce = "Reduce" }
+local FLAG = NAMES.prefix .. NAMES.seen[VENUE]
+local TOAST_VALUES = { ToastSeconds = Kit.Profile.Client.ToastSeconds, ToastFade = Kit.MoonPanel.ToastFade }
+local MINIMUM = TOAST_VALUES.ToastSeconds -- the sighting MoonToast makes, on its V.ToastSeconds
+local STEP = 0.25 -- the fake clock's tick, standing in for MoonToast's delay and placings
+local TO_THE_END = math.huge -- a hidden spell's end that outlasts the show
+
+export type Client = {
+	marks: number,
+	queue: MoonRules.Queue,
+	due: () -> boolean,
+	send: () -> MoonRules.Toast,
+	settle: (counted: boolean) -> (),
+	run: (t: MoonRules.Toast, hidden: { number }?) -> (),
+	rejoin: () -> (),
+}
+
+-- a client's notice as FlashNotice and MoonToast wire the rule, on a fake clock: send puts it in the real toast queue, run
+-- plays its show with the panel hiding it over hidden { from, to } (seconds into the show), rejoin is a new session on the
+-- same store, and marks counts what the settings' remote would have been sent
+local function client(): Client
+	local attrs: { [string]: any } = { [NAMES.reduce] = false, [FLAG] = false }
+	local session: { [string]: boolean } = {}
+	local c = { marks = 0, queue = MoonRules.queue() } :: Client
+
+	function c.due(): boolean
+		local r = FlashNoticeRules.read(NAMES, function(name: string): any
+			return attrs[name]
+		end, session)
+		return FlashNoticeRules.shouldShow(VENUE, r.seen, r.reduceMotion, r.loaded)
+	end
+
+	function c.send(): MoonRules.Toast
+		FlashNoticeRules.sent(session, VENUE)
+		return MoonRules.push(c.queue, NOTICE.Words, 0, 0, TOAST_VALUES, NOTICE.Seconds)
+	end
+
+	function c.settle(counted: boolean)
+		if FlashNoticeRules.settle(session, VENUE, counted) then
+			c.marks += 1
+			attrs[FLAG] = true
+		end
+	end
+
+	function c.run(t: MoonRules.Toast, hidden: { number }?)
+		local sighting = FlashNoticeRules.sighting(MINIMUM)
+		local now = t.start
+		while now <= t.hide do
+			local inShow = now - t.start
+			local visible = hidden == nil or inShow < hidden[1] or inShow >= hidden[2]
+			local left = sighting.note(visible, now)
+			if left ~= nil and left <= 0 then
+				c.settle(true)
+				return
+			end
+			now += STEP
+		end
+		c.settle(false)
+	end
+
+	function c.rejoin()
+		session = {}
+	end
+
+	return c
+end
+
+test("sighting: spells in view add up, hidden time doesn't, and counted stays counted", function()
+	local s = FlashNoticeRules.sighting(3)
+	truthy(s.note(true, 10) == 3, "in view: all of it left")
+	truthy(s.note(false, 11) == nil, "hidden, short of it: nothing to wait for")
+	truthy(s.note(false, 50) == nil, "still hidden: no time added")
+	truthy(s.note(true, 60) == 2, "in view again: what the first spell left")
+	truthy(s.note(true, 61.5) == 0.5, "the same spell going on")
+	local left = s.note(true, 62)
+	assert(left ~= nil and left <= 0, "counted")
+	local after = s.note(false, 63)
+	assert(after ~= nil and after <= 0, "hidden after: still counted")
+end)
+
+test("the minimum: a toast's own time, shorter than the notice's show", function()
+	truthy(MINIMUM < NOTICE.Seconds, "a full show always reaches it")
+end)
+
+test("queued then shown: unseen and unmarked in the queue, marked as its show counts", function()
+	local c = client()
+	local before = MoonRules.push(c.queue, Kit.Profile.RefusedToast, 0, 0, TOAST_VALUES)
+	truthy(c.due(), "due")
+	local t = c.send()
+	truthy(t.start >= before.gone, "behind the toast before it")
+	truthy(c.marks == 0, "queued: nothing marked")
+	truthy(not c.due(), "queued: no second one")
+	c.run(t)
+	truthy(c.marks == 1, "marked once")
+end)
+
+test("queued and never shown: nothing marked, and the next session shows it", function()
+	local c = client()
+	c.send()
+	truthy(c.marks == 0, "never displayed: unmarked")
+	c.rejoin()
+	truthy(c.due(), "the store never heard")
+end)
+
+test("a queued notice dropped: due again, unmarked", function()
+	local c = client()
+	c.send()
+	c.settle(false)
+	truthy(c.marks == 0, "unmarked")
+	truthy(c.due(), "due again")
+end)
+
+test("hidden by the panel before it counted: unseen, then shown again and marked", function()
+	local c = client()
+	c.run(c.send(), { MINIMUM / 2, TO_THE_END })
+	truthy(c.marks == 0, "unmarked")
+	truthy(c.due(), "due at the next ask")
+	c.run(c.send())
+	truthy(c.marks == 1, "the second show counts")
+	truthy(not c.due(), "and that is the last")
+end)
+
+test("hidden while on screen: no second notice; back in view it counts on the same show", function()
+	local c = client()
+	local t = c.send()
+	truthy(not c.due(), "the panel closing asks: this one's still out")
+	c.run(t, { MINIMUM / 2, MINIMUM })
+	truthy(c.marks == 1, "enough time in view over its two spells")
+	truthy(not c.due(), "never again")
+end)
+
+test("hidden after it counted: seen", function()
+	local c = client()
+	c.run(c.send(), { MINIMUM + STEP, TO_THE_END })
+	truthy(c.marks == 1, "marked")
+	truthy(not c.due(), "never again")
+end)
+
+test("fully shown: seen and never again, this session or the next", function()
+	local c = client()
+	c.run(c.send())
+	truthy(c.marks == 1, "marked once")
+	truthy(not c.due(), "no repeat this session")
+	c.rejoin()
+	truthy(not c.due(), "no repeat next session")
 end)
 
 -- ---------------------------------------------------------------- the store, on Kit's values

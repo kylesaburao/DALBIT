@@ -8543,8 +8543,17 @@ do
 				-- studs: a laser beam's longest reach, ECLIPSE's (the rig's LaserMax)
 				LaserRange = Kit.Detail.LASER_MAX_REACH,
 				-- degrees: the drawn cone's full opening and the heads' SpotLight Angle: narrow, so the 72 heads'
-				-- cones don't fill the bowl (brief 46 item 29)
-				HeadAngle = 14,
+				-- cones don't fill the bowl and each reads as a shaft (brief 46 item 63)
+				HeadAngle = 12,
+				-- the share of the overhead ring heads lit at any instant; the pylon heads aren't counted (item 63)
+				HeadLitShare = 2 / 3,
+				-- beats between the cap's selection steps: a bar, so which heads stand down moves with the music, far
+				-- under the flash cap
+				HeadRestStepBeats = Kit.ClubLife.BarBeats,
+				-- groups of azimuths that take a step in turn: a few heads change at a time, so no step reads as a flash
+				HeadRestGroups = 4,
+				-- seconds a head standing down fades out, and its replacement in, so neither pops
+				HeadRestFade = 0.6,
 				-- ribbons round each cone's surface, FaceCamera off, so it reads round from the side and from below
 				-- (answer 4)
 				ConeBeams = 6,
@@ -8558,17 +8567,19 @@ do
 				ConeStep = 0.1,
 				-- the cone ribbons' Beam.Brightness (brief 46 item 29)
 				ConeBrightness = 1,
-				-- the cone ribbons' transparency at a full level: faint, as they add up where cones cross (item 29)
-				ConeT = 0.9,
-				-- the floor pool's transparency at a full level, uniform over its image: a faint glow where the cone
-				-- lands (item 34)
-				PatchT = 0.7,
+				-- the cone ribbons' transparency at a full level. A ribbon adds Brightness * (1 - ConeT) to what's behind
+				-- it: every ribbon stacked up the axis, and two crossed cones, stay under LaserBrightnessColour, where a
+				-- Beam still holds its colour (item 63)
+				ConeT = 0.75,
+				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
+				-- strong since HeadLitShare keeps too many from firing at once (items 34 and 69)
+				PatchT = 0.5,
 				-- the pool's image, as a content id: white, opaque at its centre, fading to see-through at its rim (the
 				-- user's upload SoftRadialGlow, brief 46 item 56). Empty until its id arrives: the cones then draw no
 				-- pools, warned once (StadiumCones)
 				PatchImage = "rbxassetid://138008987916418",
 				-- the pool's rim radius (the image's edge) over the cone's own radius
-				PatchHaloScale = 1.6,
+				PatchHaloScale = 2.2,
 				-- studs the pool floats over the surface it lands on and the ribbons stop over the plan's floor, so
 				-- neither z-fights it
 				PatchLift = 0.05,
@@ -8641,6 +8652,7 @@ do
 				Cast = STADIUM_CAST,
 				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Counter, Every = Kit.ShowVenueRotation.Track }),
 				DropMove = CL.B2B.DropMove,
+				HypeAction = "StadiumDjHype", -- the StaffLines action of a hype DJ's line (ClubLifeSpeech.hype)
 				LaneShare = 0.5,
 				StepShare = 1,
 				Runner = true,
