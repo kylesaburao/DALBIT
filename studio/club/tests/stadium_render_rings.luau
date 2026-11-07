@@ -8,7 +8,8 @@
 --   which parts ride, counted per ring on the real rows; PA speakers, PA hangers and modules, saddles and everything else stay;
 --   at sampled drops: every ring part lowered with its ring, each hanger's foot and top, each cross member's two ends and
 --     each PA carrier's two ends where the plan's row and the rings say;
---   a ring head's parts ride with its ring and hold its floor crossing, a pylon head stays; with no intents and under a held
+--   a ring head's parts ride with its ring and hold its floor crossing, a pylon head stays, a session's 48 cone carriers ride at
+--     their lenses; with no intents and under a held
 --     cue (STROBE BURST) the ride goes on, parts and heads together, and one BulkMoveTo a frame;
 --   item 65: every ring laser, every yaw and y, and every drop in 0..Travel crossing the wall at or over its top, by the plan's
 --     values and through LaserFan's own beams, a still beam, a held cue and a rebind mid-ride; BeamLimit lowers the bands;
@@ -124,7 +125,14 @@ local function frameNow(drop: { number }, over: any?, frame: any?)
 	for p in drops do
 		drops[p] = drop[p]
 	end
-	K.StadiumRig.render(K.rig, if frame ~= nil then frame else K.aimAll(0, -math.pi / 4, 0), K.colours, 1 / 60, over)
+	-- every head held at its rest by default, so a head moves only by the ride
+	K.StadiumRig.render(
+		K.rig,
+		if frame ~= nil then frame else K.aimAll(K.REST.pan, K.REST.tilt, 0),
+		K.colours,
+		1 / 60,
+		over
+	)
 end
 
 -- a member part's two ends in the world
@@ -266,7 +274,9 @@ local crossing = floorCrossing(ringHead)
 local pylonCrossing = floorCrossing(pylonHead)
 frameNow(DEEP, nil, K.aimAll(AIM_PAN, AIM_TILT, 1))
 local _, panPart = K.headParts(ringHead)
-check(K.vecNear(floorCrossing(ringHead), crossing, 1e-3), "a ring head's floor crossing holds at the full drop")
+local crossed = (floorCrossing(ringHead) - crossing).Magnitude
+print(`  floor crossing moved {crossed}`)
+check(crossed < 1e-3, `a ring head's floor crossing holds at the full drop ({crossed})`)
 check(K.vecNear(floorCrossing(pylonHead), pylonCrossing, 1e-9), "a pylon head doesn't ride")
 local display = K.models[ringHead]:FindFirstChild(K.StadiumRigNames.Display)
 check(
@@ -278,12 +288,27 @@ check(panPart ~= nil, "a ring head has a Pan")
 -- no intents: heads placed all the same, in the one move
 local _, _, _, lens = K.headParts(ringHead)
 local lensBefore = lens.CFrame.Position
+local panBefore = K.rig.heads[K.rig.byKey[ringHead]].panParts[1].CFrame.Position
+local pivotBefore = K.modules.StadiumHeads.tiltFrame(K.rig.heads[K.rig.byKey[ringHead]]).Position
 local moves = K.moves
 local noHeads = K.aimAll(0, 0, 0)
 noHeads.headCount = 0
 frameNow(FLAT, nil, noHeads)
 check(K.moves == moves + 1, "a frame with no heads moves once")
-check(math.abs(lens.CFrame.Position.Y - lensBefore.Y - 6) < 1e-3, "a head with no intent rides with its ring")
+-- the Pan's parts and the Tilt's pivot rise exactly with the ring; the lens also swings on its tilt's correction
+local rideHead = K.rig.heads[K.rig.byKey[ringHead]]
+local panRise = rideHead.panParts[1].CFrame.Position.Y - panBefore.Y
+local pivotRise = K.modules.StadiumHeads.tiltFrame(rideHead).Position.Y - pivotBefore.Y
+check(math.abs(panRise - 6) < 1e-6, `a head with no intent rides with its ring: its Pan parts ({panRise})`)
+check(math.abs(pivotRise - 6) < 1e-6, `and its Tilt pivot ({pivotRise})`)
+check(
+	K.vecNear(
+		lens.CFrame.Position,
+		(K.modules.StadiumHeads.tiltFrame(rideHead) * rideHead.offsets[lens]).Position,
+		1e-6
+	),
+	"and its lens stands on that pivot"
+)
 
 -- a held cue: the ride goes on with no pose written
 moves = K.moves
@@ -472,8 +497,14 @@ check(#K.Mock.warnings == 1, "a track with no grid warns once")
 
 -- ---------------------------------------------------------------- streaming and rest
 frameNow(DEEP)
-local rider = rings.rows[1][1]
-local leaving = rider.part
+-- a part of the Frame, which the Frame's watch hears
+local leaving: any = nil
+for _, rider in rings.rows[1] do
+	if rider.part:IsDescendantOf(K.frameModel) then
+		leaving = rider.part
+		break
+	end
+end
 local builtAt = builtFrame[leaving]
 K.frameModel.DescendantRemoving:Fire(leaving)
 check(K.cfNear(leaving.CFrame, builtAt), "a part leaving goes back to its built frame")
@@ -542,6 +573,25 @@ check(
 	),
 	"the session lowers a ring laser by its ring's drop at the music's position"
 )
+-- the cones' carriers: a session draws cones, and each ring head's carrier rides at its lens
+K.conesFolder = K.Mock.workspace:FindFirstChild(K.StadiumRigNames.ConesFolder)
+local carriers, carriersAtLens, carriersLowered = 0, 0, 0
+for _, f in K.manifest.fixtures do
+	local ring = ringOfKey[f.bindingKey]
+	local carrier = K.carrierOf(f.bindingKey)
+	if ring ~= nil and carrier ~= nil then
+		carriers += 1
+		local _, pan, _, headLens = K.headParts(f.bindingKey)
+		carriersAtLens += if K.vecNear(carrier.CFrame.Position, headLens.CFrame.Position, 1e-6) then 1 else 0
+		-- the Pan's parts turn at pan 0 not at all, so one stands its built height less its ring's drop
+		local shown = K.rig.heads[K.rig.byKey[f.bindingKey]].panParts[1]
+		local fall = builtFrame[shown].Position.Y - shown.CFrame.Position.Y
+		carriersLowered += if pan ~= nil and wanted[ring] > 0 and math.abs(fall - wanted[ring]) < 1e-6 then 1 else 0
+	end
+end
+check(carriers == 48, `the 48 ring heads' cone carriers are drawn ({carriers})`)
+check(carriersAtLens == 48, `each rides at its lens ({carriersAtLens})`)
+check(carriersLowered == 48, `each of those lenses' heads is lowered by its ring's drop ({carriersLowered})`)
 K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, true)
 for _ = 1, 120 do
 	K.render:Fire(1 / 60)

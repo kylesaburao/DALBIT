@@ -77,6 +77,7 @@ type Vec3 = ShowTypes.Vec3
 local R = BuildNames.Rig
 local PIVOT = BuildNames.Motion.Pivot
 local NEVER = -1 -- a written level no light ever has, so the first write always lands
+local BUILT_DOWN = math.pi / 2 -- radians from level to straight down, where a head is built (FixturePose.joints)
 
 -- the values a head's light reads: the SpotLight's full Brightness, the core's and the glow's Transparency at full,
 -- the level's steps and the lens's and Display's Transparency at no level (dim); angle the venue's head angle (degrees, StadiumRig passes it
@@ -189,7 +190,8 @@ local function frames(
 	local base = panRest
 	if drop ~= 0 then
 		base = CFrame.new(0, -drop, 0) * panRest
-		theta = RingRipple.headTilt(pose.tilt, drop, height) - restPose.tilt
+		-- the joint's turn is from the built head, straight down whatever the rest's rounding, so the true tilt is read from it
+		theta = RingRipple.headTilt(theta - BUILT_DOWN, drop, height) + BUILT_DOWN
 	end
 	local panCF = base * CFrame.Angles(0, phi, 0)
 	return panCF, panCF * tiltOff * CFrame.Angles(theta, 0, 0)
