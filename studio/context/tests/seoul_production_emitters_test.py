@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Offline checks of studio/context/seoul_production_emitters.py on made-up rings and members: a ring's spacing, facing
-and numbering order, the masts' grid phase, run keys, member footprints, a footprint's azimuths inside a band, the free
+and numbering order, the masts' grid phase, group keys, member footprints, a footprint's azimuths inside a band, the free
 windows of a turn (one crossing azimuth 0 cut there), the ring gaps' bands, windows and heights, the windows clear of
-every member as an annular sector, a polygon's gap to a segment, the stage point and the stands' band. Prints a FAIL
+every member as an annular sector (exact: a member inside, across a window's radial side, across an arc, holding
+the whole window, and windows past a quarter turn), a polygon's gap to a segment, the stage point and the stands' band. Prints a FAIL
 line per failure and one DONE line, and exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_emitters_test.py
 """
@@ -50,12 +51,7 @@ def test_grid():
         check("grid_phase: an off-grid azimuth raises", False)
     except ValueError:
         pass
-    check("run_keys: runs in number order", em.run_keys("Edge", 6, 3) == ["edge.1"] * 3 + ["edge.2"] * 3)
-    try:
-        em.run_keys("Edge", 5, 3)
-        check("run_keys: an uneven count raises", False)
-    except ValueError:
-        pass
+    check("group_key: the set's name in lower case and the group's number", em.group_key("Edge", 4) == "edge.4")
 
 
 def test_footprints():
@@ -108,12 +104,40 @@ def test_gaps():
     check("ring_gaps: windows inside one turn", all(0 <= g["From"] < g["To"] <= 360 for g in gaps))
     feet = [em.member_footprint(member), em.member_footprint(hanger)]
     for g in gaps:
-        window = em.sector(CENTRE, g["InnerR"], g["OuterR"], g["From"], g["To"], 0.25)
-        hit = [f for f in feet if geom.polygon_area(geom.clip_convex(window, f)) > geom.AREA_EPS]
+        hit = [f for f in feet if em.sector_overlaps(CENTRE, g["InnerR"], g["OuterR"], g["From"], g["To"], f)]
         check("ring_gaps: window %.2f..%.2f clear of every member" % (g["From"], g["To"]), not hit)
-    window = em.sector(CENTRE, 30.0, 40.0, 40.0, 50.0, 0.25)
-    check("sector: a window over the member overlaps it",
-          geom.polygon_area(geom.clip_convex(window, feet[0])) > geom.AREA_EPS)
+    check("sector_overlaps: a window over the member overlaps it",
+          em.sector_overlaps(CENTRE, 30.0, 40.0, 40.0, 50.0, feet[0]))
+
+
+def _box_at(r, deg, w, h):
+    """A w x h box (w along the radius) centred at radius r and azimuth deg about CENTRE."""
+    a = math.radians(deg)
+    return geom.rect(CENTRE[0] + r * math.cos(a), CENTRE[1] + r * math.sin(a), w, h, deg)
+
+
+def test_sector_overlaps():
+    over = em.sector_overlaps
+    check("sector_overlaps: a box inside the window", over(CENTRE, 30.0, 40.0, 10.0, 50.0, _box_at(35.0, 30.0, 2, 2)))
+    check("sector_overlaps: a box across the window's radial side", over(CENTRE, 30.0, 40.0, 30.0, 50.0,
+                                                                          _box_at(35.0, 30.0, 2, 2)))
+    check("sector_overlaps: a box across the outer arc, no vertex in the window",
+          over(CENTRE, 30.0, 40.0, 0.0, 60.0, _box_at(40.0, 30.0, 0.5, 30.0)))
+    check("sector_overlaps: a box holding the whole window", over(CENTRE, 30.0, 31.0, 29.0, 31.0,
+                                                                  _box_at(30.5, 30.0, 10, 10)))
+    check("sector_overlaps: a box outside the band", not over(CENTRE, 30.0, 40.0, 10.0, 50.0,
+                                                              _box_at(45.0, 30.0, 2, 2)))
+    check("sector_overlaps: a box outside the azimuths", not over(CENTRE, 30.0, 40.0, 10.0, 50.0,
+                                                                  _box_at(35.0, 90.0, 2, 2)))
+    check("sector_overlaps: a box in the band's corner beyond the arc's tangents",
+          not over(CENTRE, 30.0, 40.0, 0.0, 90.0, _box_at(40.0 * math.sqrt(2), 45.0, 1, 1)))
+    check("sector_overlaps: a box touching the outer arc from outside", not over(CENTRE, 30.0, 40.0, 10.0, 50.0,
+                                                                                _box_at(41.0, 30.0, 2, 2)))
+    check("sector_overlaps: a box touching the radial side from outside",
+          not over(CENTRE, 30.0, 40.0, 0.0, 30.0, geom.rect(CENTRE[0] + 35.0, CENTRE[1] - 1.0, 2, 2, 0.0)))
+    check("sector_overlaps: a window past a half turn", over(CENTRE, 30.0, 40.0, 10.0, 350.0,
+                                                             _box_at(35.0, 200.0, 2, 2))
+          and not over(CENTRE, 30.0, 40.0, 10.0, 350.0, _box_at(35.0, 0.0, 2, 2)))
 
 
 def test_misc():
@@ -142,6 +166,7 @@ test_grid()
 test_footprints()
 test_extent_and_windows()
 test_gaps()
+test_sector_overlaps()
 test_misc()
 print("DONE seoul_production_emitters: %d failed" % len(failures))
 sys.exit(1 if failures else 0)
