@@ -6,7 +6,7 @@
 --     direction (+1 or -1) is the cue's keyed variation (KeyedRandom over the cue's variationKey), fixed per cue;
 --   - f = min(motionScale, allowed): the comfort motion scale shrinks the circle (Comfort.motionScale, never above 1),
 --     and allowed is the rate check. At prepare the circle is measured at LEVELS radius factors k / LEVELS, each over
---     SAMPLES points with the path's analytic velocity at the beat map's shortest beat (PathRate.instantRates;
+--     SAMPLES points with the path's analytic velocity at the beat map's shortest beat (PathRate.worstShare;
 --     samples inside PathRate.SINGULAR_COSINE's cone round the pan axis and unreachable samples are skipped, those
 --     passes left to the renderer's caps), keeping the worst share of the caps per level, nondecreasing
 --     (PathRate.levelShares). Per frame allowed is PathRate.allowedScale at speed motionScale: the largest factor
@@ -96,11 +96,8 @@ local function shareAt(prepared: OrbitFixture, periodSeconds: number, f: number)
 	for i = 0, Orbit.SAMPLES - 1 do
 		local a = TAU * i / Orbit.SAMPLES
 		local point = Patterns.orbit(prepared.center, rx, rz, i / Orbit.SAMPLES, 0)
-		local velocity = Vec.new(-rx * w * math.sin(a), 0, rz * w * math.cos(a))
-		local pan, tilt, cosTilt = PathRate.instantRates(prepared.fixture, point, velocity)
-		if pan ~= nil and tilt ~= nil and cosTilt >= PathRate.SINGULAR_COSINE then
-			worst = math.max(worst, PathRate.ratio(limits, pan, tilt))
-		end
+		local vx, vz = -rx * w * math.sin(a), rz * w * math.cos(a)
+		worst = PathRate.worstShare(prepared.fixture, limits, worst, point.x, point.y, point.z, vx, 0, vz)
 	end
 	return worst
 end

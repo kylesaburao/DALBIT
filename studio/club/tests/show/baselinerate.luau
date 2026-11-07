@@ -18,6 +18,7 @@ local PathRate = require("../../client/Show/PathRate")
 local Vec = require("../../client/Show/Vec")
 local Rig = require("./rig")
 
+type Vec3 = ShowTypes.Vec3
 type Fixture = ShowTypes.Fixture
 type Zone = ShowTypes.Zone
 type BaselineScanParams = ShowTypes.BaselineScan
@@ -236,6 +237,71 @@ test(
 		end
 	end
 )
+
+test("the worst-share forms match testing every sample, with an unreachable sample the largest", function()
+	local plain = Rig.fixture("probe", Rig.RING_INNER, Rig.INNER, 135, 0)
+	local moved = table.clone(plain)
+	moved.footprint = { pivot = Vec.new(0, 0, 0), centre = Vec.new(-5, 0, 3), scale = 1 / 2 }
+	local limits = plain.limits :: ShowTypes.Limits
+	local open = table.clone(limits)
+	open.panMin, open.panMax, open.tiltMin, open.tiltMax = -2 * math.pi, 2 * math.pi, -math.pi, math.pi
+	local p = plain.position
+	local samples = {
+		{ Vec.new(2, 0, 1), Vec.new(3, 0, -1) },
+		{ Vec.new(p.x + 2, p.y + 2, p.z), Vec.new(4, 40, 40) }, -- above the head, and far the fastest
+		{ Vec.new(-3, 0, 3.2), Vec.new(-1, 0, 4) },
+	}
+	-- the worst by testing every sample, the rates from any of the fixture's forms
+	local function everySample(rates: (Vec3, Vec3) -> (number?, number?, number)): number
+		local worst = 0
+		for _, sample in samples do
+			local pan, tilt, cosTilt = rates(sample[1], sample[2])
+			if pan ~= nil and tilt ~= nil and cosTilt >= PathRate.SINGULAR_COSINE then
+				worst = math.max(worst, PathRate.ratio(limits, pan, tilt))
+			end
+		end
+		return worst
+	end
+	local fixtures: { [string]: Fixture } = { plain = plain, moved = moved }
+	for name, f in fixtures do
+		local worldForm, footprintForm, sumForm = 0, 0, 0
+		for _, sample in samples do
+			local a, v = sample[1], sample[2]
+			worldForm = PathRate.worstWorldShare(f, limits, worldForm, a.x, a.y, a.z, v.x, v.y, v.z)
+			footprintForm = PathRate.worstShare(f, limits, footprintForm, a.x, a.y, a.z, v.x, v.y, v.z)
+			sumForm = PathRate.worstSumShare(f, limits, sumForm, a.x, a.y, a.z, v.x, 0, 0, 0, v.y, v.z)
+		end
+		local wantWorld = everySample(function(a: Vec3, v: Vec3)
+			return PathRate.worldRates(f, a, v)
+		end)
+		local wantFootprint = everySample(function(a: Vec3, v: Vec3)
+			return PathRate.instantRates(f, a, v)
+		end)
+		local wantSum = everySample(function(a: Vec3, v: Vec3)
+			local panA, tiltA, cosTilt = PathRate.instantRates(f, a, Vec.new(v.x, 0, 0))
+			local panB, tiltB = PathRate.instantRates(f, a, Vec.new(0, v.y, v.z))
+			if panA == nil or tiltA == nil or panB == nil or tiltB == nil then
+				return nil, nil, cosTilt
+			end
+			return panA + panB, tiltA + tiltB, cosTilt
+		end)
+		assert(worldForm == wantWorld, name .. ": the world form")
+		assert(footprintForm == wantFootprint, name .. ": the footprint form")
+		assert(sumForm == wantSum, name .. ": the sum form")
+
+		local unlimited = table.clone(f)
+		unlimited.limits = open
+		local fast = samples[2]
+		local pan, tilt = PathRate.instantRates(unlimited, fast[1], fast[2])
+		assert(pan ~= nil and tilt ~= nil, name .. ": measured with open limits")
+		assert(PathRate.instantRates(f, fast[1], fast[2]) == nil, name .. ": unreachable under the fixture's limits")
+		assert(
+			PathRate.ratio(limits, pan, tilt) > footprintForm,
+			name .. ": its ratio is above the worst it didn't set"
+		)
+		assert(footprintForm > 0, name .. ": the reachable samples set the worst")
+	end
+end)
 
 test("a footprint applies once, before the reach bound", function()
 	local plain = Rig.fixture("probe", Rig.RING_INNER, Rig.INNER, 135, 0)
