@@ -67,7 +67,7 @@ def mitre(p1: Optional[layout.Piece], p2: Optional[layout.Piece], sz: layout.Siz
     """The wedges closing the outer corner of the turn from p1 to p2 (module docstring)."""
     if p1 is None or p2 is None or min(p1.hi - p1.lo, p2.hi - p2.lo) < layout.COPLANAR_SET or straight(p1.f, p2.f, sz):
         return []
-    at = p2.f.o
+    at = _at(p2.f.o, (p2.f.up, -sz.h / 2))   # the station's centre point, where both centre lines meet
     m = _unit(_add(p1.f.t, p2.f.t))
     out = []
     for pc, high, normal in ((p1, True, _mul(m, -1.0)), (p2, False, m)):
