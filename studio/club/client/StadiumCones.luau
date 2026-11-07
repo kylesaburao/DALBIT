@@ -40,7 +40,7 @@
 --     that head's cone destroyed, its beams and pool with its carrier (it left the rig)
 --   StadiumCones.update(cones, index, h, moved, dt, parts, frames, seq)
 --     after StadiumHeads.step and light: the cone's light from h.lit (both beams on while lit, their Color the head's
---     colour, their Brightness coneBrightness times the level when a boost lifts it over 1; the pool's quad's Color the
+--     colour, their Brightness coneBrightness at any level; the pool's quad's Color the
 --     head's colour and its Transparency seq(patchT, level), which the viewer's distance never touches), each written only
 --     when the level step or colour changes, and both beams' Transparency written only when the level step or the
 --     viewer's close step changes. The viewer is workspace.CurrentCamera, read once per sweep of the cones; with no camera
@@ -502,7 +502,7 @@ local function dim(cones: Cones, c: Cone)
 	end
 end
 
--- the beams' on and Brightness, the pool's quad's level and the head's colour on them, each written only when it moved a step
+-- the beams' on, the pool's quad's level and the head's colour on them, each written only when it moved a step
 local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: StadiumHeads.Seq)
 	local values = cones.values
 	local level = if lit.on then lit.level else 0
@@ -512,9 +512,6 @@ local function light(cones: Cones, c: Cone, lit: FixturePose.Light, seq: Stadium
 		local on = level > 0
 		c.core.Enabled, c.glow.Enabled = on, on
 		if on then
-			-- a boosted flash's level is over 1: the beams take it in Brightness, as their opacity holds at its peak
-			local brightness = values.brightness * math.max(level, 1)
-			c.core.Brightness, c.glow.Brightness = brightness, brightness
 		end
 		if on and pool ~= nil then
 			pool.quad.Transparency = seq(values.patchT, level)
