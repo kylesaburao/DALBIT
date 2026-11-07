@@ -13,6 +13,18 @@ export type Observation = { [string]: unknown }
 local Fixture = {}
 
 -- This is deliberately exact: equal infinities pass, finite rounding and NaN do not.
+local function leafDifference(actual: unknown, expected: unknown): string?
+	if actual ~= expected then
+		return string.format(": expected %s, got %s", tostring(expected), tostring(actual))
+	end
+	if type(actual) == "number" and type(expected) == "number" and actual == 0 and expected == 0 then
+		if 1 / actual ~= 1 / expected then
+			return ": signed zero differs"
+		end
+	end
+	return nil
+end
+
 -- Returns the text after the caller's path for the first difference, or nil. The path is
 -- assembled only as a failure unwinds, so a passing comparison builds no strings.
 local function difference(actual: unknown, expected: unknown): string?
@@ -31,22 +43,46 @@ local function difference(actual: unknown, expected: unknown): string?
 		end
 		return nil
 	end
-	if actual ~= expected then
-		return string.format(": expected %s, got %s", tostring(expected), tostring(actual))
-	end
-	if type(actual) == "number" and type(expected) == "number" and actual == 0 and expected == 0 then
-		if 1 / actual ~= 1 / expected then
-			return ": signed zero differs"
-		end
-	end
-	return nil
+	return leafDifference(actual, expected)
 end
 
 Fixture.difference = difference
 
+-- difference over two Fixture.copy results, without making them: a function value counts as absent on either side.
+local function liveDifference(actual: unknown, expected: unknown): string?
+	if type(actual) == "table" and type(expected) == "table" then
+		local a, b = actual :: Plain, expected :: Plain
+		for key, value in b do
+			if type(value) ~= "function" then
+				local item = a[key]
+				local found = liveDifference(if type(item) == "function" then nil else item, value)
+				if found ~= nil then
+					return "." .. tostring(key) .. found
+				end
+			end
+		end
+		for key, item in a do
+			if type(item) ~= "function" and (b[key] == nil or type(b[key]) == "function") then
+				return "." .. tostring(key) .. ": unexpected key"
+			end
+		end
+		return nil
+	end
+	return leafDifference(actual, expected)
+end
+
 -- The raised text carries the chunk:line position prefix Luau's error and assert both add.
 function Fixture.same(actual: unknown, expected: unknown, path: string)
 	local found = difference(actual, expected)
+	if found ~= nil then
+		error(path .. found)
+	end
+end
+
+-- Fixture.same for values no later step can rewrite before this call returns, compared without copying them. An
+-- expected value that a step could still rewrite is copied first (Fixture.frame), which is what exposes a shared buffer.
+function Fixture.sameLive(actual: unknown, expected: unknown, path: string)
+	local found = liveDifference(actual, expected)
 	if found ~= nil then
 		error(path .. found)
 	end
@@ -105,11 +141,12 @@ local function cursorState(value: VenueTrack.Cursor): Observation
 	return {
 		previous = if cursor ~= nil then cursor.previous() else nil,
 		epoch = if cursor ~= nil then cursor.epoch() else nil,
-		byId = Fixture.copy(value.byId),
+		byId = value.byId,
 	}
 end
 
-function Fixture.state(track: VenueTrack.Track): Observation
+-- The fields a state observation holds, still the track's own tables.
+local function stateFields(track: VenueTrack.Track): Observation
 	local forced: { [string]: unknown } = {}
 	for scene, value in track.forced do
 		if type(value) == "table" then
@@ -121,9 +158,9 @@ function Fixture.state(track: VenueTrack.Track): Observation
 		end
 	end
 	return {
-		sample = Fixture.copy(track.sample),
-		semantic = Fixture.copy(track.state),
-		inputs = Fixture.copy(track.inputs),
+		sample = track.sample,
+		semantic = track.state,
+		inputs = track.inputs,
 		events = cursorState(track.events),
 		calmEvents = cursorState(track.calmEvents),
 		puffs = cursorState(track.puffs),
@@ -133,20 +170,39 @@ function Fixture.state(track: VenueTrack.Track): Observation
 	}
 end
 
-function Fixture.frame(frame: VenueShow.Frame): Observation
+-- The fields a frame observation holds, still the frame's own tables.
+local function frameFields(frame: VenueShow.Frame): Observation
 	return {
 		trackKey = frame.trackKey,
-		heads = Fixture.copy(frame.heads),
+		heads = frame.heads,
 		headCount = frame.headCount,
 		headsHeld = frame.headsHeld,
-		room = Fixture.copy(frame.room),
-		row = Fixture.copy(frame.row),
+		room = frame.room,
+		row = frame.row,
 		accent = frame.accent,
 		allAccent = frame.allAccent,
 		energy = frame.energy,
-		events = Fixture.copy(frame.events),
-		puffs = Fixture.copy(frame.puffs),
+		events = frame.events,
+		puffs = frame.puffs,
 	}
+end
+
+function Fixture.state(track: VenueTrack.Track): Observation
+	return Fixture.copy(stateFields(track)) :: Observation
+end
+
+-- Both tracks' states compared live: nothing steps between reading them and comparing them.
+function Fixture.sameState(actual: VenueTrack.Track, expected: VenueTrack.Track, path: string)
+	Fixture.sameLive(stateFields(actual), stateFields(expected), path)
+end
+
+function Fixture.frame(frame: VenueShow.Frame): Observation
+	return Fixture.copy(frameFields(frame)) :: Observation
+end
+
+-- A frame compared live against an observation of the oracle's, copied before this frame was stepped.
+function Fixture.sameFrame(actual: VenueShow.Frame, expected: Observation, path: string)
+	Fixture.sameLive(frameFields(actual), expected, path)
 end
 
 -- Derive cases from the oracle's score, original beat knots and event lists, never

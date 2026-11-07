@@ -95,8 +95,8 @@ for _, venue in { Kit.ShowVenues.hanmadang, Kit.ShowVenues.eclipse } do
 			local input: VenueShow.Input =
 				{ trackKey = key, songTime = time, comfort = policy, scene = scene, jumped = jumped }
 			local expected = Fixture.frame(oracle.step(input))
-			Fixture.same(Fixture.frame(candidate.step(input)), expected, venue.Id .. "/" .. key .. ".frame")
-			Fixture.same(Fixture.state(getTrack(candidate, key)), Fixture.state(getTrack(oracle, key)), key .. ".state")
+			Fixture.sameFrame(candidate.step(input), expected, venue.Id .. "/" .. key .. ".frame")
+			Fixture.sameState(getTrack(candidate, key), getTrack(oracle, key), key .. ".state")
 			Fixture.same(candidate.sceneAt(key, time, scene), oracle.sceneAt(key, time, scene), key .. ".sceneAt")
 			frames += 1
 		end

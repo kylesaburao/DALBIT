@@ -3,7 +3,7 @@
 -- Run from the repository root:
 -- python3 studio/gates/luau_bundle.py studio/club/tests/show/prepared_parity.luau kit studio/npc/tests/kit.luau studio/club/client/VenueShow.luau studio/club/client/VenueTrack.luau studio/club/client/Show/ShowCore.luau studio/club/client/Show/ShowCompile.luau
 -- The authoritative VenueTrack compiler is the oracle. Every comparison checks exact
--- fields, not a rounded digest; frame observations are copied before buffers are reused.
+-- fields, not a rounded digest; the oracle's frame is copied before the candidate steps, so a shared buffer shows.
 local VenueShow = require("../../client/VenueShow")
 local VenueTrack = require("../../client/VenueTrack")
 local PreparedTypes = require("../../client/PreparedTrackTypes")
@@ -138,14 +138,14 @@ local function compare(pair: Pair, time: number, comfort: Comfort, scene: ShowTy
 	local input: VenueShow.Input =
 		{ trackKey = KEY, songTime = time, comfort = comfort, scene = scene, jumped = jumped }
 	local expected = Fixture.frame(pair.oracle.step(input))
-	local actual = Fixture.frame(pair.hydrated.step(input))
+	local actual = pair.hydrated.step(input)
 	local label =
 		string.format("%s @ %.17g calm=%s scene=%s", KEY, time, tostring(comfort.reduceMotion), tostring(scene))
-	Fixture.same(actual, expected, label .. ".frame")
+	Fixture.sameFrame(actual, expected, label .. ".frame")
 	if pair.reference ~= nil then
-		Fixture.same(Fixture.frame(pair.reference.step(input)), expected, label .. ".externalFullReference")
+		Fixture.sameFrame(pair.reference.step(input), expected, label .. ".externalFullReference")
 	end
-	Fixture.same(Fixture.state(track(pair.hydrated)), Fixture.state(track(pair.oracle)), label .. ".state")
+	Fixture.sameState(track(pair.hydrated), track(pair.oracle), label .. ".state")
 	Fixture.same(pair.hydrated.sceneAt(KEY, time, scene), pair.oracle.sceneAt(KEY, time, scene), label .. ".sceneAt")
 end
 
@@ -178,9 +178,10 @@ end)
 test("exact comparison names the full path and the exact reason on failure", function()
 	-- Catches a lost nesting level, a wrong separator, a reordered check or a lost position
 	-- prefix in the text a parity failure shows.
-	local function failure(actual: unknown, expected: unknown): string
+	local function failure(actual: unknown, expected: unknown, live: boolean?): string
+		local compareWith: (unknown, unknown, string) -> () = if live then Fixture.sameLive else Fixture.same
 		local ok, message = pcall(function(): unknown
-			Fixture.same(actual, expected, "root")
+			compareWith(actual, expected, "root")
 			return nil
 		end)
 		assert(not ok, "difference compared equal")
@@ -195,6 +196,19 @@ test("exact comparison names the full path and the exact reason on failure", fun
 	assert(unexpected == "root.a.c: unexpected key", unexpected)
 	local signedZero = failure({ a = { b = -0.0 } }, { a = { b = 0 } })
 	assert(signedZero == "root.a.b: signed zero differs", signedZero)
+	-- A live comparison raises the same text, and treats a function value as Fixture.copy does: absent.
+	local function noop() end
+	Fixture.sameLive({ a = { b = 1, f = noop } }, { a = { b = 1 } }, "root")
+	Fixture.sameLive({ a = { b = 1 } }, { a = { b = 1, f = noop } }, "root")
+	Fixture.same(Fixture.copy({ a = { b = 1, f = noop } }), { a = { b = 1 } }, "root")
+	local liveNested = failure({ a = { b = { 1, 2 } } }, { a = { b = { 1, 3 } } }, true)
+	assert(liveNested == "root.a.b.2: expected 3, got 2", liveNested)
+	local liveUnexpected = failure({ a = { b = 1, c = 2 } }, { a = { b = 1, c = noop } }, true)
+	assert(liveUnexpected == "root.a.c: unexpected key", liveUnexpected)
+	local liveZero = failure({ a = { b = -0.0 } }, { a = { b = 0 } }, true)
+	assert(liveZero == "root.a.b: signed zero differs", liveZero)
+	local liveMissing = failure({ a = { b = noop } }, { a = { b = 1 } }, true)
+	assert(liveMissing == "root.a.b: expected 1, got nil", liveMissing)
 end)
 
 test("serialized first slice uses the complete current Seoul fixture", function()
