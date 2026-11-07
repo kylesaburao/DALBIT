@@ -28,12 +28,12 @@
 --     emitters    StadiumBlastsPlan.emitters: the jets round the bowl and the one confetti id; no sparks
 --     zones       none: the stadium's haze is StadiumHaze's, off the room bus, so RoomShow's hasAtmosphere stays false
 --   SeoulRoom.fixtures(plan, kit, led) -> RoomBus.Fixtures
---     EclipseRoom.fixtures' shape, for VenueRigSession's own RoomLed: led.LedWalls one RoomLed.Fixture per domain above
+--     EclipseRoom.fixtures' shape, for RigSession's RoomBus: led.LedWalls one RoomLed.Fixture per domain above
 --     (domainId and key the id, cols its sampleCount, rows 1), led.Glass and led.Leak empty, no vip; bars the bars' domain
 --     id as key and each bar's BindingKey (its built model's Name) to its sample, nil with no bars. kit and led are
 --     unread: the runs key on their domain ids, not the bus's LED names
 --   SeoulRoom.keys(plan) -> Keys
---     the built models' names VenueRigSession binds beyond the runs: reveals the reveals' domain id as key and each
+--     the built models' names RigStadium binds beyond the runs: reveals the reveals' domain id as key and each
 --     reveal's BindingKey (its Reveal model's Name, in the Stadium section) to its sample, nil with no reveals; washes and
 --     cabinets the BindingKeys of the rows of Names.Family.Wash and Names.Family.Haze (their fixture models' Names, in the
 --     rig), in the rows' order

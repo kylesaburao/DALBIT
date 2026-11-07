@@ -7,28 +7,23 @@
 --     DalbitContext (as CityScreens finds Kit, BuildRoot's first choice); Context.Finish; VenueNames, from
 --     ReplicatedStorage.DalbitClub; and each section module present beside this one (SeoulNames.Modules).
 --   SeoulBuild.buildWith(folder, deps) -> Model: a Model named SeoulNames.Root, built unparented and parented into
---     folder when whole, carrying BuildVersion (Root.version). It holds the six section models (SeoulNames.Models) in
---     SeoulPlan's fixed order: Site, Stadium, Production, Towers, Below, Roof. For each, when its module is present
---     and its plan table isn't empty, it calls the module's build(sectionModel, plan, kit) with the whole plan, then
---     yields; a section it skips warns once, naming the reason.
+--     folder when whole, carrying BuildVersion (Root.version, the last whole-root build) and all six section versions
+--     (SeoulNames.Attr.SectionVersion, Root.version too; SeoulGraft moves one on after that). It holds the six section
+--     models (SeoulNames.Models) in SeoulPlan's fixed order: Site, Stadium, Production, Towers, Below, Roof. For each,
+--     when its module is present and its plan table isn't empty, it calls the module's build(sectionModel, plan, kit)
+--     with the whole plan, then yields; a section it skips warns once, naming the reason.
 --   SeoulBuild.swap(built) -> Model: a sibling build's swap. The live Workspace.DalbitSeoul goes to ServerStorage as
 --     <Root><SeoulNames.BackupSuffix> (refusing an existing backup) and built takes its place. It refuses a built root
 --     already in the DataModel and a Workspace holding more than one root, so there is never a duplicate. The result
 --     is the same tree with the same names; a Model it splits keeps its PrimaryPart.
--- The limit is Root.chunk + Kit.SeoulSwap.overCap parts. No single write moves more than the limit, and each tree is
--- scanned once, before anything moves: an instance holding at most the limit moves whole, of any class and whatever it
--- holds; one over it is split, moving with none of its children, and each child then answers the same rule. So each
--- piece leaves its parent at most once and comes back once, at any depth.
--- Nothing runs long without a yield (Build5o's rule, docs/ops/studio-mcp.md "Long runs must yield"). The scan yields
--- every limit instances. A write into or out of the DataModel yields first with task.wait() if it would take the
--- stretch since the last yield past the limit, where a write counts its parts and at least 1, so a stretch holds at
--- most the limit in parts and in writes, across both trees of a swap. Taking apart a tree outside the DataModel touches
--- no live world, so it doesn't wait.
+-- The move is SwapMover's. Its limit is Root.chunk + Kit.SeoulSwap.overCap parts: no single write and no stretch between
+-- yields moves more, across both trees of a swap, and each tree is scanned once, before anything moves.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulBuild. Mirror of studio/context/SeoulBuild.luau in the project
 -- folder.
 local ServerStorage = game:GetService("ServerStorage")
 local SeoulNames = require("./SeoulNames")
 local SeoulParts = require("./SeoulParts")
+local SwapMover = require("./SwapMover")
 
 type SeoulPlan = SeoulParts.SeoulPlan
 type SeoulKit = SeoulParts.SeoulKit
@@ -68,6 +63,7 @@ function SeoulBuild.buildWith(folder: Instance, deps: Deps): Model
 	root.Name = SeoulNames.Root
 	root:SetAttribute(SeoulNames.Attr.BuildVersion, plan.Root.version)
 	for _, s in sections(plan) do
+		root:SetAttribute(SeoulNames.Attr.SectionVersion[s.model], plan.Root.version)
 		local m = Instance.new("Model")
 		m.Name = s.model
 		m.Parent = root
@@ -119,126 +115,6 @@ function SeoulBuild.build(folder: Instance): Model
 end
 
 -- ---------------------------------------------------------------- swap into the place
--- One write of a split tree: inst goes to parent carrying parts parts.
-type Step = {
-	inst: Instance,
-	parent: Instance,
-	parts: number,
-}
-
--- A tree's moves. rootParts is what the root's own write carries; steps lists the pieces outside the root, each
--- piece's step before its children's; primaries are the split Models' PrimaryParts.
-type MovePlan = {
-	root: Instance,
-	rootParts: number,
-	steps: { Step },
-	primaries: { [Model]: BasePart },
-}
-
-local function ownParts(inst: Instance): number
-	return if inst:IsA("BasePart") then 1 else 0
-end
-
--- A function that yields once per every calls.
-local function yieldEvery(every: number): () -> ()
-	local seen = 0
-	return function()
-		seen += 1
-		if seen >= every then
-			seen = 0
-			task.wait()
-		end
-	end
-end
-
--- The parts each instance under root would carry (itself and its descendants); an instance holding none has no entry.
-local function partCounts(root: Instance, breathe: () -> ()): { [Instance]: number }
-	local counts: { [Instance]: number } = { [root] = ownParts(root) }
-	for _, d in root:GetDescendants() do
-		if d:IsA("BasePart") then
-			local at: Instance? = d
-			while at ~= nil and at ~= root do
-				counts[at] = (counts[at] or 0) + 1
-				at = at.Parent
-			end
-			counts[root] += 1
-		end
-		breathe()
-	end
-	return counts
-end
-
--- Appends the steps of inst's children, inst being over limit.
-local function splitInto(
-	plan: MovePlan,
-	inst: Instance,
-	counts: { [Instance]: number },
-	limit: number,
-	breathe: () -> ()
-)
-	if inst:IsA("Model") and inst.PrimaryPart ~= nil then
-		plan.primaries[inst] = inst.PrimaryPart
-	end
-	for _, child in inst:GetChildren() do
-		local parts = counts[child] or 0
-		local whole = parts <= limit
-		table.insert(plan.steps, { inst = child, parent = inst, parts = if whole then parts else ownParts(child) })
-		if not whole then
-			splitInto(plan, child, counts, limit, breathe)
-		end
-		breathe()
-	end
-end
-
--- Scans root, once, and decides every write of its move.
-local function planMove(root: Instance, limit: number): MovePlan
-	local breathe = yieldEvery(limit)
-	local counts = partCounts(root, breathe)
-	local whole = counts[root] <= limit
-	local plan: MovePlan =
-		{ root = root, rootParts = if whole then counts[root] else ownParts(root), steps = {}, primaries = {} }
-	if not whole then
-		splitInto(plan, root, counts, limit, breathe)
-	end
-	return plan
-end
-
--- The call made before each paced write, with the parts it carries: yields first if the write would take the stretch
--- past limit.
-local function paceTo(limit: number): (parts: number) -> ()
-	local moved = 0
-	return function(parts: number)
-		local weight = math.max(parts, 1)
-		if moved + weight > limit then
-			task.wait()
-			moved = 0
-		end
-		moved += weight
-	end
-end
-
--- Carries out a plan: the pieces leave deepest first, the emptied root moves, then the pieces return top down.
-local function runMove(plan: MovePlan, parent: Instance, pace: (parts: number) -> ())
-	local leavesDataModel = plan.root:IsDescendantOf(game)
-	local steps = plan.steps
-	for i = #steps, 1, -1 do
-		local step = steps[i]
-		if leavesDataModel then
-			pace(step.parts)
-		end
-		step.inst.Parent = nil
-	end
-	pace(plan.rootParts)
-	plan.root.Parent = parent
-	for _, step in steps do
-		pace(step.parts)
-		step.inst.Parent = step.parent
-	end
-	for model, primary in plan.primaries do
-		model.PrimaryPart = primary
-	end
-end
-
 local function roots(): { Instance }
 	local out = {}
 	for _, c in workspace:GetChildren() do
@@ -261,15 +137,15 @@ function SeoulBuild.swap(built: Model): Model
 			`SeoulBuild.swap: ServerStorage.{backup} exists already: delete it or keep the live {SeoulNames.Root}`
 		)
 	end
-	local builtPlan = planMove(built, limit)
-	local pace = paceTo(limit)
+	local builtMove = SwapMover.plan(built, limit)
+	local pace = SwapMover.pacer(limit)
 	if #live == 1 then
-		local oldPlan = planMove(live[1], limit)
+		local oldMove = SwapMover.plan(live[1], limit)
 		live[1].Name = backup
-		runMove(oldPlan, ServerStorage, pace)
+		SwapMover.run(oldMove, ServerStorage, pace)
 	end
 	built.Name = SeoulNames.Root
-	runMove(builtPlan, workspace, pace)
+	SwapMover.run(builtMove, workspace, pace)
 	task.wait()
 	return built
 end

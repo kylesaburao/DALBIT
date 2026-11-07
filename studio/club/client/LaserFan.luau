@@ -26,14 +26,14 @@
 --     has no class warns once and runs its built fan. nil (not a laser) when the model has no Lens with an Origin and a
 --     first target; warned once when it has a target its beams don't reach in order. old is the record it replaces: the
 --     lens and beams old holds keep the built values old read, so a bind during the show never takes the show's for built
---   LaserFan.write(fan, l, f, colours, dt)
+--   LaserFan.write(fan, l, f, colours, dt, gate?)
 --     the room's laser frame f on the laser through LaserSystem.drive. With f.shape (RoomTypes.LaserShape) every beam takes the
 --     shape in place of its ray: lit at FixturePose.level of the shape's level, the accent's colour (white on its white, as
 --     a white ray is), its Transparency, Brightness and width as a ray's, aimed at its share of the fan up the column
 --     TowerShapes picks from the plan's Pylons and the laser's row, at values.shapes, its length the aim's reach: no scan
 --     window, reach or clip, only the cast. It casts when the offset or scan moved, at the refresh, or on its first lit frame.
 --     A laser with no tower, or a fan with no values.shapes, stays dark, warned once. Otherwise beam k from ray k: its level FixturePose.rayLevel,
---     on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness times f.brightness
+--     through gate (nil: none; StadiumRig's turns, LaserGroups.level, for a frame neither shaped nor limited) where f has the ray, on while over 0. A lit beam's Transparency is seq(values.laserT, level), its Brightness values.brightness times f.brightness
 --     (showing a colour, not the palette's white: values.brightnessColour where set, whatever f.brightness, as that cap is
 --     what keeps the colour; the level's Transparency fades it), its width values.width times f.width, its colour VenueColours.ray of colours (a ColorSequence made
 --     once per colour), with values.emission as its LightEmission where set. With a scan its line runs from the origin at
@@ -98,6 +98,8 @@ export type Values = {
 export type Look = { LaserT: number, LaserWidth: number, SweepScale: number }
 export type Seq = (t: number, level: number) -> NumberSequence
 export type Warn = (key: string, message: string) -> ()
+-- ray k's level to show, from its own level q and whether it is valid
+export type Gate = (k: number, q: number, valid: boolean) -> number
 export type Deps = {
 	values: Values,
 	seq: Seq,
@@ -170,6 +172,7 @@ export type Fan = {
 	frame: RoomTypes.LaserFrame?,
 	colours: VenueColours.Colours?,
 	dt: number,
+	gate: Gate?,
 	-- each colour's key, its ColorSequence and its Color3, made once
 	keys: { [ShowTypes.Vec3]: string },
 	sequences: { [string]: ColorSequence },
@@ -337,6 +340,10 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 	local colour = if ray ~= nil then VenueColours.ray(colours, ray.role) else colours.palette.white
 	out.accented = colour ~= colours.palette.white
 	local q = FixturePose.rayLevel(ray, values.steps)
+	local gate = fan.gate
+	if gate ~= nil and ray ~= nil then
+		q = gate(k, q, ray.valid)
+	end
 	if ray == nil or q <= 0 then
 		e.due = true
 		return
@@ -461,6 +468,7 @@ function LaserFan.new(deps: Deps): Fan
 		frame = nil,
 		colours = nil,
 		dt = 0,
+		gate = nil,
 		keys = {},
 		sequences = sequences,
 		lensColours = lensColours,
@@ -631,8 +639,15 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 	}
 end
 
-function LaserFan.write(fan: Fan, l: Laser, f: RoomTypes.LaserFrame, colours: VenueColours.Colours, dt: number)
-	fan.laser, fan.frame, fan.colours, fan.dt = l, f, colours, dt
+function LaserFan.write(
+	fan: Fan,
+	l: Laser,
+	f: RoomTypes.LaserFrame,
+	colours: VenueColours.Colours,
+	dt: number,
+	gate: Gate?
+)
+	fan.laser, fan.frame, fan.colours, fan.dt, fan.gate = l, f, colours, dt, gate
 	fan.one[1] = l.unit
 	LaserSystem.drive(fan.one, fan.aim, fan.drive)
 end

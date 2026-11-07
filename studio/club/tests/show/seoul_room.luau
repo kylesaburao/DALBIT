@@ -488,14 +488,11 @@ test("the stadium's rays are coloured but on a hit; ECLIPSE's params leave it to
 	end)
 end)
 
-test("the quiet scenes light more than ECLIPSE's, and a ring chase runs", function()
-	local chases = 0
-	for _, row in ROWS do
-		if row.laser.relationship == RoomNames.Relationship.RingChase then
-			chases += 1
-		end
+test("the quiet scenes light more than ECLIPSE's, and every scene moves in mirrored pairs", function()
+	for scene, row in ROWS do
+		local mirrored = row.laser.relationship == RoomNames.Relationship.Mirrored
+		assert(mirrored or row.laser.activeShare == 0, `{scene} lights lasers and isn't mirrored`)
 	end
-	assert(chases > 0, "no scene chases round the ring")
 	for _, name in { "Void", "Nocturne" } do
 		local scene = (ShowNames.SceneId :: any)[name]
 		assert(
