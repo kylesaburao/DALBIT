@@ -5,10 +5,11 @@
 --       with Kit's client values, SkySync, DalbitClub with the modules and RaveRig), the local player;
 --     run(w, name, src), play(w, from, frames, reversed?, each?, dt?), level(t), DT and FRAMES: a script run in a world and
 --       its frames at 60 a second;
---     writes(opts, scripts, reversed?) and baseWrites(opts): every write of a run; openLog() and closeLog() around a
---       test's own run;
---     the log filters and checks the parts share, over RaveRoblox's targets (offHaze, offStick, offLens, hazeWrites,
---       sameLogs, byFrame, isLoop, poseCount), the Kit views (withShow, withHeads, KIT_TODAY, ROOM_OFF, ROOM_ON), the rig's values (TRACK_CLUB,
+--     writes(opts, scripts, reversed?, keep?) and baseWrites(opts, keep?): a run's writes, every one or those a keep passes
+--       (RaveRoblox.keepAny); openLog(keep?) and closeLog() around a test's own run; once(fn) fn's results kept per first
+--       two arguments (by identity), for a run several tests read the same way and none changes;
+--     the log filters and checks the parts share, over RaveRoblox's targets (offHaze, offStick, offLens, onHazeEmitter,
+--       hazeWrites, sameLogs, byFrame, isLoop, poseCount), the Kit views (withShow, withHeads, KIT_TODAY, ROOM_OFF, ROOM_ON), the rig's values (TRACK_CLUB,
 --       TRACK_HARD, TEST_MAP, RIG_ATTRS, LED_WHITE, BUILT_BLUE, BUILT_LENS, ROOM_TILES, tileAt, FLASH_HEADS) and the bus
 --       helpers (clearBus, withPoses).
 -- Its state is RaveRoblox.state and the world each run makes.
@@ -85,9 +86,11 @@ export type Mock = {
 	FRAMES: number,
 	writes: Helper,
 	baseWrites: Helper,
+	once: Helper,
 	offHaze: Helper,
 	offStick: Helper,
 	offLens: Helper,
+	onHazeEmitter: Helper,
 	hazeWrites: Helper,
 	sameLogs: Helper,
 	withHeads: Helper,
@@ -106,6 +109,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	local openLog = RaveRoblox.openLog
 	local closeLog = RaveRoblox.closeLog
 	local logWrite = RaveRoblox.logWrite
+	local wanted = RaveRoblox.wanted
 	local targetsOf = RaveRoblox.targetsOf
 	local targetFilter = RaveRoblox.targetFilter
 	local lineHead = RaveRoblox.lineHead
@@ -317,7 +321,10 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			local log = state.log
 			if state.posesOn and log then
 				for i, p in parts do
-					logWrite(log, path(p) .. ".Pose", tostring(frames[i]))
+					local target = path(p) .. ".Pose"
+					if wanted(target) then
+						logWrite(log, target, tostring(frames[i]))
+					end
 				end
 			end
 		end
@@ -775,8 +782,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 
 	local FRAMES = 40 * 60
 
-	-- every write of a run: today's ClubRig alone, or the hooked ClubRig with RaveRig
-	local function writes(opts: any, scripts: { string }, reversed: boolean?)
+	-- a run's writes (with a keep, those it passes): today's ClubRig alone, or the hooked ClubRig with RaveRig
+	local function writes(opts: any, scripts: { string }, reversed: boolean?, keep: any?)
 		local w = world(opts)
 		for _, name in scripts do
 			-- today's ClubRig (Base), PREV's (Prev) and SPLIT's (Split) run as the ClubRig script
@@ -788,19 +795,39 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			local asClubRig = name == "Base" or name == "Prev" or name == "Split"
 			run(w, asClubRig and "ClubRig" or name, src)
 		end
-		openLog()
+		openLog(keep)
 		play(w, 0, FRAMES, reversed)
 		local out = closeLog()
 		return out, w
 	end
 	-- today's ClubRig alone, under ClubRig's name, so its log lines read the same
-	local function baseWrites(opts: any)
+	local function baseWrites(opts: any, keep: any?)
 		local w = world(opts)
 		run(w, "ClubRig", baseSrc)
-		openLog()
+		openLog(keep)
 		play(w, 0, FRAMES)
 		local out = closeLog()
 		return out
+	end
+	-- fn with its results kept per its first two arguments (by identity, nil a key of its own): one run for tests that read
+	-- the same run, so none may change what it returns
+	local ONCE_NONE = {}
+	local function once(fn: Helper): Helper
+		local memo: { [any]: { [any]: any } } = {}
+		return function(a: any?, b: any?)
+			local ka: any, kb: any = if a == nil then ONCE_NONE else a, if b == nil then ONCE_NONE else b
+			local byB = memo[ka]
+			if byB == nil then
+				byB = {}
+				memo[ka] = byB
+			end
+			local kept = byB[kb]
+			if kept == nil then
+				kept = table.pack(fn(a, b))
+				byB[kb] = kept
+			end
+			return table.unpack(kept, 1, kept.n)
+		end
 	end
 
 	-- the lines off the pit's haze (the Wash model: its emitters and the accent's patches), which the silhouette haze
@@ -939,9 +966,11 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		FRAMES = FRAMES,
 		writes = writes,
 		baseWrites = baseWrites,
+		once = once,
 		offHaze = offHaze,
 		offStick = offStick,
 		offLens = offLens,
+		onHazeEmitter = onHazeEmitter,
 		hazeWrites = hazeWrites,
 		sameLogs = sameLogs,
 		withHeads = withHeads,
