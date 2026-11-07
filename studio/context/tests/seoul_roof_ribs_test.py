@@ -22,11 +22,15 @@ sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
+import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_ribs as ribs  # noqa: E402
+import seoul_roof_ribs_corner as corner  # noqa: E402
+import seoul_roof_ribs_cross as cross  # noqa: E402
 import seoul_roof_ribs_follow as follow  # noqa: E402
 import seoul_roof_ribs_layout as layout  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
+from seoul_plan_luau import DIGITS  # noqa: E402
 
 TOL = 1e-6
 SEED = 121                # the random frames' seed (answer 121's lattice)
@@ -130,6 +134,124 @@ def test_follow():
     check(math.dist(base, want) < TOL, "a turned wedge's base bottom stays on the drawn back piece end")
 
 
+def _piece_ends(parts):
+    return [((p.c[0] + k * p.ex[0] * p.sx / 2, p.c[1] + k * p.ex[1] * p.sx / 2), geom.unit2((p.ex[0], p.ex[1])))
+            for p in parts for k in (-1.0, 1.0)]
+
+
+def test_uncrossed():
+    """seoul_roof_ribs_cross.uncrossed finds a stretch with no crossing and takes its bearing from a steep one."""
+    steep, shallow = (math.sqrt(0.5), math.sqrt(0.5)), (1.0, 0.0)
+    limit = cross.UNCROSSED_PITCHES * dims.RIB_PITCH
+    pts = [(10.0, steep), (10.0 + limit / 2, shallow), (10.0 + limit * 2, steep)]
+    got = cross.uncrossed((0.0, 10.0 + limit * 3), pts, limit, (1.0, 0.0), 0.5)
+    check(len(got) == 1 and got[0][2] == steep, "an uncrossed stretch is found, bearing from a steep crossing (%s)" % got)
+
+
+def check_crossed(shell, lat):
+    """Every rib of either family is crossed (the user's "Continue the diamonds" and "Close everything"): over its built
+    extent (seoul_roof_ribs_cross.runs) it meets at least one piece end of the other family or a diamond-angle piece."""
+    by_sid = {}
+    for p in lat.parts:
+        if p.component == layout.C_RIB:
+            by_sid.setdefault(p.sid, []).append(p)
+    reach = dims.RIB_W + dims.RIB_H
+    bad = []
+    for k, families in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
+        for fam, lines in zip((layout.FIRST, layout.SECOND), families):
+            prefix = "house.roof.rib.%d." % k
+            others = _piece_ends([p for sid, ps in by_sid.items() if sid.startswith(prefix)
+                                  and int(sid.split(".")[4]) != fam for p in ps])
+            for line in lines:
+                own = by_sid.get(layout.RIB_ID % (k, fam, line.index), [])
+                if len(own) == 0:
+                    continue
+                r = layout.RibLine(k, fam, line.index, line, geom.unit2((line.b[0] - line.a[0], line.b[1] - line.a[1])),
+                                   math.dist(line.a, line.b), None, None)
+                extents = cross.runs(r, own, dims.RIB_W)
+                a, b = extents[0][0], extents[-1][1]
+                if not any(a <= s <= b for s, _ in cross.crossings(r, others, reach)):
+                    bad.append((k, fam, line.index, round(a), round(b)))
+    check(len(bad) == 0, "every rib of either family is crossed (%d ribs with no crossing: %s)" % (len(bad), bad[:6]))
+
+
+CAP_SINE = 0.04          # test_caps' turn (a slight one, as the lattice's are)
+CAP_ROLL = 0.05          # radians: the second bar's roll about its run, so the two reaches across the turn differ
+BAR = (12.0, 1.6, 3.2)   # test_caps' bars: length, width, depth (the rib's section)
+CELL = 8.0               # studs: test_stations' hash cell
+
+
+def test_caps():
+    """A slight turn whose two bars' reaches across it differ: the larger's end pokes past the other's outer face
+    (corner.pokes); corner.caps draws it back by the poke over the turn's sine, after which neither end pokes and a cap
+    of the bar's section over the length drawn back holds that end's shortfall probe (the gate's corner gap 0)."""
+    t1, t2 = (1.0, 0.0, 0.0), _unit((1.0, 0.0, -CAP_SINE))
+    up1 = (0.0, 0.0, 1.0)
+    up2 = _unit(_cross(_cross(t2, up1), t2))
+    b2 = _cross(t2, up2)
+    up2 = _unit(tuple(u * math.cos(CAP_ROLL) + b * math.sin(CAP_ROLL) for u, b in zip(up2, b2)))
+    length, w, h = BAR
+    M = corner.box(tuple(-length / 2 * c for c in t1), t1, up1, length, w, h)
+    N = corner.box(tuple(length / 2 * c for c in t2), t2, up2, length, w, h)
+    g = corner.corner(M, N, layout.JOINT_TOL, corner.BACK_SHARE)
+    check(g is not None and max(corner.pokes(g)[:2]) > layout.JOINT_TOL, "test_caps' turn pokes before its cap")
+    cuts = corner.caps(M, N, layout.JOINT_TOL, corner.BACK_SHARE)
+    check(sum(1 for c in cuts if c > 0.0) == 1, "one end draws back (%s)" % (cuts,))
+    k = 0 if cuts[0] > 0.0 else 1
+    bar, cut = (M, N)[k], cuts[k]
+    run = bar.axes[0] if k == 0 else tuple(-c for c in bar.axes[0])
+    short = corner.Box(tuple(c - r * cut / 2 for c, r in zip(bar.c, run)), bar.axes, (bar.size[0] - cut,) + bar.size[1:])
+    cap = corner.Box(tuple(c + r * (bar.size[0] - cut) / 2 for c, r in zip(bar.c, run)), bar.axes, (cut,) + bar.size[1:])
+    M2, N2 = (short, N) if k == 0 else (M, short)
+    pad = sc.kit_detail("COPLANAR_SET")
+    closers = corner.closers(M, N, layout.JOINT_TOL, corner.BACK_SHARE, pad, (M2, N2), [cap])
+    solids = [cap] + [(corner.box(c, ex, ey, *size), True) for c, ex, ey, size in closers]
+    for g2 in (corner.corner(M2, N2, layout.JOINT_TOL, corner.BACK_SHARE),
+               corner.corner(N2, M2, layout.JOINT_TOL, corner.BACK_SHARE)):
+        check(g2 is not None and max(corner.pokes(g2)[:2]) <= layout.JOINT_TOL + TOL, "no end pokes once capped")
+        check(g2 is not None and g2.gap(solids) <= layout.JOINT_TOL, "the cap and the mitre's closers close the turn "
+              "(gap %.4f)" % (-1.0 if g2 is None else g2.gap(solids)))
+
+
+def _read(p):
+    """A lattice part as the plan holds it and the gate reads it: its box (rounded) and whether it is a wedge."""
+    row = layout.part_row(p)
+    if p.shape == rows.SHAPE_BOX:
+        return corner.read(row, rows.corners, DIGITS), False
+    return corner.box(p.c, p.ex, p.ey, p.sx, p.sy, p.sz), True
+
+
+def test_stations(lat):
+    """Every station between two pieces the joints gate reads as members (bars JOINT_ASPECT times their section) is
+    closed under the gate's corner measure on the rows as written (corner.corner: its gap with the lattice's other
+    parts as solids, and its poke), or reads as straight on."""
+    aspect = sc.kit_detail("JOINT_ASPECT")
+    cells = {}
+    for i, p in enumerate(lat.parts):
+        cells.setdefault(tuple(int(c // CELL) for c in p.c), []).append(i)
+    bad, n = [], 0
+    for j1, j2 in zip(lat.joints, lat.joints[1:]):
+        if j1.point is None or j2.point is None or not j1.high or j2.high or j1.point != j2.point:
+            continue
+        pa, pb = lat.parts[j1.part], lat.parts[j2.part]
+        if min(pa.sx, pb.sx) < aspect * max(pa.sy, pa.sz):
+            continue
+        M, N = _read(pa)[0], _read(pb)[0]
+        seen = [g for g in (corner.corner(M, N, layout.JOINT_TOL, corner.BACK_SHARE),
+                            corner.corner(N, M, layout.JOINT_TOL, corner.BACK_SHARE)) if g is not None]
+        if len(seen) == 0:
+            continue
+        n += 1
+        at = tuple(int(c // CELL) for c in seen[0].P)
+        near = [_read(lat.parts[i]) for d in [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
+                for i in cells.get(tuple(a + b for a, b in zip(at, d)), []) if i not in (j1.part, j2.part)]
+        worst = max(max(g.gap(near), max(corner.pokes(g)[:2])) for g in seen)
+        if worst > layout.JOINT_TOL:
+            bad.append((j1.part, j2.part, round(worst, 4)))
+    check(n > 0 and len(bad) == 0, "every member station of the lattice closes under the gate's corner (%d stations, "
+          "%d open: %s)" % (n, len(bad), bad[:6]))
+
+
 def test_build(ctx):
     ins = roof.inputs(ctx)
     w = ctx.rows()
@@ -154,8 +276,9 @@ def test_build(ctx):
     check(all(w.parts_in(i + 1) <= chunk for i in range(len(models))),
           "every Lattice model at most %d parts" % chunk)
     check(all(m[0] == layout.MODEL_LATTICE % (i + 1) for i, m in enumerate(models)), "the models are LatticeNN in order")
+    test_stations(lat)
     kinds = {p.component for p in lat.parts}
-    check(kinds == {layout.C_RIB, layout.C_FILL, layout.C_PLATE, layout.C_BOLT, layout.C_NODE_TENON},
+    check(kinds == {layout.C_RIB, layout.C_FILL, layout.C_CAP, layout.C_PLATE, layout.C_BOLT, layout.C_NODE_TENON},
           "every kind of lattice part is built (%s)" % sorted(kinds))
     root = ins.shell.root
     outside = [p.c for p in lat.parts if p.component == layout.C_RIB and not ins.shell.inside(p.c[0], p.c[1])]
@@ -165,6 +288,10 @@ def test_build(ctx):
     per_node = 1 + dims.NODE_BOLTS + layout.NODE_TENONS
     check(lat.counts[layout.N_NODE_PARTS] == per_node * lat.counts[layout.N_NODES] == dims.PARTS_PER_NODE * len(lat.nodes),
           "each node is a plate, its bolt caps and two tenon ends (dims.PARTS_PER_NODE)")
+    check_crossed(ins.shell, lat)
+    check(lat.counts[layout.N_CROSS] > 0 and lat.counts[layout.N_CROSS_LEFT] == 0,
+          "the diamond-angle pieces are built, none left out (%d, %d)"
+          % (lat.counts[layout.N_CROSS], lat.counts[layout.N_CROSS_LEFT]))
     for key in (layout.N_NO_STOP, layout.N_OFF_SOLID):
         check(lat.counts[key] == 0, "no rib end left off what it meets (%s: %d)" % (key, lat.counts[key]))
     print("INFO roof lattice counts: " + ribs._counts_line(lat.counts))
@@ -182,6 +309,8 @@ def main():
     test_angles()
     test_node_clearance()
     test_follow()
+    test_uncrossed()
+    test_caps()
     test_build(make_ctx())
     if failures:
         sys.exit(1)

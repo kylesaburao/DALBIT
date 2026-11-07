@@ -9,8 +9,10 @@ the district's ground plate is walkable (the plate covers all but the cuts).
 - Blocked: a part reaching more than a riser over grade with its bottom under a standing head (grade + Plan.AVATAR_H).
 - Open: neither; a top lower than a riser under grade (the raft's top at a hull corner) is open, as is the void.
 The below-street heads are left out: the Towers BelowHeads rows' stair, shaft and landing and the Arrivals rect.
-A check fails for a tower when an open 4-connected component holds a 2 by 2 block of cells (a player fits) and touches
-a walkable cell, and lists each such component's area and extent.
+A check fails for a tower when an open 4-connected component holds a FIT by FIT block of cells (an opening PLAYER_W wide,
+Plan.PLAYER_W, the narrowest a player collides, at any alignment to the grid) and touches a walkable cell, and lists each
+such component's area and extent. FRINGE is one PLAYER_W round the footprint. A self-test plants a gap (one Gust walk tile
+and its bed dropped) and requires the check to report one.
 Run from the repo root:
     python3 studio/context/tests/seoul_tower_feet_test.py
 Prints PASS or FAIL per tower, then ALL PASS or the failure count; exits 1 on a failure.
@@ -37,15 +39,20 @@ import seoul_towers as ST  # noqa: E402
 import seoul_towers_layout as TLY  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
 
-CELL = 0.5            # studs: the grid's cell, half a stud, so a 2 by 2 block is a stud square a player stands in
-FRINGE = 1.0          # studs: the band round the footprint the grid covers, where the Site's ground meets the tower
-FIT = 2               # cells: an open block this many cells square is a gap a player falls through
+CELL = 0.5            # studs: the grid's cell
+STEP = PLAN["CP"]["P"]["STAIR_RISER"]
+HEAD = PLAN["CP"]["P"]["AVATAR_H"]
+WIDTH = PLAN["CP"]["P"]["PLAYER_W"]   # studs: the narrowest a player collides; an opening this wide is a gap
+FIT = int(WIDTH / CELL)   # cells: an opening WIDTH wide holds at least this many cell centres each way, at any alignment
+FRINGE = WIDTH        # studs: the band round the footprint the grid covers, one player width
+PLANT_TOWER = "GUST"  # the planted gap's tower (nameEn)
+PLANT_TILE = (1341.548, 38.478)   # plan x, y of the Gust walk tile the self-test drops
+PLANT_TOL = 0.01      # studs: the match to PLANT_TILE
+PLANT_MIN_AREA = 1.0  # studs squared: the planted gap must report more than this
 PLATE_CUTS = "PlateCuts"   # seoul_site's District key of the ground plate's cuts (rects {x0, y0, x1, y1})
 RECT = ("x0", "y0", "x1", "y1")
 HEADS = (DP.HEAD_STAIR, DP.HEAD_SHAFT, DP.HEAD_LANDING)
 P = SR._P
-STEP = PLAN["CP"]["P"]["STAIR_RISER"]
-HEAD = PLAN["CP"]["P"]["AVATAR_H"]
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 results = []
 
@@ -194,44 +201,53 @@ def points(rows):
     return [(p["x"], p["y"]) for p in rows]
 
 
-def classify(foot, parts, grade, cuts, holes):
-    """(xs, ys, walk, blocked, open) over the footprint and its fringe."""
-    lo = np.min(foot, axis=0) - FRINGE
-    hi = np.max(foot, axis=0) + FRINGE
-    xs, ys = np.meshgrid(np.arange(lo[0] + CELL / 2, hi[0], CELL), np.arange(lo[1] + CELL / 2, hi[1], CELL))
-    domain = inside(xs, ys, foot) | near(xs, ys, foot, FRINGE)
+def ground(xs, ys, parts, grade, cuts, holes):
+    """(walk, blocked, gap) over the 1D points xs, ys: the plate (walkable outside its cuts), then each part's extent."""
     walk = np.ones(xs.shape, bool)
     for r in cuts:
         walk &= ~((xs >= r["x0"]) & (xs <= r["x1"]) & (ys >= r["y0"]) & (ys <= r["y1"]))
     blocked = np.zeros(xs.shape, bool)
+    lo, hi = (xs.min(), ys.min()), (xs.max(), ys.max())
     for row, box in parts:
         if box[3] < lo[0] or box[0] > hi[0] or box[4] < lo[1] or box[1] > hi[1] or box[2] >= grade + HEAD \
                 or box[5] < grade - STEP:
             continue
-        i0, i1 = max(0, int((box[1] - lo[1]) / CELL)), min(xs.shape[0], int((box[4] - lo[1]) / CELL) + 1)
-        j0, j1 = max(0, int((box[0] - lo[0]) / CELL)), min(xs.shape[1], int((box[3] - lo[0]) / CELL) + 1)
-        if i0 >= i1 or j0 >= j1:
+        sel = np.nonzero((xs >= box[0]) & (xs <= box[3]) & (ys >= box[1]) & (ys <= box[4]))[0]
+        if len(sel) == 0:
             continue
-        z0, z1 = extent(row, xs[i0:i1, j0:j1], ys[i0:i1, j0:j1])
+        z0, z1 = extent(row, xs[sel], ys[sel])
         hit = ~np.isnan(z1)
         top = np.where(hit, z1, -np.inf)
-        walk[i0:i1, j0:j1] |= hit & (np.abs(top - grade) <= STEP)
-        blocked[i0:i1, j0:j1] |= hit & (top > grade + STEP) & (np.where(hit, z0, np.inf) < grade + HEAD)
+        walk[sel] |= hit & (np.abs(top - grade) <= STEP)
+        blocked[sel] |= hit & (top > grade + STEP) & (np.where(hit, z0, np.inf) < grade + HEAD)
     kept = np.zeros(xs.shape, bool)
     for poly in holes:
         kept |= inside(xs, ys, poly)
     walk &= ~blocked
-    gap = domain & ~walk & ~blocked & ~kept
-    return xs, ys, walk & domain, gap
+    return walk, blocked, ~walk & ~blocked & ~kept
+
+
+def classify(foot, parts, grade, cuts, holes, cell=CELL, fringe=FRINGE):
+    """(xs, ys, walk, gap) over the footprint and its fringe on a grid of cell, the 2D arrays; only the domain's cells
+    are evaluated."""
+    lo = np.min(foot, axis=0) - fringe
+    hi = np.max(foot, axis=0) + fringe
+    xs, ys = np.meshgrid(np.arange(lo[0] + cell / 2, hi[0], cell), np.arange(lo[1] + cell / 2, hi[1], cell))
+    domain = inside(xs, ys, foot) | near(xs, ys, foot, fringe)
+    walk, _, gap = ground(xs[domain], ys[domain], parts, grade, cuts, holes)
+    walk2, gap2 = np.zeros(xs.shape, bool), np.zeros(xs.shape, bool)
+    walk2[domain], gap2[domain] = walk, gap
+    return xs, ys, walk2, gap2
 
 
 def gaps(xs, ys, walk, gap):
     """The open components a player fits in that touch walkable ground: [(area, x0, x1, y0, y1)]."""
     fits = gap.copy()
-    for di, dj in ((1, 0), (0, 1), (1, 1)):
-        fits[:-1, :-1] &= gap[di:gap.shape[0] - 1 + di, dj:gap.shape[1] - 1 + dj]
-    fits[-1, :] = False
-    fits[:, -1] = False
+    for di in range(FIT):
+        for dj in range(FIT):
+            shifted = np.zeros_like(gap)
+            shifted[:gap.shape[0] - di, :gap.shape[1] - dj] = gap[di:, dj:]
+            fits &= shifted
     label = np.zeros(gap.shape, np.int64)
     out = []
     rows, cols = gap.shape
@@ -256,24 +272,58 @@ def gaps(xs, ys, walk, gap):
     return [o[1:] for o in out if o[0]]
 
 
-def main():
-    plan = load_plan()
+def tower_setup(plan, report=False):
+    """(feet, grade, cuts, holes): the tower footprints, the lobby grade, the plate cuts and the excluded openings."""
     objects, constants, _ = PLAN["load_archive"]()
     ctx = PLAN["Ctx"](objects, constants)
     feet = [(f["name"], np.array(f["points"])) for f in ST.footprints(ctx) if f["part"] == ST.FOOTPRINT_TOWER]
     towers = plan[{stem: key for key, stem in PLAN["SECTIONS"]}[Path(ST.__file__).stem]]
     arrivals, heads = towers[TLY.KEY_ARRIVALS], towers[DP.KEY_BELOW_HEADS]
     grades = {row["z"] for row in arrivals.values()}
-    check(len(grades) == 1, f"one grade for every tower's lobby floor (Arrivals z): {sorted(grades)}")
+    if report:
+        check(len(grades) == 1, f"one grade for every tower's lobby floor (Arrivals z): {sorted(grades)}")
     grade = min(grades)
     holes = [rect_poly(r) for r in arrivals.values()]
     holes += [points(row[k]["poly"]) for row in heads.values() for k in HEADS]
     cuts = plan[PLAN["SITE_KEY"]][SS.DISTRICT_KEY][PLATE_CUTS]
+    return feet, grade, cuts, holes
+
+
+def tower_gaps(plan, parts, report=False):
+    """{tower name: gaps} for the plan's tower feet, from the decoded solid rows."""
+    feet, grade, cuts, holes = tower_setup(plan, report)
+    return {name: gaps(*classify(foot, parts, grade, cuts, holes)) for name, foot in feet}
+
+
+def plant(parts):
+    """The rows without one Gust walk tile (found by its position) and the beds under it (a Concrete part whose
+    footprint holds the tile's centre and whose top is no higher than the tile's bottom)."""
+    tiles = [p for p in parts if abs(p[0][P["cx"]] - PLANT_TILE[0]) < PLANT_TOL
+             and abs(p[0][P["cy"]] - PLANT_TILE[1]) < PLANT_TOL]
+    check(len(tiles) == 1, f"the planted tile is found by position: {len(tiles)}")
+    if len(tiles) != 1:
+        return parts
+    tile = tiles[0]
+    cx, cy = tile[0][P["cx"]], tile[0][P["cy"]]
+
+    def bed(p):
+        return (p is not tile and str(p[0][P["finish"]]).endswith("Concrete") and p[1][0] <= cx <= p[1][3]
+                and p[1][1] <= cy <= p[1][4] and p[1][5] <= tile[1][2] + TLY.EPS)
+    beds = [p for p in parts if bed(p)]
+    check(len(beds) > 0, f"the planted tile has a bed under it: {len(beds)}")
+    return [p for p in parts if p is not tile and p not in beds]
+
+
+def main():
+    plan = load_plan()
     parts = solid_rows(plan)
-    for name, foot in feet:
-        found = gaps(*classify(foot, parts, grade, cuts, holes))
-        check(len(found) == 0, f"{name}: {len(found)} gaps a player fits through at the tower's foot"
-              + "".join("\n    area %.2f at x %.1f..%.1f y %.1f..%.1f" % g for g in found))
+    found = tower_gaps(plan, parts, True)
+    for name, gap_list in found.items():
+        check(len(gap_list) == 0, f"{name}: {len(gap_list)} gaps a player fits through at the tower's foot"
+              + "".join("\n    area %.2f at x %.1f..%.1f y %.1f..%.1f" % g for g in gap_list))
+    planted = tower_gaps(plan, plant(parts)).get(PLANT_TOWER, [])
+    check(any(g[0] > PLANT_MIN_AREA for g in planted),
+          f"self-test: the planted gap at {PLANT_TOWER} is reported (areas {[round(g[0], 2) for g in planted]})")
     failed = results.count(False)
     print("ALL PASS" if failed == 0 else f"{failed} FAILED")
     return 1 if failed else 0
