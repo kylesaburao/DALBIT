@@ -1,7 +1,7 @@
 -- Offline tests for the staff tools' rules (the pure module studio/sky/StaffRules.luau: the MUSIC, CROWD, BANNER and
 -- EVENT requests, /music's words, the VISIT press's answer, the LIGHTS request against the club's ClubLightsNames, and a
 -- request's front checks before the staff check: StaffRules.admit, the shared Limiter, the group check's retry;
--- the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip and momentary windows, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
+-- the LASERS request against ClubLightsNames.Laser; the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip and momentary windows, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
 -- entries; SkyNames' SkySync attributes, requests and commands against Kit's). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
@@ -564,6 +564,26 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		local own = (DroneConfig.Commands :: any)[key] ~= nil or (LightsRow.Commands :: any)[key] ~= nil
 		eq(A.Staff.commands[key] ~= nil or own, true, "Kit.Atmosphere.Staff.commands." .. key .. " or a sky config")
 		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
+	end
+end)
+
+test("a LASERS request: one of the club's laser levels exactly as the panel sends it; never locked", function()
+	local laser = ClubLightsNames.Laser
+	local levels = laser.LEVELS
+	eq(#levels, 3, "FAN, GROUP and VENUE")
+	for _, level in levels do
+		eq(StaffRules.cue(levels, level), level, "the chip's level " .. level)
+		local label = laser.Label[level]
+		eq(type(label) == "string" and label == string.upper(label), true, "an upper-case chip label for " .. level)
+		eq(string.find(label, "\u{00B7}", 1, true), nil, level .. "'s label has no middle dot")
+	end
+	eq(StaffRules.cue(levels, string.upper(levels[1])), nil, "the request's level is exact")
+	eq(StaffRules.cue(levels, "laser"), nil, "an unknown level")
+	eq(StaffRules.cue(levels, 2), nil, "not a string")
+	eq(StaffRules.cue(levels, nil), nil, "nothing")
+	eq(SkyNames.Request.Lasers ~= SkyNames.Request.Lights, true, "its own request")
+	for _, name in Kit.Atmosphere.EventNights.Locks do
+		eq(name ~= SkyNames.Request.Lasers, true, "Lasers is not locked on event nights")
 	end
 end)
 
