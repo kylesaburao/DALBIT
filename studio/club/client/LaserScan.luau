@@ -9,36 +9,35 @@
 --     Speaker classes.inward; nil for any other aim
 --   LaserScan.bearing(fromX, fromZ, centreX, centreY) -> number
 --     the plan yaw from a world point to a plan point
---   LaserScan.pitch(window, y) -> number
---     the elevation at the ray's y: window.low at 0, window.high at 1, held there beyond them
+--   LaserScan.lowest(fromX, fromY, fromZ, yaw, centreX, centreY, wallR, wallY) -> number
+--     the lowest elevation a beam from a world point at a plan yaw may aim: its line meets the wall of plan radius wallR
+--     about the centre at the world height wallY, so nothing fires into the floor. A point at or past the wall: level
+--   LaserScan.pitch(window, low, y) -> number
+--     the elevation at the ray's y: low (LaserScan.lowest) at 0, window.high at 1, held there beyond them, along
+--     y ^ window.curve, so a low y keeps near low and a high y climbs. A high under low holds at low
 --   LaserScan.direction(yaw, pitch) -> (x, y, z)
 --     the world unit direction at a plan yaw and an elevation
 -- Allocation: none. State: none. ModuleScript at ReplicatedStorage.DalbitClub.LaserScan. Mirror of
 -- studio/club/client/LaserScan.luau. Test: studio/club/tests/show/laser_fan.luau.
 
--- a class's scan: the pan's half and the lowest and highest elevation
-export type Window = { pan: number, low: number, high: number }
+-- a class's scan: the pan's half, the highest elevation and the power y climbs to it by
+export type Window = { pan: number, high: number, curve: number }
 export type Classes = { out: Window, down: Window, inward: Window }
 -- the plan's Names.LaserAim
 export type Names = { Out: string, Wall: string, Speaker: string, Down: string }
-local BeamLimit = require("./BeamLimit")
 
 -- a truss tower in the plan (Production.Pylons): its ring Index and each column's top as a point
 export type Column = { x: number, y: number, z: number }
 export type Pylon = { Index: number, Columns: { Column } }
--- the plan's lowest stadium laser aim (Production.LaserWall); only Z is read here
-export type Wall = { Z: number }
--- the plan fields a laser's scan, head clips and tower shapes read (the venue's SeoulShowPlan)
+-- the plan fields a laser's scan and tower shapes read (the venue's SeoulShowPlan)
 export type Plan = {
 	Root: { z: number },
 	Production: {
 		Names: { LaserAim: Names },
 		Fixtures: { { BindingKey: string, Aim: string?, Pylon: number } },
 		Pylons: { Pylon },
-		LaserWall: Wall?,
 		Spots: { Floor: { Centre: { x: number, y: number } } },
-		LaserMinZ: number,
-		Landings: { BeamLimit.LandingRow },
+		LaserWall: { R: number, Z: number },
 	},
 }
 
@@ -59,8 +58,27 @@ function LaserScan.bearing(fromX: number, fromZ: number, centreX: number, centre
 	return math.atan2(fromZ + centreY, centreX - fromX)
 end
 
-function LaserScan.pitch(window: Window, y: number): number
-	return window.low + math.clamp(y, 0, 1) * (window.high - window.low)
+function LaserScan.lowest(
+	fromX: number,
+	fromY: number,
+	fromZ: number,
+	yaw: number,
+	centreX: number,
+	centreY: number,
+	wallR: number,
+	wallY: number
+): number
+	local rx, ry = fromX - centreX, -fromZ - centreY
+	local c = rx * rx + ry * ry - wallR * wallR
+	if c >= 0 then
+		return 0
+	end
+	local b = rx * math.cos(yaw) + ry * math.sin(yaw)
+	return math.atan2(wallY - fromY, -b + math.sqrt(b * b - c))
+end
+
+function LaserScan.pitch(window: Window, low: number, y: number): number
+	return low + math.clamp(y, 0, 1) ^ window.curve * (math.max(window.high, low) - low)
 end
 
 function LaserScan.direction(yaw: number, pitch: number): (number, number, number)

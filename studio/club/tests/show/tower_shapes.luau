@@ -29,7 +29,7 @@ local function near(a: number, b: number): boolean
 end
 
 -- ---------------------------------------------------------------- the pure rules
-local VALUES: TowerShapes.Values = { lowZ = 20, fanShare = 0.5, past = 1, perTower = 1 }
+local VALUES: TowerShapes.Values = { fanShare = 0.5, past = 1, perTower = 1 }
 check(TowerShapes.target(1, 1, 8) == 2 and TowerShapes.target(8, 1, 8) == 1, "the next tower, round the ring")
 check(TowerShapes.target(7, 4, 8) == 3 and TowerShapes.target(4, 4, 8) == 8, "the tower opposite, round the ring")
 
@@ -43,11 +43,7 @@ check(nearest ~= nil and nearest.x == 20, "the target's column nearest the lens"
 check(TowerShapes.column(PYLONS, 2, 1, 0, 0) == nil, "a target with no columns has none")
 
 local TOP = 100
-check(
-	TowerShapes.low(VALUES, nil) == VALUES.lowZ and TowerShapes.low(VALUES, { Z = 30 }) == 30,
-	"the wall's Z, else lowZ"
-)
-local LOW = VALUES.lowZ
+local LOW = 20
 check(TowerShapes.height(VALUES, LOW, TOP, 0, 1, 5) == LOW, "at scan 0 the first beam stands at the low end")
 check(near(TowerShapes.height(VALUES, LOW, TOP, 0, 5, 5), 60), "at scan 0 the last beam spans the fan's share")
 check(near(TowerShapes.height(VALUES, LOW, TOP, 1, 5, 5), TOP), "at scan 1 the last beam stands at the top")
@@ -66,7 +62,7 @@ check(near(reach, 14), "the reach is the distance and past")
 -- ---------------------------------------------------------------- the plan's table
 local PROD = SeoulShowPlan.Production
 local ACTUAL: TowerShapes.Values = Kit.ShowVenues.hanmadang.Show.TowerShapes
-local ACTUAL_LOW = TowerShapes.low(ACTUAL, (PROD :: any).LaserWall)
+local ACTUAL_LOW = PROD.LaserWall.Z
 local AIMS = PROD.Names.LaserAim
 local COMPOUNDS = #SeoulPlan.Production.Compounds
 check(#PROD.Pylons == COMPOUNDS, "Pylons has every tower")

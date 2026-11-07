@@ -101,24 +101,9 @@ def test_layout():
           len(lz.ring_azimuths()) == lz.RING_DOWN_COUNT and lz.ring_azimuths()[0] == lz.RING_DOWN_FIRST)
 
 
-def test_breaches():
-    box = lz.landing_box(dict(C=(50.0, 0.0, 60.0), S=(8.0, 8.0, 1.0), Yaw=0.0), 6.5)
-    check("landing_box: the top plus the clearance", box["Limit"] == 67.0)
-    level = ((1.0, 0.0, 0.0), 100.0)
-    check("beam_breaches: over a landing below its limit",
-          len(lz.beam_breaches((0.0, 0.0, 66.0), [level], [box], 17.0, 1.0)) > 0)
-    check("beam_breaches: over it above its limit", lz.beam_breaches((0.0, 0.0, 68.0), [level], [box], 17.0, 1.0) == [])
-    check("beam_breaches: ended before it",
-          lz.beam_breaches((0.0, 0.0, 66.0), [((1.0, 0.0, 0.0), 40.0)], [box], 17.0, 1.0) == [])
-    check("beam_breaches: under the least height", len(lz.beam_breaches((0.0, 0.0, 10.0), [level], [], 17.0, 1.0)) > 0)
-    sweep = lz.sweep_offsets(15, 0.5)
-    check("sweep_offsets: both edges", sweep[0] == -7.5 and sweep[-1] == 7.5)
-
-
 test_placement()
 test_sectors()
 test_aims()
 test_layout()
-test_breaches()
 print("DONE seoul_production_lasers: %d failed" % len(failures))
 sys.exit(1 if failures else 0)

@@ -15,7 +15,7 @@
 --                 first half turn and +1 for the second, so the bowl's two halves mirror across its 0 to 180 axis; tower
 --                 its Pylon on the first Show.TowerShapes.perTower Wall or Speaker rows (Names.LaserAim) of that Pylon,
 --                 the lasers that draw tower shapes, else nil (no TowerShapes: all of them, warned; a Pylon short of
---                 perTower warns)
+--                 perTower warns); group its turn among the lasers (LaserGroups.assign over the rows)
 --     domains     the Production.ArchDomains rows (the rig's LED strip runs), then the Towers.ArchDomains rows (the
 --                 tower lines), each topology narrowed through
 --                 Show/RoomNames.DomainTopology, a row naming none left out, warned; then, last, the bars' domain
@@ -42,6 +42,7 @@
 -- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains) and Towers.ArchDomains; Kit through RoomSettings.
 -- Test: studio/club/tests/show/seoul_room.luau. ModuleScript at ReplicatedStorage.DalbitClub.SeoulRoom. Mirror of
 -- studio/club/client/SeoulRoom.luau.
+local LaserGroups = require("./LaserGroups")
 local RaveBuses = require("./RaveBuses")
 local RoomBus = require("./RoomBus")
 local RoomLed = require("./RoomLed")
@@ -113,6 +114,7 @@ local function projectorsOf(plan: PlanInput, perTower: number?, say: Warn): { Pr
 	local laser, rays = names.Family.Laser, plan.Production.LaserBeams
 	local out: { Projector } = {}
 	local found: { [number]: number } = {}
+	local groups = LaserGroups.assign(plan.Production.Fixtures)
 	for _, row: FixtureRow in plan.Production.Fixtures do
 		if row.Family == laser then
 			local tower: number? = nil
@@ -128,6 +130,7 @@ local function projectorsOf(plan: PlanInput, perTower: number?, say: Warn): { Pr
 				coordinate = phase,
 				side = if phase < HALF_TURN then SIDE_FIRST else SIDE_SECOND,
 				tower = tower,
+				group = if groups[row.BindingKey] ~= nil then groups[row.BindingKey].group else nil,
 			})
 		end
 	end

@@ -8,8 +8,8 @@
 --   ONSETS: per flash family, and for the two pattern looks, the onsets the guard accepts and refuses, and the highest
 --     accepted rate over the venue's flash window;
 --   RATE: per family of the lit beams (each fire group, shapes, and the scenes' own looks) the seconds it plays, and over
---     them, per beam, the off-to-on changes a second, the share of frames lit, and the share of frames with a lit white ray
---     (VenueColours.hits: the heads' white);
+--     them, per beam, the off-to-on changes a second, the share of frames lit, the share of frames with a lit white ray
+--     (VenueColours.hits: the heads' white), the most lasers lit in any frame and the most beams lit on any laser;
 --   SECTIONS: per pattern the beats it plays in each section label, and in each scene.
 local kitSrc, stubsSrc = ...
 local Beat = require("../../client/Show/Beat")
@@ -184,15 +184,18 @@ local function sampleTrack(key: string, t: any, room: any, totals: { [string]: {
 					familyOf(room.laserRig, if plan ~= nil then PatternPlan.rowAt(plan, inputs.beat) else nil)
 				local s = stats[family]
 				if s == nil then
-					s = { 0, 0, 0, 0 }
+					s = { 0, 0, 0, 0, 0, 0 }
 					stats[family] = s
 				end
 				s[1] += 1
 				local white = false
+				local lasersLit = 0
 				for j, f in room.output.lasers do
+					local beamsLit = 0
 					for k, ray in f.rays do
 						local on = ray.valid and ray.intensity > 0
 						if on then
+							beamsLit += 1
 							s[2] += 1
 							white = white or ray.role == RoomNames.ColourRole.ImpactWhite
 							if not last[j][k] then
@@ -201,7 +204,10 @@ local function sampleTrack(key: string, t: any, room: any, totals: { [string]: {
 						end
 						last[j][k] = on
 					end
+					lasersLit += if beamsLit > 0 then 1 else 0
+					s[6] = math.max(s[6], beamsLit)
 				end
+				s[5] = math.max(s[5], lasersLit)
 				if white then
 					s[4] += 1
 				end
@@ -222,15 +228,21 @@ local function sampleTrack(key: string, t: any, room: any, totals: { [string]: {
 				.. fmt(s[2] / (beamCount * s[1]))
 				.. "\twhite="
 				.. fmt(s[4] / s[1])
+				.. "\tmaxLasers="
+				.. s[5]
+				.. "\tmaxBeams="
+				.. s[6]
 		)
 		local total = totals[family]
 		if total == nil then
-			total = { 0, 0, 0, 0 }
+			total = { 0, 0, 0, 0, 0, 0 }
 			totals[family] = total
 		end
 		for n = 1, 4 do
 			total[n] += s[n]
 		end
+		total[5] = math.max(total[5], s[5])
+		total[6] = math.max(total[6], s[6])
 	end
 	return stats
 end

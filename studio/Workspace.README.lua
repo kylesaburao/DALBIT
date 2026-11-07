@@ -2551,8 +2551,9 @@ does not build them, so the Building snapshot is unchanged.
         offline test venueconfig.luau), VenueFloor (the crowd's walks and
         spots: dancers drift among free spots, walk back when pushed past
         SpotReach and face the floor's centre, on DanceStint, ClubLifeDancer's
-        one stint rule; Crowd.DriftRoom limits the spots a drift uses so the
-        crowd stays dense), ClubCrowdThrow (a dancer's throw on a peak, both
+        one stint rule; FloorSpots.spread and Crowd.Spread spread the stadium's
+        dancers over the floor, each with a pod of spots to drift over, and
+        Crowd.DriftRoom opens those pods at every level), ClubCrowdThrow (a dancer's throw on a peak, both
         venues), DjMix (DjOnAir and DjMixEnd for the deck DJ's gear acts,
         both venues; the clients' DjGear follows the player's venue through
         DjGearVenue and DjGearConfig), DjScreens and DjScreenLevels (each DJ
@@ -7334,7 +7335,7 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                the other pylons' landings by bearing) and two Speaker (upper
                lens, aimed at a line array on pylons n+3 and n+5); Laser061..072
                are Down. Laser rows carry Aim, Fan, Rise, Reach and AimSpeaker,
-               sentinels on other families, and the client table has LaserMinZ.
+               sentinels on other families, and the client table has LaserWall.
                Stadium (but Counter01..10 and Reveal01..10), Roof and
                Production.Frame are part locked by the structural flag. Each has a
                stable Id, a Group (ring, pylon, drum, platform) and a Sector
@@ -7478,9 +7479,12 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                its built fan (LaserScan): its pan centres on the bowl's centre
                from its lens, by the ray's x, LaserPanOut either way for Out
                and Down and LaserPanIn for Wall and Speaker, and the ray's y
-               takes its class's LaserPitch window: most of a show aims down
-               over the bowl and crowd, where the head clip ends the beam, and a
-               look's lift reaches the rings. The lens never turns: only the end
+               climbs from the lowest its lens and yaw may aim, whose line meets
+               the first inner wall's top (the plan's LaserWall: the concourse
+               roof's fascia, over the doors, where the wash LEDs sit), to its
+               class's LaserPitch high, along y to LaserPitchCurve. Nothing
+               fires into the floor. Most of a show aims low across the bowl and
+               a look's lift reaches the rings. The lens never turns: only the end
                attachment moves, so a beam can leave a lens built facing
                elsewhere, and a Speaker lens has no aim at a speaker. At Rave and Event a beam
                takes that level's LaserT and LaserWidth, and its pan widens by
@@ -7500,11 +7504,9 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                beam recasts every ConeRefresh seconds. Only where the cast
                hits nothing, BeamLimit stands in for what isn't streamed in:
                the roof's dry zone outline, up to its ZTop for a lens above
-               ZMax, and the floor from the plan. A cast runs only as far as
-               BeamLimit.aboveHeads and clearOfLandings allow, so a beam aimed
-               down ends at the plan's LaserMinZ, still moving, and one that
-               would pass through a head on a pylon landing, its own pylon's
-               too, ends where it enters that landing's head height. The stadium
+               ZMax, the floor from the plan and the rings' bands from its
+               Production.Rings. A beam passes through anyone in its
+               way. The stadium
                plays its own laser rows and tuning (brief 46 item 39,
                Kit.ShowVenues.hanmadang.Show: Kit.ClubLife.Show with Rooms' laser
                rows, Lasers and Families replaced, every other field the same

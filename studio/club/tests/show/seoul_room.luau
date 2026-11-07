@@ -10,7 +10,7 @@
 -- track's biggest energy, which itself never does; the blasts' emitters (StadiumBlastsPlan) and no haze zones; every
 -- Kit-sourced value (the rows but their lasers, semantic, flash, beats a bar, the families' params but the lasers' looks'
 -- tuning) ECLIPSE's own, as EclipseRoom builds them over the house Plan; the stadium's own laser rows and tuning (each
--- scene's onsets ECLIPSE's, every ray inside the renderer's domain, the roof looks over the roof in every class's window,
+-- scene's onsets ECLIPSE's, every ray inside the renderer's domain, the roof looks well up in every class's window but Down's, which hangs under its ring and stops at level,
 -- the quiet scenes more lit than ECLIPSE's); and the venue's RoomShow
 -- compiling on a logged stadium track through the venue session (VenueTrack) with no warning, its lasers evaluating
 -- every projector's rays in a cue with a row and its atmosphere off. The session's heads are ECLIPSE's (EclipseManifest
@@ -455,11 +455,12 @@ test("every stadium row keeps every ray inside the renderer's domain", function(
 	end)
 end)
 
-test("the roof looks stay over the roof in every class's window, and a scene plays one", function()
+test("the roof looks stay well up in the windows that rise, and a scene plays one", function()
 	local beams = VenueBeams.of(Kit.ShowVenues.hanmadang, ClubWarn.new("seoul_room", collect))
 	local classes = VenueBeams.laserScan(beams)
 	assert(classes ~= nil, "no scan windows")
 	local least = math.rad(ROOF_MIN_DEGREES)
+	local lowestLow = math.rad(-15) -- at or under any lens's lowest aim at the wall
 	local roofScenes = 0
 	for _, row in ROWS do
 		if row.laser.look == RoomNames.LaserLook.RoofSweep then
@@ -469,8 +470,8 @@ test("the roof looks stay over the roof in every class's window, and a scene pla
 	assert(roofScenes > 0, "no scene plays the roof look")
 	everyRay(function(scene: string, _projector: RoomTypes.Projector, ray: RoomTypes.LaserRay)
 		if ROWS[scene].laser.look == RoomNames.LaserLook.RoofSweep then
-			for _, window in { classes.out, classes.down, classes.inward } do
-				assert(LaserScan.pitch(window, ray.y) >= least - TOL, tostring(scene) .. " under the roof")
+			for _, window in { classes.out, classes.inward } do
+				assert(LaserScan.pitch(window, lowestLow, ray.y) >= least - TOL, tostring(scene) .. " under the roof")
 			end
 		end
 	end)

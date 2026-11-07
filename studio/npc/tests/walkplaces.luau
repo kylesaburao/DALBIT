@@ -15,6 +15,7 @@ local GuardExits = require("../GuardExits")
 local FillOrder = require("../FillOrder")
 local WaitHold = require("../WaitHold")
 local WalkFail = require("../WalkFail")
+local NpcSense = require("../NpcSense")
 local HouseRules = require("../HouseRules")
 
 -- ---------------------------------------------------------------- harness
@@ -608,6 +609,36 @@ test(
 -- ---------------------------------------------------------------- WalkFail: the line a walk that gave up warns
 test("WalkFail.near: bodies within reach of a point, its edge included", function()
 	eq(WalkFail.near({ { 0, 0 }, { 4, 0 }, { 4.01, 0 }, { 3, 3 } }, { 0, 0 }, 4), 2, "within 4")
+end)
+
+test("NpcSense.folderBodies: every model with a root in the folders, the walker left out", function()
+	local function body(at: number?): any
+		local root = if at ~= nil
+			then {
+				Position = at,
+				IsA = function(): boolean
+					return true
+				end,
+			}
+			else nil
+		return {
+			FindFirstChild = function(): any
+				return root
+			end,
+		}
+	end
+	local walker = body(1)
+	local function folder(children: { any }): any
+		return {
+			GetChildren = function(): { any }
+				return children
+			end,
+		}
+	end
+	local out = NpcSense.folderBodies({ folder({ walker, body(2) }), folder({ body(3), body(nil) }) }, walker)
+	eq(#out, 2, "the two others with a root")
+	eq(out[1], 2, "the first folder's other")
+	eq(out[2], 3, "the second folder's")
 end)
 
 test("WalkFail.line: a Stuck walk names its waypoint, a NoPath walk the goal", function()

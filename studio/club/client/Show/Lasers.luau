@@ -47,7 +47,9 @@
 --     anchor, inside the span. An accepted step's rays are on for fireDuty of it, at peak, and off (0, not floor) otherwise,
 --     so a refused step stays dark; there is no cue-edge fade. Each groupBeats takes the next of fireGroups (the variation
 --     offsets the start). A step on a whole hitEvery from the anchor is impact white. Under reduced motion: no onset
---     counts, restShare of the rays hold steady at peak in the accent on a calm sweep. Its frames carry limited = true;
+--     counts, restShare of the rays (with groups, LaserLooks' held group and beams) hold steady at peak in the accent on a
+--     calm sweep. Its frames carry limited = true, as
+--     its look keeps a projector with a group to LaserGroups' turns and beams (LaserLooks);
 --   - tower_shapes, a row with a span and params.patterns: a projector with a tower gets frame.shape (the rig's own record,
 --     written in place) and every other projector goes dark. A shape holds stepBeats from the anchor and the next
 --     follows in shapeOffsets; its refire, a flash onset, starts the span and each change inside it. The beams are off
@@ -111,6 +113,8 @@ export type LaserRig = {
 	-- the shape records of the projectors with a tower, by rig index
 	shapes: { [number]: LaserShape },
 	towerCount: number,
+	-- whether a projector has a turn (LaserGroups), when rapid_fire's look alone says which of its rays rest lit
+	grouped: boolean,
 	totalRays: number,
 	litCounts: { number },
 	extras: { boolean },
@@ -222,6 +226,9 @@ local function newSample(): RaySample
 		seed = 0,
 		fireGroup = FIRE_GROUP.Burst,
 		calm = false,
+		beat = 0,
+		burst = false,
+		laserGroup = LaserLooks.NO_GROUP,
 		x = 0,
 		y = 0,
 		mask = 0,
@@ -252,9 +259,11 @@ function Lasers.new(projectors: { Projector }): Outcome<LaserRig>
 	local frames: { LaserFrame } = table.create(n)
 	local shapes: { [number]: LaserShape } = {}
 	local total, towers = 0, 0
+	local grouped = false
 	for j, p in ordered do
 		frames[j] = newFrame(p)
 		total += p.rayCount
+		grouped = grouped or p.group ~= nil
 		if p.tower ~= nil then
 			shapes[j] = { offset = 0, level = 0, white = false, scan = 0 }
 			towers = math.max(towers, p.tower)
@@ -265,6 +274,7 @@ function Lasers.new(projectors: { Projector }): Outcome<LaserRig>
 		frames = frames,
 		shapes = shapes,
 		towerCount = towers,
+		grouped = grouped,
 		totalRays = total,
 		litCounts = table.create(n, 0),
 		extras = table.create(n, false),
@@ -597,6 +607,9 @@ local function fillProjector(rig: LaserRig, j: number, spec: LookSpec, row: Lase
 		return
 	end
 	relate(rig, j, row.relationship)
+	local laserGroup = rig.projectors[j].group
+	s.beat, s.burst = ctx.beat, ctx.allAccent
+	s.laserGroup = if laserGroup ~= nil then laserGroup else LaserLooks.NO_GROUP
 	local minus = rig.projectors[j].side == SIDE_MINUS
 	local negate = minus and (row.relationship == REL.Mirrored or row.relationship == REL.Inverted)
 	local invert = minus and row.relationship == REL.Inverted
@@ -727,7 +740,7 @@ function Lasers.evaluate(rig: LaserRig, row: LaserRow, ctx: RoomContext, params:
 			return true
 		end
 		fillFire(rig, span, pat, ctx, gate)
-		share = if rig.state.calm then span.restShare else share
+		share = if rig.state.calm and not rig.grouped then span.restShare else share
 	end
 	distributeShare(rig, share)
 	for j = 1, #rig.frames do

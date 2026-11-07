@@ -58,7 +58,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClubRave = require("./ClubRave")
-local RaveRigSession = require("./RaveRigSession")
+local RigSession = require("./RigSession")
 local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
 local RoomSettings = require("./RoomSettings")
@@ -88,7 +88,7 @@ type DryZoneModule = typeof(require(ReplicatedStorage.DalbitSky.DryZone))
 
 local MODULE = "RigStadium"
 
-type Venue = RaveRigSession.Venue
+type Venue = RigSession.Venue
 export type Deps = {
 	rig: Model,
 	venueId: string,
