@@ -523,6 +523,8 @@ local function loadRenderer(K: World)
 	K.modules.BeamLimit = K.Mock.load(K.limitSrc, "BeamLimit", K.modules)
 	K.modules.LaserSystem = K.Mock.load(K.systemSrc, "LaserSystem", K.modules)
 	K.modules.LaserScan = K.LaserScan
+	K.modules.LaserGroups = require("../client/LaserGroups")
+	K.modules.TowerShapes = require("../client/TowerShapes")
 	K.modules.LaserFan = K.Mock.load(K.fanSrc, "LaserFan", K.modules)
 	K.modules.StadiumLaserStops = K.Mock.load(K.stopsSrc, "StadiumLaserStops", K.modules)
 	K.StadiumRig = K.Mock.load(K.rigSrc, "StadiumRig", K.modules)
@@ -563,6 +565,7 @@ local function loadRenderer(K: World)
 		step = 0.1,
 		scan = K.scanClasses,
 		reach = K.laserReach,
+		shapes = K.Kit.ShowVenues.hanmadang.Show.TowerShapes,
 	}
 	K.sectionAdded, K.sectionRemoved = K.signal(), K.signal()
 	K.section.ChildAdded, K.section.ChildRemoved = K.sectionAdded, K.sectionRemoved
@@ -701,13 +704,17 @@ end
 
 local function addLaserHelpers(K: World)
 	function K.laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, brightness: number): VenueShow.Frame
-		local frames: { RoomTypes.LaserFrame } = {}
+		-- limited: the helper's frames are written whole, past the lasers' turns
+		local frames: { any } = {}
 		for _, key in K.laserKeys do
 			local rays = {}
 			for k = 1, K.SeoulShowPlan.Production.LaserBeams do
 				rays[k] = fn(k)
 			end
-			table.insert(frames, { projectorId = key, rays = rays, width = width, brightness = brightness })
+			table.insert(
+				frames,
+				{ projectorId = key, rays = rays, width = width, brightness = brightness, limited = true }
+			)
 		end
 		return {
 			heads = {},
@@ -789,6 +796,7 @@ function StadiumRenderKit.directRig(K: World)
 		manifest = K.manifest,
 		heads = K.headValues,
 		lasers = K.laserValues,
+		groupStep = K.realBeams.laserStepBeats,
 		plan = K.SeoulShowPlan,
 		dryZone = K.DryZone,
 		bodies = { K.CROWD_ROOT },
