@@ -6417,15 +6417,16 @@ lights        studio/player/tests/flash_notice.luau) shows
 notice        Kit.Settings.FlashNotice.Words through the same pill and
               queue on one row, no icon (ShortWords where Words' measured
               pill exceeds the screen or the strip left of the open MOON
-              panel), for its own Seconds, on a player's first entry
+              panel, TightWords where ShortWords' does too), for its own
+              Seconds, on a player's first entry
               to each show venue (ECLIPSE, the stadium), read from the
               LocalPlayer's VenueHere attribute. Skipped and not marked while
               REDUCE MOTION is on, so a later entry with it off still shows
-              it. While neither form fits beside the open panel it holds,
+              it. While no form fits beside the open panel it holds,
               unmarked, until the panel closes; a panel opening over a shown
-              notice swaps or hides it. Neither form fitting a screen with no
-              panel shows ShortWords past the margins with a warning (a tall
-              portrait phone's HUD scale). It waits for the player's settings
+              notice swaps or hides it. No form fitting a screen with no
+              panel shows TightWords past the margins with a warning (a screen
+              narrower than a phone's, as a folding phone's cover). It waits for the player's settings
               to load. Once the pill has been in view for the toast's
               ToastSeconds in all, it marks the venue's hidden flag through
               SettingsChange (a flag's known name, only true; section 29's
