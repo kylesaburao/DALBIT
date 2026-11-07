@@ -46,13 +46,13 @@
 --     cue fades in over its first fadeBeats and out over its last; its width is params.widths[look];
 --   - rapid_fire, a row with a span (RoomTypes.LaserSpan) and params.patterns: one onset per step of stepBeats from the
 --     anchor, inside the span. An accepted step's rays are on for fireDuty of it, at peak, and off (0, not floor) otherwise,
---     so a refused step stays dark; there is no cue-edge fade. Each groupBeats takes the next of fireGroups (the variation
---     offsets the start). A step on a whole hitEvery from the anchor is impact white. Under reduced motion: no onset
+--     so a refused step stays dark; there is no cue-edge fade. Each groupBeats takes the next of fireGroups, from
+--     span.firstGroup plus the variation's offset. A step on a whole hitEvery from the anchor is impact white. Under reduced motion: no onset
 --     counts, restShare of the rays (with groups, LaserLooks' held group and beams) hold steady at peak in the accent on a
 --     calm sweep. Its frames carry limited = true, as
 --     its look keeps a projector with a group to LaserGroups' turns and beams (LaserLooks);
 --   - tower_shapes, a row with a span and params.patterns: a shape holds stepBeats from the anchor and the next follows in
---     shapeOffsets; its refire, a flash onset, starts the span and each change inside it. One laser per tower has a turn:
+--     shapeOffsets, from span.firstShape; its refire, a flash onset, starts the span and each change inside it. One laser per tower has a turn:
 --     counting span.sequenceBeats from the shape's refire, turn t lights the towerPlace t % the tower's lasers + 1, all
 --     towers in step. That projector gets frame.shape (the rig's own record, written in place) and every other projector goes
 --     dark. Each turn is a flash onset, but for those inside the cut, and a refused one keeps the turn before it, back to
@@ -678,7 +678,7 @@ local function fillFire(rig: LaserRig, span: LaserSpan, pat: LaserPatternParams,
 	end
 	st.accepted = accepted
 	local groups = pat.fireGroups
-	local turn = math.floor(from / span.groupBeats) + math.floor(rig.selectOffset * #groups)
+	local turn = math.floor(from / span.groupBeats) + span.firstGroup + math.floor(rig.selectOffset * #groups)
 	st.fireGroup = groups[turn % #groups + 1]
 end
 

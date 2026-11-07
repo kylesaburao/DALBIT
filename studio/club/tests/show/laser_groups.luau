@@ -301,6 +301,7 @@ do
 				sequenceBeats = patterns.sequenceStep,
 				groupBeats = groupBeats,
 				firstShape = 0,
+				firstGroup = 0,
 				restShare = 0,
 			},
 		}
