@@ -1,6 +1,27 @@
 # Director handoff
 
-## Live state (2026-11-07, briefs 50 to 54 active; written before compaction): read this first
+## Closed up (2026-11-07 14:30, briefs 50 to 54): read this first
+
+The user asked to close out at 14:30. Every builder wrote its area file; nothing is running. Rojo serves and the main auto-pull are stopped (start them again on resume, `docs/ops/rojo.md`). Nothing needs a save (the user's rule: never ask for saves).
+
+**Live in MOONLIGHT (this session).**
+- Built (write turns, no save asked): the stadium roof rebuilt (brief 50, Roof 56,545 parts, budget 57,000, from main a02b5862); brief 52 (tower aprons +243, 183 seats turned, a22b513a); the Site kerb beds and widened tower walks (17,706, then the seam fix to 17,716 at e23736d9). Place 383,111 parts. No grafts or backups remain.
+- Through Rojo: brief 54's STAFF panel (rail plus one pane, phone mode on touch-first or when the footprint doesn't fit, tower teleport headings, scroll-to-selected at 86006323) and the HANMADANG naming; brief 50's haze half, pool cap, shared colour source, LIGHTS pending per venue, even 12/12 halves, ring-laser tilt cap; brief 51's engine slices 0 to 4 and 6 (invisible: the stadium draws today's lasers until slice 5) and item 89's groups (60b936e9).
+- Slice 5 (the stadium laser switch, items 92 and 93): not landed. Candidate `b2-51-s5b` at 3ef8fd50, pushed: full suite 485 of 486, the one failure the gate's bookkeeping (4 new files to record at 0, 5 stale entries for deleted files; a downward `--rebaseline` fixes it). Proofs DIFF as expected on laser rows, but the full flash_probe dump (286 lines) still has to be read against item 72 (StadiumHardstyle room rate 6 to 10, at the cap). State in `docs/builders/b2.md` (0c3852d3).
+
+**Builders' area files (next session starts fresh builders from these):** `docs/builders/b1.md` (rig, emitters, STAFF), `b2.md` (laser engine), `b3.md` (roof, site, DJ podium).
+
+**Next, in order.**
+1. b2: if slice 5 isn't on main, finish `b2-51-s5b` (full suite, proofs with every NOLASER_ row SAME and room rate at or under 10, downward rebaseline) and land it; then one stadium Play run with a new playtest subagent.
+2. b1: item 89's aim windows on the item 93 code (`b1-89aim-tool` a64b4e74, `b1-89aim` d4d0275e); 8.5% of lit beam samples are out of span until then (Wall and Speaker pans).
+3. b3: brief 53 (DJ podium) from `b3-53` f2940e39, `b3-53-run` 0c6c1f19 and b1's `b1-84` 06db4db6. First the obsolete-numerics migration (18 stale SharedFamilyScene files; the 45-precomputed-shows procedure step 3, through the director), one regeneration, then a set-swap Play run and the Stadium and Production turn.
+4. Then brief 51's slice 7 (haze swell), the Edge posts, bar units, ECLIPSE at its rebuild (f63097e0 held), and a Play run per venue.
+
+**Open with the user.** Brief 50 item 38: 30 short roof stations left open (0.03 to 0.35 studs, about 120 up). Below's 7 open stair corners (about 1.99-stud gaps behind wedges; the building code area, a later brief). Skin21 rows 54984/54897: a known false joints reading (item 37a).
+
+**This session's rules from the user** (in docs and memory): no save gates; visuals as screenshots with SendUserFile, checked first; no invented checks (`docs/ops/rules.md` "No invented checks"); test checkouts move on the folder check alone, no fast-forward needed. Brief 51's lasers resolve at runtime: the draw-time hit test is the whole check (item 92), and each laser draws the part of a shape it faces (item 93).
+
+## Live state (2026-11-07, briefs 50 to 54 active; written before compaction): historical
 
 **Places and serves (on; compaction keeps them on).** MOONLIGHT (db955fd2..., placeId 104997607967276) on Rojo 34872 from the main checkout, plus the main auto-pull loop. TestPlace 34874 (checkout at 91fd9a35, b1's), TestPlace2 34873 (at 2b4bba18, b2's), TestPlace3 34875 (at 2b4bba18, b3's). All four connected by the user this session. Stale duplicate scripts: removed in TestPlace (4 identical pairs left) and TestPlace3; one identical pair each left in TestPlace2 (StaffBus) and TestPlace3 (StreetKit) until the next serve restart.
 
