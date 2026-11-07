@@ -12,13 +12,16 @@
 -- A notice (FlashNotice) comes in two forms and shows the one FlashNoticeRules.pick takes for its row
 -- (MoonRules.toastRoom, its pill MoonRules.toastWidth over the words' HudText.width at the Chip size): picked as it
 -- starts and on every placing, so a panel opening over it changes its words, and hides it while neither fits. Neither
--- fitting the whole screen shows the short form past the margins with a warning, once.
+-- fitting the whole screen shows the short form past the margins with a warning, once. A notice reports once whether it
+-- was seen: true the moment it has been in view (on the GUI, not hidden, before its fade out) for ToastSeconds in
+-- all, the time a points toast gets (FlashNoticeRules.sighting); false once it has gone if its show ended short of that.
 --   MoonToast.new(gui, look, state, V, sync, panelLeft) -> Toast
 --       gui the panel's ScreenGui, look MoonLook's, state MoonHudState's (its HUD scale), V Kit.MoonPanel by name, sync
 --       ReplicatedStorage.SkySync, panelLeft() the open panel's left edge in screen px (nil while closed: MoonPanel.left)
 --   toast.show(words)   queues the server's words (the Toast RemoteEvent's argument)
 --   toast.fits(forms) -> boolean   whether a notice of forms { full, short } would show now; yields while measuring them
---   toast.notice(forms, seconds)   queues a notice after a fits on them, shown `seconds` instead of ToastSeconds
+--   toast.notice(forms, seconds, done)   queues a notice after a fits on them, shown `seconds` instead of ToastSeconds;
+--                       done(counted) is called once as above, and with false at once if it is dropped for want of a fits
 --   toast.place()       the toast on screen placed anew (on a rescale, the panel's opening and closing)
 -- Kit.Profile's toast formats (PointsToast, DebitToast, GiftToast) are read from the shared Kit (DalbitShared).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonToast. Mirror of studio/player/client/MoonToast.luau in the
@@ -50,12 +53,14 @@ local MoonToast = {}
 export type Toast = {
 	show: (words: any) -> (),
 	fits: (forms: FlashNoticeRules.Forms) -> boolean,
-	notice: (forms: FlashNoticeRules.Forms, seconds: number) -> (),
+	notice: (forms: FlashNoticeRules.Forms, seconds: number, done: (counted: boolean) -> ()) -> (),
 	place: () -> (),
 }
 
--- the toast on screen: its forms and the words it shows, for a notice
-type Shown = { group: CanvasGroup, pill: HudChips.Pill, forms: FlashNoticeRules.Forms?, words: string }
+-- a notice's time in view and who hears when it counts; armed while a delay will look at it again
+type Sight = { watch: FlashNoticeRules.Sighting, done: (counted: boolean) -> (), armed: boolean }
+-- the toast on screen: its forms and the words it shows, for a notice; its sight until that is settled or its show ends
+type Shown = { group: CanvasGroup, pill: HudChips.Pill, forms: FlashNoticeRules.Forms?, words: string, sight: Sight? }
 
 -- MoonToastRules' glyphs as the drawn icon set's names
 local ICON_NAME: { [string]: string } = table.freeze({
@@ -144,6 +149,29 @@ function MoonToast.new(
 		return words
 	end
 
+	-- a notice's time in view brought up to now, once it is on the GUI: seen if that is enough, else looked at again when
+	-- it would be
+	local function watchSight(record: Shown)
+		local sight = record.sight
+		if sight == nil or record.group.Parent == nil then
+			return
+		end
+		local left = sight.watch.note(record.group.Visible, workspace:GetServerTimeNow())
+		if left == nil then
+			return
+		end
+		if left <= 0 then
+			record.sight = nil
+			sight.done(true)
+		elseif not sight.armed then
+			sight.armed = true
+			task.delay(left, function()
+				sight.armed = false
+				watchSight(record)
+			end)
+		end
+	end
+
 	-- a notice's words for the room there is now: another form swapped in, hidden while neither fits
 	local function fitNotice(now: Shown, forms: FlashNoticeRules.Forms)
 		local words = pick(forms)
@@ -152,6 +180,7 @@ function MoonToast.new(
 			now.words = words
 			HudChips.text(now.pill, words)
 		end
+		watchSight(now)
 	end
 
 	-- ScreenMargin under the top bar, centred on the screen, or in the strip left of the open panel (MoonRules.toastX)
@@ -169,18 +198,21 @@ function MoonToast.new(
 		p.Position = UDim2.fromOffset(MoonRules.toastX(gui.AbsoluteSize.X, w, panelLeft(), s, V), V.ScreenMargin * s)
 	end
 
-	local function play(t: MoonRules.Toast, now: number, forms: FlashNoticeRules.Forms?)
+	local function play(t: MoonRules.Toast, now: number, forms: FlashNoticeRules.Forms?, sight: Sight?)
 		task.wait(math.max(0, t.start - now))
 		local p, pill = wrap(look, t.words, MoonToastRules.iconFor(t.words, patterns), state.hudScale)
 		-- the pill's width settles with its layout: placed anew as it does
 		local resized = p:GetPropertyChangedSignal("AbsoluteSize"):Connect(toast.place)
-		local record: Shown = { group = p, pill = pill, forms = forms, words = t.words }
+		local record: Shown = { group = p, pill = pill, forms = forms, words = t.words, sight = sight }
 		shown = record
 		toast.place() -- a notice's form and whether it shows, before it can be seen
 		p.Parent = gui
 		toast.place()
 		TweenService:Create(p, fade, { GroupTransparency = 0 }):Play()
 		task.wait(math.max(0, t.hide - workspace:GetServerTimeNow()))
+		watchSight(record)
+		local unseen = record.sight -- the show is over: only its report is left
+		record.sight = nil
 		TweenService:Create(p, fade, { GroupTransparency = 1 }):Play()
 		task.wait(math.max(0, t.gone - workspace:GetServerTimeNow()))
 		if shown == record then
@@ -188,12 +220,15 @@ function MoonToast.new(
 		end
 		resized:Disconnect()
 		p:Destroy()
+		if unseen ~= nil then
+			unseen.done(false)
+		end
 	end
 
-	local function enqueue(words: string, seconds: number?, forms: FlashNoticeRules.Forms?)
+	local function enqueue(words: string, seconds: number?, forms: FlashNoticeRules.Forms?, sight: Sight?)
 		local now = workspace:GetServerTimeNow()
 		local busy = MoonRules.bannerUntil(sync:GetAttribute(V.BannerAttribute), V)
-		task.spawn(play, MoonRules.push(queue, words, now, busy, V, seconds), now, forms)
+		task.spawn(play, MoonRules.push(queue, words, now, busy, V, seconds), now, forms, sight)
 	end
 
 	function toast.show(words: any)
@@ -214,12 +249,17 @@ function MoonToast.new(
 		return pick(forms) ~= nil
 	end
 
-	function toast.notice(forms: FlashNoticeRules.Forms, seconds: number)
+	function toast.notice(forms: FlashNoticeRules.Forms, seconds: number, done: (counted: boolean) -> ())
 		if measured[forms.full] == nil or measured[forms.short] == nil then
 			warn(MODULE .. ": a notice without a fits first: its words dropped: " .. forms.full)
+			done(false)
 			return
 		end
-		enqueue(forms.full, seconds, forms)
+		enqueue(forms.full, seconds, forms, {
+			watch = FlashNoticeRules.sighting(V.ToastSeconds),
+			done = done,
+			armed = false,
+		})
 	end
 	return toast
 end
