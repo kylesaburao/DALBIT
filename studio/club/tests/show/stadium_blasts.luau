@@ -5,15 +5,22 @@
 -- jet on the parapet at its row's azimuth, a pylon jet over its cabinet, in the world's mapping, and each clear of every
 -- DJ counter; the three rings' radii from the Head rows; a column about 30 studs high; the confetti's wedges under the
 -- rings, its speed landing in Land seconds, its rates summing to Density times the bands; the fog at about three times
--- ECLIPSE's puff size; ECLIPSE's values untouched by the merges; and the puff counts. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/show/stadium_blasts.luau kit studio/npc/tests/kit.luau
--- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
--- one line per test and ends with the totals; it exits with an error when a test fails.
+-- ECLIPSE's puff size; ECLIPSE's values untouched by the merges; and the puff counts. Under seoul_mock's instances, on
+-- the real StadiumBlasts, ClubBlasts and StadiumHaze: the puffs' count and emission, the FOG BLAST stream's emission, the
+-- ambient cells' emission and ECLIPSE's spec with no fog. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/stadium_blasts.luau kit studio/npc/tests/kit.luau studio/club/client/ClubBlasts.luau studio/club/client/StadiumBlasts.luau studio/club/client/StadiumHaze.luau
+-- The runner passes Kit's source, studio/npc/tests/kit.luau (the Roblox stubs' host) and the three runtime modules in as
+-- `...` (KitShim, seoul_mock). It prints one line per test and ends with the totals; it exits with an error when a test
+-- fails.
 local ClubBlastsConfig = require("../../client/ClubBlastsConfig")
+local ClubBlastsNames = require("../../client/ClubBlastsNames")
+local ClubLightsConfig = require("../../client/ClubLightsConfig")
+local Mock = require("../../../context/tests/seoul_mock")
 local RoomNames = require("../../client/Show/RoomNames")
 local StadiumBlastsPlan = require("../../client/StadiumBlastsPlan")
+local StadiumHazePlan = require("../../client/StadiumHazePlan")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
-local kitSrc, stubsHostSrc = ...
+local kitSrc, stubsHostSrc, clubBlastsSrc, stadiumBlastsSrc, stadiumHazeSrc = ...
 local Kit = require("../KitShim")(kitSrc, stubsHostSrc)
 
 local TOL = 1e-6
@@ -187,11 +194,236 @@ end)
 test("the fog is about three times ECLIPSE's puff; puff counts", function()
 	local times = B.Fog.Size / Kit.Detail.HAZE_SIZE
 	assert(times >= FOG_TIMES_MIN and times <= FOG_TIMES_MAX, "fog size " .. times)
-	eq(StadiumBlastsPlan.puffCount(24, 2, false, 1), 24, "a puff")
-	eq(StadiumBlastsPlan.puffCount(24, 2, true, 1), 48, "a peak's")
-	eq(StadiumBlastsPlan.puffCount(24, 2, false, 0.5), 12, "at a share")
-	eq(StadiumBlastsPlan.puffCount(1, 1, false, 0.01), 1, "at least one")
+	-- the rule on the test's own round numbers
+	local burst, peakBurst = 40, 3
+	eq(StadiumBlastsPlan.puffCount(burst, peakBurst, false, 1, 1), burst, "a puff")
+	eq(StadiumBlastsPlan.puffCount(burst, peakBurst, true, 1, 1), burst * peakBurst, "a peak's")
+	eq(StadiumBlastsPlan.puffCount(burst, peakBurst, false, 1 / 2, 1), burst / 2, "at reduce motion's share")
+	eq(StadiumBlastsPlan.puffCount(burst, peakBurst, false, 1, 1 / 2), burst / 2, "at the puff share")
+	eq(StadiumBlastsPlan.puffCount(burst, peakBurst, true, 1 / 2, 1 / 2), burst * peakBurst / 4, "a peak's at both")
+	eq(StadiumBlastsPlan.puffCount(1, 1, false, 1 / 100, 1), 1, "at least one")
 end)
+
+-- the runtime modules under seoul_mock, with what a stadium frame needs and nothing more: a Kit whose white can Lerp
+-- (neither stand-in colour does), and stand-ins for the event paths this test doesn't drive
+local RAVE = Kit.ClubLife.Rave.Haze
+local VENUE = Kit.ShowVenues.hanmadang
+local MADE = ClubBlastsNames.Made
+local Vector3Mock = Mock.load("return Vector3", "Vector3", {})
+Vector3Mock.one = Vector3Mock.new(1, 1, 1)
+
+local function signal(): any
+	local fns: { (...any) -> () } = {}
+	return {
+		Connect = function(_: any, fn: (...any) -> ()): any
+			table.insert(fns, fn)
+			return {
+				Disconnect = function(_: any)
+					table.remove(fns, table.find(fns, fn))
+				end,
+			}
+		end,
+		Fire = function(_: any, ...: any)
+			for _, fn in table.clone(fns) do
+				fn(...)
+			end
+		end,
+	}
+end
+
+local plainColor = Mock.load("return Color3.new(1, 1, 1)", "White", {})
+local mockKit: any = setmetatable({
+	LightColorLed = {
+		Lerp = function(): any
+			return plainColor
+		end,
+	},
+}, { __index = Kit })
+
+local players = Mock.new("Players")
+players.Parent = Mock.game
+local replicated = Mock.new("ReplicatedStorage")
+replicated.Parent = Mock.game
+rawset(replicated, "ChildAdded", signal())
+rawset(Mock.workspace, "GetServerTimeNow", function(): number
+	return 0
+end)
+
+local modules: { [string]: any } = {
+	BlastsPeakStep = {
+		new = function(): any
+			return {}
+		end,
+		mapName = function(): string?
+			return nil
+		end,
+		step = function() end,
+		idle = function() end,
+	},
+	ClubBlastsConfig = ClubBlastsConfig,
+	ClubBlastsJets = require("../../client/ClubBlastsJets"),
+	ClubBlastsLayout = require("../../client/ClubBlastsLayout"),
+	ClubBlastsNames = ClubBlastsNames,
+	ClubClientNames = require("../../client/ClubClientNames"),
+	ClubLightsConfig = ClubLightsConfig,
+	ClubLightsNames = require("../../client/ClubLightsNames"),
+	ClubLightsRules = require("../../client/ClubLightsRules"),
+	ClubWarn = require("../../client/ClubWarn"),
+	RaveRigNames = require("../../client/RaveRigNames"),
+	RoomBlasts = {
+		new = function(): any
+			return {}
+		end,
+	},
+	StadiumBlastsPlan = StadiumBlastsPlan,
+	StadiumHazePlan = StadiumHazePlan,
+	VenueColours = {},
+	VenueEvent = {
+		new = function(): any
+			return {}
+		end,
+		on = function(): boolean
+			return false
+		end,
+	},
+	VenueShow = {},
+	["Show/RoomTypes"] = {},
+	["../DalbitShared/Kit"] = mockKit,
+	["../DalbitShared/Scope"] = require("../../../services/ReplicatedStorage/DalbitShared/Scope"),
+}
+local ClubBlasts = Mock.load(clubBlastsSrc, "ClubBlasts", modules)
+modules.ClubBlasts = ClubBlasts
+local StadiumHaze = Mock.load(stadiumHazeSrc, "StadiumHaze", modules)
+modules.StadiumHaze = StadiumHaze
+local StadiumBlasts = Mock.load(stadiumBlastsSrc, "StadiumBlasts", modules)
+
+-- the stadium's real blasts, with its Config in place, each fog point's puffs counted
+local venueConfig = Mock.new("Configuration")
+venueConfig.Name = VENUE.Names.Config
+venueConfig:SetAttribute(ClubBlastsNames.Life.SeekJump, 1)
+rawset(venueConfig, "AttributeChanged", signal())
+venueConfig.Parent = replicated
+local stadium = StadiumBlasts.start({
+	venueId = VENUE.Id,
+	entry = VENUE,
+	plan = SeoulPlan,
+	session = {
+		blastsSource = function(): any
+			return {}
+		end,
+	},
+	colours = { palette = { white = {} }, wash = {} },
+	warn = function(message: string)
+		error(message)
+	end,
+})
+assert(stadium ~= nil, "the stadium's blasts started")
+
+local function fogPoints(): { any }
+	local out: { any } = {}
+	for _, child in Mock.workspace:FindFirstChild(StadiumBlastsPlan.Names.Folder):GetChildren() do
+		if child.Name == MADE.Fog then
+			table.insert(out, child)
+		end
+	end
+	return out
+end
+
+-- each fog point's puffs in one frame fired at intensity
+local function emittedAt(intensity: number): { number }
+	local counts: { number } = {}
+	for _, point in fogPoints() do
+		rawset(point:FindFirstChild(MADE.FogPuff), "Emit", function(_: any, count: number)
+			table.insert(counts, count)
+		end)
+	end
+	local music = { TimePosition = 0, IsPlaying = true, PlaybackSpeed = 1 }
+	StadiumBlasts.frame(stadium, music, nil, false, 0, { { intensity = intensity } })
+	return counts
+end
+
+test("a show's puff blows the Kit share of Rave's Burst and PeakBurst, so a full count blows out white", function()
+	local peak = Kit.ClubLife.Show.Atmosphere.Puffs.PeakPuff
+	local share = B.Fog.PuffShare
+	assert(share > 0 and share < 1, "PuffShare lowers the count")
+	local points = #JETS
+	local peakCounts, plainCounts = emittedAt(peak), emittedAt(peak / 2)
+	eq(#peakCounts, points, "every point blows on a peak")
+	eq(#plainCounts, points, "every point blows off a peak")
+	for i = 1, points do
+		eq(peakCounts[i], math.round(RAVE.Burst * RAVE.PeakBurst * share), "a peak's puff")
+		eq(plainCounts[i], math.round(RAVE.Burst * share), "a plain puff")
+	end
+end)
+
+test(
+	"the puff emitter takes Rave's Emission and the FOG BLAST's stream the venue Haze's: neither takes the other's",
+	function()
+		assert(RAVE.Emission ~= VENUE.Haze.Emission, "the two sources differ, so these pins tell them apart")
+		for _, point in fogPoints() do
+			local puffs, stream = point:FindFirstChild(MADE.FogPuff), point:FindFirstChild(MADE.FogBlast)
+			eq(puffs.LightEmission, RAVE.Emission, "BlastFogPuff")
+			eq(stream.LightEmission, VENUE.Haze.Emission, "BlastFogStream")
+			eq(stream.Rate, B.Fog.Rate, "the stream's rate")
+			eq(stream.Speed.Min, ClubLightsConfig.FogSpeed, "the stream's speed")
+		end
+	end
+)
+
+test("the ambient haze cells keep the venue Haze's Emission, so a puff's retune never dims the bowl's haze", function()
+	local handle = StadiumHaze.start(SeoulPlan, VENUE.Haze, error, RAVE.Tone)
+	local cells = handle.folder:GetChildren()
+	eq(#cells, #StadiumHazePlan.cells(SeoulPlan, VENUE.Haze), "cells")
+	for _, cell in cells do
+		eq(cell:FindFirstChild(StadiumHaze.Names.Emitter).LightEmission, VENUE.Haze.Emission, "a cell")
+	end
+	StadiumHaze.stop(handle)
+end)
+
+test(
+	"ECLIPSE's spec makes no fog: a venue with none gets no fog parts, and a stray puff warns and emits nothing",
+	function()
+		local life = Mock.new("Folder")
+		rawset(replicated, "WaitForChild", function(): any
+			return life
+		end)
+		rawset(replicated, "DalbitShared", { Kit = "DalbitKit", Plan = "DalbitPlan" })
+		modules.DalbitKit, modules.DalbitPlan = mockKit, require("../../../build/Plan")
+		ClubBlasts.start()
+		local folder = Mock.workspace:FindFirstChild(MADE.Folder)
+		assert(folder ~= nil, "ECLIPSE's folder")
+		local nozzles = 0
+		for _, child in folder:GetChildren() do
+			assert(child.Name ~= MADE.Fog, "a fog point in ECLIPSE")
+			if child:FindFirstChild(MADE.Jet) ~= nil then
+				nozzles += 1
+			end
+		end
+		eq(nozzles, ClubBlastsConfig.Co2.Nozzles, "ECLIPSE's nozzles")
+		ClubBlasts.stop()
+		Mock.clearWarnings()
+		local bare = ClubBlasts.new({
+			folderName = "NoFog",
+			nozzles = {},
+			falls = {},
+			co2 = ClubBlastsConfig.Co2,
+			confetti = ClubBlastsConfig.Confetti,
+			reduceShare = ClubBlastsConfig.ReduceShare,
+			white = plainColor,
+			jetTexture = "",
+			calm = function(): boolean
+				return false
+			end,
+			startAccent = plainColor,
+			accent = function(): any
+				return plainColor
+			end,
+		})
+		bare.puff(1, plainColor)
+		eq(#Mock.warnings, 1, "one warning")
+		bare.stop()
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
