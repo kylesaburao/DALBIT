@@ -5,12 +5,13 @@
 -- (studio/club/tests/venuefloor.luau) drives it. Owns no module state: a Floor is one venue's.
 --
 --   VenueFloor.span(count, room, total) -> number
---       -- the spots a crowd of count may drift over: count times room, whole, at most total. A floor holds far more
---       -- spots than dancers and its spots run outward from the stage, so this keeps a drifting crowd dense
+--       -- the spots a crowd of count may drift over: count times room, whole, at most total. The list runs the dancers'
+--       -- own spots first, then each one's pod in the same order (FloorSpots.spread), so a room of the spots per dancer at
+--       -- the crowd's lowest count opens every pod to it
 --   VenueFloor.new(o) -> Floor   -- o: Opts below
 --   floor.area          -- { spots (world points), points (the floor points a drift may take: the first span of them),
---                       -- key (a spot's Claims key) }: each body's npc.area. Arrivals may stand further out; a drift only
---                       -- comes inward from there
+--                       -- key (a spot's Claims key) }: each body's npc.area. An arrival may stand past the span while the
+--                       -- crowd is still coming in; a drift keeps to the span
 --   floor.free(spot)    -- no one holds spot in Claims (VenueCrowd's free)
 --   floor.adapter       -- the runner's VenueCrowd.Adapter:
 --       --   spawn: a body in look lookIndex (o.body), named (o.dance.named), its moves loaded once in (o.dance.entered);
