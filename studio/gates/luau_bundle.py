@@ -6,8 +6,8 @@
 A test reads its sources as `local planSrc, kitSrc = ...`. Passed as `luau <test> -a "$(cat ...)"`, their total passes
 the OS argument limit (macOS ARG_MAX) once Kit grows, so this runner hands the test the same strings,
 in the same order: it wraps the test as `return (function(...) <test> end)(<each source as a Luau long string>)` in a
-bundle file and runs `luau -O2 --codegen <bundle>` (LUAU_FLAGS: optimization level 2 and native code, for every suite and
-for numerics generation). The wrapper opens on the test's first line, so line numbers in errors are the
+bundle file and runs luau on it with LUAU_FLAGS (optimization level 2 and native code, for every suite and for numerics
+generation). The wrapper opens on the test's first line, so line numbers in errors are the
 test's own. Each <source> is one of:
 - a path (repo-relative or absolute): the file's text;
 - `kit`: kit_source.kit_chunk(), the text `python3 studio/gates/kit_source.py` writes;
