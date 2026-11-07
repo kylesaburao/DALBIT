@@ -411,7 +411,7 @@ function Probe.isolatedStart(): { [string]: any }
 			end
 			report.full = sample(false, nil)
 			report.calm = sample(true, nil)
-			-- API coverage only: the stadium's VenueRigSession deliberately sends no forced scene/UI command.
+			-- API coverage only: the stadium's RigStadium deliberately sends no forced scene/UI command.
 			report.forcedAPI = sample(false, ShowNames.SceneId.Convergence)
 			report.afterForcedAPI = table.clone(counters)
 			local second = API.new(deps)
