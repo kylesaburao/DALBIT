@@ -8409,8 +8409,9 @@ do
 	-- levels stay ECLIPSE's. patterns: rapid firing and tower shapes (Show/RoomTypes.LaserPatternParams gives each field):
 	-- on a club track a phrase takes them at 0.8 of its track's top phrase energy, 16ths from 0.9, a stretch of at least 8
 	-- beats, which leaves a drop's 4-beat landing alone; a hard track gives them its peaks, its drops, then its other phrases, each
-	-- loudest first, up to hardShare of its phrase time (item 72, the user: "About half of a hard track"); each fire group holds 2 bars, each shape 4 (the user's answer), the shapes
-	-- in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross; one laser per tower takes each
+	-- loudest first, up to hardShare of its phrase time (item 72, the user: "About half of a hard track"); inside a phrase, 4 bars of shapes
+	-- then 4 of firing (spellBars, item 82: "Rapid firing"), repeating; each fire group holds 2 bars, each shape 2 ("Faster,
+	-- two shapes a spell"), the shapes in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross; one laser per tower takes each
 	-- sequenceStep (item 76: 8ths)
 	-- the beats of each laser group's turn, for the room's looks and for rapid_fire alike (item 71, LaserGroups)
 	local STADIUM_LASER_STEP_BEATS = 1
@@ -8433,7 +8434,8 @@ do
 		randomShare = 0.3,
 		turnBeats = STADIUM_LASER_STEP_BEATS,
 		shapeOffsets = table.freeze({ 1, 2, 3, 4 }),
-		shapeBars = 4,
+		shapeBars = 2,
+		spellBars = 4,
 		cutBeats = 1,
 		whiteBeats = 0.25,
 		sequenceStep = 0.5,
