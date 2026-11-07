@@ -1016,7 +1016,7 @@
     "docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py": "4a6b86c6c8ab099b2383bdba8a2fd904e9bb59c94b5c8cccdffdafc7a5946dd2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "f5a22675c814f05626ecfc598c1fa40c6782fa4fa1f8f6f4f852f25249943adc",
     "docs/detail-notes/45-precomputed-shows/tools/sharing.py": "308f76c2450ad9ed733058c61c2cda4744d5ab3f8df043613e1bd5b28ec47170",
-    "studio/build/Kit.luau": "c010aec52953f934ddee05334b8f5a0d3573cd9fe66cfbecf8597b27ca695515",
+    "studio/build/Kit.luau": "27de459ee25ef671bf3703d39c66a7ae915e402e4a03e492d6e2fbb820cbdeae",
     "studio/build/Plan.luau": "42eb10bdd6afe39e957fc4539c14764402cd56eff1222182059d4b3c9b55d821",
     "studio/club/ClubLookData.luau": "4a908b7cd9e4fc461dd2a75ba02f3d85a60be2be1833edd479c30cb562037479",
     "studio/club/ClubberLookData.luau": "e1d28aaa37d145f4c9d666aefbcfe6e8b1a177a4b25e16832c3e9251048df942",
@@ -1025,7 +1025,7 @@
     "studio/club/client/ClubBlastsLayout.luau": "cddca6043ea04803eed10b1ac291b707112ee43b789d9401eaac5871123aed94",
     "studio/club/client/ClubBlastsNames.luau": "be2f8c388092c564f157e0f445c07e281d08f9ba828d4eed52ea1867eb26300e",
     "studio/club/client/ClubCues.luau": "454f56f040d41f6f47637dbb5fcecc5a89e3c60f3fa1313b9616903b01be5712",
-    "studio/club/client/ClubNames.luau": "30c82d83b06c33a104d95e9f4df875f02ee8c9779fc76ff00d11f4d84af83492",
+    "studio/club/client/ClubNames.luau": "7cedbb972379b10badce55ec44e4ef4eeb0bf81a4d7f03dc4d46fcf00b9388ad",
     "studio/club/client/ClubRave.luau": "746a23496f94724da210b6666f3c27ac4814a96aa4254b689b5f386094cba785",
     "studio/club/client/ClubWarn.luau": "1f20de7705d7a5c9873f1b412eb7fb6cd9d63cec37fa66fb5b24e3ccfb20593f",
     "studio/club/client/DjGearTimes.luau": "b102c88fd17dc829b26219d0d2b5baf9070b6f72e6fbe54f09929405b45991b1",
@@ -1035,12 +1035,12 @@
     "studio/club/client/EclipseRoomGeometry.luau": "4b0982882c4089fef8cdf978321cd57b8d3cf54594621e7a9b4dcd656df5ffec",
     "studio/club/client/EclipseShow.luau": "7213c447c280257e4aa69ce235d6cf93122613e663894fa17c7e6a37ff7dd59d",
     "studio/club/client/EclipseShowNames.luau": "c805a4ebf37196ce9f92fc0baa77dc405afa12713ab1348a3ad7f03caff6652d",
-    "studio/club/client/FixturePose.luau": "b034f23b588e42592ec5d3297870d6f1e7960f07cae2e59cc62a4d6a3c4232a4",
+    "studio/club/client/FixturePose.luau": "674f4d8cd8dc610dc77b43fbdc75a7071bc77cf3e9249c27906244df86a6cf38",
     "studio/club/client/HaloShow.luau": "6d4f129b26c36d74c215b64bf013a408775f424fb523856c17be32e806c3bf23",
     "studio/club/client/LaserScan.luau": "7562cdb99f295b437ff91dd40d2f83fa83a4d0b3f2b53b5ab7e97159d9883537",
     "studio/club/client/PreparedSceneData.luau": "344af5472882b4f52dcfe23d976a6dd49bee5bc0bc47568ed1f2a7788e0cb08a",
     "studio/club/client/PreparedTrackTypes.luau": "3a24ec6fbac09d7295681de4e880261eab8ae9d91d0601be703ef6ed15a5d4cd",
-    "studio/club/client/RaveBus.luau": "4f2170b11ba6adf09d7494396c90d28af25ddb66d0ebcbe15b3bebc41b369628",
+    "studio/club/client/RaveBus.luau": "9263422de24a7864a4e0ef441aa0bd7852d89d8e3a9117cfc60d517f9e18ffa4",
     "studio/club/client/RaveBuses.luau": "ae5249bf8034df6ffe47337bfafd50f3288481c81db7ae466f74ecb044163e81",
     "studio/club/client/RaveClock.luau": "2d7c71481bab2a578f6f2680f00ec2a93ac810264fe380b65b567e8724e674af",
     "studio/club/client/RaveCones.luau": "8dd68054d14a705c4d79f4b104ca7cc91c8d39b191dd0f0ad9d7579cd42800ff",
@@ -1056,7 +1056,7 @@
     "studio/club/client/RaveSection.luau": "ff88c056ea449b4898eb8a46ddcc36690178e2907ab74d12229f1f7f25b30fbe",
     "studio/club/client/RaveShared.luau": "9d63f67744cdf0276fadf266763182c979fea0379479d174dbf3562d92d5ce54",
     "studio/club/client/RoomBlasts.luau": "3354c00e0355839e73b3bfa906abfa9c8789d8971cd054812038cc147ef5fa6e",
-    "studio/club/client/RoomBus.luau": "632fe01d47f559e17518907f0ef0700c29e3aea700b786e37b08e603e7885389",
+    "studio/club/client/RoomBus.luau": "6e881c172816f0f3f8636dc4898e4f3c39882128b91c6e09f00dbfa47ce8bba4",
     "studio/club/client/RoomHaze.luau": "2727526be64167917c074c209e06b1bc9c6fd6157bee5b1d41069161272d334e",
     "studio/club/client/RoomLed.luau": "4eeda87d9b7acf618d539aedb7fb853b5c6f7b926871ff741d47122c040d3eef",
     "studio/club/client/RoomLights.luau": "e46fe10d543b80503491ae245d6da29a56caea17db19d4cbb5eb7a4fcfea6c72",
@@ -1066,7 +1066,7 @@
     "studio/club/client/RoomVip.luau": "11a5537a638a087f692eb69ac625c31670696e6deaf545232ca8461d63ba9eea",
     "studio/club/client/RoomWash.luau": "69e5b22e2a60e856f5df99c7c67c29b29b7c64e6edbeab4515055970ba4e8a1d",
     "studio/club/client/SeoulManifest.luau": "e201e0ed09a3668b62e6bc03bf6d46a41cce112f98d5140e6e6303ab62707e1a",
-    "studio/club/client/SeoulRoom.luau": "55d3632e198e539c454b6eeebff89c7d9dec570505aec42190782a53f7f7bc0c",
+    "studio/club/client/SeoulRoom.luau": "5b381ba741c739f52727d62ba16f90319a16914de6311eaded07017849cf645c",
     "studio/club/client/Show/Aim.luau": "628ae9618370bc1334bcef20db35444e607ae53e3da1faaf1295a5445feded7f",
     "studio/club/client/Show/ArchFields.luau": "63cf33bd88f4089e822d1383ca924b3237487a2b47b9b04ae01533200f7aa8b0",
     "studio/club/client/Show/ArchLooks.luau": "a08bb93f5fc75e3cea2cff89c59a886f6a117432f6a8f3a49709b250baff2936",
@@ -1343,7 +1343,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "393c9bbba632cf3b94d07490c26cd015fdf0dbb41848d3e23b6c065375f0e08e"
+      "sha256": "57bffc7dfcb96c9cd0277a2c2211043404bb67e11aa91f8e48e388b89e8d251b"
     },
     "SharedFamilyScene085347e04d9b34a1.luau": {
       "bytes": 138367,
@@ -1437,7 +1437,7 @@
   "scope": "all",
   "sharedBytes": 1955670,
   "sharedModuleCount": 22,
-  "sourceDigest": "e216d54d35dbd69022b68d2452113b4bb2b8eab850db2251706883166527af80",
+  "sourceDigest": "c643d32fac6aceb00ddbf9173dbefb92c658633916087323a7fae3a69df47fc4",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
