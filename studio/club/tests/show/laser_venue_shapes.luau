@@ -76,6 +76,7 @@ do
 		table.concat(open, " ")
 			== table.concat({
 				SHAPE.Ceiling,
+				SHAPE.GridCeiling,
 				SHAPE.Halo,
 				SHAPE.LightWalls,
 				SHAPE.Star,
@@ -83,7 +84,7 @@ do
 				SHAPE.Sweep,
 				SHAPE.Vortex,
 			}, " "),
-		"venue shapes: with today's low opened, they throw the ceiling, halo, light walls, star, sunburst, sweep and vortex"
+		"venue shapes: with today's low opened, they throw the ceiling, grid ceiling, halo, light walls, star, sunburst, sweep and vortex"
 	)
 	check(
 		today[SHAPE.Sunburst].unthreaded == today[SHAPE.Sunburst].lit,

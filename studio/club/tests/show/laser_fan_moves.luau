@@ -26,8 +26,6 @@ local function check(ok: boolean, what: string)
 	end
 end
 
-local SHAPE = LaserNames.Shape
-
 -- every fan-level shape of the menu is drawn here, and nothing else
 do
 	local want: { string } = {}
@@ -62,8 +60,8 @@ do
 	print(`INFO stadium today, today's low opened: {table.concat(open, ", ")}`)
 	check(#standing == 0, "fan moves: today's stadium lasers throw no fan move clear of their scan's lowest")
 	check(
-		table.concat(open, " ") == SHAPE.Cone,
-		"fan moves: with today's low opened, the Down lasers throw the cone clear of every clamp, and no other move"
+		table.concat(open, " ") == table.concat(LaserFanMoves.Shapes, " "),
+		"fan moves: with today's low opened, the Out and Down lasers (facing the bowl's centre, item 93) throw every move"
 	)
 end
 
