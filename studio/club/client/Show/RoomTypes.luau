@@ -35,11 +35,14 @@ export type EventSequence = RoomNames.EventSequence
 export type LaserRapid = { minEnergy: number }
 
 -- one stretch of a pattern over beats [startBeat, endBeat), inside one cue and one phrase (Show/PatternPlan):
---   anchorBeat: its phrase's start, which its steps, group changes and shape changes count from;
+--   anchorBeat: its half's start, which its steps, group changes and shape changes count from; a piece that joined the half
+--     after it starts before this, on the grid counted back;
 --   stepBeats: rapid_fire's step, or tower_shapes' beats between shape changes;
 --   sequenceBeats: tower_shapes' beats between one tower laser's turn and the next;
 --   groupBeats: rapid_fire's beats between group changes;
---   firstShape: tower_shapes' place in the shape order at the anchor (0-based, counted over the track);
+--   firstShape: tower_shapes' place in the shape order at the anchor (0-based, counted over the track), 0 on rapid_fire;
+--   firstGroup: rapid_fire's place in the group order at the anchor (0-based, counted over the track, before the variation's
+--     offset), 0 on tower_shapes;
 --   restShare: the rays rapid_fire lights steadily under reduced motion, the scene's own active share
 export type LaserSpan = {
 	anchorBeat: number,
@@ -49,6 +52,7 @@ export type LaserSpan = {
 	sequenceBeats: number,
 	groupBeats: number,
 	firstShape: number,
+	firstGroup: number,
 	restShare: number,
 }
 
@@ -81,7 +85,8 @@ export type RoomRow = { laser: LaserRow, arch: ArchRow, atmosphere: AtmosphereRo
 -- one laser projector: coordinate is its v in [0, 1] from the venue topology, side its bank (-1 or +1). tower: its tower's
 -- 1-based index by ring order when it draws tower_shapes (nil: it goes dark for them), towerPlace its 1-based order among
 -- that tower's rows, set with tower. group: its turn among the rig's
--- lasers (LaserGroups; nil: rapid_fire holds it to no turns)
+-- lasers (LaserGroups; nil: rapid_fire holds it to no turns). pair: the key it and its mirror partner share, so rapid_fire's
+-- random draw and chase light them together (LaserGroups; nil: its own id, a draw and a place of its own)
 export type Projector = {
 	id: string,
 	rayCount: number,
@@ -90,6 +95,7 @@ export type Projector = {
 	tower: number?,
 	towerPlace: number?,
 	group: number?,
+	pair: string?,
 }
 
 -- one ray's intent: x in [-1, 1] across its projector's pan span, y in [0, 1] of its tilt range (0 the lowest allowed)
@@ -126,6 +132,7 @@ export type LaserFrame = {
 --   randomShare: the share of rays a random step lights;
 --   turnBeats: the beats of each laser group's turn (LaserGroups.lit);
 --   shapeOffsets, shapeBars: the shape order (LaserShape.offset) and the bars each shape holds;
+--   spellBars: the bars of tower_shapes, and then of rapid_fire, in turn inside a phrase;
 --   cutBeats: how long the beams stay off before a change; whiteBeats: how long a refire stays white;
 --   sequenceStep: the beats asked for between one tower laser's turn and the next, slowed by Comfort.subdivision past
 --     the flash cap;
@@ -150,6 +157,7 @@ export type LaserPatternParams = {
 	turnBeats: number,
 	shapeOffsets: { number },
 	shapeBars: number,
+	spellBars: number,
 	cutBeats: number,
 	whiteBeats: number,
 	sequenceStep: number,

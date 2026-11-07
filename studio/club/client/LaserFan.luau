@@ -25,7 +25,13 @@
 --     bearing from its lens to the bowl's centre and its class's window (LaserScan), read here once. A laser whose row
 --     has no class warns once and runs its built fan. nil (not a laser) when the model has no Lens with an Origin and a
 --     first target; warned once when it has a target its beams don't reach in order. old is the record it replaces: the
---     lens and beams old holds keep the built values old read, so a bind during the show never takes the show's for built
+--     lens and beams old holds keep the built values old read, so a bind during the show never takes the show's for built,
+--     and the same lens keeps old's built origin and drop, so a bind mid-ride never takes a lowered lens for built
+--   LaserFan.ride(fan, l, drop)
+--     the laser's ring has fallen drop from its built height. Its aims hold their crossing of the wall (RingRipple.laserPitch
+--     of each aim's pitch from the built origin), so nothing dips under the wall top: a lit beam's end moves now at its last
+--     length, so a frame with no write (a held cue) keeps it; a dark one's on its next lit frame. A beam casts again when
+--     the drop moved by values.step since its last cast
 --   LaserFan.write(fan, l, f, colours, dt, gate?)
 --     the room's laser frame f on the laser through LaserSystem.drive. With f.shape (RoomTypes.LaserShape) every beam takes the
 --     shape in place of its ray: lit at FixturePose.level of the shape's level, the accent's colour (white on its white, as
@@ -53,13 +59,17 @@
 --     before any write)
 --   LaserFan.rest(fan, l)
 --     every beam off, each end, width and colour as built and its memos cleared; the lens's Transparency and Color as built
--- Allocation per frame: none beyond the raycast. State: each record's own; the module holds none. ModuleScript at
+--   fan.drops: { number }?
+--     each plan ring's drop (RingRipple's), read by deps.limit's cast (BeamLimit.allowed), which StadiumRig.carry sets
+-- Allocation per frame: none beyond the raycast and a riding beam's aim. State: each record's own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.LaserFan. Mirror of studio/club/client/LaserFan.luau.
 -- Test: studio/club/tests/show/laser_fan.luau.
+local BeamCast = require("./BeamCast")
 local BeamLimit = require("./BeamLimit")
 local FixturePose = require("./FixturePose")
 local LaserScan = require("./LaserScan")
 local LaserSystem = require("./LaserSystem")
+local RingRipple = require("./RingRipple")
 local StadiumRigNames = require("./StadiumRigNames")
 local TowerShapes = require("./TowerShapes")
 local VenueColours = require("./VenueColours")
@@ -123,6 +133,9 @@ type FanBeam = {
 	offset: number,
 	-- the look it last showed (the fan's era)
 	era: number,
+	-- the laser's drop its dir was aimed at, and its drop at its last cast
+	drop: number,
+	castDrop: number,
 }
 -- a scanning laser's aim: the bearing to the bowl's centre, its class's window, the centre, and the wall (wallY a world height)
 type Scan = {
@@ -140,8 +153,9 @@ export type Laser = {
 	centre: number,
 	half: number,
 	scan: Scan?,
-	-- the origin in the world
+	-- the origin in the world at the built height, and how far the laser's ring has fallen from it
 	from: Vector3,
+	drop: number,
 	-- its row's tower (nil: none), and the target column for columnOffset (NO_OFFSET: none asked yet)
 	tower: number?,
 	column: TowerShapes.Column?,
@@ -173,6 +187,8 @@ export type Fan = {
 	colours: VenueColours.Colours?,
 	dt: number,
 	gate: Gate?,
+	-- each plan ring's drop (nil: no ride), which the limit reads
+	drops: { number }?,
 	-- each colour's key, its ColorSequence and its Color3, made once
 	keys: { [ShowTypes.Vec3]: string },
 	sequences: { [string]: ColorSequence },
@@ -207,7 +223,8 @@ local function worldAt(fan: Fan, l: Laser, e: FanBeam, x: number, y: number): (V
 	local yaw = FixturePose.rayYaw(x, scan.bearing, if share ~= nil then window.pan * share else window.pan)
 	local from = l.from
 	local low = LaserScan.lowest(from.X, from.Y, from.Z, yaw, scan.centreX, scan.centreY, scan.wallR, scan.wallY)
-	local dx, dy, dz = LaserScan.direction(yaw, LaserScan.pitch(window, low, y))
+	local pitch = RingRipple.laserPitch(LaserScan.pitch(window, low, y), low, l.drop, scan.wallY - from.Y)
+	local dx, dy, dz = LaserScan.direction(yaw, pitch)
 	local reach = fan.values.reach
 	return Vector3.new(dx, dy, dz), if reach ~= nil then reach else e.full
 end
@@ -215,13 +232,14 @@ end
 -- beam k's lens-local direction and longest length at the ray's x and y, kept until either changes
 local function aimAt(fan: Fan, l: Laser, e: FanBeam, x: number, y: number): Vector3
 	local dir = e.dir
-	if dir ~= nil and x == e.x and y == e.y then
+	if dir ~= nil and x == e.x and y == e.y and e.drop == l.drop then
 		return dir
 	end
 	local world, max = worldAt(fan, l, e, x, y)
 	local made = l.unit.lens.CFrame:VectorToObjectSpace(world)
 	e.dir = made
 	e.max = max
+	e.drop = l.drop
 	return made
 end
 
@@ -352,11 +370,16 @@ local function shoot(fan: Fan, values: Values, seq: Seq, out: LaserSystem.Shot, 
 	b.since += fan.dt
 	local refresh = values.refresh
 	local y = if l.scan ~= nil then ray.y else e.y
-	local fire = e.due or ray.x ~= e.x or y ~= e.y or (refresh ~= nil and b.since >= refresh)
+	local step = values.step
+	local fire = e.due
+		or ray.x ~= e.x
+		or y ~= e.y
+		or (refresh ~= nil and b.since >= refresh)
+		or (step ~= nil and math.abs(l.drop - e.castDrop) >= step)
 	out.dir = aimAt(fan, l, e, ray.x, y)
 	e.x, e.y = ray.x, y
 	if fire then
-		b.since, e.due = 0, false
+		b.since, e.due, e.castDrop = 0, false, l.drop
 	end
 	out.max, out.fire = e.max, fire
 	styleShot(fan, values, seq, out, f, colours, colour, q)
@@ -444,7 +467,8 @@ function LaserFan.new(deps: Deps): Fan
 						from.Z,
 						from.X + line.X,
 						from.Y + line.Y,
-						from.Z + line.Z
+						from.Z + line.Z,
+						fan.drops
 					)
 				end
 				else nil,
@@ -470,6 +494,7 @@ function LaserFan.new(deps: Deps): Fan
 		colours = nil,
 		dt = 0,
 		gate = nil,
+		drops = nil,
 		keys = {},
 		sequences = sequences,
 		lensColours = lensColours,
@@ -598,11 +623,14 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 		return nil
 	end
 	local cf = lens.CFrame
-	local from = cf * origin.Position
+	local here = cf * origin.Position
+	local same = old ~= nil and old.unit.lens == lens
+	local from = if old ~= nil and same then old.from else here
+	local drop = if old ~= nil and same then old.drop else 0
 	local beams: { FanBeam } = {}
 	local first, last = 0, 0
 	for k, b in bound do
-		local d = cf * b.target.Position - from
+		local d = cf * b.target.Position - here
 		-- world -Z is plan +y, so the plan yaw is atan2(-dZ, dX)
 		local yaw = math.atan2(-d.Z, d.X)
 		first = if k == 1 then yaw else first
@@ -618,6 +646,8 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 			due = true,
 			offset = NO_OFFSET,
 			era = fan.era,
+			drop = drop,
+			castDrop = drop,
 		}
 	end
 	local centre, half = FixturePose.fan(first, last)
@@ -633,10 +663,27 @@ function LaserFan.bind(fan: Fan, model: Model, old: Laser?): Laser?
 		half = half,
 		scan = scanOf(fan, model.Name, from),
 		from = from,
+		drop = drop,
 		tower = fan.towers[model.Name],
 		column = nil,
 		columnOffset = NO_OFFSET,
 	}
+end
+
+function LaserFan.ride(fan: Fan, l: Laser, drop: number)
+	if drop == l.drop then
+		return
+	end
+	l.drop = drop
+	local u = l.unit
+	for k, e in l.beams do
+		local b = u.beams[k]
+		if e.dir ~= nil and e.x ~= NO_RAY and b.beam.Enabled then
+			local dir = aimAt(fan, l, e, e.x, e.y)
+			BeamCast.place(b.target, u.origin, dir, b.length)
+			b.dir = dir
+		end
+	end
 end
 
 function LaserFan.write(
@@ -668,8 +715,10 @@ function LaserFan.rest(fan: Fan, l: Laser)
 	LaserSystem.handBack(fan.one)
 	LaserSystem.handBackColours(fan.one)
 	l.unit.lens.Transparency = l.unit.builtT
+	l.drop = 0
 	for _, e in l.beams do
 		e.x, e.y, e.dir, e.due = NO_RAY, NO_RAY, nil, true
+		e.drop, e.castDrop = 0, 0
 	end
 end
 

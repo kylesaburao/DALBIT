@@ -2,9 +2,10 @@
 
 The goods lift's stops, level 2, the structure (perimeter footing, columns) and drainage; `layout(ctx)` runs every step
 (these, seoul_below_routes', seoul_below_slots' raft slots and seoul_below_service's show control, north-east service
-stair and dock) in order and caches the Layout on ctx; the Exporter and the record functions turn the local frame
-into the plan records of the Below table (the contract's Room, Corridor, Stair, Lift, Pit shapes); `spaces(L)` lists
-every space with its walls for the footing and the checks. seoul_below.py is the entry.
+stair and dock) in order and caches the Layout on ctx for the section tables its inputs read; the Exporter and the
+record functions turn the local frame into the plan records of the Below table (the contract's Room, Corridor, Stair,
+Lift, Pit shapes); `spaces(L)` lists every space with its walls for the footing and the checks. seoul_below.py is the
+entry.
 """
 import math
 import sys

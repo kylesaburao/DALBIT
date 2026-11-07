@@ -6422,9 +6422,9 @@ Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
 Flashing      FlashNotice (wired by MoonHud; rule in FlashNoticeRules, tests
 lights        studio/player/tests/flash_notice.luau) shows
 notice        Kit.Settings.FlashNotice.Words through the same pill and
-              queue on one row, no icon (ShortWords where Words' measured
+              queue on one row, no icon (TightWords where Words' measured
               pill exceeds the screen or the strip left of the open MOON
-              panel, TightWords where ShortWords' does too), for its own
+              panel), for its own
               Seconds, on a player's first entry
               to each show venue (ECLIPSE, the stadium), read from the
               LocalPlayer's VenueHere attribute. Skipped and not marked while
@@ -7491,9 +7491,10 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                seconds, room and own flashes together spaced by Comfort.flashRate.
                Off under reduce motion and with no music.
                From a peak drop's lead through the ease after it, every head
-               aims by the moment's shape at the venue's own floor, in the
-               cones' level, whatever the scene gives (StadiumMoments, ECLIPSE's
-               ClubRave.momentAim); a staff cue wins.
+               aims by the moment's shape at floor level, inside the floor's
+               edge (the Beams' MomentRing and MomentAir), so its pools move
+               across the crowd, in the cones' level, whatever the scene gives
+               (StadiumMoments, ECLIPSE's ClubRave.momentAim); a staff cue wins.
                The 12 rig_sensor and 24 perimeter_monitor lenses (StadiumFixtures,
                under the Sensors model beside the rig, each streaming whole)
                take the frame's wash colour at LED_DIM * (1 - the level), with no
@@ -7503,6 +7504,37 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                A Play check forces a scene with the rig
                model's attribute named Show.ForceScene, set on that client
                (RigStadium); cleared, the plan plays.
+Rings          The five top rings ripple on each client (StadiumRings over
+               RingRipple's maths; Kit.ShowVenues.hanmadang.Ripple; brief 46 item
+               77): each stays flat and level and falls from its built height,
+               the top of its travel, by Travel / 2 * (1 - cos(2 pi (phase - i *
+               LagCycles))) * envelope, i counting rings inner to outer by radius.
+               Phase and envelope are pure functions of the song position, so
+               every player sees one wave, on a seek and a late join too: per
+               track, once, in memory, its downbeats walked (ClubBeat) adding each
+               bar's rate, from the saved energy at its downbeat (EnergyCalm to
+               EnergyHigh: CalmBarsPerCycle to HighBarsPerCycle). The rings ease
+               down over a song's first EaseBars and up over its last. A shown
+               drop moves at most SlewMax a second, which only a seek or a skip
+               meets. Reduce motion holds every ring at the top. What rides: ring
+               steel, underside lines, LED strips and bars, heads, ring lasers,
+               the cones' carriers, all in StadiumRig's one BulkMoveTo, under
+               every cue (STROBE BURST too). Each part is picked by its plan
+               row's Mount or its Frame SourceObjectId, never by group: the 60 PA
+               speakers are in the ring group, mounted on their hangers. The 15
+               hangers stretch with their tops fixed, saddles still. Each of the
+               36 cross members runs between its two rings' current heights. Each
+               of the 10 PA carriers slants from its inner end on the secondary
+               ring to its outer end on the still PA hanger. PA hangers and
+               modules, sensors and roof steel stay. A head tilts, past its slew,
+               so its beam crosses the floor where it did. A ring laser's pitch
+               takes atan(tan(pitch) + drop / D), D its plan run to LaserWall, so
+               it crosses the wall where it did and never under its top; its built
+               origin stays the aim's, a rebind included. BeamLimit lowers each
+               band by its ring's drop. Nothing replicates: the server's parts stay
+               at the built height. A part leaving goes back as built, so a part
+               returning is at its built frame, and rejoins its ring next frame;
+               no music and release restore every frame and size.
 Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
@@ -7571,8 +7603,9 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                lasers clear the rings onto the roof's underside at the top of
                their tilt, the rest stop on the rings); VOID and NOCTURNE stay
                slow. High-energy phrases take a pattern in place of the scene's
-               look (Show/PatternPlan, per track): the phrases take turns between
-               rapid_fire and tower_shapes, a pattern changing only on a phrase.
+               look (Show/PatternPlan, per track): inside each pattern phrase,
+               4 bars of tower_shapes then 4 of rapid_fire, repeating, counted from
+               the phrase's start and clipped to its stretches.
                A hard track gives them about half its phrase time (hardShare),
                peak phrases first, then drop phrases, then the rest, each kind
                loudest first; any other track gives them a rapid row's phrases
@@ -7590,11 +7623,12 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                Wall or Speaker lasers on each of the 8 towers (TowerShapes.perTower,
                24 lasers) take turns firing 5 still beams, evenly spread over the
                top third of another tower's nearest column: an octagon, two
-               squares, a star and a cross in turn, changing every 4 bars. One
+               squares, a star and a cross in turn, a shape changing every 2 bars,
+               so each 4-bar spell shows two and the list runs on over the track. One
                laser per tower is lit, all 8 towers changing together on 8ths from
                the refire (each a FlashGuard onset; a refused one keeps the laser
                before it), so 8 lasers and 40 beams draw the shape. The beams cut
-               one beat before the bar and refire white on the downbeat; every
+               one beat before each change and refire white on its downbeat; every
                other laser is dark while heads, strips and other lights keep
                running. Reduce motion has no sequence, no cut and no white: the
                first laser of each tower stays lit, with a dim crossfade. Its beams are

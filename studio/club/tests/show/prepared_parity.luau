@@ -171,6 +171,28 @@ test("exact oracle comparison preserves nonfinite sentinels and rejects lossy va
 	assert(not pcall(Fixture.same, 0 / 0, 0 / 0, "NaN"), "NaN compared equal")
 end)
 
+test("exact comparison names the full path and the exact reason on failure", function()
+	-- Catches a lost nesting level, a wrong separator, a reordered check or a lost position
+	-- prefix in the text a parity failure shows.
+	local function failure(actual: unknown, expected: unknown): string
+		local ok, message = pcall(function(): unknown
+			Fixture.same(actual, expected, "root")
+			return nil
+		end)
+		assert(not ok, "difference compared equal")
+		local raised = tostring(message)
+		local text = string.match(raised, "^.-:%d+: (.*)$")
+		assert(text ~= nil, "failure lost its chunk:line position: " .. raised)
+		return text
+	end
+	local nested = failure({ a = { b = { 1, 2 } } }, { a = { b = { 1, 3 } } })
+	assert(nested == "root.a.b.2: expected 3, got 2", nested)
+	local unexpected = failure({ a = { b = 1, c = 2 } }, { a = { b = 1 } })
+	assert(unexpected == "root.a.c: unexpected key", unexpected)
+	local signedZero = failure({ a = { b = -0.0 } }, { a = { b = 0 } })
+	assert(signedZero == "root.a.b: signed zero differs", signedZero)
+end)
+
 test("serialized first slice uses the complete current Seoul fixture", function()
 	local planHeads = 0
 	for _, fixture in SeoulPlan.Production.Fixtures do
