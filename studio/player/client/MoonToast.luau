@@ -13,8 +13,8 @@
 -- (MoonRules.toastRoom, its pill MoonRules.toastWidth over the words' HudText.width at the Chip size, and the tight
 -- form's at the Label size too, Kit.Display.LabelTextSize, which it is drawn at when only that fits): picked as it
 -- starts and on every placing, so a panel opening over it or a resize changes its words and size, and hides it while
--- none fits. None fitting the whole screen, even at the Label size, shows the tight form at the Chip size past the
--- margins with a warning, once. A notice reports once whether it
+-- none fits. None fitting the whole screen, even at the Label size, shows the tight form at the Label size past the
+-- margins, where it spills least, with a warning of that width and the room, once. A notice reports once whether it
 -- was seen: true the moment it has been in view (on the GUI, not hidden, before its fade out) for ToastSeconds in
 -- all, the time a points toast gets (FlashNoticeRules.sighting); false once it has gone if its show ended short of that.
 --   MoonToast.new(gui, look, state, V, sync, panelLeft) -> Toast
@@ -163,7 +163,7 @@ function MoonToast.new(
 		local words, small = FlashNoticeRules.pick(forms, fullW, tightW, tightSmallW, room, left ~= nil)
 		if words == forms.tight and tightSmallW > room and not spilled then
 			spilled = true
-			warn(string.format("%s: %s is %.0f px on %.0f px of room", MODULE, forms.tight, tightW, room))
+			warn(string.format("%s: %s is %.0f px on %.0f px of room", MODULE, forms.tight, tightSmallW, room))
 		end
 		return words, small
 	end

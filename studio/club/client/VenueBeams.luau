@@ -23,6 +23,13 @@
 --       MomentRing   in (0, 1]: a special moment's shapes' size, a share of the floor's half (StadiumMoments)
 --       MomentAir    in [0, 1]: the share of the way from the floor up to a head's height a special moment aims at; 0 is
 --                    the floor
+--       MomentChain  in (0, 1]: the share of a lap of the eight a special moment's lit heads are strung along (the rave's
+--                    MomentChain)
+--       MomentPools  a whole number, positive: the heads a special moment keeps lit, so the pools it lands
+--       MomentPoolWidth  studs, positive: the long axis a special moment's pools land at, never over an ordinary pool's
+--       MomentPatchT  in [0, 1]: a special moment's pool's transparency at a full level, in place of PatchT
+--       MomentPoolSteps  a whole number, positive: the steps a pool's size and strength blend in, so each strength's
+--                    transparencies are made once
 --       ConeBrightness  in [0, BRIGHTNESS_MAX]: the cone's two beams' Beam.Brightness
 --       ConeCoreT, ConeGlowT  in [0, 1]: their opacities' ratio sets the glow's opacity against the core's
 --       ConeGlowWidth  at least 1: the glow's widths over the core's
@@ -109,6 +116,11 @@ export type Beams = {
 	headRestFade: number?,
 	momentRing: number?,
 	momentAir: number?,
+	momentChain: number?,
+	momentPools: number?,
+	momentPoolWidth: number?,
+	momentPatchT: number?,
+	momentPoolSteps: number?,
 	coneReach: number?,
 	coneRefresh: number?,
 	coneStep: number?,
@@ -160,6 +172,11 @@ type Raw = {
 	HeadRestFade: unknown?,
 	MomentRing: unknown?,
 	MomentAir: unknown?,
+	MomentChain: unknown?,
+	MomentPools: unknown?,
+	MomentPoolWidth: unknown?,
+	MomentPatchT: unknown?,
+	MomentPoolSteps: unknown?,
 	ConeReach: unknown?,
 	ConeRefresh: unknown?,
 	ConeStep: unknown?,
@@ -256,6 +273,8 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 	local fans = "its lasers run their built fans"
 	local uncapped = "its ring heads have no cap"
 	local moments = "its special moments keep the rave's ring and air"
+	local chain = "its special moments keep the rave's chain"
+	local pools = "its special moments keep every head lit and the ordinary pools"
 	local outHigh = field(raw.LaserPitchOutHigh, "LaserPitchOutHigh", PITCH, fans)
 	local downHigh = field(raw.LaserPitchDownHigh, "LaserPitchDownHigh", PITCH, fans)
 	local inHigh = field(raw.LaserPitchInHigh, "LaserPitchInHigh", PITCH, fans)
@@ -272,6 +291,11 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		headRestFade = field(raw.HeadRestFade, "HeadRestFade", POSITIVE, uncapped),
 		momentRing = field(raw.MomentRing, "MomentRing", SHARE, moments),
 		momentAir = field(raw.MomentAir, "MomentAir", SHARE_OR_NONE, moments),
+		momentChain = field(raw.MomentChain, "MomentChain", SHARE, chain),
+		momentPools = field(raw.MomentPools, "MomentPools", WHOLE, pools),
+		momentPoolWidth = field(raw.MomentPoolWidth, "MomentPoolWidth", POSITIVE, pools),
+		momentPatchT = field(raw.MomentPatchT, "MomentPatchT", UNIT, pools),
+		momentPoolSteps = field(raw.MomentPoolSteps, "MomentPoolSteps", WHOLE, pools),
 		coneReach = field(raw.ConeReach, "ConeReach", POSITIVE, cones),
 		coneRefresh = field(raw.ConeRefresh, "ConeRefresh", POSITIVE, cones),
 		coneStep = field(raw.ConeStep, "ConeStep", POSITIVE, cones),
