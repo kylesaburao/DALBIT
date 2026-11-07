@@ -1,6 +1,6 @@
 --!strict
 -- A venue rig with no ClubRig script, rendered from its venue's show session (brief 42 answers 143 and 144; the
--- stadium's, built by studio/context/SeoulProduction.luau from seoul_production_fixtures.py): VenueRigSession's rig.
+-- stadium's, built by studio/context/SeoulProduction.luau from seoul_production_fixtures.py): RigStadium's rig.
 -- It finds the rig's fixture models as they stream in (each model under the rig carrying StadiumRigNames.Attr.Family)
 -- and drops them as they leave, and each frame poses and lights them from the session frame. A head is the model named
 -- by a manifest fixture's bindingKey (StadiumHeads); a laser is any other fixture model with a lens and beam targets
@@ -46,7 +46,7 @@
 --     and its lens as built: the rig as built
 --   StadiumRig.close(rig)
 --     the cones' instances destroyed (StadiumCones.close), each carrier taken off its head; nothing for a rig with no
---     cones. VenueRigSession's scope runs it at stop
+--     cones. RigStadium's scope runs it at stop
 --   StadiumRig.counts(rig) -> (heads, lasers)
 --     the heads and lasers bound
 -- Allocation per frame: none but the moved parts' frames (CFrames), a NumberSequence per new level step and full

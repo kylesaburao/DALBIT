@@ -1,9 +1,9 @@
 --!strict
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/club/client/VenueRigSession.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau studio/club/client/RigWatch.luau studio/club/client/StadiumFixtures.luau studio/club/client/DjLight.luau studio/club/client/StadiumDjLights.luau studio/club/client/StadiumStrobes.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigStadium.luau studio/club/client/RigSession.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulProduction.luau studio/context/SeoulProductionSound.luau studio/club/client/StadiumHeads.luau studio/club/client/LaserFan.luau studio/club/client/StadiumRig.luau studio/context/seoul_production_fixtures.py studio/club/client/StadiumCones.luau studio/club/client/StadiumHaze.luau studio/club/client/VenuePlans.luau studio/club/client/BeamLimit.luau studio/club/client/StadiumLaserStops.luau studio/context/seoul_production_compounds.py studio/club/client/BeamCast.luau studio/club/client/LaserSystem.luau studio/context/seoul_production_rig.py studio/club/client/StadiumStrips.luau studio/club/client/ClubRigLed.luau studio/club/client/RigWatch.luau studio/club/client/StadiumFixtures.luau studio/club/client/DjLight.luau studio/club/client/StadiumDjLights.luau studio/club/client/StadiumStrobes.luau studio/club/client/RigStadiumSetup.luau studio/club/client/RigStadium.luau studio/club/client/RigSession.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
 -- Offline test of the renderer for a show rig with no ClubRig script (brief 42 answers 143 and 144): StadiumRig, its
--- StadiumHeads and LaserFan, and VenueRigSession (the forward over RigStadium, RigStadiumSetup and RigSession), on the REAL stadium rig. SeoulProduction.build builds SeoulPlan's
+-- StadiumHeads and LaserFan, and RigStadium (with RigStadiumSetup and RigSession), on the REAL stadium rig. SeoulProduction.build builds SeoulPlan's
 -- own Production (as studio/context/tests/seoul_production_real.luau does) on seoul_mock with the real Kit and
 -- VenueNames; the renderer then runs over the built rig under the same mock, with fake signals the test fires itself.
 -- It checks:
@@ -40,7 +40,7 @@
 --     down to it, faster when the room's frames wait; at Club dark but for a burst, there the club sweep's sums; dark at once with no state
 --     (reduce motion) and under a dark cue, whose sweep's frames win over them; a level whose fixtures leave the accent off
 --     the lasers keeps them lit, white; the venue's Lasers family off gives none; no projectors warns once;
---   VenueRigSession over a fake show handle: the frame's input from the stadium's placed music player (track,
+--   RigStadium over a fake show handle: the frame's input from the stadium's placed music player (track,
 --     TimePosition, TimeLength, a seek as a jump at the venue's Rave.NominalBeat), the comfort record from the player's
 --     reduce motion and the venue's Show.Flash.CalmRate, the heads lit; the heads' BASELINE levels on the venue's bus
 --     (VenueHeadLevels: every head at the cones' Glow under reduce motion); the VenueShows entry set and cleared; no
@@ -124,7 +124,7 @@
 --     lens arriving first or itself; off with no music and on release; no light bound warns once;
 --   the forced scene: the rig's attribute (the venue's Show.ForceScene) reaches the frame's input as a SceneId, a bad
 --     value warns once and plays the plan, and clearing it returns to the plan.
-local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, sessionSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc, stripsSrc, ledSrc, watchSrc, fixturesSrc, djLightSrc, djLightsSrc, strobesSrc, rigSetupSrc, rigStadiumSrc, rigSessionSrc =
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, prodSrc, soundSrc, headsSrc, fanSrc, rigSrc, pySrc, conesSrc, hazeSrc, plansSrc, limitSrc, stopsSrc, compoundsSrc, castSrc, systemSrc, framePySrc, stripsSrc, ledSrc, watchSrc, fixturesSrc, djLightSrc, djLightsSrc, strobesSrc, rigSetupSrc, rigStadiumSrc, rigSessionSrc =
 	...
 assert(rigSessionSrc ~= nil, "pass the sources the header lists")
 local Mock = require("../../context/tests/seoul_mock")
@@ -1628,7 +1628,7 @@ check(
 	"the scope disconnects the players' and workspace's signals"
 )
 
--- ---------------------------------------------------------------- VenueRigSession
+-- ---------------------------------------------------------------- RigStadium
 local runService = Mock.new("RunService")
 runService.Parent = Mock.game
 local render = signal()
@@ -1822,7 +1822,7 @@ modules.RaveBuses = RaveBuses
 modules.RigSession = Mock.load(rigSessionSrc, "RigSession", modules)
 modules.RigStadiumSetup = Mock.load(rigSetupSrc, "RigStadiumSetup", modules)
 modules.RigStadium = Mock.load(rigStadiumSrc, "RigStadium", modules)
-local VenueRigSession = Mock.load(sessionSrc, "VenueRigSession", modules)
+local RigStadium = modules.RigStadium
 local venue: any = table.clone(Kit.ShowVenues.hanmadang)
 -- these checks want every head lit, so they run with no head cap; the cap's checks, at the end, take the real Beams
 do
@@ -1945,7 +1945,7 @@ rawset(Mock.workspace, "Raycast", function(_, origin: any, dir: any, params: any
 end)
 
 Mock.clearWarnings()
-local idle = VenueRigSession.start({
+local idle = RigStadium.start({
 	rig = rigModel,
 	venueId = venue.Id,
 	venue = venue,
@@ -1957,7 +1957,7 @@ local idle = VenueRigSession.start({
 check(idle.scope:size() == 0 and #Mock.warnings == 1, "no show handle is an idle session, warned")
 
 localPlayer:SetAttribute(Kit.House.ReduceMotion, true)
-local s = VenueRigSession.start({
+local s = RigStadium.start({
 	rig = rigModel,
 	venueId = venue.Id,
 	venue = venue,
@@ -2773,7 +2773,7 @@ do
 	Mock.clearWarnings()
 	local noPlan: any = table.clone(venue)
 	noPlan.Plan = nil
-	local bare = VenueRigSession.start({
+	local bare = RigStadium.start({
 		rig = rigModel,
 		venueId = noPlan.Id,
 		venue = noPlan,
@@ -2800,7 +2800,7 @@ Mock.clearWarnings()
 local noImage: any = table.clone(venue)
 noImage.Beams = table.clone(venue.Beams)
 noImage.Beams.PatchImage = ""
-local plain = VenueRigSession.start({
+local plain = RigStadium.start({
 	rig = rigModel,
 	venueId = noImage.Id,
 	venue = noImage,
@@ -2999,7 +2999,7 @@ local function showsTint(list: { Lit }, t: number, accent: ShowTypes.Vec3): bool
 	return true
 end
 local function startLeds(v: any, h: any): any
-	return VenueRigSession.start({
+	return RigStadium.start({
 		rig = rigModel,
 		venueId = v.Id,
 		venue = v,
@@ -4746,7 +4746,7 @@ local function baselineLasers()
 	local roomHandle = table.clone(handle)
 	roomHandle.room = { lasers = { projectors = projectors } }
 	local function runSession(v: any): number
-		local session = VenueRigSession.start({
+		local session = RigStadium.start({
 			rig = rigModel,
 			venueId = v.Id,
 			venue = v,

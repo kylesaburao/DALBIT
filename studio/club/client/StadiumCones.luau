@@ -79,7 +79,7 @@ local POOL_SEGMENTS = 1 -- one straight quad
 local POOL_REPEATS = 1 -- TextureLength under TextureMode Stretch: the image once over the whole length
 local POOL_SCROLL = 0 -- TextureSpeed: the image stays still
 
--- the venue's cone values (StadiumRig's deps.cones; VenueRigSession reads them from VenueBeams): angle the full opening
+-- the venue's cone values (StadiumRig's deps.cones; RigStadiumSetup reads them from VenueBeams): angle the full opening
 -- (degrees), count the ribbons, reach (studs) the length with no hit, refresh (seconds) a still head's casts, step
 -- (studs) the least growth in a length, or change in a size, written, brightness the ribbons' Beam.Brightness, coneT the
 -- ribbons' transparency at a full level, patchT the pool's, image its Beam.Texture (nil: no pools), haloScale its rim
