@@ -115,6 +115,22 @@ export type SeoulShowPlan = {
 			}
 		},
 		Pylons: { { Index: number, Columns: { { x: number, y: number, z: number } } } },
+		Anchors: {
+			Stage: { x: number, y: number, z: number },
+			FloorCentre: { x: number, y: number, z: number },
+			Halo: { Centre: { x: number, y: number }, Radius: number, Z: number },
+			Ceiling: { Z: number },
+			RingGaps: {
+				{
+					InnerR: number,
+					OuterR: number,
+					From: number,
+					To: number,
+					Z: { Built: number, Lowest: number },
+				}
+			},
+			Stands: { InnerR: number, OuterR: number, ZMin: number, ZMax: number },
+		},
 	},
 	Towers: {
 		ArchDomains: {
@@ -138,7 +154,7 @@ local plan: SeoulShowPlan = {
 		y = -200,
 		z = -2000,
 		mPerStud = 0.3,
-		version = "5f2585c814db",
+		version = "ae5fe30c6e7f",
 	},
 	Production = {
 		Names = {
@@ -10596,6 +10612,427 @@ local plan: SeoulShowPlan = {
 						z = 83.333,
 					},
 				},
+			},
+		},
+		Anchors = {
+			Stage = {
+				x = 1700,
+				y = -200,
+				z = 56.017,
+			},
+			FloorCentre = {
+				x = 1700,
+				y = -200,
+				z = 0,
+			},
+			Halo = {
+				Centre = {
+					x = 1700,
+					y = -200,
+				},
+				Radius = 221.333,
+				Z = 30,
+			},
+			Ceiling = {
+				Z = 16.5,
+			},
+			RingGaps = {
+				{
+					InnerR = 52.333,
+					OuterR = 63.2,
+					From = 0,
+					To = 360,
+					Z = {
+						Built = 108.5,
+						Lowest = 102.5,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 0.253,
+					To = 9.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 10.253,
+					To = 19.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 20.253,
+					To = 29.748,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 30.253,
+					To = 39.748,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 40.253,
+					To = 49.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 50.252,
+					To = 59.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 60.252,
+					To = 69.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 70.253,
+					To = 79.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 80.253,
+					To = 89.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 90.253,
+					To = 99.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 100.253,
+					To = 109.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 110.253,
+					To = 119.748,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 120.253,
+					To = 129.748,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 130.253,
+					To = 139.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 140.252,
+					To = 149.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 150.252,
+					To = 159.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 160.253,
+					To = 169.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 170.253,
+					To = 179.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 180.253,
+					To = 189.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 190.253,
+					To = 199.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 200.253,
+					To = 209.748,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 210.253,
+					To = 219.748,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 220.253,
+					To = 229.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 230.252,
+					To = 239.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 240.252,
+					To = 249.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 250.253,
+					To = 259.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 260.253,
+					To = 269.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 270.253,
+					To = 279.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 280.253,
+					To = 289.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 290.253,
+					To = 299.748,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 300.253,
+					To = 309.748,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 310.253,
+					To = 319.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 320.252,
+					To = 329.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 330.252,
+					To = 339.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 340.253,
+					To = 349.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 68,
+					OuterR = 87.5,
+					From = 350.253,
+					To = 359.747,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 98,
+					OuterR = 111.25,
+					From = 0,
+					To = 360,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+				{
+					InnerR = 121.75,
+					OuterR = 135,
+					From = 0,
+					To = 360,
+					Z = {
+						Built = 109.333,
+						Lowest = 103.333,
+					},
+				},
+			},
+			Stands = {
+				InnerR = 223.333,
+				OuterR = 249.367,
+				ZMin = 30,
+				ZMax = 67,
 			},
 		},
 	},
