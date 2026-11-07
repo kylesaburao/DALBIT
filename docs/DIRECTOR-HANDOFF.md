@@ -1,34 +1,29 @@
 # Director handoff
 
-## Live state (2026-11-06, briefs 46, 47 and 48 active): read this first
+## Live state (2026-11-07, closing up briefs 46 to 49): read this first
 
-Specs: `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 82), `docs/prompts/47-partial-rebuilds.md`, `docs/prompts/48-tool-optimization.md`. The user's top complaint: "It takes way too long to get anything done"; everything is blocked on CPU contention.
+The user asked to close up (2026-11-07: "just start focusing on closing up, further optimization pass can be done later if any exist"; then "why are you still adding scope"). Add nothing. Specs: `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 83), `47-partial-rebuilds.md`, `48-tool-optimization.md`, `49-staff-pending.md`.
 
-**Places and serves.** MOONLIGHT `210641bd-9888-4220-b8f3-ba75848fe02f`: main checkout, Edit, published by the user after items 67, 68, 71, 75 (metal), 76; saved since with matte bands. TestPlace2 `9dc08133-d961-4d7f-a016-b7fb994ae384`: checkout 81a92085, all five Seoul sections grafted, no save, backups `SeoulGraft_sync053bfb12_*` in ServerStorage. TestPlace `f3ab8759-a2cd-4416-afa9-f54486fef43e`: checkout 7ff37e83, free. Serves 34872, 34873, 34874 and the auto-pull are up and stay up through compaction.
+**Delivery state.** Main at the commit carrying this section. MOONLIGHT `210641bd-9888-4220-b8f3-ba75848fe02f`, main checkout, Edit. Items 81 (rams) and the lift signs are written in place; the user saved after those writes. The two backups were deleted after that save, and that deletion needs the final save. The user saves and publishes.
 
-**Check for silent agents on every pass.** Item 71 sat stranded for about 2.5 hours because its implementer stopped after b9's forced hand-back and I kept reporting it as finishing. A builder whose turn ended needs a message or a running job to wake it. Implementers' reports often come to the director: relay them to the owner.
+**Checks.** Full suite 468 passed, 0 failed at f8515765. ECLIPSE proofs on plain against 8f69fed7 at f8515765: `eclipse_dump` same, `flash_probe` 98 lines differ (stadium, as intended); GOLDEN SAME. After that: `Rate` at cf2567b0, 137 focused suites and the gate passed; `--check --plain` PASS at 2c6ce8bc. The full suite and proofs were not rerun after f8515765.
 
-**Live agents** (address by id; check for silent ones on every pass: a "finished" or "waiting" notice says nothing, read `ListAgents` and the job's log; implementers' reports come to me and need relaying):
-- b12 `ae705ea76d1fd03c1`: Play. Running the MOONLIGHT batch: ripple list (item 77), thinner jets, pool at `PatchT` 0.35, moment on the floor (80), `fire_random` pairs (79), matte bands. Area file `docs/builders/b3-stadium-crowd.md`. **Don't tell the user to publish until it reports.**
-- b14 `a0e984080f35d4b5c`: lasers, took over from b5 (`docs/builders/b5-lasers.md`). Item 82 (4 bars shapes then 4 of fire in each phrase, `shapeBars` 2, grid from the phrase start, under-`minBeats` pieces join a neighbour, `firstGroup`), and the flash notice: full "Flashing lights: REDUCE MOTION in Settings", tight "Flashing lights: REDUCE MOTION", `ShortWords` tier removed.
-- b8 `a99118af520abc45f` (about 480k): rings. Ripple on main 7d44f13f. Item 81 (a ram on each of 10 carriers, bars keep their slant) owes me a route, chunk count and release request. After b12's Play ends: delete `SeoulGraft_46item75b`, clear `_G.seoulTree` and `_G.seoulResult` (the user saved).
-- b10 `a612e11cb97770a20`: Seoul plan. Implementer `aa5af56da3a7e4878` on `b10-seoul3`: `layout` cache key, fork Roof checks for the wall figure, `_axes` and `stepped`, `height`. Relay its report. Then mid-work write number, item 10, review loop.
-- b13 `a7ad89b5e2531de5b`: show tools (`docs/builders/b11-show-tools.md`). `b13-ravemock` 2ab56154 unlanded, then review loop.
-- b9 `a20906e0e0e81fcf7`, b5 `ae60eb3904fabae8f`, b11: near their limits, stopped cleanly; a jets or pool change needs a fresh builder from `docs/builders/b6-club.md`. b4 `aa99d600e14a0e1ba`: item 80 on main d3b9e554, idle.
+**Not done, by the user's decision to close.** The answer check of briefs 46 to 49 was stopped before it reported, so nothing has checked each item against the code as a whole.
 
-**Next, in order.** b12's report; send owners failures; show the user the ripple, jets, pool and moment captures. Land items 81 and 82. Release b8's turn for 81; ask the user to save and publish. Then the full suite on the final sha (mine), answer check, brief 48 report once both review loops read clean, Python 3.15. Item 76's own ECLIPSE proof ran clean (I ran it: `eclipse_dump` same, `flash_probe` differs on Stadium as intended). MOONLIGHT's last save has the matte bands and item 76, 71; the last publish predates matte bands, 77 to 80. TestPlace2's ECLIPSE rig is old (FlashMaxRate 3) and its Bloom reads 1, 24, 2 against MOONLIGHT's 1.8, 24, 0.5: judge looks in MOONLIGHT.
+**Accepted as they are.** Moment: 8 separate, turning pools, very faint on a dark floor (the user: "Leave them as they are"). Jets at `Rate` 90, `Size` {2, 8}: no columns from a raised view, small puffs on the stage wall from the floor (the user: "One more step, then accept").
 
-**STROBE BURST probe for the second pass** (b5; stadium fix on main a3f4d4ba, unplayed). One short Play on main. Read the frame rate; fire `ClubLights.request("Strobe", venue)` from the server with reduce motion off. ECLIPSE: in one RenderStepped callback each frame read all 6 `Rig.Strobes.Strobe_N.Lens` Transparency and SpotLight Brightness plus the rig's Cue, logged with `os.clock()`; count starts per lens over about 4 s; expect about 10 a lens a second, in lockstep, Cue Strobe throughout; if not, the raw log goes to b5. Stadium: same recorder on the 24 strobes' SurfaceLight Enabled; count any-light on-edges; expect about 10 a second at 24 fps or more. Report raw counts, frame rate and the highest count in any one-second window; Burst back to AUTO. If there's room: early panel close, one-pill count, portrait emulation.
+**Seen in Play.** White blob gone, fog puff fixed; rams join by eye; pulse and flash notice work. Not seen: a floor pool at `PatchT` 0.45 at full level; a real refused VISIT press; REDUCE MOTION's 5 s pulse end; the rams going in and out of streaming; item 82's shape change by per-laser targets (b14 read it as correct offline); ripple's wall far ends and two clients.
 
-**Python.** Still on Apple's 3.9.6 until this batch lands. 3.15.2 is installed through pyenv with packages; `pyenv init --install` is in `~/.zshrc` and `~/.zprofile`, and tool shells get the shim only after a Claude Code restart. Numerics were identical on 3.15, but 3.15 changed 18 of 28 Seoul plan files (about 52,800 lines; 3.9 control 0 changed), with discrete moves (size by exactly 3.2, rotation by 90), cause not found. `.python-version` stays out. Evidence and worktree: `scratchpad/py315/`; `seoul_plan.py --check` doesn't compare files, so a proof needs a real write run.
+**Later, none started.**
+- Optimization: `b13-r1b` (5219a54e) unmerged, partly measured; needs plain numerics, proofs and golden on a later main. `b13-r1c`, `-r1d`, `-r1e` were dropped and kept for their numbers. Close-outs: `docs/reviews/2026-11-07-seoul-plan-tool-speed.md`, `2026-11-07-show-tool-speed.md`. Towers checks are now the Seoul plan's longest child.
+- Rapid fire's alternate pattern lights 16 then 8 lasers; nobody has decided whether that's wanted.
+- LIGHTS' pending pulse took 3.8 s once, unexplained, under its 5 s cap.
+- One lonely-laser frame at `StadiumPeakTimeTechno` 108.42, inferred to be the last shape frame.
+- The STAFF console line "commit failed ... Publish Assets - Http status error (500)" seen in MOONLIGHT; time unknown, reported to the user.
+- Open with the user: failed saved-data load and reduce motion; roof heads; item 48's rib crossings; joints list owner; the bowl's haze; 11 flashes in a sampled second; burst strobing inside fire and the STROBE BURST probe.
+- Clean-up: about 300 worktrees under the scratchpad, ROADMAP row, TestPlace2's backups, `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau` (its folder's last file, so it needs a serve plan), Python 3.15 (moves 18 Seoul plan files), `docs/builders/b16-staff-panel.md` still says "Not seen live".
 
-**The user's rules from this stretch.** Nothing persisted to disk as a speedup. Structures stay computationally generated. No checks removed without the user. Don't state a cost or saving before measuring it (the user: "You need to stop making claims before you understand what you're talking about"), and explain fully rather than summarize counters ("You're just trying to jump to an answer quickly rather than fully explain").
-
-**Open with the user:** failed saved-data load gets reduce motion off for that session; roof heads; item 48's rib crossings; joints list owner; lowering the bowl's haze only if they want more contrast; 11 flashes in a sampled second, stadium and ECLIPSE, accepted as frame rounding (average 9.4 to 9.7) unless they overrule; a peak burst inside a fire phrase strobes all 72 lasers, a small rule if they dislike it.
-
-**Close-out.** Full suite once on the final sha (mine), answer check, ROADMAP row, worktree cleanup, fix mentions of the old `stadium_render` in my docs, drop TestPlace2's backups, `studio/npc/tests/studio/npc/tests/.kitcheck/Kit.luau` (approved deletion left in place: its folder's last file, so it needs a serve plan), brief 48's report in `docs/reviews/`.
-
-**Publishing:** the user published MOONLIGHT on 2026-11-06 with items 67 and 68 grafted and main at about cff65ee7: 3-beam lasers, pool axis fix with values unjudged, bands not darkened. A later publish is the user's, after the next MOONLIGHT turn and retake.
+**Serves.** Rojo 34872, 34873, 34874 and the main auto-pull stay up until the user has published; then shut them down (`docs/PAUSE.md` step 3.5).
 
 ## STOPPED at the user's request — 2026-11-06
 
