@@ -41,6 +41,7 @@
 --                           plan's floor), the size of its part
 --       PatchStretchMax     at least 1: the pool ellipse's stretch along the beam's lean at most
 --       LaserWidth   positive: the lasers' width scale over the room's
+--       LaserStepBeats  beats, positive: each laser group's turn (LaserGroups; nil: no turns)
 --       LaserBrightness  in [0, BRIGHTNESS_MAX]: the lasers' Beam.Brightness
 --       LaserBrightnessColour  in [0, BRIGHTNESS_MAX]: a laser's Beam.Brightness while it shows a colour, not white
 --       LaserEmission    in [0, EMISSION_MAX]: the lasers' Beam.LightEmission
@@ -129,6 +130,7 @@ export type Beams = {
 	patchThick: number?,
 	patchStretchMax: number?,
 	laserWidth: number?,
+	laserStepBeats: number?,
 	laserBrightness: number?,
 	laserBrightnessColour: number?,
 	laserEmission: number?,
@@ -177,6 +179,7 @@ type Raw = {
 	PatchThick: unknown?,
 	PatchStretchMax: unknown?,
 	LaserWidth: unknown?,
+	LaserStepBeats: unknown?,
 	LaserBrightness: unknown?,
 	LaserBrightnessColour: unknown?,
 	LaserEmission: unknown?,
@@ -284,6 +287,7 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		patchThick = field(raw.PatchThick, "PatchThick", POSITIVE, cones),
 		patchStretchMax = field(raw.PatchStretchMax, "PatchStretchMax", SCALE, cones),
 		laserWidth = field(raw.LaserWidth, "LaserWidth", POSITIVE, lasers),
+		laserStepBeats = field(raw.LaserStepBeats, "LaserStepBeats", POSITIVE, "its lasers take no turns"),
 		laserBrightness = field(raw.LaserBrightness, "LaserBrightness", BRIGHTNESS, lasers),
 		laserBrightnessColour = field(raw.LaserBrightnessColour, "LaserBrightnessColour", BRIGHTNESS, lasers),
 		laserEmission = field(raw.LaserEmission, "LaserEmission", EMISSION, lasers),

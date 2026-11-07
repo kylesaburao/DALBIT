@@ -9,7 +9,10 @@
 -- built fan with y unread. On a scan (LaserScan): the pan at the bowl's centre for any built facing and any turned lens, x
 -- and y through each class's window, the reach, the lowest aim at the plan's LaserWall at full down tilt (still sweeping,
 -- a nearer hit shortening), a y alone casting, no write on a still beam before the refresh; a row with
--- no class warns and runs its built fan; LaserScan.window's classes.
+-- no class warns and runs its built fan; LaserScan.window's classes. A frame's shape (TowerShapes): each beam aimed up the
+-- target's nearest column whatever its ray says, the reach, the fan moved by the scan, level 0 dark with no cast, accent and white on
+-- its brightnesses, casts on a move and at the refresh, a ray taking the beam back and the shape again; no tower or no
+-- values warns once and stays dark.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_fan.luau studio/club/client/LaserFan.luau studio/club/client/LaserSystem.luau studio/club/client/BeamCast.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The laser and its
@@ -24,6 +27,7 @@ local RoomNames = require("../../client/Show/RoomNames")
 local RoomTypes = require("../../client/Show/RoomTypes")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local StadiumRigNames = require("../../client/StadiumRigNames")
+local TowerShapes = require("../../client/TowerShapes")
 local VenueColours = require("../../client/VenueColours")
 
 local modules: { [string]: any } = {
@@ -31,6 +35,7 @@ local modules: { [string]: any } = {
 	FixturePose = FixturePose,
 	LaserScan = LaserScan,
 	StadiumRigNames = StadiumRigNames,
+	TowerShapes = TowerShapes,
 	VenueColours = VenueColours,
 	["Show/RoomTypes"] = RoomTypes,
 	["Show/ShowTypes"] = ShowTypes,
@@ -399,15 +404,16 @@ local PLAN: LaserScan.Plan = {
 	Production = {
 		Names = { LaserAim = NAMES },
 		Fixtures = {
-			{ BindingKey = "ScanO", Aim = "O" },
-			{ BindingKey = "ScanD", Aim = "D" },
-			{ BindingKey = "ScanS", Aim = "S" },
-			{ BindingKey = "Turned", Aim = "O" },
-			{ BindingKey = "NoClass", Aim = "?" },
+			{ BindingKey = "ScanO", Aim = "O", Pylon = 0 },
+			{ BindingKey = "ScanD", Aim = "D", Pylon = 0 },
+			{ BindingKey = "ScanS", Aim = "S", Pylon = 0 },
+			{ BindingKey = "Turned", Aim = "O", Pylon = 0 },
+			{ BindingKey = "NoClass", Aim = "?", Pylon = 0 },
 		},
 		Spots = { Floor = { Centre = { x = AT.X, y = -AT.Z + 100 } } },
 		-- the wall 200 from the centre: 300 straight on from the lens, whose lowest aim there is 10 degrees down
 		LaserWall = { R = WALL_R, Z = AT.Y - (WALL_R + 100) * math.tan(rad(10)) },
+		Pylons = {},
 	},
 }
 local SCAN_VALUES = table.clone(VALUES) :: any
@@ -642,6 +648,133 @@ check(
 		and lookBeams[1].Width0 == clubWidth,
 	"a level with no look (Club): back to the values'"
 )
+
+-- a frame's shape: two towers' worth of plan, the lens at AT on tower 1
+do
+	local Z_LOW, Z_TOP, ROOT = 10, 50, 100
+	local NEAR_COLUMN = { x = AT.X + 30, y = -AT.Z + 40, z = Z_TOP }
+	local plan = table.clone(PLAN) :: any
+	plan.Root = { z = ROOT }
+	plan.Production = table.clone(PLAN.Production)
+	plan.Production.LaserWall = { R = WALL_R, Z = Z_LOW }
+	plan.Production.Fixtures = {
+		{ BindingKey = "Tower", Aim = "W", Pylon = 1 },
+		{ BindingKey = "Ring", Aim = "O", Pylon = 0 },
+	}
+	plan.Production.Pylons = {
+		{ Index = 1, Columns = { { x = AT.X, y = -AT.Z, z = Z_TOP } } },
+		{
+			Index = 2,
+			Columns = { { x = AT.X + 300, y = -AT.Z + 400, z = Z_TOP }, NEAR_COLUMN },
+		},
+	}
+	local values = table.clone(VALUES) :: any
+	values.brightnessColour = 7
+	values.scan = CLASSES
+	values.shapes = { fanShare = 0.5, past = 1, perTower = 1 } :: TowerShapes.Values
+	local function shapeFan(fanValues: any): any
+		return LaserFan.new({
+			values = fanValues,
+			seq = seq,
+			paramsFor = function(_: string): any
+				return PARAMS
+			end,
+			plan = plan,
+			warn = warnOnce,
+		})
+	end
+	local shapeF = shapeFan(values)
+	local towerModel, towerBeams = laser("Tower")
+	local towerLaser = LaserFan.bind(shapeF, towerModel)
+	assert(towerLaser ~= nil, "the tower's laser binds")
+	local function shaped(level: number, white: boolean, scan: number): any
+		local f = frameOf(ownX, 1, BASE)
+		f.shape = { offset = 1, level = level, white = white, scan = scan }
+		return f
+	end
+	-- the beam's end from the lens's origin, in the world
+	local function endOf(k: number): any
+		return towerBeams[k].Attachment1.Position
+	end
+	-- the line to height z on the near column, from the lens
+	local function lineTo(z: number): any
+		return Vector3Mock.new(NEAR_COLUMN.x - AT.X, ROOT + z - AT.Y, -NEAR_COLUMN.y - AT.Z)
+	end
+	local function onLine(k: number, z: number): boolean
+		local want = lineTo(z)
+		local got = endOf(k)
+		return (got - want.Unit * (want.Magnitude + 1)).Magnitude < 1e-6
+	end
+	rawset(Mock.workspace, "Raycast", function(_, from: any, ray: any, _: any): any
+		casts += 1
+		return if hitAt ~= nil then { Position = from + ray.Unit * hitAt } else nil
+	end)
+	hitAt, casts = nil, 0
+	table.clear(warnings)
+	table.clear(seen)
+	LaserFan.write(shapeF, towerLaser, shaped(1, false, 0), colours, 1 / 60)
+	check(
+		towerBeams[1].Enabled and onLine(1, Z_LOW) and #warnings == 0,
+		"a shape aims beam 1 at the near column's low end (the plan's wall), past it by past, unclipped, whatever its ray says"
+	)
+	check(onLine(BEAMS, Z_LOW + (Z_TOP - Z_LOW) * 0.5), "the last beam a fan's share up")
+	check(casts == BEAMS, "its first lit frame casts every beam")
+	check(towerBeams[1].Brightness == values.brightnessColour, "the accent takes the coloured brightness")
+	check(
+		near(towerLaser.unit.lens.Color.R, VIOLET.x) and near(towerLaser.unit.lens.Color.B, VIOLET.z),
+		"the lens follows the accent"
+	)
+	casts = 0
+	LaserFan.write(shapeF, towerLaser, shaped(1, false, 0), colours, 1 / 60)
+	check(casts == 0, "a still shape doesn't cast before the refresh")
+	LaserFan.write(shapeF, towerLaser, shaped(1, false, 0), colours, values.refresh)
+	check(casts == BEAMS, "and casts at it")
+	casts = 0
+	LaserFan.write(shapeF, towerLaser, shaped(1, false, 1), colours, 1 / 60)
+	check(casts == BEAMS and onLine(BEAMS, Z_TOP), "a moved scan casts, the last beam at the column's top at 1")
+	hitAt = 5
+	LaserFan.write(shapeF, towerLaser, shaped(1, false, 0.5), colours, 1 / 60)
+	check(near(endOf(1).Magnitude, 5), "a hit stops the beam")
+	hitAt = nil
+	LaserFan.write(shapeF, towerLaser, shaped(1, true, 0.5), colours, 1 / 60)
+	check(
+		towerBeams[1].Brightness == VALUES.brightness * 2 and near(towerLaser.unit.lens.Color.G, WHITE.y),
+		"white on the refire: the white brightness, a white lens"
+	)
+	casts = 0
+	LaserFan.write(shapeF, towerLaser, shaped(0, false, 0.5), colours, 1 / 60)
+	check(not towerBeams[1].Enabled and casts == 0, "level 0 cuts every beam with no cast")
+	LaserFan.write(shapeF, towerLaser, shaped(1, false, 0.5), colours, 1 / 60)
+	check(towerBeams[1].Enabled and casts == BEAMS, "the refire casts again")
+	LaserFan.write(shapeF, towerLaser, frameOf(ownX, 1, BASE), colours, 1 / 60)
+	local rayEnd = endOf(1)
+	check(not onLine(1, Z_LOW + (Z_TOP - Z_LOW) * 0.25), "a frame with no shape: the ray takes the beam back")
+	casts = 0
+	LaserFan.write(shapeF, towerLaser, shaped(1, false, 0.5), colours, 1 / 60)
+	check(casts == BEAMS and endOf(1) ~= rayEnd, "and the same shape takes it again, casting")
+
+	local ringModel, ringBeams = laser("Ring")
+	local ring = LaserFan.bind(shapeF, ringModel)
+	assert(ring ~= nil, "the ring's laser binds")
+	for _ = 1, 2 do
+		LaserFan.write(shapeF, ring, shaped(1, false, 0), colours, 1 / 60)
+	end
+	check(not ringBeams[1].Enabled and #warnings == 1, "a laser with no tower stays dark, warned once")
+	table.clear(warnings)
+	table.clear(seen)
+	local noShapes = table.clone(values)
+	noShapes.shapes = nil
+	local bare = shapeFan(noShapes)
+	local bareModel, bareBeams = laser("Tower")
+	local bareLaser = LaserFan.bind(bare, bareModel)
+	assert(bareLaser ~= nil, "the laser binds")
+	for _ = 1, 2 do
+		LaserFan.write(bare, bareLaser, shaped(1, false, 0), colours, 1 / 60)
+	end
+	check(not bareBeams[1].Enabled and #warnings == 1, "a fan with no shape values stays dark, warned once")
+	table.clear(warnings)
+	table.clear(seen)
+end
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

@@ -13,8 +13,8 @@
 --     and with no music, as built on release, and one streaming out goes back and is rebound;
 --   the forced scene: the rig's attribute (the venue's Show.ForceScene) reaches the frame's input as a SceneId, a bad
 --     value warns once and plays the plan, and clearing it returns to the plan.
---   the bars' strobe lights (StadiumStrobes over the session; ECLIPSE's own flashes where the bus's strobe is nil: strobesOwn
---     below): every bar's lens has one SurfaceLight, Kit.Light.ClubStrobe's,
+--   the bars' strobe lights (StadiumStrobes over the session; own flashes on a drop under any bus strobe and on a level's beat
+--     where it is nil, spaced with the room's: strobesOwn below): every bar's lens has one SurfaceLight, Kit.Light.ClubStrobe's,
 --     built off; on while bus.strobe is true, off on false and, with no drop or beat flash, on nil (reduce motion, BASELINE, the Strobes switch off);
 --     written only on a change; a staff dark cue holds them off, STROBE BURST follows its lit and stays off under reduce
 --     motion, LASER SWEEP leaves the bus's; a light streaming out goes off, one streaming in mid-flash takes the flash, its
@@ -654,7 +654,7 @@ do
 end
 
 do
-	-- the strobe lights' own flashes where the bus's strobe is nil: ECLIPSE's rule, through the real session and head levels
+	-- the strobe lights' own flashes, alone and with the room's, through the real session and head levels
 	local function strobesOwn()
 		local DROP_AT, DT = 20, 1 / 60
 		local DROP_SECONDS, FLASH_ON = K.Kit.Detail.DROP_TIME, K.Kit.Detail.FLASH_ON
@@ -698,14 +698,25 @@ do
 			return true
 		end
 		local BASELINE: any = { heads = {}, headCount = 0, room = nil, row = nil, accent = K.ACCENT_A, energy = 0 }
-		-- runs the session from song time from to upto with no room row: { starts, seconds lit each, mixed lights seen }
-		local function run(v: any, from: number, upto: number, shown: any, dt: number?): any
+		-- runs the session from song time from to upto on the frame shown, its room's strobe strength at t from roomAt when
+		-- given: { starts, seconds lit each, mixed lights seen }
+		local function run(
+			v: any,
+			from: number,
+			upto: number,
+			shown: any,
+			dt: number?,
+			roomAt: ((number) -> number)?
+		): any
 			local step = if dt ~= nil then dt else DT
 			local session = K.startSession(v, K.handle)
 			local starts, spans, mixed = {}, {}, false
 			local t, was, began = from, false, 0
 			while t < upto do
 				K.music.TimePosition = t
+				if roomAt ~= nil then
+					shown.room.strobe = roomAt(t)
+				end
 				K.frame = shown
 				K.render:Fire(step)
 				local on = allAre(true)
@@ -744,7 +755,8 @@ do
 			for i, at in starts do
 				local inside = 0
 				for j = i, #starts do
-					inside += if starts[j] < at + 1 then 1 else 0
+					-- EPS: frame times summed over a second land a float's width either side of the window's end
+					inside += if starts[j] < at + 1 - EPS then 1 else 0
 				end
 				most = math.max(most, inside)
 			end
@@ -753,11 +765,14 @@ do
 		K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
 		K.forceBoost = nil
 
-		-- the rule alone: the bus's true or false decides, nil leaves the own flash but for calm and any staff cue
+		-- the rule alone: the bus's true lights them, and otherwise the own flash shows but for calm and any staff cue
 		local litRule = K.modules.StadiumStrobes.lit
 		check(litRule(nil, nil, false, true) == true, "lit: nil on the bus shows the own flash")
 		check(litRule(nil, nil, false, false) == false, "lit: nil on the bus and no flash is off")
-		check(litRule(false, nil, false, true) == false, "lit: the bus's false wins over the own flash")
+		check(litRule(false, nil, false, true) == true, "lit: the bus's false leaves a drop's own flash standing")
+		check(litRule(false, nil, false, false) == false, "lit: the bus's false and no own flash is off")
+		check(litRule(false, nil, true, true) == false, "lit: calm holds the own flash off under a row")
+		check(litRule(false, {}, false, true) == false, "lit: a cue with no lit holds the own flash off under a row")
 		check(litRule(true, nil, false, false) == true, "lit: the bus's true wins with no own flash")
 		check(litRule(nil, nil, true, true) == false, "lit: calm holds the own flash off")
 		check(litRule(nil, { lit = false }, false, true) == false, "lit: a dark cue holds the own flash off")
@@ -821,10 +836,79 @@ do
 		end
 		grid.beatLen = SLOW_BEAT
 
-		-- the bus's false wins over a drop and its true over no drop
+		-- a drop under a row (the bus's false): its flashes run its drop seconds from its time, then stop
 		local noFlash = K.roomFrame(1, 0, K.ACCENT_A)
-		check(#run(K.venue, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "the bus's false holds them off through a drop")
+		local underRow = run(K.venue, DROP_AT - 2, DROP_AT + DROP_SECONDS + 2, noFlash)
 		check(K.bus.strobe == nil, "and the stop clears the bus")
+		check(
+			#underRow.starts > 0 and underRow.starts[1] >= DROP_AT - EPS and underRow.starts[1] < DROP_AT + DT + EPS,
+			`a drop under a row flashes from its time ({underRow.starts[1]})`
+		)
+		local lastRow = underRow.starts[#underRow.starts]
+		check(
+			lastRow < DROP_AT + DROP_SECONDS and lastRow > DROP_AT + DROP_SECONDS - 2 * GAP,
+			`a drop under a row flashes its whole drop time and stops there ({lastRow})`
+		)
+		check(
+			#underRow.starts >= math.floor(DROP_SECONDS / (GAP + DT)) and #underRow.starts <= DROP_SECONDS * MAX_RATE,
+			`a drop under a row strobes at about the cap ({#underRow.starts} flashes in {DROP_SECONDS} s)`
+		)
+		check(
+			longest(underRow.spans) <= FLASH_ON + DT + EPS,
+			`each holds its flash-on time ({longest(underRow.spans)})`
+		)
+
+		-- past the drop's time the level's flash keys are wanted (rave, above) and the bus's false still blocks them
+		check(
+			#run(K.venue, pastDrop, flashesEnd + 2, noFlash).starts == 0,
+			"the bus's false blocks a level's flash keys"
+		)
+
+		-- room flashes over a drop, off the own flashes' cycle at each phase: the lights' every start, whichever lit them,
+		-- stands at least the gap from the last, at three frame rates
+		local ROOM_EVERY, ROOM_ON = 3 * GAP + 0.02, FLASH_ON
+		for _, step in { 1 / 240, 1 / 60, 1 / 25 } do
+			for _, phase in { 0, 0.2, 0.4, 0.6, 0.8 } do
+				local first = DROP_AT - 1 + phase * GAP
+				local both = run(
+					K.venue,
+					DROP_AT - 1,
+					DROP_AT + DROP_SECONDS + 1,
+					K.roomFrame(1, 0, K.ACCENT_A),
+					step,
+					function(t)
+						return if t >= first and (t - first) % ROOM_EVERY < ROOM_ON then 0.5 else 0
+					end
+				)
+				check(
+					#both.starts > DROP_SECONDS * (MAX_RATE / 2) and closest(both.starts) >= GAP - EPS,
+					`room and own flashes at least the gap apart ({closest(both.starts)} at phase {phase}, step {step})`
+				)
+				check(
+					busiest(both.starts) <= MAX_RATE,
+					`room and own at most the flash rate in any second ({busiest(both.starts)} at phase {phase}, step {step})`
+				)
+			end
+		end
+
+		-- a room flash held past the gap through a drop ends when the room's does; the own flashes go on from its start
+		local heldFrom, heldFor = DROP_AT + 0.5, 4 * GAP
+		local longFlash = run(K.venue, DROP_AT, DROP_AT + DROP_SECONDS, K.roomFrame(1, 0, K.ACCENT_A), DT, function(t)
+			return if t >= heldFrom and t < heldFrom + heldFor then 0.5 else 0
+		end)
+		check(
+			longest(longFlash.spans) <= heldFor + FLASH_ON + 2 * DT + EPS,
+			`a held room flash doesn't stick on through the drop ({longest(longFlash.spans)})`
+		)
+
+		-- a room flash away from any drop lights as it does with none about
+		local alone = run(K.venue, DROP_AT - 2, DROP_AT - 1, K.roomFrame(1, 0, K.ACCENT_A), DT, function(t)
+			return if t >= DROP_AT - 1.5 and t < DROP_AT - 1.5 + ROOM_ON then 0.5 else 0
+		end)
+		check(
+			#alone.starts == 1 and math.abs(alone.starts[1] - (DROP_AT - 1.5)) <= DT + EPS,
+			`a room flash off a drop stands on its time ({alone.starts[1]})`
+		)
 		local flashing = K.roomFrame(1, 0, K.ACCENT_A)
 		flashing.room.strobe = 0.5
 		local held = run(K.venue, DROP_AT - 2, DROP_AT - 1, flashing)
@@ -846,6 +930,20 @@ do
 		check(
 			#run(switchedOff, DROP_AT, DROP_AT + 1, BASELINE).starts == 0,
 			"the Strobes switch off: no flash through a drop"
+		)
+
+		-- the same under a row
+		K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, true)
+		check(#run(K.venue, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "reduce motion under a row: no flash")
+		K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
+		K.cueCalls.over = { dark = true, hold = false, lit = false }
+		check(#run(K.venue, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "a dark cue under a row: no flash")
+		K.cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
+		check(#run(K.venue, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "a cue with no lit under a row: no flash")
+		K.cueCalls.over = nil
+		check(
+			#run(switchedOff, DROP_AT, DROP_AT + 1, noFlash).starts == 0,
+			"the Strobes switch off under a row: no flash"
 		)
 
 		-- writes only on a change: a light moved by hand stays through a frame that keeps the state
