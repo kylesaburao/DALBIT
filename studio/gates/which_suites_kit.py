@@ -6,11 +6,12 @@ Kit's layout: every top-level statement opens at column 0 (`Kit.X = {`, `Kit.X.y
 `do`, `for`, `assert(...)`) and closes at column 0 (`}`, `end`, `)`), so a statement runs from one opener to the line
 before the next. A comment between statements belongs to the statement after it.
 
-- A changed line in a `Kit.X...` statement changes block X, at the keys that hold the line (its own key and the keys of
-  the tables around it).
+- A changed line in a `Kit.X...` statement changes block X at the key the line names (without one, the nearest table
+  around it or the statement's own key; with none of those, the whole block).
 - A changed `local` changes every statement that names it, and a compound statement (`do`, `for`) changes what it writes.
-- A change spreads: a statement that reads a changed `Kit.X.key`, a whole `Kit.X` or a changed local changes what that
-  statement defines, until nothing new appears. So a block computed from another is listed with it.
+- A change spreads: a statement that reads the changed `Kit.X.key` (any `Kit.X` when the whole block changed) or a changed
+  local changes what that statement defines, until nothing new appears. So a block computed from another is listed with
+  it. A read of a whole `Kit.X` table isn't followed for a key's change, which keeps one field from reaching every block.
 - A comment-only change lists the block it sits in and spreads nowhere.
 - A change that reaches no block (`return Kit`, a local nobody names, a statement that names no block) is unattributed,
   which means every suite that takes Kit.
@@ -120,31 +121,42 @@ def _writes(lines, statement):
     for i in range(statement.start, statement.end + 1):
         m = KIT_WRITE.match(code_of(lines[i]))
         if m is not None:
-            found.setdefault(m.group(1), set()).update(WORD.findall(m.group(2)))
+            found.setdefault(m.group(1), set()).update(WORD.findall(m.group(2))[-1:])
     return found
 
 
-def _holding_keys(lines, statement, i):
-    """The keys that hold line i inside statement: its own, the tables' around it, and the head's subkeys."""
+def _enclosing_keys(lines, statement, i):
+    """The tables around line i, for a reader of Kit's text that names a table rather than the line's key."""
     keys = set()
-    own = LINE_KEY.match(code_of(lines[i]))
-    if own is not None:
-        keys.add(own.group(1))
     depth = len(INDENT.match(lines[i]).group(0))
-    for j in range(i - 1, statement.start, -1):
-        line = lines[j]
-        if is_comment_or_blank(line):
-            continue
-        indent = len(INDENT.match(line).group(0))
-        if indent < depth:
-            depth = indent
-            table = TABLE_KEY.match(code_of(line))
+    for j in range(i - 1, statement.start - 1, -1):
+        if not is_comment_or_blank(lines[j]) and len(INDENT.match(lines[j]).group(0)) < depth:
+            depth = len(INDENT.match(lines[j]).group(0))
+            table = TABLE_KEY.match(code_of(lines[j]))
             if table is not None:
                 keys.add(table.group(1))
-    head = KIT_HEAD.match(lines[statement.start])
+    head = KIT_HEAD.match(code_of(lines[statement.start]))
     if head is not None:
         keys.update(WORD.findall(head.group(2)))
     return keys
+
+
+def _changed_key(lines, statement, i):
+    """The key line i changes: the one it names, else the deepest in the statement's head, else the nearest table around
+    it; None when it can't be attributed to a key, which means the whole block."""
+    own = LINE_KEY.match(code_of(lines[i]))
+    if own is not None:
+        return own.group(1)
+    head = KIT_HEAD.match(code_of(lines[statement.start]))
+    depth = len(INDENT.match(lines[i]).group(0))
+    for j in range(i - 1, statement.start, -1):
+        if not is_comment_or_blank(lines[j]) and len(INDENT.match(lines[j]).group(0)) < depth:
+            depth = len(INDENT.match(lines[j]).group(0))
+            table = TABLE_KEY.match(code_of(lines[j]))
+            if table is not None:
+                return table.group(1)
+    subkeys = WORD.findall(head.group(2)) if head is not None else []
+    return subkeys[-1] if subkeys else None
 
 
 class _Spread:
@@ -177,13 +189,6 @@ class _Spread:
             self.seen.add(item)
             self.pending.append(item)
 
-    def add_block(self, block, keys):
-        if keys:
-            for key in keys:
-                self.add((block, key))
-        else:
-            self.add((block, None))
-
     def seed_line(self, i):
         """The change a changed line i makes. False when it reaches no block or local."""
         statement = self.statements[self.owner[i]]
@@ -192,7 +197,7 @@ class _Spread:
     def define(self, statement, i):
         """Adds what statement defines through line i. False when it defines nothing."""
         if statement.kind == KIND_BLOCK:
-            self.add_block(statement.block, _holding_keys(self.lines, statement, i))
+            self.add((statement.block, _changed_key(self.lines, statement, i)))
             return True
         if statement.kind == KIND_LOCAL:
             for name in statement.locals:
@@ -205,11 +210,13 @@ class _Spread:
         top-level locals it assigns."""
         direct = KIT_WRITE.match(code_of(self.lines[i]))
         if direct is not None:
-            self.add_block(direct.group(1), set(WORD.findall(direct.group(2))))
+            segments = WORD.findall(direct.group(2))
+            self.add((direct.group(1), segments[-1] if segments else None))
             return True
         writes = _writes(self.lines, statement)
         for block, keys in writes.items():
-            self.add_block(block, keys)
+            for key in keys or {None}:
+                self.add((block, key))
         assigned = False
         for j in range(statement.start, statement.end + 1):
             plain = PLAIN_ASSIGN.match(code_of(self.lines[j]))
@@ -269,6 +276,8 @@ def kit_change(text, ranges):
                 _seed_comment(spread, i)
             elif not spread.seed_line(i) and not _seed_reads(spread, i):
                 unattributed = True
+            else:
+                spread.keys.update(_enclosing_keys(lines, statements[owner[i]], i))
     spread.run()
     reached_nothing = any(isinstance(item, str) for item in spread.seen) and len(spread.blocks) == 0
     return KitChange(frozenset(spread.blocks), frozenset(spread.keys), unattributed or reached_nothing)
