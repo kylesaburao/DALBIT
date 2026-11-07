@@ -15,8 +15,8 @@
 --     sunburst's to the bar's end, past the cap;
 --   - colours (items 24 and 47): the hero layer the slot's hero colour, the accent its accent colour; white on hits only
 --     in drops (LaserFrame);
---   - still layers (STILL: shapes whose beams hold their aim between turns) blank at the end of each hold: holdBars the
---     genre's (item 22), a techno track's longer hold only in a drop whose accent moves.
+--   - every layer blanks at the end of each hold (LaserFrame): holdBars the genre's (item 22), a techno track's longer
+--     hold only in a drop, while its accent layer moves.
 -- REDUCE MOTION's stretches (item 52) take the score's reduced slots, a still ceiling (or the calm menu's next venue
 -- shape the venue throws). Between tracks: the score's Between look, faint (BetweenLevel; item 56). Every shape the
 -- venue throws is forceable (ctx.force; items 39 and 53), thinned to the cap; a force naming no shape takes the
@@ -75,14 +75,6 @@ local LEVEL = LaserNames.Level
 local PHASE = LaserNames.Phase
 local COLOUR = LaserNames.Colour
 local GENRE = LaserNames.Genre
--- the shapes whose beams hold their aim between turns: the star's point, the crossfire's line, the columns' step, the
--- sunburst's spokes
-local STILL: { [string]: boolean } = {}
-STILL[SHAPE.Star] = true
-STILL[SHAPE.Crossfire] = true
-STILL[SHAPE.Columns] = true
-STILL[SHAPE.Sunburst] = true
-table.freeze(STILL)
 local ONSET_ID = "%s:%.4f"
 local LEVELS: { string } = { LEVEL.Fan, LEVEL.Group, LEVEL.Venue }
 -- the onset grid as a share of a hit's length: half, so every hit's start and every chase step lands on it
@@ -180,7 +172,6 @@ local function newLayer(level: string, shape: string, members: { number }, colou
 		members = table.freeze(members),
 		colour = colour,
 		bright = bright,
-		still = STILL[shape] == true,
 	}
 	return table.freeze(layer)
 end
@@ -351,7 +342,7 @@ local function stepOf(engine: Engine, score: LaserScore.Score, slot: Slot, input
 			end
 		end
 	end
-	local techno = engine.genre == GENRE.Techno and accent ~= nil and not accent.still
+	local techno = engine.genre == GENRE.Techno and accent ~= nil
 	local holds = input.score.HoldBars
 	local bars = engine.bars
 	local step: Step = {
@@ -491,6 +482,7 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 		between = nil,
 		forced = forcedOf(rig),
 		sweepBars = input.sweepBars,
+		forceHold = input.score.HoldBars.Edm,
 		hops = hopsOf(map),
 		chaseStep = score.chaseStep,
 		hitBeats = rig.layout.tuning.HitBeats,

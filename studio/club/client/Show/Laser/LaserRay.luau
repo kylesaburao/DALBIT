@@ -2,9 +2,9 @@
 -- LaserRay: where a laser ray ends and whether it may end there (brief 51 item 79, "first hit, like real lasers"). A
 -- shape's target is a waypoint: the beam carries on through it to the first surface it meets. A ray passes when:
 --   - it meets a surface within the venue (no beam ends in mid-air), and that surface is an intended end: a ring's
---     underside, the stands or concourse band (Anchors.Stands), the roof, ECLIPSE's room, halo bands, corona or
---     columns. A ray whose first hit is the bowl's first inner wall under the stands band (the old far-wall rule's
---     line), a tower, a floor box or the floor is refused;
+--     underside, the stands or concourse band (Anchors.Stands), the bowl's first inner wall at or above the clearance
+--     plane (item 83: "a wall"), the roof, ECLIPSE's room, halo bands, corona or columns. A ray whose first hit is that
+--     wall under the plane, a tower, a floor box or the floor is refused;
 --   - from its lens to that hit it never enters the crowd zone, from the crowd's floor up to the clearance plane
 --     (Clearance.OverFloor over the floor), its top face open so a ray at exactly the plane is clear: in the stadium the
 --     halo's ellipse in plan (the floor's rim; Anchors.ceiling the plane), in ECLIPSE the room's whole footprint. A
@@ -20,7 +20,7 @@
 --     plan is SeoulShowPlan's Production fields and Roof (StadiumPlan): the ring rig's bands (Rings), each swept down
 --     its ripple's travel (Kit.ShowVenues.hanmadang.Ripple.Travel); each truss tower (Pylons) as one upright cylinder
 --     round its columns; the floor's boxes (Spots.Floor.Exclusions); the first inner wall (LaserWall) from the floor
---     to the stands band; the stands band (anchors.stands); the roof (Roof.DryZone's footprint, from its lowest
+--     to the plane (refused) and from the plane (anchors.ceiling) to the stands band (an end); the stands band (anchors.stands); the roof (Roof.DryZone's footprint, from its lowest
 --     underside outside the ring rig and from its top over all)
 --   LaserRay.eclipse(plan, detail, clearance) -> Set
 --     plan is Plan and detail Kit.Detail (ClubPlan, ClubDetail): the club's room (its walls less the glass mullions'
@@ -95,6 +95,7 @@ LaserRay.Kind = table.freeze({
 	Pylon = "Pylon",
 	FloorBox = "FloorBox",
 	Wall = "Wall",
+	WallFace = "WallFace",
 	Stands = "Stands",
 	Roof = "Roof",
 	Room = "Room",
@@ -186,8 +187,12 @@ function LaserRay.stadium(plan: StadiumPlan, anchors: RigTypes.Anchors, clearanc
 	local stands = anchors.stands
 	assert(stands ~= nil, "LaserRay: the stadium's anchors carry no Stands band")
 	local wall, si, so = P.LaserWall, stands.innerR, stands.outerR
-	local wallShape = LaserClearance.slab(cx, cy, wall.R, wall.R, so, so, fz, stands.zMin)
-	table.insert(out, { id = KIND.Wall, kind = KIND.Wall, shape = wallShape, ends = false })
+	-- the wall's face under the clearance plane is refused, at or above it an intended end (item 83)
+	local plane = math.min(anchors.ceiling, stands.zMin)
+	local under = LaserClearance.slab(cx, cy, wall.R, wall.R, so, so, fz, plane)
+	table.insert(out, { id = KIND.Wall, kind = KIND.Wall, shape = under, ends = false })
+	local face = LaserClearance.slab(cx, cy, wall.R, wall.R, so, so, plane, stands.zMin)
+	table.insert(out, { id = KIND.WallFace, kind = KIND.WallFace, shape = face, ends = true })
 	local standsShape = LaserClearance.slab(cx, cy, si, si, so, so, stands.zMin, stands.zMax)
 	table.insert(out, { id = KIND.Stands, kind = KIND.Stands, shape = standsShape, ends = true })
 	local roof = plan.Roof.DryZone

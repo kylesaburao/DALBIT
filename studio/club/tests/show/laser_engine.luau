@@ -3,7 +3,8 @@
 -- 2, 22, 25, 29, 41, 52, 53, 61, 66 and 79) on today's rigs: the stadium's real SeoulShowPlan lasers (RigRows, through
 -- fixtures/lasershapes.luau's "stadium today" case) and ECLIPSE's stacks (Plan.CLUB_LASERS, built in that fixture until
 -- RigRows has ECLIPSE's adapter), the stadium's anchors from the client plan (Production.Anchors) and ECLIPSE's from
--- fixtures/laserrig.luau (its plan emits none yet), with
+-- fixtures/laserrig.luau (its plan emits none yet). ECLIPSE today is declined (item 83: its stacks throw nothing, so it
+-- keeps its own looks); the checks run on the fixture's "ECLIPSE built" case (Booth and Walls Live). With
 -- every track each venue plays (its Lists.Club playlist and Lists.Hard party list that TrackData holds). Each check
 -- names the failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_engine.luau kit studio/npc/tests/kit.luau \
@@ -47,6 +48,7 @@ local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Shapes = require("./fixtures/lasershapes")
+local ShowNames = require("../../client/Show/ShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local StadiumClearance = require("./StadiumClearance")
 local TrackCues = require("../../client/Show/TrackCues")
@@ -185,10 +187,14 @@ local function tracksOf(venue: KitVenue): ({ string }, { [string]: boolean })
 	return keys, hard
 end
 
-local function prepare(venue: KitVenue, case: Shapes.Case, anchors: RigTypes.Anchors, rays: LaserRay.Set): Rig
+local function prepareInput(
+	venue: KitVenue,
+	case: Shapes.Case,
+	anchors: RigTypes.Anchors,
+	rays: LaserRay.Set
+): LaserEngine.PrepareInput
 	local layout = case.build()
-	local started = os.clock()
-	local outcome = LaserEngine.prepare({
+	return {
 		venue = venue.Id,
 		emitters = layout.emitters,
 		anchors = anchors,
@@ -201,9 +207,19 @@ local function prepare(venue: KitVenue, case: Shapes.Case, anchors: RigTypes.Anc
 		shapeBars = ENGINE.Score.ShapeBars.Default,
 		barBeats = BAR_BEATS,
 		warn = warn,
-	})
-	assert(outcome.ok, "prepare refused the venue " .. venue.Id)
-	print(string.format("INFO %s: prepared in %.1f s", case.name, os.clock() - started))
+	}
+end
+
+local function prepare(name: string, input: LaserEngine.PrepareInput): ShowTypes.Outcome<Rig>
+	local started = os.clock()
+	local outcome = LaserEngine.prepare(input)
+	print(string.format("INFO %s: prepared in %.2f s", name, os.clock() - started))
+	return outcome
+end
+
+local function prepared(name: string, input: LaserEngine.PrepareInput): Rig
+	local outcome = prepare(name, input)
+	assert(outcome.ok, "prepare refused " .. name)
 	return outcome.value
 end
 
@@ -264,6 +280,18 @@ local function stadiumPlan(): LaserRay.StadiumPlan
 	}
 end
 
+-- a spread preparation stepped to its outcome, and the steps it took
+local function finish(job: LaserEngine.Job): (ShowTypes.Outcome<Rig>, number)
+	local steps = 0
+	while true do
+		steps += 1
+		local outcome = job.step()
+		if outcome ~= nil then
+			return outcome, steps
+		end
+	end
+end
+
 local VENUES: { Venue } = {}
 do
 	local stadium, eclipse = Kit.ShowVenues.hanmadang, Kit.ShowVenues.eclipse
@@ -285,19 +313,40 @@ do
 	table.insert(VENUES, {
 		id = stadium.Id,
 		name = sCase.name,
-		rig = prepare(stadium, sCase, sAnchors, sRays),
+		rig = prepared(sCase.name, prepareInput(stadium, sCase, sAnchors, sRays)),
 		clearance = StadiumClearance.venue(stadium.Rig, stadium.Ripple.Travel),
 		keys = sKeys,
 		hard = sHard,
 	})
+	-- ECLIPSE today (item 83): its stacks throw nothing, so the engine declines it and it keeps its own looks
+	local today = prepare(eCase.name, prepareInput(eclipse, eCase, eAnchors, eRays))
+	check(
+		not today.ok and today.reason == ShowNames.Reason.Infeasible,
+		"ECLIPSE today: the engine declines the venue (no live set throws a shape), which keeps its own looks"
+	)
+	-- ECLIPSE built: the fixture's Booth and Walls sets Live, so the engine is still tested there
+	local built = CASES["ECLIPSE built"]
+	local builtInput = prepareInput(eclipse, built, eAnchors, eRays)
 	table.insert(VENUES, {
 		id = eclipse.Id,
-		name = eCase.name,
-		rig = prepare(eclipse, eCase, eAnchors, eRays),
+		name = built.name,
+		rig = prepared(built.name, builtInput),
 		clearance = EclipseClearance.venue(Plan, Kit.Detail, eclipse.Rig),
 		keys = eKeys,
 		hard = eHard,
 	})
+	-- the same preparation spread over frames reaches the same picks
+	local job = LaserEngine.job(builtInput)
+	local outcome, steps = finish(job)
+	local same = false
+	if outcome.ok then
+		same = true
+		local rig = outcome.value
+		for key, pick in VENUES[2].rig.picks do
+			same = same and table.concat(rig.picks[key].members, " ") == table.concat(pick.members, " ")
+		end
+	end
+	check(same, `a preparation spread over frames reaches the same picks ({steps} steps on {built.name})`)
 end
 
 -- today's throwers per shape (INFO), and every pick's members live, partners together
@@ -366,6 +415,7 @@ type Measure = {
 	offBar: number,
 	flashes: number,
 	segments: { LaserClearance.Segment },
+	stillBy: { [string]: number },
 }
 
 local function isBarStart(engine: Engine, beat: number): boolean
@@ -415,8 +465,17 @@ local function addSegments(venue: Venue, engine: Engine, out: LaserEngine.Out, l
 end
 
 local function measure(venue: Venue, engine: Engine): Measure
-	local m: Measure =
-		{ samples = 0, lit = 0, maxBeams = 0, overCap = 0, stillOver = 0, offBar = 0, flashes = 0, segments = {} }
+	local m: Measure = {
+		samples = 0,
+		lit = 0,
+		maxBeams = 0,
+		overCap = 0,
+		stillOver = 0,
+		offBar = 0,
+		flashes = 0,
+		segments = {},
+		stillBy = {},
+	}
 	local anchor: { [string]: { number } } = {}
 	local lastHero: string? = nil
 	local ctx: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = false, force = nil }
@@ -444,6 +503,8 @@ local function measure(venue: Venue, engine: Engine): Measure
 					anchor[id] = { b.dx, b.dy, b.dz, beat }
 				elseif beat - a[4] > hold then
 					m.stillOver += 1
+					local by = `{out.phase} {out.hero or "none"}/{out.accent or "none"}`
+					m.stillBy[by] = (m.stillBy[by] or 0) + 1
 					anchor[id] = { b.dx, b.dy, b.dz, beat }
 				end
 				m.flashes += if b.flash then 1 else 0
@@ -499,6 +560,9 @@ for _, venue in VENUES do
 		end
 		if m.stillOver > 0 then
 			table.insert(bad.still, `{key} ({m.stillOver})`)
+			for by, n in m.stillBy do
+				print(`INFO {venue.name} still past its hold on {key}: {by} x{n}`)
+			end
 		end
 		if m.offBar > 0 then
 			table.insert(bad.bar, `{key} ({m.offBar})`)

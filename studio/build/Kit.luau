@@ -9278,8 +9278,9 @@ Kit.LaserEngine = table.freeze({
 		BetweenLevel = 1 / 2, -- the slow halo between tracks (item 56)
 		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
 		-- the frames an emitter is tried on before it takes a shape (item 79): the meeting point's every hop, and per
-		-- hop this many turn phases, shape progresses and beats in a bar, at no energy and full
-		Select = table.freeze({ Turns = 8, Progress = 3, Beats = 2 }),
+		-- hop this many turn phases, shape progresses and beats in a bar, at no energy and full. StepFrames: the sampled
+		-- frames one step of a preparation spread over frames tries (LaserSelect.job), a few milliseconds of a frame
+		Select = table.freeze({ Turns = 8, Progress = 3, Beats = 2, StepFrames = 48 }),
 		-- the offline checks (item 66): a beam is still while its direction stays within StillDegrees; sampled every
 		-- StepBeats, with the full clearance check every ClearanceBars bars
 		Check = table.freeze({ StillDegrees = 1, StepBeats = 1 / 4, ClearanceBars = 4 }),
