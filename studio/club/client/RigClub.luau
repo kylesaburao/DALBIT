@@ -1,14 +1,15 @@
 --!strict
--- ECLIPSE's rave (README "ECLIPSE rave"; brief 41 item 21, docs/detail-notes/show-control/venues.md section 4): one
--- show rig's RaveRig session, on each client. RaveRig (RaveRig.client.luau) is the venue runner: it finds the rigs and
--- starts one session per rig through VenueRigs.registry; this module is the per-rig body. Each session holds its own
+-- ECLIPSE's rave (README "ECLIPSE rave"; brief 41 item 21, docs/detail-notes/show-control/venues.md section 4): the
+-- drive of RigSession for a rig with a ClubRig script, on each client. RaveRig (RaveRig.client.luau) is the venue runner:
+-- it finds the rigs and starts one session per rig through VenueRigs.registry; RigSession owns the frame's order, the room
+-- writers and the session's lifetime, and this module is everything else per rig. Each session holds its own
 -- frame record, beat clock, lasers, loop, haze, DJ light, room and cones, writes only its venue's bus (deps.bus,
 -- RaveBuses.of its venue id) and the attributes and parts of its own rig, and reads its venue's Show and Rave values
 -- (deps.venue, a Kit.ShowVenues entry). What a session does each frame is RaveRig's header ("The level", "Ownership",
 -- "The clock", the lasers, the lenses, the heads through the show core and the room generators); the parts are its
 -- strict siblings (RaveRigState, RaveRigBeat, RaveRigCones, RaveRigLoop, RaveRigRoom, RaveRigHaze, RoomHaze, RoomBus,
 -- RaveRigDj), each handed the one frame record, and the lasers are LaserSystem's on LaserAims' aim inputs.
---   RigClub.start(deps) -> Session
+--   RigClub.start(deps) -> RigSession.Session
 --     deps.rig      the rig model (Build's Rig, carrying its ClubRig script; it streams whole)
 --     deps.venueId  the rig's venue id (a Kit.ShowVenues key)
 --     deps.venue    the venue's entry: Show (its family switches, rooms and haze values) and Rave
@@ -22,15 +23,19 @@
 --     deps.beams    the venue's beam limits (VenueBeams.of its entry): the lasers' reach is its laserRange, else the
 --                   rig's LaserMax (VenueBeams.laserMax)
 --     deps.warn     Roblox's warn: the family check's output (RigFamilies.check over RigFamilies.Club, at the start)
---   RigClub.idle() -> Session
---     a session that runs nothing (a rig whose venue runs no RaveRig session, VenueRigs.idle): nothing to clean or
---     hand back
---   RigClub.stop(session)
---     its connections off (its Scope cleaned) and everything handed back to ClubRig: the loop's, the beams' and the
---     lenses' built colours, the bus cleared, the ask withdrawn
+--   RigSession.stop(session) stops it: its connections off (its Scope cleaned) and everything handed back to ClubRig: the
+--     loop's, the beams' and the lenses' built colours, the bus cleared, the ask withdrawn
+-- The hooks, each frame, in RigSession's order:
+--   input  ClubLife's values, the rig's cache, the music, the ask and ClubRig's answer (the show's comfort takes the
+--          player's reduce motion and ClubRig's flash rate), the beat clock, a moment and ClubRave.frame. No frame this tick
+--          with no cache, rig, ClubLife or music, or while ClubRig's answer is NONE or WAIT
+--   rest   with a part missing everything handed back; else the cones off, but held through the room's turn at Club
+--   heads  the cones (the session steps at its first reader inside them) and the DJ front light
+--   step   RaveRigRoom.step and the haze
+--   render the beat flash, then the loop and the lasers, written now under OWN or deferred under OVER
 -- The venue session's seam: the per-venue show session (VenueShow: the heads' ShowCore, its scene plan and the room's
 -- RoomShow, compiled once per track) plugs in through deps.show. The session is the venue's VenueShows entry while it
--- runs (set at start, cleared at stop: this module is the entry's one writer), so ClubBlastsWire's RoomBlasts reads
+-- runs (RigSession's), so ClubBlastsWire's RoomBlasts reads
 -- the same compiled tracks. Once a frame, after the beat clock, the session's input is set (VenueStep.begin: the
 -- song time, track, length, jump and the heads' forced scene) and the session steps once, at its first reader
 -- (VenueStep.frame): the heads (RaveRigCones' fill, after the frame's head levels are on the bus, so BASELINE reads
@@ -41,18 +46,18 @@
 --     RoomLights;
 --   - the haze: the haze frame from frame.roomShow's puffs and frame.room's atmosphere (VenueStep.haze), nil with
 --     no room, so RoomHaze keeps today's haze;
---   - the strobes, the wash, the LED walls, glass and leak, and the VIP inlay: RoomBus.write of the frame into the bus's
---     strobe, wash, led and vip (the LED groups and inlay deps.show.fixtures, the venue's Room builder's), calm at the
+--   - the strobes, the wash, the LED walls, glass and leak, and the VIP inlay: RigSession's RoomBus.write of the frame into
+--     the bus's strobe, wash, led and vip under OWN (the LED groups and inlay deps.show.fixtures, the venue's Room
+--     builder's), calm at the
 --     Normal level or under the staff's Off lease so the Off cue's darkness wins; all four nil with no frame, and off
 --     wherever the haze is (the cones handed back, the session released);
 --   - the blasts: ClubBlastsWire reads the session through VenueShows (its blastsSource).
 -- State: each session's own, made at start and dropped at stop; the module holds none.
 -- Nothing it sets replicates. ModuleScript at ReplicatedStorage.DalbitClub.RigClub. Mirror of
 -- studio/club/client/RigClub.luau in the project folder.
--- RaveRigSession is the forward over this module.
+-- RaveRigSession is the forward over this module and RigSession.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local ClubRave = require("./ClubRave")
 local HaloShow = require("./HaloShow")
@@ -71,41 +76,30 @@ local RaveRigRoom = require("./RaveRigRoom")
 local ClubWarn = require("./ClubWarn")
 local RoomHaze = require("./RoomHaze")
 local RoomBus = require("./RoomBus")
-local RaveRigVenue = require("./RaveRigVenue")
 local RigFamilies = require("./RigFamilies")
-local VenueShows = require("./VenueShows")
+local RigSession = require("./RigSession")
+local VenueShow = require("./VenueShow")
 local VenueStep = require("./VenueStep")
 local VenueBeams = require("./VenueBeams")
 local Kit = require("../DalbitShared/Kit")
 local Plan = require("../DalbitShared/Plan")
-local Scope = require("../DalbitShared/Scope")
 
 local MODULE = "RigClub"
 
 type Cache = RigCache.Cache
 
--- a venue's entry (Kit.ShowVenues' shape: ECLIPSE's; another venue's entry has the same fields)
-export type Venue = typeof(Kit.ShowVenues.eclipse)
-export type Deps = {
-	rig: Model,
-	venueId: string,
-	venue: Venue,
-	bus: ClubRave.Bus,
-	zone: Instance,
-	fallback: Instance,
-	track: string,
-	show: RaveRigVenue.Handle?,
-	beams: VenueBeams.Beams,
-	warn: (message: string) -> (),
-}
-export type Session = { scope: Scope.Scope, release: () -> () }
+type Frame = VenueShow.Frame
+
+export type Venue = RigSession.Venue
+export type Deps = RigSession.RigDeps
+export type Session = RigSession.Session
 
 local RigClub = {}
 
-function RigClub.start(deps: Deps): Session
-	RigFamilies.check(deps.venueId, deps.venue.Show, RigFamilies.Club, deps.warn)
+-- the drive over the session's scope and room writers
+local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 	local player = Players.LocalPlayer
-	local scope = Scope.new()
+	local scope, roomBus = parts.scope, parts.roomBus
 	local venue, bus, rigModel = deps.venue, deps.bus, deps.rig
 
 	-- one warning per reason
@@ -141,7 +135,7 @@ function RigClub.start(deps: Deps): Session
 	local function build(m: Model, cs: Instance): Cache
 		local rays = RaycastParams.new()
 		rays.FilterType = Enum.RaycastFilterType.Exclude
-		local cache = RigCache.build(m, cs, rays, warnOnce)
+		local cache = RigCache.build(m, cs, rays, warnOnce, Kit.ClubLife.Show.Flash)
 		cache.laserMax = VenueBeams.laserMax(deps.beams, cache.laserMax)
 		return cache
 	end
@@ -173,19 +167,22 @@ function RigClub.start(deps: Deps): Session
 	-- the level of the last ask, and whether the scope asked last changed for the room alone (RaveRigRoom.scope)
 	local askedLevel: string? = nil
 	local roomTurn = false
+	-- the frame's record for RigSession, reused every frame
+	local input: RigSession.Input = {
+		track = nil,
+		pos = 0,
+		length = nil,
+		jumped = false,
+		forced = nil,
+		calm = false,
+		flashMaxRate = 0,
+		level = ClubRave.NORMAL,
+		lease = nil,
+		writesBus = false,
+	}
 
 	-- the cones on the venue's bus, and the heads' show core with Show.Heads on (RaveRigCones builds it once, here)
 	local coneBus = RaveRigCones.new(warnOnce, bus, venueShow)
-	-- the venue's session, its VenueShows entry while this session runs (this module the entry's one writer)
-	local stepper = if venueShow ~= nil then venueShow.stepper else nil
-	if venueShow ~= nil then
-		local session = venueShow.session
-		VenueShows.set(deps.venueId, session)
-		scope:add(function()
-			VenueShows.clear(deps.venueId, session)
-			venueShow.stop()
-		end)
-	end
 	-- whether any show family switch is on (read once): the staff's Off and Strobe then run as leases (RaveLevel)
 	local shows = ClubRave.showOn(venue.Show, ClubRave.SHOW_SWITCHES)
 
@@ -216,13 +213,6 @@ function RigClub.start(deps: Deps): Session
 		calm = false,
 		accent = false,
 	}
-	-- the strobes, wash, LED and inlay on the show's scenes, the venue's fixtures from its show session (none: the LED
-	-- and inlay writers stay off)
-	local roomBus = RoomBus.new({
-		show = venue.Show,
-		fixtures = if venueShow ~= nil then venueShow.fixtures else nil,
-		warn = warn,
-	}, bus)
 
 	-- the beat flash off (the rig attribute Rave_Flash names false) and its window ended, so ClubRig stops flashing at
 	-- the cap and nothing resumes it
@@ -406,7 +396,7 @@ function RigClub.start(deps: Deps): Session
 		local event = sky ~= nil and type(eventName) == "string" and sky:GetAttribute(eventName) == true
 		local calmName = lf:GetAttribute(N.Life.ReduceMotion)
 		local calm = type(calmName) == "string" and player:GetAttribute(calmName) == true
-		coneBus.comfort.reduceMotion = calm
+		input.calm = calm
 		-- the staff's LASER SWEEP (ClubLightsRig sets the flag on this client): Rave at least, every laser group in unison
 		local sweep = player:GetAttribute(LightsNames.Player.Sweep) == true
 		ctx.state.unison = sweep
@@ -496,26 +486,42 @@ function RigClub.start(deps: Deps): Session
 		end
 	end
 
-	local function onRender(dt: number)
+	-- the frame's own parts, which readInput sets for the hooks after it: the music, ClubRig's answer, the scene and whether a
+	-- drop starts. With a frame on, its cache, rig and values stand all frame: readInput returned only with each there
+	local playing: AudioPlayer? = nil
+	local mode: string = ClubRave.DRIVE.NONE
+	local scene: string? = nil
+	local newDrop = false
+
+	-- ClubRig hasn't taken the ask (NONE or WAIT): the cones off, but held through the room's turn
+	local function unanswered()
+		if not (roomTurn and mode == ClubRave.DRIVE.WAIT) then
+			cones(false)
+		end
+	end
+	-- why this tick has no frame
+	local resting: () -> () = release
+
+	local function readInput(dt: number): RigSession.Input?
 		ctx.clock += dt
 		refreshLife()
 		refreshRig()
 		local c, r, params, lf = ctx.cache, ctx.rig, ctx.params, ctx.life
 		local music = if c ~= nil then musicOf(c) else nil
 		if c == nil or r == nil or params == nil or ctx.halo == nil or lf == nil or music == nil then
-			release()
-			return
+			resting = release
+			return nil
 		end
 		local value = music:GetAttribute(deps.track)
 		local track = if type(value) == "string" then value else nil
-		local scene = RaveRigRoom.scene(room, coneBus.show, track, music.TimePosition)
-		local scope_, mode = ask(r, lf, params, track, dt, scene)
-		local pos, b, beatLen, base, phraseBase, jumped, newDrop = clock(c, r, lf, params, music, track, dt)
+		scene = RaveRigRoom.scene(room, coneBus.show, track, music.TimePosition)
+		local scope_, answer = ask(r, lf, params, track, dt, scene)
+		mode = answer
+		local pos, b, beatLen, base, phraseBase, jumped, dropped = clock(c, r, lf, params, music, track, dt)
+		newDrop = dropped
 		if mode ~= ClubRave.DRIVE.OWN and mode ~= ClubRave.DRIVE.OVER then
-			if not (roomTurn and mode == ClubRave.DRIVE.WAIT) then
-				cones(false)
-			end
-			return
+			resting = unanswered
+			return nil
 		end
 		roomTurn = false
 		RaveRigBeat.moment(beat, ctx, params, pos, beatLen)
@@ -529,33 +535,34 @@ function RigClub.start(deps: Deps): Session
 		local hf = coneBus.headCues.frame
 		hf.level, hf.b, hf.beatLen, hf.pos, hf.breath, hf.base, hf.phraseBase =
 			ctx.level, b, beatLen, pos, breath, base, phraseBase
-		-- the venue session's seam: this frame's input; the session steps at its first reader (the header)
-		if stepper ~= nil then
-			coneBus.comfort.flashMaxRate = 1 / c.fastest
-			local show = coneBus.show
-			VenueStep.begin(
-				stepper,
-				track,
-				pos,
-				music.TimeLength,
-				jumped,
-				if show ~= nil then show.forcedScene() else nil
-			)
-		end
 		writeAll, writeOver = scope_ == params.OwnAll, mode == ClubRave.DRIVE.OVER
-		-- the cones, through ClubRig's hook (a ClubRig without it never reads them)
-		cones(mode == ClubRave.DRIVE.OWN, music, track)
-		local frame = if stepper ~= nil then VenueStep.frame(stepper) else nil
-		RaveRigRoom.step(room, ctx, c, scene, pos, dt, track, coneBus.comfort.reduceMotion, frame)
-		hazeFrame.songTime, hazeFrame.jumped = pos, jumped
+		playing = music
+		local show = coneBus.show
+		input.track, input.pos, input.length, input.jumped = track, pos, music.TimeLength, jumped
+		input.forced = if show ~= nil then show.forcedScene() else nil
+		input.flashMaxRate = RigCache.flashRate(c, input.calm)
+		input.level, input.lease, input.writesBus = ctx.level, ctx.lease, mode == ClubRave.DRIVE.OWN
+		return input
+	end
+
+	-- the cones, through ClubRig's hook (a ClubRig without it never reads them)
+	local function heads(frameInput: RigSession.Input)
+		cones(mode == ClubRave.DRIVE.OWN, playing, frameInput.track)
+	end
+
+	local function step(frame: Frame?, frameInput: RigSession.Input, dt: number)
+		local pos = frameInput.pos
+		RaveRigRoom.step(room, ctx, ctx.cache :: Cache, scene, pos, dt, frameInput.track, frameInput.calm, frame)
+		hazeFrame.songTime, hazeFrame.jumped = pos, frameInput.jumped
 		hazeFrame.calm, hazeFrame.accent = ctx.level == ClubRave.NORMAL, ctx.state.accent ~= nil
 		if frame ~= nil then
 			VenueStep.haze(frame, hazeFrame)
 		end
 		hazeStep(mode, newDrop)
-		if mode == ClubRave.DRIVE.OWN then
-			RoomBus.write(roomBus, frame, ctx.level, ctx.lease)
-		end
+	end
+
+	local function render()
+		local c, r, params = ctx.cache :: Cache, ctx.rig :: Model, ctx.params :: ClubRave.Params
 		if writeAll and ctx.state.L == nil then
 			-- the lasers held at a level with no beat flashes (Club, the room's scene): a flash on when the level
 			-- dropped never ends through flash(), so it ends here
@@ -570,7 +577,6 @@ function RigClub.start(deps: Deps): Session
 			task.defer(write)
 		end
 	end
-	scope:add(RunService.RenderStepped:Connect(onRender))
 	scope:add(function()
 		if lifeConn ~= nil then
 			lifeConn:Disconnect()
@@ -578,16 +584,30 @@ function RigClub.start(deps: Deps): Session
 		end
 	end)
 
-	return { scope = scope, release = release }
+	return {
+		comfort = coneBus.comfort,
+		input = readInput,
+		rest = function()
+			resting()
+		end,
+		heads = heads,
+		step = step,
+		render = render,
+		release = release,
+	}
 end
 
-function RigClub.idle(): Session
-	return { scope = Scope.new(), release = function() end }
-end
-
-function RigClub.stop(session: Session)
-	session.scope:clean()
-	session.release()
+function RigClub.start(deps: Deps): Session
+	return RigSession.start({
+		venueId = deps.venueId,
+		venue = deps.venue,
+		bus = deps.bus,
+		show = deps.show,
+		coverage = RigFamilies.Club,
+		warn = deps.warn,
+	}, function(parts: RigSession.Parts): RigSession.Drive
+		return driveOf(deps, parts)
+	end)
 end
 
 return table.freeze(RigClub)
