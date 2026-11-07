@@ -47,13 +47,29 @@ MAX_CPU_CORES - 2 parallel "threads" could be happening at the same time", the u
 its slots. One slot is one running heavy process: each suite process (full and `--only`
 runs alike), the code-quality gate's one-shot sourcemap and each of its luau-lsp
 processes. Every suite builds its own Kit, Plan and temp files (its own `mktemp -d`, never
-a shared generated copy), so all suites run in parallel and none depends on another; the
+a shared generated copy; a bundled test gets its own private copy-on-write clone of
+`studio/` from `luau_bundle.py`, a full copy where cloning isn't possible), so all suites
+run in parallel and none depends on another; the
 `PASS`/`FAIL` lines print in suite order. When no slot is free a run prints
 `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, each
 holder named as `pid <pid> in <worktree> since <start> (<n> slots)`, then `lock taken`.
 The gate run as a suite counts the slot its parent holds for it as its first worker
 (`MOONLIGHT_LOCK_HELD`), so it always progresses. `--self-test-lock` checks the pool
 (holders, waiters, a killed holder) on a small temporary pool in seconds.
+
+Bundled suites and numerics generation run `luau -O2 --codegen`; `studio/gates/luau_bundle.py` owns those flags and its
+plain switch. A delivery's final numerics generation and proofs run on the plain interpreter, because native `%` differs
+from the VM's once its operand passes 2^53, so a difference is caught before anything ships:
+
+```
+python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --plain
+python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check --plain
+sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>
+```
+
+`--check --plain` fails on a manifest generated on native. Everyday `--check`, which `prepared_freshness` runs, passes on
+either and prints a `NOTE` on native. The steps are in the
+[saved movement-data procedure](../detail-notes/45-precomputed-shows/README.md#generation-and-required-validation).
 
 ## Code quality: `studio/gates/tests/code_quality_test.py`
 
