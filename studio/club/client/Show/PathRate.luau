@@ -153,7 +153,7 @@ local function counts(limits: Limits, x: number, y: number, z: number, rho: numb
 	return outsideCone(rho, math.sqrt(squared)) and reachable(limits, math.atan2(x, -z), math.atan2(y, rho))
 end
 
-local function worstWorldShare(
+function PathRate.worstWorldShare(
 	fixture: Fixture,
 	limits: Limits,
 	worst: number,
@@ -164,8 +164,36 @@ local function worstWorldShare(
 	vy: number,
 	vz: number
 ): number
-	-- Every target of every level comes through here, so this writes out mountPoint and jointRates, which the compiler
-	-- won't inline, with their operand order; they stay the formula's owners. flat + y * y is computed once.
+	local x, y, z = mountPoint(fixture, px, py, pz)
+	local flat = x * x + z * z
+	local rho = math.sqrt(flat)
+	local pan, tilt = jointRates(fixture.rotation, x, y, z, flat, rho, vx, vy, vz)
+	local share = ratio(limits, pan, tilt)
+	if share > worst and counts(limits, x, y, z, rho, flat + y * y) then
+		return share
+	end
+	return worst
+end
+
+function PathRate.worstShare(
+	fixture: Fixture,
+	limits: Limits,
+	worst: number,
+	px: number,
+	py: number,
+	pz: number,
+	vx: number,
+	vy: number,
+	vz: number
+): number
+	local footprint = fixture.footprint
+	if footprint ~= nil then
+		local scale = footprint.scale
+		px, pz = footprintXZ(footprint, px, pz)
+		vx, vz = vx * scale, vz * scale
+	end
+	-- Every family's target at every level comes through here, so this writes out mountPoint and jointRates, which the
+	-- compiler won't inline, with their operand order; they stay the formula's owners. flat + y * y is computed once.
 	local r, l = fixture.rotation, fixture.position
 	local r00, r01, r02 = r.r00, r.r01, r.r02
 	local r10, r11, r12 = r.r10, r.r11, r.r12
@@ -187,27 +215,6 @@ local function worstWorldShare(
 		return share
 	end
 	return worst
-end
-PathRate.worstWorldShare = worstWorldShare
-
-function PathRate.worstShare(
-	fixture: Fixture,
-	limits: Limits,
-	worst: number,
-	px: number,
-	py: number,
-	pz: number,
-	vx: number,
-	vy: number,
-	vz: number
-): number
-	local footprint = fixture.footprint
-	if footprint == nil then
-		return worstWorldShare(fixture, limits, worst, px, py, pz, vx, vy, vz)
-	end
-	local x, z = footprintXZ(footprint, px, pz)
-	local scale = footprint.scale
-	return worstWorldShare(fixture, limits, worst, x, py, z, vx * scale, vy, vz * scale)
 end
 
 function PathRate.worstSumShare(
