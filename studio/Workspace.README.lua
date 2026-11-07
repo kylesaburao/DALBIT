@@ -6426,10 +6426,12 @@ notice        Kit.Settings.FlashNotice.Words through the same pill and
               notice swaps or hides it. Neither form fitting a screen with no
               panel shows ShortWords past the margins with a warning (a tall
               portrait phone's HUD scale). It waits for the player's settings
-              to load, then marks the
-              venue's hidden flag through SettingsChange (a flag's known
-              name, only true; section 29's store). A failed load or save
-              may show it again in a later session, never twice in one.
+              to load. Once the pill has been in view for the toast's
+              ToastSeconds in all, it marks the venue's hidden flag through
+              SettingsChange (a flag's known name, only true; section 29's
+              store). A notice queued, dropped or hidden before that stays
+              unmarked and shows again. A failed load or save may show it
+              again in a later session.
 31. THE FOOD LOOP (phase 6b1; brief 22; docs/detail-notes/6b-design.md)
 -----------------------------------------------------------------------
 The runtime contract every 6b and 6c builder builds against is
