@@ -5,9 +5,9 @@
 -- is open; the writer is the script whose handler is running.
 --   RaveRoblox.state: the log's state (log, targets, keep, writer, frame, posesOn), set by RaveMock's runs; this module owns it,
 --     and each part's process requires it once
---   RaveRoblox.new(class, name, parent?, props?) an instance; .data[o] its record (class, name, parent, children, attrs,
---     props, its signals); .methods its methods (RaveMock's world adds the services'); .put(o, k, v) a property the
---     harness sets, not logged; .path(o) its path; .fmt(v) a value as the log writes it; .linePrefix() a line's start
+--   RaveRoblox.new(class, name, parent?, props?) an instance; .data[o] its record, nil for anything else (class, name,
+--     parent, children, attrs, props, its signals); .methods its methods (RaveMock's world adds the services');
+--     .put(o, k, v) a property the harness sets, not logged; .path(o) its path; .fmt(v) a value as the log writes it; .linePrefix() a line's start
 --   RaveRoblox.fromPath(from, path) the instance a string require names from from ("./Name" a child, "../Folder/Name" one
 --     in from's parent's folder), as Roblox's
 --   RaveRoblox.signal(), .v3, .Vector3, .cframe, .color, .NumberSequence, .ColorSequence, .NumberRange, .Vector2 and their
@@ -57,8 +57,19 @@ RaveRoblox.state = state
 -- a filter's pass, by the filter
 local filterPass: { [any]: TargetPass } = {}
 setmetatable(filterPass, { __mode = "k" })
+-- an instance's record sits on the instance under this key, so a world nothing holds is freed with its records; the
+-- key is no name a script can read, and every other read or write of an instance still reaches Inst's metamethods
+local RECORD = {}
+-- the records, read by instance: nil for anything else
 local data: { [any]: any } = {}
-setmetatable(data, { __mode = "k" })
+setmetatable(data, {
+	__index = function(_: any, o: any): any
+		return if type(o) == "table" then rawget(o, RECORD) else nil
+	end,
+	__newindex = function(_: any, o: any)
+		error("RaveRoblox: an instance's record is made with it, written at " .. tostring(o))
+	end,
+})
 local Inst = {}
 local ISA = {
 	Part = { BasePart = true },
@@ -94,8 +105,11 @@ end
 local function fmt(v: any): string
 	if type(v) == "number" then
 		return numberText(v)
-	elseif type(v) == "table" and data[v] then
-		return "@" .. data[v].name
+	elseif type(v) == "table" then
+		local d = rawget(v, RECORD)
+		if d ~= nil then
+			return "@" .. d.name
+		end
 	end
 	return tostring(v)
 end
@@ -118,13 +132,21 @@ end
 
 local methods: { [string]: any } = {}
 local function new(class: string, name: string, parent: any?, props: { [string]: any }?)
-	local o = setmetatable({}, Inst)
-	data[o] = { class = class, name = name, parent = nil, children = {}, attrs = {}, props = props or {} }
-	data[o].AttributeChanged = signal()
-	data[o].DescendantAdded = signal()
-	data[o].Destroying = signal()
-	data[o].AncestryChanged = signal()
-	data[o].ChildAdded = signal()
+	local o = setmetatable({
+		[RECORD] = {
+			class = class,
+			name = name,
+			parent = nil,
+			children = {},
+			attrs = {},
+			props = props or {},
+			AttributeChanged = signal(),
+			DescendantAdded = signal(),
+			Destroying = signal(),
+			AncestryChanged = signal(),
+			ChildAdded = signal(),
+		},
+	}, Inst)
 	if parent then
 		o.Parent = parent
 	end
@@ -134,7 +156,7 @@ end
 -- (pathEpoch counts those writes, so a kept path from an older epoch is made again)
 local pathEpoch = 0
 local function path(o: any): string
-	local d = data[o]
+	local d = o[RECORD]
 	if d.pathEpoch == pathEpoch then
 		return d.path
 	end
@@ -172,7 +194,7 @@ local function attrTarget(o: any, d: any, k: any): string
 	return target
 end
 RaveRoblox.propTarget = function(o: any, k: any): string
-	return propTarget(o, data[o], k)
+	return propTarget(o, o[RECORD], k)
 end
 -- a log line's start, "<frame> <writer> ", made again only when the frame or the writer changes; lineStartPlain: that
 -- start is what the target's pattern reads up to, so the target a write names is the line's unless it holds "="
@@ -457,7 +479,7 @@ RaveRoblox.lineHead = function(line: string, target: string): (string?, string?,
 	return string.sub(line, 1, frameEnd - 1), string.sub(line, frameEnd + 1, writerEnd - 1), writerEnd + #target + 2
 end
 Inst.__index = function(o: any, k: any)
-	local d = data[o]
+	local d = o[RECORD]
 	if methods[k] then
 		return methods[k]
 	elseif k == "Name" then
@@ -478,23 +500,23 @@ Inst.__index = function(o: any, k: any)
 		return d.props[k]
 	end
 	for _, c in d.children do
-		if data[c].name == k then
+		if c[RECORD].name == k then
 			return c
 		end
 	end
 	return nil
 end
 Inst.__newindex = function(o: any, k: any, v: any)
-	local d = data[o]
+	local d = o[RECORD]
 	if k == "Parent" then
 		pathEpoch += 1
 		if d.parent then
-			local sib = data[d.parent].children
+			local sib = d.parent[RECORD].children
 			table.remove(sib, table.find(sib, o))
 		end
 		d.parent = v
 		if v then
-			table.insert(data[v].children, o)
+			table.insert(v[RECORD].children, o)
 		end
 		return
 	end
@@ -509,8 +531,8 @@ Inst.__tostring = function(o: any)
 	return path(o)
 end
 function methods.FindFirstChild(o: any, name: any)
-	for _, c in data[o].children do
-		if data[c].name == name then
+	for _, c in o[RECORD].children do
+		if c[RECORD].name == name then
 			return c
 		end
 	end
@@ -542,7 +564,7 @@ RaveRoblox.fromPath = function(from: any, p: string): any
 	local at = from
 	for _, part in pathSteps(p) do
 		if part == ".." then
-			at = data[at].parent
+			at = at[RECORD].parent
 		else
 			at = methods.FindFirstChild(at, part)
 		end
@@ -550,12 +572,12 @@ RaveRoblox.fromPath = function(from: any, p: string): any
 	return at
 end
 function methods.GetChildren(o: any)
-	return table.clone(data[o].children)
+	return table.clone(o[RECORD].children)
 end
 function methods.GetDescendants(o: any)
 	local out = {}
 	local function walk(x: any)
-		for _, c in data[x].children do
+		for _, c in x[RECORD].children do
 			table.insert(out, c)
 			walk(c)
 		end
@@ -564,29 +586,29 @@ function methods.GetDescendants(o: any)
 	return out
 end
 function methods.IsA(o: any, class: any)
-	local c = data[o].class
+	local c = o[RECORD].class
 	return c == class or (ISA[c] and ISA[c][class]) == true or class == "Instance"
 end
 function methods.IsDescendantOf(o: any, a: any)
-	local p = data[o].parent
+	local p = o[RECORD].parent
 	while p do
 		if p == a then
 			return true
 		end
-		p = data[p].parent
+		p = p[RECORD].parent
 	end
 	return false
 end
 function methods.FindFirstChildOfClass(o: any, class: any)
-	for _, c in data[o].children do
-		if data[c].class == class then
+	for _, c in o[RECORD].children do
+		if c[RECORD].class == class then
 			return c
 		end
 	end
 	return nil
 end
 function methods.FindFirstChildWhichIsA(o: any, class: any)
-	for _, c in data[o].children do
+	for _, c in o[RECORD].children do
 		if methods.IsA(c, class) then
 			return c
 		end
@@ -594,13 +616,13 @@ function methods.FindFirstChildWhichIsA(o: any, class: any)
 	return nil
 end
 function methods.GetAttribute(o: any, name: any)
-	return data[o].attrs[name]
+	return o[RECORD].attrs[name]
 end
 function methods.GetAttributes(o: any)
-	return table.clone(data[o].attrs)
+	return table.clone(o[RECORD].attrs)
 end
 function methods.SetAttribute(o: any, name: any, v: any)
-	local d = data[o]
+	local d = o[RECORD]
 	d.attrs[name] = v
 	local log = state.log
 	if log then
@@ -612,7 +634,7 @@ function methods.SetAttribute(o: any, name: any, v: any)
 end
 function methods.Emit() end
 function methods.Clone(o: any)
-	local d = data[o]
+	local d = o[RECORD]
 	return new(d.class, d.name, nil, table.clone(d.props))
 end
 function methods.Destroy(o: any)
@@ -624,7 +646,7 @@ function methods.GetSpectrum()
 end
 -- an attribute or property set by the harness itself: not logged
 local function put(o: any, k: any, v: any)
-	data[o].props[k] = v
+	o[RECORD].props[k] = v
 end
 
 -- the datatypes the scripts use
