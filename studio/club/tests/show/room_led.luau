@@ -284,7 +284,7 @@ test("a real session over EclipseRoom's room gives the bus each wall's levels on
 	end
 	table.sort(keys)
 	local key = keys[1]
-	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_MAX_RATE, reduceMotion = false }
+	local comfort: ShowTypes.ComfortPolicy = { flashMaxRate = Kit.Detail.FLASH_CAP_RATE, reduceMotion = false }
 	assert(session.prepare(key, nil, comfort), "prepare failed")
 	local h, bus = handleOf(ALL_ON, warnings)
 	local input: VenueShow.Input = { trackKey = key, songTime = 0, comfort = comfort, jumped = false }

@@ -24,7 +24,7 @@
 --   ClubLightsRules.fog(at, now, cfg) -> number?
 --       FOG BLAST's puff for FogAt `at` (its own channel, beside the running cue): the seconds left while now is before
 --       at + cfg.FogSeconds, else nil (no FogAt, or the puff over); a later FogAt starts the puff again from it
--- Flashes: STROBE BURST is ClubRig's own Strobe cue, which keeps the flash cap (FlashMaxRate, 3 a second) and shows
+-- Flashes: STROBE BURST is ClubRig's own Strobe cue, which keeps the flash cap (Kit.Detail.FLASH_CAP_RATE) and shows
 -- reduce motion's steady glow instead; BLACKOUT DROP's drop is ClubRig's own drop. Nothing here flashes.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubLightsRules. Mirror of studio/club/client/ClubLightsRules.luau in
 -- the project folder.

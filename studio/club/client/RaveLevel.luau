@@ -25,7 +25,7 @@
 --   Off     the scope is the loop alone, so ClubRig keeps the lasers (dark under Off, no beat flashes); RaveRig writes
 --           the loop dark, the heads' and pars' levels 0 on the bus (the core's aim going on), no haze puff, and hands
 --           the DJ front light back;
---   Strobe  the scope by the level; ClubRig flashes the heads and strobes at FlashMaxRate as its Strobe cue does (it
+--   Strobe  the scope by the level; ClubRig flashes the heads and strobes at the flash cap as its Strobe cue does (it
 --           reads the cue, and its flashes win over the bus's levels).
 -- Hold and Scan (no writer today) and any other cue stay Normal. Reduce motion is Normal under every cue, flag or not.
 -- ClubRave re-exports all five. Pure: values in, a name out.

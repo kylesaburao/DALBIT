@@ -872,6 +872,9 @@ local function start(opts: any?): any
 	if o.dropMove ~= nil then
 		entry.Djs.DropMove = o.dropMove
 	end
+	if o.noHypeAction == true then
+		entry.Djs.HypeAction = nil
+	end
 	-- the track key playing: a test's own, else the track number's on the first list
 	function h.key(): string
 		return if h.keyOverride ~= nil then h.keyOverride else h.venue.lists[LIST][h.track]
@@ -1159,7 +1162,7 @@ local function linesOf(h: any, npc: any): number
 	local n = 0
 	for _, line in h.said do
 		if line.model == npc.model then
-			eq(line.action, StaffLines.ACTION.DjHype, "the hype line")
+			eq(line.action, StaffLines.ACTION.StadiumDjHype, "the stadium's hype line")
 			n += 1
 		end
 	end
@@ -1177,6 +1180,18 @@ test("a drop's move says each hype DJ's line at a counter: the headliner and the
 		eq(linesOf(h, h.bodies[name]), 1, name .. "'s line")
 	end
 	eq(linesOf(h, h.bodies[HEADLINER]), 0, "the headliner's")
+end)
+
+test("an entry naming no hype action says DjHype, ECLIPSE's", function()
+	local h = start({ noHypeAction = true })
+	h.pump()
+	h.tick()
+	table.insert(h.events, DROP)
+	h.tick()
+	eq(#h.said, #HYPE, "one line a DJ on stage")
+	for _, line in h.said do
+		eq(line.action, StaffLines.ACTION.DjHype, "the line")
+	end
 end)
 
 test("a drop's line waits for the DJ's lag with its move, and a stop meanwhile says nothing", function()

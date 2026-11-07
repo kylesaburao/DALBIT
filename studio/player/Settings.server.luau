@@ -1,5 +1,7 @@
 --!strict
--- The settings (phase 5q, README section 29; Kit.Settings): each player's volumes, reduce motion and left-handed.
+-- The settings (phase 5q, README section 29; Kit.Settings): each player's volumes, reduce motion and left-handed, and
+-- the hidden flags (Kit.Settings.Client.Flags: FlashNotice's per-venue seen marks), which SettingsRules loads, checks
+-- (a flag's known name, only true) and saves with them.
 --   Load: on joining, the DataStore Store's key KeyPrefix .. UserId (GetAsync in a pcall, LoadTries tries LoadRetry
 --     seconds apart), each value checked as a change is (SettingsRules.decode), then the player attributes
 --     Client.Prefix .. name. A load that fails (Studio without API access among the causes) gives the player the

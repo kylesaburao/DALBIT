@@ -38,7 +38,7 @@ local KEY = "StadiumBigRoomHouseD" -- first complete-song acceptance fixture fro
 local VENUE = Kit.ShowVenues.hanmadang
 local FLASH_RATE = VENUE.Show.Flash.MaxRate
 local NORMAL: Comfort = { flashMaxRate = FLASH_RATE, reduceMotion = false }
-local REDUCED: Comfort = { flashMaxRate = FLASH_RATE, reduceMotion = true }
+local REDUCED: Comfort = { flashMaxRate = VENUE.Show.Flash.CalmRate, reduceMotion = true }
 local SCENE = ShowNames.SceneId
 local passed, failed = 0, {}
 local warnings: { string } = {}

@@ -58,7 +58,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClubRave = require("./ClubRave")
-local RaveRigSession = require("./RaveRigSession")
+local RigSession = require("./RigSession")
 local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
 local RoomSettings = require("./RoomSettings")
@@ -88,7 +88,7 @@ type DryZoneModule = typeof(require(ReplicatedStorage.DalbitSky.DryZone))
 
 local MODULE = "RigStadium"
 
-type Venue = RaveRigSession.Venue
+type Venue = RigSession.Venue
 export type Deps = {
 	rig: Model,
 	venueId: string,
@@ -265,6 +265,7 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle): VenueHeadLevels.
 		tempo = Kit.ClubLife.Tempo,
 		cues = RaveShow.trackCues(venue.Show.Cues, ClubWarn.new(MODULE, deps.warn)),
 		flashMaxRate = venue.Show.Flash.MaxRate,
+		calmRate = venue.Show.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = deps.warn,
 		momentFactor = StadiumMoments.factor(show.manifest, P.cones, deps.warn),
@@ -286,7 +287,7 @@ local function baseLasersOf(
 		params = levels.deps.params,
 		projectors = if show.room ~= nil then show.room.lasers.projectors else nil,
 		values = {
-			flashGap = 1 / venue.Show.Flash.MaxRate,
+			flashGap = 1 / venue.Show.Flash.CalmRate, -- a fade-in ramp, so the floor gap (ClubRigLook's rise), not the cap
 			fade = D.LASER_FADE,
 			fan = D.LASER_FAN,
 			sweep = D.LASER_SWEEP,

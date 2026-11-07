@@ -23,7 +23,7 @@
 -- swell (the loop's glow in ClubRig's show, GlowMin to 1). Which accent (s.accent, violet or red) is ClubRave's.
 -- Each level is its own show, from its own values (Levels.Club, Levels.Rave, Levels.Event):
 --   time: the chase, the comet, the ripple and the scanner run at Tempo times the beat (Club half time, Event
---     double); the patterns' steps and the strobes stay on the beat itself, so they never pass FLASH_MAX_RATE.
+--     double); the patterns' steps and the strobes stay on the beat itself, so they never pass FLASH_CALM_RATE.
 --   the patterns: one each phrase from the level's own Patterns list, in order. Each gives a shape c (0..1) per
 --     segment, shown from the trough, Floor of the swell, to the crest, the swell lifted Lift of the way to full:
 --       chase      Lobes lobes round each ring (raised cosines to the power Sharp), ChaseRate lobe spacings a beat, the

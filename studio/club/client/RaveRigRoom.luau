@@ -120,6 +120,7 @@ function RaveRigRoom.new(venue: Venue, warn: RoomLights.Warn): RoomRig
 			energy = 0,
 			reduceMotion = false,
 			flashMaxRate = 0,
+			rampGap = 0,
 			dt = 0,
 		},
 		beams = { frames = {}, values = { LaserT = 0, LaserBrightness = 0, LaserWidth = 0, SweepScale = 0 } },
@@ -303,7 +304,8 @@ local function stepLights(
 	input.phraseStart, input.phraseEnd = start, start + s.beatsPerPhrase
 	input.accent, input.allAccent = s.accent, s.allRed == true
 	input.energy, input.reduceMotion = energyOf(h.venue.show.Energy, s), reduceMotion
-	input.flashMaxRate = 1 / c.fastest
+	input.flashMaxRate = RigCache.flashRate(c, reduceMotion)
+	input.rampGap = c.slowGap
 	local lasers, loop = RoomLights.step(room, input)
 	RaveRigRoom.feed(h, c, if lasers then room.lasers else nil, if loop then room.arch else nil)
 end

@@ -13,7 +13,7 @@
 --     the LED strips' hit this frame: 1 on a hit, easing to 0 over smooth seconds. A hit is the show's own: on a frame with
 --     a room row (row true) each new accepted flash (strobing, VenueColours' strip hit: strobing's rise, so the flash guard
 --     has already counted it); on a frame with none (BASELINE) each new beat of the heads' grid (beat, VenueHeadLevels.beat,
---     the flash cap's). One nearer the last than gap seconds (1 / the venue's Show.Flash.MaxRate) is left out, so no mix of
+--     the flash cap's). One nearer the last than gap seconds (1 / the comfort policy's flash rate) is left out, so no mix of
 --     the two passes the cap. nil on a frame with no row and no grid (reduce motion, no tempo): no hit source, so the strips
 --     keep the sectional level
 --   VenueLevel.clearHit(l): no hit, none remembered

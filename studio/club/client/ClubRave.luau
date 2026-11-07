@@ -33,7 +33,7 @@
 --                               -- (and again) while it would come more than maxRate times a second
 --   ClubRave.newOnsets(beatLen), ClubRave.onset(c, now, slowest, fastest), ClubRave.onsetBeats(c, now),
 --   ClubRave.reanchor(c, now)   -- (RaveClock) the fallback clock on ClubRig's Beat onsets (a track with no tempo)
--- Every beat the rave counts comes at most FlashMaxRate (the user's flash cap) a second, so the loop's and the lasers'
+-- Every beat the rave counts comes at most Kit.Detail.FLASH_CALM_RATE (the floor, not the flash cap) a second, so the loop's and the lasers'
 -- once-a-beat flashes and pumps keep under it at any tempo: a faster track is counted half time.
 --   ClubRave.newSection(), ClubRave.section(sec, cues, pos, beatLen, rampBeats)
 --                               -- (RaveSection) where pos stands in a track's cue map (fills sec)
