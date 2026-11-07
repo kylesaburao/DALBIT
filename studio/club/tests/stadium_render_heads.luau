@@ -40,6 +40,7 @@
 --     stops on its plane, and a following floor hit shows it again; a dark frame turns both beams off and hides the pools, and
 --     under reduce motion the quad follows the same level (level 0
 --     hides it); the quad is written only on a level or colour step or a moved size, at PatchBrightness whatever the cone's;
+--     a flash's boost holds both beams' opacity and every pool's Transparency at the peak's;
 local StadiumRenderKit = require("./StadiumRenderKit")
 local StadiumRenderSession = require("./StadiumRenderSession")
 
@@ -481,20 +482,24 @@ local function runFarRing()
 	)
 	check(builtOff, "every head's SpotLight and its built core and glow beams stay off while the head is lit")
 	check(angled, "every SpotLight's Angle is the Beams' HeadAngle")
-	-- a flash's boost: the beams' Brightness ignores it, their opacity stays at the peak, and it goes with the flash
+	-- a flash's boost: the beams' Brightness ignores it, their opacity and the pools' stay at the peak, and it goes with the flash
 	local BOOST = K.venue.Rave.Levels.Event.FlashBoost
 	K.forceBoost = BOOST
 	K.render:Fire(1 / 60)
 	local boostedLevel = math.round(BOOST * K.Kit.Detail.BEAM_FADE_STEPS) / K.Kit.Detail.BEAM_FADE_STEPS
-	local boosted = true
+	local boosted, poolPeak = true, true
+	local peakPoolT = K.ConeShape.transparency(K.B.PatchT, 1)
 	for _, f in K.manifest.fixtures do
+		local quad = K.quadOf(K.carrierOf(f.bindingKey))
 		boosted = boosted and lensEnds(K.carrierOf(f.bindingKey), boostedLevel)
-		boosted = boosted and K.quadOf(K.carrierOf(f.bindingKey)).Brightness == K.B.PatchBrightness
+		boosted = boosted and quad.Brightness == K.B.PatchBrightness
+		poolPeak = poolPeak and math.abs(quad.Transparency.Keypoints[1].Value - peakPoolT) < K.EPS
 	end
 	check(
 		boosted,
 		"a flash's boost leaves both beams' Brightness at ConeBrightness at the peak's opacity, and the pool's as before"
 	)
+	check(poolPeak, "a flash's boost leaves every pool's Transparency at its peak's, ConeShape.transparency(PatchT, 1)")
 	K.forceBoost = nil
 	K.render:Fire(1 / 60)
 	local unboosted = true
