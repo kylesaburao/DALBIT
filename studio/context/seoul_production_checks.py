@@ -32,7 +32,7 @@ RINGS = RT["RINGS"]  # the rings' sections and the house rings (seoul_production
 # from them keep from the PA hangs and the compounds (brief 43 item 3)
 FIXTURE_CLEAR = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_roof_dims.py"),
                                run_name="notmain")["FIXTURE_CLEAR"]
-# Brief 43 answer 20 (the user, 2026-11-04: "Grow down, accept 2.6"): the secondary ring, tripled downward, carries
+# Brief 43 answer 20 (the user, 2026-11-04: "Grow down, accept 2.6"): the secondary ring, grown downward, carries
 # the PA hangs; their hangers and modules may come within FIXTURE_CLEAR of it, down to PA_ACCEPTED_CLEAR, and nothing
 # else may. The carriers seated in its band are its attachments, as the ring hangers are, and aren't measured.
 PA_EXEMPT_RING = Role.SECONDARY_RING
@@ -642,8 +642,33 @@ def _check_strip_runs(prod, t):
     return out
 
 
+def _carrier_corners(prod):
+    """Every PA carrier part's corners, from the Rig table."""
+    return [rig.carrier_corners(hang[rig.PA_CARRIER]) for hang in prod["Rig"][rig.RIG_PA]]
+
+
+def _strip_piece(ring, row, P):
+    """The ring piece a strip part stands on, by its centre's angle about the ring's centre."""
+    angle = math.degrees(math.atan2(row[P["cy"]] - ring["Centre"][1], row[P["cx"]] - ring["Centre"][0]))
+    return math.floor(((angle - rig.RING_PHASE) % 360) / (360 / ring["Segments"]))
+
+
+def _check_strips_carriers(prod, t):
+    """No LED strip part touches or overlaps a PA carrier part."""
+    P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+    runs = {r["Model"] for r in prod["Show"]["Runs"]}
+    strips = [row for row in t[sr.KEY_PARTS] if row[P["model"]] in runs]
+    by_source = _parts_by_source(t)
+    carriers = [c for hang in prod["Rig"][rig.RIG_PA] for c in by_source[hang[rig.PA_CARRIER]["Id"]]]
+    hits = sum(1 for row in strips
+               if any(fx.mount_gap(row, {"Kind": fx.MOUNT_BOX, "Corners": c}) <= 0 for c in carriers))
+    return [(hits == 0, "rows: no LED strip part (%d) touches or overlaps any of %d PA carrier parts%s"
+             % (len(strips), len(carriers), ": %d do" % hits if hits else ""))]
+
+
 def _check_strip_parts(prod, t):
-    """Every LED strip part carries its run's domain and a sample, 1..sampleCount with no gaps, and meets its ring."""
+    """Every LED strip part carries its run's domain and meets its ring, and every sample 1..sampleCount has exactly the
+    parts its piece's strip_runs gives: one, or more on a piece a PA carrier crosses."""
     P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
     attrs = _part_attrs(t)
     domains = {d["id"]: d for d in prod["ArchDomains"]}
@@ -653,20 +678,28 @@ def _check_strip_parts(prod, t):
     for i, row in enumerate(t[sr.KEY_PARTS], 1):
         if row[P["meta"]] > 0:
             ring_parts.setdefault(meta[row[P["meta"]] - 1][0], []).append(i)
+    rings = {r["Id"]: r for r in prod["Rig"]["Rings"]}
+    carriers, cut = _carrier_corners(prod), RW["strips"].strip_runs
     count, bad, worst = 0, [], 0.0
     for run in prod["Show"]["Runs"]:
         mine = [i for i, row in enumerate(t[sr.KEY_PARTS], 1) if row[P["model"]] == run["Model"]]
         count += len(mine)
         marks = [attrs.get(i, {}) for i in mine]
-        samples = sorted(m.get(sr.ATTR_SHOW_SAMPLE, 0) for m in marks)
+        ring_row = rings[mounts[run["Run"]]]
+        by_sample = {}
+        for i, m in zip(mine, marks):
+            by_sample.setdefault(m.get(sr.ATTR_SHOW_SAMPLE, 0), []).append(t[sr.KEY_PARTS][i - 1])
         if (any(m.get(sr.ATTR_SHOW_DOMAIN) != run["Run"] for m in marks)
-                or samples != list(range(1, domains[run["Run"]]["sampleCount"] + 1))):
+                or sorted(by_sample) != list(range(1, domains[run["Run"]]["sampleCount"] + 1))
+                or any(len(parts) != len(cut(ring_row, _strip_piece(ring_row, parts[0], P), carriers))
+                       for parts in by_sample.values())):
             bad.append(run["Run"])
         ring = [sr.corners(t[sr.KEY_PARTS][j - 1]) for j in ring_parts[mounts[run["Run"]]]]
         for i in mine:
             gap = min(fx.mount_gap(t[sr.KEY_PARTS][i - 1], {"Kind": fx.MOUNT_BOX, "Corners": c}) for c in ring)
             worst = max(worst, gap)
-    return [(not bad, "rows: every one of %d LED strip parts carries %s and %s, samples 1..sampleCount with no gaps%s"
+    return [(not bad, "rows: every one of %d LED strip parts carries %s and %s, samples 1..sampleCount with no gaps, "
+             "more than one part only on a piece a PA carrier crosses%s"
              % (count, sr.ATTR_SHOW_DOMAIN, sr.ATTR_SHOW_SAMPLE, ": " + ", ".join(bad[:5]) if bad else "")),
             (worst <= MOUNT_TOL, "rows: every LED strip part meets its ring within %.2f (worst %.4f)"
              % (MOUNT_TOL, worst))]
@@ -787,7 +820,7 @@ def _check_rows(ctx, prod):
     t = sr.reader(prod).decoded()
     return (_check_parts(ctx, prod, t) + _check_frame_locked(t) + _check_dark(t) + _check_mounts(ctx, prod, t)
             + _check_ring_clearance(prod, t) + _check_strip_runs(prod, t) + _check_strip_parts(prod, t)
-            + _check_tower_white(prod, t) + _check_strips_clear(prod, t) + _check_ring_neighbours(prod, t))
+            + _check_strips_carriers(prod, t) + _check_tower_white(prod, t) + _check_strips_clear(prod, t) + _check_ring_neighbours(prod, t))
 
 
 def _kit_finishes():

@@ -16,8 +16,19 @@ before the next. A comment between statements belongs to the statement after it.
 - A change that reaches no block (`return Kit`, a local nobody names, a statement that names no block) is unattributed,
   which means every suite that takes Kit.
 
-kit_change(text, ranges) -> KitChange; merge(a, b) joins the old side's and the new side's. block_names(text) lists Kit's
-blocks. A whole-file change has no line ranges: pass EVERY.
+Fields, for the narrower run command: a changed line is attributed when it names its own key (`key =`, every one on the
+line; `Kit.X.key =` as a statement or a compound's write, and any `key =` inside a table a compound writes to Kit) or is a
+top-level `local`. A line that only closes (`}`, `end`) counts for nothing either way. It isn't attributed when it's an
+array element or any other value with no key on the line, sits in a function body or a compound's other lines (its own
+locals and loops), or opens a whole block (`Kit.X =`, so an added or renamed block), or when the change is to Kit.Palette,
+whose swatches Kit names in strings. Derivation follows the keys and locals: a Kit line
+that reads `.key` or `["key"]` or names the local adds the keys that line assigns (its own, else the nearest around it, else
+the statement's; a function's body assigns the function's key) and the top-level local it defines, until nothing new
+appears. A comment-only hunk stays with its block. narrows(change) says the whole change was attributed.
+
+kit_change(text, ranges) -> KitChange; merge(a, b) joins the old side's and the new side's, from NO_CHANGE.
+palette_change(text, swatches) -> KitChange. block_names(text) lists Kit's blocks. A whole-file change has no line ranges:
+pass EVERY.
 """
 import re
 from collections import namedtuple
@@ -37,6 +48,13 @@ LINE_KEY = re.compile(r"^\s*(?:\[\s*[\"'])?([A-Za-z_]\w*)(?:[\"']\s*\])?\s*=[^=]
 TABLE_KEY = re.compile(r"^\s*(?:\[\s*[\"'])?([A-Za-z_]\w*)(?:[\"']\s*\])?\s*=.*\{\s*(?:--.*)?$")
 INDENT = re.compile(r"^[ \t]*")
 STRING = re.compile(r'"[^"\n]*"|\'[^\'\n]*\'')
+INLINE_KEY = re.compile(r"[{,]\s*([A-Za-z_]\w*)\s*=[^=]")
+MEMBER_READ = re.compile(r"\.([A-Za-z_]\w*)")
+QUOTED_READ = re.compile(r"""\[\s*["']([A-Za-z_]\w*)["']\s*\]""")
+WRITE_TARGET = re.compile(r"^\s*(?:function\s+)?Kit(?:\.[A-Za-z_]\w*)+")
+FUNCTION_WORD = re.compile(r"\bfunction\b")
+FUNCTION_STATEMENT = re.compile(r"^\s*(?:local\s+)?function\b")
+CLOSER_ONLY = re.compile(r"^\s*(?:[})\]]|end\b)[\s})\],;]*$")
 TOP_LEVEL_INDENT = 1  # a compound statement's own lines sit one tab in; deeper `x = ...` lines are a nested table's keys
 
 PALETTE_BLOCK = "Palette"
@@ -45,8 +63,10 @@ KIND_LOCAL = "local"
 KIND_COMPOUND = "compound"
 
 Statement = namedtuple("Statement", "start end kind block locals")
-KitChange = namedtuple("KitChange", "blocks keys every")
-EVERY = KitChange(frozenset(), frozenset(), True)
+# fields: the changed and derived keys; attributed: no changed line lacked a key; comment_blocks: comment-only hunks' blocks.
+KitChange = namedtuple("KitChange", "blocks keys every fields attributed comment_blocks")
+EVERY = KitChange(frozenset(), frozenset(), True, frozenset(), False, frozenset())
+NO_CHANGE = KitChange(frozenset(), frozenset(), False, frozenset(), True, frozenset())
 
 
 def code_of(line):
@@ -141,6 +161,90 @@ def _enclosing_keys(lines, statement, i):
     return keys
 
 
+def _indent(line):
+    return len(INDENT.match(line).group(0))
+
+
+def _head_key(lines, statement):
+    """The key a `Kit.X.key` statement's head names, or X when it names no deeper one; empty for any other statement."""
+    head = KIT_HEAD.match(code_of(lines[statement.start]))
+    if head is None:
+        return set()
+    return set((WORD.findall(head.group(2)) or [head.group(1)])[-1:])
+
+
+def _line_keys(code):
+    """Every `key =` a line of code names: the one it opens with and those inside its braces."""
+    own = LINE_KEY.match(code)
+    return ({own.group(1)} if own is not None else set()) | set(INLINE_KEY.findall(code))
+
+
+def _enclosing_lines(lines, statement, i):
+    """The lines around line i, nearest first, by indent, down to the statement's first line."""
+    depth = _indent(lines[i])
+    for j in range(i - 1, statement.start - 1, -1):
+        if not is_comment_or_blank(lines[j]) and _indent(lines[j]) < depth:
+            depth = _indent(lines[j])
+            yield j
+
+
+def _outermost_function(lines, statement, i):
+    """The line of the outermost function whose body holds line i, or None."""
+    found = None
+    for j in _enclosing_lines(lines, statement, i):
+        if FUNCTION_WORD.search(code_of(lines[j])) is not None:
+            found = j
+    return found
+
+
+def _write_key(code):
+    """The key a `Kit.X.key =` assignment writes, or X with no deeper one; None for anything else, a call included."""
+    write = KIT_WRITE.match(code)
+    if write is None or write.group(0).endswith("("):
+        return None
+    return (WORD.findall(write.group(2)) or [write.group(1)])[-1]
+
+
+def _in_kit_write(lines, statement, i):
+    """Whether line i sits inside a `Kit.X... =` assignment nested in a compound statement (a `do` holding a Kit table)."""
+    return any(_write_key(code_of(lines[j])) is not None for j in _enclosing_lines(lines, statement, i))
+
+
+def _value_keys(lines, statement, i):
+    """The keys a value on line i goes to: the line's own, else the nearest around it, else the statement's. A function's
+    body goes to the function's key."""
+    at = _outermost_function(lines, statement, i)
+    i = at if at is not None else i
+    keys = _line_keys(code_of(lines[i])) | {key for key in [_write_key(code_of(lines[i]))] if key is not None}
+    if i == statement.start:
+        keys |= _head_key(lines, statement)
+    if keys:
+        return keys
+    for j in _enclosing_lines(lines, statement, i):
+        code = code_of(lines[j])
+        around = LINE_KEY.match(code)
+        if around is not None:
+            return {around.group(1)}
+        if _write_key(code) is not None:
+            return {_write_key(code)}
+    return _head_key(lines, statement)
+
+
+def _compound_defines(lines, statement, i, top_locals):
+    """What a compound statement defines through line i, as (block, key or None) pairs and local names: the write on line i
+    when it has one, else everything it writes and the top-level locals it assigns."""
+    direct = KIT_WRITE.match(code_of(lines[i]))
+    if direct is not None:
+        segments = WORD.findall(direct.group(2))
+        return [(direct.group(1), segments[-1] if segments else None)]
+    items = [(block, key) for block, keys in _writes(lines, statement).items() for key in keys or {None}]
+    for j in range(statement.start, statement.end + 1):
+        plain = PLAIN_ASSIGN.match(code_of(lines[j]))
+        if plain is not None and plain.group(1) in top_locals and _indent(lines[j]) == TOP_LEVEL_INDENT:
+            items.append(plain.group(1))
+    return items
+
+
 def _changed_key(lines, statement, i):
     """The key line i changes: the one it names, else the deepest in the statement's head, else the nearest table around
     it; None when it can't be attributed to a key, which means the whole block."""
@@ -206,25 +310,10 @@ class _Spread:
         return self._define_compound(statement, i)
 
     def _define_compound(self, statement, i):
-        """A compound statement defines the write on line i when it has one, else everything it writes, and the
-        top-level locals it assigns."""
-        direct = KIT_WRITE.match(code_of(self.lines[i]))
-        if direct is not None:
-            segments = WORD.findall(direct.group(2))
-            self.add((direct.group(1), segments[-1] if segments else None))
-            return True
-        writes = _writes(self.lines, statement)
-        for block, keys in writes.items():
-            for key in keys or {None}:
-                self.add((block, key))
-        assigned = False
-        for j in range(statement.start, statement.end + 1):
-            plain = PLAIN_ASSIGN.match(code_of(self.lines[j]))
-            depth = len(INDENT.match(self.lines[j]).group(0))
-            if plain is not None and plain.group(1) in self.top_locals and depth == TOP_LEVEL_INDENT:
-                self.add(plain.group(1))
-                assigned = True
-        return len(writes) > 0 or assigned
+        items = _compound_defines(self.lines, statement, i, self.top_locals)
+        for item in items:
+            self.add(item)
+        return len(items) > 0
 
     def _lines_reading(self, item):
         if isinstance(item, str):
@@ -261,9 +350,97 @@ def _seed_reads(spread, i):
     return len(named) > 0
 
 
+def _line_seed(lines, statement, i):
+    """(keys, locals) changed line i names, or None when it can't be attributed to a key."""
+    code = code_of(lines[i])
+    if _outermost_function(lines, statement, i) is not None or FUNCTION_STATEMENT.match(code) is not None:
+        return None
+    if statement.kind == KIND_COMPOUND:
+        write = KIT_WRITE.match(code)
+        if write is not None:
+            segments = WORD.findall(write.group(2)) if _write_key(code) is not None else []
+            return (_line_keys(code) | set(segments[-1:]), set()) if segments else None
+        if LINE_KEY.match(code) is None or not _in_kit_write(lines, statement, i):
+            return None
+        return _line_keys(code), set()
+    if i == statement.start:
+        if statement.kind == KIND_BLOCK and "." not in KIT_HEAD.match(code).group(2):
+            return None  # a whole block: added, renamed, or a value with no key of its own
+        head = _head_key(lines, statement) if statement.kind == KIND_BLOCK else set()
+        return _line_keys(code) | head, set(statement.locals)
+    if LINE_KEY.match(code) is None:
+        return None
+    return _line_keys(code), set(statement.locals)
+
+
+def _attribute(lines, statements, owner, ranges):
+    """(keys, locals, comment blocks, attributed) of a side's changed lines. A count of 0 changes no line on this side."""
+    keys, local_names, comment_blocks = set(), set(), set()
+    attributed = True
+    for first, count in ranges:
+        rows = range(max(first - 1, 0), max(first - 1, 0) + count)
+        known = [i for i in rows if i < len(lines) and owner[i] is not None]
+        attributed = attributed and len(known) == len(rows)
+        code_rows = [i for i in known if not is_comment_or_blank(lines[i])]
+        if not code_rows:
+            comment_blocks.update(statements[owner[i]].block for i in known if statements[owner[i]].block is not None)
+        for i in code_rows:
+            if CLOSER_ONLY.match(code_of(lines[i])) is not None:
+                continue
+            seed = _line_seed(lines, statements[owner[i]], i)
+            if seed is None:
+                attributed = False
+            else:
+                keys |= seed[0]
+                local_names |= seed[1]
+    return keys, local_names, comment_blocks, attributed
+
+
+def _read_index(lines, owner, top_locals):
+    """({field: lines reading it}, {top-level local: lines naming it}), a write's own target not counting as a read."""
+    members, named = {}, {}
+    for i, line in enumerate(lines):
+        if owner[i] is None or is_comment_or_blank(line):
+            continue
+        code = WRITE_TARGET.sub("", code_of(line), count=1)
+        for name in set(MEMBER_READ.findall(code)) | set(QUOTED_READ.findall(line)):
+            members.setdefault(name, []).append(i)
+        for word in set(WORD.findall(code)) & top_locals:
+            named.setdefault(word, []).append(i)
+    return members, named
+
+
+def _derive(lines, statements, owner, keys, local_names):
+    """keys and every key assigned from them or from local_names on Kit's other lines, transitively."""
+    top_locals = {name for s in statements for name in s.locals}
+    members, named = _read_index(lines, owner, top_locals)
+    fields, seen_locals = set(keys), set(local_names)
+    pending = [(members, name) for name in keys] + [(named, name) for name in local_names]
+    while pending:
+        index, name = pending.pop()
+        for i in index.get(name, []):
+            statement = statements[owner[i]]
+            if statement.kind == KIND_COMPOUND and not _in_kit_write(lines, statement, i):
+                items = _compound_defines(lines, statement, i, top_locals)
+                new_keys = {item[1] if item[1] is not None else item[0] for item in items if not isinstance(item, str)}
+                new_locals = {item for item in items if isinstance(item, str)}
+            else:
+                new_keys, new_locals = _value_keys(lines, statement, i), set(statement.locals)
+            pending.extend((members, key) for key in new_keys - fields)
+            pending.extend((named, local) for local in new_locals - seen_locals)
+            fields |= new_keys
+            seen_locals |= new_locals
+    return fields
+
+
+def narrows(change):
+    """Whether the run command can name fields: every changed line was attributed and a key came of it."""
+    return change.attributed and not change.every and len(change.fields) > 0
+
+
 def kit_change(text, ranges):
     """KitChange for changed lines in text. ranges is [(1-based first line, count)]; a count of 0 means a deletion after
-    that line, which counts as the line itself on this side."""
+    that line, which counts as the line itself on this side for blocks and changes no line for fields."""
     lines, statements, owner = parse(text)
     spread = _Spread(lines, statements, owner)
     unattributed = False
@@ -280,19 +457,24 @@ def kit_change(text, ranges):
                 spread.keys.update(_enclosing_keys(lines, statements[owner[i]], i))
     spread.run()
     reached_nothing = any(isinstance(item, str) for item in spread.seen) and len(spread.blocks) == 0
-    return KitChange(frozenset(spread.blocks), frozenset(spread.keys), unattributed or reached_nothing)
+    keys, local_names, comment_blocks, attributed = _attribute(lines, statements, owner, ranges)
+    fields = _derive(lines, statements, owner, keys, local_names)
+    return KitChange(frozenset(spread.blocks), frozenset(spread.keys), unattributed or reached_nothing, frozenset(fields),
+                     attributed, frozenset(comment_blocks))
 
 
 def palette_change(text, swatches):
-    """The KitChange of Kit.Palette's named swatches, spread through Kit's text."""
+    """The KitChange of Kit.Palette's named swatches, spread through Kit's text. Never attributed to fields: Kit names
+    swatches in strings, which derivation can't follow."""
     lines, statements, owner = parse(text)
     spread = _Spread(lines, statements, owner)
     spread.blocks.add(PALETTE_BLOCK)
     for swatch in swatches:
         spread.add((PALETTE_BLOCK, swatch))
     spread.run()
-    return KitChange(frozenset(spread.blocks), frozenset(spread.keys), len(swatches) == 0)
+    return KitChange(frozenset(spread.blocks), frozenset(spread.keys), len(swatches) == 0, frozenset(), False, frozenset())
 
 
 def merge(a, b):
-    return KitChange(a.blocks | b.blocks, a.keys | b.keys, a.every or b.every)
+    return KitChange(a.blocks | b.blocks, a.keys | b.keys, a.every or b.every, a.fields | b.fields,
+                     a.attributed and b.attributed, a.comment_blocks | b.comment_blocks)

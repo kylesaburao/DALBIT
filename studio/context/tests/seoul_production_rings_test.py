@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Offline checks of studio/context/seoul_production_rings.py on the archive's ring proportions (metres): the tripled
+"""Offline checks of studio/context/seoul_production_rings.py on the archive's ring proportions (metres): the thickened
 section keeps its outer face and top, the house rings continue the outermost spacing with the production ring's
-tripled section about their mids, the head angles and numbers, and a radial member trimmed to the faces of the bands
+thickened section about their mids, the head angles and numbers, and a radial member trimmed to the faces of the bands
 its ends stand in (either way round, an end in no band left alone), and the least gap between parts. Prints a FAIL line per failed check and one DONE
 line, and exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_rings_test.py
@@ -36,6 +36,11 @@ def mid(r):
     return (r[0] + r[1]) / 2
 
 
+def test_factor():
+    check("THICKEN: brief 43's factor times THIN", rings.THICKEN == rings.BRIEF43_THICKEN * rings.THIN,
+          repr(rings.THICKEN))
+
+
 def test_thickened():
     inner, outer, z0, z1 = PRODUCTION
     width, under = rings.THICKEN * (outer - inner), z1 - rings.THICKEN * (z1 - z0)
@@ -49,18 +54,18 @@ def test_thickened():
 
 def test_new_rings():
     step = mid(PRODUCTION) - mid(SECONDARY)
-    tripled = rings.thickened(*PRODUCTION, True)
-    mids = rings.new_mids(step, mid(tripled))
+    thick = rings.thickened(*PRODUCTION, True)
+    mids = rings.new_mids(step, mid(thick))
     check("new_mids: NEW_RINGS of them", len(mids) == rings.NEW_RINGS, repr(mids))
-    check("new_mids: the outermost spacing from the tripled production ring",
-          close(mids, [mid(tripled) + k * step for k in range(1, rings.NEW_RINGS + 1)]), repr(mids))
+    check("new_mids: the outermost spacing from the thickened production ring",
+          close(mids, [mid(thick) + k * step for k in range(1, rings.NEW_RINGS + 1)]), repr(mids))
     width, depth = PRODUCTION[1] - PRODUCTION[0], PRODUCTION[3] - PRODUCTION[2]
     sec = rings.new_section(mids[0], width, depth, PRODUCTION[3])
     check("new_section: centred on its mid", abs(mid(sec) - mids[0]) <= TOL, repr(sec))
-    check("new_section: the production ring's tripled section and top",
+    check("new_section: the production ring's thickened section and top",
           close((sec[1] - sec[0], sec[3] - sec[2], sec[3]),
                 (rings.THICKEN * width, rings.THICKEN * depth, PRODUCTION[3])), repr(sec))
-    check("new_section: clear of the tripled production ring's outer face", sec[0] > tripled[1], repr(sec))
+    check("new_section: clear of the thickened production ring's outer face", sec[0] > thick[1], repr(sec))
 
 
 def test_heads():
@@ -112,6 +117,7 @@ def test_least_gap():
 
 
 def main():
+    test_factor()
     test_thickened()
     test_least_gap()
     test_new_rings()
