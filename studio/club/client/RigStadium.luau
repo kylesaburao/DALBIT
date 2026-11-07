@@ -205,6 +205,7 @@ local function ownFlash(
 	strobes: StadiumStrobes.Strobes,
 	levels: VenueHeadLevels.Levels?,
 	switched: boolean,
+	strobe: boolean?,
 	rate: number,
 	dt: number
 ): boolean
@@ -212,7 +213,7 @@ local function ownFlash(
 		and levels ~= nil
 		and (
 			VenueHeadLevels.dropping(levels, Kit.Detail.DROP_TIME)
-			or VenueHeadLevels.flashBoost(levels, true, false) ~= nil
+			or (strobe == nil and VenueHeadLevels.flashBoost(levels, true, false) ~= nil)
 		)
 	return StadiumStrobes.own(strobes, wanted, 1 / rate, Kit.Detail.FLASH_ON, dt)
 end
@@ -396,7 +397,14 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		)
 		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil, hit)
 		if strobes ~= nil then
-			local own = ownFlash(strobes, levels, venue.Show.Families.Strobes == true, frameInput.flashMaxRate, dt)
+			local own = ownFlash(
+				strobes,
+				levels,
+				venue.Show.Families.Strobes == true,
+				deps.bus.strobe,
+				frameInput.flashMaxRate,
+				dt
+			)
 			StadiumStrobes.write(strobes, StadiumStrobes.lit(deps.bus.strobe, over, calm, own))
 		end
 		if fixtures ~= nil then
