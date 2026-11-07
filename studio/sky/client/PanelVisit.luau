@@ -1,20 +1,20 @@
 --!strict
--- The STAFF panel's VISIT section (README section 15; phase 6b2, decision 70; the HUD spec's 04 Staff): RANDOM as a
--- card-footer action across the row (the Panel's VisitRandom), then a list box (HudTracks.list, 3 rows) of the named
--- acts (the Panel's VisitKeys and VisitLabels, Kit.Celeb.StaffChips, less RANDOM). RANDOM or a row asks for ("Visit",
--- its key), which starts that visit or sends the one in home, and clears the last answer's reason line. From
+-- The STAFF panel's VISIT category (README section 15; phase 6b2, decision 70; brief 54 item 7): its pane holds RANDOM
+-- as an action pill (the Panel's VisitRandom), then the named acts (the Panel's VisitKeys and VisitLabels,
+-- Kit.Celeb.StaffChips, less RANDOM) as list rows (PanelControls.list). RANDOM or a row asks for ("Visit", its key),
+-- which starts that visit or sends the one in home, and clears the last answer's reason line. From
 -- ReplicatedStorage.DalbitCeleb.State (the Panel's VisitFolder, VisitName, VisitAttribute and WaitingAttribute;
--- PanelLayout.visit over VisitRow.state): an act in shows ON STAGE on its row and one waiting for a table WAITING; the
--- first act in (else the first waiting) is the selected row, and the heading names the act in on its right, or WAITING;
--- RANDOM is lit while a VIP's visit waits for a table. A press on the selected row reaches the server too (the list's
--- repress), so pressing the act ON STAGE again sends it home, as the server's visit expects. The server answers each press with ("VisitAnswer", text): a
--- refusal's reason (Kit.Celeb.ReasonText) stands on one line under the heading in the Disabled role until the next
+-- PanelLayout.visit over VisitRow.state): the first act in (else the first waiting) is the chosen row, with ON STAGE on
+-- its right while it is in (the only tag: no WAITING tag); the rail names the act in, or WAITING; RANDOM is lit while a
+-- VIP's visit waits for a table. A press on the chosen row reaches the server too (the list's repress), so pressing the
+-- act ON STAGE again sends it home, as the server's visit expects. The server answers each press with ("VisitAnswer",
+-- text): a refusal's reason (Kit.Celeb.ReasonText) stands on one line over the pills in the Disabled role until the next
 -- VISIT press or the next change of the visits' state; "" (a press it took) clears it. A press's outline on RANDOM or
 -- its row pends until VISITING or WAITING changes (ui.pending); a refusal doesn't end it early.
---   PanelVisit.new(ui, parent, changed) -> Visit
---     ui: PanelUi's kit; parent: the panel's list; changed: the panel's refresh, called when the visits' state arrives,
---     on each change of it and after a press (its connections and its wait for the state in ui.scope).
---   visit.refresh()                the list, RANDOM and the heading from the visits' state
+--   PanelVisit.new(ui, page, changed) -> Visit
+--     ui: PanelUi's kit; page: the category's page in the pane; changed: the panel's refresh, called when the visits'
+--     state arrives, on each change of it and after a press (its connections and its wait for the state in ui.scope).
+--   visit.refresh(), visit.rail()  the rows and RANDOM from the visits' state; the rail's state
 --   visit.answer(text)             the reason line: a refused press's reason, or hidden ("")
 -- Types: Visit.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelVisit. Mirror of studio/sky/client/PanelVisit.luau in the project
@@ -24,27 +24,29 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
 local PanelLayout = require("./PanelLayout")
+local PanelControls = require("./PanelControls")
 local PendingRules = require("./PendingRules")
 
 local PanelVisit = {}
 
-export type Visit = { refresh: () -> (), answer: (text: string) -> () }
+export type Visit = { refresh: () -> (), rail: () -> string, opened: (() -> ())?, answer: (text: string) -> () }
 
--- the reason line under the heading, hidden until a refusal
+-- the reason line over the pills, hidden until a refusal
 local function reasonOf(ui: PanelUi.Ui, box: Frame): TextLabel
 	local reason = ui.label(box, "", UDim2.new(1, 0, 0, ui.values.LabelHeight), N.Role.Disabled)
 	reason.TextXAlignment = Enum.TextXAlignment.Left
+	reason.TextTruncate = Enum.TextTruncate.AtEnd
 	reason.LayoutOrder = ui.nextOrder()
 	reason.Visible = false
 	return reason
 end
 
-function PanelVisit.new(ui: PanelUi.Ui, parent: Instance, changed: () -> ()): Visit
+function PanelVisit.new(ui: PanelUi.Ui, page: Frame, changed: () -> ()): Visit
 	local v, hud, W = ui.values, ui.hud, PanelUi.WORDS
 	local keys, labels, random = PanelUi.split(v.VisitKeys), PanelUi.split(v.VisitLabels), v.VisitRandom
 	local VISITING, WAITING = v.VisitAttribute, v.WaitingAttribute
-	local box = ui.section(parent)
-	local now = ui.row(box, W.Visit)
+	local box = PanelControls.group(ui, page)
+	local heading = "" -- the rail's state
 	local reason = reasonOf(ui, box)
 	local function answer(text: string)
 		hud.text(reason, text)
@@ -63,30 +65,28 @@ function PanelVisit.new(ui: PanelUi.Ui, parent: Instance, changed: () -> ()): Vi
 		changed()
 	end
 	local randomAt = table.find(keys, random)
+	local randomLabel = if randomAt ~= nil then labels[randomAt] else random
 	local randomChip: PanelUi.Chip
-	randomChip = ui.hudChips.chip(box, {
-		text = if randomAt ~= nil then labels[randomAt] else random,
-		kind = ui.names.ChipKind.Footer,
-		onActivated = function()
-			ui.pending.chip(box, randomChip, readVisits)
-			press(random)
-		end,
-	})
-	ui.place(randomChip.root)
+	randomChip = PanelControls.chips(ui, box, { randomLabel }, PanelControls.Kind.Action, function()
+		ui.pending.chip(box, randomChip, readVisits)
+		press(random)
+	end)[1]
 	local first = PanelLayout.visit(keys, labels, random, nil, nil, W)
-	local list: PanelUi.List
-	list = ui.hudTracks.list(box, {
-		items = first.items,
+	local acts = PanelControls.group(ui, page, W.Acts)
+	local list: PanelControls.List
+	list = PanelControls.list(ui, acts, {
+		tags = { W.OnStage },
 		repress = true,
 		onSelect = function(index: number)
 			local key = first.keys[index]
-			if key ~= nil then
-				ui.pending.option(box, list, index, readVisits)
+			local row = list.rows[index]
+			if key ~= nil and row ~= nil then
+				ui.pending.row(acts, row.row.button, readVisits)
 				press(key)
 			end
 		end,
 	})
-	ui.place(list.root)
+	PanelControls.items(ui, list, first.items)
 
 	ui.spawn(function()
 		local found = ReplicatedStorage:WaitForChild(v.VisitFolder):WaitForChild(v.VisitName)
@@ -115,15 +115,21 @@ function PanelVisit.new(ui: PanelUi.Ui, parent: Instance, changed: () -> ()): Vi
 		)
 		local states = PanelLayout.states(view.items)
 		if states ~= shown then
-			ui.hudTracks.items(list, view.items)
+			PanelControls.items(ui, list, view.items)
 			shown = states
 		end
-		ui.hudTracks.choose(list, view.selected, view.rowState)
-		local State = ui.names.State
-		ui.hudChips.state(randomChip, if view.randomLit then State.Lit else State.Rest, ui.fade)
-		ui.state(now, view.heading, false)
+		PanelControls.choose(ui, list, view.selected, view.rowState)
+		PanelControls.action(ui, randomChip, view.randomLit)
+		heading = view.heading
 	end
-	return { refresh = refresh, answer = answer }
+	return {
+		refresh = refresh,
+		rail = function(): string
+			return heading
+		end,
+		opened = nil,
+		answer = answer,
+	}
 end
 
 return table.freeze(PanelVisit)

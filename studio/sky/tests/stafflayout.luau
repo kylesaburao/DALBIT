@@ -1,15 +1,17 @@
 --!strict
 -- Offline tests for the STAFF panel's dashboard geometry (the pure module studio/sky/client/StaffLayout.luau): the
 -- controls' flow (wrapping, never squeezing, no label past its control's edge, an over-wide label capped and marked),
--- the column padding on every side, the category rail's rows, the panel closed and open with the pane away from the
--- discs on the right and on the left, its height from its content, one column at a time on a phone, and which
--- viewports are phones with Kit's own values (Kit.Atmosphere.Panel and Kit.Display, loaded offline through
--- studio/npc/tests/kitload.luau). The other tests' widths and values are their own. Run from the repo root:
+-- the column padding on every side, a scrolling column's view, fade and canvas, the category rail's rows, the panel closed and open with the pane away from the
+-- discs on the right and on the left, its height from its content, one column at a time on a phone, phone mode
+-- (touch-first, or the footprint), and which viewports are phones (by width alone, against the side-by-side
+-- footprint, printed in its test's line) with Kit's own values (Kit.Atmosphere.Panel and Kit.Display, loaded offline
+-- through studio/npc/tests/kitload.luau) and the disc's slot from EdgeSlot. The other tests' widths and values are their own. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/sky/tests/stafflayout.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local StaffLayout = require("../client/StaffLayout")
 local KitLoad = require("../../npc/tests/kitload")
 local Plan = require("../../build/Plan")
+local EdgeSlot = require("../../player/client/EdgeSlot")
 
 local kitSrc, stubsHostSrc = ...
 assert(type(kitSrc) == "string" and type(stubsHostSrc) == "string", "pass Kit's source and the stubs' host (header)")
@@ -35,7 +37,7 @@ local function eq(actual: unknown, expected: unknown, what: string)
 end
 
 -- the tests' own values, in the Panel's shape
-local MARGIN, GAP, DISC, PAD = 10, 6, 40, 12
+local MARGIN, GAP, DISC, PAD, RING = 10, 6, 40, 12, 2
 local V: StaffLayout.Values = {
 	RailWidth = 200,
 	PaneWidth = 300,
@@ -175,6 +177,26 @@ test("the height: its content's, capped by the screen's margins, centred on the 
 	eq(raised.panel.y, MARGIN, "a high disc: the panel stops at the top margin")
 end)
 
+test(
+	"scroll: a fitting column shows whole; a taller one stops ColumnPadding above its foot, the fade on the view",
+	function()
+		local FADE = 20 -- the tests' own fade height
+		local fits = StaffLayout.scroll(CONTENT + 2 * PAD, CONTENT, PAD, FADE)
+		eq(fits.scrolls, false, "content and padding fit: no scroll, no fade")
+		eq(fits.viewH, CONTENT + 2 * PAD, "the view is the whole column")
+		eq(fits.canvasH, fits.viewH, "the canvas fits the view")
+		eq(fits.padBottom, PAD, "ColumnPadding under the content")
+		local columnH = CONTENT + 2 * PAD - 1
+		local tall = StaffLayout.scroll(columnH, CONTENT, PAD, FADE)
+		eq(tall.scrolls, true, "a px too tall: it scrolls, the fade shown")
+		eq(tall.viewH, columnH - PAD, "the view stops ColumnPadding above the column's foot")
+		eq(tall.padBottom, FADE, "the fade's height under the content")
+		eq(tall.canvasH, PAD + CONTENT + FADE, "the canvas: padding over, the content, the fade's room under")
+		local endOffset = tall.canvasH - tall.viewH -- scrolled to the end
+		eq(PAD + CONTENT - endOffset, tall.viewH - FADE, "scrolled to the end, the last line stands clear of the fade")
+	end
+)
+
 test("phone: one column at a time, the pane with its back chip", function()
 	local narrow: StaffLayout.Screen = { w = 300, h = 300 }
 	local nav = StaffLayout.frame(narrow, RIGHT, V, false, true, CONTENT)
@@ -194,18 +216,23 @@ test("phone: one column at a time, the pane with its back chip", function()
 	eq(pane.rect.w, open.panel.w, "the pane fills the panel")
 end)
 
-test("isPhone: too narrow for both columns, or too short for the whole rail", function()
-	local railH = 100
-	local wide = V.RailWidth + V.PaneWidth + DISC + GAP + 2 * MARGIN
-	local high = railH + 2 * PAD + 2 * MARGIN
-	eq(StaffLayout.isPhone({ w = wide, h = high }, 1, V, railH), false, "both fit exactly")
-	eq(StaffLayout.isPhone({ w = wide - 1, h = high }, 1, V, railH), true, "a px too narrow")
-	eq(StaffLayout.isPhone({ w = wide, h = high - 1 }, 1, V, railH), true, "a px too short")
-	eq(StaffLayout.isPhone({ w = 2 * wide, h = 2 * high }, 2, V, railH), false, "in the GUI's units at the scale")
-	eq(StaffLayout.isPhone({ w = wide, h = high }, 2, V, railH), true, "the same px at twice the scale")
+test("isPhone: by width alone, against the side-by-side footprint", function()
+	local wide = MARGIN + DISC + GAP + V.RailWidth + V.PaneWidth + RING + MARGIN
+	eq(StaffLayout.footprint(RIGHT, V, RING), wide, "the footprint")
+	local fr = StaffLayout.frame({ w = wide, h = 1 }, RIGHT, V, true, false, CONTENT)
+	eq(fr.panel.x - RING, MARGIN, "frame's open panel and its edge line end ScreenMargin from the far edge")
+	eq(StaffLayout.isPhone({ w = wide, h = 1 }, RIGHT, V, RING), false, "both fit exactly in screen px, however short")
+	eq(StaffLayout.isPhone({ w = wide - 1, h = 10 * wide }, RIGHT, V, RING), true, "a px too narrow, however tall")
 end)
 
-test("isPhone with Kit's values: 844 by 390 a phone, 1280 by 720 and 1920 by 1080 desktops", function()
+test("phone: a touch-first device, or a footprint that doesn't fit", function()
+	local wide = StaffLayout.footprint(RIGHT, V, RING)
+	eq(StaffLayout.phone(true, { w = 10 * wide, h = wide }, RIGHT, V, RING), true, "touch-first on a wide screen")
+	eq(StaffLayout.phone(false, { w = wide, h = 1 }, RIGHT, V, RING), false, "not touch-first, the footprint fits")
+	eq(StaffLayout.phone(false, { w = wide - 1, h = 1 }, RIGHT, V, RING), true, "not touch-first, a px too narrow")
+end)
+
+do
 	local P, D = Kit.Atmosphere.Panel, Kit.Display
 	local values: StaffLayout.Values = {
 		RailWidth = P.RailWidth,
@@ -215,22 +242,30 @@ test("isPhone with Kit's values: 844 by 390 a phone, 1280 by 720 and 1920 by 108
 		ButtonSize = D.ButtonSize,
 		ButtonGap = D.ButtonGap,
 	}
-	-- the brief's rail (item 6): EVERYWHERE's four categories, VENUES' four, PEOPLE's two; its header a chip tall
-	local bands = StaffLayout.rail(
-		{ { rows = 4 }, { rows = 4 }, { rows = 2 } },
-		P.CategoryHeight,
-		D.ChipHeight,
-		P.GroupHeadHeight,
-		P.RailGap
-	)
-	local function phone(w: number, h: number): boolean
-		local s = math.clamp(h / D.ReferenceHeight, D.MinScale, D.MaxScale)
-		return StaffLayout.isPhone({ w = w, h = h }, s, values, bands.height)
+	local spacing =
+		{ ScreenMargin = D.ScreenMargin, ButtonSize = D.ButtonSize, ButtonGap = D.ButtonGap, RowGap = D.RowGap }
+	local shown: { [string]: boolean } = {} -- every disc present
+	local function disc(h: number): StaffLayout.Disc
+		local slot = EdgeSlot.place(D.EdgeButtons, P.EdgeName, shown, h, 1, spacing)
+		assert(slot ~= nil, "the STAFF disc has a slot")
+		return { inset = slot.inset, rise = slot.rise, size = slot.size, right = true }
 	end
-	eq(phone(844, 390), true, "844 by 390")
-	eq(phone(1280, 720), false, "1280 by 720")
-	eq(phone(1920, 1080), false, "1920 by 1080")
-end)
+	local at = disc(1080)
+	local width = StaffLayout.footprint(at, values, D.RingWidth)
+	test(
+		string.format(
+			"isPhone with Kit's values: footprint %d px (disc inset %d), 1280 by 720 and 1920 by 1080 desktops",
+			width,
+			at.inset
+		),
+		function()
+			eq(StaffLayout.isPhone({ w = width, h = 1080 }, at, values, D.RingWidth), false, "exactly the footprint")
+			eq(StaffLayout.isPhone({ w = width - 1, h = 1080 }, at, values, D.RingWidth), true, "a px under it")
+			eq(StaffLayout.isPhone({ w = 1280, h = 720 }, disc(720), values, D.RingWidth), false, "1280 by 720")
+			eq(StaffLayout.isPhone({ w = 1920, h = 1080 }, at, values, D.RingWidth), false, "1920 by 1080")
+		end
+	)
+end
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then

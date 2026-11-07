@@ -1,7 +1,8 @@
 --!strict
--- Offline tests for the STAFF panel's layout and states (the pure module studio/sky/client/PanelLayout.luau): the
--- content width in the fixed panel, the scrolling list's geometry, the sections' order (LASERS held out until the laser engine reads it), the action rows two to a row,
--- the MUSIC zones' rows and headings, the MUSIC sections and the show venues' CROWD rows in order, a list box's current row kept in view, VISIT's rows, RANDOM and heading, DRONES' START or STOP and BANNER's time left.
+-- Offline tests for the STAFF panel's categories and states (the pure module studio/sky/client/PanelLayout.luau): the
+-- rail's groups (every category once, LASERS among the venues), a press opening, switching and closing the pane, the
+-- venue chip a pane opens on, the MUSIC zones' rows and headings and MUSIC's rail state, VISIT's rows (ON STAGE the only
+-- tag), RANDOM and heading, DRONES' START or STOP, BANNER's time left and LASERS' rail state (AUTO, or a forced level's label).
 -- The widths, keys and words are the tests' own.
 -- Run from the repo root:
 --     luau studio/sky/tests/panellayout.luau
@@ -35,64 +36,10 @@ local WORDS: PanelLayout.Words = {
 	OnStage = "w-onstage",
 	Waiting = "w-waiting",
 	Live = "w-live",
+	Ready = "w-ready",
 	Start = "w-start",
 	Stop = "w-stop",
 }
-
-test("the content width: the panel less its hairline and padding each side and the scroll padding", function()
-	eq(PanelLayout.contentWidth(100, 10, 1, 4), 74, "100 - 2 x 11 - 4")
-	eq(PanelLayout.contentWidth(460, 20, 2, 8), 408, "the spec's panel")
-end)
-
-test("the list: children exactly the content wide, the bar centred in the right space", function()
-	local contentW, padding, scrollPad, barW, clip = 80, 10, 6, 4, 3
-	local g = PanelLayout.scroll(contentW, padding, scrollPad, barW, clip)
-	eq(g.listW - barW - g.left - g.right, contentW, "the children's width")
-	eq(g.left, clip, "left padding")
-	eq(g.barW, barW, "the bar's width")
-	-- the bar's centre from the content's left: the content, then half the right space
-	local barCentre = g.listW - clip - barW / 2
-	eq(barCentre, contentW + (padding + scrollPad) / 2, "the bar's centre")
-	eq(g.right >= clip, true, "room for a chip's hairline right")
-end)
-
-test("the sections' order: TIME first, TELEPORT last, every section once but LASERS, held out", function()
-	local S, order = PanelLayout.Section, PanelLayout.ORDER
-	-- LASERS is held out of the panel until the laser engine reads its force (brief 51 slice 5): every other section
-	-- stands in the order exactly once, and LASERS not at all
-	local HELD_OUT = { [S.Lasers] = true }
-	eq(order[1], S.Time, "first")
-	eq(order[#order], S.Teleport, "last")
-	local seen, count = {}, 0
-	for _, name in order do
-		eq(seen[name], nil, name .. " once")
-		eq(HELD_OUT[name], nil, name .. " is held out of the order")
-		seen[name] = true
-		count += 1
-	end
-	local sections: { [string]: string } = S
-	local expected = 0
-	for _, name in sections do
-		if HELD_OUT[name] == nil then
-			eq(seen[name], true, name .. " in the order")
-			expected += 1
-		end
-	end
-	eq(count, expected, "every section but the held-out ones")
-	eq(count, 9, "nine sections in the panel")
-end)
-
-test("actions two to a row; an odd last one alone", function()
-	local four = PanelLayout.pairs(4)
-	eq(#four, 2, "four: two rows")
-	eq(four[2][1], 3, "row 2 starts at 3")
-	eq(#four[2], 2, "row 2 full")
-	local five = PanelLayout.pairs(5)
-	eq(#five, 3, "five: three rows")
-	eq(#five[3], 1, "the last alone")
-	eq(five[3][1], 5, "the fifth")
-	eq(#PanelLayout.pairs(0), 0, "none")
-end)
 
 test("index: a string's place, nil for a missing or non-string value", function()
 	local list = { "a", "b" }
@@ -147,10 +94,10 @@ test("visit: the list leaves RANDOM out; at rest nothing is selected", function(
 	eq(view.randomLit, false, "RANDOM at rest")
 end)
 
-test("visit: an act in is selected ON STAGE and named in the heading; a waiting one WAITING", function()
+test("visit: an act in is selected ON STAGE and named in the heading; a waiting one shows no tag", function()
 	local view = PanelLayout.visit(KEYS, LABELS, "RND", "b,c", "c", WORDS)
 	eq(view.items[2].state, WORDS.OnStage, "b on stage")
-	eq(view.items[3].state, WORDS.Waiting, "c waits (in Visiting too, Waiting shows)")
+	eq(view.items[3].state, nil, "c waits: no WAITING tag on its row")
 	eq(view.items[1].state, nil, "a at rest")
 	eq(view.selected, 2, "the first act in")
 	eq(view.rowState, WORDS.OnStage, "ON STAGE")
@@ -160,7 +107,7 @@ end)
 test("visit: only waits: the first waiting selected, WAITING in the heading; RANDOM lit for a VIP's", function()
 	local view = PanelLayout.visit(KEYS, LABELS, "RND", nil, "c", WORDS)
 	eq(view.selected, 3, "c")
-	eq(view.rowState, WORDS.Waiting, "WAITING")
+	eq(view.rowState, nil, "no tag on the waiting row")
 	eq(view.heading, WORDS.Waiting, "heading WAITING")
 	local vip = PanelLayout.visit(KEYS, LABELS, "RND", nil, "RND", WORDS)
 	eq(vip.randomLit, true, "RANDOM lit")
@@ -175,37 +122,19 @@ test("states: one key per set of row states, changing with any of them", functio
 	eq(PanelLayout.states(a.items), PanelLayout.states(a.items), "same")
 end)
 
-test("drones: START asking for on at rest; STOP asking for off while live, LIVE in the heading", function()
-	local rest = PanelLayout.drones(false, WORDS, "v-on", "v-off")
-	eq(rest.text, WORDS.Start, "START")
-	eq(rest.value, "v-on", "asks for on")
-	eq(rest.heading, "", "no heading state")
-	local live = PanelLayout.drones(true, WORDS, "v-on", "v-off")
-	eq(live.text, WORDS.Stop, "STOP")
-	eq(live.value, "v-off", "asks for off")
-	eq(live.heading, WORDS.Live, "LIVE")
-end)
-
--- a list box of 3 rows in its window over 6, scrolled over a range of 30 (10 a row)
-local ROWS, TOTAL, SPAN = 3, 6, 30
-
-test("keep in view: a row in the window keeps the scroll, wherever it stands", function()
-	eq(PanelLayout.keepInView(1, ROWS, TOTAL, 0, SPAN), nil, "the first row at the top")
-	eq(PanelLayout.keepInView(3, ROWS, TOTAL, 0, SPAN), nil, "the last row in the window")
-	eq(PanelLayout.keepInView(4, ROWS, TOTAL, 10, SPAN), nil, "a row in a scrolled window")
-	eq(PanelLayout.keepInView(4, ROWS, TOTAL, 20, SPAN), nil, "the window's first row")
-end)
-
-test("keep in view: a row below comes in at the window's bottom", function()
-	eq(PanelLayout.keepInView(4, ROWS, TOTAL, 0, SPAN), 10, "one below the top window")
-	eq(PanelLayout.keepInView(6, ROWS, TOTAL, 0, SPAN), SPAN, "the last row: the canvas's end")
-	eq(PanelLayout.keepInView(5, ROWS, TOTAL, 5, SPAN), 20, "below a half-scrolled window")
-end)
-
-test("keep in view: a row above comes in at the window's top", function()
-	eq(PanelLayout.keepInView(1, ROWS, TOTAL, SPAN, SPAN), 0, "the first row from the end")
-	eq(PanelLayout.keepInView(2, ROWS, TOTAL, 15, SPAN), 10, "above a half-scrolled window")
-end)
+test(
+	"drones: START asking for on and READY in the heading at rest; STOP asking for off while live, LIVE in the heading",
+	function()
+		local rest = PanelLayout.drones(false, WORDS, "v-on", "v-off")
+		eq(rest.text, WORDS.Start, "START")
+		eq(rest.value, "v-on", "asks for on")
+		eq(rest.heading, WORDS.Ready, "READY")
+		local live = PanelLayout.drones(true, WORDS, "v-on", "v-off")
+		eq(live.text, WORDS.Stop, "STOP")
+		eq(live.value, "v-off", "asks for off")
+		eq(live.heading, WORDS.Live, "LIVE")
+	end
+)
 
 test("banner: the field clears only when the server took the text it still holds", function()
 	local TAKEN, REFUSED = "Taken", "Refused"
@@ -215,25 +144,6 @@ test("banner: the field clears only when the server took the text it still holds
 	eq(PanelLayout.bannerClears("Doors at nine", nil, TAKEN, TAKEN), false, "nothing sent (a chat banner): kept")
 end)
 
-test("scroll now: only when the selected row changes, never on another refresh", function()
-	eq(PanelLayout.scrollNow(nil, 2), true, "first shown, or new items: scroll")
-	eq(PanelLayout.scrollNow(2, 2), false, "the same row: the list stays where it is scrolled")
-	eq(PanelLayout.scrollNow(2, 5), true, "a new track: scroll")
-	eq(PanelLayout.scrollNow(2, nil), false, "no row selected: nothing")
-end)
-
-test("keep in view: clamped to the canvas", function()
-	eq(PanelLayout.keepInView(6, ROWS, TOTAL, -10, SPAN), SPAN, "from above the canvas: never past its end")
-	eq(PanelLayout.keepInView(1, ROWS, TOTAL, 50, SPAN), 0, "from past the end: never above its top")
-end)
-
-test("keep in view: nothing scrolls when every row fits, before layout or for no row", function()
-	eq(PanelLayout.keepInView(3, ROWS, ROWS, 0, SPAN), nil, "every row fits")
-	eq(PanelLayout.keepInView(5, ROWS, TOTAL, 0, 0), nil, "no scroll range yet")
-	eq(PanelLayout.keepInView(7, ROWS, TOTAL, 0, SPAN), nil, "no such row")
-	eq(PanelLayout.keepInView(0, ROWS, TOTAL, 0, SPAN), nil, "no row 0")
-end)
-
 test("banner: shown over fade, hold and fade from its send, nil before any or after", function()
 	eq(PanelLayout.bannerLeft(nil, 10, 8, 1), nil, "none sent")
 	eq(PanelLayout.bannerLeft(100, 101, 8, 1), 9, "a second in")
@@ -241,36 +151,62 @@ test("banner: shown over fade, hold and fade from its send, nil before any or af
 	eq(PanelLayout.bannerLeft("x", 101, 8, 1), nil, "not a time")
 end)
 
--- the slots as one key: a zone by its name, a venue's row as "#<index>", one placed after no zone of its own with "!"
-local function slotKey(slots: { PanelLayout.MusicSlot }): string
-	local parts: { string } = {}
-	for _, slot in slots do
-		if slot.zone ~= nil then
-			table.insert(parts, slot.zone)
-		else
-			table.insert(parts, "#" .. tostring(slot.venue) .. (if slot.placed then "" else "!"))
+test("the rail: three groups, every category once, LASERS among the venues", function()
+	local S, G, groups = PanelLayout.Section, PanelLayout.Group, PanelLayout.GROUPS
+	eq(#groups, 3, "three groups")
+	eq(groups[1].name, G.Everywhere, "EVERYWHERE first")
+	eq(groups[2].name, G.Venues, "VENUES second")
+	eq(groups[3].name, G.People, "PEOPLE last")
+	local seen, count = {}, 0
+	for _, group in groups do
+		for _, name in group.sections do
+			eq(seen[name], nil, name .. " once")
+			seen[name] = group.name
+			count += 1
 		end
 	end
-	return table.concat(parts, ",")
-end
-
-test("music slots: each venue's CROWD row right after its zone's MUSIC section", function()
-	local slots = PanelLayout.musicSlots({ "Hall", "Club", "Arena" }, { "Club", "Arena" })
-	eq(slotKey(slots), "Hall,Club,#1,Arena,#2", "each row after its own zone")
-	local first = PanelLayout.musicSlots({ "Arena", "Club" }, { "Club", "Arena" })
-	eq(slotKey(first), "Arena,#2,Club,#1", "in the zones' order, whatever the venues' order")
+	local sections: { [string]: string } = S
+	local expected = 0
+	for _, name in sections do
+		eq(seen[name] ~= nil, true, name .. " on the rail")
+		expected += 1
+	end
+	eq(count, expected, "every category")
+	eq(seen[S.Lasers], G.Venues, "LASERS among the venues")
+	eq(groups[2].sections[4], S.Lasers, "right after LIGHTS")
+	eq(groups[1].sections[1], S.Time, "TIME first")
+	eq(groups[3].sections[2], S.Teleport, "TELEPORT last")
 end)
 
-test("music slots: a venue whose zone has no MUSIC section stands after the last one, marked", function()
-	local slots = PanelLayout.musicSlots({ "Hall", "Club" }, { "Club", "Arena" })
-	eq(slotKey(slots), "Hall,Club,#1,#2!", "the zone absent: after the last section")
-	eq(slotKey(PanelLayout.musicSlots({ "Hall" }, {})), "Hall", "no venues: the MUSIC sections alone")
+test("toggle: a press opens its pane, another switches, the same one again closes it", function()
+	local S = PanelLayout.Section
+	eq(PanelLayout.toggle(nil, S.Music), S.Music, "closed: opens")
+	eq(PanelLayout.toggle(S.Music, S.Lights), S.Lights, "another: switches")
+	eq(PanelLayout.toggle(S.Lights, S.Lights), nil, "the same: closes")
 end)
 
-test("music slots: the panel's sections' order is unchanged, the restaurant's CROWD after MUSIC", function()
-	local S, order = PanelLayout.Section, PanelLayout.ORDER
-	eq(table.find(order, S.Crowd), table.find(order, S.Music) :: number + 1, "CROWD right after the MUSIC sections")
-	eq(#order, 9, "nine sections, none added for the venues' rows (they stand inside MUSIC); LASERS held out")
+test("venue start: the venue stood in, else the first chip", function()
+	local ids = { "a", "b", "c" }
+	eq(PanelLayout.venueStart(ids, "b"), 2, "standing in b")
+	eq(PanelLayout.venueStart(ids, nil), 1, "outside every venue")
+	eq(PanelLayout.venueStart(ids, "z"), 1, "a venue with no chip")
+end)
+
+test("music rail: the count playing, PAUSED when only pauses stand, else nothing", function()
+	local on = { playing = true, paused = false }
+	local held = { playing = true, paused = true }
+	local idle = { playing = false, paused = false }
+	eq(PanelLayout.musicRail({ on, on, held, idle }, WORDS), "2 " .. WORDS.Playing, "two playing")
+	eq(PanelLayout.musicRail({ held, idle }, WORDS), WORDS.Paused, "only paused")
+	eq(PanelLayout.musicRail({ idle }, WORDS), "", "nothing")
+	eq(PanelLayout.musicRail({}, WORDS), "", "no zones")
+end)
+
+test("laser state: AUTO with no forced level, else the level's label", function()
+	local labels = { Fan = "FAN", Group = "GROUP" }
+	eq(PanelLayout.laserState(nil, labels, "AUTO"), "AUTO", "no forced level")
+	eq(PanelLayout.laserState("Fan", labels, "AUTO"), "FAN", "a forced level")
+	eq(PanelLayout.laserState("Spin", labels, "AUTO"), "AUTO", "not a level")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
