@@ -112,6 +112,123 @@ they can't be built without the systems.
 **ClubRig in the live Rig** is a copy of its template: copy the Source after
 changing the template.
 
+**Seoul: swap only the chunks that differ.** The default for a Seoul change
+(`SeoulGraft`, `SeoulFingerprint`). One section per call, in this order:
+
+1. **Fresh tree**, made after the Rojo sync (call 1 below).
+2. **Expected list.** Each section's last match is on the root:
+   `SeoulNames.Attr.SectionVersion` (for example `BuildVersion_Stadium`), or
+   `BuildVersion` where the root has none. That value is a plan version, so find
+   its first commit with
+   `git log --reverse --format=%h -S'version = "<value>"' -- studio/context/SeoulPlan.luau`.
+   A version doesn't change for a turn that changed only a constructor or Kit, so
+   a later turn's record of the live commit wins over it. Then
+   `python3 studio/context/seoul_plan_diff.py <last-live-sha> <new> --chunks`
+   lists the chunks the plan changed. Add what rows can't see: every constructor,
+   Kit or `SeoulProductionSound` commit in
+   `git log <last-live-sha>..main -- studio/build studio/context`.
+3. **Build the section unparented, plan and trial diff** (call 2, read-only).
+   Compare `plan.paths` with the expected list, and read the trial diff
+   `S.diff(live, kit, false)` against it too: `SeoulFingerprint` adds tags, Locked,
+   attributes and the rest of its fields on top of the rows ([gates.md](gates.md)).
+   **Stop** on a difference outside the expected list, a gap (`plan.gapUnits`) or
+   an unanchored part in the kit's counts. Keep the kit's counts for step 6.
+4. **Route.** A plan with `plan.refused` lines, or a section that is itself the
+   changed unit, takes the whole-root route below. Tags and Locked alone take the
+   patch route below.
+5. **Apply** (call 3). `result.equal` must be true. `apply` compares the section
+   again after its moves and lists anything else in `result.differs`; it never
+   reverts by itself. On anything else stop, and `SeoulGraft.revert(result, deps)`
+   puts the old units and the stamp back.
+6. **Gates on the section:** the locks gate with `_G.gateRoots = { section }`
+   (a section whose kit counts show `structural 0` reads `no structural parts`,
+   as its build does), `Build5o.counts(section)` against the kit's counts from
+   step 3 (parts, lights, structural, locked, unanchored 0), and the console.
+   Joints stay offline. Part cap as usual.
+7. **The stamp.** `apply` writes the section's version on the root when
+   `result.equal` is true, and a plan with no units takes the same path: it moves
+   nothing, takes no backup and writes the stamp alone, so a section compared equal
+   is stamped by calling `apply` on its plan. `BuildVersion` stays the last
+   whole-root build.
+8. **Backups.** Old units stay in ServerStorage as `SeoulGraft_<label>` until after
+   the user saves. The director tells the writer when the save is done; then the
+   writer destroys them. Name the label `<turn>_<section>`: a label already there
+   refuses the apply.
+
+```lua
+-- call 1: the fresh tree
+local tree = Instance.new("Folder")
+game.ServerStorage.DalbitBuild:Clone().Parent = tree
+game.ServerStorage.DalbitContext:Clone().Parent = tree
+_G.seoulTree = tree
+```
+
+```lua
+-- call 2: one section, unparented; the plan and the trial diff write nothing
+local ctx = _G.seoulTree.DalbitContext
+local N = require(ctx.SeoulNames)
+local deps = require(ctx.SeoulBuild).deps()
+local S = require(_G.seoulTree.DalbitBuild.Snapshot)
+local name = N.Models.Stadium
+local kit = Instance.new("Model"); kit.Name = name
+deps.sections[N.Modules[name]].build(kit, deps.plan, deps.kit)
+local live = workspace[N.Root][name]
+local plan = require(ctx.SeoulGraft).plan(live, kit, { Snapshot = S, cap = deps.plan.Root.chunk })
+_G.seoulPlan = plan
+return table.concat({
+  `units {plan.counts.units} parts out {plan.counts.partsOut} in {plan.counts.partsIn}`,
+  "paths: " .. table.concat(plan.paths, " | "),
+  "refused: " .. table.concat(plan.refused, " | "),
+  "gaps: " .. table.concat(plan.gapUnits, " | "),
+  require(ctx.Build5o).counts(kit),
+  S.diff(live, kit, false),
+}, "\n")
+```
+
+```lua
+-- call 3: the graft; it consumes the kit's changed units, so a second try builds a new kit
+local ctx = _G.seoulTree.DalbitContext
+local deps = require(ctx.SeoulBuild).deps()
+local result = require(ctx.SeoulGraft).apply(_G.seoulPlan, {
+  Snapshot = require(_G.seoulTree.DalbitBuild.Snapshot),
+  cap = deps.plan.Root.chunk,
+  storage = game.ServerStorage,
+  label = "<turn>_Stadium",
+  version = deps.plan.Root.version,
+})
+_G.seoulResult = result
+return tostring(result.equal) .. " moves " .. #result.moves .. " differs " .. #result.differs
+  .. " refused " .. table.concat(result.refused, " | ") .. " failed " .. tostring(result.failed)
+```
+
+**Seoul: patch with no geometry.** A change that is only tags or Locked (with
+`Kit.STRUCTURAL`) goes through `SeoulPatch`. Build the section unparented as in
+call 2, then:
+
+```lua
+-- ctx, deps, S, live and kit as in call 2
+local Patch = require(ctx.SeoulPatch)
+local patchDeps = { Snapshot = S, structuralAttr = deps.kit.Kit.STRUCTURAL }
+-- first read-only: Patch.plan(live, kit, patchDeps) gives counts, attributes and unmatched, to compare with the commit
+-- then the write, with the counts the commit should give, in the shape of the plan's
+local expected = { tags = { ["<tag>"] = { adds = 190, removes = 0 } }, lockedOn = 0, lockedOff = 0, lockAttributes = 0 }
+return Patch.apply(live, kit, patchDeps, expected).rowsUnchanged
+```
+
+The proof is exact counts and rows unchanged: `apply` refuses before any write
+unless the counts equal `expected`, nothing is unmatched and no other attribute
+differs, and it compares `Snapshot.rows` before and after. No backup: a repeat of
+`Patch.plan` shows nothing, and the patch's undo is its own reverse. Then
+`SeoulGraft.plan` on the same kit must list no unit, and `apply` on it writes the
+stamp; a unit it lists means the change wasn't only tags and Locked, so stop.
+
+**Seoul: swap the whole root.** For `plan.refused`, a section that is itself the
+changed unit, or a large change: `SeoulBuild.build` unparented, then
+`SeoulBuild.swap` (`Build5o.swap("seoul", built)` is the same call). Two copies
+never overlap, the live root goes to `ServerStorage.DalbitSeoul_PreSeoul`, and the
+new root carries `BuildVersion` and all six section versions. It takes seconds
+(measured: Towers, 305 writes, about 2.8 s in and 1 s out).
+
 ## Shared constructors and the Ambient API
 
 - **Ambient** (README §13, `Build/Ambient.client.luau`), the shared client
