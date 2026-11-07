@@ -11,7 +11,8 @@
 --                    level), in (0, MAX_TILT_DEG]: the heads' tilt cap
 --       LaserRange   studs, positive: the lasers' reach (ClubRig's LaserMax)
 --       HeadAngle    degrees in (0, MAX_ANGLE_DEG]: the heads' SpotLight Angle and the drawn cone's full opening
---       ConeBeams    a whole number, at least CONE_BEAMS_MIN: the ribbons round each cone's surface
+--       ConeBeams    a whole number, at least CONE_BEAMS_MIN: the corners sampled round each cone's far ring for its one
+--                    length
 --       ConeReach    studs, positive: a cone's length when its axis hits nothing
 --       ConeRefresh  seconds, positive: between a still head's raycasts
 --       ConeStep     studs, positive: the least change in a cone's length that is written
@@ -19,13 +20,17 @@
 --       HeadRestStepBeats, HeadRestGroups  whole numbers, positive: the beats a selection step lasts and the groups of azimuths
 --                    that step in turn
 --       HeadRestFade  seconds, positive: a head's fade as it stands down or comes back
---       ConeBrightness  in [0, BRIGHTNESS_MAX]: the ribbons' Beam.Brightness
---       ConeT        in [0, 1]: the ribbons' transparency at a full level
+--       ConeBrightness  in [0, BRIGHTNESS_MAX]: the cone's two beams' Beam.Brightness
+--       ConeCoreT, ConeGlowT  in [0, 1]: the core's and the glow's transparency at the lens, at a full level before ConeShaft
+--       ConeGlowWidth  at least 1: the glow's widths over the core's
+--       ConeShaft    positive: the level's multiple at the lens; over 1 runs the lens end hot
+--       ConeGlowTexture  the glow's texture's content id: a non-empty string, else its heads draw no cones
 --       PatchT              in [0, 1]: the floor pool's transparency at a full level, uniform over its image
+--       PatchBrightness     in [0, BRIGHTNESS_MAX]: the floor pool's Beam.Brightness
 --       PatchImage          the pool's image's content id; empty is none (the cones draw and StadiumCones warns of no pools)
 --       PatchHaloScale      at least 1: the pool's rim radius over the cone's own radius
---       PatchLift, PatchThick  studs, positive: the pool's height over the surface hit (and the ribbons' over the plan's
---                           floor), the size of its part
+--       PatchLift, PatchThick  studs, positive: the pool's height over the surface hit (and the cone's corners' over the
+--                           plan's floor), the size of its part
 --       PatchStretchMax     at least 1: the pool ellipse's stretch along the beam's lean at most
 --       LaserWidth   positive: the lasers' width scale over the room's
 --       LaserBrightness  in [0, BRIGHTNESS_MAX]: the lasers' Beam.Brightness
@@ -42,11 +47,12 @@
 --     as the same names in camelCase: headTiltMax in the show core's tilt (radians, 0 level, positive up, the degrees
 --     less a quarter turn, as EclipseManifest's tiltMax), the rest as given. A field that isn't a number in its range,
 --     or a Beams that isn't a table, is left out (nil: today's value), warned through warn with the venue's id as
---     detail; a PatchImage that isn't a string likewise
+--     detail; a PatchImage or a ConeGlowTexture that isn't a string likewise, and an empty ConeGlowTexture
 --   VenueBeams.hasCones(beams) -> boolean
 --     true when every cone and patch field is set (headAngle, coneBeams, coneReach, coneRefresh, coneStep,
---     coneBrightness, coneT, patchT, patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only
---     then; patchImage isn't among them, as it says only whether they have pools
+--     coneBrightness, coneCoreT, coneGlowT, coneGlowWidth, coneShaft, coneGlowTexture, patchT, patchBrightness,
+--     patchHaloScale, patchLift, patchThick, patchStretchMax): the venue draws cones only then; patchImage isn't among
+--     them, as it says only whether they have pools
 --   VenueBeams.headCap(beams) -> StadiumHeadCap.Values?
 --     the ring heads' cap with its four fields set; else nil, no cap
 --   VenueBeams.laserScan(beams) -> LaserScan.Classes?
@@ -77,7 +83,7 @@ local MAX_TILT_DEG = 180 -- the steepest cap from straight down: straight up
 local MAX_ANGLE_DEG = 180 -- a SpotLight's widest Angle (the SpotLight reference: 0 to 180)
 local MAX_PAN_DEG = 180 -- a pan's widest half: all the way round
 local MAX_PITCH_DEG = 90 -- an elevation's limit: straight up or straight down
-local CONE_BEAMS_MIN = 3 -- the fewest ribbons that read as a round cone rather than a flat strip
+local CONE_BEAMS_MIN = 3 -- the fewest corners that go round a cone's far ring rather than along a line
 local BRIGHTNESS_MAX = 10000 -- Beam.Brightness's top (the Beam reference: 0 to 10000)
 local EMISSION_MAX = 1 -- Beam.LightEmission's top (the Beam reference: 0 to 1)
 local SCALE_MIN = 1 -- a scale that may not shrink: a halo no smaller than its core, a stretch no shorter than a circle
@@ -101,8 +107,13 @@ export type Beams = {
 	coneRefresh: number?,
 	coneStep: number?,
 	coneBrightness: number?,
-	coneT: number?,
+	coneCoreT: number?,
+	coneGlowT: number?,
+	coneGlowWidth: number?,
+	coneShaft: number?,
+	coneGlowTexture: string?,
 	patchT: number?,
+	patchBrightness: number?,
 	patchImage: string?,
 	patchHaloScale: number?,
 	patchLift: number?,
@@ -136,8 +147,13 @@ type Raw = {
 	ConeRefresh: unknown?,
 	ConeStep: unknown?,
 	ConeBrightness: unknown?,
-	ConeT: unknown?,
+	ConeCoreT: unknown?,
+	ConeGlowT: unknown?,
+	ConeGlowWidth: unknown?,
+	ConeShaft: unknown?,
+	ConeGlowTexture: unknown?,
 	PatchT: unknown?,
+	PatchBrightness: unknown?,
 	PatchImage: unknown?,
 	PatchHaloScale: unknown?,
 	PatchLift: unknown?,
@@ -168,7 +184,7 @@ end
 local POSITIVE = rangeOf(0, INF, false, false, "a finite positive number")
 local TILT = rangeOf(0, MAX_TILT_DEG, false, false, "a number of degrees from straight down in its range")
 local ANGLE = rangeOf(0, MAX_ANGLE_DEG, false, false, "a number of degrees in a SpotLight's range")
-local COUNT = rangeOf(CONE_BEAMS_MIN, INF, true, true, "a whole number of ribbons, enough for a round cone")
+local COUNT = rangeOf(CONE_BEAMS_MIN, INF, true, true, "a whole number of corners, enough to go round a cone")
 local UNIT = rangeOf(0, 1, true, false, "a transparency from 0 to 1")
 local SHARE = rangeOf(0, 1, false, false, "a share over 0 and up to 1")
 local WHOLE = rangeOf(0, INF, false, true, "a whole positive number")
@@ -202,6 +218,17 @@ local function imageOf(v: unknown, id: string, warn: Warner): string?
 	end
 	if v ~= nil then
 		warn("the venue's Beams.PatchImage is not a string; its cones draw no floor pools", id)
+	end
+	return nil
+end
+
+-- the glow's texture: a non-empty string, else nil (warned when it is anything else; absent is only unset)
+local function glowTextureOf(v: unknown, id: string, warn: Warner): string?
+	if type(v) == "string" and v ~= "" then
+		return v
+	end
+	if v ~= nil then
+		warn("the venue's Beams.ConeGlowTexture is not a content id; its heads draw no cones", id)
 	end
 	return nil
 end
@@ -250,8 +277,13 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		coneRefresh = field(raw.ConeRefresh, "ConeRefresh", POSITIVE, cones),
 		coneStep = field(raw.ConeStep, "ConeStep", POSITIVE, cones),
 		coneBrightness = field(raw.ConeBrightness, "ConeBrightness", BRIGHTNESS, cones),
-		coneT = field(raw.ConeT, "ConeT", UNIT, cones),
+		coneCoreT = field(raw.ConeCoreT, "ConeCoreT", UNIT, cones),
+		coneGlowT = field(raw.ConeGlowT, "ConeGlowT", UNIT, cones),
+		coneGlowWidth = field(raw.ConeGlowWidth, "ConeGlowWidth", SCALE, cones),
+		coneShaft = field(raw.ConeShaft, "ConeShaft", POSITIVE, cones),
+		coneGlowTexture = glowTextureOf(raw.ConeGlowTexture, id, warn),
 		patchT = field(raw.PatchT, "PatchT", UNIT, cones),
+		patchBrightness = field(raw.PatchBrightness, "PatchBrightness", BRIGHTNESS, cones),
 		patchImage = imageOf(raw.PatchImage, id, warn),
 		patchHaloScale = field(raw.PatchHaloScale, "PatchHaloScale", SCALE, cones),
 		patchLift = field(raw.PatchLift, "PatchLift", POSITIVE, cones),
@@ -279,8 +311,13 @@ function VenueBeams.hasCones(beams: Beams): boolean
 		and beams.coneRefresh ~= nil
 		and beams.coneStep ~= nil
 		and beams.coneBrightness ~= nil
-		and beams.coneT ~= nil
+		and beams.coneCoreT ~= nil
+		and beams.coneGlowT ~= nil
+		and beams.coneGlowWidth ~= nil
+		and beams.coneShaft ~= nil
+		and beams.coneGlowTexture ~= nil
 		and beams.patchT ~= nil
+		and beams.patchBrightness ~= nil
 		and beams.patchHaloScale ~= nil
 		and beams.patchLift ~= nil
 		and beams.patchThick ~= nil

@@ -17,6 +17,8 @@ Client data models).
 - Pick the test place by placeId from `list_roblox_studios`, never by name or position. Use MOONLIGHT
   (placeId 104997607967276) only if the brief says this is a turn's one smoke check.
 - Run only the checklist's items. Don't add checks or fixes of your own.
+- If `start_stop_play` returns "Start play hasn't finished yet", stop at once and report it. Don't retry (`docs/ops/studio-mcp.md`).
+- For anything that depends on the show (lights, lasers, crowd, DJs): first confirm a music Sound is playing and its song time advances, and report both. Without that, mark those items NOT RUN.
 - Never change `HttpService.HttpEnabled`, and never load code over HTTP or from a local server. Paste code into
   `execute_luau`. **The one exception** (the user, 2026-11-02: "Permit the agent to turn on/off HTTP"): a playtest running the music band logger in TestPlace2 (placeId 72231162201649) may set `HttpService.HttpEnabled` true for that run and must set it back to false before its report. Nowhere else, never in MOONLIGHT or another test place.
 
@@ -43,3 +45,5 @@ Client data models).
 - console lines from the scripts under test;
 - any rule above you couldn't follow, and why;
 - that you ran on Sonnet as a new `playtest` agent.
+
+Make no tool calls after your report. Your run is over and the next Play may already have the place.

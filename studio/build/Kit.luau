@@ -8496,8 +8496,8 @@ do
 				HeadRestGroups = 4,
 				-- seconds a head standing down fades out, and its replacement in, so neither pops
 				HeadRestFade = 0.6,
-				-- ribbons round each cone's surface, FaceCamera off, so it reads round from the side and from below
-				-- (answer 4)
+				-- corners sampled round each cone's far ring (ConeShape.ribbons) for its one length, the smallest corner's
+				-- stop on a plane; the cone draws two beams whatever this says (brief 46 item 66)
 				ConeBeams = 6,
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
@@ -8507,22 +8507,32 @@ do
 				-- studs: a cone's length is written only when it changes by at least this, so a still cone writes
 				-- nothing
 				ConeStep = 0.1,
-				-- the cone ribbons' Beam.Brightness (brief 46 item 29)
-				ConeBrightness = 1,
-				-- the cone ribbons' transparency at a full level. A ribbon adds Brightness * (1 - ConeT) to what's behind
-				-- it: every ribbon stacked up the axis, and two crossed cones, stay under LaserBrightnessColour, where a
-				-- Beam still holds its colour (item 63)
-				ConeT = 0.75,
+				-- the cone's two camera-facing beams are ECLIPSE's (ClubRigHeads, Build/Club's headBeams): a core and a wider
+				-- glow, each fading to nothing at its far end, so no far edge shows and the pool marks where it lands (item 66).
+				-- Each one's Beam.Brightness:
+				ConeBrightness = Kit.Detail.BEAM_BRIGHTNESS,
+				-- the core's and the glow's transparency at the lens, at a full level before ConeShaft
+				ConeCoreT = Kit.Detail.BEAM_T,
+				ConeGlowT = Kit.Detail.BEAM_GLOW_T,
+				-- the glow's widths over the core's
+				ConeGlowWidth = Kit.Detail.BEAM_GLOW_W,
+				-- the level's multiple at the lens, ECLIPSE's Rave cones': over 1, so the lens end runs hot
+				ConeShaft = Kit.ClubLife.Rave.Cones.Shaft,
+				-- the glow's texture, stretched once along it, so its edges fade
+				ConeGlowTexture = Kit.Detail.HAZE_TEXTURE,
 				-- the floor pool's transparency at a full level, uniform over its image: a glow where the cone lands,
 				-- strong since HeadLitShare keeps too many from firing at once (items 34 and 69)
 				PatchT = 0.5,
+				-- the pool's Beam.Brightness, its own since the cone's beams run at ConeBrightness: PatchT and its image set
+				-- its look at this
+				PatchBrightness = 1,
 				-- the pool's image, as a content id: white, opaque at its centre, fading to see-through at its rim (the
 				-- user's upload SoftRadialGlow, brief 46 item 56). Empty until its id arrives: the cones then draw no
 				-- pools, warned once (StadiumCones)
 				PatchImage = "rbxassetid://138008987916418",
 				-- the pool's rim radius (the image's edge) over the cone's own radius
 				PatchHaloScale = 2.2,
-				-- studs the pool floats over the surface it lands on and the ribbons stop over the plan's floor, so
+				-- studs the pool floats over the surface it lands on and the cone's corners stop over the plan's floor, so
 				-- neither z-fights it
 				PatchLift = 0.05,
 				-- studs: the size of the see-through part that holds the pool's image
