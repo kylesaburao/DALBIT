@@ -31,6 +31,7 @@ API (plan studs; z above the street; s along a facet from its first vertex, dept
     outline(tower, profile, z) -> (points, edges): the stepped outline at z (CCW), edges[i] = (k, depth, or None for a
         step across the facet) of the edge from points[i] to points[i + 1]
     profile_at(plan, z) -> profile: the plan's row profile at z ({} outside its window, or plan None)
+    stepped_edges(tower, plan, z) -> edges: stepped's second value, without building its points
     stepped(tower, plan, z) -> (points, edges): the tower's outline at z, stepped where plan's window holds it (the
         loft's own, edges (k, 0.0), elsewhere); seoul_towers_roof_seat.face_band publishes it
     Lines(tower, profile): a stepped outline's lines, cached: at(z, depth), chord(i, z), point(i, u, z, depth), edges
@@ -424,10 +425,24 @@ def plan(tower, envelopes, band=()):
 PLAIN = ((None, None, 0.0),)
 
 
+def _edges(profile, n):
+    """The edges of an outline with this profile over n facets, which hold at any height (outline's second value)."""
+    edges = []
+    for k in range(n):
+        pieces = profile.get(k, PLAIN)
+        if abs(profile.get((k - 1) % n, PLAIN)[-1][2] - pieces[0][2]) >= SAT_EPS:
+            edges.append((k, None))
+        edges.append((k, pieces[0][2]))
+        for _, _, d1 in pieces[1:]:
+            edges.append((k, None))
+            edges.append((k, d1))
+    return edges
+
+
 def outline(tower, profile, z):
     poly = ST.envelope(tower, z)
     n = len(poly)
-    pts, edges = [], []
+    pts = []
     for k in range(n):
         fr = _Facet(tower, k, z, poly)
         pieces = profile.get(k, PLAIN)
@@ -437,15 +452,11 @@ def outline(tower, profile, z):
         else:
             prev = _Facet(tower, (k - 1) % n, z, poly)
             pts.append((poly[k][0] + prev.n[0] * before, poly[k][1] + prev.n[1] * before))
-            edges.append((k, None))
             pts.append(fr.at(0.0, first))
-        edges.append((k, first))
         for (_, b, d0), (_, _, d1) in zip(pieces, pieces[1:]):
             pts.append(fr.at(b, d0))
-            edges.append((k, None))
             pts.append(fr.at(b, d1))
-            edges.append((k, d1))
-    return pts, edges
+    return pts, _edges(profile, n)
 
 
 def profile_at(p, z):
@@ -457,6 +468,12 @@ def profile_at(p, z):
 
 def stepped(tower, p, z):
     return outline(tower, profile_at(p, z), z)
+
+
+def stepped_edges(tower, p, z):
+    """stepped's edges without its points. Exact: an edge reads only the profile and the facet count, and envelope still
+    raises for a z outside the loft."""
+    return _edges(profile_at(p, z), len(ST.envelope(tower, z)))
 
 
 class Lines:
