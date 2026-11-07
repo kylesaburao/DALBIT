@@ -96,6 +96,12 @@ test("RingPath's share matches a finite difference along the moving ring", funct
 		assert(pan ~= nil and tilt ~= nil, "reachable")
 		local want = PathRate.ratio(f.limits :: ShowTypes.Limits, pan, tilt)
 		near(RingPath.share(f, ring, turns, turnRate, rho, rhoRate), want, "share", DIFF_TOLERANCE)
+		-- worstShare writes the point out without RingPath.point's records, so any change in rounding fails this
+		assert(
+			RingPath.worstShare(f, ring, turns, turnRate, rho, rhoRate, 0)
+				== RingPath.share(f, ring, turns, turnRate, rho, rhoRate),
+			"worstShare from 0 is exactly the share"
+		)
 		near(RingPath.share(f, ring, turns, 2 * turnRate, rho, 2 * rhoRate), 2 * want, "linear", DIFF_TOLERANCE)
 	end
 end)
