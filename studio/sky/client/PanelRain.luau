@@ -1,47 +1,49 @@
 --!strict
--- The STAFF panel's RAIN section (README section 15; the HUD spec's 04 Staff): one tab track in one row
--- (HudTracks.tabs), the rain cues (the Panel's RainCues: On, Off, Auto and the server's Storm). A tab asks for
--- ("RainCue", its cue); the cue in force (SkySync's RainCue) is the selected tab and the heading shows it on its right.
--- It follows the state, never the tap. A pressed tab's outline pends until RainCue changes (ui.pending).
---   PanelRain.new(ui, parent, sync, changed) -> PanelUi.Section
---     ui: PanelUi's kit; parent: the panel's list; sync: ReplicatedStorage.SkySync; changed: the panel's refresh, called
---     when SkySync's RainCue changes and after a tap (its connection in ui.scope).
+-- The STAFF panel's RAIN category (README section 15; brief 54 item 7): its pane holds one flow of setting chips
+-- (PanelControls), the rain cues (the Panel's RainCues: On, Off, Auto and the server's Storm). A chip asks for
+-- ("RainCue", its cue); the cue in force (SkySync's RainCue) is the selected chip and the rail's state. It follows the
+-- state, never the tap. A pressed chip's outline pends until RainCue changes (ui.pending).
+--   PanelRain.new(ui, page, sync, changed) -> PanelUi.Section
+--     ui: PanelUi's kit; page: the category's page in the pane; sync: ReplicatedStorage.SkySync; changed: the panel's
+--     refresh, called when SkySync's RainCue changes and after a tap (its connection in ui.scope).
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelRain. Mirror of studio/sky/client/PanelRain.luau in the project
 -- folder.
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
 local PanelLayout = require("./PanelLayout")
+local PanelControls = require("./PanelControls")
 local PendingRules = require("./PendingRules")
 
 local PanelRain = {}
 
-function PanelRain.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, changed: () -> ()): PanelUi.Section
+function PanelRain.new(ui: PanelUi.Ui, page: Frame, sync: Instance, changed: () -> ()): PanelUi.Section
 	local cues = PanelUi.split(ui.values.RainCues)
-	local box = ui.section(parent)
-	local now = ui.row(box, PanelUi.WORDS.Rain)
+	local group = PanelControls.group(ui, page)
 	local function readCue(): string
 		return PendingRules.token(sync:GetAttribute(N.Attr.RainCue))
 	end
-	local tabs: PanelUi.Tabs
-	tabs = ui.hudTracks.tabs(box, {
-		labels = cues,
-		columns = #cues,
-		onSelect = function(index: number)
-			ui.pending.tab(box, tabs, index, readCue)
-			ui.ask(N.Request.RainCue, cues[index])
-			changed()
-		end,
-	})
-	ui.place(tabs.root)
+	local chips: { PanelUi.Chip }
+	chips = PanelControls.chips(ui, group, cues, PanelControls.Kind.Setting, function(index: number)
+		ui.pending.chip(group, chips[index], readCue)
+		ui.ask(N.Request.RainCue, cues[index])
+		changed()
+	end)
 	ui.scope:add(sync:GetAttributeChangedSignal(N.Attr.RainCue):Connect(changed))
-	local function refresh()
-		local index = PanelLayout.index(cues, sync:GetAttribute(N.Attr.RainCue))
-		if index ~= nil then
-			ui.hudTracks.select(tabs, index)
-		end
-		ui.state(now, if index ~= nil then cues[index] else "", false)
+	local function inForce(): number?
+		return PanelLayout.index(cues, sync:GetAttribute(N.Attr.RainCue))
 	end
-	return { refresh = refresh }
+	return {
+		refresh = function()
+			local index = inForce()
+			for i, chip in chips do
+				PanelControls.setting(ui, chip, i == index)
+			end
+		end,
+		rail = function(): string
+			local index = inForce()
+			return if index ~= nil then cues[index] else ""
+		end,
+	}
 end
 
 return table.freeze(PanelRain)
