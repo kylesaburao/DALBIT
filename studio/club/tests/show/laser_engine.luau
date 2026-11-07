@@ -2,7 +2,8 @@
 -- Offline checks for the laser engine (studio/club/client/Show/Laser/LaserEngine.luau and its parts, brief 51 items 1,
 -- 2, 22, 25, 29, 41, 52, 53, 61, 66 and 79) on today's rigs: the stadium's real SeoulShowPlan lasers (RigRows, through
 -- fixtures/lasershapes.luau's "stadium today" case) and ECLIPSE's stacks (Plan.CLUB_LASERS, built in that fixture until
--- RigRows has ECLIPSE's adapter), each venue's anchors from fixtures/laserrig.luau (neither plan emits them yet), with
+-- RigRows has ECLIPSE's adapter), the stadium's anchors from the client plan (Production.Anchors) and ECLIPSE's from
+-- fixtures/laserrig.luau (its plan emits none yet), with
 -- every track each venue plays (its Lists.Club playlist and Lists.Hard party list that TrackData holds). Each check
 -- names the failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_engine.luau kit studio/npc/tests/kit.luau \
@@ -42,6 +43,8 @@ local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local LaserRay = require("../../client/Show/Laser/LaserRay")
 local LaserSelect = require("../../client/Show/Laser/LaserSelect")
+local RigRows = require("../../client/RigRows")
+local RigTypes = require("../../client/RigTypes")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Shapes = require("./fixtures/lasershapes")
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -182,13 +185,13 @@ local function tracksOf(venue: KitVenue): ({ string }, { [string]: boolean })
 	return keys, hard
 end
 
-local function prepare(venue: KitVenue, case: Shapes.Case, rays: LaserRay.Set): Rig
+local function prepare(venue: KitVenue, case: Shapes.Case, anchors: RigTypes.Anchors, rays: LaserRay.Set): Rig
 	local layout = case.build()
 	local started = os.clock()
 	local outcome = LaserEngine.prepare({
 		venue = venue.Id,
 		emitters = layout.emitters,
-		anchors = layout.anchors,
+		anchors = anchors,
 		rig = layout.rig,
 		names = Kit.LaserRigNames,
 		spans = case.spans,
@@ -265,15 +268,24 @@ local VENUES: { Venue } = {}
 do
 	local stadium, eclipse = Kit.ShowVenues.hanmadang, Kit.ShowVenues.eclipse
 	local sCase, eCase = CASES["stadium today"], CASES["ECLIPSE today"]
-	local sLayout = sCase.build()
-	local sRays = LaserRay.stadium(stadiumPlan(), sLayout.anchors, stadium.Rig.Clearance, stadium.Ripple.Travel)
+	local planned = SeoulShowPlan.Production.Anchors
+	local sAnchors = RigRows.stadiumAnchors({
+		Stage = planned.Stage,
+		FloorCentre = planned.FloorCentre,
+		Halo = planned.Halo,
+		Ceiling = planned.Ceiling,
+		RingGaps = planned.RingGaps,
+		Stands = planned.Stands,
+	})
+	local eAnchors = eCase.build().anchors
+	local sRays = LaserRay.stadium(stadiumPlan(), sAnchors, stadium.Rig.Clearance, stadium.Ripple.Travel)
 	local eRays = LaserRay.eclipse(Plan, Kit.Detail, eclipse.Rig.Clearance)
 	local sKeys, sHard = tracksOf(stadium)
 	local eKeys, eHard = tracksOf(eclipse)
 	table.insert(VENUES, {
 		id = stadium.Id,
 		name = sCase.name,
-		rig = prepare(stadium, sCase, sRays),
+		rig = prepare(stadium, sCase, sAnchors, sRays),
 		clearance = StadiumClearance.venue(stadium.Rig, stadium.Ripple.Travel),
 		keys = sKeys,
 		hard = sHard,
@@ -281,7 +293,7 @@ do
 	table.insert(VENUES, {
 		id = eclipse.Id,
 		name = eCase.name,
-		rig = prepare(eclipse, eCase, eRays),
+		rig = prepare(eclipse, eCase, eAnchors, eRays),
 		clearance = EclipseClearance.venue(Plan, Kit.Detail, eclipse.Rig),
 		keys = eKeys,
 		hard = eHard,
