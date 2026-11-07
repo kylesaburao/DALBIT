@@ -8,6 +8,8 @@
 --   RaveRoblox.new(class, name, parent?, props?) an instance; .data[o] its record (class, name, parent, children, attrs,
 --     props, its signals); .methods its methods (RaveMock's world adds the services'); .put(o, k, v) a property the
 --     harness sets, not logged; .path(o) its path; .fmt(v) a value as the log writes it; .linePrefix() a line's start
+--   RaveRoblox.fromPath(from, path) the instance a string require names from from ("./Name" a child, "../Folder/Name" one
+--     in from's parent's folder), as Roblox's
 --   RaveRoblox.signal(), .v3, .Vector3, .cframe, .color, .NumberSequence, .ColorSequence, .NumberRange, .Vector2 and their
 --     metatables (V3, CF, C3, seqMeta)
 --   RaveRoblox.openLog(keep?) and .closeLog() -> its lines: a log that holds each write as its line's parts and makes a
@@ -515,7 +517,37 @@ function methods.FindFirstChild(o: any, name: any)
 	return nil
 end
 function methods.WaitForChild(o: any, name: any)
-	return assert(methods.FindFirstChild(o, name), "WaitForChild: no " .. name .. " in " .. path(o))
+	local child = methods.FindFirstChild(o, name)
+	if child == nil then
+		error("WaitForChild: no " .. name .. " in " .. path(o), 0)
+	end
+	return child
+end
+-- a string require's steps, split once: each a child's name or ".."
+local stepsOfPath: { [string]: { string } } = {}
+local function pathSteps(p: string): { string }
+	local steps = stepsOfPath[p]
+	if steps == nil then
+		steps = {}
+		for part in string.gmatch(p, "[^/]+") do
+			if part ~= "." then
+				table.insert(steps, part)
+			end
+		end
+		stepsOfPath[p] = steps
+	end
+	return steps
+end
+RaveRoblox.fromPath = function(from: any, p: string): any
+	local at = from
+	for _, part in pathSteps(p) do
+		if part == ".." then
+			at = data[at].parent
+		else
+			at = methods.FindFirstChild(at, part)
+		end
+	end
+	return at
 end
 function methods.GetChildren(o: any)
 	return table.clone(data[o].children)

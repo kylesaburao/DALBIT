@@ -13,7 +13,9 @@
 --     asks for it, and test then skips every other name);
 --     finish() prints the totals and ALL PASS, or errors naming the failed tests;
 --     Kit, Plan and CLIENT (Kit.ClubLife.Client), from their sources; enumProxy(path), the stand-in Enum;
---     GLOBALS, the Luau built-ins a script run in a stand-in environment reads (the mock's and Kit's).
+--     GLOBALS, the Luau built-ins a script run in a stand-in environment reads (the mock's and Kit's);
+--     sourceChunk(src, name, env) -> a source's main chunk under the globals env, ready to call, its source compiled once in
+--     the process.
 -- The runner's counts are the Suite's own.
 local RaveSuite = {}
 
@@ -43,6 +45,7 @@ export type Suite = {
 	Plan: any,
 	CLIENT: any,
 	GLOBALS: { [string]: any },
+	sourceChunk: (src: string, name: string, env: any) -> Helper,
 }
 
 -- RaveRig's parts (its strict siblings, rave.sh's sources after PREV's ClubRig, in this order): each runs in the mock's
@@ -210,6 +213,39 @@ local function loadKit(src: any, name: any, modules: any)
 	return f()
 end
 
+-- sourceChunk, its factories its own. A source's factory wraps it in one function on the source's own first and last
+-- lines, so its line numbers, errors and tracebacks read as the source's. A call under new globals makes a new function
+-- over the one compiled code, whose top-level locals are its own, so nothing a chunk holds crosses to the next. The globals
+-- go on the factory, not its result: a call under the factory's compiled globals hands back one shared function. They're
+-- parked after the call so no factory keeps a world.
+local FACTORY_HEAD, FACTORY_TAIL = "return function(...) ", "\nend"
+local PARKED_GLOBALS = table.freeze({})
+local function chunkMaker(): (src: string, name: string, env: any) -> Helper
+	local factories: { [string]: { [string]: any } } = {}
+	return function(src: string, name: string, env: any): Helper
+		local byName = factories[name]
+		if byName == nil then
+			byName = {}
+			factories[name] = byName
+		end
+		local factory = byName[src]
+		if factory == nil then
+			local compiled, problem = loadstring(FACTORY_HEAD .. src .. FACTORY_TAIL, name)
+			if compiled == nil then
+				-- a source that can't compile reports as itself
+				assert(loadstring(src, name))
+				error(problem, 0)
+			end
+			factory = compiled
+			byName[src] = factory
+		end
+		setfenv(factory, env)
+		local chunk = factory()
+		setfenv(factory, PARKED_GLOBALS)
+		return chunk
+	end
+end
+
 -- the runner: test, its counts and finish
 local function runner(importsOnly: boolean)
 	local passed, failed = 0, {}
@@ -287,6 +323,7 @@ function RaveSuite.new(...: string): Suite
 		Plan = kitModules.Plan,
 		CLIENT = Kit.ClubLife.Client,
 		GLOBALS = GLOBALS,
+		sourceChunk = chunkMaker(),
 	})
 end
 

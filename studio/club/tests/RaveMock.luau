@@ -125,6 +125,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 	local CLUB_PARTS = suite.CLUB_PARTS
 	local enumProxy = suite.enumProxy
 	local GLOBALS = suite.GLOBALS
+	local sourceChunk = suite.sourceChunk
 	local Kit = suite.Kit
 	local Plan = suite.Plan
 	local CLIENT = suite.CLIENT
@@ -357,7 +358,11 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		local services =
 			{ RunService = runService, ReplicatedStorage = rs, Players = players, CollectionService = collection }
 		function methods.GetService(_: any, name: any)
-			return assert(services[name], "GetService " .. name)
+			local service = services[name]
+			if service == nil then
+				error("GetService " .. name, 0)
+			end
+			return service
 		end
 		-- ClubLife: Kit's client values, the test's maps and tempo
 		local life = new("Configuration", "ClubLife", rs)
@@ -657,25 +662,18 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 			workspace = w.ws,
 			script = s,
 			require = function(m: any)
-				-- a string require ("./Name" a sibling, "../Folder/Name" one in the parent's folder), as Roblox's
 				if type(m) == "string" then
-					local at = s.Parent
-					for part in string.gmatch(m, "[^/]+") do
-						if part == ".." then
-							at = data[at].parent
-						elseif part ~= "." then
-							at = methods.FindFirstChild(at, part)
-						end
-					end
-					m = at
+					m = RaveRoblox.fromPath(s.Parent, m)
 				end
 				local d = data[m]
 				if d ~= nil and d.module == nil and d.source ~= nil then
-					local f = assert(loadstring(d.source, d.sourceName))
-					setfenv(f, envFor(w, m))
-					d.module = f()
+					d.module = sourceChunk(d.source, d.sourceName, envFor(w, m))()
 				end
-				return assert(d and d.module, "require " .. tostring(m))
+				local module = if d ~= nil then d.module else nil
+				if not module then
+					error("require " .. tostring(m), 0)
+				end
+				return module
 			end,
 			Instance = {
 				new = function(class: any)
@@ -732,8 +730,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 
 	-- a script's source run in world w as `name`, its handlers labelled with it
 	local function run(w: any, name: string, src: string)
-		local f = assert(loadstring(src, name))
-		setfenv(f, envFor(w, w.scripts[name]))
+		local f = sourceChunk(src, name, envFor(w, w.scripts[name]))
 		state.writer = name
 		f()
 		state.writer = "-"
