@@ -123,10 +123,16 @@ def test_misc():
     check("segment_gap: an end inside", em.segment_gap(box, (0.0, 0.0), (5.0, 5.0)) == 0.0)
     check("stage_z: midway from the plane to the lowest underside at the trough",
           near(em.stage_z(16.0, _rings(), 6.0), (16.0 + 99.0 - 6.0) / 2))
-    square = [(110.0, -60.0), (130.0, -60.0), (130.0, -40.0), (110.0, -40.0)]
-    band = em.stands(CENTRE, [square], 40.0, 24.0, 5.5)
-    check("stands: from the nearest edge, its depth out, floor to head", near(band["InnerR"], 10.0)
-          and near(band["OuterR"], 34.0) and band["ZMin"] == 40.0 and near(band["ZMax"], 45.5), "%r" % band)
+    band = em.stands(220.0, 250.0, 30.0, 67.0)
+    check("stands: the wall out to the glazing, the roof's top to the drum's", band == dict(
+        InnerR=220.0, OuterR=250.0, ZMin=30.0, ZMax=67.0), "%r" % band)
+    for args in ((250.0, 220.0, 30.0, 67.0), (220.0, 250.0, 67.0, 30.0)):
+        try:
+            em.stands(*args)
+            refused = False
+        except ValueError:
+            refused = True
+        check("stands: an inverted band %r is refused" % (args,), refused)
     check("share_between", near(em.share_between(10.0, 20.0, 0.25), 12.5))
     check("azimuth", near(em.azimuth(CENTRE, (CENTRE[0], CENTRE[1] - 1)), 270.0))
 

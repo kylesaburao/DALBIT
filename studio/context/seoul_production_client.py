@@ -45,8 +45,7 @@ FIXTURES = SP["_part"]("seoul_production_rows")["fixtures"]  # the fixture model
 EM = SP["_part"]("seoul_production_emitters")   # the anchors' geometry
 KR = SP["_part"]("seoul_production_kitrig")     # the venue's Rig and the rig's names, Kit's
 RAMS = SP["_part"]("seoul_production_rams")     # the ripple's travel, Kit's (kit_travel)
-STADIUM = SP["_part"]("seoul_stadium")          # s2's view of s4's tower joints and their terraces
-TERRACE_DEPTH = SP["_part"]("seoul_towers_joint")["TERRACE_OUT"]  # s4's: how far a terrace stands out of its tower
+GLAZING_KEY = "glazingR"                        # s2's interface: the drum glazing's outer face
 NEW_ROW_KEYS = ("Set", "Cluster")               # a new laser set's row's own fields (RigTypes.StadiumRow)
 
 
@@ -150,15 +149,15 @@ def _client_spots(spots):
         Zone=dict(Min=_xyz(spots["Zone"]["Min"]), Max=_xyz(spots["Zone"]["Max"])))
 
 
-def _stands(ctx, floor):
-    """The terraces' band (seoul_production_emitters.stands): s4's foot-ring terraces round the three towers, from
-    their nearest edge to the floor's centre out TERRACE_DEPTH, from their floor to a standing head over it."""
-    joints = [STADIUM["tower_joint"](ctx, name) for name in STADIUM["TOWER_NAMES"]]
-    zs = {j[STADIUM["J_TERRACE"]][STADIUM["T_Z"]] for j in joints}
-    if len(zs) != 1:
-        raise ValueError("seoul_production_client: the towers' terraces stand at %d heights, expected one" % len(zs))
-    outlines = [j[STADIUM["J_RING"]][STADIUM["R_OUTLINE"]] for j in joints]
-    band = EM["stands"](floor["Centre"], outlines, zs.pop(), TERRACE_DEPTH, AVATAR_H)
+def _stands(ctx):
+    """The concourse roof's band inside the bowl (seoul_production_emitters.stands), from s2's interfaces: from the
+    first inner wall (washR) out to the glazing (glazingR), from the roof's top (washZ1) to the drum's top (drumTop).
+    glazingR has no placeholder, so the band needs s2's table."""
+    if GLAZING_KEY not in SP["_interfaces"](ctx):
+        raise ValueError("seoul_production_client: s2's Stadium interfaces have no %s for the Stands band"
+                         % GLAZING_KEY)
+    value = SP["_stadium_value"]
+    band = EM["stands"](value(ctx, "washR"), value(ctx, GLAZING_KEY), value(ctx, "washZ1"), value(ctx, "drumTop"))
     return {k: _r(v) for k, v in band.items()}
 
 
@@ -170,7 +169,7 @@ def _anchors(ctx, prod):
                 floor meets the bowl's wall, the lowest a beam aims at;
     Ceiling     the clearance plane, Kit's Clearance.OverFloor over the floor;
     RingGaps    the ring rig's clear windows round Rig.Rings, cut at Rig.CrossMembers and Rig.Hangers;
-    Stands      the terraces' band (_stands)."""
+    Stands      the concourse roof's band inside the bowl (_stands)."""
     rig, names = KR["rig"](), KR["names"]()["Anchor"]
     floor = prod["Spots"]["Floor"]
     c = floor["Centre"]
@@ -186,7 +185,7 @@ def _anchors(ctx, prod):
         names["Ceiling"]: dict(Z=_r(ceiling)),
         names["RingGaps"]: [dict(InnerR=_r(g["InnerR"]), OuterR=_r(g["OuterR"]), From=_r(g["From"]), To=_r(g["To"]),
                                  Z=dict(Built=_r(g["Z"]["Built"]), Lowest=_r(g["Z"]["Lowest"]))) for g in gaps],
-        names["Stands"]: _stands(ctx, floor),
+        names["Stands"]: _stands(ctx),
     }
     missing = [a for a in rig["Anchors"] if a not in out]
     if len(missing) > 0:
