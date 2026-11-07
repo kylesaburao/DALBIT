@@ -1,0 +1,279 @@
+--!strict
+-- LaserVenueShapes: the whole venue's shapes (brief 51 items 11, 15, 20, 39, 40, 41 and 46): every member emitter (or
+-- the venue's core, for the roof shapes) drawing one shape anchored to the venue (Anchors: the stage point, the floor's
+-- centre, the halo, the clearance plane, the ring rig's gaps). A shape that lights one beam per laser (item 1: a
+-- venue-wide shape is many lasers of one beam) lights its fan's middle beam. Mirrored shapes (item 6) are drawn by each
+-- pair's primary and mirrored to its partner; the star is symmetric by its one point (on the mirror's axis), the halo
+-- runs one way round, and the roof shapes aim each beam through its own gap. Targets are held to the clearance by LaserField (LaserClearance). Angles and lengths are
+-- Kit.LaserEngine.Shapes.Venue's; the turn the frame's (item 34). θ is an emitter's azimuth about the floor's centre.
+--   star         -- every beam meets the stage point (item 11); one beam per laser; a hit on each bar's downbeat
+--   ceiling      -- each fan across the floor to the rim opposite (θ + half a turn, its beams HaloSpread apart), at the
+--                -- clearance plane rising and dipping CeilingBob once a turn: a sheet just over heads (items 19, 26). A
+--                -- lens mounted within that band (the Edge posts) throws level or up from its own height
+--   halo         -- each fan on the halo's ring opposite, HaloSpread apart; a wave HaloWave of the ring long runs round
+--                -- it once a turn and lights the beams it covers (one way, item 6)
+--   columns      -- tower columns: each group fires across the ring at the group a step round in azimuth order (the
+--                -- step moving on each turn), its fan up that group's column from ColumnRise of its top's height
+--                -- over the halo to its top, at its top alone when that stands under the halo (brief 46 item 64's
+--                -- tower shapes, item 11)
+--   sunburst     -- the core's spokes from the floor's centre outward and up, each beam through the gap window at
+--                -- its spoke's azimuth to RoofLift over the ring rig (item 40); a hit on each beat (item 32). A stage
+--                -- lens throws its own azimuth's spoke; a stand-in at the bowl's side throws the one across the centre
+--   vortex       -- each core lens's beams run across its own share of the turn, staggered, through the gap windows
+--                -- there: together a spiral over the floor turning once a turn (item 31), each beam inside its lens's
+--                -- sector
+--   light_walls  -- each fan an upright curtain on the rim opposite, from the clearance plane (a lens within the
+--                -- ceiling's band: its own height) up Walls as seen across the floor, drifting the fan level's Drift
+--                -- once a turn
+--   grid_ceiling -- two crossed sheets at the ceiling's height: groups of odd and even place in azimuth order throw
+--                -- their fans along and across the stage's axis to the rim (item 33)
+--   sweep        -- the venue sweep (item 39, STAFF's LASER SWEEP; LaserNames' sweep, drawn here at the venue level):
+--                -- one beam per laser at the halo's ring opposite, all swinging Sweep either way once a turn
+-- Roof beams that can't thread a gap, and the roof shapes in a venue without gaps, stay under the rig (item 46).
+-- API:
+--   LaserVenueShapes.Shapes: { Shape }               the shapes this module draws
+--   LaserVenueShapes.Mirrored: { [Shape]: true }      the shapes drawn mirrored
+--   LaserVenueShapes.Roof: { [Shape]: true }          the roof shapes, drawn by the venue's core (LaserField's core)
+--   LaserVenueShapes.evaluate(shape, layout, frame, members) -> boolean
+--     writes every member's beams for the frame (members: emitter indices, nil every live one; a roof shape draws only
+--     the members in the core); false, writing nothing, for a shape this level doesn't draw
+-- Pure: no Roblox API, no Kit, no random source. Allocation: none. State: none. ModuleScript at
+-- ReplicatedStorage.DalbitClub.Show.Laser.LaserVenueShapes. Mirror of studio/club/client/Show/Laser/LaserVenueShapes.luau.
+-- Test: studio/club/tests/show/laser_venue_shapes.luau.
+local LaserClearance = require("./LaserClearance")
+local LaserField = require("./LaserField")
+local LaserNames = require("./LaserNames")
+
+type Layout = LaserField.Layout
+type Frame = LaserField.Frame
+type Shape = LaserNames.Shape
+
+local SHAPE = LaserNames.Shape
+local TURN = 2 * math.pi
+
+-- one beam: emitter i's beam c of its fan's n, and its place j among the shape's jn -> its target, lit, hit and whether
+-- it is a roof beam
+type Field = (
+	layout: Layout,
+	frame: Frame,
+	i: number,
+	c: number,
+	n: number,
+	j: number,
+	jn: number
+) -> (number, number, number, boolean, boolean, boolean)
+
+-- the halo's point at an azimuth about its centre
+local function rim(layout: Layout, a: number): (number, number)
+	local halo = layout.anchors.halo
+	return halo.centre.x + halo.rx * math.cos(a), halo.centre.y + halo.ry * math.sin(a)
+end
+
+-- the azimuth half a turn round from emitter i, and beam c of n's place HaloSpread apart about it
+local function opposite(layout: Layout, i: number, c: number, n: number): number
+	return layout.azimuth[i] + math.pi + (c - (n + 1) / 2) * math.rad(layout.tuning.Venue.HaloSpread)
+end
+
+-- a sheet's height for emitter i: z, or the lens's own height where the lens stands within the ceiling's band (at most
+-- CeilingBob over the plane), so a lens mounted at ceiling height throws level or up, never down into its own band
+local function sheetHeight(layout: Layout, i: number, z: number): number
+	local lens = layout.emitters[i].position.z
+	if lens <= layout.bounds.low + layout.tuning.Venue.CeilingBob then
+		return math.max(z, lens)
+	end
+	return z
+end
+
+-- the ceiling's height at the frame for emitter i: the clearance plane, rising CeilingBob and back once a turn
+local function ceiling(layout: Layout, frame: Frame, i: number): number
+	local bob = layout.tuning.Venue.CeilingBob * (1 - math.cos(LaserField.turn(frame))) / 2
+	return sheetHeight(layout, i, layout.bounds.low + bob)
+end
+
+-- the azimuth of emitter i's spoke: a stage set's lens (on the deck, facing out) throws its own; any other core lens
+-- stands at the bowl's side facing in (LaserScan: today's lenses fire inward) and throws the spoke across the centre
+local function spoke(layout: Layout, i: number): number
+	local theta = layout.azimuth[i]
+	return if layout.emitters[i].stage then theta else theta + math.pi
+end
+
+-- the far point where the line from (x, y) along (dx, dy) leaves the halo's ellipse; nil when it misses it
+local function rimAlong(layout: Layout, x: number, y: number, dx: number, dy: number): (number?, number?)
+	local halo = layout.anchors.halo
+	local px, py = (x - halo.centre.x) / halo.rx, (y - halo.centre.y) / halo.ry
+	local qx, qy = dx / halo.rx, dy / halo.ry
+	local a, half, c = qx * qx + qy * qy, px * qx + py * qy, px * px + py * py - 1
+	local disc = half * half - a * c
+	if a <= 0 or disc < 0 then
+		return nil, nil
+	end
+	local t = (-half + math.sqrt(disc)) / a
+	return x + t * dx, y + t * dy
+end
+
+-- a roof beam's end: through the gap window at the azimuth, else under the rig
+local function roof(layout: Layout, i: number, a: number): (number, number, number, boolean)
+	local e = layout.emitters[i]
+	return LaserClearance.roofTarget(layout.bounds, e.position, a, layout.tuning.Venue.RoofLift)
+end
+
+-- whether a beam is its fan's middle
+local function middle(c: number, n: number): boolean
+	return c == (n + 1) // 2
+end
+
+local FIELDS: { [Shape]: Field } = {
+	[SHAPE.Star] = function(layout, frame, _i, c, n)
+		local s = layout.anchors.stage
+		return s.x, s.y, s.z, middle(c, n), LaserField.hit(frame, layout.tuning, true), false
+	end,
+	[SHAPE.Ceiling] = function(layout, frame, i, c, n)
+		local x, y = rim(layout, opposite(layout, i, c, n))
+		return x, y, ceiling(layout, frame, i), true, false, false
+	end,
+	[SHAPE.Halo] = function(layout, frame, i, c, n)
+		local a = opposite(layout, i, c, n)
+		local x, y = rim(layout, a)
+		local lit = (a - LaserField.turn(frame)) % TURN < layout.tuning.Venue.HaloWave * TURN
+		return x, y, layout.anchors.halo.z, lit, false, false
+	end,
+	[SHAPE.Columns] = function(layout, frame, i, c, n)
+		local order = layout.groupOrder
+		local count = #order
+		local here = table.find(order, layout.groupOf[i]) or 1
+		local step = if count > 1 then 1 + math.floor(frame.bar / frame.turnBars) % (count - 1) else 0
+		local target = order[(here - 1 + step) % count + 1]
+		local centre, top = layout.groupCentre[target], layout.groupTop[target]
+		-- a column whose top stands under the halo is lit at its top alone
+		local low = top - layout.tuning.Venue.ColumnRise * math.max(0, top - layout.anchors.halo.z)
+		local share = if n > 1 then (c - 1) / (n - 1) else 1
+		return centre.x, centre.y, low + share * (top - low), true, false, false
+	end,
+	[SHAPE.Sunburst] = function(layout, frame, i, c, n, _j, jn)
+		local a = spoke(layout, i) + LaserField.spread(c, n) * math.pi * n / jn
+		local x, y, z, threaded = roof(layout, i, a)
+		return x, y, z, true, LaserField.hit(frame, layout.tuning, false), threaded
+	end,
+	[SHAPE.Vortex] = function(layout, frame, i, c, n, _j, jn)
+		-- each beam runs across its lens's own share of the turn and starts again, the fan's beams staggered through
+		-- it: the core's beams together turn round the floor once a turn
+		local run = (LaserField.turn(frame) / TURN + (c - 1) / n) % 1
+		local x, y, z, threaded = roof(layout, i, spoke(layout, i) + (2 * run - 1) * math.pi * n / jn)
+		return x, y, z, true, false, threaded
+	end,
+	[SHAPE.LightWalls] = function(layout, frame, i, c, n)
+		local drift = math.rad(layout.tuning.Fan.Drift) * LaserField.swing(frame, layout.tuning)
+		local a = layout.azimuth[i] + math.pi + drift * math.sin(LaserField.turn(frame))
+		local x, y = rim(layout, a)
+		local p = layout.emitters[i].position
+		local across = math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2)
+		local share = if n > 1 then (c - 1) / (n - 1) else 0
+		local base = sheetHeight(layout, i, layout.bounds.low)
+		local z = base + share * across * math.tan(math.rad(layout.tuning.Venue.Walls))
+		return x, y, z, true, false, false
+	end,
+	[SHAPE.GridCeiling] = function(layout, frame, i, c, n)
+		local odd = (table.find(layout.groupOrder, layout.groupOf[i]) or 1) % 2 == 1
+		local ux, uy = layout.axisX, layout.axisY
+		if not odd then
+			ux, uy = -uy, ux
+		end
+		local p, f = layout.emitters[i].position, layout.anchors.floorCentre
+		if (f.x - p.x) * ux + (f.y - p.y) * uy < 0 then
+			ux, uy = -ux, -uy
+		end
+		local turn = (c - (n + 1) / 2) * math.rad(layout.tuning.Venue.HaloSpread)
+		local dx, dy = ux * math.cos(turn) - uy * math.sin(turn), ux * math.sin(turn) + uy * math.cos(turn)
+		local x, y = rimAlong(layout, p.x, p.y, dx, dy)
+		if x == nil or y == nil then
+			x, y = rim(layout, opposite(layout, i, c, n))
+		end
+		return x :: number, y :: number, ceiling(layout, frame, i), true, false, false
+	end,
+	[SHAPE.Sweep] = function(layout, frame, i, c, n)
+		local swing = math.rad(layout.tuning.Venue.Sweep) * LaserField.swing(frame, layout.tuning)
+		local x, y = rim(layout, layout.azimuth[i] + math.pi + swing * math.sin(LaserField.turn(frame)))
+		return x, y, layout.anchors.halo.z, middle(c, n), false, false
+	end,
+}
+
+local MIRRORED: { [Shape]: true } = {
+	[SHAPE.Ceiling] = true,
+	[SHAPE.Columns] = true,
+	[SHAPE.LightWalls] = true,
+	[SHAPE.GridCeiling] = true,
+	[SHAPE.Sweep] = true,
+}
+local ROOF: { [Shape]: true } = { [SHAPE.Sunburst] = true, [SHAPE.Vortex] = true }
+
+local SHAPES: { Shape } = {}
+for shape in FIELDS do
+	table.insert(SHAPES, shape)
+end
+table.sort(SHAPES)
+
+local LaserVenueShapes = {}
+
+LaserVenueShapes.Shapes = table.freeze(SHAPES)
+LaserVenueShapes.Mirrored = table.freeze(MIRRORED)
+LaserVenueShapes.Roof = table.freeze(ROOF)
+
+-- one emitter's fan beams by the field, the rest dark; mirrored to its partner when the shape mirrors
+local function draw(layout: Layout, frame: Frame, field: Field, i: number, j0: number, jn: number, mirrored: boolean)
+	local first, n = LaserField.fanBeams(layout, i)
+	for k = 1, #layout.beams[i] do
+		local c = k - first + 1
+		if c >= 1 and c <= n then
+			local x, y, z, lit, hit, isRoof = field(layout, frame, i, c, n, j0 + c, jn)
+			if mirrored then
+				LaserField.putPair(layout, i, k, x, y, z, lit, hit)
+			else
+				LaserField.put(layout, i, k, x, y, z, lit, hit, isRoof)
+			end
+		elseif mirrored then
+			LaserField.dark(layout, i, k)
+		else
+			local b = layout.beams[i][k]
+			b.lit, b.hit = false, false
+		end
+	end
+end
+
+-- the roof shapes: the members in the core, numbered round it
+local function drawRoof(layout: Layout, frame: Frame, field: Field)
+	local count = 0
+	for _, i in layout.core do
+		if layout.member[i] then
+			count += 1
+		end
+	end
+	local place = 0
+	for _, i in layout.core do
+		if layout.member[i] then
+			local _, n = LaserField.fanBeams(layout, i)
+			draw(layout, frame, field, i, place * n, count * n, false)
+			place += 1
+		end
+	end
+end
+
+function LaserVenueShapes.evaluate(shape: Shape, layout: Layout, frame: Frame, members: { number }?): boolean
+	local field = FIELDS[shape]
+	if field == nil then
+		return false
+	end
+	local list = LaserField.select(layout, members)
+	if ROOF[shape] then
+		drawRoof(layout, frame, field)
+		return true
+	end
+	local mirrored = MIRRORED[shape] == true
+	for _, i in list do
+		if layout.member[i] and (not mirrored or LaserField.leads(layout, i)) then
+			draw(layout, frame, field, i, 0, 0, mirrored)
+		end
+	end
+	return true
+end
+
+return table.freeze(LaserVenueShapes)
