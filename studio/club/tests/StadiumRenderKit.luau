@@ -730,16 +730,14 @@ local function addLaserHelpers(K: World)
 	-- bounds of the plan's anchors under the venue's Rig.Clearance
 	do
 		local RigRows = require("../client/RigRows")
+		local RigTypes = require("../client/RigTypes")
 		local LaserHeadroom = require("../client/Show/Laser/LaserHeadroom")
 		local venueId = K.SeoulRoom.Venue
 		local P = K.SeoulShowPlan.Production
 		local rig = K.Kit.ShowVenues[venueId].Rig
-		local rows = RigRows.stadium(
-			{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors } :: any,
-			rig,
-			K.Kit.LaserRigNames,
-			K.ClubWarn.new("StadiumRenderKit", K.record)
-		)
+		local production: RigTypes.StadiumProduction =
+			{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors }
+		local rows = RigRows.stadium(production, rig, K.Kit.LaserRigNames, K.ClubWarn.new("StadiumRenderKit", K.record))
 		local byId: { [string]: any } = {}
 		for _, e in rows do
 			byId[e.id] = e
