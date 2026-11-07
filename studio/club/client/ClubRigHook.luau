@@ -14,13 +14,21 @@
 --       back), and s.vipLevels its VIP tile levels (nil for the inlay's own). Unasked and unset, every look is
 --       ClubRig's own.
 --   ClubRigHook.roleColor(s, role, own, ownLens, accent, accentLens) -> (Color3?, Color3?)
---       a bus colour role (RaveBus.ROLE) as ClubRig's light and lens colours: White its white, Blue the wash's blue,
---       Accent the accent given (nil with none), Wash the wash's own given; an unknown role is nil, with a warning
+--       a bus colour role (RaveBus.ROLE) as ClubRig's light and lens colours, by the bus's colour rule (BusColour.pick)
+--       over ECLIPSE's colours: White its white, Blue the wash's blue, Accent the accent given (nil with none), Wash the
+--       wash's own given; an unknown role is nil, with a warning
+--   ClubRigHook.wash(s, wash, own, ownLens) -> (Color3, Color3)
+--       the bus's wash (RaveBuses.Wash: from role, to role, mix) over the room's own colours own and ownLens, by
+--       BusColour.wash over the same colours with the rave's accent (s.raveAccent, s.raveAccentLens): the light's and the
+--       lens's Color3 lerps by mix held to 0..1, or own and ownLens while either end of either has no colour; each
+--       unknown role warned as roleColor's
 --   ClubRigHook.warnOnce(s, reason)  -- a warning said once per reason (rules "No silent failures")
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigHook. Mirror of studio/club/client/ClubRigHook.luau in the
 -- project folder.
+local BusColour = require("./BusColour")
 local ClubRigNames = require("./ClubRigNames")
 local ClubRigState = require("./ClubRigState")
+local RaveBuses = require("./RaveBuses")
 
 type State = ClubRigState.State
 
@@ -86,6 +94,16 @@ function ClubRigHook.ask(s: State)
 	s.vipLevels = if room ~= nil then room.vip else nil
 end
 
+-- an unknown bus colour role's warning, once per role
+local function unknownRole(s: State, role: string)
+	ClubRigHook.warnOnce(s, "an unknown colour role on the bus keeps the room's own colour (" .. tostring(role) .. ")")
+end
+
+-- BusColour's blend for Color3s: the engine's Lerp
+local function lerpColour(from: Color3, to: Color3, mix: number): Color3
+	return from:Lerp(to, mix)
+end
+
 function ClubRigHook.roleColor(
 	s: State,
 	role: string,
@@ -95,17 +113,28 @@ function ClubRigHook.roleColor(
 	accentLens: Color3?
 ): (Color3?, Color3?)
 	local ROLE, c = s.bus.ROLE, s.cfg
-	if role == ROLE.White then
-		return c.white, c.lensWhite
-	elseif role == ROLE.Blue then
-		return c.washB, c.lensB
-	elseif role == ROLE.Accent then
-		return accent, accentLens
-	elseif role == ROLE.Wash then
-		return own, ownLens
+	local light, known = BusColour.pick(ROLE, role, c.white, c.washB, accent, own)
+	if not known then
+		unknownRole(s, role)
+		return nil, nil
 	end
-	ClubRigHook.warnOnce(s, "an unknown colour role on the bus keeps the room's own colour (" .. tostring(role) .. ")")
-	return nil, nil
+	return light, (BusColour.pick(ROLE, role, c.lensWhite, c.lensB, accentLens, ownLens))
+end
+
+function ClubRigHook.wash(s: State, wash: RaveBuses.Wash, own: Color3, ownLens: Color3): (Color3, Color3)
+	local ROLE, c = s.bus.ROLE, s.cfg
+	local light, unknownFrom, unknownTo = BusColour.wash(ROLE, wash, c.white, c.washB, s.raveAccent, own, lerpColour)
+	if unknownFrom ~= nil then
+		unknownRole(s, unknownFrom)
+	end
+	if unknownTo ~= nil then
+		unknownRole(s, unknownTo)
+	end
+	local lens = BusColour.wash(ROLE, wash, c.lensWhite, c.lensB, s.raveAccentLens, ownLens, lerpColour)
+	if light ~= nil and lens ~= nil then
+		return light, lens
+	end
+	return own, ownLens
 end
 
 return table.freeze(ClubRigHook)

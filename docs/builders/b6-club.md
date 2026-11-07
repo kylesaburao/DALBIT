@@ -39,9 +39,11 @@ rave.sh on 884d8915: 97 passed, 0 failed.
 
 **Item 65's limit.** z 30, the top of the band above the first inner wall. From the built rows: inner wall and opening heads 26.67 at R 223.6-223.7; the 24 wash lamps' round LED lenses 27.31-29.48 at R 222.3 (read as the user's "circle LED"; the Glow cove ring at z 27.31-27.48, R 235.6 is on the concourse soffit behind the wall); fascia 26.67-30, brass line 30.02-30.19. The real doors are outside this wall, R 248.6, head 12. The director took z 30 and told the user they may overrule it; the value is one line in `seoul_production_client.py` plus a regeneration. Built fans (`laser_rays`) still clip at the built `LaserMinZ`; they show only with scanning off.
 
+**Item 78, closed on main:** the white-violet blob was the stadium's peak fog puff. The puff takes `Rave.Haze.Emission` (`StadiumBlasts` passes it as `puffEmission`, `ClubBlasts` reads it) and `Blasts.Fog.PuffShare` 0.5 (4af479cf, ce866e0a). The jets, `Blasts.Co2`: Size { 2, 8 }, Brightness 1, LightInfluence 0.2, Rate ECLIPSE's (cf2567b0). The floor pool `PatchT` 0.45 (47c8369e). Seen in Play: blob gone; the user accepted the jets ("One more step, then accept"). MOONLIGHT's Bloom reads Threshold 0.5 and Intensity 1.8, TestPlace2's 2 and 1, so judge look in MOONLIGHT.
+
 ## In flight
 
-**Item 78, on main:** the white-violet blob was the CO2 jets (`StadiumBlasts`, forced with `BlastsForceCo2At`), so `Blasts.Co2` is thinned: Size { 1.2, 5 }, Rate 45, Brightness 0.7 (5c6cc2cd). Floor pool `PatchT` 0.35, `PatchHaloScale` 2.2 (2e5be8a9), set from captures at 0.5; the quad lies flat since cff65ee7. Not yet seen in Play at these values. MOONLIGHT's Bloom reads Threshold 0.5 and Intensity 1.8, TestPlace2's 2 and 1, so judge look in MOONLIGHT.
+Nothing.
 
 ## Next Play list
 

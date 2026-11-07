@@ -1,9 +1,10 @@
 --!strict
--- A venue rig's colours for a rig with no ClubRig script (StadiumRig, RigStadium, brief 46 items 7 and 49): one
--- frame's wash, each head's colour, each laser ray's and the LED strips' tint. The wash and the ray carry over ClubRigLook.wash and
--- busWash, ClubRigHook.roleColor and LaserAims.writeRoom's ray rule; the heads and strips are mostly colour with white on
--- hits (the user: "Mostly colour, like the lasers"), which only this rig has. Pure Luau, no Roblox API: the colours (Vec3,
--- linear RGB), the bus's role names and the warn are passed in.
+-- A venue rig's colours for a rig with no ClubRig script (StadiumRig, RigStadium, brief 46 items 7 and 49): one frame's
+-- wash, each head's colour, each laser ray's and the LED strips' tint. The wash is the bus's colour rule's (BusColour,
+-- which ClubRigHook shares) with the accent as the venue's own wash, and the ray carries over LaserAims.writeRoom's ray
+-- rule; the heads and strips are mostly colour with white on hits (the user: "Mostly colour, like the lasers"), which
+-- only this rig has. Pure Luau, no Roblox API: the colours (Vec3, linear RGB), the bus's role names and the warn are
+-- passed in.
 --   VenueColours.new(colours, roles, warn) -> Colours
 --     colours.white and colours.blue the rig's white and the wash's blue, colours.accents each room accent's colour
 --     (RoomSettings.Accents' pairing, the caller's); roles the bus's colour roles (its ROLE); warn prints one warning
@@ -11,9 +12,9 @@
 --   VenueColours.frame(c, accent, wash, lasersTakeAccent)
 --     this frame's colours: accent the frame's room accent (an accent colours doesn't hold keeps the last, warned), wash
 --     the bus's wash (from role, to role, mix; nil: the accent alone), lasersTakeAccent whether the level's fixtures
---     take the accent on the lasers. The wash's colour is the accent, or with a wash the lerp from `from` to `to` by mix
---     (held to 0..1), each role's colour White white, Blue blue, Accent the accent, Wash the accent; a role that names
---     none of them leaves the accent alone, warned
+--     take the accent on the lasers. The wash's colour is the accent, or with a wash BusColour.wash's lerp from `from` to
+--     `to` by mix (held to 0..1), each role's colour White white, Blue blue, Accent the accent, Wash the accent (this
+--     rig's own wash); a role that names none of them leaves the accent alone, warned
 --   VenueColours.hits(c, lasers, flash)
 --     this frame's hits, after frame. lasers the room's laser frames (nil: none): a lit ray of role impact_white is the
 --     heads' hit, so they go white on the frames the lasers do, an accepted stab or heartbeat. flash the room's strobe
@@ -32,6 +33,7 @@
 -- Each Vec3 returned is read-only and good until the next frame. Allocation per frame: none. State: each handle's own;
 -- the module holds none. Test: studio/club/tests/show/venue_colours.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueColours. Mirror of studio/club/client/VenueColours.luau.
+local BusColour = require("./BusColour")
 local ClubWarn = require("./ClubWarn")
 local RaveBuses = require("./RaveBuses")
 local RoomLights = require("./RoomLights")
@@ -66,6 +68,8 @@ export type Colours = {
 	wash: Vec3,
 	-- the lerped wash's one record, refilled
 	mixed: Vec3,
+	-- BusColour.wash's blend: the lerp into mixed
+	blend: (from: Vec3, to: Vec3, mix: number) -> Vec3,
 	lasersTakeAccent: boolean,
 	headHit: boolean,
 	stripHit: boolean,
@@ -76,31 +80,24 @@ local VenueColours = {}
 VenueColours.HitTint = HIT_TINT
 
 function VenueColours.new(colours: Palette, roles: RaveBuses.Roles, warn: (message: string) -> ()): Colours
+	local mixed: Vec3 = { x = 0, y = 0, z = 0 }
+	local function blend(from: Vec3, to: Vec3, m: number): Vec3
+		mixed.x, mixed.y, mixed.z =
+			from.x + (to.x - from.x) * m, from.y + (to.y - from.y) * m, from.z + (to.z - from.z) * m
+		return mixed
+	end
 	return {
 		palette = colours,
 		roles = roles,
 		warnOnce = ClubWarn.new(MODULE, warn),
 		accent = colours.white,
 		wash = colours.white,
-		mixed = { x = 0, y = 0, z = 0 },
+		mixed = mixed,
+		blend = blend,
 		lasersTakeAccent = true,
 		headHit = false,
 		stripHit = false,
 	}
-end
-
--- a bus colour role's colour this frame (the accent is the wash's own), or nil, warned
-local function roleColour(c: Colours, role: string): Vec3?
-	local roles = c.roles
-	if role == roles.White then
-		return c.palette.white
-	elseif role == roles.Blue then
-		return c.palette.blue
-	elseif role == roles.Accent or role == roles.Wash then
-		return c.accent
-	end
-	c.warnOnce(NO_ROLE, role)
-	return nil
 end
 
 function VenueColours.frame(c: Colours, accent: RoomAccent, wash: RaveBuses.Wash?, lasersTakeAccent: boolean)
@@ -115,13 +112,17 @@ function VenueColours.frame(c: Colours, accent: RoomAccent, wash: RaveBuses.Wash
 	if wash == nil then
 		return
 	end
-	local from, to = roleColour(c, wash.from), roleColour(c, wash.to)
-	if from == nil or to == nil then
-		return
+	local p = c.palette
+	local mixed, unknownFrom, unknownTo = BusColour.wash(c.roles, wash, p.white, p.blue, c.accent, c.accent, c.blend)
+	if unknownFrom ~= nil then
+		c.warnOnce(NO_ROLE, unknownFrom)
 	end
-	local m, out = math.clamp(wash.mix, 0, 1), c.mixed
-	out.x, out.y, out.z = from.x + (to.x - from.x) * m, from.y + (to.y - from.y) * m, from.z + (to.z - from.z) * m
-	c.wash = out
+	if unknownTo ~= nil then
+		c.warnOnce(NO_ROLE, unknownTo)
+	end
+	if mixed ~= nil then
+		c.wash = mixed
+	end
 end
 
 -- whether a lit ray of these frames is on a hit
