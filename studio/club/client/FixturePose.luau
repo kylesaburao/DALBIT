@@ -1,6 +1,6 @@
 --!strict
 -- A venue rig's fixtures as the show core asks for them (brief 42 answers 143 and 144): the pure half of the renderer
--- for a rig with no ClubRig script (StadiumRig, VenueRigSession). It turns one frame's intents into what a fixture
+-- for a rig with no ClubRig script (StadiumRig, RigStadium). It turns one frame's intents into what a fixture
 -- shows: a moving head's pan and tilt, slewed under its manifest limits, and its light; a laser beam's level and its
 -- yaw across its built fan. Pure Luau, no Roblox API: the intents, limits and values are passed in.
 -- Conventions (Show/Aim): mount-local neutral beam -Z, pan positive toward +X about local Y, tilt positive up, in

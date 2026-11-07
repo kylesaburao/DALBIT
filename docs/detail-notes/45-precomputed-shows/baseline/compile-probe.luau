@@ -20,7 +20,7 @@ instrumented=instrumented:gsub("return table.freeze%(RaveRigVenue%)","RaveRigVen
 local clone=original:Clone();clone.Name="SeoulCompileMeasurement";clone.Source=instrumented;clone.Parent=club
 local state={clone=clone,status="starting",parity={}}
 _G.SeoulCompileMeasurement=state
-for _,name in {'RaveRigVenue','VenueShow','VenueTrack','VenueRigSession','SeoulManifest','SeoulRoom'}do
+for _,name in {'RaveRigVenue','VenueShow','VenueTrack','RigStadium','SeoulManifest','SeoulRoom'}do
  local s=club[name].Source;local sum=0;for i=1,#s do sum=(sum*31+string.byte(s,i))%1000000007 end;state.parity[name]={length=#s,checksum=sum}
 end
 task.spawn(function()

@@ -7,19 +7,23 @@
 --     DalbitContext (as CityScreens finds Kit, BuildRoot's first choice); Context.Finish; VenueNames, from
 --     ReplicatedStorage.DalbitClub; and each section module present beside this one (SeoulNames.Modules).
 --   SeoulBuild.buildWith(folder, deps) -> Model: a Model named SeoulNames.Root, built unparented and parented into
---     folder when whole, carrying BuildVersion (Root.version). It holds the six section models (SeoulNames.Models) in
---     SeoulPlan's fixed order: Site, Stadium, Production, Towers, Below, Roof. For each, when its module is present
---     and its plan table isn't empty, it calls the module's build(sectionModel, plan, kit) with the whole plan, then
---     yields; a section it skips warns once, naming the reason.
+--     folder when whole, carrying BuildVersion (Root.version, the last whole-root build) and all six section versions
+--     (SeoulNames.Attr.SectionVersion, Root.version too; SeoulGraft moves one on after that). It holds the six section
+--     models (SeoulNames.Models) in SeoulPlan's fixed order: Site, Stadium, Production, Towers, Below, Roof. For each,
+--     when its module is present and its plan table isn't empty, it calls the module's build(sectionModel, plan, kit)
+--     with the whole plan, then yields; a section it skips warns once, naming the reason.
 --   SeoulBuild.swap(built) -> Model: a sibling build's swap. The live Workspace.DalbitSeoul goes to ServerStorage as
---     <Root><SeoulNames.BackupSuffix> (refusing an existing backup) and built takes its place, moved a chunk per write
---     (Root.chunk parts) with a task.wait() after each, as Build5o.swap moves. It refuses a built root already in the
---     DataModel and a Workspace holding more than one root, so there is never a duplicate.
+--     <Root><SeoulNames.BackupSuffix> (refusing an existing backup) and built takes its place. It refuses a built root
+--     already in the DataModel and a Workspace holding more than one root, so there is never a duplicate. The result
+--     is the same tree with the same names; a Model it splits keeps its PrimaryPart.
+-- The move is SwapMover's. Its limit is Root.chunk + Kit.SeoulSwap.overCap parts: no single write and no stretch between
+-- yields moves more, across both trees of a swap, and each tree is scanned once, before anything moves.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulBuild. Mirror of studio/context/SeoulBuild.luau in the project
 -- folder.
 local ServerStorage = game:GetService("ServerStorage")
 local SeoulNames = require("./SeoulNames")
 local SeoulParts = require("./SeoulParts")
+local SwapMover = require("./SwapMover")
 
 type SeoulPlan = SeoulParts.SeoulPlan
 type SeoulKit = SeoulParts.SeoulKit
@@ -59,6 +63,7 @@ function SeoulBuild.buildWith(folder: Instance, deps: Deps): Model
 	root.Name = SeoulNames.Root
 	root:SetAttribute(SeoulNames.Attr.BuildVersion, plan.Root.version)
 	for _, s in sections(plan) do
+		root:SetAttribute(SeoulNames.Attr.SectionVersion[s.model], plan.Root.version)
 		local m = Instance.new("Model")
 		m.Name = s.model
 		m.Parent = root
@@ -74,6 +79,10 @@ function SeoulBuild.buildWith(folder: Instance, deps: Deps): Model
 	end
 	root.Parent = folder
 	return root
+end
+
+local function requireKit()
+	return require(script.Parent.Parent.DalbitBuild.Kit)
 end
 
 function SeoulBuild.deps(): Deps
@@ -92,7 +101,7 @@ function SeoulBuild.deps(): Deps
 	return {
 		plan = plan,
 		kit = {
-			Kit = require(script.Parent.Parent.DalbitBuild.Kit),
+			Kit = requireKit(),
 			Finish = require("./Context").Finish,
 			Walls = require(script.Parent.Parent.DalbitBuild.Build.Walls),
 			VenueNames = require(game:GetService("ReplicatedStorage").DalbitClub.VenueNames),
@@ -106,47 +115,6 @@ function SeoulBuild.build(folder: Instance): Model
 end
 
 -- ---------------------------------------------------------------- swap into the place
-local function partsOver(inst: Instance, cap: number): boolean
-	local n = 0
-	for _, d in inst:GetDescendants() do
-		if d:IsA("BasePart") then
-			n += 1
-			if n > cap then
-				return true
-			end
-		end
-	end
-	return false
-end
-
-local function holdsContainers(inst: Instance): boolean
-	for _, c in inst:GetChildren() do
-		if c:IsA("Model") or c:IsA("Folder") then
-			return true
-		end
-	end
-	return false
-end
-
--- Moves inst into parent (nil: out of the DataModel) a chunk per write with a task.wait() after each: a container over
--- cap parts that holds containers moves empty and its children follow one by one; anything else moves whole.
-local function move(inst: Instance, parent: Instance?, cap: number)
-	if not partsOver(inst, cap) or not holdsContainers(inst) then
-		inst.Parent = parent
-		task.wait()
-		return
-	end
-	local kids = inst:GetChildren()
-	for _, k in kids do
-		move(k, nil, cap)
-	end
-	inst.Parent = parent
-	task.wait()
-	for _, k in kids do
-		move(k, inst, cap)
-	end
-end
-
 local function roots(): { Instance }
 	local out = {}
 	for _, c in workspace:GetChildren() do
@@ -158,22 +126,27 @@ local function roots(): { Instance }
 end
 
 function SeoulBuild.swap(built: Model): Model
-	local cap = require("./SeoulPlan").Root.chunk
+	local limit = require("./SeoulPlan").Root.chunk + requireKit().SeoulSwap.overCap
 	assert(not built:IsDescendantOf(game), `SeoulBuild.swap: the new {SeoulNames.Root} must be outside the DataModel`)
 	local live = roots()
 	assert(#live <= 1, `SeoulBuild.swap: Workspace holds {#live} {SeoulNames.Root} models; keep one before a swap`)
+	local backup = SeoulNames.Root .. SeoulNames.BackupSuffix
 	if #live == 1 then
-		local old = live[1]
-		local backup = SeoulNames.Root .. SeoulNames.BackupSuffix
 		assert(
 			ServerStorage:FindFirstChild(backup) == nil,
 			`SeoulBuild.swap: ServerStorage.{backup} exists already: delete it or keep the live {SeoulNames.Root}`
 		)
-		old.Name = backup
-		move(old, ServerStorage, cap)
+	end
+	local builtMove = SwapMover.plan(built, limit)
+	local pace = SwapMover.pacer(limit)
+	if #live == 1 then
+		local oldMove = SwapMover.plan(live[1], limit)
+		live[1].Name = backup
+		SwapMover.run(oldMove, ServerStorage, pace)
 	end
 	built.Name = SeoulNames.Root
-	move(built, workspace, cap)
+	SwapMover.run(builtMove, workspace, pace)
+	task.wait()
 	return built
 end
 

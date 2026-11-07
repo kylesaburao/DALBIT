@@ -4,12 +4,13 @@
 -- a warning) and with one stand-in section, whose build stamps a part and fills two chunks through SeoulParts; with
 -- every section's table non-empty and a stand-in for each but Roof (the five build in order, Roof warns that its module
 -- is absent), then with Roof's stand-in present and its table empty (it isn't run and warns); then SeoulBuild.swap
--- twice into the mock Workspace (the second keeps the first as the backup) and a third, refused.
+-- twice into the mock Workspace (the second keeps the first as the backup) and a third, refused. The root carries all
+-- six section versions and no section model carries an attribute.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_core.luau kit studio/context/SeoulParts.luau studio/context/SeoulBuild.luau
+--     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_core.luau kit studio/context/SeoulParts.luau studio/context/SwapMover.luau studio/context/SeoulBuild.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
-local kitSrc, partsSrc, buildSrc = ...
-assert(kitSrc and partsSrc and buildSrc, "pass Kit, SeoulParts.luau and SeoulBuild.luau as sources (see the header)")
+local kitSrc, partsSrc, moverSrc, buildSrc = ...
+assert(kitSrc and partsSrc and moverSrc and buildSrc, "pass the sources the header names")
 local Mock = require("./seoul_mock")
 local SeoulNames = require("../SeoulNames")
 local SeoulPlan = require("../SeoulPlan")
@@ -23,9 +24,20 @@ local function check(ok: boolean, what: string)
 end
 
 local SeoulParts = Mock.load(partsSrc, "SeoulParts", { SeoulNames = SeoulNames, SeoulPlan = SeoulPlan })
-local SeoulBuild =
-	Mock.load(buildSrc, "SeoulBuild", { SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulPlan = SeoulPlan })
 local kit = Mock.seoulKit(kitSrc)
+-- SeoulBuild's DalbitBuild holds Kit, which require answers by name
+local KIT = "Kit"
+local dalbitBuild = Mock.new("Folder")
+dalbitBuild[KIT] = KIT
+local SwapMover = Mock.load(moverSrc, "SwapMover", {})
+local SeoulBuild = Mock.load(buildSrc, "SeoulBuild", {
+	SeoulNames = SeoulNames,
+	SeoulParts = SeoulParts,
+	SwapMover = SwapMover,
+	SeoulPlan = SeoulPlan,
+	DalbitBuild = dalbitBuild,
+	[KIT] = kit.Kit,
+})
 local M = SeoulNames.Models
 local ORDER = { M.Site, M.Stadium, M.Production, M.Towers, M.Below, M.Roof }
 
@@ -44,6 +56,11 @@ check(
 	"the six section models in order: " .. table.concat(names, ",")
 )
 check(root:GetAttribute(SeoulNames.Attr.BuildVersion) == SeoulPlan.Root.version, "BuildVersion is Root.version")
+for _, section in ORDER do
+	local attr = SeoulNames.Attr.SectionVersion[section]
+	check(attr ~= nil and root:GetAttribute(attr) == SeoulPlan.Root.version, `{section}'s version is Root.version`)
+	check(next(root:FindFirstChild(section):GetAttributes()) == nil, `the {section} model carries no attribute`)
+end
 check(#Mock.warnings == #ORDER, `each skipped section warns once ({#Mock.warnings} warnings)`)
 for i, w in Mock.warnings do
 	local module = SeoulNames.Modules[ORDER[i]]
