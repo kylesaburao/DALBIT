@@ -1,11 +1,11 @@
 #!/bin/sh
-# sh studio/club/tests/show/eclipse_proofs.sh [ref]
+# Usage: sh studio/club/tests/show/eclipse_proofs.sh [ref]
 # Proves a change leaves the venues' show core alone at compile level. It runs eclipse_dump.luau (ECLIPSE's
 # EclipseRoom.build, VenueTrack.compile and RoomShow.evaluate values and hashes) and flash_probe.luau (the flash limits'
 # outcome on the Hanmadang show); each one's header says what it covers and leaves out.
 #
-# Run from the repo root. With no ref it prints both dumps, and fails when one does not reach DONE; the offline suite
-# runs this form. With a git ref it extracts the ref's studio/ to a temp folder, runs the working tree's two dump files
+# Run by hand from the repo root; no suite runs it. With no ref it prints both dumps, and fails when one does not reach
+# DONE. With a git ref it extracts the ref's studio/ to a temp folder, runs the working tree's two dump files
 # over the ref's sources (through the ref's own luau_bundle.py, which reads Kit beside itself, so the ref needs only that
 # runner, KitShim and the modules the dumps require), runs them on the working tree, uncommitted changes included, and
 # compares. It ends with ECLIPSE PROOFS SAME, or with the first differences and ECLIPSE PROOFS DIFF.

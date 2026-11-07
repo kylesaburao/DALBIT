@@ -21,7 +21,7 @@
 --   VenueStep.jumped(pos, lastPos, dt, speed, beat) -> boolean
 --     whether the music jumped this frame (a seek): its TimePosition pos moved more than beat seconds off its run from
 --     the last frame's lastPos (dt seconds at PlaybackSpeed speed); false on the first frame (lastPos nil). The input's
---     jumped for begin, shared by every rig session (RaveRigSession's beat length, VenueRigSession's nominal beat)
+--     jumped for begin, shared by every rig session (RigClub's beat length, RigStadium's nominal beat)
 --   VenueStep.lasers(frame) -> (lasers?, arch?)
 --     the room's laser and architecture frames for RaveRigRoom.feed: each nil when the frame has no room row or its
 --     family has no intent (hasLasers, hasArch)

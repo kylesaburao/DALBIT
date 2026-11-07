@@ -28,7 +28,9 @@ with a log, before every merge) runs every offline suite in turn: each test
 file under a `tests` directory whose header names its command
 (`-- luau studio/...`, `# sh studio/...`, an indented `python3 studio/...` in
 a docstring, or "Run from the repo root: <command>"). A new suite joins by
-writing its command in its header. It prints `PASS <name> (<last line>)` or
+writing its command in its header; a test with no command is run by another
+suite's script, is a Studio script, or is a tool run by hand (`eclipse_proofs.sh`
+and its two dumps, whose header reads `Usage:` or `Run by:` first). It prints `PASS <name> (<last line>)` or
 `FAIL <name>` with the tail of the output, then `DONE <n> passed, <m> failed`,
 and exits nonzero on a failure. `--list` names the suites; `--only` and
 `--skip` pick them by name or part of it; `python3 studio/gates/which_suites.py
@@ -185,6 +187,37 @@ Reflectance, CanTouch, CastShadow and UsePartColor). It cannot see union
 geometry (only the bounding box), names, hierarchy, scripts or the Lighting
 service; check those separately (the kit-lock session compared a names +
 class + PrimaryPart tree of both builds and the SeatResponse source).
+
+### Seoul's trial diff: `SeoulFingerprint` and the plan diff
+
+For a Seoul section `SeoulFingerprint` covers the trial diff's blind spot.
+`S.diff(live, kit, false)` runs too, and `SeoulFingerprint.compare` of the same
+two sections adds, per node: ClassName, Name, the Snapshot line, Locked, sorted
+tags, sorted attributes with their types, and for each class what Snapshot doesn't
+read: a part's TopSurface, BottomSurface, AudioCanCollide, CanQuery and PivotOffset; a
+SpawnLocation's Duration; a Seat's Disabled; a light's Enabled; a Model's ModelStreamingMode and PrimaryPart; an
+Attachment's position and orientation; every Beam and ParticleEmitter field a
+constructor sets, with a Beam's attachments; a SurfaceGui, TextLabel and text
+constraint's fields; a Frame's size, position and background transparency; a
+ProximityPrompt's text, range and RequiresLineOfSight; an ObjectValue's target; a Wire's
+ends; a Script's Enabled, RunContext and Source; a ModuleScript's Source (the full list is the module's `FIELDS`). A reference is written by its target's path
+and values. A class or value it can't read never passes as equal: it marks its
+unit changed and names itself in `unknownClasses`, and `SeoulGraft` then lists it
+in `gapUnits`. The root's section versions sit above the section, so no section's
+print reads them. It compares only the properties `FIELDS` names, so a constructor
+that starts setting a new property adds it there.
+
+A whole-section comparison is read-only and can run at any time outside Play and
+between the holder's writes: build the section unparented and run
+`SeoulGraft.plan(live, kit, deps)` ([build.md](build.md), call 2), then read
+`plan.counts` and `plan.paths`. Nothing moves until `apply`. Destroy the kit after.
+
+The review artefact for the generated `SeoulPlan*` pages is the decoded plan diff,
+`python3 studio/context/seoul_plan_diff.py <old-sha> <new-sha> [--section NAME]
+[--rows] [--chunks]`, not the page diff, which is mostly encoding noise. It reads
+the commits without a checkout and reports rows, chunks, lights and models per
+section, and it ends with what no plan diff can see: constructor, Kit and sound
+changes. A swap's expected list comes from it.
 
 ### Tracing a snapshot diff to constants (kit-lock Gate B)
 

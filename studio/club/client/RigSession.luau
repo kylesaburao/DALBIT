@@ -32,7 +32,7 @@
 --     its connections off (its Scope cleaned), then drive.release: everything handed back to what owned it before
 -- State: each session's own, made at start and dropped at stop; the module holds none. Nothing it sets replicates.
 -- Test: studio/club/tests/rave_runner.luau (the runner, side by side rigs and the family warning); the frames' writes
--- through rave_golden.sh (ECLIPSE) and stadium_render.luau (a rig with no ClubRig script).
+-- through rave_golden.sh (ECLIPSE) and stadium_render_session.luau (a rig with no ClubRig script).
 -- ModuleScript at ReplicatedStorage.DalbitClub.RigSession. Mirror of studio/club/client/RigSession.luau.
 local RunService = game:GetService("RunService")
 
