@@ -3,12 +3,11 @@
 -- evaluation (LaserFrame) share (brief 51 items 58 and 79): the prepared venue's record, a shape's key by its level,
 -- the one dispatch from a level to the module that draws it, and the one test a drawn beam takes before it lights.
 --
--- A drawn beam lights only when:
---   - its target is inside its emitter's aim span (LaserAimWorld.solve, no clamp). A span whose window has no Low (today's
---     stadium classes: their lowest is the old far-wall rule, LaserScan.lowest) is opened straight down by openSpans:
---     item 79 lets a ray run under that rule where its first hit is the stands band, and LaserRay holds the rest;
---   - its ray, carried on through the target to its first hit, passes LaserRay (an intended surface, clear of the crowd
---     and, in ECLIPSE, of the overhead band).
+-- A drawn beam lights only when its target is inside its emitter's aim span (LaserAimWorld.solve, no clamp). A span whose
+-- window has no Low (today's stadium classes: their lowest is the old far-wall rule, LaserScan.lowest) is opened
+-- straight down by openSpans: item 79 lets a ray run under that rule where its first hit is the stands band. No ray is
+-- traced in game (item 87): the engine's suite proves every lit beam of every track's frames meets item 79's first-hit
+-- rule (studio/club/tests/show/LaserRay.luau).
 --
 -- API:
 --   LaserDraw.key(level, shape) -> string           a shape's key at a level (the venue sweep is the sweep at the venue
@@ -19,7 +18,7 @@
 --   LaserDraw.levelOf(shape) -> string?             the level a shape (by its text) plays at; nil for no shape
 --   LaserDraw.openSpans(emitters, spans, rig) -> { Span? }   the spans with every window without a Low opened down
 --   LaserDraw.aim(rig, i, beam) -> (ok, dx, dy, dz)  the unit world direction from emitter i's lens to the beam's
---                                                   target, and whether the beam may light (the test above)
+--                                                   target, and whether the beam may light (inside its span)
 -- Pure: no Roblox API, no Kit, no random source. Allocation: openSpans builds its list; the rest none. State: none.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserDraw. Mirror of
 -- studio/club/client/Show/Laser/LaserDraw.luau. Test: studio/club/tests/show/laser_engine.luau.
@@ -28,7 +27,6 @@ local LaserFanMoves = require("./LaserFanMoves")
 local LaserField = require("./LaserField")
 local LaserGroupShapes = require("./LaserGroupShapes")
 local LaserNames = require("./LaserNames")
-local LaserRay = require("./LaserRay")
 local LaserVenueShapes = require("./LaserVenueShapes")
 local RigTypes = require("../../RigTypes")
 local SectionMap = require("./SectionMap")
@@ -50,15 +48,14 @@ export type Tuning = {
 	IntroLevel: number,
 	BetweenLevel: number,
 	ReduceFadeBeats: number,
-	Select: { Turns: number, Progress: number, Beats: number, StepFrames: number, PassShare: number },
-	Check: { StillDegrees: number, StepBeats: number, ClearanceBars: number },
+	Select: { Turns: number, Progress: number, Beats: number, StepFrames: number },
+	Check: { StillDegrees: number },
 }
--- a venue prepared once (LaserSelect.prepare): its layout, opened spans, ray obstacles, beam cap and every shape's pick
+-- a venue prepared once (LaserSelect.prepare): its layout, opened spans, beam cap and every shape's pick
 export type Rig = {
 	venue: string,
 	layout: Layout,
 	spans: { Span? },
-	rays: LaserRay.Set,
 	cap: number,
 	picks: { [string]: Pick },
 	tuning: Tuning,
@@ -130,12 +127,14 @@ export type Out = {
 -- untilBeat, its shape (nil: the stretch's own shape at that level)
 export type Force = { level: Level, shape: Shape?, atBeat: number, untilBeat: number }
 export type Context = { beat: number, songTime: number, reduceMotion: boolean, force: Force? }
--- a track's compiled engine (LaserPlan.compile): the prepared venue, the section map, the plan, the beats' times, the
--- flash onsets, every forceable layer by key, and the frame's buffers
+-- a track's compiled engine (LaserPlan.compile): the prepared venue, its colour pair, the section map, the plan, the
+-- beats' times, the flash onsets, every forceable layer by key, and the frame's buffers
 export type Engine = {
 	rig: Rig,
 	trackKey: string,
 	genre: LaserNames.Genre,
+	-- the track's colour pair (LaserScore's): the hero and accent colours a renderer shows for the roles
+	colourPair: LaserNames.ColourPair,
 	bars: { SectionMap.Bar },
 	barStarts: { number },
 	endBeat: number,
@@ -218,14 +217,9 @@ function LaserDraw.aim(rig: Rig, i: number, beam: LaserField.Beam): (boolean, nu
 	if span == nil then
 		return false, 0, 0, 0
 	end
-	local e = rig.layout.emitters[i]
-	local yaw, pitch, clamped = LaserAimWorld.solve(span, e.position, beam.x, beam.y, beam.z)
+	local yaw, pitch, clamped = LaserAimWorld.solve(span, rig.layout.emitters[i].position, beam.x, beam.y, beam.z)
 	local dx, dy, dz = LaserAimWorld.direction(yaw, pitch)
-	if clamped then
-		return false, dx, dy, dz
-	end
-	local ok = LaserRay.passes(rig.rays, e.position, dx, dy, dz, e.stage)
-	return ok, dx, dy, dz
+	return not clamped, dx, dy, dz
 end
 
 return table.freeze(LaserDraw)

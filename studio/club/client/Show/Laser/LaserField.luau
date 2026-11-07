@@ -18,9 +18,9 @@
 --             -- slot[i] emitter i's group and place in it
 --   order     -- the live emitters in azimuth order about the floor's centre; azimuth[i] each one's
 --   core      -- the venue's core, which throws the roof shapes (items 43 and 45: the stadium's Centre ring, ECLIPSE's
---             -- booth): those sets' live emitters, else (warned once) as many live emitters as those sets count,
---             -- nearest the stage point in plan (and any as near as the last), standing in until the sets are built;
---             -- in azimuth order
+--             -- booth): those sets' live emitters, else as many live emitters as those sets count, nearest the stage
+--             -- point in plan (and any as near as the last), standing in until the sets are built (today's rig uses
+--             -- the stand-in, item 64: the expected state, so it doesn't warn); in azimuth order
 --   groupTop  -- each group's highest lens
 --   meetZ     -- the meeting points' height: the stage point's, raised in a venue with a ring rig to its highest live
 --             -- lens under the rig's lowest underside (item 79: meeting points reached level or from below)
@@ -224,7 +224,7 @@ local function coreOf(layout: Layout)
 		layout.warn("the venue has no live emitters; its core is empty")
 		return
 	end
-	layout.warn("the venue's core sets aren't live; the live emitters nearest the stage point stand in for them")
+	-- the core sets aren't live (item 64: today's rig): the stand-in of the header, the expected state, not a fault
 	local stage = layout.anchors.stage
 	local near = table.clone(layout.order)
 	local function distance(i: number): number
