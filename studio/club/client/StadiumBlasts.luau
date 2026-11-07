@@ -17,14 +17,15 @@
 --     one frame with music (music its AudioPlayer, track its Track attribute's key, calm the player's reduce motion, puffs
 --     the session frame's fired puffs): the show's events through RoomBlasts, today's peaks of the Config's CueMap_<key>
 --     (BlastsPeakStep), and unless calm each puff blown by every fog point: the Rave.Haze Burst, PeakBurst times it at a
---     puff at least Kit.ClubLife.Show.Atmosphere.Puffs.PeakPuff intense, in white toned toward the accent by Rave.Haze.Tone
+--     puff at least Kit.ClubLife.Show.Atmosphere.Puffs.PeakPuff intense, at Blasts.Fog.PuffShare of that, at Rave.Haze's
+--     Emission, in white toned toward the accent by Rave.Haze.Tone. A FOG BLAST's stream keeps the venue Haze's Emission
 --   StadiumBlasts.idle(h): one frame with no music (BlastsPeakStep.idle)
 --   StadiumBlasts.stop(h): its connections and thread off, every blast ended, its parts destroyed; later calls do nothing
 -- Staff: the Config's ClubLightsNames.Attr ConfettiAt and FogAt (ClubLights, a STAFF press at the stadium) fire the fall
 -- and the fog blast by ClubLightsRules' confetti and fog, read when the Config arrives too. Confetti's event night is
 -- the stadium's own event. Reduce motion is ClubBlastsConfig.ReduceShare, as ECLIPSE's.
--- State: each handle's own; the module holds none. Test: the plan is StadiumBlastsPlan's
--- (studio/club/tests/show/stadium_blasts.luau) and the session's wiring studio/club/tests/stadium_render_session.luau.
+-- State: each handle's own; the module holds none. Test: the plan, the fog's two emissions and the puffs' counts are in
+-- studio/club/tests/show/stadium_blasts.luau and the session's wiring in studio/club/tests/stadium_render_session.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumBlasts. Mirror of studio/club/client/StadiumBlasts.luau.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -78,6 +79,7 @@ export type Handle = {
 	event: VenueEvent.Event,
 	accent: () -> Color3,
 	peakPuff: number,
+	puffShare: number,
 	stopped: boolean,
 }
 
@@ -117,6 +119,7 @@ local function fogOf(nozzles: { StadiumBlastsPlan.Nozzle }, b: StadiumBlastsPlan
 		spin = haze.Spin,
 		color = haze.Color,
 		emission = haze.Emission,
+		puffEmission = R.Emission,
 		influence = haze.Influence,
 		brightness = haze.Brightness,
 		texture = haze.Texture,
@@ -181,7 +184,7 @@ end
 local function puffOne(h: Handle, peak: boolean)
 	local R = Kit.ClubLife.Rave.Haze
 	local share = if calmNow() then ClubBlastsConfig.ReduceShare else 1
-	h.blasts.puff(StadiumBlastsPlan.puffCount(R.Burst, R.PeakBurst, peak, share), puffColor(h))
+	h.blasts.puff(StadiumBlastsPlan.puffCount(R.Burst, R.PeakBurst, peak, share, h.puffShare), puffColor(h))
 end
 
 -- the Config's channels and Play's test stamps: readers of each attribute by name
@@ -296,6 +299,7 @@ function StadiumBlasts.start(deps: Deps): Handle?
 		event = VenueEvent.new(deps.venueId),
 		accent = accent,
 		peakPuff = Kit.ClubLife.Show.Atmosphere.Puffs.PeakPuff,
+		puffShare = b.Fog.PuffShare,
 		stopped = false,
 	}
 	follow(handle, configName)
