@@ -1422,9 +1422,9 @@ do
 		"with no plan the rig and every compound are excluded, there is no limit, warned once"
 	)
 end
--- end height: every point stays over the floor, at any x and y and wherever a hit lands
+-- end height: every point stays over the floor, at any x and y: hits short of it, then no hit, where the limit ends a beam
 local steady = true
-for _, hitAt in { 2, 40, 500 } do
+for _, hitAt in { 2, 40, math.huge } do
 	laserHit = function(origin: any, dir: any): any
 		if hitAt >= dir.Magnitude then
 			return nil
