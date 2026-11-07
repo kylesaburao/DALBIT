@@ -399,6 +399,8 @@ Settled by the director so nothing is left open:
     floor, read as 3D) stand. The user adds: "To me, Eclipse reads as a 3d cone despite it being 2d", so ECLIPSE's flat, camera-facing way of drawing
     meets brief 44's ask to read as 3D, and is allowed here. The user also recalls: "in the first iteration where I assume stadium lights copied
     eclipse, the stadium lights looked bugged out like flat 2d triangles", so a plain copy is known to fail: the cause must be found first. Owner: b6.
+    Answers (the user, 2026-11-06, both the rec, after seeing captures): "ECLIPSE's fade + hotter lens": ECLIPSE's two fading, camera-facing beams replace the ribbons, with its smoke and brightness, and a hot
+    lens end, and a new capture is shown before it's accepted. "Yes, fade out above the floor": this changes brief 44's reach. A cone may visibly die out above the floor, and the pool marks where it lands.
 67. **Thicker LEDs, thinner rings** (the user, 2026-11-06: "make the LED strips on the stadium rings thicker themselves, and the outer rings
     thinner to 0.6x. My initial request to make the rings thicker REFERRED to the LEDs"; answers, both the rec). This corrects brief 43
     item 15. Every ring's structure, old and new, goes to 0.6x of today's section (1.8x the original, from 3x). The strips, side and
@@ -414,3 +416,13 @@ Settled by the director so nothing is left open:
     raised so it reads as the diffuse gradient the user asked for. Owner: b9.
 70. **The stadium crowd spreads across the floor** (the user, 2026-11-06, asked how the full crowd of 120 should sit, today one band 46 to 56 studs from the centre on a floor reaching 221: "Spread across the floor";
     against-rec, the rec was keeping the front-of-stage crush). Dancers fill out much more of the floor, walkers get through, and the crush at the stage's front goes. This overrides the density rule for the stadium's floor. Owner: b3.
+71. **Less clutter from the stadium lasers at full firing** (the user, 2026-11-06, with a screenshot: "The lasers at full firing count looks like a mess"; three answers the rec, one the user's own).
+    - How many: "About a third, taking turns": at the highest energy about 24 of the 72 lasers fire at a time, swapping by group on the beat. Every laser together only in whole-rig bursts on peak drops.
+    - How they move: "Mirror across the stadium": each group moves in step with its mirror image on the far side, so crossings form clean X and V shapes.
+    - The fan: "3 beams, normal scenes": 3 beams per laser, going to 5 only for tower shapes (item 64) and peak bursts.
+    - The line: "Very slightly thinner" (the user's own; the rec was thinner and less bright): a very small width reduction, brightness unchanged.
+    ECLIPSE doesn't change. Items 62 and 64 keep their own firing inside these limits. Owner: b9, with b5 for items 62 and 64.
+    Tower shapes follow the limit (the user: "3 per tower, 24 lasers", the rec): item 64's shapes use 3 lasers on each of the 8 towers, 5 beams each.
+72. **How much of a track the firing patterns take, and the notice's shortest text** (the user, 2026-11-06, both the rec). "About half of a hard track": rapid firing and tower shapes (items 62, 64), measured at 58% overall and 89% on
+    StadiumRave, take about half of a hard track, and calm scenes fire them only inside a drop. "Use that wording": where item 61's notice doesn't fit, including portrait phones (`ScreenOrientation` is `Sensor`), its shortest form is
+    "Flashing lights: REDUCE MOTION". If measuring shows it clips, b5 brings a shorter one to the user. Owner: b5.
