@@ -49,6 +49,9 @@ Warnings printed while the character is at spawn are warn-once startup states (`
    later); on PeakTimeTechno a natural pass over 224.63 and 239.4 drew no Jump and no strobe through 243.8, while strobes pulsed at
    213.81-218.79 and 233.92. A 27.62 peak was +0.35 s and MOONLIGHT's 330.50 +0.05 s. Compare the server's `VenueDance` follower with
    `ClubBeat`'s track events and the cue map. b4 holds strobes (a) and baseline (c) and is probing offline.
+   b4's offline windows for `StadiumBigRoomHouseD` (print `Kit.House.ReduceMotion` and the staff cue state first, sample every frame): baseline
+   lasers lit 133.83-136.67 only; on `StadiumRave` forced baseline lights about 29.65-123.25; a moment: seek to about 97, heads' moment
+   99.2-116.8, lit from 99.64; the room's flash 103.07-103.18 today; the drop's strobes 99.65-101.65 and 133.93-135.93 wait on b4's fix.
 2. `DjgLoad` from the headliner: closest hand 2.10 studs to the trackpad, left 4.42, stand 5.3. Hina's `DjgLoad` didn't run in 6 min, so
    the compare isn't established: her other acts come 4.04-4.72 from that point, root 6.10. Close as the animation's limit if about the
    same; if not, a laptop move goes to the director.

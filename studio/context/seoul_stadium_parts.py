@@ -5,7 +5,7 @@ prisms.
 Units: plan studs, plan degrees (CCW from plan +x), z in studs above the street. Stdlib only plus
 seoul_stadium_geom; the only side effect is the rows each helper adds through `w`.
 
-The writer's contract (seoul_ctx_stub, rows schema v3): w.box / w.wedge(cx, cy, cz, sx, sy, sz, yaw, pitch, roll, *,
+The writer's contract (seoul_rows.RowWriter, rows schema v3): w.box / w.wedge(cx, cy, cz, sx, sy, sz, yaw, pitch, roll, *,
 finish, meta, flags, model) -> row index, composed as Size = (sx, sz, sy) and CFrame = at (cx, cy, cz) * yaw about
 up * Angles(0, 0, pitch) * Angles(roll, 0, 0). A wedge with pitch WEDGE_PITCH_DEG and yaw t stands its local +X up
 (so sx is the thickness z1 - z0), its local Y along plan -u and its local Z along plan -v, u = (cos t, sin t) and
