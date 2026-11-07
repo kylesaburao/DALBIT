@@ -473,10 +473,7 @@ for _, venue in VENUES do
 	check(#bad.clear == 0, `{venue.name}: every lit beam keeps the crowd's clearance and the rig{named(bad.clear)}`)
 	check(#bad.still == 0, `{venue.name}: no beam stays still past its genre's hold{named(bad.still)}`)
 	check(#bad.bar == 0, `{venue.name}: shapes change only on bar lines (the burst's turn aside){named(bad.bar)}`)
-	check(
-		#bad.epoch == 0,
-		`{venue.name}: the epoch changes where the shapes may only (bar lines, the burst's turn), wherever they do{named(bad.epoch)}`
-	)
+	check(#bad.epoch == 0, `{venue.name}: the epoch changes only where and wherever the shapes do{named(bad.epoch)}`)
 	check(#bad.layer == 0, `{venue.name}: every lit beam names its layer and every dark one none{named(bad.layer)}`)
 	check(
 		#bad.same == 0,
