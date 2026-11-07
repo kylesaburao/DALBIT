@@ -6882,7 +6882,7 @@ Build          Build5o's seoul kind: Build5o.seoul(folder) runs SeoulBuild.
                Workspace.DalbitSeoul goes to ServerStorage.DalbitSeoul_PreSeoul
                (an existing backup refuses it) and the sibling build takes its
                place, no write moving more than Root.chunk +
-               Kit.SeoulSwap.overCap parts; a Workspace holding two roots
+               Kit.SwapMover.overCap parts; a Workspace holding two roots
                refuses. The default for a Seoul change is smaller: SeoulGraft
                compares a section built unparented with the live one
                (SeoulFingerprint) and swaps only the chunks that differ, keeping

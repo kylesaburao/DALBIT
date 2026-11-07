@@ -1,11 +1,12 @@
 --!strict
--- The fingerprint of a Seoul section (brief 47): compares a live section with a sibling kit section and names the chunks
+-- The fingerprint of one section (brief 47; SeoulGraft's header says what a section can be): compares a live section with a sibling kit section and names the chunks
 -- that differ, seeing what Snapshot can't (tags, Locked, attributes, attachments, beams, emitters, signs, prompts and the
 -- rest of FIELDS). Read-only and pure: it writes nothing and uses no service, so it runs on
 -- studio/context/tests/seoul_mock.luau as in Studio. Run in Edit through execute_luau from a fresh clone of
 -- DalbitContext, as Build5o's builds; nothing requires it at server start and nothing runs at require time. Nothing Build
 -- reads changes.
---   Deps { Snapshot, cap }: studio/build/Snapshot.luau from the caller's fresh clone, and the caller's SeoulPlan.Root.chunk.
+--   Deps { Snapshot, cap }: studio/build/Snapshot.luau from the caller's fresh clone, and the chunk value of the plan the
+--     section is built from.
 --   SeoulFingerprint.take(section, deps) -> Print { root, cap, instances, parts, refs, gaps }: the tree of hashes. It
 --     yields with task.wait() after every YIELD_EVERY instances, so a Studio call stays short.
 --   SeoulFingerprint.compare(livePrint, kitPrint) -> Comparison { changed, onlyLive, onlyKit, unknownClasses, total,
