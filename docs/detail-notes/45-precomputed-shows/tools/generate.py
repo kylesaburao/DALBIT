@@ -80,7 +80,7 @@ def dependency_state() -> tuple[dict[str, str], str]:
 
 
 def run_compiler(mode: str, runner: Path = RUNNER, extra: tuple[str, ...] = ()) -> tuple[list[dict], list[dict]]:
-    """Reuse luau_bundle's source transport/mirror; the driver lives at the test-relative import location."""
+    """Reuse luau_bundle's source transport/mirror and luau flags; the driver lives at the test-relative import location."""
     source = runner.read_text()
     bundled = luau_bundle.bundle_text(source, ["kit", "studio/npc/tests/kit.luau"])
     # Mode and any extra strings are data arguments, inserted before luau_bundle's closing call.
@@ -90,7 +90,7 @@ def run_compiler(mode: str, runner: Path = RUNNER, extra: tuple[str, ...] = ()) 
         script = Path(luau_bundle.mirror(temp, VIRTUAL_RUNNER))
         script.write_text(bundled)
         coverage, prepared = [], []
-        with subprocess.Popen(["luau", str(script)], cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        with subprocess.Popen([luau_bundle.LUAU, *luau_bundle.LUAU_FLAGS, str(script)], cwd=REPO, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
             assert process.stdout is not None
             for line in process.stdout:
                 if line.startswith(RECORD_PREFIX):

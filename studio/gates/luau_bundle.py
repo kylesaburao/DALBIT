@@ -6,7 +6,8 @@
 A test reads its sources as `local planSrc, kitSrc = ...`. Passed as `luau <test> -a "$(cat ...)"`, their total passes
 the OS argument limit (macOS ARG_MAX) once Kit grows, so this runner hands the test the same strings,
 in the same order: it wraps the test as `return (function(...) <test> end)(<each source as a Luau long string>)` in a
-bundle file and runs `luau <bundle>`. The wrapper opens on the test's first line, so line numbers in errors are the
+bundle file and runs `luau -O2 --codegen <bundle>` (LUAU_FLAGS: optimization level 2 and native code, for every suite and
+for numerics generation). The wrapper opens on the test's first line, so line numbers in errors are the
 test's own. Each <source> is one of:
 - a path (repo-relative or absolute): the file's text;
 - `kit`: kit_source.kit_chunk(), the text `python3 studio/gates/kit_source.py` writes;
@@ -41,6 +42,7 @@ import kit_source  # noqa: E402
 from build_mock_test import long_string  # noqa: E402
 
 LUAU = "luau"
+LUAU_FLAGS = ("-O2", "--codegen")
 GIT = "git"
 ENCODING = "utf-8"
 KIT_TOKEN = "kit"
@@ -179,7 +181,7 @@ def run(test, sources):
         bundle = mirror(root, test_rel)
         with open(bundle, "w", encoding=ENCODING) as f:
             f.write(text)
-        return subprocess.run([LUAU, bundle]).returncode
+        return subprocess.run([LUAU, *LUAU_FLAGS, bundle]).returncode
     finally:
         shutil.rmtree(root)
 
