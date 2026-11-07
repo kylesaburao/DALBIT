@@ -14,6 +14,7 @@
 --     onPress(section): a category row pressed; onClose(): the close button pressed. Measures the names (yields).
 --   rail.state(section, text)   the row's state on the right ("" for none)
 --   rail.select(section?)       the outlined row: the open category's, or none
+--   rail.band(section) -> Band? a category row's band in the rail's content (PanelFrame.revealRail scrolls to it)
 --   rail.version: TextLabel     the foot's build line (PanelVersion's label)
 --   rail.height: number         the content's height, the version line included
 -- Every connection is in ui.scope. Types: Rail.
@@ -34,6 +35,7 @@ local ROLE, CLASS, SIZE = N.Role, N.Class, N.Size
 export type Rail = {
 	state: (section: string, text: string) -> (),
 	select: (section: string?) -> (),
+	band: (section: string) -> StaffLayout.Band?,
 	version: TextLabel,
 	height: number,
 }
@@ -98,6 +100,7 @@ function PanelRail.new(
 	header(ui, at(parent, bands.head), icons, onClose)
 	local rows: { [string]: PanelControls.Row } = {}
 	local states: { [string]: TextLabel } = {}
+	local rowBands: { [string]: StaffLayout.Band } = {}
 	for g, group in PanelLayout.GROUPS do
 		local gb = bands.groups[g]
 		local line = UDim2.new(1, 0, 0, v.LabelHeight)
@@ -106,7 +109,7 @@ function PanelRail.new(
 		head.TextXAlignment = Enum.TextXAlignment.Left
 		for r, section in group.sections do
 			local row, state = categoryRow(ui, at(parent, gb.rows[r]), titles[section])
-			rows[section], states[section] = row, state
+			rows[section], states[section], rowBands[section] = row, state, gb.rows[r]
 			ui.scope:add(row.button.Activated:Connect(function()
 				onPress(section)
 			end))
@@ -127,6 +130,9 @@ function PanelRail.new(
 			for name, row in rows do
 				PanelControls.selectRow(ui, row, name == section)
 			end
+		end,
+		band = function(section: string): StaffLayout.Band?
+			return rowBands[section]
 		end,
 		version = version,
 		height = foot.y + foot.h,
