@@ -30,17 +30,22 @@ Everyday suites run `-O2 --codegen`; each delivery's final numerics generation a
 
 ## In flight
 
-All held on the director's word until the user has saved, one regeneration covering them:
-- `b11-tools` (worktree `wt`): mirror clone, flags, StyLua batch on one thread, the dump's fold below 2^53, the plain route.
-- `b11-headlimits`: `VenueHeadLimits`, approved on three conditions; condition 1 needs a recheck against b10's narrowed `which_suites.py`.
-- `b11-rates`: proofs running.
+All worktrees are under `<scratchpad>/b11/`, proofs through `b11/one_at_a_time.py`, logs in `b11/<name>-scratch/`. An implementer's Monitor ending doesn't always wake it, so a builder resumes it with SendMessage when its `finished` notice comes.
 
-Not held: `b11-golden`, b10's streaming comparison, under an implementer.
+Held on the director's word until the user has saved, then one combined regeneration (plain, `generate_numerics.py --plain`, then `--check --plain`), `--rebaseline` for renamed numerics modules, and `code_quality_test` on the candidate:
+- `b11-rates` (`rates`), done at 6ed0475a. Leave its regenerated commits out when folding. One compile of all 43 tracks 19.25 to 7.63 CPU-s. Numerics SAME, ECLIPSE PROOFS SAME.
+- `b11-tools` (`wt`), at 1ed0f907: mirror clone, flags, StyLua batch on one thread, the fold below 2^53, `--plain`, `luauMode` in the manifest, delivery docs. Proofs across the flag change SAME on native and plain, mutation DIFF. Bundle suites pending. Leave regenerated commits (c963cedd, d2f011ea, 1ed0f907) out when folding.
+- `b11-headlimits` (`headlimits`), at db37260f: mutations 2a to 2d and suites pending, `headlimits-scratch/mutations.log`. Leave 3db4bb19 and db37260f out when folding. Numerics SAME apart from the digest line; condition 1 confirmed on the narrowed `which_suites.py` (21 suites, `venue_beams` among them).
+- b9's `b9-46-fan`: the director passes its sha; it goes in the same regeneration.
+
+Not held:
+- `b11-golden` (`golden`), at 41502062: lands when `eclipse_proofs` and `which_suites` end; the builder runs `code_quality_test`. GOLDEN SAME and the mutation DIFF are done. It saves no measured CPU (two runs of the same dumps took 86.1 and 113.2 CPU-s against 106.6 on the old form); it saves about 2.5 GB of temporary disk, by reading the code.
+- `b11-ravelog` (`ravelog`), uncommitted: keep filters and shared runs in the rave parts. So far `rave_room` 21.3 to 12.6, `rave_hook` 25.0 to 21.9, `rave_bus` 44.1 to 41.5 CPU-s. Still to do: ideas 3 to 5, equivalence check, mutation, `rave_golden.sh`.
 
 ## Next
 
-Re-profile after the group lands; the log-side costs in the rave suites; a share memo for a repeat compile of one track if the profile still justifies it; then the review loop.
+Combined candidate, then re-profile; a share memo for a repeat compile of one track if the profile still justifies it; profile `eclipse_proofs`, the other `prepared_*` suites and the numerics child; then the review loop (a new `reviewer` each round, brief 48).
 
 ## Open
 
-`PathRate.instantRates`, `worldRates` and `RingPath.share` have only test callers once `b11-rates` lands. Decide at the review loop. Each regeneration renames hash-named numerics modules, so the gate's baseline needs a `--rebaseline` with it.
+`PathRate.instantRates`, `worldRates` and `RingPath.share` have only test callers once `b11-rates` lands. Decide at the review loop. Each regeneration renames hash-named numerics modules, so the gate's baseline needs a `--rebaseline` with it. `rave.sh` keeps its own `-O2 --codegen`, outside the plain route, as the user's decision covers numerics and `eclipse_proofs` only.
