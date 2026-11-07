@@ -2,9 +2,10 @@
 -- The laser clearance check (brief 51 items 46, 63 and 69): every beam, from its emitter to its intended end, clear of
 -- the venue's built obstacles, over the crowd at the venue's clearance, and (ECLIPSE) out of the overhead rig's band.
 -- Pure Luau, no Roblox API, no Kit and no plan: a venue's obstacles, crowd zones and band come in as shapes
--- (StadiumClearance and EclipseClearance build them from the plan data). Offline only, beside the tests that call it:
--- the stadium's obstacles include server-only plan tables, so it never syncs to a client. Exact primitives, no
--- raycasts:
+-- (the offline StadiumClearance and EclipseClearance in studio/club/tests/show build them from the plan data, and the
+-- runtime LaserHeadroom tests a ray's first hit against the client plan's Anchors.Stands). It syncs to
+-- ReplicatedStorage with the club's client modules, so client code may require it; it needs only RigTypes. Exact
+-- primitives, no raycasts:
 --   - a slab: the prism between z0 and z1 over the region between two concentric axis-aligned ellipses (an annulus
 --     where each ellipse is a circle, a solid elliptic cylinder where the inner semi-axes are 0);
 --   - a box: an oriented box, its centre, three unit axes and the half extents along them;
@@ -47,7 +48,7 @@
 -- Allocation: check builds its findings, and per segment its trimmed ends and a list it sorts; a shape's hit allocates
 -- nothing. State: none. Test:
 -- studio/club/tests/show/laser_clearance.luau.
-local RigTypes = require("../../client/RigTypes")
+local RigTypes = require("./RigTypes")
 
 type Point = RigTypes.Point
 export type Hit = (a: Point, b: Point) -> number?
