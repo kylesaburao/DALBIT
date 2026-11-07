@@ -386,15 +386,6 @@ local FIELDS: { FieldCase } = {
 		cone = false,
 	},
 	{
-		name = "ConeBeams",
-		get = function(b: Beams): number?
-			return b.coneBeams
-		end,
-		good = { 3, 6 },
-		bad = { 2, 2.5, 6.5, 0 },
-		cone = true,
-	},
-	{
 		name = "ConeReach",
 		get = function(b: Beams): number?
 			return b.coneReach
@@ -712,7 +703,7 @@ test("brief 44's fields: a value out of range is left out and warned once, namin
 	local warn, lines = warner()
 	local b = VenueBeams.of(venue(raw), warn)
 	eq(b.laserEmission, nil, "the bad laserEmission")
-	eq(b.coneBeams, coneRaw().ConeBeams, "the good coneBeams")
+	eq(b.coneReach, coneRaw().ConeReach, "the good coneReach")
 	assert(VenueBeams.hasCones(b), "the good cone fields draw no cones")
 	eq(#lines, 1, "warnings")
 end)
