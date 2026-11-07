@@ -194,11 +194,45 @@ local result = require(ctx.SeoulGraft).apply(_G.seoulPlan, {
   cap = deps.plan.Root.chunk,
   storage = game.ServerStorage,
   label = "<turn>_Stadium",
-  version = deps.plan.Root.version,
+  stamp = require(ctx.SeoulGraft).sectionStamp(deps.plan.Root.version),
 })
 _G.seoulResult = result
 return tostring(result.equal) .. " moves " .. #result.moves .. " differs " .. #result.differs
   .. " refused " .. table.concat(result.refused, " | ") .. " failed " .. tostring(result.failed)
+```
+
+**The district and the Sky Garden: the same chunk route.** Steps 1 and 3 to 6 and 8
+above hold, with these differences. The section is `Workspace.<district root>` (the
+first name in the street lobby's path, `Kit.Lifts`) or `Workspace.DalbitContext.SkyGarden`,
+built by `Build5o.spawn` into a folder (wait for `Build5o.status` to read done). `cap` is
+that plan's chunk: `DistrictPlan.GROUND.D.chunk` or `SkyGardenPlan.CHUNK`. Neither root
+has a version attribute, so `apply` takes no `stamp` and writes nothing outside the
+section. The expected list is `git log <last-live-sha>..main -- studio/build studio/context`;
+`Traffic` holds a clone of `DistrictPlan`, so any plan change also lists
+`Traffic > DistrictPlan`. A root-level refusal goes to `Build5o.swap`, as the Seoul route's
+goes to `SeoulBuild.swap`.
+
+The context's root is not a section: Skyline, OwnTower and the garden are separate things
+under it, so the garden never lists as `onlyLive`. The rest of the context stays a
+whole-root `Build5o.swap("context", built)`, which keeps the live garden, until it is
+sectioned.
+
+```lua
+-- call 2, in place of Seoul's: the district; spawn first, then this once status reads done
+local ctx, S = _G.seoulTree.DalbitContext, require(_G.seoulTree.DalbitBuild.Snapshot)
+local L = require(_G.seoulTree.DalbitBuild.Kit).Lifts
+local name = string.split(L.Floors[L.STREET].lobby, ".")[1]
+-- before this call: local kit = Instance.new("Folder"); kit.Name = name; _G.kit = kit
+-- require(ctx.Build5o).spawn("district", kit)
+local kit, live = _G.kit, workspace[name]
+local plan = require(ctx.SeoulGraft).plan(live, kit,
+  { Snapshot = S, cap = require(ctx.DistrictPlan).GROUND.D.chunk })
+-- the garden: spawn("garden", folder), kit = folder.SkyGarden, live = workspace.DalbitContext.SkyGarden,
+-- cap = require(ctx.SkyGardenPlan).CHUNK
+
+-- call 3: as Seoul's, with no stamp
+local result = require(ctx.SeoulGraft).apply(plan,
+  { Snapshot = S, cap = plan.livePrint.cap, storage = game.ServerStorage, label = "<turn>_District" })
 ```
 
 **Seoul: patch with no geometry.** A change that is only tags or Locked (with
@@ -227,7 +261,9 @@ changed unit, or a large change: `SeoulBuild.build` unparented, then
 `SeoulBuild.swap` (`Build5o.swap("seoul", built)` is the same call). Two copies
 never overlap, the live root goes to `ServerStorage.DalbitSeoul_PreSeoul`, and the
 new root carries `BuildVersion` and all six section versions. It takes seconds
-(measured: Towers, 305 writes, about 2.8 s in and 1 s out).
+(measured: Towers, 305 writes, about 2.8 s in and 1 s out). `Build5o.swap` moves every
+kind through the same mover, `SwapMover`, its limit that plan's chunk plus
+`Kit.SeoulSwap.overCap`.
 
 ## Shared constructors and the Ambient API
 

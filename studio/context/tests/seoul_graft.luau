@@ -5,7 +5,8 @@
 -- reference refused; revert; an existing backup refused; a stale plan refused; a section that is itself the unit refused;
 -- a gap's unit; a write that errors; nothing else in the section touched (other chunks keep instance identity); the stamp
 -- on the root: equal and no-unit grafts write it, a refused or unequal one doesn't, a revert restores it, a section with no
--- root, a name that isn't a section's or no version refuses, and no section print can see it.
+-- root, a name that isn't a section's or no version refuses, and no section print can see it; no stamp in the deps grafts
+-- any name and writes nothing.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_graft.luau studio/build/Snapshot.luau studio/context/SeoulTree.luau studio/context/SeoulFingerprint.luau studio/context/SeoulGraft.luau
 -- Prints PASS or FAIL per check, then "DONE ALL PASS" or errors on a failure.
@@ -97,7 +98,7 @@ local function applyDeps(): any
 		cap = CAP,
 		storage = Mock.ServerStorage,
 		label = "Test" .. nextLabel,
-		version = VERSION,
+		stamp = SeoulGraft.sectionStamp(VERSION),
 	}
 end
 
@@ -355,6 +356,42 @@ do
 	check(#SeoulGraft.apply(plan, applyDeps()).refused == 1, "a unit no longer under its parent refuses a stale plan")
 end
 
+-- ---------------------------------------------------------------- no stamp: a root that records none
+do
+	local function bare(): any
+		local section = new(MODEL, GROUP, new("Folder", "Elsewhere", nil))
+		chunk(CHUNK_A, 0, section)
+		chunk(CHUNK_B, 10, section)
+		return section
+	end
+	local live, kit = bare(), bare()
+	firstOfA(kit).Position = value("Vector3.new(99, 0, 0)")
+	local oldA = child(live, CHUNK_A)
+	local before = hashOf(live)
+	local deps = applyDeps()
+	deps.stamp = nil
+	local plan = SeoulGraft.plan(live, kit, DEPS)
+	local result = SeoulGraft.apply(plan, deps)
+	check(#result.refused == 0 and result.equal, "no stamp: a name that isn't a Seoul section's grafts")
+	check(result.stamped == nil, "no stamp: nothing recorded")
+	check(next(live.Parent:GetAttributes()) == nil, "no stamp: nothing on the parent")
+	local reverted = SeoulGraft.revert(result, DEPS)
+	check(reverted.equal and child(live, CHUNK_A) == oldA, "no stamp: a revert restores the chunk")
+	check(
+		hashOf(live) == before and next(live.Parent:GetAttributes()) == nil,
+		"no stamp: a revert leaves the parent bare"
+	)
+
+	local unrooted = bare()
+	unrooted.Parent = nil
+	local noParent = applyDeps()
+	noParent.stamp = nil
+	check(
+		SeoulGraft.apply(SeoulGraft.plan(unrooted, bare(), DEPS), noParent).equal,
+		"no stamp: a section needs no parent"
+	)
+end
+
 -- ---------------------------------------------------------------- a gap's unit grafts, and never passes as equal
 do
 	local live, kit = fixture(), fixture()
@@ -504,7 +541,7 @@ do
 	notASection.Name = GROUP
 	refusedBy(notASection, applyDeps(), "a name that isn't a section's")
 	local noVersion = applyDeps()
-	noVersion.version = nil
+	noVersion.stamp = SeoulGraft.sectionStamp(nil)
 	refusedBy(fixture(), noVersion, "no version")
 end
 do
