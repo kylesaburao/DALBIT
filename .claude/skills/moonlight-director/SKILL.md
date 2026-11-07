@@ -39,7 +39,7 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 **The place**
 - MOONLIGHT writes are serial: one holder at a time. Push a notification for every save and every reconnect.
 - Move a served test checkout only after these checks pass:
-  1. `git merge-base --is-ancestor HEAD new`;
+  1. (no fast-forward needed: the user, 2026-11-07) the folder check runs from HEAD to new, whatever their ancestry;
   2. the folder check in `docs/ops/rojo.md` "Rojo quirks" prints nothing, over the **whole** tree, tests included;
   3. the project files are unchanged;
   4. after `checkout --detach`, `curl :PORT/api/rojo` returns 200.

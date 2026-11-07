@@ -8,9 +8,17 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   every crossing it runs through, more wherever a piece's chord would sag more than RIB_SAG_SHARE of dims.DECK_T under
   S, so the lattice reads curved, and one where a chord would stand more than RIB_RISE over S (over a hollow or a crease,
   seoul_roof_ribs_follow), so no top stands into the deck. A piece's up is S's normal at its middle squared to its chord, so its top lies
-  tangent to S. Where two pieces of one rib meet at a station their top centres share the station's point on S; where
-  the rib turns, both ends draw back by the inner corner's depth times the tangent of half the turn, so their inner
-  corners meet and nothing overlaps.
+  tangent to S. Where two pieces of one rib meet at a station their centre lines share the station's centre point:
+  half the rib's depth under S's point there, along the mean of the two pieces' ups, so the centre lines meet whatever
+  S's roll between them (seoul_roof_ribs_layout._centred); each piece runs between its two centre points keeping its
+  own up. Where the rib turns, each end draws back until its end plane passes through the joints gate's inner corner
+  (seoul_roof_ribs_corner.backs), so the two touch and nothing overlaps, and an oak wedge closes the outer corner
+  between the two end planes, with small oak pads where the gate's corner points stand off a face
+  (seoul_roof_ribs_wedge.mitre). An end whose reach across the turn is the larger, and so would poke past the other's
+  outer face, draws back off it and an oak cap of its own section fills the length (seoul_roof_ribs_wedge.caps), the
+  rib reading unchanged. Where the gate reads the turn as straight on both ends stand the mitre's mean back, end to
+  end on one line, with no wedge. Where a turn is too slight for a short piece beside it, its sag and rise splits are
+  merged or moved while the sag rule and RIB_RISE hold (seoul_roof_ribs_stations).
 - Crossings: the lobe's first family (FIRST, fanning from the lobe's first tower) runs through; a second family rib
   stops wherever its section meets a first family rib's (at a crossing, or where the two only come close), on that
   rib's built pieces and fills: each piece ends where its first corner lands on one (on a piece's side, or its end in
@@ -18,6 +26,9 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   between a piece's square end and what it meets, at whatever angle: its leg across the end's lagging side (a rib met
   aslant in plan), or up its depth (a rib pitched against a plumb face). It turns tip down until its top stands at most
   RIB_RISE over S, the piece's end drawing back so their bottom edges stay met.
+- Diamond-angle pieces (seoul_roof_ribs_cross, family CROSS): where the two families run nearly side by side and a rib
+  runs far with no crossing, short cross pieces at a diamond's bearing every dims.RIB_PITCH, seated on the ribs they
+  meet as a second family rib is, with no node plates.
 - Nodes: under each crossing inside both ribs' runs a dark bronze steel plate (dims.NODE_W square, dims.NODE_T thick,
   square to S's normal there, along the first family's rib), its top COPLANAR_SET under the lowest rib underside over
   its corners, dims.NODE_BOLTS brass bolt caps on its underside at its corners (centres one cap's diameter in from its
@@ -43,7 +54,7 @@ The members' faces come from the shell and dims alone (members are plumb, as Row
 Models: LatticeNN (MODEL_LATTICE, Atomic, parent 0), filled in build order (lobe by lobe: the first family's ribs, the
 second's, then the nodes) with at most seoul_plan.CHUNK parts each. Meta: source id RIB_ID (lobe, family, rib index)
 for a rib's pieces and fills, NODE_ID (lobe, node number in crossings' order) for a node's parts; group GROUP,
-components C_*, placement the model's name. Ribs, fills and plates are structural (locked); bolt caps and tenon ends
+components C_*, placement the model's name. Ribs, fills, caps and plates are structural (locked); bolt caps and tenon ends
 are decor.
 
 API (seoul_roof's module contract)
@@ -53,8 +64,8 @@ API (seoul_roof's module contract)
     checks(ctx, tables, shell, dims) -> [(passed, message)]: on the lattice's built rows (the Roof tables' Parts in
         this module's seoul_roof.MODULE_ROWS range; never a rebuild), with the spine sections of
         seoul_roof.spine_curves_of(seoul_roof.inputs(ctx)) for the members' stand-ins: two pieces of one rib whose
-        facing ends lie within STATION_REACH meet at a station (their top centre lines within JOINT_TOL of each other,
-        at a point on S); every other piece end touches a member's stand-in or another lattice part (the exact
+        facing ends lie within STATION_REACH meet at a station (station_error: their centre lines through one centre
+        point, half the rib's depth under S, within JOINT_TOL); every other piece end touches a member's stand-in or another lattice part (the exact
         distance from the end to it at most JOINT_TOL, but those at the crown hub's clearance, dims.HUB_CLEAR); every plate square to S's normal and at least RIB_H
         and COPLANAR_SET under S; no coplanar overlap and no interpenetration among the lattice's parts; no lattice
         part inside a member's volume; every model at most seoul_plan.CHUNK parts; the part count by kind (INFO). With
@@ -72,7 +83,8 @@ import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 from seoul_roof_ribs_layout import (
-    C_PLATE, C_RIB, COPLANAR_SET, END_CORNERS, END_TOP, GROUP, INFO, JOINT_TOL, MODEL_LATTICE, N_NO_FILL, N_NO_NODE,
+    C_PLATE, C_RIB, COPLANAR_SET, END_CORNERS, END_TOP, GROUP, INFO, JOINT_TOL, MODEL_LATTICE, N_CROSS_LEFT, N_NO_FILL,
+    N_NO_NODE,
     N_NO_PIECE, N_NO_RUN, N_NO_STOP, N_OFF_SOLID, N_SHORT, N_UNRESOLVED, NORMAL_DOT, PEN_TOL, PENDING, STATION_REACH_SHARE, TOP_CORNERS, WARN, X_AXIS, Y_AXIS,
     Lattice, Members, Vec, angles, lattice, part_row, sizes)
 
@@ -80,10 +92,11 @@ Check = tuple[bool, str]
 F_META, F_MODEL = "meta", "model"           # the Parts rows' fields (seoul_rows.FIELDS)
 META_SOURCE, META_COMPONENT = 0, 2          # a decoded Meta row's sourceId and component columns
 OWN_MODULE = os.path.splitext(os.path.basename(__file__))[0]   # this module's name in seoul_roof.MODULES
-PARALLEL_SQ = 1e-12         # two unit directions whose cross product's square is under this are parallel
 PROJECT_STEPS = 6           # fixed-point steps of a plate's up line onto S (each shrinks the miss by S's slope)
 BOX_CORNERS = 8              # a box row's corners (a wedge has fewer)
 CELL = 8.0                  # studs: the contact search's hash cell (over a piece's end and a node's reach)
+PARALLEL_SIN = 1e-6         # a construction parameter: two pieces turning less than this (sine) meet on one line, no
+                            # crossing to find (the crossing's solve divides by the turn's sine squared)
 
 
 def _sub(a: Sequence[float], b: Sequence[float]) -> Vec:
@@ -154,7 +167,7 @@ def _counts_line(counts: dict[str, int]) -> str:
 
 def _left_out(counts: dict[str, int]) -> int:
     return sum(counts[k] for k in (N_NO_NODE, N_NO_FILL, N_SHORT, N_UNRESOLVED, N_NO_STOP, N_NO_PIECE,
-                                   N_OFF_SOLID, N_NO_RUN))
+                                   N_OFF_SOLID, N_NO_RUN, N_CROSS_LEFT))
 
 
 def sections(curves: Sequence[dict[str, Any]]) -> list[tuple[float, float]]:
@@ -203,24 +216,47 @@ def _span(tables: dict[str, Any], name: str) -> Optional[tuple[int, int]]:
     return r[0], r[1]
 
 
-def _line_gap(c1: Vec, u1: Vec, c2: Vec, u2: Vec) -> tuple[float, Vec]:
-    """The least distance between two lines and the midpoint of its segment."""
-    n = _cross(u1, u2)
-    d = _sub(c2, c1)
-    nn = _dot(n, n)
-    if nn < PARALLEL_SQ:
-        return math.sqrt(_dot(_cross(d, u1), _cross(d, u1))), _mid(c1, c2)
-    p1 = _at(c1, (u1, _dot(_cross(d, u2), n) / nn))
-    p2 = _at(c2, (u2, _dot(_cross(d, u1), n) / nn))
-    return math.dist(p1, p2), _mid(p1, p2)
-
-
 def _top_end(c: Sequence[Vec], high: bool) -> Vec:
     return _mid(c[END_TOP[high][0]], c[END_TOP[high][1]])
 
 
 def _axis(c: Sequence[Vec]) -> Vec:
     return _unit(_sub(c[X_AXIS[1]], c[X_AXIS[0]]))
+
+
+def _end_centre(c: Sequence[Vec], high: bool) -> Vec:
+    return _mul(_sum3([c[x] for x in END_CORNERS[high]]), 1 / len(END_CORNERS[high]))
+
+
+def _up(c: Sequence[Vec]) -> Vec:
+    return _unit(_sub(c[Y_AXIS[1]], c[Y_AXIS[0]]))
+
+
+def station_error(shell: geom.Shell, ci: Sequence[Vec], cj: Sequence[Vec]) -> float:
+    """How far piece i's high end and piece j's low end miss a shared station: both centre lines through one centre
+    point (the miss of the two lines from each other: each end drawn back from it alike along its own piece, or by its
+    own draw-back where the turn's reaches differ, seoul_roof_ribs_corner.backs), and the point half the rib's depth
+    under S along the pieces' mean up (its miss of S)."""
+    ti, tj = _axis(ci), _axis(cj)
+    ei, ej = _end_centre(ci, True), _end_centre(cj, False)
+    up = _unit(_at(_up(ci), (_up(cj), 1.0)))
+    depth = math.dist(ci[Y_AXIS[0]], ci[Y_AXIS[1]]) / 2
+
+    def err(miss: float, point: Vec) -> float:
+        top = _at(point, (up, depth))
+        return max(miss, abs(top[2] - shell.height(top[0], top[1])))
+
+    s = _at(ti, (tj, 1.0))
+    d = _sub(ej, ei)
+    back = _dot(d, s) / _dot(s, s)
+    alike = err(math.dist(d, _mul(s, back)), _at(ei, (ti, back)))
+    c = _dot(ti, tj)
+    if 1.0 - c * c <= PARALLEL_SIN * PARALLEL_SIN:
+        return alike
+    a = (_dot(d, ti) - c * _dot(d, tj)) / (1.0 - c * c)
+    b = (c * _dot(d, ti) - _dot(d, tj)) / (1.0 - c * c)
+    pi, pj = _at(ei, (ti, a)), _at(ej, (tj, b))
+    return min(alike, err(math.dist(pi, pj), _mul(_at(pi, (pj, 1.0)), 0.5)))
 
 
 def _stations(b: Built, shell: geom.Shell, reach: float) -> tuple[list[Check], list[tuple[int, bool]]]:
@@ -236,15 +272,15 @@ def _stations(b: Built, shell: geom.Shell, reach: float) -> tuple[list[Check], l
             ci, cj = b.corners[i], b.corners[j]
             if math.dist(_top_end(ci, True), _top_end(cj, False)) > reach:
                 continue
-            gap, at = _line_gap(_top_end(ci, True), _axis(ci), _top_end(cj, False), _axis(cj))
-            err = max(gap, abs(at[2] - shell.height(at[0], at[1])))
+            err = station_error(shell, ci, cj)
             n, worst = n + 1, max(worst, err)
             if err > JOINT_TOL:
                 bad.append(i + 1)
             met |= {(i, True), (j, False)}
         ends += [(i, high) for i in idx for high in (False, True) if (i, high) not in met]
-    return [(len(bad) == 0, "every two rib pieces meeting at a station share its point on S within JOINT_TOL (%d "
-             "stations, worst %.4f; %d over: %s)" % (n, worst, len(bad), bad[:8]))], ends
+    return [(len(bad) == 0, "every two rib pieces meeting at a station pass their centre lines through its centre point "
+             "(half the depth under S) within JOINT_TOL (%d stations, worst %.4f; %d over: %s)"
+             % (n, worst, len(bad), bad[:8]))], ends
 
 
 def _planes(points: Sequence[Vec]) -> list[tuple[Vec, Vec]]:

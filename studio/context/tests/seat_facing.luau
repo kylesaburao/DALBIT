@@ -1,15 +1,17 @@
---!strict
--- Offline check (brief 52 item 2) that every outside seat built from code faces the way a sitter expects: its
--- LookVector points away from its backrest, and a cafe chair's (and a Sky Garden tea cushion's) toward its table. On
--- build_mock_test's mock of the Roblox API (real CFrame.Angles and LookVector), with the real Kit and every
--- DalbitContext module, it builds:
---   StreetKit.bench and StreetKit.cafe alone at HEADINGS facings, where a bench's Seat also looks along its f;
+-- Offline sign check (brief 52 item 2) that every outside seat built from code faces the way a sitter expects: its
+-- LookVector dotted with the way to its back is negative, and a cafe chair's (and a Sky Garden tea cushion's) dotted with
+-- the way to its table is positive. No distance, height or angle threshold: only signs. On build_mock_test's mock of the
+-- Roblox API (real CFrame.Angles and LookVector), with the real Kit and every DalbitContext module, it builds:
+--   StreetKit.bench and StreetKit.cafe alone at HEADINGS facings, where a bench's Seat also looks along its f (positive dot);
 --   District.build (the streets, decks, cafe sets and the transit stop), SkyGarden.build and SeoulSite.build (the Seoul
 --   2100 site's ring benches, from SeoulPlan).
--- A Seat's back is the nearest part named in BACKS whose top rises above the Seat's and whose plan footprint comes
--- within BACK_REACH of the Seat's centre; a Seat with none is backless (counted, its facing checked only against a tea
--- table). Prints the Seats per root and per back kind, a FAIL line per wrong Seat (the first few per kind), then
--- "ALL PASS" or errors. Run by its driver from the repo root:
+-- A Seat's back and table come from the Seat's own model (its Parent): the back is the part named in BACKS in that model
+-- nearest the Seat's centre, the table the TableTop (cafe chair) or TeaTable (a Seat with no back) nearest it. The model
+-- holds several pieces, so the nearest one is the pick; it is a ranking, with no reach limit. A Seat whose model holds no
+-- back is backless (counted, its facing checked only against a tea table). Each root is then rebuilt in memory with every
+-- Seat turned 180 degrees: all of its sign checks must fail, which proves the checks bite. Prints the Seats per root and
+-- per back kind, a FAIL line per wrong Seat (the first few per kind), then "ALL PASS" or errors. Run by its driver from
+-- the repo root:
 --     python3 studio/context/tests/seat_facing_test.py
 -- The driver bundles build_mock_test's sources with this chunk; its arguments are the mock's context table and a
 -- chunk returning { sources = { [module name] = source }, templates = { [name] = source } } for DalbitContext.
@@ -61,11 +63,6 @@ local BACKS = {
 }
 local CAFE_TABLE = SN.TableTop
 local TEA_TABLE = "TeaTable" -- SkyGarden's tea table top, named inline there
-local BACK_REACH = 3 -- studs: a back's footprint within this of its Seat's centre (a street bench is 2 deep)
-local TABLE_REACH = 4 -- studs: a cafe table's or tea table's centre within this of its Seat's
-local AWAY = -0.5 -- the most a unit LookVector may point at its back (cos 120 degrees)
-local TOWARD = 0.5 -- the least it points at its table (cos 60 degrees)
-local ALONG_F = 0.99 -- the least a StreetKit bench's Seat looks along its f
 local HEADINGS = 8 -- facings StreetKit's pieces are built at, a full turn evenly
 local SHOW = 5 -- FAIL lines printed per kind, the rest counted
 
@@ -85,12 +82,6 @@ local function check(ok: boolean, what: string)
 	end
 end
 
--- a vector's plan part (world X and Z), unit
-local function flat(v: any): any
-	local f = Vector3.new(v.X, 0, v.Z)
-	return if f.Magnitude > 0 then f.Unit else f
-end
-
 local function seatsAndParts(root: any): ({ any }, { any }, { any })
 	local seats, backs, tables = {}, {}, {}
 	for _, d in m.GetDescendants(root) do
@@ -105,37 +96,29 @@ local function seatsAndParts(root: any): ({ any }, { any }, { any })
 	return seats, backs, tables
 end
 
--- the point of a back's plan footprint nearest p, at p's height
-local function nearestOn(back: any, p: any): any
-	local o = back.CFrame:PointToObjectSpace(p)
-	local hx, hz = back.Size.X / 2, back.Size.Z / 2
-	return back.CFrame * Vector3.new(math.clamp(o.X, -hx, hx), o.Y, math.clamp(o.Z, -hz, hz))
-end
-
-local function backOf(seat: any, backs: { any }): (any, any)
-	local top = seat.Position.Y + seat.Size.Y / 2
-	local best, bestTo, bestD = nil, nil, BACK_REACH
-	for _, b in backs do
-		if b.Position.Y + b.Size.Y / 2 > top then
-			local to = nearestOn(b, seat.Position) - seat.Position
-			local d = Vector3.new(to.X, 0, to.Z).Magnitude
-			if d <= bestD then
-				best, bestTo, bestD = b, to, d
+-- the part (any, when names is nil) named in names, among the Seat's own model (its Parent), nearest the point
+local function nearestInModel(model: any, parts: { any }, names: { [string]: boolean }?, at: any): any
+	local best, bestD = nil, math.huge
+	for _, p in parts do
+		if p.Parent == model and (names == nil or names[p.Name]) then
+			local d = (p.Position - at).Magnitude
+			if d < bestD then
+				best, bestD = p, d
 			end
 		end
 	end
-	return best, bestTo
+	return best
 end
 
-local function tableOf(seat: any, tables: { any }, name: string): any
-	local best, bestD = nil, TABLE_REACH
-	for _, t in tables do
-		local d = Vector3.new(t.Position.X - seat.Position.X, 0, t.Position.Z - seat.Position.Z).Magnitude
-		if t.Name == name and d <= bestD then
-			best, bestD = t, d
-		end
+-- the Seat's back: the nearest back in its own model, when that back's nearest Seat in the model is this one (a model
+-- can hold one shared back, such as the transit stop's glass, beside Seats that have none)
+local function backOf(seat: any, seats: { any }, backs: { any }): any
+	local back = nearestInModel(seat.Parent, backs, BACKS, seat.Position)
+	if back == nil then
+		return nil
 	end
-	return best
+	local owner = nearestInModel(seat.Parent, seats, nil, back.Position)
+	return if owner == seat then back else nil
 end
 
 local function where(seat: any): string
@@ -143,39 +126,60 @@ local function where(seat: any): string
 	return string.format("the Seat in %s at world (%.1f, %.1f, %.1f)", seat.Parent.Name, p.X, p.Y, p.Z)
 end
 
--- checks every Seat under root; returns the count per kind (its back's name, or backless)
-local function checkRoot(label: string, root: any): { [string]: number }
+-- checks every Seat under root, each turned half a turn when flip; returns the count per kind and the sign checks made
+local function checkRoot(label: string, root: any, flip: boolean): ({ [string]: number }, number, number)
 	local seats, backs, tables = seatsAndParts(root)
 	local counts: { [string]: number } = {}
-	local atTables = 0
-	for _, seat in seats do
-		local look = flat(seat.CFrame.LookVector)
-		local back, to = backOf(seat, backs)
-		local kind = if back ~= nil then back.Name else "backless"
-		counts[kind] = (counts[kind] or 0) + 1
-		if back ~= nil and look:Dot(flat(to)) > AWAY then
-			fail(
-				label .. " " .. kind,
-				where(seat) .. string.format(" looks toward its back (%.2f)", look:Dot(flat(to)))
-			)
-		end
-		local tableName = if kind == SN.ChairBack then CAFE_TABLE elseif back == nil then TEA_TABLE else nil
-		local t = if tableName ~= nil then tableOf(seat, tables, tableName) else nil
-		if kind == SN.ChairBack and t == nil then
-			fail(label .. " " .. kind, where(seat) .. " has no cafe table within reach")
-		elseif t ~= nil then
-			atTables += 1
-			if look:Dot(flat(t.Position - seat.Position)) < TOWARD then
-				fail(label .. " " .. kind, where(seat) .. " doesn't face its table")
+	local atTables, checks, wrong = 0, 0, 0
+	local turn = if flip then -1 else 1
+	local function verdict(kind: string, bad: boolean, what: string)
+		checks += 1
+		if bad then
+			wrong += 1
+			if not flip then
+				fail(label .. " " .. kind, what)
 			end
 		end
 	end
-	local line = {}
-	for kind, n in counts do
-		table.insert(line, kind .. " " .. n)
+	for _, seat in seats do
+		local look = seat.CFrame.LookVector * turn
+		local back = backOf(seat, seats, backs)
+		local kind = if back ~= nil then back.Name else "backless"
+		counts[kind] = (counts[kind] or 0) + 1
+		if back ~= nil then
+			verdict(kind, look:Dot(back.Position - seat.Position) >= 0, where(seat) .. " looks toward its back")
+		end
+		local tableNames = if kind == SN.ChairBack
+			then { [CAFE_TABLE] = true }
+			elseif back == nil then { [TEA_TABLE] = true }
+			else nil
+		local t = if tableNames ~= nil then nearestInModel(seat.Parent, tables, tableNames, seat.Position) else nil
+		if kind == SN.ChairBack and t == nil then
+			verdict(kind, true, where(seat) .. " has no cafe table in its model")
+		elseif t ~= nil then
+			atTables += 1
+			verdict(kind, look:Dot(t.Position - seat.Position) <= 0, where(seat) .. " doesn't face its table")
+		end
 	end
-	table.sort(line)
-	print(string.format("%s: %d Seats (%s), %d at a table", label, #seats, table.concat(line, ", "), atTables))
+	if not flip then
+		local line = {}
+		for kind, n in counts do
+			table.insert(line, kind .. " " .. n)
+		end
+		table.sort(line)
+		print(string.format("%s: %d Seats (%s), %d at a table", label, #seats, table.concat(line, ", "), atTables))
+	end
+	return counts, checks, wrong
+end
+
+-- checks root as built, then with every Seat turned half a turn: each of its sign checks must then fail
+local function checkBoth(label: string, root: any): { [string]: number }
+	local counts, checks = checkRoot(label, root, false)
+	local _, flippedChecks, flippedWrong = checkRoot(label, root, true)
+	check(
+		flippedChecks == checks and flippedWrong == checks,
+		string.format("%s: %d of %d sign checks fail with every Seat turned 180 degrees", label, flippedWrong, checks)
+	)
 	return counts
 end
 
@@ -186,18 +190,18 @@ for k = 0, HEADINGS - 1 do
 	local f = { math.cos(a), math.sin(a) }
 	local bench = new("Model")
 	StreetKit.bench(bench, 0, 0, 0, f)
-	local counts = checkRoot(string.format("StreetKit.bench f (%.2f, %.2f)", f[1], f[2]), bench)
+	local counts = checkBoth(string.format("StreetKit.bench f (%.2f, %.2f)", f[1], f[2]), bench)
 	check(counts[SN.BenchBack] == 1, "the bench has one Seat, paired with its back slats")
 	for _, d in m.GetDescendants(bench) do
 		if d.ClassName == SN.Seat then
 			-- f in plan is world (f1, 0, -f2)
-			local along = flat(d.CFrame.LookVector):Dot(Vector3.new(f[1], 0, -f[2]))
-			check(along >= ALONG_F, string.format("the bench's Seat looks along f (%.2f)", along))
+			local along = d.CFrame.LookVector:Dot(Vector3.new(f[1], 0, -f[2]))
+			check(along > 0, "the bench's Seat looks along f")
 		end
 	end
 	local cafe = new("Model")
 	StreetKit.cafe(cafe, 0, 0, 0, f)
-	counts = checkRoot(string.format("StreetKit.cafe f (%.2f, %.2f)", f[1], f[2]), cafe)
+	counts = checkBoth(string.format("StreetKit.cafe f (%.2f, %.2f)", f[1], f[2]), cafe)
 	check(counts[SN.ChairBack] == 2, "the cafe set has two Seats, each paired with its chair back")
 end
 
@@ -214,20 +218,20 @@ local district = new("Folder")
 built("District.build", function()
 	ctxModule("District").build(district)
 end)
-checkRoot("District", district)
+checkBoth("District", district)
 
 local holder = new("Folder")
 built("SkyGarden.build", function()
 	ctxModule("SkyGarden").build(holder)
 end)
-checkRoot("SkyGarden", holder)
+checkBoth("SkyGarden", holder)
 
 local site = new("Model")
 built("SeoulSite.build", function()
 	local kit = { Kit = Kit, Finish = Context.Finish, Walls = req(m.FindFirstChild(Build, "Walls")) }
 	ctxModule("SeoulSite").build(site, ctxModule("SeoulPlan"), kit)
 end)
-checkRoot("SeoulSite", site)
+checkBoth("SeoulSite", site)
 
 for kind, n in shown do
 	if n > SHOW then
