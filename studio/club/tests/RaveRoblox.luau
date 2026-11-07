@@ -66,9 +66,29 @@ local ISA = {
 	Configuration = {},
 }
 
+-- a number's text, the texts kept (the rig's numbers repeat), cleared at NUMBER_TEXTS so a long dump's stay small. Zero
+-- and NaN aren't kept: a table can't tell -0 from 0 or hold NaN as a key
+local NUMBER_TEXTS = 2 ^ 18
+local numberTexts: { [number]: string } = {}
+local numberTextCount = 0
+local function numberText(v: number): string
+	local text = numberTexts[v]
+	if text == nil then
+		text = string.format("%.17g", v)
+		if v == v and v ~= 0 then
+			if numberTextCount >= NUMBER_TEXTS then
+				table.clear(numberTexts)
+				numberTextCount = 0
+			end
+			numberTexts[v] = text
+			numberTextCount += 1
+		end
+	end
+	return text
+end
 local function fmt(v: any): string
 	if type(v) == "number" then
-		return string.format("%.17g", v)
+		return numberText(v)
 	elseif type(v) == "table" and data[v] then
 		return "@" .. data[v].name
 	end
@@ -488,7 +508,7 @@ V3.__eq = function(a: any, b: any)
 	return a.X == b.X and a.Y == b.Y and a.Z == b.Z
 end
 V3.__tostring = function(v: any)
-	return string.format("(%.17g,%.17g,%.17g)", v.X, v.Y, v.Z)
+	return "(" .. numberText(v.X) .. "," .. numberText(v.Y) .. "," .. numberText(v.Z) .. ")"
 end
 local Vector3 = { new = v3, zero = v3(0, 0, 0) }
 -- a CFrame with no turn (the mock's lenses face +X): enough for the lasers, for ClubRig's head loop and for the heads'
@@ -532,7 +552,7 @@ C3.__eq = function(a: any, b: any)
 	return a.R == b.R and a.G == b.G and a.B == b.B
 end
 C3.__tostring = function(c: any)
-	return string.format("RGB(%.17g,%.17g,%.17g)", c.R, c.G, c.B)
+	return "RGB(" .. numberText(c.R) .. "," .. numberText(c.G) .. "," .. numberText(c.B) .. ")"
 end
 local function color(r: any, g: any, b: any)
 	return setmetatable({ R = r, G = g, B = b }, C3)
