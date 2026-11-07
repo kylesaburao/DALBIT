@@ -141,7 +141,8 @@
 -- ("Drones", Off), the panel's DRONES STOP, and "/drones off" end the live one now (SkyDrones.stop).
 -- ECLIPSE's LIGHTS cues (b4 features design section 1): ("Lights", kind), the panel's LIGHTS row, and "/lights <kind>"
 -- (LightsRow.Commands; any case), kind one of ReplicatedStorage.DalbitClub.ClubLightsNames.KINDS, go to the club's
--- ServerScriptService.DalbitClub.ClubLights.request; never locked, so event nights take them too.
+-- ServerScriptService.DalbitClub.ClubLights.request; never locked, so event nights take them too. ("Lasers", level),
+-- the panel's LASERS row, level one of ClubLightsNames.Laser.LEVELS, goes to ClubLights.laser the same way.
 -- The show venues' crowds (SkyVenueCrowd, Kit.ShowCrowd; brief 42 answers 37, 49 and 50): ("VenueCrowd", "<id>
 -- <setting>"), a venue's CROWD row (AUTO OFF LOW NIGHT FULL), sets its Setting_<id> on
 -- ReplicatedStorage.DalbitShow.VenueCrowd, and its Level_<id> follows (VenueCrowdRules.resolve, again on each change of
@@ -772,11 +773,21 @@ local visit = SkyVisit.new({
 -- the club's ClubLights.request (ServerScriptService.DalbitClub) with the venue the player stands in (ClubLights.venueOf),
 -- which publishes the cue and warns when it can't (its Configuration missing); nothing where the module is absent
 -- (serverModule warned of it once). It is never locked: event nights take it too.
-local function lights(kind: string, player: Player)
+local function clubLights(): ClubLightsApi?
 	local module = serverModule(O.DalbitClub, LightsNames.Module.ClubLights)
-	if module ~= nil then
-		local clubLights = require(module :: ModuleScript) :: ClubLightsApi
-		clubLights.request(kind, clubLights.venueOf(player))
+	return if module ~= nil then require(module :: ModuleScript) :: ClubLightsApi else nil
+end
+local function lights(kind: string, player: Player)
+	local club = clubLights()
+	if club ~= nil then
+		club.request(kind, club.venueOf(player))
+	end
+end
+-- The LASERS row (request's entry point for "Lasers"): one of ClubLightsNames.Laser.LEVELS, to ClubLights.laser as above
+local function lasers(level: string, player: Player)
+	local club = clubLights()
+	if club ~= nil then
+		club.laser(level, club.venueOf(player))
 	end
 end
 
@@ -816,6 +827,7 @@ local targets: { [string]: Target } = {
 	[REQ.Teleport] = cues(floors, teleport),
 	[REQ.Crowd] = cues(crowdLevels, crowd),
 	[REQ.Lights] = lightsTarget,
+	[REQ.Lasers] = cues(LightsNames.Laser.LEVELS, lasers),
 	[REQ.Music] = {
 		set = music,
 		control = function(value: string): string?

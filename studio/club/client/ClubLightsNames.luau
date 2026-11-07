@@ -8,7 +8,13 @@
 --                               -- its start At and its end Until (both workspace:GetServerTimeNow() seconds; none
 --                               -- while the show is the music's, AUTO); ConfettiAt, CONFETTI's own channel (the
 --                               -- server time of the last burst asked for), and FogAt, FOG BLAST's own channel (the
---                               -- server time of the last puff asked for), each beside the running cue, never ending it
+--                               -- server time of the last puff asked for), each beside the running cue, never ending it;
+--                               -- LaserLevel and LaserAt, the STAFF LASERS row's last press (brief 51 item 82): the level
+--                               -- forced (one of Laser.LEVELS) and the server time of the press, LaserAt written last
+--   ClubLightsNames.Laser.Level.<l> -- the levels the LASERS row forces: LaserNames.Level's values (Fan, Group, Venue), so
+--                               -- the request, the attribute and the laser engine's level are one value
+--   ClubLightsNames.Laser.LEVELS -- the same levels in the row's order
+--   ClubLightsNames.Laser.Label[level] -- each level's chip text (screen text: upper case)
 --   ClubLightsNames.Module.<m>  -- modules found by name: ClubLights (ServerScriptService.DalbitClub, the server's
 --                               -- request API); ClubBlasts (the confetti burst), VenueAt, VenuePlans and
 --                               -- ClubClientNames (ReplicatedStorage.DalbitClub; the venue a press stands in)
@@ -21,13 +27,15 @@
 --                               -- STAFF panel's LIGHTS row reads it)
 --   ClubLightsNames.Life.<l>    -- ReplicatedStorage.ClubLife's attributes ClubLightsRig reads (Kit.ClubLife.Client's
 --                               -- CueLead, ClubNames.Config's)
--- export type Kind: one of Kind's values.
+-- export type Kind: one of Kind's values; export type LaserLevel: one of Laser.Level's (LaserNames.Level).
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubLightsNames. Mirror of studio/club/client/ClubLightsNames.luau in
 -- the project folder.
 local ClubNames = require("./ClubNames")
 local RaveNames = require("./RaveNames")
+local LaserNames = require("./Show/Laser/LaserNames")
 
 export type Kind = string
+export type LaserLevel = LaserNames.Level
 
 local Kind = table.freeze({
 	Blackout = "Blackout",
@@ -37,6 +45,8 @@ local Kind = table.freeze({
 	Auto = "Auto",
 	Confetti = "Confetti",
 })
+
+local LaserLevel = LaserNames.Level
 
 local ClubLightsNames = table.freeze({
 	Kind = Kind,
@@ -55,6 +65,17 @@ local ClubLightsNames = table.freeze({
 		Until = "LightsUntil",
 		ConfettiAt = "LightsConfettiAt",
 		FogAt = "LightsFogAt",
+		LaserLevel = "LaserLevel",
+		LaserAt = "LaserAt",
+	}),
+	Laser = table.freeze({
+		Level = LaserLevel,
+		LEVELS = table.freeze({ LaserLevel.Fan, LaserLevel.Group, LaserLevel.Venue }) :: { LaserLevel },
+		Label = table.freeze({
+			[LaserLevel.Fan] = "FAN",
+			[LaserLevel.Group] = "GROUP",
+			[LaserLevel.Venue] = "VENUE",
+		}) :: { [LaserLevel]: string },
 	}),
 	Module = table.freeze({
 		ClubLights = "ClubLights",

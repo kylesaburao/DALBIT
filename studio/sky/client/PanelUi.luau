@@ -1,12 +1,12 @@
 --!strict
 -- The STAFF panel's kit (README section 15; the HUD spec's 04 Staff, docs/ui-spec/moonlight-hud/docs/panels/04-staff.md):
 -- the values every part of the panel reads, the panel's own words, the shared HUD components it draws with
--- (ReplicatedStorage.DalbitPlayer's HudNames, HudChips, HudTracks, HudInputs and HudLines; contract
+-- (ReplicatedStorage.DalbitPlayer's HudNames, HudChips, HudTracks, HudInputs, HudLines and HudLayout; contract
 -- docs/detail-notes/36/hud-components.md) and the layout frames its sections stand in: sections, heading rows with the
 -- state in force on the right, and the 1 px rule between sections. Nothing here draws a chip, track, list, field or
 -- rule itself: the components do. SkyPanel requires the components, makes one Ui with new() and hands it to PanelFrame
 -- and to each section's module (PanelTime, PanelRain, PanelDrones, PanelMusic with the show venues' PanelVenueCrowd,
--- PanelCrowd, PanelLights, PanelBanner, PanelVisit, PanelTeleport).
+-- PanelCrowd, PanelLights, PanelLasers, PanelBanner, PanelVisit, PanelTeleport).
 --   PanelUi.new(values, look, hud, comps, remote, contentW, reduced) -> Ui
 --     values: the Panel Configuration's attributes; look: ReplicatedStorage.DalbitDisplay's; hud: DalbitPlayer.HudText;
 --     comps: the shared components (Comps); remote: SkySync's Request RemoteEvent (the Panel's Remote,
@@ -36,6 +36,8 @@
 --   ui.place(root)                 a component's root as its section's next row across the content width
 --   ui.actions(parent, labels, onPress) -> { Chip }   card-footer actions two to a row in an equal grid
 --     (HudChips.pair; an odd last one alone across the row), each calling onPress(its index)
+--   ui.strip(parent, labels, onPress) -> { Chip }   card-footer actions all in one row, in equal cells RowGap apart
+--     (DalbitPlayer.HudLayout.tabSpan, a tab track's cells), ChipHeight tall, each calling onPress(its index)
 --   PanelUi.split(list) -> { string }   a list the server publishes as one comma-joined attribute
 --   PanelUi.WORDS                  the panel's own words: its headings, the tools' actions and box, the states it shows,
 --                                  and BUILD before the header's build version (PanelVersion)
@@ -57,6 +59,7 @@ export type HudChipsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips
 export type HudTracksApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudTracks))
 export type HudInputsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudInputs))
 export type HudLinesApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudLines))
+export type HudGridApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudLayout))
 -- a chip's handle, as HudChips.chip makes it
 export type Chip = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips).chip(Instance.new("Frame"), {}))
 -- a tab track's handle, as HudTracks.tabs makes it
@@ -78,6 +81,7 @@ export type Comps = {
 	tracks: HudTracksApi,
 	inputs: HudInputsApi,
 	lines: HudLinesApi,
+	grid: HudGridApi,
 }
 
 local PanelUi = {}
@@ -160,6 +164,9 @@ export type Look = {
 	EdgeOpenAttribute: string,
 }
 
+-- a row of actions made under parent, each chip calling onPress(its index)
+type Actions = (parent: Instance, labels: { string }, onPress: (index: number) -> ()) -> { Chip }
+
 -- a section's module: refresh shows its states from the state in force
 export type Section = { refresh: () -> () }
 
@@ -191,7 +198,8 @@ export type Ui = {
 	row: (parent: Instance, left: string, keep: string?) -> TextLabel,
 	state: (label: TextLabel, text: string, alert: boolean) -> (),
 	place: (root: GuiObject) -> (),
-	actions: (parent: Instance, labels: { string }, onPress: (index: number) -> ()) -> { Chip },
+	actions: Actions,
+	strip: Actions,
 }
 
 local HALF = 0.5 -- a heading row's halves (the heading left, its state right) and a rule's middle
@@ -217,6 +225,7 @@ PanelUi.WORDS = table.freeze({
 	Stop = "Stop",
 	Live = "Live",
 	Lights = "Lights",
+	Lasers = "Lasers",
 	Build = "Build",
 })
 
@@ -292,8 +301,6 @@ local function words(v: PanelValues, hud: HudTextApi, nextOrder: () -> number): 
 	return label, row
 end
 
-type Actions = (parent: Instance, labels: { string }, onPress: (index: number) -> ()) -> { Chip }
-
 -- card-footer actions two to a row (PanelLayout.pairs; HudChips.pair's halves are Footer chips), an odd last one alone
 local function actionsOf(comps: Comps, place: (GuiObject) -> ()): Actions
 	return function(parent: Instance, labels: { string }, onPress: (index: number) -> ()): { Chip }
@@ -326,6 +333,35 @@ local function actionsOf(comps: Comps, place: (GuiObject) -> ()): Actions
 				out[first] = a
 			end
 		end
+		return out
+	end
+end
+
+-- card-footer actions all in one row: equal cells (a tab track's, HudLayout.tabSpan) gap apart, height tall
+local function stripOf(comps: Comps, place: (GuiObject) -> (), height: number, gap: number): Actions
+	return function(parent: Instance, labels: { string }, onPress: (index: number) -> ()): { Chip }
+		local frame = Instance.new("Frame")
+		frame.BackgroundTransparency = 1
+		frame.BorderSizePixel = 0
+		frame.Size = UDim2.new(1, 0, 0, height)
+		local out: { Chip } = {}
+		local columns = #labels
+		for i, text in labels do
+			local chip = comps.chips.chip(frame, {
+				text = text,
+				kind = comps.names.ChipKind.Footer,
+				onActivated = function()
+					onPress(i)
+				end,
+			})
+			local xs, xo, ws, wo = comps.grid.tabSpan(i, columns, gap)
+			chip.root.AutomaticSize = Enum.AutomaticSize.None
+			chip.root.Size = UDim2.new(ws, wo, 1, 0)
+			chip.root.Position = UDim2.new(xs, xo, 0, 0)
+			out[i] = chip
+		end
+		frame.Parent = parent
+		place(frame)
 		return out
 	end
 end
@@ -406,6 +442,7 @@ function PanelUi.new(
 		end,
 		place = place,
 		actions = actionsOf(comps, place),
+		strip = stripOf(comps, place, values.ChipHeight, values.RowGap),
 	}
 end
 

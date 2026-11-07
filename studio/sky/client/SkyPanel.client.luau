@@ -7,14 +7,15 @@
 -- This script is the panel's wiring. It waits for staff, reads SkySync's Panel Configuration (Kit.Atmosphere.Panel with
 -- the staff tools', the dance HUD's spacing and the EventNights lock's) and the house UI kit
 -- (ReplicatedStorage.DalbitDisplay, Kit.Display), requires the shared HUD components (ReplicatedStorage.DalbitPlayer's
--- HudNames, HudChips, HudTracks, HudInputs and HudLines, and EdgeSlot, EdgeDisc and HudIcons for the disc, by
+-- HudNames, HudChips, HudTracks, HudInputs, HudLines and HudLayout, and EdgeSlot, EdgeDisc and HudIcons for the disc, by
 -- SkyNames.Other's names), takes the content width from the Panel's fixed Width (PanelLayout.contentWidth), makes the
 -- kit (PanelUi) and the frame (PanelFrame: the disc, the panel, its heading STAFF and the scrolling list), the build
 -- version at the heading row's right end (PanelVersion, from this script's folder's BuildVersion value), then the
 -- sections in PanelLayout.ORDER with a rule between each: TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), a
 -- MUSIC section per staff zone (PanelMusic), each show venue's CROWD row (PanelVenueCrowd, Kit.ShowCrowd) right after its
 -- zone's MUSIC section, CROWD (PanelCrowd), LIGHTS (PanelLights: ECLIPSE's LIGHTS cues, the club's
--- names from ReplicatedStorage.DalbitClub), BANNER (PanelBanner), VISIT (PanelVisit) and TELEPORT with the teleport's
+-- names from ReplicatedStorage.DalbitClub), LASERS (PanelLasers: the laser shape force at FAN, GROUP or VENUE level),
+-- BANNER (PanelBanner), VISIT (PanelVisit) and TELEPORT with the teleport's
 -- fade (PanelTeleport). Each control fires SkySync's RemoteEvent Request (the Panel's Remote,
 -- Kit.Atmosphere.Staff.remote) with (request, value); each section's module names its requests.
 -- Every section's selections and heading states follow the state, never the tap: any change one section watches calls
@@ -46,6 +47,7 @@ local PanelCrowd = require("./PanelCrowd")
 local PanelVenueCrowd = require("./PanelVenueCrowd")
 local VenueCrowdRules = require("./VenueCrowdRules")
 local PanelLights = require("./PanelLights")
+local PanelLasers = require("./PanelLasers")
 local PanelBanner = require("./PanelBanner")
 local PanelVisit = require("./PanelVisit")
 local PanelTeleport = require("./PanelTeleport")
@@ -86,6 +88,7 @@ local comps: PanelUi.Comps = {
 	tracks = require(playerFolder:WaitForChild(O.HudTracks)) :: PanelUi.HudTracksApi,
 	inputs = require(playerFolder:WaitForChild(O.HudInputs)) :: PanelUi.HudInputsApi,
 	lines = require(playerFolder:WaitForChild(O.HudLines)) :: PanelUi.HudLinesApi,
+	grid = require(playerFolder:WaitForChild(O.HudLayout)) :: PanelUi.HudGridApi,
 }
 local club = PanelLights.club(ReplicatedStorage:WaitForChild(O.DalbitClub))
 
@@ -145,6 +148,9 @@ local builders: { [string]: () -> PanelUi.Section } = {
 	end,
 	[S.Lights] = function()
 		return PanelLights.new(ui, list, club, refresh)
+	end,
+	[S.Lasers] = function()
+		return PanelLasers.new(ui, list, club, refresh)
 	end,
 	[S.Banner] = function()
 		local made = PanelBanner.new(ui, list, sync, refresh)

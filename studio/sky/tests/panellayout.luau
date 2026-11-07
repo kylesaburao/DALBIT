@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the STAFF panel's layout and states (the pure module studio/sky/client/PanelLayout.luau): the
--- content width in the fixed panel, the scrolling list's geometry, the sections' order, the action rows two to a row,
+-- content width in the fixed panel, the scrolling list's geometry, the sections' order (LASERS after LIGHTS), the action rows two to a row,
 -- the MUSIC zones' rows and headings, the MUSIC sections and the show venues' CROWD rows in order, a list box's current row kept in view, VISIT's rows, RANDOM and heading, DRONES' START or STOP and BANNER's time left.
 -- The widths, keys and words are the tests' own.
 -- Run from the repo root:
@@ -11,7 +11,7 @@ local PanelLayout = require("../client/PanelLayout")
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok: boolean, err: unknown = pcall(fn)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -66,10 +66,12 @@ test("the sections' order: TIME first, TELEPORT last, every section once", funct
 		seen[name] = true
 		count += 1
 	end
-	for _, name in S do
+	local sections: { [string]: string } = S
+	for _, name in sections do
 		eq(seen[name], true, name .. " in the order")
 	end
-	eq(count, 9, "nine sections")
+	eq(count, 10, "ten sections")
+	eq(table.find(order, S.Lasers), table.find(order, S.Lights) :: number + 1, "LASERS right after LIGHTS")
 end)
 
 test("actions two to a row; an odd last one alone", function()
@@ -260,7 +262,7 @@ end)
 test("music slots: the panel's sections' order is unchanged, the restaurant's CROWD after MUSIC", function()
 	local S, order = PanelLayout.Section, PanelLayout.ORDER
 	eq(table.find(order, S.Crowd), table.find(order, S.Music) :: number + 1, "CROWD right after the MUSIC sections")
-	eq(#order, 9, "nine sections, none added for the venues' rows (they stand inside MUSIC)")
+	eq(#order, 10, "ten sections, none added for the venues' rows (they stand inside MUSIC)")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
