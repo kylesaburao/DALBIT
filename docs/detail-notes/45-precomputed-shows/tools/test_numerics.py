@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Scene-numerics freshness/shape tests; run with the exporter test discovery command."""
+from contextlib import redirect_stdout
 import importlib.util
+import io
 import json
 from pathlib import Path
 import shutil
@@ -268,6 +270,21 @@ class KitReadsSourceTests(unittest.TestCase):
         self.assertIsNone(NUMERICS.first_changed_read({'a':'1'},{'a':'1'}))
         self.assertEqual(NUMERICS.first_changed_read({'a':'1','b':'2'},{'a':'1','b':'3'}),'b')
         self.assertEqual(NUMERICS.first_changed_read({'a':'1'},{'a':'1','c':'4'}),'c')
+
+    def test_check_mode_notes_native_and_a_delivery_refuses_it(self):
+        # Catches a delivery's --check --plain passing on numerics generated on native, or everyday --check failing on them.
+        bundle=NUMERICS.export.luau_bundle
+        for metadata in ({NUMERICS.LUAU_MODE_KEY:bundle.MODE_NATIVE},{}):
+            with redirect_stdout(io.StringIO()) as out:
+                NUMERICS.check_mode(metadata,False)
+            self.assertIn('NOTE',out.getvalue())
+            with self.assertRaisesRegex(ValueError,'--plain'):
+                NUMERICS.check_mode(metadata,True)
+        plain={NUMERICS.LUAU_MODE_KEY:bundle.MODE_PLAIN}
+        with redirect_stdout(io.StringIO()) as out:
+            NUMERICS.check_mode(plain,False)
+            NUMERICS.check_mode(plain,True)
+        self.assertEqual(out.getvalue(),'')
 
 
 if __name__=='__main__':
