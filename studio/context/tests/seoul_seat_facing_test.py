@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Offline check (brief 52 item 2) that every seat in the Seoul plan rows (a Parts row flagged FLAG_SEAT, in every
-section of the working tree's SeoulPlan pages) faces the way a sitter expects. Part names don't mark backs in the rows
-(the Below's rows carry no PartNames, and a sky lounge's back and base share one name), so a seat's back is read from
-its own piece: the tallest part of the same Meta row (one placed piece), not decor and not a seat, whose top rises
-BACK_RISE over the seat's top and whose plan footprint comes within BACK_REACH of the seat's centre. A room's interior
-volume or a neighbouring piece is never a back. A seat with a back looks away from it (its unit look dotted with the
-way to the back's nearest footprint point at most AWAY). A backless seat is checked against its role's intended normal
-(ROLES, by Meta group and component): terrace and sky benches look outward from the centre of their placement's parts,
-sky stools toward the nearest COUNTER part. FREE lists the backless pieces a sitter may use either way; any other
-backless seat fails. Prints the seats per section and component and a FAIL line per wrong seat, then "ALL PASS" or the
-failures, and exits nonzero on a failure. Run from the repo root:
+"""Offline sign check (brief 52 item 2) that every seat in the Seoul plan rows (a Parts row flagged FLAG_SEAT, in every
+section of the working tree's SeoulPlan pages) faces the way a sitter expects. No distance, height or angle threshold:
+only the sign of a dot product. A seat's back is read from its own piece (the parts sharing its Meta row, one placed
+piece): the tallest part of that piece (the nearest of equals), not decor and not a seat, whose top is above the seat's top and
+whose footprint does not hold the seat's centre (a ranking, no reach). A seat with a back
+passes when its look dotted with the way from the seat to the back is negative. A seat whose role is in ROLES (by Meta group
+and component) is checked against that role's intended normal instead of a back: terrace and sky benches pass when their look dotted with
+the way from the centre of their placement's parts to the seat is positive, sky stools when their look dotted with the
+way to the nearest COUNTER part is positive. FREE lists the backless pieces a sitter may use either way; any other
+backless seat fails. The run is then repeated with every seat turned 180 degrees in memory: each seat with a check must
+fail it, which proves the checks bite. Prints the seats per section and component and a FAIL line per wrong seat, then
+"ALL PASS" or the failures, and exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_seat_facing_test.py
 """
 import collections
@@ -32,12 +33,6 @@ PAGE_PREFIX, PAGE_EXT = "SeoulPlan", ".luau"
 PART = {name: i for i, name in enumerate(FIELDS[KEY_PARTS])}
 META = {name: i for i, name in enumerate(FIELDS[KEY_META])}
 NAME = {name: i for i, name in enumerate(FIELDS[KEY_PART_NAMES])}
-
-BACK_RISE = 0.5  # studs a back's top stands over its seat's top: a stool's column or a bench leg stays under it
-BACK_REACH = 3.0  # studs: a back's footprint within this of its seat's centre (a sofa's back runs its whole length)
-AWAY = -0.5  # the most a seat's unit look may point at its back (cos 120 degrees)
-TOWARD = 0.5  # the least a stool's look points at its counter (cos 60 degrees)
-OUTWARD = 0.0  # the least a bench's look points away from its placement's centre: it looks out, not in
 
 OUT, COUNTER = "outward", "counter"
 COUNTER_NAME = "CounterTop"  # the sky bar's counter top (a PartNames row)
@@ -93,10 +88,10 @@ def nearest_on(q, x, y):
     return q[PART["cx"]] + u * c - v * s, q[PART["cy"]] + u * s + v * c
 
 
-def unit_dot(p, dx, dy):
-    r = math.hypot(dx, dy)
+def look_dot(p, dx, dy):
+    """The part's look dotted with the plan vector (dx, dy): only its sign is read."""
     lx, ly = look(p)
-    return (lx * dx + ly * dy) / r if r > 0 else 0.0
+    return lx * dx + ly * dy
 
 
 def to_point(p, x, y):
@@ -104,22 +99,37 @@ def to_point(p, x, y):
 
 
 def back_of(i, parts, piece):
+    """The tallest part of the seat's piece that stands over the seat's top and beside the seat, not under or through
+    it (arms and legs are lower than a back); the nearest by plan footprint among equals. A ranking, no reach limit."""
     p = parts[i]
-    best = None
+    best, best_key = None, None
     for j in piece:
         q = parts[j]
-        if j == i or FLAG_SEAT in q[PART["flags"]] or FLAG_DECOR in q[PART["flags"]] or top(q) < top(p) + BACK_RISE:
+        if j == i or FLAG_SEAT in q[PART["flags"]] or FLAG_DECOR in q[PART["flags"]] or top(q) <= top(p):
             continue
-        if math.hypot(*to_point(p, *nearest_on(q, p[PART["cx"]], p[PART["cy"]]))) > BACK_REACH:
-            continue
-        if best is None or top(q) > top(parts[best]):
-            best = j
+        d = math.hypot(*to_point(p, *nearest_on(q, p[PART["cx"]], p[PART["cy"]])))
+        if d > 0 and (best_key is None or (-top(q), d) < best_key):
+            best, best_key = j, (-top(q), d)
     return best
 
 
-def check_section(section, tables):
+def turned(parts):
+    """The parts with every seat's yaw turned half a turn."""
+    out = []
+    for p in parts:
+        q = list(p)
+        if FLAG_SEAT in q[PART["flags"]]:
+            q[PART["yaw"]] += 180
+        out.append(q)
+    return out
+
+
+def check_section(section, tables, flip=False):
+    """Checks every seat of a section (each turned half a turn when flip); returns (seats, sign checks made, failed)."""
     dec = seoul_rows.reader({k: tables[k] for k in ROW_KEYS if k in tables}).decoded()
     parts, metas = dec.get(KEY_PARTS, []), dec.get(KEY_META, [])
+    if flip:
+        parts = turned(parts)
     names = {r[NAME["part"]] - 1: r[NAME["name"]] for r in dec.get(KEY_PART_NAMES, [])}
     pieces, places = collections.defaultdict(list), collections.defaultdict(list)
     for i, p in enumerate(parts):
@@ -128,6 +138,16 @@ def check_section(section, tables):
             places[metas[p[PART["meta"]] - 1][META["placement"]]].append(i)
     counters = [i for i, n in names.items() if n == COUNTER_NAME]
     counts = collections.Counter()
+    checks = wrong = 0
+
+    def verdict(bad, what):
+        nonlocal checks, wrong
+        checks += 1
+        if bad:
+            wrong += 1
+            if not flip:
+                fail(what)
+
     for i, p in enumerate(parts):
         if FLAG_SEAT not in p[PART["flags"]]:
             continue
@@ -135,35 +155,31 @@ def check_section(section, tables):
         role = (meta[META["group"]], meta[META["component"]])
         where = "%s %s seat %d (%s) at (%.1f, %.1f, %.1f)" % (section, role[1], i + 1, meta[META["sourceId"]],
                                                             p[PART["cx"]], p[PART["cy"]], p[PART["cz"]])
-        b = back_of(i, parts, pieces[p[PART["meta"]]]) if p[PART["meta"]] else None
+        kind = ROLES.get(role)
+        b = back_of(i, parts, pieces[p[PART["meta"]]]) if p[PART["meta"]] and kind is None else None
         if b is not None:
             counts[(role[1], "back")] += 1
-            dot = unit_dot(p, *to_point(p, *nearest_on(parts[b], p[PART["cx"]], p[PART["cy"]])))
-            if dot > AWAY:
-                fail("%s looks toward its back (%.2f)" % (where, dot))
+            to_back = to_point(p, *nearest_on(parts[b], p[PART["cx"]], p[PART["cy"]]))
+            verdict(look_dot(p, *to_back) >= 0, "%s looks toward its back" % where)
             continue
-        kind = ROLES.get(role)
         counts[(role[1], kind or "free")] += 1
         if kind == OUT:
             place = places[meta[META["placement"]]]
             cx = sum(parts[j][PART["cx"]] for j in place) / len(place)
             cy = sum(parts[j][PART["cy"]] for j in place) / len(place)
-            dot = unit_dot(p, p[PART["cx"]] - cx, p[PART["cy"]] - cy)
-            if dot <= OUTWARD:
-                fail("%s looks in, not out (%.2f)" % (where, dot))
+            verdict(look_dot(p, p[PART["cx"]] - cx, p[PART["cy"]] - cy) <= 0, "%s looks in, not out" % where)
         elif kind == COUNTER:
             near = [to_point(p, *nearest_on(parts[j], p[PART["cx"]], p[PART["cy"]])) for j in counters]
             if not near:
-                fail("%s has no %s in its section" % (where, COUNTER_NAME))
+                verdict(True, "%s has no %s in its section" % (where, COUNTER_NAME))
                 continue
-            dot = unit_dot(p, *min(near, key=lambda d: math.hypot(*d)))
-            if dot < TOWARD:
-                fail("%s doesn't face its counter (%.2f)" % (where, dot))
+            verdict(look_dot(p, *min(near, key=lambda d: math.hypot(*d))) <= 0, "%s doesn't face its counter" % where)
         elif role not in FREE:
-            fail("%s has no back and no role in ROLES or FREE" % where)
-    for (component, kind), n in sorted(counts.items()):
-        print("%s %s: %d %s" % (section, component, n, kind))
-    return sum(counts.values())
+            verdict(True, "%s has no back and no role in ROLES or FREE" % where)
+    if not flip:
+        for (component, kind), n in sorted(counts.items()):
+            print("%s %s: %d %s" % (section, component, n, kind))
+    return sum(counts.values()), checks, wrong
 
 
 def main():
@@ -171,7 +187,14 @@ def main():
     seats = 0
     for section, tables in plan.items():
         if isinstance(tables, dict) and KEY_PARTS in tables:
-            seats += check_section(section, tables)
+            n, checks, _ = check_section(section, tables)
+            _, flipped_checks, flipped_wrong = check_section(section, tables, flip=True)
+            if flipped_checks != checks or flipped_wrong != checks:
+                fail("%s: only %d of %d sign checks fail with every seat turned 180 degrees"
+                     % (section, flipped_wrong, checks))
+            else:
+                print("%s: all %d sign checks fail with every seat turned 180 degrees" % (section, checks))
+            seats += n
     print("%d seats checked" % seats)
     if seats == 0:
         fail("no seat rows found in the plan")
