@@ -25,7 +25,7 @@
 --     the haze machines (low, under the crowd's clearance), and the VIP ledge's own raised clearance (VIP_RISE; its
 --     rect is no one plan value).
 -- Allocation: each call builds the venue. State: none. Test: studio/club/tests/show/laser_clearance.luau.
-local LaserClearance = require("./LaserClearance")
+local LaserClearance = require("../../client/LaserClearance")
 local RigTypes = require("../../client/RigTypes")
 
 type Shape = LaserClearance.Shape

@@ -14,6 +14,7 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Process rules (the user, 2026-10-30): these override anything below
 
+- **No save gates** (the user, 2026-11-07: "Do not require me to save moonlight, continue operations"): no MOONLIGHT turn, rebuild or next step waits on the user saving the place, and nobody asks the user to save.
 - **Every change takes the shortest path its risk allows** (the user, 2026-11-06: "I want in general the process to speed up"; no special route for any kind of request). The default for all work: as few agents between the request and the code as possible, the suites that read what changed, per-file checks, one gate run on the candidate, then merge and let Rojo make it live. Each extra step (a proof, a rebuild, a Play, a full suite, a briefing round) needs a reason in that change's risk, and otherwise follows in a later batch.
 - **Plays run in batches** (same answer): builders send checklist items to the director, who runs one Play per batch of merged work, not one per builder. A look the user must judge can jump the queue.
 - **Few messages to the user** (same answer): the user hears about decisions, things to do, finished work and bad news. Waiting states and routine progress stay out of their view unless they ask.
