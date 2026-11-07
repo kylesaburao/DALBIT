@@ -9,7 +9,8 @@
 -- UIScale, so EdgeSlot places it in the GUI's own units, as the dance disc.
 -- The panel: a Frame with HudText's Panel plate and CornerRadius corners, placed by StaffLayout.frame beside the disc:
 -- on a desktop the rail alone while closed and, open, the rail beside the disc with the pane beyond it, a vertical
--- HudLines rule between; on a phone (StaffLayout.isPhone) one column at a time, the rail while closed, the pane while
+-- HudLines rule between; on a phone (StaffLayout.phone: a touch-first device, TouchEnabled without KeyboardEnabled,
+-- or a screen too narrow for the footprint) one column at a time, the rail while closed, the pane while
 -- open. Each column is a ScrollingFrame (its thin bar ScrollBarWidth in its padding) with ColumnPadding inside on every
 -- side, its canvas its content's height; a column taller than the panel scrolls, with a FadeHeight fade at its foot
 -- (the glass over its content, clear to GlassTransparency) as the cue that more lies below; rows never shrink.
@@ -27,11 +28,15 @@
 --   frame.railHeight(h)            the rail's content height (PanelRail's height), and the panel placed again
 --   frame.rescale()                the UIScale by the viewport's height, the disc's place and the panel's
 --   frame.refreshDisc()            the disc lit while the panel is open, at rest otherwise (EdgeDisc.lit)
+-- The force seam: the SkyPanel ScreenGui's boolean attribute ForcePhone (SkyNames.Attr.ForcePhone) overrides phone
+-- mode while set, true for the phone's one column and false for the desktop's two; nil (unset) leaves it to
+-- StaffLayout.phone. A playtest sets it from the client's command bar and the panel is placed again at once.
 -- The ScreenGui and its connections (the pane's content size, the GUI's size, EdgeSlot.watch) are added to ui.scope.
 -- Types: Shell, Edge, EdgeSlotApi, EdgeDiscApi, HudIconsApi.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelFrame. Mirror of studio/sky/client/PanelFrame.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
@@ -155,6 +160,22 @@ local function place(col: Column, at: StaffLayout.Column?, contentH: number, v: 
 	col.fade.Visible = contentH + 2 * v.ColumnPadding > r.h
 end
 
+-- phone mode: the gui's ForcePhone attribute while it is a boolean, else StaffLayout.phone on the device's input
+local function phoneMode(
+	gui: ScreenGui,
+	viewport: StaffLayout.Screen,
+	at: StaffLayout.Disc,
+	v: PanelUi.PanelValues,
+	ringWidth: number
+): boolean
+	local forced = gui:GetAttribute(N.Attr.ForcePhone)
+	if type(forced) == "boolean" then
+		return forced
+	end
+	local touchFirst = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	return StaffLayout.phone(touchFirst, viewport, at, v, ringWidth)
+end
+
 function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	local v, k = ui.values, ui.look
 	local gui = Instance.new("ScreenGui")
@@ -199,7 +220,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 		end
 		toggle.Position = UDim2.new(1, -slot.inset, HALF, -slot.rise)
 		local at = { inset = slot.inset, rise = slot.rise, size = slot.size, right = true }
-		local phone = StaffLayout.isPhone({ w = px.X, h = px.Y }, at, v, k.RingWidth)
+		local phone = phoneMode(gui, { w = px.X, h = px.Y }, at, v, k.RingWidth)
 		local paneH = paneList.AbsoluteContentSize.Y / s
 		local contentH = if phone
 			then (if isOpen then paneH else railH)
@@ -222,6 +243,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	end
 	ui.scope:add(paneList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale))
 	ui.scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale))
+	ui.scope:add(gui:GetAttributeChangedSignal(N.Attr.ForcePhone):Connect(rescale))
 	for _, c in edgeSlot.watch(player, k.EdgePresence, rescale) do
 		ui.scope:add(c)
 	end
