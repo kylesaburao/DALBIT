@@ -1,7 +1,8 @@
 --!strict
 -- Bounded test-only loader: run the real session/core source with counted planner
 -- dependencies. No production source or frozen module is changed. Main parity's
--- documented command supplies these four source strings through luau_bundle.
+-- documented command supplies these four source strings through luau_bundle; a suite that also compiles through the
+-- EclipseShow adapter (rave_show) supplies its source too.
 -- A SceneMemo keeps each distinct scene context's first real family.prepareData result for one process, so repeated
 -- oracle compiles still run every other compile step on the real sources. Sharing relies on prepareData being a pure
 -- function of its SceneContext (SceneTypes): no comfort or session value enters it, and a hit needs an exact deep match
@@ -11,6 +12,7 @@ local _VenueShow = require("../../client/VenueShow")
 local _VenueTrack = require("../../client/VenueTrack")
 local _ShowCore = require("../../client/Show/ShowCore")
 local _ShowCompile = require("../../client/Show/ShowCompile")
+local _EclipseShow = require("../../client/EclipseShow")
 local SceneTypes = require("../../client/Show/SceneTypes")
 local Scenes = require("../../client/Show/Scenes")
 local RoomShow = require("../../client/Show/RoomShow")
@@ -20,8 +22,14 @@ local Groupings = require("../../client/Show/Groupings")
 local HeadOnsets = require("../../client/Show/HeadOnsets")
 local Fixture = require("./prepared_parity_fixture")
 
-export type Sources = { venue: string, track: string, core: string, compile: string }
-export type Probe = { module: typeof(_VenueShow), track: typeof(_VenueTrack), calls: { [string]: number } }
+export type Sources = { venue: string, track: string, core: string, compile: string, eclipse: string? }
+export type Probe = {
+	module: typeof(_VenueShow),
+	track: typeof(_VenueTrack),
+	-- the adapter over this probe's compile; nil when Sources gave no eclipse
+	eclipse: typeof(_EclipseShow)?,
+	calls: { [string]: number },
+}
 type MemoEntry = { context: unknown, data: SceneTypes.PreparedFamilyScene }
 -- entries by scene id, then by the context's shortest beat, so a lookup only deep-compares likely matches
 export type SceneMemo = { [string]: { [number]: { MemoEntry } } }
@@ -57,7 +65,12 @@ local NATIVE: { [string]: unknown } = {
 	["Show/ShowNames"] = require("../../client/Show/ShowNames"),
 	["Show/ShowTypes"] = require("../../client/Show/ShowTypes"),
 	["Show/TrackCues"] = require("../../client/Show/TrackCues"),
+	["Show/Aim"] = require("../../client/Show/Aim"),
+	["Show/KeyedRandom"] = require("../../client/Show/KeyedRandom"),
 	["ClubWarn"] = require("../../client/ClubWarn"),
+	["EclipseAnalysis"] = require("../../client/EclipseAnalysis"),
+	["EclipseManifest"] = require("../../client/EclipseManifest"),
+	["EclipseShowNames"] = require("../../client/EclipseShowNames"),
 	["EclipseShow"] = require("../../client/EclipseShow"),
 	["PreparedTrackTypes"] = require("../../client/PreparedTrackTypes"),
 	["PreparedSceneData"] = require("../../client/PreparedSceneData"),
@@ -218,7 +231,13 @@ function Probe.new(sources: Sources, memo: SceneMemo?): Probe
 	overrides["Show/ShowCore"] = countedCore
 	local track = loadSource(sources.track, "VenueTrack") :: typeof(_VenueTrack)
 	overrides["VenueTrack"] = track
-	return { module = loadSource(sources.venue, "VenueShow") :: typeof(_VenueShow), track = track, calls = calls }
+	local eclipse = sources.eclipse
+	return {
+		module = loadSource(sources.venue, "VenueShow") :: typeof(_VenueShow),
+		track = track,
+		eclipse = if eclipse ~= nil then loadSource(eclipse, "EclipseShow") :: typeof(_EclipseShow) else nil,
+		calls = calls,
+	}
 end
 
 return table.freeze(Probe)
