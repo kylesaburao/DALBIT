@@ -5,11 +5,14 @@
 -- Bars come from the analysis' downbeats (through Beat.build, which validates them): bar k runs from downbeat k to the
 -- next, the last to the track's last knot. Beats before the first downbeat form a pickup bar (number 0, as
 -- Beat.sample counts bars). Each bar takes:
---   - label: the analysis section holding its first beat; an unknown label reads as main;
+--   - label: the analysis section holding its first beat (build on a lead-in bar, below); unknown reads as main;
 --   - section: that section's index, so a caller can tell two adjacent sections of one label apart;
 --   - energy: its mean Energy over the track's loudest bar's, in [0, 1] (0 for every bar of a silent track);
 --   - phraseLine: its first beat is a phrase start;
---   - build steps (item 23): a build section's bars step every params.BuildStepBars bars from its start (buildStep
+--   - leadIn (item 73): a drop with no marked build right before it takes the params.LeadInBars bars before its
+--     downbeat as a build (label build, leadIn true), or as many as sit after the previous drop run or marked build and
+--     past the pickup (a shorter build when the drop is close; none when no bar is free). A marked build keeps its length;
+--   - build steps (item 23): a build's bars step every params.BuildStepBars bars from its start (buildStep
 --     1, 2, ...); its last bar is lastBuildBar; when the next bar starts a drop, that last bar carries darkBeat, the
 --     beat of darkness just before the drop's downbeat (the drop's downbeat less one beat);
 --   - dropStart: the first bar of a run of drop bars, or the first downbeat's bar when the run starts on the pickup (the
@@ -48,6 +51,7 @@ type SectionLabel = ShowTypes.SectionLabel
 export type Params = {
 	BarBeats: number,
 	BuildStepBars: number,
+	LeadInBars: number,
 	RestAfterBars: number,
 	RestBars: number,
 	HighEnergy: number,
@@ -67,6 +71,7 @@ export type Bar = {
 	phraseLine: boolean,
 	buildStep: number?,
 	lastBuildBar: boolean,
+	leadIn: boolean,
 	darkBeat: number?,
 	dropStart: boolean,
 	high: boolean,
@@ -107,6 +112,7 @@ end
 local function validParams(p: Params): boolean
 	local counts = wholeCount(p.BarBeats)
 		and wholeCount(p.BuildStepBars)
+		and wholeCount(p.LeadInBars)
 		and wholeCount(p.RestAfterBars)
 		and wholeCount(p.RestBars)
 		and wholeCount(p.MinDarkBars)
@@ -172,6 +178,7 @@ local function newBar(index: number, startBeat: number, endBeat: number, downbea
 		phraseLine = false,
 		buildStep = nil,
 		lastBuildBar = false,
+		leadIn = false,
 		darkBeat = nil,
 		dropStart = false,
 		high = false,
@@ -210,6 +217,30 @@ local function labelBars(analysis: TrackAnalysis, clock: RoomTypes.BeatClock, pa
 		bars[i] = bar
 	end
 	return bars
+end
+
+-- a drop with no marked build right before it takes the params.LeadInBars bars before its downbeat as its build (brief
+-- 51 item 73), or as many as there are: only bars after the previous drop run or marked build and past the pickup, so
+-- a drop close to the last one or to the track's start gets a shorter build, and one with no such bar gets none
+local function markLeadIns(bars: { Bar }, params: Params)
+	for i, bar in bars do
+		local before = bars[i - 1]
+		if not bar.dropStart or (before ~= nil and before.label == LABEL.Build) then
+			continue
+		end
+		local first = i
+		while first > 1 and i - first < params.LeadInBars do
+			local candidate = bars[first - 1]
+			if candidate.label == LABEL.Drop or candidate.label == LABEL.Build or candidate.number == 0 then
+				break
+			end
+			first -= 1
+		end
+		for k = first, i - 1 do
+			bars[k].label = LABEL.Build
+			bars[k].leadIn = true
+		end
+	end
 end
 
 -- a build run's steps, its last bar and, before a drop, its dark beat
@@ -312,6 +343,7 @@ function SectionMap.compile(analysis: TrackAnalysis, params: Params): Outcome<Ma
 	if #bars == 0 then
 		return invalid()
 	end
+	markLeadIns(bars, params)
 	markBuilds(bars, params)
 	markRests(bars, params)
 	markDark(bars, params)
