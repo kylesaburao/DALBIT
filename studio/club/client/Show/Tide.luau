@@ -191,8 +191,8 @@ function Tide.swell(s: number, periodBeats: number, shape: TideShape?): number
 end
 
 -- the worst share of the caps along the fixture's wave segment at amplitude factor f, the target moving at most speed
--- units per second per unit amplitude across the zone
-local function shareAt(prepared: TideFixture, speed: number, f: number): number
+-- units per second per unit amplitude across the zone, at least floor
+local function shareAt(prepared: TideFixture, speed: number, f: number, floor: number): number
 	local limits = prepared.fixture.limits
 	if limits == nil then
 		return 0
@@ -202,7 +202,7 @@ local function shareAt(prepared: TideFixture, speed: number, f: number): number
 	local alongX = prepared.alongX
 	local vx, vz = if alongX then 0 else v, if alongX then v else 0
 	local place = prepared.place
-	local worst = 0
+	local worst = floor
 	for i = 0, Tide.SAMPLES do
 		local across = b * (2 * i / Tide.SAMPLES - 1)
 		local px = if alongX then place.x else place.x + across
@@ -240,8 +240,8 @@ function Tide.prepare(
 		local p, shape = spec.periodBeats, prepared.shape
 		-- the across speed per unit amplitude, per second at the shortest beat: the wave's and the swell's maxima
 		local speed = (TAU / p + (1 - shape.swellFloor) * math.pi / (shape.swellPeriods * p)) / shortestBeat
-		prepared.shares = PathRate.levelShares(Tide.LEVELS, function(f: number): number
-			return shareAt(prepared, speed, f)
+		prepared.shares = PathRate.levelShares(Tide.LEVELS, function(f: number, floor: number): number
+			return shareAt(prepared, speed, f, floor)
 		end)
 	end
 	return table.freeze(prepared)

@@ -95,16 +95,19 @@ local function valid(spec: SceneSpec, zones: { [string]: Zone }): boolean
 		and SceneExtras.valid(spec, EXTRAS)
 end
 
--- one fixture's worst shares over the annulus: the rotation alone at turnRate, the shrink alone at rhoRate
+-- the worst shares over the annulus, at least the worst so far: the rotation alone at turnRate, the shrink alone at
+-- rhoRate
 local function fixtureShares(
 	f: Fixture,
 	ring: Ring,
 	floor: number,
 	start: number,
 	turnRate: number,
-	rhoRate: number
+	rhoRate: number,
+	rotationSoFar: number,
+	shrinkSoFar: number
 ): (number, number)
-	local rotation, shrink = 0, 0
+	local rotation, shrink = rotationSoFar, shrinkSoFar
 	for k = 0, RINGS do
 		local rho = floor + (start - floor) * k / RINGS
 		for i = 0, SAMPLES - 1 do
@@ -128,8 +131,7 @@ local function measure(scene: SceneContext): Spiral
 	local turning, shrink = 0, 0
 	for i, f in scene.fixtures do
 		if scene.aims[i] then
-			local r, s = fixtureShares(f, ring, floor, start, turnRate, rhoRate)
-			turning, shrink = math.max(turning, r), math.max(shrink, s)
+			turning, shrink = fixtureShares(f, ring, floor, start, turnRate, rhoRate, turning, shrink)
 		end
 	end
 	return table.freeze({

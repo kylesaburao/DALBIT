@@ -80,16 +80,17 @@ local function valid(spec: SceneSpec, zones: { [string]: Zone }): boolean
 		and SceneExtras.valid(spec, EXTRAS)
 end
 
--- the worst share of fixture f's caps round one breath of depth g along its line at angle turns
+-- the worst share of fixture f's caps round one breath of depth g along its line at angle turns, at least floor
 local function breathShare(
 	f: Fixture,
 	ring: Ring,
 	turns: number,
 	inner: number,
 	depth: number,
-	periodSeconds: number
+	periodSeconds: number,
+	floor: number
 ): number
-	local worst = 0
+	local worst = floor
 	for i = 0, SAMPLES - 1 do
 		local psi = TAU * i / SAMPLES
 		local rho = inner + depth * (1 - math.cos(psi)) / 2
@@ -106,8 +107,8 @@ local function measure(scene: SceneContext, ring: Ring, inner: number, depth: nu
 	for i, f in scene.fixtures do
 		if scene.aims[i] and f.limits ~= nil then
 			local turns = scene.grouped.slots[i].u
-			local shares = PathRate.levelShares(LEVELS, function(g: number): number
-				return breathShare(f, ring, turns, inner, depth * g, period)
+			local shares = PathRate.levelShares(LEVELS, function(g: number, floor: number): number
+				return breathShare(f, ring, turns, inner, depth * g, period, floor)
 			end)
 			for k, share in shares do
 				worst[k] = math.max(worst[k], share)

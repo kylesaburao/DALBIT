@@ -185,13 +185,13 @@ local function meshPoint(
 	return boundedMesh(fixture.position, point, velocity, scan.reach)
 end
 
--- the worst share of the caps over the mesh at one spread
-local function shareAt(fixture: Fixture, scan: ScanParams, zone: Zone, spread: number): number
+-- the worst share of the caps over the mesh at one spread, at least floor
+local function shareAt(fixture: Fixture, scan: ScanParams, zone: Zone, spread: number, floor: number): number
 	local limits = fixture.limits
 	if limits == nil then
 		return 0
 	end
-	local worst = 0
+	local worst = floor
 	for i = 0, BaselineScan.GRID - 1 do
 		for j = 0, BaselineScan.GRID - 1 do
 			local a, b = TAU * i / BaselineScan.GRID, TAU * j / BaselineScan.GRID
@@ -208,8 +208,8 @@ local function sharesOf(fixture: Fixture, scan: ScanParams, zone: Zone?): { numb
 	if zone == nil or scan.limitSpread ~= true then
 		return table.freeze({})
 	end
-	return PathRate.levelShares(BaselineScan.LEVELS, function(spread: number): number
-		return shareAt(fixture, scan, zone, spread)
+	return PathRate.levelShares(BaselineScan.LEVELS, function(spread: number, floor: number): number
+		return shareAt(fixture, scan, zone, spread, floor)
 	end)
 end
 

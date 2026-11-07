@@ -47,8 +47,10 @@
 --       path can turn faster; the scenes measure per level instead, below)
 --   PathRate.levelShares(levels, shareAt) -> { number }
 --       a path's worst share of the caps per size level, measured: shares[1] = 0 (a still target) and shares[k + 1] =
---       the max of shares[k] and shareAt(k / levels), so the table is nondecreasing in the size (a smaller path's
---       targets lie inside a larger one's and its velocities are smaller, so its true worst share is no larger); frozen
+--       the max of shares[k] and shareAt(k / levels, shares[k]), so the table is nondecreasing in the size (a smaller
+--       path's targets lie inside a larger one's and its velocities are smaller, so its true worst share is no larger);
+--       frozen. The second argument is the floor: a shareAt that is a plain max over samples starts from it as its worst
+--       (PathRate.worstShare), since only a sample above it can change the level
 --   PathRate.allowedScale(shares, wanted, speed) -> number
 --       the largest size up to wanted whose share (linear between levels) is at most speed; wanted for an empty table
 -- exactRates and rates allocate what Aim.aimAt returns. Pure: no Roblox API, no Kit; requires ShowTypes, Aim and Vec.
@@ -289,10 +291,10 @@ function PathRate.headroom(limits: Limits, panRate: number, tiltRate: number): n
 	return room
 end
 
-function PathRate.levelShares(levels: number, shareAt: (scale: number) -> number): { number }
+function PathRate.levelShares(levels: number, shareAt: (scale: number, floor: number) -> number): { number }
 	local shares: { number } = { 0 }
 	for k = 1, levels do
-		shares[k + 1] = math.max(shares[k], shareAt(k / levels))
+		shares[k + 1] = math.max(shares[k], shareAt(k / levels, shares[k]))
 	end
 	return table.freeze(shares)
 end
