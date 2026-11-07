@@ -14,8 +14,19 @@ The user, 2026-11-06: "everything right now is pretty much blocked on CPU conten
 5. **No check is removed or weakened.** A check may get cheaper, or move to a mode that doesn't run it on every call, as long as a delivery's final run still runs every check. Removing a check is the user's decision.
 6. **The machine is the constraint.** One heavy job at a time per builder, through the `one_at_a_time.py` queue. No full-suite timing runs. Compare call counts first. Work from existing profiles and reading code where they answer the question.
 7. **Stay on Python 3.9.6 until this batch of deliveries lands.** 3.15.2 changes 18 of the 28 Seoul plan files; that's its own item below.
-8. **Order by measured cost.** Re-profile after each group, with forked children merged in, and take the next largest cost. Stop an area when what's left is spread thin and each remaining fix would gain under about 1% of that tool's CPU, and report what's left.
+8. **Order by measured cost.** Re-profile after each group, with forked children merged in, and take the next largest cost.
 9. **Commits are small and land on their own**, with `which_suites.py`'s focused suites and the gate.
+
+## The review loop (the user, 2026-11-06: "run a loop of code review until no major/minor issues are found, and no more optimizations are found")
+
+Each builder, b10 and b11, repeats this for its own area once its listed work has landed:
+
+1. Start a **new** read-only `reviewer` subagent each round, with no earlier round's conclusions. It reads the area's optimization commits and the area's hot code, using the latest profile.
+2. It reports each finding as **major**, **minor** or **optimization**, with file:line and why. An optimization finding names the wasted work and how it would stay identical under rule 4. It runs no heavy job.
+3. The builder fixes every major and minor issue and tries every optimization, one small commit each. An optimization that can't keep rule 4 or rule 5 goes to the director for the user's decision, with what it would save. It doesn't count as open once it's there.
+4. The loop ends only when a whole new round finds no major issue, no minor issue and no optimization. The builder reports that round's reviewer and what it covered.
+
+A style nit that changes nothing isn't a minor issue. A reviewer's suspicion it can't support with file:line goes to the builder to check, not into the count.
 
 ## Seoul plan (b10)
 
@@ -42,4 +53,4 @@ The user asked for a repo `.python-version` on 3.15. It stays out until the Seou
 
 ## Close-out
 
-Before and after: Seoul plan calls and CPU from one uncontended run; which fixes landed; what was left and why. Report in `docs/reviews/`.
+Before and after: Seoul plan calls and CPU from one uncontended run; which fixes landed; each review round's counts and the clean final round; anything sent to the user's decision. Report in `docs/reviews/`.
