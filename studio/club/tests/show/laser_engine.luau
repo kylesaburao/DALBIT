@@ -397,14 +397,15 @@ local function addSegments(venue: Venue, engine: Engine, out: LaserEngine.Out, l
 		for _, b in beams do
 			if b.lit then
 				local e = layout.emitters[i]
-				local d = LaserRay.cast(venue.rig.rays, e.position, b.dx, b.dy, b.dz)
-				if d ~= nil then
+				local d, hit = LaserRay.cast(venue.rig.rays, e.position, b.dx, b.dy, b.dz)
+				if d ~= nil and hit ~= nil then
+					local onRig = hit.kind == LaserRay.Kind.Halo or hit.kind == LaserRay.Kind.Corona
 					local p = e.position
 					table.insert(list, {
 						emitter = e.id,
 						from = p,
 						to = { x = p.x + b.dx * d, y = p.y + b.dy * d, z = p.z + b.dz * d },
-						ends = LaserClearance.End.Open,
+						ends = if onRig then LaserClearance.End.Rig else LaserClearance.End.Open,
 					})
 				end
 			end
