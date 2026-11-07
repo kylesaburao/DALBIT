@@ -20,6 +20,7 @@ import seoul_roof_geom as geom
 import seoul_roof_ribs_corner as corner   # the joints gate's corner measure (a station's draw-backs)
 import seoul_roof_ribs_cross as cross   # the diamond-angle pieces (it reads this module's records back)
 import seoul_roof_ribs_follow as follow
+import seoul_roof_ribs_stations as stations   # a run's stations (it reads this module's records back)
 import seoul_roof_ribs_wedge as wedges   # the fills' and mitres' wedges (it reads this module's records back)
 from seoul_roof_ribs_follow import Vec, _add, _at, _cross, _dot, _mul, _sub, _unit
 import seoul_rows as rows
@@ -67,6 +68,8 @@ N_CROSS = "diamond-angle cross pieces in uncrossed stretches"
 N_CROSS_LEFT = "diamond-angle cross pieces left out (no neighbouring rib on their bearing)"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
+CAP_ROUNDS = 3            # a cap moves its piece's rounded centre and so a slight turn's crossing: the caps are laid
+                          # again on the pieces as built until none is added
 RIB_SAG_SHARE = 0.5       # a piece's chord sags at most this share of the deck boards' thickness (dims.DECK_T) under S
 NODE_TENON_SHARE = 0.25   # a node's tenon end is this share of the rib's width square: clear of the bolt caps at any
                           # crossing angle
@@ -707,13 +710,7 @@ class Builder:
     # --- pieces of a run
     def run(self, r: RibLine, run: Run) -> None:
         inner = sorted((s, n) for s, n in run.stations if run.a < s < run.b)
-        stations = [run.a] + [s for s, _ in inner] + [run.b]
-        ss: list[float] = [stations[0]]
-        at: dict[int, int] = {}
-        for k, (s0, s1) in enumerate(zip(stations, stations[1:])):
-            ss += _sag_split(self.sh, r, s0, s1, self.sz.sag, self.sz.w * RISE_MIN_SHARE)[1:]
-            if k < len(inner):
-                at[inner[k][1]] = len(ss) - 1
+        ss, at = stations.stations(self.sh, r, run, inner, self.sz)
         frames = _centred([_frame(self.sh, _xy(r, s0), _xy(r, s1)) for s0, s1 in zip(ss, ss[1:])], self.sz.h)
         for number, m in at.items():
             self.first_frames[(r.lobe, number)] = [frames[m - 1], frames[m]]
@@ -734,16 +731,24 @@ class Builder:
             if end.face is not None:
                 self.end_at(pieces, end.face, high, r, sid, owner, extras, face_joints)
         full = list(pieces)
-        held: list[list[Part]] = []
-        for k in range(len(backs)):
-            turn = wedges.caps(pieces[k], pieces[k + 1], self.sz, sid, owner)
-            pieces[k], pieces[k + 1] = turn.pieces
-            held.append(turn.caps)
-            for part in turn.caps:
+        held: list[list[Part]] = [[] for _ in backs]
+        no_room = [0 for _ in backs]
+        for _ in range(CAP_ROUNDS):
+            added = False
+            for k in range(len(backs)):
+                turn = wedges.caps(pieces[k], pieces[k + 1], self.sz, sid, owner)
+                pieces[k], pieces[k + 1] = turn.pieces
+                held[k] += turn.caps
+                no_room[k] = turn.no_room
+                added = added or len(turn.caps) > 0
+            if not added:
+                break
+        for caps in held:
+            for part in caps:
                 extras.append(part)
                 self.seat_cap(r, part)
                 self.counts[N_CAPS] += 1
-            self.counts[N_NO_CAP] += turn.no_room
+        self.counts[N_NO_CAP] += sum(no_room)
         for k in range(len(backs)):
             for part in wedges.mitre((full[k], full[k + 1]), (pieces[k], pieces[k + 1]), held[k], self.sz, sid, owner):
                 extras.append(part)
