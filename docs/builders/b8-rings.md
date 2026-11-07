@@ -49,12 +49,12 @@ A ram beside each of the 10 carriers: `seoul_production_rams.py`, 40 parts in `F
 ## Live
 Grafted in MOONLIGHT from main 81a92085, plan version 5e47d48c88b0, 2026-11-06: Production 100 chunks, Stadium 10. Stamps
 `BuildVersion_Production` and `BuildVersion_Stadium`; the root's `BuildVersion` stays 78a322841ac1. Below, Roof, Site and
-Towers showed 0 units. Not yet saved at this writing.
+Towers showed 0 units. The user saved and published (2026-11-07, main 2e832d24).
 
 ## Open
 - Known small miss: pieces 10 and 30 of the secondary's strip have a dark stretch of about 0.55 at the strip's end, under
   the 0.6 minimum run. For the user if it shows in the capture.
-- Backups until the user saves: MOONLIGHT `ServerStorage.SeoulGraft_46items67_68_Production` and `_Stadium`; TestPlace2
-  `SeoulGraft_sync053bfb12_*`, unsaved.
-- No Play yet on the MOONLIGHT build; TestPlace2 passed the broken samples on 053bfb12 (item 12).
+- Backups: MOONLIGHT `ServerStorage.SeoulGraft_46items67_68_Production` and `_Stadium`; TestPlace2
+  `SeoulGraft_sync053bfb12_*`.
+- Seen in Play on MOONLIGHT: the rams join, by eye (docs/DIRECTOR-HANDOFF.md "Seen in Play"). Item 67's strips at full level were not a Play item. TestPlace2 passed the broken samples on 053bfb12 (item 12).
 - A `StadiumStrips` RingLines warning was in MOONLIGHT's console before the graft; not investigated.
