@@ -1017,7 +1017,7 @@
     "docs/detail-notes/45-precomputed-shows/tools/kit_reads.py": "511e5e9e95071fc6dc10b819ec7dad969d135fc0c4ecde3ebea8fe37aea568a2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "6dc4a29d2705f4882dc3b1fe9d9d5386be7073c528e95fd08ed32027c0f0d3da",
     "docs/detail-notes/45-precomputed-shows/tools/sharing.py": "308f76c2450ad9ed733058c61c2cda4744d5ab3f8df043613e1bd5b28ec47170",
-    "studio/build/Kit.luau#reads": "d648f0cc566eea446f61a67620b609b5733acdd09bd0cca2a3284a5f224a75a3",
+    "studio/build/Kit.luau#reads": "156c11e13358f8345915e7d85873c26f31b326aa28d197f11dedd9698b9a92c5",
     "studio/build/Plan.luau": "42eb10bdd6afe39e957fc4539c14764402cd56eff1222182059d4b3c9b55d821",
     "studio/club/ClubLookData.luau": "4a908b7cd9e4fc461dd2a75ba02f3d85a60be2be1833edd479c30cb562037479",
     "studio/club/ClubberLookData.luau": "e1d28aaa37d145f4c9d666aefbcfe6e8b1a177a4b25e16832c3e9251048df942",
@@ -3296,7 +3296,7 @@
     "Kit.ShowVenues.hanmadang.Show.Lasers.heartbeatSpacingBeats": "d2cbad71ff333de67d07ec676e352ab7f38248eb69c942950157220607c55e84",
     "Kit.ShowVenues.hanmadang.Show.Lasers.onsetPriority": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
     "Kit.ShowVenues.hanmadang.Show.Lasers.patterns": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
-    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.alternateSectors": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.alternateSectors": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
     "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.calmDim": "a30a043314fa89294fa2c1c989a01fbb5329e5c085a5c5a8d27317656de24ae0",
     "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.calmFadeBeats": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
     "Kit.ShowVenues.hanmadang.Show.Lasers.patterns.chaseSectors": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
@@ -4151,7 +4151,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "5b9a390ca702683643e9e53817a78a4bef88523e0a4e24a6990ffd7825624803"
+      "sha256": "e509e89dbd368175a5e989b6eef33f7b8a8ff3c779574c15a2ebd01336d0ec3b"
     },
     "SharedFamilyScene15604287ed3a8657.luau": {
       "bytes": 73194,
@@ -4245,7 +4245,7 @@
   "scope": "all",
   "sharedBytes": 1956371,
   "sharedModuleCount": 22,
-  "sourceDigest": "fbeec4700dce0da6fdb0fd96dc3352d86fed84f9b4465bf0eedfaba2ecd191ef",
+  "sourceDigest": "9fd65eb6905320a283297beda1e01f782150b149ca3cfd43b7576a1c9033cb60",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
