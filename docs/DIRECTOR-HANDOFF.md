@@ -1,6 +1,10 @@
 # Director handoff
 
-## Live state (2026-11-07, resumed after the 14:30 close-up)
+## Stopped (2026-11-07, the user: "Stop all work")
+
+b1 was stopped a few minutes after it started, while running its first background checks on slice 5; it merged and pushed nothing to main, and its area file is unchanged. The queue below ("Next, in order") is untouched: slice 5 is still candidate `b2-51-s5b` 3ef8fd50. Rojo 34872 and 34874 and the main auto-pull are shut down; TestPlace's checkout stays at main ab1be6e9. A new director starts the serves again.
+
+## Live state (2026-11-07, resumed after the 14:30 close-up): historical
 
 **Places and serves (on).** MOONLIGHT (placeId 104997607967276) on Rojo 34872 from the main checkout, plus the main auto-pull. TestPlace (135283198056591) on 34874 from `k-bbq-roblox-testplace`, moved to main ab1be6e9 while unserved. The user reconnected both. No other test place is open.
 
