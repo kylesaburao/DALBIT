@@ -1,5 +1,11 @@
 # Director handoff
 
+## Live state (2026-11-07, resumed after the 14:30 close-up)
+
+**Places and serves (on).** MOONLIGHT (placeId 104997607967276) on Rojo 34872 from the main checkout, plus the main auto-pull. TestPlace (135283198056591) on 34874 from `k-bbq-roblox-testplace`, moved to main ab1be6e9 while unserved. The user reconnected both. No other test place is open.
+
+**Builders.** One (the user: one test place, one builder, queue in order): b1 holds TestPlace and merges last session's three areas (b2's laser engine, b1's rig and STAFF, b3's roof, site and DJ podium). Its queue is the close-up's "Next, in order" list below, starting with slice 5.
+
 ## Closed up (2026-11-07 14:30, briefs 50 to 54): read this first
 
 The user asked to close out at 14:30. Every builder wrote its area file; nothing is running. Rojo serves and the main auto-pull are stopped (start them again on resume, `docs/ops/rojo.md`). The stray `.kitcheck` Kit copy was deleted after the serves stopped (36efdb5d), so no reconnect was lost to it. Nothing needs a save (the user's rule: never ask for saves).
