@@ -2,7 +2,11 @@
 
 ## Stopped (2026-11-07, the user: "Stop all work")
 
-b1 was stopped a few minutes after it started, while running its first background checks on slice 5; it merged and pushed nothing to main, and its area file is unchanged. The queue below ("Next, in order") is untouched: slice 5 is still candidate `b2-51-s5b` 3ef8fd50. Rojo 34872 and 34874 and the main auto-pull are shut down; TestPlace's checkout stays at main ab1be6e9. A new director starts the serves again.
+Then "close up - cancel work in progress and document anything already done". b1 was stopped a few minutes in; nothing reached main and its area file is unchanged. What it had done on slice 5, now on `origin/b2-51-s5b` at 06c32d9d (pushed by the director after the stop):
+- ada42e9b merges main (1bb9ab3a) into the candidate; 06c32d9d is the downward `--rebaseline` (4 new files at 0, 5 deleted files' entries gone; `studio/gates/code_quality_baseline.json`, 4 insertions, 5 deletions). Its gate run printed ALL PASS (79 analyze diagnostics in total).
+- Cancelled before a result: the full suite (cut off mid-run, no summary) and the proofs (eclipse_dump and flash_probe, killed after taking the suite lock). Both need a rerun on 06c32d9d; the flash_probe dump still has to be read against item 72 (room rate at or under 10).
+- Its worktree `k-bbq-roblox-b2-51s5b` and the logs in the session scratchpad (`s5/`) are left in place; `/private/tmp/moonlight-full-suite.lock` names pids that are no longer running.
+The rest of the queue below ("Next, in order") is untouched. Rojo 34872 and 34874 and the main auto-pull are shut down; TestPlace's checkout stays at main ab1be6e9. A new director starts the serves again.
 
 ## Live state (2026-11-07, resumed after the 14:30 close-up): historical
 
