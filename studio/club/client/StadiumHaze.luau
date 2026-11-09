@@ -14,17 +14,19 @@
 --     Spin, Brightness, Emission, Influence, Color, Texture; fading in and out over PuffFade of a puff's life), on at
 --     the thin level (step 0). No cells (the floor isn't an annulus, or Cells, Bands or Height isn't positive) warns
 --     once and leaves the folder empty
---   StadiumHaze.write(h, energy, dt, wash)
+--   StadiumHaze.write(h, energy, dt, wash, swell)
 --     each frame: energy is the session frame's (VenueShow.Frame.energy, 0..1), or nil with no music (thin); dt the
---     frame's seconds; wash this frame's wash colour (VenueColours' wash, read and not kept; nil: haze.Color). Every cell's
---     Color is haze.Color toned toward wash by toneShare (StadiumHazePlan.tone), set only when a channel moves one of haze.Steps. Eases the level (StadiumHazePlan.advance) and, only when its step changes, sets every cell's
+--     frame's seconds; wash this frame's wash colour (VenueColours' wash, read and not kept; nil: haze.Color); swell the
+--     drop's swell (HazeSwell.level, 0..1; nil with no music). Every cell's
+--     Color is haze.Color toned toward wash by toneShare (StadiumHazePlan.tone), set only when a channel moves one of haze.Steps. Eases the level (StadiumHazePlan.advance, the swell lifting it up to the thick haze) and, only when its step changes, sets every cell's
 --     Rate (StadiumHazePlan.density times the cell's area) and Transparency (StadiumHazePlan.transparency, one
 --     NumberSequence for all the cells). A write after stop warns once and does nothing
 --   StadiumHaze.stop(h): destroys the folder and everything in it; later writes do nothing
 -- Wiring: RigStadiumSetup.hazeOf starts it with the rig, on the venue entry's Haze and the module the entry's Plan names
 -- in ReplicatedStorage.DalbitShared (cast there to StadiumHaze.Values and StadiumHaze.PlanInput). RigStadium's scope stops
--- it, and each frame RigStadium calls `StadiumHaze.write(haze, energy, dt, colours.wash)` after VenueColours.frame, or
--- `StadiumHaze.write(haze, nil, dt, nil)` with no music, so the haze falls back to thin and its own colour.
+-- it, and each frame RigStadium calls `StadiumHaze.write(haze, energy, dt, colours.wash, swell)` after VenueColours.frame
+-- (swell the venue's HazeSwell.level of the track at its TimePosition), or `StadiumHaze.write(haze, nil, dt, nil, nil)`
+-- with no music, so the haze falls back to thin and its own colour.
 -- Allocation per frame: none; one NumberSequence when the level moves a step, one ColorSequence when the tone does. State: each handle's own; the module
 -- holds none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumHaze. Mirror of studio/club/client/StadiumHaze.luau.
 -- Test: the cells and the level are StadiumHazePlan's (studio/club/tests/show/stadium_haze.luau).
@@ -151,7 +153,7 @@ function StadiumHaze.start(plan: PlanInput, haze: Values, warn: (message: string
 	}
 end
 
-function StadiumHaze.write(h: Handle, energy: number?, dt: number, wash: StadiumHazePlan.Vec3?)
+function StadiumHaze.write(h: Handle, energy: number?, dt: number, wash: StadiumHazePlan.Vec3?, swell: number?)
 	if h.stopped then
 		if not h.warnedStopped then
 			h.warnedStopped = true
@@ -167,7 +169,7 @@ function StadiumHaze.write(h: Handle, energy: number?, dt: number, wash: Stadium
 			q.e.Color = colour
 		end
 	end
-	if not StadiumHazePlan.advance(h.level, haze, energy, dt) then
+	if not StadiumHazePlan.advance(h.level, haze, energy, dt, swell) then
 		return
 	end
 	local step = h.level.step

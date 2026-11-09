@@ -36,7 +36,9 @@
 --       mist  Rave.Haze.MistShare times the pit sample's mistShare, of the mist's build rate;
 --       role  the sample's ColourRole as the bus's role (RoomRoles.of: base Wash, accent Accent, impact_white White,
 --             ambient Blue);
---       burst the larger of the sample's lift and the last puff's (its intensity falling to 0 over its duration).
+--       burst the largest of the sample's lift, the last puff's (its intensity falling to 0 over its duration) and
+--             frame.swell (HazeSwell.level's drop swell, held to 0..1), so the swell lifts the haze no further than a
+--             full puff already does (brief 51 item 71: ECLIPSE's current values, no new maximum).
 --     The samples' patchPhase stays unused: ClubRig keeps its patches' own drift. Puffs are frame.puffs played
 --     through Show/EventCursor (RoomEvents.cursorEvents and byId), one cursor per show's list: a seek (frame.jumped), a
 --     new show or a backward step fires nothing and clears the last puff's lift (I06, skip_on_seek)
@@ -75,6 +77,8 @@ local NONE: { RoomEvent } = table.freeze({})
 
 local ZONE = table.freeze({ Pit = "pit", Field = "field" })
 local PIT, FIELD = 1, 2
+-- the most a burst lifts the haze (ClubRigHaze's opening, 0..1): a full puff's
+local FULL_LIFT = 1
 
 -- the bus's haze field (RaveBus.Haze) and its colour roles (RaveBus.Roles)
 export type HazeField = { pit: number, field: number, patch: number, mist: number, role: string, burst: number? }
@@ -133,7 +137,8 @@ export type Deps = { show: ShowInput, rave: RaveInput, plan: PlanInput, warn: (m
 
 -- this frame's inputs, a caller-owned record refilled each frame: from the track's RoomShow evaluated at songTime this
 -- frame, its puffs (show.puffs; nil: no show), whether it has atmosphere and its samples (show.output's); whether the
--- music jumped, whether the level is Normal (reduce motion included) and whether the room has an accent
+-- music jumped, whether the level is Normal (reduce motion included), whether the room has an accent and the drop's
+-- swell (HazeSwell.level of the track at songTime, 0..1)
 export type Frame = {
 	puffs: { RoomEvent }?,
 	hasAtmosphere: boolean,
@@ -142,6 +147,7 @@ export type Frame = {
 	jumped: boolean,
 	calm: boolean,
 	accent: boolean,
+	swell: number,
 }
 
 -- one show's puff cursor
@@ -345,7 +351,7 @@ local function sampleInto(h: Handle, roles: Roles, frame: Frame): boolean
 	out.field, out.patch = total * (1 - share), total * share
 	out.mist = h.deps.rave.Haze.MistShare * pit.mistShare
 	out.role = RoomRoles.of(roles, pit.role)
-	out.burst = math.max(pit.lift, puffLift(h, frame.songTime))
+	out.burst = math.max(pit.lift, puffLift(h, frame.songTime), math.clamp(frame.swell, 0, FULL_LIFT))
 	return true
 end
 
