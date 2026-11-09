@@ -24,7 +24,8 @@
 --   ClubLightsNames.Player.<p>  -- the local player's attributes on its own client: Sweep (ClubLightsRig's, true while
 --                               -- ECLIPSE's LASER SWEEP runs; RaveRig reads it) and Running (ClubLightsRig's and
 --                               -- StadiumLightsCues': the kind of the cue shown while one runs, unset otherwise; the
---                               -- STAFF panel's LIGHTS row reads it)
+--                               -- STAFF panel's LIGHTS row reads it) and LaserForce (StadiumLasers': the laser level
+--                               -- a staff force plays, LaserForce.running, while it runs; unset otherwise)
 --   ClubLightsNames.Life.<l>    -- ReplicatedStorage.ClubLife's attributes ClubLightsRig reads (Kit.ClubLife.Client's
 --                               -- CueLead, ClubNames.Config's)
 -- export type Kind: one of Kind's values. Laser's levels are plain strings here; LaserForce narrows them to
@@ -88,7 +89,11 @@ local ClubLightsNames = table.freeze({
 	}),
 	Class = table.freeze({ BasePart = "BasePart" }),
 	RigCue = table.freeze({ Music = RaveNames.MUSIC, Strobe = ClubNames.Cue.Strobe, Off = ClubNames.Cue.Off }),
-	Player = table.freeze({ Sweep = "ClubLightsSweep", Running = "ClubLightsRunning" }),
+	Player = table.freeze({
+		Sweep = "ClubLightsSweep",
+		Running = "ClubLightsRunning",
+		LaserForce = "ClubLightsLaserForce",
+	}),
 	Life = table.freeze({ CueLead = ClubNames.Config.CueLead }),
 })
 

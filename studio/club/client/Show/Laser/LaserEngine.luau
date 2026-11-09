@@ -1,22 +1,21 @@
 --!strict
--- LaserEngine: the laser engine's one entry for both show venues (brief 51 items 58, 64, 66 and 79; slice 4). A venue is
--- prepared once (which emitters throw each shape on today's rig), then each track compiles on it, then every frame
--- evaluates. The parts:
---   LaserSelect  -- prepare: the venue's layout, its spans opened by item 79's rule, its ray obstacles and each shape's
---                -- throwers (LaserDraw.aim on sampled frames)
---   LaserPlan    -- compile: the track's SectionMap and LaserScore, its stretches' layers (fallbacks along the menu,
---                -- the beam cap, the accent's share, the burst, the build's steps), its REDUCE MOTION stretches, its
---                -- forceable layers and its flash onsets
+-- LaserEngine: the laser engine's one entry for both show venues (brief 51 items 58, 64, 66, 79 and 92). A venue's record
+-- is built once, cheaply (no cast, no sampling), then each track compiles on it, then every frame evaluates. The parts:
+--   LaserPlan    -- rig: the venue's layout, its spans opened by item 79's rule and every shape's members from the
+--                -- layout (item 92: the engine selects nothing); compile: the track's SectionMap and LaserScore, its
+--                -- stretches' layers (the members thinned to the beam cap, the accent's share, the burst, the build's
+--                -- steps), its REDUCE MOTION stretches, its forceable layers, its shapes' epochs and its flash onsets
 --   LaserFrame   -- evaluate: the frame's beams, each a target, a unit world direction from its lens, a brightness, a
---                -- colour role and a flash flag, in buffers reused every frame
---   LaserRay     -- the venue's obstacle sets from client plan data and the first-hit rule
--- evaluate's require graph holds no random source: the keyed pick of LaserScore runs at compile only.
+--                -- colour role, a flash flag and its layer, and the frame's epoch, in buffers reused every frame
+-- The renderer's contract (Out.epoch, BeamOut.layer) is LaserDraw's. evaluate's require graph holds no random source:
+-- the keyed pick of LaserScore runs at compile only. Nothing here traces a ray: the renderer's per-beam cast (BeamCast)
+-- is the hit test (item 92).
 --
 -- API:
---   LaserEngine.prepare(input) -> Outcome<Rig>            once per venue (LaserSelect.Input); Infeasible when no live
---                                                         emitter throws a shape (the venue keeps its own looks)
---   LaserEngine.job(input) -> Job                         the same spread over frames: job.step() until an outcome
---   LaserEngine.compile(input) -> Outcome<Engine>         once per track on a prepared venue (LaserPlan.Input)
+--   LaserEngine.Layers                                    BeamOut.layer's values (LaserDraw.Layers)
+--   LaserEngine.rig(input) -> Outcome<Rig>                once per venue (LaserDraw.RigInput); Infeasible, warned,
+--                                                         when the venue has no live laser
+--   LaserEngine.compile(input) -> Outcome<Engine>         once per track on a venue's record (LaserPlan.Input)
 --   LaserEngine.evaluate(engine, ctx, gate) -> Out         per frame: ctx { beat, songTime, reduceMotion, force? }, gate
 --                                                         the lasers' FlashGate (FlashGuard.gate) or nil; allocates nothing
 --   LaserEngine.onsets(engine, startBeat, endBeat, beatTime, priority, out) -> number
@@ -27,7 +26,6 @@
 local LaserDraw = require("./LaserDraw")
 local LaserFrame = require("./LaserFrame")
 local LaserPlan = require("./LaserPlan")
-local LaserSelect = require("./LaserSelect")
 
 export type Rig = LaserDraw.Rig
 export type Engine = LaserDraw.Engine
@@ -35,14 +33,13 @@ export type Out = LaserDraw.Out
 export type BeamOut = LaserDraw.BeamOut
 export type Context = LaserDraw.Context
 export type Force = LaserDraw.Force
-export type PrepareInput = LaserSelect.Input
+export type RigInput = LaserDraw.RigInput
 export type CompileInput = LaserPlan.Input
-export type Job = LaserSelect.Job
 
 local LaserEngine = {}
 
-LaserEngine.prepare = LaserSelect.prepare
-LaserEngine.job = LaserSelect.job
+LaserEngine.Layers = LaserDraw.Layers
+LaserEngine.rig = LaserPlan.rig
 LaserEngine.compile = LaserPlan.compile
 LaserEngine.evaluate = LaserFrame.evaluate
 LaserEngine.onsets = LaserPlan.onsets

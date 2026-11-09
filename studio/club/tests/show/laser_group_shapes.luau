@@ -70,8 +70,9 @@ do
 		"group shapes: today's stadium lasers throw crossfire (Wall)"
 	)
 	check(
-		table.concat(open, " ") == table.concat({ SHAPE.Converge, SHAPE.Crossfire, SHAPE.Tunnel }, " "),
-		"group shapes: with today's low opened, they throw converge, crossfire and tunnel"
+		table.concat(open, " ")
+			== table.concat({ SHAPE.Converge, SHAPE.Crossfire, SHAPE.GroupChase, SHAPE.Tunnel }, " "),
+		"group shapes: with today's low opened, they throw converge, crossfire, group chase and tunnel"
 	)
 end
 

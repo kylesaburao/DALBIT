@@ -1,5 +1,5 @@
 --!strict
--- The stadium_render suites' shared world (stadium_render_heads, _lasers, _shapes, _session, _leds and _fixtures in this folder, each
+-- The stadium_render suites' shared world (stadium_render_heads, _lasers, _session, _leds, _moment, _rings and _fixtures in this folder, each
 -- naming its own command). Not a suite. It loads the sources each suite hands in as its `...`, builds the REAL stadium rig
 -- (SeoulProduction.build over SeoulPlan's own Production, as studio/context/tests/seoul_production_real.luau does, on
 -- seoul_mock with the real Kit and VenueNames) and the renderer's real modules over it, with fake signals a suite fires
@@ -26,7 +26,6 @@ export type RestPose = ShowTypes.RestPose
 export type Limits = ShowTypes.Limits
 export type ColourRole = RoomTypes.ColourRole
 export type RoomAccent = RoomTypes.RoomAccent
-export type LaserRay = RoomTypes.LaserRay
 export type Projector = RoomTypes.Projector
 export type LaserFrame = RoomTypes.LaserFrame
 export type Frame = VenueShow.Frame
@@ -196,7 +195,6 @@ export type World = {
 	headValues: any,
 	headsFrame: any,
 	headsSrc: any,
-	hitRays: any,
 	inputs: any,
 	key1: any,
 	keyIndex: any,
@@ -206,11 +204,21 @@ export type World = {
 	laserEnd: any,
 	laserCasts: any,
 	laserCount: any,
-	laserFrame: any,
 	laserHit: any,
 	laserKeys: any,
-	laserReach: any,
 	laserValues: any,
+	LaserNames: any,
+	noHeads: any,
+	PAIR: any,
+	laserOrigin: any,
+	engineFrame: any,
+	epochs: any,
+	latchData: any,
+	LaserLatch: any,
+	builtDir: any,
+	builtFrame: any,
+	renderLasers: any,
+	engineNow: any,
 	lastEvent: any,
 	lastMoved: any,
 	ledSrc: any,
@@ -254,7 +262,6 @@ export type World = {
 	removing: any,
 	render: any,
 	replicated: any,
-	restX: any,
 	revealModels: any,
 	reveals: any,
 	rig: any,
@@ -357,6 +364,7 @@ local function loadModules(K: World)
 	K.StepTint = require("../client/StepTint")
 	K.UndersideMap = require("../client/UndersideMap")
 	K.RoomNames = require("../client/Show/RoomNames")
+	K.LaserNames = require("../client/Show/Laser/LaserNames")
 	K.ShowNames = require("../client/Show/ShowNames")
 	K.RoomTypes = require("../client/Show/RoomTypes")
 	K.ShowTypes = require("../client/Show/ShowTypes")
@@ -518,6 +526,13 @@ local function loadRenderer(K: World)
 		["Show/Comfort"] = require("../client/Show/Comfort"),
 		["Show/RoomNames"] = K.RoomNames,
 		["Show/RoomTypes"] = K.RoomTypes,
+		["Show/Laser/LaserDraw"] = require("../client/Show/Laser/LaserDraw"),
+		["Show/Laser/LaserNames"] = require("../client/Show/Laser/LaserNames"),
+		["Show/Laser/LaserEngine"] = require("../client/Show/Laser/LaserEngine"),
+		["Show/Laser/LaserHeadroom"] = require("../client/Show/Laser/LaserHeadroom"),
+		ClubWarn = K.ClubWarn,
+		LaserLatch = require("../client/LaserLatch"),
+		RigTypes = require("../client/RigTypes"),
 		["../DalbitShared/BuildNames"] = K.BuildNames,
 		["../DalbitShared/Scope"] = K.Scope,
 		["../DalbitShared/Kit"] = K.Kit,
@@ -528,10 +543,9 @@ local function loadRenderer(K: World)
 	K.modules.BeamLimit = K.Mock.load(K.limitSrc, "BeamLimit", K.modules)
 	K.modules.LaserSystem = K.Mock.load(K.systemSrc, "LaserSystem", K.modules)
 	K.modules.LaserScan = K.LaserScan
-	K.modules.LaserGroups = require("../client/LaserGroups")
-	K.modules.TowerShapes = require("../client/TowerShapes")
 	K.modules.LaserFan = K.Mock.load(K.fanSrc, "LaserFan", K.modules)
 	K.modules.StadiumLaserStops = K.Mock.load(K.stopsSrc, "StadiumLaserStops", K.modules)
+	K.LaserLatch = K.modules.LaserLatch
 	K.StadiumRig = K.Mock.load(K.rigSrc, "StadiumRig", K.modules)
 	K.modules.StadiumRig = K.StadiumRig
 
@@ -558,8 +572,6 @@ local function loadRenderer(K: World)
 	)
 	K.scanClasses = K.VenueBeams.laserScan(K.realBeams)
 	assert(K.scanClasses ~= nil, "the real Kit's stadium entry sets every scan field")
-	K.laserReach = K.realBeams.laserReach
-	assert(K.laserReach ~= nil, "the real Kit's stadium entry sets LaserReach")
 	K.laserValues = {
 		laserT = K.Kit.ClubLife.Show.RoomClub.LaserT,
 		brightness = K.Kit.ClubLife.Show.RoomClub.LaserBrightness,
@@ -568,9 +580,6 @@ local function loadRenderer(K: World)
 		dim = K.Kit.Detail.LED_DIM,
 		refresh = 0.25,
 		step = 0.1,
-		scan = K.scanClasses,
-		reach = K.laserReach,
-		shapes = K.Kit.ShowVenues.hanmadang.Show.TowerShapes,
 	}
 	K.sectionAdded, K.sectionRemoved = K.signal(), K.signal()
 	K.section.ChildAdded, K.section.ChildRemoved = K.sectionAdded, K.sectionRemoved
@@ -708,32 +717,117 @@ local function addHeadHelpers(K: World)
 end
 
 local function addLaserHelpers(K: World)
-	function K.laserFrame(fn: (k: number) -> RoomTypes.LaserRay, width: number, brightness: number): VenueShow.Frame
-		-- limited: the helper's frames are written whole, past the lasers' turns
-		local frames: { any } = {}
-		for _, key in K.laserKeys do
-			local rays = {}
-			for k = 1, K.SeoulShowPlan.Production.LaserBeams do
-				rays[k] = fn(k)
-			end
-			table.insert(
-				frames,
-				{ projectorId = key, rays = rays, width = width, brightness = brightness, limited = true }
-			)
+	-- the frame with no heads and no room the laser checks render with
+	K.noHeads = { heads = {}, headCount = 0, accent = K.ACCENT_A, energy = 0 } :: any
+	K.PAIR = { hero = K.ACCENT_A, accent = K.ACCENT_B }
+	-- a laser's origin in the world, from its model's name
+	function K.laserOrigin(key: string): any
+		local lens = K.models[key]:FindFirstChild(K.R.Lens)
+		return lens.CFrame * lens:FindFirstChild(K.R.Origin).Position
+	end
+	-- the hit test's venue data (StadiumRig.Lasers' venue, emitters, partner and bounds), as the engine's layout has them
+	-- on the real plan and Kit: RigRows' emitters in K.laserKeys' order, their mirror partners by index, and the clearance
+	-- bounds of the plan's anchors under the venue's Rig.Clearance
+	do
+		local RigRows = require("../client/RigRows")
+		local RigTypes = require("../client/RigTypes")
+		local LaserHeadroom = require("../client/Show/Laser/LaserHeadroom")
+		local venueId = K.SeoulRoom.Venue
+		local P = K.SeoulShowPlan.Production
+		local rig = K.Kit.ShowVenues[venueId].Rig
+		local production: RigTypes.StadiumProduction =
+			{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors }
+		local rows = RigRows.stadium(production, rig, K.Kit.LaserRigNames, K.ClubWarn.new("StadiumRenderKit", K.record))
+		local byId: { [string]: any } = {}
+		for _, e in rows do
+			byId[e.id] = e
 		end
+		local index: { [string]: number } = {}
+		local emitters: { any } = {}
+		for i, key in K.laserKeys do
+			index[key] = i
+			emitters[i] = assert(byId[key], key)
+		end
+		local partner: { [number]: number } = {}
+		for i, e in emitters do
+			local j = if e.partner ~= nil then index[e.partner] else nil
+			if j ~= nil then
+				partner[i] = j
+			end
+		end
+		K.latchData = {
+			venue = venueId,
+			emitters = emitters,
+			partner = partner,
+			bounds = LaserHeadroom.bounds(RigRows.stadiumAnchors(P.Anchors), rig.Clearance),
+		}
+	end
+	-- an engine frame (StadiumRig.Lasers) over every laser of the plan, in its rows' order: fn gives beam k of the laser
+	-- at world origin o its level (0: dark), world unit direction and world target (nil: TARGET_RUN studs along it);
+	-- colour its role (nil: white), flash whether it is in a flash. Each frame made is a new shape (its own Out and
+	-- epoch), each lit beam on the hero layer; K.latchData gives its venue data
+	local TARGET_RUN = 100
+	K.epochs = 0
+	function K.engineFrame(
+		fn: (key: string, k: number, o: any) -> (number, any, any?),
+		colour: string?,
+		flash: boolean?
+	): any
+		local beams = {}
+		local rootZ = K.SeoulShowPlan.Root.z
+		for i, key in K.laserKeys do
+			local o = K.laserOrigin(key)
+			local row = {}
+			for k = 1, K.SeoulShowPlan.Production.LaserBeams do
+				local level, d, target = fn(key, k, o)
+				local at = if target ~= nil then target else o + d * TARGET_RUN
+				row[k] = {
+					lit = level > 0,
+					layer = if level > 0
+						then K.modules["Show/Laser/LaserEngine"].Layers.Hero
+						else K.modules["Show/Laser/LaserEngine"].Layers.None,
+					bright = level,
+					colour = if colour ~= nil then colour else K.LaserNames.Colour.White,
+					flash = flash == true,
+					x = at.X,
+					y = -at.Z,
+					z = at.Y - rootZ,
+					dx = d.X,
+					dy = -d.Z,
+					dz = d.Y,
+				}
+			end
+			beams[i] = row
+		end
+		K.epochs += 1
+		local data = K.latchData
 		return {
-			heads = {},
-			headCount = 0,
-			room = { lasers = frames, hasLasers = true, strobe = 0 },
-			row = {},
-			accent = K.ACCENT_A,
-			energy = 0,
-		} :: any
+			out = { beams = beams, epoch = K.epochs },
+			ids = K.laserKeys,
+			pair = K.PAIR,
+			venue = data.venue,
+			emitters = data.emitters,
+			partner = data.partner,
+			bounds = data.bounds,
+		}
+	end
+	-- beam k's built line from its origin, as a world unit direction
+	function K.builtDir(key: string, k: number): any
+		local lens = K.models[key]:FindFirstChild(K.R.Lens)
+		local b = K.laserBeams(key)[k]
+		return (lens.CFrame * K.builtTargets[b.Attachment1] - K.laserOrigin(key)).Unit
+	end
+	-- every beam along its built line at level, in colour
+	function K.builtFrame(level: number, colour: string?, flash: boolean?): any
+		return K.engineFrame(function(key: string, k: number): (number, any)
+			return level, K.builtDir(key, k)
+		end, colour, flash)
+	end
+	-- the engine frame through the direct rig, with no heads
+	function K.renderLasers(engine: any, dt: number, over: any?)
+		K.StadiumRig.render(K.rig, K.noHeads, K.colours, dt, over, nil, nil, engine)
 	end
 	K.BEAMS = K.SeoulShowPlan.Production.LaserBeams
-	function K.restX(k: number): number
-		return -1 + 2 * (k - 1) / (K.BEAMS - 1)
-	end
 	function K.laserBeams(key: string): { [number]: any }
 		local out = {}
 		local lens = K.models[key]:FindFirstChild(K.R.Lens)
@@ -759,11 +853,6 @@ local function addLaserHelpers(K: World)
 		m.Name = name
 		m.Parent = K.Mock.workspace
 		return m
-	end
-	function K.hitRays(): RoomTypes.LaserFrame
-		local ray: RoomTypes.LaserRay =
-			{ x = 0, y = 0.5, intensity = 1, role = K.RoomNames.ColourRole.ImpactWhite, valid = true }
-		return { projectorId = K.laserKeys[1], rays = { ray }, width = 1, brightness = 1 }
 	end
 	-- whether every beam of every laser shows the colour, exactly: a ray's colour is the palette's own, in no steps
 	function K.raysShow(v: ShowTypes.Vec3): boolean
@@ -809,7 +898,6 @@ function StadiumRenderKit.directRig(K: World)
 		manifest = K.manifest,
 		heads = K.headValues,
 		lasers = K.laserValues,
-		groupStep = K.realBeams.laserStepBeats,
 		plan = K.SeoulShowPlan,
 		dryZone = K.DryZone,
 		bodies = { K.CROWD_ROOT },

@@ -899,7 +899,6 @@ test(
 
 test("the scan fields: checked, in radians, whole or none; the real stadium has them and ECLIPSE none", function()
 	local raw: { [string]: unknown } = {
-		LaserReach = 500,
 		LaserPanOut = 60,
 		LaserPanIn = 45,
 		LaserPitchOutHigh = 40,
@@ -910,7 +909,6 @@ test("the scan fields: checked, in radians, whole or none; the real stadium has 
 	local warn, lines = warner()
 	local b = VenueBeams.of(venue(raw), warn)
 	eq(#lines, 0, "warnings")
-	eq(b.laserReach, 500, "laserReach")
 	local scan = VenueBeams.laserScan(b)
 	assert(scan ~= nil, "every field set: a scan")
 	eq(scan.out.pan, math.rad(60), "Out's pan")
@@ -920,16 +918,13 @@ test("the scan fields: checked, in radians, whole or none; the real stadium has 
 	eq(scan.down.high, math.rad(30), "Down's high")
 	eq(scan.inward.high, math.rad(35), "the inward high")
 	for name in raw do
-		if name ~= "LaserReach" then
-			local without = table.clone(raw)
-			without[name] = nil
-			assert(VenueBeams.laserScan(VenueBeams.of(venue(without), warn)) == nil, "a scan without " .. name)
-		end
+		local without = table.clone(raw)
+		without[name] = nil
+		assert(VenueBeams.laserScan(VenueBeams.of(venue(without), warn)) == nil, "a scan without " .. name)
 	end
 	eq(#lines, 0, "an absent field warns nothing")
 	for _, bad in
 		{
-			{ "LaserReach", -1 },
 			{ "LaserPanOut", 0 },
 			{ "LaserPanIn", 181 },
 			{ "LaserPitchOutHigh", -91 },
@@ -949,7 +944,6 @@ test("the scan fields: checked, in radians, whole or none; the real stadium has 
 	eq(#realLines, 0, "the stadium's warnings")
 	local eclipse = VenueBeams.of(Kit.ShowVenues.eclipse, warnReal)
 	eq(VenueBeams.laserScan(eclipse), nil, "ECLIPSE's scan")
-	eq(eclipse.laserReach, nil, "ECLIPSE's reach")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

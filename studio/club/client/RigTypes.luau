@@ -34,7 +34,7 @@
 --                  -- Cluster (its neighbour group's key, by the set's Cluster rule: the set's name in lower case, a dot
 --                  -- and the group's number; Zone's number is the row's Sector, Half's its side of the DJ sets' axis).
 --                  -- Today's rows carry neither: their set is Towers and their cluster their Zone. A new set's row has
---                  -- Pylon 0 (a ring row, so LaserGroups pairs it half a turn round in its class) and its set's Aim;
+--                  -- Pylon 0 (a ring row, so RigRows.partners pairs it half a turn round in its class) and its set's Aim;
 --                  -- the generator numbers a set's rows round its ring counter-clockwise, so partners follow the ids
 --   StadiumAnchors -- Production.Anchors: Stage and FloorCentre points; Halo { Centre, Radius, Z }; Ceiling { Z };
 --                  -- RingGaps, StadiumGap rows { InnerR, OuterR, From, To (degrees), Z { Built, Lowest } }; Stands

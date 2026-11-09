@@ -413,7 +413,7 @@ do
 	K.frame = strobeFrame(0.5)
 	K.render:Fire(1 / 60)
 	check(allOn(false), "STROBE BURST's gate closed: off through the room's flash")
-	K.cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
+	K.cueCalls.over = { dark = false, hold = false, lit = nil }
 	K.render:Fire(1 / 60)
 	check(allOn(true), "LASER SWEEP leaves the bus's")
 	K.cueCalls.over = nil
@@ -920,7 +920,7 @@ do
 		K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
 		K.cueCalls.over = { dark = true, hold = false, lit = false }
 		check(#run(K.venue, DROP_AT, DROP_AT + 1, BASELINE).starts == 0, "a dark cue: no flash through a drop")
-		K.cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
+		K.cueCalls.over = { dark = false, hold = false, lit = nil }
 		check(#run(K.venue, DROP_AT, DROP_AT + 1, BASELINE).starts == 0, "a cue with no lit: no flash through a drop")
 		K.cueCalls.over = nil
 		local switchedOff = table.clone(K.venue)
@@ -938,7 +938,7 @@ do
 		K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
 		K.cueCalls.over = { dark = true, hold = false, lit = false }
 		check(#run(K.venue, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "a dark cue under a row: no flash")
-		K.cueCalls.over = { dark = false, hold = false, lit = nil, lasers = {} }
+		K.cueCalls.over = { dark = false, hold = false, lit = nil }
 		check(#run(K.venue, DROP_AT, DROP_AT + 1, noFlash).starts == 0, "a cue with no lit under a row: no flash")
 		K.cueCalls.over = nil
 		check(

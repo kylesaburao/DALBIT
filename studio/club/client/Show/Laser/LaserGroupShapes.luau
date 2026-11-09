@@ -1,7 +1,10 @@
 --!strict
--- LaserGroupShapes: the neighbour group level's shapes (brief 51 items 10, 12, 14, 30, 31 and 32): the emitters of one
--- cluster (a stadium tower's lasers, ECLIPSE's truss or wall) drawing one shape together, every beam of the group's
--- fans numbered across it (j of J: each live emitter's slot in the group in azimuth order, then its fan's beams). Group
+-- LaserGroupShapes: the neighbour group level's shapes (brief 51 items 10, 12, 14, 30, 31, 32 and 93): the emitters of
+-- one cluster (a stadium tower's lasers, ECLIPSE's truss or wall) drawing one shape together, every beam of the group's
+-- fans numbered across it (j of J: each live emitter's place in the group, then its fan's beams). Each laser draws the
+-- part of a shape it faces (item 93): along a line shape (sheet, cage, joined fan, X, crossfire) the places go by how far
+-- each laser's facing points along the line (LaserField.rankAlong), so each takes the share on its side; elsewhere they
+-- go by slot in azimuth order; a target behind a laser leaves that beam dark (LaserField.put). Group
 -- shapes mirror (item 6): a pair's primary computes and its partner draws the mirror image (LaserField.putPair); converge
 -- alone doesn't, since every group meets at the one meeting point wherever it stands (symmetric when it stands on the
 -- mirror's axis).
@@ -19,8 +22,8 @@
 --               -- bearing, Cross either way: groups facing across the floor meet head on; a hit on each beat
 --   cage        -- the sheet, turned Cage either way of square by the group's parity in azimuth order, so neighbouring
 --               -- sheets cross into a grid
---   group_chase -- each emitter's fan aimed at the meeting point, one emitter lit at a time across the group and back, a
---               -- chase step each (item 31: speeding as the turn quickens)
+--   group_chase -- each emitter's fan on its facing at the meeting point's elevation (LaserField.fanAim), one emitter lit
+--               -- at a time across the group and back, a chase step each (item 31: speeding as the turn quickens)
 --   tunnel      -- the beams on a circle Tunnel across, square to the line from the group's centre to the meeting
 --               -- point, turning once a turn: a tube of light (item 30)
 -- API:
@@ -42,7 +45,8 @@ type Shape = LaserNames.Shape
 local SHAPE = LaserNames.Shape
 local TURN = 2 * math.pi
 
--- one beam's place: emitter i in group g, beam j of the group's J, beam c of its fan's n -> its target, lit and hit
+-- one beam's place: emitter i in group g, beam j of the group's J by slot, beam c of its fan's n -> its target, lit and
+-- hit
 type Field = (
 	layout: Layout,
 	frame: Frame,
@@ -70,25 +74,42 @@ local function onLine(px: number, py: number, ux: number, uy: number, h: number,
 	return px + ux * h * u, py + uy * h * u
 end
 
+-- beam c of emitter i's n across a line shape along (ux, uy), -1 to 1: the laser's place by its facing (item 93)
+local function across(layout: Layout, i: number, c: number, n: number, jn: number, ux: number, uy: number): number
+	return LaserField.spread((LaserField.rankAlong(layout, i, ux, uy) - 1) * n + c, jn)
+end
+
 -- the group's place in azimuth order
 local function rank(layout: Layout, g: number): number
 	return table.find(layout.groupOrder, g) or 1
 end
 
--- a joined fan from the group's centre toward a point
-local function joined(layout: Layout, frame: Frame, g: number, tx: number, ty: number, tz: number, u: number)
-	local centre = layout.groupCentre[g]
+-- a joined fan from the group's centre toward a point, beam c of emitter i's n at its share across it
+local function joined(
+	layout: Layout,
+	frame: Frame,
+	i: number,
+	c: number,
+	n: number,
+	jn: number,
+	tx: number,
+	ty: number,
+	tz: number
+): (number, number, number)
+	local centre = layout.groupCentre[layout.groupOf[i]]
 	local yaw, pitch, reach = LaserField.toward(centre, tx, ty, tz)
+	local u = across(layout, i, c, n, jn, -math.sin(yaw), math.cos(yaw))
 	local swing = math.rad(layout.tuning.Fan.Sweep) * LaserField.swing(frame, layout.tuning)
 	local offset = u * math.rad(layout.tuning.Group.Joined) / 2 + swing * math.sin(LaserField.turn(frame))
 	return LaserField.along(centre, yaw + offset, pitch, reach)
 end
 
--- the sheet's line, turned by angle from square to the group's bearing
-local function sheet(layout: Layout, frame: Frame, g: number, angle: number, u: number): (number, number)
-	local bx, by = bearing(layout, g, frame)
-	local c, s = math.cos(angle), math.sin(angle)
-	local ux, uy = -by * c - bx * s, bx * c - by * s
+-- the sheet's line, turned by angle from square to the group's bearing; beam c of emitter i's n at its share along it
+local function sheet(layout: Layout, frame: Frame, i: number, c: number, n: number, jn: number, angle: number)
+	local bx, by = bearing(layout, layout.groupOf[i], frame)
+	local ca, sa = math.cos(angle), math.sin(angle)
+	local ux, uy = -by * ca - bx * sa, bx * ca - by * sa
+	local u = across(layout, i, c, n, jn, ux, uy)
 	local halo = layout.anchors.halo
 	local group = layout.tuning.Group
 	local drift = group.SheetSwing * halo.rx * math.sin(LaserField.turn(frame))
@@ -104,39 +125,37 @@ local FIELDS: { [Shape]: Field } = {
 		local m = frame.meet
 		return m.x + r * math.cos(a), m.y + r * math.sin(a), m.z, true, false
 	end,
-	[SHAPE.Sheet] = function(layout, frame, _i, g, j, jn)
-		local x, y = sheet(layout, frame, g, 0, LaserField.spread(j, jn))
+	[SHAPE.Sheet] = function(layout, frame, i, _g, _j, jn, c, n)
+		local x, y = sheet(layout, frame, i, c, n, jn, 0)
 		return x, y, frame.meet.z, true, false
 	end,
-	[SHAPE.JoinedFan] = function(layout, frame, _i, g, j, jn)
+	[SHAPE.JoinedFan] = function(layout, frame, i, _g, _j, jn, c, n)
 		local m = frame.meet
-		local x, y, z = joined(layout, frame, g, m.x, m.y, m.z, LaserField.spread(j, jn))
+		local x, y, z = joined(layout, frame, i, c, n, jn, m.x, m.y, m.z)
 		return x, y, z, true, false
 	end,
-	[SHAPE.CrossX] = function(layout, frame, _i, g, j, jn)
+	[SHAPE.CrossX] = function(layout, frame, i, g, _j, jn, c, n)
 		local order = layout.groupOrder
 		local r = rank(layout, g)
 		local pair = if r % 2 == 1 then order[r % #order + 1] else order[r - 1]
 		local m, other = frame.meet, layout.groupCentre[pair]
-		local tx, ty = (m.x + other.x) / 2, (m.y + other.y) / 2
-		local x, y, z = joined(layout, frame, g, tx, ty, m.z, LaserField.spread(j, jn))
+		local x, y, z = joined(layout, frame, i, c, n, jn, (m.x + other.x) / 2, (m.y + other.y) / 2, m.z)
 		return x, y, z, true, false
 	end,
-	[SHAPE.Crossfire] = function(layout, frame, _i, g, j, jn)
+	[SHAPE.Crossfire] = function(layout, frame, i, g, _j, jn, c, n)
 		local bx, by = bearing(layout, g, frame)
 		local f = layout.anchors.floorCentre
-		local x, y = onLine(f.x, f.y, -by, bx, layout.tuning.Group.Cross, LaserField.spread(j, jn))
+		local x, y = onLine(f.x, f.y, -by, bx, layout.tuning.Group.Cross, across(layout, i, c, n, jn, -by, bx))
 		return x, y, frame.meet.z, true, LaserField.hit(frame, layout.tuning, false)
 	end,
-	[SHAPE.Cage] = function(layout, frame, _i, g, j, jn)
+	[SHAPE.Cage] = function(layout, frame, i, g, _j, jn, c, n)
 		local side = if rank(layout, g) % 2 == 1 then 1 else -1
-		local x, y = sheet(layout, frame, g, side * math.rad(layout.tuning.Group.Cage), LaserField.spread(j, jn))
+		local x, y = sheet(layout, frame, i, c, n, jn, side * math.rad(layout.tuning.Group.Cage))
 		return x, y, frame.meet.z, true, false
 	end,
 	[SHAPE.GroupChase] = function(layout, frame, i, g, _j, _jn, c, n)
 		local e = layout.emitters[i]
-		local m = frame.meet
-		local yaw, pitch, reach = LaserField.toward(e.position, m.x, m.y, m.z)
+		local yaw, pitch, reach = LaserField.fanAim(layout, i, frame.meet)
 		local u = LaserField.spread(c, n) * math.rad(layout.tuning.Fan.Spread) / 2
 		local x, y, z = LaserField.along(e.position, yaw + u, pitch, reach)
 		return x, y, z, layout.slot[i] == LaserField.chase(frame, #layout.groups[g], true), false

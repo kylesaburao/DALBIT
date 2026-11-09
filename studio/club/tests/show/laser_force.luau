@@ -228,6 +228,15 @@ test("the LASERS row's levels are the engine's levels, each labelled", function(
 	eq(ClubLightsNames.Attr.LaserLevel ~= ClubLightsNames.Attr.LaserAt, true, "two attributes")
 end)
 
+test("running: a force's level from its downbeat until its end, nil before, after and with none", function()
+	local force: LaserForce.Force = { level = L.Fan, shape = nil, atBeat = 8, untilBeat = 24 }
+	assert(LaserForce.running(nil, 10) == nil, "no force")
+	assert(LaserForce.running(force, 7.5) == nil, "before its downbeat")
+	assert(LaserForce.running(force, 8) == L.Fan, "from its downbeat")
+	assert(LaserForce.running(force, 23.9) == L.Fan, "until its end")
+	assert(LaserForce.running(force, 24) == nil, "at its end")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

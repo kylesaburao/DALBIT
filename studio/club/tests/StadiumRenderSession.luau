@@ -71,7 +71,7 @@ local function fakeStage(K: World)
 		stepper = K.VenueStep.new(K.fakeSession, {}, K.comfort),
 		manifest = K.manifest,
 		tracks = {},
-		room = nil,
+		room = { laserHost = {} },
 		comfort = K.comfort,
 		stop = function()
 			K.stopped += 1
@@ -96,7 +96,30 @@ end
 
 local function loadSessionModules(K: World)
 	K.modules.VenueHeadLevels = K.levelsSeen
-	K.modules.StadiumBaseLasers = require("../client/StadiumBaseLasers")
+	-- the laser engine's frames (StadiumLasers, stubbed): the suite's K.engineNow each frame (nil: none), a flash any lit
+	-- beam in one
+	K.engineNow = nil
+	K.modules.StadiumLasers = {
+		new = function(): any
+			return {}
+		end,
+		step = function(): any
+			return K.engineNow
+		end,
+		flash = function(frame: any): boolean
+			if frame == nil then
+				return false
+			end
+			for _, beams in frame.out.beams do
+				for _, b in beams do
+					if b.lit and b.flash then
+						return true
+					end
+				end
+			end
+			return false
+		end,
+	}
 	-- the glowsticks' wash (the publisher's own test is studio/club/tests/show/stick_venues.luau): what the session gives it
 	K.stickCalls = { write = 0, clear = 0, wash = nil :: any }
 	K.modules.VenueAt = K.VenueAt
