@@ -142,8 +142,9 @@ def _client_spots(spots):
     """Spots with every point and box as {x, y, z} dicts."""
     floor = spots["Floor"]
     return dict(
-        Counters=[dict(c, Stand=_xyz(c["Stand"])) for c in spots["Counters"]],
+        Sets=[dict(c, Stands=[_xyz(p) for p in c["Stands"]]) for c in spots["Sets"]],
         Approach=[dict(a, Points=[_xyz(p) for p in a["Points"]]) for a in spots["Approach"]],
+        Walk=dict(spots["Walk"]), Stage=dict(spots["Stage"]),
         Floor=dict(floor, Centre=_xyz(floor["Centre"]), Exclusions=[_client_box(b) for b in floor["Exclusions"]]),
         Entrances=spots["Entrances"], Exits=spots["Exits"],
         Zone=dict(Min=_xyz(spots["Zone"]["Min"]), Max=_xyz(spots["Zone"]["Max"])))
