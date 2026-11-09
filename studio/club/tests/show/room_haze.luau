@@ -4,7 +4,8 @@
 -- fixture (b3's room_specs.py) for all sixteen scenes, a row for every SceneId but BASELINE; Kit's calibration
 -- compiling on the real Show/Atmosphere through atmosphereConfig; the bus's haze nil with the switch off, under Normal
 -- or reduce motion, with no show, with no atmosphere (BASELINE) and on a bus with no ROLE; a fake RoomShow frame
--- reaching the bus field (zone densities, accent patches, mist, every role, burst); a puff firing once on forward play
+-- reaching the bus field (zone densities, accent patches, mist, every role, burst); the drop's swell (brief 51 items
+-- 28 and 71) lifting only the burst, never past a full puff's, and nothing while the bus's haze is off; a puff firing once on forward play
 -- and never on a seek or a join (I06), its lift cleared by a seek, and the peak rule; and two venues stepping side by
 -- side, each bus holding only its own venue's haze. Run from the
 -- repo root:
@@ -125,6 +126,7 @@ local function frame(h: RoomHaze.Handle, songTime: number, jumped: boolean?, rol
 		jumped = jumped == true,
 		calm = false,
 		accent = false,
+		swell = 0,
 	}
 end
 
@@ -258,6 +260,24 @@ test("a fake frame reaches the bus field", function()
 	check((bus.haze :: RoomHaze.HazeField).role == ROLES.White, "impact white")
 	RoomHaze.write(h, frame(h, 5 + 3 * FRAME, false, RoomNames.ColourRole.Ambient))
 	check((bus.haze :: RoomHaze.HazeField).role == ROLES.Blue, "ambient")
+end)
+
+test("the drop's swell lifts the burst up to a full puff's and leaves the densities; none while off", function()
+	local h, bus = handle()
+	for _, swell in { 0, FAKE_LIFT / 2, (1 + FAKE_LIFT) / 2, 1, 2 } do
+		local f = frame(h, 5)
+		f.swell = swell
+		RoomHaze.write(h, f)
+		local g = bus.haze
+		assert(g ~= nil, "set")
+		near(g.burst :: number, math.min(math.max(swell, FAKE_LIFT), 1), "burst at swell " .. swell)
+		near(g.pit, H.Base, "pit unchanged at swell " .. swell)
+		near(g.field, H.Density - H.Base, "field unchanged at swell " .. swell)
+	end
+	local calm = frame(h, 5)
+	calm.swell, calm.calm = 1, true
+	RoomHaze.write(h, calm)
+	check(bus.haze == nil, "no swell while the bus's haze is off")
 end)
 
 test("a puff fires once on forward play, never on a seek, and a seek clears its lift", function()
