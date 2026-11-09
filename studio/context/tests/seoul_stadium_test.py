@@ -21,7 +21,12 @@ section's part on the guard band is not the head's own unless the head has peer_
 row inside its outline is; a lane reaching into the outline is clipped to outside it), on other sections' tables
 in ctx.tables (a section's part rows counted, each other section named in the note whether counted or not) and on
 the section's parts with the inner wall's glass laid back across a concourse well's head, the layout before answer
-80, which fails.
+80, which fails. Brief 53's podium in interfaces(): stageR and parapetR derived from dims.PODIUM_R by the archive
+parapet's depth, the walk band dj_walk_r +/- CLEAR_AISLE / 2 with dj_walk_r the archive counters' stand ring moved by
+the podium's shift, and the two DJ sets 180 degrees apart, the main one on the arrival portal's bearing (the
+boulevard's axis), each with its stands on the ring left to right as its DJs face; with the stage's record, djApproach
+holds one walk per stand, from the step-off to its stand, and neither an approach nor the walk between the sets
+crosses the bearing opposite dims.DJ_WALK_VIA_DEG.
 """
 from __future__ import annotations
 
@@ -469,6 +474,67 @@ def test_section(ctx: Any) -> None:
         check(passed, msg)
 
 
+def _crosses_bearing(ctx: Any, points: list[Any], bearing: float) -> bool:
+    """Whether the path's turn round the stage's centre passes the plan bearing (its legs each under a half turn)."""
+    cx, cy = ctx.xy(0.0, 0.0)
+    angles = [math.degrees(math.atan2(p[1] - cy, p[0] - cx)) for p in points]
+    for a0, a1 in zip(angles, angles[1:]):
+        d = (a1 - a0 + seoul_stadium.HALF_TURN) % seoul_stadium.FULL_TURN - seoul_stadium.HALF_TURN
+        off = (bearing - a0) % seoul_stadium.FULL_TURN
+        if (d > 0 and off < d) or (d < 0 and off - seoul_stadium.FULL_TURN > d):
+            return True
+    return False
+
+
+def test_dj_podium(ctx: Any) -> None:
+    import seoul_stadium_djgear as gear
+    import seoul_stadium_djsets as djsets
+    import seoul_stadium_stage as stage
+
+    have = seoul_stadium.interfaces(ctx)
+    check(have["stageR"] == ctx.studs(dims.PODIUM_R), "podium: stageR is dims.PODIUM_R")
+    check(have["parapetR"] == ctx.studs(dims.PODIUM_R - dims.PARAPET_DEPTH),
+          "podium: parapetR is PODIUM_R less the archive parapet's depth")
+    walk_r = gear.dj_stand_r(ctx) + ctx.studs(dims.PODIUM_R - dims.ARCHIVE_STAGE_R)
+    check(djsets.dj_walk_r(ctx) == walk_r, "podium: the DJs' ring is the archive's moved by the podium's shift")
+    check(have["djWalkR0"] == walk_r - WALK / 2 and have["djWalkR1"] == walk_r + WALK / 2,
+          "podium: the walk band is CLEAR_AISLE wide, centred on the DJs' ring")
+    check("djApproach" not in have, "podium: no djApproach without the stage's record")
+    sets = have["djSets"]
+    check(len(sets) == len(dims.DJ_SETS), "podium: %d DJ sets" % len(sets))
+    main_set, second = sets[0], sets[1]
+    check(main_set[djsets.DJ_SET_DEG] == dims.ARRIVAL[1],
+          "podium: the main set on the arrival's bearing (%.1f)" % main_set[djsets.DJ_SET_DEG])
+    apart = (second[djsets.DJ_SET_DEG] - main_set[djsets.DJ_SET_DEG]) % seoul_stadium.FULL_TURN
+    check(apart == seoul_stadium.HALF_TURN, "podium: the sets %.1f degrees apart" % apart)
+    centre = ctx.xy(0.0, 0.0)
+    for record in sets:
+        check(record[djsets.DJ_SET_YAW] == ctx.yaw(record[djsets.DJ_SET_DEG]),
+              "podium: %s's yaw is its bearing's plan yaw" % record[djsets.DJ_SET_ID])
+        stands = record[djsets.DJ_SET_STANDS]
+        check(len(stands) == dims.DJ_SET_DJS, "podium: %s has %d stands" % (record[djsets.DJ_SET_ID], len(stands)))
+        rel = [((math.degrees(math.atan2(p[1] - centre[1], p[0] - centre[0])) - record[djsets.DJ_SET_YAW]
+                 + seoul_stadium.HALF_TURN) % seoul_stadium.FULL_TURN - seoul_stadium.HALF_TURN) for p in stands]
+        check(rel == sorted(rel, reverse=True) and rel[0] > 0 > rel[-1],
+              "podium: %s's stands left (counter-clockwise) to right as its DJs face out (%s)"
+              % (record[djsets.DJ_SET_ID], ["%.1f" % a for a in rel]))
+        check(all(abs(math.dist(p[:2], centre) - walk_r) < stage.LENGTH_TOL for p in stands),
+              "podium: %s's stands on the DJs' ring" % record[djsets.DJ_SET_ID])
+    tables = stage.build(ctx, ctx.rows(), seoul_stadium.heads_openings(fake_heads(ctx)))
+    walks = seoul_stadium.interfaces(ctx, tables[stage.RECORD_KEY])["djApproach"]
+    check(len(walks) == dims.DJ_SET_DJS * len(dims.DJ_SETS), "podium: one approach per stand (%d)" % len(walks))
+    avoid = ctx.yaw(dims.DJ_WALK_VIA_DEG + seoul_stadium.HALF_TURN)
+    for w in walks:
+        pts = w[djsets.WALK_POINTS]
+        stand = sets[w[djsets.WALK_SET] - 1][djsets.DJ_SET_STANDS][w[djsets.WALK_STAND] - 1]
+        check(math.dist(pts[-1], stand) < stage.LENGTH_TOL, "podium: set %d stand %d's approach ends at its stand"
+              % (w[djsets.WALK_SET], w[djsets.WALK_STAND]))
+        check(not _crosses_bearing(ctx, pts[djsets.RING_START:], avoid), "podium: set %d stand %d's approach keeps "
+              "to the %g-degree side" % (w[djsets.WALK_SET], w[djsets.WALK_STAND], dims.DJ_WALK_VIA_DEG))
+    check(not _crosses_bearing(ctx, djsets.between(ctx), avoid), "podium: the walk between the sets keeps to the "
+          "%g-degree side" % dims.DJ_WALK_VIA_DEG)
+
+
 def main() -> int:
     test_coplanar()
     test_solids()
@@ -484,6 +550,7 @@ def main() -> int:
     test_step_edge(ctx)
     test_peer_blockers(ctx)
     test_walk_wall(ctx)
+    test_dj_podium(ctx)
     test_section(ctx)
     failed = [msg for passed, msg in results if not passed]
     if len(failed) > 0:

@@ -46,11 +46,12 @@ RW = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rows
 sr, fx, rig = RW["sr"], RW["fixtures"], RW["rig"]
 MON = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_monitors.py"), run_name="notmain")
 RC = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production_rigchecks.py"), run_name="notmain")
+DS = SP["_part"](SP["DJSETS_MODULE"])   # s2's DJ sets: their records' field names
 MONITOR_CLEAR, _pt = SP["MONITOR_CLEAR"], SP["_pt"]
 
 # The acceptance counts: brief 42's (answers 22 and 24, the contract's Counts), with brief 46's kept ring heads
 # (answer 1) and added lasers (answer 3); brief 51's new laser sets add their ring rows while Kit has them live.
-FIXTURE_COUNTS = dict(Head=72, Laser=72, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=10)
+FIXTURE_COUNTS = dict(Head=72, Laser=72, LedBar=24, Haze=8, Speaker=124, Wash=24, Reveal=2)  # Reveal: brief 53's sets
 GROUP_COUNTS = dict(Head={"pylon": 24, "ring": 48}, Laser={"pylon": 48, "ring": 24},
                     Speaker={"pylon": 64, "ring": 60})
 PYLON_COUNTS = dict(Columns=4, Horizontals=44, Diagonals=20, Stiles=2, Rungs=57, Platforms=2, Guards=2, Modules=8)
@@ -59,7 +60,7 @@ PA_MODULES = 6
 GATE_COUNT = 8      # one working gate per compound
 MOUNT_TOL = 0.01    # studs: a fixture's mount part this close to its mount's surface touches it
 RAM_SWEEP_STEP = 0.25  # studs of a ring's fall between the PA rams' clash samples (the plan test's are finer)
-POINT_KIND = "point"  # an archive object's kind when it is a point (a spot or a small unit)
+ROUNDED_TOL = 10 ** -PRECISION   # studs: one point reached two ways, each rounded to PRECISION places, agrees this close
 SOUND_POINT_COUNT = 18
 # Fixture rows that name a member built elsewhere in the table (a haze cabinet, a speaker module): data references,
 # not a second part.
@@ -85,8 +86,8 @@ def _walk_ids(node, out):
 
 
 def _built_ids(prod):
-    """Every id the constructor builds a piece for: the members, the counters, and the fixtures that are not
-    references to a member."""
+    """Every id the constructor builds a piece for: the members and the fixtures that are not references to a
+    member."""
     out = []
     for k, v in prod.items():
         if k == "Compounds":
@@ -94,15 +95,15 @@ def _built_ids(prod):
                 _walk_ids([w for kk, w in c.items() if kk != "Id"], out)
         elif k not in SKIP_WALK:
             _walk_ids(v, out)
-    out += [c["Id"] for c in prod["Spots"]["Counters"]]
     out += [f["Id"] for f in prod["Fixtures"] if f["Family"] not in REFERENCE_FAMILIES]
     return out
 
 
 def _unbuilt(ctx, prod):
-    """The archive ids the section builds no part for: answer 137's dropped beams, brief 46's dropped ring heads, and
-    the trusses' members while the roof's spine curves stand for them (the Rig table then has no truss)."""
-    out = set(DROPPED_BEAMS) | set(SP["dropped_ring_heads"](ctx))
+    """The archive ids the section builds no part for: answer 137's dropped beams, brief 46's dropped ring heads, the
+    ten DJ stand points (brief 53: s2's two DJ sets' stands stand for them, Spots.Sets), and the trusses' members while
+    the roof's spine curves stand for them (the Rig table then has no truss)."""
+    out = set(DROPPED_BEAMS) | set(SP["dropped_ring_heads"](ctx)) | {o["id"] for o in ctx.role(Role.DJ)}
     if len(prod["Rig"]["Trusses"]) == 0:
         out |= {o["id"] for role in TRUSS_ROLES.values() for o in ctx.role(role)}
     return out
@@ -435,15 +436,23 @@ def _access_faces_centre(c):
 
 
 def _check_spots(ctx, prod):
+    """Spots against s2's podium: its DJ sets with their stands, one approach per stand ending at it, the walk band and
+    the floor's inner edge s2's."""
     out = []
     spots = prod["Spots"]
-    counters = spots["Counters"]
-    stations = len(ctx.role(Role.DJ))
-    out.append((len(counters) == stations and len(spots["Approach"]) == stations,
-                "spots: %d counters and approaches" % len(counters)))
-    fc = spots["Floor"]["Centre"]
-    angles = [math.degrees(math.atan2(c["Stand"][1] - fc[1], c["Stand"][0] - fc[0])) % 360 for c in counters]
-    out.append((angles == sorted(angles), "spots: counters in plan azimuth order"))
+    have = SP["_podium"](ctx)
+    keys = SP["PODIUM_KEYS"]
+    sets, walks = spots["Sets"], spots["Approach"]
+    want = [len(r[DS["DJ_SET_STANDS"]]) for r in have[keys["Sets"]]]
+    out.append(([len(s["Stands"]) for s in sets] == want, "spots: %d DJ sets with %s stands" % (len(sets), want)))
+    ends = {(w["Set"], w["Stand"]): w["Points"][-1] for w in walks}
+    missing = ["%d.%d" % (s["Set"], k) for s in sets for k, p in enumerate(s["Stands"], start=1)
+               if (s["Set"], k) not in ends or math.dist(ends[(s["Set"], k)], p) > ROUNDED_TOL]
+    out.append((len(walks) == sum(want) and not missing, "spots: one approach per stand, each ending at its stand "
+                "(%d approaches%s)" % (len(walks), ": wrong " + ", ".join(missing[:5]) if missing else "")))
+    out.append((spots["Walk"]["R0"] < spots["Walk"]["R1"] and spots["Floor"]["InnerR"] == SP["_r"](have[keys["StageR"]]),
+                "spots: the walk band %.3f to %.3f and the floor's inner edge %.3f, s2's podium"
+                % (spots["Walk"]["R0"], spots["Walk"]["R1"], spots["Floor"]["InnerR"])))
     out.append((len(prod["SoundPoints"]) == SOUND_POINT_COUNT, "sound points: %d" % len(prod["SoundPoints"])))
     return out
 
@@ -532,16 +541,14 @@ def _check_parts(ctx, prod, t):
     worst = max(per_model.values())
     out = [(worst <= RW["PART_CAP"], "rows: every model at or under %d parts (the most %d)" % (RW["PART_CAP"], worst))]
     sources = {t[sr.KEY_META][row[P["meta"]] - 1][0] for row in parts if row[P["meta"]] > 0}
-    spots = {c["Id"] for c in prod["Spots"]["Counters"]}  # point objects that are spots, not geometry (dj_location)
     roles = PRODUCTION_ROLES + RIGGING_ROLES + EXPERIENCE_ROLES
     unbuilt = _unbuilt(ctx, prod)
     objs = [o for r in roles for o in ctx.role(r) if o["id"] not in unbuilt]
-    as_spot = [o["id"] for o in objs if o["id"] not in sources and o["kind"] == POINT_KIND and o["id"] in spots]
-    missing = [o["id"] for o in objs if o["id"] not in sources and o["id"] not in as_spot]
-    out.append((not missing, "rows: every archive object of the %d roles (%d, less %d unbuilt: answer 137's beams "
-                "and any truss the roof's spines stand for) carries its id in Meta, or as a spot in Spots.Counters (%d "
-                "point objects, not geometry)%s" % (len(roles), len(objs), len(unbuilt), len(as_spot),
-                                                    ": missing " + ", ".join(missing[:5]) if missing else "")))
+    missing = [o["id"] for o in objs if o["id"] not in sources]
+    out.append((not missing, "rows: every archive object of the %d roles (%d, less %d unbuilt: answer 137's beams, "
+                "the DJ stand points s2's sets stand for and any truss the roof's spines stand for) carries its id in "
+                "Meta%s" % (len(roles), len(objs), len(unbuilt), ": missing " + ", ".join(missing[:5]) if missing
+                            else "")))
     dropped = sorted(i for i in DROPPED_BEAMS if i in sources)
     out.append((not dropped, "rows: no part carries a dropped beam's id%s" % (": " + ", ".join(dropped) if dropped
                                                                                else "")))

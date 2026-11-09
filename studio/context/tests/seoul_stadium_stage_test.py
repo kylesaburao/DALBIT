@@ -5,9 +5,11 @@ deck of a fake seoul_below.stadium_heads record (seoul_stadium_test.fake_heads: 
 step-off on one piece's edge, the U's straight edge running on past it): each time the module's own checks all pass; the
 rebuild matches; no two parts interpenetrate; the deck covers the 60-gon less the openings' trimmed union exactly and
 the trims fill the band; the guard stands beside every guarded stretch of the stair opening's outline and beside none
-of the step-off side, and tops at the parapet's height. Every counter's task strip is named; each station's laptop lid
-leans away from the DJ with its screen toward the DJ, the desk gear stays clear of the DJ's stand and the jet, and the
-trackpad is where DjgLoad's hand lands (studio/anim/gear_points.luau's Laptop_Pad from its Deck spot, within TouchTol);
+of the step-off side, and tops at the parapet's height. Every set's task strip is named; each set's laptop lids lean
+away from the DJs with their screens toward them, the desk gear stays clear of the DJs' stand ring and of a jet on the
+parapet at the set's bearing; ECLIPSE's trackpad offset (trackpad_from_dj, which sets the stand ring) is DjgLoad's
+hand (studio/anim/gear_points.luau's Laptop_Pad from its Deck spot); every desk part moved past the brass edge fails
+the module's check;
 the checks fail on a missing record and on openings outside dims.OPENINGS_INSIDE_R; build refuses a stair opening
 that is not a rectangle, and one without its step-off. Prints the parts per model.
 Run from the repo root: python3 studio/context/tests/seoul_stadium_stage_test.py
@@ -29,13 +31,13 @@ import seoul_plan  # noqa: E402
 import seoul_stadium as facade  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_djgear as gear  # noqa: E402
+import seoul_stadium_djsets as djsets  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_stage as stage  # noqa: E402
 import seoul_stadium_test as facade_test  # noqa: E402  (fake_heads and its grid)
 
 PAST_EDGE = 0.1           # studs: how far past the brass edge the negative test moves a part
-JET_PAST_PARAPET = 0.22   # archive metres: a stage jet stands on the parapet's centreline (Kit's Blasts.ParapetR)
-JET_TOP_OVER_DECK = 1.2   # archive metres: on the parapet's top (Kit's Blasts.ParapetTop)
 STAIR_CENTRE = (-2.6, -1.0)  # the brief's fake spiral opening (archive metres)
 STAIR_SIDE = 3.6
 FAR_SHIFT = -3.0  # metres: moves the stair opening west until its far corners pass OPENINGS_INSIDE_R
@@ -74,7 +76,7 @@ def prism(p: dict[str, Any]) -> tuple[list, float, float]:
 def test_interpenetration(r: stage.Recorder) -> None:
     """No two upright parts share volume (each a prism: its footprint by its z span). The module's own check takes the
     rolled laptop lids and screens, which have no flat foot, through seoul_stadium_checks.solids."""
-    uprights = [p for p in r.parts if p["component"] not in (stage.C_LAPTOP_LID, stage.C_LAPTOP_SCREEN)]
+    uprights = [p for p in r.parts if p["component"] not in (gear.C_LAPTOP_LID, gear.C_LAPTOP_SCREEN)]
     solids = [prism(p) for p in uprights]
     boxes = [(min(q[0] for q in f), min(q[1] for q in f), max(q[0] for q in f), max(q[1] for q in f)) for f, _, _ in
              solids]
@@ -116,61 +118,53 @@ def eclipse_hand() -> tuple[tuple[float, float, float], float]:
 
 
 def test_desk(ctx: Any, r: stage.Recorder) -> None:
-    """The laptop's lid and screen, the trackpad's distance along the row, and clearances from the stand and the jet."""
+    """The laptops' lids and screens, and the desk gear's clearances from the DJs' stand ring and a jet on the parapet
+    (its centreline and top) at the set's bearing."""
     centre = ctx.xy(0.0, 0.0)
-    jet_r, jet_top = ctx.studs(dims.PARAPET_INNER_R + JET_PAST_PARAPET), ctx.z(dims.STAGE_TOP + JET_TOP_OVER_DECK)
+    jet_r, jet_top = ctx.studs(dims.PARAPET_CENTRE_R), ctx.z(stage.parapet_top(ctx))
     near, jet = math.inf, math.inf
-    ring = stage.dj_stand_r(ctx)
-    hand, hand_tol = eclipse_hand()
-    check(max(abs(a - b) for a, b in zip(stage.trackpad_from_dj(), hand)) < stage.LENGTH_TOL,
-          "trackpad_from_dj %s is gear_points' %s" % (stage.trackpad_from_dj(), hand))
-    for n, _, console in stage._stations(ctx):
-        mine = [p for p in r.parts if p["source"] == console["id"]]
-        lid = [p for p in mine if p["component"] == stage.C_LAPTOP_LID][0]
-        screen = [p for p in mine if p["component"] == stage.C_LAPTOP_SCREEN][0]
-        low = min(lid["corners"], key=lambda c: c[2])
-        high = max(lid["corners"], key=lambda c: c[2])
-        check(math.dist(high[:2], centre) > math.dist(low[:2], centre),
-              "station %d: the lid leans away from the DJ" % n)
-        mid = lambda p: [sum(c[k] for c in p["corners"]) / 8 for k in (0, 1)]  # noqa: E731
-        check(math.dist(mid(screen), centre) < math.dist(mid(lid), centre), "station %d: the screen faces the DJ" % n)
-        (x, y, _), _, _ = ctx.box(console)
-        out = (x - centre[0], y - centre[1])
-        length = math.hypot(*out)
-        pad = [p for p in mine if p["component"] == stage.C_LAPTOP_PAD][0]
-        sx, sy = centre[0] + ring * out[0] / length, centre[1] + ring * out[1] / length
-        right = (mid(pad)[0] - sx) * out[1] / length - (mid(pad)[1] - sy) * out[0] / length
-        ahead = (mid(pad)[0] - sx) * out[0] / length + (mid(pad)[1] - sy) * out[1] / length
-        over = min(c[2] for c in pad["corners"]) - ctx.z(dims.STAGE_TOP)
-        check(math.dist((right, ahead, over), hand) <= hand_tol, "station %d: the trackpad at (%.3f, %.3f, %.3f) from "
-              "the stand, DjgLoad's hand at (%.3f, %.3f, %.3f)" % (n, right, ahead, over, *hand))
-        az = math.atan2(out[1], out[0])
+    ring = djsets.dj_walk_r(ctx)
+    hand, _ = eclipse_hand()
+    check(max(abs(a - b) for a, b in zip(gear.trackpad_from_dj(), hand)) < stage.LENGTH_TOL,
+          "trackpad_from_dj %s is gear_points' %s" % (gear.trackpad_from_dj(), hand))
+    mid = lambda p: [sum(c[k] for c in p["corners"]) / len(p["corners"]) for k in (0, 1)]  # noqa: E731
+    for s in gear.set_geoms(ctx):
+        mine = [p for p in r.parts if p["source"] == s.set_id]
+        lids = [p for p in mine if p["component"] == gear.C_LAPTOP_LID]
+        screens = [p for p in mine if p["component"] == gear.C_LAPTOP_SCREEN]
+        check(len(lids) == len(gear.SIDES) and len(screens) == len(gear.SIDES), "set %d: a laptop at each end" % s.n)
+        for lid, screen in zip(lids, screens):
+            low = min(lid["corners"], key=lambda c: c[2])
+            high = max(lid["corners"], key=lambda c: c[2])
+            check(math.dist(high[:2], centre) > math.dist(low[:2], centre), "set %d: the lid leans away from the DJ"
+                  % s.n)
+            check(math.dist(mid(screen), centre) < math.dist(mid(lid), centre), "set %d: the screen faces the DJ" % s.n)
+        az = math.radians(ctx.yaw(s.deg))
         nozzle = (centre[0] + jet_r * math.cos(az), centre[1] + jet_r * math.sin(az), jet_top)
         for p in mine:
-            if p["component"] in stage.C_LAPTOP_PARTS + stage.C_PHONES_PARTS:
+            if p["component"] in gear.C_LAPTOP_PARTS + gear.C_PHONES_PARTS:
                 near = min(near, min(math.dist(c[:2], centre) for c in p["corners"]))
                 jet = min(jet, min(math.dist(c, nozzle) for c in p["corners"]))
-    check(near - ring > 0, "the desk gear %.2f studs clear of the DJ's stand" % (near - ring))
+    check(near - ring > 0, "the desk gear %.2f studs clear of the DJs' stand ring" % (near - ring))
     check(jet > 0, "the desk gear %.2f studs clear of the jet" % jet)
-    print("desk gear: %.2f studs from the DJ's stand ring, %.2f from a jet" % (near - ring, jet))
+    print("desk gear: %.2f studs from the DJs' stand ring, %.2f from a jet" % (near - ring, jet))
 
 
-def test_laptop_on_counter(ctx: Any, r: stage.Recorder) -> None:
-    """The laptop's every part must be over the counter: each moved just past the brass edge fails the module's check,
-    as a laptop past the edge did with only its legs on the top."""
-    edge = ctx.studs(stage._geom(ctx, stage._stations(ctx)[0][1]["id"])["inner_radius_m"] + stage.EDGE_W)
+def test_desk_on_counter(ctx: Any, r: stage.Recorder) -> None:
+    """Every desk part must be over the counter: each moved just past the brass edge fails the module's check."""
+    s = gear.set_geoms(ctx)[0]
+    edge = ctx.studs(s.r0 + gear.EDGE_W)
     centre = ctx.xy(0.0, 0.0)
-    n, counter, console = stage._stations(ctx)[0]
-    (x, y, _), _, _ = ctx.box(console)
-    length = math.dist((x, y), centre)
-    inward = ((centre[0] - x) / length, (centre[1] - y) / length)
-    check(stage._desk_ok(ctx, r, counter, console), "station %d's laptop as built is on the counter" % n)
-    for comp in stage.C_LAPTOP_PARTS:
-        part = [p for p in r.parts if p["source"] == console["id"] and p["component"] == comp][0]
+    check(gear.desk_ok(ctx, r, s), "set %d's desk gear as built is on the counter" % s.n)
+    for comp in gear.C_LAPTOP_PARTS + gear.C_PHONES_PARTS:
+        part = [p for p in r.parts if p["source"] == s.set_id and p["component"] == comp][0]
         kept = part["corners"]
+        px, py = sum(c[0] for c in kept) / len(kept), sum(c[1] for c in kept) / len(kept)
+        length = math.dist((px, py), centre)
+        inward = ((centre[0] - px) / length, (centre[1] - py) / length)
         shift = min(math.dist(c[:2], centre) for c in kept) - edge + PAST_EDGE
         part["corners"] = [(c[0] + shift * inward[0], c[1] + shift * inward[1], c[2]) for c in kept]
-        check(not stage._desk_ok(ctx, r, counter, console), "a %s past the brass edge fails the check" % comp)
+        check(not gear.desk_ok(ctx, r, s), "a %s past the brass edge fails the check" % comp)
         part["corners"] = kept
 
 
@@ -215,9 +209,9 @@ def test_guard(ctx: Any, r: stage.Recorder, guarded: list[tuple[geom.Point, geom
 
 def square_edges(record: dict[str, Any]) -> tuple[list, list]:
     """The square opening's edges: guarded, then the step-off side (its outward normal at stepOffYaw)."""
-    p = record["openings"]["stair"][0]
+    p = record[stage.REC_OPENINGS][stage.REC_STAIR][0]
     edges = [(p[i], p[(i + 1) % 4]) for i in range(4)]
-    yaw = math.radians(record["openings"]["stepOffYaw"])
+    yaw = math.radians(record[stage.REC_OPENINGS][stage.REC_STEP_OFF_YAW])
 
     def facing(e: tuple[geom.Point, geom.Point]) -> float:
         u = ((e[1][0] - e[0][0]) / math.dist(*e), (e[1][1] - e[0][1]) / math.dist(*e))
@@ -241,11 +235,11 @@ def u_edges() -> tuple[list, list]:
 
 
 def test_names(ctx: Any, r: stage.Recorder) -> None:
-    for n in range(1, len(ctx.role(stage.ROLE_COUNTER)) + 1):
-        named = [i for i, name in r.names.items() if name == stage.TASK_LIGHT % n]
-        tasks = [p for p in r.parts if p["model"] == stage.MODEL_COUNTER % n and p["component"] == stage.C_TASK]
-        check(len(named) > 0 and len(named) == len(tasks), "%s names every task strip part of station %d" % (
-            stage.TASK_LIGHT % n, n))
+    for s in gear.set_geoms(ctx):
+        named = [i for i, name in r.names.items() if name == stage.TASK_LIGHT % s.n]
+        tasks = [p for p in r.parts if p["model"] == stage.MODEL_SET % s.n and p["component"] == gear.C_TASK]
+        check(len(named) > 0 and len(named) == len(tasks), "%s names every task strip part of set %d" % (
+            stage.TASK_LIGHT % s.n, s.n))
 
 
 def test_failures(ctx: Any) -> None:
@@ -289,7 +283,7 @@ def run(ctx: Any, ops: dict[str, Any], label: str) -> dict[str, Any]:
         print("%s: %s %d parts" % (label, name, count))
     test_interpenetration(r)
     test_desk(ctx, r)
-    test_laptop_on_counter(ctx, r)
+    test_desk_on_counter(ctx, r)
     test_deck_area(ctx, r, ops, label)
     return record
 
@@ -302,11 +296,10 @@ def main() -> int:
     test_names(ctx, stage.rebuild(ctx, record))
     heads = run(ctx, heads_openings(ctx), "s5's heads")
     test_guard(ctx, stage.rebuild(ctx, heads), *u_edges(), "s5's heads")
-    check(heads["openings"]["stepOffYaw"] == facade_test.SPIRAL_STEP[2],
-          "s5's heads: the open side faces the step-off's way (%g)" % heads["openings"]["stepOffYaw"])
+    check(heads[stage.REC_OPENINGS][stage.REC_STEP_OFF_YAW] == facade_test.SPIRAL_STEP[2],
+          "s5's heads: the open side faces the step-off's way (%g)" % heads[stage.REC_OPENINGS][stage.REC_STEP_OFF_YAW])
     test_failures(ctx)
-    check(len(record["stations"]) == len(ctx.role(stage.ROLE_COUNTER)),
-          "the record lists every station")
+    check(len(record[stage.REC_SETS]) == len(dims.DJ_SETS), "the record lists every DJ set")
     if len(failures) > 0:
         print("%d FAILED" % len(failures))
         return 1

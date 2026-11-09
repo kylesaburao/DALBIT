@@ -9,12 +9,17 @@ API (seoul_plan's section contract):
   seoul_stadium_drum, seoul_stadium_entrances, seoul_stadium_lobby and seoul_stadium_stage, each
   `build(ctx, w, openings) -> dict` of extra tables, in that order. Returns w.tables() plus every module's extra tables
   (a key two modules return is an error, except OMITTED, whose lists are joined), every part locked (FLAG_STRUCTURAL)
-  but the stage's fixtures (seoul_stadium_stage.UNLOCKED_MODELS: the DJ counters and reveals), plus:
+  but the stage's fixtures (seoul_stadium_stage.UNLOCKED_MODELS: the DJ sets and their reveals), plus:
     entrances   the entrances module's records {key, sourceId, kind, x, y, inX, inY, yaw, width} ([] until it exists)
     interfaces  plan studs peers read: washR, washZ0, washZ1 (s3's wash mounts on the concourse roof's inner fascia),
                 drumTop, finR (the fins' outer radius), glazingR (the glazing's outer face), slabBottom, deckTop,
-                deckBottom, deckOpeningR (s5's heads stay inside it), djStandR (the DJs' stand ring,
-                seoul_stadium_stage.dj_stand_r)
+                deckBottom, deckOpeningR (s5's heads stay inside it), djStandR (the archive counters' stand ring,
+                seoul_stadium_djgear.dj_stand_r); brief 53's podium: stageR (dims.PODIUM_R), parapetR (its parapet's
+                inner face, dims.PARAPET_INNER_R), parapetCentreR (its centreline, where the stage jets stand),
+                parapetTop (its top), djSets (seoul_stadium_djsets.dj_sets: the two DJ sets and their stands, the main
+                one first), djWalkR0 and djWalkR1 (the DJs' walk band: seoul_stadium_djsets.dj_walk_r -/+ Plan.luau's
+                CLEAR_AISLE / 2) and, with the stage built, djApproach (seoul_stadium_djsets.approach: each stand's
+                walk from the spiral stair's step-off)
     omitted     [{id, reason}]: archive objects deliberately not built (omitted(ctx))
     built       [{module, parts}]: the modules that ran, in order, and the Parts rows each added (rows are appended
                 in that order, so module k owns the rows after the first k - 1 modules' counts)
@@ -288,11 +293,22 @@ def _check_exit_columns(ctx: Any) -> list[Check]:
              % len(on))]
 
 
-def interfaces(ctx: Any) -> dict[str, float]:
-    """The numbers peers read, in plan studs (s3's keys)."""
+def clear_aisle() -> float:
+    """Plan.luau's aisle minimum, studs (rules.md "Clearance standard")."""
+    import seoul_plan  # the house's Plan.luau values; loaded here so the section's import stays light
+    import seoul_stadium_walk as walk
+
+    return float(seoul_plan.CP["P"][walk.PLAN_CLEAR_AISLE])
+
+
+def interfaces(ctx: Any, stage_record: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """The values peers read, in plan studs (s3's keys); djApproach only with the stage's record (its step-off)."""
+    import seoul_stadium_djgear as gear
+    import seoul_stadium_djsets as djsets
     import seoul_stadium_stage as stage  # here: it imports this module for its opening keys
 
-    return {
+    walk_r, aisle = djsets.dj_walk_r(ctx), clear_aisle()
+    out: dict[str, Any] = {
         "washR": ctx.studs(dims.INNER_FASCIA_R),
         "washZ0": ctx.z(dims.CONCOURSE_CLEAR),
         "washZ1": ctx.z(dims.CONCOURSE_ROOF_TOP),
@@ -303,8 +319,19 @@ def interfaces(ctx: Any) -> dict[str, float]:
         "deckTop": ctx.z(dims.STAGE_TOP),
         "deckBottom": ctx.z(dims.DECK_BOTTOM),
         "deckOpeningR": ctx.studs(dims.OPENINGS_INSIDE_R),
-        "djStandR": stage.dj_stand_r(ctx),
+        "djStandR": gear.dj_stand_r(ctx),
+        "stageR": ctx.studs(dims.PODIUM_R),
+        "parapetR": ctx.studs(dims.PARAPET_INNER_R),
+        "parapetCentreR": ctx.studs(dims.PARAPET_CENTRE_R),
+        "parapetTop": ctx.z(stage.parapet_top(ctx)),
+        "djSets": djsets.dj_sets(ctx),
+        "djWalkR0": walk_r - aisle / 2,
+        "djWalkR1": walk_r + aisle / 2,
     }
+    if stage_record is not None:
+        ops = stage_record[stage.REC_OPENINGS]
+        out["djApproach"] = djsets.approach(ctx, ops[stage.REC_STEP_OFF], ops[stage.REC_STEP_OFF_YAW])
+    return out
 
 
 def _missing_section(ctx: Any, w: Any, error: HeadsMissing) -> dict[str, Any]:
@@ -335,7 +362,8 @@ def section(ctx: Any) -> dict[str, Any]:
     w.structural_all(except_models=_unlocked_models(extras))
     out: dict[str, Any] = w.tables()
     out[ENTRANCES_KEY] = []
-    out[INTERFACES_KEY] = interfaces(ctx)
+    stage = sibling(STAGE, log=None)
+    out[INTERFACES_KEY] = interfaces(ctx, extras.get(stage.RECORD_KEY) if stage is not None else None)
     out[BUILT_KEY] = built
     for key, value in extras.items():
         if key in out and key != ENTRANCES_KEY:
