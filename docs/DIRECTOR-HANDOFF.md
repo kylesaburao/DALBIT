@@ -1,5 +1,13 @@
 # Director handoff
 
+## Live state (2026-11-09, resumed; the user: "Continue work. Do not require MOONLIGHT saves")
+
+**Places and serves (on).** MOONLIGHT (104997607967276) on Rojo 34872 from the main checkout, plus the main auto-pull (`/private/tmp/moonlight-director/autopull.py`). TestPlace (135283198056591) on 34874 and TestPlace2 (72231162201649) on 34873; both checkouts moved to main b49c11c5 while unserved. The user connected all three.
+
+**Builders (the user chose both test places, two builders).**
+- b1, TestPlace: the stadium laser engine and the rig (area files `b2.md` and `b1.md`, folding into `b1.md`). Queue: slice 5 from `b2-51-s5b` 06c32d9d (full suite, proofs, land), item 89's aim windows, slice 7.
+- b2, TestPlace2: the roof, site and DJ podium (area file `b3.md`; its state goes to `b2.md` at close-out). Queue: brief 53 (fold b3-53-run, the obsolete-numerics migration with the folder check sent to the director, regenerate, land, the Stadium and Production turn).
+
 ## Stopped (2026-11-07, the user: "Stop all work")
 
 Then "close up - cancel work in progress and document anything already done". b1 was stopped a few minutes in; nothing reached main and its area file is unchanged. What it had done on slice 5, now on `origin/b2-51-s5b` at 06c32d9d (pushed by the director after the stop):
