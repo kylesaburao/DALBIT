@@ -3593,6 +3593,7 @@ return {
 		},
 		djWalkR0 = 23.965,
 		djWalkR1 = 29.965,
+		djWalkVia = 90,
 		djApproach = {
 			{
 				set = 1,
