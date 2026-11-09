@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Seoul 2100 (brief 51 items 43, 44, 46, 49, 58, 62 and 70): the stadium's new laser sets and the shapes' anchors, as
-geometry. Pure Python over values passed in (plan studs, plan degrees counter-clockwise from +x, z over the street); the
-glue that reads the plan and Kit is seoul_production_laserrows.layout (the sets) and seoul_production_client (the
-anchors).
+"""Seoul 2100 (brief 51 items 43, 44, 46, 49, 58, 62, 70 and 84): the stadium's new laser sets and the shapes'
+anchors, as geometry. Pure Python over values passed in (plan studs, plan degrees counter-clockwise from +x, z over the
+street); the glue that reads the plan and Kit is seoul_production_laserrows.layout (the sets) and
+seoul_production_client (the anchors).
 
 The rules
 - A set stands evenly round a ring about the floor's centre, numbered counter-clockwise from its first azimuth, so a
-  set's half-turn partners follow its numbers. A lens faces OUTWARD (its yaw its azimuth) or INWARD.
+  set's half-turn partners follow its numbers; or on the given azimuths of a ring (at_azimuths), in their order. A lens
+  faces OUTWARD (its yaw its azimuth) or INWARD.
+- Slots: a grid of step degrees round the turn through phase; a slot is free when its centre stands outside every
+  span (bearing, half), more than half degrees off the bearing (by ANGLE_TOL).
+- A side: the azimuths counter-clockwise from bearing a0 up to a1 are side 1, the rest side 2.
+- A rising lens's lowest tilt: the elevation from the lens (r, z) to a plane's height at an edge radius, along the
+  radius (an outward ray's radius grows fastest along it, so it is the lowest crossing).
 - A set's neighbour group keys: GROUP_KEY % (the set's name in lower case, the group's number), the number its Cluster
   rule gives (seoul_production_laserrows: 1 for a set on one mount, the ring sector for a side).
 - The ring rig's gaps: each radial band between two neighbouring ring bands, cut at every azimuth a cross member or a
@@ -25,6 +31,12 @@ API
     share_between(a, b, share) -> float   a + share of the way to b
     azimuth(centre, p) -> degrees in [0, 360)
     ring(centre, radius, z, first, count, facing, tilt) -> [emitter]   {Position (x, y, z), Azimuth, Yaw, Tilt}
+    at_azimuths(centre, radius, z, azimuths, facing, tilt) -> [emitter]   as ring, one per azimuth in order
+    free_slots(step, phase, spans) -> [degrees]   the free slots' centres in [0, 360), ascending; spans
+                                          [(bearing, half)]
+    side(azimuth, a0, a1) -> 1 or 2       azimuth's side of the axis a0..a1
+    lowest_tilt(lens_r, lens_z, edge_r, plane_z) -> degrees   the rising lens's lowest tilt (ValueError when the edge
+                                          isn't beyond the lens)
     grid_phase(azimuths, count, tol) -> degrees in [0, step): the grid every azimuth stands on, within tol degrees
                                           (ValueError when one is off)
     group_key(name, number) -> key        a neighbour group's key
@@ -55,6 +67,8 @@ HALF_TURN = 180.0
 OUTWARD, INWARD = 0.0, HALF_TURN
 GROUP_KEY = "%s.%d"
 HALF = 0.5         # the middle of an interval
+ANGLE_TOL = 1e-6   # degrees: a slot this close to a span's end is in the span
+SIDES = (1, 2)     # side's numbers: counter-clockwise from a0 to a1, then the rest
 
 
 def share_between(a, b, share):
@@ -80,6 +94,36 @@ def ring(centre, radius, z, first, count, facing, tilt):
         p = (centre[0] + radius * math.cos(math.radians(a)), centre[1] + radius * math.sin(math.radians(a)), z)
         out.append(dict(Position=p, Azimuth=a, Yaw=(a + facing) % FULL_TURN, Tilt=tilt))
     return out
+
+
+def at_azimuths(centre, radius, z, azimuths, facing, tilt):
+    """The module docstring's at_azimuths."""
+    out = []
+    for a in azimuths:
+        p = (centre[0] + radius * math.cos(math.radians(a)), centre[1] + radius * math.sin(math.radians(a)), z)
+        out.append(dict(Position=p, Azimuth=a % FULL_TURN, Yaw=(a + facing) % FULL_TURN, Tilt=tilt))
+    return out
+
+
+def free_slots(step, phase, spans):
+    """The module docstring's free_slots."""
+    count = round(FULL_TURN / step)
+    if abs(count * step - FULL_TURN) > ANGLE_TOL:
+        raise ValueError("%s: a %g-degree slot doesn't divide the turn" % (MODULE, step))
+    centres = sorted((phase + k * step) % FULL_TURN for k in range(count))
+    return [a for a in centres if all(abs(_signed(a - b)) > half + ANGLE_TOL for b, half in spans)]
+
+
+def side(azimuth_deg, a0, a1):
+    """The module docstring's side."""
+    return SIDES[int((azimuth_deg - a0) % FULL_TURN >= (a1 - a0) % FULL_TURN)]
+
+
+def lowest_tilt(lens_r, lens_z, edge_r, plane_z):
+    """The module docstring's lowest_tilt."""
+    if edge_r <= lens_r:
+        raise ValueError("%s: the edge (r %r) isn't beyond the lens (r %r)" % (MODULE, edge_r, lens_r))
+    return math.degrees(math.atan2(plane_z - lens_z, edge_r - lens_r))
 
 
 def grid_phase(azimuths, count, tol):
