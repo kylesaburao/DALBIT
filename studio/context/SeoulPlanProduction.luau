@@ -20855,6 +20855,7 @@ return {
 		Walk = {
 			R0 = 23.965,
 			R1 = 29.965,
+			Via = 90,
 		},
 		Stage = {
 			ParapetR = 34.267,
