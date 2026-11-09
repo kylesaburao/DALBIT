@@ -59,8 +59,8 @@ check(
 	#K.revealModels == revealRows and revealRows == 2,
 	`every reveal row names a Stadium section model ({#K.revealModels} of {revealRows})`
 )
--- per set, its facets times the rows per facet, the generator's (seoul_stadium_djgear._check_reveals:
--- dims.DJ_SET_FACETS times stage.SEGMENT_ROWS)
+-- the two sets' parts, each set dims.DJ_SET_FACETS facets times stage.SEGMENT_ROWS rows, the generator's
+-- (seoul_stadium_djgear._check_reveals)
 check(#K.reveals == 48, `the reveals' parts ({#K.reveals})`)
 check(K.lineChunk ~= nil and #K.lineParts > 0, `the Frame's chunk holds the rings' underside lines ({#K.lineParts})`)
 check(#K.lineChunk:GetChildren() == #K.lineParts, "every part of the chunk is a Neon line")
