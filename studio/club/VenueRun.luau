@@ -17,9 +17,10 @@
 --   VenueRun.find(root, path) -> unknown
 --       -- the value at path (a list of keys) in root, or nil where a key is missing or a step is not a table
 --   VenueRun.geometry(raw, base) -> (Geometry?, string?)
---       -- the venue's crowd geometry read from the plan's table raw (the venue fields' shape: Counters, Approach, Floor,
---       -- Entrances, Exits, Zone; a point is { x = , y = , z = } or a list of three numbers), every z raised by base (the
---       -- plan's own height, 0 when its z are absolute); nil and the reason when a field is missing or malformed
+--       -- the venue's crowd geometry read from the plan's table raw (the venue fields' shape: Sets { Id, Set, Facing
+--       -- (radians), Stands }, Walk { R0, R1 }, Floor, Entrances, Exits, Zone; a point is { x = , y = , z = } or a list
+--       -- of three numbers), every z raised by base (the plan's own height, 0 when its z are absolute); nil and the
+--       -- reason when a field is missing or malformed
 --   VenueRun.cast(names, looks, nameOf) -> (Cast?, { string })
 --       -- the DJs' cast from the entry's Djs.Cast of look names ({ Headliner, Hype }) resolved in looks (the venue's
 --       -- look data module's DJ_LOOKS) by nameOf(look); the names not found (each to warn once); nil with no headliner
@@ -30,9 +31,9 @@
 --       -- one, or o.spots when given), entrances, exits and seed (crowdSeed); nil and the reason when it has no spots,
 --       -- entrances or exits
 --   VenueRun.djs(o) -> (DjData?, string?)
---       -- VenueDjs.new's venue data: id, counters (the geometry's, in ring order), centre (its Floor.Centre), djs (the
---       -- entry's Djs with the cast), lists, dropMove (Djs.DropMove), rotation (Kit.ShowVenueRotation); nil and the
---       -- reason when the entry's Djs lack Lane, Step or DropMove
+--       -- VenueDjs.new's venue data: id, sets (the geometry's, in order), centre (its Floor.Centre), djs (the entry's
+--       -- Djs with the cast, its WalkVia in radians), lists, dropMove (Djs.DropMove), rotation (Kit.ShowVenueRotation);
+--       -- nil and the reason when the entry's Djs lack Lane, Step, DropMove, Run or WalkVia
 --   VenueRun.Reason.<r>   -- the reasons: NoGeometry, BadField (with the field's name), NoSpots, NoEntrance,
 --                         -- NoExit, NoDjValues
 -- Mirror of studio/club/VenueRun.luau in the project folder.
@@ -46,10 +47,11 @@ export type Point = VenueCrowd.Point
 export type Counts = VenueCrowd.Counts
 export type Box = { min: Point, max: Point }
 export type Floor = VenueCrowd.Floor
-export type Counter = VenueDjs.Counter
+export type DjSet = VenueDjs.DjSet
+export type Band = VenueDjs.Band
 export type Geometry = {
-	Counters: { Counter },
-	Approach: { [string]: { Point } },
+	Sets: { DjSet },
+	Walk: Band,
 	Floor: Floor,
 	Entrances: { Point },
 	Exits: { Point },
@@ -71,6 +73,8 @@ export type DjsEntry = {
 	Lane: number?,
 	Step: number?,
 	DropMove: string?,
+	Run: { number }?,
+	WalkVia: number?, -- plan yaw degrees
 }
 export type Keyed = { hash: (fields: { string }) -> number, unit: (fields: { string }) -> number }
 export type CrowdOpts = {
@@ -104,7 +108,7 @@ export type DjOpts<Look> = {
 }
 export type DjData<Look> = {
 	id: string,
-	counters: { Counter },
+	sets: { DjSet },
 	centre: Point,
 	djs: VenueDjs.Djs<Look>,
 	lists: { { string } },
@@ -118,14 +122,14 @@ VenueRun.Reason = table.freeze({
 	NoSpots = "no dancing spots",
 	NoEntrance = "no entrances",
 	NoExit = "no exits",
-	NoDjValues = "the entry's Djs lack Lane, Step or DropMove",
+	NoDjValues = "the entry's Djs lack Lane, Step, DropMove, Run or WalkVia",
 })
 local REASON = VenueRun.Reason
 
 -- the geometry's fields, each name written once
 local FIELD = table.freeze({
-	Counters = "Counters",
-	Approach = "Approach",
+	Sets = "Sets",
+	Walk = "Walk",
 	Floor = "Floor",
 	Entrances = "Entrances",
 	Exits = "Exits",
@@ -210,38 +214,35 @@ local function box(v: unknown, base: number): Box?
 	return table.freeze({ min = lo, max = hi })
 end
 
-local function counters(v: unknown, base: number): { Counter }?
+local function sets(v: unknown, base: number): { DjSet }?
 	if type(v) ~= "table" then
 		return nil
 	end
-	local out: { Counter } = {}
+	local out: { DjSet } = {}
 	for _, item in v :: { unknown } do
 		if type(item) ~= "table" then
 			return nil
 		end
 		local t = item :: { [string]: unknown }
-		local stand, facing = point(t.Stand, base), num(t.Facing)
-		if type(t.Station) ~= "string" or stand == nil or facing == nil then
+		local set, facing, stands = num(t.Set), num(t.Facing), points(t.Stands, base)
+		if type(t.Id) ~= "string" or set == nil or facing == nil or stands == nil then
 			return nil
 		end
-		table.insert(out, table.freeze({ Station = t.Station :: string, Stand = stand, Facing = facing }))
+		table.insert(out, table.freeze({ Id = t.Id :: string, Set = set, Facing = facing, Stands = stands }))
 	end
 	return table.freeze(out)
 end
 
-local function approach(v: unknown, base: number): { [string]: { Point } }?
+local function band(v: unknown): Band?
 	if type(v) ~= "table" then
 		return nil
 	end
-	local out: { [string]: { Point } } = {}
-	for station, list in v :: { [unknown]: unknown } do
-		local pts = points(list, base)
-		if type(station) ~= "string" or pts == nil then
-			return nil
-		end
-		out[station] = pts
+	local t = v :: { [string]: unknown }
+	local r0, r1 = num(t.R0), num(t.R1)
+	if r0 == nil or r1 == nil then
+		return nil
 	end
-	return table.freeze(out)
+	return table.freeze({ R0 = r0, R1 = r1 })
 end
 
 local function floor(v: unknown, base: number): (Floor?, string?)
@@ -284,13 +285,13 @@ function VenueRun.geometry(raw: unknown, base: number): (Geometry?, string?)
 		return nil, REASON.NoGeometry
 	end
 	local t = raw :: { [string]: unknown }
-	local cs = counters(t.Counters, base)
-	if cs == nil then
-		return bad(FIELD.Counters)
+	local ss = sets(t.Sets, base)
+	if ss == nil then
+		return bad(FIELD.Sets)
 	end
-	local ap = approach(t.Approach, base)
-	if ap == nil then
-		return bad(FIELD.Approach)
+	local walk = band(t.Walk)
+	if walk == nil then
+		return bad(FIELD.Walk)
 	end
 	local fl, which = floor(t.Floor, base)
 	if fl == nil then
@@ -305,8 +306,8 @@ function VenueRun.geometry(raw: unknown, base: number): (Geometry?, string?)
 		return bad(FIELD.Zone)
 	end
 	return table.freeze({
-		Counters = cs,
-		Approach = ap,
+		Sets = ss,
+		Walk = walk,
 		Floor = fl,
 		Entrances = ins,
 		Exits = outs,
@@ -375,15 +376,23 @@ end
 
 function VenueRun.djs<Look>(o: DjOpts<Look>): (DjData<Look>?, string?)
 	local d = o.djs
-	local lane, step, dropMove = d.Lane, d.Step, d.DropMove
-	if lane == nil or step == nil or dropMove == nil then
+	local lane, step, dropMove, run, via = d.Lane, d.Step, d.DropMove, d.Run, d.WalkVia
+	if lane == nil or step == nil or dropMove == nil or run == nil or via == nil then
 		return nil, REASON.NoDjValues
 	end
 	return table.freeze({
 		id = o.id,
-		counters = o.geometry.Counters,
+		sets = o.geometry.Sets,
 		centre = o.geometry.Floor.Centre,
-		djs = table.freeze({ Cast = o.cast, OnStage = d.OnStage, Rotation = d.Rotation, Lane = lane, Step = step }),
+		djs = table.freeze({
+			Cast = o.cast,
+			OnStage = d.OnStage,
+			Rotation = d.Rotation,
+			Lane = lane,
+			Step = step,
+			Run = run,
+			WalkVia = math.rad(via),
+		}),
 		lists = o.lists,
 		dropMove = dropMove,
 		rotation = o.rotation,

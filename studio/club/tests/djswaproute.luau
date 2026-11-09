@@ -61,11 +61,20 @@ local function make(): DjSwapRoute.Route
 	return route
 end
 
-local function ring(): ({ DjRotation.Counter }, DjRotation.Point)
-	local out: { DjRotation.Counter } = {}
-	for _, c in SeoulPlan.Production.Spots.Counters do
-		local s: any = c.Stand
-		table.insert(out, { Station = tostring(c.Station), Stand = { x = s[1], y = s[2], z = s[3] + BASE } })
+-- the walk round the stand ring: the test's own values, about the stadium's (venuegeometry prints Kit's derived Lane and
+-- Step: the walk band's middle is the stand ring)
+local LANE, STEP_ROUND = 0, 4
+
+-- each DJ set's stands as a ring (VenueDjs': Station each stand's index), and the floor's centre
+local function rings(): ({ { DjRotation.Counter } }, DjRotation.Point)
+	local out: { { DjRotation.Counter } } = {}
+	for _, set in SeoulPlan.Production.Spots.Sets do
+		local ring: { DjRotation.Counter } = {}
+		for i, p in set.Stands do
+			local s: any = p
+			table.insert(ring, { Station = tostring(i), Stand = { x = s[1], y = s[2], z = s[3] + BASE } })
+		end
+		table.insert(out, ring)
 	end
 	local centre: any = SeoulPlan.Production.Spots.Floor.Centre
 	return out, { x = centre[1], y = centre[2], z = 0 }
@@ -151,32 +160,34 @@ test("no room for the spots gives no route", function()
 	eq(why, DjSwapRoute.Reason.NoSpots, "the spots")
 end)
 
-test("a path up ends on the counter and down is its reverse, with the door's legs on the door", function()
+test("a path up ends on the stand and down is its reverse, with the door's legs on the door", function()
 	local route = make()
-	local counters, centre = ring()
-	for _, c in counters do
-		local up, down = DjSwapRoute.paths(route, counters, centre, c.Station, 1, { Lane = -3.75, Step = 19 })
-		assert(up ~= nil and down ~= nil, "paths")
-		local n = #up.points
-		eq(n, #down.points, "as many points")
-		eq(up.points[1], route.spots[1].at, "from the spot")
-		eq(up.points[3], route.gate.at, "through the gate")
-		eq(up.points[n].x, c.Stand.x, "onto the Stand's x")
-		eq(up.points[n].y, c.Stand.y, "onto the Stand's y")
-		eq(up.points[n].z, c.Stand.z, "onto the Stand's z")
-		eq(up.ready, n - 1, "ready before the Stand")
-		eq(up.points[up.releaseAfter], route.body[1], "let go past the door")
-		for i = 1, n do
-			eq(down.points[i], up.points[n - i + 1], "reversed")
+	local sets, centre = rings()
+	for _, counters in sets do
+		for _, c in counters do
+			local up, down =
+				DjSwapRoute.paths(route, counters, centre, c.Station, 1, { Lane = LANE, Step = STEP_ROUND })
+			assert(up ~= nil and down ~= nil, "paths")
+			local n = #up.points
+			eq(n, #down.points, "as many points")
+			eq(up.points[1], route.spots[1].at, "from the spot")
+			eq(up.points[3], route.gate.at, "through the gate")
+			eq(up.points[n].x, c.Stand.x, "onto the Stand's x")
+			eq(up.points[n].y, c.Stand.y, "onto the Stand's y")
+			eq(up.points[n].z, c.Stand.z, "onto the Stand's z")
+			eq(up.ready, n - 1, "ready before the Stand")
+			eq(up.points[up.releaseAfter], route.body[1], "let go past the door")
+			for i = 1, n do
+				eq(down.points[i], up.points[n - i + 1], "reversed")
+			end
+			eq(down.points[n - 2], route.gate.at, "down through the gate")
+			check(DjSwapRoute.length(up, up.ready) > 0, "a length")
 		end
-		eq(down.points[n - 2], route.gate.at, "down through the gate")
-		check(DjSwapRoute.length(up, up.ready) > 0, "a length")
 	end
 end)
 
 -- how far over the feet a part counts: a riser and a half, so a flight's own treads under and just ahead of the feet don't
 local OVER_FEET, RISER = 1.5, 1
-local LANE, STEP_ROUND = -3.75, 19
 
 type Solid = {
 	cx: number,
@@ -300,7 +311,7 @@ end
 
 test("no leg of any way runs through a solid part, at a body's half-width", function()
 	local route = make()
-	local counters, centre = ring()
+	local sets, centre = rings()
 	local solids = solidsOf(BELOW, gateRow(route)[ROWS.Columns.Gates.model])
 	for _, s in solidsOf(SeoulPlan.Production) do
 		table.insert(solids, s)
@@ -308,16 +319,24 @@ test("no leg of any way runs through a solid part, at a body's half-width", func
 	table.insert(solids, openLeaf(route))
 	local straight = pcall(checkClear, { route.body[3], route.body[7] }, solids)
 	eq(straight, false, "the straight line round the spiral would run through its block, so the check finds solids")
-	for spot = 1, SPOTS do
-		local up =
-			DjSwapRoute.paths(route, counters, centre, counters[1].Station, spot, { Lane = LANE, Step = STEP_ROUND })
-		assert(up ~= nil, "a path")
-		checkClear(up.points, solids)
-	end
-	for _, c in counters do
-		local up = DjSwapRoute.paths(route, counters, centre, c.Station, 1, { Lane = LANE, Step = STEP_ROUND })
-		assert(up ~= nil, "a path")
-		checkClear(up.points, solids)
+	for _, counters in sets do
+		for spot = 1, SPOTS do
+			local up = DjSwapRoute.paths(
+				route,
+				counters,
+				centre,
+				counters[1].Station,
+				spot,
+				{ Lane = LANE, Step = STEP_ROUND }
+			)
+			assert(up ~= nil, "a path")
+			checkClear(up.points, solids)
+		end
+		for _, c in counters do
+			local up = DjSwapRoute.paths(route, counters, centre, c.Station, 1, { Lane = LANE, Step = STEP_ROUND })
+			assert(up ~= nil, "a path")
+			checkClear(up.points, solids)
+		end
 	end
 end)
 
@@ -378,7 +397,8 @@ end)
 
 test("the door's points: straight through it, held from inside or outside, let go on the other side", function()
 	local route = make()
-	local counters, centre = ring()
+	local sets, centre = rings()
+	local counters = sets[1]
 	local up, down =
 		DjSwapRoute.paths(route, counters, centre, counters[1].Station, 1, { Lane = LANE, Step = STEP_ROUND })
 	assert(up ~= nil and down ~= nil, "paths")

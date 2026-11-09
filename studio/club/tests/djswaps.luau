@@ -1,6 +1,7 @@
 --!strict
 -- Offline tests of DjSwaps (studio/club/DjSwaps.luau), its adapters fakes, and DjSwapWalk (studio/club/DjSwapWalk.luau): a
--- swap's order, the lead, the door's hold by route position, a change during a walk, a walk back, a stop, the feet along a leg.
+-- swap's order, the lead, the door's hold by route position, a change during a walk, a walk back, a stop, the two sets, the
+-- feet along a leg.
 -- Run from the repo root:
 --     luau studio/club/tests/djswaps.luau
 local DjSwapRoute = require("../DjSwapRoute")
@@ -33,11 +34,13 @@ end
 
 local HYPE, ON = 6, 3
 local SPEED, DOOR_TIME = 2, 3
+local SETS = 2
+local SET_SHIFT = 100 -- set 2's ways run SET_SHIFT studs on from set 1's, so the log tells them apart
 -- a straight way: spot, inside, outside, ready, stand, 10 studs a leg
-local function way(): { up: DjSwapRoute.Path, down: DjSwapRoute.Path }
+local function way(set: number): { up: DjSwapRoute.Path, down: DjSwapRoute.Path }
 	local points = {}
 	for i = 0, 4 do
-		table.insert(points, { x = i * 10, y = 0, z = 0 })
+		table.insert(points, { x = (set - 1) * SET_SHIFT + i * 10, y = 0, z = 0 })
 	end
 	local reversed = {}
 	for i = 5, 1, -1 do
@@ -53,17 +56,24 @@ local TO_DOOR = 10 / SPEED
 local LEAD = 30 / SPEED
 
 type Body = { cast: number }
-local function harness(doorTime: number?): any
+-- setOf: the stage's set for a play (set 1 throughout when nil)
+local function harness(doorTime: number?, setOf: ((play: number) -> number)?): any
 	local h: any = { log = {}, walks = {}, warns = {}, delays = {}, now = 0, bodies = {} }
 	for cast = 1, HYPE + 1 do
 		h.bodies[cast] = { cast = cast }
 	end
 	local ways = {}
-	for slot = 1, ON do
-		ways[slot] = {}
-		for spot = 1, HYPE - ON do
-			ways[slot][spot] = way()
+	for set = 1, SETS do
+		ways[set] = {}
+		for slot = 1, ON do
+			ways[set][slot] = {}
+			for spot = 1, HYPE - ON do
+				ways[set][slot][spot] = way(set)
+			end
 		end
+	end
+	local function setAt(_: number): number
+		return 1
 	end
 	local function note(s: string)
 		table.insert(h.log, s)
@@ -75,7 +85,9 @@ local function harness(doorTime: number?): any
 		onHype = ON,
 		bodies = h.bodies,
 		ways = ways,
-		standYaw = { 1, 2, 3 },
+		set = 1,
+		setOf = if setOf ~= nil then setOf else setAt,
+		standYaw = { 1, 2 },
 		spotYaw = { 4, 5, 6 },
 		doorTime = if doorTime ~= nil then doorTime else DOOR_TIME,
 		adapters = {
@@ -349,6 +361,40 @@ local POINTS = {
 	{ x = 6, y = 8, z = 7 }, -- a step up with no run
 	{ x = 6, y = 18, z = 7 },
 }
+
+test("two sets: the DJ coming walks to the set of its play, the DJ going down from the stage's set", function()
+	local h = harness(nil, function(play: number): number
+		return if play >= 2 then 2 else 1
+	end)
+	h.swaps.clock(LEAD, 0)
+	eq(h.log[1], "walk " .. COMING .. " 100 to 130", "up to set 2's ready point, the set of play 2")
+	h.step()
+	eq(h.log[#h.log], "settle " .. COMING .. " 2", "facing set 2's way")
+	h.swaps.trackChanged()
+	check(h.has("walk " .. GOING .. " 40 to 0"), "the DJ going leaves set 1, where the stage stood")
+	h.swaps.setChanged(2)
+	finish(h)
+	eq(h.swaps.slotOf(COMING), 1, "the DJ coming holds the slot the other left")
+	eq(h.swaps.slotOf(GOING), nil, "the DJ going holds none")
+	eq(#h.warns, 0, "no warning: the stage moved to the set it walked to")
+	h.swaps.trackChanged()
+	check(h.has("walk 3 140 to 100"), "the next DJ going leaves set 2")
+end)
+
+test("two sets: a DJ coming that reaches a set the stage has left (two changes in its walk up) is warned", function()
+	local h = harness(nil, function(play: number): number
+		return if play == 2 then 2 else 1
+	end)
+	h.swaps.clock(LEAD, 0)
+	h.swaps.trackChanged()
+	h.swaps.setChanged(2)
+	h.swaps.trackChanged()
+	h.swaps.setChanged(1)
+	finish(h)
+	eq(h.swaps.onCounter(COMING), true, "it stands")
+	eq(#h.warns, 1, "one warning")
+	check(string.find(h.warns[1], DjSwaps.REASON.LEFT_SET, 1, true) ~= nil, "the reason")
+end)
 
 test("a walk's feet run each leg's height evenly along its flat run, at the speed, facing along the leg", function()
 	local w = DjSwapWalk.new(POINTS, 1, 4, 2)
