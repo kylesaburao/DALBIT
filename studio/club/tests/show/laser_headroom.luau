@@ -220,8 +220,8 @@ do
 	check(math.abs(bx - 10) < EPS and math.abs(by - 20) < EPS and z == 5, "the Round mirror twice is no move")
 	local count = STADIUM.Sets[NAMES.Set.Centre].Count :: number
 	check(
-		#said == 1 and #layout.core >= count,
-		"with no Centre ring live, the nearest live lasers stand in, warned once"
+		#said == 0 and #layout.core >= count,
+		"with no Centre ring live, the nearest live lasers stand in, with no warning (the expected state)"
 	)
 	local ring = layout.emitters[layout.core[1]].position
 	local r1 = math.sqrt((ring.x - floor.x) ^ 2 + (ring.y - floor.y) ^ 2)

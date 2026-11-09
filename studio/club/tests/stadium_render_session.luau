@@ -12,7 +12,7 @@
 --     music rests the rig dark and clears the bus's heads and wash, with one warning; stop disconnects everything, rests
 --     the rig and clears the bus's heads and wash; no show handle is idle, warned;
 --   the session's colours, Kit's by RoomSettings.Accents: heads, cones and patches follow frame.accent whatever an intent's colour
---     or the bus's white says, go white with a lit impact_white ray in the frame and only then, an accent ray takes the accent and a base ray white, and an ambient wash sample at the
+--     or the bus's white says, go white with a lit engine beam in a flash and only then, a hero beam takes the track pair's hero and a white beam white, and an ambient wash sample at the
 --     venue's floor gives exactly Kit's blue (off under reduce motion);
 --   the session's cones as it stops and on a thin venue: with no Plan a venue warns once and draws no cones; a venue with no
 --     PatchImage warns once and draws its beams with no pool; the lasers draw at the Beams' LaserWidth times today's width, the
@@ -162,9 +162,7 @@ K.tagAdded:Fire(K.music)
 -- ---------------------------------------------------------------- the drawn cones (the session's)
 K.conesFolder = K.Mock.workspace:FindFirstChild(K.StadiumRigNames.ConesFolder)
 -- the lasers through the session: the Beams' width scale, brightness and emission
-K.frame = K.laserFrame(function(k: number): StadiumRenderKit.LaserRay
-	return { x = K.restX(k), y = 0.5, intensity = 1, role = K.BASE, valid = true }
-end, 1, 1)
+K.engineNow = K.builtFrame(1)
 K.render:Fire(1)
 local wide, brightest = true, true
 local room = K.Kit.ClubLife.Show.RoomClub
@@ -232,19 +230,17 @@ do
 	check(headShows(K.RED), "and so does the bus's white")
 	local hitFrame: any = K.aimAll(K.REST.pan, K.REST.tilt, 1)
 	hitFrame.accent, hitFrame.row = K.ACCENT_B, {}
-	hitFrame.room = { lasers = { K.hitRays() }, hasLasers = true, strobe = 0 }
+	hitFrame.room = { hasLasers = false, strobe = 0 }
 	K.frame = hitFrame
+	K.engineNow = K.builtFrame(1, nil, true)
 	K.render:Fire(1)
-	check(headShows(K.WHITE), "a lit impact_white ray: Kit's white on the heads, cones and patches")
-	hitFrame.room.lasers[1].rays[1].intensity = 0
+	check(headShows(K.WHITE), "a lit engine beam in a flash: Kit's white on the heads, cones and patches")
+	K.engineNow = K.builtFrame(0, nil, true)
 	K.render:Fire(1)
-	check(headShows(K.RED), "a dark impact_white ray is no hit")
-	K.frame = K.laserFrame(function(): StadiumRenderKit.LaserRay
-		return { x = 0, y = 0.5, intensity = 1, role = K.ACCENT, valid = true }
-	end, 1, 1)
-	K.frame.accent = K.ACCENT_B
+	check(headShows(K.RED), "an unlit beam's flash is no hit")
+	K.engineNow = K.builtFrame(1, K.LaserNames.Colour.Hero)
 	K.render:Fire(1)
-	check(K.raysShow(K.RED), "an accent ray takes the session's accent")
+	check(K.raysShow(K.VIOLET), "a hero beam takes the track pair's hero accent")
 	local tinted = true
 	for _, key in K.laserKeys do
 		for _, b in K.laserBeams(key) do
@@ -252,11 +248,9 @@ do
 		end
 	end
 	check(tinted, `a coloured laser's Brightness is {K.B.LaserBrightnessColour}, its LightEmission {K.B.LaserEmission}`)
-	K.frame = K.laserFrame(function(): StadiumRenderKit.LaserRay
-		return { x = 0, y = 0.5, intensity = 1, role = K.BASE, valid = true }
-	end, 1, 1)
+	K.engineNow = K.builtFrame(1)
 	K.render:Fire(1)
-	check(K.raysShow(K.WHITE), "a base ray is Kit's white")
+	check(K.raysShow(K.WHITE), "a white beam is Kit's white")
 end
 -- an ambient wash sample at the venue's floor: the wash reaches the bus and the heads show Kit's blue, within the level
 -- steps

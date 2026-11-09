@@ -20,6 +20,13 @@
 --     heads' hit, so they go white on the frames the lasers do, an accepted stab or heartbeat. flash the room's strobe
 --     strength (RoomShow's output.strobe, ArchFields.strobe: strobeBeats after an accepted arch onset): over 0 is the
 --     strips' hit. A frame with no room row (BASELINE) has neither. Reduced motion accepts no onset, so has neither
+--   VenueColours.engineHits(c, laserFlash, flash)
+--     this frame's hits when the laser engine drives the lasers (the stadium, brief 51), after frame: laserFlash whether
+--     any lit engine beam is in an accepted flash (LaserEngine's BeamOut.flash) is the heads' hit; flash as hits'
+--   VenueColours.laser(c, role, pair) -> Vec3
+--     an engine beam's colour (items 24 and 47): role a LaserNames.Colour, pair the track's LaserNames.ColourPair (room
+--     accents, required). Hero the pair's hero accent's colour, Accent its accent's, White the palette's white. An accent
+--     colours doesn't hold takes the frame's accent, warned. Always one of the tables colours gave
 --   VenueColours.head(c) -> Vec3
 --     every head's colour: white on the heads' hit, otherwise this frame's wash colour (the accent, or toward blue on an
 --     ambient wash), whatever the bus's headWhite or an intent's colour says
@@ -35,6 +42,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueColours. Mirror of studio/club/client/VenueColours.luau.
 local BusColour = require("./BusColour")
 local ClubWarn = require("./ClubWarn")
+local LaserNames = require("./Show/Laser/LaserNames")
 local RaveBuses = require("./RaveBuses")
 local RoomLights = require("./RoomLights")
 local RoomNames = require("./Show/RoomNames")
@@ -48,6 +56,8 @@ type ColourRole = RoomTypes.ColourRole
 local MODULE = "VenueColours"
 local NO_ACCENT = "the frame's accent has no colour; the last accent stays"
 local NO_ROLE = "an unknown colour role on the wash leaves the accent alone"
+local NO_PAIR = "an engine beam's colour pair names an accent with no colour; it takes the frame's accent"
+local LASER_COLOUR = LaserNames.Colour
 -- a hit's role, typed as the role union
 local IMPACT_WHITE: ColourRole = RoomNames.ColourRole.ImpactWhite
 -- the strips' colour key for a hit's white: no room accent's name
@@ -140,6 +150,24 @@ end
 function VenueColours.hits(c: Colours, lasers: { RoomTypes.LaserFrame }?, flash: number)
 	c.headHit = lasers ~= nil and laserHit(lasers)
 	c.stripHit = flash > 0
+end
+
+function VenueColours.engineHits(c: Colours, laserFlash: boolean, flash: number)
+	c.headHit = laserFlash
+	c.stripHit = flash > 0
+end
+
+function VenueColours.laser(c: Colours, role: LaserNames.Colour, pair: LaserNames.ColourPair): Vec3
+	if role == LASER_COLOUR.White then
+		return c.palette.white
+	end
+	local name = if role == LASER_COLOUR.Hero then pair.hero else pair.accent
+	local own = c.palette.accents[name]
+	if own == nil then
+		c.warnOnce(NO_PAIR, name)
+		return c.accent
+	end
+	return own
 end
 
 function VenueColours.head(c: Colours): Vec3

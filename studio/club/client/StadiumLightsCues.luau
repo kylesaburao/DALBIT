@@ -3,17 +3,21 @@
 -- publishes on the venue's Configuration (ClubLightsNames.Attr: Kind, At, Until). Thin runtime glue over StadiumLightsRules,
 -- which says what each kind shows; the session shows it on its own rig. CONFETTI and FOG BLAST are StadiumBlasts'.
 --   StadiumLightsCues.start(deps) -> Handle?
---     deps.venueId, deps.entry (the venue's Kit.ShowVenues entry: its Names.Config, Show.Flash.MaxRate and Rave.NominalBeat),
---     deps.projectors (the room's laser projectors, nil with no room: no sweep), deps.warn. An entry naming no Config warns
---     and returns nil.
+--     deps.venueId, deps.entry (the venue's Kit.ShowVenues entry: its Names.Config and Show.Flash.MaxRate), deps.warn. An
+--     entry naming no Config warns and returns nil.
 --     It yields nothing: the Config is taken as it arrives, its cue read then (a client arriving mid-cue takes it on the
---     next frame) and followed by its attribute signal. The values: the flash gap 1 / Show.Flash.MaxRate, a flash's length
---     Kit.Detail.FLASH_ON, the sweep's ECLIPSE's published rave values (ClubRave.params of Kit.ClubLife.Client) and, for a
---     track with no tempo, Rave.NominalBeat
+--     next frame) and followed by its attribute signal. The values: the flash gap 1 / Show.Flash.MaxRate and a flash's
+--     length Kit.Detail.FLASH_ON
 --   StadiumLightsCues.step(h, key, pos, calm) -> StadiumLightsRules.Over?
 --     one frame with music (key the track's, pos its TimePosition, calm the player's reduce motion): what to show on top of
 --     the frame. It sets the local player's ClubLightsNames.Player.Running to the kind running, as ClubLightsRig does, so the
 --     STAFF panel lights what this client's rig shows; with no cue it costs one check. No Config warns once
+--   StadiumLightsCues.laserForce(h, key, input) -> Force?
+--     the staff's laser force on the laser engine (brief 51 items 39, 53 and 82): the Config's LaserLevel and LaserAt (the
+--     STAFF LASERS row) and its LIGHTS cue Kind and At (LASER SWEEP) through Show/Laser/LaserForce.read, with input's
+--     nowBeat, beatAt, downbeats, beatsPerBar and bars (LaserForce.Input's). Read again only when one of those attributes
+--     changes or key changes; kept until nowBeat reaches its end. A press LaserForce reads as Invalid or NoDownbeat warns
+--     once and plays nothing
 --   StadiumLightsCues.clear(h): the cue shown no more: Running unset. A later step takes the cue again if it still runs
 --   StadiumLightsCues.stop(h): its connections off and Running unset; later calls do nothing
 -- Running has two writers, this and ClubLightsRig, each writing only when its own kind changes. This one unsets only what
@@ -26,9 +30,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClubLightsNames = require("./ClubLightsNames")
-local ClubRave = require("./ClubRave")
 local ClubWarn = require("./ClubWarn")
-local RoomTypes = require("./Show/RoomTypes")
+local LaserForce = require("./Show/Laser/LaserForce")
+local LaserNames = require("./Show/Laser/LaserNames")
 local StadiumLightsRules = require("./StadiumLightsRules")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
@@ -41,13 +45,19 @@ local RUNNING = ClubLightsNames.Player.Running
 export type Entry = {
 	Names: { Config: string? },
 	Show: { Flash: { MaxRate: number } },
-	Rave: { NominalBeat: number },
 }
 export type Deps = {
 	venueId: string,
 	entry: Entry,
-	projectors: { RoomTypes.Projector }?,
 	warn: (message: string) -> (),
+}
+-- what laserForce reads beside the Config: LaserForce.Input's song fields
+export type ForceInput = {
+	nowBeat: number,
+	beatAt: (serverTime: number) -> number?,
+	downbeats: { number },
+	beatsPerBar: number,
+	bars: (level: LaserNames.Level, shape: LaserNames.Shape?, atBeat: number) -> number?,
 }
 export type Handle = {
 	rules: StadiumLightsRules.State,
@@ -59,6 +69,10 @@ export type Handle = {
 	-- the kind this set on the local player
 	running: string?,
 	stopped: boolean,
+	-- the laser force read last, the track it was read for, and whether a press changed since
+	force: LaserForce.Force?,
+	forceKey: string?,
+	forceDirty: boolean,
 }
 
 local StadiumLightsCues = {}
@@ -86,8 +100,12 @@ local function hookConfig(h: Handle, config: Instance)
 		if name == A.Kind or name == A.At or name == A.Until then
 			StadiumLightsRules.read(h.rules, h.read)
 		end
+		if name == A.Kind or name == A.At or name == A.LaserLevel or name == A.LaserAt then
+			h.forceDirty = true
+		end
 	end)
 	StadiumLightsRules.read(h.rules, h.read)
+	h.forceDirty = true
 end
 
 function StadiumLightsCues.start(deps: Deps): Handle?
@@ -102,9 +120,6 @@ function StadiumLightsCues.start(deps: Deps): Handle?
 		rules = StadiumLightsRules.new({
 			flashGap = 1 / deps.entry.Show.Flash.MaxRate,
 			flashOn = Kit.Detail.FLASH_ON,
-			beat = deps.entry.Rave.NominalBeat,
-			params = ClubRave.params(Kit.ClubLife.Client),
-			projectors = deps.projectors,
 			warn = warnOnce,
 		}),
 		scope = Scope.new(),
@@ -117,6 +132,9 @@ function StadiumLightsCues.start(deps: Deps): Handle?
 		end,
 		running = nil,
 		stopped = false,
+		force = nil,
+		forceKey = nil,
+		forceDirty = true,
 	}
 	local function take(inst: Instance)
 		if inst ~= h.config and inst.Name == configName then
@@ -145,6 +163,39 @@ function StadiumLightsCues.step(h: Handle, key: string?, pos: number, calm: bool
 	local over, kind = StadiumLightsRules.step(h.rules, key, pos, calm, workspace:GetServerTimeNow(), h.read)
 	running(h, kind)
 	return over
+end
+
+function StadiumLightsCues.laserForce(h: Handle, key: string?, input: ForceInput): LaserForce.Force?
+	if h.stopped or h.config == nil then
+		return nil
+	end
+	if key ~= h.forceKey then
+		h.forceKey, h.forceDirty = key, true
+	end
+	if h.forceDirty then
+		h.forceDirty = false
+		local read = h.read
+		local force, why = LaserForce.read({
+			level = read(A.LaserLevel),
+			pressedAt = read(A.LaserAt),
+			kind = read(A.Kind),
+			at = read(A.At),
+			nowBeat = input.nowBeat,
+			beatAt = input.beatAt,
+			downbeats = input.downbeats,
+			beatsPerBar = input.beatsPerBar,
+			bars = input.bars,
+		})
+		h.force = force
+		if why == LaserForce.Why.Invalid or why == LaserForce.Why.NoDownbeat then
+			h.warnOnce("a staff laser press can't be placed on the track; it plays nothing", why)
+		end
+	end
+	local force = h.force
+	if force ~= nil and input.nowBeat >= force.untilBeat then
+		h.force = nil
+	end
+	return h.force
 end
 
 function StadiumLightsCues.clear(h: Handle)

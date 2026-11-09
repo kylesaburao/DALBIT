@@ -1,7 +1,8 @@
 --!strict
--- LaserFanMoves: the fan level's shapes (brief 51 items 7, 9, 13 and 30): one emitter's fan of Tuning.FanBeams beams,
--- aimed at the frame's meeting point and moving about that aim. Each emitter draws its own fan; fans don't mirror (item
--- 6 makes mirroring the default for group and venue shapes). A beam's target is on its direction at the meeting point's
+-- LaserFanMoves: the fan level's shapes (brief 51 items 7, 9, 13, 30 and 93): one emitter's fan of Tuning.FanBeams
+-- beams, centred on the emitter's facing at the meeting point's elevation (LaserField.fanAim: each laser draws the part
+-- of a shape it faces, item 93) and moving about that aim. Each emitter draws its own fan; fans don't mirror (item 6
+-- makes mirroring the default for group and venue shapes). A beam's target is on its direction at the meeting point's
 -- distance, held to the clearance by LaserField.put. Beams of an emitter outside its fan stay dark.
 -- The moves (u a beam's place across the fan, -1 to 1; the turn the frame's, item 34; angles from Kit.LaserEngine.Shapes.Fan):
 --   open_close    -- the fan snaps open to Spread on each beat's hit and closes to Narrow of it between (the hit flag
@@ -100,8 +101,7 @@ LaserFanMoves.Shapes = table.freeze(SHAPES)
 -- one emitter's fan: its fan beams by the move, the rest dark
 local function drawFan(layout: Layout, frame: Frame, move: Move, i: number)
 	local e = layout.emitters[i]
-	local meet = frame.meet
-	local yaw, pitch, reach = LaserField.toward(e.position, meet.x, meet.y, meet.z)
+	local yaw, pitch, reach = LaserField.fanAim(layout, i, frame.meet)
 	local first, n = LaserField.fanBeams(layout, i)
 	for k, b in layout.beams[i] do
 		local c = k - first + 1

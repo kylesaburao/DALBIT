@@ -51,11 +51,9 @@
 --                           plan's floor), the size of its part
 --       PatchStretchMax     at least 1: the pool ellipse's stretch along the beam's lean at most
 --       LaserWidth   positive: the lasers' width scale over the room's
---       LaserStepBeats  beats, positive: each laser group's turn (LaserGroups; nil: no turns)
 --       LaserBrightness  in [0, BRIGHTNESS_MAX]: the lasers' Beam.Brightness
 --       LaserBrightnessColour  in [0, BRIGHTNESS_MAX]: a laser's Beam.Brightness while it shows a colour, not white
 --       LaserEmission    in [0, EMISSION_MAX]: the lasers' Beam.LightEmission
---       LaserReach   studs, positive: a scanning laser beam's longest length
 --       LaserPanOut, LaserPanIn  degrees in (0, MAX_PAN_DEG]: the pan either side of the bowl's centre, for the classes
 --                    built to face out (Out, Down) and in (Wall, Speaker)
 --       LaserPitchOutHigh, LaserPitchDownHigh, LaserPitchInHigh
@@ -76,7 +74,8 @@
 --   VenueBeams.headCap(beams) -> StadiumHeadCap.Values?
 --     the ring heads' cap with its four fields set; else nil, no cap
 --   VenueBeams.laserScan(beams) -> LaserScan.Classes?
---     every class's window in radians when every pan and pitch field is set; else nil: the lasers run their built fans
+--     every class's window in radians when every pan and pitch field is set (the laser engine's spans for today's
+--     classes, LaserAimWorld); else nil: those lasers have no span and stay dark
 --   VenueBeams.kit(kit, beams) -> EclipseShow.KitInput
 --     the Kit view the heads' show reads (EclipseShow.config's BASELINE reach, RaveShow's aim points): kit itself
 --     without headRange; else a view of the same tables but ClubLife.Show, a copy whose Throw is headRange
@@ -147,11 +146,9 @@ export type Beams = {
 	patchThick: number?,
 	patchStretchMax: number?,
 	laserWidth: number?,
-	laserStepBeats: number?,
 	laserBrightness: number?,
 	laserBrightnessColour: number?,
 	laserEmission: number?,
-	laserReach: number?,
 	laserPanOut: number?,
 	laserPanIn: number?,
 	laserPitchOutHigh: number?,
@@ -203,11 +200,9 @@ type Raw = {
 	PatchThick: unknown?,
 	PatchStretchMax: unknown?,
 	LaserWidth: unknown?,
-	LaserStepBeats: unknown?,
 	LaserBrightness: unknown?,
 	LaserBrightnessColour: unknown?,
 	LaserEmission: unknown?,
-	LaserReach: unknown?,
 	LaserPanOut: unknown?,
 	LaserPanIn: unknown?,
 	LaserPitchOutHigh: unknown?,
@@ -270,7 +265,7 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		return VenueHeadLimits.field(v, name, r, keeps, id, warn)
 	end
 	local cones, lasers = "its heads draw no cones", "its lasers keep the room's look"
-	local fans = "its lasers run their built fans"
+	local fans = "today's lasers have no span and stay dark"
 	local uncapped = "its ring heads have no cap"
 	local moments = "its special moments keep the rave's ring and air"
 	local chain = "its special moments keep the rave's chain"
@@ -322,11 +317,9 @@ function VenueBeams.of(entry: Entry, warn: Warner): Beams
 		patchThick = field(raw.PatchThick, "PatchThick", POSITIVE, cones),
 		patchStretchMax = field(raw.PatchStretchMax, "PatchStretchMax", SCALE, cones),
 		laserWidth = field(raw.LaserWidth, "LaserWidth", POSITIVE, lasers),
-		laserStepBeats = field(raw.LaserStepBeats, "LaserStepBeats", POSITIVE, "its lasers take no turns"),
 		laserBrightness = field(raw.LaserBrightness, "LaserBrightness", BRIGHTNESS, lasers),
 		laserBrightnessColour = field(raw.LaserBrightnessColour, "LaserBrightnessColour", BRIGHTNESS, lasers),
 		laserEmission = field(raw.LaserEmission, "LaserEmission", EMISSION, lasers),
-		laserReach = field(raw.LaserReach, "LaserReach", POSITIVE, fans),
 		laserPanOut = field(raw.LaserPanOut, "LaserPanOut", PAN, fans),
 		laserPanIn = field(raw.LaserPanIn, "LaserPanIn", PAN, fans),
 		laserPitchOutHigh = outHigh,

@@ -1,9 +1,11 @@
 --!strict
--- LaserField: what the laser engine's shape fields share (brief 51 items 6, 7, 34, 35, 58 and 62): the per-frame input,
+-- LaserField: what the laser engine's shape fields share (brief 51 items 6, 7, 34, 35, 58, 62 and 93): the per-frame input,
 -- the layout a venue's rig is laid out in once (its live emitters, mirror partners, neighbour groups and the output
 -- buffer every shape writes), and the small helpers of timing and geometry the three level modules
 -- (LaserFanMoves, LaserGroupShapes, LaserVenueShapes) build on. Every beam a shape writes goes through put or putPair,
--- which hold it to LaserHeadroom's rule, so no shape writes a target the rule hasn't seen.
+-- which hold it to LaserHeadroom's rule, so no shape writes a target the rule hasn't seen, and light it only in front of
+-- its laser (item 93: each laser draws the part of a shape it faces; a target behind it is the part another laser draws,
+-- so the beam stays dark by design, unwarned).
 --
 -- The layout (built once per rig, read by every frame; nothing here allocates per frame):
 --   emitters  -- the rig's emitters, as given; beams[i][k] is emitter i's beam k, a target point and whether it is lit
@@ -17,10 +19,12 @@
 --             -- about the floor's centre; groupOrder the groups in azimuth order of their centres; groupOf[i] and
 --             -- slot[i] emitter i's group and place in it
 --   order     -- the live emitters in azimuth order about the floor's centre; azimuth[i] each one's
+--   facing    -- each emitter's facing yaw (facingOf below), and facingX, facingY its plan unit vector: the way the
+--             -- laser draws a shape toward (item 93)
 --   core      -- the venue's core, which throws the roof shapes (items 43 and 45: the stadium's Centre ring, ECLIPSE's
---             -- booth): those sets' live emitters, else (warned once) as many live emitters as those sets count,
---             -- nearest the stage point in plan (and any as near as the last), standing in until the sets are built;
---             -- in azimuth order
+--             -- booth): those sets' live emitters, else as many live emitters as those sets count, nearest the stage
+--             -- point in plan (and any as near as the last), standing in until the sets are built (today's rig uses
+--             -- the stand-in, item 64: the expected state, so it doesn't warn); in azimuth order
 --   groupTop  -- each group's highest lens
 --   meetZ     -- the meeting points' height: the stage point's, raised in a venue with a ring rig to its highest live
 --             -- lens under the rig's lowest underside (item 79: meeting points reached level or from below)
@@ -36,12 +40,23 @@
 --                                                    every live emitter) and returns them in azimuth order or as given
 --   LaserField.leads(layout, i) -> boolean           whether member i computes its own beams in a mirrored shape: it
 --                                                    has no member partner, or it is its pair's primary
+--   LaserField.facingOf(emitter, names, centre) -> number   an emitter's facing yaw (item 93): the bearing from its
+--                                                    lens to the floor's centre for today's Out and Down classes, its
+--                                                    built yaw for every other class
+--   LaserField.ahead(layout, i, x, y) -> boolean     whether a plan point is in front of emitter i: not behind the line
+--                                                    through its lens square to its facing
+--   LaserField.fanAim(layout, i, meet) -> (yaw, pitch, distance)   a fan's aim (item 93): emitter i's facing, at the
+--                                                    meeting point's elevation and distance from its lens
+--   LaserField.rankAlong(layout, i, ux, uy) -> number   emitter i's place 1.. in its group, the group's live emitters
+--                                                    ordered by how far each one's facing points along (ux, uy) (ties
+--                                                    by slot): the share of a line shape the laser faces
 --   LaserField.put(layout, i, k, x, y, z, lit, hit, roof)
 --     emitter i's beam k at the target, its height fitted by LaserHeadroom (roof: a roof beam, item 40); a target
---     the rule can't hold, or a dead emitter, is written unlit, the first warned with the emitter's id
+--     the rule can't hold, or a dead emitter, is written unlit, the first warned with the emitter's id; a target
+--     behind the emitter (ahead) is written unlit
 --   LaserField.putPair(layout, i, k, x, y, z, lit, hit)
---     put for primary i, and its partner's mirrored beam at the mirror image, both at one height that holds for both;
---     put alone when the partner isn't a member
+--     put for primary i, and its partner's mirrored beam at the mirror image, both at one height that holds for both,
+--     both unlit when either target is behind its emitter; put alone when the partner isn't a member
 --   LaserField.dark(layout, i, k)                     emitter i's beam k dark, and its partner's mirrored beam when the
 --                                                    partner is a member (a mirrored shape's beams outside a fan)
 --   LaserField.mirrorPoint(layout, x, y, z) -> (x, y, z)    the mirror image of a point by the rig's rule
@@ -133,6 +148,9 @@ export type Layout = {
 	primary: { boolean },
 	azimuth: { number },
 	order: { number },
+	facing: { number },
+	facingX: { number },
+	facingY: { number },
 	member: { boolean },
 	core: { number },
 	groups: { { number } },
@@ -224,7 +242,7 @@ local function coreOf(layout: Layout)
 		layout.warn("the venue has no live emitters; its core is empty")
 		return
 	end
-	layout.warn("the venue's core sets aren't live; the live emitters nearest the stage point stand in for them")
+	-- the core sets aren't live (item 64: today's rig): the stand-in of the header, the expected state, not a fault
 	local stage = layout.anchors.stage
 	local near = table.clone(layout.order)
 	local function distance(i: number): number
@@ -283,6 +301,17 @@ local function meetHeight(layout: Layout): number
 	return z
 end
 
+-- brief 51 item 93: Out and Down lenses are built facing out and fire inward (LaserScan), so they face the bowl's
+-- centre; every other class faces its built yaw
+function LaserField.facingOf(emitter: Emitter, names: RigTypes.KitNames, centre: Point): number
+	local aim = emitter.aim
+	if aim == names.Aim.Out or aim == names.Aim.Down then
+		local p = emitter.position
+		return math.atan2(centre.y - p.y, centre.x - p.x)
+	end
+	return emitter.yaw
+end
+
 function LaserField.layout(
 	emitters: { Emitter },
 	anchors: Anchors,
@@ -307,6 +336,9 @@ function LaserField.layout(
 		primary = {},
 		azimuth = {},
 		order = {},
+		facing = {},
+		facingX = {},
+		facingY = {},
 		member = {},
 		core = {},
 		groups = {},
@@ -331,6 +363,8 @@ function LaserField.layout(
 		layout.live[i] = set ~= nil and set.Live
 		layout.member[i] = false
 		layout.azimuth[i] = math.atan2(e.position.y - cy, e.position.x - cx) % TURN
+		local facing = LaserField.facingOf(e, names, anchors.floorCentre)
+		layout.facing[i], layout.facingX[i], layout.facingY[i] = facing, math.cos(facing), math.sin(facing)
 		local beams: { Beam } = {}
 		for k = 1, e.beams do
 			local p = e.position
@@ -377,6 +411,28 @@ local function write(b: Beam, x: number, y: number, z: number, lit: boolean, hit
 	b.x, b.y, b.z, b.lit, b.hit = x, y, z, lit, hit
 end
 
+function LaserField.ahead(layout: Layout, i: number, x: number, y: number): boolean
+	local p = layout.emitters[i].position
+	return (x - p.x) * layout.facingX[i] + (y - p.y) * layout.facingY[i] >= 0
+end
+
+function LaserField.fanAim(layout: Layout, i: number, meet: Point): (number, number, number)
+	local _, pitch, reach = LaserField.toward(layout.emitters[i].position, meet.x, meet.y, meet.z)
+	return layout.facing[i], pitch, reach
+end
+
+function LaserField.rankAlong(layout: Layout, i: number, ux: number, uy: number): number
+	local mine, slot = layout.facingX[i] * ux + layout.facingY[i] * uy, layout.slot[i]
+	local rank = 1
+	for _, k in layout.groups[layout.groupOf[i]] do
+		local theirs = layout.facingX[k] * ux + layout.facingY[k] * uy
+		if theirs < mine or (theirs == mine and layout.slot[k] < slot) then
+			rank += 1
+		end
+	end
+	return rank
+end
+
 function LaserField.put(
 	layout: Layout,
 	i: number,
@@ -397,7 +453,8 @@ function LaserField.put(
 	if not ok then
 		layout.warn("a beam's target can't keep the clearance; it is left dark", e.id)
 	end
-	write(b, x, y, fitted, lit and ok and layout.live[i], hit and ok)
+	local front = LaserField.ahead(layout, i, x, y)
+	write(b, x, y, fitted, lit and ok and front and layout.live[i], hit and ok and front)
 end
 
 function LaserField.mirrorPoint(layout: Layout, x: number, y: number, z: number): (number, number, number)
@@ -440,6 +497,7 @@ function LaserField.putPair(
 		layout.warn("a mirrored pair's targets can't both keep the clearance; they are left dark", e.id)
 	end
 	local fitted = if ok then math.clamp(z, low, high) else z
+	ok = ok and LaserField.ahead(layout, i, x, y) and LaserField.ahead(layout, j, mx, my)
 	local mine, theirs = layout.beams[i][k], layout.beams[j][LaserField.mirrorBeam(layout, k, e.beams)]
 	if mine ~= nil then
 		write(mine, x, y, fitted, lit and ok, hit and ok)

@@ -8410,166 +8410,6 @@ do
 		Headliner = "Dain",
 		Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
 	})
-	-- the stadium's own lasers (brief 46 item 39, the festival rig): hanmadang.Show is CL.Show but for these. Each scene's
-	-- laser row, as Rooms' above; a look here keeps its scene's pulse kind, and a stab or heartbeat its period, so the
-	-- room's flash plan sees the same laser onsets as ECLIPSE's rows. Shares are multiples of a fifth, so with a laser's
-	-- five rays every laser lights the same count and no arc of the ring goes dark. Every look moves in mirrored pairs, so
-	-- crossings form clean X and V shapes (LaserGroups' partners). Big scenes run short periods: HAMMER swings and lands at
-	-- each end on the beat. Quiet scenes float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW
-	-- alone stay aimed up (the pylon lasers clearing the rings onto the roof's underside at the top of their tilt, the rest
-	-- stopping on the rings).
-	-- rapid (Show/PatternPlan, items 62 and 64): the hard scenes take the high-energy patterns anywhere, at this lower
-	-- bar of their track's top phrase energy. calm (item 72): the quiet scenes that float take them only inside a drop
-	local STADIUM_RAPID = table.freeze({ minEnergy = 0.6 })
-	local STADIUM_LASER_ROWS = table.freeze({
-		-- ECLIPSE's dark Rest row, calm so that its share of 0 stays dark outside a drop
-		Rest = table.freeze({
-			look = "negative_space",
-			relationship = "mirrored",
-			periodBeats = 64,
-			activeShare = 0,
-			calm = true,
-		}),
-		Nocturne = table.freeze({
-			look = "curtain",
-			relationship = "mirrored",
-			periodBeats = 32,
-			activeShare = 0.2,
-			calm = true,
-		}),
-		Orbit = table.freeze({
-			look = "roof_sweep",
-			relationship = "mirrored",
-			periodBeats = 16,
-			activeShare = 0.4,
-			calm = true,
-		}),
-		Tidal = table.freeze({ look = "pendulum", relationship = "mirrored", periodBeats = 16, activeShare = 0.4 }),
-		Hypnosis = table.freeze({
-			look = "counter_sweep",
-			relationship = "mirrored",
-			periodBeats = 8,
-			activeShare = 0.4,
-		}),
-		Machine = table.freeze({
-			look = "lattice",
-			relationship = "mirrored",
-			periodBeats = 4,
-			activeShare = 0.6,
-			rapid = STADIUM_RAPID,
-		}),
-		Hammer = table.freeze({
-			look = "pendulum",
-			relationship = "mirrored",
-			periodBeats = 4,
-			activeShare = 0.4,
-			rapid = STADIUM_RAPID,
-		}),
-		Fracture = table.freeze({
-			look = "fragmented_chase",
-			relationship = "mirrored",
-			periodBeats = 4,
-			activeShare = 0.4,
-		}),
-		Convergence = table.freeze({
-			look = "progressive_stack",
-			relationship = "mirrored",
-			periodBeats = 16,
-			activeShare = 0.6,
-		}),
-		Void = table.freeze({
-			look = "curtain",
-			relationship = "mirrored",
-			periodBeats = 16,
-			activeShare = 0.2,
-			calm = true,
-		}),
-		Bloom = table.freeze({ look = "collapse_bloom", relationship = "mirrored", periodBeats = 8, activeShare = 0.6 }),
-		Ignition = table.freeze({ look = "fan", relationship = "mirrored", periodBeats = 4, activeShare = 0.6 }),
-		Supernova = table.freeze({
-			look = "tunnel",
-			relationship = "mirrored",
-			periodBeats = 8,
-			activeShare = 0.8,
-			rapid = STADIUM_RAPID,
-		}),
-		Afterglow = table.freeze({
-			look = "roof_sweep",
-			relationship = "mirrored",
-			periodBeats = 32,
-			activeShare = 0.2,
-			calm = true,
-		}),
-		Counterpoint = table.freeze({
-			look = "rhythmic_gate",
-			relationship = "mirrored",
-			periodBeats = 4,
-			activeShare = 0.4,
-		}),
-		Finale = table.freeze({
-			look = "progressive_stack",
-			relationship = "mirrored",
-			periodBeats = 16,
-			activeShare = 0.4,
-		}),
-	})
-	-- the lasers' tuning the stadium changes from Show.Lasers. spreadShare + scanAmplitude reaches x 1 and no further, as a
-	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt rests every look low across
-	-- the bowl in the Beams' pitch windows; tiltAmplitude lifts one to the rings' height and drops a roof sweep from the top;
-	-- tunnelRadius and tunnelCenterY keep SUPERNOVA's ring wide, from the bottom of the tilt range to a little short of the
-	-- top; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on hits"). Pulse timings and
-	-- levels stay ECLIPSE's. patterns: rapid firing and tower shapes (Show/RoomTypes.LaserPatternParams gives each field):
-	-- on a club track a phrase takes them at 0.8 of its track's top phrase energy, 16ths from 0.9, a stretch of at least 8
-	-- beats, which leaves a drop's 4-beat landing alone; a hard track gives them its peaks, its drops, then its other phrases, each
-	-- loudest first, up to hardShare of its phrase time (item 72, the user: "About half of a hard track"); inside a phrase, 4 bars of shapes
-	-- then 4 of firing (spellBars, item 82: "Rapid firing"), repeating; each fire group holds 2 bars, each shape 2 ("Faster,
-	-- two shapes a spell"), the shapes in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross; one laser per tower takes each
-	-- sequenceStep (item 76: 8ths)
-	-- the beats of each laser group's turn, for the room's looks and for rapid_fire alike (item 71, LaserGroups)
-	local STADIUM_LASER_STEP_BEATS = 1
-	local STADIUM_LASER_PATTERNS = table.freeze({
-		minEnergy = 0.8,
-		fastEnergy = 0.9,
-		dropShare = 0.5,
-		hardShare = 0.5,
-		minBeats = 8,
-		fastStep = 0.25,
-		slowStep = 0.5,
-		fireDuty = 0.5,
-		hitEvery = 2,
-		firePeriod = 8,
-		fireRelationship = "mirrored",
-		fireGroups = table.freeze({ "chase", "alternate", "random", "burst" }),
-		groupBars = 2,
-		chaseSectors = 8,
-		-- quadrants: each laser group's mirror pairs fall half in the odd quadrants and half in the even, so the alternate
-		-- turns light even halves of the group (item 16, the user: "Even halves"; 45-degree slices split them unevenly)
-		alternateSectors = 4,
-		randomShare = 0.3,
-		turnBeats = STADIUM_LASER_STEP_BEATS,
-		shapeOffsets = table.freeze({ 1, 2, 3, 4 }),
-		shapeBars = 2,
-		spellBars = 4,
-		cutBeats = 1,
-		whiteBeats = 0.25,
-		sequenceStep = 0.5,
-		calmDim = 0.25,
-		calmFadeBeats = 2,
-	})
-	local STADIUM_LASER_TUNING = table.freeze({
-		spreadShare = 0.4,
-		scanAmplitude = 0.6,
-		driftAmplitude = 0.2,
-		baseTilt = 0.22,
-		tiltAmplitude = 0.25,
-		fanClosing = 0.75,
-		latticeCrossing = 0.4,
-		tunnelRadius = 0.45,
-		tunnelCenterY = 0.45,
-		accentRest = true,
-		patterns = STADIUM_LASER_PATTERNS,
-	})
-	local STADIUM_ROOF_WIDTH = 1 -- roof_sweep's, rapid_fire's and tower_shapes' beam width scale, the other looks' own
 	-- the stadium's own off switches (brief 46 item 54): hanmadang.Show.Families, set here so a switch moves only this
 	-- venue. The same families as CL.Show.Families (the venues test holds them to it)
 	local STADIUM_FAMILIES = table.freeze({
@@ -8584,35 +8424,11 @@ do
 		Leak = true,
 		Vip = true,
 	})
-	-- the tower shapes' fan (brief 46 items 64 and 76, TowerShapes), hanmadang.Show.TowerShapes: topShare, the share of a
-	-- tower's height from the floor it stands on, down from its top, that the fan's still beams span evenly (the user:
-	-- "distribute evenly across the top third of the target tower"), never below the plan's LaserWall; past, the studs a beam reaches beyond its column's axis, to meet the column in a cast;
-	-- perTower, how many of each tower's Wall and Speaker lasers draw the shape, in their rows' order (item 71: "3 per
-	-- tower, 24 lasers"), the rest going dark with the other lasers
-	local STADIUM_TOWER_SHAPES = table.freeze({ topShare = 1 / 3, past = 1, perTower = 3 })
-	-- CL.Show with the stadium's laser rows and tuning, its own Families and its TowerShapes: every other field is
-	-- CL.Show's own table
+	-- CL.Show with the stadium's own Families: every other field is CL.Show's own table. The stadium's lasers are the
+	-- laser engine's (brief 51), so its room's laser rows draw nothing and its flash plan takes the engine's onsets
 	local function stadiumShow()
-		local rooms = table.clone(CL.Show.Rooms)
-		for scene, laser in STADIUM_LASER_ROWS do
-			local row = table.clone(rooms[scene])
-			row.laser = laser
-			rooms[scene] = table.freeze(row)
-		end
-		local lasers = table.clone(CL.Show.Lasers)
-		for field, value in STADIUM_LASER_TUNING do
-			lasers[field] = value
-		end
-		local widths = table.clone(lasers.widths)
-		widths.roof_sweep = STADIUM_ROOF_WIDTH
-		widths.rapid_fire = STADIUM_ROOF_WIDTH
-		widths.tower_shapes = STADIUM_ROOF_WIDTH
-		lasers.widths = table.freeze(widths)
 		local show = table.clone(CL.Show)
-		show.Rooms = table.freeze(rooms)
-		show.Lasers = table.freeze(lasers)
 		show.Families = STADIUM_FAMILIES
-		show.TowerShapes = STADIUM_TOWER_SHAPES
 		return table.freeze(show)
 	end
 	-- Each venue's laser rig as data (brief 51 items 43 to 45, 58, 62, 69 and 70; the contract's types and the plan rows
@@ -8993,8 +8809,6 @@ do
 				PatchStretchMax = 3,
 				-- the stadium lasers' width over the room's
 				LaserWidth = 4.5,
-				-- beats each group of lasers fires before the next group's turn (LaserGroups)
-				LaserStepBeats = STADIUM_LASER_STEP_BEATS,
 				-- the lasers' Beam.Brightness: its documented top (the Beam reference: 0 to 10000) (answer 1)
 				LaserBrightness = 10000,
 				-- the Beam.Brightness of a laser showing a colour; white keeps LaserBrightness. A Beam washes to white at
@@ -9004,9 +8818,6 @@ do
 				-- the lasers' Beam.LightEmission: its top (the Beam reference: 0 to 1), the brightest a beam reads
 				-- (answer 1)
 				LaserEmission = 1,
-				-- studs: a scanning laser beam's longest length: past the far drum from any lens, so only a hit, the
-				-- plan's limits end a beam
-				LaserReach = 500,
 				LaserPanOut = STADIUM_SCAN.PanOut,
 				LaserPanIn = STADIUM_SCAN.PanIn,
 				LaserPitchOutHigh = STADIUM_SCAN.OutHigh,
@@ -9293,8 +9104,8 @@ Kit.LaserEngine = table.freeze({
 			Sweep = 45, -- the venue sweep: every beam's swing either way
 		}),
 	}),
-	-- the engine's rules (Show/Laser: LaserSelect, LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61,
-	-- 66 and 79): beats are a beat's share, angles degrees
+	-- the engine's rules (Show/Laser: LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61, 66, 79 and
+	-- 92): beats are a beat's share, angles degrees
 	Engine = table.freeze({
 		-- beams lit at once outside a peak drop's burst, by Kit.ShowVenues id (item 1: about 40; item 51: about 24)
 		BeamCap = table.freeze({ [Kit.ShowVenues.hanmadang.Id] = 40, [Kit.ShowVenues.eclipse.Id] = 24 }),
@@ -9305,15 +9116,6 @@ Kit.LaserEngine = table.freeze({
 		IntroLevel = 1 / 2, -- an intro's faint ceiling, a share of full level (item 57)
 		BetweenLevel = 1 / 2, -- the slow halo between tracks (item 56)
 		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
-		-- the frames an emitter is tried on before it takes a shape (item 79): the meeting point's every hop, and per
-		-- hop this many turn phases, shape progresses and beats in a bar, at no energy and full. StepFrames: the sampled
-		-- frames one step of a preparation spread over frames tries (LaserSelect.job), a few milliseconds of a frame
-		-- PassShare: the share of an emitter's sampled beams that must pass for it to take a shape; the frame leaves the
-		-- rest dark (a beam that grazes a tower or misses its end), so a shape isn't lost to a few frames
-		Select = table.freeze({ Turns = 8, Progress = 3, Beats = 2, StepFrames = 48, PassShare = 0.9 }),
-		-- the offline checks (item 66): a beam is still while its direction stays within StillDegrees; sampled every
-		-- StepBeats, with the full clearance check every ClearanceBars bars
-		Check = table.freeze({ StillDegrees = 1, StepBeats = 1 / 4, ClearanceBars = 4 }),
 	}),
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are

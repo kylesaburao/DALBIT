@@ -6,6 +6,7 @@
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/venue_colours.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, unread here. It
 -- prints one line per test and ends with the totals; it exits with an error when a test fails.
+local LaserNames = require("../../client/Show/Laser/LaserNames")
 local RaveBuses = require("../../client/RaveBuses")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomTypes = require("../../client/Show/RoomTypes")
@@ -198,6 +199,31 @@ test("a frame's lerp refills one record", function()
 	VenueColours.frame(c, ACCENT_A, wash, true)
 	eq(VenueColours.head(c), first, "the same record")
 	near(first, lerp(VIOLET, BLUE, 0.25), "refilled")
+end)
+
+test("an engine beam takes its pair's hero or accent colour, or white", function()
+	local warnings = {}
+	local c = colours(warnings)
+	VenueColours.frame(c, ACCENT_A, nil, true)
+	local pair: LaserNames.ColourPair = { hero = ACCENT_B, accent = ACCENT_A }
+	eq(VenueColours.laser(c, LaserNames.Colour.Hero, pair), RED, "hero")
+	eq(VenueColours.laser(c, LaserNames.Colour.Accent, pair), VIOLET, "accent")
+	eq(VenueColours.laser(c, LaserNames.Colour.White, pair), WHITE, "white")
+	eq(#warnings, 0, "no warning")
+	c.palette.accents[ACCENT_B] = nil
+	eq(VenueColours.laser(c, LaserNames.Colour.Hero, pair), VIOLET, "an accent with no colour: the frame's accent")
+	eq(#warnings, 1, "an accent with no colour warned")
+end)
+
+test("an engine flash is the heads' hit", function()
+	local c = colours()
+	VenueColours.engineHits(c, true, 0)
+	eq(VenueColours.head(c), WHITE, "white on the flash")
+	eq(c.stripHit, false, "no strip hit with no strobe")
+	VenueColours.frame(c, ACCENT_A, nil, true)
+	VenueColours.engineHits(c, false, 1)
+	eq(VenueColours.head(c), VIOLET, "no flash: the wash")
+	eq(c.stripHit, true, "the strobe is the strips' hit")
 end)
 
 test("the module is frozen", function()
