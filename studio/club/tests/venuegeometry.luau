@@ -91,14 +91,14 @@ local function radius(p: Point, centre: Point): number
 end
 
 -- a small venue in the plan's shape: two sets west and east of the origin, two stands each 4 apart on a 10 ring,
--- facing out, and a walk band 8 to 12
+-- facing out, and a walk band 8 to 12 passing north
 local function smallPlan(): { [string]: any }
 	return {
 		Sets = {
 			{ Id = "a", Set = 1, Facing = 180, Stands = { { -10, -2, 2 }, { -10, 2, 2 } } },
 			{ Id = "b", Set = 2, Facing = 0, Stands = { { 10, 2, 2 }, { 10, -2, 2 } } },
 		},
-		Walk = { R0 = 8, R1 = 12 },
+		Walk = { R0 = 8, R1 = 12, Via = 90 },
 		Stage = { ParapetR = 11, ParapetTop = 3 },
 		Floor = {
 			Centre = { 0, 0, 0 },
@@ -130,6 +130,7 @@ test("fromPlan: the plan's shape becomes VenueRun's", function()
 	eq(#g.Sets[2].Stands, 2, "its stands")
 	eq(g.Sets[2].Stands[1].y, 2, "left to right as given")
 	eq(g.Walk.R0, 8, "the walk band")
+	near(g.Walk.Via, math.pi / 2, "the walk's side, in radians")
 	local box = g.Floor.Exclusions[1]
 	near(box.min.x, 29, "a quarter-turned box swaps its extents (x)")
 	near(box.max.y, 2, "a quarter-turned box swaps its extents (y)")
@@ -159,6 +160,11 @@ test("fromPlan refuses an unknown gate key, a malformed set or no walk band", fu
 	plan.Walk = nil
 	raw, why = VenueGeometry.fromPlan(plan, SMALL_GATES)
 	eq(raw, nil, "no walk band")
+	check(contains(why, "Walk"), "its reason names the field")
+	plan = smallPlan()
+	plan.Walk.Via = nil
+	raw, why = VenueGeometry.fromPlan(plan, SMALL_GATES)
+	eq(raw, nil, "a walk band without its side")
 	check(contains(why, "Walk"), "its reason names the field")
 	eq((VenueGeometry.fromPlan(nil, SMALL_GATES)), nil, "no spots")
 end)
@@ -243,6 +249,7 @@ test("the stadium's walk: Lane and Step by the rule, every walk between the sets
 	local djs = HANMADANG.Djs
 	local walk = assert(VenueGeometry.walk(djs, g))
 	local centre, band = g.Floor.Centre, g.Walk
+	near(wrap(band.Via - math.rad(SeoulPlan.Stadium.interfaces.djWalkVia)), 0, "the walk's side is s2's", PLAN_EPS)
 	local standSum, stands, gapSum, gaps = 0, 0, 0, 0
 	for _, set in g.Sets do
 		for i, p in set.Stands do
@@ -272,8 +279,7 @@ test("the stadium's walk: Lane and Step by the rule, every walk between the sets
 		for _, b in g.Sets do
 			if a ~= b then
 				for i = 1, math.min(#a.Stands, #b.Stands) do
-					local path =
-						assert(DjRotation.bandPath(a.Stands[i], b.Stands[i], centre, walk, math.rad(djs.WalkVia)))
+					local path = assert(DjRotation.bandPath(a.Stands[i], b.Stands[i], centre, walk, band.Via))
 					for _, p in path do
 						local r = radius(p, centre)
 						check(r >= band.R0 - PLAN_EPS and r <= band.R1 + PLAN_EPS, "a walk point off the band: " .. r)

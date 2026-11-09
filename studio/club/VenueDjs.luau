@@ -30,8 +30,8 @@
 -- Playing: the stand DjRotation.playing gives for the play; its DJ is the one playing (adapters.role true; every other
 -- DJ false), the DJ DjRoster.at names for that slot when it swaps. Spawning gives each body its role for the start.
 -- The group walk: when the play's run is at another set, every DJ on its stand there (a DJ swapping in may already stand
--- at the new set) walks DjRotation.bandPath from its stand to the same stand at the new set, round the side o.djs.WalkVia names (o.djs.Lane and Step), then faces the new set's
--- Facing. A change while a walk is under way finishes it at once (place onto its target, facing its set's Facing); a
+-- at the new set) walks DjRotation.bandPath from its stand to the same stand at the new set, round the side o.djs.WalkVia
+-- names (o.djs.Lane and Step), then faces the new set's Facing. A change while a walk is under way finishes it at once (place onto its target, facing its set's Facing); a
 -- superseded walk's late done is ignored; a failed path places the DJ on its new stand (warned once).
 -- Swaps (o.swap, with a route and fewer on stage than the cast; brief 46 item 25, brief 53 item 14): the whole cast
 -- spawns, the DJs DjRoster.at gives for the start at their stands and the rest at their waiting spots, and DjSwaps runs
@@ -71,13 +71,15 @@ VenueDjs.REASON = table.freeze({
 -- a venue DJ set (the venue data's Sets entry, plan points): its id, number, the yaw its DJs face (radians from plan
 -- +x) and its stands, left to right as they face
 export type DjSet = { Id: string, Set: number, Facing: number, Stands: { Point } }
--- the DJs' walk band: radii about the floor's centre
-export type Band = { R0: number, R1: number }
+-- the DJs' walk band: radii about the floor's centre, and Via, the yaw (radians from plan +x) of the side the walk
+-- between two sets passes
+export type Band = { R0: number, R1: number, Via: number }
 export type Cast<Look> = { Headliner: Look, Hype: { Look } }
 export type Rotation = { Kind: string, Every: string | number }
 -- the rotation kinds' and cadences' names (Kit.ShowVenueRotation): Handover (ECLIPSE's B2B), Set, Track
 export type RotationNames = { Handover: string, Set: string, Track: string }
--- the venue's Kit.ShowVenues[id].Djs (Lane and Step: DjRotation.PathCfg's; Run: DjRotation.runAt's; WalkVia: radians)
+-- the venue's Kit.ShowVenues[id].Djs (Lane and Step: DjRotation.PathCfg's; Run: DjRotation.runAt's) and WalkVia, its
+-- geometry's Walk.Via (radians)
 export type Djs<Look> = {
 	Cast: Cast<Look>,
 	OnStage: number?,

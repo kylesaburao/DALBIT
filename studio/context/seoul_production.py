@@ -220,10 +220,11 @@ BINDING_KEY = "%s%03d"        # every other fixture's BindingKey: its family and
 # turns the archive by a quarter turn, a multiple of the step, so the vertices fall on the same multiples in plan.
 FASCIA_FACET_DEG = 3
 WASH_MOUNT_ID = "house.stadium.inner_fascia.001"  # the washes' Mount: s2's inner fascia, a placeholder id
-# s2's podium (brief 53) through its interfaces: the DJ sets and their stands, the walk band, the stage's edge, the
-# parapet's centreline and top, and each stand's approach (seoul_stadium_djsets' records, its field names)
-PODIUM_KEYS = dict(Sets="djSets", Approach="djApproach", WalkR0="djWalkR0", WalkR1="djWalkR1", StageR="stageR",
-                   ParapetR="parapetCentreR", ParapetTop="parapetTop")
+# s2's podium (brief 53) through its interfaces: the DJ sets and their stands, the walk band and the side its walk
+# passes, the stage's edge, the parapet's centreline and top, and each stand's approach (seoul_stadium_djsets' records,
+# its field names)
+PODIUM_KEYS = dict(Sets="djSets", Approach="djApproach", WalkR0="djWalkR0", WalkR1="djWalkR1", WalkVia="djWalkVia",
+                   StageR="stageR", ParapetR="parapetCentreR", ParapetTop="parapetTop")
 STADIUM_MODULE = "seoul_stadium"        # s2's facade: its interfaces(ctx) while the Stadium table isn't in ctx
 DJSETS_MODULE = "seoul_stadium_djsets"  # s2's DJ sets: the records' field names
 L1_FLOOR_M = -6.0             # s5's L1 finished floor (the archive's -6 m level): every riser's foot
@@ -898,7 +899,8 @@ def _floor(ctx):
 
 def _spots(ctx):
     """b4's spots. Sets: s2's two DJ sets (brief 53), the main set first, each {Id, Set, Facing (the plan yaw its DJs
-    face), Stands (left to right as they face)}; Walk: the DJs' walk band {R0, R1}; Stage: the parapet's centreline
+    face), Stands (left to right as they face)}; Walk: the DJs' walk band {R0, R1} and
+    the plan yaw of the side its walk between the sets passes {Via}; Stage: the parapet's centreline
     radius and top, where the stage jets stand {ParapetR, ParapetTop}; Approach: each stand's walk from the spiral
     stair's step-off along the walk band {Set, Stand, Points} (s2's djApproach, none before the stage is built)."""
     have, ds = _podium(ctx), _part(DJSETS_MODULE)
@@ -911,7 +913,8 @@ def _spots(ctx):
     top = _stadium_value(ctx, "drumTop")
     fc = floor["Centre"]
     return dict(Sets=sets, Approach=approach,
-                Walk=dict(R0=_r(have[PODIUM_KEYS["WalkR0"]]), R1=_r(have[PODIUM_KEYS["WalkR1"]])),
+                Walk=dict(R0=_r(have[PODIUM_KEYS["WalkR0"]]), R1=_r(have[PODIUM_KEYS["WalkR1"]]),
+                          Via=_r(have[PODIUM_KEYS["WalkVia"]])),
                 Stage=dict(ParapetR=_r(have[PODIUM_KEYS["ParapetR"]]), ParapetTop=_r(have[PODIUM_KEYS["ParapetTop"]])),
                 Floor=floor, Entrances=_entrance_keys(ctx, ENTRANCE_KINDS, ENTRANCES_PLACEHOLDER),
                 Exits=_entrance_keys(ctx, EXIT_KINDS, EXITS_PLACEHOLDER),

@@ -18,7 +18,7 @@ local TrackData = require("../client/Show/TrackData")
 export type Point = { x: number, y: number, z: number }
 export type Box = { min: Point, max: Point }
 export type DjSet = { Id: string, Set: number, Facing: number, Stands: { Point } }
-export type Band = { R0: number, R1: number }
+export type Band = { R0: number, R1: number, Via: number }
 export type Floor = { Centre: Point, InnerR: number, OuterR: number, Z: number, Exclusions: { Box } }
 export type Counts = { Low: number, Night: number, Full: number }
 export type Shake = { Club: number, Pit: number, Rim: number }
@@ -40,7 +40,6 @@ export type Djs = {
 	Lane: number,
 	Step: number,
 	Run: { number },
-	WalkVia: number,
 	DropMove: string,
 	Runner: boolean,
 }
@@ -101,6 +100,7 @@ local STAND_R = 39 / 2
 local STAND_Z = 8.3
 local STAND_GAP = 4
 local WALK_HALF = 3
+local WALK_VIA = math.pi / 2 -- radians from plan +x: the walk between the sets passes north
 -- the dance floor: an annulus from the platform's edge to the rim, with 8 compound boxes of 27 x 33 studs round it
 local INNER_R, OUTER_R = 25, 223
 local BOXES, BOX_W, BOX_D, BOX_R = 8, 27, 33, 120
@@ -147,7 +147,7 @@ end
 
 local plan: Plan = table.freeze({
 	Sets = table.freeze(sets),
-	Walk = table.freeze({ R0 = STAND_R - WALK_HALF, R1 = STAND_R + WALK_HALF }),
+	Walk = table.freeze({ R0 = STAND_R - WALK_HALF, R1 = STAND_R + WALK_HALF, Via = WALK_VIA }),
 	Floor = table.freeze({
 		Centre = pt(CENTRE_X, CENTRE_Y, FLOOR_Z),
 		InnerR = INNER_R,
@@ -192,7 +192,6 @@ local venue: Venue = table.freeze({
 		Lane = -3,
 		Step = 2,
 		Run = table.freeze({ 1, 4 }),
-		WalkVia = 90, -- plan yaw degrees: the north side
 		DropMove = "Jump",
 		Runner = true,
 	}),

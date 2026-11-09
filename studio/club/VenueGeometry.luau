@@ -11,7 +11,8 @@
 --       --   Sets, the DJ sets in order (the main set first) { Id, Set, Facing, Stands }: Id and Set as given, Facing
 --       --     (plan yaw degrees, the way its DJs face) in radians from plan +x, Stands (left to right as the DJs face)
 --       --     as given
---       --   Walk { R0, R1 }: the DJs' walk band, radii about the floor's Centre, as given
+--       --   Walk { R0, R1, Via }: the DJs' walk band, radii about the floor's Centre, as given, and Via (plan yaw
+--       --     degrees, the side the walk between two sets passes) in radians from plan +x
 --       --   Floor { Centre, InnerR, OuterR, Z, Exclusions }: as given, each exclusion { C, S, Yaw } (centre, size, yaw in
 --       --     degrees) as the plan-aligned box { min, max } holding it (a turned box's bounding box)
 --       --   Entrances and Exits, lists of gate keys: each key's gate in gates (records { key, x, y }), at the floor's Z
@@ -56,6 +57,7 @@ local FIELD = table.freeze({
 	Walk = "Walk",
 	R0 = "R0",
 	R1 = "R1",
+	Via = "Via",
 	Floor = "Floor",
 	Centre = "Centre",
 	InnerR = "InnerR",
@@ -147,15 +149,16 @@ local function setsOf(v: unknown): ({ Raw }?, string?)
 	return out, nil
 end
 
--- the walk band { R0, R1 }
+-- the walk band { R0, R1, Via }, Via in radians
 local function walkOf(v: unknown): Raw?
 	local t = if type(v) == "table" then v :: { [string]: unknown } else nil
 	local r0 = if t ~= nil then num(t[FIELD.R0]) else nil
 	local r1 = if t ~= nil then num(t[FIELD.R1]) else nil
-	if r0 == nil or r1 == nil then
+	local via = if t ~= nil then num(t[FIELD.Via]) else nil
+	if r0 == nil or r1 == nil or via == nil then
 		return nil
 	end
-	local band: Raw = { [FIELD.R0] = r0, [FIELD.R1] = r1 }
+	local band: Raw = { [FIELD.R0] = r0, [FIELD.R1] = r1, [FIELD.Via] = math.rad(via) }
 	return band
 end
 
