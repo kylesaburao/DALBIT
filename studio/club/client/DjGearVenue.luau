@@ -7,6 +7,8 @@
 --       -- require: DancePlay.eventOf's own require waits for it. No shared beat source is warned, and the DJs keep the cue
 --       -- map's tempo
 --   Gear.id, .config                  -- the venue and its Configuration
+--   Gear.times                        -- the gear animations' times its deck DJ plans with: ECLIPSE's DjGearTimes; any
+--                                     -- other venue's DjPlan.atStand of them (the gear in front of the DJ's stand)
 --   Gear.music() -> Instance?         -- its AudioPlayer (VenueMusic.of's reader)
 --   Gear.source                       -- its shared beat source (ClubBeatPlace.source), nil when it could not be made
 --   Gear.hyped(key) -> boolean        -- the bounce's rule: ECLIPSE DanceTempo.hyped on its event; any other a key of its own
@@ -22,6 +24,7 @@ local ClubBeatPlace = require("./ClubBeatPlace")
 local ClubCues = require("./ClubCues")
 local ClubWarn = require("./ClubWarn")
 local DanceTempo = require("./DanceTempo")
+local DjPlan = require("./DjPlan")
 local VenueHere = require("./VenueHere")
 local VenueMusic = require("./VenueMusic")
 local VenueNames = require("./VenueNames")
@@ -30,10 +33,13 @@ local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local VenueCrowdRules = require("../DalbitSky/VenueCrowdRules")
 
+local TIMES: DjPlan.Times = require("./DjGearTimes")
+
 export type Deps = { eventOn: () -> boolean, scope: Scope.Scope, warn: ClubWarn.Warner }
 export type Gear = {
 	id: string,
 	config: Configuration,
+	times: DjPlan.Times,
 	music: () -> Instance?,
 	source: ClubBeat.Source?,
 	hyped: (key: string?) -> boolean,
@@ -69,6 +75,7 @@ function DjGearVenue.new(id: string, deps: Deps): Gear
 	return {
 		id = id,
 		config = config,
+		times = if id == VenueNames.Default then TIMES else DjPlan.atStand(TIMES),
 		music = VenueMusic.of(id, deps.scope),
 		source = if ok then source else nil,
 		hyped = hypedOf(id, deps),

@@ -1,6 +1,7 @@
 --!strict
 -- The stadium's DJ front lights (brief 46 item 53), on each client: one Kit.Light.DjFront SurfaceLight on the DJ side of
--- each platform Counter. They play as ECLIPSE's does (DjLight, RaveRigDj's writer): ClubRave.dj on the heads' own State
+-- each DJ stand (brief 53: four under each DJ set's model, all of one name). They play as ECLIPSE's does (DjLight,
+-- RaveRigDj's writer): ClubRave.dj on the heads' own State
 -- (VenueHeadLevels.state), DjBrightness times its level, the accent while it takes it (violet Kit.LightColorUv, red the
 -- published RedLight), else white Kit.LightColorLed. BASELINE and a scene's frame run alike, as ClubRave.dj has no such
 -- split. With no state (reduce motion, no track, no grid) or no music (the bus's heads cleared, which VenueHeadLevels.write

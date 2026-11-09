@@ -26,7 +26,7 @@
 --                                     BuildNames.Rig.Lens part (seoul_production_fixtures.py's SENSORS_MODEL)
 --   StadiumRigNames.StadiumSection   -- the section model beside the rig's own that holds the platform's Reveal models,
 --                                     under the same root (SeoulNames.Models.Stadium)
---   StadiumRigNames.DjFrontLight     -- each platform Counter's DJ front light in that section: its Kit.Light key, which
+--   StadiumRigNames.DjFrontLight     -- each DJ stand's front light in that section: its Kit.Light key, which
 --                                     Kit.light names it by
 --   StadiumRigNames.PartAttr         -- the steel parts' attributes the rings' ride reads: SourceObjectId and ComponentType
 --                                     mirroring SeoulNames.Attr (server-only); PaRamSpan and PaRamRing a PA ram part's

@@ -8,7 +8,7 @@
 --   - the stadium glue from StadiumFixture: the geometry read from the plan module's table at the entry's path (list
 --     points too, raised by a base height), its malformed fields refused, the venue from the entry (ClubLifeVenue.new
 --     on the fixture's sound), the cast resolved by look name (a missing name reported), and both runners built from
---     the data and run: the crowd ramps to the fixture's Low and the DJs on stage stand at their counters;
+--     the data and run: the crowd ramps to the fixture's Low and the DJs on stage stand at their stands;
 --   - the one seed rule: the crowd's seed is KeyedRandom.hash of the venue id, the DJs' the id itself.
 -- Run from the repo root:
 --     luau studio/club/tests/venuerun.luau
@@ -265,24 +265,27 @@ test("the stadium's geometry from its plan module's table at the entry's path", 
 	local g, why = VenueRun.geometry(raw, 0)
 	check(g ~= nil, "geometry: " .. tostring(why))
 	local geo = g :: VenueRun.Geometry
-	eq(#geo.Counters, #PLAN.Counters, "the counters")
-	eq(geo.Counters[3].Station, PLAN.Counters[3].Station, "in ring order")
+	eq(#geo.Sets, #PLAN.Sets, "the sets")
+	eq(geo.Sets[2].Id, PLAN.Sets[2].Id, "in order")
+	eq(#geo.Sets[1].Stands, #PLAN.Sets[1].Stands, "the stands")
+	eq(geo.Walk.R1, PLAN.Walk.R1, "the walk band")
 	eq(#geo.Entrances, #PLAN.Entrances, "the entrances")
 	eq(#geo.Exits, #PLAN.Exits, "the exits")
 	eq(#geo.Floor.Exclusions, #PLAN.Floor.Exclusions, "the compounds")
 	local raised = assert(VenueRun.geometry(raw, 100))
 	eq(raised.Floor.Z, PLAN.Floor.Z + 100, "the floor raised by the base")
-	eq(raised.Counters[1].Stand.z, PLAN.Counters[1].Stand.z + 100, "a stand raised by the base")
+	eq(raised.Sets[1].Stands[1].z, PLAN.Sets[1].Stands[1].z + 100, "a stand raised by the base")
+	eq(raised.Walk.R0, PLAN.Walk.R0, "a radius is not raised")
 	local listed = assert(VenueRun.geometry({
-		Counters = { { Station = "A", Stand = { 1, 2, 3 }, Facing = 0 } },
-		Approach = { A = { { 1, 2, 0 } } },
+		Sets = { { Id = "A", Set = 1, Facing = 0, Stands = { { 1, 2, 3 } } } },
+		Walk = { R0 = 1, R1 = 2 },
 		Floor = { Centre = { 0, 0, 0 }, InnerR = 1, OuterR = 9, Z = 0, Exclusions = {} },
 		Entrances = { { 9, 0, 0 } },
 		Exits = { { -9, 0, 0 } },
 		Zone = { min = { -10, -10, -1 }, max = { 10, 10, 5 } },
 	}, 0))
-	eq(listed.Counters[1].Stand.y, 2, "a list point's y")
-	local bad, reason = VenueRun.geometry({ Counters = {} }, 0)
+	eq(listed.Sets[1].Stands[1].y, 2, "a list point's y")
+	local bad, reason = VenueRun.geometry({ Sets = {} }, 0)
 	eq(bad, nil, "a plan lacking its fields is refused")
 	check(reason ~= nil and string.find(reason, VenueRun.Reason.BadField, 1, true) ~= nil, "its reason names the field")
 	eq((VenueRun.geometry(nil, 0)), nil, "no geometry")
@@ -359,7 +362,7 @@ test("the stadium glue: the venue, the cast by name and both runners from Stadiu
 	local spawned = 0
 	local djRunner, reason = VenueDjs.new({
 		id = dj.id,
-		counters = dj.counters,
+		sets = dj.sets,
 		centre = dj.centre,
 		djs = dj.djs,
 		lists = dj.lists,
@@ -371,7 +374,7 @@ test("the stadium glue: the venue, the cast by name and both runners from Stadiu
 			enabled = function(): boolean
 				return true
 			end,
-			spawn = function(_look: { name: string }, _at: Point, _yaw: number): number
+			spawn = function(_look: { name: string }, _at: Point, _yaw: number, _playing: boolean): number
 				spawned += 1
 				return spawned
 			end,
@@ -382,6 +385,7 @@ test("the stadium glue: the venue, the cast by name and both runners from Stadiu
 			place = function(_b: number, _p: Point, _y: number) end,
 			face = function(_b: number, _y: number) end,
 			play = function(_b: number, _m: string) end,
+			role = function(_b: number, _playing: boolean) end,
 			trackChanged = function(_cb: (VenueDjs.TrackId) -> ()): () -> ()
 				return function() end
 			end,
@@ -394,7 +398,8 @@ test("the stadium glue: the venue, the cast by name and both runners from Stadiu
 		},
 	})
 	check(djRunner ~= nil, "the DJs' runner: " .. tostring(reason))
-	eq(spawned, VENUE.Djs.OnStage, "the DJs on stage stand at their counters")
+	eq(spawned, VENUE.Djs.OnStage, "the DJs on stage stand at their stands")
+	eq(dj.djs.WalkVia, math.rad(VENUE.Djs.WalkVia), "the walk's side in radians")
 	local noValues = VenueRun.djs({
 		id = VENUE.Id,
 		djs = { Rotation = VENUE.Djs.Rotation },
@@ -403,7 +408,7 @@ test("the stadium glue: the venue, the cast by name and both runners from Stadiu
 		lists = v.lists,
 		rotation = Fixture.ROTATION,
 	})
-	eq(noValues, nil, "no Lane, Step or DropMove: no DJs")
+	eq(noValues, nil, "no Lane, Step, DropMove, Run or WalkVia: no DJs")
 end)
 
 test("a venue with no spots, entrances or exits builds no crowd", function()

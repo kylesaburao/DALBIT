@@ -51,7 +51,8 @@ local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 local TOL = 1e-9
 local LASERS = 72
 local BARS = 24
-local REVEALS = 10
+-- one reveal per DJ set (brief 53)
+local REVEALS = #SeoulPlan.Production.Spots.Sets
 local WASHES = 24
 local CABINETS = 8
 -- seconds past a frame's song time the levels are compared at: not whole beats, so a beat look isn't sampled in phase
