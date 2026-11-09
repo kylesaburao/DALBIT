@@ -418,7 +418,7 @@ local eclipseRunner = crowdRunner(
 
 local stadiumDjs: FakeDjs = { bodies = {}, trackListeners = {}, dropListeners = {}, warnings = {} }
 local eclipseDjs: FakeDjs = { bodies = {}, trackListeners = {}, dropListeners = {}, warnings = {} }
--- the stadium's Djs as VenueRun.djs gives them: WalkVia in radians
+-- the stadium's Djs as VenueRun.djs gives them: WalkVia the plan's Walk.Via, in radians
 local stadiumDjSet: VenueDjs.Djs<string> = {
 	Cast = VENUE.Djs.Cast,
 	OnStage = VENUE.Djs.OnStage,
@@ -426,7 +426,7 @@ local stadiumDjSet: VenueDjs.Djs<string> = {
 	Lane = VENUE.Djs.Lane,
 	Step = VENUE.Djs.Step,
 	Run = VENUE.Djs.Run,
-	WalkVia = math.rad(VENUE.Djs.WalkVia),
+	WalkVia = PLAN.Walk.Via,
 }
 local djRunner, djReason = VenueDjs.new(djOpts(stadiumDjs, VENUE.Id, stadiumDjSet, PLAN.Sets, PLAN.Floor.Centre))
 local eclipseBooth: { VenueDjs.DjSet } = { { Id = "Booth", Set = 1, Facing = 0, Stands = { ECLIPSE_LIFT } } }

@@ -499,6 +499,8 @@ def test_dj_podium(ctx: Any) -> None:
     check(djsets.dj_walk_r(ctx) == walk_r, "podium: the DJs' ring is the archive's moved by the podium's shift")
     check(have["djWalkR0"] == walk_r - WALK / 2 and have["djWalkR1"] == walk_r + WALK / 2,
           "podium: the walk band is CLEAR_AISLE wide, centred on the DJs' ring")
+    check(have["djWalkVia"] == ctx.yaw(dims.DJ_WALK_VIA_DEG),
+          "podium: djWalkVia is dims.DJ_WALK_VIA_DEG's plan yaw (%g)" % have["djWalkVia"])
     check("djApproach" not in have, "podium: no djApproach without the stage's record")
     sets = have["djSets"]
     check(len(sets) == len(dims.DJ_SETS), "podium: %d DJ sets" % len(sets))

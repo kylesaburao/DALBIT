@@ -8327,14 +8327,13 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 --            -- ShowVenueRotation.Track) }, DropMove (the hype DJs' move on each drop, one of Kit.ClubLife.Dances),
 --            -- Runner (true: a VenueDjs runner for the set kind; false: ECLIPSE's B2B), and for the set kind
 --            -- Cast { Headliner, Hype } (look names in its Crowd.Looks module's DJ_LOOKS), Run { least, most } (the
---            -- tracks the group plays at one set before it walks to the next, drawn each time), WalkVia (the plan yaw,
---            -- degrees, of the side of the floor's centre the group's walk between two sets passes) and DjRotation's
---            -- walk: Lane and Step (the lane's offset from the stands' radius, negative toward the centre, and the
---            -- longest step, studs), or LaneShare and StepShare, the rule that derives the two from the venue's
---            -- geometry (VenueGeometry.walk): Lane = the walk band's R0 + LaneShare times its width, less the stands'
---            -- radius (both about the floor's centre), Step = StepShare times the mean gap between a set's
---            -- neighbouring stands. ECLIPSE's cast is ClubLooks' (its Dj look and ClubLooks.B2B), so its entry has no
---            -- Cast
+--            -- tracks the group plays at one set before it walks to the next, drawn each time; the side its walk passes
+--            -- is the plan's, Geometry's Walk.Via) and DjRotation's walk: Lane and Step (the lane's offset from the
+--            -- stands' radius, negative toward the centre, and the longest step, studs), or LaneShare and StepShare, the
+--            -- rule that derives the two from the venue's geometry (VenueGeometry.walk): Lane = the walk band's R0 +
+--            -- LaneShare times its width, less the stands' radius (both about the floor's centre), Step = StepShare
+--            -- times the mean gap between a set's neighbouring stands. ECLIPSE's cast is ClubLooks' (its Dj look and
+--            -- ClubLooks.B2B), so its entry has no Cast
 --   Geometry -- for a venue other than ECLIPSE: its plan's module in ServerStorage.DalbitContext (Plan) and the
 --            -- path to its crowd geometry in it (Path: Sets, Walk, Floor, Entrances, Exits, Zone), Base
 --            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's),
@@ -9079,9 +9078,6 @@ do
 				-- the tracks the group plays at a set before it walks to the other, drawn from least to most each time
 				-- (brief 53 answer 4, the user: "randomly between [1,4]")
 				Run = table.freeze({ 1, 4 }),
-				-- plan yaw, degrees: the group walks between the sets round the side of the deck at this bearing, the
-				-- archive's 180 side, clearer of the deck's opening (brief 53 item 13)
-				WalkVia = 90,
 				DropMove = CL.B2B.DropMove,
 				HypeAction = "StadiumDjHype", -- the StaffLines action of a hype DJ's line (ClubLifeSpeech.hype)
 				LaneShare = 0.5,

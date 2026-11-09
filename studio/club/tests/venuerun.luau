@@ -269,6 +269,7 @@ test("the stadium's geometry from its plan module's table at the entry's path", 
 	eq(geo.Sets[2].Id, PLAN.Sets[2].Id, "in order")
 	eq(#geo.Sets[1].Stands, #PLAN.Sets[1].Stands, "the stands")
 	eq(geo.Walk.R1, PLAN.Walk.R1, "the walk band")
+	eq(geo.Walk.Via, PLAN.Walk.Via, "its side")
 	eq(#geo.Entrances, #PLAN.Entrances, "the entrances")
 	eq(#geo.Exits, #PLAN.Exits, "the exits")
 	eq(#geo.Floor.Exclusions, #PLAN.Floor.Exclusions, "the compounds")
@@ -278,7 +279,7 @@ test("the stadium's geometry from its plan module's table at the entry's path", 
 	eq(raised.Walk.R0, PLAN.Walk.R0, "a radius is not raised")
 	local listed = assert(VenueRun.geometry({
 		Sets = { { Id = "A", Set = 1, Facing = 0, Stands = { { 1, 2, 3 } } } },
-		Walk = { R0 = 1, R1 = 2 },
+		Walk = { R0 = 1, R1 = 2, Via = 0 },
 		Floor = { Centre = { 0, 0, 0 }, InnerR = 1, OuterR = 9, Z = 0, Exclusions = {} },
 		Entrances = { { 9, 0, 0 } },
 		Exits = { { -9, 0, 0 } },
@@ -288,6 +289,11 @@ test("the stadium's geometry from its plan module's table at the entry's path", 
 	local bad, reason = VenueRun.geometry({ Sets = {} }, 0)
 	eq(bad, nil, "a plan lacking its fields is refused")
 	check(reason ~= nil and string.find(reason, VenueRun.Reason.BadField, 1, true) ~= nil, "its reason names the field")
+	local noVia = table.clone(PLAN) :: { [string]: any }
+	noVia.Walk = { R0 = PLAN.Walk.R0, R1 = PLAN.Walk.R1 }
+	local sideless, whySide = VenueRun.geometry(noVia, 0)
+	eq(sideless, nil, "a walk band without its side is refused")
+	check(whySide ~= nil and string.find(whySide, "Walk", 1, true) ~= nil, "its reason names the walk")
 	eq((VenueRun.geometry(nil, 0)), nil, "no geometry")
 end)
 
@@ -399,7 +405,7 @@ test("the stadium glue: the venue, the cast by name and both runners from Stadiu
 	})
 	check(djRunner ~= nil, "the DJs' runner: " .. tostring(reason))
 	eq(spawned, VENUE.Djs.OnStage, "the DJs on stage stand at their stands")
-	eq(dj.djs.WalkVia, math.rad(VENUE.Djs.WalkVia), "the walk's side in radians")
+	eq(dj.djs.WalkVia, geo.Walk.Via, "the walk's side, the geometry's")
 	local noValues = VenueRun.djs({
 		id = VENUE.Id,
 		djs = { Rotation = VENUE.Djs.Rotation },
@@ -408,7 +414,7 @@ test("the stadium glue: the venue, the cast by name and both runners from Stadiu
 		lists = v.lists,
 		rotation = Fixture.ROTATION,
 	})
-	eq(noValues, nil, "no Lane, Step, DropMove, Run or WalkVia: no DJs")
+	eq(noValues, nil, "no Lane, Step, DropMove or Run: no DJs")
 end)
 
 test("a venue with no spots, entrances or exits builds no crowd", function()

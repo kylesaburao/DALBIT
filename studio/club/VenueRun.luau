@@ -18,8 +18,8 @@
 --       -- the value at path (a list of keys) in root, or nil where a key is missing or a step is not a table
 --   VenueRun.geometry(raw, base) -> (Geometry?, string?)
 --       -- the venue's crowd geometry read from the plan's table raw (the venue fields' shape: Sets { Id, Set, Facing
---       -- (radians), Stands }, Walk { R0, R1 }, Floor, Entrances, Exits, Zone; a point is { x = , y = , z = } or a list
---       -- of three numbers), every z raised by base (the plan's own height, 0 when its z are absolute); nil and the
+--       -- (radians), Stands }, Walk { R0, R1, Via (radians) }, Floor, Entrances, Exits, Zone; a point is
+--       -- { x = , y = , z = } or a list of three numbers), every z raised by base (the plan's own height, 0 when its z are absolute); nil and the
 --       -- reason when a field is missing or malformed
 --   VenueRun.cast(names, looks, nameOf) -> (Cast?, { string })
 --       -- the DJs' cast from the entry's Djs.Cast of look names ({ Headliner, Hype }) resolved in looks (the venue's
@@ -32,8 +32,8 @@
 --       -- entrances or exits
 --   VenueRun.djs(o) -> (DjData?, string?)
 --       -- VenueDjs.new's venue data: id, sets (the geometry's, in order), centre (its Floor.Centre), djs (the entry's
---       -- Djs with the cast, its WalkVia in radians), lists, dropMove (Djs.DropMove), rotation (Kit.ShowVenueRotation);
---       -- nil and the reason when the entry's Djs lack Lane, Step, DropMove, Run or WalkVia
+--       -- Djs with the cast and WalkVia, the geometry's Walk.Via), lists, dropMove (Djs.DropMove), rotation
+--       -- (Kit.ShowVenueRotation); nil and the reason when the entry's Djs lack Lane, Step, DropMove or Run
 --   VenueRun.Reason.<r>   -- the reasons: NoGeometry, BadField (with the field's name), NoSpots, NoEntrance,
 --                         -- NoExit, NoDjValues
 -- Mirror of studio/club/VenueRun.luau in the project folder.
@@ -74,7 +74,6 @@ export type DjsEntry = {
 	Step: number?,
 	DropMove: string?,
 	Run: { number }?,
-	WalkVia: number?, -- plan yaw degrees
 }
 export type Keyed = { hash: (fields: { string }) -> number, unit: (fields: { string }) -> number }
 export type CrowdOpts = {
@@ -122,7 +121,7 @@ VenueRun.Reason = table.freeze({
 	NoSpots = "no dancing spots",
 	NoEntrance = "no entrances",
 	NoExit = "no exits",
-	NoDjValues = "the entry's Djs lack Lane, Step, DropMove, Run or WalkVia",
+	NoDjValues = "the entry's Djs lack Lane, Step, DropMove or Run",
 })
 local REASON = VenueRun.Reason
 
@@ -238,11 +237,11 @@ local function band(v: unknown): Band?
 		return nil
 	end
 	local t = v :: { [string]: unknown }
-	local r0, r1 = num(t.R0), num(t.R1)
-	if r0 == nil or r1 == nil then
+	local r0, r1, via = num(t.R0), num(t.R1), num(t.Via)
+	if r0 == nil or r1 == nil or via == nil then
 		return nil
 	end
-	return table.freeze({ R0 = r0, R1 = r1 })
+	return table.freeze({ R0 = r0, R1 = r1, Via = via })
 end
 
 local function floor(v: unknown, base: number): (Floor?, string?)
@@ -376,8 +375,8 @@ end
 
 function VenueRun.djs<Look>(o: DjOpts<Look>): (DjData<Look>?, string?)
 	local d = o.djs
-	local lane, step, dropMove, run, via = d.Lane, d.Step, d.DropMove, d.Run, d.WalkVia
-	if lane == nil or step == nil or dropMove == nil or run == nil or via == nil then
+	local lane, step, dropMove, run = d.Lane, d.Step, d.DropMove, d.Run
+	if lane == nil or step == nil or dropMove == nil or run == nil then
 		return nil, REASON.NoDjValues
 	end
 	return table.freeze({
@@ -391,7 +390,7 @@ function VenueRun.djs<Look>(o: DjOpts<Look>): (DjData<Look>?, string?)
 			Lane = lane,
 			Step = step,
 			Run = run,
-			WalkVia = math.rad(via),
+			WalkVia = o.geometry.Walk.Via,
 		}),
 		lists = o.lists,
 		dropMove = dropMove,

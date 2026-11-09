@@ -18,8 +18,9 @@ API (seoul_plan's section contract):
                 inner face, dims.PARAPET_INNER_R), parapetCentreR (its centreline, where the stage jets stand),
                 parapetTop (its top), djSets (seoul_stadium_djsets.dj_sets: the two DJ sets and their stands, the main
                 one first), djWalkR0 and djWalkR1 (the DJs' walk band: seoul_stadium_djsets.dj_walk_r -/+ Plan.luau's
-                CLEAR_AISLE / 2) and, with the stage built, djApproach (seoul_stadium_djsets.approach: each stand's
-                walk from the spiral stair's step-off)
+                CLEAR_AISLE / 2), djWalkVia (the plan yaw of the side the DJs walk round, dims.DJ_WALK_VIA_DEG)
+                and, with the stage built, djApproach (seoul_stadium_djsets.approach: each stand's walk from the
+                spiral stair's step-off)
     omitted     [{id, reason}]: archive objects deliberately not built (omitted(ctx))
     built       [{module, parts}]: the modules that ran, in order, and the Parts rows each added (rows are appended
                 in that order, so module k owns the rows after the first k - 1 modules' counts)
@@ -327,6 +328,7 @@ def interfaces(ctx: Any, stage_record: Optional[dict[str, Any]] = None) -> dict[
         "djSets": djsets.dj_sets(ctx),
         "djWalkR0": walk_r - aisle / 2,
         "djWalkR1": walk_r + aisle / 2,
+        "djWalkVia": ctx.yaw(dims.DJ_WALK_VIA_DEG),
     }
     if stage_record is not None:
         ops = stage_record[stage.REC_OPENINGS]
