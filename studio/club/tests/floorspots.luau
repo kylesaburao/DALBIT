@@ -1,12 +1,14 @@
 --!strict
--- Offline tests of the stadium's crowd spots (FloorSpots.spread, brief 46 item 70) on the real SeoulPlan and Kit's values.
+-- Offline tests of the stadium's crowd spots (FloorSpots.spread, brief 59 item 1) on the real SeoulPlan and Kit's values.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/floorspots.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau in as `...`; KitShim (beside this test) loads Kit behind
 -- those stubs. It checks: the rule is keyed and repeats; every spot keeps between the floor's InnerR plus the inset and
 -- Spread's Outer and off the plan's solid
--- rows; every level's crowd covers the floor with no band, denser toward the stage; the dancers stand clear for a
--- walker; each has spots to drift to; pairs can form at every level; and the ring and ECLIPSE's list stay as they are.
+-- rows; the dancers fill from the stage out (the user: "Fill from the stage out"): the list's first are the innermost,
+-- the crowd is denser at the stage than at the back, and a full crowd reaches Outer; the dancers stand clear for a
+-- walker (brief 46 item 70: "walkers get through"); each has spots to drift to; pairs can form at every level; and the
+-- ring and ECLIPSE's list stay as they are.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
@@ -184,23 +186,22 @@ test("every spot stands clear of the plan's solid rows by the path agent and a m
 	check(least >= CL.AgentRadius + CL.VoxelSize - 1, "a spot is " .. least .. " from a solid")
 end)
 
-test("every level's crowd covers the floor with no band", function()
-	local bands = 5
-	local width = (SPREAD.Outer - INNER) / bands
-	for _, count in LEVELS do
-		local inBand = table.create(bands, 0)
-		for i = 1, count do
-			local k = math.clamp(math.floor((radius(SPOTS[i]) - INNER) / width) + 1, 1, bands)
-			inBand[k] += 1
-		end
-		for k, n in inBand do
-			check(n > 0, count .. " dancers: none in band " .. k)
-			check(n <= count * 0.4, count .. " dancers: " .. n .. " in band " .. k)
+-- catches arrivals spread over the whole floor: they take the list's first free spot, so a part-full crowd stands
+-- round the stage only when the list runs from the stage out (a pair's partner may stand up to PairGap further)
+test("the dancers run from the stage out, so every level's crowd is the innermost", function()
+	for i = 1, COUNTS.Full do
+		for j = i + 1, COUNTS.Full do
+			local ri, rj = radius(SPOTS[i]), radius(SPOTS[j])
+			check(
+				ri <= rj + SPREAD.PairGap,
+				"dancer " .. i .. " at r " .. ri .. " stands past dancer " .. j .. " at r " .. rj
+			)
 		end
 	end
 end)
 
-test("the crowd is denser toward the stage", function()
+-- catches a crowd as thin at the stage as at the back: the user's "packed tight there and looser further out"
+test("the full crowd is denser at the stage than at the back", function()
 	local mid = (INNER + SPREAD.Outer) / 2
 	local front, back = 0, 0
 	for i = 1, COUNTS.Full do
@@ -212,7 +213,17 @@ test("the crowd is denser toward the stage", function()
 	end
 	local frontArea = mid * mid - INNER * INNER
 	local backArea = SPREAD.Outer * SPREAD.Outer - mid * mid
-	check(front / frontArea > 1.5 * back / backArea, front .. " at the front, " .. back .. " at the back")
+	check(front / frontArea > back / backArea, front .. " at the front, " .. back .. " at the back")
+end)
+
+-- catches a full crowd that stops short of the back of the floor: its outermost dancer stands within Far (the spacing
+-- at Outer) of Outer
+test("the full crowd reaches Outer", function()
+	local most = 0
+	for i = 1, COUNTS.Full do
+		most = math.max(most, radius(SPOTS[i]))
+	end
+	check(most >= SPREAD.Outer - SPREAD.Far, "the outermost dancer at r " .. most)
 end)
 
 test("a walker has room between any two dancers but a pair", function()

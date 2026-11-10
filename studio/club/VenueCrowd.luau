@@ -49,8 +49,8 @@
 --             -- (out of sight at the exit it stands at), look(arrival) -> lookIndex (the looks provider); optional
 --             -- at(body) -> Point?: where a body that moves off its arrival spot dances now, for its exit (nil: that spot)
 --   warn      -- (reason, detail?) -> (): ClubWarn's Warner shape, which says each reason and detail once
--- Leavers go newest arrival first, so the spots nearest the list's start (a spread's first dancers, spread over the whole
--- floor; a ring's centre) keep their dancers; an arrival takes the first free spot in the list's order.
+-- Leavers go newest arrival first, so the spots nearest the list's start (a spread's first dancers, nearest the stage;
+-- a ring's centre) keep their dancers; an arrival takes the first free spot in the list's order.
 -- Mirror of studio/club/VenueCrowd.luau in the project folder.
 
 local CrowdFlow = require("./CrowdFlow")
