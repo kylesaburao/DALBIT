@@ -407,6 +407,8 @@ local LIGHT_LINES = {
 	LightLineSeam = "Seam",
 	LightLineShoulder = "Shoulder",
 	LightLineCuff = "Cuff",
+	LightLineShoulderSlim = "ShoulderSlim",
+	LightLineCuffSlim = "CuffSlim",
 }
 
 -- a light line's rods in order, each as its two ends in its part's frame: { a, b, part }
@@ -467,11 +469,13 @@ test("the light lines follow their placements: through each Fit's corners in ord
 			check(near(r.a, corner(k)) and near(r.b, corner(k + 1)), where .. ": not between its Fit's corners")
 		end
 	end
-	-- the cuff: a closed ring round the sleeve's end
-	local model = rig()
-	Garments.dress(model, { "LightLineCuff" }, G)
-	local cuff = lineRods(model, "LightLineCuff")
-	check(near(cuff[1].a, cuff[#cuff].b), "the cuff: a closed ring")
+	-- the cuffs: each a closed ring round the sleeve's end
+	for _, kind in { "LightLineCuff", "LightLineCuffSlim" } do
+		local model = rig()
+		Garments.dress(model, { kind }, G)
+		local cuff = lineRods(model, kind)
+		check(near(cuff[1].a, cuff[#cuff].b), `{kind}: a closed ring`)
+	end
 end)
 
 -- ---------------------------------------------------------------- totals

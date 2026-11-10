@@ -8,7 +8,8 @@
 --
 --   RaveLookData.DJ, .EVENT     -- the roles (ClubLookData's): a stadium DJ, a crowd dancer
 --   RaveLookData.LIGHT_LINES    -- { [kind] = true }: the light line Part garments the looks wear (Garments' kinds
---                               -- LightLineCap, LightLineSeam, LightLineShoulder, LightLineCuff), one line each
+--                               -- LightLineCap, LightLineSeam, LightLineShoulder, LightLineCuff and, for a
+--                               -- fitted garment, LightLineShoulderSlim and LightLineCuffSlim), one line each
 --   RaveLookData.CROWD_LOOKS    -- { Look }: the 8 crowd looks, role EVENT (5 women, then 3 men), one per
 --                               -- archetype of the crowd research but the long coat's (archetype 7), whose place a
 --                               -- clean tonal layered look takes; three of them wear one light line each
@@ -92,12 +93,15 @@ local DJ, EVENT = RaveLookData.DJ, RaveLookData.EVENT
 
 -- The light lines (Garments' kinds, dressed by ClubLooks.build): one thin cool-white line each, at its placement in
 -- Kit.Npc.Garments.LightLineFit: along the front edge of a forward cap's brim, down the left front of a jacket, along
--- the top of the right shoulder, round the left cuff.
+-- the top of the right shoulder, round the left cuff; the slim shoulder and cuff for a fitted garment (a fitted
+-- jacket, a knit, a hoodie), the others for a boxy jacket and a loose sleeve.
 local LINE = table.freeze({
 	CAP = "LightLineCap",
 	SEAM = "LightLineSeam",
 	SHOULDER = "LightLineShoulder",
 	CUFF = "LightLineCuff",
+	SHOULDER_SLIM = "LightLineShoulderSlim",
+	CUFF_SLIM = "LightLineCuffSlim",
 })
 local lightLines = {}
 for _, kind in LINE do
@@ -237,7 +241,7 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = ITEMS.SHORT_SLEEK_BLACK,
 		accessories = { ITEMS.BLACK_HEADPHONES, RAVE.MIDNIGHT_SHADES },
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
-		garments = { LINE.SHOULDER, LINE.CUFF },
+		garments = { LINE.SHOULDER_SLIM, LINE.CUFF_SLIM },
 		intent = "The headliner: a white collared leather jacket, the one white piece on the stage, over a black knit, "
 			.. "straight black trousers, black combat boots, black aviator shades, black headphones; thin cool-white "
 			.. "light lines along the right shoulder and round the left cuff; sleek short black hair; light warm skin",
@@ -268,7 +272,7 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = RAVE.SHORT_SLEEK_RED,
 		accessories = { ITEMS.BLACK_HEADPHONES, RAVE.BLACK_CAP, RAVE.MIDNIGHT_SHADES },
 		shoes = RAVE.HIGH_TOPS_BLACK,
-		garments = { LINE.SEAM, LINE.SHOULDER, LINE.CUFF },
+		garments = { LINE.SEAM, LINE.SHOULDER_SLIM, LINE.CUFF_SLIM },
 		intent = "A hype DJ: a black zip hoodie with pale drawstrings, hood down, over a boxy black tee and wide "
 			.. "charcoal trousers, black high tops under the hem, a black cap worn back-on, black aviator shades, black "
 			.. "headphones; thin cool-white light lines down the hoodie's left front, along the right shoulder and "
@@ -284,7 +288,7 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = RAVE.BLACK_ACTION_PONYTAIL,
 		accessories = { ITEMS.BLACK_HEADPHONES },
 		shoes = RAVE.MILITARY_BOOTS_GRAY,
-		garments = { LINE.SEAM, LINE.SHOULDER, LINE.CUFF },
+		garments = { LINE.SEAM, LINE.SHOULDER_SLIM, LINE.CUFF },
 		intent = "A hype DJ: an open black hooded jacket with pale drawstrings over a charcoal collared shirt, "
 			.. "straight black trousers, dark combat boots, black headphones over her hair; thin cool-white light "
 			.. "lines down the jacket's left front, along the right shoulder and round the left cuff; long black "
@@ -300,7 +304,7 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = RAVE.CITY_SHORT_BOB,
 		accessories = { ITEMS.BLACK_HEADPHONES },
 		shoes = SHOES.DRESS_BLACK,
-		garments = { LINE.SHOULDER, LINE.CUFF },
+		garments = { LINE.SHOULDER_SLIM, LINE.CUFF_SLIM },
 		intent = "A hype DJ: a clean all-black look, a black cable-knit long sleeve over straight black trousers, black "
 			.. "dress shoes, black headphones; thin cool-white light lines along the right shoulder and round the left "
 			.. "cuff; short cream-blonde bob; ivory skin",
