@@ -68,8 +68,9 @@
 --     The LED strips and bars (RigStadiumSetup): each frame StadiumStrips.write: the bus's led levels, the colours' stripTint, the music's TimePosition, steady under reduce
 --     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), the ring runs' patterns
 --     (StadiumLedPatterns.frame on the track's energy step at its TimePosition, StadiumLedSeams.stepAt, and the hit below;
---     only with the bus's led nil, no reduce motion and no staff cue's lit, else StadiumLedPatterns.idle; none with no
---     step, the runs keeping the wall's own pattern), and the level: the frame's
+--     only with the bus's led nil or flat over the ring runs (StadiumLedPatterns.flat: the runs then show the patterns and
+--     the walls, bars and reveals the bus's levels), no reduce motion and no staff cue's lit, else
+--     StadiumLedPatterns.idle; none with no step, the runs keeping the wall's own pattern), and the level: the frame's
 --     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step), lifted on each hit
 --     (VenueLevel.hit: each accepted strobe where there's a room row, each beat of the heads' grid on BASELINE, at most
 --     Show.Flash.MaxRate a second, eased off over Kit.Detail.LED_SMOOTH; StadiumStrips.write). The washes and cabinets keep
@@ -163,8 +164,8 @@ local function roomOff(roomBus: RoomBus.Handle, strips: StadiumStrips.Strips?, s
 	end
 end
 
--- the strips and bars this frame, from the bus's levels, else the ring runs' patterns (ring); lit (a staff cue's, nil:
--- none) holds them full or dark, with no levels or pattern
+-- the strips and bars this frame, from the bus's levels, the ring runs' patterns (ring) on the runs they cover; lit (a
+-- staff cue's, nil: none) holds them full or dark, with no levels or pattern
 local function stripsWrite(
 	strips: StadiumStrips.Strips?,
 	levels: { [string]: { number } }?,
@@ -189,8 +190,9 @@ local function stripsWrite(
 	end
 end
 
--- the ring runs' patterns this frame, nil where the room's levels (roomLed), reduce motion or a staff cue's lit show
--- instead (shown false), or the track has no energy step: the patterns idle then
+-- the ring runs' patterns this frame, nil where the room's shaped levels (roomLed, not flat over the runs), reduce
+-- motion or a staff cue's lit show instead (shown false), or the track has no energy step: the patterns idle then. A
+-- flat room row leaves the runs to the patterns, read before the strips' hit lifts the room's levels
 local function ringLevels(
 	ringLeds: RigStadiumSetup.RingLeds?,
 	roomLed: { [string]: { number } }?,
@@ -203,12 +205,14 @@ local function ringLevels(
 	if ringLeds == nil then
 		return nil
 	end
-	local now = if roomLed == nil and shown then StadiumLedSeams.stepAt(ringLeds.steps, track, pos) else nil
+	local patterns = ringLeds.patterns
+	local roomWins = roomLed ~= nil and not StadiumLedPatterns.flat(patterns, roomLed)
+	local now = if not roomWins and shown then StadiumLedSeams.stepAt(ringLeds.steps, track, pos) else nil
 	if now == nil then
-		StadiumLedPatterns.idle(ringLeds.patterns, dt)
+		StadiumLedPatterns.idle(patterns, dt)
 		return nil
 	end
-	return StadiumLedPatterns.frame(ringLeds.patterns, now, dt, if hit ~= nil then hit else 0)
+	return StadiumLedPatterns.frame(patterns, now, dt, if hit ~= nil then hit else 0)
 end
 
 -- the level the room's fields are written at: Normal under reduce motion, where the heads' levels give none, else the

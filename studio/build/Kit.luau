@@ -9168,7 +9168,7 @@ Kit.HazeSwell = table.freeze({
 	EaseBars = 3, -- bars after the drop's downbeat the swell takes to ease back to the haze's own level (item 28: 2 to 4)
 })
 -- The stadium's ring LED patterns (brief 57, studio/club/client/StadiumLedPatterns.luau): the 30 ring runs' own patterns
--- on a frame with no room row, stepped with the music on Kit.LaserEngine.Sections' section map. A level is a panel's glow
+-- on a frame with no room row or a flat one (FlatSpread), stepped with the music on Kit.LaserEngine.Sections' section map. A level is a panel's glow
 -- (ClubRigLed's: Transparency LED_DIM * (1 - level)). Client only: no Build or context constructor and no show compile
 -- reads it.
 Kit.StadiumLedPatterns = table.freeze({
@@ -9187,6 +9187,9 @@ Kit.StadiumLedPatterns = table.freeze({
 	-- FlashRise (halfway from the rest to the peak)
 	FlashFrom = Kit.Detail.LED_BASE,
 	FlashRise = (Kit.Detail.LED_BASE + Kit.Detail.LED_PEAK) / 2,
+	-- a room row whose levels over every ring run's samples lie within this spread is flat (one level round the bowl):
+	-- the ring runs play their patterns instead, and the room's levels stay on the walls, bars and reveals
+	FlatSpread = 0.02,
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
