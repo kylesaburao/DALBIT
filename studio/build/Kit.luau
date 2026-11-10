@@ -8545,13 +8545,13 @@ do
 				High = TOWERS_SPEAKER_HIGH,
 			}),
 			-- a deck lens aims outward and up only. Pan: item 84's sweep either side of its yaw.
-			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value at the plan's
-			-- precision (seoul_production_laserrows' Centre rule; its rig check holds Kit to it): the radial line from
-			-- a lens (midway between the DJs' walk and the parapet, the unit standing on its post at the parapet's
-			-- top, brief 55 item 24) to the clearance plane (Clearance.OverFloor) at the floor's inner edge, the
-			-- podium's; an outward beam never crosses the DJs' walk, inside the lenses. High: steep, for the star and the roof's sunburst and vortex
-			-- through the ring rig's gaps
-			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 28.546, High = 80 }),
+			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value on the plan's
+			-- precision grid, rounded up (seoul_production_laserrows.lowest_on_grid; its rig check holds Kit to it): the
+			-- radial line from a lens (midway between the DJs' walk and the parapet, the unit standing on its post at the
+			-- parapet's top, brief 55 item 24) to the clearance plane (Clearance.OverFloor) at the floor's inner edge, the
+			-- podium's; an outward beam never crosses the DJs' walk, inside the lenses. High: steep, for the star and the
+			-- roof's sunburst and vortex through the ring rig's gaps
+			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 28.548, High = 80 }),
 			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
 			-- the bowl's centre reaches the floor's rim on both sides. Low: item 69's clearance rule (laser_aim_windows):
 			-- the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt whose ray stays at or

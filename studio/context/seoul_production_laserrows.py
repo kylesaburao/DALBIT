@@ -9,8 +9,9 @@ layout(ctx, prod) -> dict: the new sets as placed, whether or not Kit has them l
     holding its Spots, Monitors and Detail. Emitters: every emitter of the new sets (the Rig's Sets with a Count) in
     Kit's order, each {Set, Number, Id, BindingKey, Cluster, Aim, Mount, Position (x, y, z), Azimuth, Yaw, Tilt};
     Posts: every set's posts, set by set in Kit's order, each {Id, Position (its foot's x, y, z), Yaw, Top, Side};
-    Deck: each deck set's derived values by name {R, Z, Low} (the ring's radius, the lens's z, the lowest tilt the
-    clearance rule allows); Unit (the unit's size, the laser projector's); Rig and Names, Kit's. The rules:
+    Deck: each deck set's derived values by name {R, Z, Low} (the ring's radius, the lens's z at Kit's Low, the lowest
+    tilt the clearance rule allows on the plan's precision grid, seoul_production_emitters.lowest_on_grid); Unit (the
+    unit's size, the laser projector's); Rig and Names, Kit's. The rules:
     - Centre (Kit On Deck, brief 51 item 84): one unit on each free slot of Kit's Slot grid (the grid through the main
       DJ set's bearing, Spots.Sets' first Facing; a slot is free when it stands outside every DJ set's span, its bearing
       either side by the set's half-span, s2's djSets records), so the units stand in the two walk sectors between the
@@ -19,8 +20,9 @@ layout(ctx, prod) -> dict: the new sets as placed, whether or not Kit has them l
       the deck (deckTop) up to the parapet's top (Spots.Stage.ParapetTop), its lens the standing unit's rise over the
       top (seoul_production_fixtures.standing_rise at its aim's Low, item 24); built at its aim's Low. Its lowest
       tilt (Deck's Low) is the radial line from the lens to the clearance plane (Floor.Z + Clearance.OverFloor) at
-      the floor's inner edge (Floor.InnerR), where the crowd starts: an outward beam never crosses the DJs' walk,
-      which lies inside the ring;
+      the floor's inner edge (Floor.InnerR), where the crowd starts, the unit standing at that tilt, on the plan's
+      precision grid rounded up (seoul_production_emitters.lowest_on_grid): an outward beam never crosses the DJs'
+      walk, which lies inside the ring;
     - Edge (Kit On Rim): on the monitor masts' ring (their archive points' mean radius), the masts' grid moved on
       MastShare of its step; facing in, each on its own post, its lens at the higher of LensMin over the floor and the
       plan's LaserMinZ (the lens-height rule every lens but a stage set's meets), built at its aim's Low;
@@ -136,9 +138,17 @@ def _deck_ring(ctx, prod, kit, kset, unit):
     spans = [(s["Facing"], half[s["Id"]]) for s in spots["Sets"]]
     slots = EM["free_slots"](kset["Slot"], spots["Sets"][0]["Facing"], spans)
     r = EM["share_between"](spots["Walk"]["R1"], podium[PARAPET_INNER], EM["HALF"])
-    z = spots["Stage"]["ParapetTop"] + FX.standing_rise(unit, aim["Low"])
-    low = EM["lowest_tilt"](r, z, floor["InnerR"], floor["Z"] + kit["Clearance"]["OverFloor"])
+    plane = floor["Z"] + kit["Clearance"]["OverFloor"]
+
+    def lens_z(tilt):
+        return spots["Stage"]["ParapetTop"] + FX.standing_rise(unit, tilt)
+
+    def tilt_to_plane(tilt):
+        return EM["lowest_tilt"](r, lens_z(tilt), floor["InnerR"], plane)
+
+    z = lens_z(aim["Low"])
     out = EM["at_azimuths"](floor["Centre"], r, z, slots, EM["OUTWARD"], aim["Low"])
+    low = EM["lowest_on_grid"](tilt_to_plane, aim["Low"], SP["PRECISION"])
     return out, _posts(out, podium[DECK_TOP], unit), dict(R=r, Z=z, Low=low)
 
 
