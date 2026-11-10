@@ -14,8 +14,9 @@
 -- the columns' and the sunburst's) takes the frame's hold step (LaserField.place, brief 55 item 15), so a beam the
 -- shape holds still steps at each hold's end. θ is an emitter's azimuth about the floor's centre.
 --   star         -- every beam meets the stage point (item 11), from the lasers that face it and reach it unlifted
---                -- (LaserField.reaches: a line through the point that would dip under the clearance before the wall
---                -- leaves its laser out of the drawers, dark by design); one beam per laser; a hit on each bar's
+--                -- (LaserField.reaches: a line through the point that would dip under the clearance before the wall,
+--                -- or that its window would hold off the point, brief 55 item 32, leaves its laser out of the drawers,
+--                -- dark by design); one beam per laser; a hit on each bar's
 --                -- downbeat. Its step at each hold's end (brief 55 item 15): the members draw it in
 --                -- turn, every other one in azimuth order on even holds and the rest on odd ones
 --   ceiling      -- each fan across the floor to the wall face opposite (θ + half a turn, its beams HaloSpread apart), at the
@@ -353,7 +354,8 @@ function LaserVenueShapes.evaluate(shape: Shape, layout: Layout, frame: Frame, m
 			continue
 		end
 		if shape == SHAPE.Star and not LaserField.reaches(layout, i, stage.x, stage.y, stage.z) then
-			-- a laser whose line through the stage point would dip under the clearance before the wall isn't a drawer
+			-- a laser whose line through the stage point would dip under the clearance before the wall, or that its
+			-- window would hold off the point, isn't a drawer
 			for _, beam in layout.beams[i] do
 				beam.lit, beam.hit = false, false
 			end

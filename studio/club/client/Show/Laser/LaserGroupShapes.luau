@@ -13,7 +13,8 @@
 -- frame's hold step (LaserField.place, brief 55 item 15), so a beam the shape holds still steps at each hold's end.
 --   converge    -- every beam on a ring round the meeting point, Converge across as the shape opens and closing to the
 --               -- point itself over the shape's length (item 31: tightening each step), turning once a turn; a laser
---               -- whose beam to the point would be lifted off it by the clearance (LaserField.reaches) stays dark
+--               -- whose beam to the point would be lifted off it by the clearance or held off it by its window
+--               -- (LaserField.reaches, brief 55 items 25 and 32) stays dark
 --   sheet       -- the beams evenly along a line through the meeting point, square to the group's bearing to it,
 --               -- SheetShare of the halo's radius either way, drifting SheetSwing across the floor once a turn
 --   joined_fan  -- one fan Joined wide from the group's centre toward the meeting point, its beams the group's, swinging
@@ -136,8 +137,8 @@ local FIELDS: { [Shape]: Field } = {
 		local r = layout.tuning.Group.Converge * (1 - closed)
 		local a = TURN * (j - 1) / jn + LaserField.turn(frame)
 		local m = frame.meet
-		-- a laser whose beam to the meeting point would be lifted off it is left out (item 79: reached level or from
-		-- below), dark by design like a target behind its laser
+		-- a laser whose beam to the meeting point would be lifted off it (item 79: reached level or from below) or
+		-- held off it by its window (brief 55 item 32) is left out, dark by design like a target behind its laser
 		local lit = LaserField.reaches(layout, i, m.x, m.y, m.z)
 		return m.x + r * math.cos(a), m.y + r * math.sin(a), m.z, lit, false
 	end,

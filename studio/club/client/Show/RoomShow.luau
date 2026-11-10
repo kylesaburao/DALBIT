@@ -18,9 +18,10 @@
 --           (the stadium's); RoomEvents.onsets; config.headOnsets, the heads' own, tagged heads) as FlashRequests to
 --           FlashGuard.compile with config.flash, which limits each emitter on its own. A request's id is its family
 --           and its onset's id (REQUEST_ID), so two families' onset ids never collide. A request names its onset's
---           emitters (Onset.emitters: an event's RoomEvent.emitterIds, and whatever the laser engine's or the heads'
---           onsets name); an onset with none is one flash of its family's shared schedule. A second plan is compiled
---           under reduced motion (nothing flashes);
+--           emitters (Onset.emitters: an event's RoomEvent.emitterIds, every projector's id on Lasers.onsets', every
+--           domain's id on ArchFields.onsets', and whatever the laser engine's or the heads' onsets name, HeadOnsets'
+--           each head's Fixture.id); an onset with none is one flash of its family's shared schedule. A second plan is
+--           compiled under reduced motion (nothing flashes);
 --         - the gates, one per family: FlashGuard.gate(plan, family, config.flashTolerance) for the lasers, the
 --           architecture (its evaluate and strobe) and the heads (headsGate, for the adapter to pass the heads'
 --           evaluate). flashTolerance absorbs the gap between an onset's planned time
@@ -248,17 +249,35 @@ local function beatTimeOf(map: BeatMap.BeatMap): (beat: number) -> number
 	end
 end
 
--- each family's onsets: the lasers' and the architecture's per cue with a row, the events', and the heads' passed in
+-- the ids of a family's records (the projectors or the domains), frozen: the emitters its onsets name
+local function idsOf<T>(records: { T }, idOf: (T) -> string): { string }
+	local ids: { string } = table.create(#records)
+	for k, record in records do
+		ids[k] = idOf(record)
+	end
+	return table.freeze(ids)
+end
+local function projectorId(p: RoomTypes.Projector): string
+	return p.id
+end
+local function domainId(d: RoomTypes.ArchDomain): string
+	return d.id
+end
+
+-- each family's onsets: the lasers' and the architecture's per cue with a row (each naming every projector or domain),
+-- the events', and the heads' passed in
 local function familyOnsets(config: RoomConfig, cues: RoomCues, events: { RoomEvent }): { [RoomFamily]: { Onset } }
 	local beatTime = beatTimeOf(config.clock.map)
 	local lasers: { Onset }, arch: { Onset }, eventOnsets: { Onset } = {}, {}, {}
+	local projectorIds, domainIds = idsOf(config.lasers.projectors, projectorId), idsOf(config.arch.domains, domainId)
 	for _, entry in cues.entries do
 		local row = entry.row
 		if row ~= nil then
+			local from, to = entry.startBeat, entry.endBeat
 			if config.laserOnsets == nil then
-				Lasers.onsets(row.laser, config.lasers.params, entry.startBeat, entry.endBeat, beatTime, lasers)
+				Lasers.onsets(row.laser, config.lasers.params, from, to, beatTime, lasers, projectorIds)
 			end
-			ArchFields.onsets(row.arch, config.arch.params, entry.startBeat, entry.endBeat, beatTime, arch)
+			ArchFields.onsets(row.arch, config.arch.params, from, to, beatTime, arch, domainIds)
 		end
 	end
 	local engine = config.laserOnsets

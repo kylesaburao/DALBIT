@@ -28,7 +28,8 @@
 --   LaserDraw.draw(level, shape, layout, frame, members, oneBeam?) -> boolean
 --     the level's module draws the shape into the layout (LaserFanMoves, LaserGroupShapes, LaserVenueShapes); false when
 --     that level doesn't draw it or the names aren't a level and a shape; with oneBeam each member lights its fan's
---     middle beam alone (LaserField.fanBeams under layout.oneBeam, set for the call only)
+--     middle beam alone (LaserField.fanBeams under layout.oneBeam, set for the call only); the frame's hold step goes
+--     to layout.shift for the call, so put slides an edge-held beam by it (brief 55 item 31)
 --   LaserDraw.levelOf(shape) -> string?             the level a shape (by its text) plays at; nil for no shape
 --   LaserDraw.aim(rig, i, beam) -> (ok, dx, dy, dz)  the unit world direction from emitter i's lens to the beam's
 --                                                   target, and whether the beam may light (inside its span)
@@ -244,9 +245,9 @@ function LaserDraw.draw(
 	if draw == nil or typed == nil then
 		return false
 	end
-	layout.oneBeam = oneBeam == true
+	layout.oneBeam, layout.shift = oneBeam == true, frame.shift
 	local drawn = draw(typed :: Shape, layout, frame, members)
-	layout.oneBeam = false
+	layout.oneBeam, layout.shift = false, 0
 	return drawn
 end
 
