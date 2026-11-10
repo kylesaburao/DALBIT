@@ -79,6 +79,7 @@ test("the stadium's names are SeoulNames' and its plan's, the path's too", funct
 	eq(StadiumRigNames.StadiumSection, SeoulNames.Models.Stadium, "the stadium section")
 	holds(hasString(SeoulPlanStadium, NAMES.Component.PlayerScreen), "no player_screen in the plan")
 	holds(hasString(SeoulPlanStadium, NAMES.Component.MixerScreen), "no mixer level meter in the plan")
+	holds(hasString(SeoulPlanStadium, NAMES.Component.LaptopScreen), "no laptop_screen in the plan")
 	eq(Kit.DjScreens.Stadium, Kit.ShowVenues.hanmadang.Id, "the stadium's venue")
 end)
 
@@ -96,6 +97,9 @@ test("each screen takes its kind and face; other parts take none", function()
 	eq(DjScreenLevels.eclipseScreen("Jog", NAMES.Chunk), nil, "other gear")
 	eq(kindOf(DjScreenLevels.stadiumScreen(C.PlayerScreen)), KIND.Wave, "the stadium's player")
 	eq(kindOf(DjScreenLevels.stadiumScreen(C.MixerScreen)), KIND.Meter, "the stadium's mixer")
+	local stadiumLaptop = DjScreenLevels.stadiumScreen(C.LaptopScreen)
+	eq(kindOf(stadiumLaptop), KIND.Meter, "the stadium's laptop")
+	eq(stadiumLaptop ~= nil and stadiumLaptop.under, true, "the stadium laptop's screen hangs under its lid")
 	eq(DjScreenLevels.stadiumScreen("hub"), nil, "other stadium gear")
 	eq(DjScreenLevels.stadiumScreen(nil), nil, "a part with no ComponentType")
 end)
@@ -228,7 +232,7 @@ end)
 test("the row stands inside margin and padding on every real screen's shape", function()
 	local D = Kit.Detail
 	-- Kit.Detail's player, mixer meter and laptop screens, which ECLIPSE's gear and the stadium's
-	-- (seoul_stadium_djgear.py's _player, _mixer and laptop) share, then two narrower shapes (only the shape matters)
+	-- (seoul_stadium_djgear.py's _player, _mixer and _laptop) share, then two narrower shapes (only the shape matters)
 	local shapes = {
 		{ D.CDJ_SCREEN_W, D.CDJ_SCREEN_D, CFG.WaveBars },
 		{ D.MIXER_W - 2 * D.EQUIP_INSET, D.CLUB_LINE, CFG.MeterBars },

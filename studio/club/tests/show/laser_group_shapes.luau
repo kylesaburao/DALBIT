@@ -58,23 +58,9 @@ local stats = Shapes.levelSuite(Kit, Plan, {
 	source = moduleSrc,
 }, check)
 
--- today's stadium lasers: the group shapes some aim class throws with no clamp at all, under the windows as they stand
--- and with the scan's low opened (LaserAimWorld.scanSpan; the open question of slice 5's renderer)
-do
-	local today = stats["stadium today"]
-	local standing, open = Shapes.throwable(today, false), Shapes.throwable(today, true)
-	print(`INFO stadium today, windows as they stand: {table.concat(standing, ", ")}`)
-	print(`INFO stadium today, today's low opened: {table.concat(open, ", ")}`)
-	check(
-		standing[1] == SHAPE.Crossfire and #standing == 1,
-		"group shapes: today's stadium lasers throw crossfire (Wall)"
-	)
-	check(
-		table.concat(open, " ")
-			== table.concat({ SHAPE.Converge, SHAPE.Crossfire, SHAPE.GroupChase, SHAPE.Tunnel }, " "),
-		"group shapes: with today's low opened, they throw converge, crossfire, group chase and tunnel"
-	)
-end
+-- today's stadium lasers: the group shapes some aim class throws with no clamp at all under its derived window (Kit's
+-- Rig.Aims, studio/club/tests/show/laser_aim_windows.luau), printed for the record
+print(`INFO stadium today, clear of every clamp: {table.concat(Shapes.throwable(stats["stadium today"]), ", ")}`)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

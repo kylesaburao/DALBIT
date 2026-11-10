@@ -188,4 +188,64 @@ What's there today (read from main and MOONLIGHT, 2026-11-09):
     No held file is touched. d2 settles 19b and 19c with the user on the render, folds the survey into this brief, then
     releases the build.
 
+## The survey (w1, 2026-11-09) and what it settled
+
+w1's report: `docs/detail-notes/56-stadium-walls/survey/survey-report.md` on branch w1-56-survey (b6019cbb), with the
+script that computes it. It ran before brief 53, which touched no module the wall reads. Its renders are local only, in
+`docs/stadium-walls-captures/56-survey-*.png`:
+- a mouth's wall unrolled from outside, the diamond lattice from the ring beam to the edge beam;
+- radial sections at a mouth crown and a mouth end;
+- a joint's wall, with item 19b drawn as worded over a solid base ring.
+
+The findings that change the brief:
+- 44 piers at grade, 15 over joints, 1 in the arrival.
+- 45 forks, 84 branches and 42 nodes.
+- Parts: a net +3,565 to +5,450, not item 18's 10,000 to 14,000. No stadium budget raise is needed (item 30). Each
+  tower's ring needs its own model under CHUNK_CAP.
+- Every branch top comes 8 to 10 studs from the roof's ribs, under FIXTURE_CLEAR. Six end branches come 4.3 to 5.4
+  studs from the towers' edges.
+- At the drum line a joint is an open portal up to its head, with no ring beam to stand on.
+- An outer pier can stand only 0.99 studs proud of the louvres.
+
+### The user's answers (2026-11-09, on the renders)
+
+34. **Over the joints, a new oak beam carries the piers** (the rec, settling item 19b): "New oak beam carries them". A
+    new oak beam spans each joint at the tower ring's top (40 studs). The drum's piers and louvres stand on it and rise
+    to the ring beam at 67, at the 26-stud rhythm. There are no forks over a joint.
+35. **The louvres are set back so the piers stand out** (the rec, settling item 19c): "Set the louvres back". Above the
+    concourse roof (30 studs), the louvres move about 3 studs inward, so each outer pier stands about 4 studs proud. The
+    ring beam's outer face stays on FIN_R1, and FIN_R0 and FIN_R1 keep their values. Item 26's louvre check follows the
+    new band.
+36. **A solid oak base up to the concourse roof** (chosen over the rec, which ran the louvres down to the street). The
+    user, unprompted: "Add more depth to the wall, it shouldn't just be glass walls seperating the stadium from the
+    outside". The answer: "Solid oak base to the concourse roof".
+    - Below the concourse roof (0 to 30 studs), the gaps between the outer piers fill with solid oak panels in the
+      glazing line, so each pier stands about 5 studs proud of them.
+    - Glass stays only at the twelve exits and the arrival, framed in oak.
+    - The concourse's own lights stay.
+
+### The director's calls on the survey's questions (for the user to overrule on the TestPlace3 captures)
+
+37. **Arch-span piers stand on the arch beam.** At grade, only the arrival's two piers stand: 264 and 276 replace the
+    archive's jambs, at the jambs' radius.
+38. **The 16 inner piers that land in the well-head and joint lanes go.** The lanes stay clear. Their openings get oak
+    frames (item 7).
+39. **The terraces' end screens stay** (item 19). The over-joint piers stand clear of them.
+40. **Item 21's exception widens and the end branches stay.**
+    - The fork family keeps at least the measured clearance from the roof's ribs, not FIXTURE_CLEAR.
+    - The six end branches keep their measured clearance from the towers' edges.
+    - The exact diff goes to f5 and on to d1's b2, as item 21 says.
+41. **The edge beam's light line breaks at each shoe,** as at a bearing. Any roof uplight housing a shoe would overlap
+    slides along the beam, clear of it. That is a roof file (d1's), so it goes in item 40's diff.
+42. **The steepest lean stays**: 64 degrees from vertical at the arrival mouth's SKY GATE end. The mouth ends lean
+    outward like the roof's springs.
+43. **The arch joins the ring beam at the crown.** Where the arch beam's top would pass 55, it merges into the ring beam's
+    underside, and the louvres stop on the arch.
+44. **The roof's own detail level,** the user's standing rule of detail over low poly. This adds the oak base (item 36) to
+    the survey's +5,450 net. Item 18's figure was an estimate; w1 reports the count.
+45. **The branch section is 2.4 by 4.8 studs** (item 14): 1.5 times the roof's rib, in its 1:2 ratio. The widest node
+    gaps get a packed bronze plate.
+46. **TestPlace3 needs a full Seoul build before item 28's look.** Its Site, Below, Stadium and Production are empty, and
+    Roof is missing. f5 moves the checkout to w1's candidate.
+
 Owner: w1 (d2's builder, area file `docs/builders/w1.md`).

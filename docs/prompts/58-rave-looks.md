@@ -29,6 +29,18 @@ folded into the items below as they're settled.
    to the dark techno direction, a step dressier than the crowd. Their look edits wait for brief 53 on main, since the
    roster files (DjRotation, DjSwaps, VenueDjs) are in it.
 
+## The director's calls (after w2's survey, 2026-11-09; for the user to overrule on the photos)
+
+4. **One shared look module.** A new RaveLookData holds the crowd's looks and the stadium's seven DJ looks, under the
+   same names, order and genders. VenueStage reads both from one module. The hanmadang `Crowd.Looks` names it.
+   SeoulLookData's colourful crowd and DJ looks go.
+5. **Answer 1 covers the stadium's DJs.** They are new looks, so hoodies, cargo and sneakers are allowed for them too. The
+   look tests' daytime list stops applying to them. It still applies to ECLIPSE's own pools.
+6. **ECLIPSE: the pit's event extras first.** ECLIPSE's `Crowd.Looks` (the pit extras: 8 at Night, 16 at Full) points at
+   the new module, which joins ClubLifeNames.Looks. Its fixed cast, the VIP floor and Life's club parties keep their
+   pools. A wider share is for the user to choose on the photos.
+7. **The crowd keeps two women to each man and wears no headphones.** Black headphones mark the DJs.
+
 ## Still to settle with the user
 
 - The crowd's archetypes and their mix. These go with captures of trial looks that a Sonnet agent has judged, built from
