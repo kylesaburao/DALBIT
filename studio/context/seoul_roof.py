@@ -105,6 +105,7 @@ import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_pieces as roof_pieces  # noqa: E402
 import seoul_roof_ribs_layout as ribs_layout  # noqa: E402
 import seoul_roof_skin as skin  # noqa: E402
+import seoul_roof_slot as roof_slot  # noqa: E402
 import seoul_memo  # noqa: E402
 import seoul_stadium as stadium  # noqa: E402
 import seoul_stadium_dims as sdims  # noqa: E402
@@ -381,7 +382,7 @@ def bridged_outlines(tower: Tower, z0: float, z1: float) -> list[list[geom.Point
 
 def member_keep_off(tower: Tower, outlines: Sequence[Sequence[geom.Point2]], z0: float,
                     z1: float) -> list[tuple[list[geom.Point2], float]]:
-    """[(polygon, dims.BEAM_GAP)] for seoul_roof_geom.slot_edge: per exposed member standing in z0..z1, its face toward
+    """[(polygon, dims.BEAM_GAP)] for seoul_roof_slot.slot_edge: per exposed member standing in z0..z1, its face toward
     the stage swept back (against its outward normal) past the outlines' farthest vertex, so the tower edge stays
     BEAM_GAP in front of the member and off its sides."""
     out = []
@@ -406,10 +407,10 @@ def tower_edge(ctx: Any, tower: Tower, z0: float, z1: float, slot: float) -> lis
     edge runs straight past each recess pocket, answer 11) and dims.BEAM_GAP off each exposed member standing there
     (member_keep_off), between its face's end rays, on rays FACE_RAY_STEP apart and
     through the faces' and members' vertices, with rays added until no chord comes closer than the slot (the gap at a
-    member) less dims.FIT_TOL (seoul_roof_geom.slot_edge), then unfolded for the TOWER_EDGE_W members along it."""
+    member) less dims.FIT_TOL (seoul_roof_slot.slot_edge), then unfolded for the TOWER_EDGE_W members along it."""
     a0, a1 = _face_rays(ctx, tower)
     outlines = bridged_outlines(tower, z0, z1)
-    edge = geom.slot_edge((ctx.root.x, ctx.root.y), outlines, a0, a1, slot, math.radians(FACE_RAY_STEP),
+    edge = roof_slot.slot_edge((ctx.root.x, ctx.root.y), outlines, a0, a1, slot, math.radians(FACE_RAY_STEP),
                           dims.FIT_TOL, member_keep_off(tower, outlines, z0, z1))
     return unfolded(edge, dims.TOWER_EDGE_W)
 

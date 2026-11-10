@@ -8289,8 +8289,10 @@ Brief 43's answers:
   145  full detail with the oak deck boards, 40,000 to 52,000 parts
 Files          studio/context/: seoul_roof.py (the facade: section, checks,
                client and the published functions), seoul_roof_geom.py (the
-               pure shell: surface S, outline, tower edges, the return's
-               landing), seoul_roof_lattice.py (the lobes, pencils, ribs,
+               pure shell: surface S, outline, the return's landing),
+               seoul_roof_slot.py (the tower edges' chains),
+               seoul_roof_window.py (the outline window at the return's
+               corners), seoul_roof_lattice.py (the lobes, pencils, ribs,
                courses, crossings), seoul_roof_pieces.py (convex pieces,
                boxes, rectangles), seoul_roof_dims.py (every shared value),
                seoul_roof_fit.py (the contract's fit checks and
@@ -8404,7 +8406,13 @@ Arrival        Brief 59 item 4 (the user): the arrival mouth (GUST to SKY
                on the column; SKY GATE's tower edge starts at J and dies
                into the return's inner face. The outline window eases off
                E's corner (it points at the stage) over the return's first
-               half, so S has no crease along E's ray. The strip between the
+               half, so S has no crease along E's ray. J's corner is a beak
+               (the return rising to J, the tower edge falling back from
+               it), so from the return's middle as far again past J the
+               window reads a bridge across it, blended in over the outline
+               band so it still closes on the outline: S's crease along J's
+               ray is 0.83 four studs in and under 0.11 from eight in. The
+               strip between the
                return and SKY GATE is open sky; the wall's forks land on the
                mouths only.
 Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and

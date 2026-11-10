@@ -1,6 +1,6 @@
 """The stadium roof's pure geometry (brief 42, answers 119 to 131, 139; brief 59 item 4): the shell's surface, its plan
 outline, the three mouths, the arrival mouth's return, the tower edges and the three spines. Pure Python, stdlib only:
-no ctx, no repo modules. seoul_roof.py gathers the inputs (the towers' faces, the trusses' lines, the drum) and builds a
+no ctx, no repo modules but seoul_roof_window (the outline window at the return's corners). seoul_roof.py gathers the inputs (the towers' faces, the trusses' lines, the drum) and builds a
 Shell; the roof's modules read everything else from it. The lattice on it (the lobes, the rib families, their nodes and
 the shingle courses) is seoul_roof_lattice's.
 The suite: python3 studio/context/tests/seoul_roof_geom_test.py
@@ -10,7 +10,7 @@ shell's root (the DJ platform's centre); every polygon and chain runs counter-cl
 
 The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of every structural member.
     The plan outline is star-shaped about the root, given in polar form r = R(theta):
-      - at each tower, between its face's two end rays, the tower edge (a chain the caller passes, slot_edge's: the
+      - at each tower, between its face's two end rays, the tower edge (a chain the caller passes, seoul_roof_slot's: the
         points slot_w off the tower's outlines through the roof's band), so R is that chain's radius on the ray;
       - between two towers, a mouth: with s in [0, 1] the share of the bearing from the first tower edge's end ray to
         the next one's start ray, R = lerp(rA, rB, s) + (mouth_r - lerp(rA, rB, 1/2)) sin(pi s), where rA, rB are the
@@ -37,9 +37,11 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
     weight falling linearly from the middle to 0 at the window's ends), w the larger of smooth_max (1 - r / R_in) **
     SMOOTH_POWER for r < R_in (the outline's least radius) and the outline window, outline_slope min(outline_band,
     R - r) / r for r < R (so near the outline w opens with the distance in from it, whatever R_in is), and 0 past the
-    outline. On a return's first half (x past E's ray, L half its bearing width) the window reads R less
-    jump x (1 - x / L) ** 2, jump the rise in R's slope across E's ray where E's corner points at the root (else 0):
-    the window then turns smoothly across E, where following R's corner would crease S along E's ray. K is
+    outline. At the return's corners the window reads an R that turns smoothly where R turns a corner, which would
+    otherwise crease S along the corner's ray (seoul_roof_window): on the return's first half R eased off E's corner
+    where it points at the root; from the return's middle as far again past J's ray a bridge across J's beak where
+    J's corner points away from the root, blended in with the depth over outline_band, so the window still closes on
+    the outline. K is
     eased into K(theta) (a smoothstep) over the first BLEND_STEPS grid steps of w. The triangular weight leaves
     the mean's second derivative in bearing on K's values alone (never its slope, which jumps at the tower edges'
     corners and steps and runs steep at the springs). The outline window spreads what a step in a tower edge's radius
@@ -63,21 +65,22 @@ API
       spring_points(i) -> {"spine", "right", "left"}: on the face, plan (x, y)
       mouth_dir(i, side) -> the unit plan direction the mouth leaves tower i's edge by on that side (on the right side
         of a tower a return lands on, the direction it leaves E by)
-    slot_edge(root, outlines, a_right, a_left, slot, step, sag, keep_off=()) -> the tower edge chain (keep_off
-      [(polygon, gap)]: each polygon the chain also stays gap outside); chord_clear(outlines, a, b)
     landing(chain, members, p, gap) -> (index, J0, member): where a return from p lands on a tower edge chain (above,
       before the cut); arrival_face(member, p) -> (corner, outward normal): its side face on its corner toward p;
       stage_side(p, d, root): the unit plan normal to d on the root's side
     near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, boundary_distance (its size),
     polygon_area, prism_distance, plan_distance, plan_box and boxes_within (plan_distance's box test); Fan(root,
     chain): a chain's chords by bearing (the tower edges' radius); lift(shell, a, b, n). The plan pieces and boxes
-    (convex_pieces, box_around, rect_corners) are seoul_roof_pieces'.
+    (convex_pieces, box_around, rect_corners) are seoul_roof_pieces'; the tower edges' chains (slot_edge, chord_clear)
+    seoul_roof_slot's; the outline window's ease and bridge at the return's corners seoul_roof_window's.
 """
 from __future__ import annotations
 
 import bisect
 import math
 from typing import NamedTuple, Optional, Sequence
+
+import seoul_roof_window as window
 
 Point2 = tuple[float, float]
 Point3 = tuple[float, float, float]
@@ -88,8 +91,6 @@ EPS = 1e-9
 BLEND_STEPS = 2           # K(theta, r) eases from K(theta) into the mean over this many grid steps of w
 SMOOTH_POWER = 2.0        # the smoothing window closes as (1 - r / R_in) to this power at the outline's least radius
 NEAR_TOL = 1e-6          # studs: a vertex this close to the ray's nearest crossing faces the root
-SLOT_ITERATIONS = 40      # bisection steps of a tower edge point (a span of 300 studs to under a micro-stud)
-SLOT_REFINE = 24          # passes adding a ray inside each chord that dips under the slot (each quarters its sag)
 TANGENT_STEP = 1e-5       # radians: a mouth's end tangent is its chord over this much bearing
 FAN_MARGIN = 1e-6         # radians: a tower edge's chord is tried for a ray this far past its ends' bearings (Fan)
 FAN_MIN_R = 1.0           # studs: a chain with a point nearer the root than this is scanned whole (Fan)
@@ -99,7 +100,7 @@ ROOT_KIND, SPINE_KIND, TOWER_KIND, MOUTH_KIND, RETURN_KIND = "root", "spine", "t
 ARRIVAL_TOL = 1e-6        # radians: the arrival mouth's middle bearing lies this close to params.arrival_axis
 SEAT_STEPS = 8            # passes of the return's skew placing J (_seated): the cut's width settles far under
                           # LANDING_TOL
-LANDING_TOL = 1e-3        # studs: a chain point this close to gap off a member's corner rounds it (slot_edge's
+LANDING_TOL = 1e-3        # studs: a chain point this close to gap off a member's corner rounds it (seoul_roof_slot's
                           # bisection lands far closer)
 RIGHT, LEFT = "right", "left"   # a tower edge's clockwise and counter-clockwise ends, seen from the root
 SPINE = "spine"
@@ -133,7 +134,7 @@ class Params(NamedTuple):
 
 class Seat(NamedTuple):
     """A tower's input: its key, its drum-side face (a plan chain CCW about the root, end to end over the face's span),
-    its tower edge (the roof's edge along that face, slot_edge's chain over the same rays), its spine's plan bearing
+    its tower edge (the roof's edge along that face, seoul_roof_slot's chain over the same rays), its spine's plan bearing
     (radians) and S along its edge."""
     key: str
     face: Sequence[Point2]
@@ -267,167 +268,11 @@ def nearest_chain(root: Point2, outlines: Sequence[Sequence[Point2]], a_right: f
     return out
 
 
-def _outside(outlines: Sequence[Sequence[Point2]], p: Point2) -> float:
-    """The least distance from p to the outlines, negative inside any of them."""
-    return min(polygon_distance(poly, p) for poly in outlines)
-
-
-KeepOff = Sequence[tuple[Sequence[Point2], float]]   # (polygon, gap): a tower edge stays gap outside each polygon
-
-
-def _edge_distance(px: float, py: float, a: Point2, b: Point2) -> float:
-    """p's distance to the edge ab, as boundary_distance measures it."""
-    ax, ay = a[0], a[1]
-    ex, ey = b[0] - ax, b[1] - ay
-    ll = ex * ex + ey * ey
-    u = 0.0 if ll < EPS else max(0.0, min(1.0, ((px - ax) * ex + (py - ay) * ey) / ll))
-    return math.hypot(px - (ax + u * ex), py - (ay + u * ey))
-
-
-def _near_edge(px: float, py: float, a: Point2, b: Point2, reach: float) -> bool:
-    """Whether p lies within reach of the edge ab's box (further off, p is more than reach from the edge)."""
-    return (min(a[0], b[0]) - reach <= px <= max(a[0], b[0]) + reach
-            and min(a[1], b[1]) - reach <= py <= max(a[1], b[1]) + reach)
-
-
-def _distance_under(poly: Sequence[Point2], p: Point2, limit: float) -> bool:
-    """Whether polygon_distance(poly, p) < limit, for limit > 0: p inside, or an edge nearer than limit (an edge whose
-    box p lies more than limit and BOX_MARGIN off is further than limit whatever the rounding, so it is skipped)."""
-    px, py = p[0], p[1]
-    reach = limit + BOX_MARGIN
-    n = len(poly)
-    for k in range(n):
-        a, b = poly[k], poly[(k + 1) % n]
-        if _near_edge(px, py, a, b, reach) and _edge_distance(px, py, a, b) < limit:
-            return True
-    return point_in_polygon(poly, p)
-
-
-def _outside_over(outlines: Sequence[Sequence[Point2]], p: Point2, limit: float) -> bool:
-    """Whether _outside(outlines, p) > limit."""
-    if limit < 0:
-        return _outside(outlines, p) > limit
-    return not any(_distance_under(poly, p, math.nextafter(limit, math.inf)) for poly in outlines)
-
-
-def _capsule_entry(root: Point2, d: Point2, a: Point2, b: Point2, gap: float) -> float:
-    """How far along the ray from root (unit direction d) it first comes within gap of the segment ab (inf when it
-    never does): the nearer of its crossings of the circles round a and b and of the two sides gap off the segment."""
-    if _point_segment(root, a, b) <= gap:
-        return 0.0
-    best = math.inf
-    for c in (a, b):
-        w = _sub(c, root)
-        along = w[0] * d[0] + w[1] * d[1]
-        disc = along * along - (w[0] * w[0] + w[1] * w[1] - gap * gap)
-        if disc >= 0.0 and along - math.sqrt(disc) >= 0.0:
-            best = min(best, along - math.sqrt(disc))
-    e = _sub(b, a)
-    ln = math.hypot(e[0], e[1])
-    if ln < EPS:
-        return best
-    n = (-e[1] / ln, e[0] / ln)
-    dn = d[0] * n[0] + d[1] * n[1]
-    if abs(dn) < EPS:
-        return best
-    for side in (-gap, gap):
-        t = ((a[0] + side * n[0] - root[0]) * n[0] + (a[1] + side * n[1] - root[1]) * n[1]) / dn
-        q = (root[0] + t * d[0], root[1] + t * d[1])
-        u = ((q[0] - a[0]) * e[0] + (q[1] - a[1]) * e[1]) / (ln * ln)
-        if t >= 0.0 and 0.0 <= u <= 1.0:
-            best = min(best, t)
-    return best
-
-
-def _keep_off_entry(root: Point2, d: Point2, keep_off: KeepOff) -> float:
-    """How far along the ray from root (unit direction d) it first comes within a keep_off polygon's gap of it."""
-    return min([math.inf] + [_capsule_entry(root, d, poly[k], poly[(k + 1) % len(poly)], gap)
-                             for poly, gap in keep_off for k in range(len(poly))])
-
-
-def _slot_point(root: Point2, outlines: Sequence[Sequence[Point2]], a: float, slot: float,
-                keep_off: KeepOff = ()) -> Point2:
-    """The point on the ray from root at bearing a slot from the nearest of the outlines, short of where the ray first
-    comes within a keep_off polygon's gap of it (bisection between root and the nearer of the outlines' nearest
-    crossing and that entry)."""
-    d = (math.cos(a), math.sin(a))
-    lo, hi = 0.0, min([nearest_hit(root, poly, a) for poly in outlines] + [_keep_off_entry(root, d, keep_off)])
-    for _ in range(SLOT_ITERATIONS):
-        mid = (lo + hi) / 2
-        if _outside_over(outlines, (root[0] + mid * d[0], root[1] + mid * d[1]), slot):
-            lo = mid
-        else:
-            hi = mid
-    return (root[0] + lo * d[0], root[1] + lo * d[1])
-
-
 def _point_segment(p: Point2, a: Point2, b: Point2) -> float:
     e = _sub(b, a)
     ll = e[0] * e[0] + e[1] * e[1]
     u = 0.0 if ll < EPS else max(0.0, min(1.0, ((p[0] - a[0]) * e[0] + (p[1] - a[1]) * e[1]) / ll))
     return math.dist(p, (a[0] + u * e[0], a[1] + u * e[1]))
-
-
-def chord_clear(outlines: Sequence[Sequence[Point2]], a: Point2, b: Point2) -> float:
-    """The least distance from the chord ab to the outlines: its midpoint's and its ends' (negative inside one), and
-    every outline vertex's to the chord."""
-    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    out = min(_outside(outlines, p) for p in (a, mid, b))
-    return min([out] + [_point_segment(v, a, b) for poly in outlines for v in poly])
-
-
-def _chord_under(outlines: Sequence[Sequence[Point2]], a: Point2, b: Point2, limit: float) -> bool:
-    """Whether chord_clear(outlines, a, b) < limit: an end or the midpoint nearer than limit to an outline (or inside
-    one), or an outline vertex nearer than limit to the chord (a vertex more than limit and BOX_MARGIN off the chord's
-    box is further than limit whatever the rounding, so it is skipped)."""
-    if limit <= 0:
-        return chord_clear(outlines, a, b) < limit
-    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    if any(_distance_under(poly, p, limit) for p in (a, mid, b) for poly in outlines):
-        return True
-    reach = limit + BOX_MARGIN
-    return any(_near_edge(v[0], v[1], a, b, reach) and _point_segment(v, a, b) < limit for poly in outlines for v in poly)
-
-
-def _dips(outlines: Sequence[Sequence[Point2]], keep_off: KeepOff, a: Point2, b: Point2, slot: float,
-          sag: float) -> bool:
-    """Whether the chord ab comes closer than slot less sag to the outlines, or than a keep_off polygon's gap less sag
-    to it (chord_clear, through _chord_under)."""
-    if _chord_under(outlines, a, b, slot - sag):
-        return True
-    return any(_chord_under([poly], a, b, gap - sag) for poly, gap in keep_off)
-
-
-def slot_edge(root: Point2, outlines: Sequence[Sequence[Point2]], a_right: float, a_left: float, slot: float,
-              step: float, sag: float, keep_off: KeepOff = ()) -> list[Point2]:
-    """The roof's edge along a tower: on each ray from root between a_right and a_left (the ends, a ray every step and
-    one through each vertex of each outline's near chain and of each keep_off polygon inside the span), the point slot
-    from the nearest of the outlines and each keep_off polygon's gap outside it, CCW about root; then, pass by pass (at
-    most SLOT_REFINE), a ray halfway between the two ends of every chord that comes closer than slot less sag to the
-    outlines or than a keep_off polygon's gap less sag to it (chord_clear), until none does."""
-    span = ccw_from(a_right, a_left)
-    offs = {0.0, span} | {span * j / math.ceil(span / step) for j in range(1, math.ceil(span / step))}
-    for poly in outlines:
-        for v in near_chain(root, poly, a_right, a_left)[1:-1]:
-            offs.add(ccw_from(a_right, math.atan2(v[1] - root[1], v[0] - root[0])))
-    for poly, _ in keep_off:
-        offs |= {o for o in (ccw_from(a_right, math.atan2(v[1] - root[1], v[0] - root[0])) for v in poly) if o < span}
-    pts = {off: _slot_point(root, outlines, a_right + off, slot, keep_off) for off in offs}
-    for _ in range(SLOT_REFINE):
-        order = sorted(pts)
-        dips = [(o0 + o1) / 2 for o0, o1 in zip(order, order[1:])
-                if math.dist(pts[o0], pts[o1]) > NEAR_TOL and _dips(outlines, keep_off, pts[o0], pts[o1], slot, sag)]
-        if len(dips) == 0:
-            break
-        pts.update({off: _slot_point(root, outlines, a_right + off, slot, keep_off) for off in dips})
-    else:
-        raise ValueError("seoul_roof_geom: the tower edge still dips under its slot after %d passes" % SLOT_REFINE)
-    out: list[Point2] = []
-    for off in sorted(pts):
-        p = pts[off]
-        if len(out) == 0 or math.dist(out[-1], p) > NEAR_TOL:
-            out.append(p)
-    return out
 
 
 def along_chain(chain: Sequence[Point2], dist: float) -> Point2:
@@ -578,7 +423,8 @@ class Shell:
         self._returns: dict[int, _Return] = {}
         self._returns = self._find_returns()
         self._fans = {id(e.chain): Fan(self.root, e.chain) for e in self.edges}   # by the edges' chains (held)
-        self._eases = {k: self._corner_rise(k) for k in self._returns}
+        self._eases = {k: window.corner_rise(self.edge_radius, r.ray, TANGENT_STEP) for k, r in self._returns.items()}
+        self._bridges = {k: b for k in self._returns for b in [self._bridge(k)] if b is not None}
         self.r_in = min(self._grid_radii()) - EPS
         self._table()
 
@@ -805,25 +651,28 @@ class Shell:
         """The smoothing window's half-width in bearing at (theta, r) (module docstring)."""
         t = wrap(theta)
         sector = self.sector(t)
-        return self._window_in(self._window_radius(sector, t, self._radius_in(sector, t)), r)
+        return self._window_in(self._window_radius(sector, t, self._radius_in(sector, t), r), r)
 
-    def _corner_rise(self, k: int) -> float:
-        """How much R's slope in bearing rises across return k's E (its corner points at the root), else 0."""
-        ray, h = self._returns[k].ray, TANGENT_STEP
-        r0 = self.edge_radius(ray)
-        return max(0.0, (self.edge_radius(ray + h) - 2.0 * r0 + self.edge_radius(ray - h)) / h)
+    def _bridge(self, k: int) -> Optional[window.Bridge]:
+        """Return k's bridge across J's beak, from the return's middle as far again past J's ray (seoul_roof_window),
+        or None where J's corner doesn't point away from the root."""
+        ret = self._returns[k]
+        aj, half = ret.ray + ret.width, ret.width / 2
+        if window.corner_fall(self.edge_radius, aj, TANGENT_STEP) <= 0.0:
+            return None
+        return window.bridge_of(self.edge_radius, aj - half, aj + half, TANGENT_STEP)
 
-    def _window_radius(self, sector: tuple[str, int, float], theta: float, radius: float) -> float:
-        """The R the outline window reads at bearing theta (wrapped; sector(theta)'s, R radius there): R, eased off
-        E's corner over a return's first half (module docstring)."""
+    def _window_radius(self, sector: tuple[str, int, float], theta: float, radius: float, r: float) -> float:
+        """The R the outline window reads at (theta, r) (theta wrapped; sector(theta)'s, R radius there): R, eased off
+        E's corner over a return's first half and bridged under J's beak (seoul_roof_window)."""
+        for b in self._bridges.values():
+            off = ccw_from(b.start, theta)
+            if off < b.width:
+                return window.blended(radius, b.radius(off), radius - r, self.params.outline_band)
         kind, k, _ = sector
         if kind != RETURN_KIND:
             return radius
-        span = self._returns[k].width / 2
-        x = ccw_from(self._returns[k].ray, theta)
-        if x >= span:
-            return radius
-        return radius - self._eases[k] * x * (1.0 - x / span) ** 2
+        return window.eased(radius, self._eases[k], ccw_from(self._returns[k].ray, theta), self._returns[k].width / 2)
 
     def _window_in(self, edge_r: float, r: float) -> float:
         """_window at radius r on a bearing whose R is edge_r."""
@@ -838,7 +687,7 @@ class Shell:
         sector = self.sector(t)
         radius = self._radius_in(sector, t)   # one bearing's: _k's radius and _window's are the same value
         exact = self._k_in(sector, radius)
-        w = self._window_in(self._window_radius(sector, t, radius), r)
+        w = self._window_in(self._window_radius(sector, t, radius, r), r)
         if w <= 0.0:
             return exact
         blend = BLEND_STEPS * self._step

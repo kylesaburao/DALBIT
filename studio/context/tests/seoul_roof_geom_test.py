@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Offline test of studio/context/seoul_roof_geom.py on three stand-in hexagonal towers round a root: the surface's
+"""Offline test of studio/context/seoul_roof_geom.py (with seoul_roof_slot's tower edges and seoul_roof_window's
+outline window at the return's corners) on three stand-in hexagonal towers round a root: the surface's
 heights (the centre, the tower edges, the mouths' crowns), its continuity and its normals' continuity inside the
 smoothing radius, the springs on the faces, the tower edges (their points and chords) slot off the towers and a tower
 edge kept a gap off a member standing in front of its tower (slot_edge's keep_off), the rib families entering by their
@@ -7,7 +8,9 @@ own towers and crossing, the nodes on both ribs and on the surface, the convex p
 raised tiles' density and the prism distance; and a shell with an arrival axis (brief 59 item 4): its mouth symmetric
 about the axis in R and Z, E at its clockwise end's radius, the level return from E to J on the next tower's edge, R and
 S continuous across E and J (no crease beyond what the outline window leaves at an ordinary spring), the return's end
-cut parallel to the landing member's arrival face, the outline, its convex pieces and the lattice with the return.
+cut parallel to the landing member's arrival face, the outline, its convex pieces and the lattice with the return; and
+the window's ease and bridge on their own (a corner's rise and fall, the bridge meeting R's value and slope at its ends,
+the blend closing on the outline).
 Run from the repo root: python3 studio/context/tests/seoul_roof_geom_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -23,6 +26,8 @@ sys.path.insert(0, os.path.dirname(HERE))
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_lattice as lattice  # noqa: E402
 import seoul_roof_pieces as roof_pieces  # noqa: E402
+import seoul_roof_slot as slot  # noqa: E402
+import seoul_roof_window as window  # noqa: E402
 
 ROOT = (100.0, -50.0)
 TOWER_R, TOWER_SIZE, TOWER_SIDES = 380.0, 130.0, 6   # stand-in towers: hexagons this far out, this circumradius
@@ -56,6 +61,10 @@ RAY_EPS = 1e-7            # radians either side of E's and J's rays R's continui
 RAY_JUMP = 1e-4           # studs R may move over RAY_EPS there
 CREASE_RADII = (0.25, 0.5, 0.75)   # shares of OUTLINE_BAND in from the outline the crease is measured at
 CUT_DEPTH = 3.3           # the return's end stands this far off the landing member's arrival face (a shoe's depth)
+BEAK_R, BEAK_RISE, BEAK_FALL = 270.0, 200.0, 1500.0   # the stand-in beak: R at its peak, its slope (per radian) before
+BEAK_END, BEAK_HALF = 0.004, 0.04                     # and after; it falls this far past the peak; the bridge's half span
+BEAK_STEP = 1e-7          # radians: the bridge's slope at its ends is read over this step
+BEAK_SLOPE_TOL = 1e-2     # per radian: how far that slope may stand off R's (the step's own error is under a tenth)
 
 failures = []
 
@@ -80,7 +89,7 @@ def build(pushes=(0.0,) * len(BEARINGS)):
         poly = hexagon(deg, pushes[n])
         a, h = math.radians(deg), math.radians(HALF_DEG)
         face = geom.near_chain(ROOT, poly, a - h, a + h)
-        edge = geom.slot_edge(ROOT, [poly], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG)
+        edge = slot.slot_edge(ROOT, [poly], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG)
         towers.append(poly)
         seats.append(geom.Seat("T%d" % n, face, edge, a, DECK))
     return towers, geom.Shell(ROOT, seats, PARAMS)
@@ -144,7 +153,7 @@ def test_springs_and_edges(towers, s):
         for p in s.tower_edge(i):
             check(abs(geom.polygon_distance(poly, p) - SLOT) < 1e-5, "tower %d's edge is the slot off it" % i)
         edge = s.tower_edge(i)
-        least = min(geom.chord_clear([poly], a, b) for a, b in zip(edge, edge[1:]))
+        least = min(slot.chord_clear([poly], a, b) for a, b in zip(edge, edge[1:]))
         check(least >= SLOT - SAG, "tower %d's edge chords stay the slot off it (least %.5f)" % (i, least))
         d = s.mouth_dir(i, geom.LEFT)
         check(abs(math.hypot(*d) - 1.0) < TOL, "the mouth direction is a unit vector")
@@ -162,12 +171,12 @@ def test_keep_off(towers):
     near = geom.nearest_hit(ROOT, poly, a) - MEMBER_BACK
     box = roof_pieces.rect_corners((ROOT[0] + near * math.cos(a), ROOT[1] + near * math.sin(a)), MEMBER_DEPTH, MEMBER_WIDTH,
                             math.degrees(a))
-    edge = geom.slot_edge(ROOT, [poly], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG, [(box, MEMBER_GAP)])
+    edge = slot.slot_edge(ROOT, [poly], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG, [(box, MEMBER_GAP)])
     to_box = [geom.polygon_distance(box, p) for p in edge]
     check(min(to_box) >= MEMBER_GAP - 1e-5 and abs(min(to_box) - MEMBER_GAP) < 1e-5,
           "keep_off: the tower edge's points stay at least the member's gap off it and touch it (least %.5f)"
           % min(to_box))
-    least = min(geom.chord_clear([box], p, q) for p, q in zip(edge, edge[1:]))
+    least = min(slot.chord_clear([box], p, q) for p, q in zip(edge, edge[1:]))
     check(least >= MEMBER_GAP - SAG, "keep_off: the chords stay the member's gap off it (least %.5f)" % least)
     to_tower = [geom.polygon_distance(poly, p) for p in edge]
     check(min(to_tower) >= SLOT - 1e-5, "keep_off: the edge stays the slot off the tower (least %.5f)" % min(to_tower))
@@ -300,7 +309,7 @@ def arrival_shell():
     towers, s = build(tuple(ARRIVAL_PUSH if n == nxt else 0.0 for n in range(len(BEARINGS))))
     a, h = math.radians(BEARINGS[nxt]), math.radians(HALF_DEG)
     member, keep = landing_member(towers[nxt], s.edges[nxt].a0)
-    edge = geom.slot_edge(ROOT, [towers[nxt]], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG, [(keep, MEMBER_GAP)])
+    edge = slot.slot_edge(ROOT, [towers[nxt]], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG, [(keep, MEMBER_GAP)])
     seats = [seat._replace(edge=edge, members=(member,)) if n == nxt else seat for n, seat in enumerate(s.seats)]
     windowed = PARAMS._replace(outline_band=OUTLINE_BAND, outline_slope=OUTLINE_SLOPE)
     w = geom.Shell(ROOT, seats, windowed)
@@ -412,6 +421,30 @@ def test_cut(a):
           "follows R across it (the real roof's eased corner: seoul_roof_test)")
 
 
+def test_window_bridge():
+    """seoul_roof_window on a stand-in beak (R rising to a peak at bearing 0, then falling faster, then flat): the
+    corner's rise and fall by its sign, the bridge meeting R's value and slope at both ends, the blend R on the outline
+    and the bridge a band in, and E's ease nothing at its span's end."""
+    def beak(a):
+        return BEAK_R + BEAK_RISE * a if a < 0.0 else BEAK_R - BEAK_FALL * min(a, BEAK_END)
+    h = geom.TANGENT_STEP
+    check(window.corner_fall(beak, 0.0, h) > 0.0 and window.corner_rise(beak, 0.0, h) == 0.0,
+          "a beak's corner falls across its ray and doesn't rise")
+    b = window.bridge_of(beak, -BEAK_HALF, BEAK_HALF, h)
+    ends = (abs(b.radius(0.0) - beak(-BEAK_HALF)), abs(b.radius(b.width) - beak(BEAK_HALF)))
+    q = BEAK_STEP
+    slopes = (abs((b.radius(q) - b.radius(0.0)) / q - BEAK_RISE), abs((b.radius(b.width) - b.radius(b.width - q)) / q))
+    # Catches a bridge that jumps or turns at its ends (the window would crease S where it hands back to R).
+    check(max(ends) < TOL and max(slopes) < BEAK_SLOPE_TOL, "the bridge meets R and its slope at both ends (%.2e, %.2e)"
+          % (max(ends), max(slopes)))
+    r, br = beak(0.0), b.radius(BEAK_HALF)
+    check(window.blended(r, br, 0.0, OUTLINE_BAND) == r and abs(window.blended(r, br, OUTLINE_BAND, OUTLINE_BAND) - br)
+          < TOL and window.blended(r, br, OUTLINE_BAND, 0.0) == r,
+          "the blend reads R on the outline (and without a band) and the bridge a band in")
+    check(window.eased(r, 1.0, BEAK_HALF, BEAK_HALF) == r and window.eased(r, 1.0, BEAK_HALF / 2, BEAK_HALF) < r,
+          "E's ease takes R back inside its span and nothing at its end")
+
+
 def test_arrival_outline(a):
     outline = a.outline(PER_MOUTH)
     e, j = a.return_edge(ARRIVAL_MOUTH)
@@ -428,6 +461,7 @@ def main():
     test_return_smooth(a)
     test_cut(a)
     test_arrival_outline(a)
+    test_window_bridge()
     test_fan(s)
     test_distances()
     test_heights(towers, s)
