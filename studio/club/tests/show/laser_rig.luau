@@ -3,8 +3,8 @@
 -- Kit's LaserRigNames and ShowVenues.<id>.Rig), on the real Kit and plan and the illustrative fixture
 -- studio/club/tests/show/fixtures/laserrig.luau: every name is its own single definition; each venue's sets, aims,
 -- clusters, mounts, mirror rule and anchors resolve to Kit's names; the built sets (today's, the deck's Centre, brief 55
--- item 20, and ECLIPSE's booth and walls, brief 55 item 5) are live and every other new set off; each fan's beams the
--- plan's; the clearances derive from Plan.AVATAR_H and the rigs' heights; the stadium's rows (today's 72 and the
+-- item 20, the rim's Edge, brief 51 item 49, and ECLIPSE's booth and walls, brief 55 item 5) are live and none is off;
+-- each fan's beams the plan's; the clearances derive from Plan.AVATAR_H and the rigs' heights; the stadium's rows (today's 72 and the
 -- fixture's) read as emitters with their sets' counts, aims, clusters and half-turn partners, the plan's own rows of each
 -- live new set likewise, its anchors as the engine's record; ECLIPSE's tuples in the contract's layout, its anchors read
 -- and a plan without them warned; ECLIPSE's real plan (render_plan.py's emitters and anchors) as emitters: counts,
@@ -73,11 +73,12 @@ end
 
 local SETS, AIMS, CLUSTERS = valuesOf(NAMES.Set), valuesOf(NAMES.Aim), valuesOf(NAMES.Cluster)
 local MIRRORS, ONS, ANCHORS = valuesOf(NAMES.Mirror), valuesOf(NAMES.On), valuesOf(NAMES.Anchor)
--- the sets Kit has live: the stadium's towers and the deck's Centre (brief 55 item 20), and ECLIPSE's stacks, booth and
--- walls (brief 55 item 5's rebuild)
+-- the sets Kit has live: the stadium's towers, the deck's Centre (brief 55 item 20) and the floor rim's Edge (brief 51
+-- items 44 and 49), and ECLIPSE's stacks, booth and walls (brief 55 item 5's rebuild)
 local LIVE = {
 	[NAMES.Set.Towers] = true,
 	[NAMES.Set.Centre] = true,
+	[NAMES.Set.Edge] = true,
 	[NAMES.Set.Stacks] = true,
 	[NAMES.Set.Booth] = true,
 	[NAMES.Set.Walls] = true,
