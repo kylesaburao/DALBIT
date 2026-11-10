@@ -9,10 +9,12 @@ A pier, on its bearing's frame (t across, r out), PIER_W across and PIER_D deep:
   over a joint, and on the arch beam on the arch, where a bronze saddle fills between the sloping beam's top and the
   shoe's level underside;
 - its shaft, from the shoe to the ring beam's underside (its part inside the glazing line stopping under the concourse
-  roof and standing again on it, so the roof runs through): two oak halves either side of a bronze core one
-  seoul_roof_edges.JOINT_REVEAL wide and CORE_INSET inside the outer and inner faces, so the core shows as a reveal
-  down both; the oak in lifts of the grade pier's lift height (PIER_LIFTS at grade), a bronze band in each reveal
-  between lifts, CORE_INSET inside the faces;
+  roof and standing again on it, so the roof runs through): two halves either side of a core one
+  seoul_roof_edges.JOINT_REVEAL wide and CORE_INSET inside the outer and inner faces, so the core shows as a reveal,
+  a flute, down both (item 54):
+  - below the concourse roof's top, part of the base: Charcoal concrete halves and core in one lift;
+  - above it: oak halves round a bronze core, the oak in lifts of the grade pier's lift height (PIER_LIFTS at grade),
+    a bronze band in each reveal between lifts, CORE_INSET inside the faces;
 - its head: the halves and the core run on, inside and outside the ring beam (clear of its faces), to its top;
 - the arrival's two piers (KIND_ARRIVAL) stand at the archive jambs' radius, outside the drum: the shaft rises to the
   ring beam's top, and an oak tie (halves round a core) spans from the ring beam's outer face to the pier's inner
@@ -71,8 +73,26 @@ def _box(ctx: Any, rec: wall.Record, deg: float, t: Span, r: Span, z: Span, st: 
         wall.ray_box(ctx, rec, deg, t, (drum.R_IN, r[1]), (max(z[0], lo), min(z[1], hi)), st, component)
 
 
+def _base_shaft(ctx: Any, rec: wall.Record, plan: wall.Plan, deg: float, r: Span, z: Span, sid: str,
+                model: int) -> None:
+    """The shaft's Charcoal part over z (item 54): its halves and its core in one lift."""
+    c = plan.inset
+    st = rec.style(wall.CHARCOAL, wall.LOCKED, sid, wall.C_PIER_BASE, model)
+    for t in _halves(plan):
+        _box(ctx, rec, deg, t, r, z, st, wall.C_PIER_BASE)
+    core = rec.style(wall.CHARCOAL, wall.LOCKED, sid, wall.C_PIER_BASE_CORE, model)
+    _box(ctx, rec, deg, (-plan.reveal / 2, plan.reveal / 2), (r[0] + c, r[1] - c), z, core, wall.C_PIER_BASE_CORE)
+
+
 def _shaft(ctx: Any, rec: wall.Record, plan: wall.Plan, deg: float, r: Span, z: Span, sid: str, model: int) -> None:
-    """The shaft over z in lifts, a bronze band in each reveal between them, the core full height."""
+    """The shaft over z: Charcoal below the concourse roof's top, oak above it in lifts, a bronze band in each reveal
+    between them, the bronze core the oak's full height."""
+    split = dims.CONCOURSE_ROOF_TOP
+    if z[0] < split:
+        _base_shaft(ctx, rec, plan, deg, r, (z[0], min(z[1], split)), sid, model)
+        z = (split, z[1])
+    if z[1] - z[0] < drum.MIN_PIECE:
+        return
     g, c = plan.reveal, plan.inset
     lifts = max(1, round((z[1] - z[0]) / plan.lift_h))
     lift = (z[1] - z[0] - (lifts - 1) * g) / lifts

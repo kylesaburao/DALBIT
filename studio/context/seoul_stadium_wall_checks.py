@@ -1,7 +1,8 @@
-"""The outer wall's checks (brief 56 items 18, 26 and 30): they rebuild the wall on a fresh writer (ctx.rows()) and
-read it through the writer, so they do not depend on the section tables' row format. seoul_stadium_wall.checks is the
-entry the facade calls; it delegates here. The section's own checks (seoul_stadium._section_checks) hold the wall
-against every other stadium part: no coplanar overlap, no two parts interpenetrating, the joints' lanes and towers.
+"""The outer wall's checks (brief 56 items 18, 26, 30 and 49 to 56): they rebuild the drum and then the wall on one
+fresh writer (ctx.rows()) and read it through the writer, so they do not depend on the section tables' row format.
+seoul_stadium_wall.checks is the entry the facade calls; it delegates here. The section's own checks
+(seoul_stadium._section_checks) hold the wall against every other stadium part: no coplanar overlap, no two parts
+interpenetrating, the joints' lanes and towers.
 
 API
 - checks(ctx, tables) -> list[(bool, str)]: `tables` is not read.
@@ -13,7 +14,9 @@ API
   - louvres (items 15 and 35): every louvre's corners inside seoul_stadium_wall_dims.louvre_r's band, along its ray;
   - parts (items 18 and 30): every model at most seoul_plan.CHUNK parts, the total against seoul_stadium.WALL_BUDGET,
     reported against item 18's 10,000 to 14,000 with each component's count;
-  - no coplanar overlap and no two parts interpenetrating among the wall's own parts.
+  - show lines (items 50 to 56 and 63): every run of seoul_stadium_wall_strips.ROLES has a strip, each run's count;
+  - no coplanar overlap and no two parts interpenetrating among the wall's parts and the drum's (the base and its lit
+    grooves' and band's strips, the end screens, the concourse roof).
 
 Units: archive metres and degrees; plan studs back to metres through ctx.
 """
@@ -32,7 +35,10 @@ import seoul_stadium_floor as floor
 import seoul_stadium_geom as geom
 import seoul_stadium_joints as joints
 import seoul_stadium_wall as wall
+import seoul_stadium_wall_dims as wdims
 import seoul_stadium_wall_grid as grid
+import seoul_stadium_wall_lines as lines
+import seoul_stadium_wall_strips as strips
 
 Check = tuple[bool, str]
 ITEM_18 = (10000, 14000)   # brief 56 item 18: the parts the director's estimate added (reported, not a limit)
@@ -121,7 +127,7 @@ def _check_louvres(ctx: Any, rec: wall.Record, plan: wall.Plan) -> list[Check]:
     for i in rec.louvres:
         for p in rec.w.corners(i):
             r = math.hypot((oy - p[1]) / per_m, (p[0] - ox) / per_m)
-            if r < lo - BAND_TOL or r > math.hypot(hi, drum.FIN_T / 2) + BAND_TOL:
+            if r < lo - BAND_TOL or r > math.hypot(hi, plan.m(wdims.LOUVRE_T) / 2) + BAND_TOL:
                 bad.append(i)
                 break
     return [(len(bad) == 0 and len(rec.louvres) > 0, "%d louvres, every corner inside the set-back band r %.3f to "
@@ -144,19 +150,32 @@ def _check_parts(rec: wall.Record) -> list[Check]:
                  total, stadium.WALL_BUDGET, ITEM_18[0], ITEM_18[1], rec.lights, parts, rec.dropped))]
 
 
-def _check_overlaps(rec: wall.Record) -> list[Check]:
-    rows_ = [rec.w.part(i) for i in rec.parts]
+def _check_lines(rec: wall.Record) -> list[Check]:
+    empty = [lines.line_model(role, n) for role in strips.ROLES for n in range(1, lines.count(role) + 1)
+             if rec.counts.get(lines.line_model(role, n), 0) == 0]
+    listing = ", ".join("%s %d" % kv for kv in rec.written.items())
+    return [(len(empty) == 0, "every white show line run has its strips, one a sample (%s; empty %s)" % (
+        listing, _listed(empty)))]
+
+
+def _check_overlaps(rec: wall.Record, others: Sequence[int]) -> list[Check]:
+    every = list(rec.parts) + list(others)
+    rows_ = [rec.w.part(i) for i in every]
     flat = sc.coplanar(rows_, rows.corners)
     deep = sc.solids(rows_, rows.corners)
-    pairs = [(rec.parts[i - 1], rec.parts[j - 1]) for i, j, _ in flat["offenders"]]
-    into = [(rec.parts[i - 1], rec.parts[j - 1], round(d, 4)) for i, j, d in deep["offenders"]]
-    return [(len(pairs) == 0, "no coplanar overlap among the wall's %d parts (%s)" % (flat["checked"], _listed(pairs))),
-            (len(into) == 0, "no two of the wall's parts interpenetrate (%s)" % _listed(into))]
+    pairs = [(every[i - 1], every[j - 1]) for i, j, _ in flat["offenders"]]
+    into = [(every[i - 1], every[j - 1], round(d, 4)) for i, j, d in deep["offenders"]]
+    return [(len(pairs) == 0, "no coplanar overlap among the wall's and the drum's %d parts (%s)" % (
+        flat["checked"], _listed(pairs))),
+            (len(into) == 0, "no two of the wall's and the drum's parts interpenetrate (%s)" % _listed(into))]
 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
     """The wall's checks (module docstring)."""
-    rec, plan = wall.emit(ctx, ctx.rows())
+    w = ctx.rows()
+    drum_rec, _ = drum.emit(ctx, w)
+    rec, plan = wall.emit(ctx, w)
     solids = _solids(ctx, rec)
     return (_check_piers(rec, plan) + _check_openings(solids, plan) + _check_lanes(solids, plan)
-            + _check_louvres(ctx, rec, plan) + _check_parts(rec) + _check_overlaps(rec))
+            + _check_louvres(ctx, rec, plan) + _check_parts(rec) + _check_lines(rec)
+            + _check_overlaps(rec, drum_rec.parts))

@@ -1,19 +1,13 @@
 """The Seoul 2100 stadium's drum and concourse hall (brief 42, s2; answers 14, 15, 18, 55 to 57, 88, 89, 99 and 106;
-brief 56 items 12, 36 and 39): their rows on a seoul_rows writer, from the archive's stadium.* objects (read through ctx) and the shared values in
-seoul_stadium_dims.
+brief 56 items 12, 36, 39, 49 and 50): their rows on a seoul_rows writer, from the archive's stadium.* objects (read
+through ctx) and the shared values in seoul_stadium_dims.
 
 What it owns
 - Drum01..DrumNN (SECTORS equal angular sectors from archive 0 degrees, Atomic, parent 0):
-  - the oak base (brief 56 item 36) in the glazing line (stadium.perimeter_fascia.*): per facet of the
-    dims.RING_FACETS-gon, from dims.SLAB_TOP to dims.CONCOURSE_ROOF_TOP, solid Oak in three courses: a kick up to the
-    piers' shoes' top (pier_shoe_top), a panel to dims.CONCOURSE_CLEAR and a lintel to the concourse roof's top. A bay
+  - the base (brief 56 items 36, 49 and 50): the fluted Charcoal concrete in the glazing line from dims.SLAB_TOP to
+    dims.CONCOURSE_ROOF_TOP, between the outer piers, built here by seoul_stadium_wall_base (its docstring). A bay
     keeps its archive arc's id; a bay in the archive's gaps takes HOUSE_ID % (H_BASE, n), n its facet's number from 1.
-    The kick and the panel stop at each opening's span (the entrances' glazing, framed in oak, is there); the lintel
-    runs over the openings. Every course stops at the outer piers standing at grade (seoul_stadium_wall_grid: the kick
-    at their shoes, the rest at their faces), and on every other bay line at a station: the oak stops
-    seoul_roof_edges.JOINT_REVEAL / 2 either side and a bronze core shows in the reveal, seoul_roof_edges.CORE_INSET
-    inside the base's faces, as at the roof's edge beams (item 44). Under the arch the base stops at its underside. The
-    arcs the facade omits (seoul_stadium.omitted) are not built.
+    The arcs the facade omits (seoul_stadium.omitted) keep no id.
   - the end screens (seoul_stadium_joints.screens): over each terrace end's bays, in the glazing line, from the
     terrace's floor to the wall's ring beam's underside (seoul_stadium_wall_dims.ring_beam_z): a sill, glass and a
     head per bay and a Stainless mullion on each bay line, cut round the outer piers (brief 56 item 39), so no player
@@ -37,7 +31,7 @@ What it owns
   ring at base and capital.
 
 Faces: every ring here is the dims.RING_FACETS-gon on dims.RING_PHASE. At vertex radius (a face mid-facet sits r *
-cos(half a facet) from the centre): the glazing's (the oak base's) inner and outer faces (dims.GLAZING_R -/+
+cos(half a facet) from the centre): the glazing's (the base's) inner and outer faces (dims.GLAZING_R -/+
 dims.GLAZING_T / 2), the plinth's inner face (dims.FIN_R0, the glazing's outer face), the roof's inner fascia
 (dims.INNER_FASCIA_R) and outer edge (the glazing's inner face), the cove's edges. At apothem (the face's distance
 mid-facet): the plinth's outer face and the strips in front of it.
@@ -63,8 +57,10 @@ API
   wells go down from the concourse floor, under the roof.
 - checks(ctx, tables) -> list[(bool, str)]: the entry the facade calls; seoul_stadium_drum_checks holds them.
 - For seoul_stadium_drum_checks: emit(ctx, w) -> (Record, Plan), and the plane helpers polar, theta, facet_of,
-  cross, clip, strip and span_region. For seoul_stadium_wall: Frame, Style, the elevation and radial emitters
-  (plane_rect, plane_pieces, parallelogram, radial_box) on any record with `w`, `add(model, indices)` and `dropped`.
+  cross, clip, strip and span_region. For seoul_stadium_wall and seoul_stadium_wall_base: Frame, Style, the elevation
+  and radial emitters (plane_rect, plane_pieces, parallelogram, radial_box, layer) on any record with `w`,
+  `add(model, indices)` and `dropped`; plane_box(ctx, fr, c, u, length, height, rho0, rho1) -> BoxArgs, the writer's
+  box arguments plane_rect writes; and the region helpers allowed, overlap and outside_region.
 - PLINTH_APOTHEM: the foot band's outer face (dims.outer_apothem()).
 
 Units: sizes are archive metres (named below with their reason or archive id, or from dims) and archive degrees (CCW
@@ -91,6 +87,7 @@ Region = list[HalfPlane]               # a convex region, the intersection of it
 Interval = tuple[float, float]
 Span = dict[str, Any]
 Check = tuple[bool, str]
+BoxArgs = tuple[float, float, float, float, float, float, float, float, float]  # a writer box's position, size, turn
 
 # --- archive roles and ids -----------------------------------------------------------------------------------------
 GROUP = "stadium"
@@ -99,11 +96,11 @@ ROLE_COLUMN = "perimeter_column"
 GEOM, CENTRE, SIZE, START = "geometry", "center", "size", "start_deg"
 ID = "id"
 HOUSE_ID = "house.stadium.%s.%03d"
-H_BASE, H_BASE_CORE, H_FOOT = "oak_base", "base_core", "foot_band"
+H_BASE, H_BASE_CORE, H_FOOT = "base", "base_core", "foot_band"
 H_ROOF, H_SCREEN = "concourse_roof", "end_screen"
 
 # Meta's ComponentType
-C_COLUMN, C_BASE, C_BASE_CORE = ROLE_COLUMN, "oak_base", "base_core"
+C_COLUMN, C_BASE, C_BASE_CORE = ROLE_COLUMN, "base", "base_core"
 C_PLINTH, C_FOOT_GLOW, C_FOOT_LIP = "plinth", "foot_glow", "foot_lip"
 C_ROOF, C_SOFFIT, C_COVE, C_BRASS = "roof_slab", "soffit", "cove", "brass_line"
 C_SCREEN = "end_screen"
@@ -128,11 +125,9 @@ GLASS = rows.FINISH_PALETTE + "Glass"
 STAINLESS = rows.FINISH_PALETTE + "Stainless"  # the end screens' members
 STONE = rows.FINISH_PALETTE + "BlackStone"     # the foot band's plinth and lip
 GLOW = rows.FINISH_PALETTE + "Glow"
-CHARCOAL = rows.FINISH_PALETTE + "Charcoal"    # the concourse roof slab and its soffit
+CHARCOAL = rows.FINISH_PALETTE + "Charcoal"    # the concourse roof slab and its soffit, the base (brief 56 item 49)
 CONCRETE = rows.FINISH_PALETTE + "Concrete"    # the columns' board-formed lifts
 BRASS = rows.FINISH_PALETTE + "Brass"
-OAK = rows.FINISH_PALETTE + rdims.OAK          # the oak base (brief 56 item 36: the roof's oak)
-BRONZE = rows.FINISH_PALETTE + rdims.BRONZE    # its station cores (the roof's dark bronze steel)
 LOCKED = rows.FLAG_STRUCTURAL
 PLAIN = ""
 GLASS_FLAGS = rows.FLAG_NO_SHADOW
@@ -546,15 +541,21 @@ def _plane_yaw(ctx: Any, fr: Frame) -> float:
     return ctx.yaw(math.degrees(math.atan2(fr.t[1], fr.t[0])) + QUARTER_TURN)
 
 
-def _plane_rect(ctx: Any, rec: Record, fr: Frame, c: Point, u: Point, length: float, height: float, rho0: float,
-                rho1: float, st: Style) -> int:
-    """A box in facet fr's elevation (s, z): centred on c, `length` along the unit direction u, `height` square to
-    it, across rho0..rho1."""
+def plane_box(ctx: Any, fr: Frame, c: Point, u: Point, length: float, height: float, rho0: float,
+              rho1: float) -> BoxArgs:
+    """The writer's box arguments for a box in facet fr's elevation (s, z): centred on c, `length` along the unit
+    direction u, `height` square to it, across rho0..rho1."""
     x, y = fr.at(c[0], (rho0 + rho1) / 2)
     px, py = ctx.xy(x, y)
     roll = math.degrees(math.atan2(-u[1], u[0]))  # local Y: u turned a quarter CCW, (-u_z, u_s), as (sin r, cos r)
-    i = rec.w.box(px, py, ctx.z(c[1]), ctx.studs(rho1 - rho0), ctx.studs(length), ctx.studs(height),
-                  _plane_yaw(ctx, fr), 0.0, roll, **_kw(st))
+    return (px, py, ctx.z(c[1]), ctx.studs(rho1 - rho0), ctx.studs(length), ctx.studs(height), _plane_yaw(ctx, fr),
+            0.0, roll)
+
+
+def _plane_rect(ctx: Any, rec: Record, fr: Frame, c: Point, u: Point, length: float, height: float, rho0: float,
+                rho1: float, st: Style) -> int:
+    """A box in facet fr's elevation (plane_box), written."""
+    i = rec.w.box(*plane_box(ctx, fr, c, u, length, height, rho0, rho1), **_kw(st))
     rec.add(st.model, [i])
     return i
 
@@ -672,73 +673,15 @@ def _chord_strip(ctx: Any, rec: Record, k: int, apothem: float, depth: float, z0
     return out
 
 
-# the elevation and radial emitters seoul_stadium_wall builds with (module docstring)
+# the elevation and radial emitters and the region helpers seoul_stadium_wall and its base build with (module
+# docstring)
 plane_rect, plane_pieces, parallelogram, radial_box = _plane_rect, _pieces, _parallelogram, _radial_box
+layer, allowed, overlap, outside_region = _layer, _allowed, _overlap, _outside_region
 
 
-# --- the oak base (brief 56 item 36) -------------------------------------------------------------------------------
+# --- the end screens -----------------------------------------------------------------------------------------------
 GLASS_RHO = ((T_EFF - GLASS_T) / 2, (T_EFF + GLASS_T) / 2)
 FULL_RHO = (0.0, T_EFF)
-
-
-class Course(NamedTuple):
-    """One of the base's courses: its z band and the regions it stops at (Plan's names)."""
-    z0: float
-    z1: float
-    keeps: tuple[str, ...]
-
-
-KEEP_SPANS, KEEP_SHOES, KEEP_PIERS, KEEP_STATIONS = "glazing_keep", "shoe_keep", "grade_keep", "station_keep"
-
-
-def _courses(plan: Plan) -> list[Course]:
-    """The kick (to the shoes' top), the panel (to the concourse's clear height) and the lintel over the openings."""
-    return [Course(dims.SLAB_TOP, plan.shoe_top, (KEEP_SPANS, KEEP_SHOES, KEEP_STATIONS)),
-            Course(plan.shoe_top, dims.CONCOURSE_CLEAR, (KEEP_SPANS, KEEP_PIERS, KEEP_STATIONS)),
-            Course(dims.CONCOURSE_CLEAR, dims.CONCOURSE_ROOF_TOP, (KEEP_PIERS, KEEP_STATIONS))]
-
-
-def _band_hole(fr: Frame, line: tuple[float, float, float, float], top: float) -> list[Point]:
-    """The arch's region in facet fr's elevation, from its underside up `top`, run a chord past each end."""
-    sa, sb, za, zb = line
-    k = (zb - za) / (sb - sa)
-    s0, s1 = -fr.length, 2 * fr.length
-    z0, z1 = za + k * (s0 - sa), za + k * (s1 - sa)
-    return [(s0, z0), (s1, z1), (s1, z1 + top), (s0, z0 + top)]
-
-
-def _base_bay(ctx: Any, rec: Record, plan: Plan, k: int) -> None:
-    """Facet k's oak base: each course between the regions it stops at, less the arch."""
-    fr = Frame(k, R_IN)
-    if _allowed(fr, 0.0, T_EFF, 0.0, fr.length, plan.glazing_keep) == [(0.0, fr.length)]:
-        rec.full.add(k)
-    line = plan.arch.line(k)
-    holes = [] if line is None else [_band_hole(fr, line, dims.DRUM_TOP)]
-    model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
-    st = rec.style(OAK, LOCKED, plan.bay_id(k), C_BASE, model)
-    for course in _courses(plan):
-        regions = [r for name in course.keeps for r in getattr(plan, name)]
-        for s0, s1 in _allowed(fr, 0.0, T_EFF, 0.0, fr.length, regions):
-            _layer(ctx, rec, fr, s0, s1, course.z0, course.z1, holes, FULL_RHO, st)
-
-
-def _base_core(ctx: Any, rec: Record, plan: Plan, j: int) -> None:
-    """The bronze core in station j's reveal, per course where the base stands both sides, under the arch."""
-    deg = theta(j)
-    k = j % dims.RING_FACETS
-    model = rec.model(MODEL_DRUM, deg + FACET_DEG / 2)
-    st = rec.style(BRONZE, LOCKED, HOUSE_ID % (H_BASE_CORE, k + 1), C_BASE_CORE, model)
-    inset = min(plan.core_inset, T_EFF / 2 - MIN_PIECE)
-    r0, r1 = R_IN + inset, R_OUT - inset
-    foot = geom.rect(*polar((r0 + r1) / 2, deg), r1 - r0, plan.reveal, deg)
-    under = [plan.arch.at(p) for p in foot]
-    arch_low = min([z for z in under if z is not None], default=math.inf)
-    for course in _courses(plan):
-        if KEEP_SPANS in course.keeps and any(_overlap(foot, region) > AREA_EPS for region in plan.glazing_keep):
-            continue
-        z1 = min(course.z1, arch_low)
-        if z1 - course.z0 >= MIN_PIECE:
-            _radial_box(ctx, rec, deg, r0, r1, plan.reveal, course.z0, z1, st)
 
 
 def _screen(ctx: Any, rec: Record, plan: Plan, screen: joints.Screen) -> None:
@@ -837,12 +780,11 @@ def _column(ctx: Any, rec: Record, obj: dict[str, Any]) -> None:
 
 # --- the build -----------------------------------------------------------------------------------------------------
 def emit(ctx: Any, w: Any) -> tuple[Record, Plan]:
+    import seoul_stadium_wall_base as base  # it imports this module, so it loads where it is read
+
     plan = Plan(ctx)
     rec = Record(w)
-    for k in range(dims.RING_FACETS):
-        _base_bay(ctx, rec, plan, k)
-    for j in plan.stations:
-        _base_core(ctx, rec, plan, j)
+    base.build(ctx, rec, plan)
     for k in range(dims.RING_FACETS):
         _foot_facet(ctx, rec, plan, k)
         _roof_facet(ctx, rec, k)
