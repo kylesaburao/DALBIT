@@ -1,0 +1,72 @@
+# Brief 55: lasers fire far more often, in both venues
+
+The user, 2026-11-09, after their own playtest: "it seems like the lasers fire only 5% of the time. While previous
+research indicated lasers to be relatively rare and on special events, this isn't exciting enough for a video game.
+Interview on increasing the fire rate."
+
+Brief 51 item 25 set lasers on for about two-thirds of a hard track, so 5% is also far below the design: part of the
+gap is likely a fault (candidates: item 92's latch darkening a laser and its mirror for the rest of a shape, item 72's
+shared flash budget, item 89's windows). The first step measures where the time goes.
+
+## The user's answers (2026-11-09)
+
+1. **Where:** "Both": the stadium (Hanmadang) and ECLIPSE both feel too sparse.
+2. **High-energy fire rate:** "Nearly always" (the rec): on through every build-up and drop and moving in most other
+   sections; dark only for short beats in breakdowns, like item 23's dark beat before a drop. Replaces item 25's "on
+   for roughly two-thirds of a hard track" and its "lasers dark in some quiet stretches".
+3. **Calm sections** (breakdowns, intros, item 25's rest after about 16 bars of high energy): "Slow, soft shapes" (the
+   rec): fewer beams, slow venue-wide sheets or halos, so something is always in the air.
+4. **Tracks:** "Every track" (the rec): all tracks get lasers; softer tracks use calmer shapes and fewer beams.
+5. **ECLIPSE:** "Bring the rebuild forward" (the rec): ECLIPSE moves onto the new laser engine now (its emitter
+   positions are held on `b1-eclipse-emitters-2` f63097e0, brief 51 item 83's Booth and Walls rebuild), then both venues
+   tune under one set of rules.
+6. **Flash limit:** against the rec ("only blinks count"): "Switch flash limit to be on the individual emitter (laser
+   emitter or light lamp), not a global limit". Replaces the room-wide flash budget (brief 46 item 61, brief 51 items
+   61 and 72, `RoomShow`/`FlashGuard`'s shared count).
+7. **Per-emitter rate:** "10 a second each" (the rec): each laser emitter and each lamp may flash at most 10 times a
+   second on its own. REDUCE MOTION still shows no flashes.
+
+## Unchanged
+
+The beam limits (item 1: about 40 on screen in the stadium, item 51's 24 in ECLIPSE; whole-rig bursts on peak drops
+stay), the clearance over the crowd (item 69), designing around the ring rig (item 46), first-hit ends (item 79), the
+genre holds (item 22), bar-line changes and no random draw (item 59), the code-quality gate and the movement-data
+procedure.
+
+## Answer check
+
+| Item | Owner | State |
+|---|---|---|
+| Measure today's lit time per track and where the dark time comes from | lasers and rig builder | open |
+| 2 to 4 | lasers and rig builder | open |
+| 5 ECLIPSE on the new engine (Booth and Walls rebuild) | lasers and rig builder, with the building-code area for the rebuild | open |
+| 6, 7 per-emitter flash limit | lasers and rig builder (`RoomShow`, `FlashGuard`, `flash_cap`) | open |
+
+## Diagnosis (2026-11-09)
+
+b1's offline measurement on main d26cd4e8: the stadium engine lights beams for 50 to 90% of each track (72% over 33 Hanmadang tracks, 23 to 28 beams while lit); the flash budget and beam cap darken nothing. The user saw about 5% "After, in MOONLIGHT", so the gap is runtime, most likely item 92's latch on rig Steel and Pylon hits. The user: one diagnostic Play run "MOONLIGHT" (the rec): Play only, nothing written or saved, back to Edit after.
+
+The diagnostic Play ("MOONLIGHT laser latch diagnosis", a new Sonnet playtest started by b1; MOONLIGHT back in Edit at 00:39:42 UTC, no writes or saves), StadiumHardstyle about 116 s: lit about 21.6% of samples, mean 0.49 of 72 lasers lit (about 4 beams while lit), 13 all-dark-layer warnings; about 21% of dark beams' rays end on ring steel (`Production.Frame.Rings`, `RingLines`) or tower pylons. Cause: brief 51 item 92's latch (one Frame or Compound hit darkens a laser and its mirror for the rest of the shape; every move recasts).
+
+## The user's answers, round 2 (2026-11-09)
+
+8. **Steel and pylon hits:** "Beam ends on it" (the rec): a beam meeting ring steel or a pylon stops there and stays lit. The latch keeps only item 69's crowd-dip class. Replaces item 92's Frame and Compound stops.
+9. **Calm shapes:** "12 beams, 8-bar sweep" (the rec): at most 12 beams in calm sections; a slow sheet or halo takes 8 bars to sweep once.
+10. **ECLIPSE north glass lasers:** "Ceiling drop" (the rec): a short pendant matching the halo's hangers.
+11. **ECLIPSE booth bar:** "Yes, slim black bar" (the rec): the four booth lasers on a slim black bar across the LED wall's top edge, between the speaker stacks.
+12. **ECLIPSE stack lasers:** "Join the engine" (the rec): the two speaker-stack lasers leave ClubRig's sweep for the new engine.
+13. **ECLIPSE halo hardware:** "Beam ends there" (the rec): a beam ending on the halo's heads, floods, cables or line arrays is an intended end, lit.
+
+## The director's calls (2026-11-09), for the user to overrule
+
+14. The south partition pair (over the speakeasy and VIP restroom doors) uses the west wall's stand-off bracket (brief 51 item 77).
+15. Item 2 in code: `HoldBlankBeats` 0 (a hold ends with a step, still within item 22); high-energy sections drop item 74's dark stretches, keeping only item 23's dark beat; roof or chase frames that draw nothing keep the layer's previous shape lit. Item 4 needs no new threshold: softer tracks reach the calm set through LaserScore's existing energy marks.
+16. With the per-emitter limit (items 6 and 7), brief 51 item 72's proof rows are redefined: flash_probe reports each emitter's maximum rate (at most 10); ROOMRATE and NOLASER_ rows legitimately move. Golden and dump references are re-recorded only after the user approves the look in Play.
+17. Order: the latch (item 8), item 94 after b2's train, items 2 to 4 and 9, items 6 and 7, then ECLIPSE (item 5, a Building Lower/Eclipse MOONLIGHT turn). The batched stadium Play follows the first three.
+
+## The user's answers, round 3 (2026-11-09, after the latch fix went live)
+
+The user, with a screenshot (Hanmadang, Dark Techno, first 30 seconds; a venue-wide web of about 30 or more beams): "This looks too busy. ... This is on the opposite end of the original issue, where too much is going on in relatively calm or baseline sections."
+
+18. **Energy plan:** "Build in steps" (the rec). Intro and calm: up to 12 slow beams (item 9). Steady groove: a few lasers on one side or one group, up to about 16 beams, moving on the beat. Build-ups: groups join, faster (brief 51 item 23). Only drops get the full venue-wide shapes (brief 51 item 1's 40-beam limit and peak bursts). Items 2 and 4 ("nearly always on", "every track") stay: this sets how much is on, not whether.
+19. **No long still beams** (the user, 2026-11-09: "lasers should not fire for long durations and sit still. That is a static undesired \"boring\" look"): "2 beats max" (against the rec, "always moving"). A lit beam may pause at most 2 beats, as a short punctuating pause on the beat; otherwise it moves. Replaces brief 51 item 22's genre holds (EDM and house 1 bar, techno 4 bars) in both venues.

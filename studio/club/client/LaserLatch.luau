@@ -1,18 +1,18 @@
 --!strict
--- LaserLatch: the renderer's hit-test latch for the laser engine's lasers (brief 51 item 92). The renderer's one cast per
--- beam (BeamCast.cast) is the hit test: a cast whose ray stops on the ring rig's frame steel or a pylon, or whose drawn
--- beam dips under item 69's clearance over the crowd, darkens that laser and its mirror partner until the engine's shape
--- changes (Out.epoch), so nothing blinks. A layer (BeamOut.layer) whose every laser that lit it this epoch is dark stays
--- dark until the next shape, with no fallback, and is reported once per epoch. Lasers are the engine's emitter indices.
---   LaserLatch.Hit                       { Clear, Steel, Pylon, Dip }: a cast's class; every class but Clear darkens
+-- LaserLatch: the renderer's hit-test latch for the laser engine's lasers (brief 51 item 92, brief 55 item 8). The
+-- renderer's one cast per beam (BeamCast.cast) draws the beam to its first hit, the rig's steel and the pylons included,
+-- and the beam stays lit there. Only a drawn beam that dips under item 69's clearance over the crowd darkens that laser
+-- and its mirror partner until the engine's shape changes (Out.epoch), so nothing blinks. A layer (BeamOut.layer) whose
+-- every laser that lit it this epoch is dark stays dark until the next shape, with no fallback, and is reported once per
+-- epoch. Lasers are the engine's emitter indices.
 --   LaserLatch.new() -> Latch            a renderer's record: every laser lit, no epoch yet
 --   LaserLatch.begin(latch, source, epoch)
 --     the frame's shape: a source (the engine's Out, so a new track's engine starts clear) or an epoch other than the
 --     last lights every laser again and clears every layer's lasers and its reported flag
 --   LaserLatch.lights(latch, i, layer)   laser i lit layer this epoch (the renderer passes every lit engine beam's layer,
 --                                        dark laser or not)
---   LaserLatch.hit(latch, i, class, partner?)
---     laser i's cast of this class: any class but Clear darkens i and its mirror partner (nil: none) for the epoch
+--   LaserLatch.dip(latch, i, partner?)
+--     laser i's drawn beam dips under the crowd clearance: darkens i and its mirror partner (nil: none) for the epoch
 --   LaserLatch.isDark(latch, i) -> boolean
 --   LaserLatch.layerDark(latch, layer) -> boolean
 --     true exactly once per epoch, when some laser lit layer this epoch and every one that did is dark: the renderer
@@ -22,7 +22,6 @@
 -- ReplicatedStorage.DalbitClub.LaserLatch. Mirror of studio/club/client/LaserLatch.luau.
 -- Test: studio/club/tests/stadium_render_latch.luau (through StadiumRig, with a stubbed raycast).
 
-export type Class = number
 export type Latch = {
 	source: unknown,
 	epoch: number?,
@@ -35,13 +34,6 @@ export type Latch = {
 }
 
 local LaserLatch = {}
-
-LaserLatch.Hit = table.freeze({
-	Clear = 0,
-	Steel = 1,
-	Pylon = 2,
-	Dip = 3,
-})
 
 function LaserLatch.new(): Latch
 	return { source = nil, epoch = nil, dark = {}, litBy = {}, reported = {} }
@@ -68,10 +60,7 @@ function LaserLatch.lights(latch: Latch, i: number, layer: number)
 	set[i] = true
 end
 
-function LaserLatch.hit(latch: Latch, i: number, class: Class, partner: number?)
-	if class == LaserLatch.Hit.Clear then
-		return
-	end
+function LaserLatch.dip(latch: Latch, i: number, partner: number?)
 	latch.dark[i] = true
 	if partner ~= nil then
 		latch.dark[partner] = true
