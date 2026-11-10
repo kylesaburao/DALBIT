@@ -40,7 +40,8 @@ L = rows.FIELDS[rows.KEY_LIGHTS]
 L_PART, L_CLASS, L_FACE = L.index("part"), L.index("class"), L.index("face")
 F = forks.FAMILY
 OAK_PARTS = (F.BRANCH, F.FILL, F.TENON)
-BRONZE_PARTS = (F.NODE_PLATE, F.PACKED_PLATE, F.FOOT_SEAT, F.TOP_SEAT, F.BASE, F.UPLIGHT, F.TOP_SHOE)
+BRONZE_PARTS = (F.NODE_PLATE, F.PACKED_PLATE, F.SOCKET, F.SOCKET_CHEEK, F.KNUCKLE, F.TOP_SEAT, F.BASE, F.UPLIGHT,
+                F.TOP_SHOE)
 RUNS = 6                 # two run families per mouth, three mouths
 CLEAR_GAP = 7.0          # the made-up rib's gap over the made-up fork row
 EDGE_GAP = 3.0           # the made-up tower edge's

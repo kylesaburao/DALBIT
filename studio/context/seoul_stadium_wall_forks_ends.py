@@ -1,25 +1,18 @@
-"""The stadium wall's forks, the branches' ends (brief 56 items 14, 17 and 41; w1's contract): the bronze seats each
-branch end lands on, the bronze base on the ring beam under each fork with its uplight, and the bronze top shoe under
-the mouth edge beam taking the branches that arrive over a pier. Pure: the layout (seoul_stadium_wall_forks_geom) is
-passed in; the fits test their parts as rows (seoul_rows.RowWriter) with the Stadium section's own solids check
-(seoul_stadium_checks.solids at PENETRATION_TOL). Plan studs, z above the street.
+"""The stadium wall's forks, the branches' top ends (brief 56 items 14, 17 and 41; w1's contract): the bronze seats
+each branch's top end lands on and the bronze top shoe under the mouth edge beam taking the branches that arrive over a
+pier (the foot's knuckle shoe is seoul_stadium_wall_forks_knuckle's, which reuses this module's solids test and fit
+values). Pure: the layout (seoul_stadium_wall_forks_geom) is passed in; the fits test their parts as rows
+(seoul_rows.RowWriter) with the Stadium section's own solids check (seoul_stadium_checks.solids). Plan studs, z above
+the street.
 The suite: python3 studio/context/tests/seoul_stadium_wall_forks_ends_test.py
 
 - A seat (the roof's springer method): a branch's square end face sits on a bronze seat whose one face is square to
   the branch and whose other is level, so the two meet exactly at any roll. The seat's square face is the end
   rectangle's bounding rectangle in the branch's level frame (its level across and its up in its vertical plane); it
   is a box and a wedge, the box only where the end stands clear of the level face.
-- The ends are drawn back: the two branches meeting at a foot, or at a shoe, each stop the same distance t along
-  their axes from the shared point (the foot on the ring beam, the landing on the edge beam's underside), the least t
-  at which neither's end nor seat meets the other's (bisection over FIT_STEPS) and each seat keeps its level face.
-- The base: a bronze plate BASE_T thick on the ring beam's top, square to the pier's bearing, wd.BASE_HALF_ALONG each
-  way of the pier along the ring (the ring beam's cap stops there) and radially over the seats and the uplight's
-  housing with BASE_MARGIN past them (it raises when they reach within BASE_MARGIN of its ends); four brass bolt caps
-  in the margin at its corners.
-- The uplight (items 10 and 17): seoul_roof_edges' housing (UPLIGHT_W along the ring, UPLIGHT_D across, UPLIGHT_H
-  along its aim) on the base, HOUSING_GAP inward of the seats, its lowest edge on the base: its top faces up the fork,
-  along the mean of its branches' directions (one branch's own at a fork with one), and carries the roof's
-  Kit.Light.GardenUplight on that face (the emitter's).
+- The ends are drawn back: the two branches meeting at a shoe each stop the same distance t along their axes from
+  the landing on the edge beam's underside, the least t at which neither's end nor seat meets the other's (bisection
+  over FIT_STEPS) and each seat keeps its level face.
 - The top shoe: bronze under the edge beam, at least wd.SHOE_HALF_ALONG each way of the landing along the beam's axis
   (the roof's measure for its housing slides: along the axis, read square to it, seoul_roof_edge_slides') and the
   beam's EDGE_W plus SHOE_MARGIN each side across, grown where its seats' level faces reach further (with SHOE_MARGIN
@@ -39,8 +32,8 @@ API
     seat(end, u, up, plane_z, below) -> list[spec]: the seat at a branch end (end the end face's centre, u the
         branch's direction foot to top, up its depth axis, plane_z the level face's height, below True at a foot).
     seat_frame(u, up) -> (s0, up0, hs, hu): the end rectangle's level frame and half-extents.
-    fit(junction, dirs, ups, sign, t0) -> float: the draw-back (above).
-    foot(junction, radial, dirs, ups) -> Foot: the base, seats, ends and housing of one fork.
+    fit(junction, dirs, ups, sign, t0) -> float: the draw-back (above); apart(groups, tol=0) -> whether no part of
+        one group reaches into another's by more than tol.
     features(beam) -> list[Feature]: a beam's underside stretches from its first end face; envelope(features, lo, hi):
         the lowest one over each stretch; project(axis, p) -> (along, across) against the beam's axis.
     shoe(beam, landing, on_axis, dirs, ups, line) -> Shoe: the shoe's pieces (each with its slot), its reach along
@@ -66,13 +59,10 @@ Vec2 = geom.Vec2
 Spec = object
 
 # --- this module's values ---------------------------------------------------------------------------------------------
-BASE_T = geom.NODE_T                  # the base plate: as thick as a node plate
-BASE_MARGIN = 2 * geom.BOLT_D         # past the seats and housing, room for its bolt caps
 SHOE_T = geom.W / 2                   # the shoe's depth under its lowest top: half a branch's width
 SHOE_MARGIN = wd.PIER_SHOE_MARGIN     # the shoe stands this far past the beam's faces each side, as the piers' shoes
 SHOE_REVEAL = redges.JOINT_REVEAL     # two shoe pieces at a station stand this far apart, as the beam's lengths
 SLOT_REVEAL = redges.LINE_REVEAL      # a shoe's slot stands this far off the light line's rows, each side and along
-HOUSING_GAP = geom.BOLT_D             # the uplight's housing stands this far inward of the seats
 STUB = 4 * geom.H                     # a branch is tested this far from its end: the two branches only diverge past it
 FIT_STEPS = 20                        # the fit's bisection steps: FIT_MAX / 2 ** FIT_STEPS is under 1e-4 studs
 FIT_MAX = 6 * geom.H                  # no end draws back further (a fit that would raises)
@@ -163,9 +153,9 @@ def _rows(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], sign: float, t
     return groups, ends
 
 
-def apart(groups: Sequence[Sequence[Spec]]) -> bool:
-    """Whether no part of one group reaches into a part of another (the section's solids test, with no tolerance:
-    touching is apart, so two seats' level faces never overlap in one plane)."""
+def apart(groups: Sequence[Sequence[Spec]], tol: float = 0.0) -> bool:
+    """Whether no part of one group reaches into a part of another by more than tol (the section's solids test; with
+    no tolerance touching is apart, so two seats' level faces never overlap in one plane)."""
     w = rows.RowWriter()
     model = w.model("Probe")
     owner = []
@@ -173,7 +163,7 @@ def apart(groups: Sequence[Sequence[Spec]]) -> bool:
         for spec in specs:
             geom.write(w, spec, finish=PROBE_FINISH, meta=0, flags="", model=model)
             owner.append(g)
-    found = sc.solids(w.decoded()[rows.KEY_PARTS], rows.corners, tol=0.0)["offenders"]
+    found = sc.solids(w.decoded()[rows.KEY_PARTS], rows.corners, tol=tol)["offenders"]
     return all(owner[i - 1] == owner[j - 1] for i, j, _ in found)
 
 
@@ -190,64 +180,6 @@ def fit(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], sign: float, pla
         mid = (lo + hi) / 2
         lo, hi = (lo, mid) if apart(_rows(junction, dirs, ups, sign, mid, plane_z)[0]) else (mid, hi)
     return hi
-
-
-# --- the foot ---------------------------------------------------------------------------------------------------------
-class Foot(NamedTuple):
-    ends: list[Vec]            # each branch's end face centre, in dirs' order
-    seats: list[list[Spec]]    # each branch's seat
-    base: geom.Box
-    caps: list[geom.Cap]
-    housing: geom.Box
-
-
-def _extent(specs: Sequence[Spec], radial: Vec2) -> tuple[float, float, float, float]:
-    """The specs' plan corners' extent (r0, r1, t0, t1) along radial and its left, from the origin."""
-    w = rows.RowWriter()
-    model = w.model("Probe")
-    pts = []
-    for spec in specs:
-        pts += rows.corners(w.part(geom.write(w, spec, finish=PROBE_FINISH, meta=0, flags="", model=model)))
-    rs = [p[0] * radial[0] + p[1] * radial[1] for p in pts]
-    ts = [-p[0] * radial[1] + p[1] * radial[0] for p in pts]
-    return min(rs), max(rs), min(ts), max(ts)
-
-
-def foot(junction: Vec, radial: Vec2, dirs: Sequence[Vec], ups: Sequence[Vec]) -> Foot:
-    top = junction[2] + BASE_T
-    t = fit(junction, dirs, ups, 1.0, top)
-    groups, ends = _rows(junction, dirs, ups, 1.0, t, top)
-    seats = [g[1:] for g in groups]
-    r0, r1, t0, t1 = _extent([s for g in seats for s in g], radial)
-    tj = -junction[0] * radial[1] + junction[1] * radial[0]
-    rad3, left3 = (radial[0], radial[1], 0.0), (-radial[1], radial[0], 0.0)
-    aim = tr.unit(tr.scale(tr.add(dirs[0], dirs[-1]), 0.5))
-    hx = tr.unit(tr.sub(left3, tr.scale(aim, tr.dot(left3, aim))))
-    half = (redges.UPLIGHT_W / 2, redges.UPLIGHT_H / 2, redges.UPLIGHT_D / 2)
-    axes = (hx, aim, tr.cross(hx, aim))
-
-    def reach(v: Vec) -> float:
-        """The housing's half-extent along v."""
-        return sum(h * abs(tr.dot(a, v)) for h, a in zip(half, axes))
-
-    hr = r0 - HOUSING_GAP - reach(rad3)
-    r0 = min(r0, hr - reach(rad3))
-    t0, t1 = min(t0, tj - reach(left3)), max(t1, tj + reach(left3))
-
-    def point(r: float, tt: float, z: float) -> Vec:
-        return tr.add(tr.add(tr.scale(rad3, r), tr.scale(left3, tt)), (0.0, 0.0, z))
-
-    long = wd.BASE_HALF_ALONG
-    if max(tj - t0, t1 - tj) + BASE_MARGIN > long:
-        raise ValueError("seoul_stadium_wall_forks_ends: a fork's seats and uplight reach %.2f along the ring from its "
-                         "pier, past BASE_HALF_ALONG %.2f less the base's margin" % (max(tj - t0, t1 - tj), long))
-    base = geom.Box(point((r0 + r1) / 2, tj, junction[2] + BASE_T / 2), rad3, UP, r1 - r0 + 2 * BASE_MARGIN,
-                    2 * long, BASE_T)
-    caps = [geom.Cap(point(r0 - BASE_MARGIN / 2 if i < 0 else r1 + BASE_MARGIN / 2,
-                           tj + j * (long - BASE_MARGIN / 2), top + geom.BOLT_H / 2),
-                     UP, geom.BOLT_D, geom.BOLT_H) for i, j in geom.CORNER_SIGNS]
-    housing = geom.Box(point(hr, tj, top + reach(UP)), hx, aim, redges.UPLIGHT_W, redges.UPLIGHT_D, redges.UPLIGHT_H)
-    return Foot(ends, seats, base, caps, housing)
 
 
 # --- the shoe ---------------------------------------------------------------------------------------------------------

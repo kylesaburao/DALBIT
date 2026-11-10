@@ -36,6 +36,7 @@ import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_wall_forks as forks  # noqa: E402
 import seoul_stadium_wall_forks_ends as ends  # noqa: E402
 import seoul_stadium_wall_forks_geom as geom  # noqa: E402
+import seoul_stadium_wall_forks_knuckle as knuckle  # noqa: E402
 import seoul_towers_rows as tr  # noqa: E402
 
 TOL = 1e-6
@@ -87,7 +88,7 @@ def test_fit() -> None:
     junction = (0.0, 0.0, 0.0)
     dirs = [tr.unit((0.6, 0.3, 0.75)), tr.unit((-0.6, 0.3, 0.75))]
     ups = [tr.unit(tr.cross(tr.cross(d, (0.0, 1.0, 0.0)), d)) for d in dirs]
-    plane = ends.BASE_T
+    plane = knuckle.BASE_T
     t = ends.fit(junction, dirs, ups, 1.0, plane)
     groups = ends._rows(junction, dirs, ups, 1.0, t, plane)[0]
     short = ends._rows(junction, dirs, ups, 1.0, t - FIT_SHORT, plane)[0]
