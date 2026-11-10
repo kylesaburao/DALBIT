@@ -44,6 +44,7 @@ KIND_JOINT = "joint"
 KIND_NONE = "none"
 KINDS = (KIND_GRADE, KIND_EXIT, KIND_ARRIVAL, KIND_ARCH, KIND_JOINT, KIND_NONE)
 BUILT_KINDS = (KIND_GRADE, KIND_EXIT, KIND_ARRIVAL, KIND_ARCH, KIND_JOINT)
+GRADE_KINDS = (KIND_GRADE, KIND_EXIT)   # the piers on the drum line at grade, on the foot band
 
 FULL_TURN, HALF_TURN = 360.0, 180.0
 ANGLE_EPS = 1e-6          # degrees: bearings this close are the same line

@@ -7523,6 +7523,25 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                second. Their Color is the frame's accent in
                ColorSteps steps (StepTint, the halo's rule too), and white on a
                hit, reveals too.
+               With no room row the 30 ring runs (and their underside lines)
+               play patterns of their own in place of the wall's (brief 57,
+               StadiumLedPatterns, Kit.StadiumLedPatterns), on the track's
+               energy step (EnergyStep, the lasers' own, through
+               StadiumLedSeams): calm parts a slow, dim chase round each
+               ring (odd rings clockwise, even ones the other way) or a
+               ripple from the innermost ring out and back; the groove alternating odd and even sectors, a sweep of
+               the six sectors round the bowl or the chase, on the beat; a
+               build the same and the ripple, faster at each build step; a
+               drop a unison hold, then the groove's patterns twice a beat,
+               each drop hit flashing every run to LED_PEAK together. The
+               pattern changes every PatternBars bars, on a bar line, in a
+               fixed order. Each run flashes at most Flash.MaxRate a second (a
+               rise from the rest to halfway to the peak within a frame;
+               a refused one waits). A track with no logged analysis keeps the
+               wall's patterns, warned once. Reduce motion, a room row and a
+               staff cue show as above, never the ring patterns. With no room
+               row a hit outside a drop lifts the bars and reveals, not the
+               ring runs.
                Every ShowFixture-tagged run of the venue is taken as it
                streams in, wherever it stands; a run whose domain has no
                fixture stays as built, warned once. With no music everything goes back as built.
@@ -7542,11 +7561,17 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                Rave.Haze.Tone, and the glowsticks in the bowl take it too
                (VenueStickWash on the venue's Configuration; StickColor reads the
                venue the player is in).
-               The 10 Counter models' DjFront lights (StadiumDjLights) play as
-               ECLIPSE's DJ front light (ClubRave.dj on the heads' levels):
-               DjBrightness by its level, the accent while it takes it, else
-               white; as built under reduce motion, with no music or track and
-               on release. A staff dark cue holds them at Brightness 0, in each
+               The DjFront lights, one per DJ stand under Set01 and Set02
+               (StadiumDjLights), follow the stage the server publishes
+               (Kit.ShowVenueAttr DjSet and DjStand on the venue's
+               Configuration; StadiumDjStands maps a light to its stand): the
+               playing stand plays as ECLIPSE's DJ front light (ClubRave.dj on
+               the heads' levels: DjBrightness by its level, the accent while it
+               takes it, else white); the active set's other stands are dark;
+               the idle set holds white at built Brightness times
+               Djs.IdleFront. With no stage published every light plays. As
+               built under reduce motion, with no music or track and on
+               release. A staff dark cue holds them at Brightness 0, in each
                state, one streaming in too; cleared, they play.
                The 24 LED bars' strobe lights (StadiumStrobes) follow the bus's
                strobe, or a staff cue's lit in its place. With Families.Strobes

@@ -38,8 +38,9 @@ through `ctx`. Bearings are archive degrees, counter-clockwise from archive +x.
   its top at `dims.DRUM_TOP` (z 55 to 67 studs). It runs full round. It is capped in the roof's Stainless shingles,
   with a steady warm Glow light line along its underside.
 - Joint beam (item 34): an oak beam across each joint opening, its top at the tower ring's top (40 studs, the joint
-  record's `ring.topZ`). Its section carries the over-joint piers' footprint, with the roof's `TOWER_EDGE_H` depth.
-  It meets the tower ring's beam (I-C) end to end.
+  record's `ring.topZ`), the roof's `TOWER_EDGE_H` deep (`JOINT_BEAM_H`). Across it runs `joint_beam_r(ctx)`, from the
+  pier's inner face to the seam (`dims.FIN_R0`): s2's joint check keeps the towers' crescent clear below the ring top,
+  so the piers' outer part stands on the terrace there. It meets the tower ring's beam (I-C) end to end.
 - Arch beam (items 9 and 43): the roof's mouth-edge section (4 by 12 studs), following today's arch underside
   (`seoul_stadium_drum.Arch`), with a warm light line under it. Where its top would pass the ring beam's underside it
   merges into the ring beam. The louvres stop on it.
