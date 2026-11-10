@@ -69,8 +69,9 @@ API (seoul_plan's section contract; plan studs, z above the street):
   (s3's truss centre plus half the spine's depth) lowered (spring_z). The shell's params carry the centre and crown,
   and the arrival: the entry axis (ARRIVAL_DEG, a plan bearing) and the gap the tower edge keeps off an exposed member
   (dims.BEAM_GAP): the return lands on the member face that faces the arrival mouth's end (seoul_roof_geom.landing),
-  its end cut shoe_depth() (the seat's SHOE_DEPTH) off that member's arrival face, each seat carrying its tower's
-  exposed members standing in the roof's band (band_members).
+  its end cut shoe_depth() (the seat's SHOE_DEPTH) off that member's arrival face, its shoe seated wholly on that face
+  (dims.EDGE_W and shoe_margin(), the seat's SHOE_MARGIN), each seat carrying its tower's exposed members standing in
+  the roof's band (band_members).
 
 Peers (each read through its owner):
   the towers' joints (seoul_stadium.joints_at, its lines through `log`), each tower's outline at a height (s4's
@@ -147,6 +148,7 @@ TOWER_VALUES = "seoul_towers_values"       # s4's TOWERS rows: (key, letter, nam
 TOWER_KEY_COL, TOWER_NAME_COL = 0, 3
 ROOF_SEAT, SEAT_SLOT = "seoul_towers_roof_seat", "SLOT_W"
 SEAT_SHOE_DEPTH = "SHOE_DEPTH"   # answer 142: a spring landing on a member stands this far out from its face
+SEAT_SHOE_MARGIN = "SHOE_MARGIN"   # answer 127's shoe: its lip round the member's section, each side
 # face_band(ctx, key, z0, z1)'s fields, each read by its name in the seat module (seat.FB_OUTLINE_AT, ...)
 SEAT_BAND, SEAT_OUTLINE_KEY = "face_band", "FB_OUTLINE_AT"
 SEAT_EDGES_KEY, SEAT_MEMBERS_KEY = "FB_EDGES_AT", "FB_MEMBER_FACES"
@@ -256,6 +258,11 @@ def slot_w() -> float:
 def shoe_depth() -> float:
     """How far a spring landing on a member stands out from its face (answer 142): the roof seat's SHOE_DEPTH."""
     return float(getattr(_seat(), SEAT_SHOE_DEPTH))
+
+
+def shoe_margin() -> float:
+    """A shoe's lip round the member's section it receives, each side (answer 127): the roof seat's SHOE_MARGIN."""
+    return float(getattr(_seat(), SEAT_SHOE_MARGIN))
 
 
 def rig_envelopes(ctx: Any) -> list[dict[str, Any]]:
@@ -501,7 +508,8 @@ def _params(ctx: Any) -> geom.Params:
         rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS,
         outline_band=dims.OUTLINE_BAND, outline_slope=dims.OUTLINE_SLOPE,
         arrival_axis=geom.wrap(_plan_angle(ctx, ARRIVAL_DEG)),
-        landing_gap=dims.BEAM_GAP, landing_depth=shoe_depth())
+        landing_gap=dims.BEAM_GAP, landing_depth=shoe_depth(), landing_width=dims.EDGE_W,
+        landing_margin=shoe_margin())
 
 
 def plate_gap(outlines: Sequence[Sequence[geom.Point2]], point: geom.Point2, u: geom.Point2, w: float) -> float:
