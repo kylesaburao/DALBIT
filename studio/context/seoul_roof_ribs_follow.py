@@ -11,6 +11,7 @@ API
     pitch_down(height, tops, pivot, along, up, rise) -> radians: how far to turn a straight run about `pivot`, tip down,
         so its top points (`tops`, 3D) stand at most `rise` over S; 0 when they already do.
     turned(p, pivot, along, up, angle) -> the point p after that turn (along and up unit and square to each other).
+    stands_over(height, o, t, span, rise) -> whether the line o + s t stands more than `rise` over S for s over span.
     Turn(pivot, along, up, angle, depth): a wedge fill's turn, tip down about its base's bottom edge (`pivot`, the
         piece end's bottom edge): back() how far the base and the piece's end draw back along the piece together, so
         their bottom edges stay met and the base's top stays off whatever the end landed on; centre(leg) the wedge's
@@ -84,6 +85,16 @@ def _golden_top(f: Callable[[float], float], lo: float, hi: float) -> float:
             x2 = lo + GOLDEN * (hi - lo)
             f2 = f(x2)
     return (lo + hi) / 2
+
+
+def stands_over(height: Height, o: Vec, t: Vec, span: tuple[float, float], rise: float) -> bool:
+    """Whether the straight line o + s t (a piece's top centre line) stands more than `rise` over S anywhere for s
+    over span (SAMPLES steps)."""
+    for k in range(SAMPLES + 1):
+        p = _at(o, (t, span[0] + (span[1] - span[0]) * k / SAMPLES))
+        if p[2] - height(p[0], p[1]) > rise:
+            return True
+    return False
 
 
 def rise_split(height: Height, xy: Line, s0: float, s1: float, least: float, rise: float) -> list[float]:

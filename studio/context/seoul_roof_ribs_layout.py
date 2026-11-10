@@ -77,7 +77,6 @@ NODE_TENON_SHARE = 0.25   # a node's tenon end is this share of the rib's width 
 NODE_TENON_AT = 0.25      # each node tenon end stands this share of the plate's side from the crossing along its rib
 MAX_RESOLVE = 4           # rounds of the resolve pass
 FIT_STEPS = 24            # bisection steps fitting a fill's length clear of a part it meets (to a micro-stud)
-SAG_SPLIT_MAX = 64        # a station span splits into at most this many pieces (a guard)
 STATION_REACH_SHARE = 0.5 # two pieces of one rib whose facing ends' top centres lie within this share of the rib's
                           # width meet at a station (a cut across a first family rib leaves at least its width)
 TOP_STEPS = 6             # samples per line over a fill's top
@@ -536,26 +535,6 @@ def _xy(r: RibLine, s: float) -> geom.Point2:
     return (r.line.a[0] + r.d[0] * s, r.line.a[1] + r.d[1] * s)
 
 
-def _sag_split(sh: geom.Shell, r: RibLine, s0: float, s1: float, sag: float, least: float) -> list[float]:
-    """s0, the stations between, s1: the fewest equal pieces whose chords sag at most `sag` under S, each then split
-    at the point it stands highest over S while that passes RIB_RISE, so no top stands into the deck."""
-    ss = [s0 + (s1 - s0) * k / SAG_SPLIT_MAX for k in range(SAG_SPLIT_MAX + 1)]
-    for n in range(1, SAG_SPLIT_MAX + 1):
-        even = [s0 + (s1 - s0) * k / n for k in range(n + 1)]
-        if all(_sag(sh, _xy(r, a), _xy(r, b)) <= sag for a, b in zip(even, even[1:])):
-            ss = even
-            break
-    out = [ss[0]]
-    for a, b in zip(ss, ss[1:]):
-        out += follow.rise_split(sh.height, lambda s: _xy(r, s), a, b, least, RIB_RISE)[1:]
-    return out
-
-
-def _sag(sh: geom.Shell, p: geom.Point2, q: geom.Point2) -> float:
-    m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-    return sh.height(*m) - (sh.height(*p) + sh.height(*q)) / 2
-
-
 def _centred(frames: list[Frame], depth: float) -> list[Frame]:
     """The pieces' frames with every station's centre lines meeting: each station's centre point is S's point there,
     depth / 2 under along the mean of its pieces' ups; each piece runs between its two centre points keeping its own
@@ -712,10 +691,15 @@ class Builder:
         return Face(planes[0], None, KIND_RIB, number, tuple(planes[1:]), solids)
 
     # --- pieces of a run
-    def run(self, r: RibLine, run: Run) -> None:
+    def run(self, r: RibLine, run: Run, again: bool = True) -> None:
         inner = sorted((s, n) for s, n in run.stations if run.a < s < run.b)
         ss, at = stations.stations(self.sh, r, run, inner, self.sz)
         frames = _centred([_frame(self.sh, _xy(r, s0), _xy(r, s1)) for s0, s1 in zip(ss, ss[1:])], self.sz.h)
+        moved = None if not again else stations.past_end(self.sh, self.sz, (self.members.placed, self.slack), run,
+                                                          (ss, frames))
+        if moved is not None:   # an end stops past its station over S: the run follows S out to it (once)
+            self.run(r, moved, False)
+            return
         for number, m in at.items():
             self.first_frames[(r.lobe, number)] = [frames[m - 1], frames[m]]
         if r.family != CROSS:

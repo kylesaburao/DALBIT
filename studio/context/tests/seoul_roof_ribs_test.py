@@ -125,6 +125,11 @@ def test_follow():
     x, up, pivot = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 0.0, -3.0)
     tops = [(float(k), 0.0, 0.0) for k in range(1, 21)]
     check(follow.pitch_down(flat, tops, pivot, x, up, layout.RIB_RISE) == 0.0, "a run already under S doesn't turn")
+    # Catches a run end carried straight on past its station over a dome without the rise test (stations.past_end).
+    level = (0.0, 0.0, 0.0)
+    check(follow.stands_over(dome, level, x, (0.0, 20.0), layout.RIB_RISE)
+          and not follow.stands_over(flat, (0.0, 0.0, -layout.RIB_RISE), x, (0.0, 20.0), layout.RIB_RISE),
+          "a straight top line stands over a dome past the rise, and not over a plane it lies under")
     angle = follow.pitch_down(dome, tops, pivot, x, up, layout.RIB_RISE)
     moved = [follow.turned(q, pivot, x, up, angle) for q in tops]
     worst = max(q[2] - dome(q[0], q[1]) for q in moved[len(moved) // 8:])
