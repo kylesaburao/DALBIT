@@ -7,9 +7,9 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   straight oak pieces dims.RIB_W across and dims.RIB_H deep whose top centre runs on S between stations: its ends,
   every crossing it runs through, more wherever a piece's chord would sag more than RIB_SAG_SHARE of dims.DECK_T under
   S, so the lattice reads curved, and one where a chord would stand more than RIB_RISE over S (over a hollow or a crease,
-  seoul_roof_ribs_follow), so no top stands into the deck; a run whose end piece would stop past its end station, its
-  top over S past RIB_RISE out to the stop, ends at that stop (seoul_roof_ribs_stations.past_end). A piece's up is S's
-  normal at its middle squared to its chord, so its top lies tangent to S. Where two pieces of one rib meet at a station their centre lines share the station's centre point:
+  seoul_roof_ribs_follow), so no top stands into the deck; a run whose end piece would run on past its end station,
+  its top over S past RIB_RISE out to where it ends, ends at its stop (seoul_roof_ribs_stations.past_end). A piece's
+  up is S's normal at its middle squared to its chord, so its top lies tangent to S. Where two pieces of one rib meet at a station their centre lines share the station's centre point:
   half the rib's depth under S's point there, along the mean of the two pieces' ups, so the centre lines meet whatever
   S's roll between them (seoul_roof_ribs_layout._centred); each piece runs between its two centre points keeping its
   own up. Where the rib turns, each end draws back until its end plane passes through the joints gate's inner corner

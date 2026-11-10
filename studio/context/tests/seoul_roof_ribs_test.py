@@ -4,7 +4,8 @@ seoul_plan's ctx and the roof's facade (seoul_roof.inputs, with whatever towers 
 angles against seoul_rows.corners, the node's tenon ends clear of its bolt caps at every crossing angle, build writing
 nothing without the spine curves and the whole lattice with them (models under the chunk cap, ids stable, every part
 off the crown hub, inside the outline, every end on what it meets; seoul_roof_ribs_layout's lattice), the fit to S from
-under (seoul_roof_ribs_follow, on synthetic surfaces), and the module's own checks all passing on the built rows.
+under (seoul_roof_ribs_follow, on synthetic surfaces), a run end past its station over S (seoul_roof_ribs_stations
+.past_end, on a synthetic piece), and the module's own checks all passing on the built rows.
 Run from the repo root: python3 studio/context/tests/seoul_roof_ribs_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -15,6 +16,7 @@ import os
 import random
 import runpy
 import sys
+from typing import Callable, NamedTuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
@@ -29,6 +31,7 @@ import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_roof_ribs_cross as cross  # noqa: E402
 import seoul_roof_ribs_follow as follow  # noqa: E402
 import seoul_roof_ribs_layout as layout  # noqa: E402
+import seoul_roof_ribs_stations as stations  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 from seoul_plan_luau import DIGITS  # noqa: E402
@@ -39,6 +42,9 @@ FRAMES = 200
 ANGLE_STEPS = 90          # crossing angles sampled from 0 to 90 degrees
 QUARTER = 90.0
 CREASE_X, CREASE_SLOPE = 13.0, 0.5   # test_follow's V hollow
+END_LEN, END_PAST = 10.0, 2.0        # test_past_end: the end piece's length, and its face this far past its station
+END_DROOP = 0.05          # S falls away past the station as this times the square of the distance (a dome's edge)
+END_SKEW = 0.3            # the face turned this much (its normal's sideways share), so the end's fill has a leg
 INFO_PREFIX = "roof lattice"   # the start of the checks' part count line
 META = "meta"             # a Parts row's Meta field (seoul_rows.FIELDS)
 
@@ -143,6 +149,36 @@ def test_follow():
 def _piece_ends(parts):
     return [((p.c[0] + k * p.ex[0] * p.sx / 2, p.c[1] + k * p.ex[1] * p.sx / 2), geom.unit2((p.ex[0], p.ex[1])))
             for p in parts for k in (-1.0, 1.0)]
+
+
+class _Dome(NamedTuple):
+    """test_past_end's shell: S level to the station, then falling away past it."""
+    height: Callable[[float, float], float]
+
+
+def test_past_end():
+    """stations.past_end on one level piece whose face lies END_PAST past its station, S falling away past it: the run
+    ends at the stop when the piece's top would stand past RIB_RISE over S out to where it ends (the stop less its
+    fill's draw-back), and keeps its station when the draw-back leaves it within the rise or the face is square."""
+    sh = _Dome(lambda x, y: -END_DROOP * max(0.0, x - END_LEN) ** 2)
+    sz = layout.sizes(dims)
+    f = layout.Frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0), END_LEN)
+    m = _unit((-1.0, END_SKEW, 0.0))
+    face = layout.Face(layout.Plane((END_LEN + END_PAST, 0.0, 0.0), m), None, layout.KIND_RIB, 0)
+    run = layout.Run(0.0, END_LEN, layout.End(None), layout.End(face), [])
+    near, pieces = ([], 0.0), ([0.0, END_LEN], [f])
+    moved = stations.past_end(sh, sz, near, run, pieces, lambda fr, stop, high: 0.0)
+    check(moved is not None and moved.b > END_LEN and moved.a == run.a,
+          "an end piece standing over S past its station ends at its stop (%s)" % (None if moved is None else moved.b,))
+    # Catches the rule reading the top out to the stop when the fill draws the piece back short of the overstand: such
+    # an end already stays within RIB_RISE and keeps its station (seoul_roof_ribs_layout.end_at cuts it there).
+    within = math.sqrt(layout.RIB_RISE / END_DROOP) / 2
+    kept = stations.past_end(sh, sz, near, run, pieces, lambda fr, stop, high: stop.s - END_LEN - within)
+    check(kept is None, "an end piece drawn back by its fill to within the rise keeps its station")
+    square = face._replace(near=layout.Plane(face.near.q, (-1.0, 0.0, 0.0)))
+    flat = _Dome(lambda x, y: 0.0)
+    check(stations.past_end(flat, sz, near, run._replace(end=layout.End(square)), pieces,
+                            lambda fr, stop, high: 0.0) is None, "an end over a level S keeps its station")
 
 
 def test_uncrossed():
@@ -315,6 +351,7 @@ def main():
     test_angles()
     test_node_clearance()
     test_follow()
+    test_past_end()
     test_uncrossed()
     test_caps()
     test_build(make_ctx())

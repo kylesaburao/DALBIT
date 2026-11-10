@@ -14,18 +14,21 @@ What it lays
   up to its next station. A change holds only while every chord it makes keeps the sag and RIB_RISE and no turn it
   touches is left too slight; the ends and crossings never move. A turn no change settles keeps its stations.
 
-- An end past its guess: a run's end stands on the plane of the member face it meets; where its end piece would stop
-  past that station and its top stand more than RIB_RISE over S out to the stop, the run ends at the stop (past_end).
+- An end past its guess: a run's end stands on the plane of the member face it meets; where its end piece would run on
+  past that station and its top stand more than RIB_RISE over S out to where it ends (its stop, less the draw-back
+  its fill's turn takes: seoul_roof_ribs_layout's end_at), the run ends at the stop (past_end). An end whose piece
+  stays within RIB_RISE keeps its station.
 
 API
     stations(sh, r, run, inner, sz) -> (ss, at): the run's station parameters along its line, and each crossing's
         number -> its index in ss.
-    past_end(sh, sz, (placed, slack), run, (ss, frames)) -> the run with an end moved out to its stop, or None.
+    past_end(sh, sz, (placed, slack), run, (ss, frames), back) -> the run with an end moved out to its stop, or None
+        (back(frame, stop, high): the draw-back of the fill at that stop, seoul_roof_ribs_layout.Builder.fill's).
 """
 from __future__ import annotations
 
 import math
-from typing import Any, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 
 import seoul_roof_ribs_corner as corner
 import seoul_roof_ribs_follow as follow
@@ -142,11 +145,13 @@ def stations(sh: Any, r: layout.RibLine, run: layout.Run, inner: Sequence[tuple[
 
 
 def past_end(sh: Any, sz: layout.Sizes, near: tuple[Sequence[Any], float], run: layout.Run,
-             pieces: tuple[Sequence[float], Sequence[layout.Frame]]) -> Optional[layout.Run]:
+             pieces: tuple[Sequence[float], Sequence[layout.Frame]],
+             back: Callable[[layout.Frame, Any, bool], float]) -> Optional[layout.Run]:
     """The run with an end moved out to where its end piece stops (seoul_roof_ribs_layout's end_at stop on the run's end
-    face, with the members' placed solids near it and the slack its corners reach), when that stop lies past the end's
-    station and the piece's top would stand more than RIB_RISE over S out to it: the end guessed on the plane of a face
-    met far from its member (a return turned against its mouth). None when neither end moves."""
+    face, with the members' placed solids near it and the slack its corners reach), when the piece would run on past
+    the end's station and its top stand more than RIB_RISE over S out to where it ends (the stop less its fill's
+    draw-back, as end_at cuts it): the end guessed on the plane of a face met far from its member (a return turned
+    against its mouth, a hub's clearance). None when neither end moves."""
     ss, frames = pieces
     moved = run
     for high, end, k in ((False, run.start, 0), (True, run.end, len(frames) - 1)):
@@ -156,9 +161,13 @@ def past_end(sh: Any, sz: layout.Sizes, near: tuple[Sequence[Any], float], run: 
         at = layout._at(f.o, (f.t, tip))
         got, _ = layout._stop(f, sz, end.face, layout._near(near[0], (at[0], at[1]), f.length + near[1]), high,
                               f.length - tip)
-        if got is None or (got.s <= tip if high else got.s >= tip):
+        if got is None:
             continue
-        if follow.stands_over(sh.height, f.o, f.t, (tip, got.s), layout.RIB_RISE):
+        drawn = back(f, got, high) if got.fill > layout.COPLANAR_SET else 0.0
+        cut = got.s - drawn if high else got.s + drawn
+        if cut <= tip if high else cut >= tip:
+            continue
+        if follow.stands_over(sh.height, f.o, f.t, (tip, cut), layout.RIB_RISE):
             at_s = ss[k] + got.s * (ss[k + 1] - ss[k]) / f.length
             moved = moved._replace(b=at_s) if high else moved._replace(a=at_s)
     return None if moved is run else moved
