@@ -5,10 +5,10 @@ Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_forks_en
 A made-up rolled branch end: its seat's square face on the end's plane covering the end rectangle, its level face on
 the plane, the branch touching the seat and reaching into nothing, at a foot and at a shoe. fit() on two made-up
 branches: apart at its draw-back and meeting a little short of it. envelope() on made-up underside stretches picks the
-lowest. Then on the real plan core: every fork's and shoe's rows apart and out of each other's planes, every seat
-touching its branch end and its base or shoe, every shoe inside its seats' reach along the beam, and every shoe against
-the roof's own edge rows (seoul_roof_edges.emit): touching the beam, reaching into none of its members, and its meets
-with the light line counted (the roof's item 41 break). Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
+lowest. Then on the real plan core: every fork's and shoe's rows apart and out of each other's planes, every top seat
+inside its shoe's footprint (the shoes' reach along the beam printed), and every shoe against the roof's own edge rows
+(seoul_roof_edges.emit): touching the beam, reaching into none of its members, and its meets with the light line
+counted (the roof's item 41 break). Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -136,8 +136,23 @@ def test_real() -> None:
     into = max(rc.penetration(s, b) for s in shoes for b in forks_checks()._near([s], beam, 0.0))
     check(into <= forks.JOINT_TOL, "real: no shoe reaches into the edge beam past %g (deepest %.4f)" % (
         forks.JOINT_TOL, into))
+    sid = forks_checks().META_SOURCE
+    metas = w.decoded()[rows.KEY_META]
+    per: dict[str, list[Any]] = collections.defaultdict(list)
+    for i, s in zip(by[forks.FAMILY.TOP_SHOE], shoes):
+        per[metas[parts[i - 1][F_META] - 1][sid]].append(s)
+    apart = [k for k, pieces in per.items()
+             if forks_checks().least_distance(pieces, forks_checks()._near(pieces, beam, 1.0), 1.0) > forks.JOINT_TOL]
+    check(len(per) == len(lay.shoes) and not apart, "real: every one of the %d shoes touches its edge beam (%d apart)"
+          % (len(per), len(apart)))
+    aims = [max(off_angle(f.foot.housing.y, geom.direction(lay.branches[i])) for i in f.branches) for f in lay.forks]
+    print("INFO real: each uplight aims up its fork, %.1f to %.1f degrees off its farther branch" % (min(aims), max(aims)))
     meets = sum(1 for s in shoes for q in forks_checks()._near([s], line, 0.0) if rc.penetration(s, q) > TOL)
     print("INFO real: the shoes meet the beam's light line %d times (the roof's item 41 break)" % meets)
+
+
+def off_angle(u: Any, v: Any) -> float:
+    return math.degrees(math.acos(max(-1.0, min(1.0, tr.dot(u, v)))))
 
 
 def wd_half() -> float:
