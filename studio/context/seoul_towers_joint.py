@@ -26,9 +26,9 @@ API (plan studs; "CCW" about ctx.root for chains, counter-clockwise for polygons
                    ends; R_TOP: TERRACE_Z}
         J_TERRACE  {T_Z: TERRACE_Z, T_ENDS: per end, CCW, {E_INNER: where the base line meets the end line, E_OUTER:
                    where the horseshoe's outer edge does}}; the end line is the drum's outer line offset PLANTER_W
-        J_ARCH     the outer end point at the end nearer the arrival axis, where s2's entrance arch springs (answer
-                   99), for the towers whose pads' galleries s2's arch ran between (seoul_stadium_drum ARCH_FROM,
-                   ARCH_TO); else None
+        J_ARCH     the outer end point at the end nearer the arrival axis (answer 99), for the towers whose pads'
+                   galleries s2's arch runs between (seoul_stadium_drum ARCH_FROM, ARCH_TO; the arch springs from those
+                   joints' edges); else None
     foot_ring(ctx, base, out=TERRACE_OUT) -> (outline, ends): J_RING's outline and J_TERRACE's ends for a base ring
         (out: the outer face's offset from the base line)
     TERRACE_OUT, PLANTER_W, TERRACE_Z: the foot ring's values, which the lobby step builds from
