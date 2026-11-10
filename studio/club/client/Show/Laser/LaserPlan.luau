@@ -14,7 +14,8 @@
 --     fit taken evenly round the venue (unit floor((u - 1) * total / n) + 1 for u = 1 .. n). A roof shape numbers its
 --     spokes round its drawers, so it is drawn by its whole core or not at all; a drop with a roof hero gives the
 --     accent the other lasers. The energy plan (brief 55 item 18, its steps EnergyStep's) builds in steps: the Calm
---     step (calm sections, intros and rests) lights at most CalmBeams beams (item 9); the Groove step (a main section)
+--     step (calm sections, intros and rests) lights at most CalmBeams beams (item 9), one per laser (each member's fan's
+--     middle beam, Layer.oneBeam: a slow venue-wide sheet or halo, answer 3), so up to CalmBeams lasers spread evenly; the Groove step (a main section)
 --     one neighbour group's lasers, at most
 --     GrooveBeams beams, the group walking round the venue in azimuth order slot by slot; a build's groups join with
 --     its steps (item 23: ceil(groups * step / steps) of them from the group after the last groove's), its turn
@@ -236,7 +237,8 @@ local function newLayer(
 	members: { number },
 	colour: Colour,
 	bright: number,
-	index: number
+	index: number,
+	oneBeam: boolean
 ): Layer
 	local layer: Layer = {
 		level = level,
@@ -245,6 +247,7 @@ local function newLayer(
 		colour = colour,
 		bright = bright,
 		index = index,
+		oneBeam = oneBeam,
 	}
 	return table.freeze(layer)
 end
@@ -265,7 +268,7 @@ local function layerOf(
 	end
 	local most = math.max(1, found.perEmitter)
 	local members = fit(rig, level, shape, found.members, math.min(count, beams // most))
-	return newLayer(level, shape, table.clone(members), colour, bright, LAYERS.Hero)
+	return newLayer(level, shape, table.clone(members), colour, bright, LAYERS.Hero, false)
 end
 
 -- a slot's hero colour role (the score sets it on every lit slot)
@@ -363,11 +366,12 @@ local function heroBudget(
 	slot: Slot,
 	found: LaserDraw.Members,
 	pool: Pool?
-): ({ number }, number, number, number)
+): ({ number }, number, number, number, boolean)
 	local level, all = found.level, within(found, pool)
 	local beams = rig.cap
 	local energy = EnergyStep.ofPhase(slot.phase)
-	if energy == STEP.Calm then
+	local calm = energy == STEP.Calm
+	if calm then
 		beams = math.min(rig.cap, rig.tuning.CalmBeams)
 	elseif energy == STEP.Groove then
 		beams = math.min(rig.cap, rig.tuning.GrooveBeams)
@@ -375,9 +379,9 @@ local function heroBudget(
 	if slot.sparse then
 		local bright = if level == LEVEL.Fan then 1 else rig.tuning.IntroLevel
 		local first = units(rig, all)[1]
-		return all, if level == LEVEL.Fan then (if first ~= nil then #first else 0) else #all, beams, bright
+		return all, if level == LEVEL.Fan then (if first ~= nil then #first else 0) else #all, beams, bright, calm
 	end
-	return all, #all, beams, 1
+	return all, #all, beams, 1, calm
 end
 
 -- a layer of a shape from its budget: members, at most count of them and beams beams
@@ -389,14 +393,15 @@ local function budgeted(
 	beams: number,
 	colour: Colour,
 	bright: number,
-	index: number
+	index: number,
+	oneBeam: boolean
 ): Layer?
-	local most = math.max(1, found.perEmitter)
+	local most = if oneBeam then 1 else math.max(1, found.perEmitter)
 	local fitted = fit(rig, found.level, found.shape, members, math.min(count, beams // most))
 	if #fitted == 0 then
 		return nil
 	end
-	return newLayer(found.level, found.shape, table.clone(fitted), colour, bright, index)
+	return newLayer(found.level, found.shape, table.clone(fitted), colour, bright, index, oneBeam)
 end
 
 -- a slot's hero layer by its phase (the header)
@@ -410,11 +415,11 @@ local function heroLayer(engine: Engine, slot: Slot, pool: Pool?): Layer?
 	if found == nil then
 		return nil
 	end
-	local members, count, beams, bright = heroBudget(rig, slot, found, pool)
-	local layer = budgeted(rig, found, members, count, beams, heroColour(slot), bright, LAYERS.Hero)
+	local members, count, beams, bright, oneBeam = heroBudget(rig, slot, found, pool)
+	local layer = budgeted(rig, found, members, count, beams, heroColour(slot), bright, LAYERS.Hero, oneBeam)
 	if layer == nil then
 		-- an empty layer: it draws nothing, so its fallback shows (LaserFrame)
-		return newLayer(found.level, found.shape, {}, heroColour(slot), bright, LAYERS.Hero)
+		return newLayer(found.level, found.shape, {}, heroColour(slot), bright, LAYERS.Hero, oneBeam)
 	end
 	return layer
 end
@@ -473,11 +478,12 @@ local function dropLayers(rig: Rig, slot: Slot, hero: Layer?): (Layer?, Layer?)
 	if accentColour ~= nil then
 		colour = accentColour :: Colour
 	end
-	local newHero = newLayer(hero.level, hero.shape, table.clone(heroMembers), hero.colour, hero.bright, LAYERS.Hero)
+	local newHero =
+		newLayer(hero.level, hero.shape, table.clone(heroMembers), hero.colour, hero.bright, LAYERS.Hero, hero.oneBeam)
 	if #accentMembers == 0 then
 		return newHero, nil
 	end
-	return newHero, newLayer(level, shape, table.clone(accentMembers), colour, 1, LAYERS.Accent)
+	return newHero, newLayer(level, shape, table.clone(accentMembers), colour, 1, LAYERS.Accent, false)
 end
 
 -- the burst's two layers: every laser of each shape
@@ -512,7 +518,7 @@ local function stepOf(engine: Engine, score: LaserScore.Score, slot: Slot, input
 		local fan = rig.members[LaserDraw.key(LEVEL.Fan, SHAPE.Sweep)]
 		if #fan.members > 0 then
 			local unit = units(rig, fan.members)[1]
-			sweep = newLayer(LEVEL.Fan, SHAPE.Sweep, table.clone(unit), COLOUR.Hero, 1, LAYERS.Hero)
+			sweep = newLayer(LEVEL.Fan, SHAPE.Sweep, table.clone(unit), COLOUR.Hero, 1, LAYERS.Hero, false)
 		end
 	end
 	local atLevel: { [string]: Layer } = {}
@@ -574,7 +580,8 @@ local function fallbacksFor(
 		local found = rig.members[LaserDraw.key(before.level, before.shape)]
 		if before.shape ~= layer.shape and found ~= nil then
 			local members = within(found, pool)
-			local fallback = budgeted(rig, found, members, count, beams, layer.colour, layer.bright, layer.index)
+			local fallback =
+				budgeted(rig, found, members, count, beams, layer.colour, layer.bright, layer.index, layer.oneBeam)
 			if fallback ~= nil then
 				table.insert(out, fallback)
 			end
@@ -603,7 +610,8 @@ local function otherGroups(rig: Rig, layer: Layer, place: number, count: number,
 	local order = rig.layout.groupOrder
 	for j = 1, #order - 1 do
 		local members = within(found, groupsFrom(rig.layout, place + j, 1))
-		local other = budgeted(rig, found, members, count, beams, layer.colour, layer.bright, layer.index)
+		local other =
+			budgeted(rig, found, members, count, beams, layer.colour, layer.bright, layer.index, layer.oneBeam)
 		if other ~= nil then
 			table.insert(out, other)
 		end

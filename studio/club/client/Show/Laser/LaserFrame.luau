@@ -104,7 +104,7 @@ end
 local function drawLayer(engine: Engine, layer: Layer): boolean
 	local rig = engine.rig
 	local layout = rig.layout
-	LaserDraw.draw(layer.level, layer.shape, layout, engine.frame, layer.members)
+	LaserDraw.draw(layer.level, layer.shape, layout, engine.frame, layer.members, layer.oneBeam)
 	for _, i in layer.members do
 		engine.owner[i] = layer
 	end

@@ -180,6 +180,8 @@ do
 		chaseStep = 1 / 16,
 		meet = stadium.stage,
 		energy = 1,
+		hold = 0,
+		holdBeats = math.huge, -- no hold step: the shape alone
 		shift = 0,
 	}
 	local seen: { number } = {}

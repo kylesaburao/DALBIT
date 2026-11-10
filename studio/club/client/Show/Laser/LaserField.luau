@@ -65,7 +65,9 @@
 --   LaserField.mirrorBeam(layout, k, n) -> number           the partner's beam for beam k of n: k under Round, the
 --                                                            fan's other end under Across (a reflection turns a fan)
 --   LaserField.fanBeams(layout, i) -> (first, count)        the beams of emitter i a fan lights: Tuning.FanBeams of
---                                                            them (item 7) at the middle of its own
+--                                                            them (item 7) at the middle of its own; the middle one
+--                                                            alone while layout.oneBeam is set (a calm layer, brief 55
+--                                                            item 9: a sheet or halo of one beam per laser)
 --   LaserField.meetPoint(anchors, tuning, hop, height) -> (x, y, z)  the meeting point of a phrase hop (item 35): 0
 --                                                            over the stage, 1 over the floor's centre, then Meet.Spots
 --                                                            places round the bowl, all at height (nil: the stage
@@ -165,6 +167,7 @@ export type Layout = {
 	facingX: { number },
 	facingY: { number },
 	member: { boolean },
+	oneBeam: boolean,
 	core: { number },
 	groups: { { number } },
 	groupOrder: { number },
@@ -353,6 +356,7 @@ function LaserField.layout(
 		facingX = {},
 		facingY = {},
 		member = {},
+		oneBeam = false,
 		core = {},
 		groups = {},
 		groupOrder = {},
@@ -537,7 +541,11 @@ end
 function LaserField.fanBeams(layout: Layout, i: number): (number, number)
 	local n = layout.emitters[i].beams
 	local count = math.min(n, layout.tuning.FanBeams)
-	return (n - count) // 2 + 1, count
+	local first = (n - count) // 2 + 1
+	if layout.oneBeam and count > 0 then
+		return first + (count - 1) // 2, 1
+	end
+	return first, count
 end
 
 function LaserField.meetPoint(anchors: Anchors, tuning: Tuning, hop: number, height: number?): (number, number, number)
