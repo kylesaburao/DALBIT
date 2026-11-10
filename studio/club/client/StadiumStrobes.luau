@@ -7,73 +7,89 @@
 -- writes only its Enabled. The lens itself is StadiumStrips'.
 --   StadiumStrobes.new(deps) -> Strobes
 --     deps.venueId  the venue's id; deps.bars its lit bars (RoomBus.Bars); deps.watch the session's RigWatch; deps.warn
---     Roblox's warn. Warned once: no light bound at the first write (not streamed in, or built with none)
---   StadiumStrobes.own(s, wanted, gap, flashOn, dt) -> boolean
---     whether an own flash shows this frame, with dt seconds on the handle's clock. wanted: the caller's, a drop's flashing
---     under any bus strobe, or a level's beat flash where the bus's strobe is nil. A flash starts when the lights are off and
---     the last on-edge (the room's and a cue's count: one gate) is gap seconds back, and holds flashOn seconds while wanted,
---     so one the gap holds back is left out. Call it once a frame. Allocation: none
---   StadiumStrobes.room(s, strobe, gap) -> boolean?
---     the bus's field as it shows this frame, read after this frame's StadiumStrobes.own: true comes back false while the
---     lights are off and the last own-led on-edge is under gap seconds back, so a room flash and an own flash together keep
---     the venue's flash rate; any other value and any other moment passes unchanged. The room's own flashes are spaced by
---     its flash guard, so this never holds one back away from own flashes. Allocation: none
+--     Roblox's warn. Warned once: no light bound at the first write (not streamed in, or built with none).
+--     deps.emitters the venue session's flash limiter state (FlashGuard.emitters), deps.maxRate the venue's
+--     Show.Flash.MaxRate and deps.flashOn the seconds an own flash holds (Kit.Detail.FLASH_ON). Each bar is its own
+--     emitter (brief 55 items 6, 7 and 23): its key FlashGuard.emitterKey(the architecture family, the bar's name), made
+--     once per bar; every on-edge of a bar's lights (the room's, a cue's or an own flash) goes through FlashGuard.emitter
+--     at deps.maxRate on the handle's clock, and a bar refused stays off for that flash while the others light
+--   StadiumStrobes.own(s, wanted, dt) -> boolean
+--     this frame's own flash wish, wanted, for StadiumStrobes.lit, with dt seconds on the handle's clock. wanted: the
+--     caller's, a drop's flashing under any bus strobe, or a level's beat flash where the bus's strobe is nil. An own
+--     flash lights each bar its limiter accepts and holds deps.flashOn seconds from that bar's on-edge while wanted; the
+--     bar asks again once off. Call it once a frame, before StadiumStrobes.write. Allocation: none
 --   StadiumStrobes.lit(strobe, over, calm, own) -> boolean
---     whether the lights are on this frame. strobe is StadiumStrobes.room's (the bus's field is RoomStrobe's: past the room's
---     flash guard, and nil under reduce motion, on BASELINE and with the Strobes switch off): true lights them; otherwise own
---     (nil: false), this frame's StadiumStrobes.own, shows but under reduce motion or a staff cue. A staff cue
---     with a lit (over, StadiumLightsRules.Over) stands in place of both, as ECLIPSE's Strobe and Off cues do: a dark cue's
---     false holds them off, STROBE BURST's follows the cue's own flash gate, and under reduce motion, where that lit holds
---     steady, they stay off. A cue with no lit (LASER SWEEP) leaves the bus's. Pure: no Roblox API
---   StadiumStrobes.write(s, on): every bound light to on, written only on a change. A light binding later takes the
---     current state, mid-flash too. A light that leaves is turned off first. Allocation: none
+--     whether the lights are wanted on this frame. strobe is the bus's field (RoomStrobe's: past the room's flash guard, and
+--     nil under reduce motion, on BASELINE and with the Strobes switch off): true lights them; otherwise own (nil: false),
+--     this frame's own flash wish, shows but under reduce motion or a staff cue. A staff cue with a lit (over,
+--     StadiumLightsRules.Over) stands in place of both, as ECLIPSE's Strobe and Off cues do: a dark cue's false holds them
+--     off, STROBE BURST's follows the cue's own flash pattern, and under reduce motion, where that lit holds steady, they
+--     stay off. A cue with no lit (LASER SWEEP) leaves the bus's. Pure: no Roblox API
+--   StadiumStrobes.held(strobe, over) -> boolean
+--     whether this frame's lit stands as long as its source does (the bus's true, or a cue's lit), not an own flash timed
+--     by deps.flashOn. Pure: no Roblox API
+--   StadiumStrobes.write(s, on, held)
+--     each bar's lights this frame: off where on is false; a bar lit stays lit while on (an own flash, held false, until
+--     deps.flashOn after its on-edge); a dark bar lights when its limiter accepts the on-edge. A dark bar asks each frame
+--     while on stands, so a flash its limiter refuses starts on the first frame its gap allows. Each light is written only on
+--     its bar's change. A light binding later takes its bar's state, mid-flash too. A light that leaves is turned off first.
+--     Allocation: none
 --   StadiumStrobes.rest(s): every bound light off (no music, the session's release)
 --   StadiumStrobes.count(s) -> number: the lights bound
 -- State: each handle's own; the module holds none. Nothing it sets replicates. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumStrobes. Mirror of studio/club/client/StadiumStrobes.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_fixtures.luau (its header has the sources).
 local ClubWarn = require("./ClubWarn")
+local FlashGuard = require("./Show/FlashGuard")
 local RigWatch = require("./RigWatch")
 local RoomBus = require("./RoomBus")
+local RoomNames = require("./Show/RoomNames")
 local BuildNames = require("../DalbitShared/BuildNames")
 
 local MODULE = "StadiumStrobes"
 local LENS = BuildNames.Rig.Lens
+-- the bars' flash family: the strobes are the architecture tier's (RoomStrobe's)
+local FAMILY: RoomNames.RoomFamily = RoomNames.RoomFamily.Architecture
 
 export type Deps = {
 	venueId: string,
 	bars: RoomBus.Bars,
 	watch: RigWatch.Watch,
 	warn: (message: string) -> (),
+	emitters: FlashGuard.EmitterState,
+	maxRate: number,
+	flashOn: number,
 }
 -- the field of a staff cue's record read here (StadiumLightsRules.Over)
 export type Over = { lit: boolean? }
+-- one bar: its limiter key, whether its lights are on, when they last turned on, and whether this frame changed it
+type Bar = { key: string, on: boolean, edge: number, changed: boolean }
 export type Strobes = {
 	deps: Deps,
-	lights: { [SurfaceLight]: boolean },
-	on: boolean,
-	-- the frames' seconds, when on last turned true on them, and when an own flash last did
+	-- each bound light's bar
+	lights: { [SurfaceLight]: Bar },
+	bars: { [string]: Bar },
+	-- the frames' seconds
 	clock: number,
-	lastFlash: number,
-	lastOwn: number,
-	-- this frame's StadiumStrobes.own
-	ownShows: boolean,
 	warnOnce: ClubWarn.Warner,
 	written: boolean,
 }
 
 local StadiumStrobes = {}
 
--- whether the part is a bar's lens
-local function isLens(s: Strobes, part: BasePart): boolean
+-- the bar whose lens the part is, or nil
+local function barOf(s: Strobes, part: BasePart): Bar?
 	local parent = part.Parent
-	return part.Name == LENS and parent ~= nil and s.deps.bars.samples[parent.Name] ~= nil
+	if part.Name ~= LENS or parent == nil then
+		return nil
+	end
+	return s.bars[parent.Name]
 end
 
-local function bind(s: Strobes, light: SurfaceLight)
+local function bind(s: Strobes, light: SurfaceLight, bar: Bar)
 	if s.lights[light] == nil then
-		s.lights[light] = true
-		light.Enabled = s.on
+		s.lights[light] = bar
+		light.Enabled = bar.on
 	end
 end
 
@@ -81,13 +97,17 @@ end
 local function take(s: Strobes, inst: Instance)
 	if inst:IsA("SurfaceLight") then
 		local lens = inst.Parent
-		if lens ~= nil and lens:IsA("BasePart") and isLens(s, lens) then
-			bind(s, inst)
+		local bar = if lens ~= nil and lens:IsA("BasePart") then barOf(s, lens) else nil
+		if bar ~= nil then
+			bind(s, inst, bar)
 		end
-	elseif inst:IsA("BasePart") and isLens(s, inst) then
-		for _, child in inst:GetChildren() do
-			if child:IsA("SurfaceLight") then
-				bind(s, child)
+	elseif inst:IsA("BasePart") then
+		local bar = barOf(s, inst)
+		if bar ~= nil then
+			for _, child in inst:GetChildren() do
+				if child:IsA("SurfaceLight") then
+					bind(s, child, bar)
+				end
 			end
 		end
 	end
@@ -114,14 +134,20 @@ local function drop(s: Strobes, inst: Instance)
 end
 
 function StadiumStrobes.new(deps: Deps): Strobes
+	local bars: { [string]: Bar } = {}
+	for name in deps.bars.samples do
+		bars[name] = {
+			key = FlashGuard.emitterKey(FAMILY, name),
+			on = false,
+			edge = -math.huge,
+			changed = false,
+		}
+	end
 	local s: Strobes = {
 		deps = deps,
 		lights = {},
-		on = false,
+		bars = bars,
 		clock = 0,
-		lastFlash = -math.huge,
-		lastOwn = -math.huge,
-		ownShows = false,
 		warnOnce = ClubWarn.new(MODULE, deps.warn),
 		written = false,
 	}
@@ -133,18 +159,9 @@ function StadiumStrobes.new(deps: Deps): Strobes
 	return s
 end
 
-function StadiumStrobes.own(s: Strobes, wanted: boolean, gap: number, flashOn: number, dt: number): boolean
+function StadiumStrobes.own(s: Strobes, wanted: boolean, dt: number): boolean
 	s.clock += dt
-	local since = s.clock - s.lastFlash
-	s.ownShows = wanted and (if s.on then since < flashOn else since >= gap)
-	return s.ownShows
-end
-
-function StadiumStrobes.room(s: Strobes, strobe: boolean?, gap: number): boolean?
-	if strobe == true and not s.on and s.clock - s.lastOwn < gap then
-		return false
-	end
-	return strobe
+	return wanted
 end
 
 function StadiumStrobes.lit(strobe: boolean?, over: Over?, calm: boolean, own: boolean?): boolean
@@ -158,34 +175,66 @@ function StadiumStrobes.lit(strobe: boolean?, over: Over?, calm: boolean, own: b
 	return own == true and over == nil and not calm
 end
 
-local function set(s: Strobes, on: boolean)
-	if on == s.on then
-		return
+function StadiumStrobes.held(strobe: boolean?, over: Over?): boolean
+	local cue = if over ~= nil then over.lit else nil
+	return cue ~= nil or strobe == true
+end
+
+-- the bar's state this frame for the frame's on and held (the header's write)
+local function barNext(s: Strobes, bar: Bar, on: boolean, held: boolean): boolean
+	if not on then
+		return false
+	elseif bar.on then
+		return held or s.clock - bar.edge < s.deps.flashOn
 	end
-	s.on = on
-	if on then
-		s.lastFlash = s.clock
-		if s.ownShows then
-			s.lastOwn = s.clock
+	local deps = s.deps
+	if FlashGuard.emitter(deps.emitters, bar.key, s.clock, deps.maxRate) then
+		bar.edge = s.clock
+		return true
+	end
+	return false
+end
+
+-- the bar to on, marked changed for writeChanged
+local function setBar(bar: Bar, on: boolean): boolean
+	bar.changed = on ~= bar.on
+	bar.on = on
+	return bar.changed
+end
+
+-- each light whose bar changed this frame
+local function writeChanged(s: Strobes)
+	for light, bar in s.lights do
+		if bar.changed then
+			light.Enabled = bar.on
 		end
-	end
-	for light in s.lights do
-		light.Enabled = on
 	end
 end
 
-function StadiumStrobes.write(s: Strobes, on: boolean)
+function StadiumStrobes.write(s: Strobes, on: boolean, held: boolean)
 	if not s.written then
 		s.written = true
 		if next(s.lights) == nil then
 			s.warnOnce("no bar's strobe light yet (not streamed in, or built with none)", s.deps.venueId)
 		end
 	end
-	set(s, on)
+	local any = false
+	for _, bar in s.bars do
+		any = setBar(bar, barNext(s, bar, on, held)) or any
+	end
+	if any then
+		writeChanged(s)
+	end
 end
 
 function StadiumStrobes.rest(s: Strobes)
-	set(s, false)
+	local any = false
+	for _, bar in s.bars do
+		any = setBar(bar, false) or any
+	end
+	if any then
+		writeChanged(s)
+	end
 end
 
 function StadiumStrobes.count(s: Strobes): number

@@ -20,6 +20,12 @@ A process that holds a slot runs its heavy child with LOCK_HELD_ENV=<its pid> (h
 slot. A Pool made with inherited=inherited_slots(os.environ) hands that slot to its workers before drawing on the
 machine pool, so a gate run as a suite under a full run always has one slot and never deadlocks on its parent.
 Pool.slot() is a context manager around take() and release().
+
+Apart from the pool, hold_full_suite() takes FULL_SUITE_LOCK, one exclusive flock file: a full run_suites.py (no --only)
+holds it for its whole run, so at most one full suite runs on the machine at a time. A second full run prints
+`waiting for the full-suite lock <path>: ...; held by <holder>` once and waits, then `full-suite lock taken`. --only
+runs and the code-quality gate never take it. A full run's suites carry FULL_SUITE_HELD_ENV, so a full run nested under one
+doesn't wait on its parent.
 """
 import collections
 import contextlib
@@ -45,6 +51,31 @@ LOCK_WAITING = "waiting for lock {path} ({free} of {size} slots free; held by {h
 LOCK_TAKEN = "lock taken"
 LOCK_HELD_ENV = "MOONLIGHT_LOCK_HELD"  # the pid of the parent that holds the slot this process runs on
 INHERITED = None  # the handle take() returns for the inherited slot (no slot file)
+# "At most one full suite runs on the machine at a time" (the user, 2026-11-09, docs/BUILDER.md "Heavy runs" item 2)
+FULL_SUITE_LOCK = FULL_RUN_LOCK + ".fullsuite"
+FULL_SUITE_HELD_ENV = "MOONLIGHT_FULL_SUITE_HELD"  # the pid of the full run whose suites this process runs under
+FULL_SUITE_WAITING = ("waiting for the full-suite lock {path}: one full run_suites.py at a time on this machine; "
+                      "held by {holder}")
+FULL_SUITE_TAKEN = "full-suite lock taken"
+
+
+def holder_details() -> str:
+    """This process's holder line (LOCK_HOLDER) for a lock file, with a newline."""
+    start = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    return LOCK_HOLDER.format(pid=os.getpid(), cwd=os.getcwd(), start=start) + "\n"
+
+
+def hold_full_suite(path: str = FULL_SUITE_LOCK) -> int:
+    """Takes the machine's one full-suite lock at path (fcntl.flock, so the OS frees it when the run dies), blocking
+    while another full run holds it: then prints FULL_SUITE_WAITING naming that holder once, and FULL_SUITE_TAKEN once
+    it has the lock. Returns the lock's fd; the lock is held until it is closed or the process ends."""
+    fd = _open(path)
+    if not _try_flock(fd, fcntl.LOCK_EX):
+        print(FULL_SUITE_WAITING.format(path=path, holder=_read_holder(path)), flush=True)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        print(FULL_SUITE_TAKEN, flush=True)
+    _write_details(fd, holder_details())
+    return fd
 
 
 def pool_size():
@@ -148,8 +179,7 @@ class Pool:
     def __init__(self, path=FULL_RUN_LOCK, size=None, inherited=0):
         self.path = path
         self.size = pool_size() if size is None else size
-        start = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
-        self._details = LOCK_HOLDER.format(pid=os.getpid(), cwd=os.getcwd(), start=start) + "\n"
+        self._details = holder_details()
         self._mutex = threading.Lock()
         self._inherited = inherited
         self._printed = set()  # LOCK_WAITING and LOCK_TAKEN once printed

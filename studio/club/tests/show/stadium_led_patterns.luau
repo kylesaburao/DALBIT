@@ -450,6 +450,14 @@ local function busiest(c: Counter): (number, number)
 	return most, total
 end
 
+-- the strips' hit source (VenueLevel.hit) the session hands the patterns: unlimited, so each run's own limit
+-- (allowFlash) is the one on its flash, as in RigStadium. No strip asks here (no keys), so the limiter is never called
+local function sourceHit(): VenueLevel.Hit
+	return VenueLevel.newHit({}, function(): boolean
+		return false
+	end)
+end
+
 -- the frame lengths: 60 a second, or the uneven cycle
 local function dtAt(i: number, uneven: boolean): number
 	return if uneven then UNEVEN[i % #UNEVEN + 1] else FRAME_60
@@ -463,7 +471,7 @@ local function playTrack(
 )
 	local steps = StadiumLedSeams.steps(TrackData, SECTIONS, function() end)
 	local p = newPatterns()
-	local hits = VenueLevel.newHit()
+	local hits = sourceHit()
 	local duration = TrackData[key].duration
 	local t, i = 0, 0
 	while t < duration do
@@ -472,7 +480,7 @@ local function playTrack(
 		i += 1
 		local now = StadiumLedSeams.stepAt(steps, key, t)
 		assert(now ~= nil, "a logged track has a step at every time")
-		local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH, 1 / MAX_RATE) :: number
+		local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH) :: number
 		visit(now, StadiumLedPatterns.frame(p, now, dt, hit), dt, p)
 	end
 end
@@ -503,7 +511,7 @@ test("a long build and drop at the fastest tempo keep every run within MaxRate a
 	for _, uneven in { false, true } do
 		local p = newPatterns()
 		local c = newCounter(p)
-		local hits = VenueLevel.newHit()
+		local hits = sourceHit()
 		local t, i = 0, 0
 		while t < 2 * LONG_STRETCH do
 			local dt = dtAt(i, uneven)
@@ -515,7 +523,7 @@ test("a long build and drop at the fastest tempo keep every run within MaxRate a
 			local now = if building
 				then nowOf(STEP.Build, beat, bar, 1 + math.floor(bar / SECTIONS.BuildStepBars), bps)
 				else nowOf(STEP.Drop, beat, bar, 1, bps)
-			local hit = VenueLevel.hit(hits, false, false, math.floor(beat), dt, LED_SMOOTH, 1 / MAX_RATE) :: number
+			local hit = VenueLevel.hit(hits, false, false, math.floor(beat), dt, LED_SMOOTH) :: number
 			count(c, StadiumLedPatterns.frame(p, now, dt, hit), dt)
 		end
 		local most, total = busiest(c)
@@ -621,7 +629,7 @@ test("switching between the patterns and a differing room row keeps every run wi
 		local steps = StadiumLedSeams.steps(TrackData, SECTIONS, function() end)
 		local p = newPatterns()
 		local c = newCounter(p)
-		local hits = VenueLevel.newHit()
+		local hits = sourceHit()
 		-- the room's levels sit at FlashFrom, so only the patterns' rises count: the room's own flashes are its strobe guard's
 		local flatRoom, differRoom = roomOf(p, V.FlashFrom), acrossRuns(p, V.FlashFrom)
 		local duration = TrackData[key].duration
@@ -638,7 +646,7 @@ test("switching between the patterns and a differing room row keeps every run wi
 			end
 			local now = StadiumLedSeams.stepAt(steps, key, t)
 			assert(now ~= nil, "a logged track has a step at every time")
-			local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH, 1 / MAX_RATE) :: number
+			local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH) :: number
 			local room = if flat then flatRoom else differRoom
 			if StadiumLedPatterns.flat(p, room) then
 				count(c, StadiumLedPatterns.frame(p, now, dt, hit), dt)
@@ -693,7 +701,7 @@ test("a room field crossing FlatSpread every few frames switches at most once a 
 		local steps = StadiumLedSeams.steps(TrackData, SECTIONS, function() end)
 		local p = newPatterns()
 		local c = newCounter(p)
-		local hits = VenueLevel.newHit()
+		local hits = sourceHit()
 		-- the room's levels sit at FlashFrom, so only the patterns' rises count: the room's own flashes are its strobe
 		-- guard's. The crossing side has one run twice FlatSpread above the rest
 		local under, over = roomOf(p, V.FlashFrom), roomOf(p, V.FlashFrom)
@@ -719,7 +727,7 @@ test("a room field crossing FlatSpread every few frames switches at most once a 
 			if now.bar ~= barKey or now.inBars ~= inBars then
 				barKey, inBars, switchesInBar = now.bar, now.inBars, 0
 			end
-			local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH, 1 / MAX_RATE) :: number
+			local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH) :: number
 			local room = if flat then under else over
 			local wins = StadiumLedPatterns.roomWins(p, room, key, now)
 			if lastWins ~= nil and wins ~= lastWins then

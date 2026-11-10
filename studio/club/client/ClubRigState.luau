@@ -21,8 +21,14 @@
 --                        the rave's ask and the bus's reads this frame (ClubRigHook.ask)
 --   dropUntil, peakUntil, rampUntil, drops, cuePos, holdDrops, holdPeaks, burst
 --                        the drops, peaks and the cue map's ramps (ClubRigDrops)
---   lastFlash, down, headsDown, headBoost, raveBoost, strobing, flashing, headStrobing, headFlashing
---                        the flashes' gate and this frame's flashes (ClubRigLook.flashes)
+--   emitters, strobeKeys, headKeys
+--                        the venue's flash limiter (FlashGuard.emitters: each lamp's last accepted flash, its strobes',
+--                        its heads' and the inlay's tiles') and each strobe's and head's limiter key, by its place in
+--                        fx.strobes and fx.heads (ClubRig, at start: a strobe's id is Rig.Strobes and its place, a
+--                        head's its number; ClubRigInlay adds its tiles' keys)
+--   down, headsDown, headBoost, raveBoost, strobing, flashing, headStrobing, headFlashing, strobeLit, headOn, headLit
+--                        this frame's flashes (ClubRigLook.flashes): per lamp, each strobe lit (strobeLit) and each
+--                        head flashing at all (headOn) and lit (headLit), by place; the rest true when any lamp is
 --   off, hold, steady, glow, fan, fanOn, open, beamLvl, shaft, breath, spread
 --                        this frame's looks and the eased levels they keep (ClubRigLook.levels; breath as the pars leave
 --                        it, ClubRigPars.pars)
@@ -39,6 +45,9 @@ local ClubCues = require("./ClubCues")
 local ClubRigBus = require("./ClubRigBus")
 local ClubRigConfig = require("./ClubRigConfig")
 local ClubRigFixtures = require("./ClubRigFixtures")
+local FlashGuard = require("./Show/FlashGuard")
+local RoomNames = require("./Show/RoomNames")
+local BuildNames = require("../DalbitShared/BuildNames")
 
 export type Bus = ClubRigBus.Bus
 -- the frame's haze values the pit, the mist and the field share (ClubRigHaze): whether the RaveHaze_ values are here,
@@ -112,7 +121,9 @@ export type State = {
 	holdDrops: boolean,
 	holdPeaks: boolean,
 	burst: boolean,
-	lastFlash: number,
+	emitters: FlashGuard.EmitterState,
+	strobeKeys: { string },
+	headKeys: { string },
 	down: boolean,
 	headsDown: boolean,
 	headBoost: number,
@@ -121,6 +132,9 @@ export type State = {
 	flashing: boolean,
 	headStrobing: boolean,
 	headFlashing: boolean,
+	strobeLit: { boolean },
+	headOn: { boolean },
+	headLit: { boolean },
 	off: boolean,
 	hold: boolean,
 	steady: boolean,
@@ -158,6 +172,19 @@ export type State = {
 
 local ClubRigState = {}
 
+-- each strobe's and each head's flash limiter key, by its place (built once)
+local function lampKeys(fx: ClubRigFixtures.Fixtures): ({ string }, { string })
+	local family = RoomNames.RoomFamily
+	local strobeKeys, headKeys = table.create(#fx.strobes), table.create(#fx.heads)
+	for i in fx.strobes do
+		strobeKeys[i] = FlashGuard.emitterKey(family.Architecture, BuildNames.Rig.Strobes .. i)
+	end
+	for i, e in fx.heads do
+		headKeys[i] = FlashGuard.emitterKey(family.Heads, tostring(e.index))
+	end
+	return strobeKeys, headKeys
+end
+
 function ClubRigState.new(
 	rig: Instance,
 	script: Instance,
@@ -171,6 +198,7 @@ function ClubRigState.new(
 ): State
 	local rays = RaycastParams.new()
 	rays.FilterType = Enum.RaycastFilterType.Exclude
+	local strobeKeys, headKeys = lampKeys(fx)
 	return {
 		rig = rig,
 		script = script,
@@ -224,7 +252,9 @@ function ClubRigState.new(
 		holdDrops = false,
 		holdPeaks = false,
 		burst = false,
-		lastFlash = -math.huge,
+		emitters = FlashGuard.emitters(),
+		strobeKeys = strobeKeys,
+		headKeys = headKeys,
 		down = false,
 		headsDown = false,
 		headBoost = 1,
@@ -233,6 +263,9 @@ function ClubRigState.new(
 		flashing = false,
 		headStrobing = false,
 		headFlashing = false,
+		strobeLit = table.create(#fx.strobes, false),
+		headOn = table.create(#fx.heads, false),
+		headLit = table.create(#fx.heads, false),
 		off = false,
 		hold = false,
 		steady = false,

@@ -3,7 +3,7 @@
 --   ClubRigPars.pars(s)     -- the par cans (item 17) glow and shine in the room's colour, breathing with the swell; with
 --       the rave's cones (ClubRigHook's s.cones) each par's level comes from the bus (the room's breath where it leaves
 --       one out), white where the bus says so. s.breath is left at the last par's level, as the halo reads it.
---   ClubRigPars.strobes(s)  -- the strobes fire straight down on the frame's flashes (s.flashing), at StrobeBrightness
+--   ClubRigPars.strobes(s)  -- each strobe fires straight down on its own flash (s.strobeLit), at StrobeBrightness
 --       (times the rave's beat flash boost, s.raveBoost); dark under "Off". With reduce motion on they stay dark, and
 --       under "Strobe" glow steadily at ClubLife's CalmFlash of their brightness.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigPars. Mirror of studio/club/client/ClubRigPars.luau in the
@@ -47,8 +47,9 @@ function ClubRigPars.strobes(s: State)
 		local calmFlash = life:GetAttribute(ClubRigNames.Life.CalmFlash)
 		glowing = if type(calmFlash) == "number" then calmFlash else 0
 	end
-	local lit = s.flashing and not off
-	for _, strobe in s.fx.strobes do
+	local strobeLit = s.strobeLit
+	for i, strobe in s.fx.strobes do
+		local lit = strobeLit[i] == true and not off
 		local light = strobe.light
 		if light ~= nil then
 			light.Brightness = if lit then strobeBright else strobeBright * glowing
