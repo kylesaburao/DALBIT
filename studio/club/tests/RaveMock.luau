@@ -56,10 +56,22 @@ local VenueShow = require("../client/VenueShow")
 local VenueShows = require("../client/VenueShows")
 local VenueStep = require("../client/VenueStep")
 local VenueBeams = require("../client/VenueBeams")
+local VenueAt = require("../client/VenueAt")
+local LaserVenueInput = require("../client/Show/Laser/LaserVenueInput")
+local RoomShow = require("../client/Show/RoomShow")
 local ShowTypes = require("../client/Show/ShowTypes")
 local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 
 local RaveMock = {}
+
+-- a module only the laser engine's ECLIPSE path uses: reading any field fails the test, since no world here turns it on
+local function engineOnly(name: string): any
+	return setmetatable({}, {
+		__index = function(_, key: string)
+			error("RigClub used " .. name .. "." .. key .. " with ECLIPSE's laser engine off")
+		end,
+	})
+end
 
 type Helper = RaveSuite.Helper
 -- one part's mock: its constants, and the helpers over the fake world (RaveSuite.Helper)
@@ -451,6 +463,12 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 						error("RaveRig started RigStadium for a rig carrying ClubRig")
 					end,
 				},
+				-- the laser engine's ECLIPSE glue (RigClub's, only while Kit's Booth and Walls sets are live): no world here
+				-- runs it, so a use fails the test
+				EclipseLasers = engineOnly("EclipseLasers"),
+				RigStadiumSetup = engineOnly("RigStadiumSetup"),
+				StadiumLightsCues = engineOnly("StadiumLightsCues"),
+				VenueAt = VenueAt,
 				-- the venue plan finder; no rig here names a Plan (every venue runs on the house Plan), so a lookup fails the test
 				VenuePlans = {
 					find = function()
@@ -476,6 +494,10 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		data[new("ModuleScript", "TrackData", showFolder)].module = TrackData
 		-- the room generators' types (LaserAims requires them for its room frames)
 		data[new("ModuleScript", "RoomTypes", showFolder)].module = RoomTypes
+		-- the room's show (RigClub's engine glue types its frames by it)
+		data[new("ModuleScript", "RoomShow", showFolder)].module = RoomShow
+		-- the laser engine's venue inputs (RigClub and ClubRigLasers read ECLIPSE's switch, LaserVenueInput.eclipseLive)
+		data[new("ModuleScript", "LaserVenueInput", new("Folder", "Laser", showFolder))].module = LaserVenueInput
 		-- the show core's types (RaveRigVenue requires them for the session's records)
 		data[new("ModuleScript", "ShowTypes", showFolder)].module = ShowTypes
 		-- the sound system's names (RaveRig reads the set's Track by them)

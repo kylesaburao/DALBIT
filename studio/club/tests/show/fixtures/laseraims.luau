@@ -524,6 +524,9 @@ local function frameAt(meet: Point, bar: number, barBeats: number): Frame
 		chaseStep = 1,
 		meet = meet,
 		energy = 1,
+		hold = 0,
+		holdBeats = math.huge, -- no hold step: the shape alone
+		shift = 0,
 	}
 end
 

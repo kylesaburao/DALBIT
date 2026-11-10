@@ -368,6 +368,7 @@ test("the stadium's whole data path runs with no warning", function()
 			face = function(_body: { [string]: any }, _yaw: number) end,
 			play = function(_body: { [string]: any }, _move: string) end,
 			role = function(_body: { [string]: any }, _playing: boolean) end,
+			stage = function(_set: number, _stand: number) end,
 			trackChanged = function(_callback: (VenueDjs.TrackId) -> ()): () -> ()
 				return function() end
 			end,

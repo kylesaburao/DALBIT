@@ -25,6 +25,12 @@
 --     scope's clean each put it back as built; a dark cue holds it at Brightness 0, written once, over no level and for a
 --     light streaming in, and cleared it plays again, or stands as built with no level; through the session, a dark cue
 --     darkens it, a held cue doesn't, cleared it plays and no music clears the dark;
+--   the DJ front lights by the stage (the venue Configuration's DjSet and DjStand, a light on each of the plan's stands):
+--     none published, every light plays; published, the stand playing plays, its set's others are dark and the other
+--     set's stand at the venue's Djs.IdleFront share of built, in white, written on a change alone; the role passing and a
+--     change of set move them; a dark cue, no level, a light leaving and release as before; a stage that isn't two
+--     numbers warns once and every light plays; no idle share warns and the other set stands as built; a light on no
+--     part warns and plays;
 local StadiumRenderKit = require("./StadiumRenderKit")
 local StadiumRenderSession = require("./StadiumRenderSession")
 
@@ -475,6 +481,18 @@ do
 	check(StadiumStrobes.count(noBars) == 0, "a rig with no bar binds no light")
 end
 
+-- a plain part at a DJ stand of the plan's (the set's index in Spots.Sets, the stand's), where its front light's
+-- counter facet stands: the stand's own bearing about the floor's centre, in world X and Z (Kit.world: Z = -plan y)
+local function standPart(set: number, stand: number): any
+	local p = K.SeoulShowPlan.Production.Spots.Sets[set].Stands[stand]
+	return {
+		Position = { X = p.x, Y = 0, Z = -p.y },
+		IsA = function(_: any, class: string): boolean
+			return class == "BasePart"
+		end,
+	}
+end
+
 -- the DJ front lights over a stub counter
 do
 	local DjLights = K.modules.StadiumDjLights
@@ -503,17 +521,25 @@ do
 	local bus: any = { heads = { 1 }, headWhite = {} }
 	local said: { string } = {}
 	local djScope = K.Scope.new()
+	-- the stage's sources with none published: every light plays, quietly
+	local stageConfig = K.Mock.new("Configuration")
+	stageConfig.Name = "StubStage"
+	stageConfig.AttributeChanged = K.signal()
+	stageConfig.Parent = K.replicated
+	local stage = { plan = K.SeoulShowPlan, config = stageConfig.Name, idle = K.Kit.ShowVenues.hanmadang.Djs.IdleFront }
 	local dj = DjLights.start(rig, levels, bus, djScope, "stub", function(m: string)
 		table.insert(said, m)
-	end)
+	end, stage)
 	K.render:Fire(1 / 60)
 	K.render:Fire(1 / 60)
 	check(#said == 1 and string.find(said[1], "StadiumDjLights", 1, true) ~= nil, "no DJ front light warns once")
-	-- a plain stub: the mock's IsA knows only a class's own name, and a SurfaceLight is a Light in Roblox
+	-- a plain stub: the mock's IsA knows only a class's own name, and a SurfaceLight is a Light in Roblox; on a part at
+	-- the main set's first stand
 	local light: any = {
 		Name = name,
 		Brightness = built,
 		Color = builtColor,
+		Parent = standPart(1, 1),
 		IsA = function(_: any, class: string): boolean
 			return class == "Light"
 		end,
@@ -586,8 +612,213 @@ do
 	check(light.Brightness == built, "released, the light isn't written")
 	check(#said == 1, "the warning stays one")
 	local noLevels = K.Scope.new()
-	check(DjLights.start(rig, nil, bus, noLevels, "stub", function() end) == nil, "no head levels gives no handle")
+	check(
+		DjLights.start(rig, nil, bus, noLevels, "stub", function() end, stage) == nil,
+		"no head levels gives no handle"
+	)
 	noLevels:clean()
+end
+
+-- the DJ front lights by the stage: the stand playing plays, its set's others dark, the other set's low and white
+do
+	local DjLights = K.modules.StadiumDjLights
+	local name = K.StadiumRigNames.DjFrontLight
+	local ATTR = K.Kit.ShowVenueAttr
+	local SETS = K.SeoulShowPlan.Production.Spots.Sets
+	local IDLE = K.Kit.ShowVenues.hanmadang.Djs.IdleFront
+	local P = K.ClubRave.params(K.Kit.ClubLife.Client)
+	local C = P.cones
+	local NO_LIGHT, UNWRITTEN, DT = 0, -1, 1 / 60
+	local root, home, rig, stub = K.Mock.new("Model"), K.Mock.new("Model"), K.Mock.new("Model"), K.Mock.new("Model")
+	root.ChildAdded = K.signal()
+	home.Parent = root
+	rig.Parent = home
+	stub.Name = K.StadiumRigNames.StadiumSection
+	stub.DescendantAdded, stub.DescendantRemoving = K.signal(), K.signal()
+	stub.Parent = root
+	local built, builtColor = 7, K.Mock.load("return Color3", "Color3", {}).new(0.1, 0.2, 0.3)
+	local state: any = {
+		level = K.ClubRave.RAVE,
+		beatsToDrop = 0,
+		dropAge = math.huge,
+		section = "",
+		b = 0.25,
+		dir = 1,
+		accent = K.ClubRave.RED,
+	}
+	local levels: any = { deps = { params = P }, level = K.ClubRave.RAVE, headCues = { state = state } }
+	local bus: any = { heads = { 1 }, headWhite = {} }
+	local config = K.Mock.new("Configuration")
+	config.Name = "StageStub"
+	config.AttributeChanged = K.signal()
+	config.Parent = K.replicated
+	local function publish(set: any, stand: any)
+		config:SetAttribute(ATTR.DjStand, stand)
+		config.AttributeChanged:Fire(ATTR.DjStand)
+		config:SetAttribute(ATTR.DjSet, set)
+		config.AttributeChanged:Fire(ATTR.DjSet)
+	end
+	local said: { string } = {}
+	local scope = K.Scope.new()
+	local dj = DjLights.start(rig, levels, bus, scope, "stage", function(m: string)
+		table.insert(said, m)
+	end, { plan = K.SeoulShowPlan, config = config.Name, idle = IDLE })
+	-- a light on every stand of both sets, lights[set index][stand]
+	local lights: { { any } } = {}
+	for si, set in SETS do
+		lights[si] = {}
+		for i in set.Stands do
+			local light: any = {
+				Name = name,
+				Brightness = built,
+				Color = builtColor,
+				Parent = standPart(si, i),
+				IsA = function(_: any, class: string): boolean
+					return class == "Light"
+				end,
+			}
+			lights[si][i] = light
+			stub.DescendantAdded:Fire(light)
+		end
+	end
+	local playing = C.DjBrightness * K.ClubRave.dj(state, P)
+	-- whether every light stands as want(set index, stand) says: "play", "dark", "idle" or "built"
+	local function standsAs(want: (number, number) -> string): boolean
+		for si, row in lights do
+			for i, light in row do
+				local w = want(si, i)
+				local okay = if w == "play"
+					then light.Brightness == playing and light.Color == K.Kit.LightColorLed
+					elseif w == "dark" then light.Brightness == NO_LIGHT
+					elseif w == "idle" then light.Brightness == built * IDLE and light.Color == K.Kit.LightColorLed
+					else light.Brightness == built and light.Color == builtColor
+				if not okay then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local function atStage(setIndex: number, stand: number): (number, number) -> string
+		return function(si: number, i: number): string
+			if si ~= setIndex then
+				return "idle"
+			end
+			return if i == stand then "play" else "dark"
+		end
+	end
+	K.render:Fire(DT)
+	check(playing > NO_LIGHT and IDLE > 0 and IDLE < 1, "the test's light plays, and the idle share is a share")
+	check(
+		standsAs(function()
+			return "play"
+		end),
+		"no stage published: every light plays, as before the stage"
+	)
+	publish(SETS[1].Set, 1)
+	K.render:Fire(DT)
+	check(standsAs(atStage(1, 1)), "the stand playing plays, its set's others dark, the other set's low and white")
+	lights[2][1].Brightness = UNWRITTEN
+	K.render:Fire(DT)
+	check(lights[2][1].Brightness == UNWRITTEN, "an idle light is written on its change alone")
+	lights[2][1].Brightness = built * IDLE
+	publish(SETS[1].Set, 2)
+	K.render:Fire(DT)
+	check(standsAs(atStage(1, 2)), "the role passes back to back: the next stand plays, the last goes dark")
+	publish(SETS[2].Set, 1)
+	K.render:Fire(DT)
+	check(standsAs(atStage(2, 1)), "the stage at the other set: its first stand plays, the first set stands ready")
+	DjLights.dark(dj, true)
+	check(
+		standsAs(function()
+			return "dark"
+		end),
+		"a dark cue holds every light dark"
+	)
+	DjLights.dark(dj, false)
+	check(standsAs(atStage(2, 1)), "cleared, each light takes its part again")
+	levels.level = nil
+	K.render:Fire(DT)
+	check(
+		standsAs(function()
+			return "built"
+		end),
+		"no level puts every light back as built"
+	)
+	levels.level = K.ClubRave.RAVE
+	K.render:Fire(DT)
+	check(standsAs(atStage(2, 1)), "a level gives each its part again")
+	stub.DescendantRemoving:Fire(lights[1][1])
+	check(
+		lights[1][1].Brightness == built and lights[1][1].Color == builtColor,
+		"an idle light leaving goes back as built"
+	)
+	stub.DescendantAdded:Fire(lights[1][1])
+	K.render:Fire(DT)
+	check(standsAs(atStage(2, 1)), "streaming back, it takes its part")
+	check(#said == 0, "no warning: " .. table.concat(said, "; "))
+	publish("main", 1)
+	K.render:Fire(DT)
+	check(
+		standsAs(function()
+			return "play"
+		end),
+		"a stage that isn't two numbers: every light plays"
+	)
+	check(#said == 1 and string.find(said[1], "two numbers", 1, true) ~= nil, "warned once")
+	publish(SETS[1].Set, 1)
+	K.render:Fire(DT)
+	check(standsAs(atStage(1, 1)), "a stage again: each its part")
+	scope:clean()
+	check(
+		standsAs(function()
+			return "built"
+		end),
+		"release puts every light back as built"
+	)
+	config:Destroy()
+
+	-- no idle share and a light on no part: each warned once; the idle set stands as built, the light with no part plays
+	local bare: any = {
+		Name = name,
+		Brightness = built,
+		Color = builtColor,
+		IsA = function(_: any, class: string): boolean
+			return class == "Light"
+		end,
+	}
+	local idleLight: any = {
+		Name = name,
+		Brightness = built,
+		Color = builtColor,
+		Parent = standPart(2, 1),
+		IsA = function(_: any, class: string): boolean
+			return class == "Light"
+		end,
+	}
+	local noIdle = K.Mock.new("Configuration")
+	noIdle.Name = "NoIdleStub"
+	noIdle.AttributeChanged = K.signal()
+	noIdle:SetAttribute(ATTR.DjSet, SETS[1].Set)
+	noIdle:SetAttribute(ATTR.DjStand, 1)
+	noIdle.Parent = K.replicated
+	local warned: { string } = {}
+	local other = K.Scope.new()
+	DjLights.start(rig, levels, bus, other, "stage", function(m: string)
+		table.insert(warned, m)
+	end, { plan = K.SeoulShowPlan, config = noIdle.Name, idle = nil })
+	stub.DescendantAdded:Fire(bare)
+	stub.DescendantAdded:Fire(idleLight)
+	K.render:Fire(DT)
+	K.render:Fire(DT)
+	check(bare.Brightness == playing, "a light on no part plays")
+	check(
+		idleLight.Brightness == built and idleLight.Color == builtColor,
+		"with no idle share the other set stands as built"
+	)
+	check(#warned == 2, `two warnings, once each ({table.concat(warned, "; ")})`)
+	other:clean()
+	noIdle:Destroy()
 end
 
 -- the DJ front lights' dark cue through the session's frame, on the real head levels

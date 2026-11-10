@@ -325,6 +325,7 @@ local function djAdapters(f: FakeDjs): VenueDjs.Adapters<string, DjBody>
 		role = function(body: DjBody, playing: boolean)
 			body.playing = playing
 		end,
+		stage = function(_set: number, _stand: number) end,
 		trackChanged = function(callback: (track: VenueDjs.TrackId) -> ()): () -> ()
 			return listen(f.trackListeners, callback)
 		end,
