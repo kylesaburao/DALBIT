@@ -36,7 +36,8 @@ API
         item 41 break lands); the part count against the brief's figure (item 18, INFO).
     fork_clearances(ctx) -> {RIB_CLEAR: studs, TOWER_EDGE_CLEAR: studs}: measured on the built Stadium and Roof rows
         (ctx.tables, after the Roof section): the least exact distance from any fork-family row to any Roof row outside
-        the mouth edge beams' models (RoofMouth*) and the roof's tower edges (RoofTowerEdge*), and to the tower edges.
+        the mouth edge beams' models (RoofMouth*) and the roof's tower edges (RoofTowerEdge*), and to the tower edges;
+        REACH each without both sections' rows (nothing measured: the roof's checks run alone).
     layout(ctx) -> Layout: the pure layout the build writes (memoised on the roof's shell); fork_bearings(ctx): the pier
         bearings a fork stands on (the ring beam's cap stops round their bases).
 """

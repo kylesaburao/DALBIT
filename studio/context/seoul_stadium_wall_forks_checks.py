@@ -87,7 +87,11 @@ def _near(a: Sequence[Any], b: Sequence[Any], reach: float) -> list[Any]:
 
 
 def fork_clearances(ctx: Any) -> dict[str, float]:
-    st, rf = Decoded(ctx.tables[forks.STADIUM]), Decoded(ctx.tables[forks.ROOF])
+    """Without both sections' rows (the roof's checks run alone) nothing is measured: REACH each, the farthest looked."""
+    tables = getattr(ctx, "tables", {})
+    if not tables.get(forks.STADIUM) or not tables.get(forks.ROOF):
+        return {forks.RIB_CLEAR: forks.REACH, forks.TOWER_EDGE_CLEAR: forks.REACH}
+    st, rf = Decoded(tables[forks.STADIUM]), Decoded(tables[forks.ROOF])
     mine = _solids(st, st.select(forks.FAMILY.MODEL_PREFIX), forks.STADIUM)
     edges = _solids(rf, rf.select(forks.TOWER_EDGE_PREFIX), forks.ROOF)
     rest = [i for i in range(1, len(rf.parts) + 1)
