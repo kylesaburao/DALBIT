@@ -35,7 +35,9 @@ What it owns
   short of each spine's line, under its cap), so the skin stops on the tower edges' and edge beams' tops at the outline. Where the
   boundary crosses a strip at a slant the shingle stops square where both its edges are still inside and a wedge of
   the same plate fills the triangle to the boundary (a triangle longer than END_MAX_OF_PITCH rib pitches tapers in
-  plates of that length, each on its own frame), so the skin closes (answer 120: no opening over the stage).
+  plates of that length, each on its own frame), so the skin closes (answer 120: no opening over the stage). Where
+  the boundary turns one corner between the two edges' exits, deeper than the coverage's edge band, the end's plane
+  carries on out to it (seoul_roof_skin_corner: the return's end at J).
 - The spine caps: a CAP_W cap along each spine's plan line over the seam where two lobes meet, cap_lift over the
   boards' line (clear of both course levels and their plates' sag), from the crown cap to the tower edge in pieces of
   at most CAP_SEG_OF_PITCH rib pitches; and the crown cap, a disc over the three caps' meeting at the root, crown_t
@@ -77,6 +79,7 @@ from typing import Any, Callable, NamedTuple, Optional, Sequence
 import seoul_memo
 import seoul_roof_geom as geom
 import seoul_roof_lattice as lattice
+import seoul_roof_skin_corner as corner
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 
@@ -564,6 +567,7 @@ def _lay(lay: _Lay, strip: _Strip, poly: Sequence[Point2]) -> None:
         specs = _joints(lay, _chain(lay, strip, ends, cuts, t0))
         for sp in specs:
             _box(lay.out, strip.kind, sp.pl, (sp.x0, sp.x1), (-sp.hz, sp.hz), lay.d.SHINGLE_T, 0.0, strip.tag)
+        corner.fill(lay, strip, poly, ends, specs, t0)   # past the end wedges, out to the boundary's corners
         if strip.whole and lay.pick is not None:
             _cells(lay, strip, specs)
 
