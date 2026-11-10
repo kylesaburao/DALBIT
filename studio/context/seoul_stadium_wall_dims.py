@@ -19,7 +19,8 @@ API
 - pier_r(ctx) -> (r0, r1): the outer pier's inner and outer faces on its bearing (item 19c; survey 3): its outer face
   on the foot band plinth's outer face at the vertex line, PIER_D deep.
 - base_r(ctx) -> (r0, r1): the oak base's inner and outer faces, vertex radii (item 36): the glazing line's faces.
-- base_proud(ctx) -> float: how far an outer pier stands proud of the oak base on its bearing.
+- base_proud(ctx) -> float: how far an outer pier stands proud of the oak base on its bearing (item 36, d2's ruling:
+  the base stays in the glazing line, so the pier stands about 3.6 proud, derived here, not a set value).
 - louvre_r(ctx) -> (r0, r1): the louvres' band along each louvre's ray (items 15 and 35): dims.FIN_R0 to dims.FIN_R1
   moved inward by LOUVRE_SETBACK.
 - ring_beam_r(ctx) -> (a0, a1): the ring beam's inner and outer faces, apothems (items 6 and 16): its outer face on
@@ -48,6 +49,10 @@ PIER_D = 10.0             # item 4: 10 deep, along its bearing
 # item 13: the bronze shoe stands this far past the pier's faces on the plinth. Survey 3: under 0.86 studs the shoe
 # stays off the Site foot course's brass line; half the roof's shoe margin (answer 127's) keeps that.
 PIER_SHOE_MARGIN = rdims.SHOE_MARGIN / 2
+
+# item 43 (d2's ruling): a pier on the arch stands only where the arch beam's top is at least a pier's width under
+# the ring beam's underside; nearer, the arch reads as merged into the ring beam
+PIER_MIN_RISE = PIER_W
 
 # --- the louvres (items 5, 15 and 35), plan studs -----------------------------------------------------------------
 LOUVRE_SETBACK = 3.0      # item 35: the louvres' band moves this far inward, so an outer pier stands about 4 proud

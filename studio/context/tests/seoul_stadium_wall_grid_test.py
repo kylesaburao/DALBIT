@@ -29,19 +29,19 @@ import seoul_stadium_wall_grid as grid  # noqa: E402
 
 TOL = 1e-9
 
-# The survey's pier table (section 1), read under the director's calls 37 and 43: the arch-span piers stand on the arch
-# beam, 264 and 276 at the arrival, and a pier whose arch beam top passes the ring beam's underside is not built
-# (270 at 57.0 and 282 at 55.1 studs, against 55.0).
+# The survey's pier table (section 1), read under items 37 and 43: the arch-span piers stand on the arch beam, 264 and
+# 276 at the arrival, and no pier stands where the arch beam's top (the survey's z0) is less than PIER_MIN_RISE under
+# the ring beam's underside (55.0): 258 at 54.1, 270 at 57.0, 282 at 55.1 and 288 at 52.8 studs.
 SURVEY_EXITS = {12: "Exit01", 18: "Exit01", 42: "Exit02", 48: "Exit02", 132: "Exit05", 138: "Exit05",
                 162: "Exit06", 168: "Exit06", 252: "Exit09", 258: "Exit09", 282: "Exit10", 288: "Exit10"}
 SURVEY_JOINTS = {deg: ("GalleryA", "NEEDLE") for deg in (78, 84, 90, 96, 102)}
 SURVEY_JOINTS.update({deg: ("GalleryC", "GUST") for deg in (198, 204, 210, 216, 222)})
 SURVEY_JOINTS.update({deg: ("GalleryB", "SKY GATE") for deg in (318, 324, 330, 336, 342)})
 SURVEY_ARRIVAL = (264, 276)
-SURVEY_ARCH = (240, 246, 252, 258, 288, 294, 300, 306, 312)
-SURVEY_NONE = (270, 282)
-SURVEY_COUNTS = {grid.KIND_GRADE: 24, grid.KIND_EXIT: 8, grid.KIND_ARRIVAL: 2, grid.KIND_ARCH: 9,
-                 grid.KIND_JOINT: 15, grid.KIND_NONE: 2}
+SURVEY_ARCH = (240, 246, 252, 294, 300, 306, 312)
+SURVEY_NONE = (258, 270, 282, 288)
+SURVEY_COUNTS = {grid.KIND_GRADE: 24, grid.KIND_EXIT: 8, grid.KIND_ARRIVAL: 2, grid.KIND_ARCH: 7,
+                 grid.KIND_JOINT: 15, grid.KIND_NONE: 4}
 
 # The stand-in spans and arch for the pure cases (archive degrees and metres)
 FAKE_HALF_DEG = 1.0       # an exit's half-angle
@@ -166,7 +166,7 @@ def test_table(ctx: Any) -> None:
     check(len(wrong) == 0, "every bearing's kind and names as the survey's (wrong: %s)" % (", ".join(wrong) or "none"))
     ring_under = wdims.ring_beam_z(ctx)[0]
     raised = [p for p in table if p.kind in (grid.KIND_ARCH, grid.KIND_JOINT)]
-    check(all(ctx.z(dims.SLAB_TOP) < p.foot < ring_under for p in raised),
+    check(all(ctx.z(dims.SLAB_TOP) < p.foot <= ring_under - wdims.PIER_MIN_RISE for p in raised),
           "every raised pier's foot between the street and the ring beam's underside (%.1f): %s" % (
               ring_under, ", ".join("%.0f %.1f" % (p.bearing, p.foot) for p in raised)))
 
