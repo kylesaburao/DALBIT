@@ -45,20 +45,13 @@ type Emitter = RigTypes.Emitter
 type Point = RigTypes.Point
 type Anchors = RigTypes.Anchors
 
-export type Span = { centre: number, pan: number, low: number, high: number }
+export type Span = LaserField.Window
 export type Warn = (reason: string, detail: string?) -> ()
 
-local TURN = 2 * math.pi
 -- a clamp smaller than this (radians) is rounding, not a move
 local CLAMP_EPS = 1e-9
 
 local LaserAimWorld = {}
-
--- an angle wrapped into (-pi, pi]
-local function wrap(a: number): number
-	local w = a % TURN
-	return if w > math.pi then w - TURN else w
-end
 
 function LaserAimWorld.clearanceLow(emitter: Emitter, anchors: Anchors, facing: number, pan: number): number?
 	local stands = anchors.stands
@@ -68,7 +61,7 @@ function LaserAimWorld.clearanceLow(emitter: Emitter, anchors: Anchors, facing: 
 	local c, p = anchors.halo.centre, emitter.position
 	local px, py = p.x - c.x, p.y - c.y
 	-- the yaw within the pan nearest the outward radial, and the run along it to the wall face
-	local yaw = facing + math.clamp(wrap(math.atan2(py, px) - facing), -pan, pan)
+	local yaw = facing + math.clamp(LaserField.wrap(math.atan2(py, px) - facing), -pan, pan)
 	local along = px * math.cos(yaw) + py * math.sin(yaw)
 	local run = -along + math.sqrt(along * along - (px * px + py * py - stands.innerR * stands.innerR))
 	return -math.atan2(p.z - anchors.ceiling, run)
@@ -133,7 +126,7 @@ function LaserAimWorld.solve(span: Span, from: Point, x: number, y: number, z: n
 	if level + math.abs(dz) <= 0 then
 		return span.centre, span.low, true
 	end
-	local offset = wrap(math.atan2(dy, dx) - span.centre)
+	local offset = LaserField.wrap(math.atan2(dy, dx) - span.centre)
 	local pitch = math.atan2(dz, level)
 	local clampedOffset = math.clamp(offset, -span.pan, span.pan)
 	local clampedPitch = math.clamp(pitch, span.low, span.high)
