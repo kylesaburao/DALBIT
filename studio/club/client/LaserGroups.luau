@@ -1,8 +1,8 @@
 --!strict
--- The room lasers' turns and chase (brief 46 item 71), as Show/Lasers and LaserLooks play rapid_fire: which group fires on
--- a beat, which of a laser's rays show, and each projector's place in the chase. Pure Luau, numbers and strings only: no
--- Roblox API, no Kit; values are passed in. The stadium's lasers are the laser engine's (brief 51); a laser's mirror
--- partner is RigRows.partners'.
+-- The room lasers' turns and chase (brief 46 item 71): which group fires on a beat, which of a laser's rays show, and
+-- each projector's place in the chase. Retired (docs/ops/rules.md P9): no module requires it and no suite tests it.
+-- Pure Luau, numbers and strings only: no Roblox API, no Kit; values are passed in. The stadium's lasers are the laser
+-- engine's (brief 51); a laser's mirror partner is RigRows.partners'.
 --   LaserGroups.COUNT
 --     how many groups take turns: a third of the rig fires at a time
 --   LaserGroups.lit(group, beat, stepBeats, burst) -> boolean
@@ -14,12 +14,12 @@
 --     whether ray k stays lit: of the rays lit in litMask, up to MAX_KEPT (one beam a laser), nearest the fan's middle
 --     first (KEEP_ORDER)
 --   LaserGroups.chaseRings(projectors) -> { number }
---     each projector's position in rapid_fire's chase, in [0, 1), by its index in projectors: its coordinate with no pair;
+--     each projector's position in the chase, in [0, 1), by its index in projectors: its coordinate with no pair;
 --     with one, its pair's, the same on both partners: the pair's first projector's coordinate folded so the far half of
 --     the ring lies on the near half, as a pair's even rank among its group's pairs in that order. The towers' azimuths
 --     clump, so even ranks and not the folded position itself leave no sector of a group empty
 -- Allocation: only chaseRings allocates. State: none. ModuleScript at ReplicatedStorage.DalbitClub.LaserGroups. Mirror of
--- studio/club/client/LaserGroups.luau. Test: studio/club/tests/show/laser_groups.luau.
+-- studio/club/client/LaserGroups.luau.
 
 local LaserGroups = {}
 

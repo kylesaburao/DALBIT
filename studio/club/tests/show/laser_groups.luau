@@ -1,14 +1,12 @@
 --!strict
--- Offline tests for the room lasers' turns and chase helpers (studio/club/client/LaserGroups.luau) and the stadium lasers'
--- mirror partners (RigRows.partners under Kit's Rig.Mirror rule), on the real plan's rows: every laser one partner,
--- partners mutual, in one class, at one height and radius, on opposite halves of the bowl (the first half turn of
--- azimuth and the second), the plan's crossed pairs; a rule other than Round gives none, warned; keep gives min(lit, 1)
--- nearest the middle; with sets a ray's bit; chaseRings keeps a lone coordinate and ranks pairs by folded azimuth.
+-- Offline tests for the stadium lasers' mirror partners (RigRows.partners under Kit's Rig.Mirror rule), on the real
+-- plan's rows: every laser one partner, partners mutual, in one class, at one height and radius, on opposite halves of
+-- the bowl (the first half turn of azimuth and the second), the plan's crossed pairs; a rule other than Round gives
+-- none, warned.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_groups.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc = ...
-local LaserGroups = require("../../client/LaserGroups")
 local RigRows = require("../../client/RigRows")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Kit = require("../KitShim")(kitSrc, stubsSrc)
@@ -25,7 +23,6 @@ local function check(ok: boolean, what: string)
 end
 
 local P = SeoulPlan.Production
-local KEPT = 1
 -- the share of a turn that splits the bowl into its two mirrored halves
 local HALF_TURN = 0.5
 
@@ -85,50 +82,6 @@ check(
 	next(RigRows.partners(keyed, names.Mirror.Across, names, warn)) == nil and #warnings == 1,
 	"a mirror rule other than Round gives the stadium's rows no partners, warned"
 )
-
--- keep
-do
-	local right, middle = true, true
-	for mask = 0, 31 do
-		local lit, kept = 0, 0
-		for k = 1, 5 do
-			lit += if bit32.btest(mask, bit32.lshift(1, k - 1)) then 1 else 0
-			local on = LaserGroups.keep(k, mask)
-			kept += if on then 1 else 0
-			right = right and (not on or bit32.btest(mask, bit32.lshift(1, k - 1)))
-		end
-		right = right and kept == math.min(lit, KEPT)
-	end
-	local whole = 0
-	for k = 1, 5 do
-		whole = LaserGroups.with(whole, k)
-	end
-	middle = LaserGroups.keep(3, whole)
-	for _, k in { 1, 2, 4, 5 } do
-		middle = middle and not LaserGroups.keep(k, whole)
-	end
-	-- with the middle dark the next in order holds the one beam
-	local outer = LaserGroups.with(LaserGroups.with(0, 2), 4)
-	check(
-		LaserGroups.keep(2, outer) and not LaserGroups.keep(4, outer),
-		"with the middle dark, keep takes ray 2 over 4"
-	)
-	check(right, "keep gives min(lit, 1) of the lit rays, for every mask")
-	check(middle, "keep takes the middle one of five")
-	check(LaserGroups.with(0, 1) == 1 and LaserGroups.with(1, 3) == 5, "with sets a ray's bit")
-end
-
-do
-	local plain = LaserGroups.chaseRings({ { coordinate = 0.3 }, { coordinate = 0.8 } })
-	check(plain[1] == 0.3 and plain[2] == 0.8, "a projector with no pair keeps its coordinate")
-	local folded = LaserGroups.chaseRings({
-		{ coordinate = 0.1, pair = "A" },
-		{ coordinate = 0.3, pair = "B" },
-		{ coordinate = 0.6, pair = "A" },
-		{ coordinate = 0.8, pair = "B" },
-	})
-	check(folded[1] == folded[3] and folded[2] == folded[4] and folded[1] < folded[2], "pairs rank by folded azimuth")
-end
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then
