@@ -11,7 +11,9 @@
 --     (Kit.LaserEngine.Sections) and a ClubWarn warner; one track held at a time, as HazeSwell holds its swell
 --   StadiumLedSeams.stepAt(steps, trackKey, songTime) -> Now?
 --     the playing track's beat (BeatMap of its analysis), beats a second (its mean BPM over 60), energy step and build
---     step (EnergyStep.at's, at least 1, so 1 outside a build) and the bars since the step's stretch began, compiled on the
+--     step (EnergyStep.at's, at least 1, so 1 outside a build), the bars since the step's stretch began and the bar it is
+--     in (bar: the section map's bar index, inBars true; before the first bar or past the track's end, inBars false and
+--     bar the count of BarBeats beats from beat 0), compiled on the
 --     first ask for trackKey (EnergyStep.compile). A stretch starts where the step changes, at a drop's downbeat and where
 --     a new section of the same step begins (a build's bars stay one stretch). A beat before the first bar or past the
 --     track's end is Calm. nil with no track (nil), and nil, warned once per track, for a key the tracks don't hold, a
@@ -38,7 +40,15 @@ export type Step = EnergyStep.Step
 local STEP = EnergyStep.Step
 
 -- this frame's place in the track's energy plan
-export type Now = { beat: number, bps: number, step: Step, buildStep: number, stepBar: number }
+export type Now = {
+	beat: number,
+	bps: number,
+	step: Step,
+	buildStep: number,
+	stepBar: number,
+	bar: number,
+	inBars: boolean,
+}
 
 -- a track's steps: EnergyStep's, its beat map, its tempo, and each bar's bars into its stretch, by bar index
 type Track = {
@@ -95,7 +105,15 @@ function StadiumLedSeams.steps(
 		warn = warn,
 		key = nil,
 		track = nil,
-		now = { beat = 0, bps = 0, step = STEP.Calm, buildStep = FIRST_BUILD_STEP, stepBar = 0 },
+		now = {
+			beat = 0,
+			bps = 0,
+			step = STEP.Calm,
+			buildStep = FIRST_BUILD_STEP,
+			stepBar = 0,
+			bar = 0,
+			inBars = false,
+		},
 	}
 end
 
@@ -143,10 +161,12 @@ function StadiumLedSeams.stepAt(s: Steps, trackKey: string?, songTime: number): 
 	if bar == nil or moment == nil then
 		-- before the first bar or past the track's end: Calm
 		now.step, now.buildStep, now.stepBar = STEP.Calm, FIRST_BUILD_STEP, 0
+		now.bar, now.inBars = math.floor(beat / s.sections.BarBeats), false
 	else
 		now.step = moment.step
 		now.buildStep = math.max(moment.buildStep, FIRST_BUILD_STEP)
 		now.stepBar = track.stepBars[bar.index]
+		now.bar, now.inBars = bar.index, true
 	end
 	return now
 end

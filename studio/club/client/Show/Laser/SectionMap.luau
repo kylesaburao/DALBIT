@@ -11,7 +11,9 @@
 --   - phraseLine: its first beat is a phrase start;
 --   - leadIn (item 73): a drop with no marked build right before it takes the params.LeadInBars bars before its
 --     downbeat as a build (label build, leadIn true), or as many as sit after the previous drop run or marked build and
---     past the pickup (a shorter build when the drop is close; none when no bar is free). A marked build keeps its length;
+--     past the pickup (a shorter build when the drop is close; none when no bar is free). A lead-in that would reach the
+--     track's opening (its first bar after any pickup) takes only params.OpeningLeadInBars bars (brief 55 item 26: a
+--     short ramp into an early drop), the bars before keeping their own section. A marked build keeps its length;
 --   - build steps (item 23): a build's bars step every params.BuildStepBars bars from its start (buildStep
 --     1, 2, ...); its last bar is lastBuildBar; when the next bar starts a drop, that last bar carries darkBeat, the
 --     beat of darkness just before the drop's downbeat (the drop's downbeat less one beat);
@@ -51,6 +53,7 @@ export type Params = {
 	BarBeats: number,
 	BuildStepBars: number,
 	LeadInBars: number,
+	OpeningLeadInBars: number,
 	RestAfterBars: number,
 	RestBars: number,
 	HighEnergy: number,
@@ -104,6 +107,7 @@ local function validParams(p: Params): boolean
 	local counts = wholeCount(p.BarBeats)
 		and wholeCount(p.BuildStepBars)
 		and wholeCount(p.LeadInBars)
+		and wholeCount(p.OpeningLeadInBars)
 		and wholeCount(p.RestAfterBars)
 		and wholeCount(p.RestBars)
 	return counts and unitShare(p.HighEnergy) and unitShare(p.QuietEnergy)
@@ -211,7 +215,9 @@ end
 
 -- a drop with no marked build right before it takes the params.LeadInBars bars before its downbeat as its build (brief
 -- 51 item 73), or as many as there are: only bars after the previous drop run or marked build and past the pickup, so
--- a drop close to the last one or to the track's start gets a shorter build, and one with no such bar gets none
+-- a drop close to the last one gets a shorter build, and one with no such bar gets none. A lead-in that would reach the
+-- track's opening takes only the params.OpeningLeadInBars bars before the drop (brief 55 item 26: a short ramp); the
+-- bars before them keep their own section
 local function markLeadIns(bars: { Bar }, params: Params)
 	for i, bar in bars do
 		local before = bars[i - 1]
@@ -225,6 +231,11 @@ local function markLeadIns(bars: { Bar }, params: Params)
 				break
 			end
 			first -= 1
+		end
+		-- a lead-in reaching the track's opening (its first bar after any pickup) is the short ramp (brief 55 item 26)
+		local opening = first == 1 or bars[first - 1].number == 0
+		if opening then
+			first = math.max(first, i - params.OpeningLeadInBars)
 		end
 		for k = first, i - 1 do
 			bars[k].label = LABEL.Build

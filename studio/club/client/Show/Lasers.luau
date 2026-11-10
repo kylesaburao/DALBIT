@@ -31,7 +31,7 @@
 --   - pulses: each look's PulseKind; a pulse whose onset is outside the cue, whose onset time the gate rejects, or any
 --     pulse under reduced motion (Comfort.allowsPulse) holds at floor. evaluate asks gate about
 --     songTime + (onsetBeat - beat) * beatSeconds: exact under the current tempo, and within one beat's tempo drift of
---     beatTime(onsetBeat) otherwise, which the guard's cluster window absorbs. A ray's intensity is its look's mask
+--     beatTime(onsetBeat) otherwise, which the gate's tolerance absorbs. A ray's intensity is its look's mask
 --     times its level (peak for a steady look, floor + (peak - floor) * pulse for a pulsed one);
 --   - comfort: motion is Comfort.motionScale (calmShare under reduced motion) on every motion term;
 --   - the active share: floor(activeShare * total rays) rays may be lit, shared over the projectors by largest
