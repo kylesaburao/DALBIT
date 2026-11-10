@@ -52,10 +52,10 @@ API (seoul_plan's section contract):
   dims.RING_FACETS-gon at vertex dims.FIN_R0); crescent (between the seam and the face over the opening); gaps (the
   face to the plinth's outer line along each end ray); ring {outline (the foot ring's horseshoe closed across the
   tower's base between its inner ends, so it holds the base too, CCW), topZ}; terrace {z, ends [{inner, outer}] CCW};
-  arch_spring (the outer end nearer the arrival, for the two towers the entrance arch springs from; None for the
-  other). The stand-in's ring outline is an arc about the centre through the terrace ends' outer points, closed by
-  the line between their inner points (s4's follows the tower's base), its face the face's two end points; the rest
-  is s4's.
+  arch_spring (the outer end nearer the arrival, for the two towers beside the entrance arch, which springs from
+  their joints' edges, seoul_stadium_drum.Arch; None for the other). The stand-in's ring outline is an arc about the
+  centre through the terrace ends' outer points, closed by the line between their inner points (s4's follows the
+  tower's base), its face the face's two end points; the rest is s4's.
 - tower_lobbies(ctx, log=None) -> dict[name, Lobby] or None: each tower's lobby floor from s4's
   seoul_towers_lobby_design_plan.design_lobby(ctx, name), one call per TOWER_NAMES name (s4's nameEn), keyed by it:
   Lobby(outline: its "lobby" polygon, plan studs; z0, z1: its "z" floor_bottom and floor_top). None, printing
