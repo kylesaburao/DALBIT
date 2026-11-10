@@ -6,8 +6,8 @@
 --     deps.venueId, deps.entry (the venue's Kit.ShowVenues entry: its Names.Config and Show.Flash.MaxRate), deps.warn. An
 --     entry naming no Config warns and returns nil.
 --     It yields nothing: the Config is taken as it arrives, its cue read then (a client arriving mid-cue takes it on the
---     next frame) and followed by its attribute signal. The values: the flash gap 1 / Show.Flash.MaxRate and a flash's
---     length Kit.Detail.FLASH_ON
+--     next frame) and followed by its attribute signal. The values: the burst's period 1 / Show.Flash.MaxRate and a
+--     flash's length Kit.Detail.FLASH_ON; each lamp's own flash limit is the session's, where the lamp is written
 --   StadiumLightsCues.step(h, key, pos, calm) -> StadiumLightsRules.Over?
 --     one frame with music (key the track's, pos its TimePosition, calm the player's reduce motion): what to show on top of
 --     the frame. It sets the local player's ClubLightsNames.Player.Running to the kind running, as ClubLightsRig does, so the
