@@ -20,7 +20,9 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
         ray. From E the return, a level straight chord, runs to J on the next tower's edge chain (landing): the
         chain's chord arriving at the first point, from its clockwise end, that stands params.landing_gap off the
         corner toward E of one of that tower's exposed rig members (Seat.members) runs along that member's side, and
-        J is its middle; between E's ray and J's bearing R is the chord's radius (RETURN_KIND), and the tower
+        J0 is its middle. The return's end is cut parallel to that member's arrival face (arrival_face: its side on
+        the corner toward E), params.landing_depth off it, so J is where that plane crosses the line E J0 (J0 itself
+        without a depth); between E's ray and J's bearing R is the chord's radius (RETURN_KIND), and the tower
         edge starts at J, the chord it falls on cut there (tower_edge; the seat's own edge keeps its whole chain). R
         stays single-valued and continuous at E and J.
     The edge height Z(theta): a tower's deck_z all along its edge and along a return to it; across a mouth
@@ -34,7 +36,10 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
     weight falling linearly from the middle to 0 at the window's ends), w the larger of smooth_max (1 - r / R_in) **
     SMOOTH_POWER for r < R_in (the outline's least radius) and the outline window, outline_slope min(outline_band,
     R - r) / r for r < R (so near the outline w opens with the distance in from it, whatever R_in is), and 0 past the
-    outline; eased into K(theta) (a smoothstep) over the first BLEND_STEPS grid steps of w. The triangular weight leaves
+    outline. On a return's first half (x past E's ray, L half its bearing width) the window reads R less
+    jump x (1 - x / L) ** 2, jump the rise in R's slope across E's ray where E's corner points at the root (else 0):
+    the window then turns smoothly across E, where following R's corner would crease S along E's ray. K is
+    eased into K(theta) (a smoothstep) over the first BLEND_STEPS grid steps of w. The triangular weight leaves
     the mean's second derivative in bearing on K's values alone (never its slope, which jumps at the tower edges'
     corners and steps and runs steep at the springs). The outline window spreads what a step in a tower edge's radius
     or a mouth's spring would otherwise project inward along its ray as a cliff or crease. So S = centre_z at the root
@@ -50,7 +55,8 @@ API
       outline() -> the plan outline, CCW (a return's E then J); tower_edge(i) -> its chain from its clockwise end (J
       for a tower a return lands on); spine_foot(i); sector(theta) -> (kind, index, share)
       mouth(k, n) -> n + 1 points (x, y, z) of mouth k (from seat k's tower to the next, or to E), on S; mouth_crown(k)
-      return_edge(k) -> [E, J] (plan) for the mouth with a return, else None
+      return_edge(k) -> [E, J] (plan) for the mouth with a return, else None; return_face(k) -> the member face its
+      end is cut parallel to (corner, outward normal) or None; return_cut(k, width) -> (J, inner end) along that cut
       mouth_springs() -> each tower edge's two ends, then each return's E; spring_distance(p)
       spine(i, n) -> n + 1 points on S from tower i's spine start (its edge, or its seat's spine_start) to the root
       spring_points(i) -> {"spine", "right", "left"}: on the face, plan (x, y)
@@ -58,11 +64,13 @@ API
         of a tower a return lands on, the direction it leaves E by)
     slot_edge(root, outlines, a_right, a_left, slot, step, sag, keep_off=()) -> the tower edge chain (keep_off
       [(polygon, gap)]: each polygon the chain also stays gap outside); chord_clear(outlines, a, b)
-    landing(chain, members, p, gap) -> (index, J): where a return from p lands on a tower edge chain (above)
+    landing(chain, members, p, gap) -> (index, J0, member): where a return from p lands on a tower edge chain (above,
+      before the cut); arrival_face(member, p) -> (corner, outward normal): its side face on its corner toward p;
+      stage_side(p, d, root): the unit plan normal to d on the root's side
     near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, boundary_distance (its size),
-    polygon_area, convex_ccw, rect_corners, prism_distance, plan_distance, plan_box and boxes_within (plan_distance's
-    box test); Fan(root, chain): a chain's chords by bearing (the tower edges' radius)
-    lift(shell, a, b, n), convex_pieces(root, outline), box_around(points, yaw)
+    polygon_area, prism_distance, plan_distance, plan_box and boxes_within (plan_distance's box test); Fan(root,
+    chain): a chain's chords by bearing (the tower edges' radius); lift(shell, a, b, n). The plan pieces and boxes
+    (convex_pieces, box_around, rect_corners) are seoul_roof_pieces'.
 """
 from __future__ import annotations
 
@@ -113,6 +121,9 @@ class Params(NamedTuple):
     arrival_axis: Optional[float] = None     # the entry axis (plan radians): its mouth is mirrored and has a return
     landing_gap: Optional[float] = None      # the tower edge's gap off an exposed member's face: the return lands on
                                              # the stretch of the next tower's edge running this far off one (landing)
+    landing_depth: Optional[float] = None    # the return's end stands this far off the arrival face of the member
+                                             # it lands on (answer 142's shoe depth): J is where that plane crosses
+                                             # the return's line (None: J the chord's middle)
 
 
 class Seat(NamedTuple):
@@ -461,18 +472,33 @@ def polygon_distance(poly: Sequence[Point2], p: Point2) -> float:
     return -best if point_in_polygon(poly, p) else best
 
 
-def landing(chain: Sequence[Point2], members: Sequence[Member], p: Point2, gap: float) -> tuple[int, Point2]:
+def landing(chain: Sequence[Point2], members: Sequence[Member], p: Point2,
+            gap: float) -> tuple[int, Point2, Member]:
     """Where a return from plan point p lands on a tower edge chain: each member's corner toward p (the nearer end of
     its front face); the first chain point, from the chain's clockwise end, standing gap off one of them (within
-    LANDING_TOL: the edge rounding that corner) ends the chord the return lands on, along the member's side; J that
-    chord's middle. Returns (that point's index, J)."""
+    LANDING_TOL: the edge rounding that corner) ends the chord the return lands on, along the member's side; J0 that
+    chord's middle. Returns (that point's index, J0, the member)."""
     corners = [min((m[0], m[1]), key=lambda c: math.dist(c, p)) for m in members]
-    hits = [i for i, c in enumerate(chain)
-            if i > 0 and any(abs(math.dist(c, k) - gap) <= LANDING_TOL for k in corners)]
+    hits = [(i, n) for i, c in enumerate(chain) for n, k in enumerate(corners)
+            if i > 0 and abs(math.dist(c, k) - gap) <= LANDING_TOL]
     if len(hits) == 0:
         raise ValueError("seoul_roof_geom: the tower edge rounds no exposed member's corner %g off it" % gap)
-    a, b = chain[hits[0] - 1], chain[hits[0]]
-    return hits[0], ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    i, n = hits[0]
+    a, b = chain[i - 1], chain[i]
+    return i, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), members[n]
+
+
+def arrival_face(m: Member, p: Point2) -> tuple[Point2, Point2]:
+    """(corner, outward normal): member m's side face on its front face's corner toward p, the face a return from p
+    arrives at; the normal runs along the front face, from its other corner to this one."""
+    near, far = (m[0], m[1]) if math.dist(m[0], p) <= math.dist(m[1], p) else (m[1], m[0])
+    return near, unit2(_sub(near, far))
+
+
+def stage_side(p: Point2, d: Point2, root: Point2) -> Point2:
+    """The unit plan normal to the unit d on root's side of the line through p along d."""
+    side = (-d[1], d[0])
+    return side if side[0] * (root[0] - p[0]) + side[1] * (root[1] - p[1]) >= 0.0 else (d[1], -d[0])
 
 
 # --------------------------------------------------------------------------------------------- the shell
@@ -534,6 +560,7 @@ class _Return(NamedTuple):
     j: Point2              # where the return lands: the next tower's edge starts here
     ray: float             # E's bearing (the mouth's end ray)
     width: float           # how far counter-clockwise J's bearing lies
+    face: Optional[tuple[Point2, Point2]]   # the member's arrival face (corner, outward normal) the end is cut to
 
 
 class Shell:
@@ -546,6 +573,7 @@ class Shell:
         self._returns: dict[int, _Return] = {}
         self._returns = self._find_returns()
         self._fans = {id(e.chain): Fan(self.root, e.chain) for e in self.edges}   # by the edges' chains (held)
+        self._eases = {k: self._corner_rise(k) for k in self._returns}
         self.r_in = min(self._grid_radii()) - EPS
         self._table()
 
@@ -573,11 +601,23 @@ class Shell:
         e, key = self.edges[nxt], self.seats[nxt].key
         ra = math.dist(self.root, self.edges[k].chain[-1])
         point_e = (self.root[0] + ra * math.cos(e.a0), self.root[1] + ra * math.sin(e.a0))
-        at, j = landing(e.chain, self.seats[nxt].members, point_e, gap)
+        at, j, member = landing(e.chain, self.seats[nxt].members, point_e, gap)
+        face = None if self.params.landing_depth is None else arrival_face(member, point_e)
+        if face is not None:
+            j = self._on_cut(point_e, j, face, key)
         if ccw_from(e.a0, self.bearing(j)) >= ccw_from(e.a0, self.seats[nxt].spine_angle):
             raise ValueError("seoul_roof_geom: the return's landing %r lies at or past %s's spine" % (j, key))
         self.edges[nxt] = self._chain_edge([j] + e.chain[at:])
-        return {k: _Return(point_e, j, e.a0, ccw_from(e.a0, self.bearing(j)))}
+        return {k: _Return(point_e, j, e.a0, ccw_from(e.a0, self.bearing(j)), face)}
+
+    def _on_cut(self, e: Point2, j0: Point2, face: tuple[Point2, Point2], key: str) -> Point2:
+        """Where the line from E through J0 crosses the cut plane, params.landing_depth off the arrival face."""
+        (c, n), d = face, unit2(_sub(j0, e))
+        along = d[0] * n[0] + d[1] * n[1]
+        if along > -EPS:
+            raise ValueError("seoul_roof_geom: the return runs away from or along %s's arrival face" % key)
+        t = (self.params.landing_depth - ((e[0] - c[0]) * n[0] + (e[1] - c[1]) * n[1])) / along
+        return (e[0] + d[0] * t, e[1] + d[1] * t)
 
     def _mouth_mid(self, k: int) -> float:
         start, width = self._mouth_range(k)
@@ -615,6 +655,25 @@ class Shell:
         """[E, J]: mouth k's return in plan, or None when it has none."""
         ret = self._returns.get(k)
         return None if ret is None else [ret.e, ret.j]
+
+    def return_face(self, k: int) -> Optional[tuple[Point2, Point2]]:
+        """(corner, outward normal) of the member face mouth k's return is cut to (its end plane lies
+        params.landing_depth off it, the normal into the return), or None (no return, or no depth)."""
+        ret = self._returns.get(k)
+        return None if ret is None else ret.face
+
+    def return_cut(self, k: int, width: float) -> tuple[Point2, Point2]:
+        """(J, the inner end): the end of mouth k's return, a beam width wide on the root's side of the line E J, along
+        its cut plane (return_face's; square to the return without one)."""
+        ret = self._returns[k]
+        d = unit2(_sub(ret.e, ret.j))
+        side = stage_side(ret.j, d, self.root)
+        inner = (ret.j[0] + side[0] * width, ret.j[1] + side[1] * width)
+        if ret.face is None:
+            return ret.j, inner
+        n = ret.face[1]
+        s = -width * (side[0] * n[0] + side[1] * n[1]) / (d[0] * n[0] + d[1] * n[1])
+        return ret.j, (inner[0] + d[0] * s, inner[1] + d[1] * s)
 
     def _chain_radius(self, chain: Sequence[Point2], theta: float) -> float:
         """The nearest crossing of the ray at theta with the chain (its chords Fan's candidates when it is a tower
@@ -721,7 +780,27 @@ class Shell:
 
     def _window(self, theta: float, r: float) -> float:
         """The smoothing window's half-width in bearing at (theta, r) (module docstring)."""
-        return self._window_in(self.edge_radius(theta), r)
+        t = wrap(theta)
+        sector = self.sector(t)
+        return self._window_in(self._window_radius(sector, t, self._radius_in(sector, t)), r)
+
+    def _corner_rise(self, k: int) -> float:
+        """How much R's slope in bearing rises across return k's E (its corner points at the root), else 0."""
+        ray, h = self._returns[k].ray, TANGENT_STEP
+        r0 = self.edge_radius(ray)
+        return max(0.0, (self.edge_radius(ray + h) - 2.0 * r0 + self.edge_radius(ray - h)) / h)
+
+    def _window_radius(self, sector: tuple[str, int, float], theta: float, radius: float) -> float:
+        """The R the outline window reads at bearing theta (wrapped; sector(theta)'s, R radius there): R, eased off
+        E's corner over a return's first half (module docstring)."""
+        kind, k, _ = sector
+        if kind != RETURN_KIND:
+            return radius
+        span = self._returns[k].width / 2
+        x = ccw_from(self._returns[k].ray, theta)
+        if x >= span:
+            return radius
+        return radius - self._eases[k] * x * (1.0 - x / span) ** 2
 
     def _window_in(self, edge_r: float, r: float) -> float:
         """_window at radius r on a bearing whose R is edge_r."""
@@ -734,9 +813,9 @@ class Shell:
     def _k_smooth(self, theta: float, r: float) -> float:
         t = wrap(theta)
         sector = self.sector(t)
-        radius = self._radius_in(sector, t)   # one bearing's: _k's radius and _window's edge_radius are the same value
+        radius = self._radius_in(sector, t)   # one bearing's: _k's radius and _window's are the same value
         exact = self._k_in(sector, radius)
-        w = self._window_in(radius, r)
+        w = self._window_in(self._window_radius(sector, t, radius), r)
         if w <= 0.0:
             return exact
         blend = BLEND_STEPS * self._step
@@ -850,51 +929,7 @@ def lift(shell: Shell, a: Point2, b: Point2, n: int) -> list[Point3]:
     return [shell.point(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) for j in range(n + 1)]
 
 
-# --------------------------------------------------------------------------------------------- pieces and boxes
-def convex_ccw(poly: Sequence[Point2]) -> bool:
-    n = len(poly)
-    return all(_cross(_sub(poly[(k + 1) % n], poly[k]), _sub(poly[(k + 2) % n], poly[(k + 1) % n])) > -EPS
-               for k in range(n))
-
-
-def convex_pieces(root: Point2, outline: Sequence[Point2]) -> list[list[Point2]]:
-    """A star-shaped outline (CCW about root) cut into convex CCW pieces, each a fan from the root over consecutive
-    outline points grown while it stays convex."""
-    n = len(outline)
-    out, k = [], 0
-    while k < n:
-        piece = [root, outline[k], outline[(k + 1) % n]]
-        m = k + 1
-        while m < n and convex_ccw(piece + [outline[(m + 1) % n]]):
-            piece.append(outline[(m + 1) % n])
-            m += 1
-        out.append(piece)
-        k = m
-    return out
-
-
-def box_around(points: Sequence[Point3], yaw_deg: float, pad: Sequence[float] = (0.0, 0.0, 0.0)
-               ) -> tuple[Point3, Point3]:
-    """(centre, size): the box turned yaw_deg in plan that holds every point, grown by pad each side (x along yaw)."""
-    t = math.radians(yaw_deg)
-    c, s = math.cos(t), math.sin(t)
-    us = [p[0] * c + p[1] * s for p in points]
-    vs = [-p[0] * s + p[1] * c for p in points]
-    zs = [p[2] for p in points]
-    u0, u1, v0, v1 = min(us) - pad[0], max(us) + pad[0], min(vs) - pad[1], max(vs) + pad[1]
-    z0, z1 = min(zs) - pad[2], max(zs) + pad[2]
-    um, vm = (u0 + u1) / 2, (v0 + v1) / 2
-    return (um * c - vm * s, um * s + vm * c, (z0 + z1) / 2), (u1 - u0, v1 - v0, z1 - z0)
-
-
-def rect_corners(c: Point2, sx: float, sy: float, yaw_deg: float) -> list[Point2]:
-    """A plan rectangle's corners, CCW: sx along yaw_deg, sy across, centred on c."""
-    t = math.radians(yaw_deg)
-    u, v = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
-    return [(c[0] + i * sx / 2 * u[0] + j * sy / 2 * v[0], c[1] + i * sx / 2 * u[1] + j * sy / 2 * v[1])
-            for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-
-
+# --------------------------------------------------------------------------------------------- plan distances
 def _convex_overlap(a: Sequence[Point2], b: Sequence[Point2]) -> bool:
     """Whether two convex polygons overlap (no separating edge axis)."""
     for poly in (a, b):

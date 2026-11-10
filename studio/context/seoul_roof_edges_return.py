@@ -39,6 +39,7 @@ import seoul_roof_geom as geom
 from seoul_roof_edges import END_PLATE_T, LIGHT_PITCH, ROLE_EDGE_L, ROLE_EDGE_R, ROLE_MEET, EndFrame, Joint, Vec, Wedge
 
 Vec2 = tuple[float, float]
+C_CUT_FILL = "end_fill"   # the oak filling a skew-cut end between its plate and the length's square end
 
 
 class Return(NamedTuple):
@@ -66,14 +67,54 @@ class LineBand(NamedTuple):
     depth: float
 
 
-def _root(tower: str, j: Vec2, deck: float, d: Vec2, ref: Vec2, dims: Any) -> EndFrame:
-    """The return's end at J: the end face's centre EDGE_W / 2 in from J (toward ref, the stage's side) at the deck line
-    less half EDGE_H, dir d (J toward E), the plate END_PLATE_T thick, the length starting on its inner face."""
-    lf = edges._left(d)
-    inward = lf if lf[0] * ref[0] + lf[1] * ref[1] > 0 else (d[1], -d[0])
-    face = (j[0] + inward[0] * dims.EDGE_W / 2, j[1] + inward[1] * dims.EDGE_W / 2, deck - dims.EDGE_H / 2)
-    inner = edges._add(face, edges._mul(edges._flat(d), END_PLATE_T))
-    return EndFrame(tower, ROLE_EDGE_R, face, d, inward, (face, inner), (), inner)
+def _root(shell: geom.Shell, k: int, tower: str, deck: float, dims: Any) -> EndFrame:
+    """The return's end at J, cut parallel to the member face it lands on (Shell.return_cut, return_face; square to
+    the return without one): the end face's centre the cut's middle at the deck line less half EDGE_H, dir the cut's
+    normal into the beam, the bronze plate END_PLATE_T thick along it between the beam's two side lines, and the oak
+    fill from the plate's inner face to the length's square end, where the length starts (EndFrame.cut)."""
+    e, j = shell.return_edge(k)
+    outer, inner = shell.return_cut(k, dims.EDGE_W)
+    d = geom.unit2((e[0] - j[0], e[1] - j[1]))
+    inward = geom.stage_side(j, d, shell.root)
+    face = shell.return_face(k)
+    n = d if face is None else face[1]
+    reach = END_PLATE_T / (d[0] * n[0] + d[1] * n[1])     # along the beam from the cut to the plate's inner face
+    o2, i2 = ((p[0] + d[0] * reach, p[1] + d[1] * reach) for p in (outer, inner))
+    at = [0.0, (inner[0] - outer[0]) * d[0] + (inner[1] - outer[1]) * d[1]]
+    near, far = (o2, i2) if at[0] <= at[1] else (i2, o2)
+    step = abs(at[1] - at[0])
+    square = (near[0] + d[0] * step, near[1] + d[1] * step)
+    fill = () if step < edges.COPLANAR_SET else (near, square, far)
+    z = deck - dims.EDGE_H / 2
+    mid = ((outer[0] + inner[0]) / 2, (outer[1] + inner[1]) / 2)
+    ahead = max(at) - (at[0] + at[1]) / 2 + reach        # from the cut's middle to the square end, along the beam
+    start = (mid[0] + d[0] * ahead, mid[1] + d[1] * ahead, z)
+    face3 = (mid[0], mid[1], z)
+    plate = (face3, (mid[0] + n[0] * END_PLATE_T, mid[1] + n[1] * END_PLATE_T, z))
+    return EndFrame(tower, ROLE_EDGE_R, face3, n, inward, plate, (), start, ((outer, inner, i2, o2), fill))
+
+
+def _ccw(poly: tuple[Vec2, ...]) -> tuple[Vec2, ...]:
+    return poly if geom.polygon_area(poly) > 0 else tuple(reversed(poly))
+
+
+def cut_rows(w: Any, rec: edges.Record, at: tuple[str, str], e: EndFrame, finishes: tuple[str, str],
+             h: float) -> None:
+    """A skew-cut end's rows (EndFrame.cut): the bronze plate and the oak fill (C_CUT_FILL), each its plan polygon over
+    the beam's depth about the face's centre height (seoul_roof_edges' exact strip fill)."""
+    name, sid = at
+    z0, z1 = e.face[2] - h / 2, e.face[2] + h / 2
+    for poly, component, finish in ((e.cut[0], edges.C_END, finishes[0]), (e.cut[1], C_CUT_FILL, finishes[1])):
+        if len(poly) == 0:
+            continue
+        kw = {"finish": finish, "meta": edges._style(w, rec, name, sid, component), "flags": edges.LOCKED,
+              "model": rec.models[name]}
+        rec.parts[name][component] += edges._piece_rows(w, _ccw(poly), z0, z1, kw)
+
+
+def cut_width(e: EndFrame) -> float:
+    """A skew-cut end's plate width along its cut (from the beam's outer side to its inner side)."""
+    return math.dist(e.cut[0][0], e.cut[0][1])
 
 
 def _meeting(tower: str, at: Vec, before: Vec, inward: Vec2, h: float) -> EndFrame:
@@ -108,7 +149,7 @@ def _run(shell: geom.Shell, k: int, dims: Any) -> tuple[list[Vec], EndFrame, End
     first, _ = edges._end(a_key, ROLE_EDGE_L, pts[0], da, normals[0], edges._flat(off[1], pts[1][2]), dims)
     z = edges._heights(pts, off[:n + 1], (first.face, meet), dims.EDGE_H)
     first, s1 = edges._end(a_key, ROLE_EDGE_L, pts[0], da, normals[0], edges._flat(off[1], z[1]), dims)
-    root = _root(b_key, j, deck, geom.unit2((e[0] - j[0], e[1] - j[1])), normals[n], dims)
+    root = _root(shell, k, b_key, deck, dims)
     axis = [first.start, s1] + [edges._flat(off[s], z[s]) for s in range(2, n)] + [meet, root.start]
     return axis, first, _meeting(b_key, meet, axis[-3], normals[n - 1], dims.EDGE_H), root, normals
 
@@ -134,7 +175,7 @@ def arrival(shell: geom.Shell, k: int, dims: Any, shoes: slides.Shoes) -> tuple[
     a_key, b_key = first.tower, root.tower
     mouth = _mouth_part(shell, k, (a_key, b_key), (axis[:n + 1], first, meet), (lengths[:n], joints[:n - 1]),
                         (strips[:n], [wd for s, wd in fills if s < n]), dims, shoes)
-    run = math.dist(axis[n], axis[n + 1]) + END_PLATE_T
+    run = math.dist(axis[n][:2], root.face[:2])
     at = [math.dist(axis[n], edges._mul(edges._add(*lengths[n]), 0.5))]
     ret = Return(k, edges.MODEL_RETURN % b_key, b_key, (root,), lengths[n:], joints[n - 1:], strips[n:],
                  [wd for s, wd in fills if s >= n], at, edges._nearest(at, run, LIGHT_PITCH, range(1)),

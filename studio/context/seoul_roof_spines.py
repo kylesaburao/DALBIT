@@ -75,6 +75,7 @@ if HERE not in sys.path:
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_fit as fit  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_pieces as roof_pieces  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium as stadium  # noqa: E402
 import seoul_stadium_checks as house  # noqa: E402
@@ -928,7 +929,7 @@ def _clear_checks(ctx: Any, rs: Rowset, dims: Any, shell: Any) -> list[Check]:
         if e[fit.E_ROLE] == truss or e[fit.E_ID] in dims.DROPPED_RIG:
             continue
         pts = [(x, y, e[fit.E_C][2] + sz * e[fit.E_S][2] / 2) for x, y in
-               geom.rect_corners(e[fit.E_C][:2], e[fit.E_S][0], e[fit.E_S][1], e[fit.E_YAW]) for sz in (-1, 1)]
+               roof_pieces.rect_corners(e[fit.E_C][:2], e[fit.E_S][0], e[fit.E_S][1], e[fit.E_YAW]) for sz in (-1, 1)]
         others.append((e[fit.E_ID], pts))
     for f in production.get(fit.FIXTURES, []):
         p, size = f[fit.FX_POS], f[fit.FX_SIZE]

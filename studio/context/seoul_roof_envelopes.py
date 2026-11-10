@@ -17,7 +17,9 @@ API
                           tower; beyond it, runs of at most dims.ENVELOPE_SEG
           ENV_MOUTH       each mouth's edge beam and its light line, inside the mouth's edge line (its outer face on
                           it), in runs of at most ENVELOPE_SEG; then each return's (Shell.return_edge: the arrival
-                          mouth's level return, in the mouth edge's section) the same way
+                          mouth's level return, in the mouth edge's section) the same way from the beam's underside,
+                          and its light line as its own band, dims.EDGE_LIGHT_W wide on the beam's axis and
+                          dims.EDGE_LIGHT_T under it (SKY GATE's bearers under the return clear the band)
           ENV_TOWER_EDGE  each tower edge's member, inside the roof's edge line: a box per chain segment (split at
                           ENVELOPE_SEG)
           ENV_SHELL       the shell in square plan tiles of dims.SHELL_TILE (yaw 0) over the outline's bounds, each
@@ -38,6 +40,7 @@ from typing import Any, NamedTuple, Sequence
 
 import seoul_roof_dims as dims
 import seoul_roof_geom as geom
+import seoul_roof_pieces as roof_pieces
 import seoul_stadium_checks as house
 
 ENV_SPINE, ENV_MOUTH, ENV_TOWER_EDGE, ENV_SHELL = "spine", "mouth_edge", "tower_edge", "shell"
@@ -73,7 +76,7 @@ def _record(role: str, n: int, centre: Sequence[float], size: Sequence[float], y
 
 # --------------------------------------------------------------------------------------------- boxes
 def _rect(b: Box) -> list[geom.Point2]:
-    return geom.rect_corners((b.c[0], b.c[1]), b.s[0], b.s[1], b.yaw)
+    return roof_pieces.rect_corners((b.c[0], b.c[1]), b.s[0], b.s[1], b.yaw)
 
 
 def _plan_overlap(a: Sequence[geom.Point2], b: Sequence[geom.Point2]) -> float:
@@ -133,7 +136,7 @@ def _runs(stations: Sequence[Station], near: float) -> list[list[Station]]:
 def _run_box(run: Sequence[Station], w: float) -> Box:
     yaw = math.degrees(math.atan2(run[-1][1] - run[0][1], run[-1][0] - run[0][0]))
     pts = [(s[0], s[1], z) for s in run for z in (s[2], s[3])]
-    c, size = geom.box_around(pts, yaw, (0.0, w / 2, 0.0))
+    c, size = roof_pieces.box_around(pts, yaw, (0.0, w / 2, 0.0))
     return Box(c, size, yaw)
 
 
@@ -228,7 +231,7 @@ def _tile(shell: geom.Shell, x0: float, y0: float, size: float, keep: Keep, seat
         return []
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     corners = [(a, b) for a in (min(xs), max(xs)) for b in (min(ys), max(ys))]
-    c, s = geom.box_around(pts, 0.0)
+    c, s = roof_pieces.box_around(pts, 0.0)
     seated = _in_seat(Box(c, s, 0.0), seats)
     if size > dims.SHELL_TILE_MIN and (seated or any(_too_near(keep, q) for q in corners)):
         half = size / 2
@@ -249,7 +252,7 @@ def _shell_tiles(shell: geom.Shell, keep: Keep, seats: Sequence[Box]) -> list[di
     for i in range(nx):
         for j in range(ny):
             for pts in _tile(shell, x0 + i * dims.SHELL_TILE, y0 + j * dims.SHELL_TILE, dims.SHELL_TILE, keep, seats):
-                c, size = geom.box_around(pts, 0.0)
+                c, size = roof_pieces.box_around(pts, 0.0)
                 out.append(_record(ENV_SHELL, len(out) + 1, c, size, 0.0))
     return out
 
@@ -268,8 +271,11 @@ def envelopes(shell: geom.Shell, spines: Sequence[SpineLine], keep: Keep,
     for k in range(len(shell.edges)):
         ends = shell.return_edge(k)
         if ends is not None:
-            line = _inset(shell, _densify(list(ends), dims.ENVELOPE_SEG / 2), dims.EDGE_W / 2)
-            out += _member_boxes(_on_shell(shell, line, depth), dims.EDGE_W, ENV_MOUTH, 1 + len(out) - n, 0.0, seats)
+            beam = _on_shell(shell, _inset(shell, _densify(list(ends), dims.ENVELOPE_SEG / 2), dims.EDGE_W / 2),
+                             dims.EDGE_H)
+            band = [(x, y, under - dims.EDGE_LIGHT_T, under) for x, y, under, _ in beam]
+            out += _member_boxes(beam, dims.EDGE_W, ENV_MOUTH, 1 + len(out) - n, 0.0, seats)
+            out += _member_boxes(band, dims.EDGE_LIGHT_W, ENV_MOUTH, 1 + len(out) - n, 0.0, seats)
     n = len(out)
     for i in range(len(shell.edges)):
         chain = shell.tower_edge(i)
