@@ -13,9 +13,10 @@
 -- The track's plan (compiled once per track over every family's onsets, so a seek or a join gets the same answer, I05
 -- and I06): requests are taken in (time, id) order, and a request is accepted when every one of its emitters accepts
 -- it. A request's emitters are its emitters field, each keyed by its family (emitterKey); a request with none is one
--- flash of its family's whole schedule (every fixture of the family flashes on it: the heads, the lasers' engine and
--- the architecture's fields), keyed by the family alone, so each of those fixtures, flashing on a subset of the
--- schedule, stays within the rate too. No Kit and no venue names: the rate arrives in params.
+-- flash of its family's shared schedule (the heads, the lasers' engine and the architecture's fields while their onsets
+-- name no emitter), keyed by the family alone: each of that family's fixtures flashes on a subset of the schedule, so
+-- it stays within the rate too, though a chase that moves across fixtures faster than the rate loses flashes no single
+-- fixture would. No Kit and no venue names: the rate arrives in params.
 --
 -- API:
 --   emitters() -> EmitterState: a new limiter state, one per venue (or per compile); it holds each emitter's last

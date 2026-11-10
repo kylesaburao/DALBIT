@@ -375,8 +375,9 @@ export type SceneSpec = {
 export type VenueId = string
 
 -- one flash-like onset for the flash guard: id is a stable keyed id, so the guard's choice is deterministic; time is in
--- song seconds; priority is the onset's own weight, which the guard checks but doesn't rank by
-export type Onset = { id: string, time: number, priority: number }
+-- song seconds; priority is the onset's own weight, which the guard checks but doesn't rank by; emitters names the
+-- fixtures that flash on it, each by an id unique within its family (nil: the family's one shared schedule)
+export type Onset = { id: string, time: number, priority: number, emitters: { string }? }
 
 -- everything one show needs, all passed in by the adapter: the core reads no Kit and no Instance. scenes lists the
 -- scenes the planner may pick per phrase (BASELINE alone carries today's look); calmShare is the club's reduced-motion

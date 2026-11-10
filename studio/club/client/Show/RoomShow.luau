@@ -17,9 +17,10 @@
 --           map's times; with config.laserOnsets, the laser engine's for the whole track in place of Lasers.onsets
 --           (the stadium's); RoomEvents.onsets; config.headOnsets, the heads' own, tagged heads) as FlashRequests to
 --           FlashGuard.compile with config.flash, which limits each emitter on its own. A request's id is its family
---           and its onset's id (REQUEST_ID), so two families' onset ids never collide. An event's request names the
---           event's emitters (RoomEvent.emitterIds); every other family's onset is one flash of the family's whole
---           schedule, so its request names none. A second plan is compiled under reduced motion (nothing flashes);
+--           and its onset's id (REQUEST_ID), so two families' onset ids never collide. A request names its onset's
+--           emitters (Onset.emitters: an event's RoomEvent.emitterIds, and whatever the laser engine's or the heads'
+--           onsets name); an onset with none is one flash of its family's shared schedule. A second plan is compiled
+--           under reduced motion (nothing flashes);
 --         - the gates, one per family: FlashGuard.gate(plan, family, config.flashTolerance) for the lasers, the
 --           architecture (its evaluate and strobe) and the heads (headsGate, for the adapter to pass the heads'
 --           evaluate). flashTolerance absorbs the gap between an onset's planned time
@@ -263,13 +264,13 @@ local function familyOnsets(config: RoomConfig, cues: RoomCues, events: { RoomEv
 	local engine = config.laserOnsets
 	if engine ~= nil then
 		for _, onset in engine do
-			table.insert(lasers, { id = onset.id, time = onset.time, priority = onset.priority })
+			table.insert(lasers, table.clone(onset))
 		end
 	end
 	RoomEvents.onsets(events, config.events.params, eventOnsets)
 	local heads: { Onset } = {}
 	for _, onset in config.headOnsets do
-		table.insert(heads, { id = onset.id, time = onset.time, priority = onset.priority })
+		table.insert(heads, table.clone(onset))
 	end
 	return table.freeze({
 		[FAMILY.Heads] = table.freeze(heads),
@@ -284,22 +285,17 @@ function RoomShow.requestId(family: RoomFamily, id: string): string
 end
 local requestId = RoomShow.requestId
 
--- every family's onsets as flash requests, an event's naming its emitters (RoomEvent.emitterIds by the onset's id)
-local function flashRequests(onsets: { [RoomFamily]: { Onset } }, events: { RoomEvent }): { FlashRequest }
-	local emittersOf: { [string]: { string } } = {}
-	for _, ev in events do
-		emittersOf[ev.id] = ev.emitterIds
-	end
+-- every family's onsets as flash requests, each naming its onset's emitters
+local function flashRequests(onsets: { [RoomFamily]: { Onset } }): { FlashRequest }
 	local requests: { FlashRequest } = {}
 	for family: RoomFamily, list in onsets do
-		local isEvent = family == FAMILY.Events
 		for _, onset in list do
 			table.insert(requests, {
 				time = onset.time,
 				family = family,
 				priority = onset.priority,
 				id = requestId(family, onset.id),
-				emitters = if isEvent then emittersOf[onset.id] else nil,
+				emitters = onset.emitters,
 			})
 		end
 	end
@@ -427,7 +423,7 @@ function RoomShow.compile(config: RoomConfig): Outcome<RoomShow>
 	end
 	local parts = made.value
 	local onsets = familyOnsets(config, parts.cues, parts.events)
-	local requests = flashRequests(onsets, parts.events)
+	local requests = flashRequests(onsets)
 	local plan = FlashGuard.compile(requests, config.flash, false)
 	local calmPlan = FlashGuard.compile(requests, config.flash, true)
 	if not plan.ok then
