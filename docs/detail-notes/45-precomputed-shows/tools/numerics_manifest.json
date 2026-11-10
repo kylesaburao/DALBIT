@@ -1017,7 +1017,7 @@
     "docs/detail-notes/45-precomputed-shows/tools/kit_reads.py": "511e5e9e95071fc6dc10b819ec7dad969d135fc0c4ecde3ebea8fe37aea568a2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "6dc4a29d2705f4882dc3b1fe9d9d5386be7073c528e95fd08ed32027c0f0d3da",
     "docs/detail-notes/45-precomputed-shows/tools/sharing.py": "308f76c2450ad9ed733058c61c2cda4744d5ab3f8df043613e1bd5b28ec47170",
-    "studio/build/Kit.luau#reads": "84335cc711b268ef59d157e0e108c5040ebebff7fd70768d0d6bec87bec4b0c0",
+    "studio/build/Kit.luau#reads": "660b044623669714f0eccc0aa65015c0efa5ebd859e046a1a83625348a7d0407",
     "studio/build/Plan.luau": "5dd131906bf4c95cc6e1f0fe8757e25eb128a98b9a7f93c667ca7caf856845fc",
     "studio/club/ClubLookData.luau": "4a908b7cd9e4fc461dd2a75ba02f3d85a60be2be1833edd479c30cb562037479",
     "studio/club/ClubberLookData.luau": "e1d28aaa37d145f4c9d666aefbcfe6e8b1a177a4b25e16832c3e9251048df942",
@@ -1193,7 +1193,7 @@
     "studio/npc/tests/kitload.luau": "8e55aa3054995ec652c72e81048f6ea3ec7bee61e4ec449132f443e44e8a6f30",
     "studio/player/client/SprintRules.luau": "6ee3bbc5e2bb7f3f331c1ad67489d24a655f9916141c804918c609f68c16bb29",
     "studio/player/client/Tipsy.luau": "c01a27af6eb87c88e2300161b33a146c9e4bec363495ed9adaae664a40c76e27",
-    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "af12341557148bbfb5d36dee7baec611bf26d029185d5f6d6b29dfd2022f5d1b"
+    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "6ed5e20c170eaafc91bbe33eb347a4c47043a799c6cd544def18ed131c231ff8"
   },
   "formatVersion": 1,
   "kitReads": {
@@ -3088,17 +3088,22 @@
     "Kit.ShowVenues.hanmadang.Rig.Aims.Down.LowRule": "eeae613045f17203180ed9c19c0eee7a47a753749e57f6d6de012ed973d12812",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Down.Pan": "69f59c273b6e669ac32a6dd5e1b2cb63333d8b004f9696447aee2d422ce63763",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Out": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
-    "Kit.ShowVenues.hanmadang.Rig.Aims.Out.High": "7a7e1e84efdedf4040038b10a76ec129a30da747d9cc181c8fd802773f5c5b1d",
+    "Kit.ShowVenues.hanmadang.Rig.Aims.Out.High": "0ffbc5d03cbc702fb4337122e7571723386cd1279ea5a9481bb826b9aa00eb3d",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Out.Low": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Out.LowRule": "eeae613045f17203180ed9c19c0eee7a47a753749e57f6d6de012ed973d12812",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Out.Pan": "69f59c273b6e669ac32a6dd5e1b2cb63333d8b004f9696447aee2d422ce63763",
+    "Kit.ShowVenues.hanmadang.Rig.Aims.Rim": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
+    "Kit.ShowVenues.hanmadang.Rig.Aims.Rim.High": "f777012683130a2cec0608aa36be0c0bb325c140201001b8046315bb00bb0315",
+    "Kit.ShowVenues.hanmadang.Rig.Aims.Rim.Low": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.hanmadang.Rig.Aims.Rim.LowRule": "eeae613045f17203180ed9c19c0eee7a47a753749e57f6d6de012ed973d12812",
+    "Kit.ShowVenues.hanmadang.Rig.Aims.Rim.Pan": "69f59c273b6e669ac32a6dd5e1b2cb63333d8b004f9696447aee2d422ce63763",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Speaker": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
-    "Kit.ShowVenues.hanmadang.Rig.Aims.Speaker.High": "be6c735b30036931cd13885a4dbec4ea87691931738d6e9e8c0851a5e9fbe8ff",
+    "Kit.ShowVenues.hanmadang.Rig.Aims.Speaker.High": "2f9d424044b4bf1512da87c519370c1ae0a536fd18510a60b94d68b8fa094e25",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Speaker.Low": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Speaker.LowRule": "eeae613045f17203180ed9c19c0eee7a47a753749e57f6d6de012ed973d12812",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Speaker.Pan": "69f59c273b6e669ac32a6dd5e1b2cb63333d8b004f9696447aee2d422ce63763",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Wall": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
-    "Kit.ShowVenues.hanmadang.Rig.Aims.Wall.High": "a60bae8722ec1b2e2c2ea1c7ab8c9e84091217fcaea7ca9cf374f9b7a4c5b165",
+    "Kit.ShowVenues.hanmadang.Rig.Aims.Wall.High": "88bc35f422e9f67d4c5c11a678741639d363442bb869266a5f38093426ce0e0a",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Wall.Low": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Wall.LowRule": "eeae613045f17203180ed9c19c0eee7a47a753749e57f6d6de012ed973d12812",
     "Kit.ShowVenues.hanmadang.Rig.Aims.Wall.Pan": "69f59c273b6e669ac32a6dd5e1b2cb63333d8b004f9696447aee2d422ce63763",
@@ -3115,6 +3120,11 @@
     "Kit.ShowVenues.hanmadang.Rig.Sets.Centre.Count": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
     "Kit.ShowVenues.hanmadang.Rig.Sets.Centre.Live": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
     "Kit.ShowVenues.hanmadang.Rig.Sets.Centre.Stage": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+    "Kit.ShowVenues.hanmadang.Rig.Sets.Edge": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
+    "Kit.ShowVenues.hanmadang.Rig.Sets.Edge.Aim": "3d56e22e48b00fcac2e6c60d738196d4702fe34278f2ea67d91c86c2114c5c14",
+    "Kit.ShowVenues.hanmadang.Rig.Sets.Edge.Beams": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "Kit.ShowVenues.hanmadang.Rig.Sets.Edge.Live": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+    "Kit.ShowVenues.hanmadang.Rig.Sets.Edge.Stage": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
     "Kit.ShowVenues.hanmadang.Rig.Sets.Towers": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.hanmadang.Rig.Sets.Towers.Aim": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.hanmadang.Rig.Sets.Towers.Beams": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
@@ -4121,7 +4131,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "9e55d404ea42fb6c73105282f8753eee8b33eea1f6719943897c4239388404a5"
+      "sha256": "3477ed08e721de549c9606bea0e1b6498d79e289326b65a2d54ca301758f982b"
     },
     "SharedFamilyScene12ae6470b0dcb159.luau": {
       "bytes": 137480,
@@ -4215,7 +4225,7 @@
   "scope": "all",
   "sharedBytes": 1955993,
   "sharedModuleCount": 22,
-  "sourceDigest": "f4d2cdf6b48365bc225973cf5fb7f7b6be1839228d9e4b378a6092a3f666f666",
+  "sourceDigest": "e8f850e1aca10968050df18f2c8c0c0203e09ad18abdc5dd88184f90d765c183",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
