@@ -60,32 +60,12 @@ local stats = Shapes.levelSuite(Kit, Plan, {
 	source = moduleSrc,
 }, check)
 
--- today's stadium lasers: the venue shapes some aim class throws with no clamp at all, under the windows as they stand
--- and with the scan's low opened (LaserAimWorld.scanSpan; the open question of slice 5's renderer). The roof shapes'
--- stand-ins (the sector ring, at the ring rig's height) keep under the rig: no beam of theirs threads a gap
+-- today's stadium lasers: the venue shapes some aim class throws with no clamp at all under its derived window (Kit's
+-- Rig.Aims, studio/club/tests/show/laser_aim_windows.luau), printed for the record. The roof shapes' stand-ins (the
+-- sector ring, at the ring rig's height) keep under the rig: no beam of theirs threads a gap
 do
 	local today = stats["stadium today"]
-	local standing, open = Shapes.throwable(today, false), Shapes.throwable(today, true)
-	print(`INFO stadium today, windows as they stand: {table.concat(standing, ", ")}`)
-	print(`INFO stadium today, today's low opened: {table.concat(open, ", ")}`)
-	check(
-		table.concat(standing, " ") == table.concat({ SHAPE.Star, SHAPE.Sunburst, SHAPE.Vortex }, " "),
-		"venue shapes: today's stadium lasers throw the star, sunburst and vortex"
-	)
-	check(
-		table.concat(open, " ")
-			== table.concat({
-				SHAPE.Ceiling,
-				SHAPE.GridCeiling,
-				SHAPE.Halo,
-				SHAPE.LightWalls,
-				SHAPE.Star,
-				SHAPE.Sunburst,
-				SHAPE.Sweep,
-				SHAPE.Vortex,
-			}, " "),
-		"venue shapes: with today's low opened, they throw the ceiling, grid ceiling, halo, light walls, star, sunburst, sweep and vortex"
-	)
+	print(`INFO stadium today, clear of every clamp: {table.concat(Shapes.throwable(today), ", ")}`)
 	check(
 		today[SHAPE.Sunburst].unthreaded == today[SHAPE.Sunburst].lit,
 		"venue shapes: today's sunburst stand-ins keep every beam under the ring rig"

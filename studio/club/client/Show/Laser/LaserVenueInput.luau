@@ -5,9 +5,8 @@
 --   LaserVenueInput.stadium(plan, kit, venueId, warn) -> RigInput
 --     the stadium's venue (LaserEngine.rig's input; venueId its Kit.ShowVenues key, SeoulRoom.Venue): its emitters
 --     RigRows.stadium over SeoulShowPlan's Production rows with the venue's Rig and Kit.LaserRigNames, its anchors RigRows.stadiumAnchors of Production.Anchors,
---     each emitter's span LaserAimWorld.spans (today's classes on their LaserScan windows: VenueBeams.laserScan of the
---     venue's Beams, about the floor's centre, under Production.LaserWall), and Kit.LaserEngine's Shapes, Engine and
---     Sections.BarBeats
+--     each emitter's span LaserAimWorld.spans (its class's Rig.Aims window about its facing, LaserField.facingOf about
+--     the anchors' floor centre), and Kit.LaserEngine's Shapes, Engine and Sections.BarBeats
 --   LaserVenueInput.eclipseLive(rig, names) -> boolean
 --     whether the engine takes over ECLIPSE's lasers (item 83): true only when ECLIPSE's Booth and Walls sets are both
 --     live (rig.Sets[names.Set.Booth].Live and rig.Sets[names.Set.Walls].Live, item 70's Kit switch per new set, rig
@@ -62,28 +61,15 @@ function LaserVenueInput.stadium(plan: StadiumPlan, kit: Kit, venueId: string, w
 	local production: RigTypes.StadiumProduction =
 		{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors }
 	local emitters = RigRows.stadium(production, rig, names, warn)
-	local centre = P.Spots.Floor.Centre
-	local classes = VenueBeams.laserScan(VenueBeams.of(venue, warn))
-	local scan: LaserAimWorld.Scan? = if classes ~= nil
-		then {
-			classes = classes,
-			names = P.Names.LaserAim,
-			centre = { x = centre.x, y = centre.y },
-			wallR = P.LaserWall.R,
-			wallZ = P.LaserWall.Z,
-		}
-		else nil
-	if scan == nil then
-		warn("the stadium's Beams have no laser scan; today's classes have no span and stay dark")
-	end
+	local anchors = RigRows.stadiumAnchors(P.Anchors)
 	local engine = kit.LaserEngine
 	return {
 		venue = venueId,
 		emitters = emitters,
-		anchors = RigRows.stadiumAnchors(P.Anchors),
+		anchors = anchors,
 		rig = rig,
 		names = names,
-		spans = LaserAimWorld.spans(emitters, rig, scan, warn),
+		spans = LaserAimWorld.spans(emitters, rig, names, anchors.floorCentre, warn),
 		shapes = engine.Shapes,
 		tuning = engine.Engine,
 		barBeats = engine.Sections.BarBeats,

@@ -5,10 +5,8 @@
 -- contract (Out, BeamOut).
 --
 -- The engine selects nothing (item 92): a layer's members are the lasers the layout assigns to its level (LaserPlan),
--- and a drawn beam lights only when its target is inside its emitter's aim span (LaserAimWorld.solve, no clamp). A span
--- whose window has no Low (today's stadium classes: their lowest is the old far-wall rule, LaserScan.lowest) is opened
--- straight down by openSpans: item 79 lets a ray run under that rule where its first hit is the stands band. No ray is
--- traced here: the renderer's per-beam cast (BeamCast) draws each lit beam to its first hit and is the hit test.
+-- and a drawn beam lights only when its target is inside its emitter's aim span (LaserAimWorld.solve, no clamp). No ray
+-- is traced here: the renderer's per-beam cast (BeamCast) draws each lit beam to its first hit and is the hit test.
 --
 -- The renderer's contract (item 92), on Out every frame:
 --   Out.epoch      -- a number that changes exactly when any layer's shape changes: a new stretch or step shape (a
@@ -30,10 +28,9 @@
 --     the level's module draws the shape into the layout (LaserFanMoves, LaserGroupShapes, LaserVenueShapes); false when
 --     that level doesn't draw it or the names aren't a level and a shape
 --   LaserDraw.levelOf(shape) -> string?             the level a shape (by its text) plays at; nil for no shape
---   LaserDraw.openSpans(emitters, spans, rig) -> { Span? }   the spans with every window without a Low opened down
 --   LaserDraw.aim(rig, i, beam) -> (ok, dx, dy, dz)  the unit world direction from emitter i's lens to the beam's
 --                                                   target, and whether the beam may light (inside its span)
--- Pure: no Roblox API, no Kit, no random source. Allocation: openSpans builds its list; the rest none. State: none.
+-- Pure: no Roblox API, no Kit, no random source. Allocation: none. State: none.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserDraw. Mirror of
 -- studio/club/client/Show/Laser/LaserDraw.luau. Test: studio/club/tests/show/laser_engine.luau.
 local LaserAimWorld = require("./LaserAimWorld")
@@ -64,7 +61,7 @@ export type Tuning = {
 	ReduceFadeBeats: number,
 }
 -- a venue's input (LaserPlan.rig): its emitters, anchors, Kit rig and names, each emitter's span by its index
--- (LaserAimWorld.spans; windows without a Low are opened here), the shape fields' and the engine's tuning, the bar's beats
+-- (LaserAimWorld.spans), the shape fields' and the engine's tuning, the bar's beats
 export type RigInput = {
 	venue: string,
 	emitters: { RigTypes.Emitter },
@@ -237,20 +234,6 @@ end
 function LaserDraw.levelOf(shape: string): string?
 	local typed = SHAPE_OF[shape]
 	return if typed ~= nil then LaserNames.LevelOf[typed :: Shape] else nil
-end
-
-function LaserDraw.openSpans(emitters: { RigTypes.Emitter }, spans: { Span? }, rig: RigTypes.KitRig): { Span? }
-	local out: { Span? } = {}
-	for i, e in emitters do
-		local s = spans[i]
-		local window = rig.Aims[e.aim]
-		if s ~= nil and window ~= nil and window.Low == nil then
-			out[i] = table.freeze({ centre = s.centre, pan = s.pan, low = -math.pi / 2, high = s.high })
-		else
-			out[i] = s
-		end
-	end
-	return out
 end
 
 function LaserDraw.aim(rig: Rig, i: number, beam: LaserField.Beam): (boolean, number, number, number)

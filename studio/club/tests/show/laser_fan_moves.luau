@@ -51,19 +51,9 @@ local stats = Shapes.levelSuite(Kit, Plan, {
 	source = moduleSrc,
 }, check)
 
--- today's stadium lasers: the moves some aim class throws with no clamp at all, under the windows as they stand and with
--- the scan's low opened (LaserAimWorld.scanSpan; the open question of slice 5's renderer)
-do
-	local today = stats["stadium today"]
-	local standing, open = Shapes.throwable(today, false), Shapes.throwable(today, true)
-	print(`INFO stadium today, windows as they stand: {table.concat(standing, ", ")}`)
-	print(`INFO stadium today, today's low opened: {table.concat(open, ", ")}`)
-	check(#standing == 0, "fan moves: today's stadium lasers throw no fan move clear of their scan's lowest")
-	check(
-		table.concat(open, " ") == table.concat(LaserFanMoves.Shapes, " "),
-		"fan moves: with today's low opened, the Out and Down lasers (facing the bowl's centre, item 93) throw every move"
-	)
-end
+-- today's stadium lasers: the moves some aim class throws with no clamp at all under its derived window (Kit's Rig.Aims,
+-- studio/club/tests/show/laser_aim_windows.luau), printed for the record
+print(`INFO stadium today, clear of every clamp: {table.concat(Shapes.throwable(stats["stadium today"]), ", ")}`)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

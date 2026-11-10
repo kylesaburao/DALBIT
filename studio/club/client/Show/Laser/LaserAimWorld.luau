@@ -9,16 +9,12 @@
 -- tilt: local pan counter-clockwise from the lens's forward, local tilt up from the lens's level.
 --
 -- API:
---   LaserAimWorld.windowSpan(emitter, window) -> Span
---     a new set's span from its Rig.Aims window (degrees): Pan either side of the emitter's yaw, Low to High
---   LaserAimWorld.scanSpan(emitter, window, centre, wallR, wallZ) -> Span
---     a stadium Towers emitter's span from its LaserScan class window (radians): its pan centres on the bearing from
---     the lens to the bowl's centre, its lowest elevation LaserScan.lowest's at that bearing (its line meets the wall
---     of plan radius wallR at height wallZ), its highest the window's
---   LaserAimWorld.spans(emitters, rig, scan, warn) -> { Span? }
---     each emitter's span by its index: windowSpan when rig.Aims has its aim class with a Low, else scanSpan when scan
---     is given and LaserScan.window knows the class (today's stadium classes: their Rig.Aims windows carry no Low, as
---     their lowest is the plan's LaserScan.lowest); nil, warned with the emitter's id, when neither applies
+--   LaserAimWorld.windowSpan(emitter, window, names, centre) -> Span
+--     an emitter's span from its Rig.Aims window (degrees): Pan either side of its facing (LaserField.facingOf about the
+--     floor's centre: brief 51 item 94, "Centre on facing"), Low to High
+--   LaserAimWorld.spans(emitters, rig, names, centre, warn) -> { Span? }
+--     each emitter's span by its index: windowSpan when rig.Aims has its aim class with a Low; nil, warned with the
+--     emitter's id, otherwise
 --   LaserAimWorld.solve(span, from, x, y, z) -> (yaw, pitch, clamped)
 --     the world yaw and pitch from the point from to (x, y, z), clamped into span; clamped is true when either moved, or
 --     when the target is at the lens (no direction: the span's centre at its lowest)
@@ -28,25 +24,16 @@
 --     solve then toLocal: the reachable aim at a world target and whether it was clamped
 --   LaserAimWorld.direction(yaw, pitch) -> (x, y, z)
 --     the plan-frame unit direction of a world yaw and pitch
--- Pure: no Roblox API, no Kit; the rig and the scan windows are passed in. Allocation: windowSpan, scanSpan and spans
--- build their records; the rest none. State: none. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserAimWorld.
+-- Pure: no Roblox API, no Kit; the rig and its names are passed in. Allocation: windowSpan and spans build their records;
+-- the rest none. State: none. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserAimWorld.
 -- Mirror of studio/club/client/Show/Laser/LaserAimWorld.luau. Test: studio/club/tests/show/laser_aim_world.luau.
-local LaserScan = require("../../LaserScan")
+local LaserField = require("./LaserField")
 local RigTypes = require("../../RigTypes")
 
 type Emitter = RigTypes.Emitter
 type Point = RigTypes.Point
-type Point2 = RigTypes.Point2
 
 export type Span = { centre: number, pan: number, low: number, high: number }
--- today's stadium classes' windows (VenueBeams.laserScan) and what LaserScan reads beside them
-export type Scan = {
-	classes: LaserScan.Classes,
-	names: LaserScan.Names,
-	centre: Point2,
-	wallR: number,
-	wallZ: number,
-}
 export type Warn = (reason: string, detail: string?) -> ()
 
 local TURN = 2 * math.pi
@@ -61,44 +48,38 @@ local function wrap(a: number): number
 	return if w > math.pi then w - TURN else w
 end
 
-function LaserAimWorld.windowSpan(emitter: Emitter, window: RigTypes.KitWindow): Span
+function LaserAimWorld.windowSpan(
+	emitter: Emitter,
+	window: RigTypes.KitWindow,
+	names: RigTypes.KitNames,
+	centre: Point
+): Span
 	local low = window.Low
 	if low == nil then
 		error(`a Rig.Aims window without Low has no window span ({emitter.id})`)
 	end
 	return table.freeze({
-		centre = emitter.yaw,
+		centre = LaserField.facingOf(emitter, names, centre),
 		pan = math.rad(window.Pan),
 		low = math.rad(low),
 		high = math.rad(window.High),
 	})
 end
 
-function LaserAimWorld.scanSpan(
-	emitter: Emitter,
-	window: LaserScan.Window,
-	centre: Point2,
-	wallR: number,
-	wallZ: number
-): Span
-	local p = emitter.position
-	local bearing = math.atan2(centre.y - p.y, centre.x - p.x)
-	-- LaserScan's world terms: X = x, Y = z, Z = -y
-	local low = LaserScan.lowest(p.x, p.z, -p.y, bearing, centre.x, centre.y, wallR, wallZ)
-	return table.freeze({ centre = bearing, pan = window.pan, low = low, high = math.max(window.high, low) })
-end
-
-function LaserAimWorld.spans(emitters: { Emitter }, rig: RigTypes.KitRig, scan: Scan?, warn: Warn): { Span? }
+function LaserAimWorld.spans(
+	emitters: { Emitter },
+	rig: RigTypes.KitRig,
+	names: RigTypes.KitNames,
+	centre: Point,
+	warn: Warn
+): { Span? }
 	local out: { Span? } = {}
 	for i, e in emitters do
 		local window = rig.Aims[e.aim]
-		local scanWindow = if scan ~= nil then LaserScan.window(scan.classes, scan.names, e.aim) else nil
 		if window ~= nil and window.Low ~= nil then
-			out[i] = LaserAimWorld.windowSpan(e, window)
-		elseif scan ~= nil and scanWindow ~= nil then
-			out[i] = LaserAimWorld.scanSpan(e, scanWindow, scan.centre, scan.wallR, scan.wallZ)
+			out[i] = LaserAimWorld.windowSpan(e, window, names, centre)
 		else
-			warn("an emitter's aim class has no window in the rig or the scan; it has no span", e.id)
+			warn("an emitter's aim class has no window with a Low in the rig; it has no span", e.id)
 		end
 	end
 	return out

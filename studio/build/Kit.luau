@@ -8442,8 +8442,9 @@ do
 	--             -- lens stands at or above; nil for a stage set), Lens (studs over the floor every lens stands at, for a
 	--             -- set whose lenses all stand at one height and whose positions aren't in the plan's tuples; nil
 	--             -- elsewhere), and the mounting rule's own shares beside it
-	--   Aims      -- every aim class's window in degrees: Pan either side of the emitter's yaw, Low and High the
-	--             -- elevations a beam runs between (no Low where each lens's lowest comes from the plan at run time)
+	--   Aims      -- every aim class's window in degrees: Pan either side of the emitter's facing (LaserField.facingOf:
+	--             -- the bearing to the floor's centre for Out and Down, the built yaw for every other class), Low and
+	--             -- High the elevations a beam runs between
 	--   Mirror    -- Rule (a LaserRigNames.Mirror rule) and Default (looks mirror unless they say otherwise: item 6)
 	--   Clearance -- OverFloor, studs over the crowd's floor every beam over the crowd stays at or above (item 69), and
 	--             -- Under, studs over the floor every such beam stays at or under (the overhead rig's underside)
@@ -8456,13 +8457,31 @@ do
 	local STADIUM_OVER_FLOOR = Plan.AVATAR_H + Plan.CLUB_RIG_MIN_Z
 	local STADIUM_CENTRE_COUNT = 8 -- item 43: "about 8 lasers in a ring on the DJ platform's top"
 	local STADIUM_EDGE_COUNT = 12 -- item 44: "about 12 lasers round the floor's rim"
-	-- today's stadium lasers' scan (brief 46 item 39), read by hanmadang.Beams (VenueBeams.laserScan) and the Rig's
-	-- windows for today's classes. PanOut and PanIn: degrees either side of the bowl's centre, for the classes built
+	-- today's stadium lasers' scan (brief 46 item 39), read by hanmadang.Beams (VenueBeams.laserScan). PanOut and PanIn: degrees either side of the bowl's centre, for the classes built
 	-- facing out (Out, Down) and in (Wall, Speaker). OutHigh, DownHigh and InHigh: degrees of elevation a ray's y climbs
 	-- to, from the lowest its lens and yaw may aim: the top of the first inner wall (the plan's LaserWall). A roof
 	-- sweep's top is steep enough for a pylon lens to clear the outermost ring. Down hangs under that ring, so it stops
 	-- at level: any rise would end on its own band
 	local STADIUM_SCAN = table.freeze({ PanOut = 60, PanIn = 45, OutHigh = 65, DownHigh = 0, InHigh = 80 })
+	-- today's Towers classes' windows (brief 51 items 69, 89, 93 and 94), each derived and asserted by
+	-- studio/club/tests/show/laser_aim_windows.luau (its derivation: tests/show/fixtures/laseraims.luau), written to six
+	-- decimals, each rounded up: a High so the highest aim stays inside the window, a Low toward level so no beam dips
+	-- past the clearance rule.
+	-- Pan: the front half a laser draws (item 93, LaserField.ahead), a quarter turn either side of its facing.
+	-- Low: item 69's clearance: -atan((lens z - Clearance.OverFloor) / run), run the lens's longest plan run to the wall
+	-- face (the stands' inner radius) inside its front half (through the bowl's centre for every Towers lens), for the
+	-- class's most restrictive lens: Out a pylon lens (Laser005), Down Laser068, Wall Laser034, Speaker Laser036.
+	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94): Out the sheet (Laser016),
+	-- Down the tunnel (Laser067), Wall the X (cross_x, Laser050), Speaker the cage (Laser047)
+	local TOWERS_PAN = 90
+	local TOWERS_OUT_LOW = -6.909862
+	local TOWERS_OUT_HIGH = 71.556484
+	local TOWERS_DOWN_LOW = -12.611973
+	local TOWERS_DOWN_HIGH = 6.997671
+	local TOWERS_WALL_LOW = -7.222061
+	local TOWERS_WALL_HIGH = 70.259773
+	local TOWERS_SPEAKER_LOW = -8.188717
+	local TOWERS_SPEAKER_HIGH = 83.073265
 	local STADIUM_RIG = table.freeze({
 		Sets = table.freeze({
 			[RIG.Set.Towers] = table.freeze({
@@ -8501,14 +8520,15 @@ do
 			}),
 		}),
 		Aims = table.freeze({
-			-- today's classes, as LaserScan.window maps a row's Aim to VenueBeams.laserScan's classes: Out and Down
-			-- pan PanOut, Wall and Speaker PanIn, either side of the lens's bearing to the bowl's centre (not its built
-			-- yaw), each up to its class's high. No Low: each lens's lowest comes from the plan at run time
-			-- (LaserScan.lowest: the beam's line meets the top of the first inner wall, LaserWall)
-			[RIG.Aim.Out] = table.freeze({ Pan = STADIUM_SCAN.PanOut, High = STADIUM_SCAN.OutHigh }),
-			[RIG.Aim.Down] = table.freeze({ Pan = STADIUM_SCAN.PanOut, High = STADIUM_SCAN.DownHigh }),
-			[RIG.Aim.Wall] = table.freeze({ Pan = STADIUM_SCAN.PanIn, High = STADIUM_SCAN.InHigh }),
-			[RIG.Aim.Speaker] = table.freeze({ Pan = STADIUM_SCAN.PanIn, High = STADIUM_SCAN.InHigh }),
+			-- today's Towers classes (TOWERS_* above)
+			[RIG.Aim.Out] = table.freeze({ Pan = TOWERS_PAN, Low = TOWERS_OUT_LOW, High = TOWERS_OUT_HIGH }),
+			[RIG.Aim.Down] = table.freeze({ Pan = TOWERS_PAN, Low = TOWERS_DOWN_LOW, High = TOWERS_DOWN_HIGH }),
+			[RIG.Aim.Wall] = table.freeze({ Pan = TOWERS_PAN, Low = TOWERS_WALL_LOW, High = TOWERS_WALL_HIGH }),
+			[RIG.Aim.Speaker] = table.freeze({
+				Pan = TOWERS_PAN,
+				Low = TOWERS_SPEAKER_LOW,
+				High = TOWERS_SPEAKER_HIGH,
+			}),
 			-- a deck lens aims outward and up only. Pan: one ring spacing either side, so neighbours' fans overlap and a
 			-- spoke reaches every bearing. Low: a beam from a lens on the deck at this rises past the stadium clearance
 			-- before the crowd's inner edge (the generator's clearance check holds it); High: steep, for the star and
