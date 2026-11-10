@@ -12,7 +12,7 @@
 -- The wash (item 17): at rest the heads open wide (WashAngle) and dim (WashLevel of HeadBrightness, breathing with the
 -- swell), their light dying out at WashRange, the lenses at WashLens but for two hot cores across the halo at full,
 -- going round it every CoreTurn seconds; with the burst's opening they close to their ClubHead cone (BurstAngle,
--- HeadRange, HeadBrightness on the level). Drop flashes are white.
+-- HeadRange, HeadBrightness on the level). Drop flashes are white; each head flashes on its own (s.headOn, s.headLit).
 -- The rave's cones (ClubRigHook's s.cones): the heads' levels (but their flashes), their lenses and beams come from the
 -- bus, each head white where the bus says so; the heads aim where RaveRig aims them at its speed, their cones open as it
 -- says; through a special moment and its ease (ClubRave.moment) the aim is the bus's blend of the way from this script's
@@ -136,11 +136,11 @@ local function pose(s: State, e: Head)
 	end
 end
 
--- head e's light and lens: the wash at rest, opening with the burst to the ClubHead pool, drop flashes white; open is
--- the cones' opening carried from head to head (as the bus's openRange leaves it); returns it
-local function light(s: State, e: Head, open: number, headFlash: number): number
+-- head e (at place i) its light and lens: the wash at rest, opening with the burst to the ClubHead pool, drop flashes
+-- white; open is the cones' opening carried from head to head (as the bus's openRange leaves it); returns it
+local function light(s: State, e: Head, i: number, open: number, headFlash: number): number
 	local c, cones, t = s.cfg, s.cones, s.t
-	local strobing, flashing, off, breath, glow = s.headStrobing, s.headFlashing, s.off, s.breath, s.glow
+	local strobing, flashing, off, breath, glow = s.headOn[i] == true, s.headLit[i] == true, s.off, s.breath, s.glow
 	local washColor, lensColor = s.washColor, s.lensColor
 	if cones ~= nil and cones.headWhite[e.index] then
 		washColor, lensColor = c.white, c.lensWhite
@@ -202,7 +202,7 @@ function ClubRigHeads.step(s: State)
 			turn(s, e, i, speed, ease)
 		end
 		pose(s, e)
-		open = light(s, e, open, headFlash)
+		open = light(s, e, i, open, headFlash)
 	end
 	workspace:BulkMoveTo(s.parts, s.frames, Enum.BulkMoveMode.FireCFrameChanged)
 end

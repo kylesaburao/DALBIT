@@ -1,6 +1,7 @@
 --!strict
--- Offline tests for VenueBeams (brief 42 answer 140), a show venue's beam limits: ECLIPSE's entry (no Beams) gives
--- back today's values bit for bit, the very Kit, manifest and laser reach; a synthetic venue's Beams sets the heads'
+-- Offline tests for VenueBeams (brief 42 answer 140), a show venue's beam limits: ECLIPSE's entry (Beams with only the
+-- stadium's ConeRefresh, brief 55 item 30) gives back today's values bit for bit, the very Kit, manifest and laser
+-- reach, and its still lasers' recast seconds the stadium's; a synthetic venue's Beams sets the heads'
 -- reach (the Kit view's Show.Throw), their tilt cap (every head's tiltMax in the show core's tilt, the manifest still
 -- valid) and the lasers' reach, each field on its own; a bad value is left out and warned once. Brief 44's fields (the
 -- heads' cones and floor patches, the lasers' width, brightness and emission): each absent, valid at its range's ends,
@@ -84,10 +85,11 @@ local function eclipseManifest(): ManifestT
 	return EclipseManifest.build(Plan, Kit)
 end
 
-test("ECLIPSE's entry has no Beams: NONE, no warning, the very Kit, manifest and laser reach", function()
+test("ECLIPSE's Beams: the stadium's ConeRefresh, no warning, the very Kit, manifest and laser reach", function()
 	local warn, lines = warner()
 	local b = VenueBeams.of(Kit.ShowVenues.eclipse, warn)
-	assert(rawequal(b, VenueBeams.NONE), "ECLIPSE's beams are not NONE")
+	eq(b.coneRefresh, Kit.ShowVenues.hanmadang.Beams.ConeRefresh, "coneRefresh (the stadium's)")
+	assert(not VenueBeams.hasCones(b), "ECLIPSE's beams draw cones")
 	eq(#lines, 0, "warnings")
 	eq(b.headRange, nil, "headRange")
 	eq(b.headTiltMax, nil, "headTiltMax")
@@ -875,7 +877,7 @@ test("the stadium's cone values are ECLIPSE's, and the pool's brightness its own
 end)
 
 test(
-	"the real Kit's stadium entry sets every brief 44 field with no warning and draws cones; ECLIPSE's none",
+	"the real Kit's stadium entry sets every brief 44 field with no warning and draws cones; ECLIPSE draws none",
 	function()
 		local entry = Kit.ShowVenues.hanmadang
 		local raw = (entry.Beams :: unknown) :: { [string]: unknown }
@@ -891,7 +893,7 @@ test(
 		assert(b.headRange ~= nil and b.headTiltMax ~= nil, "the stadium's head limits")
 		assert(VenueBeams.hasCones(b), "the stadium draws no cones")
 		local eclipse = VenueBeams.of(Kit.ShowVenues.eclipse, warn)
-		assert(rawequal(eclipse, VenueBeams.NONE), "ECLIPSE's beams are not NONE")
+		eq(eclipse.coneRefresh, raw.ConeRefresh, "ECLIPSE's ConeRefresh (the stadium's)")
 		assert(not VenueBeams.hasCones(eclipse), "ECLIPSE draws cones")
 		eq(#lines, 0, "warnings after ECLIPSE")
 	end

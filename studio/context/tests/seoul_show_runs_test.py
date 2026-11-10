@@ -5,7 +5,10 @@ near misses, validate on a rig, tower and stadium set that keeps the contract an
 its own check and only that one), section_runs from Show.Runs and from ShowLines, venue_checks on a stub ctx
 (Production alone, with good towers, with towers in the old <Key>.Line.<label> ids, with a run id shared across
 sections, with a Stadium table with and without its Show, a stadium run left out and a stadium id shared with the rig)
-and client_domains (the rig's rows then the stadium's). Prints a FAIL line per failed check and one DONE line, and
+and client_domains (the rig's rows, then the stadium's, then the towers' ring lines); the wall lines' roles (item 63):
+the stadium set's size and order, stadium_role, stadium_expected and stadium_domain; venue_checks with only the forks
+built (the lines' roles PENDING), with the ring lines in the Towers table's Show and WallLineDomains, and with one of
+their domains missing. Prints a FAIL line per failed check and one DONE line, and
 exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_show_runs_test.py
 """
@@ -26,7 +29,10 @@ SECTORS = 6
 RIG_RADII = (1, 0.7, 0.55)   # a ring's mid radius over the production ring's: in (0, 1]
 SAMPLES_PER_RUN = 8
 TOWER_COUNT = 17       # the agreed tower runs (d2's confirmation; answer 110's second SKY GATE frame edge)
-STADIUM_COUNT = 6      # the wall's fork runs: three mouth edge beams, two branch families each (brief 56 item 17)
+FORK_COUNT = 6         # the wall's fork runs: three mouth edge beams, two branch families each (brief 56 item 17)
+LINE_COUNT = 40        # the wall's lines (item 63): five drum roles in six sectors, the arch, three ring roles by three
+STADIUM_COUNT = FORK_COUNT + LINE_COUNT
+RING_ROLES = (runs_mod.RING_BAND_ROLE, runs_mod.RING_LOUVRE_ROLE, runs_mod.RING_GROOVE_ROLE)   # the Towers table's
 
 
 def check(label, ok, detail=""):
@@ -84,10 +90,22 @@ def check_ids():
                 "house.Needle.Ribbon.001", "house.rigging.led_strip.001.x", None, 7):
         check("parse rejects %r" % (bad,), runs_mod.parse(bad) is None)
     wall = runs_mod.stadium_run_ids()
-    check("6 stadium runs", len(wall) == STADIUM_COUNT, str(len(wall)))
+    check("46 stadium runs", len(wall) == STADIUM_COUNT, str(len(wall)))
     check("first and last stadium ids",
-          wall[0] == "house.stadium.fork_line.001" and wall[-1] == "house.stadium.fork_line.006",
+          wall[0] == "house.stadium.fork_line.001" and wall[FORK_COUNT - 1] == "house.stadium.fork_line.006"
+          and wall[FORK_COUNT] == "house.stadium.base_groove.001" and wall[-1] == "house.stadium.tower_ring_groove.003",
           "%s .. %s" % (wall[0], wall[-1]))
+    check("the wall lines' runs total 40", sum(c for _, c in runs_mod.WALL_LINE_RUNS.values()) == LINE_COUNT)
+    check("stadium_role", runs_mod.stadium_role("house.stadium.band.002") == runs_mod.BAND_ROLE
+          and runs_mod.stadium_role("house.Gust.outline.001") is None and runs_mod.stadium_role(None) is None)
+    narrow = runs_mod.stadium_expected((runs_mod.ARCH_LINE_ROLE, runs_mod.FORK_ROLE))
+    check("stadium_expected narrows in STADIUM_RUNS' order",
+          list(narrow[runs_mod.STADIUM_GROUP]) == [runs_mod.FORK_ROLE, runs_mod.ARCH_LINE_ROLE]
+          and runs_mod.stadium_run_ids(narrow) == ["house.stadium.fork_line.%03d" % n for n in range(1, 7)]
+          + ["house.stadium.arch_line.001"], repr(narrow))
+    row = runs_mod.stadium_domain("house.stadium.arch_line.001", 9)
+    check("stadium_domain keeps the contract",
+          all(ok for ok, _ in runs_mod.validate([row["id"]], [row])) and row["sampleCount"] == 9, repr(row))
     check("the stadium's id format", runs_mod.STADIUM_RUN_ID % (runs_mod.FORK_ROLE, 3) == "house.stadium.fork_line.003")
     check("parse a stadium id", runs_mod.parse("house.stadium.fork_line.006") == ("stadium", "fork_line", 6))
     for bad in ("house.Stadium.fork_line.001", "house.stadium.fork_line.000", "house.stadium.Fork_line.001",
@@ -216,27 +234,52 @@ def stadium_table(domains):
         dict(Model=k, Run=i) for k, i in enumerate(ids(domains), 1)])}
 
 
+def towers_with_rings(towers, rings):
+    """A Towers table as the real plan's: the tower runs in Show.Runs and ArchDomains, the ring lines' runs after them
+    in Show.Runs and their domains in WALL_DOMAINS_KEY (seoul_stadium_wall_line_runs.add)."""
+    every = ids(towers) + ids(rings)
+    return {runs_mod.DOMAINS_KEY: towers, runs_mod.WALL_DOMAINS_KEY: rings, runs_mod.SHOW_KEY: dict(
+        Venue="hanmadang", Runs=[dict(Model=k, Run=i) for k, i in enumerate(every, 1)])}
+
+
 def check_stadium_sections(production, towers):
     wall = stadium_domains()
     base = {"Production": production, "Towers": tower_table(towers)}
     full = runs_mod.venue_checks(Ctx(dict(base, Stadium=stadium_table(wall))))
     check("venue_checks: the rig, good towers and the stadium's runs pass, the stadium's set checked",
-          all(ok for ok, _ in full) and len(full) == EXPECTED + 3, repr(full))
+          all(ok for ok, _ in full) and len(full) == EXPECTED + 3 and "PENDING" not in full[-1][1], repr(full))
     plain = runs_mod.venue_checks(Ctx(dict(base, Stadium={"Parts": [[0]]})))
     check("venue_checks: a Stadium table with no Show passes, the stadium's set unchecked",
           all(ok for ok, _ in plain) and len(plain) == EXPECTED + 2 and "stadium's set unchecked" in plain[-1][1],
           repr(plain))
     short = failing(runs_mod.venue_checks(Ctx(dict(base, Stadium=stadium_table(wall[:-1])))))
     check("venue_checks: a stadium run left out fails the stadium's set only", short == [EXPECTED + 1], repr(short))
+    forks = wall[:FORK_COUNT]
+    pending = runs_mod.venue_checks(Ctx(dict(base, Stadium=stadium_table(forks))))
+    check("venue_checks: the forks alone pass, the lines' roles named PENDING",
+          all(ok for ok, _ in pending) and "PENDING" in pending[-1][1] and runs_mod.BAND_ROLE in pending[-1][1],
+          repr(pending[-1]))
+    rings = [d for d in wall if runs_mod.stadium_role(d["id"]) in RING_ROLES]
+    split = dict(base, Stadium=stadium_table([d for d in wall if d not in rings]),
+                 Towers=towers_with_rings(towers, rings))
+    across = runs_mod.venue_checks(Ctx(split))
+    check("venue_checks: the ring lines in the Towers table's Show and wall domains pass with the Stadium's",
+          all(ok for ok, _ in across) and "PENDING" not in across[-1][1], repr([m for ok, m in across if not ok]))
+    lost = dict(split, Towers=dict(towers_with_rings(towers, rings), **{runs_mod.WALL_DOMAINS_KEY: rings[:-1]}))
+    check("venue_checks: a ring run without its domain fails", ONE_TO_ONE in failing(runs_mod.venue_checks(Ctx(lost))))
     shared = copy.deepcopy(wall)
     shared[0]["id"] = production[runs_mod.DOMAINS_KEY][0]["id"]
     clash = failing(runs_mod.venue_checks(Ctx(dict(base, Stadium=stadium_table(shared)))))
     check("venue_checks: a stadium run id in the rig's fails uniqueness", UNIQUE in clash, repr(clash))
     rig = production[runs_mod.DOMAINS_KEY]
+    stadium = split["Stadium"][runs_mod.DOMAINS_KEY]
     check("client_domains: the rig's rows, then the stadium's",
           runs_mod.client_domains(production, stadium_table(wall)) == rig + wall)
+    check("client_domains: the rig's, the Stadium's, then the Towers table's ring lines (not its tower runs)",
+          runs_mod.client_domains(production, split["Stadium"], split["Towers"]) == rig + stadium + rings
+          and runs_mod.client_domains(production, None, split["Towers"]) == rig + rings)
     check("client_domains: the rig's rows alone without a Stadium table or its domains",
-          runs_mod.client_domains(production, None) == rig and runs_mod.client_domains(production, {}) == rig)
+          runs_mod.client_domains(production, None) == rig and runs_mod.client_domains(production, {}, {}) == rig)
     check("client_domains: a new list, the tables' own unchanged",
           runs_mod.client_domains(production, None) is not rig and len(rig) == RIG_RUNS)
 

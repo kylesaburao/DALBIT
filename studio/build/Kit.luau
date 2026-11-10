@@ -5687,11 +5687,15 @@ Kit.ClubLife = {
 		DjgSway = 94613464905595,
 	},
 	-- the crowd (ClubLife, on the server)
-	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), each worn
-	                            -- once before any twice, each presentation keeping its share (HouseRules.roster)
+	Dancers = 16,               -- the club's dancers: the user's dancer looks, the clubbers' and the rave dancers' (each
+	                            -- pool twice as many women as men), each worn once before any twice, each presentation
+	                            -- keeping its pool's share (HouseRules.roster)
 	ClubberShare = 1 / 3,       -- the experienced clubbers' share of the ECLIPSE crowd (brief 18 item 25: about a third,
 	                            -- mixed with the upscale looks), in ClubberLookData.LOOKS' looks: for the clubbers'
 	                            -- behaviour in ClubLife
+	RaveShare = 1 / 3,          -- the rave dancers' share of the pit's Dancers (brief 58 answer 10: a third of the
+	                            -- regulars, every night), in RaveLookData.CROWD_LOOKS' looks, out of the upscale looks'
+	                            -- share; the clubbers keep theirs (ClubLifeCast.dancers)
 	NpcScale = Kit.House.NpcScale, -- every NPC's scale (Kit.House)
 	DanceTime = { 120, 240 }, -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 }, -- seconds per sit (the user: 1 to 2 minutes)
@@ -8346,7 +8350,7 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 --   GuestSet -- the visiting DJ's set (optional): Kit.ClubLife.GuestSet
 -- ECLIPSE's levels (the user's answer 50): Off empties the club's dancers, Low is the fixed cast (Dancers), Night the
 -- cast and NightShare of the event dancers (rounded down), Full the cast and every event dancer (EventDancers). While
--- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in EventLooks' looks) and the house
+-- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in RaveLookData's looks) and the house
 -- life brings none to the pit (Kit.Npc.ClubExtrasRunner).
 Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Set = "set", Track = "track" })
 -- The attributes a show venue's server runners publish on its Configuration, the single definition of each:
@@ -8416,7 +8420,7 @@ do
 	-- a venue crowd's flow, dancers a second through its entrances and exits: slow, so ECLIPSE's arrivals never bunch
 	-- at its one service lift's door; the stadium takes ECLIPSE's (brief 42 answer 143)
 	local ARRIVE_RATE, LEAVE_RATE = 0.25, 0.5
-	-- the stadium's DJs: the headliner and the six hype DJs, by their look names in SeoulLookData's DJ_LOOKS
+	-- the stadium's DJs: the headliner and the six hype DJs, by their look names in RaveLookData's DJ_LOOKS
 	local STADIUM_CAST = table.freeze({
 		Headliner = "Dain",
 		Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
@@ -8660,6 +8664,9 @@ do
 		Clearance = table.freeze({ OverFloor = ECLIPSE_OVER_FLOOR, Under = ECLIPSE_UNDER }),
 		Anchors = table.freeze({ RIG.Anchor.Stage, RIG.Anchor.FloorCentre, RIG.Anchor.Halo, RIG.Anchor.Ceiling }),
 	})
+	-- seconds between a still beam's raycasts (a moving one casts every frame it moves): the stadium's cones and every
+	-- venue's engine lasers (EclipseLasers reads ECLIPSE's Beams.ConeRefresh; brief 55 item 30)
+	local CONE_REFRESH = 0.25
 	Kit.ShowVenues = table.freeze({
 		eclipse = table.freeze({
 			Id = "eclipse",
@@ -8680,7 +8687,7 @@ do
 				}),
 				ArriveRate = ARRIVE_RATE,
 				LeaveRate = LEAVE_RATE,
-				Looks = "EventLooks",
+				Looks = "RaveLookData",
 				StartDancing = CL.StartDancing,
 				Shake = table.freeze({ Club = CL.Client.ShakeClub, Pit = CL.Client.ShakePit, Rim = CL.Client.ShakeRim }),
 			}),
@@ -8698,6 +8705,9 @@ do
 			}),
 			GuestSet = CL.GuestSet,
 			Rig = ECLIPSE_RIG,
+			-- Beams (VenueBeams): only the still lasers' recast seconds, the stadium's; every other field absent keeps
+			-- ECLIPSE's own heads, cones and lasers
+			Beams = table.freeze({ ConeRefresh = CONE_REFRESH }),
 		}),
 		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), live on ECLIPSE's settings (answers 143 and 144): its Show
 		-- is Kit.ClubLife.Show but for its laser rows and tuning and its own Families (stadiumShow), and its Rave is
@@ -8710,8 +8720,8 @@ do
 		-- and the lasers' width, brightness and glow (brief 44), each field's unit and reason beside it. Beat: every
 		-- value ShowBeat's, published on its Configuration (VenueConfig). Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
 		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
-		-- the stadium's look data (studio/club/SeoulLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
-		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS; Rotation, the set kind (brief 53: the DJs on
+		-- the stadium's look data (studio/club/RaveLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
+		-- and the six hype DJs by their look names in RaveLookData's DJ_LOOKS; Rotation, the set kind (brief 53: the DJs on
 		-- stage play back to back at one of the two DJ sets, the one playing passing at every track,
 		-- Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's size;
 		-- OnStage, the DJs on stage (the user: the cast stays all seven, four on stage): the first of the cast, the
@@ -8780,8 +8790,8 @@ do
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,
-				-- seconds between a still head's raycasts (a moving head casts every frame it moves)
-				ConeRefresh = 0.25,
+				-- seconds between a still head's raycasts (CONE_REFRESH, shared with ECLIPSE's lasers)
+				ConeRefresh = CONE_REFRESH,
 				-- studs: a cone's length is written only when it changes by at least this, so a still cone writes
 				-- nothing
 				ConeStep = 0.1,
@@ -8873,7 +8883,7 @@ do
 				Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
 				ArriveRate = ARRIVE_RATE,
 				LeaveRate = LEAVE_RATE,
-				Looks = "SeoulLookData",
+				Looks = "RaveLookData",
 				StartDancing = CL.StartDancing,
 				-- floor spots a drift may range over per dancer: at the Low count, every spot Spread makes (a dancer's own and
 				-- its Pod, for each of the Full count), so every level's dancers have their pods to drift over
@@ -11170,10 +11180,11 @@ Kit.Npc = {
 	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
 	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
 	-- the Part garments (studio/npc/Garments.luau: the uniforms' apron, chef coat front and waistcoat, the user's round
-	-- 4, Q14; the club looks' harness and the experienced clubbers' chain, 5q), dressed by HouseLooks.build and
-	-- ClubLooks.build: the cloth's material, then each piece's colour as a Palette entry (a cloth piece takes the entry's
-	-- colour in Cloth; a button, a harness strap and its ring, and the chain's links and pendant the entry's material and
-	-- colour). Their sizes are Garments' fractions of the rig's own parts.
+	-- 4, Q14; the club looks' harness and the experienced clubbers' chain, 5q; the dark techno looks' light lines,
+	-- brief 58), dressed by HouseLooks.build and ClubLooks.build: the cloth's material, then each piece's colour as a
+	-- Palette entry (a cloth piece takes the entry's colour in Cloth; a button, a harness strap and its ring, the chain's
+	-- links and pendant, and a light line the entry's material and colour). Their sizes are Garments' fractions of the
+	-- rig's own parts.
 	Garments = {
 		Cloth = M.Fabric,              -- cloth reads as cloth, whatever finish the colour's Palette entry has
 		Apron = Kit.Palette.Charcoal,  -- HWA front of house's long apron (round 2): charcoal over the black uniform
@@ -11370,6 +11381,96 @@ Kit.Npc = {
 			Cap = 0.65,       -- the collar's diameter
 			CapLength = 0.25,
 			Tilt = math.rad(65), -- the stick forward of straight down, out of the fist: up when the arm is raised
+		},
+		-- the dark techno looks' light lines (brief 58 answers 8 and 9: a thin cool-white line carries the 2100 feel):
+		-- the user's cool white, Neon (no light object), one line per LightLine kind
+		LightLine = Kit.Palette.LedWhite,
+		-- each line's placement, welded to Part (an R15 rig part): Points, the corners of its run in order, each
+		-- { X, Y, Z } a fraction of the part's half-size from its centre (1 is a face; the rig faces -Z, its right is
+		-- +X); a closed line repeats its first corner last. Thick: every line's thickness, of UpperTorso's width, the
+		-- same on any part
+		LightLineFit = {
+			Thick = 0.02, -- a thin line, never a band
+			-- across the front edge of a forward cap's brim (Operator Cap), over the brows and out past the face
+			Cap = {
+				Part = "Head",
+				Points = {
+					{ -0.8, 0.63, -1.65 },
+					{ -0.55, 0.63, -1.76 },
+					{ -0.2, 0.63, -1.84 },
+					{ 0.2, 0.63, -1.84 },
+					{ 0.55, 0.63, -1.76 },
+					{ 0.8, 0.63, -1.65 },
+				},
+			},
+			-- down the left of the chest, a jacket's front seam, from under the collar to the waist, off the jacket
+			Seam = {
+				Part = "UpperTorso",
+				Points = {
+					{ -0.62, 0.45, -1.23 },
+					{ -0.62, 0, -1.28 },
+					{ -0.62, -0.45, -1.28 },
+					{ -0.62, -0.75, -1.31 },
+				},
+			},
+			-- along the top of the right shoulder, on the upper arm: from the neck's side out over the arm
+			Shoulder = {
+				Part = "RightUpperArm",
+				Points = {
+					{ -0.5, 1.19, -0.7 },
+					{ -0.15, 1.12, -0.7 },
+					{ 0.15, 1.06, -0.7 },
+				},
+			},
+			-- round the left sleeve's end, a cuff: a closed ring off the arm's centre, clear of the sleeve
+			Cuff = {
+				Part = "LeftLowerArm",
+				Points = {
+					{ -0.4, -0.58, -1.65 },
+					{ 0.02, -0.58, -1.51 },
+					{ 0.33, -0.58, -1.12 },
+					{ 0.44, -0.58, -0.6 },
+					{ 0.33, -0.58, -0.08 },
+					{ 0.02, -0.58, 0.31 },
+					{ -0.4, -0.58, 0.45 },
+					{ -0.82, -0.58, 0.31 },
+					{ -1.13, -0.58, -0.07 },
+					{ -1.24, -0.58, -0.6 },
+					{ -1.13, -0.58, -1.12 },
+					{ -0.82, -0.58, -1.51 },
+					{ -0.4, -0.58, -1.65 },
+				},
+			},
+			-- for a fitted garment: along the top of the right shoulder, on the torso, from the neck's side out over the
+			-- shoulder's edge (Shoulder stays for a boxy jacket)
+			ShoulderSlim = {
+				Part = "UpperTorso",
+				Points = {
+					{ 0.72, 0.55, -1.06 },
+					{ 1.0, 0.46, -1.02 },
+					{ 1.22, 0.34, -0.98 },
+				},
+			},
+			-- for a fitted sleeve: round the left sleeve's end, a closed ring off the arm's centre, closer in than Cuff
+			-- (Cuff stays for a loose sleeve)
+			CuffSlim = {
+				Part = "LeftLowerArm",
+				Points = {
+					{ -0.35, -0.65, -1.51 },
+					{ 0, -0.65, -1.38 },
+					{ 0.26, -0.65, -1.01 },
+					{ 0.35, -0.65, -0.51 },
+					{ 0.26, -0.65, -0.07 },
+					{ 0, -0.65, 0.25 },
+					{ -0.35, -0.65, 0.37 },
+					{ -0.75, -0.65, 0.25 },
+					{ -1.04, -0.65, -0.07 },
+					{ -1.25, -0.65, -0.51 },
+					{ -1.13, -0.65, -1.01 },
+					{ -0.8, -0.65, -1.38 },
+					{ -0.35, -0.65, -1.51 },
+				},
+			},
 		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
