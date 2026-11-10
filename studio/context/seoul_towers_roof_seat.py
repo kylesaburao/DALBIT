@@ -38,9 +38,11 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
                         lies on the loft's facet k, depth studs in from it, or is a step across facet k (None)
         FB_MEMBER_FACES the exposed rig members standing in the band (seoul_towers_facade_recess.exposed): each one's
                         face toward the root, {MF_ID, MF_A, MF_B (plan ends), MF_Z0, MF_Z1, MF_OUT (outward unit
-                        normal)}. A spring landing on a member (answer 142: SKY GATE's spine on beam 002) puts its
-                        SP_POINT SHOE_DEPTH out from that face along MF_OUT, so its shoe's back face sits on the
-                        member
+                        normal)}
+        FB_MEMBER_SIDES every side face of those members (member_sides), in the same record. A spring landing on a
+                        member (answer 142: SKY GATE's spine on beam 002, its return's edge_r on portal column 003's
+                        face toward the arrival) puts its SP_POINT SHOE_DEPTH out from one of them along its MF_OUT,
+                        so its shoe's back face sits on the member
         FB_SIDES        the facet count
         FB_RINGS        the loft's ring heights strictly between z0 and z1 (the facets bend there)
         FB_GLASS_IN     the glass's outer face, this far inside the outline (TIER glass_in)
@@ -68,7 +70,7 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
         bearing face (through SP_POINT, square to SP_DIR: an edge spring stands SLOT_W back from its beam's end face,
         the lit slot between), SHOE_DEPTH + proud deep back toward the tower, SHOE_MARGIN wider than the member's
         section each side and above and below; on the facade it sits in the glass, through a hole; on an exposed
-        member (FB_MEMBER_FACES, SP_POINT SHOE_DEPTH out from its face) its back face on the member
+        member (FB_MEMBER_SIDES, SP_POINT SHOE_DEPTH out from one of its faces) its back face on that face
     shoe_pieces(shoe, edge, root, oak_h) -> [(plan polygon CCW, z0, z1)]: the shoe's built solids: its whole box, or, where
         the box's plan reaches past the roof's edge line (an oblique spring: the corner lies inside the roof's oak), the
         box below the oak (its underside oak_h under the edge) and above it the box cut SHOE_ROOF_GAP on the tower's side
@@ -121,7 +123,9 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
     on_glass(lines, q, reach=0.0) -> bool: slot_gap within SLOT_ON_TOL of SLOT_W: the slot lies under q
     band_reach(pairs) -> studs: the roof's band below its edge, its deepest spring section (the spine's)
     plan_dist(poly, p) -> studs
-    member_face(ctx, env) -> FB_MEMBER_FACES' record for one rig envelope
+    member_face(ctx, env) -> FB_MEMBER_FACES' record for one rig envelope: of its member_sides the one facing the root
+    member_sides(ctx, env) -> [record]: each of the rig envelope's plan faces as FB_MEMBER_FACES' record (MF_OUT its
+        outward normal)
     add(ctx, rows, towers, roof=None) -> {seoul_towers.FACADE_WINDOWS: {towerKey: [window]}} (nothing without a roof
         or a design tower; a tower whose cuts are all the recess's gives no window): per plan a model M_SEAT under the
         tower's holding its shoes (FIN_FIN, structural, one Meta each by its ENV_ID), its bearer
@@ -168,6 +172,7 @@ FB_OUTLINE_AT, FB_SIDES, FB_RINGS, FB_GLASS_IN, FB_GLASS_T = "outline_at", "side
 FB_MULLION_D, FB_FIN_D, FB_SLAB_OUT, FB_SET, FB_SLABS = "mullion_d", "fin_d", "slab_out", "set", "slabs"
 FB_DRUM_SIDE, FB_CENTRE = "drum_side", "centre"
 FB_EDGES_AT, FB_MEMBER_FACES, FB_SOFFIT = "edges_at", "member_faces", "soffit"
+FB_MEMBER_SIDES = "member_sides"
 OUTLINE_MEMO = 8   # outlines a band holds: its callers ask each part's few heights in a row (all a larger one would catch)
 ROOF_ENV_SPINE = "ENV_SPINE"   # the roof module's name for its spines' envelope role (roof_envelopes' ENV_ROLE)
 ROOF_DIMS, ROOF_OAK_H = "dims", "TOWER_EDGE_H"   # the roof module's dims and their tower edge member's depth
@@ -257,13 +262,15 @@ def face_band(ctx, tower, z0, z1):
     def edges_at(z):
         return RC.stepped_edges(t, recess, z)
 
-    faces = [member_face(ctx, e) for e, _ in RC.exposed(t, envelopes)
-             if RC.zrange(e)[0] < z1 and RC.zrange(e)[1] > z0]
+    standing = [e for e, _ in RC.exposed(t, envelopes) if RC.zrange(e)[0] < z1 and RC.zrange(e)[1] > z0]
+    faces = [member_face(ctx, e) for e in standing]
+    sides = [f for e in standing for f in member_sides(ctx, e)]
 
     def soffit(ctx=ctx, t=t, envelopes=envelopes):
         return seat_soffit(ctx, t, envelopes)
 
-    return {FB_OUTLINE_AT: outline_at, FB_EDGES_AT: edges_at, FB_MEMBER_FACES: faces, FB_SOFFIT: soffit,
+    return {FB_OUTLINE_AT: outline_at, FB_EDGES_AT: edges_at, FB_MEMBER_FACES: faces, FB_MEMBER_SIDES: sides,
+            FB_SOFFIT: soffit,
             FB_SIDES: t["sides"],
             FB_RINGS: rings,
             FB_GLASS_IN: ST.TIER["glass_in"], FB_GLASS_T: ST.KIT_GLASS_T, FB_MULLION_D: ST.TIER["fin2_d"],
@@ -282,21 +289,30 @@ def seat_soffit(ctx, tower, envelopes, roof=None):
     return min(heads) if heads else None
 
 
-def member_face(ctx, env):
-    """An exposed rig member's face toward the root (the stadium): {MF_ID, MF_A, MF_B (its plan ends, CCW about the
-    member), MF_Z0, MF_Z1, MF_OUT (its outward unit plan normal)}."""
+def member_sides(ctx, env):
+    """An exposed rig member's plan faces, each {MF_ID, MF_A, MF_B (its plan ends, CCW about the member), MF_Z0, MF_Z1,
+    MF_OUT (its outward unit plan normal)}."""
     rect = RC.plan_rect(env)
-    root = (ctx.root.x, ctx.root.y)
-    best = None
-    for k, nrm in enumerate(facet_normals(rect)):
-        a, b = rect[k], rect[(k + 1) % len(rect)]
-        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        to_root = (root[0] - mid[0], root[1] - mid[1])
-        facing = (nrm[0] * to_root[0] + nrm[1] * to_root[1]) / math.hypot(*to_root)
-        if best is None or facing > best[0]:
-            best = (facing, a, b, nrm)
     z0, z1 = RC.zrange(env)
-    return {MF_ID: env[RC.ENV_ID], MF_A: best[1], MF_B: best[2], MF_Z0: z0, MF_Z1: z1, MF_OUT: best[3]}
+    return [{MF_ID: env[RC.ENV_ID], MF_A: rect[k], MF_B: rect[(k + 1) % len(rect)], MF_Z0: z0, MF_Z1: z1, MF_OUT: nrm}
+            for k, nrm in enumerate(facet_normals(rect))]
+
+
+def member_face(ctx, env):
+    """An exposed rig member's face toward the root (the stadium): of member_sides the one whose outward normal faces
+    the root most."""
+    root = (ctx.root.x, ctx.root.y)
+
+    def facing(f):
+        a, b, nrm = f[MF_A], f[MF_B], f[MF_OUT]
+        to_root = (root[0] - (a[0] + b[0]) / 2, root[1] - (a[1] + b[1]) / 2)
+        return (nrm[0] * to_root[0] + nrm[1] * to_root[1]) / math.hypot(*to_root)
+
+    best = None
+    for f in member_sides(ctx, env):
+        if best is None or facing(f) > facing(best):
+            best = f
+    return best
 
 
 # ---------------------------------------------------------------------------------------------------- the shoes
@@ -449,11 +465,11 @@ def shoes(ctx, roof=None):
     ids = TR.HouseIds()
     towers = {t["key"]: t for t in ST.tower_records(ctx, sources={k: TL.DESIGN for k in TOWER_KEYS})}
     envelopes = RC.rig_envelopes(ctx)
-    faces = {k: [member_face(ctx, e) for e, _ in RC.exposed(t, envelopes)] for k, t in towers.items()}
+    faces = {k: [f for e, _ in RC.exposed(t, envelopes) for f in member_sides(ctx, e)] for k, t in towers.items()}
     out = []
     for spring in roof.roof_springs(ctx):
         key = spring[SP_TOWER]
-        seated = RSC.seat_of(shoe_box(spring), faces[key]) is not None   # answer 142: its back on the member
+        seated = RSC.seat_of(shoe_box(spring), faces[key]) is not None   # answer 142: its back on a member's face
         proud = 0.0 if seated else spring_proud(towers[key], spring)
         out.append({ENV_ID: ids.next(SHOE_ROLE), ENV_ROLE: SHOE_ROLE, **shoe_box(spring, proud)})
     return out

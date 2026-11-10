@@ -11,8 +11,12 @@ broken where a spine envelope passes (Spined) with check_slot passing, the seat'
 and every seat check passing on them (each spring's shoe, nothing meeting a shoe or an envelope, the slot following
 the edge, the shoes' front faces), the facade's count with the seat windows, a box on a facet outside the window
 caught by rule_hits, nothing built for an archive tower; with a return on SKY GATE's nose (Tipped), its bearer in the
-plan, its plates' holes in the recess fill's cuts and every seat check (the bearer's too) passing; without the roof, add builds nothing and prints one NOTE
-line, and the section's Facade carries no windows. Run from the repo root:
+plan, its plates' holes in the recess fill's cuts and every seat check (the bearer's too) passing; with SKY GATE's
+edge_r spring square to portal column 003's side face toward the arrival, SHOE_DEPTH out (Landed: the return's root on
+the column), its shoe seated wholly on that face, SHOE_DEPTH deep, and the other towers' seat lines unchanged, while
+a spring SKEW_DEG off the face's normal doesn't seat and a shoe past the face's end doesn't seat wholly; without the
+roof, add builds nothing and prints one NOTE line, and the section's Facade carries no windows. Run from the repo
+root:
     python3 studio/context/tests/seoul_towers_roof_seat_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -56,6 +60,9 @@ STUB_IN = 0.9                                     # the edge springs stand this 
 STUB_OUT = 3.5                                    # Proud: the edge springs this far out from the outline along dir
 RAY_EPS = 1e-12                                   # a ray this near parallel to a segment misses it
 BEAM_002 = "rigging.portal_collecting_beam.002"   # s3's id of SKY GATE's exposed beam (answer 142)
+COLUMN_003 = "rigging.portal_column.003"          # s3's id of the portal column SKY GATE's return lands on
+SKEW_DEG = 33.0                                   # degrees: a spring this far off the face's normal must not seat
+SQUARE_EPS = 1e-9                                 # two plan normals this near square (dot) are square
 TIP_TOWER, TIP_FACET = "SkyGate", 1               # the user's: the return's tip bearer on SKY GATE's nose facet
 TIP_DECK, TIP_OUT = 105.0, 29.0                   # the stub return's deck line, its tip this far out from the facet
 TIP_BACK, TIP_LINE_DEG, TIP_LINE_LEN = 1.5, 45.0, 6.0   # the stub line crosses the beam this far short of the tip
@@ -259,6 +266,75 @@ class Tipped(Stub):
                  c[1] + u[1] * i * TIP_LINE_LEN / 2 + v[1] * j * RD.EDGE_LIGHT_W / 2)
                 for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         return [(poly, under - RD.EDGE_LIGHT_T, under)]
+
+
+def arrival_face(ctx, stub):
+    """Portal column 003's side face toward the arrival: of its member_sides square to its face toward the root, the
+    one facing away from SKY GATE's centre (FB_CENTRE), out over the open strip to the arrival mouth."""
+    fb = stub.bands[TIP_TOWER]
+    front = next(f for f in fb[RS.FB_MEMBER_FACES] if f[RS.MF_ID] == COLUMN_003)
+    n = front[RS.MF_OUT]
+    sides = [f for f in fb[RS.FB_MEMBER_SIDES]
+             if f[RS.MF_ID] == COLUMN_003 and abs(f[RS.MF_OUT][0] * n[0] + f[RS.MF_OUT][1] * n[1]) < SQUARE_EPS]
+    c = fb[RS.FB_CENTRE]
+
+    def away(f):
+        a, b, m = f[RS.MF_A], f[RS.MF_B], f[RS.MF_OUT]
+        return m[0] * ((a[0] + b[0]) / 2 - c[0]) + m[1] * ((a[1] + b[1]) / 2 - c[1])
+
+    return max(sides, key=away)
+
+
+def landing_spring(spring, face, skew_deg=0.0, at=0.5):
+    """The spring moved onto the face: its point SHOE_DEPTH out from the face's point at fraction at between its ends,
+    its dir the face's outward normal turned skew_deg."""
+    a, b, n = face[RS.MF_A], face[RS.MF_B], face[RS.MF_OUT]
+    q = (a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at)
+    r = math.radians(skew_deg)
+    d = (n[0] * math.cos(r) - n[1] * math.sin(r), n[0] * math.sin(r) + n[1] * math.cos(r))
+    return dict(spring, **{RS.SP_POINT: (q[0] + n[0] * RS.SHOE_DEPTH, q[1] + n[1] * RS.SHOE_DEPTH, STUB_Z),
+                           RS.SP_DIR: d})
+
+
+class Landed(Stub):
+    """The stub with SKY GATE's edge_r spring square to portal column 003's side face toward the arrival, SHOE_DEPTH out
+    from its middle (b2's call: the return's root lands on the column, answer 142's member rule)."""
+
+    def roof_springs(self, ctx):
+        face = arrival_face(ctx, self)
+        return [landing_spring(sp, face) if (sp[RS.SP_TOWER], sp[RS.SP_ROLE]) == (TIP_TOWER, ROLE_EDGE_R) else sp
+                for sp in super().roof_springs(ctx)]
+
+
+def check_landing(ctx, stub):
+    """The shoe at J: seated wholly on the column's arrival face, SHOE_DEPTH deep (not proud); a skewed spring and a
+    shoe past the face's end don't seat; the other towers' seat lines as the stub's."""
+    landed = Landed(ctx)
+    face = arrival_face(ctx, landed)
+    sides = landed.bands[TIP_TOWER][RS.FB_MEMBER_SIDES]
+    pairs = list(zip(RS.shoes(ctx, landed), landed.roof_springs(ctx)))
+    shoe = next(s for s, sp in pairs if (sp[RS.SP_TOWER], sp[RS.SP_ROLE]) == (TIP_TOWER, ROLE_EDGE_R))
+    seat = RSC.seat_of(shoe, sides)
+    report(seat is not None and seat[RS.MF_ID] == COLUMN_003 and seat[RS.MF_OUT] == face[RS.MF_OUT]
+           and RSC.seats_wholly(shoe, seat) and abs(shoe[RS.ENV_S][0] - RS.SHOE_DEPTH) <= ST.SET,
+           f"landed: SKY GATE's edge_r shoe seats wholly on {None if seat is None else seat[RS.MF_ID]}'s arrival face "
+           f"{face[RS.MF_OUT]}, {shoe[RS.ENV_S][0]:.3f} deep (SHOE_DEPTH {RS.SHOE_DEPTH})")
+    spring = next(sp for _, sp in pairs if (sp[RS.SP_TOWER], sp[RS.SP_ROLE]) == (TIP_TOWER, ROLE_EDGE_R))
+    skew = RS.shoe_box(landing_spring(spring, face, SKEW_DEG))
+    edge = RS.shoe_box(landing_spring(spring, face, at=0.0))
+    at_end = RSC.seat_of(edge, sides)
+    report(RSC.seat_of(skew, sides) is None and at_end is not None and not RSC.seats_wholly(edge, at_end),
+           f"landed: a spring SKEW_DEG {SKEW_DEG} off the face's normal doesn't seat; a shoe centred on the face's end "
+           f"seats but not wholly")
+    towers = ST.tower_records(ctx, sources=DESIGN)
+    lines = {t["key"]: line for t, line in zip(towers, RSC.check_seats(ctx, RS.seat_plans(ctx, landed, towers,
+                                                                                         note=False)))}
+    before = {t["key"]: line for t, line in zip(towers, RSC.check_seats(ctx, RS.seat_plans(ctx, stub, towers,
+                                                                                         note=False)))}
+    same = all(lines[k] == before[k] for k in lines if k != TIP_TOWER)
+    ok, msg = lines[TIP_TOWER]
+    report(ok and f"'{ROLE_EDGE_R}': '{COLUMN_003}'" in msg and same,
+           f"landed: check_seats {msg}; the other towers' lines as the stub's ({same})")
 
 
 def check_tip(ctx):
@@ -530,6 +606,7 @@ def main():
     check_slot_gap_and_spines(ctx, stub)
     check_seat(ctx, stub)
     check_tip(ctx)
+    check_landing(ctx, stub)
     check_archive_and_absent(ctx, stub)
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
     sys.exit(1 if FAILS else 0)
