@@ -64,7 +64,9 @@ API (seoul_plan's section contract; plan studs, z above the street):
   top (drum_top(ctx), seoul_stadium_dims.DRUM_TOP) by dims.EDGE_RISE_SHARE of its design rise; the crown is
   dims.DESIGN_CROWN_Z lowered, the centre dims.DESIGN_CENTRE_Z less the crown's drop, and each spine spring's deck line
   (s3's truss centre plus half the spine's depth) lowered (spring_z). The shell's params carry the centre and crown,
-  and the arrival: the entry axis (ARRIVAL_DEG) and dims.RETURN_LANDING_DEG as plan bearings.
+  and the arrival: the entry axis (ARRIVAL_DEG, a plan bearing) and the gap the tower edge keeps off an exposed member
+  (dims.BEAM_GAP): the return lands on the member face that faces the arrival mouth's end (seoul_roof_geom.landing),
+  each seat carrying its tower's exposed members standing in the roof's band (band_members).
 
 Peers (each read through its owner):
   the towers' joints (seoul_stadium.joints_at, its lines through `log`), each tower's outline at a height (s4's
@@ -364,9 +366,7 @@ def member_keep_off(tower: Tower, outlines: Sequence[Sequence[geom.Point2]], z0:
     the stage swept back (against its outward normal) past the outlines' farthest vertex, so the tower edge stays
     BEAM_GAP in front of the member and off its sides."""
     out = []
-    for m in tower.members:
-        if m.z0 >= z1 or m.z1 <= z0:
-            continue
+    for m in band_members(tower, z0, z1):
         back = max(0.0, max((m.a[0] - v[0]) * m.out[0] + (m.a[1] - v[1]) * m.out[1] for poly in outlines for v in poly))
         a2 = (m.a[0] - m.out[0] * back, m.a[1] - m.out[1] * back)
         b2 = (m.b[0] - m.out[0] * back, m.b[1] - m.out[1] * back)
@@ -375,6 +375,11 @@ def member_keep_off(tower: Tower, outlines: Sequence[Sequence[geom.Point2]], z0:
             poly.reverse()
         out.append((poly, dims.BEAM_GAP))
     return out
+
+
+def band_members(tower: Tower, z0: float, z1: float) -> list[Member]:
+    """The tower's exposed rig members standing in z0..z1."""
+    return [m for m in tower.members if m.z0 < z1 and m.z1 > z0]
 
 
 def tower_edge(ctx: Any, tower: Tower, z0: float, z1: float, slot: float) -> list[geom.Point2]:
@@ -484,7 +489,7 @@ def _params(ctx: Any) -> geom.Params:
         rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS,
         outline_band=dims.OUTLINE_BAND, outline_slope=dims.OUTLINE_SLOPE,
         arrival_axis=geom.wrap(_plan_angle(ctx, ARRIVAL_DEG)),
-        return_landing=geom.wrap(_plan_angle(ctx, dims.RETURN_LANDING_DEG)))
+        landing_gap=dims.BEAM_GAP)
 
 
 def plate_gap(outlines: Sequence[Sequence[geom.Point2]], point: geom.Point2, u: geom.Point2, w: float) -> float:
@@ -567,8 +572,10 @@ def _build_inputs(ctx: Any, log: Log) -> Inputs:
         w_h = spine_section(truss)
         spring, z = spine_spring(ctx, t, truss, w_h)
         deck = z + w_h[1] / 2
-        edge = tower_edge(ctx, t, deck - w_h[1], deck + dims.skin_up(), slot)
-        seat = geom.Seat(t.key, face_at(ctx, t, z), edge, truss.angle, deck)
+        band = (deck - w_h[1], deck + dims.skin_up())
+        edge = tower_edge(ctx, t, band[0], band[1], slot)
+        members = tuple((m.a, m.b, m.out) for m in band_members(t, band[0], band[1]))
+        seat = geom.Seat(t.key, face_at(ctx, t, z), edge, truss.angle, deck, members=members)
         seats.append((t, truss, w_h, seat, spring))
     seats.sort(key=lambda s: geom.wrap(s[3].spine_angle))
     shell_ = geom.Shell((ctx.root.x, ctx.root.y), [s[3] for s in seats], _params(ctx))
