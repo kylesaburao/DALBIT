@@ -1,8 +1,8 @@
 -- Offline tests for the house's and ECLIPSE's looks (phases 6a and 5q): HouseLookData's customers and staff,
--- ClubLookData's pit dancers, DJ and event looks, ClubberLookData's experienced clubbers and SeoulLookData's stadium DJs
--- and crowd (brief 42), checked against what NpcLooks can wear, the Kit.Npc.Staff roster,
--- Garments' kinds and the deny-lists in lookrules.luau (ECLIPSE and the house never wear daytime pieces). Run from the
--- repo root:
+-- ClubLookData's pit dancers, DJ and event looks, ClubberLookData's experienced clubbers and RaveLookData's dark techno
+-- crowd and DJs (brief 58: the stadium's and ECLIPSE's), checked against what NpcLooks can wear, the Kit.Npc.Staff
+-- roster, Garments' kinds and the deny-lists in lookrules.luau (ECLIPSE's own pools and the house never wear daytime
+-- pieces; the rave looks may, brief 58 answers 1 and 5). Run from the repo root:
 --     luau studio/npc/tests/looks.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. NpcLooks and Kit
 -- touch Roblox at load, so what this checks against them is typed here as the tests' own, by hand from those files:
@@ -11,7 +11,7 @@ local HouseLookData = require("../HouseLookData")
 local Garments = require("../Garments")
 local ClubLookData = require("../../club/ClubLookData")
 local ClubberLookData = require("../../club/ClubberLookData")
-local SeoulLookData = require("../../club/SeoulLookData")
+local RaveLookData = require("../../club/RaveLookData")
 local StreetLookData = require("../../streets/StreetLookData")
 local LookRules = require("./lookrules")
 
@@ -84,10 +84,8 @@ local UNIFORM_GARMENTS =
 -- the pools' sizes and their women (two women to each man in ECLIPSE's pools, the 2:1 of 6e's crowd)
 local CUSTOMERS, CUSTOMER_WOMEN = 56, 30
 local PIT, B2B, EVENT = 16, 2, 12
--- the stadium's pools (brief 42, answers 41 and 42): seven DJs, the headliner first, and 24 crowd looks
-local SEOUL_DJS, SEOUL_CROWD = 7, 24
--- the DJs' headphones and the headliner's white leather jacket, by catalogue id
-local BLACK_HEADPHONES, WHITE_LEATHER_JACKET = 10467314620, 7192546798
+-- the DJs' headphones, by catalogue id
+local BLACK_HEADPHONES = 10467314620
 
 -- the experienced clubbers (brief 18 item 25): the pool's size and the accents' shares the user settled (the chain on
 -- about a third of the looks, the black cap on about a quarter, very long hair on about a third of the women), each
@@ -127,7 +125,7 @@ local function allLooks()
 end
 
 -- every ECLIPSE look with where it is: { look, where }; the pit dancers and Hina, the B2B DJs, the event's looks, the
--- clubbers, then the stadium's DJs and crowd
+-- clubbers, then the rave DJs and crowd (the stadium's and ECLIPSE's)
 local function clubLooks()
 	local out = {}
 	for i, l in ClubLookData.LOOKS do
@@ -142,11 +140,11 @@ local function clubLooks()
 	for i, l in ClubberLookData.LOOKS do
 		table.insert(out, { look = l, where = "clubber " .. i .. " " .. tostring(l.name) })
 	end
-	for i, l in SeoulLookData.DJ_LOOKS do
-		table.insert(out, { look = l, where = "seoul dj " .. i .. " " .. tostring(l.name) })
+	for i, l in RaveLookData.DJ_LOOKS do
+		table.insert(out, { look = l, where = "rave dj " .. i .. " " .. tostring(l.name) })
 	end
-	for i, l in SeoulLookData.CROWD_LOOKS do
-		table.insert(out, { look = l, where = "seoul crowd " .. i .. " " .. tostring(l.name) })
+	for i, l in RaveLookData.CROWD_LOOKS do
+		table.insert(out, { look = l, where = "rave crowd " .. i .. " " .. tostring(l.name) })
 	end
 	return out
 end
@@ -285,21 +283,22 @@ test("every customer wears shoes, a left and a right of one pair", function()
 	eq(shod, #HouseLookData.CUSTOMERS, "customers with shoes")
 end)
 
-test("every name is unique, the club's and the event's included", function()
+test("every name is unique, the club's, the event's and the rave's included", function()
 	local names = {}
 	for _, e in everyLook() do
-		check(not names[e.look.name], `{e.where}: {e.look.name} is taken ({names[e.look.name]})`)
-		names[e.look.name] = e.where
+		local taken = names[e.look.name]
+		check(taken == nil, `{e.where}: {e.look.name} is taken ({taken and taken.where})`)
+		names[e.look.name] = e
 	end
 end)
 
-test("no twins: no two looks, house, club, event, clubber or stadium, share face picture, hair and skin", function()
+test("no twins: no two looks of any pool, the rave's included, share face picture, hair and skin", function()
 	local seen = {}
 	for _, e in everyLook() do
 		local l = e.look
 		local k = `{LookRules.SAME_FACE[l.face.id] or l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not seen[k], `{e.where} twins {seen[k]}`)
-		seen[k] = e.where
+		check(seen[k] == nil, `{e.where} twins {seen[k] and seen[k].where}`)
+		seen[k] = e
 	end
 end)
 
@@ -362,13 +361,13 @@ test("ECLIPSE's counts: 16 pit dancers, Hina the solo DJ, 2 B2B DJs, 12 event lo
 	end
 end)
 
-test("ECLIPSE's and the stadium's pools keep two women to each man, one head per presentation", function()
+test("ECLIPSE's and the rave's pools keep two women to each man, one head per presentation", function()
 	local pools = {
 		pit = pitDancers(),
 		event = ClubLookData.EVENT_LOOKS,
 		clubbers = ClubberLookData.LOOKS,
-		seoulDjs = SeoulLookData.DJ_LOOKS,
-		seoulCrowd = SeoulLookData.CROWD_LOOKS,
+		raveDjs = RaveLookData.DJ_LOOKS,
+		raveCrowd = RaveLookData.CROWD_LOOKS,
 	}
 	for name, pool in pools do
 		local women, men, heads = split(pool)
@@ -431,19 +430,15 @@ local function wears(items, id: number): boolean
 	return false
 end
 
-test("the stadium: 7 DJs (the headliner in white leather first), 24 crowd looks, shod, no classic pants", function()
-	eq(#SeoulLookData.DJ_LOOKS, SEOUL_DJS, "stadium DJs")
-	eq(#SeoulLookData.CROWD_LOOKS, SEOUL_CROWD, "stadium crowd")
-	for i, l in SeoulLookData.DJ_LOOKS do
-		eq(l.role, SeoulLookData.DJ, `seoul dj {i} {l.name}'s role`)
-		check(wears(l.accessories, BLACK_HEADPHONES), `seoul dj {i} {l.name}: no headphones`)
+test("the rave looks: the DJs in headphones, roles DJ and EVENT, every look shod, no classic pants", function()
+	for i, l in RaveLookData.DJ_LOOKS do
+		eq(l.role, RaveLookData.DJ, `rave dj {i} {l.name}'s role`)
+		check(wears(l.accessories, BLACK_HEADPHONES), `rave dj {i} {l.name}: no headphones`)
 	end
-	local headliner = SeoulLookData.DJ_LOOKS[1]
-	check(wears(headliner.layered, WHITE_LEATHER_JACKET), headliner.name .. ": the headliner wears no white leather")
-	for i, l in SeoulLookData.CROWD_LOOKS do
-		eq(l.role, SeoulLookData.EVENT, `seoul crowd {i} {l.name}'s role`)
+	for i, l in RaveLookData.CROWD_LOOKS do
+		eq(l.role, RaveLookData.EVENT, `rave crowd {i} {l.name}'s role`)
 	end
-	for _, pool in { SeoulLookData.DJ_LOOKS, SeoulLookData.CROWD_LOOKS } do
+	for _, pool in { RaveLookData.DJ_LOOKS, RaveLookData.CROWD_LOOKS } do
 		for _, l in pool do
 			check(l.shoes, l.name .. ": no shoes")
 			eq(l.pants, nil, l.name .. "'s classic pants")
@@ -451,37 +446,12 @@ test("the stadium: 7 DJs (the headliner in white leather first), 24 crowd looks,
 	end
 end)
 
-test("no stadium look is in a pool ECLIPSE's, the house's or the streets' draws take from", function()
-	local stadium = {}
-	for _, pool in { SeoulLookData.DJ_LOOKS, SeoulLookData.CROWD_LOOKS } do
+test("the rave looks wear nothing with a logo (daytime pieces allowed: brief 58 answers 1 and 5)", function()
+	for _, pool in { RaveLookData.DJ_LOOKS, RaveLookData.CROWD_LOOKS } do
 		for _, l in pool do
-			stadium[l] = l.name
+			local hits = denied(l, { LookRules.LOGO })
+			check(#hits == 0, `{l.name} wears {table.concat(hits, ", ")}`)
 		end
-	end
-	local drawn = { ClubLookData.LOOKS, ClubLookData.B2B_LOOKS, ClubLookData.EVENT_LOOKS, ClubberLookData.LOOKS }
-	table.insert(drawn, HouseLookData.CUSTOMERS)
-	for _, pool in HouseLookData.STAFF do
-		table.insert(drawn, pool)
-	end
-	for _, pool in { StreetLookData.PEDESTRIANS, StreetLookData.SHOPKEEPERS, StreetLookData.PERFORMERS } do
-		table.insert(drawn, pool)
-	end
-	for _, pool in drawn do
-		check(stadium[pool] == nil, "a stadium look stands in for a pool")
-		for _, l in pool do
-			check(stadium[l] == nil, `{stadium[l]}, a stadium look, is in a drawn pool`)
-		end
-	end
-end)
-
-test("the stadium's DJs wear nothing daytime, off-colour or with a logo; its crowd nothing with a logo", function()
-	for _, l in SeoulLookData.DJ_LOOKS do
-		local hits = denied(l, { LookRules.DAYTIME, LookRules.CLUB_ONLY, LookRules.LOGO })
-		check(#hits == 0, `{l.name} wears {table.concat(hits, ", ")}`)
-	end
-	for _, l in SeoulLookData.CROWD_LOOKS do
-		local hits = denied(l, { LookRules.LOGO })
-		check(#hits == 0, `{l.name} wears {table.concat(hits, ", ")}`)
 	end
 end)
 
@@ -593,7 +563,8 @@ test("every garment a look names is one of Garments' kinds", function()
 	end
 	table.sort(kinds)
 	eq(table.concat(kinds, ","), "Apron,Camera,Chain,ChefFront,Earpiece,GarmentBag,Harness,Headband,Headphones,HexMask,"
-		.. "Hood,Lightstick,ShortApron,Tablet,TeamJacket,Towel,Waistcoat", "Garments.KINDS")
+		.. "Hood,LightLineCap,LightLineCuff,LightLineCuffSlim,LightLineSeam,LightLineShoulder,LightLineShoulderSlim,"
+		.. "Lightstick,ShortApron,Tablet,TeamJacket,Towel,Waistcoat", "Garments.KINDS")
 	for _, e in allLooks() do
 		for _, g in e.look.garments do
 			check(Garments.KINDS[g], `{e.where}: no garment {g}`)
