@@ -1,5 +1,24 @@
 # Director handoff
 
+## Live state (2026-11-10; director-1, the only director): brief 59 running
+
+**Places and serves (on; the director owns them).** MOONLIGHT on Rojo 34872 from the main checkout plus the main
+auto-pull; TestPlace 34874, TestPlace2 34873, TestPlace3 34875, each checkout detached at main ab9475f3 (moved while
+unserved) serving an untracked `testplace.project.json`. The user connected all four. Logs in the session scratchpad
+(`rojo-<port>.log`, `autopull.log`). f5 and d2 are gone.
+
+**Builders (subagents; message by name).**
+- b1 (TestPlace): the laser engine, rig and STAFF (`b1.md`), plus the stadium crowd (`b3-stadium-crowd.md`). Brief 59
+  items 1 (crowd fill: about 2 min, fill from the stage out) and 2 (laser clean-up; bar units on all four sets, Edge
+  posts).
+- b2 (TestPlace2): the roof, site, DJ podium, ring LEDs (`b2.md`), plus `seoul_towers_roof_seat` for item 4. Brief 59
+  item 4's roof half.
+- b3 (TestPlace3): the stadium walls (`w1.md`, its state under a "b3" heading). Item 3 closed (already live in brief 56
+  v2); item 4's wall half (brief 56 item 67).
+
+**Brief:** `docs/prompts/59-stadium-queue.md`, every answer recorded. MOONLIGHT turns ahead (one at a time): Stadium,
+Seoul Production (b1 and b2 both), Towers, Building Lower/Eclipse. Numerics regenerations: b1 and b2 coordinate.
+
 ## Live state (2026-11-09, late; d1): scope closed
 
 **Sessions.** k-bbq-roblox-f5 manages the directors: it owns every Rojo serve, the main auto-pull and served checkout moves, and sequences show-data (numerics) and SeoulPlan regenerations, delete+add ranges, project-file changes and MOONLIGHT turns. Everything else merges directly. d2 (brief 56 walls, w1; brief 58 rave looks, w2) is spoken to directly.
@@ -55,7 +74,7 @@ The user asked to close out at 14:30. Every builder wrote its area file; nothing
    - The mouth's edge mirrors about 270 in height, but in plan it ends 45 studs further out at SKY GATE (r 305.1 against
      GUST's 260.1). w1's survey rows are in brief 56 item 66.
    - The wall's arch re-centring (item 67) and the fork re-landing go with it.
-6. **The fork's foot connector doesn't make physical sense** (brief 56 item 68; d2's builder w1, the stadium walls). The
+6. **(Done: live in brief 56 v2, b3 2026-11-10.) The fork's foot connector doesn't make physical sense** (brief 56 item 68; d2's builder w1, the stadium walls). The
    user, with a close capture of a fork's foot on the ring beam: "Also document the structural component of the
    roof-wall connector not making physical sense". What the capture shows:
    - The leaning oak branch runs into a plain vertical black block at an angle. It neither seats in a socket on its own
