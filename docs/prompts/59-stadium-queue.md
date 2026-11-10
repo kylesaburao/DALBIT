@@ -28,6 +28,11 @@ tests and the gate, one Play per batch through the director.
      first, packed tight there and looser further out; a part-full crowd packs round the stage, and Full still reaches
      the back of the floor with the walk lanes kept. (Brief 46 chose "spread across the floor" over a crush; this keeps
      the full floor at Full.) Floor-spot test limits that aren't the user's answers change to fit this.
+   - **Done, live in MOONLIGHT through Rojo** (4b329bfb, 2026-11-10; VenueBuilds confirmed synced). TestPlace Play (a new
+     Sonnet playtest, report in b1's scratchpad `play-crowd.md`), all 7 items PASS: 0 errors; 60 at about 35 s, 90 at
+     65 s, 120 at 95 s after Full (server clock), holding at 120 plus 7 DJs; no build, spawn, spot or stuck warnings;
+     radii 41.7 to 194.8, median 73.3, median nearest dancer 10.9 (was 21.0); all 120 dance. The old 17-minute cause
+     was not timed separately.
 2. **The laser clean-up** (b1's open items in `docs/builders/b1.md`): split LaserPlan and the large Seoul production
    files before adding to them; the Edge posts and bar units (brief 51 items 48, 49); the flash gaps outside
    `FlashGuard.emitter`; the dead LaserGroups and rapid_fire code. No visible change except items 48 and 49.
@@ -35,6 +40,13 @@ tests and the gate, one Play per batch through the director.
      row of lenses, in today's housing finish, on the stadium's Centre posts, ECLIPSE's Booth and Walls sets (re-housed
      from today's yoke; brief 55 item 24's top flange stays) and the new Edge posts (item 49). Turns: Seoul Production
      and Building Lower/Eclipse.
+   - **The bar's size** (the user, 2026-11-10: "3.0 long x 0.6 tall"): 3.0 long, 0.6 tall, 0.9 deep, 5 lenses at 0.6
+     pitch, today's housing finish, the same in both venues. b1's call (for the user to overrule): the beam leaves from
+     the centre lens; the other four are the same glass, unlit.
+   - **Every lens stays at today's height** (the user: "Keep lenses at today's height"): each bar stands on a short stem
+     on its post top, so Deck Low and every aim window stay as they are; only the housing changes.
+   - Edge (item 49) is blocked offline: with Edge live the aim-window derivation fails (Rim's highest aim 53.43 against
+     about 87 for light_walls and the terrace guard). b1 is investigating; Edge stays off until then.
    - The flash gaps: b1 found them closed by b2's lamp commits (8f96da80, 56e0639b); only the dead `RoomMath` code is
      left, and the dead-code branch removes it.
 3. **The fork's foot connector makes physical sense** (brief 56 item 68, its spec as written there): a bronze knuckle
@@ -85,3 +97,11 @@ tests and the gate, one Play per batch through the director.
   further round (`RETURN_LANDING_DEG` 319.5, landing r 268.64, about 32.8 studs long), and the deck stays smooth. The
   open-sky wedge runs from the return to SKY GATE's nose, crossed by three bronze beams from the face (about 29.6, 21.8
   and 17.6 studs); the tip is the cantilever with a knee brace.
+- **The return lands on SKY GATE's portal column** (the user, 2026-11-10: "Option 1: land on the column", on b2's
+  two-panel close-up, local capture `scratchpad/b2/skygate-column-options.png`, not kept). Implementer C found SKY
+  GATE's portal column (12 studs square, street to z 126.55) at the 319.5 landing, which the smooth face line in the
+  earlier drawing hid; the return would have met its face at 76 degrees off square, and two of the three beams would
+  have landed on it. Instead the return (about 27.6 studs) ends on a bronze shoe on the column's face toward the
+  arrival, 36 degrees off square; the column carries the root. One bronze tip beam from SKY GATE's face (about 29.4
+  studs) with a knee brace below it holds the tip; the three-beam crossing is gone. b2's calls: the beams take the roof
+  tower edge's 3 by 8 section, and the warm line runs on through a channel where a beam meets the return.
