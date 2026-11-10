@@ -183,15 +183,22 @@ end
 
 test("the plan's runs: each ring sector's run, its ring the rank of its radius", function()
 	local p = newPatterns()
-	local radii: { [number]: boolean }, rings, sectors = {}, 0, 0
+	local radii: { [number]: boolean }, rings, sectors, sectorRows = {}, 0, 0, 0
 	for _, row in ROWS do
+		if string.sub(row.group, 1, #PREFIX) ~= PREFIX then
+			continue
+		end
+		sectorRows += 1
 		if not radii[row.radius] then
 			radii[row.radius] = true
 			rings += 1
 		end
 		sectors = math.max(sectors, tonumber(string.sub(row.group, #PREFIX + 1)) :: number)
 	end
-	check(#p.runs == #ROWS and #warnings == 0, `every row is a run ({#p.runs} of {#ROWS}), none warned`)
+	check(
+		#p.runs == sectorRows and #warnings == 0,
+		`every sector row is a run ({#p.runs} of {sectorRows}), none warned`
+	)
 	check(p.rings == rings and p.sectors == sectors, `{p.rings} rings, {p.sectors} sectors`)
 	local byId: { [string]: number } = {}
 	for _, row in ROWS do
@@ -210,6 +217,51 @@ test("the plan's runs: each ring sector's run, its ring the rank of its radius",
 		check(count == rings, `sector {s} holds one run a ring ({count})`)
 	end
 end)
+
+-- the plan's rows and extra copies of its first row under other ids and groups
+local function rowsWith(extra: { { id: string, group: string } }): { StadiumLedPatterns.Row }
+	local rows: { StadiumLedPatterns.Row } = table.clone(ROWS)
+	for _, e in extra do
+		local row = table.clone(ROWS[1])
+		row.id, row.group = e.id, e.group
+		table.insert(rows, row)
+	end
+	return rows
+end
+
+test(
+	"rows outside the sectors are passed over unwarned; a sector row with no valid number is left out, warned",
+	function()
+		local said: { string } = {}
+		local function patternsOver(rows: { StadiumLedPatterns.Row }): Patterns
+			table.clear(said)
+			return StadiumLedPatterns.new({
+				rows = rows,
+				sectorPrefix = PREFIX,
+				values = V,
+				maxRate = MAX_RATE,
+				allowFlash = function(): boolean
+					return true
+				end,
+				warn = function(message: string)
+					table.insert(said, message)
+				end,
+			})
+		end
+		local plain = #patternsOver(ROWS).runs
+		local forks = patternsOver(rowsWith({
+			{ id = "test.fork_line.001", group = "test.fork" },
+			{ id = "test.fork_line.002", group = "test.fork" },
+		}))
+		check(#forks.runs == plain and #said == 0, `fork lines: {#forks.runs} runs of {plain}, {#said} warnings`)
+		local bad = patternsOver(rowsWith({
+			{ id = "test.bad.001", group = PREFIX .. "x" },
+			{ id = "test.bad.002", group = PREFIX .. "0" },
+		}))
+		check(#bad.runs == plain, `bad sector numbers are left out ({#bad.runs} of {plain})`)
+		check(#said == 1 and string.find(said[1], "2", 1, true) ~= nil, `warned once for both ({#said})`)
+	end
+)
 
 test("the chase laps each ring, odd rings clockwise and even ones the other way", function()
 	local p = newPatterns()
