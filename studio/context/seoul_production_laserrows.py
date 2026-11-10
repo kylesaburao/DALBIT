@@ -28,7 +28,11 @@ layout(ctx, prod) -> dict: the new sets as placed, whether or not Kit has them l
       walk, which lies inside the ring;
     - Edge (Kit On Rim): on the monitor masts' ring (their archive points' mean radius), the masts' grid moved on
       MastShare of its step; facing in, each on its own post, its lens at the higher of LensMin over the floor and the
-      plan's LaserMinZ (the lens-height rule every lens but a stage set's meets), built at its aim's Low;
+      plan's LaserMinZ (the lens-height rule every lens but a stage set's meets), built at its aim's Low: where the
+      window names LowRule Clearance (brief 55 items 25 and 29), each unit at its own lens's clearance Low (the dip to
+      the clearance plane at the nearest wall-face point, Stands' inner radius WALL_R, within its Pan, as the runtime's
+      LaserAimWorld.clearanceLow), on the plan's precision grid rounded up (seoul_production_emitters.lowest_on_grid:
+      its lens doesn't move with the tilt, the post's top does);
     - a post's section is a mast's clear square (MONITOR_CLEAR) turned square to its ring (its unit's Yaw), its foot on
       the floor (the deck for a deck set), its top the standing unit's rise under its lens (standing_rise at the unit's
       Tilt), where the unit's flange sits; posts numbered (POST_ID, Meta role seoul_production_rig.LASER_POST) on
@@ -75,6 +79,7 @@ HALF_TURN = 180
 SET_GROUP = 1  # the one group's number of a set whose Cluster rule is Set
 PARAPET_INNER = "parapetR"  # s2's interface: the stage parapet's inner face, plan studs
 DECK_TOP = "deckTop"        # s2's interface: the deck's top, plan studs (the deck posts' feet)
+WALL_R = "washR"            # s2's interface: the first inner wall's radius, the Stands band's inner radius (the wall face)
 
 
 def _signed_yaw(deg):
@@ -163,7 +168,20 @@ def _posts(emitters, foot_z, unit):
             for k, e in enumerate(emitters)]
 
 
-def _rim_ring(prod, kset, aim, unit):
+def _clearance_low(centre, e, pan, wall_r, plane):
+    """A lens's Low by the clearance rule (Kit LowRule Clearance, the runtime's LaserAimWorld.clearanceLow): the dip,
+    degrees, whose ray meets the clearance plane at the nearest point of the wall face (wall_r about the centre) along
+    a yaw within pan degrees of the lens's facing (its Yaw), the yaw nearest its outward radial."""
+    px, py = e["Position"][0] - centre[0], e["Position"][1] - centre[1]
+    facing, half = math.radians(e["Yaw"]), math.radians(pan)
+    off = (math.atan2(py, px) - facing + math.pi) % (2 * math.pi) - math.pi
+    yaw = facing + max(-half, min(half, off))
+    along = px * math.cos(yaw) + py * math.sin(yaw)
+    run = -along + math.sqrt(along * along - (px * px + py * py - wall_r * wall_r))
+    return -math.degrees(math.atan2(e["Position"][2] - plane, run))
+
+
+def _rim_ring(ctx, prod, kit, kset, aim, unit):
     """The Edge rule (module docstring): the emitters and their posts."""
     floor = prod["Spots"]["Floor"]
     centre = floor["Centre"]
@@ -172,7 +190,17 @@ def _rim_ring(prod, kset, aim, unit):
     phase = EM["grid_phase"]([EM["azimuth"](centre, p) for p in masts], len(masts), math.degrees(SP["FIT_TOL"] / r))
     lens = max(floor["Z"] + kset["LensMin"], prod["Detail"]["LaserMinZ"])
     first = phase + kset["MastShare"] * EM["FULL_TURN"] / len(masts)
-    out = EM["ring"](centre, r, lens, first, kset["Count"], EM["INWARD"], aim["Low"])
+    if "LowRule" not in aim:
+        out = EM["ring"](centre, r, lens, first, kset["Count"], EM["INWARD"], aim["Low"])
+        return out, _posts(out, floor["Z"], unit)
+    if aim["LowRule"] != KR["names"]()["LowRule"]["Clearance"]:
+        raise ValueError("seoul_production_laserrows: %s's LowRule %s isn't placed here" % (kset["Aim"], aim["LowRule"]))
+    out = EM["ring"](centre, r, lens, first, kset["Count"], EM["INWARD"], None)
+    plane = _r(floor["Z"] + kit["Clearance"]["OverFloor"])
+    wall_r = _r(_stadium_value(ctx, WALL_R))
+    for e in out:
+        low = _clearance_low(centre, e, aim["Pan"], wall_r, plane)
+        e["Tilt"] = EM["lowest_on_grid"](lambda _tilt, low=low: low, low, SP["PRECISION"])
     return out, _posts(out, floor["Z"], unit)
 
 
@@ -208,7 +236,7 @@ def layout(ctx, prod):
         if kset["On"] == names["On"]["Deck"]:
             placed, set_posts, deck[name] = _deck_ring(ctx, prod, kit, kset, unit)
         elif kset["On"] == names["On"]["Rim"]:
-            placed, set_posts = _rim_ring(prod, kset, aim, unit)
+            placed, set_posts = _rim_ring(ctx, prod, kit, kset, aim, unit)
         else:
             raise ValueError("seoul_production_laserrows: %s mounts On %s, which isn't placed here" % (name, kset["On"]))
         for p in set_posts:

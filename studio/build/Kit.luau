@@ -8521,12 +8521,14 @@ do
 	-- stands' inner radius within Pan of its facing (sqrt(innerR^2 - r^2) for a lens facing the centre).
 	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94), on the whole live rig as
 	-- the runtime lays it out, written to six decimals and rounded up so the highest aim stays inside the window: Out
-	-- the cage (Laser001), Down the tunnel (Laser067), Wall the X (cross_x, Laser046), Speaker the sheet (Laser047)
+	-- the cage (Laser016), Down the tunnel (Laser067), Wall the X (cross_x, Laser037), Speaker the cage (Laser051), and
+	-- the Edge's Rim (below) the roll (Laser090)
 	local TOWERS_PAN = 90
-	local TOWERS_OUT_HIGH = 71.921320
+	local TOWERS_OUT_HIGH = 78.350407
 	local TOWERS_DOWN_HIGH = 6.997671
-	local TOWERS_WALL_HIGH = 65.861685
-	local TOWERS_SPEAKER_HIGH = 80.402430
+	local TOWERS_WALL_HIGH = 81.384089
+	local TOWERS_SPEAKER_HIGH = 88.264865
+	local EDGE_RIM_HIGH = 47.802443
 	local STADIUM_RIG = table.freeze({
 		Sets = table.freeze({
 			[RIG.Set.Towers] = table.freeze({
@@ -8556,7 +8558,7 @@ do
 				Aim = RIG.Aim.Rim,
 				Cluster = RIG.Cluster.Zone,
 				Beams = FAN_BEAMS,
-				Live = false,
+				Live = true,
 				Stage = false,
 				On = RIG.On.Rim,
 				LensMin = STADIUM_OVER_FLOOR,
@@ -8593,11 +8595,14 @@ do
 			-- podium's; an outward beam never crosses the DJs' walk, inside the lenses. High: steep, for the star and the
 			-- roof's sunburst and vortex through the ring rig's gaps
 			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 28.548, High = 80 }),
-			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
-			-- the bowl's centre reaches the floor's rim on both sides. Low: item 69's clearance rule (laser_aim_windows):
-			-- the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt whose ray stays at or
-			-- over it; High: just short of upright, so a wall's beams keep a pan
-			[RIG.Aim.Rim] = table.freeze({ Pan = 60, Low = 0, High = 85 }),
+			-- a rim lens throws sheets across the bowl and upright walls, in the Towers classes' form (TOWERS_* above):
+			-- Pan the front half; Low each lens's own by item 69's clearance rule (LowRule Clearance), the generator
+			-- building each unit at it (seoul_production_laserrows); High the menu's highest aim (EDGE_RIM_HIGH)
+			[RIG.Aim.Rim] = table.freeze({
+				Pan = TOWERS_PAN,
+				LowRule = RIG.LowRule.Clearance,
+				High = EDGE_RIM_HIGH,
+			}),
 		}),
 		Mirror = table.freeze({ Rule = RIG.Mirror.Round, Default = true }),
 		-- Under: none, the ring rig's gaps (Anchors.RingGaps) bound the roof shapes
