@@ -108,12 +108,13 @@ FLOOR, DRUM, ENTRANCES, LOBBY, STAGE = ("seoul_stadium_floor", "seoul_stadium_dr
                                         "seoul_stadium_lobby", "seoul_stadium_stage")
 WALL = "seoul_stadium_wall"              # brief 56: the outer wall (piers, louvres, ring, joint and arch beams)
 FORKS = "seoul_stadium_wall_forks"       # brief 56: the forks from the ring beam to the roof's mouth edge beams
+FORK_RUNS = "seoul_stadium_wall_fork_runs"   # brief 56 item 17: the forks' white lines as show runs (after FORKS)
 JOINTS_MODULE = "seoul_stadium_joints"   # the joints' geometry and checks (not a section module: it writes no rows)
 WALK_MODULE = "seoul_stadium_walk"       # the walkability round every stair head (a check, writes no rows)
 HEADS_MODULE = "seoul_stadium_heads"     # each opening against s5's Heads points, and Below's treads clear (a check)
-SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE, WALL, FORKS)   # the lobby's ceiling reads the entrances' parts
-#                                                                 from the writer; the wall and its forks read no
-#                                                                 peer's rows
+# The lobby's ceiling reads the entrances' parts from the writer; the wall and its forks read no peer's rows; the fork
+# runs read the forks' line models.
+SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE, WALL, FORKS, FORK_RUNS)
 PENDING = "PENDING"
 PROVISIONAL = "PROVISIONAL"
 
