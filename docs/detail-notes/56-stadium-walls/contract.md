@@ -17,7 +17,7 @@ through `ctx`. Bearings are archive degrees, counter-clockwise from archive +x.
 | `seoul_stadium_innerwall.py` (existing) | I-D | The inner piers and the oak frames (items 7 and 38). |
 | towers' lobby design modules | I-C | The base rings (item 8). |
 | `seoul_show_runs.py`, `SeoulShow.luau`, `seoul_production_client.py` | I-F (later) | The fork runs as show runs (items 17 and 31). This work is not merged until f5 gives a slot. |
-| `seoul_roof_checks.py`, `seoul_roof_edges.py` (d1's) | I-E (later) | The exception and the light-line break. A diff only, sent through d2 before any edit (items 21, 40 and 41). |
+| `seoul_roof_checks.py`, `seoul_roof_edges.py` (d1's) | I-E (later) | The fork exception and the uplight slides (items 21, 40 and 41, option A), approved by b2. |
 
 ## Shared values (`seoul_stadium_wall_dims`)
 
@@ -44,15 +44,16 @@ through `ctx`. Bearings are archive degrees, counter-clockwise from archive +x.
 - Arch beam (items 9 and 43): the roof's mouth-edge section (4 by 12 studs), following today's arch underside
   (`seoul_stadium_drum.Arch`), with a warm light line under it. Where its top would pass the ring beam's underside it
   merges into the ring beam. The louvres stop on it.
-- Branch (items 14 and 45): `BRANCH_SECTION = (RIB_W, RIB_H) * 1.5` = 2.4 by 4.8 studs, roll 0. Where a crossing's
+- Branch (items 14 and 45): `BRANCH_SECTION = (RIB_W, RIB_H) * 1.5` = 2.4 by 4.8 studs, rolled per crossing pair (the 4.8 depth along the pair's common normal). Where a crossing's
   two branches are skew, a packed bronze plate fills the gap.
 - Fork geometry (item 14, survey 2): the foot is on the ring beam's centre line at its top, on the pier's bearing.
   The landing is on the mouth edge beam's underside, where the radial at the neighbouring pier's bearing meets the
   beam's axis (`seoul_roof_edges.plan(...).mouths[k]`, bridged across the stations). Forks stand only under a mouth
   edge beam. A branch whose landing would fall past an edge spring is not built.
-- `SHOE_HALF_ALONG`: the top shoe's half-length along the edge beam. The roof's edge module reads it with
-  `pier_bearings()` to break its light line at each shoe and slide any uplight housing clear (item 41). That module
-  computes the break from these two values and its own beam, never by importing the forks module (no cycle).
+- Top shoes (item 41, option A): each shoe is slotted, so the edge beam's light line runs unbroken through it.
+  `SHOE_REACH_ALONG` and `SHOE_END_REACH_ALONG` (a beam's first and last shoe) are the shoes' reach along the beam. The
+  roof's edge module reads them with `pier_bearings()` to slide any uplight housing clear, from these values and its
+  own beam, never by importing the forks module (no cycle).
 
 ## Pier kinds (`seoul_stadium_wall_grid`, items 19a, 37 and 43)
 
