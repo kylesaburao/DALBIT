@@ -12,6 +12,7 @@
 -- The runner passes Kit's source, studio/npc/tests/kit.luau (the Roblox stubs' host, KitShim) and Club.luau's source in
 -- as `...`. It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EclipseRoom = require("../../client/EclipseRoom")
+local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local Geometry = require("../../client/EclipseRoomGeometry")
 local EclipseManifest = require("../../client/EclipseManifest")
 local HaloShow = require("../../client/HaloShow")
@@ -391,7 +392,11 @@ test("the rows are Kit's scenes but BASELINE, the lasers and the flash values Ki
 	end
 	eq(built, count, "rows")
 	eq(ROOM.rows[ShowNames.SceneId.Baseline], nil, "BASELINE row")
-	eq(#ROOM.lasers.projectors, #Plan.CLUB_LASERS, "projectors")
+	-- while the laser engine takes ECLIPSE's lasers over (Kit's Booth and Walls sets live), the room has its LaserHost
+	-- and no projectors; else today's projectors
+	local live = LaserVenueInput.eclipseLive(Kit.ShowVenues.eclipse.Rig, Kit.LaserRigNames)
+	eq(ROOM.laserHost ~= nil, live, "a LaserHost only while live")
+	eq(#ROOM.lasers.projectors, if live then 0 else #Plan.CLUB_LASERS, "projectors")
 	for k, p in ROOM.lasers.projectors do
 		eq(p.id, RoomLights.Id.Projector .. k, "projector id")
 		eq(p.rayCount, D.LASER_BEAMS, "rays")

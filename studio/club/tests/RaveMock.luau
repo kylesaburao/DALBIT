@@ -322,6 +322,26 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		return v3(r[1] + (column + 0.5) * s, 0, -(r[2] + (row + 0.5) * s))
 	end
 
+	-- kit with ECLIPSE's laser engine off (its Booth and Walls sets not live, every other value kit's): the worlds here
+	-- run ClubRig's and the rave's laser sweep, the path ECLIPSE takes while Kit's switch is off (brief 55 item 5). The
+	-- engine's path, live in the repo's Kit, is the laser suites' (laser_stadium, laser_aims' club engine test)
+	local function sweepKit(kit: any): any
+		local names = Kit.LaserRigNames.Set
+		local entry = table.clone(kit.ShowVenues[VenueNames.Default])
+		local rig = table.clone(entry.Rig)
+		local sets = table.clone(rig.Sets)
+		for _, name in { names.Booth, names.Walls } do
+			local set = table.clone(sets[name])
+			set.Live = false
+			sets[name] = set
+		end
+		rig.Sets = sets
+		entry.Rig = rig
+		local venues = table.clone(kit.ShowVenues)
+		venues[VenueNames.Default] = entry
+		return setmetatable({ ShowVenues = venues }, { __index = kit })
+	end
+
 	local function world(opts: any)
 		local w = { handlers = {}, deferred = {}, time = 0 }
 		local game = new("DataModel", "game")
@@ -509,7 +529,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		data[new("ModuleScript", "PlaceNames", shared)].module = PlaceNames
 		-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads and .Families; with opts.kit, that Kit in place of the repo's
 		-- with the room's families off)
-		local kit = opts.kit or KIT_TODAY
+		local kit = sweepKit(opts.kit or KIT_TODAY)
 		data[new("ModuleScript", "Kit", shared)].module = if opts.floorCap then atFloor(kit) else kit
 		data[new("ModuleScript", "Plan", shared)].module = Plan
 		data[new("ModuleScript", "Scope", shared)].module = Scope
