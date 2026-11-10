@@ -12,8 +12,11 @@ API
                  edge's band exactly (their area against the band's, within JOINT_TOL along its outline)
       ends       each end plate against roof_springs' edge spring: the end face's centre at the spring's point plus
                  slot_w along its dir, the same dir and section
-      lights     per mouth the line lights' count and spacing along the beam, the uplights' count per beam, tower
-                 edge and spine; no tag on any part (steady architecture light)
+      lights     per mouth the line lights' count and spacing along the beam, the uplights' count per beam (one per
+                 clear window between the wall's shoes, else about UPLIGHT_PITCH apart), tower edge and spine; no tag
+                 on any part (steady architecture light)
+      windows    per mouth with the wall's shoes, each uplight housing whole inside its own clear window, at the
+                 nearest place on a length (not a springing one) to the window's middle, within FIT_TOL
       towers     every corner of every part at least slot_w outside each tower's outline at its height
       under ribs every uplight housing's top at least dims.RIB_H and COPLANAR_SET under S over it (clear of the
                  ribs' ends on the members' faces)
@@ -27,6 +30,7 @@ from __future__ import annotations
 import math
 from typing import Any, Sequence
 
+import seoul_roof_edge_slides as slides
 import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium as stadium
@@ -34,8 +38,8 @@ import seoul_stadium_checks as schecks
 from seoul_roof_edges import (COPLANAR_SET, C_BEAM, C_CORE, C_LINE, C_TOWER_EDGE, C_UPLIGHT, Check, FIT_TOL, F_CENTRE,
                                F_FINISH, F_MODEL, F_PITCH, F_SX, F_YAW, JOINT_REVEAL, JOINT_TOL, K_DIR, K_POINT,
                                K_ROLE, K_SECTION, K_TOWER, LIGHT_CLASS, LIGHT_PART, LIGHT_PITCH, LINE_LIGHT_KIND,
-                               MODEL_NAME, Mouth, Plan, Record, SPINE_SIDES, TAG_PART, TowerEdge, Vec, _add, _cross,
-                               _dot, _mul, _sub, emit)
+                               MODEL_NAME, Mouth, Plan, Record, SPINE_SIDES, TAG_PART, TowerEdge, UPLIGHT_W, Vec,
+                               _add, _cross, _dot, _mul, _sub, _unit, emit)
 
 
 def _field(row: Sequence[Any], name: str) -> Any:
@@ -126,10 +130,10 @@ def _light_checks(dec: dict[str, Any], rec: Record, p: Plan, dims: Any) -> list[
                     "step %.1f)" % (m.name, len(at), n_line, "/".join("%.1f" % g for g in gaps), m.length / n_line,
                                     step)))
         ups = rec.parts[m.name][C_UPLIGHT]
-        n_up = max(1, round(m.length / dims.UPLIGHT_PITCH))
+        n_up = len(m.windows) if len(m.windows) > 0 else max(1, round(m.length / dims.UPLIGHT_PITCH))
         ok = len(ups) == n_up and all(lights.get(i) == [up_kind] for i in ups)
-        out.append((ok, "roof edges %s: %d uplights (%s, %d planned, about %g apart)" % (
-            m.name, len(ups), dims.UPLIGHT_KIND, n_up, dims.UPLIGHT_PITCH)))
+        out.append((ok, "roof edges %s: %d uplights (%s, %d planned: one per clear window between the wall's shoes, "
+                    "else about %g apart)" % (m.name, len(ups), dims.UPLIGHT_KIND, n_up, dims.UPLIGHT_PITCH)))
     for t in p.towers:
         ups = rec.parts[t.name].get(C_UPLIGHT, [])
         want = sum(len(r.uplights) for r in t.runs)
@@ -146,6 +150,31 @@ def _light_checks(dec: dict[str, Any], rec: Record, p: Plan, dims: Any) -> list[
     out.append((len(tagged) == 0, "roof edges: %d tags on the module's parts (steady architecture light, no show "
                 "tags)" % len(tagged)))
     return out
+
+
+def _window_check(m: Mouth) -> Check:
+    """Each housing whole inside its own clear window, at the nearest place on a length (not a springing one) to the
+    window's middle (seoul_roof_edge_slides.slide with nothing blocked), within FIT_TOL; the least spacing reported."""
+    beam = [m.ends[0].face, m.lengths[0][0]] + [jt.at for jt in m.joints] + [m.lengths[-1][1], m.ends[1].face]
+    marks = slides.marks(beam)
+    stretches = [(slides.along(beam, marks, j + 1, a), slides.along(beam, marks, j + 1, b))
+                 for j, (a, b) in enumerate(m.lengths) if 0 < j < len(m.lengths) - 1]
+    at = []
+    for ab in m.uplights:
+        u = _unit(_sub(ab[1], ab[0]))
+        j = max(range(len(m.lengths)), key=lambda k: _dot(u, _unit(_sub(m.lengths[k][1], m.lengths[k][0]))))
+        at.append(slides.along(beam, marks, j + 1, _mul(_add(ab[0], ab[1]), 0.5)))
+    half, worst, moved = UPLIGHT_W / 2, 0.0, 0
+    for x, (a, b) in zip(at, m.windows):
+        want = slides.slide((a + b) / 2, half, stretches, [])
+        inside = a + half - FIT_TOL <= x <= b - half + FIT_TOL
+        worst = max(worst, math.inf if want is None or not inside else abs(x - want))
+        moved += 1 if want is not None and abs(want - (a + b) / 2) > FIT_TOL else 0
+    least = min((q - p for p, q in zip(at, at[1:])), default=math.inf)
+    return (len(at) == len(m.windows) and worst <= FIT_TOL,
+            "roof edges %s: one uplight housing in each of the %d clear windows between the wall's shoes, at the "
+            "nearest place on a length to its middle (%d off the middle, clear of a station), %.4f off at worst "
+            "(within %g); least spacing %.2f" % (m.name, len(m.windows), moved, worst, FIT_TOL, least))
 
 
 def _tower_checks(parts: Sequence[Any], rec: Record, ins: Any) -> Check:
@@ -242,6 +271,7 @@ def checks(ctx: Any, tables: Any, shell: Any, dims: Any) -> list[Check]:
     out += [_mouth_joints(parts, rec, m) for m in p.mouths] + [_tower_tiles(parts, rec, t) for t in p.towers]
     out += _end_checks(p, roof.springs_of(ins), ins.slot_w, dims)
     out += _light_checks(sdec, rec, p, dims)
+    out += [_window_check(m) for m in p.mouths if len(m.windows) > 0]
     out.append(_tower_checks(parts, rec, ins))
     out.append(_under_ribs(parts, rec, shell, dims))
     out += _overlap_checks(list(parts) + others, len(parts), shell, dims)

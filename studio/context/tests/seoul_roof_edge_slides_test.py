@@ -71,9 +71,23 @@ def test_place():
     check(slides.place([1], {1: (0.0, 1.0)}, [(0.0, 1.0)], 0.5, 0.1) == [None], "no room: None")
 
 
+def test_windows_centred():
+    gaps = [(-2.0, 3.0), (9.0, 12.0), (30.0, 40.0)]
+    check(slides.windows(0.0, 35.0, gaps) == [(3.0, 9.0), (12.0, 30.0)],
+          "the windows lie between the gaps, inside lo..hi")
+    check(slides.windows(0.0, 10.0, []) == [(0.0, 10.0)], "no gaps: one window")
+    spans = {1: (0.0, 7.5), 2: (8.0, 20.0), 3: (20.5, 35.0)}
+    got = slides.centred(slides.windows(0.0, 35.0, gaps), spans, gaps, 0.5)
+    check(got == [(1, 2.25), (3, -6.75)], "one housing per window, centred: %s" % got)
+    got = slides.centred([(3.0, 12.0)], spans, [], 0.5)
+    check(got == [(1, 3.25)], "a middle on a station slides to the nearest place on a length: %s" % got)
+    check(slides.centred([(7.6, 7.9)], spans, [], 0.5) == [None], "a window that holds none: None")
+
+
 def main():
     test_marks_and_crossings()
     test_shoe_spans()
+    test_windows_centred()
     test_slide()
     test_place()
     if failures:

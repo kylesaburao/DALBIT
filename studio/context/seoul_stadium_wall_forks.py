@@ -35,7 +35,7 @@ API
         its footprint and, once the Roof section has run, each shoe touching its mouth's edge beam rows and reaching
         into them at most JOINT_TOL); every shoe within SHOE_REACH of its landing along the beam, the first and last
         on a beam within SHOE_END_REACH (the roof slides its uplight housings clear by these); once the Roof section
-        has run, every shoe row at least LINE_REVEAL (within JOINT_TOL) off the beam's light line, its fills and the
+        has run, every shoe row at least LINE_REVEAL (less FIT_TOL) off the beam's light line, its fills and the
         uplight housings, and every shoe and top seat row that far off the space under each Soffit-lit strip's lit
         face (the face swept FRONT_DEPTH straight down: nothing of a shoe stands in front of a line light; the other
         fork rows there counted, INFO); the part count against the brief's figure (item 18, INFO).
