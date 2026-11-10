@@ -5,7 +5,7 @@ built by seoul_stadium_wall.emit after its piers, beams and louvres.
   top, where the base meets the louvred screen), LINE_T proud of the base's outer face (the glazing line's,
   seoul_stadium_drum.R_OUT):
   - one strip per facet piece, inside the bay lines' rays, running on unbroken past the openings (on the base's
-    lintel);
+    lintel); a piece shorter than LINE_T (a sliver between a joint and the arch) is left out, with a NOTE;
   - round every outer pier standing at grade (seoul_stadium_wall_grid.GRADE_KINDS): a strip LINE_T proud of each side
     face, from the band's outer face to the pier's outer face, and one LINE_T proud of the outer face covering the side
     strips' ends; the facet strips stop at the side strips' outer faces;
@@ -81,7 +81,10 @@ def _facet(ctx: Any, rec: wall.Record, plan: wall.Plan, k: int, regions: list[dr
     hi = min(fr.ray_s(r, drum.theta(k + 1)) for r in rho)
     z0, z1 = plan.band_z
     pieces = _less(drum.allowed(fr, rho[0], rho[1], lo, hi, regions), arch_gap(plan, fr, k, z1))
-    for s0, s1 in pieces:
+    for s0, s1 in [(a, b) for a, b in pieces if b - a < plan.line_t]:
+        print("NOTE seoul_stadium_wall_band: facet %d's band piece %.4f to %.4f is shorter than a strip's depth, so it "
+              "is not built" % (k, s0, s1))
+    for s0, s1 in [(a, b) for a, b in pieces if b - a >= plan.line_t]:
         c = ((s0 + s1) / 2, (z0 + z1) / 2)
         rec.strips.add(lines.BAND, _bearing(*fr.at(c[0], rho[1])), c[1],
                        drum.plane_box(ctx, fr, c, LEVEL, s1 - s0, z1 - z0, rho[0], rho[1]))
