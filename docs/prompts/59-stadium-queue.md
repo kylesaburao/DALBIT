@@ -90,3 +90,11 @@ tests and the gate, one Play per batch through the director.
   further round (`RETURN_LANDING_DEG` 319.5, landing r 268.64, about 32.8 studs long), and the deck stays smooth. The
   open-sky wedge runs from the return to SKY GATE's nose, crossed by three bronze beams from the face (about 29.6, 21.8
   and 17.6 studs); the tip is the cantilever with a knee brace.
+- **The return lands on SKY GATE's portal column** (the user, 2026-11-10: "Option 1: land on the column", on b2's
+  two-panel close-up, local capture `scratchpad/b2/skygate-column-options.png`, not kept). Implementer C found SKY
+  GATE's portal column (12 studs square, street to z 126.55) at the 319.5 landing, which the smooth face line in the
+  earlier drawing hid; the return would have met its face at 76 degrees off square, and two of the three beams would
+  have landed on it. Instead the return (about 27.6 studs) ends on a bronze shoe on the column's face toward the
+  arrival, 36 degrees off square; the column carries the root. One bronze tip beam from SKY GATE's face (about 29.4
+  studs) with a knee brace below it holds the tip; the three-beam crossing is gone. b2's calls: the beams take the roof
+  tower edge's 3 by 8 section, and the warm line runs on through a channel where a beam meets the return.
