@@ -1,21 +1,20 @@
 --!strict
 -- ECLIPSE's light rig: the frame's shared looks, which the heads, the haze, the pars, the strobes, the walls and the
 -- lasers each draw from.
---   ClubRigLook.flashes(s)  -- the flashes: the strobes (s.strobing, s.flashing) and the heads (s.headStrobing,
---       s.headFlashing) flash on a drop and under the "Strobe" cue, at most one a flash gap (one gate for both,
---       s.lastFlash), each FlashOn seconds long; none with reduce motion on (the heads hold their wash instead). The gate
---       keeps the frame's overshoot: s.lastFlash moves on by whole gaps, never past s.clock, so at any frame rate the starts
---       average the gap's rate over a run and stay within one start of it; two in a row are more than the gap less the
---       earlier one's frame apart, and only one lands in each gap counted from the run's first. A start more than its own
---       frame late (the flashes were idle, or a frame outlasted the gap) sets s.lastFlash to s.clock, so what comes after
---       it waits a whole gap. A start's own frame is always lit. Under
---       the rave's Rave_OwnAll (ClubRigHook) RaveRig's beat flashes join them: one the cap holds back is left out, so the
---       heads never go dark for it, and those it starts (not a drop's or the Strobe cue's) light the heads and strobes
---       FlashBoost times as bright (s.raveBoost, s.headBoost). While the bus carries headDown (Kit.ClubLife.Show.Heads,
---       RaveRig's timing of the heads' own drop and beat flashes), the heads flash on it and on the "Strobe" cue in place
---       of this script's drops and RaveRig's beat flashes: a beat flash (the bus's headBoost set) the cap holds back is
---       left out, and lights the heads headBoost times as bright; the strobes keep this script's drops and RaveRig's
---       beat flashes, or follow the bus's strobe while the room's families are set.
+--   ClubRigLook.flashes(s)  -- the flashes: the strobes (s.strobeLit by place) and the heads (s.headOn, s.headLit by
+--       place) flash on a drop and under the "Strobe" cue, each FlashOn seconds long; none with reduce motion on (the
+--       heads hold their wash instead). Each lamp has its own limit (brief 55 items 6, 7 and 23): FlashGuard.emitter on
+--       s.emitters under the lamp's key (s.strobeKeys, s.headKeys) at flashRate, a strict gap of 1 / flashRate from
+--       the lamp's last accepted flash, so no lamp's flash takes another's turn and a head and a strobe may start on
+--       the same frame. A start's own frame is always lit. s.down, s.strobing, s.flashing, s.headsDown, s.headStrobing
+--       and s.headFlashing say whether any strobe or head is. Under the rave's Rave_OwnAll (ClubRigHook) RaveRig's beat
+--       flashes join them: one a lamp's limit holds back is left out, so the heads never go dark for it, and those it
+--       starts (not a drop's or the Strobe cue's) light the heads and strobes FlashBoost times as bright (s.raveBoost,
+--       s.headBoost). While the bus carries headDown (Kit.ClubLife.Show.Heads, RaveRig's timing of the heads' own drop
+--       and beat flashes), the heads flash on it and on the "Strobe" cue in place of this script's drops and RaveRig's
+--       beat flashes: a beat flash (the bus's headBoost set) the head's limit holds back is left out, and lights the
+--       heads headBoost times as bright; the strobes keep this script's drops and RaveRig's beat flashes, or follow the
+--       bus's strobe while the room's families are set.
 --   ClubRigLook.levels(s)   -- the cue's looks: s.off, s.hold, s.steady ("Hold" or "Scan"); s.glow, every light's
 --       brightness (dark under "Off", full under "Hold" and "Scan", else the level); the lasers' fan s.fan (dark under
 --       "Off"; under the default cue full through a burst, else dark; on under the other cues; it rises over a rampGap,
@@ -36,6 +35,7 @@
 local ClubNames = require("./ClubNames")
 local ClubRigHook = require("./ClubRigHook")
 local ClubRigState = require("./ClubRigState")
+local FlashGuard = require("./Show/FlashGuard")
 local BuildNames = require("../DalbitShared/BuildNames")
 
 type State = ClubRigState.State
@@ -51,7 +51,7 @@ local function attr(x: Instance, name: string): any
 	return x:GetAttribute(name)
 end
 
--- the frame's flash gap: rampGap with reduce motion on, else flashGap
+-- the frame's gap for the beat flashes' holds: rampGap with reduce motion on, else flashGap
 local function gapOf(s: State): number
 	return if s.calm then s.cfg.rampGap else s.cfg.flashGap
 end
@@ -61,54 +61,81 @@ local function approach(x: number, target: number, step: number): number
 	return x + math.clamp(target - x, -step, step)
 end
 
--- the heads' flashes under the bus's headDown: (headsDown, headBoost)
-local function busFlashes(s: State, busDown: boolean): (boolean, number)
-	local c, cones, cue = s.cfg, s.cones, s.cue
-	local busBeat = if cones ~= nil then cones.headBoost else nil
-	local since = s.clock - s.lastFlash
-	local held = busBeat ~= nil and since < gapOf(s) and since >= c.flashOn
-	local headsDown = cue == CUE.Strobe or busDown and not held
-	return headsDown, if busBeat ~= nil and cue ~= CUE.Strobe then busBeat else 1
+-- the seconds since the lamp's last accepted flash (math.huge before its first)
+local function sinceFlash(s: State, key: string): number
+	local last = s.emitters[key]
+	return if last ~= nil then s.clock - last else math.huge
 end
 
--- whether a flash starts on this frame, the gate moved on if so
-local function startFlash(s: State, gap: number): boolean
-	local late = s.clock - s.lastFlash - gap
-	if late < 0 then
-		return false
+-- whether a RaveRig beat flash flashes the lamp: when its limiter lets one start, or while one is lit
+local function raveDownOf(s: State, key: string, gap: number): boolean
+	local since = sinceFlash(s, key)
+	return s.raveFlash and (since >= gap or since < s.cfg.flashOn)
+end
+
+-- whether a flashing lamp is lit this frame: a start its limiter accepts now (at flashRate: no lamp flashes with
+-- reduce motion on), or its last start within FlashOn
+local function litOf(s: State, key: string): boolean
+	return FlashGuard.emitter(s.emitters, key, s.clock, s.cfg.flashRate) or sinceFlash(s, key) < s.cfg.flashOn
+end
+
+-- each strobe's flash this frame (strobeLit); returns whether any strobe is down, flashing and lit
+local function strobes(s: State, ownDown: boolean, gap: number): (boolean, boolean, boolean)
+	local roomStrobe = if s.room ~= nil then s.room.strobe else nil
+	local anyDown, anyOn, anyLit = false, false, false
+	for i, key in s.strobeKeys do
+		local down = ownDown or raveDownOf(s, key, gap)
+		if roomStrobe ~= nil then
+			down = s.cue == CUE.Strobe or roomStrobe
+		end
+		local on = down and not s.calm
+		local lit = on and litOf(s, key)
+		s.strobeLit[i] = lit
+		anyDown, anyOn, anyLit = anyDown or down, anyOn or on, anyLit or lit
 	end
-	s.lastFlash = if late < s.dt and late < gap then s.lastFlash + gap else s.clock
-	return true
+	return anyDown, anyOn, anyLit
+end
+
+-- whether the head's flashes are down: under the bus's headDown its drops and beats (a beat flash its limiter holds
+-- back left out) and the Strobe cue, else this script's drops and RaveRig's beat flashes
+local function headDownOf(s: State, key: string, ownDown: boolean, gap: number): boolean
+	local cones = s.cones
+	local busDown = if cones ~= nil then cones.headDown else nil
+	if cones == nil or busDown == nil then
+		return ownDown or raveDownOf(s, key, gap)
+	end
+	local since = sinceFlash(s, key)
+	local held = cones.headBoost ~= nil and since < gap and since >= s.cfg.flashOn
+	return s.cue == CUE.Strobe or busDown and not held
+end
+
+-- each head's flash this frame (headOn, headLit); returns whether any head is down, flashing and lit
+local function heads(s: State, ownDown: boolean, gap: number): (boolean, boolean, boolean)
+	local anyDown, anyOn, anyLit = false, false, false
+	for i, key in s.headKeys do
+		local down = headDownOf(s, key, ownDown, gap)
+		local on = down and not s.calm
+		local lit = on and litOf(s, key)
+		s.headOn[i], s.headLit[i] = on, lit
+		anyDown, anyOn, anyLit = anyDown or down, anyOn or on, anyLit or lit
+	end
+	return anyDown, anyOn, anyLit
 end
 
 function ClubRigLook.flashes(s: State)
-	local c, cue, clock = s.cfg, s.cue, s.clock
-	local gap = gapOf(s)
-	local down = cue == CUE.Strobe or (cue == DEFAULT and clock < s.dropUntil)
-	local ownDown = down
-	local raveDown = s.raveFlash and (clock - s.lastFlash >= gap or clock - s.lastFlash < c.flashOn)
-	down = down or raveDown
+	local cue, gap = s.cue, gapOf(s)
+	local ownDown = cue == CUE.Strobe or (cue == DEFAULT and s.clock < s.dropUntil)
 	local boostAt = s.boostAt
 	local raveBoost = if s.raveFlash and not ownDown and boostAt ~= nil then boostAt else 1
-	local cones, room = s.cones, s.room
-	local busDown = if cones ~= nil then cones.headDown else nil
-	local headsDown, headBoost = down, raveBoost
-	if busDown ~= nil then
-		headsDown, headBoost = busFlashes(s, busDown)
+	local cones = s.cones
+	local headBoost = raveBoost
+	if cones ~= nil and cones.headDown ~= nil then
+		local busBeat = cones.headBoost
+		headBoost = if busBeat ~= nil and cue ~= CUE.Strobe then busBeat else 1
 	end
-	if room ~= nil and room.strobe ~= nil then
-		down = cue == CUE.Strobe or room.strobe
-	end
-	local strobing = down and not s.calm
-	local headStrobing = headsDown and not s.calm
-	local started = strobing and startFlash(s, gap)
-	if headStrobing and startFlash(s, gap) then
-		started = true
-	end
-	local lit = started or clock - s.lastFlash < c.flashOn
-	s.down, s.headsDown, s.headBoost, s.raveBoost = down, headsDown, headBoost, raveBoost
-	s.strobing, s.flashing = strobing, strobing and lit
-	s.headStrobing, s.headFlashing = headStrobing, headStrobing and lit
+	s.down, s.strobing, s.flashing = strobes(s, ownDown, gap)
+	s.headsDown, s.headStrobing, s.headFlashing = heads(s, ownDown, gap)
+	s.headBoost, s.raveBoost = headBoost, raveBoost
 end
 
 function ClubRigLook.levels(s: State)

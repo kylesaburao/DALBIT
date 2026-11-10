@@ -38,7 +38,7 @@
 --     reduce motion holds them at LedPeak, a flat room row (the runs' means alike) leaves the runs to the patterns while
 --     the bars and reveals keep its level, a row whose runs differ in the same bar keeps that decision, and such a row's
 --     levels win at the next bar; StadiumStrips.write shows the patterns'
---     levels on the walls they hold and the room's on the rest, and lifts only the room's on a hit;
+--     levels on the walls they hold and the room's on the rest, and lifts only the room's on a hit, each wall by its own strip's hit (a strip refused keeps its level);
 local StadiumRenderKit = require("./StadiumRenderKit")
 local StadiumRenderSession = require("./StadiumRenderSession")
 
@@ -431,8 +431,8 @@ local function staffCueChecks()
 	end
 end
 staffCueChecks()
--- the stadium's tower lines have no parts in this rig, so their fixtures are the one thing StadiumStrips says
-local TOWER_GAP = `{#K.SeoulShowPlan.Towers.ArchDomains} of `
+-- the tower lines and the wall's fork runs have no parts in this rig, so their fixtures are all StadiumStrips says
+local TOWER_GAP = `{#K.SeoulShowPlan.Towers.ArchDomains + #K.SeoulPlan.Stadium.Show.Runs} of `
 local noWarn = true
 for _, message in K.Mock.warnings do
 	local towerGap = string.find(message, TOWER_GAP, 1, true) ~= nil
@@ -554,15 +554,30 @@ check(K.near(towerPart.Transparency, K.ledT(0.5)), "a tagged model outside the r
 check(K.near(linePart.Transparency, K.ledT(0.5)), "a tagged part alone moves with its domain's level")
 check(K.near(K.strips[1].part.Transparency, K.ledT(0.5)), "the rig's runs bind with no rig to look under")
 check(foreignPart.Transparency == 0, "another venue's part stays as built")
+-- each strip's hit (VenueLevel.strips, by wall key) at v
+local function hitsAt(v: number): { [string]: number }
+	local hits: { [string]: number } = {}
+	for _, f in K.FX.led.LedWalls do
+		hits[f.key] = v
+	end
+	return hits
+end
 -- a hit lifts the strips: the room's levels held at least LED_PEAK times the hit, and a louder level kept
 fullLevels(0)
-K.StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
+K.StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, hitsAt(1))
 check(K.near(towerPart.Transparency, K.ledT(K.D.LED_PEAK)), "a hit lifts a dark panel to LED_PEAK")
 fullLevels(0)
-K.StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 0)
+K.StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, hitsAt(0))
 check(K.near(towerPart.Transparency, K.ledT(0)), "with the hit gone it's the room's level again")
+-- each strip its own hit: a wall whose limiter refused keeps its level while another lifts
+fullLevels(0)
+local refused = hitsAt(1)
+refused[WALL1.key] = 0
+K.StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, refused)
+check(K.near(towerPart.Transparency, K.ledT(0)), "a strip refused its hit keeps its level")
+check(levels[K.FX.led.LedWalls[2].key][1] == K.D.LED_PEAK, "the strip beside it lifts to LED_PEAK")
 fullLevels(0.9)
-K.StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, 1)
+K.StadiumStrips.write(towerStrips, levels, nil, nil, 0, false, 0, hitsAt(1))
 check(K.near(towerPart.Transparency, K.ledT(0.9)), "a level over LED_PEAK stays its own")
 fullLevels(0.5)
 local late = tower(K.venue.Id)
@@ -983,7 +998,7 @@ do
 	check(K.near(ringPart.Transparency, K.ledT(0)), "the ring patterns' levels show on the walls they hold")
 	check(K.near(roomPart.Transparency, K.ledT(0.9)), "the room's levels show on the walls the patterns leave")
 	check(levels[key][1] == 0.9, "the room's own lists are left as RoomLed filled them")
-	K.StadiumStrips.write(ringStrips, levels, nil, nil, 0, false, 0, 1, ringLevels)
+	K.StadiumStrips.write(ringStrips, levels, nil, nil, 0, false, 0, hitsAt(1), ringLevels)
 	check(K.near(ringPart.Transparency, K.ledT(0)), "a hit never lifts the patterns' levels")
 	check(
 		K.near(roomPart.Transparency, K.ledT(math.max(0.9, K.D.LED_PEAK))),
@@ -991,7 +1006,7 @@ do
 	)
 	K.StadiumStrips.write(ringStrips, levels, nil, nil, 0, false, 0, nil, nil)
 	check(K.near(ringPart.Transparency, K.ledT(0.9)), "with no patterns the room's levels show on every wall")
-	K.StadiumStrips.write(ringStrips, nil, nil, nil, 0, false, 0, 1, ringLevels)
+	K.StadiumStrips.write(ringStrips, nil, nil, nil, 0, false, 0, hitsAt(1), ringLevels)
 	check(K.near(ringPart.Transparency, K.ledT(0)), "with no room levels the patterns' show, unlifted by a hit")
 	ringScope:clean()
 	K.StadiumStrips.rest(ringStrips)

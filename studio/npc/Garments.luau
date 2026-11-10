@@ -1,34 +1,48 @@
+--!strict
 -- Part garments (phase 6a, the user's round 4, Q14; the harness and the chain phase 5q; the celebrity visits' phase
--- 6b2): the pieces no Roblox-made catalogue item gives (the house uniforms' long apron, chef coat front and waistcoat;
--- the club looks' leather harness and the experienced clubbers' steel neck chain; the visits' earpiece, hood,
--- headphones, team jacket, six-sided mask, tablet, garment bag, camera and lightstick; the terrace cart bartender's
--- short apron, towel and headband), built from Parts welded to a
--- built R15 rig, so they move with it. Server only at run time; it loads anywhere (no Roblox API at load), so the
+-- 6b2; the light lines brief 58): the pieces no Roblox-made catalogue item gives (the house uniforms' long apron, chef
+-- coat front and waistcoat; the club looks' leather harness and the experienced clubbers' steel neck chain; the visits'
+-- earpiece, hood, headphones, team jacket, six-sided mask, tablet, garment bag, camera and lightstick; the terrace cart
+-- bartender's short apron, towel and headband; the dark techno looks' cool-white light lines), built from Parts welded
+-- to a built R15 rig, so they move with it. Server only at run time; it loads anywhere (no Roblox API at load), so the
 -- offline tests can read KINDS.
 --
 --   Garments.KINDS                    -- { [kind] = true }: Apron, Camera, Chain, ChefFront, Earpiece, GarmentBag,
---                                     -- Harness, Headband, Headphones, HexMask, Hood, Lightstick, ShortApron, Tablet,
---                                     -- TeamJacket, Towel, Waistcoat
+--                                     -- Harness, Headband, Headphones, HexMask, Hood, LightLineCap, LightLineCuff,
+--                                     -- LightLineCuffSlim, LightLineSeam, LightLineShoulder, LightLineShoulderSlim,
+--                                     -- Lightstick, ShortApron, Tablet, TeamJacket, Towel, Waistcoat
 --   Garments.dress(model, kinds, cfg) -- welds each listed kind's pieces onto model (an R15 rig at rest pose, as
 --                                     -- NpcLooks.build returns it); kinds nil or empty dresses nothing. Each kind's
 --                                     -- pieces go in a Folder named Garment_<kind> under the model.
 --
+-- The light lines: each LightLine kind is one thin line of light, one placement, so a look wears as many lines as it
+-- lists kinds: LightLineCap across the front edge of a forward cap's brim (on Head), LightLineSeam down the left of
+-- the chest (a jacket's front seam, on UpperTorso), LightLineShoulder along the top of the right shoulder (on
+-- RightUpperArm) and LightLineCuff round the left sleeve's end (a cuff: a closed ring off the arm's centre, on
+-- LeftLowerArm), for a boxy jacket and a loose sleeve; for a fitted garment, LightLineShoulderSlim along the top of the
+-- right shoulder on UpperTorso and LightLineCuffSlim, a closer ring round the left sleeve's end (on LeftLowerArm). One
+-- builder draws them all, each a run of rods through its placement's corners (a closed line repeats its first corner
+-- last); the kinds differ only by their placement in cfg.LightLineFit.
+--
 -- cfg (Kit.Npc.Garments): Cloth, the material of every cloth piece; per piece colour a Kit.Palette entry ({ material,
--- colour }): Apron (the short apron's too), Towel, Headband, ChefWhite, ChefButton, Waistcoat, WaistcoatButton, Harness, HarnessRing, Chain; the visits':
--- Earpiece, EarpieceCoil, Hood, HoodString, HoodAglet, Headphones, HeadphoneCushion, HeadphoneRing, TeamJacket,
--- TeamStripe, TeamZip, HexMask, HexEdge, Tablet, TabletScreen, GarmentBag, GarmentHook, Camera, CameraLens,
--- CameraGlass, CameraFlash, LightstickHandle, LightstickCap and Lightstick (Kit.Celeb's signal red). A cloth piece takes
--- its entry's colour in Cloth; a button, a strap, a ring, a link, and the visits' hard pieces (metal, plastic, glass)
--- their entry's material and colour. HarnessFit, ChainFit, ShortApronFit, TowelFit, HeadbandFit and each visit kind's
--- <Kind>Fit: its fit fractions.
+-- colour }): Apron (the short apron's too), Towel, Headband, ChefWhite, ChefButton, Waistcoat, WaistcoatButton,
+-- Harness, HarnessRing, Chain; the visits': Earpiece, EarpieceCoil, Hood, HoodString, HoodAglet, Headphones,
+-- HeadphoneCushion, HeadphoneRing, TeamJacket, TeamStripe, TeamZip, HexMask, HexEdge, Tablet, TabletScreen,
+-- GarmentBag, GarmentHook, Camera, CameraLens, CameraGlass, CameraFlash, LightstickHandle, LightstickCap and Lightstick
+-- (Kit.Celeb's signal red); LightLine (the light lines' cool white, Neon). A cloth piece takes its entry's colour in
+-- Cloth; a button, a strap, a ring, a link, a light line and the visits' hard pieces (metal, plastic, glass) their
+-- entry's material and colour. HarnessFit, ChainFit, ShortApronFit, TowelFit, HeadbandFit, each visit kind's
+-- <Kind>Fit, and LightLineFit (Thick, and a placement per light line kind: Cap, Seam, Shoulder, Cuff, ShoulderSlim,
+-- CuffSlim): its fit fractions.
 --
 -- Fit: every size and offset is a fraction (CONSTANTS, or the kind's Fit in cfg) of the rig's own parts at rest
 -- (UpperTorso, LowerTorso, LeftUpperLeg, Head, the arms and hands), so a garment fits any body and any body scale. Each
 -- piece is welded (a Weld, C0 its place in the part's frame) to the rig part it hangs from: the apron to LowerTorso (it
 -- moves with the hips); the chef front, the waistcoat, the harness, the chain, the hood, the headphones, the jacket's
--- body, the garment bag, the camera and the towel to UpperTorso; the headband to Head; the jacket's sleeves to each arm part; the mask and the earpiece's
--- bud to Head (its tube to UpperTorso); the tablet to LeftHand and the lightstick to RightHand. Pieces are massless and
--- take no collision, query or touch, and cast shadows.
+-- body, the garment bag, the camera and the towel to UpperTorso; the headband to Head; the jacket's sleeves to each
+-- arm part; the mask and the earpiece's bud to Head (its tube to UpperTorso); the tablet to LeftHand and the
+-- lightstick to RightHand; each light line to the part its placement names. Pieces are massless and take no collision,
+-- query or touch, and cast shadows.
 -- Scale: HouseLooks.build and ClubLooks.build dress, before NpcBody.spawn's Model:ScaleTo(NpcScale), which scales
 -- the pieces and their welds with the rig; dressing an already scaled rig fits it too, since sizes come from its parts.
 -- In a rig part's frame the rig faces -Z and its right is +X.
@@ -68,15 +82,27 @@ local CONSTANTS = table.freeze({
 	BUTTON_DEPTH = 0.5, -- of its own width: a flat disc
 })
 
+-- cfg is Kit.Npc.Garments (its entries per kind, read by name)
 type Ctx = { folder: Instance, cfg: any }
+-- a Kit.Palette entry: { material, colour } (KitPalette's Swatch)
+type Swatch = { [number]: Enum.Material | Color3 }
 
 -- one piece: size, its place in part's frame, a Kit.Palette entry and its material (nil: the entry's own), welded
-local function piece(ctx: Ctx, part: BasePart, name: string, size: Vector3, at: CFrame, entry, material, class: string?)
+local function piece(
+	ctx: Ctx,
+	part: BasePart,
+	name: string,
+	size: Vector3,
+	at: CFrame,
+	entry: Swatch,
+	material: Enum.Material?,
+	class: string?
+): BasePart
 	local p = Instance.new(class or "Part") :: BasePart
 	p.Name = name
 	p.Size = size
-	p.Material = material or entry[1]
-	p.Color = entry[2]
+	p.Material = material or entry[1] :: Enum.Material
+	p.Color = entry[2] :: Color3
 	p.Anchored = false
 	p.Massless = true
 	p.CanCollide = false
@@ -94,16 +120,25 @@ local function piece(ctx: Ctx, part: BasePart, name: string, size: Vector3, at: 
 	return p
 end
 
-local function cloth(ctx: Ctx, part: BasePart, name: string, size: Vector3, at: CFrame, entry)
+local function cloth(ctx: Ctx, part: BasePart, name: string, size: Vector3, at: CFrame, entry: Swatch)
 	return piece(ctx, part, name, size, at, entry, ctx.cfg.Cloth)
 end
 
 -- a button on a front face at (x, y) of part's frame, z the face's front
-local function button(ctx: Ctx, part: BasePart, name: string, x: number, y: number, z: number, across: number, entry)
+local function button(
+	ctx: Ctx,
+	part: BasePart,
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	across: number,
+	entry: Swatch
+)
 	local depth = across * CONSTANTS.BUTTON_DEPTH
 	-- a Cylinder's axis is its X: turned to the part's Z, so the disc faces out
 	local at = CFrame.fromMatrix(Vector3.new(x, y, z - depth / 2), Vector3.zAxis, Vector3.yAxis)
-	local b = piece(ctx, part, name, Vector3.new(depth, across, across), at, entry, nil)
+	local b = piece(ctx, part, name, Vector3.new(depth, across, across), at, entry, nil) :: Part
 	b.Shape = Enum.PartType.Cylinder
 	return b
 end
@@ -116,7 +151,7 @@ end
 
 -- the apron on LowerTorso in colour entry: the panel (lengthFraction of the waist-to-knee drop, default APRON_LENGTH),
 -- the tie round the sides and the back, the knot and its two ends
-local function apron(ctx: Ctx, model: Model, entry, lengthFraction: number?)
+local function apron(ctx: Ctx, model: Model, entry: Swatch, lengthFraction: number?)
 	local C = CONSTANTS
 	local lower = rigPart(model, "LowerTorso")
 	local leg = rigPart(model, "LeftUpperLeg")
@@ -207,8 +242,17 @@ end
 
 -- a strap piece from a to b in part's frame (both points on its centre line): the part's Z runs along the strap, its Y
 -- along `normal` (the strap's thin side faces the body), so size is (width, thickness, length)
-local function strapBetween(ctx: Ctx, part: BasePart, name: string, a: Vector3, b: Vector3, normal: Vector3,
-	width: number, thick: number, entry)
+local function strapBetween(
+	ctx: Ctx,
+	part: BasePart,
+	name: string,
+	a: Vector3,
+	b: Vector3,
+	normal: Vector3,
+	width: number,
+	thick: number,
+	entry: Swatch
+)
 	local at = CFrame.lookAt((a + b) / 2, b, normal)
 	return piece(ctx, part, name, Vector3.new(width, thick, (b - a).Magnitude), at, entry, nil)
 end
@@ -302,28 +346,54 @@ end
 -- ---------------------------------------------------------------- the celebrity visits' garments (phase 6b2)
 -- a round rod from a to b in part's frame (a Cylinder, its axis along the run), across wide, in entry (its own
 -- material, or material)
-local function rodBetween(ctx: Ctx, part: BasePart, name: string, a: Vector3, b: Vector3, across: number, entry,
-	material)
+local function rodBetween(
+	ctx: Ctx,
+	part: BasePart,
+	name: string,
+	a: Vector3,
+	b: Vector3,
+	across: number,
+	entry: Swatch,
+	material: Enum.Material?
+)
 	local run = b - a
 	local up = if math.abs(run.Unit.Y) > 0.99 then Vector3.zAxis else Vector3.yAxis
 	-- lookAt turns -Z to b; a quarter turn about Y brings the Cylinder's axis (X) onto it
 	local at = CFrame.lookAt((a + b) / 2, b, up) * CFrame.Angles(0, math.pi / 2, 0)
-	local p = piece(ctx, part, name, Vector3.new(run.Magnitude, across, across), at, entry, material)
+	local p = piece(ctx, part, name, Vector3.new(run.Magnitude, across, across), at, entry, material) :: Part
 	p.Shape = Enum.PartType.Cylinder
 	return p
 end
 
 -- a disc across wide and deep thick centred at `at` (part's frame), facing along normal (a unit vector)
-local function disc(ctx: Ctx, part: BasePart, name: string, at: Vector3, normal: Vector3, across: number, deep: number,
-	entry, material)
+local function disc(
+	ctx: Ctx,
+	part: BasePart,
+	name: string,
+	at: Vector3,
+	normal: Vector3,
+	across: number,
+	deep: number,
+	entry: Swatch,
+	material: Enum.Material?
+)
 	return rodBetween(ctx, part, name, at - normal * deep / 2, at + normal * deep / 2, across, entry, material)
 end
 
 -- a triangle a, b, c in part's frame, thick deep, from two WedgeParts split at the foot of the longest side under the
 -- opposite corner: each wedge a right triangle, its right angle (a WedgePart's bottom back edge) at the foot, its
 -- bottom along the side and its back edge up to the corner
-local function triangle(ctx: Ctx, part: BasePart, name: string, a: Vector3, b: Vector3, c: Vector3, thick: number,
-	entry, material)
+local function triangle(
+	ctx: Ctx,
+	part: BasePart,
+	name: string,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	thick: number,
+	entry: Swatch,
+	material: Enum.Material?
+)
 	local ab, bc, ca = (b - a).Magnitude, (c - b).Magnitude, (a - c).Magnitude
 	if bc >= ab and bc >= ca then
 		a, b, c = b, c, a
@@ -358,7 +428,7 @@ local function earpiece(ctx: Ctx, model: Model)
 	local h, u = head.Size, upper.Size
 	local bud = fit.Bud * h.X
 	local ear = Vector3.new(h.X / 2, fit.EarY * h.Y, 0)
-	local b = piece(ctx, head, "Bud", Vector3.new(bud, bud, bud), CFrame.new(ear), cfg.Earpiece, nil)
+	local b = piece(ctx, head, "Bud", Vector3.new(bud, bud, bud), CFrame.new(ear), cfg.Earpiece, nil) :: Part
 	b.Shape = Enum.PartType.Ball
 	-- the tube, in UpperTorso's frame (the rig at rest): from under the bud to the collar behind the neck
 	local from = upper.CFrame:PointToObjectSpace(head.CFrame * (ear - Vector3.new(0, bud / 2, 0)))
@@ -681,6 +751,33 @@ local function headband(ctx: Ctx, model: Model)
 	end
 end
 
+-- a light line's placement (one of cfg.LightLineFit's): the rig part it is welded to and its run's corners in order
+-- (Points, each { X, Y, Z }); a closed line repeats its first corner last
+type LineFit = { Part: string, Points: { { number } } }
+
+-- a light line's corners in its part's frame: every value a fraction of the part's half-size from its centre (1 is a
+-- face)
+local function linePoints(fit: LineFit, half: Vector3): { Vector3 }
+	local points: { Vector3 } = {}
+	for _, p in fit.Points do
+		table.insert(points, Vector3.new(p[1] * half.X, p[2] * half.Y, p[3] * half.Z))
+	end
+	return points
+end
+
+-- a light line (brief 58): one thin line of the user's cool white in cfg.LightLine (its entry's material, Neon), welded
+-- to the rig part fit.Part names, a round rod per segment between its corners (linePoints), cfg.LightLineFit.Thick of
+-- UpperTorso's width across, so every line has the one thickness whatever part it is on; no light object
+local function lightLine(ctx: Ctx, model: Model, fit: LineFit)
+	local cfg = ctx.cfg
+	local part = rigPart(model, fit.Part)
+	local across = cfg.LightLineFit.Thick * rigPart(model, "UpperTorso").Size.X
+	local points = linePoints(fit, part.Size / 2)
+	for k = 1, #points - 1 do
+		rodBetween(ctx, part, `Line{k}`, points[k], points[k + 1], across, cfg.LightLine, nil)
+	end
+end
+
 local DRESS = table.freeze({
 	Apron = function(ctx: Ctx, model: Model)
 		apron(ctx, model, ctx.cfg.Apron)
@@ -704,6 +801,25 @@ local DRESS = table.freeze({
 	GarmentBag = garmentBag,
 	Camera = camera,
 	Lightstick = lightstick,
+	-- the light lines (brief 58): one builder, one line per kind, each kind its own placement in cfg.LightLineFit
+	LightLineCap = function(ctx: Ctx, model: Model)
+		lightLine(ctx, model, ctx.cfg.LightLineFit.Cap)
+	end,
+	LightLineSeam = function(ctx: Ctx, model: Model)
+		lightLine(ctx, model, ctx.cfg.LightLineFit.Seam)
+	end,
+	LightLineShoulder = function(ctx: Ctx, model: Model)
+		lightLine(ctx, model, ctx.cfg.LightLineFit.Shoulder)
+	end,
+	LightLineCuff = function(ctx: Ctx, model: Model)
+		lightLine(ctx, model, ctx.cfg.LightLineFit.Cuff)
+	end,
+	LightLineShoulderSlim = function(ctx: Ctx, model: Model)
+		lightLine(ctx, model, ctx.cfg.LightLineFit.ShoulderSlim)
+	end,
+	LightLineCuffSlim = function(ctx: Ctx, model: Model)
+		lightLine(ctx, model, ctx.cfg.LightLineFit.CuffSlim)
+	end,
 })
 
 local kinds = {}
@@ -712,8 +828,11 @@ for kind in DRESS do
 end
 Garments.KINDS = table.freeze(kinds)
 
-function Garments.dress(model: Model, kinds: { string }?, cfg)
-	for _, kind in kinds or {} do
+function Garments.dress(model: Model, worn: { string }?, cfg: any)
+	if worn == nil then
+		return
+	end
+	for _, kind in worn do
 		local make = DRESS[kind]
 		assert(make, `Garments: no garment {kind}`)
 		local folder = Instance.new("Folder")

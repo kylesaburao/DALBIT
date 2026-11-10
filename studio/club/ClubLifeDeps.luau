@@ -8,8 +8,8 @@
 -- module yields until each is there. Owns no state: what a lookup or a source keeps is the venue's (ClubLifeState's).
 --
 --   ClubLifeDeps.Kit, .Plan                          -- the build's data
---   ClubLifeDeps.ClubLooks, .EventLooks, .B2B, .CueClock, .EarlyDjs, .GuestSet, .ClubDance, .ClubberLookData
---                                                    -- ServerScriptService.DalbitClub's
+--   ClubLifeDeps.ClubLooks, .EventLooks, .B2B, .CueClock, .EarlyDjs, .GuestSet, .ClubDance, .ClubberLookData,
+--   .RaveLookData                                    -- ServerScriptService.DalbitClub's
 --   ClubLifeDeps.ClubNames, .ClubCues, .CueMaps, .DanceTempo, .GlassHold, .DjPlan, .DjGearTimes
 --                                                    -- ReplicatedStorage.DalbitClub's (ClubNames: the club's shared
 --                                                    -- names; CueMaps: each track's published cue map)
@@ -121,6 +121,7 @@ local GlassHold = require(Shared:WaitForChild(M.GlassHold)) :: GlassHold
 local DjPlan = require(Shared:WaitForChild(M.DjPlan)) :: DjPlan
 local DjGearTimes = require(Shared:WaitForChild(M.DjGearTimes)) :: DjGearTimes
 local ClubberLookData = require("./ClubberLookData")
+local RaveLookData = require("./RaveLookData")
 local DalbitNpcs = ServerScriptService:WaitForChild(M.DalbitNpcs)
 local NpcBody = require(DalbitNpcs:WaitForChild(M.NpcBody)) :: NpcBody
 local NpcWalk = require(DalbitNpcs:WaitForChild(M.NpcWalk)) :: NpcWalk
@@ -274,6 +275,7 @@ return table.freeze({
 	DjPlan = DjPlan,
 	DjGearTimes = DjGearTimes,
 	ClubberLookData = ClubberLookData,
+	RaveLookData = RaveLookData,
 	NpcBody = NpcBody,
 	NpcWalk = NpcWalk,
 	Claims = Claims,

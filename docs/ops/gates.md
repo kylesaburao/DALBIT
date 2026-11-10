@@ -55,7 +55,11 @@ run in parallel and none depends on another; the
 holder named as `pid <pid> in <worktree> since <start> (<n> slots)`, then `lock taken`.
 The gate run as a suite counts the slot its parent holds for it as its first worker
 (`MOONLIGHT_LOCK_HELD`), so it always progresses. `--self-test-lock` checks the pool
-(holders, waiters, a killed holder) on a small temporary pool in seconds.
+(holders, waiters, a killed holder) on a small temporary pool in seconds. A full run (no `--only`) also takes a machine-wide exclusive lock,
+`/private/tmp/moonlight-full-suite.lock.fullsuite`, before any suite starts, so only one full suite runs on the
+machine at a time (the user, 2026-11-09); a second prints `waiting for the full-suite lock ...` naming the holder.
+`--only` runs and the standalone gate don't take it. When `which_suites.py` says to run the full suite, it prints
+only the full run line and `FULL_ONLY`: the full run replaces the listed suites, never runs on top of them.
 
 Bundled suites and numerics generation run `luau -O2 --codegen`; `studio/gates/luau_bundle.py` owns those flags and its
 plain switch. A delivery's final numerics generation and proofs run on the plain interpreter, because native `%` differs
