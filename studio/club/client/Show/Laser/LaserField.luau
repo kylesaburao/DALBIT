@@ -72,9 +72,10 @@
 --     item 40) within the heights the window's Low and High give at that point, so the beam stays lit at the edge.
 --     A held beam slides along the edge it is held to by layout.shift times the fan's beam gap (Shapes.Fan.Spread
 --     over FanBeams' gaps): turned about the lens along Low or High, raised along the pan's edge, then held and
---     fitted again, so it steps at each hold (item 19). A non-roof target whose window's Low rises over the ring
---     rig's lowest underside before it is pulled in along its plan line to the run where the Low meets the
---     underside, so the beam ends lit on the ring steel (item 8). A target that still can't keep both the clearance
+--     fitted again, so it steps at each hold (item 19); a roof beam doesn't slide (it threads a gap). A non-roof
+--     target no height holds, where a ring rig stands, is moved along its plan line to the run where its window's
+--     edge meets the rig's lowest underside (pulled in where the Low rises over it, pushed out where the High stays
+--     under it), so the beam ends lit on the ring steel (item 8). A target that still can't keep both the clearance
 --     and the window (the clearance wins), or a dead emitter, is written unlit, the first warned (Reason.Dark) with
 --     the emitter's id; a target behind the emitter (ahead, on the target as given) is written unlit
 --   LaserField.putPair(layout, i, k, x, y, z, lit, hit)
@@ -120,7 +121,7 @@
 -- Pure: no Roblox API, no Kit, no random source; the rig, names and tuning (Kit.LaserEngine.Shapes) are passed in.
 -- Allocation: layout builds the layout; the rest none. State: none beyond the layout a caller holds. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserField. Mirror of studio/club/client/Show/Laser/LaserField.luau.
--- Test: studio/club/tests/show/laser_field.luau.
+-- Test: studio/club/tests/show/laser_headroom.luau.
 local LaserHeadroom = require("./LaserHeadroom")
 local LaserNames = require("./LaserNames")
 local RigTypes = require("../../RigTypes")
@@ -525,17 +526,25 @@ function LaserField.held(window: Window, from: Point, x: number, y: number): (nu
 end
 
 -- the heights emitter i's beam to the plan point (x, y) may end at: LaserHeadroom's range met with the heights its
--- window's Low and High give there; ok false when none
-local function heights(layout: Layout, i: number, x: number, y: number, roof: boolean): (number, number, boolean)
+-- window's Low and High give there (wLow, wHigh, also returned); ok false when none
+local function heights(
+	layout: Layout,
+	i: number,
+	x: number,
+	y: number,
+	roof: boolean
+): (number, number, boolean, number, number)
 	local e = layout.emitters[i]
 	local low, high, ok = LaserHeadroom.range(layout.bounds, e.position, x, y, e.stage, roof)
 	local w = layout.windows[i]
+	local wLow, wHigh = -math.huge, math.huge
 	if w ~= nil then
 		local p = e.position
 		local run = math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2)
-		low, high = math.max(low, p.z + math.tan(w.low) * run), math.min(high, p.z + math.tan(w.high) * run)
+		wLow, wHigh = p.z + math.tan(w.low) * run, p.z + math.tan(w.high) * run
+		low, high = math.max(low, wLow), math.min(high, wHigh)
 	end
-	return low, high, ok and low <= high
+	return low, high, ok and low <= high, wLow, wHigh
 end
 
 -- the slide of a held beam along its window's edge at the frame's hold step (brief 55 item 31): the hold step's shift
@@ -545,29 +554,39 @@ local function slideAngle(layout: Layout, sign: number): number
 	return sign * layout.shift * math.rad(t.Fan.Spread) / math.max(t.FanBeams - 1, 1)
 end
 
--- a deck target past where its window's Low rises over the ring rig's lowest underside (brief 55 item 31, the rule's
--- "non-roof beams end at or under the rig"): the plan point pulled in along its line to the run where the Low meets
--- the underside, and the heights there with the Low taken as the underside itself; as given when that doesn't apply
-local function pulledIn(layout: Layout, i: number, x: number, y: number): (number, number, number, number, boolean)
+-- a non-roof target no height holds (brief 55 item 31, the rule's "non-roof beams end at or under the rig"): moved
+-- along its plan line to the run where its window's edge meets the ring rig's lowest underside, pulled in where the
+-- Low rises over it before the target, pushed out where the High stays under it past the target, with that edge's
+-- height taken as the underside itself, so the beam ends on the ring steel (item 8); as given (no move) otherwise
+local function toRig(layout: Layout, i: number, x: number, y: number): (number, number, number, number, boolean)
 	local e, w, rigLow = layout.emitters[i], layout.windows[i], layout.bounds.rigLow
 	local p = e.position
-	local tanLow = if w ~= nil then math.tan(w.low) else 0
 	local run = math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2)
-	if w == nil or rigLow == nil or p.z >= rigLow or tanLow <= 0 or p.z + tanLow * run <= rigLow then
-		local low, high, ok = heights(layout, i, x, y, false)
-		return x, y, low, high, ok
+	if w ~= nil and rigLow ~= nil and p.z < rigLow and run > 0 then
+		local tanLow, tanHigh = math.tan(w.low), math.tan(w.high)
+		local edge = if tanLow > 0 and p.z + tanLow * run > rigLow then tanLow else nil
+		if edge == nil and tanHigh > 0 and p.z + tanHigh * run < rigLow then
+			edge = tanHigh
+		end
+		if edge ~= nil then
+			local share = (rigLow - p.z) / edge / run
+			local px, py = p.x + (x - p.x) * share, p.y + (y - p.y) * share
+			local low, high, ok = LaserHeadroom.range(layout.bounds, p, px, py, e.stage, false)
+			local wLow = if edge == tanLow then rigLow else p.z + tanLow * run * share
+			local wHigh = if edge == tanHigh then rigLow else p.z + tanHigh * run * share
+			low, high = math.max(low, wLow), math.min(high, wHigh)
+			return px, py, low, high, ok and low <= high
+		end
 	end
-	local share = (rigLow - p.z) / tanLow / run
-	local px, py = p.x + (x - p.x) * share, p.y + (y - p.y) * share
-	local low, high, ok = LaserHeadroom.range(layout.bounds, p, px, py, e.stage, false)
-	low, high = math.max(low, rigLow), math.min(high, p.z + math.tan(w.high) * run * share)
-	return px, py, low, high, ok and low <= high
+	local low, high, ok = heights(layout, i, x, y, false)
+	return x, y, low, high, ok
 end
 
 -- emitter i's target held to its window's nearest edge (brief 55 items 30 and 31): its plan point into the pan
--- (held); a target held past Low or High turned along that edge by the slide, and one held past the pan raised along
--- it (rise: the height may slide), so a held beam steps at each hold; a non-roof target the rig's underside and the
--- Low can't both hold pulled in; returns the plan point, its height (z, slid) and the heights it may take
+-- (held); a target held by the window (past the pan, Low or High, or no height holding it) turned along the Low or
+-- High edge by the slide, and one held past the pan raised along that edge (rise: the height may slide), so a held
+-- beam steps at each hold; a non-roof target no height holds moved to the rig (toRig); returns the plan point, its
+-- height (z, slid) and the heights it may take
 local function target(
 	layout: Layout,
 	i: number,
@@ -586,20 +605,25 @@ local function target(
 	local p = layout.emitters[i].position
 	local hx, hy = LaserField.held(w, p, x, y)
 	local panHeld = hx ~= x or hy ~= y
-	local low, high, ok = heights(layout, i, hx, hy, roof)
-	local slide = slideAngle(layout, sign)
-	if slide ~= 0 and (not ok or z < low or z > high) then
+	local low, high, ok, wLow, wHigh = heights(layout, i, hx, hy, roof)
+	-- a roof beam threads a gap window (LaserHeadroom.threads), which a slide could leave, so it doesn't slide
+	local slide = if roof then 0 else slideAngle(layout, sign)
+	if slide ~= 0 and (panHeld or not ok or z < wLow or z > wHigh) then
 		local yaw = math.atan2(hy - p.y, hx - p.x) + slide
 		local run = math.sqrt((hx - p.x) ^ 2 + (hy - p.y) ^ 2)
-		hx, hy = LaserField.held(w, p, p.x + run * math.cos(yaw), p.y + run * math.sin(yaw))
-		low, high, ok = heights(layout, i, hx, hy, roof)
+		local sx, sy = LaserField.held(w, p, p.x + run * math.cos(yaw), p.y + run * math.sin(yaw))
+		local sLow, sHigh, sOk = heights(layout, i, sx, sy, roof)
+		-- the slide never darkens a beam the edge alone holds lit
+		if sOk or not ok then
+			hx, hy, low, high, ok = sx, sy, sLow, sHigh, sOk
+		end
 	end
 	local run = math.sqrt((hx - p.x) ^ 2 + (hy - p.y) ^ 2)
 	if slide ~= 0 and rise and panHeld and run > 0 then
 		z = p.z + run * math.tan(math.atan2(z - p.z, run) + slide)
 	end
 	if not ok and not roof then
-		hx, hy, low, high, ok = pulledIn(layout, i, hx, hy)
+		hx, hy, low, high, ok = toRig(layout, i, hx, hy)
 	end
 	return hx, hy, z, low, high, ok
 end

@@ -6,8 +6,9 @@
 -- downbeat to its end. One check per venue and aim class (ECLIPSE's Booth, Sheet and Stack; the stadium's Towers classes
 -- and its Centre deck): no beam the engine draws lit is refused by its laser's aim span on any side (items 30 and 31:
 -- the shapes hold a target to its window's nearest edge, Low, High and Pan, so LaserDraw.aim never refuses one), and
--- per venue no beam is left dark because its target can't keep both the clearance and its window (item 31: the stadium
--- deck's far targets pull in to the ring rig's underside; LaserField.Reason's warnings, counted every time). The
+-- per venue no beam is left dark because its target can't keep both the clearance and its window (item 31: a stadium
+-- deck target no height holds moves along its line to where its window's edge meets the ring rig's underside;
+-- LaserField.Reason's warnings, counted every time). The
 -- failure it catches: a drawn beam outside its window, which stays dark and warns "a drawn beam's target is outside its
 -- laser's aim span" in game (seen on ECLIPSE's Stacks and Walls and the stadium's Centre deck). Each class's
 -- INFO lines give its lowest and highest drawn elevation beside Kit's window and the lasers and shapes refused, under
@@ -175,7 +176,7 @@ local function run(label: string, input: LaserEngine.RigInput, venue: KitVenue &
 	end
 	check(
 		darks == 0,
-		`{label}: no beam is left dark by the clearance against its window ({darks} warned; the deck's far targets pull in to the rig)`
+		`{label}: no beam is left dark by the clearance against its window ({darks} warned; a deck target no height holds moves to the rig)`
 	)
 end
 
