@@ -2595,9 +2595,10 @@ does not build them, so the Building snapshot is unchanged.
         offline test venueconfig.luau), VenueFloor (the crowd's walks and
         spots: dancers drift among free spots, walk back when pushed past
         SpotReach and face the floor's centre, on DanceStint, ClubLifeDancer's
-        one stint rule; FloorSpots.spread and Crowd.Spread spread the stadium's
-        dancers over the floor, each with a pod of spots to drift over, and
-        Crowd.DriftRoom opens those pods at every level), ClubCrowdThrow (a dancer's throw on a peak, both
+        one stint rule; FloorSpots.spread and Crowd.Spread lay the stadium's
+        spots from the stage out, so arrivals pack round the stage and a full
+        crowd reaches the back of the floor, each dancer with a pod of spots
+        to drift over, and Crowd.DriftRoom opens those pods at every level), ClubCrowdThrow (a dancer's throw on a peak, both
         venues), DjMix (DjOnAir and DjMixEnd for the deck DJ's gear acts,
         both venues; the clients' DjGear follows the player's venue through
         DjGearVenue and DjGearConfig), DjScreens and DjScreenLevels (each DJ
