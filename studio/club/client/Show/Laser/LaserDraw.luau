@@ -12,10 +12,11 @@
 --   Out.epoch      -- a number that changes exactly when any layer's shape changes: a new stretch or step shape (a
 --                  -- build's last-bar sweep included), a peak burst's star and its sunburst on the burst's second
 --                  -- beat (item 41), the start or end of a STAFF force, a REDUCE MOTION stretch change, entering or
---                  -- leaving between tracks. It is constant within a shape (hold blanks and a build's dark beat don't
---                  -- move it). A renderer darkens a laser and its mirror partner whose cast hits the rig's frame steel
---                  -- or a pylon, or dips under item 69's clearance, until epoch changes: the dark flag belongs to a
---                  -- shape
+--                  -- leaving between tracks. It is constant within a shape (a build's dark beat and a frame drawn by
+--                  -- a layer's fallback, LaserFrame, don't move it). A beam whose cast meets the rig's frame steel or a
+--                  -- pylon ends there and stays lit (brief 55 item 8); a renderer darkens a laser and its mirror partner
+--                  -- only when its cast dips under item 69's clearance, until epoch changes: the dark flag belongs to
+--                  -- a shape
 --   BeamOut.layer  -- the layer that lit the beam: Layers.Hero (the hero, or the only layer), Layers.Accent (a drop's
 --                  -- accent), Layers.None when unlit
 --   Out.hero, Out.accent -- the layers' shape names
@@ -24,9 +25,10 @@
 --   LaserDraw.Layers                                 { None, Hero, Accent }: BeamOut.layer's values
 --   LaserDraw.key(level, shape) -> string           a shape's key at a level (the venue sweep is the sweep at the venue
 --                                                   level, item 39)
---   LaserDraw.draw(level, shape, layout, frame, members) -> boolean
+--   LaserDraw.draw(level, shape, layout, frame, members, oneBeam?) -> boolean
 --     the level's module draws the shape into the layout (LaserFanMoves, LaserGroupShapes, LaserVenueShapes); false when
---     that level doesn't draw it or the names aren't a level and a shape
+--     that level doesn't draw it or the names aren't a level and a shape; with oneBeam each member lights its fan's
+--     middle beam alone (LaserField.fanBeams under layout.oneBeam, set for the call only)
 --   LaserDraw.levelOf(shape) -> string?             the level a shape (by its text) plays at; nil for no shape
 --   LaserDraw.aim(rig, i, beam) -> (ok, dx, dy, dz)  the unit world direction from emitter i's lens to the beam's
 --                                                   target, and whether the beam may light (inside its span)
@@ -55,7 +57,8 @@ export type Members = { level: string, shape: string, members: { number }, perEm
 export type Tuning = {
 	BeamCap: { [string]: number },
 	AccentShare: number,
-	HoldBlankBeats: number,
+	CalmBeams: number,
+	GrooveBeams: number,
 	IntroLevel: number,
 	BetweenLevel: number,
 	ReduceFadeBeats: number,
@@ -96,12 +99,16 @@ export type Layer = {
 	colour: LaserNames.Colour,
 	bright: number,
 	index: number,
+	-- whether each member lights its fan's middle beam alone (a calm layer, brief 55 item 9)
+	oneBeam: boolean,
 }
 -- one stretch of a track's plan, [startBeat, endBeat) over SectionMap bars startBar .. endBar: its layers (hero, a drop's
 -- accent; nil when dark), the burst's star and sunburst (a peak drop's first bar), the narrowing sweep of a build's last
 -- bar, the build's dark beat, and the frame's timing: shapeBar and shapeBars (the bar its shape counts from and its
--- length), turnBars (item 34) and holdBars (item 22). epoch is Out.epoch while its hero and accent draw, starEpoch over
--- the burst's star beat, sunburstEpoch over the rest of its bar, and sweepEpoch over the narrowing sweep's bar (each set
+-- length) and turnBars (item 34). heroFallbacks and accentFallbacks are each layer's fallbacks (brief 55 item 15): the
+-- earlier shapes of its index, latest first, refitted to its budget; in a frame where the layer's own shape lights
+-- nothing, the first that lights is drawn. epoch is Out.epoch while its hero and accent draw, starEpoch over the burst's
+-- star beat, sunburstEpoch over the rest of its bar, and sweepEpoch over the narrowing sweep's bar (each set
 -- only with its layers)
 export type Step = {
 	phase: LaserNames.Phase,
@@ -112,9 +119,10 @@ export type Step = {
 	shapeBar: number,
 	shapeBars: number,
 	turnBars: number,
-	holdBars: number,
 	hero: Layer?,
 	accent: Layer?,
+	heroFallbacks: { Layer },
+	accentFallbacks: { Layer },
 	star: Layer?,
 	sunburst: Layer?,
 	sweep: Layer?,
@@ -185,8 +193,8 @@ export type Engine = {
 	forced: { [string]: Layer },
 	forcedEpoch: { [string]: number },
 	sweepBars: number,
-	-- the hold a force blanks on (Score.HoldBars.Edm)
-	forceHold: number,
+	-- the hold every layer steps on (brief 55 item 19: the score's holdBeats)
+	holdBeats: number,
 	hops: { number },
 	chaseStep: number,
 	hitBeats: number,
@@ -222,12 +230,22 @@ function LaserDraw.key(level: string, shape: string): string
 	return string.format(KEY, level, shape)
 end
 
-function LaserDraw.draw(level: string, shape: string, layout: Layout, frame: Frame, members: { number }?): boolean
+function LaserDraw.draw(
+	level: string,
+	shape: string,
+	layout: Layout,
+	frame: Frame,
+	members: { number }?,
+	oneBeam: boolean?
+): boolean
 	local draw, typed = DRAW[level], SHAPE_OF[shape]
 	if draw == nil or typed == nil then
 		return false
 	end
-	return draw(typed :: Shape, layout, frame, members)
+	layout.oneBeam = oneBeam == true
+	local drawn = draw(typed :: Shape, layout, frame, members)
+	layout.oneBeam = false
+	return drawn
 end
 
 -- the level a shape plays at by its text (LaserNames.LevelOf), nil for no shape

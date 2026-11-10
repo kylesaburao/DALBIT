@@ -3,9 +3,9 @@
 -- (studio/club/tests/djscreens.luau) drives it; DjScreens.client.luau is the glue. Which screen is which, the level
 -- meter and the scrolling waveform from the shared beat grid and the track's energy, and a screen's one row of bars.
 --   DjScreenLevels.Names                 -- the parts' names: ECLIPSE's (Build.Club.djGear's in its DjGear chunk), the
---                                        -- stadium's (seoul_stadium_djgear.py's C_PLAYER_SCREEN and C_METER
---                                        -- ComponentType values, on SeoulNames.Attr.ComponentType, which a client
---                                        -- can't require)
+--                                        -- stadium's (seoul_stadium_djgear.py's C_PLAYER_SCREEN, C_METER and
+--                                        -- C_LAPTOP_SCREEN ComponentType values, on SeoulNames.Attr.ComponentType,
+--                                        -- which a client can't require)
 --   DjScreenLevels.Kind                  -- what a screen shows: Meter or Wave
 --   DjScreenLevels.eclipseScreen(name, parentName) -> Screen?   -- an ECLIPSE part's screen, nil for any other part
 --   DjScreenLevels.stadiumScreen(component) -> Screen?          -- a stadium part's screen by its ComponentType
@@ -81,7 +81,11 @@ local NAMES = table.freeze({
 	Chunk = "DjGear",
 	Part = table.freeze({ Screen = "Screen", LevelMeter = "LevelMeter", LaptopScreen = "LaptopScreen" }),
 	ComponentType = "ComponentType",
-	Component = table.freeze({ PlayerScreen = "player_screen", MixerScreen = "level_meter" }),
+	Component = table.freeze({
+		PlayerScreen = "player_screen",
+		MixerScreen = "level_meter",
+		LaptopScreen = "laptop_screen",
+	}),
 })
 
 local ECLIPSE: { [string]: Screen } = table.freeze({
@@ -93,6 +97,8 @@ local ECLIPSE: { [string]: Screen } = table.freeze({
 local STADIUM: { [string]: Screen } = table.freeze({
 	[NAMES.Component.PlayerScreen] = table.freeze({ kind = KIND.Wave, under = false }),
 	[NAMES.Component.MixerScreen] = table.freeze({ kind = KIND.Meter, under = false }),
+	-- as ECLIPSE's: the lid hangs its screen under itself, toward the DJ
+	[NAMES.Component.LaptopScreen] = table.freeze({ kind = KIND.Meter, under = true }),
 })
 -- a hash's range (RaveShared.hash), for a draw in 0 .. 1
 local HASH_RANGE = 2 ^ 31

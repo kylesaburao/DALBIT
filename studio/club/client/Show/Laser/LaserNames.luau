@@ -9,7 +9,7 @@
 --   LaserNames.LevelOf    each shape's level
 --   LaserNames.Genre      techno or edm (EDM and house)
 --   LaserNames.Phase      what a stretch of the score plays: between tracks, intro, calm, main, build, drop, rest
---                         (the calm look after a long high stretch) or dark
+--                         (the calm look after a long high stretch)
 --   LaserNames.Colour     a layer's colour role: the track pair's hero or accent colour, or white (hits only)
 --   LaserNames.ColourPairs the track colour pairs a score picks from: the room's two accents (RoomNames.Accent), each
 --                         way round, as { hero, accent }
@@ -49,7 +49,7 @@ export type Shape =
 	| "light_walls"
 	| "grid_ceiling"
 export type Genre = "techno" | "edm"
-export type Phase = "between" | "intro" | "calm" | "main" | "build" | "drop" | "rest" | "dark"
+export type Phase = "between" | "intro" | "calm" | "main" | "build" | "drop" | "rest"
 export type Colour = "hero" | "accent" | "white"
 export type ColourPair = { hero: RoomNames.RoomAccent, accent: RoomNames.RoomAccent }
 
@@ -148,7 +148,6 @@ local PHASE: {
 	Build: Phase,
 	Drop: Phase,
 	Rest: Phase,
-	Dark: Phase,
 } =
 	{
 		Between = "between",
@@ -158,7 +157,6 @@ local PHASE: {
 		Build = "build",
 		Drop = "drop",
 		Rest = "rest",
-		Dark = "dark",
 	}
 
 local COLOUR: { Hero: Colour, Accent: Colour, White: Colour } = { Hero = "hero", Accent = "accent", White = "white" }
