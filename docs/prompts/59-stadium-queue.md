@@ -31,6 +31,12 @@ tests and the gate, one Play per batch through the director.
 2. **The laser clean-up** (b1's open items in `docs/builders/b1.md`): split LaserPlan and the large Seoul production
    files before adding to them; the Edge posts and bar units (brief 51 items 48, 49); the flash gaps outside
    `FlashGuard.emitter`; the dead LaserGroups and rapid_fire code. No visible change except items 48 and 49.
+   - **Bar units on all four sets** (the user, 2026-11-10: "Bars on all four sets"): brief 51 item 48's slim bar with a
+     row of lenses, in today's housing finish, on the stadium's Centre posts, ECLIPSE's Booth and Walls sets (re-housed
+     from today's yoke; brief 55 item 24's top flange stays) and the new Edge posts (item 49). Turns: Seoul Production
+     and Building Lower/Eclipse.
+   - The flash gaps: b1 found them closed by b2's lamp commits (8f96da80, 56e0639b); only the dead `RoomMath` code is
+     left, and the dead-code branch removes it.
 3. **The fork's foot connector makes physical sense** (brief 56 item 68, its spec as written there): a bronze knuckle
    shoe with a socket on the branch's own axis, on a bearing plate wholly on the pier's head within the ring beam's top,
    bolt caps in a regular pattern; the top shoes under the edge beam checked and fixed the same way.
