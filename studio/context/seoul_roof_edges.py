@@ -95,7 +95,7 @@ LOCKED = rows.FLAG_STRUCTURAL
 GLOW_FLAGS = rows.FLAG_DECOR + rows.FLAG_NO_SHADOW
 TRIM_FLAGS = rows.FLAG_DECOR
 ROLE_EDGE_L, ROLE_EDGE_R = "edge_l", "edge_r"   # seoul_roof.ROLE_EDGE_L / ROLE_EDGE_R
-ROLE_MEET = "meet"                      # a mouth's far end where it runs on into its return: no spring, no plate
+ROLE_MEET = "meet"                      # a mouth's far end where it runs on into its return: a springer, no plate
 K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION = "tower", "role", "point", "dir", "section"   # roof_springs' keys
 K_POINTS = "points"                     # spine_curves' centre points (with K_TOWER and K_SECTION)
 SPINE_SIDES = (1.0, -1.0)               # an uplight each side of a spine, left then right of its run
@@ -205,13 +205,13 @@ class Wedge(NamedTuple):
 class EndFrame(NamedTuple):
     """A beam's end at a spring: the end face's centre and plan direction (into the beam), the inward across, the
     end plate (axis ends), the springer's two wedges (none where the first length is level, a return's) and where the
-    first oak length starts (axis). A meeting end (ROLE_MEET, seoul_roof_edges_return) is the station where a mouth
-    runs on into its return: its face and start the station, its plate collapsed onto it and its two wedges onto the
-    station's underside point (so a reader of the springing points finds the station); none of them is built. An end
-    cut skew to its beam (a return's on a member's face, seoul_roof_edges_return) carries the cut: its plate's plan
-    polygon (from the beam's outer side along the cut to its inner side, then back along the plate's inner face) and
-    the oak fill's between the plate and the length's square end, each over the beam's depth; its dir is the cut's
-    normal and its plate the cut's axis ends."""
+    first oak length starts (axis). A meeting end (ROLE_MEET, seoul_roof_edges_return) is where a mouth runs on into
+    its return: its face the level station there, its plate collapsed onto it (not built), its wedges the springer the
+    mouth's last length rises from, short of the station by the station's reveal. An end cut skew to its beam (a
+    return's on a member's face, seoul_roof_edges_return) carries the cut: its plate's plan polygon (from the beam's
+    outer side along the cut to its inner side, then back along the plate's inner face) and the oak fill's between the
+    plate and the length's square end, each over the beam's depth; its dir the cut's normal, its plate the cut's axis
+    ends."""
     tower: str
     role: str
     face: Vec
@@ -889,13 +889,14 @@ def _emit_beam(w: Any, rec: Record, m: Any, dims: Any, sid: str) -> None:
     """An edge beam's rows: a Mouth's, or a return's (seoul_roof_edges_return.Return, the same fields)."""
     oak, fin, glow = (rows.FINISH_PALETTE + s for s in (dims.OAK, dims.BRONZE, dims.GLOW))
     full, core = (dims.EDGE_W, dims.EDGE_H), (dims.EDGE_W - 2 * CORE_INSET, dims.EDGE_H - 2 * CORE_INSET)
-    for e in [e for e in m.ends if e.role != ROLE_MEET]:   # a meeting end builds nothing
+    for e in m.ends:
         if len(e.cut[0]) > 0:
             import seoul_roof_edges_return as arrival   # lazily: it reads this module back
 
             arrival.cut_rows(w, rec, (m.name, sid), e, (fin, oak), dims.EDGE_H)
             continue
-        _member(w, rec, (m.name, sid, C_END), e.plate, full, fin, LOCKED)
+        if e.role != ROLE_MEET:   # a meeting end builds its springer and no plate
+            _member(w, rec, (m.name, sid, C_END), e.plate, full, fin, LOCKED)
         for wd in e.wedges:
             _wedge(w, rec, (m.name, sid, C_SPRINGER), wd, fin, LOCKED)
     for ab in m.lengths:

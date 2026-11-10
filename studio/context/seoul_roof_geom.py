@@ -22,9 +22,10 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
         corner toward E of one of that tower's exposed rig members (Seat.members) runs along that member's side, and
         J0 is its middle. The return's end is cut parallel to that member's arrival face (arrival_face: its side on
         the corner toward E), params.landing_depth off it, so J is where that plane crosses the line E J0 (J0 itself
-        without a depth); between E's ray and J's bearing R is the chord's radius (RETURN_KIND), and the tower
-        edge starts at J, the chord it falls on cut there (tower_edge; the seat's own edge keeps its whole chain). R
-        stays single-valued and continuous at E and J.
+        without a depth); with params.landing_width, J moves along that plane so the end's shoe seats wholly on the
+        face (Shell._seated) and the return aims at it; between E's ray and J's bearing R is the chord's radius
+        (RETURN_KIND), and the tower edge starts at J, the chord it falls on cut there (tower_edge; the seat's own
+        edge keeps its whole chain). R stays single-valued and continuous at E and J.
     The edge height Z(theta): a tower's deck_z all along its edge and along a return to it; across a mouth
       Z = lerp(zA, zB, s) + (mouth_crown_z - lerp(zA, zB, 1/2)) A(s),
       A(s) = ((sin(pi s) + e) ** q - e ** q) / ((1 + e) ** q - e ** q), q = arch_power and e = arch_ease,
@@ -96,6 +97,8 @@ BOX_MARGIN = 1e-6         # studs: boxes_within's allowance past its tolerance
 FAN_MAX_REACH = 100.0     # a chord longer than this many times its nearer end's radius sends its chain to a whole scan
 ROOT_KIND, SPINE_KIND, TOWER_KIND, MOUTH_KIND, RETURN_KIND = "root", "spine", "tower", "mouth", "return"
 ARRIVAL_TOL = 1e-6        # radians: the arrival mouth's middle bearing lies this close to params.arrival_axis
+SEAT_STEPS = 8            # passes of the return's skew placing J (_seated): the cut's width settles far under
+                          # LANDING_TOL
 LANDING_TOL = 1e-3        # studs: a chain point this close to gap off a member's corner rounds it (slot_edge's
                           # bisection lands far closer)
 RIGHT, LEFT = "right", "left"   # a tower edge's clockwise and counter-clockwise ends, seen from the root
@@ -124,6 +127,8 @@ class Params(NamedTuple):
     landing_depth: Optional[float] = None    # the return's end stands this far off the arrival face of the member
                                              # it lands on (answer 142's shoe depth): J is where that plane crosses
                                              # the return's line (None: J the chord's middle)
+    landing_width: Optional[float] = None    # the return beam's width (with landing_margin: its end's shoe seats
+    landing_margin: Optional[float] = None   # wholly on the face, its lip this wide round the cut; _on_cut)
 
 
 class Seat(NamedTuple):
@@ -605,6 +610,7 @@ class Shell:
         face = None if self.params.landing_depth is None else arrival_face(member, point_e)
         if face is not None:
             j = self._on_cut(point_e, j, face, key)
+            j = j if self.params.landing_width is None else self._seated(point_e, j, (face, member[2]))
         if ccw_from(e.a0, self.bearing(j)) >= ccw_from(e.a0, self.seats[nxt].spine_angle):
             raise ValueError("seoul_roof_geom: the return's landing %r lies at or past %s's spine" % (j, key))
         self.edges[nxt] = self._chain_edge([j] + e.chain[at:])
@@ -618,6 +624,23 @@ class Shell:
             raise ValueError("seoul_roof_geom: the return runs away from or along %s's arrival face" % key)
         t = (self.params.landing_depth - ((e[0] - c[0]) * n[0] + (e[1] - c[1]) * n[1])) / along
         return (e[0] + d[0] * t, e[1] + d[1] * t)
+
+    def _seated(self, e: Point2, j: Point2, face: tuple[tuple[Point2, Point2], Point2]) -> Point2:
+        """J moved along the cut plane so the end's shoe seats wholly on the arrival face: the cut's middle (the
+        spring's point) landing_depth off the face and the shoe's half-width (the cut's, landing_width over the skew's
+        cosine, halved, and landing_margin) in from the face's outer end (the member's corner, the face running back
+        from it against the member's outward normal); J the cut's end that far again on, the return aimed from E at
+        it (SEAT_STEPS passes of the skew)."""
+        (c, n), out = face
+        back = (-out[0], -out[1])
+        width, margin = self.params.landing_width, self.params.landing_margin
+        for _ in range(SEAT_STEPS):
+            d = unit2(_sub(j, e))
+            cut = width / abs(d[0] * n[0] + d[1] * n[1])
+            reach = cut + (0.0 if margin is None else margin)   # the face's end to J: the cut and the lip
+            j = (c[0] + n[0] * self.params.landing_depth + back[0] * reach,
+                 c[1] + n[1] * self.params.landing_depth + back[1] * reach)
+        return j
 
     def _mouth_mid(self, k: int) -> float:
         start, width = self._mouth_range(k)
