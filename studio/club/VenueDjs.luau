@@ -29,6 +29,9 @@
 -- the hype DJ in slot j stand j + 1. A DJ keeps its stand index from set to set.
 -- Playing: the stand DjRotation.playing gives for the play; its DJ is the one playing (adapters.role true; every other
 -- DJ false), the DJ DjRoster.at names for that slot when it swaps. Spawning gives each body its role for the start.
+-- The stage (brief 53 items 3 and 14, for the clients' DJ front lights): adapters.stage(set, stand) gives the set the stage
+-- stands at (its DjSet's Set number) and the stand playing there, once before the start spawns and again at each track change
+-- that moves either; at a change of set it moves as the walk starts, with that set's first track.
 -- The group walk: when the play's run is at another set, every DJ on its stand there (a DJ swapping in may already stand
 -- at the new set) walks DjRotation.bandPath from its stand to the same stand at the new set, round the side o.djs.WalkVia
 -- names (o.djs.Lane and Step), then faces the new set's Facing. A change while a walk is under way finishes it at once (place onto its target, facing its set's Facing); a
@@ -103,6 +106,8 @@ export type Adapters<Look, Body> = {
 	play: (body: Body, moveName: string) -> (),
 	-- whether body is the DJ playing now (called only when that changes)
 	role: (body: Body, playing: boolean) -> (),
+	-- the set the stage stands at (its DjSet's Set number) and the stand playing there (called only when either changes)
+	stage: (set: number, stand: number) -> (),
 	-- each subscribes and returns its disconnect
 	trackChanged: (callback: (track: TrackId) -> ()) -> () -> (),
 	onDrop: (callback: () -> ()) -> () -> (),
@@ -277,6 +282,8 @@ type Live<Body> = {
 	stands: { [number]: number },
 	swaps: DjSwaps.Swaps?,
 	playingCast: number,
+	-- the set number and stand last given to adapters.stage
+	staged: { set: number, stand: number },
 	warnOnce: (string) -> (),
 }
 -- a DJ's walk to the other set under way: its target (a done for a walk no longer under way is stale)
@@ -333,6 +340,15 @@ local function connect<Look, Body>(o: Opts<Look, Body>, live: Live<Body>): Runne
 		end
 	end
 
+	-- the stage for the play now, given when it moved
+	local function passStage()
+		local set, stand = o.sets[state.set].Set, state.playing
+		if set ~= live.staged.set or stand ~= live.staged.stand then
+			live.staged.set, live.staged.stand = set, stand
+			ad.stage(set, stand)
+		end
+	end
+
 	-- the DJ playing for the play now
 	local function passRole()
 		local cast = castAt(state.playing, state.play, live.plan)
@@ -374,6 +390,7 @@ local function connect<Look, Body>(o: Opts<Look, Body>, live: Live<Body>): Runne
 		end
 		state.playing = DjRotation.playing(state.play, live.onStage)
 		passRole()
+		passStage()
 	end
 
 	local function onDrop()
@@ -439,6 +456,9 @@ local function runVenue<Look, Body>(
 	local bodies: { [number]: Body } = {}
 	local stands: { [number]: number } = {} -- the stand of each DJ on stage without swaps (cast i at stand i)
 	local playingCast = castAt(state.playing, state.play, plan)
+	-- given before the spawns, which may yield
+	local staged = { set = o.sets[state.set].Set, stand = state.playing }
+	ad.stage(staged.set, staged.stand)
 	local function lookOf(i: number): Look
 		return if i == HEADLINER then o.djs.Cast.Headliner else o.djs.Cast.Hype[i - HEADLINER]
 	end
@@ -492,6 +512,7 @@ local function runVenue<Look, Body>(
 		stands = stands,
 		swaps = swaps,
 		playingCast = playingCast,
+		staged = staged,
 		warnOnce = warnOnce,
 	})
 end

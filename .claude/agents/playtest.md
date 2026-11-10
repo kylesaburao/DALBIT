@@ -22,6 +22,13 @@ Client data models).
 - Never change `HttpService.HttpEnabled`, and never load code over HTTP or from a local server. Paste code into
   `execute_luau`. **The one exception** (the user, 2026-11-02: "Permit the agent to turn on/off HTTP"): a playtest running the music band logger in TestPlace2 (placeId 72231162201649) may set `HttpService.HttpEnabled` true for that run and must set it back to false before its report. Nowhere else, never in MOONLIGHT or another test place.
 
+**Error gate first** (the user, 2026-11-09: "Play test runs need to confirm no errors before they spend time running a
+playtest. I shouldn't need to surface these issues"): right after Play starts, and again once the player stands in the
+area under test (for a venue: inside it with its show running), read `get_console_output` on the Client and Server.
+Any error or stack trace from a game script (anything but the known Studio DataStore and API-access lines) stops the
+run: stop Play, confirm Edit, and report at once with the quoted error and its trace, every checklist item NOT RUN.
+Don't work around it or carry on with the other items.
+
 **During the run**
 - Every `execute_luau` call stays short, a few seconds at most. Never put a long `task.wait` inside a call.
 - For anything that unfolds over minutes (a visit, a set, an NPC evening), install a server-side recorder

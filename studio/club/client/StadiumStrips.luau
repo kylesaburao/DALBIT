@@ -30,13 +30,15 @@
 --                   attributes (per part name or domain); a bars or reveals key with no fixture; a rig with no section,
 --                   for the lines; and, at the first write, the fixtures with no part yet (no Stadium section is one such
 --                   case) and no underside line yet (not streamed in, or the generator's chunk name changed)
---   StadiumStrips.write(s, led, share, accent, t, steady, level, hit?)
---     ClubRigLed.show over the walls: led the room's levels by key (nil: every wall's own pattern and lift), t the song
+--   StadiumStrips.write(s, led, share, accent, t, steady, level, hit?, pattern?)
+--     ClubRigLed.show over the walls: led the room's levels by key (nil: pattern's, StadiumLedPatterns' ring runs' levels
+--     by key, nil or a wall it leaves out: every wall's own pattern and lift), t the song
 --     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: share of the way
 --     toward accent (the colour key VenueColours.stripTint gives), share nil giving the built colour. A panel's colour is written only on a step
 --     change. hit (VenueLevel.hit; nil: none, level as it is) lifts the strips: their pattern's level through
 --     VenueLevel.lifted at look.ledKnee, and led's own levels, which ClubRigLed shows in place of the pattern, held at least
---     hit times look.ledPeak (led's lists are RoomLed's, filled again each frame). No allocation but a colour's first making
+--     hit times look.ledPeak (led's lists are RoomLed's, filled again each frame). pattern's levels are shown as given: the
+--     ring patterns take a drop's hit themselves, through their flash limit. No allocation but a colour's first making
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
 --     back too, so one that returns is bound at its built values
 --   StadiumStrips.counts(s) -> (parts, runs): the parts bound and the tagged runs held
@@ -466,7 +468,8 @@ function StadiumStrips.write(
 	t: number,
 	steady: boolean,
 	level: number,
-	hit: number?
+	hit: number?,
+	pattern: { [string]: { number } }?
 )
 	if not s.written then
 		s.written = true
@@ -480,7 +483,7 @@ function StadiumStrips.write(
 			raise(led, hit * look.ledPeak)
 		end
 	end
-	ClubRigLed.show(s.walls, look, t, false, steady, shown, led)
+	ClubRigLed.show(s.walls, look, t, false, steady, shown, if led ~= nil then led else pattern)
 	writeColours(s, share, accent)
 end
 
