@@ -1,35 +1,43 @@
-"""The Seoul 2100 stadium's outer wall (brief 56, items 4 to 6, 9, 12, 13, 15, 16, 19, 34 to 37, 39, 43 and 44; w1's
-contract, docs/detail-notes/56-stadium-walls/contract.md): the wall that carries the roof, in the roof's own
-vocabulary, as rows on the section's seoul_rows writer. The drum (seoul_stadium_drum) keeps the oak base, the end
-screens, the foot band and the concourse; the forks over the ring beam are seoul_stadium_wall_forks'.
+"""The Seoul 2100 stadium's outer wall (brief 56, items 4 to 6, 9, 12, 13, 15, 16, 19, 34 to 37, 39, 43, 44, 49 to 56
+and 60; w1's contract, docs/detail-notes/56-stadium-walls/contract.md): the wall that carries the roof, in the roof's
+own vocabulary, as rows on the section's seoul_rows writer. The drum (seoul_stadium_drum) keeps the base
+(seoul_stadium_wall_base), the end screens, the foot band and its warm wash, and the concourse; the forks over the
+ring beam are seoul_stadium_wall_forks'.
 
-What it owns (models Wall01..WallNN: seoul_stadium_drum.SECTORS equal sectors from archive 0 degrees, Atomic, parent 0)
+What it owns (models Wall01..WallNN: seoul_stadium_drum.SECTORS equal sectors from archive 0 degrees, Atomic, parent 0;
+and the white show lines' models, seoul_stadium_wall_strips)
 - the outer piers (seoul_stadium_wall_piers): one per built bearing of seoul_stadium_wall_grid's table, PIER_W across
   and PIER_D deep on wdims.pier_r(ctx), from a bronze shoe with brass bolt caps (at grade on the foot band, on the
-  joint beam over a joint, on the arch beam on the arch) to the ring beam's underside, its oak in lifts round a bronze
-  core showing as a reveal, its head running on either side of the ring beam to its top. The arrival's two piers stand
-  at the archive portal jambs' radius in their place, rising to the ring beam's top, tied to the ring beam at its
-  height.
+  joint beam over a joint, on the arch beam on the arch) to the ring beam's underside: fluted Charcoal concrete below
+  the concourse roof's top, part of the base, and oak in lifts above it (item 54), each round a core showing as a
+  reveal; its head running on either side of the ring beam to its top. The arrival's two piers stand at the archive
+  portal jambs' radius in their place, rising to the ring beam's top, tied to the ring beam at its height.
 - the ring beam (seoul_stadium_wall_beams): full round, wdims.ring_beam_r(ctx) by wdims.ring_beam_z(ctx), oak lengths
   per facet jointed at every bay line by a reveal where a bronze core shows, capped in Stainless shingle courses (bare
-  over each pier bearing for the forks' feet), a steady warm Glow line under it with a Kit.Light.Soffit about every
-  seoul_roof_edges.LIGHT_PITCH.
+  over each fork's bearing plate), a white RING_LINE show line under it (item 55) and a warm Kit.Light.Soffit on its
+  underside about every seoul_roof_edges.LIGHT_PITCH (item 60).
 - the joint beams (seoul_stadium_wall_beams): one oak beam across each joint, wdims.joint_beam_r(ctx), its top at the
-  tower ring's top, down to the concourse roof's top it sits on (at least JOINT_BEAM_H deep), from the flanking grade pier's face (or the joint's edge where the flank is on
-  the arch) to the other, jointed as the ring beam.
+  tower ring's top, down to the concourse roof's top it sits on (at least JOINT_BEAM_H deep), from the flanking grade
+  pier's face (or the joint's edge where the flank is on the arch) to the other, jointed as the ring beam.
 - the arch beam (seoul_stadium_wall_beams): on today's arch line (seoul_stadium_drum.Arch) in the ring beam's radial
   band, ARCH_BEAM_H deep, its top stopping at the ring beam's underside where it would pass it (item 43), jointed at
-  the bay lines, with a steady Glow line under it.
-- the louvres (seoul_stadium_wall_louvres): oak blades at the fins' pitch (seoul_stadium_drum.FIN_STEP, FIN_T thick) on
-  wdims.louvre_r(ctx), from the concourse roof's top (the joint beam's top over a joint) to the ring beam's underside,
-  less the arch beam (they stop under it and stand on it) and stopping under the terraces' end screens.
+  the bay lines, with a broad white ARCH_LINE show line under it (item 56).
+- the louvres (seoul_stadium_wall_louvres): dark bronze blades wdims.LOUVRE_T thick at the fins' pitch
+  (seoul_stadium_drum.FIN_STEP) on wdims.louvre_r(ctx), from the concourse roof's top (the joint beam's top over a
+  joint) to the ring beam's underside, less the arch beam (they stop under it and stand on it) and stopping under the
+  terraces' end screens, each with a white LOUVRE_EDGE show line on its inner edge (item 52).
+- the band and the lit grooves (seoul_stadium_wall_band): the broad white BAND round the drum at the concourse roof
+  line, on the base and round each grade pier (item 51), and the BASE_GROOVE lines in the base's lit grooves (item 50).
+Every show line is Tower white (item 53), one strip a sample, written by seoul_stadium_wall_strips.
 
 API
-- build(ctx, w, openings) -> {RECORD_KEY: {RECORD_MODELS: {name: index}}}: every row through the writer w.
+- build(ctx, w, openings) -> {RECORD_KEY: {RECORD_MODELS: {name: index}}} (the Wall sector models): every row through
+  the writer w.
 - emit(ctx, w) -> (Record, Plan): the same, returning what the checks read.
 - checks(ctx, tables) -> list[(bool, str)]: seoul_stadium_wall_checks' (item 26).
-- Plan(ctx): every value the builders share (metres unless named), Record(w): the models, Meta rows and part lists,
-  and ray_box (a box on a bearing's frame) and facet_quad (a plan quad on a facet), the shared emitters.
+- Plan(ctx): every value the builders share (metres unless named), Record(w): the models, Meta rows, part lists and the
+  strips gathered (rec.strips), ray_args (a box on a bearing's frame, as the writer's arguments), ray_box (one written)
+  and facet_quad (a plan quad on a facet), the shared emitters.
 
 Units: archive metres and degrees, as the drum's; stud values from seoul_stadium_wall_dims and seoul_roof_dims are
 turned into metres through ctx (Plan.m); plan studs only through ctx.
@@ -51,6 +59,7 @@ import seoul_stadium_joints as joints
 import seoul_stadium_parts as parts
 import seoul_stadium_wall_dims as wdims
 import seoul_stadium_wall_grid as grid
+import seoul_stadium_wall_strips as strips
 
 Point = drum.Point
 Check = tuple[bool, str]
@@ -62,7 +71,8 @@ HOUSE_ID = drum.HOUSE_ID
 H_PIER, H_RING, H_JOINT, H_ARCH, H_LOUVRE = "outer_pier", "ring_beam", "joint_beam", "arch_beam", "louvre"
 C_PIER, C_PIER_CORE, C_PIER_BAND, C_SHOE, C_BOLT = "pier_oak", "pier_core", "pier_band", "pier_shoe", "bolt_cap"
 C_SADDLE, C_TIE = "pier_saddle", "pier_tie"
-C_BEAM, C_CORE, C_SHINGLE, C_RAISED, C_LINE = "beam_oak", "beam_core", "shingle", "raised_tile", "light_line"
+C_PIER_BASE, C_PIER_BASE_CORE = "pier_base", "pier_base_core"
+C_BEAM, C_CORE, C_SHINGLE, C_RAISED = "beam_oak", "beam_core", "shingle", "raised_tile"
 C_LOUVRE = "louvre"
 MODEL_WALL = "Wall%02d"
 SECTORS = drum.SECTORS
@@ -74,17 +84,16 @@ OAK = rows.FINISH_PALETTE + rdims.OAK
 BRONZE = rows.FINISH_PALETTE + rdims.BRONZE
 BRASS = rows.FINISH_PALETTE + rdims.BRASS
 SKIN = rows.FINISH_PALETTE + rdims.SKIN
-GLOW = rows.FINISH_PALETTE + rdims.GLOW
+CHARCOAL = drum.CHARCOAL                # item 54: the piers below the concourse roof's top, part of the base
 LOCKED = rows.FLAG_STRUCTURAL
 TRIM = rows.FLAG_DECOR
-GLOW_FLAGS = rows.FLAG_DECOR + rows.FLAG_NO_SHADOW
-LINE_LIGHT = redges.LINE_LIGHT_KIND     # Kit.Light.Soffit, as under the roof's edge beams
+LINE_LIGHT = redges.LINE_LIGHT_KIND     # Kit.Light.Soffit, as under the roof's edge beams: the ring beam's warm wash
 LINE_FACE = redges.LINE_LIGHT_FACE
 NO_COLOUR = redges.NO_COLOUR
 
 # --- this module's values ---------------------------------------------------------------------------------------------
-PIER_LIFTS = 3            # item 44: an outer pier at grade stands in three oak lifts (survey 5's detail recipe); a
-#                           raised pier takes as many lifts of that height as fit
+PIER_LIFTS = 3            # item 44: an outer pier at grade stands in three oak lifts above the concourse roof's top
+#                           (survey 5's detail recipe); a raised pier takes as many lifts of that height as fit
 SHINGLE_MAX = rdims.RIB_PITCH * rskin.PIECE_MAX_OF_PITCH   # item 44: a cap shingle at most as long as the roof's
 SHINGLE_COURSES = 2       # item 6: two courses across the ring beam's top, each a shingle thicker than the one outside
 #                           it, stepping up inward as the roof's courses rise to its centre
@@ -173,8 +182,11 @@ class Plan:
         self.reveal = self.m(redges.JOINT_REVEAL)
         self.inset = self.m(redges.CORE_INSET)
         self.shoe_h = drum.pier_shoe_top(ctx) - dims.SLAB_TOP
-        self.lift_h = (self.ring_z[0] - drum.pier_shoe_top(ctx)) / PIER_LIFTS
+        self.lift_h = (self.ring_z[0] - dims.CONCOURSE_ROOF_TOP) / PIER_LIFTS
         self.joints = self._joints(stadium.joints_at(ctx))
+        self.drum = drum.Plan(ctx)
+        self.band_z = strips.band_z(ctx)
+        self.line_t, self.line_w = strips.line_t(ctx), strips.line_w(ctx)
 
     def m(self, studs: float) -> float:
         """Plan studs to archive metres."""
@@ -225,6 +237,8 @@ class Record:
         self.kinds: dict[int, str] = {}      # part -> its component
         self.piers: dict[float, str] = {}    # bearing -> the pier's kind, as built
         self.louvres: list[int] = []
+        self.strips = strips.Strips()
+        self.written: dict[str, int] = {}    # role -> strips written
         self.lights = 0
         self.dropped = 0
         for n in range(1, SECTORS + 1):
@@ -251,16 +265,22 @@ def _kw(st: drum.Style) -> dict[str, Any]:
     return {"finish": st.finish, "meta": st.meta, "flags": st.flags, "model": st.model}
 
 
+def ray_args(ctx: Any, deg: float, t: tuple[float, float], r: tuple[float, float],
+             z: tuple[float, float]) -> drum.BoxArgs:
+    """The writer's box arguments for a box on bearing deg's frame: t across (CCW positive), r out along it, z up
+    (metres)."""
+    px, py = ctx.xy(*at(deg, (t[0] + t[1]) / 2, (r[0] + r[1]) / 2))
+    return (px, py, ctx.z((z[0] + z[1]) / 2), ctx.studs(r[1] - r[0]), ctx.studs(t[1] - t[0]), ctx.studs(z[1] - z[0]),
+            ctx.yaw(deg), 0.0, 0.0)
+
+
 def ray_box(ctx: Any, rec: Record, deg: float, t: tuple[float, float], r: tuple[float, float],
             z: tuple[float, float], st: drum.Style, component: str) -> Optional[int]:
-    """A box on bearing deg's frame: t across (CCW positive), r out along it, z up (metres); None when a side is under
-    seoul_stadium_drum.MIN_PIECE."""
+    """A box on bearing deg's frame (ray_args), written; None when a side is under seoul_stadium_drum.MIN_PIECE."""
     if min(t[1] - t[0], r[1] - r[0], z[1] - z[0]) < drum.MIN_PIECE:
         rec.dropped += 1
         return None
-    px, py = ctx.xy(*at(deg, (t[0] + t[1]) / 2, (r[0] + r[1]) / 2))
-    i = rec.w.box(px, py, ctx.z((z[0] + z[1]) / 2), ctx.studs(r[1] - r[0]), ctx.studs(t[1] - t[0]),
-                  ctx.studs(z[1] - z[0]), ctx.yaw(deg), 0.0, 0.0, **_kw(st))
+    i = rec.w.box(*ray_args(ctx, deg, t, r, z), **_kw(st))
     rec.add(st.model, [i])
     rec.kinds[i] = component
     return i
@@ -284,7 +304,8 @@ def note(rec: Record, before: int, component: str) -> None:
 
 # --- the build ------------------------------------------------------------------------------------------------------
 def emit(ctx: Any, w: Any) -> tuple[Record, Plan]:
-    import seoul_stadium_wall_beams as beams  # the builders import this module, so they load where they run
+    import seoul_stadium_wall_band as band  # the builders import this module, so they load where they run
+    import seoul_stadium_wall_beams as beams
     import seoul_stadium_wall_louvres as louvres
     import seoul_stadium_wall_piers as piers
 
@@ -293,6 +314,8 @@ def emit(ctx: Any, w: Any) -> tuple[Record, Plan]:
     beams.build(ctx, rec, plan)
     piers.build(ctx, rec, plan)
     louvres.build(ctx, rec, plan)
+    band.build(ctx, rec, plan)
+    rec.written = rec.strips.write(rec)
     return rec, plan
 
 
