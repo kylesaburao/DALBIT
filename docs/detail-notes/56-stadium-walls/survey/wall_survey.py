@@ -1036,9 +1036,9 @@ def findings(d):
         "- Over the joints (item 19b) the piers' footprints lie over each tower's crescent (s4's lobby neck between "
         "the seam and the face), not on the foot ring: their distance to the ring outline is %s. What carries them "
         "at the ring top (%s) is the lobby's neck roof under the opening head, not a ring beam on the ring." % (
-            _f(d["joints"][0]["ring_top_z"]),
             ", ".join("%s %s" % (_f(p["bearing"], 0), _f(next(v for k, v in p["checks"].items()
-                                                              if k.endswith("foot ring")), 2)) for p in joint_piers)),
+                                                              if k.endswith("foot ring")), 2)) for p in joint_piers),
+            _f(d["joints"][0]["ring_top_z"])),
         "- At-grade piers beside a foot ring stand %s from it (the terraces' PLANTER_W gap); beside a joint's end "
         "post %s, its wedge %s; beside an exit %s from its frame and %s from the 12-stud lane." % (
             _f(min(v for p in piers if p["kind"] != KIND_JOINT for k, v in p["checks"].items()
