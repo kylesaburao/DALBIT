@@ -47,6 +47,9 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      merge is clean and where main changed no line or entry the candidate itself changed (for example other entries
      in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only when the
      merge had conflicts, or main changed a line or entry the candidate also changed.
+     Generated output (PreparedNumerics, SeoulPlan*, SeoulShowPlan, SeoulNames and the like) never counts as shared
+     (the user, 2026-11-09): regenerate it on the merged main, then rerun only the freshness and `--check` steps and the
+     candidate's own suites. A conflict in a source file still means a full rerun.
   7. **A merge train on a shared integration branch** (the director, 2026-11-03, on the user's "identify optimization or
      improvement on coordination, and apply it", after five builders' full suites queued on one saturated pool and one
      was killed after 33 of 335 suites): when several builders feed one integration branch (brief 42's `seoul`), only its
