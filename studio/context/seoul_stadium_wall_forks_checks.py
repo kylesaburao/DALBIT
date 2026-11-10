@@ -6,6 +6,9 @@ The suite: python3 studio/context/tests/seoul_stadium_wall_forks_test.py (with t
 API
     checks(ctx, tables, lay) -> [(passed, message)]: seoul_stadium_wall_forks.checks' lines (its docstring).
     fork_clearances(ctx) -> {forks.RIB_CLEAR, forks.TOWER_EDGE_CLEAR}: seoul_stadium_wall_forks' (its docstring).
+    The feet (item 68): every foot socket's base on its branch's axis within FIT_TOL; every bearing plate's corners on
+    the ring beam's top inside its faces and within the pier's width either side of its bearing (the largest overhang
+    reported); every plate cap's axis square to its plate, seated on its top and inside it.
     Pure parts, rows passed in: family_rows(models, parts, metas) -> {component: [row index]};
     least_distance(solids_a, solids_b, reach) -> studs (reach when none is nearer); end_shoes(lay) -> the indices of
     each beam's first and last shoe; lowest_face(points) -> a box's most downward face; below(face, depth) -> that
@@ -19,7 +22,10 @@ from typing import Any, Sequence
 
 import seoul_roof_edges as redges
 import seoul_rows as rows
+import seoul_stadium_dims as sdims
+import seoul_stadium_wall_dims as wd
 import seoul_stadium_wall_forks as forks
+import seoul_stadium_wall_forks_geom as geom
 
 Check = tuple[bool, str]
 INFO = True
@@ -147,8 +153,8 @@ def checks(ctx: Any, tables: dict[str, Any], lay: Any) -> list[Check]:
     fam = family_rows(dec)
     if not fam:
         return [(False, PREFIX + "no row in a %s model" % forks.FAMILY.MODEL_PREFIX)]
-    return (_count_lines(dec, fam, lay) + _chunk_lines(dec) + _landing_lines(dec, fam, lay)
-            + _roof_lines(ctx, dec, fam))
+    return (_count_lines(dec, fam, lay) + _chunk_lines(dec) + _foot_lines(ctx, dec, fam, lay)
+            + _landing_lines(dec, fam, lay) + _roof_lines(ctx, dec, fam))
 
 
 def _count_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Check]:
@@ -174,6 +180,104 @@ def _chunk_lines(dec: Decoded) -> list[Check]:
     big = sorted((n, m) for m, n in per.items() if n > seoul_plan.CHUNK)
     return [(len(big) == 0, PREFIX + "%d models, every one at most %d parts (over: %s)" % (
         len(per), seoul_plan.CHUNK, big[:MAX_LISTED]))]
+
+
+# --- the feet (item 68) -----------------------------------------------------------------------------------------------
+Pt = tuple[float, float, float]
+
+
+def _axes(dec: Decoded, i: int) -> tuple[Pt, list[Pt], list[float]]:
+    """A box or cylinder row's centre, its local X, Y and Z unit axes and its sizes along them (seoul_rows.corners'
+    order: corner k has bit (2 - axis) of k set on the axis' far face)."""
+    c = rows.corners(dec.parts[i - 1])
+    centre = tuple(sum(p[k] for p in c) / len(c) for k in range(3))
+    out, size = [], []
+    for step in (4, 2, 1):
+        d = [c[step][k] - c[0][k] for k in range(3)]
+        n = math.sqrt(sum(x * x for x in d))
+        out.append((d[0] / n, d[1] / n, d[2] / n))
+        size.append(n)
+    return centre, out, size
+
+
+def _dot(a: Sequence[float], b: Sequence[float]) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _off_line(p: Sequence[float], centre: Sequence[float], d: Sequence[float]) -> float:
+    q = [p[k] - centre[k] for k in range(3)]
+    t = _dot(q, d)
+    return math.sqrt(max(0.0, _dot(q, q) - t * t))
+
+
+def _socket_gaps(dec: Decoded, fam: dict[str, list[int]]) -> list[float]:
+    """Per socket base, how far its axis (its two end faces' centres) stands off the axis of the branch of its own
+    fork it runs along (the branch row whose axis it is most nearly parallel to)."""
+    branches = _by_source(dec, fam.get(forks.FAMILY.BRANCH, []))
+    out = []
+    for sid, idx in _by_source(dec, fam.get(forks.FAMILY.SOCKET, [])).items():
+        lines = [_axes(dec, i) for i in branches.get(sid, [])]
+        for i in idx:
+            c, ax, size = _axes(dec, i)
+            if not lines:
+                out.append(math.inf)
+                continue
+            bc, bax, _ = max(lines, key=lambda line: abs(_dot(line[1][0], ax[0])))
+            ends = [[c[k] + s * ax[0][k] * size[0] / 2 for k in range(3)] for s in (-1.0, 1.0)]
+            out.append(max(_off_line(e, bc, bax[0]) for e in ends))
+    return out
+
+
+def _past_top(ctx: Any, lay: Any, p: Sequence[float], bearing: float) -> float:
+    """How far a plan point stands outside the ring beam's top (a dims.RING_FACETS-gon ring on dims.RING_PHASE) or the
+    pier's head's width either side of its bearing (0 inside)."""
+    a0, a1 = wd.ring_beam_r(ctx)
+    facet = geom.FULL_TURN / sdims.RING_FACETS
+    deg = geom.bearing_of(lay.frame, p)
+    mid = sdims.RING_PHASE + (math.floor((deg - sdims.RING_PHASE) / facet) + 0.5) * facet
+    r = math.hypot(p[0] - lay.frame.root[0], p[1] - lay.frame.root[1])
+    proj = r * math.cos(math.radians(deg - mid))
+    along = abs(r * math.sin(math.radians(geom.wrap(deg - bearing))))
+    return max(0.0, a0 - proj, proj - a1, along - wd.PIER_W / 2)
+
+
+def _foot_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Check]:
+    """Each foot socket on its branch's axis; each bearing plate on the ring beam's top inside it and the pier's
+    width; each plate cap square to its plate, on its top, inside it."""
+    gaps = _socket_gaps(dec, fam)
+    bearing = {forks.FORK_ID % f.n: f.bearing for f in lay.forks}
+    top = wd.ring_beam_z(ctx)[1]
+    plates = _by_source(dec, fam.get(forks.FAMILY.BASE, []))
+    caps = _by_source(dec, fam.get(forks.FAMILY.BOLT, []))
+    over, seat, tilt, cap_off, n_caps = 0.0, 0.0, 0.0, 0.0, 0
+    for sid, i in ((sid, i) for sid, idx in plates.items() for i in idx):
+        pts = rows.corners(dec.parts[i - 1])
+        over = max([over] + [_past_top(ctx, lay, q, bearing[sid]) for q in pts])
+        seat = max(seat, abs(min(q[2] for q in pts) - top))
+        c, ax, size = _axes(dec, i)
+        k = min(range(3), key=lambda j: size[j])
+        normal = ax[k] if ax[k][2] > 0 else tuple(-x for x in ax[k])
+        face = _dot(c, normal) + size[k] / 2
+        for j in caps.get(sid, []):
+            cc, cax, csize = _axes(dec, j)
+            n_caps += 1
+            tilt = max(tilt, 1.0 - abs(_dot(cax[0], normal)))
+            low = _dot(cc, normal) - csize[0] / 2
+            inside = max(abs(_dot([cc[m] - c[m] for m in range(3)], ax[q])) + csize[1] / 2 - size[q] / 2
+                         for q in range(3) if q != k)
+            cap_off = max(cap_off, abs(low - face), inside)
+    worst = max(gaps, default=math.inf)
+    want = sum(len(f.branches) for f in lay.forks)
+    return [(len(gaps) == want and worst <= redges.FIT_TOL,
+             PREFIX + "every foot socket on its branch's axis: %d of %d, the furthest off %.4f (at most FIT_TOL %g)"
+             % (len(gaps), want, worst, redges.FIT_TOL)),
+            (len(plates) == len(lay.forks) and over <= redges.FIT_TOL and seat <= redges.FIT_TOL,
+             PREFIX + "every bearing plate on the ring beam's top (furthest off %.4f), inside it and the pier's width "
+             "either side of its bearing: the largest overhang %.4f (at most FIT_TOL %g)" % (seat, over,
+                                                                                           redges.FIT_TOL)),
+            (n_caps == 4 * len(plates) and tilt <= redges.FIT_TOL and cap_off <= redges.FIT_TOL,
+             PREFIX + "every plate's %d bolt caps square to it (the most tilted %.2e), seated on its top and inside it "
+             "(furthest off %.4f)" % (n_caps, tilt, cap_off))]
 
 
 def _by_source(dec: Decoded, idx: Sequence[int]) -> dict[str, list[int]]:
