@@ -11,7 +11,7 @@ Lower/BarLounge count 2793 checksum 287350336
 Lower/BarLounge/Props count 84 checksum 823953028
 Lower/Communal count 1615 checksum 973015652
 Lower/Communal/Props count 378 checksum 460972064
-Lower/Eclipse count 5336 checksum 859251206
+Lower/Eclipse count 5346 checksum 322535659
 Lower/Eclipse/Props count 686 checksum 888871161
 Lower/GlassBar count 35 checksum 93953869
 Lower/HwaCeiling count 326 checksum 747263209
@@ -53,4 +53,4 @@ Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
 Stair count 56 checksum 230857394
 Structure count 443 checksum 967227558
-(total) count 55829 checksum 191782623
+(total) count 55839 checksum 164495379
