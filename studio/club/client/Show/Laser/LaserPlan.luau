@@ -4,9 +4,11 @@
 -- rig(input) builds a venue's record once, cheaply: its layout (LaserField.layout, each emitter's window its span,
 -- which the shapes hold targets to: brief 55 items 30 and 31), its spans (the input's), its beam cap, and every
 -- shape's members from the layout: the live lasers in azimuth order (layout.order) at every level, the venue's core
--- (layout.core) for a roof shape (LaserVenueShapes.Roof), each with the most beams one lights (1 for a
--- shape that lights one beam per laser, LaserVenueShapes.OneBeam; else the most fan beams of its members,
--- LaserField.fanBeams).
+-- (layout.core) for a roof shape (LaserVenueShapes.Roof), less at the venue level each laser that can never light the
+-- shape (LaserVenueShapes.canLight: a laser whose halo point opposite stands behind it is left out of the halo, as
+-- brief 55 item 32 leaves a laser out of the star, so thinning and turns pick only lasers that light it), each with
+-- the most beams one lights (1 for a shape that lights one beam per laser, LaserVenueShapes.OneBeam; else the most fan
+-- beams of its members, LaserField.fanBeams).
 -- compile builds the track's SectionMap and LaserScore, then turns each score slot into a stretch (LaserDraw.Step) of
 -- layers:
 --   - a layer's shape is the slot's; a shape with no members (a venue with no live laser) leaves its layer dark, warned;

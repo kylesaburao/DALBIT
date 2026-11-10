@@ -8,11 +8,14 @@
 -- the shapes hold a target to its window's nearest edge, Low, High and Pan, so LaserDraw.aim never refuses one), and
 -- per venue no beam is left dark because its target can't keep both the clearance and its window (item 31: a stadium
 -- deck target no height holds moves along its line to where its window's edge meets the ring rig's underside;
--- LaserField.Reason's warnings, counted every time). The
--- failure it catches: a drawn beam outside its window, which stays dark and warns "a drawn beam's target is outside its
--- laser's aim span" in game (seen on ECLIPSE's Stacks and Walls and the stadium's Centre deck). Each class's
+-- LaserField.Reason's warnings, counted every time), and per venue no frame of any track is a dark stretch: a layer
+-- whose shape lights no beam with no earlier shape that does (LaserFrame.Reason.Dark, counted every time; brief 55's
+-- "no dark stretches", none allowed). The failures they catch: a drawn beam outside its window, which stays dark and
+-- warns "a drawn beam's target is outside its laser's aim span" in game (seen on ECLIPSE's Stacks and Walls and the
+-- stadium's Centre deck); and a layer whose lit lasers can't draw its shape at a track's opening, so the venue goes
+-- dark (seen on StadiumDreamySynthHouse's opening halo, a Centre deck laser behind its halo point). Each class's
 -- INFO lines give its lowest and highest drawn elevation beside Kit's window and the lasers and shapes refused, under
--- Low and otherwise (above High or past the pan).
+-- Low and otherwise (above High or past the pan); each venue's INFO line names the tracks and shapes that went dark.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/eclipse_spans.luau kit studio/npc/tests/kit.luau
 -- It prints INFO lines per class, one line per check and the totals; it exits with an error when a check fails.
@@ -20,6 +23,7 @@ local kitSrc, stubsSrc = ...
 local LaserAimWorld = require("../../client/Show/Laser/LaserAimWorld")
 local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserField = require("../../client/Show/Laser/LaserField")
+local LaserFrame = require("../../client/Show/Laser/LaserFrame")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local RigTypes = require("../../client/RigTypes")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
@@ -51,12 +55,17 @@ local function check(ok: boolean, what: string)
 end
 
 -- each warning once (the game's ClubWarn says each reason once per detail); every clearance dark counted (put's and
--- putPair's reasons), reset per venue
+-- putPair's reasons) and every dark stretch frame (LaserFrame's), the latter by track and shape, reset per venue
 local warned: { [string]: boolean } = {}
-local darks = 0
+local darks, stretches = 0, 0
+local stretchIds: { [string]: boolean } = {}
+local trackKey = ""
 local function warn(reason: string, detail: string?)
 	if reason == LaserField.Reason.Dark or reason == LaserField.Reason.PairDark then
 		darks += 1
+	elseif reason == LaserFrame.Reason.Dark then
+		stretches += 1
+		stretchIds[`{trackKey} {detail or ""}`] = true
 	end
 	local line = `{reason} {detail or ""}`
 	if not warned[line] then
@@ -141,10 +150,12 @@ local function run(label: string, input: LaserEngine.RigInput, venue: KitVenue &
 		tallies[aim] =
 			{ lit = 0, under = 0, other = 0, low = math.huge, high = -math.huge, underIds = {}, otherIds = {} }
 	end
-	darks = 0
+	darks, stretches = 0, 0
+	table.clear(stretchIds)
 	local tracks = tracksOf(venue)
 	check(#tracks > 0, `{label}: the venue's lists have tracks with analysis`)
 	for _, key in tracks do
+		trackKey = key
 		local compileInput = LaserVenueInput.track(rig, TrackData[key], Kit)
 		assert(compileInput ~= nil, "eclipse_spans: no beat map for " .. key)
 		local outcome = LaserEngine.compile(compileInput)
@@ -177,6 +188,11 @@ local function run(label: string, input: LaserEngine.RigInput, venue: KitVenue &
 	check(
 		darks == 0,
 		`{label}: no beam is left dark by the clearance against its window ({darks} warned; a deck target no height holds moves to the rig)`
+	)
+	print(`INFO {label}: {stretches} dark stretch frames: {listOf(stretchIds)}`)
+	check(
+		stretches == 0,
+		`{label}: no frame is a dark stretch, a layer and every earlier shape lighting nothing ({stretches} warned over {#tracks} tracks)`
 	)
 end
 
