@@ -63,6 +63,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_roof_edge_slides as slides
 import seoul_roof_geom as geom
+import seoul_roof_pieces as roof_pieces
 from seoul_plan_luau import DIGITS   # the plan's decimal places: the gate reads the rows rounded to them
 import seoul_roof_ribs_corner as corner   # the joints gate's corner measure: the light line's bends
 import seoul_rows as rows
@@ -206,7 +207,11 @@ class EndFrame(NamedTuple):
     end plate (axis ends), the springer's two wedges (none where the first length is level, a return's) and where the
     first oak length starts (axis). A meeting end (ROLE_MEET, seoul_roof_edges_return) is the station where a mouth
     runs on into its return: its face and start the station, its plate collapsed onto it and its two wedges onto the
-    station's underside point (so a reader of the springing points finds the station); none of them is built."""
+    station's underside point (so a reader of the springing points finds the station); none of them is built. An end
+    cut skew to its beam (a return's on a member's face, seoul_roof_edges_return) carries the cut: its plate's plan
+    polygon (from the beam's outer side along the cut to its inner side, then back along the plate's inner face) and
+    the oak fill's between the plate and the length's square end, each over the beam's depth; its dir is the cut's
+    normal and its plate the cut's axis ends."""
     tower: str
     role: str
     face: Vec
@@ -215,6 +220,7 @@ class EndFrame(NamedTuple):
     plate: tuple[Vec, Vec]
     wedges: tuple[Wedge, ...]
     start: Vec
+    cut: tuple[tuple[Vec2, ...], tuple[Vec2, ...]] = ((), ())
 
 
 class Joint(NamedTuple):
@@ -657,7 +663,7 @@ def _band(outer: Sequence[Vec2], w: float) -> tuple[list[list[Vec2]], list[tuple
         inner.append((outer[j][0] + mt[0] * w, outer[j][1] + mt[1] * w))
     quads = [[outer[j], outer[j + 1], inner[j + 1], inner[j]] for j in range(n)]
     for q in quads:
-        if not geom.convex_ccw(q):
+        if not roof_pieces.convex_ccw(q):
             raise ValueError("seoul_roof_edges: the tower edge folds at %s (a chord shorter than its mitres)" % (q[0],))
     return quads, [(inner[j], inner[j + 1]) for j in range(n)]
 
@@ -884,6 +890,11 @@ def _emit_beam(w: Any, rec: Record, m: Any, dims: Any, sid: str) -> None:
     oak, fin, glow = (rows.FINISH_PALETTE + s for s in (dims.OAK, dims.BRONZE, dims.GLOW))
     full, core = (dims.EDGE_W, dims.EDGE_H), (dims.EDGE_W - 2 * CORE_INSET, dims.EDGE_H - 2 * CORE_INSET)
     for e in [e for e in m.ends if e.role != ROLE_MEET]:   # a meeting end builds nothing
+        if len(e.cut[0]) > 0:
+            import seoul_roof_edges_return as arrival   # lazily: it reads this module back
+
+            arrival.cut_rows(w, rec, (m.name, sid), e, (fin, oak), dims.EDGE_H)
+            continue
         _member(w, rec, (m.name, sid, C_END), e.plate, full, fin, LOCKED)
         for wd in e.wedges:
             _wedge(w, rec, (m.name, sid, C_SPRINGER), wd, fin, LOCKED)

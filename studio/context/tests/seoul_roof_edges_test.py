@@ -108,11 +108,19 @@ def test_ends(shell, p):
     for r in p.returns:
         e, j = shell.return_edge(r.k)
         f = r.ends[0]
-        out = (f.face[0] - f.inward[0] * dims.EDGE_W / 2, f.face[1] - f.inward[1] * dims.EDGE_W / 2)
+        cut = shell.return_cut(r.k, dims.EDGE_W)
+        face = shell.return_face(r.k)
+        normal = geom.unit2((e[0] - j[0], e[1] - j[1])) if face is None else face[1]
+        mid = ((cut[0][0] + cut[1][0]) / 2, (cut[0][1] + cut[1][1]) / 2)
         level = all(abs(q[2] - f.face[2]) < TOL for ab in r.lengths for q in ab)
-        check(math.dist(out, j) < TOL and math.dist(f.dir, geom.unit2((e[0] - j[0], e[1] - j[1]))) < TOL and level
-              and not f.wedges, "%s: its plate's outer edge at J, square to the return, its length level, no springer"
-              % r.name)
+        check(f.cut[0][:2] == cut and math.dist(f.face[:2], mid) < TOL and math.dist(f.dir, normal) < TOL and level
+              and not f.wedges, "%s: its plate along the end's cut from J (Shell.return_cut), the face its middle, dir "
+              "the cut's normal, its length level, no springer" % r.name)
+        start = (r.lengths[0][1][0], r.lengths[0][1][1])
+        along = geom.unit2((e[0] - j[0], e[1] - j[1]))
+        far = max((q[0] * along[0] + q[1] * along[1] for q in list(f.cut[0][2:]) + list(f.cut[1])), default=0.0)
+        check(abs(start[0] * along[0] + start[1] * along[1] - far) < TOL,
+              "%s: its oak length starts square where the plate and its oak fill end" % r.name)
         meet = p.mouths[r.k].ends[1]
         check(math.dist(r.joints[0].at, meet.face) < TOL, "%s: the station at E is the mouth's meeting end" % r.name)
     frames = edges.end_frames(shell, dims)

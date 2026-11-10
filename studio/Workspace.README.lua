@@ -8291,7 +8291,8 @@ Files          studio/context/: seoul_roof.py (the facade: section, checks,
                client and the published functions), seoul_roof_geom.py (the
                pure shell: surface S, outline, tower edges, the return's
                landing), seoul_roof_lattice.py (the lobes, pencils, ribs,
-               courses, crossings), seoul_roof_dims.py (every shared value),
+               courses, crossings), seoul_roof_pieces.py (convex pieces,
+               boxes, rectangles), seoul_roof_dims.py (every shared value),
                seoul_roof_fit.py (the contract's fit checks and
                seat_boxes), seoul_roof_envelopes.py (roof_envelopes'
                boxes), and the modules in build order (seoul_roof.MODULES):
@@ -8314,7 +8315,11 @@ Published      seoul_roof.roof_springs(ctx): nine springs {tower, role,
                (every tower's, answer 10); an edge's point is its
                beam's end face centre less SLOT_W along dir
                (seoul_roof_edges.end_frames), so the end face is point +
-               SLOT_W dir. roof_edge(ctx, tower): the oak edge's line SLOT_W
+               SLOT_W dir; SKY GATE's edge_r is the return's root, which
+               lands on the portal column (answer 142): dir square to the
+               column's arrival face, the point SHOE_DEPTH out from it at
+               the return's end plate's middle, section the skew cut's width
+               by 12. roof_edge(ctx, tower): the oak edge's line SLOT_W
                off the tower, at the deck line. roof_envelopes(ctx): the
                roof's boxes (spine, mouth and return, tower edge runs and
                shell tiles, rig_envelopes' shape). roof_return(ctx): the
@@ -8374,16 +8379,25 @@ Arrival        Brief 59 item 4 (the user): the arrival mouth (GUST to SKY
                GATE) is mirrored about the entry axis, and at its end E its
                edge beam runs on into a level return, RoofReturnSkyGate, in
                its section (4 by 12, its top on SKY GATE's deck line) to J
-               on SKY GATE's portal column (seoul_roof_geom.landing: the
-               middle of the tower edge's chord arriving where the edge
-               rounds the column's corner toward E). The beam turns at E on
+               on SKY GATE's portal column 003. It aims at the middle of
+               the tower edge's chord arriving where the edge rounds the
+               column's corner toward E (seoul_roof_geom.landing), and its
+               end is cut parallel to the column's arrival face (the side on
+               that corner), the seat's SHOE_DEPTH (3.3) off it, about 33
+               degrees skew: J is where that cut crosses the return's line
+               (r 274.54, archive 317.55, the return 25.19 long). The end's
+               bronze plate lies along the cut and an oak fill closes the
+               triangle to the length's square end. The beam turns at E on
                a station (a bronze core in the reveal) and the warm line
                runs on unbroken under the return, a Soffit light and an
-               uplight on it. The return's end plate at J is SKY GATE's
-               edge_r spring; SKY GATE's tower edge starts at J and dies
-               into the return's inner face. The strip between the return
-               and SKY GATE is open sky; the wall's forks land on the mouths
-               only.
+               uplight on it; the return's envelopes hold the beam and its
+               line as separate bands. The plate is SKY GATE's edge_r
+               spring, its shoe's back on the column; SKY GATE's tower edge
+               starts at J and dies into the return's inner face. The outline
+               window eases off E's corner (it points at the stage) over the
+               return's first half, so S has no crease along E's ray. The
+               strip between the return and SKY GATE is open sky; the wall's
+               forks land on the mouths only.
 Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and
                StreetRain scales its rate to zero under it (b1-dryroof), through
                DryZoneLive, which the weather sounds read too: muffled thunder

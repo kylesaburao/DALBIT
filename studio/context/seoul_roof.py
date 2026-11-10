@@ -29,8 +29,11 @@ API (seoul_plan's section contract; plan studs, z above the street):
   (seoul_roof_edges.end_frames: the end plate's outer face, its outer edge on the roof's edge line at the tower edge's
   end, z the deck line less half EDGE_H), so the end face is point + slot_w dir; dir the unit plan direction away from
   the tower along the member; section (w, h) of the member's end. The return's tower's edge_r spring (SKY GATE's) is
-  the return's root: the same frame at J, dir along the return toward E (return_spring). The order is stable (per tower
-  in the shell's order, then spine, edge_l, edge_r): b3's shoe ids follow it.
+  the return's root, landing on the portal column it arrives at (answer 142, return_spring): its end cut parallel to
+  the column's arrival face, the seat's SHOE_DEPTH off it (seoul_roof_geom.return_cut), dir that face's outward
+  normal, the point the end plate's centre on the cut (SHOE_DEPTH out, so the shoe's back sits on the column), the
+  section the cut's width by EDGE_H. The order is stable (per tower in the shell's order, then spine, edge_l,
+  edge_r): b3's shoe ids follow it.
 - roof_return(ctx) -> {tower, points, section}: the level return (brief 59 item 4) closing the roof from the arrival
   mouth's end E round to its tower's edge at J (seoul_roof_geom's return_edge): tower the key of the tower it lands on
   (SKY GATE), points [E, J] as (x, y, z) with z the deck line S (its top, that tower's deck_z), section (dims.EDGE_W,
@@ -66,15 +69,17 @@ API (seoul_plan's section contract; plan studs, z above the street):
   (s3's truss centre plus half the spine's depth) lowered (spring_z). The shell's params carry the centre and crown,
   and the arrival: the entry axis (ARRIVAL_DEG, a plan bearing) and the gap the tower edge keeps off an exposed member
   (dims.BEAM_GAP): the return lands on the member face that faces the arrival mouth's end (seoul_roof_geom.landing),
-  each seat carrying its tower's exposed members standing in the roof's band (band_members).
+  its end cut shoe_depth() (the seat's SHOE_DEPTH) off that member's arrival face, each seat carrying its tower's
+  exposed members standing in the roof's band (band_members).
 
 Peers (each read through its owner):
   the towers' joints (seoul_stadium.joints_at, its lines through `log`), each tower's outline at a height (s4's
   seoul_towers_roof_seat.face_band(ctx, key, z0, z1)'s FB_OUTLINE_AT, the facade stepped in where it recesses behind an
   exposed rig member (answers 117, 118, 137), with FB_EDGES_AT and the exposed members' FB_MEMBER_FACES, one call per
-  tower over roof_band's heights (face_band reads s3's rig_envelopes itself)), the slot (seoul_towers_roof_seat.SLOT_W)
-  and b3's shoes (seoul_towers_roof_seat.shoes(ctx), checks only); the seat module missing raises ImportError; the
-  trusses' lines, height and section and SKY GATE's beam 002 from the archive through ctx (trusses, seat_beam), never
+  tower over roof_band's heights (face_band reads s3's rig_envelopes itself)), the slot and the shoe depth (its
+  SLOT_W, SHOE_DEPTH) and b3's shoes (seoul_towers_roof_seat.shoes(ctx), checks only); the seat module missing
+  raises ImportError; the trusses' lines, height and section and SKY GATE's beam 002 from the archive through ctx
+  (trusses, seat_beam), never
   through s3's rig functions or tables, as s3's rig reads roof_springs and spine_curves (seoul_production_spines);
   s3's rig_envelopes and Production tables only in checks; the fins' radius (seoul_stadium_dims.FIN_R1); the entry axis
   (seoul_stadium_dims.ARRIVAL's bearing).
@@ -96,6 +101,7 @@ if HERE not in sys.path:
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_envelopes as envs  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_pieces as roof_pieces  # noqa: E402
 import seoul_roof_ribs_layout as ribs_layout  # noqa: E402
 import seoul_roof_skin as skin  # noqa: E402
 import seoul_memo  # noqa: E402
@@ -140,6 +146,7 @@ RIG_MODULE = "seoul_production_rig"        # s3's rig values (its flange plates)
 TOWER_VALUES = "seoul_towers_values"       # s4's TOWERS rows: (key, letter, nameKo, nameEn, ...)
 TOWER_KEY_COL, TOWER_NAME_COL = 0, 3
 ROOF_SEAT, SEAT_SLOT = "seoul_towers_roof_seat", "SLOT_W"
+SEAT_SHOE_DEPTH = "SHOE_DEPTH"   # answer 142: a spring landing on a member stands this far out from its face
 # face_band(ctx, key, z0, z1)'s fields, each read by its name in the seat module (seat.FB_OUTLINE_AT, ...)
 SEAT_BAND, SEAT_OUTLINE_KEY = "face_band", "FB_OUTLINE_AT"
 SEAT_EDGES_KEY, SEAT_MEMBERS_KEY = "FB_EDGES_AT", "FB_MEMBER_FACES"
@@ -244,6 +251,11 @@ def towers(ctx: Any, band: tuple[float, float], log: Optional[Log] = None) -> li
 def slot_w() -> float:
     """The lit glass slot's width: the roof seat's SLOT_W."""
     return float(getattr(_seat(), SEAT_SLOT))
+
+
+def shoe_depth() -> float:
+    """How far a spring landing on a member stands out from its face (answer 142): the roof seat's SHOE_DEPTH."""
+    return float(getattr(_seat(), SEAT_SHOE_DEPTH))
 
 
 def rig_envelopes(ctx: Any) -> list[dict[str, Any]]:
@@ -413,7 +425,7 @@ def _band_fold(chain: Sequence[geom.Point2], w: float) -> Optional[int]:
             m = ((a[0] + b[0]) / k, (a[1] + b[1]) / k)
         inner.append((chain[j][0] + m[0] * w, chain[j][1] + m[1] * w))
     for j in range(n):
-        if not geom.convex_ccw([chain[j], chain[j + 1], inner[j + 1], inner[j]]):
+        if not roof_pieces.convex_ccw([chain[j], chain[j + 1], inner[j + 1], inner[j]]):
             return j
     return None
 
@@ -489,7 +501,7 @@ def _params(ctx: Any) -> geom.Params:
         rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS,
         outline_band=dims.OUTLINE_BAND, outline_slope=dims.OUTLINE_SLOPE,
         arrival_axis=geom.wrap(_plan_angle(ctx, ARRIVAL_DEG)),
-        landing_gap=dims.BEAM_GAP)
+        landing_gap=dims.BEAM_GAP, landing_depth=shoe_depth())
 
 
 def plate_gap(outlines: Sequence[Sequence[geom.Point2]], point: geom.Point2, u: geom.Point2, w: float) -> float:
@@ -615,18 +627,20 @@ def _return_of(shell: geom.Shell) -> tuple[int, list[geom.Point2]]:
 
 
 def return_spring(ins: Inputs) -> dict[str, Any]:
-    """The return's root at J (edge_r of the tower it lands on): its end face's centre EDGE_W / 2 in from J toward the
-    stage at the deck line less half EDGE_H, dir along the return toward E, and the point slot_w back from the face."""
-    i, (e, j) = _return_of(ins.shell)
-    d = geom.unit2((e[0] - j[0], e[1] - j[1]))
-    inward = (-d[1], d[0])
-    if inward[0] * (ins.shell.root[0] - j[0]) + inward[1] * (ins.shell.root[1] - j[1]) < 0:
-        inward = (d[1], -d[0])
+    """The return's root at J (edge_r of the tower it lands on), landing on the member the return arrives at (answer
+    142): its end is cut parallel to that member's arrival face, shoe_depth() off it (seoul_roof_geom.return_cut), so
+    dir is the face's outward normal and the point the end plate's centre on the cut at the deck line less half EDGE_H,
+    shoe_depth() out from the face; the section the cut's width along the face by EDGE_H."""
+    i, _ = _return_of(ins.shell)
+    k = (i - 1) % len(ins.shell.seats)
+    face = ins.shell.return_face(k)
+    if face is None:
+        raise ValueError("seoul_roof: the return lands on no member face (the shell has no landing depth)")
+    j, inner = ins.shell.return_cut(k, dims.EDGE_W)
     z = ins.shell.seats[i].deck_z - dims.EDGE_H / 2
-    face = (j[0] + inward[0] * dims.EDGE_W / 2, j[1] + inward[1] * dims.EDGE_W / 2)
-    point = (face[0] - ins.slot_w * d[0], face[1] - ins.slot_w * d[1], z)
-    return {K_TOWER: ins.shell.seats[i].key, K_ROLE: ROLE_EDGE_R, K_POINT: point, K_DIR: d,
-            K_SECTION: (dims.EDGE_W, dims.EDGE_H)}
+    point = ((j[0] + inner[0]) / 2, (j[1] + inner[1]) / 2, z)
+    return {K_TOWER: ins.shell.seats[i].key, K_ROLE: ROLE_EDGE_R, K_POINT: point, K_DIR: face[1],
+            K_SECTION: (math.dist(j, inner), dims.EDGE_H)}
 
 
 def springs_of(ins: Inputs) -> list[dict[str, Any]]:
@@ -726,7 +740,7 @@ def depth_max(ins: Inputs) -> float:
 def dry_zone_of(ins: Inputs) -> dict[str, Any]:
     s = ins.shell
     outline = s.outline(dims.EDGE_SAMPLES)
-    pieces = geom.convex_pieces(s.root, outline)
+    pieces = roof_pieces.convex_pieces(s.root, outline)
     under = min(s.height(*p) for p in outline) - depth_max(ins)
     return {DZ_POLYGONS: [[{DZ_X: p[0], DZ_Y: p[1]} for p in piece] for piece in pieces],
             DZ_ZMIN: dims.STREET_Z, DZ_ZMAX: under, DZ_ZTOP: max(s.height(*p) for p in [s.root] + outline)}
