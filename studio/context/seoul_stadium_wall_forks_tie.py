@@ -32,8 +32,8 @@ The tie, per mouth (seoul_stadium_wall_forks builds it from this module's plan):
   round (the wedge's legs run out along the facet's normal and along the facet in the tie's direction, its thickness
   across both, so both its faces are exact); the plate SHOE_LIP round the seat's footprint; four brass caps (the
   roof's size) one diameter in from the plate's sides, square to it, on its front face. The plate moves along the
-  normal (over FIT_STEPS, to FIT_TOL) until its deepest back corner touches the outline at its own height: none
-  inside it.
+  normal (over FIT_STEPS, to FIT_TOL) until its nearest back corner stands SET off the outline at its own height
+  (the towers' facade rows stand a hair proud of the roof's outline): none nearer.
 
 API
     TIE_W, TIE_H; Line(at, out, up): a piece's axis from a crossing's centre along out, its depth axis up;
@@ -404,9 +404,9 @@ def face_shoe(outline_at: OutlineAt, at: Vec, d: Vec, up: Vec) -> Optional[FaceS
         back = tr.sub(o, tr.scale(f, SHOE_T))
         corners = [tr.add(back, tr.add(tr.scale(level, i * hx), tr.scale(UP, j * hz))) for i, j in EDGE_SIGNS]
         inside = max(-_gap(outline_at, c) for c in corners)   # the deepest corner (negative: all stand clear)
-        if abs(inside) <= FIT_TOL:
+        if abs(inside + SET) <= FIT_TOL:
             break
-        push += inside
+        push += inside + SET
     centre = tr.sub(o, tr.scale(f, SHOE_T / 2))
     plate = geom.Box(centre, level, f, 2 * hx, 2 * hz, SHOE_T)
     corner = tr.add(o, tr.scale(q, qq / 2))

@@ -150,7 +150,7 @@ def test_face_shoe() -> None:
             check(False, "face_shoe, %s: the run meets the tower" % label)
             continue
         gaps = [rgeom.polygon_distance(outline(p[2]), (p[0], p[1])) for p in tie.back_corners(shoe.plate)]
-        check(min(gaps) >= -tie.FIT_TOL and min(gaps) <= tie.FIT_TOL, "face_shoe, %s: the plate's back on the tower's "
+        check(abs(min(gaps) - tie.SET) <= tie.FIT_TOL, "face_shoe, %s: the plate's back COPLANAR_SET off the tower's "
               "face, none of it inside (gaps %.4f to %.4f, pushed %.3f)" % (label, min(gaps), max(gaps), shoe.push))
         hyp = tr.unit(tr.sub(shoe.seat.a, shoe.seat.b))
         mid = tr.scale(tr.add(shoe.seat.a, shoe.seat.b), 0.5)
