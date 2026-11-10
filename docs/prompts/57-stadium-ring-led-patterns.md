@@ -1,0 +1,33 @@
+# Brief 57: patterns on the stadium's overhead LED rings
+
+The user, 2026-11-09: "Feature request: overhead stadium LED rings should also have flashing firing patterns like
+ECLIPSE. Right now it just fires together in unison".
+
+Today (Workspace.README "Show look"): the 30 LED strip runs on the rings, the LED bars, the reveals and the rings'
+underside lines take ECLIPSE's LED path (StadiumStrips over ClubRigLed.show). Every run follows one level, and each
+accepted strobe or beat hit lifts every run together, so the rig reads as one unit. ECLIPSE's LED wall cycles patterns
+across its panels (level bars, a wave crossing the wall, breathing).
+
+## The user's answers (2026-11-09)
+
+1. **Patterns** (multi-select; the user added the last two): chase around each ring (rings going opposite ways); a
+   ring-to-ring ripple (inner ring first, then outward in turn and back); alternating segments (odd and even swapping
+   each beat); a sector sweep (the rig's six sectors in turn around the bowl); unison hold; unison flash.
+2. **With the music:** "Build in steps" (the rec), the same plan as the lasers (brief 55 item 18): calm parts get slow,
+   dim chases; the groove gets patterns on the beat; build-ups go faster; the whole rig flashing together is an accent
+   on drop hits.
+
+## Binding
+
+- The per-emitter flash limit (brief 55 items 6 and 7): each LED run at most 10 flashes a second; REDUCE MOTION shows
+  no flashes (steady at LedPeak, as today).
+- Colours stay the frame's accent in ColorSteps steps with white on a hit; Palette and Lighting are frozen.
+- Patterns change on bar lines and use no random draw (brief 51 item 59's rule, applied here too).
+- The rings' ripple motion (StadiumRings) is unchanged.
+
+## Answer check
+
+| Item | Owner | State |
+|---|---|---|
+| 1 the six patterns on the ring LED runs | lasers and rig builder (`studio/club`: StadiumStrips, ClubRigLed, SeoulRoom) | open |
+| 2 patterns follow the energy steps | same | open |
