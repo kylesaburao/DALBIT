@@ -44,10 +44,11 @@ API
 from __future__ import annotations
 
 import math
-from typing import Callable, NamedTuple, Sequence
+from typing import Callable, NamedTuple, Optional, Sequence
 
 import seoul_roof_dims as rdims
 import seoul_roof_edges as redges
+import seoul_rows as rows
 import seoul_stadium_wall as wall
 import seoul_stadium_wall_dims as wd
 import seoul_stadium_wall_forks_ends as ends
@@ -61,6 +62,7 @@ Spec = object
 # --- this module's values (studs) -------------------------------------------------------------------------------------
 BASE_T = geom.NODE_T                  # the bearing plate: as thick as a node plate
 KNUCKLE_T = geom.W / 2                # the knuckle slab, along the knuckle plane's normal: half a branch's width
+TOP_THINNER = (geom.W / 3,)           # under a shoe where KNUCKLE_T doesn't fit its cheek: a third (w1's ruling)
 ARM_W = geom.W / 2                    # an arm's width in the plane: the knuckle stays inside the pier's width
 SOCKET_WALL = wd.PIER_SHOE_MARGIN     # a socket's wall round the branch, as the piers' shoes stand past their faces
 SOCKET_BASE = geom.NODE_T             # the socket's base under the branch end: as thick as a node plate
@@ -172,80 +174,85 @@ def _h_at(line: Line, vv: float) -> float:
     return p[0] + d[0] * (vv - p[1]) / d[1]
 
 
-# --- the foot ---------------------------------------------------------------------------------------------------------
+# --- the knuckle (one frame for both ends: the branches rise from the junction, the bearing face is level) ---------
 class _Arm(NamedTuple):
     u: Vec
     s_lo: float           # where its cut end's lower corner reaches the knuckle body's top
     wedge: object         # geom.Tri or None (an arm square to the body's top needs none)
 
 
-def _arm(junction: Vec, u: Vec, n: Vec, v: Vec, top_v: float) -> _Arm:
+def _arm(origin: Vec, u: Vec, n: Vec, v: Vec, top_v: float, t: float) -> _Arm:
     a = tr.unit(tr.cross(n, u))
     uv, av = tr.dot(u, v), tr.dot(a, v)
     if uv <= tr.UNIT_EPS:
         raise ValueError("seoul_stadium_wall_forks_knuckle: a branch %r doesn't rise in its knuckle plane" % (u,))
     sgn = 1.0 if av >= 0 else -1.0
     s_lo = (top_v + ARM_W / 2 * abs(av)) / uv
-    end = tr.add(junction, tr.scale(u, s_lo))
+    end = tr.add(origin, tr.scale(u, s_lo))
     low = tr.sub(end, tr.scale(a, sgn * ARM_W / 2))
     high = tr.add(end, tr.scale(a, sgn * ARM_W / 2))
     rise = ARM_W * abs(av) / uv
-    wedge = geom.Tri(high, low, tr.sub(high, tr.scale(u, rise)), KNUCKLE_T) if rise > tr.MIN_LEG else None
+    wedge = geom.Tri(high, low, tr.sub(high, tr.scale(u, rise)), t) if rise > tr.MIN_LEG else None
     return _Arm(u, s_lo, wedge)
 
 
 def _side(at: Callable[[float, float], Vec], x: float, edge_b: float, edge_t: float, bottom_v: float,
-          top_v: float) -> list[Spec]:
+          top_v: float, t: float) -> list[Spec]:
     """The wedge between the body's rectangle side at x and an arm's outer edge (from edge_b at the bottom to edge_t
     at the top): its right angle where the edge stands furthest in."""
     if abs(edge_t - edge_b) <= tr.MIN_LEG:
         return []
     if abs(edge_t - x) > abs(edge_b - x):
-        return [geom.Tri(at(x, top_v), at(x, bottom_v), at(edge_t, top_v), KNUCKLE_T)]
-    return [geom.Tri(at(x, bottom_v), at(x, top_v), at(edge_b, bottom_v), KNUCKLE_T)]
+        return [geom.Tri(at(x, top_v), at(x, bottom_v), at(edge_t, top_v), t)]
+    return [geom.Tri(at(x, bottom_v), at(x, top_v), at(edge_b, bottom_v), t)]
 
 
 class _Plane(NamedTuple):
     """The knuckle plane: its normal n, level direction h and rise v; origin, where the arms' lines meet in it (the
-    junction moved along n into the plane); plate_v, the plate's top's line in it (along v from origin)."""
+    junction moved along n into the plane); face_v and face_h, the bearing face's anchor in it (along v and h from
+    origin: the face's level line is v = face_v); t, the slab's thickness."""
     n: Vec
     h: Vec
     v: Vec
     origin: Vec
-    plate_v: float
+    face_v: float
+    face_h: float
+    t: float
 
     def at(self, hh: float, vv: float, nn: float = 0.0) -> Vec:
         return tr.add(self.origin, tr.add(tr.scale(self.h, hh), tr.add(tr.scale(self.v, vv), tr.scale(self.n, nn))))
 
     def bottom_v(self) -> float:
-        """Where a face square to v, KNUCKLE_T across the plane, has its lower (-n) edge on the plate."""
-        return self.plate_v + KNUCKLE_T / 2 * self.n[2] / self.v[2]
+        """Where a face square to v, t across the plane, has its lower (-n) edge on the bearing face."""
+        return self.face_v + self.t / 2 * self.n[2] / self.v[2]
 
     def low_v(self) -> float:
-        """Where the plane's upper (+n) face meets the plate."""
-        return self.plate_v - KNUCKLE_T / 2 * self.n[2] / self.v[2]
+        """Where the plane's upper (+n) face meets the bearing face."""
+        return self.face_v - self.t / 2 * self.n[2] / self.v[2]
 
 
-def plane_at(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec]) -> _Plane:
-    """The knuckle plane through the point on the plate's top over the junction, parallel to the branch axes' own."""
+def plane_at(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], anchor: Vec, t: float) -> _Plane:
+    """The knuckle plane through anchor (on the level bearing face), parallel to the branch axes' own plane."""
     n, h, v = knuckle_plane(dirs, ups)
-    e = BASE_T * n[2]                          # the plate top's point over the junction lies e along n off the axes
-    return _Plane(n, h, v, tr.add(junction, tr.scale(n, e)), BASE_T * v[2])
+    origin = tr.add(junction, tr.scale(n, tr.dot(tr.sub(anchor, junction), n)))
+    q = tr.sub(anchor, origin)
+    return _Plane(n, h, v, origin, tr.dot(q, v), tr.dot(q, h), t)
 
 
 def _body(pl: _Plane, left: Line, right: Line, top_v: float) -> list[Spec]:
-    """The knuckle's body from its foot on the plate (FOOT_W along h, centred under the arms' meeting point) up to
-    top_v, where it spans the arms' outer edges: a rectangle where both sides stand, a wedge out to each side, and a
-    wedge under it down to the plate."""
-    t = KNUCKLE_T
+    """The knuckle's body from its foot on the bearing face (FOOT_W along h, centred on the anchor) up to top_v, where
+    it spans the arms' outer edges: a rectangle where both sides stand, a wedge out to each side, and a wedge under
+    it down to the face."""
+    t = pl.t
     bottom_v = pl.bottom_v()
-    lb, lt, rb, rt = -FOOT_W / 2, _h_at(left, top_v), FOOT_W / 2, _h_at(right, top_v)
+    lb, lt = pl.face_h - FOOT_W / 2, _h_at(left, top_v)
+    rb, rt = pl.face_h + FOOT_W / 2, _h_at(right, top_v)
     x0, x1 = max(lb, lt), min(rb, rt)
     if x1 - x0 <= tr.MIN_LEG:
         raise ValueError("seoul_stadium_wall_forks_knuckle: the arms at %r leave no body between them" % (pl.origin,))
     mid = (bottom_v + top_v) / 2
     out: list[Spec] = [geom.Bar(pl.at(x0, mid), pl.at(x1, mid), top_v - bottom_v, t, pl.n)]
-    out += _side(pl.at, x0, lb, lt, bottom_v, top_v) + _side(pl.at, x1, rb, rt, bottom_v, top_v)
+    out += _side(pl.at, x0, lb, lt, bottom_v, top_v, t) + _side(pl.at, x1, rb, rt, bottom_v, top_v, t)
     drop = bottom_v - pl.low_v()
     if drop > tr.MIN_LEG:
         p1 = pl.at((lb + rb) / 2, bottom_v, t / 2)
@@ -253,17 +260,126 @@ def _body(pl: _Plane, left: Line, right: Line, top_v: float) -> list[Spec]:
     return out
 
 
-def _housing(pl: _Plane, hc: float) -> geom.Box:
+def _housing(pl: _Plane) -> geom.Box:
     """On the knuckle body's upper (+n) face, its foot on the plate, its top facing up the plane (along v)."""
-    c = pl.at(hc, pl.low_v() + redges.UPLIGHT_H / 2, (KNUCKLE_T + redges.UPLIGHT_D) / 2)
+    c = pl.at(pl.face_h, pl.low_v() + redges.UPLIGHT_H / 2, (pl.t + redges.UPLIGHT_D) / 2)
     return geom.Box(c, pl.h, pl.v, redges.UPLIGHT_W, redges.UPLIGHT_D, redges.UPLIGHT_H)
 
 
-def boxed(cap: geom.Cap, radial: Vec2) -> geom.Box:
-    """A plate cap's bounding box, square to the plate's sides (the solids test leaves cylinders out)."""
-    return geom.Box(cap.c, (radial[0], radial[1], 0.0), cap.axis, cap.d, cap.d, cap.h)
+def _shape(pl: _Plane, dirs: Sequence[Vec], housing: bool) -> tuple[list[_Arm], list[Spec]]:
+    """The arms (cut where they start) and the body under them."""
+    left, right, cross_v = _edges(dirs, pl.n, pl.h, pl.v)
+    top_v = max(cross_v, pl.bottom_v() + pl.t, pl.low_v() + redges.UPLIGHT_H if housing else -math.inf)
+    return [_arm(pl.origin, u, pl.n, pl.v, top_v, pl.t) for u in dirs], _body(pl, left, right, top_v)
 
 
+def _seated(junction: Vec, u: Vec, up: Vec, pl: _Plane) -> bool:
+    """Whether an arm's end (ARM_W along the plane, t along n, off the branch's axis by the plane's offset) lies
+    inside its socket base's face (the branch's section and SOCKET_WALL more each side, at its own roll)."""
+    n = pl.n
+    off = tr.sub(pl.origin, junction)
+    a, across = tr.unit(tr.cross(n, u)), tr.unit(tr.cross(up, u))
+    half_w, half_d = geom.W / 2 + SOCKET_WALL, geom.H / 2 + SOCKET_WALL
+    for i, j in geom.CORNER_SIGNS:
+        c = tr.add(off, tr.add(tr.scale(a, i * ARM_W / 2), tr.scale(n, j * pl.t / 2)))
+        if abs(tr.dot(c, across)) > half_w or abs(tr.dot(c, up)) > half_d:
+            return False
+    return True
+
+
+def _arm_specs(pl: _Plane, u: Vec, arm: _Arm, s: float) -> list[Spec]:
+    """An arm from its cut end on the body to s along its line (where its socket starts), and its wedge."""
+    bar = geom.Bar(tr.add(pl.origin, tr.scale(u, arm.s_lo)), tr.add(pl.origin, tr.scale(u, s)), ARM_W, pl.t, pl.n)
+    return [bar] + ([arm.wedge] if arm.wedge is not None else [])
+
+
+Keep = list[tuple[object, float]]   # seoul_roof_checks.Solid and the least distance any arm or socket keeps from it
+
+
+def solids(specs: Sequence[Spec]) -> list[object]:
+    """The specs as seoul_roof_checks.Solid (their rows' corners)."""
+    import seoul_roof_checks as rc  # loaded here: the roof's checks import the forks' family names
+
+    w = rows.RowWriter()
+    model = w.model("Probe")
+    out = []
+    for spec in specs:
+        i = geom.write(w, spec, finish=ends.PROBE_FINISH, meta=0, flags="", model=model)
+        out.append(rc.solid_of(w.part(i), "Probe", i))
+    return out
+
+
+def clear_of(specs: Sequence[Spec], keep: Keep) -> bool:
+    """Whether every spec keeps its distance from every kept solid."""
+    if not keep:
+        return True
+    import seoul_roof_checks as rc
+
+    for a in solids(specs):
+        for b, need in keep:
+            if rc.box_gap(a.box, b.box) < need and rc.convex_distance(a, b) < need:  # type: ignore[attr-defined]
+                return False
+    return True
+
+
+def _groups(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], pl: _Plane, arms: Sequence[_Arm],
+            fixed: list[Spec], s: float) -> list[list[Spec]]:
+    """The fixed parts, then per branch its arm (to s), its socket from s and a stub of the branch past it."""
+    out = [fixed]
+    for u, up, arm in zip(dirs, ups, arms):
+        start = tr.add(junction, tr.scale(u, s))
+        mouth = socket_end(start, u)
+        group = _arm_specs(pl, u, arm, s) + socket(start, u, up)
+        group.append(geom.Bar(mouth, tr.add(mouth, tr.scale(u, ends.STUB)), geom.W, geom.H, up))
+        out.append(group)
+    return out
+
+
+def _fit(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], pl: _Plane, arms: Sequence[_Arm],
+         fixed: list[Spec], keep: Keep) -> float:
+    """The least distance along the axes at which every socket starts clear (the module docstring)."""
+    lo = max(a.s_lo for a in arms) + tr.MIN_LEG
+    hi = ends.FIT_MAX
+
+    def clear(at: float) -> bool:
+        groups = _groups(junction, dirs, ups, pl, arms, fixed, at)
+        if not ends.apart(groups, TOUCH):
+            return False
+        return clear_of([x for g in groups[1:] for x in g[:-1]], keep)   # the branch stubs are oak, not the shoe's
+
+    if not clear(hi):
+        raise ValueError("seoul_stadium_wall_forks_knuckle: the sockets at %r still meet %.1f along their axes"
+                         % (junction, hi))
+    if clear(lo):
+        return lo
+    for _ in range(ends.FIT_STEPS):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if clear(mid) else (mid, hi)
+    return hi
+
+
+class Knuckle(NamedTuple):
+    ends: list[Vec]              # each branch's end face centre (in its socket), in dirs' order
+    sockets: list[list[Spec]]    # each branch's socket: its base first, then its four cheeks
+    knuckle: list[Spec]          # the body, its wedges, each arm and its wedge
+    housing: Optional[geom.Box]
+    plane: tuple[Vec, Vec, Vec]  # the knuckle plane's n, h, v
+    t: float                     # the slab's thickness
+
+
+def _assemble(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], pl: _Plane, arms: Sequence[_Arm],
+              body: list[Spec], housing: Optional[geom.Box], s: float) -> Knuckle:
+    knuckle = list(body)
+    sockets, ends_ = [], []
+    for u, up, arm in zip(dirs, ups, arms):
+        knuckle += _arm_specs(pl, u, arm, s)
+        start = tr.add(junction, tr.scale(u, s))
+        sockets.append(socket(start, u, up))
+        ends_.append(socket_end(start, u))
+    return Knuckle(ends_, sockets, knuckle, housing, (pl.n, pl.h, pl.v), pl.t)
+
+
+# --- the foot ---------------------------------------------------------------------------------------------------------
 def _box(junction: Vec, radial: Vec2, r: tuple[float, float], a: tuple[float, float], z: tuple[float, float]) -> Spec:
     rad3, left3 = (radial[0], radial[1], 0.0), (-radial[1], radial[0], 0.0)
     c = tr.add(junction, tr.add(tr.scale(rad3, (r[0] + r[1]) / 2), tr.scale(left3, (a[0] + a[1]) / 2)))
@@ -284,6 +400,11 @@ def _keep_out(junction: Vec, radial: Vec2, plate: Plate, ground: Ground) -> list
             out.append(_box(junction, radial, r, (-plate.half, plate.half), cap))
     out.append(_box(junction, radial, (ground.pier0, far), (-ground.pier_half, ground.pier_half), head))
     return out
+
+
+def boxed(cap: geom.Cap, x: Vec2) -> geom.Box:
+    """A cap's bounding box, its sides along the plan direction x (the solids test leaves cylinders out)."""
+    return geom.Box(cap.c, (x[0], x[1], 0.0), cap.axis, cap.d, cap.d, cap.h)
 
 
 def footprint(specs: Sequence[Spec]) -> list[Vec]:
@@ -317,14 +438,11 @@ def inside(points: Sequence[Vec], junction: Vec, radial: Vec2, plate: Plate) -> 
 
 
 def foot(junction: Vec, radial: Vec2, dirs: Sequence[Vec], ups: Sequence[Vec], plate: Plate, ground: Ground) -> Foot:
-    pl = plane_at(junction, dirs, ups)
-    left, right, cross_v = _edges(dirs, pl.n, pl.h, pl.v)
-    top_v = max(cross_v, pl.bottom_v() + KNUCKLE_T, pl.low_v() + redges.UPLIGHT_H)
-    arms = [_arm(pl.origin, u, pl.n, pl.v, top_v) for u in dirs]
-    body = _body(pl, left, right, top_v)
+    pl = plane_at(junction, dirs, ups, tr.add(junction, (0.0, 0.0, BASE_T)), KNUCKLE_T)
+    arms, body = _shape(pl, dirs, True)
+    housing = _housing(pl)
     top = junction[2] + BASE_T
     bottom = [q for q in footprint(body) if abs(q[2] - top) <= tr.MIN_LEG]
-    housing = _housing(pl, 0.0)
     base, caps = _plate(junction, radial, plate)
     out = inside(bottom, junction, radial, plate)
     if out > 0.0:
@@ -335,69 +453,81 @@ def foot(junction: Vec, radial: Vec2, dirs: Sequence[Vec], ups: Sequence[Vec], p
         raise ValueError("seoul_stadium_wall_forks_knuckle: the knuckle, its housing and its plate's bolt caps meet "
                          "at %r" % (junction,))
     for u, up in zip(dirs, ups):
-        if not _seated(u, up, pl):
+        if not _seated(junction, u, up, pl):
             raise ValueError("seoul_stadium_wall_forks_knuckle: an arm along %r leaves its socket's base" % (u,))
     fixed = body + [base, housing] + boxes + _keep_out(junction, radial, plate, ground)
-    s = _fit(junction, dirs, ups, pl, arms, fixed)
-    knuckle = list(body)
-    sockets, ends_ = [], []
-    for u, up, arm in zip(dirs, ups, arms):
-        knuckle += _arm_specs(pl, u, arm, s)
-        start = tr.add(junction, tr.scale(u, s))
-        sockets.append(socket(start, u, up))
-        ends_.append(socket_end(start, u))
-    return Foot(ends_, sockets, knuckle, base, caps, housing, (pl.n, pl.h, pl.v))
+    k = _assemble(junction, dirs, ups, pl, arms, body, housing,
+                  _fit(junction, dirs, ups, pl, arms, fixed, []))
+    return Foot(k.ends, k.sockets, k.knuckle, base, caps, housing, k.plane)
 
 
-def _arm_specs(pl: _Plane, u: Vec, arm: _Arm, s: float) -> list[Spec]:
-    """An arm from its cut end on the body to s along its axis (where its socket starts), and its wedge."""
-    bar = geom.Bar(tr.add(pl.origin, tr.scale(u, arm.s_lo)), tr.add(pl.origin, tr.scale(u, s)), ARM_W, KNUCKLE_T,
-                   pl.n)
-    return [bar] + ([arm.wedge] if arm.wedge is not None else [])
+# --- the top (the same knuckle, upside down: hung from the shoe's level bottom) -----------------------------------------
+def _flip(p: Sequence[float]) -> Vec:
+    return (p[0], p[1], -p[2])
 
 
-def _seated(u: Vec, up: Vec, pl: _Plane) -> bool:
-    """Whether an arm's end (ARM_W along the plane, KNUCKLE_T along n, off the branch's axis by the plane's offset)
-    lies inside its socket base's face (the branch's section and SOCKET_WALL more each side, at its own roll)."""
-    n = pl.n
-    off = tr.scale(n, BASE_T * n[2])
-    a, across = tr.unit(tr.cross(n, u)), tr.unit(tr.cross(up, u))
-    half_w, half_d = geom.W / 2 + SOCKET_WALL, geom.H / 2 + SOCKET_WALL
-    for i, j in geom.CORNER_SIGNS:
-        c = tr.add(off, tr.add(tr.scale(a, i * ARM_W / 2), tr.scale(n, j * KNUCKLE_T / 2)))
-        if abs(tr.dot(c, across)) > half_w or abs(tr.dot(c, up)) > half_d:
-            return False
-    return True
+def flip_spec(spec: Spec) -> Spec:
+    """A part spec mirrored through the level plane z = 0 (a box, member or wedge stays the same shape)."""
+    if isinstance(spec, geom.Bar):
+        return geom.Bar(_flip(spec.p0), _flip(spec.p1), spec.w, spec.d, _flip(spec.up))
+    if isinstance(spec, geom.Tri):
+        return geom.Tri(_flip(spec.corner), _flip(spec.a), _flip(spec.b), spec.thick)
+    if isinstance(spec, geom.Box):
+        return geom.Box(_flip(spec.c), _flip(spec.x), _flip(spec.y), spec.sx, spec.sy, spec.sz)
+    if isinstance(spec, geom.Cap):
+        return geom.Cap(_flip(spec.c), _flip(spec.axis), spec.d, spec.h)
+    raise TypeError("seoul_stadium_wall_forks_knuckle.flip_spec: not a part spec: %r" % (spec,))
 
 
-def _groups(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], pl: _Plane, arms: Sequence[_Arm],
-            fixed: list[Spec], s: float) -> list[list[Spec]]:
-    """The fixed parts, then per branch its arm (to s), its socket from s and a stub of the branch past it."""
-    out = [fixed]
-    for u, up, arm in zip(dirs, ups, arms):
-        start = tr.add(junction, tr.scale(u, s))
-        mouth = socket_end(start, u)
-        group = _arm_specs(pl, u, arm, s) + socket(start, u, up)
-        group.append(geom.Bar(mouth, tr.add(mouth, tr.scale(u, ends.STUB)), geom.W, geom.H, up))
-        out.append(group)
+def _flip_keep(keep: Keep) -> Keep:
+    import seoul_roof_checks as rc
+
+    out: Keep = []
+    for s, need in keep:
+        pts = tuple(_flip(p) for p in s.points)  # type: ignore[attr-defined]
+        box = (s.box[0], s.box[1], -s.box[5], s.box[3], s.box[4], -s.box[2])  # type: ignore[attr-defined]
+        out.append((rc.Solid(s.shape, s.owner, s.index, pts, box), need))  # type: ignore[attr-defined]
     return out
 
 
-def _fit(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], pl: _Plane, arms: Sequence[_Arm],
-         fixed: list[Spec]) -> float:
-    """The least distance along the axes at which every socket starts clear (the module docstring)."""
-    lo = max(a.s_lo for a in arms) + tr.MIN_LEG
-    hi = ends.FIT_MAX
+def top(landing: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], anchor: Vec, fixed: Sequence[Spec], keep: Keep,
+        past: Callable[[Sequence[Vec]], float]) -> Knuckle:
+    """The knuckle hung from a shoe's level bottom (anchor on it, under the cheek it hangs from) down to a socket on
+    each branch's axis below the landing (dirs foot to top), each socket at least its keep distance from every kept
+    solid (the edge beam's rows, its light line, fills and housings, the space in front of its lit faces). past(points)
+    says how far the knuckle's corners on the shoe's bottom stand off the cheek. The slab is KNUCKLE_T thick where it
+    fits, else each of TOP_THINNER in turn."""
+    j, a = _flip(landing), _flip(anchor)
+    down = [_flip(tr.scale(u, -1.0)) for u in dirs]
+    ups_f = [_flip(up) for up in ups]
+    fixed_f = [flip_spec(x) for x in fixed]
+    keep_f = _flip_keep(keep)
+    why = ""
+    for t in (KNUCKLE_T,) + TOP_THINNER:
+        try:
+            k = _top_at(j, a, down, ups_f, t, fixed_f, keep_f, past)
+        except ValueError as e:
+            why = str(e)
+            continue
+        return Knuckle(k.ends and [_flip(e) for e in k.ends], [[flip_spec(x) for x in g] for g in k.sockets],
+                       [flip_spec(x) for x in k.knuckle], None, tuple(_flip(x) for x in k.plane), k.t)  # type: ignore
+    raise ValueError("seoul_stadium_wall_forks_knuckle: no knuckle fits under the shoe at %r (%s)" % (landing, why))
 
-    def clear(at: float) -> bool:
-        return ends.apart(_groups(junction, dirs, ups, pl, arms, fixed, at), TOUCH)
 
-    if not clear(hi):
-        raise ValueError("seoul_stadium_wall_forks_knuckle: the sockets at %r still meet %.1f along their axes"
-                         % (junction, hi))
-    if clear(lo):
-        return lo
-    for _ in range(ends.FIT_STEPS):
-        mid = (lo + hi) / 2
-        lo, hi = (lo, mid) if clear(mid) else (mid, hi)
-    return hi
+def _top_at(j: Vec, a: Vec, down: Sequence[Vec], ups: Sequence[Vec], t: float, fixed: list[Spec], keep: Keep,
+            past: Callable[[Sequence[Vec]], float]) -> Knuckle:
+    """top() in the mirrored frame at one thickness."""
+    pl = plane_at(j, down, ups, a, t)
+    arms, body = _shape(pl, down, False)
+    face = [_flip(q) for q in footprint(body) if abs(q[2] - a[2]) <= tr.MIN_LEG]
+    if past(face) > 0.0:
+        raise ValueError("its foot stands %.3f off the cheek at %.2f thick" % (past(face), t))
+    if not clear_of(body, keep):
+        raise ValueError("its body comes within its keep distance of the roof's rows at %.2f thick" % t)
+    if not ends.apart([body, fixed], TOUCH):
+        raise ValueError("its body meets the shoe at %.2f thick" % t)
+    for u, up in zip(down, ups):
+        if not _seated(j, u, up, pl):
+            raise ValueError("an arm leaves its socket's base at %.2f thick" % t)
+    s = _fit(j, down, ups, pl, arms, body + fixed, keep)
+    return _assemble(j, down, ups, pl, arms, body, None, s)
