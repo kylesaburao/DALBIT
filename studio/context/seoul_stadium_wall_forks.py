@@ -37,7 +37,8 @@ API
     fork_clearances(ctx) -> {RIB_CLEAR: studs, TOWER_EDGE_CLEAR: studs}: measured on the built Stadium and Roof rows
         (ctx.tables, after the Roof section): the least exact distance from any fork-family row to any Roof row outside
         the mouth edge beams' models (RoofMouth*) and the roof's tower edges (RoofTowerEdge*), and to the tower edges.
-    layout(ctx) -> Layout: the pure layout the build writes (memoised on the roof's shell).
+    layout(ctx) -> Layout: the pure layout the build writes (memoised on the roof's shell); fork_bearings(ctx): the pier
+        bearings a fork stands on (the ring beam's cap stops round their bases).
 """
 from __future__ import annotations
 
@@ -143,6 +144,11 @@ class Layout(NamedTuple):
     shoes: list[Landed]
     foot_end: list[Vec]       # each branch's end face at its foot
     top_end: list[Vec]        # and at its shoe
+
+
+def fork_bearings(ctx: Any) -> tuple[float, ...]:
+    """The pier bearings a fork stands on (archive degrees, pier_bearings' order): those under a mouth edge beam."""
+    return tuple(f.bearing for f in layout(ctx).forks)
 
 
 def structure_model(key: str, n: int) -> str:

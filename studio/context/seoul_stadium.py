@@ -6,7 +6,8 @@ into s2's floors (`peer_openings`), the towers' joints with the drum (`tower_joi
 API (seoul_plan's section contract):
 - section(ctx) -> dict: w = ctx.rows(); openings = peer_openings(ctx); each tower's joint (joints_at through
   tower_joint, printing a PROVISIONAL line per tower while s4's is not here); then seoul_stadium_floor,
-  seoul_stadium_drum, seoul_stadium_entrances, seoul_stadium_lobby, seoul_stadium_stage and seoul_stadium_wall, each
+  seoul_stadium_drum, seoul_stadium_entrances, seoul_stadium_lobby, seoul_stadium_stage, seoul_stadium_wall and
+  seoul_stadium_wall_forks, each
   `build(ctx, w, openings) -> dict` of extra tables, in that order. Returns w.tables() plus every module's extra tables
   (a key two modules return is an error, except OMITTED, whose lists are joined), every part locked (FLAG_STRUCTURAL)
   but the stage's fixtures (seoul_stadium_stage.UNLOCKED_MODELS: the DJ sets and their reveals), plus:
@@ -106,11 +107,13 @@ Check = tuple[bool, str]
 FLOOR, DRUM, ENTRANCES, LOBBY, STAGE = ("seoul_stadium_floor", "seoul_stadium_drum", "seoul_stadium_entrances",
                                         "seoul_stadium_lobby", "seoul_stadium_stage")
 WALL = "seoul_stadium_wall"              # brief 56: the outer wall (piers, louvres, ring, joint and arch beams)
+FORKS = "seoul_stadium_wall_forks"       # brief 56: the forks from the ring beam to the roof's mouth edge beams
 JOINTS_MODULE = "seoul_stadium_joints"   # the joints' geometry and checks (not a section module: it writes no rows)
 WALK_MODULE = "seoul_stadium_walk"       # the walkability round every stair head (a check, writes no rows)
 HEADS_MODULE = "seoul_stadium_heads"     # each opening against s5's Heads points, and Below's treads clear (a check)
-SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE, WALL)   # the lobby's ceiling reads the entrances' parts from the
-#                                                          writer; the wall, last, reads no peer's rows
+SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE, WALL, FORKS)   # the lobby's ceiling reads the entrances' parts
+#                                                                 from the writer; the wall and its forks read no
+#                                                                 peer's rows
 PENDING = "PENDING"
 PROVISIONAL = "PROVISIONAL"
 
@@ -233,8 +236,10 @@ S5_STAGE_IDS = (STAGE_CORE_ID, "stage.stage_service_pit.001")
 
 # --- answer 39 item 6's part budgets: (label, parts, the modules charged) -----------------------------------------
 WALL_BUDGET = 4000    # brief 56 item 30: the outer wall's own line, at the count it builds (seoul_stadium_wall_checks)
+FORKS_BUDGET = 2200   # brief 56 item 30: the forks' own line, at the count they build (seoul_stadium_wall_forks)
 BUDGETS = (("drum, concourse and entrances", 6500, (DRUM, ENTRANCES, LOBBY)),
            ("outer wall (brief 56 item 30, its own line)", WALL_BUDGET, (WALL,)),
+           ("the wall's forks (brief 56 item 30, their own line)", FORKS_BUDGET, (FORKS,)),
            ("floor and DJ platform", 3000, (FLOOR, STAGE)))
 BUDGET_LIMIT = 1.5    # a group fails above this many times its budget
 MAX_LISTED = 5        # offenders listed per failing check

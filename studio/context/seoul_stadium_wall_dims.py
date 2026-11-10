@@ -5,7 +5,7 @@ item. Pure: it imports only seoul_stadium_dims, seoul_roof_dims and math.
 Units: every value keeps its source's unit, named beside it.
 - Bearings are archive degrees, counter-clockwise from archive +x (seoul_stadium_dims').
 - Member sections and the offsets the brief gives in studs (PIER_*, LOUVRE_SETBACK, the beams, BRANCH_SECTION,
-  SHOE_HALF_ALONG) are plan studs, as seoul_roof_dims' members are: the wall is built in the roof's vocabulary.
+  SHOE_HALF_ALONG, BASE_HALF_ALONG) are plan studs, as seoul_roof_dims' members are: the wall is built in the roof's vocabulary.
 - Radii and heights the drum owns stay archive metres in seoul_stadium_dims.
 - The faces that mix the two are the functions below: each takes the plan core's ctx and returns plan studs (radii
   from the stadium's centre, z above the street), so every wall module derives them one way.
@@ -69,11 +69,17 @@ JOINT_BEAM_H = rdims.TOWER_EDGE_H
 
 # --- the forks (items 14 and 45), plan studs -----------------------------------------------------------------------
 BRANCH_SCALE = 1.5        # item 45: a branch is the roof's rib at 1.5 times its size, in its 1:2 ratio
-BRANCH_SECTION = (rdims.RIB_W * BRANCH_SCALE, rdims.RIB_H * BRANCH_SCALE)   # (w across, h deep), roll 0
-# items 14 and 41: the top shoe's half-length along the mouth edge beam. A branch's depth each way of its landing, so
-# both branches' end cuts sit on the shoe up to a 60-degree lean along the beam, plus the pier shoe's margin. The
-# roof's edge module breaks its light line over pier_bearings() by this much each way.
-SHOE_HALF_ALONG = BRANCH_SECTION[1] + PIER_SHOE_MARGIN
+# (w across, h deep): each branch's depth lies along its crossing pair's common normal (w1's ruling on I-B's report)
+BRANCH_SECTION = (rdims.RIB_W * BRANCH_SCALE, rdims.RIB_H * BRANCH_SCALE)
+# items 14 and 41: the top shoe's half-length along the mouth edge beam (w1's ruling). Each branch end draws back down
+# its axis onto a bronze seat until the two arriving branches clear each other, and the shoe grows over both seats
+# (seoul_stadium_wall_forks checks every shoe lies inside this, with room to spare). The roof's edge module breaks its
+# light line over pier_bearings() by this much each way.
+SHOE_HALF_ALONG = 9.0
+# item 14: a fork's bronze base's half-length along the ring beam's top, each way of its pier's bearing: it covers the
+# fork's two seats and its uplight with the base's bolt-cap margin (seoul_stadium_wall_forks builds every base this long
+# and raises if they reach further). The ring beam's cap stops round it at each fork.
+BASE_HALF_ALONG = 8.0
 
 
 def pier_bearings() -> tuple[float, ...]:
