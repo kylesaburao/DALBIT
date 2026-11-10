@@ -12,8 +12,9 @@
 --     projectors  none: the laser engine draws the stadium's lasers (brief 51), so the room's laser rows draw nothing
 --     laserHost   the stadium's laser engine (LaserHost over LaserVenueInput.stadium of the plan and Kit), whose onsets
 --                 the room's flash plan takes (VenueTrack) and whose frames RigStadium renders; prepared on first use
---     domains     the Production.ArchDomains rows (the rig's LED strip runs), then the Towers.ArchDomains rows (the
---                 tower lines), each topology narrowed through
+--     domains     the Production.ArchDomains rows of a sector's group (Names.Zone.SectorPrefix: the rig's LED strip
+--                 runs), then the Towers.ArchDomains rows (the tower lines), then the other Production.ArchDomains rows
+--                 (the stadium wall's fork lines, brief 56 item 17), each in its rows' order, each topology narrowed through
 --                 Show/RoomNames.DomainTopology, a row naming none left out, warned; then, last, the bars' domain
 --                 (SeoulRoom.BarDomain) and the platform reveals' (SeoulRoom.RevealDomain): each a ring of one sample per
 --                 Production.Fixtures row of its Family (Names.Family.LedBar, Names.Family.Reveal), in azimuth order
@@ -114,9 +115,20 @@ local function addRing(out: { ArchDomain }, id: string, samples: number)
 	end
 end
 
+-- the Production rows of a sector's group (the rig's runs) and the others (the stadium wall's), each in their order
+local function splitRig(plan: PlanInput): (DomainRows, DomainRows)
+	local prefix = plan.Production.Names.Zone.SectorPrefix
+	local rig: DomainRows, wall: DomainRows = {}, {}
+	for _, row: DomainRow in plan.Production.ArchDomains do
+		table.insert(if string.sub(row.group, 1, #prefix) == prefix then rig else wall, row)
+	end
+	return rig, wall
+end
+
 local function domainsOf(plan: PlanInput, warn: Warn): { ArchDomain }
 	local out: { ArchDomain } = {}
-	local rows: { DomainRows } = { plan.Production.ArchDomains, plan.Towers.ArchDomains }
+	local rig, wall = splitRig(plan)
+	local rows: { DomainRows } = { rig, plan.Towers.ArchDomains, wall }
 	for _, group in rows do
 		for _, row: DomainRow in group do
 			local topology: RoomTypes.DomainTopology? = TOPOLOGIES[row.topology]
