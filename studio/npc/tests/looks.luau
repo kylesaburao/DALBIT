@@ -1,6 +1,8 @@
 -- Offline tests for the house's and ECLIPSE's looks (phases 6a and 5q): HouseLookData's customers and staff,
--- ClubLookData's pit dancers, DJ and event looks, ClubberLookData's experienced clubbers and SeoulLookData's stadium DJs
--- and crowd (brief 42), checked against what NpcLooks can wear, the Kit.Npc.Staff roster,
+-- ClubLookData's pit dancers, DJ and event looks, ClubberLookData's experienced clubbers, SeoulLookData's stadium DJs
+-- and crowd (brief 42) and RaveLookData's dark techno crowd and DJs (brief 58; each rave DJ restyles the stadium DJ at
+-- its index, the same person, so that pair alone may share name, face and skin), checked against what NpcLooks can
+-- wear, the Kit.Npc.Staff roster,
 -- Garments' kinds and the deny-lists in lookrules.luau (ECLIPSE and the house never wear daytime pieces). Run from the
 -- repo root:
 --     luau studio/npc/tests/looks.luau
@@ -12,6 +14,7 @@ local Garments = require("../Garments")
 local ClubLookData = require("../../club/ClubLookData")
 local ClubberLookData = require("../../club/ClubberLookData")
 local SeoulLookData = require("../../club/SeoulLookData")
+local RaveLookData = require("../../club/RaveLookData")
 local StreetLookData = require("../../streets/StreetLookData")
 local LookRules = require("./lookrules")
 
@@ -148,7 +151,27 @@ local function clubLooks()
 	for i, l in SeoulLookData.CROWD_LOOKS do
 		table.insert(out, { look = l, where = "seoul crowd " .. i .. " " .. tostring(l.name) })
 	end
+	for i, l in RaveLookData.DJ_LOOKS do
+		table.insert(out, { look = l, where = "rave dj " .. i .. " " .. tostring(l.name) })
+	end
+	for i, l in RaveLookData.CROWD_LOOKS do
+		table.insert(out, { look = l, where = "rave crowd " .. i .. " " .. tostring(l.name) })
+	end
 	return out
+end
+
+-- each stadium DJ and the rave DJ that restyles it (the same index in both DJ_LOOKS), both ways: the same person
+local SAME_DJ = {}
+for i, l in RaveLookData.DJ_LOOKS do
+	local was = SeoulLookData.DJ_LOOKS[i]
+	if was ~= nil then
+		SAME_DJ[l], SAME_DJ[was] = was, l
+	end
+end
+
+-- whether two looks are one stadium DJ and its rave restyle
+local function sameDj(a, b): boolean
+	return SAME_DJ[a] ~= nil and SAME_DJ[a] == b
 end
 
 -- the pit dancers (the club's looks but the DJ)
@@ -285,21 +308,22 @@ test("every customer wears shoes, a left and a right of one pair", function()
 	eq(shod, #HouseLookData.CUSTOMERS, "customers with shoes")
 end)
 
-test("every name is unique, the club's and the event's included", function()
+test("every name is unique, the club's and the event's included (but a stadium DJ's rave restyle)", function()
 	local names = {}
 	for _, e in everyLook() do
-		check(not names[e.look.name], `{e.where}: {e.look.name} is taken ({names[e.look.name]})`)
-		names[e.look.name] = e.where
+		local taken = names[e.look.name]
+		check(taken == nil or sameDj(e.look, taken.look), `{e.where}: {e.look.name} is taken ({taken and taken.where})`)
+		names[e.look.name] = e
 	end
 end)
 
-test("no twins: no two looks, house, club, event, clubber or stadium, share face picture, hair and skin", function()
+test("no twins: no two looks of any pool, the rave's included, share face picture, hair and skin", function()
 	local seen = {}
 	for _, e in everyLook() do
 		local l = e.look
 		local k = `{LookRules.SAME_FACE[l.face.id] or l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
-		check(not seen[k], `{e.where} twins {seen[k]}`)
-		seen[k] = e.where
+		check(seen[k] == nil or sameDj(l, seen[k].look), `{e.where} twins {seen[k] and seen[k].where}`)
+		seen[k] = e
 	end
 end)
 
@@ -362,13 +386,15 @@ test("ECLIPSE's counts: 16 pit dancers, Hina the solo DJ, 2 B2B DJs, 12 event lo
 	end
 end)
 
-test("ECLIPSE's and the stadium's pools keep two women to each man, one head per presentation", function()
+test("ECLIPSE's, the stadium's and the rave's pools keep two women to each man, one head per presentation", function()
 	local pools = {
 		pit = pitDancers(),
 		event = ClubLookData.EVENT_LOOKS,
 		clubbers = ClubberLookData.LOOKS,
 		seoulDjs = SeoulLookData.DJ_LOOKS,
 		seoulCrowd = SeoulLookData.CROWD_LOOKS,
+		raveDjs = RaveLookData.DJ_LOOKS,
+		raveCrowd = RaveLookData.CROWD_LOOKS,
 	}
 	for name, pool in pools do
 		local women, men, heads = split(pool)

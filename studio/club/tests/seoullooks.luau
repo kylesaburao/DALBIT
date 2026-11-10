@@ -5,8 +5,10 @@
 -- needs and a one-line intent, Roblox catalogue items of the kinds their slots take, the Woman or the Man body with its
 -- presentation's one classic head, no classic pants under layered shoes, no item with a logo, Garments' kinds with no
 -- jacket over a harness or a chain; and against every other look data module (ClubLookData's pit, B2B and event
--- looks, ClubberLookData, HouseLookData, StreetLookData and CelebLookData): no name taken, one name and kind per
--- catalogue id, and no two looks sharing face picture, hair and skin.
+-- looks, ClubberLookData, HouseLookData, StreetLookData, CelebLookData and RaveLookData): no name taken, one name and
+-- kind per catalogue id, and no two looks sharing face picture, hair and skin. The one exemption: each stadium DJ and
+-- the rave DJ that restyles it (the same index in both DJ_LOOKS, brief 58) are the same person, so that pair alone may
+-- share name, face and skin.
 --
 -- Run from the repo root:
 --     luau studio/club/tests/seoullooks.luau
@@ -20,6 +22,7 @@ local ClubberLookData = require("../ClubberLookData")
 local HouseLookData = require("../../npc/HouseLookData")
 local StreetLookData = require("../../streets/StreetLookData")
 local CelebLookData = require("../../services/ServerScriptService/DalbitCeleb/CelebLookData")
+local RaveLookData = require("../RaveLookData")
 
 type Look = LookChecks.Look
 type Entry = LookChecks.Entry
@@ -67,6 +70,9 @@ local RATIO = { women = 2, men = 1 }
 local WHITE, LEATHER = "White", "Leather"
 -- the Part garments no jacket may cover
 local UNDER_NO_JACKET = { Harness = true, Chain = true }
+-- the rave DJs' label in messages; each restyles the stadium DJ at its index
+local RAVE_DJ_LABEL = "rave dj"
+local raveDjs: { Look } = RaveLookData.DJ_LOOKS
 
 -- every other look data module's looks, with where each is
 local function otherLooks(): { Entry }
@@ -84,6 +90,18 @@ local function otherLooks(): { Entry }
 	LookChecks.entries(CelebLookData.STARS, "star", out)
 	for role, pool in CelebLookData.ENTOURAGE do
 		LookChecks.entries(pool, "entourage " .. role, out)
+	end
+	LookChecks.entries(RaveLookData.CROWD_LOOKS, "rave crowd", out)
+	return out
+end
+
+-- the rave DJs but the i-th, the one that restyles the i-th stadium DJ
+local function raveDjsBut(i: number): { Entry }
+	local out: { Entry } = {}
+	for j, l in raveDjs do
+		if j ~= i then
+			table.insert(out, { look = l, where = `{RAVE_DJ_LABEL} {j} {l.name}` })
+		end
 	end
 	return out
 end
@@ -124,8 +142,10 @@ end)
 
 if type(djLooks) == "table" and type(crowdLooks) == "table" then
 	local others = otherLooks()
-	-- the DJs against every other module and the stadium's crowd; the crowd against every other module
+	-- the DJs against every other module and the stadium's crowd, then each against the rave DJs but its own; the
+	-- crowd against every other module, the rave DJs included
 	local withCrowd = LookChecks.entries(crowdLooks, "seoul crowd", table.clone(others))
+	local withRaveDjs = LookChecks.entries(raveDjs, RAVE_DJ_LABEL, table.clone(others))
 	-- a look missing a classic slot or its torso can make a rule past shape raise: that pool's check fails as a whole
 	local function run(p: Pool, against: { Entry }, label: string)
 		local ok, results = pcall(LookChecks.checkPool, p, against)
@@ -138,7 +158,20 @@ if type(djLooks) == "table" and type(crowdLooks) == "table" then
 		end
 	end
 	run(pool("seoul dj", djLooks, true), withCrowd, "DJ_LOOKS")
-	run(pool("seoul crowd", crowdLooks, false), others, "CROWD_LOOKS")
+	run(pool("seoul crowd", crowdLooks, false), withRaveDjs, "CROWD_LOOKS")
+
+	test("each DJ against the rave DJs but the one that restyles it: no name taken, no twins", function()
+		local out: { string } = {}
+		for i, l in djLooks do
+			local entry = { { look = l, where = `seoul dj {i} {l.name}` } }
+			local rivals = raveDjsBut(i)
+			local names = LookChecks.uniqueNames(entry, rivals)
+			table.move(names, 1, #names, #out + 1, out)
+			local twins = LookChecks.twins(entry, { others = rivals, sameFace = LookRules.SAME_FACE, within = false })
+			table.move(twins, 1, #twins, #out + 1, out)
+		end
+		none(out)
+	end)
 
 	test("the headliner, the first DJ, wears white leather", function()
 		local headliner = djLooks[1]
