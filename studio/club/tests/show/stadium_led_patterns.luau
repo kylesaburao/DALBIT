@@ -8,7 +8,8 @@
 -- hit's unison flash), each energy step's patterns and speed (a build faster at each build step), patterns changing
 -- only on bar lines with no random draw, each run's flashes at most Show.Flash.MaxRate a second over whole tracks at
 -- the highest tempo TrackData holds and over a long build and drop at it, at 60 frames a second and on uneven frames,
--- the energy steps EnergyStep's with the bars of each stretch counted, and the emitter limit's rules (b1's). Reduce
+-- the energy steps EnergyStep's with the bars of each stretch counted, the emitter limit's rules (b1's), a flat room row
+-- told from a shaped one (FlatSpread) and the cap held as frames switch between the patterns and a shaped room row. Reduce
 -- motion, the room's levels and a staff cue taking precedence are the session's (studio/club/tests/stadium_render_leds.luau). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/stadium_led_patterns.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
@@ -440,6 +441,80 @@ test("a long build and drop at the fastest tempo keep every run within MaxRate a
 		end
 		local most, total = busiest(c)
 		check(total > 0 and most <= MAX_RATE, `uneven {uneven}: at most {MAX_RATE} a second ({most} of {total})`)
+	end
+end)
+
+-- a room's levels on every run by id: each sample at level, or, shaped, the odd samples at level and the rest at Low
+local function roomOf(p: Patterns, level: number, shaped: boolean): { [string]: { number } }
+	local led: { [string]: { number } } = {}
+	for _, run in p.runs do
+		local list = table.create(#run.levels, level)
+		if shaped then
+			for i in list do
+				list[i] = if i % 2 == 1 then level else V.Low
+			end
+		end
+		led[run.id] = list
+	end
+	return led
+end
+
+test("a room row flat over the ring runs is flat, a shaped one or one out by more than FlatSpread is not", function()
+	local p = newPatterns()
+	check(V.FlatSpread > 0 and V.FlatSpread < V.FlashFrom - V.Low, "FlatSpread is under a flash's rest")
+	check(StadiumLedPatterns.flat(p, roomOf(p, V.Low, false)), "every run dark is flat")
+	check(StadiumLedPatterns.flat(p, roomOf(p, V.Peak, false)), "every run at one level is flat")
+	check(not StadiumLedPatterns.flat(p, roomOf(p, V.Peak, true)), "a shaped row is not flat")
+	local near = roomOf(p, V.Hold, false)
+	local first = p.runs[1].id
+	near[first][1] = V.Hold + V.FlatSpread / 2
+	check(StadiumLedPatterns.flat(p, near), "a sample within FlatSpread keeps the row flat")
+	near[p.runs[#p.runs].id][1] = V.Hold - V.FlatSpread
+	check(not StadiumLedPatterns.flat(p, near), "samples further apart than FlatSpread across runs are not flat")
+	local other = roomOf(p, V.Hold, false)
+	other.wall = { V.Low, V.Peak }
+	check(StadiumLedPatterns.flat(p, other), "levels of walls that aren't ring runs don't count")
+	check(not StadiumLedPatterns.flat(p, { wall = { V.Low } }), "a room holding none of the runs is not flat")
+end)
+
+test("switching between the patterns and a shaped room row keeps every run within MaxRate a second", function()
+	local key, bps = fastest()
+	check(bps > 0, "TrackData has a tempo")
+	-- frames on each side before a switch, in turn: every frame, then longer stretches
+	local SPANS: { number } = { 1, 2, 3, 5, 8, 13 }
+	for _, uneven in { false, true } do
+		local steps = StadiumLedSeams.steps(TrackData, SECTIONS, function() end)
+		local p = newPatterns()
+		local c = newCounter(p)
+		local hits = VenueLevel.newHit()
+		-- the room's levels sit at FlashFrom, so only the patterns' rises count: the room's own flashes are its strobe guard's
+		local flatRoom, shapedRoom = roomOf(p, V.FlashFrom, false), roomOf(p, V.FlashFrom, true)
+		local duration = TrackData[key].duration
+		local t, i, spanAt, left, flat, switches = 0, 0, 1, SPANS[1], true, 0
+		while t < duration do
+			local dt = dtAt(i, uneven)
+			t += dt
+			i += 1
+			left -= 1
+			if left <= 0 then
+				flat, switches = not flat, switches + 1
+				spanAt = spanAt % #SPANS + 1
+				left = SPANS[spanAt]
+			end
+			local now = StadiumLedSeams.stepAt(steps, key, t)
+			assert(now ~= nil, "a logged track has a step at every time")
+			local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH, 1 / MAX_RATE) :: number
+			local room = if flat then flatRoom else shapedRoom
+			if StadiumLedPatterns.flat(p, room) then
+				count(c, StadiumLedPatterns.frame(p, now, dt, hit), dt)
+			else
+				StadiumLedPatterns.idle(p, dt)
+				count(c, room, dt)
+			end
+		end
+		local most, total = busiest(c)
+		print(`      {key}, uneven {uneven}: {switches} switches, {total} flashes, at most {most} a run a second`)
+		check(switches > 0 and total > 0 and most <= MAX_RATE, `at most {MAX_RATE} a second ({most})`)
 	end
 end)
 

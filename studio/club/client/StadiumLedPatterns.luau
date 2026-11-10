@@ -1,7 +1,7 @@
 --!strict
 -- The stadium's ring LED patterns (brief 57): the 30 LED strip runs on the five rings (SeoulShowPlan's
 -- Production.ArchDomains, each one sector of a ring) play patterns in turn with the music's energy steps, in place of
--- ECLIPSE's wall patterns, on frames where the room gives no levels of its own. Pure Luau, no Roblox API and no Kit:
+-- ECLIPSE's wall patterns, on frames where the room gives no levels of its own or only flat ones (flat, below). Pure Luau, no Roblox API and no Kit:
 -- every value is passed in.
 --   StadiumLedPatterns.new(deps) -> Patterns
 --     deps.rows       the plan's ArchDomains rows: id, group (the sector's zone, deps.sectorPrefix and its number, the
@@ -33,6 +33,10 @@
 --     Lit samples sit at the peak, the rest at values.Low. A flash is a sample rising within one frame from at most
 --     values.FlashFrom to at least values.FlashRise; a run with one asks deps.allowFlash once (its domain id, the
 --     patterns' own clock), and when refused its rising samples hold the last frame's levels. The lists are reused
+--   StadiumLedPatterns.flat(p, led) -> boolean
+--     whether the room's levels led (by domain id) are one level round the bowl: every sample of every run led holds lies
+--     within values.FlatSpread of the others. False when led holds none of the runs. A flat room row leaves the ring runs
+--     to the patterns, so no room row lights the whole bowl in unison
 --   StadiumLedPatterns.patternOf(p, now) -> Pattern  the pattern frame plays at now (above)
 --   StadiumLedPatterns.flashed(p) -> { [string]: boolean }  each run's last frame: whether it flashed (by domain id)
 --   StadiumLedPatterns.idle(p, dt): a frame showing other levels (the room's, reduce motion, a staff cue): the clock runs,
@@ -85,6 +89,7 @@ export type Values = {
 	Hold: number,
 	FlashFrom: number,
 	FlashRise: number,
+	FlatSpread: number,
 }
 
 -- one ArchDomains row (the generated plan's type, named through typeof so the module is never loaded here)
@@ -301,6 +306,20 @@ local function limit(p: Patterns, run: Run)
 	for i, level in levels do
 		prev[i] = level
 	end
+end
+
+function StadiumLedPatterns.flat(p: Patterns, led: { [string]: { number } }): boolean
+	local lo, hi = math.huge, -math.huge
+	for _, run in p.runs do
+		local levels = led[run.id]
+		if levels ~= nil then
+			for _, level in levels do
+				lo = math.min(lo, level)
+				hi = math.max(hi, level)
+			end
+		end
+	end
+	return hi >= lo and hi - lo <= p.deps.values.FlatSpread
 end
 
 function StadiumLedPatterns.patternOf(p: Patterns, now: Now): Pattern
