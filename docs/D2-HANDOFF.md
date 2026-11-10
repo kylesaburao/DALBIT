@@ -1,97 +1,83 @@
 # d2 handoff
 
-## Live state (2026-11-09, written before compaction): read this first
+## Live state (2026-11-09, late, written before compaction): read this first
 
-**Who and how.** This session is d2, a Moonlight director running beside d1 (about 9 h in; d1 owns builders b1 and b2,
-their branches and worktrees, TestPlace and TestPlace2, and the sections of DIRECTOR-HANDOFF.md about its work).
-- **f5** (session `k-bbq-roblox-f5`, address `uds:/tmp/cc-socks/51383.sock`; reply to the `from=` of its messages)
-  manages both directors:
-  - it owns every `rojo serve`, the main auto-pull and the test checkouts;
-  - it serialises merges to main, MOONLIGHT write turns and show-data regenerations across d1 and d2.
-- d2 never starts or stops Rojo and never moves a checkout. It messages f5 before any merge to main, MOONLIGHT write or
-  serve change, and sends f5 a short status at each step end and before going idle.
-- d2 asks the user questions directly (AskUserQuestion, recommended option first, plain words, no ASCII art).
-- Images reach the user by `open <path>` (Preview) plus the full path in chat; there is no SendUserFile tool here.
-- d2's worktree: `../k-bbq-roblox-d2` (branches d2-56-brief, merged, and d2-handoff). Never `git switch` in the main
-  checkout `../k-bbq-roblox`: Rojo serves it.
+**Who and how.**
+- This session is d2, a Moonlight director beside d1 (d1 owns b1 and b2, TestPlace and TestPlace2, and the roof).
+- **f5** (`uds:/tmp/cc-socks/51383.sock`) coordinates. **d1** is reachable directly (`uds:/tmp/cc-socks/86364.sock`, or
+  by name `d1`).
+- d2 never starts or stops Rojo and never moves a checkout.
+- Images reach the user by `open <path>` plus the path in chat.
+- d2's worktree: `../k-bbq-roblox-d2`. Never `git switch` in `../k-bbq-roblox`.
 
-**Places.** MOONLIGHT (104997607967276) on Rojo 34872, served from main by f5. Writes go only through f5;
-read-only calls and captures are allowed unless f5 holds them (it held them once for d1's Play run, then lifted the
-hold).
-- d2's test place: TestPlace3 (placeId 115358272845375), Rojo 34875 from `../k-bbq-roblox-testplace3`, at main d26cd4e8.
-  f5 serves and moves it on request.
-- TestPlace and TestPlace2 are d1's.
+**Lean rules (the user, through f5, 2026-11-09). These replace the older ones.**
+- **Merge directly, without asking f5:** docs-only commits, and code that deletes no files and regenerates nothing.
+- **Through f5:** show-data or SeoulPlan regenerations, ranges that delete and add files, project-file changes,
+  MOONLIGHT turns and test-place checkout moves. f5 runs a size check after each.
+- **No more MOONLIGHT holds or lift messages.** Builders stay in test places.
+- **Talk to d1 directly** for b1 and b2 reviews and overlaps.
+- **No step-end status to f5.** Message f5 only when you need something from it.
+- **Heavy runs** (BUILDER.md "Heavy runs"):
+  - while iterating, only the suites for the files touched;
+  - the gate once per candidate, with which_suites' list;
+  - the full suite only when which_suites prints FULL_ONLY (run_suites takes a machine-wide lock itself);
+  - seoul_plan --check, proofs and golden runs once, on the final candidate;
+  - after a rebase, regenerate and rerun only freshness, --check and own suites;
+  - one Play per candidate; the Sonnet look judge once per look set; no re-verifying another agent's result.
+- **Interview rule:** when designing, ask at least 3 rounds of questions (the user). "Elaborate" means discuss in chat.
 
-**The task (the user, through f5): brief 56, the stadium walls** (`docs/prompts/56-stadium-walls.md`, on main
-25c60bc3; read it in full, items 1 to 33). The user: the walls feel "too thin and weak ... just metal slits and glass
-walls", and should "support the design of the roof rather than the 2 components being seemingly visually disjoint".
-- **Interview done (answers 1 to 11).**
-  - The wall carries the roof: 60 forked oak piers, 4 by 10. The fork branches cross into a diamond lattice and land in
-    bronze shoes under the roof's mouth edge beams.
-  - Oak louvres between the piers, and a deep oak ring beam (4 by 12) at DRUM_TOP 67, capped in the roof's shingles.
-  - The entrance arch is redone in oak. The inner glass wall gets oak piers and frames, and the towers' base rings
-    match.
-  - Lighting: foot wash, light lines, an uplight per fork, and a Tower-white show line on each fork.
-  - About +10,000 to 14,000 parts.
-- **Director's calls:** items 12 to 19, and items 30 to 32 (budgets, show-data order, README).
-- **Corrections from the real grid:** items 19a to 19c.
-  - About 44 piers at grade; the rest stand over the tower joints.
-  - Over the joints, the proposal is piers and louvres standing on the tower ring's beam from 40 to 67, with no forks.
-  - Piers straddle the glass lines.
-- **Still to settle with the user on w1's survey render:** items 19b (over the joints) and 19c (the radial depth).
-- Captures of today's stadium are local only, in `docs/stadium-walls-captures/` (git-ignored). The four sent to the user:
-  - 08: the roof as a floating disc over a fence of fins;
-  - 03: the plain wall from the plaza;
-  - 05: inside, the roof's oak lattice;
-  - 07: the drum meeting NEEDLE's finned base ring.
+**Live and published (the user published, 2026-11-09).**
+- **Brief 58, the rave looks.** RaveLookData has 8 crowd looks and the 7 stadium DJs (Dain, the headliner, in white
+  leather). The LightLine Part garments use Kit.Palette.LedWhite. Both venues' Crowd.Looks point at RaveLookData;
+  Kit.ClubLife.RaveShare is 1/3 of ECLIPSE's regular pit. SeoulLookData is deleted. Merged at a6685412.
+  - The in-place captures (w2, local): `../k-bbq-roblox-w2/docs/rave-looks-captures/live-*.png`.
+  - The playtest saw the stadium crowd fill slowly (48 after about 17 min against 120 at Full) and spread thinly. That
+    is outside brief 58 (the crowd's movement is d1's area). It was offered to the user for the queue; no answer yet.
+- **Brief 56 version 1, the stadium walls.** Merged at 0c0dba04. The MOONLIGHT turn grafted Stadium (8,477 to 13,566
+  parts), Towers (64,277 to 67,728) and Roof (56,545 to 56,534); the place is at 391,163. The error-check Play was clean
+  (report: w1's scratchpad play-56.md). It holds:
+  - the oak piers, oak base, set-back louvres, ring beam, joint beams and oak arch;
+  - the forks, with slotted shoes so the roof's warm line runs unbroken;
+  - the 6 fork show runs, which still tint to the show's accent until version 2's item 53;
+  - the inner wall (30 piers) and the towers' oak base rings;
+  - b2's roof changes: 14 uplights per mouth beam, one per clear window.
 
-**Builder w1** (a `builder` subagent of this session, name `w1`, area file `docs/builders/w1.md`).
-- Running brief 56 item 33, the offline survey only: no build, no Studio writes, no held files.
-  - Worktree `../k-bbq-roblox-w1`, branch w1-56-survey from main.
-  - Deliverables:
-    - the pier table by bearing;
-    - the fork landings on the edge beam;
-    - the radial extents;
-    - the branch section;
-    - part counts;
-    - plan and elevation renders of one mouth and one joint, in `docs/stadium-walls-captures/`;
-    - TestPlace3's Seoul build state against MOONLIGHT's (studio-reader, read-only);
-    - the build's file list, free or held.
-- Last told: d1's clearances (below). A subagent can't survive this session's end. If w1 is gone after compaction, start
-  a new `builder` named w1 from `docs/builders/w1.md` and the brief, and check origin/w1-56-survey for pushed survey work
-  first.
+**Version 2, paused until the user asks** (the user: "You need to be compacted first before starting v2"). The spec is
+brief 56's answers 47 to 65 and item 68. 49 to 61 replace 47 and 48 where they differ.
+- The material pass:
+  - a fluted Charcoal base with lit grooves, and a chasing light band at the concourse roof line;
+  - dark bronze louvres, each with a lit inner edge;
+  - every show line Tower white only;
+  - piers in charcoal below the band and oak above;
+  - the ring beam's line and the arch made show lines; slow breathing between shows;
+  - the inner wall pulsing for the crowd, and the tower rings matching;
+  - the warm washes and bronze nodes kept.
+- Item 68: knuckle shoes socketed on the branch's axis, plates wholly on the pier, regular bolt caps; the top shoes
+  checked too.
+- w1's state is in `docs/builders/w1.md`: w1-56-lines (40 new runs' wiring) and w1-56-knuckle (item 68, in progress).
+- The two StadiumStrips changes are written up in `docs/detail-notes/56-stadium-walls/stadiumstrips-requests.md`:
+  breathing (item 57) and the white-only deps.white set (item 53).
+  - d1's ruling: **w1 makes both on its branch, and b2 reviews the diff only**, sent through d1.
+  - Build on current main, keeping brief 57's ring code in StadiumStrips, and rebase after b2's lamp part B.
+  - w1 proposes the Kit Breath values, and d2 checks them against "slow breathing".
+- Then one TestPlace3 build and a few dusk captures with the show running (f5 moves the checkout), the merge request
+  (a show-data slot), the Stadium and Towers turn, and one Play.
 
-**d1's clearances (f5, 2026-11-09).**
-1. The roof-check exception in `seoul_roof_checks.py` (brief 56 item 21) is allowed. w1's line-level diff goes to f5 first,
-   f5 passes it to d1's b2, and w1 edits only after b2's OK. seoul_roof_fit.py needs no change.
-2. The towers' base rings (seoul_towers_lobby*, the terrace and joint modules) are free. Ignore origin/b1-tp-cand.
-3. seoul_show_runs.py and SeoulShow.luau are free. SeoulShowPlan.luau is regenerated after brief 53, never merged by hand.
-4. Held until brief 53 lands on main (b2, branch origin/b2-53-fix; never build on it):
-   - seoul_stadium.py, seoul_stadium_dims.py, seoul_stadium_djgear.py, seoul_stadium_djsets.py,
-     seoul_stadium_floor.py and seoul_stadium_stage.py;
-   - seoul_production.py, seoul_production_checks.py, seoul_production_client.py, seoul_production_emitters.py,
-     seoul_production_laserrows.py and seoul_production_rigchecks.py;
-   - the generated SeoulPlan*, SeoulShowPlan and SeoulNames;
-   - Kit.luau, and their tests.
+**Deferred, in the work queue** (DIRECTOR-HANDOFF "Next, in order"):
+- Item 5: the roof's arrival mouth made symmetric, with brief 56 items 66 and 67 (the arch re-centred on 227.15 and
+  312.85). The user: "DONT DO THIS ROOF REDESIGN YET", "IT IS IN A LATER SESSON". d1's queue; b2's area.
+- Item 6: the fork foot connector, brief 56 item 68. It is in version 2.
 
-   Ask f5 before any edit to seoul_stadium.py, seoul_stadium_dims.py or Kit.luau. Rebase w1 onto main once 53 lands.
-5. Show-data regenerating merges go in order on main: 53, then item 94, then brief 55's steps, then 56, which may slot
-   between 55's steps. Ask f5 for a slot. Whoever lands second merges main and regenerates.
-6. MOONLIGHT turns: 53's Stadium and Production turn first, then 56's Stadium and Towers turn (moonlight-writer, graft).
+**Builders (subagents of this session; they don't survive its end).**
+- **w1** (the stadium walls, TestPlace3; area file `docs/builders/w1.md`) is parking version 2.
+  - TestPlace3 is at f7b465ea, the version 1 trial with a full Seoul build.
+- **w2** (the rave looks, TestPlace4 and TestPlace5; area file `docs/builders/w2.md`) is done and idle. TestPlace4 is at
+  b9870f79.
+- After compaction, a builder that's gone restarts as a new `builder` with the same name from its area file.
 
-**Promised to f5.**
-- The render and the survey numbers' summary when they go to the user.
-- A status at each step end and before idling.
-
-**Next, in order.**
-1. Read w1's survey report, and check its numbers and renders (look at the PNGs).
-2. Open the renders for the user (`open`) and ask about 19b and 19c with AskUserQuestion. Send the render paths and the
-   summary to f5. Record the answers in brief 56 as numbered items with the user's words, on a d2 branch; f5 merges
-   docs.
-3. Release w1's build: wall modules free now; held files after 53 lands. It builds in TestPlace3 (ask f5 to move the
-   checkout to w1's candidate), and the captures go to the user for the look.
-4. Then the merge slot, the show-data regeneration, the Stadium and Towers MOONLIGHT turn and one Play run with a new
-   playtest subagent (brief 56 item 29), all through f5.
+**Next.**
+1. When the user asks for version 2, restart or resume w1 on it from w1.md and brief 56.
+2. Ask the user whether the stadium crowd's slow fill and thin spread go in the queue.
 
 ## Historical: the 2026-11-02 d2 (Seoul 2100)
 
