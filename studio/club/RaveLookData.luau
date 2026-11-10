@@ -191,11 +191,9 @@ local CROWD_MEN = {
 		face = ITEMS.SMILE,
 		layered = { RAVE.WIDE_CHARCOAL_PANTS, ITEMS.GRAY_KNIT_SWEATER, RAVE.BOXY_BLACK_TEE },
 		hair = ITEMS.CURLY_FADE_BLACK,
-		accessories = { RAVE.MIDNIGHT_SHADES },
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
-		intent = "Tonal layers: a boxy black tee over a charcoal long-sleeve knit, its charcoal sleeves showing below, "
-			.. "long wide charcoal trousers, black combat boots, black aviator shades, no hat; black curly fade; brown "
-			.. "skin",
+		intent = "Tonal layers: a boxy black tee over a charcoal long-sleeve knit, its charcoal cuffs showing, long wide "
+			.. "charcoal trousers, black combat boots, no hat; black curly fade; brown skin",
 	}),
 }
 
@@ -217,8 +215,8 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = ITEMS.SHORT_SLEEK_BLACK,
 		accessories = { ITEMS.BLACK_HEADPHONES, RAVE.MIDNIGHT_SHADES },
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
-		intent = "The headliner: a black leather moto jacket with a diagonal zip and a sheen over a charcoal knit, its "
-			.. "collar and hem showing, slim black trousers, black combat boots, black aviator shades, black "
+		intent = "The headliner: a black leather moto jacket with a diagonal zip and a sheen over a charcoal knit, "
+			.. "straight black trousers, black combat boots, black aviator shades, black "
 			.. "headphones; sleek short black hair; light warm skin",
 	}),
 	look(FEMALE, {
@@ -258,7 +256,7 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = RAVE.BLACK_ACTION_PONYTAIL,
 		accessories = { ITEMS.BLACK_HEADPHONES },
 		shoes = RAVE.MILITARY_BOOTS_GRAY,
-		intent = "A hype DJ: a black knit and fitted black trousers under an open black hooded jacket with pale "
+		intent = "A hype DJ: a black knit and straight black trousers under an open black hooded jacket with pale "
 			.. "drawstrings, dark combat boots, black headphones over her hair; long black ponytail; brown skin",
 	}),
 	look(FEMALE, {
