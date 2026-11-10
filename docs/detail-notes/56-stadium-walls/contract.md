@@ -11,7 +11,7 @@ through `ctx`. Bearings are archive degrees, counter-clockwise from archive +x.
 | module | owner | what |
 |---|---|---|
 | `seoul_stadium_wall_dims.py` | I-0 | Every shared wall value (below), each with its brief item. Pure, with no imports but `seoul_stadium_dims`, `seoul_roof_dims` and `math`. |
-| `seoul_stadium_wall_grid.py` | I-0 | The pure pier table: `piers(spans, arch) -> list[Pier]` and `pier_bearings()`, plus its test. |
+| `seoul_stadium_wall_grid.py` | I-0 | The pure pier table: `piers(spans, arch, studs_per_m, joints) -> list[Pier]` (and `table(ctx)`) and `pier_bearings()`, plus its test. |
 | `seoul_stadium_wall.py` and helpers | I-A | The outer wall's rows and the drum's removals. Covers the piers, oak base, louvres, ring beam, joint beams, arch beam, the arrival piers and oak-framed glass at the exits and arrival, the wall's checks (item 26) and its budget line. |
 | `seoul_stadium_wall_forks.py` and helpers | I-B | Branches, nodes and packed plates, top shoes, bases, the fork uplights and the white show strips' rows. |
 | `seoul_stadium_innerwall.py` (existing) | I-D | The inner piers and the oak frames (items 7 and 38). |
@@ -28,7 +28,8 @@ through `ctx`. Bearings are archive degrees, counter-clockwise from archive +x.
   reveal. The foot sits in a bronze shoe with brass bolt caps on the BlackStone plinth; `PIER_SHOE_MARGIN` is under
   0.86 studs so the shoe stays off the Site's brass line (survey 3).
 - Oak base (item 36): between the outer piers, from 0 to the concourse roof's top (30 studs), in the glazing line. Its
-  outer face is `BASE_PROUD` (5 studs) inside the pier's outer face.
+  outer and inner faces are the glazing line's (`base_r(ctx)`), so the pier stands `base_proud(ctx)` (3.62 studs) proud of it
+  (item 36, d2's ruling: the glazing line can't hold 5).
 - Louvres (items 5, 15 and 35): above the concourse roof, at the fins' pitch (`drum.FINS_PER_BAY` a bay) and `FIN_T`
   thick. The band is `dims.FIN_R0` to `dims.FIN_R1` moved inward by `LOUVRE_SETBACK` (3 studs), so the pier stands
   about 4 studs proud of them. They run from the concourse roof's top (or the joint beam's top, or the arch beam's
@@ -57,9 +58,9 @@ through `ctx`. Bearings are archive degrees, counter-clockwise from archive +x.
 `KIND_GRADE`, `KIND_EXIT` (at grade beside an open-wall exit; names the exit), `KIND_ARRIVAL` (264 and 276: they
 replace the archive's portal jambs at the jambs' radius), `KIND_ARCH` (a bearing inside the arch's span, other than the
 arrival's two; the pier stands on the arch beam), `KIND_JOINT` (inside a joint's opening; stands on the joint beam;
-names the gallery and tower). A pier whose foot would sit above the ring beam's underside (270, where the arch has
-merged into the ring beam) is `KIND_NONE` and is not built. Survey counts: 24 grade, 8 exit, 2 arrival, 11 arch,
-15 joint, about 1 none.
+names the gallery and tower). A pier on the arch whose foot (the arch beam's top) would stand less than `PIER_MIN_RISE`
+(`PIER_W`) under the ring beam's underside, where the arch reads as merged into the ring beam, is `KIND_NONE` and is
+not built (item 43, d2's ruling). Counts from `table(ctx)` are in its test.
 
 ## Rules every module keeps
 

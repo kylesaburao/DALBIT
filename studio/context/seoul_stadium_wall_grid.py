@@ -9,8 +9,8 @@ Kinds (KIND_*), in the order they are decided:
   archive portal jambs' radius and replace those jambs (item 37).
 - KIND_ARCH: another bearing under the entrance arch (seoul_stadium_drum.Arch.underside is not None). It stands on the
   arch beam (item 9), whose top is the arch's underside plus ARCH_BEAM_H.
-- KIND_NONE: an arch bearing whose arch beam top would reach the ring beam's underside: there the arch has merged into
-  the ring beam (item 43), so no pier is built under it.
+- KIND_NONE: an arch bearing where the arch beam's top comes within seoul_stadium_wall_dims.PIER_MIN_RISE of the ring
+  beam's underside: there the arch reads as merged into the ring beam (item 43), so no pier is built under it.
 - KIND_EXIT: at grade, within half a pitch of an open-wall exit's axis (an exit span), so it flanks that exit.
 - KIND_GRADE: every other bearing, at grade.
 A pier within half a pitch of an exit's axis names that exit whatever its kind (the arch piers beside Exit09 and
@@ -47,7 +47,6 @@ BUILT_KINDS = (KIND_GRADE, KIND_EXIT, KIND_ARRIVAL, KIND_ARCH, KIND_JOINT)
 
 FULL_TURN, HALF_TURN = 360.0, 180.0
 ANGLE_EPS = 1e-6          # degrees: bearings this close are the same line
-Z_EPS = 1e-6              # studs: an arch beam top this close under the ring beam's underside meets it
 
 
 class ArchLine(Protocol):
@@ -105,7 +104,7 @@ def _pier(deg: float, spans: Sequence[drum.Span], arch: ArchLine, studs_per_m: f
     if under is not None:
         top = under * studs_per_m + wdims.ARCH_BEAM_H
         ring_under = dims.DRUM_TOP * studs_per_m - wdims.RING_BEAM_H
-        return Pier(deg, KIND_NONE if top >= ring_under - Z_EPS else KIND_ARCH, ex, None, None, top)
+        return Pier(deg, KIND_NONE if ring_under - top < wdims.PIER_MIN_RISE else KIND_ARCH, ex, None, None, top)
     return Pier(deg, KIND_GRADE if ex is None else KIND_EXIT, ex, None, None, grade)
 
 
