@@ -339,13 +339,14 @@ The user: "The draft looks asymmetric". w1 found two causes, offline.
   degrees at the GUST end against 53.5 at SKY GATE.
 - **The wall's arch.** Its span (235.34 to 312.84) centres on 274.09, so the arch-merge rule dropped piers unevenly.
 
-66. **The roof's arrival edge is reshaped symmetric about 270** (the rec): "Reshape the roof's arrival edge". The roof is
-    d1's; b2 chooses how.
+66. **Deferred to a later session: the roof's arrival edge is reshaped symmetric about 270** (the rec): "Reshape the
+    roof's arrival edge". The user, after: "DONT DO THIS ROOF REDESIGN YET", "IT IS IN A LATER SESSON". Nothing
+    changes in this session. The roof is d1's; b2 chooses how when it runs.
     - The user, refining it: "redesign the roof to carry the same curves and shape, but to be symmetric about the width
       visible from the front entrance. Supporting structure from the tower will carry the difference." The mouth keeps
       its curves and height profile. Its plan mirrors the GUST half about 270 across the width seen from the entrance.
       Where SKY GATE's face stands further out, structure from the tower bridges the gap between the edge's end and the
       face.
-67. **The wall's arch springs from the joint edges, 227.15 and 312.85,** symmetric about 270 and the mouth's own span.
+67. **Deferred with item 66. The wall's arch springs from the joint edges, 227.15 and 312.85,** symmetric about 270 and the mouth's own span.
     The piers and the drops mirror. The forks re-land on the reshaped edge. (The director's call, in the material-pass
     branch.)
