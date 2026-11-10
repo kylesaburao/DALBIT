@@ -8300,14 +8300,19 @@ Brief 43's answers:
   145  full detail with the oak deck boards, 40,000 to 52,000 parts
 Files          studio/context/: seoul_roof.py (the facade: section, checks,
                client and the published functions), seoul_roof_geom.py (the
-               pure shell: surface S, outline, tower edges, pencils, ribs,
-               courses, crossings), seoul_roof_dims.py (every shared value),
+               pure shell: surface S, outline, the return's landing),
+               seoul_roof_slot.py (the tower edges' chains),
+               seoul_roof_window.py (the outline window at the return's
+               corners), seoul_roof_lattice.py (the lobes, pencils, ribs,
+               courses, crossings), seoul_roof_pieces.py (convex pieces,
+               boxes, rectangles), seoul_roof_dims.py (every shared value),
                seoul_roof_fit.py (the contract's fit checks and
                seat_boxes), seoul_roof_envelopes.py (roof_envelopes'
                boxes), and the modules in build order (seoul_roof.MODULES):
                seoul_roof_spines, seoul_roof_edges (with
-               seoul_roof_edges_checks and seoul_roof_edge_slides, the pure
-               uplight slides), seoul_roof_ribs (with
+               seoul_roof_edges_checks, seoul_roof_edge_slides, the pure
+               uplight slides, and seoul_roof_edges_return, the arrival
+               mouth and its return), seoul_roof_ribs (with
                seoul_roof_ribs_layout, the pure lattice), seoul_roof_skin
                (with seoul_roof_skin_checks) and seoul_roof_checks (the
                whole-section checks, with seoul_roof_fork_rules; writes
@@ -8323,10 +8328,15 @@ Published      seoul_roof.roof_springs(ctx): nine springs {tower, role,
                (every tower's, answer 10); an edge's point is its
                beam's end face centre less SLOT_W along dir
                (seoul_roof_edges.end_frames), so the end face is point +
-               SLOT_W dir. roof_edge(ctx, tower): the oak edge's line SLOT_W
+               SLOT_W dir; SKY GATE's edge_r is the return's root, which
+               lands on the portal column (answer 142): dir square to the
+               column's arrival face, the point SHOE_DEPTH out from it at
+               the return's end plate's middle, section the skew cut's width
+               by 12. roof_edge(ctx, tower): the oak edge's line SLOT_W
                off the tower, at the deck line. roof_envelopes(ctx): the
-               roof's boxes (spine, mouth, tower edge runs and shell tiles,
-               rig_envelopes' shape). spine_curves(ctx): each spine's
+               roof's boxes (spine, mouth and return, tower edge runs and
+               shell tiles, rig_envelopes' shape). roof_return(ctx): the
+               return {tower, points E and J at its top, section}. spine_curves(ctx): each spine's
                centre curve, spring and section (s3 hangs the rings from
                them). dry_zone(ctx) and client: SeoulShowPlan.Roof.DryZone
                {Polygons, ZMin, ZMax}. The section's tables carry Lowest and
@@ -8378,6 +8388,44 @@ Rig (s3)       The roof reads the trusses and beam 002 from the archive
                hang from spine_curves. The checks read s3's rig_envelopes:
                an exposed member (its Exposed field) keeps dims.BEAM_GAP
                from the roof, every other member dims.FIXTURE_CLEAR.
+Arrival        Brief 59 item 4 (the user): the arrival mouth (GUST to SKY
+               GATE) is mirrored about the entry axis, and at its end E its
+               edge beam runs on into a level return, RoofReturnSkyGate, in
+               its section (4 by 12, its top on SKY GATE's deck line) to J
+               on SKY GATE's portal column 003. It lands on the column's
+               arrival face (the side on the corner toward E,
+               seoul_roof_geom.landing), its end cut parallel to that face,
+               the seat's SHOE_DEPTH (3.3) off it. Its shoe seats wholly on
+               the face: the cut's middle (the spring) stands half the cut's
+               width (5.04 at the skew) and the seat's SHOE_MARGIN (1.0) in
+               from the face's outer end, J the cut's end beyond it, and the
+               return aims from E at J (Shell._seated): r 276.83, archive
+               317.57, the return 26.51 long and 37.5 degrees skew to the
+               face. The end's bronze plate lies along the cut and an oak
+               fill closes the triangle to the length's square end. The beam
+               turns at E in plan on a level station (a bronze core in the
+               reveal): the mouth's side stops in a level end square to its
+               last chord, and its last oak length rises from that end's top
+               edge on a springer (answer 127's two bronze wedges, no
+               plate), so the return stays level. The mouth has no station
+               next to E: its last length runs from the station before to
+               the springer (12.6 long at 27 degrees). The warm line runs on
+               unbroken under the springer, LINE_REVEAL clear of the wedges,
+               and on under the return, a Soffit light and an uplight on it;
+               the return's envelopes hold the beam and its line as separate
+               bands. The plate is SKY GATE's edge_r spring, its shoe's back
+               on the column; SKY GATE's tower edge starts at J and dies
+               into the return's inner face. The outline window eases off
+               E's corner (it points at the stage) over the return's first
+               half, so S has no crease along E's ray. J's corner is a beak
+               (the return rising to J, the tower edge falling back from
+               it), so from the return's middle as far again past J the
+               window reads a bridge across it, blended in over the outline
+               band so it still closes on the outline: S's crease along J's
+               ray is 0.83 four studs in and 0.13 at most from eight in. The
+               strip between the
+               return and SKY GATE is open sky; the wall's forks land on the
+               mouths only.
 Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and
                StreetRain scales its rate to zero under it (b1-dryroof), through
                DryZoneLive, which the weather sounds read too: muffled thunder

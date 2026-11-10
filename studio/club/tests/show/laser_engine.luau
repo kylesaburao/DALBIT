@@ -31,7 +31,9 @@
 -- The frame checks sample each track a step of item 27's fast chase step apart (Kit.LaserEngine.Score.ChaseStep.Fast
 -- of a bar), from its first downbeat to its end:
 --   - beam limits (items 1, 51 and 92): beams lit at once at most the venue's cap (Engine.BeamCap) outside a peak
---     drop's burst bar; every shape's members are the layout's (the live lasers, the core for a roof shape);
+--     drop's burst bar; every shape's members are the layout's (the live lasers, the core for a roof shape), the
+--     halo's less each laser whose halo point opposite stands behind it (it can never light the halo; kept, the calm
+--     rule's thinning picks it and a halo stretch can go dark, as StadiumDreamySynthHouse's opening did);
 --   - clearance and the rig (items 46 and 69): every lit beam's target keeps LaserHeadroom's rule from its lens (over the
 --     crowd's clearance, under the ring rig, a roof beam through a gap);
 --   - the still limit (brief 55 item 19, with item 15: a hold ends by a step, never a blank): no lit beam still (its
@@ -138,6 +140,7 @@ local STEP_BEATS: number = ENGINE.Score.ChaseStep.Fast * BAR_BEATS
 local LAYERS = LaserEngine.Layers
 local GENRE = LaserNames.Genre
 local LEVEL = LaserNames.Level
+local SHAPE = LaserNames.Shape
 local warned: { [string]: number } = {}
 local function warn(reason: string, detail: string?)
 	warned[reason] = (warned[reason] or 0) + 1
@@ -270,8 +273,15 @@ do
 	table.insert(VENUES, { id = eclipse.Id, name = eCase.name, rig = eRig, keys = tracksOf(eclipse) })
 end
 
--- beam limits (items 1, 51 and 92): every shape's members are the layout's (the core for a roof shape), the most beams
--- one lights its members' fan (1 for a one-beam shape)
+-- beam limits (items 1, 51 and 92): every shape's members are the layout's (the core for a roof shape), the halo's
+-- less the lasers it is left out of, the most beams one lights its members' fan (1 for a one-beam shape). The left-out
+-- rule, from the anchors here: a laser is left out of the halo when the halo's point opposite it (its fan's middle)
+-- stands behind it (LaserField.ahead); the failure it catches is a halo candidate that can never light it, which the
+-- calm rule's thinning can pick so the halo stretch stays dark, or a laser left out that can light it
+local function haloAhead(layout: LaserField.Layout, i: number): boolean
+	local halo, a = layout.anchors.halo, layout.azimuth[i] + math.pi
+	return LaserField.ahead(layout, i, halo.centre.x + halo.rx * math.cos(a), halo.centre.y + halo.ry * math.sin(a))
+end
 local ROOF: { [string]: boolean }, ONE_BEAM: { [string]: boolean } = {}, {}
 for shape in LaserVenueShapes.Roof do
 	ROOF[shape] = true
@@ -281,10 +291,26 @@ for shape in LaserVenueShapes.OneBeam do
 end
 for _, venue in VENUES do
 	local layout, ok, shapes = venue.rig.layout, true, 0
+	local leftOut: { string } = {}
+	for _, i in layout.order do
+		if not haloAhead(layout, i) then
+			table.insert(leftOut, layout.emitters[i].id)
+		end
+	end
+	print(`INFO {venue.name}: left out of the halo, its point opposite behind them: {table.concat(leftOut, " ")}`)
 	for _, found in venue.rig.members do
 		shapes += 1
 		local atVenue = found.level == LEVEL.Venue
 		local want: { number } = if atVenue and ROOF[found.shape] then layout.core else layout.order
+		if atVenue and found.shape == SHAPE.Halo then
+			local kept: { number } = {}
+			for _, i in want do
+				if haloAhead(layout, i) then
+					table.insert(kept, i)
+				end
+			end
+			want = kept
+		end
 		local most = 0
 		for _, i in want do
 			local _, n = LaserField.fanBeams(layout, i)
@@ -295,7 +321,10 @@ for _, venue in VENUES do
 		end
 		ok = ok and table.concat(found.members, " ") == table.concat(want, " ") and found.perEmitter == most
 	end
-	check(ok and shapes > 0, `{venue.name}: every shape's members are the layout's, with its beams per laser`)
+	check(
+		ok and shapes > 0,
+		`{venue.name}: every shape's members are the layout's, less the halo's left-out lasers, with its beams per laser`
+	)
 end
 
 local CUE_PARAMS = CueMaps.params(Kit.ClubLife.Show.Cues)

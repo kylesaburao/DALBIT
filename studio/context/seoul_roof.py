@@ -28,15 +28,23 @@ API (seoul_plan's section contract; plan studs, z above the street):
   z plus half its section's h; an edge's slot_w back along -dir from its beam's end face centre
   (seoul_roof_edges.end_frames: the end plate's outer face, its outer edge on the roof's edge line at the tower edge's
   end, z the deck line less half EDGE_H), so the end face is point + slot_w dir; dir the unit plan direction away from
-  the tower along the member; section (w, h) of the member's end. The order is stable (per tower in the shell's order,
-  then spine, edge_l, edge_r): b3's shoe ids follow it.
+  the tower along the member; section (w, h) of the member's end. The return's tower's edge_r spring (SKY GATE's) is
+  the return's root, landing on the portal column it arrives at (answer 142, return_spring): its end cut parallel to
+  the column's arrival face, the seat's SHOE_DEPTH off it (seoul_roof_geom.return_cut), dir that face's outward
+  normal, the point the end plate's centre on the cut (SHOE_DEPTH out, so the shoe's back sits on the column), the
+  section the cut's width by EDGE_H. The order is stable (per tower in the shell's order, then spine, edge_l,
+  edge_r): b3's shoe ids follow it.
+- roof_return(ctx) -> {tower, points, section}: the level return (brief 59 item 4) closing the roof from the arrival
+  mouth's end E round to its tower's edge at J (seoul_roof_geom's return_edge): tower the key of the tower it lands on
+  (SKY GATE), points [E, J] as (x, y, z) with z the deck line S (its top, that tower's deck_z), section (dims.EDGE_W,
+  dims.EDGE_H), the mouth edge's. seoul_towers_roof_seat hangs SKY GATE's bronze beams and knee brace from it.
 - roof_edge(ctx, tower) -> [(x, y, z)]: where the roof's oak edge stops at that tower, CCW about the stage between
-  its face's two end rays: on each ray, slot_w off the nearest of the tower's outlines through the roof's band there
-  (from the deck line less the spine's depth to the skin's top; the outlines sampled either side of each recess step,
-  each recess pocket bridged straight across, bridged, answer 11)
-  and dims.BEAM_GAP off each exposed rig member standing in that band (member_keep_off), z the deck line S: the centre
-  of the slot's lit band (seoul_towers_fill_cuts.SLOT_H tall about it), whose top a recess soffit over a seat clears
-  (seoul_roof_fit).
+  its face's two end rays (from J at the return's tower: the stretch before J is open sky): on each ray, slot_w off
+  the nearest of the tower's outlines through the roof's band there (from the deck line less the spine's depth to the
+  skin's top; the outlines sampled either side of each recess step, each recess pocket bridged straight across,
+  bridged, answer 11) and dims.BEAM_GAP off each exposed rig member standing in that band (member_keep_off), z the deck
+  line S: the centre of the slot's lit band (seoul_towers_fill_cuts.SLOT_H tall about it), whose top a recess soffit
+  over a seat clears (seoul_roof_fit).
 - roof_envelopes(ctx) -> [{Id, Role, C, S, Yaw}] (seoul_production.rig_envelopes' shape, built once per ctx while its
   tables stay the same, seoul_memo.on_ctx): boxes holding the roof's
   members and shell from their underside to the skin's top: ENV_SPINE runs along spine_curves from each spring
@@ -47,9 +55,10 @@ API (seoul_plan's section contract; plan studs, z above the street):
   points from the roof's edge to the stage's centre, on S less half the spine's depth: it rises with the shell, answer
   139), its spring on the face and its section (w, h); s3 hangs the rings from these.
 - dry_zone(ctx) -> {DZ_POLYGONS: [[{x, y}, ...], ...], DZ_ZMIN, DZ_ZMAX, DZ_ZTOP}: the roof's plan footprint inside the
-  mouths as convex CCW pieces sharing edges (plan studs, Fixtures' frame), the dry space from the street (DZ_ZMIN) up to
-  the roof's lowest underside (DZ_ZMAX); studio/sky's rain reads it (b1-dryroof). DZ_ZTOP is the shell's highest height
-  over the outline, which nothing of the roof's underside stands above: the lasers' BeamLimit stops there.
+  mouths and the return (the open strip beyond the return takes rain) as convex CCW pieces sharing edges (plan studs,
+  Fixtures' frame), the dry space from the street (DZ_ZMIN) up to the roof's lowest underside (DZ_ZMAX); studio/sky's
+  rain reads it (b1-dryroof). DZ_ZTOP is the shell's highest height over the outline, which nothing of the roof's
+  underside stands above: the lasers' BeamLimit stops there.
 - shell(ctx, log=None) -> seoul_roof_geom.Shell; inputs(ctx, log=None) -> Inputs: the towers, trusses and shell the
   checks read, built once per ctx (INPUTS_MEMO on the ctx); roof_band(ctx, trusses) -> (z0, z1): the heights the
   towers' outlines are read through.
@@ -57,17 +66,24 @@ API (seoul_plan's section contract; plan studs, z above the street):
   lowered(top, design_s) maps a design edge height so the edge's underside (S less dims.EDGE_H) rises over the drum's
   top (drum_top(ctx), seoul_stadium_dims.DRUM_TOP) by dims.EDGE_RISE_SHARE of its design rise; the crown is
   dims.DESIGN_CROWN_Z lowered, the centre dims.DESIGN_CENTRE_Z less the crown's drop, and each spine spring's deck line
-  (s3's truss centre plus half the spine's depth) lowered (spring_z). The shell's params carry the centre and crown.
+  (s3's truss centre plus half the spine's depth) lowered (spring_z). The shell's params carry the centre and crown,
+  and the arrival: the entry axis (ARRIVAL_DEG, a plan bearing) and the gap the tower edge keeps off an exposed member
+  (dims.BEAM_GAP): the return lands on the member face that faces the arrival mouth's end (seoul_roof_geom.landing),
+  its end cut shoe_depth() (the seat's SHOE_DEPTH) off that member's arrival face, its shoe seated wholly on that face
+  (dims.EDGE_W and shoe_margin(), the seat's SHOE_MARGIN), each seat carrying its tower's exposed members standing in
+  the roof's band (band_members).
 
 Peers (each read through its owner):
   the towers' joints (seoul_stadium.joints_at, its lines through `log`), each tower's outline at a height (s4's
   seoul_towers_roof_seat.face_band(ctx, key, z0, z1)'s FB_OUTLINE_AT, the facade stepped in where it recesses behind an
   exposed rig member (answers 117, 118, 137), with FB_EDGES_AT and the exposed members' FB_MEMBER_FACES, one call per
-  tower over roof_band's heights (face_band reads s3's rig_envelopes itself)), the slot (seoul_towers_roof_seat.SLOT_W)
-  and b3's shoes (seoul_towers_roof_seat.shoes(ctx), checks only); the seat module missing raises ImportError; the
-  trusses' lines, height and section and SKY GATE's beam 002 from the archive through ctx (trusses, seat_beam), never
+  tower over roof_band's heights (face_band reads s3's rig_envelopes itself)), the slot and the shoe depth (its
+  SLOT_W, SHOE_DEPTH) and b3's shoes (seoul_towers_roof_seat.shoes(ctx), checks only); the seat module missing
+  raises ImportError; the trusses' lines, height and section and SKY GATE's beam 002 from the archive through ctx
+  (trusses, seat_beam), never
   through s3's rig functions or tables, as s3's rig reads roof_springs and spine_curves (seoul_production_spines);
-  s3's rig_envelopes and Production tables only in checks; the fins' radius (seoul_stadium_dims.FIN_R1).
+  s3's rig_envelopes and Production tables only in checks; the fins' radius (seoul_stadium_dims.FIN_R1); the entry axis
+  (seoul_stadium_dims.ARRIVAL's bearing).
 """
 from __future__ import annotations
 
@@ -86,8 +102,10 @@ if HERE not in sys.path:
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_envelopes as envs  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_pieces as roof_pieces  # noqa: E402
 import seoul_roof_ribs_layout as ribs_layout  # noqa: E402
 import seoul_roof_skin as skin  # noqa: E402
+import seoul_roof_slot as roof_slot  # noqa: E402
 import seoul_memo  # noqa: E402
 import seoul_stadium as stadium  # noqa: E402
 import seoul_stadium_dims as sdims  # noqa: E402
@@ -109,6 +127,7 @@ COMPACT_KEEP = (ribs_layout.C_BOLT, ribs_layout.C_NODE_TENON, ribs_layout.C_PLAT
 # --- the published names ---------------------------------------------------------------------------------------------
 ROLE_SPINE, ROLE_EDGE_L, ROLE_EDGE_R = "spine", "edge_l", "edge_r"
 SIDE_ROLE = {geom.SPINE: ROLE_SPINE, geom.LEFT: ROLE_EDGE_L, geom.RIGHT: ROLE_EDGE_R}
+ARRIVAL_DEG = sdims.ARRIVAL[1]   # the entry axis (archive degrees): the roof's arrival mouth is mirrored about it
 K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION, K_SPRING, K_POINTS = (
     "tower", "role", "point", "dir", "section", "spring", "points")
 ENV_SPINE, ENV_MOUTH, ENV_TOWER_EDGE, ENV_SHELL = envs.ENV_SPINE, envs.ENV_MOUTH, envs.ENV_TOWER_EDGE, envs.ENV_SHELL
@@ -129,6 +148,8 @@ RIG_MODULE = "seoul_production_rig"        # s3's rig values (its flange plates)
 TOWER_VALUES = "seoul_towers_values"       # s4's TOWERS rows: (key, letter, nameKo, nameEn, ...)
 TOWER_KEY_COL, TOWER_NAME_COL = 0, 3
 ROOF_SEAT, SEAT_SLOT = "seoul_towers_roof_seat", "SLOT_W"
+SEAT_SHOE_DEPTH = "SHOE_DEPTH"   # answer 142: a spring landing on a member stands this far out from its face
+SEAT_SHOE_MARGIN = "SHOE_MARGIN"   # answer 127's shoe: its lip round the member's section, each side
 # face_band(ctx, key, z0, z1)'s fields, each read by its name in the seat module (seat.FB_OUTLINE_AT, ...)
 SEAT_BAND, SEAT_OUTLINE_KEY = "face_band", "FB_OUTLINE_AT"
 SEAT_EDGES_KEY, SEAT_MEMBERS_KEY = "FB_EDGES_AT", "FB_MEMBER_FACES"
@@ -233,6 +254,16 @@ def towers(ctx: Any, band: tuple[float, float], log: Optional[Log] = None) -> li
 def slot_w() -> float:
     """The lit glass slot's width: the roof seat's SLOT_W."""
     return float(getattr(_seat(), SEAT_SLOT))
+
+
+def shoe_depth() -> float:
+    """How far a spring landing on a member stands out from its face (answer 142): the roof seat's SHOE_DEPTH."""
+    return float(getattr(_seat(), SEAT_SHOE_DEPTH))
+
+
+def shoe_margin() -> float:
+    """A shoe's lip round the member's section it receives, each side (answer 127): the roof seat's SHOE_MARGIN."""
+    return float(getattr(_seat(), SEAT_SHOE_MARGIN))
 
 
 def rig_envelopes(ctx: Any) -> list[dict[str, Any]]:
@@ -351,13 +382,11 @@ def bridged_outlines(tower: Tower, z0: float, z1: float) -> list[list[geom.Point
 
 def member_keep_off(tower: Tower, outlines: Sequence[Sequence[geom.Point2]], z0: float,
                     z1: float) -> list[tuple[list[geom.Point2], float]]:
-    """[(polygon, dims.BEAM_GAP)] for seoul_roof_geom.slot_edge: per exposed member standing in z0..z1, its face toward
+    """[(polygon, dims.BEAM_GAP)] for seoul_roof_slot.slot_edge: per exposed member standing in z0..z1, its face toward
     the stage swept back (against its outward normal) past the outlines' farthest vertex, so the tower edge stays
     BEAM_GAP in front of the member and off its sides."""
     out = []
-    for m in tower.members:
-        if m.z0 >= z1 or m.z1 <= z0:
-            continue
+    for m in band_members(tower, z0, z1):
         back = max(0.0, max((m.a[0] - v[0]) * m.out[0] + (m.a[1] - v[1]) * m.out[1] for poly in outlines for v in poly))
         a2 = (m.a[0] - m.out[0] * back, m.a[1] - m.out[1] * back)
         b2 = (m.b[0] - m.out[0] * back, m.b[1] - m.out[1] * back)
@@ -368,15 +397,20 @@ def member_keep_off(tower: Tower, outlines: Sequence[Sequence[geom.Point2]], z0:
     return out
 
 
+def band_members(tower: Tower, z0: float, z1: float) -> list[Member]:
+    """The tower's exposed rig members standing in z0..z1."""
+    return [m for m in tower.members if m.z0 < z1 and m.z1 > z0]
+
+
 def tower_edge(ctx: Any, tower: Tower, z0: float, z1: float, slot: float) -> list[geom.Point2]:
     """The roof's edge along the tower: slot off its bridged outlines anywhere from z0 to z1 (bridged_outlines: the
     edge runs straight past each recess pocket, answer 11) and dims.BEAM_GAP off each exposed member standing there
     (member_keep_off), between its face's end rays, on rays FACE_RAY_STEP apart and
     through the faces' and members' vertices, with rays added until no chord comes closer than the slot (the gap at a
-    member) less dims.FIT_TOL (seoul_roof_geom.slot_edge), then unfolded for the TOWER_EDGE_W members along it."""
+    member) less dims.FIT_TOL (seoul_roof_slot.slot_edge), then unfolded for the TOWER_EDGE_W members along it."""
     a0, a1 = _face_rays(ctx, tower)
     outlines = bridged_outlines(tower, z0, z1)
-    edge = geom.slot_edge((ctx.root.x, ctx.root.y), outlines, a0, a1, slot, math.radians(FACE_RAY_STEP),
+    edge = roof_slot.slot_edge((ctx.root.x, ctx.root.y), outlines, a0, a1, slot, math.radians(FACE_RAY_STEP),
                           dims.FIT_TOL, member_keep_off(tower, outlines, z0, z1))
     return unfolded(edge, dims.TOWER_EDGE_W)
 
@@ -399,7 +433,7 @@ def _band_fold(chain: Sequence[geom.Point2], w: float) -> Optional[int]:
             m = ((a[0] + b[0]) / k, (a[1] + b[1]) / k)
         inner.append((chain[j][0] + m[0] * w, chain[j][1] + m[1] * w))
     for j in range(n):
-        if not geom.convex_ccw([chain[j], chain[j + 1], inner[j + 1], inner[j]]):
+        if not roof_pieces.convex_ccw([chain[j], chain[j + 1], inner[j + 1], inner[j]]):
             return j
     return None
 
@@ -473,7 +507,10 @@ def _params(ctx: Any) -> geom.Params:
         arch_power=dims.MOUTH_ARCH_POWER, arch_ease=dims.MOUTH_ARCH_EASE, smooth_max=math.radians(dims.SMOOTH_MAX_DEG),
         smooth_grid=dims.SMOOTH_GRID, normal_step=dims.NORMAL_STEP, focus_back=dims.FAN_FOCUS_BACK,
         rib_pitch=dims.RIB_PITCH, fan_ref=dims.FAN_REF_DIST, fan_max=dims.FAN_MAX_RIBS,
-        outline_band=dims.OUTLINE_BAND, outline_slope=dims.OUTLINE_SLOPE)
+        outline_band=dims.OUTLINE_BAND, outline_slope=dims.OUTLINE_SLOPE,
+        arrival_axis=geom.wrap(_plan_angle(ctx, ARRIVAL_DEG)),
+        landing_gap=dims.BEAM_GAP, landing_depth=shoe_depth(), landing_width=dims.EDGE_W,
+        landing_margin=shoe_margin())
 
 
 def plate_gap(outlines: Sequence[Sequence[geom.Point2]], point: geom.Point2, u: geom.Point2, w: float) -> float:
@@ -556,8 +593,10 @@ def _build_inputs(ctx: Any, log: Log) -> Inputs:
         w_h = spine_section(truss)
         spring, z = spine_spring(ctx, t, truss, w_h)
         deck = z + w_h[1] / 2
-        edge = tower_edge(ctx, t, deck - w_h[1], deck + dims.skin_up(), slot)
-        seat = geom.Seat(t.key, face_at(ctx, t, z), edge, truss.angle, deck)
+        band = (deck - w_h[1], deck + dims.skin_up())
+        edge = tower_edge(ctx, t, band[0], band[1], slot)
+        members = tuple((m.a, m.b, m.out) for m in band_members(t, band[0], band[1]))
+        seat = geom.Seat(t.key, face_at(ctx, t, z), edge, truss.angle, deck, members=members)
         seats.append((t, truss, w_h, seat, spring))
     seats.sort(key=lambda s: geom.wrap(s[3].spine_angle))
     shell_ = geom.Shell((ctx.root.x, ctx.root.y), [s[3] for s in seats], _params(ctx))
@@ -586,15 +625,45 @@ def _edge_spring(ins: Inputs, frame: Any) -> dict[str, Any]:
             K_SECTION: (dims.EDGE_W, dims.EDGE_H)}
 
 
+def _return_of(shell: geom.Shell) -> tuple[int, list[geom.Point2]]:
+    """(the index of the tower the shell's return lands on, its [E, J])."""
+    n = len(shell.seats)
+    for k in range(n):
+        ends = shell.return_edge(k)
+        if ends is not None:
+            return (k + 1) % n, ends
+    raise ValueError("seoul_roof: the shell has no return (its params carry no arrival axis)")
+
+
+def return_spring(ins: Inputs) -> dict[str, Any]:
+    """The return's root at J (edge_r of the tower it lands on), landing on the member the return arrives at (answer
+    142): its end is cut parallel to that member's arrival face, shoe_depth() off it (seoul_roof_geom.return_cut), so
+    dir is the face's outward normal and the point the end plate's centre on the cut at the deck line less half EDGE_H,
+    shoe_depth() out from the face; the section the cut's width along the face by EDGE_H."""
+    i, _ = _return_of(ins.shell)
+    k = (i - 1) % len(ins.shell.seats)
+    face = ins.shell.return_face(k)
+    if face is None:
+        raise ValueError("seoul_roof: the return lands on no member face (the shell has no landing depth)")
+    j, inner = ins.shell.return_cut(k, dims.EDGE_W)
+    z = ins.shell.seats[i].deck_z - dims.EDGE_H / 2
+    point = ((j[0] + inner[0]) / 2, (j[1] + inner[1]) / 2, z)
+    return {K_TOWER: ins.shell.seats[i].key, K_ROLE: ROLE_EDGE_R, K_POINT: point, K_DIR: face[1],
+            K_SECTION: (math.dist(j, inner), dims.EDGE_H)}
+
+
 def springs_of(ins: Inputs) -> list[dict[str, Any]]:
     edges = _module(EDGES_MODULE)
     if edges is None:
         raise ImportError("seoul_roof: %s is missing; the edge springs are its beams' ends" % EDGES_MODULE)
     frames = {(f.tower, f.role): f for f in edges.end_frames(ins.shell, dims)}
+    root = return_spring(ins)
     out = []
     for i, seat in enumerate(ins.shell.seats):
         out.append(_spine_spring(ins, i))
-        out += [_edge_spring(ins, frames[(seat.key, role)]) for role in (ROLE_EDGE_L, ROLE_EDGE_R)]
+        for role in (ROLE_EDGE_L, ROLE_EDGE_R):
+            is_root = (seat.key, role) == (root[K_TOWER], root[K_ROLE])
+            out.append(root if is_root else _edge_spring(ins, frames[(seat.key, role)]))
     return out
 
 
@@ -614,6 +683,17 @@ def roof_edge(ctx: Any, tower: str) -> list[geom.Point3]:
     i = _index(ins, tower)
     z = ins.shell.seats[i].deck_z
     return [(p[0], p[1], z) for p in ins.shell.tower_edge(i)]
+
+
+def roof_return_of(ins: Inputs) -> dict[str, Any]:
+    i, ends = _return_of(ins.shell)
+    z = ins.shell.seats[i].deck_z
+    return {K_TOWER: ins.shell.seats[i].key, K_POINTS: [(p[0], p[1], z) for p in ends],
+            K_SECTION: (dims.EDGE_W, dims.EDGE_H)}
+
+
+def roof_return(ctx: Any) -> dict[str, Any]:
+    return roof_return_of(inputs(ctx))
 
 
 def _under_s(shell: Any, pts: list[tuple[float, float, float]], w: float, h: float) -> list[tuple[float, float, float]]:
@@ -669,7 +749,7 @@ def depth_max(ins: Inputs) -> float:
 def dry_zone_of(ins: Inputs) -> dict[str, Any]:
     s = ins.shell
     outline = s.outline(dims.EDGE_SAMPLES)
-    pieces = geom.convex_pieces(s.root, outline)
+    pieces = roof_pieces.convex_pieces(s.root, outline)
     under = min(s.height(*p) for p in outline) - depth_max(ins)
     return {DZ_POLYGONS: [[{DZ_X: p[0], DZ_Y: p[1]} for p in piece] for piece in pieces],
             DZ_ZMIN: dims.STREET_Z, DZ_ZMAX: under, DZ_ZTOP: max(s.height(*p) for p in [s.root] + outline)}

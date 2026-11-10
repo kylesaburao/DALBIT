@@ -1,6 +1,7 @@
 --!strict
 -- LaserPlanRig: a venue's record, its contract LaserPlan's header (rig): its layout, spans, beam cap and every shape's
--- members (SHAPES, each shape at its level and the venue sweep). LaserPlan re-exports rig, so callers name it
+-- members (SHAPES, each shape at its level and the venue sweep; a venue shape's leave out the lasers that can never light
+-- it, LaserVenueShapes.canLight). LaserPlan re-exports rig, so callers name it
 -- LaserPlan.rig. Allocation: rig builds the record. State: none.
 -- Pure: no Roblox API, no Kit. ModuleScript at ReplicatedStorage.DalbitClub.Show.Laser.LaserPlanRig. Mirror of
 -- studio/club/client/Show/Laser/LaserPlanRig.luau. Test: studio/club/tests/show/laser_engine.luau.
@@ -34,19 +35,25 @@ table.sort(SHAPES, function(a, b): boolean
 end)
 table.freeze(SHAPES)
 
--- a shape's members from the layout (the header)
-local function membersOf(layout: LaserField.Layout, level: string, shape: string): LaserDraw.Members
-	local members: { number } = if whole(level, shape) then layout.core else layout.order
+-- a shape's members from the layout (the header): its candidates (the core for a roof shape, else the live lasers),
+-- less, at the venue level, each laser that can never light the shape (LaserVenueShapes.canLight), before any thinning
+local function membersOf(layout: LaserField.Layout, level: Level, shape: Shape): LaserDraw.Members
+	local candidates: { number } = if whole(level, shape) then layout.core else layout.order
+	local members: { number } = {}
+	for _, i in candidates do
+		if level ~= LEVEL.Venue or LaserVenueShapes.canLight(shape, layout, i) then
+			table.insert(members, i)
+		end
+	end
 	local most = 0
 	for _, i in members do
 		local _, n = LaserField.fanBeams(layout, i)
 		most = math.max(most, n)
 	end
-	if level == LEVEL.Venue and LaserVenueShapes.OneBeam[shape :: Shape] == true then
+	if level == LEVEL.Venue and LaserVenueShapes.OneBeam[shape] == true then
 		most = math.min(most, 1)
 	end
-	local out: LaserDraw.Members =
-		{ level = level, shape = shape, members = table.freeze(table.clone(members)), perEmitter = most }
+	local out: LaserDraw.Members = { level = level, shape = shape, members = table.freeze(members), perEmitter = most }
 	return table.freeze(out)
 end
 

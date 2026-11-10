@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_roof.py (the stadium roof's facade) on the real archive through seoul_plan's
 ctx, with s4's towers (seoul_towers_roof_seat.face_band): the published functions' shapes
-(roof_springs, roof_edge, roof_envelopes, spine_curves, dry_zone and client), the springs' stable order, the springs
+(roof_springs, roof_edge, roof_return, roof_envelopes, spine_curves, dry_zone and client), the arrival mouth mirrored
+about the entry axis and its level return to J (no crease past the worst the roof had at its springs; the outline
+window eased across E's corner and bridged across J's beak, open everywhere inside the outline), the return's
+root spring at J, the springs' stable order, the springs
 and spines read without s3's rig functions, the section's built tables (parts and their Lowest), and the roof's checks
 (seoul_roof_fit's and every module's) all passing on them with the Production section's tables.
 Run from the repo root: python3 studio/context/tests/seoul_roof_test.py
@@ -23,7 +26,10 @@ import seoul_roof_edges as edges  # noqa: E402
 import seoul_roof_envelopes as envelopes  # noqa: E402
 import seoul_roof_fit as fit  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_pieces as roof_pieces  # noqa: E402
+import seoul_roof_window as window  # noqa: E402
 import seoul_rows as rows  # noqa: E402
+import seoul_stadium as stadium  # noqa: E402
 
 TOWER_KEYS = ("Needle", "Gust", "SkyGate")   # s4's keys, in the shell's order (spine bearings 0, 120, 240 in plan)
 ROLES = (roof.ROLE_SPINE, roof.ROLE_EDGE_L, roof.ROLE_EDGE_R)
@@ -32,6 +38,14 @@ ENVELOPE_KEYS = {roof.E_ID, roof.E_ROLE, roof.E_C, roof.E_S, roof.E_YAW}
 ENVELOPE_ROLES = {roof.ENV_SPINE, roof.ENV_MOUTH, roof.ENV_TOWER_EDGE, roof.ENV_SHELL}
 TOL = 1e-6
 PRODUCTION, ROOF = "Production", "Roof"   # seoul_plan.SECTIONS' keys
+RETURN_KEYS = {roof.K_TOWER, roof.K_POINTS, roof.K_SECTION}
+SYM_SAMPLES = 24          # bearings either side of the entry axis the mirror is checked on
+CREASE_SHARES = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0)   # shares of dims.OUTLINE_BAND in from the outline a crease is read at
+CREASE_DELTA = 0.5        # studs of arc either side of a ray a crease is measured over
+STEP_RAYS = 24            # rays across the tower edge's step J lands on, end to end, its crease is read on
+EASE_SHARE = 0.01         # across E's ray the eased window's slope turns by at most this share of R's slope turn
+                          # (across J's ray a band in, where the bridge has taken over from R)
+OPEN_STEPS = 16           # bearings across J's bridge and depths over the outline band the window is read open at
 
 failures = []
 
@@ -64,6 +78,7 @@ def test_springs(ctx):
             check(r[roof.K_DIR][0] * out[0] + r[roof.K_DIR][1] * out[1] < 0, "a spine's dir points at the stage")
     ins = roof.inputs(ctx)
     faces = {(f.tower, f.role): f for f in edges.end_frames(ins.shell, dims)}
+    root = roof.return_spring(ins)
     for r in springs:
         if r[roof.K_ROLE] == roof.ROLE_SPINE:
             continue
@@ -72,9 +87,11 @@ def test_springs(ctx):
         if f is None:
             continue
         p, d = r[roof.K_POINT], r[roof.K_DIR]
-        end = (p[0] + d[0] * ins.slot_w, p[1] + d[1] * ins.slot_w, p[2])
+        on_member = (r[roof.K_TOWER], r[roof.K_ROLE]) == (root[roof.K_TOWER], root[roof.K_ROLE])
+        slot = 0.0 if on_member else ins.slot_w   # a spring landing on a member stands on its end plate (answer 142)
+        end = (p[0] + d[0] * slot, p[1] + d[1] * slot, p[2])
         check(math.dist(end, f.face) < TOL and math.dist(d, f.dir) < TOL,
-              "%s %s's spring plus slot_w along dir is its edge beam's end face" % (r[roof.K_TOWER], r[roof.K_ROLE]))
+              "%s %s's spring plus %g along dir is its edge beam's end face" % (r[roof.K_TOWER], r[roof.K_ROLE], slot))
     test_face_springs(ctx, ins, springs)
 
 
@@ -87,6 +104,159 @@ def test_face_springs(ctx, ins, springs):
         check(abs(p[2] - want) < TOL, "%s's spine spring at spring_z (%.4f, want %.4f)" % (r[roof.K_TOWER], p[2], want))
         gap = roof.plate_gap(roof.band_outlines(ins.towers[i], p[2] - h / 2, p[2] + h / 2), p[:2], r[roof.K_DIR], w)
         check(abs(gap) <= dims.FIT_TOL, "%s's spine end plate on its face (%.5f off)" % (r[roof.K_TOWER], gap))
+
+
+def _crease(s, a, share):
+    """S's slope change across the ray at bearing a, CREASE_DELTA of arc either side, share of the band in."""
+    r = s.edge_radius(a) - dims.OUTLINE_BAND * share
+    t = CREASE_DELTA / r
+    z = [s.height(s.root[0] + r * math.cos(a + k * t), s.root[1] + r * math.sin(a + k * t)) for k in (-1, 0, 1)]
+    return abs(z[0] - 2 * z[1] + z[2]) / CREASE_DELTA
+
+
+def _arrival_mouth(s):
+    return next(k for k in range(len(s.seats)) if s.return_edge(k) is not None)
+
+
+def test_arrival(ctx):
+    """Brief 59 item 4: the arrival mouth mirrored about the entry axis; its level return from E (its clockwise end's
+    radius) to J (the middle of the tower edge's stretch BEAM_GAP off the exposed member face facing E most: SKY
+    GATE's portal column); roof_edge starting at J."""
+    s = roof.shell(ctx)
+    k = _arrival_mouth(s)
+    nxt = (k + 1) % len(s.seats)
+    axis = geom.wrap(math.radians(ctx.yaw(roof.ARRIVAL_DEG)))
+    crown = s.mouth_crown(k)
+    check(abs(stadium.wrap(stadium.archive_angle(ctx, crown) - roof.ARRIVAL_DEG)) < TOL,
+          "the arrival mouth's crown is on the entry axis (archive %.4f)" % stadium.archive_angle(ctx, crown))
+    e, j = s.return_edge(k)
+    half = geom.ccw_from(axis, s.bearing(e))
+    check(all(abs(s.edge_radius(axis + half * q / SYM_SAMPLES) - s.edge_radius(axis - half * q / SYM_SAMPLES)) < TOL
+              and abs(s.edge_height(axis + half * q / SYM_SAMPLES) - s.edge_height(axis - half * q / SYM_SAMPLES)) < TOL
+              for q in range(SYM_SAMPLES + 1)), "the arrival mouth is symmetric about the entry axis in R and Z")
+    check(abs(math.dist(s.root, e) - math.dist(s.root, s.tower_edge(k)[-1])) < TOL,
+          "E stands at the mouth's clockwise end's radius (%.2f)" % math.dist(s.root, e))
+    full = list(s.seats[nxt].edge)
+    check(abs(s.bearing(e) - s.bearing(full[0])) < TOL, "E is on the tower edge's start ray")
+    gap = min(geom._point_segment(j, m[0], m[1]) for m in s.seats[nxt].members)
+    at, _, member = geom.landing(full, s.seats[nxt].members, e, dims.BEAM_GAP)
+    corner, normal = geom.arrival_face(member, e)
+    # Catches a J off the cut plane, a shoe hanging past the face's outer end, or a tower edge not starting at J.
+    off = (j[0] - corner[0]) * normal[0] + (j[1] - corner[1]) * normal[1]
+    back = (-member[2][0], -member[2][1])
+    reach = (j[0] - corner[0]) * back[0] + (j[1] - corner[1]) * back[1]
+    want = math.dist(*s.return_cut(k, dims.EDGE_W)) + roof.shoe_margin()
+    check(abs(off - roof.shoe_depth()) < TOL and abs(reach - want) < TOL
+          and s.tower_edge(nxt) == [j] + full[at:] and s.return_face(k) == (corner, normal),
+          "J on the cut SHOE_DEPTH off the member's arrival face, the cut's width and SHOE_MARGIN in from the face's "
+          "outer end, so the shoe seats wholly on it (archive %.2f, r %.2f, %.4f off, %.4f in against %.4f), the "
+          "edge starting there" % (stadium.archive_angle(ctx, j), math.dist(s.root, j), off, reach, want))
+    check(gap >= dims.BEAM_GAP - TOL, "J stands at least BEAM_GAP off the members' faces (%.4f)" % gap)
+    ret = roof.roof_return(ctx)
+    check(set(ret) == RETURN_KEYS, "roof_return's keys: %s" % sorted(ret))
+    deck = s.seats[nxt].deck_z
+    pts = ret[roof.K_POINTS]
+    check(ret[roof.K_TOWER] == s.seats[nxt].key and len(pts) == 2 and all(p[2] == deck for p in pts),
+          "roof_return lands on %s, level at its deck line" % s.seats[nxt].key)
+    check(math.dist(pts[0][:2], e) < TOL and math.dist(pts[1][:2], j) < TOL, "roof_return runs from E to J")
+    check(tuple(ret[roof.K_SECTION]) == (dims.EDGE_W, dims.EDGE_H), "the return is in the mouth edge's section")
+    edge = roof.roof_edge(ctx, ret[roof.K_TOWER])
+    check(math.dist(edge[0][:2], j) < TOL, "%s's roof edge starts at J" % ret[roof.K_TOWER])
+    run = [(e[0] + (j[0] - e[0]) * q / SYM_SAMPLES, e[1] + (j[1] - e[1]) * q / SYM_SAMPLES)
+           for q in range(SYM_SAMPLES + 1)]
+    check(all(abs(s.height(*p) - deck) < TOL for p in run), "S along the return is level at the deck line")
+    test_return_spring(ctx, e, j)
+    test_return_smooth(s, e, j)
+    dz = roof.dry_zone(ctx)
+    corners = [(p[roof.DZ_X], p[roof.DZ_Y]) for poly in dz[roof.DZ_POLYGONS] for p in poly]
+    check(all(any(math.dist(c, q) < TOL for c in corners) for q in (e, j)), "the dry zone follows the return (E and J)")
+
+
+def test_return_spring(ctx, e, j):
+    """The return's root lands on the member it arrives at (answer 142): dir the arrival face's outward normal (square
+    to it), the point SHOE_DEPTH out from it at the cut's middle, the cut from J across the beam's width (EDGE_W
+    square to the return), toward E and the stage."""
+    ins = roof.inputs(ctx)
+    r = roof.return_spring(ins)
+    d, p = r[roof.K_DIR], r[roof.K_POINT]
+    corner, normal = ins.shell.return_face(_arrival_mouth(ins.shell))
+    check(r[roof.K_ROLE] == roof.ROLE_EDGE_R and math.dist(d, normal) < TOL, "the return's root is square to the "
+          "member's arrival face")
+    off = (p[0] - corner[0]) * normal[0] + (p[1] - corner[1]) * normal[1]
+    check(abs(off - roof.shoe_depth()) < TOL, "the return's root stands SHOE_DEPTH out from the face (%.4f)" % off)
+    run = geom.unit2((e[0] - j[0], e[1] - j[1]))
+    across = abs(geom._cross(run, (p[0] - j[0], p[1] - j[1])))
+    check(abs(across - dims.EDGE_W / 2) < TOL and math.dist(p[:2], ins.shell.root) < math.dist(j, ins.shell.root),
+          "the root's point is the cut's middle, EDGE_W / 2 across the return from J on the stage's side (%.4f)" % across)
+    width = dims.EDGE_W / abs(run[0] * normal[0] + run[1] * normal[1])
+    check(abs(r[roof.K_SECTION][0] - width) < TOL and r[roof.K_SECTION][1] == dims.EDGE_H,
+          "the root's section is the cut's width by EDGE_H (%.4f)" % r[roof.K_SECTION][0])
+    check(abs(r[roof.K_POINT][2] - (ins.shell.seats[_arrival_tower(ins.shell)].deck_z - dims.EDGE_H / 2)) < TOL,
+          "the return's root sits half EDGE_H under the deck line")
+
+
+def _arrival_tower(s):
+    return (_arrival_mouth(s) + 1) % len(s.seats)
+
+
+def test_return_smooth(s, e, j):
+    """No crease across E's ray beyond the worst the roof had at its springs without the return; none across J's
+    beyond the one the roof had without the return across the tower edge's step J lands on (the chord along the
+    member's side, landing's: its rays from end to end), J being a point of that step."""
+    plain = geom.Shell(s.root, s.seats, s.params._replace(arrival_axis=None, landing_gap=None, landing_depth=None))
+    rays = [a for edge in plain.edges for a in (edge.a0, edge.a0 + edge.span)]
+    worst = max(_crease(plain, a, share) for a in rays for share in CREASE_SHARES)
+    got = max(_crease(s, s.bearing(e), share) for share in CREASE_SHARES)
+    check(got <= worst, "S's crease across E's ray stays within the springs' worst without the return (%.4f, %.4f)"
+          % (got, worst))
+    ray, h = s.bearing(e), geom.TANGENT_STEP
+    r = s.edge_radius(ray) - dims.OUTLINE_BAND * CREASE_SHARES[0]
+
+    def turn(window):
+        return abs(window(ray + h) - 2.0 * window(ray) + window(ray - h)) / h
+
+    eased, raw = turn(lambda t: s._window(t, r)), turn(lambda t: s._window_in(s.edge_radius(t), r))
+    check(eased <= EASE_SHARE * raw, "the outline window turns smoothly across E's corner, which points at the root "
+          "(%.2e, %.2e following R)" % (eased, raw))
+    test_return_bridge(s, j)
+    nxt = _arrival_tower(s)
+    full = list(s.seats[nxt].edge)
+    at = geom.landing(full, s.seats[nxt].members, e, dims.BEAM_GAP)[0]
+    a0, a1 = plain.bearing(full[at - 1]), plain.bearing(full[at])
+    step = max(_crease(plain, a0 + geom.ccw_from(a0, a1) * q / STEP_RAYS, share)
+               for q in range(STEP_RAYS + 1) for share in CREASE_SHARES)
+    got = max(_crease(s, s.bearing(j), share) for share in CREASE_SHARES)
+    check(got <= step, "S's crease across J's ray stays within the tower edge step's without the return (%.4f, %.4f)"
+          % (got, step))
+
+
+def test_return_bridge(s, j):
+    """The outline window bridged across J's beak (J's corner points away from the root): a band in, it turns across
+    J's ray by at most EASE_SHARE of R's turn; and it stays open everywhere inside the outline over the bridge, so the
+    blend never closes it short of the outline."""
+    k = _arrival_mouth(s)
+    b = s._bridges.get(k)
+    check(b is not None, "J's corner points away from the root, so the window is bridged across it")
+    if b is None:
+        return
+    ray, h = s.bearing(j), geom.TANGENT_STEP
+    r = s.edge_radius(ray) - dims.OUTLINE_BAND
+
+    def turn(window):
+        return abs(window(ray + h) - 2.0 * window(ray) + window(ray - h)) / h
+
+    eased, raw = turn(lambda t: s._window(t, r)), turn(lambda t: s._window_in(s.edge_radius(t), r))
+    check(eased <= EASE_SHARE * raw, "a band in, the outline window turns smoothly across J's beak (%.2e, %.2e "
+          "following R)" % (eased, raw))
+    shut = [(a, d) for a in (b.start + b.width * q / OPEN_STEPS for q in range(OPEN_STEPS + 1))
+            for d in (dims.OUTLINE_BAND * q / OPEN_STEPS for q in range(1, OPEN_STEPS + 1))
+            if s._window(a, s.edge_radius(a) - d) <= 0.0]
+    deepest = max(s.edge_radius(b.start + b.width * q / OPEN_STEPS) - b.radius(b.width * q / OPEN_STEPS)
+                  for q in range(OPEN_STEPS + 1))
+    # Catches a blend that takes back more than the depth in (a beak deeper than the band allows), shutting the window.
+    check(len(shut) == 0 and deepest * window.BLEND_PEAK < dims.OUTLINE_BAND, "the outline window stays open inside the "
+          "outline over J's bridge (%d shut; the bridge %.2f under R at most, against the band over BLEND_PEAK %.2f)"
+          % (len(shut), deepest, dims.OUTLINE_BAND / window.BLEND_PEAK))
 
 
 def test_heights(ctx):
@@ -157,7 +327,7 @@ def test_spines_and_dry(ctx):
         pts = [(p[roof.DZ_X], p[roof.DZ_Y]) for p in poly]
         check(len(pts) >= 3 and geom.polygon_area(pts) > 0, "a dry piece has area")
         check(all(math.dist(a, b) > 0 for a, b in zip(pts, pts[1:] + pts[:1])), "no repeated point in a piece")
-        check(geom.convex_ccw(pts), "a dry piece is convex")
+        check(roof_pieces.convex_ccw(pts), "a dry piece is convex")
     check(roof.client(ctx, {}) == {roof.DRY_ZONE: dz}, "client carries the dry zone")
 
 
@@ -227,6 +397,7 @@ def main():
     test_bridged()
     ctx = make_ctx()
     test_heights(ctx)
+    test_arrival(ctx)
     test_springs(ctx)
     test_edges(ctx)
     test_envelopes(ctx)

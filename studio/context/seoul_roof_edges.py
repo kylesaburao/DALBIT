@@ -63,6 +63,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_roof_edge_slides as slides
 import seoul_roof_geom as geom
+import seoul_roof_pieces as roof_pieces
 from seoul_plan_luau import DIGITS   # the plan's decimal places: the gate reads the rows rounded to them
 import seoul_roof_ribs_corner as corner   # the joints gate's corner measure: the light line's bends
 import seoul_rows as rows
@@ -84,6 +85,8 @@ C_LINE_FILL = "light_fill"              # the glow wedges and pads at the light 
 MODEL_MOUTH = "RoofMouth%s%s"           # the two towers' keys
 MODEL_TOWER = "RoofTowerEdge%s"
 MODEL_SPINE = "RoofSpineLights%s"     # the uplights along a spine
+MODEL_RETURN = "RoofReturn%s"           # the arrival mouth's return, by the key of the tower it lands on
+H_RETURN = "return_edge"                # the return's house id role (seoul_roof_edges_return)
 LINE_LIGHT_KIND = rows.LIGHT_KIT + "Soffit"   # Kit.Light.Soffit: a downward SurfaceLight, the drum's cove kind
 LINE_LIGHT_FACE = "Bottom"                    # Enum.NormalId: the line lights the space under the mouth
 UPLIGHT_FACE = "Top"                          # Enum.NormalId: the housing's top faces the oak underside
@@ -92,6 +95,7 @@ LOCKED = rows.FLAG_STRUCTURAL
 GLOW_FLAGS = rows.FLAG_DECOR + rows.FLAG_NO_SHADOW
 TRIM_FLAGS = rows.FLAG_DECOR
 ROLE_EDGE_L, ROLE_EDGE_R = "edge_l", "edge_r"   # seoul_roof.ROLE_EDGE_L / ROLE_EDGE_R
+ROLE_MEET = "meet"                      # a mouth's far end where it runs on into its return: a springer, no plate
 K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION = "tower", "role", "point", "dir", "section"   # roof_springs' keys
 K_POINTS = "points"                     # spine_curves' centre points (with K_TOWER and K_SECTION)
 SPINE_SIDES = (1.0, -1.0)               # an uplight each side of a spine, left then right of its run
@@ -197,16 +201,24 @@ class Wedge(NamedTuple):
 
 
 class EndFrame(NamedTuple):
-    """A mouth's end at a spring: the end face's centre and plan direction (into the mouth), the inward across, the
-    end plate (axis ends), the springer's two wedges and where the first oak length starts (axis)."""
+    """A beam's end at a spring: the end face's centre and plan direction (into the beam), the inward across, the
+    end plate (axis ends), the springer's two wedges (none where the first length is level, a return's) and where the
+    first oak length starts (axis). A meeting end (ROLE_MEET, seoul_roof_edges_return) is where a mouth runs on into
+    its return: its face the level station there, its plate collapsed onto it (not built), its wedges the springer the
+    mouth's last length rises from, short of the station by the station's reveal. An end cut skew to its beam (a
+    return's on a member's face, seoul_roof_edges_return) carries the cut: its plate's plan polygon (from the beam's
+    outer side along the cut to its inner side, then back along the plate's inner face) and the oak fill's between the
+    plate and the length's square end, each over the beam's depth; its dir the cut's normal, its plate the cut's axis
+    ends."""
     tower: str
     role: str
     face: Vec
     dir: Vec2
     inward: Vec2
     plate: tuple[Vec, Vec]
-    wedges: tuple[Wedge, Wedge]
+    wedges: tuple[Wedge, ...]
     start: Vec
+    cut: tuple[tuple[Vec2, ...], tuple[Vec2, ...]] = ((), ())
 
 
 class Joint(NamedTuple):
@@ -259,6 +271,7 @@ class Plan(NamedTuple):
     mouths: list[Mouth]
     towers: list[TowerEdge]
     spines: list[SpineLights]         # empty when no spine curves are passed
+    returns: list[Any]                # seoul_roof_edges_return.Return, one per mouth with a return
 
 
 def _outer_r(dims: Any) -> float:
@@ -387,7 +400,8 @@ def _mouth(shell: geom.Shell, k: int, dims: Any, shoes: slides.Shoes) -> Mouth:
     name = MODEL_MOUTH % (a_key, b_key)
     ups, wins = _uplights(name, (beam, marks), lengths,
                           _nearest(at, total, dims.UPLIGHT_PITCH, range(1, len(lengths) - 1)), gaps, dims)
-    return Mouth(k, name, (first, last), lengths, joints, strips, fills, at, lit, ups, total, shoe_at, wins)
+    return Mouth(k, name, (first, last), lengths, joints, strips, [wd for _, wd in fills], at, lit, ups, total, shoe_at,
+                 wins)
 
 
 def _uplights(name: str, beam: tuple[Sequence[Vec], Sequence[float]], lengths: Sequence[tuple[Vec, Vec]],
@@ -454,14 +468,14 @@ def _as_wedge(shape: corner.Shape) -> Wedge:
 
 
 def _strips(axis: Sequence[Vec], lengths: Sequence[tuple[Vec, Vec]], dims: Any) -> tuple[list[tuple[Vec, Vec]],
-                                                                                         list[Wedge]]:
+                                                                                         list[tuple[int, Wedge]]]:
     """The light line under the lengths, unbroken: at each station the strips' centre lines meet at one vertex, half
     the line's depth under both lengths (the two lengths' downward offsets mitred). Each strip stops where the joints
     gate reads its end met: on a bend it reads as straight on (_straight_on), on the bisector plane through the vertex,
     its nearest corner on the plane; on a corner bend, its end plane through the gate's inner corner
     (seoul_roof_ribs_corner.backs), so the two touch and never overlap, and a glow wedge closes the opening on the
     bend's outer side with glow pads where the gate's corner points stand off the strips (seoul_roof_ribs_corner.closers).
-    The line's two ends stay under the springing lengths' ends, LINE_REVEAL in."""
+    The line's two ends stay under the end lengths' ends, LINE_REVEAL in. Each fill comes with its station's index."""
     d = (dims.EDGE_H + dims.EDGE_LIGHT_T) / 2
     us = [_unit(_sub(b, a)) for a, b in zip(axis, axis[1:])]
     ups = [_up_of(u) for u in us]
@@ -483,9 +497,9 @@ def _strips(axis: Sequence[Vec], lengths: Sequence[tuple[Vec, Vec]], dims: Any) 
                                   b, (_cross(b, _up_of(b)), _up_of(b)), math.dist(v, verts[j + 1]), *sec)
             corners.append(j)
         ends[j - 1][1], ends[j][0] = _sub(v, _mul(a, pa)), _add(v, _mul(b, pb))
-    fills: list[Wedge] = []
+    fills: list[tuple[int, Wedge]] = []
     for j in corners:
-        fills += [_as_wedge(x) for x in corner.closers(_strip_box(ends[j - 1], dims), _strip_box(ends[j], dims),
+        fills += [(j, _as_wedge(x)) for x in corner.closers(_strip_box(ends[j - 1], dims), _strip_box(ends[j], dims),
                                                         JOINT_TOL, JOINT_SECTION, LINE_PAD,
                                                         (_strip_read(ends[j - 1], dims), _strip_read(ends[j], dims)))]
     return [(ab[0], ab[1]) for ab in ends], fills
@@ -646,7 +660,7 @@ def _band(outer: Sequence[Vec2], w: float) -> tuple[list[list[Vec2]], list[tuple
         inner.append((outer[j][0] + mt[0] * w, outer[j][1] + mt[1] * w))
     quads = [[outer[j], outer[j + 1], inner[j + 1], inner[j]] for j in range(n)]
     for q in quads:
-        if not geom.convex_ccw(q):
+        if not roof_pieces.convex_ccw(q):
             raise ValueError("seoul_roof_edges: the tower edge folds at %s (a chord shorter than its mitres)" % (q[0],))
     return quads, [(inner[j], inner[j + 1]) for j in range(n)]
 
@@ -708,21 +722,36 @@ def _edge_uplights(inner: Sequence[tuple[Vec2, Vec2]], dims: Any) -> list[tuple[
     return out
 
 
-def _tower(shell: geom.Shell, i: int, mouths: Sequence[Mouth], dims: Any, gap: float) -> TowerEdge:
+def _right_cut(shell: geom.Shell, runs: tuple[Sequence[Mouth], Sequence[Any]], i: int, chain: Sequence[Vec2],
+               dims: Any) -> tuple[Vec2, Vec2]:
+    """The plane (point, normal kept) the tower edge starts on at tower i's right end: the arriving mouth's end
+    plate's outer face; where a return lands on the tower, the return's inner side face (the edge leaves J along the
+    member it lands on, into the stage's side of the return, and dies into that face)."""
+    right = _right_end(shell, runs, i)
+    if not any((r.k + 1) % len(shell.seats) == i for r in runs[1]):
+        return (right.face[0], right.face[1]), (-right.dir[0], -right.dir[1])
+    c = geom.unit2((chain[1][0] - chain[0][0], chain[1][1] - chain[0][1]))
+    if c[0] * right.inward[0] + c[1] * right.inward[1] <= 0:
+        raise ValueError("seoul_roof_edges: %s's edge leaves the return's landing outside the return" % right.tower)
+    half = dims.EDGE_W / 2
+    return (right.face[0] + right.inward[0] * half, right.face[1] + right.inward[1] * half), right.inward
+
+
+def _tower(shell: geom.Shell, i: int, runs: tuple[Sequence[Mouth], Sequence[Any]], dims: Any, gap: float) -> TowerEdge:
     seat = shell.seats[i]
-    n_seats = len(shell.seats)
-    right = mouths[(i - 1) % n_seats].ends[1]    # the mouth arriving at this tower's right end
-    left = mouths[i].ends[0]                     # the mouth leaving its left end
+    right = _right_end(shell, runs, i)           # the beam arriving at this tower's right end
+    left = runs[0][i].ends[0]                    # the mouth leaving its left end
     chain = _extended(chords(shell.tower_edge(i)), (right, left), dims.TOWER_EDGE_W)
     quads, sides = _band(chain, dims.TOWER_EDGE_W)
     foot = shell.spine_foot(i)
     ccw = _left(geom.unit2((foot[0] - shell.root[0], foot[1] - shell.root[1])))
     gap_r = (foot[0] - ccw[0] * gap, foot[1] - ccw[1] * gap)
     gap_l = (foot[0] + ccw[0] * gap, foot[1] + ccw[1] * gap)
-    plate_r, plate_l = (right.face[0], right.face[1]), (left.face[0], left.face[1])
-    runs = [_run(quads, sides, [(plate_r, (-right.dir[0], -right.dir[1])), (gap_r, (-ccw[0], -ccw[1]))], dims),
+    plate_l = (left.face[0], left.face[1])
+    cut_r = _right_cut(shell, runs, i, shell.tower_edge(i), dims)
+    edge = [_run(quads, sides, [cut_r, (gap_r, (-ccw[0], -ccw[1]))], dims),
             _run(quads, sides, [(gap_l, ccw), (plate_l, (-left.dir[0], -left.dir[1]))], dims)]
-    return TowerEdge(i, MODEL_TOWER % seat.key, seat.deck_z - dims.TOWER_EDGE_H, seat.deck_z, runs, gap)
+    return TowerEdge(i, MODEL_TOWER % seat.key, seat.deck_z - dims.TOWER_EDGE_H, seat.deck_z, edge, gap)
 
 
 def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
@@ -753,13 +782,26 @@ def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
     return SpineLights(i, MODEL_SPINE % curve[K_TOWER], out, n)
 
 
+def _runs(shell: geom.Shell, dims: Any, shoes: slides.Shoes) -> tuple[list[Mouth], list[Any]]:
+    """Every mouth, and the returns (seoul_roof_edges_return.runs)."""
+    import seoul_roof_edges_return as arrival   # lazily: it reads this module back
+
+    return arrival.runs(shell, dims, shoes)
+
+
+def _right_end(shell: geom.Shell, runs: tuple[Sequence[Mouth], Sequence[Any]], i: int) -> EndFrame:
+    """The spring at tower i's right end: a return's plate where one lands on it, else the arriving mouth's end."""
+    n = len(shell.seats)
+    landed = [r.ends[0] for r in runs[1] if (r.k + 1) % n == i]
+    return landed[0] if len(landed) > 0 else runs[0][(i - 1) % n].ends[1]
+
+
 def plan(shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[str, Any]]] = None,
          shoes: Optional[slides.Shoes] = None) -> Plan:
-    at = wall_shoes() if shoes is None else shoes
-    mouths = [_mouth(shell, k, dims, at) for k in range(len(shell.seats))]
+    runs = _runs(shell, dims, wall_shoes() if shoes is None else shoes)
     spines = [] if curves is None else [_spine_lights(i, c, dims) for i, c in enumerate(curves)]
-    return Plan(mouths, [_tower(shell, i, mouths, dims, _spine_gap(shell, i, curves))
-                         for i in range(len(shell.seats))], spines)
+    return Plan(runs[0], [_tower(shell, i, runs, dims, _spine_gap(shell, i, curves))
+                          for i in range(len(shell.seats))], spines, runs[1])
 
 
 def _spine_gap(shell: geom.Shell, i: int, curves: Optional[Sequence[dict[str, Any]]]) -> float:
@@ -775,10 +817,10 @@ def _spine_gap(shell: geom.Shell, i: int, curves: Optional[Sequence[dict[str, An
 
 
 def end_frames(shell: geom.Shell, dims: Any) -> list[EndFrame]:
-    """Each mouth end, per tower in the shell's order: its left end (edge_l), then its right end (edge_r)."""
-    n = len(shell.seats)
-    mouths = [_mouth(shell, k, dims, slides.NO_SHOES) for k in range(n)]
-    return [f for i in range(n) for f in (mouths[i].ends[0], mouths[(i - 1) % n].ends[1])]
+    """Each spring's end, per tower in the shell's order: its left end (edge_l), then its right end (edge_r: a
+    return's plate where one lands on the tower)."""
+    runs = _runs(shell, dims, slides.NO_SHOES)
+    return [f for i in range(len(shell.seats)) for f in (runs[0][i].ends[0], _right_end(shell, runs, i))]
 
 
 def wall_shoes() -> slides.Shoes:
@@ -832,12 +874,18 @@ def _wedge(w: Any, rec: Record, at: tuple[str, str, str], wd: Wedge, finish: str
     return i
 
 
-def _emit_mouth(w: Any, rec: Record, m: Mouth, dims: Any) -> None:
+def _emit_beam(w: Any, rec: Record, m: Any, dims: Any, sid: str) -> None:
+    """An edge beam's rows: a Mouth's, or a return's (seoul_roof_edges_return.Return, the same fields)."""
     oak, fin, glow = (rows.FINISH_PALETTE + s for s in (dims.OAK, dims.BRONZE, dims.GLOW))
-    sid = HOUSE_ID % (H_MOUTH, m.k + 1)
     full, core = (dims.EDGE_W, dims.EDGE_H), (dims.EDGE_W - 2 * CORE_INSET, dims.EDGE_H - 2 * CORE_INSET)
     for e in m.ends:
-        _member(w, rec, (m.name, sid, C_END), e.plate, full, fin, LOCKED)
+        if len(e.cut[0]) > 0:
+            import seoul_roof_edges_return as arrival   # lazily: it reads this module back
+
+            arrival.cut_rows(w, rec, (m.name, sid), e, (fin, oak), dims.EDGE_H)
+            continue
+        if e.role != ROLE_MEET:   # a meeting end builds its springer and no plate
+            _member(w, rec, (m.name, sid, C_END), e.plate, full, fin, LOCKED)
         for wd in e.wedges:
             _wedge(w, rec, (m.name, sid, C_SPRINGER), wd, fin, LOCKED)
     for ab in m.lengths:
@@ -910,11 +958,14 @@ def emit(w: Any, shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[st
          shoes: Optional[slides.Shoes] = None) -> tuple[Record, Plan]:
     p = plan(shell, dims, curves, shoes)
     rec = Record({}, {})
-    for name in [m.name for m in p.mouths] + [t.name for t in p.towers] + [sp.name for sp in p.spines]:
+    names = [m.name for m in p.mouths] + [t.name for t in p.towers] + [sp.name for sp in p.spines]
+    for name in names + [r.name for r in p.returns]:
         rec.models[name] = w.model(name, stream=rows.STREAM_ATOMIC)
         rec.parts[name] = {}
     for m in p.mouths:
-        _emit_mouth(w, rec, m, dims)
+        _emit_beam(w, rec, m, dims, HOUSE_ID % (H_MOUTH, m.k + 1))
+    for r in p.returns:
+        _emit_beam(w, rec, r, dims, HOUSE_ID % (H_RETURN, r.k + 1))
     for t in p.towers:
         _emit_tower(w, rec, t, dims)
     for sp in p.spines:

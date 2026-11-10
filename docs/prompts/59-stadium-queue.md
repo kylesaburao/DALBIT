@@ -47,6 +47,14 @@ tests and the gate, one Play per batch through the director.
      on its post top, so Deck Low and every aim window stay as they are; only the housing changes.
    - Edge (item 49) is blocked offline: with Edge live the aim-window derivation fails (Rim's highest aim 53.43 against
      about 87 for light_walls and the terrace guard). b1 is investigating; Edge stays off until then.
+   - **Done, live in MOONLIGHT** (2026-11-10): the code clean-up 836e1723 and the py split 9729e5d4 (no output change);
+     the bars and Edge e5709416, both turns live (Seoul Production 11,660 to 11,728, BuildVersion decd224de5bf;
+     Building Lower/Eclipse 5,336 to 5,346, sums 9fb1b478; backups deleted). Edge was unblocked by fixing the aim-window
+     check (it measured the wall behind each rim lens; it now derives on the full live layout); the Towers Highs it
+     re-derived correct live behaviour (Out 78.350, Wall 81.384, Speaker 88.265). The halo fix 09ee9bb3 removed a 1.3 s
+     dark stretch on DreamySynthHouse (stadium stays-dark frames 11 to 0). MOONLIGHT Play (a new Sonnet playtest, music
+     read through the AudioPlayer): every laser's lit share matches the plan within 3 points; no latch, aim or flash
+     warnings.
    - The flash gaps: b1 found them closed by b2's lamp commits (8f96da80, 56e0639b); only the dead `RoomMath` code is
      left, and the dead-code branch removes it.
 3. **The fork's foot connector makes physical sense** (brief 56 item 68, its spec as written there): a bronze knuckle
