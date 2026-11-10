@@ -9,7 +9,8 @@
 -- (nothing flashing); no track puts every head at 0; a track with no logged analysis holds the Glow, warned once;
 -- clear empties the bus's heads; lasersTakeAccent follows the level's fixtures and is true with no level; the venue's
 -- event takes the level to Event, level reading nil with no track and under reduce motion; flashBoost's onsets on every
--- hard track, Rave and Event, stay at or under Show.Flash.MaxRate; the flash gate and the cones' grid run on MaxRate, not
+-- hard track, Rave and Event, stay at or under Show.Flash.MaxRate; each head's flash passes its own limiter (a head
+-- refused shows none while another flashes, none under reduce motion); the flash gate and the cones' grid run on MaxRate, not
 -- on CalmRate. The special moments over them (StadiumMoments): a peak
 -- drop's moment takes each lit head (the heads stated here by hand) to the shape's point, computed here by hand for the
 -- circle, the fan and the eight on the plan's own floor, black in the lead, in the State's pulse after the drop, blends back
@@ -32,6 +33,8 @@ local StadiumMoments = require("../../client/StadiumMoments")
 local VenueBeams = require("../../client/VenueBeams")
 local VenueHeadLevels = require("../../client/VenueHeadLevels")
 local VenueLevel = require("../../client/VenueLevel")
+local FlashGuard = require("../../client/Show/FlashGuard")
+local RoomNames = require("../../client/Show/RoomNames")
 local VenueShow = require("../../client/VenueShow")
 local ShowNames = require("../../client/Show/ShowNames")
 local ShowTypes = require("../../client/Show/ShowTypes")
@@ -127,6 +130,7 @@ local function rig(warnings: { string })
 		tempo = Kit.ClubLife.Tempo,
 		cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", warn)),
 		flashMaxRate = SHOW.Flash.MaxRate,
+		emitters = FlashGuard.emitters(),
 		calmRate = SHOW.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = warn,
@@ -212,6 +216,9 @@ end)
 
 -- the heads' levels alone over a whole track at the level (one head: the flash grid is every head's): the most onsets of
 -- one reader a window holds, as a rate, and the onsets in all
+-- one LED strip, its limiter key (the strips' hit test)
+local STRIP = "strip"
+local STRIP_KEYS = { [STRIP] = FlashGuard.emitterKey(RoomNames.RoomFamily.Architecture, STRIP) }
 local function peakRate(
 	key: string,
 	event: boolean,
@@ -226,6 +233,7 @@ local function peakRate(
 		tempo = Kit.ClubLife.Tempo,
 		cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", function() end)),
 		flashMaxRate = SHOW.Flash.MaxRate,
+		emitters = FlashGuard.emitters(),
 		calmRate = SHOW.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = function() end,
@@ -281,16 +289,70 @@ test("a beat flash's boost is the level's and no faster than Show.Flash.MaxRate,
 	truthy(VenueHeadLevels.flashBoost(levels, false, true) == nil, "Club: none, on a hit too")
 end)
 
-test("the LED strips' hits on the grid stay at or under Show.Flash.MaxRate, at Rave and Event", function()
+test("each head's beat flash passes its own limiter: a head refused shows none while the others flash", function()
+	local function levelsOf(heads: number, state: FlashGuard.EmitterState): VenueHeadLevels.Levels
+		return VenueHeadLevels.new({
+			params = P,
+			heads = heads,
+			hard = HARD,
+			tracks = TrackData,
+			tempo = Kit.ClubLife.Tempo,
+			cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", function() end)),
+			flashMaxRate = SHOW.Flash.MaxRate,
+			emitters = state,
+			calmRate = SHOW.Flash.CalmRate,
+			flashOn = Kit.Detail.FLASH_ON,
+			warn = function() end,
+		})
+	end
+	-- the first beat flash of the hard track, with every head's limiter clear
+	local bus = RaveBuses.new()
+	local probe = levelsOf(1, FlashGuard.emitters())
+	local first: number? = nil
+	for i = 0, math.floor(TrackData[HARD_KEY].duration * RATE_FPS) do
+		local t = i / RATE_FPS
+		VenueHeadLevels.write(probe, bus, HARD_KEY, t, 1, false, false)
+		if VenueHeadLevels.flashBoost(probe, true, false) ~= nil then
+			first = t
+			break
+		end
+	end
+	local at = assert(first, "the hard track has a beat flash")
+	-- head 2 flashed just before (another writer on its key): its limiter refuses this one, head 1's accepts it
+	local state = FlashGuard.emitters()
 	local gap = 1 / SHOW.Flash.MaxRate
+	local headKey = FlashGuard.emitterKey(RoomNames.RoomFamily.Heads, tostring(2))
+	truthy(FlashGuard.emitter(state, headKey, at - gap / 2, SHOW.Flash.MaxRate), "head 2's earlier flash")
+	local two = levelsOf(2, state)
+	VenueHeadLevels.write(two, bus, HARD_KEY, at, 1, false, false)
+	truthy(VenueHeadLevels.headFlashing(two, 1), "head 1 flashes")
+	truthy(not VenueHeadLevels.headFlashing(two, 2), "head 2, inside its gap, doesn't")
+	truthy(VenueHeadLevels.flashBoost(two, true, false) ~= nil, "the boost shows while a head flashes")
+	truthy(not VenueHeadLevels.headFlashing(two, 3), "a head out of range never flashes")
+	-- under reduce motion no head flashes
+	VenueHeadLevels.write(two, bus, HARD_KEY, at, 1, true, false)
+	truthy(
+		not VenueHeadLevels.headFlashing(two, 1) and VenueHeadLevels.flashBoost(two, true, false) == nil,
+		"reduce motion: no head flashes"
+	)
+end)
+
+test("the LED strips' hits on the grid stay at or under Show.Flash.MaxRate, at Rave and Event", function()
 	local top, count = 0, 0
 	for _, key in HARD_LIST do
 		if TrackData[key] ~= nil then
 			for _, event in { false, true } do
-				local hit = VenueLevel.newHit()
+				local state = FlashGuard.emitters()
+				local hit = VenueLevel.newHit(STRIP_KEYS, function(limiterKey: string, t: number): boolean
+					return FlashGuard.emitter(state, limiterKey, t, SHOW.Flash.MaxRate)
+				end)
+				local clock = 0
 				local rate, onsets = peakRate(key, event, function(levels: VenueHeadLevels.Levels): boolean
 					local beat = VenueHeadLevels.beat(levels)
-					return VenueLevel.hit(hit, false, false, beat, 1 / RATE_FPS, Kit.Detail.LED_SMOOTH, gap) == 1
+					clock += 1 / RATE_FPS
+					VenueLevel.hit(hit, false, false, beat, 1 / RATE_FPS, Kit.Detail.LED_SMOOTH)
+					local hits = VenueLevel.strips(hit, clock, nil, true)
+					return hits ~= nil and hits[STRIP] == 1
 				end)
 				truthy(rate <= SHOW.Flash.MaxRate, key .. "'s lifts peak at " .. rate .. " a second")
 				top, count = math.max(top, rate), count + onsets
@@ -318,6 +380,7 @@ local function twoDrops(gap: number): (any, VenueHeadLevels.Levels)
 				return cues
 			end,
 			flashMaxRate = SHOW.Flash.MaxRate,
+			emitters = FlashGuard.emitters(),
 			calmRate = SHOW.Flash.CalmRate,
 			flashOn = Kit.Detail.FLASH_ON,
 			warn = function() end,
@@ -400,6 +463,7 @@ test("lasersTakeAccent is the level's fixtures, true with no level", function()
 		tempo = Kit.ClubLife.Tempo,
 		cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", function() end)),
 		flashMaxRate = SHOW.Flash.MaxRate,
+		emitters = FlashGuard.emitters(),
 		calmRate = SHOW.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = function() end,
@@ -583,6 +647,7 @@ local function momentLevels(): (any, VenueHeadLevels.Levels)
 			tempo = Kit.ClubLife.Tempo,
 			cues = RaveShow.trackCues(SHOW.Cues, ClubWarn.new("venue_head_levels", noWarn)),
 			flashMaxRate = SHOW.Flash.MaxRate,
+			emitters = FlashGuard.emitters(),
 			calmRate = SHOW.Flash.CalmRate,
 			flashOn = Kit.Detail.FLASH_ON,
 			warn = noWarn,

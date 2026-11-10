@@ -17,6 +17,8 @@
 --                        analysis
 --     deps.cues          the heads' cue list maker (RaveShow.trackCues of the venue's Show.Cues), asked once a track
 --     deps.flashMaxRate  the venue's Show.Flash.MaxRate: no head flashes more often
+--     deps.emitters      the venue session's flash limiter state (FlashGuard.emitters): each head is its own emitter, its
+--                        key FlashGuard.emitterKey(the heads family, N), made once per head (brief 55 items 6, 7 and 23)
 --     deps.calmRate      the venue's Show.Flash.CalmRate: the beat is counted half time while faster
 --     deps.flashOn       seconds a beat flash stays lit (Kit.Detail.FLASH_ON): the time flashBoost holds
 --     deps.warn          prints one warning line (Roblox's warn at runtime); each reason warned once per track
@@ -37,10 +39,13 @@
 --   VenueHeadLevels.flashBoost(h, baseline, hit) -> number?
 --     the level's FlashBoost while a head flash shows, nil otherwise or at Club: ECLIPSE's FlashBoost, on levels only, so
 --     no new onset. baseline true (a BASELINE frame): FlashOn seconds from each new flash key of the heads' own State
---     (RaveRigCones' rule, on the grid the flash cap counts; a drop's own flash too, as the heads' levels stop at 1 here), one
---     nearer the last than deps.flashMaxRate allows left out, as ClubRigLook holds a beat flash back.
+--     (RaveRigCones' rule, on the grid the flash cap counts; a drop's own flash too, as the heads' levels stop at 1 here),
+--     each head's through its own limiter (FlashGuard.emitter at deps.flashMaxRate on the song time; a head refused shows
+--     no flash for that key), while any head's flash shows: every head takes the one boost (StadiumRig, StadiumHeadCap).
 --     baseline false (a scene's frame): while hit, the frame's accepted heads' hit (VenueColours), so a scene's steady
 --     head never pulses on the grid
+--   VenueHeadLevels.headFlashing(h, n) -> boolean
+--     whether head N's own flash window stands at the last write (BASELINE); false for a head out of range
 --   VenueHeadLevels.dropping(h, seconds) -> boolean
 --     whether the last write stands in a drop of the heads' State, within seconds of its start, at any level (RaveRigCones'
 --     rule for a drop's flash); false with no State
@@ -59,6 +64,8 @@
 -- Test: studio/club/tests/show/venue_head_levels.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueHeadLevels. Mirror of studio/club/client/VenueHeadLevels.luau.
 local BeatMap = require("./Show/BeatMap")
+local FlashGuard = require("./Show/FlashGuard")
+local RoomNames = require("./Show/RoomNames")
 local ClubRave = require("./ClubRave")
 local ClubWarn = require("./ClubWarn")
 local RaveHeadCues = require("./RaveHeadCues")
@@ -69,6 +76,8 @@ type Params = ClubRave.Params
 type Cue = ClubRave.Cue
 
 local MODULE = "VenueHeadLevels"
+-- the heads' flash family
+local FAMILY: RoomNames.RoomFamily = RoomNames.RoomFamily.Heads
 -- the published-tempo grid's bases (RaveRigBeat.tick's): its beats count from the anchor alone
 local GRID_BASE = 0
 -- a head with no track: dark
@@ -94,6 +103,7 @@ export type Deps = {
 	tempo: { [string]: number },
 	cues: RaveShow.CueMaker,
 	flashMaxRate: number,
+	emitters: FlashGuard.EmitterState,
 	calmRate: number,
 	flashOn: number,
 	warn: (message: string) -> (),
@@ -116,10 +126,12 @@ export type Levels = {
 	level: string?,
 	boost: number?,
 	flashing: boolean,
-	-- the last flash key, its drop and the song time its flash ends
+	-- the last flash key and its drop; each head's limiter key, the song time its flash ends and whether it shows
 	flashKey: number?,
 	flashDrop: number?,
-	flashEnds: number,
+	keys: { string },
+	flashEnds: { number },
+	headFlash: { boolean },
 	beat: number?,
 }
 
@@ -129,6 +141,10 @@ function VenueHeadLevels.new(deps: Deps): Levels
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
 	if deps.params.cones.Mirror == true then
 		warnOnce(MIRROR)
+	end
+	local keys, ends, shows = table.create(deps.heads), table.create(deps.heads, 0), table.create(deps.heads, false)
+	for n = 1, deps.heads do
+		keys[n] = FlashGuard.emitterKey(FAMILY, tostring(n))
 	end
 	return {
 		deps = deps,
@@ -142,7 +158,9 @@ function VenueHeadLevels.new(deps: Deps): Levels
 		flashing = false,
 		flashKey = nil,
 		flashDrop = nil,
-		flashEnds = 0,
+		keys = keys,
+		flashEnds = ends,
+		headFlash = shows,
 		beat = nil,
 	}
 end
@@ -173,22 +191,32 @@ function VenueHeadLevels.beat(h: Levels): number?
 	return h.beat
 end
 
+function VenueHeadLevels.headFlashing(h: Levels, n: number): boolean
+	return h.flashing and h.headFlash[n] == true
+end
+
 function VenueHeadLevels.flashBoost(h: Levels, baseline: boolean, hit: boolean): number?
 	local on = if baseline then h.flashing else hit
 	return if on then h.boost else nil
 end
 
--- the flash window from the heads' State s (the header's); a seek back ends one that stands ahead of the song
+-- each head's flash window from the heads' State s (the header's); a seek back ends one that stands ahead of the song
 local function followFlash(h: Levels, s: ClubRave.State, songTime: number)
 	local key, drop = s.flashKey, h.headCues.sec.dropAt
-	local flashOn = h.deps.flashOn
-	local since = songTime - (h.flashEnds - flashOn)
-	local open = since < 0 or since >= 1 / h.deps.flashMaxRate
-	if key ~= nil and (key ~= h.flashKey or drop ~= h.flashDrop) and open then
-		h.flashEnds = songTime + flashOn
-	end
+	local deps = h.deps
+	local flashOn, ends, shows = deps.flashOn, h.flashEnds, h.headFlash
+	local fresh = key ~= nil and (key ~= h.flashKey or drop ~= h.flashDrop)
 	h.flashKey, h.flashDrop = key, drop
-	h.flashing = songTime < h.flashEnds and songTime >= h.flashEnds - flashOn
+	local any = false
+	for n, limiterKey in h.keys do
+		if fresh and FlashGuard.emitter(deps.emitters, limiterKey, songTime, deps.flashMaxRate) then
+			ends[n] = songTime + flashOn
+		end
+		local on = songTime < ends[n] and songTime >= ends[n] - flashOn
+		shows[n] = on
+		any = any or on
+	end
+	h.flashing = any
 end
 
 -- the track's grid, made once (a track with none kept in gridless, warned once)

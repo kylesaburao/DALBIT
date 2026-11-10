@@ -4,7 +4,7 @@
 -- what. Pure Luau, no Roblox API: attributes come through a reader, the time and the track's place as values, so the
 -- offline test (studio/club/tests/show/stadium_lights.luau) drives it.
 --   StadiumLightsRules.new(values) -> State
---     values.flashGap   seconds between flashes (1 / the flash cap)
+--     values.flashGap   the burst's period, seconds between its flashes (1 / the venue's Show.Flash.MaxRate)
 --     values.flashOn    seconds a flash stays lit
 --     values.warn       says each reason once (ClubWarn)
 --   StadiumLightsRules.read(s, read)
@@ -15,18 +15,20 @@
 --     ClubLightsRules.step says runs (nil once over), under reduce motion too. Over is what to show on top of the frame,
 --     nil for nothing, one record reused every frame:
 --       BLACKOUT DROP  dark true and lit false: heads, cones, lasers and strips dark until the rules hand back;
---       STROBE BURST   hold true: the heads, cones, lasers, washes and cabinets stay as they stand, so nothing else flashes
---                      (the cap counts the whole room); lit: the strips and bars flash once in each flashGap period counted from
+--       STROBE BURST   hold true: the heads, cones, lasers, washes and cabinets stay as they stand, so nothing else flashes;
+--                      lit: the strips and bars flash once in each flashGap period counted from
 --                      the cue's At, so every client flashes together: a period's first frame lights, and stays lit while within
 --                      the period's first flashOn. A first frame right after a lit one stays dark, so its flash shows as an edge
---                      (lit is written as it stands, with no gate of the writers' own), and the next frame lights, in that period
+--                      (the writers' per-lamp limit may still leave out an on-edge too soon after the last), and the next frame lights, in that period
 --                      or the next. So one flash a period at most, and every period gets one while the frames leave a dark
 --                      frame between flashes; frames longer than half a flashGap flash every other frame. Under reduce motion
 --                      lit stays true, steady, with no flash;
 --       LASER SWEEP    nothing on top: the laser engine plays it as a venue sweep force (brief 51 items 39 and 82;
 --                      Show/Laser/LaserForce reads the cue's Kind and At), so the rest of the frame stands.
--- Flashes: a live press isn't in the show's FlashGuard plan, which is compiled per track from the show's own onsets, so the
--- cap here is this gate, the burst's only flash.
+-- Flashes: a live press isn't in the show's FlashGuard plan, which is compiled per track from the show's own onsets. This
+-- pattern is the burst's timing, the same on every client; the flash limit is each lamp's own, where it is written (each
+-- strip's and each bar's FlashGuard.emitter in the stadium session, brief 55 items 6, 7 and 23), so an on-edge that comes
+-- sooner than 1 / Show.Flash.MaxRate after a lamp's last is left out on that lamp.
 -- Allocation per frame: none. State: each record's own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumLightsRules. Mirror of studio/club/client/StadiumLightsRules.luau.
 local ClubClientNames = require("./ClubClientNames")
