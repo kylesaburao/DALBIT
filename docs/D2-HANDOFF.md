@@ -42,7 +42,13 @@
   - the inner wall (30 piers) and the towers' oak base rings;
   - b2's roof changes: 14 uplights per mouth beam, one per clear window.
 
-**Version 2, paused until the user asks** (the user: "You need to be compacted first before starting v2"). The spec is
+**Version 2, started 2026-11-09 after the compaction** (the user: "You need to be compacted first before starting v2").
+- d1, b1 and b2 have shut down. A re-review of b2's area (StadiumStrips, SeoulRoom) goes to a fresh `reviewer` that
+  works from `docs/builders/b2.md`.
+- w1-56-strips fc9b89f7 has items 53, 57 and 69. It was reviewed for b2: no breaks, one must-fix (SeoulRoom owns the
+  wall/sector split, so export it) and three nits. w1 is fixing them, then it merges with the rest of version 2.
+- Item 69: the lines breathe from dusk outside events; with an event on but no music, they breathe too.
+- Item 70 (the crowd fill) is queued, not in version 2. The spec is
 brief 56's answers 47 to 65 and item 68. 49 to 61 replace 47 and 48 where they differ.
 - The material pass:
   - a fluted Charcoal base with lit grooves, and a chasing light band at the concourse roof line;

@@ -37,10 +37,12 @@ procedure.
 
 | Item | Owner | State |
 |---|---|---|
-| Measure today's lit time per track and where the dark time comes from | lasers and rig builder | open |
-| 2 to 4 | lasers and rig builder | open |
-| 5 ECLIPSE on the new engine (Booth and Walls rebuild) | lasers and rig builder, with the building-code area for the rebuild | open |
-| 6, 7 per-emitter flash limit | lasers and rig builder (`RoomShow`, `FlashGuard`, `flash_cap`) | open |
+| Measure today's lit time per track and where the dark time comes from | lasers and rig builder | done (Diagnosis below) |
+| 2 to 4 | lasers and rig builder | live (e4b87bf5) |
+| 5 ECLIPSE on the new engine (Booth and Walls rebuild) | lasers and rig builder, with the building-code area for the rebuild | live (67a2d173, Building Lower/Eclipse turn +89 parts) |
+| 6, 7 per-emitter flash limit | lasers and rig builder, ring LED builder | live (runtime 8f96da80, compiled plans 56e0639b) |
+| 30 to 32 beams held in their aim window | lasers and rig builder | live (b8a67fd3, 5e2aea63) |
+| 33 thinned lasers take turns | lasers and rig builder | live (0595e83a; Play: all 12 ECLIPSE lasers lit, 0 errors) |
 
 ## Diagnosis (2026-11-09)
 

@@ -1,18 +1,22 @@
 # Director handoff
 
-## Live state (2026-11-09, evening; d1)
+## Live state (2026-11-09, late; d1): scope closed
 
-**Sessions.** k-bbq-roblox-f5 manages the directors (the user's choice): it owns every Rojo serve, the main auto-pull and served checkout moves, sequences MOONLIGHT turns and show-data (numerics) merges between d1 (this director) and d2 (a second director: brief 56 stadium walls with builder w1, brief 58 rave looks with w2). Every d1 merge goes to f5 first; after each, f5 runs a full MOONLIGHT size check (all Rojo-mapped scripts vs disk) and d1 runs an error-check Play (the user's error gate: `.claude/agents/playtest.md`). Show-data slots go one at a time in order of readiness.
+**Sessions.** k-bbq-roblox-f5 manages the directors: it owns every Rojo serve, the main auto-pull and served checkout moves, and sequences show-data (numerics) and SeoulPlan regenerations, delete+add ranges, project-file changes and MOONLIGHT turns. Everything else merges directly. d2 (brief 56 walls, w1; brief 58 rave looks, w2) is spoken to directly.
 
-**Places.** MOONLIGHT on 34872 (main), TestPlace 34874, TestPlace2 34873 (d1's); d2's TestPlace3 to 5 on 34875 to 34877.
+**Places.** MOONLIGHT on Rojo 34872 (main) plus the auto-pull, both owned by f5. TestPlace (34874) and TestPlace2 (34873) are stopped (f5, at the user's request to free resources); ask f5 to start one if needed.
 
-**Builders.** b1 (replacement since about 400k; ramped up as `b1-next`, area file `docs/builders/b1.md` at 0c657478): lasers, rig, flash. b2: roof, site, podium, DJ runtime, ring LEDs (`docs/builders/b2.md`).
+**Builders.** None running. b1 (`docs/builders/b1.md` at af35a2b6: lasers, rig, flash) and b2 (`docs/builders/b2.md` at aff41ff3: roof, site, podium, DJ runtime, ring LEDs) closed out and stopped. A new session starts builders from those files.
 
-**Live this session (each error-checked in Play):** brief 51 slices 5 and 7, item 94; brief 53 (DJ podium; Stadium 8,477 parts, place 382,434), laptop screens, DjFront by stand; brief 55 latch (item 8), rate (2 to 4, 9, 15, 18, 19), flash per emitter and dark-shape fixes (6, 7, 16, 23, 25 to 27); brief 57 ring LED patterns and item 5 (unison only as the drop accent; live 17.5% all-equal, the drop hold).
+**Live and Play-checked this session.** Brief 55 complete: fire rate and the latch fix, ECLIPSE on the laser engine (67a2d173, Building Lower/Eclipse turn +89 parts, backup deleted), the centre deck lasers (a75a61fd), the per-lamp flash limit in both venues (8f96da80, 56e0639b), beams held in their aim window (items 30 to 32: b8a67fd3, 5e2aea63), and thinned lasers take turns (item 33: 0595e83a). The final Play on af35a2b6 had 0 errors, every ECLIPSE laser lit, and no aim-span or flash warnings. Brief 57 (ring LED patterns, bb66ac75) is complete. The user published after brief 56's walls (version 1).
 
-**In flight.** b1: ECLIPSE on the engine (b1-55-eclbuild ea1141fa, suite and gate green, proofs dump being fixed; then a show-data slot and the Building Lower/Eclipse turn, +89 parts); Centre deck lasers (b1-55-centre, regenerating; then a slot, merge, and b2's Production turn, +112 rows). b2: reviews w1's roof diff (item 41 option A, unbroken line through shoe channels, b2's five rules). Queued: the cage "lights no beam" warning.
+**Process (the user, this session).** Focused suites while iterating; the full suite and gate once per candidate (`run_suites.py` holds a machine-wide lock); no reruns after an unrelated rebase; regenerated output never counts as shared (regenerate on main and rerun only freshness, --check and own suites); one error-gated Play per batch, folded into another director's post-turn Play when one is due. Playtests confirm music through AudioPlayer, not Sound.
 
-**Rules added this session:** error gate before any Play and before calling anything live (memory `error-gate-before-play`); brief 55 items 1 to 29 and brief 57 items 1 to 5 hold the user's laser and ring answers.
+**Next, for a later session (none started).**
+- Brief 56 item 70: the stadium crowd fills slowly and stands thin (48 after about 17 min against 120 at Full); queued by d2 for this area.
+- Brief 56 item 66: the roof's symmetric arrival mouth (deferred by the user; detail in the old queue below, item 5).
+- b1's open items: split LaserPlan (931 lines) and the large Seoul production files before adding to them; Edge posts and bar units (items 48, 49); flash gaps outside FlashGuard.emitter; dead LaserGroups and rapid_fire code.
+- Leftover worktrees not removed (unmerged commits or uncommitted files): `wt-b1-aim` (d4d0275e, superseded Kit comments), `wt-b1-flash` (3bdd2a0b), `wt-b1-dip`, `wt-b1-ecl`, under the session scratchpads.
 
 ## Stopped (2026-11-07, the user: "Stop all work")
 
