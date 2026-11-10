@@ -37,7 +37,8 @@ What it lays (plan studs, z above the street; s along the beam from its foot, ou
 
 API
     BRACE_DEG, BRACE_REACH: the brace's decisions; brace_w(dims) its section (the beam's width, square); BEARER_ROLE the
-        bearer's house role and Meta component
+        bearer's house role and its plates', caps', brace's and wedges' Meta component; BEARER_BEAM_ROLE the beam's
+        rows' Meta component (the roof's clearance lets them bear the return, seoul_roof_tower_rules)
     tip_line(ctx, roof, tower_key) -> [(plan polygon, z0, z1)] or None: the warm line's rows the channel clears
     Bearer: tower, facet (0-based on the loft), foot (plan), out (unit plan normal), top, end (s of the far end),
         beam [box], channel (s0, s1) or None and its bottom z, plates [box], caps [(centre, axis)], brace (p0, p1),
@@ -51,7 +52,8 @@ API
         they are clear)
     bearer_of(ctx, roof, tower) -> (Bearer or None, note or None)
     boxes(b) -> [box]: its upright boxes and the brace's upright bound (the facade's cuts take the plates alone)
-    build(rows, b, meta, model): its rows (FIN_FIN bronze, FIN_BRASS caps, structural)
+    build(rows, b, meta_of, model): its rows (FIN_FIN bronze, FIN_BRASS caps, structural), meta_of(component) their
+        Meta row: BEARER_BEAM_ROLE for the beam's boxes, BEARER_ROLE for the rest
     checks(ctx, tables, view, plans) -> [(passed, message)]: per plan holding a bearer, its geometry (square, level,
         top at the return's underside, E over it, the brace's angle and reach), its plates wholly on the face's plain
         stretch, out of every other facet's facade shell and clear of the floor lines, the channel clear of the line,
@@ -86,7 +88,8 @@ EDGES_MODULE, RETURN_MODULE = "seoul_roof_edges", "seoul_roof_edges_return"   # 
 RET_TOWER, RET_POINTS, RET_SECTION = "tower", "points", "section"   # roof_return's fields
 DIM_EDGE_W, DIM_EDGE_H, DIM_NODE_T = "TOWER_EDGE_W", "TOWER_EDGE_H", "NODE_T"   # the roof dims read here
 DIM_BOLTS, DIM_CAP_D, DIM_CAP_H = "NODE_BOLTS", "BOLT_CAP_D", "BOLT_CAP_H"
-BEARER_ROLE = "roofseat_bearer"   # the bearer's house role and Meta component
+BEARER_ROLE = "roofseat_bearer"   # the bearer's house role and its plates', caps', brace's and wedges' Meta component
+BEARER_BEAM_ROLE = "roofseat_bearer_beam"   # the beam's rows' Meta component: they bear the roof's return
 CAP_SIGNS = ((-1, -1), (1, -1), (1, 1), (-1, 1))   # the node plates' four caps, one at each corner
 
 
@@ -371,10 +374,11 @@ def part_count(b):
     return len(b.beam) + len(b.plates) + len(b.caps) + 1 + len(b.wedges)
 
 
-def build(rows, b, meta, model):
-    for box in b.beam + b.plates:
+def build(rows, b, meta_of, model):
+    meta = meta_of(BEARER_ROLE)
+    for box, m in [(x, meta_of(BEARER_BEAM_ROLE)) for x in b.beam] + [(x, meta) for x in b.plates]:
         (cx, cy, cz), (sx, sy, sz) = box[RS.ENV_C], box[RS.ENV_S]
-        rows.box(cx, cy, cz, sx, sy, sz, box[RS.ENV_YAW], finish=ST.FIN_FIN, meta=meta, flags=SR.FLAG_STRUCTURAL,
+        rows.box(cx, cy, cz, sx, sy, sz, box[RS.ENV_YAW], finish=ST.FIN_FIN, meta=m, flags=SR.FLAG_STRUCTURAL,
                  model=model)
     up = (-b.out[0] * math.sin(math.radians(BRACE_DEG)), -b.out[1] * math.sin(math.radians(BRACE_DEG)),
           math.cos(math.radians(BRACE_DEG)))

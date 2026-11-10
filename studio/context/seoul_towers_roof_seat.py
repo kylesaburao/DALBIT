@@ -788,7 +788,7 @@ def _build(rows, plan, ids):
     bearer = plan[P_BEARER]
     if bearer is not None:
         import seoul_towers_roof_brace as RB   # lazily: it imports this module at its top level
-        RB.build(rows, bearer, rows.meta(bearer.id, ST.GROUP, RB.BEARER_ROLE, placement), model)
+        RB.build(rows, bearer, lambda component: rows.meta(bearer.id, ST.GROUP, component, placement), model)
     lines = RF.Lines(tower)
     for fill in plan[P_FILLS]:
         _build_fill(rows, tower, lines, fill, put, plan[P_OAK])

@@ -17,10 +17,10 @@ API (seoul_roof's module contract)
                      rows exceeds JOINT_TOL; every family row at least the forks' measured tower-edge clearance from
                      the tower edges' rows and their measured rib clearance from every other Roof row (WALL_FORKS'
                      fork_clearances(ctx));
-                   Towers (terraces, end screens, glass) at least the slot (seoul_roof.slot_w); a shoe's rows (answer
-                     127: the members land in them) and, a Roof row meeting a seat (seoul_roof_fit.seat_boxes: a
-                     spring's shoe and member end), a Towers row within two slot widths of that seat (brief 46 item
-                     15) may touch, overlapping at most JOINT_TOL;
+                   Towers by seoul_roof_tower_rules: every row at least the slot (seoul_roof.slot_w), but the
+                     shoes, SKY GATE's tip beam and, a Roof row meeting a seat (seoul_roof_fit.seat_boxes: a spring's
+                     shoe and member end), a Towers row within two slot widths of that seat may touch, overlapping at
+                     most JOINT_TOL; the light line, fills and housings keep LINE_REVEAL off the tip beam;
                    Production: the rings at least dims.RING_CLEAR, the exposed members' rows (s3's rig_envelopes
                      carrying Exposed: the columns and beam at a tower's glass, beside the seats) at least
                      dims.BEAM_GAP, and every other row (fixtures, speakers, pylons, columns, cross members) at least
@@ -69,6 +69,7 @@ import seoul_roof_fit as fit
 import seoul_roof_fork_rules as fr
 import seoul_roof_geom as geom
 import seoul_roof_pieces as roof_pieces
+import seoul_roof_tower_rules as tr
 import seoul_rows as sr
 import seoul_stadium as stadium
 import seoul_stadium_checks as sc
@@ -110,8 +111,8 @@ ROOF_ROLES = fr.RoofRoles(edges.H_MOUTH, edges.H_TOWER, MOUTH_BEAM, MOUTH_TRIM)
 ID, CENTRE, SIZE, YAW = "Id", "C", "S", "Yaw"   # the rig tables' and b3's shoes' fields (rig_envelopes' shape)
 
 # a peer row's class (Solid.tag)
-PEER_DRUM, PEER_TOWER, PEER_SHOE = "drum", "tower", "shoe"
-ID_SEP = "."              # an archive or house id's separator: house.skyscrapers.<role>.<nnn>
+PEER_DRUM = "drum"
+TOWER_TAGS = (tr.PEER_TOWER, tr.PEER_SHOE, tr.PEER_BEARER)   # a Towers row's classes (seoul_roof_tower_rules)
 PEER_RIG, PEER_RING, PEER_HANGER, PEER_TRUSS, PEER_DROPPED, PEER_EXPOSED = (
     "rig", "ring", "hanger", "truss", "dropped", "exposed")
 EXEMPT = (PEER_TRUSS, PEER_DROPPED)
@@ -120,14 +121,12 @@ EXEMPT_WHY = {PEER_TRUSS: "the radial trusses' rows (the spines replace them; s3
 
 # the clearance lines' labels, in the order they print
 LBL_DRUM = "the drum (Stadium rows)"
-LBL_TOWER = "the towers (Towers rows, the slot)"
-LBL_TOWER_SEAT = "the towers at the seats (touching allowed)"
 LBL_HANGER = "the primary hangers (touching allowed)"
 LBL_SEATS = "the rig from the seats"
 LBL_EXPOSED = "the exposed rig members (the seats' gap)"
 LBL_RING = "the rings"
 LBL_RIG = "the rig, fixtures, speakers and pylons"
-LABELS = (LBL_DRUM, LBL_TOWER, LBL_TOWER_SEAT, LBL_HANGER, LBL_SEATS, LBL_EXPOSED, LBL_RING, LBL_RIG)
+LABELS = (LBL_DRUM,) + tr.LABELS + (LBL_HANGER, LBL_SEATS, LBL_EXPOSED, LBL_RING, LBL_RIG)
 
 
 # --------------------------------------------------------------------------------------------- solids
@@ -308,7 +307,7 @@ class Values(NamedTuple):
     tol: float        # JOINT_TOL
     rib: float = 0.0          # the wall's forks' measured rib clearance (seoul_roof_fork_rules.Family)
     tower_edge: float = 0.0   # the wall's forks' measured tower-edge clearance
-    reveal: float = 0.0       # seoul_roof_edges.LINE_REVEAL: a top shoe's gap to a mouth's light line and housings
+    reveal: float = 0.0       # seoul_roof_edges.LINE_REVEAL: a top shoe's or the tip beam's gap to the light line
 
 
 def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
@@ -320,12 +319,9 @@ def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
         return Rule(f.label, f.clear, f.contact, f.allow, f.strict)
     if p.tag == PEER_DRUM:
         return Rule(LBL_DRUM, v.drum, False)
-    if p.tag == PEER_SHOE:
-        return Rule(LBL_TOWER_SEAT, 0.0, True)
-    if p.tag == PEER_TOWER:
-        if len(r.seats & p.seats) > 0:
-            return Rule(LBL_TOWER_SEAT, 0.0, True)
-        return Rule(LBL_TOWER, v.slot, False)
+    if p.tag in TOWER_TAGS:
+        t = tr.rule(r.tag, p.tag, len(r.seats & p.seats) > 0, tr.TowerValues(v.slot, v.tol, v.reveal, edges.FIT_TOL))
+        return Rule(t.label, t.clear, t.contact, t.allow)
     if p.tag == PEER_HANGER:
         return Rule(LBL_HANGER, 0.0, True)
     if len(r.seats) > 0:
@@ -841,13 +837,6 @@ def seat_zones(ctx: Any, ins: Any) -> list[Box3]:
     return [_zone(c, size, yaw) for _, (c, size, yaw), _ in fit.seat_boxes(ctx, ins, roof.springs_of(ins))]
 
 
-def tower_tag(source: str) -> str:
-    """A Towers row's peer class by its archive id: a shoe (seoul_towers_roof_seat.SHOE_ROLE, a house id's role) or any
-    other tower row."""
-    role = importlib.import_module(fit.ROOF_SEAT).SHOE_ROLE
-    return PEER_SHOE if source.split(ID_SEP)[-2:-1] == [role] else PEER_TOWER
-
-
 def grown_zones(zones: Sequence[Box3], pad: float) -> list[Box3]:
     """The seat zones grown by pad on every side."""
     return [(z[0] - pad, z[1] - pad, z[2] - pad, z[3] + pad, z[4] + pad, z[5] + pad) for z in zones]
@@ -879,10 +868,10 @@ def _model_names(models: Sequence[Sequence[Any]], index: int) -> list[str]:
     return out
 
 
-def peer_solids(tables: dict[str, Any], owner: str, tag_of: Callable[[str], str], region: Box3, pad: float,
+def peer_solids(tables: dict[str, Any], owner: str, tag_of: Callable[[str, str], str], region: Box3, pad: float,
                 zones: Sequence[Box3], family: Optional[fr.Family] = None) -> list[Solid]:
-    """A section's rows within pad of the region (the box round the Roof rows) as Solids, tag_of(archive id) their
-    class, but a row in the wall's fork family (when family is passed) classed by seoul_roof_fork_rules.in_family; a
+    """A section's rows within pad of the region (the box round the Roof rows) as Solids, tag_of(archive id, Meta
+    component) their class, but a row in the wall's fork family (when family is passed) classed by seoul_roof_fork_rules.in_family; a
     row is first kept or left by its bounding sphere, before its corners are found."""
     if sr.KEY_PARTS not in tables:
         return []
@@ -902,7 +891,9 @@ def peer_solids(tables: dict[str, Any], owner: str, tag_of: Callable[[str], str]
             if model not in names:
                 names[model] = _model_names(decoded[sr.KEY_MODELS], model)
             tag = fr.in_family(family, names[model], m[META_COMPONENT])
-        out.append(solid_of(row, owner, i, tag if tag != "" else tag_of("" if m is None else m[META_SOURCE]), zones))
+        if tag == "":
+            tag = tag_of("", "") if m is None else tag_of(m[META_SOURCE], m[META_COMPONENT])
+        out.append(solid_of(row, owner, i, tag, zones))
     return out
 
 
@@ -933,9 +924,9 @@ def fork_family(ctx: Any) -> Optional[fr.Family]:
 
 
 def roof_tags(tables: dict[str, Any]) -> dict[int, str]:
-    """Each Roof row (1-based) of the mouth edge beams and the tower edges -> its class (seoul_roof_fork_rules'
-    ROOF_MOUTH_BEAM, ROOF_MOUTH_TRIM, ROOF_TOWER_EDGE), by its Meta source id's role (seoul_roof_edges' house ids) and
-    its Meta component (ROOF_ROLES)."""
+    """Each Roof row (1-based) of the mouth edge beams, the tower edges and the return's trim -> its class
+    (seoul_roof_fork_rules' ROOF_MOUTH_BEAM, ROOF_MOUTH_TRIM, ROOF_TOWER_EDGE; seoul_roof_tower_rules'
+    ROOF_RETURN_TRIM), by its Meta source id's role (seoul_roof_edges' house ids) and its Meta component."""
     if sr.KEY_PARTS not in tables:
         return {}
     decoded = sr.reader(tables).decoded()
@@ -945,8 +936,9 @@ def roof_tags(tables: dict[str, Any]) -> dict[int, str]:
         if row[COL[F_META]] == 0:
             continue
         m = meta[row[COL[F_META]] - 1]
-        role = m[META_SOURCE].split(ID_SEP)[-2:-1]
-        tag = fr.roof_class(role[0], m[META_COMPONENT], ROOF_ROLES) if len(role) > 0 else ""
+        role = tr.role_of(m[META_SOURCE])
+        tag = (fr.roof_class(role, m[META_COMPONENT], ROOF_ROLES) or
+               tr.roof_class(role, m[META_COMPONENT], edges.H_RETURN, MOUTH_TRIM))
         if tag != "":
             out[i] = tag
     return out
@@ -954,9 +946,10 @@ def roof_tags(tables: dict[str, Any]) -> dict[int, str]:
 
 def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[Box3],
                family: Optional[fr.Family]) -> list[Check]:
-    v = Values(dims.OPEN_BAND_MIN, ins.slot_w, dims.RING_CLEAR, dims.FIXTURE_CLEAR, dims.BEAM_GAP, JOINT_TOL)
+    v = Values(dims.OPEN_BAND_MIN, ins.slot_w, dims.RING_CLEAR, dims.FIXTURE_CLEAR, dims.BEAM_GAP, JOINT_TOL,
+               reveal=edges.LINE_REVEAL)
     if family is not None:
-        v = v._replace(rib=family.rib, tower_edge=family.tower_edge, reveal=edges.LINE_REVEAL)
+        v = v._replace(rib=family.rib, tower_edge=family.tower_edge)
     peers: list[Solid] = []
     if len(solids) > 0:
         region = (min(s.box[0] for s in solids), min(s.box[1] for s in solids), min(s.box[2] for s in solids),
@@ -965,8 +958,8 @@ def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[B
         tags = production_tags(ctx.tables.get(PRODUCTION, {}), dims, exposed)
         near_seats = grown_zones(zones, 2 * v.slot)   # brief 46 item 15: Towers rows within two slot widths of a
                                                       # seat count as at that seat
-        for key, tag_of, seats in ((STADIUM, lambda _: PEER_DRUM, zones), (TOWERS, tower_tag, near_seats),
-                                   (PRODUCTION, lambda source: tags.get(source, PEER_RIG), zones)):
+        for key, tag_of, seats in ((STADIUM, lambda *_: PEER_DRUM, zones), (TOWERS, tr.tower_tag, near_seats),
+                                   (PRODUCTION, lambda source, _: tags.get(source, PEER_RIG), zones)):
             peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), seats,
                                  family if key == STADIUM else None)
     return clearance_lines(solids, peers, v) + terrace_lines(solids, _terraces(ins), dims.TERRACE_HEADROOM)
@@ -981,7 +974,7 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
     owner, attributed = owner_fn(counts, len(rows))
     zones = seat_zones(ctx, ins)
     family = fork_family(ctx)
-    tags = {} if family is None else roof_tags(tables)
+    tags = roof_tags(tables)
     solids = [solid_of(row, owner(i), i, tags.get(i, ""), zones) for i, row in enumerate(rows, start=1)]
     bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES, _held_outlines(t)) for t in ins.towers]
     out = _clearance(ctx, ins, dims, solids, zones, family)
