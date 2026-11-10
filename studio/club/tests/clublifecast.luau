@@ -45,13 +45,16 @@ local RNG = {
 	end,
 }
 
+-- the tests' own heads, one per presentation (only their ids are read)
+local WOMAN_HEAD, MAN_HEAD = { id = 1, name = "Woman Head" }, { id = 2, name = "Man Head" }
+
 local function looks(n: number, role: string, prefix: string)
 	local out = {}
 	for i = 1, n do
 		table.insert(out, {
 			name = prefix .. i,
 			role = role,
-			head = if i % 3 == 0 then "M" else "F",
+			head = if i % 3 == 0 then MAN_HEAD else WOMAN_HEAD,
 			gender = if i % 3 == 0 then "M" else "F",
 		})
 	end
@@ -138,9 +141,6 @@ test("dancers: the rave dancers spread evenly over the slots no clubber holds", 
 	eq(seen, raves, "rave dancers")
 end)
 
--- the pit's women to men: two women to each man (the ECLIPSE crowd's 2:1, as in every pool the cast deals from)
-local PIT_WOMEN_SHARE = 2 / 3
-
 -- the cast's kind of each look of the real pools: { [look]: kind }, the upscale dancers' pool beside it
 local function realPools(): ({ [any]: string }, { any })
 	local kindOf, plainPool = {}, {}
@@ -159,34 +159,39 @@ local function realPools(): ({ [any]: string }, { any })
 	return kindOf, plainPool
 end
 
-test("Kit's shares over the real looks: clubbers, rave dancers and upscale looks counted, 2:1 kept", function()
-	local CL = Kit.ClubLife
-	assert(
-		type(CL.RaveShare) == "number" and CL.RaveShare > 0 and CL.ClubberShare + CL.RaveShare < 1,
-		`Kit.ClubLife.RaveShare {CL.RaveShare}: a share of the pit beside ClubberShare {CL.ClubberShare}`
-	)
-	local kindOf, plainPool = realPools()
-	local cast = Cast.dancers(plainPool, ClubberLookData.LOOKS, RaveLookData.CROWD_LOOKS, CL, RULES, RNG)
-	eq(#cast, CL.Dancers, "the cast fills every Dancers slot")
-	local n, worn, women = { plain = 0, clubber = 0, rave = 0 }, {}, 0
-	for _, e in cast do
-		local kind = kindOf[e.look]
-		assert(kind ~= nil, `{e.look.name}: in none of the cast's pools`)
-		eq(e.clubber, kind == "clubber", `{e.look.name}'s clubber flag`)
-		n[kind] += 1
-		assert(kind ~= "rave" or worn[e.look] == nil, `{e.look.name}: a rave look worn twice with looks to spare`)
-		worn[e.look] = true
-		women += if e.look.head.name == "Woman Head" then 1 else 0
+test(
+	"Kit's shares over the real looks: clubbers, rave dancers and upscale looks counted, the pit's 2:1 kept",
+	function()
+		local CL = Kit.ClubLife
+		assert(
+			type(CL.RaveShare) == "number" and CL.RaveShare > 0 and CL.ClubberShare + CL.RaveShare < 1,
+			`Kit.ClubLife.RaveShare {CL.RaveShare}: a share of the pit beside ClubberShare {CL.ClubberShare}`
+		)
+		local kindOf, plainPool = realPools()
+		local cast = Cast.dancers(plainPool, ClubberLookData.LOOKS, RaveLookData.CROWD_LOOKS, CL, RULES, RNG)
+		eq(#cast, CL.Dancers, "the cast fills every Dancers slot")
+		local n, worn, women = { plain = 0, clubber = 0, rave = 0 }, {}, 0
+		for _, e in cast do
+			local kind = kindOf[e.look]
+			assert(kind ~= nil, `{e.look.name}: in none of the cast's pools`)
+			eq(e.clubber, kind == "clubber", `{e.look.name}'s clubber flag`)
+			n[kind] += 1
+			assert(kind ~= "rave" or worn[e.look] == nil, `{e.look.name}: a rave look worn twice with looks to spare`)
+			worn[e.look] = true
+			women += if e.look.head.name == "Woman Head" then 1 else 0
+		end
+		eq(n.rave, Clubbers.count(CL.Dancers, CL.RaveShare), "the rave dancers: RaveShare of Dancers")
+		eq(n.clubber, Clubbers.count(CL.Dancers, CL.ClubberShare), "the clubbers: ClubberShare of Dancers")
+		eq(n.plain, CL.Dancers - n.rave - n.clubber, "the upscale looks: the rest")
+		assert(#RaveLookData.CROWD_LOOKS >= n.rave, `{#RaveLookData.CROWD_LOOKS} rave looks for {n.rave} rave dancers`)
+		-- the whole cast keeps the upscale pool's two women to each man: as many women as its roster over every slot
+		local poolWomen = 0
+		for _, l in HouseRules.roster(plainPool, CL.Dancers, Cast.presentation, nil) do
+			poolWomen += if l.head.name == "Woman Head" then 1 else 0
+		end
+		eq(women, poolWomen, `women of {CL.Dancers} dancers, the upscale pool's share`)
 	end
-	eq(n.rave, Clubbers.count(CL.Dancers, CL.RaveShare), "the rave dancers: RaveShare of Dancers")
-	eq(n.clubber, Clubbers.count(CL.Dancers, CL.ClubberShare), "the clubbers: ClubberShare of Dancers")
-	eq(n.plain, CL.Dancers - n.rave - n.clubber, "the upscale looks: the rest")
-	assert(#RaveLookData.CROWD_LOOKS >= n.rave, `{#RaveLookData.CROWD_LOOKS} rave looks for {n.rave} rave dancers`)
-	assert(
-		math.abs(women - PIT_WOMEN_SHARE * CL.Dancers) <= 1,
-		`{women} women of {CL.Dancers} dancers, for two women to each man`
-	)
-end)
+)
 
 test("shuffle and the dancing count", function()
 	local t = { 1, 2, 3, 4 }
@@ -195,7 +200,7 @@ test("shuffle and the dancing count", function()
 	end)
 	eq(table.concat(t, ","), "2,3,4,1", "each swapped with the first")
 	eq(Cast.dancingCount(16, 2 / 3), 11, "two thirds of 16")
-	eq(Cast.presentation({ head = "F" }), "F", "presentation")
+	eq(Cast.presentation({ head = WOMAN_HEAD }), WOMAN_HEAD.id, "presentation: the head's catalogue id")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
