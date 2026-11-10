@@ -220,7 +220,8 @@ The findings that change the brief:
     user, unprompted: "Add more depth to the wall, it shouldn't just be glass walls seperating the stadium from the
     outside". The answer: "Solid oak base to the concourse roof".
     - Below the concourse roof (0 to 30 studs), the gaps between the outer piers fill with solid oak panels in the
-      glazing line, so each pier stands about 5 studs proud of them.
+      glazing line. On the real grid each pier stands 3.6 studs proud of them: its outer face is fixed by the plinth
+      and the Site's brass line (w1, confirmed by d2).
     - Glass stays only at the twelve exits and the arrival, framed in oak.
     - The concourse's own lights stay.
 
@@ -240,7 +241,9 @@ The findings that change the brief:
 42. **The steepest lean stays**: 64 degrees from vertical at the arrival mouth's SKY GATE end. The mouth ends lean
     outward like the roof's springs.
 43. **The arch joins the ring beam at the crown.** Where the arch beam's top would pass 55, it merges into the ring beam's
-    underside, and the louvres stop on the arch.
+    underside, and the louvres stop on the arch. No arch pier stands where the clear height between the arch's top and
+    the ring beam is under a pier's width. So 258, 270 and 282 merge into the ring beam, and 8 arch piers remain (w1,
+    confirmed by d2).
 44. **The roof's own detail level,** the user's standing rule of detail over low poly. This adds the oak base (item 36) to
     the survey's +5,450 net. Item 18's figure was an estimate; w1 reports the count.
 45. **The branch section is 2.4 by 4.8 studs** (item 14): 1.5 times the roof's rib, in its 1:2 ratio. The widest node
