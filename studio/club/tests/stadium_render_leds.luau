@@ -36,7 +36,8 @@
 --   the ring runs' patterns (StadiumLedPatterns over StadiumLedSeams, their shapes studio/club/tests/show/stadium_led_patterns.luau):
 --     on a logged track a frame with no room row shows the patterns' levels on the rig's runs, not one unison level,
 --     reduce motion holds them at LedPeak, a flat room row (one level on every run) leaves the runs to the patterns while
---     the bars and reveals keep its level, and a shaped room row's levels win; StadiumStrips.write shows the patterns'
+--     the bars and reveals keep its level, a shaped row in the same bar keeps that decision, and a shaped room row's
+--     levels win at the next bar; StadiumStrips.write shows the patterns'
 --     levels on the walls they hold and the room's on the rest, and lifts only the room's on a hit;
 local StadiumRenderKit = require("./StadiumRenderKit")
 local StadiumRenderSession = require("./StadiumRenderSession")
@@ -934,10 +935,20 @@ do
 	check(K.bus.led ~= nil, "the flat row is on the bus")
 	check(flatMatches and flatLit > 0 and flatUnlit > 0, "a flat room row leaves the ring runs to the patterns")
 	check(K.showsLevels(K.bars, 0) and K.showsLevels(K.reveals, 0), "the bars and reveals keep a flat row's level")
-	-- a long frame: the last beat's hit has eased off, so the room's levels show as they are
+	-- a shaped row later in the same bar: the bar's decision holds, the runs keep the patterns
 	K.frame = K.roomFrame(1, 1, K.ACCENT_A)
+	K.render:Fire(1 / 60)
+	local latched = true
+	for _, l in K.strips do
+		latched = latched and K.near(l.part.Transparency, K.ledT(want[l.key][l.col]))
+	end
+	check(latched, "a shaped row within the flat row's bar leaves the runs to the patterns until the bar ends")
+	-- the next bar's first frame decides again; a long frame: the last beat's hit has eased off, so the room's levels
+	-- show as they are
+	local now = Seams.stepAt(seams, key, at)
+	K.music.TimePosition = at + K.Kit.LaserEngine.Sections.BarBeats / (now :: any).bps
 	K.render:Fire(100)
-	check(K.showsLevels(K.strips, 1), "a room row's levels win over the ring patterns")
+	check(K.showsLevels(K.strips, 1), "a shaped room row's levels win over the ring patterns at the next bar")
 	check(K.warnedWith("ring LEDs") == 0, "a logged track warns nothing of the ring LEDs")
 	ringSession.scope:clean()
 	ringSession.release()
