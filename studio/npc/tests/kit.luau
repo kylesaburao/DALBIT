@@ -127,6 +127,7 @@ local GARMENT_ENTRIES = {
 	Apron = { "Cloth", "Apron" },
 	ChefFront = { "Cloth", "ChefWhite", "ChefButton" },
 	Waistcoat = { "Cloth", "Waistcoat", "WaistcoatButton" },
+	CoatTails = { "Cloth", "CoatTails", "CoatTailsFit" },
 	Harness = { "Harness", "HarnessRing", "HarnessFit" },
 	Chain = { "Chain", "ChainFit" },
 	Earpiece = { "Earpiece", "EarpieceCoil", "EarpieceFit" },

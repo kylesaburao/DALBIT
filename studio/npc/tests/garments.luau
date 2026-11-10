@@ -3,7 +3,8 @@
 -- CFrame.Angles is X then Y then Z, lookAt's -Z faces the target, fromMatrix's Z is X x Y). It checks what a Studio
 -- build would only show: every piece a positive, finite size, welded to a rig part where it stands (Part0's CFrame
 -- times C0), near that part, massless and without collision, in a colour Kit.Npc.Garments names; and the wedge
--- triangles (HEXA's facets, the hoodie's pocket sides) landing on their corners. How a garment looks is the outfit
+-- triangles (HEXA's facets, the hoodie's pocket sides) landing on their corners; the coat tails' panels round the hips,
+-- the front left open. How a garment looks is the outfit
 -- look-check's (captures in Studio). Kit comes in as source text with the stubs' host (kitload.luau loads it), Plan
 -- straight from studio/build. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/npc/tests/garments.luau kit studio/npc/tests/kit.luau
@@ -398,6 +399,58 @@ test("the team jacket stays under the face: no piece above the lip line, the col
 	-- head's width, the jaw narrowing under the cheeks)
 	local open = G.TeamJacketFit.Opening * upper[1].X / 2
 	check(open >= head[1].X / 4, "the collar's front ends under the chin")
+end)
+
+-- a part's box in the world: its lowest and highest Y, and its X and Z spans, from its eight corners
+local function extent(p)
+	local h = p.Size / 2
+	local lo, hi = math.huge, -math.huge
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for k = 0, 7 do
+		local sx, sy, sz = if k % 2 == 0 then -1 else 1, if k % 4 < 2 then -1 else 1, if k < 4 then -1 else 1
+		local c = p.CFrame * V3.new(sx * h.X, sy * h.Y, sz * h.Z)
+		lo, hi = math.min(lo, c.Y), math.max(hi, c.Y)
+		minX, maxX = math.min(minX, c.X), math.max(maxX, c.X)
+		minZ, maxZ = math.min(minZ, c.Z), math.max(maxZ, c.Z)
+	end
+	return lo, hi, minX, maxX, minZ, maxZ
+end
+
+test("the coat tails: from under the waist to above the knee, a back, two sides and an open front", function()
+	local model = rig()
+	Garments.dress(model, { "CoatTails" }, G)
+	local fit = G.CoatTailsFit
+	local s, at = RIG.LowerTorso[1], RIG.LowerTorso[2]
+	local leg = RIG.LeftUpperLeg
+	local waist, knee = at.Y + s.Y / 2, leg[2].Y - leg[1].Y / 2
+	local drop = waist - knee
+	local top, length = waist - fit.Top * drop, (fit.Hem - fit.Top) * drop
+	-- the hem: the panel's length below its top, less what the flare lifts it
+	local hem, lift = top - length, length * (1 - math.cos(fit.Flare))
+	local open = fit.Opening * s.X / 2
+	check(open > 0, "no open front")
+	local fronts, backs, sides = 0, 0, 0
+	for _, p in pieces(model, "CoatTails") do
+		check(p.children[1].Part0.Name == "LowerTorso", p.Name .. ": not welded to LowerTorso")
+		local thick = math.min(p.Size.X, p.Size.Y, p.Size.Z) -- the cloth's thickness
+		local lo, hi, minX, maxX, minZ, maxZ = extent(p)
+		check(hi < waist, p.Name .. ": rises past the waist")
+		check(lo > knee, p.Name .. ": hangs past the knee")
+		check(lo >= hem - thick - EPS and lo <= hem + lift + thick + EPS, p.Name .. ": its hem off the fit's")
+		if maxZ < at.Z - s.Z / 2 then
+			-- a front panel: in front of the hips, clear of the open front
+			fronts += 1
+			check(minX >= open - EPS or maxX <= -open + EPS, p.Name .. ": closes the open front")
+		elseif minZ > at.Z + s.Z / 2 then
+			backs += 1
+			check(minX < -s.X / 2 and maxX > s.X / 2, p.Name .. ": short of the hips' width")
+		else
+			-- a side panel: outside the hips, so the legs swing inside it
+			sides += 1
+			check(minX > s.X / 2 or maxX < -s.X / 2, p.Name .. ": inside the hips")
+		end
+	end
+	check(fronts == 2 and backs == 1 and sides == 2, `{fronts} front, {backs} back and {sides} side panels`)
 end)
 
 -- ---------------------------------------------------------------- totals
