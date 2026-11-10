@@ -16,7 +16,8 @@
 --   flicker_chase -- the fan holds and each beam blinks in turn, a chase step each, as a hit
 --   roll          -- the fan turns round its aim like a propeller, once a turn
 --   slow_fan      -- the fan drifts side to side, Drift either way, once a turn (item 30's single slow fan)
--- Every swing scales with the frame's energy (LaserField.swing).
+-- Every swing scales with the frame's energy (LaserField.swing). A beam's place across its fan takes the frame's hold
+-- step (LaserField.place, brief 55 item 15), so a beam a move holds still steps at each hold's end.
 -- API:
 --   LaserFanMoves.Shapes: { Shape }                         the moves this module draws
 --   LaserFanMoves.evaluate(shape, layout, frame, members) -> boolean
@@ -106,7 +107,7 @@ local function drawFan(layout: Layout, frame: Frame, move: Move, i: number)
 	for k, b in layout.beams[i] do
 		local c = k - first + 1
 		if c >= 1 and c <= n then
-			local dyaw, dpitch, lit, hit = move(frame, layout, LaserField.spread(c, n), c, n)
+			local dyaw, dpitch, lit, hit = move(frame, layout, LaserField.spread(LaserField.place(frame, c), n), c, n)
 			local x, y, z = LaserField.along(e.position, yaw + dyaw, pitch + dpitch, reach)
 			LaserField.put(layout, i, k, x, y, z, lit, hit, false)
 		else

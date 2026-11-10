@@ -1,5 +1,5 @@
 --!strict
--- SectionMap: which section each bar of a track is (brief 51 items 2, 23 and 25), compiled once per track from its
+-- SectionMap: which section each bar of a track is (brief 51 items 2, 23 and 25; brief 55 items 2 to 4), compiled once per track from its
 -- TrackAnalysis. It is the one owner of that answer: the laser score (LaserScore) and the haze swell read it.
 --
 -- Bars come from the analysis' downbeats (through Beat.build, which validates them): bar k runs from downbeat k to the
@@ -21,10 +21,9 @@
 --   - rest (item 25): after params.RestAfterBars high bars in a row, the next params.RestBars high bars rest (a calm
 --     look), then the count starts again. A drop's first bar starts the count afresh, so a rest never falls in a drop's
 --     first params.RestAfterBars bars, and a build bar never rests;
---   - dark (item 25): lasers off in some quiet stretches. A bar may go dark when it is labelled main, breakdown or
---     outro, isn't high, a rest or the pickup, and its energy is at most params.QuietEnergy. The quietest such bars go
---     dark (the earlier on a tie) until the dark bars reach params.DarkShare of the track's bars; a dark run shorter than
---     params.MinDarkBars is lit again, so a dark stretch is never a flicker.
+--   - quiet (brief 55 item 4): a main bar that isn't high, a rest or the pickup, with energy at most params.QuietEnergy:
+--     a softer stretch, which plays the calm set (LaserScore). No bar is dark: lasers are lit through every section, the
+--     only darkness a build's dark beat (brief 55 items 2 and 3).
 --
 -- API:
 --   SectionMap.compile(analysis, params) -> Outcome<Map>
@@ -56,8 +55,6 @@ export type Params = {
 	RestBars: number,
 	HighEnergy: number,
 	QuietEnergy: number,
-	DarkShare: number,
-	MinDarkBars: number,
 }
 
 export type Bar = {
@@ -76,7 +73,7 @@ export type Bar = {
 	dropStart: boolean,
 	high: boolean,
 	rest: boolean,
-	dark: boolean,
+	quiet: boolean,
 }
 
 export type Map = {
@@ -88,12 +85,6 @@ export type Map = {
 }
 
 local LABEL = ShowNames.SectionLabel
--- the labels a dark stretch may sit in
-local DARK_LABELS: { [SectionLabel]: boolean } = table.freeze({
-	[LABEL.Main] = true,
-	[LABEL.Breakdown] = true,
-	[LABEL.Outro] = true,
-})
 
 local SectionMap = {}
 
@@ -115,8 +106,7 @@ local function validParams(p: Params): boolean
 		and wholeCount(p.LeadInBars)
 		and wholeCount(p.RestAfterBars)
 		and wholeCount(p.RestBars)
-		and wholeCount(p.MinDarkBars)
-	return counts and unitShare(p.HighEnergy) and unitShare(p.QuietEnergy) and unitShare(p.DarkShare)
+	return counts and unitShare(p.HighEnergy) and unitShare(p.QuietEnergy)
 end
 
 -- the bars' [start, end) beats: a pickup before the first downbeat, then one per downbeat to the track's last knot
@@ -183,7 +173,7 @@ local function newBar(index: number, startBeat: number, endBeat: number, downbea
 		dropStart = false,
 		high = false,
 		rest = false,
-		dark = false,
+		quiet = false,
 	}
 end
 
@@ -285,50 +275,12 @@ local function markRests(bars: { Bar }, params: Params)
 	end
 end
 
-local function canGoDark(bar: Bar, params: Params): boolean
-	local quiet = not bar.high and not bar.rest and bar.energy <= params.QuietEnergy
-	return quiet and bar.number > 0 and DARK_LABELS[bar.label] == true
-end
-
--- lights again every dark run shorter than the minimum
-local function dropShortDark(bars: { Bar }, minBars: number)
-	local i = 1
-	while i <= #bars do
-		if not bars[i].dark then
-			i += 1
-			continue
-		end
-		local j = i
-		while j + 1 <= #bars and bars[j + 1].dark do
-			j += 1
-		end
-		if j - i + 1 < minBars then
-			for k = i, j do
-				bars[k].dark = false
-			end
-		end
-		i = j + 1
-	end
-end
-
-local function markDark(bars: { Bar }, params: Params)
-	local candidates: { Bar } = {}
+-- the quiet main bars (the header)
+local function markQuiet(bars: { Bar }, params: Params)
 	for _, bar in bars do
-		if canGoDark(bar, params) then
-			table.insert(candidates, bar)
-		end
+		local soft = not bar.high and not bar.rest and bar.energy <= params.QuietEnergy
+		bar.quiet = soft and bar.number > 0 and bar.label == LABEL.Main
 	end
-	table.sort(candidates, function(a: Bar, b: Bar): boolean
-		if a.energy ~= b.energy then
-			return a.energy < b.energy
-		end
-		return a.index < b.index
-	end)
-	local target = math.floor(params.DarkShare * #bars)
-	for i = 1, math.min(target, #candidates) do
-		candidates[i].dark = true
-	end
-	dropShortDark(bars, params.MinDarkBars)
 end
 
 function SectionMap.compile(analysis: TrackAnalysis, params: Params): Outcome<Map>
@@ -346,7 +298,7 @@ function SectionMap.compile(analysis: TrackAnalysis, params: Params): Outcome<Ma
 	markLeadIns(bars, params)
 	markBuilds(bars, params)
 	markRests(bars, params)
-	markDark(bars, params)
+	markQuiet(bars, params)
 	local starts: { number } = table.create(#bars)
 	local dropBeats: { number } = {}
 	for i, bar in bars do

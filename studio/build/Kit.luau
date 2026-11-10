@@ -8364,6 +8364,9 @@ Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Set = "set", Track
 --           -- class; Across, partners reflected across the line through the stage point and the floor's centre
 --   On      -- where a new set mounts: Deck (the DJ platform's top), Rim (posts at the floor's rim), Booth (behind the DJ
 --           -- booth), Walls (the club's walls)
+--   LowRule -- a window's Low by rule, worked out per lens at span build time (LaserAimWorld): Clearance, item 69's
+--           -- clearance, the dip whose ray reaches the clearance plane at the wall face (the stands band's inner
+--           -- radius) across the bowl's centre
 --   Anchor  -- the world anchors a venue's plan carries for the shapes (item 58): Stage (the point over the stage the
 --           -- star meets at), FloorCentre, Halo (the ring round the bowl or floor), Ceiling (the clearance plane),
 --           -- RingGaps (the ring rig's clear windows, the stadium's), Stands (the concourse roof band inside the bowl,
@@ -8391,6 +8394,7 @@ Kit.LaserRigNames = table.freeze({
 	Cluster = table.freeze({ Zone = "Zone", Half = "Half", Set = "Set", Wall = "Wall" }),
 	Mirror = table.freeze({ Round = "Round", Across = "Across" }),
 	On = table.freeze({ Deck = "Deck", Rim = "Rim", Booth = "Booth", Walls = "Walls" }),
+	LowRule = table.freeze({ Clearance = "Clearance" }),
 	Anchor = table.freeze({
 		Stage = "Stage",
 		FloorCentre = "FloorCentre",
@@ -8443,8 +8447,10 @@ do
 	--             -- lens stands at or above; nil for a stage set), Lens (studs over the floor every lens stands at, for a
 	--             -- set whose lenses all stand at one height and whose positions aren't in the plan's tuples; nil
 	--             -- elsewhere), and the mounting rule's own shares beside it
-	--   Aims      -- every aim class's window in degrees: Pan either side of the emitter's yaw, Low and High the
-	--             -- elevations a beam runs between (no Low where each lens's lowest comes from the plan at run time)
+	--   Aims      -- every aim class's window in degrees: Pan either side of the emitter's facing (LaserField.facingOf:
+	--             -- the bearing to the floor's centre for Out and Down, the built yaw for every other class), Low and
+	--             -- High the elevations a beam runs between; LowRule (a LaserRigNames.LowRule) in place of Low where
+	--             -- each lens's Low comes from a rule
 	--   Mirror    -- Rule (a LaserRigNames.Mirror rule) and Default (looks mirror unless they say otherwise: item 6)
 	--   Clearance -- OverFloor, studs over the crowd's floor every beam over the crowd stays at or above (item 69), and
 	--             -- Under, studs over the floor every such beam stays at or under (the overhead rig's underside)
@@ -8461,13 +8467,25 @@ do
 	-- item 84: a deck laser pans this many degrees either side of its outward yaw
 	local STADIUM_CENTRE_PAN = 36
 	local STADIUM_EDGE_COUNT = 12 -- item 44: "about 12 lasers round the floor's rim"
-	-- today's stadium lasers' scan (brief 46 item 39), read by hanmadang.Beams (VenueBeams.laserScan) and the Rig's
-	-- windows for today's classes. PanOut and PanIn: degrees either side of the bowl's centre, for the classes built
+	-- today's stadium lasers' scan (brief 46 item 39), read by hanmadang.Beams (VenueBeams.laserScan). PanOut and PanIn: degrees either side of the bowl's centre, for the classes built
 	-- facing out (Out, Down) and in (Wall, Speaker). OutHigh, DownHigh and InHigh: degrees of elevation a ray's y climbs
 	-- to, from the lowest its lens and yaw may aim: the top of the first inner wall (the plan's LaserWall). A roof
 	-- sweep's top is steep enough for a pylon lens to clear the outermost ring. Down hangs under that ring, so it stops
 	-- at level: any rise would end on its own band
 	local STADIUM_SCAN = table.freeze({ PanOut = 60, PanIn = 45, OutHigh = 65, DownHigh = 0, InHigh = 80 })
+	-- today's Towers classes' windows (brief 51 items 69, 89, 93 and 94), each derived and asserted by
+	-- studio/club/tests/show/laser_aim_windows.luau (its derivation: tests/show/fixtures/laseraims.luau).
+	-- Pan: the front half a laser draws (item 93, LaserField.ahead), a quarter turn either side of its facing.
+	-- Low: each lens's own, by item 69's clearance rule (LowRule Clearance, LaserAimWorld): -atan((lens z -
+	-- Clearance.OverFloor) / (the lens's plan radius + the stands' inner radius)).
+	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94), written to six decimals
+	-- and rounded up so the highest aim stays inside the window: Out the sheet (Laser016), Down the tunnel (Laser067),
+	-- Wall the X (cross_x, Laser050), Speaker the cage (Laser047)
+	local TOWERS_PAN = 90
+	local TOWERS_OUT_HIGH = 71.556484
+	local TOWERS_DOWN_HIGH = 6.997671
+	local TOWERS_WALL_HIGH = 70.259773
+	local TOWERS_SPEAKER_HIGH = 83.073265
 	local STADIUM_RIG = table.freeze({
 		Sets = table.freeze({
 			[RIG.Set.Towers] = table.freeze({
@@ -8505,14 +8523,27 @@ do
 			}),
 		}),
 		Aims = table.freeze({
-			-- today's classes, as LaserScan.window maps a row's Aim to VenueBeams.laserScan's classes: Out and Down
-			-- pan PanOut, Wall and Speaker PanIn, either side of the lens's bearing to the bowl's centre (not its built
-			-- yaw), each up to its class's high. No Low: each lens's lowest comes from the plan at run time
-			-- (LaserScan.lowest: the beam's line meets the top of the first inner wall, LaserWall)
-			[RIG.Aim.Out] = table.freeze({ Pan = STADIUM_SCAN.PanOut, High = STADIUM_SCAN.OutHigh }),
-			[RIG.Aim.Down] = table.freeze({ Pan = STADIUM_SCAN.PanOut, High = STADIUM_SCAN.DownHigh }),
-			[RIG.Aim.Wall] = table.freeze({ Pan = STADIUM_SCAN.PanIn, High = STADIUM_SCAN.InHigh }),
-			[RIG.Aim.Speaker] = table.freeze({ Pan = STADIUM_SCAN.PanIn, High = STADIUM_SCAN.InHigh }),
+			-- today's Towers classes (TOWERS_* above)
+			[RIG.Aim.Out] = table.freeze({
+				Pan = TOWERS_PAN,
+				LowRule = RIG.LowRule.Clearance,
+				High = TOWERS_OUT_HIGH,
+			}),
+			[RIG.Aim.Down] = table.freeze({
+				Pan = TOWERS_PAN,
+				LowRule = RIG.LowRule.Clearance,
+				High = TOWERS_DOWN_HIGH,
+			}),
+			[RIG.Aim.Wall] = table.freeze({
+				Pan = TOWERS_PAN,
+				LowRule = RIG.LowRule.Clearance,
+				High = TOWERS_WALL_HIGH,
+			}),
+			[RIG.Aim.Speaker] = table.freeze({
+				Pan = TOWERS_PAN,
+				LowRule = RIG.LowRule.Clearance,
+				High = TOWERS_SPEAKER_HIGH,
+			}),
 			-- a deck lens aims outward and up only. Pan: item 84's sweep either side of its yaw.
 			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value at the plan's
 			-- precision (seoul_production_laserrows' Centre rule; its rig check holds Kit to it): the radial line from
@@ -8522,8 +8553,9 @@ do
 			-- through the ring rig's gaps
 			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 46.428, High = 80 }),
 			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
-			-- the bowl's centre reaches the floor's rim on both sides. Low: level, never down from the clearance height;
-			-- High: just short of upright, so a wall's beams keep a pan
+			-- the bowl's centre reaches the floor's rim on both sides. Low: item 69's clearance rule (laser_aim_windows):
+			-- the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt whose ray stays at or
+			-- over it; High: just short of upright, so a wall's beams keep a pan
 			[RIG.Aim.Rim] = table.freeze({ Pan = 60, Low = 0, High = 85 }),
 		}),
 		Mirror = table.freeze({ Rule = RIG.Mirror.Round, Default = true }),
@@ -8611,8 +8643,9 @@ do
 				High = math.deg(math.atan2(ECLIPSE_UNDER - STACK_LENS, stackReach)),
 			}),
 			-- the booth's lenses face the floor. Pan: the dance floor's half width seen from the LED wall, so the fans
-			-- reach the floor's sides; Low: level, never down from the clearance height; High: up to the star's point
-			-- over the booth
+			-- reach the floor's sides; Low: item 69's clearance rule (laser_aim_windows): the lowest lens stands at the
+			-- clearance plane (LensMin), so level is the lowest tilt whose ray stays at or over it; High: up to the star's
+			-- point over the booth
 			[RIG.Aim.Booth] = table.freeze({
 				Pan = math.deg(
 					math.atan2(
@@ -8624,7 +8657,8 @@ do
 				High = 45,
 			}),
 			-- a wall's lenses throw sheets across the floor. Pan: a third of a turn either side reaches the floor's ends
-			-- from a side wall; Low: level; High: the stacks' highest tilt, as the low ceiling allows
+			-- from a side wall; Low: item 69's clearance rule (laser_aim_windows), level from a lens at the plane (LensMin);
+			-- High: the stacks' highest tilt, as the low ceiling allows
 			[RIG.Aim.Sheet] = table.freeze({ Pan = 60, Low = 0, High = Kit.Detail.LASER_TILT }),
 		}),
 		Mirror = table.freeze({ Rule = RIG.Mirror.Across, Default = true }),
@@ -9047,16 +9081,13 @@ Kit.LaserEngine = table.freeze({
 		RestAfterBars = 16, -- high bars in a row before a rest (item 25)
 		RestBars = 4, -- a rest's calm bars (item 25)
 		HighEnergy = 0.85, -- a bar at least this loud counts as high energy, as a drop bar does
-		QuietEnergy = 0.6, -- a bar at most this loud may go dark
-		DarkShare = 1 / 3, -- the most of a track's bars that go dark: lasers on for about two thirds (item 25)
-		MinDarkBars = 4, -- the shortest dark stretch; shorter ones stay lit
+		QuietEnergy = 0.6, -- a main bar at most this loud plays the calm set (brief 55 item 4)
 	}),
 	Score = table.freeze({
 		-- a shape's length in bars (items 54 and 60): Fast in EDM drops, Default elsewhere, Slow in calm stretches and on
 		-- techno tracks; a shape changes only on these bar lines
 		ShapeBars = table.freeze({ Fast = 2, Default = 4, Slow = 8 }),
-		-- the longest a beam stays still, in bars, by genre (item 22): techno's only while another layer moves
-		HoldBars = table.freeze({ Edm = 1, Techno = 4 }),
+		HoldBeats = 2, -- the longest a lit beam stays still, in beats, in both venues (brief 55 item 19)
 		-- a chase's step as a share of a bar (item 27): Fast at FastBpm and over, Slow under it
 		ChaseStep = table.freeze({ Fast = 1 / 16, Slow = 1 / 8, FastBpm = 135 }),
 		-- bars either side of a drop's downbeat within which a peak beat makes it a peak drop (item 41's burst)
@@ -9067,9 +9098,13 @@ Kit.LaserEngine = table.freeze({
 	Shapes = table.freeze({
 		-- beams a fan lights (item 7): every new set's fan
 		FanBeams = Kit.ShowVenues.hanmadang.Rig.Sets[Kit.LaserRigNames.Set.Centre].Beams,
-		-- bars a shape takes for one turn (item 34): Calm in calm stretches, Main in main sections, Drop in drops; a
-		-- build steps from Calm to Drop over its steps
-		TurnBars = table.freeze({ Calm = 4, Main = 2, Drop = 1 }),
+		-- bars a shape takes for one turn (item 34): Soft in calm sections, intros and rests (brief 55 item 9: a slow
+		-- sheet or halo sweeps once in this many bars), Calm between tracks and under REDUCE MOTION, Main in main
+		-- sections, Drop in drops; a build steps from Calm to Drop over its steps
+		TurnBars = table.freeze({ Soft = 8, Calm = 4, Main = 2, Drop = 1 }),
+		-- the step a still shape takes at the end of each genre hold (brief 55 item 15), a share of the gap between two
+		-- beams of a fan: every beam's place across its shape alternates this far each hold (item 22)
+		HoldStep = 1 / 2,
 		-- the moving meeting point (item 35): Spots places round the bowl, RadiusShare of the halo's radii out from the
 		-- floor's centre, at the stage point's height
 		Meet = table.freeze({ Spots = 8, RadiusShare = 1 / 2 }),
@@ -9110,9 +9145,9 @@ Kit.LaserEngine = table.freeze({
 		-- beams lit at once outside a peak drop's burst, by Kit.ShowVenues id (item 1: about 40; item 51: about 24)
 		BeamCap = table.freeze({ [Kit.ShowVenues.hanmadang.Id] = 40, [Kit.ShowVenues.eclipse.Id] = 24 }),
 		AccentShare = 1 / 4, -- a drop's accent layer: at most this share of the lit lasers (item 29)
-		-- a still beam blanks for this many beats at the end of each genre hold (item 22: it moves, blanks or changes
-		-- shape within its hold)
-		HoldBlankBeats = 1 / 2,
+		-- beams lit at once by section class (brief 55 items 9 and 18); builds and drops take BeamCap
+		CalmBeams = 12, -- calm sections, intros and rests: slow shapes
+		GrooveBeams = 16, -- main sections (the steady groove): one neighbour group's lasers
 		IntroLevel = 1 / 2, -- an intro's faint ceiling, a share of full level (item 57)
 		BetweenLevel = 1 / 2, -- the slow halo between tracks (item 56)
 		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
