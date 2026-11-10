@@ -363,3 +363,20 @@ The user: "The draft looks asymmetric". w1 found two causes, offline.
     It needs a bronze knuckle shoe with a socket on the branch's own axis, on a bearing plate wholly on the pier's head
     within the ring beam's top, with its bolt caps in a regular pattern on the plate. The top shoes under the edge beam
     are checked the same way. Listed in the work queue (DIRECTOR-HANDOFF "Next, in order").
+
+### When the wall breathes (the user, 2026-11-09, version 2)
+
+w1 found the stadium's music never stops: SeoulProductionSound places the player at edit time and the rotation plays
+back to back with the next track preloaded, so "between shows" (item 57) never happens.
+
+69. **The wall lines breathe outside events, and pulse with the show only while a venue event is on** (the rec):
+    "Outside events". From dusk, during the normal rotation (VenueEvent off), the lines breathe slowly at
+    Kit.StadiumBreath (Low 0.25, High 0.6, Period 7 s, Steps 20; d2 approved w1's values). During an event they follow
+    the show (item 58). Under reduce motion the breath holds at Low. Only the stadium's wall runs and the new ring lines
+    breathe and stay white; the towers' existing show lines keep their tint (d2's calls).
+    - d2's call on the review: with an event on but no music playing there is no show to follow, so the lines
+      breathe then too.
+70. **The stadium crowd's slow fill and thin spread go in the work queue** (the rec): "Yes, queue it". The playtest saw
+    48 after about 17 minutes against 120 at Full, standing spread thin. d1's area (the crowd's movement); not part of
+    this brief.
+
