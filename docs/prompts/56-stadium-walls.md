@@ -244,7 +244,10 @@ The findings that change the brief:
     13.75 studs along the beam either side, so a break per shoe would darken 61% to 80% of the mouth line, against answer
     125's lit edge.
     - Each shoe has a channel in its top face that the line runs through, LINE_REVEAL clear each side.
-    - The roof uplight housings slide clear of each shoe's full reach (33 of the 53).
+    - The roof uplight housings slide clear of each shoe's full reach. That leaves 14 clear windows per mouth beam, and
+      each holds one housing centred in it, about 29.6 studs apart. So each beam has 3 or 4 fewer uplights, about 10 fewer
+      in all, where the forks add 45 of their own lighting the same oak. b2 chose this over bunched pairs; it's the
+      director's call, for the user to overrule.
     - It's a roof file (d1's), so it goes in item 40's diff, through f5 to b2. (d2, on w1's real-shoe check.)
 42. **The steepest lean stays**: 64 degrees from vertical at the arrival mouth's SKY GATE end. The mouth ends lean
     outward like the roof's springs.
