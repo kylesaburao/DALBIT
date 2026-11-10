@@ -10,6 +10,9 @@ API
     fill(lay, strip, poly, ends, specs, t0) -> None: the corner wedges at both ends of one laid stretch (specs its
         pieces, t0 where it starts, ends its edges' entries and exits on poly), appended to lay.out; an end that
         tapers (seoul_roof_skin._taper) with a corner beyond it is named in lay.dropped.
+    leg_end(c, p, q) -> float: where a taper wedge's leg across ends (seoul_roof_skin._taper): its right angle c, its
+        leg along to p on the end line, q the end line's other point; at q's across coordinate, or where the end line
+        crosses the leg when q's would carry it past that line.
 """
 from __future__ import annotations
 
@@ -66,6 +69,20 @@ def _corner_tris(pl: Any, ab: tuple[Point2, Point2], corners: Sequence[Point2], 
     ca, cb = (ca[0] + off[0], ca[1] + off[1]), (cb[0] + off[0], cb[1] + off[1])
     chain = [ca] + out + [cb]
     return [[ca, chain[i], chain[i + 1]] for i in range(1, len(chain) - 1)]
+
+
+def leg_end(c: Point2, p: Point2, q: Point2) -> float:
+    """The across coordinate where a taper wedge's leg from its right angle c (at c's along coordinate) ends: q's, or
+    where the end line p q crosses the leg when q's would carry its tip past that line (a plate frame turned a little
+    from the end's, so the line runs slant to its axes)."""
+    run = (q[0] - p[0], q[1] - p[1])
+
+    def side(v: Point2) -> float:
+        return run[0] * (v[1] - p[1]) - run[1] * (v[0] - p[0])
+
+    if abs(run[0]) <= 0.0 or side((c[0], q[1])) * side(c) >= 0.0:
+        return q[1]
+    return p[1] + run[1] * (c[0] - p[0]) / run[0]
 
 
 def _past(a: Point2, b: Point2, c: Point2) -> float:
