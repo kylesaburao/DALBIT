@@ -40,6 +40,13 @@ tests and the gate, one Play per batch through the director.
      row of lenses, in today's housing finish, on the stadium's Centre posts, ECLIPSE's Booth and Walls sets (re-housed
      from today's yoke; brief 55 item 24's top flange stays) and the new Edge posts (item 49). Turns: Seoul Production
      and Building Lower/Eclipse.
+   - **The bar's size** (the user, 2026-11-10: "3.0 long x 0.6 tall"): 3.0 long, 0.6 tall, 0.9 deep, 5 lenses at 0.6
+     pitch, today's housing finish, the same in both venues. b1's call (for the user to overrule): the beam leaves from
+     the centre lens; the other four are the same glass, unlit.
+   - **Every lens stays at today's height** (the user: "Keep lenses at today's height"): each bar stands on a short stem
+     on its post top, so Deck Low and every aim window stay as they are; only the housing changes.
+   - Edge (item 49) is blocked offline: with Edge live the aim-window derivation fails (Rim's highest aim 53.43 against
+     about 87 for light_walls and the terrace guard). b1 is investigating; Edge stays off until then.
    - The flash gaps: b1 found them closed by b2's lamp commits (8f96da80, 56e0639b); only the dead `RoomMath` code is
      left, and the dead-code branch removes it.
 3. **The fork's foot connector makes physical sense** (brief 56 item 68, its spec as written there): a bronze knuckle
