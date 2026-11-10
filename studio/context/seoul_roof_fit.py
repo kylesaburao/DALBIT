@@ -11,8 +11,10 @@ API
                     arrival mouth's crown on the arrival's bearing; the springs' heights (INFO)
           springs   each spine's end plate on its tower's face (seoul_roof.plate_gap over the plate's height: none of
                     it inside the outlines, the nearest on them, within dims.FIT_TOL), SKY GATE's too (brief 43 answer
-                    10); each edge's spring (its beam's end face less slot_w along dir) outside its tower's outline at
-                    its height and its end face (the point plus slot_w along dir) at least slot_w outside it
+                    10); each edge's end plate (its section's width square to dir through the spring, its beam's end
+                    face less slot_w along dir) on or outside its tower's outlines over its height (plate_gap, the
+                    springs' one set-back rule) and its end face (the point plus slot_w along dir) at least slot_w
+                    outside it; a spring landing on a member (the return's root, answer 142) is its own end face
           soffit    over SKY GATE's spine seat: the roof seat's recess soffit (face_band's SEAT_SOFFIT field, the
                     built recess's soffit z, None when nothing roofs the seat) at least the higher of the spine's top
                     plus the seat's SHOE_MARGIN and the slot band's top (the deck line plus half
@@ -30,7 +32,9 @@ API
                     least dims.FIXTURE_CLEAR under the underside;
                     an exposed member (s3's Exposed field, at a tower's face beside the seats) at least dims.BEAM_GAP
           seats     each spring's end box and shoe (seoul_towers_roof_seat.shoes(ctx)) at least
-                    dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (beam 002 included)
+                    dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (beam 002 included);
+                    a member-landing spring's shoe sits on its member's envelope (answer 142: the one holding the
+                    return's arrival face corner), which it alone is not measured against
           estimate  the lattice's ribs, nodes and shingle cells and the part estimate against answers 130 and 145 (INFO)
     seat_boxes(ctx, ins, springs) -> [(name, (centre, size, yaw), spring)]: each spring's end box and shoe (the seats
         line's boxes; seoul_roof_checks' seat zones).
@@ -45,6 +49,7 @@ from typing import Any, Sequence
 import seoul_roof_dims as dims
 import seoul_roof_geom as geom
 import seoul_roof_lattice as lattice
+import seoul_roof_pieces as roof_pieces
 import seoul_stadium as stadium
 import seoul_stadium_dims as sdims
 
@@ -120,22 +125,34 @@ def _seat_band(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> dict[str, A
     return seat.face_band(ctx, dims.SEAT_BEAM_TOWER, z0, ins.shell.params.mouth_crown_z + dims.skin_up())
 
 
+def _landed(ins: Any) -> tuple[str, str]:
+    """(tower, role) of the spring landing on a member (answer 142): the return's root (seoul_roof.return_spring)."""
+    root = importlib.import_module(ROOF_MODULE).return_spring(ins)
+    return root[K_TOWER], root[K_ROLE]
+
+
 def _springs_on_faces(ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
-    """Each spine's spring on its tower's outline at its own height; each edge's spring outside the outline, its end
-    face slot_w outside it."""
+    """Each spine's spring on its tower's outline at its own height; each edge's end plate (its section's width square
+    to dir through the spring, seoul_roof.plate_gap over its height) on or outside the outlines (the springs' one
+    set-back rule) and its end face slot_w outside them; a spring landing on a member (the return's root) stands on its
+    own end face."""
     out = []
     keys = [t.key for t in ins.towers]
+    roof = importlib.import_module(ROOF_MODULE)
+    landed = _landed(ins)
     for r in springs:
         i, p, z = keys.index(r[K_TOWER]), r[K_POINT], r[K_POINT][2]
         if r[K_ROLE] == ROLE_SPINE:
             out.append(_plate_on_face(ins.towers[i], r))
             continue
-        outline = ins.towers[i].outline_at(z)
-        d = geom.polygon_distance(outline, p[:2])
-        e = geom.polygon_distance(outline, (p[0] + r[K_DIR][0] * ins.slot_w, p[1] + r[K_DIR][1] * ins.slot_w))
+        (w, h), slot = r[K_SECTION], 0.0 if (r[K_TOWER], r[K_ROLE]) == landed else ins.slot_w
+        d = roof.plate_gap(roof.band_outlines(ins.towers[i], z - h / 2, z + h / 2), p[:2], r[K_DIR], w)
+        e = geom.polygon_distance(ins.towers[i].outline_at(z), (p[0] + r[K_DIR][0] * slot,
+                                                                 p[1] + r[K_DIR][1] * slot))
         out.append((d >= -dims.FIT_TOL and e >= ins.slot_w - dims.FIT_TOL,
-                    "roof spring %s %s: %.3f studs outside the outline at z %.2f, its end face %.3f (at least the "
-                    "slot %g)" % (r[K_TOWER], r[K_ROLE], d, z, e, ins.slot_w)))
+                    "roof spring %s %s: its end plate %.3f studs outside the outlines over z %.2f to %.2f at its "
+                    "nearest, its end face %.3f (at least the slot %g)" % (r[K_TOWER], r[K_ROLE], d, z - h / 2,
+                                                                           z + h / 2, e, ins.slot_w)))
     return out
 
 
@@ -283,7 +300,7 @@ def _dropped(envelopes: list[dict[str, Any]]) -> list[Check]:
 
 
 def _box_corners(c: Sequence[float], size: Sequence[float], yaw: float) -> list[geom.Point2]:
-    return geom.rect_corners((c[0], c[1]), size[0], size[1], yaw)
+    return roof_pieces.rect_corners((c[0], c[1]), size[0], size[1], yaw)
 
 
 def _under(s: geom.Shell, pts: Sequence[geom.Point2], top: float, depth: float) -> float:
@@ -348,13 +365,29 @@ def seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple[
     return out
 
 
+def _seated_on(ins: Any, rig: list[dict[str, Any]], spring: dict[str, Any]) -> set[str]:
+    """The rig envelopes a member-landing spring's shoe sits on (answer 142): those holding its arrival face's corner
+    (Shell.return_face) at the spring's height."""
+    s = ins.shell
+    face = next(f for f in (s.return_face(k) for k in range(len(s.seats))) if f is not None)
+    z = spring[K_POINT][2]
+    return {e[E_ID] for e in rig if abs(z - e[E_C][2]) <= e[E_S][2] / 2
+            and geom.polygon_distance(_box_corners(e[E_C], e[E_S], e[E_YAW]), face[0]) <= dims.FIT_TOL}
+
+
 def _seats(ctx: Any, ins: Any, springs: list[dict[str, Any]], envelopes: list[dict[str, Any]]) -> list[Check]:
+    """Each seat box BEAM_GAP clear of the rig; a member-landing spring's shoe (the return's root) may sit on its member
+    (answer 142), its end box keeping the gap."""
     role = _truss_role()
     rig = [e for e in _kept(envelopes) if e[E_ROLE] != role]
+    landed = _landed(ins)
     worst = (math.inf, "", "")
     for name, (c, size, yaw), r in seat_boxes(ctx, ins, springs):
         a = _prism(c, size, yaw)
-        for e in rig:
+        seated = set()
+        if (r[K_TOWER], r[K_ROLE]) == landed and not name.endswith(END_SUFFIX):
+            seated = _seated_on(ins, rig, r)
+        for e in [e for e in rig if e[E_ID] not in seated]:
             d = geom.prism_distance(a, _prism(e[E_C], e[E_S], e[E_YAW]))
             worst = min(worst, (d, name, e[E_ID]))
     return [(worst[0] >= dims.BEAM_GAP, "roof seats clear of the rig: least %.2f studs, %s to %s (at least %g)"

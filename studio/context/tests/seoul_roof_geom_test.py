@@ -6,8 +6,8 @@ edge kept a gap off a member standing in front of its tower (slot_edge's keep_of
 own towers and crossing, the nodes on both ribs and on the surface, the convex pieces tiling the outline, the boxes, the
 raised tiles' density and the prism distance; and a shell with an arrival axis (brief 59 item 4): its mouth symmetric
 about the axis in R and Z, E at its clockwise end's radius, the level return from E to J on the next tower's edge, R and
-S continuous across E and J (no crease beyond what the outline window leaves at an ordinary spring), the outline, its
-convex pieces and the lattice with the return.
+S continuous across E and J (no crease beyond what the outline window leaves at an ordinary spring), the return's end
+cut parallel to the landing member's arrival face, the outline, its convex pieces and the lattice with the return.
 Run from the repo root: python3 studio/context/tests/seoul_roof_geom_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_lattice as lattice  # noqa: E402
+import seoul_roof_pieces as roof_pieces  # noqa: E402
 
 ROOT = (100.0, -50.0)
 TOWER_R, TOWER_SIZE, TOWER_SIDES = 380.0, 130.0, 6   # stand-in towers: hexagons this far out, this circumradius
@@ -54,6 +55,7 @@ SYM_SAMPLES = 24          # bearings either side of the axis the mirror is check
 RAY_EPS = 1e-7            # radians either side of E's and J's rays R's continuity is checked over
 RAY_JUMP = 1e-4           # studs R may move over RAY_EPS there
 CREASE_RADII = (0.25, 0.5, 0.75)   # shares of OUTLINE_BAND in from the outline the crease is measured at
+CUT_DEPTH = 3.3           # the return's end stands this far off the landing member's arrival face (a shoe's depth)
 
 failures = []
 
@@ -158,7 +160,7 @@ def test_keep_off(towers):
     chords), touches that gap, and stays the slot off the tower everywhere."""
     poly, a, h = towers[0], math.radians(BEARINGS[0]), math.radians(HALF_DEG)
     near = geom.nearest_hit(ROOT, poly, a) - MEMBER_BACK
-    box = geom.rect_corners((ROOT[0] + near * math.cos(a), ROOT[1] + near * math.sin(a)), MEMBER_DEPTH, MEMBER_WIDTH,
+    box = roof_pieces.rect_corners((ROOT[0] + near * math.cos(a), ROOT[1] + near * math.sin(a)), MEMBER_DEPTH, MEMBER_WIDTH,
                             math.degrees(a))
     edge = geom.slot_edge(ROOT, [poly], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG, [(box, MEMBER_GAP)])
     to_box = [geom.polygon_distance(box, p) for p in edge]
@@ -199,17 +201,17 @@ def test_lattice(s):
 
 def test_pieces_and_boxes(s):
     outline = s.outline(PER_MOUTH)
-    pieces = geom.convex_pieces(ROOT, outline)
+    pieces = roof_pieces.convex_pieces(ROOT, outline)
     area = sum(geom.polygon_area(p) for p in pieces)
     check(abs(area - geom.polygon_area(outline)) < 1e-6 * area, "the convex pieces tile the outline")
-    check(all(len(p) >= 3 and geom.convex_ccw(p) for p in pieces), "every piece is convex and CCW")
+    check(all(len(p) >= 3 and roof_pieces.convex_ccw(p) for p in pieces), "every piece is convex and CCW")
     pts = [(1.0, 2.0, 3.0), (5.0, -1.0, 7.0), (-2.0, 4.0, 0.0)]
-    c, size = geom.box_around(pts, 30.0, (0.5, 0.5, 0.5))
-    corners = geom.rect_corners((c[0], c[1]), size[0], size[1], 30.0)
+    c, size = roof_pieces.box_around(pts, 30.0, (0.5, 0.5, 0.5))
+    corners = roof_pieces.rect_corners((c[0], c[1]), size[0], size[1], 30.0)
     check(all(geom.polygon_distance(corners, p[:2]) < 0 and abs(p[2] - c[2]) < size[2] / 2 for p in pts),
           "box_around holds its points")
-    a = (geom.rect_corners((0.0, 0.0), 2.0, 2.0, 0.0), 0.0, 1.0)
-    b = (geom.rect_corners((5.0, 0.0), 2.0, 2.0, 0.0), 4.0, 5.0)
+    a = (roof_pieces.rect_corners((0.0, 0.0), 2.0, 2.0, 0.0), 0.0, 1.0)
+    b = (roof_pieces.rect_corners((5.0, 0.0), 2.0, 2.0, 0.0), 4.0, 5.0)
     check(abs(geom.prism_distance(a, b) - math.hypot(3.0, 3.0)) < TOL, "prism distance: plan and height gaps")
     check(geom.prism_distance(a, a) == 0.0, "prism distance: overlap is 0")
     m = 7
@@ -377,6 +379,39 @@ def test_return_smooth(a):
         check(worst < SLOPE_MAX, "S is continuous across %s's ray (slope %.3f)" % (name, worst))
 
 
+def test_cut(a):
+    """The return's end cut parallel to the landing member's arrival face, CUT_DEPTH off it: J on the line from E
+    through the uncut landing, return_cut across the beam's width along that plane; and the outline window following R
+    across a corner E that points away from the root."""
+    k, nxt = ARRIVAL_MOUTH, (ARRIVAL_MOUTH + 1) % len(a.seats)
+    c = geom.Shell(ROOT, a.seats, a.params._replace(landing_depth=CUT_DEPTH))
+    e, j0 = a.return_edge(k)
+    _, j = c.return_edge(k)
+    corner, normal = c.return_face(k)
+    member = a.seats[nxt].members[0]
+    check((corner, normal) == geom.arrival_face(member, e) and abs(math.hypot(*normal) - 1.0) < TOL
+          and abs(normal[0] * member[2][0] + normal[1] * member[2][1]) < TOL,
+          "the arrival face is the member's side on its corner toward E, its normal along the front face")
+    off = (j[0] - corner[0]) * normal[0] + (j[1] - corner[1]) * normal[1]
+    line = geom.unit2(geom._sub(j0, e))
+    check(abs(off - CUT_DEPTH) < TOL and abs(geom._cross(line, geom._sub(j, e))) < TOL,
+          "J lies on the line E J0, CUT_DEPTH off the arrival face (%.6f)" % off)
+    check(c.tower_edge(nxt)[0] == j and c.tower_edge(nxt)[1:] == a.tower_edge(nxt)[1:], "the tower edge starts at J")
+    w = 4.0
+    outer, inner = c.return_cut(k, w)
+    across = abs(geom._cross(geom.unit2(geom._sub(e, j)), geom._sub(inner, j)))
+    toward = geom.stage_side(j, geom.unit2(geom._sub(e, j)), ROOT)
+    check(outer == j and abs((inner[0] - corner[0]) * normal[0] + (inner[1] - corner[1]) * normal[1] - CUT_DEPTH) < TOL
+          and abs(across - w) < TOL and geom._sub(inner, j)[0] * toward[0] + geom._sub(inner, j)[1] * toward[1] > 0,
+          "the cut runs from J along the plane to the beam's inner side, its width across on the stage's side")
+    ray = c.bearing(e)
+    r = c.edge_radius(ray) - OUTLINE_BAND * CREASE_RADII[0]
+    same = all(abs(c._window(ray + q * geom.TANGENT_STEP, r) - c._window_in(c.edge_radius(ray + q * geom.TANGENT_STEP),
+                                                                            r)) < TOL for q in range(-2, 3))
+    check(c._eases[k] == 0.0 and same, "where E's corner points away from the root (the stand-in's) the outline window "
+          "follows R across it (the real roof's eased corner: seoul_roof_test)")
+
+
 def test_arrival_outline(a):
     outline = a.outline(PER_MOUTH)
     e, j = a.return_edge(ARRIVAL_MOUTH)
@@ -391,6 +426,7 @@ def main():
     w, a, keep = arrival_shell()
     test_arrival(w, a, keep)
     test_return_smooth(a)
+    test_cut(a)
     test_arrival_outline(a)
     test_fan(s)
     test_distances()
