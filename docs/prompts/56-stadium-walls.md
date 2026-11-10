@@ -284,3 +284,82 @@ language." The walls as built ship first. This pass follows as its own merge. Ev
       and oak only on its piers.
 48. **The towers' base rings match** (the rec): "Yes, match the wall". The same concrete base, bronze louvres and
     finished oak piers, so the rings and the wall stay one construction (answer 8).
+
+### The material pass, rounds 2 to 4 (the user, 2026-11-09)
+
+The user, while asked about house materials: "Moonlight design language but not a complete copy. The Hanmadang stadium is
+a distinct visual entity with bold choices", then "Remember it is a rave/EDM stadium", and "Ask at least 3 rounds of
+questions". The wall borrows MOONLIGHT's materials and belongs to the show. These answers replace items 47 and 48 where
+they differ: the base's brass line and the joint's Glow line go, and the piers change.
+
+49. **Charcoal concrete base** (chosen over the rec of the house's pale board-formed concrete): "Charcoal concrete". The
+    Charcoal Palette entry.
+50. **The base is fluted, with lit grooves** (the rec): "Fluted, with lit grooves". Deep vertical flutes all round. Some
+    grooves hold a show light line, so by day it reads as a dark ribbed wall and at night as a beating light field.
+51. **A light band chases round the drum** (the rec): "A light band that chases". A broad show light band runs round the
+    drum at the concourse roof line, where the base meets the screen. It sweeps and chases round the stadium on builds
+    and flashes on drops.
+52. **Every bronze louvre has a lit inner edge** (the rec): "Lit inner edge on every blade". Deep dark bronze blades,
+    each with a show light line on its inner edge. At night the screen is a show wall that patterns chase across; by
+    day it is a solid bronze screen.
+53. **The wall's show lights run in white only** (chosen over the rec of the show's colours): "White only". Every line
+    is Tower white, like the forks and the towers' edges: it pulses and chases, and never changes colour.
+54. **Piers: charcoal below, oak above** (the rec): "Charcoal below, oak above". Below the concourse roof each pier is
+    fluted charcoal concrete, part of the base. Above the band it turns to oak and rises into the forks.
+55. **The ring beam's line joins the show** (the rec): "Yes, white show line". The ring beam's underside line runs in
+    show white with the forks and the band. The roof's own edge keeps its warm steady line (item 41), setting the roof
+    apart.
+56. **The arrival arch is a light gate** (the rec): "A light gate". The arch's underside carries a broad show white line
+    that flares on drops.
+57. **Between shows the lines breathe** (the rec): "Slow breathing". From dusk, between shows, the wall's lines glow dim
+    and rise and fall slowly.
+58. **The inner wall pulses for the crowd** (the rec): "Yes, it pulses for the crowd". A fluted charcoal base, dark
+    bronze frames round the glass, and white show lines up the inner piers, facing the audience.
+59. **The towers' base rings carry the same show lights** (the rec): "Yes, the band runs unbroken". The rings take the
+    fluted base, the lit louvres and the chasing band, so the band runs round the stadium and its three towers without a
+    break.
+60. **The warm washes stay** (the rec): "Keep the warm washes". Soft warm light at the piers' feet and on the oak, so the
+    white show sits over a warm glow.
+61. **The fork nodes and shoes stay dark bronze** (the rec): "Keep dark bronze".
+
+The director's calls:
+62. **The README's tone exception widens.** Tower white on the wall's lines joins the towers' and the rig's exception
+    (section 1), for these lines only.
+63. **The new lines are show runs,** in the forks' pattern (items 17 and 23): their domains go after the forks', which
+    come after the towers'. Item 23's movement-data procedure applies, and the merge takes a show-data slot.
+64. **Between-show breathing uses whatever the show system already does for the towers' lines between shows,** if
+    anything. If it needs new runtime behaviour in StadiumStrips (b2's), the change goes to d1 first.
+65. **Part cost:** w1 reports the count. The place is about 383,000 of about 500,000.
+
+### Symmetry at the arrival (the user, 2026-11-09, on a capture of the arrival face)
+
+The user: "The draft looks asymmetric". w1 found two causes, offline.
+- **The roof.** The arrival mouth's edge mirrors about 270 in height but not in plan: it ends 45 studs further out at SKY
+  GATE (r 305.1 against GUST's 260.1), following SKY GATE's face. The forks follow it, so their radial lean is 19.6
+  degrees at the GUST end against 53.5 at SKY GATE.
+- **The wall's arch.** Its span (235.34 to 312.84) centres on 274.09, so the arch-merge rule dropped piers unevenly.
+
+66. **Deferred to a later session: the roof's arrival edge is reshaped symmetric about 270** (the rec): "Reshape the
+    roof's arrival edge". The user, after: "DONT DO THIS ROOF REDESIGN YET", "IT IS IN A LATER SESSON". Nothing
+    changes in this session. The roof is d1's; b2 chooses how when it runs.
+    - The user, refining it: "redesign the roof to carry the same curves and shape, but to be symmetric about the width
+      visible from the front entrance. Supporting structure from the tower will carry the difference." The mouth keeps
+      its curves and height profile. Its plan mirrors the GUST half about 270 across the width seen from the entrance.
+      Where SKY GATE's face stands further out, structure from the tower bridges the gap between the edge's end and the
+      face.
+67. **Deferred with item 66. The wall's arch springs from the joint edges, 227.15 and 312.85,** symmetric about 270 and the mouth's own span.
+    The piers and the drops mirror. The forks re-land on the reshaped edge. (The director's call, in the material-pass
+    branch.)
+
+### The fork's foot connector (the user, 2026-11-09, on a close capture)
+
+68. **The connector where a fork meets the ring beam must make physical sense.** The user: "Also document the structural
+    component of the roof-wall connector not making physical sense". Today's foot:
+    - the leaning oak branch runs into a plain vertical block at an angle, neither socketed on its axis nor bearing on a
+      face square to it;
+    - the base plate overhangs the ring beam with nothing under it (7.0 studs out, 3.5 in);
+    - bolt caps sit loose and tilted on the plate.
+
+    It needs a bronze knuckle shoe with a socket on the branch's own axis, on a bearing plate wholly on the pier's head
+    within the ring beam's top, with its bolt caps in a regular pattern on the plate. The top shoes under the edge beam
+    are checked the same way. Listed in the work queue (DIRECTOR-HANDOFF "Next, in order").

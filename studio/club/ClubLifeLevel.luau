@@ -13,7 +13,7 @@
 --   ClubLifeLevel.extras(S, owner) -- after the cast: the extras' runner, its counts the entry's Counts less the fixed
 --       -- cast (VenueRun.extraCounts: Night NightShare of the event dancers, Full all of them, Low and Off none),
 --       -- arriving and leaving at the entry's ArriveRate and LeaveRate through the lift front's row (ClubLifeExit.row),
---       -- on the pit's spots no one else holds, in the entry's Crowd.Looks (VenueLooks; EventLooks for ECLIPSE), its
+--       -- on the pit's spots no one else holds, in the entry's Crowd.Looks (VenueLooks; RaveLookData for ECLIPSE), its
 --       -- bodies ClubLifeExtras';
 --       -- stopped (every body retired) when owner goes. A missing look list is warned once and runs no extras
 --   ClubLifeLevel.runnerOn(entry) -> boolean   -- whether the entry's Crowd.Runner is on
