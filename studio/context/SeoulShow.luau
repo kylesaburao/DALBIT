@@ -23,8 +23,17 @@
 --   RowShow.modelRig(model, venueId): Models row `model` gets a ModelTags row (Tag.Rig) and a ModelAttrs row
 --     (Attr.Venue = venueId).
 -- Column positions are SeoulNames.Rows.Columns' and the kind code SeoulNames.Rows.AttrKind.String. An empty run or
--- venue id, or a part or model index that names no row of the set, errors naming SeoulShow, marking nothing. No
--- service is used; the requires are SeoulNames (the row names), SeoulParts and SeoulRowsRead (their types).
+-- venue id, or a part or model index that names no row of the set, errors naming SeoulShow, marking nothing.
+-- A section's plain Show data, for a section constructor whose runs are models (SeoulStadium's fork lines, brief 56
+-- item 17):
+--   SeoulShow.markRuns(section: unknown, kit, where: string) -> unknown: the table set to hand SeoulRows.build. The
+--     section as it is when it has no Show (SeoulNames.Production.Show's keys, the shape every section's Show shares:
+--     Show = { Venue = <venue id>, Runs = { { Model = <Models index>, Run = <run id> } } }); else a copy with the lists
+--     the row marks append to (Strings, ModelTags, ModelAttrs) cloned, so the plan's own stay as generated, and each
+--     run's model marked through the row form's modelRun(Model, Run, Venue). A Show that isn't a table or has no venue
+--     id, or a kit without VenueNames, warns once naming SeoulShow and `where` and marks nothing; a run whose Model
+--     names no Models row or whose Run is empty is left unmarked, the others marked (one warning listing them).
+-- No service is used; the requires are SeoulNames (the row names), SeoulParts and SeoulRowsRead (their types).
 -- Test: studio/context/tests/seoul_show.luau.
 -- ModuleScript at ServerStorage.DalbitContext.SeoulShow. Mirror of studio/context/SeoulShow.luau in the project
 -- folder.
@@ -50,9 +59,16 @@ export type Show = {
 	rows: (tables: unknown) -> RowShow,
 }
 
+type Dict = { [unknown]: unknown }
+-- a run markRuns marks: its Models index and run id
+type RunMark = { model: number, run: string }
+
 local R = SeoulNames.Rows
 local K, C = R.Key, R.Columns
 local STRING_KIND = R.AttrKind.String
+local SHOW = SeoulNames.Production.Show
+-- the lists the row marks append to, cloned by markRuns so a plan's own stay as generated
+local WRITTEN = table.freeze({ K.Strings, K.ModelTags, K.ModelAttrs })
 -- error levels: the caller of the function that calls the check
 local CALLER = 3
 
@@ -198,6 +214,89 @@ local function rowMarks(names: VenueNamesApi, tables: Tables): RowShow
 	end
 
 	return table.freeze({ partRun = partRun, modelRun = modelRun, modelRig = modelRig })
+end
+
+-- ---------------------------------------------------------------- a section's Show
+local function dictOf(v: unknown): Dict?
+	return if type(v) == "table" then v :: Dict else nil
+end
+
+local function isId(v: unknown): boolean
+	return type(v) == "string" and v ~= ""
+end
+
+local function isIndex(at: unknown, count: number): boolean
+	return type(at) == "number" and at == math.floor(at) and at >= 1 and at <= count
+end
+
+-- the Show's runs that name a Models row and carry an id, and a description of each that doesn't
+local function runsOf(show: Dict, count: number): ({ RunMark }, { string })
+	local runs: { RunMark } = {}
+	local bad: { string } = {}
+	local list = dictOf(show[SHOW.Runs])
+	if list == nil then
+		if show[SHOW.Runs] ~= nil then
+			table.insert(bad, `{SHOW.Runs} isn't a list`)
+		end
+		return runs, bad
+	end
+	for i, entry in ipairs(list :: { unknown }) do
+		local e = dictOf(entry)
+		local model = if e ~= nil then e[SHOW.RunModel] else nil
+		local run = if e ~= nil then e[SHOW.RunId] else nil
+		if isIndex(model, count) and isId(run) then
+			table.insert(runs, { model = model :: number, run = run :: string })
+		else
+			table.insert(bad, `{SHOW.Runs}[{i}] ({SHOW.RunModel} {tostring(model)}, {SHOW.RunId} {tostring(run)})`)
+		end
+	end
+	return runs, bad
+end
+
+-- the section with the lists the row marks append to cloned
+local function writableCopy(section: Dict): Dict
+	local out = table.clone(section)
+	for _, key in WRITTEN do
+		local list = dictOf(out[key])
+		if list ~= nil then
+			out[key] = table.clone(list)
+		end
+	end
+	return out
+end
+
+function SeoulShow.markRuns(section: unknown, kit: SeoulKit, where: string): unknown
+	local tables = dictOf(section)
+	local found = if tables ~= nil then tables[SHOW.Key] else nil
+	if tables == nil or found == nil then
+		return section
+	end
+	local show = dictOf(found)
+	if show == nil or not isId(show[SHOW.Venue]) then
+		warn(`SeoulShow: {where}'s {SHOW.Key} isn't a table with a {SHOW.Venue} id, so its runs aren't marked`)
+		return section
+	end
+	local names = kit.VenueNames
+	if names == nil then
+		warn(`SeoulShow: the kit has no VenueNames (SeoulBuild.deps() resolves it), so {where}'s runs aren't marked`)
+		return section
+	end
+	local models = dictOf(tables[K.Models])
+	local runs, bad = runsOf(show, if models ~= nil then #models else 0)
+	if #bad > 0 then
+		local listed = table.concat(bad, "; ")
+		warn(`SeoulShow: {where}: {#bad} run(s) left unmarked, naming no {K.Models} row or no id: {listed}`)
+	end
+	if #runs == 0 then
+		return section
+	end
+	local out = writableCopy(tables)
+	local rowShow = rowMarks(names, writableSet(out))
+	local venue = show[SHOW.Venue] :: string
+	for _, r in runs do
+		rowShow.modelRun(r.model, r.run, venue)
+	end
+	return out
 end
 
 function SeoulShow.of(kit: SeoulKit): Show
