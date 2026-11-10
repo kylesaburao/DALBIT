@@ -24,7 +24,7 @@ API
     build(rows, plan, lobby, metas, tower_model, ring, stops) -> {role key: part count}: lobby the Lobby model's
         index; metas(role key) -> the Meta row for ROLES[role key] (one per role, made by the caller); tower_model
         the tower's model (the line models' parent); ring its ring number (seoul_stadium_wall_lines.ring_number);
-        stops what the band's ends stop at (seoul_towers_ring_plan.band_obstacles)
+        stops what the band's ends stop at and join (seoul_towers_ring_plan.band_stops: BandStops)
     M_FRAME, ROLES, NAMES, FIN_CHARCOAL: the chunk models' name prefix, the Meta roles, the parts' names, the
         charcoal's finish
 """
@@ -151,13 +151,12 @@ def _louvres(rows, chunks, lines, plan, piers, meta):
 def _band(rows, chunks, lines, plan, piers, meta, stops):
     """The band's carriers and its strips (RING_BAND) and each pier's groove strip (RING_GROOVE): the carriers'
     part count."""
-    b0, b1 = RP.band_z(plan)
     count = 0
-    for poly in RP.band_carriers(plan, piers, stops):
-        count += len(_plate(rows, chunks, poly, b0, b1, _yaw_long(poly), NAMES[CARRIER], finish=FIN_CHARCOAL,
+    for poly, z0, z1 in RP.band_carriers(plan, piers, stops.obstacles, stops.fronts):
+        count += len(_plate(rows, chunks, poly, z0, z1, _yaw_long(poly), NAMES[CARRIER], finish=FIN_CHARCOAL,
                             meta=meta, flags=S))
-    for c, t, length in RP.band_samples(plan, stops):
-        lines.strip(WL.RING_BAND, c, b0, b1, length, RP.LINE_T, _yaw(t))
+    for c, t, length, z0, z1 in RP.band_samples(plan, stops.obstacles, stops.fronts):
+        lines.strip(WL.RING_BAND, c, z0, z1, length, RP.LINE_T, _yaw(t))
     for pier in RP.clockwise(plan, piers, lambda p: p.at):
         poly, z0, z1 = RP.groove_strip(plan, pier)
         lines.strip(WL.RING_GROOVE, RP.centroid(poly), z0, z1, RP.LINE_W, RP.LINE_T, _yaw(pier.t))
