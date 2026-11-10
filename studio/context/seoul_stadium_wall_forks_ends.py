@@ -32,7 +32,8 @@ The suite: python3 studio/context/tests/seoul_stadium_wall_forks_ends_test.py
   bronze cheeks, one each side of an open slot from its top to its bottom, so the line's Soffit lights shine down
   through it; each cheek is a box and a wedge with a level bottom. The slot is as wide as the line's rows (its strips
   and corner fills, the roof's built rows passed in) reach across within the piece's length, and SLOT_REVEAL more each
-  side (and along past each end); a piece with no line over it is whole.
+  side (and along past each end); a piece with no line over it is whole. A top seat under the slot is cut the same
+  way: its slices either side stop at the slot's faces (seat_spans), so nothing stands in front of the line.
 
 API
     seat(end, u, up, plane_z, below) -> list[spec]: the seat at a branch end (end the end face's centre, u the
@@ -95,22 +96,50 @@ def _flat(p: Vec, z: float) -> Vec:
     return (p[0], p[1], z)
 
 
-def seat(end: Vec, u: Vec, up: Vec, plane_z: float, below: bool) -> list[Spec]:
+def seat(end: Vec, u: Vec, up: Vec, plane_z: float, below: bool,
+         span: Optional[tuple[float, float]] = None) -> list[Spec]:
+    """The seat's parts; span (a0, a1) along its level across s0 keeps only that slice of it (the whole -hs..hs)."""
     s0, up0, hs, hu = seat_frame(u, up)
-    lo, hi = tr.sub(end, tr.scale(up0, hu)), tr.add(end, tr.scale(up0, hu))
+    a0, a1 = (-hs, hs) if span is None else span
+    shift = tr.scale(s0, (a0 + a1) / 2)
+    lo = tr.add(tr.sub(end, tr.scale(up0, hu)), shift)
+    hi = tr.add(tr.add(end, tr.scale(up0, hu)), shift)
+    width = a1 - a0
     out: list[Spec] = []
     if below:
         h = lo[2] - plane_z
         if h > MIN_LEG:
             mid = (lo[2] + plane_z) / 2
-            out.append(geom.Bar(_flat(hi, mid), _flat(lo, mid), 2 * hs, h, UP))
-        out.append(geom.Tri(_flat(hi, lo[2]), hi, lo, 2 * hs))
+            out.append(geom.Bar(_flat(hi, mid), _flat(lo, mid), width, h, UP))
+        out.append(geom.Tri(_flat(hi, lo[2]), hi, lo, width))
     else:
         h = plane_z - hi[2]
         if h > MIN_LEG:
             mid = (hi[2] + plane_z) / 2
-            out.append(geom.Bar(_flat(hi, mid), _flat(lo, mid), 2 * hs, h, UP))
-        out.append(geom.Tri(_flat(lo, hi[2]), lo, hi, 2 * hs))
+            out.append(geom.Bar(_flat(hi, mid), _flat(lo, mid), width, h, UP))
+        out.append(geom.Tri(_flat(lo, hi[2]), lo, hi, width))
+    return out
+
+
+def seat_spans(end: Vec, u: Vec, up: Vec, p: Piece) -> Optional[list[tuple[float, float]]]:
+    """The slices (along the seat's level across s0) of a top seat clear of piece p's slot: every point of a slice
+    stands at or outside the slot's faces across the piece, as its cheeks do, so the line's light falls clear between
+    them. None when the whole seat already stands clear (or p has no slot)."""
+    if p.slot is None:
+        return None
+    s0, up0, hs, hu = seat_frame(u, up)
+    _, left, _ = _frame(p)
+    c_end = (end[0] - p.p0[0]) * left[0] + (end[1] - p.p0[1]) * left[1]
+    ks = s0[0] * left[0] + s0[1] * left[1]
+    bh = hu * abs(up0[0] * left[0] + up0[1] * left[1])   # how far its profile (up0's plan part) reaches across
+    lo, hi = p.slot
+    if c_end + hs * abs(ks) + bh <= lo or c_end - hs * abs(ks) - bh >= hi:
+        return None
+    if abs(ks) < tr.RIGHT_TOL:
+        raise ValueError("seoul_stadium_wall_forks_ends: a top seat at %r lies along the light line's slot, so no "
+                         "slice of it clears the slot" % (end,))
+    cuts = sorted(((lo - c_end - bh) / ks, (hi - c_end + bh) / ks))   # where it leaves the slot, each side
+    out = [(a0, a1) for a0, a1 in ((-hs, min(hs, cuts[0])), (max(-hs, cuts[1]), hs)) if a1 - a0 > MIN_LEG]
     return out
 
 
@@ -490,7 +519,17 @@ def shoe(beam: geom.Beam, landing: Vec, on_axis: Vec, dirs: Sequence[Vec], ups: 
     over = max([0.0] + [min(_outside(p, c) for p in _bridged(ps)) for c in tops])
     reach = (_axis_of(beam.axis, centre + lo) - c3, _axis_of(beam.axis, centre + hi) - c3)
     ps = [p._replace(slot=slot(p, line)) for p in ps]
+    seats = [_split(e, u, up, bottom, ps, g) for e, u, up, g in zip(ends_, dirs, ups, seats)]
     return Shoe(ps, bottom, reach, ends_, seats, _shoe_caps(main, bottom), over)
+
+
+def _split(end: Vec, u: Vec, up: Vec, bottom: float, ps: Sequence[Piece], whole: list[Spec]) -> list[Spec]:
+    """A top seat cut either side of the slot of the piece it stands under (seat_spans), else whole."""
+    p = min(ps, key=lambda q: _seg_dist(_plan(end), q.p0, q.p1))
+    spans = seat_spans(end, u, up, p)
+    if spans is None:
+        return whole
+    return [x for a in spans for x in seat(end, u, up, bottom, False, a)]
 
 
 def _past_ends(ps: Sequence[Piece], tops: Sequence[Vec]) -> tuple[float, float]:

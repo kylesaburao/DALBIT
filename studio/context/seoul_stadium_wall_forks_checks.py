@@ -8,8 +8,8 @@ API
     fork_clearances(ctx) -> {forks.RIB_CLEAR, forks.TOWER_EDGE_CLEAR}: seoul_stadium_wall_forks' (its docstring).
     Pure parts, rows passed in: family_rows(models, parts, metas) -> {component: [row index]};
     least_distance(solids_a, solids_b, reach) -> studs (reach when none is nearer); end_shoes(lay) -> the indices of
-    each beam's first and last shoe; front(points, face, depth) -> a box's face (its corner indices) swept depth out
-    along its outward normal, as corners.
+    each beam's first and last shoe; lowest_face(points) -> a box's most downward face; below(face, depth) -> that
+    face swept depth straight down, as corners.
 """
 from __future__ import annotations
 
@@ -121,11 +121,9 @@ def lowest_face(points: Sequence[Any]) -> list[Any]:
     return min((_face(points, a, s) for a, s in BOX_FACES), key=lambda f: _normal(points, f)[2])
 
 
-def front(points: Sequence[Any], face: Sequence[Any], depth: float) -> list[Any]:
-    """A box's face (4 of its corners) swept depth out along its outward normal: the 8 corners of the space in
-    front of it."""
-    n = _normal(points, face)
-    return list(face) + [tuple(p[k] + n[k] * depth for k in range(3)) for p in face]
+def below(face: Sequence[Any], depth: float) -> list[Any]:
+    """A face (4 corners) swept depth straight down: the 8 corners of the space under it, within its own plan."""
+    return list(face) + [(p[0], p[1], p[2] - depth) for p in face]
 
 
 def fork_clearances(ctx: Any) -> dict[str, float]:
@@ -187,7 +185,8 @@ def _by_source(dec: Decoded, idx: Sequence[int]) -> dict[str, list[int]]:
 
 def _landing_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Check]:
     """Each branch's top seat reaches its shoe's bottom (the shoe's lowest corner) with a part touching a shoe piece,
-    one such part per branch the layout lands there, and every seat inside its shoe's footprint."""
+    at least one such part per branch the layout lands there (a seat cut round the slot has two), and every seat
+    inside its shoe's footprint."""
     import seoul_roof_checks as rc
 
     seats = _by_source(dec, fam.get(forks.FAMILY.TOP_SEAT, []))
@@ -201,7 +200,7 @@ def _landing_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Ch
                 if abs(max(p[2] for p in s.points) - bottom) <= forks.JOINT_TOL]
         gaps = [min((rc.convex_distance(s, p) for p in pieces), default=float("inf")) for s in tops]
         worst = max([worst] + gaps)
-        if len(tops) != n or any(g > forks.JOINT_TOL for g in gaps):
+        if len(tops) < n or any(g > forks.JOINT_TOL for g in gaps):
             bad.append(sid)
     over = max((s.shoe.overhang for s in lay.shoes), default=0.0)
     tips = end_shoes(lay)
@@ -223,7 +222,8 @@ def _landing_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Ch
 
 def _roof_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]]) -> list[Check]:
     """Each shoe against its mouth's edge beam rows: touching, reaching in at most JOINT_TOL; every shoe row
-    LINE_REVEAL off the light line's, fills' and housings' rows and off the front of each Soffit-lit face."""
+    LINE_REVEAL off the light line's, fills' and housings' rows, and every shoe and top seat row that far off the
+    space under each Soffit-lit face."""
     import seoul_roof_checks as rc
 
     roof_tables = getattr(ctx, "tables", {}).get(forks.ROOF, {})
@@ -247,7 +247,11 @@ def _roof_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]]) -> list[Check
     every = _solids(dec, [i for idx in shoes.values() for i in idx], forks.STADIUM)
     off_line = least_distance(every, line, forks.REACH)
     lit = _fronts(rf, set(mouth))
-    off_front = least_distance(every, lit, forks.REACH)
+    seats = _solids(dec, fam.get(forks.FAMILY.TOP_SEAT, []), forks.STADIUM)
+    off_front = least_distance(every + seats, lit, forks.REACH)
+    rest = [c for c in fam if c not in (forks.FAMILY.TOP_SHOE, forks.FAMILY.TOP_SEAT)]
+    under = collections.Counter(c for c in rest for s in _solids(dec, fam[c], forks.STADIUM)
+                                if least_distance([s], lit, forks.LINE_REVEAL) < forks.LINE_REVEAL)
     need = forks.LINE_REVEAL - forks.JOINT_TOL
     return [(len(apart) == 0, PREFIX + "every shoe touches its mouth's edge beam (%d of %d apart: %s)" % (
                 len(apart), len(shoes), sorted(apart)[:MAX_LISTED])),
@@ -256,13 +260,16 @@ def _roof_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]]) -> list[Check
             (off_line >= need, PREFIX + "every shoe row clear of the edge beams' light line, its fills and the uplight "
              "housings by LINE_REVEAL %g, within %g (least %.4f over %d line rows): the line runs on through each "
              "shoe's slot (item 41)" % (forks.LINE_REVEAL, forks.JOINT_TOL, off_line, len(line))),
-            (off_front >= need, PREFIX + "no shoe row in front of a line light: every shoe row LINE_REVEAL %g, within "
-             "%g, off the space %g out from each Soffit-lit strip's lit face (least %.4f over %d lit strips)" % (
-                 forks.LINE_REVEAL, forks.JOINT_TOL, forks.FRONT_DEPTH, off_front, len(lit)))]
+            (off_front >= need, PREFIX + "no shoe or top seat row in front of a line light: each LINE_REVEAL %g, "
+             "within %g, off the space %g under each Soffit-lit strip's lit face (least %.4f over %d lit strips)" % (
+                 forks.LINE_REVEAL, forks.JOINT_TOL, forks.FRONT_DEPTH, off_front, len(lit))),
+            (INFO, PREFIX + "other fork rows under a line light within that space: %s" % (
+                ", ".join("%s %d" % kv for kv in sorted(under.items())) or "none"))]
 
 
 def _fronts(rf: Decoded, mine: set[int]) -> list[Any]:
-    """The space in front of each Soffit-lit line strip's lit face among the rows mine, as solids."""
+    """The space under each Soffit-lit line strip's lit face among the rows mine (the face swept FRONT_DEPTH straight
+    down), as solids."""
     import seoul_roof_checks as rc
 
     out = []
@@ -271,7 +278,7 @@ def _fronts(rf: Decoded, mine: set[int]) -> list[Any]:
         if i not in mine or row[L_CLASS] != redges.LINE_LIGHT_KIND or row[L_FACE] != redges.LINE_LIGHT_FACE:
             continue
         pts = rows.corners(rf.parts[i - 1])
-        sweep = tuple(front(pts, lowest_face(pts), forks.FRONT_DEPTH))
+        sweep = tuple(below(lowest_face(pts), forks.FRONT_DEPTH))
         box = tuple(min(p[k] for p in sweep) for k in range(3)) + tuple(max(p[k] for p in sweep) for k in range(3))
         out.append(rc.Solid(rows.SHAPE_BOX, forks.ROOF, i, sweep, box))
     return out
