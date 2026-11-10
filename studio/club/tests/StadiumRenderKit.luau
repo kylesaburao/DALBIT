@@ -527,6 +527,7 @@ local function loadRenderer(K: World)
 		["Show/Aim"] = require("../client/Show/Aim"),
 		["Show/ShowTypes"] = K.ShowTypes,
 		["Show/Comfort"] = require("../client/Show/Comfort"),
+		["Show/FlashGuard"] = require("../client/Show/FlashGuard"),
 		["Show/RoomNames"] = K.RoomNames,
 		["Show/RoomTypes"] = K.RoomTypes,
 		["Show/Laser/LaserDraw"] = require("../client/Show/Laser/LaserDraw"),
