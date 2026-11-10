@@ -33,6 +33,10 @@
 --     back on the next frame; no music clears the cue and stop stops it; through a whole STROBE BURST on the real rules, over a
 --     frame whose heads and lasers pulse, no head, cone, laser, wash or cabinet changes (the same frames do without the cue)
 --     and the strips' flashes a second stay at or under the venue's Show.Flash.MaxRate;
+--   the ring runs' patterns (StadiumLedPatterns over StadiumLedSeams, their shapes studio/club/tests/show/stadium_led_patterns.luau):
+--     on a logged track a frame with no room row shows the patterns' levels on the rig's runs, not one unison level,
+--     reduce motion holds them at LedPeak and a room row's levels win; StadiumStrips.write shows the room's levels over
+--     the patterns' and lifts only the room's on a hit;
 local StadiumRenderKit = require("./StadiumRenderKit")
 local StadiumRenderSession = require("./StadiumRenderSession")
 
@@ -844,5 +848,110 @@ check(K.busClear(), "with no head levels reduce motion clears them")
 K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
 noRaveSession.scope:clean()
 noRaveSession.release()
+
+-- the ring runs' patterns (StadiumLedPatterns, brief 57) on a logged track: a frame with no room row shows the patterns'
+-- own levels on the rig's runs, not one level for all; reduce motion holds them at LedPeak, and a room row's levels win
+do
+	local TrackData = require("../client/Show/TrackData")
+	local Seams, Patterns = K.modules.StadiumLedSeams, K.modules.StadiumLedPatterns
+	local plan = K.SeoulShowPlan.Production
+	local function reference(): any
+		return Patterns.new({
+			rows = plan.ArchDomains,
+			sectorPrefix = plan.Names.Zone.SectorPrefix,
+			values = K.Kit.StadiumLedPatterns,
+			maxRate = K.venue.Show.Flash.MaxRate,
+			allowFlash = function(): boolean
+				return true
+			end,
+			warn = K.record,
+		})
+	end
+	-- a time in a groove's alternation, mid step, on the first logged track that has one
+	local ref = reference()
+	local seams = Seams.steps(TrackData, K.Kit.LaserEngine.Sections, function() end)
+	local key: string?, at = nil, 0
+	local MID_LOW, MID_HIGH, SCAN = 0.3, 0.7, 0.5
+	for k, analysis in TrackData do
+		local t = 0
+		while key == nil and t < analysis.duration do
+			local now = Seams.stepAt(seams, k, t)
+			if
+				now ~= nil
+				and now.step == Seams.Step.Groove
+				and Patterns.patternOf(ref, now) == Patterns.Pattern.Alternate
+				and now.beat % 1 > MID_LOW
+				and now.beat % 1 < MID_HIGH
+			then
+				key, at = k, t
+			end
+			t += SCAN
+		end
+		if key ~= nil then
+			break
+		end
+	end
+	check(key ~= nil, "a logged track plays a groove's alternation")
+	local handle = table.clone(K.handle)
+	handle.tracks = { [K.TRACK] = TrackData[key :: string] }
+	K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
+	local ringSession = K.startSession(K.venue, handle)
+	K.frame = baseline
+	K.music.TimePosition = at
+	K.render:Fire(1 / 60)
+	local want = Patterns.frame(ref, Seams.stepAt(seams, key, at), 1 / 60, 0)
+	local matches, lit, unlit = true, 0, 0
+	for _, l in K.strips do
+		local level = want[l.key][l.col]
+		matches = matches and K.near(l.part.Transparency, K.ledT(level))
+		lit += if level > 0 then 1 else 0
+		unlit += if level > 0 then 0 else 1
+	end
+	check(matches, "with no room row the rig's runs show the ring patterns' levels")
+	check(lit > 0 and unlit > 0, `the runs aren't one unison level ({lit} lit, {unlit} unlit)`)
+	K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, true)
+	K.render:Fire(1 / 60)
+	local ringHeld = true
+	for _, l in K.strips do
+		ringHeld = ringHeld and K.near(l.part.Transparency, K.ledT(K.D.LED_PEAK))
+	end
+	check(ringHeld, "reduce motion holds the ring runs at LedPeak, no pattern")
+	K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
+	-- a long frame: the last beat's hit has eased off, so the room's levels show as they are
+	K.frame = K.roomFrame(1, 1, K.ACCENT_A)
+	K.render:Fire(100)
+	check(K.showsLevels(K.strips, 1), "a room row's levels win over the ring patterns")
+	check(K.warnedWith("ring LEDs") == 0, "a logged track warns nothing of the ring LEDs")
+	ringSession.scope:clean()
+	ringSession.release()
+end
+
+-- StadiumStrips.write: the room's levels win over the ring patterns'; a hit lifts the room's, never the patterns'
+do
+	local key, ringLevels = WALL1.key, {}
+	ringLevels[key] = table.create(WALL1.cols, 0)
+	levels[key] = table.create(WALL1.cols, 0.9)
+	local ringScope = K.Scope.new()
+	local ringRun = tower(K.venue.Id)
+	local ringPart = outsidePart(ringRun, WALL1.domainId, 1)
+	local ringStrips = K.StadiumStrips.new({
+		venueId = K.venue.Id,
+		rig = emptyRig,
+		walls = runWalls,
+		look = look,
+		accents = {},
+		colorSteps = K.venue.Rave.ColorSteps,
+		watch = K.RigWatch.new(emptyRig, ringScope),
+		scope = ringScope,
+		warn = K.record,
+	})
+	K.StadiumStrips.write(ringStrips, levels, nil, nil, 0, false, 0, nil, ringLevels)
+	check(K.near(ringPart.Transparency, K.ledT(0.9)), "the room's levels win over the ring patterns'")
+	K.StadiumStrips.write(ringStrips, nil, nil, nil, 0, false, 0, 1, ringLevels)
+	check(K.near(ringPart.Transparency, K.ledT(0)), "with no room levels the patterns' show, unlifted by a hit")
+	ringScope:clean()
+	K.StadiumStrips.rest(ringStrips)
+	ringRun:Destroy()
+end
 
 K.finish()

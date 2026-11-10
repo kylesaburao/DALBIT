@@ -7523,6 +7523,25 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                second. Their Color is the frame's accent in
                ColorSteps steps (StepTint, the halo's rule too), and white on a
                hit, reveals too.
+               With no room row the 30 ring runs (and their underside lines)
+               play patterns of their own in place of the wall's (brief 57,
+               StadiumLedPatterns, Kit.StadiumLedPatterns), on the track's
+               energy step from its section map (StadiumLedSeams): calm parts
+               a slow, dim chase round each ring (odd rings clockwise, even
+               ones the other way) or a ripple from the innermost ring out and
+               back; the groove alternating odd and even sectors, a sweep of
+               the six sectors round the bowl or the chase, on the beat; a
+               build the same and the ripple, faster at each build step; a
+               drop a unison hold, then the groove's patterns twice a beat,
+               each drop hit flashing every run to LED_PEAK together. The
+               pattern changes every PatternBars bars, on a bar line, in a
+               fixed order. Each run flashes at most Flash.MaxRate a second (a
+               rise from the rest to halfway to the peak within a frame;
+               a refused one waits). A track with no logged analysis keeps the
+               wall's patterns, warned once. Reduce motion, a room row and a
+               staff cue show as above, never the ring patterns. With no room
+               row a hit outside a drop lifts the bars and reveals, not the
+               ring runs.
                Every ShowFixture-tagged run of the venue is taken as it
                streams in, wherever it stands; a run whose domain has no
                fixture stays as built, warned once. With no music everything goes back as built.

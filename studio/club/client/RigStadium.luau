@@ -66,7 +66,10 @@
 --     Kit.Detail.FLASH_ON seconds. Room and own flashes together keep the venue's Comfort.flashRate (StadiumStrobes.room). Off
 --     with no music.
 --     The LED strips and bars (RigStadiumSetup): each frame StadiumStrips.write: the bus's led levels, the colours' stripTint, the music's TimePosition, steady under reduce
---     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), and the level: the frame's
+--     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), the ring runs' patterns
+--     (StadiumLedPatterns.frame on the track's energy step at its TimePosition, StadiumLedSeams.stepAt, and the hit below;
+--     only with the bus's led nil, no reduce motion and no staff cue's lit, else StadiumLedPatterns.idle; none with no
+--     step, the runs keeping the wall's own pattern), and the level: the frame's
 --     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step), lifted on each hit
 --     (VenueLevel.hit: each accepted strobe where there's a room row, each beat of the heads' grid on BASELINE, at most
 --     Show.Flash.MaxRate a second, eased off over Kit.Detail.LED_SMOOTH; StadiumStrips.write). The washes and cabinets keep
@@ -109,6 +112,8 @@ local StadiumBlasts = require("./StadiumBlasts")
 local StadiumDjLights = require("./StadiumDjLights")
 local StadiumFixtures = require("./StadiumFixtures")
 local StadiumHaze = require("./StadiumHaze")
+local StadiumLedPatterns = require("./StadiumLedPatterns")
+local StadiumLedSeams = require("./StadiumLedSeams")
 local HazeSwell = require("./HazeSwell")
 local StadiumLasers = require("./StadiumLasers")
 local StadiumRig = require("./StadiumRig")
@@ -157,8 +162,8 @@ local function roomOff(roomBus: RoomBus.Handle, strips: StadiumStrips.Strips?, s
 	end
 end
 
--- the strips and bars this frame, from the bus's levels; lit (a staff cue's, nil: none) holds them full or dark, with no
--- levels or pattern
+-- the strips and bars this frame, from the bus's levels, else the ring runs' patterns (ring); lit (a staff cue's, nil:
+-- none) holds them full or dark, with no levels or pattern
 local function stripsWrite(
 	strips: StadiumStrips.Strips?,
 	levels: { [string]: { number } }?,
@@ -168,7 +173,8 @@ local function stripsWrite(
 	calm: boolean,
 	level: number,
 	lit: boolean?,
-	hit: number?
+	hit: number?,
+	ring: { [string]: { number } }?
 )
 	if strips == nil then
 		return
@@ -178,8 +184,30 @@ local function stripsWrite(
 	if lit ~= nil then
 		StadiumStrips.write(strips, nil, share, tint, STILL_TIME, lit, 0)
 	else
-		StadiumStrips.write(strips, levels, share, tint, if calm then STILL_TIME else pos, calm, level, hit)
+		StadiumStrips.write(strips, levels, share, tint, if calm then STILL_TIME else pos, calm, level, hit, ring)
 	end
+end
+
+-- the ring runs' patterns this frame, nil where the room's levels (roomLed), reduce motion or a staff cue's lit show
+-- instead (shown false), or the track has no energy step: the patterns idle then
+local function ringLevels(
+	ringLeds: RigStadiumSetup.RingLeds?,
+	roomLed: { [string]: { number } }?,
+	track: string?,
+	pos: number,
+	shown: boolean,
+	dt: number,
+	hit: number?
+): { [string]: { number } }?
+	if ringLeds == nil then
+		return nil
+	end
+	local now = if roomLed == nil and shown then StadiumLedSeams.stepAt(ringLeds.steps, track, pos) else nil
+	if now == nil then
+		StadiumLedPatterns.idle(ringLeds.patterns, dt)
+		return nil
+	end
+	return StadiumLedPatterns.frame(ringLeds.patterns, now, dt, if hit ~= nil then hit else 0)
 end
 
 -- the level the room's fields are written at: Normal under reduce motion, where the heads' levels give none, else the
@@ -230,6 +258,7 @@ type Built = {
 	moments: StadiumMoments.Moments?,
 	lasers: StadiumLasers.Lasers?,
 	rings: StadiumRings.Rings?,
+	ringLeds: RigStadiumSetup.RingLeds?,
 	comfort: ShowTypes.ComfortPolicy,
 }
 
@@ -391,7 +420,9 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			Kit.Detail.LED_SMOOTH,
 			1 / frameInput.flashMaxRate
 		)
-		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, if over ~= nil then over.lit else nil, hit)
+		local cueLit = if over ~= nil then over.lit else nil
+		local ring = ringLevels(built.ringLeds, deps.bus.led, track, pos, not calm and cueLit == nil, dt, hit)
+		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, cueLit, hit, ring)
 		if strobes ~= nil then
 			local own = ownFlash(
 				strobes,
@@ -545,6 +576,7 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 			else nil,
 		lasers = lasersOf(deps, show),
 		rings = rings,
+		ringLeds = RigStadiumSetup.ringLedsOf(deps, show, plan, strips),
 		comfort = show.comfort,
 		hazeSwell = HazeSwell.new(
 			show.tracks,
