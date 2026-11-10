@@ -34,6 +34,10 @@ unserved) serving an untracked `testplace.project.json`. The user connected all 
   want the deploy to run immediately." Item 5 (bronze beam through the forks' crossings) folds into the same deploy. b3
   settles both offline and in TestPlace2 (TestPlace3 dropped mid-rehearsal) and leaves a ready writer brief in
   scratchpad `b3/turn/`.
+- **Ready (b3):** main ed27c03b, plan f85c90af14d0, carries items 4 and 5. Checks: seoul_plan ALL PASS, numerics
+  --check PASS, 164 suites, gate ALL PASS. Rehearsed in TestPlace2: all four sections grafted equal, gates passed, and two
+  fresh Sonnet Plays passed. Stadium is 16,829 parts. The writer brief is final at scratchpad
+  `b3/turn/MOONLIGHT-writer-brief.md`. The arrival captures with the tie were sent to the user.
 - When MOONLIGHT is open (Rojo 34872 connected, main synced), send b3 "MOONLIGHT OPEN" at once.
 - After the turns: b2's arrival capture in MOONLIGHT, one error-gated Play on a new Sonnet playtest, then the records
   (brief 59, ROADMAP).
