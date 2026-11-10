@@ -28,8 +28,9 @@ API
 - piers(ctx, spec_list, openings) -> (list of seoul_stadium_innerwall_piers.Pier, Site): every pier bearing with its
   reasons not to stand ([] when it stands), and the polygons it was measured against.
 - checks(ctx, o, spec_list, openings) -> list[(bool, str)]: on what build wrote into `o`: no pier part in a lane, a
-  joint's clear arc, a cut or the arrival's lobby; the piers built and their parts; every pier part outside the inner fascia's plane and
-  under the concourse's clear height (s3's washes); every inner wall model under seoul_plan.CHUNK parts.
+  joint's clear arc, a cut or the arrival's lobby; the piers built and their parts; every pier part outside the inner
+  fascia's plane and under the concourse's clear height (s3's washes); every inner wall model under seoul_plan.CHUNK
+  parts. seoul_stadium_entrances_checks runs them with the entrances' checks.
 - wall_radius() -> metres: the wall's vertex radius (its centre line); WALL_D its depth, SILL_PROUD the sill's
   standing proud, CUT_REACH a path cut's reach either side of the wall line (the floor, the lobby, the joints and the
   entrances' checks read them).
