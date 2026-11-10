@@ -4,8 +4,8 @@ and numbering order, the masts' grid phase, group keys, member footprints, a foo
 windows of a turn (one crossing azimuth 0 cut there), the ring gaps' bands, windows and heights, the windows clear of
 every member as an annular sector (exact: a member inside, across a window's radial side, across an arc, holding
 the whole window, and windows past a quarter turn), the deck's free slots, a side of an axis and a rising lens's lowest
-tilt, a polygon's gap to a segment, the stage point and the stands' band. Prints a FAIL
-line per failure and one DONE line, and exits nonzero on a failure.
+tilt (and, the lens moving with the tilt, the least on a grid, rounded up), a polygon's gap to a segment, the stage
+point and the stands' band. Prints a FAIL line per failure and one DONE line, and exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_emitters_test.py
 """
 import math
@@ -192,6 +192,19 @@ def test_misc():
     check("azimuth", near(em.azimuth(CENTRE, (CENTRE[0], CENTRE[1] - 1)), 270.0))
 
 
+def test_lowest_on_grid():
+    def falling(fixed, slope):  # a lens that rises as it tilts up: its tilt to the plane falls, through fixed
+        return lambda t: fixed - slope * (t - fixed)
+    off_grid = falling(10.00032, 0.25)  # nearest rounding gives 10.000, whose beam falls under the plane
+    for start in (10.0, 0.0, 20.0):
+        got = em.lowest_on_grid(off_grid, start, 3)
+        check("lowest_on_grid: rounds up from start %g" % start, got == 10.001, repr(got))
+    got = em.lowest_on_grid(falling(12.0, 0.5), 30.0, 3)
+    check("lowest_on_grid: a tilt on the grid is itself", got == 12.0, repr(got))
+    got = em.lowest_on_grid(falling(5.04, 0.25), 5.0, 1)
+    check("lowest_on_grid: places", got == 5.1, repr(got))
+
+
 test_ring()
 test_grid()
 test_slots()
@@ -200,5 +213,6 @@ test_extent_and_windows()
 test_gaps()
 test_sector_overlaps()
 test_misc()
+test_lowest_on_grid()
 print("DONE seoul_production_emitters: %d failed" % len(failures))
 sys.exit(1 if failures else 0)
