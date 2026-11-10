@@ -3,7 +3,8 @@
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/floorspots.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau in as `...`; KitShim (beside this test) loads Kit behind
--- those stubs. It checks: the rule is keyed and repeats; every spot keeps to Spread's radii and off the plan's solid
+-- those stubs. It checks: the rule is keyed and repeats; every spot keeps between the floor's InnerR plus the inset and
+-- Spread's Outer and off the plan's solid
 -- rows; every level's crowd covers the floor with no band, denser toward the stage; the dancers stand clear for a
 -- walker; each has spots to drift to; pairs can form at every level; and the ring and ECLIPSE's list stay as they are.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -73,6 +74,8 @@ end
 local GEOMETRY = geometry()
 local FLOOR = GEOMETRY.Floor
 local CENTRE = FLOOR.Centre
+-- the spots' inner edge: the floor's InnerR (the podium's edge) plus the inset
+local INNER = FLOOR.InnerR + INSET
 
 local function spreadFor(key: string): { Point }
 	return FloorSpots.spread(FLOOR, {
@@ -134,7 +137,7 @@ end)
 test("every spot keeps to the radii and outside every box grown by the inset", function()
 	for i, p in SPOTS do
 		local r = radius(p)
-		check(r >= SPREAD.Inner and r <= SPREAD.Outer, "spot " .. i .. " at r " .. r)
+		check(r >= INNER and r <= SPREAD.Outer, "spot " .. i .. " at r " .. r)
 		check(r >= FLOOR.InnerR + INSET and r <= FLOOR.OuterR - INSET, "spot " .. i .. " off the floor at r " .. r)
 		for _, b in FLOOR.Exclusions do
 			local inside = p.x >= b.min.x - INSET
@@ -183,11 +186,11 @@ end)
 
 test("every level's crowd covers the floor with no band", function()
 	local bands = 5
-	local width = (SPREAD.Outer - SPREAD.Inner) / bands
+	local width = (SPREAD.Outer - INNER) / bands
 	for _, count in LEVELS do
 		local inBand = table.create(bands, 0)
 		for i = 1, count do
-			local k = math.clamp(math.floor((radius(SPOTS[i]) - SPREAD.Inner) / width) + 1, 1, bands)
+			local k = math.clamp(math.floor((radius(SPOTS[i]) - INNER) / width) + 1, 1, bands)
 			inBand[k] += 1
 		end
 		for k, n in inBand do
@@ -198,7 +201,7 @@ test("every level's crowd covers the floor with no band", function()
 end)
 
 test("the crowd is denser toward the stage", function()
-	local mid = (SPREAD.Inner + SPREAD.Outer) / 2
+	local mid = (INNER + SPREAD.Outer) / 2
 	local front, back = 0, 0
 	for i = 1, COUNTS.Full do
 		if radius(SPOTS[i]) < mid then
@@ -207,7 +210,7 @@ test("the crowd is denser toward the stage", function()
 			back += 1
 		end
 	end
-	local frontArea = mid * mid - SPREAD.Inner * SPREAD.Inner
+	local frontArea = mid * mid - INNER * INNER
 	local backArea = SPREAD.Outer * SPREAD.Outer - mid * mid
 	check(front / frontArea > 1.5 * back / backArea, front .. " at the front, " .. back .. " at the back")
 end)
@@ -270,7 +273,7 @@ end)
 
 test("a floor with no room gives no spots", function()
 	local shut = table.clone(SPREAD)
-	shut.Inner, shut.Outer = SPREAD.Outer + 1, SPREAD.Outer
+	shut.Outer = INNER - 1
 	local opts = { values = shut, count = COUNTS.Full, inset = INSET, key = VENUE.Id, unit = KeyedRandom.unit }
 	eq(#FloorSpots.spread(FLOOR, opts), 0, "an empty range")
 	local boxed = table.clone(FLOOR)

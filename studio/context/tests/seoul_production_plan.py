@@ -418,7 +418,8 @@ def test_client(data):
     expect(len(rings) > 0 and all(set(r) == {"Id", "Centre", "InnerR", "OuterR", "ZMin", "ZMax"} for r in rings),
            "client ring rows share one shape")
     spots = data["Spots"]
-    points = [c["Stand"] for c in spots["Counters"]] + [p for a in spots["Approach"] for p in a["Points"]] + [
+    expect(set(spots["Walk"]) == {"R0", "R1", "Via"}, "the DJs' walk band carries R0, R1 and its side, Via")
+    points = [p for c in spots["Sets"] for p in c["Stands"]] + [p for a in spots["Approach"] for p in a["Points"]] + [
         spots["Floor"]["Centre"], spots["Zone"]["Min"], spots["Zone"]["Max"]] + [
         b[k] for b in spots["Floor"]["Exclusions"] for k in ("C", "S")] + [p["Position"] for p in data["SoundPoints"]]
     expect(all(isinstance(p, dict) and set(p) == {"x", "y", "z"} for p in points), "every client point is {x, y, z}")

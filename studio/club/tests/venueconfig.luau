@@ -289,9 +289,11 @@ test("geometry: the Zone's world box, ordered, with no vestibule; the floor's ce
 		check(inClub(x, centre.Y + up, z), "the floor's edge is in the club")
 	end
 	check(inClub(centre.X, centre.Y + up, centre.Z), "the floor's centre is in the club")
-	for _, counter in geometry.Counters do
-		local stand = Kit.world(counter.Stand.x, counter.Stand.y, counter.Stand.z)
-		check(inClub(stand.X, stand.Y + up, stand.Z), "a DJ's stand is in the club")
+	for _, set in geometry.Sets do
+		for _, p in set.Stands do
+			local stand = Kit.world(p.x, p.y, p.z)
+			check(inClub(stand.X, stand.Y + up, stand.Z), "a DJ's stand is in the club")
+		end
 	end
 	-- outside the box is outside; corners and faces are inside, so nothing is cut out by the inverted vestibule
 	check(not inClub(hi.X + up, centre.Y + up, centre.Z), "past the box")

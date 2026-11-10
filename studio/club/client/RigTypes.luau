@@ -93,7 +93,8 @@ export type KitSet = {
 	-- studs over the venue's floor every lens stands at, for a set whose lenses all stand at one height and whose
 	-- positions aren't in the plan's tuples (ECLIPSE's stacks, CLUB_LASERS); nil where the plan carries each lens's z
 	Lens: number?,
-	RadiusShare: number?,
+	-- degrees between the deck's slot centres, for a set on the deck's slot grid (the stadium's Centre); nil elsewhere
+	Slot: number?,
 	MastShare: number?,
 }
 export type KitWindow = { Pan: number, Low: number?, LowRule: string?, High: number }
