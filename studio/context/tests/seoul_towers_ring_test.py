@@ -168,18 +168,18 @@ def show_cases(ctx, plan, piers):
     for poly, z0, _, f in layers:
         over_neck = f is not None and z0 >= plan["z"]["neck_top"] + LY.SET - LY.EPS
         near += [DL.clearance(poly, r) for r in runs + piers_only + ([] if over_neck else [neck])]
-    landed = {}
+    landed, outside = {}, True
     for poly, z0, _, f in layers:
         if f is not None:
-            on = [abs(RP.front_local(plan, f, q)[1] - f.face) <= LY.EPS for q in poly]
-            out = all(RP.front_local(plan, f, q)[1] >= f.face - LY.EPS for q in poly)
-            landed[id(f)] = landed.get(id(f), True) and any(on) and out
+            on = any(abs(RP.front_local(plan, f, q)[1] - f.face) <= LY.EPS for q in poly)
+            outside = outside and all(RP.front_local(plan, f, q)[1] >= f.face - LY.EPS for q in poly)
+            landed[id(f)] = landed.get(id(f), False) or on
     returns = RP.band_returns(plan, stops, fronts)
     closed = all(any(abs(abs(RP.front_local(plan, f, q)[0]) - f.half) <= LY.EPS for q in strip)
                  and all(RP.front_local(plan, f, q)[1] <= f.face + LY.EPS for q in strip)
                  for strip, _, _, _ in returns for f in fronts
                  if any(abs(RP.front_local(plan, f, q)[1] - f.face) <= LY.EPS for q in strip))
-    check(min(near) >= LY.SET - LY.EPS and len(landed) > 0 and all(landed.values()) and closed,
+    check(min(near) >= LY.SET - LY.EPS and len(landed) > 0 and all(landed.values()) and outside and closed,
           f"{key}: the band's ends: {len(landed)} carried to a grade drum pier's front strip's face (each landing on "
           f"it, none past it), {len(returns)} returns along that face to the front strip's end, the rest SET short "
           f"of the end runs' glazing; every piece at least SET from the glazing, the drum's piers and (but over it) "
