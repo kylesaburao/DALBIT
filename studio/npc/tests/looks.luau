@@ -618,8 +618,8 @@ test("every garment a look names is one of Garments' kinds", function()
 		table.insert(kinds, kind)
 	end
 	table.sort(kinds)
-	eq(table.concat(kinds, ","), "Apron,Camera,Chain,ChefFront,CoatTails,Earpiece,GarmentBag,Harness,Headband,Headphones,"
-		.. "HexMask,Hood,Lightstick,ShortApron,Tablet,TeamJacket,Towel,Waistcoat", "Garments.KINDS")
+	eq(table.concat(kinds, ","), "Apron,Camera,Chain,ChefFront,Earpiece,GarmentBag,Harness,Headband,Headphones,HexMask,"
+		.. "Hood,Lightstick,ShortApron,Tablet,TeamJacket,Towel,Waistcoat", "Garments.KINDS")
 	for _, e in allLooks() do
 		for _, g in e.look.garments do
 			check(Garments.KINDS[g], `{e.where}: no garment {g}`)

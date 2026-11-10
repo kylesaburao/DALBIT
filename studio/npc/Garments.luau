@@ -3,35 +3,32 @@
 -- 6b2): the pieces no Roblox-made catalogue item gives (the house uniforms' long apron, chef coat front and waistcoat;
 -- the club looks' leather harness and the experienced clubbers' steel neck chain; the visits' earpiece, hood,
 -- headphones, team jacket, six-sided mask, tablet, garment bag, camera and lightstick; the terrace cart bartender's
--- short apron, towel and headband; the rave looks' coat tails), built from Parts welded to a built R15 rig, so they
--- move with it. Server only at run time; it loads anywhere (no Roblox API at load), so the
--- offline tests can read KINDS.
+-- short apron, towel and headband), built from Parts welded to a built R15 rig, so they move with it. Server only at
+-- run time; it loads anywhere (no Roblox API at load), so the offline tests can read KINDS.
 --
---   Garments.KINDS                    -- { [kind] = true }: Apron, Camera, Chain, ChefFront, CoatTails, Earpiece,
---                                     -- GarmentBag, Harness, Headband, Headphones, HexMask, Hood, Lightstick,
---                                     -- ShortApron, Tablet, TeamJacket, Towel, Waistcoat
+--   Garments.KINDS                    -- { [kind] = true }: Apron, Camera, Chain, ChefFront, Earpiece, GarmentBag,
+--                                     -- Harness, Headband, Headphones, HexMask, Hood, Lightstick, ShortApron, Tablet,
+--                                     -- TeamJacket, Towel, Waistcoat
 --   Garments.dress(model, kinds, cfg) -- welds each listed kind's pieces onto model (an R15 rig at rest pose, as
 --                                     -- NpcLooks.build returns it); kinds nil or empty dresses nothing. Each kind's
 --                                     -- pieces go in a Folder named Garment_<kind> under the model.
 --
 -- cfg (Kit.Npc.Garments): Cloth, the material of every cloth piece; per piece colour a Kit.Palette entry ({ material,
 -- colour }): Apron (the short apron's too), Towel, Headband, ChefWhite, ChefButton, Waistcoat, WaistcoatButton,
--- CoatTails, Harness, HarnessRing, Chain; the visits':
--- Earpiece, EarpieceCoil, Hood, HoodString, HoodAglet, Headphones, HeadphoneCushion, HeadphoneRing, TeamJacket,
--- TeamStripe, TeamZip, HexMask, HexEdge, Tablet, TabletScreen, GarmentBag, GarmentHook, Camera, CameraLens,
--- CameraGlass, CameraFlash, LightstickHandle, LightstickCap and Lightstick (Kit.Celeb's signal red). A cloth piece takes
--- its entry's colour in Cloth; a button, a strap, a ring, a link, and the visits' hard pieces (metal, plastic, glass)
--- their entry's material and colour. HarnessFit, ChainFit, ShortApronFit, TowelFit, HeadbandFit, CoatTailsFit and each
--- visit kind's <Kind>Fit: its fit fractions.
+-- Harness, HarnessRing, Chain; the visits': Earpiece, EarpieceCoil, Hood, HoodString, HoodAglet, Headphones,
+-- HeadphoneCushion, HeadphoneRing, TeamJacket, TeamStripe, TeamZip, HexMask, HexEdge, Tablet, TabletScreen, GarmentBag,
+-- GarmentHook, Camera, CameraLens, CameraGlass, CameraFlash, LightstickHandle, LightstickCap and Lightstick
+-- (Kit.Celeb's signal red). A cloth piece takes its entry's colour in Cloth; a button, a strap, a ring, a link, and the
+-- visits' hard pieces (metal, plastic, glass) their entry's material and colour. HarnessFit, ChainFit, ShortApronFit,
+-- TowelFit, HeadbandFit and each visit kind's <Kind>Fit: its fit fractions.
 --
 -- Fit: every size and offset is a fraction (CONSTANTS, or the kind's Fit in cfg) of the rig's own parts at rest
 -- (UpperTorso, LowerTorso, LeftUpperLeg, Head, the arms and hands), so a garment fits any body and any body scale. Each
--- piece is welded (a Weld, C0 its place in the part's frame) to the rig part it hangs from: the apron and the coat
--- tails to LowerTorso (they move with the hips); the chef front, the waistcoat, the harness, the chain, the hood, the
--- headphones, the jacket's body, the garment bag, the camera and the towel to UpperTorso; the headband to Head; the
--- jacket's sleeves to each arm part; the mask and the earpiece's bud to Head (its tube to UpperTorso); the tablet to
--- LeftHand and the lightstick to RightHand. Pieces are massless and take no collision, query or touch, and cast
--- shadows.
+-- piece is welded (a Weld, C0 its place in the part's frame) to the rig part it hangs from: the apron to LowerTorso (it
+-- moves with the hips); the chef front, the waistcoat, the harness, the chain, the hood, the headphones, the jacket's
+-- body, the garment bag, the camera and the towel to UpperTorso; the headband to Head; the jacket's sleeves to each arm
+-- part; the mask and the earpiece's bud to Head (its tube to UpperTorso); the tablet to LeftHand and the lightstick to
+-- RightHand. Pieces are massless and take no collision, query or touch, and cast shadows.
 -- Scale: HouseLooks.build and ClubLooks.build dress, before NpcBody.spawn's Model:ScaleTo(NpcScale), which scales
 -- the pieces and their welds with the rig; dressing an already scaled rig fits it too, since sizes come from its parts.
 -- In a rig part's frame the rig faces -Z and its right is +X.
@@ -279,57 +276,6 @@ local function waistcoat(ctx: Ctx, model: Model)
 			z - thick / 2,
 			C.BUTTON * s.X,
 			cfg.WaistcoatButton
-		)
-	end
-end
-
--- the coat's skirt on LowerTorso (cfg.CoatTailsFit's fractions of the part, its lengths of the waist-to-knee drop), in
--- cfg.CoatTails: from just under the waist, where the layered jacket covers its top, to its hem above the knee, a panel
--- across the back and down each side, and a front panel each side of the open front, so the legs move between them;
--- the back and front panels flare out from their top, off the seat and the thighs, and each side panel spans the
--- flared hem. Worn under a black layered jacket, jacket and skirt read as one long open coat
-local function coatTails(ctx: Ctx, model: Model)
-	local cfg = ctx.cfg
-	local fit = cfg.CoatTailsFit
-	local entry = cfg.CoatTails
-	local lower, waist, drop = waistToKnee(model)
-	local s = lower.Size
-	local off, thick = fit.Standoff * s.Z, CONSTANTS.CLOTH * s.Z
-	local top = waist - fit.Top * drop
-	local length = (fit.Hem - fit.Top) * drop
-	local half = s.X / 2 + off
-	local front = -(s.Z / 2 + off + thick / 2)
-	local back = s.Z / 2 + off + thick / 2
-	-- each panel hangs from the middle of its top edge, turned about it by the flare
-	local hang = CFrame.new(0, -length / 2, 0)
-	cloth(
-		ctx,
-		lower,
-		"Back",
-		Vector3.new(2 * half, length, thick),
-		CFrame.new(0, top, back) * CFrame.Angles(-fit.Flare, 0, 0) * hang,
-		entry
-	)
-	local open = fit.Opening * s.X / 2
-	local width = half - open
-	local spread = length * math.sin(fit.Flare)
-	for _, sx in { -1, 1 } do
-		local tag = if sx < 0 then "Left" else "Right"
-		cloth(
-			ctx,
-			lower,
-			"Front" .. tag,
-			Vector3.new(width, length, thick),
-			CFrame.new(sx * (open + width / 2), top, front) * CFrame.Angles(fit.Flare, 0, 0) * hang,
-			entry
-		)
-		cloth(
-			ctx,
-			lower,
-			"Side" .. tag,
-			Vector3.new(thick, length, back - front + thick + 2 * spread),
-			CFrame.new(sx * (half + thick / 2), top - length / 2, 0),
-			entry
 		)
 	end
 end
@@ -1150,7 +1096,6 @@ local DRESS: { [string]: (Ctx, Model) -> () } = table.freeze({
 	Headband = headband,
 	ChefFront = chefFront,
 	Waistcoat = waistcoat,
-	CoatTails = coatTails,
 	Harness = harness,
 	Chain = chain,
 	Earpiece = earpiece,

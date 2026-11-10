@@ -11109,10 +11109,10 @@ Kit.Npc = {
 	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
 	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
 	-- the Part garments (studio/npc/Garments.luau: the uniforms' apron, chef coat front and waistcoat, the user's round
-	-- 4, Q14; the club looks' harness and the experienced clubbers' chain, 5q; the rave looks' coat tails, brief 58),
-	-- dressed by HouseLooks.build and ClubLooks.build: the cloth's material, then each piece's colour as a Palette entry
-	-- (a cloth piece takes the entry's colour in Cloth; a button, a harness strap and its ring, and the chain's links
-	-- and pendant the entry's material and colour). Their sizes are Garments' fractions of the rig's own parts.
+	-- 4, Q14; the club looks' harness and the experienced clubbers' chain, 5q), dressed by HouseLooks.build and
+	-- ClubLooks.build: the cloth's material, then each piece's colour as a Palette entry (a cloth piece takes the entry's
+	-- colour in Cloth; a button, a harness strap and its ring, and the chain's links and pendant the entry's material and
+	-- colour). Their sizes are Garments' fractions of the rig's own parts.
 	Garments = {
 		Cloth = M.Fabric,              -- cloth reads as cloth, whatever finish the colour's Palette entry has
 		Apron = Kit.Palette.Charcoal,  -- HWA front of house's long apron (round 2): charcoal over the black uniform
@@ -11136,18 +11136,6 @@ Kit.Npc = {
 			Ring = 0.12,      -- the ring's width
 		},
 		Chain = Kit.Palette.Stainless, -- the experienced clubbers' neck chain and its pendant: brushed steel
-		-- the rave looks' coat tails (brief 58, Garments.coatTails): an open coat's skirt worn under a black layered
-		-- jacket, so the two read as one long open coat (the catalogue has no Roblox-made long black coat)
-		CoatTails = Kit.Palette.Black,
-		-- on LowerTorso: widths of its width, depths of its depth, heights of the drop from the waist (its top) to the
-		-- knee (LeftUpperLeg's bottom); the flare in radians
-		CoatTailsFit = {
-			Top = 0.1, -- the panels' top below the waist: under the jacket's hem, so jacket and skirt join
-			Hem = 0.9, -- the hem below the waist: just above the knee
-			Opening = 0.5, -- the open front between the front panels' inner edges: the legs move between them
-			Standoff = 0.06, -- off the trousers, of the depth: close, so the jacket's hem covers the panels' top
-			Flare = math.rad(5), -- the back and front panels' hems out from their top, off the seat and the thighs
-		},
 		-- the cart bartender's pieces (phase 6b2, decision 68): the short apron (the long apron's charcoal, cut at
 		-- ShortApronFit.Length of the waist-to-knee drop: mid-thigh), the towel over the left shoulder and the headband,
 		-- both the Palette's white
