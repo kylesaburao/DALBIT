@@ -6,8 +6,10 @@ ends (each wedge square at its corner, its far points on the beam's underside an
 one diameter in, bearer_of without a return, on another tower and without the line's rows (a NOTE), tip_line's band
 row, and on the plan
 core's real ctx a bearer on SKY GATE's nose facet with a line crossing it short of the tip: its geometry, plates and
-channel
-checks pass and build() lays part_count rows. Run from the repo root:
+channel checks pass and build() lays part_count rows; the nose's plain stretch is too short for its plates to stand on
+E's normal clear of the next facet's shell, so it slides along the facet, the least, while mid a long plain facet it
+doesn't; on the real roof (seoul_roof) SKY GATE's own facade windows, holes and slot are the same with the bearer as
+without it. Run from the repo root:
     python3 studio/context/tests/seoul_towers_roof_brace_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -20,6 +22,7 @@ from types import SimpleNamespace
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_roof as ROOF  # noqa: E402
 import seoul_roof_dims as RD  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
@@ -34,6 +37,7 @@ TIP_DECK, TIP_OUT = 105.0, 29.0        # the stub return's deck line and its tip
 TIP_SECTION = (RD.EDGE_W, RD.EDGE_H)
 LINE_BACK = 1.5                        # the stub line crosses the beam this far short of the tip, at LINE_DEG to it
 LINE_DEG, LINE_LEN = 45.0, 6.0
+SLIDE_FACET = 0                        # a long plain facet beside the nose: a bearer mid-facet doesn't slide
 
 
 def report(ok, msg):
@@ -145,6 +149,35 @@ def tip_on(ctx, tower):
     return ((a[0] + b[0]) / 2 + nrm[0] * TIP_OUT, (a[1] + b[1]) / 2 + nrm[1] * TIP_OUT, TIP_DECK)
 
 
+def shifted(plates, g, d):
+    """The plates moved d along plan unit g."""
+    return [dict(pl, **{RS.ENV_C: (pl[RS.ENV_C][0] + g[0] * d, pl[RS.ENV_C][1] + g[1] * d, pl[RS.ENV_C][2])})
+            for pl in plates]
+
+
+def check_slide(ctx, tower, b, tip):
+    """The nose's plain stretch is too short for the plates to stand on E's normal clear of the next facet's shell:
+    the bearer slides along the facet, the least (2 SET back toward the corner its plates meet the shell again);
+    on a long plain facet (SLIDE_FACET's middle) it stands on E's normal."""
+    _, _, f, _ = RB._facet(tower, tip, b.top - RD.TOWER_EDGE_H / 2)
+    moved = (b.foot[0] - tip[0]) * f[0] + (b.foot[1] - tip[1]) * f[1]
+    toward = (-f[0], -f[1]) if moved < 0.0 else f
+    back = RB.slide(tower, b.facet, f, shifted(b.plates, toward, -2 * ST.SET))
+    report(moved != 0.0 and RB.slide(tower, b.facet, f, b.plates) == 0.0 and back * moved > 0.0,
+           f"slide: on the nose's stretch the bearer moves {moved:.3f} along facet {b.facet}, the least: clear there, "
+           f"and {back:.3f} more needed {2 * ST.SET} back toward the corner")
+    z = TIP_DECK - TIP_SECTION[1] - RD.TOWER_EDGE_H / 2
+    poly = ST.envelope(tower, z)
+    a, e = poly[SLIDE_FACET], poly[SLIDE_FACET + 1]
+    nrm = RS.facet_normals(poly)[SLIDE_FACET]
+    far = ((a[0] + e[0]) / 2 + nrm[0] * TIP_OUT, (a[1] + e[1]) / 2 + nrm[1] * TIP_OUT, TIP_DECK)
+    plain = RB.bearer(tower, far, TIP_SECTION, [], RD)
+    _, _, g, _ = RB._facet(tower, far, z)
+    off = (plain.foot[0] - far[0]) * g[0] + (plain.foot[1] - far[1]) * g[1]
+    report(plain.facet == SLIDE_FACET and abs(off) < EPS,
+           f"slide: none mid facet {plain.facet} ({off:.2e} off E's normal)")
+
+
 def check_bearer(ctx):
     tower = next(t for t in ST.tower_records(ctx, sources={k: TL.DESIGN for k in RS.TOWER_KEYS})
                  if t["key"] == TIP_TOWER)
@@ -166,6 +199,7 @@ def check_bearer(ctx):
     for ok, msg in (RB.check_geometry(b, ret), RB.check_plates(ctx, tower, b),
                     RB.check_channel(b, roof.roof_tip_line(ctx))):
         report(ok, msg)
+    check_slide(ctx, tower, b, tip)
     rows = ctx.rows()
     RB.build(rows, b, 0, rows.model("Probe"))
     report(rows.count() == RB.part_count(b), f"build: {rows.count()} rows (part_count {RB.part_count(b)})")
@@ -181,12 +215,40 @@ def check_bearer(ctx):
            "neither roof_tip_line nor an edge plan")
 
 
+class NoReturn:
+    """The real roof without its return: no bearer."""
+
+    def __getattr__(self, name):
+        if name == RB.ROOF_RETURN:
+            raise AttributeError(name)
+        return getattr(ROOF, name)
+
+
+def check_real(ctx):
+    """On the real roof, SKY GATE's own facade windows, holes and slot (P_FILLS) and its recess plan are the same with
+    the bearer as without it: the facade outside the bearer's own holes in the recess fill stays as it is."""
+    tower = next(t for t in ST.tower_records(ctx, sources={k: TL.DESIGN for k in RS.TOWER_KEYS})
+                 if t["key"] == TIP_TOWER)
+    with_b = RS.seat_plans(ctx, ROOF, [tower], note=False)[0]
+    without = RS.seat_plans(ctx, NoReturn(), [tower], note=False)[0]
+    b = with_b[RS.P_BEARER]
+    report(b is not None and without[RS.P_BEARER] is None and with_b[RS.P_FILLS] == without[RS.P_FILLS]
+           and with_b[RS.P_PLAN] == without[RS.P_PLAN],
+           f"real roof: SKY GATE's bearer {None if b is None else b.id}; its own windows "
+           f"{[f[RS.P_WINDOW] for f in with_b[RS.P_FILLS]]} (without the bearer "
+           f"{[f[RS.P_WINDOW] for f in without[RS.P_FILLS]]}), holes and slot and its recess plan the same")
+    if b is not None:
+        report(*RB.check_plates(ctx, tower, b))
+
+
 def main():
     check_channel()
     check_beam()
     check_brace()
     check_caps()
-    check_bearer(PLAN["Ctx"](*PLAN["load_archive"]()[:2]))
+    ctx = PLAN["Ctx"](*PLAN["load_archive"]()[:2])
+    check_bearer(ctx)
+    check_real(ctx)
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
     sys.exit(1 if FAILS else 0)
 

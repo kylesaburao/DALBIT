@@ -18,12 +18,14 @@ A roof without roof_return has no bearer; one giving no line can't place the cha
 says why, and seoul_towers_roof_seat.seat_plans prints it as one NOTE line).
 
 What it lays (plan studs, z above the street; s along the beam from its foot, out from the face)
-- The beam: level and square to the face facet nearest E (its outward normal through E), in the roof's tower edge
+- The beam: level and square to the face facet nearest E, on its outward normal through E slid along the facet the
+  least (slide: SET clear) that keeps both plates out of the neighbouring facets' facade shells (their corner margins,
+  seoul_towers_fill_cuts.shell_cut) at every height they span, so the facade outside the bearer's own holes stays as
+  it is; E stays over the beam (the slide is under half its width, or check_geometry fails). In the roof's tower edge
   section (TOWER_EDGE_W across, TOWER_EDGE_H deep), its top at the return's underside, from its plate's front face out
   to E (its end face square to it through E: the tip rests on its end, the user's drawing). Where the line's rows cross
-  it,
-  the top is a channel LINE_REVEAL clear of them along and under: a body box under the channel and a cheek box over each
-  stretch the line doesn't cross (one past the channel shorter than the beam's width is left open).
+  it, the top is a channel LINE_REVEAL clear of them along and under: a body box under the channel and a cheek box over
+  each stretch the line doesn't cross (one past the channel shorter than the beam's width is left open).
 - The knee brace: BRACE_DEG off level in the beam's vertical plane, brace_w(dims) across and as deep, its axis meeting
   the beam's underside BRACE_REACH out from its plate's front face. Its two cut ends: a box between its square end
   faces and one right-angled wedge at each end filling to the beam's underside and to the plate (the roof springer's
@@ -42,14 +44,18 @@ API
         wedges [(corner, a, b)] (3-D right triangles), brace_contact (z0, z1) on the face; a box is the seat's
         {ENV_C, ENV_S, ENV_YAW} upright box
     bearer(tower, tip, section, line, dims) -> Bearer: the bearer under tip E (x, y, deck z) of a return of section (w,
-        h); raises ValueError when the brace's plate meets a floor line or the channel reaches the beam's bottom
+        h); raises ValueError when the brace's plate meets a floor line, the channel reaches the beam's bottom or both
+        neighbouring facets need a slide
+    slide(tower, k, f, plates) -> studs along f (facet k's unit direction, square to the plates): the least move, SET
+        clear, that takes the plates out of facets k - 1's and k + 1's facade shells at every height they span (0 when
+        they are clear)
     bearer_of(ctx, roof, tower) -> (Bearer or None, note or None)
     boxes(b) -> [box]: its upright boxes and the brace's upright bound (the facade's cuts take the plates alone)
     build(rows, b, meta, model): its rows (FIN_FIN bronze, FIN_BRASS caps, structural)
     checks(ctx, tables, view, plans) -> [(passed, message)]: per plan holding a bearer, its geometry (square, level,
         top at the return's underside, E over it, the brace's angle and reach), its plates wholly on the face's plain
-        stretch and clear of the floor lines, the channel clear of the line, its rows built, meeting no other Towers row
-        and no facade rule outside the windows
+        stretch, out of every other facet's facade shell and clear of the floor lines, the channel clear of the line,
+        its rows built, meeting no other Towers row and no facade rule outside the windows
 The suite: python3 studio/context/tests/seoul_towers_roof_brace_test.py
 """
 import importlib
@@ -151,6 +157,54 @@ def _plate(tower, k, foot, out, across, z0, z1, d):
     return _box(foot, out, s_in, s_out, across, z0, z1), s_out
 
 
+def _plates(tower, k, foot, out, d, bottom, top, bw):
+    """(beam plate, its front face's s, brace plate, its front face's s) on facet k at foot."""
+    ew, margin = d[DIM_EDGE_W], RS.SHOE_MARGIN
+    plate, s0 = _plate(tower, k, foot, out, ew + 2 * margin, bottom - margin, top + margin, d)
+    a_rad = math.radians(BRACE_DEG)
+    hit_z, half = bottom - BRACE_REACH * math.tan(a_rad), bw / 2 / math.cos(a_rad)
+    bplate, bs = _plate(tower, k, foot, out, bw + 2 * margin, hit_z - half - margin, hit_z + half + margin, d)
+    return plate, s0, bplate, bs
+
+
+def _along(p, g):
+    return p[0] * g[0] + p[1] * g[1]
+
+
+def _clear_of(tower, k, o, g, plates):
+    """How far the plates (their across axis along unit g) move along g to leave facet o's facade shell at every
+    height they span: the farthest point along g of that shell inside their sweep along g (facet k's length), less
+    their own nearest; 0 when the sweep misses it."""
+    need = 0.0
+    for pl in plates:
+        z0, z1 = RS.box_z(pl)
+        (cx, cy, cz), (sd, sa, sz) = pl[RS.ENV_C], pl[RS.ENV_S]
+        back = min(_along(p, g) for p in RS.box_rect(pl))
+        for z in RS.levels(tower, z0, z1):
+            poly = ST.envelope(tower, z)
+            n = len(poly)
+            reach = math.dist(poly[k % n], poly[(k + 1) % n])
+            swept = dict(pl, **{RS.ENV_C: (cx + g[0] * reach / 2, cy + g[1] * reach / 2, cz),
+                                RS.ENV_S: (sd, sa + reach, sz)})
+            cut = RS.loft_shell_cut(poly, o % n, RS.box_rect(swept))
+            if cut:
+                need = max(need, max(_along(q, g) for q in cut) - back)
+    return need
+
+
+def slide(tower, k, f, plates):
+    away_next = _clear_of(tower, k, k + 1, (-f[0], -f[1]), plates)
+    away_prev = _clear_of(tower, k, k - 1, f, plates)
+    if away_next > 0.0 and away_prev > 0.0:
+        raise ValueError(f"seoul_towers_roof_brace: {tower['key']}'s plates on facet {k} meet both neighbouring "
+                         f"facets' shells ({away_prev:.3f} and {away_next:.3f} studs in)")
+    if away_next > 0.0:
+        return -(away_next + ST.SET)
+    if away_prev > 0.0:
+        return away_prev + ST.SET
+    return 0.0
+
+
 def _caps(plate, out, d):
     """The plate's four caps, one diameter in from its sides, on its front face: [(centre, axis)]."""
     if d[DIM_BOLTS] != len(CAP_SIGNS):
@@ -240,19 +294,17 @@ def _brace(foot, out, s_face, bottom, w):
 
 def bearer(tower, tip, section, line, dims, bearer_id=""):
     d = _dims(dims)
-    ew, eh, margin = d[DIM_EDGE_W], d[DIM_EDGE_H], RS.SHOE_MARGIN
+    ew, eh = d[DIM_EDGE_W], d[DIM_EDGE_H]
     top = tip[2] - section[1]
     bottom = top - eh
     k, a, f, out = _facet(tower, tip, (top + bottom) / 2)
+    bw = brace_w(dims)
     t = (tip[0] - a[0]) * f[0] + (tip[1] - a[1]) * f[1]
+    t += slide(tower, k, f, _plates(tower, k, (a[0] + f[0] * t, a[1] + f[1] * t), out, d, bottom, top, bw)[::2])
     foot = (a[0] + f[0] * t, a[1] + f[1] * t)
     end = (tip[0] - foot[0]) * out[0] + (tip[1] - foot[1]) * out[1]
-    plate, s0 = _plate(tower, k, foot, out, ew + 2 * margin, bottom - margin, top + margin, d)
+    plate, s0, bplate, bs = _plates(tower, k, foot, out, d, bottom, top, bw)
     channel, channel_z = channel_of(foot, out, ew / 2, top, line)
-    bw = brace_w(dims)
-    a_rad = math.radians(BRACE_DEG)
-    hit_z, half = bottom - BRACE_REACH * math.tan(a_rad), bw / 2 / math.cos(a_rad)
-    bplate, bs = _plate(tower, k, foot, out, bw + 2 * margin, hit_z - half - margin, hit_z + half + margin, d)
     p0, p1, wedges, contact = _brace(foot, out, bs, bottom, bw)
     plates = [plate, bplate]
     caps = [c for pl in plates for c in _caps(pl, out, d)]
@@ -387,23 +439,36 @@ def _room(fb, b, plate, z):
     return None
 
 
+def _other_shells(tower, b, plate):
+    """[(facet, z)]: the loft's facets other than b.facet whose facade shell (seoul_towers_roof_seat.loft_shell_cut,
+    its corner margins included) the plate meets at a height it spans."""
+    z0, z1 = RS.box_z(plate)
+    rect = RS.box_rect(plate)
+    out = []
+    for z in RS.levels(tower, z0, z1):
+        poly = ST.envelope(tower, z)
+        out += [(o, round(z, 2)) for o in range(len(poly)) if o != b.facet and RS.loft_shell_cut(poly, o, rect)]
+    return out
+
+
 def check_plates(ctx, tower, b):
-    """Each plate wholly on its facet's plain stretch (the stepped outline's edge on the loft's facet) at every height it
-    spans, its front NODE_T proud, and off every floor line."""
+    """Each plate wholly on its facet's plain stretch (the stepped outline's edge on the loft's facet) at every height
+    it spans, its front NODE_T proud, out of every other facet's facade shell, and off every floor line."""
     fb = RS.face_band(ctx, tower["key"], ST.LOBBY_TOP, tower["top"])
-    rooms, off, floors = [], [], []
+    rooms, off, floors, others = [], [], [], []
     for pl in b.plates:
         z0, z1 = RS.box_z(pl)
+        others += _other_shells(tower, b, pl)
         got = [_room(fb, b, pl, z) for z in RS.levels(tower, z0, z1)]
         if any(g is None for g in got):
             off.append((round(z0, 2), round(z1, 2)))
             continue
         rooms.append((round(pl[RS.ENV_S][1], 3), round(min(min(g) for g in got), 3)))
         floors += [z for _, z in ST.floor_lines(tower) if ST.floor_extent(z)[0] < z1 and ST.floor_extent(z)[1] > z0]
-    return (not off and not floors and len(rooms) == len(b.plates),
+    return (not off and not floors and not others and len(rooms) == len(b.plates),
             f"{b.tower} bearer: plates (width, least free length each side) {rooms} wholly on facet {b.facet}'s plain "
             f"stretch at every height ({off} not), the member's footprint and SHOE_MARGIN {RS.SHOE_MARGIN} round it; "
-            f"on floor lines {floors}")
+            f"in other facets' shells at (facet, z) {others}; on floor lines {floors}")
 
 
 def check_channel(b, line):

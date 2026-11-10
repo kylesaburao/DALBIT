@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The roof seat's checks (brief 42, s4; answers 127 and 142), for seoul_towers_roof_seat.checks: every spring has its
 shoe in the rows; no shoe meets another Towers row or the facade rule's parts outside every window; each shoe seats on
-an exposed rig member's face (its back on the face, answer 142) or in the facade (its spring on or outside
+an exposed rig member's face (its back wholly on the face, answer 142) or in the facade (its spring on or outside
 face_band's stepped outline, a corner inside it, brief 46 item 15); every roof envelope clears every Towers row and the rule's
 facade (touching a face is allowed: that is where a member lands on its shoe); where the roof's edge stands SLOT_W
 off the (stepped) outline through the roof's band below it (seoul_towers_roof_seat.slot_gap) and no spine passes, the
@@ -21,6 +21,7 @@ API
     plan_dist(poly, p) -> studs: plan point p's distance from the closed polygon's edges (seoul_towers_roof_seat's)
     tower_windows(tables, key) -> [window]: the tower's facade windows in the Facade table
     seat_of(shoe, faces) -> member face or None: the exposed member face the shoe's back sits on
+    seats_wholly(shoe, face) -> bool: the shoe's whole back face lies on the face (between its ends and heights)
     slot_points(plan) -> [(x, y, z)]: the plan's lit slot points on the glass line (its own windows' and the recess's)
     check_slot_reach(ctx, roof, plans) -> [(passed, message)]: every slot point near the roof edge (none left where the
         edge no longer runs)
@@ -187,12 +188,18 @@ def tower_windows(tables, key):
     return next((f.get("windows", []) for f in tables.get("Facade", {}).get("towers", []) if f["key"] == key), [])
 
 
-def seat_of(shoe, faces):
-    """The member face (seoul_towers_roof_seat.member_face) the shoe's back face sits on (answer 142: square to it,
-    within FIT_TOL of its plane and between its ends), or None: the shoe sits in the facade."""
+def _back(shoe):
+    """(the shoe's back face's plan centre, its unit plan direction)."""
     yaw = math.radians(shoe[RS.ENV_YAW])
     d = (math.cos(yaw), math.sin(yaw))
-    back = (shoe[RS.ENV_C][0] - d[0] * shoe[RS.ENV_S][0] / 2, shoe[RS.ENV_C][1] - d[1] * shoe[RS.ENV_S][0] / 2)
+    return (shoe[RS.ENV_C][0] - d[0] * shoe[RS.ENV_S][0] / 2, shoe[RS.ENV_C][1] - d[1] * shoe[RS.ENV_S][0] / 2), d
+
+
+def seat_of(shoe, faces):
+    """The member face (seoul_towers_roof_seat.member_sides' record) the shoe's back face sits on (answer 142: square
+    to it, within FIT_TOL of its plane and its back's centre between its ends), or None: the shoe sits in the
+    facade."""
+    back, d = _back(shoe)
     for f in faces:
         a, b, n = f[RS.MF_A], f[RS.MF_B], f[RS.MF_OUT]
         ln = math.dist(a, b)
@@ -201,6 +208,20 @@ def seat_of(shoe, faces):
         if on and 0 <= t <= 1 and d[0] * n[0] + d[1] * n[1] >= 1 - SQUARE_TOL:
             return f
     return None
+
+
+def seats_wholly(shoe, face):
+    """The shoe's whole back face on the member face: both its plan ends between the face's ends and its heights
+    within the face's, within FIT_TOL."""
+    back, d = _back(shoe)
+    a, b = face[RS.MF_A], face[RS.MF_B]
+    ln = math.dist(a, b)
+    half = shoe[RS.ENV_S][1] / 2
+    ts = [((back[0] + d[1] * i * half - a[0]) * (b[0] - a[0]) + (back[1] - d[0] * i * half - a[1]) * (b[1] - a[1]))
+          / (ln * ln) for i in (-1, 1)]
+    z0, z1 = RS.box_z(shoe)
+    return (all(-FIT_TOL / ln <= t <= 1 + FIT_TOL / ln for t in ts) and z0 >= face[RS.MF_Z0] - FIT_TOL
+            and z1 <= face[RS.MF_Z1] + FIT_TOL)
 
 
 def _in_facade(shoe, spring, outline):
@@ -213,17 +234,19 @@ def _in_facade(shoe, spring, outline):
 
 
 def check_seats(ctx, plans):
-    """Each shoe seats on a member face (its back on the face) or in the facade (_in_facade, on face_band's stepped
-    outline)."""
+    """Each shoe seats wholly on a member's face (its back on the face, any side of the member: seats_wholly) or in
+    the facade (_in_facade, on face_band's stepped outline)."""
     out = []
     for p in plans:
         t = p[RS.P_TOWER]
         fb = RS.face_band(ctx, t["key"], ST.LOBBY_TOP, t["top"])
         seats, loose, offs = {}, [], {}
         for shoe, spring in p[RS.P_SHOES]:
-            face = seat_of(shoe, fb[RS.FB_MEMBER_FACES])
+            face = seat_of(shoe, fb[RS.FB_MEMBER_SIDES])
             seated, off = _in_facade(shoe, spring, fb[RS.FB_OUTLINE_AT](spring[RS.SP_POINT][2]))
-            if face is not None:
+            if face is not None and not seats_wholly(shoe, face):
+                loose.append(spring[RS.SP_ROLE])
+            elif face is not None:
                 seats[spring[RS.SP_ROLE]] = face[RS.MF_ID]
             elif not seated:
                 loose.append(spring[RS.SP_ROLE])
@@ -231,8 +254,8 @@ def check_seats(ctx, plans):
                 seats[spring[RS.SP_ROLE]] = "facade"
                 offs[spring[RS.SP_ROLE]] = round(off, 3)
         out.append((not loose, f"{t['key']} shoes seat on {seats} (springs off the outline by {offs}, a corner of each "
-                               f"shoe inside it); {loose} on neither a member's face nor the (stepped) "
-                               f"facade"))
+                               f"shoe inside it); {loose} on neither a member's face (wholly) nor the "
+                               f"(stepped) facade"))
     return out
 
 
