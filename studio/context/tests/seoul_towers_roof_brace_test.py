@@ -24,6 +24,7 @@ sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_roof as ROOF  # noqa: E402
 import seoul_roof_dims as RD  # noqa: E402
+import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_roof_brace as RB  # noqa: E402
@@ -32,6 +33,7 @@ import seoul_towers_rows as TR  # noqa: E402
 
 FAILS = []
 EPS = 1e-9
+PART_META = SR.FIELDS[SR.KEY_PARTS].index("meta")   # a Parts row's Meta field (seoul_rows.FIELDS' name)
 TIP_TOWER, TIP_FACET = "SkyGate", 1    # the user's: the bearer stands on SKY GATE's nose facet
 TIP_DECK, TIP_OUT = 105.0, 29.0        # the stub return's deck line and its tip's distance out from the facet
 TIP_SECTION = (RD.EDGE_W, RD.EDGE_H)
@@ -201,8 +203,13 @@ def check_bearer(ctx):
         report(ok, msg)
     check_slide(ctx, tower, b, tip)
     rows = ctx.rows()
-    RB.build(rows, b, 0, rows.model("Probe"))
-    report(rows.count() == RB.part_count(b), f"build: {rows.count()} rows (part_count {RB.part_count(b)})")
+    metas = {c: rows.meta(b.id, ST.GROUP, c, b.tower) for c in (RB.BEARER_ROLE, RB.BEARER_BEAM_ROLE)}
+    RB.build(rows, b, metas.__getitem__, rows.model("Probe"))
+    beam_rows = sum(1 for i in range(1, rows.count() + 1)
+                    if rows.part(i)[PART_META] == metas[RB.BEARER_BEAM_ROLE])
+    report(rows.count() == RB.part_count(b) and beam_rows == len(b.beam),
+           f"build: {rows.count()} rows (part_count {RB.part_count(b)}), {beam_rows} of them the beam's under "
+           f"BEARER_BEAM_ROLE (its {len(b.beam)} boxes), the rest under BEARER_ROLE")
     floor = next(z for _, z in ST.floor_lines(tower) if z > ST.LOBBY_TOP + RD.TOWER_EDGE_H)
     report(raises(lambda: RB.bearer(tower, (tip[0], tip[1], floor + TIP_SECTION[1] + RD.TOWER_EDGE_H / 2),
                                     TIP_SECTION, [], RD)),

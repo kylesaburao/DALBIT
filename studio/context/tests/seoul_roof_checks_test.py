@@ -2,7 +2,8 @@
 """Offline test of studio/context/seoul_roof_checks.py (the stadium roof's whole-section checks): each pure check on
 fake rows written through seoul_rows, a violating and a passing case each (the exact distance, the clearance rules,
 the wall's fork family's exception (brief 56 items 21 and 40: the rows' classes, the shoes' contact, the rib and
-tower-edge clearances, the fork lines only when a fork row is near),
+tower-edge clearances, the fork lines only when a fork row is near), SKY GATE's tip beam (seoul_roof_tower_rules:
+the return bears on it, the light line keeps the reveal, the bearer's other rows the slot),
 the terraces' headroom, the towers' outlines and slot, coplanar faces and interpenetration, the budget, the heights,
 the Lowest, the flags, the rows' owners from the section's MODULE_ROWS), then checks(ctx, ...) on the real archive: with no Roof row every line
 passes, and with one fake member over the stage the lines run against the real Stadium, Production and Towers rows.
@@ -24,6 +25,9 @@ import seoul_roof_checks as rc  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
 import seoul_roof_fork_rules as fr  # noqa: E402
+import seoul_roof_tower_rules as tr  # noqa: E402
+import seoul_towers_roof_brace as brace  # noqa: E402
+import seoul_towers_roof_seat as seat  # noqa: E402
 import seoul_rows as sr  # noqa: E402
 
 OAK, GLOW, BRASS = sr.FINISH_PALETTE + dims.OAK, sr.FINISH_PALETTE + dims.GLOW, sr.FINISH_PALETTE + dims.BRASS
@@ -82,28 +86,30 @@ def test_clearance():
     check(ok, "a drum row 46 under the roof passes: " + msg)
 
     seated = box((5, 5, 5), (4, 4, 4), zones=[SEAT])
-    glass_seat = box((5, 9, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_TOWER, zones=[SEAT])
-    ok, msg = passes(rc.clearance_lines([seated], [glass_seat], V), rc.LBL_TOWER_SEAT)
+    glass_seat = box((5, 9, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_TOWER, zones=[SEAT])
+    ok, msg = passes(rc.clearance_lines([seated], [glass_seat], V), tr.LBL_TOWER_SEAT)
     check(ok, "a Roof row touching the tower at a seat passes: " + msg)
-    deep = box((5, 7, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_TOWER, zones=[SEAT])
-    ok, msg = passes(rc.clearance_lines([seated], [deep], V), rc.LBL_TOWER_SEAT)
+    deep = box((5, 7, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_TOWER, zones=[SEAT])
+    ok, msg = passes(rc.clearance_lines([seated], [deep], V), tr.LBL_TOWER_SEAT)
     check(not ok, "a Roof row into the tower at a seat fails: " + msg)
     loose = box((50, 0, 5), (4, 4, 4))
-    glass = box((50, 5, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_TOWER)
-    ok, msg = passes(rc.clearance_lines([loose], [glass], V), rc.LBL_TOWER)
+    glass = box((50, 5, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_TOWER)
+    ok, msg = passes(rc.clearance_lines([loose], [glass], V), tr.LBL_TOWER)
     check(not ok, "a Roof row 1 stud off the glass away from the seats fails: " + msg)
-    shoe = box((50, 5, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_SHOE)
-    check(passes(rc.clearance_lines([loose], [shoe], V), rc.LBL_TOWER_SEAT)[0],
+    shoe = box((50, 5, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_SHOE)
+    check(passes(rc.clearance_lines([loose], [shoe], V), tr.LBL_TOWER_SEAT)[0],
           "a row beside a shoe, off every seat zone, passes (answer 127: the members land in the shoes)")
-    shoe_in = box((5, 7, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_SHOE)
-    check(not passes(rc.clearance_lines([seated], [shoe_in], V), rc.LBL_TOWER_SEAT)[0], "a row 2 into a shoe fails")
-    check(rc.tower_tag("house.skyscrapers.roofseat_shoe.001") == rc.PEER_SHOE
-          and rc.tower_tag("house.skyscrapers.roofseat_slab_edge.001") == rc.PEER_TOWER and rc.tower_tag("") == rc.PEER_TOWER,
-          "tower_tag tells a shoe's rows from the tower's others")
+    shoe_in = box((5, 7, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_SHOE)
+    check(not passes(rc.clearance_lines([seated], [shoe_in], V), tr.LBL_TOWER_SEAT)[0], "a row 2 into a shoe fails")
+    shoe_id, bearer_id = "house.skyscrapers.%s.001" % seat.SHOE_ROLE, "house.skyscrapers.%s.001" % brace.BEARER_ROLE
+    check(tr.tower_tag(shoe_id, seat.SHOE_ROLE) == tr.PEER_SHOE
+          and tr.tower_tag(bearer_id, brace.BEARER_BEAM_ROLE) == tr.PEER_BEARER
+          and tr.tower_tag(bearer_id, brace.BEARER_ROLE) == tr.PEER_TOWER and tr.tower_tag("", "") == tr.PEER_TOWER,
+          "tower_tag tells a shoe's rows and the tip beam's from the tower's others (the bearer's plates and brace)")
     check(rc.grown_zones([(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)], 2.0) == [(-2.0, -2.0, -2.0, 3.0, 3.0, 3.0)],
           "grown_zones grows a zone on every side")
-    glass_far = box((50, 7, 5), (4, 4, 4), owner="Towers", tag=rc.PEER_TOWER)
-    check(passes(rc.clearance_lines([loose], [glass_far], V), rc.LBL_TOWER)[0], "3 studs off the glass passes")
+    glass_far = box((50, 7, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_TOWER)
+    check(passes(rc.clearance_lines([loose], [glass_far], V), tr.LBL_TOWER)[0], "3 studs off the glass passes")
 
     ring = box((0, 0, 85), (4, 4, 4), owner="Production", tag=rc.PEER_RING)
     check(not passes(rc.clearance_lines([roof_row], [ring], V), rc.LBL_RING)[0], "a ring 11 under the roof fails")
@@ -137,6 +143,31 @@ FAMILY = fr.Family((FORK_PREFIX,), C_SHOE, 8.0, 4.0)
 VF = V._replace(rib=FAMILY.rib, tower_edge=FAMILY.tower_edge, reveal=edges.LINE_REVEAL)
 
 
+def test_bearer():
+    """SKY GATE's tip beam: the return may bear on it, the light line keeps the reveal, its plates keep the slot."""
+    vb = V._replace(reveal=edges.LINE_REVEAL)
+    beam = box((50, 0, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_BEARER)
+    on = box((50, 0, 9), (4, 4, 4))
+    check(passes(rc.clearance_lines([on], [beam], vb), tr.LBL_TOWER_SEAT)[0],
+          "the return bearing on the tip beam passes")
+    into = box((50, 0, 8.5), (4, 4, 4))
+    check(not passes(rc.clearance_lines([into], [beam], vb), tr.LBL_TOWER_SEAT)[0], "a row 0.5 into the tip beam fails")
+    for tag in tr.LINE_TAGS:
+        line = box((50, 0, 7.1), (4, 4, 0.2), tag=tag)
+        check(not passes(rc.clearance_lines([line], [beam], vb), tr.LBL_BEARER_LINE)[0],
+              "a %s row on the tip beam fails the line's reveal" % tag)
+        clear = box((50, 0, 7.1 + edges.LINE_REVEAL), (4, 4, 0.2), tag=tag)
+        check(passes(rc.clearance_lines([clear], [beam], vb), tr.LBL_BEARER_LINE)[0],
+              "a %s row LINE_REVEAL over the tip beam passes" % tag)
+    plate = box((50, 0, 8), (4, 4, 4), owner="Towers", tag=tr.PEER_TOWER)
+    check(not passes(rc.clearance_lines([on], [plate], vb), tr.LBL_TOWER)[0],
+          "a bearer plate (a tower row) 1 under a Roof row fails the slot")
+    check(tr.roof_class(edges.H_RETURN, edges.C_LINE, edges.H_RETURN, rc.MOUTH_TRIM) == tr.ROOF_RETURN_TRIM
+          and tr.roof_class(edges.H_RETURN, edges.C_BEAM, edges.H_RETURN, rc.MOUTH_TRIM) == ""
+          and tr.roof_class(edges.H_MOUTH, edges.C_LINE, edges.H_RETURN, rc.MOUTH_TRIM) == "",
+          "roof_class tells the return's trim from its beam and from a mouth's rows")
+
+
 def test_fork_classes():
     roles = rc.ROOF_ROLES
     check(fr.roof_class(edges.H_MOUTH, edges.C_BEAM, roles) == fr.ROOF_MOUTH_BEAM
@@ -159,16 +190,17 @@ def test_fork_classes():
         meta = w.meta("house.stadium.wall.001", "stadium", comp, "Stadium")
         w.box(0, 0, 0, 1, 1, 1, finish=OAK, meta=meta, model=model)
     region = (-10.0, -10.0, -10.0, 10.0, 10.0, 10.0)
-    got = rc.peer_solids(w.tables(), rc.STADIUM, lambda _: rc.PEER_DRUM, region, 1.0, (), FAMILY)
+    got = rc.peer_solids(w.tables(), rc.STADIUM, lambda *_: rc.PEER_DRUM, region, 1.0, (), FAMILY)
     check([x.tag for x in got] == [fr.PEER_FORK_SHOE, fr.PEER_FORK, rc.PEER_DRUM], "peer_solids classes the family's "
           "rows and leaves the others to tag_of: %s" % [x.tag for x in got])
-    got = rc.peer_solids(w.tables(), rc.STADIUM, lambda _: rc.PEER_DRUM, region, 1.0, ())
+    got = rc.peer_solids(w.tables(), rc.STADIUM, lambda *_: rc.PEER_DRUM, region, 1.0, ())
     check(all(x.tag == rc.PEER_DRUM for x in got), "without the family every row is the drum's")
     w = sr.RowWriter()
     for role, comp in ((edges.H_MOUTH, edges.C_BEAM), (edges.H_MOUTH, edges.C_LINE_FILL),
-                       (edges.H_TOWER, edges.C_TOWER_EDGE), ("rib", edges.C_BEAM)):
+                       (edges.H_TOWER, edges.C_TOWER_EDGE), ("rib", edges.C_BEAM), (edges.H_RETURN, edges.C_LINE)):
         w.box(0, 0, 0, 1, 1, 1, finish=OAK, meta=w.meta(edges.HOUSE_ID % (role, 1), "roof", comp, "Roof"), model=0)
-    check(rc.roof_tags(w.tables()) == {1: fr.ROOF_MOUTH_BEAM, 2: fr.ROOF_MOUTH_TRIM, 3: fr.ROOF_TOWER_EDGE},
+    check(rc.roof_tags(w.tables()) == {1: fr.ROOF_MOUTH_BEAM, 2: fr.ROOF_MOUTH_TRIM, 3: fr.ROOF_TOWER_EDGE,
+                                       5: tr.ROOF_RETURN_TRIM},
           "roof_tags reads the edges' roles and components")
     forks = type("Forks", (), {"FAMILY": type("F", (), {"MODEL_PREFIX": FORK_PREFIX, "TOP_SHOE": C_SHOE}),
                                "RIB_CLEAR": "rib", "TOWER_EDGE_CLEAR": "edge",
@@ -383,6 +415,7 @@ def test_real(plan, ctx):
 def main():
     test_distance()
     test_clearance()
+    test_bearer()
     test_fork_classes()
     test_fork_clearance()
     test_terraces()
