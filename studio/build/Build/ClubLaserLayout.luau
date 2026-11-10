@@ -8,16 +8,16 @@
 --   - the yoke unit (the stacks', today's lasers): Club.laser's seven parts, a Base plate (the yoke's thickness), two
 --     YokeArms either side of the Emitter, two cooling Fins on the emitter's far side and the Lens on its front;
 --   - the bar unit (the booth's and the walls', brief 51 item 48; Kit.Detail's bar unit gives the rule): a Base plate,
---     a level Housing across the aim on it and a row of lenses on the housing's front face at its mid-height, one per
---     beam the unit builds, LASER_UNIT_PITCH apart: the middle one the Lens, its row-mates LensRow pieces of the same
---     glass.
+--     a Stem (HANG_BOLT_L long) from its centre to a level Housing across the aim, and the row of LASER_UNIT_LENSES
+--     lenses on the housing's front face at its mid-height, LASER_UNIT_PITCH apart: the centre one the Lens, its
+--     row-mates LensRow pieces of the same glass.
 -- Standing, a unit's base lies on the mount face and its body above it; hung, the base lies under the mount face and the
 -- body below it.
 --   ClubLaserLayout.Names, .Shape, .Role                 -- the pieces' names (the lens's BuildNames.Rig.Lens), shapes
 --                                                           and finish roles
 --   ClubLaserLayout.dimsOf(detail) -> Dims             -- the sizes from Kit.Detail (its keys below, beside each field)
 --   ClubLaserLayout.yoke(d) -> Unit                      -- the yoke unit
---   ClubLaserLayout.barUnit(d, lenses) -> Unit           -- the bar unit with that many lenses (odd: a middle Lens)
+--   ClubLaserLayout.barUnit(d) -> Unit                   -- the bar unit
 --   ClubLaserLayout.lensAhead(d) -> number               -- the yoke unit's lens centre ahead of its centre
 --   ClubLaserLayout.lensRise(d) -> number                -- its lens centre over (standing) or under (hung) the mount face
 --   ClubLaserLayout.unit(d, x, y, z, yaw, hung) -> ({Piece}, Point)
@@ -57,8 +57,14 @@ export type Dims = {
 	armT: number,
 	barW: number,
 	barH: number,
-	-- the bar unit's lens pitch (LASER_UNIT_PITCH)
+	-- the bar unit: its housing's length, height and depth (LASER_UNIT_L, LASER_UNIT_H, LASER_UNIT_D), its lenses' count
+	-- and pitch (LASER_UNIT_LENSES, LASER_UNIT_PITCH) and its stem's section (LASER_STAND; its length is boltL)
+	unitL: number,
+	unitH: number,
+	unitD: number,
+	lenses: number,
 	pitch: number,
+	stem: number,
 	-- the hang bolt and the halo's hanger: bolt length and radius (HANG_BOLT_L, HANG_BOLT_R), the cable's radius
 	-- (RIG_CABLE_R), the ceiling cup's radius and height (HALO_CUP_R, HALO_CUP_H)
 	boltL: number,
@@ -80,7 +86,12 @@ export type Detail = {
 	CLAMP_T: number,
 	LASER_BAR_W: number,
 	LASER_BAR_H: number,
+	LASER_UNIT_L: number,
+	LASER_UNIT_H: number,
+	LASER_UNIT_D: number,
+	LASER_UNIT_LENSES: number,
 	LASER_UNIT_PITCH: number,
+	LASER_STAND: number,
 	HANG_BOLT_L: number,
 	HANG_BOLT_R: number,
 	RIG_CABLE_R: number,
@@ -120,6 +131,7 @@ ClubLaserLayout.Names = table.freeze({
 	Fin = "Fin",
 	Emitter = "Emitter",
 	Housing = "Housing",
+	Stem = "Stem",
 	Lens = BuildNames.Rig.Lens,
 	LensRow = "LensRow",
 	BracketArm = "BracketArm",
@@ -196,7 +208,12 @@ function ClubLaserLayout.dimsOf(detail: Detail): Dims
 		armT = detail.CLAMP_T,
 		barW = detail.LASER_BAR_W,
 		barH = detail.LASER_BAR_H,
+		unitL = detail.LASER_UNIT_L,
+		unitH = detail.LASER_UNIT_H,
+		unitD = detail.LASER_UNIT_D,
+		lenses = detail.LASER_UNIT_LENSES,
 		pitch = detail.LASER_UNIT_PITCH,
+		stem = detail.LASER_STAND,
 		boltL = detail.HANG_BOLT_L,
 		boltR = detail.HANG_BOLT_R,
 		cableR = detail.RIG_CABLE_R,
@@ -246,29 +263,27 @@ function ClubLaserLayout.yoke(d: Dims): Unit
 	}
 end
 
--- the bar unit's pieces (the header), n lenses along a housing of length n * pitch
-local function barPieces(
-	d: Dims,
-	n: number,
-	x: number,
-	y: number,
-	z: number,
-	yaw: number,
-	hung: boolean
-): ({ Piece }, Point)
+-- the bar unit's plate: the stem's section and a plate's thickness either side (the yoke base's rule)
+local function barPlate(d: Dims): number
+	return d.stem + 2 * d.yoke
+end
+
+-- the bar unit's pieces (the header), its mount face centred on (x, y, z)
+local function barPieces(d: Dims, x: number, y: number, z: number, yaw: number, hung: boolean): ({ Piece }, Point)
 	local s = if hung then -1 else 1
-	local h, t = d.height, d.yoke
-	local long = n * d.pitch
-	local zc = t + h / 2
+	local h, t, stem, plate = d.unitH, d.yoke, d.boltL, barPlate(d)
+	local zc = t + stem + h / 2
 	local function at(a: number, b: number, dz: number): Point
 		return local3(x, y, z, yaw, a, b, s * dz)
 	end
 	local pieces = {
-		box(N.Base, ROLE.Housing, at(0, 0, t / 2), h + 2 * t, long, t, yaw),
-		box(N.Housing, ROLE.Housing, at(0, 0, zc), h, long, h, yaw),
+		box(N.Base, ROLE.Housing, at(0, 0, t / 2), plate, plate, t, yaw),
+		box(N.Stem, ROLE.Housing, at(0, 0, t + stem / 2), d.stem, d.stem, stem, yaw),
+		box(N.Housing, ROLE.Housing, at(0, 0, zc), d.unitD, d.unitL, h, yaw),
 	}
-	local ahead = h / 2 + d.line / 2
+	local ahead = d.unitD / 2 + d.line / 2
 	local lens = at(ahead, 0, zc)
+	local n = d.lenses
 	for k = 1, n do
 		local name = if 2 * k == n + 1 then N.Lens else N.LensRow
 		local p = at(ahead, (k - (n + 1) / 2) * d.pitch, zc)
@@ -277,19 +292,19 @@ local function barPieces(
 	return pieces, lens
 end
 
-function ClubLaserLayout.barUnit(d: Dims, lenses: number): Unit
-	assert(lenses % 2 == 1, "ClubLaserLayout.barUnit: an even row of lenses has no middle Lens")
-	local h, t = d.height, d.yoke
+function ClubLaserLayout.barUnit(d: Dims): Unit
+	assert(d.lenses % 2 == 1, "ClubLaserLayout.barUnit: an even row of lenses has no centre Lens")
+	local plate = barPlate(d)
 	return {
-		ahead = h / 2 + d.line / 2,
-		rise = t + h / 2,
-		-- the base's back edge
-		back = h / 2 + t,
-		-- under the base's ends, to its front edge
-		armFront = h / 2 + t,
-		armSide = lenses * d.pitch / 2 - t / 2,
+		ahead = d.unitD / 2 + d.line / 2,
+		rise = d.yoke + d.boltL + d.unitH / 2,
+		-- the housing's back face
+		back = d.unitD / 2,
+		-- under the plate's sides, to its front edge
+		armFront = plate / 2,
+		armSide = plate / 2 - d.yoke / 2,
 		pieces = function(x: number, y: number, z: number, yaw: number, hung: boolean): ({ Piece }, Point)
-			return barPieces(d, lenses, x, y, z, yaw, hung)
+			return barPieces(d, x, y, z, yaw, hung)
 		end,
 	}
 end

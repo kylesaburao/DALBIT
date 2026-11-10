@@ -10,7 +10,7 @@
 --   ClubLasers.make(name, pieces, beams) -> Model     -- a laser from its pieces, with its lens's Origin, targets and beams
 --   ClubLasers.eclipse(m, zStack, zCeil)
 --     the twelve lasers into model m, each with its mount, the booth's and the walls' the bar unit (brief 51 item 48;
---     ClubLaserLayout.barUnit, a lens per beam of its set) and the stacks' the yoke unit: the booth's four
+--     ClubLaserLayout.barUnit) and the stacks' the yoke unit: the booth's four
 --     (Plan.CLUB_LASERS_BOOTH) hung under one slim
 --     bar (a part of m, LaserBar) between the speaker stacks' inner faces (Plan.DJ_CLUB_SPEAKERS) through the units'
 --     centres, its top at zStack (the stacks' tops), each on its own hang bolt; the
@@ -128,7 +128,7 @@ local function booth(m: Model, d: ClubLaserLayout.Dims, zTop: number)
 	local yaw = rows[1][YAW]
 	assert(math.abs(math.sin(math.rad(yaw))) < 1e-9, "ClubLasers: the booth's lasers don't aim across the stacks' line")
 	local beams = RIG.Sets[SETS.Booth].Beams
-	local u = ClubLaserLayout.barUnit(d, beams)
+	local u = ClubLaserLayout.barUnit(d)
 	local x = ClubLaserLayout.centreOf(u, lenses[1], yaw)
 	local south, north = Plan.DJ_CLUB_SPEAKERS[1], Plan.DJ_CLUB_SPEAKERS[2]
 	local bar, units = ClubLaserLayout.bar(d, u, lenses, yaw, { x, south[4] }, { x, north[2] }, zTop)
@@ -142,7 +142,7 @@ function ClubLasers.eclipse(m: Model, zStack: number, zCeil: number)
 	local d = ClubLasers.dims()
 	booth(m, d, zStack)
 	local wallBeams = RIG.Sets[SETS.Walls].Beams
-	local u = ClubLaserLayout.barUnit(d, wallBeams)
+	local u = ClubLaserLayout.barUnit(d)
 	for k, t in Plan.CLUB_LASERS_WALL do
 		local pieces = if t[FACE] == PENDANT_FACE
 			then ClubLaserLayout.pendant(d, u, point(t), t[YAW], zCeil)

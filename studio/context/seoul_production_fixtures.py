@@ -6,7 +6,8 @@ s3's seoul_production.py calls it with its own tables.
 API
     rows(rs, tables) -> {"Rig": Models index, "Sensors": Models index, "PartsByFamily": {family: [parts per unit]}}
         rs a seoul_rows.RowWriter; tables the section's Production tables, read only through the adapter below
-        (Fixtures, Sensors, Monitors, Names, Detail.LaserMinZ, Finish, Spots.Floor and Mounts). Raises ValueError on
+        (Fixtures, Sensors, Monitors, Names, Detail.LaserMinZ, Detail.Fixture (a bar unit's projector, PROJECTOR),
+        Finish, Spots.Floor and Mounts). Raises ValueError on
         a row it can't build (an unknown family, a head or LED bar not at rest straight down, a laser below
         LaserMinZ, a monitor under the floor, a repeated binding key, a mount it has no surface for, can't reach or
         has no room under) or on a model whose own parts (rs.parts_in) pass MODEL_PART_CAP.
@@ -16,10 +17,13 @@ API
     laser_ray(position, yaw, elevation, reach, min_z) -> (unit direction, length)   one built beam: from its lens along
         that plan yaw and elevation, clipped so it never drops below min_z.
     laser_rays(position, yaw, tilt, fan, rise, reach, min_z) -> [(unit direction, length)]   a laser row's built beams.
-    standing_rise() -> how far a bar unit (a new laser set's, below) standing on a top mount (MOUNT_TOP) holds its
-        Position over the mount's top: its plate and half its housing (Kit.Detail's bar unit).
-    bar_size() -> the bar unit's (x along the aim, y across, z up), its rows' Size: Kit.Detail's housing with a lens
-        per beam (LASER["BEAMS"]) LASER_UNIT_PITCH apart.
+    standing_rise(size, tilt) -> how far today's projector of that Size (Detail.Fixture[PROJECTOR]) standing on a top
+        mount (MOUNT_TOP) at that Tilt holds its Position over the mount's top: its flange, its base, the arms' reach
+        and the body's tilt about its hubs. A bar unit's lens stands there (brief 59 item 2, the user: "Keep lenses at
+        today's height").
+    bar_size() -> the bar unit's housing (x along the aim, y across, z up), its rows' Size (Kit.Detail's bar unit).
+    bar_plan(position, yaw) -> (x, y) of the bar unit's housing's plan centre for a row at that Position and Yaw, its
+        plan size bar_size's x and y along and across the Yaw.
     Mounts (in tables): {mount id: surface}, the surface each fixture's Mount offers, built by the caller from what
         the section builds before the fixtures: {"Kind": MOUNT_UNDERSIDE, "Z": z} (a ring band's underside),
         {"Kind": MOUNT_BOX, "Corners": the member part's 8 plan corners} (a column, a hanger, a cabinet),
@@ -51,10 +55,12 @@ What it builds
 - Laser: base, yoke arms and hubs, emitter body, fins, lens; attachment Origin at the lens face and Target<n> per beam,
   LASER["BEAMS"] beams fanned over the row's Fan and risen by its Rise above the aim, reaching its Reach, each clipped
   so it never drops below Detail.LaserMinZ. A ring laser hangs (base above), a pylon laser stands. A new laser set's
-  row (one with a Set, brief 51 item 48) is the bar unit instead, standing on a flange (the unit's plate) on its
-  post's top: a level housing across the aim with a row of LASER["BEAMS"] lenses on its front face at mid-height, the
-  middle one the Lens holding the Origin and the targets, its row-mates LENS_ROW parts of the same glass, unlit
-  (Kit.Detail's bar unit). A lens under LaserMinZ raises unless its row's Set is one of the tables' StageSets
+  row (one with a Set, brief 51 item 48) is the bar unit instead (Kit.Detail's bar unit): a level housing across the
+  aim with its row of lenses on its front face at mid-height, the centre one the Lens holding the Origin and the
+  targets, its row-mates LENS_ROW parts of the same glass, unlit; a stem under the housing's centre down to a flange
+  (the unit's plate) on its post's top, the flange where today's projector's flange sits (standing_rise of PROJECTOR
+  at the row's Tilt), so the lens stands at today's height. A lens under LaserMinZ raises unless its row's Set is one
+  of the tables' StageSets
   (optional, none by default: the stage sets the lens-height rule exempts, brief 51 item 70).
 - LedBar: housing along Yaw, end caps, hangers, the lens strip underneath with "kit:ClubStrobe" (a surface light).
 - Haze: flange, collar, nozzle and outlet on the cabinet top at Position (the cabinet box is the compound's), with a
@@ -116,7 +122,7 @@ PART = dict(
     PANEL="SidePanel", FIN="Fin", SNOUT="Snout", BEZEL="Bezel", LENS="Lens", EMITTER="Emitter", HOUSING="Housing",
     CAP="EndCap", HANGER="Hanger", FLANGE="Flange", COLLAR="Collar", NOZZLE="Nozzle", OUTLET="Outlet",
     CABINET="Cabinet", GRILLE="Grille", WAVEGUIDE="Waveguide", PLATE="RiggingPlate", CAN="Can", WALL_PLATE="WallPlate",
-    MAST="Mast", FOOT="BasePlate", LENS_ROW="LensRow",
+    MAST="Mast", FOOT="BasePlate", LENS_ROW="LensRow", STEM="Stem",
 )
 
 # Kit.Light kinds (light classes "kit:<kind>"), and the faces the lens parts shine from.
@@ -161,7 +167,7 @@ LASER = dict(
     LENS_T=0.05, LENS_SIDE=0.4,  # the lens's thickness of the length, its diameter of the width
     BODY_L=0.95,  # the emitter body's share of the length (the lens the rest)
     YOKE_T=0.06, GAP=0.04, HUB_T=0.05, HUB_R=0.15,
-    BASE_T=0.12, BASE_L=0.7,
+    BASE_T=0.12, BASE_L=0.7, FLANGE_T=0.06,  # FLANGE_T: a standing projector's flange under its base (standing_rise)
     FINS=5, FIN_T=0.03, FIN_H=0.12, FIN_W=0.8,
     BEAMS=5, FAN=40, RISE=10,  # beams; an outward row's degrees across the fan and each beam's rise above the aim
     MAX_REACH=300,  # studs: an outward row's reach where nothing clips it
@@ -213,12 +219,12 @@ KIT_BEAM_T = "BEAM_T"  # Kit.Detail: a head beam's core transparency
 KIT_BEAM_GLOW_T = "BEAM_GLOW_T"  # Kit.Detail: its glow's transparency
 KIT_LASER_WIDTH = "LASER_WIDTH"  # Kit.Detail: a laser beam's width
 KIT_LASER_T = "LASER_T"  # Kit.Detail: a laser beam's transparency
-# Kit.Detail's bar unit (its comment there gives the rule): the housing's height and depth, a lens's side, the lenses'
-# pitch and the plate's thickness
-KIT_UNIT_H = "LASER_H"
-KIT_UNIT_LENS = "LASER_LENS"
-KIT_UNIT_PITCH = "LASER_UNIT_PITCH"
-KIT_UNIT_PLATE = "HEAD_YOKE_T"
+# Kit.Detail's bar unit (its comment there gives the rule): the housing's length, height and depth, its lenses' count
+# and pitch, a lens's side, the stem's section and the plate's thickness
+KIT_UNIT = dict(l="LASER_UNIT_L", h="LASER_UNIT_H", d="LASER_UNIT_D", lenses="LASER_UNIT_LENSES",
+                pitch="LASER_UNIT_PITCH", lens="LASER_LENS", stem="LASER_STAND", plate="HEAD_YOKE_T")
+DETAIL_FIXTURE = "Fixture"  # Detail's fixture sizes by role (seoul_production_spots)
+PROJECTOR = "LaserProjector"  # Detail.Fixture's key of today's projector, whose standing rise holds a bar unit's lens
 KIT_ANGLE = "Angle"
 KIT_RANGE = "Range"
 KIT_NO_SHADOWS = "Shadows = false"
@@ -237,9 +243,10 @@ def _kit_detail(text, name):
 
 
 def _kit_unit(text):
-    """Kit.Detail's bar unit: {"h": the housing's height and depth, "lens": a lens's side, "pitch", "plate"}."""
-    return {"h": _kit_detail(text, KIT_UNIT_H), "lens": _kit_detail(text, KIT_UNIT_LENS),
-            "pitch": _kit_detail(text, KIT_UNIT_PITCH), "plate": _kit_detail(text, KIT_UNIT_PLATE)}
+    """Kit.Detail's bar unit by KIT_UNIT's keys: {"l", "h", "d", "lenses", "pitch", "lens", "stem", "plate"}."""
+    unit = {k: _kit_detail(text, name) for k, name in KIT_UNIT.items()}
+    unit["lenses"] = int(unit["lenses"])
+    return unit
 
 
 def _kit_light(text, kind):
@@ -311,6 +318,7 @@ class _Data:
         self.sensors = [_Point(p) for p in tables["Sensors"]]
         self.monitors = [_Point(p) for p in tables["Monitors"]]
         self.laser_min_z = float(tables["Detail"]["LaserMinZ"])
+        self.fixture_sizes = tables["Detail"].get(DETAIL_FIXTURE)  # read only by a bar unit (PROJECTOR)
         self.stage_sets = frozenset(tables.get("StageSets", ()))
         self.finish = {k: tables["Finish"][k] for k in (FINISH_BODY, FINISH_METAL, FINISH_LENS, FINISH_CABLE)}
         floor = tables["Spots"]["Floor"]
@@ -488,14 +496,19 @@ def laser_rays(position, yaw, tilt, fan, rise, reach, min_z):
     return _lasers().laser_rays(position, yaw, tilt, fan, rise, reach, min_z)
 
 
-def standing_rise():
-    """The module docstring's standing_rise: seoul_production_fixlaser's, on Kit's bar unit."""
-    return _lasers().standing_rise(_kit_unit(_kit_text()))
+def standing_rise(size, tilt):
+    """The module docstring's standing_rise: seoul_production_fixlaser's."""
+    return _lasers().standing_rise(size, tilt)
 
 
 def bar_size():
     """The module docstring's bar_size: seoul_production_fixlaser's, on Kit's bar unit."""
     return _lasers().bar_size(_kit_unit(_kit_text()))
+
+
+def bar_plan(position, yaw):
+    """The module docstring's bar_plan: seoul_production_fixlaser's, on Kit's bar unit."""
+    return _lasers().bar_plan(_kit_unit(_kit_text()), position, yaw)
 
 
 def _ledbar(u, m, row):

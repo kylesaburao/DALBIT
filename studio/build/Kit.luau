@@ -2240,15 +2240,20 @@ Kit.Detail = {
 	LASER_BAR_H = 0.3, -- and deep, its top level with the stacks' tops
 	-- the bar unit (brief 51 item 48: "slim bar units with a row of lenses, in today's lasers' housing colour and
 	-- finish"; brief 59 item 2: the stadium's Centre and Edge sets and ECLIPSE's Booth and Walls sets; the older sets
-	-- keep the yoke unit above). Today's emitter re-housed level across its aim, every size today's: a housing LASER_H
-	-- high and LASER_H deep (along the aim), as long as its row of lenses; one lens per beam the unit builds, each
-	-- LASER_LENS across and the lens glass's depth, LASER_UNIT_PITCH apart along the housing's front face at its
-	-- mid-height; the middle lens is the engine's (BuildNames.Rig.Lens, holding the beams' Origin and targets), its
-	-- row-mates the same glass, unlit; under the housing a plate HEAD_YOKE_T thick, the housing's length long and its
-	-- depth plus a plate's thickness either side (the yoke base's rule), the unit's mount face (a post's flange, a
-	-- bracket's or a hanger's seat). The finishes are today's housing's. Builders: Build/ClubLaserLayout (ECLIPSE) and
-	-- studio/context/seoul_production_fixlaser.py (the stadium, reading these entries by name)
-	LASER_UNIT_PITCH = 0.4, -- lens centre to lens centre along the bar: a lens (LASER_LENS) and a web as wide
+	-- keep the yoke unit above). The user's size (brief 59 item 2: "3.0 long x 0.6 tall"), the same in both venues: a
+	-- level housing across its aim, LASER_UNIT_LENSES lenses LASER_UNIT_PITCH apart along its front face at its
+	-- mid-height, each LASER_LENS across; the centre lens is the engine's (BuildNames.Rig.Lens, holding the beams' Origin
+	-- and targets), its row-mates the same glass, unlit. Under the housing's centre a stem of LASER_STAND's section, on a
+	-- plate HEAD_YOKE_T thick, the stem's section plus a plate's thickness either side (the yoke base's rule): the unit's
+	-- mount face (a post's top flange, a bracket's or a hanger's seat). The stem's length is the mount's: on a stadium
+	-- post the lens stands where today's projector's lens stands (the user: "Keep lenses at today's height"); on
+	-- ECLIPSE's mounts it is HANG_BOLT_L. The finishes are today's housing's. Builders: Build/ClubLaserLayout (ECLIPSE)
+	-- and studio/context/seoul_production_fixlaser.py (the stadium, reading these entries by name)
+	LASER_UNIT_L = 3.0, -- the housing's length, across its aim
+	LASER_UNIT_H = 0.6, -- its height
+	LASER_UNIT_D = 0.9, -- its depth, along its aim
+	LASER_UNIT_LENSES = 5, -- lenses along its front face
+	LASER_UNIT_PITCH = 0.6, -- lens centre to lens centre
 	-- haze machines (Plan.CLUB_HAZE_FLOOR, Plan.CLUB_HAZE): visible units with at most a very faint haze (default texture)
 	HAZE_L = 1.4,           -- body length (along its aim)
 	HAZE_W = 0.8,           -- body width
@@ -2612,11 +2617,10 @@ Kit.Detail.LASER_RISE = math.deg(math.atan2(Plan.Z_LOWER_CEIL - Plan.DJ_PLINTH -
 Kit.Detail.LASER_MAX_REACH = Vector3.new(Plan.PLATE - Plan.GLASS_IN - Plan.INT_X - Plan.INT_WALL,
 	Plan.PLATE - Plan.GLASS_IN - Plan.PARTITION_Y - Plan.PARTITION_T, Plan.Z_LOWER_CEIL - Plan.Z_LOWER).Magnitude
 -- A wall laser's bar unit stands Plan.CLUB_LASER_STANDOFF off its wall from its lens's centre (Build/ClubLasers puts
--- the lens there): its depth behind the lens (half the lens, the housing and the base's lip) leaves its back clear of
--- the deeper acoustic panels (twice ACOUSTIC_D) on the west wall, so a bracket holds it just off them.
+-- the lens there): its depth behind the lens (half the lens and the housing) leaves its back clear of the deeper
+-- acoustic panels (twice ACOUSTIC_D) on the west wall, so a bracket holds it just off them.
 assert(
-	Plan.CLUB_LASER_STANDOFF - Kit.Detail.LASER_H - Kit.Detail.HEAD_YOKE_T - Kit.Detail.CLUB_LINE / 2
-		> 2 * Kit.Detail.ACOUSTIC_D,
+	Plan.CLUB_LASER_STANDOFF - Kit.Detail.LASER_UNIT_D - Kit.Detail.CLUB_LINE / 2 > 2 * Kit.Detail.ACOUSTIC_D,
 	"Kit: a wall laser's back reaches the acoustic panels (Plan.CLUB_LASER_STANDOFF)"
 )
 -- The colour wash (item 17). A head's reach at rest: its light dies out at the pit floor (straight down from the
@@ -2625,8 +2629,18 @@ Kit.Detail.WASH_RANGE = Plan.CLUB_RIG_MIN_Z - (Plan.Z_LOWER - Plan.PIT_DEPTH)
 -- A beam's visible end: it fades out this far over the floor it aims at (ClubRig takes the pit's or the VIP
 -- ledge's), a standing head plus the laser rule's clearance, so no shaft reaches eye level.
 Kit.Detail.BEAM_HEAD_CLEAR = Plan.AVATAR_H + Kit.Detail.LASER_HEAD_CLEAR
--- The bar unit's lenses stand apart: a web between each lens and the next.
-assert(Kit.Detail.LASER_UNIT_PITCH > Kit.Detail.LASER_LENS, "Kit: LASER_UNIT_PITCH leaves no web between the lenses")
+-- The bar unit's lenses: an odd row, so one stands at the centre; a web between each lens and the next; the row and
+-- each lens inside the housing's front face.
+do
+	local d = Kit.Detail
+	assert(d.LASER_UNIT_LENSES % 2 == 1, "Kit: LASER_UNIT_LENSES is even, with no centre lens")
+	assert(d.LASER_UNIT_PITCH > d.LASER_LENS, "Kit: LASER_UNIT_PITCH leaves no web between the lenses")
+	assert(
+		(d.LASER_UNIT_LENSES - 1) * d.LASER_UNIT_PITCH + d.LASER_LENS < d.LASER_UNIT_L,
+		"Kit: the bar unit's lenses run past its housing's ends"
+	)
+	assert(d.LASER_LENS < d.LASER_UNIT_H, "Kit: a bar unit's lens is taller than its housing")
+end
 -- The haze column over the pit (the user: "it should encompass the entire dance floor"): its puffs' centres from
 -- half a puff over the pit floor up to the halo's underside, and (Build) half a puff in from the pit's rim, so the
 -- puffs fill the pit rim to rim and floor to halo and the dancers stand in it, not under it.
@@ -8578,7 +8592,7 @@ do
 			-- the parapet's top, brief 55 item 24) to the clearance plane (Clearance.OverFloor) at the floor's inner edge, the
 			-- podium's; an outward beam never crosses the DJs' walk, inside the lenses. High: steep, for the star and the
 			-- roof's sunburst and vortex through the ring rig's gaps
-			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 49.58, High = 80 }),
+			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 28.548, High = 80 }),
 			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
 			-- the bowl's centre reaches the floor's rim on both sides. Low: item 69's clearance rule (laser_aim_windows):
 			-- the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt whose ray stays at or
