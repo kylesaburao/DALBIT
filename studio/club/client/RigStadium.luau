@@ -82,8 +82,9 @@
 --     the song position. StadiumRig.rest puts the rings back as built with no music and at release.
 --     The drum washes, haze cabinets and sensor and monitor lenses (RigStadiumSetup): each frame after the strips, on the session's colours' wash, that
 --     level, calm the reduce motion; StadiumFixtures.dark with no music and under a dark cue.
---     The DJ front lights on the platform's counters (StadiumDjLights), on the heads' levels, on the scope; each frame after
---     the cues step they take the dark cue, and with no music it clears.
+--     The DJ front lights on the platform's counters (StadiumDjLights), on the heads' levels, on the scope, by the stage on
+--     the venue's Configuration (VenueAt.namedConfig), its plan's stands and its Djs.IdleFront; each frame after the cues
+--     step they take the dark cue, and with no music it clears.
 --     The glowsticks' wash: each frame after VenueColours.frame the colours' wash goes on the venue's Configuration
 --     (VenueStickWash, for StickColor), held with no music, cleared at stop.
 --     With no show session (deps.show nil: the venue's heads off or its manifest missing) it warns and runs nothing
@@ -484,6 +485,13 @@ local function lasersOf(deps: Deps, show: RaveRigVenue.Handle): StadiumLasers.La
 	return StadiumLasers.new(host, show.tracks, deps.warn)
 end
 
+-- the venue's Djs.IdleFront: its DJ front lights' share at the set the stage isn't at (nil: none)
+local function djIdleOf(venueId: string): number?
+	local entry = Kit.ShowVenues[venueId]
+	local djs = if entry ~= nil then entry.Djs else nil
+	return if djs ~= nil then djs.IdleFront else nil
+end
+
 -- builds the session's parts over its scope and room writers, and the drive over them
 local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Parts): RigSession.Drive
 	local scope = parts.scope
@@ -522,7 +530,11 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 	end
 	local music = RigStadiumSetup.musicOf(scope, deps.venue.Zone)
 	local levels = RigStadiumSetup.levelsOf(deps, show, beams)
-	local djLights = StadiumDjLights.start(deps.rig, levels, deps.bus, scope, deps.venueId, deps.warn)
+	local djLights = StadiumDjLights.start(deps.rig, levels, deps.bus, scope, deps.venueId, deps.warn, {
+		plan = if plan ~= nil then plan :: StadiumDjLights.Plan else nil,
+		config = VenueAt.namedConfig(deps.venue),
+		idle = djIdleOf(deps.venueId),
+	})
 	local colours = VenueColours.new(RigStadiumSetup.paletteOf(), deps.bus.ROLE, deps.warn)
 	local blasts = StadiumBlasts.start({
 		venueId = deps.venueId,
