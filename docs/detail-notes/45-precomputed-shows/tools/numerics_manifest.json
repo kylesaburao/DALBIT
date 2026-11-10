@@ -1017,7 +1017,7 @@
     "docs/detail-notes/45-precomputed-shows/tools/kit_reads.py": "511e5e9e95071fc6dc10b819ec7dad969d135fc0c4ecde3ebea8fe37aea568a2",
     "docs/detail-notes/45-precomputed-shows/tools/prepare_shows.luau": "6dc4a29d2705f4882dc3b1fe9d9d5386be7073c528e95fd08ed32027c0f0d3da",
     "docs/detail-notes/45-precomputed-shows/tools/sharing.py": "308f76c2450ad9ed733058c61c2cda4744d5ab3f8df043613e1bd5b28ec47170",
-    "studio/build/Kit.luau#reads": "8aa3badd41fc9e35979a54ec73aec1a145f73806a56acfb7d1fa49604df5af13",
+    "studio/build/Kit.luau#reads": "7a84bfbcfa5a43903557d90db5ec43b86bed01f341652b679df572c10a638861",
     "studio/build/Plan.luau": "5dd131906bf4c95cc6e1f0fe8757e25eb128a98b9a7f93c667ca7caf856845fc",
     "studio/club/ClubLookData.luau": "4a908b7cd9e4fc461dd2a75ba02f3d85a60be2be1833edd479c30cb562037479",
     "studio/club/ClubberLookData.luau": "e1d28aaa37d145f4c9d666aefbcfe6e8b1a177a4b25e16832c3e9251048df942",
@@ -1072,7 +1072,7 @@
     "studio/club/client/RoomVip.luau": "11a5537a638a087f692eb69ac625c31670696e6deaf545232ca8461d63ba9eea",
     "studio/club/client/RoomWash.luau": "69e5b22e2a60e856f5df99c7c67c29b29b7c64e6edbeab4515055970ba4e8a1d",
     "studio/club/client/SeoulManifest.luau": "e201e0ed09a3668b62e6bc03bf6d46a41cce112f98d5140e6e6303ab62707e1a",
-    "studio/club/client/SeoulRoom.luau": "dff8980daf92ead5b1bdcbdaca54c88c0e1c6b5d1af618d4ec1a7bafcd093211",
+    "studio/club/client/SeoulRoom.luau": "c311411c941d08f31f48fe4f05415907603a18f26ac200b120d1fc551ad84648",
     "studio/club/client/Show/Aim.luau": "628ae9618370bc1334bcef20db35444e607ae53e3da1faaf1295a5445feded7f",
     "studio/club/client/Show/ArchFields.luau": "a765f9fe32c8d172158dfc3f8766f76bba004c523b4867b1fe177809bb202fcd",
     "studio/club/client/Show/ArchLooks.luau": "a08bb93f5fc75e3cea2cff89c59a886f6a117432f6a8f3a49709b250baff2936",
@@ -1104,14 +1104,14 @@
     "studio/club/client/Show/Laser/LaserDraw.luau": "620e55a5cfa909f4209afdd9819b03634faf135db5bd8cb32ea91e6be5454e42",
     "studio/club/client/Show/Laser/LaserEngine.luau": "a8329ec9419a9446d222f1241c24e4c9072ded250c3b8ea78aa07c7b9ba8cf75",
     "studio/club/client/Show/Laser/LaserFanMoves.luau": "34e47816e30647e5f6ee95d1341da7aa36513dd051a5a552d34f970cf0f383ec",
-    "studio/club/client/Show/Laser/LaserField.luau": "cd8b5f241d4ef5d9b3d2556119275dea8f504fda1a114a847aea10c7fcc0cd75",
+    "studio/club/client/Show/Laser/LaserField.luau": "f6779531c4343e3518528fe5f3f169e600137dcb966a732f74ce25b26089c136",
     "studio/club/client/Show/Laser/LaserFit.luau": "57135ab03747cf08119b0af970ae392c0bb1aea7b0d101cecfdeb12772de89a6",
     "studio/club/client/Show/Laser/LaserFrame.luau": "47d857a60ddaf7c0c0355413f958a3a56d3eb450c443f78770aa301670cedd5a",
     "studio/club/client/Show/Laser/LaserGroupShapes.luau": "2d8e1292dbe1d1b5295ad08833c8fcb91b8161e55b6a82bf1994249c5089adb1",
     "studio/club/client/Show/Laser/LaserHeadroom.luau": "9f1dfd0b6d1c6dfd796706cc9eebef4b4d11cd26478510734e35631f8c75cbe4",
     "studio/club/client/Show/Laser/LaserHost.luau": "80d82a7944e1376cac0af5f2facbb314c391d3fb01b4fe2f0a3659268afcbbdd",
     "studio/club/client/Show/Laser/LaserNames.luau": "e40a374bbee876feb6493bfbc7a10529de314a22d0f37ea5917e314b73c1b63f",
-    "studio/club/client/Show/Laser/LaserPlan.luau": "e8289ba455d89bbbbe759560cff2a6e1002303e6a58725d9fa80bab9a27623e0",
+    "studio/club/client/Show/Laser/LaserPlan.luau": "e978d36e7f7eee200dea95a44adc49ce940386c77aa8509a4e33505133f3e29d",
     "studio/club/client/Show/Laser/LaserScore.luau": "56448d83e4e2d9b6cf08b815365388414bcee703a16cd0b8ebf28cbb8022a329",
     "studio/club/client/Show/Laser/LaserVenueInput.luau": "26fba1677c416462d2160928a34ef4571e25c39d592eea32a016025bb91d7ff8",
     "studio/club/client/Show/Laser/LaserVenueShapes.luau": "21d5bbe9017104e6354ac9bf6f05207cd69b9a9b3d52ba84e17767f899714fbe",
@@ -1184,7 +1184,7 @@
     "studio/npc/tests/kitload.luau": "8e55aa3054995ec652c72e81048f6ea3ec7bee61e4ec449132f443e44e8a6f30",
     "studio/player/client/SprintRules.luau": "6ee3bbc5e2bb7f3f331c1ad67489d24a655f9916141c804918c609f68c16bb29",
     "studio/player/client/Tipsy.luau": "c01a27af6eb87c88e2300161b33a146c9e4bec363495ed9adaae664a40c76e27",
-    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "130a1dd7cb988ffdada391ce489ecb8e2fbdc6e8ef3dfc1a7577aa74a55e4d7d"
+    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "6f978c24f92fab3c0b3864352d19e4e8a229360c93f9f1bd85fbdae58cd54ab6"
   },
   "formatVersion": 1,
   "kitReads": {
@@ -2185,7 +2185,9 @@
     "Kit.Light.ClubHead.Range": "39fa9ec190eee7b6f4dff1100d6343e10918d044c75eac8f9e9a2596173f80c9",
     "Kit.ShowVenues": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
-    "Kit.ShowVenues.eclipse.Beams": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.eclipse.Beams": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
+    "Kit.ShowVenues.eclipse.Beams.HeadRange": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
+    "Kit.ShowVenues.eclipse.Beams.HeadTiltMax": "5da3a4c7f117944275b4c8629c4916403625d5a4a6573a01ecb03f0e9d2edbe6",
     "Kit.ShowVenues.eclipse.Id": "183b2fc74140c6200cb5dd7dcd447bf64c4b60ddb71151c77f5a948e7eccb146",
     "Kit.ShowVenues.eclipse.Lists": "0d4fc4a78d3706edccafb665a8b2fdd9309e82c78625bb0f2b8e7bb9e1c4d21c",
     "Kit.ShowVenues.eclipse.Lists.Club": "81b3dd702f8ccfce65ebb4261b3d3ef12cddbdda74b3d308835b819a060c055a",
@@ -4206,7 +4208,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "fa01dd9bbd460ad3186129646711bded29f63938f32c523b30245dbac4763c2c"
+      "sha256": "be4eeff0268246896e2a41c18e579007b03b12993bead6a5c320b65aa9d22233"
     },
     "SharedFamilyScene12ae6470b0dcb159.luau": {
       "bytes": 137480,
@@ -4300,7 +4302,7 @@
   "scope": "all",
   "sharedBytes": 1955993,
   "sharedModuleCount": 22,
-  "sourceDigest": "5bb6998e85d37d5b10f9e624bdcddbe44271574bf0e3af42dca9e5a28fe6c559",
+  "sourceDigest": "ddb7ecb9447acb5ac6519117344069efb56200cacc40cc7f4d2df8048b1cf7ad",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
