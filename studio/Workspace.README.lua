@@ -7542,11 +7542,17 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                Rave.Haze.Tone, and the glowsticks in the bowl take it too
                (VenueStickWash on the venue's Configuration; StickColor reads the
                venue the player is in).
-               The 10 Counter models' DjFront lights (StadiumDjLights) play as
-               ECLIPSE's DJ front light (ClubRave.dj on the heads' levels):
-               DjBrightness by its level, the accent while it takes it, else
-               white; as built under reduce motion, with no music or track and
-               on release. A staff dark cue holds them at Brightness 0, in each
+               The DjFront lights, one per DJ stand under Set01 and Set02
+               (StadiumDjLights), follow the stage the server publishes
+               (Kit.ShowVenueAttr DjSet and DjStand on the venue's
+               Configuration; StadiumDjStands maps a light to its stand): the
+               playing stand plays as ECLIPSE's DJ front light (ClubRave.dj on
+               the heads' levels: DjBrightness by its level, the accent while it
+               takes it, else white); the active set's other stands are dark;
+               the idle set holds white at built Brightness times
+               Djs.IdleFront. With no stage published every light plays. As
+               built under reduce motion, with no music or track and on
+               release. A staff dark cue holds them at Brightness 0, in each
                state, one streaming in too; cleared, they play.
                The 24 LED bars' strobe lights (StadiumStrobes) follow the bus's
                strobe, or a staff cue's lit in its place. With Families.Strobes
