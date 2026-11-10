@@ -24,6 +24,7 @@ sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
+import seoul_roof_edges_checks as edges_checks  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_rows as rows  # noqa: E402
@@ -202,7 +203,7 @@ def test_light_lines(p):
         solids = [_fill_solid(wd) for wd in m.fills]
         for j, (sa, sb) in enumerate(zip(m.strips, m.strips[1:])):
             a, b = edges._unit(edges._sub(sa[1], sa[0])), edges._unit(edges._sub(sb[1], sb[0]))
-            gap, meet = edges._line_gap(sa[0], a, sb[0], b)
+            gap, meet = edges_checks._line_gap(sa[0], a, sb[0], b)
             pair = [_strip_row(sa), _strip_row(sb)]
             apart = len(schecks.solids(pair, rows.corners, tol=edges.JOINT_TOL)["offenders"]) == 0
             check(gap <= edges.JOINT_TOL and apart, "%s station %d: the strips' centre lines meet (%.5f apart) and the "
