@@ -31,3 +31,8 @@ across its panels (level bars, a wave crossing the wall, breathing).
 |---|---|---|
 | 1 the six patterns on the ring LED runs | lasers and rig builder (`studio/club`: StadiumStrips, ClubRigLed, SeoulRoom) | open |
 | 2 patterns follow the energy steps | same | open |
+
+## The builder's calls (b2, 2026-11-09, accepted by the director, for the user to overrule)
+
+3. Patterns per step: calm, a chase (adjacent rings opposite ways) and the ripple, a step every 2 beats at LED_BASE; groove, alternate, sector sweep and chase on the beat at LED_PEAK; build, all four, speed doubling each build step up to the flash limit; drop, a unison hold then alternate, sweep and chase at twice a beat, each drop hit the unison flash. Patterns change every 2 bars on bar lines.
+4. Unlit samples sit dim (LED_DIM), not black. A chase's lit arc is one sector and laps its ring in 4 steps. "Alternating" swaps whole sectors. A track with no logged analysis keeps today's wall pattern, warned once. Outside a drop, a hit lifts the bars and reveals but not the ring runs.
