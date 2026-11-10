@@ -1,5 +1,5 @@
-"""The stadium wall's forks, the checks (brief 56 items 18, 21, 26, 40 and 41): seoul_stadium_wall_forks.checks and
-fork_clearances, on the built rows (the Stadium section's tables and, once it has run, the Roof's in ctx.tables),
+"""The stadium wall's forks, the checks (brief 56 items 18, 21, 26, 40, 41 and 68): seoul_stadium_wall_forks.checks
+and fork_clearances, on the built rows (the Stadium section's tables and, once it has run, the Roof's in ctx.tables),
 never a rebuild of the rows. Plan studs.
 The suite: python3 studio/context/tests/seoul_stadium_wall_forks_test.py (with the module's)
 
@@ -9,7 +9,14 @@ API
     The feet (item 68): every foot socket's base on its branch's axis within FIT_TOL; every bearing plate's corners on
     the ring beam's top inside its faces and within the pier's width either side of its bearing (the largest overhang
     reported); every plate cap's axis square to its plate, seated on its top and inside it.
-    Pure parts, rows passed in: family_rows(models, parts, metas) -> {component: [row index]};
+    The tops (items 41 and 68): every top socket's base on its branch's axis within FIT_TOL (a socket's branch: the
+    branch row it runs most nearly parallel to, within PARALLEL, and nearest; sockets and branches carry different
+    source ids at the top); every top knuckle touching its shoe; every shoe's four caps square to its bottom, seated
+    on it and inside a shoe row's bottom face; once the Roof section has run, every top shoe row's corners inside the
+    plan of the edge beam rows it touches (the largest overhang reported).
+    Pure parts, rows passed in: family_rows(dec) -> {component: [row index]}; socket_gaps(dec, fam) -> {source id
+    stem: [each socket base's furthest end off its branch's axis]}; plan_hull(points) -> their plan's convex hull;
+    overhang(points, hulls) -> how far plan points stand outside every hull (0 inside one);
     least_distance(solids_a, solids_b, reach) -> studs (reach when none is nearer); end_shoes(lay) -> the indices of
     each beam's first and last shoe; lowest_face(points) -> a box's most downward face; below(face, depth) -> that
     face swept depth straight down, as corners.
@@ -20,6 +27,7 @@ import collections
 import math
 from typing import Any, Sequence
 
+import seoul_roof_dims as rdims
 import seoul_roof_edges as redges
 import seoul_rows as rows
 import seoul_stadium_dims as sdims
@@ -31,6 +39,7 @@ Check = tuple[bool, str]
 INFO = True
 F_MODEL = rows.FIELDS[rows.KEY_PARTS].index("model")
 F_META = rows.FIELDS[rows.KEY_PARTS].index("meta")
+F_SHAPE = rows.FIELDS[rows.KEY_PARTS].index("shape")
 M_NAME = rows.FIELDS[rows.KEY_MODELS].index("name")
 META_SOURCE = rows.FIELDS[rows.KEY_META].index("sourceId")
 META_COMPONENT = rows.FIELDS[rows.KEY_META].index("component")
@@ -39,6 +48,10 @@ LINE_COMPONENTS = (redges.C_LINE, redges.C_LINE_FILL, redges.C_UPLIGHT)         
 L_PART, L_CLASS, L_FACE = (rows.FIELDS[rows.KEY_LIGHTS].index(f) for f in ("part", "class", "face"))
 BOX_FACES = tuple((axis, sign) for axis in range(3) for sign in (0, 1))   # seoul_rows.corners' box: corner i has bit
                                                                          # (2 - axis) of i set on the sign 1 face
+FORK_STEM = forks.FORK_ID.split("%")[0]       # a foot's rows' source ids start with this
+SHOE_STEM = forks.SHOE_ID.split("%")[0]       # a top's (its shoe, caps, knuckle and sockets)
+PARALLEL = redges.FIT_TOL                     # a socket runs along a branch row when 1 - |cos| between them is under
+SHOE_CAPS = len(geom.CORNER_SIGNS)            # a top shoe's caps: one at each corner of its two ends' cheeks
 PREFIX = "wall forks: "
 MAX_LISTED = 5
 
@@ -153,8 +166,10 @@ def checks(ctx: Any, tables: dict[str, Any], lay: Any) -> list[Check]:
     fam = family_rows(dec)
     if not fam:
         return [(False, PREFIX + "no row in a %s model" % forks.FAMILY.MODEL_PREFIX)]
-    return (_count_lines(dec, fam, lay) + _chunk_lines(dec) + _foot_lines(ctx, dec, fam, lay)
-            + _landing_lines(dec, fam, lay) + _roof_lines(ctx, dec, fam))
+    gaps = socket_gaps(dec, fam)
+    return (_count_lines(dec, fam, lay) + _chunk_lines(dec) + _foot_lines(ctx, dec, fam, lay, gaps.get(FORK_STEM, []))
+            + _landing_lines(dec, fam, lay, gaps.get(SHOE_STEM, [])) + _top_cap_lines(dec, fam, lay)
+            + _roof_lines(ctx, dec, fam))
 
 
 def _count_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Check]:
@@ -210,22 +225,20 @@ def _off_line(p: Sequence[float], centre: Sequence[float], d: Sequence[float]) -
     return math.sqrt(max(0.0, _dot(q, q) - t * t))
 
 
-def _socket_gaps(dec: Decoded, fam: dict[str, list[int]]) -> list[float]:
-    """Per socket base, how far its axis (its two end faces' centres) stands off the axis of the branch of its own
-    fork it runs along (the branch row whose axis it is most nearly parallel to)."""
-    branches = _by_source(dec, fam.get(forks.FAMILY.BRANCH, []))
-    out = []
-    for sid, idx in _by_source(dec, fam.get(forks.FAMILY.SOCKET, [])).items():
-        lines = [_axes(dec, i) for i in branches.get(sid, [])]
-        for i in idx:
-            c, ax, size = _axes(dec, i)
-            if not lines:
-                out.append(math.inf)
-                continue
-            bc, bax, _ = max(lines, key=lambda line: abs(_dot(line[1][0], ax[0])))
-            ends = [[c[k] + s * ax[0][k] * size[0] / 2 for k in range(3)] for s in (-1.0, 1.0)]
-            out.append(max(_off_line(e, bc, bax[0]) for e in ends))
-    return out
+def socket_gaps(dec: Decoded, fam: dict[str, list[int]]) -> dict[str, list[float]]:
+    """Per socket base, by its source id's stem (FORK_STEM, SHOE_STEM): how far its axis (its two end faces' centres)
+    stands off its branch's axis (the branch row it runs most nearly parallel to, within PARALLEL, and nearest; inf
+    when none runs along it)."""
+    lines = [_axes(dec, i) for i in fam.get(forks.FAMILY.BRANCH, [])]
+    out: dict[str, list[float]] = collections.defaultdict(list)
+    for i in fam.get(forks.FAMILY.SOCKET, []):
+        c, ax, size = _axes(dec, i)
+        ends_ = [[c[k] + s * ax[0][k] * size[0] / 2 for k in range(3)] for s in (-1.0, 1.0)]
+        along = [line for line in lines if 1.0 - abs(_dot(line[1][0], ax[0])) <= PARALLEL]
+        gap = min((max(_off_line(e, bc, bax[0]) for e in ends_) for bc, bax, _ in along), default=math.inf)
+        sid = dec.meta(i)[META_SOURCE]
+        out[SHOE_STEM if sid.startswith(SHOE_STEM) else FORK_STEM].append(gap)
+    return dict(out)
 
 
 def _past_top(ctx: Any, lay: Any, p: Sequence[float], bearing: float) -> float:
@@ -241,10 +254,9 @@ def _past_top(ctx: Any, lay: Any, p: Sequence[float], bearing: float) -> float:
     return max(0.0, a0 - proj, proj - a1, along - wd.PIER_W / 2)
 
 
-def _foot_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Check]:
+def _foot_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]], lay: Any, gaps: list[float]) -> list[Check]:
     """Each foot socket on its branch's axis; each bearing plate on the ring beam's top inside it and the pier's
     width; each plate cap square to its plate, on its top, inside it."""
-    gaps = _socket_gaps(dec, fam)
     bearing = {forks.FORK_ID % f.n: f.bearing for f in lay.forks}
     top = wd.ring_beam_z(ctx)[1]
     plates = _by_source(dec, fam.get(forks.FAMILY.BASE, []))
@@ -287,36 +299,66 @@ def _by_source(dec: Decoded, idx: Sequence[int]) -> dict[str, list[int]]:
     return out
 
 
-def _landing_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Check]:
-    """Each branch's top seat reaches its shoe's bottom (the shoe's lowest corner) with a part touching a shoe piece,
-    at least one such part per branch the layout lands there (a seat cut round the slot has two), and every seat
-    inside its shoe's footprint."""
-    import seoul_roof_checks as rc
+def plan_hull(points: Sequence[Sequence[float]]) -> list[tuple[float, float]]:
+    """The convex hull of the points' plan, counter-clockwise (monotone chain)."""
+    pts = sorted({(p[0], p[1]) for p in points})
 
-    seats = _by_source(dec, fam.get(forks.FAMILY.TOP_SEAT, []))
+    def turn(o: Sequence[float], a: Sequence[float], b: Sequence[float]) -> float:
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower: list[tuple[float, float]] = []
+    upper: list[tuple[float, float]] = []
+    for chain, seq in ((lower, pts), (upper, pts[::-1])):
+        for p in seq:
+            while len(chain) >= 2 and turn(chain[-2], chain[-1], p) <= 0:
+                chain.pop()
+            chain.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def overhang(points: Sequence[Sequence[float]], hulls: Sequence[Sequence[tuple[float, float]]]) -> float:
+    """How far the plan points stand outside every hull (each counter-clockwise), the worst point's least: 0 when
+    every point lies inside one."""
+    worst = 0.0
+    for p in points:
+        worst = max(worst, min((_beyond(p, h) for h in hulls), default=math.inf))
+    return worst
+
+
+def _beyond(p: Sequence[float], hull: Sequence[tuple[float, float]]) -> float:
+    """How far p stands past a counter-clockwise hull's furthest edge line (at most 0 inside)."""
+    out = -math.inf
+    for a, b in zip(hull, list(hull[1:]) + [hull[0]]):
+        n = math.hypot(b[0] - a[0], b[1] - a[1])
+        out = max(out, ((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / n)
+    return out
+
+
+def _landing_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any, gaps: list[float]) -> list[Check]:
+    """Each top socket on its branch's axis; each top knuckle touching its shoe; every shoe within its reach along the
+    beam."""
     shoes = _by_source(dec, fam.get(forks.FAMILY.TOP_SHOE, []))
-    want = {forks.SHOE_ID % k: len(s.branches) for k, s in enumerate(lay.shoes, start=1)}
-    bad, worst = [], 0.0
-    for sid, n in want.items():
+    knuckles = _by_source(dec, fam.get(forks.FAMILY.KNUCKLE, []))
+    want = sum(len(s.branches) for s in lay.shoes)
+    loose, gap = [], 0.0
+    for k in range(1, len(lay.shoes) + 1):
+        sid = forks.SHOE_ID % k
         pieces = _solids(dec, shoes.get(sid, []), forks.STADIUM)
-        bottom = min((p[2] for s in pieces for p in s.points), default=0.0)
-        tops = [s for s in _solids(dec, seats.get(sid, []), forks.STADIUM)
-                if abs(max(p[2] for p in s.points) - bottom) <= forks.JOINT_TOL]
-        gaps = [min((rc.convex_distance(s, p) for p in pieces), default=float("inf")) for s in tops]
-        worst = max([worst] + gaps)
-        if len(tops) < n or any(g > forks.JOINT_TOL for g in gaps):
-            bad.append(sid)
-    over = max((s.shoe.overhang for s in lay.shoes), default=0.0)
+        d = least_distance(_solids(dec, knuckles.get(sid, []), forks.STADIUM), pieces, 1.0)
+        gap = max(gap, d)
+        if d > forks.JOINT_TOL:
+            loose.append(sid)
+    worst = max(gaps, default=math.inf)
     tips = end_shoes(lay)
     reach = [max(-s.shoe.along[0], s.shoe.along[1]) for s in lay.shoes]
     mid = max((r for k, r in enumerate(reach) if k not in tips), default=0.0)
     tip = max((r for k, r in enumerate(reach) if k in tips), default=0.0)
-    return [(len(bad) == 0 and len(shoes) == len(want),
-             PREFIX + "every branch lands in a shoe: %d shoes, each arriving branch's seat on its shoe's bottom "
-             "(widest gap %.4f, at most %g; %d short: %s)" % (len(shoes), worst, forks.JOINT_TOL, len(bad),
-                                                              sorted(bad)[:MAX_LISTED])),
-            (over <= forks.JOINT_TOL,
-             PREFIX + "every top seat inside its shoe's footprint (furthest past %.3f)" % over),
+    return [(len(gaps) == want and worst <= redges.FIT_TOL,
+             PREFIX + "every top socket on its branch's axis: %d of %d, the furthest off %.4f (at most FIT_TOL %g)"
+             % (len(gaps), want, worst, redges.FIT_TOL)),
+            (len(loose) == 0 and len(shoes) == len(lay.shoes),
+             PREFIX + "every top knuckle hangs from its shoe: %d shoes, the widest gap %.4f (at most %g; %d apart: %s)"
+             % (len(shoes), gap, forks.JOINT_TOL, len(loose), sorted(loose)[:MAX_LISTED])),
             (mid <= forks.SHOE_REACH and tip <= forks.SHOE_END_REACH,
              PREFIX + "every shoe within seoul_stadium_wall_dims.SHOE_REACH_ALONG %.2f of its landing along the beam "
              "(the longest %.2f), the first and last on each beam within SHOE_END_REACH_ALONG %.2f (the longest %.2f): "
@@ -324,10 +366,45 @@ def _landing_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Ch
                  forks.SHOE_REACH, mid, forks.SHOE_END_REACH, tip))]
 
 
+def _top_cap_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Check]:
+    """Each shoe's four caps square to its level bottom, seated on it, each inside a shoe row's bottom face."""
+    shoes = _by_source(dec, fam.get(forks.FAMILY.TOP_SHOE, []))
+    caps = _by_source(dec, fam.get(forks.FAMILY.BOLT, []))
+    n_caps, short, tilt, off = 0, [], 0.0, 0.0
+    for k in range(1, len(lay.shoes) + 1):
+        sid = forks.SHOE_ID % k
+        idx = shoes.get(sid, [])
+        bottom = min((q[2] for i in idx for q in rows.corners(dec.parts[i - 1])), default=0.0)
+        faces = [f for f in (_bottom_face(dec, i) for i in idx if dec.parts[i - 1][F_SHAPE] == rows.SHAPE_BOX)
+                 if abs(f[0][2] - f[2] / 2 - bottom) <= redges.FIT_TOL]
+        mine = caps.get(sid, [])
+        if len(mine) != SHOE_CAPS:
+            short.append(sid)
+        for j in mine:
+            cc, cax, csize = _axes(dec, j)
+            n_caps += 1
+            tilt = max(tilt, 1.0 - abs(cax[0][2]))
+            seat = abs(cc[2] + csize[0] / 2 - bottom)
+            inside = min((max(abs(_dot([cc[m] - c[m] for m in range(3)], ax)) + csize[1] / 2 - size / 2
+                              for ax, size in flat) for c, flat, _ in faces), default=math.inf)
+            off = max(off, seat, inside)
+    return [(len(short) == 0 and tilt <= redges.FIT_TOL and off <= redges.FIT_TOL,
+             PREFIX + "every top shoe's %d bolt caps (%d) square to its bottom (the most tilted %.2e), seated on it "
+             "and inside a cheek (furthest off %.4f; %d short: %s)" % (SHOE_CAPS, n_caps, tilt, off, len(short),
+                                                                      sorted(short)[:MAX_LISTED]))]
+
+
+def _bottom_face(dec: Decoded, i: int) -> tuple[Pt, list[tuple[Pt, float]], float]:
+    """A level box row's centre, its two level axes with their sizes, and its height."""
+    c, ax, size = _axes(dec, i)
+    up = max(range(3), key=lambda q: abs(ax[q][2]))
+    return c, [(ax[q], size[q]) for q in range(3) if q != up], size[up]
+
+
 def _roof_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]]) -> list[Check]:
-    """Each shoe against its mouth's edge beam rows: touching, reaching in at most JOINT_TOL; every shoe row
-    LINE_REVEAL off the light line's, fills' and housings' rows, and every shoe and top seat row that far off the
-    space under each Soffit-lit face."""
+    """Each shoe against its mouth's edge beam rows: touching, reaching in at most JOINT_TOL, inside their plan; the
+    rest of each top (its caps, knuckle and sockets) more than JOINT_TOL off them; every top row LINE_REVEAL off the
+    light line's, fills' and housings' rows, and off the space under each Soffit-lit face."""
     import seoul_roof_checks as rc
 
     roof_tables = getattr(ctx, "tables", {}).get(forks.ROOF, {})
@@ -338,35 +415,45 @@ def _roof_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]]) -> list[Check
     beam = _solids(rf, [i for i in mouth if rf.meta(i)[META_COMPONENT] in BEAM_COMPONENTS], forks.ROOF)
     line = _solids(rf, [i for i in mouth if rf.meta(i)[META_COMPONENT] in LINE_COMPONENTS], forks.ROOF)
     shoes = _by_source(dec, fam.get(forks.FAMILY.TOP_SHOE, []))
-    apart, deep, worst = [], [], 0.0
+    apart, deep, worst, over = [], [], 0.0, 0.0
     for sid, idx in shoes.items():
         pieces = _solids(dec, idx, forks.STADIUM)
         near = _near(pieces, beam, forks.JOINT_TOL)
+        over = max(over, overhang([q for p in pieces for q in p.points], [plan_hull(b.points) for b in near]))
         if least_distance(pieces, near, 1.0) > forks.JOINT_TOL:
             apart.append(sid)
         d = max((rc.penetration(p, b) for p in pieces for b in near), default=0.0)
         worst = max(worst, d)
         if d > forks.JOINT_TOL:
             deep.append(sid)
-    every = _solids(dec, [i for idx in shoes.values() for i in idx], forks.STADIUM)
+    tops = [i for idx in fam.values() for i in idx if dec.meta(i)[META_SOURCE].startswith(SHOE_STEM)]
+    every = _solids(dec, tops, forks.STADIUM)
+    hung = _solids(dec, [i for i in tops if dec.meta(i)[META_COMPONENT] != forks.FAMILY.TOP_SHOE], forks.STADIUM)
+    off_beam = least_distance(hung, beam, forks.REACH)
     off_line = least_distance(every, line, forks.REACH)
     lit = _fronts(rf, set(mouth))
-    seats = _solids(dec, fam.get(forks.FAMILY.TOP_SEAT, []), forks.STADIUM)
-    off_front = least_distance(every + seats, lit, forks.REACH)
-    rest = [c for c in fam if c not in (forks.FAMILY.TOP_SHOE, forks.FAMILY.TOP_SEAT)]
-    under = collections.Counter(c for c in rest for s in _solids(dec, fam[c], forks.STADIUM)
-                                if least_distance([s], lit, forks.LINE_REVEAL) < forks.LINE_REVEAL)
+    off_front = least_distance(every, lit, forks.REACH)
+    top_set = set(tops)
+    under = collections.Counter(c for c, idx in fam.items() for i in idx if i not in top_set
+                                and least_distance(_solids(dec, [i], forks.STADIUM), lit, forks.LINE_REVEAL)
+                                < forks.LINE_REVEAL)
     need = forks.LINE_REVEAL - redges.FIT_TOL   # the reveal less only the rows' rounding
     return [(len(apart) == 0, PREFIX + "every shoe touches its mouth's edge beam (%d of %d apart: %s)" % (
                 len(apart), len(shoes), sorted(apart)[:MAX_LISTED])),
             (len(deep) == 0, PREFIX + "no shoe reaches into the edge beam past %g (deepest %.4f; %d over: %s)" % (
                 forks.JOINT_TOL, worst, len(deep), sorted(deep)[:MAX_LISTED])),
-            (off_line >= need, PREFIX + "every shoe row clear of the edge beams' light line, its fills and the uplight "
-             "housings by LINE_REVEAL %g, less the rows' rounding %g (least %.4f over %d line rows): the line runs on "
-             "through each shoe's slot (item 41)" % (forks.LINE_REVEAL, redges.FIT_TOL, off_line, len(line))),
-            (off_front >= need, PREFIX + "no shoe or top seat row in front of a line light: each LINE_REVEAL %g, "
-             "less the rows' rounding %g, off the space %g under each Soffit-lit strip's lit face (least %.4f over %d "
-             "lit strips)" % (forks.LINE_REVEAL, redges.FIT_TOL, forks.FRONT_DEPTH, off_front, len(lit))),
+            (over <= redges.FIT_TOL, PREFIX + "every top shoe row inside the edge beam over it: each corner within the "
+             "plan of a beam row it touches, %g wide (the largest overhang %.4f, at most FIT_TOL %g)" % (
+                 rdims.EDGE_W, over, redges.FIT_TOL)),
+            (off_beam > forks.JOINT_TOL, PREFIX + "only the shoes touch the edge beams: every top knuckle, socket and "
+             "cap more than JOINT_TOL %g off them (least %.4f over %d rows)" % (forks.JOINT_TOL, off_beam, len(hung))),
+            (off_line >= need, PREFIX + "every top row (shoe, caps, knuckle, sockets) clear of the edge beams' light "
+             "line, its fills and the uplight housings by LINE_REVEAL %g, less the rows' rounding %g (least %.4f over "
+             "%d line rows): the line runs on through each shoe's slot (item 41)" % (
+                 forks.LINE_REVEAL, redges.FIT_TOL, off_line, len(line))),
+            (off_front >= need, PREFIX + "no top row in front of a line light: each LINE_REVEAL %g, less the rows' "
+             "rounding %g, off the space %g under each Soffit-lit strip's lit face (least %.4f over %d lit strips)" % (
+                 forks.LINE_REVEAL, redges.FIT_TOL, forks.FRONT_DEPTH, off_front, len(lit))),
             (INFO, PREFIX + "other fork rows under a line light within that space: %s" % (
                 ", ".join("%s %d" % kv for kv in sorted(under.items())) or "none"))]
 

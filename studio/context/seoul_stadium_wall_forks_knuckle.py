@@ -1,6 +1,7 @@
-"""The stadium wall's forks, the knuckle shoe at each fork's foot (brief 56 items 14, 61 and 68; w1's contract): the
-dark bronze bearing plate on the pier's head, the knuckle the fork's branches spring from, the socket each branch end
-seats into, the plate's brass bolt caps and the fork's uplight. Pure: the junction, the branches' directions and depth
+"""The stadium wall's forks, the knuckle shoe at each fork's foot and the knuckle under each top shoe (brief 56 items
+14, 41, 61 and 68; w1's contract): the dark bronze bearing plate on the pier's head, the knuckle the fork's branches
+spring from, the socket each branch end seats into, the plate's brass bolt caps and the fork's uplight; at the top,
+the same knuckle and sockets upside down, hung from the shoe. Pure: the junction, the branches' directions and depth
 axes and the plate's bounds are passed in. Plan studs, z above the street.
 The suite: python3 studio/context/tests/seoul_stadium_wall_forks_knuckle_test.py
 
@@ -29,12 +30,21 @@ puts it there). The knuckle carries them down onto the plate:
 - The uplight: seoul_roof_edges' housing (UPLIGHT_W along h, UPLIGHT_D along n, UPLIGHT_H along v) on the body's upper
   (+n) face, its foot on the plate, its top facing up the knuckle plane (along v), where it carries the roof's
   Kit.Light.GardenUplight.
+- The top (top()): the same knuckle mirrored through a level plane, hung from the shoe's level bottom under the cheek
+  on the branches' side (seoul_stadium_wall_forks_ends), its sockets on the arriving branches' axes below the landing;
+  no housing. Its plane passes through the cheek's middle; its foot slides along the cheek's run to stand where the
+  arms' outer edges meet the shoe's bottom. KNUCKLE_T thick, else each of TOP_THINNER, its foot each of TOP_FEET long,
+  the first that stands wholly under the cheek, clear of the shoe's caps and of the kept roof rows, with each arm's
+  end inside its socket's base. The sockets fit as at the foot, each at least its keep distance from the kept rows.
 
 API
     Plate(dr0, dr1, half): the plate's bounds, along the fork's radial from the junction (dr0 inward, negative) and
         each way along the ring; Ground(ring0, ring1, pier0, pier_half): what stands round it (its docstring).
     foot(junction, radial, dirs, ups, plate, ground) -> Foot: the plate, caps, knuckle, sockets, branch ends and
         housing; raises when the knuckle, its caps or its housing would leave the plate or meet each other.
+    top(landing, dirs, ups, anchor, along, fixed, keep, past) -> Knuckle: the top's knuckle, sockets, branch ends,
+        plane and thickness (its docstring); raises when no thickness and foot fit. flip_spec(spec): a spec mirrored
+        through z = 0. Keep: (seoul_roof_checks.Solid, least distance) pairs; clear_of(specs, keep) and solids(specs).
     socket(start, u, up) -> list[Spec]: a socket's base and cheeks from start along u; its axis is the line through
         start along u. socket_end(start, u) -> the branch end's face centre in it.
     knuckle_plane(dirs, ups) -> (n, h, v); inside(points, junction, radial, plate) -> how far points stand outside the
@@ -62,12 +72,15 @@ Spec = object
 # --- this module's values (studs) -------------------------------------------------------------------------------------
 BASE_T = geom.NODE_T                  # the bearing plate: as thick as a node plate
 KNUCKLE_T = geom.W / 2                # the knuckle slab, along the knuckle plane's normal: half a branch's width
-TOP_THINNER = (geom.W / 3,)           # under a shoe where KNUCKLE_T doesn't fit its cheek: a third (w1's ruling)
+TOP_THINNER = (geom.W / 3, geom.W / 4)   # under a shoe where KNUCKLE_T doesn't fit: a third (w1's ruling), then a
+                                        # quarter (the steepest landing: its plane stands furthest off the axis)
 ARM_W = geom.W / 2                    # an arm's width in the plane: the knuckle stays inside the pier's width
 SOCKET_WALL = wd.PIER_SHOE_MARGIN     # a socket's wall round the branch, as the piers' shoes stand past their faces
 SOCKET_BASE = geom.NODE_T             # the socket's base under the branch end: as thick as a node plate
 SOCKET_DEPTH = geom.W                 # the branch end seats this far into its socket: a branch's width
 FOOT_W = wd.PIER_W / 2                # the knuckle's foot along its plane: half the pier's width
+TOP_FEET = (FOOT_W, ARM_W)            # a top knuckle's foot: FOOT_W, else as long as an arm is wide (a skew plane's
+                                      # foot reaches across its cheek)
 BOLT_D, BOLT_H = rdims.BOLT_CAP_D, rdims.BOLT_CAP_H   # the plate's caps: the piers' shoes' (the roof's own size)
 CAP_TOP = wall.SHINGLE_COURSES * rdims.SHINGLE_T + rdims.RAISED_PROUD   # the ring beam's cap's highest tile
 KEEP_DEPTH = rdims.EDGE_H             # the ring beam's depth: how far down the keep-out round the plate reaches
@@ -239,14 +252,14 @@ def plane_at(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], anchor: Vec
     return _Plane(n, h, v, origin, tr.dot(q, v), tr.dot(q, h), t)
 
 
-def _body(pl: _Plane, left: Line, right: Line, top_v: float) -> list[Spec]:
-    """The knuckle's body from its foot on the bearing face (FOOT_W along h, centred on the anchor) up to top_v, where
+def _body(pl: _Plane, left: Line, right: Line, top_v: float, foot_w: float) -> list[Spec]:
+    """The knuckle's body from its foot on the bearing face (foot_w along h, centred on the anchor) up to top_v, where
     it spans the arms' outer edges: a rectangle where both sides stand, a wedge out to each side, and a wedge under
     it down to the face."""
     t = pl.t
     bottom_v = pl.bottom_v()
-    lb, lt = pl.face_h - FOOT_W / 2, _h_at(left, top_v)
-    rb, rt = pl.face_h + FOOT_W / 2, _h_at(right, top_v)
+    lb, lt = pl.face_h - foot_w / 2, _h_at(left, top_v)
+    rb, rt = pl.face_h + foot_w / 2, _h_at(right, top_v)
     x0, x1 = max(lb, lt), min(rb, rt)
     if x1 - x0 <= tr.MIN_LEG:
         raise ValueError("seoul_stadium_wall_forks_knuckle: the arms at %r leave no body between them" % (pl.origin,))
@@ -266,11 +279,18 @@ def _housing(pl: _Plane) -> geom.Box:
     return geom.Box(c, pl.h, pl.v, redges.UPLIGHT_W, redges.UPLIGHT_D, redges.UPLIGHT_H)
 
 
-def _shape(pl: _Plane, dirs: Sequence[Vec], housing: bool) -> tuple[list[_Arm], list[Spec]]:
+def _shape(pl: _Plane, dirs: Sequence[Vec], housing: bool, foot_w: float) -> tuple[list[_Arm], list[Spec]]:
     """The arms (cut where they start) and the body under them."""
     left, right, cross_v = _edges(dirs, pl.n, pl.h, pl.v)
     top_v = max(cross_v, pl.bottom_v() + pl.t, pl.low_v() + redges.UPLIGHT_H if housing else -math.inf)
-    return [_arm(pl.origin, u, pl.n, pl.v, top_v, pl.t) for u in dirs], _body(pl, left, right, top_v)
+    return [_arm(pl.origin, u, pl.n, pl.v, top_v, pl.t) for u in dirs], _body(pl, left, right, top_v, foot_w)
+
+
+def _foot_centre(pl: _Plane, dirs: Sequence[Vec]) -> float:
+    """Along h, the middle of the arms' outer edges where the slab's lower edge meets the bearing face."""
+    left, right, _ = _edges(dirs, pl.n, pl.h, pl.v)
+    b = pl.bottom_v()
+    return (_h_at(left, b) + _h_at(right, b)) / 2
 
 
 def _seated(junction: Vec, u: Vec, up: Vec, pl: _Plane) -> bool:
@@ -439,7 +459,7 @@ def inside(points: Sequence[Vec], junction: Vec, radial: Vec2, plate: Plate) -> 
 
 def foot(junction: Vec, radial: Vec2, dirs: Sequence[Vec], ups: Sequence[Vec], plate: Plate, ground: Ground) -> Foot:
     pl = plane_at(junction, dirs, ups, tr.add(junction, (0.0, 0.0, BASE_T)), KNUCKLE_T)
-    arms, body = _shape(pl, dirs, True)
+    arms, body = _shape(pl, dirs, True, FOOT_W)
     housing = _housing(pl)
     top = junction[2] + BASE_T
     bottom = [q for q in footprint(body) if abs(q[2] - top) <= tr.MIN_LEG]
@@ -490,43 +510,68 @@ def _flip_keep(keep: Keep) -> Keep:
     return out
 
 
-def top(landing: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], anchor: Vec, fixed: Sequence[Spec], keep: Keep,
-        past: Callable[[Sequence[Vec]], float]) -> Knuckle:
-    """The knuckle hung from a shoe's level bottom (anchor on it, under the cheek it hangs from) down to a socket on
-    each branch's axis below the landing (dirs foot to top), each socket at least its keep distance from every kept
-    solid (the edge beam's rows, its light line, fills and housings, the space in front of its lit faces). past(points)
-    says how far the knuckle's corners on the shoe's bottom stand off the cheek. The slab is KNUCKLE_T thick where it
-    fits, else each of TOP_THINNER in turn."""
+def top(landing: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], anchor: Vec, along: Vec2, fixed: Sequence[Spec],
+        keep: Keep, past: Callable[[Sequence[Vec]], float]) -> Knuckle:
+    """The knuckle hung from a shoe's level bottom down to a socket on each branch's axis below the landing (dirs foot
+    to top), each socket at least its keep distance from every kept solid (the edge beam's rows, its light line, fills
+    and housings, the space in front of its lit faces). anchor: on the shoe's bottom, across at the middle of the cheek
+    it hangs from; its foot slides from there along the level plan direction along (the cheek's run) to stand where
+    the arms' outer edges meet the bottom. past(points) says how far the knuckle's corners on the shoe's bottom stand
+    off the cheek. The slab is KNUCKLE_T thick where it fits, else each of TOP_THINNER in turn, its foot each of
+    TOP_FEET long in turn."""
     j, a = _flip(landing), _flip(anchor)
     down = [_flip(tr.scale(u, -1.0)) for u in dirs]
     ups_f = [_flip(up) for up in ups]
     fixed_f = [flip_spec(x) for x in fixed]
     keep_f = _flip_keep(keep)
-    why = ""
+    why = []
     for t in (KNUCKLE_T,) + TOP_THINNER:
-        try:
-            k = _top_at(j, a, down, ups_f, t, fixed_f, keep_f, past)
-        except ValueError as e:
-            why = str(e)
-            continue
-        n, h, v = k.plane
-        return Knuckle([_flip(e) for e in k.ends], [[flip_spec(x) for x in g] for g in k.sockets],
-                       [flip_spec(x) for x in k.knuckle], None, (_flip(n), _flip(h), _flip(v)), k.t)
-    raise ValueError("seoul_stadium_wall_forks_knuckle: no knuckle fits under the shoe at %r (%s)" % (landing, why))
+        for foot_w in TOP_FEET:
+            try:
+                k = _top_at(j, a, along, down, ups_f, t, foot_w, fixed_f, keep_f, past)
+            except ValueError as e:
+                why.append(str(e))
+                continue
+            n, h, v = k.plane
+            return Knuckle([_flip(e) for e in k.ends], [[flip_spec(x) for x in g] for g in k.sockets],
+                           [flip_spec(x) for x in k.knuckle], None, (_flip(n), _flip(h), _flip(v)), k.t)
+    raise ValueError("seoul_stadium_wall_forks_knuckle: no knuckle fits under the shoe at %r (%s)"
+                     % (landing, "; ".join(why)))
 
 
-def _top_at(j: Vec, a: Vec, down: Sequence[Vec], ups: Sequence[Vec], t: float, fixed: list[Spec], keep: Keep,
-            past: Callable[[Sequence[Vec]], float]) -> Knuckle:
-    """top() in the mirrored frame at one thickness."""
-    pl = plane_at(j, down, ups, a, t)
-    arms, body = _shape(pl, down, False)
+def _slide(j: Vec, a: Vec, along: Vec2, dirs: Sequence[Vec], ups: Sequence[Vec], t: float) -> _Plane:
+    """The knuckle plane once the anchor has slid along the level direction along until the foot's middle stands
+    where the arms' outer edges meet the bearing face (_foot_centre). The plane, its anchor and that middle all move
+    linearly with the slide, so one secant step from two trial slides lands it."""
+    d = (along[0], along[1], 0.0)
+
+    def miss(s: float) -> float:
+        pl = plane_at(j, dirs, ups, tr.add(a, tr.scale(d, s)), t)
+        return _foot_centre(pl, dirs) - pl.face_h
+
+    m0 = miss(0.0)
+    m1 = miss(1.0)
+    if abs(m1 - m0) < tr.UNIT_EPS:
+        raise ValueError("the cheek runs square to the knuckle plane at %.2f thick" % t)
+    s = m0 / (m0 - m1)
+    if abs(miss(s)) > TOUCH:
+        raise ValueError("its foot doesn't settle along the cheek at %.2f thick" % t)
+    return plane_at(j, dirs, ups, tr.add(a, tr.scale(d, s)), t)
+
+
+def _top_at(j: Vec, a: Vec, along: Vec2, down: Sequence[Vec], ups: Sequence[Vec], t: float, foot_w: float,
+            fixed: list[Spec], keep: Keep, past: Callable[[Sequence[Vec]], float]) -> Knuckle:
+    """top() in the mirrored frame at one thickness and foot length."""
+    pl = _slide(j, a, along, down, ups, t)
+    arms, body = _shape(pl, down, False, foot_w)
     face = [_flip(q) for q in footprint(body) if abs(q[2] - a[2]) <= tr.MIN_LEG]
-    if past(face) > 0.0:
-        raise ValueError("its foot stands %.3f off the cheek at %.2f thick" % (past(face), t))
+    off = past(face)
+    if off > 0.0:
+        raise ValueError("its foot stands %.3f off the cheek at %.2f thick, %.2f long" % (off, t, foot_w))
     if not clear_of(body, keep):
         raise ValueError("its body comes within its keep distance of the roof's rows at %.2f thick" % t)
     if not ends.apart([body, fixed], TOUCH):
-        raise ValueError("its body meets the shoe at %.2f thick" % t)
+        raise ValueError("its body meets the shoe or its caps at %.2f thick, %.2f long" % (t, foot_w))
     for u, up in zip(down, ups):
         if not _seated(j, u, up, pl):
             raise ValueError("an arm leaves its socket's base at %.2f thick" % t)

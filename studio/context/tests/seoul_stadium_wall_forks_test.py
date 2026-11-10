@@ -1,5 +1,5 @@
 """Offline test of the stadium wall's forks module (seoul_stadium_wall_forks.py and seoul_stadium_wall_forks_checks.py,
-brief 56 items 10, 14, 17, 21, 26, 40 and 41).
+brief 56 items 10, 14, 17, 21, 26, 40, 41 and 68).
 
 Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_forks_test.py
 
@@ -8,7 +8,9 @@ On the real plan core it builds the forks through the module's build() as the St
 id, the finishes and flags by component (oak, bronze, brass, Tower white; the strips decor without shadow), one
 Kit.Light.GardenUplight facing up on each fork's bronze housing (so seoul_rows' builder tags it for the sky's
 DayNight), each run's strips in foot to top order, a repeat build writing the same tables, and every line of
-checks() passing on its own rows (the Roof's lines PENDING). fork_clearances on made-up Roof rows (a mouth beam, a
+checks() passing on its own rows (the Roof's lines PENDING), then again with the roof edges' own rows
+(seoul_roof_edges.emit) as the Roof section's: the shoes against the edge beams, the tops off the beams' light lines
+and lit faces. fork_clearances on made-up Roof rows (a mouth beam, a
 tower edge, a rib) measures the distances it names. Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
@@ -23,6 +25,7 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 
 import seoul_plan  # noqa: E402
+import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as rdims  # noqa: E402
 import seoul_roof_edges as redges  # noqa: E402
 import seoul_rows as rows  # noqa: E402
@@ -40,7 +43,7 @@ L = rows.FIELDS[rows.KEY_LIGHTS]
 L_PART, L_CLASS, L_FACE = L.index("part"), L.index("class"), L.index("face")
 F = forks.FAMILY
 OAK_PARTS = (F.BRANCH, F.FILL, F.TENON)
-BRONZE_PARTS = (F.NODE_PLATE, F.PACKED_PLATE, F.SOCKET, F.SOCKET_CHEEK, F.KNUCKLE, F.TOP_SEAT, F.BASE, F.UPLIGHT,
+BRONZE_PARTS = (F.NODE_PLATE, F.PACKED_PLATE, F.SOCKET, F.SOCKET_CHEEK, F.KNUCKLE, F.BASE, F.UPLIGHT,
                 F.TOP_SHOE)
 RUNS = 6                 # two run families per mouth, three mouths
 CLEAR_GAP = 7.0          # the made-up rib's gap over the made-up fork row
@@ -96,6 +99,14 @@ def test_build(ctx: Any) -> None:
     ctx.tables[forks.STADIUM] = w.tables()
     for ok, msg in forks.checks(ctx, ctx.tables[forks.STADIUM]):
         check(ok, "checks: " + msg)
+    roof_rows = rows.RowWriter()
+    redges.emit(roof_rows, roof.shell(ctx), rdims)
+    ctx.tables[forks.ROOF] = roof_rows.tables()
+    lines = forks.checks(ctx, ctx.tables[forks.STADIUM])
+    check(not any(forks.PENDING in msg for _, msg in lines), "checks: the Roof's lines measured on the edges' rows")
+    for ok, msg in lines:
+        check(ok, "checks with the roof edges: " + msg)
+    del ctx.tables[forks.ROOF]
 
 
 def geom_h() -> float:
