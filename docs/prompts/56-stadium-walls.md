@@ -330,3 +330,17 @@ The director's calls:
 64. **Between-show breathing uses whatever the show system already does for the towers' lines between shows,** if
     anything. If it needs new runtime behaviour in StadiumStrips (b2's), the change goes to d1 first.
 65. **Part cost:** w1 reports the count. The place is about 383,000 of about 500,000.
+
+### Symmetry at the arrival (the user, 2026-11-09, on a capture of the arrival face)
+
+The user: "The draft looks asymmetric". w1 found two causes, offline.
+- **The roof.** The arrival mouth's edge mirrors about 270 in height but not in plan: it ends 45 studs further out at SKY
+  GATE (r 305.1 against GUST's 260.1), following SKY GATE's face. The forks follow it, so their radial lean is 19.6
+  degrees at the GUST end against 53.5 at SKY GATE.
+- **The wall's arch.** Its span (235.34 to 312.84) centres on 274.09, so the arch-merge rule dropped piers unevenly.
+
+66. **The roof's arrival edge is reshaped symmetric about 270** (the rec): "Reshape the roof's arrival edge". The roof is
+    d1's; b2 chooses how.
+67. **The wall's arch springs from the joint edges, 227.15 and 312.85,** symmetric about 270 and the mouth's own span.
+    The piers and the drops mirror. The forks re-land on the reshaped edge. (The director's call, in the material-pass
+    branch.)
