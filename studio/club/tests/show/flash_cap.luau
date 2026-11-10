@@ -5,16 +5,16 @@
 -- drop looks must play) shows no white and no flash. Each track compiles once under normal policy (VenueTrack.compile),
 -- shared by those two tests and released after its last read, and its room recompiles for the policy a test reads
 -- (VenueTrack.compileRoom, the live toggle); each venue's first track also compiles fresh under reduce motion, with the
--- same assertions; a venue on the laser engine names each laser onset's lasers. ClubRigLook gives no flash under reduce
--- motion with the Strobe cue, and without it starts at the cap's average at 60, 30 and 24 frames a second, carrying
--- each frame's overshoot, the rises staying on rampGap; STROBE BURST flashes at the cap by its own clock at those frame
--- rates (its line in the run gives each count, and what a frame longer than FLASH_ON gives), its rises reach each bar's
--- strobe light as edges on uneven frames, each as soon as a strict gap allows, and it holds lit steady under reduce
--- motion, the stadium's strobes off; the stadium's lamps each keep their own gap (brief 55 items 6, 7 and 23): each
--- bar's strobe light and each LED strip flashes at most once a gap on its own, a held source asking again each frame,
--- and none under reduce motion; VenueLevel gives no strip hit; the comfort pair is recompiled on a live toggle; the
--- fades' floors don't move with the cap; a real RigCache and StadiumLightsCues take the cap's gap; DjScreens' pulse
--- stays on the floor's rate. Run from the repo root:
+-- same assertions; a venue on the laser engine names each laser onset's lasers. ClubRigLook gives no lamp a flash
+-- under reduce motion with the Strobe cue, and without it starts each lamp on the first frame its strict gap allows at
+-- 60, 30 and 24 frames a second, a head's flash taking no strobe's turn, the rises staying on rampGap; STROBE BURST
+-- flashes at the cap by its own clock at those frame rates (its line in the run gives each count, and what a frame
+-- longer than FLASH_ON gives), its rises reach each bar's strobe light as edges on uneven frames, each as soon as a
+-- strict gap allows, and it holds lit steady under reduce motion, the stadium's strobes off; the stadium's lamps each
+-- keep their own gap (brief 55 items 6, 7 and 23): each bar's strobe light and each LED strip flashes at most once a gap
+-- on its own, a held source asking again each frame, and none under reduce motion; VenueLevel gives no strip hit; the
+-- comfort pair is recompiled on a live toggle; the fades' floors don't move with the cap; a real RigCache and
+-- StadiumLightsCues take the cap's gap; DjScreens' pulse stays on the floor's rate. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/flash_cap.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumLightsCues.luau studio/club/client/DjScreens.client.luau
 -- The runner passes Kit's source, studio/npc/tests/kit.luau (the Roblox stubs' host) and the five sources in as `...`: four
 -- loaded here behind their DalbitShared requires, and DjScreens.client read as text, as it can't load offline. It prints one line per test and ends with the totals; it exits with an
@@ -118,6 +118,7 @@ local ClubRigLook = loaded(lookSrc, "ClubRigLook", {
 	["./ClubNames"] = ClubNames,
 	["./ClubRigHook"] = {},
 	["./ClubRigState"] = {},
+	["./Show/FlashGuard"] = FlashGuard,
 	["../DalbitShared/BuildNames"] = BuildNames,
 })
 local StadiumStrobes = loaded(strobesSrc, "StadiumStrobes", {
@@ -309,38 +310,72 @@ for _, venueId in { "eclipse", "hanmadang" } do
 	end)
 end
 
--- a frame's state for ClubRigLook.flashes under the Strobe cue
+-- ---- ClubRigLook: each lamp's own flash limit (brief 55 items 6, 7 and 23) ----
+
+local LOOK_STROBES, LOOK_HEADS = 2, 2 -- the lamps a look state carries
+
+-- a frame's state for ClubRigLook.flashes under the Strobe cue, with LOOK_STROBES strobes and LOOK_HEADS heads, each
+-- keyed as ClubRigState keys them
 local function lookState(calm: boolean): any
 	local cfg = table.clone(ClubRigConfig.read(function(_name: string): any
 		return 1
 	end))
 	cfg.flashOn = D.FLASH_ON
+	local strobeKeys, headKeys = {}, {}
+	for i = 1, LOOK_STROBES do
+		strobeKeys[i] = FlashGuard.emitterKey(RoomNames.RoomFamily.Architecture, BuildNames.Rig.Strobes .. i)
+	end
+	for i = 1, LOOK_HEADS do
+		headKeys[i] = FlashGuard.emitterKey(RoomNames.RoomFamily.Heads, tostring(i))
+	end
 	return {
 		cfg = cfg,
 		cue = ClubNames.Cue.Strobe,
 		clock = 0,
 		dt = FRAME,
 		dropUntil = -math.huge,
-		lastFlash = -math.huge,
 		raveFlash = false,
 		calm = calm,
+		emitters = FlashGuard.emitters(),
+		strobeKeys = strobeKeys,
+		headKeys = headKeys,
+		strobeLit = table.create(LOOK_STROBES, false),
+		headOn = table.create(LOOK_HEADS, false),
+		headLit = table.create(LOOK_HEADS, false),
 	}
 end
 
-test("ClubRigConfig: the gate is the cap's, the ramp the floor's, whatever the built attribute says", function()
+-- every lamp's key in a look state, the strobes' then the heads'
+local function lookKeys(s: any): { string }
+	local keys = table.clone(s.strobeKeys)
+	table.move(s.headKeys, 1, #s.headKeys, #keys + 1, keys)
+	return keys
+end
+
+-- whether the lamp at place i of the keys lookKeys gives is lit this frame
+local function lampLit(s: any, i: number): boolean
+	local strobes = #s.strobeKeys
+	return if i <= strobes then s.strobeLit[i] else s.headLit[i - strobes]
+end
+
+test("ClubRigConfig: the lamps' rate is the cap's, the ramp the floor's, whatever the built attribute says", function()
 	local cfg = lookState(false).cfg
+	eq(cfg.flashRate, D.FLASH_CAP_RATE, "flashRate")
+	eq(cfg.calmRate, D.FLASH_CALM_RATE, "calmRate")
 	eq(cfg.flashGap, 1 / D.FLASH_CAP_RATE, "flashGap")
 	eq(cfg.rampGap, 1 / D.FLASH_CALM_RATE, "rampGap")
 end)
 
-test("ClubRigLook: no flash under reduce motion with the Strobe cue", function()
+test("ClubRigLook: no lamp flashes under reduce motion with the Strobe cue", function()
 	local s = lookState(true)
 	for i = 1, SECONDS / FRAME do
 		s.clock = i * FRAME
 		ClubRigLook.flashes(s)
-		eq(s.flashing, false, "strobes")
-		eq(s.headFlashing, false, "heads")
-		eq(s.lastFlash, -math.huge, "no flash started")
+		for k in lookKeys(s) do
+			eq(lampLit(s, k), false, "lamp " .. k)
+		end
+		eq(s.flashing or s.headFlashing, false, "any lamp")
+		eq(next(s.emitters), nil, "no flash started")
 	end
 end)
 
@@ -351,16 +386,20 @@ local function lookFrame(s: any, dt: number)
 	ClubRigLook.flashes(s)
 end
 
--- the start times of a run of frames under the Strobe cue, each frame's start lit on the strobes and the heads
-local function lookStarts(s: any, dt: number, frames: number): { number }
+-- each lamp's start times over a run of frames (by place in lookKeys), each start lit on its own frame
+local function lookStarts(s: any, dt: number, frames: number): { { number } }
+	local keys = lookKeys(s)
 	local starts = {}
+	for k in keys do
+		starts[k] = {}
+	end
 	for _ = 1, frames do
-		local before = s.lastFlash
 		lookFrame(s, dt)
-		assert(s.lastFlash <= s.clock, "the gate past the clock")
-		if s.lastFlash ~= before then
-			assert(s.flashing and s.headFlashing, "a start unlit at " .. s.clock)
-			table.insert(starts, s.clock)
+		for k, key in keys do
+			if s.emitters[key] == s.clock then
+				assert(lampLit(s, k), "lamp " .. k .. "'s start unlit at " .. s.clock)
+				table.insert(starts[k], s.clock)
+			end
 		end
 	end
 	return starts
@@ -369,53 +408,63 @@ end
 for _, dt in FRAMES do
 	local fps = math.round(1 / dt)
 	test(
-		"ClubRigLook at " .. fps .. " frames a second: the Strobe cue's starts average the cap, within one over 4 s",
+		"ClubRigLook at " .. fps .. " frames a second: each lamp starts on the first frame a strict gap allows",
 		function()
 			local s = lookState(false)
-			local gap = s.cfg.flashGap
-			local starts = lookStarts(s, dt, math.round(SECONDS / dt))
-			print(string.format("      ClubRigLook at %d: %d starts in %d s", fps, #starts, SECONDS))
-			assert(
-				math.abs(#starts - D.FLASH_CAP_RATE * SECONDS) <= 1,
-				#starts .. " starts in " .. SECONDS .. " seconds"
-			)
-			for i = 2, #starts do
-				local apart = starts[i] - starts[i - 1]
-				assert(apart > gap - dt - SLACK, "starts " .. apart .. " apart")
-				local slot = math.floor((starts[i] - starts[1] + SLACK) / gap)
-				local before = math.floor((starts[i - 1] - starts[1] + SLACK) / gap)
-				assert(slot > before, "two starts in one gap at " .. starts[i])
+			local gap = 1 / s.cfg.flashRate
+			local all = lookStarts(s, dt, math.round(SECONDS / dt))
+			for k, starts in all do
+				print(string.format("      ClubRigLook at %d, lamp %d: %d starts in %d s", fps, k, #starts, SECONDS))
+				assert(#starts >= math.floor(SECONDS / (gap + dt)), "lamp " .. k .. ": " .. #starts .. " starts")
+				assert(#starts <= D.FLASH_CAP_RATE * SECONDS, "lamp " .. k .. ": " .. #starts .. " starts")
+				for i = 2, #starts do
+					local apart = starts[i] - starts[i - 1]
+					assert(apart >= gap, "lamp " .. k .. ": starts " .. apart .. " apart")
+					assert(apart < gap + dt + SLACK, "lamp " .. k .. ": a start late, " .. apart .. " apart")
+				end
+				-- under the Strobe cue every lamp asks on every frame, so all start together
+				eq(#starts, #all[1], "lamp " .. k .. "'s starts beside lamp 1's")
 			end
 		end
 	)
 
 	test("ClubRigLook at " .. fps .. " frames a second: each start its own flash, dark between them", function()
 		local s = lookState(false)
-		local flashes, wasOn, started = 0, false, 0
-		for _ = 1, math.round(SECONDS / dt) do
-			local before = s.lastFlash
-			lookFrame(s, dt)
-			if s.lastFlash ~= before then
-				started += 1
-			end
-			if s.flashing and not wasOn then
-				flashes += 1
-			end
-			wasOn = s.flashing
+		local keys = lookKeys(s)
+		local flashes, started, wasOn = {}, {}, {}
+		for k in keys do
+			flashes[k], started[k], wasOn[k] = 0, 0, false
 		end
-		eq(flashes, started, "flashes seen for the starts")
+		for _ = 1, math.round(SECONDS / dt) do
+			lookFrame(s, dt)
+			for k, key in keys do
+				if s.emitters[key] == s.clock then
+					started[k] += 1
+				end
+				local on = lampLit(s, k)
+				if on and not wasOn[k] then
+					flashes[k] += 1
+				end
+				wasOn[k] = on
+			end
+		end
+		for k in keys do
+			eq(flashes[k], started[k], "lamp " .. k .. "'s flashes seen for its starts")
+		end
 	end)
 
 	test("ClubRigLook at " .. fps .. " frames a second: no start under reduce motion", function()
 		local s = lookState(true)
-		eq(#lookStarts(s, dt, math.round(SECONDS / dt)), 0, "starts")
+		for k, starts in lookStarts(s, dt, math.round(SECONDS / dt)) do
+			eq(#starts, 0, "lamp " .. k .. "'s starts")
+		end
 		eq(s.flashing or s.headFlashing, false, "lit")
 	end)
 end
 
-test("ClubRigLook: flashes idle past the gate wait a whole gap after the next start, not the rest of one", function()
+test("ClubRigLook: a start after the lamps were idle sets each lamp's limit, the next a whole gap after it", function()
 	local s = lookState(false)
-	local gap = s.cfg.flashGap
+	local gap = 1 / s.cfg.flashRate
 	lookFrame(s, FRAME)
 	local first = s.clock
 	s.cue = ClubNames.Cue.Hold
@@ -425,25 +474,68 @@ test("ClubRigLook: flashes idle past the gate wait a whole gap after the next st
 	s.cue = ClubNames.Cue.Strobe
 	lookFrame(s, FRAME)
 	local late = s.clock
-	eq(s.lastFlash, late, "the late start sets the gate")
-	local starts = lookStarts(s, FRAME, math.round(gap / FRAME) + 1)
-	assert(#starts > 0, "a start after it")
-	assert(starts[1] - late >= gap - SLACK, "the next start " .. starts[1] - late .. " after it")
+	for _, key in lookKeys(s) do
+		eq(s.emitters[key], late, key .. ": the late start sets its limit")
+	end
+	for k, starts in lookStarts(s, FRAME, math.round(gap / FRAME) + 1) do
+		assert(#starts > 0, "lamp " .. k .. ": a start after it")
+		assert(starts[1] - late >= gap, "lamp " .. k .. ": the next start " .. starts[1] - late .. " after it")
+	end
+end)
+
+test("ClubRigLook: a head's flash takes no strobe's turn, and a head and a strobe start on the same frame", function()
+	-- the heads flash on the bus's headDown alone; a frame later a drop flashes the strobes too
+	local s = lookState(false)
+	s.cue = BuildNames.Rig.CueDefault
+	s.cones = { headDown = true, headBoost = nil }
+	lookFrame(s, FRAME)
+	eq(s.headLit[1], true, "the heads start")
+	eq(s.strobeLit[1], false, "the strobes are not down")
+	s.dropUntil = math.huge
+	lookFrame(s, FRAME)
+	for i, key in s.strobeKeys do
+		eq(s.emitters[key], s.clock, "strobe " .. i .. " starts a frame after the heads")
+		eq(s.strobeLit[i], true, "strobe " .. i .. " lit")
+	end
+	-- from rest, the Strobe cue starts every head and every strobe on its first frame
+	local t = lookState(false)
+	lookFrame(t, FRAME)
+	for _, key in lookKeys(t) do
+		eq(t.emitters[key], t.clock, key .. " starts on the first frame")
+	end
 end)
 
 for _, dt in { LONG_FRAME, HITCH } do
 	test(
-		string.format("ClubRigLook at %.3f s a frame: one start a frame at most, each lit, under the cap", dt),
+		string.format("ClubRigLook at %.3f s a frame: one start a frame at most, each lit, a strict gap apart", dt),
 		function()
 			local s = lookState(false)
 			local frames = math.round(SECONDS / dt)
-			local starts = lookStarts(s, dt, frames)
-			print(string.format("      ClubRigLook at %.3f s a frame: %d starts in %d s", dt, #starts, SECONDS))
-			assert(#starts <= frames, #starts .. " starts in " .. frames .. " frames")
-			assert(#starts <= D.FLASH_CAP_RATE * SECONDS + 1, #starts .. " starts in " .. SECONDS .. " seconds")
+			local gap = 1 / s.cfg.flashRate
+			for k, starts in lookStarts(s, dt, frames) do
+				print(
+					string.format(
+						"      ClubRigLook at %.3f s a frame, lamp %d: %d starts in %d s",
+						dt,
+						k,
+						#starts,
+						SECONDS
+					)
+				)
+				assert(#starts <= frames, #starts .. " starts in " .. frames .. " frames")
+				assert(#starts <= D.FLASH_CAP_RATE * SECONDS, #starts .. " starts in " .. SECONDS .. " seconds")
+				for i = 2, #starts do
+					assert(
+						starts[i] - starts[i - 1] >= gap,
+						"lamp " .. k .. ": starts " .. starts[i] - starts[i - 1] .. " apart"
+					)
+				end
+			end
 		end
 	)
 end
+
+-- ---- end of ClubRigLook's per-lamp block ----
 
 test("the fan and the beams rise over the floor's gap, not the cap's", function()
 	local s = lookState(false)
