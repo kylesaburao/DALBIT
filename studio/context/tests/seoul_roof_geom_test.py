@@ -21,6 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_lattice as lattice  # noqa: E402
 
 ROOT = (100.0, -50.0)
 TOWER_R, TOWER_SIZE, TOWER_SIDES = 380.0, 130.0, 6   # stand-in towers: hexagons this far out, this circumradius
@@ -46,7 +47,9 @@ MEMBER_BACK, MEMBER_DEPTH, MEMBER_WIDTH = 6.0, 4.0, 10.0   # a member box this f
 MEMBER_GAP = 2.5          # the tower edge keeps this off the member
 ARRIVAL_MOUTH = 1         # the stand-in arrival mouth (towers 1 to 2): its axis is its middle bearing
 ARRIVAL_PUSH = 40.0       # tower 2 stands this much further out for the arrival shell, so the mouth starts lopsided
-LANDING_OFF_DEG = 6.65    # the return lands this far counter-clockwise of the mouth's end ray
+LANDING_OFF_DEG = 6.65    # the landing member stands this far counter-clockwise of the mouth's end ray
+LANDING_YAW_DEG = -20.0   # its front face turned this far off square to its bearing, so its sides lie oblique to rays
+LANDING_SWEEP = 20.0      # its keep-off swept back this far from its front face (past the tower's face)
 SYM_SAMPLES = 24          # bearings either side of the axis the mirror is checked on
 RAY_EPS = 1e-7            # radians either side of E's and J's rays R's continuity is checked over
 RAY_JUMP = 1e-4           # studs R may move over RAY_EPS there
@@ -171,7 +174,7 @@ def test_keep_off(towers):
 
 
 def test_lattice(s):
-    lobes = geom.ribs(s, PER_MOUTH)
+    lobes = lattice.ribs(s, PER_MOUTH)
     n = len(s.seats)
     for k, (first, second) in enumerate(lobes):
         check(len(first) > 0 and len(second) > 0, "lobe %d has both families" % k)
@@ -182,14 +185,14 @@ def test_lattice(s):
             check(fam[0].start == (geom.TOWER_KIND, tower), "lobe %d's family from tower %d starts by its edge"
                   % (k, tower))
             check(all(s.inside(*ln.a) and s.inside(*ln.b) for ln in fam), "lobe %d's ribs stay on the roof" % k)
-        nodes = geom.crossings(k, first, second)
+        nodes = lattice.crossings(k, first, second)
         check(len(nodes) > len(first), "lobe %d's families cross into a lattice (%d nodes)" % (k, len(nodes)))
         for nd in nodes:
             for ln in (first[nd.first], second[nd.second]):
                 check(abs(geom.polygon_distance([ln.a, ln.b], nd.xy)) < 1e-6, "node %r lies on its ribs" % (nd.xy,))
             z = s.point(*nd.xy)[2]
             check(abs(z - s.height(*nd.xy)) < TOL, "node lifted onto S")
-    courses = geom.courses(s, 4, PER_MOUTH)
+    courses = lattice.courses(s, 4, PER_MOUTH)
     check(sum(len(f) for lobe in courses for f in lobe) > 3 * sum(len(f) for lobe in lobes for f in lobe),
           "the courses subdivide the ribs' pencils")
 
@@ -210,7 +213,7 @@ def test_pieces_and_boxes(s):
     check(abs(geom.prism_distance(a, b) - math.hypot(3.0, 3.0)) < TOL, "prism distance: plan and height gaps")
     check(geom.prism_distance(a, a) == 0.0, "prism distance: overlap is 0")
     m = 7
-    hits = sum(geom.raised(i, j, 1, 3, m) for i in range(70) for j in range(70))
+    hits = sum(lattice.raised(i, j, 1, 3, m) for i in range(70) for j in range(70))
     check(hits == 70 * 70 // m, "raised tiles: one cell in %d" % m)
     check(s.inside(*s.mouth_crown(0)[:2]) and not s.inside(ROOT[0] + 400.0, ROOT[1] + 1.0), "inside the outline")
 
@@ -269,20 +272,42 @@ def _crease(s, a, r):
     return abs(z[0] - 2 * z[1] + z[2]) / OUTLINE_DELTA
 
 
+def landing_member(poly, ray):
+    """A stand-in exposed member in front of a tower: its front face (a, b, outward normal) LANDING_OFF_DEG
+    counter-clockwise of the ray, MEMBER_BACK in front of the tower, turned LANDING_YAW_DEG, and its keep-off polygon
+    swept LANDING_SWEEP back."""
+    a = ray + math.radians(LANDING_OFF_DEG)
+    r = geom.nearest_hit(ROOT, poly, a) - MEMBER_BACK
+    c = (ROOT[0] + r * math.cos(a), ROOT[1] + r * math.sin(a))
+    t = a + math.pi / 2 + math.radians(LANDING_YAW_DEG)
+    out = (math.cos(t + math.pi / 2), math.sin(t + math.pi / 2))
+    if out[0] * (ROOT[0] - c[0]) + out[1] * (ROOT[1] - c[1]) < 0:
+        out = (-out[0], -out[1])
+    p, q = ((c[0] + sg * MEMBER_WIDTH / 2 * math.cos(t), c[1] + sg * MEMBER_WIDTH / 2 * math.sin(t)) for sg in (-1, 1))
+    keep = [p, q, (q[0] - out[0] * LANDING_SWEEP, q[1] - out[1] * LANDING_SWEEP),
+            (p[0] - out[0] * LANDING_SWEEP, p[1] - out[1] * LANDING_SWEEP)]
+    if geom.polygon_area(keep) < 0:
+        keep.reverse()
+    return (p, q, out), keep
+
+
 def arrival_shell():
     """A shell with tower 2 pushed out (ARRIVAL_PUSH) and the outline window, plain and with the arrival mouth and its
-    return."""
+    return landing on a member in front of tower 2 (its edge kept MEMBER_GAP off it); and the member's keep-off."""
     k, nxt = ARRIVAL_MOUTH, (ARRIVAL_MOUTH + 1) % len(BEARINGS)
-    _, s = build(tuple(ARRIVAL_PUSH if n == nxt else 0.0 for n in range(len(BEARINGS))))
+    towers, s = build(tuple(ARRIVAL_PUSH if n == nxt else 0.0 for n in range(len(BEARINGS))))
+    a, h = math.radians(BEARINGS[nxt]), math.radians(HALF_DEG)
+    member, keep = landing_member(towers[nxt], s.edges[nxt].a0)
+    edge = geom.slot_edge(ROOT, [towers[nxt]], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG, [(keep, MEMBER_GAP)])
+    seats = [seat._replace(edge=edge, members=(member,)) if n == nxt else seat for n, seat in enumerate(s.seats)]
     windowed = PARAMS._replace(outline_band=OUTLINE_BAND, outline_slope=OUTLINE_SLOPE)
-    w = geom.Shell(ROOT, s.seats, windowed)
+    w = geom.Shell(ROOT, seats, windowed)
     start = w.edges[k].a0 + w.edges[k].span
     axis = start + geom.ccw_from(start, w.edges[nxt].a0) / 2
-    landing = w.edges[nxt].a0 + math.radians(LANDING_OFF_DEG)
-    return w, geom.Shell(ROOT, s.seats, windowed._replace(arrival_axis=geom.wrap(axis), return_landing=landing))
+    return w, geom.Shell(ROOT, seats, windowed._replace(arrival_axis=geom.wrap(axis), landing_gap=MEMBER_GAP)), keep
 
 
-def test_arrival(w, a):
+def test_arrival(w, a, keep):
     """The arrival mouth mirrored about its axis, E at its clockwise end's radius, the level return to J."""
     k, nxt = ARRIVAL_MOUTH, (ARRIVAL_MOUTH + 1) % len(a.seats)
     axis, ray = a.params.arrival_axis, w.edges[nxt].a0
@@ -306,10 +331,18 @@ def test_arrival(w, a):
     check(math.dist(end[:2], e) < TOL and abs(math.dist(ROOT, e) - ra) < TOL and abs(a.bearing(e) - ray) < 1e-9,
           "the mouth ends at E: its clockwise end's radius on the next tower edge's start ray")
     full = list(a.seats[nxt].edge)
-    want = geom.ccw_from(ray, a.params.return_landing)
-    at = next(m for m, p in enumerate(full) if geom.ccw_from(ray, a.bearing(p)) >= want - geom.EPS)
-    check(j == full[at] and a.tower_edge(nxt) == full[at:], "J is the tower edge's first point at or past the landing, "
-          "and the tower edge starts there")
+    at = len(full) - len(a.tower_edge(nxt)) + 1
+    on = geom._point_segment(j, full[at - 1], full[at]) if at > 0 else math.inf
+    check(a.tower_edge(nxt) == [j] + full[at:] and on < TOL, "the tower edge starts at J, cut on its chord (%.2e off)"
+          % on)
+    check(abs(geom.polygon_distance(keep, j) - MEMBER_GAP) < 1e-5, "J stands the landing gap off the member (%.5f)"
+          % geom.polygon_distance(keep, j))
+    m = a.seats[nxt].members[0]
+    corner = min(m[:2], key=lambda c: math.dist(c, e))
+    first = next(q for q in range(1, len(full)) if abs(math.dist(full[q], corner) - MEMBER_GAP) < 1e-3)
+    mid = ((full[first - 1][0] + full[first][0]) / 2, (full[first - 1][1] + full[first][1]) / 2)
+    check(first == at and math.dist(mid, j) < TOL, "J is the middle of the chord arriving where the edge rounds the "
+          "member's corner toward E")
     deck = a.seats[nxt].deck_z
     run = [(e[0] + (j[0] - e[0]) * q / PER_MOUTH, e[1] + (j[1] - e[1]) * q / PER_MOUTH) for q in range(PER_MOUTH + 1)]
     check(all(abs(a.height(*p) - deck) < TOL for p in run), "the return is level at the tower's deck z")
@@ -355,8 +388,8 @@ def test_arrival_outline(a):
 
 def main():
     towers, s = build()
-    w, a = arrival_shell()
-    test_arrival(w, a)
+    w, a, keep = arrival_shell()
+    test_arrival(w, a, keep)
     test_return_smooth(a)
     test_arrival_outline(a)
     test_fan(s)

@@ -3,7 +3,7 @@
 against seoul_rows' own transform (a box's and a wedge's corners where the layout means them), the levels inside dims'
 layers, the head-joint cuts, two chained plates' end gaps as the joints gate reads them, and on the real archive
 through seoul_plan's ctx (with whatever towers the branch has) the Roof section's skin: every part P:Stainless in a
-Skin chunk, the raised tiles on cells geom.raised picks, and every one of the module's checks passing (layout match,
+Skin chunk, the raised tiles on cells lattice.raised picks, and every one of the module's checks passing (layout match,
 on S, coverage, no coplanar overlap or interpenetration, the tiles' count and spread, the chunks), printing its lines.
 Run from the repo root: python3 studio/context/tests/seoul_roof_skin_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
@@ -21,7 +21,7 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
-import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_lattice as lattice  # noqa: E402
 import seoul_roof_skin as skin  # noqa: E402
 import seoul_roof_skin_checks as skin_checks  # noqa: E402
 import seoul_rows as rows  # noqa: E402
@@ -168,8 +168,9 @@ def test_section(ctx):
     lay = skin.layout(sh, dims)
     check(max(g for g, _ in lay.joints) == lay.joint_max, "the joints' list holds the widest")
     tiles = [p for p in lay.parts if p.kind == skin.K_RAISED]
-    check(len(tiles) > 0 and all(geom.raised(p.course, p.cell, dims.TILE_A, dims.TILE_B, dims.TILE_MOD) for p in tiles),
-          "every raised tile sits on a cell geom.raised picks (%d)" % len(tiles))
+    picked = all(lattice.raised(p.course, p.cell, dims.TILE_A, dims.TILE_B, dims.TILE_MOD) for p in tiles)
+    check(len(tiles) > 0 and picked,
+          "every raised tile sits on a cell lattice.raised picks (%d)" % len(tiles))
     for ok, msg in skin.checks(ctx, tables, sh, dims):
         print(("" if ok else "FAIL ") + msg)
         if not ok:

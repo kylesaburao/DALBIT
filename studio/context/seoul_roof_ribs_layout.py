@@ -17,6 +17,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_lattice as roof_lattice   # the rib lines and their crossings
 import seoul_roof_ribs_corner as corner   # the joints gate's corner measure (a station's draw-backs)
 import seoul_roof_ribs_cross as cross   # the diamond-angle pieces (it reads this module's records back)
 import seoul_roof_ribs_follow as follow
@@ -293,7 +294,7 @@ class Members:
 
     def __init__(self, shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]):
         self.shell, self.spines = shell, list(spines)
-        self.depth = {geom.MOUTH_KIND: dims.EDGE_H, geom.TOWER_KIND: dims.TOWER_EDGE_H}
+        self.depth = {geom.MOUTH_KIND: dims.EDGE_H, geom.RETURN_KIND: dims.EDGE_H, geom.TOWER_KIND: dims.TOWER_EDGE_H}
         self.reach = dims.RIB_W + dims.RIB_H + max(dims.EDGE_W, dims.TOWER_EDGE_W)   # the chords an end can meet
         sz = sizes(dims)
         self.spine_boxes = []
@@ -308,6 +309,9 @@ class Members:
             self.chains[(geom.MOUTH_KIND, k)] = _chain_faces(shell.root, mouth, dims.EDGE_W, geom.MOUTH_KIND, k)
             self.chains[(geom.TOWER_KIND, k)] = _chain_faces(shell.root, shell.tower_edge(k), dims.TOWER_EDGE_W,
                                                              geom.TOWER_KIND, k)
+            ret = shell.return_edge(k)   # the arrival mouth's return: the mouth edge's section
+            if ret is not None:
+                self.chains[(geom.RETURN_KIND, k)] = _chain_faces(shell.root, ret, dims.EDGE_W, geom.RETURN_KIND, k)
         for key, chords in sorted(self.chains.items()):
             boxes = [self.chord_box(a, b, f, sz) for a, b, f in chords]
             self.chord_boxes += boxes
@@ -508,7 +512,7 @@ class RibLine(NamedTuple):
     lobe: int
     family: int
     index: int
-    line: geom.Line
+    line: roof_lattice.Line
     d: geom.Point2
     length: float
     start: Face
@@ -617,7 +621,7 @@ class Builder:
         self.cross_index: dict[int, int] = {}   # lobe -> its last cross piece's index
 
     # --- the rib lines
-    def rib_line(self, lobe: int, family: int, line: geom.Line) -> RibLine:
+    def rib_line(self, lobe: int, family: int, line: roof_lattice.Line) -> RibLine:
         d = geom.unit2((line.b[0] - line.a[0], line.b[1] - line.a[1]))
         length = math.dist(line.a, line.b)
         inside = ((line.a[0] + line.b[0]) / 2, (line.a[1] + line.b[1]) / 2)
@@ -908,11 +912,11 @@ class Builder:
         self.counts[N_NODE_PARTS] += len(group)
 
     # --- a lobe
-    def lobe(self, k: int, firsts: Sequence[geom.Line], seconds: Sequence[geom.Line]) -> None:
+    def lobe(self, k: int, firsts: Sequence[roof_lattice.Line], seconds: Sequence[roof_lattice.Line]) -> None:
         ribs = [[self.rib_line(k, fam, ln) for ln in lines] for fam, lines in ((FIRST, firsts), (SECOND, seconds))]
         spans = [[self.span(r) for r in fam] for fam in ribs]
         kept = []
-        for node in geom.crossings(k, firsts, seconds):
+        for node in roof_lattice.crossings(k, firsts, seconds):
             a, b = ribs[FIRST][node.first], ribs[SECOND][node.second]
             sa, sb = math.dist(a.line.a, node.xy), math.dist(b.line.a, node.xy)
             (a0, a1, _, _), (b0, b1, _, _) = spans[FIRST][node.first], spans[SECOND][node.second]
@@ -1025,7 +1029,7 @@ def lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]])
 
 def _lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Lattice:
     b = Builder(shell, dims, spines)
-    for k, (firsts, seconds) in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
+    for k, (firsts, seconds) in enumerate(roof_lattice.ribs(shell, dims.EDGE_SAMPLES)):
         b.lobe(k, firsts, seconds)
     import seoul_roof_ribs_resolve as resolve   # lazily: it reads this module's names at its top level
     resolve.resolve(b)
