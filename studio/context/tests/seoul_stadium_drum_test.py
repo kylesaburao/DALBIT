@@ -21,10 +21,12 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 
 import seoul_plan  # noqa: E402
+import seoul_rows as rows  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_drum as drum  # noqa: E402
 
 TOL = 1e-6           # studs: two corners this close are the same point
+FINISH_FIELD = rows.FIELDS[rows.KEY_PARTS].index("finish")
 PROBE_FACET = 7      # any facet: the probe's frame
 PROBE_TILT = 20.0    # degrees: a slope steeper than the arch's
 PROBE_SIZE = (1.5, 0.4, 0.0, 0.3)  # the probe's length, height, rho0, rho1 (archive metres)
@@ -105,7 +107,7 @@ def test_probe(ctx: Any) -> None:
     w = ctx.rows()
     rec = drum.Record(w)
     fr = drum.Frame(PROBE_FACET, drum.R_IN)
-    st = rec.style(drum.STAINLESS, drum.PLAIN, drum.HOUSE_ID % (drum.H_ARCH, 1), drum.C_ARCH_BAND, 1)
+    st = rec.style(drum.OAK, drum.PLAIN, drum.HOUSE_ID % (drum.H_BASE, 1), drum.C_BASE, 1)
     length, height, rho0, rho1 = PROBE_SIZE
     a = math.radians(PROBE_TILT)
     u, perp = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
@@ -136,8 +138,11 @@ def test_build(ctx: Any) -> None:
     check(sum(rec.counts.values()) == w.count(), "build and the checks' rebuild agree: %d parts" % w.count())
     for name, n in sorted(rec.counts.items()):
         print("  %s %d parts" % (name, n))
-    check(len(rec.band) > 0 and rec.lights == dims.RING_FACETS // drum.ROOF_LIGHT_EVERY,
-          "the arch band built (%d parts) and %d soffit lights" % (len(rec.band), rec.lights))
+    check(rec.lights == dims.RING_FACETS // drum.ROOF_LIGHT_EVERY, "%d soffit lights" % rec.lights)
+    base = [i for i in range(1, w.count() + 1) if w.part(i)[FINISH_FIELD] == drum.OAK]
+    top = max(max(p[2] for p in w.corners(i)) for i in base)
+    check(len(base) > 0 and abs(top - ctx.z(dims.CONCOURSE_ROOF_TOP)) < TOL,
+          "the oak base built (%d parts), up to the concourse roof's top (%.2f studs)" % (len(base), top))
     for passed, msg in drum.checks(ctx, {}):
         check(passed, msg)
 

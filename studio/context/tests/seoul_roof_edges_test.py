@@ -6,8 +6,10 @@ edge line and square to Shell.mouth_dir, the models and their parts (the spines'
 seoul_roof.spine_curves), a repeat build writing the same tables, the tower edges' chords (a rounded corner's slivers
 joined, every chord at least TOWER_CHORD_MIN, the line within TOWER_CHORD_SHIFT, the vertices outside the slot), the
 mouths' light lines unbroken (each strip's centre line meeting the next one's, the strips never overlapping, a pair of
-glow wedges at each bend the joints gate reads as a corner), and every line of the module's checks passing on its own
-rows.
+glow wedges at each bend the joints gate reads as a corner), the housings slid clear of the wall's shoes (brief 56
+item 41: each shoe on its pier bearing's radial, the line and its Soffit lights as with no shoes, the uplight count
+kept, every housing clear of every shoe's reach by LINE_REVEAL), and every line of the module's checks passing on its
+own rows.
 Run from the repo root: python3 studio/context/tests/seoul_roof_edges_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -22,11 +24,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
+import seoul_roof_edge_slides as slides  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
+import seoul_roof_edges_checks as edges_checks  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_rows as rows  # noqa: E402
+import seoul_plan  # noqa: E402
 import seoul_stadium_checks as schecks  # noqa: E402
 from seoul_plan_luau import DIGITS  # noqa: E402
 
@@ -35,6 +40,8 @@ FRAMES = (((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), ((0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
           ((0.6, 0.0, 0.8), (-0.8, 0.0, 0.6)), ((0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
           ((0.48, 0.64, 0.6), (-0.36, -0.48, 0.8)))   # unit local X and Y axes in plan, square to each other
 BOX = (2.0, 3.0, 5.0)   # a test box's sx, sy, sz
+PIER_STEP = 6               # without the wall's dims, test shoes on every 6 archive degrees (brief 56 item 13's grid)
+SHOE_REACH, SHOE_END_REACH = 3.0, 5.0   # and a test shoe's reach along the beam each way, an end shoe's, studs
 
 failures = []
 
@@ -202,7 +209,7 @@ def test_light_lines(p):
         solids = [_fill_solid(wd) for wd in m.fills]
         for j, (sa, sb) in enumerate(zip(m.strips, m.strips[1:])):
             a, b = edges._unit(edges._sub(sa[1], sa[0])), edges._unit(edges._sub(sb[1], sb[0]))
-            gap, meet = edges._line_gap(sa[0], a, sb[0], b)
+            gap, meet = edges_checks._line_gap(sa[0], a, sb[0], b)
             pair = [_strip_row(sa), _strip_row(sb)]
             apart = len(schecks.solids(pair, rows.corners, tol=edges.JOINT_TOL)["offenders"]) == 0
             check(gap <= edges.JOINT_TOL and apart, "%s station %d: the strips' centre lines meet (%.5f apart) and the "
@@ -224,18 +231,89 @@ def test_light_lines(p):
             m.name, len(m.fills), corners))
 
 
+def _beam(m):
+    """A mouth's axis as seoul_roof_edges lays the shoes on it, and its marks."""
+    axis = [m.ends[0].face, m.lengths[0][0]] + [jt.at for jt in m.joints] + [m.lengths[-1][1], m.ends[1].face]
+    return axis, slides.marks(axis)
+
+
+def _span(axis, at, ab):
+    """A strip's or housing's two ends along the beam, both read on the segment nearest its middle in plan (as the
+    module reads each on its own length's segment), in order."""
+    mid = [(ab[0][c] + ab[1][c]) / 2 for c in range(3)]
+
+    def plan_gap(i):
+        p = mid
+        a, b = axis[i], axis[i + 1]
+        d = (b[0] - a[0], b[1] - a[1])
+        t = max(0.0, min(1.0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2)))
+        return math.hypot(p[0] - a[0] - t * d[0], p[1] - a[1] - t * d[1])
+    i = min(range(len(axis) - 1), key=plan_gap)
+    return tuple(sorted((slides.along(axis, at, i, ab[0]), slides.along(axis, at, i, ab[1]))))
+
+
+def test_wall_shoes():
+    """wall_shoes reads the wall's dims (its pier bearings turned to plan, its SHOE_REACH_ALONG and
+    SHOE_END_REACH_ALONG) when they are written; without them the shoes are NO_SHOES and these tests lay their own."""
+    wall = edges.stadium.sibling(edges.WALL_DIMS, log=None)
+    got = edges.wall_shoes()
+    if wall is None:
+        check(got == slides.NO_SHOES, "no wall dims: no shoes")
+        return slides.Shoes(tuple(b + seoul_plan.PLAN_FROM_ARCHIVE for b in range(0, 360, PIER_STEP)), SHOE_REACH,
+                            SHOE_END_REACH)
+    want = tuple(b + seoul_plan.PLAN_FROM_ARCHIVE for b in wall.pier_bearings())
+    check(got == slides.Shoes(want, wall.SHOE_REACH_ALONG, wall.SHOE_END_REACH_ALONG),
+          "wall_shoes reads the wall's pier bearings and shoe reaches")
+    return got
+
+
+def test_slides(shell, shoes, whole, p):
+    """The line runs on through the shoes as with none, and the housings slide clear of them (brief 56 item 41)."""
+    for m0, m in zip(whole.mouths, p.mouths):
+        axis, at = _beam(m)
+        check(len(m.shoes) > 0, "%s: shoes on the beam (%d)" % (m.name, len(m.shoes)))
+        for s in m.shoes:
+            i = max(k for k in range(len(at) - 1) if at[k] <= s)
+            t = (s - at[i]) / (at[i + 1] - at[i])
+            q = [axis[i][c] + (axis[i + 1][c] - axis[i][c]) * t for c in range(2)]
+            deg = math.degrees(math.atan2(q[1] - shell.root[1], q[0] - shell.root[0]))
+            off = min(abs((deg - a + 180.0) % 360.0 - 180.0) for a in shoes.angles)
+            check(off < TOL, "%s: the shoe at %.2f along stands on a pier bearing's radial (%.2g degrees off)"
+                  % (m.name, s, off))
+        check(m.strips == m0.strips and m.fills == m0.fills and m.lit == m0.lit,
+              "%s: the light line, its fills and its Soffit lights as with no shoes" % m.name)
+        wins = slides.windows(_span(axis, at, m.lengths[1])[0], _span(axis, at, m.lengths[-2])[1],
+                              slides.shoe_spans(m.shoes, shoes, edges.LINE_REVEAL))
+        check(len(m.uplights) == len(m.windows) == len(wins) > 0 and len(m0.windows) == 0,
+              "%s: %d uplights, one per clear window between the shoes (%d; none without shoes)" % (
+                  m.name, len(m.uplights), len(wins)))
+        ends = (min(m.shoes), max(m.shoes))
+        clear = math.inf
+        for ab in m.uplights:
+            lo, hi = _span(axis, at, ab)
+            for s in m.shoes:
+                reach = shoes.end_reach if s in ends else shoes.reach
+                clear = min(clear, max(lo - s, s - hi) - reach)
+        check(clear >= edges.LINE_REVEAL - TOL, "%s: every uplight housing at least %.3f along the beam off a shoe's "
+              "reach (LINE_REVEAL %g)" % (m.name, clear, edges.LINE_REVEAL))
+
+
 def main():
     test_piece_slivers()
     ctx = make_ctx()
     shell = roof.shell(ctx)
     w = rows.RowWriter()
     curves = roof.spine_curves(ctx)
-    rec, p = edges.emit(w, shell, dims, curves)
+    rec, built = edges.emit(w, shell, dims, curves)
+    shoes = test_wall_shoes()
+    p = edges.plan(shell, dims, curves, shoes)
+    whole = edges.plan(shell, dims, curves, slides.NO_SHOES)
     test_angles()
-    test_springers(w, rec, p)
-    test_ends(shell, p)
+    test_springers(w, rec, built)
+    test_ends(shell, built)
     test_chords(shell)
     test_light_lines(p)
+    test_slides(shell, shoes, whole, p)
     test_models(w, rec, shell, curves)
     test_checks(ctx, shell, w)
     if failures:

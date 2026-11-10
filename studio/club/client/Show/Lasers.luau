@@ -14,11 +14,14 @@
 --   Lasers.evaluate(rig, row, ctx, params, gate: RoomTypes.FlashGate?) -> boolean: fills every frame in place for this
 --     frame and allocates nothing. false, with every frame dark and every ray invalid, on an invalid row, context or
 --     params;
---   Lasers.onsets(row, params, startBeat, endBeat, beatTime, out) -> number: appends to out, in time order, an Onset for
---     every intended flash onset of the row's look over the cue [startBeat, endBeat) and returns how many; smooth
---     looks append none, and an invalid row or params or an empty cue appends none (for a span's row, pass the span's
---     own beats); tower_shapes appends each shape's refire and its lasers' turns outside the cut. Each id is the look and
---     the onset's beat, so it is stable across seeks and rebuilds; priority is params.onsetPriority. It allocates its onsets.
+--   Lasers.onsets(row, params, startBeat, endBeat, beatTime, out, emitters?) -> number: appends to out, in time order, an
+--     Onset for every intended flash onset of the row's look over the cue [startBeat, endBeat) and returns how many;
+--     smooth looks append none, and an invalid row or params or an empty cue appends none (for a span's row, pass the
+--     span's own beats); tower_shapes appends each shape's refire and its lasers' turns outside the cut. Each id is the
+--     look and the onset's beat, so it is stable across seeks and rebuilds; priority is params.onsetPriority. Each onset
+--     names emitters (the room passes every projector's id, so the guard limits each projector on its own; nil: the
+--     family's shared schedule): pulses stay on the room's one schedule, and naming every projector never lets one
+--     flash faster than the rate, though a chase's turn lights only some. It allocates its onsets.
 -- Evaluation, a pure function of (row, ctx, params) and the gate's answers (seekable, no frame dependence):
 --   - geometry phase (beat - cueStartBeat) / periodBeats; progress (beat - cueStartBeat) / (cueEndBeat - cueStartBeat)
 --     clamped to [0, 1];
@@ -837,7 +840,8 @@ local function appendShapeOnsets(
 	end
 end
 
-function Lasers.onsets(
+-- the row's onsets over the cue, appended to out (Lasers.onsets without the emitters)
+local function appendOnsets(
 	row: LaserRow,
 	params: LaserParams,
 	startBeat: number,
@@ -884,6 +888,25 @@ function Lasers.onsets(
 		n += 1
 	end
 	return #out - before
+end
+
+function Lasers.onsets(
+	row: LaserRow,
+	params: LaserParams,
+	startBeat: number,
+	endBeat: number,
+	beatTime: (beat: number) -> number,
+	out: { Onset },
+	emitters: { string }?
+): number
+	local before = #out
+	local count = appendOnsets(row, params, startBeat, endBeat, beatTime, out)
+	if emitters ~= nil then
+		for k = before + 1, #out do
+			out[k].emitters = emitters
+		end
+	end
+	return count
 end
 
 return table.freeze(Lasers)
