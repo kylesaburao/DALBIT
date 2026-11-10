@@ -2,7 +2,8 @@
 """Where the stadium roof seats on the towers (brief 42, s4; answer 127: "At each tower: dark bronze shoes and a lit
 glass slot"). b1's roof (seoul_roof) springs from the three design towers' drum-side faces at about z 120; this
 module publishes the towers' side of that seat for the roof to read, and builds it: a bronze steel shoe under each of
-the roof's springs and a lit glass slot along the roof's edge in the facade. A towers module (seoul_towers.MODULES):
+the roof's springs and a lit glass slot along the roof's edge in the facade, and under the roof's return SKY GATE's tip bearer
+(seoul_towers_roof_brace). A towers module (seoul_towers.MODULES):
 pure Python on ctx and the tower records. The facade rule (seoul_towers_facade, SeoulTowersFacade.luau) leaves each
 tower's seat window to these rows (the rule's "Windows"); seoul_towers_roof_fill builds the facade inside it and
 seoul_towers_roof_seat_checks checks the seat. One filler per facade cell: where the seat falls inside a facade
@@ -99,9 +100,12 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
         facets, P_FILLS [{P_WINDOW {W_FACETS (1-based), W_Z0, W_Z1}, P_HOLES {k: [hole]}, P_SLOT {k: line}}]: one
         window over the facets no recess holds, and one over the held facets' cuts above (or below) the recess window,
         each from WINDOW_PAD under its lowest hole or slot band to WINDOW_PAD over its highest, grown over every floor
-        line it cuts (one a recess window shares raises) and rounded out to the tables' places}
-    cuts_on(tower, lines, pairs, edge, zs, keep, spines=()) -> {edge: (holes, slot)}: the cuts on lines' outline
-        within heights zs, on the edges keep(i) holds, the slot broken where spines pass
+        line it cuts (one a recess window shares raises) and rounded out to the tables' places, P_BEARER the tower's
+        bearer under the roof's return (seoul_towers_roof_brace.bearer_of, or None; its plates cut the facade as the
+        shoes do), with note the NOTE line when the roof can't place it}
+    cuts_on(tower, lines, pairs, edge, zs, keep, spines=(), plates=()) -> {edge: (holes, slot)}: the cuts on lines'
+        outline within heights zs, on the edges keep(i) holds (the shoes' and plates' holes), the slot broken where
+        spines pass
     recess_seats(ctx, towers, recess, roof=None) -> {towerKey: P_RECESS}: the cuts each recess fill takes ({} without
         a roof); seoul_towers_facade_recess.add calls it
     recess_plans(ctx, towers, roof=None) -> {towerKey: plan}: the towers' recess plans on s3's rig, with the roof's
@@ -120,7 +124,8 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
     member_face(ctx, env) -> FB_MEMBER_FACES' record for one rig envelope
     add(ctx, rows, towers, roof=None) -> {seoul_towers.FACADE_WINDOWS: {towerKey: [window]}} (nothing without a roof
         or a design tower; a tower whose cuts are all the recess's gives no window): per plan a model M_SEAT under the
-        tower's holding its shoes (FIN_FIN, structural, one Meta each by its ENV_ID) and its own windows' facade
+        tower's holding its shoes (FIN_FIN, structural, one Meta each by its ENV_ID), its bearer
+        (seoul_towers_roof_brace.build, one Meta by its id) and its own windows' facade
         (seoul_towers_roof_fill: glass, slot, mullions, facet edges, slab edges and spandrels), at most ST.CHUNK_CAP
         parts a model: past that in chunk models SEAT_CHUNK (M_SEAT_2, ...) under M_SEAT
     checks(ctx, tables, roof=None, sources=None) -> [(passed, message)]: seoul_towers_roof_seat_checks.checks, then

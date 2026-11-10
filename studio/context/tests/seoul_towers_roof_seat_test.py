@@ -10,7 +10,8 @@ SLOT_W from its spring's member end, each seated in the facade), slot_gap the le
 broken where a spine envelope passes (Spined) with check_slot passing, the seat's rows built on the design towers
 and every seat check passing on them (each spring's shoe, nothing meeting a shoe or an envelope, the slot following
 the edge, the shoes' front faces), the facade's count with the seat windows, a box on a facet outside the window
-caught by rule_hits, nothing built for an archive tower; without the roof, add builds nothing and prints one NOTE
+caught by rule_hits, nothing built for an archive tower; with a return on SKY GATE's nose (Tipped), its bearer in the
+plan, its plates' holes in the recess fill's cuts and every seat check (the bearer's too) passing; without the roof, add builds nothing and prints one NOTE
 line, and the section's Facade carries no windows. Run from the repo root:
     python3 studio/context/tests/seoul_towers_roof_seat_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -34,6 +35,8 @@ import seoul_towers_rows as TR  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
 import seoul_towers_roof_seat as RS  # noqa: E402
 import seoul_towers_roof_seat_checks as RSC  # noqa: E402
+import seoul_towers_roof_brace as RB  # noqa: E402
+import seoul_roof_dims as RD  # noqa: E402
 
 BAND = (100.0, 140.0)    # the roof's band round its springs at about z 120 (answer 123), as b1 reads it
 FAILS = []
@@ -53,6 +56,9 @@ STUB_IN = 0.9                                     # the edge springs stand this 
 STUB_OUT = 3.5                                    # Proud: the edge springs this far out from the outline along dir
 RAY_EPS = 1e-12                                   # a ray this near parallel to a segment misses it
 BEAM_002 = "rigging.portal_collecting_beam.002"   # s3's id of SKY GATE's exposed beam (answer 142)
+TIP_TOWER, TIP_FACET = "SkyGate", 1               # the user's: the return's tip bearer on SKY GATE's nose facet
+TIP_DECK, TIP_OUT = 105.0, 29.0                   # the stub return's deck line, its tip this far out from the facet
+TIP_PAST, TIP_LINE_DEG, TIP_LINE_LEN = 2.0, 45.0, 6.0   # the stub line crosses the beam this far past the tip
 
 
 def report(ok, msg):
@@ -224,6 +230,53 @@ class Proud(Stub):
                 sp = dict(sp, **{RS.SP_POINT: (px + dx * STUB_OUT, py + dy * STUB_OUT, pz)})
             out.append(sp)
         return out
+
+
+class Tipped(Stub):
+    """The stub with a return whose tip stands TIP_OUT out from the middle of SKY GATE's nose facet's plain stretch,
+    the warm line's one row crossing the bearer just past it, and the roof's dims (seoul_roof_dims)."""
+    dims = RD
+
+    def roof_return(self, ctx):
+        t = self.towers[TIP_TOWER]
+        z = TIP_DECK - RD.EDGE_H - RD.TOWER_EDGE_H / 2
+        fb = self.bands[TIP_TOWER]
+        outline, edges = fb[RS.FB_OUTLINE_AT](z), fb[RS.FB_EDGES_AT](z)
+        i = max((i for i, (k, d) in enumerate(edges) if k == TIP_FACET and d is not None and d <= 0.0),
+                key=lambda i: math.dist(outline[i], outline[(i + 1) % len(outline)]))
+        a, b = outline[i], outline[(i + 1) % len(outline)]
+        nrm = RS.facet_normals(ST.envelope(t, z))[TIP_FACET]
+        tip = ((a[0] + b[0]) / 2 + nrm[0] * TIP_OUT, (a[1] + b[1]) / 2 + nrm[1] * TIP_OUT, TIP_DECK)
+        return {RB.RET_TOWER: TIP_TOWER, RB.RET_POINTS: [tip, tip], RB.RET_SECTION: (RD.EDGE_W, RD.EDGE_H)}
+
+    def roof_tip_line(self, ctx):
+        tip, under = self.roof_return(ctx)[RB.RET_POINTS][0], TIP_DECK - RD.EDGE_H
+        _, _, _, out = RB._facet(self.towers[TIP_TOWER], tip, under)
+        c = (tip[0] + out[0] * TIP_PAST, tip[1] + out[1] * TIP_PAST)
+        a = math.atan2(out[1], out[0]) + math.radians(TIP_LINE_DEG)
+        u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+        poly = [(c[0] + u[0] * i * TIP_LINE_LEN / 2 + v[0] * j * RD.EDGE_LIGHT_W / 2,
+                 c[1] + u[1] * i * TIP_LINE_LEN / 2 + v[1] * j * RD.EDGE_LIGHT_W / 2)
+                for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        return [(poly, under - RD.EDGE_LIGHT_T, under)]
+
+
+def check_tip(ctx):
+    """With a return on SKY GATE: its bearer in the seat plan, its plates' holes in the recess fill's cuts on the nose
+    facet, and every seat check (the bearer's too) passing on the built rows."""
+    tipped = Tipped(ctx)
+    towers, _, tables = seat_tables(ctx, tipped)
+    plans = RS.seat_plans(ctx, tipped, towers, note=False)
+    p = next(q for q in plans if q[RS.P_TOWER]["key"] == TIP_TOWER)
+    b = p[RS.P_BEARER]
+    held = [(row, i) for row, cuts in (p[RS.P_RECESS] or {}).items() for i, (h, _) in cuts.items()
+            if RC.Lines(p[RS.P_TOWER], p[RS.P_PLAN]["rows"][row]["profile"]).edges[i][0] == TIP_FACET and h]
+    others = [q[RS.P_TOWER]["key"] for q in plans if q[RS.P_BEARER] is not None and q is not p]
+    report(b is not None and held and not others,
+           f"tip: SKY GATE's bearer {None if b is None else b.id}, its plates' holes on the nose facet's recess "
+           f"rows (row, edge) {held}; no bearer on {others}")
+    for ok, msg in RS.checks(ctx, tables, roof=tipped, sources=DESIGN):
+        report(ok, "tip " + msg)
 
 
 def check_proud(ctx, stub):
@@ -476,6 +529,7 @@ def main():
     check_proud(ctx, stub)
     check_slot_gap_and_spines(ctx, stub)
     check_seat(ctx, stub)
+    check_tip(ctx)
     check_archive_and_absent(ctx, stub)
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
     sys.exit(1 if FAILS else 0)
