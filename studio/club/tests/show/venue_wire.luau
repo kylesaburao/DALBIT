@@ -321,6 +321,7 @@ test("VenueStep.haze and lasers: a room frame's puffs, atmosphere and families; 
 		jumped = false,
 		calm = false,
 		accent = false,
+		swell = 0,
 	}
 	VenueStep.haze(f, out)
 	eq(out.puffs, puffs, "the puffs")
@@ -459,6 +460,7 @@ test(
 			jumped = false,
 			calm = false,
 			accent = false,
+			swell = 0,
 		}
 		VenueStep.haze(f, out)
 		RoomHaze.write(h, out)
@@ -490,6 +492,7 @@ test("RoomHaze from a real session with a room: the bus haze follows the session
 		jumped = false,
 		calm = false,
 		accent = false,
+		swell = 0,
 	}
 	local hazed = 0
 	local t = 0

@@ -9114,6 +9114,12 @@ Kit.LaserEngine = table.freeze({
 		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
 	}),
 })
+-- The haze's swell into each drop in both venues (brief 51 items 28 and 71, studio/club/client/HazeSwell.luau, on
+-- Kit.LaserEngine.Sections' section map): it rises over a build's last bar to the venue's own top and eases back after
+-- the drop. Client only: no Build or context constructor and no show compile reads it.
+Kit.HazeSwell = table.freeze({
+	EaseBars = 3, -- bars after the drop's downbeat the swell takes to ease back to the haze's own level (item 28: 2 to 4)
+})
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {
