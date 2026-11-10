@@ -15,9 +15,9 @@
 --                  -- build's last-bar sweep included), a peak burst's star and its sunburst on the burst's second
 --                  -- beat (item 41), the start or end of a STAFF force, a REDUCE MOTION stretch change, entering or
 --                  -- leaving between tracks. It is constant within a shape (hold blanks and a build's dark beat don't
---                  -- move it). A renderer draws each beam to its first hit, the rig's frame steel and a pylon
---                  -- included (brief 55 item 8), and darkens a laser and its mirror partner whose drawn beam dips
---                  -- under item 69's clearance, until epoch changes: the dark flag belongs to a shape
+--                  -- move it). A renderer darkens a laser and its mirror partner whose cast hits the rig's frame steel
+--                  -- or a pylon, or dips under item 69's clearance, until epoch changes: the dark flag belongs to a
+--                  -- shape
 --   BeamOut.layer  -- the layer that lit the beam: Layers.Hero (the hero, or the only layer), Layers.Accent (a drop's
 --                  -- accent), Layers.None when unlit
 --   Out.hero, Out.accent -- the layers' shape names
