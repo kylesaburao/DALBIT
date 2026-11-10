@@ -1,12 +1,18 @@
 # Director handoff
 
-## Live state (2026-11-09, resumed; the user: "Continue work. Do not require MOONLIGHT saves")
+## Live state (2026-11-09, evening; d1)
 
-**Places and serves (on).** MOONLIGHT (104997607967276) on Rojo 34872 from the main checkout, plus the main auto-pull (`/private/tmp/moonlight-director/autopull.py`). TestPlace (135283198056591) on 34874 and TestPlace2 (72231162201649) on 34873; both checkouts moved to main b49c11c5 while unserved. The user connected all three.
+**Sessions.** k-bbq-roblox-f5 manages the directors (the user's choice): it owns every Rojo serve, the main auto-pull and served checkout moves, sequences MOONLIGHT turns and show-data (numerics) merges between d1 (this director) and d2 (a second director: brief 56 stadium walls with builder w1, brief 58 rave looks with w2). Every d1 merge goes to f5 first; after each, f5 runs a full MOONLIGHT size check (all Rojo-mapped scripts vs disk) and d1 runs an error-check Play (the user's error gate: `.claude/agents/playtest.md`). Show-data slots go one at a time in order of readiness.
 
-**Builders (the user chose both test places, two builders).**
-- b1, TestPlace: the stadium laser engine and the rig (area files `b2.md` and `b1.md`, folding into `b1.md`). Queue: slice 5 from `b2-51-s5b` 06c32d9d (full suite, proofs, land), item 89's aim windows, slice 7.
-- b2, TestPlace2: the roof, site and DJ podium (area file `b3.md`; its state goes to `b2.md` at close-out). Queue: brief 53 (fold b3-53-run, the obsolete-numerics migration with the folder check sent to the director, regenerate, land, the Stadium and Production turn).
+**Places.** MOONLIGHT on 34872 (main), TestPlace 34874, TestPlace2 34873 (d1's); d2's TestPlace3 to 5 on 34875 to 34877.
+
+**Builders.** b1 (replacement since about 400k; ramped up as `b1-next`, area file `docs/builders/b1.md` at 0c657478): lasers, rig, flash. b2: roof, site, podium, DJ runtime, ring LEDs (`docs/builders/b2.md`).
+
+**Live this session (each error-checked in Play):** brief 51 slices 5 and 7, item 94; brief 53 (DJ podium; Stadium 8,477 parts, place 382,434), laptop screens, DjFront by stand; brief 55 latch (item 8), rate (2 to 4, 9, 15, 18, 19), flash per emitter and dark-shape fixes (6, 7, 16, 23, 25 to 27); brief 57 ring LED patterns and item 5 (unison only as the drop accent; live 17.5% all-equal, the drop hold).
+
+**In flight.** b1: ECLIPSE on the engine (b1-55-eclbuild ea1141fa, suite and gate green, proofs dump being fixed; then a show-data slot and the Building Lower/Eclipse turn, +89 parts); Centre deck lasers (b1-55-centre, regenerating; then a slot, merge, and b2's Production turn, +112 rows). b2: reviews w1's roof diff (item 41 option A, unbroken line through shoe channels, b2's five rules). Queued: the cage "lights no beam" warning.
+
+**Rules added this session:** error gate before any Play and before calling anything live (memory `error-gate-before-play`); brief 55 items 1 to 29 and brief 57 items 1 to 5 hold the user's laser and ring answers.
 
 ## Stopped (2026-11-07, the user: "Stop all work")
 
