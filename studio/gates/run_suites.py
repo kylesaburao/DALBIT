@@ -31,6 +31,8 @@ and waits, then `full-suite lock taken`. --only and --list runs never take it. -
 temporary lock of SELF_TEST_POOL slots, and the full-suite lock on a temporary file, in seconds and prints
 `PASS lock queue` or `FAIL lock queue`.
 """
+from __future__ import annotations
+
 import argparse
 import concurrent.futures
 import os
@@ -184,7 +186,7 @@ def full_suite_environ(only: list[str]) -> dict[str, str]:
     return environ
 
 
-def run_suites(suites, slots, environ=None):
+def run_suites(suites: list[tuple[str, str]], slots: Pool, environ: dict[str, str] | None = None) -> list[str]:
     """Runs suites in parallel on slots (a machine_lock.Pool) with environ (os.environ by default), printing each
     suite's lines in the given order as soon as it and every suite before it are done. Returns the outcomes in order."""
     env = held_env(os.environ if environ is None else environ)
@@ -264,7 +266,7 @@ def lock_scenario(path, takers):
     return [waiting3, waiting4], problems
 
 
-def full_lock_taker(path):
+def full_lock_taker(path: str) -> subprocess.Popen:
     """A child process that takes the full-suite lock at path (machine_lock.hold_full_suite), prints SELF_TEST_READY,
     then holds it until stdin closes."""
     code = (f"import sys; sys.path.insert(0, {HERE!r}); import machine_lock; machine_lock.hold_full_suite({path!r}); "
@@ -272,7 +274,7 @@ def full_lock_taker(path):
     return subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
 
-def full_lock_scenario(path, takers):
+def full_lock_scenario(path: str, takers: list[subprocess.Popen]) -> tuple[list[str], list[str]]:
     """One full run holds the full-suite lock; a second waits, naming the first, until the first ends. Returns (lines to
     show, problems)."""
     first = full_lock_taker(path)
