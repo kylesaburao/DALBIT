@@ -6,13 +6,14 @@
 --     host the venue's LaserHost (its RoomVenue's laserHost), tracks each track's analysis by key (the show's), warn
 --     Roblox's warn (each reason once, ClubWarn)
 --   StadiumLasers.step(s, key, pos, calm, roomShow, cues) -> EngineLaserPass.Frame?
---     this frame's engine frame for EngineLaserPass.draw (StadiumRig.render's and EclipseLasers'), nil with no track, no
---     analysis or no engine for it (LaserHost warns). The beat is the track's beat map's (LaserHost.engine's, BeatMap.beatAt) at pos; ctx.reduceMotion calm;
---     ctx.force the staff's laser force (StadiumLightsCues.laserForce, cues nil: none), its press times placed on the
---     song by the server clock now against pos; the flash gate the room's laser gate (roomShow.laserGate, the RoomShow
---     playing), or with no room one that accepts no flash, so nothing flashes outside the room's flash plan. The record
---     and its Out are the same tables every frame; the record carries the engine's venue and its layout's emitters,
---     mirror partners and clearance bounds, which the hit test reads (brief 51 item 92)
+--     this frame's engine frame for EngineLaserPass.draw (StadiumRig.render's and EclipseLasers'), nil with no track,
+--     no analysis or no engine for it (LaserHost warns). The beat is the track's beat map's (LaserHost.engine's,
+--     BeatMap.beatAt) at pos; ctx.reduceMotion calm; ctx.force the staff's laser force (StadiumLightsCues.laserForce,
+--     cues nil: none), its press times placed on the song by the server clock now against pos; the flash gate the
+--     room's laser gate (roomShow.laserGate, the RoomShow playing), or with no room one that accepts no flash, so
+--     nothing flashes outside the room's flash plan. The record and its Out are the same tables every frame; the record
+--     carries the engine's venue and its layout's emitters, mirror partners and clearance bounds, which the hit test
+--     reads (brief 51 item 92)
 --     The local player's ClubLightsNames.Player.LaserForce (client only, never replicated; StadiumLasers' records its only
 --     writers, the stadium's and ECLIPSE's) holds the level the force plays (LaserForce.running at the beat), unset
 --     otherwise and with no track or engine; each record writes it only when its own level changes, so the last written

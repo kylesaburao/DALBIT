@@ -39,13 +39,13 @@
 -- its values RigStadiumSetup.values and its colours RigStadiumSetup.paletteOf over the venue, bound under the rig each
 -- time its cache is made. Each frame with music: in step with the session frame's room gate and accent, else (ClubRig
 -- not answering) after rest with no room gate (no flash); always the playing track at its TimePosition, the player's
--- reduce motion and the rave's level. The staff's controls as today's ECLIPSE lasers take them: the STAFF LASERS press
--- and LIGHTS LASER SWEEP through the venue's LIGHTS cues (StadiumLightsCues over its Configuration, VenueAt.configOf with
--- ClubLife's name: its laser force alone, since ClubLightsRig shows the LIGHTS cue itself), started with the engine's
--- lasers and stopped with the session; and the rig's Cue Hold (ClubNames.Cue.Hold, read each frame the ask runs) holds
--- every laser where it stands (EclipseLasers.step's hold). Dark with no music and under the Off lease; as built at stop.
--- Not live, or with the venue's Show.Families.Lasers off or no LaserHost, none (the last two warned once: the lasers
--- stay dark)
+-- reduce motion and the rave's level. A venue entry with no Rig never runs the engine. The staff's controls as today's
+-- ECLIPSE lasers take them: the STAFF LASERS press and LIGHTS LASER SWEEP through the venue's LIGHTS cues
+-- (StadiumLightsCues over its Configuration, VenueAt.configOf with ClubLife's name: its laser force alone, since
+-- ClubLightsRig shows the LIGHTS cue itself), started with the engine's lasers and stopped with the session; and the
+-- rig's Cue Hold (ClubNames.Cue.Hold, read each frame the ask runs) holds every laser where it stands
+-- (EclipseLasers.step's hold). Dark with no music and under the Off lease; as built at stop. Not live, or with the
+-- venue's Show.Families.Lasers off or no LaserHost, none (the last two warned once: the lasers stay dark)
 -- The venue session's seam: the per-venue show session (VenueShow: the heads' ShowCore, its scene plan and the room's
 -- RoomShow, compiled once per track) plugs in through deps.show. The session is the venue's VenueShows entry while it
 -- runs (RigSession's), so ClubBlastsWire's RoomBlasts reads
@@ -183,8 +183,9 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 	local beat = RaveRigBeat.new()
 	local haze = RaveRigHaze.new()
 	local beams = LaserAims.new(deps.fallback)
-	-- the laser engine draws the venue's lasers (Kit's switch), and its lasers when it can
-	local engineLive = LaserVenueInput.eclipseLive(venue.Rig, Kit.LaserRigNames)
+	-- the laser engine draws the venue's lasers (Kit's switch over the venue's Rig; an entry with no Rig keeps today's
+	-- lasers), and its lasers when it can
+	local engineLive = venue.Rig ~= nil and LaserVenueInput.eclipseLive(venue.Rig, Kit.LaserRigNames)
 	local engine = if engineLive then engineOf(deps, parts) else nil
 	-- the music, track and frame time the engine's lasers draw at when there is no session frame (nil: no music)
 	local engineMusic: AudioPlayer? = nil
