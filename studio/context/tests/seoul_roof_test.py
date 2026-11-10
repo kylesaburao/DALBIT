@@ -135,15 +135,18 @@ def test_arrival(ctx):
     full = list(s.seats[nxt].edge)
     check(abs(s.bearing(e) - s.bearing(full[0])) < TOL, "E is on the tower edge's start ray")
     gap = min(geom._point_segment(j, m[0], m[1]) for m in s.seats[nxt].members)
-    at, j0, member = geom.landing(full, s.seats[nxt].members, e, dims.BEAM_GAP)
+    at, _, member = geom.landing(full, s.seats[nxt].members, e, dims.BEAM_GAP)
     corner, normal = geom.arrival_face(member, e)
-    line = geom.unit2((j0[0] - e[0], j0[1] - e[1]))
+    # Catches a J off the cut plane, a shoe hanging past the face's outer end, or a tower edge not starting at J.
     off = (j[0] - corner[0]) * normal[0] + (j[1] - corner[1]) * normal[1]
-    check(abs(geom._cross(line, (j[0] - e[0], j[1] - e[1]))) < TOL and abs(off - roof.shoe_depth()) < TOL
+    back = (-member[2][0], -member[2][1])
+    reach = (j[0] - corner[0]) * back[0] + (j[1] - corner[1]) * back[1]
+    want = math.dist(*s.return_cut(k, dims.EDGE_W)) + roof.shoe_margin()
+    check(abs(off - roof.shoe_depth()) < TOL and abs(reach - want) < TOL
           and s.tower_edge(nxt) == [j] + full[at:] and s.return_face(k) == (corner, normal),
-          "J is where the line from E through the landing crosses the cut SHOE_DEPTH off the member's arrival face "
-          "(archive %.2f, r %.2f, %.4f off), the edge starting there" % (stadium.archive_angle(ctx, j),
-                                                                         math.dist(s.root, j), off))
+          "J on the cut SHOE_DEPTH off the member's arrival face, the cut's width and SHOE_MARGIN in from the face's "
+          "outer end, so the shoe seats wholly on it (archive %.2f, r %.2f, %.4f off, %.4f in against %.4f), the "
+          "edge starting there" % (stadium.archive_angle(ctx, j), math.dist(s.root, j), off, reach, want))
     check(gap >= dims.BEAM_GAP - TOL, "J stands at least BEAM_GAP off the members' faces (%.4f)" % gap)
     ret = roof.roof_return(ctx)
     check(set(ret) == RETURN_KEYS, "roof_return's keys: %s" % sorted(ret))
