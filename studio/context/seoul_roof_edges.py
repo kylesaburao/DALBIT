@@ -23,11 +23,12 @@ What it owns
     wall's top shoes (brief 56 item 41): each shoe straddles it, LINE_REVEAL clear (the wall's forks keep that);
   - the uplights on the oak underside (answer 126): a small bronze housing (UPLIGHT_W along, UPLIGHT_D out,
     UPLIGHT_H up) on the beam's inner face UPLIGHT_LIFT over its underside, about dims.UPLIGHT_PITCH apart along the
-    beam (not on the two springing lengths), each with a Kit.Light.<dims.UPLIGHT_KIND> facing up; steady. A housing
-    that would overlap a shoe's reach slides along the beam to the nearest place on a length (not a springing one)
-    clear of it by LINE_REVEAL (brief 56 item 41, seoul_roof_edge_slides): each shoe stands where the radial at a
-    pier bearing (WALL_DIMS' pier_bearings(), archive degrees, turned to plan by seoul_plan.PLAN_FROM_ARCHIVE about the
-    shell's root) meets the beam's axis and reaches WALL_DIMS' SHOE_REACH_ALONG each way of it (the first and last
+    beam (not on the two springing lengths), each with a Kit.Light.<dims.UPLIGHT_KIND> facing up; steady. With the
+    wall's shoes on the beam there is one housing in each clear window between the shoes' reaches (LINE_REVEAL more
+    each way; within the non-springing lengths' extent), at the nearest place on a length to the window's middle
+    (brief 56 item 41, b2's answer; seoul_roof_edge_slides.windows and centred): each shoe stands where the radial at
+    a pier bearing (WALL_DIMS' pier_bearings(), archive degrees, turned to plan by seoul_plan.PLAN_FROM_ARCHIVE about
+    the shell's root) meets the beam's axis and reaches WALL_DIMS' SHOE_REACH_ALONG each way of it (the first and last
     shoe on a beam SHOE_END_REACH_ALONG). Without WALL_DIMS the housings stay at their lengths' middles.
 - RoofTowerEdge<T> (one model per tower): the oak edge along the tower (answer 127), on Shell.tower_edge(i) (the roof's
   edge, slot_w off the tower: b3 builds the lit glass slot and the shoes there, not this module), level, its top on S
@@ -228,6 +229,8 @@ class Mouth(NamedTuple):
     length: float                    # along the beam's axis, end face to end face
     shoes: list[float]               # the wall's top shoes' centres along the axis from seat k's end face
                                      # (seoul_roof_edge_slides' measure), where the housings keep clear
+    windows: list[tuple[float, float]]   # the clear windows between the shoes' reaches, a housing in each (none
+                                         # without shoes)
 
 
 class EdgeRun(NamedTuple):
@@ -382,25 +385,30 @@ def _mouth(shell: geom.Shell, k: int, dims: Any, shoes: slides.Shoes) -> Mouth:
     shoe_at = slides.crossings(shell.root, beam, marks, shoes.angles)
     gaps = slides.shoe_spans(shoe_at, shoes, LINE_REVEAL)
     name = MODEL_MOUTH % (a_key, b_key)
-    ups = _uplights(name, (beam, marks), lengths, _nearest(at, total, dims.UPLIGHT_PITCH, range(1, len(lengths) - 1)),
-                    gaps, dims)
-    return Mouth(k, name, (first, last), lengths, joints, strips, fills, at, lit, ups, total, shoe_at)
+    ups, wins = _uplights(name, (beam, marks), lengths,
+                          _nearest(at, total, dims.UPLIGHT_PITCH, range(1, len(lengths) - 1)), gaps, dims)
+    return Mouth(k, name, (first, last), lengths, joints, strips, fills, at, lit, ups, total, shoe_at, wins)
 
 
 def _uplights(name: str, beam: tuple[Sequence[Vec], Sequence[float]], lengths: Sequence[tuple[Vec, Vec]],
-              picks: Sequence[int], gaps: Sequence[tuple[float, float]], dims: Any) -> list[tuple[Vec, Vec]]:
-    """The housings on the picked lengths, each placed clear of the shoes' stretches (seoul_roof_edge_slides.place:
-    on a length but a springing one, LINE_REVEAL off a shoe's reach and the housings before it)."""
+              picks: Sequence[int], gaps: Sequence[slides.Span],
+              dims: Any) -> tuple[list[tuple[Vec, Vec]], list[slides.Span]]:
+    """The housings and the clear windows: with the shoes' stretches (gaps) on the beam, one housing per window
+    between them (seoul_roof_edge_slides.windows and centred, on a length but a springing one); without them, on the
+    picked lengths' middles (seoul_roof_edge_slides.place)."""
     axis, marks = beam
     spans = {j: (slides.along(axis, marks, j + 1, lengths[j][0]), slides.along(axis, marks, j + 1, lengths[j][1]))
              for j in range(1, len(lengths) - 1)}
+    wins = slides.windows(spans[1][0], spans[len(lengths) - 2][1], gaps) if len(gaps) > 0 else []
+    got_all = (slides.centred(wins, spans, gaps, UPLIGHT_W / 2) if len(wins) > 0
+               else slides.place(picks, spans, gaps, UPLIGHT_W / 2, LINE_REVEAL))
     out = []
-    for j, got in zip(picks, slides.place(picks, spans, gaps, UPLIGHT_W / 2, LINE_REVEAL)):
+    for n, got in enumerate(got_all):
         if got is None:
-            raise ValueError("seoul_roof_edges: %s's uplight on length %d has no place on the beam clear of the wall's "
-                             "shoes" % (name, j))
+            raise ValueError("seoul_roof_edges: %s's uplight %d has no place on the beam clear of the wall's shoes"
+                             % (name, n))
         out.append(_housing(lengths[got[0]], dims, got[1]))
-    return out
+    return out, wins
 
 
 def _half(u: Vec, d: Vec, dims: Any) -> float:
