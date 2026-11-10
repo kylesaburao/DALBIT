@@ -13,15 +13,20 @@ What it builds, in the Model `Lobby` (stream default) of the tower's Persistent 
   tower's published footprint (seoul_towers.footprints) less the floor, so the ground meets the tower with no gap.
 - Ceiling: the hall's oak ceiling slab (ZC to TOP_GLASS) over the base and the ring.
 - Ring: the ring's roof layer from TOP_GLASS to TERRACE_Z (flat: the terrace's floor, answer 96, built on next) and its
-  outer face's fins and foot band (s2's section and finishes, answers 57 and 87): Stainless fins at s2's pitch from the
-  plinth to the ceiling (over the canopy's width from the canopy's top), a BlackStone plinth, a Glow strip and a stone
-  lip, the foot band stopping at the street door and SET short of the end lines' glazing, following its bends.
+  outer face's foot band (s2's section and finishes, answers 57 and 87): a BlackStone plinth, a Glow strip and a stone
+  lip, the foot band stopping at the street door and SET short of the end lines' glazing, following its bends, the
+  strip and the lip SET short of each pier's shoe. The ring's roof and the hall's ceiling stop on the ring beam's
+  inner face (seoul_towers_ring_plan.slab_regions).
+- The ring's frame (brief 56 item 8; seoul_towers_ring, in the RingFrame chunk models): oak piers at the stadium's
+  rhythm through the ring's glass, oak louvres between them, the oak ring beam under the terrace's edge with its
+  shingle cap and warm light line (seoul_towers_ring_plan gives the section).
 - The ceiling, the ring's roof and the neck's roof are cut round each megacolumn's envelope they meet, the floor round
   its foot zone, each COLUMN_GAP clear of it (seoul_towers_lobby_design_plan.column_holes).
-- Glazing: the ring's glass (bays of s2's FINS_PER_BAY fins, mullions stopping under the cove's ledge and a storey
-  transom inside the glass, the street entrance's head and its leaves parked inward of the mullions, no bay mullion
-  where they park), the end lines' glass from the ring's glass to the end rays, the neck's two glass end walls (floor
-  to s2's head) and the clerestory over the neck's roof along the hall's drum side.
+- Glazing: the ring's glass (a bay mullion midway between two piers, the piers' sides ending the panes beside them,
+  mullions stopping under the cove's ledge and a storey transom inside the glass, the street entrance's head and its
+  leaves parked inward of the mullions, no bay mullion where they park), the end lines' glass from the ring's glass
+  to the end rays, the neck's two glass end walls (floor to s2's head) and the clerestory over the neck's roof along
+  the hall's drum side.
 - Core and LiftLobby: seoul_towers_lift's lift lobby at floor key Lobby (its Lifts row), the board-formed core skin and
   the tower's bilingual name.
 - Fitout: the reception desk, floating seating groups, planted trees, the stadium sign's pylon.
@@ -299,7 +304,7 @@ def _in(t):
 
 
 def _mullion(rows, p, t, z0, z1, kw):
-    """A mullion inside the glass (the fins stand outside it)."""
+    """A mullion inside the glass (the louvres stand outside it)."""
     n = _in(t)
     c = (p[0] + n[0] * (GLASS_T + FIN2_D) / 2, p[1] + n[1] * (GLASS_T + FIN2_D) / 2)
     box_at(rows, c, t, FIN2_W, FIN2_D, z0, z1, finish=FIN_STAINLESS, flags=S, **kw)

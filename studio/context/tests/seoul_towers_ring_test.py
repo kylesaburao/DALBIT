@@ -5,8 +5,8 @@ the drum pier's proportion; per design tower the piers march a pitch apart from 
 canopy, each footprint on one facet CORNER_CLEAR from its corners at every depth and clear of the end line; the
 louvres stay out of the door and off the piers, evenly spaced between two piers at about the fins' pitch (but where
 a corner moves one); the beam's cap covers the whole beam band with its top at the terrace's floor; the lobby's
-ceiling and the ring's roof lose exactly the beam's band; the glass cuts lie apart, one per pier; and no two of a
-pier's solids overlap.
+ceiling and the ring's roof lose exactly the beam's band; an end carried on to the drum's outer line lands on it, over
+the joint's opening; the glass cuts lie apart, one per pier; and no two of a pier's solids overlap.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_ring_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -80,7 +80,7 @@ def tower_cases(ctx, tower):
           f"{key}: the door piers flank the canopy ({s_mid - left:.2f} and {right - s_mid:.2f} from the door's middle, "
           f"{door:.2f} needed)")
     check(all(_on_one_facet(plan, p) for p in piers), f"{key}: every pier's footprint on one facet, clear of corners")
-    check(all(RP._clear_of_ends(plan, p) for p in piers), f"{key}: every pier clear of the end line and end runs")
+    check(all(RP.clear_of_ends(plan, p) for p in piers), f"{key}: every pier clear of the end line and end runs")
     fins = RP.fin_chain(plan)
     depth = plan["ring"]["lip_w"] + plan["ring"]["glow_w"] + (plan["ring"]["fin_d"] - LY.SET) / 2
     marks = [fins.nearest(RP.at(p, 0.0, depth)) for p in piers]
@@ -101,7 +101,7 @@ def tower_cases(ctx, tower):
           f"{max(spaced):.3f}, at most {shift:.3f} where a corner moves one)")
     under, oak_top, top = RP.beam_z(plan)
     b = RP.beam(plan, piers)
-    whole = _area(DP.ring_layer(plan, 0.0, RP.BEAM_W))
+    whole = _area(DP.ring_layer(plan, 0.0, RP.BEAM_W)) + _area(RP.extensions(plan, 0.0, RP.BEAM_W))
     caps = _area([q for q, _, _ in b.caps])
     check(abs(caps - whole) <= AREA_TOL * whole and top == plan["z"]["terrace"] and top - under == RP.BEAM_H
           and all(z1 == top for _, _, z1 in b.caps) and len(b.cores) == len(piers) and len(b.lit) > 0,
@@ -109,8 +109,19 @@ def tower_cases(ctx, tower):
           f"{len(b.cores)} cores, {len(b.lit)} lit strips of {len(b.lights)}")
     hall, band = RP.slab_regions(ctx, plan)
     lost = (abs(LY.area(plan["hall"])) - abs(LY.area(hall)), abs(LY.area(plan["band"])) - abs(LY.area(band)))
-    check(all(abs(x - whole) <= AREA_TOL * abs(LY.area(plan["hall"])) for x in lost),
-          f"{key}: the ceiling and the ring's roof lose the beam's band ({lost[0]:.3f}, {lost[1]:.3f} of {whole:.3f})")
+    ring = _area(DP.ring_layer(plan, 0.0, RP.BEAM_W))
+    check(all(abs(x - ring) <= AREA_TOL * abs(LY.area(plan["hall"])) for x in lost),
+          f"{key}: the ceiling and the ring's roof lose the beam's band ({lost[0]:.3f}, {lost[1]:.3f} of {ring:.3f})")
+    ends = RP.beam_ends(plan)
+    drum = LY.ccw(RP.drum_line(plan))
+    onto = [e for e in ends if e["line"] == RP.DRUM_LINE]
+    flush = all(min(LY.seg_dist(q, drum[k], drum[(k + 1) % len(drum)]) for k in range(len(drum))) <= LY.SET
+                for e in onto for q in (e["inner"], e["outer"]))
+    over = all(abs(DL.wrap(math.degrees(math.atan2(e["outer"][1] - plan["root"][1], e["outer"][0] - plan["root"][0]))
+                           - plan["bearing"])) < plan["half"] for e in onto)
+    check(flush and over and len(ends) == 2,
+          f"{key}: {len(onto)} of the beam's ends carried to the drum's outer line over the joint's opening, their "
+          f"faces on it; {len(ends) - len(onto)} on the end line")
     cuts = RP.glass_cuts(plan, piers)
     check(all(c0 < c1 < d0 for (c0, c1), (d0, _) in zip(cuts, cuts[1:])) and len(cuts) == len(piers),
           f"{key}: {len(cuts)} glass cuts in order, apart")
