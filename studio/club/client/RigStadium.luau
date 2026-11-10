@@ -159,8 +159,6 @@ local NO_FLASH = 0
 type Session = RigSession.Session
 -- the session's clock, which render advances
 type Clock = { t: number }
--- a staff cue's lit on the strips: whether it shows, and whether this lit's rise has asked the limiters
-type CueStrips = { shown: boolean, asked: boolean }
 type Frame = VenueShow.Frame
 type Input = RigSession.Input
 export type Venue = RigSession.Venue
@@ -259,18 +257,16 @@ local function ownFlash(
 	return StadiumStrobes.own(strobes, wanted, dt)
 end
 
--- whether a staff cue's lit (nil: none) shows on the strips this frame, from last frame's state: a rise lights them when
--- a strip's limiter accepts it (VenueLevel.flash at t), and they stay lit while it stands; a rise refused stays dark
--- until lit drops (left out, never shown late); under reduce motion its steady lit shows as it is
-local function cueStrips(hit: VenueLevel.Hit, cue: CueStrips, lit: boolean?, calm: boolean, t: number): boolean
+-- whether a staff cue's lit (nil: none) shows on the strips this frame, shown last frame's: while it stands and they are
+-- dark they ask the strips' limiters each frame (VenueLevel.flash at t), so a refused flash starts on the first frame the
+-- gap allows, and they stay lit while it stands; under reduce motion its steady lit shows as it is
+local function cueStrips(hit: VenueLevel.Hit, shown: boolean, lit: boolean?, calm: boolean, t: number): boolean
 	if lit ~= true then
-		cue.shown, cue.asked = false, false
-	elseif calm then
-		cue.shown, cue.asked = true, true
-	elseif not cue.asked then
-		cue.shown, cue.asked = VenueLevel.flash(hit, t), true
+		return false
+	elseif calm or shown then
+		return true
 	end
-	return cue.shown
+	return VenueLevel.flash(hit, t)
 end
 
 -- what the start built, for the hooks
@@ -319,8 +315,8 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	local ledHit = VenueLevel.newHit(built.stripKeys, function(key: string, t: number): boolean
 		return FlashGuard.emitter(emitters, key, t, maxRate)
 	end)
-	-- a staff cue's lit on the strips: its rise through the strips' limiters
-	local cueStrip: CueStrips = { shown = false, asked = false }
+	-- whether a staff cue's lit shows on the strips: its on-edge through the strips' limiters
+	local cueShown = false
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
 	local event = VenueEvent.new(deps.venueId)
 	-- this frame's player, which readInput sets for render: with a frame on, it stands all frame
@@ -348,7 +344,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			roomOff(roomBus, strips, strobes)
 			VenueLevel.clear(ledLevel)
 			VenueLevel.clearHit(ledHit)
-			cueStrip.shown, cueStrip.asked = false, false
+			cueShown = false
 			VenueLevel.clear(swell)
 			deps.rig:SetAttribute(SWELL, nil)
 			if fixtures ~= nil then
@@ -461,7 +457,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		local cueLit = if over ~= nil then over.lit else nil
 		local ring = ringLevels(built.ringLeds, deps.bus.led, track, pos, not calm and cueLit == nil, dt, source)
 		local hits = VenueLevel.strips(ledHit, clock.t, ring, cueLit == nil)
-		local cueShown = cueStrips(ledHit, cueStrip, cueLit, calm, clock.t)
+		cueShown = cueStrips(ledHit, cueShown, cueLit, calm, clock.t)
 		local stripsLit = if cueLit == true then cueShown else cueLit
 		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, stripsLit, hits, ring)
 		if strobes ~= nil then

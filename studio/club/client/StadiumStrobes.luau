@@ -30,8 +30,8 @@
 --     by deps.flashOn. Pure: no Roblox API
 --   StadiumStrobes.write(s, on, held)
 --     each bar's lights this frame: off where on is false; a bar lit stays lit while on (an own flash, held false, until
---     deps.flashOn after its on-edge); a dark bar lights when its limiter accepts the on-edge. A held flash a bar's limiter
---     refuses leaves that bar dark until on drops (the flash is left out, never shown late); an own flash asks each frame. Each light is written only on
+--     deps.flashOn after its on-edge); a dark bar lights when its limiter accepts the on-edge. A dark bar asks each frame
+--     while on stands, so a flash its limiter refuses starts on the first frame its gap allows. Each light is written only on
 --     its bar's change. A light binding later takes its bar's state, mid-flash too. A light that leaves is turned off first.
 --     Allocation: none
 --   StadiumStrobes.rest(s): every bound light off (no music, the session's release)
@@ -62,9 +62,8 @@ export type Deps = {
 }
 -- the field of a staff cue's record read here (StadiumLightsRules.Over)
 export type Over = { lit: boolean? }
--- one bar: its limiter key, whether its lights are on, when they last turned on, whether this frame changed it, and
--- whether its limiter refused the held flash standing now
-type Bar = { key: string, on: boolean, edge: number, changed: boolean, refused: boolean }
+-- one bar: its limiter key, whether its lights are on, when they last turned on, and whether this frame changed it
+type Bar = { key: string, on: boolean, edge: number, changed: boolean }
 export type Strobes = {
 	deps: Deps,
 	-- each bound light's bar
@@ -142,7 +141,6 @@ function StadiumStrobes.new(deps: Deps): Strobes
 			on = false,
 			edge = -math.huge,
 			changed = false,
-			refused = false,
 		}
 	end
 	local s: Strobes = {
@@ -185,19 +183,15 @@ end
 -- the bar's state this frame for the frame's on and held (the header's write)
 local function barNext(s: Strobes, bar: Bar, on: boolean, held: boolean): boolean
 	if not on then
-		bar.refused = false
 		return false
 	elseif bar.on then
 		return held or s.clock - bar.edge < s.deps.flashOn
-	elseif held and bar.refused then
-		return false
 	end
 	local deps = s.deps
 	if FlashGuard.emitter(deps.emitters, bar.key, s.clock, deps.maxRate) then
 		bar.edge = s.clock
 		return true
 	end
-	bar.refused = held
 	return false
 end
 
