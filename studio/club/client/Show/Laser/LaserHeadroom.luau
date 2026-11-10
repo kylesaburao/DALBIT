@@ -10,6 +10,11 @@
 --     underside). A straight beam's height is linear along it, so the two ends of its stretch over the floor bound it;
 --   - a stage emitter (a stage set's, low on the deck, aiming only upward: Kit's named exception) rises to the plane
 --     before the crowd, so only the end of its stretch over the floor is held;
+--   - past the target (item 79, Anchors.stands, the stadium's): a beam carries on to its first hit, so where the line
+--     past a target inside the stands' inner radius crosses the floor, the line is held at or over the plane where it
+--     reaches that radius (the bowl's first inner wall) as well: it ends on the wall's face at or over the plane or on
+--     the terraces past it, never on the floor or under the plane over the crowd. A beam that can't is the dark case as
+--     above. Without stands (ECLIPSE) the segment alone is held;
 --   - over the stands (Anchors.stands, the stadium's): a target in the terraces' band stays OverFloor over the terrace,
 --     taken as rising evenly from ZMin at the band's inner radius to ZMax at its outer;
 --   - the ring rig (Anchors.ringGaps, the stadium's): a roof beam (sunburst, vortex: item 40) threads one gap window:
@@ -21,9 +26,12 @@
 --   LaserHeadroom.bounds(anchors, clearance) -> Bounds
 --   LaserHeadroom.over(bounds, from, tx, ty) -> (ta, tb, crosses)
 --     the stretch [ta, tb] of the beam (0 the lens, 1 the target) over the crowd's floor; crosses false when none
+--   LaserHeadroom.wall(bounds, from, tx, ty) -> number?
+--     where the beam's plan line leaves the stands' inner radius, ahead of the lens (0 the lens, 1 the target; past 1
+--     on the line beyond the target); nil without stands or when the line meets no wall ahead
 --   LaserHeadroom.range(bounds, from, tx, ty, stage, roof) -> (low, high, ok)
---     the heights a target at (tx, ty) may take; ok false when none (a lens under the plane over the crowd, or bounds
---     that cross)
+--     the heights a target at (tx, ty) may take, the line past it included; ok false when none (a lens under the plane
+--     over the crowd, or bounds that cross)
 --   LaserHeadroom.fit(bounds, from, tx, ty, tz, stage, roof) -> (z, ok)
 --     tz moved into range; ok as range's
 --   LaserHeadroom.holds(bounds, from, tx, ty, tz, stage, roof) -> boolean
@@ -160,6 +168,40 @@ local function floorRange(b: Bounds, oz: number, ta: number, tb: number, stage: 
 	return low, high, ok
 end
 
+function LaserHeadroom.wall(b: Bounds, from: Point, tx: number, ty: number): number?
+	local s = b.stands
+	if s == nil then
+		return nil
+	end
+	local x0, y0 = from.x - b.cx, from.y - b.cy
+	local dx, dy = tx - from.x, ty - from.y
+	local a = dx * dx + dy * dy
+	if a <= 0 then
+		return nil
+	end
+	local half = x0 * dx + y0 * dy
+	local disc = half * half - a * (x0 * x0 + y0 * y0 - s.innerR * s.innerR)
+	if disc < 0 then
+		return nil
+	end
+	local t = (-half + math.sqrt(disc)) / a
+	return if t > T_EPS then t else nil
+end
+
+-- the low bound the line past the target sets (item 79): where it carries on across the floor to the stands' wall, it
+-- meets the wall at or over the plane; nil when the line past the target doesn't cross the floor
+local function onwardLow(b: Bounds, from: Point, tx: number, ty: number): number?
+	local reach = LaserHeadroom.wall(b, from, tx, ty)
+	if reach == nil or reach <= 1 then
+		return nil
+	end
+	local _, _, onward = LaserHeadroom.over(b, from, from.x + reach * (tx - from.x), from.y + reach * (ty - from.y))
+	if not onward then
+		return nil
+	end
+	return from.z + (b.low - from.z) / reach
+end
+
 function LaserHeadroom.range(
 	b: Bounds,
 	from: Point,
@@ -172,6 +214,10 @@ function LaserHeadroom.range(
 	local ta, tb, crosses = LaserHeadroom.over(b, from, tx, ty)
 	if crosses then
 		low, high, ok = floorRange(b, from.z, ta, tb, stage)
+	end
+	local onward = onwardLow(b, from, tx, ty)
+	if onward ~= nil then
+		low = math.max(low, onward)
 	end
 	local ground = terrace(b, tx, ty)
 	if ground ~= nil then

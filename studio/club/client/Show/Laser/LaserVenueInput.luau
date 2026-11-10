@@ -7,6 +7,11 @@
 --     RigRows.stadium over SeoulShowPlan's Production rows with the venue's Rig and Kit.LaserRigNames, its anchors RigRows.stadiumAnchors of Production.Anchors,
 --     each emitter's span LaserAimWorld.spans (its class's Rig.Aims window about its facing, LaserField.facingOf about
 --     the anchors' floor centre, its Low the window's or its LowRule's for the lens), and Kit.LaserEngine's Shapes, Engine and Sections.BarBeats
+--   LaserVenueInput.eclipse(plan, kit, venueId, warn) -> RigInput?
+--     ECLIPSE's venue, as stadium builds the stadium's: its emitters RigRows.eclipse over Plan (the booth, wall and stack
+--     sets) with the venue's Rig and Kit.LaserRigNames, its anchors RigRows.eclipseAnchors, each emitter's span
+--     LaserAimWorld.spans (the Booth, Sheet and Stack windows), and the same Shapes, Engine and BarBeats. nil, warned by
+--     RigRows, while the plan lacks the anchors
 --   LaserVenueInput.eclipseLive(rig, names) -> boolean
 --     whether the engine takes over ECLIPSE's lasers (item 83): true only when ECLIPSE's Booth and Walls sets are both
 --     live (rig.Sets[names.Set.Booth].Live and rig.Sets[names.Set.Walls].Live, item 70's Kit switch per new set, rig
@@ -62,6 +67,33 @@ function LaserVenueInput.stadium(plan: StadiumPlan, kit: Kit, venueId: string, w
 		{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors }
 	local emitters = RigRows.stadium(production, rig, names, warn)
 	local anchors = RigRows.stadiumAnchors(P.Anchors)
+	local engine = kit.LaserEngine
+	return {
+		venue = venueId,
+		emitters = emitters,
+		anchors = anchors,
+		rig = rig,
+		names = names,
+		spans = LaserAimWorld.spans(emitters, rig, names, anchors, warn),
+		shapes = engine.Shapes,
+		tuning = engine.Engine,
+		barBeats = engine.Sections.BarBeats,
+		warn = warn,
+	}
+end
+
+function LaserVenueInput.eclipse(
+	plan: RigTypes.EclipsePlan,
+	kit: Kit,
+	venueId: string,
+	warn: Warn
+): LaserEngine.RigInput?
+	local names, rig = kit.LaserRigNames, kit.ShowVenues[venueId].Rig
+	local anchors = RigRows.eclipseAnchors(plan, warn)
+	if anchors == nil then
+		return nil
+	end
+	local emitters = RigRows.eclipse(plan, rig, names, warn)
 	local engine = kit.LaserEngine
 	return {
 		venue = venueId,

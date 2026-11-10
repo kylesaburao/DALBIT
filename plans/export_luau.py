@@ -20,11 +20,25 @@ def numeric(v):
     return isinstance(v, (tuple, list)) and all(numeric(x) for x in v)   # an empty tuple exports as {}
 
 
+COLUMN_WIDTH = 120   # stylua.toml's column_width
+TAB_WIDTH = 4        # stylua.toml's indent_width (tabs count this many columns)
+
+
 def lua(v):
     # StyLua's spacing for a one-line table: "{ a, b }", and "{}" for an empty one
     if isinstance(v, (tuple, list)):
         return "{ " + ", ".join(lua(x) for x in v) + " }" if v else "{}"
     return repr(v)
+
+
+def lua_wrapped(v, depth, prefix, suffix):
+    # StyLua's layout: a table whose line would pass the column limit opens on its line, puts one element per line
+    # one tab deeper (each with a trailing comma, wrapped the same way) and closes at its own indent
+    one = lua(v)
+    if not isinstance(v, (tuple, list)) or not v or depth * TAB_WIDTH + len(prefix + one + suffix) <= COLUMN_WIDTH:
+        return "\t" * depth + prefix + one + suffix
+    rows = [lua_wrapped(x, depth + 1, "", ",") for x in v]
+    return "\n".join(["\t" * depth + prefix + "{"] + rows + ["\t" * depth + "}" + suffix])
 
 
 def lua_string(t):
@@ -38,7 +52,7 @@ def main(out):
              "-- for plan coordinates). Do not edit; change render_plan.py and re-export.",
              "-- Units: studs. Plan frame: x east, y north, z above the lower finished floor.",
              "return {"]
-    lines += [f"\t{n} = {lua(getattr(rp, n))}," for n in names]
+    lines += [lua_wrapped(getattr(rp, n), 1, f"{n} = ", ",") for n in names]
     lines.append("\tTARGETS = {")
     lines += [f"\t\t{{ level = {lua_string(level)}, name = {lua_string(name)}, points = {lua(pts)}, width = {width} }},"
               for (level, name, pts, width) in rp.TARGETS]

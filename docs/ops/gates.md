@@ -24,7 +24,7 @@ What runs when:
 ## Every offline suite: `studio/gates/run_suites.py`
 
 `python3 studio/gates/run_suites.py` (from the repo root, in the background
-with a log, before every merge) runs every offline suite in turn: each test
+with a log, once per delivery batch: `docs/BUILDER.md` "Heavy runs" item 2) runs every offline suite in turn: each test
 file under a `tests` directory whose header names its command
 (`-- luau studio/...`, `# sh studio/...`, an indented `python3 studio/...` in
 a docstring, or "Run from the repo root: <command>"). A new suite joins by

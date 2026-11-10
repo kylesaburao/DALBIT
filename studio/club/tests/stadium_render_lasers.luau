@@ -5,7 +5,8 @@
 -- Offline test of the lasers on the real stadium rig: the laser engine's frames (StadiumRig.Lasers) through StadiumRig and
 -- LaserFan, BeamLimit, what stops a beam and the rest, through StadiumRig directly. StadiumRenderKit builds the world. Each
 -- frame aims a laser's beams by the old scan's yaw and pitch from its lens (its class's window about the bowl's centre),
--- as the engine's world directions. It checks:
+-- as the engine's world directions; a laser of a class the scan has no window for (a new set's) across its class's Kit
+-- window about its facing. It checks:
 --   lasers: each beam on or off with its engine beam, its transparency and brightness from the values; a staff cue's dark
 --     holds every beam off; the frame with no engine frame darkens every laser; with no hit a beam's end is on its line, at
 --     the reach (BeamLimit.reach) but for the streaming limit (BeamLimit), whose rules hold at steep angles (a pylon lens's
@@ -111,8 +112,12 @@ local rowByKey: { [string]: any } = {}
 for _, row in PROD.Fixtures do
 	rowByKey[row.BindingKey] = row
 end
+-- a laser's scan window; nil for a class the scan doesn't aim (a new set's, Deck and Rim: the engine aims those alone)
+local function scanWindow(key: string): StadiumRenderKit.Window?
+	return K.LaserScan.window(K.scanClasses, PROD.Names.LaserAim, rowByKey[key].Aim)
+end
 local function windowOf(key: string): StadiumRenderKit.Window
-	local window = K.LaserScan.window(K.scanClasses, PROD.Names.LaserAim, rowByKey[key].Aim)
+	local window = scanWindow(key)
 	assert(window ~= nil, key)
 	return window
 end
@@ -140,10 +145,20 @@ local function aimOf(key: string, o: any, x: number, y: number): any
 	local dx, dy, dz = K.LaserScan.direction(yaw, K.LaserScan.pitch(window, low, y))
 	return ScanVector.new(dx, dy, dz)
 end
+-- a laser the scan doesn't aim: x pans it across its class's Kit window (Rig.Aims) about its row's Yaw, and y raises
+-- it from the window's Low to its High
+local RIG_AIMS = K.Kit.ShowVenues.hanmadang.Rig.Aims
+local function rigAim(key: string, x: number, y: number): any
+	local row = rowByKey[key]
+	local window = RIG_AIMS[row.Aim]
+	assert(window ~= nil and window.Low ~= nil, key)
+	local pitch = window.Low + y * (window.High - window.Low)
+	return ScanVector.new(K.LaserScan.direction(math.rad(row.Yaw + x * window.Pan), math.rad(pitch)))
+end
 -- the engine frame with every beam lit at this x and y of the scan
 local function scanFrame(x: number, y: number): any
 	return K.engineFrame(function(key: string, _: number, o: any): (number, any)
-		return 1, aimOf(key, o, x, y)
+		return 1, if scanWindow(key) ~= nil then aimOf(key, o, x, y) else rigAim(key, x, y)
 	end)
 end
 -- the rig rendered with the engine frame at this x and y, at frame seconds dt
@@ -189,7 +204,9 @@ do
 		for _, key in K.laserKeys do
 			for k = 1, K.BEAMS, 2 do
 				local o, now = laserEnd(key, k)
-				local dir = lineOf(key, o, ray[1], ray[2])
+				local dir = if scanWindow(key) ~= nil
+					then lineOf(key, o, ray[1], ray[2])
+					else rigAim(key, ray[1], ray[2])
 				local run = (now - o).Magnitude
 				local whole = BeamLimit.reach(limit)
 				local at = dir * whole
@@ -258,16 +275,26 @@ do
 	)
 end
 do
-	-- a stubbed hit shortens at a moved aim; a still beam writes nothing before the refresh
+	-- a stubbed hit shortens at a moved aim; a still beam writes nothing before the refresh. A lens under the clearance
+	-- plane (a stage set's) gets no hit: a beam it drew to a hit that near would dip under the plane and darken the laser
+	-- and its partner (brief 51 item 92), which isn't what this checks
+	local planeY = ROOT_Z + PROD.Anchors.Ceiling.Z
 	K.laserHit = function(origin: any, dir: any): any
+		if origin.Y < planeY then
+			return nil
+		end
 		return { Position = origin + dir.Unit * 2, Normal = dir.Unit, Distance = 2 }
 	end
 	scanAt(0.7, 0.6, K.laserValues.refresh)
-	local shortAtMoved = true
+	local shortAtMoved, shortened = true, 0
 	for _, key in K.laserKeys do
 		local o, now = laserEnd(key, 1)
-		shortAtMoved = shortAtMoved and math.abs((now - o).Magnitude - 2) < 1e-3
+		if o.Y >= planeY then
+			shortAtMoved = shortAtMoved and math.abs((now - o).Magnitude - 2) < 1e-3
+			shortened += 1
+		end
 	end
+	shortAtMoved = shortAtMoved and shortened > 0
 	check(shortAtMoved, "a stubbed hit shortens a beam at a moved aim")
 	scanAt(0.7, 0.65, 1 / 60)
 	local restingPositions: { [any]: any } = {}

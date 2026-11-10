@@ -7,7 +7,9 @@ plate on that top), four Tower white corner strips per column up to it and one u
 mount hung across it, LIT_CLEAR each side), neighbouring bands sharing their inner corners and Segments pieces per
 ring, chunks at or under CHUNK_MAX and splitting under a small limit, the flags, a tilted member's ends and the base
 stiffeners' tall faces, and the clearance envelopes (every footing, column, collecting beam and truss part inside one
-of its member's envelopes, each envelope's faces reached).
+of its member's envelopes, each envelope's faces reached), and the laser posts (post_rows: one box per post from its
+foot to its Top in the structural finish, Meta role LASER_POST, in chunk CHUNK_LASER_POSTS; a top under its foot
+refused).
 Parts are read back through RowWriter.part and corners. Prints a FAIL line per failed check and one DONE line (with
 the truss's lowest chord z), and exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_rig_test.py
@@ -386,7 +388,37 @@ def check_envelopes(rs, tables, tag):
     check(tag + " envelopes leave the Rig table as it was", tables["Rig"] == mock_rig())
 
 
+def check_posts():
+    rs, tables, report = run(lit=False)
+    posts = [dict(Id="house.production.%s.%03d" % (rig.LASER_POST, k), Position=(10.0 * k, 5.0, 2.0), Yaw=30.0 * k,
+                  Top=12.0, Side=2.0) for k in (1, 2)]
+    written = rig.post_rows(report, tables, posts)
+    check("posts: one part per post", len(written) == len(posts), repr(written))
+    fin = sr.FIELDS[sr.KEY_PARTS].index("finish")
+    for post, i in zip(posts, written):
+        z = [c[2] for c in rs.corners(i)]
+        check("posts: %s from its foot to its Top" % post["Id"],
+              abs(min(z) - post["Position"][2]) < TOL and abs(max(z) - post["Top"]) < TOL, repr((min(z), max(z))))
+        check("posts: %s carries its id" % post["Id"], rs.source(i) == post["Id"])
+        check("posts: %s in the structural finish" % post["Id"],
+              rs.part(i)[fin] == tables["Finish"][rig.MATERIAL_STRUCTURAL])
+    meta = rs.decoded()[sr.KEY_META]
+    roles = {meta[rs.part(i)[COL["meta"]] - 1][2] for i in written}
+    check("posts: Meta role LASER_POST", roles == {rig.LASER_POST}, repr(roles))
+    chunk = {rs.models[rs.part(i)[COL["model"]]][0] for i in written}
+    check("posts: in chunk CHUNK_LASER_POSTS", chunk == {rig.CHUNK_LASER_POSTS}, repr(chunk))
+    check("posts: the chunk is listed", any(name == rig.CHUNK_LASER_POSTS for _, name, _ in report["chunks"]))
+    low = [dict(posts[0], Top=posts[0]["Position"][2])]
+    try:
+        rig.post_rows(report, tables, low)
+        refused = False
+    except ValueError:
+        refused = True
+    check("posts: a top not over its foot is refused", refused)
+
+
 def main():
+    check_posts()
     check_free_runs()
     check_line_widths()
     rs, tables, report = run(lit=True)

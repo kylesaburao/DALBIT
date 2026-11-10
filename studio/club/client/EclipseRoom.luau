@@ -7,7 +7,13 @@
 --     RoomSettings.room over Kit (the rows, semantic, flash, beats a bar, the lasers', architecture's, events' and
 --     atmosphere's params: ECLIPSE's settings, which every venue's room shares) and ECLIPSE's own records:
 --     projectors  the two laser units (Plan.CLUB_LASERS, RoomLights.projectors about the halo's centre, Kit.Detail
---                 .LASER_BEAMS rays each, ids RoomLights.Id.Projector .. their place)
+--                 .LASER_BEAMS rays each, ids RoomLights.Id.Projector .. their place); none while the laser engine
+--                 draws ECLIPSE's lasers (below), so the room's laser rows draw nothing
+--     laserHost   while the engine takes ECLIPSE's lasers over (LaserVenueInput.eclipseLive of the venue's Rig, Kit
+--                 .ShowVenues[EclipseShowNames.Venue]: brief 51 item 83, brief 55 item 5), its engine: LaserHost over
+--                 LaserVenueInput.eclipse of the plan and Kit, whose onsets the room's flash plan takes (VenueTrack) and
+--                 whose frames RigClub renders; prepared on first use. A plan with no laser anchors builds none, warned.
+--                 Not live, none: ECLIPSE keeps today's laser looks
 --     domains     the domains below
 --     emitters    jets: the CO2 nozzles' ids, ClubBlastsLayout.nozzleIds left to right; confetti: the one confetti box,
 --                 ClubBlastsNames.Made.Confetti; sparks: none, ECLIPSE has no sparks
@@ -41,7 +47,11 @@ local ClubBlastsConfig = require("./ClubBlastsConfig")
 local ClubBlastsLayout = require("./ClubBlastsLayout")
 local ClubBlastsNames = require("./ClubBlastsNames")
 local Geometry = require("./EclipseRoomGeometry")
+local ClubWarn = require("./ClubWarn")
+local EclipseShowNames = require("./EclipseShowNames")
 local HaloShow = require("./HaloShow")
+local LaserHost = require("./Show/Laser/LaserHost")
+local LaserVenueInput = require("./Show/Laser/LaserVenueInput")
 local RaveBuses = require("./RaveBuses")
 local RoomHaze = require("./RoomHaze")
 local RoomLed = require("./RoomLed")
@@ -51,6 +61,9 @@ local RoomSettings = require("./RoomSettings")
 local RoomTypes = require("./Show/RoomTypes")
 local RoomVip = require("./RoomVip")
 local VenueTrack = require("./VenueTrack")
+local RigTypes = require("./RigTypes")
+
+local MODULE = "EclipseRoom"
 
 type ArchDomain = RoomTypes.ArchDomain
 type Rect = { number }
@@ -60,7 +73,7 @@ export type RowInput = RoomSettings.RowInput
 export type EventInput = RoomSettings.EventInput
 
 -- the Plan values the room reads
-export type PlanInput = RoomHaze.PlanInput & {
+export type PlanInput = RoomHaze.PlanInput & RigTypes.EclipsePlan & {
 	CLUB_LASERS: { Point },
 	HALO_OUTER: Rect,
 	HALO_INNER: Rect,
@@ -79,7 +92,7 @@ export type PlanInput = RoomHaze.PlanInput & {
 }
 
 -- the Kit values the room reads
-export type KitInput = {
+export type KitInput = LaserVenueInput.Kit & {
 	Detail: Geometry.Detail & {
 		LASER_BEAMS: number,
 		MULLION: number,
@@ -217,12 +230,30 @@ end
 
 local function noWarn(_message: string) end
 
+-- the venue's laser engine while it takes ECLIPSE's lasers over, nil otherwise (the header's laserHost)
+local function hostOf(plan: PlanInput, kit: KitInput, say: Warn): LaserHost.Host?
+	local venue = kit.ShowVenues[EclipseShowNames.Venue]
+	if venue == nil or not LaserVenueInput.eclipseLive(venue.Rig, kit.LaserRigNames) then
+		return nil
+	end
+	local warnOnce = ClubWarn.new(MODULE, say)
+	local input = LaserVenueInput.eclipse(plan, kit, EclipseShowNames.Venue, warnOnce)
+	if input == nil then
+		warnOnce("the engine takes ECLIPSE's lasers over, but the plan has no laser anchors; they stay dark")
+		return nil
+	end
+	return LaserHost.new(input, kit, warnOnce)
+end
+
 function EclipseRoom.build(plan: PlanInput, kit: KitInput, warn: Warn?): VenueTrack.RoomVenue
 	local say: Warn = if warn ~= nil then warn else noWarn
 	local co2 = ClubBlastsConfig.Co2
 	local F = RoomNames.EventFamily
-	return RoomSettings.room(kit, say, {
-		projectors = RoomLights.projectors(plan.CLUB_LASERS, plan.HALO_OUTER, kit.Detail.LASER_BEAMS),
+	local host = hostOf(plan, kit, say)
+	local room = RoomSettings.room(kit, say, {
+		projectors = if host ~= nil
+			then {}
+			else RoomLights.projectors(plan.CLUB_LASERS, plan.HALO_OUTER, kit.Detail.LASER_BEAMS),
 		domains = domainsOf(plan, kit),
 		emitters = {
 			[F.Jets] = ClubBlastsLayout.nozzleIds(ClubBlastsNames.Made.NozzlePrefix, co2),
@@ -230,6 +261,8 @@ function EclipseRoom.build(plan: PlanInput, kit: KitInput, warn: Warn?): VenueTr
 		},
 		zones = RoomHaze.zones(plan, kit.ClubLife.Rave.Haze),
 	})
+	room.laserHost = host
+	return room
 end
 
 return table.freeze(EclipseRoom)

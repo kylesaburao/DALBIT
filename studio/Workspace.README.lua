@@ -853,7 +853,9 @@ ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
                   LED wall of white panels (CLUB_LED_WALL); a detailed
                   speaker stack (cabinets, grilles, woofer cones) closing
                   each end so guests cannot walk behind, a blue laser
-                  emitter on top of each (CLUB_LASERS); a haze machine
+                  emitter on top of each (CLUB_LASERS); four more hung
+                  under a slim black bar between the stacks' tops
+                  (CLUB_LASERS_BOOTH); a haze machine
                   between the north stack and the console (CLUB_HAZE) and
                   one on the club floor in front of the south stack
                   (CLUB_HAZE_FLOOR), so the south gap between that stack and
@@ -1294,14 +1296,21 @@ ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   over the floor it aims at. On a drop the heads flash
                   white where they point and the six strobes (ClubStrobe,
                   no shadows) flash straight down; flashes come at most
-                  FLASH_CAP_RATE a second, the user's cap. The two
-                  lasers on the DJ stacks fan 7 blue Beam lines each: dark
-                  between bursts, full through a burst, fading over
-                  LASER_FADE; every beam tilts upward, stays at or above
-                  LASER_MIN_Z (a head standing on a counter on the VIP
-                  ledge, plus LASER_HEAD_CLEAR) along its whole length and
-                  ends where it hits (the user's rule, DECISIONS
-                  "ECLIPSE detail" 10b). The halo's glow lines and the
+                  FLASH_CAP_RATE a second, the user's cap. The laser
+                  engine draws ECLIPSE's twelve lasers (section 33.3,
+                  ECLIPSE lasers): four hung under a slim black bar
+                  between the DJ stacks' tops, a pair on stand-off
+                  brackets on the west wall and over the south
+                  partition's two doors, a pair on short pendants from the
+                  ceiling by the north glass, and the two on the stacks.
+                  Only while Kit's Booth or Walls set is off does the
+                  build put just the two stack lasers in, fanning 7 blue
+                  Beam lines each: dark between bursts, full through a
+                  burst, fading over LASER_FADE; every beam tilts upward,
+                  stays at or above LASER_MIN_Z (a head standing on a
+                  counter on the VIP ledge, plus LASER_HEAD_CLEAR) along
+                  its whole length and ends where it hits (the user's
+                  rule, DECISIONS "ECLIPSE detail" 10b). The halo's glow lines and the
                   corona are lit parts that breathe with the swell (from
                   HALO_GLOW_MIN of full; the corona at CORONA_GLOW of the
                   halo's glow), the corona over 8 Corona SurfaceLights
@@ -4361,6 +4370,13 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   lectern (host stand, podium), decorDoor, bottleWall,
                   coatCheck, photoWall, acousticPanels, mirrorPanels,
                   rimLines, beerTower, tablePuck and puckBeside
+       ClubLasers  ECLIPSE's laser-engine lasers (brief 55): eclipse
+                  builds the twelve, each a model named its emitter id
+                  (Booth1-4, Walls1-6, Stacks1-2) with its Lens, Origin
+                  and Target1..N beams, on its mount; make, dims. Their
+                  pieces are ClubLaserLayout's plain data (unit, onTop,
+                  bracket, pendant, bar), for the offline test
+                  studio/build/tests/club_lasers.luau
        Dining     the main floor's dining (5c3) from Plan's DINING_*
                   tuples: zone (grill places with their chairs, benches and
                   Seats, booths, banquettes, the floor-seating platform,
@@ -4460,13 +4476,18 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                 LASER_HEAD_CLEAR; derived LASER_FADE (MOTION_SMOOTH / 2,
                 at least 1 / FLASH_CALM_RATE), LASER_RISE, LASER_MIN_Z
                 (VIP_RISE + COUNTER_Z + AVATAR_H + LASER_HEAD_CLEAR) and
-                LASER_MAX_REACH (the club box's diagonal).
+                LASER_MAX_REACH (the club box's diagonal). The engine's
+                mounts: Kit LASER_BAR_W and LASER_BAR_H (the booth's bar),
+                the halo's hanger values for the pendants, CLAMP_T and
+                HEAD_YOKE_T for the bracket arms; Plan CLUB_LASER_STANDOFF
+                (a wall lens off its wall's face, which Kit asserts clears
+                the deeper acoustic panels).
      pucks      PUCK_R, PUCK_H, PUCK_GAP, PUCK_SET and PUCK_REACH;
                 Kit.Light.TablePuck, TablePuckLow and TablePuckUp.
      the rest   Plan CLUB_RIG_MIN_Z (twice AVATAR_H), CLUB_RIG_GRID (the
                 rigging grid the line arrays and the VIP speakers stand
                 on) and CLUB_ARRAYS; Kit HEAD_* (sizes, speeds, scan, the
-                VIP heads), FLASH_MAX_RATE (the built attribute only), FLASH_ON, LEVEL_SMOOTH,
+                VIP heads), FLASH_ON, LEVEL_SMOOTH,
                 MOTION_SMOOTH, CLOCK_RESYNC, CLUB_PEAK_FALL, CLUB_QUIET,
                 LED_BASE, LED_PEAK, LED_KNEE and LED_DIM.
    Lights: every fixture builds its light (Kit.light from Kit.Light); no
@@ -7664,7 +7685,9 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                second. Their Color is the frame's accent in
                ColorSteps steps (StepTint, the halo's rule too), and white on a
                hit, reveals too.
-               With no room row the 30 ring runs (and their underside lines)
+               With no room row, or one alike on every run (the runs' means
+               within FlatSpread, as the aurora, drift and counter_rotation
+               path fields paint), the 30 ring runs (and their underside lines)
                play patterns of their own in place of the wall's (brief 57,
                StadiumLedPatterns, Kit.StadiumLedPatterns), on the track's
                energy step (EnergyStep, the lasers' own, through
@@ -7673,14 +7696,16 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                ripple from the innermost ring out and back; the groove alternating odd and even sectors, a sweep of
                the six sectors round the bowl or the chase, on the beat; a
                build the same and the ripple, faster at each build step; a
-               drop a unison hold, then the groove's patterns twice a beat,
+               drop a unison hold for its stretch's first PatternBars bars,
+               then the groove's patterns in turn twice a beat, never the hold again,
                each drop hit flashing every run to LED_PEAK together. The
                pattern changes every PatternBars bars, on a bar line, in a
                fixed order. Each run flashes at most Flash.MaxRate a second (a
-               rise from the rest to halfway to the peak within a frame;
-               a refused one waits). A track with no logged analysis keeps the
-               wall's patterns, warned once. Reduce motion, a room row and a
-               staff cue show as above, never the ring patterns. With no room
+               rise from the rest to halfway to the peak within a frame,
+               FlashGuard's per-emitter limit; a refused one waits). A track with no logged analysis keeps the
+               wall's patterns, warned once. Reduce motion, a room row whose
+               runs differ and a staff cue show as above, never the ring
+               patterns; the bars and reveals keep a flat row's levels. With no room
                row a hit outside a drop lifts the bars and reveals, not the
                ring runs.
                Every ShowFixture-tagged run of the venue is taken as it
@@ -7778,7 +7803,8 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
-               room frames) and LaserFan (the stadium). ClubRigLasers is the
+               room frames) and LaserFan (the laser engine's lasers: the
+               stadium's, and ECLIPSE's once live). ClubRigLasers is the
                thin forward ClubRig requires.
 Stadium lasers The laser engine draws them in every phase (brief 51:
                BASELINE, the room's scenes, between tracks, reduce motion);
@@ -7788,9 +7814,8 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                RigRows, partners by Rig.Mirror's Round rule, the plan's
                Anchors, each lens's span from the Beams' scan windows): it
                builds the venue's record once (LaserEngine.rig, on the first
-               room compile; no cast) and compiles the playing track. ECLIPSE
-               keeps today's laser looks and has no LaserHost until its Booth
-               and Walls sets are live (LaserVenueInput.eclipseLive). The room's flash plan
+               room compile; no cast) and compiles the playing track
+               (ECLIPSE's engine: ECLIPSE lasers below). The room's flash plan
                takes the engine's onsets in place of the laser rows'
                (RoomConfig.laserOnsets), so the room's laser gate is the
                engine's flash gate. Each frame StadiumLasers evaluates the
@@ -7835,6 +7860,45 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                its beams by ECLIPSE's rule (dim by the brightest lit level,
                the accent while a lit beam shows a colour). The venue's
                Show.Families.Lasers off keeps them dark, warned.
+ECLIPSE lasers The laser engine takes ECLIPSE's lasers over only while Kit's
+               Booth and Walls sets are both Live (LaserVenueInput.eclipseLive,
+               brief 51 item 83, brief 55 item 5; both are). Off, ECLIPSE keeps
+               the stacks' sweep and builds no LaserHost. Live, the build puts
+               the twelve lasers in the rig's EngineLasers group
+               (BuildNames.Rig.EngineLasers, Build's ClubLasers) and no Lasers
+               group, and EclipseRoom
+               gives the room a LaserHost over LaserVenueInput.eclipse (the
+               plan's booth 4, walls 6 and the two stacks through RigRows,
+               ids RigRows.eclipseId: Booth1-4, Walls1-6, Stacks1-2; partners
+               by the plan's Across pairs, the stacks' by their mirror images;
+               the CLUB_LASER_* anchors; each lens's span from Rig.Aims' Booth,
+               Sheet and Stack windows) and no laser projectors, so the room's
+               laser rows draw nothing and its flash plan takes the engine's
+               onsets. The stacks leave ClubRig's sweep (ClubRigLasers) and the
+               rave's laser looks (RigCache keeps no laser), brief 55 item 12.
+               RigClub draws them through EclipseLasers: StadiumLasers' frame
+               over the room's LaserHost, each emitter's beams on the model
+               under the rig named its id (LaserFan.bind: BuildNames.Rig.Lens,
+               Origin and the targets StadiumRigNames.TargetPrefix 1..N), with
+               the session frame's room gate and accent, or with no frame
+               (ClubRig not answering) on the music with no flash; dark with no
+               music and under the Off cue, a lease or not, as ClubRig darkens
+               today's lasers. The staff's controls are today's:
+               the STAFF LASERS press and LIGHTS LASER SWEEP play as the
+               stadium's (StadiumLightsCues on ClubLife, LaserForce snapping
+               each in on the next downbeat), and the rig's Hold cue holds
+               every laser where it stands. Every laser casts before any beam
+               shows; a beam stops at its first hit and stays lit there: the
+               halo's heads, floods, cables and line arrays, a wall, the glass,
+               the ceiling, an NPC (brief 55 item 13). Rays pass through the
+               lasers and every player's character (EclipseLaserStops). Only a
+               drawn beam that dips under the crowd clearance (Rig.Clearance
+               .OverFloor 12 over the club's floor, LaserHeadroom.dips) darkens
+               that laser and its mirror partner until the next shape
+               (LaserLatch, brief 55 item 8). The looks and colours are the
+               stadium's rule (RigStadiumSetup.values and paletteOf over the
+               venue, VenueColours.laser). The venue's Show.Families.Lasers off,
+               or a room with no LaserHost, keeps them dark, warned.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan),
                swelling to its thickest over a build's last bar and easing back

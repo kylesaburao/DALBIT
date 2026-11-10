@@ -6,18 +6,28 @@
 -- source.
 --
 -- Today's stadium Towers classes (Out, Down, Wall, Speaker): Pan, each lens's Low and High from
--- studio/club/tests/show/fixtures/laseraims.luau (its header gives each rule) on the real SeoulShowPlan's laser rows and
--- anchors (RigRows, as LaserVenueInput builds them) and Kit's Rig and LaserEngine. Kit names the Low's rule (LowRule
+-- studio/club/tests/show/fixtures/laseraims.luau (its header gives each rule) on the real SeoulShowPlan's Towers laser
+-- rows and anchors (RigRows, as LaserVenueInput builds them) and Kit's Rig and LaserEngine. Kit names the Low's rule (LowRule
 -- Clearance) and the runtime works each lens's Low out (LaserAimWorld); each lens's runtime span must carry its derived
 -- Low. Kit writes each High to six decimals rounded up, so it stands at most ROUND over the derived one, never under.
+--
+-- ECLIPSE's classes (Booth, Sheet, Stack: brief 55 items 5 and 12): Pan, each lens's Low and High from the same fixture on
+-- the real Plan's tuples and anchors (RigRows.eclipse, as LaserVenueInput.eclipse builds them) with every set live (the
+-- state the windows serve: the booth and wall sets go live at their rebuild), Kit's Rig and LaserEngine, and the venue
+-- with no Under as the fixture's uncapped layout. Kit's Pan is the front half's; the Stack's Low (one lens height, Kit's
+-- Lens) is the most restrictive lens's derived Low written to six decimals rounded up, so it stands at most ROUND over it;
+-- each High is the menu's highest aim written the same way. A class whose High the fixture can't show exact (Under's cap
+-- binds it: Window.inexact) is printed with its bounds, and its Kit High is asserted as the uncapped maximum (the bound
+-- Window.inexact names) written the same way: a window wider than any target asks is safe.
 --
 -- Every other set's Low, by item 69's clearance (Rig.Clearance.OverFloor over the crowd's floor) on its set (Rig.Sets):
 --   - a set whose lenses stand at or over LensMin (studs over the floor): its lowest lens stands LensMin - OverFloor
 --     over the clearance plane. At the plane (no height over it) the lowest tilt whose whole ray stays at or over the
 --     plane over the crowd is level: any dip from the plane toward the floor it faces runs under it;
 --   - pending, printed and not asserted: a lens set over the plane (its lowest dip depends on the far edge of the crowd
---     inside its facing half-space, item 93), a stage set (item 84's deck lens and item 78's DJs' heads, not yet in the
---     plan's data), and a set with one fixed Lens (ECLIPSE's stacks: Kit derives its own window). Their High and Pan
+--     inside its facing half-space, item 93), a stage set (item 84's deck lens, whose Low the plan generator derives,
+--     brief 55 item 29, and item 78's DJs' heads), and a set with one fixed Lens (ECLIPSE's stacks: the block above
+--     derives it). Their High and Pan
 --     are printed as Kit's.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_aim_windows.luau kit studio/npc/tests/kit.luau
@@ -30,7 +40,7 @@ local LaserField = require("../../client/Show/Laser/LaserField")
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
-local Kit = require("../KitShim")(kitSrc, stubsSrc)
+local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
 -- degrees: a derived angle and Kit's agree when they differ by float rounding only
 local EPS = 1e-9
@@ -58,7 +68,7 @@ local function lowOf(set: RigTypes.KitSet, overFloor: number): Derived
 		return { low = nil, why = "pending: a stage set (item 84's deck lens, item 78's DJs' heads)" }
 	end
 	if set.Lens ~= nil then
-		return { low = nil, why = "Kit's own window (one fixed lens height)" }
+		return { low = nil, why = "one fixed lens height: the fixture's per-lens Low, asserted above" }
 	end
 	local lensMin = set.LensMin
 	if lensMin == nil then
@@ -91,7 +101,14 @@ local function towers(): ({ [string]: LaserAims.Window }, { RigTypes.Emitter }, 
 	end
 	local production: RigTypes.StadiumProduction =
 		{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors }
-	local emitters = RigRows.stadium(production, rig, names, warn)
+	-- the Towers set's lasers alone: a stage set's lenses stand under the clearance plane by design (item 84), and
+	-- their windows are pending below
+	local emitters: { RigTypes.Emitter } = {}
+	for _, e in RigRows.stadium(production, rig, names, warn) do
+		if e.set == names.Set.Towers then
+			table.insert(emitters, e)
+		end
+	end
 	local anchors = RigRows.stadiumAnchors(P.Anchors)
 	-- the same anchors with no fit bounds (laseraims's raw layout)
 	local open: RigTypes.Anchors = table.clone(anchors)
@@ -169,6 +186,100 @@ do
 				`hanmadang {class}: every lens's runtime Low is its derived Low (worst {worst} degrees)`
 			)
 			check(roundedUp(w.High, d.high), `hanmadang {class}: Kit's High is the menu's highest aim, rounded up`)
+		end
+	end
+end
+
+-- a rig with every set live (the windows' state) and, with noUnder, no Clearance.Under
+local function liveRig(rig: RigTypes.KitRig, noUnder: boolean): RigTypes.KitRig
+	local sets: { [string]: RigTypes.KitSet } = {}
+	for name, set in rig.Sets do
+		local live = table.clone(set)
+		live.Live = true
+		sets[name] = live
+	end
+	local out = table.clone(rig)
+	out.Sets = sets
+	if noUnder then
+		out.Clearance = { OverFloor = rig.Clearance.OverFloor }
+	end
+	return out
+end
+
+-- ECLIPSE's classes: laseraims's derivation on the plan's tuples (the header)
+local function eclipse(): ({ [string]: LaserAims.Window }, { RigTypes.Emitter })
+	local base: RigTypes.KitRig = Kit.ShowVenues.eclipse.Rig
+	local rig, open = liveRig(base, false), liveRig(base, true)
+	local function warn(reason: string, detail: string?)
+		print(`INFO warned: {reason} {detail or ""}`)
+	end
+	local plan = Plan :: RigTypes.EclipsePlan
+	local emitters = RigRows.eclipse(plan, rig, names, warn)
+	local anchors = RigRows.eclipseAnchors(plan, warn)
+	assert(anchors ~= nil, "laser_aim_windows: ECLIPSE's plan has no laser anchors")
+	local raw: RigTypes.Anchors = table.clone(anchors)
+	raw.ceiling = -math.huge
+	local tuning = Kit.LaserEngine.Shapes
+	local derived = LaserAims.derive({
+		layout = LaserField.layout(emitters, anchors, rig, names, tuning, warn),
+		raw = LaserField.layout(emitters, raw, open, names, tuning, warn),
+		uncapped = LaserField.layout(emitters, anchors, open, names, tuning, warn),
+		barBeats = Kit.LaserEngine.Sections.BarBeats,
+	})
+	return derived, emitters
+end
+
+do
+	local rig: RigTypes.KitRig = Kit.ShowVenues.eclipse.Rig
+	local derived = eclipse()
+	for _, class in { names.Aim.Booth, names.Aim.Sheet, names.Aim.Stack } do
+		local d = derived[class]
+		local w = rig.Aims[class]
+		check(d ~= nil and w ~= nil, `eclipse {class}: a class with a Kit window`)
+		if d ~= nil and w ~= nil then
+			local list: { string } = {}
+			for shape in d.shapes do
+				table.insert(list, shape)
+			end
+			table.sort(list)
+			for _, shape in list do
+				local m = d.shapes[shape]
+				print(
+					`INFO eclipse {class} {shape}: {string.format("%.6f", m.value)} `
+						.. (if m.bound then `(a bound, {m.id})` else `({m.id}, meeting hop {m.hop})`)
+				)
+			end
+			print(
+				`INFO eclipse {class}: Pan derived {fmt(d.pan)} Kit {fmt(w.Pan)}; Low the most restrictive `
+					.. `{string.format(LONG, d.low)} ({d.lowId}) Kit {fmt(w.Low)}; High derived {string.format(
+						LONG,
+						d.high
+					)} `
+					.. `({d.highShape}, {d.highId}, meeting hop {d.highHop}) Kit {string.format(LONG, w.High)}`
+			)
+			local inexact = d.inexact
+			check(math.abs(w.Pan - d.pan) <= EPS, `eclipse {class}: Kit's Pan is the front half's ({fmt(d.pan)})`)
+			if inexact ~= nil then
+				print(
+					`INFO eclipse {class}: High not exact: Under's cap binds it; it lies between `
+						.. `{string.format(LONG, d.high)} and {inexact.shape}'s uncapped {string.format(
+							LONG,
+							inexact.value
+						)}`
+				)
+				check(
+					roundedUp(w.High, inexact.value),
+					`eclipse {class}: Kit's High is the menu's uncapped highest aim ({inexact.shape}), rounded up`
+				)
+			else
+				check(roundedUp(w.High, d.high), `eclipse {class}: Kit's High is the menu's highest aim, rounded up`)
+				if class == names.Aim.Stack then
+					check(
+						roundedUp(w.Low, d.low),
+						`eclipse {class}: Kit's Low is the most restrictive lens's clearance Low, rounded up`
+					)
+				end
+			end
 		end
 	end
 end

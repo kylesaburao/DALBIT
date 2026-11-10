@@ -56,10 +56,22 @@ local VenueShow = require("../client/VenueShow")
 local VenueShows = require("../client/VenueShows")
 local VenueStep = require("../client/VenueStep")
 local VenueBeams = require("../client/VenueBeams")
+local VenueAt = require("../client/VenueAt")
+local LaserVenueInput = require("../client/Show/Laser/LaserVenueInput")
+local RoomShow = require("../client/Show/RoomShow")
 local ShowTypes = require("../client/Show/ShowTypes")
 local Scope = require("../../services/ReplicatedStorage/DalbitShared/Scope")
 
 local RaveMock = {}
+
+-- a module only the laser engine's ECLIPSE path uses: reading any field fails the test, since no world here turns it on
+local function engineOnly(name: string): any
+	return setmetatable({}, {
+		__index = function(_, key: string)
+			error("RigClub used " .. name .. "." .. key .. " with ECLIPSE's laser engine off")
+		end,
+	})
+end
 
 type Helper = RaveSuite.Helper
 -- one part's mock: its constants, and the helpers over the fake world (RaveSuite.Helper)
@@ -188,7 +200,8 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		ParBrightness = 2,
 		BeamCapLength = 20,
 		BeamFadeSteps = 8,
-		FlashMaxRate = Kit.Detail.FLASH_MAX_RATE,
+		-- the older ClubRigs the comparisons run (BASE, PREV, SPLIT) read the floor's rate here; today's build writes none
+		FlashMaxRate = Kit.Detail.FLASH_CALM_RATE,
 		FlashOn = Kit.Detail.FLASH_ON,
 		StrobeBrightness = 5,
 		LevelSmooth = 0.1,
@@ -307,6 +320,26 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		local r, s, n = Plan.CLUB_VIP_DANCE, Plan.VIP_DANCE_TILE, Plan.VIP_DANCE_TILES
 		local column, row = (k - 1) // n[2], (k - 1) % n[2]
 		return v3(r[1] + (column + 0.5) * s, 0, -(r[2] + (row + 0.5) * s))
+	end
+
+	-- kit with ECLIPSE's laser engine off (its Booth and Walls sets not live, every other value kit's): the worlds here
+	-- run ClubRig's and the rave's laser sweep, the path ECLIPSE takes while Kit's switch is off (brief 55 item 5). The
+	-- engine's path, live in the repo's Kit, is the laser suites' (laser_stadium, laser_aims' club engine test)
+	local function sweepKit(kit: any): any
+		local names = Kit.LaserRigNames.Set
+		local entry = table.clone(kit.ShowVenues[VenueNames.Default])
+		local rig = table.clone(entry.Rig)
+		local sets = table.clone(rig.Sets)
+		for _, name in { names.Booth, names.Walls } do
+			local set = table.clone(sets[name])
+			set.Live = false
+			sets[name] = set
+		end
+		rig.Sets = sets
+		entry.Rig = rig
+		local venues = table.clone(kit.ShowVenues)
+		venues[VenueNames.Default] = entry
+		return setmetatable({ ShowVenues = venues }, { __index = kit })
 	end
 
 	local function world(opts: any)
@@ -450,6 +483,12 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 						error("RaveRig started RigStadium for a rig carrying ClubRig")
 					end,
 				},
+				-- the laser engine's ECLIPSE glue (RigClub's, only while Kit's Booth and Walls sets are live): no world here
+				-- runs it, so a use fails the test
+				EclipseLasers = engineOnly("EclipseLasers"),
+				RigStadiumSetup = engineOnly("RigStadiumSetup"),
+				StadiumLightsCues = engineOnly("StadiumLightsCues"),
+				VenueAt = VenueAt,
 				-- the venue plan finder; no rig here names a Plan (every venue runs on the house Plan), so a lookup fails the test
 				VenuePlans = {
 					find = function()
@@ -475,6 +514,10 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		data[new("ModuleScript", "TrackData", showFolder)].module = TrackData
 		-- the room generators' types (LaserAims requires them for its room frames)
 		data[new("ModuleScript", "RoomTypes", showFolder)].module = RoomTypes
+		-- the room's show (RigClub's engine glue types its frames by it)
+		data[new("ModuleScript", "RoomShow", showFolder)].module = RoomShow
+		-- the laser engine's venue inputs (RigClub and ClubRigLasers read ECLIPSE's switch, LaserVenueInput.eclipseLive)
+		data[new("ModuleScript", "LaserVenueInput", new("Folder", "Laser", showFolder))].module = LaserVenueInput
 		-- the show core's types (RaveRigVenue requires them for the session's records)
 		data[new("ModuleScript", "ShowTypes", showFolder)].module = ShowTypes
 		-- the sound system's names (RaveRig reads the set's Track by them)
@@ -486,7 +529,7 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		data[new("ModuleScript", "PlaceNames", shared)].module = PlaceNames
 		-- Kit and Plan (RaveRig reads Kit.ClubLife.Show.Heads and .Families; with opts.kit, that Kit in place of the repo's
 		-- with the room's families off)
-		local kit = opts.kit or KIT_TODAY
+		local kit = sweepKit(opts.kit or KIT_TODAY)
 		data[new("ModuleScript", "Kit", shared)].module = if opts.floorCap then atFloor(kit) else kit
 		data[new("ModuleScript", "Plan", shared)].module = Plan
 		data[new("ModuleScript", "Scope", shared)].module = Scope
