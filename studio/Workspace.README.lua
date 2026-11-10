@@ -37,10 +37,13 @@ Tone         Quiet future. Technology is invisible; the future shows through
              by day and Neon at night only (section 27), for that ceiling
              only. One exception (brief 42 answers 54 and 63, the user):
              the Seoul towers' megaframe edges and the stadium rig's
-             strips, Neon in Tower white, and (brief 56 answer 10) the
-             white lines on the stadium wall's forks; the tower lines and
-             the fork lines run with the stadium's show (sections 7 and
-             9), for those lines only.
+             strips, Neon in Tower white, and (brief 56 answer 10 and
+             item 62) the stadium wall's white lines: on its forks, in
+             its base's lit grooves, its band, its louvres' edges, under
+             its ring beam and arch, up its inner piers, and on the
+             towers' base rings; the tower lines and the wall's lines run
+             with the stadium's show (sections 7 and 9), for those lines
+             only.
 Identity    Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
 Brand        MOONLIGHT (달빛, "moonlight"): one house, three venues, one evening
@@ -1107,14 +1110,20 @@ user's approval; built-in Material, Color3 RGB):
   Tower white        Neon           236,244,255  the Seoul towers' megaframe
                                                 edges, the stadium rig's
                                                 strips and the stadium
-                                                wall's fork lines only, the
-                                                tower and fork lines run
+                                                wall's white lines only
+                                                (its forks, base, band,
+                                                louvres, ring beam, arch,
+                                                inner piers and the
+                                                towers' base rings), the
+                                                tower and wall lines run
                                                 with the stadium's show;
                                                 outside the frozen
                                                 Kit.Palette, in
                                                 Kit.SeoulTowers.Finish (the
                                                 user, brief 42 answers 54
-                                                and 63, brief 56 answer 10)
+                                                and 63, brief 56 answer 10;
+                                                the director, brief 56
+                                                item 62)
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
 the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in
@@ -1342,8 +1351,10 @@ Neon              The only self-lit material. Use it only recessed and at low
                   halls'), Neon at a calibrated scale of their tones
                   (Kit.Moon), a steady soft glow, and the Seoul towers'
                   megaframe edges, the stadium rig's strips and the
-                  stadium wall's fork lines in Tower white, the tower and
-                  fork lines running with the stadium's show (section 7).
+                  stadium wall's white lines (its forks, base, band,
+                  louvres, ring beam, arch, inner piers and the towers'
+                  base rings) in Tower white, the tower and wall lines
+                  running with the stadium's show (section 7).
                   The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
@@ -7236,16 +7247,18 @@ Values         Finishes Kit.Palette keys only (Stone, Paving, Concrete,
 ------------
 Workspace.DalbitSeoul.Stadium, round the DJ platform at the root. Archive
 metres (plan studs = m / 0.3) and degrees (CCW from archive east) here.
-Built          In the generated plan, without the forks: 11,035 parts
-               (10,623 structural and locked): the outer wall 3,301, floor
-               2,215, drum and concourse 2,382, entrances 1,813 (the inner
-               wall's 1,035 among them), the lobby ceiling 93, DJ platform
-               1,231; 31 signs. The forks add about 2,200 parts (to be
-               confirmed). Models and lights in all, with the forks: to be
-               confirmed. The lit lines are Glow strips, the forks' show
-               lines Tower white; real lights in the concourse's coves, the
-               lobby, the DJ sets, under the ring beam (40 Kit.Light.Soffit)
-               and on the forks (45 Kit.Light.GardenUplight).
+Built          In the generated plan, without the forks (the total to be
+               confirmed): the outer wall 3,992 (its budget line, its show
+               strips among them), floor 2,215, drum and concourse 2,743,
+               entrances with the inner wall (to be confirmed), the lobby
+               ceiling 93, DJ platform 1,231; 31 signs. The forks add
+               3,722 parts (to be confirmed). Models and lights in all,
+               with the forks: to be confirmed. The warm lines are Glow
+               strips; every show line (the forks', the outer wall's and
+               the inner piers') is Tower white; real lights in the
+               concourse's coves, the lobby, the DJ sets, on the ring
+               beam's oak (40 Kit.Light.Soffit) and on the forks (45
+               Kit.Light.GardenUplight).
 Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                -0.5, from the stage pit's edge (r 8.25) to the drum (r 75.0).
                The audience floor (answer 58) is BlackStone to r 66.6 in
@@ -7262,52 +7275,82 @@ Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                Kit.Detail.COPLANAR_SET (where an outline runs nearly along
                it) is left open, a crack flush to the eye, and counted in
                the floor's area check.
-Drum           Drum01..06 (answers 15, 57; brief 56 items 12, 36, 39): the
-               glazing line at r 74.6, a bay every 3 degrees. In it, from
-               the slab to the concourse roof's top (9.0, 30 studs), the
-               solid oak base: per facet a kick to the piers' shoes, a panel
-               to 8.0 and a lintel, the oak stopping at each grade pier's
-               faces and, on each bay line with no grade pier, round a
-               bronze core showing as a reveal (the roof edge's jointing);
-               under the arch it stops at the arch beam. Glass only at the
-               exits and the arrival (Entrances). Outside it the lit foot
-               band (a BlackStone plinth, a Glow strip behind a stone lip)
-               washes the piers and louvres, stopping round each grade
-               pier's shoe.
+Drum           Drum01..06 (answers 15, 57; brief 56 items 12, 36, 39, 49,
+               50): the glazing line at r 74.6, a bay every 3 degrees. In
+               it, from the slab to the concourse roof's top (9.0, 30
+               studs), the base in fluted Charcoal concrete
+               (seoul_stadium_wall_base): per facet a kick to the piers'
+               shoes, a fluted panel to 8.0 and a lintel over the
+               openings. The panel is a back slab with ribs standing on it
+               to the outer face, a rib under each louvre bearing and a
+               groove between each pair, half the base's depth (four
+               grooves a bay); the two middle grooves of each bay hold a
+               white BASE_GROOVE line (Show runs). The concrete stops at
+               each grade pier's faces and, on each bay line with no grade
+               pier, round a recessed Charcoal core in a reveal (the roof
+               edge's jointing); under the arch it stops a line's depth
+               under the arch's underside. Glass only at the exits and the
+               arrival (Entrances). Outside it the warm lit foot band (a
+               BlackStone plinth, a Glow strip behind a stone lip) washes
+               the piers and louvres, stopping round each grade pier's
+               shoe.
                Six end screens (answer 106): sill, glass, head and a
                Stainless mullion a bay line in the glazing line over each
                terrace end's bays, from the terrace floor (12.0, 40 studs)
                to the ring beam, cut round the piers.
-Wall           Wall01..06 (brief 56, the user: "Wall carries the roof"): the
-               outer wall in the roof's oak, bronze and brass.
+Wall           Wall01..06 (brief 56, the user: "Wall carries the roof";
+               items 49 to 56 and 60): the outer wall in fluted Charcoal
+               concrete below the concourse roof, the roof's oak above it,
+               dark bronze louvres, brass, and Tower white show lines.
                Piers: a bearing every 6 degrees from 0 (60), each 4 by 10
-               studs on r 72.9 to 75.9, 3.6 studs proud of the oak base and
-               about 4 of the louvres: a bronze shoe with brass bolt caps,
-               oak halves in lifts round a bronze core showing as a reveal,
-               the head running on beside the ring beam to its top. 56
+               studs on r 72.9 to 75.9, 3.6 studs proud of the base and
+               about 4 of the louvres: a bronze shoe with brass bolt caps;
+               below the concourse roof's top Charcoal halves and core in
+               one lift, part of the base, the reveal reading as a flute;
+               above it oak halves in lifts round a bronze core showing as
+               a reveal, a bronze band in the reveal between lifts; the
+               head running on beside the ring beam to its top. 56
                built: grade 24, exit 8 (either side of Exit01, 02, 05 and
                06), arrival 2, arch 7 (on the arch beam), joint 15 (on the
                joint beams). None at 258, 270, 282 and 288, where the arch
                merges into the ring beam; Exit10 stands under the arch with
                no pier either side.
-               Louvres: 348 oak blades at the fins' pitch (four a bay), on a
-               band set back 3 studs (r 73.91 to 74.70), from the concourse
-               roof's top (a joint beam's top over a joint) to the ring
-               beam's underside, standing on the arch beam where it crosses
-               and stopping at the end screens' floor.
+               Louvres: 345 (to be confirmed) dark bronze blades (Palette
+               Fin, the house's facade fins), 1.2 studs thick (LOUVRE_T),
+               at the fins' pitch (four a bay), on a band set back 3 studs
+               (r 73.91 to 74.70), from the concourse roof's top (a joint
+               beam's top over a joint) to the ring beam's underside,
+               stopping a line's depth under the arch beam and standing
+               again on it where it crosses, and stopping at the end
+               screens' floor. Each piece carries a white LOUVRE_EDGE line
+               on its inner edge face, its full height, the blade's
+               thickness less Kit.Detail.COPLANAR_SET each side across.
+               Band: the broad white BAND (item 51), 3 studs (BAND_H) high
+               under the concourse roof's top (27 to 30 studs), a line's
+               depth proud of the base's outer face, one strip a facet
+               piece, unbroken past the exits and wrapping each grade pier
+               (both sides and its outer face). It stops at the joints,
+               where each tower's base ring carries the band on (33.4 Foot
+               ring), and by the arrival against the arch beam, where the
+               arch's line carries the light across.
                Ring beam: full round, 4 by 12 studs (the roof's edge beam),
                its outer face on r 75.6, 16.5 to 20.1 (55 to 67 studs, its
                top DRUM_TOP): oak lengths per facet with a bronze core at
                each bay line, a Stainless shingle cap with raised tiles,
-               bare round each fork's base, and a steady warm Glow line
-               under it with 40 Kit.Light.Soffit.
+               bare over each fork's bearing plate. Under its centre a
+               white RING_LINE show line (item 55), a stud across, from
+               pier face to pier face, stopping where the arch beam comes
+               within the line's depth; 40 Kit.Light.Soffit on its oak,
+               facing down, keep the warm wash on the oak below (item 60).
                Joint beams: one oak beam across each joint, r 72.9 to the
                seam (74.81), on the concourse roof (9.0) up to the tower
                ring's top (12.0, 40 studs), from the flanking pier's face to
                the other's (GalleryB's arch side from the joint's edge); the
                joint piers and louvres stand on it.
-               Arch beam (answers 55, 99; brief 56 items 9, 43): 4 by 12
-               studs of oak on the arch line, a steady Glow line under it.
+               Arch beam (answers 55, 99; brief 56 items 9, 43, 56): 4 by
+               12 studs of oak on the arch line, the light gate's broad
+               white ARCH_LINE under it (3 studs across, centred in its
+               depth, one strip a facet).
                Its underside springs at 6.2 where the foot rings of the
                towers at GalleryC and GalleryB meet the drum (GUST's at 235.3
                degrees; SKY GATE's ring ends inside its joint, so that spring
@@ -7329,47 +7372,80 @@ Forks          WallForks<A><B>NN (seoul_stadium_wall_forks; brief 56 items 3,
                beam's end faces not built. Neighbours cross at mid-pitch in
                42 nodes in the roof's style: a bronze plate on each face
                with brass bolt caps and oak tenon ends, packed bronze plates
-               at the widest gaps (24 nodes). Each branch end sits on a
-               bronze seat. Per fork a bronze base on the ring beam's top
-               with brass bolt caps and an uplight housing
+               at the widest gaps (24 nodes). Per fork a knuckle shoe (item
+               68): a dark bronze bearing plate on the ring beam's top,
+               inside its width and the pier's, four brass bolt caps square
+               to it, a bronze knuckle the branches spring from and a
+               bronze socket on each branch's own axis and roll that its
+               end seats into; on the knuckle an uplight housing
                (Kit.Light.GardenUplight, steady warm, lit from dusk by the
-               sky's DayNight, as the roof's own uplights); under the edge
-               beam a bronze top shoe takes the two branches arriving over
-               its pier, its top following the beam's underside. Players may
-               climb them.
-Show runs      6 runs, house.stadium.fork_line.001 to .006
-               (seoul_stadium_wall_fork_runs; brief 56 items 10, 17): one
-               per mouth per branch family, in the roof edges' mouth order
-               (NeedleGust, GustSkyGate, SkyGateNeedle), the through branches
-               rising counter-clockwise, then the stopped ones. Each is a
-               model WallForkLine<A><B><Ccw|Cw> of flat Tower white strips
-               along both faces of every branch piece, tagged ShowFixture
-               (VenueNames.Tag.Fixture) with ShowVenue hanmadang and ShowRun
-               its id (SeoulShow.markRuns, from SeoulStadium.luau); each
-               strip carries ShowDomain and ShowSample (28 samples a run,
-               foot to top, branch by branch, a branch's two faces sharing
-               one). SeoulPlan.Stadium.Show ({Venue, Runs}) lists them and
-               ArchDomains holds their domains (radius 1), exported after
-               the rig's in SeoulShowPlan.Production.ArchDomains; SeoulRoom
-               ranks them after the towers'. Steadily lit until the
-               stadium's show drives them (StadiumStrips).
+               sky's DayNight, as the roof's own uplights). Under the edge
+               beam a bronze top shoe, wholly inside the beam's underside,
+               takes the branches arriving over its pier: two cheeks either
+               side of the slot the beam's light line runs on through, four
+               brass caps, and the same knuckle hung upside down from the
+               cheek on the branches' side to a socket on each arriving
+               branch's axis (1.2 studs thick, else 0.8, else 0.6 where the
+               thicker doesn't fit). Players may climb them.
+Show runs      37 runs in this section (seoul_stadium_wall_fork_runs, last
+               of its modules; brief 56 items 10, 17, 63), each a model
+               tagged ShowFixture (VenueNames.Tag.Fixture) with ShowVenue
+               hanmadang and ShowRun its id (SeoulShow.markRuns, from
+               SeoulStadium.luau), every strip in it a flat Tower white
+               part carrying ShowDomain and ShowSample.
+               Forks: 6 runs, house.stadium.fork_line.001 to .006, one per
+               mouth per branch family, in the roof edges' mouth order
+               (NeedleGust, GustSkyGate, SkyGateNeedle), the through
+               branches rising counter-clockwise, then the stopped ones.
+               Each is a model WallForkLine<A><B><Ccw|Cw> of strips along
+               both faces of every branch piece, clear of its sockets
+               (samples a run to be confirmed: foot to top, branch by
+               branch, a branch's two faces sharing one).
+               Wall lines (items 50 to 52, 55, 56, 58;
+               seoul_stadium_wall_lines' naming contract): 31 runs,
+               house.stadium.<role>.NNN, each a persistent model
+               WallLine<Role><NN> holding one strip a sample. base_groove,
+               band, louvre_edge, ring_beam_line and inner_pier_line: 6
+               each, one per rig sector (60 degrees, numbered clockwise
+               from the arrival at 270; a bearing on a boundary is the
+               clockwise sector's), samples clockwise from the sector's
+               counter-clockwise end, then up. arch_line: 1, clockwise
+               from its counter-clockwise spring. Strips: base_groove 136,
+               band 183 (to be confirmed), louvre_edge 345 (to be
+               confirmed), ring_beam_line 129, arch_line 27,
+               inner_pier_line three a pier (90). The towers' base rings
+               carry 9 more (33.4 Foot ring).
+               SeoulPlan.Stadium.Show ({Venue, Runs}) lists them, the
+               forks first, and ArchDomains holds their domains (radius
+               1), exported after the rig's in
+               SeoulShowPlan.Production.ArchDomains (33.3 Show data);
+               SeoulRoom ranks them after the towers'. White only: they
+               keep their built Tower white in every frame of the show, and
+               from dusk outside an event they breathe (33.3 Show look).
 Concourse      Concourse01..06 (answer 18): the roof, 8.0 clear to its top at
                9.0, from the inner fascia (r 67.0) to the glazing: a Charcoal
                soffit with a recessed Glow cove and a Kit.Light.Soffit every
                fifth bay (24); the fascia clear of trim from 8.0 to 9.0 (s3's
                washes); the 2 surviving perimeter columns in board-formed
                Concrete (the others stand on grade piers' lines, omitted).
-               InnerWall01..06 (answer 56; brief 56 items 7, 38): the glazed
-               inner wall just outside r 67.0, slab to soffit, in oak-framed
-               bays (a dark kick, a brass sill, glass, an oak transom at the
-               exits' door head, glass, an oak head rail under the soffit),
-               an oak mullion on each vertex no pier stands on; cut on every
-               entrance's path and round every stair well head, each cut
-               framed in oak posts and an oak head. 30 inner piers, one
-               opposite an outer pier where the lanes allow: 3 by 6 studs,
-               r 67.0 to 68.8 (the inner face on the fascia's plane), slab to
-               8.0 under s3's washes, a bronze shoe with brass bolt caps,
-               three oak lifts over bronze reveals and a bronze head plate.
+               InnerWall01..06 (answer 56; brief 56 items 7, 38, 58): the
+               glazed inner wall just outside r 67.0, slab to soffit, in
+               dark bronze-framed bays (a dark kick; a fluted Charcoal
+               base, its ribs flush with the wall's crowd face over a
+               recessed core, up to a brass sill at the house
+               balustrade's height; glass; a bronze transom at the exits'
+               door head; glass; a bronze head rail under the soffit), a
+               bronze mullion on each vertex no pier stands on; cut on
+               every entrance's path and round every stair well head, each
+               cut framed in bronze posts and a bronze head. Oak stays only
+               on the piers. 30 inner piers, one opposite an outer pier
+               where the lanes allow: 3 by 6 studs, r 67.0 to 68.8 (the
+               inner face on the fascia's plane), slab to 8.0 under s3's
+               washes, a bronze shoe with brass bolt caps, three oak lifts
+               over bronze reveals and a bronze head plate; on its crowd
+               face a white INNER_PIER line facing the audience, one strip
+               on each oak lift (Show runs), a line's depth proud, so that
+               far inside the fascia's plane, below the washes.
                The other 30 bearings stay clear: 16 in the well-head and
                joint lanes, 12 in the joints' clear arcs (78, 84, 96, 102,
                198, 204, 216, 222, 318, 324, 336, 342), and 264 and 276 in the
@@ -7439,13 +7515,18 @@ DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
                Brass, a Glow task strip (parts TaskLightNN), a console with
                LED white screens. Both carry Station; counters FacingYaw.
 Sources        studio/context/seoul_stadium.py (the facade) over
-               seoul_stadium_floor, _drum (+ _drum_checks), _entrances
-               (+ _entrances_checks, _innerwall and _innerwall_piers),
-               _lobby, _stage, _wall (+ _wall_piers, _wall_beams,
-               _wall_louvres and _wall_checks), _wall_forks (+
-               _wall_forks_geom, _wall_forks_ends and _wall_forks_checks)
-               and _wall_fork_runs, in that build order, with _dims (shared
-               values), _wall_dims (the wall's shared values) and _wall_grid
+               seoul_stadium_floor, _drum (+ _wall_base, the fluted base,
+               and _drum_checks), _entrances (+ _entrances_checks,
+               _innerwall and _innerwall_piers), _lobby, _stage, _wall (+
+               _wall_piers, _wall_beams, _wall_louvres, _wall_band, the
+               band and lit grooves, _wall_strips, the white strips
+               written run by run, and _wall_checks), _wall_forks (+
+               _wall_forks_geom, _wall_forks_knuckle, _wall_forks_ends and
+               _wall_forks_checks) and _wall_fork_runs (+ _wall_line_runs,
+               the wall lines' publisher, shared with the towers), in that
+               build order, with _dims (shared values), _wall_dims (the
+               wall's shared values), _wall_lines (the white lines' naming
+               contract: roles, sectors, run ids, models) and _wall_grid
                (the pier table by bearing: kind, exit, joint, foot), _joints
                (the joints' geometry and checks), _geom,
                _parts and _checks (which reads Kit's values: kit_number,
@@ -7510,16 +7591,25 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                1,000 parts and the total against the wall's own budget line
                (item 30), by component, reported against item 18; no
                coplanar overlap or interpenetration among its parts. The
-               forks': their counts; every branch landing in a shoe, each
-               shoe touching its mouth's edge beam, reaching into it at most
-               JOINT_TOL, and within its published reach of its landing;
-               the shoes and seats clear of the beam's light line, fills
-               and uplight housings, and of the space below each lit face;
-               the forks' own budget line. The runs': each run against
-               seoul_show_runs, its model and every strip's domain and
-               sample. The inner piers: none in a lane, a joint's clear arc,
+               forks': their counts; every socket on its branch's axis;
+               every bearing plate inside the ring beam's top and the
+               pier's width, its caps square to it; every top knuckle
+               hanging from its shoe, every top shoe inside its edge beam's
+               underside, its caps square to its bottom and on a cheek;
+               each shoe touching its mouth's edge beam, reaching into it
+               at most JOINT_TOL, and within its published reach of its
+               landing; every top row clear of the beam's light line,
+               fills and uplight housings, and of the space below each lit
+               face; the forks' own budget line. The runs': each fork and
+               wall line run against seoul_show_runs, its model, every
+               strip Tower white and LIT with its run's domain and its
+               place as its sample, each model at most seoul_plan.CHUNK
+               parts. The inner piers: none in a lane, a joint's clear arc,
                a cut or the arrival's lobby, each outside the fascia's plane
-               and under the concourse's clear height.
+               and under the concourse's clear height; their lines one run
+               a sector, every standing pier lit, each strip on the crowd
+               face at most a line's depth inside the fascia's plane and
+               under the washes.
                Tests: studio/context/tests/seoul_stadium*_test.py and
                tests/seoul_stadium.luau (a mock build).
 
@@ -7622,9 +7712,18 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
                (Tag.Fixture, Attr.Run) through SeoulShow.
 Show data      SeoulShowPlan.Production: Fixtures, Zones (floor, sector.1..6,
                pylon.1..8), HeadLimits, HeadRest, Spots, SoundPoints and
-               ArchDomains (the 30 LED runs, radius a share of the widest
-               ring's mid radius, then the stadium wall's 6 fork runs,
-               radius 1: 33.2 Show runs). The manifest builder
+               ArchDomains (seoul_show_runs.client_domains; 76 rows): the
+               30 LED runs, radius a share of the widest ring's mid
+               radius, then the stadium's 46 runs, radius 1, group
+               stadium: the forks' 6 (fork_line), the wall's drum and arch
+               lines (base_groove 6, band 6, louvre_edge 6, ring_beam_line
+               6, arch_line 1, inner_pier_line 6; 33.2 Show runs), then
+               the towers' base rings' (tower_ring_band 3,
+               tower_ring_louvre 3, tower_ring_groove 3; 33.4 Foot ring).
+               The towers' own 17 lines stay in SeoulPlan.Towers'
+               ArchDomains. SeoulRoom ranks the rig's sector groups, then
+               the towers' 17, then these 46 in their order. The manifest
+               builder
                SeoulManifest (studio/club/client) emits the heads only. The
                venue id is hanmadang; its entry is
                Kit.ShowVenues.hanmadang.
@@ -7653,7 +7752,8 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                and roles and VenueColours, for heads (their lenses and base
                Displays too, each at LED_DIM * (1 - the head's level)),
                cones, floor patches, laser beams, strips, bars and tower
-               lines, on BASELINE and under reduce motion too. The heads go
+               lines (not the stadium wall's runs, white only: below), on
+               BASELINE and under reduce motion too. The heads go
                white on the frames the lasers do (an accepted stab or
                heartbeat), the strips on an accepted arch flash (the room's
                strobe strength). Each head's light is a Beams.HeadAngle cone drawn
@@ -7734,7 +7834,27 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                ring runs.
                Every ShowFixture-tagged run of the venue is taken as it
                streams in, wherever it stands; a run whose domain has no
-               fixture stays as built, warned once. With no music everything goes back as built.
+               fixture stays as built, warned once. With no music everything
+               goes back as built, but for the stadium wall's runs from dusk
+               (below).
+               The stadium wall's runs (RigStadiumSetup.stadiumRunsOf: the
+               Production.ArchDomains rows outside the rig's sectors, so
+               the forks' lines, the wall's lines and the towers' base
+               rings' lines; brief 56 items 53 and 69) are white only: they
+               take the show's levels and keep their built Tower white in
+               every frame (StadiumStrips' white). The towers' own 17 lines
+               and the rig's strips keep their tint. Between shows they
+               breathe (items 57 and 69): from dusk (the sky's SkyLit at the
+               garden uplights' hour, Kit.Atmosphere.DayNight's
+               GardenUplight, RigStadiumSetup.duskOf), with no staff cue,
+               while the venue's event (VenueEvent, Event_hanmadang) is off
+               or no music plays, StadiumStrips.breathe holds them at
+               Kit.StadiumBreath's level, Low to High and back each Period
+               seconds in Steps steps, on workspace.DistributedGameTime so
+               every client breathes together; under reduce motion it holds
+               at Low. Otherwise (by day, during an event with music, or
+               under a staff cue) StadiumStrips.endBreath gives them back to
+               the show, and with no music by day they stay as built.
                The 24 drum washes follow ClubRigPars (StadiumFixtures): each
                lens's Transparency and its ClubPar SpotLight's Brightness by
                a breath from HALO_GLOW_MIN to full with that level, in the
@@ -8014,25 +8134,52 @@ Lobby          Model Lobby in each tower's Persistent model: the stone floor
                the side away from the drum. Arrivals reserves s5's podium
                stair and service lift (answer 100, a slot through the raft).
 Foot ring      Round each base up to the terrace's floor (TERRACE_Z, 40), in
-               the stadium wall's construction (brief 56 item 8;
-               seoul_towers_ring): oak piers at the drum's 26-stud rhythm
+               the stadium wall's construction (brief 56 items 8 and 49 to
+               60; seoul_towers_ring): piers at the drum's 26-stud rhythm
                along the ring's outer face, 3 by 7.5 studs (the drum's pier
                at the tower edge's scale), marching out from two door piers
                clear of the street entrance's canopy, each on bronze shoes
-               with brass bolt caps outside and inside the ring's glass, oak
-               halves round a bronze core showing as a reveal; oak louvres
-               between them at the drum fins' pitch, plinth to beam; and a
-               3 by 8 stud oak ring beam (the roof's tower edge section), a
-               bronze core at each pier, under a Stainless shingle cap flush
-               with the terrace's floor, a warm Glow line under it with
-               Kit.Light.Soffit lights. Over NEEDLE's and SKY GATE's joints
-               the beam runs on to the drum's outer line and butts the
-               wall's joint beam; GUST's stops on its end line. Models
-               RingFrame1 and RingFrame2 under the tower's Lobby (at most
-               CHUNK_CAP parts each): NEEDLE 36 piers, 251 louvres, 1,282
-               parts; GUST 42, 283, 1,412; SKY GATE 36, 252, 1,313. The
-               BlackStone plinth, its warm Glow strip and the stone lip run
-               round it. Its roof, at TERRACE_Z, is the terrace's floor.
+               with brass bolt caps outside and inside the ring's glass.
+               Outside the glass a pier is fluted Charcoal up to the band
+               (two halves either side of a groove holding a white
+               RING_GROOVE line), a Charcoal block through the band, and
+               above it oak halves round a bronze core showing as a
+               reveal; inside, oak. Dark bronze louvres (1.2 studs thick)
+               between them at the drum fins' pitch, plinth to beam,
+               running on behind the band's Charcoal carrier, each with a
+               white RING_LOUVRE line on its inner edge face. The broad
+               white RING_BAND at the drum band's height (27 to 30 studs),
+               over the piers and carriers and carried on to the drum's
+               outer line at both ends, so the band runs round the stadium
+               and its towers unbroken; an end that would come within SET
+               of the end runs' glazing, the neck's roof or a drum pier
+               stops SET short of it. A 3 by 8 stud oak ring beam (the
+               roof's tower edge section), a bronze core at each pier,
+               under a Stainless shingle cap flush with the terrace's
+               floor, a warm Glow line under it with Kit.Light.Soffit
+               lights. Over NEEDLE's and SKY GATE's joints the beam runs on
+               to the drum's outer line and butts the wall's joint beam;
+               GUST's stops on its end line. Models Ring, RingFrame1 and
+               RingFrame2 under the tower's Lobby (at most CHUNK_CAP parts
+               each): NEEDLE 36 piers, 250 louvres, 1,533 parts; GUST 42,
+               283, 1,691; SKY GATE 36, 252, 1,565. The fluted Charcoal
+               plinth, its warm Glow strip and the stone lip run round it.
+               Its roof, at TERRACE_Z, is the terrace's floor.
+               Show lines (items 59 and 63): 9 runs,
+               house.stadium.<role>.001 to .003 for the roles
+               tower_ring_band, tower_ring_louvre and tower_ring_groove,
+               one per ring, numbered by its joint in
+               dims.GALLERIES' order (NEEDLE's at GalleryA 1, SKY GATE's
+               at GalleryB 2, GUST's at GalleryC 3); each a persistent
+               model WallLineTowerRing<Band|Louvre|Groove><NN> under the
+               tower's model, one Tower white strip a sample, clockwise
+               about the tower's centre from the ring's counter-clockwise
+               end (strips a run to be confirmed).
+               seoul_stadium_wall_line_runs, last of seoul_towers' MODULES,
+               publishes them into SeoulPlan.Towers' WallLineDomains (kept
+               out of its ArchDomains) and Show; they export with the
+               stadium's runs (33.3 Show data), white only and breathing
+               from dusk outside events (33.3 Show look).
 Terrace        In progress (answers 96 to 107): a walkable planted horseshoe
                24 studs out that skips the drum side, behind a waist-high
                glass rail with a planter strip, closed at each end by the
@@ -8064,8 +8211,10 @@ Show runs      17 runs. Each is one model under its tower's model, named by
                  SkyGate  frame_edge.001 and .002 (rings) round the
                           boulevard and stadium mouths; curve_line.001 (the
                           post's line), .002 (the far face's foot)
-               The stadium wall's 6 fork runs, house.stadium.fork_line.001
-               to .006, follow the same pattern (33.2 Show runs).
+               The stadium wall's 37 runs (its 6 fork runs and 31 wall
+               lines, 33.2 Show runs) and the foot rings' 9 lines (Foot
+               ring) follow the same pattern, white only, with their
+               domains exported after the rig's (33.3 Show data).
 Steady         Outside the show: the foot ring's warm Glow strip and its
                ring beam's Glow line, SKY GATE's
                warm P:Glow ribs under the frame's beam, NEEDLE's MastGlow tip
