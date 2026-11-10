@@ -11438,6 +11438,36 @@ Kit.Npc = {
 					{ -0.4, -0.58, -1.65 },
 				},
 			},
+			-- for a fitted garment: along the top of the right shoulder, on the torso, from the neck's side out over the
+			-- shoulder's edge (Shoulder stays for a boxy jacket)
+			ShoulderSlim = {
+				Part = "UpperTorso",
+				Points = {
+					{ 0.72, 0.55, -1.06 },
+					{ 1.0, 0.46, -1.02 },
+					{ 1.22, 0.34, -0.98 },
+				},
+			},
+			-- for a fitted sleeve: round the left sleeve's end, a closed ring off the arm's centre, closer in than Cuff
+			-- (Cuff stays for a loose sleeve)
+			CuffSlim = {
+				Part = "LeftLowerArm",
+				Points = {
+					{ -0.35, -0.65, -1.51 },
+					{ 0, -0.65, -1.38 },
+					{ 0.26, -0.65, -1.01 },
+					{ 0.35, -0.65, -0.51 },
+					{ 0.26, -0.65, -0.07 },
+					{ 0, -0.65, 0.25 },
+					{ -0.35, -0.65, 0.37 },
+					{ -0.75, -0.65, 0.25 },
+					{ -1.04, -0.65, -0.07 },
+					{ -1.25, -0.65, -0.51 },
+					{ -1.13, -0.65, -1.01 },
+					{ -0.8, -0.65, -1.38 },
+					{ -0.35, -0.65, -1.51 },
+				},
+			},
 		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)

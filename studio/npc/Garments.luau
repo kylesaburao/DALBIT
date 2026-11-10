@@ -9,8 +9,8 @@
 --
 --   Garments.KINDS                    -- { [kind] = true }: Apron, Camera, Chain, ChefFront, Earpiece, GarmentBag,
 --                                     -- Harness, Headband, Headphones, HexMask, Hood, LightLineCap, LightLineCuff,
---                                     -- LightLineSeam, LightLineShoulder, Lightstick, ShortApron, Tablet, TeamJacket,
---                                     -- Towel, Waistcoat
+--                                     -- LightLineCuffSlim, LightLineSeam, LightLineShoulder, LightLineShoulderSlim,
+--                                     -- Lightstick, ShortApron, Tablet, TeamJacket, Towel, Waistcoat
 --   Garments.dress(model, kinds, cfg) -- welds each listed kind's pieces onto model (an R15 rig at rest pose, as
 --                                     -- NpcLooks.build returns it); kinds nil or empty dresses nothing. Each kind's
 --                                     -- pieces go in a Folder named Garment_<kind> under the model.
@@ -19,8 +19,10 @@
 -- lists kinds: LightLineCap across the front edge of a forward cap's brim (on Head), LightLineSeam down the left of
 -- the chest (a jacket's front seam, on UpperTorso), LightLineShoulder along the top of the right shoulder (on
 -- RightUpperArm) and LightLineCuff round the left sleeve's end (a cuff: a closed ring off the arm's centre, on
--- LeftLowerArm). One builder draws them all, each a run of rods through its placement's corners (a closed line repeats
--- its first corner last); the kinds differ only by their placement in cfg.LightLineFit.
+-- LeftLowerArm), for a boxy jacket and a loose sleeve; for a fitted garment, LightLineShoulderSlim along the top of the
+-- right shoulder on UpperTorso and LightLineCuffSlim, a closer ring round the left sleeve's end (on LeftLowerArm). One
+-- builder draws them all, each a run of rods through its placement's corners (a closed line repeats its first corner
+-- last); the kinds differ only by their placement in cfg.LightLineFit.
 --
 -- cfg (Kit.Npc.Garments): Cloth, the material of every cloth piece; per piece colour a Kit.Palette entry ({ material,
 -- colour }): Apron (the short apron's too), Towel, Headband, ChefWhite, ChefButton, Waistcoat, WaistcoatButton,
@@ -30,8 +32,8 @@
 -- (Kit.Celeb's signal red); LightLine (the light lines' cool white, Neon). A cloth piece takes its entry's colour in
 -- Cloth; a button, a strap, a ring, a link, a light line and the visits' hard pieces (metal, plastic, glass) their
 -- entry's material and colour. HarnessFit, ChainFit, ShortApronFit, TowelFit, HeadbandFit, each visit kind's
--- <Kind>Fit, and LightLineFit (Thick, and a placement per light line kind: Cap, Seam, Shoulder, Cuff): its fit
--- fractions.
+-- <Kind>Fit, and LightLineFit (Thick, and a placement per light line kind: Cap, Seam, Shoulder, Cuff, ShoulderSlim,
+-- CuffSlim): its fit fractions.
 --
 -- Fit: every size and offset is a fraction (CONSTANTS, or the kind's Fit in cfg) of the rig's own parts at rest
 -- (UpperTorso, LowerTorso, LeftUpperLeg, Head, the arms and hands), so a garment fits any body and any body scale. Each
@@ -811,6 +813,12 @@ local DRESS = table.freeze({
 	end,
 	LightLineCuff = function(ctx: Ctx, model: Model)
 		lightLine(ctx, model, ctx.cfg.LightLineFit.Cuff)
+	end,
+	LightLineShoulderSlim = function(ctx: Ctx, model: Model)
+		lightLine(ctx, model, ctx.cfg.LightLineFit.ShoulderSlim)
+	end,
+	LightLineCuffSlim = function(ctx: Ctx, model: Model)
+		lightLine(ctx, model, ctx.cfg.LightLineFit.CuffSlim)
 	end,
 })
 

@@ -145,6 +145,8 @@ local GARMENT_ENTRIES = {
 	LightLineSeam = { "LightLine", "LightLineFit" },
 	LightLineShoulder = { "LightLine", "LightLineFit" },
 	LightLineCuff = { "LightLine", "LightLineFit" },
+	LightLineShoulderSlim = { "LightLine", "LightLineFit" },
+	LightLineCuffSlim = { "LightLine", "LightLineFit" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }
