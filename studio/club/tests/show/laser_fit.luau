@@ -6,10 +6,12 @@
 -- whole-core shape thinned; a pool holding lasers outside its groups; within keeping a laser outside its pool. On the
 -- live input (LaserVenueInput.eclipse over the real Plan and Kit, LaserVenueInput.stadium over the real SeoulShowPlan,
 -- every track of each venue's lists, as eclipse_spans builds them), thinned lasers take turns (brief 55 item 33): over a
--- track's thinned venue-wide stretches of one energy step and kept size, each unit (LaserFit.units) is kept in a number of stretches
--- within one of every other unit's. The failure it catches: thinning that keeps the same units in every stretch (seen on
--- ECLIPSE, where Stacks1/2, Walls4 and Walls6 lit every thinned shape and Walls2 and Walls5 rarely lit). Run from the
--- repo root:
+-- track's thinned venue-wide stretches of one energy step, kept size and candidates (the live lasers that can light the
+-- shape: LaserVenueShapes.canLight at the venue level, as LaserPlan.rig leaves the others out, so the halo's turns run
+-- over the stadium without its Centre deck), each of the candidates' units (LaserFit.units) is kept in a number of
+-- stretches within one of every other's. The failure it catches: thinning that keeps the same units in every stretch
+-- (seen on ECLIPSE, where Stacks1/2, Walls4 and Walls6 lit every thinned shape and Walls2 and Walls5 rarely lit). Run
+-- from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_fit.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc = ...
@@ -140,17 +142,37 @@ end
 -- the energy steps whose heroes are thinned from a pool of neighbour groups, not the whole venue
 local POOLED: { [string]: boolean } = { [EnergyStep.Step.Groove] = true, [EnergyStep.Step.Build] = true }
 
--- per energy step and kept size, how many of the track's thinned venue-wide stretches (a hero over every laser, no pool
--- and no accent) keep each unit (a stretch: a run of steps with one hero and accent shape, counted once)
-local function keptCounts(layout: LaserField.Layout, engine: LaserEngine.Engine): { [string]: { number } }
-	local units = LaserFit.units(layout, layout.order)
+-- one thinning problem's tally: its candidates' units, each laser's unit, and how many stretches keep each unit
+type Tally = { label: string, unitOf: { [number]: number }, counts: { number } }
+
+-- a shape's candidates: the live lasers in azimuth order that can light it (LaserVenueShapes.canLight at the venue
+-- level, as LaserPlan.rig leaves the others out of its members)
+local function candidatesOf(layout: LaserField.Layout, level: string, shape: string): { number }
+	local out: { number } = {}
+	for _, i in layout.order do
+		if level ~= LEVEL.Venue or LaserVenueShapes.canLight(shape :: LaserNames.Shape, layout, i) then
+			table.insert(out, i)
+		end
+	end
+	return out
+end
+
+local function tallyOf(layout: LaserField.Layout, label: string, candidates: { number }): Tally
+	local units = LaserFit.units(layout, candidates)
 	local unitOf: { [number]: number } = {}
 	for u, unit in units do
 		for _, i in unit do
 			unitOf[i] = u
 		end
 	end
-	local out: { [string]: { number } } = {}
+	return { label = label, unitOf = unitOf, counts = table.create(#units, 0) }
+end
+
+-- per energy step, kept size and candidates, how many of the track's thinned venue-wide stretches (a hero over every
+-- laser that can light it, no pool and no accent) keep each of the candidates' units (a stretch: a run of steps with one
+-- hero and accent shape, counted once)
+local function keptCounts(layout: LaserField.Layout, engine: LaserEngine.Engine): { [string]: Tally }
+	local out: { [string]: Tally } = {}
 	local lastRun = ""
 	for _, step in engine.steps do
 		local hero, accent = step.hero, step.accent
@@ -158,26 +180,29 @@ local function keptCounts(layout: LaserField.Layout, engine: LaserEngine.Engine)
 		local fresh = run ~= lastRun
 		lastRun = run
 		if
-			fresh
-			and hero ~= nil
-			and accent == nil
-			and not POOLED[EnergyStep.ofPhase(step.phase)]
-			and not LaserFit.whole(hero.level, hero.shape)
-			and #hero.members > 0
-			and #hero.members < #layout.order
+			not fresh
+			or hero == nil
+			or accent ~= nil
+			or POOLED[EnergyStep.ofPhase(step.phase)]
+			or LaserFit.whole(hero.level, hero.shape)
 		then
-			local group = `{EnergyStep.ofPhase(step.phase)} kept {#hero.members}`
-			local counts = out[group]
-			if counts == nil then
-				counts = table.create(#units, 0)
-				out[group] = counts
+			continue
+		end
+		local candidates = candidatesOf(layout, hero.level, hero.shape)
+		if #hero.members > 0 and #hero.members < #candidates then
+			local key = `{EnergyStep.ofPhase(step.phase)} kept {#hero.members} of {table.concat(candidates, ",")}`
+			local tally = out[key]
+			if tally == nil then
+				local label = `{EnergyStep.ofPhase(step.phase)} kept {#hero.members} of {#candidates} candidates`
+				tally = tallyOf(layout, label, candidates)
+				out[key] = tally
 			end
 			local kept: { [number]: boolean } = {}
 			for _, i in hero.members do
-				kept[unitOf[i]] = true
+				kept[tally.unitOf[i]] = true
 			end
 			for u in kept do
-				counts[u] += 1
+				tally.counts[u] += 1
 			end
 		end
 	end
@@ -194,19 +219,19 @@ local function turnsOn(label: string, input: LaserEngine.RigInput, venue: KitVen
 		assert(compileInput ~= nil, "laser_fit: no beat map for " .. key)
 		local outcome = LaserEngine.compile(compileInput)
 		assert(outcome.ok, "laser_fit: the engine refuses " .. key)
-		for group, counts in keptCounts(rig.layout, outcome.value) do
+		for _, tally in keptCounts(rig.layout, outcome.value) do
 			groups += 1
 			local low, high = math.huge, -math.huge
-			for _, n in counts do
+			for _, n in tally.counts do
 				low, high = math.min(low, n), math.max(high, n)
 			end
 			even = even and high - low <= 1
-			print(`INFO {label} {key} {group}: stretches per unit {table.concat(counts, " ")}`)
+			print(`INFO {label} {key} {tally.label}: stretches per unit {table.concat(tally.counts, " ")}`)
 		end
 	end
 	check(
 		groups > 0 and even,
-		`{label}: over each track's thinned venue-wide stretches of one energy step and size, every unit is kept within one of the others`
+		`{label}: over each track's thinned venue-wide stretches of one energy step, size and candidates, every candidate unit is kept within one of the others`
 	)
 end
 
