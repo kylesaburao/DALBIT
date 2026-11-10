@@ -14,8 +14,11 @@ caught by rule_hits, nothing built for an archive tower; with a return on SKY GA
 plan, its plates' holes in the recess fill's cuts and every seat check (the bearer's too) passing; with SKY GATE's
 edge_r spring square to portal column 003's side face toward the arrival, SHOE_DEPTH out (Landed: the return's root on
 the column), its shoe seated wholly on that face, SHOE_DEPTH deep, and the other towers' seat lines unchanged, while
-a spring SKEW_DEG off the face's normal doesn't seat and a shoe past the face's end doesn't seat wholly; without the
-roof, add builds nothing and prints one NOTE line, and the section's Facade carries no windows. Run from the repo
+a spring SKEW_DEG off the face's normal doesn't seat and a shoe past the face's end doesn't seat wholly; an edge
+shoe reaches the face (reach_proud on a square: a grazing spring's shoe deepened until its nearer back corner is SET
+past the face, one already in or one whose run misses left as it is; with GUST's edge_l spring GRAZE_DEG off tangent,
+GRAZE_OUT past where its shoe would reach, Grazed, its shoe seats only when the roof names its edge roles, the other
+shoes unchanged); without the roof, add builds nothing and prints one NOTE line, and the section's Facade carries no windows. Run from the repo
 root:
     python3 studio/context/tests/seoul_towers_roof_seat_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -37,6 +40,7 @@ import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 import seoul_towers_facade_recess as RC  # noqa: E402
+import seoul_towers_facade_recess_geom as G  # noqa: E402
 import seoul_towers_roof_seat as RS  # noqa: E402
 import seoul_towers_roof_seat_checks as RSC  # noqa: E402
 import seoul_towers_roof_brace as RB  # noqa: E402
@@ -66,6 +70,9 @@ SQUARE_EPS = 1e-9                                 # two plan normals this near s
 TIP_TOWER, TIP_FACET = "SkyGate", 1               # the user's: the return's tip bearer on SKY GATE's nose facet
 TIP_DECK, TIP_OUT = 105.0, 29.0                   # the stub return's deck line, its tip this far out from the facet
 TIP_BACK, TIP_LINE_DEG, TIP_LINE_LEN = 1.5, 45.0, 6.0   # the stub line crosses the beam this far short of the tip
+GRAZE_TOWER, GRAZE_DEG, GRAZE_OUT = "Gust", 8.0, 0.5   # Grazed: the edge_l spring this far off tangent to the face,
+                                                       # its shoe's nearer back corner this far out at its depth
+SQUARE_SIDE = 100.0                               # check_reach's square outline (room for a grazing run)
 
 
 def report(ok, msg):
@@ -335,6 +342,82 @@ def check_landing(ctx, stub):
     ok, msg = lines[TIP_TOWER]
     report(ok and f"'{ROLE_EDGE_R}': '{COLUMN_003}'" in msg and same,
            f"landed: check_seats {msg}; the other towers' lines as the stub's ({same})")
+
+
+def graze_spring(spring, nrm, deg=GRAZE_DEG, out=GRAZE_OUT, depth=RS.SHOE_DEPTH):
+    """The spring turned deg off tangent to a face of outward normal nrm (through its point), leaving it, and moved
+    out along nrm so its shoe's nearer back corner, depth back along the new dir, stands out past the face."""
+    r = math.radians(deg)
+    t = (-nrm[1], nrm[0])
+    d = (nrm[0] * math.sin(r) + t[0] * math.cos(r), nrm[1] * math.sin(r) + t[1] * math.cos(r))
+    half = spring[RS.SP_SECTION][0] / 2 + RS.SHOE_MARGIN
+    g = half * math.cos(r) + depth * math.sin(r) + out
+    px, py, pz = spring[RS.SP_POINT]
+    return dict(spring, **{RS.SP_POINT: (px + nrm[0] * g, py + nrm[1] * g, pz), RS.SP_DIR: d})
+
+
+class Grazed(Stub):
+    """The stub with GRAZE_TOWER's edge_l spring GRAZE_DEG off tangent to the face it springs from (the mouth's line
+    after the mirror), its shoe's nearer back corner GRAZE_OUT out from the face; the roof names no edge roles."""
+
+    def roof_springs(self, ctx):
+        bearing, half = self._frame(ctx, GRAZE_TOWER)
+        _, nrm, _ = self._hit(ctx, GRAZE_TOWER, bearing - half, STUB_Z)
+        return [graze_spring(sp, nrm) if (sp[RS.SP_TOWER], sp[RS.SP_ROLE]) == (GRAZE_TOWER, ROLE_EDGE_L) else sp
+                for sp in super().roof_springs(ctx)]
+
+
+class GrazedEdges(Grazed):
+    """Grazed, with the roof naming its edge roles (seoul_roof's ROLE_EDGE_L and ROLE_EDGE_R)."""
+    ROLE_EDGE_L, ROLE_EDGE_R = ROLE_EDGE_L, ROLE_EDGE_R
+
+
+def check_reach():
+    """reach_proud on a square: a grazing spring's shoe grows until its nearer back corner is SET past the face (read
+    inside); a spring with a back corner inside, or one whose back runs miss the square, keeps its proud."""
+    square = [(0.0, 0.0), (SQUARE_SIDE, 0.0), (SQUARE_SIDE, SQUARE_SIDE), (0.0, SQUARE_SIDE)]
+    base = {RS.SP_TOWER: GRAZE_TOWER, RS.SP_ROLE: ROLE_EDGE_L, RS.SP_POINT: (SQUARE_SIDE, SQUARE_SIDE / 2, STUB_Z),
+            RS.SP_SECTION: STUB_SECTION[ROLE_EDGE_L], RS.SP_DIR: (1.0, 0.0)}
+    graze = graze_spring(base, (1.0, 0.0))
+    got = RS.reach_proud(graze, 0.0, square)
+    want = GRAZE_OUT / math.sin(math.radians(GRAZE_DEG)) + ST.SET
+    rect = RS.box_rect(RS.shoe_box(graze, got))
+    near = min(rect[0][0], rect[3][0])
+    inside = RS.reach_proud(base, 0.0, square)
+    away = dict(base, **{RS.SP_POINT: (SQUARE_SIDE * 2, SQUARE_SIDE / 2, STUB_Z), RS.SP_DIR: (-1.0, 0.0)})
+    report(abs(got - want) <= TR.UNIT_EPS and near < SQUARE_SIDE and SQUARE_SIDE - near <= ST.SET
+           and inside == 0.0 and RS.reach_proud(away, 0.0, square) == 0.0,
+           f"reach_proud: a spring GRAZE_DEG {GRAZE_DEG} off tangent, its back corner GRAZE_OUT {GRAZE_OUT} out, deepens "
+           f"by {got:.4f} (want {want:.4f}), the corner {SQUARE_SIDE - near:.4f} inside the face; a back corner in "
+           f"keeps proud {inside}; a run that misses keeps it")
+
+
+def check_grazed(ctx, stub):
+    """With the roof naming its edge roles, GRAZE_TOWER's grazing edge_l shoe reaches the face and seats in the
+    facade; without them it doesn't; every other shoe as the stub's."""
+    towers = ST.tower_records(ctx, sources=DESIGN)
+    plain, named = Grazed(ctx), GrazedEdges(ctx)
+    before = RS.shoes(ctx, stub)
+    loose = RS.shoes(ctx, plain)
+    reached = RS.shoes(ctx, named)
+    which = [i for i, sp in enumerate(named.roof_springs(ctx))
+             if (sp[RS.SP_TOWER], sp[RS.SP_ROLE]) == (GRAZE_TOWER, ROLE_EDGE_L)]
+    i = which[0]
+    same = all(reached[j] == before[j] for j in range(len(before)) if j != i)
+    outline = named.bands[GRAZE_TOWER][RS.FB_OUTLINE_AT](STUB_Z)
+    rect = RS.box_rect(reached[i])
+    near = [RS.plan_dist(outline, c) for c in (rect[0], rect[3]) if G.inside(c, outline)]
+    lines = {}
+    for name, roof in (("plain", plain), ("named", named)):
+        got = RSC.check_seats(ctx, RS.seat_plans(ctx, roof, towers, note=False))
+        lines[name] = next(line for t, line in zip(towers, got) if t["key"] == GRAZE_TOWER)
+    report(len(which) == 1 and same and reached[i][RS.ENV_S][0] > loose[i][RS.ENV_S][0] and near
+           and min(near) <= ST.SET and lines["named"][0] and not lines["plain"][0],
+           f"grazed: {GRAZE_TOWER}'s edge_l shoe {loose[i][RS.ENV_S][0]:.3f} deep without the roof's edge roles "
+           f"(seats: {lines['plain'][0]}), {reached[i][RS.ENV_S][0]:.3f} with them, a back corner {near} inside the "
+           f"face (seats: {lines['named'][1]}); the other shoes as the stub's ({same})")
+    for ok, msg in RS.check_shoe_fronts(ctx, named):
+        report(ok, "grazed " + msg)
 
 
 def check_tip(ctx):
@@ -607,6 +690,8 @@ def main():
     check_seat(ctx, stub)
     check_tip(ctx)
     check_landing(ctx, stub)
+    check_reach()
+    check_grazed(ctx, stub)
     check_archive_and_absent(ctx, stub)
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
     sys.exit(1 if FAILS else 0)
