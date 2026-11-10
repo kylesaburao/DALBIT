@@ -21,6 +21,8 @@
 --     where the built ring does; no end lies under the floor;
 --   rest: every part back where built, every light and beam off, every laser end at its built place;
 --   a beam's lists hold a joining player's character, a respawned one and a body folder as each arrives.
+local LaserAimWorld = require("../client/Show/Laser/LaserAimWorld")
+local RigRows = require("../client/RigRows")
 local StadiumRenderKit = require("./StadiumRenderKit")
 
 local K = StadiumRenderKit.new(...)
@@ -146,13 +148,33 @@ local function aimOf(key: string, o: any, x: number, y: number): any
 	return ScanVector.new(dx, dy, dz)
 end
 -- a laser the scan doesn't aim: x pans it across its class's Kit window (Rig.Aims) about its row's Yaw, and y raises
--- it from the window's Low to its High
-local RIG_AIMS = K.Kit.ShowVenues.hanmadang.Rig.Aims
+-- it from the window's Low (for a window with a LowRule, the lens's own, as the runtime works it out: LaserAimWorld.spans
+-- over RigRows' emitters, each named by its BindingKey) to its High
+local RIG = K.Kit.ShowVenues.hanmadang.Rig
+local RIG_AIMS = RIG.Aims
+local ruleLow: { [string]: number } = {}
+do
+	local function warn(reason: string, detail: string?)
+		print(`INFO warned: {reason} {detail or ""}`)
+	end
+	local names = K.Kit.LaserRigNames
+	local production =
+		{ Names = { Family = { Laser = PROD.Names.Family.Laser } }, Fixtures = PROD.Fixtures, Anchors = PROD.Anchors }
+	local emitters = RigRows.stadium(production, RIG, names, warn)
+	local spans = LaserAimWorld.spans(emitters, RIG, names, RigRows.stadiumAnchors(PROD.Anchors), warn)
+	for i, e in emitters do
+		local span = spans[i]
+		if span ~= nil then
+			ruleLow[e.id] = math.deg(span.low)
+		end
+	end
+end
 local function rigAim(key: string, x: number, y: number): any
 	local row = rowByKey[key]
 	local window = RIG_AIMS[row.Aim]
-	assert(window ~= nil and window.Low ~= nil, key)
-	local pitch = window.Low + y * (window.High - window.Low)
+	local low = if window == nil then nil elseif window.Low ~= nil then window.Low else ruleLow[key]
+	assert(window ~= nil and low ~= nil, key)
+	local pitch = low + y * (window.High - low)
 	return ScanVector.new(K.LaserScan.direction(math.rad(row.Yaw + x * window.Pan), math.rad(pitch)))
 end
 -- the engine frame with every beam lit at this x and y of the scan
