@@ -159,13 +159,19 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
   Keep a folder at risk non-empty with an ignored placeholder such as `.gitkeep`. Rapid temp-file saves (five or more
   temp + rename in a row) crash it as well, so never write that way inside a served checkout. Implementers list every
   delete and rename they make.
-- **A range that deletes and adds files in one folder can leave the adds behind** (TestPlace2, 2026-11-06, one
-  occurrence, cause unknown). The serve stayed up and its tree was right, and the deletes landed, but 22 new
-  `PreparedNumerics` modules didn't reach the connected place, and touching them didn't help. Adding a new file to that
-  folder brought all 22 in within seconds, and removing it cleaned up live. So after any such range: compare the folder's
-  child count and sizes in the place with the disk. If it's short, add a probe file to the folder, recheck, and delete the
-  probe. If that doesn't heal it, the user reconnects. Anything that requires the missing modules fails until then, so
-  the director holds Play and publishing until the counts match.
+- **A range that deletes and adds files in one folder can leave changes behind** (cause unknown). The serve stays up,
+  its tree is right and the deletes land, but some changes in that folder never reach the connected place, and touching
+  the files doesn't help. Seen twice:
+  - TestPlace2, 2026-11-06: 22 new `PreparedNumerics` modules were missing.
+  - MOONLIGHT, 2026-11-09, brief 53's merge: 18 new `PreparedNumerics` modules were missing, and 7 edited modules in
+    `studio/club/client` and `PreparedNumerics` kept their old Source. The live stadium show crashed on the mismatch.
+
+  Each time, adding a new file to each affected folder brought every missing and stale module in within seconds, and
+  removing the file cleaned up live. So after any merge or checkout move that deletes and adds files in a folder, compare
+  every mapped script's Source size in the place with the disk, not just the touched folder. Take the disk sizes from a
+  one-shot `rojo sourcemap`. If any differ, add a probe file to each affected folder, recheck, then delete the probes.
+  If that doesn't heal it, the user reconnects. Anything that requires the missing or stale modules fails until then, so
+  Play and publishing wait until every size matches.
 - **The cause** (`rojo-research`, 2026-11-06: reproduced with Rojo 7.7.1 and 7.6.1 outside Studio, source read at v7.7.1).
   `src/change_processor.rs` lines 172 and 179 call `vfs.canonicalize(...).unwrap()` on the live disk for an event that
   arrives after its 50 ms debounce, so a directory already gone panics, and the panic ends the process with
