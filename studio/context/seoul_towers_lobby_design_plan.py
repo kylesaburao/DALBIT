@@ -138,6 +138,7 @@ import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_drum as SD  # noqa: E402
 import seoul_stadium_entrances as SE  # noqa: E402
 import seoul_stadium_geom as SG  # noqa: E402
+import seoul_stadium_wall_dims as WD  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_gallery as TG  # noqa: E402
@@ -240,7 +241,16 @@ def ring_dims(ctx):
                 pitch=ctx.studs(dims.FIN_R0 * math.radians(SD.FIN_STEP)), bay_fins=SD.FINS_PER_BAY,
                 plinth_h=ctx.studs(SD.PLINTH_H), glow_w=ctx.studs(SD.FOOT_GLOW_W),
                 glow_h=ctx.studs(SD.FOOT_GLOW_H), lip_w=ctx.studs(SD.FOOT_LIP_W), lip_h=ctx.studs(SD.FOOT_LIP_H),
-                skin=ctx.studs(SD.PLINTH_APOTHEM - dims.FIN_R0))
+                skin=ctx.studs(SD.PLINTH_APOTHEM - dims.FIN_R0),
+                pier_pitch=ctx.studs(dims.GLAZING_R) * math.radians(WD.PIER_PITCH_DEG))
+
+
+def band_poly(ctx, outer, end_line, facade_split):
+    """The ring's roof between an outer chain (the ring's face, or a line in from it, cut at the end line) and the
+    facade's slab edge (facade_split: its outside and inside chains at the end line), along the end line between."""
+    bs_out, bs_in = facade_split
+    return ccw(dedupe(outer + DL.between(ctx, end_line, outer[-1], bs_in[0]) + bs_out[::-1]
+                      + DL.between(ctx, end_line, bs_in[-1], outer[0])))
 
 
 # ---------------------------------------------------------------------------------------------------- the plan
@@ -322,9 +332,8 @@ def design_plan(ctx, tower):
     lobby = ccw(dedupe(o_out + DL.between(ctx, end_line, o_enter, p_enter) + [p_enter] + seam_chain + [p_leave]
                        + DL.between(ctx, end_line, p_leave, o_leave)))
     facade_out = DL.offset(ccw(ST.envelope(tower, TJ.TERRACE_Z)), SLAB_OUT + SET)   # the slab edge's face, SET out
-    bs_out, bs_in = DL.split(facade_out, end_line)
-    band = ccw(dedupe(o_out + DL.between(ctx, end_line, o_enter, bs_in[0]) + bs_out[::-1]
-                      + DL.between(ctx, end_line, bs_in[-1], o_leave)))
+    facade_split = DL.split(facade_out, end_line)
+    band = band_poly(ctx, o_out, end_line, facade_split)
     rd = ring_dims(ctx)
     glass_line = DL.offset(base, TJ.TERRACE_OUT - rd["skin"] - GLASS_T / 2)
     glass = Chain(dedupe(DL.split(glass_line, DL.offset(end_line, GLASS_T / 2))[0]))
@@ -348,7 +357,7 @@ def design_plan(ctx, tower):
                 neck_walls=[(e_enter, p_enter), (e_leave, p_leave)], joint=j, end_line=end_line, seam_line=seam,
                 exits=_exits(ctx, seam, bearing, j[TJ.J_OPENING][TJ.O_HALF]), opening=_ray_far(ctx, seam, bearing),
                 glass=glass, entrance=(s_e - ENTRANCE_W / 2, s_e + ENTRANCE_W / 2), entrance_at=e_at,
-                entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z)
+                entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z, facade_split=facade_split)
 
 
 def _design_record(ctx, name):
