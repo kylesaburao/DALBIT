@@ -5,11 +5,11 @@
 -- from its rule (an edited number, or a shape, plan or rig change that moves the derived value), so the windows keep one
 -- source.
 --
--- Today's stadium Towers classes (Out, Down, Wall, Speaker): Pan, Low and High from
+-- Today's stadium Towers classes (Out, Down, Wall, Speaker): Pan, each lens's Low and High from
 -- studio/club/tests/show/fixtures/laseraims.luau (its header gives each rule) on the real SeoulShowPlan's laser rows and
--- anchors (RigRows, as LaserVenueInput builds them) and Kit's Rig and LaserEngine. Kit writes each to six decimals, a
--- Low and a High each rounded up (toward the window's inside for High's binding beam, toward level for Low's clearance),
--- so each Kit value stands at most ROUND over the derived one and never under it.
+-- anchors (RigRows, as LaserVenueInput builds them) and Kit's Rig and LaserEngine. Kit names the Low's rule (LowRule
+-- Clearance) and the runtime works each lens's Low out (LaserAimWorld); each lens's runtime span must carry its derived
+-- Low. Kit writes each High to six decimals rounded up, so it stands at most ROUND over the derived one, never under.
 --
 -- Every other set's Low, by item 69's clearance (Rig.Clearance.OverFloor over the crowd's floor) on its set (Rig.Sets):
 --   - a set whose lenses stand at or over LensMin (studs over the floor): its lowest lens stands LensMin - OverFloor
@@ -24,6 +24,7 @@
 -- It prints one INFO line per class and per Towers shape, one line per check and the totals; it exits with an error
 -- when a check fails.
 local kitSrc, stubsSrc = ...
+local LaserAimWorld = require("../../client/Show/Laser/LaserAimWorld")
 local LaserAims = require("./fixtures/laseraims")
 local LaserField = require("../../client/Show/Laser/LaserField")
 local RigRows = require("../../client/RigRows")
@@ -80,7 +81,9 @@ end
 local names: RigTypes.KitNames = Kit.LaserRigNames
 
 -- today's stadium Towers classes: Kit's windows against laseraims's
-local function towers(): { [string]: LaserAims.Window }
+-- today's stadium Towers: laseraims's derivation, and each lens's span as the runtime builds it (LaserAimWorld.spans,
+-- as LaserVenueInput calls it)
+local function towers(): ({ [string]: LaserAims.Window }, { RigTypes.Emitter }, { LaserAimWorld.Span? })
 	local P = SeoulPlan.Production
 	local rig: RigTypes.KitRig = Kit.ShowVenues.hanmadang.Rig
 	local function warn(reason: string, detail: string?)
@@ -94,11 +97,12 @@ local function towers(): { [string]: LaserAims.Window }
 	local open: RigTypes.Anchors = table.clone(anchors)
 	open.stands, open.ringGaps, open.ceiling = nil, nil, -math.huge
 	local tuning = Kit.LaserEngine.Shapes
-	return LaserAims.derive({
+	local derived = LaserAims.derive({
 		layout = LaserField.layout(emitters, anchors, rig, names, tuning, warn),
 		raw = LaserField.layout(emitters, open, rig, names, tuning, warn),
 		barBeats = Kit.LaserEngine.Sections.BarBeats,
 	})
+	return derived, emitters, LaserAimWorld.spans(emitters, rig, names, anchors, warn)
 end
 
 -- a Kit value written up from its derivation (the header): at or over it, by at most ROUND
@@ -106,9 +110,30 @@ local function roundedUp(kit: number?, derived: number): boolean
 	return kit ~= nil and kit >= derived - EPS and kit <= derived + ROUND
 end
 
+-- every lens of a class: its runtime span's low (degrees) is its derived Low; the worst gap, and the lenses counted
+local function lensLows(
+	d: LaserAims.Window,
+	emitters: { RigTypes.Emitter },
+	spans: { LaserAimWorld.Span? },
+	class: string
+)
+	local worst, count, ok = 0, 0, true
+	for i, e in emitters do
+		if e.aim == class then
+			local want, span = d.lenses[e.id], spans[i]
+			ok = ok and want ~= nil and span ~= nil
+			if want ~= nil and span ~= nil then
+				worst = math.max(worst, math.abs(math.deg(span.low) - want))
+				count += 1
+			end
+		end
+	end
+	return ok and worst <= EPS, worst, count
+end
+
 do
 	local rig: RigTypes.KitRig = Kit.ShowVenues.hanmadang.Rig
-	local derived = towers()
+	local derived, emitters, spans = towers()
 	local classes = { names.Aim.Out, names.Aim.Down, names.Aim.Wall, names.Aim.Speaker }
 	for _, class in classes do
 		local d = derived[class]
@@ -127,16 +152,22 @@ do
 						.. (if m.bound then `(a bound, {m.id})` else `({m.id}, meeting hop {m.hop})`)
 				)
 			end
+			local ok, worst, count = lensLows(d, emitters, spans, class)
 			print(
-				`INFO hanmadang {class}: Pan derived {fmt(d.pan)} Kit {fmt(w.Pan)}, Low derived {string.format(
-					LONG,
-					d.low
-				)} `
-					.. `({d.lowId}) Kit {string.format(LONG, w.Low or 0)}, High derived {string.format(LONG, d.high)} `
-					.. `({d.highShape}, {d.highId}, meeting hop {d.highHop}) Kit {string.format(LONG, w.High)}`
+				`INFO hanmadang {class}: Pan derived {fmt(d.pan)} Kit {fmt(w.Pan)}; Low per lens, {count} lenses, the `
+					.. `most restrictive {string.format(LONG, d.low)} ({d.lowId}); High derived `
+					.. `{string.format(LONG, d.high)} ({d.highShape}, {d.highId}, meeting hop {d.highHop}) Kit `
+					.. string.format(LONG, w.High)
 			)
 			check(math.abs(w.Pan - d.pan) <= EPS, `hanmadang {class}: Kit's Pan is the front half's ({fmt(d.pan)})`)
-			check(roundedUp(w.Low, d.low), `hanmadang {class}: Kit's Low is the clearance rule's, rounded up`)
+			check(
+				w.Low == nil and w.LowRule == names.LowRule.Clearance,
+				`hanmadang {class}: Kit's window names item 69's clearance rule for its Low, with no number`
+			)
+			check(
+				ok and count > 0,
+				`hanmadang {class}: every lens's runtime Low is its derived Low (worst {worst} degrees)`
+			)
 			check(roundedUp(w.High, d.high), `hanmadang {class}: Kit's High is the menu's highest aim, rounded up`)
 		end
 	end

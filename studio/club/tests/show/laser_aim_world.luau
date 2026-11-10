@@ -47,26 +47,54 @@ for _, row in Fixture.Stadium.Fixtures do
 	table.insert(production.Fixtures, row :: RigTypes.PlanRow)
 end
 local emitters = RigRows.stadium(production, STADIUM, NAMES, warn)
-local centre = RigRows.stadiumAnchors(P.Anchors).floorCentre
-local spans = LaserAimWorld.spans(emitters, STADIUM, NAMES, centre, warn)
+local anchors = RigRows.stadiumAnchors(P.Anchors)
+local centre = anchors.floorCentre
+local spans = LaserAimWorld.spans(emitters, STADIUM, NAMES, anchors, warn)
 
--- every emitter has a span: its class's Rig.Aims window (catches a class with no window, which would leave a laser
--- with no reach)
+-- every emitter has a span: its class's Rig.Aims window, its Low the window's or, under LowRule Clearance, the lens's
+-- own dip to the clearance plane at the wall face across the bowl's centre (catches a class with no window, which would
+-- leave a laser with no reach, and a rule's Low worked out from the wrong lens or radius)
 do
-	local all, windows = #said == 0, true
+	local all, windows, ruled = #said == 0, true, 0
+	local stands = anchors.stands :: RigTypes.Stands
 	for i, e in emitters do
 		local s = spans[i]
 		local w = STADIUM.Aims[e.aim]
-		all = all and s ~= nil and w ~= nil and w.Low ~= nil
-		if s ~= nil and w ~= nil and w.Low ~= nil then
+		all = all and s ~= nil and w ~= nil
+		if s ~= nil and w ~= nil then
+			local low = w.Low
+			local want = if low ~= nil then math.rad(low) else nil
+			if w.LowRule == NAMES.LowRule.Clearance then
+				local p, c = e.position, anchors.halo.centre
+				local run = math.sqrt((p.x - c.x) ^ 2 + (p.y - c.y) ^ 2) + stands.innerR
+				want = math.atan((anchors.ceiling - p.z) / run)
+				ruled += 1
+			end
 			windows = windows
+				and want ~= nil
 				and math.abs(s.pan - math.rad(w.Pan)) < EPS
-				and math.abs(s.low - math.rad(w.Low)) < EPS
+				and math.abs(s.low - want) < EPS
 				and math.abs(s.high - math.rad(w.High)) < EPS
 		end
 	end
 	check(all, "every stadium emitter has a span from its class's Rig.Aims window, with no warning")
-	check(windows, "each span's pan, low and high are its Rig.Aims window's")
+	check(windows and ruled > 0, "each span's pan and high are its window's, its low the window's or its lens's rule's")
+end
+
+-- a LowRule in a venue without the stands it reads is warned and leaves no span (catches a rule worked out from a
+-- missing wall face)
+do
+	local w: { string } = {}
+	local bare: RigTypes.Anchors = table.clone(anchors)
+	bare.stands = nil
+	local i = 1
+	while STADIUM.Aims[emitters[i].aim].LowRule == nil do
+		i += 1
+	end
+	local out = LaserAimWorld.spans({ emitters[i] }, STADIUM, NAMES, bare, function(reason: string)
+		table.insert(w, reason)
+	end)
+	check(out[1] == nil and #w == 1, "a LowRule window in a venue without stands is warned, no span")
 end
 
 -- every span centres on its laser's facing (brief 51 item 94, "Centre on facing"): the bearing to the floor's centre
@@ -152,7 +180,7 @@ do
 	local w: { string } = {}
 	local e: Emitter = table.clone(emitters[1])
 	e.aim = NAMES.Aim.Booth
-	local out = LaserAimWorld.spans({ e }, STADIUM, NAMES, centre, function(reason: string)
+	local out = LaserAimWorld.spans({ e }, STADIUM, NAMES, anchors, function(reason: string)
 		table.insert(w, reason)
 	end)
 	check(out[1] == nil and #w == 1, "an emitter whose class the rig has no window for is warned, no span")

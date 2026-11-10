@@ -8,7 +8,8 @@
 -- Low (item 69's clearance): a ray dipping from a lens over the clearance plane reaches the plane farthest from the lens
 -- where its run to the wall face (the stands band's inner radius) is longest. Each lens's lowest tilt is the dip that
 -- reaches the plane at the wall face on its longest run inside its front half: through the bowl's centre when the centre
--- is in front of it, else along the edge of its front half nearest the centre. A class takes its most restrictive lens.
+-- is in front of it, else along the edge of its front half nearest the centre. Each lens keeps its own (Kit's LowRule
+-- Clearance, worked out at span build time by LaserAimWorld.clearanceLow); the class's most restrictive is reported.
 --
 -- High: the exact maximum, over every shape on the menu (LaserNames.LevelOf and the venue sweep: every live laser is a
 -- member of every shape, LaserPlan), every meeting point (LaserField.meetPoint's hops at the layout's meetZ) and every
@@ -44,9 +45,10 @@
 -- API:
 --   LaserAims.derive(input) -> { [string]: Window }   each class's window, by aim class, for every class among the
 --                                                     input's live emitters
--- Window: pan, low, high (degrees), and for the report lowId (the lens that binds Low), highShape, highId and highHop
--- (what binds High: the shape, the lens and the meeting point's hop), shapes (each shape's maximum by its key, and whether it is
--- the engine's measure or a bound).
+-- Window: pan, high (degrees), lenses (each live lens's Low by its id, degrees), and for the report low and lowId (the
+-- class's most restrictive lens's Low and the lens), highShape, highId and highHop (what binds High: the shape's key
+-- (LaserDraw.key), the lens and the meeting point's hop), shapes (each shape's maximum by its key, and whether it is the
+-- engine's measure or a bound).
 -- Pure: no Roblox API; Kit's values come in through the layouts. Allocation: derive builds its records.
 local LaserDraw = require("../../../client/Show/Laser/LaserDraw")
 local LaserField = require("../../../client/Show/Laser/LaserField")
@@ -72,6 +74,7 @@ export type Window = {
 	low: number,
 	high: number,
 	lowId: string,
+	lenses: { [string]: number },
 	highShape: string,
 	highId: string,
 	highHop: number,
@@ -634,15 +637,15 @@ end
 
 -- every shape on the menu at its level: LaserNames.LevelOf and the venue sweep
 type Entry = { level: string, shape: string }
-local function entry(level: string, shape: string): Entry
+local function menuEntry(level: string, shape: string): Entry
 	return { level = level, shape = shape }
 end
 local function menu(): { Entry }
 	local out: { Entry } = {}
 	for shape, level in LaserNames.LevelOf do
-		table.insert(out, entry(level, shape))
+		table.insert(out, menuEntry(level, shape))
 	end
-	table.insert(out, entry(LEVEL.Venue, SHAPE.Sweep))
+	table.insert(out, menuEntry(LEVEL.Venue, SHAPE.Sweep))
 	table.sort(out, function(a: Entry, b: Entry): boolean
 		return LaserDraw.key(a.level, a.shape) < LaserDraw.key(b.level, b.shape)
 	end)
@@ -661,11 +664,12 @@ local function methodOf(level: string, shape: string): string
 end
 
 -- each lens's lowest tilt (the header's Low) and the class's most restrictive
-local function lows(layout: Layout): { [string]: { low: number, id: string } }
+local function lows(layout: Layout): ({ [string]: { low: number, id: string } }, { [string]: number })
 	local stands = layout.anchors.stands
 	local c = layout.anchors.halo.centre
 	local r = if stands ~= nil then stands.innerR else layout.anchors.halo.rx
 	local out: { [string]: { low: number, id: string } } = {}
+	local lenses: { [string]: number } = {}
 	for _, i in layout.order do
 		local e = layout.emitters[i]
 		local p = e.position
@@ -682,12 +686,13 @@ local function lows(layout: Layout): { [string]: { low: number, id: string } }
 		local along = cx * ux + cy * uy
 		local run = along + math.sqrt(r * r - (cx * cx + cy * cy) + along * along)
 		local low = -math.deg(math.atan2(p.z - layout.bounds.low, run))
+		lenses[e.id] = low
 		local cur = out[e.aim]
 		if cur == nil or low > cur.low then
 			out[e.aim] = { low = low, id = e.id }
 		end
 	end
-	return out
+	return out, lenses
 end
 
 -- the upper bounds every class's maximum must stand over (the header), as (value, what)
@@ -745,7 +750,15 @@ function LaserAims.derive(input: Input): { [string]: Window }
 		end
 	end
 	local out: { [string]: Window } = {}
-	for class, low in lows(layout) do
+	local classLows, lensLows = lows(layout)
+	for class, low in classLows do
+		local lenses: { [string]: number } = {}
+		for _, i in layout.order do
+			local e = layout.emitters[i]
+			if e.aim == class then
+				lenses[e.id] = lensLows[e.id]
+			end
+		end
 		local top: ShapeMax? = nil
 		local topShape = ""
 		for shape, m in st.best[class] do
@@ -771,6 +784,7 @@ function LaserAims.derive(input: Input): { [string]: Window }
 			low = low.low,
 			high = top.value,
 			lowId = low.id,
+			lenses = lenses,
 			highShape = topShape,
 			highId = top.id,
 			highHop = top.hop,

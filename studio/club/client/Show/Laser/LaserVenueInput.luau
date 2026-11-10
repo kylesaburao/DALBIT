@@ -6,7 +6,7 @@
 --     the stadium's venue (LaserEngine.rig's input; venueId its Kit.ShowVenues key, SeoulRoom.Venue): its emitters
 --     RigRows.stadium over SeoulShowPlan's Production rows with the venue's Rig and Kit.LaserRigNames, its anchors RigRows.stadiumAnchors of Production.Anchors,
 --     each emitter's span LaserAimWorld.spans (its class's Rig.Aims window about its facing, LaserField.facingOf about
---     the anchors' floor centre), and Kit.LaserEngine's Shapes, Engine and Sections.BarBeats
+--     the anchors' floor centre, its Low the window's or its LowRule's for the lens), and Kit.LaserEngine's Shapes, Engine and Sections.BarBeats
 --   LaserVenueInput.eclipseLive(rig, names) -> boolean
 --     whether the engine takes over ECLIPSE's lasers (item 83): true only when ECLIPSE's Booth and Walls sets are both
 --     live (rig.Sets[names.Set.Booth].Live and rig.Sets[names.Set.Walls].Live, item 70's Kit switch per new set, rig
@@ -69,7 +69,7 @@ function LaserVenueInput.stadium(plan: StadiumPlan, kit: Kit, venueId: string, w
 		anchors = anchors,
 		rig = rig,
 		names = names,
-		spans = LaserAimWorld.spans(emitters, rig, names, anchors.floorCentre, warn),
+		spans = LaserAimWorld.spans(emitters, rig, names, anchors, warn),
 		shapes = engine.Shapes,
 		tuning = engine.Engine,
 		barBeats = engine.Sections.BarBeats,
