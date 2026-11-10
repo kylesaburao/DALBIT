@@ -2,8 +2,10 @@
 -- Offline tests for the Seoul 2100 stadium's room builder (studio/club/client/SeoulRoom.luau) on the real generated
 -- data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit: no laser projectors, as the
 -- laser engine draws the stadium's lasers, and the room's laser engine (laserHost) over the stadium's venue
--- (LaserVenueInput); the ArchDomains rows then the Towers.ArchDomains rows as domains, then the bars' ring and the reveals' last, the rows'
--- and the bars' ranks and senses unchanged by them; the fixtures (one RoomLed fixture per domain, each bar's BindingKey its
+-- (LaserVenueInput); the ArchDomains rows of a sector's group (the rig's) then the Towers.ArchDomains rows then the other
+-- ArchDomains rows (the stadium wall's) as domains, then the bars' ring and the reveals' last, the rows' and the bars'
+-- ranks and senses unchanged by them; on the plan with two wall rows added, the rig's and the towers' domains keep their
+-- places and the wall's follow them, ahead of the two rings; the fixtures (one RoomLed fixture per domain, each bar's BindingKey its
 -- azimuth-order sample); the keys (each reveal's BindingKey its azimuth-order sample, the washes' and the cabinets'); every
 -- scene's arch row moving RoomLed's levels for the rig's, the bars' and the reveals' domains on a real session's frames; a
 -- forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
@@ -124,13 +126,32 @@ test("no laser projectors: the room's lasers are the laser engine's, its host ov
 end)
 
 local TOWER_ROWS = SeoulPlan.Towers.ArchDomains
-local RIG = #P.ArchDomains
-local PATHS = RIG + #TOWER_ROWS -- the rig's and the towers' domains, ahead of the two rings
+-- the ArchDomains rows of a sector's group (the rig's runs) and the others (the stadium wall's), each in their order
+local function splitRows(rows: typeof(P.ArchDomains)): (typeof(P.ArchDomains), typeof(P.ArchDomains))
+	local prefix = P.Names.Zone.SectorPrefix
+	local rig, wall = {}, {}
+	for _, row in rows do
+		table.insert(if string.sub(row.group, 1, #prefix) == prefix then rig else wall, row)
+	end
+	return rig, wall
+end
+local RIG_ROWS, WALL_ROWS = splitRows(P.ArchDomains)
+local RIG = #RIG_ROWS
+local TOWERS = RIG + #TOWER_ROWS -- the rig's and the towers' domains
+local PATHS = TOWERS + #WALL_ROWS -- with the wall's, every path domain, ahead of the two rings
 
-test("the domains are the ArchDomains rows, the tower rows, then the bars' ring, then the reveals'", function()
+-- the rows in the room's domain order: the rig's, the towers', the wall's
+local function inOrder(rig: { any }, wall: { any }): { any }
+	local out = table.clone(rig)
+	table.move(TOWER_ROWS, 1, #TOWER_ROWS, #out + 1, out)
+	table.move(wall, 1, #wall, #out + 1, out)
+	return out
+end
+
+test("the domains are the rig's, the towers', the wall's, the bars' ring, then the reveals'", function()
 	local domains = ROOM.arch.domains
 	eq(#domains, PATHS + 2, "domains")
-	local rows = table.move(TOWER_ROWS, 1, #TOWER_ROWS, RIG + 1, table.move(P.ArchDomains, 1, RIG, 1, {}))
+	local rows = inOrder(RIG_ROWS, WALL_ROWS)
 	for k, row in rows do
 		local d = domains[k]
 		eq(d.id, row.id, "domain " .. k .. " id")
@@ -179,7 +200,7 @@ test("the tower paths rank after every rig path (radius 1 ties by declaration)",
 		for k = 1, RIG do
 			top = math.max(top, rig.value.slots[k].rank)
 		end
-		for k = RIG + 1, PATHS do
+		for k = RIG + 1, TOWERS do
 			local slot = whole.value.slots[k]
 			eq(slot.id, TOWER_ROWS[k - RIG].id, "tower slot " .. k)
 			assert(slot.rank > top, slot.id .. " ranks after the rig's")
@@ -192,8 +213,31 @@ test("the rig's domains keep their ranks and senses beside the bars' and the rev
 	ranksHold(RIG)
 end)
 
-test("the rig's and the towers' domains keep their ranks and senses beside the two rings", function()
-	ranksHold(PATHS)
+test("the rig's and the towers' domains keep their ranks and senses beside the wall's and the two rings", function()
+	ranksHold(TOWERS)
+end)
+
+test("with two wall rows added the rig's and the towers' domains keep their places, the wall's after them", function()
+	local wallRow = table.clone(P.ArchDomains[1])
+	wallRow.group = "stadium"
+	local added = table.clone(P.ArchDomains)
+	for n = 1, 2 do
+		local row = table.clone(wallRow)
+		row.id = `probe.wall.{n}`
+		table.insert(added, row)
+	end
+	local production = table.clone(P)
+	production.ArchDomains = added
+	local plan = table.clone(SeoulPlan)
+	plan.Production = production
+	local walls = SeoulRoom.fixtures(plan, Kit, RaveBuses.new().LED).led.LedWalls
+	local rig, wall = splitRows(added)
+	local rows = inOrder(rig, wall)
+	eq(#walls, #rows + 2, "fixtures with the wall's two")
+	for k, row in rows do
+		eq(walls[k].key, row.id, "fixture " .. k)
+	end
+	eq(walls[#rows + 1].key, SeoulRoom.BarDomain, "the bars after the wall's")
 end)
 
 test("the bars keep their rank and sense beside the reveals' ring", function()
