@@ -8898,8 +8898,9 @@ do
 					-- studs from the floor's centre every spot keeps inside, the rim's rails cleared by CL.SpotInset;
 					-- the spots start at the floor's InnerR (the podium's edge) plus CL.SpotInset
 					Outer = 196,
-					-- studs: the spacing a dancer keeps at the floor's inner edge and at Outer, a falloff so the crowd
-					-- packs at the stage and loosens toward the back
+					-- the local spacing's falloff from the spots' inner edge (Near) to Outer (Far): the draw scores each
+					-- gap over it, so only Far over Near shapes the crowd (packed at the stage, looser toward the back)
+					-- and the count sets the scale
 					Near = 8,
 					Far = 40,
 					-- draws a dancer's spot is the best of: enough for an even spread with no grid in it
