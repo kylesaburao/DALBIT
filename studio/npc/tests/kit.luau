@@ -141,6 +141,10 @@ local GARMENT_ENTRIES = {
 	ShortApron = { "Cloth", "Apron", "ShortApronFit" },
 	Towel = { "Cloth", "Towel", "TowelFit" },
 	Headband = { "Cloth", "Headband", "HeadbandFit" },
+	LightLineCap = { "LightLine", "LightLineFit" },
+	LightLineSeam = { "LightLine", "LightLineFit" },
+	LightLineShoulder = { "LightLine", "LightLineFit" },
+	LightLineCuff = { "LightLine", "LightLineFit" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }

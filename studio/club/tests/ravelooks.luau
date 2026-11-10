@@ -198,6 +198,50 @@ test("each rave DJ is the stadium DJ it restyles: name, order, face, skin and bu
 	end
 end)
 
+-- ---------------------------------------------------------------- the light lines and the headliner (answers 8 and 9)
+-- the user's numbers: about one crowd look in three wears one light line; every DJ two or three, more than anyone in
+-- the crowd; the headliner (the first DJ) alone in the white statement jacket
+local CROWD_SHARE, DJ_LINES = 1 / 3, { least = 2, most = 3 }
+local WHITE_JACKET = ClubLookData.ITEMS.WHITE_COLLARED_LEATHER_JACKET
+
+local function lightLines(l: Look): number
+	local n = 0
+	for _, g in l.garments do
+		n += if RaveLookData.LIGHT_LINES[g] then 1 else 0
+	end
+	return n
+end
+
+test("the light lines: about one crowd look in three wears one, every DJ two or three, more", function()
+	for kind in RaveLookData.LIGHT_LINES do
+		check(Garments.KINDS[kind] == true, `{kind}: not a Garments kind`)
+	end
+	local wearers, most = 0, 0
+	for _, l in crowdLooks do
+		local n = lightLines(l)
+		check(n <= 1, `{CROWD_LABEL} {l.name}: {n} light lines, at most one`)
+		wearers += n
+		most = math.max(most, n)
+	end
+	local want = math.round(#crowdLooks * CROWD_SHARE)
+	check(wearers == want, `{wearers} crowd looks wear a light line, about one in three is {want}`)
+	for _, l in djLooks do
+		local n = lightLines(l)
+		check(n >= DJ_LINES.least and n <= DJ_LINES.most, `{DJ_LABEL} {l.name}: {n} light lines, not two or three`)
+		check(n > most, `{DJ_LABEL} {l.name}: {n} light lines, no more than a crowd look's {most}`)
+	end
+end)
+
+test("the headliner alone wears the white statement jacket", function()
+	for i, l in djLooks do
+		local wears = table.find(l.layered, WHITE_JACKET) ~= nil
+		check(wears == (i == 1), `{DJ_LABEL} {l.name}: {if wears then "wears" else "lacks"} {WHITE_JACKET.name}`)
+	end
+	for _, l in crowdLooks do
+		check(table.find(l.layered, WHITE_JACKET) == nil, `{CROWD_LABEL} {l.name}: wears {WHITE_JACKET.name}`)
+	end
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
