@@ -18,6 +18,8 @@ API
     TOWER_RUNS                      {tower key: {role: (topology, count)}}: the towers' runs (agreed by s4 and s3
                                     through d2); read-only
     STADIUM_RUNS                    {STADIUM_GROUP: {role: (topology, count)}}: the stadium wall's runs; read-only
+    WALL_LINE_RUNS                  {role: (topology, count)}: the wall's white show lines' runs (the *_ROLE names),
+                                    in their export order; read-only
     tower_run_ids(expected=TOWER_RUNS) -> [id]   every tower run id that table expects, in its order
     stadium_run_ids(expected=STADIUM_RUNS) -> [id]   every stadium run id that table expects, in its order
     parse(run_id) -> (key, role, number) or None  a run id's parts (key RIG_GROUP for a rig run, STADIUM_GROUP for a
@@ -92,6 +94,34 @@ TOWER_RUNS = MappingProxyType({
 FORK_ROLE = "fork_line"
 STADIUM_RUNS = MappingProxyType({
     STADIUM_GROUP: MappingProxyType({FORK_ROLE: (TOPOLOGY_PATH, 6)}),
+})
+
+# The stadium wall's white show lines (brief 56 items 50 to 59 and 63, w1's): the roles, and each role's runs in the
+# order their domains export (after the forks'). seoul_stadium_wall_lines is their naming contract (models, strips,
+# grouping) and re-exports these names; its suite holds the counts to its grouping (a drum sector is a run of each
+# drum role, a tower ring a run of each ring role).
+BASE_GROOVE_ROLE = "base_groove"           # item 50: the lit flutes in the outer base
+BAND_ROLE = "band"                         # item 51: the chasing band at the concourse roof line
+LOUVRE_EDGE_ROLE = "louvre_edge"           # item 52: each louvre's inner edge
+RING_LINE_ROLE = "ring_beam_line"          # item 55: the ring beam's underside
+ARCH_LINE_ROLE = "arch_line"               # item 56: the arch's broad line
+INNER_PIER_ROLE = "inner_pier_line"        # item 58: up the inner piers, facing the crowd
+RING_BAND_ROLE = "tower_ring_band"         # item 59: the towers' base rings' band, louvre edges and lit flutes
+RING_LOUVRE_ROLE = "tower_ring_louvre"
+RING_GROOVE_ROLE = "tower_ring_groove"
+WALL_SECTORS = 6                           # a drum role's runs: one per drum sector (the rig's sectors)
+WALL_ARCHES = 1                            # the arrival arch's line: one run
+WALL_TOWERS = 3                            # a ring role's runs: one per tower's base ring
+WALL_LINE_RUNS = MappingProxyType({
+    BASE_GROOVE_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
+    BAND_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
+    LOUVRE_EDGE_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
+    RING_LINE_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
+    ARCH_LINE_ROLE: (TOPOLOGY_PATH, WALL_ARCHES),
+    INNER_PIER_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
+    RING_BAND_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
+    RING_LOUVRE_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
+    RING_GROOVE_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
 })
 
 _RIG_PATTERN = re.compile(r"^%s\.%s\.%s\.(\d{%d})$" % (HOUSE, RIG_GROUP, RIG_ROLE, NUMBER_DIGITS))
