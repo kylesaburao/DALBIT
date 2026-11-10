@@ -346,9 +346,10 @@ local build = Real.builder(Mock, { SeoulNames = SeoulNames, SeoulPlan = SeoulPla
 	context = contextSrc,
 })
 local DAY_NIGHT_TAG: string = realKit.Atmosphere.DayNight.tag
--- d7687fa3's tags per section, as docs/reviews/2026-11-06-partial-rebuilds.md gives them; literal, as this test's oracle
+-- The DayNight tags per section (docs/reviews/2026-11-06-partial-rebuilds.md's count, the Roof's less the mouth edges'
+-- uplights brief 56 item 41 leaves out: one per clear window between the wall's shoes); literal, as this test's oracle
 local REPORTED: { { section: string, want: number } } = {
-	{ section = SeoulNames.Plan.Roof, want = 139 },
+	{ section = SeoulNames.Plan.Roof, want = 128 },
 	{ section = SeoulNames.Plan.Towers, want = 51 },
 }
 

@@ -8,9 +8,9 @@ What it owns (models at the section's top, parent 0):
   after it (seoul_stadium_joints): at each end a post where that exit's outer frame stood (square to its axis), a head
   bar under dims.JOINT_HEAD between the posts and a brass threshold on the seam. No doors and no glazing. s4's lobby
   runs on from the glazing's outer face.
-- Arrival: the fourth grand entrance on archive 270 degrees (answer 14, dims.ARRIVAL): its own jambs (the archive
-  jambs' section and offsets), the same opening with its doors at the house door head and glazing above to
-  dims.ARRIVAL_HEAD, a flat canopy outside between the jambs (Stainless, a Fin fascia carrying the one-row name sign
+- Arrival: the fourth grand entrance on archive 270 degrees (answer 14, dims.ARRIVAL): the same opening with its
+  doors at the house door head and glazing above to dims.ARRIVAL_HEAD (its jambs, at the archive jambs' offsets, are
+  the wall's arrival piers: brief 56 item 37, seoul_stadium_wall), a flat canopy outside between the jambs' lines (Stainless, a Fin fascia carrying the one-row name sign
   "한마당 CONVERGENCE" facing the boulevard, a Glow underside) at dims.ARRIVAL_CANOPY_UNDER and ARRIVAL_CANOPY_TOP, and
   the lit lobby inside: a ceiling panel hung off the concourse soffit (the drum's) with a LobbyCeiling light, and two
   wayfinding totems (dark stone, brass cap, one-row sign) outside the arrival stair's two walking lanes.
@@ -23,6 +23,9 @@ What it owns (models at the section's top, parent 0):
   arrival's widened to its well's head plus a ROUTE_MIN_STUDS lane each side) and round every well's head (the well
   grown by the floor's head_reach plus WELL_HEAD_GAP), built after the openings by seoul_stadium_innerwall (its
   docstring) through this module's writer.
+
+The frames in the glazing line (posts, door-head transom bars and head bars) are Oak (brief 56 item 36: glass stays
+only at the exits and the arrival, framed in oak); the mullions, doors and tracks stay bronze.
 
 The glazing line inside each opening's span (seoul_stadium_drum.opening_spans: `half` either side of the axis, square to
 it) is this module's from the slab to the span's top: every member there is laid per facet of the drum's
@@ -68,6 +71,7 @@ import seoul_stadium_drum as drum  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_joints as joints  # noqa: E402
 import seoul_stadium_parts as parts  # noqa: E402
+import seoul_stadium_wall_dims as wdims  # noqa: E402
 
 Point = geom.Point
 Polygon = list[Point]
@@ -83,7 +87,8 @@ ATTR_ROUTE_ID = "RouteId"                                 # an exit model's arch
 JAMB_ROLE = "portal_jamb"
 EXIT_ROLE, ROUTE_ROLE = "exit_threshold", "exit_route"
 HOUSE = "house"                                           # house ids: house.<group>.<role>.<nnn>
-ARRIVAL_JAMB_ID = "house.stadium.portal_jamb.%03d"
+ARRIVAL_JAMB_ID = "house.stadium.portal_jamb.%03d"   # the arrival's jambs, numbered from 1 by side; not built
+ARRIVAL_JAMB_SIDES = (-1.0, 1.0)                     # brief 56 item 37: the wall's arrival piers replace them
 JOINT_PORTAL_ID = "house.stadium.joint_portal.%03d"   # a joint's posts, head and threshold (the route ids are
 # operations', not s2's; the records keep dims.GALLERIES' ids)
 ARRIVAL_CANOPY_ID = "house.stadium.arrival_canopy.001"
@@ -100,6 +105,7 @@ R_KEY, R_SOURCE, R_KIND, R_X, R_Y, R_IN_X, R_IN_Y, R_YAW, R_WIDTH = (
 FACE_RIGHT, FACE_BACK, FACE_LEFT, FACE_FRONT, FACE_BOTTOM = "Right", "Back", "Left", "Front", "Bottom"
 P = rows.FINISH_PALETTE
 FIN, BRASS, GLASS, STAINLESS, GLOW = P + "Fin", P + "Brass", P + "Glass", P + "Stainless", P + "Glow"
+OAK = P + "Oak"           # brief 56 item 36: the openings' frames in the glazing line, framed in the wall's oak
 DARK_STONE, PLATE = P + "BlackStone", P + "Hood"          # the kick and totems; the signs' small dark plates
 SOLID = rows.FLAG_STRUCTURAL
 GLAZED = rows.FLAG_STRUCTURAL + rows.FLAG_NO_SHADOW       # glass casts no shadow (README section 7)
@@ -185,8 +191,10 @@ class Spec(NamedTuple):
     t_hi: float
     half: float      # the drum's span either side of the axis (clear / 2 + dims.OPENING_FRAME; a joint's: on the
     #                  glazing line)
-    top: float       # the glazing line's top in the span: the concourse's clear height, or under the arch band
+    top: float       # the glazing line's top in the span: the concourse's clear height, or under the arch beam
     host: str = ""   # an exit inside a joint: that joint's key
+    park: float = math.inf   # the parked stacks keep inside this radius too (metres): an open-wall exit's flanking
+    #                          outer piers' shoes' inner face (brief 56 items 4 and 13)
 
 
 class Note(NamedTuple):
@@ -301,7 +309,8 @@ def specs(ctx: Any, openings: dict[str, list[Polygon]]) -> list[Spec]:
         edge = math.degrees(math.asin(sp[drum.SPAN_HALF] / R_IN))   # the span's edge on the inner face, its lowest
         under = [arch.underside(deg + side * edge) for side in (-1.0, 1.0)]
         top = min([dims.CONCOURSE_CLEAR] + [z - ARCH_CLEAR for z in under if z is not None])
-        return Spec(key, deg, sid, kind, clear, head, lo, hi, sp[drum.SPAN_HALF], top)
+        return Spec(key, deg, sid, kind, clear, head, lo, hi, sp[drum.SPAN_HALF], top,
+                    park=_pier_shoe_inner(ctx) if kind == KIND_EXIT else math.inf)
 
     path = dims.ENTRY_PATH_W / 2
     out = [_joint_spec(spans[k], sid, -path, path) for k, _, sid in dims.GALLERIES]
@@ -319,6 +328,11 @@ def specs(ctx: Any, openings: dict[str, list[Polygon]]) -> list[Spec]:
             out.append(Spec(k, deg, sid, KIND_EXIT, dims.EXIT_CLEAR, j.door_head, -half, half,
                             half + dims.OPENING_FRAME, j.top, holder))
     return out
+
+
+def _pier_shoe_inner(ctx: Any) -> float:
+    """The outer piers' shoes' inner face (metres along their bearings): an exit's parked stacks stay inside it."""
+    return (wdims.pier_r(ctx)[0] - wdims.PIER_SHOE_MARGIN) / ctx.studs(1.0)
 
 
 def _joint_spec(sp: dict[str, Any], sid: str, lo: float, hi: float) -> Spec:
@@ -393,10 +407,10 @@ STACK_D = LEAVES_PER_SIDE * LEAF_T + (LEAVES_PER_SIDE - 1) * LEAF_GAP   # a stac
 
 
 def stacks(s: Spec) -> list[Stack]:
-    """The two parked stacks. Their outer faces' corners lie on the circle inscribed in the glazing's inner polygon
-    (less LEAF_STANDOFF), so the straight stacks stay inside it; each starts far enough out that its inner near
-    corner stays outside the clear width."""
-    rc = INNER_APOTHEM - LEAF_STANDOFF
+    """The two parked stacks. Their outer faces' corners lie on the circle inscribed in the glazing's inner polygon,
+    or the smaller circle Spec.park (an exit's flanking piers' shoes), less LEAF_STANDOFF, so the straight stacks stay
+    inside both; each starts far enough out that its inner near corner stays outside the clear width."""
+    rc = min(INNER_APOTHEM, s.park) - LEAF_STANDOFF
     h, lw = s.clear / 2, _leaf_width(s)
     t_near = h + STACK_D * (h + lw + STACK_D) / rc
     a_near, a_far = math.asin(t_near / rc), math.asin((t_near + lw) / rc)
@@ -484,13 +498,13 @@ def _frame(o: Out, s: Spec) -> None:
     transom glazing with a mullion on each bay line, and the head bar, all per facet up to the span's top."""
     h, f = s.clear / 2, dims.OPENING_FRAME
     for a, b in ((-s.half, -h), (h, s.half)):
-        _run(o, s.theta, a, b, FULL, dims.SLAB_TOP, s.top, FIN, SOLID)
-    _run(o, s.theta, -h, h, FULL, s.door_head, s.door_head + TRANSOM_H, FIN, SOLID)
+        _run(o, s.theta, a, b, FULL, dims.SLAB_TOP, s.top, OAK, SOLID)
+    _run(o, s.theta, -h, h, FULL, s.door_head, s.door_head + TRANSOM_H, OAK, SOLID)
     z0 = s.door_head + TRANSOM_H
     if s.kind == KIND_EXIT:
         z0 = _exit_panel(o, s, z0)
     _run(o, s.theta, -h, h, PANE, z0, s.top - f, GLASS, GLAZED, mullions=True)
-    _run(o, s.theta, -h, h, FULL, s.top - f, s.top, FIN, SOLID)
+    _run(o, s.theta, -h, h, FULL, s.top - f, s.top, OAK, SOLID)
 
 
 def _leaf(o: Out, theta: float, t0: float, t1: float, r: float, z0: float, z1: float) -> None:
@@ -550,11 +564,11 @@ def _joint_frame(o: Out, s: Spec) -> None:
     """A joint's glazing line: a post at each end where its outer exit's frame stood (square to that exit's axis), the
     head bar under s.top and the brass threshold between the posts' inner faces."""
     off, h, f = dims.JOINT_EXIT_OFFSET, dims.EXIT_CLEAR / 2, dims.OPENING_FRAME
-    _run(o, s.theta - off, -h - f, -h, FULL, dims.SLAB_TOP, s.top, FIN, SOLID)
-    _run(o, s.theta + off, h, h + f, FULL, dims.SLAB_TOP, s.top, FIN, SOLID)
+    _run(o, s.theta - off, -h - f, -h, FULL, dims.SLAB_TOP, s.top, OAK, SOLID)
+    _run(o, s.theta + off, h, h + f, FULL, dims.SLAB_TOP, s.top, OAK, SOLID)
     reach = dims.GLAZING_R * math.sin(math.radians(off) + math.asin(h / dims.GLAZING_R))
     ends = _joint_ends(s.theta)
-    _run(o, s.theta, -reach, reach, FULL, s.top - f, s.top, FIN, SOLID, ends=ends)
+    _run(o, s.theta, -reach, reach, FULL, s.top - f, s.top, OAK, SOLID, ends=ends)
     _run(o, s.theta, -reach, reach, FULL, dims.SLAB_TOP, dims.SLAB_TOP + THRESHOLD_PROUD, BRASS, SOLID, ends=ends)
 
 
@@ -605,13 +619,6 @@ def jamb_offsets(ctx: Any) -> tuple[float, float, Sequence[float]]:
     a = math.radians(g[A_ROTATION])
     x, y = g[A_CENTER][0], g[A_CENTER][1]
     return abs(-x * math.sin(a) + y * math.cos(a)), x * math.cos(a) + y * math.sin(a), g[A_SIZE]
-
-
-def _arrival_jambs(o: Out, s: Spec) -> None:
-    across, out, size = jamb_offsets(o.ctx)
-    for n, side in enumerate((-1.0, 1.0), start=1):
-        o.use(s.key, ARRIVAL_JAMB_ID % n)
-        _jamb(o, *_archive(s.theta, side * across, out), size, s.theta)
 
 
 # --- the arrival's canopy and lobby ---------------------------------------------------------------------------------
@@ -732,7 +739,6 @@ def _build(ctx: Any, w: Any, openings: dict[str, list[Polygon]]) -> tuple[Out, l
         else:
             o.use(s.key, s.source_id)
             _opening(o, s)
-            _arrival_jambs(o, s)
             _canopy(o, s)
             _lobby_panel(o, s)
             _totems(o, s)

@@ -9,7 +9,11 @@
 -- goes into Strings once (one already there, or appended after rows(), is reused); absent tag and attribute lists are
 -- made; a part or model index outside the set, or an empty id, errors naming SeoulShow and appends nothing. rows()
 -- takes a plain table literal as is (it narrows the set itself), and a set that isn't a table, or a frozen one, errors
--- naming SeoulShow.
+-- naming SeoulShow. markRuns (a section's Show, SeoulNames.Production.Show's keys): a set without a Show comes back as
+-- it is, warning nothing; a frozen set with a Show comes back as a copy whose run models SeoulRows builds marked as
+-- the row form marks them, the frozen set and its lists untouched; a Show with no venue id, or a kit without
+-- VenueNames, warns once naming SeoulShow and the section and returns the set as it is; a run naming no Models row or
+-- with an empty id is left unmarked and the others marked, with one warning.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_show.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
@@ -272,6 +276,81 @@ check(
 		show.rows(frozen)
 	end),
 	"a frozen set errors naming SeoulShow"
+)
+
+-- ---------------------------------------------------------------- markRuns
+local SHOW = SeoulNames.Production.Show
+local WHERE = "ProbeSection"
+local RUN_A, RUN_B = "probe-run-a", "probe-run-b"
+-- a frozen set of two models (Strings, Models and Parts frozen too) with a Show over runs
+local function shown(runs: { any }, venue: string?): { [string]: any }
+	local t, shownStrings = set()
+	t[K.Strings] = table.freeze(shownStrings)
+	t[K.Models] = table.freeze(t[K.Models])
+	local showTable: { [string]: any } = {}
+	showTable[SHOW.Venue] = venue
+	showTable[SHOW.Runs] = runs
+	t[SHOW.Key] = showTable
+	return table.freeze(t)
+end
+local function runRow(at: number, id: string): { [string]: any }
+	local out: { [string]: any } = {}
+	out[SHOW.RunModel] = at
+	out[SHOW.RunId] = id
+	return out
+end
+
+local plain = set()
+Mock.clearWarnings()
+check(SeoulShow.markRuns(plain, kit, WHERE) == plain and #Mock.warnings == 0, "a set without a Show comes back as is")
+
+local frozenShow = shown({ runRow(1, RUN_A) }, VENUE)
+Mock.clearWarnings()
+local marked: any = SeoulShow.markRuns(frozenShow, kit, WHERE)
+check(marked ~= frozenShow and #Mock.warnings == 0, "a set with a Show comes back as a copy, warning nothing")
+check(
+	frozenShow[K.ModelTags] == nil and #frozenShow[K.Strings] == 7 and marked[K.Strings] ~= frozenShow[K.Strings],
+	"the frozen set and its Strings are left untouched"
+)
+local markedModel = Mock.new("Model")
+SeoulRows.build(markedModel, marked, SeoulPlan, kit)
+local refMarked = Mock.new("Model")
+show.run(refMarked, RUN_A, VENUE)
+check(
+	same(markedModel:FindFirstChild(RUN_MODEL_NAME), refMarked),
+	"markRuns' run model builds as the row form marks it"
+)
+check(isUnmarked(markedModel:FindFirstChild(RIG_NAME)), "a model no run names stays unmarked")
+
+type QuietCase = { label: string, set: { [string]: any }, kit: any }
+local quiet: { QuietCase } = {
+	{ label = "a Show with no venue id", set = shown({ runRow(1, RUN_A) }, nil), kit = kit },
+	{ label = "a kit without VenueNames", set = shown({ runRow(1, RUN_A) }, VENUE), kit = Mock.seoulKit(kitSrc) },
+}
+for _, case in quiet do
+	Mock.clearWarnings()
+	local back = SeoulShow.markRuns(case.set, case.kit, WHERE)
+	local said = Mock.warnings[1]
+	check(
+		back == case.set
+			and #Mock.warnings == 1
+			and string.find(said, "SeoulShow", 1, true) ~= nil
+			and string.find(said, WHERE, 1, true) ~= nil,
+		`{case.label} warns once naming SeoulShow and the section, the set as it is`
+	)
+end
+
+Mock.clearWarnings()
+local partly: any = SeoulShow.markRuns(shown({ runRow(3, RUN_A), runRow(2, ""), runRow(1, RUN_B) }, VENUE), kit, WHERE)
+local partlyModel = Mock.new("Model")
+SeoulRows.build(partlyModel, partly, SeoulPlan, kit)
+local refPartly = Mock.new("Model")
+show.run(refPartly, RUN_B, VENUE)
+check(
+	#Mock.warnings == 1
+		and same(partlyModel:FindFirstChild(RUN_MODEL_NAME), refPartly)
+		and isUnmarked(partlyModel:FindFirstChild(RIG_NAME)),
+	"runs naming no Models row or no id are left unmarked with one warning, the others marked"
 )
 
 if failures > 0 then
