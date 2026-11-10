@@ -36,7 +36,9 @@ API
         after them all (s4's towers checks).
     client_domains(production, stadium) -> [row]   SeoulShowPlan.Production.ArchDomains: the Production table's rows
         (the rig's runs) then the Stadium table's (the wall's runs; none when stadium is None or has none), so the
-        venue's room (SeoulRoom) drives every stadium run as it drives the rig's.
+        venue's room (SeoulRoom) drives every stadium run as it drives the rig's. SeoulRoom orders its domains by
+        group: the rig's (a sector's group) first, then the towers', then these (STADIUM_GROUP, never a sector's), so
+        the rig's and the towers' indices stay as they are.
 
 The suite: python3 studio/context/tests/seoul_show_runs_test.py
 """

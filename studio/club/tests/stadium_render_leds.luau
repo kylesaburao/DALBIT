@@ -45,7 +45,7 @@ K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
 
 check(K.SN.ShowDomain == K.SeoulNames.Attr.ShowDomain, "StadiumStrips' ShowDomain is SeoulNames'")
 check(K.SN.ShowSample == K.SeoulNames.Attr.ShowSample, "StadiumStrips' ShowSample is SeoulNames'")
-check(#K.rigRuns == #K.SeoulShowPlan.Production.ArchDomains, `every rig run is tagged ({#K.rigRuns})`)
+check(#K.rigRuns == #K.SeoulPlan.Production.ArchDomains, `every rig run is tagged ({#K.rigRuns})`)
 
 check(#K.strips > 0 and type(K.strips[1].built) == "number", `the rig's strips ({#K.strips})`)
 check(#K.bars == 24 and type(K.bars[1].built) == "number", `the rig's bars' lenses ({#K.bars})`)

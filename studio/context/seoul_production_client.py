@@ -4,7 +4,7 @@
 client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, SoundPoints, Spots, ArchDomains
 (the venue's runs as the Room module's architecture domains, through seoul_show_runs.client_domains: the Production
 table's rows as they are, the LED strip runs, then the Stadium table's, the wall's fork show lines (brief 56 item 17),
-so SeoulRoom drives them as it drives the rig's) and LaserBeams
+so SeoulRoom drives them as it drives the rig's, after the towers' by their group) and LaserBeams
 (a laser's fan of beams, seoul_production_fixtures.LASER["BEAMS"]), LaserWall {R, Z}: the first inner wall's plan
 radius and top height (the concourse roof's fascia, STADIUM_PLACEHOLDER_M's washR and washZ1), the lowest a laser's beam may
 aim at (LaserScan.lowest), Rings: every Rig.Rings band
