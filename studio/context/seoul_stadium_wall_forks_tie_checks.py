@@ -10,7 +10,7 @@ API
       between their inner faces (the largest reach past the outline; INFO the largest reach against the plates' half
       side, and the widest sliver left at an end's corners, seoul_stadium_wall_forks_tie.open_corner);
     - each end run's shoe on its tower's face: the plate's back (its corners, edges' middles and centre) on or outside
-      the tower's outline at each point's height, the nearest COPLANAR_SET off it within FIT_TOL (INFO the widest gap there, the facet's
+      the tower's outline at each point's height, at least COPLANAR_SET off it less FIT_TOL (INFO the widest gap there, the facet's
       lean), its four caps square to it, seated on its front and inside it, and the run's end touching its seat;
     - no clash: no row of the tie, the node plates (with their tabs) or the packed plates (split round it)
       interpenetrates another row of the table (seoul_stadium_checks.solids at PENETRATION_TOL) or shares a face plane
@@ -229,7 +229,7 @@ def _face_lines(ctx: Any, dec: fc.Decoded, lay: Any, ids: list[tuple[str, Any, A
                          for r in range(3)) for i0 in (-1.0, 0.0, 1.0) for j0 in (-1.0, 0.0, 1.0)]
             gaps = [rgeom.polygon_distance(outline[key](p[2]), (p[0], p[1])) for p in pts]
             inside = max(inside, -min(gaps))
-            touch = max(touch, abs(min(gaps) - tie.SET))
+            touch = max(touch, tie.SET - min(gaps))
             lean = max(lean, max(gaps))
             front = fc._dot(c, f) + size[m] / 2
             for j in caps:
@@ -246,7 +246,8 @@ def _face_lines(ctx: Any, dec: fc.Decoded, lay: Any, ids: list[tuple[str, Any, A
             apart_ = math.inf
     return [(n_plates == len(shoes) == 2 * len(lay.ties) and touch <= FIT_TOL,
              PREFIX + "every end run's shoe on its tower's face: %d plates of %d runs, none inside the outline "
-             "(deepest inside %.4f), each COPLANAR_SET %g off it (the nearest point's error %.4f, at most FIT_TOL %g)" % (
+             "(deepest inside %.4f), each at least COPLANAR_SET %g off it (nearer by at most %.4f, FIT_TOL %g; the "
+             "facade trim it also keeps off is the Towers rows' check)" % (
                  n_plates, len(shoes), inside, tie.SET, touch, FIT_TOL)),
             (INFO, PREFIX + "the widest gap behind a shoe's plate to its tower's face %.3f (the facet's lean over the "
              "plate)" % lean),

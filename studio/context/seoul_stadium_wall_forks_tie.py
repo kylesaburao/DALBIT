@@ -32,8 +32,9 @@ The tie, per mouth (seoul_stadium_wall_forks builds it from this module's plan):
   round (the wedge's legs run out along the facet's normal and along the facet in the tie's direction, its thickness
   across both, so both its faces are exact); the plate SHOE_LIP round the seat's footprint; four brass caps (the
   roof's size) one diameter in from the plate's sides, square to it, on its front face. The plate moves along the
-  normal (over FIT_STEPS, to FIT_TOL) until its nearest back corner stands SET off the outline at its own height
-  (the towers' facade rows stand a hair proud of the roof's outline): none nearer.
+  normal (over FIT_STEPS, to FIT_TOL) until it stands SET off the outermost of the outline (its back corners, each at
+  its own height) and the facade trim rows under its footprint (the towers' recess fill stands proud of the roof's
+  outline at its edges): none nearer.
 
 API
     TIE_W, TIE_H; Line(at, out, up): a piece's axis from a crossing's centre along out, its depth axis up;
@@ -47,7 +48,7 @@ API
         corners; end_points(line, end) -> every corner of it; tabs(node, plates, points) -> the node plates' tabs past
         each plate side the points stand beyond.
     Face(hit, facet, out); meet(outline_at, at, d) -> Face or None; FaceShoe(end, plate, seat, caps, face, push);
-        face_shoe(outline_at, at, d, up) -> FaceShoe or None (the run meets no facet).
+        face_shoe(outline_at, at, d, up, trim=()) -> FaceShoe or None (the run meets no facet).
 """
 from __future__ import annotations
 
@@ -376,9 +377,28 @@ def _gap(outline_at: OutlineAt, p: Vec) -> float:
     return rgeom.polygon_distance(outline_at(p[2]), (p[0], p[1]))
 
 
-def face_shoe(outline_at: OutlineAt, at: Vec, d: Vec, up: Vec) -> Optional[FaceShoe]:
+def _proud(trim: Sequence[Sequence[Vec]], face: Face, back: Vec, level: Vec, hx: float, hz: float) -> float:
+    """How far the most proud trim row under the plate's back face (the rect hx by hz round back, along level and
+    up) stands in front of it along the facet's normal (negative: behind it; -inf with none under it). A row counts
+    when it reaches the facet's plane through the hit (trim on the facade there, not a row of another facet)."""
+    worst = -math.inf
+    f = face.out
+    for pts in trim:
+        if min(tr.dot(tr.sub(p, face.hit), f) for p in pts) > 0:
+            continue
+        rel = [tr.sub(p, back) for p in pts]
+        xs, zs = [tr.dot(r, level) for r in rel], [tr.dot(r, UP) for r in rel]
+        if max(xs) < -hx or min(xs) > hx or max(zs) < -hz or min(zs) > hz:
+            continue
+        worst = max(worst, max(tr.dot(r, f) for r in rel))
+    return worst
+
+
+def face_shoe(outline_at: OutlineAt, at: Vec, d: Vec, up: Vec, trim: Sequence[Sequence[Vec]] = ()
+              ) -> Optional[FaceShoe]:
     """The shoe where the end run from crossing centre at along d (unit, toward the tower) meets the tower's face
-    (module docstring), or None when it meets no facet."""
+    (module docstring), or None when it meets no facet; trim the tower's facade trim rows (corner lists) the plate
+    keeps SET off as it does the outline."""
     face = meet(outline_at, at, d)
     if face is None:
         return None
@@ -403,7 +423,7 @@ def face_shoe(outline_at: OutlineAt, at: Vec, d: Vec, up: Vec) -> Optional[FaceS
         o = tr.sub(end, tr.scale(f, lm / 2))          # the seat's axis on the plate's front face
         back = tr.sub(o, tr.scale(f, SHOE_T))
         corners = [tr.add(back, tr.add(tr.scale(level, i * hx), tr.scale(UP, j * hz))) for i, j in EDGE_SIGNS]
-        inside = max(-_gap(outline_at, c) for c in corners)   # the deepest corner (negative: all stand clear)
+        inside = max([-_gap(outline_at, c) for c in corners] + [_proud(trim, face, back, level, hx, hz)])
         if abs(inside + SET) <= FIT_TOL:
             break
         push += inside + SET
