@@ -7716,7 +7716,8 @@ ECLIPSE lasers The laser engine takes ECLIPSE's lasers over only while Kit's
                Origin and the targets StadiumRigNames.TargetPrefix 1..N), with
                the session frame's room gate and accent, or with no frame
                (ClubRig not answering) on the music with no flash; dark with no
-               music and under the Off lease. The staff's controls are today's:
+               music and under the Off cue, a lease or not, as ClubRig darkens
+               today's lasers. The staff's controls are today's:
                the STAFF LASERS press and LIGHTS LASER SWEEP play as the
                stadium's (StadiumLightsCues on ClubLife, LaserForce snapping
                each in on the next downbeat), and the rig's Hold cue holds
