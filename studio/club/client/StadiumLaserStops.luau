@@ -11,11 +11,12 @@
 --   the extra folder (the cones'). The haze's cells have CanQuery off, so its folder needs no entry;
 --   every character and the NPC body folders (BeamCast.characters).
 -- So the rig's steel (the section's child StadiumRigNames.FrameModel: rings, ring lines, hangers, columns, the PA's
--- steel), a roof, tower, wall, floor, another compound or a speaker stops the beam. A beam stops on every ring, its own
--- lens's ring beyond the lens too: no lens stands inside the steel, so nothing there can stop a beam at its lens. Fixture
--- bodies (heads, LED bars, strips, other lasers' lenses) never stop one: they are small, and some move. A ring laser
--- (Pylon 0, Production's NO_PYLON) has no own speakers or compound. With no plan a laser's pylon is unknown: the whole rig
--- and every compound are excluded, so no beam stops at its own lens, and no speaker or pylon stops one either, warned once.
+-- steel), a roof, tower, wall, floor, another compound or a speaker stops the beam, which stays lit to there (brief 55
+-- item 8). A beam stops on every ring, its own lens's ring beyond the lens too: no lens stands inside the steel, so
+-- nothing there can stop a beam at its lens. Fixture bodies (heads, LED bars, strips, other lasers' lenses) never stop
+-- one: they are small, and some move. A ring laser (Pylon 0, Production's NO_PYLON) has no own speakers or compound.
+-- With no plan a laser's pylon is unknown: the whole rig and every compound are excluded, so no beam stops at its own
+-- lens, and no speaker or pylon stops one either, warned once.
 --   StadiumLaserStops.new(deps) -> Stops
 --     deps.root the rig model, deps.folder the extra excluded folder (nil: none), deps.plan the venue's plan (its
 --     BindingKey to Pylon map, and with deps.dryZone the limit: nil, warned once with the reason, runs with no limit),
@@ -28,18 +29,12 @@
 --   StadiumLaserStops.ringOf(stops, name) -> number?
 --     the plan ring (Production.Rings' index, the limit's) the laser named name hangs on: its row's Mount is that ring's
 --     Id. nil for a laser on no ring, or with no plan
---   StadiumLaserStops.classOf(stops, inst) -> LaserLatch.Class
---     what a beam's ray stopped on (inst the RaycastResult's Instance, nil: none), for the renderer's hit test (brief 51
---     item 92): LaserLatch.Hit.Steel inside the rig's steel (the section's child StadiumRigNames.FrameModel), .Pylon
---     inside a pylon's compound (a section child named with StadiumRigNames.CompoundPrefix), else .Clear (a roof, tower,
---     wall, the stands, the floor, a speaker, or no hit)
 --   stops.limit: BeamLimit.Limit?
 -- Allocation per frame: none; the lists when streaming changes them. State: each Stops record's own; the module holds
 -- none. ModuleScript at ReplicatedStorage.DalbitClub.StadiumLaserStops. Mirror of
 -- studio/club/client/StadiumLaserStops.luau. Test: studio/club/tests/stadium_render_lasers.luau.
 local BeamCast = require("./BeamCast")
 local BeamLimit = require("./BeamLimit")
-local LaserLatch = require("./LaserLatch")
 local StadiumRigNames = require("./StadiumRigNames")
 
 local A = StadiumRigNames.Attr
@@ -225,24 +220,6 @@ function StadiumLaserStops.paramsFor(stops: Stops, name: string): RaycastParams
 		params.FilterDescendantsInstances = listOf(stops, own)
 	end
 	return params
-end
-
-function StadiumLaserStops.classOf(stops: Stops, inst: Instance?): LaserLatch.Class
-	local section = stops.root.Parent
-	local x = inst
-	while x ~= nil and x.Parent ~= section do
-		x = x.Parent
-	end
-	if x == nil or section == nil then
-		return LaserLatch.Hit.Clear
-	end
-	if x.Name == StadiumRigNames.FrameModel then
-		return LaserLatch.Hit.Steel
-	end
-	if string.find(x.Name, StadiumRigNames.CompoundPrefix, 1, true) == 1 then
-		return LaserLatch.Hit.Pylon
-	end
-	return LaserLatch.Hit.Clear
 end
 
 function StadiumLaserStops.ringOf(stops: Stops, name: string): number?
