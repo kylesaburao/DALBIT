@@ -21,11 +21,11 @@ What it owns
   course, their mean on a low one, so the laps stay clear. A chain's free ends are where its end plate, fitted to S's
   mean over its own footprint, ends. So neighbours meet in line. Each plate is turned about its centre line to S's
   secant across its middle, except at a joint the joints gate reads as turned (a crease in S), where both plates fold
-  in one plane (_folds), and is as wide as its strip at the stretch's wider end, or on a high course at its narrower
-  end, so on a tapering strip it never reaches past its laps toward the next high course. Each head joint is opened at
-  its joint point by the mean of how far each plate's end face, turned a little from the other's, reaches back past
-  it, and JOINT_HAIR more; a joint's widest opening, at its farther corners, is a hairline (Layout.joint_max,
-  reported).
+  in one plane (_folds), and is as wide as its strip at the stretch's wider end, or on a high course or a split half
+  at its narrower end, so on a tapering strip it never reaches past its laps or into its other half. Each head joint
+  is opened at its joint point by the mean of how far each plate's end face, turned a little from the other's,
+  reaches back past it, and JOINT_HAIR more; a joint's widest opening, at its farther corners, is a hairline
+  (Layout.joint_max, reported).
 - The laps (dims' layers): courses alternate between two levels over the boards' line S + dims.DECK_T (the top of
   seoul_roof_deck's boards, which that module owns and builds; this module builds none), even courses low (their
   underside on that line) and odd courses high (high_lift more), and each high course is dims.SHINGLE_LAP wider each
@@ -115,7 +115,8 @@ JOINT_TOL = sc.kit_detail("JOINT_TOL")    # the joints gate's tolerance
 JOINT_HAIR = JOINT_TOL / 2   # a head joint opens this much past its plates' end faces' overhang:
                                               # flush to the eye, and the joints gate's end gap within its tolerance
 END_MAX_OF_PITCH = 0.5    # an end triangle longer than this many rib pitches tapers in plates of at most that length
-SPLIT_DEPTH = 2           # a strip with an edge never inside the lobe (a sliver at the boundary) halves this often
+SPLIT_DEPTH = 4           # a strip with an edge never inside the lobe (a sliver at the boundary) halves this often,
+                          # down to a sixteenth of a course, where the mouth's edge runs along a course
 RAISED_LIP = 0.15         # the shingle's margin left showing round a raised tile (half a stud): its lip
 MIN_PLATE = 2 * RAISED_LIP   # a raised tile narrower or shorter than this is left out
 CLIP_INSET = 1e-4         # a strip's edge is clipped this far inside it, so an edge on a spine's line counts as inside
@@ -417,8 +418,8 @@ Line = tuple[Point2, Point2]     # (origin, unit direction)
 
 class _Strip(NamedTuple):
     """A strip to lay between its two edge lines (the clip's; the plates span them): its plates' underside lift over
-    the boards' line, the least t it starts at (square there), its tag, its kind, whether its shingles make cells, and
-    how to halve it (None when it can't) for a sliver at the boundary."""
+    the boards' line, the least t it starts at (square there), its tag, its kind, whether it is whole (not a split
+    half: its shingles make cells), and how to halve it (None when it can't) for a sliver at the boundary."""
     edges: tuple[Line, Line]
     lift: float
     t_min: float
@@ -725,9 +726,10 @@ def _joint_raise(strip: _Strip, sag_a: float, sag_b: float) -> float:
 
 def _half_width(strip: _Strip, ext: tuple[float, float]) -> float:
     """A plate's plan half-width over its stretch ext of the strip: the strip's at the stretch's wider end, or on a
-    lifted strip (a high course, which laps its low neighbours) at its narrower end, so on a tapering strip it never
-    reaches past its laps toward the next high course."""
-    return strip.half(min(ext) if strip.lift > 0 else max(ext))
+    lifted strip (a high course, which laps its low neighbours) or a split half (which meets its other half on one
+    level) at its narrower end, so on a tapering strip it never reaches past its laps toward the next high course or
+    into its other half."""
+    return strip.half(min(ext) if strip.lift > 0 or not strip.whole else max(ext))
 
 
 def _piece(lay: _Lay, strip: _Strip, ends: Ends, frame: tuple[_Plate, float], ts: tuple[float, float],
@@ -758,7 +760,8 @@ def _taper(lay: _Lay, strip: _Strip, pl: _Plate, xs: tuple[float, float], zs: tu
     """A long end triangle (in pl's coordinates: the right angle at (xs[0], zs[1]), the square end's far corner at
     (xs[0], zs[0]), the tip at (xs[1], zs[1])) in plates of at most END_MAX_OF_PITCH rib pitches, each on its own frame
     on S: a box along the far edge and a wedge to the boundary, each plate JOINT_GAP clear of the last and of the
-    shingle it continues."""
+    shingle it continues. The wedge's leg across stops where the end line crosses it (corner.leg_end), so on its own
+    frame it never passes that line."""
     n = math.ceil(abs(xs[1] - xs[0]) / (END_MAX_OF_PITCH * lay.d.RIB_PITCH))
     lift = _mid(lay.d, strip.lift)
     gap = math.copysign(JOINT_GAP, xs[1] - xs[0])
@@ -774,7 +777,7 @@ def _taper(lay: _Lay, strip: _Strip, pl: _Plate, xs: tuple[float, float], zs: tu
         cz, cw = sub.coords(pl.plan(xa, zb)), sub.coords(pl.plan(xa, za))
         if m < n - 1:
             _box(lay.out, strip.kind, sub, (ca[0], cb[0]), (ca[1], cz[1]), lay.d.SHINGLE_T, 0.0, strip.tag)
-        w = _wedge(sub, cz, (cb[0], cz[1]), (cz[0], cw[1]), lay.d.SHINGLE_T, strip.tag)
+        w = _wedge(sub, cz, (cb[0], cz[1]), (cz[0], corner.leg_end(cz, cb, cw)), lay.d.SHINGLE_T, strip.tag)
         if w is not None:
             lay.out.append(w)
 
