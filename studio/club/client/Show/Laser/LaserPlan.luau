@@ -12,17 +12,18 @@
 --   - its members: the shape's, thinned to the beam cap (Tuning.BeamCap over the most beams one lights) by a fixed rule
 --     with no random draw: units (a mirrored pair together, else one laser) in azimuth order, the most n of them that
 --     fit taken evenly round the venue (unit floor((u - 1) * total / n) + 1 for u = 1 .. n). A roof shape numbers its
---     spokes round its drawers, so it is drawn by its whole core or not at all; a drop with a roof hero gives the
---     accent the other lasers. The energy plan (brief 55 item 18, its steps EnergyStep's) builds in steps: the Calm
---     step (calm sections, intros and rests) lights at most CalmBeams beams (item 9), one per laser (each member's fan's
---     middle beam, Layer.oneBeam: a slow venue-wide sheet or halo, answer 3), so up to CalmBeams lasers spread evenly; the Groove step (a main section)
---     one neighbour group's lasers, at most
---     GrooveBeams beams, the group walking round the venue in azimuth order slot by slot; a build's groups join with
---     its steps (item 23: ceil(groups * step / steps) of them from the group after the last groove's), its turn
---     quickening (LaserField.turnBars), its last bar narrowing to one unit's fan sweep and its dark beat before the
---     drop; only a drop lights every laser, to the cap. An intro's slow fan is one unit, its ceiling faint (IntroLevel;
---     item 57). A drop's accent (item 29) takes at most AccentShare of the lit lasers, the hero the rest; the cap holds
---     both together. A layer whose budget fits none of its shape's lasers is empty, so its fallback shows;
+--     spokes round its drawers, so it is drawn by its whole core or not at all, one beam per laser as a hero or a
+--     hero's fallback (brief 55 item 25: within the cap); a drop with a roof hero gives the accent the other lasers.
+--     The energy plan (brief 55 item 18, its steps EnergyStep's) builds in steps: the Calm step (calm sections, intros
+--     and rests) lights at most CalmBeams beams (item 9), one per laser (each member's fan's middle beam,
+--     Layer.oneBeam: a slow venue-wide sheet or halo, answer 3), so up to CalmBeams lasers spread evenly; the Groove
+--     step (a main section) one neighbour group's lasers, at most GrooveBeams beams, the group walking round the venue
+--     in azimuth order slot by slot; a build's groups join with its steps (item 23: ceil(groups * step / steps) of them
+--     from the group after the last groove's), its turn quickening (LaserField.turnBars), its last bar narrowing to one
+--     unit's fan sweep and its dark beat before the drop; only a drop lights every laser, to the cap. An intro's slow
+--     fan is one unit, its ceiling faint (IntroLevel; item 57). A drop's accent (item 29) takes at most AccentShare of
+--     the lit lasers and of the beam budget, the hero the rest; the cap holds both together. A layer whose budget fits
+--     none of its shape's lasers is empty, so its fallback shows;
 --   - a peak drop's first bar (item 41) is the burst: every laser of the star on its first beat, of the sunburst to
 --     the bar's end, past the cap;
 --   - colours (items 24 and 47): the hero layer the slot's hero colour, the accent its accent colour; white on hits only
@@ -294,6 +295,8 @@ local function heroBudget(
 	local beams = rig.cap
 	local energy = EnergyStep.ofPhase(slot.phase)
 	local calm = energy == STEP.Calm
+	-- one beam per laser: a calm layer (item 9), or a roof shape drawn by its whole core (brief 55 item 25)
+	local oneBeam = calm or whole(level, found.shape)
 	if calm then
 		beams = math.min(rig.cap, rig.tuning.CalmBeams)
 	elseif energy == STEP.Groove then
@@ -302,9 +305,9 @@ local function heroBudget(
 	if slot.sparse then
 		local bright = if level == LEVEL.Fan then 1 else rig.tuning.IntroLevel
 		local first = units(rig.layout, all)[1]
-		return all, if level == LEVEL.Fan then (if first ~= nil then #first else 0) else #all, beams, bright, calm
+		return all, if level == LEVEL.Fan then (if first ~= nil then #first else 0) else #all, beams, bright, oneBeam
 	end
-	return all, #all, beams, 1, calm
+	return all, #all, beams, 1, oneBeam
 end
 
 -- a layer of a shape from its budget: members, at most count of them and beams beams
@@ -347,7 +350,7 @@ local function heroLayer(engine: Engine, slot: Slot, pool: Pool?): Layer?
 	return layer
 end
 
--- a drop's accent and its hero, the accent at most AccentShare of the lit lasers and both within the cap
+-- a drop's accent and its hero, the accent at most AccentShare of the lit lasers and of the beams, both within the cap
 local function dropLayers(rig: Rig, slot: Slot, hero: Layer?): (Layer?, Layer?)
 	local accent = slot.accent
 	if accent == nil or hero == nil then
@@ -361,7 +364,6 @@ local function dropLayers(rig: Rig, slot: Slot, hero: Layer?): (Layer?, Layer?)
 	local heroPick = rig.members[LaserDraw.key(hero.level, hero.shape)]
 	local heroWhole = whole(hero.level, hero.shape)
 	local taken: { [number]: boolean } = {}
-	local count = math.floor(rig.tuning.AccentShare * (#hero.members + #pick.members))
 	local beamsLeft = rig.cap
 	local from = pick.members
 	if heroWhole then
@@ -369,7 +371,7 @@ local function dropLayers(rig: Rig, slot: Slot, hero: Layer?): (Layer?, Layer?)
 		for _, i in hero.members do
 			taken[i] = true
 		end
-		beamsLeft -= #hero.members * heroPick.perEmitter
+		beamsLeft -= #hero.members * (if hero.oneBeam then 1 else heroPick.perEmitter)
 		from = {}
 		for _, i in pick.members do
 			if not taken[i] then
@@ -380,8 +382,9 @@ local function dropLayers(rig: Rig, slot: Slot, hero: Layer?): (Layer?, Layer?)
 			from = {}
 		end
 	end
-	local accentMembers =
-		fit(rig.layout, level, shape, from, math.min(count, math.max(0, beamsLeft) // math.max(1, pick.perEmitter)))
+	local count = math.floor(rig.tuning.AccentShare * (#hero.members + #pick.members))
+	local share = math.floor(rig.tuning.AccentShare * math.max(0, beamsLeft)) // math.max(1, pick.perEmitter)
+	local accentMembers = fit(rig.layout, level, shape, from, math.min(count, share))
 	for _, i in accentMembers do
 		taken[i] = true
 	end
@@ -489,22 +492,24 @@ local function stepOf(engine: Engine, score: LaserScore.Score, slot: Slot, input
 end
 
 -- a layer's fallbacks: the earlier layers (latest first) in another shape, each refitted to the budget (within pool,
--- count lasers, beams beams) in this layer's colour, level and index; those that fit none left out
+-- count lasers, beams beams) in this layer's colour, level and index, one beam per laser in a calm layer or for a roof
+-- shape (heroBudget); those that fit none left out
 local function fallbacksFor(
 	rig: Rig,
 	layer: Layer,
 	seen: { Layer },
 	pool: Pool?,
 	count: number,
-	beams: number
+	beams: number,
+	calm: boolean
 ): { Layer }
 	local out: { Layer } = {}
 	for _, before in seen do
 		local found = rig.members[LaserDraw.key(before.level, before.shape)]
 		if before.shape ~= layer.shape and found ~= nil then
 			local members = within(found, pool)
-			local fallback =
-				budgeted(rig, found, members, count, beams, layer.colour, layer.bright, layer.index, layer.oneBeam)
+			local one = calm or whole(found.level, found.shape)
+			local fallback = budgeted(rig, found, members, count, beams, layer.colour, layer.bright, layer.index, one)
 			if fallback ~= nil then
 				table.insert(out, fallback)
 			end
@@ -570,7 +575,7 @@ local function fallbacksOf(
 					free[i] = nil
 				end
 			end
-			step.accentFallbacks = fallbacksFor(rig, accent, accents, free, #accent.members, accentBeams)
+			step.accentFallbacks = fallbacksFor(rig, accent, accents, free, #accent.members, accentBeams, false)
 			if #accent.members > 0 then
 				note(accents, accent)
 			end
@@ -579,7 +584,8 @@ local function fallbacksOf(
 			local found = rig.members[LaserDraw.key(hero.level, hero.shape)]
 			local pool = pools[k]
 			local _, count, beams = heroBudget(rig, slot, found, pool)
-			local fallbacks = fallbacksFor(rig, hero, heroes, pool, count, beams - accentBeams)
+			local calm = EnergyStep.ofPhase(slot.phase) == STEP.Calm
+			local fallbacks = fallbacksFor(rig, hero, heroes, pool, count, beams - accentBeams, calm)
 			local place = places[k]
 			if place ~= nil then
 				fallbacks = table.clone(fallbacks)

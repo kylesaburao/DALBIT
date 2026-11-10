@@ -39,6 +39,8 @@
 --     neighbour group, in a fan or group shape;
 --   - builds (brief 55 item 18): a fan or group shape, within the cap (the beam limits above); drops alone may light a
 --     venue-wide shape on every laser, to the cap;
+--   - drops (items 1 and 29, brief 55 item 25), on every track of each venue's lists: a drop's hero lights beams, its
+--     accent keeps within Engine.AccentShare of the cap, and a roof hero lights one beam per laser within the cap;
 --   - bar lines (items 16, 41 and 92): the hero and accent shapes change only on bar lines (the burst's star to sunburst
 --     on its second beat aside); Out.epoch changes only where the shapes may (bar lines and the burst's turn), and
 --     wherever they do; BeamOut.layer names the layer that lit each beam; a STAFF force's start and end move the epoch;
@@ -614,6 +616,65 @@ for _, venue in VENUES do
 	check(
 		#bad.same == 0,
 		`{venue.name}: two compiles of a track give the same frames (no random draw){named(bad.same)}`
+	)
+end
+
+-- every track of a venue's lists, in list order
+local function allTracks(venue: Venue): { string }
+	local kit: KitVenue = if venue.id == Kit.ShowVenues.hanmadang.Id
+		then Kit.ShowVenues.hanmadang
+		else Kit.ShowVenues.eclipse
+	local keys, taken = {}, {}
+	for _, list in { Kit.Sound.Playlists[kit.Lists.Club], Kit.Sound.Party[kit.Lists.Hard] } do
+		for _, key in list do
+			if TrackData[key] ~= nil and not taken[key] then
+				taken[key] = true
+				table.insert(keys, key)
+			end
+		end
+	end
+	return keys
+end
+
+-- a drop's layers (items 1 and 29, brief 55 item 25), on every track of the venue's lists: the hero lights beams, the
+-- accent keeps within AccentShare of the cap, and a roof hero (a whole-core shape) lights one beam per laser within
+-- the cap; a drop step that breaks one is named
+local function dropFaults(rig: Rig, engine: Engine, key: string, out: { string }): number
+	local roofHeroes = 0
+	for _, step in engine.steps do
+		local hero, accent = step.hero, step.accent
+		if step.phase == LaserNames.Phase.Drop and hero ~= nil then
+			local accentBeams = 0
+			if accent ~= nil then
+				accentBeams = #accent.members * rig.members[LaserDraw.key(accent.level, accent.shape)].perEmitter
+			end
+			local roof = hero.level == LEVEL.Venue and ROOF[hero.shape] == true
+			roofHeroes += if roof then 1 else 0
+			local roofOk = not roof or (hero.oneBeam and #hero.members <= rig.cap)
+			if #hero.members == 0 or accentBeams > TUNING.AccentShare * rig.cap or not roofOk then
+				table.insert(out, `{key} {hero.shape}+{if accent ~= nil then accent.shape else "-"} @{step.startBeat}`)
+			end
+		end
+	end
+	return roofHeroes
+end
+
+for _, venue in VENUES do
+	local bad: { string } = {}
+	local drops, roofHeroes = 0, 0
+	for _, key in allTracks(venue) do
+		local engine = compile(venue, key)
+		roofHeroes += dropFaults(venue.rig, engine, key, bad)
+		for _, step in engine.steps do
+			drops += if step.phase == LaserNames.Phase.Drop then 1 else 0
+		end
+	end
+	print(`INFO {venue.name}: {drops} drop stretches, {roofHeroes} with a roof hero`)
+	check(
+		#bad == 0,
+		`{venue.name}: a drop's hero lights beams, its accent within AccentShare of the cap, a roof hero one beam per laser{named(
+			bad
+		)}`
 	)
 end
 
