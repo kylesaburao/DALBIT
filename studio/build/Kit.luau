@@ -9195,6 +9195,16 @@ Kit.StadiumLedPatterns = table.freeze({
 	-- walls, bars and reveals
 	FlatSpread = 0.02,
 })
+-- The stadium wall's lines between shows (brief 56 items 57 and 69, StadiumStrips.breathe, driven by RigStadium): from dusk
+-- while the venue's event is off they glow dim and rise and fall slowly in their built Tower white. A level is a share of a
+-- line's built light (Transparency built + (1 - built) * (1 - level)). Client only: no Build or context constructor and no
+-- show compile reads it.
+Kit.StadiumBreath = table.freeze({
+	Low = 0.25, -- the breath's floor and the steady level under reduce motion: a dim glow, about a show's unlit panel (LED_DIM)
+	High = 0.6, -- its crest: about a show's peak (LED_PEAK through LED_DIM), so between shows never outshines a show
+	Period = 7, -- seconds of one breath, floor to floor: a slow resting breath (item 57's "slow breathing")
+	Steps = 20, -- levels across the swing: a step too fine to see, and a line written only when its step changes
+})
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {

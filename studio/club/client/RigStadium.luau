@@ -38,7 +38,7 @@
 --     rig model's Swell (ClubNames.Signal.Swell, as ClubRig's: the DANCE disc's breath reads it): the frame's energy
 --     as a level (VenueLevel.step) over Kit.Detail.HALO_SWELL_TAU. With no music
 --     player the rig rests dark, its head levels and room fields cleared, its Swell unset and the strips, bars, reveals, washes
---     and cabinets as built, warned once. A venue with no published rave values keeps its heads' BASELINE dark (RigStadiumSetup).
+--     and cabinets as built (from dusk the stadium wall's runs breathe, below), warned once. A venue with no published rave values keeps its heads' BASELINE dark (RigStadiumSetup).
 --     The venue's Beams are read once at start (VenueBeams.of, a bad value warned once). A plan that is missing or has no
 --     floor warns once and draws no cones. The cones, the haze and StadiumRig's lasers' stops share the venue's plan, found
 --     once at start, the stops with the sky's DryZone: either missing warns once and the casts run with no limit. Each frame
@@ -87,6 +87,12 @@
 --     the level unlifted. The colour: each panel tints toward frame.accent's colour (the rig's
 --     accents, as the heads' and lasers') in the venue's Rave.ColorSteps, on BASELINE and under reduce motion too, and shows
 --     Kit.LightColorLed on a hit (VenueColours.stripTint), the built colour with no room.
+--     The stadium wall's runs (RigStadiumSetup.stadiumRunsOf: the fork lines and the wall's lines) keep their built Tower
+--     white in every frame (StadiumStrips' white, brief 56 item 53). Between shows they breathe (item 57; item 69 names the
+--     show): from dusk (RigStadiumSetup.duskOf) with no show (the venue's event off, VenueEvent.on, or no music) and no staff
+--     cue, StadiumStrips.breathe holds them at StadiumStrips.breathLevel of Kit.StadiumBreath on the shared clock
+--     (workspace.DistributedGameTime, so every client breathes together), at Kit.StadiumBreath.Low under reduce motion;
+--     otherwise StadiumStrips.endBreath gives them back to the show (by day, as built with no music)
 --     The five rings' ripple (StadiumRings over RigStadiumSetup.ringsOf; RingRipple's maths): each frame before the render the
 --     rings' drops step on the track and its TimePosition, whatever the cue and all 0 under reduce motion, and StadiumRig carries
 --     them (StadiumRig.carry). Never on the session's energy or the heads' levels, so every client's drop is one function of
@@ -269,6 +275,29 @@ local function cueStrips(hit: VenueLevel.Hit, shown: boolean, lit: boolean?, cal
 	return VenueLevel.flash(hit, t)
 end
 
+-- the between-show breath's inputs: the walls that breathe, whether it is dusk and whether no show is on
+type BreathDeps = { keys: { [string]: boolean }, dusk: () -> boolean, noShow: () -> boolean }
+
+-- the breath this frame: idle true with no music; calm the player's reduce motion; cued a staff cue standing
+local function breatheFrame(
+	strips: StadiumStrips.Strips?,
+	breath: BreathDeps?,
+	idle: boolean,
+	calm: boolean,
+	cued: boolean
+)
+	if strips == nil or breath == nil then
+		return
+	end
+	if not cued and breath.dusk() and (idle or breath.noShow()) then
+		local B = Kit.StadiumBreath
+		local level = if calm then B.Low else StadiumStrips.breathLevel(workspace.DistributedGameTime, B)
+		StadiumStrips.breathe(strips, breath.keys, level)
+	elseif StadiumStrips.breathing(strips) then
+		StadiumStrips.endBreath(strips)
+	end
+end
+
 -- what the start built, for the hooks
 type Built = {
 	rig: StadiumRig.Rig,
@@ -294,6 +323,8 @@ type Built = {
 	emitters: FlashGuard.EmitterState,
 	clock: Clock,
 	stripKeys: { [string]: string },
+	event: VenueEvent.Event,
+	breath: BreathDeps?,
 }
 
 -- the hooks over the parts the start built
@@ -318,7 +349,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	-- whether a staff cue's lit shows on the strips: its on-edge through the strips' limiters
 	local cueShown = false
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
-	local event = VenueEvent.new(deps.venueId)
+	local event = built.event
 	-- this frame's player, which readInput sets for render: with a frame on, it stands all frame
 	local playing: AudioPlayer? = nil
 	-- the frame's record for RigSession, reused every frame; the stadium has no leases and writes its room fields every frame
@@ -357,6 +388,13 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 				StadiumDjLights.dark(djLights, false)
 			end
 		end
+		breatheFrame(
+			strips,
+			built.breath,
+			true,
+			player ~= nil and player:GetAttribute(Kit.House.ReduceMotion) == true,
+			false
+		)
 		if not warned then
 			warned = true
 			deps.warn(
@@ -459,6 +497,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		local hits = VenueLevel.strips(ledHit, clock.t, ring, cueLit == nil)
 		cueShown = cueStrips(ledHit, cueShown, cueLit, calm, clock.t)
 		local stripsLit = if cueLit == true then cueShown else cueLit
+		breatheFrame(strips, built.breath, false, calm, over ~= nil)
 		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, stripsLit, hits, ring)
 		if strobes ~= nil then
 			local strobe = deps.bus.strobe
@@ -587,7 +626,10 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 	end
 	local watch = RigWatch.new(deps.rig, scope)
 	local keys = if plan ~= nil then SeoulRoom.keys(plan :: SeoulRoom.PlanInput) else nil
-	local strips = RigStadiumSetup.stripsOf(deps, show, scope, watch, keys)
+	local stadiumRuns = RigStadiumSetup.stadiumRunsOf(plan)
+	local strips = RigStadiumSetup.stripsOf(deps, show, scope, watch, keys, stadiumRuns)
+	local event = VenueEvent.new(deps.venueId)
+	local dusk = if strips ~= nil and stadiumRuns ~= nil then RigStadiumSetup.duskOf(deps) else nil
 	local strobes = RigStadiumSetup.strobesOf(deps, show, watch, emitters)
 	local fixtures = RigStadiumSetup.fixturesOf(deps, watch, keys, beams.washRange)
 	local rings = RigStadiumSetup.ringsOf(deps, plan, floorY, watch, scope)
@@ -630,6 +672,17 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		emitters = emitters,
 		clock = clock,
 		stripKeys = RigStadiumSetup.stripKeysOf(show),
+		event = event,
+		breath = if stadiumRuns ~= nil and dusk ~= nil
+			then {
+				keys = stadiumRuns,
+				dusk = dusk,
+				-- brief 56 item 69: between shows is while the venue's event is off
+				noShow = function(): boolean
+					return not VenueEvent.on(event)
+				end,
+			}
+			else nil,
 		hazeSwell = HazeSwell.new(
 			show.tracks,
 			Kit.LaserEngine.Sections,
