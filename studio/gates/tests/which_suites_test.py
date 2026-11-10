@@ -81,6 +81,8 @@ NAMES_NOTHING = "studio/a/tests/names_nothing.luau"
 TRANSITIVE = "studio/b/tests/transitive.luau"
 NO_KIT = "studio/c/tests/no_kit.luau"
 GLOB_DRIVER = "studio/d/tests/globs.py"
+USES_FIXTURE = "studio/g/tests/uses_fixture.luau"
+FIXTURE = "studio/g/tests/fixtures/shape.luau"
 FILES = {
     KIT_PATH: KIT,
     "studio/build/Plan.luau": "return {}\n",
@@ -103,6 +105,8 @@ FILES = {
     GLOB_DRIVER: 'import glob\nimport os\nPATHS = glob.glob(os.path.join("studio", "e", "*.luau"))\n',
     "studio/e/Built.luau": "return 2\n",
     "studio/f/Unread.luau": "return 3\n",
+    USES_FIXTURE: 'local Shape = require("./fixtures/shape")\nprint(Shape)\n',
+    FIXTURE: "return 4\n",
 }
 SUITES = [
     ("a/tests/reads_alpha.luau", BUNDLE + READS_ALPHA + " kit"),
@@ -119,6 +123,7 @@ SUITES = [
     ("b/tests/transitive.luau", "luau " + TRANSITIVE),
     ("c/tests/no_kit.luau", "luau " + NO_KIT),
     ("d/tests/globs.py", "python3 " + GLOB_DRIVER),
+    ("g/tests/uses_fixture.luau", "luau " + USES_FIXTURE),
 ]
 KIT_TAKERS = {name for name, cmd in SUITES if cmd.endswith(" kit")}
 
@@ -280,6 +285,17 @@ def main():
         lines = ws.report_lines(result)
         check("a code file no suite reads says run the full suite, or a change nothing covers looks safe",
               lines[0] == ws.RUN_LINE and "run the full suite" in lines[1] and "studio/f/Unread.luau" in lines[1], lines)
+        check("a full-suite answer says to run only the full run and lists no suite, or a list runs before it",
+              lines[2] == ws.FULL_ONLY and not any(ws.ONLY in line or line.startswith("  ") for line in lines),
+              lines)
+
+        got, result = picks(tree, [USES_FIXTURE, FIXTURE])
+        check("a fixture is read by the suite that requires it when the suite's own test file changed too, or a "
+              "fixture edit falls back to the full suite",
+              result.unread == [] and got == {"g/tests/uses_fixture.luau": ws.TIER_DIRECT}, (got, result.unread))
+        got, result = picks(tree, [FIXTURE])
+        check("a fixture alone lists the suite that requires it",
+              result.unread == [] and got == {"g/tests/uses_fixture.luau": ws.TIER_CLOSURE}, (got, result.unread))
 
         _, result = picks(tree, ["docs/notes.md"])
         check("a doc no suite reads says nothing, or every doc edit asks for the full suite",
