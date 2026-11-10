@@ -263,3 +263,24 @@ The findings that change the brief:
     Roof is missing. f5 moves the checkout to w1's candidate.
 
 Owner: w1 (d2's builder, area file `docs/builders/w1.md`).
+
+## The material pass (the user, 2026-11-09, on the TestPlace3 captures)
+
+The user: "Focus on shipping it in, then elaborate out how to add further material detail. Right now it reads primarily
+as wood structure and unfinished because it's mainly just wood looking. The walls should carry the MOONLIGHT design
+language." The walls as built ship first. This pass follows as its own merge. Every material is already in Kit.Palette
+(README section 7), so Palette doesn't change.
+
+47. **The wall takes MOONLIGHT's materials** (the rec): "All five changes". Oak stays on the forks, the ring beam and the
+    piers' faces, where the wall meets the roof's oak.
+    - **The base (0 to 30) is board-formed Concrete** in 2-stud bands, like the house's structure. It sits on a Black
+      stone plinth, with a thin recessed Brass line along its top edge.
+    - **The louvres are dark bronze** (Facade fins), the house's own facade fins.
+    - **Each pier is a finished assembly.** Its oak cladding has a recessed dark bronze reveal down both edges (the
+      steel core), it stands on a Black stone foot, and a thin Brass ring marks where it passes the base's top.
+    - **Hidden warm light.** A recessed Glow line runs in the joint between the base and the bronze louvres. The piers'
+      feet are washed softly from below. The source never shows.
+    - **The inner wall matches, a value darker.** A Concrete base, dark bronze frames round the glass in place of oak,
+      and oak only on its piers.
+48. **The towers' base rings match** (the rec): "Yes, match the wall". The same concrete base, bronze louvres and
+    finished oak piers, so the rings and the wall stay one construction (answer 8).
