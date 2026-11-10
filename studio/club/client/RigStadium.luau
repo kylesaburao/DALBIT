@@ -68,8 +68,9 @@
 --     The LED strips and bars (RigStadiumSetup): each frame StadiumStrips.write: the bus's led levels, the colours' stripTint, the music's TimePosition, steady under reduce
 --     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), the ring runs' patterns
 --     (StadiumLedPatterns.frame on the track's energy step at its TimePosition, StadiumLedSeams.stepAt, and the hit below;
---     only with the bus's led nil or flat over the ring runs (StadiumLedPatterns.flat: the runs then show the patterns and
---     the walls, bars and reveals the bus's levels), no reduce motion and no staff cue's lit, else
+--     only with the bus's led nil or flat over the ring runs (StadiumLedPatterns.roomWins: flat decided at each bar's first
+--     frame and held for the bar; the runs then show the patterns and the walls, bars and reveals the bus's levels), no
+--     reduce motion and no staff cue's lit, else
 --     StadiumLedPatterns.idle; none with no step, the runs keeping the wall's own pattern), and the level: the frame's
 --     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step), lifted on each hit
 --     (VenueLevel.hit: each accepted strobe where there's a room row, each beat of the heads' grid on BASELINE, at most
@@ -190,9 +191,10 @@ local function stripsWrite(
 	end
 end
 
--- the ring runs' patterns this frame, nil where the room's shaped levels (roomLed, not flat over the runs), reduce
--- motion or a staff cue's lit show instead (shown false), or the track has no energy step: the patterns idle then. A
--- flat room row leaves the runs to the patterns, read before the strips' hit lifts the room's levels
+-- the ring runs' patterns this frame, nil where the room's shaped levels (roomLed, not flat over the runs: the decision
+-- StadiumLedPatterns.roomWins holds for each bar), reduce motion or a staff cue's lit show instead (shown false), or the
+-- track has no energy step: the patterns idle then. A flat room row leaves the runs to the patterns, read before the
+-- strips' hit lifts the room's levels
 local function ringLevels(
 	ringLeds: RigStadiumSetup.RingLeds?,
 	roomLed: { [string]: { number } }?,
@@ -206,9 +208,8 @@ local function ringLevels(
 		return nil
 	end
 	local patterns = ringLeds.patterns
-	local roomWins = roomLed ~= nil and not StadiumLedPatterns.flat(patterns, roomLed)
-	local now = if not roomWins and shown then StadiumLedSeams.stepAt(ringLeds.steps, track, pos) else nil
-	if now == nil then
+	local now = if shown then StadiumLedSeams.stepAt(ringLeds.steps, track, pos) else nil
+	if StadiumLedPatterns.roomWins(patterns, roomLed, track, now) or now == nil then
 		StadiumLedPatterns.idle(patterns, dt)
 		return nil
 	end

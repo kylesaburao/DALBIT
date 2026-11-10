@@ -9,7 +9,9 @@
 -- only on bar lines with no random draw, each run's flashes at most Show.Flash.MaxRate a second over whole tracks at
 -- the highest tempo TrackData holds and over a long build and drop at it, at 60 frames a second and on uneven frames,
 -- the energy steps EnergyStep's with the bars of each stretch counted, the emitter limit's rules (b1's), a flat room row
--- told from a shaped one (FlatSpread) and the cap held as frames switch between the patterns and a shaped room row. Reduce
+-- told from a shaped one (FlatSpread), the room-or-patterns decision held for a bar (made again at once when the row or
+-- the track changes), and the cap held as frames switch between the patterns and a shaped room row and as a room field
+-- crosses FlatSpread every few frames, with at most one switch a bar. Reduce
 -- motion, the room's levels and a staff cue taking precedence are the session's (studio/club/tests/stadium_render_leds.luau). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/stadium_led_patterns.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
@@ -95,6 +97,8 @@ local function nowOf(step: Step, beat: number, stepBar: number, buildStep: numbe
 		step = step,
 		buildStep = if buildStep ~= nil then buildStep else 1,
 		stepBar = stepBar,
+		bar = math.floor(beat / SECTIONS.BarBeats),
+		inBars = true,
 	}
 end
 
@@ -515,6 +519,96 @@ test("switching between the patterns and a shaped room row keeps every run withi
 		local most, total = busiest(c)
 		print(`      {key}, uneven {uneven}: {switches} switches, {total} flashes, at most {most} a run a second`)
 		check(switches > 0 and total > 0 and most <= MAX_RATE, `at most {MAX_RATE} a second ({most})`)
+	end
+end)
+
+test(
+	"the room-or-patterns decision holds for a bar, and is made again at once when the row or the track changes",
+	function()
+		local p = newPatterns()
+		local flatRoom, shapedRoom = roomOf(p, V.FlashFrom, false), roomOf(p, V.FlashFrom, true)
+		local barBeats = SECTIONS.BarBeats
+		local first, second = nowOf(STEP.Groove, MID, 0), nowOf(STEP.Groove, barBeats + MID, 1)
+		check(not StadiumLedPatterns.roomWins(p, flatRoom, "a", first), "a flat row at the bar's start: the patterns")
+		check(
+			not StadiumLedPatterns.roomWins(p, shapedRoom, "a", first),
+			"a shaped row later in the bar: still the patterns"
+		)
+		check(
+			StadiumLedPatterns.roomWins(p, shapedRoom, "a", second),
+			"the next bar's first frame decides again: the room"
+		)
+		check(StadiumLedPatterns.roomWins(p, flatRoom, "a", second), "a flat row later in that bar: still the room")
+		check(not StadiumLedPatterns.roomWins(p, nil, "a", second), "the row going: the patterns at once")
+		check(
+			StadiumLedPatterns.roomWins(p, shapedRoom, "a", second),
+			"a shaped row appearing mid bar: the room at once"
+		)
+		check(not StadiumLedPatterns.roomWins(p, flatRoom, "b", second), "a new track decides at once: the patterns")
+		check(StadiumLedPatterns.roomWins(p, shapedRoom, "b", nil), "with no step it decides every frame")
+		check(not StadiumLedPatterns.roomWins(p, flatRoom, "b", nil), "with no step it decides every frame again")
+		local outro = table.clone(second)
+		outro.inBars = false
+		check(StadiumLedPatterns.roomWins(p, shapedRoom, "b", outro), "leaving the section map's bars decides again")
+	end
+)
+
+test("a room field crossing FlatSpread every few frames switches at most once a bar, within MaxRate", function()
+	local key, bps = fastest()
+	check(bps > 0, "TrackData has a tempo")
+	-- frames each side of a crossing, in turn
+	local SPANS: { number } = { 1, 2, 3, 4, 5 }
+	for _, uneven in { false, true } do
+		local steps = StadiumLedSeams.steps(TrackData, SECTIONS, function() end)
+		local p = newPatterns()
+		local c = newCounter(p)
+		local hits = VenueLevel.newHit()
+		-- the room's levels sit at FlashFrom, so only the patterns' rises count: the room's own flashes are its strobe
+		-- guard's. The crossing side has one sample twice FlatSpread above the rest
+		local under, over = roomOf(p, V.FlashFrom, false), roomOf(p, V.FlashFrom, false)
+		over[p.runs[1].id][1] = V.FlashFrom + 2 * V.FlatSpread
+		local duration = TrackData[key].duration
+		local t, i, spanAt, left, flat = 0, 0, 1, SPANS[1], true
+		local lastWins: boolean? = nil
+		local barKey, inBars, switchesInBar, crossings, switches, most = -1, false, 0, 0, 0, 0
+		while t < duration do
+			local dt = dtAt(i, uneven)
+			t += dt
+			i += 1
+			left -= 1
+			if left <= 0 then
+				flat, crossings = not flat, crossings + 1
+				spanAt = spanAt % #SPANS + 1
+				left = SPANS[spanAt]
+			end
+			local now = StadiumLedSeams.stepAt(steps, key, t)
+			assert(now ~= nil, "a logged track has a step at every time")
+			if now.bar ~= barKey or now.inBars ~= inBars then
+				barKey, inBars, switchesInBar = now.bar, now.inBars, 0
+			end
+			local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH, 1 / MAX_RATE) :: number
+			local room = if flat then under else over
+			local wins = StadiumLedPatterns.roomWins(p, room, key, now)
+			if lastWins ~= nil and wins ~= lastWins then
+				switches += 1
+				switchesInBar += 1
+				most = math.max(most, switchesInBar)
+			end
+			lastWins = wins
+			if wins then
+				StadiumLedPatterns.idle(p, dt)
+				count(c, room, dt)
+			else
+				count(c, StadiumLedPatterns.frame(p, now, dt, hit), dt)
+			end
+		end
+		local busiestRun, total = busiest(c)
+		print(
+			`      {key}, uneven {uneven}: {crossings} crossings, {switches} switches (at most {most} a bar), {total} flashes, at most {busiestRun} a run a second`
+		)
+		check(crossings > switches and switches > 0, "the field crosses far more often than the runs switch")
+		check(most <= 1, `at most one switch a bar ({most})`)
+		check(total > 0 and busiestRun <= MAX_RATE, `at most {MAX_RATE} a second ({busiestRun})`)
 	end
 end)
 
