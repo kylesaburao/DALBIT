@@ -20,11 +20,23 @@ tests and the gate, one Play per batch through the director.
 
 1. **The stadium crowd fills fast and stands like a crowd** (brief 56 item 70; the user: "Yes, queue it"). Brief 58's
    playtest saw 48 in the stadium after about 17 minutes against 120 at Full, spread thinly over the floor. Find why
-   the fill is slow and the spread thin, and fix both so the crowd reaches the Full count promptly and gathers densest
-   toward the stage. ECLIPSE's crowd stays identical.
+   the fill is slow and the spread thin, and fix both. ECLIPSE's crowd stays identical. The user's answers (2026-11-10):
+   - **Fill in about 2 minutes** (the user: "About 2 minutes"): the stadium alone arrives at about one a second through
+     its four gates, so Full (120) fills in about 2 min; ECLIPSE keeps its 0.25 a second. b1 found each body built
+     synchronously on the venue's 0.2 s clock, stalling the runner; the build moves off that clock.
+   - **Fill from the stage out** (the user: "Fill from the stage out"): arrivals take the spots nearest the round stage
+     first, packed tight there and looser further out; a part-full crowd packs round the stage, and Full still reaches
+     the back of the floor with the walk lanes kept. (Brief 46 chose "spread across the floor" over a crush; this keeps
+     the full floor at Full.) Floor-spot test limits that aren't the user's answers change to fit this.
 2. **The laser clean-up** (b1's open items in `docs/builders/b1.md`): split LaserPlan and the large Seoul production
    files before adding to them; the Edge posts and bar units (brief 51 items 48, 49); the flash gaps outside
    `FlashGuard.emitter`; the dead LaserGroups and rapid_fire code. No visible change except items 48 and 49.
+   - **Bar units on all four sets** (the user, 2026-11-10: "Bars on all four sets"): brief 51 item 48's slim bar with a
+     row of lenses, in today's housing finish, on the stadium's Centre posts, ECLIPSE's Booth and Walls sets (re-housed
+     from today's yoke; brief 55 item 24's top flange stays) and the new Edge posts (item 49). Turns: Seoul Production
+     and Building Lower/Eclipse.
+   - The flash gaps: b1 found them closed by b2's lamp commits (8f96da80, 56e0639b); only the dead `RoomMath` code is
+     left, and the dead-code branch removes it.
 3. **The fork's foot connector makes physical sense** (brief 56 item 68, its spec as written there): a bronze knuckle
    shoe with a socket on the branch's own axis, on a bearing plate wholly on the pier's head within the ring beam's top,
    bolt caps in a regular pattern; the top shoes under the edge beam checked and fixed the same way.
@@ -41,3 +53,35 @@ tests and the gate, one Play per batch through the director.
 
 - **The roof's part budget rises as needed** (the user: "Raise as needed"). b2 reports the new count; the place cap
   (about 500,000) is the only hard limit.
+- **The plan the user judged** (2026-11-10): b3's top-down drawing of the mouth, two panels (today; proposed), local
+  capture `scratchpad/b3/arrival-mouth-plan.png` (not kept). It shows today's edge running out to SKY GATE, the mirrored
+  edge, a dashed return beam from the mirrored end to SKY GATE, and the strip between them shaded. Numbers (b2's probe on
+  main): the mouth spans 227.15 to 312.85 in bearing, already symmetric in its springs and height; its plan ends at r
+  262.31 at GUST and 306.82 at SKY GATE; mouth crown r 282.0. The mirrored end sits 44.5 studs short of SKY GATE's tower
+  edge and 48.75 short of its face.
+- **Smooth mirrored curve** (the user: "Smooth curve"): R = 262.31 + 19.69 sin(pi s) over the mouth, one arc through
+  the entrance axis with no bend; the GUST half moves out by up to 4.7 studs, and GUST's forks with it.
+- **The strip between the mirrored edge and SKY GATE is open sky** (the user: "Open sky"): bronze beams from SKY GATE
+  cross it and carry the return beam, so the structure shows; the dry zone shrinks and rain falls there.
+- **A level return beam** closes the roof from the mirrored end round to SKY GATE's tower edge, in the mouth edge's
+  section; SKY GATE's roof spring stays on its face as the return's root.
+- **The return's tip is a cantilever from SKY GATE with a bronze knee brace to the face below** (the user: "Cantilever
+  + knee brace"): all of its support comes from the tower.
+- **The warm line light runs unbroken** along the mirrored edge and on along the return beam (the user: "Yes,
+  unbroken").
+- **Owners:** b2 the roof, the return, SKY GATE's beams and knee brace and `seoul_towers_roof_seat` (s4's area, no
+  builder this session); b3 the wall's arch re-centred to 227.15 to 312.85, piers and drops mirrored, forks re-landed on
+  the new edge. b3's wall half merges first, or both together (b2 and b3's agreed order). The movement-data procedure
+  applies (SeoulShowPlan is a numerics input). Turns: Stadium, Production, Towers.
+- **The director's calls on the wall half** (b3's survey, 2026-11-10; for the user to overrule): the arch springs at
+  227.158 and 312.842, centred on 270; the piers under the arch mirror (252 newly dropped, 56 built piers to 55). GUST's
+  terrace end screen stops its sill and glass on the arch beam's top where they meet, as the louvres do. Forks 252 and
+  288, left with a 2.24-stud gap under their feet, get a bronze saddle from the arch beam's top to the ring beam, like
+  the pier saddles (item 68's intent). Forks 258, 264, 270, 276 and 282 already mirror and stay.
+- **The return beam lands on SKY GATE's tower edge, not along the ray** (the user, 2026-11-10: "As it can be built", on
+  b2's three-panel drawing, local capture `scratchpad/b2/arrival-return-options.png`, not kept). The first drawing ran
+  the return straight out along the 312.85 ray to SKY GATE's tip; a level beam there would need a 9-stud fold in the
+  deck beside it. Instead the level return runs from the mirrored end (r 262.31 at 312.85) to SKY GATE's tower edge
+  further round (`RETURN_LANDING_DEG` 319.5, landing r 268.64, about 32.8 studs long), and the deck stays smooth. The
+  open-sky wedge runs from the return to SKY GATE's nose, crossed by three bronze beams from the face (about 29.6, 21.8
+  and 17.6 studs); the tip is the cantilever with a knee brace.
