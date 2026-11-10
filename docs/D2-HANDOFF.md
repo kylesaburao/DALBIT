@@ -43,8 +43,8 @@
   - b2's roof changes: 14 uplights per mouth beam, one per clear window.
 
 **Version 2 is LIVE in MOONLIGHT (2026-11-09) from main 6a7f2ea7.** Stadium 16,482, Towers 70,594, place 396,945;
-gates pass and the Play is clean (white lines in the show, breathing 0.25 to 0.60 outside events). The user is to save
-and publish. Its history follows.
+gates pass and the Play is clean (white lines in the show, breathing 0.25 to 0.60 outside events). The user published
+it (2026-11-09). Nothing of d2's is in flight; TestPlace3 is free. Its history follows.
 
 **Version 2, started 2026-11-09 after the compaction** (the user: "You need to be compacted first before starting v2").
 - d1, b1 and b2 have shut down. A re-review of b2's area (StadiumStrips, SeoulRoom) goes to a fresh `reviewer` that
