@@ -17,10 +17,12 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
         tower edges' end radii, so the mouth's plan reaches mouth_r at its middle;
       - the arrival mouth (the one whose middle bearing is params.arrival_axis) is symmetric about that axis: rB = rA,
         so R = rA + (mouth_r - rA) sin(pi s) and its counter-clockwise end E stands at rA on the next tower edge's start
-        ray. From E the return, a level straight chord, runs to J, the first point of the next tower's edge chain at
-        or past params.return_landing; between that ray and J's bearing R is the chord's radius (RETURN_KIND), and the
-        tower edge starts at J (tower_edge; the seat's own edge keeps its whole chain). R stays single-valued and
-        continuous at E and J.
+        ray. From E the return, a level straight chord, runs to J on the next tower's edge chain (landing): the
+        chain's chord arriving at the first point, from its clockwise end, that stands params.landing_gap off the
+        corner toward E of one of that tower's exposed rig members (Seat.members) runs along that member's side, and
+        J is its middle; between E's ray and J's bearing R is the chord's radius (RETURN_KIND), and the tower
+        edge starts at J, the chord it falls on cut there (tower_edge; the seat's own edge keeps its whole chain). R
+        stays single-valued and continuous at E and J.
     The edge height Z(theta): a tower's deck_z all along its edge and along a return to it; across a mouth
       Z = lerp(zA, zB, s) + (mouth_crown_z - lerp(zA, zB, 1/2)) A(s),
       A(s) = ((sin(pi s) + e) ** q - e ** q) / ((1 + e) ** q - e ** q), q = arch_power and e = arch_ease,
@@ -56,6 +58,7 @@ API
         of a tower a return lands on, the direction it leaves E by)
     slot_edge(root, outlines, a_right, a_left, slot, step, sag, keep_off=()) -> the tower edge chain (keep_off
       [(polygon, gap)]: each polygon the chain also stays gap outside); chord_clear(outlines, a, b)
+    landing(chain, members, p, gap) -> (index, J): where a return from p lands on a tower edge chain (above)
     near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, boundary_distance (its size),
     polygon_area, convex_ccw, rect_corners, prism_distance, plan_distance, plan_box and boxes_within (plan_distance's
     box test); Fan(root, chain): a chain's chords by bearing (the tower edges' radius)
@@ -69,6 +72,7 @@ from typing import NamedTuple, Optional, Sequence
 
 Point2 = tuple[float, float]
 Point3 = tuple[float, float, float]
+Member = tuple[Point2, Point2, Point2]   # an exposed rig member's face toward the stage: its plan ends and outward normal
 
 TURN = 2.0 * math.pi
 EPS = 1e-9
@@ -84,6 +88,8 @@ BOX_MARGIN = 1e-6         # studs: boxes_within's allowance past its tolerance
 FAN_MAX_REACH = 100.0     # a chord longer than this many times its nearer end's radius sends its chain to a whole scan
 ROOT_KIND, SPINE_KIND, TOWER_KIND, MOUTH_KIND, RETURN_KIND = "root", "spine", "tower", "mouth", "return"
 ARRIVAL_TOL = 1e-6        # radians: the arrival mouth's middle bearing lies this close to params.arrival_axis
+LANDING_TOL = 1e-3        # studs: a chain point this close to gap off a member's corner rounds it (slot_edge's
+                          # bisection lands far closer)
 RIGHT, LEFT = "right", "left"   # a tower edge's clockwise and counter-clockwise ends, seen from the root
 SPINE = "spine"
 
@@ -105,7 +111,8 @@ class Params(NamedTuple):
     outline_band: float = 0.0    # the outline window's reach in from the outline, studs of arc at most (module docstring)
     outline_slope: float = 0.0   # that window's half-width in arc per stud in from the outline
     arrival_axis: Optional[float] = None     # the entry axis (plan radians): its mouth is mirrored and has a return
-    return_landing: Optional[float] = None   # the bearing (plan radians) the return lands on the next tower's edge at
+    landing_gap: Optional[float] = None      # the tower edge's gap off an exposed member's face: the return lands on
+                                             # the stretch of the next tower's edge running this far off one (landing)
 
 
 class Seat(NamedTuple):
@@ -118,6 +125,7 @@ class Seat(NamedTuple):
     spine_angle: float
     deck_z: float
     spine_start: Optional[Point2] = None   # where the spine starts when it doesn't start at the tower edge (a beam)
+    members: Sequence[Member] = ()         # the exposed rig members standing in the roof's band (a return lands on one)
 
 
 # --------------------------------------------------------------------------------------------- plane helpers
@@ -453,6 +461,20 @@ def polygon_distance(poly: Sequence[Point2], p: Point2) -> float:
     return -best if point_in_polygon(poly, p) else best
 
 
+def landing(chain: Sequence[Point2], members: Sequence[Member], p: Point2, gap: float) -> tuple[int, Point2]:
+    """Where a return from plan point p lands on a tower edge chain: each member's corner toward p (the nearer end of
+    its front face); the first chain point, from the chain's clockwise end, standing gap off one of them (within
+    LANDING_TOL: the edge rounding that corner) ends the chord the return lands on, along the member's side; J that
+    chord's middle. Returns (that point's index, J)."""
+    corners = [min((m[0], m[1]), key=lambda c: math.dist(c, p)) for m in members]
+    hits = [i for i, c in enumerate(chain)
+            if i > 0 and any(abs(math.dist(c, k) - gap) <= LANDING_TOL for k in corners)]
+    if len(hits) == 0:
+        raise ValueError("seoul_roof_geom: the tower edge rounds no exposed member's corner %g off it" % gap)
+    a, b = chain[hits[0] - 1], chain[hits[0]]
+    return hits[0], ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+
+
 # --------------------------------------------------------------------------------------------- the shell
 class _Edge(NamedTuple):
     chain: list[Point2]    # the tower edge, from its clockwise (right) end
@@ -538,27 +560,23 @@ class Shell:
     def _find_returns(self) -> dict[int, _Return]:
         """{k: its return} for the arrival mouth k (params.arrival_axis), whose next tower's edge is cut to start at
         J; {} without an arrival axis."""
-        axis, landing = self.params.arrival_axis, self.params.return_landing
+        axis, gap = self.params.arrival_axis, self.params.landing_gap
         if axis is None:
             return {}
-        if landing is None:
-            raise ValueError("seoul_roof_geom: an arrival axis needs a return landing")
+        if gap is None:
+            raise ValueError("seoul_roof_geom: an arrival axis needs a landing gap")
         n = len(self.edges)
         k = min(range(n), key=lambda m: abs(math.remainder(self._mouth_mid(m) - axis, TURN)))
         if abs(math.remainder(self._mouth_mid(k) - axis, TURN)) > ARRIVAL_TOL:
             raise ValueError("seoul_roof_geom: no mouth's middle lies on the arrival axis %g" % axis)
         nxt = (k + 1) % n
         e, key = self.edges[nxt], self.seats[nxt].key
-        want = ccw_from(e.a0, landing)
-        if want > e.span:
-            raise ValueError("seoul_roof_geom: the return's landing %g lies off %s's edge" % (landing, key))
-        at = next(m for m, p in enumerate(e.chain) if ccw_from(e.a0, self.bearing(p)) >= want - EPS)
-        j = e.chain[at]
-        if ccw_from(e.a0, self.bearing(j)) >= ccw_from(e.a0, self.seats[nxt].spine_angle):
-            raise ValueError("seoul_roof_geom: the return's landing %r lies at or past %s's spine" % (j, key))
         ra = math.dist(self.root, self.edges[k].chain[-1])
         point_e = (self.root[0] + ra * math.cos(e.a0), self.root[1] + ra * math.sin(e.a0))
-        self.edges[nxt] = self._chain_edge(e.chain[at:])
+        at, j = landing(e.chain, self.seats[nxt].members, point_e, gap)
+        if ccw_from(e.a0, self.bearing(j)) >= ccw_from(e.a0, self.seats[nxt].spine_angle):
+            raise ValueError("seoul_roof_geom: the return's landing %r lies at or past %s's spine" % (j, key))
+        self.edges[nxt] = self._chain_edge([j] + e.chain[at:])
         return {k: _Return(point_e, j, e.a0, ccw_from(e.a0, self.bearing(j)))}
 
     def _mouth_mid(self, k: int) -> float:

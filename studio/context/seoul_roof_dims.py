@@ -34,9 +34,9 @@ SPINE_CLAD = 0.6          # the spines' oak cladding round the truss's steel sec
 MOUTH_SWELL = 30.0        # each mouth's edge reaches this far past the drum's fins (finR) at its crown (answer 129)
 DRY_MARGIN = 8.0          # the mouths' edges stay at least this far outside the fins' outer radius (dry under the roof)
 # brief 59 item 4 (the user): the arrival mouth is mirrored about the entry axis (seoul_stadium_dims.ARRIVAL), and a
-# level return in the mouth edge's section runs from its end to the next tower's edge (SKY GATE's), landing on the
-# edge's first point at or past this bearing; the strip between them is open sky
-RETURN_LANDING_DEG = 319.5   # archive degrees
+# level return in the mouth edge's section runs from its end to the next tower's edge (SKY GATE's), landing mid-way
+# along the stretch of that edge running BEAM_GAP off the exposed rig member face that faces the mouth's end (SKY GATE's
+# portal column, seoul_roof_geom.landing); the strip between them is open sky
 
 # --- the surface's evaluation (seoul_roof_geom) ----------------------------------------------------------------------
 SMOOTH_MAX_DEG = 180.0    # the angular smoothing's half-width at the centre, falling to 0 at the nearest edge

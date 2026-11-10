@@ -110,7 +110,8 @@ def _arrival_mouth(s):
 
 def test_arrival(ctx):
     """Brief 59 item 4: the arrival mouth mirrored about the entry axis; its level return from E (its clockwise end's
-    radius) to J (the tower edge's first point at or past dims.RETURN_LANDING_DEG); roof_edge starting at J."""
+    radius) to J (the middle of the tower edge's stretch BEAM_GAP off the exposed member face facing E most: SKY
+    GATE's portal column); roof_edge starting at J."""
     s = roof.shell(ctx)
     k = _arrival_mouth(s)
     nxt = (k + 1) % len(s.seats)
@@ -127,9 +128,12 @@ def test_arrival(ctx):
           "E stands at the mouth's clockwise end's radius (%.2f)" % math.dist(s.root, e))
     full = list(s.seats[nxt].edge)
     check(abs(s.bearing(e) - s.bearing(full[0])) < TOL, "E is on the tower edge's start ray")
-    past = [p for p in full if stadium.wrap(stadium.archive_angle(ctx, p) - dims.RETURN_LANDING_DEG) >= -TOL]
-    check(len(past) > 0 and j == past[0], "J is the tower edge's first point at or past the landing (archive %.2f)"
-          % stadium.archive_angle(ctx, j))
+    gap = min(geom._point_segment(j, m[0], m[1]) for m in s.seats[nxt].members)
+    landed = geom.landing(full, s.seats[nxt].members, e, dims.BEAM_GAP)
+    check(math.dist(landed[1], j) < TOL and s.tower_edge(nxt) == [j] + full[landed[0]:],
+          "J is where the return lands on the tower edge (archive %.2f, r %.2f), the edge cut there"
+          % (stadium.archive_angle(ctx, j), math.dist(s.root, j)))
+    check(gap >= dims.BEAM_GAP - TOL, "J stands at least BEAM_GAP off the members' faces (%.4f)" % gap)
     ret = roof.roof_return(ctx)
     check(set(ret) == RETURN_KEYS, "roof_return's keys: %s" % sorted(ret))
     deck = s.seats[nxt].deck_z
@@ -172,7 +176,7 @@ def _arrival_tower(s):
 
 def test_return_smooth(s, e, j):
     """No crease across E's and J's rays beyond the worst the roof had at its springs without the return."""
-    plain = geom.Shell(s.root, s.seats, s.params._replace(arrival_axis=None, return_landing=None))
+    plain = geom.Shell(s.root, s.seats, s.params._replace(arrival_axis=None, landing_gap=None))
     rays = [a for edge in plain.edges for a in (edge.a0, edge.a0 + edge.span)]
     worst = max(_crease(plain, a, share) for a in rays for share in CREASE_SHARES)
     for name, p in (("E", e), ("J", j)):
