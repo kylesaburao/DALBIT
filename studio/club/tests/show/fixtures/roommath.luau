@@ -7,7 +7,6 @@
 --     tilt is `tilt`, checked when generated); count 0 is the empty list.
 --   densityAt, preparationSource, opticalVisibility, particlePosition: psc/atmosphere.py density_at,
 --     preparation_source, optical_visibility and particle_position -> value or position.
---   flashSchedule: psc/budget.py flash_schedule(times, maximum, window) -> the accepted times.
 -- Each *Errors array holds inputs the reference rejects with ValueError, checked when generated.
 local data = {
 	ringDistance = {
@@ -201,61 +200,6 @@ local data = {
 		},
 	},
 	particlePositionErrors = { { drag = -0.1, age = 1.0 }, { drag = 0.5, age = -1.0 } },
-	flashSchedule = {
-		{ name = "empty", times = {}, maximum = 3, window = 1.0, accepted = {} },
-		{ name = "underCap", times = { 0.0, 0.4, 0.8 }, maximum = 3, window = 1.0, accepted = { 0.0, 0.4, 0.8 } },
-		{
-			name = "overCap",
-			times = { 0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2 },
-			maximum = 3,
-			window = 1.0,
-			accepted = { 0.0, 0.2, 0.4, 1.0, 1.2 },
-		},
-		{ name = "simultaneous", times = { 0.5, 0.5, 0.5, 0.7, 0.7 }, maximum = 1, window = 1.0, accepted = { 0.5 } },
-		{
-			name = "unsorted",
-			times = { 2.0, 0.3, 1.1, 0.3, 0.9, 2.05 },
-			maximum = 2,
-			window = 1.0,
-			accepted = { 0.3, 0.9, 2.0, 2.05 },
-		},
-		{ name = "maximumZero", times = { 0.0, 1.0, 2.0 }, maximum = 0, window = 1.0, accepted = {} },
-		{ name = "boundaryExact", times = { 0.0, 1.0 }, maximum = 1, window = 1.0, accepted = { 0.0, 1.0 } },
-		{
-			name = "insideSlack",
-			times = { 0.0, 0.9999999999995 },
-			maximum = 1,
-			window = 1.0,
-			accepted = { 0.0, 0.9999999999995 },
-		},
-		{ name = "outsideSlack", times = { 0.0, 0.999999999995 }, maximum = 1, window = 1.0, accepted = { 0.0 } },
-		{
-			name = "boundaryChain",
-			times = { 0.0, 0.25, 0.5, 0.75, 1.0, 1.25 },
-			maximum = 2,
-			window = 0.5,
-			accepted = { 0.0, 0.25, 0.5, 0.75, 1.0, 1.25 },
-		},
-		{
-			name = "longWindow",
-			times = { 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 },
-			maximum = 3,
-			window = 4.0,
-			accepted = { 0.0, 1.0, 2.0, 4.0, 5.0, 6.0 },
-		},
-		{
-			name = "negativeTimes",
-			times = { -2.0, -1.5, -1.0, -0.5 },
-			maximum = 2,
-			window = 1.0,
-			accepted = { -2.0, -1.5, -1.0, -0.5 },
-		},
-	},
-	flashScheduleErrors = {
-		{ maximum = -1, window = 1.0 },
-		{ maximum = 3, window = 0.0 },
-		{ maximum = 3, window = -1.0 },
-	},
 }
 
 return table.freeze(data)

@@ -182,11 +182,11 @@ end
 -- since the fixture stands in for them with the same keys)
 local production: RigTypes.StadiumProduction = { Names = Fixture.Stadium.Names, Fixtures = {} }
 local todayCount = 0
-local planRows: { RigTypes.PlanRow } = {}
+local planRows: { RigTypes.StadiumRow } = {}
 for _, row in SeoulPlan.Production.Fixtures do
-	local set = (row :: RigTypes.StadiumRow).Set
-	if set ~= nil then
-		table.insert(planRows, row)
+	local stadiumRow = row :: RigTypes.StadiumRow
+	if stadiumRow.Set ~= nil then
+		table.insert(planRows, stadiumRow)
 		continue
 	end
 	if row.Family == SeoulPlan.Production.Names.Family.Laser then
@@ -195,7 +195,7 @@ for _, row in SeoulPlan.Production.Fixtures do
 	table.insert(production.Fixtures, row)
 end
 for _, row in Fixture.Stadium.Fixtures do
-	table.insert(production.Fixtures, row :: RigTypes.PlanRow)
+	table.insert(production.Fixtures, row :: RigTypes.StadiumRow)
 end
 local warn, said = collect()
 local emitters = RigRows.stadium(production, STADIUM, NAMES, warn)
@@ -372,7 +372,7 @@ do
 	local wrongAim = table.clone(Fixture.Stadium.Fixtures[1])
 	wrongAim.Aim = NAMES.Aim.Rim
 	local w, s = collect()
-	local rows: { RigTypes.PlanRow } = { bad :: RigTypes.PlanRow, wrongAim :: RigTypes.PlanRow }
+	local rows: { RigTypes.StadiumRow } = { bad :: RigTypes.StadiumRow, wrongAim :: RigTypes.StadiumRow }
 	local out = RigRows.stadium({ Names = Fixture.Stadium.Names, Fixtures = rows }, STADIUM, NAMES, w)
 	check(
 		#out == 0 and #s == 2,
