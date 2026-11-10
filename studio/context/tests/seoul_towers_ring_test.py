@@ -8,9 +8,9 @@ where a corner moves one); the beam's cap covers the whole beam band with its to
 ceiling and the ring's roof lose exactly the beam's band; an end carried on to the drum's outer line lands on it, over
 the joint's opening; the glass cuts lie apart, one per pier; no two of a pier's solids overlap; the show band at the
 drum's concourse roof line, reaching the drum's outer line at each end but where it stops SET short of the end runs'
-glazing; the band's, louvres' and grooves' strips each clockwise, the louvre strip on its blade's inner edge short of
-the glass, the groove strip in its groove, the band's carriers clear of the piers and louvres, the plinth fluted; and
-each ring's run number its joint's gallery's.
+glazing, the neck's roof or a drum pier; the band's, louvres' and grooves' strips each clockwise, the louvre strip on
+its blade's inner edge short of the glass, the groove strip in its groove, the band's carriers clear of the piers and
+louvres, the plinth fluted; and each ring's run number its joint's gallery's.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_ring_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -157,17 +157,35 @@ def show_cases(ctx, plan, piers):
     check(b1 == ctx.z(dims.CONCOURSE_ROOF_TOP) and b1 - b0 == WL.BAND_H and b1 < under - RP.LIGHT_T,
           f"{key}: the band {b0} to {b1} at the drum's concourse roof line, under the beam's light "
           f"({under - RP.LIGHT_T})")
-    pieces = RP.band_pieces(plan, -RP.LINE_T, 0.0)
+    stops = RP.band_obstacles(ctx, plan)
+    pieces = RP.band_pieces(plan, -RP.LINE_T, 0.0, stops)
     drum = LY.ccw(RP.drum_line(plan))
-    reach = [min(LY.seg_dist(q, drum[k], drum[(k + 1) % len(drum)]) for q in piece for k in range(len(drum)))
-             for piece in pieces]
-    runs = RP.band_runs(plan)
-    gap = min(DL.clearance(piece, r) for piece in pieces for r in runs)
-    ends = sum(1 for d in reach if d <= LY.SET)
-    check(gap >= LY.SET - LY.EPS and ends >= 1,
-          f"{key}: the band reaches the drum's outer line at {ends} pieces, at least SET from the end runs' glazing "
-          f"({gap:.3f})")
-    band = RP.band_samples(plan)
+    obstacles = RP.band_runs(plan) + stops
+    gap = min(DL.clearance(piece, r) for piece in pieces for r in obstacles)
+    chain = RP.outer_chain(plan)
+    line = LY.ccw(plan["end_line"])
+    rank = {"end line": 0, "stop": 1, "drum": 2}
+    ends = {}
+
+    def near(piece, poly):
+        return min(LY.seg_dist(q, poly[k], poly[(k + 1) % len(poly)]) for q in piece for k in range(len(poly)))
+
+    for piece in pieces:
+        end = chain.nearest(RP.centroid(piece)) > chain.length / 2
+        if near(piece, drum) <= LY.SET:
+            kind = "drum"
+        elif min(DL.clearance(piece, r) for r in obstacles) <= 2 * LY.SET:
+            kind = "stop"
+        elif near(piece, line) <= LY.SET:
+            kind = "end line"
+        else:
+            continue
+        ends[end] = max(ends.get(end, kind), kind, key=rank.get)
+    check(gap >= LY.SET - LY.EPS and len(ends) == 2,
+          f"{key}: the band's ends on the drum's outer line, SET short of what stops them, or on the end line where "
+          f"the neck's roof stops it carrying on ({ends}), at least SET from the end runs' glazing, the neck's roof "
+          f"and the drum's piers ({gap:.3f})")
+    band = RP.band_samples(plan, stops)
     bay = plan["ring"]["pier_pitch"] / 2
     turns = _turns(plan, [c for c, _, _ in band])
     check(0 < len(band) <= CHUNK and all(a > b for a, b in zip(turns, turns[1:]))
@@ -191,7 +209,7 @@ def show_cases(ctx, plan, piers):
     check(all(a > b for a, b in zip(turns, turns[1:])) and len(hit) == 0 and z1 == b0,
           f"{key}: {len(grooves)} groove strips clockwise, in the groove clear of the pier's solids ({hit}), up to "
           f"the band")
-    carriers = RP.band_carriers(plan, piers)
+    carriers = RP.band_carriers(plan, piers, stops)
     blades = [RP.louvre_poly(plan, p, nrm) for p, nrm, _ in spots]
     feet = [RP.rect(p, -RP.PIER_W / 2, RP.PIER_W / 2, 0.0, RP.PIER_D) for p in piers]
     clash = sum(1 for c in carriers for other in blades + feet if LY.overlap(c, other, LY.SET))
