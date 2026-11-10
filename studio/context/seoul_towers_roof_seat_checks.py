@@ -459,6 +459,7 @@ def checks(ctx, tables, roof, sources):
     towers = ST.tower_records(ctx, sources=sources)
     plans = RS.seat_plans(ctx, roof, towers, note=False)
     view = View(tables)
+    import seoul_towers_roof_brace as RB   # lazily: it imports this module at its top level
     return (check_shoes(ctx, roof, view, plans, tables) + check_seats(ctx, plans)
             + check_envelopes(ctx, roof, view, tables, towers) + check_slot(ctx, roof, plans)
-            + check_windows(tables, plans) + check_counts(view, plans))
+            + check_windows(tables, plans) + check_counts(view, plans) + RB.checks(ctx, tables, roof, view, plans))

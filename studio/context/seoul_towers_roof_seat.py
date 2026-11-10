@@ -173,6 +173,7 @@ ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW = "Id", "Role", "C", "S", "Yaw"         
 W_FACETS, W_Z0, W_Z1 = "facets", "z0", "z1"              # a window's fields (the rule's "Windows")
 P_TOWER, P_SHOES, P_HOLES, P_SLOT, P_WINDOW = "tower", "shoes", "holes", "slot", "window"   # a seat plan's fields
 P_RECESS, P_FILLS, P_PLAN, P_PIECES, P_OAK = "recess", "fills", "plan", "pieces", "oak"
+P_BEARER = "bearer"
 M_SEAT = "RoofSeat"                                      # the seat's model under the tower's
 SEAT_CHUNK = "%s_%d"     # a further chunk model of the seat's parts under M_SEAT (M_SEAT_2, ...), ST.CHUNK_CAP each
 PUT_MOST = 2             # the parts one put() serves at most (a glass triangle's two wedges)
@@ -595,42 +596,45 @@ def _clip(h, zs):
     return (h[0], h[1], z0, z1) if z1 > z0 else None
 
 
-def cuts_on(tower, lines, pairs, edge, zs, keep, spines=()):
-    """{edge of lines: (holes, slot)} on the edges keep(i) holds: the shoes' holes (shoe_holes, cut to heights zs) and
-    the roof edge's slot line (slot_lines, from the edge's points whose band reaches zs) on lines' outline."""
+def cuts_on(tower, lines, pairs, edge, zs, keep, spines=(), plates=()):
+    """{edge of lines: (holes, slot)} on the edges keep(i) holds: the shoes' and the bearer's plates' holes (shoe_holes,
+    cut to heights zs) and the roof edge's slot line (slot_lines, from the edge's points whose band reaches zs) on
+    lines' outline."""
     holes = {}
-    for shoe, _ in pairs:
-        for i, h in shoe_holes(tower, lines, shoe).items():
+    for box in [shoe for shoe, _ in pairs] + list(plates):
+        for i, h in shoe_holes(tower, lines, box).items():
             if keep(i) and (got := _clip(h, zs)) is not None:
                 holes.setdefault(i, []).append(got)
     slot = slot_lines(tower, lines, edge, keep, zs, band_reach(pairs), spines) if len(edge) >= 2 else {}
     return {i: (holes.get(i, []), slot.get(i, [])) for i in sorted(set(holes) | set(slot))}
 
 
-def seat_plan(tower, pairs, edge, recess=None, spines=(), root=None, oak_h=0.0):
+def seat_plan(tower, pairs, edge, recess=None, spines=(), root=None, oak_h=0.0, bearer=None):
     """A tower's seat plan (seat_plans) from its [(shoe, spring)], roof edge, recess plan (or None), the roof's spine
-    boxes (spine_boxes: the slot breaks where they pass), and the stage's root and the oak's depth (shoe_pieces; without
-    a root each shoe builds whole)."""
+    boxes (spine_boxes: the slot breaks where they pass), the stage's root and the oak's depth (shoe_pieces; without
+    a root each shoe builds whole), and its bearer under the roof's return (seoul_towers_roof_brace.Bearer or None:
+    the facade's holes take its plates)."""
+    plates = () if bearer is None else bearer.plates
     held = set() if recess is None else set(recess["held"])
     plain = RC.Lines(tower, {})
     everywhere = (-math.inf, math.inf)
-    parts = [(cuts_on(tower, plain, pairs, edge, everywhere, lambda k: k not in held, spines), everywhere)]
+    parts = [(cuts_on(tower, plain, pairs, edge, everywhere, lambda k: k not in held, spines, plates), everywhere)]
     rec = {}
     if recess is not None:
         w0, w1 = recess["window"][W_Z0], recess["window"][W_Z1]
         for zs in ((-math.inf, w0), (w1, math.inf)):
-            parts.append((cuts_on(tower, plain, pairs, edge, zs, lambda k: k in held, spines), zs))
+            parts.append((cuts_on(tower, plain, pairs, edge, zs, lambda k: k in held, spines, plates), zs))
         for row, r in enumerate(recess["rows"]):
             lines = RC.Lines(tower, r["profile"])
             got = cuts_on(tower, lines, pairs, edge, (r["z0"], r["z1"]), lambda i, e=lines.edges: e[i][0] in held,
-                          spines)
+                          spines, plates)
             if got:
                 rec[row] = got
     fills = [own_fill(tower, cuts, zs) for cuts, zs in parts if cuts]
     pieces = {s[ENV_ID]: (shoe_pieces(s, edge, root, oak_h) if root is not None
                           else [(box_rect(s), *box_z(s))]) for s, _ in pairs}
     return {P_TOWER: tower, P_SHOES: pairs, P_FILLS: fills, P_RECESS: rec or None, P_PLAN: recess, P_PIECES: pieces,
-            P_OAK: oak_of(edge, oak_h)}
+            P_OAK: oak_of(edge, oak_h), P_BEARER: bearer}
 
 
 def own_fill(tower, cuts, zs):
@@ -663,6 +667,8 @@ def seat_plans(ctx, roof, towers, note=True, recess=None):
     for shoe, spring in zip(shoes(ctx, roof), springs):
         by_key.setdefault(spring[SP_TOWER], []).append((shoe, spring))
     spines = spine_boxes(ctx, roof)
+    import seoul_towers_roof_brace as RB   # lazily: it imports this module at its top level
+    bearer_ids = TR.HouseIds()
     out = []
     for tower in towers:
         pairs = by_key.get(tower["key"], [])
@@ -673,8 +679,11 @@ def seat_plans(ctx, roof, towers, note=True, recess=None):
                 print(f"NOTE seoul_towers_roof_seat: {tower['key']} builds its {tower['source']} loft: no roof seat "
                       f"(the roof springs from the design towers)")
             continue
+        bearer, why = RB.bearer_of(ctx, roof, tower, bearer_ids)
+        if why is not None and note:
+            print(why)
         out.append(seat_plan(tower, pairs, list(roof.roof_edge(ctx, tower["key"])), recess.get(tower["key"]), spines,
-                             (ctx.root.x, ctx.root.y), oak_depth(roof)))
+                             (ctx.root.x, ctx.root.y), oak_depth(roof), bearer))
     return out
 
 
@@ -713,6 +722,10 @@ def _build(rows, plan, ids):
     for shoe, _ in plan[P_SHOES]:
         meta = rows.meta(shoe[ENV_ID], ST.GROUP, SHOE_ROLE, placement)
         _build_shoe(rows, shoe, plan[P_PIECES][shoe[ENV_ID]], meta, model)
+    bearer = plan[P_BEARER]
+    if bearer is not None:
+        import seoul_towers_roof_brace as RB   # lazily: it imports this module at its top level
+        RB.build(rows, bearer, rows.meta(bearer.id, ST.GROUP, RB.BEARER_ROLE, placement), model)
     lines = RF.Lines(tower)
     for fill in plan[P_FILLS]:
         _build_fill(rows, tower, lines, fill, put, plan[P_OAK])
