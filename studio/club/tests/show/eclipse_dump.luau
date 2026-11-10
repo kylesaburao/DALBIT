@@ -7,7 +7,9 @@
 -- key in LASER_KEYS. A line and its LASER_ line hold every value of the whole between them.
 -- The lines:
 --   KITSHOW and LASER_KITSHOW: Kit.ClubLife.Show in full; VENUESHOW: that the venue reads that same table;
---   ROOM and LASER_ROOM: every value EclipseRoom.build returns on the real Plan and Kit;
+--   ROOM and LASER_ROOM: every value EclipseRoom.build returns on the real Plan and Kit, its laserHost (when the engine
+--     takes ECLIPSE's lasers over) as the host's input alone: its kit is all of Kit, whose offline Enum stubs no
+--     iteration ends on, and its warn a function;
 --   per track of Kit.Sound.Party.Eclipse, through VenueTrack.compile in normal motion at the venue's flash cap:
 --     CUES and LASER_CUES: the compiled cue entries (the laser side their rows' laser rows);
 --     ONSETS and LASER_ONSETS: the flash onsets, the lasers' family on the laser side;
@@ -254,11 +256,21 @@ local function warnLine(m: string)
 	print("WARN " .. m)
 end
 
+-- the room as ROOM prints it: a copy whose laserHost, when there is one, holds only the host's input (the header's ROOM)
+local function roomView(r: any): { [any]: any }
+	local view = table.clone(r)
+	local host = r.laserHost
+	if host ~= nil then
+		view.laserHost = { input = host.input }
+	end
+	return view
+end
+
 local venue = Kit.ShowVenues.eclipse
 local room = EclipseRoom.build(Plan, Kit, warnLine)
 printPartition("KITSHOW", nil, Kit.ClubLife.Show)
 print("VENUESHOW", rawequal(venue.Show, Kit.ClubLife.Show))
-printPartition("ROOM", nil, room)
+printPartition("ROOM", nil, roomView(room))
 
 local deps: any = {
 	venueId = venue.Id,

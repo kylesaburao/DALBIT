@@ -35,8 +35,8 @@
 --     and the strips' flashes a second stay at or under the venue's Show.Flash.MaxRate;
 --   the ring runs' patterns (StadiumLedPatterns over StadiumLedSeams, their shapes studio/club/tests/show/stadium_led_patterns.luau):
 --     on a logged track a frame with no room row shows the patterns' levels on the rig's runs, not one unison level,
---     reduce motion holds them at LedPeak, a flat room row (one level on every run) leaves the runs to the patterns while
---     the bars and reveals keep its level, a shaped row in the same bar keeps that decision, and a shaped room row's
+--     reduce motion holds them at LedPeak, a flat room row (the runs' means alike) leaves the runs to the patterns while
+--     the bars and reveals keep its level, a row whose runs differ in the same bar keeps that decision, and such a row's
 --     levels win at the next bar; StadiumStrips.write shows the patterns'
 --     levels on the walls they hold and the room's on the rest, and lifts only the room's on a hit;
 local StadiumRenderKit = require("./StadiumRenderKit")

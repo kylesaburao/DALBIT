@@ -1,6 +1,7 @@
 --!strict
--- The stadium Towers classes' aim windows, derived (brief 51 items 69, 79, 83, 89, 93 and 94). Not a suite:
--- studio/club/tests/show/laser_aim_windows.luau calls it and asserts Kit's windows equal what it returns.
+-- The laser aim windows, derived (brief 51 items 69, 79, 83, 89, 93 and 94): the stadium's Towers classes, and ECLIPSE's
+-- Booth, Sheet and Stack classes (brief 55 items 5 and 12). Not a suite: studio/club/tests/show/laser_aim_windows.luau
+-- calls it and asserts Kit's windows equal what it returns.
 --
 -- Pan: LaserField.ahead admits a target when it is not behind the line through the lens square to its facing, the front
 -- half (item 93), so every class pans a quarter turn either side of its facing (LaserField.facingOf).
@@ -12,6 +13,10 @@
 -- sqrt(innerR^2 - r^2), for a lens facing the centre), or on the radial itself when it lies in the front half. Each
 -- lens keeps its own (Kit's LowRule Clearance, worked out at span build time by LaserAimWorld.clearanceLow); the
 -- class's most restrictive is reported.
+-- A venue without stands (ECLIPSE) has the crowd's floor as the halo's ellipse (LaserHeadroom's rule) and no wall face
+-- past it: the run is to the ellipse's farthest point inside the lens's front half (a stationary point of the squared
+-- distance round the ellipse, or where the ellipse crosses the front half's edge), the stationary points the roots of a
+-- trigonometric polynomial (below).
 --
 -- High: the exact maximum, over every shape on the menu (LaserNames.LevelOf and the venue sweep: every live laser is a
 -- member of every shape, LaserPlan), every meeting point (LaserField.meetPoint's hops at the layout's meetZ) and every
@@ -20,7 +25,13 @@
 -- each shape the moments where the elevation can peak are worked out from its field, then the engine draws exactly those
 -- moments and the lit beams are measured; no moment is sampled. The fit moves only a target's height, and on today's rig
 -- the one bound it applies to a lens under the ring rig is the cap at the rig's underside (rigLow): every lens stands over
--- the plane (asserted), and a target the terraces lift has the lower elevation the terrace guard below bounds. So:
+-- the plane (asserted), and a target the terraces lift has the lower elevation the terrace guard below bounds. In a venue
+-- with Clearance.Under (ECLIPSE: no ring rig) every lens stands at or over the plane (asserted), so the fit's lift to the
+-- plane leaves a beam at most level (the level guard below), and its cap at Under, which hangs on where the beam's
+-- stretch over the floor ends, is checked instead of solved: the same moments are drawn on the venue with no Under
+-- (input.uncapped), where nothing lowers a beam, and every shape's maximum there must stand at or under the class's
+-- measured maximum. Then nothing the cap lowers can pass it, and the class's maximum is exact; a class where some shape's
+-- uncapped maximum passes it isn't, and is returned with that shape (Window.inexact), not as a window to assert. So:
 --   fan moves       -- a fan beam's target sits at its own pitch at the meeting point's distance: its elevation is that
 --                   -- pitch, or capped, atan2(rigLow - lens, distance * cos(pitch)); both rise with the pitch. The peaks
 --                   -- are the moves' highest pitch offsets (energy 1, the cone open, each beam's sine at its top) and,
@@ -34,15 +45,19 @@
 --   arc shapes      -- joined fan, X and the venue sweep: each beam's target runs round a circle in plan at one height,
 --                   -- its angle the centre's plus the swing times sin(turn) (energy 1: the widest swing). The peaks are
 --                   -- the arc's ends, the circle's nearest and farthest points to the lens and the facing line's
---                   -- crossings
+--                   -- crossings. The venue sweep on an oval halo (ECLIPSE's) runs round the halo's ellipse instead: the
+--                   -- same, read in plan with y scaled by the halo's rx / ry, where the ellipse is a circle, and its
+--                   -- nearest and farthest points to the lens the ellipse's stationary points
 --   fixed shapes    -- crossfire, the star, the ceiling and grid ceiling at the top of their bob, the halo at every
 --                   -- place of its wave, the columns at every count of their turns, the group chase at every step
 --   bounded shapes  -- the light walls and the roof shapes (sunburst, vortex): an upper bound from the highest their
---                   -- targets can stand and the nearest they can stand in plan; derive fails if a bound reaches the
+--                   -- targets can stand (rigLow, else Under) and the nearest they can stand in plan (the wall face's
+--                   -- circle, else the halo's ellipse, or their mirror images); derive fails if a bound reaches the
 --                   -- class's maximum, so a bounded shape never binds
 -- Further upper bounds, each asserted under its class's maximum: a lens over rigLow (today's ring lenses) has every
 -- non-roof target under it; the terrace guard (a target the stands band lifts stands at most its top plus OverFloor over
--- the floor, no nearer than the band's inner circle).
+-- the floor, no nearer than the band's inner circle); the level guard (with Under: a beam the fit lifts to the plane is
+-- at most level).
 --
 -- API:
 --   LaserAims.derive(input) -> { [string]: Window }   each class's window, by aim class, for every class among the
@@ -50,7 +65,8 @@
 -- Window: pan, high (degrees), lenses (each live lens's Low by its id, degrees), and for the report low and lowId (the
 -- class's most restrictive lens's Low and the lens), highShape, highId and highHop (what binds High: the shape's key
 -- (LaserDraw.key), the lens and the meeting point's hop), shapes (each shape's maximum by its key, and whether it is the
--- engine's measure or a bound).
+-- engine's measure or a bound), and inexact (nil for an exact High; else the shape whose uncapped maximum passes it, and
+-- that maximum: the High lies between high and that value).
 -- Pure: no Roblox API; Kit's values come in through the layouts. Allocation: derive builds its records.
 local LaserDraw = require("../../../client/Show/Laser/LaserDraw")
 local LaserField = require("../../../client/Show/Laser/LaserField")
@@ -69,8 +85,11 @@ export type Input = {
 	raw: Layout,
 	-- the beats in a bar (Kit.LaserEngine.Sections.BarBeats)
 	barBeats: number,
+	-- the same emitters on the same anchors with no Clearance.Under: required where the layout's clearance has an Under
+	uncapped: Layout?,
 }
 export type ShapeMax = { value: number, id: string, hop: number, bound: boolean }
+export type Inexact = { shape: string, value: number }
 export type Window = {
 	pan: number,
 	low: number,
@@ -81,6 +100,7 @@ export type Window = {
 	highId: string,
 	highHop: number,
 	shapes: { [string]: ShapeMax },
+	inexact: Inexact?,
 }
 
 local SHAPE = LaserNames.Shape
@@ -88,6 +108,8 @@ local LEVEL = LaserNames.Level
 local TURN = 2 * math.pi
 -- studs: a probed target off the trajectory its shape's field gives by more than float rounding
 local TRAJ_EPS = 1e-6
+-- degrees: an uncapped maximum over the measured one by no more than float rounding is the same beam
+local ANGLE_EPS = 1e-9
 -- a coefficient this share of a polynomial's largest is rounding of a zero
 local COEF_EPS = 1e-12
 -- bisection steps: far past the 53 bits of a double, so the loop ends where the interval stops shrinking
@@ -316,6 +338,56 @@ local function linearTurns(a: number, b: number, k: number, out: { number })
 	table.insert(out, phase - spread)
 end
 
+-- an axis-aligned ellipse in plan: centre and semi-axes
+type Ellipse = { cx: number, cy: number, rx: number, ry: number }
+
+-- the ellipse's angles (its point (cx + rx cos a, cy + ry sin a)) where the squared plan distance to (px, py) is
+-- stationary, and the four axis ends
+local function ellipseStationary(e: Ellipse, px: number, py: number): { number }
+	local ax, ay = e.cx - px, e.cy - py
+	local dist: Trig = {
+		[0] = ax * ax + ay * ay,
+		[DEG] = 2 * ax * e.rx,
+		[1] = 2 * ay * e.ry,
+		[2 * DEG] = e.rx * e.rx,
+		[2] = e.ry * e.ry,
+	}
+	local out = trigRoots(trigDerivative(dist), 2)
+	for _, a in { 0, math.pi / 2, math.pi, -math.pi / 2 } do
+		table.insert(out, a)
+	end
+	return out
+end
+
+local function ellipseAt(e: Ellipse, a: number): (number, number)
+	return e.cx + e.rx * math.cos(a), e.cy + e.ry * math.sin(a)
+end
+
+-- the plan distance from (px, py) to the ellipse's nearest point
+local function ellipseNear(e: Ellipse, px: number, py: number): number
+	local best = math.huge
+	for _, a in ellipseStationary(e, px, py) do
+		local x, y = ellipseAt(e, a)
+		best = math.min(best, math.sqrt((x - px) ^ 2 + (y - py) ^ 2))
+	end
+	return best
+end
+
+-- the plan distance from p to the ellipse's farthest point not behind the line through p square to (fx, fy): a
+-- stationary point in front, or where the ellipse crosses that line
+local function ellipseFarAhead(e: Ellipse, px: number, py: number, fx: number, fy: number): number
+	local angles = ellipseStationary(e, px, py)
+	linearTurns(e.rx * fx, e.ry * fy, -((e.cx - px) * fx + (e.cy - py) * fy), angles)
+	local best = 0
+	for _, a in angles do
+		local x, y = ellipseAt(e, a)
+		if (x - px) * fx + (y - py) * fy >= -TRAJ_EPS then
+			best = math.max(best, math.sqrt((x - px) ^ 2 + (y - py) ^ 2))
+		end
+	end
+	return best
+end
+
 type Vec = { x: number, y: number, z: number }
 
 -- the peaks of the elevation from lens to T0 + T1 c + T2 s, capped at height cap, inside the half-plane ahead along
@@ -362,14 +434,18 @@ local function same(a: Vec, b: Vec): boolean
 	return math.abs(a.x - b.x) <= TRAJ_EPS and math.abs(a.y - b.y) <= TRAJ_EPS and math.abs(a.z - b.z) <= TRAJ_EPS
 end
 
--- the peaks of an arc shape's beam (the header): probes at sin(turn) -1, 0, 1 and a check at CHECK_TURN; errors when the
--- probes aren't on one circle at one height with the angle linear in sin(turn)
-local function arcTurns(lens: Point, fx: number, fy: number, probe: { Vec }, check: Vec, what: string): { number }
-	local lo, mid, hi = probe[1], probe[2], probe[3]
-	local out: { number } = { 0, math.pi / 2, -math.pi / 2 }
-	if same(lo, mid) and same(mid, hi) then
-		return out
-	end
+-- an arc's probes read with plan y scaled by ky about cy (1: as they stand), so an ellipse of that aspect reads as a
+-- circle
+local function scaled(v: Vec, ky: number, cy: number): Vec
+	return { x = v.x, y = cy + (v.y - cy) * ky, z = v.z }
+end
+
+-- an arc's circle in a frame scaled by ky about cy: its centre, radius, middle angle and swing; nil when the probes
+-- aren't on one circle at one height with the angle linear in sin(turn) there
+type Arc = { ox: number, oy: number, rho: number, a0: number, swing: number }
+local function arcOf(probe: { Vec }, check: Vec, ky: number, cy: number): Arc?
+	local lo, mid, hi = scaled(probe[1], ky, cy), scaled(probe[2], ky, cy), scaled(probe[3], ky, cy)
+	local at4 = scaled(check, ky, cy)
 	local ox, oy, rho = circleOf(lo, mid, hi)
 	if
 		ox == nil
@@ -378,24 +454,59 @@ local function arcTurns(lens: Point, fx: number, fy: number, probe: { Vec }, che
 		or math.abs(lo.z - mid.z) > TRAJ_EPS
 		or math.abs(hi.z - mid.z) > TRAJ_EPS
 	then
-		error(`laseraims: {what}'s targets don't run round one circle at one height; no exact peak`)
+		return nil
 	end
 	local a0 = math.atan2(mid.y - oy, mid.x - ox)
 	local swing = wrap(math.atan2(hi.y - oy, hi.x - ox) - a0)
 	local back = wrap(a0 - math.atan2(lo.y - oy, lo.x - ox))
 	local at = a0 + swing * math.sin(CHECK_TURN)
 	local onArc = math.abs(back - swing) <= TRAJ_EPS
-		and math.abs(ox + rho * math.cos(at) - check.x) <= TRAJ_EPS
-		and math.abs(oy + rho * math.sin(at) - check.y) <= TRAJ_EPS
+		and math.abs(ox + rho * math.cos(at) - at4.x) <= TRAJ_EPS
+		and math.abs(oy + rho * math.sin(at) - at4.y) <= TRAJ_EPS
 	if not onArc or swing == 0 then
-		error(`laseraims: {what}'s angle isn't linear in sin(turn); no exact peak`)
+		return nil
 	end
-	local dx, dy = lens.x - ox, lens.y - oy
-	local angles = { math.atan2(dy, dx), math.atan2(dy, dx) + math.pi }
-	-- the facing line through the lens: (centre + rho u - lens) . f = 0
-	linearTurns(rho * fx, rho * fy, dx * fx + dy * fy, angles)
+	return { ox = ox, oy = oy, rho = rho, a0 = a0, swing = swing }
+end
+
+-- the peaks of an arc shape's beam (the header): probes at sin(turn) -1, 0, 1 and a check at CHECK_TURN, read as a
+-- circle in plan, else (ky the halo's ry / rx, about its centre's cy) as the halo's ellipse; errors when neither holds
+local function arcTurns(
+	lens: Point,
+	fx: number,
+	fy: number,
+	probe: { Vec },
+	check: Vec,
+	halo: { ky: number, cy: number },
+	what: string
+): { number }
+	local out: { number } = { 0, math.pi / 2, -math.pi / 2 }
+	if same(probe[1], probe[2]) and same(probe[2], probe[3]) then
+		return out
+	end
+	local angles: { number } = {}
+	local arc = arcOf(probe, check, 1, 0)
+	if arc ~= nil then
+		local dx, dy = lens.x - arc.ox, lens.y - arc.oy
+		table.insert(angles, math.atan2(dy, dx))
+		table.insert(angles, math.atan2(dy, dx) + math.pi)
+		-- the facing line through the lens: (centre + rho u - lens) . f = 0
+		linearTurns(arc.rho * fx, arc.rho * fy, dx * fx + dy * fy, angles)
+	else
+		arc = if halo.ky ~= 1 then arcOf(probe, check, 1 / halo.ky, halo.cy) else nil
+		if arc == nil then
+			error(
+				`laseraims: {what}'s targets don't run round one circle or the halo's ellipse at one height, `
+					.. "linear in sin(turn); no exact peak"
+			)
+		end
+		local e: Ellipse =
+			{ cx = arc.ox, cy = halo.cy + (arc.oy - halo.cy) * halo.ky, rx = arc.rho, ry = arc.rho * halo.ky }
+		angles = ellipseStationary(e, lens.x, lens.y)
+		linearTurns(e.rx * fx, e.ry * fy, (lens.x - e.cx) * fx + (lens.y - e.cy) * fy, angles)
+	end
 	for _, a in angles do
-		local share = wrap(a - a0) / swing
+		local share = wrap(a - arc.a0) / arc.swing
 		if math.abs(share) <= 1 then
 			table.insert(out, math.asin(share))
 		end
@@ -428,11 +539,20 @@ end
 type State = {
 	input: Input,
 	best: { [string]: { [string]: ShapeMax } },
+	-- the same on the uncapped layout
+	uncapped: { [string]: { [string]: ShapeMax } },
 }
 
--- draws a shape at a frame and measures its members' lit beams
-local function measure(st: State, level: string, shape: string, frame: Frame, members: { number }?, hop: number)
-	local layout = st.input.layout
+-- draws a shape at a frame on a layout and keeps each class's highest lit beam per shape in best
+local function drawInto(
+	layout: Layout,
+	best: { [string]: { [string]: ShapeMax } },
+	level: string,
+	shape: string,
+	frame: Frame,
+	members: { number }?,
+	hop: number
+)
 	local key = LaserDraw.key(level, shape)
 	LaserField.clear(layout)
 	LaserDraw.draw(level, shape, layout, frame, members)
@@ -443,13 +563,22 @@ local function measure(st: State, level: string, shape: string, frame: Frame, me
 		for _, b in layout.beams[i] do
 			if b.lit then
 				local v = math.deg(math.atan2(b.z - p.z, math.sqrt((b.x - p.x) ^ 2 + (b.y - p.y) ^ 2)))
-				local byShape = st.best[e.aim]
+				local byShape = best[e.aim]
 				local cur = byShape[key]
 				if cur == nil or v > cur.value then
 					byShape[key] = { value = v, id = e.id, hop = hop, bound = false }
 				end
 			end
 		end
+	end
+end
+
+-- draws a shape at a frame and measures its members' lit beams, and on the uncapped layout where there is one
+local function measure(st: State, level: string, shape: string, frame: Frame, members: { number }?, hop: number)
+	drawInto(st.input.layout, st.best, level, shape, frame, members, hop)
+	local uncapped = st.input.uncapped
+	if uncapped ~= nil then
+		drawInto(uncapped, st.uncapped, level, shape, frame, members, hop)
 	end
 end
 
@@ -516,12 +645,15 @@ end
 local function arc(st: State, level: string, shape: string, meet: Point, hop: number)
 	local layout = st.input.layout
 	local probes = probe(st, level, shape, meet, { -math.pi / 2, 0, math.pi / 2, CHECK_TURN })
+	local h = layout.anchors.halo
+	local halo = { ky = h.ry / h.rx, cy = h.centre.y }
 	for _, i in layout.order do
 		local wanted: { number } = {}
 		for k, at in probes[i] do
 			local what = `{shape}'s beam {k} of {layout.emitters[i].id}`
 			local p = layout.emitters[i].position
-			for _, turn in arcTurns(p, layout.facingX[i], layout.facingY[i], { at[1], at[2], at[3] }, at[4], what) do
+			local fx, fy = layout.facingX[i], layout.facingY[i]
+			for _, turn in arcTurns(p, fx, fy, { at[1], at[2], at[3] }, at[4], halo, what) do
 				table.insert(wanted, turn)
 			end
 		end
@@ -587,16 +719,39 @@ local function nearFace(layout: Layout, p: Point, r: number): number
 	return math.min(nearCircle(p, c.x, c.y, r), nearCircle(p, mx, my, r))
 end
 
+-- the halo's ellipse in plan
+local function haloEllipse(layout: Layout): Ellipse
+	local h = layout.anchors.halo
+	return { cx = h.centre.x, cy = h.centre.y, rx = h.rx, ry = h.ry }
+end
+
+-- the nearest a target on the wall face (the stands band's inner circle; the halo's ellipse without stands), or its
+-- mirror image, stands to lens p in plan: the ellipse's mirror image's nearest point is the mirrored lens's
+local function nearWall(layout: Layout, p: Point, r: number?): number
+	if r ~= nil then
+		return nearFace(layout, p, r)
+	end
+	local e = haloEllipse(layout)
+	local mx, my = LaserField.mirrorPoint(layout, p.x, p.y, 0)
+	return math.min(ellipseNear(e, p.x, p.y), ellipseNear(e, mx, my))
+end
+
+-- the highest a bounded target stands: the ring rig's underside, else the clearance's Under
+local function topOf(layout: Layout): number
+	local b = layout.bounds
+	return if b.rigLow ~= nil then b.rigLow elseif b.high ~= nil then b.high else math.huge
+end
+
 local function rise(top: number, lens: number, run: number): number
 	return math.deg(math.atan2(top - lens, run))
 end
 
--- the light walls' bound: every target on the wall face (or its mirror), fitted at or under rigLow
+-- the light walls' bound: every target on the wall face (or its mirror), fitted at or under rigLow, else Under (a
+-- target on the halo's ellipse ends its beam's stretch over the floor, where the fit holds it under Under)
 local function wallsBound(layout: Layout, i: number): number
 	local p = layout.emitters[i].position
 	local stands = layout.anchors.stands
-	local r = if stands ~= nil then stands.innerR else layout.anchors.halo.rx
-	return rise(layout.bounds.rigLow or math.huge, p.z, nearFace(layout, p, r))
+	return rise(topOf(layout), p.z, nearWall(layout, p, if stands ~= nil then stands.innerR else nil))
 end
 
 -- the roof shapes' bound for a core lens (LaserHeadroom.roofTarget): a threaded target on the line from the lens through
@@ -607,7 +762,7 @@ local function roofBound(layout: Layout, i: number): number
 	local p = layout.emitters[i].position
 	local gaps, rigLow, rigHigh = b.gaps, b.rigLow, b.rigHigh
 	if gaps == nil or rigLow == nil or rigHigh == nil then
-		return rise(if b.high ~= nil then b.high else b.low, p.z, nearFace(layout, p, layout.anchors.halo.rx))
+		return rise(if b.high ~= nil then b.high else b.low, p.z, nearWall(layout, p, nil))
 	end
 	local mid = (rigLow + rigHigh) / 2
 	local aim = if p.z < mid then mid else rigHigh + layout.tuning.Venue.RoofLift
@@ -668,30 +823,39 @@ local function methodOf(level: string, shape: string): string
 	return m
 end
 
--- each lens's lowest tilt (the header's Low) and the class's most restrictive
-local function lows(layout: Layout): ({ [string]: { low: number, id: string } }, { [string]: number })
+-- lens i's run to where its lowest tilt meets the clearance plane (the header's Low): with stands the nearest wall-face
+-- point inside its front half, without them the halo ellipse's farthest point inside it
+local function runOf(layout: Layout, i: number): number
 	local stands = layout.anchors.stands
 	local c = layout.anchors.halo.centre
-	local r = if stands ~= nil then stands.innerR else layout.anchors.halo.rx
+	local p = layout.emitters[i].position
+	local fx, fy = layout.facingX[i], layout.facingY[i]
+	if stands == nil then
+		return ellipseFarAhead(haloEllipse(layout), p.x, p.y, fx, fy)
+	end
+	local r = stands.innerR
+	local ox, oy = p.x - c.x, p.y - c.y
+	-- the front half's direction nearest the outward radial: the radial itself when it is in front, else the front
+	-- half's edge on its side
+	local ux, uy = ox, oy
+	if ox * fx + oy * fy < 0 then
+		local side = if ox * -fy + oy * fx >= 0 then 1 else -1
+		ux, uy = -fy * side, fx * side
+	end
+	local len = math.sqrt(ux * ux + uy * uy)
+	ux, uy = ux / len, uy / len
+	local along = ox * ux + oy * uy
+	return -along + math.sqrt(r * r - (ox * ox + oy * oy) + along * along)
+end
+
+-- each lens's lowest tilt (the header's Low) and the class's most restrictive
+local function lows(layout: Layout): ({ [string]: { low: number, id: string } }, { [string]: number })
 	local out: { [string]: { low: number, id: string } } = {}
 	local lenses: { [string]: number } = {}
 	for _, i in layout.order do
 		local e = layout.emitters[i]
 		local p = e.position
-		local ox, oy = p.x - c.x, p.y - c.y
-		local fx, fy = layout.facingX[i], layout.facingY[i]
-		-- the front half's direction nearest the outward radial: the radial itself when it is in front, else the
-		-- front half's edge on its side
-		local ux, uy = ox, oy
-		if ox * fx + oy * fy < 0 then
-			local side = if ox * -fy + oy * fx >= 0 then 1 else -1
-			ux, uy = -fy * side, fx * side
-		end
-		local len = math.sqrt(ux * ux + uy * uy)
-		ux, uy = ux / len, uy / len
-		local along = ox * ux + oy * uy
-		local run = -along + math.sqrt(r * r - (ox * ox + oy * oy) + along * along)
-		local low = -math.deg(math.atan2(p.z - layout.bounds.low, run))
+		local low = -math.deg(math.atan2(p.z - layout.bounds.low, runOf(layout, i)))
 		lenses[e.id] = low
 		local cur = out[e.aim]
 		if cur == nil or low > cur.low then
@@ -709,8 +873,15 @@ local function guards(layout: Layout, class: string): { { value: number, what: s
 		local e = layout.emitters[i]
 		if e.aim == class then
 			local p = e.position
-			if p.z <= layout.bounds.low then
-				error(`laseraims: {e.id} stands at or under the clearance plane; the fan and affine peaks don't hold`)
+			local under = layout.bounds.high ~= nil
+			if p.z < layout.bounds.low or (p.z == layout.bounds.low and not under) then
+				error(
+					`laseraims: {e.id} stands under the clearance plane, or at it under a ring rig; the fan and `
+						.. "affine peaks don't hold"
+				)
+			end
+			if under then
+				table.insert(out, { value = 0, what = `level {e.id}` })
 			end
 			if stands ~= nil then
 				local top = stands.zMax + layout.bounds.over
@@ -729,9 +900,14 @@ end
 
 function LaserAims.derive(input: Input): { [string]: Window }
 	local layout = input.layout
-	local st: State = { input = input, best = {} }
+	if layout.bounds.high ~= nil and input.uncapped == nil then
+		error("laseraims: a venue with Clearance.Under needs the uncapped layout (Input.uncapped)")
+	end
+	local st: State = { input = input, best = {}, uncapped = {} }
 	for _, i in layout.order do
-		st.best[layout.emitters[i].aim] = st.best[layout.emitters[i].aim] or {}
+		local aim = layout.emitters[i].aim
+		st.best[aim] = st.best[aim] or {}
+		st.uncapped[aim] = st.uncapped[aim] or {}
 	end
 	local tuning = layout.tuning
 	for _, entry in menu() do
@@ -785,7 +961,14 @@ function LaserAims.derive(input: Input): { [string]: Window }
 				error(`laseraims: {class}'s guard ({g.what}) {g.value} reaches the measured maximum {top.value}`)
 			end
 		end
+		local inexact: Inexact? = nil
+		for shape, m in st.uncapped[class] do
+			if m.value > top.value + ANGLE_EPS and (inexact == nil or m.value > inexact.value) then
+				inexact = { shape = shape, value = m.value }
+			end
+		end
 		out[class] = {
+			inexact = inexact,
 			pan = math.deg(math.acos(0)),
 			low = low.low,
 			high = top.value,

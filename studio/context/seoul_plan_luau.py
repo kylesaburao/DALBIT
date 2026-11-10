@@ -31,7 +31,7 @@ above the cap. A section or page module an earlier run wrote that this run doesn
 a Rojo-watched path crashes the serve): it is written as an empty table that nothing requires. SeoulShowPlan also
 exports `type SeoulShowPlan`, the full type of the table it returns, derived from the same data (luau_type): numbers,
 strings and booleans as themselves, a dict as a table type of its fields, a list as `{ T }` over the union of its
-elements' types, and an empty list as `{ number }` (EMPTY_LIST_TYPE: the flat numeric row a section writes), so a
+elements' types (a list of tables as one table type, a field some lack optional), and an empty list as `{ number }` (EMPTY_LIST_TYPE: the flat numeric row a section writes), so a
 consumer reads it as `require(...).SeoulShowPlan`. All pass through StyLua with the repo's stylua.toml, and SeoulPlan
 and SeoulShowPlan carry the same Root.version, a hash of the whole content of both (every section, paged or not).
 The headers name seoul_plan.py as the generator, since it is the script that is run.
@@ -91,6 +91,7 @@ BOOLEAN_TYPE = "boolean"
 NUMBER_TYPE = "number"
 STRING_TYPE = "string"
 EMPTY_LIST_TYPE = "{ " + NUMBER_TYPE + " }"
+OPTIONAL = "?"  # after a row field's type: the field some rows of the list lack
 
 
 # ---------------------------------------------------------------------------------------------------- values as Luau
@@ -161,10 +162,28 @@ def lua(v, ind):
     return "{" + ", ".join(lua(x, ind) for x in v) + "}"
 
 
+def _fields_type(fields):
+    return "{ " + ", ".join(f"{lua_key(k)}: {t}" for k, t in fields) + " }"
+
+
+def _rows_type(rows):
+    """One table type for a list of dicts: every key in the order it first appears, typed as its rows type it, OPTIONAL
+    after a key some rows lack; None when a key's rows type it two ways."""
+    types, present = {}, collections.Counter()
+    for row in rows:
+        for k, x in row.items():
+            types.setdefault(k, set()).add(luau_type(x))
+            present[k] += 1
+    if any(len(t) > 1 for t in types.values()):
+        return None
+    return _fields_type((k, next(iter(t)) + ("" if present[k] == len(rows) else OPTIONAL)) for k, t in types.items())
+
+
 def luau_type(v):
     """A normalised value's Luau type, on one line (StyLua then sets the layout): a dict as `{ key: T }` (a key that
     isn't a plain name as `["key"]: T`), a list as `{ T }` over the union of its elements' distinct types in the order
-    they first appear, an empty list as EMPTY_LIST_TYPE."""
+    they first appear, an empty list as EMPTY_LIST_TYPE. A list of dicts whose types differ is one table type
+    (_rows_type) where its keys allow it: a row type's fields stay readable without narrowing a union."""
     if isinstance(v, bool):
         return BOOLEAN_TYPE
     if isinstance(v, (int, float)):
@@ -174,10 +193,15 @@ def luau_type(v):
     if isinstance(v, dict):
         if not v:
             return "{}"
-        return "{ " + ", ".join(f"{lua_key(k)}: {luau_type(x)}" for k, x in v.items()) + " }"
+        return _fields_type((k, luau_type(x)) for k, x in v.items())
     if not v:
         return EMPTY_LIST_TYPE
-    return "{ " + " | ".join(dict.fromkeys(luau_type(x) for x in v)) + " }"
+    distinct = list(dict.fromkeys(luau_type(x) for x in v))
+    if len(distinct) > 1 and all(isinstance(x, dict) and x for x in v):
+        merged = _rows_type(v)
+        if merged is not None:
+            return "{ " + merged + " }"
+    return "{ " + " | ".join(distinct) + " }"
 
 
 def stylua(text, path):

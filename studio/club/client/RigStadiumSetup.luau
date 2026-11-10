@@ -48,8 +48,8 @@
 --   The LED bars' strobe lights: StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound.
 --   The ring LED runs' patterns, with strips and a plan (none with no strips; no plan warned, the runs keeping the walls'
 --   own pattern): StadiumLedPatterns over the plan's Production.ArchDomains and its Names.Zone.SectorPrefix, at
---   Kit.StadiumLedPatterns and the venue's Show.Flash.MaxRate, each run's flashes through StadiumLedSeams.emitter at that
---   rate, keyed StadiumLedSeams.emitterKey(the architecture family, its domain id); their energy steps
+--   Kit.StadiumLedPatterns and the venue's Show.Flash.MaxRate, each run's flashes through FlashGuard.emitter at that
+--   rate, keyed FlashGuard.emitterKey(the architecture family, its domain id); their energy steps
 --   StadiumLedSeams.steps (EnergyStep) over deps.show's tracks and Kit.LaserEngine.Sections.
 --   The drum washes, haze cabinets and sensor and monitor lenses: StadiumFixtures, the first two's keys SeoulRoom.keys of
 --   the plan; all warned and left as built with no plan.
@@ -88,6 +88,7 @@ local VenueHeadLevels = require("./VenueHeadLevels")
 local VenuePlans = require("./VenuePlans")
 local ClubWarn = require("./ClubWarn")
 local ShowTypes = require("./Show/ShowTypes")
+local FlashGuard = require("./Show/FlashGuard")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local SkyNames = require("../DalbitSky/SkyNames")
@@ -97,7 +98,7 @@ type DryZoneModule = typeof(require(ReplicatedStorage.DalbitSky.DryZone))
 
 local MODULE = "RigStadium"
 -- the ring LED runs' flash family: the architecture tier's (FlashGuard's ranks)
-local RING_FAMILY = RoomNames.RoomFamily.Architecture
+local RING_FAMILY: RoomNames.RoomFamily = RoomNames.RoomFamily.Architecture
 
 type Venue = RigSession.Venue
 export type Deps = {
@@ -541,12 +542,11 @@ local function ringLedsOf(
 	end
 	local production = (plan :: SeoulRoom.PlanInput).Production
 	local maxRate = deps.venue.Show.Flash.MaxRate
-	-- b1's per-emitter limit switches in here: FlashGuard.emitters(), FlashGuard.emitterKey and FlashGuard.emitter
-	local emitters = StadiumLedSeams.emitters()
+	local emitters = FlashGuard.emitters()
 	-- each run's emitter key, made once
 	local keys: { [string]: string } = {}
 	for _, row in production.ArchDomains do
-		keys[row.id] = StadiumLedSeams.emitterKey(RING_FAMILY, row.id)
+		keys[row.id] = FlashGuard.emitterKey(RING_FAMILY, row.id)
 	end
 	return {
 		patterns = StadiumLedPatterns.new({
@@ -556,7 +556,7 @@ local function ringLedsOf(
 			maxRate = maxRate,
 			allowFlash = function(id: string, t: number): boolean
 				local key = keys[id]
-				return StadiumLedSeams.emitter(emitters, if key ~= nil then key else id, t, maxRate)
+				return FlashGuard.emitter(emitters, if key ~= nil then key else id, t, maxRate)
 			end,
 			warn = deps.warn,
 		}),

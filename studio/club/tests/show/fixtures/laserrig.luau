@@ -1,8 +1,8 @@
 --!strict
 -- The laser rig contract's fixture (brief 51 item 62): plan data in the shape the generators will emit for the new
 -- emitter sets, so the level engine is written and tested before the geometry exists. Hand-written, ILLUSTRATIVE: the
--- generators place the real emitters (b1's next step) and the user sees the placements first. Read through the contract
--- by studio/club/tests/show/laser_rig.luau; its shapes are studio/club/client/RigTypes.luau's.
+-- generators place the real emitters (plans/render_plan.py's CLUB_LASERS_BOOTH and CLUB_LASERS_WALL). Read through the
+-- contract by studio/club/tests/show/laser_rig.luau; its shapes are studio/club/client/RigTypes.luau's.
 --
 -- Stadium, Production: Names (the laser family and the plan's aim classes with the new Deck and Rim), Fixtures (the new
 -- sets' 20 rows, appended after today's 72 in the real plan, ids Laser073 on) and Anchors. Positions are SeoulShowPlan's
@@ -27,7 +27,9 @@
 --     the trough, with illustrative cross members every 90 degrees (4 degrees either side kept clear); Stands from the
 --     first inner wall (LaserWall.R 223.333, z 30) to the glazing (glazingR 249.367) and the drum's top (drumTop 67).
 --
--- ECLIPSE, Plan's tuples (RigTypes.TUPLE and RigTypes.HALO), in Plan's frame (Z_LOWER 0):
+-- ECLIPSE, Plan's tuples (RigTypes.TUPLE and RigTypes.HALO), in Plan's frame (Z_LOWER 0), each emitter with its mirror
+-- partner's place (across the DJ's axis, y 170: the booth's outer pair and inner pair, the west pair, and each north
+-- emitter with the south one at its x). The real positions are render_plan.py's (Plan.CLUB_LASERS_BOOTH and the rest):
 --   - Booth (4): behind the console (DJ_CLUB x 223..227), a stud in front of the LED wall (CLUB_LED_WALL x 236): x 235;
 --     evenly along the console's length (y 158..182, 6 apart): two pairs mirrored across the DJ's axis (y 170); facing
 --     the floor (yaw 180); lens z 12, at the clearance (CLUB_RIG_MIN_Z over the club's highest floor, the VIP ledge and
@@ -516,18 +518,18 @@ return {
 	Eclipse = {
 		CLUB_LASERS = { { 230.0, 153.0 }, { 230.0, 187.0 } },
 		CLUB_LASERS_BOOTH = {
-			{ 235, 161, 12, 180 },
-			{ 235, 167, 12, 180 },
-			{ 235, 173, 12, 180 },
-			{ 235, 179, 12, 180 },
+			{ 235, 161, 12, 180, 4 },
+			{ 235, 167, 12, 180, 3 },
+			{ 235, 173, 12, 180, 2 },
+			{ 235, 179, 12, 180, 1 },
 		},
 		CLUB_LASERS_WALL = {
-			{ 146.5, 145, 12, 0, 270 },
-			{ 146.5, 195, 12, 0, 270 },
-			{ 185, 236.5, 12, 270, 180 },
-			{ 205, 236.5, 12, 270, 180 },
-			{ 185, 82.5, 12, 90, 0 },
-			{ 205, 82.5, 12, 90, 0 },
+			{ 146.5, 145, 12, 0, 2, 270 },
+			{ 146.5, 195, 12, 0, 1, 270 },
+			{ 185, 236.5, 12, 270, 5, 180 },
+			{ 205, 236.5, 12, 270, 6, 180 },
+			{ 185, 82.5, 12, 90, 3, 0 },
+			{ 205, 82.5, 12, 90, 4, 0 },
 		},
 		CLUB_LASER_STAGE = { 225, 170, 12 },
 		CLUB_LASER_FLOOR = { 195, 170, -2 },

@@ -68,8 +68,9 @@
 --     The LED strips and bars (RigStadiumSetup): each frame StadiumStrips.write: the bus's led levels, the colours' stripTint, the music's TimePosition, steady under reduce
 --     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), the ring runs' patterns
 --     (StadiumLedPatterns.frame on the track's energy step at its TimePosition, StadiumLedSeams.stepAt, and the hit below;
---     only with the bus's led nil or flat over the ring runs (StadiumLedPatterns.roomWins: flat decided at each bar's first
---     frame and held for the bar; the runs then show the patterns and the walls, bars and reveals the bus's levels), no
+--     only with the bus's led nil or flat over the ring runs (StadiumLedPatterns.roomWins: the runs' means within
+--     FlatSpread, as a path field paints every run alike, decided at each bar's first frame and held for the bar; the
+--     runs then show the patterns and the walls, bars and reveals the bus's levels), no
 --     reduce motion and no staff cue's lit, else
 --     StadiumLedPatterns.idle; none with no step, the runs keeping the wall's own pattern), and the level: the frame's
 --     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step), lifted on each hit
@@ -191,7 +192,7 @@ local function stripsWrite(
 	end
 end
 
--- the ring runs' patterns this frame, nil where the room's shaped levels (roomLed, not flat over the runs: the decision
+-- the ring runs' patterns this frame, nil where the room's levels differ run to run (roomLed, not flat: the decision
 -- StadiumLedPatterns.roomWins holds for each bar), reduce motion or a staff cue's lit show instead (shown false), or the
 -- track has no energy step: the patterns idle then. A flat room row leaves the runs to the patterns, read before the
 -- strips' hit lifts the room's levels
