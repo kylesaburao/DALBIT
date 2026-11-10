@@ -23,6 +23,7 @@ import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_lattice as lattice  # noqa: E402
 import seoul_roof_ribs as ribs  # noqa: E402
 import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_roof_ribs_cross as cross  # noqa: E402
@@ -157,7 +158,7 @@ def check_crossed(shell, lat):
             by_sid.setdefault(p.sid, []).append(p)
     reach = dims.RIB_W + dims.RIB_H
     bad = []
-    for k, families in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
+    for k, families in enumerate(lattice.ribs(shell, dims.EDGE_SAMPLES)):
         for fam, lines in zip((layout.FIRST, layout.SECOND), families):
             prefix = "house.roof.rib.%d." % k
             others = _piece_ends([p for sid, ps in by_sid.items() if sid.startswith(prefix)

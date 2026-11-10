@@ -3,7 +3,7 @@ seoul_roof.MODULES' order: the oak lattice under the shell's deck line S.
 The suite: python3 studio/context/tests/seoul_roof_ribs_test.py
 
 What it builds (plan studs, z above the street; every size from seoul_roof_dims, Kit.Detail or named below)
-- Ribs: both pencil families of each lobe (seoul_roof_geom.ribs, mouths sampled dims.EDGE_SAMPLES), each rib a run of
+- Ribs: both pencil families of each lobe (seoul_roof_lattice.ribs, mouths sampled dims.EDGE_SAMPLES), each rib a run of
   straight oak pieces dims.RIB_W across and dims.RIB_H deep whose top centre runs on S between stations: its ends,
   every crossing it runs through, more wherever a piece's chord would sag more than RIB_SAG_SHARE of dims.DECK_T under
   S, so the lattice reads curved, and one where a chord would stand more than RIB_RISE over S (over a hollow or a crease,

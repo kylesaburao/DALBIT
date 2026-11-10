@@ -44,6 +44,7 @@ from typing import Any, Sequence
 
 import seoul_roof_dims as dims
 import seoul_roof_geom as geom
+import seoul_roof_lattice as lattice
 import seoul_stadium as stadium
 import seoul_stadium_dims as sdims
 
@@ -358,11 +359,11 @@ def _seats(ctx: Any, ins: Any, springs: list[dict[str, Any]], envelopes: list[di
 # --------------------------------------------------------------------------------------------- the estimate
 def _estimate(ins: Any) -> list[Check]:
     s = ins.shell
-    lobes = geom.ribs(s, dims.EDGE_SAMPLES)
+    lobes = lattice.ribs(s, dims.EDGE_SAMPLES)
     lines = sum(len(f) for lobe in lobes for f in lobe)
-    nodes = sum(len(geom.crossings(k, lobe[0], lobe[1])) for k, lobe in enumerate(lobes))
-    cells = sum(len(geom.crossings(k, lobe[0], lobe[1])) for k, lobe in enumerate(geom.courses(s, dims.COURSE_DIV,
-                                                                                              dims.EDGE_SAMPLES)))
+    nodes = sum(len(lattice.crossings(k, lobe[0], lobe[1])) for k, lobe in enumerate(lobes))
+    courses = lattice.courses(s, dims.COURSE_DIV, dims.EDGE_SAMPLES)
+    cells = sum(len(lattice.crossings(k, lobe[0], lobe[1])) for k, lobe in enumerate(courses))
     tiles = cells // dims.TILE_MOD
     segments = lines + 2 * nodes
     parts = segments + nodes * dims.PARTS_PER_NODE + cells + tiles

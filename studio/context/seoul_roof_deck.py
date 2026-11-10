@@ -14,12 +14,12 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   A board that would still meet a lattice part or a member's row past PEN_TOL (a member's top standing over S: a spine's
   spring end keeps its height) has its underside lifted along its normal by what it meets (_add_lifts, LIFT_ROUNDS
   rounds), thinner by the lift down to LIFT_THIN_MIN of its thickness so its top stays under the skin's plates.
-- The cover: each lobe of seoul_roof_geom.lobe_bounds whole, over its members' tops (every member's top is on S, so
+- The cover: each lobe of seoul_roof_lattice.lobe_bounds whole, over its members' tops (every member's top is on S, so
   the layer above it is the deck's: the boards run to the spines' lines, each mouth's edge line chord by chord at
   dims.EDGE_SAMPLES and each tower edge's chain, and the skin never stands off the deck over a member), less the
   crown hub dims.HUB_CLEAR round the root; every face a plumb plane, consecutive faces mitred (a step between
   near-parallel ones), a face whose edge would run backward left out (cover()).
-- The runs: one board run per bay of the lobe's first rib family (seoul_roof_geom.ribs; each bay, the one between the
+- The runs: one board run per bay of the lobe's first rib family (seoul_roof_lattice.ribs; each bay, the one between the
   spine's line and rib 1 too, laid along its two sides' bisector), and, past the family's last rib where no first rib
   bounds a bay, parallel strips dims.RIB_PITCH wide laid along that last rib. A run's sides keep SEAM_W / 2 off each
   rib's and the spine's plumb centre plane (so the seam between two runs sits on the rib's top, or the spine's) and its
@@ -70,6 +70,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_lattice as lattice
 import seoul_roof_deck_joints as joints_of   # the board joints under the joints gate
 import seoul_roof_ribs as ribs
 import seoul_roof_ribs_corner as corr   # the gate's corner measure's boxes
@@ -302,7 +303,7 @@ def _faces(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], 
     spines' lines, the edge lines and, TOWER_DEPTH in, the tower edges: every member's top is on S, so the boards run over it and the
     skin never stands off the deck there), a step between two near-parallel faces at different depths, one face for
     two on one line. A tower edge's faces stand TOWER_DEPTH inside it. spines (each seat's (w, h)) is accepted for the contract and not read."""
-    bounds = geom.lobe_bounds(shell, k, dims.EDGE_SAMPLES)
+    bounds = lattice.lobe_bounds(shell, k, dims.EDGE_SAMPLES)
     faces = [_face_on(b.a, b.b, TOWER_DEPTH if b.kind == geom.TOWER_KIND else MEMBER_DEPTH) for b in bounds]
     dirs = [geom.unit2((b.b[0] - b.a[0], b.b[1] - b.a[1])) for b in bounds]
     out = _hub(shell.root, faces[-1], dirs[-1], faces[0], dirs[0], hub)
@@ -377,11 +378,11 @@ def _bay_poly(lobe_cover: Poly, sides: tuple[Face2, Face2], margin: float) -> Po
     return poly
 
 
-def bays(shell: geom.Shell, dims: Any, k: int, firsts: Sequence[geom.Line], lobe_cover: Poly) -> list[Bay]:
+def bays(shell: geom.Shell, dims: Any, k: int, firsts: Sequence[lattice.Line], lobe_cover: Poly) -> list[Bay]:
     """Lobe k's runs in order: its first family's bays from the spine's, then the strips past the last rib."""
     if len(firsts) == 0:
         raise ValueError("seoul_roof_deck: lobe %d has no first family rib to lay its runs by" % k)
-    f = geom.focus(shell, k)
+    f = lattice.focus(shell, k)
     spine = geom.unit2((shell.root[0] - f[0], shell.root[1] - f[1]))
     dirs = [spine] + [geom.unit2((ln.b[0] - ln.a[0], ln.b[1] - ln.a[1])) for ln in firsts]
     margin = dims.RIB_W
@@ -976,7 +977,7 @@ def _lay_deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]
     covers = cover(shell, dims, spines)
     counts = {k: 0 for k in (N_RUNS, N_BOARDS, N_BOXES, N_WEDGES, N_SPLIT, N_MISFIT, N_DROPPED, N_EMPTY)}
     boards: list[Board] = []
-    for k, (firsts, _) in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
+    for k, (firsts, _) in enumerate(lattice.ribs(shell, dims.EDGE_SAMPLES)):
         for bay in bays(shell, dims, k, firsts, covers[k]):
             got = _run(shell, bay, sz, counts, lifts, held)
             counts[N_RUNS] += 1 if len(got) > 0 else 0
@@ -1121,13 +1122,13 @@ def _seg_dist(a: P2, b: P2, p: P2) -> float:
 
 def _seam_lines(shell: geom.Shell, dims: Any) -> list[tuple[P2, P2]]:
     """The first families' rib lines (plan), each run's seam over its rib."""
-    return [(ln.a, ln.b) for firsts, _ in geom.ribs(shell, dims.EDGE_SAMPLES) for ln in firsts]
+    return [(ln.a, ln.b) for firsts, _ in lattice.ribs(shell, dims.EDGE_SAMPLES) for ln in firsts]
 
 
 def _spine_tops(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> list[tuple[P2, P2, float]]:
     """Each spine's line (plan) and half its width: the spine's top, which the boards beside it run up to."""
     return [(b.a, b.b, spines[b.key][0] / 2) for k in range(len(shell.seats))
-            for b in geom.lobe_bounds(shell, k, dims.EDGE_SAMPLES) if b.kind == geom.SPINE_KIND]
+            for b in lattice.lobe_bounds(shell, k, dims.EDGE_SAMPLES) if b.kind == geom.SPINE_KIND]
 
 
 def _check_cover(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]], lat: ribs.Lattice,

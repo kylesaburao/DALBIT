@@ -41,9 +41,10 @@ What it owns
   at most CAP_SEG_OF_PITCH rib pitches; and the crown cap, a disc over the three caps' meeting at the root, crown_t
   thick up to the skin's top. The spines' top flange (on S along each spine's line) closes the setback under the caps.
 - The raised tiles (answer 128): on each whole cell (a course's stretch between head joints on neighbouring rays)
-  whose cell (course i, head ray j) is seoul_roof_geom.raised(i, j, TILE_A, TILE_B, TILE_MOD), on its longest plate, a
-  plate dims.RAISED_PROUD thick on the shingle's top, inset RAISED_LIP from its edges (and SHINGLE_LAP more on a low
-  course, clear of the high courses' laps), so the shingle shows as a lip round it; none under a cap or the crown.
+  whose cell (course i, head ray j) is seoul_roof_lattice.raised(i, j, TILE_A, TILE_B, TILE_MOD), on its longest
+  plate, a plate dims.RAISED_PROUD thick on the shingle's top, inset RAISED_LIP from its edges (and SHINGLE_LAP more on
+  a low course, clear of the high courses' laps), so the shingle shows as a lip round it; none under a cap or the
+  crown.
 - Every part is P:<dims.SKIN> (Stainless, answer 138). Shingles, their ends and the caps are structural (locked,
   walkable); raised tiles are trim (FLAG_DECOR). Every part lies on S: its underside DECK_T over S or more, its top
   dims.skin_up() at most.
@@ -75,6 +76,7 @@ from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_lattice as lattice
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 
@@ -143,7 +145,7 @@ class SkinPart(NamedTuple):
 
 
 class Cell(NamedTuple):
-    """A whole cell: its lobe, its centre's distance from the root, whether geom.raised picks it and whether it got
+    """A whole cell: its lobe, its centre's distance from the root, whether lattice.raised picks it and whether it got
     its tile (not under a cap)."""
     lobe: int
     r: float
@@ -259,8 +261,9 @@ class _Pencil(NamedTuple):
 
 
 def _pencil(shell: geom.Shell, poly: Sequence[Point2], tower: int, sign: float, step: float) -> _Pencil:
-    """Tower's pencil at step, its rays numbered as seoul_roof_geom.pencil's, over every bearing that sees the lobe."""
-    f = geom.focus(shell, tower)
+    """Tower's pencil at step, its rays numbered as seoul_roof_lattice.pencil's, over every bearing that sees the
+    lobe."""
+    f = lattice.focus(shell, tower)
     a0 = shell.seats[tower].spine_angle + math.pi
     offs = [sign * math.remainder(math.atan2(p[1] - f[1], p[0] - f[0]) - a0, geom.TURN) for p in poly]
     return _Pencil(f, a0, sign, step, math.floor(min(offs) / step), math.ceil(max(offs) / step))
@@ -774,7 +777,7 @@ def _taper(lay: _Lay, strip: _Strip, pl: _Plate, xs: tuple[float, float], zs: tu
 
 def _cells(lay: _Lay, strip: _Strip, specs: Sequence[_Spec]) -> None:
     """The strip's whole cells (between head joints on neighbouring rays), each recorded once and raised on its
-    longest plate when geom.raised picks it and no cap lies over it."""
+    longest plate when lattice.raised picks it and no cap lies over it."""
     groups: dict[tuple[Optional[int], Optional[int]], list[_Spec]] = {}
     for s in specs:
         ja, jb = s.cell
@@ -873,10 +876,10 @@ def _off_towers(shell: geom.Shell, d: Any, poly: Sequence[Point2], feet: Sequenc
 
 
 def _lobe_poly(shell: geom.Shell, k: int, d: Any) -> list[Point2]:
-    """Lobe k's outline (seoul_roof_geom.lobe_bounds) off the tower edges (tower_set) and less spine_setback along both
-    its spines' lines."""
+    """Lobe k's outline (seoul_roof_lattice.lobe_bounds) off the tower edges (tower_set) and less spine_setback along
+    both its spines' lines."""
     feet = [shell.spine_foot(i) for i in range(len(shell.seats))]
-    poly = _off_towers(shell, d, [b.a for b in geom.lobe_bounds(shell, k, d.EDGE_SAMPLES)], feet)
+    poly = _off_towers(shell, d, [b.a for b in lattice.lobe_bounds(shell, k, d.EDGE_SAMPLES)], feet)
     for i, side in ((k, 1.0), ((k + 1) % len(shell.seats), -1.0)):
         e = geom.unit2((shell.spine_foot(i)[0] - shell.root[0], shell.spine_foot(i)[1] - shell.root[1]))
         poly = _clip(poly, shell.root, (side * e[0], side * e[1]), spine_setback(d))
@@ -886,7 +889,7 @@ def _lobe_poly(shell: geom.Shell, k: int, d: Any) -> list[Point2]:
 def _courses(lay: _Lay, k: int, count: list[int]) -> None:
     shell, d = lay.shell, lay.d
     poly = _lobe_poly(shell, k, d)
-    step = geom.rib_step(shell.params) / d.COURSE_DIV
+    step = lattice.rib_step(shell.params) / d.COURSE_DIV
     courses = _pencil(shell, poly, k, -1.0, step)
     heads = _pencil(shell, poly, (k + 1) % len(shell.seats), 1.0, step * HEAD_STRIDE)
     for i in range(courses.first, courses.last):
@@ -932,7 +935,7 @@ def _layout(shell: geom.Shell, d: Any) -> Layout:
     crown = _crown(shell)
 
     def pick(course: int, cell: int) -> bool:
-        return geom.raised(course, cell, d.TILE_A, d.TILE_B, d.TILE_MOD)
+        return lattice.raised(course, cell, d.TILE_A, d.TILE_B, d.TILE_MOD)
 
     lay = _Lay(shell, d, [], pick, crown.clear, [], [], [], [])
     count = [0]

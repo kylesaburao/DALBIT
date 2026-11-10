@@ -21,6 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_lattice as lattice  # noqa: E402
 
 ROOT = (100.0, -50.0)
 TOWER_R, TOWER_SIZE, TOWER_SIDES = 380.0, 130.0, 6   # stand-in towers: hexagons this far out, this circumradius
@@ -171,7 +172,7 @@ def test_keep_off(towers):
 
 
 def test_lattice(s):
-    lobes = geom.ribs(s, PER_MOUTH)
+    lobes = lattice.ribs(s, PER_MOUTH)
     n = len(s.seats)
     for k, (first, second) in enumerate(lobes):
         check(len(first) > 0 and len(second) > 0, "lobe %d has both families" % k)
@@ -182,14 +183,14 @@ def test_lattice(s):
             check(fam[0].start == (geom.TOWER_KIND, tower), "lobe %d's family from tower %d starts by its edge"
                   % (k, tower))
             check(all(s.inside(*ln.a) and s.inside(*ln.b) for ln in fam), "lobe %d's ribs stay on the roof" % k)
-        nodes = geom.crossings(k, first, second)
+        nodes = lattice.crossings(k, first, second)
         check(len(nodes) > len(first), "lobe %d's families cross into a lattice (%d nodes)" % (k, len(nodes)))
         for nd in nodes:
             for ln in (first[nd.first], second[nd.second]):
                 check(abs(geom.polygon_distance([ln.a, ln.b], nd.xy)) < 1e-6, "node %r lies on its ribs" % (nd.xy,))
             z = s.point(*nd.xy)[2]
             check(abs(z - s.height(*nd.xy)) < TOL, "node lifted onto S")
-    courses = geom.courses(s, 4, PER_MOUTH)
+    courses = lattice.courses(s, 4, PER_MOUTH)
     check(sum(len(f) for lobe in courses for f in lobe) > 3 * sum(len(f) for lobe in lobes for f in lobe),
           "the courses subdivide the ribs' pencils")
 
@@ -210,7 +211,7 @@ def test_pieces_and_boxes(s):
     check(abs(geom.prism_distance(a, b) - math.hypot(3.0, 3.0)) < TOL, "prism distance: plan and height gaps")
     check(geom.prism_distance(a, a) == 0.0, "prism distance: overlap is 0")
     m = 7
-    hits = sum(geom.raised(i, j, 1, 3, m) for i in range(70) for j in range(70))
+    hits = sum(lattice.raised(i, j, 1, 3, m) for i in range(70) for j in range(70))
     check(hits == 70 * 70 // m, "raised tiles: one cell in %d" % m)
     check(s.inside(*s.mouth_crown(0)[:2]) and not s.inside(ROOT[0] + 400.0, ROOT[1] + 1.0), "inside the outline")
 
