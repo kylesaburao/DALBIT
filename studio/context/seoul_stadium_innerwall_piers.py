@@ -168,7 +168,7 @@ def part_count(per_m: float) -> int:
     return len(parts(per_m))
 
 
-# --- which bearings stand (item 38) ------------------------------------------------------------------------------------
+# --- which bearings stand (item 38) -----------------------------------------------------------------------------------
 def _overlaps(a: Sequence[Point], b: Sequence[Point]) -> bool:
     clip = geom.clip_convex(list(a), list(b))
     return len(clip) >= geom.MIN_POLYGON_SIDES and geom.polygon_area(clip) > AREA_EPS
@@ -193,7 +193,7 @@ def plan(bearings: Sequence[float], feet: Sequence[Sequence[Point]], site: Site)
     return [Pier(deg, n + 1, reasons(foot, site)) for n, (deg, foot) in enumerate(zip(bearings, feet))]
 
 
-# --- checks on the built parts -------------------------------------------------------------------------------------------
+# --- checks on the built parts ----------------------------------------------------------------------------------------
 def checks(notes: Sequence[ent.Note], site: Site, built: Sequence[Pier], per_m: float, door_z: float
            ) -> list[Check]:
     """On the inner wall's Notes whose source is a pier's: none of them starting below door_z (the house door head,

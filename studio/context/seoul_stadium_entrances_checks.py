@@ -9,8 +9,9 @@ API
   walkable from the glazing line through the inner wall below the door head (only thresholds there; a joint's head is
   under its exits' signs), the inner wall cut on all 16 paths and clear of every well, the arrival stair's lanes, the
   inner wall opened round each concourse well (no part of it nearer the head than ROUTE_MIN_STUDS), parts per model
-  (under MAX_PARTS), no coplanar overlap or interpenetration, no middle dot. Without `openings` it reads the facade's
-  peer_openings (the same the facade builds with).
+  (under MAX_PARTS), no coplanar overlap or interpenetration, no middle dot, and the inner wall's own
+  (seoul_stadium_innerwall.checks: its piers and models). Without `openings` it reads the facade's peer_openings (the
+  same the facade builds with).
 
 Units: archive metres and degrees, as seoul_stadium_entrances'; plan studs through ctx.xy, ctx.z and ctx.studs.
 """
@@ -201,4 +202,4 @@ def checks(ctx: Any, tables: dict[str, Any], openings: Optional[dict[str, list[P
     arrival = [s for s in spec_list if s.key == dims.ARRIVAL[0]][0]
     return (_check_ids(ctx, o) + _check_records(records, tables) + _check_paths(ctx, o, spec_list)
             + _check_wells(ctx, o, openings) + _check_lanes(ctx, o, arrival, openings)
-            + _check_well_lanes(ctx, o, openings) + _check_counts(ctx, o))
+            + _check_well_lanes(ctx, o, openings) + _check_counts(ctx, o) + iw.checks(ctx, o, spec_list, openings))
