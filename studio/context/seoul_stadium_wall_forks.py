@@ -235,6 +235,28 @@ def frame_of(ctx: Any) -> geom.Frame:
     return geom.Frame(root, math.atan2(p[1] - root[1], p[0] - root[0]))
 
 
+TowerFace = tuple[str, tie.OutlineAt, list[list[Vec]]]   # a tower's key, its outline at a height, its facade trim
+
+
+def facade_trim(ctx: Any) -> dict[str, list[list[Vec]]]:
+    """Each tower's facade trim rows, as corner lists by tower key: its recess fill (seoul_towers_facade_recess.add's
+    rows, written on a scratch writer, read-only), which stands proud of the roof's outline at its edges."""
+    import seoul_towers as towers_mod   # loaded here: the towers' modules read the roof, which reads this module
+    import seoul_towers_facade_recess as recess
+
+    w = ctx.rows()
+    recess.add(ctx, w, towers_mod.tower_records(ctx))
+    dec = w.decoded()
+    names = [m[rows.FIELDS[rows.KEY_MODELS].index("name")] for m in dec[rows.KEY_MODELS]]
+    out: dict[str, list[list[Vec]]] = {}
+    model = rows.FIELDS[rows.KEY_PARTS].index("model")
+    for row in dec[rows.KEY_PARTS]:
+        name = names[row[model] - 1] if row[model] else ""
+        if recess.RECESS_MARK in name:
+            out.setdefault(name.split(recess.RECESS_MARK)[0], []).append(rows.corners(row))
+    return out
+
+
 def layout(ctx: Any) -> Layout:
     ins = roof.inputs(ctx)
     shell = ins.shell
@@ -242,9 +264,14 @@ def layout(ctx: Any) -> Layout:
     foot_z = wd.ring_beam_z(ctx)[1]
     fr = frame_of(ctx)
     plate, ground = plate_of(ctx, foot_r), ground_of(ctx, foot_r)
-    towers = [(t.key, t.outline_at) for t in ins.towers]      # in the shell's seat order, as the mouths' k
-    return seoul_memo.on_object(shell, LAYOUT_MEMO, lambda: _layout(shell, fr, foot_r, foot_z, plate, ground, towers),
-                                key=(foot_r, foot_z, fr, plate, ground, tuple(k for k, _ in towers)))
+
+    def build() -> Layout:
+        trim = facade_trim(ctx)
+        towers = [(t.key, t.outline_at, trim.get(t.key, [])) for t in ins.towers]   # the shell's seat order: mouth k's
+        return _layout(shell, fr, foot_r, foot_z, plate, ground, towers)
+
+    return seoul_memo.on_object(shell, LAYOUT_MEMO, build,
+                                key=(foot_r, foot_z, fr, plate, ground, tuple(t.key for t in ins.towers)))
 
 
 def plate_of(ctx: Any, foot_r: float) -> knuckle.Plate:
@@ -302,7 +329,7 @@ def _near(keep: knuckle.Keep, p: Vec, reach: float) -> knuckle.Keep:
 
 
 def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float, plate: knuckle.Plate,
-            ground: knuckle.Ground, towers: list[tuple[str, tie.OutlineAt]]) -> Layout:
+            ground: knuckle.Ground, towers: list[TowerFace]) -> Layout:
     w = rows.RowWriter()
     rec, edge_plan = redges.emit(w, shell, rdims)   # the roof's own rows: the shoes slot round its light line
     beams = [geom.beam_of(m, mouth_key(m.name)) for m in edge_plan.mouths]
@@ -375,8 +402,8 @@ def node_solids(lay: Layout, j: int) -> list[Spec]:
     return out + list(cr.plates) + list(cr.packs) + list(cr.tenons)
 
 
-Ends = tuple[tuple[str, tie.OutlineAt], tuple[str, tie.OutlineAt]]   # a mouth's first and last tower: key, outline
-Run = tuple[int, Vec, Vec, tuple[str, tie.OutlineAt]]                 # an end run: its crossing's place in the mouth's
+Ends = tuple[TowerFace, TowerFace]                                    # a mouth's first and last tower
+Run = tuple[int, Vec, Vec, TowerFace]                                 # an end run: its crossing's place in the mouth's
                                                                       # order, its direction out, its up, its tower
 NodeLines = list[list[tuple[tie.Line, float]]]                        # per crossing in order: each piece's line out
                                                                       # of it and how far its fit looks
@@ -405,8 +432,8 @@ def _tie(lay: Layout, crossings: list[geom.Crossing], key: str, order: list[int]
         d = tr.unit(tr.sub(c[at], c[nxt]))
         runs.append((at, d, tie.chord_up(d, [n[at]]), end))
     shoes = []
-    for at, d, up, (tower, outline_at) in runs:
-        shoe = tie.face_shoe(outline_at, c[at], d, up)
+    for at, d, up, (tower, outline_at, trim) in runs:
+        shoe = tie.face_shoe(outline_at, c[at], d, up, trim)
         if shoe is None:
             raise ValueError("seoul_stadium_wall_forks: %s's tie meets no facet of %s" % (key, tower))
         shoes.append((tower, shoe))

@@ -11,7 +11,8 @@ Each check names the failure it catches:
 - split_packs: a side pack under the tie left whole (reaching into it), its upper layer not over the tie's top by
   COPLANAR_SET, a lower box touching the tie, a pack the tie doesn't reach split;
 - tabs: a node plate not grown past a point beyond its side, a tab not on the plate's side or not past the point;
-- face_shoe on a made-up square tower, upright and leaning: a plate inside the outline or off it, its seat's sloping
+- face_shoe on a made-up square tower, upright and leaning: a plate inside the outline or off it, a plate not held
+  COPLANAR_SET off a proud facade trim row under it (or held off a row clear of the facade's line), its seat's sloping
   face not square to the tie through its end, the seat's footprint off the plate, caps not square, seated or inside;
   a run that misses the tower gets no shoe.
 Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
@@ -43,6 +44,7 @@ TOWER_HALF = 20.0                # the made-up tower's half side
 TOWER_AT = 60.0                  # its centre, along x from the made-up crossing
 RUN_TURN = 20.0                  # degrees: the made-up run off the tower face's normal, in plan
 RUN_SLOPE = 8.0                  # degrees: the made-up run's fall
+TRIM_PROUD = 0.5                 # the made-up facade trim row stands this far proud of the face
 LEAN = 0.02                      # the leaning tower's face moves out this much per stud of height
 N: tie.Vec = (0.0, -1.0, 0.0)    # the made-up lattice's normal (the lattice in the x-z plane)
 
@@ -176,6 +178,18 @@ def test_face_shoe() -> None:
                       abs(tr.dot(tr.sub(c.c, shoe.plate.c), up_)) + c.d / 2 <= shoe.plate.sy / 2 for c in shoe.caps)
         check(len(shoe.caps) == 4 and caps_ok, "face_shoe, %s: four caps square to the plate, seated on its front, "
               "inside it" % label)
+    bare = tie.face_shoe(square(0.0), at, d, up)
+    if bare is not None:
+        back = tie.back_corners(bare.plate)
+        x0 = TOWER_AT - TOWER_HALF
+        trim = [[(x0 + dx, y, z) for dx in (-TRIM_PROUD, TRIM_PROUD) for y in (min(p[1] for p in back) - 1.0,
+                 max(p[1] for p in back) + 1.0) for z in (min(p[2] for p in back), max(p[2] for p in back))]]
+        far = [[(x0 - 2 * TOWER_HALF + q[0] - x0, q[1], q[2]) for q in trim[0]]]   # in front, off the facade's line
+        shoe = tie.face_shoe(square(0.0), at, d, up, trim + far)
+        gap = None if shoe is None else min((x0 - TRIM_PROUD) - p[0] for p in tie.back_corners(shoe.plate))
+        check(gap is not None and abs(gap - tie.SET) <= tie.FIT_TOL, "face_shoe: a facade trim row proud of the "
+              "face under the plate holds it COPLANAR_SET off (gap %s), a row clear of the facade's line doesn't"
+              % gap)
     away = tie.face_shoe(square(0.0), at, tr.scale(d, -1.0), up)
     check(away is None, "face_shoe: a run that misses the tower gets no shoe")
 
