@@ -389,23 +389,24 @@ do
 	check(moved.Enabled == true, "an unchanged frame writes no light, off too")
 	moved.Enabled = false
 
-	-- nil: BASELINE, no room, reduce motion
+	-- nil: BASELINE, no room, reduce motion. A new flash comes a bar's gap after its last (each bar's own limit)
+	local gap = 1 / K.venue.Show.Flash.MaxRate
 	K.frame = strobeFrame(0.5)
-	K.render:Fire(1 / 60)
-	check(allOn(true), "lit again")
+	K.render:Fire(gap)
+	check(allOn(true), "lit again, a gap on")
 	K.frame = strobeFrame(0.5)
 	K.frame.row = nil
 	K.render:Fire(1 / 60)
 	check(K.bus.strobe == nil and allOn(false), "BASELINE: bus.strobe nil, the lights off")
 	K.frame = strobeFrame(0.5)
-	K.render:Fire(1 / 60)
+	K.render:Fire(gap)
 	check(allOn(true), "a row again: lit")
 	K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, true)
 	K.render:Fire(1 / 60)
 	check(K.bus.strobe == nil and allOn(false), "reduce motion: bus.strobe nil, the lights off")
 	K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
-	K.render:Fire(1 / 60)
-	check(allOn(true), "reduce motion off: lit again")
+	K.render:Fire(gap)
+	check(allOn(true), "reduce motion off: lit again, a gap on")
 
 	-- a staff cue on top
 	K.cueCalls.over = { dark = true, hold = false, lit = false }
@@ -414,13 +415,15 @@ do
 	K.cueCalls.over = { dark = false, hold = true, lit = true }
 	K.frame = strobeFrame(0)
 	K.render:Fire(1 / 60)
-	check(K.bus.strobe == false and allOn(true), "STROBE BURST's lit lights them with no room flash")
+	check(K.bus.strobe == false and allOn(false), "STROBE BURST's lit inside each bar's gap: each bar waits")
+	K.render:Fire(gap)
+	check(K.bus.strobe == false and allOn(true), "STROBE BURST's lit lights them, a gap on, with no room flash")
 	K.cueCalls.over = { dark = false, hold = true, lit = false }
 	K.frame = strobeFrame(0.5)
 	K.render:Fire(1 / 60)
 	check(allOn(false), "STROBE BURST's gate closed: off through the room's flash")
 	K.cueCalls.over = { dark = false, hold = false, lit = nil }
-	K.render:Fire(1 / 60)
+	K.render:Fire(gap)
 	check(allOn(true), "LASER SWEEP leaves the bus's")
 	K.cueCalls.over = nil
 
