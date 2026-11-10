@@ -8,7 +8,8 @@ A pier, on its bearing's frame (t across, r out), PIER_W across and PIER_D deep:
   at grade on the street and the foot band (the drum stops the plinth and its strips round it), on the joint beam
   over a joint, and on the arch beam on the arch, where a bronze saddle fills between the sloping beam's top and the
   shoe's level underside;
-- its shaft, from the shoe to the ring beam's underside: two oak halves either side of a bronze core one
+- its shaft, from the shoe to the ring beam's underside (its part inside the glazing line stopping under the concourse
+  roof and standing again on it, so the roof runs through): two oak halves either side of a bronze core one
   seoul_roof_edges.JOINT_REVEAL wide and CORE_INSET inside the outer and inner faces, so the core shows as a reveal
   down both; the oak in lifts of the grade pier's lift height (PIER_LIFTS at grade), a bronze band in each reveal
   between lifts, CORE_INSET inside the faces;
@@ -56,6 +57,20 @@ def _clad(ctx: Any, rec: wall.Record, plan: wall.Plan, deg: float, r: Span, z: S
     wall.ray_box(ctx, rec, deg, (-plan.reveal / 2, plan.reveal / 2), core_r, z, core, wall.C_PIER_CORE)
 
 
+def _box(ctx: Any, rec: wall.Record, deg: float, t: Span, r: Span, z: Span, st: Any, component: str) -> None:
+    """A shaft box, its part inside the glazing's inner face (drum.R_IN) left out over the concourse roof's depth
+    (dims.CONCOURSE_CLEAR to CONCOURSE_ROOF_TOP), so the roof runs through the pier and the pier stands round it."""
+    lo, hi = dims.CONCOURSE_CLEAR, dims.CONCOURSE_ROOF_TOP
+    if r[0] >= drum.R_IN or z[1] <= lo or z[0] >= hi:
+        wall.ray_box(ctx, rec, deg, t, r, z, st, component)
+        return
+    for zz in ((z[0], min(z[1], lo)), (max(z[0], hi), z[1])):
+        if zz[1] - zz[0] > wall.EPS:
+            wall.ray_box(ctx, rec, deg, t, r, zz, st, component)
+    if r[1] > drum.R_IN:
+        wall.ray_box(ctx, rec, deg, t, (drum.R_IN, r[1]), (max(z[0], lo), min(z[1], hi)), st, component)
+
+
 def _shaft(ctx: Any, rec: wall.Record, plan: wall.Plan, deg: float, r: Span, z: Span, sid: str, model: int) -> None:
     """The shaft over z in lifts, a bronze band in each reveal between them, the core full height."""
     g, c = plan.reveal, plan.inset
@@ -67,14 +82,13 @@ def _shaft(ctx: Any, rec: wall.Record, plan: wall.Plan, deg: float, r: Span, z: 
     for i in range(lifts):
         za = z[0] + i * (lift + g)
         for t in halves:
-            wall.ray_box(ctx, rec, deg, t, r, (za, za + lift), oak, wall.C_PIER)
+            _box(ctx, rec, deg, t, r, (za, za + lift), oak, wall.C_PIER)
         if i < lifts - 1:
             for t0, t1 in halves:
                 t = (t0 + c, t1) if t0 < 0 else (t0, t1 - c)
-                wall.ray_box(ctx, rec, deg, t, (r[0] + c, r[1] - c), (za + lift, za + lift + g), band,
-                             wall.C_PIER_BAND)
+                _box(ctx, rec, deg, t, (r[0] + c, r[1] - c), (za + lift, za + lift + g), band, wall.C_PIER_BAND)
     core = rec.style(wall.BRONZE, wall.LOCKED, sid, wall.C_PIER_CORE, model)
-    wall.ray_box(ctx, rec, deg, (-g / 2, g / 2), (r[0] + c, r[1] - c), z, core, wall.C_PIER_CORE)
+    _box(ctx, rec, deg, (-g / 2, g / 2), (r[0] + c, r[1] - c), z, core, wall.C_PIER_CORE)
 
 
 def beam_faces(plan: wall.Plan) -> Span:
