@@ -141,7 +141,7 @@ from seoul_towers_gallery import (  # noqa: E402,F401
 
 MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_terrace_face",   # the towers' modules, in order
            "seoul_towers_crown", "seoul_towers_sky", "seoul_towers_lines", "seoul_towers_facade_recess",
-           "seoul_towers_roof_seat")
+           "seoul_towers_roof_seat", "seoul_stadium_wall_line_runs")
 SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
 FACADE_WINDOWS = "FacadeWindows"   # a module's facade windows table key ({towerKey: [window]}, the rule's "Windows")
