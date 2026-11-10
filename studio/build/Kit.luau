@@ -11173,10 +11173,11 @@ Kit.Npc = {
 	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
 	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
 	-- the Part garments (studio/npc/Garments.luau: the uniforms' apron, chef coat front and waistcoat, the user's round
-	-- 4, Q14; the club looks' harness and the experienced clubbers' chain, 5q), dressed by HouseLooks.build and
-	-- ClubLooks.build: the cloth's material, then each piece's colour as a Palette entry (a cloth piece takes the entry's
-	-- colour in Cloth; a button, a harness strap and its ring, and the chain's links and pendant the entry's material and
-	-- colour). Their sizes are Garments' fractions of the rig's own parts.
+	-- 4, Q14; the club looks' harness and the experienced clubbers' chain, 5q; the dark techno looks' light lines,
+	-- brief 58), dressed by HouseLooks.build and ClubLooks.build: the cloth's material, then each piece's colour as a
+	-- Palette entry (a cloth piece takes the entry's colour in Cloth; a button, a harness strap and its ring, the chain's
+	-- links and pendant, and a light line the entry's material and colour). Their sizes are Garments' fractions of the
+	-- rig's own parts.
 	Garments = {
 		Cloth = M.Fabric,              -- cloth reads as cloth, whatever finish the colour's Palette entry has
 		Apron = Kit.Palette.Charcoal,  -- HWA front of house's long apron (round 2): charcoal over the black uniform
@@ -11373,6 +11374,27 @@ Kit.Npc = {
 			Cap = 0.65,       -- the collar's diameter
 			CapLength = 0.25,
 			Tilt = math.rad(65), -- the stick forward of straight down, out of the fist: up when the arm is raised
+		},
+		-- the dark techno looks' light lines (brief 58 answers 8 and 9: a thin cool-white line carries the 2100 feel):
+		-- the user's cool white, Neon (no light object), one line per LightLine kind
+		LightLine = Kit.Palette.LedWhite,
+		-- each line's placement, welded to Part (an R15 rig part): Points, the corners of an open run, or Ring, a closed
+		-- ring round the part (its height Y, its size Radius, its corners Sides); every value a fraction of the part's
+		-- half-size from its centre (1 is a face; the rig faces -Z, its right is +X). Thick: every line's thickness, of
+		-- UpperTorso's width, the same on any part
+		LightLineFit = {
+			Thick = 0.02, -- a thin line, never a band
+			-- across the front edge of a forward cap's brim (Operator Cap), over the brows and out past the face
+			Cap = {
+				Part = "Head",
+				Points = { { -0.55, 0.45, -1.45 }, { -0.2, 0.45, -1.75 }, { 0.2, 0.45, -1.75 }, { 0.55, 0.45, -1.45 } },
+			},
+			-- down the left of the chest, a jacket's front seam, from under the collar to the waist, off the jacket
+			Seam = { Part = "UpperTorso", Points = { { -0.4, 0.85, -1.3 }, { -0.4, -0.95, -1.3 } } },
+			-- along the top of the right shoulder, from beside the neck out to the arm, over the jacket
+			Shoulder = { Part = "UpperTorso", Points = { { 0.3, 1.15, 0 }, { 0.95, 1.05, 0 } } },
+			-- round the left wrist, a sleeve's cuff, just above the hand and clear of the sleeve
+			Cuff = { Part = "LeftLowerArm", Ring = { Y = -0.8, Radius = 1.35, Sides = 8 } },
 		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
