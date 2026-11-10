@@ -9081,16 +9081,13 @@ Kit.LaserEngine = table.freeze({
 		RestAfterBars = 16, -- high bars in a row before a rest (item 25)
 		RestBars = 4, -- a rest's calm bars (item 25)
 		HighEnergy = 0.85, -- a bar at least this loud counts as high energy, as a drop bar does
-		QuietEnergy = 0.6, -- a bar at most this loud may go dark
-		DarkShare = 1 / 3, -- the most of a track's bars that go dark: lasers on for about two thirds (item 25)
-		MinDarkBars = 4, -- the shortest dark stretch; shorter ones stay lit
+		QuietEnergy = 0.6, -- a main bar at most this loud plays the calm set (brief 55 item 4)
 	}),
 	Score = table.freeze({
 		-- a shape's length in bars (items 54 and 60): Fast in EDM drops, Default elsewhere, Slow in calm stretches and on
 		-- techno tracks; a shape changes only on these bar lines
 		ShapeBars = table.freeze({ Fast = 2, Default = 4, Slow = 8 }),
-		-- the longest a beam stays still, in bars, by genre (item 22): techno's only while another layer moves
-		HoldBars = table.freeze({ Edm = 1, Techno = 4 }),
+		HoldBeats = 2, -- the longest a lit beam stays still, in beats, in both venues (brief 55 item 19)
 		-- a chase's step as a share of a bar (item 27): Fast at FastBpm and over, Slow under it
 		ChaseStep = table.freeze({ Fast = 1 / 16, Slow = 1 / 8, FastBpm = 135 }),
 		-- bars either side of a drop's downbeat within which a peak beat makes it a peak drop (item 41's burst)
@@ -9101,9 +9098,13 @@ Kit.LaserEngine = table.freeze({
 	Shapes = table.freeze({
 		-- beams a fan lights (item 7): every new set's fan
 		FanBeams = Kit.ShowVenues.hanmadang.Rig.Sets[Kit.LaserRigNames.Set.Centre].Beams,
-		-- bars a shape takes for one turn (item 34): Calm in calm stretches, Main in main sections, Drop in drops; a
-		-- build steps from Calm to Drop over its steps
-		TurnBars = table.freeze({ Calm = 4, Main = 2, Drop = 1 }),
+		-- bars a shape takes for one turn (item 34): Soft in calm sections, intros and rests (brief 55 item 9: a slow
+		-- sheet or halo sweeps once in this many bars), Calm between tracks and under REDUCE MOTION, Main in main
+		-- sections, Drop in drops; a build steps from Calm to Drop over its steps
+		TurnBars = table.freeze({ Soft = 8, Calm = 4, Main = 2, Drop = 1 }),
+		-- the step a still shape takes at the end of each genre hold (brief 55 item 15), a share of the gap between two
+		-- beams of a fan: every beam's place across its shape alternates this far each hold (item 22)
+		HoldStep = 1 / 2,
 		-- the moving meeting point (item 35): Spots places round the bowl, RadiusShare of the halo's radii out from the
 		-- floor's centre, at the stage point's height
 		Meet = table.freeze({ Spots = 8, RadiusShare = 1 / 2 }),
@@ -9144,9 +9145,9 @@ Kit.LaserEngine = table.freeze({
 		-- beams lit at once outside a peak drop's burst, by Kit.ShowVenues id (item 1: about 40; item 51: about 24)
 		BeamCap = table.freeze({ [Kit.ShowVenues.hanmadang.Id] = 40, [Kit.ShowVenues.eclipse.Id] = 24 }),
 		AccentShare = 1 / 4, -- a drop's accent layer: at most this share of the lit lasers (item 29)
-		-- a still beam blanks for this many beats at the end of each genre hold (item 22: it moves, blanks or changes
-		-- shape within its hold)
-		HoldBlankBeats = 1 / 2,
+		-- beams lit at once by section class (brief 55 items 9 and 18); builds and drops take BeamCap
+		CalmBeams = 12, -- calm sections, intros and rests: slow shapes
+		GrooveBeams = 16, -- main sections (the steady groove): one neighbour group's lasers
 		IntroLevel = 1 / 2, -- an intro's faint ceiling, a share of full level (item 57)
 		BetweenLevel = 1 / 2, -- the slow halo between tracks (item 56)
 		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
