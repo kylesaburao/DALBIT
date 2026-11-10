@@ -37,28 +37,30 @@ local FEMALE, MALE = ClubLookData.BUILDS.FEMALE, ClubLookData.BUILDS.MALE
 local item, shoes = ClubLookData.item, ClubLookData.shoes
 local scales, look = ClubLookData.scales, ClubLookData.look
 
--- The Part garment the utility look wears (Garments' kind), dressed by ClubLooks.build: the house's black waistcoat as
--- a vest.
-local WAISTCOAT = "Waistcoat"
+-- The Part garment the long coats wear (Garments' kind), dressed by ClubLooks.build: an open coat's skirt from the
+-- waist to above the knee, under a black layered jacket, so jacket and skirt read as one long open black coat (the
+-- catalogue has no Roblox-made long black coat).
+local COAT_TAILS = "CoatTails"
 
 -- What the rave looks add to ClubLookData's shared items and shoe pairs: Roblox-made catalogue items by catalogue name,
 -- and layered shoe pairs by bundle (left and right assets).
 local RAVE = table.freeze({
 	-- Hair the stadium's DJs keep.
 	PONY_TAIL_BLONDE = item(9244095135, "Pony Tail - Blonde", KIND.HAIR),
-	SHORT_SLEEK_RED = item(9243995099, "Short and Sleek - Red", KIND.HAIR),
+	SHORT_SLEEK_RED = item(9243995099, "Short and Sleek - Red", KIND.HAIR), -- renders auburn, swept
 	BLACK_ACTION_PONYTAIL = item(1708329071, "Black Action Ponytail", KIND.HAIR),
 	CITY_SHORT_BOB = item(2492675286, "City Life Woman - Short Bob", KIND.HAIR),
 	SIDESWEPT_DREADS_BLACK = item(9174355709, "Sideswept Dreads - Black", KIND.HAIR),
 	SHORT_FRINGE_BLONDE = item(7193397693, "Short Fringe - Blonde", KIND.HAIR),
-	-- Hats (HatAccessory): caps and a beanie.
-	BLACK_CAP = item(3210191970, "Buddy's Black Cap", KIND.HAT),
-	OPERATOR_CAP = item(124753872, "Operator Cap", KIND.HAT), -- a flat brim, a dark band
+	-- Hats (HatAccessory): caps and beanies. Black headwear reads over a bun, a ponytail or a bob, not over long loose
+	-- black hair, which swallows it.
+	BLACK_CAP = item(3210191970, "Buddy's Black Cap", KIND.HAT), -- sits back-on, its brim behind
+	OPERATOR_CAP = item(124753872, "Operator Cap", KIND.HAT), -- a flat brim, a dark band; the brim shows from the front
 	FLIPPED_BILL_CAP = item(417456713, "Flipped Bill Skater Cap", KIND.HAT), -- worn backwards
 	VISOR_BEANIE = item(61886689, "Black Sk8er Beanie with Visor", KIND.HAT), -- a plain black dome, a short brim
+	CHARCOAL_BEANIE = item(13881766586, "Everlasting Beanie", KIND.HAT), -- a charcoal rib knit, a small steel buckle
 	-- Glasses (FaceAccessory): black frames, black lenses.
 	MIDNIGHT_SHADES = item(30331986, "Midnight Shades", KIND.FACE), -- aviators
-	SLEEK_SUNGLASSES = item(51245241, "Sleek Sunglasses", KIND.FACE), -- a wrap
 	-- Layered clothing: tees.
 	BOXY_BLACK_TEE = item(78370767598792, "Shirt", KIND.T_SHIRT), -- a plain boxy black tee
 	-- Layered clothing: jackets.
@@ -97,8 +99,8 @@ local CROWD_WOMEN = {
 		hair = ITEMS.BLACK_SYMMETRICAL_BOB,
 		accessories = { RAVE.BLACK_CAP },
 		shoes = RAVE.HIGH_TOPS_BLACK,
-		intent = "The uniform: a plain black tee and straight black trousers, black high tops, a black cap; black bob; "
-			.. "honey skin",
+		intent = "The uniform: a plain black tee and straight black trousers, black high tops, a black cap worn "
+			.. "back-on; black bob; honey skin",
 	}),
 	look(FEMALE, {
 		name = "Seolah",
@@ -107,11 +109,11 @@ local CROWD_WOMEN = {
 		scales = scales(0.94, 0.73, 0.96, 0.85, 0.2),
 		face = ITEMS.KATE_FACE_86487722,
 		layered = { ITEMS.BLACK_STRAIGHT_LEG, RAVE.BOXY_BLACK_TEE, ITEMS.BLACK_HOODED_JACKET },
-		hair = ITEMS.BLACK_LONG_STRAIGHT,
+		hair = ITEMS.BLACK_BUN,
 		accessories = { RAVE.VISOR_BEANIE },
 		shoes = RAVE.HIGH_TOPS_BLACK,
-		intent = "A black hooded zip jacket, hood down, over a boxy black tee and straight black trousers, black high "
-			.. "tops, a black beanie; long straight black hair; light beige skin",
+		intent = "A black hooded zip jacket with pale drawstrings, hood down, over a boxy black tee and straight black "
+			.. "trousers, black high tops, a black beanie with a short brim; black hair in a bun; light beige skin",
 	}),
 	look(FEMALE, {
 		name = "Haewon",
@@ -123,8 +125,8 @@ local CROWD_WOMEN = {
 		hair = ITEMS.PONY_TAIL_BLACK,
 		accessories = { RAVE.OPERATOR_CAP },
 		shoes = RAVE.HIGH_TOPS_BLACK,
-		intent = "Oversized Seoul: a loose black long-sleeve knit over long wide charcoal trousers, black high tops, a "
-			.. "flat-brim black cap; black ponytail; porcelain skin",
+		intent = "Oversized Seoul: a loose black cable-knit long sleeve over long wide charcoal trousers, black high "
+			.. "tops, a black cap with its flat brim forward; black ponytail; porcelain skin",
 	}),
 	look(FEMALE, {
 		name = "Dasol",
@@ -135,8 +137,8 @@ local CROWD_WOMEN = {
 		layered = { ITEMS.BLACK_SLIM_TROUSERS, ITEMS.BLACK_TSHIRT, RAVE.ZIP_HOODIE_BLACK },
 		hair = ITEMS.WAVY_MIDDLE_PART_BLACK,
 		shoes = RAVE.HIGH_TOPS_BLACK,
-		intent = "A black zip hoodie, hood down, over a black tee and slim black trousers, black high tops; wavy black "
-			.. "middle part; deep brown skin",
+		intent = "A black zip hoodie with pale drawstrings, hood down behind the head, over a black tee and slim black "
+			.. "trousers, black high tops; wavy black middle part; deep brown skin",
 	}),
 	look(FEMALE, {
 		name = "Areum",
@@ -148,12 +150,12 @@ local CROWD_WOMEN = {
 		hair = ITEMS.BLACK_MESSY_BUN,
 		accessories = { RAVE.FLIPPED_BILL_CAP },
 		shoes = RAVE.HIGH_TOPS_BLACK,
-		intent = "A charcoal crew knit over straight black trousers, black high tops, a black cap worn backwards; black "
-			.. "messy bun; tan skin",
+		intent = "A charcoal ribbed crew knit over straight black trousers, black high tops, a black cap worn "
+			.. "backwards; black messy bun; tan skin",
 	}),
 }
 
--- The crowd's men: the utility vest, the leather jacket and the long coat.
+-- The crowd's men: the utility layers, the leather jacket and the long coat.
 local CROWD_MEN = {
 	look(MALE, {
 		name = "Taewoo",
@@ -161,13 +163,12 @@ local CROWD_MEN = {
 		skin = SKIN.TAN,
 		scales = scales(1.02, 0.86, 1, 0.4, 0.15),
 		face = ITEMS.MAN_FACE,
-		layered = { RAVE.WIDE_CHARCOAL_PANTS, ITEMS.BLACK_KNIT_SWEATER },
+		layered = { ITEMS.BLACK_SLIM_TROUSERS, ITEMS.BLACK_KNIT_SWEATER, RAVE.BOXY_BLACK_TEE },
 		hair = ITEMS.SHORT_FRINGE_BLACK,
-		accessories = { RAVE.BLACK_CAP },
+		accessories = { RAVE.OPERATOR_CAP },
 		shoes = RAVE.WORK_BOOTS_BLACK,
-		garments = { WAISTCOAT },
-		intent = "Utility: a black vest over a black long-sleeve knit and wide charcoal trousers, black work boots, a "
-			.. "black cap; short black fringe; tan skin",
+		intent = "Utility: a boxy black tee over a black long-sleeve knit, slim black panelled moto trousers, black "
+			.. "lace-up work boots, a black cap with its flat brim forward; short black fringe; tan skin",
 	}),
 	look(MALE, {
 		name = "Minkyu",
@@ -178,8 +179,8 @@ local CROWD_MEN = {
 		layered = { ITEMS.BLACK_STRAIGHT_LEG, ITEMS.BLACK_TSHIRT, ITEMS.BLACK_LEATHER_JACKET },
 		hair = ITEMS.SIDE_PART_BLACK,
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
-		intent = "A black leather jacket over a black tee and straight black trousers, black combat boots; black side "
-			.. "part; honey skin",
+		intent = "A black leather moto jacket with a diagonal zip over a black tee and straight black trousers, black "
+			.. "combat boots; black side part; honey skin",
 	}),
 	look(MALE, {
 		name = "Jinwoo",
@@ -187,12 +188,14 @@ local CROWD_MEN = {
 		skin = SKIN.BROWN,
 		scales = scales(1.03, 0.87, 1, 0.4, 0.15),
 		face = ITEMS.SMILE,
-		layered = { ITEMS.BLACK_SLIM_TROUSERS, ITEMS.BLACK_KNIT_SWEATER, ITEMS.BUSINESS_COAT_GRAY },
+		layered = { ITEMS.BLACK_SLIM_TROUSERS, ITEMS.BLACK_KNIT_SWEATER, RAVE.MOTO_HIGH_COLLAR_BLACK },
 		hair = ITEMS.CURLY_FADE_BLACK,
-		accessories = { RAVE.VISOR_BEANIE },
-		shoes = RAVE.MILITARY_BOOTS_GRAY,
-		intent = "A long charcoal coat open over a black knit and slim black trousers, graphite combat boots, a black "
-			.. "beanie; black curly fade; brown skin",
+		accessories = { RAVE.CHARCOAL_BEANIE },
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		garments = { COAT_TAILS },
+		intent = "A long open black coat (a high-collar black jacket over a matte black skirt to above the knee) over "
+			.. "a black knit and slim black trousers, black combat boots, a charcoal knit beanie; black curly fade; "
+			.. "brown skin",
 	}),
 }
 
@@ -210,12 +213,14 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		skin = SKIN.LIGHT_WARM,
 		scales = scales(0.97, 0.74, 0.97, 0.8, 0.2),
 		face = ITEMS.MISSY_FACE,
-		layered = { ITEMS.BLACK_WETSUIT_PANTS, ITEMS.BLACK_KNIT_SWEATER, ITEMS.BUSINESS_COAT_GRAY },
+		layered = { ITEMS.BLACK_WETSUIT_PANTS, ITEMS.BLACK_KNIT_SWEATER, ITEMS.BLACK_LEATHER_JACKET },
 		hair = ITEMS.BLACK_BUN,
 		accessories = { ITEMS.BLACK_HEADPHONES },
-		shoes = SHOES.DRESS_BLACK,
-		intent = "The headliner: a long charcoal coat open over a black knit and sleek black leggings, black dress "
-			.. "shoes, black headphones; black hair tied back in a bun; light warm skin",
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		garments = { COAT_TAILS },
+		intent = "The headliner: a long open black leather coat (the leather moto jacket over a matte black skirt to "
+			.. "above the knee) over a black knit and sleek black leggings, black combat boots, black headphones; "
+			.. "black hair tied back in a bun; light warm skin",
 	}),
 	look(FEMALE, {
 		name = "Yeseo",
@@ -227,8 +232,9 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = RAVE.PONY_TAIL_BLONDE,
 		accessories = { ITEMS.BLACK_HEADPHONES, RAVE.OPERATOR_CAP },
 		shoes = RAVE.HIGH_TOPS_BLACK,
-		intent = "A hype DJ: a short high-collar black jacket over a black tee and wide charcoal trousers, black high "
-			.. "tops, a flat-brim black cap, black headphones; blonde ponytail; tan skin",
+		intent = "A hype DJ: a short high-collar black jacket with a diagonal strap and buckle over a black tee and "
+			.. "wide charcoal trousers, black high tops under the hem, a black cap (its flat brim shows from the side) "
+			.. "under black headphones; blonde ponytail; tan skin",
 	}),
 	look(FEMALE, {
 		name = "Lumi",
@@ -240,8 +246,8 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = RAVE.SHORT_SLEEK_RED,
 		accessories = { ITEMS.BLACK_HEADPHONES, RAVE.BLACK_CAP, RAVE.MIDNIGHT_SHADES },
 		shoes = RAVE.HIGH_TOPS_BLACK,
-		intent = "A hype DJ: an oversized boxy black tee over wide charcoal trousers, black high tops, a black cap, "
-			.. "black shades, black headphones; short sleek red hair; porcelain skin",
+		intent = "A hype DJ: an oversized boxy black tee over wide charcoal trousers, black high tops under the hem, a "
+			.. "black cap worn back-on, black aviator shades, black headphones; short swept auburn hair; porcelain skin",
 	}),
 	look(FEMALE, {
 		name = "Ahyoung",
@@ -251,10 +257,10 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		face = ITEMS.JOYFUL_SMILE,
 		layered = { ITEMS.BLACK_WETSUIT_PANTS, ITEMS.BLACK_KNIT_SWEATER, ITEMS.BLACK_HOODED_JACKET },
 		hair = RAVE.BLACK_ACTION_PONYTAIL,
-		accessories = { ITEMS.BLACK_HEADPHONES, RAVE.VISOR_BEANIE },
+		accessories = { ITEMS.BLACK_HEADPHONES },
 		shoes = RAVE.MILITARY_BOOTS_GRAY,
-		intent = "A hype DJ: an all-black fitted knit and sleek leggings under an open black hooded jacket, graphite "
-			.. "combat boots, a black beanie, black headphones; long black ponytail; brown skin",
+		intent = "A hype DJ: an all-black fitted knit and sleek leggings under an open black hooded jacket with pale "
+			.. "drawstrings, graphite combat boots, black headphones over her hair; long black ponytail; brown skin",
 	}),
 	look(FEMALE, {
 		name = "Saebom",
@@ -262,12 +268,12 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		skin = SKIN.IVORY,
 		scales = scales(0.94, 0.73, 0.96, 0.8, 0.25),
 		face = ITEMS.KATE_FACE_86487722,
-		layered = { ITEMS.BLACK_SLIM_TROUSERS, ITEMS.FANCY_BUTTON_DOWN_GRAY },
+		layered = { ITEMS.BLACK_SLIM_TROUSERS, ITEMS.LONG_BLACK_SKIRT, ITEMS.BLACK_KNIT_SWEATER },
 		hair = RAVE.CITY_SHORT_BOB,
-		accessories = { ITEMS.BLACK_HEADPHONES, RAVE.SLEEK_SUNGLASSES },
+		accessories = { ITEMS.BLACK_HEADPHONES },
 		shoes = RAVE.WORK_BOOTS_BLACK,
-		intent = "A hype DJ: a long charcoal button shirt over slim black trousers, black work boots, black wrap "
-			.. "shades, black headphones; short bob; ivory skin",
+		intent = "A hype DJ: a long black tunic (a black knit over a black chiffon skirt hem) over slim black "
+			.. "trousers, black work boots, black headphones; short platinum bob; ivory skin",
 	}),
 	look(MALE, {
 		name = "Junho",
@@ -279,8 +285,8 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = RAVE.SIDESWEPT_DREADS_BLACK,
 		accessories = { ITEMS.BLACK_HEADPHONES },
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
-		intent = "A hype DJ: a black zip hoodie, hood down, over a charcoal collared shirt and slim black trousers, "
-			.. "black combat boots, black headphones; black sideswept dreads; caramel skin",
+		intent = "A hype DJ: a black zip hoodie with pale drawstrings, hood down, over a charcoal collared shirt and "
+			.. "slim black trousers, black combat boots, black headphones; black sideswept dreads; caramel skin",
 	}),
 	look(MALE, {
 		name = "Kai",
@@ -292,8 +298,8 @@ RaveLookData.DJ_LOOKS = table.freeze({
 		hair = RAVE.SHORT_FRINGE_BLONDE,
 		accessories = { ITEMS.BLACK_HEADPHONES },
 		shoes = SHOES.DRESS_BLACK,
-		intent = "A hype DJ: a black leather jacket over a black knit and slim black trousers, black dress shoes, black "
-			.. "headphones; blonde short fringe; light neutral skin",
+		intent = "A hype DJ: a full black leather jacket, its cut reading padded, over a black knit and slim black "
+			.. "trousers, black dress shoes, black headphones; blonde short fringe; light neutral skin",
 	}),
 })
 
