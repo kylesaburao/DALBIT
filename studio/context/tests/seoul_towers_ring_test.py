@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """The design towers' foot ring in the stadium wall's construction (studio/context/seoul_towers_ring_plan.py, brief 56
-items 8 and 59) on the plan core's real ctx: the pier pitch is two of the drum's bays at its glazing radius and the pier keeps
-the drum pier's proportion; per design tower the piers march a pitch apart from the two door piers, which flank the
-canopy, each footprint on one facet CORNER_CLEAR from its corners at every depth and clear of the end line; the
-louvres stay out of the door and off the piers, evenly spaced between two piers at about the fins' pitch (but where
-a corner moves one); the beam's cap covers the whole beam band with its top at the terrace's floor; the lobby's
+items 8 and 59) on the plan core's real ctx: the pier pitch is two of the drum's bays at its glazing radius and the
+pier keeps the drum pier's proportion; per design tower the piers march a pitch apart from the two door piers, which
+flank the canopy, each footprint on one facet CORNER_CLEAR from its corners at every depth and clear of the end line;
+the louvres stay out of the door and off the piers, evenly spaced between two piers at about the fins' pitch (but
+where a corner moves one); the beam's cap covers the whole beam band with its top at the terrace's floor; the lobby's
 ceiling and the ring's roof lose exactly the beam's band; an end carried on to the drum's outer line lands on it, over
 the joint's opening; the glass cuts lie apart, one per pier; no two of a pier's solids overlap; the show band at the
-drum's concourse roof line, the band's, louvres' and grooves' strips each clockwise, the louvre strip on its blade's
-inner edge short of the glass, the groove strip in its groove, the band's carriers clear of the piers and louvres, the
-plinth fluted; and each ring's run number its joint's gallery's.
+drum's concourse roof line, reaching the drum's outer line at each end but where it stops SET short of the end runs'
+glazing; the band's, louvres' and grooves' strips each clockwise, the louvre strip on its blade's inner edge short of
+the glass, the groove strip in its groove, the band's carriers clear of the piers and louvres, the plinth fluted; and
+each ring's run number its joint's gallery's.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_ring_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -154,7 +155,18 @@ def show_cases(ctx, plan, piers):
     b0, b1 = RP.band_z(plan)
     under = RP.beam_z(plan)[0]
     check(b1 == ctx.z(dims.CONCOURSE_ROOF_TOP) and b1 - b0 == WL.BAND_H and b1 < under - RP.LIGHT_T,
-          f"{key}: the band {b0} to {b1} at the drum's concourse roof line, under the beam's light ({under - RP.LIGHT_T})")
+          f"{key}: the band {b0} to {b1} at the drum's concourse roof line, under the beam's light "
+          f"({under - RP.LIGHT_T})")
+    pieces = RP.band_pieces(plan, -RP.LINE_T, 0.0)
+    drum = LY.ccw(RP.drum_line(plan))
+    reach = [min(LY.seg_dist(q, drum[k], drum[(k + 1) % len(drum)]) for q in piece for k in range(len(drum)))
+             for piece in pieces]
+    runs = RP.band_runs(plan)
+    gap = min(DL.clearance(piece, r) for piece in pieces for r in runs)
+    ends = sum(1 for d in reach if d <= LY.SET)
+    check(gap >= LY.SET - LY.EPS and ends >= 1,
+          f"{key}: the band reaches the drum's outer line at {ends} pieces, at least SET from the end runs' glazing "
+          f"({gap:.3f})")
     band = RP.band_samples(plan)
     bay = plan["ring"]["pier_pitch"] / 2
     turns = _turns(plan, [c for c, _, _ in band])
