@@ -4,9 +4,9 @@ item. Pure: it imports only seoul_stadium_dims, seoul_roof_dims and math.
 
 Units: every value keeps its source's unit, named beside it.
 - Bearings are archive degrees, counter-clockwise from archive +x (seoul_stadium_dims').
-- Member sections and the offsets the brief gives in studs (PIER_*, LOUVRE_SETBACK, the beams, BRANCH_SECTION,
-  SHOE_HALF_ALONG, SHOE_REACH_ALONG, SHOE_END_REACH_ALONG, BASE_HALF_ALONG) are plan studs, as seoul_roof_dims'
-  members are: the wall is built in the roof's vocabulary.
+- Member sections and the offsets the brief gives in studs (PIER_*, LOUVRE_SETBACK, LOUVRE_T, the beams,
+  BRANCH_SECTION, SHOE_HALF_ALONG, SHOE_REACH_ALONG, SHOE_END_REACH_ALONG, BASE_HALF_ALONG) are plan studs, as
+  seoul_roof_dims' members are: the wall is built in the roof's vocabulary.
 - Radii and heights the drum owns stay archive metres in seoul_stadium_dims.
 - The faces that mix the two are the functions below: each takes the plan core's ctx and returns plan studs (radii
   from the stadium's centre, z above the street), so every wall module derives them one way.
@@ -58,8 +58,10 @@ PIER_SHOE_MARGIN = rdims.SHOE_MARGIN / 2
 # the ring beam's underside; nearer, the arch reads as merged into the ring beam
 PIER_MIN_RISE = PIER_W
 
-# --- the louvres (items 5, 15 and 35), plan studs -----------------------------------------------------------------
+# --- the louvres (items 5, 15, 35 and 52), plan studs -------------------------------------------------------------
 LOUVRE_SETBACK = 3.0      # item 35: the louvres' band moves this far inward, so an outer pier stands about 4 proud
+LOUVRE_T = 1.2            # item 52 (w1's ruling): a deep dark bronze blade's thickness, wide enough for the show line
+#                           on its inner edge; the towers' rings' blades read it too
 
 # --- the beams (items 6, 9, 16 and 34), plan studs -----------------------------------------------------------------
 RING_BEAM_W, RING_BEAM_H = rdims.EDGE_W, rdims.EDGE_H          # item 6: the roof's edge-beam section, 4 by 12

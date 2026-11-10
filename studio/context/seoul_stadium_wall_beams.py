@@ -9,41 +9,52 @@ seoul_roof_edges.CORE_INSET inside the beam's faces.
 
 The ring beam's cap: seoul_stadium_wall.SHINGLE_COURSES Stainless courses across its top, in shingles at most
 SHINGLE_MAX long, a raised tile on one in seoul_roof_dims.TILE_MOD (the roof's scatter), stopping round each fork's
-bronze base (on a line parallel to the fork's pier bearing, seoul_stadium_wall_dims.BASE_HALF_ALONG either side of it,
-the base's own ends; seoul_stadium_wall_forks.fork_bearings) and mitred on the other bay lines. Its Glow line runs under its centre, stopping at each pier's faces and wherever the arch beam
-comes within the line's thickness of its underside.
+bronze bearing plate (on a line parallel to the fork's pier bearing, seoul_stadium_wall_dims.BASE_HALF_ALONG either
+side of it, the plate's own ends; seoul_stadium_wall_forks.fork_bearings) and mitred on the other bay lines.
+
+The show lines (seoul_stadium_wall_strips, Tower white, one strip a sample):
+- RING_LINE (item 55): under the ring beam's centre, seoul_stadium_wall_lines.LINE_W across and LINE_T deep, one strip
+  per facet piece, from pier face to pier face (inside the bay lines' rays elsewhere) and stopping wherever the arch
+  beam comes within the line's depth of the ring beam's underside. A warm Kit.Light.Soffit on the ring beam's oak,
+  facing down, every light_every facets, keeps the warm wash on the oak below (item 60).
+- ARCH_LINE (item 56): under the arch beam's underside, seoul_stadium_wall_lines.BAND_H across centred in its depth and
+  LINE_T deep, one strip per facet, inside the springs' rays.
 
 API
 - build(ctx, rec, plan): every beam's rows.
-- light_every(plan) -> int: a Kit.Light.Soffit on the ring beam's line every this many facets.
+- light_every(plan) -> int: a Kit.Light.Soffit on the ring beam's oak every this many facets.
 - is_pier_line(deg) -> bool: deg is one of seoul_stadium_wall_dims.pier_bearings().
 - fork_bearings(ctx) -> the bearings a fork stands on (seoul_stadium_wall_forks', loaded where it is read).
+- arch_beam_span(plan, fr, k) -> (s0, s1) or None: the arch beam's stretch on facet k (Frame(k, R_IN) places).
 
 Units: archive metres and degrees (seoul_stadium_wall.Plan).
 """
 from __future__ import annotations
 
 import math
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 import seoul_roof_dims as rdims
 import seoul_roof_edges as redges
 import seoul_roof_skin as rskin
+import seoul_rows as rows
 import seoul_stadium_dims as dims
 import seoul_stadium_drum as drum
 import seoul_stadium_geom as geom
 import seoul_stadium_wall as wall
 import seoul_stadium_wall_dims as wdims
 import seoul_stadium_wall_grid as grid
+import seoul_stadium_wall_lines as lines
 
 Line = wall.Line
 Point = wall.Point
 Ends = tuple[Line, Line]
 COS_H = math.cos(drum.HALF_FACET)
+SHAPE = rows.FIELDS[rows.KEY_PARTS].index("shape")
 
 
 def light_every(plan: wall.Plan) -> int:
-    """Facets between the ring beam's line lights: about seoul_roof_edges.LIGHT_PITCH apart."""
+    """Facets between the ring beam's warm lights: about seoul_roof_edges.LIGHT_PITCH apart."""
     chord = 2 * plan.ring_a[1] * math.tan(drum.HALF_FACET)
     return max(1, round(plan.m(redges.LIGHT_PITCH) / chord))
 
@@ -162,29 +173,36 @@ def _line_ends(plan: wall.Plan, k: int) -> Ends:
     return out[0], out[1]
 
 
-def _ring_line(ctx: Any, rec: wall.Record, plan: wall.Plan, k: int, every: int) -> None:
+def _line_span(k: int, band: tuple[float, float], ends: Ends) -> tuple[float, float]:
+    """A strip's places along facet k between two end lines, inside both over its band of apothems."""
+    return max(_s(k, a, ends[0]) for a in band), min(_s(k, a, ends[1]) for a in band)
+
+
+def _ring_line(ctx: Any, rec: wall.Record, plan: wall.Plan, k: int) -> None:
     a0, a1 = plan.ring_a
     centre = (a0 + a1) / 2
-    lw, lt = plan.m(rdims.EDGE_LIGHT_W), plan.m(rdims.EDGE_LIGHT_T)
-    band = (centre - lw / 2, centre + lw / 2)
-    z = (plan.ring_z[0] - lt, plan.ring_z[0])
-    ends = _line_ends(plan, k)
-    s0, s1 = _s(k, centre, ends[0]), _s(k, centre, ends[1])
-    pieces = [ends]
+    band = (centre - plan.line_w / 2, centre + plan.line_w / 2)
+    z = (plan.ring_z[0] - plan.line_t, plan.ring_z[0])
+    s0, s1 = _line_span(k, band, _line_ends(plan, k))
+    pieces = [(s0, s1)]
     gap = _arch_reach(plan, k, z[0])
     if gap is not None:
-        pieces = []
-        if s0 < gap[0] - wall.EPS:
-            pieces.append((ends[0], wall.perp_line(k, min(gap[0], s1))))
-        if gap[1] < s1 - wall.EPS:
-            pieces.append((wall.perp_line(k, max(gap[1], s0)), ends[1]))
-    model = rec.model(drum.theta(k) + drum.FACET_DEG / 2)
-    st = rec.style(wall.GLOW, wall.GLOW_FLAGS, wall.HOUSE_ID % (wall.H_RING, k + 1), wall.C_LINE, model)
-    for n, piece in enumerate(pieces):
-        out = wall.facet_quad(ctx, rec, _quad(k, band, piece), z, st, wall.C_LINE)
-        if n == 0 and k % every == 0 and len(out) > 0:
-            rec.w.light(out[0], wall.LINE_LIGHT, wall.LINE_FACE, 0, 0, 0, wall.NO_COLOUR)
-            rec.lights += 1
+        pieces = [(s0, min(gap[0], s1)), (max(gap[1], s0), s1)]
+    mid = drum.theta(k) + drum.FACET_DEG / 2
+    for lo, hi in pieces:
+        if hi - lo < drum.MIN_PIECE:
+            continue
+        x, y = wall.at(mid, (lo + hi) / 2, centre)
+        rec.strips.add(lines.RING_LINE, math.degrees(math.atan2(y, x)) % wall.FULL_TURN, (z[0] + z[1]) / 2,
+                       wall.ray_args(ctx, mid, (lo, hi), band, z))
+
+
+def _first_box(rec: wall.Record, parts: Sequence[int]) -> Optional[int]:
+    """The first box among parts (a light's host: its Bottom face faces down)."""
+    for i in parts:
+        if rec.w.part(i)[SHAPE] == rows.SHAPE_BOX:
+            return i
+    return None
 
 
 def _ring(ctx: Any, rec: wall.Record, plan: wall.Plan) -> None:
@@ -196,10 +214,14 @@ def _ring(ctx: Any, rec: wall.Record, plan: wall.Plan) -> None:
         sid = wall.HOUSE_ID % (wall.H_RING, k + 1)
         model = rec.model(drum.theta(k) + drum.FACET_DEG / 2)
         st = rec.style(wall.OAK, wall.LOCKED, sid, wall.C_BEAM, model)
-        wall.facet_quad(ctx, rec, _quad(k, plan.ring_a, _reveal_ends(plan, k)), plan.ring_z, st, wall.C_BEAM)
+        oak = wall.facet_quad(ctx, rec, _quad(k, plan.ring_a, _reveal_ends(plan, k)), plan.ring_z, st, wall.C_BEAM)
+        host = _first_box(rec, oak)
+        if k % every == 0 and host is not None:
+            rec.w.light(host, wall.LINE_LIGHT, wall.LINE_FACE, 0, 0, 0, wall.NO_COLOUR)
+            rec.lights += 1
         _core(ctx, rec, plan, k, r, plan.ring_z, sid)
         _cap(ctx, rec, plan, k, counters, forks)
-        _ring_line(ctx, rec, plan, k, every)
+        _ring_line(ctx, rec, plan, k)
 
 
 # --- the joint beams -------------------------------------------------------------------------------------------------
@@ -269,12 +291,39 @@ def _spring_cut(arch: drum.Arch, fr: drum.Frame, k: int, s: tuple[float, float],
     return lo, hi
 
 
+def arch_beam_span(plan: wall.Plan, fr: drum.Frame, k: int) -> Optional[tuple[float, float]]:
+    """The arch beam's stretch on facet k (Frame(k, R_IN) places, inside the springs' rays over its depth), or None
+    off the arch."""
+    line = plan.arch.line(k)
+    if line is None:
+        return None
+    return _spring_cut(plan.arch, fr, k, (line[0], line[1]), _arch_rho(plan, plan.ring_a))
+
+
+def _arch_line(ctx: Any, rec: wall.Record, plan: wall.Plan, fr: drum.Frame, k: int,
+               line: tuple[float, float, float, float], rho: tuple[float, float]) -> None:
+    """Facet k's ARCH_LINE strip: under the underside, inside the springs' rays, its corners inside the facet's piece
+    of the line."""
+    sa, sb = _spring_cut(plan.arch, fr, k, (line[0], line[1]), rho)
+    za, zb = _z(line, sa), _z(line, sb)
+    alpha = math.atan2(zb - za, sb - sa)
+    lt = plan.line_t
+    length = (sb - sa - 2 * lt * abs(math.sin(alpha))) / math.cos(alpha)
+    if length < drum.MIN_PIECE:
+        return
+    u = (math.cos(alpha), math.sin(alpha))
+    c = ((sa + sb) / 2 + lt / 2 * u[1], (za + zb) / 2 - lt / 2 * u[0])
+    x, y = fr.at(c[0], (rho[0] + rho[1]) / 2)
+    rec.strips.add_arch(math.degrees(math.atan2(y, x)) % wall.FULL_TURN, plan.arch.spring_degs[1],
+                        drum.plane_box(ctx, fr, c, u, length, lt, rho[0], rho[1]))
+
+
 def _arch(ctx: Any, rec: wall.Record, plan: wall.Plan) -> None:
     arch = plan.arch
     g = plan.reveal
-    lw, lt = plan.m(rdims.EDGE_LIGHT_W), plan.m(rdims.EDGE_LIGHT_T)
     centre = (plan.ring_a[0] + plan.ring_a[1]) / 2
-    light_rho = _arch_rho(plan, (centre - lw / 2, centre + lw / 2))
+    bh = plan.m(lines.BAND_H)
+    light_rho = _arch_rho(plan, (centre - bh / 2, centre + bh / 2))
     for k in range(arch.k0, arch.k1 + 1):
         line = arch.line(k)
         if line is None:
@@ -285,11 +334,7 @@ def _arch(ctx: Any, rec: wall.Record, plan: wall.Plan) -> None:
         beam = _spring_cut(arch, fr, k, (line[0] + (g / 2 if k > arch.k0 else 0.0),
                                          line[1] - (g / 2 if k < arch.k1 else 0.0)), _arch_rho(plan, plan.ring_a))
         _arch_piece(ctx, rec, plan, fr, line, beam, rec.style(wall.OAK, wall.LOCKED, sid, wall.C_BEAM, model))
-        lit = _spring_cut(arch, fr, k, (line[0], line[1]), light_rho)
-        before = len(rec.parts)
-        drum.parallelogram(ctx, rec, fr, (lit[0], lit[1], _z(line, lit[0]), _z(line, lit[1])), -lt, 0.0, light_rho,
-                           rec.style(wall.GLOW, wall.GLOW_FLAGS, sid, wall.C_LINE, model))
-        wall.note(rec, before, wall.C_LINE)
+        _arch_line(ctx, rec, plan, fr, k, line, light_rho)
         if k > arch.k0:
             _arch_core(ctx, rec, plan, k, sid)
 

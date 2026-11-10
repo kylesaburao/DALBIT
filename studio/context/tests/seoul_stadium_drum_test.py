@@ -107,7 +107,7 @@ def test_probe(ctx: Any) -> None:
     w = ctx.rows()
     rec = drum.Record(w)
     fr = drum.Frame(PROBE_FACET, drum.R_IN)
-    st = rec.style(drum.OAK, drum.PLAIN, drum.HOUSE_ID % (drum.H_BASE, 1), drum.C_BASE, 1)
+    st = rec.style(drum.CHARCOAL, drum.PLAIN, drum.HOUSE_ID % (drum.H_BASE, 1), drum.C_BASE, 1)
     length, height, rho0, rho1 = PROBE_SIZE
     a = math.radians(PROBE_TILT)
     u, perp = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
@@ -139,10 +139,13 @@ def test_build(ctx: Any) -> None:
     for name, n in sorted(rec.counts.items()):
         print("  %s %d parts" % (name, n))
     check(rec.lights == dims.RING_FACETS // drum.ROOF_LIGHT_EVERY, "%d soffit lights" % rec.lights)
-    base = [i for i in range(1, w.count() + 1) if w.part(i)[FINISH_FIELD] == drum.OAK]
+    ox, oy = ctx.xy(0.0, 0.0)
+    past = ctx.studs(drum.R_IN) + TOL   # a base part reaches past the glazing's inner face, where the roof stops
+    base = [i for i in range(1, w.count() + 1) if w.part(i)[FINISH_FIELD] == drum.CHARCOAL
+            and max(math.hypot(p[0] - ox, p[1] - oy) for p in w.corners(i)) > past]
     top = max(max(p[2] for p in w.corners(i)) for i in base)
     check(len(base) > 0 and abs(top - ctx.z(dims.CONCOURSE_ROOF_TOP)) < TOL,
-          "the oak base built (%d parts), up to the concourse roof's top (%.2f studs)" % (len(base), top))
+          "the Charcoal base built (%d parts), up to the concourse roof's top (%.2f studs)" % (len(base), top))
     for passed, msg in drum.checks(ctx, {}):
         check(passed, msg)
 
