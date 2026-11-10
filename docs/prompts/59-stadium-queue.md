@@ -20,8 +20,14 @@ tests and the gate, one Play per batch through the director.
 
 1. **The stadium crowd fills fast and stands like a crowd** (brief 56 item 70; the user: "Yes, queue it"). Brief 58's
    playtest saw 48 in the stadium after about 17 minutes against 120 at Full, spread thinly over the floor. Find why
-   the fill is slow and the spread thin, and fix both so the crowd reaches the Full count promptly and gathers densest
-   toward the stage. ECLIPSE's crowd stays identical.
+   the fill is slow and the spread thin, and fix both. ECLIPSE's crowd stays identical. The user's answers (2026-11-10):
+   - **Fill in about 2 minutes** (the user: "About 2 minutes"): the stadium alone arrives at about one a second through
+     its four gates, so Full (120) fills in about 2 min; ECLIPSE keeps its 0.25 a second. b1 found each body built
+     synchronously on the venue's 0.2 s clock, stalling the runner; the build moves off that clock.
+   - **Fill from the stage out** (the user: "Fill from the stage out"): arrivals take the spots nearest the round stage
+     first, packed tight there and looser further out; a part-full crowd packs round the stage, and Full still reaches
+     the back of the floor with the walk lanes kept. (Brief 46 chose "spread across the floor" over a crush; this keeps
+     the full floor at Full.) Floor-spot test limits that aren't the user's answers change to fit this.
 2. **The laser clean-up** (b1's open items in `docs/builders/b1.md`): split LaserPlan and the large Seoul production
    files before adding to them; the Edge posts and bar units (brief 51 items 48, 49); the flash gaps outside
    `FlashGuard.emitter`; the dead LaserGroups and rapid_fire code. No visible change except items 48 and 49.
