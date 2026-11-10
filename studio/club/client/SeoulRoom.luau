@@ -34,6 +34,9 @@
 --     reveal's BindingKey (its Reveal model's Name, in the Stadium section) to its sample, nil with no reveals; washes and
 --     cabinets the BindingKeys of the rows of Names.Family.Wash and Names.Family.Haze (their fixture models' Names, in the
 --     rig), in the rows' order
+--   SeoulRoom.isSectorGroup(group, prefix) -> boolean
+--     whether an ArchDomains row's group is a ring sector's (starts with prefix, Names.Zone.SectorPrefix): the rig's runs;
+--     the other Production rows are the stadium wall's. The one split, which RigStadiumSetup and StadiumLedPatterns call
 --   SeoulRoom.BarDomain, SeoulRoom.RevealDomain: the two rings' domain ids
 --   SeoulRoom.Venue: the stadium's Kit.ShowVenues key
 -- Values: SeoulShowPlan's Production (Names, Fixtures, LaserBeams, ArchDomains) and Towers.ArchDomains; Kit through RoomSettings.
@@ -115,12 +118,16 @@ local function addRing(out: { ArchDomain }, id: string, samples: number)
 	end
 end
 
+function SeoulRoom.isSectorGroup(group: string, prefix: string): boolean
+	return string.sub(group, 1, #prefix) == prefix
+end
+
 -- the Production rows of a sector's group (the rig's runs) and the others (the stadium wall's), each in their order
 local function splitRig(plan: PlanInput): (DomainRows, DomainRows)
 	local prefix = plan.Production.Names.Zone.SectorPrefix
 	local rig: DomainRows, wall: DomainRows = {}, {}
 	for _, row: DomainRow in plan.Production.ArchDomains do
-		table.insert(if string.sub(row.group, 1, #prefix) == prefix then rig else wall, row)
+		table.insert(if SeoulRoom.isSectorGroup(row.group, prefix) then rig else wall, row)
 	end
 	return rig, wall
 end
