@@ -1,9 +1,10 @@
 --!strict
 -- LaserPlan: a venue's record and a track's laser engine (brief 51 items 1, 17, 22, 23, 29, 41, 47, 52, 55 to 57, 79
 -- and 92; brief 55 items 9, 15, 18 and 19). The engine selects nothing: no cast and no sampling here or anywhere it requires.
--- rig(input) builds a venue's record once, cheaply: its layout (LaserField.layout), its spans (the input's), its beam
--- cap, and every shape's members from the layout: the live lasers in azimuth order (layout.order) at every level, the
--- venue's core (layout.core) for a roof shape (LaserVenueShapes.Roof), each with the most beams one lights (1 for a
+-- rig(input) builds a venue's record once, cheaply: its layout (LaserField.layout, each emitter's lowest elevation its
+-- span's Low, which the shapes lift targets to: brief 55 item 30), its spans (the input's), its beam cap, and every
+-- shape's members from the layout: the live lasers in azimuth order (layout.order) at every level, the venue's core
+-- (layout.core) for a roof shape (LaserVenueShapes.Roof), each with the most beams one lights (1 for a
 -- shape that lights one beam per laser, LaserVenueShapes.OneBeam; else the most fan beams of its members,
 -- LaserField.fanBeams).
 -- compile builds the track's SectionMap and LaserScore, then turns each score slot into a stretch (LaserDraw.Step) of
@@ -153,7 +154,15 @@ function LaserPlan.rig(input: LaserDraw.RigInput): ShowTypes.Outcome<Rig>
 	if cap == nil or #input.spans > #input.emitters then
 		return { ok = false, reason = ShowNames.Reason.InvalidInput }
 	end
-	local layout = LaserField.layout(input.emitters, input.anchors, input.rig, input.names, input.shapes, input.warn)
+	-- each emitter's lowest elevation, its span's Low, which put lifts targets to (brief 55 item 30)
+	local lowest: { [number]: number } = {}
+	for i, span in input.spans do
+		if span ~= nil then
+			lowest[i] = span.low
+		end
+	end
+	local layout =
+		LaserField.layout(input.emitters, input.anchors, input.rig, input.names, input.shapes, input.warn, lowest)
 	if #layout.order == 0 then
 		input.warn("the venue has no live laser; the engine declines it, which keeps its own looks", input.venue)
 		return { ok = false, reason = ShowNames.Reason.Infeasible }
