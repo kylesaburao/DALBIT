@@ -175,6 +175,11 @@ export type BuildNames = {
 		Corona: string,
 		Wash: string,
 		GlassLines: string,
+		-- the laser engine's lasers (brief 55 items 5 and 12): their own group, apart from Lasers (ClubRig's sweep),
+		-- each laser model named its emitter's id (RigRows.eclipseId); and a beam's target attachment's name before its
+		-- number, from 1 (StadiumRigNames.TargetPrefix spells it the same)
+		EngineLasers: string,
+		TargetPrefix: string,
 		-- a laser target attachment's attribute: its place in the laser's sweep
 		Index: string,
 		-- a glass line's attribute: its place in the chase
@@ -374,6 +379,8 @@ local BuildNames: BuildNames = table.freeze({
 		Corona = "Corona",
 		Wash = "Wash",
 		GlassLines = "GlassLines",
+		EngineLasers = "EngineLasers",
+		TargetPrefix = "Target",
 		Index = "Index",
 		Order = "Order",
 		LedBacking = "LedBacking",

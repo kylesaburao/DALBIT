@@ -28,7 +28,8 @@
 --   "Music"  (default, or unset) the music's show;
 --   "Scan"   the heads scan at full speed and spread, steady; no drop flashes; the halo's glow (and the corona's) and the
 --            haze on the swell; the lasers and the head beams on;
---   "Strobe" the heads flash in place with the strobes at FlashMaxRate, continuously; the lasers and the head beams on;
+--   "Strobe" the heads flash in place with the strobes at the venue's flash cap (its Show.Flash MaxRate), continuously;
+--            the lasers and the head beams on;
 --   "Hold"   the heads and lasers stop where they are; every light, the halo's glow and the corona, the haze, the lasers
 --            and the head beams steady at full; the colour holds;
 --   "Off"    every rig light, panel, line (the halo's glow and the corona too), beam and the haze dark.

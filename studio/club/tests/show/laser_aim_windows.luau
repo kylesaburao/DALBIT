@@ -17,7 +17,8 @@
 -- with no Under as the fixture's uncapped layout. Kit's Pan is the front half's; the Stack's Low (one lens height, Kit's
 -- Lens) is the most restrictive lens's derived Low written to six decimals rounded up, so it stands at most ROUND over it;
 -- each High is the menu's highest aim written the same way. A class whose High the fixture can't show exact (Under's cap
--- binds it: Window.inexact) is printed with its bounds and not asserted.
+-- binds it: Window.inexact) is printed with its bounds, and its Kit High is asserted as the uncapped maximum (the bound
+-- Window.inexact names) written the same way: a window wider than any target asks is safe.
 --
 -- Every other set's Low, by item 69's clearance (Rig.Clearance.OverFloor over the crowd's floor) on its set (Rig.Sets):
 --   - a set whose lenses stand at or over LensMin (studs over the floor): its lowest lens stands LensMin - OverFloor
@@ -249,16 +250,20 @@ do
 					.. `({d.highShape}, {d.highId}, meeting hop {d.highHop}) Kit {string.format(LONG, w.High)}`
 			)
 			local inexact = d.inexact
+			check(math.abs(w.Pan - d.pan) <= EPS, `eclipse {class}: Kit's Pan is the front half's ({fmt(d.pan)})`)
 			if inexact ~= nil then
 				print(
-					`INFO eclipse {class}: pending, High not exact: Under's cap binds it; it lies between `
+					`INFO eclipse {class}: High not exact: Under's cap binds it; it lies between `
 						.. `{string.format(LONG, d.high)} and {inexact.shape}'s uncapped {string.format(
 							LONG,
 							inexact.value
 						)}`
 				)
+				check(
+					roundedUp(w.High, inexact.value),
+					`eclipse {class}: Kit's High is the menu's uncapped highest aim ({inexact.shape}), rounded up`
+				)
 			else
-				check(math.abs(w.Pan - d.pan) <= EPS, `eclipse {class}: Kit's Pan is the front half's ({fmt(d.pan)})`)
 				check(roundedUp(w.High, d.high), `eclipse {class}: Kit's High is the menu's highest aim, rounded up`)
 				if class == names.Aim.Stack then
 					check(
