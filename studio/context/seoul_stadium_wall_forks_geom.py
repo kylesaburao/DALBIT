@@ -11,7 +11,8 @@ The layout (survey section 2's method):
 - A fork stands on every pier bearing under a beam. Its foot is on the ring beam's centre line at its top on the
   pier's bearing. It has a branch toward each neighbouring pier, one pitch along each way. A branch lands on the edge
   beam's underside where the radial at the neighbour's bearing meets the beam's axis (EDGE_H / 2 down along the
-  member's up; square under the end plate on the springing segments). A branch whose landing bearing falls past the
+  member's up; square under the end plate on the springing segments): the point the roof's edge module centres its
+  light line's break on (seoul_roof_edge_breaks.crossings, read square to the axis). A branch whose landing bearing falls past the
   beam's end faces is not built (skipped, with its reason).
 - The two branches between a pair of piers cross. The branch rising toward the larger bearing (counter-clockwise, the
   roof's first family) runs through; the other (clockwise) stops on the through branch's side faces in two pieces,
@@ -171,6 +172,7 @@ class Beam(NamedTuple):
 
 class Landing(NamedTuple):
     point: Vec       # on the beam's underside
+    on_axis: Vec     # where the radial meets the beam's axis
     seg: int         # the axis segment it lies under (0 and the last: the springing segments)
 
 
@@ -200,7 +202,7 @@ def under(fr: Frame, beam: Beam, deg: float) -> Optional[Landing]:
         p = tr.add(a, tr.scale(tr.sub(b, a), hit[1]))
         spring = i == 0 or i == len(beam.axis) - 2
         up = UP if spring else level_up(tr.unit(tr.sub(b, a)))
-        return Landing(tr.sub(p, tr.scale(up, rdims.EDGE_H / 2)), i)
+        return Landing(tr.sub(p, tr.scale(up, rdims.EDGE_H / 2)), p, i)
     return None
 
 
@@ -211,6 +213,7 @@ class Branch(NamedTuple):
     key: str         # its mouth
     foot: Vec
     land: Vec
+    on_axis: Vec     # the landing's point on the beam's axis
 
 
 class Skipped(NamedTuple):
@@ -240,7 +243,7 @@ def branches(fr: Frame, beams: Sequence[Beam], bearings: Sequence[float], foot_r
             if land is None:
                 skipped.append(Skipped(deg, to, beam.key, "its landing bearing falls past the beam's end faces"))
                 continue
-            out.append(Branch(deg, to, beam.key, foot, land.point))
+            out.append(Branch(deg, to, beam.key, foot, land.point, land.on_axis))
     return out, skipped
 
 
