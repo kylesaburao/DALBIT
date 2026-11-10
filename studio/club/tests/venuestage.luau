@@ -42,6 +42,7 @@ local SeoulPlan = require("../../context/SeoulPlan")
 local SoundNames = require("../../sound/client/SoundNames")
 local StaffLines = require("../../npc/StaffLines")
 local Transport = require("../../sound/client/Transport")
+local VenueBuilds = require("../VenueBuilds")
 local VenueCrowd = require("../VenueCrowd")
 local VenueDjs = require("../VenueDjs")
 local VenueFloor = require("../VenueFloor")
@@ -810,6 +811,7 @@ local function start(opts: any?): any
 				return function() end, config
 			end,
 		},
+		["./VenueBuilds"] = VenueBuilds,
 		["./VenueCrowd"] = VenueCrowd,
 		["./VenueDjs"] = VenueDjs,
 		["./VenueGeometry"] = VenueGeometry,

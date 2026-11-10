@@ -20,6 +20,9 @@
 --       -- the tick source, runner:stop() disconnects both and retires every body it holds (idempotent)
 --   runner:count() -> number   -- the bodies staying (arriving or dancing), the count CrowdFlow holds at the target
 --   runner:bodies() -> number  -- every body spawned and not yet retired, leavers included
+--   runner:lost(body)          -- a body that will never stand (its build failed off the tick, VenueBuilds): off the
+--                              -- runner's lists, its spot free, so the next tick admits another; nothing when the runner
+--                              -- is stopped or holds no such body. ECLIPSE's bodies are built at once and never lost
 --   VenueCrowd.Reason.<r>       -- the warnings' reasons: NoSpots, NoFreeSpot, NoEntrance, NoExit, SpawnFailed, and
 --                               -- CrowdLevel's Unknown (the level's value as its detail)
 --
@@ -46,8 +49,8 @@
 --             -- (out of sight at the exit it stands at), look(arrival) -> lookIndex (the looks provider); optional
 --             -- at(body) -> Point?: where a body that moves off its arrival spot dances now, for its exit (nil: that spot)
 --   warn      -- (reason, detail?) -> (): ClubWarn's Warner shape, which says each reason and detail once
--- Leavers go newest arrival first, so the spots nearest the list's start (a spread's first dancers, spread over the whole
--- floor; a ring's centre) keep their dancers; an arrival takes the first free spot in the list's order.
+-- Leavers go newest arrival first, so the spots nearest the list's start (a spread's first dancers, nearest the stage;
+-- a ring's centre) keep their dancers; an arrival takes the first free spot in the list's order.
 -- Mirror of studio/club/VenueCrowd.luau in the project folder.
 
 local CrowdFlow = require("./CrowdFlow")
@@ -133,6 +136,7 @@ export type Runner = {
 	stop: (self: Runner) -> (),
 	count: (self: Runner) -> number,
 	bodies: (self: Runner) -> number,
+	lost: (self: Runner, body: Body) -> (),
 }
 
 function VenueCrowd.castCounts(fixed: number, event: number, share: number): Counts
@@ -242,6 +246,23 @@ local function leave(d: RunnerData)
 	end)
 end
 
+local function lose(d: RunnerData, body: Body)
+	if not d.running then
+		return
+	end
+	for _, list in { d.staying, d.leaving } do
+		for _, entry in list do
+			if entry.body == body then
+				removeEntry(list, entry)
+				if entry.state ~= STATE.Leaving then
+					d.taken[entry.spot] = nil
+				end
+				return
+			end
+		end
+	end
+end
+
 local function step(d: RunnerData, now: number)
 	if not d.running or not d.o.enabled() then
 		return
@@ -318,6 +339,9 @@ function VenueCrowd.new(o: Opts): Runner
 		end,
 		bodies = function(_self: Runner): number
 			return #d.staying + #d.leaving
+		end,
+		lost = function(_self: Runner, body: Body)
+			lose(d, body)
 		end,
 	}
 	return table.freeze(runner)

@@ -1,8 +1,8 @@
 --!strict
 -- Offline tests for the show core's room primitives (studio/club/client/Show/RoomMath.luau): every golden row of
 -- fixtures/roommath.luau (ring distance, halo lobe, laser fan ray by ray, density, preparation source, optical
--- visibility, particle position, flash schedule) and every error row the reference rejects, plus the non-finite
--- inputs a fixture can't hold. Run from the repo root:
+-- visibility, particle position) and every error row the reference rejects, plus the non-finite inputs a fixture
+-- can't hold. Run from the repo root:
 --     luau studio/club/tests/show/roommath.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 -- Tolerance: 1e-9, absolute for values up to magnitude 1 and relative above it. These are scalar primitives in the
@@ -219,41 +219,6 @@ test("particlePosition raises on each error row and a non-finite drag or age", f
 	raises(function()
 		RoomMath.particlePosition(zero, zero, zero, 0, NAN, { x = 0, y = 0, z = 0 })
 	end, "NaN age")
-end)
-
-test("flashSchedule matches every golden row and leaves its input unchanged", function()
-	for _, row in fixtures.flashSchedule do
-		local before = table.clone(row.times)
-		local accepted = RoomMath.flashSchedule(row.times, row.maximum, row.window)
-		if #accepted ~= #row.accepted then
-			error(row.name .. ": expected " .. #row.accepted .. " accepted, got " .. #accepted)
-		end
-		for i, t in row.accepted do
-			near(accepted[i], t, row.name .. " flash " .. i)
-		end
-		for i, t in before do
-			if row.times[i] ~= t then
-				error(row.name .. ": the input changed")
-			end
-		end
-	end
-end)
-
-test("flashSchedule raises on each error row and a non-finite time or window", function()
-	for i, row in fixtures.flashScheduleErrors do
-		raises(function()
-			RoomMath.flashSchedule({ 0 }, row.maximum, row.window)
-		end, "flash error row " .. i)
-	end
-	raises(function()
-		RoomMath.flashSchedule({ 0, NAN }, 3, 1)
-	end, "NaN time")
-	raises(function()
-		RoomMath.flashSchedule({ INF }, 3, 1)
-	end, "infinite time")
-	raises(function()
-		RoomMath.flashSchedule({ 0 }, 3, INF)
-	end, "infinite window")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

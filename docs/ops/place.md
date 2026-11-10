@@ -55,8 +55,8 @@ quirks are in [studio-mcp.md](studio-mcp.md); build recipes in
   ([build.md](build.md) "Seoul: swap only the chunks that differ"). Whole-root
   swaps stay for large changes.
 - **The exception to the backup rule.** Seoul's old chunks stay in ServerStorage
-  (`SeoulGraft_<label>`) until after the user saves, not until the phase gate;
-  the director tells the writer when the save is done, then they go. A
+  (`SeoulGraft_<label>`) until the turn's gates pass, then they go, with no save
+  gate (the user, 2026-11-07: "Do not require me to save moonlight, continue operations"). A
   `SeoulPatch` of tags and Locked takes no backup, since a repeat of its plan
   shows nothing and its undo is its own reverse.
 - Module changes reach `ServerStorage.DalbitBuild` (or `DalbitContext`) only

@@ -33,7 +33,7 @@ root), the commits being deployed, the release from the director, and the gates 
   `python3 studio/context/seoul_plan_diff.py <last-live-sha> <new> --chunks` plus every constructor, Kit or
   `SeoulProductionSound` commit. `SeoulGraft.plan`'s `paths` and the trial diff must both fit it. Then `SeoulGraft.apply`:
   `result.equal` must be true, or stop. Its gates run on the section, and old chunks (`SeoulGraft_<label>`) stay in
-  ServerStorage until the director says the user has saved. `plan.refused` or a section that is itself the unit goes to
+  ServerStorage until the gates pass (no save gate: the user, 2026-11-07, "Do not require me to save moonlight"). `plan.refused` or a section that is itself the unit goes to
   `SeoulBuild.swap`, and tag or Locked changes with no geometry go to `SeoulPatch`.
 - **The Building may take the chunk route** (`docs/ops/build.md` "The Building"): a kit unparented and named `Building`,
   `cap = SeoulGraft.BUILDING_CAP`, no stamp; units holding a union always list, and `plan.refused` goes to the whole swap.
@@ -47,8 +47,8 @@ root), the commits being deployed, the release from the director, and the gates 
   nothing stray in Workspace, and the console clean. Numbers only, never whole snapshot text. Joints on a whole
   district run offline only.
 - A Play smoke check, if the brief asks for one, goes to a new `playtest` subagent on MOONLIGHT, short.
-- Delete your own backups only after the gates pass, and only if the brief says so (Seoul's old chunks: only after
-  the director says the user has saved). Never delete anything else.
+- Delete your own backups only after the gates pass, and only if the brief says so. No turn waits on a save. Never
+  delete anything else.
 - Never change Palette, Finish or Lighting. Never save: the user saves.
 - No captures or look-checks unless the brief says the user asked; the turn ends with the gates and the console.
 - If Studio must restart, stop at a safe point and report `READY FOR STUDIO RESTART` with the live snapshot line;
@@ -59,4 +59,4 @@ root), the commits being deployed, the release from the director, and the gates 
   yourself unless the brief says so.
 
 **Report** (your final message): the expected diff against the trial diff (any difference named), the swap done
-or not, each gate's numbers, the backups kept or deleted, the console, and a reminder that the user must save.
+or not, each gate's numbers, the backups kept or deleted, and the console. Never ask the user to save.
