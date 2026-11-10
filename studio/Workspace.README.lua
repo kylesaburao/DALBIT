@@ -7250,15 +7250,15 @@ metres (plan studs = m / 0.3) and degrees (CCW from archive east) here.
 Built          In the generated plan, without the forks (the total to be
                confirmed): the outer wall 3,992 (its budget line, its show
                strips among them), floor 2,215, drum and concourse 2,743,
-               entrances with the inner wall (to be confirmed), the lobby
-               ceiling 93, DJ platform 1,231; 31 signs. The forks add
-               3,722 parts (to be confirmed). Models and lights in all,
-               with the forks: to be confirmed. The warm lines are Glow
-               strips; every show line (the forks', the outer wall's and
-               the inner piers') is Tower white; real lights in the
-               concourse's coves, the lobby, the DJ sets, on the ring
-               beam's oak (40 Kit.Light.Soffit) and on the forks (45
-               Kit.Light.GardenUplight).
+               entrances (to be confirmed; the inner wall 1,927 with its
+               pier lines among them), the lobby ceiling 93, DJ platform
+               1,231; 31 signs. The forks add 3,722 parts (to be
+               confirmed). Models and lights in all, with the forks: to be
+               confirmed. The warm lines are Glow strips; every show line
+               (the forks', the outer wall's and the inner piers') is Tower
+               white; real lights in the concourse's coves, the lobby, the
+               DJ sets, on the ring beam's oak (40 Kit.Light.Soffit) and on
+               the forks (45 Kit.Light.GardenUplight).
 Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                -0.5, from the stage pit's edge (r 8.25) to the drum (r 75.0).
                The audience floor (answer 58) is BlackStone to r 66.6 in
@@ -7315,11 +7315,11 @@ Wall           Wall01..06 (brief 56, the user: "Wall carries the roof";
                joint beams). None at 258, 270, 282 and 288, where the arch
                merges into the ring beam; Exit10 stands under the arch with
                no pier either side.
-               Louvres: 345 (to be confirmed) dark bronze blades (Palette
-               Fin, the house's facade fins), 1.2 studs thick (LOUVRE_T),
-               at the fins' pitch (four a bay), on a band set back 3 studs
-               (r 73.91 to 74.70), from the concourse roof's top (a joint
-               beam's top over a joint) to the ring beam's underside,
+               Louvres: 345 dark bronze blades (Palette Fin, the house's
+               facade fins), 1.2 studs thick (LOUVRE_T), at the fins'
+               pitch (four a bay), on a band set back 3 studs (r 73.91 to
+               74.70), from the concourse roof's top (a joint beam's top
+               over a joint) to the ring beam's underside,
                stopping a line's depth under the arch beam and standing
                again on it where it crosses, and stopping at the end
                screens' floor. Each piece carries a white LOUVRE_EDGE line
@@ -7411,10 +7411,9 @@ Show runs      37 runs in this section (seoul_stadium_wall_fork_runs, last
                clockwise sector's), samples clockwise from the sector's
                counter-clockwise end, then up. arch_line: 1, clockwise
                from its counter-clockwise spring. Strips: base_groove 136,
-               band 183 (to be confirmed), louvre_edge 345 (to be
-               confirmed), ring_beam_line 129, arch_line 27,
-               inner_pier_line three a pier (90). The towers' base rings
-               carry 9 more (33.4 Foot ring).
+               band 183, louvre_edge 345, ring_beam_line 129, arch_line
+               27, inner_pier_line three a pier (90). The towers' base
+               rings carry 9 more (33.4 Foot ring).
                SeoulPlan.Stadium.Show ({Venue, Runs}) lists them, the
                forks first, and ArchDomains holds their domains (radius
                1), exported after the rig's in
@@ -8159,7 +8158,7 @@ Foot ring      Round each base up to the terrace's floor (TERRACE_Z, 40), in
                floor, a warm Glow line under it with Kit.Light.Soffit
                lights. Over NEEDLE's and SKY GATE's joints the beam runs on
                to the drum's outer line and butts the wall's joint beam;
-               GUST's stops on its end line. Models Ring, RingFrame1 and
+               GUST's stops on its end line. Models RingFrame1 and
                RingFrame2 under the tower's Lobby (at most CHUNK_CAP parts
                each): NEEDLE 36 piers, 250 louvres, 1,533 parts; GUST 42,
                283, 1,691; SKY GATE 36, 252, 1,565. The fluted Charcoal
@@ -8174,7 +8173,7 @@ Foot ring      Round each base up to the terrace's floor (TERRACE_Z, 40), in
                model WallLineTowerRing<Band|Louvre|Groove><NN> under the
                tower's model, one Tower white strip a sample, clockwise
                about the tower's centre from the ring's counter-clockwise
-               end (strips a run to be confirmed).
+               end (1,177 strips in all, to be confirmed).
                seoul_stadium_wall_line_runs, last of seoul_towers' MODULES,
                publishes them into SeoulPlan.Towers' WallLineDomains (kept
                out of its ArchDomains) and Show; they export with the
