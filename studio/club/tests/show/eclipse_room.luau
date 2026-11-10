@@ -396,17 +396,9 @@ test("the rows are Kit's scenes but BASELINE, the lasers and the flash values Ki
 		eq(p.id, RoomLights.Id.Projector .. k, "projector id")
 		eq(p.rayCount, D.LASER_BEAMS, "rays")
 	end
-	local F = Kit.ClubLife.Show.Flash
-	eq(ROOM.flash.maxRate, Kit.Detail.FLASH_CAP_RATE, "flash cap")
-	eq(ROOM.flash.clusterWindow, F.ClusterWindow, "cluster window")
-	assert(ROOM.flashTolerance <= F.ClusterWindow / 2, "the tolerance reaches past half the cluster window")
-	local R, rank = RoomNames.RoomFamily, ROOM.flash.rank
-	assert(
-		rank[R.Heads] > rank[R.Architecture]
-			and rank[R.Architecture] > rank[R.Lasers]
-			and rank[R.Lasers] > rank[R.Events],
-		"the flash order isn't heads, architecture, lasers, events (answer 20)"
-	)
+	eq(ROOM.flash.maxRate, Kit.Detail.FLASH_CAP_RATE, "each emitter's flash cap")
+	eq(ROOM.flashTolerance, Kit.ClubLife.Show.Flash.Tolerance, "the gates' tolerance")
+	assert(ROOM.flashTolerance < 1 / (2 * ROOM.flash.maxRate), "the tolerance reaches past half an emitter's gap")
 	eq(ROOM.beatsPerBar, Kit.ClubLife.Rave.BarBeats, "beats a bar")
 end)
 

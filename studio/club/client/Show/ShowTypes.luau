@@ -374,8 +374,8 @@ export type SceneSpec = {
 -- a venue's stable lower-case id, chosen by the adapter; the core never reads it
 export type VenueId = string
 
--- one flash-like onset for the aggregate flash guard: id is a stable keyed id, so the guard's choice is
--- deterministic; time is in song seconds; a higher priority wins
+-- one flash-like onset for the flash guard: id is a stable keyed id, so the guard's choice is deterministic; time is in
+-- song seconds; priority is the onset's own weight, which the guard checks but doesn't rank by
 export type Onset = { id: string, time: number, priority: number }
 
 -- everything one show needs, all passed in by the adapter: the core reads no Kit and no Instance. scenes lists the
