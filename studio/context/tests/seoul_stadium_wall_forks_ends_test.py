@@ -5,10 +5,13 @@ Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_forks_en
 A made-up rolled branch end: its seat's square face on the end's plane covering the end rectangle, its level face on
 the plane, the branch touching the seat and reaching into nothing, at a foot and at a shoe. fit() on two made-up
 branches: apart at its draw-back and meeting a little short of it. envelope() on made-up underside stretches picks the
-lowest. Then on the real plan core: every fork's and shoe's rows apart and out of each other's planes, every top seat
-inside its shoe's footprint (the shoes' reach along the beam printed), and every shoe against the roof's own edge rows
-(seoul_roof_edges.emit): touching the beam, reaching into none of its members, and its meets with the light line
-counted (the roof's item 41 break). Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
+lowest. slot() on a made-up piece: round a line row over it with SLOT_REVEAL each side, a skew row clipped to the
+piece's length, none for a row past its end, a raise for a row wider than the piece; piece_specs() makes a slotted
+piece's two cheeks. Then on the real plan core: every fork's and shoe's rows apart and out of each other's planes, every
+top seat inside its shoe's footprint (the shoes' reach along the beam printed), and every shoe against the roof's own
+edge rows (seoul_roof_edges.emit): touching the beam, reaching into none of its members, and LINE_REVEAL (within
+JOINT_TOL) off the light line, its fills and the uplight housings (item 41: the line runs on through each shoe's slot).
+Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -99,6 +102,35 @@ def test_envelope() -> None:
           "envelope: the lower stretch over an overlap (%s)" % env)
 
 
+def box(x0: float, x1: float, y0: float, y1: float) -> list[Any]:
+    """A made-up line row's corners: the box x0..x1, y0..y1, z 0..1."""
+    return [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (0.0, 1.0)]
+
+
+def test_slot() -> None:
+    piece = ends.Piece((0.0, 0.0), (10.0, 0.0), 5.0, 5.0, -3.0, 3.0)
+    r = ends.SLOT_REVEAL
+    got = ends.slot(piece, [box(-2.0, 12.0, -0.3, 0.3)])
+    check(got is not None and abs(got[0] + 0.3 + r) < TOL and abs(got[1] - 0.3 - r) < TOL,
+          "slot: a row over the piece, SLOT_REVEAL each side (%s)" % (got,))
+    skew = [(x, x / 10.0 + y, z) for x, y, z in box(-10.0, 20.0, -0.3, 0.3)]   # rises across by 0.1 a stud along
+    got = ends.slot(piece, [skew])
+    want = (-0.3 - r / 10.0 - r, 1.3 + r / 10.0 + r)
+    check(got is not None and abs(got[0] - want[0]) < TOL and abs(got[1] - want[1]) < TOL,
+          "slot: a skew row clipped SLOT_REVEAL past the piece's ends (%s, want %s)" % (got, want))
+    check(ends.slot(piece, [box(10.0 + 2 * r, 20.0, -0.3, 0.3)]) is None, "slot: none for a row past the piece's end")
+    try:
+        ends.slot(piece, [box(0.0, 10.0, -2.99, 0.3)])
+        check(False, "slot: a row as wide as the piece raises")
+    except ValueError:
+        check(True, "slot: a row as wide as the piece raises")
+    whole = ends.piece_specs(piece, 3.0)
+    cut = ends.piece_specs(piece._replace(slot=(-0.5, 0.5)), 3.0)
+    widths = sorted(round(b.w, 6) for b in cut)
+    check(len(whole) == 1 and len(cut) == 2 and widths == [2.5, 2.5],
+          "piece_specs: a slotted piece is two cheeks either side of its slot (%s)" % widths)
+
+
 def rows_by(w: Any) -> tuple[list[Any], dict[str, list[int]]]:
     dec = w.decoded()
     parts, metas = dec[rows.KEY_PARTS], dec[rows.KEY_META]
@@ -147,8 +179,9 @@ def test_real() -> None:
           % (len(per), len(apart)))
     aims = [max(off_angle(f.foot.housing.y, geom.direction(lay.branches[i])) for i in f.branches) for f in lay.forks]
     print("INFO real: each uplight aims up its fork, %.1f to %.1f degrees off its farther branch" % (min(aims), max(aims)))
-    meets = sum(1 for s in shoes for q in forks_checks()._near([s], line, 0.0) if rc.penetration(s, q) > TOL)
-    print("INFO real: the shoes meet the beam's light line %d times (the roof's item 41 break)" % meets)
+    off = forks_checks().least_distance(shoes, line, 1.0)
+    check(off >= forks.LINE_REVEAL - forks.JOINT_TOL, "real: every shoe row LINE_REVEAL %g (within %g) off the light "
+          "line, its fills and the housings (least %.4f)" % (forks.LINE_REVEAL, forks.JOINT_TOL, off))
 
 
 def off_angle(u: Any, v: Any) -> float:
@@ -171,6 +204,7 @@ def main() -> int:
     test_seat()
     test_fit()
     test_envelope()
+    test_slot()
     test_real()
     failed = [m for ok, m in results if not ok]
     if failed:

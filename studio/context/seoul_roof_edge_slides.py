@@ -1,31 +1,27 @@
-"""The mouth edge beams' breaks at the stadium wall's top shoes (brief 56 items 14 and 41; b1's section `Roof`): pure
-geometry for seoul_roof_edges, values passed in, no rows and no ctx. Plan studs, z above the street. A position along
-a beam is studs from its first end face along its axis polyline (the end faces, the oak's two ends and every station
-between, the lengths bridged across the reveals: the line the wall's forks land on).
-The suite: python3 studio/context/tests/seoul_roof_edge_breaks_test.py
+"""The mouth edge beams' uplight housings slid clear of the stadium wall's top shoes (brief 56 items 14 and 41; b1's
+section `Roof`): pure geometry for seoul_roof_edges, values passed in, no rows and no ctx. Plan studs, z above the
+street. A position along a beam is studs from its first end face along its axis polyline (the end faces, the oak's two
+ends and every station between, the lengths bridged across the reveals: the line the wall's forks land on). The light
+line runs unbroken through the shoes (each shoe straddles it); only the housings move.
+The suite: python3 studio/context/tests/seoul_roof_edge_slides_test.py
 
 What it lays
 - Each shoe's centre (crossings): where the radial from the root at a pier bearing's plan angle meets the beam's axis
   in plan; a radial that misses the beam has no shoe on it.
-- The light line's breaks (breaks): each shoe's centre plus and minus a reach (the caller's: the shoe's half-length
-  along the beam and the line's own end reveal), overlapping breaks merged.
-- A strip cut by the breaks (cut): the pieces left between them, any piece shorter than the least length dropped,
-  and whether the strip's start and end stay where they were (the caller keeps a station's glow fills only while
-  both strips' ends there stay).
+- The stretches the shoes block (shoe_spans): each shoe's centre plus and minus its reach along the beam (the wall's:
+  every shoe's, the first and last shoe on the beam their own, longer one) and the caller's reveal, overlapping
+  stretches merged.
 - A housing clear of the shoes (slide): the nearest position to its own whose extent lies inside one allowed stretch
-  of the beam and overlaps no blocked interval (the shoes' breaks, the housings already placed).
+  of the beam and overlaps no blocked interval (the shoes' stretches, the housings already placed).
 
 API
-    Shoes(angles, half): the radials' plan angles (degrees) and the shoe's half-length along the beam; NO_SHOES none.
+    Shoes(angles, reach, end_reach): the radials' plan angles (degrees), every shoe's reach along the beam each way of
+      its centre and the end shoes' (the first and last on a beam); NO_SHOES none.
     marks(axis) -> each axis point's position along the beam.
     along(axis, at, i, p) -> point p's position along the beam, read square to axis segment i.
     crossings(root, axis, at, angles) -> the sorted positions along the beam where the radials meet its axis.
-    breaks(centres, reach) -> the merged (lo, hi) intervals.
-    cut(ab, span, gaps, least) -> Cut: strip ab (its ends at positions span) less the gaps.
+    shoe_spans(centres, shoes, reveal) -> the merged (lo, hi) intervals the shoes at centres block.
     slide(centre, half_w, stretches, blocked) -> the nearest clear position, or None when there is none.
-    broken_line(beam, strips, fills, middles, gaps, least) -> (pieces, fills, middles): a whole line (strip j under
-      axis segment j + 1, fills per station j between strips j - 1 and j, each strip's middle in the caller's
-      measure) less the gaps: the pieces in order, the fills whose two strip ends stay, each piece's middle.
     place(picks, spans, gaps, half_w, reveal) -> per pick (a key of spans: a stretch's ends along the beam) its
       (stretch key, shift from the stretch's middle) slid clear of the gaps and of the picks placed before it by
       reveal, or None when there is no room.
@@ -33,28 +29,21 @@ API
 from __future__ import annotations
 
 import math
-from typing import NamedTuple, Optional, Sequence, TypeVar
+from typing import NamedTuple, Optional, Sequence
 
 import seoul_roof_geom as geom
 
 Vec = tuple[float, float, float]
 Span = tuple[float, float]
-F = TypeVar("F")   # a station's fill, as the caller holds it
 
 
 class Shoes(NamedTuple):
     angles: tuple[float, ...]   # the radials' plan angles about the root, degrees
-    half: float                 # the shoe's half-length along the beam, studs
+    reach: float                # how far any shoe reaches along the beam each way of its centre, studs
+    end_reach: float            # how far the first and last shoe on a beam reach, studs
 
 
-NO_SHOES = Shoes((), 0.0)       # no wall shoes: the line runs unbroken and the housings stay where they are
-
-
-class Cut(NamedTuple):
-    pieces: list[tuple[Vec, Vec]]   # the strip's pieces left, in order
-    spans: list[Span]               # each piece's ends along the beam
-    keeps_start: bool               # the strip's start stays where it was
-    keeps_end: bool                 # the strip's end stays where it was
+NO_SHOES = Shoes((), 0.0, 0.0)  # no wall shoes: the housings stay where they are
 
 
 def _sub(a: Sequence[float], b: Sequence[float]) -> Vec:
@@ -102,48 +91,19 @@ def crossings(root: geom.Point2, axis: Sequence[Vec], at: Sequence[float], angle
     return sorted(out)
 
 
-def breaks(centres: Sequence[float], reach: float) -> list[Span]:
-    """Each centre plus and minus reach, overlapping intervals merged, in order."""
+def shoe_spans(centres: Sequence[float], shoes: Shoes, reveal: float) -> list[Span]:
+    """Each shoe's stretch along the beam, its reach plus reveal each way of its centre (the first and last centre's
+    end_reach), overlapping stretches merged, in order."""
+    at = sorted(centres)
     out: list[Span] = []
-    for c in sorted(centres):
+    for k, c in enumerate(at):
+        reach = (shoes.end_reach if k == 0 or k == len(at) - 1 else shoes.reach) + reveal
         lo, hi = c - reach, c + reach
         if len(out) > 0 and lo <= out[-1][1]:
             out[-1] = (out[-1][0], max(out[-1][1], hi))
         else:
             out.append((lo, hi))
     return out
-
-
-def _point(ab: tuple[Vec, Vec], span: Span, s: float) -> Vec:
-    """The strip's point at position s along the beam (linear between its two ends; each end returned as given)."""
-    a, b = ab
-    if s == span[0]:
-        return a
-    if s == span[1]:
-        return b
-    t = (s - span[0]) / (span[1] - span[0])
-    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
-
-
-def cut(ab: tuple[Vec, Vec], span: Span, gaps: Sequence[Span], least: float) -> Cut:
-    """Strip ab, its ends at positions span along the beam, less every gap: the pieces at least least long (in
-    studs along the strip) and whether its two ends stay."""
-    free = [span]
-    for lo, hi in gaps:
-        nxt: list[Span] = []
-        for a, b in free:
-            if hi <= a or lo >= b:
-                nxt.append((a, b))
-                continue
-            if lo > a:
-                nxt.append((a, lo))
-            if hi < b:
-                nxt.append((hi, b))
-        free = nxt
-    scale = math.dist(ab[0], ab[1]) / (span[1] - span[0])
-    kept = [(a, b) for a, b in free if (b - a) * scale >= least]
-    pieces = [(_point(ab, span, a), _point(ab, span, b)) for a, b in kept]
-    return Cut(pieces, kept, any(a == span[0] for a, _ in kept), any(b == span[1] for _, b in kept))
 
 
 def slide(centre: float, half_w: float, stretches: Sequence[Span], blocked: Sequence[Span]) -> Optional[float]:
@@ -168,24 +128,6 @@ def slide(centre: float, half_w: float, stretches: Sequence[Span], blocked: Sequ
             if best is None or abs(x - centre) < abs(best - centre):
                 best = x
     return best
-
-
-def broken_line(beam: tuple[Sequence[Vec], Sequence[float]], strips: Sequence[tuple[Vec, Vec]],
-                fills: dict[int, list[F]], middles: Sequence[float], gaps: Sequence[Span],
-                least: float) -> tuple[list[tuple[Vec, Vec]], list[F], list[float]]:
-    """A whole line less the gaps (the API's broken_line)."""
-    axis, at = beam
-    pieces: list[tuple[Vec, Vec]] = []
-    mids: list[float] = []
-    kept: list[tuple[bool, bool]] = []
-    for j, ab in enumerate(strips):
-        span = (along(axis, at, j + 1, ab[0]), along(axis, at, j + 1, ab[1]))
-        c = cut(ab, span, gaps, least)
-        pieces += c.pieces
-        mids += [middles[j] + ((lo + hi) - (span[0] + span[1])) / 2 for lo, hi in c.spans]
-        kept.append((c.keeps_start, c.keeps_end))
-    held = [f for j, fs in fills.items() if kept[j - 1][1] and kept[j][0] for f in fs]
-    return pieces, held, mids
 
 
 def place(picks: Sequence[int], spans: dict[int, Span], gaps: Sequence[Span], half_w: float,

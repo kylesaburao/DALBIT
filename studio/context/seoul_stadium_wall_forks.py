@@ -13,7 +13,9 @@ What it builds (plan studs, z above the street), per mouth edge beam (RoofMouth<
   DayNight (Kit.Atmosphere.DayNight.kinds), so it lights from dusk as the roof's own uplights do; per branch its oak
   pieces (a through branch whole, a stopped branch in two with its two oak fills), its bronze seats at both ends; per
   crossing its two bronze node plates, any packed plates, eight brass bolt caps and four oak tenon ends; per landing
-  the bronze top shoe's pieces and four brass bolt caps.
+  the bronze top shoe's pieces (each two cheeks either side of the slot the beam's light line runs on through, a
+  piece with no line over it whole; seoul_stadium_wall_forks_ends' slot, round the roof edges' own line rows) and four
+  brass bolt caps.
 - Models WallForkLine<A><B><Family> (FAMILY.LINE, Persistent), one per future show run: a flat Tower white strip
   (seoul_towers_frame_values.WHITE, decor, no shadow) STRIP_W wide and STRIP_T proud along the middle of each branch
   piece's outer and inner faces, STRIP_END short of the piece's ends and STRIP_CLEAR clear of its crossing's centre.
@@ -31,9 +33,12 @@ API
         and the layout's (forks, branches, crossings, shoes, the branches not built and why); every model at most
         seoul_plan.CHUNK parts; every branch lands in a shoe (each top seat's level face on its shoe's bottom inside
         its footprint and, once the Roof section has run, each shoe touching its mouth's edge beam rows and reaching
-        into them at most JOINT_TOL); every shoe within SHOE_HALF_ALONG of its landing along the beam (the roof's
-        light-line break); the shoes against the beam's light line and uplight housings (PENDING until the roof's
-        item 41 break lands); the part count against the brief's figure (item 18, INFO).
+        into them at most JOINT_TOL); every shoe within SHOE_REACH of its landing along the beam, the first and last
+        on a beam within SHOE_END_REACH (the roof slides its uplight housings clear by these); once the Roof section
+        has run, every shoe row at least LINE_REVEAL (within JOINT_TOL) off the beam's light line, its fills and the
+        uplight housings, and off the front of every Soffit-lit strip's lit face (the face swept FRONT_DEPTH out
+        along its normal: no shoe row stands in front of a line light); the part count against the brief's figure
+        (item 18, INFO).
     fork_clearances(ctx) -> {RIB_CLEAR: studs, TOWER_EDGE_CLEAR: studs}: measured on the built Stadium and Roof rows
         (ctx.tables, after the Roof section): the least exact distance from any fork-family row to any Roof row outside
         the mouth edge beams' models (RoofMouth*) and the roof's tower edges (RoofTowerEdge*), and to the tower edges;
@@ -114,7 +119,10 @@ STRIP_CLEAR = geom.NODE_SIDE / math.sqrt(2) + STRIP_W    # clear of a crossing's
 BRIEF_PARTS = (10000, 14000)                             # item 18's figure for the whole wall (the survey: lower)
 REACH = rdims.OPEN_BAND_MIN                              # fork_clearances looks this far; a clearance past it reads it
 JOINT_TOL = sc.kit_detail("JOINT_TOL")
-SHOE_HALF_ALONG = wd.SHOE_HALF_ALONG                     # the roof's light-line break each way of a pier (item 41)
+SHOE_REACH = wd.SHOE_REACH_ALONG                         # every shoe's reach along the beam each way (item 41)
+SHOE_END_REACH = wd.SHOE_END_REACH_ALONG                 # the first and last shoe's on a beam
+LINE_REVEAL = redges.LINE_REVEAL                         # a shoe row's least gap to the light line's rows
+FRONT_DEPTH = REACH                                      # a lit face's front is looked at this far out along its normal
 
 
 # --- the layout -------------------------------------------------------------------------------------------------------
@@ -179,8 +187,16 @@ def layout(ctx: Any) -> Layout:
                                 key=(foot_r, foot_z, fr))
 
 
+def line_rows(w: Any, rec: Any, name: str) -> list[list[Vec]]:
+    """A mouth's light-line rows (its strips and corner fills) as corner lists, from the roof edges' emission."""
+    return [w.corners(i) for comp in (redges.C_LINE, redges.C_LINE_FILL) for i in rec.parts[name].get(comp, [])]
+
+
 def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float) -> Layout:
-    beams = [geom.beam_of(m, mouth_key(m.name)) for m in redges.plan(shell, rdims).mouths]
+    w = rows.RowWriter()
+    rec, edge_plan = redges.emit(w, shell, rdims)   # the roof's own rows: the shoes slot round its light line
+    beams = [geom.beam_of(m, mouth_key(m.name)) for m in edge_plan.mouths]
+    line = {mouth_key(m.name): line_rows(w, rec, m.name) for m in edge_plan.mouths}
     bs, skipped = geom.branches(fr, beams, wd.pier_bearings(), foot_r, foot_z, wd.PIER_PITCH_DEG)
     ps = geom.pairs(fr, bs)
     ups = geom.up_of(bs, ps)
@@ -202,7 +218,7 @@ def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float) -> Layout:
     for key, deg in sorted({(b.key, b.to) for b in bs}, key=lambda kd: _order(fr, beam_of[kd[0]], kd[1])):
         mine = [i for i, b in enumerate(bs) if b.key == key and b.to == deg]
         s = ends.shoe(beam_of[key], bs[mine[0]].land, bs[mine[0]].on_axis, [dirs[i] for i in mine],
-                      [ups[i] for i in mine])
+                      [ups[i] for i in mine], line[key])
         for i, e in zip(mine, s.ends):
             top_end[i] = e
         shoes.append(Landed(key, deg, mine, s))
