@@ -12,7 +12,8 @@ API
                  least JOINT_REVEAL; per tower edge, the trapezoids' footprints tile the
                  edge's band exactly (their area against the band's, within JOINT_TOL along its outline)
       ends       each end plate (a return's at J too; a meeting end has none) against roof_springs' edge spring:
-                 the end face's centre at the spring's point plus slot_w along its dir, the same dir and section
+                 the end face's centre at the spring's point plus slot_w along its dir, the same dir and section; a
+                 skew-cut end on a member (the return's, answer 142) at the point itself, its section the cut's width
       lights     per mouth and return the line lights' count and spacing along the beam, the uplights' count per
                  beam (one per clear window between the wall's shoes, else about UPLIGHT_PITCH apart), tower edge and
                  spine; no tag on any part (steady architecture light)
@@ -32,6 +33,7 @@ import math
 from typing import Any, Sequence
 
 import seoul_roof_edge_slides as slides
+import seoul_roof_edges_return as arrival
 import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium as stadium
@@ -104,15 +106,18 @@ def _end_checks(p: Plan, springs: Sequence[dict[str, Any]], slot: float, dims: A
             out.append((False, "roof edges %s %s: roof_springs has no such spring" % (e.tower, e.role)))
             continue
         pt, d = r[K_POINT], r[K_DIR]
-        want = (pt[0] + d[0] * slot, pt[1] + d[1] * slot, pt[2])
+        cut = len(e.cut[0]) > 0          # a skew cut on a member (answer 142): the spring stands on its plate
+        gap = 0.0 if cut else slot
+        want = (pt[0] + d[0] * gap, pt[1] + d[1] * gap, pt[2])
         off = math.dist(want, e.face)
         turn = math.degrees(math.acos(max(-1.0, min(1.0, d[0] * e.dir[0] + d[1] * e.dir[1]))))
-        same = tuple(r[K_SECTION]) == (dims.EDGE_W, dims.EDGE_H)
+        section = (arrival.cut_width(e) if cut else dims.EDGE_W, dims.EDGE_H)
+        same = all(abs(a - b) <= FIT_TOL for a, b in zip(r[K_SECTION], section))
         out.append((off <= FIT_TOL and turn <= math.degrees(FIT_TOL) and same,
-                    "roof edges %s %s end: face centre (%.2f, %.2f, %.2f), %.3f studs off the spring plus slot_w "
+                    "roof edges %s %s end: face centre (%.2f, %.2f, %.2f), %.3f studs off the spring plus %g "
                     "(%.2f, %.2f, %.2f), dir %.4f degrees off, section %s" % (
-                        e.tower, e.role, e.face[0], e.face[1], e.face[2], off, want[0], want[1], want[2], turn,
-                        "the same" if same else "%s against %s" % (r[K_SECTION], (dims.EDGE_W, dims.EDGE_H)))))
+                        e.tower, e.role, e.face[0], e.face[1], e.face[2], off, gap, want[0], want[1], want[2], turn,
+                        "the same" if same else "%s against %s" % (r[K_SECTION], section))))
     return out
 
 

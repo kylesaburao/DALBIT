@@ -68,6 +68,7 @@ import seoul_roof_edges as edges   # its house ids' roles: the mouth edge beams'
 import seoul_roof_fit as fit
 import seoul_roof_fork_rules as fr
 import seoul_roof_geom as geom
+import seoul_roof_pieces as roof_pieces
 import seoul_rows as sr
 import seoul_stadium as stadium
 import seoul_stadium_checks as sc
@@ -829,7 +830,7 @@ def owner_fn(counts: Sequence[tuple[str, Optional[int]]], total: int) -> tuple[O
 
 
 def _zone(c: Sequence[float], size: Sequence[float], yaw: float) -> Box3:
-    rect = geom.rect_corners((c[0], c[1]), size[0], size[1], yaw)
+    rect = roof_pieces.rect_corners((c[0], c[1]), size[0], size[1], yaw)
     return (min(q[0] for q in rect), min(q[1] for q in rect), c[2] - size[2] / 2,
             max(q[0] for q in rect), max(q[1] for q in rect), c[2] + size[2] / 2)
 
