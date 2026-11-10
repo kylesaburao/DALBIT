@@ -38,6 +38,8 @@ local EclipseShow = require("../client/EclipseShow")
 local EclipseShowNames = require("../client/EclipseShowNames")
 local TrackData = require("../client/Show/TrackData")
 local RoomTypes = require("../client/Show/RoomTypes")
+local FlashGuard = require("../client/Show/FlashGuard")
+local RoomNames = require("../client/Show/RoomNames")
 local RaveRigRoom = require("../client/RaveRigRoom")
 local RoomLights = require("../client/RoomLights")
 local RoomHaze = require("../client/RoomHaze")
@@ -477,6 +479,9 @@ function RaveMock.new(suite: RaveSuite.Suite): Mock
 		data[new("ModuleScript", "RoomTypes", showFolder)].module = RoomTypes
 		-- the show core's types (RaveRigVenue requires them for the session's records)
 		data[new("ModuleScript", "ShowTypes", showFolder)].module = ShowTypes
+		-- the flash limiter and the room's names (ClubRig keys each lamp's flash limit by them)
+		data[new("ModuleScript", "FlashGuard", showFolder)].module = FlashGuard
+		data[new("ModuleScript", "RoomNames", showFolder)].module = RoomNames
 		-- the sound system's names (RaveRig reads the set's Track by them)
 		data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 		-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)
