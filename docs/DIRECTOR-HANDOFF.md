@@ -16,8 +16,19 @@ unserved) serving an untracked `testplace.project.json`. The user connected all 
 - b3 (TestPlace3): the stadium walls (`w1.md`, its state under a "b3" heading). Item 3 closed (already live in brief 56
   v2); item 4's wall half (brief 56 item 67).
 
-**Brief:** `docs/prompts/59-stadium-queue.md`, every answer recorded. MOONLIGHT turns ahead (one at a time): Stadium,
-Seoul Production (b1 and b2 both), Towers, Building Lower/Eclipse. Numerics regenerations: b1 and b2 coordinate.
+**Brief:** `docs/prompts/59-stadium-queue.md`, every answer recorded. Items 1 to 3 are done and live.
+
+**Item 4 (the roof mouth), waiting on MOONLIGHT being reopened.**
+- Main is at f99fd99e, b3's train: b3's wall half, b2's roof 8be1a44d and one regenerate.
+- f99fd99e passes 167 suites and the gate, numerics are fresh, and the folder check is clean.
+- MOONLIGHT and TestPlace dropped out of Studio (MCP: two unnamed instances, "Place is not open"). The user can't
+  reopen them now. Nothing was written.
+- b3 holds the place for one writer run in the order Stadium, Towers, Roof, Production, all on f99fd99e. Its expected
+  diffs are ready: Stadium root 000d3e04bfd7 to cb4fe4cd156b, Roof 56,534 to 55,685, Towers 70,594 to 70,475.
+- The SKY GATE RoofSeat drop from 160 to 65 is explained (b2): the shortened span's rows, plus the tip bearer's 15.
+- When MOONLIGHT is open, send b3 "MOONLIGHT OPEN".
+- After the turns: b2's arrival capture in MOONLIGHT, one error-gated Play on a new Sonnet playtest, then the records
+  (brief 59, ROADMAP).
 
 ## Live state (2026-11-09, late; d1): scope closed
 
