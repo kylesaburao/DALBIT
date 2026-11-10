@@ -2689,9 +2689,10 @@ does not build them, so the Building snapshot is unchanged.
         every night, wear RaveLookData's crowd looks (brief 58 answer 10):
         Clubbers.count of them, spread evenly over the slots that are not
         a clubber's (ClubLifeCast.dancers), each look once, out of the
-        upscale looks' share; the clubbers keep theirs, and each kind's
-        roster keeps its pool's women and men (about two women to each man
-        across the pit). They carry no clubber flag. The pit's extras wear
+        upscale looks' share; the clubbers keep theirs. The upscale looks
+        make up the women and men the clubbers' and rave rosters leave, so
+        the pit keeps the upscale pool's two women to each man. They carry
+        no clubber flag. The pit's extras wear
         the same 8 looks, so at Night and Full a rave dancer and an extra
         can wear one look at once.
   Clubbers     the experienced clubbers (brief 18 item 25): dark
