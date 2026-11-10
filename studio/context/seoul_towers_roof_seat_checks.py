@@ -6,7 +6,8 @@ face_band's stepped outline, a corner inside it, brief 46 item 15); every roof e
 facade (touching a face is allowed: that is where a member lands on its shoe); where the roof's edge stands SLOT_W
 off the (stepped) outline through the roof's band below it (seoul_towers_roof_seat.slot_gap) and no spine passes, the
 slot's lit glass follows it within SLOT_TOL (a sample within the fill's merge distance of a shoe's opening is at the
-shoe, brief 46 item 15), in the recess fill's cuts or the seat's own windows. Pure Python on ctx
+shoe, brief 46 item 15), in the recess fill's cuts or the seat's own windows, and no slot is left where the edge no
+longer runs (brief 59 item 4); SKY GATE's tip bearer's checks (seoul_towers_roof_brace.checks). Pure Python on ctx
 and the section's tables.
 
 API
@@ -20,6 +21,9 @@ API
     plan_dist(poly, p) -> studs: plan point p's distance from the closed polygon's edges (seoul_towers_roof_seat's)
     tower_windows(tables, key) -> [window]: the tower's facade windows in the Facade table
     seat_of(shoe, faces) -> member face or None: the exposed member face the shoe's back sits on
+    slot_points(plan) -> [(x, y, z)]: the plan's lit slot points on the glass line (its own windows' and the recess's)
+    check_slot_reach(ctx, roof, plans) -> [(passed, message)]: every slot point near the roof edge (none left where the
+        edge no longer runs)
     checks(ctx, tables, roof, sources) -> [(passed, message)]
 """
 import math
@@ -375,6 +379,44 @@ def check_slot(ctx, roof, plans):
     return out
 
 
+def _chain_dist(chain, p):
+    """Plan point p's distance from the open chain of plan points."""
+    best = math.inf
+    for a, b in zip(chain, chain[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln2 = dx * dx + dy * dy
+        t = 0.0 if ln2 == 0.0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ln2))
+        best = min(best, math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t))
+    return best
+
+
+def slot_points(p):
+    """The plan's lit slot points (x, y, z) on the glass line: its own windows' lines and the recess fill's."""
+    tower, plain = p[RS.P_TOWER], RC.Lines(p[RS.P_TOWER], {})
+    out = [plain.point(k, u, z) for f in p[RS.P_FILLS] for k, line in f[RS.P_SLOT].items() for u, z in line
+           if z is not FC.SLOT_GAP]
+    for row, cuts in (p[RS.P_RECESS] or {}).items():
+        lines = RC.Lines(tower, p[RS.P_PLAN]["rows"][row]["profile"])
+        out += [lines.point(i, u, z) for i, (_, line) in cuts.items() for u, z in line if z is not FC.SLOT_GAP]
+    return out
+
+
+def check_slot_reach(ctx, roof, plans):
+    """No lit slot is left where the roof's edge no longer runs (brief 59 item 4: SKY GATE's edge starts at the
+    return's root J): every slot point lies within SLOT_W, the glass's depth and SLOT_ON_TOL of the roof edge."""
+    out = []
+    for p in plans:
+        key = p[RS.P_TOWER]["key"]
+        edge = [(q[0], q[1]) for q in roof.roof_edge(ctx, key)]
+        pts = slot_points(p)
+        far = max((_chain_dist(edge, q) for q in pts), default=0.0)
+        bound = RS.SLOT_W + RF.GLASS_IN + RS.SLOT_ON_TOL
+        out.append((far <= bound, f"{key} slot: its {len(pts)} lit points at most {far:.3f} off the roof edge's line "
+                                  f"(SLOT_W {RS.SLOT_W} + the glass's depth {RF.GLASS_IN} + SLOT_ON_TOL "
+                                  f"{RS.SLOT_ON_TOL}): none where the edge doesn't run"))
+    return out
+
+
 NO_CELLS = ((), (), ())   # an edge without the seat's cuts: no cells, holes or slot
 
 
@@ -462,4 +504,5 @@ def checks(ctx, tables, roof, sources):
     import seoul_towers_roof_brace as RB   # lazily: it imports this module at its top level
     return (check_shoes(ctx, roof, view, plans, tables) + check_seats(ctx, plans)
             + check_envelopes(ctx, roof, view, tables, towers) + check_slot(ctx, roof, plans)
+            + check_slot_reach(ctx, roof, plans)
             + check_windows(tables, plans) + check_counts(view, plans) + RB.checks(ctx, tables, roof, view, plans))
