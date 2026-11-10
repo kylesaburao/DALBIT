@@ -7637,12 +7637,13 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                laser named by its id: each frame it first casts every beam of
                every laser not already dark (LaserFan.castEngine), then shows
                them (LaserFan.showEngine), so the hit test runs before a beam
-               shows (brief 51 item 92). A cast that hits the rig's Frame or a
-               pylon's Compound, or a drawn ray that dips under the crowd
-               clearance over the floor (LaserHeadroom.dips), darkens that
-               laser and its mirror partner until the engine's next shape
-               (Out.epoch; LaserLatch); a shape whose lasers all go dark warns
-               once, naming the shape and venue. A bound laser no emitter
+               shows (brief 51 item 92). A beam that meets the rig's Frame or
+               a pylon's Compound ends there and stays lit (brief 55 item 8).
+               Only a drawn ray that dips under the crowd clearance over the
+               floor (LaserHeadroom.dips) darkens that laser and its mirror
+               partner until the engine's next shape (Out.epoch; LaserLatch);
+               a shape whose lasers all go dark warns once, naming the shape
+               and venue. A bound laser no emitter
                names, and every laser with no engine frame or under a dark
                cue, is dark. A beam aims along its world direction; a
                ring laser aims from its built origin lowered by its ring's
