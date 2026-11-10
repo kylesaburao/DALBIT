@@ -2,16 +2,16 @@
 
 Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_forks_ends_test.py
 
-A made-up rolled branch end: its seat's square face on the end's plane covering the end rectangle, its level face on
-the plane, the branch touching the seat and reaching into nothing, at a foot and at a shoe. fit() on two made-up
-branches: apart at its draw-back and meeting a little short of it. envelope() on made-up underside stretches picks the
-lowest. slot() on a made-up piece: round a line row over it with SLOT_REVEAL each side, a skew row clipped to the
-piece's length, none for a row past its end, a raise for a row wider than the piece; piece_specs() makes a slotted
-piece's two cheeks; seat_spans() cuts a skew top seat under the slot into slices, each wholly outside the slot's
-faces (a slice too thin to keep left out), and leaves a seat clear of it whole. Then on the real plan core: every fork's and shoe's rows apart and out of each other's planes, every
-top seat inside its shoe's footprint (the shoes' reach along the beam printed), and every shoe against the roof's own
-edge rows (seoul_roof_edges.emit): touching the beam, reaching into none of its members, and LINE_REVEAL (within
-JOINT_TOL) off the light line, its fills and the uplight housings (item 41: the line runs on through each shoe's slot).
+envelope() on made-up underside stretches picks the lowest. slot() on a made-up piece: round a line row over it with
+SLOT_REVEAL each side, a skew row clipped to the piece's length, none for a row past its end, a raise for a row wider
+than the piece; piece_specs() makes a slotted piece's two cheeks. caps() on made-up pieces: four, axis down, under the
+bottom, two at each end on the outermost piece CAP_ROOM long (one too short passed over), one diameter in from its
+outer end and sides, clear of the slot; no piece long enough raises. Then on the real plan core: every fork's and
+top's rows apart and out of each other's planes (the shoes' reach and the top sockets' draw-back printed), and every
+top against the roof's own edge rows (seoul_roof_edges.emit): each shoe touching the beam, reaching into none of its
+members and inside the plan of the beam rows it touches (item 68), the top knuckles, sockets and caps more than
+JOINT_TOL off the beam, and every top row LINE_REVEAL (less FIT_TOL) off the light line, its fills and the uplight
+housings (item 41: the line runs on through each shoe's slot).
 Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import collections
 import math
 import os
 import sys
-from typing import Any, Sequence
+from typing import Any
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTEXT = os.path.dirname(HERE)
@@ -39,8 +39,6 @@ import seoul_stadium_wall_forks_geom as geom  # noqa: E402
 import seoul_towers_rows as tr  # noqa: E402
 
 TOL = 1e-6
-FINISH = rows.FINISH_PALETTE + rdims.BRONZE
-FIT_SHORT = 0.05     # studs: two ends drawn back this much less than the fit meet
 F_META = rows.FIELDS[rows.KEY_PARTS].index("meta")
 META_COMPONENT = rows.FIELDS[rows.KEY_META].index("component")
 
@@ -50,49 +48,6 @@ results: list[tuple[bool, str]] = []
 def check(passed: bool, msg: str) -> None:
     results.append((bool(passed), msg))
     print("%s %s" % ("PASS" if passed else "FAIL", msg))
-
-
-def solids_of(specs: Sequence[Any]) -> list[Any]:
-    w = rows.RowWriter()
-    m = w.model("T")
-    out = []
-    for spec in specs:
-        i = geom.write(w, spec, finish=FINISH, meta=0, flags="", model=m)
-        out.append(rc.solid_of(w.part(i), "T", i))
-    return out
-
-
-def test_seat() -> None:
-    u = tr.unit((0.5, 0.4, 0.75))
-    up = tr.unit(tr.cross(u, tr.unit((0.3, -0.9, 0.2))))      # a rolled depth axis, square to u
-    for below in (True, False):
-        end = (10.0, 20.0, 80.0)
-        plane = end[2] - 6.0 if below else end[2] + 6.0
-        body = tr.scale(u, 1.0 if below else -1.0)
-        bar = geom.Bar(end, tr.add(end, tr.scale(body, 20.0)), geom.W, geom.H, up)
-        parts = ends.seat(end, u, up, plane, below)
-        sol = solids_of([bar] + parts)
-        deep = max(rc.penetration(sol[0], s) for s in sol[1:])
-        touch = min(rc.convex_distance(sol[0], s) for s in sol[1:])
-        level = (min if below else max)(p[2] for s in sol[1:] for p in s.points)
-        on_face = max(abs(tr.dot(tr.sub(p, end), u)) for s in sol[1:] for p in s.points
-                      if abs(tr.dot(tr.sub(p, end), u)) < 1e-3)
-        where = "foot" if below else "shoe"
-        check(deep <= TOL and touch <= TOL, "seat at a %s: the branch touches it, reaching in %.2e" % (where, deep))
-        check(abs(level - plane) < TOL, "seat at a %s: its level face on the plane" % where)
-        check(on_face < TOL, "seat at a %s: its square face on the end's plane" % where)
-
-
-def test_fit() -> None:
-    junction = (0.0, 0.0, 0.0)
-    dirs = [tr.unit((0.6, 0.3, 0.75)), tr.unit((-0.6, 0.3, 0.75))]
-    ups = [tr.unit(tr.cross(tr.cross(d, (0.0, 1.0, 0.0)), d)) for d in dirs]
-    plane = ends.BASE_T
-    t = ends.fit(junction, dirs, ups, 1.0, plane)
-    groups = ends._rows(junction, dirs, ups, 1.0, t, plane)[0]
-    short = ends._rows(junction, dirs, ups, 1.0, t - FIT_SHORT, plane)[0]
-    check(ends.apart(groups) and not ends.apart(short), "fit: two branches apart at t %.3f, meeting %.2f short" % (
-        t, FIT_SHORT))
 
 
 def test_envelope() -> None:
@@ -132,20 +87,23 @@ def test_slot() -> None:
           "piece_specs: a slotted piece is two cheeks either side of its slot (%s)" % widths)
 
 
-def test_seat_spans() -> None:
-    piece = ends.Piece((0.0, 0.0), (10.0, 0.0), 5.0, 5.0, -3.0, 3.0, (-0.5, 0.5))
-    u = tr.unit((1.0, 0.1, 2.0))
-    up = geom.level_up(u)
-    end = (5.0, 0.0, 0.0)
-    spans = ends.seat_spans(end, u, up, piece)
-    sides = []
-    for a in spans or []:
-        ys = [q[1] for q in ends._corners(ends.seat(end, u, up, 2.0, False, a))]
-        sides.append(-1 if max(ys) <= -0.5 + TOL else 1 if min(ys) >= 0.5 - TOL else 0)
-    check(spans is not None and sorted(sides) == [-1, 1],
-          "seat_spans: a skew seat under the slot cut into two slices, one each side of it (%s, %s)" % (spans, sides))
-    clear = ends.seat_spans((5.0, 2.9, 0.0), u, up, piece._replace(c1=9.0))
-    check(clear is None, "seat_spans: a seat clear of the slot is left whole")
+def test_caps() -> None:
+    d = ends.SHOE_BOLT_D
+    short = ends.Piece((0.0, 0.0), (d, 0.0), 5.0, 5.0, -2.0, 2.0)
+    first = ends.Piece((d, 0.0), (6.0, 0.0), 5.0, 5.0, -2.0, 2.0, (-0.4, 0.4))
+    last = ends.Piece((6.0, 0.0), (12.0, 0.0), 5.0, 5.0, -2.0, 2.0)
+    got = ends.caps([short, first, last], 3.0)
+    want = sorted([(d + d, -2.0 + d), (d + d, 2.0 - d), (12.0 - d, -2.0 + d), (12.0 - d, 2.0 - d)])
+    at = sorted((round(c.c[0], 6), round(c.c[1], 6)) for c in got)
+    down = all(abs(c.axis[2] + 1.0) < TOL and abs(c.c[2] + c.h / 2 - 3.0) < TOL for c in got)
+    check(at == [(round(x, 6), round(y, 6)) for x, y in want] and down,
+          "caps: four under the bottom, axis down, two at each end on the outermost piece CAP_ROOM long, one diameter "
+          "in (%s)" % at)
+    try:
+        ends.caps([short], 3.0)
+        check(False, "caps: no piece long enough raises")
+    except ValueError:
+        check(True, "caps: no piece long enough raises")
 
 
 def rows_by(w: Any) -> tuple[list[Any], dict[str, list[int]]]:
@@ -168,37 +126,47 @@ def test_real() -> None:
     flat = sc.coplanar(parts, rows.corners)["offenders"]
     check(not deep and not flat, "real: the forks' rows reach into none of each other (%d) and share no plane (%d)"
           % (len(deep), len(flat)))
-    check(all(s.shoe.overhang <= TOL for s in lay.shoes), "real: every top seat inside its shoe's footprint")
-    half = wd_half()
     along = [s.shoe.along for s in lay.shoes]
+    back = [math.dist(e, lay.branches[i].land) for s in lay.shoes for i, e in zip(s.branches, s.knuckle.ends)]
     print("INFO real: the shoes reach %.2f to %.2f along the beam from the landing (wd.SHOE_HALF_ALONG %.2f), the "
-          "branch ends drawn back %.2f to %.2f at the shoes" % (
-              min(a for a, _ in along), max(b for _, b in along), half,
-              min(math.dist(e, lay.branches[s.branches[0]].land) for s in lay.shoes for e in s.shoe.ends),
-              max(math.dist(e, lay.branches[s.branches[0]].land) for s in lay.shoes for e in s.shoe.ends)))
+          "top sockets' branch ends drawn back %.2f to %.2f; the top knuckles %s thick" % (
+              min(a for a, _ in along), max(b for _, b in along), wd_half(), min(back), max(back),
+              sorted(collections.Counter(round(s.knuckle.t, 2) for s in lay.shoes).items())))
     rw = rows.RowWriter()
     redges.emit(rw, roof.shell(ctx), rdims)
     rparts, rby = rows_by(rw)
-    beam = [rc.solid_of(rparts[i - 1], "R", i) for c in forks_checks().BEAM_COMPONENTS for i in rby.get(c, [])]
-    line = [rc.solid_of(rparts[i - 1], "R", i) for c in forks_checks().LINE_COMPONENTS for i in rby.get(c, [])]
-    shoes = [rc.solid_of(parts[i - 1], "S", i) for i in by[forks.FAMILY.TOP_SHOE]]
-    into = max(rc.penetration(s, b) for s in shoes for b in forks_checks()._near([s], beam, 0.0))
+    fc = forks_checks()
+    beam = [rc.solid_of(rparts[i - 1], "R", i) for c in fc.BEAM_COMPONENTS for i in rby.get(c, [])]
+    line = [rc.solid_of(rparts[i - 1], "R", i) for c in fc.LINE_COMPONENTS for i in rby.get(c, [])]
+    sid = fc.META_SOURCE
+    metas = w.decoded()[rows.KEY_META]
+    tops = [i for i in range(1, len(parts) + 1) if metas[parts[i - 1][F_META] - 1][sid].startswith(fc.SHOE_STEM)]
+    shoe_rows = set(by[forks.FAMILY.TOP_SHOE])
+    per: dict[str, list[Any]] = collections.defaultdict(list)
+    for i in by[forks.FAMILY.TOP_SHOE]:
+        per[metas[parts[i - 1][F_META] - 1][sid]].append(rc.solid_of(parts[i - 1], "S", i))
+    into, over, apart = 0.0, 0.0, []
+    for k, pieces in per.items():
+        near = fc._near(pieces, beam, forks.JOINT_TOL)
+        into = max([into] + [rc.penetration(s, b) for s in pieces for b in near])
+        over = max(over, fc.overhang([q for s in pieces for q in s.points], [fc.plan_hull(b.points) for b in near]))
+        if fc.least_distance(pieces, near, 1.0) > forks.JOINT_TOL:
+            apart.append(k)
     check(into <= forks.JOINT_TOL, "real: no shoe reaches into the edge beam past %g (deepest %.4f)" % (
         forks.JOINT_TOL, into))
-    sid = forks_checks().META_SOURCE
-    metas = w.decoded()[rows.KEY_META]
-    per: dict[str, list[Any]] = collections.defaultdict(list)
-    for i, s in zip(by[forks.FAMILY.TOP_SHOE], shoes):
-        per[metas[parts[i - 1][F_META] - 1][sid]].append(s)
-    apart = [k for k, pieces in per.items()
-             if forks_checks().least_distance(pieces, forks_checks()._near(pieces, beam, 1.0), 1.0) > forks.JOINT_TOL]
     check(len(per) == len(lay.shoes) and not apart, "real: every one of the %d shoes touches its edge beam (%d apart)"
           % (len(per), len(apart)))
+    check(over <= redges.FIT_TOL, "real: every shoe row inside the plan of the beam rows it touches (largest "
+          "overhang %.4f)" % over)
+    hung = [rc.solid_of(parts[i - 1], "S", i) for i in tops if i not in shoe_rows]
+    gap = fc.least_distance(hung, beam, 1.0)
+    check(gap > forks.JOINT_TOL, "real: every top knuckle, socket and cap more than JOINT_TOL off the beam (least "
+          "%.4f)" % gap)
     aims = [max(off_angle(f.foot.housing.y, geom.direction(lay.branches[i])) for i in f.branches) for f in lay.forks]
     print("INFO real: each uplight aims up its fork, %.1f to %.1f degrees off its farther branch" % (min(aims), max(aims)))
-    off = forks_checks().least_distance(shoes, line, 1.0)
-    check(off >= forks.LINE_REVEAL - forks.JOINT_TOL, "real: every shoe row LINE_REVEAL %g (within %g) off the light "
-          "line, its fills and the housings (least %.4f)" % (forks.LINE_REVEAL, forks.JOINT_TOL, off))
+    off = fc.least_distance([rc.solid_of(parts[i - 1], "S", i) for i in tops], line, 1.0)
+    check(off >= forks.LINE_REVEAL - redges.FIT_TOL, "real: every top row LINE_REVEAL %g (less %g) off the light "
+          "line, its fills and the housings (least %.4f)" % (forks.LINE_REVEAL, redges.FIT_TOL, off))
 
 
 def off_angle(u: Any, v: Any) -> float:
@@ -218,11 +186,9 @@ def forks_checks() -> Any:
 
 
 def main() -> int:
-    test_seat()
-    test_fit()
     test_envelope()
     test_slot()
-    test_seat_spans()
+    test_caps()
     test_real()
     failed = [m for ok, m in results if not ok]
     if failed:
