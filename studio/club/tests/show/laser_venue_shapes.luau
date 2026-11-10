@@ -61,15 +61,24 @@ local stats = Shapes.levelSuite(Kit, Plan, {
 }, check)
 
 -- today's stadium lasers: the venue shapes some aim class throws with no clamp at all under its derived window (Kit's
--- Rig.Aims, studio/club/tests/show/laser_aim_windows.luau), printed for the record. The roof shapes' stand-ins (the
--- sector ring, at the ring rig's height) keep under the rig: no beam of theirs threads a gap
+-- Rig.Aims, studio/club/tests/show/laser_aim_windows.luau), printed for the record. The roof shapes: while Kit has the
+-- Centre ring live it threads every sunburst and vortex beam through a gap; without it their stand-ins (the sector ring,
+-- at the ring rig's height) keep under the rig, no beam of theirs threading a gap
 do
 	local today = stats["stadium today"]
 	print(`INFO stadium today, clear of every clamp: {table.concat(Shapes.throwable(today), ", ")}`)
-	check(
-		today[SHAPE.Sunburst].unthreaded == today[SHAPE.Sunburst].lit,
-		"venue shapes: today's sunburst stand-ins keep every beam under the ring rig"
-	)
+	local names = Kit.LaserRigNames
+	if Kit.ShowVenues.hanmadang.Rig.Sets[names.Set.Centre].Live then
+		check(
+			today[SHAPE.Sunburst].unthreaded == 0 and today[SHAPE.Vortex].unthreaded == 0,
+			"venue shapes: today's live Centre ring threads every sunburst and vortex beam through a gap"
+		)
+	else
+		check(
+			today[SHAPE.Sunburst].unthreaded == today[SHAPE.Sunburst].lit,
+			"venue shapes: today's sunburst stand-ins keep every beam under the ring rig"
+		)
+	end
 	local built = stats["stadium built"]
 	check(
 		built[SHAPE.Sunburst].unthreaded == 0 and built[SHAPE.Vortex].unthreaded == 0,

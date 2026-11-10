@@ -30,7 +30,7 @@
 -- KitNames.Aim holds those classes and the new sets'.
 --
 -- The stadium plan's shapes (SeoulShowPlan.Production, emitted by the seoul_production generators):
---   PlanRow        -- a Fixtures row as the plan types it today
+--   PlanRow        -- a Fixtures row of today's sets (Towers): StadiumRow without Set and Cluster
 --   StadiumRow     -- a Fixtures row: today's fields, and for a new set's row Set (its LaserRigNames.Set name) and
 --                  -- Cluster (its neighbour group's key, by the set's Cluster rule: the set's name in lower case, a dot
 --                  -- and the group's number; Zone's number is the row's Sector, Half's its side of the DJ sets' axis).
@@ -194,11 +194,11 @@ export type StadiumAnchors = {
 	RingGaps: { StadiumGap },
 	Stands: { InnerR: number, OuterR: number, ZMin: number, ZMax: number },
 }
--- the plan fields the stadium adapter reads: the laser family's name and the rows, typed as the plan types them today
--- (a row of a new set is a StadiumRow, read as one)
+-- the plan fields the stadium adapter reads: the laser family's name and the rows, as the plan types them (Set and
+-- Cluster optional, set on a new set's rows)
 export type StadiumProduction = {
 	Names: { Family: { Laser: string } },
-	Fixtures: { PlanRow },
+	Fixtures: { StadiumRow },
 	Anchors: StadiumAnchors?,
 }
 
