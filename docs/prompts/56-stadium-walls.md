@@ -350,3 +350,16 @@ The user: "The draft looks asymmetric". w1 found two causes, offline.
 67. **Deferred with item 66. The wall's arch springs from the joint edges, 227.15 and 312.85,** symmetric about 270 and the mouth's own span.
     The piers and the drops mirror. The forks re-land on the reshaped edge. (The director's call, in the material-pass
     branch.)
+
+### The fork's foot connector (the user, 2026-11-09, on a close capture)
+
+68. **The connector where a fork meets the ring beam must make physical sense.** The user: "Also document the structural
+    component of the roof-wall connector not making physical sense". Today's foot:
+    - the leaning oak branch runs into a plain vertical block at an angle, neither socketed on its axis nor bearing on a
+      face square to it;
+    - the base plate overhangs the ring beam with nothing under it (7.0 studs out, 3.5 in);
+    - bolt caps sit loose and tilted on the plate.
+
+    It needs a bronze knuckle shoe with a socket on the branch's own axis, on a bearing plate wholly on the pier's head
+    within the ring beam's top, with its bolt caps in a regular pattern on the plate. The top shoes under the edge beam
+    are checked the same way. Listed in the work queue (DIRECTOR-HANDOFF "Next, in order").
