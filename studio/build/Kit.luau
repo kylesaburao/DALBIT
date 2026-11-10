@@ -8363,8 +8363,8 @@ Kit.ShowVenueAttr = table.freeze({ DjSet = "DjSet", DjStand = "DjStand" })
 --   On      -- where a new set mounts: Deck (the DJ platform's top), Rim (posts at the floor's rim), Booth (behind the DJ
 --           -- booth), Walls (the club's walls)
 --   LowRule -- a window's Low by rule, worked out per lens at span build time (LaserAimWorld): Clearance, item 69's
---           -- clearance, the dip whose ray reaches the clearance plane at the wall face (the stands band's inner
---           -- radius) across the bowl's centre
+--           -- clearance, the steepest dip a lens may take: its ray reaches the clearance plane at the nearest point of
+--           -- the wall face (the stands band's inner radius) within the window's Pan of the lens's facing
 --   Anchor  -- the world anchors a venue's plan carries for the shapes (item 58): Stage (the point over the stage the
 --           -- star meets at), FloorCentre, Halo (the ring round the bowl or floor), Ceiling (the clearance plane),
 --           -- RingGaps (the ring rig's clear windows, the stadium's), Stands (the concourse roof band inside the bowl,
@@ -8474,8 +8474,9 @@ do
 	-- today's Towers classes' windows (brief 51 items 69, 89, 93 and 94), each derived and asserted by
 	-- studio/club/tests/show/laser_aim_windows.luau (its derivation: tests/show/fixtures/laseraims.luau).
 	-- Pan: the front half a laser draws (item 93, LaserField.ahead), a quarter turn either side of its facing.
-	-- Low: each lens's own, by item 69's clearance rule (LowRule Clearance, LaserAimWorld): -atan((lens z -
-	-- Clearance.OverFloor) / (the lens's plan radius + the stands' inner radius)).
+	-- Low: each lens's own, by item 69's clearance rule (LowRule Clearance, LaserAimWorld.clearanceLow; brief 55 item
+	-- 25): the steepest dip, -atan((lens z - the clearance plane) / run), run the shortest plan run from the lens to the
+	-- stands' inner radius within Pan of its facing (sqrt(innerR^2 - r^2) for a lens facing the centre).
 	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94), written to six decimals
 	-- and rounded up so the highest aim stays inside the window: Out the sheet (Laser016), Down the tunnel (Laser067),
 	-- Wall the X (cross_x, Laser050), Speaker the cage (Laser047)
@@ -9078,6 +9079,10 @@ Kit.LaserEngine = table.freeze({
 		BarBeats = Kit.ClubLife.BarBeats,
 		BuildStepBars = 2, -- a build's speed and density step up every this many bars (item 23)
 		LeadInBars = 8, -- a drop with no marked build takes this many bars before it as its build (item 73)
+		-- brief 55 item 26 (the user: "Short ramp into the drop"): a lead-in that would reach the track's opening takes
+		-- only this many bars before the drop, one build step (BuildStepBars) with its dark beat; the bars before it
+		-- keep their own section
+		OpeningLeadInBars = 2,
 		RestAfterBars = 16, -- high bars in a row before a rest (item 25)
 		RestBars = 4, -- a rest's calm bars (item 25)
 		HighEnergy = 0.85, -- a bar at least this loud counts as high energy, as a drop bar does
