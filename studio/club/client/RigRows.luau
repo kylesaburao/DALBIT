@@ -44,12 +44,12 @@ export type PairRow = { BindingKey: string, Pylon: number, Aim: string, Position
 local RING = 0
 local KEY_JOIN = "|"
 
--- the laser rows, each read with the new sets' fields
+-- the laser rows
 local function laserRows(production: RigTypes.StadiumProduction): { RigTypes.StadiumRow }
 	local rows: { RigTypes.StadiumRow } = {}
 	for _, row in production.Fixtures do
 		if row.Family == production.Names.Family.Laser then
-			table.insert(rows, row :: RigTypes.StadiumRow)
+			table.insert(rows, row)
 		end
 	end
 	return rows

@@ -404,7 +404,9 @@ def test_client(data):
            "client LaserBeams is the laser fan's beam count, got %r" % (data.get("LaserBeams"),))
     row_keys = {"Id", "Family", "Group", "Sector", "Station", "Pylon", "Position", "Yaw", "Tilt", "Azimuth", "Mount",
                 "BindingKey", "Zone", "Aim", "Fan", "Rise", "Reach", "AimSpeaker"}
-    expect(all(set(r) == row_keys for r in data["Fixtures"]), "client fixture rows share the contract's keys")
+    set_keys = {"Set", "Cluster"}  # a new laser set's row's (RigTypes.StadiumRow), together or not at all
+    expect(all(set(r) in (row_keys, row_keys | set_keys) for r in data["Fixtures"]),
+           "client fixture rows share the contract's keys, a new set's row with its Set and Cluster")
     expect(all((r["Pylon"] != sp.NO_PYLON) == (r["Group"] == "pylon") for r in data["Fixtures"]),
            "Pylon set on pylon rows only")
     expect(all((r["Station"] != sp.NO_STATION) == (r["Group"] == "platform") for r in data["Fixtures"]),
