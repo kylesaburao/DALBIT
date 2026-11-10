@@ -61,8 +61,10 @@
 --                                                    draw (members; in a mirrored shape those that lead), and how
 --                                                    many draw: what a chase or a stepping wave counts over
 --   LaserField.reaches(layout, i, x, y, z) -> boolean   whether emitter i's beam to the point keeps LaserHeadroom's
---                                                    rule as it stands, unlifted: a shape meeting at one point leaves
---                                                    out a laser that would be lifted off it (brief 55 item 25)
+--                                                    rule as it stands, unlifted, and its window's hold (put) leaves
+--                                                    it where it is, inside the pan and between Low and High: a shape
+--                                                    meeting at one point leaves out a laser that would be lifted or
+--                                                    held off it (brief 55 items 25 and 32)
 --   LaserField.rankAlong(layout, i, ux, uy) -> number   emitter i's place 1.. in its group, the group's live emitters
 --                                                    ordered by how far each one's facing points along (ux, uy) (ties
 --                                                    by slot): the share of a line shape the laser faces
@@ -465,6 +467,12 @@ function LaserField.leads(layout: Layout, i: number): boolean
 	return j == nil or not layout.member[j] or layout.primary[i]
 end
 
+-- the heights a window's Low and High give at the plan point (x, y), seen from the lens at from
+local function windowHeights(w: Window, from: Point, x: number, y: number): (number, number)
+	local run = math.sqrt((x - from.x) ^ 2 + (y - from.y) ^ 2)
+	return from.z + math.tan(w.low) * run, from.z + math.tan(w.high) * run
+end
+
 local function write(b: Beam, x: number, y: number, z: number, lit: boolean, hit: boolean)
 	b.x, b.y, b.z, b.lit, b.hit = x, y, z, lit, hit
 end
@@ -494,7 +502,20 @@ end
 
 function LaserField.reaches(layout: Layout, i: number, x: number, y: number, z: number): boolean
 	local e = layout.emitters[i]
-	return LaserHeadroom.holds(layout.bounds, e.position, x, y, z, e.stage, false)
+	if not LaserHeadroom.holds(layout.bounds, e.position, x, y, z, e.stage, false) then
+		return false
+	end
+	local w = layout.windows[i]
+	if w == nil then
+		return true
+	end
+	-- the window's hold (target) leaves a point inside its pan and between its Low and High where it is
+	local hx, hy = LaserField.held(w, e.position, x, y)
+	if hx ~= x or hy ~= y then
+		return false
+	end
+	local wLow, wHigh = windowHeights(w, e.position, x, y)
+	return z >= wLow and z <= wHigh
 end
 
 function LaserField.rankAlong(layout: Layout, i: number, ux: number, uy: number): number
@@ -539,9 +560,7 @@ local function heights(
 	local w = layout.windows[i]
 	local wLow, wHigh = -math.huge, math.huge
 	if w ~= nil then
-		local p = e.position
-		local run = math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2)
-		wLow, wHigh = p.z + math.tan(w.low) * run, p.z + math.tan(w.high) * run
+		wLow, wHigh = windowHeights(w, e.position, x, y)
 		low, high = math.max(low, wLow), math.min(high, wHigh)
 	end
 	return low, high, ok and low <= high, wLow, wHigh
