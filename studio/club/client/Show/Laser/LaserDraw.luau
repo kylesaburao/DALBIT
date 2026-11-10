@@ -201,6 +201,8 @@ export type Engine = {
 	onsetBeats: { number },
 	onsetTimes: { number },
 	onsetShapes: { string },
+	-- each onset's lasers with a lit beam in its hit, by emitter id (the flash limit's keys)
+	onsetEmitters: { { string } },
 	out: Out,
 	frame: Frame,
 	owner: { Layer? },
