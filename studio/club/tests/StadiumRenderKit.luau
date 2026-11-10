@@ -534,6 +534,7 @@ local function loadRenderer(K: World)
 		["Show/Laser/LaserHeadroom"] = require("../client/Show/Laser/LaserHeadroom"),
 		ClubWarn = K.ClubWarn,
 		LaserLatch = require("../client/LaserLatch"),
+		EngineLaserPass = require("../client/EngineLaserPass"),
 		RigTypes = require("../client/RigTypes"),
 		["../DalbitShared/BuildNames"] = K.BuildNames,
 		["../DalbitShared/Scope"] = K.Scope,

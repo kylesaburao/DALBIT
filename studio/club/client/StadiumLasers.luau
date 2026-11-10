@@ -5,17 +5,18 @@
 --   StadiumLasers.new(host, tracks, warn) -> Lasers
 --     host the venue's LaserHost (its RoomVenue's laserHost), tracks each track's analysis by key (the show's), warn
 --     Roblox's warn (each reason once, ClubWarn)
---   StadiumLasers.step(s, key, pos, calm, roomShow, cues) -> StadiumRig.Lasers?
---     this frame's engine frame for StadiumRig.render, nil with no track, no analysis or no engine for it (LaserHost
---     warns). The beat is the track's beat map's (LaserHost.engine's, BeatMap.beatAt) at pos; ctx.reduceMotion calm;
+--   StadiumLasers.step(s, key, pos, calm, roomShow, cues) -> EngineLaserPass.Frame?
+--     this frame's engine frame for EngineLaserPass.draw (StadiumRig.render's and EclipseLasers'), nil with no track, no
+--     analysis or no engine for it (LaserHost warns). The beat is the track's beat map's (LaserHost.engine's, BeatMap.beatAt) at pos; ctx.reduceMotion calm;
 --     ctx.force the staff's laser force (StadiumLightsCues.laserForce, cues nil: none), its press times placed on the
 --     song by the server clock now against pos; the flash gate the room's laser gate (roomShow.laserGate, the RoomShow
 --     playing), or with no room one that accepts no flash, so nothing flashes outside the room's flash plan. The record
 --     and its Out are the same tables every frame; the record carries the engine's venue and its layout's emitters,
---     mirror partners and clearance bounds, which StadiumRig's hit test reads (brief 51 item 92)
---     The local player's ClubLightsNames.Player.LaserForce (client only, never replicated; StadiumLasers its one writer)
---     holds the level the force plays (LaserForce.running at the beat), unset otherwise and with no track or engine;
---     written only when it changes, for the STAFF panel's LASERS row
+--     mirror partners and clearance bounds, which the hit test reads (brief 51 item 92)
+--     The local player's ClubLightsNames.Player.LaserForce (client only, never replicated; StadiumLasers' records its only
+--     writers, the stadium's and ECLIPSE's) holds the level the force plays (LaserForce.running at the beat), unset
+--     otherwise and with no track or engine; each record writes it only when its own level changes, so the last written
+--     stands, for the STAFF panel's LASERS row
 --   StadiumLasers.flash(frame) -> boolean
 --     whether a lit beam of the frame is in a flash: the heads' hit (VenueColours.engineHits)
 -- Allocation per frame: none (a compile on a track change, LaserHost's). State: each record's own; the module holds none.
@@ -26,6 +27,7 @@ local Players = game:GetService("Players")
 local BeatMap = require("./Show/BeatMap")
 local ClubLightsNames = require("./ClubLightsNames")
 local ClubWarn = require("./ClubWarn")
+local EngineLaserPass = require("./EngineLaserPass")
 local LaserEngine = require("./Show/Laser/LaserEngine")
 local LaserForce = require("./Show/Laser/LaserForce")
 local LaserHost = require("./Show/Laser/LaserHost")
@@ -33,7 +35,6 @@ local LaserNames = require("./Show/Laser/LaserNames")
 local RoomShow = require("./Show/RoomShow")
 local ShowTypes = require("./Show/ShowTypes")
 local StadiumLightsCues = require("./StadiumLightsCues")
-local StadiumRig = require("./StadiumRig")
 
 local MODULE = "StadiumLasers"
 local FORCE_ATTR = ClubLightsNames.Player.LaserForce
@@ -43,7 +44,7 @@ export type Lasers = {
 	tracks: { [string]: ShowTypes.TrackAnalysis },
 	warnOnce: ClubWarn.Warner,
 	ctx: LaserEngine.Context,
-	frame: StadiumRig.Lasers?,
+	frame: EngineLaserPass.Frame?,
 	-- the frame's song place, for the force's beatAt
 	map: BeatMap.BeatMap?,
 	pos: number,
@@ -94,9 +95,9 @@ function StadiumLasers.new(
 	return s
 end
 
--- the emitters' ids in the prepared venue's order, as StadiumRig.Lasers' ids, with the venue's layout data its hit test
+-- the emitters' ids in the prepared venue's order, as EngineLaserPass.Frame's ids, with the venue's layout data its hit test
 -- reads (the venue, the layout's emitters, mirror partners and clearance bounds)
-local function framed(s: Lasers, engine: LaserEngine.Engine): StadiumRig.Lasers
+local function framed(s: Lasers, engine: LaserEngine.Engine): EngineLaserPass.Frame
 	local frame = s.frame
 	if frame ~= nil and frame.out == engine.out then
 		frame.pair = engine.colourPair
@@ -107,7 +108,7 @@ local function framed(s: Lasers, engine: LaserEngine.Engine): StadiumRig.Lasers
 	for i, e in layout.emitters do
 		ids[i] = e.id
 	end
-	local made: StadiumRig.Lasers = {
+	local made: EngineLaserPass.Frame = {
 		out = engine.out,
 		ids = ids,
 		pair = engine.colourPair,
@@ -139,7 +140,7 @@ function StadiumLasers.step(
 	calm: boolean,
 	roomShow: RoomShow.RoomShow?,
 	cues: StadiumLightsCues.Handle?
-): StadiumRig.Lasers?
+): EngineLaserPass.Frame?
 	local analysis = if key ~= nil then s.tracks[key] else nil
 	if key == nil or analysis == nil then
 		s.engine = nil
@@ -168,7 +169,7 @@ function StadiumLasers.step(
 	return framed(s, engine)
 end
 
-function StadiumLasers.flash(frame: StadiumRig.Lasers?): boolean
+function StadiumLasers.flash(frame: EngineLaserPass.Frame?): boolean
 	if frame == nil then
 		return false
 	end

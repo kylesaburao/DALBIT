@@ -7691,7 +7691,11 @@ ECLIPSE lasers The laser engine takes ECLIPSE's lasers over only while Kit's
                Origin and the targets StadiumRigNames.TargetPrefix 1..N), with
                the session frame's room gate and accent, or with no frame
                (ClubRig not answering) on the music with no flash; dark with no
-               music and under the Off lease. Every laser casts before any beam
+               music and under the Off lease. The staff's controls are today's:
+               the STAFF LASERS press and LIGHTS LASER SWEEP play as the
+               stadium's (StadiumLightsCues on ClubLife, LaserForce snapping
+               each in on the next downbeat), and the rig's Hold cue holds
+               every laser where it stands. Every laser casts before any beam
                shows; a beam stops at its first hit and stays lit there: the
                halo's heads, floods, cables and line arrays, a wall, the glass,
                the ceiling, an NPC (brief 55 item 13). Rays pass through the
