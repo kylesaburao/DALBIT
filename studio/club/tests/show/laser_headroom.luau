@@ -8,8 +8,11 @@
 local kitSrc, stubsSrc, clearanceSrc, fieldSrc, aimSrc = ...
 local Fixture = require("./fixtures/laserrig")
 local LaserHeadroom = require("../../client/Show/Laser/LaserHeadroom")
+local LaserDraw = require("../../client/Show/Laser/LaserDraw")
+local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
@@ -31,6 +34,8 @@ end
 
 -- studs and radians: arithmetic rounding
 local EPS = 1e-9
+-- studs: rounding across a beam carried past its target to the bowl's far side
+local ROUND = 1e-6
 local NAMES: RigTypes.KitNames = Kit.LaserRigNames
 local STADIUM: RigTypes.KitRig = Kit.ShowVenues.hanmadang.Rig
 local ECLIPSE: RigTypes.KitRig = Kit.ShowVenues.eclipse.Rig
@@ -87,7 +92,11 @@ end
 do
 	local high = at(floor.x - stadium.halo.rx - 10, floor.y, 65)
 	local z, ok = LaserHeadroom.fit(sb, high, floor.x, floor.y, 0, false, false)
-	check(ok and math.abs(z - sb.low) < EPS, "a target on the floor is lifted to the plane")
+	local reach = LaserHeadroom.wall(sb, high, floor.x, floor.y) :: number
+	check(
+		ok and math.abs(z - (high.z + (sb.low - high.z) / reach)) < EPS,
+		"a target on the floor is lifted until the line past it meets the far wall at the plane"
+	)
 	local far, okFar = LaserHeadroom.fit(sb, high, floor.x + stadium.halo.rx + 20, floor.y, 0, false, false)
 	check(
 		okFar and LaserHeadroom.holds(sb, high, floor.x + stadium.halo.rx + 20, floor.y, far, false, false),
@@ -115,6 +124,127 @@ do
 	check(
 		math.abs(zt - ((stands.zMin + stands.zMax) / 2 + STADIUM.Clearance.OverFloor)) < EPS,
 		"a target in the stands stays OverFloor over the terrace"
+	)
+end
+
+-- the line past the target (item 79: a beam carries on to its first hit; catches a downward beam over the crowd whose
+-- line past its target ends on the floor or under the plane)
+do
+	local stands = stadium.stands :: RigTypes.Stands
+	local lens = at(floor.x - stands.outerR, floor.y, stadium.stage.z)
+	local tx = floor.x
+	local z, ok = LaserHeadroom.fit(sb, lens, tx, floor.y, 0, false, false)
+	local reach = LaserHeadroom.wall(sb, lens, tx, floor.y)
+	check(
+		reach ~= nil and math.abs(lens.x + reach * (tx - lens.x) - (floor.x + stands.innerR)) < ROUND,
+		"the line leaves the stands' inner radius on the far side"
+	)
+	local atWall = if reach ~= nil then lens.z + reach * (z - lens.z) else -math.huge
+	check(
+		ok and z > sb.low and math.abs(atWall - sb.low) < ROUND,
+		"a downward target over the floor is lifted until the line past it meets the far wall at the plane"
+	)
+	check(
+		LaserHeadroom.holds(sb, lens, tx, floor.y, z, false, false)
+			and not LaserHeadroom.holds(sb, lens, tx, floor.y, sb.low, false, false),
+		"a target on the plane whose line past it dips under it doesn't keep the rule"
+	)
+	local up = LaserHeadroom.fit(sb, lens, tx, floor.y, lens.z + 10, false, false)
+	check(up == lens.z + 10, "a rising beam's line past it is left alone")
+	local deck = at(floor.x, floor.y, 1)
+	local rim = floor.x + stadium.halo.rx - 1
+	local zd, okD = LaserHeadroom.fit(sb, deck, rim, floor.y, 0, true, false)
+	check(
+		okD and math.abs(zd - sb.low) < EPS and not LaserHeadroom.dips(sb, deck, rim, floor.y, zd, true),
+		"a stage lens rising from under the plane still reaches it by the floor's rim"
+	)
+	local ex, ey = eclipse.floorCentre.x, eclipse.floorCentre.y
+	local eLens = at(eclipse.stage.x, eclipse.stage.y, eclipse.stage.z)
+	local eLow = LaserHeadroom.range(eb, eLens, ex, ey, false, false)
+	check(
+		LaserHeadroom.wall(eb, eLens, ex, ey) == nil and math.abs(eLow - eb.low) < EPS,
+		"ECLIPSE, with no stands: the segment's stretch alone"
+	)
+end
+
+-- every shape on the stadium's menu, drawn at sampled frames (item 69 with item 79): no drawn beam's ray, carried on past
+-- its target across the bowl, dips under the crowd clearance (the renderer's latch test, LaserHeadroom.dips) or meets
+-- the stands' wall under the plane
+do
+	local venue = Kit.ShowVenues.hanmadang
+	local outcome = LaserEngine.rig(LaserVenueInput.stadium(SeoulPlan, Kit, venue.Id, noWarn))
+	assert(outcome.ok, "the engine refused the stadium")
+	local rig = outcome.value
+	local layout = rig.layout
+	local anchors = layout.anchors
+	local stands = anchors.stands :: RigTypes.Stands
+	local keys: { string } = {}
+	for key in rig.members do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	local turnBars: number = TUNING.TurnBars.Drop
+	local step: number = Kit.LaserEngine.Score.ChaseStep.Fast
+	local frame: LaserField.Frame = {
+		bar = 0,
+		length = turnBars,
+		beat = 0,
+		barBeats = Kit.LaserEngine.Sections.BarBeats,
+		turnBars = turnBars,
+		chaseStep = step,
+		meet = anchors.stage,
+		energy = 1,
+		hold = 0,
+		holdBeats = math.huge, -- no hold step: the shape alone
+		shift = 0,
+	}
+	local drawn = 0
+	local bad: { [string]: boolean } = {}
+	for _, key in keys do
+		local m = rig.members[key]
+		for hop = 0, TUNING.Meet.Spots + 1 do
+			local mx, my, mz = LaserField.meetPoint(anchors, TUNING, hop, layout.meetZ)
+			frame.meet = at(mx, my, mz)
+			for _, energy in { 0, 1 } do
+				frame.energy = energy
+				for s = 0, math.floor(turnBars / step) - 1 do
+					frame.bar = s * step
+					frame.beat = (frame.bar % 1) * frame.barBeats
+					LaserField.clear(layout)
+					LaserDraw.draw(m.level, m.shape, layout, frame, m.members)
+					for i, beams in layout.beams do
+						local e = layout.emitters[i]
+						local p = e.position
+						local far = 2 * stands.outerR + math.sqrt((p.x - floor.x) ^ 2 + (p.y - floor.y) ^ 2)
+						for _, b in beams do
+							local ok, dx, dy, dz = false, 0, 0, 0
+							if b.lit then
+								ok, dx, dy, dz = LaserDraw.aim(rig, i, b)
+							end
+							if ok then
+								drawn += 1
+								local tx, ty, tz = p.x + dx * far, p.y + dy * far, p.z + dz * far
+								local reach = LaserHeadroom.wall(layout.bounds, p, tx, ty)
+								local low = reach ~= nil and p.z + reach * (tz - p.z) < layout.bounds.low - ROUND
+								if LaserHeadroom.dips(layout.bounds, p, tx, ty, tz, e.stage) or low then
+									bad[key] = true
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	local named: { string } = {}
+	for key in bad do
+		table.insert(named, key)
+	end
+	table.sort(named)
+	print(`INFO stadium menu: {#keys} shapes, {drawn} drawn beams sampled`)
+	check(
+		#keys > 0 and drawn > 0 and #named == 0,
+		`stadium: no drawn beam's ray past its target dips under the crowd clearance {table.concat(named, ", ")}`
 	)
 end
 
@@ -164,10 +294,10 @@ do
 	check(
 		LaserField.turnBars(TUNING, PHASE.Drop) == bars.Drop
 			and LaserField.turnBars(TUNING, PHASE.Main) == bars.Main
-			and LaserField.turnBars(TUNING, PHASE.Calm) == bars.Calm
+			and LaserField.turnBars(TUNING, PHASE.Calm) == bars.Soft
 			and LaserField.turnBars(TUNING, PHASE.Build, 0, 4) == bars.Calm
 			and LaserField.turnBars(TUNING, PHASE.Build, 4, 4) == bars.Drop,
-		"a turn takes Calm's bars, Main's, Drop's, and a build steps from Calm's to Drop's"
+		"a turn takes Soft's bars in calm (brief 55 item 9), Main's, Drop's, and a build steps from Calm's to Drop's"
 	)
 	local mid = LaserField.turnBars(TUNING, PHASE.Build, 2, 4)
 	check(mid < bars.Calm and mid > bars.Drop, "a build's middle step turns between")
@@ -180,6 +310,9 @@ do
 		chaseStep = 1 / 16,
 		meet = stadium.stage,
 		energy = 1,
+		hold = 0,
+		holdBeats = math.huge, -- no hold step: the shape alone
+		shift = 0,
 	}
 	local seen: { number } = {}
 	for step = 0, 9 do

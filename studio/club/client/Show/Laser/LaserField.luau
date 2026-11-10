@@ -31,7 +31,9 @@
 --   member    -- whether emitter i takes part in the shape being drawn (select below); a scratch the shapes reuse
 -- A Frame is one moment of a shape: bar (bars into the shape, fractional), length (the shape's bars), beat (the beat in
 -- its bar, fractional), barBeats, turnBars (bars per turn, item 34: turnBars below), chaseStep (a chase's step as a
--- share of a bar, item 27), meet (the meeting point, item 35: meetPoint below) and energy (0 to 1).
+-- share of a bar, item 27), meet (the meeting point, item 35: meetPoint below), energy (0 to 1), hold and holdBeats (the
+-- hold's number from the track's first bar and its length in beats, brief 55 item 19) and shift (the hold step, brief 55
+-- item 15: holdShift below, added to every beam's place across its shape by place below).
 --
 -- API:
 --   LaserField.layout(emitters, anchors, rig, names, tuning, warn) -> Layout
@@ -47,6 +49,12 @@
 --                                                    through its lens square to its facing
 --   LaserField.fanAim(layout, i, meet) -> (yaw, pitch, distance)   a fan's aim (item 93): emitter i's facing, at the
 --                                                    meeting point's elevation and distance from its lens
+--   LaserField.rankIn(layout, list, i, mirrored) -> (rank, count)   member i's place 1.. among list's entries that
+--                                                    draw (members; in a mirrored shape those that lead), and how
+--                                                    many draw: what a chase or a stepping wave counts over
+--   LaserField.reaches(layout, i, x, y, z) -> boolean   whether emitter i's beam to the point keeps LaserHeadroom's
+--                                                    rule as it stands, unlifted: a shape meeting at one point leaves
+--                                                    out a laser that would be lifted off it (brief 55 item 25)
 --   LaserField.rankAlong(layout, i, ux, uy) -> number   emitter i's place 1.. in its group, the group's live emitters
 --                                                    ordered by how far each one's facing points along (ux, uy) (ties
 --                                                    by slot): the share of a line shape the laser faces
@@ -63,20 +71,31 @@
 --   LaserField.mirrorBeam(layout, k, n) -> number           the partner's beam for beam k of n: k under Round, the
 --                                                            fan's other end under Across (a reflection turns a fan)
 --   LaserField.fanBeams(layout, i) -> (first, count)        the beams of emitter i a fan lights: Tuning.FanBeams of
---                                                            them (item 7) at the middle of its own
+--                                                            them (item 7) at the middle of its own; the middle one
+--                                                            alone while layout.oneBeam is set (a calm layer, brief 55
+--                                                            item 9: a sheet or halo of one beam per laser)
 --   LaserField.meetPoint(anchors, tuning, hop, height) -> (x, y, z)  the meeting point of a phrase hop (item 35): 0
 --                                                            over the stage, 1 over the floor's centre, then Meet.Spots
 --                                                            places round the bowl, all at height (nil: the stage
 --                                                            point's; the engine passes the layout's meetZ)
---   LaserField.turnBars(tuning, phase, step, steps) -> number   bars per turn (item 34): Calm, Main in main sections,
---                                                            Drop in drops; a build's turning speed steps evenly from
---                                                            Calm's to Drop's over its steps
+--   LaserField.turnBars(tuning, phase, step, steps) -> number   bars per turn (item 34): Soft in calm sections, intros
+--                                                            and rests (brief 55 item 9), Main in main sections, Drop
+--                                                            in drops, Calm otherwise; a build's turning speed steps
+--                                                            evenly from Calm's to Drop's over its steps
+--   LaserField.holdShift(tuning, hold) -> number             the hold step's shift for the hold numbered hold (from the
+--                                                            track's first bar): HoldStep of a beam gap, half of it
+--                                                            back on even holds and half forward on odd ones, so a
+--                                                            beam held still steps to its next pose at each hold's end
+--   LaserField.place(frame, c) -> number                     beam c's place across its shape at the frame (c plus the
+--                                                            frame's shift): what a shape spreads its beams by
 --   LaserField.turn(frame) -> number                         the frame's turn angle, radians
 --   LaserField.hit(frame, tuning, downbeat) -> boolean       whether the frame is in a hit: the first HitBeats of a
 --                                                            beat, of the bar's first beat only when downbeat
 --   LaserField.chase(frame, count, back) -> number           the chase's place 1..count at the frame, a step a
 --                                                            chaseStep; back: there and back
---   LaserField.spread(k, n) -> number                        beam k of n across a fan, -1 to 1 (0 for one beam)
+--   LaserField.spread(k, n) -> number                        beam k of n across a fan, -1 to 1; one beam at 0, its
+--                                                            place's shift (k - 1) a share of the half fan, so a lone
+--                                                            beam steps at each hold's end too
 --   LaserField.swing(frame, tuning) -> number                a motion's share at the frame's energy, EnergyFloor to 1
 --   LaserField.toward(from, x, y, z) -> (yaw, pitch, distance)    the world direction and distance to a point
 --   LaserField.along(from, yaw, pitch, distance) -> (x, y, z)     the point at a world direction and distance
@@ -102,11 +121,15 @@ export type Frame = {
 	chaseStep: number,
 	meet: Point,
 	energy: number,
+	hold: number,
+	holdBeats: number,
+	shift: number,
 }
 -- Kit.LaserEngine.Shapes
 export type Tuning = {
 	FanBeams: number,
-	TurnBars: { Calm: number, Main: number, Drop: number },
+	TurnBars: { Soft: number, Calm: number, Main: number, Drop: number },
+	HoldStep: number,
 	Meet: { Spots: number, RadiusShare: number },
 	HitBeats: number,
 	EnergyFloor: number,
@@ -152,6 +175,7 @@ export type Layout = {
 	facingX: { number },
 	facingY: { number },
 	member: { boolean },
+	oneBeam: boolean,
 	core: { number },
 	groups: { { number } },
 	groupOrder: { number },
@@ -340,6 +364,7 @@ function LaserField.layout(
 		facingX = {},
 		facingY = {},
 		member = {},
+		oneBeam = false,
 		core = {},
 		groups = {},
 		groupOrder = {},
@@ -419,6 +444,24 @@ end
 function LaserField.fanAim(layout: Layout, i: number, meet: Point): (number, number, number)
 	local _, pitch, reach = LaserField.toward(layout.emitters[i].position, meet.x, meet.y, meet.z)
 	return layout.facing[i], pitch, reach
+end
+
+function LaserField.rankIn(layout: Layout, list: { number }, i: number, mirrored: boolean): (number, number)
+	local rank, count = 0, 0
+	for _, k in list do
+		if layout.member[k] and (not mirrored or LaserField.leads(layout, k)) then
+			count += 1
+			if k == i then
+				rank = count
+			end
+		end
+	end
+	return rank, count
+end
+
+function LaserField.reaches(layout: Layout, i: number, x: number, y: number, z: number): boolean
+	local e = layout.emitters[i]
+	return LaserHeadroom.holds(layout.bounds, e.position, x, y, z, e.stage, false)
 end
 
 function LaserField.rankAlong(layout: Layout, i: number, ux: number, uy: number): number
@@ -524,7 +567,11 @@ end
 function LaserField.fanBeams(layout: Layout, i: number): (number, number)
 	local n = layout.emitters[i].beams
 	local count = math.min(n, layout.tuning.FanBeams)
-	return (n - count) // 2 + 1, count
+	local first = (n - count) // 2 + 1
+	if layout.oneBeam and count > 0 then
+		return first + (count - 1) // 2, 1
+	end
+	return first, count
 end
 
 function LaserField.meetPoint(anchors: Anchors, tuning: Tuning, hop: number, height: number?): (number, number, number)
@@ -545,6 +592,8 @@ function LaserField.turnBars(tuning: Tuning, phase: LaserNames.Phase, step: numb
 	local bars = tuning.TurnBars
 	if phase == PHASE.Drop then
 		return bars.Drop
+	elseif phase == PHASE.Calm or phase == PHASE.Intro or phase == PHASE.Rest then
+		return bars.Soft
 	elseif phase == PHASE.Main then
 		return bars.Main
 	elseif phase == PHASE.Build and step ~= nil and steps ~= nil and steps > 0 then
@@ -552,6 +601,14 @@ function LaserField.turnBars(tuning: Tuning, phase: LaserNames.Phase, step: numb
 		return 1 / (1 / bars.Calm + share * (1 / bars.Drop - 1 / bars.Calm))
 	end
 	return bars.Calm
+end
+
+function LaserField.holdShift(tuning: Tuning, hold: number): number
+	return tuning.HoldStep * (if hold % 2 == 0 then -1 else 1) / 2
+end
+
+function LaserField.place(frame: Frame, c: number): number
+	return c + frame.shift
 end
 
 function LaserField.turn(frame: Frame): number
@@ -577,7 +634,7 @@ function LaserField.chase(frame: Frame, count: number, back: boolean): number
 end
 
 function LaserField.spread(k: number, n: number): number
-	return if n > 1 then 2 * (k - 1) / (n - 1) - 1 else 0
+	return if n > 1 then 2 * (k - 1) / (n - 1) - 1 else k - 1
 end
 
 function LaserField.swing(frame: Frame, tuning: Tuning): number

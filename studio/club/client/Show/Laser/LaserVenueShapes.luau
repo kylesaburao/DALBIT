@@ -10,21 +10,30 @@
 -- faces (item 93, LaserField's facing): a ring's point across the floor from it, the columns and the grid's sheet in
 -- front of it; a target behind it (the star's point, a sheet's far side) is another laser's part, so its beam stays dark
 -- (LaserField.put). Targets are held to the clearance by LaserField (LaserHeadroom). Angles and lengths are
--- Kit.LaserEngine.Shapes.Venue's; the turn the frame's (item 34). θ is an emitter's azimuth about the floor's centre.
---   star         -- every beam meets the stage point (item 11), from the lasers that face it; one beam per laser; a
---                -- hit on each bar's downbeat
+-- Kit.LaserEngine.Shapes.Venue's; the turn the frame's (item 34). A beam's place across its fan (the sheets', the halo's,
+-- the columns' and the sunburst's) takes the frame's hold step (LaserField.place, brief 55 item 15), so a beam the
+-- shape holds still steps at each hold's end. θ is an emitter's azimuth about the floor's centre.
+--   star         -- every beam meets the stage point (item 11), from the lasers that face it and reach it unlifted
+--                -- (LaserField.reaches: a line through the point that would dip under the clearance before the wall
+--                -- leaves its laser out of the drawers, dark by design); one beam per laser; a hit on each bar's
+--                -- downbeat. Its step at each hold's end (brief 55 item 15): the members draw it in
+--                -- turn, every other one in azimuth order on even holds and the rest on odd ones
 --   ceiling      -- each fan across the floor to the wall face opposite (θ + half a turn, its beams HaloSpread apart), at the
 --                -- clearance plane rising and dipping CeilingBob once a turn: a sheet just over heads (items 19, 26). A
 --                -- lens mounted within that band (the Edge posts) throws level or up from its own height
 --   halo         -- each fan on the halo's ring opposite, HaloSpread apart; a wave HaloWave of the ring long runs round
---                -- it once a turn and lights the beams it covers (one way, item 6)
+--                -- it once a turn and lights the beams it covers (one way, item 6). One beam per laser (a calm layer),
+--                -- the wave steps through the members in azimuth order instead, HaloWave of them and at least one,
+--                -- once round a turn
 --   columns      -- tower columns: each laser fires across the ring at a column in front of it, the columns in front
---                -- counted round in azimuth order from its own group and the count stepping on each turn, its fan up
+--                -- counted round in azimuth order from its own group and the count stepping on each turn, or on
+--                -- each hold when the hold is the shorter (brief 55 item 15), its fan up
 --                -- that group's column from ColumnRise of its top's height
 --                -- over the halo to its top, at its top alone when that stands under the halo (brief 46 item 64's
 --                -- tower shapes, item 11)
 --   sunburst     -- the core's spokes from the floor's centre outward and up, each beam through the gap window at
---                -- its spoke's azimuth to RoofLift over the ring rig (item 40); a hit on each beat (item 32). A stage
+--                -- its spoke's azimuth to RoofLift over the ring rig (item 40), one beam per laser on the spoke itself
+--                -- as a hero (brief 55 item 25); a hit on each beat (item 32). A stage
 --                -- lens throws its own azimuth's spoke; a stand-in at the bowl's side throws the one across the centre
 --   vortex       -- each core lens's beams run across its own share of the turn, staggered, through the gap windows
 --                -- there: together a spiral over the floor turning once a turn (item 31), each beam inside its lens's
@@ -141,13 +150,13 @@ local function roof(layout: Layout, i: number, a: number): (number, number, numb
 end
 
 -- the group whose column emitter i fires at (columns): counting round the groups in azimuth order from its own, the
--- columns in front of it (item 93), the count stepping on each turn; with none in front, the group a step round, which
--- LaserField.put leaves dark
+-- columns in front of it (item 93), the count stepping on each turn or each hold, whichever is shorter; with none in
+-- front, the group a step round, which LaserField.put leaves dark
 local function column(layout: Layout, frame: Frame, i: number): number
 	local order = layout.groupOrder
 	local count = #order
 	local here = table.find(order, layout.groupOf[i]) or 1
-	local turns = math.floor(frame.bar / frame.turnBars)
+	local turns = math.floor(frame.bar / math.min(frame.turnBars, frame.holdBeats / frame.barBeats))
 	local front = 0
 	for step = 1, count - 1 do
 		local g = order[(here - 1 + step) % count + 1]
@@ -191,18 +200,27 @@ local function middle(c: number, n: number): boolean
 end
 
 local FIELDS: { [Shape]: Field } = {
-	[SHAPE.Star] = function(layout, frame, _i, c, n)
+	[SHAPE.Star] = function(layout, frame, _i, c, n, j)
 		local s = layout.anchors.stage
-		return s.x, s.y, s.z, middle(c, n), LaserField.hit(frame, layout.tuning, true), false
+		-- the member's place among the drawers (j counts its fan's beams from (place - 1) * n)
+		local inTurn = ((j - c) // n) % 2 == frame.hold % 2
+		return s.x, s.y, s.z, middle(c, n) and inTurn, LaserField.hit(frame, layout.tuning, true), false
 	end,
 	[SHAPE.Ceiling] = function(layout, frame, i, c, n)
-		local x, y = face(layout, opposite(layout, i, c, n))
+		local x, y = face(layout, opposite(layout, i, LaserField.place(frame, c), n))
 		return x, y, ceiling(layout, frame, i), true, false, false
 	end,
 	[SHAPE.Halo] = function(layout, frame, i, c, n)
-		local a = opposite(layout, i, c, n)
+		local a = opposite(layout, i, LaserField.place(frame, c), n)
 		local x, y = rim(layout, a)
-		local lit = (a - LaserField.turn(frame)) % TURN < layout.tuning.Venue.HaloWave * TURN
+		local wave, turn = layout.tuning.Venue.HaloWave, LaserField.turn(frame)
+		local lit = (a - turn) % TURN < wave * TURN
+		if layout.oneBeam then
+			-- one beam per laser: the wave steps through the members in azimuth order, HaloWave of them and at least one
+			local rank, count = LaserField.rankIn(layout, layout.order, i, false)
+			local at = math.floor(turn / TURN * count)
+			lit = (rank - 1 - at) % count < math.max(1, math.floor(wave * count))
+		end
 		return x, y, layout.anchors.halo.z, lit, false, false
 	end,
 	[SHAPE.Columns] = function(layout, frame, i, c, n)
@@ -210,11 +228,11 @@ local FIELDS: { [Shape]: Field } = {
 		local centre, top = layout.groupCentre[target], layout.groupTop[target]
 		-- a column whose top stands under the halo is lit at its top alone
 		local low = top - layout.tuning.Venue.ColumnRise * math.max(0, top - layout.anchors.halo.z)
-		local share = if n > 1 then (c - 1) / (n - 1) else 1
+		local share = if n > 1 then math.clamp((LaserField.place(frame, c) - 1) / (n - 1), 0, 1) else 1
 		return centre.x, centre.y, low + share * (top - low), true, false, false
 	end,
 	[SHAPE.Sunburst] = function(layout, frame, i, c, n, _j, jn)
-		local a = spoke(layout, i) + LaserField.spread(c, n) * math.pi * n / jn
+		local a = spoke(layout, i) + LaserField.spread(LaserField.place(frame, c), n) * math.pi * n / jn
 		local x, y, z, threaded = roof(layout, i, a)
 		return x, y, z, true, LaserField.hit(frame, layout.tuning, false), threaded
 	end,
@@ -239,11 +257,11 @@ local FIELDS: { [Shape]: Field } = {
 	[SHAPE.GridCeiling] = function(layout, frame, i, c, n)
 		local ux, uy = gridWay(layout, i)
 		local p = layout.emitters[i].position
-		local turn = (c - (n + 1) / 2) * math.rad(layout.tuning.Venue.HaloSpread)
+		local turn = (LaserField.place(frame, c) - (n + 1) / 2) * math.rad(layout.tuning.Venue.HaloSpread)
 		local dx, dy = ux * math.cos(turn) - uy * math.sin(turn), ux * math.sin(turn) + uy * math.cos(turn)
 		local x, y = rimAlong(layout, p.x, p.y, dx, dy)
 		if x == nil or y == nil then
-			x, y = face(layout, opposite(layout, i, c, n))
+			x, y = face(layout, opposite(layout, i, LaserField.place(frame, c), n))
 		end
 		return x :: number, y :: number, ceiling(layout, frame, i), true, false, false
 	end,
@@ -328,9 +346,21 @@ function LaserVenueShapes.evaluate(shape: Shape, layout: Layout, frame: Frame, m
 		return true
 	end
 	local mirrored = MIRRORED[shape] == true
+	local stage = layout.anchors.stage
+	local place = 0
 	for _, i in list do
-		if layout.member[i] and (not mirrored or LaserField.leads(layout, i)) then
-			draw(layout, frame, field, i, 0, 0, mirrored)
+		if not layout.member[i] or (mirrored and not LaserField.leads(layout, i)) then
+			continue
+		end
+		if shape == SHAPE.Star and not LaserField.reaches(layout, i, stage.x, stage.y, stage.z) then
+			-- a laser whose line through the stage point would dip under the clearance before the wall isn't a drawer
+			for _, beam in layout.beams[i] do
+				beam.lit, beam.hit = false, false
+			end
+		else
+			local _, n = LaserField.fanBeams(layout, i)
+			draw(layout, frame, field, i, place * n, 0, mirrored)
+			place += 1
 		end
 	end
 	return true
