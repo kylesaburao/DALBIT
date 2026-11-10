@@ -1059,8 +1059,8 @@
     "studio/club/client/RaveRigNames.luau": "5b7d4a6cf6fca52d08a8efe25ad0a39581955f34bf11fece0654b5a9368995e5",
     "studio/club/client/RaveSection.luau": "ff88c056ea449b4898eb8a46ddcc36690178e2907ab74d12229f1f7f25b30fbe",
     "studio/club/client/RaveShared.luau": "9d63f67744cdf0276fadf266763182c979fea0379479d174dbf3562d92d5ce54",
-    "studio/club/client/RigRows.luau": "f855ad1fde6b9bf0e5e833b9a07fbab18448d6ac24e770b78895cdd55b2b0c4f",
-    "studio/club/client/RigTypes.luau": "37b2b8b77e531646387aedd67027fc53e3356fcabc44f72fb17376e30bf0c52d",
+    "studio/club/client/RigRows.luau": "d9fa905ae4637cf3bac91c60985867b19bcdafe326d5d0bb6cb07490937ba0b7",
+    "studio/club/client/RigTypes.luau": "a4adf7ba5e45ae2d4e2184373385185de33d26dbef7f7da1cbbb690a60269b74",
     "studio/club/client/RoomBlasts.luau": "3354c00e0355839e73b3bfa906abfa9c8789d8971cd054812038cc147ef5fa6e",
     "studio/club/client/RoomBus.luau": "6e881c172816f0f3f8636dc4898e4f3c39882128b91c6e09f00dbfa47ce8bba4",
     "studio/club/client/RoomHaze.luau": "79b03aec4e91b149de06a86e81d645de5fc53a225490d843047a5fe7327a0086",
@@ -1184,7 +1184,7 @@
     "studio/npc/tests/kitload.luau": "8e55aa3054995ec652c72e81048f6ea3ec7bee61e4ec449132f443e44e8a6f30",
     "studio/player/client/SprintRules.luau": "6ee3bbc5e2bb7f3f331c1ad67489d24a655f9916141c804918c609f68c16bb29",
     "studio/player/client/Tipsy.luau": "c01a27af6eb87c88e2300161b33a146c9e4bec363495ed9adaae664a40c76e27",
-    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "b225641513be616f1f6210ead5ee76ce23f8d1f2eee3e39091235d3bbd4f2e39"
+    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "130a1dd7cb988ffdada391ce489ecb8e2fbdc6e8ef3dfc1a7577aa74a55e4d7d"
   },
   "formatVersion": 1,
   "kitReads": {
@@ -4232,7 +4232,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "7b68855d345124bf03d5685a1ca4d16ef64e98ca263ad6dfc936b0aee20691c9"
+      "sha256": "96096f994288793ce0c59627347bffd73d80940caee87a7edd20950eff4a011b"
     },
     "SharedFamilyScene12ae6470b0dcb159.luau": {
       "bytes": 137480,
@@ -4326,7 +4326,7 @@
   "scope": "all",
   "sharedBytes": 1955993,
   "sharedModuleCount": 22,
-  "sourceDigest": "b59fbe46b00fbaea49c8f1ef05a55b55b9c87808db6e30a7bb9721ef742083c8",
+  "sourceDigest": "d64e78b411546924f5514f27d233dc01107ea46d3252312838a05cf4d1110e11",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
