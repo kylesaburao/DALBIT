@@ -180,6 +180,7 @@ do
 		chaseStep = 1 / 16,
 		meet = stadium.stage,
 		energy = 1,
+		shift = 0,
 	}
 	local seen: { number } = {}
 	for step = 0, 9 do

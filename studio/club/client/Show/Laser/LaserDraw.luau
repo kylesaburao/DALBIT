@@ -12,10 +12,11 @@
 --   Out.epoch      -- a number that changes exactly when any layer's shape changes: a new stretch or step shape (a
 --                  -- build's last-bar sweep included), a peak burst's star and its sunburst on the burst's second
 --                  -- beat (item 41), the start or end of a STAFF force, a REDUCE MOTION stretch change, entering or
---                  -- leaving between tracks. It is constant within a shape (hold blanks and a build's dark beat don't
---                  -- move it). A renderer darkens a laser and its mirror partner whose cast hits the rig's frame steel
---                  -- or a pylon, or dips under item 69's clearance, until epoch changes: the dark flag belongs to a
---                  -- shape
+--                  -- leaving between tracks. It is constant within a shape (a build's dark beat and a frame drawn by
+--                  -- a layer's fallback, LaserFrame, don't move it). A beam whose cast meets the rig's frame steel or a
+--                  -- pylon ends there and stays lit (brief 55 item 8); a renderer darkens a laser and its mirror partner
+--                  -- only when its cast dips under item 69's clearance, until epoch changes: the dark flag belongs to
+--                  -- a shape
 --   BeamOut.layer  -- the layer that lit the beam: Layers.Hero (the hero, or the only layer), Layers.Accent (a drop's
 --                  -- accent), Layers.None when unlit
 --   Out.hero, Out.accent -- the layers' shape names
@@ -55,7 +56,8 @@ export type Members = { level: string, shape: string, members: { number }, perEm
 export type Tuning = {
 	BeamCap: { [string]: number },
 	AccentShare: number,
-	HoldBlankBeats: number,
+	CalmBeams: number,
+	GrooveBeams: number,
 	IntroLevel: number,
 	BetweenLevel: number,
 	ReduceFadeBeats: number,
@@ -100,8 +102,10 @@ export type Layer = {
 -- one stretch of a track's plan, [startBeat, endBeat) over SectionMap bars startBar .. endBar: its layers (hero, a drop's
 -- accent; nil when dark), the burst's star and sunburst (a peak drop's first bar), the narrowing sweep of a build's last
 -- bar, the build's dark beat, and the frame's timing: shapeBar and shapeBars (the bar its shape counts from and its
--- length), turnBars (item 34) and holdBars (item 22). epoch is Out.epoch while its hero and accent draw, starEpoch over
--- the burst's star beat, sunburstEpoch over the rest of its bar, and sweepEpoch over the narrowing sweep's bar (each set
+-- length) and turnBars (item 34). heroFallbacks and accentFallbacks are each layer's fallbacks (brief 55 item 15): the
+-- earlier shapes of its index, latest first, refitted to its budget; in a frame where the layer's own shape lights
+-- nothing, the first that lights is drawn. epoch is Out.epoch while its hero and accent draw, starEpoch over the burst's
+-- star beat, sunburstEpoch over the rest of its bar, and sweepEpoch over the narrowing sweep's bar (each set
 -- only with its layers)
 export type Step = {
 	phase: LaserNames.Phase,
@@ -112,9 +116,10 @@ export type Step = {
 	shapeBar: number,
 	shapeBars: number,
 	turnBars: number,
-	holdBars: number,
 	hero: Layer?,
 	accent: Layer?,
+	heroFallbacks: { Layer },
+	accentFallbacks: { Layer },
 	star: Layer?,
 	sunburst: Layer?,
 	sweep: Layer?,
@@ -185,8 +190,8 @@ export type Engine = {
 	forced: { [string]: Layer },
 	forcedEpoch: { [string]: number },
 	sweepBars: number,
-	-- the hold a force blanks on (Score.HoldBars.Edm)
-	forceHold: number,
+	-- the hold every layer steps on (brief 55 item 19: the score's holdBeats)
+	holdBeats: number,
 	hops: { number },
 	chaseStep: number,
 	hitBeats: number,

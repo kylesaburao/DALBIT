@@ -228,6 +228,7 @@ function Shapes.frames(Kit: any, layout: Layout): { Frame }
 							chaseStep = score.ChaseStep.Fast,
 							meet = { x = x, y = y, z = z },
 							energy = energy,
+							shift = 0,
 						})
 					end
 				end
