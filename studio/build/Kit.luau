@@ -8899,9 +8899,10 @@ do
 					-- the spots start at the floor's InnerR (the podium's edge) plus CL.SpotInset
 					Outer = 196,
 					-- the local spacing's falloff from the spots' inner edge (Near) to Outer (Far): the draw scores each
-					-- gap over it, so only Far over Near shapes the crowd (packed at the stage, looser toward the back)
-					-- and the count sets the scale
-					Near = 8,
+					-- gap over it, so only Far over Near shapes the crowd and the count sets the scale. Near is low, so
+					-- the crowd packs tight at the stage (the user) and loosens toward the back, while walkers still
+					-- get through between any two dancers (brief 46 item 70; floorspots checks it)
+					Near = 4,
 					Far = 40,
 					-- draws a dancer's spot is the best of: enough for an even spread with no grid in it
 					Candidates = 40,
