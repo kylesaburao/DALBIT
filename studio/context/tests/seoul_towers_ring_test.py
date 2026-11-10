@@ -7,8 +7,9 @@ the louvres stay out of the door and off the piers, evenly spaced between two pi
 where a corner moves one); the beam's cap covers the whole beam band with its top at the terrace's floor; the lobby's
 ceiling and the ring's roof lose exactly the beam's band; an end carried on to the drum's outer line lands on it, over
 the joint's opening; the glass cuts lie apart, one per pier; no two of a pier's solids overlap; the show band at the
-drum's concourse roof line, reaching the drum's outer line at each end but where it stops SET short of the end runs'
-glazing, the neck's roof or a drum pier; the band's, louvres' and grooves' strips each clockwise, the louvre strip on
+drum's concourse roof line, carried at each end to a grade drum pier's front strip's face with a return along it to
+that strip's end, over the neck's roof where it crosses it, but where it stops SET short of the end runs' glazing; the
+band's, louvres' and grooves' strips each clockwise, the louvre strip on
 its blade's inner edge short of the glass, the groove strip in its groove, the band's carriers clear of the piers and
 louvres, the plinth fluted; and each ring's run number its joint's gallery's.
 Run from the repo root:
@@ -157,39 +158,41 @@ def show_cases(ctx, plan, piers):
     check(b1 == ctx.z(dims.CONCOURSE_ROOF_TOP) and b1 - b0 == WL.BAND_H and b1 < under - RP.LIGHT_T,
           f"{key}: the band {b0} to {b1} at the drum's concourse roof line, under the beam's light "
           f"({under - RP.LIGHT_T})")
-    stops = RP.band_obstacles(ctx, plan)
-    pieces = RP.band_pieces(plan, -RP.LINE_T, 0.0, stops)
-    drum = LY.ccw(RP.drum_line(plan))
-    obstacles = RP.band_runs(plan) + stops
-    gap = min(DL.clearance(piece, r) for piece in pieces for r in obstacles)
-    chain = RP.outer_chain(plan)
-    line = LY.ccw(plan["end_line"])
-    rank = {"end line": 0, "stop": 1, "drum": 2}
-    ends = {}
-
-    def near(piece, poly):
-        return min(LY.seg_dist(q, poly[k], poly[(k + 1) % len(poly)]) for q in piece for k in range(len(poly)))
-
-    for piece in pieces:
-        end = chain.nearest(RP.centroid(piece)) > chain.length / 2
-        if near(piece, drum) <= LY.SET:
-            kind = "drum"
-        elif min(DL.clearance(piece, r) for r in obstacles) <= 2 * LY.SET:
-            kind = "stop"
-        elif near(piece, line) <= LY.SET:
-            kind = "end line"
-        else:
-            continue
-        ends[end] = max(ends.get(end, kind), kind, key=rank.get)
-    check(gap >= LY.SET - LY.EPS and len(ends) == 2,
-          f"{key}: the band's ends on the drum's outer line, SET short of what stops them, or on the end line where "
-          f"the neck's roof stops it carrying on ({ends}), at least SET from the end runs' glazing, the neck's roof "
-          f"and the drum's piers ({gap:.3f})")
-    band = RP.band_samples(plan, stops)
+    stops, fronts = RP.band_obstacles(ctx, plan), RP.band_fronts(ctx, plan)
+    runs = RP.band_runs(plan)
+    neck = LY.ccw(LY.hull(plan["neck"]))
+    layers = RP.band_layer(plan, -RP.LINE_T, 0.0, stops, fronts) + RP.band_layer(plan, LY.SET, plan["ring"]["lip_w"],
+                                                                                 stops, fronts)
+    piers_only = [r for r in stops if r != neck]
+    near = []
+    for poly, z0, _, f in layers:
+        over_neck = f is not None and z0 >= plan["z"]["neck_top"] + LY.SET - LY.EPS
+        near += [DL.clearance(poly, r) for r in runs + piers_only + ([] if over_neck else [neck])]
+    landed = {}
+    for poly, z0, _, f in layers:
+        if f is not None:
+            on = [abs(RP.front_local(plan, f, q)[1] - f.face) <= LY.EPS for q in poly]
+            out = all(RP.front_local(plan, f, q)[1] >= f.face - LY.EPS for q in poly)
+            landed[id(f)] = landed.get(id(f), True) and any(on) and out
+    returns = RP.band_returns(plan, stops, fronts)
+    closed = all(any(abs(abs(RP.front_local(plan, f, q)[0]) - f.half) <= LY.EPS for q in strip)
+                 and all(RP.front_local(plan, f, q)[1] <= f.face + LY.EPS for q in strip)
+                 for strip, _, _, _ in returns for f in fronts
+                 if any(abs(RP.front_local(plan, f, q)[1] - f.face) <= LY.EPS for q in strip))
+    check(min(near) >= LY.SET - LY.EPS and len(landed) > 0 and all(landed.values()) and closed,
+          f"{key}: the band's ends: {len(landed)} carried to a grade drum pier's front strip's face (each landing on "
+          f"it, none past it), {len(returns)} returns along that face to the front strip's end, the rest SET short "
+          f"of the end runs' glazing; every piece at least SET from the glazing, the drum's piers and (but over it) "
+          f"the neck's roof ({min(near):.3f})")
+    over = [(z0, z1) for poly, z0, z1, f in layers if f is not None and DL.clearance(poly, neck) < LY.SET]
+    check(all(z0 == plan["z"]["neck_top"] + LY.SET and z1 == b1 for z0, z1 in over),
+          f"{key}: the {len(over)} carried pieces over the neck's roof stand from SET over its top "
+          f"({plan['z']['neck_top'] + LY.SET:.3f}) to the band's top")
+    band = RP.band_samples(plan, stops, fronts)
     bay = plan["ring"]["pier_pitch"] / 2
-    turns = _turns(plan, [c for c, _, _ in band])
+    turns = _turns(plan, [c for c, _, _, _, _ in band])
     check(0 < len(band) <= CHUNK and all(a > b for a, b in zip(turns, turns[1:]))
-          and all(0 < n <= bay + LY.EPS for _, _, n in band),
+          and all(0 < n <= bay + LY.EPS for _, _, n, _, _ in band),
           f"{key}: {len(band)} band strips clockwise, each at most a bay ({bay:.2f}) long")
     spots = RP.clockwise(plan, RP.louvre_spots(plan, piers), lambda s: s[0])
     turns = _turns(plan, [p for p, _, _ in spots])
@@ -209,10 +212,10 @@ def show_cases(ctx, plan, piers):
     check(all(a > b for a, b in zip(turns, turns[1:])) and len(hit) == 0 and z1 == b0,
           f"{key}: {len(grooves)} groove strips clockwise, in the groove clear of the pier's solids ({hit}), up to "
           f"the band")
-    carriers = RP.band_carriers(plan, piers, stops)
+    carriers = RP.band_carriers(plan, piers, stops, fronts)
     blades = [RP.louvre_poly(plan, p, nrm) for p, nrm, _ in spots]
     feet = [RP.rect(p, -RP.PIER_W / 2, RP.PIER_W / 2, 0.0, RP.PIER_D) for p in piers]
-    clash = sum(1 for c in carriers for other in blades + feet if LY.overlap(c, other, LY.SET))
+    clash = sum(1 for c, _, _ in carriers for other in blades + feet if LY.overlap(c, other, LY.SET))
     check(len(carriers) > 0 and clash == 0,
           f"{key}: {len(carriers)} band carriers clear of the piers and the louvres ({clash} overlap)")
     pieces = DP.ring_layer(plan, 0.0, RP.FLUTE_D, z0=0.0, z1=plan["ring"]["plinth_h"])

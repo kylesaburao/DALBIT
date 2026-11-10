@@ -34,9 +34,10 @@ normal; z above the street):
   underside, behind the band's carrier, each with a white strip on its inner edge face (louvre_strip).
 - The show band (items 51 and 59): band_z, BAND_H under the drum's concourse roof line, as the drum's band. A
   Charcoal carrier between the piers from SET in to the lip's depth, and white strips LINE_T proud of the ring's
-  outer face over the piers and the carriers, both carried on to the drum's outer line at both ends (band_pieces),
-  except where they would come nearer than SET to the end runs' glazing, the neck's roof or a drum pier
-  (band_obstacles): there they stop SET short of it.
+  outer face over the piers and the carriers, both carried on past the end line at both ends (band_layer) to the
+  outer face of the nearest grade drum pier's front band strip (band_fronts), over the neck's roof where they cross
+  it, with a return along that face to the front strip's end (band_returns), so the ring's band meets the drum's;
+  where they would come nearer than SET to the end runs' glazing they stop SET short of it instead.
 - The plinth (items 49 and 50): fluted Charcoal, its ribs FLUTE_W apart at about the louvres' pitch (plinth_flutes).
 - The ring beam (items 8 and 16): oak, the roof's tower edge section (TOWER_EDGE_W by TOWER_EDGE_H) along the ring's
   outer face, its top at the terrace's floor (TERRACE_Z, so nothing the terrace stands on moves), capped in the
@@ -75,9 +76,13 @@ API (plan studs)
     LOUVRE_T, LINE_T, LINE_W, LOUVRE_LINE_W, FLUTE_D, FLUTE_W: the v2 section's values (items 50 to 54)
     louvre_depths(plan) -> (front, back); louvre_strip(plan, p, nrm) -> the inner edge strip's footprint
     band_z(plan) -> (z0, z1); band_runs(plan) -> the end runs' parts in the band's z range; band_obstacles(ctx,
-        plan) -> the neck's roof and the drum's piers in that range; band_pieces(plan, out_from, out_to, stops=()) ->
-        the band's layer (above), stopping at stops too; band_carriers(plan, piers, stops=()) -> [poly];
-        band_samples(plan, stops=()) -> [(centre, tangent, length)] the band's strips in sample order;
+        plan) -> the neck's roof and the drum's piers in that range; band_fronts(ctx, plan) -> [Front] the grade drum
+        piers' front band strips; band_stops(ctx, plan) -> BandStops(obstacles, fronts), what the builder takes;
+        front_local(plan, front, q) -> (along, out): a plan point in a front's frame
+    band_layer(plan, out_from, out_to, stops=(), fronts=()) -> [(poly, z0, z1, front)] the band's layer (above);
+        band_pieces(...) -> its polys; band_returns(plan, stops=(), fronts=()) -> [(strip, carrier, z0, z1)];
+        band_carriers(plan, piers, stops=(), fronts=()) -> [(poly, z0, z1)]; band_samples(plan, stops=(), fronts=())
+        -> [(centre, tangent, length, z0, z1)] the band's strips in sample order;
         face_box(poly, nrm) -> one box on a face
     groove_strip(plan, pier) -> (poly, z0, z1); plinth_flutes(plan, piece) -> the plinth's ribs on a piece
     clockwise(plan, items, where) -> items in show sample order; ring_number(ctx, plan) -> the ring's run number
@@ -585,14 +590,76 @@ def band_obstacles(ctx, plan):
     return out
 
 
-def band_pieces(plan, out_from, out_to, stops=()):
-    """The show band's layer between out_from and out_to (item 59, unbroken): the ring's band whole and carried on to
-    the drum's outer line at both ends (extensions, every). Where a piece would come nearer than SET to an obstacle
-    (the end runs' glazing, and stops: band_obstacles), the band stops SET short of it on the tower's side: a ring
-    piece is cut there and its end carries on no further; an end's carried pieces are cut together on one line across
-    the band, SET short of the obstacle's farthest reach from the drum: [poly]."""
-    obstacles = band_runs(plan) + list(stops)
+class Front(NamedTuple):
+    """A grade drum pier's front band strip (the drum's band wrapped round the pier, seoul_stadium_wall_band) as plan
+    studs about the drum's centre: u its bearing's unit direction, t square to it (counter-clockwise), face its outer
+    face's distance along u (the pier's outer face and LINE_T), half its half-length along t (the pier's half-width and
+    LINE_T, so it covers the side strips' ends)."""
+    u: tuple
+    t: tuple
+    face: float
+    half: float
+
+
+class BandStops(NamedTuple):
+    """What the band's ends meet: obstacles (band_obstacles) and fronts (band_fronts)."""
+    obstacles: list
+    fronts: list
+
+
+def band_fronts(ctx, plan):
+    """The front band strips of the drum's grade piers (seoul_stadium_wall_grid.GRADE_KINDS, the piers the drum's band
+    wraps), [Front], each on its bearing (seoul_stadium_wall_dims.pier_r, PIER_W)."""
+    import seoul_stadium_wall_grid as WG   # lazily: the table reads seoul_stadium, which loads the towers' modules
+    face = WD.pier_r(ctx)[1] + LINE_T
+    out = []
+    for pier in WG.table(ctx):
+        if pier.kind in WG.GRADE_KINDS:
+            a = math.radians(DL.archive_dir(ctx, pier.bearing))
+            out.append(Front((math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a)), face, WD.PIER_W / 2 + LINE_T))
+    return out
+
+
+def band_stops(ctx, plan):
+    """The BandStops the ring's builder takes: band_obstacles and band_fronts."""
+    return BandStops(band_obstacles(ctx, plan), band_fronts(ctx, plan))
+
+
+def front_local(plan, front, q):
+    """q in a front's frame: (along t, out along u) from the drum's centre."""
+    d = vsub(q, plan["root"])
+    return vdot(front.t, d), vdot(front.u, d)
+
+
+def _front_of(plan, pieces, fronts):
+    """The front an end's carried pieces join: the nearest along to their point nearest the drum's centre."""
+    q = min((p for piece in pieces for p in piece), key=lambda p: vlen(vsub(p, plan["root"])))
+    return min((f for f in fronts if front_local(plan, f, q)[1] > 0), key=lambda f: abs(front_local(plan, f, q)[0]))
+
+
+def _raised(plan, poly):
+    """A carried piece's z range: band_z, its underside SET over the neck's roof where it stands over that roof."""
+    b0, b1 = band_z(plan)
+    z = plan["z"]
+    if z["head"] < b1 and z["neck_top"] > b0 and DL.clearance(poly, ccw(hull(plan["neck"]))) < SET:
+        return z["neck_top"] + SET, b1
+    return b0, b1
+
+
+def band_layer(plan, out_from, out_to, stops=(), fronts=()):
+    """The show band's layer between out_from and out_to (item 59, unbroken): [(poly, z0, z1, front)], front the Front
+    an end's carried piece joins (None on the ring). The ring's band whole; where a ring piece would come nearer than
+    SET to an obstacle (the end runs' glazing, and stops: band_obstacles) the band stops SET short of it on the tower's
+    side and that end carries on no further. Each other end is carried on past the end line (extensions, every):
+    - with fronts, to the nearest grade drum pier's front strip's outer face's plane (the join; band_returns closes it
+      to that strip), standing over the neck's roof (from SET over its top) where it crosses it, unless the end runs'
+      glazing stops it (then SET short of it, as a ring piece);
+    - without fronts, to the drum's outer line, cut together on one line across the band SET short of the farthest
+      reach from the drum of any obstacle it comes nearer than SET to."""
+    runs = band_runs(plan)
+    obstacles = runs + list(stops)
     chain = outer_chain(plan)
+    b0, b1 = band_z(plan)
 
     def end_of(poly):
         return chain.nearest(centroid(poly)) > chain.length / 2
@@ -607,27 +674,80 @@ def band_pieces(plan, out_from, out_to, stops=()):
         hit = [r for r in obstacles if DL.clearance(piece, r) < SET]
         if len(hit) > 0:
             stopped.add(end_of(piece))
-            out += short_of(piece, hit, [piece])
+            out += [(q, b0, b1, None) for q in short_of(piece, hit, [piece])]
         else:
-            out.append(piece)
+            out.append((piece, b0, b1, None))
     for end in (False, True):
         if end in stopped:
             continue
         mine = [q for q in extensions(plan, out_from, out_to, every=True) if end_of(q) == end]
+        if len(fronts) > 0:
+            f = _front_of(plan, mine, fronts)
+            cut = [ccw(q) for q in (clip(q, f.u, f.face + vdot(f.u, plan["root"])) for q in mine) if len(q) >= 3]
+            hit = [r for r in runs if any(DL.clearance(q, r) < SET for q in cut)]
+            if len(hit) > 0:
+                out += [(q, b0, b1, None) for q in short_of(cut[0], hit, cut)]
+            else:
+                out += [(q,) + _raised(plan, q) + (f,) for q in cut]
+            continue
         hit = [r for r in obstacles if any(DL.clearance(q, r) < SET for q in mine)]
-        out += short_of(mine[0], hit, mine) if len(hit) > 0 else mine
+        out += [(q, b0, b1, None) for q in (short_of(mine[0], hit, mine) if len(hit) > 0 else mine)]
     return out
 
 
-def band_carriers(plan, piers, stops=()):
-    """The band's charcoal carrier between the piers (items 51 and 59): [poly], band_z high, from SET in from the
-    ring's outer face to the foot band's lip's depth, so the louvres run on behind it (a corner louvre, turned on its
-    corner's bisector, reaches a little ahead of the others' fronts), its ends as band_pieces' with stops."""
-    d0, d1 = SET, plan["ring"]["lip_w"]
+def band_pieces(plan, out_from, out_to, stops=(), fronts=()):
+    """band_layer's pieces' footprints: [poly]."""
+    return [q for q, _, _, _ in band_layer(plan, out_from, out_to, stops, fronts)]
+
+
+def _carrier_depths(plan):
+    return SET, plan["ring"]["lip_w"]
+
+
+def band_returns(plan, stops=(), fronts=()):
+    """Where a carried end's strip or carrier lands on its front's plane past the front strip's end, the return that
+    closes the band to it (item 59): [(strip, carrier, z0, z1)], polys in the front's frame, the strip LINE_T deep on
+    the plane (the front strip's own depth) from the farthest landing to the front strip's end face, the carrier behind
+    it from SET to the carrier's depth back, reaching SET short of the pier's side strip (the front strip's end); None
+    for the carrier where that leaves none."""
+    pieces = band_layer(plan, -LINE_T, 0.0, stops, fronts) + band_layer(plan, *_carrier_depths(plan), stops, fronts)
+    landed = {}
+    for poly, z0, z1, f in pieces:
+        if f is None:
+            continue
+        on = [a for a, r in (front_local(plan, f, q) for q in poly) if abs(r - f.face) <= EPS]
+        held = landed.setdefault(id(f), [f, [], z0, z1])
+        held[1] += on
+        held[2], held[3] = max(held[2], z0), min(held[3], z1)
     out = []
-    for piece in band_pieces(plan, d0, d1, stops):
-        out += cut_spans(piece, piers, (d0 + d1) / 2, PIER_W / 2)
+    root = plan["root"]
+    d0, d1 = _carrier_depths(plan)
+    for f, on, z0, z1 in landed.values():
+        if len(on) == 0 or (min(on) >= -f.half and max(on) <= f.half):
+            continue
+        side = 1.0 if sum(on) > 0 else -1.0
+        far = max(on) if side > 0 else min(on)
+
+        def box(a0, a1, r0, r1):
+            return ccw([(root[0] + f.t[0] * a + f.u[0] * r, root[1] + f.t[1] * a + f.u[1] * r)
+                        for a, r in ((a0, r0), (a1, r0), (a1, r1), (a0, r1))])
+
+        rim = f.face - LINE_T
+        back = box(side * (f.half + SET), far, rim - d1, rim - d0) if side * far > f.half + SET + EPS else None
+        out.append((box(side * f.half, far, rim, f.face), back, z0, z1))
     return out
+
+
+def band_carriers(plan, piers, stops=(), fronts=()):
+    """The band's charcoal carrier between the piers (items 51 and 59): [(poly, z0, z1)], from SET in from the
+    ring's outer face to the foot band's lip's depth, so the louvres run on behind it (a corner louvre, turned on its
+    corner's bisector, reaches a little ahead of the others' fronts), its ends as band_layer's with stops and fronts,
+    and the returns' carriers (band_returns)."""
+    d0, d1 = _carrier_depths(plan)
+    out = []
+    for piece, z0, z1, _ in band_layer(plan, d0, d1, stops, fronts):
+        out += [(q, z0, z1) for q in cut_spans(piece, piers, (d0 + d1) / 2, PIER_W / 2)]
+    return out + [(carrier, z0, z1) for _, carrier, z0, z1 in band_returns(plan, stops, fronts) if carrier is not None]
 
 
 def face_box(poly, nrm):
@@ -653,19 +773,21 @@ def _normal_of(poly):
     return (t[1], -t[0]) if vdot((t[1], -t[0]), vsub(a, centroid(poly))) >= 0 else (-t[1], t[0])
 
 
-def band_samples(plan, stops=()):
-    """The band's white strips (item 59, RING_BAND): [(centre, tangent, length)], LINE_T proud of the ring's outer
-    face over its piers and carriers, band_z high, each face piece split evenly in strips at most a drum bay (half a
-    pier pitch) long; clockwise about the tower (clockwise)."""
+def band_samples(plan, stops=(), fronts=()):
+    """The band's white strips (item 59, RING_BAND): [(centre, tangent, length, z0, z1)], LINE_T proud of the ring's
+    outer face over its piers and carriers (band_layer's z), and the returns' strips (band_returns), each face piece
+    split evenly in strips at most a drum bay (half a pier pitch) long; clockwise about the tower (clockwise)."""
     bay = plan["ring"]["pier_pitch"] / 2
+    faces = [(q, z0, z1) for q, z0, z1, _ in band_layer(plan, -LINE_T, 0.0, stops, fronts)]
+    faces += [(strip, z0, z1) for strip, _, z0, z1 in band_returns(plan, stops, fronts)]
     out = []
-    for piece in band_pieces(plan, -LINE_T, 0.0, stops):
+    for piece, z0, z1 in faces:
         nrm = _normal_of(piece)
         c, t, length, _ = face_box(piece, nrm)
         n = max(1, math.ceil(length / bay - EPS))
         for k in range(n):
             u = (k + 0.5 - n / 2) * length / n
-            out.append(((c[0] + t[0] * u, c[1] + t[1] * u), t, length / n))
+            out.append(((c[0] + t[0] * u, c[1] + t[1] * u), t, length / n, z0, z1))
     return clockwise(plan, out, lambda s: s[0])
 
 

@@ -14,7 +14,8 @@
 --                 the room's flash plan takes (VenueTrack) and whose frames RigStadium renders; prepared on first use
 --     domains     the Production.ArchDomains rows of a sector's group (Names.Zone.SectorPrefix: the rig's LED strip
 --                 runs), then the Towers.ArchDomains rows (the tower lines), then the other Production.ArchDomains rows
---                 (the stadium wall's fork lines, brief 56 item 17), each in its rows' order, each topology narrowed through
+--                 (the stadium wall's runs: the fork lines, then the wall lines, brief 56 items 17 and 63), each in its
+--                 rows' order, each topology narrowed through
 --                 Show/RoomNames.DomainTopology, a row naming none left out, warned; then, last, the bars' domain
 --                 (SeoulRoom.BarDomain) and the platform reveals' (SeoulRoom.RevealDomain): each a ring of one sample per
 --                 Production.Fixtures row of its Family (Names.Family.LedBar, Names.Family.Reveal), in azimuth order
