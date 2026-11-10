@@ -22,8 +22,8 @@ What it builds (plan studs, z above the street), per mouth edge beam (RoofMouth<
   brass bolt caps.
 - Models WallForkLine<A><B><Family> (FAMILY.LINE, Persistent), one per future show run: a flat Tower white strip
   (seoul_towers_frame_values.WHITE, decor, no shadow) STRIP_W wide and STRIP_T proud along the middle of each branch
-  piece's outer and inner faces, FOOT_CLEAR from a branch's foot (past its socket), STRIP_END short of its other piece
-  ends and STRIP_CLEAR clear of its crossing's centre.
+  piece's outer and inner faces, END_CLEAR from a branch's foot and top (past its sockets), STRIP_END short of its
+  other piece ends and STRIP_CLEAR clear of its crossing's centre.
   Family FAMILY.CCW holds the through branches (rising toward the larger bearing), FAMILY.CW the stopped ones; each
   model's strips in bearing order from the beam's first end face, each branch foot to top, outer face first. The
   runs' ids, domains and ShowFixture marks are not here (brief items 17 and 31, I-F's).
@@ -93,8 +93,7 @@ class Family(NamedTuple):
     TENON: str
     SOCKET: str           # a socket's base (on its branch's axis)
     SOCKET_CHEEK: str     # a socket's four cheeks round the branch's end
-    KNUCKLE: str          # the knuckle a fork's branches spring from
-    TOP_SEAT: str
+    KNUCKLE: str          # the knuckle a fork's branches spring from, and the one under each top shoe
     BASE: str
     UPLIGHT: str
     TOP_SHOE: str         # the only component that may touch the mouth edge beam's rows (item 21)
@@ -103,7 +102,7 @@ class Family(NamedTuple):
 
 FAMILY = Family("WallFork", "WallForks%s%02d", "WallForkLine%s%s", "Ccw", "Cw", "fork_branch", "fork_fill",
                 "fork_node_plate", "fork_packed_plate", "fork_bolt", "fork_tenon", "fork_socket", "fork_socket_cheek",
-                "fork_knuckle", "fork_top_seat",
+                "fork_knuckle",
                 "fork_base", "fork_uplight", "fork_top_shoe", "fork_line")
 GROUP = "stadium"
 FORK_ID = "house.stadium.fork.%03d"
@@ -135,7 +134,8 @@ SHOE_REACH = wd.SHOE_REACH_ALONG                         # every shoe's reach al
 SHOE_END_REACH = wd.SHOE_END_REACH_ALONG                 # the first and last shoe's on a beam
 LINE_REVEAL = redges.LINE_REVEAL                         # a shoe row's least gap to the light line's rows
 PLATE_SET = geom.COPLANAR_SET                            # the bearing plate stands this far in from its bounds' edges
-FOOT_CLEAR = knuckle.SOCKET_DEPTH + STRIP_END            # a strip stops this far from a branch's foot: past its socket
+END_CLEAR = knuckle.SOCKET_DEPTH + STRIP_END             # a strip stops this far from a branch's ends: past its sockets
+KEEP_NEAR = ends.FIT_MAX + geom.H                        # a top knuckle looks at the roof's rows this near its landing
 FRONT_DEPTH = REACH                                      # the space under a lit face is looked at this far down
 
 
@@ -153,6 +153,7 @@ class Landed(NamedTuple):
     bearing: float
     branches: list[int]
     shoe: ends.Shoe
+    knuckle: knuckle.Knuckle      # hung from the shoe's bottom, a socket on each arriving branch (branches' order)
 
 
 class Layout(NamedTuple):
@@ -227,12 +228,42 @@ def line_rows(w: Any, rec: Any, name: str) -> list[list[Vec]]:
     return [w.corners(i) for comp in (redges.C_LINE, redges.C_LINE_FILL) for i in rec.parts[name].get(comp, [])]
 
 
+def keep_of(w: Any, rec: Any, name: str) -> knuckle.Keep:
+    """What a mouth's top knuckles and sockets keep their distance from (b2's rules, items 21 and 41): the edge beam's
+    rows JOINT_TOL (no touch), its light line, fills and uplight housings LINE_REVEAL, and the space FRONT_DEPTH under
+    each Soffit-lit strip's lit face LINE_REVEAL (nothing stands in front of a line light)."""
+    import seoul_roof_checks as rc  # loaded here: the roof's checks import this module's family names
+    import seoul_stadium_wall_forks_checks as fork_checks
+
+    parts = w.decoded()[rows.KEY_PARTS]
+    mine = rec.parts[name]
+    out: knuckle.Keep = []
+    for comps, need in ((fork_checks.BEAM_COMPONENTS, JOINT_TOL), (fork_checks.LINE_COMPONENTS, LINE_REVEAL)):
+        out += [(rc.solid_of(parts[i - 1], ROOF, i), need) for c in comps for i in mine.get(c, [])]
+    ids = {i for idx in mine.values() for i in idx}
+    for row in w.decoded()[rows.KEY_LIGHTS]:
+        i = row[fork_checks.L_PART]
+        if i in ids and row[fork_checks.L_CLASS] == redges.LINE_LIGHT_KIND and \
+                row[fork_checks.L_FACE] == redges.LINE_LIGHT_FACE:
+            sweep = tuple(fork_checks.below(fork_checks.lowest_face(rows.corners(parts[i - 1])), FRONT_DEPTH))
+            box = tuple(min(p[k] for p in sweep) for k in range(3)) + tuple(max(p[k] for p in sweep) for k in range(3))
+            out.append((rc.Solid(rows.SHAPE_BOX, ROOF, i, sweep, box), LINE_REVEAL))
+    return out
+
+
+def _near(keep: knuckle.Keep, p: Vec, reach: float) -> knuckle.Keep:
+    """The kept solids whose box comes within reach of p."""
+    return [(s, need) for s, need in keep if all(s.box[k] - reach <= p[k] <= s.box[k + 3] + reach  # type: ignore
+                                                 for k in range(3))]
+
+
 def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float, plate: knuckle.Plate,
             ground: knuckle.Ground) -> Layout:
     w = rows.RowWriter()
     rec, edge_plan = redges.emit(w, shell, rdims)   # the roof's own rows: the shoes slot round its light line
     beams = [geom.beam_of(m, mouth_key(m.name)) for m in edge_plan.mouths]
     line = {mouth_key(m.name): line_rows(w, rec, m.name) for m in edge_plan.mouths}
+    keep = {mouth_key(m.name): keep_of(w, rec, m.name) for m in edge_plan.mouths}
     bs, skipped = geom.branches(fr, beams, wd.pier_bearings(), foot_r, foot_z, wd.PIER_PITCH_DEG)
     ps = geom.pairs(fr, bs)
     ups = geom.up_of(bs, ps)
@@ -254,11 +285,15 @@ def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float, plate: knu
     beam_of = {b.key: b for b in beams}
     for key, deg in sorted({(b.key, b.to) for b in bs}, key=lambda kd: _order(fr, beam_of[kd[0]], kd[1])):
         mine = [i for i, b in enumerate(bs) if b.key == key and b.to == deg]
-        s = ends.shoe(beam_of[key], bs[mine[0]].land, bs[mine[0]].on_axis, [dirs[i] for i in mine],
-                      [ups[i] for i in mine], line[key])
-        for i, e in zip(mine, s.ends):
+        land = bs[mine[0]].land
+        s = ends.shoe(beam_of[key], land, bs[mine[0]].on_axis, [dirs[i] for i in mine], line[key])
+        fixed = [x for p in s.pieces for x in ends.piece_specs(p, s.bottom)] + [knuckle.boxed(c, s.across)
+                                                                              for c in s.caps]
+        k = knuckle.top(land, [dirs[i] for i in mine], [ups[i] for i in mine], s.anchor, fixed,
+                        _near(keep[key], land, KEEP_NEAR), lambda pts, sh=s: ends.cheek_past(sh, pts))
+        for i, e in zip(mine, k.ends):
             top_end[i] = e
-        shoes.append(Landed(key, deg, mine, s))
+        shoes.append(Landed(key, deg, mine, s, k))
     return Layout(fr, beams, bs, skipped, ps, crossings, ups, forks, shoes, foot_end, top_end)
 
 
@@ -279,13 +314,15 @@ def branch_pieces(lay: Layout, i: int) -> tuple[list[tuple[Vec, Vec]], list[geom
     return [(lay.foot_end[i], lay.top_end[i])], [], None
 
 
-def strips(piece: tuple[Vec, Vec], up: Vec, centre: Optional[Vec], start: float = STRIP_END) -> list[geom.Bar]:
-    """The white strips along a piece's outer and inner faces, start from its first end (FOOT_CLEAR on a branch's
-    foot piece, past its socket), STRIP_END short of its other and clear of its crossing."""
+def strips(piece: tuple[Vec, Vec], up: Vec, centre: Optional[Vec], start: float = STRIP_END,
+           end: float = STRIP_END) -> list[geom.Bar]:
+    """The white strips along a piece's outer and inner faces, start from its first end and end short of its other
+    (END_CLEAR at a branch's foot and top, past its sockets; STRIP_END at a crossing's cut) and clear of its
+    crossing."""
     p0, p1 = piece
     d = tr.unit(tr.sub(p1, p0))
     length = tr.length(tr.sub(p1, p0))
-    spans = [(start, length - STRIP_END)]
+    spans = [(start, length - end)]
     if centre is not None:
         tc = tr.dot(tr.sub(centre, p0), d)
         spans = [(a, min(b, tc - STRIP_CLEAR)) for a, b in spans] + [(max(a, tc + STRIP_CLEAR), b) for a, b in spans]
@@ -345,18 +382,22 @@ def _emit_fork(lay: Layout, out: Out, f: Fork) -> None:
         out.put(cap, BRASS, DECOR, sid, FAMILY.BOLT)
     i = out.put(f.foot.housing, BRONZE, DECOR, sid, FAMILY.UPLIGHT)
     out.w.light(i, UPLIGHT_KIND, redges.UPLIGHT_FACE, 0, 0, 0, redges.NO_COLOUR)
-    for spec in f.foot.knuckle:
-        out.put(spec, BRONZE, LOCKED, sid, FAMILY.KNUCKLE)
-    for sock in f.foot.sockets:
-        out.put(sock[0], BRONZE, LOCKED, sid, FAMILY.SOCKET)
-        for spec in sock[1:]:
-            out.put(spec, BRONZE, LOCKED, sid, FAMILY.SOCKET_CHEEK)
+    _emit_knuckle(out, f.foot.knuckle, f.foot.sockets, sid)
     for b in f.branches:
         pieces, fills, _ = branch_pieces(lay, b)
         for p0, p1 in pieces:
             out.put(geom.Bar(p0, p1, geom.W, geom.H, lay.ups[b]), OAK, LOCKED, sid, FAMILY.BRANCH)
         for tri in fills:
             out.put(tri, OAK, LOCKED, sid, FAMILY.FILL)
+
+
+def _emit_knuckle(out: Out, parts: list[Spec], sockets: list[list[Spec]], sid: str) -> None:
+    for spec in parts:
+        out.put(spec, BRONZE, LOCKED, sid, FAMILY.KNUCKLE)
+    for sock in sockets:
+        out.put(sock[0], BRONZE, LOCKED, sid, FAMILY.SOCKET)
+        for spec in sock[1:]:
+            out.put(spec, BRONZE, LOCKED, sid, FAMILY.SOCKET_CHEEK)
 
 
 def _emit_node(out: Out, cr: geom.Crossing, sid: str) -> None:
@@ -376,9 +417,7 @@ def _emit_shoe(out: Out, s: Landed, sid: str) -> None:
             out.put(spec, BRONZE, LOCKED, sid, FAMILY.TOP_SHOE)
     for cap in s.shoe.caps:
         out.put(cap, BRASS, DECOR, sid, FAMILY.BOLT)
-    for seat in s.shoe.seats:
-        for spec in seat:
-            out.put(spec, BRONZE, LOCKED, sid, FAMILY.TOP_SEAT)
+    _emit_knuckle(out, s.knuckle.knuckle, s.knuckle.sockets, sid)
 
 
 def _emit_lines(lay: Layout, w: Any, key: str) -> None:
@@ -393,7 +432,9 @@ def _emit_lines(lay: Layout, w: Any, key: str) -> None:
             meta = w.meta(FORK_ID % by_fork[i], GROUP, FAMILY.LINE_STRIP, name)
             pieces, _, centre = branch_pieces(lay, i)
             for k, piece in enumerate(pieces):
-                for bar in strips(piece, lay.ups[i], centre, FOOT_CLEAR if k == 0 else STRIP_END):
+                first, last = k == 0, k == len(pieces) - 1
+                for bar in strips(piece, lay.ups[i], centre, END_CLEAR if first else STRIP_END,
+                                  END_CLEAR if last else STRIP_END):
                     geom.write(w, bar, finish=WHITE, meta=meta, flags=LIT, model=model)
 
 
