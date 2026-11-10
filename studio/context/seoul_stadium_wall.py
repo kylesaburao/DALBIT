@@ -199,9 +199,9 @@ class Plan:
         return None
 
     def arch_top(self, p: Point) -> Optional[float]:
-        """The arch beam's top over p (the ring beam's underside where it merges), or None off the arch."""
-        under = self.arch.at(p)
-        return None if under is None else min(under + self.arch_h, self.ring_z[0])
+        """The arch beam's top over p (the ring beam's underside where it merges), or None off the arch: the drum
+        plan's, which its end screens stand on too."""
+        return self.drum.arch_top(p)
 
     def _joints(self, found: Sequence[stadium.Joint]) -> list[Joint]:
         out: list[Joint] = []
