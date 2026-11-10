@@ -23,8 +23,8 @@ API
         TOWER_ROLES, {} when none is built.
     line_checks(tables, roles, domains_key) -> [(passed, message)]: on a built section table: its Show.Runs of roles
         against seoul_show_runs.validate with those roles' STADIUM_RUNS (the roles with any run; the others one
-        PENDING line); each run's Show model its line model; every strip of a run's model Tower white and LIT, carrying
-        its run's ShowDomain and its place as ShowSample, sampleCount its strips, at most seoul_plan.CHUNK; no other
+        PENDING line); each run's Show model its line model; every strip of a run's model Tower white and LIT (the
+        structural lock's flag allowed on top), carrying its run's ShowDomain and its place as ShowSample, sampleCount its strips, at most seoul_plan.CHUNK; no other
         part carrying a line run's ShowDomain.
     checks(ctx, tables) -> [(passed, message)]: the towers module's: line_checks on TOWER_ROLES and WALL_DOMAINS_KEY.
 """
@@ -122,6 +122,12 @@ def _attrs(dec: dict[str, list[Any]]) -> dict[int, dict[str, Any]]:
     return out
 
 
+def _lit(flags: str) -> bool:
+    """Whether a strip's flags are lines.LIT's, with or without the structural lock's flag (the Stadium section's
+    structural_all adds it to every part outside the stage's models)."""
+    return set(flags) - {rows.FLAG_STRUCTURAL} == set(lines.LIT)
+
+
 def _run_faults(run: Run, count: Any, dec: dict[str, list[Any]], attrs: dict[int, dict[str, Any]],
                 cap: int) -> list[str]:
     """What is wrong with one run's strips (empty when nothing is)."""
@@ -131,7 +137,7 @@ def _run_faults(run: Run, count: Any, dec: dict[str, list[Any]], attrs: dict[int
         out.append("sampleCount %s for %d strips" % (count, len(run.parts)))
     if len(run.parts) > cap:
         out.append("%d strips, past %d" % (len(run.parts), cap))
-    if any(parts[i - 1][F_FINISH] != lines.WHITE or parts[i - 1][F_FLAGS] != lines.LIT for i in run.parts):
+    if any(parts[i - 1][F_FINISH] != lines.WHITE or not _lit(parts[i - 1][F_FLAGS]) for i in run.parts):
         out.append("a strip not Tower white and LIT")
     if any(attrs.get(i, {}).get(rows.ATTR_SHOW_DOMAIN) != run.id for i in run.parts):
         out.append("strips without its ShowDomain")

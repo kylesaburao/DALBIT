@@ -84,10 +84,10 @@ SHOE_HALF_ALONG = 9.0
 # each shoe at pier_bearings() by these; seoul_stadium_wall_forks checks every shoe lies within them.
 SHOE_REACH_ALONG = 9.5
 SHOE_END_REACH_ALONG = 14.0
-# item 14: a fork's bronze base's half-length along the ring beam's top, each way of its pier's bearing: it covers the
-# fork's two seats and its uplight with the base's bolt-cap margin (seoul_stadium_wall_forks builds every base this long
-# and raises if they reach further). The ring beam's cap stops round it at each fork.
-BASE_HALF_ALONG = 8.0
+# items 14 and 68: a fork's bronze bearing plate's half-length along the ring beam's top, each way of its pier's
+# bearing: the plate sits wholly on the pier's head, so it is half the pier's width (seoul_stadium_wall_forks builds
+# every plate this long and raises if its seats reach further). The ring beam's cap stops round it at each fork.
+BASE_HALF_ALONG = PIER_W / 2
 
 
 def pier_bearings() -> tuple[float, ...]:
