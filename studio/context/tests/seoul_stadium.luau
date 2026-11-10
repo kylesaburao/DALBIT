@@ -7,18 +7,22 @@
 -- its parent; every ModelAttrs row is set on its model (Station, FacingYaw, RouteId); each of StageRecord's DJ sets
 -- has its Set and Reveal model, named by SeoulNames.Stadium's prefix and NumberFormat, carrying its Station
 -- attribute, and there are no other Set or Reveal models; the lights and the signs are as many as the Lights and
--- Signs rows.
+-- Signs rows; the show runs (brief 56 item 17): each of the plan's Show.Runs models carries VenueNames.Tag.Fixture,
+-- Attr.Run and Attr.Venue (the kit carrying the real VenueNames) and no other model the tag. On a small Stadium set
+-- with a Show: its run model is marked, the set's own lists are left as generated, and a kit without VenueNames
+-- warns once naming SeoulShow and builds the set unmarked.
 -- Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_stadium.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulStadium.luau
+--     python3 studio/gates/luau_bundle.py studio/context/tests/seoul_stadium.luau kit studio/context/SeoulParts.luau studio/context/SeoulRowsRead.luau studio/context/SeoulRows.luau studio/context/SeoulShow.luau studio/context/SeoulStadium.luau
 -- Prints PASS or FAIL per check, then "ALL PASS" or the failures; errors on a failure.
-local kitSrc, partsSrc, readSrc, rowsSrc, stadiumSrc = ...
+local kitSrc, partsSrc, readSrc, rowsSrc, showSrc, stadiumSrc = ...
 assert(
-	kitSrc and partsSrc and readSrc and rowsSrc and stadiumSrc,
-	"pass Kit, SeoulParts, SeoulRowsRead, SeoulRows and SeoulStadium (see the header)"
+	kitSrc and partsSrc and readSrc and rowsSrc and showSrc and stadiumSrc,
+	"pass Kit, SeoulParts, SeoulRowsRead, SeoulRows, SeoulShow and SeoulStadium (see the header)"
 )
 local Mock = require("./seoul_mock")
 local SeoulNames = require("../SeoulNames")
 local SeoulPlan = require("../SeoulPlan")
+local VenueNames = require("../../club/client/VenueNames")
 
 local failures = 0
 local function check(ok: boolean, what: string)
@@ -37,13 +41,17 @@ local SeoulRows = Mock.load(rowsSrc, "SeoulRows", {
 	SeoulRowsRead = SeoulRowsRead,
 	SeoulPlan = SeoulPlan,
 })
+local SeoulShow =
+	Mock.load(showSrc, "SeoulShow", { SeoulNames = SeoulNames, SeoulParts = SeoulParts, SeoulRowsRead = SeoulRowsRead })
 local SeoulStadium = Mock.load(stadiumSrc, "SeoulStadium", {
 	SeoulNames = SeoulNames,
 	SeoulParts = SeoulParts,
 	SeoulRows = SeoulRows,
+	SeoulShow = SeoulShow,
 	SeoulPlan = SeoulPlan,
 })
 local kit = Mock.seoulKit(kitSrc)
+kit.VenueNames = VenueNames
 
 local R = SeoulNames.Rows
 local K, C = R.Key, R.Columns
@@ -196,6 +204,97 @@ local signs = count(stadium, function(d)
 	return d:IsA(SIGN_CLASS)
 end)
 check(signs == #signRows, `the signs are the Signs rows' {#signRows} ({signs} built)`)
+
+-- ---------------------------------------------------------------- the show runs
+local SHOW = SeoulNames.Production.Show
+local VA, VT = VenueNames.Attr, VenueNames.Tag
+local show = section[SHOW.Key]
+local runRows: { any } = if show ~= nil then show[SHOW.Runs] else {}
+local unmarked: { string } = {}
+for _, r in runRows do
+	local m = found[r[SHOW.RunModel]]
+	if
+		m == nil
+		or not m:HasTag(VT.Fixture)
+		or m:GetAttribute(VA.Run) ~= r[SHOW.RunId]
+		or m:GetAttribute(VA.Venue) ~= show[SHOW.Venue]
+	then
+		table.insert(unmarked, tostring(r[SHOW.RunId]))
+	end
+end
+local tagged = count(stadium, function(d)
+	return d:HasTag(VT.Fixture)
+end)
+check(
+	#unmarked == 0 and tagged == #runRows,
+	`each Show run's model is a marked fixture run, and no other ({#runRows} runs, {tagged} tagged; unmarked: {table.concat(
+		unmarked,
+		", "
+	)})`
+)
+
+-- a small Stadium set with a Show
+local RUN_MODEL, RUN_ID, VENUE = "ProbeRunModel", "probe.run.001", "probe-venue"
+local function row(key: string, fields: { [string]: number }): { number }
+	local cols = C[key]
+	local width = 0
+	for _, pos in cols do
+		width = math.max(width, pos)
+	end
+	local out = table.create(width, 0)
+	for name, v in fields do
+		out[cols[name]] = v
+	end
+	return out
+end
+local function smallPlan(): (any, { string })
+	local small = table.freeze({ RUN_MODEL, R.Stream.Atomic, R.Shape.Box, R.Finish.Palette .. "Stone" })
+	local runRow: { [string]: any } = {}
+	runRow[SHOW.RunModel] = 1
+	runRow[SHOW.RunId] = RUN_ID
+	local showTable: { [string]: any } = {}
+	showTable[SHOW.Venue] = VENUE
+	showTable[SHOW.Runs] = { runRow }
+	local stadiumSet: { [string]: any } = {}
+	stadiumSet[K.Strings] = small
+	stadiumSet[K.Models] = { row(K.Models, { name = 1, stream = 2 }) }
+	stadiumSet[K.Parts] = { row(K.Parts, { shape = 3, sx = 1, sy = 1, sz = 1, finish = 4, model = 1 }) }
+	stadiumSet[SHOW.Key] = showTable
+	local plan: any = table.clone(SeoulPlan)
+	plan[SeoulNames.Plan.Stadium] = stadiumSet
+	return plan, small
+end
+local plan, small = smallPlan()
+local probe = Mock.new("Model")
+Mock.clearWarnings()
+local probeBuilt, probeErr = pcall(SeoulStadium.build, probe, plan, kit)
+local run = probe:FindFirstChild(RUN_MODEL)
+check(
+	probeBuilt
+		and #Mock.warnings == 0
+		and run ~= nil
+		and run:HasTag(VT.Fixture)
+		and run:GetAttribute(VA.Run) == RUN_ID
+		and run:GetAttribute(VA.Venue) == VENUE,
+	"a small set's Show run is marked a fixture run" .. (if probeBuilt then "" else ": " .. tostring(probeErr))
+)
+check(
+	#small == 4 and plan[SeoulNames.Plan.Stadium][K.ModelTags] == nil,
+	"the small set's own lists are left as generated"
+)
+local bareKit = Mock.seoulKit(kitSrc)
+local bare = Mock.new("Model")
+Mock.clearWarnings()
+local bareBuilt = pcall(SeoulStadium.build, bare, smallPlan(), bareKit)
+local bareRun = bare:FindFirstChild(RUN_MODEL)
+check(
+	bareBuilt
+		and #Mock.warnings == 1
+		and string.find(Mock.warnings[1], "SeoulShow", 1, true) ~= nil
+		and bareRun ~= nil
+		and not bareRun:HasTag(VT.Fixture),
+	`a kit without VenueNames warns once naming SeoulShow and builds the set unmarked ({#Mock.warnings} warnings)`
+)
 
 if failures > 0 then
 	error(`{failures} checks failed`)

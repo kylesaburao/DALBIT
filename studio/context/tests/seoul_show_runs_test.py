@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Offline checks of studio/context/seoul_show_runs.py (brief 42, s3): the venue's run contract. The tower id list from
-TOWER_RUNS, parse on both id formats and on near misses, validate on a rig and tower set that keeps the contract and on
-one fault at a time (each failing its own check and only that one), section_runs from Show.Runs and from ShowLines, and
-venue_checks on a stub ctx (Production alone, with good towers, with towers in the old <Key>.Line.<label> ids, and
-with a run id shared across sections). Prints a FAIL line per failed check and one DONE line, and exits nonzero on a
-failure.
+"""Offline checks of studio/context/seoul_show_runs.py (brief 42, s3; brief 56 item 17's stadium form): the venue's run
+contract. The tower id list from TOWER_RUNS and the stadium's from STADIUM_RUNS, parse on the three id formats and on
+near misses, validate on a rig, tower and stadium set that keeps the contract and on one fault at a time (each failing
+its own check and only that one), section_runs from Show.Runs and from ShowLines, venue_checks on a stub ctx
+(Production alone, with good towers, with towers in the old <Key>.Line.<label> ids, with a run id shared across
+sections, with a Stadium table with and without its Show, a stadium run left out and a stadium id shared with the rig)
+and client_domains (the rig's rows then the stadium's). Prints a FAIL line per failed check and one DONE line, and
+exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_show_runs_test.py
 """
 import copy
@@ -24,6 +26,7 @@ SECTORS = 6
 RIG_RADII = (1, 0.7, 0.55)   # a ring's mid radius over the production ring's: in (0, 1]
 SAMPLES_PER_RUN = 8
 TOWER_COUNT = 17       # the agreed tower runs (d2's confirmation; answer 110's second SKY GATE frame edge)
+STADIUM_COUNT = 6      # the wall's fork runs: three mouth edge beams, two branch families each (brief 56 item 17)
 
 
 def check(label, ok, detail=""):
@@ -49,6 +52,16 @@ def tower_domains():
     return out
 
 
+def stadium_domains():
+    out = []
+    for i in runs_mod.stadium_run_ids():
+        key, role, _ = runs_mod.parse(i)
+        out.append(dict(id=i, group=key, topology=runs_mod.STADIUM_RUNS[key][role][0], sampleCount=SAMPLES_PER_RUN,
+                        origin=runs_mod.DOMAIN_ORIGIN, direction=runs_mod.DOMAIN_DIRECTION,
+                        radius=runs_mod.STADIUM_RADIUS))
+    return out
+
+
 def ids(domains):
     return [d["id"] for d in domains]
 
@@ -69,6 +82,16 @@ def check_ids():
     check("parse a tower id", runs_mod.parse("house.Gust.diagonal_line.004") == ("Gust", "diagonal_line", 4))
     for bad in ("Needle.Line.R03", "house.rigging.led_strip.000", "house.Tower.ribbon.001", "house.Needle.ribbon.01",
                 "house.Needle.Ribbon.001", "house.rigging.led_strip.001.x", None, 7):
+        check("parse rejects %r" % (bad,), runs_mod.parse(bad) is None)
+    wall = runs_mod.stadium_run_ids()
+    check("6 stadium runs", len(wall) == STADIUM_COUNT, str(len(wall)))
+    check("first and last stadium ids",
+          wall[0] == "house.stadium.fork_line.001" and wall[-1] == "house.stadium.fork_line.006",
+          "%s .. %s" % (wall[0], wall[-1]))
+    check("the stadium's id format", runs_mod.STADIUM_RUN_ID % (runs_mod.FORK_ROLE, 3) == "house.stadium.fork_line.003")
+    check("parse a stadium id", runs_mod.parse("house.stadium.fork_line.006") == ("stadium", "fork_line", 6))
+    for bad in ("house.Stadium.fork_line.001", "house.stadium.fork_line.000", "house.stadium.Fork_line.001",
+                "house.stadium.fork_line.01", "house.stadiums.fork_line.001", "stadium.fork_line.001"):
         check("parse rejects %r" % (bad,), runs_mod.parse(bad) is None)
 
 
@@ -116,6 +139,35 @@ def check_validate():
     got = failing(runs_mod.validate(ids(rig + old), rig + old, runs_mod.TOWER_RUNS))
     check("the old <Key>.Line.<label> ids fail the format and the agreed set", FORMAT in got and EXPECTED in got,
           repr(got))
+    check_validate_stadium(rig, towers)
+
+
+def check_validate_stadium(rig, towers):
+    wall = stadium_domains()
+    every = rig + towers + wall
+    for label, expected in (("the towers'", runs_mod.TOWER_RUNS), ("the stadium's", runs_mod.STADIUM_RUNS)):
+        good = runs_mod.validate(ids(every), every, expected)
+        check("the rig, tower and stadium runs keep the contract against %s set" % label,
+              failing(good) == [] and len(good) == EXPECTED + 1, repr(good))
+
+    def one_fault(label, run_ids, domains, want, expected=runs_mod.STADIUM_RUNS):
+        got = failing(runs_mod.validate(run_ids, domains, expected))
+        check(label + " fails only its check", got == want, "failed %s, expected %s" % (got, want))
+
+    def edited(index, **change):
+        out = copy.deepcopy(every)
+        out[index].update(change)
+        return out
+
+    first_wall = len(rig) + len(towers)
+    one_fault("a stadium radius off 1", ids(every), edited(first_wall, radius=0.5), [FIELDS])
+    one_fault("a stadium group not its key", ids(every), edited(first_wall, group="Gust"), [FIELDS])
+    one_fault("a stadium ring topology", ids(every), edited(first_wall, topology=runs_mod.TOPOLOGY_RING), [EXPECTED])
+    short = every[:-1]
+    one_fault("a stadium run left out", ids(short), short, [EXPECTED])
+    one_fault("a stadium run left out, against the towers' set", ids(short), short, [], runs_mod.TOWER_RUNS)
+    extra = every + [dict(every[first_wall], id=runs_mod.STADIUM_RUN_ID % (runs_mod.FORK_ROLE, STADIUM_COUNT + 1))]
+    one_fault("a stadium run past the agreed count", ids(extra), extra, [EXPECTED])
 
 
 class Ctx:
@@ -155,13 +207,46 @@ def check_sections():
     shared[0]["id"] = rig[0]["id"]
     clash = failing(runs_mod.venue_checks(Ctx({"Production": production, "Towers": tower_table(shared)})))
     check("venue_checks: a run id in two sections fails uniqueness", UNIQUE in clash, repr(clash))
+    check_stadium_sections(production, towers)
+
+
+def stadium_table(domains):
+    """A Stadium table carrying the wall's runs as seoul_stadium_wall_fork_runs publishes them."""
+    return {runs_mod.DOMAINS_KEY: domains, runs_mod.SHOW_KEY: dict(Venue="hanmadang", Runs=[
+        dict(Model=k, Run=i) for k, i in enumerate(ids(domains), 1)])}
+
+
+def check_stadium_sections(production, towers):
+    wall = stadium_domains()
+    base = {"Production": production, "Towers": tower_table(towers)}
+    full = runs_mod.venue_checks(Ctx(dict(base, Stadium=stadium_table(wall))))
+    check("venue_checks: the rig, good towers and the stadium's runs pass, the stadium's set checked",
+          all(ok for ok, _ in full) and len(full) == EXPECTED + 3, repr(full))
+    plain = runs_mod.venue_checks(Ctx(dict(base, Stadium={"Parts": [[0]]})))
+    check("venue_checks: a Stadium table with no Show passes, the stadium's set unchecked",
+          all(ok for ok, _ in plain) and len(plain) == EXPECTED + 2 and "stadium's set unchecked" in plain[-1][1],
+          repr(plain))
+    short = failing(runs_mod.venue_checks(Ctx(dict(base, Stadium=stadium_table(wall[:-1])))))
+    check("venue_checks: a stadium run left out fails the stadium's set only", short == [EXPECTED + 1], repr(short))
+    shared = copy.deepcopy(wall)
+    shared[0]["id"] = production[runs_mod.DOMAINS_KEY][0]["id"]
+    clash = failing(runs_mod.venue_checks(Ctx(dict(base, Stadium=stadium_table(shared)))))
+    check("venue_checks: a stadium run id in the rig's fails uniqueness", UNIQUE in clash, repr(clash))
+    rig = production[runs_mod.DOMAINS_KEY]
+    check("client_domains: the rig's rows, then the stadium's",
+          runs_mod.client_domains(production, stadium_table(wall)) == rig + wall)
+    check("client_domains: the rig's rows alone without a Stadium table or its domains",
+          runs_mod.client_domains(production, None) == rig and runs_mod.client_domains(production, {}) == rig)
+    check("client_domains: a new list, the tables' own unchanged",
+          runs_mod.client_domains(production, None) is not rig and len(rig) == RIG_RUNS)
 
 
 def main():
     check_ids()
     check_validate()
     check_sections()
-    print("DONE seoul_show_runs: %d failed; %d tower runs agreed" % (len(failures), len(runs_mod.tower_run_ids())))
+    print("DONE seoul_show_runs: %d failed; %d tower runs and %d stadium runs agreed"
+          % (len(failures), len(runs_mod.tower_run_ids()), len(runs_mod.stadium_run_ids())))
     return 1 if failures else 0
 
 
