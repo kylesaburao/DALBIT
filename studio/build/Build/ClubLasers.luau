@@ -9,7 +9,9 @@
 --   ClubLasers.dims() -> ClubLaserLayout.Dims        -- the layout's sizes from Kit.Detail (ClubLaserLayout.dimsOf)
 --   ClubLasers.make(name, pieces, beams) -> Model     -- a laser from its pieces, with its lens's Origin, targets and beams
 --   ClubLasers.eclipse(m, zStack, zCeil)
---     the twelve lasers into model m, each with its mount: the booth's four (Plan.CLUB_LASERS_BOOTH) hung under one slim
+--     the twelve lasers into model m, each with its mount, the booth's and the walls' the bar unit (brief 51 item 48;
+--     ClubLaserLayout.barUnit) and the stacks' the yoke unit: the booth's four
+--     (Plan.CLUB_LASERS_BOOTH) hung under one slim
 --     bar (a part of m, LaserBar) between the speaker stacks' inner faces (Plan.DJ_CLUB_SPEAKERS) through the units'
 --     centres, its top at zStack (the stacks' tops), each on its own hang bolt; the
 --     wall set's six (Plan.CLUB_LASERS_WALL), the north glass's pair hung on pendants from the ceiling at zCeil and the
@@ -17,8 +19,8 @@
 --     (Plan.CLUB_LASERS) standing on the stacks' tops at zStack, each centred on its stack and aimed at the floor's centre
 --     (Plan.CLUB_LASER_FLOOR). Every lens's centre is its plan tuple's point (the stacks': the set's Kit Lens over the
 --     club's floor). Errors when a booth tuple isn't aimed along the stacks' line's normal
--- Every part: Housing in ClubFixture, Metal ClubMetal, the Lens ClubBlue and the Cable ClubCable (decor, no shadow), the
--- Cup ClubCable and the Grip ClubHalo, the halo's hanger's finishes. ModuleScript at
+-- Every part: Housing in ClubFixture, Metal ClubMetal, every lens (the Lens and a bar's row-mates) ClubBlue and the Cable
+-- ClubCable (decor, no shadow), the Cup ClubCable and the Grip ClubHalo, the halo's hanger's finishes. ModuleScript at
 -- ServerStorage.DalbitBuild.Build.ClubLasers. Mirror of studio/build/Build/ClubLasers.luau. Test (the layout and the
 -- names): studio/build/tests/club_lasers.luau.
 local BuildNames = require("../BuildNames")
@@ -125,12 +127,14 @@ local function booth(m: Model, d: ClubLaserLayout.Dims, zTop: number)
 	end
 	local yaw = rows[1][YAW]
 	assert(math.abs(math.sin(math.rad(yaw))) < 1e-9, "ClubLasers: the booth's lasers don't aim across the stacks' line")
-	local x = ClubLaserLayout.centreOf(d, lenses[1], yaw)
+	local beams = RIG.Sets[SETS.Booth].Beams
+	local u = ClubLaserLayout.barUnit(d)
+	local x = ClubLaserLayout.centreOf(u, lenses[1], yaw)
 	local south, north = Plan.DJ_CLUB_SPEAKERS[1], Plan.DJ_CLUB_SPEAKERS[2]
-	local bar, units = ClubLaserLayout.bar(d, lenses, yaw, { x, south[4] }, { x, north[2] }, zTop)
+	local bar, units = ClubLaserLayout.bar(d, u, lenses, yaw, { x, south[4] }, { x, north[2] }, zTop)
 	partOf(m, bar)
 	for k, pieces in units do
-		ClubLasers.make(SETS.Booth .. tostring(k), pieces, RIG.Sets[SETS.Booth].Beams).Parent = m
+		ClubLasers.make(SETS.Booth .. tostring(k), pieces, beams).Parent = m
 	end
 end
 
@@ -138,10 +142,11 @@ function ClubLasers.eclipse(m: Model, zStack: number, zCeil: number)
 	local d = ClubLasers.dims()
 	booth(m, d, zStack)
 	local wallBeams = RIG.Sets[SETS.Walls].Beams
+	local u = ClubLaserLayout.barUnit(d)
 	for k, t in Plan.CLUB_LASERS_WALL do
 		local pieces = if t[FACE] == PENDANT_FACE
-			then ClubLaserLayout.pendant(d, point(t), t[YAW], zCeil)
-			else ClubLaserLayout.bracket(d, point(t), t[YAW], Plan.CLUB_LASER_STANDOFF)
+			then ClubLaserLayout.pendant(d, u, point(t), t[YAW], zCeil)
+			else ClubLaserLayout.bracket(d, u, point(t), t[YAW], Plan.CLUB_LASER_STANDOFF)
 		ClubLasers.make(SETS.Walls .. tostring(k), pieces, wallBeams).Parent = m
 	end
 	local floor = Plan.CLUB_LASER_FLOOR

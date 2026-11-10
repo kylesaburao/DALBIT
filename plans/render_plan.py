@@ -2102,9 +2102,10 @@ laser_ns_x = ((SPEAK_DOOR[0] + SPEAK_DOOR[1]) / 2, (VIP_RESTROOM_DOOR[0] + VIP_R
                                             # the partition's only stretches clear of the acoustic runs and the
                                             # champagne wall at the lens height; the north glass straight across
 CLUB_LASER_STANDOFF = 2                     # a wall laser's lens centre off its wall's face line, along the inward
-                                            # normal: the unit's length behind its lens and a gap clear of the deeper
-                                            # acoustic panels (Kit.Detail's LASER_L, CLUB_LINE and ACOUSTIC_D, which the
-                                            # plan can't read; Kit asserts the gap), so the plan's lens is the built one
+                                            # normal: the bar unit's depth behind its lens and a gap clear of the deeper
+                                            # acoustic panels (Kit.Detail's LASER_UNIT_D, CLUB_LINE and ACOUSTIC_D, which
+                                            # the plan can't read; Kit asserts the gap), so the plan's lens is the built
+                                            # one
 
 
 def laser_off_face(x, y, face):

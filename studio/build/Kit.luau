@@ -2238,6 +2238,22 @@ Kit.Detail = {
 	-- west wall's and south partition's stand-off brackets take the halo's hanger and clamp values
 	LASER_BAR_W = 0.3, -- the booth bar's section: across
 	LASER_BAR_H = 0.3, -- and deep, its top level with the stacks' tops
+	-- the bar unit (brief 51 item 48: "slim bar units with a row of lenses, in today's lasers' housing colour and
+	-- finish"; brief 59 item 2: the stadium's Centre and Edge sets and ECLIPSE's Booth and Walls sets; the older sets
+	-- keep the yoke unit above). The user's size (brief 59 item 2: "3.0 long x 0.6 tall"), the same in both venues: a
+	-- level housing across its aim, LASER_UNIT_LENSES lenses LASER_UNIT_PITCH apart along its front face at its
+	-- mid-height, each LASER_LENS across; the centre lens is the engine's (BuildNames.Rig.Lens, holding the beams' Origin
+	-- and targets), its row-mates the same glass, unlit. Under the housing's centre a stem of LASER_STAND's section, on a
+	-- plate HEAD_YOKE_T thick, the stem's section plus a plate's thickness either side (the yoke base's rule): the unit's
+	-- mount face (a post's top flange, a bracket's or a hanger's seat). The stem's length is the mount's: on a stadium
+	-- post the lens stands where today's projector's lens stands (the user: "Keep lenses at today's height"); on
+	-- ECLIPSE's mounts it is HANG_BOLT_L. The finishes are today's housing's. Builders: Build/ClubLaserLayout (ECLIPSE)
+	-- and studio/context/seoul_production_fixlaser.py (the stadium, reading these entries by name)
+	LASER_UNIT_L = 3.0, -- the housing's length, across its aim
+	LASER_UNIT_H = 0.6, -- its height
+	LASER_UNIT_D = 0.9, -- its depth, along its aim
+	LASER_UNIT_LENSES = 5, -- lenses along its front face
+	LASER_UNIT_PITCH = 0.6, -- lens centre to lens centre
 	-- haze machines (Plan.CLUB_HAZE_FLOOR, Plan.CLUB_HAZE): visible units with at most a very faint haze (default texture)
 	HAZE_L = 1.4,           -- body length (along its aim)
 	HAZE_W = 0.8,           -- body width
@@ -2600,11 +2616,11 @@ Kit.Detail.LASER_RISE = math.deg(math.atan2(Plan.Z_LOWER_CEIL - Plan.DJ_PLINTH -
 -- glass, floor to ceiling), so a ray that hits nothing still ends inside the club.
 Kit.Detail.LASER_MAX_REACH = Vector3.new(Plan.PLATE - Plan.GLASS_IN - Plan.INT_X - Plan.INT_WALL,
 	Plan.PLATE - Plan.GLASS_IN - Plan.PARTITION_Y - Plan.PARTITION_T, Plan.Z_LOWER_CEIL - Plan.Z_LOWER).Magnitude
--- A wall laser's unit stands Plan.CLUB_LASER_STANDOFF off its wall from its lens's centre (Build/ClubLasers puts the
--- lens there): its length behind the lens (the emitter and half the lens) leaves its back clear of the deeper acoustic
--- panels (twice ACOUSTIC_D) on the west wall, so a bracket holds it just off them.
+-- A wall laser's bar unit stands Plan.CLUB_LASER_STANDOFF off its wall from its lens's centre (Build/ClubLasers puts
+-- the lens there): its depth behind the lens (half the lens and the housing) leaves its back clear of the deeper
+-- acoustic panels (twice ACOUSTIC_D) on the west wall, so a bracket holds it just off them.
 assert(
-	Plan.CLUB_LASER_STANDOFF - Kit.Detail.LASER_L - Kit.Detail.CLUB_LINE / 2 > 2 * Kit.Detail.ACOUSTIC_D,
+	Plan.CLUB_LASER_STANDOFF - Kit.Detail.LASER_UNIT_D - Kit.Detail.CLUB_LINE / 2 > 2 * Kit.Detail.ACOUSTIC_D,
 	"Kit: a wall laser's back reaches the acoustic panels (Plan.CLUB_LASER_STANDOFF)"
 )
 -- The colour wash (item 17). A head's reach at rest: its light dies out at the pit floor (straight down from the
@@ -2613,6 +2629,18 @@ Kit.Detail.WASH_RANGE = Plan.CLUB_RIG_MIN_Z - (Plan.Z_LOWER - Plan.PIT_DEPTH)
 -- A beam's visible end: it fades out this far over the floor it aims at (ClubRig takes the pit's or the VIP
 -- ledge's), a standing head plus the laser rule's clearance, so no shaft reaches eye level.
 Kit.Detail.BEAM_HEAD_CLEAR = Plan.AVATAR_H + Kit.Detail.LASER_HEAD_CLEAR
+-- The bar unit's lenses: an odd row, so one stands at the centre; a web between each lens and the next; the row and
+-- each lens inside the housing's front face.
+do
+	local d = Kit.Detail
+	assert(d.LASER_UNIT_LENSES % 2 == 1, "Kit: LASER_UNIT_LENSES is even, with no centre lens")
+	assert(d.LASER_UNIT_PITCH > d.LASER_LENS, "Kit: LASER_UNIT_PITCH leaves no web between the lenses")
+	assert(
+		(d.LASER_UNIT_LENSES - 1) * d.LASER_UNIT_PITCH + d.LASER_LENS < d.LASER_UNIT_L,
+		"Kit: the bar unit's lenses run past its housing's ends"
+	)
+	assert(d.LASER_LENS < d.LASER_UNIT_H, "Kit: a bar unit's lens is taller than its housing")
+end
 -- The haze column over the pit (the user: "it should encompass the entire dance floor"): its puffs' centres from
 -- half a puff over the pit floor up to the halo's underside, and (Build) half a puff in from the pit's rim, so the
 -- puffs fill the pit rim to rim and floor to halo and the dancers stand in it, not under it.
@@ -8417,8 +8445,8 @@ Kit.LaserRigNames = table.freeze({
 })
 do
 	local CL = Kit.ClubLife
-	-- a venue crowd's flow, dancers a second through its entrances and exits: slow, so ECLIPSE's arrivals never bunch
-	-- at its one service lift's door; the stadium takes ECLIPSE's (brief 42 answer 143)
+	-- ECLIPSE's crowd flow, dancers a second through its entrances and exits: slow, so its arrivals never bunch at its
+	-- one service lift's door; the stadium leaves at ECLIPSE's rate (brief 42 answer 143) and arrives at its own
 	local ARRIVE_RATE, LEAVE_RATE = 0.25, 0.5
 	-- the stadium's DJs: the headliner and the six hype DJs, by their look names in RaveLookData's DJ_LOOKS
 	local STADIUM_CAST = table.freeze({
@@ -8491,14 +8519,16 @@ do
 	-- Low: each lens's own, by item 69's clearance rule (LowRule Clearance, LaserAimWorld.clearanceLow; brief 55 item
 	-- 25): the steepest dip, -atan((lens z - the clearance plane) / run), run the shortest plan run from the lens to the
 	-- stands' inner radius within Pan of its facing (sqrt(innerR^2 - r^2) for a lens facing the centre).
-	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94), written to six decimals
-	-- and rounded up so the highest aim stays inside the window: Out the sheet (Laser016), Down the tunnel (Laser067),
-	-- Wall the X (cross_x, Laser050), Speaker the cage (Laser047)
+	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94), on the whole live rig as
+	-- the runtime lays it out, written to six decimals and rounded up so the highest aim stays inside the window: Out
+	-- the cage (Laser016), Down the tunnel (Laser067), Wall the X (cross_x, Laser037), Speaker the cage (Laser051), and
+	-- the Edge's Rim (below) the roll (Laser090)
 	local TOWERS_PAN = 90
-	local TOWERS_OUT_HIGH = 71.556484
+	local TOWERS_OUT_HIGH = 78.350407
 	local TOWERS_DOWN_HIGH = 6.997671
-	local TOWERS_WALL_HIGH = 70.259773
-	local TOWERS_SPEAKER_HIGH = 83.073265
+	local TOWERS_WALL_HIGH = 81.384089
+	local TOWERS_SPEAKER_HIGH = 88.264865
+	local EDGE_RIM_HIGH = 47.802443
 	local STADIUM_RIG = table.freeze({
 		Sets = table.freeze({
 			[RIG.Set.Towers] = table.freeze({
@@ -8528,7 +8558,7 @@ do
 				Aim = RIG.Aim.Rim,
 				Cluster = RIG.Cluster.Zone,
 				Beams = FAN_BEAMS,
-				Live = false,
+				Live = true,
 				Stage = false,
 				On = RIG.On.Rim,
 				LensMin = STADIUM_OVER_FLOOR,
@@ -8560,16 +8590,19 @@ do
 			-- a deck lens aims outward and up only. Pan: item 84's sweep either side of its yaw.
 			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value on the plan's
 			-- precision grid, rounded up (seoul_production_laserrows.lowest_on_grid; its rig check holds Kit to it): the
-			-- radial line from a lens (midway between the DJs' walk and the parapet, the unit standing on its post at the
-			-- parapet's top, brief 55 item 24) to the clearance plane (Clearance.OverFloor) at the floor's inner edge, the
+			-- radial line from a lens (midway between the DJs' walk and the parapet, the bar unit standing on its post at
+			-- the parapet's top, brief 55 item 24) to the clearance plane (Clearance.OverFloor) at the floor's inner edge, the
 			-- podium's; an outward beam never crosses the DJs' walk, inside the lenses. High: steep, for the star and the
 			-- roof's sunburst and vortex through the ring rig's gaps
 			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 28.548, High = 80 }),
-			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
-			-- the bowl's centre reaches the floor's rim on both sides. Low: item 69's clearance rule (laser_aim_windows):
-			-- the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt whose ray stays at or
-			-- over it; High: just short of upright, so a wall's beams keep a pan
-			[RIG.Aim.Rim] = table.freeze({ Pan = 60, Low = 0, High = 85 }),
+			-- a rim lens throws sheets across the bowl and upright walls, in the Towers classes' form (TOWERS_* above):
+			-- Pan the front half; Low each lens's own by item 69's clearance rule (LowRule Clearance), the generator
+			-- building each unit at it (seoul_production_laserrows); High the menu's highest aim (EDGE_RIM_HIGH)
+			[RIG.Aim.Rim] = table.freeze({
+				Pan = TOWERS_PAN,
+				LowRule = RIG.LowRule.Clearance,
+				High = EDGE_RIM_HIGH,
+			}),
 		}),
 		Mirror = table.freeze({ Rule = RIG.Mirror.Round, Default = true }),
 		-- Under: none, the ring rig's gaps (Anchors.RingGaps) bound the roof shapes
@@ -8719,7 +8752,8 @@ do
 		-- reads them): the heads' reach and tilt cap and the lasers' reach (brief 42), the heads' cones and floor patches
 		-- and the lasers' width, brightness and glow (brief 44), each field's unit and reason beside it. Beat: every
 		-- value ShowBeat's, published on its Configuration (VenueConfig). Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
-		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
+		-- its own (brief 59 item 1); LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim
+		-- falloff) ECLIPSE's; Spread, its floor spots from the stage out (FloorSpots.spread); Looks,
 		-- the stadium's look data (studio/club/RaveLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
 		-- and the six hype DJs by their look names in RaveLookData's DJ_LOOKS; Rotation, the set kind (brief 53: the DJs on
 		-- stage play back to back at one of the two DJ sets, the one playing passing at every track,
@@ -8881,22 +8915,27 @@ do
 			Crowd = table.freeze({
 				Runner = true,
 				Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
-				ArriveRate = ARRIVE_RATE,
+				-- dancers a second through its four gates: Full in about 2 minutes (brief 59 item 1, the user: "About 2
+				-- minutes")
+				ArriveRate = 1,
 				LeaveRate = LEAVE_RATE,
 				Looks = "RaveLookData",
 				StartDancing = CL.StartDancing,
 				-- floor spots a drift may range over per dancer: at the Low count, every spot Spread makes (a dancer's own and
 				-- its Pod, for each of the Full count), so every level's dancers have their pods to drift over
 				DriftRoom = 10,
-				-- the crowd's spots over the floor (FloorSpots.spread; brief 46 item 70, the user: "Spread across the floor"):
-				-- no band at the stage's front, walkers pass between the dancers, and a smaller crowd is a thinner one
+				-- the crowd's spots over the floor (FloorSpots.spread; brief 59 item 1, the user: "Fill from the stage out"):
+				-- arrivals take the spots nearest the stage first, packed there and looser further out, so a part-full
+				-- crowd packs round the stage and Full reaches Outer; walkers pass between the dancers (brief 46 item 70)
 				Spread = table.freeze({
 					-- studs from the floor's centre every spot keeps inside, the rim's rails cleared by CL.SpotInset;
 					-- the spots start at the floor's InnerR (the podium's edge) plus CL.SpotInset
 					Outer = 196,
-					-- studs: the spacing a dancer keeps at the floor's inner edge and at Outer, a falloff so the front
-					-- stays denser
-					Near = 12,
+					-- the local spacing's falloff from the spots' inner edge (Near) to Outer (Far): the draw scores each
+					-- gap over it, so only Far over Near shapes the crowd and the count sets the scale. Near is low, so
+					-- the crowd packs tight at the stage (the user) and loosens toward the back, while walkers still
+					-- get through between any two dancers (brief 46 item 70; floorspots checks it)
+					Near = 4,
 					Far = 40,
 					-- draws a dancer's spot is the best of: enough for an even spread with no grid in it
 					Candidates = 40,

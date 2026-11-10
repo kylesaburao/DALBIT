@@ -5,11 +5,13 @@
 -- from its rule (an edited number, or a shape, plan or rig change that moves the derived value), so the windows keep one
 -- source.
 --
--- Today's stadium Towers classes (Out, Down, Wall, Speaker): Pan, each lens's Low and High from
--- studio/club/tests/show/fixtures/laseraims.luau (its header gives each rule) on the real SeoulShowPlan's Towers laser
--- rows and anchors (RigRows, as LaserVenueInput builds them) and Kit's Rig and LaserEngine. Kit names the Low's rule (LowRule
--- Clearance) and the runtime works each lens's Low out (LaserAimWorld); each lens's runtime span must carry its derived
--- Low. Kit writes each High to six decimals rounded up, so it stands at most ROUND over the derived one, never under.
+-- The stadium's classes (every live set's but a stage set's: Towers' Out, Down, Wall and Speaker, and Edge's Rim): Pan,
+-- each lens's Low and High from studio/club/tests/show/fixtures/laseraims.luau (its header gives each rule) on the real
+-- SeoulShowPlan's laser rows and anchors as LaserVenueInput.stadium builds them (RigRows.stadium over every row: the
+-- whole live rig in one layout, as the runtime lays it out, so the deck's lenses set the group order, the pairs and the
+-- core with the rest) and Kit's Rig and LaserEngine. Kit names the Low's rule (LowRule Clearance) and the runtime works
+-- each lens's Low out at its own height (LaserAimWorld); each lens's runtime span must carry its derived Low. Kit writes
+-- each High to six decimals rounded up, so it stands at most ROUND over the derived one, never under.
 --
 -- ECLIPSE's classes (Booth, Sheet, Stack: brief 55 items 5 and 12): Pan, each lens's Low and High from the same fixture on
 -- the real Plan's tuples and anchors (RigRows.eclipse, as LaserVenueInput.eclipse builds them) with every set live (the
@@ -21,17 +23,18 @@
 -- Window.inexact names) written the same way: a window wider than any target asks is safe.
 --
 -- Every other set's Low, by item 69's clearance (Rig.Clearance.OverFloor over the crowd's floor) on its set (Rig.Sets):
+--   - a set whose window names a LowRule (the stadium's Edge, Rim): each lens's own, worked out at its real height (the
+--     plan's lens, which stands at or over LensMin), which the stadium block above asserts;
 --   - a set whose lenses stand at or over LensMin (studs over the floor): its lowest lens stands LensMin - OverFloor
 --     over the clearance plane. At the plane (no height over it) the lowest tilt whose whole ray stays at or over the
 --     plane over the crowd is level: any dip from the plane toward the floor it faces runs under it;
 --   - pending, printed and not asserted: a lens set over the plane (its lowest dip depends on the far edge of the crowd
 --     inside its facing half-space, item 93), a stage set (item 84's deck lens, whose Low the plan generator derives,
 --     brief 55 item 29, and item 78's DJs' heads), and a set with one fixed Lens (ECLIPSE's stacks: the block above
---     derives it). Their High and Pan
---     are printed as Kit's.
+--     derives it). Their High and Pan are printed as Kit's.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_aim_windows.luau kit studio/npc/tests/kit.luau
--- It prints one INFO line per class and per Towers shape, one line per check and the totals; it exits with an error
+-- It prints one INFO line per class and per stadium shape, one line per check and the totals; it exits with an error
 -- when a check fails.
 local kitSrc, stubsSrc = ...
 local LaserAimWorld = require("../../client/Show/Laser/LaserAimWorld")
@@ -44,9 +47,9 @@ local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
 -- degrees: a derived angle and Kit's agree when they differ by float rounding only
 local EPS = 1e-9
--- degrees: the last of the six decimals Kit writes a Towers window to (the header)
+-- degrees: the last of the six decimals Kit writes a stadium window to (the header)
 local ROUND = 1e-6
--- the Towers lines' figures: past ROUND, so a rounding shows
+-- the stadium lines' figures: past ROUND, so a rounding shows
 local LONG = "%.9f"
 
 type Derived = { low: number?, why: string }
@@ -62,8 +65,11 @@ local function check(ok: boolean, what: string)
 	end
 end
 
--- a set's Low by item 69's clearance (the header), or nil with the reason it is pending
-local function lowOf(set: RigTypes.KitSet, overFloor: number): Derived
+-- a set's Low by item 69's clearance (the header), or nil with the reason it is pending or asserted elsewhere
+local function lowOf(set: RigTypes.KitSet, window: RigTypes.KitWindow?, overFloor: number): Derived
+	if window ~= nil and window.LowRule ~= nil then
+		return { low = nil, why = "each lens's own by its LowRule, at its real height: the stadium block above" }
+	end
 	if set.Stage then
 		return { low = nil, why = "pending: a stage set (item 84's deck lens, item 78's DJs' heads)" }
 	end
@@ -90,10 +96,9 @@ end
 
 local names: RigTypes.KitNames = Kit.LaserRigNames
 
--- today's stadium Towers classes: Kit's windows against laseraims's
--- today's stadium Towers: laseraims's derivation, and each lens's span as the runtime builds it (LaserAimWorld.spans,
--- as LaserVenueInput calls it)
-local function towers(): ({ [string]: LaserAims.Window }, { RigTypes.Emitter }, { LaserAimWorld.Span? })
+-- the stadium: laseraims's derivation on its whole live rig, the classes it derives (every live set's but a stage
+-- set's), and each lens's span as the runtime builds it (LaserAimWorld.spans, as LaserVenueInput.stadium calls it)
+local function stadium(): ({ [string]: LaserAims.Window }, { string }, { RigTypes.Emitter }, { LaserAimWorld.Span? })
 	local P = SeoulPlan.Production
 	local rig: RigTypes.KitRig = Kit.ShowVenues.hanmadang.Rig
 	local function warn(reason: string, detail: string?)
@@ -101,14 +106,17 @@ local function towers(): ({ [string]: LaserAims.Window }, { RigTypes.Emitter }, 
 	end
 	local production: RigTypes.StadiumProduction =
 		{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors }
-	-- the Towers set's lasers alone: a stage set's lenses stand under the clearance plane by design (item 84), and
-	-- their windows are pending below
-	local emitters: { RigTypes.Emitter } = {}
-	for _, e in RigRows.stadium(production, rig, names, warn) do
-		if e.set == names.Set.Towers then
-			table.insert(emitters, e)
+	local emitters = RigRows.stadium(production, rig, names, warn)
+	local seen: { [string]: boolean } = {}
+	local classes: { string } = {}
+	for _, e in emitters do
+		local set = rig.Sets[e.set]
+		if set ~= nil and set.Live and not e.stage and not seen[e.aim] then
+			seen[e.aim] = true
+			table.insert(classes, e.aim)
 		end
 	end
+	table.sort(classes)
 	local anchors = RigRows.stadiumAnchors(P.Anchors)
 	-- the same anchors with no fit bounds (laseraims's raw layout)
 	local open: RigTypes.Anchors = table.clone(anchors)
@@ -119,7 +127,7 @@ local function towers(): ({ [string]: LaserAims.Window }, { RigTypes.Emitter }, 
 		raw = LaserField.layout(emitters, open, rig, names, tuning, warn),
 		barBeats = Kit.LaserEngine.Sections.BarBeats,
 	})
-	return derived, emitters, LaserAimWorld.spans(emitters, rig, names, anchors, warn)
+	return derived, classes, emitters, LaserAimWorld.spans(emitters, rig, names, anchors, warn)
 end
 
 -- a Kit value written up from its derivation (the header): at or over it, by at most ROUND
@@ -150,12 +158,12 @@ end
 
 do
 	local rig: RigTypes.KitRig = Kit.ShowVenues.hanmadang.Rig
-	local derived, emitters, spans = towers()
-	local classes = { names.Aim.Out, names.Aim.Down, names.Aim.Wall, names.Aim.Speaker }
+	local derived, classes, emitters, spans = stadium()
+	check(#classes > 0, `hanmadang: the live rig has {#classes} classes to derive`)
 	for _, class in classes do
 		local d = derived[class]
 		local w = rig.Aims[class]
-		check(d ~= nil and w ~= nil, `hanmadang {class}: a live Towers class with a Kit window`)
+		check(d ~= nil and w ~= nil, `hanmadang {class}: a live class, derived, with a Kit window`)
 		if d ~= nil and w ~= nil then
 			local list: { string } = {}
 			for shape in d.shapes do
@@ -299,11 +307,11 @@ for _, id in venueIds do
 		table.sort(setNames)
 		for _, name in setNames do
 			local set = rig.Sets[name]
-			-- today's Towers carry no Aim (each row carries its own class): the block above derives them
+			-- the Towers set carries no Aim (each row carries its own class): the stadium block above derives them
 			local classes: { string } = if set.Aim ~= nil then { set.Aim } else {}
 			for _, class in classes do
 				local window = rig.Aims[class]
-				local d = lowOf(set, rig.Clearance.OverFloor)
+				local d = lowOf(set, window, rig.Clearance.OverFloor)
 				local low = if window ~= nil then window.Low else nil
 				local high = if window ~= nil then window.High else nil
 				local pan = if window ~= nil then window.Pan else nil
