@@ -341,6 +341,11 @@ The user: "The draft looks asymmetric". w1 found two causes, offline.
 
 66. **The roof's arrival edge is reshaped symmetric about 270** (the rec): "Reshape the roof's arrival edge". The roof is
     d1's; b2 chooses how.
+    - The user, refining it: "redesign the roof to carry the same curves and shape, but to be symmetric about the width
+      visible from the front entrance. Supporting structure from the tower will carry the difference." The mouth keeps
+      its curves and height profile. Its plan mirrors the GUST half about 270 across the width seen from the entrance.
+      Where SKY GATE's face stands further out, structure from the tower bridges the gap between the edge's end and the
+      face.
 67. **The wall's arch springs from the joint edges, 227.15 and 312.85,** symmetric about 270 and the mouth's own span.
     The piers and the drops mirror. The forks re-land on the reshaped edge. (The director's call, in the material-pass
     branch.)
