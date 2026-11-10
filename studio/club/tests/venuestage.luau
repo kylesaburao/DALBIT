@@ -83,6 +83,8 @@ local HEADLINER: string = VENUE.Djs.Cast.Headliner
 -- the hype DJs on stage: the cast's first OnStage less the headliner
 local HYPE: { string } = table.move(VENUE.Djs.Cast.Hype, 1, VENUE.Djs.OnStage - 1, 1, {})
 local DROP_MOVE: string = VENUE.Djs.DropMove
+-- the venue's DJ sets in the plan, the main set first
+local VENUE_SETS: { { Set: number } } = SeoulPlan.Production.Spots.Sets
 local PEAK_KIND = "peak" -- the fake beat's peak
 local DROP = table.freeze({ kind = PEAK_KIND, time = -100 }) -- a peak long past, its move at once
 local PUMPS = 4 -- scheduler rounds that let every waiting thread go on as far as it can
@@ -1121,7 +1123,25 @@ test(
 	end
 )
 
-test("no published Configuration: warned once, the DJs run on", function()
+test("the Configuration carries the stage: the set's plan number and the stand playing, moved by a track", function()
+	local h = start()
+	local ATTR = Kit.ShowVenueAttr
+	eq(h.configAttrs[ATTR.DjSet], VENUE_SETS[1].Set, "the main set's plan number at the start, before any tick")
+	eq(h.configAttrs[ATTR.DjStand], 1, "stand 1 plays first")
+	h.pump()
+	h.tick()
+	h.track += 1
+	h.tick()
+	eq(h.configAttrs[ATTR.DjStand], 2, "the next stand plays the next track")
+	local known = false
+	for _, set in VENUE_SETS do
+		known = known or set.Set == h.configAttrs[ATTR.DjSet]
+	end
+	check(known, "the set is one of the plan's")
+	eq(#h.warnings, 0, "no warning: " .. table.concat(h.warnings, "; "))
+end)
+
+test("no published Configuration: the mix and the stage warned once each, the DJs run on", function()
 	local h = start({ noConfig = true })
 	h.pump()
 	h.tick()
@@ -1133,6 +1153,15 @@ test("no published Configuration: warned once, the DJs run on", function()
 	end
 	eq(found, 1, "warned once")
 	eq(h.bodies[HEADLINER] ~= nil, true, "the headliner spawns")
+	h.track += 1
+	h.tick()
+	local stage = 0
+	for _, line in h.warnings do
+		if string.find(line, "Configuration is not published", 1, true) ~= nil then
+			stage += 1
+		end
+	end
+	eq(stage, 1, "no stage, warned once over two stages")
 end)
 
 test("a track change during a walk halts it: one walker, and one restart on the last arrival", function()
