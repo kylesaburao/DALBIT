@@ -13,13 +13,15 @@ What it builds, in the Model `Lobby` (stream default) of the tower's Persistent 
   tower's published footprint (seoul_towers.footprints) less the floor, so the ground meets the tower with no gap.
 - Ceiling: the hall's oak ceiling slab (ZC to TOP_GLASS) over the base and the ring.
 - Ring: the ring's roof layer from TOP_GLASS to TERRACE_Z (flat: the terrace's floor, answer 96, built on next) and its
-  outer face's foot band (s2's section and finishes, answers 57 and 87): a BlackStone plinth, a Glow strip and a stone
-  lip, the foot band stopping at the street door and SET short of the end lines' glazing, following its bends, the
-  strip and the lip SET short of each pier's shoe. The ring's roof and the hall's ceiling stop on the ring beam's
+  outer face's foot band (s2's section, answers 57 and 87): a fluted Charcoal plinth (brief 56 items 49, 50 and 59:
+  its body FLUTE_D back and ribs in front, seoul_towers_ring_plan.plinth_flutes), a Glow strip and a stone lip, the
+  foot band stopping at the street door and SET short of the end lines' glazing, following its bends, the strip and
+  the lip SET short of each pier's shoe. The ring's roof and the hall's ceiling stop on the ring beam's
   inner face (seoul_towers_ring_plan.slab_regions).
-- The ring's frame (brief 56 item 8; seoul_towers_ring, in the RingFrame chunk models): oak piers at the stadium's
-  rhythm through the ring's glass, oak louvres between them, the oak ring beam under the terrace's edge with its
-  shingle cap and warm light line (seoul_towers_ring_plan gives the section).
+- The ring's frame (brief 56 items 8 and 59; seoul_towers_ring, in the RingFrame chunk models): piers at the stadium's
+  rhythm through the ring's glass (fluted charcoal below the show band, oak above and inside), dark bronze louvres
+  between them, the band's carrier, the oak ring beam under the terrace's edge with its shingle cap and warm light
+  line, and the ring's white show lines (seoul_towers_ring_plan gives the section).
 - The ceiling, the ring's roof and the neck's roof are cut round each megacolumn's envelope they meet, the floor round
   its foot zone, each COLUMN_GAP clear of it (seoul_towers_lobby_design_plan.column_holes).
 - Glazing: the ring's glass (a bay mullion midway between two piers, the piers' sides ending the panes beside them,
@@ -278,13 +280,21 @@ def _off_door(plan, quad):
 
 
 def foot_band(rows, plan, piers, kw):
-    """s2's foot band along the ring's outer face: the plinth under the louvres and the piers' shoes, the Glow strip,
+    """s2's foot band along the ring's outer face: the plinth under the louvres and the piers' shoes (Charcoal, its body
+    FLUTE_D back with the ribs between its flutes in front, items 49, 50 and 59), the Glow strip,
     the stone lip, each layer stopping END_GAP short of the end runs' parts beside it at both ends (DP.ring_layer with
     its z range; an end run may cross the ring's skin); the Glow strip and the lip stop SET short of each pier's shoe
     (seoul_towers_ring_plan.shoe_half), which stands on the plinth."""
     rd = plan["ring"]
-    layers = ((0.0, rd["skin"], 0.0, rd["plinth_h"], SD.STONE, SD.LOCKED, False),
-              (rd["lip_w"], rd["lip_w"] + rd["glow_w"], rd["plinth_h"], rd["plinth_h"] + rd["glow_h"], SD.GLOW,
+    for quad in DP.ring_layer(plan, RP.FLUTE_D, rd["skin"], z0=0.0, z1=rd["plinth_h"]):
+        for piece in _off_door(plan, quad):
+            plate(rows, piece, 0.0, rd["plinth_h"], _yaw_long(piece), finish=TRING.FIN_CHARCOAL, flags=SD.LOCKED, **kw)
+    for quad in DP.ring_layer(plan, 0.0, RP.FLUTE_D, z0=0.0, z1=rd["plinth_h"]):
+        for piece in _off_door(plan, quad):
+            for rib in RP.plinth_flutes(plan, piece):
+                plate(rows, rib, 0.0, rd["plinth_h"], _yaw_long(rib), finish=TRING.FIN_CHARCOAL, flags=SD.LOCKED,
+                      **kw)
+    layers = ((rd["lip_w"], rd["lip_w"] + rd["glow_w"], rd["plinth_h"], rd["plinth_h"] + rd["glow_h"], SD.GLOW,
                SD.GLOW_FLAGS, True),
               (0.0, rd["lip_w"], rd["plinth_h"], rd["plinth_h"] + rd["lip_h"], SD.STONE, SD.PLAIN, True))
     for out_from, out_to, z0, z1, finish, flags, shoes in layers:
@@ -529,7 +539,8 @@ def build_design_lobby(ctx, rows, tower, ids, site, footprint):
     service_shaft(rows, plan, heads[DP.HEAD_SHAFT], meta("shaft", DP.M_HEADS), meta("shaft_door", DP.M_HEADS))
     foot_band(rows, plan, piers, meta("foot", M_RING))
     ring_metas = {key: meta(key, M_RING)["meta"] for key in TRING.ROLES}
-    TRING.build(rows, plan, lobby, ring_metas.__getitem__)
+    TRING.build(rows, plan, lobby, ring_metas.__getitem__, tower["model"], RP.ring_number(ctx, plan),
+                RP.band_obstacles(ctx, plan))
     ring_glazing(rows, plan, RP.glass_cuts(plan, piers), meta("glazing", M_GLAZING))
     L.entrance_leaves(rows, plan, meta("entrance", M_GLAZING), set_in=DP.leaf_set_in())
     joint_glazing(rows, plan, meta("neck_glass", M_GLAZING))
