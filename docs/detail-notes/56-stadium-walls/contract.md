@@ -41,8 +41,9 @@ through `ctx`. Bearings are archive degrees, counter-clockwise from archive +x.
   record's `ring.topZ`), the roof's `TOWER_EDGE_H` deep (`JOINT_BEAM_H`). Across it runs `joint_beam_r(ctx)`, from the
   pier's inner face to the seam (`dims.FIN_R0`): s2's joint check keeps the towers' crescent clear below the ring top,
   so the piers' outer part stands on the terrace there. It meets the tower ring's beam (I-C) end to end.
-- Arch beam (items 9 and 43): the roof's mouth-edge section (4 by 12 studs), following today's arch underside
-  (`seoul_stadium_drum.Arch`), with a warm light line under it. Where its top would pass the ring beam's underside it
+- Arch beam (items 9, 43 and 67): the roof's mouth-edge section (4 by 12 studs), following the arch underside
+  (`seoul_stadium_drum.Arch`, springing from GalleryC's and GalleryB's joint edges that face the arrival, so its span
+  is symmetric about 270), with a warm light line under it. Where its top would pass the ring beam's underside it
   merges into the ring beam. The louvres stop on it.
 - Branch (items 14 and 45): `BRANCH_SECTION = (RIB_W, RIB_H) * 1.5` = 2.4 by 4.8 studs, rolled per crossing pair (the 4.8 depth along the pair's common normal). Where a crossing's
   two branches are skew, a packed bronze plate fills the gap.

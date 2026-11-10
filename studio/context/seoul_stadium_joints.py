@@ -19,7 +19,8 @@ from seoul_stadium.joints_at, by the towers' data):
   is the only floor inside it (answer 113 item 4). Without s4's lobby module the seam alone stops it (seoul_stadium's
   PROVISIONAL line).
 - the exits inside it (exits_of, host): their records and signs stay, carried in the joint's head.
-- the arch's springs (arch_springs): the two arch towers' arch_spring points, as archive angles.
+- the arch towers' spring points (arch_springs): the arch_spring points of the two towers' records, as archive
+  angles. The drum's arch springs from those towers' joint edges (seoul_stadium_drum.Arch), not from these.
 - the end screens (screens, answer 106 and Q-T4): each terrace end's arc between its inner and outer points, grown
   out to the bay lines either side (so no louvre slot beside it stays open), from the terrace's floor to the wall's
   ring beam in the glazing line. The drum builds them.
@@ -45,7 +46,8 @@ API
   plan by more than SLIVER_AREA (FAIL names the tower and the rows), printing the overlap and the outline's area
   inside the slab's edge. `lobbies` is seoul_stadium.tower_lobbies' {tower name: Lobby}; None (s4's lobby module not
   here) gives no result: nothing is measured, and tower_lobbies prints the PROVISIONAL line.
-- arch_springs(ctx) -> dict[key, degrees]: the arch_spring of each joint that has one.
+- arch_springs(ctx) -> dict[key, degrees]: the arch_spring of each joint whose tower record has one (its test reads
+  it to hold the towers' records to that field).
 - screens(ctx) -> list[Screen]: the end screens, numbered from 1 in dims.GALLERIES' and the ends' order.
 - checks(ctx, read, decoded) -> list[(bool, str)]: on every part of the section (seoul_rows.reader's): per joint its
   half-angle against s4's and its record's fields, its arc clear from the concourse to the seam between the slab and
@@ -232,7 +234,7 @@ def lobby_cuts(ctx: Any, outlines: Sequence[Sequence[Point]]) -> list[list[Point
     return out
 
 
-# --- the arch's springs and the end screens -------------------------------------------------------------------------
+# --- the arch towers' spring points and the end screens -----------------------------------------------------------------
 def arch_springs(ctx: Any) -> dict[str, float]:
     out = {}
     for j in facade.joints_at(ctx):

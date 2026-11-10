@@ -19,7 +19,7 @@ and the white show lines' models, seoul_stadium_wall_strips)
 - the joint beams (seoul_stadium_wall_beams): one oak beam across each joint, wdims.joint_beam_r(ctx), its top at the
   tower ring's top, down to the concourse roof's top it sits on (at least JOINT_BEAM_H deep), from the flanking grade
   pier's face (or the joint's edge where the flank is on the arch) to the other, jointed as the ring beam.
-- the arch beam (seoul_stadium_wall_beams): on today's arch line (seoul_stadium_drum.Arch) in the ring beam's radial
+- the arch beam (seoul_stadium_wall_beams): on the arch line (seoul_stadium_drum.Arch) in the ring beam's radial
   band, ARCH_BEAM_H deep, its top stopping at the ring beam's underside where it would pass it (item 43), jointed at
   the bay lines, with a broad white ARCH_LINE show line under it (item 56).
 - the louvres (seoul_stadium_wall_louvres): dark bronze blades wdims.LOUVRE_T thick at the fins' pitch

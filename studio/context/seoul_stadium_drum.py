@@ -17,11 +17,11 @@ What it owns
     grade pier's shoe.
   - FINS_PER_BAY, FIN_STEP and FIN_T: the pitch and blade of the wall's louvres (seoul_stadium_wall) and the towers'
     rings.
-  - the arch (answer 55, brief 56 item 9): its line only (Arch, arch(ctx)); seoul_stadium_wall builds its beam. Its
-    underside springs at dims.ARCH_SPRING_Z where the foot rings of the towers at ARCH_FROM and ARCH_TO meet the drum
-    (their joints' arch_spring, answer 99; a spring inside an opening moves out to that opening's edge, clear through
-    the glazing's depth) and crowns at dims.ARCH_CROWN_Z over the arrival: two circular arcs in the unrolled
-    elevation, level at the crown, one straight piece per bay meeting its neighbours on the bay lines.
+  - the arch (answer 55, brief 56 items 9 and 67): its line only (Arch, arch(ctx)); seoul_stadium_wall builds its
+    beam. Its underside springs at dims.ARCH_SPRING_Z from the edges of the ARCH_FROM and ARCH_TO joints' openings
+    that face the arrival (SPAN_A1 and SPAN_A0, clear of those openings through the glazing's depth), so its span is
+    symmetric about the arrival's axis, and crowns at dims.ARCH_CROWN_Z over the arrival: two circular arcs in the
+    unrolled elevation, level at the crown, one straight piece per bay meeting its neighbours on the bay lines.
 - Concourse01..ConcourseNN (the same sectors): the concourse roof from dims.INNER_FASCIA_R to the glazing's inner
   face, dims.CONCOURSE_CLEAR to dims.CONCOURSE_ROOF_TOP: a Charcoal slab whose underside is the soffit, with a
   recessed Glow cove ring (a kit LIGHT_KIND light every ROOF_LIGHT_EVERY bays); the inner fascia is the slab's
@@ -117,8 +117,8 @@ SPAN_KEY, SPAN_KIND, SPAN_SOURCE, SPAN_DEG = "key", "kind", "sourceId", "deg"
 SPAN_HALF, SPAN_HALF_DEG, SPAN_A0, SPAN_A1 = "half", "halfDeg", "a0", "a1"
 SPAN_HEAD = "head"
 KIND_EXIT, KIND_JOINT, KIND_ARRIVAL = "exit", "joint", "arrival"
-ARCH_FROM = dims.GALLERIES[2][0]  # GalleryC (210 degrees): the arch springs from its tower's foot ring
-ARCH_TO = dims.GALLERIES[1][0]    # GalleryB (330 degrees): and lands on its tower's foot ring
+ARCH_FROM = dims.GALLERIES[2][0]  # GalleryC (210 degrees): the arch springs from its joint's arrival-facing edge
+ARCH_TO = dims.GALLERIES[1][0]    # GalleryB (330 degrees): and lands on its joint's arrival-facing edge
 
 # --- finishes and flags (answers 20 and 57: frozen Palette swatches) -----------------------------------------------
 GLASS = rows.FINISH_PALETTE + "Glass"
@@ -359,14 +359,16 @@ def _outside_region(span: Span) -> Region:
 
 # --- the arch ------------------------------------------------------------------------------------------------------
 class Arch:
-    """The band's underside in the unrolled glazing line: u = k * chord + s along facet k's inner chord. Two circular
-    arcs, each from its spring at dims.ARCH_SPRING_Z up to dims.ARCH_CROWN_Z over the arrival, level there."""
+    """The band's underside in the unrolled glazing line: u = k * chord + s along facet k's inner chord. Its springs
+    are the ARCH_FROM and ARCH_TO joints' edges that face the arrival, clear of those openings through the glazing's
+    whole depth. Two circular arcs, each from its spring at dims.ARCH_SPRING_Z up to dims.ARCH_CROWN_Z over the
+    arrival, level there."""
 
-    def __init__(self, spans: Sequence[Span], springs: dict[str, float]):
+    def __init__(self, spans: Sequence[Span]):
         self.chord = Frame(0, R_IN).length
-        self.moved: list[str] = []
-        self.u0 = self._spring(spans, ARCH_FROM, springs[ARCH_FROM], True)
-        self.u1 = self._spring(spans, ARCH_TO, springs[ARCH_TO], False)
+        ends = {s[SPAN_KEY]: s for s in spans}
+        self.u0 = self._span_u(ends[ARCH_FROM], SPAN_A1, True)
+        self.u1 = self._span_u(ends[ARCH_TO], SPAN_A0, False)
         self.k0, self.k1 = int(self.u0 // self.chord), int(self.u1 // self.chord)
         self.crown_u = self._u(dims.ARRIVAL[1])
         rise = dims.ARCH_CROWN_Z - dims.ARCH_SPRING_Z
@@ -383,18 +385,9 @@ class Arch:
         x, y = Frame(k, R_IN).at(u - k * self.chord, 0.0)
         return math.degrees(math.atan2(y, x)) % FULL_TURN
 
-    def _spring(self, spans: Sequence[Span], key: str, deg: float, rising_ccw: bool) -> float:
-        """The spring's u: its angle, or the edge toward the crown of an opening it falls in, clear of that opening
-        through the glazing's whole depth."""
-        u = self._u(deg)
-        for span in spans:
-            lo, hi = self._span_u(span, SPAN_A0, False), self._span_u(span, SPAN_A1, True)
-            if lo < u < hi:
-                self.moved.append("%s's from %.2f deg to %s's edge" % (key, deg, span[SPAN_KEY]))
-                u = hi if rising_ccw else lo
-        return u
-
     def _span_u(self, span: Span, edge: str, upper: bool) -> float:
+        """The u of the span's edge (SPAN_A0 or SPAN_A1), the far side of its region over the glazing's depth: its
+        upper (CCW) side or its lower."""
         k = facet_of(span[edge])
         fr = Frame(k, R_IN)
         cuts = [c for c in (_line_cut(fr, rho, span_region(span)) for rho in (0.0, T_EFF)) if c is not None]
@@ -435,8 +428,8 @@ class Arch:
 
 
 def arch(ctx: Any) -> Arch:
-    """The arch over the arrival, springing where the arch towers' joints put it."""
-    return Arch(opening_spans(ctx), joints.arch_springs(ctx))
+    """The arch over the arrival, springing from the arrival-facing edges of the ARCH_FROM and ARCH_TO joints."""
+    return Arch(opening_spans(ctx))
 
 
 def arch_underside(ctx: Any, deg: float) -> Optional[float]:
@@ -466,7 +459,7 @@ class Plan:
             self.arcs[facet_of(obj[GEOM][START])] = obj[ID]
         self.glazing_keep = [span_region(s) for s in self.spans]
         self.outside_keep = [_outside_region(s) for s in self.spans]
-        self.arch = Arch(self.spans, joints.arch_springs(ctx))
+        self.arch = Arch(self.spans)
         self.screens = joints.screens(ctx)
         self.ring_under = wdims.ring_beam_z(ctx)[0] / per_m
         self.shoe_top = pier_shoe_top(ctx)

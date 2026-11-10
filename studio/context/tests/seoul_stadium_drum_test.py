@@ -4,10 +4,11 @@
 Run from the repo root: python3 studio/context/tests/seoul_stadium_drum_test.py
 
 It checks opening_spans() against dims (the exits inside the joints folded into them), the arch (arch(ctx): its
-underside at the crown, just past the springs and off the arch, level at the crown from both sides), probes the
-elevation-piece mapping (a tilted box and wedges in a facet's plane, turned by yaw and roll) against the builder's
-own composition (seoul_rows.corners), builds the drum, runs its checks (seoul_stadium_drum_checks, through
-seoul_stadium_drum.checks), prints the parts per model, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
+underside at the crown, just past the springs and off the arch, level at the crown from both sides, its springs
+mirrored about the arrival's axis), probes the elevation-piece mapping (a tilted box and wedges in a facet's plane,
+turned by yaw and roll) against the builder's own composition (seoul_rows.corners), builds the drum, runs its checks
+(seoul_stadium_drum_checks, through seoul_stadium_drum.checks), prints the parts per model, and ends `ALL PASS` (exit
+0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -86,6 +87,11 @@ def test_arch(ctx: Any) -> None:
     check(left is not None and right is not None and abs(left - dims.ARCH_SPRING_Z) < SPRING_TOL
           and abs(right - dims.ARCH_SPRING_Z) < SPRING_TOL, "just inside the springs at %.2f and %.2f deg: %s and %s m"
           % (arch.spring_degs[0], arch.spring_degs[1], left, right))
+    halves = (arch.crown_u - arch.u0, arch.u1 - arch.crown_u)
+    mirror = (arch.spring_degs[0] + arch.spring_degs[1]) / 2
+    check(abs(halves[0] - halves[1]) < TOL and abs(mirror - dims.ARRIVAL[1]) < TOL,
+          "the springs at %.3f and %.3f deg mirror about the arrival's axis at %.3f deg (half-spans %.6f and %.6f m)"
+          % (arch.spring_degs[0], arch.spring_degs[1], dims.ARRIVAL[1], halves[0], halves[1]))
     outside = [arch.underside(spans[k][drum.SPAN_DEG]) for k in (drum.ARCH_FROM, drum.ARCH_TO)]
     check(outside == [None, None], "None over the arch towers' joints")
     check(drum.arch_underside(ctx, dims.ARRIVAL[1]) == crown, "arch_underside(ctx, deg) is the arch's")

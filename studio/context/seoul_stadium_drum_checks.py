@@ -174,11 +174,11 @@ def _check_arch(plan: drum.Plan, rec: drum.Record) -> list[drum.Check]:
     ends = (arch.z(arch.u0), arch.z(arch.u1))
     ok = abs(crown - dims.ARCH_CROWN_Z) < drum.MIN_PIECE and all(
         abs(z - dims.ARCH_SPRING_Z) < drum.LENGTH_EPS for z in ends) and arch.u0 < arch.crown_u < arch.u1
-    moved = "; ".join(arch.moved) if len(arch.moved) > 0 else "none"
     built = [s for s in plan.screens if drum.HOUSE_ID % (drum.H_SCREEN, s.number) in rec.metas]
-    return [(ok, "the arch springs at %.2f and %.2f deg (%.2f and %.2f m) and crowns at %.2f m over the arrival; "
-             "springs moved out of an opening: %s" % (arch.spring_degs[0], arch.spring_degs[1], ends[0], ends[1],
-                                                     crown, moved)),
+    return [(ok, "the arch springs at %.2f and %.2f deg (%.2f and %.2f m), %s's and %s's joint edges facing the "
+             "arrival, and crowns at %.2f m over the arrival at %.2f deg" % (
+                 arch.spring_degs[0], arch.spring_degs[1], ends[0], ends[1], drum.ARCH_FROM, drum.ARCH_TO, crown,
+                 dims.ARRIVAL[1])),
             (len(built) == len(plan.screens), "the %d end screens built (%s)" % (len(plan.screens), ", ".join(
                 "%s bays %d to %d from %.1f m" % (s.key, s.k0, s.k1, s.z0) for s in plan.screens)))]
 
