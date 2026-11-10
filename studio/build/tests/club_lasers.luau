@@ -7,7 +7,10 @@
 --     hang bolt from its base to the bar;
 --   - the north glass's pair hang on pendants whose ceiling cups meet the ceiling; every other wall laser stands on two
 --     bracket arms from its wall's face, its back clear of the deeper acoustic panels;
---   - a unit is seven pieces, and every piece has a size;
+--   - the booth's and the walls' units are the bar unit (brief 51 item 48): a base, a housing and a lens per beam of the
+--     set, the middle one the Lens on the unit's axis, its row-mates LensRow pieces LASER_UNIT_PITCH apart at its height,
+--     the housing as long as the row and seated on the base; the stacks' unit is Club.laser's seven pieces; every piece
+--     has a size;
 --   - the names Build gives agree with the client's binding: the emitter ids (RigRows.eclipseId) and the targets'
 --     prefix (StadiumRigNames.TargetPrefix).
 -- Run from the repo root:
@@ -31,8 +34,10 @@ local RIG = Kit.ShowVenues.eclipse.Rig
 local N = Layout.Names
 -- studs: float tolerance
 local EPS = 1e-9
--- the pieces of one unit (Club.laser's seven)
+-- the pieces of one yoke unit (Club.laser's seven)
 local UNIT_PIECES = 7
+-- a bar unit's pieces besides its lenses: the base and the housing
+local BAR_BODY = 2
 -- a tuple's fields: x, y, z, yaw; the wall set's face sixth
 local X, Y, Z, YAW, FACE = 1, 2, 3, 4, 6
 
@@ -84,6 +89,38 @@ local d = Layout.dimsOf(D)
 local zFloor = Plan.Z_LOWER
 local zStack = zFloor + Plan.DJ_PLINTH + Plan.SPEAKER_H
 
+-- a bar unit of a set's beams: its piece count, and whether its lens row and housing are the header's
+local function barCount(beams: number): number
+	return BAR_BODY + beams
+end
+local function barRow(pieces: { Piece }, beams: number, yaw: number): boolean
+	local lens = lensOf(pieces)
+	local row = named(pieces, N.LensRow)
+	local housing, base = named(pieces, N.Housing), named(pieces, N.Base)
+	if #row ~= beams - 1 or #housing ~= 1 or #base ~= 1 then
+		return false
+	end
+	local t = math.rad(yaw)
+	-- across the aim (plan left of yaw) from the housing's centre
+	local function across(p: Piece): number
+		return -(p.x - housing[1].x) * math.sin(t) + (p.y - housing[1].y) * math.cos(t)
+	end
+	local ok = near(across(lens), 0) and near(housing[1].sb, beams * D.LASER_UNIT_PITCH)
+	local offsets: { number } = {}
+	for _, p in row do
+		ok = ok and near(p.z, lens.z) and p.sb == lens.sb and p.sa == lens.sa
+		table.insert(offsets, across(p))
+	end
+	table.sort(offsets)
+	-- the row-mates stand a pitch apart either side of the Lens, none on it
+	for k, a in offsets do
+		local slot = if k <= #offsets / 2 then k - 1 - #offsets / 2 else k - #offsets / 2
+		ok = ok and near(a, slot * D.LASER_UNIT_PITCH)
+	end
+	local seated = math.abs(housing[1].z - base[1].z) - (housing[1].sz + base[1].sz) / 2
+	return ok and near(seated, 0)
+end
+
 -- the booth
 do
 	local rows = Plan.CLUB_LASERS_BOOTH
@@ -92,21 +129,25 @@ do
 	for _, t in rows do
 		table.insert(lenses, { x = t[X], y = t[Y], z = t[Z] })
 	end
-	local x = Layout.centreOf(d, lenses[1], yaw)
+	local beams = RIG.Sets[SETS.Booth].Beams
+	local u = Layout.barUnit(d, beams)
+	local x = Layout.centreOf(u, lenses[1], yaw)
 	local south, north = Plan.DJ_CLUB_SPEAKERS[1], Plan.DJ_CLUB_SPEAKERS[2]
-	local bar, units = Layout.bar(d, lenses, yaw, { x, south[4] }, { x, north[2] }, zStack)
+	local bar, units = Layout.bar(d, u, lenses, yaw, { x, south[4] }, { x, north[2] }, zStack)
 	check(#units == #rows, "booth: a unit per tuple")
-	local placed = true
+	local placed, rowed = true, true
 	for k, pieces in units do
 		local bolts = named(pieces, N.HangBolt)
+		rowed = rowed and barRow(pieces, beams, yaw)
 		placed = placed
 			and at(lensOf(pieces), lenses[k])
-			and #pieces == UNIT_PIECES + 1
+			and #pieces == barCount(beams) + 1
 			and #bolts == 1
 			and near(bolts[1].z + bolts[1].sz / 2, zStack - d.barH)
 			and sized(pieces)
 	end
 	check(placed, "booth: each lens at its tuple, hung on a bolt up to the bar's underside")
+	check(rowed, "booth: each unit a bar unit, its Lens the middle of a row a pitch apart, its housing on its base")
 	check(
 		near(bar.sa, north[2] - south[4]) and near(bar.y, (north[2] + south[4]) / 2) and near(bar.x, x),
 		"booth: the bar runs between the stacks' inner faces through the units' centres"
@@ -117,16 +158,19 @@ end
 -- the walls
 do
 	local pendants, brackets = 0, 0
-	local placed = true
+	local placed, rowed = true, true
+	local beams = RIG.Sets[SETS.Walls].Beams
+	local u = Layout.barUnit(d, beams)
 	for _, t in Plan.CLUB_LASERS_WALL do
 		local lens = { x = t[X], y = t[Y], z = t[Z] }
 		if t[FACE] == Plan.FACE_S then
 			pendants += 1
-			local pieces = Layout.pendant(d, lens, t[YAW], Plan.Z_LOWER_CEIL)
+			local pieces = Layout.pendant(d, u, lens, t[YAW], Plan.Z_LOWER_CEIL)
 			local cup, cable = named(pieces, N.CeilingCup), named(pieces, N.Cable)
+			rowed = rowed and barRow(pieces, beams, t[YAW])
 			placed = placed
 				and at(lensOf(pieces), lens)
-				and #pieces == UNIT_PIECES + 3
+				and #pieces == barCount(beams) + 3
 				and #cup == 1
 				and near(cup[1].z + cup[1].sz / 2, Plan.Z_LOWER_CEIL)
 				and #cable == 1
@@ -134,8 +178,9 @@ do
 				and sized(pieces)
 		else
 			brackets += 1
-			local pieces = Layout.bracket(d, lens, t[YAW], Plan.CLUB_LASER_STANDOFF)
+			local pieces = Layout.bracket(d, u, lens, t[YAW], Plan.CLUB_LASER_STANDOFF)
 			local arms = named(pieces, N.BracketArm)
+			rowed = rowed and barRow(pieces, beams, t[YAW])
 			local yaw = math.rad(t[YAW])
 			local ux, uy = math.cos(yaw), math.sin(yaw)
 			-- each arm's back end: its centre back half its length along the yaw, on the wall's face line
@@ -144,11 +189,11 @@ do
 				local bx, by = a.x - ux * a.sa / 2, a.y - uy * a.sa / 2
 				onWall = onWall and near((lens.x - bx) * ux + (lens.y - by) * uy, Plan.CLUB_LASER_STANDOFF)
 			end
-			local cx, cy = Layout.centreOf(d, lens, t[YAW])
-			local back = (lens.x - cx) * ux + (lens.y - cy) * uy + d.length / 2
+			local cx, cy = Layout.centreOf(u, lens, t[YAW])
+			local back = (lens.x - cx) * ux + (lens.y - cy) * uy + u.back
 			placed = placed
 				and at(lensOf(pieces), lens)
-				and #pieces == UNIT_PIECES + 2
+				and #pieces == barCount(beams) + 2
 				and onWall
 				and Plan.CLUB_LASER_STANDOFF - back > 2 * D.ACOUSTIC_D
 				and sized(pieces)
@@ -159,6 +204,7 @@ do
 		placed,
 		"walls: each lens at its tuple; cups at the ceiling, arms from the wall's face, backs clear of panels"
 	)
+	check(rowed, "walls: each unit a bar unit, its Lens the middle of a row a pitch apart, its housing on its base")
 end
 
 -- the stacks: Club.laser's place, the lens at the set's Kit Lens
@@ -198,8 +244,9 @@ end
 -- a stand-off too short for the unit is refused
 do
 	local t = Plan.CLUB_LASERS_WALL[1]
+	local u = Layout.barUnit(d, RIG.Sets[SETS.Walls].Beams)
 	local ok = pcall(function()
-		Layout.bracket(d, { x = t[X], y = t[Y], z = t[Z] }, t[YAW], Layout.lensAhead(d))
+		Layout.bracket(d, u, { x = t[X], y = t[Y], z = t[Z] }, t[YAW], u.ahead)
 	end)
 	check(not ok, "bracket: a stand-off inside the unit's length errors")
 end

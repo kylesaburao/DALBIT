@@ -5,9 +5,10 @@ the Rig model (no show names: the Luau side applies them), the group models, eac
 the heads' Pan and Tilt pivots, every light, beam and emitter dark, the beams' Kit transparencies, the lasers' beams
 never under LaserMinZ (by seoul_rows' own transform), the haze emitter, the non-show tags, every part's Meta and the
 per-model part cap, every fixture's mount part touching its mount (a hung unit at its full size, its clamp or arms
-taking up the room past hang_reach), a post laser standing on its post's top (MOUNT_TOP: its flange exactly on the
-top at standing_rise, a stage set's lens under LaserMinZ built only when the set is in StageSets), and the rows it
-refuses. Prints FAIL per failed check and one
+taking up the room past hang_reach), a new set's bar unit standing on its post's top (MOUNT_TOP: its flange exactly
+on the top at standing_rise, one Lens holding its beams in the middle of a row of LASER["BEAMS"] lenses LASER_UNIT_PITCH
+apart, the row-mates holding no attachment, a stage set's lens under LaserMinZ built only when the set is in
+StageSets), and the rows it refuses. Prints FAIL per failed check and one
 DONE line with the parts per family; exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_fixtures_test.py
 """
@@ -363,9 +364,8 @@ POST_SET = "Centre"
 def post_mock(stage):
     """The mock with one more laser, of a stage set, standing on a post whose top is under LaserMinZ."""
     tables = mock()
-    size = (2.4, 2.9, 1.5)
-    z = POST_TOP + spf.standing_rise(size, POST_TILT)
-    row = fixture(9, "Laser", "ring", (-50, 50, z), 45, POST_TILT, size, "Laser2")
+    z = POST_TOP + spf.standing_rise()
+    row = fixture(9, "Laser", "ring", (-50, 50, z), 45, POST_TILT, spf.bar_size(), "Laser2")
     row["Set"] = POST_SET
     tables["Fixtures"].append(row)
     tables["Mounts"]["mock.mount.009"] = {"Kind": spf.MOUNT_TOP, "Corners": box_corners(
@@ -390,6 +390,25 @@ def test_post_laser():
     walls = [i for i in range(1, len(t[sr.KEY_PARTS]) + 1)
              if t[sr.KEY_PARTS][i - 1][col(sr.KEY_PARTS, "model")] in sub and names.get(i) == spf.PART["WALL_PLATE"]]
     check("a post laser has no wall bracket", len(walls) == 0, repr(walls))
+    in_sub = [i for i in range(1, len(t[sr.KEY_PARTS]) + 1) if t[sr.KEY_PARTS][i - 1][col(sr.KEY_PARTS, "model")] in sub]
+    lens = [i for i in in_sub if names.get(i) == spf.PART["LENS"]]
+    row_mates = [i for i in in_sub if names.get(i) == spf.PART["LENS_ROW"]]
+    held = {a[0] for a in t[sr.KEY_ATTACHMENTS]}
+    check("a bar unit has one Lens and LASER[\"BEAMS\"] - 1 row-mates, only the Lens holding attachments",
+          len(lens) == 1 and len(row_mates) == spf.LASER["BEAMS"] - 1 and lens[0] in held
+          and not any(i in held for i in row_mates), repr((lens, row_mates)))
+    pitch = spf._kit_unit(spf._kit_text())["pitch"]
+
+    def mid(i):
+        cs = sr.corners(t[sr.KEY_PARTS][i - 1])
+        return tuple(sum(c[k] for c in cs) / len(cs) for k in range(3))
+
+    centre = mid(lens[0]) if len(lens) == 1 else (0.0, 0.0, 0.0)
+    gaps = sorted(math.dist(mid(i), centre) for i in row_mates)
+    want = sorted(k * pitch for k in range(1, spf.LASER["BEAMS"] // 2 + 1) for _ in (-1, 1))
+    check("the Lens stands in the middle of its row, the row-mates a pitch apart at its height",
+          len(gaps) == len(want) and all(abs(g - w) < TOL for g, w in zip(gaps, want))
+          and all(abs(mid(i)[2] - centre[2]) < TOL for i in row_mates), repr(gaps))
     high = post_mock(True)
     high["Fixtures"][-1]["Position"]["z"] += 0.1
     _, _, th = build(high)

@@ -2611,11 +2611,12 @@ Kit.Detail.LASER_RISE = math.deg(math.atan2(Plan.Z_LOWER_CEIL - Plan.DJ_PLINTH -
 -- glass, floor to ceiling), so a ray that hits nothing still ends inside the club.
 Kit.Detail.LASER_MAX_REACH = Vector3.new(Plan.PLATE - Plan.GLASS_IN - Plan.INT_X - Plan.INT_WALL,
 	Plan.PLATE - Plan.GLASS_IN - Plan.PARTITION_Y - Plan.PARTITION_T, Plan.Z_LOWER_CEIL - Plan.Z_LOWER).Magnitude
--- A wall laser's unit stands Plan.CLUB_LASER_STANDOFF off its wall from its lens's centre (Build/ClubLasers puts the
--- lens there): its length behind the lens (the emitter and half the lens) leaves its back clear of the deeper acoustic
--- panels (twice ACOUSTIC_D) on the west wall, so a bracket holds it just off them.
+-- A wall laser's bar unit stands Plan.CLUB_LASER_STANDOFF off its wall from its lens's centre (Build/ClubLasers puts
+-- the lens there): its depth behind the lens (half the lens, the housing and the base's lip) leaves its back clear of
+-- the deeper acoustic panels (twice ACOUSTIC_D) on the west wall, so a bracket holds it just off them.
 assert(
-	Plan.CLUB_LASER_STANDOFF - Kit.Detail.LASER_L - Kit.Detail.CLUB_LINE / 2 > 2 * Kit.Detail.ACOUSTIC_D,
+	Plan.CLUB_LASER_STANDOFF - Kit.Detail.LASER_H - Kit.Detail.HEAD_YOKE_T - Kit.Detail.CLUB_LINE / 2
+		> 2 * Kit.Detail.ACOUSTIC_D,
 	"Kit: a wall laser's back reaches the acoustic panels (Plan.CLUB_LASER_STANDOFF)"
 )
 -- The colour wash (item 17). A head's reach at rest: its light dies out at the pit floor (straight down from the
@@ -8573,11 +8574,11 @@ do
 			-- a deck lens aims outward and up only. Pan: item 84's sweep either side of its yaw.
 			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value on the plan's
 			-- precision grid, rounded up (seoul_production_laserrows.lowest_on_grid; its rig check holds Kit to it): the
-			-- radial line from a lens (midway between the DJs' walk and the parapet, the unit standing on its post at the
-			-- parapet's top, brief 55 item 24) to the clearance plane (Clearance.OverFloor) at the floor's inner edge, the
+			-- radial line from a lens (midway between the DJs' walk and the parapet, the bar unit standing on its post at
+			-- the parapet's top, brief 55 item 24) to the clearance plane (Clearance.OverFloor) at the floor's inner edge, the
 			-- podium's; an outward beam never crosses the DJs' walk, inside the lenses. High: steep, for the star and the
 			-- roof's sunburst and vortex through the ring rig's gaps
-			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 28.548, High = 80 }),
+			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 49.58, High = 80 }),
 			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
 			-- the bowl's centre reaches the floor's rim on both sides. Low: item 69's clearance rule (laser_aim_windows):
 			-- the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt whose ray stays at or
