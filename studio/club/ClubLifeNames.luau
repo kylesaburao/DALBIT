@@ -144,7 +144,7 @@ ClubLifeNames.Cue = table.freeze({ Drop = "drop" })
 ClubLifeNames.Base = keyed({ "Idle" })
 ClubLifeNames.Side = table.freeze({ North = "N" })
 ClubLifeNames.CastKind = table.freeze({ Pit = "pit", Vip = "vip" })
-ClubLifeNames.Looks = keyed({ "EventLooks", "SeoulLookData" })
+ClubLifeNames.Looks = keyed({ "EventLooks", "RaveLookData" })
 ClubLifeNames.LookList = table.freeze({ Crowd = "CROWD_LOOKS", Djs = "DJ_LOOKS" })
 ClubLifeNames.Warn = keyed({ "DropPayload", "NightClock", "StaffSpeech", "NoDeckHolder", "IncomingGone", "B2BTick" })
 

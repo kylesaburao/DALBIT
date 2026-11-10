@@ -6,17 +6,20 @@
 --   RigStadiumSetup.bodiesOf(venue) -> { string }             the Workspace folders of every NPC body the venue's rays can meet
 --   RigStadiumSetup.values(venue, beams, floorY) -> heads, lasers, cones?    the values below
 --   RigStadiumSetup.paletteOf() -> VenueColours.Palette       the rig's colours
---   RigStadiumSetup.levelsOf(deps, show, beams) -> Levels?    the heads' BASELINE levels
+--   RigStadiumSetup.levelsOf(deps, show, beams, emitters) -> Levels?    the heads' BASELINE levels
 --   RigStadiumSetup.planOf(entry) -> plan?, why?              the venue's plan module
 --   RigStadiumSetup.dryZoneOf(deps) -> DryZone?               the sky's DryZone module
 --   RigStadiumSetup.floorOf(plan) -> number?                  the plan floor's world height
 --   RigStadiumSetup.hazeOf(deps, plan, missing) -> Handle?    the bowl's haze, started
 --   RigStadiumSetup.musicOf(scope, zone) -> () -> AudioPlayer?  the venue's placed player, read each frame
 --   RigStadiumSetup.stripsOf(deps, show, scope, watch, keys) -> Strips?   the LED strips and bars
---   RigStadiumSetup.strobesOf(deps, show, watch) -> Strobes?  the LED bars' strobe lights
+--   RigStadiumSetup.strobesOf(deps, show, watch, emitters) -> Strobes?  the LED bars' strobe lights
 --   RigStadiumSetup.fixturesOf(deps, watch, keys, washRange) -> Fixtures?  the washes and cabinets
 --   RigStadiumSetup.ringsOf(deps, plan, floorY, watch, scope) -> Rings?  the five rings' ride
---   RigStadiumSetup.ringLedsOf(deps, show, plan, strips) -> RingLeds?  the ring LED runs' patterns
+--   RigStadiumSetup.ringLedsOf(deps, show, plan, strips, emitters, clock) -> RingLeds?  the ring LED runs' patterns
+--   RigStadiumSetup.stripKeysOf(show) -> { [string]: string }   each LED strip's flash limiter key by its wall key
+--   emitters is the session's one flash limiter state (FlashGuard.emitters, brief 55 items 6, 7 and 23): every lamp's
+--   flashes, each under its own key, at the venue's Show.Flash.MaxRate
 --   The head levels run on ECLIPSE's published rave values (ClubRave.params of Kit.ClubLife.Client, Kit's publishing of
 --   Kit.ClubLife.Rave), the venue's hard list (Kit.Sound.Party of its Lists.Hard), Kit.ClubLife.Tempo, the heads' cue list
 --   of the venue's Show.Cues (RaveShow.trackCues) and its Show.Flash.MaxRate; a venue whose Rave isn't Kit.ClubLife.Rave
@@ -49,7 +52,8 @@
 --   The ring LED runs' patterns, with strips and a plan (none with no strips; no plan warned, the runs keeping the walls'
 --   own pattern): StadiumLedPatterns over the plan's Production.ArchDomains and its Names.Zone.SectorPrefix, at
 --   Kit.StadiumLedPatterns and the venue's Show.Flash.MaxRate, each run's flashes through FlashGuard.emitter at that
---   rate, keyed FlashGuard.emitterKey(the architecture family, its domain id); their energy steps
+--   rate on emitters at clock() (the session's clock, which the strips' hits share), keyed FlashGuard.emitterKey(the
+--   architecture family, its domain id), the key its wall's strip hit asks (stripKeysOf); their energy steps
 --   StadiumLedSeams.steps (EnergyStep) over deps.show's tracks and Kit.LaserEngine.Sections.
 --   The drum washes, haze cabinets and sensor and monitor lenses: StadiumFixtures, the first two's keys SeoulRoom.keys of
 --   the plan; all warned and left as built with no plan.
@@ -97,7 +101,7 @@ local SkyNames = require("../DalbitSky/SkyNames")
 type DryZoneModule = typeof(require(ReplicatedStorage.DalbitSky.DryZone))
 
 local MODULE = "RigStadium"
--- the ring LED runs' flash family: the architecture tier's (FlashGuard's ranks)
+-- the LED strips' and ring LED runs' flash family: the architecture tier's (FlashGuard's ranks)
 local RING_FAMILY: RoomNames.RoomFamily = RoomNames.RoomFamily.Architecture
 
 type Venue = RigSession.Venue
@@ -290,7 +294,12 @@ end
 
 -- the heads' BASELINE levels on ECLIPSE's published rave values (the header's), or nil, warned, when the venue's Rave
 -- isn't ECLIPSE's or the values don't parse
-local function levelsOf(deps: Deps, show: RaveRigVenue.Handle, beams: VenueBeams.Beams): VenueHeadLevels.Levels?
+local function levelsOf(
+	deps: Deps,
+	show: RaveRigVenue.Handle,
+	beams: VenueBeams.Beams,
+	emitters: FlashGuard.EmitterState
+): VenueHeadLevels.Levels?
 	local venue = deps.venue
 	local P = if venue.Rave == Kit.ClubLife.Rave then ClubRave.params(Kit.ClubLife.Client) else nil
 	if P == nil then
@@ -320,6 +329,7 @@ local function levelsOf(deps: Deps, show: RaveRigVenue.Handle, beams: VenueBeams
 		tempo = Kit.ClubLife.Tempo,
 		cues = RaveShow.trackCues(venue.Show.Cues, ClubWarn.new(MODULE, deps.warn)),
 		flashMaxRate = venue.Show.Flash.MaxRate,
+		emitters = emitters,
 		calmRate = venue.Show.Flash.CalmRate,
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = deps.warn,
@@ -463,14 +473,27 @@ local function stripsOf(
 end
 
 -- the venue's LED bars' strobe lights, watching through watch, or nil, warned, with no bars
-local function strobesOf(deps: Deps, show: RaveRigVenue.Handle, watch: RigWatch.Watch): StadiumStrobes.Strobes?
+local function strobesOf(
+	deps: Deps,
+	show: RaveRigVenue.Handle,
+	watch: RigWatch.Watch,
+	emitters: FlashGuard.EmitterState
+): StadiumStrobes.Strobes?
 	local fixtures = show.fixtures
 	local bars = if fixtures ~= nil then fixtures.bars else nil
 	if bars == nil then
 		deps.warn(MODULE .. " (" .. deps.venueId .. "): the venue has no LED bars; it has no strobe lights")
 		return nil
 	end
-	return StadiumStrobes.new({ venueId = deps.venueId, bars = bars, watch = watch, warn = deps.warn })
+	return StadiumStrobes.new({
+		venueId = deps.venueId,
+		bars = bars,
+		watch = watch,
+		warn = deps.warn,
+		emitters = emitters,
+		maxRate = deps.venue.Show.Flash.MaxRate,
+		flashOn = Kit.Detail.FLASH_ON,
+	})
 end
 
 -- the washes and cabinets over the plan's keys, or nil, warned, with no plan
@@ -531,7 +554,9 @@ local function ringLedsOf(
 	deps: Deps,
 	show: RaveRigVenue.Handle,
 	plan: unknown?,
-	strips: StadiumStrips.Strips?
+	strips: StadiumStrips.Strips?,
+	emitters: FlashGuard.EmitterState,
+	clock: () -> number
 ): RingLeds?
 	if strips == nil then
 		return nil
@@ -542,7 +567,6 @@ local function ringLedsOf(
 	end
 	local production = (plan :: SeoulRoom.PlanInput).Production
 	local maxRate = deps.venue.Show.Flash.MaxRate
-	local emitters = FlashGuard.emitters()
 	-- each run's emitter key, made once
 	local keys: { [string]: string } = {}
 	for _, row in production.ArchDomains do
@@ -554,9 +578,9 @@ local function ringLedsOf(
 			sectorPrefix = production.Names.Zone.SectorPrefix,
 			values = Kit.StadiumLedPatterns,
 			maxRate = maxRate,
-			allowFlash = function(id: string, t: number): boolean
+			allowFlash = function(id: string, _t: number): boolean
 				local key = keys[id]
-				return FlashGuard.emitter(emitters, if key ~= nil then key else id, t, maxRate)
+				return FlashGuard.emitter(emitters, if key ~= nil then key else id, clock(), maxRate)
 			end,
 			warn = deps.warn,
 		}),
@@ -566,6 +590,18 @@ local function ringLedsOf(
 			ClubWarn.new(MODULE .. " (" .. deps.venueId .. ")", deps.warn)
 		),
 	}
+end
+
+-- each LED strip's flash limiter key by its wall key (the ring runs' key for a ring run's wall), made once
+local function stripKeysOf(show: RaveRigVenue.Handle): { [string]: string }
+	local keys: { [string]: string } = {}
+	local fixtures = show.fixtures
+	if fixtures ~= nil then
+		for _, wall in fixtures.led.LedWalls do
+			keys[wall.key] = FlashGuard.emitterKey(RING_FAMILY, wall.key)
+		end
+	end
+	return keys
 end
 
 return table.freeze({
@@ -584,4 +620,5 @@ return table.freeze({
 	fixturesOf = fixturesOf,
 	ringsOf = ringsOf,
 	ringLedsOf = ringLedsOf,
+	stripKeysOf = stripKeysOf,
 })

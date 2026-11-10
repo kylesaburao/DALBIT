@@ -36,7 +36,7 @@ local DjSwaps = require("../DjSwaps")
 local DjSwapWalk = require("../DjSwapWalk")
 local KeyedRandom = require("../client/Show/KeyedRandom")
 local NpcDrive = require("../../npc/NpcDrive")
-local SeoulLookData = require("../SeoulLookData")
+local RaveLookData = require("../RaveLookData")
 local SeoulNames = require("../../context/SeoulNames")
 local SeoulPlan = require("../../context/SeoulPlan")
 local SoundNames = require("../../sound/client/SoundNames")
@@ -815,7 +815,7 @@ local function start(opts: any?): any
 		["./VenueGeometry"] = VenueGeometry,
 		["./VenueLooks"] = {
 			list = function(): any
-				return SeoulLookData.DJ_LOOKS
+				return RaveLookData.DJ_LOOKS
 			end,
 			nameOf = function(look: any): string
 				return look.name
