@@ -7467,8 +7467,9 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                coplanar overlap or interpenetration among its parts. The
                forks': their counts; every branch landing in a shoe, each
                shoe touching its mouth's edge beam, reaching into it at most
-               JOINT_TOL, and within SHOE_HALF_ALONG of its landing; the
-               shoes clear of the beam's light line and uplight housings;
+               JOINT_TOL, and within its published reach of its landing;
+               the shoes and seats clear of the beam's light line, fills
+               and uplight housings, and of the space below each lit face;
                the forks' own budget line. The runs': each run against
                seoul_show_runs, its model and every strip's domain and
                sample. The inner piers: none in a lane, a joint's clear arc,
@@ -8058,8 +8059,8 @@ Files          studio/context/: seoul_roof.py (the facade: section, checks,
                seat_boxes), seoul_roof_envelopes.py (roof_envelopes'
                boxes), and the modules in build order (seoul_roof.MODULES):
                seoul_roof_spines, seoul_roof_edges (with
-               seoul_roof_edges_checks and seoul_roof_edge_breaks, the pure
-               light-line breaks), seoul_roof_ribs (with
+               seoul_roof_edges_checks and seoul_roof_edge_slides, the pure
+               uplight slides), seoul_roof_ribs (with
                seoul_roof_ribs_layout, the pure lattice), seoul_roof_skin
                (with seoul_roof_skin_checks) and seoul_roof_checks (the
                whole-section checks, with seoul_roof_fork_rules; writes
@@ -8110,12 +8111,13 @@ Towers (b4)    The roof reads the towers' outlines from b4's seat module
                step, each recess pocket bridged straight across its mouth,
                answer 11) and dims.BEAM_GAP off each exposed member standing
                in it, chords included.
-Wall (w1)      Brief 56 item 41: each mouth edge beam's light line breaks
-               at the stadium wall's top shoes, as at a bearing, stopping
-               SHOE_HALF_ALONG plus its end reveal either side of each shoe
-               (where a pier bearing's radial meets the beam's axis); an
-               uplight housing a shoe would overlap slides along the beam
-               clear of it (seoul_roof_edge_breaks). Items 21 and 40: the
+Wall (w1)      Brief 56 item 41: each mouth edge beam's light line runs
+               unbroken through a slot in each of the stadium wall's top
+               shoes (where a pier bearing's radial meets the beam's axis);
+               an uplight housing a shoe would overlap slides along the beam
+               clear of the shoe's reach (the wall's SHOE_REACH_ALONG, or
+               SHOE_END_REACH_ALONG at a beam's ends) plus the line's
+               reveal (seoul_roof_edge_slides). Items 21 and 40: the
                checks leave the wall's fork family out of the 20-stud open
                band: its top shoes may touch the mouth edge beam (at most
                JOINT_TOL into it) and keep the line's reveal off its trim,
