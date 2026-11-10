@@ -30,14 +30,17 @@ API (plan studs; z above the street)
                    point, entrance_normal its outward normal
         z          {floor_top, floor_bottom (s2's slab), head (s2's opening head: the neck roof's underside), neck_top,
                    ceiling (ZC), top_glass, terrace (TERRACE_Z)}
-        ring       ring_dims(ctx)
+        ring       ring_dims(ctx); facade_split the facade's slab edge split at the end line (band_poly's)
     design_lobby(ctx, name) -> {lobby, z}: design_plan's lobby (one CCW polygon) and z for the tower whose English
         name (seoul_towers_values.TOWERS' nameEn) is name, its record resolved here with source DESIGN whatever
         seoul_towers_loft.SOURCE says, so a caller needs only ctx and the name (b1's stadium slab cut); an unknown
         name raises ValueError
     ring_dims(ctx) -> dict: s2's fins and foot band in studs: fin_d, fin_t, pitch (the drum's FIN_STEP of arc at
-        FIN_R0), bay_fins, plinth_h, glow_w, glow_h, lip_w, lip_h, and skin (the glass's outer face to the ring's
-        outer face, as the drum's FIN_R0 to its plinth face)
+        FIN_R0), bay_fins, plinth_h, glow_w, glow_h, lip_w, lip_h, skin (the glass's outer face to the ring's outer
+        face, as the drum's FIN_R0 to its plinth face), and pier_pitch (brief 56 item 8: two of the drum's bays,
+        seoul_stadium_wall_dims.PIER_PITCH_DEG, at its glazing radius)
+    band_poly(ctx, outer, end_line, facade_split) -> the ring's roof between an outer chain and the facade's slab edge
+    RING_SCALE, RING_PIER_W, RING_PIER_D, RING_SHOE_MARGIN: the ring's pier (seoul_towers_ring_plan reads them)
     ring_layer(plan, out_from, out_to, inset=0.0, z0=None, z1=None) -> [quad]: the ring's band between out_from and
         out_to (studs in from its outer face), convex pieces per base facet, those across an end line (moved inset
         toward the hall) cut to the part outside it (outside_pieces, so the cut follows the end line's bends), those
@@ -79,6 +82,8 @@ API (plan studs; z above the street)
         cuts in the walkable outline (column_holes of the ring's roof, read even-odd with it)
     core_poly(lay), rect_poly((x0, y0, x1, y1)), xy_row(p): the core's plan footprint, a rect's polygon, a point's row
     glass_in() -> how far the glazing stands in from the ring glass's centre line (half the glass, a mullion's depth)
+    ring_in(plan) -> how far the ring stands in from that line: the glazing or the ring's piers (brief 56 item 8),
+        the farther; the fit-out against the ring's glass keeps CLEAR_AISLE from it
     leaf_set_in() -> the street door's parked leaves' middle, in from that line: SET inward of the mullions
     openings(plan) -> [(kind, polygon, z0, z1)]: the street entrance's canopy and the joint (the neck's hull)
 
@@ -115,8 +120,9 @@ Decisions
   opening head and closed by glass end walls on the opening's end rays, and a clerestory over its roof closes the
   hall's drum side to the ceiling. The neck's roof is s2's OPENING_FRAME deep, so s2's fins over the opening, which
   start that far over an opening's head, stand on it.
-- The ring's outer face takes s2's drum section (answers 57 and 87, d2's warm foot ring): glass at its inner face,
-  Stainless fins at s2's pitch outside it, a BlackStone plinth under them with a Glow strip behind a stone lip.
+- The ring's outer face takes the stadium wall's construction (brief 56 item 8; seoul_towers_ring_plan): glass at its
+  inner face, oak louvres at s2's fin pitch outside it between oak piers at the stadium's rhythm, an oak ring beam
+  under the terrace's edge, a BlackStone plinth under them with a Glow strip behind a stone lip (answers 57 and 87).
 - Every rig megacolumn the lobby meets (s3's ENVELOPE_COLUMN and ENVELOPE_COLUMN_FOOT, answers 117 and 137: the rig
   does not move) stands in a clear gap, COLUMN_GAP (a stone joint's width, Kit.Detail.JOINT): the floor is cut round
   its foot zone and the hall's ceiling, the ring's roof and the neck's roof round its shaft's envelope, each grown by
@@ -134,10 +140,12 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_production as PRODUCTION  # noqa: E402
 import seoul_production_rig as PR  # noqa: E402
+import seoul_roof_dims as RD  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_drum as SD  # noqa: E402
 import seoul_stadium_entrances as SE  # noqa: E402
 import seoul_stadium_geom as SG  # noqa: E402
+import seoul_stadium_wall_dims as WD  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_gallery as TG  # noqa: E402
@@ -212,6 +220,12 @@ GROUP_HALF = TABLE_HALF + CHAIR_GAP + CHAIR_DEPTH   # a seating group's half sid
 PLANTER = 2 * RP["UMBRA_POT"]  # a tree planter's side (seoul_towers_lobby's)
 PYLON_W, PYLON_D = 3 * BAND, BAND / 2   # the stadium sign's pylon (seoul_towers_lobby's)
 END_GAP = SET                  # b3 (b1's measure): the foot band stops this far short of the end runs, every end
+# brief 56 item 8: the ring's oak pier, the drum's (seoul_stadium_wall_dims) at the ring's scale, the roof's tower edge
+# against the drum ring beam's section (seoul_roof_dims), so it keeps the drum pier's proportion; its shoes stand
+# the drum's margin past it. seoul_towers_ring_plan builds on these; the fit-out keeps clear of the pier's reach.
+RING_SCALE = RD.TOWER_EDGE_W / RD.EDGE_W
+RING_PIER_W, RING_PIER_D = WD.PIER_W * RING_SCALE, WD.PIER_D * RING_SCALE
+RING_SHOE_MARGIN = WD.PIER_SHOE_MARGIN
 
 
 class TowerFrame:
@@ -240,7 +254,16 @@ def ring_dims(ctx):
                 pitch=ctx.studs(dims.FIN_R0 * math.radians(SD.FIN_STEP)), bay_fins=SD.FINS_PER_BAY,
                 plinth_h=ctx.studs(SD.PLINTH_H), glow_w=ctx.studs(SD.FOOT_GLOW_W),
                 glow_h=ctx.studs(SD.FOOT_GLOW_H), lip_w=ctx.studs(SD.FOOT_LIP_W), lip_h=ctx.studs(SD.FOOT_LIP_H),
-                skin=ctx.studs(SD.PLINTH_APOTHEM - dims.FIN_R0))
+                skin=ctx.studs(SD.PLINTH_APOTHEM - dims.FIN_R0),
+                pier_pitch=ctx.studs(dims.GLAZING_R) * math.radians(WD.PIER_PITCH_DEG))
+
+
+def band_poly(ctx, outer, end_line, facade_split):
+    """The ring's roof between an outer chain (the ring's face, or a line in from it, cut at the end line) and the
+    facade's slab edge (facade_split: its outside and inside chains at the end line), along the end line between."""
+    bs_out, bs_in = facade_split
+    return ccw(dedupe(outer + DL.between(ctx, end_line, outer[-1], bs_in[0]) + bs_out[::-1]
+                      + DL.between(ctx, end_line, bs_in[-1], outer[0])))
 
 
 # ---------------------------------------------------------------------------------------------------- the plan
@@ -322,9 +345,8 @@ def design_plan(ctx, tower):
     lobby = ccw(dedupe(o_out + DL.between(ctx, end_line, o_enter, p_enter) + [p_enter] + seam_chain + [p_leave]
                        + DL.between(ctx, end_line, p_leave, o_leave)))
     facade_out = DL.offset(ccw(ST.envelope(tower, TJ.TERRACE_Z)), SLAB_OUT + SET)   # the slab edge's face, SET out
-    bs_out, bs_in = DL.split(facade_out, end_line)
-    band = ccw(dedupe(o_out + DL.between(ctx, end_line, o_enter, bs_in[0]) + bs_out[::-1]
-                      + DL.between(ctx, end_line, bs_in[-1], o_leave)))
+    facade_split = DL.split(facade_out, end_line)
+    band = band_poly(ctx, o_out, end_line, facade_split)
     rd = ring_dims(ctx)
     glass_line = DL.offset(base, TJ.TERRACE_OUT - rd["skin"] - GLASS_T / 2)
     glass = Chain(dedupe(DL.split(glass_line, DL.offset(end_line, GLASS_T / 2))[0]))
@@ -348,7 +370,7 @@ def design_plan(ctx, tower):
                 neck_walls=[(e_enter, p_enter), (e_leave, p_leave)], joint=j, end_line=end_line, seam_line=seam,
                 exits=_exits(ctx, seam, bearing, j[TJ.J_OPENING][TJ.O_HALF]), opening=_ray_far(ctx, seam, bearing),
                 glass=glass, entrance=(s_e - ENTRANCE_W / 2, s_e + ENTRANCE_W / 2), entrance_at=e_at,
-                entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z)
+                entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z, facade_split=facade_split)
 
 
 def _design_record(ctx, name):
@@ -843,6 +865,12 @@ def glass_in():
     return GLASS_T / 2 + FIN2_D
 
 
+def ring_in(plan):
+    """How far the ring stands in from its glass's centre line: the glazing, or the piers' inside halves and shoes
+    (RING_PIER_D and RING_SHOE_MARGIN in from the ring's outer face) where they reach farther."""
+    return max(glass_in(), RING_PIER_D + RING_SHOE_MARGIN - plan["ring"]["skin"] - GLASS_T / 2)
+
+
 def end_glazing():
     """How far the end lines' glazing (seoul_towers_lobby_design.joint_glazing, moved GLASS_T / 2 toward the hall)
     stands toward the hall from the end line: its glass and the mullions inside it."""
@@ -864,12 +892,12 @@ def fitout_spots(plan, lay, zone, site):
     groups = [(front, -(CLEAR_PRIMARY + GROUP_HALF)), (0.0, side), (0.0, -side)]
     for sgn in (1, -1):   # one more each side, against the ring's glass on the cross axis
         edge = min(sgn * _glass_cross(plan, 0, u, sgn > 0) for u in (-GROUP_HALF, 0.0, GROUP_HALF))
-        groups.append((0.0, sgn * (edge - glass_in() - CLEAR_AISLE - GROUP_HALF)))
+        groups.append((0.0, sgn * (edge - ring_in(plan) - CLEAR_AISLE - GROUP_HALF)))
     p_across = ENTRANCE_W / 2 + CLEAR_AISLE + PLANTER / 2
     planters = []
     for sgn in (-1, 1):   # inside the street door, either side of it
         edge = min(_glass_cross(plan, 1, sgn * p_across + d, True) for d in (-PLANTER / 2, PLANTER / 2))
-        planters.append((edge - glass_in() - CLEAR_AISLE - PLANTER / 2, sgn * p_across))
+        planters.append((edge - ring_in(plan) - CLEAR_AISLE - PLANTER / 2, sgn * p_across))
     zone_side = 1 if f.uv(((zone[0] + zone[2]) / 2, (zone[1] + zone[3]) / 2))[1] > 0 else -1
     pylon = None
     for j in sorted(site[JAMBS], key=lambda jb: -zone_side * sum(f.uv(p)[1] for p in jb["poly"])):

@@ -31,6 +31,8 @@ reads no section). Per tower:
   and clear;
 - the foot band END_GAP short of each end run's parts at both ends (b3, b1's measure);
 - the ring's roof flat at TERRACE_Z with nothing of the lobby's on it, and the Terraces row;
+- the ring's frame (brief 56 item 8, check_ring): its piers and the louvres between them as planned, the beam's
+  cap at the terrace's floor, every Ring and RingFrame model within CHUNK_CAP and the frame's part count;
 - the chunk caps, the names and signs, the street door facing away from the drum and its approach under the
   canopy;
 - the terrace, its hall and the open stair (seoul_towers_terrace_checks), and the terrace clear of the Stadium's rows
@@ -59,10 +61,12 @@ import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
+import seoul_towers_ring as TRING  # noqa: E402
+import seoul_towers_ring_plan as RGP  # noqa: E402
 import seoul_towers_terrace_names as T  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, AVATAR_H, CHAIR_DEPTH, CLEAR_AISLE, CLEAR_PRIMARY, EPS, FIN2_D, FLOOR_LOBBY, GLASS_T, KEY_ARRIVALS,
-    KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, KIND_ENTRANCE, LOBBY_H, CANOPY_T, MCOL, M_LIFT, M_LOBBY,
+    KEY_LIFTS, KEY_OPENINGS, KEY_TERRACES, KIND_ENTRANCE, LOBBY_H, CANOPY_T, MCOL, M_LIFT, M_LOBBY, M_RING,
     PATH_ROOT, PATH_SEP, PCOL, ROLE, RP, SET, STAND_Z, View, ccw, cell, clip, contains, hull, inside, overlap, reach,
     region_free_grid, vdot, vlen, vsub, vunit)
 from seoul_towers_lift import (  # noqa: E402
@@ -70,6 +74,8 @@ from seoul_towers_lift import (  # noqa: E402
 
 WALL_FIELDS = ("faceX", "inward", "door1Y", "pitch", "depth", "panelD", "bayWidth")   # b3: the same on every row
 SKY_PROBE_Z = ST.FLOOR         # any landing's height: the wall values mustn't depend on it
+RING_PIER_OAK = TRING.NAMES[RGP.KIND_OAK]   # a pier's oak halves' name: two halves outside the glass, two inside
+RING_OAK_PER_PIER = 4
 HASH_CELL = 32.0               # studs: the Stadium and Production rows' spatial hash for the overlap checks
 SELF_CELL = 16.0               # studs: the lobby's own parts' spatial hash for the self-overlap sweep
 JOINT_R = FIN2_D + GLASS_T     # a corner joint's reach from its run's corner: a mullion's depth and the glass
@@ -685,6 +691,43 @@ def check_counts(view, lobby, key):
              f"{key}: {len(parts)} parts in the lobby, every model within {ST.CHUNK_CAP}: {detail}")]
 
 
+def check_ring(view, plan, lobby, mine):
+    """Brief 56 item 8: the ring's frame as seoul_towers_ring_plan plans it: the piers and the louvres between them
+    (each built louvre on a planned spot, none on a pier), the beam's cap at the terrace's floor with its oak under
+    it, the Ring model and each RingFrame chunk within CHUNK_CAP, and the frame's part count."""
+    key = plan["key"]
+    piers = RGP.pier_spots(plan)
+    spots = RGP.louvre_spots(plan, piers)
+    names = {}
+    for i in mine:
+        names.setdefault(view.names.get(i, ""), []).append(i)
+    louvres = names.get(TRING.NAMES[TRING.LOUVRE], [])
+    built = [((view.aabb(i)[0] + view.aabb(i)[3]) / 2, (view.aabb(i)[1] + view.aabb(i)[4]) / 2) for i in louvres]
+    placed = all(min(vlen(vsub(c, p)) for p, _, _ in spots) <= SET for c in built) if len(spots) > 0 else False
+    on_pier = [c for c in built for p in piers if 0.0 <= vdot(vsub(p.at, c), p.n) <= RGP.PIER_D
+               and abs(vdot(vsub(c, p.at), p.t)) < RGP.PIER_W / 2]
+    _, oak_top, top = RGP.beam_z(plan)
+    caps = names.get(TRING.NAMES["beam_cap"], [])
+    oak = names.get(TRING.NAMES[TRING.BEAM], [])
+    capped = len(caps) > 0 and all(abs(view.aabb(i)[5] - top) <= SET for i in caps)
+    under = all(view.aabb(i)[5] <= oak_top + SET for i in oak)
+    per_model = {}
+    for i in mine:
+        name = view.models[view.col(i, "model") - 1][MCOL["name"]]
+        if name == M_RING or name.startswith(TRING.M_FRAME):
+            per_model[name] = per_model.get(name, 0) + 1
+    frame = sum(n for name, n in per_model.items() if name != M_RING)
+    piers_built = len(names.get(RING_PIER_OAK, [])) // RING_OAK_PER_PIER
+    detail = ", ".join("%s %d" % kv for kv in sorted(per_model.items()))
+    return [(piers_built == len(piers) and len(louvres) == len(spots) and placed and len(on_pier) == 0,
+             f"{key}: the ring's {piers_built} piers ({len(piers)} planned) and {len(louvres)} louvres between them "
+             f"({len(spots)} planned, {len(on_pier)} on a pier)"),
+            (capped and under, f"{key}: the ring beam's {len(caps)} cap pieces topped at the terrace's floor "
+                               f"{top}, its {len(oak)} oak lengths under them"),
+            (all(n <= ST.CHUNK_CAP for n in per_model.values()),
+             f"{key}: the ring's frame {frame} parts, every Ring model within {ST.CHUNK_CAP}: {detail}")]
+
+
 def check_entrance(plan):
     """The street door on the tower's far side from the drum: its outward normal pointing away from the drum's centre,
     its middle farther from it than the tower's centre."""
@@ -741,6 +784,7 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     out += check_band_ends(view, plan, mine)
     out += check_terrace(view, plan, mine, tables)
     out += check_counts(view, lobby, key)
+    out += check_ring(view, plan, lobby, mine)
     out += names_signs(view, lobby, key)
     out += check_entrance(plan)
     out += check_approach(view, plan, lobby, tables)

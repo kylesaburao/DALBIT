@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""A design tower's foot ring in the stadium wall's construction (brief 56 items 8 and 44), its rows:
+seoul_towers_lobby_design.build_design_lobby calls build() for each design tower. The plan is
+seoul_towers_ring_plan's (its docstring gives the section and the values); rows through s1's writer.
+
+What it builds, in chunk models RingFrame1, RingFrame2, ... (M_FRAME, stream default, at most CHUNK_CAP parts each,
+filled in build order) under the tower's Lobby model, one Meta per role (ROLES):
+- the piers: per pier its two halves (oak either side of the bronze core in the reveal), its two bronze shoes and their
+  brass bolt caps, and the pane closing the glass's slot over its inside half;
+- the louvres: oak, the fins' section, between the piers;
+- the ring beam: its oak lengths, the bronze cores at the stations, the Stainless shingle cap and the warm Glow line
+  under it with its Kit.Light.Soffit lights.
+The foot band, the glazing and the slabs round the ring stay seoul_towers_lobby_design's (which reads the plan's
+glass_cuts, shoe_half and slab_regions).
+
+API
+    build(rows, plan, lobby, metas) -> {role key: part count}: lobby the Lobby model's index; metas(role key) -> the
+        Meta row for ROLES[role key] (one per role, made by the caller)
+    M_FRAME, ROLES, NAMES: the chunk models' name prefix, the Meta roles, the parts' names
+"""
+import math
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import seoul_roof_edges as RE  # noqa: E402
+import seoul_rows as SR  # noqa: E402
+import seoul_towers as ST  # noqa: E402
+import seoul_towers_ring_plan as RP  # noqa: E402
+from seoul_towers_layout import (  # noqa: E402
+    D, DN, FIN_BRASS, FIN_FIN, FIN_GLASS, FIN_GLOW, FIN_OAK, FIN_STAINLESS, S, plate, vsub)
+
+# ---------------------------------------------------------------------------------------------------- names
+M_FRAME = "RingFrame"          # + 1, 2, ...: the ring's chunk models under the Lobby
+PIER, LOUVRE, BEAM, LIGHT = "pier", "louvre", "beam", "beam_light"   # role keys (none of the lobby's ROLE keys)
+ROLES = {PIER: "lobby_ring_pier", LOUVRE: "lobby_ring_louvre", BEAM: "lobby_ring_beam", LIGHT: "lobby_ring_light"}
+NAMES = {RP.KIND_OAK: "PierOak", RP.KIND_CORE: "PierCore", RP.KIND_SHOE: "PierShoe", RP.KIND_BOLT: "BoltCap",
+         RP.KIND_PANE: "PierPane", LOUVRE: "Louvre", BEAM: "BeamOak", "beam_core": "BeamCore",
+         "beam_cap": "BeamCap", LIGHT: "BeamLight"}
+FINISH = {RP.KIND_OAK: FIN_OAK, RP.KIND_CORE: FIN_FIN, RP.KIND_SHOE: FIN_FIN, RP.KIND_BOLT: FIN_BRASS,
+          RP.KIND_PANE: FIN_GLASS}
+FLAGS = {RP.KIND_OAK: S, RP.KIND_CORE: S, RP.KIND_SHOE: S, RP.KIND_BOLT: D, RP.KIND_PANE: S}
+PLATE_MAX = 9                  # the most parts plate() makes of one convex piece (three bands of a box and two wedges)
+
+
+class Chunks:
+    """The ring's chunk models: a group goes in the current chunk while it has room for its bound."""
+
+    def __init__(self, rows, lobby):
+        self.rows, self.lobby = rows, lobby
+        self.models, self.count = [], 0
+
+    def take(self, bound):
+        if len(self.models) == 0 or self.count + bound > ST.CHUNK_CAP:
+            self.models.append(self.rows.model("%s%d" % (M_FRAME, len(self.models) + 1), self.lobby,
+                                               SR.STREAM_DEFAULT))
+            self.count = 0
+        self.count += bound
+        return self.models[-1]
+
+    def settle(self, bound, used):
+        """The group took `used` of its `bound`."""
+        self.count -= bound - used
+
+
+def _yaw(t):
+    return math.degrees(math.atan2(t[1], t[0]))
+
+
+def _yaw_long(poly):
+    n = len(poly)
+    a, b = max(((poly[k], poly[(k + 1) % n]) for k in range(n)),
+               key=lambda e: math.hypot(*vsub(e[1], e[0])))
+    return _yaw(vsub(b, a))
+
+
+def _plate(rows, chunks, poly, z0, z1, yaw, name, **kw):
+    model = chunks.take(PLATE_MAX)
+    parts = plate(rows, poly, z0, z1, yaw, model=model, **kw)
+    chunks.settle(PLATE_MAX, len(parts))
+    for part in parts:
+        rows.name(part, name)
+    return parts
+
+
+def _pier(rows, chunks, plan, pier, meta):
+    solids = RP.pier_parts(plan, pier)
+    model = chunks.take(len(solids))
+    for s in solids:
+        if s.kind == RP.KIND_BOLT:
+            c = RP.centroid(s.poly)
+            part = rows.member(c[0], c[1], s.z0, c[0], c[1], s.z1, RP.BOLT_D, RP.BOLT_D, shape=SR.SHAPE_CYL,
+                               finish=FINISH[s.kind], meta=meta, flags=FLAGS[s.kind], model=model)
+        else:
+            part = plate(rows, s.poly, s.z0, s.z1, _yaw(pier.t), finish=FINISH[s.kind], meta=meta,
+                         flags=FLAGS[s.kind], model=model)[0]
+        rows.name(part, NAMES[s.kind])
+    return len(solids)
+
+
+def build(rows, plan, lobby, metas):
+    chunks = Chunks(rows, lobby)
+    piers = RP.pier_spots(plan)
+    count = {PIER: 0, LOUVRE: 0, BEAM: 0, LIGHT: 0}
+    for pier in piers:
+        count[PIER] += _pier(rows, chunks, plan, pier, metas(PIER))
+    rd = plan["ring"]
+    top = RP.beam_z(plan)[0]
+    for p, nrm, z0 in RP.louvre_spots(plan, piers):
+        model = chunks.take(1)
+        part = rows.box(p[0], p[1], (z0 + top) / 2, rd["fin_d"] - RP.SET, rd["fin_t"], top - z0, _yaw(nrm),
+                        finish=FIN_OAK, meta=metas(LOUVRE), flags=S, model=model)
+        rows.name(part, NAMES[LOUVRE])
+        count[LOUVRE] += 1
+    b = RP.beam(plan, piers)
+    kw = dict(meta=metas(BEAM), flags=S)
+    for poly, z0, z1 in b.lengths:
+        count[BEAM] += len(_plate(rows, chunks, poly, z0, z1, _yaw_long(poly), NAMES[BEAM], finish=FIN_OAK, **kw))
+    cz0, cz1 = RP.core_z(plan)
+    for poly in b.cores:
+        count[BEAM] += len(_plate(rows, chunks, poly, cz0, cz1, _yaw_long(poly), NAMES["beam_core"], finish=FIN_FIN,
+                                  **kw))
+    for poly, z0, z1 in b.caps:
+        count[BEAM] += len(_plate(rows, chunks, poly, z0, z1, _yaw_long(poly), NAMES["beam_cap"],
+                                  finish=FIN_STAINLESS, **kw))
+    under = RP.beam_z(plan)[0]
+    for n, poly in enumerate(b.lights):
+        parts = _plate(rows, chunks, poly, under - RP.LIGHT_T, under, _yaw_long(poly), NAMES[LIGHT], finish=FIN_GLOW,
+                       meta=metas(LIGHT), flags=DN)
+        if n in b.lit:
+            rows.light(parts[0], RE.LINE_LIGHT_KIND, RE.LINE_LIGHT_FACE, 0, 0, 0, RE.NO_COLOUR)
+        count[LIGHT] += len(parts)
+    return count
