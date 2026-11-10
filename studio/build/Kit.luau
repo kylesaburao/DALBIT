@@ -8445,8 +8445,8 @@ Kit.LaserRigNames = table.freeze({
 })
 do
 	local CL = Kit.ClubLife
-	-- a venue crowd's flow, dancers a second through its entrances and exits: slow, so ECLIPSE's arrivals never bunch
-	-- at its one service lift's door; the stadium takes ECLIPSE's (brief 42 answer 143)
+	-- ECLIPSE's crowd flow, dancers a second through its entrances and exits: slow, so its arrivals never bunch at its
+	-- one service lift's door; the stadium leaves at ECLIPSE's rate (brief 42 answer 143) and arrives at its own
 	local ARRIVE_RATE, LEAVE_RATE = 0.25, 0.5
 	-- the stadium's DJs: the headliner and the six hype DJs, by their look names in RaveLookData's DJ_LOOKS
 	local STADIUM_CAST = table.freeze({
@@ -8752,7 +8752,8 @@ do
 		-- reads them): the heads' reach and tilt cap and the lasers' reach (brief 42), the heads' cones and floor patches
 		-- and the lasers' width, brightness and glow (brief 44), each field's unit and reason beside it. Beat: every
 		-- value ShowBeat's, published on its Configuration (VenueConfig). Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
-		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
+		-- its own (brief 59 item 1); LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim
+		-- falloff) ECLIPSE's; Spread, its floor spots from the stage out (FloorSpots.spread); Looks,
 		-- the stadium's look data (studio/club/RaveLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
 		-- and the six hype DJs by their look names in RaveLookData's DJ_LOOKS; Rotation, the set kind (brief 53: the DJs on
 		-- stage play back to back at one of the two DJ sets, the one playing passing at every track,
@@ -8914,22 +8915,27 @@ do
 			Crowd = table.freeze({
 				Runner = true,
 				Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
-				ArriveRate = ARRIVE_RATE,
+				-- dancers a second through its four gates: Full in about 2 minutes (brief 59 item 1, the user: "About 2
+				-- minutes")
+				ArriveRate = 1,
 				LeaveRate = LEAVE_RATE,
 				Looks = "RaveLookData",
 				StartDancing = CL.StartDancing,
 				-- floor spots a drift may range over per dancer: at the Low count, every spot Spread makes (a dancer's own and
 				-- its Pod, for each of the Full count), so every level's dancers have their pods to drift over
 				DriftRoom = 10,
-				-- the crowd's spots over the floor (FloorSpots.spread; brief 46 item 70, the user: "Spread across the floor"):
-				-- no band at the stage's front, walkers pass between the dancers, and a smaller crowd is a thinner one
+				-- the crowd's spots over the floor (FloorSpots.spread; brief 59 item 1, the user: "Fill from the stage out"):
+				-- arrivals take the spots nearest the stage first, packed there and looser further out, so a part-full
+				-- crowd packs round the stage and Full reaches Outer; walkers pass between the dancers (brief 46 item 70)
 				Spread = table.freeze({
 					-- studs from the floor's centre every spot keeps inside, the rim's rails cleared by CL.SpotInset;
 					-- the spots start at the floor's InnerR (the podium's edge) plus CL.SpotInset
 					Outer = 196,
-					-- studs: the spacing a dancer keeps at the floor's inner edge and at Outer, a falloff so the front
-					-- stays denser
-					Near = 12,
+					-- the local spacing's falloff from the spots' inner edge (Near) to Outer (Far): the draw scores each
+					-- gap over it, so only Far over Near shapes the crowd and the count sets the scale. Near is low, so
+					-- the crowd packs tight at the stage (the user) and loosens toward the back, while walkers still
+					-- get through between any two dancers (brief 46 item 70; floorspots checks it)
+					Near = 4,
 					Far = 40,
 					-- draws a dancer's spot is the best of: enough for an even spread with no grid in it
 					Candidates = 40,

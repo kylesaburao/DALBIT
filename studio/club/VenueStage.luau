@@ -12,7 +12,8 @@
 --       --   its looks (entry.Crowd.Looks, VenueLooks.list: the crowd list for the dancers, the DJ list for the cast);
 --       --   the crowd (Crowd.Runner on): a VenueCrowd runner on the geometry's Floor (VenueRun.crowd's spots), through its
 --       --   Entrances and Exits, at the venue's crowd level (VenueSignals.level), its bodies in Workspace.<Names.Crowd>,
---       --   walked on the navmesh (NpcWalk) and dancing through the venue's controller from its arrival (VenueDance):
+--       --   each built on a thread of its own so the venue's tick never waits on a build (VenueBuilds), walked on the
+--       --   navmesh (NpcWalk) and dancing through the venue's controller from its arrival (VenueDance):
 --       --   its moves by ClubDance's draw at the music's tempo and on its beat, a new one every Kit.ClubLife.MoveChange,
 --       --   moments, pairs and glowsticks at ECLIPSE's shares, its sticks gone as it walks out; its drift over the floor's
 --       --   spots (VenueFloor, up to Crowd.DriftRoom spots a dancer), pushed off its spot it walks back, all on ECLIPSE's one
@@ -69,6 +70,7 @@ local N = require("./ClubLifeNames")
 local Speech = require("./ClubLifeSpeech")
 local Venue = require("./ClubLifeVenue")
 local Music = require("./ClubLifeMusic")
+local VenueBuilds = require("./VenueBuilds")
 local VenueConfig = require("./VenueConfig")
 local VenueCrowd = require("./VenueCrowd")
 local VenueDance = require("./VenueDance")
@@ -390,7 +392,20 @@ local function startCrowd(st: Stage, looks: { Look })
 		warn = st.warn,
 		connections = st.connections,
 	})
-	local runner = VenueCrowd.new({
+	local runner: VenueCrowd.Runner? = nil
+	-- each body built on its own thread: the tick never waits on a build
+	local adapter = VenueBuilds.wrap(floor.adapter, {
+		spawn = function(fn: () -> ())
+			task.spawn(fn)
+		end,
+		lost = function(body: VenueCrowd.Body)
+			if runner ~= nil then
+				runner:lost(body)
+			end
+		end,
+		warn = st.warn,
+	})
+	local crowd = VenueCrowd.new({
 		id = data.id,
 		levels = SHOW.Level,
 		counts = data.counts,
@@ -405,13 +420,14 @@ local function startCrowd(st: Stage, looks: { Look })
 		enabled = st.alive,
 		tick = st.tick,
 		free = floor.free,
-		adapter = floor.adapter,
+		adapter = adapter,
 		warn = st.warn,
 	})
-	runner:start()
+	runner = crowd
+	crowd:start()
 	local stopSteps = st.tick(st.dance.step)
 	table.insert(st.stops, function()
-		runner:stop()
+		crowd:stop()
 		stopSteps()
 	end)
 end
