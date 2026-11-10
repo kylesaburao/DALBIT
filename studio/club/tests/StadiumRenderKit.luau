@@ -318,6 +318,7 @@ export type World = {
 	vecNear: any,
 	vecOf: any,
 	venue: any,
+	venueConfig: any,
 	wallStub: any,
 	warnedWith: any,
 	washedFrame: any,

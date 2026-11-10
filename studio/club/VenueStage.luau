@@ -27,6 +27,8 @@
 --       --   the DJ playing's DjSlot for DjGear: DjDeck at the stand it stands at (its deck), DjWalking on a walk; any
 --       --   other DJ has no slot, so no gear acts. The role passes at each track (VenueDjs' role): the DJ taking it
 --       --   plays one of Kit.ClubLife.DjLoops, the DJ leaving it one of its Dances, each set going as it stands;
+--       --   the stage on the venue's Configuration for the DJ front lights (VenueDjs' stage): Kit.ShowVenueAttr's DjStand
+--       --   (the stand playing) then DjSet (the set's plan number), set on a change (warned with no Configuration);
 --       --   the mix's state on the venue's Configuration for DjGear, on the music tick: DjOnAir and DjMixEnd (DjMix over
 --       --   its own cue clock and ClubLifeMusic.swapAt, as ClubLifeMusic's drop tick does for ECLIPSE; with no
 --       --   Configuration, warned, no mix state, so the headliner's mix never reads a player);
@@ -138,6 +140,7 @@ local REASON = table.freeze({
 	NoRoute = "the DJ swap route can't be built from the plan: no swaps, the DJs on stage stay as they are",
 	NoDoor = "the green room's door leaf was not found: swapping DJs walk without holding it",
 	NoMix = "the venue has no published Configuration: the DJs' gear gets no mix state",
+	NoStage = "the venue's Configuration is not published: its DJ front lights get no stage, and every one plays",
 })
 
 -- a quiet walk: this module warns a failed leg once and sets the body on its end
@@ -550,6 +553,15 @@ local function djAdapters(st: Stage): VenueDjs.Adapters<Look, Npc>
 					markRole(npc, false) -- on a walk: its slot follows the role
 				end
 			end
+		end,
+		stage = function(set: number, stand: number)
+			local config = st.config
+			if config == nil then
+				st.warn(REASON.NoStage, st.entry.Id)
+				return
+			end
+			config:SetAttribute(Kit.ShowVenueAttr.DjStand, stand)
+			config:SetAttribute(Kit.ShowVenueAttr.DjSet, set)
 		end,
 		trackChanged = subscribe(st.dance.onTrack),
 		onDrop = subscribe(st.dance.onDrop),
