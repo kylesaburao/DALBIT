@@ -7194,13 +7194,13 @@ metres (plan studs = m / 0.3) and degrees (CCW from archive east) here.
 Built          In the generated plan, without the forks: 11,035 parts
                (10,623 structural and locked): the outer wall 3,301, floor
                2,215, drum and concourse 2,382, entrances 1,813 (the inner
-               wall's 1,035 among them), DJ platform 1,231; 31 signs. The
-               forks add about 2,200 parts (to be confirmed). Models and
-               lights in all, with the forks: to be confirmed. The lit lines
-               are Glow strips, the forks' show lines Tower white; real
-               lights in the concourse's coves, the lobby, the
-               DJ sets, under the ring beam (40 Kit.Light.Soffit) and on the
-               forks (45 Kit.Light.GardenUplight).
+               wall's 1,035 among them), the lobby ceiling 93, DJ platform
+               1,231; 31 signs. The forks add about 2,200 parts (to be
+               confirmed). Models and lights in all, with the forks: to be
+               confirmed. The lit lines are Glow strips, the forks' show
+               lines Tower white; real lights in the concourse's coves, the
+               lobby, the DJ sets, under the ring beam (40 Kit.Light.Soffit)
+               and on the forks (45 Kit.Light.GardenUplight).
 Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                -0.5, from the stage pit's edge (r 8.25) to the drum (r 75.0).
                The audience floor (answer 58) is BlackStone to r 66.6 in
@@ -7222,12 +7222,13 @@ Drum           Drum01..06 (answers 15, 57; brief 56 items 12, 36, 39): the
                the slab to the concourse roof's top (9.0, 30 studs), the
                solid oak base: per facet a kick to the piers' shoes, a panel
                to 8.0 and a lintel, the oak stopping at each grade pier's
-               faces and, on every other bay line, round a bronze core
-               showing as a reveal (the roof edge's jointing); under the
-               arch it stops at the arch beam. Glass only at the exits and
-               the arrival (Entrances). Outside it the lit foot band (a
-               BlackStone plinth, a Glow strip behind a stone lip) washes
-               the piers and louvres, stopping round each grade pier's shoe.
+               faces and, on each bay line with no grade pier, round a
+               bronze core showing as a reveal (the roof edge's jointing);
+               under the arch it stops at the arch beam. Glass only at the
+               exits and the arrival (Entrances). Outside it the lit foot
+               band (a BlackStone plinth, a Glow strip behind a stone lip)
+               washes the piers and louvres, stopping round each grade
+               pier's shoe.
                Six end screens (answer 106): sill, glass, head and a
                Stainless mullion a bay line in the glazing line over each
                terrace end's bays, from the terrace floor (12.0, 40 studs)
@@ -7273,12 +7274,13 @@ Wall           Wall01..06 (brief 56, the user: "Wall carries the roof"): the
                tied to it by an oak tie.
 Forks          WallForks<A><B>NN (seoul_stadium_wall_forks; brief 56 items 3,
                14, 42, 45): 45 forks, only under the roof's three mouth edge
-               beams, none over a joint. From each pier's head two oak
-               branches (2.4 by 4.8 studs, the roof's rib at 1.5 times) lean
-               out to the edge beam over the next pier each way, the mouth
-               ends leaning outward like the roof's springs (at most 64
-               degrees from vertical, at the arrival mouth's SKY GATE end):
-               84 branches, the 6 end branches whose landing falls past a
+               beams, none over a joint. On the ring beam at each pier
+               bearing outside the joints, two oak branches (2.4 by 4.8
+               studs, the roof's rib at 1.5 times) lean out to the edge beam
+               over the next pier bearing each way, the mouth ends leaning
+               outward like the roof's springs (at most 64 degrees from
+               vertical, at the arrival mouth's SKY GATE end): 84
+               branches, the 6 end branches whose landing falls past a
                beam's end faces not built. Neighbours cross at mid-pitch in
                42 nodes in the roof's style: a bronze plate on each face
                with brass bolt caps and oak tenon ends, packed bronze plates
@@ -7346,8 +7348,10 @@ Joints         GalleryA (90), GalleryB (330), GalleryC (210) (answers 88 to
                seam. Inside it there is no glazing and no foot band. Over it
                (brief 56 item 34), at the tower's ring top (12.0, 40 studs)
                over s4's double-height lobby, the wall's joint beam carries
-               five joint piers and the louvres up to the ring beam, with no
-               fork above; the tower ring's beam butts it at NEEDLE's and
+               five joint piers up to the ring beam, with no fork above;
+               between them the end screens fill the bays over each terrace
+               end, the louvres only the bays between the two screens. The
+               tower ring's beam butts the joint beam at NEEDLE's and
                SKY GATE's ends (GUST's stops on its end line). The archive's
                bronze portal jambs stand free in the shared lobby.
                The two exits inside keep their records and their 출구 EXIT n
@@ -7942,11 +7946,11 @@ Foot ring      Round each base up to the terrace's floor (TERRACE_Z, 40), in
                round it. Its roof, at TERRACE_Z, is the terrace's floor.
 Terrace        In progress (answers 96 to 107): a walkable planted horseshoe
                24 studs out that skips the drum side, behind a waist-high
-               glass rail with a planter strip, closed at each end by a glass
-               screen behind the drum's louvres; an open stair from the lobby
-               through a glass door, and the lift stop 3층 테라스 TERRACE
-               (storey 3, Kit.Lifts.TowerFloors.Terrace). The Terraces table
-               holds its plan.
+               glass rail with a planter strip, closed at each end by the
+               drum's glass end screen between its piers; an open stair from
+               the lobby through a glass door, and the lift stop 3층 테라스
+               TERRACE (storey 3, Kit.Lifts.TowerFloors.Terrace). The
+               Terraces table holds its plan.
 Sky floors     NEEDLE: the crown's clear-glass room at 800 m (its glass band
                reads as the lit ring), storey 200. GUST: 850 m, in a clear
                band of the facade, storey 213. Each has a bar of 6 to 8
