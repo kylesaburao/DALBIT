@@ -877,7 +877,7 @@ test("the stadium's cone values are ECLIPSE's, and the pool's brightness its own
 end)
 
 test(
-	"the real Kit's stadium entry sets every brief 44 field with no warning and draws cones; ECLIPSE's none",
+	"the real Kit's stadium entry sets every brief 44 field with no warning and draws cones; ECLIPSE draws none",
 	function()
 		local entry = Kit.ShowVenues.hanmadang
 		local raw = (entry.Beams :: unknown) :: { [string]: unknown }
@@ -893,7 +893,7 @@ test(
 		assert(b.headRange ~= nil and b.headTiltMax ~= nil, "the stadium's head limits")
 		assert(VenueBeams.hasCones(b), "the stadium draws no cones")
 		local eclipse = VenueBeams.of(Kit.ShowVenues.eclipse, warn)
-		assert(rawequal(eclipse, VenueBeams.NONE), "ECLIPSE's beams are not NONE")
+		eq(eclipse.coneRefresh, raw.ConeRefresh, "ECLIPSE's ConeRefresh (the stadium's)")
 		assert(not VenueBeams.hasCones(eclipse), "ECLIPSE draws cones")
 		eq(#lines, 0, "warnings after ECLIPSE")
 	end
