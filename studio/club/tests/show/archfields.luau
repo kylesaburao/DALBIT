@@ -3,7 +3,7 @@
 -- checks and layout, every field on a rig of two rings (different radii, opposite directions), an 8-sample path and a
 -- 1-sample path (levels in [floor, intensity], accent shares in [0, 1] and all 1 under allAccent, deterministic and
 -- seekable), ring wrap continuity, counter_rotation's opposite senses, barfill's monotone fill, alternate's banks by
--- index, the cue-edge fades, reduced motion, the flash gate, the onsets, the wash, the strobe and the no-allocation
+-- index, the cue-edge fades, reduced motion, the flash gate, the onsets (naming the domains given), the wash, the strobe and the no-allocation
 -- frame path. Run from the repo root:
 --     luau studio/club/tests/show/archfields.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The params are the
@@ -494,7 +494,7 @@ test("a rejected onset holds the impact at the floor; the gate sees the onsets' 
 	end
 end)
 
-test("onsets: stable ids inside the cue, only for flashing fields", function()
+test("onsets: stable ids inside the cue, only for flashing fields, naming the domains given", function()
 	local p = params()
 	for _, field: ArchField in ALL_FIELDS do
 		local a, b = {}, {}
@@ -518,6 +518,13 @@ test("onsets: stable ids inside the cue, only for flashing fields", function()
 		ArchFields.onsets(row(FIELD.ConcentricImpact), p, CUE_START, CUE_END, beatTime, {}) == 4,
 		"one impact a period"
 	)
+	local named: { Onset } = {}
+	local ids = { "ring_a", "ring_b" }
+	ArchFields.onsets(row(FIELD.ConcentricImpact), p, CUE_START, CUE_END, beatTime, named, ids)
+	check(#named > 0, "no impact onsets")
+	for _, onset in named do
+		check(onset.emitters == ids, "an onset doesn't name the domains it was given")
+	end
 	p.strobe = false
 	check(ArchFields.onsets(row(FIELD.Clockwork), p, CUE_START, CUE_END, beatTime, {}) == 0, "clockwork without strobe")
 end)

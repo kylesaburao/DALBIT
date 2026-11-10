@@ -20,7 +20,9 @@
 --     through Compositor.composeScalar under hardMax. So a family's ceiling (CompiledCue.cap, MACHINE's moves), a
 --     dark word's ceiling, a freeze's held look and a fade that has taken the cue away drop the pulse;
 --   - one onset covers every group shown pulsing at one instant: its tag joins those groups in a fixed order (A before
---     B; alternating by groupCount, then group), and a single-group kind's tag is ID.All;
+--     B; alternating by groupCount, then group), and a single-group kind's tag is ID.All. Its emitters are those
+--     groups' heads, each by its manifest Fixture.id in manifest order, so the guard limits each head on its own and
+--     an alternation (alternating, paired, HAMMER's A and B) never takes another group's turn (brief 55 items 6 and 7);
 --   - only beats the clock can reach are listed: [firstBeat, last knot's beat) of the beat map, inside the cue's
 --     [startBeat, endBeat). time is BeatMap.timeAt of the pulse's beat, in song seconds.
 -- Ids: cue id, tag and index joined by ID.Separator. The index is n on the grid kinds and level ID.Level position
@@ -228,19 +230,40 @@ local function channelsOf(c: Compiled, plan: CuePlan): { Channel }
 	return out
 end
 
+-- the fixture ids of the channels' members, in manifest order, frozen: the heads that flash on one onset
+local function emittersOf(c: Compiled, channels: { Channel }): { string }
+	local members: { number } = {}
+	for _, channel in channels do
+		for _, i in channel.members do
+			table.insert(members, i)
+		end
+	end
+	table.sort(members)
+	local ids: { string } = table.create(#members)
+	for k, i in members do
+		ids[k] = c.fixtures[i].fixture.id
+	end
+	return table.freeze(ids)
+end
+
 local function onset(
 	out: { Onset },
-	map: BeatMap,
+	probe: Probe,
 	cue: ScoreCue,
-	tag: string,
+	shown: { Channel },
 	index: string,
 	beat: number,
 	rank: number
 )
-	local time = BeatMap.timeAt(map, beat)
+	local time = BeatMap.timeAt(probe.c.map, beat)
 	if time ~= nil then
-		local id = cue.id .. ID.Separator .. tag .. ID.Separator .. index
-		table.insert(out, table.freeze({ id = id, time = time, priority = rank }))
+		local tags: { string } = table.create(#shown)
+		for k, channel in shown do
+			tags[k] = channel.tag
+		end
+		local id = cue.id .. ID.Separator .. table.concat(tags, ID.Joiner) .. ID.Separator .. index
+		local emitters = emittersOf(probe.c, shown)
+		table.insert(out, table.freeze({ id = id, time = time, priority = rank, emitters = emitters }))
 	end
 end
 
@@ -249,22 +272,22 @@ local function reach(map: BeatMap, cue: ScoreCue): (number, number)
 	return math.max(cue.startBeat, map.firstBeat), math.min(cue.endBeat, map.firstBeat + #map.times - 1)
 end
 
--- the tags of the channels pulsing at count m that the frame shows at beat
-local function shownTags(
+-- the channels pulsing at count m that the frame shows at beat, in the tag order
+local function shownChannels(
 	probe: Probe,
 	channels: { Channel },
 	m: number,
 	beat: number,
 	pulse: Pulse,
 	cueEnd: number
-): { string }
-	local tags: { string } = {}
+): { Channel }
+	local shown: { Channel } = {}
 	for _, channel in channels do
 		if m % channel.cycle == channel.residue and shows(probe, channel.members, beat, pulse.width, cueEnd) then
-			table.insert(tags, channel.tag)
+			table.insert(shown, channel)
 		end
 	end
-	return tags
+	return shown
 end
 
 -- the pulse starts on the grid b0 + n base, each where the frame's subdivision there starts a pulse it shows
@@ -278,9 +301,9 @@ local function gridOnsets(out: { Onset }, probe: Probe, plan: CuePlan, pulse: Pu
 		local e = if beat >= lo then CueFrame.every(probe.c, plan, beat, probe.comfort) else nil
 		local step = if e ~= nil then math.floor(e / base + 0.5) else 0
 		if step > 0 and n % step == 0 then
-			local tags = shownTags(probe, channels, n // step, beat, pulse, cue.endBeat)
-			if #tags > 0 then
-				onset(out, map, cue, table.concat(tags, ID.Joiner), tostring(n), beat, pulse.rank)
+			local shown = shownChannels(probe, channels, n // step, beat, pulse, cue.endBeat)
+			if #shown > 0 then
+				onset(out, probe, cue, shown, tostring(n), beat, pulse.rank)
 			end
 		end
 		n += 1
@@ -301,7 +324,7 @@ local function eventOnsets(out: { Onset }, probe: Probe, plan: CuePlan, pulse: P
 			local e = if beat >= lo and beat < hi then CueFrame.every(probe.c, plan, beat, probe.comfort) else nil
 			local picked = e ~= nil and Envelopes.fired(spec.envelope, e) == beats
 			if picked and shows(probe, lit.members, beat, pulse.width, cue.endBeat) then
-				onset(out, map, cue, ID.All, level .. ID.Level .. j, beat, pulse.rank)
+				onset(out, probe, cue, { lit }, level .. ID.Level .. j, beat, pulse.rank)
 			end
 		end
 	end

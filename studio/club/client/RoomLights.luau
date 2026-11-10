@@ -40,14 +40,17 @@
 --     beats are input's phrase) and evaluates each family whose switch is on, Show/Lasers and Show/ArchFields, each
 --     with its gate (a stab or an impact the gate refuses holds at the floor; a row the generator refuses gives false
 --     for the frame, warned once). Then today's cap, the final one: a sample rising faster than full scale over
---     input.rampGap seconds (the floor, whatever the cap) is an onset, and a projector's or domain's onset jumps only a
---     flash gap (1 / input.flashMaxRate) after its last one; else its rising samples ramp at full scale a rampGap. The
+--     input.rampGap seconds (the floor, whatever the cap) is an onset, and a projector's or domain's onset jumps only when
+--     its own flash limiter takes it (FlashGuard.emitter at input.flashMaxRate, keyed FlashGuard.emitterKey of its family
+--     and id, the keys the room's flash plan gives it), at least 1 / input.flashMaxRate after its last flash by the
+--     room's frame clock; else its rising samples ramp at full scale a rampGap. The
 --     capped levels are written back into the frames
 --     (each ray's intensity, 0 for an invalid ray; each domain's levels). Returns which families the frames drive.
 -- Allocation: new allocates; step allocates nothing.
 -- Test: studio/club/tests/show/room_lights.luau.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RoomLights. Mirror of studio/club/client/RoomLights.luau.
 local ArchFields = require("./Show/ArchFields")
+local FlashGuard = require("./Show/FlashGuard")
 local Lasers = require("./Show/Lasers")
 local RoomNames = require("./Show/RoomNames")
 local RoomTypes = require("./Show/RoomTypes")
@@ -101,8 +104,9 @@ export type Input = {
 	rampGap: number,
 	dt: number,
 }
--- one projector's or domain's cap: each sample's shown and wanted level and its last onset (seconds of frames)
-type Limit = { shown: { number }, want: { number }, onset: number }
+-- one projector's or domain's cap: each sample's shown and wanted level and its flash limiter key
+-- (FlashGuard.emitterKey of its family and id)
+type Limit = { shown: { number }, want: { number }, key: string }
 export type Room = {
 	deps: Deps,
 	context: RoomContext,
@@ -114,6 +118,7 @@ export type Room = {
 	archById: { [string]: ArchFrame },
 	laserLimits: { Limit },
 	archLimits: { Limit },
+	flashes: FlashGuard.EmitterState,
 	clock: number,
 }
 
@@ -122,6 +127,10 @@ local RoomLights = {}
 -- the reasons warned
 local REFUSED = "a room row was refused; today's room plays this family"
 local NO_RIG = "a family's records or tuning were refused; today's room plays it in every scene"
+
+local FAMILY = RoomNames.RoomFamily
+-- a limiter's last flash before its first: far enough back that the first flash is always free
+local NO_FLASH = -math.huge
 
 -- the ids this module gives: a projector's prefix
 RoomLights.Id = table.freeze({ Projector = "laser_" })
@@ -238,8 +247,11 @@ function RoomLights.isAccent(role: ColourRole): boolean
 	return role == RoomNames.ColourRole.Accent
 end
 
-local function limitOf(n: number): Limit
-	return { shown = table.create(n, 0), want = table.create(n, 0), onset = -math.huge }
+-- a projector's or domain's cap over n samples, its limiter key entered in flashes as free (so a step's first flash
+-- allocates nothing)
+local function limitOf(n: number, key: string, flashes: FlashGuard.EmitterState): Limit
+	flashes[key] = NO_FLASH
+	return { shown = table.create(n, 0), want = table.create(n, 0), key = key }
 end
 
 -- the reason a family's rig or tuning was refused (nil: both taken), from their generator's Outcomes
@@ -290,15 +302,16 @@ function RoomLights.new(deps: Deps): Room
 	local laserRig, archRig = laserRigOf(deps), archRigOf(deps)
 	local lasers: { LaserFrame } = if laserRig ~= nil then Lasers.frames(laserRig) else {}
 	local arch: { ArchFrame } = if archRig ~= nil then ArchFields.frames(archRig) else {}
+	local flashes = FlashGuard.emitters()
 	local laserById, laserLimits = {}, {}
 	for _, f in lasers do
 		laserById[f.projectorId] = f
-		table.insert(laserLimits, limitOf(#f.rays))
+		table.insert(laserLimits, limitOf(#f.rays, FlashGuard.emitterKey(FAMILY.Lasers, f.projectorId), flashes))
 	end
 	local archById, archLimits = {}, {}
 	for _, f in arch do
 		archById[f.domainId] = f
-		table.insert(archLimits, limitOf(#f.levels))
+		table.insert(archLimits, limitOf(#f.levels, FlashGuard.emitterKey(FAMILY.Architecture, f.domainId), flashes))
 	end
 	local context: RoomContext = {
 		songTime = 0,
@@ -324,6 +337,7 @@ function RoomLights.new(deps: Deps): Room
 		archById = archById,
 		laserLimits = laserLimits,
 		archLimits = archLimits,
+		flashes = flashes,
 		clock = 0,
 	}
 end
@@ -343,7 +357,6 @@ end
 
 -- today's cap on one projector's or domain's wanted levels (lim.want, filled by the caller), into lim.shown
 local function limit(room: Room, lim: Limit, input: Input)
-	local gap = 1 / input.flashMaxRate
 	local ramp = input.dt / input.rampGap
 	local shown, want = lim.shown, lim.want
 	local rising = false
@@ -353,10 +366,7 @@ local function limit(room: Room, lim: Limit, input: Input)
 			break
 		end
 	end
-	local jump = rising and room.clock - lim.onset >= gap
-	if jump then
-		lim.onset = room.clock
-	end
+	local jump = rising and FlashGuard.emitter(room.flashes, lim.key, room.clock, input.flashMaxRate)
 	for i, w in want do
 		shown[i] = if jump or w <= shown[i] + ramp then w else shown[i] + ramp
 	end
