@@ -1,33 +1,33 @@
-"""The Seoul 2100 stadium's finned drum and concourse hall (brief 42, s2; answers 14, 15, 18, 55 to 57, 88, 89, 99 and
-106): their rows on
-a seoul_rows writer, from the archive's stadium.* objects (read through ctx) and the shared values in
+"""The Seoul 2100 stadium's drum and concourse hall (brief 42, s2; answers 14, 15, 18, 55 to 57, 88, 89, 99 and 106;
+brief 56 items 12, 36 and 39): their rows on a seoul_rows writer, from the archive's stadium.* objects (read through ctx) and the shared values in
 seoul_stadium_dims.
 
 What it owns
 - Drum01..DrumNN (SECTORS equal angular sectors from archive 0 degrees, Atomic, parent 0):
-  - the glazing line (stadium.perimeter_fascia.*): one bay per facet of the dims.RING_FACETS-gon, dims.SLAB_TOP to
-    dims.CONCOURSE_CLEAR: a sill, glass below and above a transom, a head, and a Stainless mullion on each bay line.
-    A bay keeps its archive arc's id; a bay in the archive's gaps takes HOUSE_ID % (H_GLAZING, n), n its facet's
-    number from 1. Partial bays stop at each opening's glazing edge (opening_spans); a part bay narrower than
-    MIN_PANEL_W is one Stainless filler. The arcs the facade omits (seoul_stadium.omitted) are not built.
-  - the end screens (seoul_stadium_joints.screens): over each terrace end's bays, in the glazing line behind the fins,
-    from the terrace's floor to dims.DRUM_TOP: a sill, glass and a head per bay and a Stainless mullion on each bay
-    line, so no player steps between the fins onto the drum.
-  - the fins (answer 57): FINS_PER_BAY radial Stainless blades a bay, dims.FIN_R0 to dims.FIN_R1, FIN_T thick, from
-    the foot band to the cornice. Over an exit or the arrival a fin starts at the opening's head plus
-    dims.OPENING_FRAME; over a joint at its tower's ring top (seoul_stadium_joints.fin_bases: answer 89's wrap, rising
-    from s4's double-height lobby in the crescent below).
-  - the foot band: a BlackStone plinth under the fins, and in front of them a Glow strip behind a stone lip that
-    hides it, washing the fins upward; it stops at the exits, the arrival and the joints.
-  - the cornice: a Stainless ring beam over the fin tops up to dims.DRUM_TOP, with a Glow line on its outer face,
-    full round.
-  - the arch (answer 55): a lit band in the glazing line (Stainless lips round a recessed Glow line), its underside
-    springing at dims.ARCH_SPRING_Z where the foot rings of the towers at ARCH_FROM and ARCH_TO meet the drum
+  - the oak base (brief 56 item 36) in the glazing line (stadium.perimeter_fascia.*): per facet of the
+    dims.RING_FACETS-gon, from dims.SLAB_TOP to dims.CONCOURSE_ROOF_TOP, solid Oak in three courses: a kick up to the
+    piers' shoes' top (pier_shoe_top), a panel to dims.CONCOURSE_CLEAR and a lintel to the concourse roof's top. A bay
+    keeps its archive arc's id; a bay in the archive's gaps takes HOUSE_ID % (H_BASE, n), n its facet's number from 1.
+    The kick and the panel stop at each opening's span (the entrances' glazing, framed in oak, is there); the lintel
+    runs over the openings. Every course stops at the outer piers standing at grade (seoul_stadium_wall_grid: the kick
+    at their shoes, the rest at their faces), and on every other bay line at a station: the oak stops
+    seoul_roof_edges.JOINT_REVEAL / 2 either side and a bronze core shows in the reveal, seoul_roof_edges.CORE_INSET
+    inside the base's faces, as at the roof's edge beams (item 44). Under the arch the base stops at its underside. The
+    arcs the facade omits (seoul_stadium.omitted) are not built.
+  - the end screens (seoul_stadium_joints.screens): over each terrace end's bays, in the glazing line, from the
+    terrace's floor to the wall's ring beam's underside (seoul_stadium_wall_dims.ring_beam_z): a sill, glass and a
+    head per bay and a Stainless mullion on each bay line, cut round the outer piers (brief 56 item 39), so no player
+    steps between the louvres onto the drum.
+  - the foot band: a BlackStone plinth outside the glazing, and in front of it a Glow strip behind a stone lip that
+    hides it, washing the piers and louvres upward; it stops at the exits, the arrival and the joints, and round each
+    grade pier's shoe.
+  - FINS_PER_BAY, FIN_STEP and FIN_T: the pitch and blade of the wall's louvres (seoul_stadium_wall) and the towers'
+    rings.
+  - the arch (answer 55, brief 56 item 9): its line only (Arch, arch(ctx)); seoul_stadium_wall builds its beam. Its
+    underside springs at dims.ARCH_SPRING_Z where the foot rings of the towers at ARCH_FROM and ARCH_TO meet the drum
     (their joints' arch_spring, answer 99; a spring inside an opening moves out to that opening's edge, clear through
-    the glazing's depth) and crowning at dims.ARCH_CROWN_Z over the arrival: two circular arcs in the unrolled
-    elevation, level at the crown, one straight piece per bay meeting its neighbours on the bay lines. Under it, over
-    the concourse roof, the glazing line is glazed up to the band; wherever the band dips below the concourse's clear
-    height, the concourse glazing is cut round it.
+    the glazing's depth) and crowns at dims.ARCH_CROWN_Z over the arrival: two circular arcs in the unrolled
+    elevation, level at the crown, one straight piece per bay meeting its neighbours on the bay lines.
 - Concourse01..ConcourseNN (the same sectors): the concourse roof from dims.INNER_FASCIA_R to the glazing's inner
   face, dims.CONCOURSE_CLEAR to dims.CONCOURSE_ROOF_TOP: a Charcoal slab whose underside is the soffit, with a
   recessed Glow cove ring (a kit LIGHT_KIND light every ROOF_LIGHT_EVERY bays); the inner fascia is the slab's
@@ -37,11 +37,10 @@ What it owns
   ring at base and capital.
 
 Faces: every ring here is the dims.RING_FACETS-gon on dims.RING_PHASE. At vertex radius (a face mid-facet sits r *
-cos(half a facet) from the centre): the glazing's inner and outer faces (dims.GLAZING_R -/+ dims.GLAZING_T / 2), the
-plinth's and cornice's inner faces (dims.FIN_R0, the glazing's outer face), the roof's inner fascia
+cos(half a facet) from the centre): the glazing's (the oak base's) inner and outer faces (dims.GLAZING_R -/+
+dims.GLAZING_T / 2), the plinth's inner face (dims.FIN_R0, the glazing's outer face), the roof's inner fascia
 (dims.INNER_FASCIA_R) and outer edge (the glazing's inner face), the cove's edges. At apothem (the face's distance
-mid-facet): the plinth's and cornice's outer faces and the strips outside the fins, so nothing crosses a fin, whose
-faces are square to its own ray at dims.FIN_R0 and dims.FIN_R1.
+mid-facet): the plinth's outer face and the strips in front of it.
 
 API
 - opening_spans(ctx) -> list[dict]: every opening in the glazing line (the dims.EXITS outside the joints, the
@@ -53,15 +52,19 @@ API
   the section's contract). A span's region is span_region(span): SPAN_HALF either side of its axis, square to it, or a
   joint's wedge (seoul_stadium_joints.region). The glazing line inside it, up to the span's top, is the entrances
   module's.
-- arch(ctx) -> Arch: the arch over the arrival; Arch.underside(deg) -> float or None: the band's underside (archive
-  metres) where the ray at archive angle deg crosses the glazing's inner face, None off the arch: the entrances'
-  frames and transoms in a span it crosses stop under it. arch_underside(ctx, deg) is arch(ctx).underside(deg).
+- arch(ctx) -> Arch: the arch over the arrival; Arch.underside(deg) -> float or None: the arch beam's underside
+  (archive metres) where the ray at archive angle deg crosses the glazing's inner face, None off the arch: the
+  entrances' frames and transoms in a span it crosses stop under it. arch_underside(ctx, deg) is
+  arch(ctx).underside(deg). Arch.line(k) is facet k's piece of it in Frame(k, R_IN)'s elevation.
+- pier_shoe_top(ctx) -> metres: the top of an outer pier's bronze shoe over its foot (brief 56 item 13): a roof node
+  plate's thickness (seoul_roof_dims.NODE_T) over the foot band's lip, so the plinth and its strips stop against it.
 - build(ctx, w, openings) -> dict: emits every row through the writer `w` (emit) and returns {RECORD_KEY:
   {RECORD_MODELS: {model name: Models index}}}. `openings` (the facade's peer_openings) cut nothing here: s5's stair
   wells go down from the concourse floor, under the roof.
 - checks(ctx, tables) -> list[(bool, str)]: the entry the facade calls; seoul_stadium_drum_checks holds them.
 - For seoul_stadium_drum_checks: emit(ctx, w) -> (Record, Plan), and the plane helpers polar, theta, facet_of,
-  cross, clip, strip and span_region.
+  cross, clip, strip and span_region. For seoul_stadium_wall: Frame, Style, the elevation and radial emitters
+  (plane_rect, plane_pieces, parallelogram, radial_box) on any record with `w`, `add(model, indices)` and `dropped`.
 - PLINTH_APOTHEM: the foot band's outer face (dims.outer_apothem()).
 
 Units: sizes are archive metres (named below with their reason or archive id, or from dims) and archive degrees (CCW
@@ -72,12 +75,15 @@ from __future__ import annotations
 import math
 from typing import Any, NamedTuple, Optional, Sequence
 
+import seoul_roof_dims as rdims
+import seoul_roof_edges as redges
 import seoul_rows as rows
 import seoul_stadium as stadium
 import seoul_stadium_dims as dims
 import seoul_stadium_geom as geom
 import seoul_stadium_joints as joints
 import seoul_stadium_parts as parts
+import seoul_stadium_wall_dims as wdims
 
 Point = geom.Point
 HalfPlane = tuple[float, float, float]  # (a, b, c): the side a x + b y + c >= 0
@@ -93,20 +99,19 @@ ROLE_COLUMN = "perimeter_column"
 GEOM, CENTRE, SIZE, START = "geometry", "center", "size", "start_deg"
 ID = "id"
 HOUSE_ID = "house.stadium.%s.%03d"
-H_GLAZING, H_FIN, H_FOOT, H_CORNICE = "glazing", "fin", "foot_band", "cornice"
-H_ROOF, H_ARCH, H_ARCH_GLAZING, H_SCREEN = "concourse_roof", "arch", "arch_glazing", "end_screen"
+H_BASE, H_BASE_CORE, H_FOOT = "oak_base", "base_core", "foot_band"
+H_ROOF, H_SCREEN = "concourse_roof", "end_screen"
 
 # Meta's ComponentType
-C_FASCIA, C_COLUMN, C_FIN = ROLE_FASCIA, ROLE_COLUMN, "fin"
+C_COLUMN, C_BASE, C_BASE_CORE = ROLE_COLUMN, "oak_base", "base_core"
 C_PLINTH, C_FOOT_GLOW, C_FOOT_LIP = "plinth", "foot_glow", "foot_lip"
-C_CORNICE, C_CORNICE_GLOW = "cornice", "cornice_glow"
 C_ROOF, C_SOFFIT, C_COVE, C_BRASS = "roof_slab", "soffit", "cove", "brass_line"
-C_ARCH_BAND, C_ARCH_GLOW, C_ARCH_GLAZING, C_SCREEN = "arch_band", "arch_glow", "arch_glazing", "end_screen"
+C_SCREEN = "end_screen"
 
 # --- models and the record -----------------------------------------------------------------------------------------
 MODEL_DRUM = "Drum%02d"
 MODEL_CONCOURSE = "Concourse%02d"
-SECTORS = 6  # 60-degree sectors: about 450 drum and 250 concourse parts each, under the core's chunk
+SECTORS = 6  # 60-degree sectors: a few hundred drum and about 250 concourse parts each, under the core's chunk
 RECORD_KEY = "DrumRecord"
 RECORD_MODELS = "models"
 
@@ -120,12 +125,14 @@ ARCH_TO = dims.GALLERIES[1][0]    # GalleryB (330 degrees): and lands on its tow
 
 # --- finishes and flags (answers 20 and 57: frozen Palette swatches) -----------------------------------------------
 GLASS = rows.FINISH_PALETTE + "Glass"
-STAINLESS = rows.FINISH_PALETTE + "Stainless"  # fins, mullions and glazing members, the cornice, the arch's lips
+STAINLESS = rows.FINISH_PALETTE + "Stainless"  # the end screens' members
 STONE = rows.FINISH_PALETTE + "BlackStone"     # the foot band's plinth and lip
 GLOW = rows.FINISH_PALETTE + "Glow"
 CHARCOAL = rows.FINISH_PALETTE + "Charcoal"    # the concourse roof slab and its soffit
 CONCRETE = rows.FINISH_PALETTE + "Concrete"    # the columns' board-formed lifts
 BRASS = rows.FINISH_PALETTE + "Brass"
+OAK = rows.FINISH_PALETTE + rdims.OAK          # the oak base (brief 56 item 36: the roof's oak)
+BRONZE = rows.FINISH_PALETTE + rdims.BRONZE    # its station cores (the roof's dark bronze steel)
 LOCKED = rows.FLAG_STRUCTURAL
 PLAIN = ""
 GLASS_FLAGS = rows.FLAG_NO_SHADOW
@@ -146,27 +153,19 @@ MULLION_SETBACK = MULLION_W / 2 / math.cos(HALF_FACET)  # a bay's members stop h
 MULLION_INSET = MULLION_W / 2 * math.tan(HALF_FACET)    # the mullion's ends stay this far inside both faces' chords
 SILL_H = 0.3          # the sill (1 stud)
 HEAD_H = 0.3          # the head under the concourse roof (1 stud)
-TRANSOM_Z = dims.EXIT_HEAD  # the transom's underside lines up with the exits' door heads
-TRANSOM_H = 0.15      # half a stud
-GLASS_T = 0.06        # the glass, centred in the glazing's depth
-MIN_PANEL_W = 0.3     # a part bay narrower than this (1 stud) is one Stainless filler, not a pane
+GLASS_T = 0.06        # the end screens' glass, centred in the glazing's depth
 MIN_PIECE = 0.002     # a piece thinner than this (under a hundredth of a stud) is rounding, not a part
-UPPER_SILL_H = 0.2    # the under-arch glazing's sill on the concourse roof
 
-# --- the fins, the foot band and the cornice -----------------------------------------------------------------------
-FINS_PER_BAY = 4      # answer 15's ring of slender fins: one on each bay line and three between, about 1 m apart
+# --- the louvres' pitch (brief 56 item 15: the fins' pitch) and the foot band -------------------------------------
+FINS_PER_BAY = 4      # answer 15's ring of slender blades: one on each bay line and three between, about 1 m apart
 FIN_STEP = FACET_DEG / FINS_PER_BAY
 FIN_T = 0.12          # a slender blade (0.4 stud)
 PLINTH_H = 0.6        # the foot band's plinth (2 studs)
-FOOT_GLOW_W = dims.FOOT_GLOW_W   # the Glow strip in front of the fins' feet
+FOOT_GLOW_W = dims.FOOT_GLOW_W   # the Glow strip in front of the piers' and louvres' feet
 FOOT_GLOW_H = 0.05    # a thin strip, under the lip's top so the lip hides it from the street
 FOOT_LIP_W = dims.FOOT_LIP_W     # the lip in front of the strip
 FOOT_LIP_H = 0.15     # half a stud: three times the strip's height
 PLINTH_APOTHEM = dims.outer_apothem()  # the plinth's outer face
-CORNICE_H = 0.9       # the ring beam over the fin tops (3 studs)
-CORNICE_GLOW_T = 0.05  # the Glow line proud of the beam's outer face
-CORNICE_GLOW_H = 0.15  # half a stud, centred on the beam
-FIN_TOP = dims.DRUM_TOP - CORNICE_H
 
 # --- the concourse roof and the columns ----------------------------------------------------------------------------
 COVE_R = 70.7         # the cove ring's centre, about mid concourse (67.0 to 74.39), clear of the columns (73.05)
@@ -181,15 +180,6 @@ COLUMN_RING_PROUD = 0.02  # the ring stands this far proud of the column's faces
 COLUMN_LIFTS = 3      # board-formed concrete in three pours
 COLUMN_REVEAL_H = 0.03    # the reveal between two pours
 COLUMN_REVEAL_INSET = 0.02  # its depth into the column's faces
-
-# --- the arch ------------------------------------------------------------------------------------------------------
-ARCH_LIP_H = 0.35     # the Stainless lips above and below the Glow line
-ARCH_GLOW_H = 0.2     # the Glow line
-ARCH_GLOW_RECESS = 0.05  # the Glow line's face this far behind the lips'
-ARCH_BAND_H = 2 * ARCH_LIP_H + ARCH_GLOW_H
-ARCH_LAYERS = ((0.0, ARCH_LIP_H, STAINLESS, C_ARCH_BAND, False),
-               (ARCH_LIP_H, ARCH_LIP_H + ARCH_GLOW_H, GLOW, C_ARCH_GLOW, True),
-               (ARCH_LIP_H + ARCH_GLOW_H, ARCH_BAND_H, STAINLESS, C_ARCH_BAND, False))
 
 # --- tolerances ----------------------------------------------------------------------------------------------------
 LENGTH_EPS = 1e-6        # metres: closer than this is touching
@@ -219,6 +209,11 @@ def theta(k: int) -> float:
 
 def facet_of(deg: float) -> int:
     return int(((deg - dims.RING_PHASE) % FULL_TURN) // FACET_DEG)
+
+
+def _bay_line(deg: float) -> int:
+    """The bay line a bearing on the grid stands on."""
+    return round((deg - dims.RING_PHASE) / FACET_DEG) % dims.RING_FACETS
 
 
 def _sector_of(deg: float) -> int:
@@ -367,10 +362,6 @@ def _outside_region(span: Span) -> Region:
     return span_region(span)
 
 
-def _fin_base(span: Span) -> float:
-    return span[SPAN_HEAD] + dims.OPENING_FRAME
-
-
 # --- the arch ------------------------------------------------------------------------------------------------------
 class Arch:
     """The band's underside in the unrolled glazing line: u = k * chord + s along facet k's inner chord. Two circular
@@ -433,20 +424,19 @@ class Arch:
         sb = self.u1 - k * self.chord if k == self.k1 else self.chord
         return sa, sb, self.z(k * self.chord + sa), self.z(k * self.chord + sb)
 
-    def slope(self, k: int) -> float:
+    def at(self, p: Point) -> Optional[float]:
+        """The underside over the archive point p (any radius): facet k's piece of the line at p's place along its
+        chord, or None off the arch."""
+        k = facet_of(math.degrees(math.atan2(p[1], p[0])))
         ln = self.line(k)
-        return 0.0 if ln is None else abs(ln[3] - ln[2]) / (ln[1] - ln[0])
-
-    def vertex(self, j: int) -> Optional[tuple[float, float]]:
-        """The band's (lowest underside, highest top) over the mullion on bay line j, or None off the arch."""
-        u = j * self.chord
-        if u <= self.u0 or u >= self.u1:
+        if ln is None:
             return None
-        reach = max(self.slope(j - 1), self.slope(j)) * MULLION_SETBACK
-        return self.z(u) - reach, self.z(u) + ARCH_BAND_H + reach
-
-    def interior(self, j: int) -> bool:
-        return self.k0 < j <= self.k1
+        sa, sb, za, zb = ln
+        fr = Frame(k, R_IN)
+        s = (p[0] - fr.o[0]) * fr.t[0] + (p[1] - fr.o[1]) * fr.t[1]
+        if s < sa - LENGTH_EPS or s > sb + LENGTH_EPS:
+            return None
+        return za + (zb - za) * (s - sa) / (sb - sa)
 
 
 def arch(ctx: Any) -> Arch:
@@ -455,16 +445,25 @@ def arch(ctx: Any) -> Arch:
 
 
 def arch_underside(ctx: Any, deg: float) -> Optional[float]:
-    """The arch band's underside (archive metres) at archive angle deg on the glazing's inner face, or None outside
+    """The arch beam's underside (archive metres) at archive angle deg on the glazing's inner face, or None outside
     the arch's span: the entrances' frames and transoms in a span the arch crosses stop under it."""
     return arch(ctx).underside(deg)
 
 
 # --- the plan of the drum ------------------------------------------------------------------------------------------
+def pier_shoe_top(ctx: Any) -> float:
+    """An outer pier's bronze shoe's top over its foot (metres): a roof node plate over the foot band's lip."""
+    return PLINTH_H + FOOT_LIP_H + rdims.NODE_T / ctx.studs(1.0)
+
+
 class Plan:
-    """What the builders share: the spans, the regions they keep clear, the bays' ids and the arch."""
+    """What the builders share: the spans, the regions they keep clear, the bays' ids, the arch, the end screens and
+    where the wall's outer piers stand (seoul_stadium_wall_grid)."""
 
     def __init__(self, ctx: Any):
+        import seoul_stadium_wall_grid as grid  # it imports this module, so it loads where it is read
+
+        per_m = ctx.studs(1.0)
         self.spans = opening_spans(ctx)
         self.omitted = {o[stadium.OMITTED_ID] for o in stadium.omitted(ctx)}
         self.arcs: dict[int, str] = {}
@@ -472,17 +471,28 @@ class Plan:
             self.arcs[facet_of(obj[GEOM][START])] = obj[ID]
         self.glazing_keep = [span_region(s) for s in self.spans]
         self.outside_keep = [_outside_region(s) for s in self.spans]
-        joint_bases = joints.fin_bases(ctx)
-        self.fin_rules = [(_outside_region(s), joint_bases[s[SPAN_KEY]] if s[SPAN_KIND] == KIND_JOINT else
-                           _fin_base(s)) for s in self.spans]
         self.arch = Arch(self.spans, joints.arch_springs(ctx))
         self.screens = joints.screens(ctx)
+        self.ring_under = wdims.ring_beam_z(ctx)[0] / per_m
+        self.shoe_top = pier_shoe_top(ctx)
+        built = [p for p in grid.table(ctx) if p.kind in grid.BUILT_KINDS and p.kind != grid.KIND_ARRIVAL]
+        grade = [p for p in built if p.kind in grid.GRADE_KINDS]
+        half_w = wdims.PIER_W / 2 / per_m
+        shoe_w = half_w + wdims.PIER_SHOE_MARGIN / per_m
+        self.pier_keep = [strip(p.bearing, shoe_w) for p in built]     # the end screens stop at the shoes' width
+        self.grade_keep = [strip(p.bearing, half_w) for p in grade]
+        self.shoe_keep = [strip(p.bearing, shoe_w) for p in grade]
+        grade_lines = {_bay_line(p.bearing) for p in grade}
+        self.reveal = redges.JOINT_REVEAL / per_m
+        self.core_inset = redges.CORE_INSET / per_m
+        self.stations = [j for j in range(dims.RING_FACETS) if j not in grade_lines]
+        self.station_keep = [strip(theta(j), self.reveal / 2) for j in self.stations]
 
     def bay_id(self, k: int) -> str:
         sid = self.arcs.get(k)
         if sid is not None and sid not in self.omitted:
             return sid
-        return HOUSE_ID % (H_GLAZING, k + 1)
+        return HOUSE_ID % (H_BASE, k + 1)
 
 
 class Style(NamedTuple):
@@ -502,9 +512,6 @@ class Record:
         self.counts: dict[str, int] = {}
         self.metas: dict[str, set[tuple[str, str]]] = {}
         self.parts: list[int] = []
-        self.fins: list[int] = []
-        self.band: set[int] = set()
-        self.glazed: set[int] = set()
         self.full: set[int] = set()
         self.roof_facets = 0
         self.lights = 0
@@ -665,19 +672,34 @@ def _chord_strip(ctx: Any, rec: Record, k: int, apothem: float, depth: float, z0
     return out
 
 
-# --- the glazing line ----------------------------------------------------------------------------------------------
+# the elevation and radial emitters seoul_stadium_wall builds with (module docstring)
+plane_rect, plane_pieces, parallelogram, radial_box = _plane_rect, _pieces, _parallelogram, _radial_box
+
+
+# --- the oak base (brief 56 item 36) -------------------------------------------------------------------------------
 GLASS_RHO = ((T_EFF - GLASS_T) / 2, (T_EFF + GLASS_T) / 2)
 FULL_RHO = (0.0, T_EFF)
-CONCOURSE_LAYERS = ((dims.SLAB_TOP, SILL_H, STAINLESS, PLAIN, FULL_RHO),
-                    (SILL_H, TRANSOM_Z, GLASS, GLASS_FLAGS, GLASS_RHO),
-                    (TRANSOM_Z, TRANSOM_Z + TRANSOM_H, STAINLESS, PLAIN, FULL_RHO),
-                    (TRANSOM_Z + TRANSOM_H, dims.CONCOURSE_CLEAR - HEAD_H, GLASS, GLASS_FLAGS, GLASS_RHO),
-                    (dims.CONCOURSE_CLEAR - HEAD_H, dims.CONCOURSE_CLEAR, STAINLESS, PLAIN, FULL_RHO))
-FILLER_LAYERS = ((dims.SLAB_TOP, dims.CONCOURSE_CLEAR, STAINLESS, PLAIN, FULL_RHO),)
+
+
+class Course(NamedTuple):
+    """One of the base's courses: its z band and the regions it stops at (Plan's names)."""
+    z0: float
+    z1: float
+    keeps: tuple[str, ...]
+
+
+KEEP_SPANS, KEEP_SHOES, KEEP_PIERS, KEEP_STATIONS = "glazing_keep", "shoe_keep", "grade_keep", "station_keep"
+
+
+def _courses(plan: Plan) -> list[Course]:
+    """The kick (to the shoes' top), the panel (to the concourse's clear height) and the lintel over the openings."""
+    return [Course(dims.SLAB_TOP, plan.shoe_top, (KEEP_SPANS, KEEP_SHOES, KEEP_STATIONS)),
+            Course(plan.shoe_top, dims.CONCOURSE_CLEAR, (KEEP_SPANS, KEEP_PIERS, KEEP_STATIONS)),
+            Course(dims.CONCOURSE_CLEAR, dims.CONCOURSE_ROOF_TOP, (KEEP_PIERS, KEEP_STATIONS))]
 
 
 def _band_hole(fr: Frame, line: tuple[float, float, float, float], top: float) -> list[Point]:
-    """The band's region in facet fr's elevation, from its underside up `top`, run a chord past each end."""
+    """The arch's region in facet fr's elevation, from its underside up `top`, run a chord past each end."""
     sa, sb, za, zb = line
     k = (zb - za) / (sb - sa)
     s0, s1 = -fr.length, 2 * fr.length
@@ -685,116 +707,73 @@ def _band_hole(fr: Frame, line: tuple[float, float, float, float], top: float) -
     return [(s0, z0), (s1, z1), (s1, z1 + top), (s0, z0 + top)]
 
 
-def _glazing_bay(ctx: Any, rec: Record, plan: Plan, k: int) -> None:
+def _base_bay(ctx: Any, rec: Record, plan: Plan, k: int) -> None:
+    """Facet k's oak base: each course between the regions it stops at, less the arch."""
     fr = Frame(k, R_IN)
-    lo, hi = MULLION_SETBACK, fr.length - MULLION_SETBACK
-    spans = _allowed(fr, 0.0, T_EFF, lo, hi, plan.glazing_keep)
-    if spans == [(lo, hi)]:
+    if _allowed(fr, 0.0, T_EFF, 0.0, fr.length, plan.glazing_keep) == [(0.0, fr.length)]:
         rec.full.add(k)
     line = plan.arch.line(k)
-    holes = [] if line is None else [_band_hole(fr, line, ARCH_BAND_H)]
+    holes = [] if line is None else [_band_hole(fr, line, dims.DRUM_TOP)]
     model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
-    sid = plan.bay_id(k)
-    for s0, s1 in spans:
-        rec.glazed.add(k)
-        layers = CONCOURSE_LAYERS if s1 - s0 >= MIN_PANEL_W else FILLER_LAYERS
-        for z0, z1, finish, flags, rho in layers:
-            st = rec.style(finish, flags, sid, C_FASCIA, model)
-            _layer(ctx, rec, fr, s0, s1, z0, z1, holes, rho, st)
-    if line is not None:
-        _arch_bay(ctx, rec, plan, fr, line, model)
+    st = rec.style(OAK, LOCKED, plan.bay_id(k), C_BASE, model)
+    for course in _courses(plan):
+        regions = [r for name in course.keeps for r in getattr(plan, name)]
+        for s0, s1 in _allowed(fr, 0.0, T_EFF, 0.0, fr.length, regions):
+            _layer(ctx, rec, fr, s0, s1, course.z0, course.z1, holes, FULL_RHO, st)
 
 
-def _arch_bay(ctx: Any, rec: Record, plan: Plan, fr: Frame, line: tuple[float, float, float, float],
-              model: int) -> None:
-    """The band's three layers on facet fr, and the glazing under it over the concourse roof."""
-    sid = HOUSE_ID % (H_ARCH, fr.k + 1)
-    for o0, o1, finish, component, recessed in ARCH_LAYERS:
-        rho = (0.0, T_EFF - ARCH_GLOW_RECESS) if recessed else FULL_RHO
-        flags = GLOW_FLAGS if finish == GLOW else LOCKED
-        before = len(rec.parts)
-        _parallelogram(ctx, rec, fr, line, o0, o1, rho, rec.style(finish, flags, sid, component, model))
-        rec.band.update(rec.parts[before:])
-    s0, s1 = max(MULLION_SETBACK, line[0]), min(fr.length - MULLION_SETBACK, line[1])
-    top = max(line[2], line[3])
-    if s1 - s0 < MIN_PANEL_W or top <= dims.CONCOURSE_ROOF_TOP + UPPER_SILL_H:
-        return
-    holes = [_band_hole(fr, line, dims.DRUM_TOP)]
-    gid = HOUSE_ID % (H_ARCH_GLAZING, fr.k + 1)
-    sill_top = dims.CONCOURSE_ROOF_TOP + UPPER_SILL_H
-    _layer(ctx, rec, fr, s0, s1, dims.CONCOURSE_ROOF_TOP, sill_top, holes, FULL_RHO,
-           rec.style(STAINLESS, PLAIN, gid, C_ARCH_GLAZING, model))
-    _layer(ctx, rec, fr, s0, s1, sill_top, top, holes, GLASS_RHO,
-           rec.style(GLASS, GLASS_FLAGS, gid, C_ARCH_GLAZING, model))
-
-
-def _mullion_segments(plan: Plan, j: int, concourse: bool) -> tuple[list[Interval], list[Interval]]:
-    """The mullion on bay line j: its (concourse, upper) z segments, less the band."""
-    low: list[Interval] = [(dims.SLAB_TOP, dims.CONCOURSE_CLEAR)] if concourse else []
-    upper: list[Interval] = []
-    band = plan.arch.vertex(j)
-    if band is None:
-        return low, upper
-    z_low, z_high = band
-    low = [seg for a, b in low for seg in ((a, min(b, z_low)), (max(a, z_high), b)) if seg[1] - seg[0] > MIN_PIECE]
-    if plan.arch.interior(j) and z_low - dims.CONCOURSE_ROOF_TOP > UPPER_SILL_H:
-        upper = [(dims.CONCOURSE_ROOF_TOP, z_low)]
-    return low, upper
-
-
-def _mullion(ctx: Any, rec: Record, plan: Plan, j: int) -> None:
+def _base_core(ctx: Any, rec: Record, plan: Plan, j: int) -> None:
+    """The bronze core in station j's reveal, per course where the base stands both sides, under the arch."""
     deg = theta(j)
-    r0, r1 = R_IN + MULLION_INSET, R_OUT - MULLION_INSET
-    footprint = geom.rect(*polar((r0 + r1) / 2, deg), r1 - r0, MULLION_W, deg)
-    clear = all(_overlap(footprint, region) < AREA_EPS for region in plan.glazing_keep)
-    k = j % dims.RING_FACETS if j % dims.RING_FACETS in rec.glazed else (j - 1) % dims.RING_FACETS
-    low, upper = _mullion_segments(plan, j, clear and k in rec.glazed)
-    model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
-    for z0, z1 in low:
-        _radial_box(ctx, rec, deg, r0, r1, MULLION_W, z0, z1,
-                    rec.style(STAINLESS, PLAIN, plan.bay_id(k), C_FASCIA, model))
-    for z0, z1 in upper:
-        st = rec.style(STAINLESS, PLAIN, HOUSE_ID % (H_ARCH_GLAZING, j + 1), C_ARCH_GLAZING,
-                       rec.model(MODEL_DRUM, theta(j) + FACET_DEG / 2))
-        _radial_box(ctx, rec, deg, r0, r1, MULLION_W, z0, z1, st)
+    k = j % dims.RING_FACETS
+    model = rec.model(MODEL_DRUM, deg + FACET_DEG / 2)
+    st = rec.style(BRONZE, LOCKED, HOUSE_ID % (H_BASE_CORE, k + 1), C_BASE_CORE, model)
+    inset = min(plan.core_inset, T_EFF / 2 - MIN_PIECE)
+    r0, r1 = R_IN + inset, R_OUT - inset
+    foot = geom.rect(*polar((r0 + r1) / 2, deg), r1 - r0, plan.reveal, deg)
+    under = [plan.arch.at(p) for p in foot]
+    arch_low = min([z for z in under if z is not None], default=math.inf)
+    for course in _courses(plan):
+        if KEEP_SPANS in course.keeps and any(_overlap(foot, region) > AREA_EPS for region in plan.glazing_keep):
+            continue
+        z1 = min(course.z1, arch_low)
+        if z1 - course.z0 >= MIN_PIECE:
+            _radial_box(ctx, rec, deg, r0, r1, plan.reveal, course.z0, z1, st)
 
 
-def _screen(ctx: Any, rec: Record, screen: joints.Screen) -> None:
-    """An end screen: per bay a sill, glass and a head between its mullions, and a mullion on each bay line."""
+def _screen(ctx: Any, rec: Record, plan: Plan, screen: joints.Screen) -> None:
+    """An end screen: per bay a sill, glass and a head between its mullions, and a mullion on each bay line, all cut
+    round the outer piers, up to the ring beam's underside."""
     sid = HOUSE_ID % (H_SCREEN, screen.number)
-    top = dims.DRUM_TOP
+    top = plan.ring_under
     layers = ((screen.z0, screen.z0 + SILL_H, STAINLESS, PLAIN, FULL_RHO),
               (screen.z0 + SILL_H, top - HEAD_H, GLASS, GLASS_FLAGS, GLASS_RHO),
               (top - HEAD_H, top, STAINLESS, PLAIN, FULL_RHO))
     for k in range(screen.k0, screen.k1 + 1):
         fr = Frame(k % dims.RING_FACETS, R_IN)
         model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
+        spans = _allowed(fr, 0.0, T_EFF, MULLION_SETBACK, fr.length - MULLION_SETBACK, plan.pier_keep)
         for z0, z1, finish, flags, rho in layers:
             st = rec.style(finish, flags, sid, C_SCREEN, model)
-            _layer(ctx, rec, fr, MULLION_SETBACK, fr.length - MULLION_SETBACK, z0, z1, [], rho, st)
+            for s0, s1 in spans:
+                _layer(ctx, rec, fr, s0, s1, z0, z1, [], rho, st)
     for j in range(screen.k0, screen.k1 + 2):
+        r0, r1 = R_IN + MULLION_INSET, R_OUT - MULLION_INSET
+        foot = geom.rect(*polar((r0 + r1) / 2, theta(j)), r1 - r0, MULLION_W, theta(j))
+        if any(_overlap(foot, region) > AREA_EPS for region in plan.pier_keep):
+            continue
         model = rec.model(MODEL_DRUM, theta(min(j, screen.k1)) + FACET_DEG / 2)
-        _radial_box(ctx, rec, theta(j), R_IN + MULLION_INSET, R_OUT - MULLION_INSET, MULLION_W, screen.z0, top,
+        _radial_box(ctx, rec, theta(j), r0, r1, MULLION_W, screen.z0, top,
                     rec.style(STAINLESS, PLAIN, sid, C_SCREEN, model))
 
 
-# --- the fins, the foot band and the cornice -----------------------------------------------------------------------
-def _fins(ctx: Any, rec: Record, plan: Plan) -> None:
-    for j in range(dims.RING_FACETS * FINS_PER_BAY):
-        deg = dims.RING_PHASE + j * FIN_STEP
-        footprint = geom.rect(*polar((dims.FIN_R0 + dims.FIN_R1) / 2, deg), dims.FIN_R1 - dims.FIN_R0, FIN_T, deg)
-        bases = [z for region, z in plan.fin_rules if _overlap(footprint, region) > AREA_EPS]
-        z0 = max(bases) if len(bases) > 0 else PLINTH_H
-        model = rec.model(MODEL_DRUM, deg)
-        st = rec.style(STAINLESS, LOCKED, HOUSE_ID % (H_FIN, j + 1), C_FIN, model)
-        rec.fins.append(_radial_box(ctx, rec, deg, dims.FIN_R0, dims.FIN_R1, FIN_T, z0, FIN_TOP, st))
-
-
+# --- the foot band -------------------------------------------------------------------------------------------------
 def _foot_facet(ctx: Any, rec: Record, plan: Plan, k: int) -> None:
     r1 = PLINTH_APOTHEM / math.cos(HALF_FACET)
     quad = [polar(dims.FIN_R0, theta(k)), polar(dims.FIN_R0, theta(k + 1)), polar(r1, theta(k + 1)),
             polar(r1, theta(k))]
-    piece = _cut(quad, plan.outside_keep)
+    keep = plan.outside_keep + plan.shoe_keep
+    piece = _cut(quad, keep)
     if piece is None:
         return
     model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
@@ -802,20 +781,10 @@ def _foot_facet(ctx: Any, rec: Record, plan: Plan, k: int) -> None:
     st = rec.style(STONE, LOCKED, sid, C_PLINTH, model)
     rec.add(model, parts.prism(rec.w, [ctx.xy(*p) for p in piece], ctx.z(dims.SLAB_TOP), ctx.z(PLINTH_H),
                                **_kw(st)))
-    _chord_strip(ctx, rec, k, dims.FIN_R1, FOOT_GLOW_W, PLINTH_H, PLINTH_H + FOOT_GLOW_H, plan.outside_keep,
+    _chord_strip(ctx, rec, k, dims.FIN_R1, FOOT_GLOW_W, PLINTH_H, PLINTH_H + FOOT_GLOW_H, keep,
                  rec.style(GLOW, GLOW_FLAGS, sid, C_FOOT_GLOW, model))
-    _chord_strip(ctx, rec, k, dims.FIN_R1 + FOOT_GLOW_W, FOOT_LIP_W, PLINTH_H, PLINTH_H + FOOT_LIP_H,
-                 plan.outside_keep, rec.style(STONE, PLAIN, sid, C_FOOT_LIP, model))
-
-
-def _cornice_facet(ctx: Any, rec: Record, k: int) -> None:
-    model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
-    sid = HOUSE_ID % (H_CORNICE, k + 1)
-    _ring_facet(ctx, rec, k, dims.FIN_R0, dims.FIN_R1 / math.cos(HALF_FACET), FIN_TOP, dims.DRUM_TOP,
-                rec.style(STAINLESS, LOCKED, sid, C_CORNICE, model))
-    mid = (FIN_TOP + dims.DRUM_TOP) / 2
-    _chord_strip(ctx, rec, k, dims.FIN_R1, CORNICE_GLOW_T, mid - CORNICE_GLOW_H / 2, mid + CORNICE_GLOW_H / 2, [],
-                 rec.style(GLOW, GLOW_FLAGS, sid, C_CORNICE_GLOW, model))
+    _chord_strip(ctx, rec, k, dims.FIN_R1 + FOOT_GLOW_W, FOOT_LIP_W, PLINTH_H, PLINTH_H + FOOT_LIP_H, keep,
+                 rec.style(STONE, PLAIN, sid, C_FOOT_LIP, model))
 
 
 # --- the concourse roof and the columns ----------------------------------------------------------------------------
@@ -871,16 +840,14 @@ def emit(ctx: Any, w: Any) -> tuple[Record, Plan]:
     plan = Plan(ctx)
     rec = Record(w)
     for k in range(dims.RING_FACETS):
-        _glazing_bay(ctx, rec, plan, k)
-    for j in range(dims.RING_FACETS):
-        _mullion(ctx, rec, plan, j)
-    _fins(ctx, rec, plan)
+        _base_bay(ctx, rec, plan, k)
+    for j in plan.stations:
+        _base_core(ctx, rec, plan, j)
     for k in range(dims.RING_FACETS):
         _foot_facet(ctx, rec, plan, k)
-        _cornice_facet(ctx, rec, k)
         _roof_facet(ctx, rec, k)
     for screen in plan.screens:
-        _screen(ctx, rec, screen)
+        _screen(ctx, rec, plan, screen)
     for obj in ctx.role(ROLE_COLUMN):
         if obj[ID] not in plan.omitted:
             _column(ctx, rec, obj)

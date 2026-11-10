@@ -9,7 +9,14 @@ API (seoul_roof's module contract)
     checks(ctx, tables, shell, dims) -> [(passed, message)], tables the Roof's own (encoded, with seoul_roof.section's
       MODULE_ROWS). The lines:
       clearance  every Roof row's least distance (exact, between the parts' convex solids) to the peers' rows:
-                   Stadium (the drum's fin crown, cornice and end screens) at least dims.OPEN_BAND_MIN;
+                   Stadium (the drum's fin crown, cornice and end screens) at least dims.OPEN_BAND_MIN, but the wall's
+                     fork family (brief 56 items 21 and 40, seoul_roof_fork_rules: WALL_FORKS' FAMILY, when that
+                     module is written): a top shoe may touch the mouth edge beams' structural rows (MOUTH_BEAM),
+                     overlapping at most JOINT_TOL, and keeps seoul_roof_edges.LINE_REVEAL off their light line,
+                     fills and housings (MOUTH_TRIM); every other family row's least gap to a mouth's rows exceeds
+                     JOINT_TOL; every family row at least the forks' measured tower-edge clearance from the tower
+                     edges' rows and their measured rib clearance from every other Roof row (WALL_FORKS'
+                     fork_clearances(ctx));
                    Towers (terraces, end screens, glass) at least the slot (seoul_roof.slot_w); a shoe's rows (answer
                      127: the members land in them) and, a Roof row meeting a seat (seoul_roof_fit.seat_boxes: a
                      spring's shoe and member end), a Towers row within two slot widths of that seat (brief 46 item
@@ -57,7 +64,9 @@ from dataclasses import dataclass
 from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 import seoul_roof as roof
+import seoul_roof_edges as edges   # its house ids' roles: the mouth edge beams' and the tower edges' rows
 import seoul_roof_fit as fit
+import seoul_roof_fork_rules as fr
 import seoul_roof_geom as geom
 import seoul_rows as sr
 import seoul_stadium as stadium
@@ -86,7 +95,17 @@ MAX_LISTED = 5
 F_SHAPE, F_CX, F_CY, F_CZ, F_SX, F_SY, F_SZ = "shape", "cx", "cy", "cz", "sx", "sy", "sz"
 F_FINISH, F_META, F_FLAGS = "finish", "meta", "flags"
 COL = {name: i for i, name in enumerate(sr.FIELDS[sr.KEY_PARTS])}
-META_SOURCE = 0           # a decoded Meta row's source id column (seoul_rows.FIELDS["Meta"])
+F_SOURCE, F_COMPONENT = "sourceId", "component"   # the Meta rows' fields (seoul_rows.FIELDS["Meta"] names)
+META_COL = {name: i for i, name in enumerate(sr.FIELDS[sr.KEY_META])}
+META_SOURCE, META_COMPONENT = META_COL[F_SOURCE], META_COL[F_COMPONENT]
+F_NAME, F_PARENT = "name", "parent"               # the Models rows' fields
+MODEL_COL = {name: i for i, name in enumerate(sr.FIELDS[sr.KEY_MODELS])}
+MODEL_NAME, MODEL_PARENT = MODEL_COL[F_NAME], MODEL_COL[F_PARENT]
+F_MODEL = "model"         # a Parts row's model field
+WALL_FORKS = "seoul_stadium_wall_forks"   # w1's fork family and its measured clearances (brief 56), read in the checks
+MOUTH_BEAM = frozenset((edges.C_BEAM, edges.C_CORE, edges.C_END, edges.C_SPRINGER))   # a mouth's structural rows
+MOUTH_TRIM = frozenset((edges.C_LINE, edges.C_LINE_FILL, edges.C_UPLIGHT))   # its light line, fills and housings
+ROOF_ROLES = fr.RoofRoles(edges.H_MOUTH, edges.H_TOWER, MOUTH_BEAM, MOUTH_TRIM)
 ID, CENTRE, SIZE, YAW = "Id", "C", "S", "Yaw"   # the rig tables' and b3's shoes' fields (rig_envelopes' shape)
 
 # a peer row's class (Solid.tag)
@@ -114,7 +133,8 @@ LABELS = (LBL_DRUM, LBL_TOWER, LBL_TOWER_SEAT, LBL_HANGER, LBL_SEATS, LBL_EXPOSE
 class Solid(NamedTuple):
     """A part as a convex solid: its shape first (seoul_stadium_checks reads a row's shape at [0]; a cyl or ball is
     the box bounding it), its owner (a section key or a roof module), its 1-based row there, its corners, their box,
-    its peer class (PEER_*; "" for a Roof row) and the seats it meets (indices into the seat zones)."""
+    its class (a peer's PEER_* or seoul_roof_fork_rules' PEER_FORK*; a Roof row's ROOF_MOUTH_BEAM, ROOF_MOUTH_TRIM or
+    ROOF_TOWER_EDGE when the wall's forks are checked, else "") and the seats it meets (indices into the seat zones)."""
     shape: str
     owner: str
     index: int
@@ -273,6 +293,9 @@ class Rule(NamedTuple):
     label: str
     clear: float      # the least distance (0 for a contact rule)
     contact: bool     # touching allowed, overlapping at most the tolerance
+    allow: Optional[float] = None   # a contact rule's deepest overlap allowed, a distance rule's slack under clear
+                                    # (None: the tolerance)
+    strict: bool = False            # a distance rule's least gap must exceed clear (no slack)
 
 
 class Values(NamedTuple):
@@ -282,12 +305,18 @@ class Values(NamedTuple):
     fixture: float    # dims.FIXTURE_CLEAR
     beam_gap: float   # dims.BEAM_GAP
     tol: float        # JOINT_TOL
+    rib: float = 0.0          # the wall's forks' measured rib clearance (seoul_roof_fork_rules.Family)
+    tower_edge: float = 0.0   # the wall's forks' measured tower-edge clearance
+    reveal: float = 0.0       # seoul_roof_edges.LINE_REVEAL: a top shoe's gap to a mouth's light line and housings
 
 
 def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
     """The rule between a Roof row and a peer row (the module docstring's clearance), None for a peer left out."""
     if p.tag in EXEMPT:
         return None
+    if p.tag in fr.FORK_TAGS:
+        f = fr.rule(r.tag, p.tag, fr.ForkValues(v.rib, v.tower_edge, v.reveal, v.tol))
+        return Rule(f.label, f.clear, f.contact, f.allow, f.strict)
     if p.tag == PEER_DRUM:
         return Rule(LBL_DRUM, v.drum, False)
     if p.tag == PEER_SHOE:
@@ -309,7 +338,7 @@ def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
 
 def reach(v: Values) -> float:
     """The farthest any rule looks."""
-    return max(v.drum, v.slot, v.ring, v.fixture, v.beam_gap) + v.tol
+    return max(v.drum, v.slot, v.ring, v.fixture, v.beam_gap, v.rib, v.tower_edge) + v.tol
 
 
 @dataclass
@@ -318,6 +347,8 @@ class Tally:
     its pair, and the pairs breaking the rule."""
     clear: float
     contact: bool
+    allow: float      # a contact rule's deepest overlap allowed, a distance rule's slack under clear
+    strict: bool = False   # a distance rule's least gap must exceed clear
     pairs: int = 0
     least: float = math.inf
     deepest: float = 0.0
@@ -329,7 +360,7 @@ def _pair_name(r: Solid, p: Solid) -> str:
     return "%s row %d to %s row %d" % (r.owner, r.index, p.owner, p.index)
 
 
-def _measure(t: Tally, r: Solid, p: Solid, tol: float) -> None:
+def _measure(t: Tally, r: Solid, p: Solid) -> None:
     if t.contact:
         if box_gap(r.box, p.box) > 0.0:
             return
@@ -337,25 +368,26 @@ def _measure(t: Tally, r: Solid, p: Solid, tol: float) -> None:
         depth = penetration(r, p)
         if depth > t.deepest:
             t.deepest, t.worst = depth, _pair_name(r, p)
-        t.bad += 1 if depth > tol else 0
+        t.bad += 1 if depth > t.allow else 0
         return
-    if box_gap(r.box, p.box) >= t.clear:
+    gap = box_gap(r.box, p.box)
+    if gap > t.clear or (gap == t.clear and not t.strict):
         return
     t.pairs += 1
     d = convex_distance(r, p)
     if d < t.least:
         t.least, t.worst = d, _pair_name(r, p)
-    t.bad += 1 if d < t.clear - tol else 0
+    t.bad += 1 if (d <= t.clear if t.strict else d < t.clear - t.allow) else 0
 
 
-def _tally_line(label: str, t: Optional[Tally], counts: tuple[int, int], tol: float) -> Check:
+def _tally_line(label: str, t: Optional[Tally], counts: tuple[int, int]) -> Check:
     if t is None or t.pairs == 0:
         return (INFO, "roof clear of %s: no pair within reach (%d Roof rows, %d peer rows)" % ((label,) + counts))
     if t.contact:
         return (t.bad == 0, "roof clear of %s: %d touching pairs, deepest overlap %.4f studs (%s; at most %g), %d past "
-                "it" % (label, t.pairs, t.deepest, t.worst or "none", tol, t.bad))
-    return (t.bad == 0, "roof clear of %s: least %.3f studs (%s; at least %g), %d pairs closer"
-            % (label, t.least, t.worst, t.clear, t.bad))
+                "it" % (label, t.pairs, t.deepest, t.worst or "none", t.allow, t.bad))
+    return (t.bad == 0, "roof clear of %s: least %.3f studs (%s; %s %g), %d pairs closer"
+            % (label, t.least, t.worst, "over" if t.strict else "at least", t.clear, t.bad))
 
 
 def clearance_lines(roof_solids: Sequence[Solid], peers: Sequence[Solid], v: Values) -> list[Check]:
@@ -373,10 +405,12 @@ def clearance_lines(roof_solids: Sequence[Solid], peers: Sequence[Solid], v: Val
             rule = rule_of(v, r, p)
             if rule is None:
                 continue
-            t = tallies.setdefault(rule.label, Tally(rule.clear, rule.contact))
-            _measure(t, r, p, v.tol)
+            t = tallies.setdefault(rule.label, Tally(rule.clear, rule.contact, v.tol if rule.allow is None
+                                                     else rule.allow, rule.strict))
+            _measure(t, r, p)
     counts = (len(roof_solids), len(peers))
-    out = [_tally_line(label, tallies.get(label), counts, v.tol) for label in LABELS]
+    labels = LABELS + (fr.LABELS if any(p.tag in fr.FORK_TAGS for p in peers) else ())
+    out = [_tally_line(label, tallies.get(label), counts) for label in labels]
     for tag, n in sorted(left_out.items()):
         out.append((INFO, "roof clearance leaves out %d of %s" % (n, EXEMPT_WHY[tag])))
     return out
@@ -835,22 +869,39 @@ def production_tags(prod: dict[str, Any], dims: Any, exposed: Sequence[str] = ()
     return tags
 
 
+def _model_names(models: Sequence[Sequence[Any]], index: int) -> list[str]:
+    """A Models row's name and each of its parents' names, nearest first (index 0: none)."""
+    out = []
+    while index != 0:
+        out.append(models[index - 1][MODEL_NAME])
+        index = models[index - 1][MODEL_PARENT]
+    return out
+
+
 def peer_solids(tables: dict[str, Any], owner: str, tag_of: Callable[[str], str], region: Box3, pad: float,
-                zones: Sequence[Box3]) -> list[Solid]:
+                zones: Sequence[Box3], family: Optional[fr.Family] = None) -> list[Solid]:
     """A section's rows within pad of the region (the box round the Roof rows) as Solids, tag_of(archive id) their
-    class; a row is first kept or left by its bounding sphere, before its corners are found."""
+    class, but a row in the wall's fork family (when family is passed) classed by seoul_roof_fork_rules.in_family; a
+    row is first kept or left by its bounding sphere, before its corners are found."""
     if sr.KEY_PARTS not in tables:
         return []
     decoded = sr.reader(tables).decoded()
     meta = decoded[sr.KEY_META]
+    names: dict[int, list[str]] = {}
     out: list[Solid] = []
     for i, row in enumerate(decoded[sr.KEY_PARTS], start=1):
         c = (row[COL[F_CX]], row[COL[F_CY]], row[COL[F_CZ]])
         half = math.sqrt(row[COL[F_SX]] ** 2 + row[COL[F_SY]] ** 2 + row[COL[F_SZ]] ** 2) / 2
         if not _touch((c[0] - half, c[1] - half, c[2] - half, c[0] + half, c[1] + half, c[2] + half), region, pad):
             continue
-        source = meta[row[COL[F_META]] - 1][META_SOURCE] if row[COL[F_META]] != 0 else ""
-        out.append(solid_of(row, owner, i, tag_of(source), zones))
+        m = meta[row[COL[F_META]] - 1] if row[COL[F_META]] != 0 else None
+        tag = ""
+        if family is not None and m is not None:
+            model = row[COL[F_MODEL]]
+            if model not in names:
+                names[model] = _model_names(decoded[sr.KEY_MODELS], model)
+            tag = fr.in_family(family, names[model], m[META_COMPONENT])
+        out.append(solid_of(row, owner, i, tag if tag != "" else tag_of("" if m is None else m[META_SOURCE]), zones))
     return out
 
 
@@ -873,8 +924,38 @@ def _probes(shell: Any) -> list[Probe]:
     return out
 
 
-def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[Box3]) -> list[Check]:
+def fork_family(ctx: Any) -> Optional[fr.Family]:
+    """The wall's fork family and its measured clearances (seoul_roof_fork_rules.family over WALL_FORKS), or None
+    while that module is not yet written (every Stadium row then keeps OPEN_BAND_MIN)."""
+    forks = stadium.sibling(WALL_FORKS, log=None)
+    return None if forks is None else fr.family(forks, ctx)
+
+
+def roof_tags(tables: dict[str, Any]) -> dict[int, str]:
+    """Each Roof row (1-based) of the mouth edge beams and the tower edges -> its class (seoul_roof_fork_rules'
+    ROOF_MOUTH_BEAM, ROOF_MOUTH_TRIM, ROOF_TOWER_EDGE), by its Meta source id's role (seoul_roof_edges' house ids) and
+    its Meta component (ROOF_ROLES)."""
+    if sr.KEY_PARTS not in tables:
+        return {}
+    decoded = sr.reader(tables).decoded()
+    meta = decoded[sr.KEY_META]
+    out = {}
+    for i, row in enumerate(decoded[sr.KEY_PARTS], start=1):
+        if row[COL[F_META]] == 0:
+            continue
+        m = meta[row[COL[F_META]] - 1]
+        role = m[META_SOURCE].split(ID_SEP)[-2:-1]
+        tag = fr.roof_class(role[0], m[META_COMPONENT], ROOF_ROLES) if len(role) > 0 else ""
+        if tag != "":
+            out[i] = tag
+    return out
+
+
+def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[Box3],
+               family: Optional[fr.Family]) -> list[Check]:
     v = Values(dims.OPEN_BAND_MIN, ins.slot_w, dims.RING_CLEAR, dims.FIXTURE_CLEAR, dims.BEAM_GAP, JOINT_TOL)
+    if family is not None:
+        v = v._replace(rib=family.rib, tower_edge=family.tower_edge, reveal=edges.LINE_REVEAL)
     peers: list[Solid] = []
     if len(solids) > 0:
         region = (min(s.box[0] for s in solids), min(s.box[1] for s in solids), min(s.box[2] for s in solids),
@@ -885,7 +966,8 @@ def _clearance(ctx: Any, ins: Any, dims: Any, solids: list[Solid], zones: list[B
                                                       # seat count as at that seat
         for key, tag_of, seats in ((STADIUM, lambda _: PEER_DRUM, zones), (TOWERS, tower_tag, near_seats),
                                    (PRODUCTION, lambda source: tags.get(source, PEER_RIG), zones)):
-            peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), seats)
+            peers += peer_solids(ctx.tables.get(key, {}), key, tag_of, region, reach(v), seats,
+                                 family if key == STADIUM else None)
     return clearance_lines(solids, peers, v) + terrace_lines(solids, _terraces(ins), dims.TERRACE_HEADROOM)
 
 
@@ -897,9 +979,11 @@ def checks(ctx: Any, tables: dict[str, Any], shell: Any, dims: Any) -> list[Chec
     counts = [(name, n) for name, n in counts if name != OWN_MODULE]
     owner, attributed = owner_fn(counts, len(rows))
     zones = seat_zones(ctx, ins)
-    solids = [solid_of(row, owner(i), i, "", zones) for i, row in enumerate(rows, start=1)]
+    family = fork_family(ctx)
+    tags = {} if family is None else roof_tags(tables)
+    solids = [solid_of(row, owner(i), i, tags.get(i, ""), zones) for i, row in enumerate(rows, start=1)]
     bands = [TowerBand(t.key, t.outline_at, dims.TOWER_SAMPLES, _held_outlines(t)) for t in ins.towers]
-    out = _clearance(ctx, ins, dims, solids, zones)
+    out = _clearance(ctx, ins, dims, solids, zones, family)
     out += tower_lines(solids, bands, ins.slot_w, JOINT_TOL)
     out += overlap_lines(rows, owner, JOINT_TOL, leftovers_of(shell, dims))
     if not attributed:

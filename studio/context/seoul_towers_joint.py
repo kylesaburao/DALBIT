@@ -29,7 +29,8 @@ API (plan studs; "CCW" about ctx.root for chains, counter-clockwise for polygons
         J_ARCH     the outer end point at the end nearer the arrival axis, where s2's entrance arch springs (answer
                    99), for the towers whose pads' galleries s2's arch ran between (seoul_stadium_drum ARCH_FROM,
                    ARCH_TO); else None
-    foot_ring(ctx, base) -> (outline, ends): J_RING's outline and J_TERRACE's ends for a base ring
+    foot_ring(ctx, base, out=TERRACE_OUT) -> (outline, ends): J_RING's outline and J_TERRACE's ends for a base ring
+        (out: the outer face's offset from the base line)
     TERRACE_OUT, PLANTER_W, TERRACE_Z: the foot ring's values, which the lobby step builds from
 """
 import math
@@ -108,10 +109,11 @@ def _near_chain(ctx, base, bearing, half):
     return [v for _, v in sorted(out + ends)]
 
 
-def foot_ring(ctx, base):
-    """The foot ring's horseshoe outline (CCW) and its two ends [{E_INNER, E_OUTER}] CCW about the root."""
+def foot_ring(ctx, base, out=TERRACE_OUT):
+    """The foot ring's horseshoe outline (CCW) and its two ends [{E_INNER, E_OUTER}] CCW about the root; out: how far
+    its outer face stands from the base line (a smaller out gives the outline of a line in from the ring's face)."""
     end_line = DL.offset(DL.outer_line(ctx), PLANTER_W)
-    outer = DL.offset(base, TERRACE_OUT)
+    outer = DL.offset(base, out)
     o_out, _ = DL.split(outer, end_line)
     _, b_in = DL.split(base, end_line)
     o_leave, o_enter = o_out[0], o_out[-1]

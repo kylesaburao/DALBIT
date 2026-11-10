@@ -16,6 +16,7 @@
 --   RigStadiumSetup.strobesOf(deps, show, watch) -> Strobes?  the LED bars' strobe lights
 --   RigStadiumSetup.fixturesOf(deps, watch, keys, washRange) -> Fixtures?  the washes and cabinets
 --   RigStadiumSetup.ringsOf(deps, plan, floorY, watch, scope) -> Rings?  the five rings' ride
+--   RigStadiumSetup.ringLedsOf(deps, show, plan, strips) -> RingLeds?  the ring LED runs' patterns
 --   The head levels run on ECLIPSE's published rave values (ClubRave.params of Kit.ClubLife.Client, Kit's publishing of
 --   Kit.ClubLife.Rave), the venue's hard list (Kit.Sound.Party of its Lists.Hard), Kit.ClubLife.Tempo, the heads' cue list
 --   of the venue's Show.Cues (RaveShow.trackCues) and its Show.Flash.MaxRate; a venue whose Rave isn't Kit.ClubLife.Rave
@@ -45,6 +46,11 @@
 --   Kit.Light.ClubLedWall's Brightness for a wall's light (these have none). The strips' tints are the room accents'
 --   colours and, on a hit, Kit.LightColorLed.
 --   The LED bars' strobe lights: StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound.
+--   The ring LED runs' patterns, with strips and a plan (none with no strips; no plan warned, the runs keeping the walls'
+--   own pattern): StadiumLedPatterns over the plan's Production.ArchDomains and its Names.Zone.SectorPrefix, at
+--   Kit.StadiumLedPatterns and the venue's Show.Flash.MaxRate, each run's flashes through StadiumLedSeams.emitter at that
+--   rate, keyed StadiumLedSeams.emitterKey(the architecture family, its domain id); their energy steps
+--   StadiumLedSeams.steps (EnergyStep) over deps.show's tracks and Kit.LaserEngine.Sections.
 --   The drum washes, haze cabinets and sensor and monitor lenses: StadiumFixtures, the first two's keys SeoulRoom.keys of
 --   the plan; all warned and left as built with no plan.
 --   The rings' ride: StadiumRings over the venue entry's Ripple (RingRipple.Values) and the venue's shared beat
@@ -61,6 +67,7 @@ local RigSession = require("./RigSession")
 local RaveShow = require("./RaveShow")
 local RaveRigVenue = require("./RaveRigVenue")
 local RoomSettings = require("./RoomSettings")
+local RoomNames = require("./Show/RoomNames")
 local RigWatch = require("./RigWatch")
 local RingRipple = require("./RingRipple")
 local SeoulRoom = require("./SeoulRoom")
@@ -69,6 +76,8 @@ local StadiumHeads = require("./StadiumHeads")
 local StadiumCones = require("./StadiumCones")
 local StadiumFixtures = require("./StadiumFixtures")
 local StadiumHaze = require("./StadiumHaze")
+local StadiumLedPatterns = require("./StadiumLedPatterns")
+local StadiumLedSeams = require("./StadiumLedSeams")
 local StadiumMoments = require("./StadiumMoments")
 local StadiumRings = require("./StadiumRings")
 local StadiumStrips = require("./StadiumStrips")
@@ -87,6 +96,8 @@ local SkyNames = require("../DalbitSky/SkyNames")
 type DryZoneModule = typeof(require(ReplicatedStorage.DalbitSky.DryZone))
 
 local MODULE = "RigStadium"
+-- the ring LED runs' flash family: the architecture tier's (FlashGuard's ranks)
+local RING_FAMILY = RoomNames.RoomFamily.Architecture
 
 type Venue = RigSession.Venue
 export type Deps = {
@@ -98,6 +109,8 @@ export type Deps = {
 	track: string,
 	warn: (message: string) -> (),
 }
+-- the ring LED runs' patterns and the energy steps they follow
+export type RingLeds = { patterns: StadiumLedPatterns.Patterns, steps: StadiumLedSeams.Steps }
 -- the venue entry fields the plan lookup and the haze read (a Kit.ShowVenues entry; only the stadium's has a Haze and a
 -- Plan)
 type HazeEntry = { Id: string, Plan: string?, Haze: unknown? }
@@ -512,6 +525,49 @@ local function ringsOf(
 	})
 end
 
+-- the ring LED runs' patterns (the header's), or nil with no strips, warned with no plan
+local function ringLedsOf(
+	deps: Deps,
+	show: RaveRigVenue.Handle,
+	plan: unknown?,
+	strips: StadiumStrips.Strips?
+): RingLeds?
+	if strips == nil then
+		return nil
+	end
+	if plan == nil then
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): no plan; the ring LEDs keep the walls' own pattern")
+		return nil
+	end
+	local production = (plan :: SeoulRoom.PlanInput).Production
+	local maxRate = deps.venue.Show.Flash.MaxRate
+	-- b1's per-emitter limit switches in here: FlashGuard.emitters(), FlashGuard.emitterKey and FlashGuard.emitter
+	local emitters = StadiumLedSeams.emitters()
+	-- each run's emitter key, made once
+	local keys: { [string]: string } = {}
+	for _, row in production.ArchDomains do
+		keys[row.id] = StadiumLedSeams.emitterKey(RING_FAMILY, row.id)
+	end
+	return {
+		patterns = StadiumLedPatterns.new({
+			rows = production.ArchDomains,
+			sectorPrefix = production.Names.Zone.SectorPrefix,
+			values = Kit.StadiumLedPatterns,
+			maxRate = maxRate,
+			allowFlash = function(id: string, t: number): boolean
+				local key = keys[id]
+				return StadiumLedSeams.emitter(emitters, if key ~= nil then key else id, t, maxRate)
+			end,
+			warn = deps.warn,
+		}),
+		steps = StadiumLedSeams.steps(
+			show.tracks,
+			Kit.LaserEngine.Sections,
+			ClubWarn.new(MODULE .. " (" .. deps.venueId .. ")", deps.warn)
+		),
+	}
+end
+
 return table.freeze({
 	MODULE = MODULE,
 	bodiesOf = bodiesOf,
@@ -527,4 +583,5 @@ return table.freeze({
 	strobesOf = strobesOf,
 	fixturesOf = fixturesOf,
 	ringsOf = ringsOf,
+	ringLedsOf = ringLedsOf,
 })

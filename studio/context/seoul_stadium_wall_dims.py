@@ -26,6 +26,9 @@ API
 - ring_beam_r(ctx) -> (a0, a1): the ring beam's inner and outer faces, apothems (items 6 and 16): its outer face on
   dims.FIN_R1, RING_BEAM_W deep. ring_beam_centre_r(ctx) -> float: its centre line's apothem, the forks' foot line.
 - ring_beam_z(ctx) -> (z0, z1): the ring beam's underside and top (items 6 and 16): its top at dims.DRUM_TOP.
+- joint_beam_r(ctx) -> (r0, r1): the joint beam's inner and outer faces, vertex radii (item 34): from the pier's inner
+  face to the seam (the glazing's outer face, dims.FIN_R0), so it stays out of the towers' crescent, which s2's joint
+  check keeps clear below the ring top; the over-joint piers' outer part stands on the terrace there.
 """
 from __future__ import annotations
 
@@ -60,9 +63,9 @@ LOUVRE_SETBACK = 3.0      # item 35: the louvres' band moves this far inward, so
 # --- the beams (items 6, 9, 16 and 34), plan studs -----------------------------------------------------------------
 RING_BEAM_W, RING_BEAM_H = rdims.EDGE_W, rdims.EDGE_H          # item 6: the roof's edge-beam section, 4 by 12
 ARCH_BEAM_W, ARCH_BEAM_H = rdims.EDGE_W, rdims.EDGE_H          # item 9: the roof's mouth edge beams' size
-# item 34: the beam across each joint carries the over-joint piers' footprint (PIER_D along their bearings), the
-# roof's tower-edge depth deep; its top is the joint record's ring top (seoul_stadium.R_TOP)
-JOINT_BEAM_W, JOINT_BEAM_H = PIER_D, rdims.TOWER_EDGE_H
+# item 34: the beam across each joint is the roof's tower-edge depth deep and its top is the joint record's ring top
+# (seoul_stadium.R_TOP); across it runs joint_beam_r(ctx), under the piers' footprint inside the seam
+JOINT_BEAM_H = rdims.TOWER_EDGE_H
 
 # --- the forks (items 14 and 45), plan studs -----------------------------------------------------------------------
 BRANCH_SCALE = 1.5        # item 45: a branch is the roof's rib at 1.5 times its size, in its 1:2 ratio
@@ -115,3 +118,8 @@ def ring_beam_z(ctx: Any) -> tuple[float, float]:
     """The ring beam's underside and top, plan studs above the street."""
     top = ctx.z(dims.DRUM_TOP)
     return top - RING_BEAM_H, top
+
+
+def joint_beam_r(ctx: Any) -> tuple[float, float]:
+    """The joint beam's inner and outer faces, vertex radii in plan studs."""
+    return pier_r(ctx)[0], ctx.studs(dims.FIN_R0)
