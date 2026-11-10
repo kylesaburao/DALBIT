@@ -11,7 +11,8 @@ The rules (brief 56 items 21 and 40, b2's review)
 - A mouth edge beam's rows (seoul_roof_edges' mouth house id) are the beam (its structural components: the oak
   lengths, cores, end plates and springers) and its trim (the light line, its fills and the uplight housings).
 - A top shoe may touch the beam's rows, overlapping at most JOINT_TOL, and keeps the line's reveal (seoul_roof_edges.
-  LINE_REVEAL, within JOINT_TOL: so at least JOINT_TOL, never touching) off the trim's rows.
+  LINE_REVEAL, within JOINT_TOL: so at least JOINT_TOL, never touching) off the trim's rows: the line runs on
+  unbroken through each shoe's open slot (brief 56 item 41).
 - Any other family row never touches a mouth's rows: its least gap exceeds JOINT_TOL.
 - Every family row keeps at least the forks' measured tower-edge clearance (the end branches' least) from the tower
   edges' rows, and at least their measured rib clearance from every other Roof row.

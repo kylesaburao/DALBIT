@@ -7,11 +7,14 @@ API
     checks(ctx, tables, lay) -> [(passed, message)]: seoul_stadium_wall_forks.checks' lines (its docstring).
     fork_clearances(ctx) -> {forks.RIB_CLEAR, forks.TOWER_EDGE_CLEAR}: seoul_stadium_wall_forks' (its docstring).
     Pure parts, rows passed in: family_rows(models, parts, metas) -> {component: [row index]};
-    least_distance(solids_a, solids_b, reach) -> studs (reach when none is nearer).
+    least_distance(solids_a, solids_b, reach) -> studs (reach when none is nearer); end_shoes(lay) -> the indices of
+    each beam's first and last shoe; front(points, face, depth) -> a box's face (its corner indices) swept depth out
+    along its outward normal, as corners.
 """
 from __future__ import annotations
 
 import collections
+import math
 from typing import Any, Sequence
 
 import seoul_roof_edges as redges
@@ -26,17 +29,21 @@ M_NAME = rows.FIELDS[rows.KEY_MODELS].index("name")
 META_SOURCE = rows.FIELDS[rows.KEY_META].index("sourceId")
 META_COMPONENT = rows.FIELDS[rows.KEY_META].index("component")
 BEAM_COMPONENTS = (redges.C_BEAM, redges.C_CORE, redges.C_END, redges.C_SPRINGER)   # the edge beam itself
-LINE_COMPONENTS = (redges.C_LINE, redges.C_LINE_FILL, redges.C_UPLIGHT)            # item 41 moves these off the shoes
+LINE_COMPONENTS = (redges.C_LINE, redges.C_LINE_FILL, redges.C_UPLIGHT)            # the shoes keep LINE_REVEAL off
+L_PART, L_CLASS, L_FACE = (rows.FIELDS[rows.KEY_LIGHTS].index(f) for f in ("part", "class", "face"))
+BOX_FACES = tuple((axis, sign) for axis in range(3) for sign in (0, 1))   # seoul_rows.corners' box: corner i has bit
+                                                                         # (2 - axis) of i set on the sign 1 face
 PREFIX = "wall forks: "
 MAX_LISTED = 5
 
 
 class Decoded:
-    """A section's encoded tables decoded once: parts, models, metas."""
+    """A section's encoded tables decoded once: parts, models, metas, lights."""
 
     def __init__(self, tables: dict[str, Any]):
         d = rows.reader(tables).decoded()
         self.parts, self.models, self.metas = d[rows.KEY_PARTS], d[rows.KEY_MODELS], d[rows.KEY_META]
+        self.lights = d[rows.KEY_LIGHTS]
 
     def model_name(self, i: int) -> str:
         m = self.parts[i - 1][F_MODEL]
@@ -84,6 +91,41 @@ def _near(a: Sequence[Any], b: Sequence[Any], reach: float) -> list[Any]:
     lo = [min(s.box[k] for s in a) - reach for k in range(3)]
     hi = [max(s.box[k + 3] for s in a) + reach for k in range(3)]
     return [s for s in b if all(s.box[k] <= hi[k] and s.box[k + 3] >= lo[k] for k in range(3))]
+
+
+def end_shoes(lay: Any) -> set[int]:
+    """The indices (into lay.shoes, in each beam's order) of the first and last shoe on every beam."""
+    out: set[int] = set()
+    for key in {s.key for s in lay.shoes}:
+        mine = [k for k, s in enumerate(lay.shoes) if s.key == key]
+        out |= {mine[0], mine[-1]}
+    return out
+
+
+def _face(points: Sequence[Any], axis: int, sign: int) -> list[Any]:
+    return [p for i, p in enumerate(points) if (i >> (2 - axis)) & 1 == sign]
+
+
+def _normal(points: Sequence[Any], face: Sequence[Any]) -> tuple[float, float, float]:
+    """A box face's outward unit normal (from the box's centre to the face's)."""
+    c = [sum(p[k] for p in points) / len(points) for k in range(3)]
+    f = [sum(p[k] for p in face) / len(face) for k in range(3)]
+    d = [f[k] - c[k] for k in range(3)]
+    n = math.sqrt(sum(x * x for x in d))
+    return (d[0] / n, d[1] / n, d[2] / n)
+
+
+def lowest_face(points: Sequence[Any]) -> list[Any]:
+    """A box's corners (seoul_rows.corners' order) on the face whose outward normal points most down (a line strip's
+    Bottom face, its Soffit light's)."""
+    return min((_face(points, a, s) for a, s in BOX_FACES), key=lambda f: _normal(points, f)[2])
+
+
+def front(points: Sequence[Any], face: Sequence[Any], depth: float) -> list[Any]:
+    """A box's face (4 of its corners) swept depth out along its outward normal: the 8 corners of the space in
+    front of it."""
+    n = _normal(points, face)
+    return list(face) + [tuple(p[k] + n[k] * depth for k in range(3)) for p in face]
 
 
 def fork_clearances(ctx: Any) -> dict[str, float]:
@@ -162,22 +204,26 @@ def _landing_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Ch
         if len(tops) != n or any(g > forks.JOINT_TOL for g in gaps):
             bad.append(sid)
     over = max((s.shoe.overhang for s in lay.shoes), default=0.0)
-    reach = max((max(-s.shoe.along[0], s.shoe.along[1]) for s in lay.shoes), default=0.0)
+    tips = end_shoes(lay)
+    reach = [max(-s.shoe.along[0], s.shoe.along[1]) for s in lay.shoes]
+    mid = max((r for k, r in enumerate(reach) if k not in tips), default=0.0)
+    tip = max((r for k, r in enumerate(reach) if k in tips), default=0.0)
     return [(len(bad) == 0 and len(shoes) == len(want),
              PREFIX + "every branch lands in a shoe: %d shoes, each arriving branch's seat on its shoe's bottom "
              "(widest gap %.4f, at most %g; %d short: %s)" % (len(shoes), worst, forks.JOINT_TOL, len(bad),
                                                               sorted(bad)[:MAX_LISTED])),
             (over <= forks.JOINT_TOL,
              PREFIX + "every top seat inside its shoe's footprint (furthest past %.3f)" % over),
-            (reach <= forks.SHOE_HALF_ALONG + forks.JOINT_TOL,
-             PREFIX + "every shoe within seoul_stadium_wall_dims.SHOE_HALF_ALONG %.2f of its pier's bearing along the "
-             "beam, where the roof breaks its light line (item 41): the longest reaches %.2f" % (
-                 forks.SHOE_HALF_ALONG, reach))]
+            (mid <= forks.SHOE_REACH and tip <= forks.SHOE_END_REACH,
+             PREFIX + "every shoe within seoul_stadium_wall_dims.SHOE_REACH_ALONG %.2f of its landing along the beam "
+             "(the longest %.2f), the first and last on each beam within SHOE_END_REACH_ALONG %.2f (the longest %.2f): "
+             "the roof slides its uplight housings clear by these (item 41)" % (
+                 forks.SHOE_REACH, mid, forks.SHOE_END_REACH, tip))]
 
 
 def _roof_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]]) -> list[Check]:
-    """Each shoe against its mouth's edge beam rows: touching, reaching in at most JOINT_TOL; the light line's and the
-    uplights' overlaps (item 41's break, the roof's, not yet in)."""
+    """Each shoe against its mouth's edge beam rows: touching, reaching in at most JOINT_TOL; every shoe row
+    LINE_REVEAL off the light line's, fills' and housings' rows and off the front of each Soffit-lit face."""
     import seoul_roof_checks as rc
 
     roof_tables = getattr(ctx, "tables", {}).get(forks.ROOF, {})
@@ -188,7 +234,7 @@ def _roof_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]]) -> list[Check
     beam = _solids(rf, [i for i in mouth if rf.meta(i)[META_COMPONENT] in BEAM_COMPONENTS], forks.ROOF)
     line = _solids(rf, [i for i in mouth if rf.meta(i)[META_COMPONENT] in LINE_COMPONENTS], forks.ROOF)
     shoes = _by_source(dec, fam.get(forks.FAMILY.TOP_SHOE, []))
-    apart, deep, worst, hits = [], [], 0.0, 0
+    apart, deep, worst = [], [], 0.0
     for sid, idx in shoes.items():
         pieces = _solids(dec, idx, forks.STADIUM)
         near = _near(pieces, beam, forks.JOINT_TOL)
@@ -198,10 +244,34 @@ def _roof_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]]) -> list[Check
         worst = max(worst, d)
         if d > forks.JOINT_TOL:
             deep.append(sid)
-        hits += sum(1 for p in pieces for q in _near([p], line, 0.0) if rc.penetration(p, q) > forks.JOINT_TOL)
+    every = _solids(dec, [i for idx in shoes.values() for i in idx], forks.STADIUM)
+    off_line = least_distance(every, line, forks.REACH)
+    lit = _fronts(rf, set(mouth))
+    off_front = least_distance(every, lit, forks.REACH)
+    need = forks.LINE_REVEAL - forks.JOINT_TOL
     return [(len(apart) == 0, PREFIX + "every shoe touches its mouth's edge beam (%d of %d apart: %s)" % (
                 len(apart), len(shoes), sorted(apart)[:MAX_LISTED])),
             (len(deep) == 0, PREFIX + "no shoe reaches into the edge beam past %g (deepest %.4f; %d over: %s)" % (
                 forks.JOINT_TOL, worst, len(deep), sorted(deep)[:MAX_LISTED])),
-            (True, PREFIX + "%s the shoes meet the edge beam's light line and uplight housings %d times (item 41's "
-             "break at each shoe, the roof's edge module)" % (forks.PENDING, hits))]
+            (off_line >= need, PREFIX + "every shoe row clear of the edge beams' light line, its fills and the uplight "
+             "housings by LINE_REVEAL %g, within %g (least %.4f over %d line rows): the line runs on through each "
+             "shoe's slot (item 41)" % (forks.LINE_REVEAL, forks.JOINT_TOL, off_line, len(line))),
+            (off_front >= need, PREFIX + "no shoe row in front of a line light: every shoe row LINE_REVEAL %g, within "
+             "%g, off the space %g out from each Soffit-lit strip's lit face (least %.4f over %d lit strips)" % (
+                 forks.LINE_REVEAL, forks.JOINT_TOL, forks.FRONT_DEPTH, off_front, len(lit)))]
+
+
+def _fronts(rf: Decoded, mine: set[int]) -> list[Any]:
+    """The space in front of each Soffit-lit line strip's lit face among the rows mine, as solids."""
+    import seoul_roof_checks as rc
+
+    out = []
+    for row in rf.lights:
+        i = row[L_PART]
+        if i not in mine or row[L_CLASS] != redges.LINE_LIGHT_KIND or row[L_FACE] != redges.LINE_LIGHT_FACE:
+            continue
+        pts = rows.corners(rf.parts[i - 1])
+        sweep = tuple(front(pts, lowest_face(pts), forks.FRONT_DEPTH))
+        box = tuple(min(p[k] for p in sweep) for k in range(3)) + tuple(max(p[k] for p in sweep) for k in range(3))
+        out.append(rc.Solid(rows.SHAPE_BOX, forks.ROOF, i, sweep, box))
+    return out

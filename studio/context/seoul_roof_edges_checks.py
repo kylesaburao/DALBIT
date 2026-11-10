@@ -31,11 +31,11 @@ import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium as stadium
 import seoul_stadium_checks as schecks
-from seoul_roof_edges import (COPLANAR_SET, C_BEAM, C_CORE, C_LINE, C_TOWER_EDGE, C_UPLIGHT, Check, END_PLATE_T,
-                               FIT_TOL, F_CENTRE, F_FINISH, F_MODEL, F_PITCH, F_SX, F_YAW, JOINT_REVEAL, JOINT_TOL,
-                               K_DIR, K_POINT, K_ROLE, K_SECTION, K_TOWER, LIGHT_CLASS, LIGHT_PART, LIGHT_PITCH,
-                               LINE_LIGHT_KIND, MODEL_NAME, Mouth, Plan, Record, SPINE_SIDES, TAG_PART, TowerEdge,
-                               Vec, _add, _cross, _dot, _mul, _sub, emit)
+from seoul_roof_edges import (COPLANAR_SET, C_BEAM, C_CORE, C_LINE, C_TOWER_EDGE, C_UPLIGHT, Check, FIT_TOL, F_CENTRE,
+                               F_FINISH, F_MODEL, F_PITCH, F_SX, F_YAW, JOINT_REVEAL, JOINT_TOL, K_DIR, K_POINT,
+                               K_ROLE, K_SECTION, K_TOWER, LIGHT_CLASS, LIGHT_PART, LIGHT_PITCH, LINE_LIGHT_KIND,
+                               MODEL_NAME, Mouth, Plan, Record, SPINE_SIDES, TAG_PART, TowerEdge, Vec, _add, _cross,
+                               _dot, _mul, _sub, emit)
 
 
 def _field(row: Sequence[Any], name: str) -> Any:
@@ -108,12 +108,6 @@ def _end_checks(p: Plan, springs: Sequence[dict[str, Any]], slot: float, dims: A
     return out
 
 
-def _shoes_at(m: Mouth) -> list[float]:
-    """The mouth's shoe centres (Mouth.shoes, along the axis from the end face) in at's measure."""
-    off = math.dist(m.ends[0].face, m.lengths[0][0]) - END_PLATE_T
-    return [s - off for s in m.shoes]
-
-
 def _light_checks(dec: dict[str, Any], rec: Record, p: Plan, dims: Any) -> list[Check]:
     mine = {i for comps in rec.parts.values() for idx in comps.values() for i in idx}
     lights: dict[int, list[str]] = {}
@@ -123,19 +117,14 @@ def _light_checks(dec: dict[str, Any], rec: Record, p: Plan, dims: Any) -> list[
     out = []
     for m in p.mouths:
         strips = rec.parts[m.name][C_LINE]
-        at = [m.strip_at[n] for n, i in enumerate(strips) if lights.get(i) == [LINE_LIGHT_KIND]]
+        at = [m.at[n] for n, i in enumerate(strips) if lights.get(i) == [LINE_LIGHT_KIND]]
         n_line = max(1, round(m.length / LIGHT_PITCH))
         step = max(b - a for a, b in zip(m.at, m.at[1:]))
-        loose = max(b - a for a, b in zip(m.strip_at, m.strip_at[1:]))   # the pieces' widest step, round a break
-        shoes = _shoes_at(m)
-        across = [any(a < s < b for s in shoes) for a, b in zip(at, at[1:])]
         gaps = [b - a for a, b in zip(at, at[1:])]
-        ok = len(at) == n_line and all(abs(g - m.length / n_line) <= (loose if x else step)
-                                       for g, x in zip(gaps, across))
+        ok = len(at) == n_line and all(abs(g - m.length / n_line) <= step for g in gaps)
         out.append((ok, "roof edges %s line: %d Soffit lights (%d planned), gaps %s (about %.1f, within a length's "
-                    "step %.1f)%s" % (m.name, len(at), n_line, "/".join("%.1f" % g for g in gaps), m.length / n_line,
-                                      step, "" if len(shoes) == 0 else ", %d gaps across a shoe's break within the "
-                                      "pieces' step %.1f" % (sum(across), loose))))
+                    "step %.1f)" % (m.name, len(at), n_line, "/".join("%.1f" % g for g in gaps), m.length / n_line,
+                                    step)))
         ups = rec.parts[m.name][C_UPLIGHT]
         n_up = max(1, round(m.length / dims.UPLIGHT_PITCH))
         ok = len(ups) == n_up and all(lights.get(i) == [up_kind] for i in ups)
