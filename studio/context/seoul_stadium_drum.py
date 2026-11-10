@@ -11,7 +11,8 @@ What it owns
   - the end screens (seoul_stadium_joints.screens): over each terrace end's bays, in the glazing line, from the
     terrace's floor to the wall's ring beam's underside (seoul_stadium_wall_dims.ring_beam_z): a sill, glass and a
     head per bay and a Stainless mullion on each bay line, cut round the outer piers (brief 56 item 39), so no player
-    steps between the louvres onto the drum.
+    steps between the louvres onto the drum. Where the arch beam's top (Plan.arch_top) rises above the terrace's
+    floor, the sill follows it SILL_H deep and the glass and the mullions stand on it (brief 56 item 67).
   - the foot band: a BlackStone plinth outside the glazing, and in front of it a Glow strip behind a stone lip that
     hides it, washing the piers and louvres upward; it stops at the exits, the arrival and the joints, and round each
     grade pier's shoe.
@@ -56,9 +57,10 @@ API
   {RECORD_MODELS: {model name: Models index}}}. `openings` (the facade's peer_openings) cut nothing here: s5's stair
   wells go down from the concourse floor, under the roof.
 - checks(ctx, tables) -> list[(bool, str)]: the entry the facade calls; seoul_stadium_drum_checks holds them.
-- For seoul_stadium_drum_checks: emit(ctx, w) -> (Record, Plan), and the plane helpers polar, theta, facet_of,
-  cross, clip, strip and span_region. For seoul_stadium_wall and seoul_stadium_wall_base: Frame, Style, the elevation
-  and radial emitters (plane_rect, plane_pieces, parallelogram, radial_box, layer) on any record with `w`,
+- For seoul_stadium_drum_checks: emit(ctx, w) -> (Record, Plan), and the plane helpers polar, theta, facet_of, cross,
+  clip, strip and span_region. For seoul_stadium_wall and seoul_stadium_wall_base: Plan (its arch_top(p) is the arch
+  beam's top over an archive point, the one rule the louvres and the end screens stand on), Frame, Style, the
+  elevation and radial emitters (plane_rect, plane_pieces, parallelogram, radial_box, layer) on any record with `w`,
   `add(model, indices)` and `dropped`; plane_box(ctx, fr, c, u, length, height, rho0, rho1) -> BoxArgs, the writer's
   box arguments plane_rect writes; and the region helpers allowed, overlap and outside_region.
 - PLINTH_APOTHEM: the foot band's outer face (dims.outer_apothem()).
@@ -462,6 +464,7 @@ class Plan:
         self.arch = Arch(self.spans)
         self.screens = joints.screens(ctx)
         self.ring_under = wdims.ring_beam_z(ctx)[0] / per_m
+        self.arch_h = wdims.ARCH_BEAM_H / per_m
         self.shoe_top = pier_shoe_top(ctx)
         built = [p for p in grid.table(ctx) if p.kind in grid.BUILT_KINDS and p.kind != grid.KIND_ARRIVAL]
         grade = [p for p in built if p.kind in grid.GRADE_KINDS]
@@ -475,6 +478,12 @@ class Plan:
         self.core_inset = redges.CORE_INSET / per_m
         self.stations = [j for j in range(dims.RING_FACETS) if j not in grade_lines]
         self.station_keep = [strip(theta(j), self.reveal / 2) for j in self.stations]
+
+    def arch_top(self, p: Point) -> Optional[float]:
+        """The arch beam's top over the archive point p (metres; the ring beam's underside where it merges into it),
+        or None off the arch."""
+        under = self.arch.at(p)
+        return None if under is None else min(under + self.arch_h, self.ring_under)
 
     def bay_id(self, k: int) -> str:
         sid = self.arcs.get(k)
@@ -677,30 +686,85 @@ GLASS_RHO = ((T_EFF - GLASS_T) / 2, (T_EFF + GLASS_T) / 2)
 FULL_RHO = (0.0, T_EFF)
 
 
+def _screen_floor(plan: Plan, k: int, s: Interval, z0: float) -> list[tuple[float, float, float, float]]:
+    """A screen's floor over facet k's stretch s (Frame(k, R_IN) places): the screen's own floor z0, or the arch beam's
+    top where it rises above it (the screen stands on the beam there, as the louvres do), as pieces (sa, sb, za, zb),
+    each straight."""
+    line = plan.arch.line(k % dims.RING_FACETS)
+    if line is None:
+        return [(s[0], s[1], z0, z0)]
+    sa, sb, za, zb = line
+
+    def floor(x: float) -> float:
+        if x < sa - LENGTH_EPS or x > sb + LENGTH_EPS:
+            return z0
+        return max(z0, min(za + (zb - za) * (x - sa) / (sb - sa) + plan.arch_h, plan.ring_under))
+
+    cuts = [sa, sb]
+    if abs(zb - za) > LENGTH_EPS:
+        cuts.append(sa + (sb - sa) * (z0 - plan.arch_h - za) / (zb - za))
+    places = sorted({s[0], s[1]} | {x for x in cuts if s[0] < x < s[1]})
+    out: list[tuple[float, float, float, float]] = []
+    for a, b in zip(places, places[1:]):
+        if floor((a + b) / 2) > z0:
+            out.append((a, b, floor(a), floor(b)))
+        elif len(out) > 0 and out[-1][2] == z0 and out[-1][3] == z0:
+            out[-1] = (out[-1][0], b, z0, z0)      # level pieces side by side are one
+        else:
+            out.append((a, b, z0, z0))
+    return out
+
+
+def _screen_bay(ctx: Any, rec: Record, fr: Frame, piece: tuple[float, float, float, float], z1: float,
+                layer: int, st: Style) -> None:
+    """A screen bay's sill (layer 0, SILL_H deep on the floor) or glass (layer 1, from the sill up to z1) over one
+    floor piece (sa, sb, za, zb)."""
+    sa, sb, za, zb = piece
+    if abs(za - zb) < LENGTH_EPS:
+        z = (za, za + SILL_H) if layer == 0 else (za + SILL_H, z1)
+        _layer(ctx, rec, fr, sa, sb, z[0], z[1], [], FULL_RHO if layer == 0 else GLASS_RHO, st)
+        return
+    if layer == 0:
+        _parallelogram(ctx, rec, fr, piece, 0.0, SILL_H, FULL_RHO, st)
+        return
+    pane = [(sa, za + SILL_H), (sb, zb + SILL_H), (sb, z1), (sa, z1)]
+    _pieces(ctx, rec, fr, [p for t in geom.strip_fill(pane) for p in geom.trapezoid_pieces(t)], GLASS_RHO[0],
+            GLASS_RHO[1], st)
+
+
 def _screen(ctx: Any, rec: Record, plan: Plan, screen: joints.Screen) -> None:
     """An end screen: per bay a sill, glass and a head between its mullions, and a mullion on each bay line, all cut
-    round the outer piers, up to the ring beam's underside."""
+    round the outer piers, up to the ring beam's underside; where the arch beam's top rises above the screen's floor
+    the sill, the glass and the mullions stand on it."""
     sid = HOUSE_ID % (H_SCREEN, screen.number)
     top = plan.ring_under
-    layers = ((screen.z0, screen.z0 + SILL_H, STAINLESS, PLAIN, FULL_RHO),
-              (screen.z0 + SILL_H, top - HEAD_H, GLASS, GLASS_FLAGS, GLASS_RHO),
-              (top - HEAD_H, top, STAINLESS, PLAIN, FULL_RHO))
+    glass_top = top - HEAD_H
+    looks = ((STAINLESS, PLAIN), (GLASS, GLASS_FLAGS))
     for k in range(screen.k0, screen.k1 + 1):
         fr = Frame(k % dims.RING_FACETS, R_IN)
         model = rec.model(MODEL_DRUM, theta(k) + FACET_DEG / 2)
         spans = _allowed(fr, 0.0, T_EFF, MULLION_SETBACK, fr.length - MULLION_SETBACK, plan.pier_keep)
-        for z0, z1, finish, flags, rho in layers:
+        floors = [_screen_floor(plan, k, span, screen.z0) for span in spans]
+        for piece in (p for f in floors for p in f):
+            if max(piece[2], piece[3]) + SILL_H > glass_top - MIN_PIECE:
+                raise ValueError("seoul_stadium_drum: end screen %d's bay %d: the arch beam's top (%.3f m) leaves no "
+                                 "glass under its head" % (screen.number, k, max(piece[2], piece[3])))
+        for layer, (finish, flags) in enumerate(looks):
             st = rec.style(finish, flags, sid, C_SCREEN, model)
-            for s0, s1 in spans:
-                _layer(ctx, rec, fr, s0, s1, z0, z1, [], rho, st)
+            for piece in (p for f in floors for p in f):
+                _screen_bay(ctx, rec, fr, piece, glass_top, layer, st)
+        st = rec.style(STAINLESS, PLAIN, sid, C_SCREEN, model)
+        for s0, s1 in spans:
+            _layer(ctx, rec, fr, s0, s1, glass_top, top, [], FULL_RHO, st)
     for j in range(screen.k0, screen.k1 + 2):
         r0, r1 = R_IN + MULLION_INSET, R_OUT - MULLION_INSET
         foot = geom.rect(*polar((r0 + r1) / 2, theta(j)), r1 - r0, MULLION_W, theta(j))
         if any(_overlap(foot, region) > AREA_EPS for region in plan.pier_keep):
             continue
+        tops = [z for z in (plan.arch_top(p) for p in foot) if z is not None]
+        z0 = max([screen.z0] + tops)
         model = rec.model(MODEL_DRUM, theta(min(j, screen.k1)) + FACET_DEG / 2)
-        _radial_box(ctx, rec, theta(j), r0, r1, MULLION_W, screen.z0, top,
-                    rec.style(STAINLESS, PLAIN, sid, C_SCREEN, model))
+        _radial_box(ctx, rec, theta(j), r0, r1, MULLION_W, z0, top, rec.style(STAINLESS, PLAIN, sid, C_SCREEN, model))
 
 
 # --- the foot band -------------------------------------------------------------------------------------------------

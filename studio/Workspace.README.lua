@@ -7297,7 +7297,10 @@ Drum           Drum01..06 (answers 15, 57; brief 56 items 12, 36, 39, 49,
                Six end screens (answer 106): sill, glass, head and a
                Stainless mullion a bay line in the glazing line over each
                terrace end's bays, from the terrace floor (12.0, 40 studs)
-               to the ring beam, cut round the piers.
+               to the ring beam, cut round the piers. Where the arch
+               beam's top rises above the floor (GUST's screen 6, 234.1 to
+               237 degrees, up to 12.8) the sill follows the beam's top
+               and the glass and mullion stand on it.
 Wall           Wall01..06 (brief 56, the user: "Wall carries the roof";
                items 49 to 56 and 60): the outer wall in fluted Charcoal
                concrete below the concourse roof, the roof's oak above it,
