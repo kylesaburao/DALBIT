@@ -1,11 +1,11 @@
 --!strict
 -- LaserPlan: a venue's record and a track's laser engine (brief 51 items 1, 17, 22, 23, 29, 41, 47, 52, 55 to 57, 79
 -- and 92). The engine selects nothing: no cast and no sampling here or anywhere it requires.
--- rig(input) builds a venue's record once, cheaply: its layout (LaserField.layout), its spans opened by item 79's rule
--- (LaserDraw.openSpans), its beam cap, and every shape's members from the layout: the live lasers in azimuth order
--- (layout.order) at every level, the venue's core (layout.core) for a roof shape (LaserVenueShapes.Roof), each with the
--- most beams one lights (1 for a shape that lights one beam per laser, LaserVenueShapes.OneBeam; else the most fan beams
--- of its members, LaserField.fanBeams).
+-- rig(input) builds a venue's record once, cheaply: its layout (LaserField.layout), its spans (the input's), its beam
+-- cap, and every shape's members from the layout: the live lasers in azimuth order (layout.order) at every level, the
+-- venue's core (layout.core) for a roof shape (LaserVenueShapes.Roof), each with the most beams one lights (1 for a
+-- shape that lights one beam per laser, LaserVenueShapes.OneBeam; else the most fan beams of its members,
+-- LaserField.fanBeams).
 -- compile builds the track's SectionMap and LaserScore, then turns each score slot into a stretch (LaserDraw.Step) of
 -- layers:
 --   - a layer's shape is the slot's; a shape with no members (a venue with no live laser) leaves its layer dark, warned;
@@ -198,7 +198,7 @@ function LaserPlan.rig(input: LaserDraw.RigInput): ShowTypes.Outcome<Rig>
 	local rig: Rig = {
 		venue = input.venue,
 		layout = layout,
-		spans = LaserDraw.openSpans(input.emitters, input.spans, input.rig),
+		spans = input.spans,
 		cap = cap,
 		members = table.freeze(members),
 		tuning = input.tuning,

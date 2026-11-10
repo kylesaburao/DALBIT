@@ -14,8 +14,6 @@
 local kitSrc, stubsSrc = ...
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
-local LaserScan = require("../../client/LaserScan")
-local VenueBeams = require("../../client/VenueBeams")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Fixture = require("./fixtures/laserrig")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
@@ -111,25 +109,27 @@ end
 rigChecks("stadium", STADIUM)
 rigChecks("ECLIPSE", ECLIPSE)
 
--- today's stadium classes: each Rig window is the scan LaserScan.window gives its plan Aim from the venue's Beams, with
--- no Low (each lens's lowest is LaserScan.lowest's, from the plan at run time)
+-- today's stadium classes: each Rig window names item 69's clearance rule for its Low (LowRule Clearance, worked out
+-- per lens by LaserAimWorld) with no number, and every window's LowRule names a Kit.LaserRigNames.LowRule entry
+-- (studio/club/tests/show/laser_aim_windows.luau holds the values to their derivation)
 do
-	local w, s = collect()
-	local classes = VenueBeams.laserScan(VenueBeams.of(Kit.ShowVenues.hanmadang, w))
 	local planAims = SeoulPlan.Production.Names.LaserAim
-	local ok = classes ~= nil and #s == 0
+	local rules = valuesOf(NAMES.LowRule)
+	local ok = true
 	for _, aim in { planAims.Out, planAims.Down, planAims.Wall, planAims.Speaker } do
 		local mine = STADIUM.Aims[aim]
-		local scan = if classes ~= nil then LaserScan.window(classes, planAims, aim) else nil
 		ok = ok
 			and (NAMES.Aim :: { [string]: string })[aim] == aim
 			and mine ~= nil
-			and scan ~= nil
 			and mine.Low == nil
-			and math.abs(math.rad(mine.Pan) - scan.pan) < EPS
-			and math.abs(math.rad(mine.High) - scan.high) < EPS
+			and mine.LowRule == NAMES.LowRule.Clearance
 	end
-	check(ok, "stadium: the Out, Down, Wall and Speaker windows are LaserScan.window's for today's Beams, with no Low")
+	for _, rig in { STADIUM, ECLIPSE } do
+		for _, w in rig.Aims do
+			ok = ok and (w.LowRule == nil or rules[w.LowRule] == true) and (w.Low ~= nil or w.LowRule ~= nil)
+		end
+	end
+	check(ok, "stadium: the Out, Down, Wall and Speaker windows name the clearance rule for their Low, with no number")
 end
 
 -- beams per fan: every new set's the stadium plan's (item 7), today's ECLIPSE stacks' their build's
