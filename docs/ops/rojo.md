@@ -172,6 +172,10 @@ MOONLIGHT is on 34872 (main) only. The scratch places are described in
   one-shot `rojo sourcemap`. If any differ, add a probe file to each affected folder, recheck, then delete the probes.
   If that doesn't heal it, the user reconnects. Anything that requires the missing or stale modules fails until then, so
   Play and publishing wait until every size matches.
+- **A stale duplicate can hide beside a synced script** (TestPlace3, 2026-11-09): ServerStorage.DalbitContext held two
+  ModuleScripts named StreetKit, the Rojo one and an unmapped older copy left by an earlier build. Rojo keeps unknown
+  instances, so the copy survives every sync, and a require by name may get it. When comparing the place with disk,
+  list every script by full name and flag any name that appears twice; delete the unmapped copy in the place.
 - **The cause** (`rojo-research`, 2026-11-06: reproduced with Rojo 7.7.1 and 7.6.1 outside Studio, source read at v7.7.1).
   `src/change_processor.rs` lines 172 and 179 call `vfs.canonicalize(...).unwrap()` on the live disk for an event that
   arrives after its 50 ms debounce, so a directory already gone panics, and the panic ends the process with
