@@ -30,7 +30,11 @@ unserved) serving an untracked `testplace.project.json`. The user connected all 
   development so that once MOONLIGHT is established, deployment can proceed immediately". TestPlace2/3 checkouts moved to
   main 9bd5a34b (folder check clean). b3 rehearses the full writer run plus one Play in TestPlace3; b2 builds the arrival
   sections in TestPlace2 for its capture. Fixes land on a new sha.
-- When MOONLIGHT is open, send b3 "MOONLIGHT OPEN".
+- The user: "Just focus on getting everything settled assuming MOONLIGHT doesn't come back. When it does come back, I
+  want the deploy to run immediately." Item 5 (bronze beam through the forks' crossings) folds into the same deploy. b3
+  settles both offline and in TestPlace2 (TestPlace3 dropped mid-rehearsal) and leaves a ready writer brief in
+  scratchpad `b3/turn/`.
+- When MOONLIGHT is open (Rojo 34872 connected, main synced), send b3 "MOONLIGHT OPEN" at once.
 - After the turns: b2's arrival capture in MOONLIGHT, one error-gated Play on a new Sonnet playtest, then the records
   (brief 59, ROADMAP).
 
