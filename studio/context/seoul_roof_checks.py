@@ -12,10 +12,10 @@ API (seoul_roof's module contract)
                    Stadium (the drum's fin crown, cornice and end screens) at least dims.OPEN_BAND_MIN, but the wall's
                      fork family (brief 56 items 21 and 40, seoul_roof_fork_rules: WALL_FORKS' FAMILY, when that
                      module is written): a top shoe may touch the mouth edge beams' structural rows (MOUTH_BEAM),
-                     overlapping at most JOINT_TOL, and keeps seoul_roof_edges.LINE_REVEAL off their light line,
-                     fills and housings (MOUTH_TRIM); every other family row's least gap to a mouth's rows exceeds
-                     JOINT_TOL; every family row at least the forks' measured tower-edge clearance from the tower
-                     edges' rows and their measured rib clearance from every other Roof row (WALL_FORKS'
+                     overlapping at most JOINT_TOL, and keeps seoul_roof_edges.LINE_REVEAL (less FIT_TOL) off their
+                     light line, fills and housings (MOUTH_TRIM); every other family row's least gap to a mouth's
+                     rows exceeds JOINT_TOL; every family row at least the forks' measured tower-edge clearance from
+                     the tower edges' rows and their measured rib clearance from every other Roof row (WALL_FORKS'
                      fork_clearances(ctx));
                    Towers (terraces, end screens, glass) at least the slot (seoul_roof.slot_w); a shoe's rows (answer
                      127: the members land in them) and, a Roof row meeting a seat (seoul_roof_fit.seat_boxes: a
@@ -315,7 +315,7 @@ def rule_of(v: Values, r: Solid, p: Solid) -> Optional[Rule]:
     if p.tag in EXEMPT:
         return None
     if p.tag in fr.FORK_TAGS:
-        f = fr.rule(r.tag, p.tag, fr.ForkValues(v.rib, v.tower_edge, v.reveal, v.tol))
+        f = fr.rule(r.tag, p.tag, fr.ForkValues(v.rib, v.tower_edge, v.reveal, v.tol, edges.FIT_TOL))
         return Rule(f.label, f.clear, f.contact, f.allow, f.strict)
     if p.tag == PEER_DRUM:
         return Rule(LBL_DRUM, v.drum, False)

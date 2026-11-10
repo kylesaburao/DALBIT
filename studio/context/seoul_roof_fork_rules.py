@@ -11,7 +11,7 @@ The rules (brief 56 items 21 and 40, b2's review)
 - A mouth edge beam's rows (seoul_roof_edges' mouth house id) are the beam (its structural components: the oak
   lengths, cores, end plates and springers) and its trim (the light line, its fills and the uplight housings).
 - A top shoe may touch the beam's rows, overlapping at most JOINT_TOL, and keeps the line's reveal (seoul_roof_edges.
-  LINE_REVEAL, within JOINT_TOL: so at least JOINT_TOL, never touching) off the trim's rows: the line runs on
+  LINE_REVEAL, less only the rows' rounding, seoul_roof_edges.FIT_TOL) off the trim's rows: the line runs on
   unbroken through each shoe's open slot (brief 56 item 41).
 - Any other family row never touches a mouth's rows: its least gap exceeds JOINT_TOL.
 - Every family row keeps at least the forks' measured tower-edge clearance (the end branches' least) from the tower
@@ -24,8 +24,8 @@ API
     RoofRoles(mouth, tower, beam, trim): the edges' house id roles and the mouth's beam and trim components.
     roof_class(role, component, roles) -> a Roof row's class from its house id's role and its Meta component.
     in_family(fam, names, component) -> the peer class of a row whose model chain is named names, or "".
-    rule(roof_tag, peer_tag, values) -> ForkRule; ForkValues(rib, tower_edge, reveal, tol); LABELS the lines it
-      reports, in order.
+    rule(roof_tag, peer_tag, values) -> ForkRule; ForkValues(rib, tower_edge, reveal, tol, fit); LABELS the lines
+      it reports, in order.
 """
 from __future__ import annotations
 
@@ -63,6 +63,7 @@ class ForkValues(NamedTuple):
     tower_edge: float
     reveal: float     # the light line's reveal (seoul_roof_edges.LINE_REVEAL)
     tol: float        # JOINT_TOL
+    fit: float        # the rows' rounding (seoul_roof_edges.FIT_TOL): the reveal's only slack
 
 
 class ForkRule(NamedTuple):
@@ -105,7 +106,7 @@ def rule(roof_tag: str, peer_tag: str, v: ForkValues) -> ForkRule:
             return ForkRule(LBL_MOUTH, v.tol, False, 0.0, True)
         if roof_tag == ROOF_MOUTH_BEAM:
             return ForkRule(LBL_SHOE, 0.0, True, v.tol, False)
-        return ForkRule(LBL_SHOE_TRIM, v.reveal, False, v.tol, False)
+        return ForkRule(LBL_SHOE_TRIM, v.reveal, False, v.fit, False)
     if roof_tag == ROOF_TOWER_EDGE:
         return ForkRule(LBL_TOWER_EDGE, v.tower_edge, False, v.tol, False)
     return ForkRule(LBL_RIB, v.rib, False, v.tol, False)
