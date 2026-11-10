@@ -1,20 +1,25 @@
 --!strict
--- The lasers' aim spans on the live input path (brief 55 items 5, 12, 21, 28, 29 and 30): each venue's engine record as
--- the game builds it (LaserVenueInput.eclipse on the real Plan and Kit, the record EclipseRoom's LaserHost runs;
+-- The lasers' aim spans on the live input path (brief 55 items 5, 12, 21, 28, 29, 30 and 31): each venue's engine record
+-- as the game builds it (LaserVenueInput.eclipse on the real Plan and Kit, the record EclipseRoom's LaserHost runs;
 -- LaserVenueInput.stadium on the real SeoulShowPlan and Kit), every track of the venue's lists (TrackData) compiled on
 -- it, each sampled a step of Kit's fast chase step (Kit.LaserEngine.Score.ChaseStep.Fast of a bar) apart from its first
--- downbeat to its end. One check per venue and aim class: no beam the engine draws lit aims below its laser's Low (item
--- 30, "Lift to lowest tilt": the shapes lift a target to its laser's lowest elevation, so LaserDraw.aim never refuses
--- one for a dip). The failure it catches: a drawn beam under its window's Low, which stays dark and warns "a drawn
--- beam's target is outside its laser's aim span" in game (ECLIPSE's Stacks and Walls, the stadium's Centre deck). A beam
--- refused above its High or past its pan is a separate question (item 30) and printed as INFO only. Each class's INFO
--- line gives its lowest and highest drawn elevation beside Kit's window, and the lasers and shapes refused.
+-- downbeat to its end. One check per venue and aim class (ECLIPSE's Booth, Sheet and Stack; the stadium's Towers classes
+-- and its Centre deck): no beam the engine draws lit is refused by its laser's aim span on any side (items 30 and 31:
+-- the shapes hold a target to its window's nearest edge, Low, High and Pan, so LaserDraw.aim never refuses one), and
+-- per venue no beam is left dark because its target can't keep both the clearance and its window (item 31: a stadium
+-- deck target no height holds moves along its line to where its window's edge meets the ring rig's underside;
+-- LaserField.Reason's warnings, counted every time). The
+-- failure it catches: a drawn beam outside its window, which stays dark and warns "a drawn beam's target is outside its
+-- laser's aim span" in game (seen on ECLIPSE's Stacks and Walls and the stadium's Centre deck). Each class's
+-- INFO lines give its lowest and highest drawn elevation beside Kit's window and the lasers and shapes refused, under
+-- Low and otherwise (above High or past the pan).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/eclipse_spans.luau kit studio/npc/tests/kit.luau
 -- It prints INFO lines per class, one line per check and the totals; it exits with an error when a check fails.
 local kitSrc, stubsSrc = ...
 local LaserAimWorld = require("../../client/Show/Laser/LaserAimWorld")
 local LaserEngine = require("../../client/Show/Laser/LaserEngine")
+local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local RigTypes = require("../../client/RigTypes")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
@@ -45,9 +50,14 @@ local function check(ok: boolean, what: string)
 	end
 end
 
--- each warning once (the game's ClubWarn says each reason once per detail)
+-- each warning once (the game's ClubWarn says each reason once per detail); every clearance dark counted (put's and
+-- putPair's reasons), reset per venue
 local warned: { [string]: boolean } = {}
+local darks = 0
 local function warn(reason: string, detail: string?)
+	if reason == LaserField.Reason.Dark or reason == LaserField.Reason.PairDark then
+		darks += 1
+	end
 	local line = `{reason} {detail or ""}`
 	if not warned[line] then
 		warned[line] = true
@@ -131,6 +141,7 @@ local function run(label: string, input: LaserEngine.RigInput, venue: KitVenue &
 		tallies[aim] =
 			{ lit = 0, under = 0, other = 0, low = math.huge, high = -math.huge, underIds = {}, otherIds = {} }
 	end
+	darks = 0
 	local tracks = tracksOf(venue)
 	check(#tracks > 0, `{label}: the venue's lists have tracks with analysis`)
 	for _, key in tracks do
@@ -157,9 +168,16 @@ local function run(label: string, input: LaserEngine.RigInput, venue: KitVenue &
 			)
 			print(`INFO {label} {aim}: {t.other} refused above High or past the pan: {listOf(t.otherIds)}`)
 			print(`INFO {label} {aim}: {t.under} refused under Low: {listOf(t.underIds)}`)
-			check(t.under == 0, `{label} {aim}: no lit beam aims under its laser's Low (lifted to it)`)
+			check(
+				t.under == 0 and t.other == 0,
+				`{label} {aim}: no lit beam is outside its laser's window on any side (held to its edge)`
+			)
 		end
 	end
+	check(
+		darks == 0,
+		`{label}: no beam is left dark by the clearance against its window ({darks} warned; a deck target no height holds moves to the rig)`
+	)
 end
 
 local eclipse, stadium = Kit.ShowVenues.eclipse, Kit.ShowVenues.hanmadang

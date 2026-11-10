@@ -3,7 +3,7 @@
 -- every relationship on a rig of two 7-ray projectors, a 1-ray and a 0-ray one (deterministic and seekable, lit rays
 -- inside the domain, the active share's ceiling and its stable representatives), mirrored symmetry, counterphase's
 -- half period, ring_chase's lag by coordinate, the roof sweep's tilt, inverted masks, the cue-edge fade, allAccent,
--- reduced motion, a rejecting flash gate, the onsets, two
+-- reduced motion, a rejecting flash gate, the onsets (naming the projectors given), two
 -- rigs evaluated interleaved, invalid input, and that evaluation allocates nothing. Run from the repo root:
 --     luau studio/club/tests/show/lasers.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tests use their
@@ -32,6 +32,8 @@ local TOLERANCE = 1e-9
 local BEAT_SECONDS = 0.5
 local CUE_START = 16
 local CUE_END = 48
+-- the projector ids an onsets call is given to name
+local PROJECTOR_IDS = { "laser_1", "laser_2" }
 -- the beats every per-look test samples, inside the cue
 local SAMPLE_STEP = 0.37
 -- the allocation check's evaluations and its margin in KB
@@ -530,7 +532,7 @@ test("onsets: stable ids inside the cue, none for smooth looks", function()
 		local lr = row(look, REL.Independent, 1, 8)
 		local a: { Onset } = {}
 		local b: { Onset } = { { id = "earlier", time = 0, priority = 0 } }
-		local n = Lasers.onsets(lr, p, CUE_START, CUE_END, beatTime, a)
+		local n = Lasers.onsets(lr, p, CUE_START, CUE_END, beatTime, a, PROJECTOR_IDS)
 		check(Lasers.onsets(lr, p, CUE_START, CUE_END, beatTime, b) == n, "the count moved")
 		check(n == #a and #b == n + 1, "the count is what was appended")
 		local want = expected[look]
@@ -542,6 +544,7 @@ test("onsets: stable ids inside the cue, none for smooth looks", function()
 			seen[o.id] = true
 			check(o.time >= beatTime(CUE_START) and o.time < beatTime(CUE_END), "outside the cue")
 			check(o.priority == p.onsetPriority, "priority")
+			check(o.emitters == PROJECTOR_IDS and b[i + 1].emitters == nil, "the emitters named")
 			check(i == 1 or o.time > a[i - 1].time, "not in time order")
 		end
 	end
