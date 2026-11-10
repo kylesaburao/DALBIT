@@ -71,6 +71,7 @@ import seoul_stadium_drum as drum  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_joints as joints  # noqa: E402
 import seoul_stadium_parts as parts  # noqa: E402
+import seoul_stadium_wall_dims as wdims  # noqa: E402
 
 Point = geom.Point
 Polygon = list[Point]
@@ -190,8 +191,10 @@ class Spec(NamedTuple):
     t_hi: float
     half: float      # the drum's span either side of the axis (clear / 2 + dims.OPENING_FRAME; a joint's: on the
     #                  glazing line)
-    top: float       # the glazing line's top in the span: the concourse's clear height, or under the arch band
+    top: float       # the glazing line's top in the span: the concourse's clear height, or under the arch beam
     host: str = ""   # an exit inside a joint: that joint's key
+    park: float = math.inf   # the parked stacks keep inside this radius too (metres): an open-wall exit's flanking
+    #                          outer piers' shoes' inner face (brief 56 items 4 and 13)
 
 
 class Note(NamedTuple):
@@ -306,7 +309,8 @@ def specs(ctx: Any, openings: dict[str, list[Polygon]]) -> list[Spec]:
         edge = math.degrees(math.asin(sp[drum.SPAN_HALF] / R_IN))   # the span's edge on the inner face, its lowest
         under = [arch.underside(deg + side * edge) for side in (-1.0, 1.0)]
         top = min([dims.CONCOURSE_CLEAR] + [z - ARCH_CLEAR for z in under if z is not None])
-        return Spec(key, deg, sid, kind, clear, head, lo, hi, sp[drum.SPAN_HALF], top)
+        return Spec(key, deg, sid, kind, clear, head, lo, hi, sp[drum.SPAN_HALF], top,
+                    park=_pier_shoe_inner(ctx) if kind == KIND_EXIT else math.inf)
 
     path = dims.ENTRY_PATH_W / 2
     out = [_joint_spec(spans[k], sid, -path, path) for k, _, sid in dims.GALLERIES]
@@ -324,6 +328,11 @@ def specs(ctx: Any, openings: dict[str, list[Polygon]]) -> list[Spec]:
             out.append(Spec(k, deg, sid, KIND_EXIT, dims.EXIT_CLEAR, j.door_head, -half, half,
                             half + dims.OPENING_FRAME, j.top, holder))
     return out
+
+
+def _pier_shoe_inner(ctx: Any) -> float:
+    """The outer piers' shoes' inner face (metres along their bearings): an exit's parked stacks stay inside it."""
+    return (wdims.pier_r(ctx)[0] - wdims.PIER_SHOE_MARGIN) / ctx.studs(1.0)
 
 
 def _joint_spec(sp: dict[str, Any], sid: str, lo: float, hi: float) -> Spec:
@@ -398,10 +407,10 @@ STACK_D = LEAVES_PER_SIDE * LEAF_T + (LEAVES_PER_SIDE - 1) * LEAF_GAP   # a stac
 
 
 def stacks(s: Spec) -> list[Stack]:
-    """The two parked stacks. Their outer faces' corners lie on the circle inscribed in the glazing's inner polygon
-    (less LEAF_STANDOFF), so the straight stacks stay inside it; each starts far enough out that its inner near
-    corner stays outside the clear width."""
-    rc = INNER_APOTHEM - LEAF_STANDOFF
+    """The two parked stacks. Their outer faces' corners lie on the circle inscribed in the glazing's inner polygon,
+    or the smaller circle Spec.park (an exit's flanking piers' shoes), less LEAF_STANDOFF, so the straight stacks stay
+    inside both; each starts far enough out that its inner near corner stays outside the clear width."""
+    rc = min(INNER_APOTHEM, s.park) - LEAF_STANDOFF
     h, lw = s.clear / 2, _leaf_width(s)
     t_near = h + STACK_D * (h + lw + STACK_D) / rc
     a_near, a_far = math.asin(t_near / rc), math.asin((t_near + lw) / rc)
