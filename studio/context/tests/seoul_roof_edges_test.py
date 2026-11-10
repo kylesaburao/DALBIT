@@ -77,7 +77,7 @@ def test_angles():
 def test_springers(w, rec, p):
     for m in p.mouths:
         idx = rec.parts[m.name][edges.C_SPRINGER]
-        wedges = [wd for e in m.ends for wd in e.wedges]
+        wedges = [wd for e in m.ends if e.role != edges.ROLE_MEET for wd in e.wedges]
         check(len(idx) == len(wedges), "%s: a row per springer wedge" % m.name)
         for i, wd in zip(idx, wedges):
             y, z = edges._unit(edges._sub(wd.u, wd.r)), edges._unit(edges._sub(wd.r, wd.f))
@@ -94,6 +94,10 @@ def test_ends(shell, p):
         sides = ((line[0], shell.mouth_dir(k, geom.LEFT)),
                  (line[n], shell.mouth_dir((k + 1) % len(shell.seats), geom.RIGHT)))
         for e, (edge_pt, d) in zip(m.ends, sides):
+            if e.role == edges.ROLE_MEET:
+                check(all(wd.thick == 0.0 for wd in e.wedges) and e.plate[0] == e.plate[1] == e.face,
+                      "%s meets its return: no plate, no springer" % m.name)
+                continue
             out = (e.face[0] - e.inward[0] * dims.EDGE_W / 2, e.face[1] - e.inward[1] * dims.EDGE_W / 2,
                    e.face[2] + dims.EDGE_H / 2)
             check(math.dist(out, edge_pt) < TOL, "%s %s: the end face's outer top edge on the mouth's edge line "
@@ -101,10 +105,22 @@ def test_ends(shell, p):
             check(math.dist(e.dir, d) < TOL, "%s %s: the end square to Shell.mouth_dir" % (e.tower, e.role))
             check(abs(e.inward[0] * e.dir[0] + e.inward[1] * e.dir[1]) < TOL, "%s %s: inward is square to the dir"
                   % (e.tower, e.role))
+    for r in p.returns:
+        e, j = shell.return_edge(r.k)
+        f = r.ends[0]
+        out = (f.face[0] - f.inward[0] * dims.EDGE_W / 2, f.face[1] - f.inward[1] * dims.EDGE_W / 2)
+        level = all(abs(q[2] - f.face[2]) < TOL for ab in r.lengths for q in ab)
+        check(math.dist(out, j) < TOL and math.dist(f.dir, geom.unit2((e[0] - j[0], e[1] - j[1]))) < TOL and level
+              and not f.wedges, "%s: its plate's outer edge at J, square to the return, its length level, no springer"
+              % r.name)
+        meet = p.mouths[r.k].ends[1]
+        check(math.dist(r.joints[0].at, meet.face) < TOL, "%s: the station at E is the mouth's meeting end" % r.name)
     frames = edges.end_frames(shell, dims)
     order = [(f.tower, f.role) for f in frames]
     want = [(s.key, role) for s in shell.seats for role in (edges.ROLE_EDGE_L, edges.ROLE_EDGE_R)]
     check(order == want, "end_frames in the springs' order: %s" % order)
+    roots = [f for f in frames if any(f == r.ends[0] for r in p.returns)]
+    check(len(roots) == len(p.returns) > 0, "end_frames hold each return's plate as its tower's edge_r")
 
 
 def test_models(w, rec, shell, curves):
@@ -113,6 +129,7 @@ def test_models(w, rec, shell, curves):
     want = [edges.MODEL_MOUTH % (keys[k], keys[(k + 1) % n]) for k in range(n)] + [edges.MODEL_TOWER % key
                                                                                   for key in keys]
     want += [edges.MODEL_SPINE % c[roof.K_TOWER] for c in curves]
+    want += [edges.MODEL_RETURN % keys[(k + 1) % n] for k in range(n) if shell.return_edge(k) is not None]
     check(list(rec.models) == want, "the models: %s" % list(rec.models))
     for name, comps in rec.parts.items():
         total = sum(len(v) for v in comps.values())
@@ -203,11 +220,14 @@ def _strip_row(ab):
 def test_light_lines(p):
     """Each mouth's light line is unbroken: at every station the strips' centre lines meet and the two strips don't
     overlap; on a bend the joints gate reads as straight on neither passes the bisector; at a corner bend the gate's
-    gap (Kit.Joint.audit's corner, seoul_roof_ribs_corner) is within JOINT_TOL with the glow wedges and pads as solids."""
+    gap (Kit.Joint.audit's corner, seoul_roof_ribs_corner) is within JOINT_TOL with the glow wedges and pads as solids.
+    The arrival mouth's line runs on unbroken onto its return's, across the station at E."""
     for m in p.mouths:
         corners = 0
-        solids = [_fill_solid(wd) for wd in m.fills]
-        for j, (sa, sb) in enumerate(zip(m.strips, m.strips[1:])):
+        ret = [r for r in p.returns if r.k == m.k]
+        strips = list(m.strips) + [ab for r in ret for ab in r.strips]
+        solids = [_fill_solid(wd) for wd in list(m.fills) + [wd for r in ret for wd in r.fills]]
+        for j, (sa, sb) in enumerate(zip(strips, strips[1:])):
             a, b = edges._unit(edges._sub(sa[1], sa[0])), edges._unit(edges._sub(sb[1], sb[0]))
             gap, meet = edges_checks._line_gap(sa[0], a, sb[0], b)
             pair = [_strip_row(sa), _strip_row(sb)]
@@ -227,8 +247,8 @@ def test_light_lines(p):
             worst = max((g.gap(solids) for g in seen), default=0.0)
             check(worst <= edges.JOINT_TOL, "%s station %d: the gate's corner gap %.4f within JOINT_TOL"
                   % (m.name, j + 1, worst))
-        check(len(m.fills) >= corners > 0, "%s: %d glow wedges and pads at its %d corner bends" % (
-            m.name, len(m.fills), corners))
+        check(len(solids) >= corners > 0, "%s: %d glow wedges and pads at its %d corner bends" % (
+            m.name, len(solids), corners))
 
 
 def _beam(m):

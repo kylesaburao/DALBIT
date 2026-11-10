@@ -1,7 +1,8 @@
 """The stadium roof's pure geometry (brief 42, answers 119 to 131, 139; brief 59 item 4): the shell's surface, its plan
-outline, the three mouths, the arrival mouth's return, the tower edges, the three spines, the two rib families, their
-nodes and the shingle courses. Pure Python, stdlib only: no ctx, no repo modules. seoul_roof.py gathers the inputs (the
-towers' faces, the trusses' lines, the drum) and builds a Shell; the roof's modules read everything else from it.
+outline, the three mouths, the arrival mouth's return, the tower edges and the three spines. Pure Python, stdlib only:
+no ctx, no repo modules. seoul_roof.py gathers the inputs (the towers' faces, the trusses' lines, the drum) and builds a
+Shell; the roof's modules read everything else from it. The lattice on it (the lobes, the rib families, their nodes and
+the shingle courses) is seoul_roof_lattice's.
 The suite: python3 studio/context/tests/seoul_roof_geom_test.py
 
 Frame: plan studs, x east, y north, z above the street; angles in radians, counter-clockwise from plan +x about the
@@ -16,10 +17,12 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
         tower edges' end radii, so the mouth's plan reaches mouth_r at its middle;
       - the arrival mouth (the one whose middle bearing is params.arrival_axis) is symmetric about that axis: rB = rA,
         so R = rA + (mouth_r - rA) sin(pi s) and its counter-clockwise end E stands at rA on the next tower edge's start
-        ray. From E the return, a level straight chord, runs to J, the first point of the next tower's edge chain at
-        or past params.return_landing; between that ray and J's bearing R is the chord's radius (RETURN_KIND), and the
-        tower edge starts at J (tower_edge; the seat's own edge keeps its whole chain). R stays single-valued and
-        continuous at E and J.
+        ray. From E the return, a level straight chord, runs to J on the next tower's edge chain (landing): the
+        chain's chord arriving at the first point, from its clockwise end, that stands params.landing_gap off the
+        corner toward E of one of that tower's exposed rig members (Seat.members) runs along that member's side, and
+        J is its middle; between E's ray and J's bearing R is the chord's radius (RETURN_KIND), and the tower
+        edge starts at J, the chord it falls on cut there (tower_edge; the seat's own edge keeps its whole chain). R
+        stays single-valued and continuous at E and J.
     The edge height Z(theta): a tower's deck_z all along its edge and along a return to it; across a mouth
       Z = lerp(zA, zB, s) + (mouth_crown_z - lerp(zA, zB, 1/2)) A(s),
       A(s) = ((sin(pi s) + e) ** q - e ** q) / ((1 + e) ** q - e ** q), q = arch_power and e = arch_ease,
@@ -39,15 +42,6 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
     runs on), so a normal by central differences is good at the edge too.
 The spines: per tower, the plan line from the tower edge on its spine bearing (the truss's line) to the root, lifted
     onto S: the spines rise with the shell to the crown (answer 139). A spine's centre is S less half its depth.
-The lattice (answer 121): between two neighbouring spines lies a lobe (the root, a spine, a tower edge, a mouth, its
-    return where it has one, the next tower edge, the next spine). Each tower has a focus on its spine's line,
-    focus_back behind its spine spring; the lobe's two rib families are the pencils of straight plan lines from its two
-    towers' foci, rib k of a family at k d_alpha off the spine's line toward the lobe, kept while the line enters the
-    lobe through its own tower's edge (or, past it, the lobe's return or mouth).
-    Each line is clipped to the lobe and lifted onto S, so the ribs fan out from each tower and cross the other
-    family's in a diamond lattice. A node is a crossing of the two families inside the lobe. Shingle courses are the
-    same pencils at d_alpha / div, so the seams follow the ribs; a cell (i, j) between courses is a raised tile when
-    (i a + j b) % m is 0.
 
 API
     Params(...) and Seat(...): the inputs (below); Shell(root, seats, params): the shell, its methods:
@@ -64,11 +58,11 @@ API
         of a tower a return lands on, the direction it leaves E by)
     slot_edge(root, outlines, a_right, a_left, slot, step, sag, keep_off=()) -> the tower edge chain (keep_off
       [(polygon, gap)]: each polygon the chain also stays gap outside); chord_clear(outlines, a, b)
+    landing(chain, members, p, gap) -> (index, J): where a return from p lands on a tower edge chain (above)
     near_chain, nearest_chain, along_chain, ray_point, nearest_hit, polygon_distance, boundary_distance (its size),
     polygon_area, convex_ccw, rect_corners, prism_distance, plan_distance, plan_box and boxes_within (plan_distance's
     box test); Fan(root, chain): a chain's chords by bearing (the tower edges' radius)
-    pencils(shell, d_alpha) -> [Line]; ribs(shell) and courses(shell, div); crossings(lines) -> [Node]
-    lift(shell, a, b, n), raised(i, j, a, b, m), convex_pieces(root, outline), box_around(points, yaw)
+    lift(shell, a, b, n), convex_pieces(root, outline), box_around(points, yaw)
 """
 from __future__ import annotations
 
@@ -78,6 +72,7 @@ from typing import NamedTuple, Optional, Sequence
 
 Point2 = tuple[float, float]
 Point3 = tuple[float, float, float]
+Member = tuple[Point2, Point2, Point2]   # an exposed rig member's face toward the stage: its plan ends and outward normal
 
 TURN = 2.0 * math.pi
 EPS = 1e-9
@@ -93,6 +88,8 @@ BOX_MARGIN = 1e-6         # studs: boxes_within's allowance past its tolerance
 FAN_MAX_REACH = 100.0     # a chord longer than this many times its nearer end's radius sends its chain to a whole scan
 ROOT_KIND, SPINE_KIND, TOWER_KIND, MOUTH_KIND, RETURN_KIND = "root", "spine", "tower", "mouth", "return"
 ARRIVAL_TOL = 1e-6        # radians: the arrival mouth's middle bearing lies this close to params.arrival_axis
+LANDING_TOL = 1e-3        # studs: a chain point this close to gap off a member's corner rounds it (slot_edge's
+                          # bisection lands far closer)
 RIGHT, LEFT = "right", "left"   # a tower edge's clockwise and counter-clockwise ends, seen from the root
 SPINE = "spine"
 
@@ -114,7 +111,8 @@ class Params(NamedTuple):
     outline_band: float = 0.0    # the outline window's reach in from the outline, studs of arc at most (module docstring)
     outline_slope: float = 0.0   # that window's half-width in arc per stud in from the outline
     arrival_axis: Optional[float] = None     # the entry axis (plan radians): its mouth is mirrored and has a return
-    return_landing: Optional[float] = None   # the bearing (plan radians) the return lands on the next tower's edge at
+    landing_gap: Optional[float] = None      # the tower edge's gap off an exposed member's face: the return lands on
+                                             # the stretch of the next tower's edge running this far off one (landing)
 
 
 class Seat(NamedTuple):
@@ -127,25 +125,7 @@ class Seat(NamedTuple):
     spine_angle: float
     deck_z: float
     spine_start: Optional[Point2] = None   # where the spine starts when it doesn't start at the tower edge (a beam)
-
-
-class Line(NamedTuple):
-    """A rib or course line: its lobe, the tower its pencil fans from, its index (1 next to the spine), its plan ends
-    and the boundary kinds and keys it enters and leaves the lobe by."""
-    lobe: int
-    tower: int
-    index: int
-    a: Point2
-    b: Point2
-    start: tuple[str, int]
-    end: tuple[str, int]
-
-
-class Node(NamedTuple):
-    lobe: int
-    first: int    # index into the lines of the lobe's first tower's family
-    second: int   # and of the next tower's
-    xy: Point2
+    members: Sequence[Member] = ()         # the exposed rig members standing in the roof's band (a return lands on one)
 
 
 # --------------------------------------------------------------------------------------------- plane helpers
@@ -481,6 +461,20 @@ def polygon_distance(poly: Sequence[Point2], p: Point2) -> float:
     return -best if point_in_polygon(poly, p) else best
 
 
+def landing(chain: Sequence[Point2], members: Sequence[Member], p: Point2, gap: float) -> tuple[int, Point2]:
+    """Where a return from plan point p lands on a tower edge chain: each member's corner toward p (the nearer end of
+    its front face); the first chain point, from the chain's clockwise end, standing gap off one of them (within
+    LANDING_TOL: the edge rounding that corner) ends the chord the return lands on, along the member's side; J that
+    chord's middle. Returns (that point's index, J)."""
+    corners = [min((m[0], m[1]), key=lambda c: math.dist(c, p)) for m in members]
+    hits = [i for i, c in enumerate(chain)
+            if i > 0 and any(abs(math.dist(c, k) - gap) <= LANDING_TOL for k in corners)]
+    if len(hits) == 0:
+        raise ValueError("seoul_roof_geom: the tower edge rounds no exposed member's corner %g off it" % gap)
+    a, b = chain[hits[0] - 1], chain[hits[0]]
+    return hits[0], ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+
+
 # --------------------------------------------------------------------------------------------- the shell
 class _Edge(NamedTuple):
     chain: list[Point2]    # the tower edge, from its clockwise (right) end
@@ -566,27 +560,23 @@ class Shell:
     def _find_returns(self) -> dict[int, _Return]:
         """{k: its return} for the arrival mouth k (params.arrival_axis), whose next tower's edge is cut to start at
         J; {} without an arrival axis."""
-        axis, landing = self.params.arrival_axis, self.params.return_landing
+        axis, gap = self.params.arrival_axis, self.params.landing_gap
         if axis is None:
             return {}
-        if landing is None:
-            raise ValueError("seoul_roof_geom: an arrival axis needs a return landing")
+        if gap is None:
+            raise ValueError("seoul_roof_geom: an arrival axis needs a landing gap")
         n = len(self.edges)
         k = min(range(n), key=lambda m: abs(math.remainder(self._mouth_mid(m) - axis, TURN)))
         if abs(math.remainder(self._mouth_mid(k) - axis, TURN)) > ARRIVAL_TOL:
             raise ValueError("seoul_roof_geom: no mouth's middle lies on the arrival axis %g" % axis)
         nxt = (k + 1) % n
         e, key = self.edges[nxt], self.seats[nxt].key
-        want = ccw_from(e.a0, landing)
-        if want > e.span:
-            raise ValueError("seoul_roof_geom: the return's landing %g lies off %s's edge" % (landing, key))
-        at = next(m for m, p in enumerate(e.chain) if ccw_from(e.a0, self.bearing(p)) >= want - EPS)
-        j = e.chain[at]
-        if ccw_from(e.a0, self.bearing(j)) >= ccw_from(e.a0, self.seats[nxt].spine_angle):
-            raise ValueError("seoul_roof_geom: the return's landing %r lies at or past %s's spine" % (j, key))
         ra = math.dist(self.root, self.edges[k].chain[-1])
         point_e = (self.root[0] + ra * math.cos(e.a0), self.root[1] + ra * math.sin(e.a0))
-        self.edges[nxt] = self._chain_edge(e.chain[at:])
+        at, j = landing(e.chain, self.seats[nxt].members, point_e, gap)
+        if ccw_from(e.a0, self.bearing(j)) >= ccw_from(e.a0, self.seats[nxt].spine_angle):
+            raise ValueError("seoul_roof_geom: the return's landing %r lies at or past %s's spine" % (j, key))
+        self.edges[nxt] = self._chain_edge([j] + e.chain[at:])
         return {k: _Return(point_e, j, e.a0, ccw_from(e.a0, self.bearing(j)))}
 
     def _mouth_mid(self, k: int) -> float:
@@ -858,108 +848,6 @@ class Shell:
 def lift(shell: Shell, a: Point2, b: Point2, n: int) -> list[Point3]:
     """n + 1 points of the plan segment ab lifted onto S."""
     return [shell.point(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) for j in range(n + 1)]
-
-
-# --------------------------------------------------------------------------------------------- the lattice
-class _Bound(NamedTuple):
-    a: Point2
-    b: Point2
-    kind: str
-    key: int
-
-
-def lobe_bounds(shell: Shell, k: int, per_mouth: int) -> list[_Bound]:
-    """Lobe k's boundary, CCW: the root out along spine k, tower k's edge to its left end, mouth k (and its return,
-    E to J), the next tower's edge from its right end to its spine, back to the root."""
-    n = len(shell.edges)
-    j = (k + 1) % n
-    fk, fj = shell.spine_foot(k), shell.spine_foot(j)
-    out = [_Bound(shell.root, fk, SPINE_KIND, k)]
-    left = [fk] + [p for p in shell.edges[k].chain if ccw_from(shell.seats[k].spine_angle, shell.bearing(p)) < math.pi]
-    right = [p for p in shell.edges[j].chain if ccw_from(shell.bearing(p), shell.seats[j].spine_angle) < math.pi] + [fj]
-    out += [_Bound(a, b, TOWER_KIND, k) for a, b in zip(left, left[1:]) if math.dist(a, b) > EPS]
-    m = [(p[0], p[1]) for p in shell.mouth(k, per_mouth)]
-    out += [_Bound(a, b, MOUTH_KIND, k) for a, b in zip(m, m[1:])]
-    if shell.return_edge(k) is not None:
-        out.append(_Bound(m[-1], shell.edges[j].chain[0], RETURN_KIND, k))
-    out += [_Bound(a, b, TOWER_KIND, j) for a, b in zip(right, right[1:]) if math.dist(a, b) > EPS]
-    out.append(_Bound(fj, shell.root, SPINE_KIND, j))
-    return out
-
-
-def focus(shell: Shell, i: int) -> Point2:
-    sp = shell.spring_points(i)[SPINE]
-    d = _unit(_sub(sp, shell.root))
-    return (sp[0] + shell.params.focus_back * d[0], sp[1] + shell.params.focus_back * d[1])
-
-
-def _clip(bounds: Sequence[_Bound], o: Point2, d: Point2) -> Optional[tuple[Point2, Point2, _Bound, _Bound]]:
-    """The ray's first stretch inside the lobe: its entry and exit points and boundaries."""
-    hits = sorted((h[0], b) for b in bounds for h in [ray_hit(o, d, b.a, b.b)] if h is not None and h[0] > EPS)
-    poly = [b.a for b in bounds]
-    for (t0, b0), (t1, b1) in zip(hits, hits[1:]):
-        mid = (o[0] + d[0] * (t0 + t1) / 2, o[1] + d[1] * (t0 + t1) / 2)
-        if t1 - t0 > EPS and point_in_polygon(poly, mid):
-            return (o[0] + d[0] * t0, o[1] + d[1] * t0), (o[0] + d[0] * t1, o[1] + d[1] * t1), b0, b1
-    return None
-
-
-def pencil(shell: Shell, lobe: int, tower: int, d_alpha: float, bounds: Sequence[_Bound]) -> list[Line]:
-    """The family of lobe `lobe` fanning from tower `tower` (the lobe's first or next tower), d_alpha apart: every ray
-    from the focus whose first stretch inside the lobe enters by the tower's own edge or, past it, by the lobe's return
-    or mouth (so the family reaches the mouth's crown, answer 121); the fan ends at the first ray entering otherwise."""
-    o = focus(shell, tower)
-    inward = shell.seats[tower].spine_angle + math.pi
-    sign = -1.0 if tower == lobe else 1.0   # the lobe lies counter-clockwise of its first spine, clockwise of the next
-    out = []
-    for k in range(1, shell.params.fan_max + 1):
-        a = inward + sign * k * d_alpha
-        got = _clip(bounds, o, (math.cos(a), math.sin(a)))
-        entries = ((TOWER_KIND, tower), (MOUTH_KIND, lobe), (RETURN_KIND, lobe))
-        if got is None or (got[2].kind, got[2].key) not in entries:
-            break
-        p, q, b0, b1 = got
-        out.append(Line(lobe, tower, k, p, q, (b0.kind, b0.key), (b1.kind, b1.key)))
-    return out
-
-
-def pencils(shell: Shell, d_alpha: float, per_mouth: int) -> list[list[Line]]:
-    """Per lobe, [its first tower's family, its next tower's family]."""
-    n = len(shell.edges)
-    out = []
-    for k in range(n):
-        bounds = lobe_bounds(shell, k, per_mouth)
-        out.append([pencil(shell, k, k, d_alpha, bounds), pencil(shell, k, (k + 1) % n, d_alpha, bounds)])
-    return out
-
-
-def rib_step(params: Params) -> float:
-    """The angle between neighbouring ribs of one family."""
-    return params.rib_pitch / params.fan_ref
-
-
-def ribs(shell: Shell, per_mouth: int) -> list[list[Line]]:
-    return pencils(shell, rib_step(shell.params), per_mouth)
-
-
-def courses(shell: Shell, div: int, per_mouth: int) -> list[list[Line]]:
-    """The shingle courses: the ribs' pencils div times as dense (every div-th course lies on a rib)."""
-    return pencils(shell, rib_step(shell.params) / div, per_mouth)
-
-
-def crossings(lobe: int, first: Sequence[Line], second: Sequence[Line]) -> list[Node]:
-    out = []
-    for ia, la in enumerate(first):
-        for ib, lb in enumerate(second):
-            p = segments_cross(la.a, la.b, lb.a, lb.b)
-            if p is not None:
-                out.append(Node(lobe, ia, ib, p))
-    return out
-
-
-def raised(i: int, j: int, a: int, b: int, m: int) -> bool:
-    """Whether shingle cell (i, j) is a raised tile: the even scatter (seoul_roof_dims TILE_*)."""
-    return (i * a + j * b) % m == 0
 
 
 # --------------------------------------------------------------------------------------------- pieces and boxes

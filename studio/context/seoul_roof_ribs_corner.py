@@ -71,10 +71,10 @@ API
         top and underside). back(g) -> float: how far M's end stands back from the crossing.
     pad(b, p, size, tol, way) -> Optional[(c, ex, ey, size)]: the pad holding p off box b's nearest face, size along
         one of the face's axes (way) and across it; None when p lies within tol of b.
-    closers(M, N, tol, section, pad_size, written, held, clear) -> [(c, ex, ey, size)]: the mitre wedge and pads
-        closing a turn, the wedge shaped on M and N at their full ends, the pads laid where the gate finds O and I on
-        the pieces as written with the caps (held) as solids; clear(pad, laid) -> whether a pad meets none of the
-        turn's parts.
+    closers(M, N, tol, section, pad_size, written, held, clear, pad_reach) -> [(c, ex, ey, size)]: the mitre wedge
+        and pads closing a turn, the wedge shaped on M and N at their full ends, the pads laid where the gate finds O
+        and I on the pieces as written with the caps (held) as solids; clear(pad, laid) -> whether a pad meets none of
+        the turn's parts; pad_reach the share of a piece's thinner side a pad may stand off it (PAD_REACH).
     dist_to(b, p, wedge) -> float: Kit.Joint's distance from a point to a box or wedge (0 inside).
 """
 from __future__ import annotations
@@ -400,11 +400,13 @@ def _fills(s: Solid, p: Vec, tol: float) -> bool:
 
 def closers(M: Box, N: Box, tol: float, section: float, pad_size: float,
             written: Optional[tuple[Box, Box]] = None, held: Sequence[Box] = (),
-            clear: Optional[Callable[[Shape, Sequence[Shape]], bool]] = None) -> list[Shape]:
+            clear: Optional[Callable[[Shape, Sequence[Shape]], bool]] = None,
+            pad_reach: float = PAD_REACH) -> list[Shape]:
     """The wedges closing the turn between bars M and N under the gate's corner measure: the mitre wedge (wedge) between
     the two end planes, and the pads (pad) for O or I where the gate finds them off both pieces and the wedge; none
     when the gate reads no corner there. written: M and N as the plan holds them (rounded), where the gate's points
-    are found (the end planes are the same to the rounding)."""
+    are found (the end planes are the same to the rounding). pad_reach: the share of a piece's thinner side a pad may
+    stand off its face (PAD_REACH unless the caller's thin pieces take more)."""
     got = [g for g in (corner(M, N, tol, section), corner(N, M, tol, section)) if g is not None]
     if len(got) == 0:
         return []
@@ -426,7 +428,7 @@ def closers(M: Box, N: Box, tol: float, section: float, pad_size: float,
                 continue
             near = min([Mw, Nw, *held], key=lambda b: dist_to(b, point))
             ways = [x for x in (pad(near, point, pad_size, tol, way) for way in range(PAD_WAYS)) if x is not None]
-            fit = [x for x in ways if x[3][2] <= min(Mw.size[1:]) * PAD_REACH and (clear is None or clear(x, out))]
+            fit = [x for x in ways if x[3][2] <= min(Mw.size[1:]) * pad_reach and (clear is None or clear(x, out))]
             got_pad = fit[0] if len(fit) > 0 else None
             if got_pad is not None:
                 out.append(got_pad)
