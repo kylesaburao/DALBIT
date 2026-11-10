@@ -2,7 +2,8 @@
 """Offline test of studio/context/seoul_roof.py (the stadium roof's facade) on the real archive through seoul_plan's
 ctx, with s4's towers (seoul_towers_roof_seat.face_band): the published functions' shapes
 (roof_springs, roof_edge, roof_return, roof_envelopes, spine_curves, dry_zone and client), the arrival mouth mirrored
-about the entry axis and its level return to J (no crease past the worst the roof had at its springs), the return's
+about the entry axis and its level return to J (no crease past the worst the roof had at its springs; the outline
+window eased across E's corner and bridged across J's beak, open everywhere inside the outline), the return's
 root spring at J, the springs' stable order, the springs
 and spines read without s3's rig functions, the section's built tables (parts and their Lowest), and the roof's checks
 (seoul_roof_fit's and every module's) all passing on them with the Production section's tables.
@@ -42,6 +43,8 @@ CREASE_SHARES = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0)   # shares of dims.OUTLINE_BAND
 CREASE_DELTA = 0.5        # studs of arc either side of a ray a crease is measured over
 STEP_RAYS = 24            # rays across the tower edge's step J lands on, end to end, its crease is read on
 EASE_SHARE = 0.01         # across E's ray the eased window's slope turns by at most this share of R's slope turn
+                          # (across J's ray a band in, where the bridge has taken over from R)
+OPEN_STEPS = 16           # bearings across J's bridge and depths over the outline band the window is read open at
 
 failures = []
 
@@ -214,6 +217,7 @@ def test_return_smooth(s, e, j):
     eased, raw = turn(lambda t: s._window(t, r)), turn(lambda t: s._window_in(s.edge_radius(t), r))
     check(eased <= EASE_SHARE * raw, "the outline window turns smoothly across E's corner, which points at the root "
           "(%.2e, %.2e following R)" % (eased, raw))
+    test_return_bridge(s, j)
     nxt = _arrival_tower(s)
     full = list(s.seats[nxt].edge)
     at = geom.landing(full, s.seats[nxt].members, e, dims.BEAM_GAP)[0]
@@ -223,6 +227,31 @@ def test_return_smooth(s, e, j):
     got = max(_crease(s, s.bearing(j), share) for share in CREASE_SHARES)
     check(got <= step, "S's crease across J's ray stays within the tower edge step's without the return (%.4f, %.4f)"
           % (got, step))
+
+
+def test_return_bridge(s, j):
+    """The outline window bridged across J's beak (J's corner points away from the root): a band in, it turns across
+    J's ray by at most EASE_SHARE of R's turn; and it stays open everywhere inside the outline over the bridge, so the
+    blend never closes it short of the outline."""
+    k = _arrival_mouth(s)
+    b = s._bridges.get(k)
+    check(b is not None, "J's corner points away from the root, so the window is bridged across it")
+    if b is None:
+        return
+    ray, h = s.bearing(j), geom.TANGENT_STEP
+    r = s.edge_radius(ray) - dims.OUTLINE_BAND
+
+    def turn(window):
+        return abs(window(ray + h) - 2.0 * window(ray) + window(ray - h)) / h
+
+    eased, raw = turn(lambda t: s._window(t, r)), turn(lambda t: s._window_in(s.edge_radius(t), r))
+    check(eased <= EASE_SHARE * raw, "a band in, the outline window turns smoothly across J's beak (%.2e, %.2e "
+          "following R)" % (eased, raw))
+    shut = [(a, d) for a in (b.start + b.width * q / OPEN_STEPS for q in range(OPEN_STEPS + 1))
+            for d in (dims.OUTLINE_BAND * q / OPEN_STEPS for q in range(1, OPEN_STEPS + 1))
+            if s._window(a, s.edge_radius(a) - d) <= 0.0]
+    # Catches a blend that takes back more than the depth in (a beak deeper than the band allows), shutting the window.
+    check(len(shut) == 0, "the outline window stays open inside the outline over J's bridge (%d shut)" % len(shut))
 
 
 def test_heights(ctx):
