@@ -139,9 +139,12 @@
 -- to SkyDrones, which starts an event night's own show at the night's middle (SkyNames.Attr's DronesStart and
 -- DronesEnd); ("Drones", On), the panel's DRONES START, and "/drones" (DroneConfig.Commands) start one now;
 -- ("Drones", Off), the panel's DRONES STOP, and "/drones off" end the live one now (SkyDrones.stop).
--- ECLIPSE's LIGHTS cues (b4 features design section 1): ("Lights", kind), the panel's LIGHTS row, and "/lights <kind>"
--- (LightsRow.Commands; any case), kind one of ReplicatedStorage.DalbitClub.ClubLightsNames.KINDS, go to the club's
--- ServerScriptService.DalbitClub.ClubLights.request; never locked, so event nights take them too.
+-- The show venues' LIGHTS cues (b4 features design section 1): ("Lights", kind or "<venue id> <kind>"), the panel's
+-- LIGHTS pane, and "/lights <kind>" (LightsRow.Commands; any case), kind one of
+-- ReplicatedStorage.DalbitClub.ClubLightsNames.KINDS, go to the club's ServerScriptService.DalbitClub.ClubLights.request
+-- with the venue named (one of Kit.ShowVenues' ids; SkyShowLights) or else the one the player stands in; never locked,
+-- so event nights take them too. ("Lasers", level or "<venue id> <level>"), the panel's LASERS pane, level one of
+-- ClubLightsNames.Laser.LEVELS, goes to ClubLights.laser the same way.
 -- The show venues' crowds (SkyVenueCrowd, Kit.ShowCrowd; brief 42 answers 37, 49 and 50): ("VenueCrowd", "<id>
 -- <setting>"), a venue's CROWD row (AUTO OFF LOW NIGHT FULL), sets its Setting_<id> on
 -- ReplicatedStorage.DalbitShow.VenueCrowd, and its Level_<id> follows (VenueCrowdRules.resolve, again on each change of
@@ -171,6 +174,7 @@ local SkyTeleports = require("./SkyTeleports")
 local SkyVisit = require("./SkyVisit")
 local SkyCommands = require("./SkyCommands")
 local SkyVenueCrowd = require("./SkyVenueCrowd")
+local SkyShowLights = require("./SkyShowLights")
 local VenueCrowdRules = require(ReplicatedStorage.DalbitSky.VenueCrowdRules)
 local SkyDrones = require("./SkyDrones")
 local DroneConfig = require(ReplicatedStorage.DalbitSky.DroneConfig)
@@ -768,15 +772,25 @@ local visit = SkyVisit.new({
 	end,
 })
 
--- The LIGHTS row (request's entry point for "Lights"): one of ClubLightsNames.KINDS (the target's `ok` checked it), to
--- the club's ClubLights.request (ServerScriptService.DalbitClub) with the venue the player stands in (ClubLights.venueOf),
--- which publishes the cue and warns when it can't (its Configuration missing); nothing where the module is absent
--- (serverModule warned of it once). It is never locked: event nights take it too.
-local function lights(kind: string, player: Player)
+-- The LIGHTS pane (request's entry point for "Lights"): one of ClubLightsNames.KINDS with the venue the target read (its
+-- `ok` checked both), to the club's ClubLights.request (ServerScriptService.DalbitClub) with that venue, or the one the
+-- player stands in (ClubLights.venueOf) where the request names none; it publishes the cue and warns when it can't (its
+-- Configuration missing); nothing where the module is absent (serverModule warned of it once). Never locked.
+local function clubLights(): ClubLightsApi?
 	local module = serverModule(O.DalbitClub, LightsNames.Module.ClubLights)
-	if module ~= nil then
-		local clubLights = require(module :: ModuleScript) :: ClubLightsApi
-		clubLights.request(kind, clubLights.venueOf(player))
+	return if module ~= nil then require(module :: ModuleScript) :: ClubLightsApi else nil
+end
+local function lights(kind: string, venueId: string?, player: Player)
+	local club = clubLights()
+	if club ~= nil then
+		club.request(kind, if venueId ~= nil then venueId else club.venueOf(player))
+	end
+end
+-- The LASERS pane (request's entry point for "Lasers"): one of ClubLightsNames.Laser.LEVELS, to ClubLights.laser as above
+local function lasers(level: string, venueId: string?, player: Player)
+	local club = clubLights()
+	if club ~= nil then
+		club.laser(level, if venueId ~= nil then venueId else club.venueOf(player))
 	end
 end
 
@@ -803,11 +817,15 @@ local function cues(list: { string }, set: (string, Player) -> ()): Target
 		control = nil,
 	}
 end
--- LIGHTS: the cue kinds share one control; FOG and CONFETTI run on their own channels, one control each
-local lightsTarget = cues(LightsNames.KINDS, lights)
-lightsTarget.control = function(kind: string): string?
-	return if kind == LightsNames.Kind.Fog or kind == LightsNames.Kind.Confetti then kind else nil
+-- LIGHTS and LASERS, each venue its own control (SkyShowLights): LIGHTS' cue kinds share one; FOG and CONFETTI run on
+-- their own channels, one control each
+local showIds: { string } = {}
+for id in Kit.ShowVenues do
+	table.insert(showIds, id)
 end
+local SEP = VenueCrowdRules.SEPARATOR
+local LK = LightsNames.Kind
+local lightsTarget = SkyShowLights.target(LightsNames.KINDS, showIds, { LK.Fog, LK.Confetti }, SEP, lights)
 local eventValues = { E.on, E.off }
 local droneValues = { DroneConfig.On, DroneConfig.Off }
 local targets: { [string]: Target } = {
@@ -816,6 +834,7 @@ local targets: { [string]: Target } = {
 	[REQ.Teleport] = cues(floors, teleport),
 	[REQ.Crowd] = cues(crowdLevels, crowd),
 	[REQ.Lights] = lightsTarget,
+	[REQ.Lasers] = SkyShowLights.target(LightsNames.Laser.LEVELS, showIds, {}, SEP, lasers),
 	[REQ.Music] = {
 		set = music,
 		control = function(value: string): string?

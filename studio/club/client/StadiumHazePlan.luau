@@ -27,10 +27,12 @@
 --     base toned toward wash by share (wash nil: base), each channel in 1 / steps steps, into out; whether out changed
 --   StadiumHazePlan.newLevel() -> Level
 --     a caller-owned level record at the thin haze: level 0, step 0
---   StadiumHazePlan.advance(state, haze, energy, dt) -> boolean
+--   StadiumHazePlan.advance(state, haze, energy, dt, swell) -> boolean
 --     eases state.level toward target(energy) with time constant haze.Fade seconds (1 - exp(-dt / Fade) of the way,
---     never past it; a Fade not above 0 goes straight there, a dt not above 0 holds it), then keeps it in haze.Steps
---     steps (state.step, 0..Steps, rounded); true when the step changed. Allocates nothing
+--     never past it; a Fade not above 0 goes straight there, a dt not above 0 holds it), then keeps the larger of it and
+--     swell (HazeSwell.level's, 0..1, held to 0..1; nil or not a number is 0) in haze.Steps steps (state.step, 0..Steps,
+--     rounded), so a drop's swell shows on its own timing and never passes the thick haze; true when the step changed.
+--     Allocates nothing
 --   StadiumHazePlan.density(haze, step) -> number
 --     puffs a second per square stud at a step: haze.ThinDensity at 0 to haze.ThickDensity at Steps, linear; a cell's
 --     rate is this times its area
@@ -135,14 +137,15 @@ function StadiumHazePlan.newLevel(): Level
 	return { level = 0, step = 0 }
 end
 
-function StadiumHazePlan.advance(state: Level, haze: Input, energy: number?, dt: number): boolean
+function StadiumHazePlan.advance(state: Level, haze: Input, energy: number?, dt: number, swell: number?): boolean
 	local goal = StadiumHazePlan.target(energy)
 	if haze.Fade <= 0 then
 		state.level = goal
 	elseif dt > 0 then
 		state.level += (goal - state.level) * (1 - math.exp(-dt / haze.Fade))
 	end
-	local step = math.clamp(math.floor(state.level * haze.Steps + HALF), 0, haze.Steps)
+	local shown = math.max(state.level, StadiumHazePlan.target(swell))
+	local step = math.clamp(math.floor(shown * haze.Steps + HALF), 0, haze.Steps)
 	if step == state.step then
 		return false
 	end

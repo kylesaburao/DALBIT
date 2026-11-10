@@ -111,9 +111,9 @@ test("every key of its lists is an asset, played at its own Kit volume", functio
 	end
 end)
 
-test("the staff control it as STADIUM, with every track pickable", function()
+test("the staff control it as HANMADANG, with every track pickable", function()
 	truthy(table.find(S.Staff.zones, ZONE), "not a staff zone")
-	eq(S.Staff.labels[ZONE], "STADIUM", "its label")
+	eq(S.Staff.labels[ZONE], "HANMADANG", "its label")
 	for _, list in { S.Playlists[ZONE], S.Party[ZONE] } do
 		for _, key in list do
 			truthy(Kit.Atmosphere.Panel.TrackTitles[key] ~= nil, key .. ": no pick title")

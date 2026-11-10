@@ -17,27 +17,28 @@
 --       --   moments, pairs and glowsticks at ECLIPSE's shares, its sticks gone as it walks out; its drift over the floor's
 --       --   spots (VenueFloor, up to Crowd.DriftRoom spots a dancer), pushed off its spot it walks back, all on ECLIPSE's one
 --       --   rule (DanceStint); on a peak some throw their sticks (ClubCrowdThrow), on ClubThrow's one floor;
---       --   the DJs (Djs.Runner on, Rotation.Kind Kit.ShowVenueRotation.Counter): the cast named by Djs.Cast in the
---       --   DJ list (VenueRun.cast; a name not found is warned and left out), a VenueDjs runner on the geometry's
---       --   Counters, its walks on NpcWalk round the lane VenueGeometry.walk gives (Djs.Lane and Step, or the two
---       --   derived from the geometry by Djs.LaneShare and StepShare), its drop move Djs.DropMove; its track changes
+--       --   the DJs (Djs.Runner on, Rotation.Kind Kit.ShowVenueRotation.Set): the cast named by Djs.Cast in the
+--       --   DJ list (VenueRun.cast; a name not found is warned and left out), a VenueDjs runner at the geometry's
+--       --   Sets, its walks between them on NpcWalk round the lane VenueGeometry.walk gives (Djs.Lane and Step, or the
+--       --   two derived from the geometry by Djs.LaneShare and StepShare), its drop move Djs.DropMove; its track changes
 --       --   are the zone player's Track (ClubLifeMusic.playerOf) and its drops the peaks of the venue's shared beat;
 --       --   each DJ's DjRole attribute while it stands, none on a walk or a swap (ClubLifeDj.setRole's attribute): the
---       --   headliner's DjPrimary, for the clients' hands-up (DjHandsUp) and gear (DjGear), a hype DJ's DjHype;
---       --   the headliner's DjSlot for DjGear: DjDeck at the counter it stands at (its deck), DjWalking on a walk; a hype
---       --   DJ has no slot, so no gear acts;
+--       --   DJ playing's DjPrimary, for the clients' hands-up (DjHandsUp) and gear (DjGear), any other's DjHype;
+--       --   the DJ playing's DjSlot for DjGear: DjDeck at the stand it stands at (its deck), DjWalking on a walk; any
+--       --   other DJ has no slot, so no gear acts. The role passes at each track (VenueDjs' role): the DJ taking it
+--       --   plays one of Kit.ClubLife.DjLoops, the DJ leaving it one of its Dances, each set going as it stands;
 --       --   the mix's state on the venue's Configuration for DjGear, on the music tick: DjOnAir and DjMixEnd (DjMix over
 --       --   its own cue clock and ClubLifeMusic.swapAt, as ClubLifeMusic's drop tick does for ECLIPSE; with no
 --       --   Configuration, warned, no mix state, so the headliner's mix never reads a player);
---       --   each DJ's act, once it is in: a looped Action track kept on its body (the headliner one of Kit.ClubLife.DjLoops,
---       --   a hype DJ one of its Dances, each keyed by the venue and the DJ's spawn), its draw this module's, its speed and
+--       --   each DJ's act, once it is in: a looped Action track kept on its body (the DJ playing one of Kit.ClubLife.DjLoops,
+--       --   any other one of its Dances, each keyed by the venue and the DJ's spawn), its draw this module's, its speed and
 --       --   beat lock its own controller's, on ShowBeatDjs (VenueDance.enlist and perform), cleared for a walk and started again on arrival; the
 --       --   drop move plays once at Action2 over it at the track's rate, from the drop's beat plus ClubDance.lag
 --       --   (VenueDance.dropMove), its one track kept on the body, the DJ saying its hype line as the move starts
 --       --   (ClubLifeSpeech.hype, booked on the stage's speech and warned). A body's tracks stop
 --       --   when the runner removes it, and a newer move (a later walk, a place) or a removal ends its walk under way.
 --       --   A DJ's hype moves differ while Dances has enough (DjRoster.pickMove); a walk skips a point the body stands on,
---       --   and a leg of the headliner's that fails sets the body on its end (warned once) and goes on;
+--       --   and a leg of a walk between the sets that fails sets the body on its end (warned once) and goes on;
 --       --   the swaps (brief 46 item 25, VenueDjs' o.swap): the route from the plan's Below (DjSwapRoute, warned once with
 --       --   no swaps when it can't be made), the green room's door leaf found once by its Hinge attribute at the gate row
 --       --   and held open through HoldOpen for a pass (warned once and walked unheld when not found), the seconds left the
@@ -288,15 +289,15 @@ local function drawAct(st: Stage, npc: Npc, names: { string }, used: { [string]:
 	return DjRoster.pickMove(names, used, npc.actName, KeyedRandom.unit(key))
 end
 
--- a DJ's DjRole attribute for the clients: while it stands, DjPrimary on the headliner (DjHandsUp's pick on a peak), DjHype
--- on a hype DJ; none on a walk or a swap (the stage's controller reads npc.role). The headliner's DjSlot too: the counter it
--- stands at is its deck (DjGear)
+-- a DJ's DjRole attribute for the clients: while it stands, DjPrimary on the DJ playing (DjHandsUp's pick on a peak),
+-- DjHype on any other; none on a walk or a swap (the stage's controller reads npc.role). The DJ playing's DjSlot too: the
+-- stand it stands at is its deck (DjGear); any other has none
 local function markRole(npc: Npc, standing: boolean)
+	npc.standing = standing
 	local role = if npc.isHead == true then C.Client.DjPrimary else C.Client.DjHype
 	npc.model:SetAttribute(C.Client.DjRole, if standing then role else nil)
-	if npc.isHead == true then
-		npc.model:SetAttribute(C.Client.DjSlot, if standing then C.Client.DjDeck else C.Client.DjWalking)
-	end
+	local deck = if standing then C.Client.DjDeck else C.Client.DjWalking
+	npc.model:SetAttribute(C.Client.DjSlot, if npc.isHead == true then deck else nil)
 end
 
 -- a DJ standing still: anchored, its act playing (its idle when it has none)
@@ -425,14 +426,27 @@ local function subscribe<T>(list: { T }): (T) -> () -> ()
 	end
 end
 
-local function djAdapters(st: Stage, headliner: string): VenueDjs.Adapters<Look, Npc>
+-- the act of a DJ playing (one of DjLoops) or not (one of Dances, free of used while it has enough)
+local function roleAct(st: Stage, npc: Npc, playing: boolean, used: { [string]: boolean }): string?
+	if playing then
+		return keyedName(st, C.DjLoops, npc.index)
+	end
+	npc.actName = nil
+	local name = drawAct(st, npc, C.Dances, used)
+	if name ~= nil then
+		used[name] = true
+	end
+	return name
+end
+
+local function djAdapters(st: Stage): VenueDjs.Adapters<Look, Npc>
 	local spawned = 0
 	local usedHype: { [string]: boolean } = {}
 	return {
 		enabled = st.alive,
-		spawn = function(look: Look, at: Point, yaw: number): Npc
+		spawn = function(look: Look, at: Point, yaw: number, playing: boolean): Npc
 			spawned += 1
-			local isHead = VenueLooks.nameOf(look) == headliner
+			local isHead = playing
 			local index = spawned
 			local npc = spawnBody(st, look, facing(world(at), yaw), true, function(body: Npc)
 				if body.model.Parent ~= nil then
@@ -444,14 +458,7 @@ local function djAdapters(st: Stage, headliner: string): VenueDjs.Adapters<Look,
 				body.walks, body.moves, body.acts, body.index, body.picks = 0, {}, {}, index, 0
 				body.dances = {}
 				body.isHead = isHead
-				if isHead then
-					body.actName = keyedName(st, C.DjLoops, index)
-				else
-					body.actName = drawAct(st, body, C.Dances, usedHype)
-					if body.actName ~= nil then
-						usedHype[body.actName] = true
-					end
-				end
+				body.actName = roleAct(st, body, isHead, usedHype)
 			end)
 			if npc == nil then
 				return { model = Instance.new(N.Class.Folder), missing = true }
@@ -526,6 +533,21 @@ local function djAdapters(st: Stage, headliner: string): VenueDjs.Adapters<Look,
 					st.dance.dropMove(npc, track, moveName, function()
 						Speech.hype(st, npc, st.hypeAction)
 					end)
+				end
+			end
+		end,
+		role = function(npc: Npc, playing: boolean)
+			if npc.missing == true then
+				return
+			end
+			npc.isHead = playing
+			npc.actName = roleAct(st, npc, playing, usedHype)
+			if npc.entered == true then
+				setAct(st, npc, npc.actName)
+				if npc.standing == true then
+					settleDj(st, npc)
+				else
+					markRole(npc, false) -- on a walk: its slot follows the role
 				end
 			end
 		end,
@@ -658,8 +680,8 @@ local function swapAdapters(st: Stage, holdDoor, releaseDoor): DjSwaps.Adapters<
 			end
 		end,
 		pickAct = function(npc: Npc, others: { Npc })
-			if npc.missing == true then
-				return
+			if npc.missing == true or npc.isHead == true then
+				return -- the DJ playing keeps its DjLoops act
 			end
 			local used: { [string]: boolean } = {}
 			for _, other in others do
@@ -786,7 +808,7 @@ local function startDjs(st: Stage, looks: { Look }, djs: DjsEntry)
 	end
 	local runner, reason = VenueDjs.new({
 		id = data.id,
-		counters = data.counters,
+		sets = data.sets,
 		centre = data.centre,
 		djs = data.djs,
 		lists = data.lists,
@@ -794,7 +816,7 @@ local function startDjs(st: Stage, looks: { Look }, djs: DjsEntry)
 		track = nil,
 		keyed = KeyedRandom,
 		rotation = data.rotation,
-		adapters = djAdapters(st, names.Headliner),
+		adapters = djAdapters(st),
 		swap = swapOf(st, cast, djs.OnStage),
 	})
 	if runner == nil then

@@ -1,29 +1,68 @@
 #!/usr/bin/env python3
-"""Seoul 2100 (brief 46): the 44 added lasers' Fixtures rows, s3's, over seoul_production_lasers' layouts.
+"""Seoul 2100 (briefs 46 and 51): the added lasers' Fixtures rows, s3's, over seoul_production_lasers' layouts, and the
+new laser sets of brief 51 (Kit.ShowVenues.hanmadang.Rig's Centre and Edge) over seoul_production_emitters'.
 
 rows(ctx, rig, compounds, rows) -> list: each pylon's four rows on its inner columns, then the ring's, on their archive
 family's sizes, each with its id (continuing that family's own numbering) and its BindingKey. rows is the fixture rows
 so far, for each pylon's own lasers.
+layout(ctx, prod) -> dict: the new sets as placed, whether or not Kit has them live. prod is a Production table, or one
+    holding its Spots, Monitors and Detail. Emitters: every emitter of the new sets (the Rig's Sets with a Count) in
+    Kit's order, each {Set, Number, Id, BindingKey, Cluster, Aim, Mount, Position (x, y, z), Azimuth, Yaw, Tilt};
+    Posts: every set's posts, set by set in Kit's order, each {Id, Position (its foot's x, y, z), Yaw, Top, Side};
+    Deck: each deck set's derived values by name {R, Z, Low} (the ring's radius, the lens's z, the lowest tilt the
+    clearance rule allows); Unit (the unit's size, the laser projector's); Rig and Names, Kit's. The rules:
+    - Centre (Kit On Deck, brief 51 item 84): one unit on each free slot of Kit's Slot grid (the grid through the main
+      DJ set's bearing, Spots.Sets' first Facing; a slot is free when it stands outside every DJ set's span, its bearing
+      either side by the set's half-span, s2's djSets records), so the units stand in the two walk sectors between the
+      sets, mirrored half a turn apart; on the ring midway from the DJs' walk band's outer edge (Spots.Walk.R1) to the
+      stage parapet's inner face (s2's parapetR), the least clearance to both; facing out; each on a post from the deck
+      (deckTop) up to the parapet's top (Spots.Stage.ParapetTop), the unit's underside level with it; built at its
+      aim's Low. Its lowest tilt (Deck's Low) is the radial line from the lens to the clearance plane (Floor.Z +
+      Clearance.OverFloor) at the floor's inner edge (Floor.InnerR), where the crowd starts: an outward beam never
+      crosses the DJs' walk, which lies inside the ring;
+    - Edge (Kit On Rim): on the monitor masts' ring (their archive points' mean radius), the masts' grid moved on
+      MastShare of its step; facing in, each on its own post, its lens at the higher of LensMin over the floor and the
+      plan's LaserMinZ (the lens-height rule every lens but a stage set's meets), built at its aim's Low;
+    - a post's section is a mast's clear square (MONITOR_CLEAR) turned square to its ring (its unit's Yaw), its foot on
+      the floor (the deck for a deck set), its top the unit's underside; posts numbered (POST_ID) on through the sets;
+    - numbers continue today's: Ids PYLON_ID's from the pylon lasers' last, BindingKeys from the ring lasers' last;
+    - neighbour groups by Kit's Cluster rule (seoul_production_emitters.group_key): Set, a set on one mount, is one
+      group, number SET_GROUP; Half, the deck's ring, groups by the side of the DJ sets' axis (seoul_production_emitters
+      .side, from the main set's bearing to the second's, Spots.Sets' Facings); Zone, a set whose emitters each stand on
+      their own post, groups by the side of the bowl, numbered by the emitter's ring sector (sector_of its archive
+      azimuth, the arcs between the radial trusses). Wall isn't placed here.
+rig_rows(ctx) -> list: the Fixtures rows of the sets Kit has live (Live), [] while none is; each a ring row (Pylon
+    NO_PYLON, Group Ring) with Set and Cluster, on today's projector (its size, fan, rise and reach), each mounted on
+    its post (POST_ID): built when the set is.
 Loaded by seoul_production.py (its _fixtures calls this file's), which it loads by path in turn for the names it shares.
 """
+import math
 import runpy
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SP = runpy.run_path(str(HERE / "seoul_production.py"), run_name="notmain")
 # the section's shared names
-(Role, FAMILY, GROUP, NO_SOURCE, NO_STATION, BINDING_KEY, sector_of, _fixture, _hang, _size, _metres, _r, _v, _xyz,
- _unit, _centre_xy, _one, _plan_azimuth) = (
-    SP[k] for k in ("Role", "FAMILY", "GROUP", "NO_SOURCE", "NO_STATION", "BINDING_KEY", "sector_of", "_fixture",
-                    "_hang", "_size", "_metres", "_r", "_v", "_xyz", "_unit", "_centre_xy", "_one",
-                    "_plan_azimuth"))
+(Role, FAMILY, GROUP, NO_SOURCE, NO_STATION, NO_PYLON, BINDING_KEY, sector_of, _fixture, _hang, _size, _metres, _r,
+ _v, _xyz, _unit, _centre_xy, _one, _plan_azimuth, _stadium_value) = (
+    SP[k] for k in ("Role", "FAMILY", "GROUP", "NO_SOURCE", "NO_STATION", "NO_PYLON", "BINDING_KEY", "sector_of",
+                    "_fixture", "_hang", "_size", "_metres", "_r", "_v", "_xyz", "_unit", "_centre_xy", "_one",
+                    "_plan_azimuth", "_stadium_value"))
 RW = SP["_part"]("seoul_production_rows")
 LZ = SP["_part"]("seoul_production_lasers")
 GLAZING_R = SP["_part"]("seoul_stadium_dims")["GLAZING_R"]  # metres: the drum's glazing line
+EM = SP["_part"]("seoul_production_emitters")
+KR = SP["_part"]("seoul_production_kitrig")
+FX = SP["_part"]("seoul_production_rows")["fixtures"]  # the projector's fan, rise and reach
 PYLON_ID = "production.%s.%03d"  # a pylon laser's id: the archive's group, its role, its number
 RING_ID = "rigging.%s.%03d"      # a ring laser's id, likewise
+POST_ID = "house.production.laser_post.%03d"  # an Edge post's id, s1's house form, numbered with its set
+UNIT = "LaserProjector"          # Detail.Fixture's key of the unit every new set's lens is
 FULL_TURN = 360
 HALF_TURN = 180
+SET_GROUP = 1  # the one group's number of a set whose Cluster rule is Set
+PARAPET_INNER = "parapetR"  # s2's interface: the stage parapet's inner face, plan studs
+DECK_TOP = "deckTop"        # s2's interface: the deck's top, plan studs (the deck posts' feet)
 
 
 def _signed_yaw(deg):
@@ -79,3 +118,107 @@ def rows(ctx, rig, compounds, rows_so_far):
     for c in compounds:
         out += _pylon_rows(ctx, c, compounds, centre, radius, rows_so_far)
     return out + _ring_rows(ctx, rig)
+
+
+def _deck_ring(ctx, prod, kit, kset, unit):
+    """The Centre rule (module docstring): the emitters, their posts and the ring's derived values {R, Z, Low}."""
+    spots = prod["Spots"]
+    floor, aim = spots["Floor"], kit["Aims"][kset["Aim"]]
+    podium = SP["_podium"](ctx)
+    ds = SP["_part"](SP["DJSETS_MODULE"])
+    half = {r[ds["DJ_SET_ID"]]: r[ds["DJ_SET_HALF_DEG"]] for r in podium[SP["PODIUM_KEYS"]["Sets"]]}
+    spans = [(s["Facing"], half[s["Id"]]) for s in spots["Sets"]]
+    slots = EM["free_slots"](kset["Slot"], spots["Sets"][0]["Facing"], spans)
+    r = EM["share_between"](spots["Walk"]["R1"], podium[PARAPET_INNER], EM["HALF"])
+    z = spots["Stage"]["ParapetTop"] + unit[2] / 2
+    low = EM["lowest_tilt"](r, z, floor["InnerR"], floor["Z"] + kit["Clearance"]["OverFloor"])
+    out = EM["at_azimuths"](floor["Centre"], r, z, slots, EM["OUTWARD"], aim["Low"])
+    return out, _posts(out, podium[DECK_TOP], unit), dict(R=r, Z=z, Low=low)
+
+
+def _posts(emitters, foot_z, unit):
+    """Each emitter's post (module docstring), numbered from 1 in emitter order (layout numbers them on)."""
+    return [dict(Id=k + 1, Position=(e["Position"][0], e["Position"][1], foot_z), Yaw=e["Yaw"],
+                 Top=e["Position"][2] - unit[2] / 2, Side=SP["MONITOR_CLEAR"]) for k, e in enumerate(emitters)]
+
+
+def _rim_ring(prod, kset, aim, unit):
+    """The Edge rule (module docstring): the emitters and their posts."""
+    floor = prod["Spots"]["Floor"]
+    centre = floor["Centre"]
+    masts = [m["Archive"] for m in prod["Monitors"]]
+    r = sum(math.hypot(p[0] - centre[0], p[1] - centre[1]) for p in masts) / len(masts)
+    phase = EM["grid_phase"]([EM["azimuth"](centre, p) for p in masts], len(masts), math.degrees(SP["FIT_TOL"] / r))
+    lens = max(floor["Z"] + kset["LensMin"], prod["Detail"]["LaserMinZ"])
+    first = phase + kset["MastShare"] * EM["FULL_TURN"] / len(masts)
+    out = EM["ring"](centre, r, lens, first, kset["Count"], EM["INWARD"], aim["Low"])
+    return out, _posts(out, floor["Z"], unit)
+
+
+def _group(ctx, prod, names, name, kset, emitter):
+    """The emitter's neighbour group's number by its set's Cluster rule (module docstring)."""
+    rule = kset["Cluster"]
+    if rule == names["Cluster"]["Set"]:
+        return SET_GROUP
+    if rule == names["Cluster"]["Half"]:
+        sets = prod["Spots"]["Sets"]
+        return EM["side"](emitter["Azimuth"], sets[0]["Facing"], sets[-1]["Facing"])
+    if rule == names["Cluster"]["Zone"]:
+        return sector_of((emitter["Azimuth"] - ctx.yaw(0)) % FULL_TURN)
+    raise ValueError("seoul_production_laserrows: %s's Cluster rule %s isn't placed here" % (name, rule))
+
+
+def _numbers(compounds):
+    """The new sets' first Id number and first BindingKey number: after the pylon lasers' and the ring lasers'."""
+    n = LZ["NUMBERS"]
+    return n["PylonId"] + LZ["PER_PYLON"] * compounds, n["RingKey"] + LZ["RING_DOWN_COUNT"]
+
+
+def layout(ctx, prod):
+    """The module docstring's layout."""
+    kit, names = KR["rig"](), KR["names"]()
+    unit = prod["Detail"]["Fixture"][UNIT]
+    next_id, next_key = _numbers(SP["COMPOUND_COUNT"])
+    emitters, posts, deck = [], [], {}
+    for name, kset in kit["Sets"].items():
+        if "Count" not in kset:
+            continue
+        aim = kit["Aims"][kset["Aim"]]
+        if kset["On"] == names["On"]["Deck"]:
+            placed, set_posts, deck[name] = _deck_ring(ctx, prod, kit, kset, unit)
+        elif kset["On"] == names["On"]["Rim"]:
+            placed, set_posts = _rim_ring(prod, kset, aim, unit)
+        else:
+            raise ValueError("seoul_production_laserrows: %s mounts On %s, which isn't placed here" % (name, kset["On"]))
+        for p in set_posts:
+            p["Id"] = POST_ID % (len(posts) + p["Id"])
+        for k, e in enumerate(placed):
+            e.update(Set=name, Number=k + 1, Id=PYLON_ID % (Role.PYLON_LASER, next_id + k),
+                     BindingKey=BINDING_KEY % (FAMILY["Laser"], next_key + k),
+                     Cluster=EM["group_key"](name, _group(ctx, prod, names, name, kset, e)), Aim=kset["Aim"],
+                     Mount=set_posts[k]["Id"])
+        next_id, next_key = next_id + len(placed), next_key + len(placed)
+        emitters += placed
+        posts += set_posts
+    return dict(Emitters=emitters, Posts=posts, Deck=deck, Unit=unit, Rig=kit, Names=names)
+
+
+def rig_rows(ctx):
+    """The module docstring's rig_rows."""
+    live = {name for name, kset in KR["rig"]()["Sets"].items() if "Count" in kset and kset["Live"]}
+    if len(live) == 0:
+        return []
+    prod = dict(Spots=SP["_spots"](ctx), Monitors=SP["_monitors"](ctx), Detail=SP["_detail"](ctx))
+    turn = ctx.yaw(0)  # the plan angle of archive azimuth 0
+    out = []
+    for e in layout(ctx, prod)["Emitters"]:
+        if e["Set"] not in live:
+            continue
+        out.append(dict(
+            Id=e["Id"], SourceObjectId=NO_SOURCE, Family=FAMILY["Laser"], Group=GROUP["Ring"],
+            Sector=sector_of((e["Azimuth"] - turn) % FULL_TURN), Station=NO_STATION, Pylon=NO_PYLON,
+            Position=_xyz(_v(e["Position"])), Yaw=_r(_signed_yaw(e["Yaw"])), Tilt=_r(e["Tilt"]),
+            Size=_xyz(prod["Detail"]["Fixture"][UNIT]), Mount=e["Mount"], Aim=e["Aim"], Fan=FX.LASER["FAN"],
+            Rise=FX.LASER["RISE"], Reach=FX.LASER["MAX_REACH"], AimSpeaker=LZ["NO_SPEAKER"],
+            BindingKey=e["BindingKey"], Set=e["Set"], Cluster=e["Cluster"]))
+    return out

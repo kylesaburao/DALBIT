@@ -1,13 +1,20 @@
 --!strict
 -- The laser rig's plan data as the contract's records (brief 51 item 62; RigTypes): the stadium's Fixtures rows and
 -- Anchors, and ECLIPSE's emitter and anchor tuples. Pure Luau, no Roblox API, no Kit: the venue's Rig and
--- Kit.LaserRigNames are passed in. The stadium's mirror partners are LaserGroups' (its tower and ring pairing), not a
--- second rule; ECLIPSE's are the plan's (each tuple's partner place, render_plan.py's).
+-- Kit.LaserRigNames are passed in. ECLIPSE's mirror partners are the plan's (each tuple's partner place,
+-- render_plan.py's).
 --   RigRows.stadium(production, rig, names, warn) -> { Emitter }
 --     one Emitter per laser row of production.Fixtures (Family the plan's Names.Family.Laser), in the rows' order: set
 --     the row's Set (nil: names.Set.Towers), cluster the row's Cluster (nil: its Zone), yaw and tilt the row's in
---     radians, beams and stage its set's, partner LaserGroups.assign's over every laser row. A row whose set the rig
+--     radians, beams and stage its set's, partner RigRows.partners' over every laser row. A row whose set the rig
 --     lacks, or whose Aim isn't its set's Aim, is left out, warned with its BindingKey
+--   RigRows.partners(rows, rule, names, warn) -> { [BindingKey]: BindingKey }
+--     each laser row's mirror partner under the venue's Rig.Mirror.Rule (item 6). Round (names.Mirror.Round): partners
+--     stand half a turn apart about the floor's centre in the same class at the same height. A tower's rows (Pylon over
+--     0) pair with the tower half the towers on (towers sorted by Pylon), rows of a class at one height in crossed order
+--     (the first with the last, by BindingKey); a ring's rows (Pylon 0) with the same class half way round, by
+--     BindingKey. A row that finds no partner has none. Any other rule gives no partners, warned: the stadium's rows
+--     are laid out for Round
 --   RigRows.stadiumAnchors(anchors) -> Anchors
 --     the plan's Production.Anchors as the engine's record, azimuths in radians
 --   RigRows.eclipse(plan, rig, names, warn) -> { Emitter }
@@ -24,7 +31,6 @@
 -- warn is a ClubWarn (ClubWarn.new("RigRows", ...)), which names the module and says each reason once per detail.
 -- Allocation: each call builds its records. State: none. ModuleScript at ReplicatedStorage.DalbitClub.RigRows. Mirror of
 -- studio/club/client/RigRows.luau. Test: studio/club/tests/show/laser_rig.luau.
-local LaserGroups = require("./LaserGroups")
 local RigTypes = require("./RigTypes")
 
 type Emitter = RigTypes.Emitter
@@ -41,19 +47,111 @@ local function point(p: Point): Point
 	return { x = p.x, y = p.y, z = p.z }
 end
 
--- the laser rows, each read with the new sets' fields, and the fields LaserGroups pairs them by
-local function laserRows(production: RigTypes.StadiumProduction): ({ RigTypes.StadiumRow }, { LaserGroups.Row })
+-- the fields a row is paired by
+export type PairRow = { BindingKey: string, Pylon: number, Aim: string, Position: { z: number } }
+
+-- a ring row's Pylon
+local RING = 0
+local KEY_JOIN = "|"
+
+-- the laser rows, each read with the new sets' fields
+local function laserRows(production: RigTypes.StadiumProduction): { RigTypes.StadiumRow }
 	local rows: { RigTypes.StadiumRow } = {}
-	local keyed: { LaserGroups.Row } = {}
 	for _, row in production.Fixtures do
 		if row.Family == production.Names.Family.Laser then
 			table.insert(rows, row :: RigTypes.StadiumRow)
-			local at: LaserGroups.Row =
-				{ BindingKey = row.BindingKey, Pylon = row.Pylon, Aim = row.Aim, Position = { z = row.Position.z } }
-			table.insert(keyed, at)
 		end
 	end
-	return rows, keyed
+	return rows
+end
+
+local function byId(a: PairRow, b: PairRow): boolean
+	return a.BindingKey < b.BindingKey
+end
+
+local function pairUp(out: { [string]: string }, a: PairRow, b: PairRow)
+	out[a.BindingKey] = b.BindingKey
+	out[b.BindingKey] = a.BindingKey
+end
+
+-- rows by class and height, each list in BindingKey order
+local function bucketsOf(rows: { PairRow }): { [string]: { PairRow } }
+	local buckets: { [string]: { PairRow } } = {}
+	for _, row in rows do
+		local key = row.Aim .. KEY_JOIN .. tostring(row.Position.z)
+		local bucket = buckets[key]
+		if bucket == nil then
+			bucket = {}
+			buckets[key] = bucket
+		end
+		table.insert(bucket, row)
+	end
+	return buckets
+end
+
+-- one tower's rows paired with the opposite tower's, a class at one height in crossed order
+local function pairTowers(out: { [string]: string }, mine: { PairRow }, theirs: { PairRow })
+	local myBuckets, theirBuckets = bucketsOf(mine), bucketsOf(theirs)
+	for key, bucket in myBuckets do
+		local across = theirBuckets[key]
+		if across ~= nil and #across == #bucket then
+			for k, row in bucket do
+				pairUp(out, row, across[#bucket + 1 - k])
+			end
+		end
+	end
+end
+
+-- the ring rows, each class paired half way round
+local function pairRings(out: { [string]: string }, rings: { PairRow })
+	local classes: { [string]: { PairRow } } = {}
+	for _, row in rings do
+		local class = classes[row.Aim]
+		if class == nil then
+			class = {}
+			classes[row.Aim] = class
+		end
+		table.insert(class, row)
+	end
+	for _, class in classes do
+		local half = #class // 2
+		for j = 1, half do
+			pairUp(out, class[j], class[j + half])
+		end
+	end
+end
+
+function RigRows.partners(rows: { PairRow }, rule: string, names: RigTypes.KitNames, warn: Warn): { [string]: string }
+	local out: { [string]: string } = {}
+	if rule ~= names.Mirror.Round then
+		warn("the venue's mirror rule isn't Round; the stadium's lasers have no partners", rule)
+		return out
+	end
+	local sorted = table.clone(rows)
+	table.sort(sorted, byId)
+	local towers: { [number]: { PairRow } } = {}
+	local numbers: { number } = {}
+	local rings: { PairRow } = {}
+	for _, row in sorted do
+		if row.Pylon == RING then
+			table.insert(rings, row)
+		else
+			local tower = towers[row.Pylon]
+			if tower == nil then
+				tower = {}
+				towers[row.Pylon] = tower
+				table.insert(numbers, row.Pylon)
+			end
+			table.insert(tower, row)
+		end
+	end
+	table.sort(numbers)
+	local half = #numbers // 2
+	for i = 1, half do
+		pairTowers(out, towers[numbers[i]], towers[numbers[i + half]])
+	end
+	pairRings(out, rings)
+	return out
 end
 
 function RigRows.stadium(
@@ -62,8 +160,15 @@ function RigRows.stadium(
 	names: RigTypes.KitNames,
 	warn: Warn
 ): { Emitter }
-	local rows, keyed = laserRows(production)
-	local assignment = LaserGroups.assign(keyed)
+	local rows = laserRows(production)
+	local keyed: { PairRow } = {}
+	for _, row in rows do
+		table.insert(
+			keyed,
+			{ BindingKey = row.BindingKey, Pylon = row.Pylon, Aim = row.Aim, Position = { z = row.Position.z } }
+		)
+	end
+	local partner = RigRows.partners(keyed, rig.Mirror.Rule, names, warn)
 	local out: { Emitter } = {}
 	for _, row in rows do
 		local setName = if row.Set ~= nil then row.Set else names.Set.Towers
@@ -73,7 +178,6 @@ function RigRows.stadium(
 		elseif set.Aim ~= nil and set.Aim ~= row.Aim then
 			warn("a laser row's Aim isn't its set's; it is left out", row.BindingKey)
 		else
-			local entry = assignment[row.BindingKey]
 			table.insert(out, {
 				id = row.BindingKey,
 				set = setName,
@@ -83,7 +187,7 @@ function RigRows.stadium(
 				tilt = math.rad(row.Tilt),
 				aim = row.Aim,
 				beams = set.Beams,
-				partner = if entry ~= nil then entry.partner else nil,
+				partner = partner[row.BindingKey],
 				stage = set.Stage,
 			})
 		end

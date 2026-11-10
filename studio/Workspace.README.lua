@@ -2066,10 +2066,10 @@ ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
                   motion the strips and bars hold steady and the strobe
                   lights stay off), and holds the heads, cones, lasers, washes and
                   cabinets exactly as they stand (level, pose, colour) so
-                  that gate is the only flash there; LASER SWEEP lights every laser for 8 bars at the
-                  track's tempo (15 s with none), RaveLasers' unison at the
-                  Rave level (one swing, tilt and period), nothing under
-                  reduce motion. The show still steps beneath; no music or
+                  that gate is the only flash there; LASER SWEEP is the laser
+                  engine's venue sweep, forced from the next downbeat for its
+                  bars (LaserForce.read of the cue's Kind and At; brief 51
+                  item 39), nothing under reduce motion. The show still steps beneath; no music or
                   the session's end clears it, and a client arriving
                   mid-cue takes it on the next frame. It sets
                   ClubLightsRunning too, never ClubLightsSweep.
@@ -3687,57 +3687,82 @@ request), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 (the shared EdgeDisc, section 29: the HUD spec's ID badge icon, STAFF,
-Kit.Atmosphere.Panel.Title, its hover label) sits on the right edge
-(right on top of the settings gear; its place is EdgeSlot's, section 29)
-and opens the panel to its left, drawn to the HUD spec's 04 Staff
-(docs/ui-spec/moonlight-hud/docs/panels/04-staff.md) with the shared HUD
-components only (ReplicatedStorage.DalbitPlayer's HudChips, HudTracks,
-HudInputs and HudLines; brief 36): a black-glass panel Panel.Width (460)
-wide, its content 408 (the hairline and PanelPadding each side, and
-Panel.ScrollPadding more on the right where the thin scroll bar stands;
-PanelLayout.contentWidth and scroll). The heading STAFF stands on its row,
-with the build version at the row's right end in small dim text (the
-Disabled role at LabelTextSize): BUILD <count>  <sha8>, the number of
-commits on main and the commit's first 8 characters, from the StringValue
-ReplicatedStorage.DalbitSky.BuildVersion that Rojo syncs from the
-director's gitignored studio/sky/client/BuildVersion.txt (one line
-"<count> <sha8>"; VersionText parses it, PanelVersion shows it and follows
-its Changed, so a sync updates an open panel); nothing shows while the
-value is missing, empty or malformed. Then one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
-between each; every section heading carries the state in force on its
-right (Secondary; PAUSED alone at full strength, as the alert). TIME: one
-tab track (HudTracks.tabs) of the jumps (Kit.Atmosphere.Panel.Keys) and
-CYCLE, three to a row: SUNRISE NOON GOLDEN over SUNSET BLUE NIGHT over
-CYCLE; RAIN: a track of ON OFF AUTO STORM in one row (STORM,
+Kit.Atmosphere.Panel.Title, its hover label) sits on the right edge (right
+on top of the settings gear; its place is EdgeSlot's, section 29), lit while
+the panel is open, and opens the panel to its left: a control dashboard
+(brief 54) drawn with the shared HUD components only
+(ReplicatedStorage.DalbitPlayer's HudChips, HudInputs, HudLines and
+HudPulse; brief 36), on a black-glass plate (PanelFrame). It has two
+columns: the rail, a column of categories (PanelRail, RailWidth wide), and
+one detail pane (PaneWidth wide) that opens beside the rail on the side away
+from the edge discs, so the panel grows outward. Each column has
+ColumnPadding inside on every side and scrolls when its content is taller
+than the panel: its view then stops ColumnPadding above the panel's foot,
+with a FadeHeight fade at the view's foot as the cue that more lies below,
+and its last line scrolls clear of the fade (StaffLayout.scroll); the panel is its content's height, at most the screen less
+ScreenMargin over and under it, centred on the disc as far as that margin
+allows (StaffLayout.frame). The rail's header holds the title STAFF (the
+Panel's RailTitleTextSize) and a close button that closes the whole panel;
+then three groups, each under its heading (GroupHeadHeight): EVERYWHERE
+(TIME, RAIN, DRONES, BANNER), VENUES (MUSIC, CROWD, LIGHTS, LASERS) and
+PEOPLE (VISIT, TELEPORT) (PanelLayout.GROUPS). Each category is a row
+CategoryHeight tall, RailGap apart: its name on the left and the state in
+force on its right (Secondary, cut short at its end when long); the open
+category's row is outlined. The build version stands small at the rail's
+foot (the Disabled role at LabelTextSize): BUILD <count> <sha8>, the number
+of commits on main and the commit's first 8 characters, from the StringValue
+ReplicatedStorage.DalbitSky.BuildVersion that Rojo syncs from the director's
+gitignored studio/sky/client/BuildVersion.txt (one line "<count> <sha8>";
+VersionText parses it, PanelVersion shows it and follows its Changed, so a
+sync updates an open panel); nothing shows while the value is missing, empty
+or malformed. Pressing a category opens its page in the pane under its title
+(PaneTitleTextSize); pressing it again closes the pane, and another switches
+(PanelLayout.toggle). The pane's controls are chips and pills sized from
+their measured labels plus ChipPaddingX each side, ChipHeight tall, RowGap
+apart, wrapping to a new row rather than squeezing; a label wider than the
+pane is cut short at its end (StaffLayout.flow, PanelControls). A setting
+chip is outlined, and selected with its full ring and a light fill; an
+action pill is filled and lights while what it started runs; lists (tracks,
+acts) are rows with a tag on the chosen row only. Phone mode
+(StaffLayout.phone) is on for a touch-first device (TouchEnabled without
+KeyboardEnabled) or where the screen's width, in raw pixels, can't hold the
+side-by-side footprint (StaffLayout.isPhone: the disc's inset, the disc,
+ButtonGap, the rail, the pane, the edge line and ScreenMargin); the SkyPanel
+ScreenGui's boolean attribute ForcePhone overrides it while set. In phone
+mode the panel shows one column at a time, the rail while closed and the pane while open, with a back chip
+(STAFF) on the pane's left, its title centred and its close button on the
+right. A short desktop screen (1280 by 720) keeps both columns, and the rail
+scrolls. VENUE chips (MUSIC, CROWD, LIGHTS, LASERS) head their pane, one
+setting chip per venue, one chosen; the pane opens on the venue the staff
+member stands in, else the first (PanelLayout.venueStart), and the controls
+under the chips act on the chosen one. TIME: one flow of setting chips, the
+jumps in the day's order (Kit.Atmosphere.Panel.Keys: SUNRISE NOON GOLDEN
+SUNSET BLUE NIGHT) then CYCLE; RAIN: ON OFF AUTO STORM (STORM,
 WeatherConfig.Storm.cue, is a thunderstorm from now with no end, as ON is
-rain; section 9); DRONES: one full-width card-footer action at rest, START
-and, while a drone light show is live, STOP (it ends the show now) with
-LIVE in the heading; the staff tools (below); TELEPORT,
-an action per target, group by group (Kit.Lifts.TeleportGroups: MOONLIGHT,
-SEOUL TOWERS, HANMADANG, BELOW), each group's actions two to a row in an
-equal grid:
-MOONLIGHT's lift floors lowest first, G STREET 150 LOWER over 151
-MOONLIGHT 181 SKY GARDEN (from Kit.Lifts.Floors' keys and English names,
-as the lift HUD shows each floor), then the Seoul towers' floors, the
-stadium's STADIUM FLOOR (on the audience floor, west of the stage) and
-MAIN ENTRY (on the entry plaza, where Dalbit-daero ends), and its levels
-below (Kit.Lifts.ExtraTeleports, then the Seoul banks' teleport points
-that SkyTeleports adds at server start from the Seoul plan,
-studio/sky/SkyTeleports), in that
-order (the Panel's Teleports, TeleportLabels and TeleportGroupOf, one per
-chip, and TeleportGroupIds and TeleportGroupLabels, one per group). A
-group with no chips draws nothing, and each group's sub-heading stands
-over its chips only while more than one group has chips
-(ReplicatedStorage.DalbitSky.TeleportTargets.headed), so with Moonlight's
-floors alone the section is as one grid under TELEPORT. The list stands
-at most Panel.MaxHeight (0.65) of
-the screen, never past its top, and scrolls beyond that, so on a phone
-TIME shows and the rest scroll up. A
-time tab jumps to that time and holds it; CYCLE runs the automatic
-20-minute day on from the time held, with no jump. TIME's heading
-shows the held time's name, or Cycle; the tabs of the cues in force are
-selected, read from SkySync's Cue and RainCue (the selection follows the
-state, never the tap); the disc's ring lights while the panel is open. A tap fires
+rain; section 9); DRONES: one action pill, START and, while a drone light
+show is live, STOP (it ends the show now) with LIVE on the rail (READY
+while none is); TELEPORT:
+an action pill per target, group by group (Kit.Lifts.TeleportGroups:
+MOONLIGHT, SEOUL TOWERS, HANMADANG, BELOW), each group's pills in a flow:
+MOONLIGHT's lift floors lowest first, G STREET 150 LOWER 151 MOONLIGHT 181
+SKY GARDEN (from Kit.Lifts.Floors' keys and English names, as the lift HUD
+shows each floor), then each Seoul tower's floors under its own heading in
+SEOUL TOWERS' place (NEEDLE, GUST, SKY GATE, each with LOBBY, TERRACE and
+SKY DECK: LiftFields.chips, TeleportTargets.towerGroups), Hanmadang's FLOOR
+(on the audience floor, west of the stage) and MAIN ENTRY (on the entry
+plaza, where Dalbit-daero ends), and its levels below
+(Kit.Lifts.ExtraTeleports, then the Seoul banks' teleport points that
+SkyTeleports adds at server start from the Seoul plan,
+studio/sky/SkyTeleports), in that order (the Panel's Teleports,
+TeleportLabels and TeleportGroupOf, one per pill, and TeleportGroupIds and
+TeleportGroupLabels, one per group). A group with no pills draws nothing,
+and each group's heading stands over its pills only while more than one
+group has pills (ReplicatedStorage.DalbitSky.TeleportTargets.headed). A time
+chip jumps to that time and holds it; CYCLE runs the automatic 20-minute day
+on from the time held, with no jump. The chips of the cues in force are
+selected, read from SkySync's Cue and RainCue, and TIME's and RAIN's rail
+rows name them; every control and rail state follows the state, never the
+tap. A press fires
 ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue), ("Drones", On) (a show from now; nothing while one is live; section
 13), ("Drones", Off) (ends the live show now; nothing while none is) or
@@ -3769,56 +3794,54 @@ player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
 the ScreenGui TeleportFade, above the panel, enabled only from the fade
 out to the end of the fade in), streams the spot in, moves
 the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
-Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4; VISIT phase 6b2):
-more sections in the panel's list, between DRONES and TELEPORT, every
-word English. MUSIC
-HALL, MUSIC HWA, MUSIC ECLIPSE and MUSIC STADIUM: SKIP and PAUSE as two halves
-(HudChips.pair; PAUSE reads RESUME, lit, while paused), then a list box
-(HudTracks.list, three 32 px rows, scrolling, no count) of the zone's list
-in force, each by its short title in its own case (Kit.trackTitle: the
-library name without its credit), the playing one selected with PLAYING
-(PAUSED while paused) on its right and scrolled to when it changes; the
-heading shows the playing title, or PAUSED as the alert (section 14;
-PanelLayout.music). CROWD: one tab track in one row, LOW NORMAL BUSY
-EVENT, one selected, and the heading names it on the right (BUSY, EVENT;
-the pure ReplicatedStorage.DalbitSky.CrowdRow). A level sets
-ReplicatedStorage.DalbitNpcs.Crowd's Level (the NPCs' server makes and
-owns it). EVENT turns the event mode on: the server keeps the sky cue, the
-hall's and ECLIPSE's lists, the crowd level and ServerStorage.DalbitClub's
-Event, then sets the sky to Night, both zones to their party lists, the
-crowd to Busy and the club's Event true (b4's dancers). A level pressed
-while it is on ends it first, putting back what it kept with the crowd at
-that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
-EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
-LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is selected, the levels are the track's unavailable tabs (HudTracks.available: dim, not selectable) and take no press, and the
-reason stands under the heading. This CROWD row is the restaurant's
-NPC crowd and stays as it is beside the show venues' rows.
-Show venues' CROWD rows (brief 42; Kit.ShowCrowd): one per show venue
-(ECLIPSE, the stadium), right after that venue's MUSIC section
-(PanelLayout.musicSlots; PanelVenueCrowd). Its heading is CROWD and the
-venue's label, with the state in force on the right (the setting, or AUTO
-with the level it resolves to: AUTO (NIGHT)); then one tab track in one
-row, AUTO OFF LOW NIGHT FULL. AUTO follows the clock (LOW by day, NIGHT
-while the sky is dark, FULL while the venue's event is on); the others
-hold their level until set back to AUTO. The stadium's row has an EVENT
-card-footer action under its track, lit while its own event is on: on,
-its zone's party list is in force, off, its normal list back (section 14,
-Placed zones). The stadium follows only its own event, ECLIPSE the
-house's. A tab sends ("VenueCrowd", "<id> <setting>") and EVENT
+Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4; VISIT phase 6b2): more
+categories on the rail, every word English. MUSIC: VENUE chips, one per
+staff zone (Kit.Sound.Staff: HALL, HWA, ECLIPSE, HANMADANG), then the chosen
+zone's TRACKS heading with SKIP and PAUSE as action pills on its right
+(PAUSE reads RESUME, lit, while paused), then the zone's list in force as
+list rows, each by its short title in its own case (Kit.trackTitle: the
+library name without its credit), the playing one chosen with PLAYING
+(PAUSED while paused) on its right; the rail shows how many zones play (2
+PLAYING), or PAUSED while only paused ones stand (section 14;
+PanelLayout.music and musicRail). CROWD: VENUE chips, HOUSE then each show
+venue (ECLIPSE, HANMADANG; Kit.ShowCrowd.Venues), and the chosen one's
+chips; the rail shows the chosen one's state (PanelCrowds). HOUSE: setting
+chips LOW NORMAL BUSY EVENT, one selected and named on the rail (the pure
+ReplicatedStorage.DalbitSky.CrowdRow). A level sets
+ReplicatedStorage.DalbitNpcs.Crowd's Level (the NPCs' server makes and owns
+it). EVENT turns the event mode on: the server keeps the sky cue, the hall's
+and ECLIPSE's lists, the crowd level and ServerStorage.DalbitClub's Event,
+then sets the sky to Night, both zones to their party lists, the crowd to
+Busy and the club's Event true (b4's dancers). A level pressed while it is
+on ends it first, putting back what it kept with the crowd at that level
+(StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's EventLocked is
+true (an automatic event night; Kit.Atmosphere.Panel's LockAttribute and
+LockReason, Kit.Atmosphere.EventNights' own) EVENT is selected, the levels
+are unavailable (HudChips' Unavailable: dim, taking no press), and the
+reason stands under them in the Disabled role. HOUSE is the restaurant's NPC
+crowd. A show venue's chips (brief 42; Kit.ShowCrowd; PanelVenueCrowd): AUTO
+OFF LOW NIGHT FULL, the venue's setting selected, with the state in force on
+the rail (the setting, or AUTO with the level it resolves to: AUTO (NIGHT)).
+AUTO follows the clock (LOW by day, NIGHT while the sky is dark, FULL while
+the venue's event is on); the others hold their level until set back to
+AUTO. HANMADANG has an EVENT action pill under its chips, lit while its own
+event is on: on, its zone's party list is in force, off, its normal list
+back (section 14, Placed zones). Hanmadang follows only its own event,
+ECLIPSE the house's. A chip sends ("VenueCrowd", "<id> <setting>") and EVENT
 ("VenueEvent", "<id> On" or "<id> Off"), each venue paced on its own;
-neither is locked on event nights, and neither has a chat command. The
-state lives on one Configuration, ReplicatedStorage.DalbitShow.VenueCrowd,
-per venue Setting_<id> (the staff's setting, AUTO at start), Level_<id>
-(the level in force) and, for the stadium, Event_<id> (true while its
-event is on); the sky server (SkyVenueCrowd) is its only writer, resolving
-every level again on each change of SkySync's NightDark and Event and of
-the venue's setting or event, and the show system's crowds read it. The
-rows follow the Configuration, never the tap. The one set of rules is
+neither is locked on event nights, and neither has a chat command. The state
+lives on one Configuration, ReplicatedStorage.DalbitShow.VenueCrowd, per
+venue Setting_<id> (the staff's setting, AUTO at start), Level_<id> (the
+level in force) and, for Hanmadang, Event_<id> (true while its event is on);
+the sky server (SkyVenueCrowd) is its only writer, resolving every level
+again on each change of SkySync's NightDark and Event and of the venue's
+setting or event, and the show system's crowds read it. The chips follow the
+Configuration, never the tap. The one set of rules is
 ReplicatedStorage.DalbitSky.VenueCrowdRules (offline test
 studio/sky/tests/venuecrowd.luau).
 Pending outline (brief 49): the panel's requests are one-way with no
 acknowledgement, so a pressed control that changes a state (TIME, RAIN,
-DRONES, MUSIC's SKIP, PAUSE and rows, CROWD, a venue's tabs and EVENT, LIGHTS,
+DRONES, MUSIC's SKIP, PAUSE and rows, CROWD's chips and EVENT, LIGHTS, LASERS,
 VISIT's RANDOM and rows; not BANNER or TELEPORT) has its outline pulse from the
 press, its fill and label unchanged, until the state it waits on changes,
 whoever changed it, a new press in its row replaces it, or
@@ -3826,13 +3849,42 @@ Kit.Atmosphere.Panel.PendingSeconds pass, when the panel just shows the state
 in force. It fades over Kit.Display.PendingPulsePeriod and holds steady under
 REDUCE MOTION. A press asking for the state in force starts none. The one rule
 is ReplicatedStorage.DalbitSky.PendingRules, run by PanelPending (ui.pending)
-and swept by every panel refresh; HudChips.pending and HudTracks.pendingTab and
-pendingOption draw it through HudPulse (offline test
+and swept by every panel refresh; HudChips.pending draws it on a chip's ring and
+HudPulse.outline round a list row (offline test
 studio/sky/tests/pendingrules.luau).
-LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the kind follows the venue the player stands in (ClubLights.venueOf); the running cue's action is lit as this client shows it, ECLIPSE's ClubLightsRig or the stadium's StadiumLightsCues (the local player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop, LASER SWEEP after its bars), else AUTO, and the heading names it; FOG BLAST and CONFETTI are momentary actions beside it, each lit from its own channel's stamp (LightsFogAt, LightsConfettiAt) for its length (ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds; LightsRow.window), then at rest.
+LIGHTS (PanelLights; brief 36 answer 12 keeps it, in the spec's components):
+VENUE chips, the show venues (ECLIPSE, HANMADANG: Kit.ShowCrowd.Venues'
+labels for Kit.ShowVenues' ids; PanelVenues owns the choice), then BLACKOUT
+DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as action pills
+in a flow (ClubLightsNames.KINDS and Label). A pill sends ("Lights", "<venue
+id> <kind>") for the chosen venue (VenueCrowdRules.value's shape); /lights
+<kind> (LightsRow.Commands, any case) sends the kind alone, through the same
+request and checks. The server reads either shape (SkyShowLights.read: the
+kind checked against KINDS, the optional venue id against Kit.ShowVenues'
+ids) and hands it to ServerScriptService.DalbitClub.ClubLights.request
+(section ECLIPSE LIGHTS) with the venue named, or the one the player stands
+in (ClubLights.venueOf) where the value names none; each venue paces on its
+own, FOG BLAST and CONFETTI each on their own control. Never locked, so
+event nights take it too. The running cue's pill is lit as this client shows
+it, ECLIPSE's ClubLightsRig or Hanmadang's StadiumLightsCues (the local
+player's ClubLightsRunning, the rig's own end: BLACKOUT DROP at its drop,
+LASER SWEEP after its bars), else AUTO, and the rail names it; FOG BLAST and
+CONFETTI are momentary actions beside it, each lit from its own channel's
+stamp (LightsFogAt, LightsConfettiAt) for its length
+(ClubLightsConfig.FogSeconds, ClubBlastsConfig.Confetti.Seconds;
+LightsRow.window), then at rest.
+LASERS (PanelLasers; brief 51 item 82): VENUE chips as LIGHTS', then FAN,
+GROUP and VENUE as action pills (ClubLightsNames.Laser.LEVELS and Label), at
+rest. A pill sends ("Lasers", "<venue id> <level>"), read as LIGHTS' (the
+level checked against Laser.LEVELS, the venue id optional), to
+ClubLights.laser with that venue, which stamps LaserLevel and LaserAt on its
+Configuration; the laser engine (LaserForce) forces a shape at that level
+from the next downbeat. The rail shows AUTO: the panel reads no forced level
+yet (PanelLayout.laserState is where the level in force goes). A press's
+outline pends until LaserAt changes on the chosen venue's Configuration.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at
-most Kit.Atmosphere.Banner.Max, 100, characters), then SEND across the row
-(or Enter); the heading shows SHOWING while a banner is up (BannerAt over
+most Kit.Atmosphere.Banner.Max, 100, characters), then SEND, an action pill
+(or Enter); the rail shows SHOWING while a banner is up (BannerAt over
 Fade, Hold and Fade). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then
 GetNonChatStringForBroadcastAsync; a failure refuses it) and sets SkySync's
@@ -3845,31 +3897,30 @@ faint glow, 12 px words in the staff's own case on one line, at most 0.8 of
 the screen's width, never wrapped) that fades in and out over Fade (1 s) round Hold (8 s); a player joining
 while one is up sees the time it has left. The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
-("Event", On; /event also Off), ("Banner", text) and ("Visit", key),
+("Event", On; /event also Off), ("Banner", text), ("Visit", key), ("Lights" and "Lasers", above),
 through the same request as the sky's: staff only, each control its own
 0.5 s limit with repeats waiting their turn, values
 read by ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
-(hall, hwa, eclipse or stadium; skip, pause, resume, or pick <track by
+(hall, hwa, eclipse or hanmadang, stadium also taken for it; skip, pause, resume, or pick <track by
 key or title>), /crowd low|normal|busy, /banner <text>, /event [on|off]
 ("/event" alone flips it) and /visit <chip or key> (seoah, oda ryu,
 han_seoah, random; any case).
-VISIT (phase 6b2, decision 70), between BANNER and TELEPORT: RANDOM across
-the row (the Panel's VisitRandom), then a list box of the acts UNBROKEN,
-SEOAH, ODA RYU, GLITCH, LENA, HEXA, MARA (Kit.Celeb.StaffChips, published
-as the Panel's VisitKeys and VisitLabels). RANDOM or a row starts that
-act's visit (RANDOM draws one not in), up to Kit.Celeb.Overlap celebrity
-parties in at once; an act in or on its way
-(ReplicatedStorage.DalbitCeleb.State's Visiting) shows ON STAGE on its row
-and pressing it sends it home (the list takes a press on its selected row,
-HudTracks' repress); one whose visit waits for a table (State's
-WaitingTable) shows WAITING. The first act in (else the first waiting) is
-the selected row, the heading names the act in (or WAITING), and RANDOM is
+VISIT (phase 6b2, decision 70), in PEOPLE: RANDOM as an action pill (the
+Panel's VisitRandom), then the acts UNBROKEN, SEOAH, ODA RYU, GLITCH, LENA,
+HEXA, MARA as list rows (Kit.Celeb.StaffChips, published as the Panel's
+VisitKeys and VisitLabels). RANDOM or a row starts that act's visit (RANDOM
+draws one not in), up to Kit.Celeb.Overlap celebrity parties in at once; an
+act in or on its way (ReplicatedStorage.DalbitCeleb.State's Visiting) shows
+ON STAGE on its row and pressing it sends it home (the list takes a press on
+its chosen row); one whose visit waits for a table (State's WaitingTable)
+has no tag. The first act in (else the first waiting) is the chosen row,
+the rail names the act in (or WAITING), and RANDOM is
 lit while a VIP's visit waits for a table (the pure
 ReplicatedStorage.DalbitSky.PanelLayout.visit over VisitRow). The server hands the key to the celebrity runtime
 (ServerScriptService.DalbitCeleb.Celeb.visit) and answers the asking
 player with ("VisitAnswer", text) (StaffRules.visitAnswer): "" for a press
 it took, else the refusal's Kit.Celeb.ReasonText, which stands on one line
-under the VISIT heading in the Disabled role until the next VISIT press or
+over the pills in the Disabled role until the next VISIT press or
 the next change of the visits' state.
 Event nights (DECISIONS 5q-en): nights follow the sky. The server counts
 a night each time the sky goes from day to night (the Blue key): the cycle
@@ -7562,106 +7613,67 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
                room frames) and LaserFan (the stadium). ClubRigLasers is the
-               thin forward ClubRig requires. A stadium lens follows its beams
-               by ECLIPSE's rule: Transparency LED_DIM * (1 - its brightest lit
-               beam's level), in the accent while a lit beam shows it (none lit,
-               while any of its rays' roles would), else white, and it goes dim
-               while the frame has no lasers; released, as built. A stadium beam aims far beyond
-               its built fan (LaserScan): its pan centres on the bowl's centre
-               from its lens, by the ray's x, LaserPanOut either way for Out
-               and Down and LaserPanIn for Wall and Speaker, and the ray's y
-               climbs from the lowest its lens and yaw may aim, whose line meets
-               the first inner wall's top (the plan's LaserWall: the concourse
-               roof's fascia, over the doors, where the wash LEDs sit), to its
-               class's LaserPitch high, along y to LaserPitchCurve. Nothing
-               fires into the floor. Most of a show aims low across the bowl and
-               a look's lift reaches the rings. The lens never turns: only the end
-               attachment moves, so a beam can leave a lens built facing
-               elsewhere, and a Speaker lens has no aim at a speaker. At Rave and Event a beam
-               takes that level's LaserT and LaserWidth, and its pan widens by
-               ECLIPSE's span (LaserFan.looks: LASER_FAN / 2 + LASER_SWEEP *
-               SweepScale over Club's). A coloured beam's Brightness stays
-               LaserBrightnessColour at any level, its Transparency fading it; a
-               white beam's is LaserBrightness times the frame's share. It is at
-               most LaserReach long, LaserWidth times wider at Brightness 10000 and
-               LightEmission 1; a beam showing a colour takes
-               LaserBrightnessColour instead, as a Beam washes to white at
-               high Brightness. It stops at the first thing it hits: any part
-               outside the rig, the rig's Frame (every ring, its own lens's ring
-               beyond the lens too, ring lines, hangers, columns, PaSteel), a
-               Speaker fixture or another pylon's Compound. Its own pylon's
-               speakers and Compound, and the rig's other fixtures (heads, LED
-               bars, strips, lasers), don't stop it (StadiumLaserStops). A still
-               beam recasts every ConeRefresh seconds. Only where the cast
-               hits nothing, BeamLimit stands in for what isn't streamed in:
-               the roof's dry zone outline, up to its ZTop for a lens above
-               ZMax, the floor from the plan and the rings' bands from its
-               Production.Rings. A beam passes through anyone in its
-               way. The stadium
-               plays its own laser rows and tuning (brief 46 item 39,
-               Kit.ShowVenues.hanmadang.Show: Kit.ClubLife.Show with Rooms' laser
-               rows, Lasers and Families replaced, every other field the same
-               table; ECLIPSE's unchanged). Families is the stadium's own off
-               switches (brief 46 item 54), so one moves only this venue. Each scene keeps its pulse kind and its stab
-               or heartbeat period, so the flash plan's laser onsets are the same
-               as ECLIPSE's rows'. Every look with lit lasers moves in mirrored
-               pairs (the mirrored relationship, and on BASELINE ClubRave.beam's
-               unit by the projector's side), so crossings form X and V shapes.
-               A partner stands across the bowl in the same class at the same
-               height (LaserGroups.assign). The lasers take turns: 3 groups, each
-               8 tower pairs and 4 ring pairs, so 24 of the 72 and 2 on every
-               tower, the next group on each LaserStepBeats of the heads' whole
-               beat (VenueHeadLevels.beat, counted half time above FLASH_CALM_RATE; no
-               beat holds the group). A lit laser
-               shows 1 of the rays its frame lit, the nearest the fan's middle,
-               the others off with no rebuild. On a peak drop's PeakRedBeats
-               (frame.allAccent) a burst fires every laser on all 5 rays at the
-               frame's brightest level (full with none lit), valid rays only. LASER SWEEP stays
-               whole-rig, and a frame with a tower shape or limited selects its
-               own (LaserGroups.exempt). Reduce motion holds one group: no swaps,
-               no bursts. A group swap is a laser going dark and another lit, not
-               a flash under FlashGuard's plan, which counts onsets only. ORBIT and AFTERGLOW
-               alone stay aimed up (the roof_sweep look: the pylon
-               lasers clear the rings onto the roof's underside at the top of
-               their tilt, the rest stop on the rings); VOID and NOCTURNE stay
-               slow. High-energy phrases take a pattern in place of the scene's
-               look (Show/PatternPlan, per track): inside each pattern phrase,
-               4 bars of tower_shapes then 4 of rapid_fire, repeating, counted from
-               the phrase's start and clipped to its stretches.
-               A hard track gives them about half its phrase time (hardShare),
-               peak phrases first, then drop phrases, then the rest, each kind
-               loudest first; any other track gives them a rapid row's phrases
-               (MACHINE, HAMMER, SUPERNOVA) at its minEnergy, a peak phrase, or a
-               loud drop phrase. A calm row (REST, NOCTURNE, ORBIT, VOID,
-               AFTERGLOW) takes them only inside a drop. rapid_fire fires on and
-               off while the beams keep sweeping, 16ths at high energy and 8ths
-               at lower or where 16ths would pass the flash cap, each step an
-               onset under FlashGuard: its groups change through a chase round
-               the ring, alternating groups, random individuals and all of the
-               turn's lasers, accent with white on hits, and it keeps within LaserGroups'
-               24 lasers and 1 beam each itself (its frames are limited), every
-               ray only in a peak drop's burst. Reduce
-               motion holds a steady calm sweep with no onset. tower_shapes has 3
-               Wall or Speaker lasers on each of the 8 towers (TowerShapes.perTower,
-               24 lasers) take turns firing 5 still beams, evenly spread over the
-               top third of another tower's nearest column: an octagon, two
-               squares, a star and a cross in turn, a shape changing every 2 bars,
-               so each 4-bar spell shows two and the list runs on over the track. One
-               laser per tower is lit, all 8 towers changing together on 8ths from
-               the refire (each a FlashGuard onset; a refused one keeps the laser
-               before it), so 8 lasers and 40 beams draw the shape. The beams cut
-               one beat before each change and refire white on its downbeat; every
-               other laser is dark while heads, strips and other lights keep
-               running. Reduce motion has no sequence, no cut and no white: the
-               first laser of each tower stays lit, with a dim crossfade. Its beams are
-               the show's accent (Lasers' accentRest), white only on an
-               accepted stab or heartbeat. On a BASELINE phrase they show
-               ECLIPSE's look for the level as laser frames (StadiumBaseLasers):
-               ClubRave.lasers at Rave and Event, at Club the club sweep lit only
-               through a burst; none with Families.Lasers off, under reduce
-               motion or a dark cue.
+               thin forward ClubRig requires.
+Stadium lasers The laser engine draws them in every phase (brief 51:
+               BASELINE, the room's scenes, between tracks, reduce motion);
+               the room's laser rows draw nothing (the stadium's room has no
+               laser projectors). SeoulRoom gives the room a LaserHost over
+               LaserVenueInput.stadium (the plan's laser rows through
+               RigRows, partners by Rig.Mirror's Round rule, the plan's
+               Anchors, each lens's span from the Beams' scan windows): it
+               builds the venue's record once (LaserEngine.rig, on the first
+               room compile; no cast) and compiles the playing track. ECLIPSE
+               keeps today's laser looks and has no LaserHost until its Booth
+               and Walls sets are live (LaserVenueInput.eclipseLive). The room's flash plan
+               takes the engine's onsets in place of the laser rows'
+               (RoomConfig.laserOnsets), so the room's laser gate is the
+               engine's flash gate. Each frame StadiumLasers evaluates the
+               engine at the song's beat (the track's beat map), with the
+               player's reduce motion, the room's laser gate (none accepts a
+               flash with no room) and the staff's force (STAFF LASERS'
+               LaserLevel and LaserAt, LASER SWEEP's Kind and At:
+               StadiumLightsCues.laserForce over LaserForce.read, read again
+               only on a press). StadiumRig writes emitter i's beams on the
+               laser named by its id: each frame it first casts every beam of
+               every laser not already dark (LaserFan.castEngine), then shows
+               them (LaserFan.showEngine), so the hit test runs before a beam
+               shows (brief 51 item 92). A beam that meets the rig's Frame or
+               a pylon's Compound ends there and stays lit (brief 55 item 8).
+               Only a drawn ray that dips under the crowd clearance over the
+               floor (LaserHeadroom.dips) darkens that laser and its mirror
+               partner until the engine's next shape (Out.epoch; LaserLatch);
+               a shape whose lasers all go dark warns once, naming the shape
+               and venue. A bound laser no emitter
+               names, and every laser with no engine frame or under a dark
+               cue, is dark. A beam aims along its world direction; a
+               ring laser aims from its built origin lowered by its ring's
+               drop to the beam's target, held under its own ring's band
+               (BeamLimit.under). It casts from the lens at most
+               BeamLimit.reach long (the dry zone's diameter and the floor to
+               ZTop: the bowl's longest line) and stops at its first hit: any
+               part outside the rig, the rig's Frame, a Speaker fixture or
+               another pylon's Compound; its own pylon's speakers and
+               Compound and the rig's other fixtures don't stop it
+               (StadiumLaserStops). Only where the cast hits nothing,
+               BeamLimit stands in for what isn't streamed in (the roof's dry
+               zone, the floor, the rings' bands lowered by their drops). A
+               beam passes through anyone in its way. A still beam recasts
+               every ConeRefresh seconds. Its colour is its role in the
+               track's pair (VenueColours.laser: hero, accent or white on a
+               hit), its Transparency the level's LaserT at its bright, its
+               Brightness the Beams' (LaserBrightnessColour while it shows a
+               colour), its width the room's LaserWidth times the Beams'; at
+               Rave and Event the level's LaserT and LaserWidth
+               (LaserFan.looks). A lit beam in an accepted flash is the
+               heads' white hit (VenueColours.engineHits). The lens follows
+               its beams by ECLIPSE's rule (dim by the brightest lit level,
+               the accent while a lit beam shows a colour). The venue's
+               Show.Families.Lasers off keeps them dark, warned.
 Haze           36 emitter cells over the floor annulus, thin always and
-               thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
+               thicker with the set's energy (StadiumHaze, StadiumHazePlan),
+               swelling to its thickest over a build's last bar and easing back
+               over Kit.HazeSwell.EaseBars bars after the drop (HazeSwell, on the
+               section map; ECLIPSE's room haze takes the swell as its burst). The
                8 cabinets' Outlet emitters run with the show (StadiumFixtures):
                a machine's Rave.Haze.Burst puffs over a puff's life at full,
                times the frame's energy, at Base of that under reduce motion,

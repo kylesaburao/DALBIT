@@ -61,6 +61,10 @@ local function allowed(x0: number, y0: number, z0: number, x1: number, y1: numbe
 end
 
 check(near(limit.radius, RADIUS), "the footprint's radius is its farthest vertex from the centre")
+check(
+	near(BeamLimit.reach(limit), math.sqrt((2 * RADIUS) ^ 2 + (Z_TOP - FLOOR_Z) ^ 2)),
+	"the reach is the longest line from the floor to ZTop across the footprint"
+)
 
 -- a ring's band stops a beam where it first enters it: an annulus 20 to 30 from the centre, Z 50 to 60
 local WIDE = 1000

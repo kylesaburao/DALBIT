@@ -32,7 +32,8 @@
 --     the families RigFamilies.Stadium lists absent off (RigFamilies.present), its Show.Arch and deps.show.fixtures, at
 --     Normal under the player's reduce motion, else the heads' level, Club with none); the session's colours take the frame's accent, that wash and whether the
 --     level's lasers take the accent (VenueColours.frame, VenueHeadLevels.lasersTakeAccent; true with no levels) and the
---     frame's hits (VenueColours.hits: the room's laser frames and strobe strength; none under a staff cue), and
+--     frame's hits (VenueColours.engineHits: a lit engine beam in a flash and the room's strobe strength; none under a
+--     staff cue), and
 --     StadiumRig renders the frame in them, the heads at the level's FlashBoost on a flash (VenueHeadLevels.flashBoost), in a special moment's aims (StadiumMoments, over VenueHeadLevels.state; a staff cue wins) and under the Beams' cap on the ring heads (VenueBeams.headCap, stepped on VenueHeadLevels.beat); then the LED strips and bars, and the washes and cabinets (below); then the
 --     rig model's Swell (ClubNames.Signal.Swell, as ClubRig's: the DANCE disc's breath reads it): the frame's energy
 --     as a level (VenueLevel.step) over Kit.Detail.HALO_SWELL_TAU. With no music
@@ -42,20 +43,21 @@
 --     floor warns once and draws no cones. The cones, the haze and StadiumRig's lasers' stops share the venue's plan, found
 --     once at start, the stops with the sky's DryZone: either missing warns once and the casts run with no limit. Each frame
 --     before the render VenueHeadLevels.level picks the lasers' look at Rave and Event (RigStadiumSetup's values), and
---     on a BASELINE phrase the lasers show ECLIPSE's look for that level (StadiumBaseLasers.step over the heads' State, in
---     place of the room's frames; none with the venue's Show.Families.Lasers off, under reduce motion or a dark cue).
+--     the laser engine gives the lasers' frame in every phase (StadiumLasers.step over the room's laserHost, SeoulRoom's:
+--     the playing track, its TimePosition, the player's reduce motion, the room's laser gate and the staff's laser
+--     force from the cues); a room with no laserHost warns once at start and its lasers stay dark.
 --     The bowl's haze (StadiumHaze) starts with the rig. Each frame it eases toward the session frame's energy
---     (StadiumHaze.write after VenueColours.frame, so its colour is this frame's wash), and with no music toward thin (energy
---     nil) in its own colour.
+--     (StadiumHaze.write after VenueColours.frame, so its colour is this frame's wash), swelling into each drop up to the
+--     thick haze (HazeSwell.level of the track at its TimePosition, over deps.show's tracks, Kit.LaserEngine.Sections and
+--     Kit.HazeSwell), and with no music toward thin (energy and swell nil) in its own colour.
 --     The stadium's CO2 jets, fog and confetti (StadiumBlasts) start with the rig too, each frame's after VenueColours.frame
 --     (StadiumBlasts.frame) and with no music StadiumBlasts.idle; an entry with no Blasts warns once and runs none.
---     The staff's LIGHTS cues (StadiumLightsCues, its sweep over the handle's room's projectors) step each frame after
+--     The staff's LIGHTS cues (StadiumLightsCues; LASER SWEEP and the LASERS row are laser engine forces) step each frame after
 --     VenueStep.frame, on top of it: the session still steps and the haze, blasts and wash still run. A dark cue holds the
 --     heads, cones and lasers dark (StadiumRig.render's over), the strips and bars at dark, the bars' strobe lights off and
 --     the washes and cabinets as built, and the DJ front lights dark (StadiumDjLights.dark); a strips cue shows them full or dark in place of the bus's levels and the wall's
 --     pattern; a held cue (STROBE BURST) leaves the heads, cones, lasers, washes and cabinets as they stand, so the strips'
---     gate, which the bars' strobe lights share, is the only flash in the stadium, with no recompile of the room; a sweep's
---     laser frames replace the room's. With no music the cue is cleared, and the session's stop stops it.
+--     gate, which the bars' strobe lights share, is the only flash in the stadium, with no recompile of the room. With no music the cue is cleared, and the session's stop stops it.
 --     The LED bars' strobe lights (StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound): each frame after
 --     the strips, on the bus's strobe, or a staff cue's lit in its place (StadiumStrobes.lit). With the venue's
 --     Show.Families.Strobes on, the stadium's own flashes (StadiumStrobes.own): through a drop's first Kit.Detail.DROP_TIME
@@ -102,12 +104,13 @@ local RigStadiumSetup = require("./RigStadiumSetup")
 local RigWatch = require("./RigWatch")
 local SeoulRoom = require("./SeoulRoom")
 local StadiumLightsCues = require("./StadiumLightsCues")
-local StadiumBaseLasers = require("./StadiumBaseLasers")
 local StadiumMoments = require("./StadiumMoments")
 local StadiumBlasts = require("./StadiumBlasts")
 local StadiumDjLights = require("./StadiumDjLights")
 local StadiumFixtures = require("./StadiumFixtures")
 local StadiumHaze = require("./StadiumHaze")
+local HazeSwell = require("./HazeSwell")
+local StadiumLasers = require("./StadiumLasers")
 local StadiumRig = require("./StadiumRig")
 local StadiumRings = require("./StadiumRings")
 local StadiumStrips = require("./StadiumStrips")
@@ -120,7 +123,6 @@ local VenueAt = require("./VenueAt")
 local VenueStickWash = require("./VenueStickWash")
 local VenueLevel = require("./VenueLevel")
 local VenueShow = require("./VenueShow")
-local RoomTypes = require("./Show/RoomTypes")
 local VenueStep = require("./VenueStep")
 local ClubWarn = require("./ClubWarn")
 local ShowTypes = require("./Show/ShowTypes")
@@ -190,23 +192,6 @@ local function busLevelOf(levels: VenueHeadLevels.Levels?, calm: boolean): strin
 	return if level ~= nil then level else ClubRave.CLUB
 end
 
--- this frame's BASELINE laser frames (StadiumBaseLasers.step), nil with no look or nothing showing
-local function baseFrames(
-	base: StadiumBaseLasers.Base?,
-	levels: VenueHeadLevels.Levels?,
-	frame: VenueShow.Frame,
-	over: StadiumRig.Over?,
-	pos: number,
-	dt: number
-): { RoomTypes.LaserFrame }?
-	if base == nil or levels == nil then
-		return nil
-	end
-	local state = VenueHeadLevels.state(levels)
-	local roomWaits = (VenueStep.lasers(frame)) ~= nil
-	return StadiumBaseLasers.step(base, state, frame.row == nil, roomWaits, over ~= nil and over.dark, pos, dt)
-end
-
 -- this frame's own flash of the strobe lights (StadiumStrobes.own): switched the venue's Strobes switch, strobe the bus's
 -- field (a level's beat flash stands only where it is nil, a drop's under any), rate its flash rate
 local function ownFlash(
@@ -232,6 +217,7 @@ type Built = {
 	music: () -> AudioPlayer?,
 	levels: VenueHeadLevels.Levels?,
 	haze: StadiumHaze.Handle?,
+	hazeSwell: HazeSwell.Host,
 	roomBus: RoomBus.Handle,
 	colours: VenueColours.Colours,
 	blasts: StadiumBlasts.Handle?,
@@ -242,7 +228,7 @@ type Built = {
 	djLights: StadiumDjLights.Handle?,
 	sticks: VenueStickWash.Publisher,
 	moments: StadiumMoments.Moments?,
-	baseLasers: StadiumBaseLasers.Base?,
+	lasers: StadiumLasers.Lasers?,
 	rings: StadiumRings.Rings?,
 	comfort: ShowTypes.ComfortPolicy,
 }
@@ -253,7 +239,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	local venue = deps.venue
 	local rig, levels, haze, roomBus = built.rig, built.levels, built.haze, built.roomBus
 	local colours, blasts, strips, strobes = built.colours, built.blasts, built.strips, built.strobes
-	local fixtures, cues, moments, baseLasers = built.fixtures, built.cues, built.moments, built.baseLasers
+	local fixtures, cues, moments, lasers = built.fixtures, built.cues, built.moments, built.lasers
 	local djLights, rings = built.djLights, built.rings
 	local lastPos: number? = nil
 	-- the last session frame's energy: the heads' swell
@@ -287,9 +273,6 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			StadiumRig.rest(rig)
 			VenueHeadLevels.clear(deps.bus)
 			roomOff(roomBus, strips, strobes)
-			if baseLasers ~= nil then
-				StadiumBaseLasers.clear(baseLasers)
-			end
 			VenueLevel.clear(ledLevel)
 			VenueLevel.clearHit(ledHit)
 			VenueLevel.clear(swell)
@@ -312,7 +295,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		end
 		lastPos = nil
 		if haze ~= nil then
-			StadiumHaze.write(haze, nil, dt, nil)
+			StadiumHaze.write(haze, nil, dt, nil, nil)
 		end
 		if blasts ~= nil then
 			StadiumBlasts.idle(blasts)
@@ -372,7 +355,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		VenueColours.frame(colours, frame.accent, deps.bus.wash, takes)
 		VenueStickWash.write(built.sticks, colours.wash)
 		if haze ~= nil then
-			StadiumHaze.write(haze, energy, dt, colours.wash)
+			StadiumHaze.write(haze, energy, dt, colours.wash, HazeSwell.level(built.hazeSwell, track, pos))
 		end
 		if blasts ~= nil then
 			StadiumBlasts.frame(blasts, playing :: AudioPlayer, track, calm, dt, frame.puffs)
@@ -382,10 +365,11 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			StadiumDjLights.dark(djLights, over ~= nil and over.dark)
 		end
 		local room = frame.room
-		if over ~= nil or room == nil then
-			VenueColours.hits(colours, nil, NO_FLASH)
+		local engine = if lasers ~= nil then StadiumLasers.step(lasers, track, pos, calm, frame.roomShow, cues) else nil
+		if over ~= nil then
+			VenueColours.engineHits(colours, false, NO_FLASH)
 		else
-			VenueColours.hits(colours, (VenueStep.lasers(frame)), room.strobe)
+			VenueColours.engineHits(colours, StadiumLasers.flash(engine), if room ~= nil then room.strobe else NO_FLASH)
 		end
 		StadiumRig.look(rig, if levels ~= nil then VenueHeadLevels.level(levels) else nil)
 		local boost = if levels ~= nil
@@ -394,10 +378,9 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		local moment = if moments ~= nil and levels ~= nil
 			then StadiumMoments.write(moments, VenueHeadLevels.state(levels), frame)
 			else nil
-		local base = baseFrames(baseLasers, levels, frame, over, pos, dt)
 		local beat = if levels ~= nil then VenueHeadLevels.beat(levels) else nil
 		local look = if moment ~= nil and moments ~= nil then moments.look else nil
-		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, base, beat, calm, look)
+		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, engine, beat, look)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
 		local hit = VenueLevel.hit(
 			ledHit,
@@ -454,6 +437,22 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	}
 end
 
+-- the laser engine's frames (StadiumLasers) over the room's LaserHost; nil, warned, with no room or host or with the
+-- venue's Show.Families.Lasers off
+local function lasersOf(deps: Deps, show: RaveRigVenue.Handle): StadiumLasers.Lasers?
+	if deps.venue.Show.Families.Lasers ~= true then
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): the venue's Show.Families.Lasers is off; its lasers stay dark")
+		return nil
+	end
+	local room = show.room
+	local host = if room ~= nil then room.laserHost else nil
+	if host == nil then
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): the venue's room has no laser engine; its lasers stay dark")
+		return nil
+	end
+	return StadiumLasers.new(host, show.tracks, deps.warn)
+end
+
 -- builds the session's parts over its scope and room writers, and the drive over them
 local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Parts): RigSession.Drive
 	local scope = parts.scope
@@ -475,7 +474,6 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		lasers = lasers,
 		cones = cones,
 		headCap = VenueBeams.headCap(beams),
-		groupStep = beams.laserStepBeats,
 		plan = if plan ~= nil then plan :: StadiumRig.Plan else nil,
 		dryZone = RigStadiumSetup.dryZoneOf(deps),
 		bodies = RigStadiumSetup.bodiesOf(deps.venue),
@@ -521,7 +519,6 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 	local cues = StadiumLightsCues.start({
 		venueId = deps.venueId,
 		entry = deps.venue,
-		projectors = if show.room ~= nil then show.room.lasers.projectors else nil,
 		warn = deps.warn,
 	})
 	if cues ~= nil then
@@ -546,9 +543,15 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		moments = if levels ~= nil
 			then StadiumMoments.new(show.manifest, levels.deps.params.cones, beams, deps.warn)
 			else nil,
-		baseLasers = RigStadiumSetup.baseLasersOf(deps, show, levels),
+		lasers = lasersOf(deps, show),
 		rings = rings,
 		comfort = show.comfort,
+		hazeSwell = HazeSwell.new(
+			show.tracks,
+			Kit.LaserEngine.Sections,
+			Kit.HazeSwell,
+			ClubWarn.new(MODULE .. " (" .. deps.venueId .. ")", deps.warn)
+		),
 	})
 end
 

@@ -9,11 +9,14 @@
 --   LiftFields.towers(plan, group) -> ({ Tower }, { string })   plan's lift records as Tower records, in order, and a
 --       problem line for each record left out (one naming its id when it is not a table, its group is not group or a
 --       floor has no level); none at all when plan has no Below.LiftFields
---   LiftFields.chips(towers, group) -> { Chip }   the staff teleports of towers' floors that carry one
+--   LiftFields.chips(towers, group) -> { Chip }   the staff teleports of towers' floors that carry one. A named
+--       tower's chips (its directory's en: SeoulPlan.Towers.Facade.towers' nameEn) read the floor's English name alone
+--       (LOBBY) and carry the tower (its id and that name) for the panel's heading over them; any other chip reads the
+--       floor's figure and English name (B1 DOCK) and carries none
 --   LiftFields.stops(plan, group) -> ({ Chip }, { string })   the staff teleports that are no lift's (Below.StaffStops,
 --       the pit floor's), at absolute levels, and a problem line for each record left out; none without the key
 --       (LiftTowers.teleports), each chip's label the floor's figure and English name, as Moonlight's chips read
--- Types: Chip. The records are checked against Moonlight's lifts at server start (LiftTowers.check, by
+-- Types: Chip, ChipTower. The records are checked against Moonlight's lifts at server start (LiftTowers.check, by
 -- LiftBanks.towers), not here.
 -- ModuleScript at ServerScriptService.DalbitLifts.LiftFields. Mirror of studio/lifts/LiftFields.luau in the project
 -- folder.
@@ -38,9 +41,19 @@ LiftFields.Key = table.freeze({
 	Y = "y",
 })
 
--- a staff teleport chip (in Kit.Lifts.ExtraTeleports' shape, added to the panel by DalbitSky's SkyTeleports): the floor's key, its chip text, its group and its landing
--- (plan x, y and the floor's absolute level z)
-export type Chip = { key: string, label: string, group: string, x: number, y: number, z: number }
+-- a named tower a chip stands under: its id and its English name (the heading over its chips)
+export type ChipTower = { id: string, label: string }
+-- a staff teleport chip (in Kit.Lifts.ExtraTeleports' shape, added to the panel by DalbitSky's SkyTeleports): the
+-- floor's key, its chip text, its group, its landing (plan x, y and the floor's absolute level z) and its named tower
+export type Chip = {
+	key: string,
+	label: string,
+	group: string,
+	x: number,
+	y: number,
+	z: number,
+	tower: ChipTower?,
+}
 
 local TABLE, STRING, NUMBER = "table", "string", "number"
 local PROBLEM = "LiftFields: %s: %s"
@@ -127,11 +140,20 @@ function LiftFields.towers(plan: unknown, group: string): ({ Tower }, { string }
 end
 
 function LiftFields.chips(towers: { Tower }, group: string): { Chip }
+	local named: { [string]: ChipTower } = {}
+	for _, tower in towers do
+		local directory = tower.directory
+		if directory ~= nil then
+			named[tower.id] = { id = tower.id, label = directory.en }
+		end
+	end
 	local out: { Chip } = {}
 	for _, tp in LiftTowers.teleports(towers, group) do
+		local tower = named[tp.tower]
 		table.insert(out, {
 			key = tp.key,
-			label = tp.label .. CHIP_JOIN .. tp.en,
+			label = if tower ~= nil then tp.en else tp.label .. CHIP_JOIN .. tp.en,
+			tower = tower,
 			group = tp.group,
 			x = tp.x,
 			y = tp.y,

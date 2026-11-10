@@ -586,17 +586,21 @@ test("check: the three banks pass LiftTowers.check alongside the five below and 
 end)
 
 test(
-	"chips: each tower's lobby and sky deck in the Towers group, figure and English name, then the levels below",
+	"chips: each tower's lobby and sky deck in the Towers group, the floor's English name under its tower, then the levels below",
 	function()
 		local _, chips = LiftTowerRows.seoul(towersPlan(true), SEOUL_CFG)
 		for k, t in FIX do
 			local lobby, sky = chips[2 * k - 1], chips[2 * k]
 			eq(lobby.key, t.key .. "_Lobby", t.key .. "'s lobby chip")
 			eq(lobby.group, TOWERS, t.key .. "'s lobby group")
-			eq(lobby.label, "L LOBBY", t.key .. "'s lobby text")
+			eq(lobby.label, "LOBBY", t.key .. "'s lobby text")
+			local tower = lobby.tower
+			assert(tower ~= nil, t.key .. "'s lobby chip names its tower")
+			eq(tower.id, t.key, t.key .. "'s tower id")
+			eq(tower.label, t.en, t.key .. "'s tower name, the heading")
 			eq(sky.key, t.key .. "_SkyFloor", t.key .. "'s sky chip")
 			eq(sky.group, TOWERS, t.key .. "'s sky group")
-			eq(sky.label, t.storey .. " SKY DECK", t.key .. "'s sky text")
+			eq(sky.label, "SKY DECK", t.key .. "'s sky text")
 			eq(sky.x, t.tpX, t.key .. "'s sky landing x")
 			eq(sky.y, t.dirY, t.key .. "'s sky landing y")
 			near(sky.z, ROOT_Z + t.skyZ, t.key .. "'s sky landing z")
@@ -604,6 +608,7 @@ test(
 		for k, key in BELOW_CHIPS do
 			eq(chips[2 * #FIX + k].key, key, "below chip " .. k)
 			eq(chips[2 * #FIX + k].group, BELOW, key .. "'s group")
+			eq(chips[2 * #FIX + k].tower, nil, key .. " stands under no tower")
 		end
 	end
 )
@@ -840,16 +845,16 @@ test("terrace: the floors go Lobby, Terrace, SkyFloor, and the directory lists t
 	end
 end)
 
-test("terrace: the chips are L LOBBY, 3 TERRACE and <storey> SKY DECK, tower by tower", function()
+test("terrace: the chips are LOBBY, TERRACE and SKY DECK, tower by tower", function()
 	local _, chips = LiftTowerRows.seoul(towersPlan(true, true), SEOUL_CFG)
 	for k, t in FIX do
 		local lobby, terrace, sky = chips[3 * k - 2], chips[3 * k - 1], chips[3 * k]
-		eq(lobby.label, "L LOBBY", t.key .. "'s lobby chip")
+		eq(lobby.label, "LOBBY", t.key .. "'s lobby chip")
 		eq(terrace.key, t.key .. "_Terrace", t.key .. "'s terrace chip key")
 		eq(terrace.group, TOWERS, t.key .. "'s terrace chip group")
-		eq(terrace.label, TERRACE_STOREY .. " TERRACE", t.key .. "'s terrace chip")
+		eq(terrace.label, "TERRACE", t.key .. "'s terrace chip")
 		near(terrace.z, ROOT_Z + TERRACE_Z, t.key .. "'s terrace landing z")
-		eq(sky.label, t.storey .. " SKY DECK", t.key .. "'s sky chip")
+		eq(sky.label, "SKY DECK", t.key .. "'s sky chip")
 	end
 end)
 

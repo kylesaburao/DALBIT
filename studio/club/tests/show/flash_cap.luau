@@ -1,8 +1,8 @@
 --!strict
 -- Offline tests for the two flash rates (brief 46 item 61), read from Kit: on every track of both venues, normal policy's
 -- accepted flashes stay within Show.Flash.MaxRate over any Window; under reduce motion (Show.Flash.CalmRate) none are
--- accepted, RoomShow's strobe is 0 at every sample, and the stadium's rapid_fire and tower_shapes (both must play) show no
--- white, no firing and no cut. Each track compiles once under normal policy (VenueTrack.compile), shared by those two tests
+-- accepted, RoomShow's strobe is 0 at every sample, and the stadium's laser engine (its drop looks must play) shows no
+-- white and no flash. Each track compiles once under normal policy (VenueTrack.compile), shared by those two tests
 -- and released after its last read, and its room recompiles for the policy a test reads (VenueTrack.compileRoom, the live
 -- toggle); each venue's first track also compiles fresh under reduce motion, with the same assertions. ClubRigLook gives no flash under
 -- reduce motion with the Strobe cue, and without it starts at the cap's average at 60, 30 and 24 frames a second, carrying
@@ -29,8 +29,11 @@ local Comfort = require("../../client/Show/Comfort")
 local EclipseManifest = require("../../client/EclipseManifest")
 local EclipseRoom = require("../../client/EclipseRoom")
 local FlashGuard = require("../../client/Show/FlashGuard")
-local Lasers = require("../../client/Show/Lasers")
-local PatternPlan = require("../../client/Show/PatternPlan")
+local BeatMap = require("../../client/Show/BeatMap")
+local LaserEngine = require("../../client/Show/Laser/LaserEngine")
+local LaserForce = require("../../client/Show/Laser/LaserForce")
+local LaserHost = require("../../client/Show/Laser/LaserHost")
+local LaserNames = require("../../client/Show/Laser/LaserNames")
 local RaveRigNames = require("../../client/RaveRigNames")
 local RaveShow = require("../../client/RaveShow")
 local RoomTypes = require("../../client/Show/RoomTypes")
@@ -168,44 +171,37 @@ local function compiled(deps: any, key: string, comfort: any): any
 	return VenueTrack.compile(deps, key, TrackData[key].duration, comfort, ClubWarn.new("compile", warnLine))
 end
 
-type PatternsSeen = { fire: number, shapes: number, steady: { [any]: { [any]: number } } }
+-- the samples in a drop look of the laser engine (LaserNames.Phase.Drop)
+type PatternsSeen = { drops: number }
 
--- this sample's laser frames under reduce motion, where a high-energy pattern plays: no white on any ray or shape; a
--- rapid_fire ray holds its one level over its span, so it never fires; a tower shape never cuts, dimming to calmDim at most
-local function calmPatterns(room: any, song: number, key: string, seen: PatternsSeen)
-	local plan, ctx = room.patterns, room.output.context
-	local row = if plan ~= nil then PatternPlan.rowAt(plan, ctx.beat) else nil
-	if row == nil then
+-- this sample's laser engine frame under reduce motion (the stadium's): no beam in a flash or white, and the drops counted
+local function calmLasers(deps: any, room: any, song: number, key: string, seen: PatternsSeen)
+	local host = deps.room.laserHost
+	if host == nil then
 		return
 	end
+	local engine, map = LaserHost.engine(host, key, TrackData[key])
+	if engine == nil or map == nil then
+		return
+	end
+	local beat = BeatMap.beatAt(map, song)
+	if beat == nil then
+		return
+	end
+	local out =
+		LaserEngine.evaluate(engine, { beat = beat, songTime = song, reduceMotion = true, force = nil }, room.laserGate)
 	local where = key .. " at " .. song
-	local fire = row.look == RoomNames.LaserLook.RapidFire
-	if fire then
-		seen.fire += 1
-	else
-		seen.shapes += 1
-	end
-	local firstLevels = seen.steady[row]
-	if firstLevels == nil then
-		firstLevels = {}
-		seen.steady[row] = firstLevels
-	end
-	for _, frame in Lasers.frames(room.laserRig) do
-		local shape = frame.shape
-		if shape ~= nil then
-			eq(shape.white, false, where .. " a shape's white")
-			assert(shape.level >= room.laserParams.patterns.calmDim, where .. " a shape cut to " .. shape.level)
-		end
-		for _, ray in frame.rays do
-			eq(ray.role == RoomNames.ColourRole.ImpactWhite, false, where .. " a white ray")
-			if fire then
-				local first = firstLevels[ray]
-				if first == nil then
-					firstLevels[ray] = ray.intensity
-				else
-					eq(ray.intensity, first, where .. " a firing ray's level")
-				end
+	for _, beams in out.beams do
+		for _, b in beams do
+			if b.lit then
+				eq(b.flash, false, where .. " a beam's flash")
+				eq(b.colour == LaserNames.Colour.White, false, where .. " a white beam")
 			end
+		end
+	end
+	for _, step in engine.steps do
+		if step.phase == LaserNames.Phase.Drop and beat >= step.startBeat and beat < step.endBeat then
+			seen.drops += 1
 		end
 	end
 end
@@ -248,7 +244,7 @@ for _, venueId in { "eclipse", "hanmadang" } do
 				inputs.reduceMotion, inputs.flashMaxRate = true, flash.CalmRate
 				RoomShow.evaluate(room, song, inputs)
 				eq(room.output.strobe, 0, key .. " strobe at " .. song)
-				calmPatterns(room, song, key, seen)
+				calmLasers(deps, room, song, key, seen)
 			end
 		end
 	end
@@ -270,16 +266,15 @@ for _, venueId in { "eclipse", "hanmadang" } do
 
 	test(venueId .. ": under reduce motion no flash is accepted and the strobe is 0 at every sample", function()
 		assert(#keys > 0, "no tracks")
-		-- how many samples played each pattern, and each rapid_fire ray's first intensity in its span
-		local seen: PatternsSeen = { fire = 0, shapes = 0, steady = {} }
+		-- how many samples fell in the laser engine's drop looks
+		local seen: PatternsSeen = { drops = 0 }
 		for _, key in keys do
 			assertCalm(key, sharedTrack(key, calmPolicy), seen)
 			shared[key] = nil -- the last read in file order; a later ask would compile it again, to the same result
 		end
 		assertCalm(keys[1], compiled(deps, keys[1], calmPolicy), seen)
-		if venue.Show.Lasers.patterns ~= nil then
-			assert(seen.fire > 0, "no track played rapid_fire under reduce motion")
-			assert(seen.shapes > 0, "no track played tower_shapes under reduce motion")
+		if deps.room.laserHost ~= nil then
+			assert(seen.drops > 0, "no track played a drop look of the laser engine under reduce motion")
 		end
 	end)
 
@@ -454,10 +449,8 @@ test("STROBE BURST under reduce motion: the stadium holds lit steady and its str
 	local s = StadiumLightsRules.new({
 		flashGap = 1 / venue.Show.Flash.MaxRate,
 		flashOn = D.FLASH_ON,
-		beat = venue.Rave.NominalBeat,
-		params = assert(ClubRave.params(Kit.ClubLife.Client)),
 		warn = function(_reason: string, _what: string?) end,
-	} :: any)
+	})
 	local attrs: { [string]: any } = {
 		[A.Kind] = K.Strobe,
 		[A.At] = AT,
@@ -487,10 +480,8 @@ local function burstFlashes(dt: number, phase: number): (number, number)
 	local s = StadiumLightsRules.new({
 		flashGap = gap,
 		flashOn = on,
-		beat = venue.Rave.NominalBeat,
-		params = assert(ClubRave.params(Kit.ClubLife.Client)),
 		warn = function(_reason: string, _what: string?) end,
-	} :: any)
+	})
 	local span = ClubLightsConfig.Span[K.Strobe]
 	local attrs: { [string]: any } = { [A.Kind] = K.Strobe, [A.At] = AT, [A.Until] = AT + span }
 	local function read(name: string): unknown
@@ -569,10 +560,8 @@ test("STROBE BURST: every flash of an uneven run reaches a bar's strobe light as
 	local s = StadiumLightsRules.new({
 		flashGap = 1 / venue.Show.Flash.MaxRate,
 		flashOn = D.FLASH_ON,
-		beat = venue.Rave.NominalBeat,
-		params = assert(ClubRave.params(Kit.ClubLife.Client)),
 		warn = function(_reason: string, _what: string?) end,
-	} :: any)
+	})
 	local attrs: { [string]: any } = { [A.Kind] = K.Strobe, [A.At] = AT, [A.Until] = AT + span }
 	local function read(name: string): unknown
 		return attrs[name]
@@ -668,6 +657,8 @@ test("StadiumLightsCues: every venue with a Config takes the cap's gap for its S
 		["./ClubLightsNames"] = ClubLightsNames,
 		["./ClubRave"] = ClubRave,
 		["./ClubWarn"] = ClubWarn,
+		["./Show/Laser/LaserForce"] = LaserForce,
+		["./Show/Laser/LaserNames"] = LaserNames,
 		["./Show/RoomTypes"] = RoomTypes,
 		["./StadiumLightsRules"] = StadiumLightsRules,
 		["../DalbitShared/Kit"] = Kit,

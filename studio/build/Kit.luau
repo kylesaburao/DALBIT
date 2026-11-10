@@ -1107,7 +1107,7 @@ Kit.Sound.Sync.PressLead = 0.6
 -- the Playlists function each calls, as a request names them (README section 14)
 Kit.Sound.Staff = {
 	zones = { "Dj", "Hwa", "Eclipse", "Hanmadang" },
-	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE", Hanmadang = "STADIUM" },
+	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE", Hanmadang = "HANMADANG" },
 	verbs = { skip = "Skip", pause = "Pause", resume = "Resume", pick = "Pick" },
 	-- a Studio and staff test hook (the music Script's watch, server only): a number set on ReplicatedStorage.SoundSync
 	-- as this prefix and the zone ("Seek_Eclipse") seeks that zone's track there (Playlists.seek), then is cleared
@@ -1160,9 +1160,21 @@ end
 for _, zone in Kit.Sound.Staff.zones do
 	assert(Kit.Sound.Playlists[zone] and Kit.Sound.Staff.labels[zone], "Kit.Sound.Staff: no playlist or label for " .. zone)
 end
--- a track's short title, its Kit.Sound.Assets name up to the credit in brackets (the library's English title): its
--- pick chip in the STAFF panel
+-- The titles players see in place of a track's library title, by Kit.Sound.Assets key (brief 54 item 14): the venue's
+-- name where the library's title names it otherwise. The asset's name, its library credit, is unchanged
+Kit.Sound.DisplayTitles = table.freeze({
+	StadiumRave = "Hanmadang Rave",
+})
+for key in Kit.Sound.DisplayTitles do
+	assert(Kit.Sound.Assets[key], "Kit.Sound.DisplayTitles: no asset " .. key)
+end
+-- a track's short title, its Kit.Sound.DisplayTitles entry, else its Kit.Sound.Assets name up to the credit in brackets
+-- (the library's English title): its pick chip in the STAFF panel
 function Kit.trackTitle(key)
+	local shown = Kit.Sound.DisplayTitles[key]
+	if shown ~= nil then
+		return shown
+	end
 	local name = Kit.Sound.Assets[key].name
 	return string.match(name, "^(.-)%s*%(") or name
 end
@@ -1587,27 +1599,35 @@ Kit.Atmosphere.Staff = {
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look is the house UI
 -- kit's (Kit.Display) through the shared HUD components; its spacing is the dance HUD's (set from Kit.ClubLife.Client
--- below it); its tabs are the cues themselves, in these orders (each comma-joined). TIME's track holds the jumps then
--- the other sky cues (Cycle), KeyColumns to a row; the rain cues share one row. The teleports (Teleports and
--- TeleportLabels, set with Kit.Lifts below) stand two to a row. Every section scrolls in one list under the heading,
--- so the panel stands at most MaxHeight of the screen.
+-- below it); its chips are the cues themselves, in these orders (each comma-joined): TIME's the jumps then the other
+-- sky cues (Cycle), RAIN's the rain cues. The teleports (Teleports and TeleportLabels) are set with Kit.Lifts below. A
+-- rail of categories, and one detail pane beside it (brief 54).
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- TIME's tabs per row: the six jumps in two rows, Cycle on the third
-	Title = "Staff", -- the disc's hover label and the panel's first heading (alone on its row), in capitals
+	Title = "Staff", -- the disc's hover label and the rail's title, in capitals
 	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
-	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
-	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 	TeleportFadeColor = rgb(0, 0, 0), -- the full-screen sheet the teleport fades through: black
 	-- the longest a press's outline runs without an answer (PanelPending), then the panel shows the state in force
 	PendingSeconds = 5,
-	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
-	             -- PanelPadding each side and ScrollPadding round its content
-	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in
 	-- an automatic event night's lock (brief 18 item 15): while SkySync's LockAttribute is true the server refuses crowd
 	-- and event changes, and the CROWD row shows EVENT lit, the levels disabled, and LockReason under its heading.
 	-- LockAttribute and LockReason are Kit.Atmosphere.EventNights' own, set below it
+	-- the control dashboard (brief 54 items 6 to 9, StaffLayout), px at ReferenceHeight on Kit.Display's grid: the
+	-- category rail, and the one detail pane that opens beside it on the side away from the edge discs
+	RailWidth = 70 * Kit.Display.Unit, -- the rail: a category's name and its state on one row
+	PaneWidth = 112 * Kit.Display.Unit, -- the detail pane: a venue's four chips on one row, a track's title and its tag
+	CategoryHeight = 11 * Kit.Display.Unit, -- a category row and a pane's list row: a step past a chip, a touch target
+	ColumnPadding = 6 * Kit.Display.Unit, -- inside the rail and the pane on every side: a step past PanelPadding
+	-- a rail group's heading (EVERYWHERE, VENUES, PEOPLE): its line and the air above it that parts the groups
+	GroupHeadHeight = 7 * Kit.Display.Unit,
+	FadeHeight = 7 * Kit.Display.Unit, -- the bottom fade over a scrolling column: the cue that more lies below
+	-- px between the rail's rows, off the grid: a hairline of air, so a lit row's ring never meets the next
+	RailGap = 2,
+	-- the two titles' text sizes (px at ReferenceHeight; v5): the rail's STAFF a step past a chip's label
+	-- (Kit.Display.ChipTextSize), the pane's title a step past STAFF; every other text is at Kit.Display's sizes
+	RailTitleTextSize = 16,
+	PaneTitleTextSize = 18,
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
@@ -8305,16 +8325,17 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 --            -- falloff)
 --   Djs      -- Count (the booth's DJs in the event), Rotation { Kind (ShowVenueRotation), Every (phrases, or
 --            -- ShowVenueRotation.Track) }, DropMove (the hype DJs' move on each drop, one of Kit.ClubLife.Dances),
---            -- Runner (true: a VenueDjs runner for the counter kind; false: ECLIPSE's B2B), and for the counter kind
---            -- Cast { Headliner, Hype } (look names in its Crowd.Looks module's DJ_LOOKS) and DjRotation's walk round
---            -- the ring: Lane and Step (the lane's offset from the stands' radius, negative toward the centre, and the
---            -- longest step, studs), or LaneShare and StepShare, the rule that derives the two from the venue's
---            -- geometry (VenueGeometry.walk): Lane = LaneShare times (the approaches' start radius minus the stands'
---            -- radius, both about the floor's centre), Step = StepShare times the counters' spacing round the lane
---            -- (2 pi (the stands' radius + Lane) / the counters). ECLIPSE's cast is ClubLooks' (its Dj look and
+--            -- Runner (true: a VenueDjs runner for the set kind; false: ECLIPSE's B2B), and for the set kind
+--            -- Cast { Headliner, Hype } (look names in its Crowd.Looks module's DJ_LOOKS), Run { least, most } (the
+--            -- tracks the group plays at one set before it walks to the next, drawn each time; the side its walk passes
+--            -- is the plan's, Geometry's Walk.Via) and DjRotation's walk: Lane and Step (the lane's offset from the
+--            -- stands' radius, negative toward the centre, and the longest step, studs), or LaneShare and StepShare, the
+--            -- rule that derives the two from the venue's geometry (VenueGeometry.walk): Lane = the walk band's R0 +
+--            -- LaneShare times its width, less the stands' radius (both about the floor's centre), Step = StepShare
+--            -- times the mean gap between a set's neighbouring stands. ECLIPSE's cast is ClubLooks' (its Dj look and
 --            -- ClubLooks.B2B), so its entry has no Cast
 --   Geometry -- for a venue other than ECLIPSE: its plan's module in ServerStorage.DalbitContext (Plan) and the
---            -- path to its crowd geometry in it (Path: Counters, Approach, Floor, Entrances, Exits, Zone), Base
+--            -- path to its crowd geometry in it (Path: Sets, Walk, Floor, Entrances, Exits, Zone), Base
 --            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's),
 --            -- and Gates (optional: the path to the plan's gate records, { key, x, y } each; with it, the geometry is
 --            -- in the plan's own shape, its Entrances and Exits gate keys, and VenueGeometry.fromPlan reads it);
@@ -8325,7 +8346,7 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 -- cast and NightShare of the event dancers (rounded down), Full the cast and every event dancer (EventDancers). While
 -- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in EventLooks' looks) and the house
 -- life brings none to the pit (Kit.Npc.ClubExtrasRunner).
-Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter", Track = "track" })
+Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Set = "set", Track = "track" })
 -- The laser rig's names (brief 51 items 58 and 62), the single definition of each, for each venue's Rig (below) and the
 -- rig-data contract (studio/club/client/RigTypes.luau):
 --   Set     -- a venue's emitter sets: the stadium's Towers (today's tower and ring lasers), Centre (the DJ platform's
@@ -8334,16 +8355,19 @@ Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter
 --   Aim     -- the new sets' aim classes, each with its own window in its venue's Rig.Aims. Today's stadium classes are
 --           -- the plan's own (SeoulShowPlan's Production.Names.LaserAim: Out, Wall, Speaker, Down); Stack is ECLIPSE's
 --           -- stacks' scan. ECLIPSE's wall set aims as Sheet, since the stadium plan's Wall already names a tower class
---   Cluster -- how a set's emitters fall into neighbour groups (item 10): Zone, by the plan row's Zone (a tower, or a
---           -- ring sector); Run, runs of the set's ClusterSize neighbours round its ring, as the generator numbers them;
---           -- Set, the whole set; Wall, by the wall each is on (item 12)
+--   Cluster -- how a set's emitters fall into neighbour groups (items 10 and 89: the neighbouring lasers on one mount
+--           -- or one side): Zone, by the side of the bowl each stands on (today's rows by their plan Zone, a tower or a
+--           -- ring sector; a new set's by its ring sector, keyed within its set); Half, by the side of the DJ sets'
+--           -- axis each stands on (item 84's mirrored halves of the deck); Set, the whole set, on one mount; Wall, by
+--           -- the wall each is on (item 12)
 --   Mirror  -- a venue's mirror rule: Round, partners half a turn apart about the floor's centre, in the same set and
 --           -- class; Across, partners reflected across the line through the stage point and the floor's centre
 --   On      -- where a new set mounts: Deck (the DJ platform's top), Rim (posts at the floor's rim), Booth (behind the DJ
 --           -- booth), Walls (the club's walls)
 --   Anchor  -- the world anchors a venue's plan carries for the shapes (item 58): Stage (the point over the stage the
 --           -- star meets at), FloorCentre, Halo (the ring round the bowl or floor), Ceiling (the clearance plane),
---           -- RingGaps (the ring rig's clear windows, the stadium's), Stands (the terraces' band, the stadium's)
+--           -- RingGaps (the ring rig's clear windows, the stadium's), Stands (the concourse roof band inside the bowl,
+--           -- r washR to the glazing's outer face, z the concourse roof's top to the drum's top, the stadium's)
 Kit.LaserRigNames = table.freeze({
 	Set = table.freeze({
 		Towers = "Towers",
@@ -8353,8 +8377,18 @@ Kit.LaserRigNames = table.freeze({
 		Booth = "Booth",
 		Walls = "Walls",
 	}),
-	Aim = table.freeze({ Deck = "Deck", Rim = "Rim", Stack = "Stack", Booth = "Booth", Sheet = "Sheet" }),
-	Cluster = table.freeze({ Zone = "Zone", Run = "Run", Set = "Set", Wall = "Wall" }),
+	Aim = table.freeze({
+		Out = "Out",
+		Wall = "Wall",
+		Speaker = "Speaker",
+		Down = "Down",
+		Deck = "Deck",
+		Rim = "Rim",
+		Stack = "Stack",
+		Booth = "Booth",
+		Sheet = "Sheet",
+	}),
+	Cluster = table.freeze({ Zone = "Zone", Half = "Half", Set = "Set", Wall = "Wall" }),
 	Mirror = table.freeze({ Round = "Round", Across = "Across" }),
 	On = table.freeze({ Deck = "Deck", Rim = "Rim", Booth = "Booth", Walls = "Walls" }),
 	Anchor = table.freeze({
@@ -8376,166 +8410,6 @@ do
 		Headliner = "Dain",
 		Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
 	})
-	-- the stadium's own lasers (brief 46 item 39, the festival rig): hanmadang.Show is CL.Show but for these. Each scene's
-	-- laser row, as Rooms' above; a look here keeps its scene's pulse kind, and a stab or heartbeat its period, so the
-	-- room's flash plan sees the same laser onsets as ECLIPSE's rows. Shares are multiples of a fifth, so with a laser's
-	-- five rays every laser lights the same count and no arc of the ring goes dark. Every look moves in mirrored pairs, so
-	-- crossings form clean X and V shapes (LaserGroups' partners). Big scenes run short periods: HAMMER swings and lands at
-	-- each end on the beat. Quiet scenes float: VOID and NOCTURNE stay slow with a beam on every laser; ORBIT and AFTERGLOW
-	-- alone stay aimed up (the pylon lasers clearing the rings onto the roof's underside at the top of their tilt, the rest
-	-- stopping on the rings).
-	-- rapid (Show/PatternPlan, items 62 and 64): the hard scenes take the high-energy patterns anywhere, at this lower
-	-- bar of their track's top phrase energy. calm (item 72): the quiet scenes that float take them only inside a drop
-	local STADIUM_RAPID = table.freeze({ minEnergy = 0.6 })
-	local STADIUM_LASER_ROWS = table.freeze({
-		-- ECLIPSE's dark Rest row, calm so that its share of 0 stays dark outside a drop
-		Rest = table.freeze({
-			look = "negative_space",
-			relationship = "mirrored",
-			periodBeats = 64,
-			activeShare = 0,
-			calm = true,
-		}),
-		Nocturne = table.freeze({
-			look = "curtain",
-			relationship = "mirrored",
-			periodBeats = 32,
-			activeShare = 0.2,
-			calm = true,
-		}),
-		Orbit = table.freeze({
-			look = "roof_sweep",
-			relationship = "mirrored",
-			periodBeats = 16,
-			activeShare = 0.4,
-			calm = true,
-		}),
-		Tidal = table.freeze({ look = "pendulum", relationship = "mirrored", periodBeats = 16, activeShare = 0.4 }),
-		Hypnosis = table.freeze({
-			look = "counter_sweep",
-			relationship = "mirrored",
-			periodBeats = 8,
-			activeShare = 0.4,
-		}),
-		Machine = table.freeze({
-			look = "lattice",
-			relationship = "mirrored",
-			periodBeats = 4,
-			activeShare = 0.6,
-			rapid = STADIUM_RAPID,
-		}),
-		Hammer = table.freeze({
-			look = "pendulum",
-			relationship = "mirrored",
-			periodBeats = 4,
-			activeShare = 0.4,
-			rapid = STADIUM_RAPID,
-		}),
-		Fracture = table.freeze({
-			look = "fragmented_chase",
-			relationship = "mirrored",
-			periodBeats = 4,
-			activeShare = 0.4,
-		}),
-		Convergence = table.freeze({
-			look = "progressive_stack",
-			relationship = "mirrored",
-			periodBeats = 16,
-			activeShare = 0.6,
-		}),
-		Void = table.freeze({
-			look = "curtain",
-			relationship = "mirrored",
-			periodBeats = 16,
-			activeShare = 0.2,
-			calm = true,
-		}),
-		Bloom = table.freeze({ look = "collapse_bloom", relationship = "mirrored", periodBeats = 8, activeShare = 0.6 }),
-		Ignition = table.freeze({ look = "fan", relationship = "mirrored", periodBeats = 4, activeShare = 0.6 }),
-		Supernova = table.freeze({
-			look = "tunnel",
-			relationship = "mirrored",
-			periodBeats = 8,
-			activeShare = 0.8,
-			rapid = STADIUM_RAPID,
-		}),
-		Afterglow = table.freeze({
-			look = "roof_sweep",
-			relationship = "mirrored",
-			periodBeats = 32,
-			activeShare = 0.2,
-			calm = true,
-		}),
-		Counterpoint = table.freeze({
-			look = "rhythmic_gate",
-			relationship = "mirrored",
-			periodBeats = 4,
-			activeShare = 0.4,
-		}),
-		Finale = table.freeze({
-			look = "progressive_stack",
-			relationship = "mirrored",
-			periodBeats = 16,
-			activeShare = 0.4,
-		}),
-	})
-	-- the lasers' tuning the stadium changes from Show.Lasers. spreadShare + scanAmplitude reaches x 1 and no further, as a
-	-- ray past it goes dark: a scan of 0.6 sweeps Out by 72 degrees of its 120. baseTilt rests every look low across
-	-- the bowl in the Beams' pitch windows; tiltAmplitude lifts one to the rings' height and drops a roof sweep from the top;
-	-- tunnelRadius and tunnelCenterY keep SUPERNOVA's ring wide, from the bottom of the tilt range to a little short of the
-	-- top; accentRest colours every beam, white only on a hit (the user: "Mostly colour, white on hits"). Pulse timings and
-	-- levels stay ECLIPSE's. patterns: rapid firing and tower shapes (Show/RoomTypes.LaserPatternParams gives each field):
-	-- on a club track a phrase takes them at 0.8 of its track's top phrase energy, 16ths from 0.9, a stretch of at least 8
-	-- beats, which leaves a drop's 4-beat landing alone; a hard track gives them its peaks, its drops, then its other phrases, each
-	-- loudest first, up to hardShare of its phrase time (item 72, the user: "About half of a hard track"); inside a phrase, 4 bars of shapes
-	-- then 4 of firing (spellBars, item 82: "Rapid firing"), repeating; each fire group holds 2 bars, each shape 2 ("Faster,
-	-- two shapes a spell"), the shapes in the user's order, offset 1 the octagon, 2 squares, 3 the star, 4 the cross; one laser per tower takes each
-	-- sequenceStep (item 76: 8ths)
-	-- the beats of each laser group's turn, for the room's looks and for rapid_fire alike (item 71, LaserGroups)
-	local STADIUM_LASER_STEP_BEATS = 1
-	local STADIUM_LASER_PATTERNS = table.freeze({
-		minEnergy = 0.8,
-		fastEnergy = 0.9,
-		dropShare = 0.5,
-		hardShare = 0.5,
-		minBeats = 8,
-		fastStep = 0.25,
-		slowStep = 0.5,
-		fireDuty = 0.5,
-		hitEvery = 2,
-		firePeriod = 8,
-		fireRelationship = "mirrored",
-		fireGroups = table.freeze({ "chase", "alternate", "random", "burst" }),
-		groupBars = 2,
-		chaseSectors = 8,
-		-- quadrants: each laser group's mirror pairs fall half in the odd quadrants and half in the even, so the alternate
-		-- turns light even halves of the group (item 16, the user: "Even halves"; 45-degree slices split them unevenly)
-		alternateSectors = 4,
-		randomShare = 0.3,
-		turnBeats = STADIUM_LASER_STEP_BEATS,
-		shapeOffsets = table.freeze({ 1, 2, 3, 4 }),
-		shapeBars = 2,
-		spellBars = 4,
-		cutBeats = 1,
-		whiteBeats = 0.25,
-		sequenceStep = 0.5,
-		calmDim = 0.25,
-		calmFadeBeats = 2,
-	})
-	local STADIUM_LASER_TUNING = table.freeze({
-		spreadShare = 0.4,
-		scanAmplitude = 0.6,
-		driftAmplitude = 0.2,
-		baseTilt = 0.22,
-		tiltAmplitude = 0.25,
-		fanClosing = 0.75,
-		latticeCrossing = 0.4,
-		tunnelRadius = 0.45,
-		tunnelCenterY = 0.45,
-		accentRest = true,
-		patterns = STADIUM_LASER_PATTERNS,
-	})
-	local STADIUM_ROOF_WIDTH = 1 -- roof_sweep's, rapid_fire's and tower_shapes' beam width scale, the other looks' own
 	-- the stadium's own off switches (brief 46 item 54): hanmadang.Show.Families, set here so a switch moves only this
 	-- venue. The same families as CL.Show.Families (the venues test holds them to it)
 	local STADIUM_FAMILIES = table.freeze({
@@ -8550,49 +8424,27 @@ do
 		Leak = true,
 		Vip = true,
 	})
-	-- the tower shapes' fan (brief 46 items 64 and 76, TowerShapes), hanmadang.Show.TowerShapes: topShare, the share of a
-	-- tower's height from the floor it stands on, down from its top, that the fan's still beams span evenly (the user:
-	-- "distribute evenly across the top third of the target tower"), never below the plan's LaserWall; past, the studs a beam reaches beyond its column's axis, to meet the column in a cast;
-	-- perTower, how many of each tower's Wall and Speaker lasers draw the shape, in their rows' order (item 71: "3 per
-	-- tower, 24 lasers"), the rest going dark with the other lasers
-	local STADIUM_TOWER_SHAPES = table.freeze({ topShare = 1 / 3, past = 1, perTower = 3 })
-	-- CL.Show with the stadium's laser rows and tuning, its own Families and its TowerShapes: every other field is
-	-- CL.Show's own table
+	-- CL.Show with the stadium's own Families: every other field is CL.Show's own table. The stadium's lasers are the
+	-- laser engine's (brief 51), so its room's laser rows draw nothing and its flash plan takes the engine's onsets
 	local function stadiumShow()
-		local rooms = table.clone(CL.Show.Rooms)
-		for scene, laser in STADIUM_LASER_ROWS do
-			local row = table.clone(rooms[scene])
-			row.laser = laser
-			rooms[scene] = table.freeze(row)
-		end
-		local lasers = table.clone(CL.Show.Lasers)
-		for field, value in STADIUM_LASER_TUNING do
-			lasers[field] = value
-		end
-		local widths = table.clone(lasers.widths)
-		widths.roof_sweep = STADIUM_ROOF_WIDTH
-		widths.rapid_fire = STADIUM_ROOF_WIDTH
-		widths.tower_shapes = STADIUM_ROOF_WIDTH
-		lasers.widths = table.freeze(widths)
 		local show = table.clone(CL.Show)
-		show.Rooms = table.freeze(rooms)
-		show.Lasers = table.freeze(lasers)
 		show.Families = STADIUM_FAMILIES
-		show.TowerShapes = STADIUM_TOWER_SHAPES
 		return table.freeze(show)
 	end
 	-- Each venue's laser rig as data (brief 51 items 43 to 45, 58, 62, 69 and 70; the contract's types and the plan rows
 	-- are studio/club/client/RigTypes.luau's). Kit holds the names, counts, rules and windows; the plan generators emit
 	-- every position (the stadium's SeoulShowPlan rows and Anchors, ECLIPSE's Plan tuples). No live code reads Rig yet.
 	--   Sets      -- by Kit.LaserRigNames.Set: Count (nil for today's sets, whose plan rows are their count), Aim (the
-	--             -- set's aim class; nil where each row carries its own), Cluster (a LaserRigNames.Cluster rule) and
-	--             -- ClusterSize (Run's neighbours), Beams (rays in each fan), Live (the generator emits the set's rows
-	--             -- only while true: at the set's rebuild), Stage (a stage set: low on the deck and aiming only upward,
+	--             -- set's aim class; nil where each row carries its own), Cluster (a LaserRigNames.Cluster rule), Beams
+	--             -- (rays in each fan), Live (the generator emits the set's rows only while true: at the set's
+	--             -- rebuild), Stage (a stage set: low on the deck and aiming only upward,
 	--             -- the plan's laser lens-height rule's named exception; the clearance check still holds its beams over
 	--             -- the crowd at Clearance), On (where it mounts, LaserRigNames.On), LensMin (studs over the floor every
-	--             -- lens stands at or above; nil for a stage set), and the mounting rule's own shares beside it
-	--   Aims      -- the new aim classes' windows in degrees: Pan either side of the emitter's yaw, Low and High the
-	--             -- elevations a beam runs between. Today's stadium classes keep theirs in Beams (VenueBeams.laserScan)
+	--             -- lens stands at or above; nil for a stage set), Lens (studs over the floor every lens stands at, for a
+	--             -- set whose lenses all stand at one height and whose positions aren't in the plan's tuples; nil
+	--             -- elsewhere), and the mounting rule's own shares beside it
+	--   Aims      -- every aim class's window in degrees: Pan either side of the emitter's yaw, Low and High the
+	--             -- elevations a beam runs between (no Low where each lens's lowest comes from the plan at run time)
 	--   Mirror    -- Rule (a LaserRigNames.Mirror rule) and Default (looks mirror unless they say otherwise: item 6)
 	--   Clearance -- OverFloor, studs over the crowd's floor every beam over the crowd stays at or above (item 69), and
 	--             -- Under, studs over the floor every such beam stays at or under (the overhead rig's underside)
@@ -8603,8 +8455,19 @@ do
 	-- the stadium's clearance (item 69, the user: "11 studs over a standing player's head"): two standing heights over
 	-- a head, the house's own overhead clearance (render_plan.py's CLUB_RIG_MIN_Z, 2 x AVATAR_H)
 	local STADIUM_OVER_FLOOR = Plan.AVATAR_H + Plan.CLUB_RIG_MIN_Z
-	local STADIUM_CENTRE_COUNT = 8 -- item 43: "about 8 lasers in a ring on the DJ platform's top"
+	local STADIUM_CENTRE_COUNT = 8 -- item 84: 8 lasers on the DJ platform, on the slots the two DJ sets leave free
+	-- item 84: the deck's slot grid, degrees between slot centres, the grid through the main DJ set's bearing
+	local STADIUM_CENTRE_SLOT = 36
+	-- item 84: a deck laser pans this many degrees either side of its outward yaw
+	local STADIUM_CENTRE_PAN = 36
 	local STADIUM_EDGE_COUNT = 12 -- item 44: "about 12 lasers round the floor's rim"
+	-- today's stadium lasers' scan (brief 46 item 39), read by hanmadang.Beams (VenueBeams.laserScan) and the Rig's
+	-- windows for today's classes. PanOut and PanIn: degrees either side of the bowl's centre, for the classes built
+	-- facing out (Out, Down) and in (Wall, Speaker). OutHigh, DownHigh and InHigh: degrees of elevation a ray's y climbs
+	-- to, from the lowest its lens and yaw may aim: the top of the first inner wall (the plan's LaserWall). A roof
+	-- sweep's top is steep enough for a pylon lens to clear the outermost ring. Down hangs under that ring, so it stops
+	-- at level: any rise would end on its own band
+	local STADIUM_SCAN = table.freeze({ PanOut = 60, PanIn = 45, OutHigh = 65, DownHigh = 0, InHigh = 80 })
 	local STADIUM_RIG = table.freeze({
 		Sets = table.freeze({
 			[RIG.Set.Towers] = table.freeze({
@@ -8613,28 +8476,26 @@ do
 				Live = true,
 				Stage = false,
 			}),
-			-- the DJ platform's ring: pairs of neighbours, four clusters, each facing a quarter of the bowl. RadiusShare:
-			-- the ring's radius as a share of the way from the deck's opening (deckOpeningR) out to the DJs' stand
-			-- (djStandR), so the lenses stand clear of both
+			-- the DJ platform's lasers (item 84): one on each Slot of the grid the DJ sets' spans leave free, in the
+			-- two walk sectors between the sets, the generator placing them (seoul_production_laserrows' Centre
+			-- rule); a neighbour group per walk side, either side of the DJ sets' axis
 			[RIG.Set.Centre] = table.freeze({
 				Count = STADIUM_CENTRE_COUNT,
 				Aim = RIG.Aim.Deck,
-				Cluster = RIG.Cluster.Run,
-				ClusterSize = 2,
+				Cluster = RIG.Cluster.Half,
 				Beams = FAN_BEAMS,
 				Live = false,
 				Stage = true,
 				On = RIG.On.Deck,
-				RadiusShare = 0.5,
+				Slot = STADIUM_CENTRE_SLOT,
 			}),
-			-- the floor rim's posts (item 49), evenly round, runs of three neighbours, four clusters, a quarter of the
-			-- rim each. MastShare: the posts' offset from the monitor masts' grid as a share of the masts' step (the
+			-- the floor rim's posts (item 49), evenly round, each on its own post: a neighbour group is the posts on
+			-- one side of the bowl (its ring sector, between the radial trusses). MastShare: the posts' offset from the monitor masts' grid as a share of the masts' step (the
 			-- plan's Monitors, a turn over their count), half a step so every post stands midway between two masts
 			[RIG.Set.Edge] = table.freeze({
 				Count = STADIUM_EDGE_COUNT,
 				Aim = RIG.Aim.Rim,
-				Cluster = RIG.Cluster.Run,
-				ClusterSize = 3,
+				Cluster = RIG.Cluster.Zone,
 				Beams = FAN_BEAMS,
 				Live = false,
 				Stage = false,
@@ -8644,11 +8505,22 @@ do
 			}),
 		}),
 		Aims = table.freeze({
-			-- a deck lens aims outward and up only. Pan: one ring spacing either side, so neighbours' fans overlap and a
-			-- spoke reaches every bearing. Low: a beam from a lens on the deck at this rises past the stadium clearance
-			-- before the crowd's inner edge (the generator's clearance check holds it); High: steep, for the star and
-			-- the roof's sunburst and vortex through the ring rig's gaps
-			[RIG.Aim.Deck] = table.freeze({ Pan = 360 / STADIUM_CENTRE_COUNT, Low = 35, High = 80 }),
+			-- today's classes, as LaserScan.window maps a row's Aim to VenueBeams.laserScan's classes: Out and Down
+			-- pan PanOut, Wall and Speaker PanIn, either side of the lens's bearing to the bowl's centre (not its built
+			-- yaw), each up to its class's high. No Low: each lens's lowest comes from the plan at run time
+			-- (LaserScan.lowest: the beam's line meets the top of the first inner wall, LaserWall)
+			[RIG.Aim.Out] = table.freeze({ Pan = STADIUM_SCAN.PanOut, High = STADIUM_SCAN.OutHigh }),
+			[RIG.Aim.Down] = table.freeze({ Pan = STADIUM_SCAN.PanOut, High = STADIUM_SCAN.DownHigh }),
+			[RIG.Aim.Wall] = table.freeze({ Pan = STADIUM_SCAN.PanIn, High = STADIUM_SCAN.InHigh }),
+			[RIG.Aim.Speaker] = table.freeze({ Pan = STADIUM_SCAN.PanIn, High = STADIUM_SCAN.InHigh }),
+			-- a deck lens aims outward and up only. Pan: item 84's sweep either side of its yaw.
+			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value at the plan's
+			-- precision (seoul_production_laserrows' Centre rule; its rig check holds Kit to it): the radial line from
+			-- a lens (midway between the DJs' walk and the parapet, its underside at the parapet's top) to the
+			-- clearance plane (Clearance.OverFloor) at the floor's inner edge, the podium's; an outward beam never
+			-- crosses the DJs' walk, inside the lenses. High: steep, for the star and the roof's sunburst and vortex
+			-- through the ring rig's gaps
+			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 46.428, High = 80 }),
 			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
 			-- the bowl's centre reaches the floor's rim on both sides. Low: level, never down from the clearance height;
 			-- High: just short of upright, so a wall's beams keep a pan
@@ -8666,10 +8538,29 @@ do
 			RIG.Anchor.Stands,
 		}),
 	})
-	-- ECLIPSE's clearance (item 69, the user: "just under its overhead rig, at least about 11 studs over the floor"):
-	-- from the rig's lowest point over a walkable floor up to the halo's underside, over the club's floor
-	local ECLIPSE_OVER_FLOOR = Plan.CLUB_RIG_MIN_Z - Plan.Z_LOWER
+	-- ECLIPSE's clearance (item 69, the user: "just under its overhead rig, at least about 11 studs over the floor";
+	-- item 78): the rig's clearance over the club's highest floor (the VIP ledge and the DJ plinth) up to the halo's
+	-- underside, each over the club's floor
+	local ECLIPSE_OVER_FLOOR = Plan.CLUB_RIG_MIN_Z + math.max(Plan.VIP_RISE, Plan.DJ_PLINTH) - Plan.Z_LOWER
 	local ECLIPSE_UNDER = Kit.Detail.HALO_Z - Plan.Z_LOWER
+	-- today's stacks' lens over the club's floor, as Build places it (Club.laser on a speaker stack's top over the DJ
+	-- plinth: the base's yoke plate, then half the emitter); the lens stands over LASER_MIN_Z, so no stand lifts it
+	local STACK_LENS = Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
+	assert(STACK_LENS >= Kit.Detail.LASER_MIN_Z, "Kit: the stacks' lens stands under LASER_MIN_Z (Club.laser lifts it)")
+	assert(
+		STACK_LENS >= ECLIPSE_OVER_FLOOR and STACK_LENS < ECLIPSE_UNDER,
+		"Kit: the stacks' lens is outside ECLIPSE's clearance band"
+	)
+	-- a stack beam's longest run in plan: from either stack to the club box's farthest corner (the west wall's face,
+	-- the partition's face, the glass lines), so the rise or dip over it bounds every beam's over the room
+	local stackReach = 0
+	for _, q in Plan.CLUB_LASERS do
+		for _, x in { Plan.INT_X + Plan.INT_WALL, Plan.PLATE - Plan.GLASS_IN } do
+			for _, y in { Plan.PARTITION_Y + Plan.PARTITION_T, Plan.PLATE - Plan.GLASS_IN } do
+				stackReach = math.max(stackReach, math.sqrt((x - q[1]) ^ 2 + (y - q[2]) ^ 2))
+			end
+		end
+	end
 	local ECLIPSE_RIG = table.freeze({
 		Sets = table.freeze({
 			-- today's two lasers on the DJ's speaker stacks (Plan.CLUB_LASERS), as built
@@ -8680,6 +8571,8 @@ do
 				Beams = Kit.Detail.LASER_BEAMS,
 				Live = true,
 				Stage = false,
+				-- both stacks' lens, studs over the club's floor (STACK_LENS): Plan.CLUB_LASERS carries x and y only
+				Lens = STACK_LENS,
 			}),
 			-- behind the DJ booth (item 45), for the star and the sunburst: two mirrored pairs across the DJ's axis, and
 			-- four fans of FAN_BEAMS stay inside the club's beam limit (item 51), so the booth throws a whole star alone
@@ -8708,11 +8601,14 @@ do
 			}),
 		}),
 		Aims = table.freeze({
-			-- today's stacks' scan: the sweep either way, from the fan's lowest tilt to its highest
+			-- the stacks' scan stays in the clearance band (the director's call, item 69): Pan, the sweep either way;
+			-- High, the tilt that reaches the halo's underside only at the farthest corner (stackReach); Low, the dip
+			-- that reaches OverFloor only there. The whole window lies under LASER_RISE, the built fan's lowest tilt,
+			-- which lifts a beam over a standing head on the climbable tops by the west wall before it gets there
 			[RIG.Aim.Stack] = table.freeze({
 				Pan = Kit.Detail.LASER_SWEEP,
-				Low = Kit.Detail.LASER_RISE,
-				High = Kit.Detail.LASER_TILT,
+				Low = -math.deg(math.atan2(STACK_LENS - ECLIPSE_OVER_FLOOR, stackReach)),
+				High = math.deg(math.atan2(ECLIPSE_UNDER - STACK_LENS, stackReach)),
 			}),
 			-- the booth's lenses face the floor. Pan: the dance floor's half width seen from the LED wall, so the fans
 			-- reach the floor's sides; Low: level, never down from the clearance height; High: up to the star's point
@@ -8786,12 +8682,13 @@ do
 		-- value ShowBeat's, published on its Configuration (VenueConfig). Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
 		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
 		-- the stadium's look data (studio/club/SeoulLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
-		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS; Rotation, the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track
-		-- ("track", Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's
-		-- size; OnStage, the DJs on stage (the user: the cast stays all seven, four on stage): the first of the cast, the
-		-- headliner then the hype DJs in Cast's order, the rest spawned off stage for the swaps (VenueDjs); the walk's rule (answer 144: from the stage's geometry), LaneShare a half (the lane midway across the deck
-		-- from the stands back to the stair's head, where each counter's approach starts) and StepShare one (a step for
-		-- each counter the headliner passes, so it walks behind each one). Names: the stadium's own, its event's attribute
+		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS; Rotation, the set kind (brief 53: the DJs on
+		-- stage play back to back at one of the two DJ sets, the one playing passing at every track,
+		-- Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's size;
+		-- OnStage, the DJs on stage (the user: the cast stays all seven, four on stage): the first of the cast, the
+		-- headliner then the hype DJs in Cast's order, the rest spawned off stage for the swaps (VenueDjs); the walk's
+		-- rule (answer 144: from the stage's geometry), LaneShare a half (the middle of the walk band, the stand ring:
+		-- brief 53 item 13) and StepShare one (a step for each stand the group passes). Names: the stadium's own, its event's attribute
 		-- names ECLIPSE's. Geometry: SeoulPlan's Production.Spots (b4's spots, studio/context/seoul_production.py), its z
 		-- raised by the plan's Root.z, its gate keys the Stadium section's entrance records.
 		-- Haze (brief 44 answers 6 and 8): the bowl's client haze over the floor annulus, thin always and thicker with the
@@ -8912,8 +8809,6 @@ do
 				PatchStretchMax = 3,
 				-- the stadium lasers' width over the room's
 				LaserWidth = 4.5,
-				-- beats each group of lasers fires before the next group's turn (LaserGroups)
-				LaserStepBeats = STADIUM_LASER_STEP_BEATS,
 				-- the lasers' Beam.Brightness: its documented top (the Beam reference: 0 to 10000) (answer 1)
 				LaserBrightness = 10000,
 				-- the Beam.Brightness of a laser showing a colour; white keeps LaserBrightness. A Beam washes to white at
@@ -8923,19 +8818,11 @@ do
 				-- the lasers' Beam.LightEmission: its top (the Beam reference: 0 to 1), the brightest a beam reads
 				-- (answer 1)
 				LaserEmission = 1,
-				-- studs: a scanning laser beam's longest length: past the far drum from any lens, so only a hit, the
-				-- plan's limits end a beam
-				LaserReach = 500,
-				-- degrees: a laser's pan either side of the bowl's centre, for the classes built facing out (Out, Down)
-				-- and in (Wall, Speaker)
-				LaserPanOut = 60,
-				LaserPanIn = 45,
-				-- degrees of elevation a ray's y climbs to, from the lowest its lens and yaw may aim: the top of the first
-				-- inner wall (the plan's LaserWall). A roof sweep's top is steep enough for a pylon lens to clear the
-				-- outermost ring. Down hangs under that ring, so it stops at level: any rise would end on its own band
-				LaserPitchOutHigh = 65,
-				LaserPitchDownHigh = 0,
-				LaserPitchInHigh = 80,
+				LaserPanOut = STADIUM_SCAN.PanOut,
+				LaserPanIn = STADIUM_SCAN.PanIn,
+				LaserPitchOutHigh = STADIUM_SCAN.OutHigh,
+				LaserPitchDownHigh = STADIUM_SCAN.DownHigh,
+				LaserPitchInHigh = STADIUM_SCAN.InHigh,
 				-- the power y climbs by: a look's rest and lift stay near level, and only a roof sweep is steep
 				LaserPitchCurve = 2,
 				-- studs: a lit drum wash's SpotLight Range (StadiumFixtures). The built ClubPar's stops short of the floor:
@@ -8965,11 +8852,11 @@ do
 				-- the crowd's spots over the floor (FloorSpots.spread; brief 46 item 70, the user: "Spread across the floor"):
 				-- no band at the stage's front, walkers pass between the dancers, and a smaller crowd is a thinner one
 				Spread = table.freeze({
-					-- studs from the floor's centre every spot keeps within: the stage's solids end about 45 out and the
-					-- rim's rails begin about 203 out, each cleared by CL.SpotInset
-					Inner = 52,
+					-- studs from the floor's centre every spot keeps inside, the rim's rails cleared by CL.SpotInset;
+					-- the spots start at the floor's InnerR (the podium's edge) plus CL.SpotInset
 					Outer = 196,
-					-- studs: the spacing a dancer keeps at Inner and at Outer, a falloff so the front stays denser
+					-- studs: the spacing a dancer keeps at the floor's inner edge and at Outer, a falloff so the front
+					-- stays denser
 					Near = 12,
 					Far = 40,
 					-- draws a dancer's spot is the best of: enough for an even spread with no grid in it
@@ -8998,7 +8885,10 @@ do
 				Count = 1 + #STADIUM_CAST.Hype,
 				OnStage = 4,
 				Cast = STADIUM_CAST,
-				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Counter, Every = Kit.ShowVenueRotation.Track }),
+				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Set, Every = Kit.ShowVenueRotation.Track }),
+				-- the tracks the group plays at a set before it walks to the other, drawn from least to most each time
+				-- (brief 53 answer 4, the user: "randomly between [1,4]")
+				Run = table.freeze({ 1, 4 }),
 				DropMove = CL.B2B.DropMove,
 				HypeAction = "StadiumDjHype", -- the StaffLines action of a hype DJ's line (ClubLifeSpeech.hype)
 				LaneShare = 0.5,
@@ -9085,13 +8975,9 @@ do
 				SlewMax = 8,
 			}),
 			-- the stadium's CO2 jets, fog and confetti (StadiumBlastsPlan, StadiumBlasts; brief 46 item 37): only what
-			-- differs from ECLIPSE's, whose jet Rate the stadium keeps (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). No Build or context
-			-- constructor reads it
+			-- differs from ECLIPSE's, whose jet Rate the stadium keeps (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). The
+			-- stage's jets stand on the plan's parapet (Production.Spots.Stage). No Build or context constructor reads it
 			Blasts = table.freeze({
-				-- the stage parapet, which SeoulShowPlan doesn't carry: stage.parapet.001 in docs/detail-notes/seoul/
-				-- archive/geometry/chunks/stage.ndjson, centreline 11.78 m and top 3.7 m, over Root.mPerStud
-				ParapetR = 39.267,
-				ParapetTop = 12.333,
 				Co2 = table.freeze({
 					-- studs a second straight up: under ClubBlastsConfig's Drag and Life, a column about 30 studs high
 					Speed = table.freeze({ 66, 86 }),
@@ -9141,8 +9027,8 @@ end
 Kit.ClubLife.Venue = Kit.ShowVenues.eclipse.Id
 -- The laser engine's per-track data and tuning (brief 51 items 22 to 25, 27, 37, 50, 54, 59 and 60), one table for both
 -- show venues: the engine is venue-agnostic and a track keeps its signature wherever it plays, so no venue's Show holds
--- a copy. Read by the club clients' laser engine (Show/Laser: SectionMap, LaserScore) alone; no Build or context
--- constructor reads either table.
+-- a copy. Read by the club clients' laser engine (Show/Laser: SectionMap, LaserScore, and LaserField with the three
+-- shape levels for LaserEngine.Shapes) alone; no Build or context constructor reads either table.
 -- LaserTracks: a track's genre is techno when its Kit.Sound.Assets key holds TechnoMarker, else EDM (EDM and house).
 -- Overrides, by track key, may set any of: genre (a Show/Laser/LaserNames Genre value), hero (its signature drop hero, a
 -- LaserNames Shape value from its genre's drop heroes) and colourPair (an index into LaserNames.ColourPairs); the rest
@@ -9151,7 +9037,8 @@ Kit.LaserTracks = table.freeze({
 	TechnoMarker = "Techno",
 	Overrides = table.freeze({}),
 })
--- LaserEngine: the section map's and the score's tuning. Shares are of a track's bars, energies of its loudest bar's.
+-- LaserEngine: the section map's, the score's and the shape fields' tuning. In Sections and Score, shares are of a
+-- track's bars, energies of its loudest bar's.
 Kit.LaserEngine = table.freeze({
 	Sections = table.freeze({
 		BarBeats = Kit.ClubLife.BarBeats,
@@ -9175,6 +9062,67 @@ Kit.LaserEngine = table.freeze({
 		-- bars either side of a drop's downbeat within which a peak beat makes it a peak drop (item 41's burst)
 		PeakBars = 1,
 	}),
+	-- the shape fields' tuning (Show/Laser: LaserField, LaserFanMoves, LaserGroupShapes, LaserVenueShapes): angles in
+	-- degrees, lengths in studs, shares of the named whole
+	Shapes = table.freeze({
+		-- beams a fan lights (item 7): every new set's fan
+		FanBeams = Kit.ShowVenues.hanmadang.Rig.Sets[Kit.LaserRigNames.Set.Centre].Beams,
+		-- bars a shape takes for one turn (item 34): Calm in calm stretches, Main in main sections, Drop in drops; a
+		-- build steps from Calm to Drop over its steps
+		TurnBars = table.freeze({ Calm = 4, Main = 2, Drop = 1 }),
+		-- the moving meeting point (item 35): Spots places round the bowl, RadiusShare of the halo's radii out from the
+		-- floor's centre, at the stage point's height
+		Meet = table.freeze({ Spots = 8, RadiusShare = 1 / 2 }),
+		HitBeats = 1 / 4, -- a hit's length, as a share of a beat
+		EnergyFloor = 1 / 2, -- a motion's share of its swing at no energy; full energy swings it all
+		Fan = table.freeze({
+			Spread = 40, -- a fan's full width
+			Narrow = 1 / 4, -- open and close: the closed fan's share of Spread
+			Sweep = 30, -- sweep: the fan's swing either way
+			Scissor = 15, -- scissor: how far the two halves part up and down as they swing through each other
+			Cone = 10, -- cone: the circle's angular radius at its widest
+			ConeClose = 0.9, -- cone: the share of its radius a cone closes by over its shape
+			Wave = 8, -- height wave: each beam's rise and fall either way
+			Drift = 10, -- the single slow fan's drift either way
+		}),
+		Group = table.freeze({
+			Converge = 12, -- converge: the targets' ring radius round the meeting point as the shape opens; it closes to 0
+			SheetShare = 0.6, -- sheet and cage: a sheet's line across the floor, a share of the halo's radius either way
+			SheetSwing = 1 / 4, -- sheet: the line's drift across the floor, a share of the halo's radius either way
+			Joined = 60, -- joined fan: the group's whole fan width
+			Cross = 20, -- crossfire: the meeting line's half length
+			Cage = 30, -- cage: each group's sheet turned this either way of square to its bearing
+			Tunnel = 8, -- tunnel: the tube's radius at the meeting point
+		}),
+		Venue = table.freeze({
+			CeilingBob = 4, -- the laser ceiling's rise and dip over the clearance plane
+			HaloSpread = 6, -- halo: the angle round the ring between an emitter's beams
+			HaloWave = 1 / 8, -- halo: the running wave's length, a share of the ring
+			ColumnRise = 1 / 3, -- tower columns: the fan's height up the target tower, a share of its top over the halo
+			Walls = 30, -- light walls: a curtain's height as an angle, from the clearance plane up
+			RoofLift = 6, -- sunburst and vortex: a roof beam's end over the ring rig's built height
+			Sweep = 45, -- the venue sweep: every beam's swing either way
+		}),
+	}),
+	-- the engine's rules (Show/Laser: LaserPlan, LaserFrame; brief 51 items 1, 22, 29, 51, 52, 56, 57, 61, 66, 79 and
+	-- 92): beats are a beat's share, angles degrees
+	Engine = table.freeze({
+		-- beams lit at once outside a peak drop's burst, by Kit.ShowVenues id (item 1: about 40; item 51: about 24)
+		BeamCap = table.freeze({ [Kit.ShowVenues.hanmadang.Id] = 40, [Kit.ShowVenues.eclipse.Id] = 24 }),
+		AccentShare = 1 / 4, -- a drop's accent layer: at most this share of the lit lasers (item 29)
+		-- a still beam blanks for this many beats at the end of each genre hold (item 22: it moves, blanks or changes
+		-- shape within its hold)
+		HoldBlankBeats = 1 / 2,
+		IntroLevel = 1 / 2, -- an intro's faint ceiling, a share of full level (item 57)
+		BetweenLevel = 1 / 2, -- the slow halo between tracks (item 56)
+		ReduceFadeBeats = 4, -- REDUCE MOTION's ceiling fades to its new colour over this many beats (item 52)
+	}),
+})
+-- The haze's swell into each drop in both venues (brief 51 items 28 and 71, studio/club/client/HazeSwell.luau, on
+-- Kit.LaserEngine.Sections' section map): it rises over a build's last bar to the venue's own top and eases back after
+-- the drop. Client only: no Build or context constructor and no show compile reads it.
+Kit.HazeSwell = table.freeze({
+	EaseBars = 3, -- bars after the drop's downbeat the swell takes to ease back to the haze's own level (item 28: 2 to 4)
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
@@ -9780,7 +9728,7 @@ if Kit.Lifts.StreetLevel ~= nil then
 	local HANMADANG_AXIS_Y = -200
 	for _, stop in
 		{
-			{ key = "Hanmadang_FLOOR", label = "STADIUM FLOOR", x = 1600 },
+			{ key = "Hanmadang_FLOOR", label = "FLOOR", x = 1600 },
 			{ key = "Hanmadang_ENTRY", label = "MAIN ENTRY", x = 1438 },
 		}
 	do
@@ -12072,7 +12020,7 @@ do
 		Clock = table.freeze({ day = Level.Low, night = Level.Night, event = Level.Full }),
 		Venues = table.freeze({
 			table.freeze({ id = "eclipse", zone = "Eclipse", label = "ECLIPSE", ownEvent = false }),
-			table.freeze({ id = "hanmadang", zone = "Hanmadang", label = "STADIUM", ownEvent = true }),
+			table.freeze({ id = "hanmadang", zone = "Hanmadang", label = "HANMADANG", ownEvent = true }),
 		}),
 		autoFormat = "%s (%s)",
 	}

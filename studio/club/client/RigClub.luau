@@ -45,7 +45,8 @@
 --     session has a room (ECLIPSE: EclipseRoom); with none (no Room builder, or its module missing) RaveRigRoom's
 --     RoomLights;
 --   - the haze: the haze frame from frame.roomShow's puffs and frame.room's atmosphere (VenueStep.haze), nil with
---     no room, so RoomHaze keeps today's haze;
+--     no room, so RoomHaze keeps today's haze; its swell into each drop HazeSwell.level of the track at its position
+--     (over deps.show's tracks, Kit.LaserEngine.Sections and Kit.HazeSwell; 0 with no show);
 --   - the strobes, the wash, the LED walls, glass and leak, and the VIP inlay: RigSession's RoomBus.write of the frame into
 --     the bus's strobe, wash, led and vip under OWN (the LED groups and inlay deps.show.fixtures, the venue's Room
 --     builder's), calm at the
@@ -73,6 +74,7 @@ local RaveRigHaze = require("./RaveRigHaze")
 local RaveRigDj = require("./RaveRigDj")
 local RaveRigRoom = require("./RaveRigRoom")
 local ClubWarn = require("./ClubWarn")
+local HazeSwell = require("./HazeSwell")
 local RoomHaze = require("./RoomHaze")
 local RoomBus = require("./RoomBus")
 local RigFamilies = require("./RigFamilies")
@@ -211,7 +213,17 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		jumped = false,
 		calm = false,
 		accent = false,
+		swell = 0,
 	}
+	-- the drop's swell for the haze frame: the session's logged tracks on the section map (none with no session)
+	local hazeSwell = if venueShow ~= nil
+		then HazeSwell.new(
+			venueShow.tracks,
+			Kit.LaserEngine.Sections,
+			Kit.HazeSwell,
+			ClubWarn.new(MODULE .. " (" .. deps.venueId .. ")", warn)
+		)
+		else nil
 
 	-- the beat flash off (the rig attribute Rave_Flash names false) and its window ended, so ClubRig stops flashing at
 	-- the cap and nothing resumes it
@@ -553,6 +565,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		local pos = frameInput.pos
 		RaveRigRoom.step(room, ctx, ctx.cache :: Cache, scene, pos, dt, frameInput.track, frameInput.calm, frame)
 		hazeFrame.songTime, hazeFrame.jumped = pos, frameInput.jumped
+		hazeFrame.swell = if hazeSwell ~= nil then HazeSwell.level(hazeSwell, frameInput.track, pos) else 0
 		hazeFrame.calm, hazeFrame.accent = ctx.level == ClubRave.NORMAL, ctx.state.accent ~= nil
 		if frame ~= nil then
 			VenueStep.haze(frame, hazeFrame)

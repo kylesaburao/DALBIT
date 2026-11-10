@@ -26,6 +26,9 @@
 --     so the beam passes under the band's inner edge with room for the built steel there (its collars, its chords hung
 --     under the band and its straight pieces cutting inside the annulus): a lens hung under its ring never fires into it.
 --     pitch as it is for a point at or above the underside, or a line that never passes under the band
+--   BeamLimit.reach(limit) -> number
+--     the longest line inside the limit's volume, from the floor to ZTop across the footprint's diameter: no beam from a
+--     lens inside the bowl runs farther before its first hit (brief 51 item 79), so a beam needs no longer reach
 -- Allocation: none. State: each Limit's own, read only; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.BeamLimit. Mirror of studio/club/client/BeamLimit.luau.
 -- Test: studio/club/tests/show/beam_limit.luau.
@@ -244,6 +247,11 @@ function BeamLimit.under(l: Limit, ring: number, ox: number, oy: number, oz: num
 		return pitch
 	end
 	return math.atan(below / clear)
+end
+
+function BeamLimit.reach(l: Limit): number
+	local across, up = 2 * l.radius, l.ceilY - l.floorY
+	return math.sqrt(across * across + up * up)
 end
 
 return table.freeze(BeamLimit)

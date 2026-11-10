@@ -11,11 +11,12 @@
 --   the extra folder (the cones'). The haze's cells have CanQuery off, so its folder needs no entry;
 --   every character and the NPC body folders (BeamCast.characters).
 -- So the rig's steel (the section's child StadiumRigNames.FrameModel: rings, ring lines, hangers, columns, the PA's
--- steel), a roof, tower, wall, floor, another compound or a speaker stops the beam. A beam stops on every ring, its own
--- lens's ring beyond the lens too: no lens stands inside the steel, so nothing there can stop a beam at its lens. Fixture
--- bodies (heads, LED bars, strips, other lasers' lenses) never stop one: they are small, and some move. A ring laser
--- (Pylon 0, Production's NO_PYLON) has no own speakers or compound. With no plan a laser's pylon is unknown: the whole rig
--- and every compound are excluded, so no beam stops at its own lens, and no speaker or pylon stops one either, warned once.
+-- steel), a roof, tower, wall, floor, another compound or a speaker stops the beam, which stays lit to there (brief 55
+-- item 8). A beam stops on every ring, its own lens's ring beyond the lens too: no lens stands inside the steel, so
+-- nothing there can stop a beam at its lens. Fixture bodies (heads, LED bars, strips, other lasers' lenses) never stop
+-- one: they are small, and some move. A ring laser (Pylon 0, Production's NO_PYLON) has no own speakers or compound.
+-- With no plan a laser's pylon is unknown: the whole rig and every compound are excluded, so no beam stops at its own
+-- lens, and no speaker or pylon stops one either, warned once.
 --   StadiumLaserStops.new(deps) -> Stops
 --     deps.root the rig model, deps.folder the extra excluded folder (nil: none), deps.plan the venue's plan (its
 --     BindingKey to Pylon map, and with deps.dryZone the limit: nil, warned once with the reason, runs with no limit),

@@ -14,6 +14,8 @@
 local kitSrc, stubsSrc = ...
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
+local LaserScan = require("../../client/LaserScan")
+local VenueBeams = require("../../client/VenueBeams")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Fixture = require("./fixtures/laserrig")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
@@ -75,7 +77,7 @@ local TODAY = { [NAMES.Set.Towers] = true, [NAMES.Set.Stacks] = true }
 
 -- each venue's Rig: every name resolves, every rule's values in range
 local function rigChecks(label: string, rig: KitRig)
-	local named, live, sized, windows, lenses, stage = true, true, true, true, true, true
+	local named, live, windows, lenses, stage = true, true, true, true, true
 	for name, set in rig.Sets do
 		named = named
 			and SETS[name] == true
@@ -83,19 +85,17 @@ local function rigChecks(label: string, rig: KitRig)
 			and (set.Aim == nil or (AIMS[set.Aim] == true and rig.Aims[set.Aim] ~= nil))
 			and (set.On == nil or ONS[set.On] == true)
 		live = live and set.Live == (TODAY[name] == true)
-		if set.Cluster == NAMES.Cluster.Run then
-			local size, count = set.ClusterSize, set.Count
-			sized = sized and size ~= nil and count ~= nil and size > 0 and count % size == 0
-		end
 		if set.LensMin ~= nil then
 			lenses = lenses and set.LensMin >= rig.Clearance.OverFloor
 		end
 		if set.Stage and set.Aim ~= nil then
-			stage = stage and rig.Aims[set.Aim].Low > 0 and set.LensMin == nil
+			local low = rig.Aims[set.Aim].Low
+			stage = stage and low ~= nil and low > 0 and set.LensMin == nil
 		end
 	end
 	for aim, w in rig.Aims do
-		windows = windows and AIMS[aim] == true and w.Pan > 0 and w.Low <= w.High
+		local low = w.Low
+		windows = windows and AIMS[aim] == true and w.Pan > 0 and (low == nil or low <= w.High)
 	end
 	local anchored = MIRRORS[rig.Mirror.Rule] == true
 	for _, a in rig.Anchors do
@@ -103,14 +103,34 @@ local function rigChecks(label: string, rig: KitRig)
 	end
 	check(named, label .. ": every set, cluster rule, aim and mount names a Kit.LaserRigNames entry")
 	check(live, label .. ": today's set is live and every new set is off until its rebuild")
-	check(sized, label .. ": every run's ClusterSize divides its set's Count")
-	check(windows, label .. ": every aim window names an aim class, with a pan and Low at or under High")
+	check(windows, label .. ": every aim window names an aim class, with a pan and any Low at or under High")
 	check(lenses, label .. ": every set's LensMin is at or over the venue's clearance")
 	check(stage, label .. ": a stage set aims only upward and has no lens floor")
 	check(anchored, label .. ": the mirror rule and every anchor name a Kit.LaserRigNames entry")
 end
 rigChecks("stadium", STADIUM)
 rigChecks("ECLIPSE", ECLIPSE)
+
+-- today's stadium classes: each Rig window is the scan LaserScan.window gives its plan Aim from the venue's Beams, with
+-- no Low (each lens's lowest is LaserScan.lowest's, from the plan at run time)
+do
+	local w, s = collect()
+	local classes = VenueBeams.laserScan(VenueBeams.of(Kit.ShowVenues.hanmadang, w))
+	local planAims = SeoulPlan.Production.Names.LaserAim
+	local ok = classes ~= nil and #s == 0
+	for _, aim in { planAims.Out, planAims.Down, planAims.Wall, planAims.Speaker } do
+		local mine = STADIUM.Aims[aim]
+		local scan = if classes ~= nil then LaserScan.window(classes, planAims, aim) else nil
+		ok = ok
+			and (NAMES.Aim :: { [string]: string })[aim] == aim
+			and mine ~= nil
+			and scan ~= nil
+			and mine.Low == nil
+			and math.abs(math.rad(mine.Pan) - scan.pan) < EPS
+			and math.abs(math.rad(mine.High) - scan.high) < EPS
+	end
+	check(ok, "stadium: the Out, Down, Wall and Speaker windows are LaserScan.window's for today's Beams, with no Low")
+end
 
 -- beams per fan: every new set's the stadium plan's (item 7), today's ECLIPSE stacks' their build's
 do
@@ -133,12 +153,38 @@ do
 		"stadium: beams over the crowd stay the club rig's clearance over a standing head"
 	)
 	local e = ECLIPSE.Clearance
+	local under = e.Under :: number
 	check(
-		e.OverFloor == Plan.CLUB_RIG_MIN_Z - Plan.Z_LOWER
-			and e.Under == Kit.Detail.HALO_Z - Plan.Z_LOWER
-			and e.OverFloor < (e.Under :: number),
-		"ECLIPSE: beams over the crowd stay between the rig's lowest point and the halo's underside"
+		e.OverFloor == Plan.CLUB_RIG_MIN_Z + math.max(Plan.VIP_RISE, Plan.DJ_PLINTH) - Plan.Z_LOWER
+			and under == Kit.Detail.HALO_Z - Plan.Z_LOWER
+			and e.OverFloor < under,
+		"ECLIPSE: beams over the crowd stay between the rig's clearance over the highest floor and the halo's underside"
 	)
+	-- the stacks' window: from the built lens (a stack's top over the plinth, the yoke plate, half the emitter), no beam
+	-- rises past the halo's underside or dips under OverFloor before it meets the club box's walls, and the farthest
+	-- corner's beams touch both
+	local lens = Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
+	check(ECLIPSE.Sets[NAMES.Set.Stacks].Lens == lens, "ECLIPSE stacks: the set's Lens is the built lens's height")
+	local w = ECLIPSE.Aims[NAMES.Aim.Stack]
+	local low = w.Low
+	check(low ~= nil, "ECLIPSE stacks: the aim window has a fixed Low")
+	if low ~= nil then
+		local west, south = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T
+		local glass = Plan.PLATE - Plan.GLASS_IN
+		local inside, touches = true, false
+		for _, q in Plan.CLUB_LASERS do
+			for _, corner in { { west, south }, { west, glass }, { glass, south }, { glass, glass } } do
+				local run = math.sqrt((corner[1] - q[1]) ^ 2 + (corner[2] - q[2]) ^ 2)
+				local hi, lo = lens + run * math.tan(math.rad(w.High)), lens + run * math.tan(math.rad(low))
+				inside = inside and hi <= under + EPS and lo >= e.OverFloor - EPS
+				touches = touches or (math.abs(hi - under) < EPS and math.abs(lo - e.OverFloor) < EPS)
+			end
+		end
+		check(
+			w.Pan == Kit.Detail.LASER_SWEEP and low < 0 and w.High > 0 and inside and touches,
+			"ECLIPSE stacks: the aim window keeps every beam between OverFloor and the halo's underside across the club"
+		)
+	end
 end
 
 -- the stadium: today's rows and the fixture's as emitters
@@ -167,6 +213,11 @@ for _, e in emitters do
 	table.insert(list, e)
 end
 local centre = Fixture.Stadium.Anchors.FloorCentre
+-- each fixture row's ring sector, by its emitter's id
+local sectorOf: { [string]: number } = {}
+for _, row in Fixture.Stadium.Fixtures do
+	sectorOf[row.BindingKey] = row.Sector
+end
 
 local function azimuth(e: Emitter): number
 	return math.atan2(e.position.y - centre.y, e.position.x - centre.x) % TURN
@@ -188,7 +239,12 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 	check(list ~= nil and #list == set.Count, `stadium {name}: the fixture's rows are the set's Count`)
 	if list ~= nil then
 		local aims, partners, clusters, lenses, even = true, true, true, true, true
-		local sizes: { [string]: number } = {}
+		-- each cluster's sector and each sector's cluster, for the Zone rule's one group per side
+		local clusterSector: { [string]: number } = {}
+		local sectorCluster: { [number]: string } = {}
+		local keys: { [string]: number } = {}
+		-- a set on the deck's slot grid stands on its slots (the free ones, so not evenly round); any other evenly
+		local slot = if set.Slot ~= nil then math.rad(set.Slot) else nil
 		local step = TURN / #list
 		for k, e in list do
 			aims = aims
@@ -198,20 +254,47 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 				and e.beams == set.Beams
 			local p = if e.partner ~= nil then byId[e.partner] else nil
 			partners = partners and p ~= nil and p.set == name and near(azimuth(p), azimuth(e) + TURN / 2)
-			sizes[e.cluster] = (sizes[e.cluster] or 0) + 1
+			keys[e.cluster] = (keys[e.cluster] or 0) + 1
+			local sector = sectorOf[e.id]
+			if set.Cluster == NAMES.Cluster.Zone then
+				local had, held = clusterSector[e.cluster], sectorCluster[sector]
+				clusters = clusters and (had == nil or had == sector) and (held == nil or held == e.cluster)
+				clusterSector[e.cluster], sectorCluster[sector] = sector, e.cluster
+			end
+			if set.Cluster == NAMES.Cluster.Half then
+				clusters = clusters and p ~= nil and p.cluster ~= e.cluster
+			end
 			if set.LensMin ~= nil then
 				lenses = lenses and e.position.z - centre.z >= set.LensMin
 			end
-			even = even and near(azimuth(e), azimuth(list[1]) + (k - 1) * step)
+			if slot ~= nil then
+				local off = (azimuth(e) - azimuth(list[1])) % slot
+				even = even and math.min(off, slot - off) < EPS
+			else
+				even = even and near(azimuth(e), azimuth(list[1]) + (k - 1) * step)
+			end
 		end
-		for _, n in sizes do
-			clusters = clusters and n == set.ClusterSize
+		local count = 0
+		for _, n in keys do
+			count += 1
+			-- the Half rule's two sides each hold one of every mirror pair
+			if set.Cluster == NAMES.Cluster.Half then
+				clusters = clusters and n * 2 == #list
+			end
+		end
+		if set.Cluster == NAMES.Cluster.Set then
+			clusters = clusters and count == 1
+		elseif set.Cluster == NAMES.Cluster.Half then
+			clusters = clusters and count == 2
 		end
 		check(aims, `stadium {name}: every emitter's aim, stage and beams are its set's, the aim in the plan's names`)
 		check(partners, `stadium {name}: every emitter's partner is in its set, half a turn round`)
-		check(clusters, `stadium {name}: every cluster holds ClusterSize neighbours`)
+		check(
+			clusters,
+			`stadium {name}: one cluster per mount (Set), per side of the DJ sets' axis (Half) or per side of the bowl (Zone)`
+		)
 		check(lenses, `stadium {name}: every lens stands at or over LensMin`)
-		check(even, `stadium {name}: evenly round the floor's centre`)
+		check(even, `stadium {name}: evenly round the floor's centre, or on its Slot grid`)
 	end
 end
 
@@ -354,7 +437,6 @@ do
 	check(paired and clusters[NAMES.Set.Booth] == boothSet.Count, "ECLIPSE plan: one booth cluster, a pair per wall")
 	if anchors ~= nil then
 		local under, over = ECLIPSE.Clearance.Under :: number, ECLIPSE.Clearance.OverFloor
-		local highest = Plan.Z_LOWER + math.max(Plan.VIP_RISE, Plan.DJ_PLINTH)
 		local mirrored, banded, aimed = true, true, true
 		for _, e in list do
 			local p = if e.partner ~= nil then byIdE[e.partner] else nil
@@ -370,7 +452,7 @@ do
 					and math.abs(pAlong - along) < EPS
 					and across * pAcross < 0
 			end
-			banded = banded and e.position.z - highest >= over and e.position.z <= under
+			banded = banded and e.position.z - Plan.Z_LOWER >= over and e.position.z <= under
 			banded = banded and e.position.z >= (ECLIPSE.Sets[e.set].LensMin :: number)
 			if e.set == NAMES.Set.Booth then
 				-- the booth faces down the stage's axis, and its beams rise to the star's point (its aim's Low is level)
@@ -383,7 +465,7 @@ do
 		check(banded, "ECLIPSE plan: every lens stands the clearance over the highest floor, under the halo")
 		check(aimed, "ECLIPSE plan: the booth faces the floor down the stage's axis, under the star's point")
 		check(
-			anchors.ceiling - highest >= over
+			anchors.ceiling - Plan.Z_LOWER >= over
 				and anchors.ceiling <= under
 				and anchors.halo.z == anchors.ceiling
 				and anchors.stage.z <= under

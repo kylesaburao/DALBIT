@@ -6,7 +6,8 @@
 -- half Height over the floor in world studs, each band's chords meeting at its outer radius, a wedge at plan azimuth 90
 -- degrees on world -Z); the rates sum to density times the floor and keep the live puffs in ECLIPSE's order; the level's
 -- target holds energy to 0..1 (nil and NaN 0); advance eases toward it without passing it, steps only when the step
--- changes, holds at dt 0 and jumps at Fade 0; density and transparency run thin to thick over the steps; a floor that
+-- changes, holds at dt 0 and jumps at Fade 0; a drop's swell (brief 51 items 28 and 71) shows at once over the eased
+-- level and never past the thick haze (brief 50's half density, Steps); density and transparency run thin to thick over the steps; a floor that
 -- isn't an annulus, or no bands, gives no cells; the tone runs from the base toward the wash in steps, says when it moved
 -- and goes back with no wash. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/stadium_haze.luau kit studio/npc/tests/kit.luau
@@ -195,6 +196,21 @@ test("advance eases toward the target, never past it, stepping only on a change"
 	StadiumHazePlan.advance(s, with({ Fade = 0 }), 1, 0)
 	eq(s.level, 1, "Fade 0 jumps")
 	eq(s.step, H.Steps, "Fade 0 step")
+end)
+
+test("the swell shows over the eased level, never past the thick haze", function()
+	local s = StadiumHazePlan.newLevel()
+	StadiumHazePlan.advance(s, H, 0, 0, 1)
+	eq(s.step, H.Steps, "a full swell is the thick haze at once")
+	eq(s.level, 0, "the eased level stays the energy's")
+	StadiumHazePlan.advance(s, H, 0, 0, 2)
+	eq(s.step, H.Steps, "a swell over 1 stays at the thick haze")
+	StadiumHazePlan.advance(s, H, 0, 0, 0)
+	eq(s.step, 0, "the swell gone, the energy's level shows")
+	StadiumHazePlan.advance(s, with({ Fade = 0 }), 1, 0, 0.25)
+	eq(s.step, H.Steps, "the energy over the swell wins")
+	StadiumHazePlan.advance(s, with({ Fade = 0 }), 0, 0, nil)
+	eq(s.step, 0, "nil swell is none")
 end)
 
 test("density and transparency run thin to thick over the steps", function()

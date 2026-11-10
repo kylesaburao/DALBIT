@@ -1,18 +1,19 @@
 --!strict
 -- Offline tests for the laser clearance check (brief 51 items 46, 63 and 69:
--- studio/club/tests/show/LaserClearance.luau, StadiumClearance.luau and EclipseClearance.luau), on the real Kit and
+-- studio/club/client/LaserClearance.luau, StadiumClearance.luau and EclipseClearance.luau here), on the real Kit and
 -- plans and the rig contract's fixture (studio/club/tests/show/fixtures/laserrig.luau): the primitives' known answers;
 -- then in each venue, beams from the fixture's emitters to ends built from plan values. The stadium (whose hangers and
 -- cross members all ride the ring rig's ripple): one clean, one stopped by a ring band at its built height, one stopped
 -- only at the ripple's lowest, one under the crowd's clearance and one threading a ring gap window between two cross
--- members. ECLIPSE (no ring rig, so no ripple or gap): one clean, one stopped by a moving head, one under the crowd's
--- clearance and one rising into the overhead rig's band, which an end on the rig allows.
+-- members. ECLIPSE (no ring rig, so no ripple or gap): one clean, level at exactly the crowd's clearance (a crowd zone's
+-- top face is open), one a thousandth of a stud under it, one stopped by a moving head, one under the crowd's clearance
+-- and one rising into the overhead rig's band, which an end on the rig allows.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_clearance.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc = ...
 local EclipseClearance = require("./EclipseClearance")
-local LaserClearance = require("./LaserClearance")
+local LaserClearance = require("../../client/LaserClearance")
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
 local SeoulPlanProduction = require("../../../context/SeoulPlanProduction")
@@ -44,9 +45,9 @@ local ECLIPSE_RIG: RigTypes.KitRig = Kit.ShowVenues.eclipse.Rig
 local TRAVEL: number = HANMADANG.Ripple.Travel
 local TUPLE, HALO = RigTypes.TUPLE, RigTypes.HALO
 local EPS = 1e-9 -- the primitives' answers are exact up to rounding
--- studs a threading beam passes under a ring's lowest underside: a clear margin, not a plan value
-local THREAD_MARGIN = 1
 local PROBE = "probe" -- the emitter id of a beam from no rig emitter
+-- studs under a crowd zone's open top a beam is met at: the plan's rounding step, the least a real beam can sit below
+local UNDER_TOP = 0.001
 
 -- the findings' summary for a failing line: rule and id each
 local function said(found: { Finding }): string
@@ -104,6 +105,37 @@ do
 	check(
 		out ~= nil and math.abs(out - 0.5) < EPS and room.hit({ x = 1, y = 1, z = 1 }, { x = 9, y = 9, z = 9 }) == nil,
 		"room: a beam is stopped where it leaves"
+	)
+	local zone = LaserClearance.under({ x = 0, y = 0, z = 0 }, { x = 10, y = 10, z = 2 })
+	local atTop = zone.hit({ x = -5, y = 5, z = 2 }, { x = 15, y = 5, z = 2 })
+	local belowTop = zone.hit({ x = -5, y = 5, z = 2 - UNDER_TOP }, { x = 15, y = 5, z = 2 - UNDER_TOP })
+	local touch = zone.hit({ x = 5, y = 5, z = 4 }, { x = 5, y = 5, z = 2 })
+	local downThrough = zone.hit({ x = 5, y = 5, z = 4 }, { x = 5, y = 5, z = 0 })
+	local wall = zone.hit({ x = -5, y = 5, z = 0 }, { x = 15, y = 5, z = 0 })
+	check(
+		atTop == nil
+			and belowTop ~= nil
+			and math.abs(belowTop - 0.25) < EPS
+			and touch == nil
+			and downThrough ~= nil
+			and math.abs(downThrough - 0.5) < EPS
+			and wall ~= nil
+			and math.abs(wall - 0.25) < EPS,
+		"under: its top face is open (level at it or touching it is clear), its other faces closed"
+	)
+	local ring = LaserClearance.slabUnder(0, 0, 2, 2, 4, 4, 0, 1)
+	local ringTop = ring.hit({ x = -10, y = 0, z = 1 }, { x = 10, y = 0, z = 1 })
+	local ringBelow = ring.hit({ x = -10, y = 0, z = 1 - UNDER_TOP }, { x = 10, y = 0, z = 1 - UNDER_TOP })
+	local ringTouch = ring.hit({ x = 3, y = 0, z = 2 }, { x = 3, y = 0, z = 1 })
+	local ringDown = ring.hit({ x = 3, y = 0, z = 2 }, { x = 3, y = 0, z = -1 })
+	check(
+		ringTop == nil
+			and ringBelow ~= nil
+			and math.abs(ringBelow - 0.3) < EPS
+			and ringTouch == nil
+			and ringDown ~= nil
+			and math.abs(ringDown - 1 / 3) < EPS,
+		"slabUnder: its top face is open, its band met below it as a slab's"
 	)
 	local short = LaserClearance.check(
 		{ groups = {}, crowd = {} },
@@ -222,21 +254,26 @@ do
 	local low = one(stadium, seg(ed, crowdEnd, edge.id))
 	check(only(low, RULE.Crowd), "stadium: a beam dipping over the crowd is under the clearance" .. said(low))
 
-	-- through the gap between the inner ring and the next, under the inner ring's lowest underside and over the next
-	-- ring's top, on the bearing midway between two cross members
-	local under = { r = inner.OuterR, z = inner.ZMin - TRAVEL - THREAD_MARGIN }
-	local rise = (under.z - c.z) / (under.r - radius(c))
-	local far = outer.InnerR
-	local farZ = under.z + rise * (far - under.r)
-	assert(farZ > outer.ZMax, "the threading beam clears the next ring's top")
-	local inWindow = false
+	-- into the gap between the inner ring and the next, on the bearing farthest from every cross member: the window
+	-- the fixture gives that bearing, and the beam's end in its middle at its own height (Z.Built, where a beam has
+	-- cleared both rings)
+	local window: RigTypes.StadiumGap? = nil
 	for _, gap in Fixture.Stadium.Anchors.RingGaps :: { RigTypes.StadiumGap } do
-		inWindow = inWindow
-			or (gap.InnerR == inner.OuterR and gap.OuterR == outer.InnerR and az >= gap.From and az <= gap.To)
+		if gap.InnerR == inner.OuterR and gap.OuterR == outer.InnerR and az >= gap.From and az <= gap.To then
+			window = gap
+		end
 	end
-	check(inWindow, "stadium: the threading bearing lies in one of the fixture's ring gap windows")
-	local thread = one(stadium, seg(c, radial(az, far, farZ), centre.id))
-	check(#thread == 0, "stadium: a beam threading a ring gap between cross members is clear" .. said(thread))
+	check(window ~= nil, "stadium: the threading bearing lies in one of the fixture's ring gap windows")
+	if window ~= nil then
+		local midR = (window.InnerR + window.OuterR) / 2
+		local rise = (window.Z.Built - c.z) / (midR - radius(c))
+		assert(
+			c.z + rise * (inner.OuterR - radius(c)) < inner.ZMin - TRAVEL,
+			"the threading beam passes under the inner ring's lowest underside"
+		)
+		local thread = one(stadium, seg(c, radial(az, midR, window.Z.Built), centre.id))
+		check(#thread == 0, "stadium: a beam threading a ring gap between cross members is clear" .. said(thread))
+	end
 end
 
 -- ECLIPSE
@@ -257,6 +294,25 @@ do
 
 	local clean = one(eclipse, seg({ x = o[HALO.X] - o[HALO.RX], y = lens.y, z = lens.z }, END.Open))
 	check(#clean == 0, "ECLIPSE: a level booth beam across the floor under the halo is clear" .. said(clean))
+
+	-- the same path level at exactly the crowd's clearance, and a thousandth of a stud under it
+	local clearZ = Plan.Z_LOWER + ECLIPSE_RIG.Clearance.OverFloor
+	check(lens.z == clearZ, "ECLIPSE: the booth lens is at exactly the crowd's clearance")
+	local function level(z: number): Segment
+		return {
+			emitter = PROBE,
+			from = { x = lens.x, y = lens.y, z = z },
+			to = { x = o[HALO.X] - o[HALO.RX], y = lens.y, z = z },
+			ends = END.Open,
+		}
+	end
+	local atClear = one(eclipse, level(clearZ))
+	check(#atClear == 0, "ECLIPSE: a level beam at exactly the crowd's clearance is clear" .. said(atClear))
+	local underClear = one(eclipse, level(clearZ - UNDER_TOP))
+	check(
+		only(underClear, RULE.Crowd) and has(underClear, RULE.Crowd, EclipseClearance.Id.Crowd),
+		"ECLIPSE: a level beam a thousandth under the crowd's clearance is under it" .. said(underClear)
+	)
 
 	local headZ = (Plan.CLUB_RIG_MIN_Z + Kit.Detail.HALO_Z) / 2
 	local headX = o[HALO.X] + o[HALO.RX] -- the outer halo's head at 0 degrees

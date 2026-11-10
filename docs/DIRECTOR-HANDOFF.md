@@ -1,6 +1,68 @@
 # Director handoff
 
-## Live state (2026-11-07, closing up briefs 46 to 49): read this first
+## Live state (2026-11-09, resumed; the user: "Continue work. Do not require MOONLIGHT saves")
+
+**Places and serves (on).** MOONLIGHT (104997607967276) on Rojo 34872 from the main checkout, plus the main auto-pull (`/private/tmp/moonlight-director/autopull.py`). TestPlace (135283198056591) on 34874 and TestPlace2 (72231162201649) on 34873; both checkouts moved to main b49c11c5 while unserved. The user connected all three.
+
+**Builders (the user chose both test places, two builders).**
+- b1, TestPlace: the stadium laser engine and the rig (area files `b2.md` and `b1.md`, folding into `b1.md`). Queue: slice 5 from `b2-51-s5b` 06c32d9d (full suite, proofs, land), item 89's aim windows, slice 7.
+- b2, TestPlace2: the roof, site and DJ podium (area file `b3.md`; its state goes to `b2.md` at close-out). Queue: brief 53 (fold b3-53-run, the obsolete-numerics migration with the folder check sent to the director, regenerate, land, the Stadium and Production turn).
+
+## Stopped (2026-11-07, the user: "Stop all work")
+
+Then "close up - cancel work in progress and document anything already done". b1 was stopped a few minutes in; nothing reached main and its area file is unchanged. What it had done on slice 5, now on `origin/b2-51-s5b` at 06c32d9d (pushed by the director after the stop):
+- ada42e9b merges main (1bb9ab3a) into the candidate; 06c32d9d is the downward `--rebaseline` (4 new files at 0, 5 deleted files' entries gone; `studio/gates/code_quality_baseline.json`, 4 insertions, 5 deletions). Its gate run printed ALL PASS (79 analyze diagnostics in total).
+- Cancelled before a result: the full suite (cut off mid-run, no summary) and the proofs (eclipse_dump and flash_probe, killed after taking the suite lock). Both need a rerun on 06c32d9d; the flash_probe dump still has to be read against item 72 (room rate at or under 10).
+- Its worktree `k-bbq-roblox-b2-51s5b` and the logs in the session scratchpad (`s5/`) are left in place; `/private/tmp/moonlight-full-suite.lock` names pids that are no longer running.
+The rest of the queue below ("Next, in order") is untouched. Rojo 34872 and 34874 and the main auto-pull are shut down; TestPlace's checkout stays at main ab1be6e9. A new director starts the serves again.
+
+## Live state (2026-11-07, resumed after the 14:30 close-up): historical
+
+**Places and serves (on).** MOONLIGHT (placeId 104997607967276) on Rojo 34872 from the main checkout, plus the main auto-pull. TestPlace (135283198056591) on 34874 from `k-bbq-roblox-testplace`, moved to main ab1be6e9 while unserved. The user reconnected both. No other test place is open.
+
+**Builders.** One (the user: one test place, one builder, queue in order): b1 holds TestPlace and merges last session's three areas (b2's laser engine, b1's rig and STAFF, b3's roof, site and DJ podium). Its queue is the close-up's "Next, in order" list below, starting with slice 5.
+
+## Closed up (2026-11-07 14:30, briefs 50 to 54): read this first
+
+The user asked to close out at 14:30. Every builder wrote its area file; nothing is running. Rojo serves and the main auto-pull are stopped (start them again on resume, `docs/ops/rojo.md`). The stray `.kitcheck` Kit copy was deleted after the serves stopped (36efdb5d), so no reconnect was lost to it. Nothing needs a save (the user's rule: never ask for saves).
+
+**Live in MOONLIGHT (this session).**
+- Built (write turns, no save asked): the stadium roof rebuilt (brief 50, Roof 56,545 parts, budget 57,000, from main a02b5862); brief 52 (tower aprons +243, 183 seats turned, a22b513a); the Site kerb beds and widened tower walks (17,706, then the seam fix to 17,716 at e23736d9). Place 383,111 parts. No grafts or backups remain.
+- Through Rojo: brief 54's STAFF panel (rail plus one pane, phone mode on touch-first or when the footprint doesn't fit, tower teleport headings, scroll-to-selected at 86006323) and the HANMADANG naming; brief 50's haze half, pool cap, shared colour source, LIGHTS pending per venue, even 12/12 halves, ring-laser tilt cap; brief 51's engine slices 0 to 4 and 6 (invisible: the stadium draws today's lasers until slice 5) and item 89's groups (60b936e9).
+- Slice 5 (the stadium laser switch, items 92 and 93): not landed. Candidate `b2-51-s5b` at 3ef8fd50, pushed: full suite 485 of 486, the one failure the gate's bookkeeping (4 new files to record at 0, 5 stale entries for deleted files; a downward `--rebaseline` fixes it). Proofs DIFF as expected on laser rows, but the full flash_probe dump (286 lines) still has to be read against item 72 (StadiumHardstyle room rate 6 to 10, at the cap). State in `docs/builders/b2.md` (0c3852d3).
+
+**Builders' area files (next session starts fresh builders from these):** `docs/builders/b1.md` (rig, emitters, STAFF), `b2.md` (laser engine), `b3.md` (roof, site, DJ podium).
+
+**Next, in order.**
+1. b2: if slice 5 isn't on main, finish `b2-51-s5b` (full suite, proofs with every NOLASER_ row SAME and room rate at or under 10, downward rebaseline) and land it; then one stadium Play run with a new playtest subagent.
+2. b1: item 89's aim windows on the item 93 code (`b1-89aim-tool` a64b4e74, `b1-89aim` d4d0275e); 8.5% of lit beam samples are out of span until then (Wall and Speaker pans).
+3. b3: brief 53 (DJ podium) from `b3-53` f2940e39, `b3-53-run` 0c6c1f19 and b1's `b1-84` 06db4db6. First the obsolete-numerics migration (18 stale SharedFamilyScene files; the 45-precomputed-shows procedure step 3, through the director), one regeneration, then a set-swap Play run and the Stadium and Production turn.
+4. Then brief 51's slice 7 (haze swell), the Edge posts, bar units, ECLIPSE at its rebuild (f63097e0 held), and a Play run per venue.
+
+**Open with the user.** Brief 50 item 38: 30 short roof stations left open (0.03 to 0.35 studs, about 120 up). Below's 7 open stair corners (about 1.99-stud gaps behind wedges; the building code area, a later brief). Skin21 rows 54984/54897: a known false joints reading (item 37a).
+
+**This session's rules from the user** (in docs and memory): no save gates; visuals as screenshots with SendUserFile, checked first; no invented checks (`docs/ops/rules.md` "No invented checks"); test checkouts move on the folder check alone, no fast-forward needed. Brief 51's lasers resolve at runtime: the draw-time hit test is the whole check (item 92), and each laser draws the part of a shape it faces (item 93).
+
+## Live state (2026-11-07, briefs 50 to 54 active; written before compaction): historical
+
+**Places and serves (on; compaction keeps them on).** MOONLIGHT (db955fd2..., placeId 104997607967276) on Rojo 34872 from the main checkout, plus the main auto-pull loop. TestPlace 34874 (checkout at 91fd9a35, b1's), TestPlace2 34873 (at 2b4bba18, b2's), TestPlace3 34875 (at 2b4bba18, b3's). All four connected by the user this session. Stale duplicate scripts: removed in TestPlace (4 identical pairs left) and TestPlace3; one identical pair each left in TestPlace2 (StaffBus) and TestPlace3 (StreetKit) until the next serve restart.
+
+**Builders (subagents of this session; message by name).** b1 is a replacement (ref 1408f5; the first b1 hit its limit, area file `docs/builders/b1.md`): brief 51's rig, clearance and new emitters, and now brief 54 (STAFF dashboard). b2: brief 51's laser engine (slices 0 to 7) and the STAFF LASERS row (slice 6). b3 (about 240k): the roof (brief 50 items 9, 14, 22, 23, 27, 30 to 35), brief 52 follow-ups, then brief 53 (DJ podium). Replace a builder near 350 to 400k from its area file.
+
+**User rules added this session** (also in memory and docs): no save gates, never ask the user to save ("Do not require me to save moonlight, continue operations"); visual reviews are screenshots sent with SendUserFile, never AskUserQuestion; screenshot and check padding and text fit before proposing any visual.
+
+**Briefs.**
+- 50 (`docs/prompts/50-leftovers.md`): answer-check table at its end. Live: haze half (681e9aae), pool cap, BusColour, LIGHTS pending per venue, ring-laser tilt cap (3090e34a), tool speed (d16161d1), joint-gate coplanar and lap fixes. Open: the roof (b3 integrating; about 55,860 of a 57,000 budget, closing every joint), the `.kitcheck` delete (b3-50-kitcheck 8d9adb04, a folder vanishes: land at the next planned serve restart, user reconnects), and next-stadium-rebuild items (item 27).
+- 51 (`docs/prompts/51-laser-geometry.md`, items 1 to 84): lasers with a geometric anchor. Engine slices 0 to 3 on main; slice 4 built, stadium lit share low (2 of 15 hard tracks over 0.54) and b2 is reshaping ceilings/sheets/meeting points then re-running; slice 6 landing; slice 5 (the swap, first visible change) next, then a Play per venue. ECLIPSE keeps today's looks until its Booth/Walls rebuild (item 83). New emitters' data on main, not Live; DJ-platform set re-planned for brief 53's deck (item 84: 8 lasers on 1.2 m posts, render sent to the user, no reply yet). ECLIPSE positions held on b1-eclipse-emitters-2 (f63097e0) for its turn.
+- 52 (`docs/prompts/52-outside-fixes.md`): live in MOONLIGHT (Towers +243 apron parts, 183 seats turned); Play passed seats and found the tower joints have no bed under them; b3 adds the bed and a stricter feet test in the roof's turn.
+- 53 (`docs/prompts/53-dj-podium.md`): podium R 10.5 m, two CDJ sets (west main on the entry axis, east), all 4 DJs at one set, swap after random 1 to 4 tracks; stair stays; floor bands stay. b3 builds after the roof.
+- 54 (`docs/prompts/54-staff-dashboard.md`): STAFF panel accepted as v5 (category rail + one detail pane, phone one column at a time) and the Hanmadang naming pass; b1 building. Sketch canvas https://claude.ai/artifact/JuMzfESiCokB8ysYvDjA6n; renders and generator `<scratchpad>/staffshot/` (shot.sh renders .dc.html with headless Chrome).
+
+**Play (brief 50 batch, done in 4 runs):** passes recorded in the answer table; not seen: DJs walking the spiral, floor-band warmth, flash notice, beat-aligned DJ acts, crowd spread (14 to 248 includes DJs; unresolved), roof streamed out, ripple far ends, rams streaming.
+
+**Next actions:** release the roof turn when b3 sends the expected diff and part count (moonlight-writer; no save wait); b2's slice 4 re-run then slice 5 and Plays; b1's brief 54 captures (send to the user as photos); brief 53 after the roof; land `.kitcheck` at a planned serve restart.
+
+## Live state (2026-11-07, closing up briefs 46 to 49): historical
 
 The user asked to close up (2026-11-07: "just start focusing on closing up, further optimization pass can be done later if any exist"; then "why are you still adding scope"). Add nothing. Specs: `docs/prompts/46-stadium-lights-lasers.md` (items 1 to 83), `47-partial-rebuilds.md`, `48-tool-optimization.md`, `49-staff-pending.md`.
 

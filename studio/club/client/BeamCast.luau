@@ -6,6 +6,9 @@
 --     how far a beam from world point from along world unit direction dir runs: the ray's first hit (its distance from
 --     from), else max, or limit(from, dir, max) when that is shorter (at least 0). The ray always runs for max: a limit
 --     stands in for what isn't there, and never cuts a beam that would have hit something past it
+--   BeamCast.cast(from, dir, max, params, limit?) -> (number, RaycastResult?)
+--     length's cast, with the ray's first hit (nil: none, the length then max or the limit's): the renderer's hit test
+--     reads what the beam stopped on from the one ray that draws it (brief 51 item 92)
 --   BeamCast.place(target, origin, dir, length)
 --     the beam's end attachment at origin + dir * length, all in its lens's space (dir a unit direction)
 --   BeamCast.fire(target, cf, origin, dir, max, params, limit?) -> number
@@ -40,12 +43,24 @@ function BeamCast.characters(list: { Instance }, folders: { string }?)
 	end
 end
 
-function BeamCast.length(from: Vector3, dir: Vector3, max: number, params: RaycastParams, limit: Limit?): number
+function BeamCast.cast(
+	from: Vector3,
+	dir: Vector3,
+	max: number,
+	params: RaycastParams,
+	limit: Limit?
+): (number, RaycastResult?)
 	local hit = workspace:Raycast(from, dir * max, params)
 	if hit ~= nil then
-		return (hit.Position - from).Magnitude
+		return (hit.Position - from).Magnitude, hit
 	end
-	return if limit ~= nil then math.max(0, math.min(max, limit(from, dir, max))) else max
+	local length = if limit ~= nil then math.max(0, math.min(max, limit(from, dir, max))) else max
+	return length, nil
+end
+
+function BeamCast.length(from: Vector3, dir: Vector3, max: number, params: RaycastParams, limit: Limit?): number
+	local length = BeamCast.cast(from, dir, max, params, limit)
+	return length
 end
 
 function BeamCast.place(target: Attachment, origin: Vector3, dir: Vector3, length: number)

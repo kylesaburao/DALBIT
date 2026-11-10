@@ -134,7 +134,7 @@ local function specOf(
 	accent: () -> Color3
 ): ClubBlasts.Spec
 	local Cfg = ClubBlastsConfig
-	local placed = StadiumBlastsPlan.jets(plan, b, Cfg.Co2.Height)
+	local placed = StadiumBlastsPlan.jets(plan, Cfg.Co2.Height)
 	local nozzles: { ClubBlasts.Nozzle } = {}
 	for _, n in placed do
 		table.insert(nozzles, { id = n.id, at = world(n.at) })

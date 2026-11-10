@@ -1,7 +1,7 @@
 --!strict
 -- A synthetic stadium venue for the club's offline tests (brief 42 answer 39 item 8), in the venue fields' agreed
 -- shapes: `venue`, shaped as a Kit.ShowVenues entry (Id, Zone, Lists, Names, Crowd, Djs, Geometry, Beat), and
--- `plan`, shaped as the venue's plan geometry (Counters, Approach, Floor, Entrances, Exits, Zone). Every value is the
+-- `plan`, shaped as the venue's plan geometry (Sets, Walk, Floor, Entrances, Exits, Zone). Every value is the
 -- fixture's own test value (the stadium's shape, not Kit's or SeoulPlan's numbers), so the expectations of the tests
 -- that read it don't move when Kit or the plan is tuned. Points are plan points { x, y, z }: x and y horizontal, z the
 -- height.
@@ -17,7 +17,8 @@ local TrackData = require("../client/Show/TrackData")
 
 export type Point = { x: number, y: number, z: number }
 export type Box = { min: Point, max: Point }
-export type Counter = { Station: string, Stand: Point, Facing: number, Wait: { Point }?, Gear: string? }
+export type DjSet = { Id: string, Set: number, Facing: number, Stands: { Point } }
+export type Band = { R0: number, R1: number, Via: number }
 export type Floor = { Centre: Point, InnerR: number, OuterR: number, Z: number, Exclusions: { Box } }
 export type Counts = { Low: number, Night: number, Full: number }
 export type Shake = { Club: number, Pit: number, Rim: number }
@@ -38,6 +39,7 @@ export type Djs = {
 	Rotation: Rotation,
 	Lane: number,
 	Step: number,
+	Run: { number },
 	DropMove: string,
 	Runner: boolean,
 }
@@ -63,8 +65,8 @@ export type Venue = {
 	Beat: Beat,
 }
 export type Plan = {
-	Counters: { Counter },
-	Approach: { [string]: { Point } },
+	Sets: { DjSet },
+	Walk: Band,
 	Floor: Floor,
 	Entrances: { Point },
 	Exits: { Point },
@@ -77,7 +79,7 @@ local ID = "hanmadang"
 local ZONE = "Hanmadang"
 local LIST = "HanmadangClub"
 local PLAYER = "MusicHanmadang" -- the zone's player, its playlist's first key
-local ROTATION = table.freeze({ Handover = "handover", Counter = "counter", Track = "track" })
+local ROTATION = table.freeze({ Handover = "handover", Set = "set", Track = "track" })
 -- the plan module and the path to the crowd geometry in it
 local PLAN_MODULE, PLAN_PATH = "StadiumPlan", table.freeze({ "Production", "Spots" })
 local TRACKS = table.freeze({ "EclipseDarkTechno", "EclipseTechnoPulse" })
@@ -89,15 +91,16 @@ local TURN = 2 * math.pi
 -- the floor's centre, off the origin so a reader that forgets it is caught
 local CENTRE_X, CENTRE_Y = 40, -12
 local FLOOR_Z = 0
--- the DJ counters: 10 round a 39-stud-diameter ring on the stage platform, at its height
-local COUNTERS = 10
-local COUNTER_R = 39 / 2
-local COUNTER_Z = 8.3
--- each counter's approach: the floor point at the platform's foot, then a step up halfway (radii and the step's
--- height as fractions of the way from the floor to the platform)
-local APPROACH_FOOT_R = 25
-local APPROACH_STEP_R = 22
-local APPROACH_STEP_SHARE = 0.5
+-- the DJ sets: two half a turn apart on a 39-stud-diameter stand ring on the stage platform, at its height, the main set
+-- (west, bearing pi) first, each with 4 stands STAND_GAP studs apart round the ring; the walk band WALK_HALF either side
+-- of the ring
+local SET_BEARINGS = table.freeze({ math.pi, 0 })
+local STANDS = 4
+local STAND_R = 39 / 2
+local STAND_Z = 8.3
+local STAND_GAP = 4
+local WALK_HALF = 3
+local WALK_VIA = math.pi / 2 -- radians from plan +x: the walk between the sets passes north
 -- the dance floor: an annulus from the platform's edge to the rim, with 8 compound boxes of 27 x 33 studs round it
 local INNER_R, OUTER_R = 25, 223
 local BOXES, BOX_W, BOX_D, BOX_R = 8, 27, 33, 120
@@ -119,30 +122,16 @@ local function around(n: number, r: number, z: number): { Point }
 	return table.freeze(out)
 end
 
--- the counters in ring order (anticlockwise from plan +x), each facing radially out (Facing the outward direction's
--- yaw in plan, radians from +x), and each one's approach from the floor
-local counters: { Counter } = {}
-local approach: { [string]: { Point } } = {}
-for i = 1, COUNTERS do
-	local a = (i - 1) * TURN / COUNTERS
-	local c, s = math.cos(a), math.sin(a)
-	local station = "Counter" .. i
-	table.insert(
-		counters,
-		table.freeze({
-			Station = station,
-			Stand = pt(CENTRE_X + COUNTER_R * c, CENTRE_Y + COUNTER_R * s, COUNTER_Z),
-			Facing = a,
-		})
-	)
-	approach[station] = table.freeze({
-		pt(CENTRE_X + APPROACH_FOOT_R * c, CENTRE_Y + APPROACH_FOOT_R * s, FLOOR_Z),
-		pt(
-			CENTRE_X + APPROACH_STEP_R * c,
-			CENTRE_Y + APPROACH_STEP_R * s,
-			FLOOR_Z + (COUNTER_Z - FLOOR_Z) * APPROACH_STEP_SHARE
-		),
-	})
+-- each set's stands left to right as its DJs face (radially out, Facing the outward direction's yaw in plan, radians
+-- from +x): from its left (anticlockwise) end to its right
+local sets: { DjSet } = {}
+for n, bearing in SET_BEARINGS do
+	local stands: { Point } = {}
+	for i = 1, STANDS do
+		local a = bearing + ((STANDS + 1) / 2 - i) * STAND_GAP / STAND_R
+		table.insert(stands, pt(CENTRE_X + STAND_R * math.cos(a), CENTRE_Y + STAND_R * math.sin(a), STAND_Z))
+	end
+	table.insert(sets, table.freeze({ Id = "dj_set." .. n, Set = n, Facing = bearing, Stands = table.freeze(stands) }))
 end
 
 local exclusions: { Box } = {}
@@ -157,8 +146,8 @@ for _, c in around(BOXES, BOX_R, FLOOR_Z) do
 end
 
 local plan: Plan = table.freeze({
-	Counters = table.freeze(counters),
-	Approach = table.freeze(approach),
+	Sets = table.freeze(sets),
+	Walk = table.freeze({ R0 = STAND_R - WALK_HALF, R1 = STAND_R + WALK_HALF, Via = WALK_VIA }),
 	Floor = table.freeze({
 		Centre = pt(CENTRE_X, CENTRE_Y, FLOOR_Z),
 		InnerR = INNER_R,
@@ -199,9 +188,10 @@ local venue: Venue = table.freeze({
 			Hype = table.freeze({ "HypeA", "HypeB", "HypeC", "HypeD", "HypeE", "HypeF" }),
 		}),
 		OnStage = 4,
-		Rotation = table.freeze({ Kind = ROTATION.Counter, Every = ROTATION.Track }),
+		Rotation = table.freeze({ Kind = ROTATION.Set, Every = ROTATION.Track }),
 		Lane = -3,
 		Step = 2,
+		Run = table.freeze({ 1, 4 }),
 		DropMove = "Jump",
 		Runner = true,
 	}),

@@ -282,7 +282,7 @@ test("Kit, live: the HANMADANG group after Moonlight's floors, its two chips in 
 	eq(stadium.label, "HANMADANG", "its sub-heading")
 	eq(#stadium.chips, 2, "two chips")
 	eq(stadium.chips[1].key, FLOOR_KEY, "the floor's key")
-	eq(stadium.chips[1].label, "STADIUM FLOOR", "the floor's chip")
+	eq(stadium.chips[1].label, "FLOOR", "the floor's chip")
 	eq(stadium.chips[2].key, ENTRY_KEY, "the entry's key")
 	eq(stadium.chips[2].label, "MAIN ENTRY", "the entry's chip")
 	for _, chip in stadium.chips do
@@ -461,6 +461,72 @@ test(
 		eq(table.concat(refused, " "), "150 TWO WORDS SEP NOWHERE LOST OK", "refused, in order")
 		eq(#accepted, 1, "one taken")
 		eq(table.concat(out.keys, " "), "150 OK", "the lists")
+	end
+)
+
+test(
+	"towerGroups: each named tower its own group after its group, its name the heading; SEOUL TOWERS draws nothing",
+	function()
+		local panel = Kit.Atmosphere.Panel
+		local T, B = Kit.Lifts.TeleportGroup.Towers, Kit.Lifts.TeleportGroup.Below
+		local needle = { id = "Needle", label = "NEEDLE" }
+		local extras: { TeleportTargets.Extra } = {
+			{ key = "Needle_Lobby", label = "LOBBY", group = T, x = 1, y = 2, z = 0, tower = needle },
+			{
+				key = "Gust_Lobby",
+				label = "LOBBY",
+				group = T,
+				x = 5,
+				y = 6,
+				z = 0,
+				tower = { id = "Gust", label = "GUST" },
+			},
+			{ key = "Needle_SkyFloor", label = "SKY DECK", group = T, x = 1, y = 2, z = 2660, tower = needle },
+			{
+				key = "Odd_Lobby",
+				label = "LOBBY",
+				group = T,
+				x = 7,
+				y = 8,
+				z = 0,
+				tower = { id = "Odd", label = "A" .. SEP .. "B" },
+			},
+			{ key = "GoodsLift_DOCK", label = "B1 DOCK", group = B, x = 3, y = 4, z = -20 },
+		}
+		local ids, labels = split(panel.TeleportGroupIds), split(panel.TeleportGroupLabels)
+		local tg = TeleportTargets.towerGroups(extras, ids, labels, SEP)
+		eq(table.concat(tg.unheaded, " "), "Odd_Lobby", "a tower name with the separator stays under its group")
+		eq(extras[1].group, T, "the extras unchanged")
+		local at = table.find(tg.ids, T)
+		assert(at ~= nil, "the towers' group kept")
+		eq(tg.labels[at + 1], "NEEDLE", "NEEDLE right after it, first seen first")
+		eq(tg.labels[at + 2], "GUST", "then GUST")
+		eq(#tg.ids, #ids + 2, "two towers' groups added")
+		eq(#tg.labels, #tg.ids, "a label per group")
+		eq(tg.extras[1].group, tg.ids[at + 1], "NEEDLE's lobby in NEEDLE's group")
+		eq(tg.extras[3].group, tg.ids[at + 1], "NEEDLE's sky deck in NEEDLE's group")
+		eq(tg.extras[2].group, tg.ids[at + 2], "GUST's lobby in GUST's group")
+		eq(tg.extras[4].group, T, "the odd tower's chip left under SEOUL TOWERS")
+		eq(tg.extras[5].group, B, "the dock under BELOW")
+		local published = {
+			keys = split(panel.Teleports),
+			labels = split(panel.TeleportLabels),
+			groupOf = split(panel.TeleportGroupOf),
+		}
+		local out, _, refused =
+			TeleportTargets.extend(published, { tg.extras[1], tg.extras[2], tg.extras[3], tg.extras[5] }, tg.ids, SEP)
+		eq(#refused, 0, "every tower's chip taken")
+		local groups = TeleportTargets.groups(out.keys, out.labels, out.groupOf, tg.ids, tg.labels)
+		local heads = {}
+		for _, g in groups do
+			table.insert(heads, g.label)
+		end
+		eq(
+			table.concat(heads, ","),
+			"MOONLIGHT,NEEDLE,GUST,BELOW",
+			"the headings: the towers' names in SEOUL TOWERS' place"
+		)
+		eq(groups[2].chips[1].label .. "," .. groups[2].chips[2].label, "LOBBY,SKY DECK", "NEEDLE's chips")
 	end
 )
 

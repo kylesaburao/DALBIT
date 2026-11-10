@@ -28,7 +28,7 @@
 --     SeoulRoom.keys, every part moves, tints and restores with the strips above, and a model streaming out and back goes
 --     back as built and is rebound; the strips' level is the frame's energy over its peak, so a low energy passes the knee;
 --   the staff's LIGHTS cues (a stubbed StadiumLightsCues; their decisions studio/club/tests/show/stadium_lights.luau): render's
---     over.dark holds every head and laser beam dark with the head moving on, over.lasers replace the room's; a dark
+--     over.dark holds every head and laser beam dark with the head moving on; a dark
 --     cue leaves the washes and cabinets as built, a strips cue holds every strip, bar and reveal full or dark, and each comes
 --     back on the next frame; no music clears the cue and stop stops it; through a whole STROBE BURST on the real rules, over a
 --     frame whose heads and lasers pulse, no head, cone, laser, wash or cabinet changes (the same frames do without the cue)
@@ -50,9 +50,18 @@ check(#K.rigRuns == #K.SeoulShowPlan.Production.ArchDomains, `every rig run is t
 check(#K.strips > 0 and type(K.strips[1].built) == "number", `the rig's strips ({#K.strips})`)
 check(#K.bars == 24 and type(K.bars[1].built) == "number", `the rig's bars' lenses ({#K.bars})`)
 check(K.StadiumRigNames.StadiumSection == K.SeoulNames.Models.Stadium, "StadiumRigNames' StadiumSection is SeoulNames'")
-check(#K.revealModels == 10, `every reveal row names a Stadium section model ({#K.revealModels})`)
--- Stage's facets per station times its rows per facet, the generator's: seoul_stadium_stage's check says the same
-check(#K.reveals == 180, `the reveals' parts ({#K.reveals})`)
+local revealRows = 0
+for _ in K.REVEALS.samples do
+	revealRows += 1
+end
+-- one reveal row per DJ set (seoul_stadium_dims.DJ_SETS), each naming a Stadium section model
+check(
+	#K.revealModels == revealRows and revealRows == 2,
+	`every reveal row names a Stadium section model ({#K.revealModels} of {revealRows})`
+)
+-- the two sets' parts, each set dims.DJ_SET_FACETS facets times stage.SEGMENT_ROWS rows, the generator's
+-- (seoul_stadium_djgear._check_reveals)
+check(#K.reveals == 48, `the reveals' parts ({#K.reveals})`)
 check(K.lineChunk ~= nil and #K.lineParts > 0, `the Frame's chunk holds the rings' underside lines ({#K.lineParts})`)
 check(#K.lineChunk:GetChildren() == #K.lineParts, "every part of the chunk is a Neon line")
 check(K.otherNeon == 0, `the Frame's only other Neon parts are in Columns ({K.otherNeon})`)
@@ -358,22 +367,19 @@ local function staffCueChecks()
 			end
 			return n
 		end
-		-- a frame with the room's levels whose heads and lasers stand at level
+		-- a frame with the room's levels whose heads stand at level, and the lasers' engine frame at level
 		local function pulsing(level: number): any
 			local f = K.roomFrame(1, 0, K.ACCENT_A)
 			local aimed: any = K.aimAll(0, 0, level)
 			f.heads, f.headCount = aimed.heads, aimed.headCount
-			f.room.lasers = (K.laserFrame(function(k: number): StadiumRenderKit.LaserRay
-				return { x = K.restX(k), y = 0.5, intensity = level, role = K.BASE, valid = true }
-			end, 1, level) :: any).room.lasers
-			f.room.hasLasers = true
 			return f
 		end
 		local pulseUp, pulseDown = pulsing(1), pulsing(0.25)
-		K.frame = pulseUp
+		local engineUp, engineDown = K.builtFrame(1), K.builtFrame(0.25)
+		K.frame, K.engineNow = pulseUp, engineUp
 		K.render:Fire(1 / 60)
 		local was = levelsNow()
-		K.frame = pulseDown
+		K.frame, K.engineNow = pulseDown, engineDown
 		K.render:Fire(1 / 60)
 		check(changes(was, levelsNow()) > 0, "with no cue the frames' pulse changes the heads' and lasers' levels")
 
@@ -391,9 +397,6 @@ local function staffCueChecks()
 		local rules = K.StadiumLightsRules.new({
 			flashGap = 1 / cap,
 			flashOn = K.D.FLASH_ON,
-			beat = K.venue.Rave.NominalBeat,
-			params = nil,
-			projectors = nil,
 			warn = function() end,
 		})
 		K.StadiumLightsRules.read(rules, cueRead)
@@ -403,6 +406,7 @@ local function staffCueChecks()
 		for i = 0, burstFrames - 1 do
 			local now = cueAt + span * i / burstFrames
 			K.frame = if i % 2 == 0 then pulseUp else pulseDown
+			K.engineNow = if i % 2 == 0 then engineUp else engineDown
 			K.cueCalls.over = K.StadiumLightsRules.step(rules, K.TRACK, 20, false, now, cueRead)
 			K.render:Fire(span / burstFrames)
 			local levels = levelsNow()
@@ -412,7 +416,7 @@ local function staffCueChecks()
 			flashCount += if litNow and not litBefore then 1 else 0
 			litBefore = litNow
 		end
-		K.cueCalls.over = nil
+		K.cueCalls.over, K.engineNow = nil, nil
 		check(levelChanges == 0, `a STROBE BURST changes no head, cone or laser level ({levelChanges})`)
 		check(flashCount > 0 and flashCount / span <= cap, `the strips flash within the cap ({flashCount} in {span} s)`)
 		K.frame = K.roomFrame(1, 1, K.ACCENT_A)
