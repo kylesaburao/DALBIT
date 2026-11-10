@@ -19,7 +19,7 @@
 --     studio/club/client/LaserScan.luau studio/club/client/RigTypes.luau \
 --     studio/club/client/Show/Laser/LaserEngine.luau studio/club/client/Show/Laser/LaserPlan.luau \
 --     studio/club/client/Show/Laser/LaserScore.luau studio/club/client/Show/KeyedRandom.luau \
---     studio/club/client/Show/Laser/EnergyStep.luau
+--     studio/club/client/Show/Laser/EnergyStep.luau studio/club/client/Show/Laser/LaserFit.luau
 -- The runner passes Kit's source, the Roblox stubs' host and those modules' texts in as `...` (SCANNED below names them
 -- in that order). It prints one line per check, INFO lines with the measurements, and the totals; it exits with an
 -- error when a check fails.
@@ -95,6 +95,7 @@ local SCANNED = {
 	"Show/Laser/LaserScore",
 	"Show/KeyedRandom",
 	"Show/Laser/EnergyStep",
+	"Show/Laser/LaserFit",
 }
 -- the text a random source needs; the keyed pick (KeyedRandom) is allowed in compile's graph only (item 59)
 local RANDOM_TEXT = { "math%.random", "Random%.new" }
