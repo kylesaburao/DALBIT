@@ -29,8 +29,8 @@
 --   meetZ     -- the meeting points' height: the stage point's, raised in a venue with a ring rig to its highest live
 --             -- lens under the rig's lowest underside (item 79: meeting points reached level or from below)
 --   member    -- whether emitter i takes part in the shape being drawn (select below); a scratch the shapes reuse
---   lowest    -- each emitter's lowest elevation (radians, its aim span's Low: brief 55 item 30), absent for an emitter
---             -- without one; put and putPair lift a target to it
+--   windows   -- each emitter's aim window (a Window: its aim span, LaserAimWorld's Span), absent for an emitter
+--             -- without one; put and putPair hold a target to it (brief 55 items 30 and 31)
 -- A Frame is one moment of a shape: bar (bars into the shape, fractional), length (the shape's bars), beat (the beat in
 -- its bar, fractional), barBeats, turnBars (bars per turn, item 34: turnBars below), chaseStep (a chase's step as a
 -- share of a bar, item 27), meet (the meeting point, item 35: meetPoint below), energy (0 to 1), hold and holdBeats (the
@@ -38,8 +38,11 @@
 -- item 15: holdShift below, added to every beam's place across its shape by place below).
 --
 -- API:
---   LaserField.layout(emitters, anchors, rig, names, tuning, warn, lowest?) -> Layout
---     lowest: each emitter's lowest elevation by index (LaserPlan.rig passes its spans' Lows); nil: none
+--   LaserField.layout(emitters, anchors, rig, names, tuning, warn, windows?) -> Layout
+--     windows: each emitter's aim window by index (LaserPlan.rig passes its spans); nil: none
+--   LaserField.wrap(a) -> number                     an angle wrapped into (-pi, pi]
+--   LaserField.held(window, from, x, y) -> (x, y)    a plan point held into a window's pan: turned about the lens to
+--                                                    the pan's nearest edge at the same plan distance, else as given
 --   LaserField.clear(layout)                         every beam unlit
 --   LaserField.select(layout, members) -> { number }  marks the emitters a shape draws (members, live ones only; nil:
 --                                                    every live emitter) and returns them in azimuth order or as given
@@ -62,13 +65,15 @@
 --                                                    ordered by how far each one's facing points along (ux, uy) (ties
 --                                                    by slot): the share of a line shape the laser faces
 --   LaserField.put(layout, i, k, x, y, z, lit, hit, roof)
---     emitter i's beam k at the target, its height fitted by LaserHeadroom (roof: a roof beam, item 40) and lifted so
---     the beam's elevation from the lens is at least the emitter's lowest (brief 55 item 30: "Lift to lowest tilt");
---     a target that can't keep both, or a dead emitter, is written unlit, the first warned with the emitter's id; a
---     target behind the emitter (ahead) is written unlit
+--     emitter i's beam k at the target held to its window's nearest edge (brief 55 items 30, "Lift to lowest tilt", and
+--     31): its plan point into the window's pan (held), then its height fitted by LaserHeadroom (roof: a roof beam,
+--     item 40) within the heights the window's Low and High give at that point, so the beam stays lit at the edge;
+--     a target that can't keep both the clearance and the window (the clearance wins), or a dead emitter, is
+--     written unlit, the first warned with the emitter's id; a target behind the emitter (ahead, before the hold) is
+--     written unlit
 --   LaserField.putPair(layout, i, k, x, y, z, lit, hit)
---     put for primary i, and its partner's mirrored beam at the mirror image, both at one height that holds for both
---     (each one's clearance and lowest elevation), both unlit when either target is behind its emitter; put alone when the partner isn't a member
+--     put for primary i, and its partner's mirrored beam at the mirror image, each held into its window's pan, both
+--     at one height that holds for both (each one's clearance and window), both unlit when either target is behind its emitter; put alone when the partner isn't a member
 --   LaserField.dark(layout, i, k)                     emitter i's beam k dark, and its partner's mirrored beam when the
 --                                                    partner is a member (a mirrored shape's beams outside a fan)
 --   LaserField.mirrorPoint(layout, x, y, z) -> (x, y, z)    the mirror image of a point by the rig's rule
@@ -115,6 +120,9 @@ type Emitter = RigTypes.Emitter
 type Anchors = RigTypes.Anchors
 type Point = RigTypes.Point
 
+-- an emitter's aim window in the plan frame (LaserAimWorld's Span): the world yaw at its pan's middle, the pan either
+-- side, and its lowest and highest elevation, radians
+export type Window = { centre: number, pan: number, low: number, high: number }
 export type Beam = { x: number, y: number, z: number, lit: boolean, hit: boolean }
 export type Frame = {
 	bar: number,
@@ -188,7 +196,7 @@ export type Layout = {
 	groupCentre: { Point },
 	groupTop: { number },
 	meetZ: number,
-	lowest: { [number]: number },
+	windows: { [number]: Window },
 	anchors: Anchors,
 	bounds: LaserHeadroom.Bounds,
 	across: boolean,
@@ -348,7 +356,7 @@ function LaserField.layout(
 	names: RigTypes.KitNames,
 	tuning: Tuning,
 	warn: Warn,
-	lowest: { [number]: number }?
+	windows: { [number]: Window }?
 ): Layout
 	local cx, cy = anchors.floorCentre.x, anchors.floorCentre.y
 	local ax, ay = anchors.stage.x - cx, anchors.stage.y - cy
@@ -379,7 +387,7 @@ function LaserField.layout(
 		groupCentre = {},
 		groupTop = {},
 		meetZ = anchors.stage.z,
-		lowest = if lowest ~= nil then lowest else {},
+		windows = if windows ~= nil then windows else {},
 		anchors = anchors,
 		bounds = LaserHeadroom.bounds(anchors, rig.Clearance),
 		across = across,
@@ -483,14 +491,32 @@ function LaserField.rankAlong(layout: Layout, i: number, ux: number, uy: number)
 	return rank
 end
 
--- the lowest height a target at (x, y) may take for emitter i's beam to keep its lowest elevation (-huge without one)
-local function lowestZ(layout: Layout, i: number, x: number, y: number): number
-	local low = layout.lowest[i]
-	if low == nil then
-		return -math.huge
+function LaserField.wrap(a: number): number
+	local w = a % TURN
+	return if w > math.pi then w - TURN else w
+end
+
+function LaserField.held(window: Window, from: Point, x: number, y: number): (number, number)
+	local dx, dy = x - from.x, y - from.y
+	local offset = LaserField.wrap(math.atan2(dy, dx) - window.centre)
+	local inside = math.clamp(offset, -window.pan, window.pan)
+	if inside == offset then
+		return x, y
+	end
+	local run, yaw = math.sqrt(dx * dx + dy * dy), window.centre + inside
+	return from.x + run * math.cos(yaw), from.y + run * math.sin(yaw)
+end
+
+-- emitter i's target plan point held into its window's pan, and the heights its window's Low and High allow there
+local function windowed(layout: Layout, i: number, x: number, y: number): (number, number, number, number)
+	local w = layout.windows[i]
+	if w == nil then
+		return x, y, -math.huge, math.huge
 	end
 	local p = layout.emitters[i].position
-	return p.z + math.tan(low) * math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2)
+	local hx, hy = LaserField.held(w, p, x, y)
+	local run = math.sqrt((hx - p.x) ^ 2 + (hy - p.y) ^ 2)
+	return hx, hy, p.z + math.tan(w.low) * run, p.z + math.tan(w.high) * run
 end
 
 function LaserField.put(
@@ -509,15 +535,16 @@ function LaserField.put(
 	if b == nil then
 		return
 	end
-	local low, high, ok = LaserHeadroom.range(layout.bounds, e.position, x, y, e.stage, roof)
-	low = math.max(low, lowestZ(layout, i, x, y))
+	local hx, hy, wLow, wHigh = windowed(layout, i, x, y)
+	local low, high, ok = LaserHeadroom.range(layout.bounds, e.position, hx, hy, e.stage, roof)
+	low, high = math.max(low, wLow), math.min(high, wHigh)
 	ok = ok and low <= high
 	if not ok then
-		layout.warn("a beam's target can't keep the clearance and its laser's lowest tilt; it is left dark", e.id)
+		layout.warn("a beam's target can't keep both the clearance and its laser's window; it is left dark", e.id)
 	end
 	local fitted = if ok then math.clamp(z, low, high) else z
 	local front = LaserField.ahead(layout, i, x, y)
-	write(b, x, y, fitted, lit and ok and front and layout.live[i], hit and ok and front)
+	write(b, hx, hy, fitted, lit and ok and front and layout.live[i], hit and ok and front)
 end
 
 function LaserField.mirrorPoint(layout: Layout, x: number, y: number, z: number): (number, number, number)
@@ -552,14 +579,16 @@ function LaserField.putPair(
 	local e, f = layout.emitters[i], layout.emitters[j]
 	local mx, my = LaserField.mirrorPoint(layout, x, y, z)
 	local b = layout.bounds
-	local low1, high1, ok1 = LaserHeadroom.range(b, e.position, x, y, e.stage, false)
-	local low2, high2, ok2 = LaserHeadroom.range(b, f.position, mx, my, f.stage, false)
-	local low = math.max(low1, low2, lowestZ(layout, i, x, y), lowestZ(layout, j, mx, my))
-	local high = math.min(high1, high2)
+	local hx1, hy1, wLow1, wHigh1 = windowed(layout, i, x, y)
+	local hx2, hy2, wLow2, wHigh2 = windowed(layout, j, mx, my)
+	local low1, high1, ok1 = LaserHeadroom.range(b, e.position, hx1, hy1, e.stage, false)
+	local low2, high2, ok2 = LaserHeadroom.range(b, f.position, hx2, hy2, f.stage, false)
+	local low = math.max(low1, low2, wLow1, wLow2)
+	local high = math.min(high1, high2, wHigh1, wHigh2)
 	local ok = ok1 and ok2 and low <= high
 	if not ok then
 		layout.warn(
-			"a mirrored pair's targets can't both keep the clearance and their lasers' lowest tilt; they are left dark",
+			"a mirrored pair's targets can't both keep the clearance and their lasers' windows; they are left dark",
 			e.id
 		)
 	end
@@ -567,10 +596,10 @@ function LaserField.putPair(
 	ok = ok and LaserField.ahead(layout, i, x, y) and LaserField.ahead(layout, j, mx, my)
 	local mine, theirs = layout.beams[i][k], layout.beams[j][LaserField.mirrorBeam(layout, k, e.beams)]
 	if mine ~= nil then
-		write(mine, x, y, fitted, lit and ok, hit and ok)
+		write(mine, hx1, hy1, fitted, lit and ok, hit and ok)
 	end
 	if theirs ~= nil then
-		write(theirs, mx, my, fitted, lit and ok, hit and ok)
+		write(theirs, hx2, hy2, fitted, lit and ok, hit and ok)
 	end
 end
 
