@@ -7309,13 +7309,14 @@ Wall           Wall01..06 (brief 56, the user: "Wall carries the roof";
                one lift, part of the base, the reveal reading as a flute;
                above it oak halves in lifts round a bronze core showing as
                a reveal, a bronze band in the reveal between lifts; the
-               head running on beside the ring beam to its top. 56
-               built: grade 24, exit 8 (either side of Exit01, 02, 05 and
-               06), arrival 2, arch 7 (on the arch beam), joint 15 (on the
-               joint beams). None at 258, 270, 282 and 288, where the arch
-               merges into the ring beam; Exit10 stands under the arch with
-               no pier either side.
-               Louvres: 345 dark bronze blades (Palette Fin, the house's
+               head running on beside the ring beam to its top. 55
+               built: grade 22, exit 8 (either side of Exit01, 02, 05 and
+               06), arrival 2, arch 8 (on the arch beam), joint 15 (on the
+               joint beams). None at 252, 258, 270, 282 and 288, where the
+               arch merges into the ring beam; Exit09 and Exit10 stand
+               under the arch with no pier either side. Every kind mirrors
+               about the arrival's axis (270).
+               Louvres: 339 dark bronze blades (Palette Fin, the house's
                facade fins), 1.2 studs thick (LOUVRE_T), at the fins'
                pitch (four a bay), on a band set back 3 studs (r 73.91 to
                74.70), from the concourse roof's top (a joint beam's top
@@ -7351,12 +7352,12 @@ Wall           Wall01..06 (brief 56, the user: "Wall carries the roof";
                12 studs of oak on the arch line, the light gate's broad
                white ARCH_LINE under it (3 studs across, centred in its
                depth, one strip a facet).
-               Its underside springs at 6.2 where the foot rings of the
-               towers at GalleryC and GalleryB meet the drum (GUST's at 235.3
-               degrees; SKY GATE's ring ends inside its joint, so that spring
-               sits on the joint's edge at 312.8) and crowns at 13.5 over
-               the arrival, level there; near the crown its top merges into
-               the ring beam's underside.
+               Its underside springs at 6.2 from the arrival-facing edges
+               of GalleryC's and GalleryB's joints, clear of them through
+               the glazing's depth (227.16 and 312.84 degrees, symmetric
+               about the arrival's axis at 270; brief 56 item 67), and
+               crowns at 13.5 over the arrival, level there; near the crown
+               its top merges into the ring beam's underside.
                Arrival piers: 264 and 276, in the archive portal jambs'
                place at their radius, from grade to the ring beam's top,
                tied to it by an oak tie.
@@ -7548,7 +7549,7 @@ Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                well, the deck's openings and their step-offs; without it no
                stadium module builds and the checks give one FAIL naming
                seoul_below.stadium_heads). The towers' side of each joint
-               (face, terrace ends, arch springs) is s4's
+               (face, terrace ends, arch spring points) is s4's
                seoul_towers.joint, used when present, else s4's values
                (GUST and SKY GATE mirrored by answer 109) in
                seoul_stadium.py printing PROVISIONAL lines. Each tower's

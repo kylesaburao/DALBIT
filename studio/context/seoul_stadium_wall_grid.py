@@ -13,7 +13,7 @@ Kinds (KIND_*), in the order they are decided:
   beam's underside: there the arch reads as merged into the ring beam (item 43), so no pier is built under it.
 - KIND_EXIT: at grade, within half a pitch of an open-wall exit's axis (an exit span), so it flanks that exit.
 - KIND_GRADE: every other bearing, at grade.
-A pier within half a pitch of an exit's axis names that exit whatever its kind (the arch piers beside Exit09 and
+A pier within half a pitch of an exit's axis names that exit whatever its kind (the KIND_NONE rows beside Exit09 and
 Exit10 do).
 
 API

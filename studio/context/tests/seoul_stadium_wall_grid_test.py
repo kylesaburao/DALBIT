@@ -29,19 +29,20 @@ import seoul_stadium_wall_grid as grid  # noqa: E402
 
 TOL = 1e-9
 
-# The survey's pier table (section 1), read under items 37 and 43: the arch-span piers stand on the arch beam, 264 and
-# 276 at the arrival, and no pier stands where the arch beam's top (the survey's z0) is less than PIER_MIN_RISE under
-# the ring beam's underside (55.0): 258 at 54.1, 270 at 57.0, 282 at 55.1 and 288 at 52.8 studs.
+# The pier table under items 37, 43 and 67 (the arch springing from the joint edges, symmetric about 270): the
+# arch-span piers stand on the arch beam, 264 and 276 at the arrival, and no pier stands where the arch beam's top is
+# less than PIER_MIN_RISE under the ring beam's underside (55.0): 252 and 288 at 52.76, 258 and 282 at 55.12 and 270
+# at 57.0 studs. Every kind mirrors about the arrival's axis.
 SURVEY_EXITS = {12: "Exit01", 18: "Exit01", 42: "Exit02", 48: "Exit02", 132: "Exit05", 138: "Exit05",
                 162: "Exit06", 168: "Exit06", 252: "Exit09", 258: "Exit09", 282: "Exit10", 288: "Exit10"}
 SURVEY_JOINTS = {deg: ("GalleryA", "NEEDLE") for deg in (78, 84, 90, 96, 102)}
 SURVEY_JOINTS.update({deg: ("GalleryC", "GUST") for deg in (198, 204, 210, 216, 222)})
 SURVEY_JOINTS.update({deg: ("GalleryB", "SKY GATE") for deg in (318, 324, 330, 336, 342)})
 SURVEY_ARRIVAL = (264, 276)
-SURVEY_ARCH = (240, 246, 252, 294, 300, 306, 312)
-SURVEY_NONE = (258, 270, 282, 288)
-SURVEY_COUNTS = {grid.KIND_GRADE: 24, grid.KIND_EXIT: 8, grid.KIND_ARRIVAL: 2, grid.KIND_ARCH: 7,
-                 grid.KIND_JOINT: 15, grid.KIND_NONE: 4}
+SURVEY_ARCH = (228, 234, 240, 246, 294, 300, 306, 312)
+SURVEY_NONE = (252, 258, 270, 282, 288)
+SURVEY_COUNTS = {grid.KIND_GRADE: 22, grid.KIND_EXIT: 8, grid.KIND_ARRIVAL: 2, grid.KIND_ARCH: 8,
+                 grid.KIND_JOINT: 15, grid.KIND_NONE: 5}
 
 # The stand-in spans and arch for the pure cases (archive degrees and metres)
 FAKE_HALF_DEG = 1.0       # an exit's half-angle
