@@ -31,6 +31,8 @@
 --   member    -- whether emitter i takes part in the shape being drawn (select below); a scratch the shapes reuse
 --   windows   -- each emitter's aim window (a Window: its aim span, LaserAimWorld's Span), absent for an emitter
 --             -- without one; put and putPair hold a target to it (brief 55 items 30 and 31)
+--   shift     -- the frame's hold step (Frame.shift) while a shape draws, 0 otherwise; LaserDraw.draw sets it for the
+--             -- call, and put and putPair slide an edge-held beam by it (brief 55 item 31)
 -- A Frame is one moment of a shape: bar (bars into the shape, fractional), length (the shape's bars), beat (the beat in
 -- its bar, fractional), barBeats, turnBars (bars per turn, item 34: turnBars below), chaseStep (a chase's step as a
 -- share of a bar, item 27), meet (the meeting point, item 35: meetPoint below), energy (0 to 1), hold and holdBeats (the
@@ -67,13 +69,20 @@
 --   LaserField.put(layout, i, k, x, y, z, lit, hit, roof)
 --     emitter i's beam k at the target held to its window's nearest edge (brief 55 items 30, "Lift to lowest tilt", and
 --     31): its plan point into the window's pan (held), then its height fitted by LaserHeadroom (roof: a roof beam,
---     item 40) within the heights the window's Low and High give at that point, so the beam stays lit at the edge;
---     a target that can't keep both the clearance and the window (the clearance wins), or a dead emitter, is
---     written unlit, the first warned with the emitter's id; a target behind the emitter (ahead, before the hold) is
---     written unlit
+--     item 40) within the heights the window's Low and High give at that point, so the beam stays lit at the edge.
+--     A held beam slides along the edge it is held to by layout.shift times the fan's beam gap (Shapes.Fan.Spread
+--     over FanBeams' gaps): turned about the lens along Low or High, raised along the pan's edge, then held and
+--     fitted again, so it steps at each hold (item 19). A non-roof target whose window's Low rises over the ring
+--     rig's lowest underside before it is pulled in along its plan line to the run where the Low meets the
+--     underside, so the beam ends lit on the ring steel (item 8). A target that still can't keep both the clearance
+--     and the window (the clearance wins), or a dead emitter, is written unlit, the first warned (Reason.Dark) with
+--     the emitter's id; a target behind the emitter (ahead, on the target as given) is written unlit
 --   LaserField.putPair(layout, i, k, x, y, z, lit, hit)
---     put for primary i, and its partner's mirrored beam at the mirror image, each held into its window's pan, both
---     at one height that holds for both (each one's clearance and window), both unlit when either target is behind its emitter; put alone when the partner isn't a member
+--     put for primary i, and its partner's mirrored beam at the mirror image, each held, slid (the partner's the
+--     mirror's way) and pulled in as put's, both at one height that holds for both (each one's clearance and
+--     window), warned with Reason.PairDark when none does; both unlit when either target is behind its emitter; put
+--     alone when the partner isn't a member
+--   LaserField.Reason                                 the warnings' reasons: Dark (put), PairDark (putPair)
 --   LaserField.dark(layout, i, k)                     emitter i's beam k dark, and its partner's mirrored beam when the
 --                                                    partner is a member (a mirrored shape's beams outside a fan)
 --   LaserField.mirrorPoint(layout, x, y, z) -> (x, y, z)    the mirror image of a point by the rig's rule
@@ -197,6 +206,7 @@ export type Layout = {
 	groupTop: { number },
 	meetZ: number,
 	windows: { [number]: Window },
+	shift: number,
 	anchors: Anchors,
 	bounds: LaserHeadroom.Bounds,
 	across: boolean,
@@ -214,6 +224,12 @@ local TIE_SHARE = 1e-6
 local PHASE = LaserNames.Phase
 
 local LaserField = {}
+
+-- the reasons put and putPair warn with when a beam is left dark
+LaserField.Reason = table.freeze({
+	Dark = "a beam's target can't keep both the clearance and its laser's window; it is left dark",
+	PairDark = "a mirrored pair's targets can't both keep the clearance and their lasers' windows; they are left dark",
+})
 
 -- the live emitters' indices in azimuth order about a point (ties by id, so the order is the same every run)
 local function byAzimuth(emitters: { Emitter }, indices: { number }, azimuth: { number })
@@ -388,6 +404,7 @@ function LaserField.layout(
 		groupTop = {},
 		meetZ = anchors.stage.z,
 		windows = if windows ~= nil then windows else {},
+		shift = 0,
 		anchors = anchors,
 		bounds = LaserHeadroom.bounds(anchors, rig.Clearance),
 		across = across,
@@ -507,16 +524,84 @@ function LaserField.held(window: Window, from: Point, x: number, y: number): (nu
 	return from.x + run * math.cos(yaw), from.y + run * math.sin(yaw)
 end
 
--- emitter i's target plan point held into its window's pan, and the heights its window's Low and High allow there
-local function windowed(layout: Layout, i: number, x: number, y: number): (number, number, number, number)
+-- the heights emitter i's beam to the plan point (x, y) may end at: LaserHeadroom's range met with the heights its
+-- window's Low and High give there; ok false when none
+local function heights(layout: Layout, i: number, x: number, y: number, roof: boolean): (number, number, boolean)
+	local e = layout.emitters[i]
+	local low, high, ok = LaserHeadroom.range(layout.bounds, e.position, x, y, e.stage, roof)
+	local w = layout.windows[i]
+	if w ~= nil then
+		local p = e.position
+		local run = math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2)
+		low, high = math.max(low, p.z + math.tan(w.low) * run), math.min(high, p.z + math.tan(w.high) * run)
+	end
+	return low, high, ok and low <= high
+end
+
+-- the slide of a held beam along its window's edge at the frame's hold step (brief 55 item 31): the hold step's shift
+-- (layout.shift, LaserField.holdShift) times the fan's beam gap, radians; sign -1 turns it the mirror's way
+local function slideAngle(layout: Layout, sign: number): number
+	local t = layout.tuning
+	return sign * layout.shift * math.rad(t.Fan.Spread) / math.max(t.FanBeams - 1, 1)
+end
+
+-- a deck target past where its window's Low rises over the ring rig's lowest underside (brief 55 item 31, the rule's
+-- "non-roof beams end at or under the rig"): the plan point pulled in along its line to the run where the Low meets
+-- the underside, and the heights there with the Low taken as the underside itself; as given when that doesn't apply
+local function pulledIn(layout: Layout, i: number, x: number, y: number): (number, number, number, number, boolean)
+	local e, w, rigLow = layout.emitters[i], layout.windows[i], layout.bounds.rigLow
+	local p = e.position
+	local tanLow = if w ~= nil then math.tan(w.low) else 0
+	local run = math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2)
+	if w == nil or rigLow == nil or p.z >= rigLow or tanLow <= 0 or p.z + tanLow * run <= rigLow then
+		local low, high, ok = heights(layout, i, x, y, false)
+		return x, y, low, high, ok
+	end
+	local share = (rigLow - p.z) / tanLow / run
+	local px, py = p.x + (x - p.x) * share, p.y + (y - p.y) * share
+	local low, high, ok = LaserHeadroom.range(layout.bounds, p, px, py, e.stage, false)
+	low, high = math.max(low, rigLow), math.min(high, p.z + math.tan(w.high) * run * share)
+	return px, py, low, high, ok and low <= high
+end
+
+-- emitter i's target held to its window's nearest edge (brief 55 items 30 and 31): its plan point into the pan
+-- (held); a target held past Low or High turned along that edge by the slide, and one held past the pan raised along
+-- it (rise: the height may slide), so a held beam steps at each hold; a non-roof target the rig's underside and the
+-- Low can't both hold pulled in; returns the plan point, its height (z, slid) and the heights it may take
+local function target(
+	layout: Layout,
+	i: number,
+	x: number,
+	y: number,
+	z: number,
+	roof: boolean,
+	sign: number,
+	rise: boolean
+): (number, number, number, number, number, boolean)
 	local w = layout.windows[i]
 	if w == nil then
-		return x, y, -math.huge, math.huge
+		local low, high, ok = heights(layout, i, x, y, roof)
+		return x, y, z, low, high, ok
 	end
 	local p = layout.emitters[i].position
 	local hx, hy = LaserField.held(w, p, x, y)
+	local panHeld = hx ~= x or hy ~= y
+	local low, high, ok = heights(layout, i, hx, hy, roof)
+	local slide = slideAngle(layout, sign)
+	if slide ~= 0 and (not ok or z < low or z > high) then
+		local yaw = math.atan2(hy - p.y, hx - p.x) + slide
+		local run = math.sqrt((hx - p.x) ^ 2 + (hy - p.y) ^ 2)
+		hx, hy = LaserField.held(w, p, p.x + run * math.cos(yaw), p.y + run * math.sin(yaw))
+		low, high, ok = heights(layout, i, hx, hy, roof)
+	end
 	local run = math.sqrt((hx - p.x) ^ 2 + (hy - p.y) ^ 2)
-	return hx, hy, p.z + math.tan(w.low) * run, p.z + math.tan(w.high) * run
+	if slide ~= 0 and rise and panHeld and run > 0 then
+		z = p.z + run * math.tan(math.atan2(z - p.z, run) + slide)
+	end
+	if not ok and not roof then
+		hx, hy, low, high, ok = pulledIn(layout, i, hx, hy)
+	end
+	return hx, hy, z, low, high, ok
 end
 
 function LaserField.put(
@@ -535,14 +620,11 @@ function LaserField.put(
 	if b == nil then
 		return
 	end
-	local hx, hy, wLow, wHigh = windowed(layout, i, x, y)
-	local low, high, ok = LaserHeadroom.range(layout.bounds, e.position, hx, hy, e.stage, roof)
-	low, high = math.max(low, wLow), math.min(high, wHigh)
-	ok = ok and low <= high
+	local hx, hy, slid, low, high, ok = target(layout, i, x, y, z, roof, 1, true)
 	if not ok then
-		layout.warn("a beam's target can't keep both the clearance and its laser's window; it is left dark", e.id)
+		layout.warn(LaserField.Reason.Dark, e.id)
 	end
-	local fitted = if ok then math.clamp(z, low, high) else z
+	local fitted = if ok then math.clamp(slid, low, high) else z
 	local front = LaserField.ahead(layout, i, x, y)
 	write(b, hx, hy, fitted, lit and ok and front and layout.live[i], hit and ok and front)
 end
@@ -576,23 +658,19 @@ function LaserField.putPair(
 		LaserField.put(layout, i, k, x, y, z, lit, hit, false)
 		return
 	end
-	local e, f = layout.emitters[i], layout.emitters[j]
+	local e = layout.emitters[i]
 	local mx, my = LaserField.mirrorPoint(layout, x, y, z)
-	local b = layout.bounds
-	local hx1, hy1, wLow1, wHigh1 = windowed(layout, i, x, y)
-	local hx2, hy2, wLow2, wHigh2 = windowed(layout, j, mx, my)
-	local low1, high1, ok1 = LaserHeadroom.range(b, e.position, hx1, hy1, e.stage, false)
-	local low2, high2, ok2 = LaserHeadroom.range(b, f.position, hx2, hy2, f.stage, false)
-	local low = math.max(low1, low2, wLow1, wLow2)
-	local high = math.min(high1, high2, wHigh1, wHigh2)
+	-- a reflection (Across) turns the partner's slide the other way, a half turn (Round) keeps it; the pair shares one
+	-- height, so the partner raises it only when the primary's didn't
+	local hx1, hy1, z1, low1, high1, ok1 = target(layout, i, x, y, z, false, 1, true)
+	local hx2, hy2, z2, low2, high2, ok2 =
+		target(layout, j, mx, my, z1, false, if layout.across then -1 else 1, z1 == z)
+	local low, high = math.max(low1, low2), math.min(high1, high2)
 	local ok = ok1 and ok2 and low <= high
 	if not ok then
-		layout.warn(
-			"a mirrored pair's targets can't both keep the clearance and their lasers' windows; they are left dark",
-			e.id
-		)
+		layout.warn(LaserField.Reason.PairDark, e.id)
 	end
-	local fitted = if ok then math.clamp(z, low, high) else z
+	local fitted = if ok then math.clamp(z2, low, high) else z
 	ok = ok and LaserField.ahead(layout, i, x, y) and LaserField.ahead(layout, j, mx, my)
 	local mine, theirs = layout.beams[i][k], layout.beams[j][LaserField.mirrorBeam(layout, k, e.beams)]
 	if mine ~= nil then

@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the laser engine's clearance rule and shared field (studio/club/client/Show/Laser/LaserHeadroom.luau
--- and LaserField.luau, brief 51 items 6, 26, 34, 35, 40, 46 and 69), on the rig fixture's anchors
+-- and LaserField.luau, brief 51 items 6, 26, 34, 35, 40, 46 and 69; brief 55 item 31's hold), on the rig fixture's anchors
 -- (studio/club/tests/show/fixtures/laserrig.luau), the real stadium plan's lasers and Kit's Rig and
 -- LaserEngine.Shapes. Each check names the failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_headroom.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/LaserHeadroom.luau studio/club/client/Show/Laser/LaserField.luau studio/club/client/Show/Laser/LaserAimWorld.luau
@@ -382,6 +382,76 @@ do
 		"ECLIPSE: a point beside the axis mirrors across it"
 	)
 	check(LaserField.mirrorBeam(layout, 1, 5) == 5, "ECLIPSE: a reflected fan's first beam is its partner's last")
+end
+
+-- the hold on the live stadium rig (brief 55 item 31): a target past its laser's pan slides along the pan's edge at each
+-- hold step and stays inside the span (catches a held beam left still across a hold, item 19), and a Deck target whose
+-- window's Low rises over the ring rig's lowest underside is pulled in along its line to that underside and lit
+-- (catches the deck's far targets left dark)
+do
+	local outcome = LaserEngine.rig(LaserVenueInput.stadium(SeoulPlan, Kit, Kit.ShowVenues.hanmadang.Id, noWarn))
+	assert(outcome.ok, "the engine refused the stadium")
+	local rig = outcome.value
+	local layout = rig.layout
+	local said = 0
+	layout.warn = function()
+		said += 1
+	end
+	local deck: number?
+	for _, i in layout.order do
+		if deck == nil and layout.emitters[i].aim == NAMES.Aim.Deck and layout.windows[i] ~= nil then
+			deck = i
+		end
+	end
+	assert(deck ~= nil, "the stadium has no live Deck laser with a window")
+	local i: number = deck
+	local w = layout.windows[i]
+	local p = layout.emitters[i].position
+	local rigLow = LaserHeadroom.rigUnder(layout.bounds) :: number
+	LaserField.select(layout, nil)
+	-- past the pan: half a pan beyond its edge, at the run where the Low meets the underside, mid-height
+	local edge = (rigLow - p.z) / math.tan(w.low) / 2
+	local yaw = w.centre + w.pan * 3 / 2
+	local x, y = p.x + edge * math.cos(yaw), p.y + edge * math.sin(yaw)
+	local z = p.z + edge * math.tan((w.low + w.high) / 2)
+	local seen: { { number } } = {}
+	for hold = 0, 1 do
+		layout.shift = LaserField.holdShift(TUNING, hold)
+		LaserField.put(layout, i, 1, x, y, z, true, false, false)
+		local b = layout.beams[i][1]
+		local inside = LaserDraw.aim(rig, i, b)
+		table.insert(seen, { b.x, b.y, b.z, if b.lit and inside then 1 else 0 })
+	end
+	local a, b = seen[1], seen[2]
+	check(
+		a[4] == 1 and b[4] == 1 and (a[1] ~= b[1] or a[2] ~= b[2] or a[3] ~= b[3]),
+		"a target past the pan stays lit at the edge and slides along it from one hold to the next"
+	)
+	-- far past where the Low meets the underside, straight ahead: pulled in to it and lit on the steel
+	layout.shift = 0
+	local far = 4 * (rigLow - p.z) / math.tan(w.low)
+	LaserField.put(
+		layout,
+		i,
+		1,
+		p.x + far * math.cos(w.centre),
+		p.y + far * math.sin(w.centre),
+		p.z,
+		true,
+		false,
+		false
+	)
+	local d = layout.beams[i][1]
+	local run = math.sqrt((d.x - p.x) ^ 2 + (d.y - p.y) ^ 2)
+	check(
+		d.lit
+			and LaserDraw.aim(rig, i, d)
+			and math.abs(d.z - rigLow) < ROUND
+			and math.abs(run - (rigLow - p.z) / math.tan(w.low)) < ROUND
+			and said == 0,
+		"a Deck target past where its Low meets the ring rig's underside is pulled in to it and stays lit"
+	)
+	layout.shift = 0
 end
 
 -- no random source in the laser path (item 66)
