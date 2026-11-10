@@ -852,6 +852,7 @@ local GUARDED = { "Detail", "Joint" }
 -- values changed on purpose, each with its DECISIONS row
 local CHANGED = {
 	["Kit.Detail.INLAY_STEP"] = "COPLANAR_SET: an inlay or a top's ring stands past COPLANAR_TOL (DECISIONS 5j-40)",
+	["Kit.Detail.FLASH_MAX_RATE"] = "removed: no reader once ECLIPSE's lasers run on the engine (brief 55 item 28)",
 }
 -- A table key (a Palette entry keying Kit.Food.Models.Banchan.Kind, say) is a different object in each load, so it
 -- matches the other Kit's one key whose contents are deep-equal; none or several is a difference, named by content.
@@ -921,7 +922,9 @@ local function compareKits(base, kit, changed, sections)
 	local diffs = {}
 	local function same(a, b, path, seen)
 		if type(a) ~= type(b) then
-			table.insert(diffs, path)
+			if not changed[path] then -- a value removed or retyped on purpose is listed in changed too
+				table.insert(diffs, path)
+			end
 			return
 		end
 		if type(a) == "table" then
