@@ -3,8 +3,10 @@
 line's rows (one span, LINE_REVEAL clear, rows above the top or beside the beam left out), the beam's boxes with and
 without a channel (a short stretch past it left open, a channel to the beam's bottom raising), the knee brace's cut
 ends (each wedge square at its corner, its far points on the beam's underside and on the plate), the plates' four caps
-one diameter in, bearer_of without a return, on another tower and without the line's rows (a NOTE), and on the plan
-core's real ctx a bearer on SKY GATE's nose facet with a line crossing its tip: its geometry, plates and channel
+one diameter in, bearer_of without a return, on another tower and without the line's rows (a NOTE), tip_line's band
+row, and on the plan
+core's real ctx a bearer on SKY GATE's nose facet with a line crossing it short of the tip: its geometry, plates and
+channel
 checks pass and build() lays part_count rows. Run from the repo root:
     python3 studio/context/tests/seoul_towers_roof_brace_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -30,7 +32,7 @@ EPS = 1e-9
 TIP_TOWER, TIP_FACET = "SkyGate", 1    # the user's: the bearer stands on SKY GATE's nose facet
 TIP_DECK, TIP_OUT = 105.0, 29.0        # the stub return's deck line and its tip's distance out from the facet
 TIP_SECTION = (RD.EDGE_W, RD.EDGE_H)
-LINE_PAST = 2.0                        # the stub line crosses the beam this far past the tip, at LINE_DEG to it
+LINE_BACK = 1.5                        # the stub line crosses the beam this far short of the tip, at LINE_DEG to it
 LINE_DEG, LINE_LEN = 45.0, 6.0
 
 
@@ -122,7 +124,7 @@ class Roof:
     def roof_tip_line(self, ctx):
         under = TIP_DECK - TIP_SECTION[1]
         k, _, _, out = RB._facet(self.tower, self.tip, under)
-        c = (self.tip[0] + out[0] * LINE_PAST, self.tip[1] + out[1] * LINE_PAST)
+        c = (self.tip[0] - out[0] * LINE_BACK, self.tip[1] - out[1] * LINE_BACK)
         deg = math.degrees(math.atan2(out[1], out[0])) + LINE_DEG
         return [strip(c, deg, LINE_LEN, RD.EDGE_LIGHT_W, under - RD.EDGE_LIGHT_T, under)]
 
@@ -167,9 +169,16 @@ def check_bearer(ctx):
     rows = ctx.rows()
     RB.build(rows, b, 0, rows.model("Probe"))
     report(rows.count() == RB.part_count(b), f"build: {rows.count()} rows (part_count {RB.part_count(b)})")
-    report(raises(lambda: RB.bearer(tower, (tip[0], tip[1], 80.0 + TIP_SECTION[1] + RD.TOWER_EDGE_H / 2),
+    floor = next(z for _, z in ST.floor_lines(tower) if z > ST.LOBBY_TOP + RD.TOWER_EDGE_H)
+    report(raises(lambda: RB.bearer(tower, (tip[0], tip[1], floor + TIP_SECTION[1] + RD.TOWER_EDGE_H / 2),
                                     TIP_SECTION, [], RD)),
-           "bearer: a beam plate on a floor line raises")
+           f"bearer: a beam plate on the floor line at {floor} raises")
+    band = SimpleNamespace(a=(0.0, 0.0, 5.0), b=(10.0, 0.0, 5.0), under=4.9, half_w=0.3, depth=0.2)
+    poly, z0, z1 = RB._band_row(band)
+    report(sorted(poly) == [(0.0, -0.3), (0.0, 0.3), (10.0, -0.3), (10.0, 0.3)] and (z0, z1) == (4.9, 4.9 + 0.2)
+           and RB.tip_line(ctx, SimpleNamespace(), TIP_TOWER) is None,
+           "tip_line: a line band as one row, half_w each side, its underside up its depth; none from a roof giving "
+           "neither roof_tip_line nor an edge plan")
 
 
 def main():
