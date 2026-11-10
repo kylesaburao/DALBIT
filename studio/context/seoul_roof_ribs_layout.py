@@ -695,9 +695,11 @@ class Builder:
         inner = sorted((s, n) for s, n in run.stations if run.a < s < run.b)
         ss, at = stations.stations(self.sh, r, run, inner, self.sz)
         frames = _centred([_frame(self.sh, _xy(r, s0), _xy(r, s1)) for s0, s1 in zip(ss, ss[1:])], self.sz.h)
-        moved = None if not again else stations.past_end(self.sh, self.sz, (self.members.placed, self.slack), run,
-                                                          (ss, frames))
-        if moved is not None:   # an end stops past its station over S: the run follows S out to it (once)
+        sid, owner = RIB_ID % (r.lobe, r.family, r.index), (C_RIB, r.lobe, r.family * FAMILY_STRIDE + r.index)
+        moved = None if not again else stations.past_end(
+            self.sh, self.sz, (self.members.placed, self.slack), run, (ss, frames),
+            lambda f, stop, high: self.fill(f, stop, high, sid, owner)[1])
+        if moved is not None:   # an end stands over S past its station: the run follows S out to it (once)
             self.run(r, moved, False)
             return
         for number, m in at.items():
@@ -711,8 +713,6 @@ class Builder:
             p0, p1 = pieces[k], pieces[k + 1]
             assert p0 is not None and p1 is not None
             pieces[k], pieces[k + 1] = p0._replace(hi=p0.hi - back0), p1._replace(lo=back1)
-        sid = RIB_ID % (r.lobe, r.family, r.index)
-        owner = (C_RIB, r.lobe, r.family * FAMILY_STRIDE + r.index)
         extras: list[Part] = []
         face_joints: list[tuple[int, bool, Plane]] = []
         for high, end in ((False, run.start), (True, run.end)):
