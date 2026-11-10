@@ -38,10 +38,12 @@
 --     than its step's;
 --   - each stretch's epochs (LaserDraw's contract): consecutive stretches keep one epoch while their hero and accent
 --     shapes are the same, and take a new one where either changes; the burst's star beat, its sunburst and a build's
---     sweep bar take their own. Between tracks, each REDUCE MOTION stretch and each forceable shape have epochs apart from the stretches'.
+--     sweep bar take their own. Between tracks, each REDUCE MOTION stretch and each forceable shape have epochs apart
+--     from the stretches'.
 -- REDUCE MOTION's stretches (item 52) take the score's reduced slots, a still ceiling. Between tracks: the score's
 -- Between look, faint (BetweenLevel; item 56). Every shape is forceable (ctx.force; items 39 and 53), thinned to the
--- cap; a force naming no shape takes the stretch's own at its level, else its menu's first at that level.
+-- cap (a roof shape one beam per laser, brief 55 item 27); a force naming no shape takes the stretch's own at its
+-- level, else its menu's first at that level.
 -- Flash onsets (items 55 and 61): every beat where a drawn beam's hit starts or moves to another beam in a stretch
 -- with white hits, found by LaserFrame.hitAt on a grid of half a hit; onsets(engine, ...) appends them in the form
 -- Show/Lasers.onsets gives the room's flash guard ({ id, time, priority, emitters }, id "<shape>:<beat>", emitters the
@@ -205,7 +207,9 @@ local function newLayer(
 	return table.freeze(layer)
 end
 
--- a hero layer of a shape at its level, its members capped to count lasers and the beam cap left
+-- a hero layer of a shape at its level, its members capped to count lasers and the beam cap left; a roof shape under a
+-- cap lights one beam per laser (brief 55 items 25 and 27: a forced, reduced or between roof shape), the uncapped burst
+-- its whole fans
 local function layerOf(
 	rig: Rig,
 	level: string,
@@ -219,9 +223,10 @@ local function layerOf(
 	if found == nil or #found.members == 0 then
 		return nil
 	end
-	local most = math.max(1, found.perEmitter)
+	local oneBeam = whole(level, shape) and beams < math.huge
+	local most = if oneBeam then 1 else math.max(1, found.perEmitter)
 	local members = fit(rig.layout, level, shape, found.members, math.min(count, beams // most))
-	return newLayer(level, shape, table.clone(members), colour, bright, LAYERS.Hero, false)
+	return newLayer(level, shape, table.clone(members), colour, bright, LAYERS.Hero, oneBeam)
 end
 
 -- a slot's hero colour role (the score sets it on every lit slot)

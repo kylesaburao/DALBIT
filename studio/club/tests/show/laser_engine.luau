@@ -40,7 +40,8 @@
 --   - builds (brief 55 item 18): a fan or group shape, within the cap (the beam limits above); drops alone may light a
 --     venue-wide shape on every laser, to the cap;
 --   - drops (items 1 and 29, brief 55 item 25), on every track of each venue's lists: a drop's hero lights beams, its
---     accent keeps within Engine.AccentShare of the cap, and a roof hero lights one beam per laser within the cap;
+--     accent keeps within Engine.AccentShare of the cap, and a roof hero lights one beam per laser within the cap, as a
+--     forced roof shape does (brief 55 item 27);
 --   - bar lines (items 16, 41 and 92): the hero and accent shapes change only on bar lines (the burst's star to sunburst
 --     on its second beat aside); Out.epoch changes only where the shapes may (bar lines and the burst's turn), and
 --     wherever they do; BeamOut.layer names the layer that lit each beam; a STAFF force's start and end move the epoch;
@@ -665,6 +666,13 @@ for _, venue in VENUES do
 	for _, key in allTracks(venue) do
 		local engine = compile(venue, key)
 		roofHeroes += dropFaults(venue.rig, engine, key, bad)
+		-- a forced roof shape (brief 55 item 27) is one beam per laser of its core, within the cap
+		for shape in ROOF do
+			local forced = engine.forced[LaserDraw.key(LEVEL.Venue, shape)]
+			if forced == nil or not forced.oneBeam or #forced.members == 0 or #forced.members > venue.rig.cap then
+				table.insert(bad, `{key} forced {shape}`)
+			end
+		end
 		for _, step in engine.steps do
 			drops += if step.phase == LaserNames.Phase.Drop then 1 else 0
 		end
@@ -672,7 +680,7 @@ for _, venue in VENUES do
 	print(`INFO {venue.name}: {drops} drop stretches, {roofHeroes} with a roof hero`)
 	check(
 		#bad == 0,
-		`{venue.name}: a drop's hero lights beams, its accent within AccentShare of the cap, a roof hero one beam per laser{named(
+		`{venue.name}: a drop's hero lights beams, its accent within AccentShare of the cap, a roof hero or force one beam per laser{named(
 			bad
 		)}`
 	)
