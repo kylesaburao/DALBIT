@@ -252,17 +252,17 @@ def _roof_lines(ctx: Any, dec: Decoded, fam: dict[str, list[int]]) -> list[Check
     rest = [c for c in fam if c not in (forks.FAMILY.TOP_SHOE, forks.FAMILY.TOP_SEAT)]
     under = collections.Counter(c for c in rest for s in _solids(dec, fam[c], forks.STADIUM)
                                 if least_distance([s], lit, forks.LINE_REVEAL) < forks.LINE_REVEAL)
-    need = forks.LINE_REVEAL - forks.JOINT_TOL
+    need = forks.LINE_REVEAL - redges.FIT_TOL   # the reveal less only the rows' rounding
     return [(len(apart) == 0, PREFIX + "every shoe touches its mouth's edge beam (%d of %d apart: %s)" % (
                 len(apart), len(shoes), sorted(apart)[:MAX_LISTED])),
             (len(deep) == 0, PREFIX + "no shoe reaches into the edge beam past %g (deepest %.4f; %d over: %s)" % (
                 forks.JOINT_TOL, worst, len(deep), sorted(deep)[:MAX_LISTED])),
             (off_line >= need, PREFIX + "every shoe row clear of the edge beams' light line, its fills and the uplight "
-             "housings by LINE_REVEAL %g, within %g (least %.4f over %d line rows): the line runs on through each "
-             "shoe's slot (item 41)" % (forks.LINE_REVEAL, forks.JOINT_TOL, off_line, len(line))),
+             "housings by LINE_REVEAL %g, less the rows' rounding %g (least %.4f over %d line rows): the line runs on "
+             "through each shoe's slot (item 41)" % (forks.LINE_REVEAL, redges.FIT_TOL, off_line, len(line))),
             (off_front >= need, PREFIX + "no shoe or top seat row in front of a line light: each LINE_REVEAL %g, "
-             "within %g, off the space %g under each Soffit-lit strip's lit face (least %.4f over %d lit strips)" % (
-                 forks.LINE_REVEAL, forks.JOINT_TOL, forks.FRONT_DEPTH, off_front, len(lit))),
+             "less the rows' rounding %g, off the space %g under each Soffit-lit strip's lit face (least %.4f over %d "
+             "lit strips)" % (forks.LINE_REVEAL, redges.FIT_TOL, forks.FRONT_DEPTH, off_front, len(lit))),
             (INFO, PREFIX + "other fork rows under a line light within that space: %s" % (
                 ", ".join("%s %d" % kv for kv in sorted(under.items())) or "none"))]
 

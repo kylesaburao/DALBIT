@@ -201,6 +201,10 @@ def test_fork_clearance():
     check(ok, "a shoe the line's reveal off a mouth's light line passes: " + msg)
     check(not passes(rc.clearance_lines([trim], [peer((20, 0, 96), fr.PEER_FORK_SHOE)], VF), fr.LBL_SHOE_TRIM)[0],
           "a shoe touching a mouth's light line fails")
+    short = edges.LINE_REVEAL - 2 * edges.FIT_TOL   # past the rows' rounding, still over JOINT_TOL
+    check(not passes(rc.clearance_lines([trim], [peer((20, 0, 96 - short), fr.PEER_FORK_SHOE)], VF),
+                     fr.LBL_SHOE_TRIM)[0], "a shoe %g off a mouth's light line fails: the reveal's only slack is the "
+          "rows' rounding (FIT_TOL)" % short)
     check(passes(rc.clearance_lines([rib], [peer((-50, 0, 87), fr.PEER_FORK)], VF), fr.LBL_RIB)[0],
           "a branch 9 under a rib passes the rib clearance 8")
     check(not passes(rc.clearance_lines([rib], [peer((-50, 0, 89), fr.PEER_FORK_SHOE)], VF), fr.LBL_RIB)[0],
