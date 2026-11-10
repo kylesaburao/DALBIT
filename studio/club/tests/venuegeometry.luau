@@ -14,13 +14,13 @@
 --     section's djSets yaw, every gate is its entrance record raised by Root.z, the derived Lane and Step are the
 --     rule's numbers and every walk between the sets keeps to the walk band; and the stage's whole data path runs with
 --     no warning: the venue (ClubLifeVenue.new), the crowd
---     (VenueRun.crowd), the cast in SeoulLookData's DJ looks, the DJs' data (VenueRun.djs) and a VenueDjs runner on
+--     (VenueRun.crowd), the cast in RaveLookData's DJ looks, the DJs' data (VenueRun.djs) and a VenueDjs runner on
 --     fake adapters.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...
 local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local SeoulPlan = require("../../context/SeoulPlan")
-local SeoulLookData = require("../SeoulLookData")
+local RaveLookData = require("../RaveLookData")
 local ClubNames = require("../client/ClubNames")
 local VenueNames = require("../client/VenueNames")
 local KeyedRandom = require("../client/Show/KeyedRandom")
@@ -321,13 +321,13 @@ test("the stadium's whole data path runs with no warning", function()
 	})
 	check(crowd ~= nil, "the crowd: " .. tostring(whyCrowd))
 	check(#(crowd :: VenueRun.CrowdData).spots >= HANMADANG.Crowd.Counts.Full, "a spot for every dancer at Full")
-	local function nameOf(look: SeoulLookData.Look): string
+	local function nameOf(look: RaveLookData.Look): string
 		return look.name
 	end
-	local cast, missing = VenueRun.cast(HANMADANG.Djs.Cast, SeoulLookData.DJ_LOOKS, nameOf)
+	local cast, missing = VenueRun.cast(HANMADANG.Djs.Cast, RaveLookData.DJ_LOOKS, nameOf)
 	eq(#missing, 0, "every cast name is a DJ look")
 	check(cast ~= nil, "the cast")
-	eq(1 + #(cast :: VenueRun.Cast<SeoulLookData.Look>).Hype, HANMADANG.Djs.Count, "Djs.Count is the cast")
+	eq(1 + #(cast :: VenueRun.Cast<RaveLookData.Look>).Hype, HANMADANG.Djs.Count, "Djs.Count is the cast")
 	local walk = assert(VenueGeometry.walk(HANMADANG.Djs, g))
 	local values = table.clone(HANMADANG.Djs)
 	values.Lane, values.Step = walk.Lane, walk.Step
@@ -335,12 +335,12 @@ test("the stadium's whole data path runs with no warning", function()
 		id = HANMADANG.Id,
 		djs = values,
 		geometry = g,
-		cast = cast :: VenueRun.Cast<SeoulLookData.Look>,
+		cast = cast :: VenueRun.Cast<RaveLookData.Look>,
 		lists = v.lists,
 		rotation = Kit.ShowVenueRotation,
 	})
 	check(data ~= nil, "the DJs' data: " .. tostring(whyDjs))
-	local d = data :: VenueRun.DjData<SeoulLookData.Look>
+	local d = data :: VenueRun.DjData<RaveLookData.Look>
 	local spawned = 0
 	local runner, reason = VenueDjs.new({
 		id = d.id,
@@ -356,7 +356,7 @@ test("the stadium's whole data path runs with no warning", function()
 			enabled = function(): boolean
 				return true
 			end,
-			spawn = function(_look: SeoulLookData.Look, _at: Point, _yaw: number, _playing: boolean): { [string]: any }
+			spawn = function(_look: RaveLookData.Look, _at: Point, _yaw: number, _playing: boolean): { [string]: any }
 				spawned += 1
 				return {}
 			end,

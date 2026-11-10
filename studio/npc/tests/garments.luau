@@ -3,9 +3,10 @@
 -- CFrame.Angles is X then Y then Z, lookAt's -Z faces the target, fromMatrix's Z is X x Y). It checks what a Studio
 -- build would only show: every piece a positive, finite size, welded to a rig part where it stands (Part0's CFrame
 -- times C0), near that part, massless and without collision, in a colour Kit.Npc.Garments names; and the wedge
--- triangles (HEXA's facets, the hoodie's pocket sides) landing on their corners. How a garment looks is the outfit
--- look-check's (captures in Studio). Kit comes in as source text with the stubs' host (kitload.luau loads it), Plan
--- straight from studio/build. Run from the repo root:
+-- triangles (HEXA's facets, the hoodie's pocket sides) landing on their corners; and the light lines (brief 58): one
+-- thin line per kind in Kit.Palette.LedWhite, its rods joined end to end, where its placement says. How a garment looks
+-- is the outfit look-check's (captures in Studio). Kit comes in as source text with the stubs' host (kitload.luau loads
+-- it), Plan straight from studio/build. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/npc/tests/garments.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsHostSrc = ...
@@ -398,6 +399,83 @@ test("the team jacket stays under the face: no piece above the lip line, the col
 	-- head's width, the jaw narrowing under the cheeks)
 	local open = G.TeamJacketFit.Opening * upper[1].X / 2
 	check(open >= head[1].X / 4, "the collar's front ends under the chin")
+end)
+
+-- the light lines (brief 58): each kind and its placement in Kit.Npc.Garments.LightLineFit
+local LIGHT_LINES = {
+	LightLineCap = "Cap",
+	LightLineSeam = "Seam",
+	LightLineShoulder = "Shoulder",
+	LightLineCuff = "Cuff",
+	LightLineShoulderSlim = "ShoulderSlim",
+	LightLineCuffSlim = "CuffSlim",
+}
+
+-- a light line's rods in order, each as its two ends in its part's frame: { a, b, part }
+local function lineRods(model, kind: string): { any }
+	local out = {}
+	for _, p in pieces(model, kind) do
+		local part = p.children[1].Part0
+		local axis = p.CFrame.x * (p.Size.X / 2)
+		local a = part.CFrame:PointToObjectSpace(p.CFrame.p - axis)
+		local b = part.CFrame:PointToObjectSpace(p.CFrame.p + axis)
+		table.insert(out, { a = a, b = b, part = part, piece = p })
+	end
+	return out
+end
+
+test("the light lines: one thin cool-white Neon line per kind, rods end to end, no light object", function()
+	local thick = G.LightLineFit.Thick * RIG.UpperTorso[1].X
+	for kind, key in LIGHT_LINES do
+		check(Garments.KINDS[kind], kind .. ": not a Garments kind")
+		local model = rig()
+		Garments.dress(model, { kind }, G)
+		local rods = lineRods(model, kind)
+		for k, r in rods do
+			local p, where = r.piece, `{kind}.{r.piece.Name}`
+			local white = Kit.Palette.LedWhite
+			check(p.Color == white[2] and p.Material == white[1], where .. ": not Kit.Palette.LedWhite")
+			check(p.Shape == Enum.PartType.Cylinder, where .. ": not a round rod")
+			local across = math.abs(p.Size.Y - thick) < EPS and math.abs(p.Size.Z - thick) < EPS
+			check(across, where .. ": not LightLineFit.Thick of UpperTorso's width across")
+			check(p.Size.X > thick, where .. ": shorter than it is thick, a dot, not a line")
+			check(#p.children == 1, where .. ": something besides its weld (a light object?)")
+			check(r.part.Name == G.LightLineFit[key].Part, where .. ": not on " .. G.LightLineFit[key].Part)
+			local nextRod = rods[k + 1]
+			if nextRod ~= nil then
+				check(near(r.b, nextRod.a), where .. ": does not meet the next rod")
+			end
+		end
+	end
+end)
+
+test("the light lines follow their placements: through each Fit's corners in order, on the part it names", function()
+	for kind, key in LIGHT_LINES do
+		local fit = G.LightLineFit[key]
+		local spec = RIG[fit.Part]
+		check(spec ~= nil, `{kind}: {fit.Part} is not a rig part`)
+		local model = rig()
+		Garments.dress(model, { kind }, G)
+		local rods = lineRods(model, kind)
+		check(#rods == #fit.Points - 1, `{kind}: not one rod between each two of its corners`)
+		local half = spec[1] / 2
+		local function corner(k: number)
+			local p = fit.Points[k]
+			return V3.new(p[1] * half.X, p[2] * half.Y, p[3] * half.Z)
+		end
+		for k, r in rods do
+			local where = `{kind}.{r.piece.Name}`
+			check(near(r.part.CFrame.p, spec[2]), where .. ": not welded to the rig's " .. fit.Part)
+			check(near(r.a, corner(k)) and near(r.b, corner(k + 1)), where .. ": not between its Fit's corners")
+		end
+	end
+	-- the cuffs: each a closed ring round the sleeve's end
+	for _, kind in { "LightLineCuff", "LightLineCuffSlim" } do
+		local model = rig()
+		Garments.dress(model, { kind }, G)
+		local cuff = lineRods(model, kind)
+		check(near(cuff[1].a, cuff[#cuff].b), `{kind}: a closed ring`)
+	end
 end)
 
 -- ---------------------------------------------------------------- totals

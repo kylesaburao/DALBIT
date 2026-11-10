@@ -4,10 +4,11 @@
 -- Roblox API: the attributes come through the getter passed in.
 --   ClubRigConfig.read(get) -> Config  -- get(name) is the script's attribute name; the angles (PanSpeed, TiltSpeed,
 --                                     -- TiltMax, LaserFan, LaserTilt, LaserRise, LaserSweep) come in degrees and are
---                                     -- kept in radians. flashGap and rampGap don't come from the script: flashGap is
---                                     -- 1 / Kit.Detail.FLASH_CAP_RATE, the gate between flashes, and rampGap is
---                                     -- 1 / Kit.Detail.FLASH_CALM_RATE, the floor a rise's ramp keeps and reduce
---                                     -- motion's gate
+--                                     -- kept in radians. flashRate, calmRate, flashGap and rampGap don't come from
+--                                     -- the script: flashRate is Kit.Detail.FLASH_CAP_RATE, each lamp's flashes a
+--                                     -- second at most (FlashGuard.emitter), and flashGap its gap; calmRate is
+--                                     -- Kit.Detail.FLASH_CALM_RATE, each lamp's rate with reduce motion on, and
+--                                     -- rampGap its gap, the floor a rise's ramp keeps
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRigConfig. Mirror of studio/club/client/ClubRigConfig.luau in the
 -- project folder.
 local ClubRigNames = require("./ClubRigNames")
@@ -55,6 +56,8 @@ export type Config = {
 	parBright: number,
 	beamCapLen: number,
 	beamSteps: number,
+	flashRate: number,
+	calmRate: number,
 	flashGap: number,
 	rampGap: number,
 	flashOn: number,
@@ -154,6 +157,8 @@ function ClubRigConfig.read(get: (name: string) -> any): Config
 		parBright = get(A.ParBrightness),
 		beamCapLen = get(A.BeamCapLength),
 		beamSteps = get(A.BeamFadeSteps),
+		flashRate = Kit.Detail.FLASH_CAP_RATE,
+		calmRate = Kit.Detail.FLASH_CALM_RATE,
 		flashGap = 1 / Kit.Detail.FLASH_CAP_RATE,
 		rampGap = 1 / Kit.Detail.FLASH_CALM_RATE,
 		flashOn = get(A.FlashOn),

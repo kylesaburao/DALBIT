@@ -37,7 +37,9 @@
 -- The experienced clubbers (brief 18 item 25): ClubberShare of the Dancers slots (Clubbers.isClubber, so
 -- Clubbers.count of them; within the fixed cast, not extra) wear the dancers' part of ClubberLookData's looks
 -- (Clubbers.partition, ClubberDancerLooks of them; the Life script's clubber guests wear the rest, so no look is
--- worn twice over); the rest wear the dancer looks. A clubber takes a free pit spot among the ClubberBooth share
+-- worn twice over); RaveShare of the Dancers slots (Clubbers.count of them, spread over the slots that are not a
+-- clubber's: ClubLifeCast.dancers) wear RaveLookData's crowd looks, as the pit's event extras do; the rest wear the
+-- dancer looks. A clubber takes a free pit spot among the ClubberBooth share
 -- nearest the DJ booth (ClubSpots.nearBooth) whenever one is free there, for its first spot and each drift, and never
 -- a VIP spot. It carries npc.clubber, which b1's ClubDance weights its moves by. The cast dances all night already, so no stay rule applies here (the house's
 -- clubber guests' is the Life script's).

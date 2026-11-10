@@ -1072,7 +1072,7 @@
     "studio/club/client/RoomVip.luau": "11a5537a638a087f692eb69ac625c31670696e6deaf545232ca8461d63ba9eea",
     "studio/club/client/RoomWash.luau": "69e5b22e2a60e856f5df99c7c67c29b29b7c64e6edbeab4515055970ba4e8a1d",
     "studio/club/client/SeoulManifest.luau": "e201e0ed09a3668b62e6bc03bf6d46a41cce112f98d5140e6e6303ab62707e1a",
-    "studio/club/client/SeoulRoom.luau": "c311411c941d08f31f48fe4f05415907603a18f26ac200b120d1fc551ad84648",
+    "studio/club/client/SeoulRoom.luau": "dff8980daf92ead5b1bdcbdaca54c88c0e1c6b5d1af618d4ec1a7bafcd093211",
     "studio/club/client/Show/Aim.luau": "628ae9618370bc1334bcef20db35444e607ae53e3da1faaf1295a5445feded7f",
     "studio/club/client/Show/ArchFields.luau": "b328d3055db24e77f00ab257d9b9fcd70924dc915edcb010b0fb07e512736e99",
     "studio/club/client/Show/ArchLooks.luau": "a08bb93f5fc75e3cea2cff89c59a886f6a117432f6a8f3a49709b250baff2936",
@@ -1173,18 +1173,18 @@
     "studio/gates/tests/build_mock_test.py": "58fef243af3a75101b3760f7cccb94cf6a37389c0a6ab4ec88f8113c66429811",
     "studio/npc/ClubSpots.luau": "405c56c9a4cde1138cf351fff40160d2a47d884725125454b4875c1c6655f96d",
     "studio/npc/Clubbers.luau": "d6af1106409276fd581c9c3603143b51de9a9be1bff757ead8f89c55defc337a",
-    "studio/npc/Garments.luau": "37868bacba327fec597b311052263665fa4ea3cc5773113199649040febc5c24",
+    "studio/npc/Garments.luau": "2e4cdb57f6c979ef197625ffe865f0be8267890045a26f3ac33e3d5c4044c68c",
     "studio/npc/HouseLookData.luau": "054e26589f7375a5309ab5dd2c42e0c25952e02351ddbb7d5114e02e2b266ae2",
     "studio/npc/NpcBody.luau": "6859bde7e9787d1d972238309b7fbc5f99bdd54c6c77e52334613f41f1e49e0a",
     "studio/npc/NpcDrive.luau": "2a78cee61a2bab8b8192edcc6932e540a63952720478e36201609a64a698ab26",
     "studio/npc/SeatPrompt.luau": "56678b8c7c7ff1d5866b5309ba9eaed6a748abdc68d48b73f03dad850b23023a",
     "studio/npc/StaffLines.luau": "c3b5102baa3ca7aaec37117c99eb3ab3f50cbe4cff7af1a683a453b04a6521a9",
     "studio/npc/client/NpcNames.luau": "fbbd2069485bd1d4782aea3dc518a0bcd995ed93e66e5dcb74fd37cbc2ef678b",
-    "studio/npc/tests/kit.luau": "cc6e6846d53de66a16b398b04ab93f4c0d1b9b01684f1cbc7fc4db1b74d95bc2",
+    "studio/npc/tests/kit.luau": "40201d44291f38474765527876d5316eb74674f0cb6fb5306368ccb6c68919ea",
     "studio/npc/tests/kitload.luau": "8e55aa3054995ec652c72e81048f6ea3ec7bee61e4ec449132f443e44e8a6f30",
     "studio/player/client/SprintRules.luau": "6ee3bbc5e2bb7f3f331c1ad67489d24a655f9916141c804918c609f68c16bb29",
     "studio/player/client/Tipsy.luau": "c01a27af6eb87c88e2300161b33a146c9e4bec363495ed9adaae664a40c76e27",
-    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "6f978c24f92fab3c0b3864352d19e4e8a229360c93f9f1bd85fbdae58cd54ab6"
+    "studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau": "130a1dd7cb988ffdada391ce489ecb8e2fbdc6e8ef3dfc1a7577aa74a55e4d7d"
   },
   "formatVersion": 1,
   "kitReads": {
@@ -4206,7 +4206,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "4f78ccd8983b380f7223537a266ddeedea341e2072cd1d21417fdbcae97fe0d3"
+      "sha256": "31a9d4e88429ab62b3ff81bfe30dc79570e08fca5ee750ff4bb14ca2d74e811c"
     },
     "SharedFamilyScene12ae6470b0dcb159.luau": {
       "bytes": 137480,
@@ -4300,7 +4300,7 @@
   "scope": "all",
   "sharedBytes": 1955993,
   "sharedModuleCount": 22,
-  "sourceDigest": "58a50007c50178c928742accd96a639b06e1d3840f0f29badfc213b0bc62fc3e",
+  "sourceDigest": "012ab173c6bb302fcd776bcb312793f53e5e1a8dadf7f43d160876ef53f396ac",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
