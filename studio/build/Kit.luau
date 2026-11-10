@@ -2238,6 +2238,17 @@ Kit.Detail = {
 	-- west wall's and south partition's stand-off brackets take the halo's hanger and clamp values
 	LASER_BAR_W = 0.3, -- the booth bar's section: across
 	LASER_BAR_H = 0.3, -- and deep, its top level with the stacks' tops
+	-- the bar unit (brief 51 item 48: "slim bar units with a row of lenses, in today's lasers' housing colour and
+	-- finish"; brief 59 item 2: the stadium's Centre and Edge sets and ECLIPSE's Booth and Walls sets; the older sets
+	-- keep the yoke unit above). Today's emitter re-housed level across its aim, every size today's: a housing LASER_H
+	-- high and LASER_H deep (along the aim), as long as its row of lenses; one lens per beam the unit builds, each
+	-- LASER_LENS across and the lens glass's depth, LASER_UNIT_PITCH apart along the housing's front face at its
+	-- mid-height; the middle lens is the engine's (BuildNames.Rig.Lens, holding the beams' Origin and targets), its
+	-- row-mates the same glass, unlit; under the housing a plate HEAD_YOKE_T thick, the housing's length long and its
+	-- depth plus a plate's thickness either side (the yoke base's rule), the unit's mount face (a post's flange, a
+	-- bracket's or a hanger's seat). The finishes are today's housing's. Builders: Build/ClubLaserLayout (ECLIPSE) and
+	-- studio/context/seoul_production_fixlaser.py (the stadium, reading these entries by name)
+	LASER_UNIT_PITCH = 0.4, -- lens centre to lens centre along the bar: a lens (LASER_LENS) and a web as wide
 	-- haze machines (Plan.CLUB_HAZE_FLOOR, Plan.CLUB_HAZE): visible units with at most a very faint haze (default texture)
 	HAZE_L = 1.4,           -- body length (along its aim)
 	HAZE_W = 0.8,           -- body width
@@ -2613,6 +2624,8 @@ Kit.Detail.WASH_RANGE = Plan.CLUB_RIG_MIN_Z - (Plan.Z_LOWER - Plan.PIT_DEPTH)
 -- A beam's visible end: it fades out this far over the floor it aims at (ClubRig takes the pit's or the VIP
 -- ledge's), a standing head plus the laser rule's clearance, so no shaft reaches eye level.
 Kit.Detail.BEAM_HEAD_CLEAR = Plan.AVATAR_H + Kit.Detail.LASER_HEAD_CLEAR
+-- The bar unit's lenses stand apart: a web between each lens and the next.
+assert(Kit.Detail.LASER_UNIT_PITCH > Kit.Detail.LASER_LENS, "Kit: LASER_UNIT_PITCH leaves no web between the lenses")
 -- The haze column over the pit (the user: "it should encompass the entire dance floor"): its puffs' centres from
 -- half a puff over the pit floor up to the halo's underside, and (Build) half a puff in from the pit's rim, so the
 -- puffs fill the pit rim to rim and floor to halo and the dancers stand in it, not under it.
