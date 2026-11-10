@@ -41,3 +41,7 @@ procedure.
 | 2 to 4 | lasers and rig builder | open |
 | 5 ECLIPSE on the new engine (Booth and Walls rebuild) | lasers and rig builder, with the building-code area for the rebuild | open |
 | 6, 7 per-emitter flash limit | lasers and rig builder (`RoomShow`, `FlashGuard`, `flash_cap`) | open |
+
+## Diagnosis (2026-11-09)
+
+b1's offline measurement on main d26cd4e8: the stadium engine lights beams for 50 to 90% of each track (72% over 33 Hanmadang tracks, 23 to 28 beams while lit); the flash budget and beam cap darken nothing. The user saw about 5% "After, in MOONLIGHT", so the gap is runtime, most likely item 92's latch on rig Steel and Pylon hits. The user: one diagnostic Play run "MOONLIGHT" (the rec): Play only, nothing written or saved, back to Edit after.
