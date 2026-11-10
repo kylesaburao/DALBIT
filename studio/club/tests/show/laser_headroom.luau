@@ -11,13 +11,15 @@ local LaserHeadroom = require("../../client/Show/Laser/LaserHeadroom")
 local LaserDraw = require("../../client/Show/Laser/LaserDraw")
 local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserField = require("../../client/Show/Laser/LaserField")
+local LaserGroupShapes = require("../../client/Show/Laser/LaserGroupShapes")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
+local LaserVenueShapes = require("../../client/Show/Laser/LaserVenueShapes")
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Shapes = require("./fixtures/lasershapes")
-local Kit = require("../KitShim")(kitSrc, stubsSrc)
+local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
 type Point = RigTypes.Point
 
@@ -452,6 +454,103 @@ do
 		"a Deck target past where its Low meets the ring rig's underside is pulled in to it and stays lit"
 	)
 	layout.shift = 0
+end
+
+-- meeting-point shapes after the hold (brief 55 item 32), on each venue's live input: in a star (the stage point) and a
+-- converge (every meeting point of a phrase's hops), a laser whose beam to the point keeps the clearance unlifted but
+-- whose window's hold would move it (outside the pan, or under Low or over High) is left out of the shape, all its
+-- beams dark (catches a member drawn off the point at its window's edge). INFO lines count the lasers left out per venue
+do
+	local eInput = LaserVenueInput.eclipse(Plan, Kit, Kit.ShowVenues.eclipse.Id, noWarn)
+	assert(eInput ~= nil, "ECLIPSE's plan has no laser anchors")
+	local venues: { { name: string, input: LaserEngine.RigInput } } = {
+		{ name = "ECLIPSE", input = eInput },
+		{ name = "stadium", input = LaserVenueInput.stadium(SeoulPlan, Kit, Kit.ShowVenues.hanmadang.Id, noWarn) },
+	}
+	-- whether emitter i's window would move the point: outside its pan, or under its Low or over its High
+	local function heldOff(layout: LaserField.Layout, i: number, x: number, y: number, z: number): boolean
+		local w = layout.windows[i]
+		if w == nil then
+			return false
+		end
+		local p = layout.emitters[i].position
+		local hx, hy = LaserField.held(w, p, x, y)
+		local pitch = math.atan2(z - p.z, math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2))
+		return hx ~= x or hy ~= y or pitch < w.low or pitch > w.high
+	end
+	-- the members whose beam to the point keeps the clearance and faces it but which the window holds off it
+	local function offPoint(layout: LaserField.Layout, x: number, y: number, z: number): { number }
+		local found: { number } = {}
+		for _, i in layout.order do
+			local e = layout.emitters[i]
+			if
+				LaserHeadroom.holds(layout.bounds, e.position, x, y, z, e.stage, false)
+				and LaserField.ahead(layout, i, x, y)
+				and heldOff(layout, i, x, y, z)
+			then
+				table.insert(found, i)
+			end
+		end
+		return found
+	end
+	local function anyLit(layout: LaserField.Layout, i: number): boolean
+		for _, b in layout.beams[i] do
+			if b.lit then
+				return true
+			end
+		end
+		return false
+	end
+	local total = 0
+	for _, v in venues do
+		local outcome = LaserEngine.rig(v.input)
+		assert(outcome.ok, `the engine refused {v.name}`)
+		local layout = outcome.value.layout
+		local anchors = layout.anchors
+		local frame: LaserField.Frame = {
+			bar = 0,
+			length = TUNING.TurnBars.Drop,
+			beat = 0,
+			barBeats = Kit.LaserEngine.Sections.BarBeats,
+			turnBars = TUNING.TurnBars.Drop,
+			chaseStep = Kit.LaserEngine.Score.ChaseStep.Fast,
+			meet = anchors.stage,
+			energy = 1,
+			hold = 0,
+			holdBeats = math.huge, -- no hold step: the shape alone
+			shift = 0,
+		}
+		local s = anchors.stage
+		local starOut, drawnOff = offPoint(layout, s.x, s.y, s.z), 0
+		for hold = 0, 1 do
+			frame.hold = hold
+			LaserField.clear(layout)
+			LaserVenueShapes.evaluate(LaserNames.Shape.Star, layout, frame, nil)
+			for _, i in starOut do
+				drawnOff += if anyLit(layout, i) then 1 else 0
+			end
+		end
+		frame.hold = 0
+		local convergeOut: { [number]: boolean } = {}
+		for hop = 0, TUNING.Meet.Spots + 1 do
+			local mx, my, mz = LaserField.meetPoint(anchors, TUNING, hop, layout.meetZ)
+			frame.meet = at(mx, my, mz)
+			LaserField.clear(layout)
+			LaserGroupShapes.evaluate(LaserNames.Shape.Converge, layout, frame, nil)
+			for _, i in offPoint(layout, mx, my, mz) do
+				convergeOut[i] = true
+				drawnOff += if anyLit(layout, i) then 1 else 0
+			end
+		end
+		local convergeCount = 0
+		for _ in convergeOut do
+			convergeCount += 1
+		end
+		total += #starOut + convergeCount
+		print(`INFO {v.name}: left out by the hold: star {#starOut} lasers, converge {convergeCount} lasers`)
+		check(drawnOff == 0, `{v.name}: no star or converge member the window holds off the point is drawn`)
+	end
+	check(total > 0, "the live inputs have meeting-point members the window holds off the point")
 end
 
 -- no random source in the laser path (item 66)
