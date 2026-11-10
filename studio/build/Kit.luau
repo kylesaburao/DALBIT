@@ -8664,6 +8664,9 @@ do
 		Clearance = table.freeze({ OverFloor = ECLIPSE_OVER_FLOOR, Under = ECLIPSE_UNDER }),
 		Anchors = table.freeze({ RIG.Anchor.Stage, RIG.Anchor.FloorCentre, RIG.Anchor.Halo, RIG.Anchor.Ceiling }),
 	})
+	-- seconds between a still beam's raycasts (a moving one casts every frame it moves): the stadium's cones and every
+	-- venue's engine lasers (EclipseLasers reads ECLIPSE's Beams.ConeRefresh; brief 55 item 30)
+	local CONE_REFRESH = 0.25
 	Kit.ShowVenues = table.freeze({
 		eclipse = table.freeze({
 			Id = "eclipse",
@@ -8702,6 +8705,9 @@ do
 			}),
 			GuestSet = CL.GuestSet,
 			Rig = ECLIPSE_RIG,
+			-- Beams (VenueBeams): only the still lasers' recast seconds, the stadium's; every other field absent keeps
+			-- ECLIPSE's own heads, cones and lasers
+			Beams = table.freeze({ ConeRefresh = CONE_REFRESH }),
 		}),
 		-- the Seoul 2100 stadium 한마당 CONVERGENCE (brief 42), live on ECLIPSE's settings (answers 143 and 144): its Show
 		-- is Kit.ClubLife.Show but for its laser rows and tuning and its own Families (stadiumShow), and its Rave is
@@ -8784,8 +8790,8 @@ do
 				-- studs: a cone's length when its axis hits nothing (aimed above level, or the floor not streamed in):
 				-- past the bowl's far side (SeoulPlan's floor OuterR from the centre)
 				ConeReach = 450,
-				-- seconds between a still head's raycasts (a moving head casts every frame it moves)
-				ConeRefresh = 0.25,
+				-- seconds between a still head's raycasts (CONE_REFRESH, shared with ECLIPSE's lasers)
+				ConeRefresh = CONE_REFRESH,
 				-- studs: a cone's length is written only when it changes by at least this, so a still cone writes
 				-- nothing
 				ConeStep = 0.1,
