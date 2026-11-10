@@ -7,7 +7,8 @@ API
     checks(ctx, tables, shell, dims) -> [(passed, message)]: the module's lines:
       rows       the section's tables hold this module's models with the parts the plan emits (the plan built with
                  the spine curves; the spines' uplight models compared once the section holds them, else PENDING)
-      joints     per mouth, every station (the arrival mouth's with its return's, the station at E between them): both
+      joints     per mouth, every station (the arrival mouth's with its return's, the station at E between the
+                 springer's level end and the return): both
                  lengths' axes meet at the station within Kit.Detail.JOINT_TOL, the core block on it, the reveal at
                  least JOINT_REVEAL; per tower edge, the trapezoids' footprints tile the
                  edge's band exactly (their area against the band's, within JOINT_TOL along its outline)
@@ -38,11 +39,12 @@ import seoul_roof_geom as geom
 import seoul_rows as rows
 import seoul_stadium as stadium
 import seoul_stadium_checks as schecks
-from seoul_roof_edges import (COPLANAR_SET, C_BEAM, C_CORE, C_LINE, C_TOWER_EDGE, C_UPLIGHT, Check, FIT_TOL, F_CENTRE,
+from seoul_roof_edges import (COPLANAR_SET, C_BEAM, C_CORE, C_LINE, C_TOWER_EDGE, C_UPLIGHT, Check, END_PLATE_T,
+                               FIT_TOL, F_CENTRE,
                                F_FINISH, F_MODEL, F_PITCH, F_SX, F_YAW, JOINT_REVEAL, JOINT_TOL, K_DIR, K_POINT,
                                K_ROLE, K_SECTION, K_TOWER, LIGHT_CLASS, LIGHT_PART, LIGHT_PITCH, LINE_LIGHT_KIND,
                                MODEL_NAME, ROLE_MEET, Mouth, Plan, Record, SPINE_SIDES, TAG_PART, TowerEdge, UPLIGHT_W,
-                               Vec, _add, _cross, _dot, _mul, _sub, _unit, emit)
+                               EndFrame, Vec, _add, _cross, _dot, _mul, _sub, _unit, emit)
 
 
 def _field(row: Sequence[Any], name: str) -> Any:
@@ -71,13 +73,17 @@ def _line_gap(c1: Vec, u1: Vec, c2: Vec, u2: Vec) -> tuple[float, Vec]:
 
 def _mouth_joints(parts: Sequence[Any], rec: Record, m: Mouth, p: Plan) -> Check:
     """The mouth's stations, and its return's (the station at E) where it has one."""
-    names = [m.name] + [r.name for r in p.returns if r.k == m.k]
+    # The arrival mouth pairs its springer's level end with the return's length at the station at E, so a level end
+    # standing off the return's axis or the station's core fails here as any station's misfit does.
+    rets = [r for r in p.returns if r.k == m.k]
+    names = [m.name] + [r.name for r in rets]
     beams = [i for name in names for i in rec.parts[name][C_BEAM]]
     cores = [i for name in names for i in rec.parts[name][C_CORE]]
+    runs = [[_axis(parts[i - 1]) for i in rec.parts[m.name][C_BEAM]]]
+    runs += [[_level_end(m.ends[1])] + [_axis(parts[i - 1]) for i in rec.parts[r.name][C_BEAM]] for r in rets]
+    pairs = [ab for run in runs for ab in zip(run, run[1:])]
     worst_gap, worst_core, least_reveal = 0.0, 0.0, math.inf
-    for j in range(len(beams) - 1):
-        ca, ua, la = _axis(parts[beams[j] - 1])
-        cb, ub, lb = _axis(parts[beams[j + 1] - 1])
+    for j, ((ca, ua, la), (cb, ub, lb)) in enumerate(pairs):
         gap, meet = _line_gap(ca, ua, cb, ub)
         cc, _, _ = _axis(parts[cores[j] - 1])
         worst_gap, worst_core = max(worst_gap, gap), max(worst_core, math.dist(cc, meet))
@@ -86,6 +92,16 @@ def _mouth_joints(parts: Sequence[Any], rec: Record, m: Mouth, p: Plan) -> Check
     return (ok, "roof edges %s: %d oak lengths meet on their stations (axes %.5f apart at worst, the core %.5f off; "
             "tol %g), reveals at least %.3f (%g)" % (" and ".join(names), len(beams), worst_gap, worst_core, JOINT_TOL,
                                                      least_reveal, JOINT_REVEAL))
+
+
+def _level_end(e: EndFrame) -> tuple[Vec, Vec, float]:
+    """A meeting end's side of its station as an axis (centre, unit, length): its springer's level end (the wedges'
+    upright face, its centre half way up it) along the meeting end's dir toward the station, ending on that face, as
+    long as the end plate it stands in for (END_PLATE_T)."""
+    top, foot = e.wedges[0].u, e.wedges[0].f
+    face = _mul(_add(top, foot), 0.5)
+    u = (-e.dir[0], -e.dir[1], 0.0)
+    return _sub(face, _mul(u, END_PLATE_T / 2)), u, END_PLATE_T
 
 
 def _tower_tiles(parts: Sequence[Any], rec: Record, t: TowerEdge) -> Check:

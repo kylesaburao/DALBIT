@@ -124,8 +124,6 @@ COPLANAR_SET = schecks.kit_detail(DETAIL_COPLANAR_SET)
 JOINT_TOL = schecks.kit_detail(DETAIL_JOINT_TOL)
 JOINT_SECTION = schecks.kit_detail(DETAIL_SECTION)
 LINE_PAD = COPLANAR_SET   # a bend's glow pad (seoul_roof_ribs_corner.pad) is this long and across
-LINE_PAD_REACH = 1.0      # a glow pad stands off its strip up to this share of the strip's thickness (the arrival
-                          # run's compound bend at E leaves the gate's outer corner that far off both strips)
 LINE_REVEAL = COPLANAR_SET   # the light line's end reveal: its ends stand this far in from the springing lengths'
                              # ends; a wall shoe keeps this off the line and a housing this off a shoe's reach
 FIT_TOL = 1e-3            # studs: a position read back from the rows, or matched against a peer's
@@ -503,8 +501,7 @@ def _strips(axis: Sequence[Vec], lengths: Sequence[tuple[Vec, Vec]], dims: Any) 
     for j in corners:
         fills += [(j, _as_wedge(x)) for x in corner.closers(_strip_box(ends[j - 1], dims), _strip_box(ends[j], dims),
                                                         JOINT_TOL, JOINT_SECTION, LINE_PAD,
-                                                        (_strip_read(ends[j - 1], dims), _strip_read(ends[j], dims)),
-                                                        pad_reach=LINE_PAD_REACH)]
+                                                        (_strip_read(ends[j - 1], dims), _strip_read(ends[j], dims)))]
     return [(ab[0], ab[1]) for ab in ends], fills
 
 
@@ -786,18 +783,10 @@ def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
 
 
 def _runs(shell: geom.Shell, dims: Any, shoes: slides.Shoes) -> tuple[list[Mouth], list[Any]]:
-    """Every mouth, and the returns (seoul_roof_edges_return.arrival: a mouth with a return is laid with it)."""
+    """Every mouth, and the returns (seoul_roof_edges_return.runs)."""
     import seoul_roof_edges_return as arrival   # lazily: it reads this module back
 
-    mouths, returns = [], []
-    for k in range(len(shell.seats)):
-        if shell.return_edge(k) is None:
-            mouths.append(_mouth(shell, k, dims, shoes))
-            continue
-        m, r = arrival.arrival(shell, k, dims, shoes)
-        mouths.append(m)
-        returns.append(r)
-    return mouths, returns
+    return arrival.runs(shell, dims, shoes)
 
 
 def _right_end(shell: geom.Shell, runs: tuple[Sequence[Mouth], Sequence[Any]], i: int) -> EndFrame:

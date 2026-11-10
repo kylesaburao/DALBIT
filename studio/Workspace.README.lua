@@ -8379,25 +8379,34 @@ Arrival        Brief 59 item 4 (the user): the arrival mouth (GUST to SKY
                GATE) is mirrored about the entry axis, and at its end E its
                edge beam runs on into a level return, RoofReturnSkyGate, in
                its section (4 by 12, its top on SKY GATE's deck line) to J
-               on SKY GATE's portal column 003. It aims at the middle of
-               the tower edge's chord arriving where the edge rounds the
-               column's corner toward E (seoul_roof_geom.landing), and its
-               end is cut parallel to the column's arrival face (the side on
-               that corner), the seat's SHOE_DEPTH (3.3) off it, about 33
-               degrees skew: J is where that cut crosses the return's line
-               (r 274.54, archive 317.55, the return 25.19 long). The end's
-               bronze plate lies along the cut and an oak fill closes the
-               triangle to the length's square end. The beam turns at E on
-               a station (a bronze core in the reveal) and the warm line
-               runs on unbroken under the return, a Soffit light and an
-               uplight on it; the return's envelopes hold the beam and its
-               line as separate bands. The plate is SKY GATE's edge_r
-               spring, its shoe's back on the column; SKY GATE's tower edge
-               starts at J and dies into the return's inner face. The outline
-               window eases off E's corner (it points at the stage) over the
-               return's first half, so S has no crease along E's ray. The
-               strip between the return and SKY GATE is open sky; the wall's
-               forks land on the mouths only.
+               on SKY GATE's portal column 003. It lands on the column's
+               arrival face (the side on the corner toward E,
+               seoul_roof_geom.landing), its end cut parallel to that face,
+               the seat's SHOE_DEPTH (3.3) off it. Its shoe seats wholly on
+               the face: the cut's middle (the spring) stands half the cut's
+               width (5.04 at the skew) and the seat's SHOE_MARGIN (1.0) in
+               from the face's outer end, J the cut's end beyond it, and the
+               return aims from E at J (Shell._seated): r 276.83, archive
+               317.57, the return 26.51 long and 37.5 degrees skew to the
+               face. The end's bronze plate lies along the cut and an oak
+               fill closes the triangle to the length's square end. The beam
+               turns at E in plan on a level station (a bronze core in the
+               reveal): the mouth's side stops in a level end square to its
+               last chord, and its last oak length rises from that end's top
+               edge on a springer (answer 127's two bronze wedges, no
+               plate), so the return stays level. The mouth has no station
+               next to E: its last length runs from the station before to
+               the springer (12.6 long at 27 degrees). The warm line runs on
+               unbroken under the springer, LINE_REVEAL clear of the wedges,
+               and on under the return, a Soffit light and an uplight on it;
+               the return's envelopes hold the beam and its line as separate
+               bands. The plate is SKY GATE's edge_r spring, its shoe's back
+               on the column; SKY GATE's tower edge starts at J and dies
+               into the return's inner face. The outline window eases off
+               E's corner (it points at the stage) over the return's first
+               half, so S has no crease along E's ray. The strip between the
+               return and SKY GATE is open sky; the wall's forks land on the
+               mouths only.
 Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and
                StreetRain scales its rate to zero under it (b1-dryroof), through
                DryZoneLive, which the weather sounds read too: muffled thunder

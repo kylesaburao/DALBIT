@@ -6,16 +6,18 @@ from seoul_roof_geom.landing), every shared value seoul_roof_dims', the names se
 The suite: python3 studio/context/tests/seoul_roof_edges_test.py
 
 What it lays, for mouth k with a return [E, J] (Shell.return_edge), A the mouth's first tower and B the one it lands on
-- The mouth (seoul_roof_edges.Mouth, RoofMouth<A><B>) as seoul_roof_edges lays any mouth from its spring at A; at E it
-  meets the return on a level station: E's edge point offset EDGE_W / 2 inward, mitred between the mouth's last chord
-  and the return's chord, at the return's axis height (B's deck_z less EDGE_H / 2). The turn there is in plan alone:
-  the return stops pullback() short of it and so does the mouth's side, a level end square to the mouth's last chord,
-  and a bronze core fills the reveal (seoul_roof_edges' station joint). On the mouth's side stands a springer (answer
-  127's two bronze wedges, as at the tower springs, with no end plate): the mouth's last oak length rises from the
-  level end's top edge in its vertical plane and the wedges fill the triangle between that end and the length's end
-  face (_springer), so the return stays exactly level. The mouth's far end is a meeting end (seoul_roof_edges.ROLE_MEET):
-  its face the station, its plate collapsed onto it, its wedges the springer's. The light line runs on unbroken from
-  the mouth under the springer (on its knee: up the wedges' underside, then level to the station) and on under the
+- The mouth (seoul_roof_edges.Mouth, RoofMouth<A><B>) as seoul_roof_edges lays any mouth from its spring at A, on
+  Shell.mouth's stations less the one next to E (the springer there takes most of that last gap, so the last oak length
+  runs from the station before it to the springer); at E it meets the return on a level station: E's edge point offset
+  EDGE_W / 2 inward, mitred between the mouth's last chord and the return's chord, at the return's axis height (B's
+  deck_z less EDGE_H / 2). The turn there is in plan alone: the return stops pullback() short of it and so does the
+  mouth's side, a level end square to the mouth's last chord, and a bronze core fills the reveal (seoul_roof_edges'
+  station joint). On the mouth's side stands a springer (answer 127's two bronze wedges, as at the tower springs, with
+  no end plate): the mouth's last oak length rises from the level end's top edge in its vertical plane and the wedges
+  fill the triangle between that end and the length's end face (_springer), so the return stays exactly level. The
+  mouth's far end is a meeting end (seoul_roof_edges.ROLE_MEET): its face the station, its plate collapsed onto it, its
+  wedges the springer's. The light line runs on unbroken from the mouth under the springer (on its knee: along the
+  wedges' underside, LINE_REVEAL clear of it so the two share no plane, then level to the station) and on under the
   return, each bend a corner closed by its glow wedges and pads (the joints gate's corner measure). Its Soffit lights,
   uplights and the wall's shoes are laid on the mouth's own run, from A's end face to the station.
 - The return (Return, RoofReturn<B>): one level oak length on the chord E to J offset EDGE_W / 2 inward (its outer face
@@ -33,6 +35,8 @@ API
       fields as seoul_roof_edges.Mouth's (ends the plate at J alone, joints the station at E). The arrival Mouth's
       strips run past its lengths: the light line under its springer at E follows them.
     arrival(shell, k, dims, shoes) -> (Mouth, Return); LineBand(a, b, under, half_w, depth); line_band(ret, dims).
+    runs(shell, dims, shoes) -> ([Mouth] per seat, [Return]): seoul_roof_edges' mouths, a mouth with a return laid
+      with it (arrival).
 """
 from __future__ import annotations
 
@@ -140,16 +144,22 @@ def _springer(tower: str, at: Vec, back: Vec2, ref: Vec2, nxt: Vec, pull: float,
 
 def _knee(e: EndFrame, dims: Any) -> tuple[Vec, Vec]:
     """The light line's axis points under a springer (e's wedges: their underside runs from the level end's foot a to
-    the rising length's end corner b): where the centre lines over that underside meet the length's (at b) and the
-    level end's (at a), each EDGE_H / 2 off both undersides along the mitre of their up normals."""
+    the rising length's end corner b): where the line's axis under the wedges, which stands LINE_REVEAL lower than
+    EDGE_H / 2 over their underside so the strip hung from it shares no plane with them, meets the length's axis (at
+    b) and the level end's (at a), each EDGE_H / 2 over its own underside (seoul_roof_edges._strips hangs the
+    strips)."""
     a, b, top = e.wedges[0].f, e.wedges[1].f, e.wedges[0].u
     slope = edges._up_of(edges._unit(edges._sub(b, a)))
     rise = edges._unit(edges._sub(top, b))
+    under = dims.EDGE_H / 2 - edges.LINE_REVEAL
 
-    def mitred(p: Vec, q: Vec, at: Vec) -> Vec:
-        return edges._add(at, edges._mul(edges._add(p, q), dims.EDGE_H / 2 / (1 + edges._dot(p, q))))
+    def meet(p: Vec, hp: float, q: Vec, hq: float, at: Vec) -> Vec:
+        """The point hp off at along unit normal p and hq along unit normal q (two planes through at)."""
+        c = edges._dot(p, q)
+        return edges._add(at, edges._add(edges._mul(p, (hp - c * hq) / (1 - c * c)),
+                                         edges._mul(q, (hq - c * hp) / (1 - c * c))))
 
-    return mitred(slope, rise, b), mitred(edges.UP, slope, a)
+    return meet(rise, dims.EDGE_H / 2, slope, under, b), meet(edges.UP, dims.EDGE_H / 2, slope, under, a)
 
 
 class _Run(NamedTuple):
@@ -172,6 +182,7 @@ def _run(shell: geom.Shell, k: int, dims: Any) -> _Run:
         raise ValueError("seoul_roof_edges_return: mouth %d has no return" % k)
     deck = shell.seats[nxt].deck_z
     pts = shell.mouth(k, dims.EDGE_SAMPLES)
+    pts = pts[:-2] + pts[-1:]   # no station next to E: the springer takes most of that gap (_springer)
     n = len(pts) - 1
     line = [(p[0], p[1]) for p in pts] + [ends[1]]
     normals = [edges._left(geom.unit2((b[0] - a[0], b[1] - a[1]))) for a, b in zip(line, line[1:])]
@@ -190,7 +201,8 @@ def _run(shell: geom.Shell, k: int, dims: Any) -> _Run:
     first, s1 = edges._end(a_key, ROLE_EDGE_L, pts[0], da, normals[0], edges._flat(off[1], z[1]), dims)
     meet, s2 = _springer(b_key, at, back, normals[n - 1], edges._flat(off[n - 1], z[n - 1]), pulls[1], dims)
     axis = [first.start, s1] + [edges._flat(off[s], z[s]) for s in range(2, n - 1)] + [s2, meet.start]
-    return _Run(axis, first, meet, root, at, joints[0], pulls[1], axis[:-1] + list(_knee(meet, dims)) + [at, root.start])
+    light = axis[:-1] + list(_knee(meet, dims)) + [at, root.start]
+    return _Run(axis, first, meet, root, at, joints[0], pulls[1], light)
 
 
 def _ups(length: tuple[Vec, Vec], total: float, dims: Any) -> list[tuple[Vec, Vec]]:
@@ -222,6 +234,19 @@ def arrival(shell: geom.Shell, k: int, dims: Any, shoes: slides.Shoes) -> tuple[
                  [wd for j, wd in fills if j >= e], at, edges._nearest(at, span, LIGHT_PITCH, range(1)),
                  _ups(length, span, dims), span)
     return mouth, ret
+
+
+def runs(shell: geom.Shell, dims: Any, shoes: slides.Shoes) -> tuple[list[edges.Mouth], list[Return]]:
+    """Every mouth (seoul_roof_edges' plan of each) and the returns, a mouth with a return laid with it (arrival)."""
+    mouths, returns = [], []
+    for k in range(len(shell.seats)):
+        if shell.return_edge(k) is None:
+            mouths.append(edges._mouth(shell, k, dims, shoes))
+            continue
+        m, r = arrival(shell, k, dims, shoes)
+        mouths.append(m)
+        returns.append(r)
+    return mouths, returns
 
 
 def _mouth_part(shell: geom.Shell, k: int, keys: tuple[str, str], run: tuple[list[Vec], EndFrame, EndFrame],
