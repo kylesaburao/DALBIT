@@ -28,6 +28,7 @@ import seoul_stadium_wall_beams as beams  # noqa: E402
 import seoul_stadium_wall_dims as wdims  # noqa: E402
 import seoul_stadium_wall_grid as grid  # noqa: E402
 
+QUARTER_TURN = 90.0      # degrees: a cap part this near a fork's bearing is on its side of the drum
 TOL = 1e-6           # studs
 GRADE_DEG = 6.0      # a grade pier's bearing (the survey's table)
 ARCH_DEG = 246.0     # an arch pier's
@@ -89,17 +90,18 @@ def test_ring(ctx: Any, probe: Probe) -> None:
           % (len(ring), min(faces), max(faces), a0, a1))
     cap = probe.of(wall.C_SHINGLE)
     bare = []
-    # the cap's ends are square to the chord, SHOE_HALF_ALONG along it from the bay line at the beam's centre: off the
-    # bearing's ray that is at least this much at any corner of the beam's width
-    least = wdims.SHOE_HALF_ALONG * math.cos(drum.HALF_FACET) - wdims.RING_BEAM_W * math.sin(drum.HALF_FACET)
-    for deg in wdims.pier_bearings():
+    # the cap stops round each fork's base: BASE_HALF_ALONG off the fork's pier bearing's ray, parallel to it
+    forks = beams.fork_bearings(ctx)
+    for deg in forks:
         for i in cap:
             pts = probe.corners(i)
             off = min(probe.r(p) * abs(math.sin(math.radians(probe.deg(p) - deg))) for p in pts)
-            if off < least - 1e-3:
+            near = min(abs(wall.stadium.wrap(probe.deg(p) - deg)) for p in pts) < QUARTER_TURN
+            if near and off < wdims.BASE_HALF_ALONG - 1e-3:
                 bare.append(deg)
                 break
-    check(len(bare) == 0, "the cap bare SHOE_HALF_ALONG either side of every pier bearing (shingles on %s)" % bare)
+    check(len(forks) > 0 and len(bare) == 0, "the cap stops BASE_HALF_ALONG either side of each of the %d fork "
+          "bearings (shingles on %s)" % (len(forks), bare))
 
 
 def test_piers(ctx: Any, probe: Probe, plan: wall.Plan) -> None:

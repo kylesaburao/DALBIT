@@ -12,8 +12,10 @@ The suite: python3 studio/context/tests/seoul_stadium_wall_forks_ends_test.py
 - The ends are drawn back: the two branches meeting at a foot, or at a shoe, each stop the same distance t along
   their axes from the shared point (the foot on the ring beam, the landing on the edge beam's underside), the least t
   at which neither's end nor seat meets the other's (bisection over FIT_STEPS) and each seat keeps its level face.
-- The base: a bronze plate BASE_T thick on the ring beam's top, square to the pier's bearing, over the seats and the
-  uplight's housing with BASE_MARGIN round them, four brass bolt caps in the margin at its corners.
+- The base: a bronze plate BASE_T thick on the ring beam's top, square to the pier's bearing, wd.BASE_HALF_ALONG each
+  way of the pier along the ring (the ring beam's cap stops there) and radially over the seats and the uplight's
+  housing with BASE_MARGIN past them (it raises when they reach within BASE_MARGIN of its ends); four brass bolt caps
+  in the margin at its corners.
 - The uplight (items 10 and 17): seoul_roof_edges' housing (UPLIGHT_W along the ring, UPLIGHT_D across, UPLIGHT_H
   along its aim) on the base, HOUSING_GAP inward of the seats, its lowest edge on the base: its top faces up the fork,
   along the mean of its branches' directions (one branch's own at a fork with one), and carries the roof's
@@ -197,10 +199,14 @@ def foot(junction: Vec, radial: Vec2, dirs: Sequence[Vec], ups: Sequence[Vec]) -
     def point(r: float, tt: float, z: float) -> Vec:
         return tr.add(tr.add(tr.scale(rad3, r), tr.scale(left3, tt)), (0.0, 0.0, z))
 
-    base = geom.Box(point((r0 + r1) / 2, (t0 + t1) / 2, junction[2] + BASE_T / 2), rad3, UP,
-                    r1 - r0 + 2 * BASE_MARGIN, t1 - t0 + 2 * BASE_MARGIN, BASE_T)
+    half = wd.BASE_HALF_ALONG
+    if max(tj - t0, t1 - tj) + BASE_MARGIN > half:
+        raise ValueError("seoul_stadium_wall_forks_ends: a fork's seats and uplight reach %.2f along the ring from its "
+                         "pier, past BASE_HALF_ALONG %.2f less the base's margin" % (max(tj - t0, t1 - tj), half))
+    base = geom.Box(point((r0 + r1) / 2, tj, junction[2] + BASE_T / 2), rad3, UP, r1 - r0 + 2 * BASE_MARGIN,
+                    2 * half, BASE_T)
     caps = [geom.Cap(point(r0 - BASE_MARGIN / 2 if i < 0 else r1 + BASE_MARGIN / 2,
-                           t0 - BASE_MARGIN / 2 if j < 0 else t1 + BASE_MARGIN / 2, top + geom.BOLT_H / 2),
+                           tj + j * (half - BASE_MARGIN / 2), top + geom.BOLT_H / 2),
                      UP, geom.BOLT_D, geom.BOLT_H) for i, j in geom.CORNER_SIGNS]
     housing = geom.Box(point(hr, tj, top + reach(UP)), hx, aim, redges.UPLIGHT_W, redges.UPLIGHT_D, redges.UPLIGHT_H)
     return Foot(ends, seats, base, caps, housing)

@@ -8,15 +8,16 @@ the beam; square to the facet's plane for the arch), and a bronze core block sta
 seoul_roof_edges.CORE_INSET inside the beam's faces.
 
 The ring beam's cap: seoul_stadium_wall.SHINGLE_COURSES Stainless courses across its top, in shingles at most
-SHINGLE_MAX long, a raised tile on one in seoul_roof_dims.TILE_MOD (the roof's scatter), bare for
-seoul_stadium_wall_dims.SHOE_HALF_ALONG either side of every pier bearing (the forks' feet stand there) and mitred on
-the other bay lines. Its Glow line runs under its centre, stopping at each pier's faces and wherever the arch beam
+SHINGLE_MAX long, a raised tile on one in seoul_roof_dims.TILE_MOD (the roof's scatter), stopping round each fork's
+bronze base (on a line parallel to the fork's pier bearing, seoul_stadium_wall_dims.BASE_HALF_ALONG either side of it,
+the base's own ends; seoul_stadium_wall_forks.fork_bearings) and mitred on the other bay lines. Its Glow line runs under its centre, stopping at each pier's faces and wherever the arch beam
 comes within the line's thickness of its underside.
 
 API
 - build(ctx, rec, plan): every beam's rows.
 - light_every(plan) -> int: a Kit.Light.Soffit on the ring beam's line every this many facets.
 - is_pier_line(deg) -> bool: deg is one of seoul_stadium_wall_dims.pier_bearings().
+- fork_bearings(ctx) -> the bearings a fork stands on (seoul_stadium_wall_forks', loaded where it is read).
 
 Units: archive metres and degrees (seoul_stadium_wall.Plan).
 """
@@ -45,6 +46,12 @@ def light_every(plan: wall.Plan) -> int:
     """Facets between the ring beam's line lights: about seoul_roof_edges.LIGHT_PITCH apart."""
     chord = 2 * plan.ring_a[1] * math.tan(drum.HALF_FACET)
     return max(1, round(plan.m(redges.LIGHT_PITCH) / chord))
+
+
+def fork_bearings(ctx: Any) -> tuple[float, ...]:
+    import seoul_stadium_wall_forks as forks  # loaded here: the forks read the roof, which this module need not
+
+    return forks.fork_bearings(ctx)
 
 
 def is_pier_line(deg: float) -> bool:
@@ -79,21 +86,22 @@ def _core(ctx: Any, rec: wall.Record, plan: wall.Plan, j: int, r: tuple[float, f
 
 
 # --- the ring beam ---------------------------------------------------------------------------------------------------
-def _cap_ends(plan: wall.Plan, k: int, centre: float) -> Ends:
-    """Facet k's cap: bare SHOE_HALF_ALONG either side of a pier bearing, mitred on the bay line's ray elsewhere."""
-    half = plan.m(wdims.SHOE_HALF_ALONG)
+def _cap_ends(plan: wall.Plan, k: int, forks: tuple[float, ...]) -> Ends:
+    """Facet k's cap: stopping at a fork base's end (BASE_HALF_ALONG off the fork's pier bearing, parallel to it) where
+    a fork stands on the bay line, mitred on the bay line's ray elsewhere."""
+    half = plan.m(wdims.BASE_HALF_ALONG)
     out = []
     for j, sign in ((k, 1.0), (k + 1, -1.0)):
         deg = drum.theta(j)
-        ray = wall.offset_line(deg, 0.0)
-        out.append(wall.perp_line(k, _s(k, centre, ray) + sign * half) if is_pier_line(deg) else ray)
+        fork = any(abs(wall.stadium.wrap(deg - f)) < grid.ANGLE_EPS for f in forks)
+        out.append(wall.offset_line(deg, sign * half if fork else 0.0))
     return out[0], out[1]
 
 
-def _cap(ctx: Any, rec: wall.Record, plan: wall.Plan, k: int, counters: list[int]) -> None:
+def _cap(ctx: Any, rec: wall.Record, plan: wall.Plan, k: int, counters: list[int], forks: tuple[float, ...]) -> None:
     a0, a1 = plan.ring_a
     centre = (a0 + a1) / 2
-    ends = _cap_ends(plan, k, centre)
+    ends = _cap_ends(plan, k, forks)
     s0, s1 = _s(k, centre, ends[0]), _s(k, centre, ends[1])
     n = max(1, math.ceil((s1 - s0) / plan.m(wall.SHINGLE_MAX) - wall.EPS))
     cuts = [ends[0]] + [wall.perp_line(k, s0 + (s1 - s0) * i / n) for i in range(1, n)] + [ends[1]]
@@ -183,13 +191,14 @@ def _ring(ctx: Any, rec: wall.Record, plan: wall.Plan) -> None:
     every = light_every(plan)
     counters = [0] * wall.SHINGLE_COURSES
     r = (plan.ring_a[0] / COS_H, plan.ring_a[1] / COS_H)
+    forks = fork_bearings(ctx)
     for k in range(dims.RING_FACETS):
         sid = wall.HOUSE_ID % (wall.H_RING, k + 1)
         model = rec.model(drum.theta(k) + drum.FACET_DEG / 2)
         st = rec.style(wall.OAK, wall.LOCKED, sid, wall.C_BEAM, model)
         wall.facet_quad(ctx, rec, _quad(k, plan.ring_a, _reveal_ends(plan, k)), plan.ring_z, st, wall.C_BEAM)
         _core(ctx, rec, plan, k, r, plan.ring_z, sid)
-        _cap(ctx, rec, plan, k, counters)
+        _cap(ctx, rec, plan, k, counters, forks)
         _ring_line(ctx, rec, plan, k, every)
 
 
