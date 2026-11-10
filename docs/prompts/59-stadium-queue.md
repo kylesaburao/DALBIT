@@ -66,6 +66,23 @@ tests and the gate, one Play per batch through the director.
    276, 282, 288) bear on the ring beam with no pier head under them; item 4's wall half rebuilds them.
 4. **The roof's arrival mouth is symmetric about 270** (brief 56 items 66 and 67). The roof half is b2's, the wall's arch
    re-centring and the forks' re-landing are b3's. Design by interview below; nothing starts before it.
+5. **A bronze beam runs through the forks' crossings** (the user, 2026-11-10: "New roof request: run a horizontal beam
+   through the cross point of the supporting beams", on a capture of the arrival mouth with a red line through every
+   crossing, local `docs/59-captures/59-arrival-01.png` in b2's worktree with the line drawn on, not kept). On f99fd99e
+   the 42 crossings sit at r 255.8 to 267.4, and at each mouth rise from z about 82 at the ends to 90.8 in the middle.
+   The user's answers:
+   - **Through every crossing** ("Through every crossing"): straight pieces from crossing to crossing, following the
+     mouth's arch as the red line does, in the plane of the diagonals at each crossing; the crossing's bronze node
+     plates grow to take it.
+   - **All three mouths** ("All three mouths"): GUST to SKY GATE, NEEDLE to GUST and SKY GATE to NEEDLE, 42
+     crossings.
+   - **Bronze** ("Bronze"): the joints' and shoes' bronze, with no light; it reads as a tie, not another branch.
+   - **Lands on the tower faces** ("Land on the tower faces"): past each mouth's last crossing it runs on to the tower's
+     face and sits on a bronze shoe there, as the roof's return does on SKY GATE.
+   - The director's calls (for the user to overrule): the section is 1.2 across the lattice by 2.4 deep, half the
+     branches' 2.4 by 4.8. The forks' white strips keep their STRIP_CLEAR off each crossing, and the beam stays clear
+     of the strips' lit faces, the uplights and the edge beam's line.
+   - Owner: b3 (the wall's forks). Turn: Stadium, with item 4's turn if it is ready by then, or the next one.
 
 ## The roof interview (2026-11-10)
 
