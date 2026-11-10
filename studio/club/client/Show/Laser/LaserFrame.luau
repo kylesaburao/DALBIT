@@ -28,11 +28,13 @@
 --
 -- API:
 --   LaserFrame.evaluate(engine, ctx, gate) -> Out     the frame, in engine.out (the same tables every frame)
---   LaserFrame.hitAt(engine, beat) -> boolean          whether any drawn beam is in a hit at a beat, before aims and
---                                                      gates (engine.out.hero names the shape): the source of the flash
---                                                      onsets (LaserPlan)
+--   LaserFrame.hitAt(engine, beat, emitters?) -> boolean   whether any drawn beam is in a hit at a beat, before aims
+--                                                      and gates (engine.out.hero names the shape): the source of the
+--                                                      flash onsets (LaserPlan). With emitters, it appends the id of
+--                                                      each laser with a lit beam in the hit (emit's test: the beams a
+--                                                      flash whitens), once per laser
 -- Pure: no Roblox API, no Kit, and no random source anywhere it requires (the engine's suite scans that). Allocation:
--- none. State: the engine's buffers, rewritten every frame. ModuleScript at
+-- none but hitAt's emitters. State: the engine's buffers, rewritten every frame. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFrame. Mirror of studio/club/client/Show/Laser/LaserFrame.luau. Test:
 -- studio/club/tests/show/laser_engine.luau.
 local BeatMap = require("../BeatMap")
@@ -324,20 +326,26 @@ function LaserFrame.evaluate(engine: Engine, ctx: LaserDraw.Context, gate: RoomT
 	return engine.out
 end
 
-function LaserFrame.hitAt(engine: Engine, beat: number): boolean
+function LaserFrame.hitAt(engine: Engine, beat: number, emitters: { string }?): boolean
 	reset(engine)
 	local ctx = engine.scan
 	ctx.beat = beat
 	local shared = drawAll(engine, ctx)
 	local layout = engine.rig.layout
+	local any = false
 	for _, i in layout.order do
 		for _, beam in layout.beams[i] do
 			if beam.lit and (beam.hit or shared) then
-				return true
+				if emitters == nil then
+					return true
+				end
+				any = true
+				table.insert(emitters, layout.emitters[i].id)
+				break
 			end
 		end
 	end
-	return false
+	return any
 end
 
 return table.freeze(LaserFrame)

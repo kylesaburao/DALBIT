@@ -262,6 +262,13 @@ for _, venueId in { "eclipse", "hanmadang" } do
 				end
 				total += #times
 			end
+			if venue == Kit.ShowVenues.hanmadang then
+				-- the stadium's laser engine names each onset's lasers, so each laser is limited on its own
+				for _, onset in room.onsets[RoomNames.RoomFamily.Lasers] do
+					local named = onset.emitters
+					assert(named ~= nil and #named > 0, key .. ": laser onset " .. onset.id .. " names no laser")
+				end
+			end
 		end
 		assert(total > 0, "no flash was accepted on any track")
 	end)

@@ -43,7 +43,8 @@
 -- cap; a force naming no shape takes the stretch's own at its level, else its menu's first at that level.
 -- Flash onsets (items 55 and 61): every beat where a drawn beam's hit starts or moves to another beam in a stretch
 -- with white hits, found by LaserFrame.hitAt on a grid of half a hit; onsets(engine, ...) appends them in the form
--- Show/Lasers.onsets gives the room's flash guard ({ id, time, priority }, id "<shape>:<beat>").
+-- Show/Lasers.onsets gives the room's flash guard ({ id, time, priority, emitters }, id "<shape>:<beat>", emitters the
+-- lasers whose beams the hit whitens, each limited on its own).
 --
 -- API:
 --   LaserPlan.rig(input) -> Outcome<Rig>          a venue's record (LaserDraw.RigInput); Reason.InvalidInput when the
@@ -793,9 +794,10 @@ local function newOut(rig: Rig): LaserDraw.Out
 	}
 end
 
--- the hit signature at a beat (0: no hit): which beam's hit leads, so a chase moving to another beam is a new onset
-local function signature(engine: Engine, beat: number): number
-	if not LaserFrame.hitAt(engine, beat) then
+-- the hit signature at a beat (0: no hit): which beam's hit leads, so a chase moving to another beam is a new onset;
+-- emitters takes the ids of the lasers in the hit
+local function signature(engine: Engine, beat: number, emitters: { string }): number
+	if not LaserFrame.hitAt(engine, beat, emitters) then
 		return 0
 	end
 	local layout = engine.rig.layout
@@ -815,12 +817,14 @@ local function findOnsets(engine: Engine, map: BeatMap.BeatMap)
 		if step.whiteHits then
 			local last = 0
 			for beat = step.startBeat, step.endBeat - grid / 2, grid do
-				local sig = signature(engine, beat)
+				local emitters = {}
+				local sig = signature(engine, beat, emitters)
 				local t = BeatMap.timeAt(map, beat)
 				if sig ~= 0 and sig ~= last and t ~= nil then
 					table.insert(engine.onsetBeats, beat)
 					table.insert(engine.onsetTimes, t)
 					table.insert(engine.onsetShapes, engine.out.hero or SHAPE.Star)
+					table.insert(engine.onsetEmitters, table.freeze(emitters))
 				end
 				last = sig
 			end
@@ -854,6 +858,7 @@ local function newEngine(input: Input, map: SectionMap.Map, score: LaserScore.Sc
 		onsetBeats = {},
 		onsetTimes = {},
 		onsetShapes = {},
+		onsetEmitters = {},
 		out = newOut(rig),
 		frame = {
 			bar = 0,
@@ -940,7 +945,10 @@ function LaserPlan.onsets(
 	for k, beat in engine.onsetBeats do
 		if beat >= startBeat and beat < endBeat then
 			local id = string.format(ONSET_ID, engine.onsetShapes[k], beat)
-			table.insert(out, { id = id, time = beatTime(beat), priority = priority })
+			table.insert(
+				out,
+				{ id = id, time = beatTime(beat), priority = priority, emitters = engine.onsetEmitters[k] }
+			)
 		end
 	end
 	return #out - before
