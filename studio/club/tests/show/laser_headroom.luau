@@ -164,10 +164,10 @@ do
 	check(
 		LaserField.turnBars(TUNING, PHASE.Drop) == bars.Drop
 			and LaserField.turnBars(TUNING, PHASE.Main) == bars.Main
-			and LaserField.turnBars(TUNING, PHASE.Calm) == bars.Calm
+			and LaserField.turnBars(TUNING, PHASE.Calm) == bars.Soft
 			and LaserField.turnBars(TUNING, PHASE.Build, 0, 4) == bars.Calm
 			and LaserField.turnBars(TUNING, PHASE.Build, 4, 4) == bars.Drop,
-		"a turn takes Calm's bars, Main's, Drop's, and a build steps from Calm's to Drop's"
+		"a turn takes Soft's bars in calm (brief 55 item 9), Main's, Drop's, and a build steps from Calm's to Drop's"
 	)
 	local mid = LaserField.turnBars(TUNING, PHASE.Build, 2, 4)
 	check(mid < bars.Calm and mid > bars.Drop, "a build's middle step turns between")
@@ -180,6 +180,9 @@ do
 		chaseStep = 1 / 16,
 		meet = stadium.stage,
 		energy = 1,
+		hold = 0,
+		holdBeats = math.huge, -- no hold step: the shape alone
+		shift = 0,
 	}
 	local seen: { number } = {}
 	for step = 0, 9 do

@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the laser engine's per-track score (studio/club/client/Show/Laser/LaserScore.luau, brief 51 items
--- 22 to 25, 29 to 37, 41, 47, 50, 52 and 54 to 57) and its names (LaserNames), on every track TrackData holds, with
+-- 22 to 25, 29 to 37, 41, 47, 50, 52 and 54 to 57; brief 55 items 2 to 4) and its names (LaserNames), on every track TrackData holds, with
 -- the section map and the tuning read from Kit.LaserEngine and Kit.LaserTracks. Each test names the failure it
 -- catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_score.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/LaserScore.luau
@@ -24,7 +24,7 @@ local TRACKS: LaserScore.Tracks = Kit.LaserTracks
 local PHASE = LaserNames.Phase
 local GENRE = LaserNames.Genre
 local COLOUR = LaserNames.Colour
--- the phases whose shape length follows the genre rule (a build, between or dark segment runs whole)
+-- the phases whose shape length follows the genre rule (a build or between segment runs whole)
 local RULED = { PHASE.Intro, PHASE.Calm, PHASE.Main, PHASE.Drop, PHASE.Rest }
 -- the text a random draw would need in the score's source, and the evaluate functions that must hold no pick
 local RANDOM_TEXT = { "math.random", "Random.new" }
@@ -246,12 +246,14 @@ test(
 )
 
 test(
-	"dark slots show nothing, the pickup holds the between halo, intros are sparse (catches items 25, 56, 57)",
+	"every slot shows a shape, quiet main bars play calm, the pickup holds the between halo, intros are sparse (catches brief 55 items 2 to 4, items 56, 57)",
 	function()
 		eachScore(function(key, score, map)
 			for _, slot in score.slots do
-				if slot.dark then
-					check(slot.hero == nil and slot.level == nil and slot.phase == PHASE.Dark, key .. ": lit dark slot")
+				check(slot.hero ~= nil and slot.level ~= nil, key .. ": a slot shows no shape")
+				local first = map.bars[slot.startBar]
+				if first.quiet then
+					check(slot.phase == PHASE.Calm, key .. ": a quiet main bar plays " .. slot.phase)
 				end
 				if map.bars[slot.startBar].number == 0 then
 					check(
