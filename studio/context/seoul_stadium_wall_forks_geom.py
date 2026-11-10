@@ -11,9 +11,9 @@ The layout (survey section 2's method):
 - A fork stands on every pier bearing under a beam. Its foot is on the ring beam's centre line at its top on the
   pier's bearing. It has a branch toward each neighbouring pier, one pitch along each way. A branch lands on the edge
   beam's underside where the radial at the neighbour's bearing meets the beam's axis (EDGE_H / 2 down along the
-  member's up; square under the end plate on the springing segments): the point the roof's edge module centres its
-  light line's break on (seoul_roof_edge_breaks.crossings, read square to the axis). A branch whose landing bearing falls past the
-  beam's end faces is not built (skipped, with its reason).
+  member's up; square under the end plate on the springing segments): the point the roof's edge module centres the
+  shoe on and slides its uplight housings clear of (seoul_roof_edge_slides.crossings, read square to the axis). A
+  branch whose landing bearing falls past the beam's end faces is not built (skipped, with its reason).
 - The two branches between a pair of piers cross. The branch rising toward the larger bearing (counter-clockwise, the
   roof's first family) runs through; the other (clockwise) stops on the through branch's side faces in two pieces,
   each closed by an oak fill wedge (the roof's crossing). Both lie with their depth along the pair's common normal

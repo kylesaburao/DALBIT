@@ -282,7 +282,11 @@ def test_slides(shell, shoes, whole, p):
                   % (m.name, s, off))
         check(m.strips == m0.strips and m.fills == m0.fills and m.lit == m0.lit,
               "%s: the light line, its fills and its Soffit lights as with no shoes" % m.name)
-        check(len(m.uplights) == len(m0.uplights), "%s: %d uplights, as with no shoes" % (m.name, len(m.uplights)))
+        wins = slides.windows(_span(axis, at, m.lengths[1])[0], _span(axis, at, m.lengths[-2])[1],
+                              slides.shoe_spans(m.shoes, shoes, edges.LINE_REVEAL))
+        check(len(m.uplights) == len(m.windows) == len(wins) > 0 and len(m0.windows) == 0,
+              "%s: %d uplights, one per clear window between the shoes (%d; none without shoes)" % (
+                  m.name, len(m.uplights), len(wins)))
         ends = (min(m.shoes), max(m.shoes))
         clear = math.inf
         for ab in m.uplights:
