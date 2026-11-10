@@ -29,7 +29,8 @@ API (plan studs; z above the street)
         entrance   the street entrance's arc (s0, s1) on glass, centred where the axis crosses it; entrance_at that
                    point, entrance_normal its outward normal
         z          {floor_top, floor_bottom (s2's slab), head (s2's opening head: the neck roof's underside), neck_top,
-                   ceiling (ZC), top_glass, terrace (TERRACE_Z)}
+                   ceiling (ZC), top_glass, terrace (TERRACE_Z), concourse_roof (the drum's concourse roof top: the
+                   wall's show band's top line, brief 56 item 59)}
         ring       ring_dims(ctx); facade_split the facade's slab edge split at the end line (band_poly's)
     design_lobby(ctx, name) -> {lobby, z}: design_plan's lobby (one CCW polygon) and z for the tower whose English
         name (seoul_towers_values.TOWERS' nameEn) is name, its record resolved here with source DESIGN whatever
@@ -357,7 +358,8 @@ def design_plan(ctx, tower):
     e_at, _, e_t = glass.point(s_e)
     head = ctx.z(dims.CONCOURSE_CLEAR)
     z = dict(floor_top=ctx.z(dims.SLAB_TOP), floor_bottom=ctx.z(dims.SLAB_BOTTOM), head=head,
-             neck_top=head + ctx.studs(dims.OPENING_FRAME), ceiling=ZC, top_glass=TOP_GLASS, terrace=TJ.TERRACE_Z)
+             neck_top=head + ctx.studs(dims.OPENING_FRAME), ceiling=ZC, top_glass=TOP_GLASS, terrace=TJ.TERRACE_Z,
+             concourse_roof=ctx.z(dims.CONCOURSE_ROOF_TOP))
     if not z["neck_top"] < ZC:
         raise ValueError("seoul_towers_lobby_design_plan: the neck's roof reaches the lobby's ceiling")
     return dict(key=tower["key"], centre=centre, root=(ctx.root.x, ctx.root.y), bearing=bearing,

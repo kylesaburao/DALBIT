@@ -71,6 +71,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_roof_dims as RD  # noqa: E402
 import seoul_roof_edges as RE  # noqa: E402
+import seoul_stadium_wall_lines as WL  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
@@ -93,9 +94,15 @@ LIGHT_PITCH = RE.LIGHT_PITCH               # a real line light about this often 
 CORNER_CLEAR = ST.MIN_BAY + FIN2_W / 2     # a pier's least gap to a facet's corner: the corner mullion's half and a bay
 LOUVRE_CLEAR = SET                         # a louvre's least gap to a pier's face
 SEARCH_STEP = SHOE_MARGIN / 5              # the door piers' step outward while they reach the canopy or the leaves
+LOUVRE_T = 1.2                             # item 52 (w1's ruling): a dark bronze blade's thickness, the drum's louvres'
+LINE_T, LINE_W = WL.LINE_T, WL.LINE_W      # a white show strip's depth proud of its face and its breadth
+LOUVRE_LINE_W = LOUVRE_T - 2 * SET         # item 52 (w1's ruling): the strip on a blade's inner edge face, SET inside it
+FLUTE_D = CORE_INSET                       # items 50 and 54: a flute's depth into the charcoal, the pier reveal's inset
+FLUTE_W = LINE_W + 2 * SET                 # a flute's width: a lit strip with SET clear either side
 
 # ---------------------------------------------------------------------------------------------------- names
 KIND_OAK, KIND_CORE, KIND_SHOE, KIND_BOLT, KIND_PANE = "oak", "core", "shoe", "bolt", "pane"   # Solid kinds
+KIND_CHARCOAL, KIND_GROOVE = "charcoal", "groove"   # a pier's fluted charcoal below the band, its lit groove's back
 END_LINE, DRUM_LINE = "endLine", "drumLine"   # beam_ends' line: where a beam end stops
 
 
@@ -133,10 +140,16 @@ def outer_chain(plan):
     return Chain(dedupe(plan["outer"]))
 
 
-def fin_chain(plan):
-    """The louvres' centre line: the fins' band (the plinth's lip and glow strip in front of it), from end to end."""
+def louvre_depths(plan):
+    """(front, back): a louvre's faces' depths in from the ring's outer face: its front behind the plinth's lip and
+    glow strip, its back (the inner edge) LINE_T and SET short of the glass, so the inner edge's strip clears it."""
     rd = plan["ring"]
-    out = rd["lip_w"] + rd["glow_w"] + (rd["fin_d"] - SET) / 2
+    return rd["lip_w"] + rd["glow_w"], rd["skin"] - SET - LINE_T
+
+
+def fin_chain(plan):
+    """The louvres' centre line, midway between louvre_depths, from end to end."""
+    out = sum(louvre_depths(plan)) / 2
     return Chain(dedupe(DL.split(DL.offset(plan["base"], TJ.TERRACE_OUT - out), plan["end_line"])[0]))
 
 
@@ -159,6 +172,12 @@ def beam_z(plan):
     """(underside, oak top, cap top): the beam's top is the terrace's floor, its oak a shingle under it."""
     top = plan["z"]["terrace"]
     return top - BEAM_H, top - CAP_T, top
+
+
+def band_z(plan):
+    """(z0, z1): the show band's (items 51 and 59): BAND_H under the drum's concourse roof line, as the drum's band."""
+    top = plan["z"]["concourse_roof"]
+    return top - WL.BAND_H, top
 
 
 def pier_top_in(plan):
@@ -255,7 +274,7 @@ def louvre_spots(plan, piers):
     """[(centre, outward normal, z0)] on the fin chain (module docstring, "Louvres")."""
     rd = plan["ring"]
     chain = fin_chain(plan)
-    depth = rd["lip_w"] + rd["glow_w"] + (rd["fin_d"] - SET) / 2
+    depth = sum(louvre_depths(plan)) / 2
     marks = [chain.nearest(at(p, 0.0, depth)) for p in piers]
     s_mid = chain.nearest(plan["entrance_at"])
     end_clear = rd["fin_d"] + GLASS_T
@@ -267,9 +286,9 @@ def louvre_spots(plan, piers):
         arcs += [marks[0] - j * rd["pitch"] for j in range(1, int((marks[0] - end_clear) // rd["pitch"]) + 1)]
         arcs += [marks[-1] + j * rd["pitch"]
                  for j in range(1, int((chain.length - end_clear - marks[-1]) // rd["pitch"]) + 1)]
-    door = (plan["entrance"][1] - plan["entrance"][0]) / 2 + rd["fin_t"]
-    canopy = DP.canopy_rect(plan)[2] + rd["fin_t"]
-    keep = PIER_W / 2 + LOUVRE_CLEAR + rd["fin_t"] / 2
+    door = (plan["entrance"][1] - plan["entrance"][0]) / 2 + LOUVRE_T
+    canopy = DP.canopy_rect(plan)[2] + LOUVRE_T
+    keep = PIER_W / 2 + LOUVRE_CLEAR + LOUVRE_T / 2
     over = LOBBY_H + CANOPY_T + SET     # the fins' rule: over the canopy, from its top
     runs = [ccw(part) for run in DP.end_run_parts(plan) for _, part, _, _ in run]
     out = []
@@ -279,7 +298,7 @@ def louvre_spots(plan, piers):
         p, seg, t = chain.point(s)
         nrm = (t[1], -t[0])
         for v in (seg, seg + 1):
-            if 0 < v < chain.n and abs(s - chain.cum[v]) < rd["fin_t"]:
+            if 0 < v < chain.n and abs(s - chain.cum[v]) < LOUVRE_T:
                 t0, t1 = chain.edge(v - 1)[2], chain.edge(v)[2]
                 p, nrm = chain.poly[v], vunit((t0[1] + t1[1], -t0[0] - t1[0]))
         if all(DL.clears(louvre_poly(plan, p, nrm), run, DP.END_GAP) for run in runs):
@@ -288,9 +307,20 @@ def louvre_spots(plan, piers):
 
 
 def louvre_poly(plan, p, nrm):
-    """A louvre's plan footprint (CCW): the fins' depth along its normal, FIN_T across."""
-    rd = plan["ring"]
-    a, w = (rd["fin_d"] - SET) / 2, rd["fin_t"] / 2
+    """A louvre's plan footprint (CCW): louvre_depths along its normal, LOUVRE_T across."""
+    front, back = louvre_depths(plan)
+    return _blade(p, nrm, (back - front) / 2, LOUVRE_T / 2)
+
+
+def louvre_strip(plan, p, nrm):
+    """The white strip on a louvre's inner edge face (item 52): its plan footprint (CCW), LINE_T deep behind the
+    blade's back, LOUVRE_LINE_W across."""
+    front, back = louvre_depths(plan)
+    c = (back - front) / 2 + LINE_T / 2
+    return _blade((p[0] - nrm[0] * c, p[1] - nrm[1] * c), nrm, LINE_T / 2, LOUVRE_LINE_W / 2)
+
+
+def _blade(p, nrm, a, w):
     t = (-nrm[1], nrm[0])
     return ccw([(p[0] + nrm[0] * da + t[0] * dw, p[1] + nrm[1] * da + t[1] * dw)
                 for da, dw in ((a, w), (a, -w), (-a, -w), (-a, w))])
@@ -309,18 +339,30 @@ def _halves(pier, d0, d1, z0, z1, core_d0, core_d1):
             Solid(KIND_CORE, rect(pier, -r, r, core_d0, core_d1), z0, z1)]
 
 
+def _fluted(pier, d1, z0, z1):
+    """A pier's outside half below the band (items 50 and 54): two charcoal halves either side of a FLUTE_W groove,
+    the groove's charcoal back FLUTE_D in, where its lit strip stands (groove_strip)."""
+    w, g = PIER_W / 2, FLUTE_W / 2
+    return [Solid(KIND_CHARCOAL, rect(pier, -w, -g, 0.0, d1), z0, z1),
+            Solid(KIND_CHARCOAL, rect(pier, g, w, 0.0, d1), z0, z1),
+            Solid(KIND_GROOVE, rect(pier, -g, g, FLUTE_D, d1), z0, z1)]
+
+
 def pier_parts(plan, pier):
-    """One pier's solids (module docstring, "Piers"): outside the glass on its shoe on the plinth up to the beam,
-    inside on its shoe on the floor up to the cove's ledge, the glass's slot over that half closed by a pane."""
+    """One pier's solids (module docstring, "Piers"): outside the glass on its shoe on the plinth, fluted charcoal up
+    to the band, a charcoal block through it and oak above it up to the beam; inside on its shoe on the floor up to
+    the cove's ledge, oak, the glass's slot over that half closed by a pane."""
     rd = plan["ring"]
     skin, floor = rd["skin"], plan["z"]["floor_top"]
     under = beam_z(plan)[0]
+    b0, b1 = band_z(plan)
     top_in = pier_top_in(plan)
     w, m = PIER_W / 2, SHOE_MARGIN
     inner = skin + GLASS_T + SET                    # the inside shoe's margin stands clear of the glass beside it
     shoe_out = (rd["plinth_h"], rd["plinth_h"] + SHOE_H)
     shoe_in = (floor, floor + SHOE_H)
-    out = _halves(pier, 0.0, skin, shoe_out[1], under, CORE_INSET, skin)
+    out = _fluted(pier, skin, shoe_out[1], b0) + [Solid(KIND_CHARCOAL, rect(pier, -w, w, 0.0, skin), b0, b1)]
+    out += _halves(pier, 0.0, skin, b1, under, CORE_INSET, skin)
     out += _halves(pier, skin, PIER_D, shoe_in[1], top_in, skin, PIER_D - CORE_INSET)
     out += [Solid(KIND_SHOE, rect(pier, -w - m, w + m, 0.0, skin - SET), *shoe_out),
             Solid(KIND_SHOE, rect(pier, -w - m, w + m, inner, PIER_D + m), *shoe_in),
@@ -332,6 +374,13 @@ def pier_parts(plan, pier):
     out += _bolts(pier, side, [inner + reach * (j + 1) / (BOLTS_PER_SIDE + 1) for j in range(BOLTS_PER_SIDE)],
                   shoe_in[1])
     return out
+
+
+def groove_strip(plan, pier):
+    """A pier's lit groove's white strip (item 50, RING_GROOVE): (plan footprint, z0, z1), LINE_W across on the
+    groove's back, from the shoe to the band."""
+    z0 = plan["ring"]["plinth_h"] + SHOE_H
+    return rect(pier, -LINE_W / 2, LINE_W / 2, FLUTE_D - LINE_T, FLUTE_D), z0, band_z(plan)[0]
 
 
 def shoe_half():
@@ -482,3 +531,95 @@ def slab_regions(ctx, plan):
     hall = ccw(TJ.foot_ring(ctx, plan["base"], out)[0])
     o_in = DL.split(DL.offset(plan["base"], out), plan["end_line"])[0]
     return hall, DP.band_poly(ctx, o_in, plan["end_line"], plan["facade_split"])
+
+
+# ---------------------------------------------------------------------------------------------------- the band and base
+def band_carriers(plan, piers):
+    """The band's charcoal carrier between the piers (items 51 and 59): [poly], band_z high, from SET in from the
+    ring's outer face to the foot band's lip's depth, so the louvres run on behind it (a corner louvre, turned on its
+    corner's bisector, reaches a little ahead of the others' fronts), carried on past the end line where the beam is
+    (extensions)."""
+    b0, b1 = band_z(plan)
+    d0, d1 = SET, plan["ring"]["lip_w"]
+    out = []
+    for piece in DP.ring_layer(plan, d0, d1, z0=b0, z1=b1) + extensions(plan, d0, d1):
+        out += cut_spans(piece, piers, (d0 + d1) / 2, PIER_W / 2)
+    return out
+
+
+def face_box(poly, nrm):
+    """A thin convex piece on a face as one box: (centre, tangent, length, depth), its length the part of the piece's
+    extent along the face that both its faces span (so it stays inside the piece at a corner or a slanted cut)."""
+    t = (-nrm[1], nrm[0])
+    vs = [vdot(nrm, p) for p in poly]
+    lo, hi = min(vs), max(vs)
+    sides = []
+    for v in (lo, hi):
+        us = [vdot(t, p) for p, pv in zip(poly, vs) if abs(pv - v) <= EPS]
+        sides.append((min(us), max(us)))
+    u0, u1 = max(sides[0][0], sides[1][0]), min(sides[0][1], sides[1][1])
+    u, v = (u0 + u1) / 2, (lo + hi) / 2
+    return (t[0] * u + nrm[0] * v, t[1] * u + nrm[1] * v), t, u1 - u0, hi - lo
+
+
+def _normal_of(poly):
+    """The outward normal of a piece along the ring's face: square to its longest edge, away from the hall."""
+    n = len(poly)
+    a, b = max(((poly[k], poly[(k + 1) % n]) for k in range(n)), key=lambda e: vlen(vsub(e[1], e[0])))
+    t = vunit(vsub(b, a))
+    return (t[1], -t[0]) if vdot((t[1], -t[0]), vsub(a, centroid(poly))) >= 0 else (-t[1], t[0])
+
+
+def band_samples(plan):
+    """The band's white strips (item 59, RING_BAND): [(centre, tangent, length)], LINE_T proud of the ring's outer
+    face over its piers and carriers, band_z high, each face piece split evenly in strips at most a drum bay (half a
+    pier pitch) long; clockwise about the tower (clockwise)."""
+    b0, b1 = band_z(plan)
+    bay = plan["ring"]["pier_pitch"] / 2
+    out = []
+    for piece in DP.ring_layer(plan, -LINE_T, 0.0, z0=b0, z1=b1) + extensions(plan, -LINE_T, 0.0):
+        nrm = _normal_of(piece)
+        c, t, length, _ = face_box(piece, nrm)
+        n = max(1, math.ceil(length / bay - EPS))
+        for k in range(n):
+            u = (k + 0.5 - n / 2) * length / n
+            out.append(((c[0] + t[0] * u, c[1] + t[1] * u), t, length / n))
+    return clockwise(plan, out, lambda s: s[0])
+
+
+def plinth_flutes(plan, piece):
+    """The plinth's flutes along one piece of its front layer (FLUTE_D deep): the ribs between them, [poly], the
+    piece's face divided evenly in slots about the louvres' pitch, each a rib with half a FLUTE_W flute either side."""
+    nrm = _normal_of(piece)
+    t = (-nrm[1], nrm[0])
+    us = [vdot(t, p) for p in piece]
+    u0, u1 = min(us), max(us)
+    n = max(1, round((u1 - u0) / plan["ring"]["pitch"]))
+    slot = (u1 - u0) / n
+    out = []
+    for k in range(n):
+        a, b = u0 + k * slot + FLUTE_W / 2, u0 + (k + 1) * slot - FLUTE_W / 2
+        rib = clip(clip(piece, t, a), (-t[0], -t[1]), -b)
+        if len(rib) >= 3 and area(rib) > EPS:
+            out.append(ccw(rib))
+    return out
+
+
+def clockwise(plan, items, where):
+    """items in show sample order: clockwise about the tower's centre from the ring's counter-clockwise end (the
+    seoul_stadium_wall_lines contract), by the bearing of where(item) measured from the drum's direction."""
+    c, root = plan["centre"], plan["root"]
+    ref = math.atan2(root[1] - c[1], root[0] - c[0])
+
+    def turn(item):
+        p = where(item)
+        return (math.atan2(p[1] - c[1], p[0] - c[0]) - ref) % (2 * math.pi)
+
+    return sorted(items, key=turn, reverse=True)
+
+
+def ring_number(ctx, plan):
+    """The ring's run number (seoul_stadium_wall_lines.ring_number) of the joint its tower stands at: the gallery
+    nearest the joint record's centre, seoul_stadium.towers_by_gallery's rule."""
+    import seoul_stadium as SS   # lazily: the stadium's module loads its siblings, which load the towers' modules
+    return WL.ring_number(SS.nearest_gallery(ctx, plan["joint"][TJ.J_CENTRE])[0])

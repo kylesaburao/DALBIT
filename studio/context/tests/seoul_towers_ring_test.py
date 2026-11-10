@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """The design towers' foot ring in the stadium wall's construction (studio/context/seoul_towers_ring_plan.py, brief 56
-item 8) on the plan core's real ctx: the pier pitch is two of the drum's bays at its glazing radius and the pier keeps
+items 8 and 59) on the plan core's real ctx: the pier pitch is two of the drum's bays at its glazing radius and the pier keeps
 the drum pier's proportion; per design tower the piers march a pitch apart from the two door piers, which flank the
 canopy, each footprint on one facet CORNER_CLEAR from its corners at every depth and clear of the end line; the
 louvres stay out of the door and off the piers, evenly spaced between two piers at about the fins' pitch (but where
 a corner moves one); the beam's cap covers the whole beam band with its top at the terrace's floor; the lobby's
 ceiling and the ring's roof lose exactly the beam's band; an end carried on to the drum's outer line lands on it, over
-the joint's opening; the glass cuts lie apart, one per pier; and no two of a pier's solids overlap.
+the joint's opening; the glass cuts lie apart, one per pier; no two of a pier's solids overlap; the show band at the
+drum's concourse roof line, the band's, louvres' and grooves' strips each clockwise, the louvre strip on its blade's
+inner edge short of the glass, the groove strip in its groove, the band's carriers clear of the piers and louvres, the
+plinth fluted; and each ring's run number its joint's gallery's.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_ring_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -19,7 +22,9 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_stadium as SS  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_wall_lines as WL  # noqa: E402
 import seoul_stadium_wall_dims as WD  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
@@ -28,6 +33,7 @@ import seoul_towers_layout as LY  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_ring_plan as RP  # noqa: E402
 
+CHUNK = PLAN["CHUNK"]  # a model's part cap: a line run's strips stay within it
 AREA_TOL = 1e-6        # a share: the areas are sums of the same polygons' pieces (float error only)
 FAILS = []
 
@@ -82,7 +88,7 @@ def tower_cases(ctx, tower):
     check(all(_on_one_facet(plan, p) for p in piers), f"{key}: every pier's footprint on one facet, clear of corners")
     check(all(RP.clear_of_ends(plan, p) for p in piers), f"{key}: every pier clear of the end line and end runs")
     fins = RP.fin_chain(plan)
-    depth = plan["ring"]["lip_w"] + plan["ring"]["glow_w"] + (plan["ring"]["fin_d"] - LY.SET) / 2
+    depth = sum(RP.louvre_depths(plan)) / 2
     marks = [fins.nearest(RP.at(p, 0.0, depth)) for p in piers]
     louvres = [fins.nearest(p) for p, _, _ in RP.louvre_spots(plan, piers)]
     near = [s for s in louvres if any(abs(s - m) < RP.PIER_W / 2 + LY.SET for m in marks)]
@@ -95,7 +101,7 @@ def tower_cases(ctx, tower):
         steps = [y - x for x, y in zip([a] + inner, inner + [b])]
         if a > door_mid or b < door_mid:
             spaced.append(max(steps) - min(steps))
-    shift = 2 * plan["ring"]["fin_t"]   # a louvre within FIN_T of a corner stands on the corner instead
+    shift = 2 * RP.LOUVRE_T   # a louvre within LOUVRE_T of a corner stands on the corner instead
     check(len(louvres) > 0 and len(near) == 0 and len(in_door) == 0 and max(spaced) <= shift,
           f"{key}: {len(louvres)} louvres, none on a pier or in the door, evenly spaced between piers (spread "
           f"{max(spaced):.3f}, at most {shift:.3f} where a corner moves one)")
@@ -129,6 +135,60 @@ def tower_cases(ctx, tower):
     clash = [(a.kind, b.kind) for i, a in enumerate(solids) for b in solids[i + 1:]
              if min(a.z1, b.z1) - max(a.z0, b.z0) > LY.SET and LY.overlap(a.poly, b.poly, LY.SET)]
     check(len(clash) == 0, f"{key}: a pier's {len(solids)} solids meet without overlapping ({clash[:3]})")
+    show_cases(ctx, plan, piers)
+
+
+def _turns(plan, points):
+    """Each point's clockwise place about the tower's centre (RP.clockwise's measure): larger is earlier."""
+    c, root = plan["centre"], plan["root"]
+    ref = math.atan2(root[1] - c[1], root[0] - c[0])
+    return [(math.atan2(p[1] - c[1], p[0] - c[0]) - ref) % (2 * math.pi) for p in points]
+
+
+def show_cases(ctx, plan, piers):
+    """Brief 56 item 59: the band at the drum's concourse roof line, under the beam's light; the band's strips, the
+    louvres' and the grooves' each in clockwise order within a run's CHUNK; the louvre strip clear of the glass and
+    within its blade; the groove strip in its groove; the carriers clear of the piers and the louvres; the plinth's
+    ribs FLUTE_W apart."""
+    key = plan["key"]
+    b0, b1 = RP.band_z(plan)
+    under = RP.beam_z(plan)[0]
+    check(b1 == ctx.z(dims.CONCOURSE_ROOF_TOP) and b1 - b0 == WL.BAND_H and b1 < under - RP.LIGHT_T,
+          f"{key}: the band {b0} to {b1} at the drum's concourse roof line, under the beam's light ({under - RP.LIGHT_T})")
+    band = RP.band_samples(plan)
+    bay = plan["ring"]["pier_pitch"] / 2
+    turns = _turns(plan, [c for c, _, _ in band])
+    check(0 < len(band) <= CHUNK and all(a > b for a, b in zip(turns, turns[1:]))
+          and all(0 < n <= bay + LY.EPS for _, _, n in band),
+          f"{key}: {len(band)} band strips clockwise, each at most a bay ({bay:.2f}) long")
+    spots = RP.clockwise(plan, RP.louvre_spots(plan, piers), lambda s: s[0])
+    turns = _turns(plan, [p for p, _, _ in spots])
+    glass = plan["ring"]["skin"]
+    back = RP.louvre_depths(plan)[1] + RP.LINE_T
+    strips = [RP.louvre_strip(plan, p, nrm) for p, nrm, _ in spots]
+    into = [p for st, (p, nrm, _) in zip(strips, spots) if LY.overlap(st, RP.louvre_poly(plan, p, nrm), LY.SET)]
+    check(0 < len(spots) <= CHUNK and all(a > b for a, b in zip(turns, turns[1:])) and len(into) == 0
+          and abs(glass - back - LY.SET) <= LY.EPS and RP.LOUVRE_LINE_W == RP.LOUVRE_T - 2 * LY.SET,
+          f"{key}: {len(spots)} louvre strips clockwise, each {RP.LOUVRE_LINE_W:.2f} across on its blade's "
+          f"{RP.LOUVRE_T} inner edge (not into it), its back {back:.3f} in, SET short of the glass at {glass:.3f}")
+    grooves = RP.clockwise(plan, piers, lambda p: p.at)
+    turns = _turns(plan, [p.at for p in grooves])
+    solids = RP.pier_parts(plan, piers[0])
+    strip, z0, z1 = RP.groove_strip(plan, piers[0])
+    hit = [s.kind for s in solids if min(s.z1, z1) - max(s.z0, z0) > LY.SET and LY.overlap(s.poly, strip, LY.SET)]
+    check(all(a > b for a, b in zip(turns, turns[1:])) and len(hit) == 0 and z1 == b0,
+          f"{key}: {len(grooves)} groove strips clockwise, in the groove clear of the pier's solids ({hit}), up to "
+          f"the band")
+    carriers = RP.band_carriers(plan, piers)
+    blades = [RP.louvre_poly(plan, p, nrm) for p, nrm, _ in spots]
+    feet = [RP.rect(p, -RP.PIER_W / 2, RP.PIER_W / 2, 0.0, RP.PIER_D) for p in piers]
+    clash = sum(1 for c in carriers for other in blades + feet if LY.overlap(c, other, LY.SET))
+    check(len(carriers) > 0 and clash == 0,
+          f"{key}: {len(carriers)} band carriers clear of the piers and the louvres ({clash} overlap)")
+    pieces = DP.ring_layer(plan, 0.0, RP.FLUTE_D, z0=0.0, z1=plan["ring"]["plinth_h"])
+    ribs = [r for q in pieces for r in RP.plinth_flutes(plan, q)]
+    check(len(ribs) >= len(pieces), f"{key}: the plinth's {len(ribs)} ribs on {len(pieces)} pieces, FLUTE_W "
+                                    f"{RP.FLUTE_W:.2f} flutes between them")
 
 
 def main():
@@ -142,6 +202,11 @@ def main():
           f"the pier ({RP.PIER_W} by {RP.PIER_D}) keeps the drum pier's proportion at SCALE {RP.SCALE}")
     for tower in towers:
         tower_cases(ctx, tower)
+    rings = {p["key"]: RP.ring_number(ctx, p) for p in plans}
+    want = {j.name: WL.ring_number(j.key) for j in SS.joints_at(ctx)}
+    check(sorted(rings.values()) == list(range(1, len(plans) + 1))
+          and all(rings[t["key"]] == want[t["nameEn"]] for t in towers),
+          f"each ring's run number is its joint's gallery's ({rings})")
     print("ALL PASS" if len(FAILS) == 0 else f"{len(FAILS)} FAILED")
     sys.exit(1 if FAILS else 0)
 
