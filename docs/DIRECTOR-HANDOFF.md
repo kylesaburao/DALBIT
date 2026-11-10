@@ -26,6 +26,10 @@ unserved) serving an untracked `testplace.project.json`. The user connected all 
 - b3 holds the place for one writer run in the order Stadium, Towers, Roof, Production, all on f99fd99e. Its expected
   diffs are ready: Stadium root 000d3e04bfd7 to cb4fe4cd156b, Roof 56,534 to 55,685, Towers 70,594 to 70,475.
 - The SKY GATE RoofSeat drop from 160 to 65 is explained (b2): the shortened span's rows, plus the tip bearer's 15.
+- The user: "MOONLIGHT will be handled in a few hours. Do not block for this"; "Use the remaining test places for
+  development so that once MOONLIGHT is established, deployment can proceed immediately". TestPlace2/3 checkouts moved to
+  main 9bd5a34b (folder check clean). b3 rehearses the full writer run plus one Play in TestPlace3; b2 builds the arrival
+  sections in TestPlace2 for its capture. Fixes land on a new sha.
 - When MOONLIGHT is open, send b3 "MOONLIGHT OPEN".
 - After the turns: b2's arrival capture in MOONLIGHT, one error-gated Play on a new Sonnet playtest, then the records
   (brief 59, ROADMAP).
