@@ -89,6 +89,20 @@ def test_wedge():
     check(miss < TOL, "an end wedge's corners are its triangle's (worst miss %.2e)" % miss)
 
 
+def test_corner():
+    """seoul_roof_skin_corner's split: a triangle as two right-angled wedges meeting on the foot from the corner facing
+    its longest side, their areas summing to the triangle's."""
+    import seoul_roof_skin_corner as corner
+
+    pl = skin._Plate((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (1.0, 0.0), (0.0, 1.0), 1.0,
+                     0.0)
+    tri = [(0.0, 0.0), (4.0, 0.0), (1.0, 2.0)]
+    parts = corner._right_pair(pl, tri, dims.SHINGLE_T, ("t", 0, 0, 0))
+    area = sum(p.size[1] * p.size[2] / 2 for p in parts)
+    check(len(parts) == 2 and abs(area - 4.0) < 1e-9 and all(p.kind == skin.K_END for p in parts),
+          "a corner triangle is two right-angled wedges of its area (%.6f)" % area)
+
+
 def test_levels():
     top = dims.DECK_T + skin.cap_lift(dims) + dims.SHINGLE_T + skin.crown_t(dims)
     check(skin.high_lift(dims) > dims.SHINGLE_T, "a high course clears a low course's top")
@@ -180,6 +194,7 @@ def test_section(ctx):
 def main():
     test_angles()
     test_wedge()
+    test_corner()
     test_levels()
     test_cuts()
     test_joints()
