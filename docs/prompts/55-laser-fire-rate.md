@@ -63,3 +63,9 @@ The diagnostic Play ("MOONLIGHT laser latch diagnosis", a new Sonnet playtest st
 15. Item 2 in code: `HoldBlankBeats` 0 (a hold ends with a step, still within item 22); high-energy sections drop item 74's dark stretches, keeping only item 23's dark beat; roof or chase frames that draw nothing keep the layer's previous shape lit. Item 4 needs no new threshold: softer tracks reach the calm set through LaserScore's existing energy marks.
 16. With the per-emitter limit (items 6 and 7), brief 51 item 72's proof rows are redefined: flash_probe reports each emitter's maximum rate (at most 10); ROOMRATE and NOLASER_ rows legitimately move. Golden and dump references are re-recorded only after the user approves the look in Play.
 17. Order: the latch (item 8), item 94 after b2's train, items 2 to 4 and 9, items 6 and 7, then ECLIPSE (item 5, a Building Lower/Eclipse MOONLIGHT turn). The batched stadium Play follows the first three.
+
+## The user's answers, round 3 (2026-11-09, after the latch fix went live)
+
+The user, with a screenshot (Hanmadang, Dark Techno, first 30 seconds; a venue-wide web of about 30 or more beams): "This looks too busy. ... This is on the opposite end of the original issue, where too much is going on in relatively calm or baseline sections."
+
+18. **Energy plan:** "Build in steps" (the rec). Intro and calm: up to 12 slow beams (item 9). Steady groove: a few lasers on one side or one group, up to about 16 beams, moving on the beat. Build-ups: groups join, faster (brief 51 item 23). Only drops get the full venue-wide shapes (brief 51 item 1's 40-beam limit and peak bursts). Items 2 and 4 ("nearly always on", "every track") stay: this sets how much is on, not whether.
