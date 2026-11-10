@@ -4,10 +4,10 @@
 -- energies and every meeting point. Not a suite: studio/club/tests/show/laser_fan_moves.luau, laser_group_shapes.luau
 -- and laser_venue_shapes.luau require it.
 -- The cases:
---   stadium today    -- the real SeoulShowPlan's laser rows (today's 72, Towers, the only live set), the fixture's anchors
---                    -- (the plan emits none yet), Kit's Rig; spans from Rig.Aims about each laser's facing
---   stadium built    -- the same and the fixture's Centre and Edge rows, every set live (their rebuild), spans from
---                    -- Rig.Aims for the new sets
+--   stadium today    -- the real SeoulShowPlan's laser rows (the sets Kit has live), the fixture's anchors, Kit's Rig;
+--                    -- spans from Rig.Aims about each laser's facing
+--   stadium built    -- the same and the fixture's rows of every set the plan has no row of yet, every set live (their
+--                    -- rebuild), spans from Rig.Aims for the new sets
 --   ECLIPSE today    -- the stacks (Plan.CLUB_LASERS), the only live set, and the fixture's anchors
 --   ECLIPSE built    -- the stacks and the fixture's booth and wall sets, every set live
 -- ECLIPSE's emitters are built here from the plan's tuples until RigRows has ECLIPSE's adapter (b1): a stack's lens at
@@ -83,8 +83,18 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 	local anchors = RigRows.stadiumAnchors(Fixture.Stadium.Anchors :: RigTypes.StadiumAnchors)
 	local today = RigRows.stadium(P, rig, names, warn)
 	local production: RigTypes.StadiumProduction = { Names = Fixture.Stadium.Names, Fixtures = table.clone(P.Fixtures) }
+	-- a set the plan already has rows of keeps the plan's rows; the fixture stands in for the rest
+	local planSets: { [string]: boolean } = {}
+	for _, row in production.Fixtures do
+		if row.Set ~= nil then
+			planSets[row.Set] = true
+		end
+	end
 	for _, row in Fixture.Stadium.Fixtures do
-		table.insert(production.Fixtures, row :: RigTypes.PlanRow)
+		local fixtureRow = row :: RigTypes.StadiumRow
+		if fixtureRow.Set == nil or not planSets[fixtureRow.Set] then
+			table.insert(production.Fixtures, fixtureRow)
+		end
 	end
 	local built = RigRows.stadium(production, rig, names, warn)
 	local builtRig = allLive(rig)

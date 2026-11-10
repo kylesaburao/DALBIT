@@ -6,8 +6,8 @@
 -- source.
 --
 -- Today's stadium Towers classes (Out, Down, Wall, Speaker): Pan, each lens's Low and High from
--- studio/club/tests/show/fixtures/laseraims.luau (its header gives each rule) on the real SeoulShowPlan's laser rows and
--- anchors (RigRows, as LaserVenueInput builds them) and Kit's Rig and LaserEngine. Kit names the Low's rule (LowRule
+-- studio/club/tests/show/fixtures/laseraims.luau (its header gives each rule) on the real SeoulShowPlan's Towers laser
+-- rows and anchors (RigRows, as LaserVenueInput builds them) and Kit's Rig and LaserEngine. Kit names the Low's rule (LowRule
 -- Clearance) and the runtime works each lens's Low out (LaserAimWorld); each lens's runtime span must carry its derived
 -- Low. Kit writes each High to six decimals rounded up, so it stands at most ROUND over the derived one, never under.
 --
@@ -16,8 +16,8 @@
 --     over the clearance plane. At the plane (no height over it) the lowest tilt whose whole ray stays at or over the
 --     plane over the crowd is level: any dip from the plane toward the floor it faces runs under it;
 --   - pending, printed and not asserted: a lens set over the plane (its lowest dip depends on the far edge of the crowd
---     inside its facing half-space, item 93), a stage set (item 84's deck lens and item 78's DJs' heads, not yet in the
---     plan's data), and a set with one fixed Lens (ECLIPSE's stacks: Kit derives its own window). Their High and Pan
+--     inside its facing half-space, item 93), a stage set (item 84's deck lens, whose Low the plan generator derives,
+--     brief 55 item 29, and item 78's DJs' heads), and a set with one fixed Lens (ECLIPSE's stacks: Kit derives its own window). Their High and Pan
 --     are printed as Kit's.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_aim_windows.luau kit studio/npc/tests/kit.luau
@@ -91,7 +91,14 @@ local function towers(): ({ [string]: LaserAims.Window }, { RigTypes.Emitter }, 
 	end
 	local production: RigTypes.StadiumProduction =
 		{ Names = { Family = { Laser = P.Names.Family.Laser } }, Fixtures = P.Fixtures, Anchors = P.Anchors }
-	local emitters = RigRows.stadium(production, rig, names, warn)
+	-- the Towers set's lasers alone: a stage set's lenses stand under the clearance plane by design (item 84), and
+	-- their windows are pending below
+	local emitters: { RigTypes.Emitter } = {}
+	for _, e in RigRows.stadium(production, rig, names, warn) do
+		if e.set == names.Set.Towers then
+			table.insert(emitters, e)
+		end
+	end
 	local anchors = RigRows.stadiumAnchors(P.Anchors)
 	-- the same anchors with no fit bounds (laseraims's raw layout)
 	local open: RigTypes.Anchors = table.clone(anchors)
