@@ -898,6 +898,8 @@ do
 	local handle = table.clone(K.handle)
 	handle.tracks = { [K.TRACK] = TrackData[key :: string] }
 	K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
+	-- the earlier sessions' stand-in track has no logged analysis, and their room-row frames warn of it too
+	local ringWarnsBefore = K.warnedWith("ring LEDs")
 	local ringSession = K.startSession(K.venue, handle)
 	K.frame = baseline
 	K.music.TimePosition = at
@@ -949,7 +951,7 @@ do
 	K.music.TimePosition = at + K.Kit.LaserEngine.Sections.BarBeats / (now :: any).bps
 	K.render:Fire(100)
 	check(K.showsLevels(K.strips, 1), "a shaped room row's levels win over the ring patterns at the next bar")
-	check(K.warnedWith("ring LEDs") == 0, "a logged track warns nothing of the ring LEDs")
+	check(K.warnedWith("ring LEDs") == ringWarnsBefore, "a logged track warns nothing of the ring LEDs")
 	ringSession.scope:clean()
 	ringSession.release()
 end
