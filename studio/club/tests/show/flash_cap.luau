@@ -680,9 +680,8 @@ test("DjScreens.client: the screens' pulse keeps the floor's rate", function()
 	assert(string.find(djScreensSrc, line, 1, true) ~= nil, "DjScreens.client reads " .. line)
 end)
 
-test("the rates: both venues read Kit's, the cap over the floor, the built attribute the floor", function()
+test("the rates: both venues read Kit's, the cap over the floor", function()
 	assert(D.FLASH_CAP_RATE > D.FLASH_CALM_RATE, "the cap over the floor")
-	eq(D.FLASH_MAX_RATE, D.FLASH_CALM_RATE, "the built attribute's value")
 	for id, venue in Kit.ShowVenues do
 		local flash = venue.Show.Flash
 		eq(flash.MaxRate, D.FLASH_CAP_RATE, id .. " MaxRate")

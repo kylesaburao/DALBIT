@@ -2,7 +2,7 @@
 -- Offline tests for the laser rig-data contract (brief 51 item 62: studio/club/client/RigTypes.luau, RigRows.luau and
 -- Kit's LaserRigNames and ShowVenues.<id>.Rig), on the real Kit and plan and the illustrative fixture
 -- studio/club/tests/show/fixtures/laserrig.luau: every name is its own single definition; each venue's sets, aims,
--- clusters, mounts, mirror rule and anchors resolve to Kit's names; the new sets are off (Live false) and today's on;
+-- clusters, mounts, mirror rule and anchors resolve to Kit's names; the built sets are live and the rest off;
 -- each fan's beams the plan's; the clearances derive from Plan.AVATAR_H and the rigs' heights; the stadium's rows (today's
 -- 72 and the fixture's) read as emitters with their sets' counts, aims, clusters and half-turn partners, its anchors
 -- as the engine's record; ECLIPSE's tuples in the contract's layout, its anchors read and a plan without them warned;
@@ -71,7 +71,13 @@ end
 
 local SETS, AIMS, CLUSTERS = valuesOf(NAMES.Set), valuesOf(NAMES.Aim), valuesOf(NAMES.Cluster)
 local MIRRORS, ONS, ANCHORS = valuesOf(NAMES.Mirror), valuesOf(NAMES.On), valuesOf(NAMES.Anchor)
-local TODAY = { [NAMES.Set.Towers] = true, [NAMES.Set.Stacks] = true }
+-- the built sets: the stadium's towers, and ECLIPSE's stacks, booth and walls (brief 55 item 5's rebuild)
+local TODAY = {
+	[NAMES.Set.Towers] = true,
+	[NAMES.Set.Stacks] = true,
+	[NAMES.Set.Booth] = true,
+	[NAMES.Set.Walls] = true,
+}
 
 -- each venue's Rig: every name resolves, every rule's values in range
 local function rigChecks(label: string, rig: KitRig)
@@ -100,7 +106,7 @@ local function rigChecks(label: string, rig: KitRig)
 		anchored = anchored and ANCHORS[a] == true
 	end
 	check(named, label .. ": every set, cluster rule, aim and mount names a Kit.LaserRigNames entry")
-	check(live, label .. ": today's set is live and every new set is off until its rebuild")
+	check(live, label .. ": every built set is live and every other set off until its rebuild")
 	check(windows, label .. ": every aim window names an aim class, with a pan and any Low at or under High")
 	check(lenses, label .. ": every set's LensMin is at or over the venue's clearance")
 	check(stage, label .. ": a stage set aims only upward and has no lens floor")
@@ -472,23 +478,29 @@ do
 	end
 end
 
--- ECLIPSE's wall emitters: on their walls' faces, each facing in along its wall's inward normal
+-- ECLIPSE's wall emitters: each lens Plan.CLUB_LASER_STANDOFF in from its wall's face, facing in along the wall's
+-- inward normal
 do
 	local walls = Plan.CLUB_LASERS_WALL :: { { number } }
 	local west, south, glass =
 		Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.PLATE - Plan.GLASS_IN
-	-- a wall's inner face as its plan yaw (Plan.FACE_*), its line, and its inward normal's yaw (radians from +x)
+	-- a wall's inner face as its plan yaw (Plan.FACE_*), its line, the inward normal's sign along the tuple's field and
+	-- its yaw (radians from +x)
 	local faces = {
-		[Plan.FACE_E] = { at = TUPLE.X, line = west, yaw = 0 },
-		[Plan.FACE_N] = { at = TUPLE.Y, line = south, yaw = math.pi / 2 },
-		[Plan.FACE_S] = { at = TUPLE.Y, line = glass, yaw = -math.pi / 2 },
+		[Plan.FACE_E] = { at = TUPLE.X, line = west, inward = 1, yaw = 0 },
+		[Plan.FACE_N] = { at = TUPLE.Y, line = south, inward = 1, yaw = math.pi / 2 },
+		[Plan.FACE_S] = { at = TUPLE.Y, line = glass, inward = -1, yaw = -math.pi / 2 },
 	}
+	local standoff = Plan.CLUB_LASER_STANDOFF
 	local ok = #walls > 0
 	for _, t in walls do
 		local f = faces[t[TUPLE.Face]]
-		ok = ok and f ~= nil and t[f.at] == f.line and near(math.rad(t[TUPLE.Yaw]), f.yaw)
+		ok = ok and f ~= nil and t[f.at] == f.line + f.inward * standoff and near(math.rad(t[TUPLE.Yaw]), f.yaw)
 	end
-	check(ok, "ECLIPSE plan: every wall emitter on the west wall, the south partition or the north glass, facing in")
+	check(
+		ok,
+		"ECLIPSE plan: every wall emitter the stand-off in from the west wall, the south partition or the north glass, facing in"
+	)
 end
 
 -- tuples the adapter can't read are left out and warned

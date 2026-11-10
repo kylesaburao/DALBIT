@@ -84,7 +84,6 @@ local ClubRigNames = table.freeze({
 		ParBrightness = "ParBrightness",
 		BeamCapLength = "BeamCapLength",
 		BeamFadeSteps = "BeamFadeSteps",
-		FlashMaxRate = "FlashMaxRate",
 		FlashOn = "FlashOn",
 		StrobeBrightness = "StrobeBrightness",
 		LevelSmooth = "LevelSmooth",

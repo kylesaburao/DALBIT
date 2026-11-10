@@ -2101,15 +2101,29 @@ laser_ns_x = ((SPEAK_DOOR[0] + SPEAK_DOOR[1]) / 2, (VIP_RESTROOM_DOOR[0] + VIP_R
                                             # and south pairs' x: over the partition's two doors west of the VIP,
                                             # the partition's only stretches clear of the acoustic runs and the
                                             # champagne wall at the lens height; the north glass straight across
+CLUB_LASER_STANDOFF = 2                     # a wall laser's lens centre off its wall's face line, along the inward
+                                            # normal: the unit's length behind its lens and a gap clear of the deeper
+                                            # acoustic panels (Kit.Detail's LASER_L, CLUB_LINE and ACOUSTIC_D, which the
+                                            # plan can't read; Kit asserts the gap), so the plan's lens is the built one
+
+
+def laser_off_face(x, y, face):
+    """(x, y) on a wall's face line moved CLUB_LASER_STANDOFF in along the face's inward normal."""
+    t = math.radians(laser_face_yaw(face))
+    return x + CLUB_LASER_STANDOFF * round(math.cos(t)), y + CLUB_LASER_STANDOFF * round(math.sin(t))
+
+
 CLUB_LASERS_WALL = laser_partners(
-    tuple((laser_west, CLUB_AXIS_Y + s * laser_west_off, laser_z, laser_face_yaw(FACE_E), FACE_E)
-          for s in (-1, 1))
-    + tuple((x, club_e, laser_z, laser_face_yaw(FACE_S), FACE_S) for x in laser_ns_x)
-    + tuple((x, laser_south, laser_z, laser_face_yaw(FACE_N), FACE_N) for x in laser_ns_x)
+    tuple((*laser_off_face(laser_west, CLUB_AXIS_Y + s * laser_west_off, FACE_E), laser_z, laser_face_yaw(FACE_E),
+           FACE_E) for s in (-1, 1))
+    + tuple((*laser_off_face(x, club_e, FACE_S), laser_z, laser_face_yaw(FACE_S), FACE_S) for x in laser_ns_x)
+    + tuple((*laser_off_face(x, laser_south, FACE_N), laser_z, laser_face_yaw(FACE_N), FACE_N) for x in laser_ns_x)
 )                                           # (x, y, z, yaw, partner, face) a pair on each of the west wall, the north
-                                            # glass and the south partition, on the wall's face line (Build stands each
-                                            # bar off it), each facing in along the wall's inward normal; the west pair
-                                            # mirror each other, the north pair the south pair
+                                            # glass and the south partition, each lens CLUB_LASER_STANDOFF off the
+                                            # wall's face line (Build holds the west and south units on stand-off
+                                            # brackets and hangs the north glass's from the ceiling), each facing in
+                                            # along the wall's inward normal; the west pair mirror each other, the north
+                                            # pair the south pair
 # ---- end brief 51 ----
 CLUB_ACOUSTIC_RUNS = (                      # (x0, y0, x1, y1, face): black fabric panels on the wall faces, skipping
                                             # the vestibule, the back-bar, the doors, the champagne wall and the

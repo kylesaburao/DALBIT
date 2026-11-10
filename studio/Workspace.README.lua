@@ -851,7 +851,9 @@ ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
                   LED wall of white panels (CLUB_LED_WALL); a detailed
                   speaker stack (cabinets, grilles, woofer cones) closing
                   each end so guests cannot walk behind, a blue laser
-                  emitter on top of each (CLUB_LASERS); a haze machine
+                  emitter on top of each (CLUB_LASERS); four more hung
+                  under a slim black bar between the stacks' tops
+                  (CLUB_LASERS_BOOTH); a haze machine
                   between the north stack and the console (CLUB_HAZE) and
                   one on the club floor in front of the south stack
                   (CLUB_HAZE_FLOOR), so the south gap between that stack and
@@ -1291,17 +1293,21 @@ ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   over the floor it aims at. On a drop the heads flash
                   white where they point and the six strobes (ClubStrobe,
                   no shadows) flash straight down; flashes come at most
-                  FLASH_CAP_RATE a second, the user's cap. The two
-                  lasers on the DJ stacks fan 7 blue Beam lines each: dark
-                  between bursts, full through a burst, fading over
-                  LASER_FADE; every beam tilts upward, stays at or above
-                  LASER_MIN_Z (a head standing on a counter on the VIP
-                  ledge, plus LASER_HEAD_CLEAR) along its whole length and
-                  ends where it hits (the user's rule, DECISIONS
-                  "ECLIPSE detail" 10b). Once the laser engine takes
-                  ECLIPSE's lasers over (section 33.3, ECLIPSE lasers), the
-                  stacks leave this sweep and join the booth's and walls'
-                  lasers on the engine. The halo's glow lines and the
+                  FLASH_CAP_RATE a second, the user's cap. The laser
+                  engine draws ECLIPSE's twelve lasers (section 33.3,
+                  ECLIPSE lasers): four hung under a slim black bar
+                  between the DJ stacks' tops, a pair on stand-off
+                  brackets on the west wall and over the south
+                  partition's two doors, a pair on short pendants from the
+                  ceiling by the north glass, and the two on the stacks.
+                  Only while Kit's Booth or Walls set is off does the
+                  build put just the two stack lasers in, fanning 7 blue
+                  Beam lines each: dark between bursts, full through a
+                  burst, fading over LASER_FADE; every beam tilts upward,
+                  stays at or above LASER_MIN_Z (a head standing on a
+                  counter on the VIP ledge, plus LASER_HEAD_CLEAR) along
+                  its whole length and ends where it hits (the user's
+                  rule, DECISIONS "ECLIPSE detail" 10b). The halo's glow lines and the
                   corona are lit parts that breathe with the swell (from
                   HALO_GLOW_MIN of full; the corona at CORONA_GLOW of the
                   halo's glow), the corona over 8 Corona SurfaceLights
@@ -4360,6 +4366,13 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   lectern (host stand, podium), decorDoor, bottleWall,
                   coatCheck, photoWall, acousticPanels, mirrorPanels,
                   rimLines, beerTower, tablePuck and puckBeside
+       ClubLasers  ECLIPSE's laser-engine lasers (brief 55): eclipse
+                  builds the twelve, each a model named its emitter id
+                  (Booth1-4, Walls1-6, Stacks1-2) with its Lens, Origin
+                  and Target1..N beams, on its mount; make, dims. Their
+                  pieces are ClubLaserLayout's plain data (unit, onTop,
+                  bracket, pendant, bar), for the offline test
+                  studio/build/tests/club_lasers.luau
        Dining     the main floor's dining (5c3) from Plan's DINING_*
                   tuples: zone (grill places with their chairs, benches and
                   Seats, booths, banquettes, the floor-seating platform,
@@ -4459,13 +4472,18 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                 LASER_HEAD_CLEAR; derived LASER_FADE (MOTION_SMOOTH / 2,
                 at least 1 / FLASH_CALM_RATE), LASER_RISE, LASER_MIN_Z
                 (VIP_RISE + COUNTER_Z + AVATAR_H + LASER_HEAD_CLEAR) and
-                LASER_MAX_REACH (the club box's diagonal).
+                LASER_MAX_REACH (the club box's diagonal). The engine's
+                mounts: Kit LASER_BAR_W and LASER_BAR_H (the booth's bar),
+                the halo's hanger values for the pendants, CLAMP_T and
+                HEAD_YOKE_T for the bracket arms; Plan CLUB_LASER_STANDOFF
+                (a wall lens off its wall's face, which Kit asserts clears
+                the deeper acoustic panels).
      pucks      PUCK_R, PUCK_H, PUCK_GAP, PUCK_SET and PUCK_REACH;
                 Kit.Light.TablePuck, TablePuckLow and TablePuckUp.
      the rest   Plan CLUB_RIG_MIN_Z (twice AVATAR_H), CLUB_RIG_GRID (the
                 rigging grid the line arrays and the VIP speakers stand
                 on) and CLUB_ARRAYS; Kit HEAD_* (sizes, speeds, scan, the
-                VIP heads), FLASH_MAX_RATE (the built attribute only), FLASH_ON, LEVEL_SMOOTH,
+                VIP heads), FLASH_ON, LEVEL_SMOOTH,
                 MOTION_SMOOTH, CLOCK_RESYNC, CLUB_PEAK_FALL, CLUB_QUIET,
                 LED_BASE, LED_PEAK, LED_KNEE and LED_DIM.
    Lights: every fixture builds its light (Kit.light from Kit.Light); no
@@ -7674,8 +7692,11 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                Show.Families.Lasers off keeps them dark, warned.
 ECLIPSE lasers The laser engine takes ECLIPSE's lasers over only while Kit's
                Booth and Walls sets are both Live (LaserVenueInput.eclipseLive,
-               brief 51 item 83, brief 55 item 5); until then ECLIPSE keeps
-               today's laser looks and builds no LaserHost. Live, EclipseRoom
+               brief 51 item 83, brief 55 item 5; both are). Off, ECLIPSE keeps
+               the stacks' sweep and builds no LaserHost. Live, the build puts
+               the twelve lasers in the rig's EngineLasers group
+               (BuildNames.Rig.EngineLasers, Build's ClubLasers) and no Lasers
+               group, and EclipseRoom
                gives the room a LaserHost over LaserVenueInput.eclipse (the
                plan's booth 4, walls 6 and the two stacks through RigRows,
                ids RigRows.eclipseId: Booth1-4, Walls1-6, Stacks1-2; partners
