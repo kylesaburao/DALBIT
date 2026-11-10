@@ -27,6 +27,7 @@ import seoul_roof_envelopes as envelopes  # noqa: E402
 import seoul_roof_fit as fit  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_pieces as roof_pieces  # noqa: E402
+import seoul_roof_window as window  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium as stadium  # noqa: E402
 
@@ -250,8 +251,12 @@ def test_return_bridge(s, j):
     shut = [(a, d) for a in (b.start + b.width * q / OPEN_STEPS for q in range(OPEN_STEPS + 1))
             for d in (dims.OUTLINE_BAND * q / OPEN_STEPS for q in range(1, OPEN_STEPS + 1))
             if s._window(a, s.edge_radius(a) - d) <= 0.0]
+    deepest = max(s.edge_radius(b.start + b.width * q / OPEN_STEPS) - b.radius(b.width * q / OPEN_STEPS)
+                  for q in range(OPEN_STEPS + 1))
     # Catches a blend that takes back more than the depth in (a beak deeper than the band allows), shutting the window.
-    check(len(shut) == 0, "the outline window stays open inside the outline over J's bridge (%d shut)" % len(shut))
+    check(len(shut) == 0 and deepest * window.BLEND_PEAK < dims.OUTLINE_BAND, "the outline window stays open inside the "
+          "outline over J's bridge (%d shut; the bridge %.2f under R at most, against the band over BLEND_PEAK %.2f)"
+          % (len(shut), deepest, dims.OUTLINE_BAND / window.BLEND_PEAK))
 
 
 def test_heights(ctx):

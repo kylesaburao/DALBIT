@@ -8411,7 +8411,7 @@ Arrival        Brief 59 item 4 (the user): the arrival mouth (GUST to SKY
                it), so from the return's middle as far again past J the
                window reads a bridge across it, blended in over the outline
                band so it still closes on the outline: S's crease along J's
-               ray is 0.83 four studs in and under 0.11 from eight in. The
+               ray is 0.83 four studs in and 0.13 at most from eight in. The
                strip between the
                return and SKY GATE is open sky; the wall's forks land on the
                mouths only.
