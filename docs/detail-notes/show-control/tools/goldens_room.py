@@ -38,7 +38,7 @@ if os.path.commonpath([REF, REPO]) == REPO:
     sys.exit("run the reference from a copy outside the repo, not from the archive itself")
 sys.path.insert(0, REF)
 
-from psc import atmosphere, budget, patterns  # noqa: E402
+from psc import atmosphere, patterns  # noqa: E402
 
 
 # ---------------------------------------------------------------- Luau emitter (goldens.py's)
@@ -266,35 +266,6 @@ def atmosphere_fixture() -> dict:
             "particlePositionErrors": particle_errors}
 
 
-# ---------------------------------------------------------------- budget
-
-
-def flash_fixture() -> dict:
-    rows = []
-    for name, times, maximum, window in [
-        ("empty", [], 3, 1.0),
-        ("underCap", [0.0, 0.4, 0.8], 3, 1.0),
-        ("overCap", [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2], 3, 1.0),
-        ("simultaneous", [0.5, 0.5, 0.5, 0.7, 0.7], 1, 1.0),
-        ("unsorted", [2.0, 0.3, 1.1, 0.3, 0.9, 2.05], 2, 1.0),
-        ("maximumZero", [0.0, 1.0, 2.0], 0, 1.0),
-        ("boundaryExact", [0.0, 1.0], 1, 1.0),              # 0 <= 1 - 1 + 1e-12: 0 has left the window
-        ("insideSlack", [0.0, 1.0 - 5e-13], 1, 1.0),        # within the 1e-12 slack: accepted
-        ("outsideSlack", [0.0, 1.0 - 5e-12], 1, 1.0),       # beyond the slack: still in the window
-        ("boundaryChain", [0.0, 0.25, 0.5, 0.75, 1.0, 1.25], 2, 0.5),
-        ("longWindow", [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 3, 4.0),
-        ("negativeTimes", [-2.0, -1.5, -1.0, -0.5], 2, 1.0),
-    ]:
-        rows.append({"name": name, "times": vec(times), "maximum": maximum, "window": window,
-                     "accepted": vec(budget.flash_schedule(times, maximum, window))})
-    errors = []
-    for maximum, window in [(-1, 1.0), (3, 0.0), (3, -1.0)]:
-        if not rejected(budget.flash_schedule, [0.0], maximum, window):
-            raise ValueError("flash_schedule accepts maximum %r window %r" % (maximum, window))
-        errors.append({"maximum": maximum, "window": window})
-    return {"flashSchedule": rows, "flashScheduleErrors": errors}
-
-
 # ---------------------------------------------------------------- main
 
 HEADER = [
@@ -305,7 +276,6 @@ HEADER = [
     "    tilt is `tilt`, checked when generated); count 0 is the empty list.",
     "  densityAt, preparationSource, opticalVisibility, particlePosition: psc/atmosphere.py density_at,",
     "    preparation_source, optical_visibility and particle_position -> value or position.",
-    "  flashSchedule: psc/budget.py flash_schedule(times, maximum, window) -> the accepted times.",
     "Each *Errors array holds inputs the reference rejects with ValueError, checked when generated.",
 ]
 
@@ -313,7 +283,7 @@ HEADER = [
 def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
     data = {}
-    for build in (ring_fixture, fan_fixture, atmosphere_fixture, flash_fixture):
+    for build in (ring_fixture, fan_fixture, atmosphere_fixture):
         data.update(build())
     path = write_fixture(OUT_NAME, HEADER, data)
     print("wrote", os.path.relpath(path, REPO))

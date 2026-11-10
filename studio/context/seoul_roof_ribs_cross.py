@@ -35,6 +35,7 @@ import math
 from typing import Any, Optional, Sequence
 
 import seoul_roof_geom as geom
+import seoul_roof_lattice as lattice
 import seoul_roof_ribs_layout as layout   # its records and Builder (it imports this module back for its lobes)
 
 Point2 = tuple[float, float]
@@ -177,7 +178,7 @@ def _piece(b: Any, k: int, rib: Any, neighbour: Any, through: Sequence[Any], x: 
         raise ValueError("seoul_roof_ribs_cross: lobe %d holds more cross pieces than FAMILY_STRIDE" % k)
     b.cross_index[k] = index
     a = (x[0] - d[0] * length, x[1] - d[1] * length)
-    line = geom.Line(k, rib.line.tower, index, a, (x[0] + d[0] * length, x[1] + d[1] * length),
+    line = lattice.Line(k, rib.line.tower, index, a, (x[0] + d[0] * length, x[1] + d[1] * length),
                      (layout.KIND_RIB, rib.index), (layout.KIND_RIB, neighbour.index))
     r = layout.RibLine(k, layout.CROSS, index, line, d, 2 * length, rib.start, rib.end)
     holes = []

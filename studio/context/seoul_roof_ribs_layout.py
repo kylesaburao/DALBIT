@@ -17,6 +17,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_lattice as roof_lattice   # the rib lines and their crossings
 import seoul_roof_ribs_corner as corner   # the joints gate's corner measure (a station's draw-backs)
 import seoul_roof_ribs_cross as cross   # the diamond-angle pieces (it reads this module's records back)
 import seoul_roof_ribs_follow as follow
@@ -76,7 +77,6 @@ NODE_TENON_SHARE = 0.25   # a node's tenon end is this share of the rib's width 
 NODE_TENON_AT = 0.25      # each node tenon end stands this share of the plate's side from the crossing along its rib
 MAX_RESOLVE = 4           # rounds of the resolve pass
 FIT_STEPS = 24            # bisection steps fitting a fill's length clear of a part it meets (to a micro-stud)
-SAG_SPLIT_MAX = 64        # a station span splits into at most this many pieces (a guard)
 STATION_REACH_SHARE = 0.5 # two pieces of one rib whose facing ends' top centres lie within this share of the rib's
                           # width meet at a station (a cut across a first family rib leaves at least its width)
 TOP_STEPS = 6             # samples per line over a fill's top
@@ -293,7 +293,7 @@ class Members:
 
     def __init__(self, shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]):
         self.shell, self.spines = shell, list(spines)
-        self.depth = {geom.MOUTH_KIND: dims.EDGE_H, geom.TOWER_KIND: dims.TOWER_EDGE_H}
+        self.depth = {geom.MOUTH_KIND: dims.EDGE_H, geom.RETURN_KIND: dims.EDGE_H, geom.TOWER_KIND: dims.TOWER_EDGE_H}
         self.reach = dims.RIB_W + dims.RIB_H + max(dims.EDGE_W, dims.TOWER_EDGE_W)   # the chords an end can meet
         sz = sizes(dims)
         self.spine_boxes = []
@@ -308,6 +308,9 @@ class Members:
             self.chains[(geom.MOUTH_KIND, k)] = _chain_faces(shell.root, mouth, dims.EDGE_W, geom.MOUTH_KIND, k)
             self.chains[(geom.TOWER_KIND, k)] = _chain_faces(shell.root, shell.tower_edge(k), dims.TOWER_EDGE_W,
                                                              geom.TOWER_KIND, k)
+            ret = shell.return_edge(k)   # the arrival mouth's return: the mouth edge's section
+            if ret is not None:
+                self.chains[(geom.RETURN_KIND, k)] = _chain_faces(shell.root, ret, dims.EDGE_W, geom.RETURN_KIND, k)
         for key, chords in sorted(self.chains.items()):
             boxes = [self.chord_box(a, b, f, sz) for a, b, f in chords]
             self.chord_boxes += boxes
@@ -508,7 +511,7 @@ class RibLine(NamedTuple):
     lobe: int
     family: int
     index: int
-    line: geom.Line
+    line: roof_lattice.Line
     d: geom.Point2
     length: float
     start: Face
@@ -530,26 +533,6 @@ def _plan_hit(a: geom.Point2, d: geom.Point2, plane: Plane) -> float:
 
 def _xy(r: RibLine, s: float) -> geom.Point2:
     return (r.line.a[0] + r.d[0] * s, r.line.a[1] + r.d[1] * s)
-
-
-def _sag_split(sh: geom.Shell, r: RibLine, s0: float, s1: float, sag: float, least: float) -> list[float]:
-    """s0, the stations between, s1: the fewest equal pieces whose chords sag at most `sag` under S, each then split
-    at the point it stands highest over S while that passes RIB_RISE, so no top stands into the deck."""
-    ss = [s0 + (s1 - s0) * k / SAG_SPLIT_MAX for k in range(SAG_SPLIT_MAX + 1)]
-    for n in range(1, SAG_SPLIT_MAX + 1):
-        even = [s0 + (s1 - s0) * k / n for k in range(n + 1)]
-        if all(_sag(sh, _xy(r, a), _xy(r, b)) <= sag for a, b in zip(even, even[1:])):
-            ss = even
-            break
-    out = [ss[0]]
-    for a, b in zip(ss, ss[1:]):
-        out += follow.rise_split(sh.height, lambda s: _xy(r, s), a, b, least, RIB_RISE)[1:]
-    return out
-
-
-def _sag(sh: geom.Shell, p: geom.Point2, q: geom.Point2) -> float:
-    m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-    return sh.height(*m) - (sh.height(*p) + sh.height(*q)) / 2
 
 
 def _centred(frames: list[Frame], depth: float) -> list[Frame]:
@@ -617,7 +600,7 @@ class Builder:
         self.cross_index: dict[int, int] = {}   # lobe -> its last cross piece's index
 
     # --- the rib lines
-    def rib_line(self, lobe: int, family: int, line: geom.Line) -> RibLine:
+    def rib_line(self, lobe: int, family: int, line: roof_lattice.Line) -> RibLine:
         d = geom.unit2((line.b[0] - line.a[0], line.b[1] - line.a[1]))
         length = math.dist(line.a, line.b)
         inside = ((line.a[0] + line.b[0]) / 2, (line.a[1] + line.b[1]) / 2)
@@ -708,10 +691,17 @@ class Builder:
         return Face(planes[0], None, KIND_RIB, number, tuple(planes[1:]), solids)
 
     # --- pieces of a run
-    def run(self, r: RibLine, run: Run) -> None:
+    def run(self, r: RibLine, run: Run, again: bool = True) -> None:
         inner = sorted((s, n) for s, n in run.stations if run.a < s < run.b)
         ss, at = stations.stations(self.sh, r, run, inner, self.sz)
         frames = _centred([_frame(self.sh, _xy(r, s0), _xy(r, s1)) for s0, s1 in zip(ss, ss[1:])], self.sz.h)
+        sid, owner = RIB_ID % (r.lobe, r.family, r.index), (C_RIB, r.lobe, r.family * FAMILY_STRIDE + r.index)
+        moved = None if not again else stations.past_end(
+            self.sh, self.sz, (self.members.placed, self.slack), run, (ss, frames),
+            lambda f, stop, high: self.fill(f, stop, high, sid, owner)[1])
+        if moved is not None:   # an end stands over S past its station: the run follows S out to it (once)
+            self.run(r, moved, False)
+            return
         for number, m in at.items():
             self.first_frames[(r.lobe, number)] = [frames[m - 1], frames[m]]
         if r.family != CROSS:
@@ -723,8 +713,6 @@ class Builder:
             p0, p1 = pieces[k], pieces[k + 1]
             assert p0 is not None and p1 is not None
             pieces[k], pieces[k + 1] = p0._replace(hi=p0.hi - back0), p1._replace(lo=back1)
-        sid = RIB_ID % (r.lobe, r.family, r.index)
-        owner = (C_RIB, r.lobe, r.family * FAMILY_STRIDE + r.index)
         extras: list[Part] = []
         face_joints: list[tuple[int, bool, Plane]] = []
         for high, end in ((False, run.start), (True, run.end)):
@@ -908,11 +896,11 @@ class Builder:
         self.counts[N_NODE_PARTS] += len(group)
 
     # --- a lobe
-    def lobe(self, k: int, firsts: Sequence[geom.Line], seconds: Sequence[geom.Line]) -> None:
+    def lobe(self, k: int, firsts: Sequence[roof_lattice.Line], seconds: Sequence[roof_lattice.Line]) -> None:
         ribs = [[self.rib_line(k, fam, ln) for ln in lines] for fam, lines in ((FIRST, firsts), (SECOND, seconds))]
         spans = [[self.span(r) for r in fam] for fam in ribs]
         kept = []
-        for node in geom.crossings(k, firsts, seconds):
+        for node in roof_lattice.crossings(k, firsts, seconds):
             a, b = ribs[FIRST][node.first], ribs[SECOND][node.second]
             sa, sb = math.dist(a.line.a, node.xy), math.dist(b.line.a, node.xy)
             (a0, a1, _, _), (b0, b1, _, _) = spans[FIRST][node.first], spans[SECOND][node.second]
@@ -1025,7 +1013,7 @@ def lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]])
 
 def _lattice(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> Lattice:
     b = Builder(shell, dims, spines)
-    for k, (firsts, seconds) in enumerate(geom.ribs(shell, dims.EDGE_SAMPLES)):
+    for k, (firsts, seconds) in enumerate(roof_lattice.ribs(shell, dims.EDGE_SAMPLES)):
         b.lobe(k, firsts, seconds)
     import seoul_roof_ribs_resolve as resolve   # lazily: it reads this module's names at its top level
     resolve.resolve(b)

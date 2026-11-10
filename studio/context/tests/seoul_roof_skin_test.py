@@ -3,7 +3,7 @@
 against seoul_rows' own transform (a box's and a wedge's corners where the layout means them), the levels inside dims'
 layers, the head-joint cuts, two chained plates' end gaps as the joints gate reads them, and on the real archive
 through seoul_plan's ctx (with whatever towers the branch has) the Roof section's skin: every part P:Stainless in a
-Skin chunk, the raised tiles on cells geom.raised picks, and every one of the module's checks passing (layout match,
+Skin chunk, the raised tiles on cells lattice.raised picks, and every one of the module's checks passing (layout match,
 on S, coverage, no coplanar overlap or interpenetration, the tiles' count and spread, the chunks), printing its lines.
 Run from the repo root: python3 studio/context/tests/seoul_roof_skin_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
@@ -21,7 +21,7 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
-import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_lattice as lattice  # noqa: E402
 import seoul_roof_skin as skin  # noqa: E402
 import seoul_roof_skin_checks as skin_checks  # noqa: E402
 import seoul_rows as rows  # noqa: E402
@@ -89,6 +89,20 @@ def test_wedge():
     check(miss < TOL, "an end wedge's corners are its triangle's (worst miss %.2e)" % miss)
 
 
+def test_corner():
+    """seoul_roof_skin_corner's split: a triangle as two right-angled wedges meeting on the foot from the corner facing
+    its longest side, their areas summing to the triangle's."""
+    import seoul_roof_skin_corner as corner
+
+    pl = skin._Plate((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (1.0, 0.0), (0.0, 1.0), 1.0,
+                     0.0)
+    tri = [(0.0, 0.0), (4.0, 0.0), (1.0, 2.0)]
+    parts = corner._right_pair(pl, tri, dims.SHINGLE_T, ("t", 0, 0, 0))
+    area = sum(p.size[1] * p.size[2] / 2 for p in parts)
+    check(len(parts) == 2 and abs(area - 4.0) < 1e-9 and all(p.kind == skin.K_END for p in parts),
+          "a corner triangle is two right-angled wedges of its area (%.6f)" % area)
+
+
 def test_levels():
     top = dims.DECK_T + skin.cap_lift(dims) + dims.SHINGLE_T + skin.crown_t(dims)
     check(skin.high_lift(dims) > dims.SHINGLE_T, "a high course clears a low course's top")
@@ -140,7 +154,7 @@ def test_joints():
             frames.append(skin._Plate(skin._add(j, x, s * half), x, y, skin._cross(x, y), (1.0, 0.0), (0.0, 1.0),
                                       half, 0.0))
         specs = [skin._Spec(f, -half, half, hz, (None, None)) for f in frames]
-        lay = skin._Lay(None, dims, [], None, lambda p, r: True, [], [], [], [])
+        lay = skin._Lay(None, dims, [], None, lambda p, r: True, [], [], [], [], [])
         a, b = skin._joints(lay, specs)
         for m, n, end in ((a, b, a.x1), (b, a, b.x0)):
             u = m.pl.x if end == m.x1 else tuple(-c for c in m.pl.x)
@@ -168,8 +182,9 @@ def test_section(ctx):
     lay = skin.layout(sh, dims)
     check(max(g for g, _ in lay.joints) == lay.joint_max, "the joints' list holds the widest")
     tiles = [p for p in lay.parts if p.kind == skin.K_RAISED]
-    check(len(tiles) > 0 and all(geom.raised(p.course, p.cell, dims.TILE_A, dims.TILE_B, dims.TILE_MOD) for p in tiles),
-          "every raised tile sits on a cell geom.raised picks (%d)" % len(tiles))
+    picked = all(lattice.raised(p.course, p.cell, dims.TILE_A, dims.TILE_B, dims.TILE_MOD) for p in tiles)
+    check(len(tiles) > 0 and picked,
+          "every raised tile sits on a cell lattice.raised picks (%d)" % len(tiles))
     for ok, msg in skin.checks(ctx, tables, sh, dims):
         print(("" if ok else "FAIL ") + msg)
         if not ok:
@@ -179,6 +194,7 @@ def test_section(ctx):
 def main():
     test_angles()
     test_wedge()
+    test_corner()
     test_levels()
     test_cuts()
     test_joints()

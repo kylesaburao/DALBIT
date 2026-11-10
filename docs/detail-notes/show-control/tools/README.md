@@ -89,8 +89,7 @@ generated, never hand-edited, and two runs write byte-identical files. Run from 
 Writes the room primitives' golden vectors into `studio/club/tests/show/fixtures/roommath.luau`, from the archive's
 Python reference:
 - patterns: `ring_distance`, `halo_lobe` and `laser_fan`;
-- atmosphere: `density_at`, `preparation_source`, `optical_visibility` and `particle_position`;
-- budget: `flash_schedule`.
+- atmosphere: `density_at`, `preparation_source`, `optical_visibility` and `particle_position`.
 
 It writes every error case the reference raises on. Copy the archive's `reference/` folder to a scratch folder
 first, then run from the repo root:

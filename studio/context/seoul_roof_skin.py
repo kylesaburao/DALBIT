@@ -21,11 +21,11 @@ What it owns
   course, their mean on a low one, so the laps stay clear. A chain's free ends are where its end plate, fitted to S's
   mean over its own footprint, ends. So neighbours meet in line. Each plate is turned about its centre line to S's
   secant across its middle, except at a joint the joints gate reads as turned (a crease in S), where both plates fold
-  in one plane (_folds), and is as wide as its strip at the stretch's wider end, or on a high course at its narrower
-  end, so on a tapering strip it never reaches past its laps toward the next high course. Each head joint is opened at
-  its joint point by the mean of how far each plate's end face, turned a little from the other's, reaches back past
-  it, and JOINT_HAIR more; a joint's widest opening, at its farther corners, is a hairline (Layout.joint_max,
-  reported).
+  in one plane (_folds), and is as wide as its strip at the stretch's wider end, or on a high course or a split half
+  at its narrower end, so on a tapering strip it never reaches past its laps or into its other half. Each head joint
+  is opened at its joint point by the mean of how far each plate's end face, turned a little from the other's,
+  reaches back past it, and JOINT_HAIR more; a joint's widest opening, at its farther corners, is a hairline
+  (Layout.joint_max, reported).
 - The laps (dims' layers): courses alternate between two levels over the boards' line S + dims.DECK_T (the top of
   seoul_roof_deck's boards, which that module owns and builds; this module builds none), even courses low (their
   underside on that line) and odd courses high (high_lift more), and each high course is dims.SHINGLE_LAP wider each
@@ -35,15 +35,18 @@ What it owns
   short of each spine's line, under its cap), so the skin stops on the tower edges' and edge beams' tops at the outline. Where the
   boundary crosses a strip at a slant the shingle stops square where both its edges are still inside and a wedge of
   the same plate fills the triangle to the boundary (a triangle longer than END_MAX_OF_PITCH rib pitches tapers in
-  plates of that length, each on its own frame), so the skin closes (answer 120: no opening over the stage).
+  plates of that length, each on its own frame), so the skin closes (answer 120: no opening over the stage). Where
+  the boundary turns one corner between the two edges' exits, deeper than the coverage's edge band, the end's plane
+  carries on out to it (seoul_roof_skin_corner: the return's end at J).
 - The spine caps: a CAP_W cap along each spine's plan line over the seam where two lobes meet, cap_lift over the
   boards' line (clear of both course levels and their plates' sag), from the crown cap to the tower edge in pieces of
   at most CAP_SEG_OF_PITCH rib pitches; and the crown cap, a disc over the three caps' meeting at the root, crown_t
   thick up to the skin's top. The spines' top flange (on S along each spine's line) closes the setback under the caps.
 - The raised tiles (answer 128): on each whole cell (a course's stretch between head joints on neighbouring rays)
-  whose cell (course i, head ray j) is seoul_roof_geom.raised(i, j, TILE_A, TILE_B, TILE_MOD), on its longest plate, a
-  plate dims.RAISED_PROUD thick on the shingle's top, inset RAISED_LIP from its edges (and SHINGLE_LAP more on a low
-  course, clear of the high courses' laps), so the shingle shows as a lip round it; none under a cap or the crown.
+  whose cell (course i, head ray j) is seoul_roof_lattice.raised(i, j, TILE_A, TILE_B, TILE_MOD), on its longest
+  plate, a plate dims.RAISED_PROUD thick on the shingle's top, inset RAISED_LIP from its edges (and SHINGLE_LAP more on
+  a low course, clear of the high courses' laps), so the shingle shows as a lip round it; none under a cap or the
+  crown.
 - Every part is P:<dims.SKIN> (Stainless, answer 138). Shingles, their ends and the caps are structural (locked,
   walkable); raised tiles are trim (FLAG_DECOR). Every part lies on S: its underside DECK_T over S or more, its top
   dims.skin_up() at most.
@@ -75,6 +78,8 @@ from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_lattice as lattice
+import seoul_roof_skin_corner as corner
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 
@@ -110,7 +115,8 @@ JOINT_TOL = sc.kit_detail("JOINT_TOL")    # the joints gate's tolerance
 JOINT_HAIR = JOINT_TOL / 2   # a head joint opens this much past its plates' end faces' overhang:
                                               # flush to the eye, and the joints gate's end gap within its tolerance
 END_MAX_OF_PITCH = 0.5    # an end triangle longer than this many rib pitches tapers in plates of at most that length
-SPLIT_DEPTH = 2           # a strip with an edge never inside the lobe (a sliver at the boundary) halves this often
+SPLIT_DEPTH = 4           # a strip with an edge never inside the lobe (a sliver at the boundary) halves this often,
+                          # down to a sixteenth of a course, where the mouth's edge runs along a course
 RAISED_LIP = 0.15         # the shingle's margin left showing round a raised tile (half a stud): its lip
 MIN_PLATE = 2 * RAISED_LIP   # a raised tile narrower or shorter than this is left out
 CLIP_INSET = 1e-4         # a strip's edge is clipped this far inside it, so an edge on a spine's line counts as inside
@@ -143,7 +149,7 @@ class SkinPart(NamedTuple):
 
 
 class Cell(NamedTuple):
-    """A whole cell: its lobe, its centre's distance from the root, whether geom.raised picks it and whether it got
+    """A whole cell: its lobe, its centre's distance from the root, whether lattice.raised picks it and whether it got
     its tile (not under a cap)."""
     lobe: int
     r: float
@@ -259,8 +265,9 @@ class _Pencil(NamedTuple):
 
 
 def _pencil(shell: geom.Shell, poly: Sequence[Point2], tower: int, sign: float, step: float) -> _Pencil:
-    """Tower's pencil at step, its rays numbered as seoul_roof_geom.pencil's, over every bearing that sees the lobe."""
-    f = geom.focus(shell, tower)
+    """Tower's pencil at step, its rays numbered as seoul_roof_lattice.pencil's, over every bearing that sees the
+    lobe."""
+    f = lattice.focus(shell, tower)
     a0 = shell.seats[tower].spine_angle + math.pi
     offs = [sign * math.remainder(math.atan2(p[1] - f[1], p[0] - f[0]) - a0, geom.TURN) for p in poly]
     return _Pencil(f, a0, sign, step, math.floor(min(offs) / step), math.ceil(max(offs) / step))
@@ -411,8 +418,8 @@ Line = tuple[Point2, Point2]     # (origin, unit direction)
 
 class _Strip(NamedTuple):
     """A strip to lay between its two edge lines (the clip's; the plates span them): its plates' underside lift over
-    the boards' line, the least t it starts at (square there), its tag, its kind, whether its shingles make cells, and
-    how to halve it (None when it can't) for a sliver at the boundary."""
+    the boards' line, the least t it starts at (square there), its tag, its kind, whether it is whole (not a split
+    half: its shingles make cells), and how to halve it (None when it can't) for a sliver at the boundary."""
     edges: tuple[Line, Line]
     lift: float
     t_min: float
@@ -493,6 +500,7 @@ class _Lay(NamedTuple):
     cells: list[Cell]
     dropped: list[str]
     gaps: list[tuple[float, Point2]]
+    filled: list[Point2]      # the boundary corners a strip's end has carried out to (seoul_roof_skin_corner)
 
 
 Ends = tuple[tuple[Point2, Point2], tuple[Point2, Point2]]   # each edge's (entry, exit), plan
@@ -561,6 +569,7 @@ def _lay(lay: _Lay, strip: _Strip, poly: Sequence[Point2]) -> None:
         specs = _joints(lay, _chain(lay, strip, ends, cuts, t0))
         for sp in specs:
             _box(lay.out, strip.kind, sp.pl, (sp.x0, sp.x1), (-sp.hz, sp.hz), lay.d.SHINGLE_T, 0.0, strip.tag)
+        corner.fill(lay, strip, poly, ends, specs, t0)   # past the end wedges, out to the boundary's corners
         if strip.whole and lay.pick is not None:
             _cells(lay, strip, specs)
 
@@ -718,9 +727,10 @@ def _joint_raise(strip: _Strip, sag_a: float, sag_b: float) -> float:
 
 def _half_width(strip: _Strip, ext: tuple[float, float]) -> float:
     """A plate's plan half-width over its stretch ext of the strip: the strip's at the stretch's wider end, or on a
-    lifted strip (a high course, which laps its low neighbours) at its narrower end, so on a tapering strip it never
-    reaches past its laps toward the next high course."""
-    return strip.half(min(ext) if strip.lift > 0 else max(ext))
+    lifted strip (a high course, which laps its low neighbours) or a split half (which meets its other half on one
+    level) at its narrower end, so on a tapering strip it never reaches past its laps toward the next high course or
+    into its other half."""
+    return strip.half(min(ext) if strip.lift > 0 or not strip.whole else max(ext))
 
 
 def _piece(lay: _Lay, strip: _Strip, ends: Ends, frame: tuple[_Plate, float], ts: tuple[float, float],
@@ -751,7 +761,8 @@ def _taper(lay: _Lay, strip: _Strip, pl: _Plate, xs: tuple[float, float], zs: tu
     """A long end triangle (in pl's coordinates: the right angle at (xs[0], zs[1]), the square end's far corner at
     (xs[0], zs[0]), the tip at (xs[1], zs[1])) in plates of at most END_MAX_OF_PITCH rib pitches, each on its own frame
     on S: a box along the far edge and a wedge to the boundary, each plate JOINT_GAP clear of the last and of the
-    shingle it continues."""
+    shingle it continues. The wedge's leg across stops where the end line crosses it (corner.leg_end), so on its own
+    frame it never passes that line."""
     n = math.ceil(abs(xs[1] - xs[0]) / (END_MAX_OF_PITCH * lay.d.RIB_PITCH))
     lift = _mid(lay.d, strip.lift)
     gap = math.copysign(JOINT_GAP, xs[1] - xs[0])
@@ -767,14 +778,14 @@ def _taper(lay: _Lay, strip: _Strip, pl: _Plate, xs: tuple[float, float], zs: tu
         cz, cw = sub.coords(pl.plan(xa, zb)), sub.coords(pl.plan(xa, za))
         if m < n - 1:
             _box(lay.out, strip.kind, sub, (ca[0], cb[0]), (ca[1], cz[1]), lay.d.SHINGLE_T, 0.0, strip.tag)
-        w = _wedge(sub, cz, (cb[0], cz[1]), (cz[0], cw[1]), lay.d.SHINGLE_T, strip.tag)
+        w = _wedge(sub, cz, (cb[0], cz[1]), (cz[0], corner.leg_end(cz, cb, cw)), lay.d.SHINGLE_T, strip.tag)
         if w is not None:
             lay.out.append(w)
 
 
 def _cells(lay: _Lay, strip: _Strip, specs: Sequence[_Spec]) -> None:
     """The strip's whole cells (between head joints on neighbouring rays), each recorded once and raised on its
-    longest plate when geom.raised picks it and no cap lies over it."""
+    longest plate when lattice.raised picks it and no cap lies over it."""
     groups: dict[tuple[Optional[int], Optional[int]], list[_Spec]] = {}
     for s in specs:
         ja, jb = s.cell
@@ -873,10 +884,10 @@ def _off_towers(shell: geom.Shell, d: Any, poly: Sequence[Point2], feet: Sequenc
 
 
 def _lobe_poly(shell: geom.Shell, k: int, d: Any) -> list[Point2]:
-    """Lobe k's outline (seoul_roof_geom.lobe_bounds) off the tower edges (tower_set) and less spine_setback along both
-    its spines' lines."""
+    """Lobe k's outline (seoul_roof_lattice.lobe_bounds) off the tower edges (tower_set) and less spine_setback along
+    both its spines' lines."""
     feet = [shell.spine_foot(i) for i in range(len(shell.seats))]
-    poly = _off_towers(shell, d, [b.a for b in geom.lobe_bounds(shell, k, d.EDGE_SAMPLES)], feet)
+    poly = _off_towers(shell, d, [b.a for b in lattice.lobe_bounds(shell, k, d.EDGE_SAMPLES)], feet)
     for i, side in ((k, 1.0), ((k + 1) % len(shell.seats), -1.0)):
         e = geom.unit2((shell.spine_foot(i)[0] - shell.root[0], shell.spine_foot(i)[1] - shell.root[1]))
         poly = _clip(poly, shell.root, (side * e[0], side * e[1]), spine_setback(d))
@@ -886,7 +897,7 @@ def _lobe_poly(shell: geom.Shell, k: int, d: Any) -> list[Point2]:
 def _courses(lay: _Lay, k: int, count: list[int]) -> None:
     shell, d = lay.shell, lay.d
     poly = _lobe_poly(shell, k, d)
-    step = geom.rib_step(shell.params) / d.COURSE_DIV
+    step = lattice.rib_step(shell.params) / d.COURSE_DIV
     courses = _pencil(shell, poly, k, -1.0, step)
     heads = _pencil(shell, poly, (k + 1) % len(shell.seats), 1.0, step * HEAD_STRIDE)
     for i in range(courses.first, courses.last):
@@ -932,9 +943,9 @@ def _layout(shell: geom.Shell, d: Any) -> Layout:
     crown = _crown(shell)
 
     def pick(course: int, cell: int) -> bool:
-        return geom.raised(course, cell, d.TILE_A, d.TILE_B, d.TILE_MOD)
+        return lattice.raised(course, cell, d.TILE_A, d.TILE_B, d.TILE_MOD)
 
-    lay = _Lay(shell, d, [], pick, crown.clear, [], [], [], [])
+    lay = _Lay(shell, d, [], pick, crown.clear, [], [], [], [], [])
     count = [0]
     for k in range(len(shell.seats)):
         _courses(lay, k, count)
