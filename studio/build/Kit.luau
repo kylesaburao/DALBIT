@@ -9185,8 +9185,9 @@ Kit.StadiumLedPatterns = table.freeze({
 	-- FlashRise (halfway from the rest to the peak)
 	FlashFrom = Kit.Detail.LED_BASE,
 	FlashRise = (Kit.Detail.LED_BASE + Kit.Detail.LED_PEAK) / 2,
-	-- a room row whose levels over every ring run's samples lie within this spread is flat (one level round the bowl):
-	-- the ring runs play their patterns instead, and the room's levels stay on the walls, bars and reveals
+	-- a room row whose ring runs' means (each run's samples averaged) lie within this spread is flat, alike round the bowl
+	-- (as a path field paints every run): the ring runs play their patterns instead, and the room's levels stay on the
+	-- walls, bars and reveals
 	FlatSpread = 0.02,
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
