@@ -5,13 +5,17 @@
 --   - LaserVenueInput.stadium: an emitter per plan laser row, each with a span, and the plan's anchors;
 --   - LaserHost: the venue's record built once (LaserEngine.rig), a track's engine held while it plays, its onsets
 --     LaserEngine.onsets' over the whole track;
---   - LaserVenueInput.eclipseLive: the engine takes ECLIPSE only with its Booth and Walls sets both live (item 83).
+--   - LaserVenueInput.eclipseLive: the engine takes ECLIPSE only with its Booth and Walls sets both live (item 83);
+--   - LaserVenueInput.eclipse and EclipseRoom.build (brief 55 items 5 and 12): on the real Plan, live, the room has a
+--     LaserHost whose record holds the booth, wall and stack emitters, each with a span, and no laser projectors; with
+--     Kit as it is (not live) no LaserHost and today's projectors.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_stadium.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and the Roblox stubs' host in as `...`. It prints one line per check, INFO lines with
 -- the measurements, and the totals; it exits with an error when a check fails.
 local kitSrc, stubsSrc = ...
 local BeatMap = require("../../client/Show/BeatMap")
+local EclipseRoom = require("../../client/EclipseRoom")
 local LaserEngine = require("../../client/Show/Laser/LaserEngine")
 local LaserHost = require("../../client/Show/Laser/LaserHost")
 local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
@@ -19,7 +23,7 @@ local RigRows = require("../../client/RigRows")
 local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local TrackData = require("../../client/Show/TrackData")
-local Kit = require("../KitShim")(kitSrc, stubsSrc)
+local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
 local passed, failed = 0, 0
 local function check(ok: boolean, what: string)
@@ -128,6 +132,46 @@ do
 		not LaserVenueInput.eclipseLive(withLive(true, false), names)
 			and not LaserVenueInput.eclipseLive(withLive(false, true), names),
 		"with either set not live ECLIPSE keeps today's laser looks"
+	)
+
+	-- the room both ways: Kit as it is, and a Kit with ECLIPSE's Booth and Walls live
+	local room = EclipseRoom.build(Plan, Kit)
+	check(
+		(room.laserHost == nil) == not today and #room.lasers.projectors == (if today then 0 else #Plan.CLUB_LASERS),
+		"Kit's switch: a LaserHost and no projectors only while live, else today's projectors"
+	)
+	local shows = table.clone(Kit.ShowVenues)
+	local entry = table.clone(Kit.ShowVenues.eclipse)
+	entry.Rig = withLive(true, true)
+	shows.eclipse = entry
+	local live = table.clone(Kit)
+	live.ShowVenues = shows
+	local liveRoom = EclipseRoom.build(Plan, live, function(message: string)
+		warn(message)
+	end)
+	local host = liveRoom.laserHost
+	check(host ~= nil and #liveRoom.lasers.projectors == 0, "live: the room has a LaserHost and no laser projectors")
+	local record = if host ~= nil then LaserHost.rig(host) else nil
+	local counts: { [string]: number } = {}
+	local spanned = record ~= nil
+	if record ~= nil then
+		for i, e in record.layout.emitters do
+			counts[e.set] = (counts[e.set] or 0) + 1
+			spanned = spanned and record.spans[i] ~= nil
+		end
+	end
+	local sets = eclipse.Sets
+	check(
+		counts[names.Set.Booth] == sets[names.Set.Booth].Count
+			and counts[names.Set.Walls] == sets[names.Set.Walls].Count
+			and counts[names.Set.Stacks] == sets[names.Set.Stacks].Count
+			and spanned,
+		"live: the record holds the booth, wall and stack emitters, each with a span"
+	)
+	local input = LaserVenueInput.eclipse(Plan, live, entry.Id, warn)
+	check(
+		input ~= nil and input.anchors.ceiling == Plan.CLUB_LASER_CEILING and input.rig == entry.Rig,
+		"LaserVenueInput.eclipse: the plan's anchors and the venue's Rig"
 	)
 end
 

@@ -160,31 +160,11 @@ do
 			and e.OverFloor < under,
 		"ECLIPSE: beams over the crowd stay between the rig's clearance over the highest floor and the halo's underside"
 	)
-	-- the stacks' window: from the built lens (a stack's top over the plinth, the yoke plate, half the emitter), no beam
-	-- rises past the halo's underside or dips under OverFloor before it meets the club box's walls, and the farthest
-	-- corner's beams touch both
+	-- the stacks' lens: a stack's top over the plinth, the yoke plate, half the emitter. Their window is item 94's
+	-- (laser_aim_windows derives and asserts it)
 	local lens = Plan.DJ_PLINTH + Plan.SPEAKER_H + Kit.Detail.HEAD_YOKE_T + Kit.Detail.LASER_H / 2
 	check(ECLIPSE.Sets[NAMES.Set.Stacks].Lens == lens, "ECLIPSE stacks: the set's Lens is the built lens's height")
-	local w = ECLIPSE.Aims[NAMES.Aim.Stack]
-	local low = w.Low
-	check(low ~= nil, "ECLIPSE stacks: the aim window has a fixed Low")
-	if low ~= nil then
-		local west, south = Plan.INT_X + Plan.INT_WALL, Plan.PARTITION_Y + Plan.PARTITION_T
-		local glass = Plan.PLATE - Plan.GLASS_IN
-		local inside, touches = true, false
-		for _, q in Plan.CLUB_LASERS do
-			for _, corner in { { west, south }, { west, glass }, { glass, south }, { glass, glass } } do
-				local run = math.sqrt((corner[1] - q[1]) ^ 2 + (corner[2] - q[2]) ^ 2)
-				local hi, lo = lens + run * math.tan(math.rad(w.High)), lens + run * math.tan(math.rad(low))
-				inside = inside and hi <= under + EPS and lo >= e.OverFloor - EPS
-				touches = touches or (math.abs(hi - under) < EPS and math.abs(lo - e.OverFloor) < EPS)
-			end
-		end
-		check(
-			w.Pan == Kit.Detail.LASER_SWEEP and low < 0 and w.High > 0 and inside and touches,
-			"ECLIPSE stacks: the aim window keeps every beam between OverFloor and the halo's underside across the club"
-		)
-	end
+	check(ECLIPSE.Aims[NAMES.Aim.Stack].Low ~= nil, "ECLIPSE stacks: the aim window has a fixed Low")
 end
 
 -- the stadium: today's rows and the fixture's as emitters
@@ -426,14 +406,29 @@ do
 		clusters[e.cluster] = (clusters[e.cluster] or 0) + 1
 	end
 	local boothSet, wallSet = ECLIPSE.Sets[NAMES.Set.Booth], ECLIPSE.Sets[NAMES.Set.Walls]
+	local stackSet = ECLIPSE.Sets[NAMES.Set.Stacks]
 	check(
-		counts[NAMES.Set.Booth] == boothSet.Count and counts[NAMES.Set.Walls] == wallSet.Count,
-		"ECLIPSE plan: the booth and wall sets are their Counts"
+		counts[NAMES.Set.Booth] == boothSet.Count
+			and counts[NAMES.Set.Walls] == wallSet.Count
+			and counts[NAMES.Set.Stacks] == stackSet.Count,
+		"ECLIPSE plan: the booth, wall and stack sets are their Counts"
 	)
 	local paired = true
 	for key, n in clusters do
 		paired = paired and (n == 2 or key == NAMES.Set.Booth)
 	end
+	local stacksAt = true
+	for place, q in Plan.CLUB_LASERS do
+		local e = byIdE[RigRows.eclipseId(NAMES.Set.Stacks, place)]
+		stacksAt = stacksAt
+			and e ~= nil
+			and e.position.x == q[TUPLE.X]
+			and e.position.y == q[TUPLE.Y]
+			and e.position.z == stackSet.Lens
+			and e.tilt == 0
+			and e.beams == stackSet.Beams
+	end
+	check(stacksAt, "ECLIPSE plan: each stack's emitter at its Plan point and the set's Lens, level, its set's beams")
 	check(paired and clusters[NAMES.Set.Booth] == boothSet.Count, "ECLIPSE plan: one booth cluster, a pair per wall")
 	if anchors ~= nil then
 		local under, over = ECLIPSE.Clearance.Under :: number, ECLIPSE.Clearance.OverFloor
@@ -453,7 +448,9 @@ do
 					and across * pAcross < 0
 			end
 			banded = banded and e.position.z - Plan.Z_LOWER >= over and e.position.z <= under
-			banded = banded and e.position.z >= (ECLIPSE.Sets[e.set].LensMin :: number)
+			local set = ECLIPSE.Sets[e.set]
+			local lowest = if set.LensMin ~= nil then set.LensMin else set.Lens
+			banded = banded and lowest ~= nil and e.position.z >= lowest
 			if e.set == NAMES.Set.Booth then
 				-- the booth faces down the stage's axis, and its beams rise to the star's point (its aim's Low is level)
 				local axis =
@@ -503,8 +500,8 @@ do
 	local w, s = collect()
 	local out = RigRows.eclipse({ CLUB_LASERS = Plan.CLUB_LASERS, CLUB_LASERS_BOOTH = short }, ECLIPSE, NAMES, w)
 	check(
-		#out == 1 and out[1].partner == nil and #s == 3,
-		"ECLIPSE: a short tuple left out, a one-sided partner dropped and a missing set, each warned"
+		#out == 1 and out[1].partner == nil and #s == 4,
+		"ECLIPSE: a short tuple left out, a one-sided partner dropped, a missing set and stacks with no anchors, each warned"
 	)
 end
 

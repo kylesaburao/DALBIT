@@ -33,6 +33,14 @@
 --   heads  the cones (the session steps at its first reader inside them) and the DJ front light
 --   step   RaveRigRoom.step and the haze
 --   render the beat flash, then the loop and the lasers, written now under OWN or deferred under OVER
+-- The laser engine (brief 55 items 5 and 12): while it draws ECLIPSE's lasers (LaserVenueInput.eclipseLive of the
+-- venue's Rig), the rig's cache holds no laser (RigCache.build's engineLasers), so the rave writes none and ClubRig's
+-- sweep none (ClubRigLasers), and EclipseLasers draws them over the room's LaserHost (deps.show's room, EclipseRoom's),
+-- its values RigStadiumSetup.values and its colours RigStadiumSetup.paletteOf over the venue, bound under the rig each
+-- time its cache is made. Each frame with music: in step with the session frame's room gate and accent, else (ClubRig
+-- not answering) after rest with no room gate (no flash); always the playing track at its TimePosition, the player's
+-- reduce motion and the rave's level. Dark with no music and under the Off lease; as built at stop. Not live, or with
+-- the venue's Show.Families.Lasers off or no LaserHost, none (the last two warned once: the lasers stay dark)
 -- The venue session's seam: the per-venue show session (VenueShow: the heads' ShowCore, its scene plan and the room's
 -- RoomShow, compiled once per track) plugs in through deps.show. The session is the venue's VenueShows entry while it
 -- runs (RigSession's), so ClubBlastsWire's RoomBlasts reads
@@ -60,6 +68,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClubRave = require("./ClubRave")
+local EclipseLasers = require("./EclipseLasers")
+local LaserVenueInput = require("./Show/Laser/LaserVenueInput")
+local RigStadiumSetup = require("./RigStadiumSetup")
 local HaloShow = require("./HaloShow")
 local RigCache = require("./RigCache")
 local ClubFixtures = require("./ClubFixtures")
@@ -82,6 +93,8 @@ local RigSession = require("./RigSession")
 local VenueShow = require("./VenueShow")
 local VenueStep = require("./VenueStep")
 local VenueBeams = require("./VenueBeams")
+local RoomShow = require("./Show/RoomShow")
+local RoomTypes = require("./Show/RoomTypes")
 local Kit = require("../DalbitShared/Kit")
 local Plan = require("../DalbitShared/Plan")
 
@@ -96,6 +109,36 @@ export type Deps = RigSession.RigDeps
 export type Session = RigSession.Session
 
 local RigClub = {}
+
+-- the laser engine's lasers while it draws the venue's (the header's), or nil
+local function engineOf(deps: Deps, parts: RigSession.Parts): EclipseLasers.Lasers?
+	local venue, show = deps.venue, deps.show
+	local function say(reason: string)
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): " .. reason)
+	end
+	if venue.Show.Families.Lasers ~= true then
+		say("the venue's Show.Families.Lasers is off; the laser engine's lasers stay dark")
+		return nil
+	end
+	local room = if show ~= nil then show.room else nil
+	local host = if room ~= nil then room.laserHost else nil
+	if show == nil or host == nil then
+		say("the laser engine draws the venue's lasers, but its room has no laser engine; they stay dark")
+		return nil
+	end
+	local _, values = RigStadiumSetup.values(venue, deps.beams, nil)
+	local l = EclipseLasers.new({
+		host = host,
+		tracks = show.tracks,
+		values = values,
+		palette = RigStadiumSetup.paletteOf(),
+		roles = deps.bus.ROLE,
+		rootZ = Kit.Y0,
+		warn = deps.warn,
+	})
+	EclipseLasers.watch(l, parts.scope)
+	return l
+end
 
 -- the drive over the session's scope and room writers
 local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
@@ -117,6 +160,13 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 	local beat = RaveRigBeat.new()
 	local haze = RaveRigHaze.new()
 	local beams = LaserAims.new(deps.fallback)
+	-- the laser engine draws the venue's lasers (Kit's switch), and its lasers when it can
+	local engineLive = LaserVenueInput.eclipseLive(venue.Rig, Kit.LaserRigNames)
+	local engine = if engineLive then engineOf(deps, parts) else nil
+	-- the music, track and frame time the engine's lasers draw at when there is no session frame (nil: no music)
+	local engineMusic: AudioPlayer? = nil
+	local engineTrack: string? = nil
+	local engineDt = 0
 	local djLight = RaveRigDj.new()
 	-- the lasers and loop on the room generators: the venue's Show values
 	local venueShow = deps.show
@@ -136,7 +186,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 	local function build(m: Model, cs: Instance): Cache
 		local rays = RaycastParams.new()
 		rays.FilterType = Enum.RaycastFilterType.Exclude
-		local cache = RigCache.build(m, cs, rays, warnOnce, Kit.ClubLife.Show.Flash)
+		local cache = RigCache.build(m, cs, rays, warnOnce, Kit.ClubLife.Show.Flash, engineLive)
 		cache.laserMax = VenueBeams.laserMax(deps.beams, cache.laserMax)
 		return cache
 	end
@@ -289,6 +339,9 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 	local function release()
 		cones(false)
 		handBack(false, false)
+		if engine ~= nil then
+			EclipseLasers.dark(engine)
+		end
 		local rig, P = ctx.rig, ctx.params
 		if asking ~= nil and rig ~= nil and P ~= nil then
 			rig:SetAttribute(P.Own, false)
@@ -381,6 +434,9 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		local cs = if rig ~= nil then rig:FindFirstChild(N.Rig.Script) else nil
 		if rig ~= nil and ctx.cache == nil and cs ~= nil then
 			ctx.cache = build(rig, cs)
+			if engine ~= nil then
+				EclipseLasers.bind(engine, rig)
+			end
 			LaserAims.clearColours(beams)
 			accentDirty = true
 		end
@@ -519,12 +575,14 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		refreshRig()
 		local c, r, params, lf = ctx.cache, ctx.rig, ctx.params, ctx.life
 		local music = if c ~= nil then musicOf(c) else nil
+		engineMusic, engineDt = nil, dt
 		if c == nil or r == nil or params == nil or ctx.halo == nil or lf == nil or music == nil then
 			resting = release
 			return nil
 		end
 		local value = music:GetAttribute(deps.track)
 		local track = if type(value) == "string" then value else nil
+		engineMusic, engineTrack = music, track
 		scene = RaveRigRoom.scene(room, coneBus.show, track, music.TimePosition)
 		local scope_, answer = ask(r, lf, params, track, dt, scene)
 		mode = answer
@@ -556,6 +614,36 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		return input
 	end
 
+	-- the engine's lasers this frame (the header's): dark under the Off lease
+	local function engineStep(
+		track: string?,
+		pos: number,
+		calm: boolean,
+		roomShow: RoomShow.RoomShow?,
+		accent: RoomTypes.RoomAccent?
+	)
+		if engine == nil then
+			return
+		end
+		if ctx.lease == ClubRave.LEASE.OFF then
+			EclipseLasers.dark(engine)
+			return
+		end
+		EclipseLasers.step(engine, track, pos, calm, roomShow, accent, bus.wash, ctx.level, engineDt)
+	end
+	-- with no session frame: the engine's lasers on the music with no room gate, dark with none
+	local function engineIdle()
+		local music = engineMusic
+		if engine == nil or ctx.cache == nil then
+			return
+		end
+		if music == nil then
+			EclipseLasers.dark(engine)
+		else
+			engineStep(engineTrack, music.TimePosition, input.calm, nil, nil)
+		end
+	end
+
 	-- the cones, through ClubRig's hook (a ClubRig without it never reads them)
 	local function heads(frameInput: RigSession.Input)
 		cones(mode == ClubRave.DRIVE.OWN, playing, frameInput.track)
@@ -571,6 +659,8 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 			VenueStep.haze(frame, hazeFrame)
 		end
 		hazeStep(mode, newDrop)
+		local roomShow = if frame ~= nil then frame.roomShow else nil
+		engineStep(frameInput.track, pos, frameInput.calm, roomShow, if frame ~= nil then frame.accent else nil)
 	end
 
 	local function render()
@@ -594,6 +684,9 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 			lifeConn:Disconnect()
 			lifeConn = nil
 		end
+		if engine ~= nil then
+			EclipseLasers.rest(engine)
+		end
 	end)
 
 	return {
@@ -601,6 +694,7 @@ local function driveOf(deps: Deps, parts: RigSession.Parts): RigSession.Drive
 		input = readInput,
 		rest = function()
 			resting()
+			engineIdle()
 		end,
 		heads = heads,
 		step = step,

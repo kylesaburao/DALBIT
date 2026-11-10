@@ -8583,16 +8583,17 @@ do
 		STACK_LENS >= ECLIPSE_OVER_FLOOR and STACK_LENS < ECLIPSE_UNDER,
 		"Kit: the stacks' lens is outside ECLIPSE's clearance band"
 	)
-	-- a stack beam's longest run in plan: from either stack to the club box's farthest corner (the west wall's face,
-	-- the partition's face, the glass lines), so the rise or dip over it bounds every beam's over the room
-	local stackReach = 0
-	for _, q in Plan.CLUB_LASERS do
-		for _, x in { Plan.INT_X + Plan.INT_WALL, Plan.PLATE - Plan.GLASS_IN } do
-			for _, y in { Plan.PARTITION_Y + Plan.PARTITION_T, Plan.PLATE - Plan.GLASS_IN } do
-				stackReach = math.max(stackReach, math.sqrt((x - q[1]) ^ 2 + (y - q[2]) ^ 2))
-			end
-		end
-	end
+	-- ECLIPSE's windows (brief 51 items 69, 89, 93 and 94; brief 55 items 5 and 12), each derived and asserted by
+	-- studio/club/tests/show/laser_aim_windows.luau (its derivation: tests/show/fixtures/laseraims.luau) with every set
+	-- live. Pan: the front half a laser draws (item 93), a quarter turn either side of its built yaw. High: the highest
+	-- elevation any shape on the menu asks of the class's lenses (item 94), written to six decimals and rounded up so the
+	-- highest aim stays inside the window: Booth the tunnel (Booth3), Stack the tunnel (Stacks2). The stacks' Low: item
+	-- 69's clearance for their one lens height (Lens), the dip whose ray reaches the plane at the halo's farthest point in
+	-- front of the lens (Stacks2's, the stacks mirrored), written the same way
+	local ECLIPSE_PAN = 90
+	local BOOTH_HIGH = 57.970603
+	local STACK_LOW = -1.17741
+	local STACK_HIGH = 25.110535
 	local ECLIPSE_RIG = table.freeze({
 		Sets = table.freeze({
 			-- today's two lasers on the DJ's speaker stacks (Plan.CLUB_LASERS), as built
@@ -8633,29 +8634,12 @@ do
 			}),
 		}),
 		Aims = table.freeze({
-			-- the stacks' scan stays in the clearance band (the director's call, item 69): Pan, the sweep either way;
-			-- High, the tilt that reaches the halo's underside only at the farthest corner (stackReach); Low, the dip
-			-- that reaches OverFloor only there. The whole window lies under LASER_RISE, the built fan's lowest tilt,
-			-- which lifts a beam over a standing head on the climbable tops by the west wall before it gets there
-			[RIG.Aim.Stack] = table.freeze({
-				Pan = Kit.Detail.LASER_SWEEP,
-				Low = -math.deg(math.atan2(STACK_LENS - ECLIPSE_OVER_FLOOR, stackReach)),
-				High = math.deg(math.atan2(ECLIPSE_UNDER - STACK_LENS, stackReach)),
-			}),
-			-- the booth's lenses face the floor. Pan: the dance floor's half width seen from the LED wall, so the fans
-			-- reach the floor's sides; Low: item 69's clearance rule (laser_aim_windows): the lowest lens stands at the
-			-- clearance plane (LensMin), so level is the lowest tilt whose ray stays at or over it; High: up to the star's
-			-- point over the booth
-			[RIG.Aim.Booth] = table.freeze({
-				Pan = math.deg(
-					math.atan2(
-						(Plan.DANCE[4] - Plan.DANCE[2]) / 2,
-						Plan.CLUB_LED_WALL[1] - (Plan.DANCE[1] + Plan.DANCE[3]) / 2
-					)
-				),
-				Low = 0,
-				High = 45,
-			}),
+			-- the stacks' lenses, once they join the engine (brief 55 item 12): ECLIPSE's windows above
+			[RIG.Aim.Stack] = table.freeze({ Pan = ECLIPSE_PAN, Low = STACK_LOW, High = STACK_HIGH }),
+			-- the booth's lenses face the floor. Pan and High: ECLIPSE's windows above; Low: item 69's clearance rule
+			-- (laser_aim_windows): the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt
+			-- whose ray stays at or over it
+			[RIG.Aim.Booth] = table.freeze({ Pan = ECLIPSE_PAN, Low = 0, High = BOOTH_HIGH }),
 			-- a wall's lenses throw sheets across the floor. Pan: a third of a turn either side reaches the floor's ends
 			-- from a side wall; Low: item 69's clearance rule (laser_aim_windows), level from a lens at the plane (LensMin);
 			-- High: the stacks' highest tilt, as the low ceiling allows
