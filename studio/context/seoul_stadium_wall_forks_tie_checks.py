@@ -10,7 +10,7 @@ API
       between their inner faces (the largest reach past the outline; INFO the largest reach against the plates' half
       side, and the widest sliver left at an end's corners, seoul_stadium_wall_forks_tie.open_corner);
     - each end run's shoe on its tower's face: the plate's back (its corners, edges' middles and centre) on or outside
-      the tower's outline at each point's height, touching it within FIT_TOL (INFO the widest gap there, the facet's
+      the tower's outline at each point's height, the nearest COPLANAR_SET off it within FIT_TOL (INFO the widest gap there, the facet's
       lean), its four caps square to it, seated on its front and inside it, and the run's end touching its seat;
     - no clash: no row of the tie, the node plates (with their tabs) or the packed plates (split round it)
       interpenetrates another row of the table (seoul_stadium_checks.solids at PENETRATION_TOL) or shares a face plane
@@ -19,8 +19,7 @@ API
     - once the Roof section has run: every tie row more than JOINT_TOL off every Roof row, and LINE_REVEAL (less the
       rows' rounding FIT_TOL) off the mouth edge beams' and the return's light lines, fills and housings and off the
       space FRONT_DEPTH under each of their Soffit-lit strips; PENDING before;
-    - once the Towers section has run: no tie row reaching into a Towers row past JOINT_TOL, and only the shoes'
-      plates touching one; PENDING before.
+    - once the Towers section has run: every tie row more than JOINT_TOL off every Towers row; PENDING before.
 """
 from __future__ import annotations
 
@@ -230,7 +229,7 @@ def _face_lines(ctx: Any, dec: fc.Decoded, lay: Any, ids: list[tuple[str, Any, A
                          for r in range(3)) for i0 in (-1.0, 0.0, 1.0) for j0 in (-1.0, 0.0, 1.0)]
             gaps = [rgeom.polygon_distance(outline[key](p[2]), (p[0], p[1])) for p in pts]
             inside = max(inside, -min(gaps))
-            touch = max(touch, abs(min(gaps)))
+            touch = max(touch, abs(min(gaps) - tie.SET))
             lean = max(lean, max(gaps))
             front = fc._dot(c, f) + size[m] / 2
             for j in caps:
@@ -245,10 +244,10 @@ def _face_lines(ctx: Any, dec: fc.Decoded, lay: Any, ids: list[tuple[str, Any, A
             apart_ = max(apart_, fc.least_distance(run, seat, 1.0))
         else:
             apart_ = math.inf
-    return [(n_plates == len(shoes) == 2 * len(lay.ties) and inside <= FIT_TOL and touch <= FIT_TOL,
+    return [(n_plates == len(shoes) == 2 * len(lay.ties) and touch <= FIT_TOL,
              PREFIX + "every end run's shoe on its tower's face: %d plates of %d runs, none inside the outline "
-             "(deepest %.4f), each touching it (the nearest point off %.4f), at most FIT_TOL %g" % (
-                 n_plates, len(shoes), inside, touch, FIT_TOL)),
+             "(deepest inside %.4f), each COPLANAR_SET %g off it (the nearest point's error %.4f, at most FIT_TOL %g)" % (
+                 n_plates, len(shoes), inside, tie.SET, touch, FIT_TOL)),
             (INFO, PREFIX + "the widest gap behind a shoe's plate to its tower's face %.3f (the facet's lean over the "
              "plate)" % lean),
             (n_caps == SHOE_CAPS * n_plates and tilt <= FIT_TOL and cap_off <= FIT_TOL,
@@ -314,15 +313,8 @@ def _tower_lines(ctx: Any, dec: fc.Decoded, mine: Sequence[int]) -> list[Check]:
     if not tw_tables:
         return [(True, PREFIX + "%s the tie against the towers' rows: the Towers section hasn't run (its shoes are "
                  "checked on the towers' outlines above)" % forks.PENDING)]
-    import seoul_roof_checks as rc
-
     tw = fc.Decoded(tw_tables)
     towers = fc._solids(tw, range(1, len(tw.parts) + 1), TOWERS)
-    plates = [i for i in mine if dec.meta(i)[fc.META_COMPONENT] == forks.FAMILY.TIE_SHOE]
-    rest = fc._solids(dec, [i for i in mine if i not in set(plates)], forks.STADIUM)
-    shoes = fc._solids(dec, plates, forks.STADIUM)
-    deep = max((rc.penetration(s, t) for s in shoes for t in fc._near([s], towers, forks.JOINT_TOL)), default=0.0)
-    off = fc.least_distance(rest, towers, forks.REACH)
-    return [(deep <= forks.JOINT_TOL and off > forks.JOINT_TOL,
-             PREFIX + "against the towers' rows: the shoes' plates reach in at most %.4f, every other tie row %.4f off "
-             "(JOINT_TOL %g)" % (deep, off, forks.JOINT_TOL))]
+    off = fc.least_distance(fc._solids(dec, mine, forks.STADIUM), towers, forks.REACH)
+    return [(off > forks.JOINT_TOL, PREFIX + "against the towers' rows: every tie row more than JOINT_TOL %g off "
+             "them (least %.4f)" % (forks.JOINT_TOL, off))]
