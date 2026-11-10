@@ -15,7 +15,7 @@ What it owns (models Wall01..WallNN: seoul_stadium_drum.SECTORS equal sectors fr
   over each pier bearing for the forks' feet), a steady warm Glow line under it with a Kit.Light.Soffit about every
   seoul_roof_edges.LIGHT_PITCH.
 - the joint beams (seoul_stadium_wall_beams): one oak beam across each joint, wdims.joint_beam_r(ctx), its top at the
-  tower ring's top, JOINT_BEAM_H deep, from the flanking grade pier's face (or the joint's edge where the flank is on
+  tower ring's top, down to the concourse roof's top it sits on (at least JOINT_BEAM_H deep), from the flanking grade pier's face (or the joint's edge where the flank is on
   the arch) to the other, jointed as the ring beam.
 - the arch beam (seoul_stadium_wall_beams): on today's arch line (seoul_stadium_drum.Arch) in the ring beam's radial
   band, ARCH_BEAM_H deep, its top stopping at the ring beam's underside where it would pass it (item 43), jointed at
@@ -204,8 +204,10 @@ class Plan:
                     ends.append((flank.bearing, offset_line(flank.bearing, -side * self.w / 2)))
                 else:
                     ends.append((edge, offset_line(edge, 0.0)))
-            out.append(Joint(j.key, n, top - self.m(wdims.JOINT_BEAM_H), top, ends[0][0], ends[1][0], ends[0][1],
-                             ends[1][1]))
+            # the beam sits on the concourse roof's top and the oak base's lintel (both run under it to 30), so it
+            # stands JOINT_BEAM_H deep or more, down to them
+            z0 = min(top - self.m(wdims.JOINT_BEAM_H), dims.CONCOURSE_ROOF_TOP)
+            out.append(Joint(j.key, n, z0, top, ends[0][0], ends[1][0], ends[0][1], ends[1][1]))
         return out
 
 
