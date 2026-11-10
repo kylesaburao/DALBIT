@@ -33,7 +33,8 @@
 --     direction exactly unchanged from sample to sample) longer than Score.HoldBeats;
 --   - high energy (brief 55 item 2): every frame of a build, a drop or a high bar lights a beam, but a build's dark beat;
 --   - calm sections (brief 55 items 3 and 9): every frame of a calm section, intro or rest lights a beam, at most
---     Engine.CalmBeams, and every such stretch turns once in Shapes.TurnBars.Soft bars (a slow sheet's or halo's sweep);
+--     Engine.CalmBeams, at most one per laser (a venue-wide sheet or halo), and every such stretch turns once in
+--     Shapes.TurnBars.Soft bars (a slow sheet's or halo's sweep);
 --   - the groove (brief 55 item 18): every frame of a main section lights at most Engine.GrooveBeams beams, all from one
 --     neighbour group, in a fan or group shape;
 --   - builds (brief 55 item 18): a fan or group shape, within the cap (the beam limits above); drops alone may light a
@@ -405,7 +406,15 @@ local function lightsInto(m: Measure, engine: Engine, step: LaserDraw.Step?, out
 	end
 	if table.find(CALM_SET, step.phase) ~= nil then
 		m.darkCalm += if out.lit == 0 then 1 else 0
-		m.overCalm += if out.lit > TUNING.CalmBeams then 1 else 0
+		local doubled = false
+		for _, beams in out.beams do
+			local lit = 0
+			for _, b in beams do
+				lit += if b.lit then 1 else 0
+			end
+			doubled = doubled or lit > 1
+		end
+		m.overCalm += if out.lit > TUNING.CalmBeams or doubled then 1 else 0
 	end
 	if step.phase == LaserNames.Phase.Main then
 		local layout = engine.rig.layout
@@ -583,7 +592,10 @@ for _, venue in VENUES do
 		)}`
 	)
 	check(#bad.high == 0, `{venue.name}: high energy is never dark but for a build's dark beat{named(bad.high)}`)
-	check(#bad.calm == 0, `{venue.name}: calm sections are lit with at most {TUNING.CalmBeams} beams{named(bad.calm)}`)
+	check(
+		#bad.calm == 0,
+		`{venue.name}: calm sections are lit with at most {TUNING.CalmBeams} beams, one per laser{named(bad.calm)}`
+	)
 	check(
 		#bad.groove == 0,
 		`{venue.name}: a groove lights one group's fan or group shape, at most {TUNING.GrooveBeams} beams{named(

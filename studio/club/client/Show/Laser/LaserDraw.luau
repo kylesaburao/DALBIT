@@ -25,9 +25,10 @@
 --   LaserDraw.Layers                                 { None, Hero, Accent }: BeamOut.layer's values
 --   LaserDraw.key(level, shape) -> string           a shape's key at a level (the venue sweep is the sweep at the venue
 --                                                   level, item 39)
---   LaserDraw.draw(level, shape, layout, frame, members) -> boolean
+--   LaserDraw.draw(level, shape, layout, frame, members, oneBeam?) -> boolean
 --     the level's module draws the shape into the layout (LaserFanMoves, LaserGroupShapes, LaserVenueShapes); false when
---     that level doesn't draw it or the names aren't a level and a shape
+--     that level doesn't draw it or the names aren't a level and a shape; with oneBeam each member lights its fan's
+--     middle beam alone (LaserField.fanBeams under layout.oneBeam, set for the call only)
 --   LaserDraw.levelOf(shape) -> string?             the level a shape (by its text) plays at; nil for no shape
 --   LaserDraw.aim(rig, i, beam) -> (ok, dx, dy, dz)  the unit world direction from emitter i's lens to the beam's
 --                                                   target, and whether the beam may light (inside its span)
@@ -98,6 +99,8 @@ export type Layer = {
 	colour: LaserNames.Colour,
 	bright: number,
 	index: number,
+	-- whether each member lights its fan's middle beam alone (a calm layer, brief 55 item 9)
+	oneBeam: boolean,
 }
 -- one stretch of a track's plan, [startBeat, endBeat) over SectionMap bars startBar .. endBar: its layers (hero, a drop's
 -- accent; nil when dark), the burst's star and sunburst (a peak drop's first bar), the narrowing sweep of a build's last
@@ -227,12 +230,22 @@ function LaserDraw.key(level: string, shape: string): string
 	return string.format(KEY, level, shape)
 end
 
-function LaserDraw.draw(level: string, shape: string, layout: Layout, frame: Frame, members: { number }?): boolean
+function LaserDraw.draw(
+	level: string,
+	shape: string,
+	layout: Layout,
+	frame: Frame,
+	members: { number }?,
+	oneBeam: boolean?
+): boolean
 	local draw, typed = DRAW[level], SHAPE_OF[shape]
 	if draw == nil or typed == nil then
 		return false
 	end
-	return draw(typed :: Shape, layout, frame, members)
+	layout.oneBeam = oneBeam == true
+	local drawn = draw(typed :: Shape, layout, frame, members)
+	layout.oneBeam = false
+	return drawn
 end
 
 -- the level a shape plays at by its text (LaserNames.LevelOf), nil for no shape
