@@ -28,6 +28,11 @@ tests and the gate, one Play per batch through the director.
      first, packed tight there and looser further out; a part-full crowd packs round the stage, and Full still reaches
      the back of the floor with the walk lanes kept. (Brief 46 chose "spread across the floor" over a crush; this keeps
      the full floor at Full.) Floor-spot test limits that aren't the user's answers change to fit this.
+   - **Done, live in MOONLIGHT through Rojo** (4b329bfb, 2026-11-10; VenueBuilds confirmed synced). TestPlace Play (a new
+     Sonnet playtest, report in b1's scratchpad `play-crowd.md`), all 7 items PASS: 0 errors; 60 at about 35 s, 90 at
+     65 s, 120 at 95 s after Full (server clock), holding at 120 plus 7 DJs; no build, spawn, spot or stuck warnings;
+     radii 41.7 to 194.8, median 73.3, median nearest dancer 10.9 (was 21.0); all 120 dance. The old 17-minute cause
+     was not timed separately.
 2. **The laser clean-up** (b1's open items in `docs/builders/b1.md`): split LaserPlan and the large Seoul production
    files before adding to them; the Edge posts and bar units (brief 51 items 48, 49); the flash gaps outside
    `FlashGuard.emitter`; the dead LaserGroups and rapid_fire code. No visible change except items 48 and 49.
