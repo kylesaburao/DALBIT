@@ -1,5 +1,7 @@
+--!strict
 -- The catalogue items the looks tests keep out of a pool, by catalogue id with its name (phases 5o and 5q), shared by
--- studio/npc/tests/looks.luau and studio/streets/tests/looks.luau. Test data only: nothing at run time reads it.
+-- studio/npc/tests/looks.luau, studio/streets/tests/looks.luau and the club's look tests. Test data only: nothing at run
+-- time reads it.
 --
 --   LOGO      -- items with a visible logo, patch or print; no look anywhere wears them
 --   DAYTIME   -- daytime and streetwear pieces (the user, 2026-10-30, "Upscale Nightlife": no bucket hats, no cargo;
@@ -7,6 +9,10 @@
 --             -- sweats, the raglan tee, light and printed skirts, green trousers, backpacks, casual hats, sneakers,
 --             -- canvas shoes, high tops, work boots and the classic pants that paint sneakers. The club's, the
 --             -- event's and the house customers' looks wear none.
+--   EXPOSED   -- the pieces the dark techno looks keep out (brief 58 answer 2: "shown arms" means sleeveless tops, mesh
+--             -- and cut-outs, and fishnets and harnesses stay out too): the sleeveless tops the look data modules
+--             -- wear, by catalogue id; no module wears a mesh, cut-out or fishnet item
+--   EXPOSED_GARMENTS -- the Part garments those looks keep out, by Garments' kind with its note: the strap harness
 --   SAME_FACE -- faces whose catalogue ids carry the same picture (byte-identical catalogue thumbnails): a look with
 --             -- either wears the same face, so the twin checks count them as one
 --   CLUB_ONLY -- daytime colours kept out of ECLIPSE's pools only (the club's dancers and the event's looks), on top of
@@ -14,6 +20,8 @@
 --   NOT_DARK_HAIR -- brown, brunette, auburn, blonde and red hair, kept out of the experienced clubbers' looks (the
 --             -- user: very long dark hair, dark underground looks; Straight Brunette Hair and Short and Sleek - Brown
 --             -- read auburn and brown in Studio's 5q look-check)
+local ClubLookData = require("../../club/ClubLookData")
+
 local LookRules = {}
 
 LookRules.LOGO = table.freeze({
@@ -167,6 +175,18 @@ LookRules.NOT_DARK_HAIR = table.freeze({
 	[9244033194] = "Surfer - Brown",
 	[9244070571] = "Sideswept Dreads - Brown",
 	[9244010432] = "Curly Fade - Brown",
+})
+
+LookRules.EXPOSED = table.freeze({
+	[11625093004] = "Tank Top - Gray (sleeveless)",
+	[11625089378] = "Tank Top - Red (sleeveless)",
+	[11599979943] = "Tank Top - White (sleeveless)",
+	[11572102984] = "Tank Top - Blue (sleeveless)",
+	[14532205898] = "Pink Mehndi Sleeveless Top",
+})
+
+LookRules.EXPOSED_GARMENTS = table.freeze({
+	[ClubLookData.GARMENT.Harness] = "a strap harness",
 })
 
 LookRules.SAME_FACE = table.freeze({

@@ -44,6 +44,21 @@ The user asked to close out at 14:30. Every builder wrote its area file; nothing
 2. b1: item 89's aim windows on the item 93 code (`b1-89aim-tool` a64b4e74, `b1-89aim` d4d0275e); 8.5% of lit beam samples are out of span until then (Wall and Speaker pans).
 3. b3: brief 53 (DJ podium) from `b3-53` f2940e39, `b3-53-run` 0c6c1f19 and b1's `b1-84` 06db4db6. First the obsolete-numerics migration (18 stale SharedFamilyScene files; the 45-precomputed-shows procedure step 3, through the director), one regeneration, then a set-swap Play run and the Stadium and Production turn.
 4. Then brief 51's slice 7 (haze swell), the Edge posts, bar units, ECLIPSE at its rebuild (f63097e0 held), and a Play run per venue.
+5. **Deferred to a later session: the roof's arrival mouth made symmetric** (brief 56 item 66; the roof's builder, b2's
+   area). The user, on a capture of the arrival: "The draft looks asymmetric", then "redesign the roof to carry the same
+   curves and shape, but to be symmetric about the width visible from the front entrance. Supporting structure from the
+   tower will carry the difference." Then: "DONT DO THIS ROOF REDESIGN YET", "IT IS IN A LATER SESSON".
+   - The mouth's edge mirrors about 270 in height, but in plan it ends 45 studs further out at SKY GATE (r 305.1 against
+     GUST's 260.1). w1's survey rows are in brief 56 item 66.
+   - The wall's arch re-centring (item 67) and the fork re-landing go with it.
+6. **The fork's foot connector doesn't make physical sense** (brief 56 item 68; d2's builder w1, the stadium walls). The
+   user, with a close capture of a fork's foot on the ring beam: "Also document the structural component of the
+   roof-wall connector not making physical sense". What the capture shows:
+   - The leaning oak branch runs into a plain vertical black block at an angle. It neither seats in a socket on its own
+     axis nor bears on a face square to it.
+   - The black base plate overhangs the ring beam with nothing under it (the survey's 7.0 studs out, 3.5 in).
+   - Bronze bolt caps sit loose and tilted on the plate, reading as debris.
+   - The top shoes under the roof's edge beam are to be checked for the same faults.
 
 **Open with the user.** Brief 50 item 38: 30 short roof stations left open (0.03 to 0.35 studs, about 120 up). Below's 7 open stair corners (about 1.99-stud gaps behind wedges; the building code area, a later brief). Skin21 rows 54984/54897: a known false joints reading (item 37a).
 

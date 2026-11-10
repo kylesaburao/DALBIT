@@ -4,7 +4,9 @@
 -- draw is S.rng's, in ClubLife's order.
 --
 --   ClubLifeSpawn.cast(S) -> (dancerLooks, hinaLook?)
---       -- the dancers' looks (ClubLifeCast.dancers: clubbers within the fixed cast, not extra) and Hina's
+--       -- the dancers' looks (ClubLifeCast.dancers: the clubbers and the rave dancers within the fixed cast, not
+--       -- extra; the rave dancers in RaveLookData's crowd looks, warned and left to the upscale looks when it has
+--       -- none) and Hina's
 --   ClubLifeSpawn.hina(S, hinaLook?)     -- Hina at the deck, the primary, her act (ClubLifeDj.djLoop), and the B2B's
 --                                     -- controller (ClubLifeB2BLoop.run on ClubLooks.B2B)
 --   ClubLifeSpawn.dancers(S, dancerLooks) -- the slots shuffled so who starts dancing differs each server; StartDancing of
@@ -35,8 +37,10 @@ local B2BLoop = require("./ClubLifeB2BLoop")
 local Exit = require("./ClubLifeExit")
 local N = require("./ClubLifeNames")
 
-local Kit, NpcBody, NpcWalk, Claims, HouseRules, Clubbers, ClubLooks, EventLooks, ClubberLookData =
-	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.HouseRules, D.Clubbers, D.ClubLooks, D.EventLooks, D.ClubberLookData
+local Kit, NpcBody, NpcWalk, Claims, HouseRules, Clubbers =
+	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.HouseRules, D.Clubbers
+local ClubLooks, EventLooks, ClubberLookData, RaveLookData =
+	D.ClubLooks, D.EventLooks, D.ClubberLookData, D.RaveLookData
 local C = Kit.ClubLife
 local CL = C.Client
 
@@ -52,7 +56,11 @@ end
 function ClubLifeSpawn.cast(S: S): ({ Cast.Entry }, Cast.Look?)
 	local dancerPool, hinaLook = Cast.split(ClubLooks.LOOKS, ClubLooks.DJ, ClubLooks.DANCER)
 	local rules = { HouseRules = HouseRules, Clubbers = Clubbers }
-	return Cast.dancers(dancerPool, ClubberLookData.LOOKS, C, rules, S.rng), hinaLook
+	local raveLooks = RaveLookData.CROWD_LOOKS
+	if #raveLooks == 0 then
+		warn("ClubLifeSpawn: RaveLookData has no crowd looks: the pit's rave dancers wear the upscale looks")
+	end
+	return Cast.dancers(dancerPool, ClubberLookData.LOOKS, raveLooks, C, rules, S.rng), hinaLook
 end
 
 function ClubLifeSpawn.hina(S: S, hinaLook: Cast.Look?)
