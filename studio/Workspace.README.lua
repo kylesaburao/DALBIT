@@ -7361,6 +7361,12 @@ Wall           Wall01..06 (brief 56, the user: "Wall carries the roof";
                about the arrival's axis at 270; brief 56 item 67), and
                crowns at 13.5 over the arrival, level there; near the crown
                its top merges into the ring beam's underside.
+               Fork saddles (brief 56 item 67): at 252 and 288, where a
+               fork stands with no pier under it and the arch beam's top
+               stays 2.24 studs under the ring beam, a bronze saddle fills
+               from the beam's top to the ring beam's underside, the fork
+               plate's length along it; the RING_LINE stops at its faces.
+               At 258, 270 and 282 the arch beam meets the ring beam.
                Arrival piers: 264 and 276, in the archive portal jambs'
                place at their radius, from grade to the ring beam's top,
                tied to it by an oak tie.

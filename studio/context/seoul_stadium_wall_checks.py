@@ -7,6 +7,8 @@ interpenetrating, the joints' lanes and towers.
 API
 - checks(ctx, tables) -> list[(bool, str)]: `tables` is not read.
   - piers: every built bearing of seoul_stadium_wall_grid's table built, the counts by kind, the bearings not built;
+  - fork support (item 67): every fork bearing (seoul_stadium_wall_forks') has a pier head, the arrival pier's tie, a
+    fork saddle or the arch beam merged into the ring beam under its plate, as built;
   - openings (item 26): no wall part inside an exit's, the arrival's or a joint's clear width (dims.EXIT_CLEAR,
     dims.GRAND_CLEAR, seoul_stadium_joints.clear_region) below the opening's head;
   - lanes (item 26): a seoul_stadium_floor.LANE_W lane (the house's 12-stud primary route) on each exit's and the
@@ -35,6 +37,7 @@ import seoul_stadium_floor as floor
 import seoul_stadium_geom as geom
 import seoul_stadium_joints as joints
 import seoul_stadium_wall as wall
+import seoul_stadium_wall_beams as beams
 import seoul_stadium_wall_dims as wdims
 import seoul_stadium_wall_grid as grid
 import seoul_stadium_wall_lines as lines
@@ -58,6 +61,31 @@ def _check_piers(rec: wall.Record, plan: wall.Plan) -> list[Check]:
     return [(len(missing) == 0, "every pier the grid builds is built: %d (%s; not built, the arch merged into the "
              "ring beam: %s; missing %s)" % (len(want), ", ".join("%s %d" % kv for kv in counts.items()), none,
                                              _listed(missing)))]
+
+
+def _check_fork_support(ctx: Any, rec: wall.Record, plan: wall.Plan) -> list[Check]:
+    """Every fork bearing's plate on the ring beam has something under it, as built: a pier head, the arrival pier's
+    tie, a fork saddle, or the arch beam merged into the ring beam (the pier row's foot at its underside or above)."""
+    found: dict[str, list[str]] = {}
+    for f in beams.fork_bearings(ctx):
+        row = next(p for p in plan.table if abs(wall.stadium.wrap(p.bearing - f)) < grid.ANGLE_EPS)
+        kind = rec.piers.get(row.bearing)
+        if kind == grid.KIND_ARRIVAL:
+            how = "tied"
+        elif kind is not None:
+            how = "pier head"
+        elif len(rec.saddles.get(row.bearing, [])) > 0:
+            how = "saddle"
+        elif plan.m(row.foot) >= plan.ring_z[0]:
+            how = "arch contact"
+        else:
+            how = "nothing"
+        found.setdefault(how, []).append("%.0f" % f)
+    bare = found.get("nothing", [])
+    listing = "; ".join("%s %d%s" % (how, len(degs), "" if how == "pier head" else " (" + ", ".join(degs) + ")")
+                        for how, degs in sorted(found.items()))
+    return [(len(bare) == 0, "every fork's plate on the ring beam bears on a pier head, a tie, a fork saddle or the "
+             "merged arch beam (%s)" % listing)]
 
 
 def _clear_region(span: drum.Span) -> drum.Region:
@@ -176,6 +204,6 @@ def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
     drum_rec, _ = drum.emit(ctx, w)
     rec, plan = wall.emit(ctx, w)
     solids = _solids(ctx, rec)
-    return (_check_piers(rec, plan) + _check_openings(solids, plan) + _check_lanes(solids, plan)
-            + _check_louvres(ctx, rec, plan) + _check_parts(rec) + _check_lines(rec)
+    return (_check_piers(rec, plan) + _check_fork_support(ctx, rec, plan) + _check_openings(solids, plan)
+            + _check_lanes(solids, plan) + _check_louvres(ctx, rec, plan) + _check_parts(rec) + _check_lines(rec)
             + _check_overlaps(rec, drum_rec.parts))

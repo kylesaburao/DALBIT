@@ -3,13 +3,13 @@ seoul_stadium_wall_beams and seoul_stadium_wall_louvres, brief 56), on the real 
 
 Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_test.py
 
-It builds the wall, checks what the module's checks don't measure (the ring beam's faces and top, a grade pier's
-foot, shaft and faces, an arch pier's shoe on the arch beam, the joint beams' top inside the seam, the arch beam under
-the ring beam, the cap bare over every pier bearing, no louvre on a built pier's bearing, build and emit agreeing;
-brief 56's material pass: a grade pier Charcoal below the concourse roof's top and oak above, the louvres dark bronze,
-the band's three strips round a grade pier at the band's height, the ring line's strips under the ring beam),
-runs seoul_stadium_wall_checks through seoul_stadium_wall.checks, prints the parts per model, and ends `ALL PASS`
-(exit 0) or lists each FAIL (exit 1).
+It builds the wall, checks what the module's checks don't measure (the ring beam's faces and top, a grade pier's foot,
+shaft and faces, an arch pier's shoe on the arch beam, the joint beams' top inside the seam, the arch beam under the
+ring beam, the cap bare over every pier bearing, no louvre on a built pier's bearing, the fork saddles up to the ring
+beam's underside and mirrored about the arrival's axis, build and emit agreeing; brief 56's material pass: a grade
+pier Charcoal below the concourse roof's top and oak above, the louvres dark bronze, the band's three strips round a
+grade pier at the band's height, the ring line's strips under the ring beam), runs seoul_stadium_wall_checks through
+seoul_stadium_wall.checks, prints the parts per model, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -130,6 +130,14 @@ def test_piers(ctx: Any, probe: Probe, plan: wall.Plan) -> None:
     check(len(shoe) == 1 and len(saddle) > 0 and low >= foot - TOL,
           "the arch pier at %.0f: its shoe on a bronze saddle (%d parts) at %.2f studs, over the arch beam's top "
           "on its bearing (%.2f)" % (ARCH_DEG, len(saddle), low, foot))
+    saddled = beams.fork_saddles(ctx, plan)
+    ring_under = wdims.ring_beam_z(ctx)[0]
+    tops = {b: max(p[2] for i in probe.rec.saddles.get(b, []) for p in probe.corners(i)) for b in saddled}
+    mirrored = sorted(round((2 * dims.ARRIVAL[1] - b) % drum.FULL_TURN, 6) for b in saddled)
+    check(len(saddled) > 0 and all(abs(z - ring_under) < TOL for z in tops.values())
+          and mirrored == sorted(round(b, 6) for b in saddled),
+          "a fork saddle up to the ring beam's underside (%.2f) at %s, mirrored about the arrival's axis" % (
+              ring_under, ", ".join("%.0f (top %.2f)" % kv for kv in sorted(tops.items()))))
     louvre_degs = [probe.deg(probe.corners(i)[0]) for i in probe.rec.louvres]
     on = [p.bearing for p in plan.piers for d in louvre_degs
           if abs((d - p.bearing + 180.0) % 360.0 - 180.0) < drum.FIN_STEP / 4]

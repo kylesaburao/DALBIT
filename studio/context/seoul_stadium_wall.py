@@ -11,7 +11,9 @@ and the white show lines' models, seoul_stadium_wall_strips)
   joint beam over a joint, on the arch beam on the arch) to the ring beam's underside: fluted Charcoal concrete below
   the concourse roof's top, part of the base, and oak in lifts above it (item 54), each round a core showing as a
   reveal; its head running on either side of the ring beam to its top. The arrival's two piers stand at the archive
-  portal jambs' radius in their place, rising to the ring beam's top, tied to the ring beam at its height.
+  portal jambs' radius in their place, rising to the ring beam's top, tied to the ring beam at its height. Where a
+  fork stands with no pier under it and the arch beam's top stays under the ring beam, a bronze fork saddle fills
+  between them under the fork's plate (item 67).
 - the ring beam (seoul_stadium_wall_beams): full round, wdims.ring_beam_r(ctx) by wdims.ring_beam_z(ctx), oak lengths
   per facet jointed at every bay line by a reveal where a bronze core shows, capped in Stainless shingle courses (bare
   over each fork's bearing plate), a white RING_LINE show line under it (item 55) and a warm Kit.Light.Soffit on its
@@ -69,8 +71,9 @@ Line = tuple[float, float, float]   # (nx, ny, d): the archive points p with n .
 GROUP = drum.GROUP
 HOUSE_ID = drum.HOUSE_ID
 H_PIER, H_RING, H_JOINT, H_ARCH, H_LOUVRE = "outer_pier", "ring_beam", "joint_beam", "arch_beam", "louvre"
+H_FORK_SADDLE = "fork_saddle"
 C_PIER, C_PIER_CORE, C_PIER_BAND, C_SHOE, C_BOLT = "pier_oak", "pier_core", "pier_band", "pier_shoe", "bolt_cap"
-C_SADDLE, C_TIE = "pier_saddle", "pier_tie"
+C_SADDLE, C_TIE, C_FORK_SADDLE = "pier_saddle", "pier_tie", "fork_saddle"
 C_PIER_BASE, C_PIER_BASE_CORE = "pier_base", "pier_base_core"
 C_BEAM, C_CORE, C_SHINGLE, C_RAISED = "beam_oak", "beam_core", "shingle", "raised_tile"
 C_LOUVRE = "louvre"
@@ -236,6 +239,7 @@ class Record:
         self.parts: list[int] = []
         self.kinds: dict[int, str] = {}      # part -> its component
         self.piers: dict[float, str] = {}    # bearing -> the pier's kind, as built
+        self.saddles: dict[float, list[int]] = {}   # fork bearing -> its fork saddle's parts, as built
         self.louvres: list[int] = []
         self.strips = strips.Strips()
         self.written: dict[str, int] = {}    # role -> strips written
