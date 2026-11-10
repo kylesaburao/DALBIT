@@ -7,10 +7,11 @@ Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_line_run
 On made-up line models in a row writer (no plan core): publish gives the runs present in the roles' contract order
 (whatever order the models were written in), each strip's ShowDomain its run and ShowSample its row's place, each
 domain a stadium path of its strips; add publishes only the ring roles, into WallLineDomains and Show, and {} with
-none; line_checks passes on a complete role and names the absent roles PENDING; it fails a role short of its runs,
-a strip not Tower white, a sampleCount off its strips, a run whose Show model is another model and a part outside a
-run carrying its ShowDomain; checks reads the Towers' table; loaded by runpy and merged through
-seoul_towers.merge_module after a tower lines' Show, the ring runs follow the tower runs and their domains stay apart.
+none; line_checks passes on a complete role (its strips with or without the structural lock's flag) and names the
+absent roles PENDING; it fails a role short of its runs, a strip not Tower white, a strip not LIT, a sampleCount off
+its strips, a run whose Show model is another model and a part outside a run carrying its ShowDomain; checks reads the
+Towers' table; loaded by runpy and merged through seoul_towers.merge_module after a tower lines' Show, the ring runs
+follow the tower runs and their domains stay apart.
 Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
@@ -40,12 +41,12 @@ def check(passed: bool, msg: str) -> None:
     print("%s %s" % ("PASS" if passed else "FAIL", msg))
 
 
-def emit(w: Any, role: str, n: int, finish: str = lines.WHITE) -> None:
+def emit(w: Any, role: str, n: int, finish: str = lines.WHITE, flags: str = lines.LIT) -> None:
     name = lines.line_model(role, n)
     model = w.model(name, stream=lines.STREAM)
     meta = w.meta(lines.run_id(role, n), lines.GROUP, lines.STRIP_COMPONENT, name)
     for k in range(STRIPS):
-        w.box(k * 2.0, n * 10.0, 0.0, lines.LINE_W, lines.LINE_T, 4.0, finish=finish, meta=meta, flags=lines.LIT,
+        w.box(k * 2.0, n * 10.0, 0.0, lines.LINE_W, lines.LINE_T, 4.0, finish=finish, meta=meta, flags=flags,
               model=model)
 
 
@@ -120,6 +121,17 @@ def test_faults() -> None:
         emit(grey, lines.BAND, n)
     bad = failing(stadium_table(grey, (lines.BAND,)), (lines.BAND,))
     check(len(bad) == 1 and "Tower white" in bad[0], "a strip not Tower white fails the strips' line")
+    locked = rows.RowWriter()
+    for n in range(1, lines.count(lines.BAND) + 1):
+        emit(locked, lines.BAND, n)
+    locked.structural_all()
+    check(failing(stadium_table(locked, (lines.BAND,)), (lines.BAND,)) == [],
+          "a strip with the structural lock's flag on top of LIT passes")
+    unlit = rows.RowWriter()
+    for n in range(1, lines.count(lines.BAND) + 1):
+        emit(unlit, lines.BAND, n, flags=rows.FLAG_STRUCTURAL)
+    bad = failing(stadium_table(unlit, (lines.BAND,)), (lines.BAND,))
+    check(len(bad) == 1 and "LIT" in bad[0], "a structural strip without LIT fails the strips' line")
     off = copy.deepcopy(good)
     off[show_runs.DOMAINS_KEY][0]["sampleCount"] = STRIPS + 1
     bad = failing(off, (lines.BAND,))
