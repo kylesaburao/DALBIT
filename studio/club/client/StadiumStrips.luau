@@ -31,14 +31,16 @@
 --                   for the lines; and, at the first write, the fixtures with no part yet (no Stadium section is one such
 --                   case) and no underside line yet (not streamed in, or the generator's chunk name changed)
 --   StadiumStrips.write(s, led, share, accent, t, steady, level, hit?, pattern?)
---     ClubRigLed.show over the walls: led the room's levels by key (nil: pattern's, StadiumLedPatterns' ring runs' levels
---     by key, nil or a wall it leaves out: every wall's own pattern and lift), t the song
+--     ClubRigLed.show over the walls: pattern, StadiumLedPatterns' ring runs' levels by key, on the walls it holds, led the
+--     room's levels by key on the rest (RigStadium passes pattern with led only when led is flat over the ring runs); a
+--     wall neither holds shows its own pattern and lift. t the song
 --     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: share of the way
 --     toward accent (the colour key VenueColours.stripTint gives), share nil giving the built colour. A panel's colour is written only on a step
 --     change. hit (VenueLevel.hit; nil: none, level as it is) lifts the strips: their pattern's level through
 --     VenueLevel.lifted at look.ledKnee, and led's own levels, which ClubRigLed shows in place of the pattern, held at least
 --     hit times look.ledPeak (led's lists are RoomLed's, filled again each frame). pattern's levels are shown as given: the
---     ring patterns take a drop's hit themselves, through their flash limit. No allocation but a colour's first making
+--     ring patterns take a drop's hit themselves, through their flash limit. The two are joined in a map the handle reuses,
+--     never in led's lists. No allocation but a colour's first making and the joined map's first keys
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
 --     back too, so one that returns is bound at its built values
 --   StadiumStrips.counts(s) -> (parts, runs): the parts bound and the tagged runs held
@@ -97,6 +99,7 @@ export type Strips = {
 	warnOnce: ClubWarn.Warner,
 	unknownSaid: boolean,
 	written: boolean,
+	joined: { [string]: { number } },
 }
 
 local StadiumStrips = {}
@@ -379,6 +382,7 @@ function StadiumStrips.new(deps: Deps): Strips
 		warnOnce = ClubWarn.new(MODULE, deps.warn),
 		unknownSaid = false,
 		written = false,
+		joined = {},
 	}
 	if deps.underside == true then
 		s.lines = UndersideMap.new(function(part: BasePart, key: string, col: number)
@@ -460,6 +464,28 @@ local function raise(led: { [string]: { number } }, floor: number)
 	end
 end
 
+-- the levels shown: pattern's on the walls it holds, led's on the rest, in the handle's reused map when both are given
+local function levelsShown(
+	s: Strips,
+	led: { [string]: { number } }?,
+	pattern: { [string]: { number } }?
+): { [string]: { number } }?
+	if led == nil then
+		return pattern
+	elseif pattern == nil then
+		return led
+	end
+	local joined = s.joined
+	table.clear(joined)
+	for key, list in led do
+		joined[key] = list
+	end
+	for key, list in pattern do
+		joined[key] = list
+	end
+	return joined
+end
+
 function StadiumStrips.write(
 	s: Strips,
 	led: { [string]: { number } }?,
@@ -483,7 +509,7 @@ function StadiumStrips.write(
 			raise(led, hit * look.ledPeak)
 		end
 	end
-	ClubRigLed.show(s.walls, look, t, false, steady, shown, if led ~= nil then led else pattern)
+	ClubRigLed.show(s.walls, look, t, false, steady, shown, levelsShown(s, led, pattern))
 	writeColours(s, share, accent)
 end
 
