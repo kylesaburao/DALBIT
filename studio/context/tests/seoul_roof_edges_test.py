@@ -77,7 +77,7 @@ def test_angles():
 def test_springers(w, rec, p):
     for m in p.mouths:
         idx = rec.parts[m.name][edges.C_SPRINGER]
-        wedges = [wd for e in m.ends if e.role != edges.ROLE_MEET for wd in e.wedges]
+        wedges = [wd for e in m.ends for wd in e.wedges]   # a meeting end's springer too: one left unbuilt fails here
         check(len(idx) == len(wedges), "%s: a row per springer wedge" % m.name)
         for i, wd in zip(idx, wedges):
             y, z = edges._unit(edges._sub(wd.u, wd.r)), edges._unit(edges._sub(wd.r, wd.f))
@@ -95,8 +95,18 @@ def test_ends(shell, p):
                  (line[n], shell.mouth_dir((k + 1) % len(shell.seats), geom.RIGHT)))
         for e, (edge_pt, d) in zip(m.ends, sides):
             if e.role == edges.ROLE_MEET:
-                check(all(wd.thick == 0.0 for wd in e.wedges) and e.plate[0] == e.plate[1] == e.face,
-                      "%s meets its return: no plate, no springer" % m.name)
+                # Catches a meeting end that builds a plate, a springer of the wrong section, or a level end that
+                # stands off the return's station by other than the station's pullback (so the turn at E is no
+                # longer a joint), or tilts (so the return no longer runs level from it).
+                pull = [r for r in p.returns if r.k == m.k][0].joints[0].pull
+                top, foot = e.wedges[0].u, e.wedges[0].f
+                level = edges._mul(edges._add(top, foot), 0.5)
+                check(e.plate[0] == e.plate[1] == e.face and all(wd.thick == dims.EDGE_W for wd in e.wedges)
+                      and abs(math.dist(level, e.face) - pull) < TOL and abs(level[2] - e.face[2]) < TOL
+                      and abs(top[2] - foot[2] - dims.EDGE_H) < TOL,
+                      "%s meets its return through a springer: no plate, wedges EDGE_W thick, its level end EDGE_H "
+                      "deep, at the station's height and its pullback %.3f short of it (%.3f)"
+                      % (m.name, pull, math.dist(level, e.face)))
                 continue
             out = (e.face[0] - e.inward[0] * dims.EDGE_W / 2, e.face[1] - e.inward[1] * dims.EDGE_W / 2,
                    e.face[2] + dims.EDGE_H / 2)
