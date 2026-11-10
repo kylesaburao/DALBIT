@@ -12,9 +12,9 @@
 --   ends" and "People"); no part is left out; every chunk is within detail.chunkCap; every facade part's size is in (0, 2048]; the Lit and Person parts carry exactly the CITY names, a person's bottom
 --   (Position.Y - Size.Y / 2, as CityLights reads it) is within keyStep of a panel's; no part takes a reserved name;
 --   the section's show as it holds it: with ShowLines, every show line's part has the Fixture tag and its Run, Venue,
---   ShowDomain and ShowSample attributes; with Show.Runs alone, each run's model is marked as in the design set below;
---   with neither, a NOTE says the check is skipped; the section's own parts build as well, and the plan's tables are
---   unchanged.
+--   ShowDomain and ShowSample attributes; with Show.Runs alone, each run's model (the one its Model's Models row
+--   names) is marked as in the design set below; with neither, a NOTE says the check is skipped; the section's own parts
+--   build as well, and the plan's tables are unchanged.
 -- - The fixture: a small tower with a clear band and windows, on the section's second model: its count and families,
 --   and its clear glass (detail.clearFinish) as the rule counts it.
 -- - The design set (seoul_towers_lines' runs, the driver's): built without a warning; each Show.Runs model carries the
@@ -364,8 +364,10 @@ local function runOk(m: any, run: string, runVenue: string, marked: boolean): bo
 	return ok and n > 0
 end
 
--- a built set's Show.Runs: (the runs whose model, found by its run id, is as runOk says; the Fixture-tagged models)
-local function runsChecked(built: any, runShow: any, marked: boolean): (number, number)
+-- a built set's Show.Runs: (the runs whose model, found by its Models row's name (the run's Model index into sec's
+-- Models), is as runOk says; the Fixture-tagged models)
+local ROWS_KEY, MODEL_NAME = SeoulNames.Rows.Key, SeoulNames.Rows.Columns.Models.name
+local function runsChecked(built: any, sec: any, runShow: any, marked: boolean): (number, number)
 	local byName: { [string]: any } = {}
 	local fixtures = 0
 	for _, c in built:GetDescendants() do
@@ -378,7 +380,8 @@ local function runsChecked(built: any, runShow: any, marked: boolean): (number, 
 	end
 	local good = 0
 	for _, r in runShow[N.Runs] do
-		if runOk(byName[r[N.RunId]], r[N.RunId], runShow[N.Venue], marked) then
+		local name = sec[ROWS_KEY.Strings][sec[ROWS_KEY.Models][r[N.RunModel]][MODEL_NAME]]
+		if runOk(byName[name], r[N.RunId], runShow[N.Venue], marked) then
 			good += 1
 		end
 	end
@@ -405,7 +408,7 @@ if sectionMode == SHOW_LINES then
 	end
 	check(tagged == #lines, `{tagged} of {#lines} show lines tagged`)
 elseif sectionMode == SHOW_RUNS then
-	local good, fixtures = runsChecked(model, sectionShow, true)
+	local good, fixtures = runsChecked(model, section, sectionShow, true)
 	local runCount = #sectionShow[N.Runs]
 	check(
 		good == runCount and fixtures == runCount,
@@ -451,7 +454,7 @@ local show = design[N.Show]
 Mock.clearWarnings()
 local designModel = build(design, kit)
 check(#Mock.warnings == 0, `design set: the build warns nothing ({#Mock.warnings}: {Mock.warnings[1] or ""})`)
-local runsOk, fixtures = runsChecked(designModel, show, true)
+local runsOk, fixtures = runsChecked(designModel, design, show, true)
 check(
 	runsOk == #show[N.Runs] and fixtures == #show[N.Runs] and #show[N.Runs] > 0,
 	`design set: {runsOk} of {#show[N.Runs]} runs marked (Fixture, Run, Venue) with ShowDomain and ShowSample 1..n; `
@@ -490,7 +493,7 @@ else
 			`no kit.VenueNames: one warning, the lines unmarked, their show data set ({withData})`
 		)
 	else
-		local good, tagged = runsChecked(unmarkedModel, sectionShow, false)
+		local good, tagged = runsChecked(unmarkedModel, section, sectionShow, false)
 		local runCount = #sectionShow[N.Runs]
 		check(
 			#Mock.warnings == 1 and untagged and good == runCount and tagged == 0,
