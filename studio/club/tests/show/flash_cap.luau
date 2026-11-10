@@ -8,8 +8,8 @@
 -- same assertions. ClubRigLook gives no flash under reduce motion with the Strobe cue, and without it starts at the
 -- cap's average at 60, 30 and 24 frames a second, carrying each frame's overshoot, the rises staying on rampGap; STROBE
 -- BURST flashes at the cap by its own clock at those frame rates (its line in the run gives each count, and what a
--- frame longer than FLASH_ON gives), its rises reach each bar's strobe light as edges on uneven frames, every one a
--- strict gap keeps, and it holds lit steady under reduce motion, the stadium's strobes off; the stadium's lamps each keep
+-- frame longer than FLASH_ON gives), its rises reach each bar's strobe light as edges on uneven frames, each as soon
+-- as a strict gap allows, and it holds lit steady under reduce motion, the stadium's strobes off; the stadium's lamps each keep
 -- their own gap (brief 55 items 6, 7 and 23): each bar's strobe light and each LED strip flashes at most once a gap on its
 -- own, a lamp refused staying dark while another flashes, and none under reduce motion; VenueLevel gives no strip hit; the comfort pair is
 -- recompiled on a live toggle; the fades' floors don't move with the cap; a real RigCache and StadiumLightsCues take
@@ -624,17 +624,20 @@ test("STROBE BURST: an uneven run's flashes reach each bar's strobe light as edg
 	edgeLight(strobes, "BarB", timesB)
 	local frames = { FRAME, FRAME, 4 * FRAME } -- the long frame is longer than FLASH_ON
 	local t, k = 0, 1
-	-- the burst's own rises, and those a strict gap keeps (the limiter's rule, worked here by hand)
-	local rises, kept, wasLit, lastKept = 0, 0, false, -math.huge
+	-- the burst's own rises, and the edges a strict gap gives while lit stands (the limiter's rule, worked here by hand:
+	-- a dark bar asks each lit frame)
+	local rises, kept, wasLit, lastKept, barOn = 0, 0, false, -math.huge, false
 	while t < span - SLACK do
 		local over = StadiumLightsRules.step(s, TRACK, 0, false, AT + t, read)
 		StadiumStrobes.own(strobes, false, frames[k])
 		local lit = StadiumStrobes.lit(nil, over, false, nil)
 		if lit and not wasLit then
 			rises += 1
-			if strobes.clock - lastKept >= gap then
-				kept, lastKept = kept + 1, strobes.clock
-			end
+		end
+		if not lit then
+			barOn = false
+		elseif not barOn and strobes.clock - lastKept >= gap then
+			barOn, kept, lastKept = true, kept + 1, strobes.clock
 		end
 		wasLit = lit
 		StadiumStrobes.write(strobes, lit, StadiumStrobes.held(nil, over))
@@ -653,7 +656,7 @@ test("STROBE BURST: an uneven run's flashes reach each bar's strobe light as edg
 	eq(#timesA, #timesB, "the bars, flashing together, flash alike")
 	assert(spaced(timesA, gap) and spaced(timesB, gap), "each bar's edges at least its gap apart")
 	assert(math.abs(rises - D.FLASH_CAP_RATE * span) <= 1, rises .. " rises")
-	eq(#timesA, kept, "every rise a strict gap keeps reaches each bar as an edge")
+	eq(#timesA, kept, "every edge a strict gap gives reaches each bar")
 end)
 
 test("the bars' strobes: each bar flashes at most once a gap on its own, and none under reduce motion", function()
