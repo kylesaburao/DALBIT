@@ -84,9 +84,9 @@ def test_dims() -> None:
     check(grid.pier_bearings is wdims.pier_bearings, "the grid re-exports pier_bearings")
     check(wdims.RING_BEAM_W == rdims.EDGE_W and wdims.RING_BEAM_H == rdims.EDGE_H
           and wdims.ARCH_BEAM_W == rdims.EDGE_W and wdims.ARCH_BEAM_H == rdims.EDGE_H
-          and wdims.JOINT_BEAM_H == rdims.TOWER_EDGE_H and wdims.JOINT_BEAM_W == wdims.PIER_D,
-          "the beams in the roof's sections: ring and arch %s x %s, joint %s x %s" % (
-              wdims.RING_BEAM_W, wdims.RING_BEAM_H, wdims.JOINT_BEAM_W, wdims.JOINT_BEAM_H))
+          and wdims.JOINT_BEAM_H == rdims.TOWER_EDGE_H,
+          "the beams in the roof's sections: ring and arch %s x %s, joint %s deep" % (
+              wdims.RING_BEAM_W, wdims.RING_BEAM_H, wdims.JOINT_BEAM_H))
     w, h = wdims.BRANCH_SECTION
     check(abs(w - rdims.RIB_W * wdims.BRANCH_SCALE) < TOL and abs(h / w - rdims.RIB_H / rdims.RIB_W) < TOL,
           "the branch section %.2f x %.2f, the rib's 1:2 at %.1f times" % (w, h, wdims.BRANCH_SCALE))
@@ -115,6 +115,8 @@ def test_faces(ctx: Any) -> None:
           and abs(z1 - ctx.z(dims.DRUM_TOP)) < TOL and abs(z1 - z0 - wdims.RING_BEAM_H) < TOL
           and abs(wdims.ring_beam_centre_r(ctx) - (a0 + a1) / 2) < TOL,
           "the ring beam: apothems %.2f to %.2f, z %.2f to %.2f" % (a0, a1, z0, z1))
+    j0, j1 = wdims.joint_beam_r(ctx)
+    check(j0 == r0 and abs(j1 - ctx.studs(dims.FIN_R0)) < TOL, "joint_beam_r: %.2f to the seam %.2f" % (j0, j1))
 
 
 def test_rules() -> None:
