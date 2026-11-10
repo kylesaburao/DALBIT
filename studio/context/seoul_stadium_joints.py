@@ -10,8 +10,8 @@ from seoul_stadium.joints_at, by the towers' data):
   its axis, square to it), so the joint's edges in the glazing line are exactly where those exits' frames ended; its
   clear (clear_region) is the same between the exits' clear edges (dims.EXIT_CLEAR / 2). Inside the wedge the
   glazing and its members go. Outside the glazing line the joint is its arc (outside_region: the rays at
-  dims.JOINT_HALF_DEG either side of the bearing, which bound s4's crescent): there the foot band goes, the fins
-  start at the tower's ring top, and the concourse slab stops at the seam (the glazing's outer face, the
+  dims.JOINT_HALF_DEG either side of the bearing, which bound s4's crescent): there the foot band goes and the
+  concourse slab stops at the seam (the glazing's outer face, the
   dims.RING_FACETS-gon at vertex dims.FIN_R0), from which s4's lobby floor runs on at z 0. Beyond the glazing's outer
   face the exits' edge lines lie inside those rays, so the two regions never leave a part in between.
 - its lobby's cut (lobby_cuts): the concourse slab also stops at the tower lobby's floor outline (s4's
@@ -21,8 +21,8 @@ from seoul_stadium.joints_at, by the towers' data):
 - the exits inside it (exits_of, host): their records and signs stay, carried in the joint's head.
 - the arch's springs (arch_springs): the two arch towers' arch_spring points, as archive angles.
 - the end screens (screens, answer 106 and Q-T4): each terrace end's arc between its inner and outer points, grown
-  out to the bay lines either side (so no fin slot beside it stays open), from the terrace's floor to dims.DRUM_TOP in
-  the glazing line behind the fins. The drum builds them.
+  out to the bay lines either side (so no louvre slot beside it stays open), from the terrace's floor to the wall's
+  ring beam in the glazing line. The drum builds them.
 
 API
 - region(deg), clear_region(deg) and outside_region(deg) -> Region: half-planes (a, b, c), the points with
@@ -47,8 +47,6 @@ API
   here) gives no result: nothing is measured, and tower_lobbies prints the PROVISIONAL line.
 - arch_springs(ctx) -> dict[key, degrees]: the arch_spring of each joint that has one.
 - screens(ctx) -> list[Screen]: the end screens, numbered from 1 in dims.GALLERIES' and the ends' order.
-- fin_bases(ctx) -> dict[key, metres]: where the fins over each joint start, its tower's ring top (answer 89's wrap:
-  the crescent below is s4's double-height lobby).
 - checks(ctx, read, decoded) -> list[(bool, str)]: on every part of the section (seoul_rows.reader's): per joint its
   half-angle against s4's and its record's fields, its arc clear from the concourse to the seam between the slab and
   Plan.DOOR_H but for the free-standing jambs and columns, and a LANE_W lane on its bearing from inside the inner wall
@@ -242,10 +240,6 @@ def arch_springs(ctx: Any) -> dict[str, float]:
         if spring is not None:
             out[j.key] = facade.archive_angle(ctx, spring)
     return out
-
-
-def fin_bases(ctx: Any) -> dict[str, float]:
-    return {j.key: j.record[facade.J_RING][facade.R_TOP] / ctx.studs(1.0) for j in facade.joints_at(ctx)}
 
 
 def screens(ctx: Any) -> list[Screen]:

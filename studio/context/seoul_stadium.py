@@ -6,7 +6,7 @@ into s2's floors (`peer_openings`), the towers' joints with the drum (`tower_joi
 API (seoul_plan's section contract):
 - section(ctx) -> dict: w = ctx.rows(); openings = peer_openings(ctx); each tower's joint (joints_at through
   tower_joint, printing a PROVISIONAL line per tower while s4's is not here); then seoul_stadium_floor,
-  seoul_stadium_drum, seoul_stadium_entrances, seoul_stadium_lobby and seoul_stadium_stage, each
+  seoul_stadium_drum, seoul_stadium_entrances, seoul_stadium_lobby, seoul_stadium_stage and seoul_stadium_wall, each
   `build(ctx, w, openings) -> dict` of extra tables, in that order. Returns w.tables() plus every module's extra tables
   (a key two modules return is an error, except OMITTED, whose lists are joined), every part locked (FLAG_STRUCTURAL)
   but the stage's fixtures (seoul_stadium_stage.UNLOCKED_MODELS: the DJ sets and their reveals), plus:
@@ -105,10 +105,12 @@ Check = tuple[bool, str]
 # The section modules, in build order (each exposes build(ctx, w, openings) and checks(ctx, tables)).
 FLOOR, DRUM, ENTRANCES, LOBBY, STAGE = ("seoul_stadium_floor", "seoul_stadium_drum", "seoul_stadium_entrances",
                                         "seoul_stadium_lobby", "seoul_stadium_stage")
+WALL = "seoul_stadium_wall"              # brief 56: the outer wall (piers, louvres, ring, joint and arch beams)
 JOINTS_MODULE = "seoul_stadium_joints"   # the joints' geometry and checks (not a section module: it writes no rows)
 WALK_MODULE = "seoul_stadium_walk"       # the walkability round every stair head (a check, writes no rows)
 HEADS_MODULE = "seoul_stadium_heads"     # each opening against s5's Heads points, and Below's treads clear (a check)
-SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE)   # the lobby's ceiling reads the entrances' parts from the writer
+SIBLINGS = (FLOOR, DRUM, ENTRANCES, LOBBY, STAGE, WALL)   # the lobby's ceiling reads the entrances' parts from the
+#                                                          writer; the wall, last, reads no peer's rows
 PENDING = "PENDING"
 PROVISIONAL = "PROVISIONAL"
 
@@ -152,6 +154,8 @@ EXIT_COLUMNS = tuple("stadium.perimeter_column.%03d" % n for n in (2, 4, 6, 7, 9
 OMIT_EXIT_COLUMN_REASON = "answer 64: each exit is one clear 5 m opening; the column on its axis is dropped"
 ROLE_FASCIA, FASCIA_START = "perimeter_fascia", "start_deg"   # the archive's fascia arcs and their first angle
 OMIT_JOINT_FASCIA_REASON = "answers 88 and 89: the tower's joint opens the drum's glazing across its arc"
+OMIT_PIER_COLUMN_REASON = "brief 56 item 13: an outer pier at grade stands on this column's line, in its place"
+OMIT_ARRIVAL_JAMB_REASON = "brief 56 item 37: the arrival's piers at 264 and 276 replace its portal jambs"
 
 # --- s3's risers: seoul_production.riser_boxes(ctx), required ------------------------------------------------------
 PRODUCTION = "seoul_production"
@@ -228,7 +232,9 @@ S2_IDS = ("site.grade_slab.001", "site.concourse_slab.001", "site.drainage_chann
 S5_STAGE_IDS = (STAGE_CORE_ID, "stage.stage_service_pit.001")
 
 # --- answer 39 item 6's part budgets: (label, parts, the modules charged) -----------------------------------------
+WALL_BUDGET = 4000    # brief 56 item 30: the outer wall's own line, at the count it builds (seoul_stadium_wall_checks)
 BUDGETS = (("drum, concourse and entrances", 6500, (DRUM, ENTRANCES, LOBBY)),
+           ("outer wall (brief 56 item 30, its own line)", WALL_BUDGET, (WALL,)),
            ("floor and DJ platform", 3000, (FLOOR, STAGE)))
 BUDGET_LIMIT = 1.5    # a group fails above this many times its budget
 MAX_LISTED = 5        # offenders listed per failing check
@@ -264,6 +270,29 @@ def omitted(ctx: Any) -> list[dict[str, str]]:
     out += [{OMITTED_ID: FASCIA_ID % n, OMITTED_REASON: OMIT_FASCIA_REASON} for n in ARRIVAL_FASCIAS]
     out += [{OMITTED_ID: c, OMITTED_REASON: OMIT_EXIT_COLUMN_REASON} for c in EXIT_COLUMNS]
     out += [{OMITTED_ID: f, OMITTED_REASON: OMIT_JOINT_FASCIA_REASON} for f in _joint_fascias(ctx)]
+    out += [{OMITTED_ID: c, OMITTED_REASON: OMIT_PIER_COLUMN_REASON} for c in _pier_columns(ctx)]
+    out += [{OMITTED_ID: j, OMITTED_REASON: OMIT_ARRIVAL_JAMB_REASON} for j in _arrival_jambs()]
+    return out
+
+
+def _arrival_jambs() -> list[str]:
+    """The entrances' house ids of the arrival's two portal jambs, which its piers replace."""
+    import seoul_stadium_entrances as ent  # loaded here: it imports this module
+
+    return [ent.ARRIVAL_JAMB_ID % n for n in range(1, len(ent.ARRIVAL_JAMB_SIDES) + 1)]
+
+
+def _pier_columns(ctx: Any) -> list[str]:
+    """The archive's perimeter columns standing on the line of an outer pier at grade (seoul_stadium_wall_grid)."""
+    import seoul_stadium_wall_grid as grid  # loaded here: the grid reads the drum, which imports this module
+
+    grade = [p.bearing for p in grid.table(ctx) if p.kind in grid.GRADE_KINDS]
+    out = []
+    for obj in ctx.role("perimeter_column"):
+        x, y = obj["geometry"]["center"][:2]
+        a = math.degrees(math.atan2(y, x)) % FULL_TURN
+        if any(abs(wrap(a - d)) < AXIS_TOL_DEG for d in grade):
+            out.append(obj["id"])
     return out
 
 
