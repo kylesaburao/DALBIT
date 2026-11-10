@@ -63,12 +63,14 @@ def _solids(dec: Decoded, idx: Sequence[int], owner: str) -> list[Any]:
 
 
 def least_distance(a: Sequence[Any], b: Sequence[Any], reach: float) -> float:
-    """The least exact distance between any solid of a and any of b (seoul_roof_checks.Solid), reach at most: the
-    pairs taken in their boxes' gap order, stopping once a box gap passes the best found."""
+    """The least exact distance between any solid of a and any of b (seoul_roof_checks.Solid), reach at most: b's
+    solids found through the roof checks' cell hash round each of a's boxes, the pairs taken in their boxes' gap
+    order, stopping once a box gap passes the best found."""
     import seoul_roof_checks as rc
 
-    cand = sorted((g, i, j) for i, sa in enumerate(a) for j, sb in enumerate(b)
-                  if (g := rc.box_gap(sa.box, sb.box)) < reach)
+    cells = rc.grid(b)
+    cand = sorted((g, i, j) for i, sa in enumerate(a) for j in rc.near(cells, sa.box, reach)
+                  if (g := rc.box_gap(sa.box, b[j].box)) < reach)
     best = reach
     for g, i, j in cand:
         if g >= best:
@@ -78,7 +80,7 @@ def least_distance(a: Sequence[Any], b: Sequence[Any], reach: float) -> float:
 
 
 def _near(a: Sequence[Any], b: Sequence[Any], reach: float) -> list[Any]:
-    """The solids of b whose box comes within reach of a's boxes' overall box."""
+    """The solids of b whose box comes within reach of a's boxes' overall box (a shoe's pieces)."""
     lo = [min(s.box[k] for s in a) - reach for k in range(3)]
     hi = [max(s.box[k + 3] for s in a) + reach for k in range(3)]
     return [s for s in b if all(s.box[k] <= hi[k] and s.box[k + 3] >= lo[k] for k in range(3))]
@@ -91,8 +93,8 @@ def fork_clearances(ctx: Any) -> dict[str, float]:
     rest = [i for i in range(1, len(rf.parts) + 1)
             if not rf.model_name(i).startswith((forks.MOUTH_PREFIX, forks.TOWER_EDGE_PREFIX))]
     others = _solids(rf, rest, forks.ROOF)
-    return {forks.RIB_CLEAR: least_distance(mine, _near(mine, others, forks.REACH), forks.REACH),
-            forks.TOWER_EDGE_CLEAR: least_distance(mine, _near(mine, edges, forks.REACH), forks.REACH)}
+    return {forks.RIB_CLEAR: least_distance(mine, others, forks.REACH),
+            forks.TOWER_EDGE_CLEAR: least_distance(mine, edges, forks.REACH)}
 
 
 # --- the checks -------------------------------------------------------------------------------------------------------
