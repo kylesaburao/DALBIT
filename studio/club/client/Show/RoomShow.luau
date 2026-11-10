@@ -506,15 +506,10 @@ local function freshLaser(template: LaserRig): LaserRig
 	for i, frame in template.frames do
 		local copy = table.clone(frame)
 		copy.rays = {}
-		copy.shape = nil
 		for j, ray in frame.rays do
 			copy.rays[j] = table.clone(ray)
 		end
 		rig.frames[i] = copy
-	end
-	rig.shapes = {}
-	for j, shape in template.shapes do
-		rig.shapes[j] = table.clone(shape)
 	end
 	rig.litCounts = table.clone(template.litCounts)
 	rig.extras = table.clone(template.extras)

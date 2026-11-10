@@ -6,8 +6,8 @@
 -- RoomNames.LaserLook.Curtain gets the singleton type, not a bare string. RoomTypes re-exports the unions.
 -- Values are the archive's own strings (docs/detail-notes/show-control/archive/docs/08, 09, 10 and 12), so a preset
 -- written for the reference reads unchanged, but for the stadium's own LaserLook.RoofSweep and Relationship.RingChase
--- (brief 46 item 39) and LaserLook.RapidFire and TowerShapes with LaserPattern and FireGroup (items 62 and 64), which no
--- archive row and no ECLIPSE row names. No Roblox API, no Kit and no ECLIPSE names; requires nothing.
+-- (brief 46 item 39), which no archive row and no ECLIPSE row names. No Roblox API, no Kit and no ECLIPSE names;
+-- requires nothing.
 -- ModuleScript at ReplicatedStorage.DalbitClub.Show.RoomNames. Mirror of studio/club/client/Show/RoomNames.luau.
 
 local RoomNames = {}
@@ -27,8 +27,6 @@ export type LaserLook =
 	| "tunnel"
 	| "rhythmic_gate"
 	| "roof_sweep"
-	| "rapid_fire"
-	| "tower_shapes"
 local LASER_LOOK: {
 	NegativeSpace: LaserLook,
 	Curtain: LaserLook,
@@ -43,8 +41,6 @@ local LASER_LOOK: {
 	Tunnel: LaserLook,
 	RhythmicGate: LaserLook,
 	RoofSweep: LaserLook,
-	RapidFire: LaserLook,
-	TowerShapes: LaserLook,
 } =
 	{
 		NegativeSpace = "negative_space",
@@ -60,22 +56,8 @@ local LASER_LOOK: {
 		Tunnel = "tunnel",
 		RhythmicGate = "rhythmic_gate",
 		RoofSweep = "roof_sweep",
-		RapidFire = "rapid_fire",
-		TowerShapes = "tower_shapes",
 	}
 RoomNames.LaserLook = table.freeze(LASER_LOOK)
-
--- a high-energy phrase's laser pattern, which takes the place of the scene's own look (Show/PatternPlan)
-export type LaserPattern = "fire" | "shapes"
-local LASER_PATTERN: { Fire: LaserPattern, Shapes: LaserPattern } = { Fire = "fire", Shapes = "shapes" }
-RoomNames.LaserPattern = table.freeze(LASER_PATTERN)
-
--- which rays a rapid_fire step lights: sectors chasing round the ring, sectors alternating, random individual rays, or
--- every ray of every fan
-export type FireGroup = "chase" | "alternate" | "random" | "burst"
-local FIRE_GROUP: { Chase: FireGroup, Alternate: FireGroup, Random: FireGroup, Burst: FireGroup } =
-	{ Chase = "chase", Alternate = "alternate", Random = "random", Burst = "burst" }
-RoomNames.FireGroup = table.freeze(FIRE_GROUP)
 
 -- how one laser bank moves against the other (archive docs/08)
 export type Relationship = "identical" | "mirrored" | "inverted" | "counterphase" | "independent" | "ring_chase"
