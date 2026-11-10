@@ -8,9 +8,9 @@ The venue is hanmadang, one show venue (b1's venue contract, v1.3: runs outside 
   radius the run's ring's mid radius over the widest ring's (seoul_production.py);
 - the towers' Tower white runs, s4's: TOWER_RUN_ID, "house.<TowerKey>.<role>.NNN", group the tower key, radius
   TOWER_RADIUS, the roles, topologies and counts TOWER_RUNS gives;
-- the stadium wall's Tower white runs (brief 56 items 10 and 17, the forks' show lines): STADIUM_RUN_ID,
-  "house.stadium.<role>.NNN", group STADIUM_GROUP, radius STADIUM_RADIUS, the roles, topologies and counts STADIUM_RUNS
-  gives.
+- the stadium wall's Tower white runs (brief 56 items 10, 17 and 63, the forks' and the wall's show lines):
+  STADIUM_RUN_ID, "house.stadium.<role>.NNN", group STADIUM_GROUP, radius STADIUM_RADIUS, the roles, topologies and
+  counts STADIUM_RUNS gives.
 Every domain row has DOMAIN_FIELDS, origin DOMAIN_ORIGIN and direction DOMAIN_DIRECTION, and sampleCount at least
 SAMPLE_MIN. NNN counts from 001 within its (group, role).
 
@@ -32,15 +32,21 @@ API
         with its topologies.
     section_runs(table) -> [id]     a section table's run ids: Show.Runs' Run values, else its ShowLines' distinct runs
     venue_checks(ctx) -> [(passed, message)]
-        Every section of VENUE_SECTIONS that has run (ctx.tables), validated together: ids unique venue-wide, the
-        towers' set against TOWER_RUNS when the Towers section has run, and the stadium's against STADIUM_RUNS when
-        the Stadium table carries a Show (its fork runs were published). Call it from a section's checks that runs
-        after them all (s4's towers checks).
-    client_domains(production, stadium) -> [row]   SeoulShowPlan.Production.ArchDomains: the Production table's rows
-        (the rig's runs) then the Stadium table's (the wall's runs; none when stadium is None or has none), so the
-        venue's room (SeoulRoom) drives every stadium run as it drives the rig's. SeoulRoom orders its domains by
-        group: the rig's (a sector's group) first, then the towers', then these (STADIUM_GROUP, never a sector's), so
-        the rig's and the towers' indices stay as they are.
+        Every section of VENUE_SECTIONS that has run (ctx.tables), validated together (each section's ArchDomains and
+        WALL_DOMAINS_KEY rows): ids unique venue-wide, the towers' set against TOWER_RUNS when the Towers section has
+        run, and, when the Stadium table carries a Show (its runs were published), the stadium's against STADIUM_RUNS
+        for every role with a run anywhere; the roles with none are named PENDING in the INFO line. Call it from a
+        section's checks that runs after them all (s4's towers checks).
+    stadium_expected(roles) -> table   STADIUM_RUNS narrowed to roles (expected's shape)
+    stadium_role(run_id) -> role or None   a stadium run id's role
+    stadium_domain(run_id, sample_count) -> row   a stadium run's domain row
+    client_domains(production, stadium, towers=None) -> [row]   SeoulShowPlan.Production.ArchDomains: the Production
+        table's rows (the rig's runs), then the Stadium table's ArchDomains (the forks', then the wall's lines'), then
+        the Towers table's WALL_DOMAINS_KEY rows (the towers' base rings' lines; none when a table is None or has
+        none), so the venue's room (SeoulRoom) drives every stadium run as it drives the rig's. SeoulRoom orders its
+        domains by group: the rig's (a sector's group) first, then the towers' (Towers.ArchDomains), then these
+        (STADIUM_GROUP, never a sector's) in this order, so the rig's, the towers' and the forks' indices stay as they
+        are.
 
 The suite: python3 studio/context/tests/seoul_show_runs_test.py
 """
@@ -92,9 +98,7 @@ TOWER_RUNS = MappingProxyType({
 # (seoul_roof_edges.plan's three mouths) per branch family (the through branches rising counter-clockwise, the stopped
 # ones), each the family's strips in bearing order, each branch foot to top (seoul_stadium_wall_fork_runs).
 FORK_ROLE = "fork_line"
-STADIUM_RUNS = MappingProxyType({
-    STADIUM_GROUP: MappingProxyType({FORK_ROLE: (TOPOLOGY_PATH, 6)}),
-})
+FORK_RUNS = 6                              # three mouth edge beams, two branch families each
 
 # The stadium wall's white show lines (brief 56 items 50 to 59 and 63, w1's): the roles, and each role's runs in the
 # order their domains export (after the forks'). seoul_stadium_wall_lines is their naming contract (models, strips,
@@ -123,6 +127,10 @@ WALL_LINE_RUNS = MappingProxyType({
     RING_LOUVRE_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
     RING_GROOVE_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
 })
+# Every stadium run: the forks', then the wall's lines in their order
+STADIUM_RUNS = MappingProxyType({
+    STADIUM_GROUP: MappingProxyType({FORK_ROLE: (TOPOLOGY_PATH, FORK_RUNS), **WALL_LINE_RUNS}),
+})
 
 _RIG_PATTERN = re.compile(r"^%s\.%s\.%s\.(\d{%d})$" % (HOUSE, RIG_GROUP, RIG_ROLE, NUMBER_DIGITS))
 _HOUSE_ROLE = r"([a-z][a-z_]*)"
@@ -139,6 +147,8 @@ TOWERS_KEY = "Towers"
 STADIUM_KEY = "Stadium"
 VENUE_SECTIONS = (PRODUCTION_KEY, TOWERS_KEY, STADIUM_KEY)   # the sections whose tables carry the venue's runs
 DOMAINS_KEY = "ArchDomains"    # a section's domain rows
+WALL_DOMAINS_KEY = "WallLineDomains"   # the Towers table's domain rows of the wall's ring lines (stadium runs, kept
+                                       # out of its ArchDomains so they export after the forks')
 SHOW_KEY = "Show"              # a section's Show table ({Venue, Runs}), and its Runs ({Model, Run} per run)
 SHOW_VENUE = "Venue"
 SHOW_RUNS_KEY = "Runs"
@@ -166,6 +176,24 @@ def tower_run_ids(expected=TOWER_RUNS):
 def stadium_run_ids(expected=STADIUM_RUNS):
     """Every stadium run id expected gives, by role and number, in its order."""
     return _house_ids(expected)
+
+
+def stadium_expected(roles):
+    """STADIUM_RUNS narrowed to roles (each a stadium role), in STADIUM_RUNS' order."""
+    return MappingProxyType({STADIUM_GROUP: MappingProxyType({role: spec for role, spec in
+                                                              STADIUM_RUNS[STADIUM_GROUP].items() if role in roles})})
+
+
+def stadium_role(run_id):
+    """A stadium run id's role, or None for any other id."""
+    parsed = parse(run_id)
+    return parsed[1] if parsed is not None and parsed[0] == STADIUM_GROUP else None
+
+
+def stadium_domain(run_id, sample_count):
+    """A stadium run's domain row: its id, STADIUM_GROUP, a path of sample_count samples, radius STADIUM_RADIUS."""
+    return dict(id=run_id, group=STADIUM_GROUP, topology=TOPOLOGY_PATH, sampleCount=sample_count,
+                origin=DOMAIN_ORIGIN, direction=DOMAIN_DIRECTION, radius=STADIUM_RADIUS)
 
 
 def parse(run_id):
@@ -307,23 +335,34 @@ def venue_checks(ctx):
         table = ctx.section(key)
         mine = section_runs(table)
         runs += mine
-        domains += list(table.get(DOMAINS_KEY, []))
+        domains += list(table.get(DOMAINS_KEY, [])) + list(table.get(WALL_DOMAINS_KEY, []))
         tally.append("%s %d" % (key, len(mine)))
     towers = TOWER_RUNS if TOWERS_KEY in present else None
-    stadium = STADIUM_RUNS if STADIUM_KEY in present and SHOW_KEY in ctx.section(STADIUM_KEY) else None
+    stadium = None
+    if STADIUM_KEY in present and SHOW_KEY in ctx.section(STADIUM_KEY):
+        built = {stadium_role(r) for r in runs}
+        stadium = stadium_expected([role for role in STADIUM_RUNS[STADIUM_GROUP] if role in built])
     out = [(passed, VENUE_PREFIX + message) for passed, message in validate(runs, domains, towers)]
     if stadium is not None:
         passed, message = _check_expected(runs, domains, stadium)
         out.append((passed, VENUE_PREFIX + message))
-    unchecked = [why for why, expected in (("the towers' set unchecked: Towers hasn't run", towers),
-                                           ("the stadium's set unchecked: the Stadium table has no %s" % SHOW_KEY,
-                                            stadium)) if expected is None]
+    pending = [role for role in STADIUM_RUNS[STADIUM_GROUP]
+               if stadium is not None and role not in stadium[STADIUM_GROUP]]
+    unchecked = [why for why, missing in (("the towers' set unchecked: Towers hasn't run", towers is None),
+                                          ("the stadium's set unchecked: the Stadium table has no %s" % SHOW_KEY,
+                                           stadium is None),
+                                          ("PENDING the stadium roles with no run yet: %s" % ", ".join(pending),
+                                           len(pending) > 0)) if missing]
     out.append((True, VENUE_PREFIX + "%d runs over %s%s" % (len(runs), ", ".join(tally) if tally else "no section",
                                                             " (%s)" % "; ".join(unchecked) if unchecked else "")))
     return out
 
 
-def client_domains(production, stadium):
+def client_domains(production, stadium, towers=None):
     """The module docstring's client_domains."""
-    return list(production.get(DOMAINS_KEY, [])) + (list(stadium.get(DOMAINS_KEY, [])) if stadium is not None
-                                                    else [])
+    out = list(production.get(DOMAINS_KEY, []))
+    if stadium is not None:
+        out += list(stadium.get(DOMAINS_KEY, []))
+    if towers is not None:
+        out += list(towers.get(WALL_DOMAINS_KEY, []))
+    return out

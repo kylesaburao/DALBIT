@@ -7,8 +7,9 @@
 --     tables(plan, kit), plan, kit), once with the whole set.
 --   SeoulTowers.tables(plan, kit) -> Tables: read(plan.Towers), SeoulTowersFacade.facadeRows(facade), merge, then the
 --     show marked through SeoulShow's row form with kit.VenueNames' names: each archive frame's show line's part a
---     fixture run (partRun: the line's run id, the section's ShowVenue), and each design tower's run model
---     (seoul_towers_lines' Show.Runs) a fixture run (modelRun: its Run, Show.Venue). Without kit.VenueNames it warns
+--     fixture run (partRun: the line's run id, the section's ShowVenue), and each run model in Show.Runs (the design
+--     towers' lines, seoul_towers_lines', and the stadium wall's base ring lines, seoul_stadium_wall_line_runs') a
+--     fixture run (modelRun: its Run, Show.Venue). Without kit.VenueNames it warns
 --     once and nothing is marked; show lines without a ShowVenue warn once and build unmarked (their show data and the
 --     runs' PartAttrs still set).
 --   SeoulTowers.read(section) -> Section: the section table checked and typed: its encoded row lists and Strings

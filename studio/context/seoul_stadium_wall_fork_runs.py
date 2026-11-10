@@ -1,7 +1,9 @@
-"""The stadium wall's fork show runs (brief 56 items 10, 17, 23 and 31; w1's contract,
+"""The stadium wall's show runs (brief 56 items 10, 17, 23, 31 and 63; w1's contract,
 docs/detail-notes/56-stadium-walls/contract.md): a Stadium section module (seoul_stadium's module contract) that
 publishes the forks' white strips (seoul_stadium_wall_forks' line models) as Hanmadang show runs, in the towers' run
-pattern (seoul_towers_lines). It runs after seoul_stadium_wall_forks on the same writer and writes no part.
+pattern (seoul_towers_lines), then the wall's drum and arch lines (seoul_stadium_wall_line_runs.publish on
+seoul_stadium_wall_lines.STADIUM_ROLES), after the forks' in ArchDomains and Show.Runs. It runs last of the Stadium's
+modules, after every line's emitter, on the same writer, and writes no part.
 The suite: python3 studio/context/tests/seoul_stadium_wall_fork_runs_test.py
 
 Each run (seoul_show_runs' stadium form):
@@ -24,12 +26,14 @@ API
     FAMILIES: the run families in id order per mouth.
     run_id(n) -> str: the n-th run's id.
     samples(parts) -> [int]: each decoded Parts row's sample along its run (above).
-    build(ctx, w, openings) -> dict: the attributes above written through w, and {ArchDomains, Show}; {} (printing a
-        PENDING line) when the writer holds no fork line model (seoul_stadium_wall_forks hasn't run).
-    checks(ctx, tables) -> [(passed, message)]: on the built Stadium table: the runs against seoul_show_runs.validate
-        with STADIUM_RUNS; Show's venue; each run's model its line model; every part of a run's model carrying its
-        run's ShowDomain and a ShowSample, the samples 1..sampleCount each a branch's two faces; no other part
-        carrying a run's ShowDomain. One PENDING line when the table has no Show.
+    build(ctx, w, openings) -> dict: the attributes above written through w, and {ArchDomains, Show}: the forks' runs,
+        then the wall lines'; a PENDING line when the writer holds no fork line model (seoul_stadium_wall_forks hasn't
+        run), and {} when it holds no run at all.
+    checks(ctx, tables) -> [(passed, message)]: on the built Stadium table: the fork runs against
+        seoul_show_runs.validate with the forks' STADIUM_RUNS; Show's venue; each run's model its line model; every
+        part of a run's model carrying its run's ShowDomain and a ShowSample, the samples 1..sampleCount each a
+        branch's two faces; no other part carrying a run's ShowDomain; then seoul_stadium_wall_line_runs.line_checks
+        on STADIUM_ROLES. One PENDING line when the table has no Show.
 """
 from __future__ import annotations
 
@@ -40,6 +44,8 @@ from typing import Any, NamedTuple, Sequence
 import seoul_rows as rows
 import seoul_show_runs as show_runs
 import seoul_stadium_wall_forks as forks
+import seoul_stadium_wall_line_runs as line_runs
+import seoul_stadium_wall_lines as lines
 import seoul_stadium_wall_forks_geom as geom
 
 Check = tuple[bool, str]
@@ -50,6 +56,7 @@ PREFIX = "wall fork runs: "
 FAMILIES = (forks.FAMILY.CCW, forks.FAMILY.CW)
 FACE_GAP = geom.H + forks.STRIP_T          # a branch's outer and inner strips' centres apart (forks.strips)
 FACES = 2                                  # the strips a sample holds: a branch piece's outer and inner face
+FORK = (show_runs.FORK_ROLE,)              # the roles this module's own runs and checks cover
 
 P = rows.FIELDS[rows.KEY_PARTS]
 F_CENTRE = tuple(P.index(f) for f in ("cx", "cy", "cz"))
@@ -106,11 +113,6 @@ def _runs(ctx: Any, models: Sequence[Row], parts: Sequence[Row]) -> list[Run]:
     return out
 
 
-def _domain(rid: str, count: int) -> dict[str, Any]:
-    return dict(id=rid, group=show_runs.STADIUM_GROUP, topology=show_runs.TOPOLOGY_PATH, sampleCount=count,
-                origin=show_runs.DOMAIN_ORIGIN, direction=show_runs.DOMAIN_DIRECTION, radius=show_runs.STADIUM_RADIUS)
-
-
 def build(ctx: Any, w: Any, openings: Any) -> dict[str, Any]:
     dec = w.decoded()
     parts = dec[rows.KEY_PARTS]
@@ -118,17 +120,19 @@ def build(ctx: Any, w: Any, openings: Any) -> dict[str, Any]:
     if len(found) == 0:
         print("%s %s: the writer holds no fork line model (seoul_stadium_wall_forks hasn't run), so no fork run is "
               "published" % (forks.PENDING, MODULE))
-        return {}
     domains, show = [], []
     for run in found:
         marks = samples([parts[i - 1] for i in run.parts])
         for part, sample in zip(run.parts, marks):
             w.attr(part, rows.ATTR_SHOW_DOMAIN, run.id)
             w.attr(part, rows.ATTR_SHOW_SAMPLE, sample)
-        domains.append(_domain(run.id, max(marks, default=0)))
+        domains.append(show_runs.stadium_domain(run.id, max(marks, default=0)))
         show.append({show_runs.SHOW_MODEL: run.model, show_runs.SHOW_RUN: run.id})
-    return {show_runs.DOMAINS_KEY: domains,
-            show_runs.SHOW_KEY: {show_runs.SHOW_VENUE: rows.VENUE_ID, show_runs.SHOW_RUNS_KEY: show}}
+    line_domains, line_show = line_runs.publish(w, lines.STADIUM_ROLES)
+    if len(show) + len(line_show) == 0:
+        return {}
+    return {show_runs.DOMAINS_KEY: domains + line_domains,
+            show_runs.SHOW_KEY: {show_runs.SHOW_VENUE: rows.VENUE_ID, show_runs.SHOW_RUNS_KEY: show + line_show}}
 
 
 # --- the checks -------------------------------------------------------------------------------------------------------
@@ -168,10 +172,10 @@ def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
     if not isinstance(show, dict):
         return [(True, PREFIX + "%s the Stadium table has no %s: the forks and this module haven't both run"
                  % (forks.PENDING, show_runs.SHOW_KEY))]
-    domains = tables.get(show_runs.DOMAINS_KEY, [])
-    listed = show.get(show_runs.SHOW_RUNS_KEY, [])
+    domains = [d for d in tables.get(show_runs.DOMAINS_KEY, []) if show_runs.stadium_role(d.get("id")) in FORK]
+    listed = [r for r in show.get(show_runs.SHOW_RUNS_KEY, []) if show_runs.stadium_role(r[show_runs.SHOW_RUN]) in FORK]
     out = [(ok, PREFIX + msg) for ok, msg in show_runs.validate([r[show_runs.SHOW_RUN] for r in listed], domains,
-                                                                show_runs.STADIUM_RUNS)]
+                                                                show_runs.stadium_expected(FORK))]
     out.append((show.get(show_runs.SHOW_VENUE) == rows.VENUE_ID,
                 PREFIX + "Show's venue is %s (%s)" % (rows.VENUE_ID, show.get(show_runs.SHOW_VENUE))))
     dec = rows.reader(tables).decoded()
@@ -193,4 +197,4 @@ def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
                      if i not in mine and a.get(rows.ATTR_SHOW_DOMAIN) in runs})
     out.append((len(strays) == 0, PREFIX + "no part outside its run's model carries a fork run's ShowDomain%s"
                 % _named(strays)))
-    return out
+    return out + line_runs.line_checks(tables, lines.STADIUM_ROLES, show_runs.DOMAINS_KEY)

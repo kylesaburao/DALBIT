@@ -1,7 +1,7 @@
 """The stadium walls' white show lines: their naming contract (brief 56 items 49 to 63; w1's contract,
 docs/detail-notes/56-stadium-walls/contract.md). Every emitter that builds a line (the outer wall, the inner wall,
-the towers' base rings) and the module that publishes the lines as show runs read their names, grouping and section
-here. Pure: it reads seoul_show_runs (the run ids' form and the roles' run table), the dims modules and the forks'
+the towers' base rings) and the module that publishes the lines as show runs (seoul_stadium_wall_line_runs) read
+their names, grouping and section here. Pure: it reads seoul_show_runs (the run ids' form and the roles' run table), the dims modules and the forks'
 strip sources (seoul_towers_frame_values, seoul_rows), and writes nothing.
 The suite: python3 studio/context/tests/seoul_stadium_wall_lines_test.py
 
