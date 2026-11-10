@@ -19,10 +19,17 @@ What it owns
     the plate's inner face and the length's end face exactly. end_frames() publishes these ends;
   - the warm steady light line under every length (answer 125, architecture light: no show tags): a P:Glow strip
     dims.EDGE_LIGHT_W by dims.EDGE_LIGHT_T on the length's underside, with a Kit.Light.Soffit light (LINE_LIGHT_KIND,
-    facing down) on the strips nearest LIGHT_PITCH apart along the beam;
+    facing down) on the strips nearest LIGHT_PITCH apart along the beam. The line breaks at each of the stadium wall's
+    top shoes (brief 56 item 41), as at a bearing: where the radial at each pier bearing (WALL_DIMS' pier_bearings(),
+    archive degrees, turned to plan by seoul_plan.PLAN_FROM_ARCHIVE about the shell's root) meets the beam's axis, the
+    line stops the shoe's half-length (WALL_DIMS' SHOE_HALF_ALONG) plus LINE_REVEAL either side, a piece shorter than
+    the line's width (dims.EDGE_LIGHT_W) dropped, and a station's glow fills dropped with either strip's end there
+    (seoul_roof_edge_breaks). Without WALL_DIMS the line runs unbroken;
   - the uplights on the oak underside (answer 126): a small bronze housing (UPLIGHT_W along, UPLIGHT_D out,
     UPLIGHT_H up) on the beam's inner face UPLIGHT_LIFT over its underside, about dims.UPLIGHT_PITCH apart along the
-    beam (not on the two springing lengths), each with a Kit.Light.<dims.UPLIGHT_KIND> facing up; steady.
+    beam (not on the two springing lengths), each with a Kit.Light.<dims.UPLIGHT_KIND> facing up; steady. A housing
+    that would overlap a shoe slides along the beam to the nearest place on a length (not a springing one) clear of
+    every shoe by LINE_REVEAL (brief 56 item 41).
 - RoofTowerEdge<T> (one model per tower): the oak edge along the tower (answer 127), on Shell.tower_edge(i) (the roof's
   edge, slot_w off the tower: b3 builds the lit glass slot and the shoes there, not this module), level, its top on S
   (the seat's deck line), dims.TOWER_EDGE_W in from the edge and dims.TOWER_EDGE_H deep: a mitred quad per chord
@@ -43,15 +50,18 @@ API (seoul_roof's module contract)
       curves are seoul_roof.spine_curves_of' records (without them the spines' uplights are left out, a PENDING line).
     checks(ctx, tables, shell, dims) -> [(passed, message)]: the module's lines, seoul_roof_edges_checks.checks'
       (its docstring lists them).
-    plan(shell, dims, curves=None) -> Plan: the pure plan the build emits (mouths, tower edges, spine lights);
-      emit(w, shell, dims, curves=None) -> (Record, Plan); end_frames(shell, dims) -> [EndFrame] per mouth end, per tower in the shell's order (edge_l,
-      edge_r: the springs' order); angles(x, y) -> the rows' (yaw, pitch, roll) for a part's local X and Y axes.
+    plan(shell, dims, curves=None, shoes=None) -> Plan: the pure plan the build emits (mouths, tower edges, spine
+      lights), shoes the wall's top shoes (seoul_roof_edge_breaks.Shoes; None reads them from WALL_DIMS, wall_shoes());
+      emit(w, shell, dims, curves=None, shoes=None) -> (Record, Plan); end_frames(shell, dims) -> [EndFrame] per mouth
+      end, per tower in the shell's order (edge_l, edge_r: the springs' order); angles(x, y) -> the rows' (yaw, pitch,
+      roll) for a part's local X and Y axes; wall_shoes() -> the wall's Shoes, NO_SHOES without WALL_DIMS.
 """
 from __future__ import annotations
 
 import math
 from typing import Any, NamedTuple, Optional, Sequence
 
+import seoul_roof_edge_breaks as breaks
 import seoul_roof_geom as geom
 from seoul_plan_luau import DIGITS   # the plan's decimal places: the gate reads the rows rounded to them
 import seoul_roof_ribs_corner as corner   # the joints gate's corner measure: the light line's bends
@@ -93,6 +103,7 @@ P_KIND, P_POINTS = "kind", "points"                   # seoul_stadium_geom's pie
 P_X0, P_Y0, P_X1, P_Y1 = "x0", "y0", "x1", "y1"
 LIGHT_PART, LIGHT_CLASS, TAG_PART = 0, 1, 0   # the decoded Lights and PartTags rows' columns
 MODEL_NAME = 0                                # a decoded Models row's name column
+WALL_DIMS = "seoul_stadium_wall_dims"         # w1's shared wall values (brief 56): the pier bearings and top shoes
 
 # --- this module's values (studs) ---------------------------------------------------------------------------------
 JOINT_REVEAL = 0.6        # the least gap between two oak lengths at a station, where the bronze core shows
@@ -109,6 +120,8 @@ COPLANAR_SET = schecks.kit_detail(DETAIL_COPLANAR_SET)
 JOINT_TOL = schecks.kit_detail(DETAIL_JOINT_TOL)
 JOINT_SECTION = schecks.kit_detail(DETAIL_SECTION)
 LINE_PAD = COPLANAR_SET   # a bend's glow pad (seoul_roof_ribs_corner.pad) is this long and across
+LINE_REVEAL = COPLANAR_SET   # the light line's end reveal: its ends stand this far in from the springing lengths'
+                             # ends, and this far past each shoe at a break; a housing keeps this off a shoe
 FIT_TOL = 1e-3            # studs: a position read back from the rows, or matched against a peer's
 TOWER_CHORD_MIN = 2.0     # a construction parameter, a tower edge's shortest chord: a rounded corner's slivers join
                           # into chords this long, so no edge member is a sliver the eye reads as a crack
@@ -208,12 +221,15 @@ class Mouth(NamedTuple):
     ends: tuple[EndFrame, EndFrame]
     lengths: list[tuple[Vec, Vec]]   # the oak lengths' axis ends, from seat k's end
     joints: list[Joint]              # the stations between lengths j and j + 1
-    strips: list[tuple[Vec, Vec]]    # the light line under each length
+    strips: list[tuple[Vec, Vec]]    # the light line's strips, in order: one under each length, less the breaks
     fills: list[Wedge]               # the glow wedges and pads closing the line's corner bends
     at: list[float]                  # each length's middle along the beam from seat k's end face
-    lit: list[int]                   # the lengths whose strip carries a line light
+    lit: list[int]                   # the strips that carry a line light
     uplights: list[tuple[Vec, Vec]]  # the housings' axis ends
     length: float                    # along the beam's axis, end face to end face
+    strip_at: list[float]            # each strip's middle along the beam, in at's measure
+    shoes: list[float]               # the wall's top shoes' centres along the axis from seat k's end face
+                                     # (seoul_roof_edge_breaks' measure), where the line breaks
 
 
 class EdgeRun(NamedTuple):
@@ -340,7 +356,7 @@ def _joints(axis: Sequence[Vec], dims: Any) -> tuple[list[float], list[Joint]]:
     return pulls, joints
 
 
-def _mouth(shell: geom.Shell, k: int, dims: Any) -> Mouth:
+def _mouth(shell: geom.Shell, k: int, dims: Any, shoes: breaks.Shoes) -> Mouth:
     n_seats = len(shell.seats)
     a_key, b_key = shell.seats[k].key, shell.seats[(k + 1) % n_seats].key
     pts, off, normals = _offset(shell, k, dims)
@@ -359,14 +375,35 @@ def _mouth(shell: geom.Shell, k: int, dims: Any) -> Mouth:
         a, b = _add(axis[j], _mul(u, pulls[j])), _sub(axis[j + 1], _mul(u, pulls[j + 1]))
         lengths.append((a, b))
     strips, fills = _strips(axis, lengths, dims)
-    run = [0.0]
-    for a, b in zip(axis, axis[1:]):
-        run.append(run[-1] + math.dist(a, b))
+    run = breaks.marks(axis)
     total = run[-1] + 2 * END_PLATE_T
     at = [END_PLATE_T + (run[j] + run[j + 1]) / 2 for j in range(len(lengths))]
-    lit = _nearest(at, total, LIGHT_PITCH, range(len(lengths)))
-    ups = [_housing(lengths[j], dims) for j in _nearest(at, total, dims.UPLIGHT_PITCH, range(1, len(lengths) - 1))]
-    return Mouth(k, MODEL_MOUTH % (a_key, b_key), (first, last), lengths, joints, strips, fills, at, lit, ups, total)
+    beam = [first.face] + axis + [last.face]   # the axis the wall's shoes sit on (seoul_roof_edge_breaks)
+    marks = breaks.marks(beam)
+    shoe_at = breaks.crossings(shell.root, beam, marks, shoes.angles)
+    gaps = breaks.breaks(shoe_at, shoes.half + LINE_REVEAL)
+    pieces, held, strip_at = breaks.broken_line((beam, marks), strips, fills, at, gaps, dims.EDGE_LIGHT_W)
+    lit = _nearest(strip_at, total, LIGHT_PITCH, range(len(pieces)))
+    name = MODEL_MOUTH % (a_key, b_key)
+    ups = _uplights(name, (beam, marks), lengths, _nearest(at, total, dims.UPLIGHT_PITCH, range(1, len(lengths) - 1)),
+                    gaps, dims)
+    return Mouth(k, name, (first, last), lengths, joints, pieces, held, at, lit, ups, total, strip_at, shoe_at)
+
+
+def _uplights(name: str, beam: tuple[Sequence[Vec], Sequence[float]], lengths: Sequence[tuple[Vec, Vec]],
+              picks: Sequence[int], gaps: Sequence[tuple[float, float]], dims: Any) -> list[tuple[Vec, Vec]]:
+    """The housings on the picked lengths, each placed clear of the shoes' breaks (seoul_roof_edge_breaks.place: on
+    a length but a springing one, LINE_REVEAL off a shoe and the housings before it)."""
+    axis, marks = beam
+    spans = {j: (breaks.along(axis, marks, j + 1, lengths[j][0]), breaks.along(axis, marks, j + 1, lengths[j][1]))
+             for j in range(1, len(lengths) - 1)}
+    out = []
+    for j, got in zip(picks, breaks.place(picks, spans, gaps, UPLIGHT_W / 2, LINE_REVEAL)):
+        if got is None:
+            raise ValueError("seoul_roof_edges: %s's uplight on length %d has no place on the beam clear of the wall's "
+                             "shoes" % (name, j))
+        out.append(_housing(lengths[got[0]], dims, got[1]))
+    return out
 
 
 def _half(u: Vec, d: Vec, dims: Any) -> float:
@@ -412,21 +449,22 @@ def _as_wedge(shape: corner.Shape) -> Wedge:
 
 
 def _strips(axis: Sequence[Vec], lengths: Sequence[tuple[Vec, Vec]], dims: Any) -> tuple[list[tuple[Vec, Vec]],
-                                                                                         list[Wedge]]:
+                                                                                         dict[int, list[Wedge]]]:
     """The light line under the lengths, unbroken: at each station the strips' centre lines meet at one vertex, half
     the line's depth under both lengths (the two lengths' downward offsets mitred). Each strip stops where the joints
     gate reads its end met: on a bend it reads as straight on (_straight_on), on the bisector plane through the vertex,
     its nearest corner on the plane; on a corner bend, its end plane through the gate's inner corner
     (seoul_roof_ribs_corner.backs), so the two touch and never overlap, and a glow wedge closes the opening on the
     bend's outer side with glow pads where the gate's corner points stand off the strips (seoul_roof_ribs_corner.closers).
-    The line's two ends stay under the springing lengths' ends, COPLANAR_SET in."""
+    The line's two ends stay under the springing lengths' ends, LINE_REVEAL in. The fills come per station (the
+    vertex between strips j - 1 and j, keyed j)."""
     d = (dims.EDGE_H + dims.EDGE_LIGHT_T) / 2
     us = [_unit(_sub(b, a)) for a, b in zip(axis, axis[1:])]
     ups = [_up_of(u) for u in us]
-    verts = [_add(_sub(lengths[0][0], _mul(ups[0], d)), _mul(us[0], COPLANAR_SET))]
+    verts = [_add(_sub(lengths[0][0], _mul(ups[0], d)), _mul(us[0], LINE_REVEAL))]
     for j in range(1, len(axis) - 1):
         verts.append(_sub(axis[j], _mul(_add(ups[j - 1], ups[j]), d / (1 + _dot(ups[j - 1], ups[j])))))
-    verts.append(_sub(_sub(lengths[-1][1], _mul(ups[-1], d)), _mul(us[-1], COPLANAR_SET)))
+    verts.append(_sub(_sub(lengths[-1][1], _mul(ups[-1], d)), _mul(us[-1], LINE_REVEAL)))
     dirs = [_unit(_sub(b, a)) for a, b in zip(verts, verts[1:])]
     ends = [list(ab) for ab in zip(verts, verts[1:])]
     sec = (dims.EDGE_LIGHT_W, dims.EDGE_LIGHT_T)
@@ -441,20 +479,23 @@ def _strips(axis: Sequence[Vec], lengths: Sequence[tuple[Vec, Vec]], dims: Any) 
                                   b, (_cross(b, _up_of(b)), _up_of(b)), math.dist(v, verts[j + 1]), *sec)
             corners.append(j)
         ends[j - 1][1], ends[j][0] = _sub(v, _mul(a, pa)), _add(v, _mul(b, pb))
-    fills: list[Wedge] = []
+    fills: dict[int, list[Wedge]] = {}
     for j in corners:
-        fills += [_as_wedge(x) for x in corner.closers(_strip_box(ends[j - 1], dims), _strip_box(ends[j], dims),
+        fills[j] = [_as_wedge(x) for x in corner.closers(_strip_box(ends[j - 1], dims), _strip_box(ends[j], dims),
                                                         JOINT_TOL, JOINT_SECTION, LINE_PAD,
                                                         (_strip_read(ends[j - 1], dims), _strip_read(ends[j], dims)))]
     return [(ab[0], ab[1]) for ab in ends], fills
 
 
-def _housing(length: tuple[Vec, Vec], dims: Any) -> tuple[Vec, Vec]:
-    """An uplight housing's axis on a length's inner face (its left, toward the stage), at the length's middle."""
+def _housing(length: tuple[Vec, Vec], dims: Any, shift: float = 0.0) -> tuple[Vec, Vec]:
+    """An uplight housing's axis on a length's inner face (its left, toward the stage), at the length's middle moved
+    shift along it."""
     a, b = length
     u = _unit(_sub(b, a))
     inward = _flat(_left(geom.unit2((u[0], u[1]))))
     c = _mul(_add(a, b), 0.5)
+    if shift != 0.0:
+        c = _add(c, _mul(u, shift))
     c = _add(_add(c, _mul(inward, dims.EDGE_W / 2 + UPLIGHT_D / 2)),
              _mul(_up_of(u), -dims.EDGE_H / 2 + UPLIGHT_LIFT + UPLIGHT_H / 2))
     return _sub(c, _mul(u, UPLIGHT_W / 2)), _add(c, _mul(u, UPLIGHT_W / 2))
@@ -708,8 +749,10 @@ def _spine_lights(i: int, curve: dict[str, Any], dims: Any) -> SpineLights:
     return SpineLights(i, MODEL_SPINE % curve[K_TOWER], out, n)
 
 
-def plan(shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[str, Any]]] = None) -> Plan:
-    mouths = [_mouth(shell, k, dims) for k in range(len(shell.seats))]
+def plan(shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[str, Any]]] = None,
+         shoes: Optional[breaks.Shoes] = None) -> Plan:
+    at = wall_shoes() if shoes is None else shoes
+    mouths = [_mouth(shell, k, dims, at) for k in range(len(shell.seats))]
     spines = [] if curves is None else [_spine_lights(i, c, dims) for i, c in enumerate(curves)]
     return Plan(mouths, [_tower(shell, i, mouths, dims, _spine_gap(shell, i, curves))
                          for i in range(len(shell.seats))], spines)
@@ -730,8 +773,19 @@ def _spine_gap(shell: geom.Shell, i: int, curves: Optional[Sequence[dict[str, An
 def end_frames(shell: geom.Shell, dims: Any) -> list[EndFrame]:
     """Each mouth end, per tower in the shell's order: its left end (edge_l), then its right end (edge_r)."""
     n = len(shell.seats)
-    mouths = [_mouth(shell, k, dims) for k in range(n)]
+    mouths = [_mouth(shell, k, dims, breaks.NO_SHOES) for k in range(n)]
     return [f for i in range(n) for f in (mouths[i].ends[0], mouths[(i - 1) % n].ends[1])]
+
+
+def wall_shoes() -> breaks.Shoes:
+    """The wall's top shoes (brief 56 item 41): the radials at WALL_DIMS' pier bearings turned to plan angles, and its
+    SHOE_HALF_ALONG; NO_SHOES while WALL_DIMS is not yet written (build says so)."""
+    wall = stadium.sibling(WALL_DIMS, log=None)
+    if wall is None:
+        return breaks.NO_SHOES
+    import seoul_plan   # lazily, as seoul_stadium reads its CHUNK: the archive-to-plan turn (PLAN_FROM_ARCHIVE)
+
+    return breaks.Shoes(tuple(b + seoul_plan.PLAN_FROM_ARCHIVE for b in wall.pier_bearings()), wall.SHOE_HALF_ALONG)
 
 
 # --------------------------------------------------------------------------------------------- the rows
@@ -847,9 +901,9 @@ def _emit_spine(w: Any, rec: Record, sp: SpineLights, dims: Any) -> None:
         w.light(i, rows.LIGHT_KIT + dims.UPLIGHT_KIND, UPLIGHT_FACE, 0, 0, 0, NO_COLOUR)
 
 
-def emit(w: Any, shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[str, Any]]] = None
-         ) -> tuple[Record, Plan]:
-    p = plan(shell, dims, curves)
+def emit(w: Any, shell: geom.Shell, dims: Any, curves: Optional[Sequence[dict[str, Any]]] = None,
+         shoes: Optional[breaks.Shoes] = None) -> tuple[Record, Plan]:
+    p = plan(shell, dims, curves, shoes)
     rec = Record({}, {})
     for name in [m.name for m in p.mouths] + [t.name for t in p.towers] + [sp.name for sp in p.spines]:
         rec.models[name] = w.model(name, stream=rows.STREAM_ATOMIC)
@@ -867,6 +921,9 @@ def build(w: Any, shell: Any, dims: Any, curves: Optional[Sequence[dict[str, Any
     if curves is None:
         print("%s roof edges: build was called without spine curves, so the spines' uplights are not built"
               % stadium.PENDING)
+    if stadium.sibling(WALL_DIMS, log=None) is None:
+        print("%s roof edges: %s is not yet written, so the mouths' light lines run unbroken and the uplights stay "
+              "put (brief 56 item 41)" % (stadium.PENDING, WALL_DIMS))
     emit(w, shell, dims, curves)
 
 
