@@ -1,0 +1,175 @@
+"""Offline test of the stadium's outer wall (seoul_stadium_wall.py and its builders seoul_stadium_wall_piers,
+seoul_stadium_wall_beams and seoul_stadium_wall_louvres, brief 56), on the real plan core's ctx and rows writer.
+
+Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_test.py
+
+It builds the wall, checks what the module's checks don't measure (the ring beam's faces and top, a grade pier's
+foot, shaft and faces, an arch pier's shoe on the arch beam, the joint beams' top inside the seam, the arch beam under
+the ring beam, the cap bare over every pier bearing, no louvre on a built pier's bearing, build and emit agreeing),
+runs seoul_stadium_wall_checks through seoul_stadium_wall.checks, prints the parts per model, and ends `ALL PASS`
+(exit 0) or lists each FAIL (exit 1).
+"""
+from __future__ import annotations
+
+import math
+import os
+import sys
+from typing import Any
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONTEXT = os.path.dirname(HERE)
+sys.path.insert(0, CONTEXT)
+
+import seoul_plan  # noqa: E402
+import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_drum as drum  # noqa: E402
+import seoul_stadium_wall as wall  # noqa: E402
+import seoul_stadium_wall_beams as beams  # noqa: E402
+import seoul_stadium_wall_dims as wdims  # noqa: E402
+import seoul_stadium_wall_grid as grid  # noqa: E402
+
+QUARTER_TURN = 90.0      # degrees: a cap part this near a fork's bearing is on its side of the drum
+TOL = 1e-6           # studs
+GRADE_DEG = 6.0      # a grade pier's bearing (the survey's table)
+ARCH_DEG = 246.0     # an arch pier's
+
+results: list[tuple[bool, str]] = []
+
+
+def check(passed: bool, msg: str) -> None:
+    results.append((bool(passed), msg))
+    print("%s %s" % ("PASS" if passed else "FAIL", msg))
+
+
+class Probe:
+    """The built wall read back in plan studs about the stadium's centre."""
+
+    def __init__(self, ctx: Any, rec: wall.Record):
+        self.ctx, self.rec = ctx, rec
+        self.o = ctx.xy(0.0, 0.0)
+
+    def corners(self, i: int) -> list[tuple[float, float, float]]:
+        return [tuple(p) for p in self.rec.w.corners(i)]
+
+    def deg(self, p: Any) -> float:
+        """A plan point's archive bearing (plan bearing + 90)."""
+        return (math.degrees(math.atan2(p[1] - self.o[1], p[0] - self.o[0])) + drum.QUARTER_TURN) % drum.FULL_TURN
+
+    def r(self, p: Any) -> float:
+        return math.hypot(p[0] - self.o[0], p[1] - self.o[1])
+
+    def of(self, component: str) -> list[int]:
+        return [i for i in self.rec.parts if self.rec.kinds.get(i) == component]
+
+    def near(self, component: str, deg: float, reach: float) -> list[int]:
+        out = []
+        for i in self.of(component):
+            pts = self.corners(i)
+            cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+            if abs((self.deg((cx, cy)) - deg + drum.FULL_TURN / 2) % drum.FULL_TURN - drum.FULL_TURN / 2) < reach:
+                out.append(i)
+        return out
+
+
+def _apothem(probe: Probe, p: Any) -> float:
+    """A plan point's distance out along its facet's normal (studs)."""
+    deg = probe.deg(p)
+    n = drum.theta(drum.facet_of(deg)) + drum.FACET_DEG / 2
+    a = math.radians(n - drum.QUARTER_TURN)   # the plan direction of archive bearing n
+    return (p[0] - probe.o[0]) * math.cos(a) + (p[1] - probe.o[1]) * math.sin(a)
+
+
+def test_ring(ctx: Any, probe: Probe) -> None:
+    oak = [i for i in probe.of(wall.C_BEAM) if min(p[2] for p in probe.corners(i)) >= ctx.z(dims.DRUM_TOP) - 2 *
+           wdims.RING_BEAM_H]
+    ring = [i for i in oak if abs(max(p[2] for p in probe.corners(i)) - ctx.z(dims.DRUM_TOP)) < TOL]
+    a0, a1 = wdims.ring_beam_r(ctx)
+    faces = [_apothem(probe, p) for i in ring for p in probe.corners(i)]
+    check(len(ring) >= dims.RING_FACETS and abs(max(faces) - a1) < 1e-4 and abs(min(faces) - a0) < 1e-4,
+          "the ring beam: %d oak parts with their top at DRUM_TOP, faces on apothems %.3f to %.3f (want %.3f to %.3f)"
+          % (len(ring), min(faces), max(faces), a0, a1))
+    cap = probe.of(wall.C_SHINGLE)
+    bare = []
+    # the cap stops round each fork's base: BASE_HALF_ALONG off the fork's pier bearing's ray, parallel to it
+    forks = beams.fork_bearings(ctx)
+    for deg in forks:
+        for i in cap:
+            pts = probe.corners(i)
+            off = min(probe.r(p) * abs(math.sin(math.radians(probe.deg(p) - deg))) for p in pts)
+            near = min(abs(wall.stadium.wrap(probe.deg(p) - deg)) for p in pts) < QUARTER_TURN
+            if near and off < wdims.BASE_HALF_ALONG - 1e-3:
+                bare.append(deg)
+                break
+    check(len(forks) > 0 and len(bare) == 0, "the cap stops BASE_HALF_ALONG either side of each of the %d fork "
+          "bearings (shingles on %s)" % (len(forks), bare))
+
+
+def test_piers(ctx: Any, probe: Probe, plan: wall.Plan) -> None:
+    r0, r1 = wdims.pier_r(ctx)
+    oak = probe.near(wall.C_PIER, GRADE_DEG, 1.0)
+    shoe = probe.near(wall.C_SHOE, GRADE_DEG, 1.0)
+    pts = [p for i in oak for p in probe.corners(i)]
+    low = min(p[2] for i in shoe for p in probe.corners(i))
+    radii = [probe.r(p) for p in pts]
+    check(len(shoe) == 1 and abs(low - ctx.z(dims.SLAB_TOP)) < TOL and abs(min(radii) - r0) < 0.01
+          and max(radii) < r1 + 0.01 and abs(max(p[2] for p in pts) - ctx.z(dims.DRUM_TOP)) < TOL,
+          "the pier at %.0f: shoe on the street, oak r %.2f to %.2f (want %.2f to %.2f) up to DRUM_TOP" % (
+              GRADE_DEG, min(radii), max(radii), r0, r1))
+    shoe = probe.near(wall.C_SHOE, ARCH_DEG, 1.0)
+    saddle = probe.near(wall.C_SADDLE, ARCH_DEG, 1.0)
+    foot = [p for p in plan.table if p.bearing == ARCH_DEG][0].foot
+    low = min(p[2] for i in shoe for p in probe.corners(i))
+    check(len(shoe) == 1 and len(saddle) > 0 and low >= foot - TOL,
+          "the arch pier at %.0f: its shoe on a bronze saddle (%d parts) at %.2f studs, over the arch beam's top "
+          "on its bearing (%.2f)" % (ARCH_DEG, len(saddle), low, foot))
+    louvre_degs = [probe.deg(probe.corners(i)[0]) for i in probe.rec.louvres]
+    on = [p.bearing for p in plan.piers for d in louvre_degs
+          if abs((d - p.bearing + 180.0) % 360.0 - 180.0) < drum.FIN_STEP / 4]
+    check(len(on) == 0, "no louvre on a built pier's bearing (%s)" % on[:5])
+
+
+def test_beams(ctx: Any, probe: Probe, plan: wall.Plan) -> None:
+    ring_under = wdims.ring_beam_z(ctx)[0]
+    arch = [i for i in probe.of(wall.C_BEAM) if max(p[2] for p in probe.corners(i)) < ring_under + TOL
+            and any(plan.arch.at(wall.at(probe.deg(p), 0.0, drum.R_IN)) is not None for p in probe.corners(i))]
+    over = [i for i in arch if max(p[2] for p in probe.corners(i)) > ring_under + TOL]
+    check(len(arch) > 0 and len(over) == 0, "the arch beam's %d oak parts all under the ring beam's underside" %
+          len(arch))
+    seam = ctx.studs(dims.FIN_R0)
+    tops = {round(j.z1 * ctx.studs(1.0), 6) for j in plan.joints}
+    joint = [i for i in probe.of(wall.C_BEAM) if any(abs(max(p[2] for p in probe.corners(i)) - t) < TOL for t in tops)]
+    out = [i for i in joint if max(probe.r(p) for p in probe.corners(i)) > seam + 1e-4]
+    check(len(plan.joints) == len(dims.GALLERIES) and len(joint) > 0 and len(out) == 0,
+          "the joint beams: tops at %s studs, %d oak parts, none past the seam (%.2f)" % (sorted(tops), len(joint),
+                                                                                       seam))
+    check(beams.light_every(plan) >= 1 and probe.rec.lights > 0, "the ring beam's line lights: %d, every %d facets"
+          % (probe.rec.lights, beams.light_every(plan)))
+
+
+def main() -> int:
+    objects, constants, _ = seoul_plan.load_archive()
+    ctx = seoul_plan.Ctx(objects, constants)
+    w = ctx.rows()
+    out = wall.build(ctx, w, {})
+    check(len(out[wall.RECORD_KEY][wall.RECORD_MODELS]) == wall.SECTORS, "build records %d models" % wall.SECTORS)
+    rec, plan = wall.emit(ctx, ctx.rows())
+    check(sum(rec.counts.values()) == w.count(), "build and emit agree: %d parts" % w.count())
+    for name, n in sorted(rec.counts.items()):
+        print("  %s %d parts" % (name, n))
+    check(len(plan.piers) == len([p for p in grid.table(ctx) if p.kind in grid.BUILT_KINDS]), "the plan's piers")
+    probe = Probe(ctx, rec)
+    test_ring(ctx, probe)
+    test_piers(ctx, probe, plan)
+    test_beams(ctx, probe, plan)
+    for passed, msg in wall.checks(ctx, {}):
+        check(passed, msg)
+    failed = [m for ok, m in results if not ok]
+    if len(failed) > 0:
+        print("%d FAIL" % len(failed))
+        return 1
+    print("ALL PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

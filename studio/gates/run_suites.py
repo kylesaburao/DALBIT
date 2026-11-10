@@ -24,9 +24,15 @@ the pool too. Every suite builds its own inputs (its own Kit and Plan, any temp 
 depends on another having run. The PASS/FAIL lines print in discovery order whatever order the suites finish in. When no slot is free the run prints
 `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, then `lock taken`. Each suite runs with
 machine_lock.LOCK_HELD_ENV set, so the code-quality gate run as a suite counts its parent's slot as its first worker and
-always progresses. --self-test-lock checks the pool on a temporary lock of SELF_TEST_POOL slots in seconds and prints
+always progresses. A full run (no --only; --skip still counts as full) first takes the machine's one full-suite lock
+(machine_lock.FULL_SUITE_LOCK), so at most one full suite runs on the machine at a time (docs/BUILDER.md "Heavy runs"
+item 2): while another full run holds it, it prints `waiting for the full-suite lock <path>: ...; held by <holder>` once
+and waits, then `full-suite lock taken`. --only and --list runs never take it. --self-test-lock checks the pool on a
+temporary lock of SELF_TEST_POOL slots, and the full-suite lock on a temporary file, in seconds and prints
 `PASS lock queue` or `FAIL lock queue`.
 """
+from __future__ import annotations
+
 import argparse
 import concurrent.futures
 import os
@@ -37,8 +43,8 @@ import sys
 import tempfile
 import threading
 
-from machine_lock import (FULL_RUN_LOCK, LOCK_HELD_ENV, LOCK_HOLDER, LOCK_TAKEN, LOCK_WAITING, Pool, held_env,
-                          inherited_slots)
+from machine_lock import (FULL_RUN_LOCK, FULL_SUITE_HELD_ENV, FULL_SUITE_TAKEN, FULL_SUITE_WAITING, LOCK_HELD_ENV,
+                          LOCK_HOLDER, LOCK_TAKEN, LOCK_WAITING, Pool, held_env, hold_full_suite, inherited_slots)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -54,6 +60,7 @@ FAIL_LINE = re.compile(r"^\s*FAIL\b")
 SELF_TEST_NAME = "lock queue"
 SELF_TEST_READY = "holding"
 SELF_TEST_LOCK_FILE = "full-suite.lock"
+SELF_TEST_FULL_LOCK_FILE = "full-suite.lock.fullsuite"
 SELF_TEST_POOL = 2  # the temporary pool's slots: two holders hold at once, a third and a fourth taker wait
 SELF_TEST_TIMEOUT_S = 30  # fails a hung self-test; never waited on when it passes
 
@@ -167,10 +174,22 @@ def run_suite(name, cmd, env):
     return ("known" if name in KNOWN else "fail"), out
 
 
-def run_suites(suites, slots):
-    """Runs suites in parallel on slots (a machine_lock.Pool), printing each suite's lines in the given order as soon
-    as it and every suite before it are done. Returns the outcomes in order."""
-    env = held_env(os.environ)
+def full_suite_environ(only: list[str]) -> dict[str, str]:
+    """The environment the suites inherit. A full run (no --only) first takes the machine's one full-suite lock
+    (machine_lock.hold_full_suite, waiting while another full run holds it) and marks its suites with
+    FULL_SUITE_HELD_ENV; a full run under one already marked doesn't wait on its parent. The lock is held until this
+    process ends."""
+    environ = dict(os.environ)
+    if not only and FULL_SUITE_HELD_ENV not in environ:
+        hold_full_suite()
+        environ[FULL_SUITE_HELD_ENV] = str(os.getpid())
+    return environ
+
+
+def run_suites(suites: list[tuple[str, str]], slots: Pool, environ: dict[str, str] | None = None) -> list[str]:
+    """Runs suites in parallel on slots (a machine_lock.Pool) with environ (os.environ by default), printing each
+    suite's lines in the given order as soon as it and every suite before it are done. Returns the outcomes in order."""
+    env = held_env(os.environ if environ is None else environ)
 
     def run_one(name, cmd):
         with slots.slot():
@@ -247,10 +266,44 @@ def lock_scenario(path, takers):
     return [waiting3, waiting4], problems
 
 
+def full_lock_taker(path: str) -> subprocess.Popen:
+    """A child process that takes the full-suite lock at path (machine_lock.hold_full_suite), prints SELF_TEST_READY,
+    then holds it until stdin closes."""
+    code = (f"import sys; sys.path.insert(0, {HERE!r}); import machine_lock; machine_lock.hold_full_suite({path!r}); "
+            f"print({SELF_TEST_READY!r}, flush=True); sys.stdin.read()")
+    return subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+
+def full_lock_scenario(path: str, takers: list[subprocess.Popen]) -> tuple[list[str], list[str]]:
+    """One full run holds the full-suite lock; a second waits, naming the first, until the first ends. Returns (lines to
+    show, problems)."""
+    first = full_lock_taker(path)
+    takers.append(first)
+    line = first.stdout.readline().strip()
+    problems = [] if line == SELF_TEST_READY else [f"the first full run printed {line!r} before it held the lock"]
+    second = full_lock_taker(path)
+    takers.append(second)
+    waiting = second.stdout.readline().strip()
+    holder = LOCK_HOLDER.format(pid=first.pid, cwd=os.getcwd(), start="")
+    if not waiting.startswith(FULL_SUITE_WAITING.format(path=path, holder="")) or holder not in waiting:
+        problems.append(f"the second full run printed {waiting!r}, not the full-suite waiting line naming pid "
+                        f"{first.pid}")
+    first.stdin.close()
+    got = [second.stdout.readline().strip(), second.stdout.readline().strip()]
+    if got != [FULL_SUITE_TAKEN, SELF_TEST_READY]:
+        problems.append(f"the second full run printed {got!r} once the first ended")
+    second.stdin.close()
+    for p in (first, second):
+        if p.wait(timeout=SELF_TEST_TIMEOUT_S) != 0:
+            problems.append(f"a full run exited {p.returncode}")
+    return [waiting], problems
+
+
 def self_test_lock():
     """On a temporary pool of SELF_TEST_POOL slots: two holders hold at once without waiting; a third taker prints the
     waiting line naming both, then takes a slot once the first releases; a fourth waits, then takes the slot the
-    SIGKILLed second holder held. Waits on the children's output and exit, not on timers; a hang trips the timeout."""
+    SIGKILLed second holder held. Then on a temporary full-suite lock: a second full run waits, naming the first, until
+    the first ends. Waits on the children's output and exit, not on timers; a hang trips the timeout."""
     takers = []
     shown = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -259,6 +312,8 @@ def self_test_lock():
         watchdog.start()
         try:
             shown, problems = lock_scenario(path, takers)
+            full_shown, full_problems = full_lock_scenario(os.path.join(tmp, SELF_TEST_FULL_LOCK_FILE), takers)
+            shown, problems = shown + full_shown, problems + full_problems
         except (subprocess.TimeoutExpired, OSError, ValueError) as e:
             problems = [f"a taker hung or failed: {e!r}"]
         finally:
@@ -299,7 +354,8 @@ def main():
         for name, cmd in suites:
             print(f"{name}: {cmd}")
         return
-    results = run_suites(suites, Pool(FULL_RUN_LOCK, inherited=inherited_slots(os.environ)))
+    environ = full_suite_environ(args.only)
+    results = run_suites(suites, Pool(FULL_RUN_LOCK, inherited=inherited_slots(os.environ)), environ)
     known = results.count("known")
     print(f"DONE {results.count('pass')} passed, {results.count('fail')} failed"
           + (f", {known} known failures" if known else ""), flush=True)
