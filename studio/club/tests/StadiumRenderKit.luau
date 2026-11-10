@@ -115,6 +115,7 @@ export type World = {
 	SkyNames: any,
 	SoundNames: any,
 	StadiumHazePlan: any,
+	HazeSwell: any,
 	StadiumLightsRules: any,
 	StadiumRig: any,
 	StadiumRings: any,
@@ -340,6 +341,7 @@ local function loadModules(K: World)
 	K.SeoulManifest = require("../client/SeoulManifest")
 	K.StadiumRigNames = require("../client/StadiumRigNames")
 	K.StadiumHazePlan = require("../client/StadiumHazePlan")
+	K.HazeSwell = require("../client/HazeSwell")
 	K.VenueNames = require("../client/VenueNames")
 	K.VenueShow = require("../client/VenueShow")
 	K.VenueShows = require("../client/VenueShows")
