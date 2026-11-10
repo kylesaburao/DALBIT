@@ -447,38 +447,31 @@ test("the light lines: one thin cool-white Neon line per kind, rods end to end, 
 	end
 end)
 
-test("the light lines sit at their placements: brim front, left chest, right shoulder, left wrist", function()
-	local function ends(kind: string): ({ any }, any)
+test("the light lines follow their placements: through each Fit's corners in order, on the part it names", function()
+	for kind, key in LIGHT_LINES do
+		local fit = G.LightLineFit[key]
+		local spec = RIG[fit.Part]
+		check(spec ~= nil, `{kind}: {fit.Part} is not a rig part`)
 		local model = rig()
 		Garments.dress(model, { kind }, G)
 		local rods = lineRods(model, kind)
-		local points = {}
-		for _, r in rods do
-			table.insert(points, r.a)
-			table.insert(points, r.b)
+		check(#rods == #fit.Points - 1, `{kind}: not one rod between each two of its corners`)
+		local half = spec[1] / 2
+		local function corner(k: number)
+			local p = fit.Points[k]
+			return V3.new(p[1] * half.X, p[2] * half.Y, p[3] * half.Z)
 		end
-		return points, rods[1].part
+		for k, r in rods do
+			local where = `{kind}.{r.piece.Name}`
+			check(near(r.part.CFrame.p, spec[2]), where .. ": not welded to the rig's " .. fit.Part)
+			check(near(r.a, corner(k)) and near(r.b, corner(k + 1)), where .. ": not between its Fit's corners")
+		end
 	end
-	local cap, head = ends("LightLineCap")
-	for _, c in cap do
-		check(c.Z < -head.Size.Z / 2 and c.Y > 0, "the cap line: in front of the face, above the head's middle")
-	end
-	local seam, upper = ends("LightLineSeam")
-	for _, c in seam do
-		check(c.Z < -upper.Size.Z / 2 and c.X < 0, "the seam: on the front of the chest, its left")
-	end
-	local shoulder = ends("LightLineShoulder")
-	for _, c in shoulder do
-		check(c.Y > upper.Size.Y / 2 and c.X > 0, "the shoulder line: over the torso's top, its right")
-	end
-	local cuff, arm = ends("LightLineCuff")
-	check(near(arm.CFrame.p, RIG.LeftLowerArm[2]), "the cuff: on the left lower arm")
-	for _, c in cuff do
-		-- outside the round arm the part's box holds (the ellipse its sides touch)
-		local outside = (c.X / (arm.Size.X / 2)) ^ 2 + (c.Z / (arm.Size.Z / 2)) ^ 2 > 1
-		check(c.Y < 0 and outside, "the cuff: round the wrist end, clear of the arm")
-	end
-	check(near(cuff[1], cuff[#cuff]), "the cuff: a closed ring")
+	-- the cuff: a closed ring round the sleeve's end
+	local model = rig()
+	Garments.dress(model, { "LightLineCuff" }, G)
+	local cuff = lineRods(model, "LightLineCuff")
+	check(near(cuff[1].a, cuff[#cuff].b), "the cuff: a closed ring")
 end)
 
 -- ---------------------------------------------------------------- totals

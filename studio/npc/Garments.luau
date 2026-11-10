@@ -18,8 +18,9 @@
 -- The light lines: each LightLine kind is one thin line of light, one placement, so a look wears as many lines as it
 -- lists kinds: LightLineCap across the front edge of a forward cap's brim (on Head), LightLineSeam down the left of
 -- the chest (a jacket's front seam, on UpperTorso), LightLineShoulder along the top of the right shoulder (on
--- UpperTorso) and LightLineCuff round the left wrist (a sleeve's cuff, on LeftLowerArm). One builder draws them all;
--- the kinds differ only by their placement in cfg.LightLineFit.
+-- RightUpperArm) and LightLineCuff round the left sleeve's end (a cuff: a closed ring off the arm's centre, on
+-- LeftLowerArm). One builder draws them all, each a run of rods through its placement's corners (a closed line repeats
+-- its first corner last); the kinds differ only by their placement in cfg.LightLineFit.
 --
 -- cfg (Kit.Npc.Garments): Cloth, the material of every cloth piece; per piece colour a Kit.Palette entry ({ material,
 -- colour }): Apron (the short apron's too), Towel, Headband, ChefWhite, ChefButton, Waistcoat, WaistcoatButton,
@@ -748,25 +749,14 @@ local function headband(ctx: Ctx, model: Model)
 	end
 end
 
--- a light line's placement (one of cfg.LightLineFit's): the rig part it is welded to and either an open run's corners
--- (Points, each { X, Y, Z }) or a closed ring round the part (Ring)
-type LineRing = { Y: number, Radius: number, Sides: number }
-type LineFit = { Part: string, Points: { { number } }?, Ring: LineRing? }
+-- a light line's placement (one of cfg.LightLineFit's): the rig part it is welded to and its run's corners in order
+-- (Points, each { X, Y, Z }); a closed line repeats its first corner last
+type LineFit = { Part: string, Points: { { number } } }
 
 -- a light line's corners in its part's frame: every value a fraction of the part's half-size from its centre (1 is a
--- face); a ring runs from the front (-Z) round by the right (+X) back to the front, closed
+-- face)
 local function linePoints(fit: LineFit, half: Vector3): { Vector3 }
 	local points: { Vector3 } = {}
-	local ring = fit.Ring
-	if ring ~= nil then
-		for k = 0, ring.Sides do
-			local t = 2 * math.pi * k / ring.Sides
-			local x, z = ring.Radius * half.X * math.sin(t), -ring.Radius * half.Z * math.cos(t)
-			table.insert(points, Vector3.new(x, ring.Y * half.Y, z))
-		end
-		return points
-	end
-	assert(fit.Points ~= nil, `Garments: the light line on {fit.Part} has neither Points nor Ring`)
 	for _, p in fit.Points do
 		table.insert(points, Vector3.new(p[1] * half.X, p[2] * half.Y, p[3] * half.Z))
 	end
