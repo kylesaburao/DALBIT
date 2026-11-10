@@ -369,13 +369,15 @@ test("leases: with Show.Heads on, Strobe keeps the level; ClubRig flashes the he
 	end
 end)
 
--- whole-rig truth for the Strobe cue: each strobe lens's and its SpotLight's flash starts over STROBE_SECONDS at frame time dt
+-- whole-rig truth for the Strobe cue: each strobe lens's and its SpotLight's flash start frames over STROBE_SECONDS at
+-- frame time dt, and the frames its lens shows apart from the first strobe's
 local STROBE_SECONDS = 4
-local function strobeStarts(w: any, dt: number): { { lens: number, light: number, apart: number } }
-	local out = {}
+type StrobeRun = { lens: { number }, light: { number }, apart: number }
+local function strobeStarts(w: any, dt: number): { StrobeRun }
+	local out: { StrobeRun } = {}
 	local fixtures = {}
 	for i, m in w.rig.Strobes:GetChildren() do
-		out[i] = { lens = 0, light = 0, apart = 0 }
+		out[i] = { lens = {}, light = {}, apart = 0 }
 		fixtures[i] = m.Lens
 	end
 	local wasLens, wasLight = {}, {}
@@ -388,10 +390,10 @@ local function strobeStarts(w: any, dt: number): { { lens: number, light: number
 		for i, lens in fixtures do
 			local on, bright = lens.Transparency == 0, lens.SpotLight.Brightness > 0
 			if on and not wasLens[i] then
-				out[i].lens += 1
+				table.insert(out[i].lens, f)
 			end
 			if bright and not wasLight[i] then
-				out[i].light += 1
+				table.insert(out[i].light, f)
 			end
 			if on ~= (fixtures[1].Transparency == 0) then
 				out[i].apart += 1
@@ -400,6 +402,20 @@ local function strobeStarts(w: any, dt: number): { { lens: number, light: number
 		end
 	end, dt)
 	return out
+end
+
+-- a lamp's flash start frames at frame time dt keep the strict gap (brief 55 item 23): each at least 1 / FLASH_CAP_RATE
+-- after the last, on the first frame the gap allows (one frame more for the summed clock's rounding), and at most the
+-- cap's count over STROBE_SECONDS; what names them in a failure
+local function strictStarts(starts: { number }, dt: number, what: string)
+	local gap = 1 / Kit.Detail.FLASH_CAP_RATE
+	local most = math.ceil(gap / dt - 1e-9) + 1
+	truthy(#starts >= math.floor(STROBE_SECONDS / (gap + dt)), what .. ": " .. #starts .. " starts")
+	truthy(#starts <= Kit.Detail.FLASH_CAP_RATE * STROBE_SECONDS, what .. ": " .. #starts .. " starts")
+	for k = 2, #starts do
+		local apart = starts[k] - starts[k - 1]
+		truthy(apart * dt >= gap - 1e-9 and apart <= most, what .. ": starts " .. apart .. " frames apart")
+	end
 end
 
 for _, dt in { 1 / 60, 1 / 30 } do
@@ -411,7 +427,11 @@ for _, dt in { 1 / 60, 1 / 30 } do
 		}
 	do
 		test(
-			string.format("the Strobe cue at %d, %s: every lens flashes at the cap, all together", fps, case.name),
+			string.format(
+				"the Strobe cue at %d, %s: every lens flashes on its strict gap at the cap, all together",
+				fps,
+				case.name
+			),
 			function()
 				local w
 				if case.rave then
@@ -429,20 +449,14 @@ for _, dt in { 1 / 60, 1 / 30 } do
 							fps,
 							case.name,
 							i,
-							c.lens,
-							c.light,
+							#c.lens,
+							#c.light,
 							STROBE_SECONDS,
 							c.apart
 						)
 					)
-					truthy(
-						math.abs(c.lens - Kit.Detail.FLASH_CAP_RATE * STROBE_SECONDS) <= 1,
-						"lens " .. i .. ": " .. c.lens
-					)
-					truthy(
-						math.abs(c.light - Kit.Detail.FLASH_CAP_RATE * STROBE_SECONDS) <= 1,
-						"light " .. i .. ": " .. c.light
-					)
+					strictStarts(c.lens, dt, "lens " .. i)
+					strictStarts(c.light, dt, "light " .. i)
 					truthy(c.apart == 0, "lens " .. i .. " flashes apart on " .. c.apart .. " frames")
 				end
 			end

@@ -6,7 +6,9 @@ toward running more, never a gate; it reads text only, and runs no luau and no s
 
 The default base is the merge-base with origin/main, and uncommitted and untracked files count. The first line printed is a
 ready-to-paste run_suites.py line; then how many suites of the total, one short reason per suite, and the reminders the
-diff calls for (numerics, ECLIPSE's two proofs). It prints "run the full suite" when a change can't be attributed. When a
+diff calls for (numerics, ECLIPSE's two proofs). When a change can't be attributed it prints the plain run line, then
+"run the full suite" with the reason, then FULL_ONLY: the full run replaces the list, never runs on top of it (the user,
+2026-11-09, docs/BUILDER.md "Heavy runs" item 2), so that answer names no suites, only how many read the change. When a
 Kit change narrows (below), the second line is the wider set with its own command.
 
 A suite is what run_suites.discover() finds, and what it reads is, walked transitively:
@@ -35,11 +37,15 @@ that can't be attributed makes the set above the run command, with no wider line
 above either way.
 
 Shared test infrastructure (FULL_SUITE_FILES) means the full suite, and so does a changed code or data file no suite is
-found to read, since that can't be attributed. Other docs and assets say nothing.
+found to read, since that can't be attributed. Other docs and assets say nothing. A changed file counts as read when any
+suite reads it at any tier, whatever tier that suite is listed at: a test fixture its suite requires is read when the
+suite's own test file changed too.
 
 --only matches any name containing its argument, so a selected name inside another suite's name would run that one too; the
 output names any such extra. analyze() is the pure core: it takes a Tree and the changed files, for the offline test.
 """
+from __future__ import annotations
+
 import argparse
 import os
 import re
@@ -58,6 +64,12 @@ from kit_source import KIT_MODULES  # noqa: E402
 
 REPO = run_suites.REPO
 RUN_LINE = "python3 studio/gates/run_suites.py"
+FULL_REASON = "run the full suite: "
+FULL_SHARED = "shared test infrastructure changed: "
+FULL_UNREAD = "no suite reads "
+FULL_ONLY = ("run only the line above, once: the full run replaces any listed suites, so don't run a list of suites "
+             "before it or as well")
+FULL_COUNTS = "%d of %d suites read the change, not listed: the full run covers them (%s)"
 ONLY = "--only"
 UPSTREAM = "origin/main"
 BASE_PLACEHOLDER = "<base>"
@@ -544,20 +556,21 @@ def _kit_text(tree):
     return tree.text(KIT_MODULES[0])
 
 
-def _pick(suite, plain, kit_reason, read_paths):
+def _pick(suite: Suite, plain: set[str], kit_reason: str | None,
+          read_paths: set[str]) -> Pick | None:
+    """The suite's pick at its first tier that holds a changed path, or None. Every changed path the suite reads at any
+    tier goes into read_paths, so a fixture its closure reaches counts as read when its own test file also changed."""
     direct = plain & suite.roots
-    if direct:
-        read_paths |= direct
-        return Pick(suite.name, TIER_DIRECT, _one_reason(direct))
     closure = plain & suite.files
+    in_folder = {p for p in plain if _under(p, suite.reach_folders)}
+    read_paths |= direct | closure | in_folder
+    if direct:
+        return Pick(suite.name, TIER_DIRECT, _one_reason(direct))
     if closure:
-        read_paths |= closure
         return Pick(suite.name, TIER_CLOSURE, _one_reason(closure))
     if kit_reason is not None:
         return Pick(suite.name, TIER_KIT, kit_reason)
-    in_folder = {p for p in plain if _under(p, suite.reach_folders)}
     if in_folder:
-        read_paths |= in_folder
         return Pick(suite.name, TIER_FOLDER, _one_reason(in_folder))
     return None
 
@@ -574,27 +587,26 @@ def run_line(picks):
     return " ".join([RUN_LINE] + [ONLY + " " + shlex.quote(p.name) for p in picks])
 
 
-def report_lines(result):
-    """The lines to print, the run line first."""
-    if result.full:
-        lines = [RUN_LINE, "run the full suite: shared test infrastructure changed: " + ", ".join(result.full)]
-    elif result.unread:
-        lines = [RUN_LINE, "run the full suite: no suite reads " + ", ".join(result.unread)]
-    elif result.picks:
-        lines = [run_line(result.picks)]
-    else:
-        lines = ["no suites to run"]
-    if result.wider and not result.full and not result.unread:
+def full_lines(reason: str) -> list[str]:
+    """The full-suite answer: the plain run line, why, and that it replaces any list (FULL_ONLY)."""
+    return [RUN_LINE, FULL_REASON + reason, FULL_ONLY]
+
+
+def _counts(result: Result) -> str:
+    return ", ".join("%d %s" % (sum(p.tier == t for p in result.picks), t) for t in TIERS)
+
+
+def report_lines(result: Result) -> list[str]:
+    """The lines to print, the run line first. A full-suite answer lists no suites: only the full run is to be run."""
+    if result.full or result.unread:
+        reason = FULL_SHARED + ", ".join(result.full) if result.full else FULL_UNREAD + ", ".join(result.unread)
+        counts = FULL_COUNTS % (len(result.picks), result.total, _counts(result))
+        return full_lines(reason) + [counts] + _kit_lines(result)
+    lines = [run_line(result.picks)] if result.picks else ["no suites to run"]
+    if result.wider:
         lines.append("wider, if the field is read generically: %d suites: %s" % (len(result.wider), run_line(result.wider)))
-    counts = ", ".join("%d %s" % (sum(p.tier == t for p in result.picks), t) for t in TIERS)
-    lines.append("%d of %d suites: %s" % (len(result.picks), result.total, counts))
-    if result.kit_change is not None:
-        if result.kit_change.every:
-            lines.append("Kit: a change reaches no one block, so every suite that takes Kit")
-        else:
-            lines.append("Kit blocks changed: " + (", ".join(sorted(result.kit_change.blocks)) or "none"))
-        if kit_map.narrows(result.kit_change):
-            lines.append("Kit fields changed, derived ones included: " + ", ".join(sorted(result.kit_change.fields)))
+    lines.append("%d of %d suites: %s" % (len(result.picks), result.total, _counts(result)))
+    lines += _kit_lines(result)
     for name in result.extras:
         lines.append("note: --only also matches " + name)
     for name in result.wider_extras:
@@ -603,6 +615,18 @@ def report_lines(result):
         for pick in result.picks:
             if pick.tier == tier:
                 lines.append("  %s %s: %s" % (tier, pick.name, pick.reason))
+    return lines
+
+
+def _kit_lines(result: Result) -> list[str]:
+    lines: list[str] = []
+    if result.kit_change is not None:
+        if result.kit_change.every:
+            lines.append("Kit: a change reaches no one block, so every suite that takes Kit")
+        else:
+            lines.append("Kit blocks changed: " + (", ".join(sorted(result.kit_change.blocks)) or "none"))
+        if kit_map.narrows(result.kit_change):
+            lines.append("Kit fields changed, derived ones included: " + ", ".join(sorted(result.kit_change.fields)))
     return lines
 
 
@@ -756,13 +780,11 @@ def main():
     else:
         base = args.base if args.base is not None else default_base()
         if base is None:
-            print(RUN_LINE)
-            print("run the full suite: no merge-base with %s to diff against" % UPSTREAM)
+            print("\n".join(full_lines("no merge-base with %s to diff against" % UPSTREAM)))
             return 0
         changed = changed_between(base, None)
         if changed is None:
-            print(RUN_LINE)
-            print("run the full suite: git can't diff against %s" % base)
+            print("\n".join(full_lines("git can't diff against %s" % base)))
             return 0
         base_label = args.base if args.base is not None else base[:8]
         if {tree.real(p) for p in changed} & KIT_FILES:

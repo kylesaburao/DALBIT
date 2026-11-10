@@ -30,15 +30,16 @@
 --                   attributes (per part name or domain); a bars or reveals key with no fixture; a rig with no section,
 --                   for the lines; and, at the first write, the fixtures with no part yet (no Stadium section is one such
 --                   case) and no underside line yet (not streamed in, or the generator's chunk name changed)
---   StadiumStrips.write(s, led, share, accent, t, steady, level, hit?, pattern?)
+--   StadiumStrips.write(s, led, share, accent, t, steady, level, hits?, pattern?)
 --     ClubRigLed.show over the walls: pattern, StadiumLedPatterns' ring runs' levels by key, on the walls it holds, led the
 --     room's levels by key on the rest (RigStadium passes pattern with led only when led is flat over the ring runs); a
 --     wall neither holds shows its own pattern and lift. t the song
 --     time, steady ClubRigLed's, level the session's VenueLevel, never off. Then each panel's colour by StepTint: share of the way
 --     toward accent (the colour key VenueColours.stripTint gives), share nil giving the built colour. A panel's colour is written only on a step
---     change. hit (VenueLevel.hit; nil: none, level as it is) lifts the strips: their pattern's level through
---     VenueLevel.lifted at look.ledKnee, and led's own levels, which ClubRigLed shows in place of the pattern, held at least
---     hit times look.ledPeak (led's lists are RoomLed's, filled again each frame). pattern's levels are shown as given: the
+--     change. hits (VenueLevel.strips, each strip's own hit by wall key; nil: none, level as it is) lift
+--     the strips: led's own levels, which ClubRigLed shows in place of the pattern, each wall's held at least its hit times
+--     look.ledPeak (led's lists are RoomLed's, filled again each frame), and the walls' own pattern's level, one level for
+--     every wall in ClubRigLed, through VenueLevel.lifted at look.ledKnee by the largest hit (VenueLevel.most). pattern's levels are shown as given: the
 --     ring patterns take a drop's hit themselves, through their flash limit. The two are joined in a map the handle reuses,
 --     never in led's lists. No allocation but a colour's first making and the joined map's first keys
 --   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
@@ -453,9 +454,11 @@ local function writeColours(s: Strips, share: number?, accent: string?)
 	end
 end
 
--- every level in led at least floor
-local function raise(led: { [string]: { number } }, floor: number)
-	for _, list in led do
+-- every level in led at least its wall's hit times peak
+local function raise(led: { [string]: { number } }, hits: { [string]: number }, peak: number)
+	for key, list in led do
+		local hit = hits[key]
+		local floor = if hit ~= nil then hit * peak else 0
 		for i, value in list do
 			if value < floor then
 				list[i] = floor
@@ -494,7 +497,7 @@ function StadiumStrips.write(
 	t: number,
 	steady: boolean,
 	level: number,
-	hit: number?,
+	hits: { [string]: number }?,
 	pattern: { [string]: { number } }?
 )
 	if not s.written then
@@ -503,10 +506,10 @@ function StadiumStrips.write(
 	end
 	local look = s.deps.look
 	local shown = level
-	if hit ~= nil then
-		shown = VenueLevel.lifted(level, hit, look.ledKnee)
+	if hits ~= nil then
+		shown = VenueLevel.lifted(level, VenueLevel.most(hits), look.ledKnee)
 		if led ~= nil then
-			raise(led, hit * look.ledPeak)
+			raise(led, hits, look.ledPeak)
 		end
 	end
 	ClubRigLed.show(s.walls, look, t, false, steady, shown, levelsShown(s, led, pattern))
