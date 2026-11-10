@@ -6,8 +6,11 @@
 --   StadiumLedPatterns.new(deps) -> Patterns
 --     deps.rows       the plan's ArchDomains rows: id, group (the sector's zone, deps.sectorPrefix and its number, the
 --                     sectors running clockwise from the arrival azimuth), sampleCount, direction (1: samples run
---                     clockwise) and radius. A run's ring is its radius' rank, 1 the innermost; a row whose group isn't a
---                     sector or whose sampleCount isn't a whole count of at least 1 is left out, warned once
+--                     clockwise) and radius. A run's ring is its radius' rank, 1 the innermost. A row whose group
+--                     doesn't start with deps.sectorPrefix isn't a ring run (the fork lines and other walls) and is left
+--                     to the walls' own pattern without a warning; a sector row whose number after the prefix isn't a
+--                     whole number of at least 1, or whose sampleCount isn't a whole count of at least 1, is left out,
+--                     warned once
 --     deps.values     Kit.StadiumLedPatterns
 --     deps.maxRate    the venue's flash cap (Show.Flash.MaxRate), flashes a second
 --     deps.allowFlash the per-run flash limit (FlashGuard.emitter at maxRate): whether the run with this domain id may
@@ -156,11 +159,13 @@ StadiumLedPatterns.Pattern = PATTERN
 StadiumLedPatterns.Menus = MENUS
 StadiumLedPatterns.Opens = OPENS
 
--- the row's sector number, nil when its group isn't a sector
+-- whether the row's group names a ring sector (starts with the prefix)
+local function isSectorGroup(group: string, prefix: string): boolean
+	return string.sub(group, 1, #prefix) == prefix
+end
+
+-- a sector group's number, nil when what follows the prefix isn't a whole number of at least 1
 local function sectorOf(group: string, prefix: string): number?
-	if string.sub(group, 1, #prefix) ~= prefix then
-		return nil
-	end
 	local n = tonumber(string.sub(group, #prefix + 1))
 	return if n ~= nil and n >= 1 and n == math.floor(n) then n else nil
 end
@@ -175,24 +180,27 @@ local function placesOf(row: Row, sector: number, sectors: number): { number }
 	return at
 end
 
--- the rows that are sector runs, with their sector numbers; the rest warned once
+-- the rows that are sector runs, with their sector numbers; rows outside the sectors are not ring runs and are passed
+-- over, and sector rows with a bad number or sample count are warned once
 local function sectorRows(deps: Deps): ({ Row }, { number }, number)
 	local kept: { Row }, sectorList: { number }, sectors, skipped = {}, {}, 0, 0
 	for _, row in deps.rows do
-		local sector = sectorOf(row.group, deps.sectorPrefix)
-		local count = row.sampleCount
-		if sector == nil or count < 1 or count ~= math.floor(count) then
-			skipped += 1
-		else
-			table.insert(kept, row)
-			table.insert(sectorList, sector)
-			sectors = math.max(sectors, sector)
+		if isSectorGroup(row.group, deps.sectorPrefix) then
+			local sector = sectorOf(row.group, deps.sectorPrefix)
+			local count = row.sampleCount
+			if sector == nil or count < 1 or count ~= math.floor(count) then
+				skipped += 1
+			else
+				table.insert(kept, row)
+				table.insert(sectorList, sector)
+				sectors = math.max(sectors, sector)
+			end
 		end
 	end
 	if skipped > 0 then
 		deps.warn(
 			string.format(
-				"%s: %d LED runs aren't a ring sector's or have no samples; they keep the walls' own pattern",
+				"%s: %d ring sector LED runs have no valid sector number or samples; they keep the walls' own pattern",
 				MODULE,
 				skipped
 			)
