@@ -253,6 +253,31 @@ test("a lead-in takes LeadInBars, or the bars there are after a drop or the star
 	check(select(1, buildBars(startBars, 1, #startBars)) == 0, "a build before the track's first beat")
 end)
 
+test("an early drop's lead-in is its last OpeningLeadInBars bars (catches an opening read as build)", function()
+	local beatsPer = PARAMS.BarBeats
+	-- main bars before the first drop: fewer than a lead-in, so it reaches the opening
+	local early = PARAMS.LeadInBars - 2
+	local d1 = early * beatsPer
+	local a = analysisOf(d1 + 4 * beatsPer, {
+		{ startBeat = 0, endBeat = d1, label = LABEL.Main, energy = 0.3 },
+		{ startBeat = d1, endBeat = d1 + 4 * beatsPer, label = LABEL.Drop, energy = 0.9 },
+	})
+	local compiled = SectionMap.compile(a, PARAMS)
+	if not compiled.ok then
+		error("the section map refused the analysis")
+	end
+	local bars = compiled.value.bars
+	local ramp = PARAMS.OpeningLeadInBars
+	local builds, leadIns = buildBars(bars, 1, early)
+	check(builds == ramp and leadIns == ramp, "opening lead-in takes " .. builds .. " of " .. ramp)
+	local kept = true
+	for k = 1, early - ramp do
+		kept = kept and bars[k].label == LABEL.Main and not bars[k].leadIn
+	end
+	check(kept, "the bars before the ramp keep their section")
+	check(bars[early - ramp + 1].leadIn and bars[early].darkBeat == d1 - 1, "the ramp ends with the drop's dark beat")
+end)
+
 test("a hand-made 7-bar build steps 1,1,2,2,3,3,4 and goes dark on its last beat (catches the step count)", function()
 	local a = analysisOf(64, {
 		{ startBeat = 0, endBeat = 28, label = LABEL.Build, energy = 0.3 },

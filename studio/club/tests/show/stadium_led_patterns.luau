@@ -1,20 +1,27 @@
 --!strict
--- Offline tests for the stadium's ring LED patterns (studio/club/client/StadiumLedPatterns.luau, brief 57) and their two
--- seams (studio/club/client/StadiumLedSeams.luau: the energy step and the per-run flash limit), on the real plan's
+-- Offline tests for the stadium's ring LED patterns (studio/club/client/StadiumLedPatterns.luau, brief 57) and their
+-- energy step (studio/club/client/StadiumLedSeams.luau), each run's flashes through FlashGuard's per-emitter limit
+-- (studio/club/client/Show/FlashGuard.luau, its rules studio/club/tests/show/flashguard.luau), on the real plan's
 -- ArchDomains rows (studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau), every track TrackData holds and
 -- the values in Kit.StadiumLedPatterns, Kit.LaserEngine.Sections and the stadium's Show.Flash. They check the user's
 -- answers: the six patterns' shapes (a chase whose direction alternates ring by ring, a ripple from the innermost ring
--- out and back by radius, odd and even sectors swapping each step, the sectors swept in turn, a unison hold and a drop
--- hit's unison flash), each energy step's patterns and speed (a build faster at each build step), patterns changing
+-- out and back by radius, odd and even sectors swapping each step, the sectors swept in turn, a unison hold only in a
+-- drop stretch's first PatternBars bars and a drop hit's unison flash), each energy step's patterns and speed (a build
+-- faster at each build step), patterns changing
 -- only on bar lines with no random draw, each run's flashes at most Show.Flash.MaxRate a second over whole tracks at
 -- the highest tempo TrackData holds and over a long build and drop at it, at 60 frames a second and on uneven frames,
--- the energy steps EnergyStep's with the bars of each stretch counted, and the emitter limit's rules (b1's). Reduce
+-- the energy steps EnergyStep's with the bars of each stretch counted, a flat room row (its runs' means within
+-- FlatSpread, a path field's same profile on every run among them) told from one whose runs differ, the room-or-patterns
+-- decision held for a bar (made again at once when the row or the track changes), and the cap held as frames switch
+-- between the patterns and a room row whose runs differ and as a room field
+-- crosses FlatSpread every few frames, with at most one switch a bar. Reduce
 -- motion, the room's levels and a staff cue taking precedence are the session's (studio/club/tests/stadium_render_leds.luau). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/stadium_led_patterns.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
 local StadiumLedPatterns = require("../../client/StadiumLedPatterns")
 local StadiumLedSeams = require("../../client/StadiumLedSeams")
+local FlashGuard = require("../../client/Show/FlashGuard")
 local BeatMap = require("../../client/Show/BeatMap")
 local SectionMap = require("../../client/Show/Laser/SectionMap")
 local EnergyStep = require("../../client/Show/Laser/EnergyStep")
@@ -74,14 +81,14 @@ end
 
 -- fresh patterns over the plan, each run's flashes through an emitter limit at the venue's cap
 local function newPatterns(): Patterns
-	local emitters = StadiumLedSeams.emitters()
+	local emitters = FlashGuard.emitters()
 	return StadiumLedPatterns.new({
 		rows = ROWS,
 		sectorPrefix = PREFIX,
 		values = V,
 		maxRate = MAX_RATE,
 		allowFlash = function(key: string, t: number): boolean
-			return StadiumLedSeams.emitter(emitters, key, t, MAX_RATE)
+			return FlashGuard.emitter(emitters, key, t, MAX_RATE)
 		end,
 		warn = record,
 	})
@@ -94,6 +101,8 @@ local function nowOf(step: Step, beat: number, stepBar: number, buildStep: numbe
 		step = step,
 		buildStep = if buildStep ~= nil then buildStep else 1,
 		stepBar = stepBar,
+		bar = math.floor(beat / SECTIONS.BarBeats),
+		inBars = true,
 	}
 end
 
@@ -174,15 +183,22 @@ end
 
 test("the plan's runs: each ring sector's run, its ring the rank of its radius", function()
 	local p = newPatterns()
-	local radii: { [number]: boolean }, rings, sectors = {}, 0, 0
+	local radii: { [number]: boolean }, rings, sectors, sectorRows = {}, 0, 0, 0
 	for _, row in ROWS do
+		if string.sub(row.group, 1, #PREFIX) ~= PREFIX then
+			continue
+		end
+		sectorRows += 1
 		if not radii[row.radius] then
 			radii[row.radius] = true
 			rings += 1
 		end
 		sectors = math.max(sectors, tonumber(string.sub(row.group, #PREFIX + 1)) :: number)
 	end
-	check(#p.runs == #ROWS and #warnings == 0, `every row is a run ({#p.runs} of {#ROWS}), none warned`)
+	check(
+		#p.runs == sectorRows and #warnings == 0,
+		`every sector row is a run ({#p.runs} of {sectorRows}), none warned`
+	)
 	check(p.rings == rings and p.sectors == sectors, `{p.rings} rings, {p.sectors} sectors`)
 	local byId: { [string]: number } = {}
 	for _, row in ROWS do
@@ -201,6 +217,51 @@ test("the plan's runs: each ring sector's run, its ring the rank of its radius",
 		check(count == rings, `sector {s} holds one run a ring ({count})`)
 	end
 end)
+
+-- the plan's rows and extra copies of its first row under other ids and groups
+local function rowsWith(extra: { { id: string, group: string } }): { StadiumLedPatterns.Row }
+	local rows: { StadiumLedPatterns.Row } = table.clone(ROWS)
+	for _, e in extra do
+		local row = table.clone(ROWS[1])
+		row.id, row.group = e.id, e.group
+		table.insert(rows, row)
+	end
+	return rows
+end
+
+test(
+	"rows outside the sectors are passed over unwarned; a sector row with no valid number is left out, warned",
+	function()
+		local said: { string } = {}
+		local function patternsOver(rows: { StadiumLedPatterns.Row }): Patterns
+			table.clear(said)
+			return StadiumLedPatterns.new({
+				rows = rows,
+				sectorPrefix = PREFIX,
+				values = V,
+				maxRate = MAX_RATE,
+				allowFlash = function(): boolean
+					return true
+				end,
+				warn = function(message: string)
+					table.insert(said, message)
+				end,
+			})
+		end
+		local plain = #patternsOver(ROWS).runs
+		local forks = patternsOver(rowsWith({
+			{ id = "test.fork_line.001", group = "test.fork" },
+			{ id = "test.fork_line.002", group = "test.fork" },
+		}))
+		check(#forks.runs == plain and #said == 0, `fork lines: {#forks.runs} runs of {plain}, {#said} warnings`)
+		local bad = patternsOver(rowsWith({
+			{ id = "test.bad.001", group = PREFIX .. "x" },
+			{ id = "test.bad.002", group = PREFIX .. "0" },
+		}))
+		check(#bad.runs == plain, `bad sector numbers are left out ({#bad.runs} of {plain})`)
+		check(#said == 1 and string.find(said[1], "2", 1, true) ~= nil, `warned once for both ({#said})`)
+	end
+)
 
 test("the chase laps each ring, odd rings clockwise and even ones the other way", function()
 	local p = newPatterns()
@@ -259,7 +320,9 @@ end)
 
 test("the drop opens on a unison hold, and a drop hit flashes every run together to the peak", function()
 	local p = newPatterns()
-	check(StadiumLedPatterns.patternOf(p, nowOf(STEP.Drop, 0, 0)) == PATTERN.Hold, "a drop's first bars hold")
+	for bar = 0, V.PatternBars - 1 do
+		check(StadiumLedPatterns.patternOf(p, nowOf(STEP.Drop, 0, bar)) == PATTERN.Hold, `drop bar {bar} holds`)
+	end
 	local out = StadiumLedPatterns.frame(p, nowOf(STEP.Drop, 0.25, 0), LONG_DT, 0)
 	for _, run in p.runs do
 		for _, l in out[run.id] do
@@ -278,6 +341,23 @@ test("the drop opens on a unison hold, and a drop hit flashes every run together
 	local bar = barFor(p, STEP.Groove, PATTERN.Alternate)
 	out = StadiumLedPatterns.frame(p, nowOf(STEP.Groove, MID, bar), LONG_DT, 1)
 	check(litSet(p, out, V.Peak, false) ~= nil, "the groove's alternation stands through a hit")
+end)
+
+test("past its first PatternBars bars a drop cycles alternate, sweep and chase and never holds again", function()
+	local p = newPatterns()
+	local order: { Pattern } = { PATTERN.Alternate, PATTERN.Sweep, PATTERN.Chase }
+	check(StadiumLedPatterns.Opens[STEP.Drop] == PATTERN.Hold, "the drop opens on the hold")
+	for bar = V.PatternBars, 64 do
+		local pattern = StadiumLedPatterns.patternOf(p, nowOf(STEP.Drop, 0, bar))
+		local want = order[math.floor((bar - V.PatternBars) / V.PatternBars) % #order + 1]
+		check(pattern == want, `drop bar {bar}: {pattern}, want {want}`)
+	end
+	for _, step in { STEP.Calm, STEP.Groove, STEP.Build } do
+		check(StadiumLedPatterns.Opens[step] == nil, `{step} has no opener`)
+		for bar = 0, 64 do
+			check(StadiumLedPatterns.patternOf(p, nowOf(step, 0, bar)) ~= PATTERN.Hold, `{step} bar {bar} never holds`)
+		end
+	end
 end)
 
 -- odd and even swaps in one beat of a build at a build step and tempo
@@ -443,6 +523,228 @@ test("a long build and drop at the fastest tempo keep every run within MaxRate a
 	end
 end)
 
+-- a room's levels on every run by id: each sample at level
+local function roomOf(p: Patterns, level: number): { [string]: { number } }
+	local led: { [string]: { number } } = {}
+	for _, run in p.runs do
+		led[run.id] = table.create(#run.levels, level)
+	end
+	return led
+end
+
+-- a room's levels whose runs differ: the odd runs (in the plan's order) at level, the even ones at Low
+local function acrossRuns(p: Patterns, level: number): { [string]: { number } }
+	local led: { [string]: { number } } = {}
+	for i, run in p.runs do
+		led[run.id] = table.create(#run.levels, if i % 2 == 1 then level else V.Low)
+	end
+	return led
+end
+
+-- a path field's levels: one profile along every run, from Low at its first sample to Peak at its last (ArchLooks.lobeAt
+-- reads each run's own along, so every run paints alike)
+local function pathField(p: Patterns): { [string]: { number } }
+	local led: { [string]: { number } } = {}
+	for _, run in p.runs do
+		local n = #run.levels
+		local list = table.create(n, V.Low)
+		for i = 1, n do
+			list[i] = if n > 1 then V.Low + (V.Peak - V.Low) * (i - 1) / (n - 1) else V.Peak
+		end
+		led[run.id] = list
+	end
+	return led
+end
+
+-- a run's mean over led
+local function meanOf(led: { [string]: { number } }, id: string): number
+	local sum = 0
+	for _, l in led[id] do
+		sum += l
+	end
+	return sum / #led[id]
+end
+
+test("a room row is flat when its runs' means agree within FlatSpread, and not when they differ", function()
+	local p = newPatterns()
+	check(V.FlatSpread > 0 and V.FlatSpread < V.FlashFrom - V.Low, "FlatSpread is under a flash's rest")
+	check(StadiumLedPatterns.flat(p, roomOf(p, V.Low)), "every run dark is flat")
+	check(StadiumLedPatterns.flat(p, roomOf(p, V.Peak)), "every run at one level is flat")
+	check(StadiumLedPatterns.flat(p, pathField(p)), "one profile along every run is flat")
+	check(not StadiumLedPatterns.flat(p, acrossRuns(p, V.Peak)), "runs at different levels are not flat")
+	local near = roomOf(p, V.Hold)
+	local first, last = p.runs[1].id, p.runs[#p.runs].id
+	for i in near[first] do
+		near[first][i] = V.Hold + V.FlatSpread / 2
+	end
+	check(StadiumLedPatterns.flat(p, near), "a run within FlatSpread of the rest keeps the row flat")
+	for i in near[last] do
+		near[last][i] = V.Hold - V.FlatSpread
+	end
+	check(not StadiumLedPatterns.flat(p, near), "runs whose means lie further apart than FlatSpread are not flat")
+	local other = roomOf(p, V.Hold)
+	other.wall = { V.Low, V.Peak }
+	check(StadiumLedPatterns.flat(p, other), "levels of walls that aren't ring runs don't count")
+	check(not StadiumLedPatterns.flat(p, { wall = { V.Low } }), "a room holding none of the runs is not flat")
+end)
+
+test("a path field's row leaves the runs to the patterns, and runs whose means differ win", function()
+	local p = newPatterns()
+	local field = pathField(p)
+	local lo, hi = math.huge, -math.huge
+	for _, levels in field do
+		for _, l in levels do
+			lo, hi = math.min(lo, l), math.max(hi, l)
+		end
+	end
+	check(hi - lo > V.FlatSpread, `the field varies along a run by more than FlatSpread ({hi - lo})`)
+	local bar = barFor(p, STEP.Groove, PATTERN.Alternate)
+	local now = nowOf(STEP.Groove, MID, bar)
+	check(not StadiumLedPatterns.roomWins(p, field, "a", now), "the path field: the patterns")
+	local out = StadiumLedPatterns.frame(p, now, LONG_DT, 0)
+	check(litSet(p, out, V.Peak, false) ~= nil, "the runs show the alternation, not the field in unison")
+	local differ = pathField(p)
+	local id = p.runs[1].id
+	for i in differ[id] do
+		differ[id][i] = V.Low
+	end
+	check(meanOf(field, id) - meanOf(differ, id) > V.FlatSpread, "one run's mean moved by more than FlatSpread")
+	check(StadiumLedPatterns.roomWins(p, differ, "b", now), "runs whose means differ: the room")
+end)
+
+test("switching between the patterns and a differing room row keeps every run within MaxRate", function()
+	local key, bps = fastest()
+	check(bps > 0, "TrackData has a tempo")
+	-- frames on each side before a switch, in turn: every frame, then longer stretches
+	local SPANS: { number } = { 1, 2, 3, 5, 8, 13 }
+	for _, uneven in { false, true } do
+		local steps = StadiumLedSeams.steps(TrackData, SECTIONS, function() end)
+		local p = newPatterns()
+		local c = newCounter(p)
+		local hits = VenueLevel.newHit()
+		-- the room's levels sit at FlashFrom, so only the patterns' rises count: the room's own flashes are its strobe guard's
+		local flatRoom, differRoom = roomOf(p, V.FlashFrom), acrossRuns(p, V.FlashFrom)
+		local duration = TrackData[key].duration
+		local t, i, spanAt, left, flat, switches = 0, 0, 1, SPANS[1], true, 0
+		while t < duration do
+			local dt = dtAt(i, uneven)
+			t += dt
+			i += 1
+			left -= 1
+			if left <= 0 then
+				flat, switches = not flat, switches + 1
+				spanAt = spanAt % #SPANS + 1
+				left = SPANS[spanAt]
+			end
+			local now = StadiumLedSeams.stepAt(steps, key, t)
+			assert(now ~= nil, "a logged track has a step at every time")
+			local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH, 1 / MAX_RATE) :: number
+			local room = if flat then flatRoom else differRoom
+			if StadiumLedPatterns.flat(p, room) then
+				count(c, StadiumLedPatterns.frame(p, now, dt, hit), dt)
+			else
+				StadiumLedPatterns.idle(p, dt)
+				count(c, room, dt)
+			end
+		end
+		local most, total = busiest(c)
+		print(`      {key}, uneven {uneven}: {switches} switches, {total} flashes, at most {most} a run a second`)
+		check(switches > 0 and total > 0 and most <= MAX_RATE, `at most {MAX_RATE} a second ({most})`)
+	end
+end)
+
+test(
+	"the room-or-patterns decision holds for a bar, and is made again at once when the row or the track changes",
+	function()
+		local p = newPatterns()
+		local flatRoom, differRoom = roomOf(p, V.FlashFrom), acrossRuns(p, V.FlashFrom)
+		local barBeats = SECTIONS.BarBeats
+		local first, second = nowOf(STEP.Groove, MID, 0), nowOf(STEP.Groove, barBeats + MID, 1)
+		check(not StadiumLedPatterns.roomWins(p, flatRoom, "a", first), "a flat row at the bar's start: the patterns")
+		check(
+			not StadiumLedPatterns.roomWins(p, differRoom, "a", first),
+			"a row whose runs differ later in the bar: still the patterns"
+		)
+		check(
+			StadiumLedPatterns.roomWins(p, differRoom, "a", second),
+			"the next bar's first frame decides again: the room"
+		)
+		check(StadiumLedPatterns.roomWins(p, flatRoom, "a", second), "a flat row later in that bar: still the room")
+		check(not StadiumLedPatterns.roomWins(p, nil, "a", second), "the row going: the patterns at once")
+		check(
+			StadiumLedPatterns.roomWins(p, differRoom, "a", second),
+			"a row whose runs differ appearing mid bar: the room at once"
+		)
+		check(not StadiumLedPatterns.roomWins(p, flatRoom, "b", second), "a new track decides at once: the patterns")
+		check(StadiumLedPatterns.roomWins(p, differRoom, "b", nil), "with no step it decides every frame")
+		check(not StadiumLedPatterns.roomWins(p, flatRoom, "b", nil), "with no step it decides every frame again")
+		local outro = table.clone(second)
+		outro.inBars = false
+		check(StadiumLedPatterns.roomWins(p, differRoom, "b", outro), "leaving the section map's bars decides again")
+	end
+)
+
+test("a room field crossing FlatSpread every few frames switches at most once a bar, within MaxRate", function()
+	local key, bps = fastest()
+	check(bps > 0, "TrackData has a tempo")
+	-- frames each side of a crossing, in turn
+	local SPANS: { number } = { 1, 2, 3, 4, 5 }
+	for _, uneven in { false, true } do
+		local steps = StadiumLedSeams.steps(TrackData, SECTIONS, function() end)
+		local p = newPatterns()
+		local c = newCounter(p)
+		local hits = VenueLevel.newHit()
+		-- the room's levels sit at FlashFrom, so only the patterns' rises count: the room's own flashes are its strobe
+		-- guard's. The crossing side has one run twice FlatSpread above the rest
+		local under, over = roomOf(p, V.FlashFrom), roomOf(p, V.FlashFrom)
+		for i in over[p.runs[1].id] do
+			over[p.runs[1].id][i] = V.FlashFrom + 2 * V.FlatSpread
+		end
+		local duration = TrackData[key].duration
+		local t, i, spanAt, left, flat = 0, 0, 1, SPANS[1], true
+		local lastWins: boolean? = nil
+		local barKey, inBars, switchesInBar, crossings, switches, most = -1, false, 0, 0, 0, 0
+		while t < duration do
+			local dt = dtAt(i, uneven)
+			t += dt
+			i += 1
+			left -= 1
+			if left <= 0 then
+				flat, crossings = not flat, crossings + 1
+				spanAt = spanAt % #SPANS + 1
+				left = SPANS[spanAt]
+			end
+			local now = StadiumLedSeams.stepAt(steps, key, t)
+			assert(now ~= nil, "a logged track has a step at every time")
+			if now.bar ~= barKey or now.inBars ~= inBars then
+				barKey, inBars, switchesInBar = now.bar, now.inBars, 0
+			end
+			local hit = VenueLevel.hit(hits, false, false, math.floor(now.beat), dt, LED_SMOOTH, 1 / MAX_RATE) :: number
+			local room = if flat then under else over
+			local wins = StadiumLedPatterns.roomWins(p, room, key, now)
+			if lastWins ~= nil and wins ~= lastWins then
+				switches += 1
+				switchesInBar += 1
+				most = math.max(most, switchesInBar)
+			end
+			lastWins = wins
+			if wins then
+				StadiumLedPatterns.idle(p, dt)
+				count(c, room, dt)
+			else
+				count(c, StadiumLedPatterns.frame(p, now, dt, hit), dt)
+			end
+		end
+		local busiestRun, total = busiest(c)
+		print(
+			`      {key}, uneven {uneven}: {crossings} crossings, {switches} switches (at most {most} a bar), {total} flashes, at most {busiestRun} a run a second`
+		)
+		check(crossings > switches and switches > 0, "the field crosses far more often than the runs switch")
+		check(most <= 1, `at most one switch a bar ({most})`)
+		check(total > 0 and busiestRun <= MAX_RATE, `at most {MAX_RATE} a second ({busiestRun})`)
+	end
+end)
+
 test("patterns change only on bar lines, and a track plays the same every time", function()
 	local key = fastest()
 	local map = SectionMap.compile(TrackData[key], SECTIONS)
@@ -511,23 +813,6 @@ test("a track with no analysis gives no step, warned once; no track gives none",
 	check(StadiumLedSeams.stepAt(steps, nil, 10) == nil, "no track: no step")
 	check(StadiumLedSeams.stepAt(steps, "NoSuchTrack", 10) == nil, "an unknown track: no step")
 	check(StadiumLedSeams.stepAt(steps, "NoSuchTrack", 20) == nil and #said == 1, `warned once ({#said})`)
-end)
-
-test("the emitter limit: b1's rules, each key its own", function()
-	local e = StadiumLedSeams.emitters()
-	local gap = 1 / MAX_RATE
-	check(StadiumLedSeams.emitter(e, "a", 1, MAX_RATE), "the first flash")
-	check(StadiumLedSeams.emitter(e, "a", 1, MAX_RATE), "the same t is the same flash")
-	check(not StadiumLedSeams.emitter(e, "a", 1 + gap / 2, MAX_RATE), "one too soon")
-	check(StadiumLedSeams.emitter(e, "b", 1 + gap / 2, MAX_RATE), "another key's own")
-	check(StadiumLedSeams.emitter(e, "a", 1 + gap, MAX_RATE), "one a gap on")
-	check(StadiumLedSeams.emitter(e, "a", 0, MAX_RATE), "a seek back: accepted")
-	check(not StadiumLedSeams.emitter(e, "a", gap / 2, MAX_RATE), "the key starts again from the seek")
-	check(not StadiumLedSeams.emitter(e, "c", math.huge, MAX_RATE), "a non-finite t is refused")
-	check(not StadiumLedSeams.emitter(e, "c", 0, 0 / 0), "a non-finite rate is refused")
-	check(StadiumLedSeams.emitterKey("f") == "f", "a family alone")
-	local k1, k2 = StadiumLedSeams.emitterKey("f", "1"), StadiumLedSeams.emitterKey("f", "2")
-	check(k1 ~= k2 and k1 ~= "f", "each emitter of a family its own key")
 end)
 
 test("a refused flash holds the run's rising samples, and after idle the next frame counts from Low", function()

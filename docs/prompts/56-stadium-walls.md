@@ -240,8 +240,15 @@ The findings that change the brief:
     - The fork family keeps at least the measured clearance from the roof's ribs, not FIXTURE_CLEAR.
     - The six end branches keep their measured clearance from the towers' edges.
     - The exact diff goes to f5 and on to d1's b2, as item 21 says.
-41. **The edge beam's light line breaks at each shoe,** as at a bearing. Any roof uplight housing a shoe would overlap
-    slides along the beam, clear of it. That is a roof file (d1's), so it goes in item 40's diff.
+41. **The edge beam's light line runs on unbroken, and the shoes straddle it.** On the real rows a shoe reaches 9 to
+    13.75 studs along the beam either side, so a break per shoe would darken 61% to 80% of the mouth line, against answer
+    125's lit edge.
+    - Each shoe has a channel in its top face that the line runs through, LINE_REVEAL clear each side.
+    - The roof uplight housings slide clear of each shoe's full reach. That leaves 14 clear windows per mouth beam, and
+      each holds one housing centred in it, about 29.6 studs apart. So each beam has 3 or 4 fewer uplights, about 10 fewer
+      in all, where the forks add 45 of their own lighting the same oak. b2 chose this over bunched pairs; it's the
+      director's call, for the user to overrule.
+    - It's a roof file (d1's), so it goes in item 40's diff, through f5 to b2. (d2, on w1's real-shoe check.)
 42. **The steepest lean stays**: 64 degrees from vertical at the arrival mouth's SKY GATE end. The mouth ends lean
     outward like the roof's springs.
 43. **The arch joins the ring beam at the crown.** Where the arch beam's top would pass 55, it merges into the ring beam's

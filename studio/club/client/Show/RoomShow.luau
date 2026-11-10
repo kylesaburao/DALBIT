@@ -15,15 +15,17 @@
 --         - the events: RoomEvents.compile over the cues' event rows and the peaks;
 --         - the flash plan: every family's onsets (Lasers.onsets and ArchFields.onsets per cue with a row, at the beat
 --           map's times; with config.laserOnsets, the laser engine's for the whole track in place of Lasers.onsets
---           (brief 51 item 61: the stadium's); RoomEvents.onsets;
---           config.headOnsets, the heads' own, tagged heads) as FlashRequests to
---           FlashGuard.compile with config.flash. A request's id is its family and its onset's id (REQUEST_ID), so two
---           families' onset ids never collide. A second plan is compiled under reduced motion (nothing flashes);
+--           (the stadium's); RoomEvents.onsets; config.headOnsets, the heads' own, tagged heads) as FlashRequests to
+--           FlashGuard.compile with config.flash, which limits each emitter on its own. A request's id is its family
+--           and its onset's id (REQUEST_ID), so two families' onset ids never collide. A request names its onset's
+--           emitters (Onset.emitters: an event's RoomEvent.emitterIds, and whatever the laser engine's or the heads'
+--           onsets name); an onset with none is one flash of its family's shared schedule. A second plan is compiled
+--           under reduced motion (nothing flashes);
 --         - the gates, one per family: FlashGuard.gate(plan, family, config.flashTolerance) for the lasers, the
 --           architecture (its evaluate and strobe) and the heads (headsGate, for the adapter to pass the heads'
 --           evaluate). flashTolerance absorbs the gap between an onset's planned time
 --           (the beat map's time of its beat) and the time a family rebuilds per frame from the frame's local beat
---           period; the adapter sets it under half the flash params' cluster window;
+--           period; the adapter sets it under half of one emitter's flash gap (1 / config.flash.maxRate);
 --         - events, the RoomEvents the guard accepts (RoomEvents.accept), and calmEvents, those under reduced motion
 --           (no flash family's events); puffs, the atmosphere's. The adapter plays each list through EventCursor with
 --           RoomEvents.cursorEvents and RoomEvents.byId, and picks events or calmEvents by its reduce-motion setting.
@@ -92,7 +94,7 @@ export type AtmosphereConfig = {
 export type EventConfig = { emitters: RoomTypes.EventEmitters, params: RoomTypes.EventParams }
 
 -- one track's composer input: the track's key, analysis, beat clock (Beat.build), score and track cues (nil: no drops,
--- so no peaks), each scene's room row, the semantic params, each family's venue values, the flash guard's params and
+-- so no peaks), each scene's room row, the semantic params, each family's venue values, the flash limit's params and
 -- the gates' tolerance in seconds, and the heads' flash onsets from the heads' own compiler. laserOnsets: the laser engine's flash onsets for the whole track, in place of the laser
 -- rows' (nil: the rows', Lasers.onsets)
 export type RoomConfig = {
@@ -262,13 +264,13 @@ local function familyOnsets(config: RoomConfig, cues: RoomCues, events: { RoomEv
 	local engine = config.laserOnsets
 	if engine ~= nil then
 		for _, onset in engine do
-			table.insert(lasers, { id = onset.id, time = onset.time, priority = onset.priority })
+			table.insert(lasers, table.clone(onset))
 		end
 	end
 	RoomEvents.onsets(events, config.events.params, eventOnsets)
 	local heads: { Onset } = {}
 	for _, onset in config.headOnsets do
-		table.insert(heads, { id = onset.id, time = onset.time, priority = onset.priority })
+		table.insert(heads, table.clone(onset))
 	end
 	return table.freeze({
 		[FAMILY.Heads] = table.freeze(heads),
@@ -283,14 +285,18 @@ function RoomShow.requestId(family: RoomFamily, id: string): string
 end
 local requestId = RoomShow.requestId
 
+-- every family's onsets as flash requests, each naming its onset's emitters
 local function flashRequests(onsets: { [RoomFamily]: { Onset } }): { FlashRequest }
 	local requests: { FlashRequest } = {}
 	for family: RoomFamily, list in onsets do
 		for _, onset in list do
-			table.insert(
-				requests,
-				{ time = onset.time, family = family, priority = onset.priority, id = requestId(family, onset.id) }
-			)
+			table.insert(requests, {
+				time = onset.time,
+				family = family,
+				priority = onset.priority,
+				id = requestId(family, onset.id),
+				emitters = onset.emitters,
+			})
 		end
 	end
 	return requests

@@ -13,6 +13,9 @@ The rules
 - A side: the azimuths counter-clockwise from bearing a0 up to a1 are side 1, the rest side 2.
 - A rising lens's lowest tilt: the elevation from the lens (r, z) to a plane's height at an edge radius, along the
   radius (an outward ray's radius grows fastest along it, so it is the lowest crossing).
+- A lens that moves with its tilt (a unit standing on a post lifts its lens as it tilts up): tilt_to_plane(t) is the
+  lowest tilt at the lens the unit at t has, which falls as t rises, so t - tilt_to_plane(t) rises; the lowest tilt on
+  a grid is the least grid tilt t with tilt_to_plane(t) <= t, found by walking the grid from start up, then down.
 - A set's neighbour group keys: GROUP_KEY % (the set's name in lower case, the group's number), the number its Cluster
   rule gives (seoul_production_laserrows: 1 for a set on one mount, the ring sector for a side).
 - The ring rig's gaps: each radial band between two neighbouring ring bands, cut at every azimuth a cross member or a
@@ -37,6 +40,9 @@ API
     side(azimuth, a0, a1) -> 1 or 2       azimuth's side of the axis a0..a1
     lowest_tilt(lens_r, lens_z, edge_r, plane_z) -> degrees   the rising lens's lowest tilt (ValueError when the edge
                                           isn't beyond the lens)
+    lowest_on_grid(tilt_to_plane, start, places) -> degrees   the least tilt on the grid of places decimals whose ray
+                                          meets the plane, the lens moving with the tilt (rounded up, never to
+                                          nearest: a nearest-rounded tilt can fall under the plane)
     grid_phase(azimuths, count, tol) -> degrees in [0, step): the grid every azimuth stands on, within tol degrees
                                           (ValueError when one is off)
     group_key(name, number) -> key        a neighbour group's key
@@ -124,6 +130,17 @@ def lowest_tilt(lens_r, lens_z, edge_r, plane_z):
     if edge_r <= lens_r:
         raise ValueError("%s: the edge (r %r) isn't beyond the lens (r %r)" % (MODULE, edge_r, lens_r))
     return math.degrees(math.atan2(plane_z - lens_z, edge_r - lens_r))
+
+
+def lowest_on_grid(tilt_to_plane, start, places):
+    """The module docstring's lowest_on_grid: both walks end because t - tilt_to_plane(t) rises with t."""
+    step = 10 ** -places
+    low = round(tilt_to_plane(start), places)
+    while tilt_to_plane(low) > low:
+        low = round(low + step, places)
+    while tilt_to_plane(round(low - step, places)) <= round(low - step, places):
+        low = round(low - step, places)
+    return low
 
 
 def grid_phase(azimuths, count, tol):

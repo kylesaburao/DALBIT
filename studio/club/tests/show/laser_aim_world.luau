@@ -51,9 +51,30 @@ local anchors = RigRows.stadiumAnchors(P.Anchors)
 local centre = anchors.floorCentre
 local spans = LaserAimWorld.spans(emitters, STADIUM, NAMES, anchors, warn)
 
+-- the plan run from p to the circle of radius r about c along a world yaw (p inside the circle)
+local function runTo(p: RigTypes.Point, c: RigTypes.Point2, r: number, yaw: number): number
+	local px, py = p.x - c.x, p.y - c.y
+	local along = px * math.cos(yaw) + py * math.sin(yaw)
+	return -along + math.sqrt(along * along + r * r - px * px - py * py)
+end
+
+-- the shortest run from p to the wall face over the yaws within pan of facing: a ray's run is least along the lens's
+-- outward radial and grows as the ray turns from it, so the least is at that radial when it lies in the window, else at
+-- one of the window's two edges
+local function shortestRun(p: RigTypes.Point, c: RigTypes.Point2, r: number, facing: number, pan: number): number
+	local best = math.min(runTo(p, c, r, facing - pan), runTo(p, c, r, facing + pan))
+	local outward = math.atan2(p.y - c.y, p.x - c.x)
+	local off = (outward - facing + math.pi) % (2 * math.pi) - math.pi
+	if math.abs(off) <= pan then
+		best = math.min(best, runTo(p, c, r, outward))
+	end
+	return best
+end
+
 -- every emitter has a span: its class's Rig.Aims window, its Low the window's or, under LowRule Clearance, the lens's
--- own dip to the clearance plane at the wall face across the bowl's centre (catches a class with no window, which would
--- leave a laser with no reach, and a rule's Low worked out from the wrong lens or radius)
+-- steepest allowed dip: to the clearance plane at the nearest wall-face point within its pan of its facing (brief 55
+-- item 25; catches a class with no window, which would leave a laser with no reach, and a rule's Low worked out from
+-- the wrong lens, radius or wall point)
 do
 	local all, windows, ruled = #said == 0, true, 0
 	local stands = anchors.stands :: RigTypes.Stands
@@ -66,7 +87,8 @@ do
 			local want = if low ~= nil then math.rad(low) else nil
 			if w.LowRule == NAMES.LowRule.Clearance then
 				local p, c = e.position, anchors.halo.centre
-				local run = math.sqrt((p.x - c.x) ^ 2 + (p.y - c.y) ^ 2) + stands.innerR
+				local facing = LaserField.facingOf(e, NAMES, centre)
+				local run = shortestRun(p, c, stands.innerR, facing, math.rad(w.Pan))
 				want = math.atan((anchors.ceiling - p.z) / run)
 				ruled += 1
 			end

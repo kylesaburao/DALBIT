@@ -12,6 +12,9 @@
 -- one line per test and ends with the totals; it exits with an error when a test fails.
 local BuildNames = require("../../build/BuildNames")
 local ClubRaveReal = require("../client/ClubRave")
+local EclipseShowNames = require("../client/EclipseShowNames")
+local LaserVenueInput = require("../client/Show/Laser/LaserVenueInput")
+local VenueNames = require("../client/VenueNames")
 local loadKit = require("./KitShim")
 local RoomLights = require("../client/RoomLights")
 local RoomNames = require("../client/Show/RoomNames")
@@ -163,6 +166,10 @@ local LaserAims: any = loadModule(source, "LaserAims")
 MODULES["./ClubRigState"] = {}
 MODULES["./LaserAims"] = LaserAims
 MODULES["../DalbitShared/BuildNames"] = BuildNames
+MODULES["../DalbitShared/Kit"] = Kit
+MODULES["./EclipseShowNames"] = EclipseShowNames
+MODULES["./Show/Laser/LaserVenueInput"] = LaserVenueInput
+MODULES["./VenueNames"] = VenueNames
 local ClubRigLasers: any = loadModule(clubLasersSource, "ClubRigLasers")
 
 -- a fresh Shot, as LaserSystem clears it
@@ -519,8 +526,14 @@ local function kitLevel(name: string, accents: boolean): any
 	}
 end
 
--- ClubRig's record over no units (the drive is recorded), its rig holding the given Lasers model if any
-local function clubState(lasersModel: any): any
+-- the show venue a sweep test's rig names: a venue other than ECLIPSE, whose ClubRig keeps its sweep whatever Kit's
+-- engine switch for ECLIPSE (ClubRigLasers' header)
+local SWEEP_VENUE = Kit.ShowVenues.hanmadang.Id
+assert(SWEEP_VENUE ~= EclipseShowNames.Venue, "laser_aims: the sweep tests' venue is ECLIPSE")
+
+-- ClubRig's record over no units (the drive is recorded), its rig holding the given Lasers model if any and naming
+-- venue (nil: unset, the default venue, ECLIPSE) as its show venue
+local function clubState(lasersModel: any, venue: string?): any
 	local aim = LaserAims.club({
 		dim = D.LED_DIM,
 		headMin = D.HEAD_MIN,
@@ -539,6 +552,10 @@ local function clubState(lasersModel: any): any
 			FindFirstChild = function(_self: any, name: string): any
 				eq(name, BuildNames.Rig.Lasers, "the child looked for")
 				return lasersModel
+			end,
+			GetAttribute = function(_self: any, name: string): any
+				eq(name, VenueNames.Attr.Venue, "the attribute read")
+				return venue
 			end,
 		},
 		script = {},
@@ -561,7 +578,7 @@ test(
 	"club rig: the rays pass through its Lasers model, or its script without one; the sweep goes to the drive",
 	function()
 		table.clear(drives)
-		local s = clubState(nil)
+		local s = clubState(nil, SWEEP_VENUE)
 		ClubRigLasers.step(s)
 		eq(s.exclude[1], s.script, "no Lasers model: the script")
 		eq(s.exclude[2], CHARACTERS, "no Lasers model: then the characters")
@@ -571,7 +588,7 @@ test(
 		eq(drives[1].aim, s.fx.laserAim.aim, "the sweep's aim")
 		eq(drives[1].d, s.fx.laserAim.drive, "the sweep's drive")
 		local model = {}
-		s = clubState(model)
+		s = clubState(model, SWEEP_VENUE)
 		ClubRigLasers.step(s)
 		eq(s.exclude[1], model, "with a Lasers model: the model")
 	end
@@ -583,7 +600,7 @@ test(
 	"club raving: no drive and no rays while raving, the fan forgotten, so its transparency is written again",
 	function()
 		table.clear(drives)
-		local s = clubState({})
+		local s = clubState({}, SWEEP_VENUE)
 		ClubRigLasers.step(s)
 		eq(#drives, 1, "lit: one drive")
 		local out = shot()
@@ -613,6 +630,30 @@ test(
 		near(out.t.value, D.LASER_T, "after: the transparency written again")
 	end
 )
+
+-- Catches: ClubRig sweeping ECLIPSE's lasers while the laser engine draws them (brief 55 item 12), so two writers
+-- fight over the stacks' beams; or the switch silencing another venue's sweep.
+test("club engine: ECLIPSE's rig sweeps nothing while Kit's engine sets are live; another venue's sweeps", function()
+	local live = LaserVenueInput.eclipseLive(Kit.ShowVenues[EclipseShowNames.Venue].Rig, Kit.LaserRigNames)
+	table.clear(drives)
+	-- the venue attribute unset (the default venue) and set to ECLIPSE's
+	local entries: { { venue: string? } } = { { venue = nil }, { venue = EclipseShowNames.Venue } }
+	for _, entry in entries do
+		local venue = entry.venue
+		local s = clubState({}, venue)
+		s.fanT = 1
+		ClubRigLasers.step(s)
+		eq(#drives, if live then 0 else 1, "ECLIPSE " .. tostring(venue) .. ": drives")
+		eq(#s.exclude, if live then 0 else 2, "ECLIPSE " .. tostring(venue) .. ": rays")
+		if live then
+			eq(s.fanT, nil, "ECLIPSE " .. tostring(venue) .. ": the fan forgotten")
+		end
+		table.clear(drives)
+	end
+	local s = clubState({}, SWEEP_VENUE)
+	ClubRigLasers.step(s)
+	eq(#drives, 1, "another venue: one drive")
+end)
 
 -- Catches: the rave's lasers casting through the wrong instance, so they stop on their own emitters.
 test("rave and room: the rays pass through the Lasers model, or the fallback without one", function()

@@ -1,17 +1,18 @@
 --!strict
--- Offline tests for the two flash rates (brief 46 item 61), read from Kit: on every track of both venues, normal policy's
--- accepted flashes stay within Show.Flash.MaxRate over any Window; under reduce motion (Show.Flash.CalmRate) none are
--- accepted, RoomShow's strobe is 0 at every sample, and the stadium's laser engine (its drop looks must play) shows no
--- white and no flash. Each track compiles once under normal policy (VenueTrack.compile), shared by those two tests
--- and released after its last read, and its room recompiles for the policy a test reads (VenueTrack.compileRoom, the live
--- toggle); each venue's first track also compiles fresh under reduce motion, with the same assertions. ClubRigLook gives no flash under
--- reduce motion with the Strobe cue, and without it starts at the cap's average at 60, 30 and 24 frames a second, carrying
+-- Offline tests for the two flash rates (brief 55 items 6 and 7), read from Kit: on every track of both venues, normal
+-- policy's accepted flashes on each emitter stand at least 1 / Show.Flash.MaxRate apart; under reduce motion
+-- (Show.Flash.CalmRate) none are accepted, RoomShow's strobe is 0 at every sample, and the stadium's laser engine (its
+-- drop looks must play) shows no white and no flash. Each track compiles once under normal policy (VenueTrack.compile),
+-- shared by those two tests and released after its last read, and its room recompiles for the policy a test reads
+-- (VenueTrack.compileRoom, the live toggle); each venue's first track also compiles fresh under reduce motion, with the
+-- same assertions; a venue on the laser engine names each laser onset's lasers. ClubRigLook gives no flash under reduce
+-- motion with the Strobe cue, and without it starts at the cap's average at 60, 30 and 24 frames a second, carrying
 -- each frame's overshoot, the rises staying on rampGap; STROBE BURST flashes at the cap by its own clock at those frame
 -- rates (its line in the run gives each count, and what a frame longer than FLASH_ON gives), its flashes reach a bar's
 -- strobe light as edges on uneven frames, and it holds lit steady under reduce motion, the stadium's strobes off;
--- VenueLevel.hit gives no strip hit; the comfort pair
--- is recompiled on a live toggle; the fades' floors don't move with the cap; a real RigCache and StadiumLightsCues take the
--- cap's gap; DjScreens' pulse stays on the floor's rate. Run from the repo root:
+-- VenueLevel.hit gives no strip hit; the comfort pair is recompiled on a live toggle; the fades' floors don't move with
+-- the cap; a real RigCache and StadiumLightsCues take the cap's gap; DjScreens' pulse stays on the floor's rate. Run
+-- from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/flash_cap.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumLightsCues.luau studio/club/client/DjScreens.client.luau
 -- The runner passes Kit's source, studio/npc/tests/kit.luau (the Roblox stubs' host) and the five sources in as `...`: four
 -- loaded here behind their DalbitShared requires, and DjScreens.client read as text, as it can't load offline. It prints one line per test and ends with the totals; it exits with an
@@ -249,16 +250,26 @@ for _, venueId in { "eclipse", "hanmadang" } do
 		end
 	end
 
-	test(venueId .. ": normal play's accepted flashes stay within MaxRate over any Window", function()
+	test(venueId .. ": normal play's accepted flashes stand at least 1 / MaxRate apart on each emitter", function()
 		assert(#keys > 0, "no tracks")
-		local allowed = math.floor(flash.MaxRate * flash.Window)
+		local gap = 1 / flash.MaxRate
 		local total = 0
 		for _, key in keys do
 			local room = assert(sharedTrack(key, normalPolicy).room, key)
-			for _, at in room.flash.starts do
-				local count = FlashGuard.count(room.flash, at - flash.Window, at)
-				assert(count <= allowed, key .. ": " .. count .. " within a Window of " .. at)
-				total += 1
+			for emitter, times in FlashGuard.emitterTimes(room.flash) do
+				for k = 2, #times do
+					local apart = times[k] - times[k - 1]
+					assert(apart >= gap, key .. ": " .. emitter .. " flashed " .. apart .. " s apart at " .. times[k])
+				end
+				total += #times
+			end
+			if deps.room.laserHost ~= nil then
+				-- the venue's laser engine (the stadium's, ECLIPSE's while it takes the lasers over) names each onset's
+				-- lasers, so each laser is limited on its own
+				for _, onset in room.onsets[RoomNames.RoomFamily.Lasers] do
+					local named = onset.emitters
+					assert(named ~= nil and #named > 0, key .. ": laser onset " .. onset.id .. " names no laser")
+				end
 			end
 		end
 		assert(total > 0, "no flash was accepted on any track")
@@ -680,9 +691,8 @@ test("DjScreens.client: the screens' pulse keeps the floor's rate", function()
 	assert(string.find(djScreensSrc, line, 1, true) ~= nil, "DjScreens.client reads " .. line)
 end)
 
-test("the rates: both venues read Kit's, the cap over the floor, the built attribute the floor", function()
+test("the rates: both venues read Kit's, the cap over the floor", function()
 	assert(D.FLASH_CAP_RATE > D.FLASH_CALM_RATE, "the cap over the floor")
-	eq(D.FLASH_MAX_RATE, D.FLASH_CALM_RATE, "the built attribute's value")
 	for id, venue in Kit.ShowVenues do
 		local flash = venue.Show.Flash
 		eq(flash.MaxRate, D.FLASH_CAP_RATE, id .. " MaxRate")

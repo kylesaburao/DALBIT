@@ -1,7 +1,8 @@
 --!strict
 -- The laser rig's plan data as the contract's records (brief 51 item 62; RigTypes): the stadium's Fixtures rows and
--- Anchors, and ECLIPSE's anchor tuples. Pure Luau, no Roblox API, no Kit: the venue's Rig and Kit.LaserRigNames are
--- passed in.
+-- Anchors, and ECLIPSE's emitter and anchor tuples. Pure Luau, no Roblox API, no Kit: the venue's Rig and
+-- Kit.LaserRigNames are passed in. ECLIPSE's mirror partners are the plan's (each tuple's partner place,
+-- render_plan.py's).
 --   RigRows.stadium(production, rig, names, warn) -> { Emitter }
 --     one Emitter per laser row of production.Fixtures (Family the plan's Names.Family.Laser), in the rows' order: set
 --     the row's Set (nil: names.Set.Towers), cluster the row's Cluster (nil: its Zone), yaw and tilt the row's in
@@ -16,6 +17,19 @@
 --     are laid out for Round
 --   RigRows.stadiumAnchors(anchors) -> Anchors
 --     the plan's Production.Anchors as the engine's record, azimuths in radians
+--   RigRows.eclipse(plan, rig, names, warn) -> { Emitter }
+--     one Emitter per tuple of ECLIPSE's sets (CLUB_LASERS_BOOTH, then CLUB_LASERS_WALL, then the stacks' CLUB_LASERS:
+--     brief 55 item 12), in the plan's order: id RigRows.eclipseId(set, place), cluster by the set's Cluster rule (Set:
+--     the set's name; Wall: the set's name and the tuple's face), tilt level (every lens is built level), aim, beams and
+--     stage the set's. A booth or wall tuple's yaw is its own in radians and its partner the id of its partner place. A
+--     stack's lens stands at its set's Lens over the club's floor (the tuples' datum), facing the floor's centre
+--     (CLUB_LASER_FLOOR, as the build turns it), its partner the stack nearest its mirror image across the line through
+--     the stage point and the floor's centre (the venue's Across rule, render_plan.py's laser_partners). A set the plan
+--     lacks gives none, warned; a tuple not in its set's layout, or whose set the rig lacks or can't cluster, is left
+--     out, warned with its id; a partner that isn't mutual is dropped, warned; the stacks with no stage or floor anchor,
+--     or a stacks set with no Lens, are left out, warned
+--   RigRows.eclipseId(set, place) -> string
+--     an ECLIPSE emitter's id: its set's name and its place in the set's list
 --   RigRows.eclipseAnchors(plan, warn) -> Anchors?
 --     ECLIPSE's CLUB_LASER_* tuples as the engine's record; nil, warned once, while the plan lacks any of them
 -- warn is a ClubWarn (ClubWarn.new("RigRows", ...)), which names the module and says each reason once per detail.
@@ -44,12 +58,12 @@ export type PairRow = { BindingKey: string, Pylon: number, Aim: string, Position
 local RING = 0
 local KEY_JOIN = "|"
 
--- the laser rows, each read with the new sets' fields
+-- the laser rows
 local function laserRows(production: RigTypes.StadiumProduction): { RigTypes.StadiumRow }
 	local rows: { RigTypes.StadiumRow } = {}
 	for _, row in production.Fixtures do
 		if row.Family == production.Names.Family.Laser then
-			table.insert(rows, row :: RigTypes.StadiumRow)
+			table.insert(rows, row)
 		end
 	end
 	return rows
@@ -210,6 +224,160 @@ end
 
 local function tuplePoint(t: { number }): Point
 	return { x = t[TUPLE.X], y = t[TUPLE.Y], z = t[TUPLE.Z] }
+end
+
+function RigRows.eclipseId(set: string, place: number): string
+	return set .. tostring(place)
+end
+
+-- a tuple's cluster key by its set's Cluster rule; nil for a rule ECLIPSE's tuples can't key
+local function eclipseCluster(set: string, rule: string, row: { number }, names: RigTypes.KitNames): string?
+	if rule == names.Cluster.Set then
+		return set
+	elseif rule == names.Cluster.Wall and row[TUPLE.Face] ~= nil then
+		return set .. tostring(row[TUPLE.Face])
+	end
+	return nil
+end
+
+-- the id of a tuple's mirror partner: its partner place's, when that tuple names this one back
+local function eclipsePartner(set: string, rows: { { number } }, place: number, warn: Warn): string?
+	local p = rows[place][TUPLE.Partner]
+	local back = if rows[p] ~= nil then rows[p][TUPLE.Partner] else nil
+	if back ~= place then
+		warn("an ECLIPSE laser's mirror partner isn't mutual; it mirrors nothing", RigRows.eclipseId(set, place))
+		return nil
+	end
+	return RigRows.eclipseId(set, p)
+end
+
+-- one set's tuples (each `width` places long) as emitters, appended to out
+local function eclipseSet(
+	setName: string,
+	rows: { { number } },
+	width: number,
+	rig: RigTypes.KitRig,
+	names: RigTypes.KitNames,
+	warn: Warn,
+	out: { Emitter }
+)
+	local set = rig.Sets[setName]
+	for place, row in rows do
+		local id = RigRows.eclipseId(setName, place)
+		local cluster = if set ~= nil then eclipseCluster(setName, set.Cluster, row, names) else nil
+		if set == nil or set.Aim == nil or cluster == nil then
+			warn("an ECLIPSE laser's set is missing from the Rig, has no aim or can't cluster it; it is left out", id)
+		elseif #row ~= width then
+			warn("an ECLIPSE laser tuple isn't its set's layout; it is left out", id)
+		else
+			table.insert(out, {
+				id = id,
+				set = setName,
+				cluster = cluster,
+				position = tuplePoint(row),
+				yaw = math.rad(row[TUPLE.Yaw]),
+				tilt = 0,
+				aim = set.Aim,
+				beams = set.Beams,
+				partner = eclipsePartner(setName, rows, place, warn),
+				stage = set.Stage,
+			})
+		end
+	end
+end
+
+-- (x, y) reflected across the line through a and b
+local function across(a: { number }, b: { number }, x: number, y: number): (number, number)
+	local ux, uy = b[TUPLE.X] - a[TUPLE.X], b[TUPLE.Y] - a[TUPLE.Y]
+	local len = math.sqrt(ux * ux + uy * uy)
+	ux, uy = ux / len, uy / len
+	local t = (x - a[TUPLE.X]) * ux + (y - a[TUPLE.Y]) * uy
+	local fx, fy = a[TUPLE.X] + t * ux, a[TUPLE.Y] + t * uy
+	return 2 * fx - x, 2 * fy - y
+end
+
+-- each stack's place's mirror partner: the stack nearest its mirror image (render_plan.py's laser_partners)
+local function stackPartners(rows: { { number } }, stage: { number }, floor: { number }): { number }
+	local out: { number } = {}
+	for place, q in rows do
+		local mx, my = across(stage, floor, q[TUPLE.X], q[TUPLE.Y])
+		local best, bestD = place, math.huge
+		for k, r in rows do
+			local d = (r[TUPLE.X] - mx) ^ 2 + (r[TUPLE.Y] - my) ^ 2
+			if d < bestD then
+				best, bestD = k, d
+			end
+		end
+		out[place] = best
+	end
+	return out
+end
+
+-- the stacks (CLUB_LASERS: x and y only) as emitters, appended to out
+local function eclipseStacks(
+	plan: RigTypes.EclipsePlan,
+	rig: RigTypes.KitRig,
+	names: RigTypes.KitNames,
+	warn: Warn,
+	out: { Emitter }
+)
+	local setName = names.Set.Stacks
+	local set = rig.Sets[setName]
+	local stage, floor = plan.CLUB_LASER_STAGE, plan.CLUB_LASER_FLOOR
+	local lens = if set ~= nil then set.Lens else nil
+	local cluster = if set ~= nil then eclipseCluster(setName, set.Cluster, {}, names) else nil
+	if set == nil or set.Aim == nil or lens == nil or cluster == nil or stage == nil or floor == nil then
+		warn("ECLIPSE's stacks have no set with an aim, Lens and cluster, or no stage and floor anchors; left out")
+		return
+	end
+	local rows = plan.CLUB_LASERS
+	local partners = stackPartners(rows, stage, floor)
+	for place, q in rows do
+		local x, y = q[TUPLE.X], q[TUPLE.Y]
+		local p = partners[place]
+		local mutual = partners[p] == place and p ~= place
+		if not mutual then
+			warn(
+				"an ECLIPSE laser's mirror partner isn't mutual; it mirrors nothing",
+				RigRows.eclipseId(setName, place)
+			)
+		end
+		table.insert(out, {
+			id = RigRows.eclipseId(setName, place),
+			set = setName,
+			cluster = cluster,
+			position = { x = x, y = y, z = lens },
+			yaw = math.atan2(floor[TUPLE.Y] - y, floor[TUPLE.X] - x),
+			tilt = 0,
+			aim = set.Aim,
+			beams = set.Beams,
+			partner = if mutual then RigRows.eclipseId(setName, p) else nil,
+			stage = set.Stage,
+		})
+	end
+end
+
+function RigRows.eclipse(
+	plan: RigTypes.EclipsePlan,
+	rig: RigTypes.KitRig,
+	names: RigTypes.KitNames,
+	warn: Warn
+): { Emitter }
+	local out: { Emitter } = {}
+	local lists = {
+		{ set = names.Set.Booth, rows = plan.CLUB_LASERS_BOOTH, width = TUPLE.Partner },
+		{ set = names.Set.Walls, rows = plan.CLUB_LASERS_WALL, width = TUPLE.Face },
+	}
+	for _, list in lists do
+		local rows = list.rows
+		if rows == nil then
+			warn("ECLIPSE's plan has no tuples for a laser set yet; it has no emitters", list.set)
+		else
+			eclipseSet(list.set, rows, list.width, rig, names, warn, out)
+		end
+	end
+	eclipseStacks(plan, rig, names, warn, out)
+	return out
 end
 
 function RigRows.eclipseAnchors(plan: RigTypes.EclipsePlan, warn: Warn): Anchors?

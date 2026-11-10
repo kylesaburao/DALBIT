@@ -23,6 +23,11 @@ API
         than LIT_MIN_RUN is left out. Its parts go in chunk CHUNK_RING_LINES under report's Frame, and report's chunks
         gain that chunk.
     underside_segments(ring, pieces, k, clear) -> (yaw, [(centre, length)]): piece k's underside line runs.
+    post_rows(report, tables, posts) -> [Parts indices]
+        The live laser sets' posts (seoul_production_laserrows.live's Posts: {Id, Position (the foot's x, y, z), Yaw,
+        Top, Side}), each one box Side square turned Yaw, from its foot up to its Top, in the structural finish, Meta
+        role LASER_POST (its Id's), in chunk CHUNK_LASER_POSTS under report's Frame, flagged as the steel; report's
+        chunks gain that chunk. Written before the fixtures, so each post is the MOUNT_TOP its laser stands on.
     free_runs(start, end, cuts, min_run) -> [(lo, hi)]: the stretches of start..end left between the cuts [(lo, hi)],
         each at least min_run long, in order.
     carrier_corners(row) -> a PA carrier row's (Rig.Pa[n].Carrier) part's corners, as rows() writes it.
@@ -218,6 +223,8 @@ CHUNK_RINGS = "Rings"
 CHUNK_CROSS = "CrossMembers"
 CHUNK_PA = "PaSteel"
 CHUNK_RING_LINES = "RingLines"
+CHUNK_LASER_POSTS = "LaserPosts"
+LASER_POST = "laser_post"  # a laser post's Meta role: seoul_production_laserrows' POST_ID, seoul_production_rows' tops
 CHUNK_SEP = "_"
 
 # The PA carriers' rams (seoul_production_rams writes them into CHUNK_PA): each part's Meta component, and the attributes
@@ -810,6 +817,22 @@ def rows(rs, tables):
     report["frame"] = frame
     report["lowestChordZ"], report["lowestChordUnder"] = (None, None) if low is None else low
     return report
+
+
+def post_rows(report, tables, posts):
+    """The module docstring's post_rows."""
+    fin = _finishes(tables)[0][MATERIAL_STRUCTURAL]
+    chunks, out = report["writer"], []
+    for post in posts:
+        x, y, foot = post["Position"]
+        top, side = post["Top"], post["Side"]
+        if top <= foot:
+            raise ValueError("seoul_production_rig: post %s's top %r isn't over its foot %r" % (post["Id"], top, foot))
+        spec = _spec(sr.SHAPE_BOX, (x, y, (foot + top) / 2), (side, side, top - foot), post["Yaw"], finish=fin,
+                     flags=FLAGS_STEEL)
+        out += chunks.write(CHUNK_LASER_POSTS, post["Id"], [spec])
+    report["chunks"] = [(m, name, chunks.rs.parts_in(m)) for m, name in chunks.listed]
+    return out
 
 
 def _near_underside(ring, corners):
