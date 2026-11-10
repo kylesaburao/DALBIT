@@ -25,7 +25,6 @@ local function check(ok: boolean, what: string)
 end
 
 local P = SeoulPlan.Production
-local LASERS = 72
 local KEPT = 1
 -- the share of a turn that splits the bowl into its two mirrored halves
 local HALF_TURN = 0.5
@@ -71,7 +70,7 @@ do
 		round = round and math.abs(radius(a) - radius(b)) < 0.01
 		opposite = opposite and sideOf(a) == -sideOf(b)
 	end
-	check(count == LASERS and #list == LASERS, `every laser has a partner, no other row has ({count})`)
+	check(count == #list and #list > 0, `every laser has a partner, no other row has ({count} of {#list})`)
 	check(mutual, "partners name each other")
 	check(class and height, "partners share a class and a height")
 	check(round, "partners stand at one radius")

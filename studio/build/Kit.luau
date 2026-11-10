@@ -2233,6 +2233,11 @@ Kit.Detail = {
 	LASER_SWEEP = 20,       -- degrees the fan sweeps either way of its aim
 	LASER_PERIOD = 5,       -- seconds: one sweep and back
 	LASER_STAND = 0.3,      -- stand post section, should an emitter's lens need raising to LASER_MIN_Z
+	-- the laser engine's units' mounts (brief 55 items 10, 11 and 14; Build/ClubLasers): the booth's slim black bar
+	-- between the speaker stacks' tops, its four lasers hung under it on hang bolts; the north glass's pendants and the
+	-- west wall's and south partition's stand-off brackets take the halo's hanger and clamp values
+	LASER_BAR_W = 0.3, -- the booth bar's section: across
+	LASER_BAR_H = 0.3, -- and deep, its top level with the stacks' tops
 	-- haze machines (Plan.CLUB_HAZE_FLOOR, Plan.CLUB_HAZE): visible units with at most a very faint haze (default texture)
 	HAZE_L = 1.4,           -- body length (along its aim)
 	HAZE_W = 0.8,           -- body width
@@ -2575,9 +2580,6 @@ do
 end
 -- The plaque's text is as sharp as the wordmark's.
 Kit.Detail.PLAQUE_PPS = Kit.Detail.WORDMARK_PPS
--- The attribute Build writes on the built rig (ClubRig's FlashMaxRate). Only that built attribute reads this; no live
--- code reads either, the live caps being FLASH_CAP_RATE and FLASH_CALM_RATE themselves.
-Kit.Detail.FLASH_MAX_RATE = Kit.Detail.FLASH_CALM_RATE
 -- The seconds the lasers' fan (and the heads' burst opening) fades out over after a burst ends: half the motion's
 -- smoothing (the user: 0.75 s, so the lasers show about 32% of the set at the same burst rate); never under the floor's
 -- gap (1 / FLASH_CALM_RATE), so it never reads as a flash.
@@ -2598,6 +2600,13 @@ Kit.Detail.LASER_RISE = math.deg(math.atan2(Plan.Z_LOWER_CEIL - Plan.DJ_PLINTH -
 -- glass, floor to ceiling), so a ray that hits nothing still ends inside the club.
 Kit.Detail.LASER_MAX_REACH = Vector3.new(Plan.PLATE - Plan.GLASS_IN - Plan.INT_X - Plan.INT_WALL,
 	Plan.PLATE - Plan.GLASS_IN - Plan.PARTITION_Y - Plan.PARTITION_T, Plan.Z_LOWER_CEIL - Plan.Z_LOWER).Magnitude
+-- A wall laser's unit stands Plan.CLUB_LASER_STANDOFF off its wall from its lens's centre (Build/ClubLasers puts the
+-- lens there): its length behind the lens (the emitter and half the lens) leaves its back clear of the deeper acoustic
+-- panels (twice ACOUSTIC_D) on the west wall, so a bracket holds it just off them.
+assert(
+	Plan.CLUB_LASER_STANDOFF - Kit.Detail.LASER_L - Kit.Detail.CLUB_LINE / 2 > 2 * Kit.Detail.ACOUSTIC_D,
+	"Kit: a wall laser's back reaches the acoustic panels (Plan.CLUB_LASER_STANDOFF)"
+)
 -- The colour wash (item 17). A head's reach at rest: its light dies out at the pit floor (straight down from the
 -- rig's lowest point), so it rims heads and shoulders from above and leaves the floor dark.
 Kit.Detail.WASH_RANGE = Plan.CLUB_RIG_MIN_Z - (Plan.Z_LOWER - Plan.PIT_DEPTH)
@@ -8439,7 +8448,8 @@ do
 	end
 	-- Each venue's laser rig as data (brief 51 items 43 to 45, 58, 62, 69 and 70; the contract's types and the plan rows
 	-- are studio/club/client/RigTypes.luau's). Kit holds the names, counts, rules and windows; the plan generators emit
-	-- every position (the stadium's SeoulShowPlan rows and Anchors, ECLIPSE's Plan tuples). No live code reads Rig yet.
+	-- every position (the stadium's SeoulShowPlan rows and Anchors, ECLIPSE's Plan tuples). The laser engine reads it
+	-- (LaserVenueInput).
 	--   Sets      -- by Kit.LaserRigNames.Set: Count (nil for today's sets, whose plan rows are their count), Aim (the
 	--             -- set's aim class; nil where each row carries its own), Cluster (a LaserRigNames.Cluster rule), Beams
 	--             -- (rays in each fan), Live (the generator emits the set's rows only while true: at the set's
@@ -8505,7 +8515,7 @@ do
 				Aim = RIG.Aim.Deck,
 				Cluster = RIG.Cluster.Half,
 				Beams = FAN_BEAMS,
-				Live = false,
+				Live = true,
 				Stage = true,
 				On = RIG.On.Deck,
 				Slot = STADIUM_CENTRE_SLOT,
@@ -8548,13 +8558,13 @@ do
 				High = TOWERS_SPEAKER_HIGH,
 			}),
 			-- a deck lens aims outward and up only. Pan: item 84's sweep either side of its yaw.
-			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value at the plan's
-			-- precision (seoul_production_laserrows' Centre rule; its rig check holds Kit to it): the radial line from
-			-- a lens (midway between the DJs' walk and the parapet, its underside at the parapet's top) to the
-			-- clearance plane (Clearance.OverFloor) at the floor's inner edge, the podium's; an outward beam never
-			-- crosses the DJs' walk, inside the lenses. High: steep, for the star and the roof's sunburst and vortex
-			-- through the ring rig's gaps
-			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 46.428, High = 80 }),
+			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value on the plan's
+			-- precision grid, rounded up (seoul_production_laserrows.lowest_on_grid; its rig check holds Kit to it): the
+			-- radial line from a lens (midway between the DJs' walk and the parapet, the unit standing on its post at the
+			-- parapet's top, brief 55 item 24) to the clearance plane (Clearance.OverFloor) at the floor's inner edge, the
+			-- podium's; an outward beam never crosses the DJs' walk, inside the lenses. High: steep, for the star and the
+			-- roof's sunburst and vortex through the ring rig's gaps
+			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 28.548, High = 80 }),
 			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
 			-- the bowl's centre reaches the floor's rim on both sides. Low: item 69's clearance rule (laser_aim_windows):
 			-- the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt whose ray stays at or
@@ -8586,16 +8596,20 @@ do
 		STACK_LENS >= ECLIPSE_OVER_FLOOR and STACK_LENS < ECLIPSE_UNDER,
 		"Kit: the stacks' lens is outside ECLIPSE's clearance band"
 	)
-	-- a stack beam's longest run in plan: from either stack to the club box's farthest corner (the west wall's face,
-	-- the partition's face, the glass lines), so the rise or dip over it bounds every beam's over the room
-	local stackReach = 0
-	for _, q in Plan.CLUB_LASERS do
-		for _, x in { Plan.INT_X + Plan.INT_WALL, Plan.PLATE - Plan.GLASS_IN } do
-			for _, y in { Plan.PARTITION_Y + Plan.PARTITION_T, Plan.PLATE - Plan.GLASS_IN } do
-				stackReach = math.max(stackReach, math.sqrt((x - q[1]) ^ 2 + (y - q[2]) ^ 2))
-			end
-		end
-	end
+	-- ECLIPSE's windows (brief 51 items 69, 89, 93 and 94; brief 55 items 5 and 12), each derived and asserted by
+	-- studio/club/tests/show/laser_aim_windows.luau (its derivation: tests/show/fixtures/laseraims.luau) with every set
+	-- live. Pan: the front half a laser draws (item 93), a quarter turn either side of its built yaw. High: the highest
+	-- elevation any shape on the menu asks of the class's lenses (item 94), written to six decimals and rounded up so the
+	-- highest aim stays inside the window: Booth the tunnel (Booth3), Stack the tunnel (Stacks2), Sheet the roll (Walls4)
+	-- with the overhead rig's Under cap left off (Under's cap binds the capped derivation, so no exact capped High exists;
+	-- the uncapped maximum is the widest any target asks, which is safe). The stacks' Low: item 69's clearance for their
+	-- one lens height (Lens), the dip whose ray reaches the plane at the halo's farthest point in front of the lens
+	-- (Stacks2's, the stacks mirrored), written the same way
+	local ECLIPSE_PAN = 90
+	local BOOTH_HIGH = 57.970603
+	local SHEET_HIGH = 21.410038
+	local STACK_LOW = -1.17741
+	local STACK_HIGH = 25.110535
 	local ECLIPSE_RIG = table.freeze({
 		Sets = table.freeze({
 			-- today's two lasers on the DJ's speaker stacks (Plan.CLUB_LASERS), as built
@@ -8616,7 +8630,7 @@ do
 				Aim = RIG.Aim.Booth,
 				Cluster = RIG.Cluster.Set,
 				Beams = FAN_BEAMS,
-				Live = false,
+				Live = true,
 				Stage = false,
 				On = RIG.On.Booth,
 				LensMin = ECLIPSE_OVER_FLOOR,
@@ -8629,40 +8643,22 @@ do
 				Aim = RIG.Aim.Sheet,
 				Cluster = RIG.Cluster.Wall,
 				Beams = FAN_BEAMS,
-				Live = false,
+				Live = true,
 				Stage = false,
 				On = RIG.On.Walls,
 				LensMin = ECLIPSE_OVER_FLOOR,
 			}),
 		}),
 		Aims = table.freeze({
-			-- the stacks' scan stays in the clearance band (the director's call, item 69): Pan, the sweep either way;
-			-- High, the tilt that reaches the halo's underside only at the farthest corner (stackReach); Low, the dip
-			-- that reaches OverFloor only there. The whole window lies under LASER_RISE, the built fan's lowest tilt,
-			-- which lifts a beam over a standing head on the climbable tops by the west wall before it gets there
-			[RIG.Aim.Stack] = table.freeze({
-				Pan = Kit.Detail.LASER_SWEEP,
-				Low = -math.deg(math.atan2(STACK_LENS - ECLIPSE_OVER_FLOOR, stackReach)),
-				High = math.deg(math.atan2(ECLIPSE_UNDER - STACK_LENS, stackReach)),
-			}),
-			-- the booth's lenses face the floor. Pan: the dance floor's half width seen from the LED wall, so the fans
-			-- reach the floor's sides; Low: item 69's clearance rule (laser_aim_windows): the lowest lens stands at the
-			-- clearance plane (LensMin), so level is the lowest tilt whose ray stays at or over it; High: up to the star's
-			-- point over the booth
-			[RIG.Aim.Booth] = table.freeze({
-				Pan = math.deg(
-					math.atan2(
-						(Plan.DANCE[4] - Plan.DANCE[2]) / 2,
-						Plan.CLUB_LED_WALL[1] - (Plan.DANCE[1] + Plan.DANCE[3]) / 2
-					)
-				),
-				Low = 0,
-				High = 45,
-			}),
-			-- a wall's lenses throw sheets across the floor. Pan: a third of a turn either side reaches the floor's ends
-			-- from a side wall; Low: item 69's clearance rule (laser_aim_windows), level from a lens at the plane (LensMin);
-			-- High: the stacks' highest tilt, as the low ceiling allows
-			[RIG.Aim.Sheet] = table.freeze({ Pan = 60, Low = 0, High = Kit.Detail.LASER_TILT }),
+			-- the stacks' lenses, once they join the engine (brief 55 item 12): ECLIPSE's windows above
+			[RIG.Aim.Stack] = table.freeze({ Pan = ECLIPSE_PAN, Low = STACK_LOW, High = STACK_HIGH }),
+			-- the booth's lenses face the floor. Pan and High: ECLIPSE's windows above; Low: item 69's clearance rule
+			-- (laser_aim_windows): the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt
+			-- whose ray stays at or over it
+			[RIG.Aim.Booth] = table.freeze({ Pan = ECLIPSE_PAN, Low = 0, High = BOOTH_HIGH }),
+			-- a wall's lenses throw sheets across the floor. Pan and High: ECLIPSE's windows above; Low: item 69's
+			-- clearance rule (laser_aim_windows), level from a lens at the plane (LensMin)
+			[RIG.Aim.Sheet] = table.freeze({ Pan = ECLIPSE_PAN, Low = 0, High = SHEET_HIGH }),
 		}),
 		Mirror = table.freeze({ Rule = RIG.Mirror.Across, Default = true }),
 		Clearance = table.freeze({ OverFloor = ECLIPSE_OVER_FLOOR, Under = ECLIPSE_UNDER }),
@@ -9188,8 +9184,9 @@ Kit.StadiumLedPatterns = table.freeze({
 	-- FlashRise (halfway from the rest to the peak)
 	FlashFrom = Kit.Detail.LED_BASE,
 	FlashRise = (Kit.Detail.LED_BASE + Kit.Detail.LED_PEAK) / 2,
-	-- a room row whose levels over every ring run's samples lie within this spread is flat (one level round the bowl):
-	-- the ring runs play their patterns instead, and the room's levels stay on the walls, bars and reveals
+	-- a room row whose ring runs' means (each run's samples averaged) lie within this spread is flat, alike round the bowl
+	-- (as a path field paints every run): the ring runs play their patterns instead, and the room's levels stay on the
+	-- walls, bars and reveals
 	FlatSpread = 0.02,
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are

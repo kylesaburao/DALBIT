@@ -26,6 +26,7 @@ local Build = {
 	Fitout = require(script.Fitout),
 	Props = require(script.Props),
 	Club = require(script.Club),
+	ClubLasers = require(script.ClubLasers),
 	Dining = require(script.Dining),
 	Hall = require(script.Hall),
 	Service = require(script.Service),
@@ -3558,7 +3559,8 @@ end
 -- heads and strobes on its rings, the corona (Plan.CORONA) flush under the ceiling round it with its lights
 -- (Plan.CORONA_LIGHTS), the colour wash's haze over the pit (item 17: Wash, its band HAZE_WASH_LO to _HI), the
 -- line arrays on their cables aimed at the pit centre, the LED wall behind the DJ and
--- the console's LED face, the lasers on the DJ stacks fanned toward the pit centre (built dark), the north
+-- the console's LED face, the lasers (built dark: the laser engine's on their mounts once its sets are live, else
+-- the two on the DJ stacks fanned toward the pit centre), the north
 -- glass's LED lines, and the ClubRig motion script (driven by the club's set, so Systems.Sound comes first;
 -- breathing the halo's glow with the set's swell and the corona's with the halo's; firing the lasers on bursts;
 -- sweeping the VIP ledge with the heads marked Vip; reaching the door's leak through the ObjectValue Door and the VIP
@@ -3682,10 +3684,18 @@ local function clubRig(f)
 	Club.ledWall(m, "y", console[2] + D.KICK_D, console[4] - D.KICK_D, console[1], -1, zP + D.KICK_H,
 		zConsole - D.GLOW_W - D.LED_GAP, D.LED_FACE_PANEL)
 	flush(rig)
-	m, flush = Kit.chunk("Lasers")
-	for i, q in Plan.CLUB_LASERS do
-		Club.laser("Laser_" .. i, q[1], q[2], zP + Plan.SPEAKER_H, Club.toward(q[1], q[2], pitX, pitY), clubBox,
-			D.LASER_MIN_Z, zC).Parent = m
+	-- the lasers: the laser engine's twelve on their mounts (Build/ClubLasers) once Kit's Booth and Walls sets are both
+	-- live (the rule LaserVenueInput.eclipseLive reads), else today's two on the stacks for ClubRig's sweep
+	local laserSets, laserSet = Kit.ShowVenues.eclipse.Rig.Sets, Kit.LaserRigNames.Set
+	if laserSets[laserSet.Booth].Live and laserSets[laserSet.Walls].Live then
+		m, flush = Kit.chunk(RN.EngineLasers)
+		Build.ClubLasers.eclipse(m, zP + Plan.SPEAKER_H, zC)
+	else
+		m, flush = Kit.chunk(RN.Lasers)
+		for i, q in Plan.CLUB_LASERS do
+			Club.laser("Laser_" .. i, q[1], q[2], zP + Plan.SPEAKER_H, Club.toward(q[1], q[2], pitX, pitY), clubBox,
+				D.LASER_MIN_Z, zC).Parent = m
+		end
 	end
 	flush(rig)
 	-- the north glass's mullions and sill along ECLIPSE, from its west wall to the east glass's sill
@@ -3739,7 +3749,7 @@ local function clubRig(f)
 		HazeBrightness = D.HAZE_WASH_BRIGHTNESS, BeamCoreW = D.BEAM_CORE_W, HazeBurst = D.HAZE_WASH_BURST,
 		BeamSoft = D.HEAD_BEAM_SOFT, BeamSwell = D.HEAD_BEAM_SWELL, BeamEase = D.HEAD_BEAM_EASE,
 		ParBrightness = Kit.Light.ClubPar.Brightness, BeamCapLength = D.BEAM_CAP_LEN, BeamFadeSteps = D.BEAM_FADE_STEPS,
-		FlashMaxRate = D.FLASH_MAX_RATE, FlashOn = D.FLASH_ON, StrobeBrightness = Kit.Light.ClubStrobe.Brightness,
+		FlashOn = D.FLASH_ON, StrobeBrightness = Kit.Light.ClubStrobe.Brightness,
 		LevelSmooth = D.LEVEL_SMOOTH, PeakFall = D.CLUB_PEAK_FALL, Quiet = D.CLUB_QUIET, DropFast = D.DROP_FAST,
 		DropSlow = D.DROP_SLOW, DropRatio = D.DROP_RATIO, DropTime = D.DROP_TIME, DropCooldown = D.DROP_COOLDOWN,
 		Dim = D.LED_DIM, LedMode = D.LED_MODE, LedWave = D.LED_WAVE, LedBrightness = Kit.Light.ClubLedWall.Brightness,

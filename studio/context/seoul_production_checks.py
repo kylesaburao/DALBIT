@@ -152,6 +152,7 @@ def _check_fixtures(ctx, prod):
     out.append((all(1 <= f["Sector"] <= SECTOR_COUNT for f in fx), "every fixture's Sector in 1..%d" % SECTOR_COUNT))
     known = set(_built_ids(prod)) | {o["id"] for r in (Role.REVEAL,) for o in ctx.role(r)}
     known.add(WASH_MOUNT_ID)
+    known |= {p["Id"] for p in RC["LR"]["live"](ctx, prod)["Posts"]}  # the live sets' posts: built rows, no table
     bad = sorted({f["Mount"] for f in fx if f["Mount"] not in known})
     out.append((not bad, "every fixture's Mount an existing member%s" % (": " + ", ".join(bad[:5]) if bad else "")))
     refs = [f["Id"] for f in fx if f["Family"] in REFERENCE_FAMILIES and f["Id"] not in known]
