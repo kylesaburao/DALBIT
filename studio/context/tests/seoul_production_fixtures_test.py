@@ -5,7 +5,9 @@ the Rig model (no show names: the Luau side applies them), the group models, eac
 the heads' Pan and Tilt pivots, every light, beam and emitter dark, the beams' Kit transparencies, the lasers' beams
 never under LaserMinZ (by seoul_rows' own transform), the haze emitter, the non-show tags, every part's Meta and the
 per-model part cap, every fixture's mount part touching its mount (a hung unit at its full size, its clamp or arms
-taking up the room past hang_reach), and the rows it refuses. Prints FAIL per failed check and one
+taking up the room past hang_reach), a post laser standing on its post's top (MOUNT_TOP: its flange exactly on the
+top at standing_rise, a stage set's lens under LaserMinZ built only when the set is in StageSets), and the rows it
+refuses. Prints FAIL per failed check and one
 DONE line with the parts per family; exits nonzero on a failure. Run from the repo root:
     python3 studio/context/tests/seoul_production_fixtures_test.py
 """
@@ -354,6 +356,52 @@ def test_parts(rs, t, tables):
     check("every part is named", names == set(range(1, len(t[sr.KEY_PARTS]) + 1)))
 
 
+POST_TOP, POST_SIDE, POST_TILT = 12, 2, 28  # a deck post's top under LaserMinZ, its section and its laser's tilt
+POST_SET = "Centre"
+
+
+def post_mock(stage):
+    """The mock with one more laser, of a stage set, standing on a post whose top is under LaserMinZ."""
+    tables = mock()
+    size = (2.4, 2.9, 1.5)
+    z = POST_TOP + spf.standing_rise(size, POST_TILT)
+    row = fixture(9, "Laser", "ring", (-50, 50, z), 45, POST_TILT, size, "Laser2")
+    row["Set"] = POST_SET
+    tables["Fixtures"].append(row)
+    tables["Mounts"]["mock.mount.009"] = {"Kind": spf.MOUNT_TOP, "Corners": box_corners(
+        (-50, 50, POST_TOP / 2), (POST_SIDE, POST_SIDE, POST_TOP), 45)}
+    if stage:
+        tables["StageSets"] = [POST_SET]
+    return tables
+
+
+def test_post_laser():
+    tables = post_mock(True)
+    _, _, t = build(tables)
+    names = {n[0]: n[1] for n in t[sr.KEY_PART_NAMES]}
+    sub = subtree(t, models_named(t, "Laser2")[0])
+    surface = tables["Mounts"]["mock.mount.009"]
+    role = spf.MOUNT_PART[("Laser", spf.MOUNT_TOP)]
+    flange = [r for i, r in enumerate(t[sr.KEY_PARTS], 1)
+              if r[col(sr.KEY_PARTS, "model")] in sub and names.get(i) == role]
+    gaps = [spf.mount_gap(r, surface) for r in flange]
+    check("a post laser's flange sits exactly on its post's top at standing_rise", len(flange) == 1 and max(gaps) < TOL,
+          repr(gaps))
+    walls = [i for i in range(1, len(t[sr.KEY_PARTS]) + 1)
+             if t[sr.KEY_PARTS][i - 1][col(sr.KEY_PARTS, "model")] in sub and names.get(i) == spf.PART["WALL_PLATE"]]
+    check("a post laser has no wall bracket", len(walls) == 0, repr(walls))
+    high = post_mock(True)
+    high["Fixtures"][-1]["Position"]["z"] += 0.1
+    _, _, th = build(high)
+    sub_h = subtree(th, models_named(th, "Laser2")[0])
+    names_h = {n[0]: n[1] for n in th[sr.KEY_PART_NAMES]}
+    off = [spf.mount_gap(r, high["Mounts"]["mock.mount.009"]) for i, r in enumerate(th[sr.KEY_PARTS], 1)
+           if r[col(sr.KEY_PARTS, "model")] in sub_h and names_h.get(i) == role]
+    check("a post laser over its standing_rise reads as off its top", len(off) == 1 and abs(off[0] - 0.1) < TOL,
+          repr(off))
+    check("a stage set's lens under LaserMinZ is refused when the set isn't in StageSets", raises(post_mock(False)))
+
+
 def test_refusals():
     tilted = mock()
     tilted["Fixtures"][0]["Tilt"] = -80
@@ -381,6 +429,7 @@ def main():
     test_mounts(t, out, tables)
     test_refusals()
     test_mount_refusals()
+    test_post_laser()
     counts = ", ".join("%s %s" % (k, "/".join(str(n) for n in v)) for k, v in out["PartsByFamily"].items())
     print("DONE %s seoul_production_fixtures, %d failed; parts per unit: %s"
           % ("FAIL" if failures else "PASS", len(failures), counts))

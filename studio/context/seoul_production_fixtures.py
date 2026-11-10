@@ -16,9 +16,12 @@ API
     laser_ray(position, yaw, elevation, reach, min_z) -> (unit direction, length)   one built beam: from its lens along
         that plan yaw and elevation, clipped so it never drops below min_z.
     laser_rays(position, yaw, tilt, fan, rise, reach, min_z) -> [(unit direction, length)]   a laser row's built beams.
+    standing_rise(size, tilt) -> how far a laser of that Size standing on a top mount (MOUNT_TOP) at that Tilt holds
+        its Position over the mount's top: the flange, the base, the arms' reach and the body's tilt about its hubs.
     Mounts (in tables): {mount id: surface}, the surface each fixture's Mount offers, built by the caller from what
         the section builds before the fixtures: {"Kind": MOUNT_UNDERSIDE, "Z": z} (a ring band's underside),
-        {"Kind": MOUNT_BOX, "Corners": the member part's 8 plan corners} (a column, a hanger, a cabinet) or
+        {"Kind": MOUNT_BOX, "Corners": the member part's 8 plan corners} (a column, a hanger, a cabinet),
+        {"Kind": MOUNT_TOP, "Corners": likewise} (a laser post, whose top the unit stands on) or
         {"Kind": MOUNT_FASCIA, "Centre": (x, y), "R": apothem, "Facet": degrees} (the drum's inner fascia, a
         regular polygon of vertical facets with vertices every Facet degrees of plan angle from 0 about Centre, each
         facet's plane Apothem from it).
@@ -35,9 +38,9 @@ What it builds
   part's role and the fixture's group. Fixtures are unlocked; lights, beams and emitters are built dark.
 - Every fixture meets its Mount (MOUNT_PART names the part that does): a hung unit under a ring band reaches its
   underside (a head's clamp, a ring laser's base, an LED bar's hangers) at its row's Size, the clamp or the arms taking
-  up any room past hang_reach; a pylon unit carries a wall plate on its column's
-  nearest face and an arm to it; a wash's bracket runs out to the fascia; a haze flange sits on its cabinet; a speaker
-  module's cabinet holds its hanger.
+  up any room past hang_reach; a pylon unit carries a wall plate on its column's nearest face and an arm to it; a post
+  laser's flange sits on its post's top; a wash's bracket runs out to the fascia; a haze flange sits on its cabinet; a
+  speaker module's cabinet holds its hanger.
 - Head: a clamp to its ring (or a column bracket for a pylon head), base, pan bearing; model PAN_MODEL (yoke,
   arms, tilt hubs) holding model TILT_MODEL (body, axle, side panels, fins, snout, bezel, lens with "kit:ClubHead" and
   the Core and Glow beams between attachments Origin and End, as Club.headBeams). Pan's and Tilt's PIVOT_ATTR are
@@ -45,7 +48,9 @@ What it builds
   frame's forward) faces the stadium centre by the row's mount Yaw.
 - Laser: base, yoke arms and hubs, emitter body, fins, lens; attachment Origin at the lens face and Target<n> per beam,
   LASER["BEAMS"] beams fanned over the row's Fan and risen by its Rise above the aim, reaching its Reach, each clipped
-  so it never drops below Detail.LaserMinZ. A ring laser hangs (base above), a pylon laser stands.
+  so it never drops below Detail.LaserMinZ. A ring laser hangs (base above), a pylon laser stands, a post laser
+  stands on a flange on its post. A lens under LaserMinZ raises unless its row's Set is one of the tables' StageSets
+  (optional, none by default: the stage sets the lens-height rule exempts, brief 51 item 70).
 - LedBar: housing along Yaw, end caps, hangers, the lens strip underneath with "kit:ClubStrobe" (a surface light).
 - Haze: flange, collar, nozzle and outlet on the cabinet top at Position (the cabinet box is the compound's), with a
   "haze" emitter on the outlet.
@@ -144,7 +149,7 @@ LASER = dict(
     LENS_T=0.05, LENS_SIDE=0.4,  # the lens's thickness of the length, its diameter of the width
     BODY_L=0.95,  # the emitter body's share of the length (the lens the rest)
     YOKE_T=0.06, GAP=0.04, HUB_T=0.05, HUB_R=0.15,
-    BASE_T=0.12, BASE_L=0.7,
+    BASE_T=0.12, BASE_L=0.7, FLANGE_T=0.06,  # FLANGE_T: a post laser's flange under its base
     FINS=5, FIN_T=0.03, FIN_H=0.12, FIN_W=0.8,
     BEAMS=5, FAN=40, RISE=10,  # beams; an outward row's degrees across the fan and each beam's rise above the aim
     MAX_REACH=300,  # studs: an outward row's reach where nothing clips it
@@ -173,10 +178,12 @@ BRACKET = dict(ARM_W=0.3, PLATE_T=0.15, PLATE_S=1.2, BOLT_R=0.08, BOLT_L=0.1)
 MOUNT_UNDERSIDE = "underside"
 MOUNT_BOX = "box"
 MOUNT_FASCIA = "fascia"
+MOUNT_TOP = "top"
 # The part that meets each family's mount, by (Names.Family key, mount kind): the check's reading of "touches".
 MOUNT_PART = {
     ("Head", MOUNT_UNDERSIDE): PART["CLAMP"], ("Head", MOUNT_BOX): PART["WALL_PLATE"],
     ("Laser", MOUNT_UNDERSIDE): PART["BASE"], ("Laser", MOUNT_BOX): PART["WALL_PLATE"],
+    ("Laser", MOUNT_TOP): PART["FLANGE"],
     ("LedBar", MOUNT_UNDERSIDE): PART["HANGER"], ("Haze", MOUNT_BOX): PART["FLANGE"],
     ("Speaker", MOUNT_BOX): PART["CABINET"], ("Wash", MOUNT_FASCIA): PART["WALL_PLATE"],
 }
@@ -257,6 +264,7 @@ class _Row:
         self.mount = f["Mount"]
         self.key = f["BindingKey"]
         self.fan, self.rise, self.reach = f.get("Fan"), f.get("Rise"), f.get("Reach")  # a laser's; the others hold none
+        self.set = f.get("Set")  # a new laser set's row's (brief 51); the others hold none
         self.surface = mounts.get(self.mount)
 
 
@@ -279,6 +287,7 @@ class _Data:
         self.sensors = [_Point(p) for p in tables["Sensors"]]
         self.monitors = [_Point(p) for p in tables["Monitors"]]
         self.laser_min_z = float(tables["Detail"]["LaserMinZ"])
+        self.stage_sets = frozenset(tables.get("StageSets", ()))
         self.finish = {k: tables["Finish"][k] for k in (FINISH_BODY, FINISH_METAL, FINISH_LENS, FINISH_CABLE)}
         floor = tables["Spots"]["Floor"]
         self.floor_z = float(floor["Z"])
@@ -395,11 +404,15 @@ def _facet_normal(surface, p):
 def mount_gap(row, surface):
     """How far a decoded Parts row stands from a mount surface (the Mounts table's kinds): a box by the separating
     axes (0 when touching or overlapping), an underside by the row's top against its z, a fascia by the row's
-    outermost reach along the normal of the facet its centre faces against the facet's plane."""
+    outermost reach along the normal of the facet its centre faces against the facet's plane, a top by the larger of
+    the separating axes' gap and the row's underside against the box's top (0 only when it sits on the top)."""
     pts = sr.corners(row)
     kind = surface["Kind"]
     if kind == MOUNT_BOX:
         return max(0.0, _separation(pts, surface["Corners"]))
+    if kind == MOUNT_TOP:
+        top = max(p[2] for p in surface["Corners"])
+        return max(0.0, _separation(pts, surface["Corners"]), abs(min(p[2] for p in pts) - top))
     if kind == MOUNT_UNDERSIDE:
         return abs(max(p[2] for p in pts) - surface["Z"])
     if kind == MOUNT_FASCIA:
@@ -408,7 +421,7 @@ def mount_gap(row, surface):
         cx, cy = surface["Centre"]
         return abs(max((p[0] - cx) * n[0] + (p[1] - cy) * n[1] for p in pts) - surface["R"])
     raise ValueError("seoul_production_fixtures: mount kind %r isn't one of %s"
-                     % (kind, (MOUNT_UNDERSIDE, MOUNT_BOX, MOUNT_FASCIA)))
+                     % (kind, (MOUNT_UNDERSIDE, MOUNT_BOX, MOUNT_FASCIA, MOUNT_TOP)))
 
 
 def _spread(lo, hi, n):
@@ -636,7 +649,7 @@ def _laser_targets(rs, lens, row, lens_pos, lt, data):
     LaserMinZ. Attachment offsets are in the lens's own plan axes (rows.md): along sx, along sy, up."""
     if row.fan is None or row.rise is None or row.reach is None:
         raise ValueError("seoul_production_fixtures: laser %s has no Fan, Rise or Reach" % (row.id,))
-    if row.position[2] < data.laser_min_z:
+    if row.position[2] < data.laser_min_z and row.set not in data.stage_sets:
         raise ValueError("seoul_production_fixtures: laser %s's lens z %r is under LaserMinZ %r"
                          % (row.id, row.position[2], data.laser_min_z))
     angles = (row.yaw, row.tilt, 0.0)
@@ -660,15 +673,23 @@ def _laser_sizes(size):
     return lt, bl, swing, l["BASE_T"] * sz
 
 
+def standing_rise(size, tilt):
+    """The module docstring's standing_rise: the hubs stand the flange, the base and the arms' reach over the top, and
+    the Position lies the lens and half the body ahead of the hubs along the tilt."""
+    lt, bl, swing, bt = _laser_sizes(size)
+    return LASER["FLANGE_T"] * size[2] + bt + swing + (lt + bl / 2) * math.sin(math.radians(tilt))
+
+
 def _laser_centre(row, size):
     lt, bl, _, _ = _laser_sizes(size)
     return _Frame(row.position, row.yaw, row.tilt).point(-lt - bl / 2, 0, 0)
 
 
 def _laser(u, m, row):
-    """A laser: hung from a ring with its base on the band's underside, or standing on a column bracket."""
+    """A laser: hung from a ring with its base on the band's underside, standing on a column bracket, or standing on
+    a flange on a post's top."""
     rs, l = u.rs, LASER
-    surface = _surface(row, (MOUNT_UNDERSIDE, MOUNT_BOX))
+    surface = _surface(row, (MOUNT_UNDERSIDE, MOUNT_BOX, MOUNT_TOP))
     hung = surface["Kind"] == MOUNT_UNDERSIDE
     if hung:
         _room(row, surface["Z"] - row.position[2], hang_reach(HUNG_LASER, row.size, row.tilt))
@@ -688,7 +709,11 @@ def _laser(u, m, row):
                      l["HUB_R"] * sz, FINISH_METAL)
     base_c = s * (arm + bt / 2)
     u.box(PART["BASE"], m, g, 0, 0, base_c, (l["BASE_L"] * sx, 2 * arm_b + yt, bt), FINISH_BODY)
-    if not hung:
+    if surface["Kind"] == MOUNT_TOP:
+        ft = l["FLANGE_T"] * sz
+        u.box(PART["FLANGE"], m, g, 0, 0, base_c - bt / 2 - ft / 2, (l["BASE_L"] * sx, 2 * arm_b + yt, ft),
+              FINISH_METAL)
+    elif not hung:
         _wall_bracket(u, m, g.point(0, 0, base_c), surface)
     u.box(PART["EMITTER"], m, f, -lt - bl / 2, 0, 0, (bl, sy, sz), FINISH_BODY)
     for a in _spread(-lt - bl, -lt, l["FINS"]):

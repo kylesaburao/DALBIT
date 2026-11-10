@@ -202,7 +202,7 @@ do
 	)
 end
 
--- the layout over today's stadium lasers (catches lost pairs, groups or an unwarned stand-in core)
+-- the layout over the stadium plan's live lasers (catches lost pairs, groups or a core that isn't the Centre ring)
 do
 	local said: { string } = {}
 	local emitters = RigRows.stadium(SeoulPlan.Production, STADIUM, NAMES, noWarn)
@@ -222,9 +222,13 @@ do
 	local bx, by = LaserField.mirrorPoint(layout, x, y, z)
 	check(math.abs(bx - 10) < EPS and math.abs(by - 20) < EPS and z == 5, "the Round mirror twice is no move")
 	local count = STADIUM.Sets[NAMES.Set.Centre].Count :: number
+	local centreOnly = true
+	for _, i in layout.core do
+		centreOnly = centreOnly and layout.emitters[i].set == NAMES.Set.Centre
+	end
 	check(
-		#said == 0 and #layout.core >= count,
-		"with no Centre ring live, the nearest live lasers stand in, with no warning (the expected state)"
+		#said == 0 and #layout.core == count and centreOnly,
+		"with the Centre ring live (brief 55 item 20), the core is its lasers, with no warning"
 	)
 	local ring = layout.emitters[layout.core[1]].position
 	local r1 = math.sqrt((ring.x - floor.x) ^ 2 + (ring.y - floor.y) ^ 2)
@@ -233,7 +237,7 @@ do
 		local p = layout.emitters[i].position
 		same = same and math.abs(math.sqrt((p.x - floor.x) ^ 2 + (p.y - floor.y) ^ 2) - r1) < 1e-3
 	end
-	check(same, "the stand-ins are one whole ring of equals")
+	check(same, "the core is one whole ring of equals")
 end
 
 -- ECLIPSE's Across mirror (catches a reflection about the wrong line)
