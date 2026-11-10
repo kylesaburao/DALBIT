@@ -13,7 +13,7 @@ through `ctx`. Bearings are archive degrees, counter-clockwise from archive +x.
 | `seoul_stadium_wall_dims.py` | I-0 | Every shared wall value (below), each with its brief item. Pure, with no imports but `seoul_stadium_dims`, `seoul_roof_dims` and `math`. |
 | `seoul_stadium_wall_grid.py` | I-0 | The pure pier table: `piers(spans, arch, studs_per_m, joints) -> list[Pier]` (and `table(ctx)`) and `pier_bearings()`, plus its test. |
 | `seoul_stadium_wall.py` and helpers | I-A | The outer wall's rows and the drum's removals. Covers the piers, oak base, louvres, ring beam, joint beams, arch beam, the arrival piers and oak-framed glass at the exits and arrival, the wall's checks (item 26) and its budget line. |
-| `seoul_stadium_wall_forks.py` and helpers | I-B | Branches, nodes and packed plates, top shoes, bases, the fork uplights and the white show strips' rows. |
+| `seoul_stadium_wall_forks.py` and helpers | I-B | Branches, nodes and packed plates, top shoes, bases, the fork uplights, the white show strips' rows and the bronze tie through the crossings (brief 59 item 5, `_forks_tie` and `_forks_tie_checks`). |
 | `seoul_stadium_innerwall.py` (existing) | I-D | The inner piers and the oak frames (items 7 and 38). |
 | towers' lobby design modules | I-C | The base rings (item 8). |
 | `seoul_show_runs.py`, `SeoulShow.luau`, `seoul_production_client.py` | I-F (later) | The fork runs as show runs (items 17 and 31). This work is not merged until f5 gives a slot. |
@@ -51,6 +51,17 @@ through `ctx`. Bearings are archive degrees, counter-clockwise from archive +x.
   The landing is on the mouth edge beam's underside, where the radial at the neighbouring pier's bearing meets the
   beam's axis (`seoul_roof_edges.plan(...).mouths[k]`, bridged across the stations). Forks stand only under a mouth
   edge beam. A branch whose landing would fall past an edge spring is not built.
+- Tie (brief 59 item 5, `seoul_stadium_wall_forks_tie`): a bronze tie through every crossing of each mouth, half the
+  branch section (`BRANCH_SECTION` / 2, 1.2 across the lattice by 2.4 deep), in straight pieces from crossing centre
+  to crossing centre in the forks layout's order, each piece's depth axis its crossings' normals summed and squared to
+  it. Each piece stops on its node's branches (each half where its first corner touches, a half block and a bronze
+  wedge each side closing the notch, fitted by bisection; the sliver left at one depth corner is reported). The node
+  plates grow a tab past any side a piece's end stands beyond; a side pack under the tie splits COPLANAR_SET over it.
+  Past each mouth's end crossings an end run follows the end chord to the tower's face (the roof's `inputs(ctx)`
+  towers' outlines, read-only) onto a bronze shoe: a plate on the face, a wedge seat square to the tie, four brass caps.
+  No light: the show runs are unchanged. Its rows are in the `WallForks` models (components `fork_tie`,
+  `fork_tie_fill`, `fork_tie_shoe`, `fork_tie_seat`; ids `house.stadium.fork_tie.NNN`), so the roof's fork rules
+  apply to them unchanged.
 - Top shoes (item 41, option A): each shoe is slotted, so the edge beam's light line runs unbroken through it.
   `SHOE_REACH_ALONG` and `SHOE_END_REACH_ALONG` (a beam's first and last shoe) are the shoes' reach along the beam. The
   roof's edge module reads them with `pier_bearings()` to slide any uplight housing clear, from these values and its

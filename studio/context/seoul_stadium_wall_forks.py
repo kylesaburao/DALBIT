@@ -22,6 +22,11 @@ What it builds (plan studs, z above the street), per mouth edge beam (RoofMouth<
   edges' own line rows), four brass bolt caps at its ends, and the bronze knuckle hung from the cheek on the
   branches' side down to a socket on each arriving branch's axis (seoul_stadium_wall_forks_knuckle.top), kept
   BEAM_KEEP off the edge beam and LINE_REVEAL off its line, fills, housings and the space under each lit strip.
+  Per mouth the bronze tie through its crossings (brief 59 item 5, seoul_stadium_wall_forks_tie): its pieces from
+  crossing to crossing, each with its half block and wedges against its nodes, an end run past each end crossing to
+  its tower's face (the towers' outlines from the roof's inputs(ctx), in the shell's seat order: mouth k runs from
+  tower k to tower k + 1) and each end run's shoe there (plate, seat and four brass caps); the node plates' tabs
+  where a piece's end stands past them and the packed plates split round it are the nodes' own rows. No light.
 - Models WallForkLine<A><B><Family> (FAMILY.LINE, Persistent), one per future show run: a flat Tower white strip
   (seoul_towers_frame_values.WHITE, decor, no shadow) STRIP_W wide and STRIP_T proud along the middle of each branch
   piece's outer and inner faces, END_CLEAR from a branch's foot and top (past its sockets), STRIP_END short of its
@@ -29,8 +34,9 @@ What it builds (plan studs, z above the street), per mouth edge beam (RoofMouth<
   Family FAMILY.CCW holds the through branches (rising toward the larger bearing), FAMILY.CW the stopped ones; each
   model's strips in bearing order from the beam's first end face, each branch foot to top, outer face first. The
   runs' ids, domains and ShowFixture marks are not here (brief items 17 and 31, I-F's).
-Meta: FORK_ID per fork (its pier's number in seoul_stadium_wall_dims.pier_bearings, from 001), NODE_ID per crossing
-and SHOE_ID per landing, numbered in build order; group GROUP, the components C_*, placement the model's name.
+Meta: FORK_ID per fork (its pier's number in seoul_stadium_wall_dims.pier_bearings, from 001), NODE_ID per crossing,
+SHOE_ID per landing and TIE_ID per tie piece (an end run's shoe under its run's), numbered in build order; group
+GROUP, the components FAMILY's, placement the model's name.
 
 API
     FAMILY: the fork family's names (model prefixes and components), the roof clearance exception's (item 21).
@@ -48,14 +54,17 @@ API
         least LINE_REVEAL (less FIT_TOL) off the beam's light line, its fills, the uplight housings and the space
         under each Soffit-lit strip's lit face (the face swept FRONT_DEPTH straight down: nothing of a top stands in
         front of a line light; the other fork rows there counted, INFO); the part count against the brief's figure
-        (item 18, INFO).
+        (item 18, INFO); the tie's lines (seoul_stadium_wall_forks_tie_checks.tie_lines).
     fork_clearances(ctx) -> {RIB_CLEAR: studs, TOWER_EDGE_CLEAR: studs}: measured on the built Stadium and Roof rows
         (ctx.tables, after the Roof section): the least exact distance from any fork-family row to any Roof row outside
         the mouth edge beams' models (RoofMouth*) and the roof's tower edges (RoofTowerEdge*), and to the tower edges;
         REACH each without both sections' rows (nothing measured: the roof's checks run alone).
-    layout(ctx) -> Layout: the pure layout the build writes (memoised on the roof's shell); fork_bearings(ctx): the pier
-        bearings a fork stands on (the ring beam's cap stops round their bases). plate_of(ctx, foot_r) and
-        ground_of(ctx, foot_r): a fork's plate bounds and what stands round it, from its junction.
+    layout(ctx) -> Layout: the pure layout the build writes (memoised on the roof's shell), with its ties (Tie: the
+        mouth's key, its crossings in order, its TiePieces and its two end runs' shoes with their towers' keys; a
+        TiePiece's nodes NO_NODE at a tower face); fork_bearings(ctx): the pier bearings a fork stands on (the ring
+        beam's cap stops round their bases). plate_of(ctx, foot_r) and ground_of(ctx, foot_r): a fork's plate bounds
+        and what stands round it, from its junction. tie_order(lay, key) -> a mouth's crossings in its order;
+        tie_node(lay, j) -> crossing j's frame for the tie; node_solids(lay, j) -> the parts the tie stops on there.
 """
 from __future__ import annotations
 
@@ -72,6 +81,7 @@ import seoul_stadium_wall_dims as wd
 import seoul_stadium_wall_forks_ends as ends
 import seoul_stadium_wall_forks_geom as geom
 import seoul_stadium_wall_forks_knuckle as knuckle
+import seoul_stadium_wall_forks_tie as tie
 import seoul_towers_frame_values as frame_values
 import seoul_towers_rows as tr
 
@@ -101,16 +111,22 @@ class Family(NamedTuple):
     UPLIGHT: str
     TOP_SHOE: str         # the only component that may touch the mouth edge beam's rows (item 21)
     LINE_STRIP: str
+    TIE: str              # the bronze tie through the crossings (brief 59 item 5), a piece
+    TIE_FILL: str         # a wedge closing a tie piece's end against its node
+    TIE_SHOE: str         # the plate an end run lands on at a tower face
+    TIE_SEAT: str         # the wedge on that plate holding the run's square end
 
 
 FAMILY = Family("WallFork", "WallForks%s%02d", "WallForkLine%s%s", "Ccw", "Cw", "fork_branch", "fork_fill",
                 "fork_node_plate", "fork_packed_plate", "fork_bolt", "fork_tenon", "fork_socket", "fork_socket_cheek",
                 "fork_knuckle",
-                "fork_base", "fork_uplight", "fork_top_shoe", "fork_line")
+                "fork_base", "fork_uplight", "fork_top_shoe", "fork_line", "fork_tie", "fork_tie_fill",
+                "fork_tie_shoe", "fork_tie_seat")
 GROUP = "stadium"
 FORK_ID = "house.stadium.fork.%03d"
 NODE_ID = "house.stadium.fork_node.%03d"
 SHOE_ID = "house.stadium.fork_shoe.%03d"
+TIE_ID = "house.stadium.fork_tie.%03d"    # a tie piece and, on an end run, its shoe at the tower face
 MOUTH_PREFIX = redges.MODEL_MOUTH.split("%")[0]          # RoofMouth
 TOWER_EDGE_PREFIX = redges.MODEL_TOWER.split("%")[0]     # RoofTowerEdge
 RIB_CLEAR, TOWER_EDGE_CLEAR = "rib_clear", "tower_edge_clear"   # fork_clearances' keys
@@ -161,6 +177,26 @@ class Landed(NamedTuple):
     knuckle: knuckle.Knuckle      # hung from the shoe's bottom, a socket on each arriving branch (branches' order)
 
 
+NO_NODE = -1                  # a tie piece's end at a tower face
+
+
+class TiePiece(NamedTuple):
+    nodes: tuple[int, int]    # the crossing (lay.crossings' index) at each end; NO_NODE at a tower face
+    p0: Vec                   # its square ends' centres
+    p1: Vec
+    up: Vec
+    fills: list[Spec]         # the half blocks and wedges closing its ends against their nodes
+    lines: tuple[Optional[tie.Line], Optional[tie.Line]]   # its line out of each end's crossing (None at a face)
+    ends: tuple[Optional[tie.End], Optional[tie.End]]      # and how it ends there
+
+
+class Tie(NamedTuple):
+    key: str
+    nodes: list[int]                            # its crossings, in the mouth's order
+    pieces: list[TiePiece]                      # the end run at the first tower, the chords, the end run at the last
+    shoes: list[tuple[str, tie.FaceShoe]]       # each end run's shoe and its tower's key
+
+
 class Layout(NamedTuple):
     frame: geom.Frame
     beams: list[geom.Beam]
@@ -173,6 +209,7 @@ class Layout(NamedTuple):
     shoes: list[Landed]
     foot_end: list[Vec]       # each branch's end face at its foot
     top_end: list[Vec]        # and at its shoe
+    ties: list[Tie]
 
 
 def fork_bearings(ctx: Any) -> tuple[float, ...]:
@@ -199,13 +236,15 @@ def frame_of(ctx: Any) -> geom.Frame:
 
 
 def layout(ctx: Any) -> Layout:
-    shell = roof.shell(ctx)
+    ins = roof.inputs(ctx)
+    shell = ins.shell
     foot_r = wd.ring_beam_centre_r(ctx) / math.cos(wd.HALF_FACET)   # the centre line at a pier's bearing (a vertex)
     foot_z = wd.ring_beam_z(ctx)[1]
     fr = frame_of(ctx)
     plate, ground = plate_of(ctx, foot_r), ground_of(ctx, foot_r)
-    return seoul_memo.on_object(shell, LAYOUT_MEMO, lambda: _layout(shell, fr, foot_r, foot_z, plate, ground),
-                                key=(foot_r, foot_z, fr, plate, ground))
+    towers = [(t.key, t.outline_at) for t in ins.towers]      # in the shell's seat order, as the mouths' k
+    return seoul_memo.on_object(shell, LAYOUT_MEMO, lambda: _layout(shell, fr, foot_r, foot_z, plate, ground, towers),
+                                key=(foot_r, foot_z, fr, plate, ground, tuple(k for k, _ in towers)))
 
 
 def plate_of(ctx: Any, foot_r: float) -> knuckle.Plate:
@@ -263,7 +302,7 @@ def _near(keep: knuckle.Keep, p: Vec, reach: float) -> knuckle.Keep:
 
 
 def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float, plate: knuckle.Plate,
-            ground: knuckle.Ground) -> Layout:
+            ground: knuckle.Ground, towers: list[tuple[str, tie.OutlineAt]]) -> Layout:
     w = rows.RowWriter()
     rec, edge_plan = redges.emit(w, shell, rdims)   # the roof's own rows: the shoes slot round its light line
     beams = [geom.beam_of(m, mouth_key(m.name)) for m in edge_plan.mouths]
@@ -299,12 +338,118 @@ def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float, plate: knu
         for i, e in zip(mine, k.ends):
             top_end[i] = e
         shoes.append(Landed(key, deg, mine, s, k))
-    return Layout(fr, beams, bs, skipped, ps, crossings, ups, forks, shoes, foot_end, top_end)
+    lay = Layout(fr, beams, bs, skipped, ps, crossings, ups, forks, shoes, foot_end, top_end, [])
+    ends_of = {mouth_key(m.name): (towers[m.k], towers[(m.k + 1) % len(towers)]) for m in edge_plan.mouths}
+    return _tied(lay, ends_of)
 
 
 def _order(fr: geom.Frame, beam: geom.Beam, deg: float) -> tuple[str, float]:
     """A bearing's place along its beam, from the first end face."""
     return beam.key, (deg - geom.end_bearings(fr, beam)[0]) % geom.FULL_TURN
+
+
+# --- the tie (brief 59 item 5) ----------------------------------------------------------------------------------------
+def tie_order(lay: Layout, key: str) -> list[int]:
+    """A mouth's crossings (lay.crossings' indices) in its order from the beam's first end face."""
+    beam = next(b for b in lay.beams if b.key == key)
+    mine = [j for j, p in enumerate(lay.pairs) if lay.branches[p.through].key == key]
+    return sorted(mine, key=lambda j: _order(lay.frame, beam, geom.bearing_of(lay.frame, lay.crossings[j].centre)))
+
+
+def tie_node(lay: Layout, j: int) -> tie.Node:
+    """Crossing j's frame for the tie: the through branch's direction, across it in the lattice (the node plates'
+    axes, seoul_stadium_wall_forks_geom.crossing's), the pair's normal, the plates' half side, its packed plates."""
+    p, cr = lay.pairs[j], lay.crossings[j]
+    a = geom.direction(lay.branches[p.through])
+    return tie.Node(cr.centre, a, tr.unit(tr.cross(p.n, a)), p.n, geom.NODE_SIDE / 2, list(cr.packs))
+
+
+def node_solids(lay: Layout, j: int) -> list[Spec]:
+    """What the tie stops on at crossing j: both branches' oak pieces and fills, the node's plates, packed plates and
+    tenon ends."""
+    p, cr = lay.pairs[j], lay.crossings[j]
+    out: list[Spec] = []
+    for i in (p.through, p.stopped):
+        pieces, fills, _ = branch_pieces(lay, i)
+        out += [geom.Bar(a, b, geom.W, geom.H, lay.ups[i]) for a, b in pieces] + list(fills)
+    return out + list(cr.plates) + list(cr.packs) + list(cr.tenons)
+
+
+Ends = tuple[tuple[str, tie.OutlineAt], tuple[str, tie.OutlineAt]]   # a mouth's first and last tower: key, outline
+Run = tuple[int, Vec, Vec, tuple[str, tie.OutlineAt]]                 # an end run: its crossing's place in the mouth's
+                                                                      # order, its direction out, its up, its tower
+NodeLines = list[list[tuple[tie.Line, float]]]                        # per crossing in order: each piece's line out
+                                                                      # of it and how far its fit looks
+
+
+def _tied(lay: Layout, ends_of: dict[str, Ends]) -> Layout:
+    """The layout with each mouth's tie, its crossings' plates grown and packed plates split round it
+    (seoul_stadium_wall_forks_tie)."""
+    crossings = list(lay.crossings)
+    ties = []
+    for beam in lay.beams:
+        order = tie_order(lay, beam.key)
+        if len(order) < 2:
+            print("NOTE wall forks: %s has %d crossings: no tie" % (beam.key, len(order)))
+            continue
+        ties.append(_tie(lay, crossings, beam.key, order, ends_of[beam.key]))
+    return lay._replace(crossings=crossings, ties=ties)
+
+
+def _tie(lay: Layout, crossings: list[geom.Crossing], key: str, order: list[int], ends: Ends) -> Tie:
+    """A mouth's tie (its crossings' plates and packs updated in crossings)."""
+    c = [lay.crossings[j].centre for j in order]
+    n = [lay.pairs[j].n for j in order]
+    runs: list[Run] = []
+    for at, nxt, end in ((0, 1, ends[0]), (len(c) - 1, len(c) - 2, ends[1])):
+        d = tr.unit(tr.sub(c[at], c[nxt]))
+        runs.append((at, d, tie.chord_up(d, [n[at]]), end))
+    shoes = []
+    for at, d, up, (tower, outline_at) in runs:
+        shoe = tie.face_shoe(outline_at, c[at], d, up)
+        if shoe is None:
+            raise ValueError("seoul_stadium_wall_forks: %s's tie meets no facet of %s" % (key, tower))
+        shoes.append((tower, shoe))
+    lines: NodeLines = [[] for _ in c]
+    chords = []
+    for i in range(len(c) - 1):
+        d = tr.unit(tr.sub(c[i + 1], c[i]))
+        up = tie.chord_up(d, [n[i], n[i + 1]])
+        half = tr.length(tr.sub(c[i + 1], c[i])) / 2
+        chords.append((len(lines[i]), len(lines[i + 1]), up))
+        lines[i].append((tie.Line(c[i], d, up), half))
+        lines[i + 1].append((tie.Line(c[i + 1], tr.scale(d, -1.0), up), half))
+    run_at = [len(lines[at]) for at, _, _, _ in runs]
+    for (at, d, up, _), (_, shoe) in zip(runs, shoes):
+        lines[at].append((tie.Line(c[at], d, up), shoe.s / 2))
+    fitted = _fit_nodes(lay, crossings, order, lines)
+    (_, shoe_a), (_, shoe_b) = shoes
+    ln, e = lines[0][run_at[0]][0], fitted[0][run_at[0]]
+    pieces = [TiePiece((NO_NODE, order[0]), shoe_a.end, e.face, runs[0][2], e.fills, (None, ln), (None, e))]
+    for i, (k0, k1, up) in enumerate(chords):
+        e0, e1 = fitted[i][k0], fitted[i + 1][k1]
+        pieces.append(TiePiece((order[i], order[i + 1]), e0.face, e1.face, up, e0.fills + e1.fills,
+                               (lines[i][k0][0], lines[i + 1][k1][0]), (e0, e1)))
+    ln, e = lines[-1][run_at[1]][0], fitted[-1][run_at[1]]
+    pieces.append(TiePiece((order[-1], NO_NODE), e.face, shoe_b.end, runs[1][2], e.fills, (ln, None), (e, None)))
+    return Tie(key, order, pieces, shoes)
+
+
+def _fit_nodes(lay: Layout, crossings: list[geom.Crossing], order: list[int], lines: NodeLines) -> list[list[tie.End]]:
+    """Per crossing in order: its packed plates split round the tie's lines, each line's end fitted to its parts, and
+    its plates' tabs past those ends (crossings updated)."""
+    fitted = []
+    for i, j in enumerate(order):
+        reach = max(r for _, r in lines[i])
+        node = tie_node(lay, j)
+        crossings[j] = crossings[j]._replace(packs=tie.split_packs(node, [ln for ln, _ in lines[i]], reach))
+        solids = node_solids(lay._replace(crossings=crossings), j)
+        got = [tie.fit_end(ln, r, solids) for ln, r in lines[i]]
+        points = [p for (ln, _), e in zip(lines[i], got) for p in tie.end_points(ln, e)]
+        plates = list(crossings[j].plates)
+        crossings[j] = crossings[j]._replace(plates=plates + tie.tabs(node, plates, points))
+        fitted.append(got)
+    return fitted
 
 
 # --- the pieces -------------------------------------------------------------------------------------------------------
@@ -367,6 +512,7 @@ def _chunk() -> int:
 
 
 def emit(lay: Layout, w: Any, chunk: int) -> None:
+    n_tie = 1
     for beam in lay.beams:
         out = Out(w, beam.key, chunk)
         for f in [f for f in lay.forks if f.key == beam.key]:
@@ -377,6 +523,8 @@ def emit(lay: Layout, w: Any, chunk: int) -> None:
         for k, s in enumerate(lay.shoes, start=1):
             if s.key == beam.key:
                 _emit_shoe(out, s, SHOE_ID % k)
+        for t in [t for t in lay.ties if t.key == beam.key]:
+            n_tie = _emit_tie(out, t, n_tie)
         _emit_lines(lay, w, beam.key)
 
 
@@ -423,6 +571,23 @@ def _emit_shoe(out: Out, s: Landed, sid: str) -> None:
     for cap in s.shoe.caps:
         out.put(cap, BRASS, DECOR, sid, FAMILY.BOLT)
     _emit_knuckle(out, s.knuckle.knuckle, s.knuckle.sockets, sid)
+
+
+def _emit_tie(out: Out, t: Tie, first: int) -> int:
+    """A mouth's tie: each piece (TIE_ID from first, in its order) and its wedges, each end run's shoe under its own
+    id; returns the next id's number."""
+    for k, piece in enumerate(t.pieces):
+        sid = TIE_ID % (first + k)
+        out.put(geom.Bar(piece.p0, piece.p1, tie.TIE_W, tie.TIE_H, piece.up), BRONZE, LOCKED, sid, FAMILY.TIE)
+        for fill in piece.fills:
+            out.put(fill, BRONZE, LOCKED, sid, FAMILY.TIE_FILL)
+    for (_, shoe), k in zip(t.shoes, (0, len(t.pieces) - 1)):
+        sid = TIE_ID % (first + k)
+        out.put(shoe.plate, BRONZE, LOCKED, sid, FAMILY.TIE_SHOE)
+        out.put(shoe.seat, BRONZE, LOCKED, sid, FAMILY.TIE_SEAT)
+        for cap in shoe.caps:
+            out.put(cap, BRASS, DECOR, sid, FAMILY.BOLT)
+    return first + len(t.pieces)
 
 
 def _emit_lines(lay: Layout, w: Any, key: str) -> None:

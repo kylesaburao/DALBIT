@@ -4,7 +4,8 @@ never a rebuild of the rows. Plan studs.
 The suite: python3 studio/context/tests/seoul_stadium_wall_forks_test.py (with the module's)
 
 API
-    checks(ctx, tables, lay) -> [(passed, message)]: seoul_stadium_wall_forks.checks' lines (its docstring).
+    checks(ctx, tables, lay) -> [(passed, message)]: seoul_stadium_wall_forks.checks' lines (its docstring), the tie's
+        last (seoul_stadium_wall_forks_tie_checks.tie_lines).
     fork_clearances(ctx) -> {forks.RIB_CLEAR, forks.TOWER_EDGE_CLEAR}: seoul_stadium_wall_forks' (its docstring).
     The feet (item 68): every foot socket's base on its branch's axis within FIT_TOL; every bearing plate's corners on
     the ring beam's top inside its faces and within the pier's width either side of its bearing (the largest overhang
@@ -167,9 +168,11 @@ def checks(ctx: Any, tables: dict[str, Any], lay: Any) -> list[Check]:
     if not fam:
         return [(False, PREFIX + "no row in a %s model" % forks.FAMILY.MODEL_PREFIX)]
     gaps = socket_gaps(dec, fam)
+    import seoul_stadium_wall_forks_tie_checks as tie_checks  # loaded here: it imports this module
+
     return (_count_lines(dec, fam, lay) + _chunk_lines(dec) + _foot_lines(ctx, dec, fam, lay, gaps.get(FORK_STEM, []))
             + _landing_lines(dec, fam, lay, gaps.get(SHOE_STEM, [])) + _top_cap_lines(dec, fam, lay)
-            + _roof_lines(ctx, dec, fam))
+            + _roof_lines(ctx, dec, fam) + tie_checks.tie_lines(ctx, tables, lay))
 
 
 def _count_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Check]:
@@ -178,9 +181,9 @@ def _count_lines(dec: Decoded, fam: dict[str, list[int]], lay: Any) -> list[Chec
     landed = sum(len(s.branches) for s in lay.shoes)
     out: list[Check] = [
         (INFO, PREFIX + "%d parts: %s" % (total, ", ".join("%s %d" % (k, len(v)) for k, v in sorted(fam.items())))),
-        (INFO, PREFIX + "%d forks, %d branches, %d crossings, %d top shoes; %d branches not built (%s)" % (
-            len(lay.forks), want, len(lay.pairs), len(lay.shoes), len(lay.skipped),
-            "; ".join("%s %.0f>%.0f" % (s.key, s.pier, s.to) for s in lay.skipped))),
+        (INFO, PREFIX + "%d forks, %d branches, %d crossings, %d top shoes, %d tie pieces; %d branches not built "
+         "(%s)" % (len(lay.forks), want, len(lay.pairs), len(lay.shoes), sum(len(t.pieces) for t in lay.ties),
+                   len(lay.skipped), "; ".join("%s %.0f>%.0f" % (s.key, s.pier, s.to) for s in lay.skipped))),
         (landed == want and all(len(f.branches) > 0 for f in lay.forks),
          PREFIX + "every branch has a foot and a shoe (%d of %d land)" % (landed, want)),
         (INFO, PREFIX + "part count %d against item 18's %d to %d for the whole wall" % (

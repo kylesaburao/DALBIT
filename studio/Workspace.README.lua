@@ -7253,7 +7253,7 @@ Built          In the generated plan, without the forks (the total to be
                strips among them), floor 2,215, drum and concourse 2,743,
                entrances (to be confirmed; the inner wall 1,927 with its
                pier lines among them), the lobby ceiling 93, DJ platform
-               1,231; 31 signs. The forks add 3,722 parts (to be
+               1,231; 31 signs. The forks add 4,089 parts (to be
                confirmed). Models and lights in all, with the forks: to be
                confirmed. The warm lines are Glow strips; every show line
                (the forks', the outer wall's and the inner piers') is Tower
@@ -7397,7 +7397,17 @@ Forks          WallForks<A><B>NN (seoul_stadium_wall_forks; brief 56 items 3,
                brass caps, and the same knuckle hung upside down from the
                cheek on the branches' side to a socket on each arriving
                branch's axis (1.2 studs thick, else 0.8, else 0.6 where the
-               thicker doesn't fit). Players may climb them.
+               thicker doesn't fit). A bronze tie (brief 59 item 5) runs
+               through every crossing of each mouth, 1.2 by 2.4 studs (half
+               a branch), in straight pieces from crossing centre to
+               crossing centre in the plane of the diagonals: 45 pieces,
+               each stopping on its node's branches with a bronze wedge
+               each side, the node plates growing a tab where a piece's end
+               stands past them, the packed plates under it split round
+               it. Past each mouth's end crossings it runs on along the end
+               chord to the tower's face (33 to 62 studs) onto a bronze
+               shoe: a plate on the face with four brass caps and a wedge
+               seat square to the tie. No light. Players may climb them.
 Show runs      37 runs in this section (seoul_stadium_wall_fork_runs, last
                of its modules; brief 56 items 10, 17, 63), each a model
                tagged ShowFixture (VenueNames.Tag.Fixture) with ShowVenue
@@ -7531,8 +7541,10 @@ Sources        studio/context/seoul_stadium.py (the facade) over
                _wall_piers, _wall_beams, _wall_louvres, _wall_band, the
                band and lit grooves, _wall_strips, the white strips
                written run by run, and _wall_checks), _wall_forks (+
-               _wall_forks_geom, _wall_forks_knuckle, _wall_forks_ends and
-               _wall_forks_checks) and _wall_fork_runs (+ _wall_line_runs,
+               _wall_forks_geom, _wall_forks_knuckle, _wall_forks_ends,
+               _wall_forks_tie, _wall_forks_checks and
+               _wall_forks_tie_checks) and _wall_fork_runs (+
+               _wall_line_runs,
                the wall lines' publisher, shared with the towers), in that
                build order, with _dims (shared values), _wall_dims (the
                wall's shared values), _wall_lines (the white lines' naming
@@ -7610,7 +7622,13 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                at most JOINT_TOL, and within its published reach of its
                landing; every top row clear of the beam's light line,
                fills and uplight housings, and of the space below each lit
-               face; the forks' own budget line. The runs': each fork and
+               face; the tie through all 42 crossings on its axis, its ends
+               inside the node plates, each end run's shoe on its tower's
+               face (its caps square and seated), no tie, node plate or
+               pack row interpenetrating or sharing a face plane with
+               another, the tie clear of the white strips, uplights and
+               the roof's light lines and lit faces; the forks' own budget
+               line. The runs': each fork and
                wall line run against seoul_show_runs, its model, every
                strip Tower white and LIT with its run's domain and its
                place as its sample, each model at most seoul_plan.CHUNK
