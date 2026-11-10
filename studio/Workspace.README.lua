@@ -7669,7 +7669,10 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                the accent while a lit beam shows a colour). The venue's
                Show.Families.Lasers off keeps them dark, warned.
 Haze           36 emitter cells over the floor annulus, thin always and
-               thicker with the set's energy (StadiumHaze, StadiumHazePlan). The
+               thicker with the set's energy (StadiumHaze, StadiumHazePlan),
+               swelling to its thickest over a build's last bar and easing back
+               over Kit.HazeSwell.EaseBars bars after the drop (HazeSwell, on the
+               section map; ECLIPSE's room haze takes the swell as its burst). The
                8 cabinets' Outlet emitters run with the show (StadiumFixtures):
                a machine's Rave.Haze.Burst puffs over a puff's life at full,
                times the frame's energy, at Base of that under reduce motion,

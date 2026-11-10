@@ -47,8 +47,9 @@
 --     the playing track, its TimePosition, the player's reduce motion, the room's laser gate and the staff's laser
 --     force from the cues); a room with no laserHost warns once at start and its lasers stay dark.
 --     The bowl's haze (StadiumHaze) starts with the rig. Each frame it eases toward the session frame's energy
---     (StadiumHaze.write after VenueColours.frame, so its colour is this frame's wash), and with no music toward thin (energy
---     nil) in its own colour.
+--     (StadiumHaze.write after VenueColours.frame, so its colour is this frame's wash), swelling into each drop up to the
+--     thick haze (HazeSwell.level of the track at its TimePosition, over deps.show's tracks, Kit.LaserEngine.Sections and
+--     Kit.HazeSwell), and with no music toward thin (energy and swell nil) in its own colour.
 --     The stadium's CO2 jets, fog and confetti (StadiumBlasts) start with the rig too, each frame's after VenueColours.frame
 --     (StadiumBlasts.frame) and with no music StadiumBlasts.idle; an entry with no Blasts warns once and runs none.
 --     The staff's LIGHTS cues (StadiumLightsCues; LASER SWEEP and the LASERS row are laser engine forces) step each frame after
@@ -108,6 +109,7 @@ local StadiumBlasts = require("./StadiumBlasts")
 local StadiumDjLights = require("./StadiumDjLights")
 local StadiumFixtures = require("./StadiumFixtures")
 local StadiumHaze = require("./StadiumHaze")
+local HazeSwell = require("./HazeSwell")
 local StadiumLasers = require("./StadiumLasers")
 local StadiumRig = require("./StadiumRig")
 local StadiumRings = require("./StadiumRings")
@@ -215,6 +217,7 @@ type Built = {
 	music: () -> AudioPlayer?,
 	levels: VenueHeadLevels.Levels?,
 	haze: StadiumHaze.Handle?,
+	hazeSwell: HazeSwell.Host,
 	roomBus: RoomBus.Handle,
 	colours: VenueColours.Colours,
 	blasts: StadiumBlasts.Handle?,
@@ -292,7 +295,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		end
 		lastPos = nil
 		if haze ~= nil then
-			StadiumHaze.write(haze, nil, dt, nil)
+			StadiumHaze.write(haze, nil, dt, nil, nil)
 		end
 		if blasts ~= nil then
 			StadiumBlasts.idle(blasts)
@@ -352,7 +355,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		VenueColours.frame(colours, frame.accent, deps.bus.wash, takes)
 		VenueStickWash.write(built.sticks, colours.wash)
 		if haze ~= nil then
-			StadiumHaze.write(haze, energy, dt, colours.wash)
+			StadiumHaze.write(haze, energy, dt, colours.wash, HazeSwell.level(built.hazeSwell, track, pos))
 		end
 		if blasts ~= nil then
 			StadiumBlasts.frame(blasts, playing :: AudioPlayer, track, calm, dt, frame.puffs)
@@ -543,6 +546,12 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		lasers = lasersOf(deps, show),
 		rings = rings,
 		comfort = show.comfort,
+		hazeSwell = HazeSwell.new(
+			show.tracks,
+			Kit.LaserEngine.Sections,
+			Kit.HazeSwell,
+			ClubWarn.new(MODULE .. " (" .. deps.venueId .. ")", deps.warn)
+		),
 	})
 end
 
