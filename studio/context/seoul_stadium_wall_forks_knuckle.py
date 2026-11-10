@@ -509,8 +509,9 @@ def top(landing: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], anchor: Vec, fixe
         except ValueError as e:
             why = str(e)
             continue
-        return Knuckle(k.ends and [_flip(e) for e in k.ends], [[flip_spec(x) for x in g] for g in k.sockets],
-                       [flip_spec(x) for x in k.knuckle], None, tuple(_flip(x) for x in k.plane), k.t)  # type: ignore
+        n, h, v = k.plane
+        return Knuckle([_flip(e) for e in k.ends], [[flip_spec(x) for x in g] for g in k.sockets],
+                       [flip_spec(x) for x in k.knuckle], None, (_flip(n), _flip(h), _flip(v)), k.t)
     raise ValueError("seoul_stadium_wall_forks_knuckle: no knuckle fits under the shoe at %r (%s)" % (landing, why))
 
 
