@@ -5,9 +5,9 @@
 API
     laser(u, m, row) -> [its models]   one laser's parts under model m, by the fixtures module's _Unit u and its _Row:
                                        the bar unit for a new set's row (one with a Set), else the projector
-    laser_ray, laser_rays   the fixtures module's API of those names (it hands them on)
-    standing_rise(unit) -> the bar unit's Position over its post's top; bar_size(unit) -> its Size (x along the aim, y
-                          across, z up); unit Kit.Detail's bar unit as the fixtures module reads it (_kit_unit)
+    laser_ray, laser_rays, standing_rise   the fixtures module's API of those names (it hands them on)
+    bar_size(unit), bar_plan(unit, position, yaw)   the fixtures module's bar_size and bar_plan; unit Kit.Detail's bar
+                          unit as the fixtures module reads it (_kit_unit)
     laser_sizes(size) -> (lens thickness, body length, the arms' least reach from the body's centre, the base's
                           thickness) (hang_reach reads it)
 
@@ -21,7 +21,7 @@ import seoul_rows as sr
 from seoul_production_fixgeom import _Frame, _dir, _spread, _to_part
 from seoul_production_fixtures import (ATT_ORIGIN, ATT_TARGET, BEAM_EMISSION, BEAM_SEGMENTS, FINISH_BODY, FINISH_LENS,
                                        FINISH_METAL, HUNG_LASER, LASER, MOUNT_BOX, MOUNT_TOP, MOUNT_UNDERSIDE, PART,
-                                       _room, _surface, _wall_bracket, hang_reach)
+                                       PROJECTOR, _room, _surface, _wall_bracket, hang_reach)
 
 LEVEL = 0.0  # degrees: the bar unit's housing and lenses stand level; its beams take the row's Tilt
 
@@ -71,32 +71,58 @@ def laser_sizes(size):
     return lt, bl, swing, l["BASE_T"] * sz
 
 
+def standing_rise(size, tilt):
+    """The module docstring's standing_rise: the hubs stand the flange, the base and the arms' reach over the top, and
+    the Position lies the lens and half the body ahead of the hubs along the tilt."""
+    lt, bl, swing, bt = laser_sizes(size)
+    return LASER["FLANGE_T"] * size[2] + bt + swing + (lt + bl / 2) * math.sin(math.radians(tilt))
+
+
 def bar_size(unit):
     """The module docstring's bar_size."""
-    h = unit["h"]
-    return h, LASER["BEAMS"] * unit["pitch"], h
+    return unit["d"], unit["l"], unit["h"]
 
 
-def standing_rise(unit):
-    """The module docstring's standing_rise: the plate, then the lenses at the housing's mid-height."""
-    return unit["plate"] + unit["h"] / 2
+def _bar_back(unit):
+    """How far the bar unit's housing's centre stands behind its Position (the centre lens's face): the lens glass,
+    then half the housing."""
+    return LASER["LENS_T"] * unit["d"] + unit["d"] / 2
+
+
+def bar_plan(unit, position, yaw):
+    """The module docstring's bar_plan."""
+    t, back = math.radians(yaw), _bar_back(unit)
+    return position[0] - back * math.cos(t), position[1] - back * math.sin(t)
+
+
+def _projector(u, row):
+    """Today's projector's Size (Detail.Fixture[PROJECTOR]), which sets a bar unit's lens height."""
+    sizes = u.data.fixture_sizes
+    if sizes is None or PROJECTOR not in sizes:
+        raise ValueError("seoul_production_fixtures: bar unit %s needs Detail.Fixture's %s for its lens height"
+                         % (row.id, PROJECTOR))
+    return tuple(sizes[PROJECTOR])
 
 
 def _bar(u, m, row):
-    """The bar unit (seoul_production_fixtures.py's module docstring) on its post's top, its Position the middle lens's
-    face: the housing behind the lens glass, the flange under the housing."""
+    """The bar unit (seoul_production_fixtures.py's module docstring) on its post's top, its Position the centre lens's
+    face: the housing behind the lens glass, the stem under the housing's centre and the flange under the stem, its
+    underside standing_rise of today's projector at the row's Tilt under the Position."""
     unit = u.data.kit["unit"]
     _surface(row, (MOUNT_TOP,))
-    n = LASER["BEAMS"]
-    if n % 2 == 0:
-        raise ValueError("seoul_production_fixtures: bar unit %s has %d lenses, no middle one for the Lens" % (row.id, n))
     sx, sy, sz = bar_size(unit)
-    lt = LASER["LENS_T"] * sx
+    lt, plate, n = LASER["LENS_T"] * sx, unit["plate"], unit["lenses"]
+    if n % 2 == 0:
+        raise ValueError("seoul_production_fixtures: bar unit %s has %d lenses, no centre one for the Lens" % (row.id, n))
+    stem = standing_rise(_projector(u, row), row.tilt) - plate - sz / 2
+    if stem <= 0:
+        raise ValueError("seoul_production_fixtures: bar unit %s's housing reaches its flange (stem %r)" % (row.id, stem))
     g = _Frame(row.position, row.yaw)
-    back = -lt - sx / 2  # the housing's centre, behind the lens glass
+    back = -_bar_back(unit)
     u.box(PART["HOUSING"], m, g, back, 0, 0, (sx, sy, sz), FINISH_BODY)
-    plate = unit["plate"]
-    u.box(PART["FLANGE"], m, g, back, 0, -sz / 2 - plate / 2, (sx + 2 * plate, sy, plate), FINISH_METAL)
+    u.box(PART["STEM"], m, g, back, 0, -sz / 2 - stem / 2, (unit["stem"], unit["stem"], stem), FINISH_BODY)
+    side = unit["stem"] + 2 * plate  # the yoke base's rule: the stem's section and a plate's thickness either side
+    u.box(PART["FLANGE"], m, g, back, 0, -sz / 2 - stem - plate / 2, (side, side, plate), FINISH_METAL)
     lens = None
     for k in range(n):
         name = PART["LENS"] if 2 * k == n - 1 else PART["LENS_ROW"]
