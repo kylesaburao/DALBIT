@@ -8,8 +8,9 @@ and then this module on the same writer, as the Stadium section would: the six r
 each family's Show.Runs model its line model, the venue, each domain's fields (seoul_show_runs' stadium form) and
 sampleCount (half its strips), every strip's ShowDomain and ShowSample rising along its run from 1, a repeat build
 writing the same tables, every line of checks() passing on the merged table, and checks() failing on a strip
-without its sample and on a run without its model; with no fork line model it publishes nothing and checks() reads
-PENDING. Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
+without its sample and on a run without its model; a wall line model (the arch's) on the same writer published after
+the six fork runs, its checks passing; with no fork line model it publishes nothing and checks() reads PENDING.
+Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ import seoul_rows as rows  # noqa: E402
 import seoul_show_runs as show_runs  # noqa: E402
 import seoul_stadium_wall_fork_runs as fork_runs  # noqa: E402
 import seoul_stadium_wall_forks as forks  # noqa: E402
+import seoul_stadium_wall_lines as lines  # noqa: E402
 
 RUNS = 6                 # two run families per mouth, three mouths
 P = rows.FIELDS[rows.KEY_PARTS]
@@ -82,7 +84,8 @@ def test_build(ctx: Any) -> dict[str, Any]:
     want = [fork_runs.run_id(n) for n in range(1, RUNS + 1)]
     check([r[show_runs.SHOW_RUN] for r in listed] == want and [d["id"] for d in domains] == want,
           "the six runs in id order, Show.Runs and ArchDomains alike")
-    check(want == show_runs.stadium_run_ids(), "the ids are the contract's stadium runs")
+    check(want == show_runs.stadium_run_ids(show_runs.stadium_expected(fork_runs.FORK)),
+          "the ids are the contract's fork runs")
     dec = w.decoded()
     names = [m[M_NAME] for m in dec[rows.KEY_MODELS]]
     lay = forks.layout(ctx)
@@ -109,6 +112,24 @@ def test_build(ctx: Any) -> dict[str, Any]:
     for ok, msg in fork_runs.checks(ctx, merged):
         check(ok, "checks: " + msg)
     return merged
+
+
+def test_lines_after(ctx: Any) -> None:
+    """A wall line model on the same writer publishes after the forks' runs, and the checks take it."""
+    w = ctx.rows()
+    forks.build(ctx, w, None)
+    name = lines.line_model(lines.ARCH_LINE, 1)
+    model = w.model(name, stream=lines.STREAM)
+    meta = w.meta(lines.run_id(lines.ARCH_LINE, 1), lines.GROUP, lines.STRIP_COMPONENT, name)
+    for k in range(3):
+        w.box(k * 2.0, 0.0, 0.0, *STRIP, finish=lines.WHITE, meta=meta, flags=lines.LIT, model=model)
+    out = fork_runs.build(ctx, w, None)
+    ids = [r[show_runs.SHOW_RUN] for r in out[show_runs.SHOW_KEY][show_runs.SHOW_RUNS_KEY]]
+    want = [fork_runs.run_id(n) for n in range(1, RUNS + 1)] + [lines.run_id(lines.ARCH_LINE, 1)]
+    check(ids == want and [d["id"] for d in out[show_runs.DOMAINS_KEY]] == want,
+          "the arch's line run follows the six fork runs in Show.Runs and ArchDomains")
+    bad = [m for ok, m in fork_runs.checks(ctx, dict(w.tables(), **out)) if not ok]
+    check(bad == [], "checks pass with the forks and the arch's line (%s)" % bad)
 
 
 def failing(ctx: Any, tables: dict[str, Any]) -> list[str]:
@@ -143,6 +164,7 @@ def main() -> int:
     ctx = seoul_plan.Ctx(objects, constants)
     merged = test_build(ctx)
     test_faults(ctx, merged)
+    test_lines_after(ctx)
     test_pending(ctx)
     failed = [m for ok, m in results if not ok]
     if failed:
