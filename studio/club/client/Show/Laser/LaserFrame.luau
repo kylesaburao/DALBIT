@@ -17,8 +17,9 @@
 -- A layer whose shape lights no beam in a frame (none drawn, or every drawn beam outside its laser's aim span: a roof
 -- shape whose beams thread no gap, a chase between its lasers) draws its first fallback that lights (Step.heroFallbacks,
 -- Step.accentFallbacks: the layer's previous shapes, latest first) for that frame, warned with the shape; with none
--- that lights it stays dark, warned (brief 55 item 15). Out.hero, Out.accent and Out.epoch stay the stretch's own. A drop's first HitBeats of a beat are one shared hit
--- on every lit beam (item 55). A hit is a flash (white, item 47) only where the stretch has white hits, REDUCE MOTION is
+-- that lights it stays dark, warned (brief 55 item 15; hitAt's onset scan draws the same and warns nothing). Out.hero,
+-- Out.accent and Out.epoch stay the stretch's own. A drop's first HitBeats of a beat are one shared hit on every lit
+-- beam (item 55). A hit is a flash (white, item 47) only where the stretch has white hits, REDUCE MOTION is
 -- off and the flash gate (the room's FlashGuard, item 61) accepts the hit's onset; otherwise the beam keeps its layer's
 -- colour. A lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark (item 92), warned with the
 -- emitter's id (the caller's warn says each reason and detail once). Each lit beam carries its layer's index
@@ -128,8 +129,9 @@ local function undraw(engine: Engine, layer: Layer)
 	end
 end
 
--- a stretch's layer at the beat, or its first fallback that lights in a frame where it lights nothing (the header)
-local function drawIn(engine: Engine, layer: Layer?, fallbacks: { Layer }, step: Step, beat: number)
+-- a stretch's layer at the beat, or its first fallback that lights in a frame where it lights nothing (the header);
+-- loud: warn (evaluate does; hitAt's onset scan doesn't)
+local function drawIn(engine: Engine, layer: Layer?, fallbacks: { Layer }, step: Step, beat: number, loud: boolean)
 	if layer == nil then
 		return
 	end
@@ -140,16 +142,23 @@ local function drawIn(engine: Engine, layer: Layer?, fallbacks: { Layer }, step:
 	undraw(engine, layer)
 	for _, fallback in fallbacks do
 		if drawLayer(engine, fallback) then
-			engine.rig.warn("a layer's shape lights no beam in a frame; a previous shape stays lit", layer.shape)
+			if loud then
+				engine.rig.warn("a layer's shape lights no beam in a frame; a previous shape stays lit", layer.shape)
+			end
 			return
 		end
 		undraw(engine, fallback)
 	end
-	engine.rig.warn("a layer's shape lights no beam in a frame and no earlier shape does; it stays dark", layer.shape)
+	if loud then
+		engine.rig.warn(
+			"a layer's shape lights no beam in a frame and no earlier shape does; it stays dark",
+			layer.shape
+		)
+	end
 end
 
 -- the stretch's layers at the beat (the header's order after REDUCE MOTION and force); the drop's shared hit flag
-local function drawStep(engine: Engine, step: Step, beat: number): boolean
+local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean): boolean
 	local out = engine.out
 	out.phase = step.phase
 	local first = engine.bars[step.startBar]
@@ -175,8 +184,8 @@ local function drawStep(engine: Engine, step: Step, beat: number): boolean
 		return beat - first.startBeat < engine.hitBeats
 	end
 	local hero = if inSweep then step.sweep else step.hero
-	drawIn(engine, hero, if inSweep then NONE else step.heroFallbacks, step, beat)
-	drawIn(engine, step.accent, step.accentFallbacks, step, beat)
+	drawIn(engine, hero, if inSweep then NONE else step.heroFallbacks, step, beat, loud)
+	drawIn(engine, step.accent, step.accentFallbacks, step, beat, loud)
 	out.hero = if hero ~= nil then hero.shape else nil
 	out.accent = if step.accent ~= nil then step.accent.shape else nil
 	return step.dropStart and beat - first.startBeat < engine.hitBeats
@@ -267,7 +276,7 @@ local function drawAll(engine: Engine, ctx: LaserDraw.Context): boolean
 		drawBetween(engine, beat)
 		return false
 	end
-	return drawStep(engine, step, beat)
+	return drawStep(engine, step, beat, ctx ~= engine.scan)
 end
 
 -- whether the gate accepts the flash onset holding the beat
