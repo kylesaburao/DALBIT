@@ -11382,23 +11382,62 @@ Kit.Npc = {
 		-- the dark techno looks' light lines (brief 58 answers 8 and 9: a thin cool-white line carries the 2100 feel):
 		-- the user's cool white, Neon (no light object), one line per LightLine kind
 		LightLine = Kit.Palette.LedWhite,
-		-- each line's placement, welded to Part (an R15 rig part): Points, the corners of an open run, or Ring, a closed
-		-- ring round the part (its height Y, its size Radius, its corners Sides); every value a fraction of the part's
-		-- half-size from its centre (1 is a face; the rig faces -Z, its right is +X). Thick: every line's thickness, of
-		-- UpperTorso's width, the same on any part
+		-- each line's placement, welded to Part (an R15 rig part): Points, the corners of its run in order, each
+		-- { X, Y, Z } a fraction of the part's half-size from its centre (1 is a face; the rig faces -Z, its right is
+		-- +X); a closed line repeats its first corner last. Thick: every line's thickness, of UpperTorso's width, the
+		-- same on any part
 		LightLineFit = {
 			Thick = 0.02, -- a thin line, never a band
 			-- across the front edge of a forward cap's brim (Operator Cap), over the brows and out past the face
 			Cap = {
 				Part = "Head",
-				Points = { { -0.55, 0.45, -1.45 }, { -0.2, 0.45, -1.75 }, { 0.2, 0.45, -1.75 }, { 0.55, 0.45, -1.45 } },
+				Points = {
+					{ -0.8, 0.63, -1.65 },
+					{ -0.55, 0.63, -1.76 },
+					{ -0.2, 0.63, -1.84 },
+					{ 0.2, 0.63, -1.84 },
+					{ 0.55, 0.63, -1.76 },
+					{ 0.8, 0.63, -1.65 },
+				},
 			},
 			-- down the left of the chest, a jacket's front seam, from under the collar to the waist, off the jacket
-			Seam = { Part = "UpperTorso", Points = { { -0.4, 0.85, -1.3 }, { -0.4, -0.95, -1.3 } } },
-			-- along the top of the right shoulder, from beside the neck out to the arm, over the jacket
-			Shoulder = { Part = "UpperTorso", Points = { { 0.3, 1.15, 0 }, { 0.95, 1.05, 0 } } },
-			-- round the left wrist, a sleeve's cuff, just above the hand and clear of the sleeve
-			Cuff = { Part = "LeftLowerArm", Ring = { Y = -0.8, Radius = 1.35, Sides = 8 } },
+			Seam = {
+				Part = "UpperTorso",
+				Points = {
+					{ -0.62, 0.45, -1.23 },
+					{ -0.62, 0, -1.28 },
+					{ -0.62, -0.45, -1.28 },
+					{ -0.62, -0.75, -1.31 },
+				},
+			},
+			-- along the top of the right shoulder, on the upper arm: from the neck's side out over the arm
+			Shoulder = {
+				Part = "RightUpperArm",
+				Points = {
+					{ -0.5, 1.19, -0.7 },
+					{ -0.15, 1.12, -0.7 },
+					{ 0.15, 1.06, -0.7 },
+				},
+			},
+			-- round the left sleeve's end, a cuff: a closed ring off the arm's centre, clear of the sleeve
+			Cuff = {
+				Part = "LeftLowerArm",
+				Points = {
+					{ -0.4, -0.58, -1.65 },
+					{ 0.02, -0.58, -1.51 },
+					{ 0.33, -0.58, -1.12 },
+					{ 0.44, -0.58, -0.6 },
+					{ 0.33, -0.58, -0.08 },
+					{ 0.02, -0.58, 0.31 },
+					{ -0.4, -0.58, 0.45 },
+					{ -0.82, -0.58, 0.31 },
+					{ -1.13, -0.58, -0.07 },
+					{ -1.24, -0.58, -0.6 },
+					{ -1.13, -0.58, -1.12 },
+					{ -0.82, -0.58, -1.51 },
+					{ -0.4, -0.58, -1.65 },
+				},
+			},
 		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
