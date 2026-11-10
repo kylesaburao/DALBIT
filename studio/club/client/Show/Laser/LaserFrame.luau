@@ -16,8 +16,9 @@
 -- grid counted from the track's first bar, so a beam held still from one stretch into the next still steps in time.
 -- A layer whose shape lights no beam in a frame (none drawn, or every drawn beam outside its laser's aim span: a roof
 -- shape whose beams thread no gap, a chase between its lasers) draws its first fallback that lights (Step.heroFallbacks,
--- Step.accentFallbacks: the layer's previous shapes, latest first) for that frame, warned with the shape; with none
--- that lights it stays dark, warned (brief 55 item 15; hitAt's onset scan draws the same and warns nothing). Out.hero,
+-- Step.accentFallbacks: the layer's previous shapes, latest first) for that frame, warned with the shape
+-- (Reason.Fallback); with none that lights it stays dark, warned with the shape (Reason.Dark; brief 55 item 15 and its
+-- "no dark stretches"; hitAt's onset scan draws the same and warns nothing). Out.hero,
 -- Out.accent and Out.epoch stay the stretch's own. A drop's first HitBeats of a beat are one shared hit on every lit
 -- beam (item 55). A hit is a flash (white, item 47) only where the stretch has white hits, REDUCE MOTION is
 -- off and the flash gate (the room's FlashGuard, item 61) accepts the hit's onset; otherwise the beam keeps its layer's
@@ -33,6 +34,8 @@
 --                                                      flash onsets (LaserPlan). With emitters, it appends the id of
 --                                                      each laser with a lit beam in the hit (emit's test: the beams a
 --                                                      flash whitens), once per laser
+--   LaserFrame.Reason                                  the warnings' reasons: Fallback (a layer's shape lit nothing and
+--                                                      a fallback is drawn), Dark (nor did any fallback: it stays dark)
 -- Pure: no Roblox API, no Kit, and no random source anywhere it requires (the engine's suite scans that). Allocation:
 -- none but hitAt's emitters. State: the engine's buffers, rewritten every frame. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFrame. Mirror of studio/club/client/Show/Laser/LaserFrame.luau. Test:
@@ -55,6 +58,12 @@ local LAYERS = LaserDraw.Layers
 local NONE: { Layer } = table.freeze({})
 
 local LaserFrame = {}
+
+-- the reasons drawIn warns with when a layer's shape lights no beam in a frame (the header)
+LaserFrame.Reason = table.freeze({
+	Fallback = "a layer's shape lights no beam in a frame; a previous shape stays lit",
+	Dark = "a layer's shape lights no beam in a frame and no earlier shape does; it stays dark",
+})
 
 -- the index of the item holding beat in a list with these starts, ending at endBeat; 0 when none
 local function indexAt(starts: { number }, endBeat: number, beat: number): number
@@ -145,17 +154,14 @@ local function drawIn(engine: Engine, layer: Layer?, fallbacks: { Layer }, step:
 	for _, fallback in fallbacks do
 		if drawLayer(engine, fallback) then
 			if loud then
-				engine.rig.warn("a layer's shape lights no beam in a frame; a previous shape stays lit", layer.shape)
+				engine.rig.warn(LaserFrame.Reason.Fallback, layer.shape)
 			end
 			return
 		end
 		undraw(engine, fallback)
 	end
 	if loud then
-		engine.rig.warn(
-			"a layer's shape lights no beam in a frame and no earlier shape does; it stays dark",
-			layer.shape
-		)
+		engine.rig.warn(LaserFrame.Reason.Dark, layer.shape)
 	end
 end
 

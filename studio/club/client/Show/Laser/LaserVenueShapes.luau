@@ -25,7 +25,10 @@
 --   halo         -- each fan on the halo's ring opposite, HaloSpread apart; a wave HaloWave of the ring long runs round
 --                -- it once a turn and lights the beams it covers (one way, item 6). One beam per laser (a calm layer),
 --                -- the wave steps through the members in azimuth order instead, HaloWave of them and at least one,
---                -- once round a turn
+--                -- once round a turn. A laser whose halo point opposite (its fan's middle) stands behind it can never
+--                -- light the halo (the stadium's Centre deck lenses face out), so it is left out of the halo's members
+--                -- (canLight below; LaserPlan.rig) before any thinning, as brief 55 item 32 leaves a laser out of the
+--                -- star: the calm rule's lasers and their turns (item 33) are then only lasers that light it
 --   columns      -- tower columns: each laser fires across the ring at a column in front of it, the columns in front
 --                -- counted round in azimuth order from its own group and the count stepping on each turn, or on
 --                -- each hold when the hold is the shorter (brief 55 item 15), its fan up
@@ -52,6 +55,9 @@
 --   LaserVenueShapes.Mirrored: { [Shape]: true }      the shapes drawn mirrored
 --   LaserVenueShapes.Roof: { [Shape]: true }          the roof shapes, drawn by the venue's core (LaserField's core)
 --   LaserVenueShapes.OneBeam: { [Shape]: true }       the shapes that light one beam per laser (its fan's middle)
+--   LaserVenueShapes.canLight(shape, layout, i) -> boolean
+--     whether emitter i can light the shape at all: false for the halo when its halo point opposite stands behind it
+--     (LaserField.ahead), true for every other shape; LaserPlan.rig leaves a laser that can't out of the shape's members
 --   LaserVenueShapes.evaluate(shape, layout, frame, members) -> boolean
 --     writes every member's beams for the frame (members: emitter indices, nil every live one; a roof shape draws only
 --     the members in the core); false, writing nothing, for a shape this level doesn't draw
@@ -284,6 +290,16 @@ local ROOF: { [Shape]: true } = { [SHAPE.Sunburst] = true, [SHAPE.Vortex] = true
 -- the fields that light only their fan's middle beam (middle above)
 local ONE_BEAM: { [Shape]: true } = { [SHAPE.Star] = true, [SHAPE.Sweep] = true }
 
+-- the shapes a laser can be left out of (canLight), each with its rule: whether emitter i can light the shape at all
+local CAN_LIGHT: { [Shape]: (layout: Layout, i: number) -> boolean } = {
+	-- the halo's point opposite the laser, its fan's middle, in front of it
+	[SHAPE.Halo] = function(layout, i)
+		local x, y = rim(layout, opposite(layout, i, 1, 1))
+		return LaserField.ahead(layout, i, x, y)
+	end,
+}
+table.freeze(CAN_LIGHT)
+
 local SHAPES: { Shape } = {}
 for shape in FIELDS do
 	table.insert(SHAPES, shape)
@@ -296,6 +312,11 @@ LaserVenueShapes.Shapes = table.freeze(SHAPES)
 LaserVenueShapes.Mirrored = table.freeze(MIRRORED)
 LaserVenueShapes.Roof = table.freeze(ROOF)
 LaserVenueShapes.OneBeam = table.freeze(ONE_BEAM)
+
+function LaserVenueShapes.canLight(shape: Shape, layout: Layout, i: number): boolean
+	local rule = CAN_LIGHT[shape]
+	return rule == nil or rule(layout, i)
+end
 
 -- one emitter's fan beams by the field, the rest dark; mirrored to its partner when the shape mirrors
 local function draw(layout: Layout, frame: Frame, field: Field, i: number, j0: number, jn: number, mirrored: boolean)
