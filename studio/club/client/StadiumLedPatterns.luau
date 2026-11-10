@@ -7,7 +7,7 @@
 --     deps.rows       the plan's ArchDomains rows: id, group (the sector's zone, deps.sectorPrefix and its number, the
 --                     sectors running clockwise from the arrival azimuth), sampleCount, direction (1: samples run
 --                     clockwise) and radius. A run's ring is its radius' rank, 1 the innermost. A row whose group
---                     doesn't start with deps.sectorPrefix isn't a ring run (the fork lines and other walls) and is left
+--                     doesn't start with deps.sectorPrefix (SeoulRoom.isSectorGroup) isn't a ring run (the fork lines and other walls) and is left
 --                     to the walls' own pattern without a warning; a sector row whose number after the prefix isn't a
 --                     whole number of at least 1, or whose sampleCount isn't a whole count of at least 1, is left out,
 --                     warned once
@@ -58,6 +58,7 @@
 -- Allocation per frame: none. State: each Patterns' own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumLedPatterns. Mirror of studio/club/client/StadiumLedPatterns.luau.
 -- Test: studio/club/tests/show/stadium_led_patterns.luau.
+local SeoulRoom = require("./SeoulRoom")
 local StadiumLedSeams = require("./StadiumLedSeams")
 
 type Step = StadiumLedSeams.Step
@@ -159,11 +160,6 @@ StadiumLedPatterns.Pattern = PATTERN
 StadiumLedPatterns.Menus = MENUS
 StadiumLedPatterns.Opens = OPENS
 
--- whether the row's group names a ring sector (starts with the prefix)
-local function isSectorGroup(group: string, prefix: string): boolean
-	return string.sub(group, 1, #prefix) == prefix
-end
-
 -- a sector group's number, nil when what follows the prefix isn't a whole number of at least 1
 local function sectorOf(group: string, prefix: string): number?
 	local n = tonumber(string.sub(group, #prefix + 1))
@@ -185,7 +181,7 @@ end
 local function sectorRows(deps: Deps): ({ Row }, { number }, number)
 	local kept: { Row }, sectorList: { number }, sectors, skipped = {}, {}, 0, 0
 	for _, row in deps.rows do
-		if isSectorGroup(row.group, deps.sectorPrefix) then
+		if SeoulRoom.isSectorGroup(row.group, deps.sectorPrefix) then
 			local sector = sectorOf(row.group, deps.sectorPrefix)
 			local count = row.sampleCount
 			if sector == nil or count < 1 or count ~= math.floor(count) then

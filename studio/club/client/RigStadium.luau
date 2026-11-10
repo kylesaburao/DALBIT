@@ -89,8 +89,8 @@
 --     Kit.LightColorLed on a hit (VenueColours.stripTint), the built colour with no room.
 --     The stadium wall's runs (RigStadiumSetup.stadiumRunsOf: the fork lines and the wall's lines) keep their built Tower
 --     white in every frame (StadiumStrips' white, brief 56 item 53). Between shows they breathe (item 57; item 69 names the
---     show): from dusk (RigStadiumSetup.duskOf) with no show (the venue's event off, VenueEvent.on, or no music) and no staff
---     cue, StadiumStrips.breathe holds them at StadiumStrips.breathLevel of Kit.StadiumBreath on the shared clock
+--     show): from dusk (RigStadiumSetup.duskOf) with no show (the venue's event off, VenueEvent.on, or no music, so with an
+--     event on but no music they breathe too, item 69) and no staff cue, StadiumStrips.breathe holds them at StadiumStrips.breathLevel of Kit.StadiumBreath on the shared clock
 --     (workspace.DistributedGameTime, so every client breathes together), at Kit.StadiumBreath.Low under reduce motion;
 --     otherwise StadiumStrips.endBreath gives them back to the show (by day, as built with no music)
 --     The five rings' ripple (StadiumRings over RigStadiumSetup.ringsOf; RingRipple's maths): each frame before the render the
