@@ -1,6 +1,16 @@
 # d2 handoff
 
-## Live state (2026-11-09, late, written before compaction): read this first
+## Closed (2026-11-09, the user: "Begin shutdown of this session and d2"): read this first
+
+- Briefs 58 (the rave looks) and 56 versions 1 and 2 (the stadium walls) are live in MOONLIGHT and published (v2 from
+  main 6a7f2ea7: Stadium 16,482, Towers 70,594, place 396,945).
+- Nothing is in flight. w1 and w2 and all their helpers have stopped; their state is in docs/builders/w1.md and w2.md.
+  Neither has a test place: TestPlace3, TestPlace4 and TestPlace5 are closed. f5 stops Rojo 34872 and the auto-pull.
+- Queued for a later session (DIRECTOR-HANDOFF "Next, in order"): item 5, the roof's symmetric arrival mouth with the
+  arch re-centred (brief 56 items 66 and 67); item 7, the stadium crowd's slow fill and thin spread (brief 56 item 70).
+- The w2 open items (looks not buildable from Roblox-made items, Lumi's lift, the CuffSlim ring) stay in w2.md.
+
+## Live state (2026-11-09, late, written before compaction): historical
 
 **Who and how.**
 - This session is d2, a Moonlight director beside d1 (d1 owns b1 and b2, TestPlace and TestPlace2, and the roof).
