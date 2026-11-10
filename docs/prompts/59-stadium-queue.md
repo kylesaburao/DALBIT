@@ -78,3 +78,10 @@ tests and the gate, one Play per batch through the director.
   terrace end screen stops its sill and glass on the arch beam's top where they meet, as the louvres do. Forks 252 and
   288, left with a 2.24-stud gap under their feet, get a bronze saddle from the arch beam's top to the ring beam, like
   the pier saddles (item 68's intent). Forks 258, 264, 270, 276 and 282 already mirror and stay.
+- **The return beam lands on SKY GATE's tower edge, not along the ray** (the user, 2026-11-10: "As it can be built", on
+  b2's three-panel drawing, local capture `scratchpad/b2/arrival-return-options.png`, not kept). The first drawing ran
+  the return straight out along the 312.85 ray to SKY GATE's tip; a level beam there would need a 9-stud fold in the
+  deck beside it. Instead the level return runs from the mirrored end (r 262.31 at 312.85) to SKY GATE's tower edge
+  further round (`RETURN_LANDING_DEG` 319.5, landing r 268.64, about 32.8 studs long), and the deck stays smooth. The
+  open-sky wedge runs from the return to SKY GATE's nose, crossed by three bronze beams from the face (about 29.6, 21.8
+  and 17.6 studs); the tip is the cantilever with a knee brace.
