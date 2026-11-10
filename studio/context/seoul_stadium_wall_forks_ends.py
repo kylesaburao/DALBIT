@@ -11,24 +11,27 @@ The suite: python3 studio/context/tests/seoul_stadium_wall_forks_ends_test.py
   the beam, item 68); Shoe.along gives its reach in the roof's measure. Its top follows the beam's underside: one
   piece per underside span it passes (the end plate's level underside on a springing segment, each oak length's
   pitched underside); at a station two pieces stand SHOE_REVEAL apart past their plan bend, as the beam's own
-  lengths do. Its bottom is level, SHOE_T under the lowest top; four brass caps (the piers' shoes' size) on the
-  bottom of the piece under the landing, square to it, one diameter in from its ends and sides.
+  lengths do. Its bottom is level, SHOE_T under the lowest top; four brass caps (the piers' shoes' size) on it, square
+  to it, two at each end of the shoe, one diameter in from its sides (on the cheeks) and from the outer end of the
+  outermost piece long enough to hold one (CAP_ROOM): clear of the knuckle hung at the landing.
 - The slot (item 41): the beam's light line runs on unbroken through the shoe. A piece the line passes over is two
   bronze cheeks, one each side of an open slot from its top to its bottom, so the line's Soffit lights shine down
   through it; each cheek is a box and a wedge with a level bottom. The slot is as wide as the line's rows (its strips
   and corner fills, the roof's built rows passed in) reach across within the piece's length, and SLOT_REVEAL more each
   side (and along past each end); a piece with no line over it is whole.
 - The knuckle's anchor: on the shoe's bottom, across at the middle of the cheek on the side the branches arrive from
-  (cheek), along at the landing; cheek_past measures how far the knuckle's foot stands off those cheeks.
+  (cheek), along at the landing; the knuckle slides it along the cheek's run (Shoe.run) to stand under its arms.
+  cheek_past measures how far the knuckle's foot stands off those cheeks.
 
 API
     apart(groups, tol=0) -> whether no part of one group reaches into another's by more than tol.
     features(beam) -> list[Feature]: a beam's underside stretches from its first end face; envelope(features, lo, hi):
         the lowest one over each stretch; project(axis, p) -> (along, across) against the beam's axis.
     shoe(beam, landing, on_axis, dirs, line) -> Shoe: the shoe's pieces (each with its slot), its bottom, its reach
-        along the beam, its caps, how far it stands past the beam's faces (0), the knuckle's anchor and side; line the
-        beam's light-line rows as corner lists. slot(piece, line) -> its slot's (right, left) across, or None;
-        piece_specs(piece, bottom) -> its parts; cheek(piece, side) and cheek_past(shoe, points).
+        along the beam, its caps, how far it stands past the beam's faces (0), the knuckle's anchor, side and run; line
+        the beam's light-line rows as corner lists. slot(piece, line) -> its slot's (right, left) across, or None;
+        piece_specs(piece, bottom) -> its parts; caps(pieces, bottom) -> the four caps; cheek(piece, side) and
+        cheek_past(shoe, points).
 """
 from __future__ import annotations
 
@@ -51,6 +54,7 @@ Spec = object
 SHOE_T = geom.W / 2                   # the shoe's depth under its lowest top: half a branch's width
 SHOE_SET = geom.COPLANAR_SET          # the shoe stands this far in from the edge beam's faces: inside its underside
 SHOE_BOLT_D, SHOE_BOLT_H = rdims.BOLT_CAP_D, rdims.BOLT_CAP_H   # its caps: the piers' shoes' (the roof's own size)
+CAP_ROOM = 2 * SHOE_BOLT_D            # a piece holds an end cap: its centre one diameter in, half a diameter to spare
 SHOE_REVEAL = redges.JOINT_REVEAL     # two shoe pieces at a station stand this far apart, as the beam's lengths
 SLOT_REVEAL = redges.LINE_REVEAL      # a shoe's slot stands this far off the light line's rows, each side and along
 STUB = 4 * geom.H                     # a branch is tested this far from its end: the two branches only diverge past it
@@ -205,7 +209,7 @@ class Shoe(NamedTuple):
     overhang: float          # how far a piece stands past the edge beam's faces across (0 when inside)
     anchor: Vec              # the knuckle's anchor: on its bottom, mid-cheek on the branches' side, at the landing
     side: float              # the branches' side across (+1 left of the beam's axis, -1 right)
-    across: Vec2             # the main piece's plan direction (the caps' square)
+    run: Vec2                # the plan direction of the piece under the landing: its cheek's run
 
 
 def _dir(f: Feature) -> Vec2:
@@ -330,7 +334,7 @@ def shoe(beam: geom.Beam, landing: Vec, on_axis: Vec, dirs: Sequence[Vec], line:
     anchor = (main.p0[0] + d[0] * k + left[0] * mid, main.p0[1] + d[1] * k + left[1] * mid, bottom)
     over = max([0.0] + [max(p.c1, -p.c0) - rdims.EDGE_W / 2 for p in ps])
     reach = (_axis_of(beam.axis, centre + lo) - c3, _axis_of(beam.axis, centre + hi) - c3)
-    return Shoe(ps, bottom, reach, _shoe_caps(main, bottom), over, anchor, side, d)
+    return Shoe(ps, bottom, reach, caps(ps, bottom), over, anchor, side, d)
 
 
 def cheek(p: Piece, side: float) -> tuple[float, float]:
@@ -406,15 +410,21 @@ def _seg_dist(p: Vec2, a: Vec2, b: Vec2) -> float:
     return math.dist(p, (a[0] + d[0] * k, a[1] + d[1] * k))
 
 
-def _shoe_caps(p: Piece, bottom: float) -> list[geom.Cap]:
-    """Four brass caps on the main piece's bottom, square to it: one diameter in from its ends and its sides."""
-    d = tr.unit((p.p1[0] - p.p0[0], p.p1[1] - p.p0[1], 0.0))
-    left = (-d[1], d[0], 0.0)
-    length = math.dist(p.p0, p.p1)
+def caps(ps: Sequence[Piece], bottom: float) -> list[geom.Cap]:
+    """Four brass caps on the shoe's bottom, square to it (axis down), two at each end: on the outermost piece at
+    least CAP_ROOM long, one diameter in from its outer end and from its sides, each on a cheek."""
     out = []
-    for i, j in geom.CORNER_SIGNS:
-        k = length / 2 + i * (length / 2 - SHOE_BOLT_D)
-        across = (p.c1 - SHOE_BOLT_D) if j > 0 else (p.c0 + SHOE_BOLT_D)
-        c = (p.p0[0] + d[0] * k + left[0] * across, p.p0[1] + d[1] * k + left[1] * across, bottom - SHOE_BOLT_H / 2)
-        out.append(geom.Cap(c, DOWN, SHOE_BOLT_D, SHOE_BOLT_H))
+    for order, first in ((list(ps), True), (list(ps)[::-1], False)):
+        p = next((q for q in order if _frame(q)[2] >= CAP_ROOM), None)
+        if p is None:
+            raise ValueError("seoul_stadium_wall_forks_ends: no shoe piece is %.2f long for its end caps" % CAP_ROOM)
+        d, left, n = _frame(p)
+        k = SHOE_BOLT_D if first else n - SHOE_BOLT_D
+        for across in (p.c0 + SHOE_BOLT_D, p.c1 - SHOE_BOLT_D):
+            if p.slot is not None and p.slot[0] < across + SHOE_BOLT_D / 2 and across - SHOE_BOLT_D / 2 < p.slot[1]:
+                raise ValueError("seoul_stadium_wall_forks_ends: a cap %.3f across reaches the slot %r" % (across,
+                                                                                                         p.slot))
+            c = (p.p0[0] + d[0] * k + left[0] * across, p.p0[1] + d[1] * k + left[1] * across,
+                 bottom - SHOE_BOLT_H / 2)
+            out.append(geom.Cap(c, DOWN, SHOE_BOLT_D, SHOE_BOLT_H))
     return out

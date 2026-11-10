@@ -1,7 +1,7 @@
 """The stadium wall's forks (brief 56 items 3, 10, 14, 17, 19, 21, 40 to 42, 44, 45 and 68; w1's contract,
 docs/detail-notes/56-stadium-walls/contract.md): a Stadium section module (seoul_stadium's module contract) that
-writes the oak branches from the ring beam to the roof's mouth edge beams, their bronze nodes, knuckle shoes, sockets,
-seats and top shoes, the forks' uplights and the white show strips. The layout is seoul_stadium_wall_forks_geom's,
+writes the oak branches from the ring beam to the roof's mouth edge beams, their bronze nodes, knuckle shoes, sockets
+and top shoes, the forks' uplights and the white show strips. The layout is seoul_stadium_wall_forks_geom's,
 seoul_stadium_wall_forks_knuckle's and seoul_stadium_wall_forks_ends'; this module reads the plan core's ctx, the
 roof's shell and edge plan (seoul_roof.shell, seoul_roof_edges.plan) and the wall's values (seoul_stadium_wall_dims),
 and writes the rows.
@@ -15,11 +15,13 @@ What it builds (plan studs, z above the street), per mouth edge beam (RoofMouth<
   the uplight's bronze housing (seoul_roof_edges' size) on the knuckle carrying a Kit.Light.GardenUplight facing up
   the fork, which seoul_rows' builder tags for the sky's DayNight (Kit.Atmosphere.DayNight.kinds), so it lights from
   dusk as the roof's own uplights do. The branches' axes meet on the ring beam's top at the pier's bearing. Per branch
-  its oak pieces (a through branch whole, a stopped branch in two with its two oak fills) and its bronze top seat; per
-  crossing its two bronze node plates, any packed plates, eight brass bolt caps and four oak tenon ends; per landing
-  the bronze top shoe's pieces (each two cheeks either side of the slot the beam's light line runs on through, a
-  piece with no line over it whole; seoul_stadium_wall_forks_ends' slot, round the roof edges' own line rows) and four
-  brass bolt caps.
+  its oak pieces (a through branch whole, a stopped branch in two with its two oak fills); per crossing its two
+  bronze node plates, any packed plates, eight brass bolt caps and four oak tenon ends; per landing the bronze top
+  shoe's pieces, wholly inside the edge beam's underside (each two cheeks either side of the slot the beam's light
+  line runs on through, a piece with no line over it whole; seoul_stadium_wall_forks_ends' slot, round the roof
+  edges' own line rows), four brass bolt caps at its ends, and the bronze knuckle hung from the cheek on the
+  branches' side down to a socket on each arriving branch's axis (seoul_stadium_wall_forks_knuckle.top), kept
+  BEAM_KEEP off the edge beam and LINE_REVEAL off its line, fills, housings and the space under each lit strip.
 - Models WallForkLine<A><B><Family> (FAMILY.LINE, Persistent), one per future show run: a flat Tower white strip
   (seoul_towers_frame_values.WHITE, decor, no shadow) STRIP_W wide and STRIP_T proud along the middle of each branch
   piece's outer and inner faces, END_CLEAR from a branch's foot and top (past its sockets), STRIP_END short of its
@@ -37,15 +39,16 @@ API
     checks(ctx, tables) -> [(passed, message)]: on the built Stadium rows (FAMILY's models): the counts by component
         and the layout's (forks, branches, crossings, shoes, the branches not built and why); every model at most
         seoul_plan.CHUNK parts; every foot socket on its branch's axis, every bearing plate inside the ring beam's top
-        and the pier's width, every plate cap square to its plate (item 68); every branch lands in a shoe (each top
-        seat's level face on its shoe's bottom inside its footprint and, once the Roof section has run, each shoe
-        touching its mouth's edge beam rows and reaching into them at most JOINT_TOL); every shoe within SHOE_REACH of
-        its landing along the beam, the first and last on a beam within SHOE_END_REACH (the roof slides its uplight
-        housings clear by these); once the Roof section has run, every shoe row at least LINE_REVEAL (less FIT_TOL)
-        off the beam's light line, its fills and the uplight housings, and every shoe and top seat row that far off
-        the space under each Soffit-lit strip's lit face (the face swept FRONT_DEPTH straight down: nothing of a shoe
-        stands in front of a line light; the other fork rows there counted, INFO); the part count against the brief's
-        figure (item 18, INFO).
+        and the pier's width, every plate cap square to its plate (item 68); every top socket on its branch's axis,
+        every top knuckle hanging from its shoe, every top shoe row inside its edge beam's underside, every shoe's four
+        caps square to its bottom, on it and inside a cheek; every shoe within SHOE_REACH of its landing along the
+        beam, the first and last on a beam within SHOE_END_REACH (the roof slides its uplight housings clear by
+        these); once the Roof section has run, each shoe touching its mouth's edge beam rows and reaching into them at
+        most JOINT_TOL, every other top row (caps, knuckle, sockets) more than JOINT_TOL off them, and every top row at
+        least LINE_REVEAL (less FIT_TOL) off the beam's light line, its fills, the uplight housings and the space
+        under each Soffit-lit strip's lit face (the face swept FRONT_DEPTH straight down: nothing of a top stands in
+        front of a line light; the other fork rows there counted, INFO); the part count against the brief's figure
+        (item 18, INFO).
     fork_clearances(ctx) -> {RIB_CLEAR: studs, TOWER_EDGE_CLEAR: studs}: measured on the built Stadium and Roof rows
         (ctx.tables, after the Roof section): the least exact distance from any fork-family row to any Roof row outside
         the mouth edge beams' models (RoofMouth*) and the roof's tower edges (RoofTowerEdge*), and to the tower edges;
@@ -136,6 +139,8 @@ LINE_REVEAL = redges.LINE_REVEAL                         # a shoe row's least ga
 PLATE_SET = geom.COPLANAR_SET                            # the bearing plate stands this far in from its bounds' edges
 END_CLEAR = knuckle.SOCKET_DEPTH + STRIP_END             # a strip stops this far from a branch's ends: past its sockets
 KEEP_NEAR = ends.FIT_MAX + geom.H                        # a top knuckle looks at the roof's rows this near its landing
+BEAM_KEEP = JOINT_TOL + redges.FIT_TOL                   # a top knuckle's or socket's least gap to the edge beam: the
+                                                         # roof's no-touch (more than JOINT_TOL) past the rows' rounding
 FRONT_DEPTH = REACH                                      # the space under a lit face is looked at this far down
 
 
@@ -230,7 +235,7 @@ def line_rows(w: Any, rec: Any, name: str) -> list[list[Vec]]:
 
 def keep_of(w: Any, rec: Any, name: str) -> knuckle.Keep:
     """What a mouth's top knuckles and sockets keep their distance from (b2's rules, items 21 and 41): the edge beam's
-    rows JOINT_TOL (no touch), its light line, fills and uplight housings LINE_REVEAL, and the space FRONT_DEPTH under
+    rows BEAM_KEEP (no touch), its light line, fills and uplight housings LINE_REVEAL, and the space FRONT_DEPTH under
     each Soffit-lit strip's lit face LINE_REVEAL (nothing stands in front of a line light)."""
     import seoul_roof_checks as rc  # loaded here: the roof's checks import this module's family names
     import seoul_stadium_wall_forks_checks as fork_checks
@@ -238,7 +243,7 @@ def keep_of(w: Any, rec: Any, name: str) -> knuckle.Keep:
     parts = w.decoded()[rows.KEY_PARTS]
     mine = rec.parts[name]
     out: knuckle.Keep = []
-    for comps, need in ((fork_checks.BEAM_COMPONENTS, JOINT_TOL), (fork_checks.LINE_COMPONENTS, LINE_REVEAL)):
+    for comps, need in ((fork_checks.BEAM_COMPONENTS, BEAM_KEEP), (fork_checks.LINE_COMPONENTS, LINE_REVEAL)):
         out += [(rc.solid_of(parts[i - 1], ROOF, i), need) for c in comps for i in mine.get(c, [])]
     ids = {i for idx in mine.values() for i in idx}
     for row in w.decoded()[rows.KEY_LIGHTS]:
@@ -287,9 +292,9 @@ def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float, plate: knu
         mine = [i for i, b in enumerate(bs) if b.key == key and b.to == deg]
         land = bs[mine[0]].land
         s = ends.shoe(beam_of[key], land, bs[mine[0]].on_axis, [dirs[i] for i in mine], line[key])
-        fixed = [x for p in s.pieces for x in ends.piece_specs(p, s.bottom)] + [knuckle.boxed(c, s.across)
+        fixed = [x for p in s.pieces for x in ends.piece_specs(p, s.bottom)] + [knuckle.boxed(c, s.run)
                                                                               for c in s.caps]
-        k = knuckle.top(land, [dirs[i] for i in mine], [ups[i] for i in mine], s.anchor, fixed,
+        k = knuckle.top(land, [dirs[i] for i in mine], [ups[i] for i in mine], s.anchor, s.run, fixed,
                         _near(keep[key], land, KEEP_NEAR), lambda pts, sh=s: ends.cheek_past(sh, pts))
         for i, e in zip(mine, k.ends):
             top_end[i] = e
