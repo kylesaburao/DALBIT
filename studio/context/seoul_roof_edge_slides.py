@@ -13,6 +13,8 @@ What it lays
   stretches merged.
 - A housing clear of the shoes (slide): the nearest position to its own whose extent lies inside one allowed stretch
   of the beam and overlaps no blocked interval (the shoes' stretches, the housings already placed).
+- The clear windows (windows): the beam's housing extent less the shoes' stretches; one housing in each (centred), at
+  the nearest place on a stretch to the window's middle (its middle unless that straddles a gap between stretches).
 
 API
     Shoes(angles, reach, end_reach): the radials' plan angles (degrees), every shoe's reach along the beam each way of
@@ -25,6 +27,9 @@ API
     place(picks, spans, gaps, half_w, reveal) -> per pick (a key of spans: a stretch's ends along the beam) its
       (stretch key, shift from the stretch's middle) slid clear of the gaps and of the picks placed before it by
       reveal, or None when there is no room.
+    windows(lo, hi, gaps) -> the (lo, hi) stretches of lo..hi outside the merged, ordered gaps.
+    centred(wins, spans, gaps, half_w) -> per window its housing's (stretch key, shift from the stretch's middle), the
+      place nearest the window's middle clear of the gaps, or None when the window holds none.
 """
 from __future__ import annotations
 
@@ -143,8 +148,41 @@ def place(picks: Sequence[int], spans: dict[int, Span], gaps: Sequence[Span], ha
         if x is None:
             out.append(None)
             continue
-        on = j if spans[j][0] + half_w <= x <= spans[j][1] - half_w else next(
-            k for k, (lo, hi) in spans.items() if lo + half_w <= x <= hi - half_w)
+        on = j if spans[j][0] + half_w <= x <= spans[j][1] - half_w else _on(x, spans, half_w)
         out.append((on, x - (spans[on][0] + spans[on][1]) / 2))
         blocked.append((x - half_w - reveal, x + half_w + reveal))
+    return out
+
+
+def _on(x: float, spans: dict[int, Span], half_w: float) -> int:
+    """The key of a stretch that holds a housing centred at x whole."""
+    return next(k for k, (lo, hi) in spans.items() if lo + half_w <= x <= hi - half_w)
+
+
+def windows(lo: float, hi: float, gaps: Sequence[Span]) -> list[Span]:
+    """The stretches of lo..hi outside the gaps (merged and in order, as shoe_spans returns them), in order."""
+    out: list[Span] = []
+    at = lo
+    for g0, g1 in gaps:
+        if min(g0, hi) > at:
+            out.append((at, min(g0, hi)))
+        at = max(at, g1)
+    if hi > at:
+        out.append((at, hi))
+    return out
+
+
+def centred(wins: Sequence[Span], spans: dict[int, Span], gaps: Sequence[Span],
+            half_w: float) -> list[Optional[tuple[int, float]]]:
+    """One housing per window (the API's centred): the place nearest the window's middle whose extent lies on one
+    stretch and clear of the gaps, inside the window; None when there is none."""
+    stretches = list(spans.values())
+    out: list[Optional[tuple[int, float]]] = []
+    for a, b in wins:
+        x = slide((a + b) / 2, half_w, stretches, gaps)
+        if x is None or not a + half_w <= x <= b - half_w:
+            out.append(None)
+            continue
+        on = _on(x, spans, half_w)
+        out.append((on, x - (spans[on][0] + spans[on][1]) / 2))
     return out
