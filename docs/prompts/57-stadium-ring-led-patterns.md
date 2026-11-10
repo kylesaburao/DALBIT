@@ -29,8 +29,8 @@ across its panels (level bars, a wave crossing the wall, breathing).
 
 | Item | Owner | State |
 |---|---|---|
-| 1 the six patterns on the ring LED runs | lasers and rig builder (`studio/club`: StadiumStrips, ClubRigLed, SeoulRoom) | open |
-| 2 patterns follow the energy steps | same | open |
+| 1 the six patterns on the ring LED runs | lasers and rig builder (`studio/club`: StadiumStrips, ClubRigLed, SeoulRoom) | live (bb66ac75) |
+| 2 patterns follow the energy steps | same | live (bb66ac75) |
 
 ## The builder's calls (b2, 2026-11-09, accepted by the director, for the user to overrule)
 
