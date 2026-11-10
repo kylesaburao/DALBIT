@@ -22,8 +22,9 @@
 --     (1 - minIntensity) * the peak's energy; seed KeyedRandom.hash(track key, id); recovery
 --     ShowNames.Recovery.SkipOnSeek;
 --   - the output is sorted by (time, id), the order EventCursor uses, and frozen with each event and its emitter list.
--- Flash: a family whose params set flash (the jets, by the venue's params) sends one onset per event to the
--- aggregate flash guard; RoomEvents.accept keeps the guard's accepted ones and passes every non-flash event through.
+-- Flash: a family whose params set flash (the jets, by the venue's params) sends one onset per event to the flash
+-- guard, which limits each of the event's emitters on its own; RoomEvents.accept keeps the guard's accepted ones and
+-- passes every non-flash event through.
 -- Reduce motion changes nothing here: the guard drops flash onsets under it.
 --
 --   RoomEvents.compile(input: CompileInput) -> Outcome<{ RoomEvent }>
@@ -34,8 +35,8 @@
 --       priority); an empty or repeated emitter id within a family; two peaks with one beat key (so every event id
 --       is unique)
 --   RoomEvents.onsets(events: { RoomEvent }, params: EventParams, out: { Onset }) -> number
---       appends to out one onset (the event's id and time, its family's priority) per event of a flash family, in the
---       events' order, and returns how many it appended
+--       appends to out one onset (the event's id, time and emitter ids, its family's priority) per event of a flash
+--       family, in the events' order, and returns how many it appended
 --   RoomEvents.accept(events: { RoomEvent }, params: EventParams, acceptedIds: { [string]: boolean }) -> { RoomEvent }
 --       a frozen list of the events in order, a flash family's only when acceptedIds[id] is true
 --   RoomEvents.cursorEvents(events: { RoomEvent }) -> { ShowEvent }
@@ -364,7 +365,8 @@ function RoomEvents.onsets(events: { RoomEvent }, params: EventParams, out: { On
 	local count = 0
 	for _, event in events do
 		if isFlash(params, event.family) then
-			table.insert(out, { id = event.id, time = event.time, priority = params[event.family].priority })
+			local priority = params[event.family].priority
+			table.insert(out, { id = event.id, time = event.time, priority = priority, emitters = event.emitterIds })
 			count += 1
 		end
 	end

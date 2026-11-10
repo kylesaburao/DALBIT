@@ -51,6 +51,8 @@ local START = 60
 local RATE_FPS = 30
 -- float room on a window's edge
 local RATE_TOL = 1e-9
+-- seconds a rate is counted over: a rate is flashes a second
+local RATE_WINDOW = 1
 
 local passed, failed = 0, {}
 
@@ -228,7 +230,7 @@ local function peakRate(
 		flashOn = Kit.Detail.FLASH_ON,
 		warn = function() end,
 	})
-	local window = SHOW.Flash.Window
+	local window = RATE_WINDOW
 	local times: { number } = {}
 	local most, was = 0, false
 	for i = 0, math.floor(TrackData[key].duration * RATE_FPS) do

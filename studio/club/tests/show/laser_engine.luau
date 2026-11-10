@@ -1,7 +1,8 @@
 --!strict
 -- Offline checks for the laser engine (studio/club/client/Show/Laser/LaserEngine.luau and its parts, brief 51 items 1,
--- 22, 46, 51, 59, 61, 69 and 92) on its logic, one check per rule the user answered (item 88): the beam limits, the
--- clearance and the rig, the genre holds, bar-line changes, no random draw and the flash cap. The venues: the stadium's
+-- 22, 46, 51, 59, 61, 69 and 92; brief 55 items 2, 3, 9, 18 and 19) on its logic, one check per rule the user answered
+-- (item 88): the beam limits, the clearance and the rig, the still limit, bar-line changes, no random draw, the flash
+-- cap, high energy lit, and each section class's level and cap (calm, groove, build, drop) with the calm sweep. The venues: the stadium's
 -- input as the game builds it (LaserVenueInput.stadium on the real SeoulShowPlan and Kit) and
 -- the fixture's "ECLIPSE built" case (its Booth and Walls sets Live, the fixture's anchors). The tracks: one EDM and
 -- one techno track of each venue's lists (TrackData), not every track. Each check names the failure it catches. Run
@@ -17,7 +18,8 @@
 --     studio/club/client/Show/ShowNames.luau studio/club/client/Show/ShowTypes.luau studio/club/client/Show/Vec.luau \
 --     studio/club/client/LaserScan.luau studio/club/client/RigTypes.luau \
 --     studio/club/client/Show/Laser/LaserEngine.luau studio/club/client/Show/Laser/LaserPlan.luau \
---     studio/club/client/Show/Laser/LaserScore.luau studio/club/client/Show/KeyedRandom.luau
+--     studio/club/client/Show/Laser/LaserScore.luau studio/club/client/Show/KeyedRandom.luau \
+--     studio/club/client/Show/Laser/EnergyStep.luau studio/club/client/Show/Laser/LaserFit.luau
 -- The runner passes Kit's source, the Roblox stubs' host and those modules' texts in as `...` (SCANNED below names them
 -- in that order). It prints one line per check, INFO lines with the measurements, and the totals; it exits with an
 -- error when a check fails.
@@ -27,8 +29,19 @@
 --     drop's burst bar; every shape's members are the layout's (the live lasers, the core for a roof shape);
 --   - clearance and the rig (items 46 and 69): every lit beam's target keeps LaserHeadroom's rule from its lens (over the
 --     crowd's clearance, under the ring rig, a roof beam through a gap);
---   - genre holds (item 22): no lit beam still (its direction exactly unchanged from sample to sample) longer than the
---     hold of the stretch it is in, or of the one its still run began in when that was longer;
+--   - the still limit (brief 55 item 19, with item 15: a hold ends by a step, never a blank): no lit beam still (its
+--     direction exactly unchanged from sample to sample) longer than Score.HoldBeats;
+--   - high energy (brief 55 item 2): every frame of a build, a drop or a high bar lights a beam, but a build's dark beat;
+--   - calm sections (brief 55 items 3 and 9): every frame of a calm section, intro or rest lights a beam, at most
+--     Engine.CalmBeams, at most one per laser (a venue-wide sheet or halo), and every such stretch turns once in
+--     Shapes.TurnBars.Soft bars (a slow sheet's or halo's sweep);
+--   - the groove (brief 55 item 18): every frame of a main section lights at most Engine.GrooveBeams beams, all from one
+--     neighbour group, in a fan or group shape;
+--   - builds (brief 55 item 18): a fan or group shape, within the cap (the beam limits above); drops alone may light a
+--     venue-wide shape on every laser, to the cap;
+--   - drops (items 1 and 29, brief 55 item 25), on every track of each venue's lists: a drop's hero lights beams, its
+--     accent keeps within Engine.AccentShare of the cap, and a roof hero lights one beam per laser within the cap, as a
+--     forced roof shape does (brief 55 item 27);
 --   - bar lines (items 16, 41 and 92): the hero and accent shapes change only on bar lines (the burst's star to sunburst
 --     on its second beat aside); Out.epoch changes only where the shapes may (bar lines and the burst's turn), and
 --     wherever they do; BeamOut.layer names the layer that lit each beam; a STAFF force's start and end move the epoch;
@@ -84,6 +97,8 @@ local SCANNED = {
 	"Show/Laser/LaserPlan",
 	"Show/Laser/LaserScore",
 	"Show/KeyedRandom",
+	"Show/Laser/EnergyStep",
+	"Show/Laser/LaserFit",
 }
 -- the text a random source needs; the keyed pick (KeyedRandom) is allowed in compile's graph only (item 59)
 local RANDOM_TEXT = { "math%.random", "Random%.new" }
@@ -325,6 +340,10 @@ type Measure = {
 	epochs: number,
 	badLayer: number,
 	breaks: number,
+	darkHigh: number,
+	darkCalm: number,
+	overCalm: number,
+	groove: number,
 	digest: { string },
 }
 -- a still run per beam: its direction, the beat it began and the hold it began under
@@ -373,6 +392,64 @@ local function beamsInto(
 	end
 end
 
+-- the phases of calm sections, intros and rests (brief 55 items 3 and 9)
+local CALM_SET = { LaserNames.Phase.Calm, LaserNames.Phase.Intro, LaserNames.Phase.Rest }
+local HIGH_SET = { LaserNames.Phase.Build, LaserNames.Phase.Drop }
+
+-- the frame's lit beams into the measure: dark high-energy frames outside a dark beat, dark or crowded calm frames
+local function lightsInto(m: Measure, engine: Engine, step: LaserDraw.Step?, out: LaserEngine.Out, beat: number)
+	if step == nil then
+		return
+	end
+	local bar = engine.bars[BeatMap.bisectRight(engine.barStarts, beat)]
+	local darkBeat = step.darkBeat
+	local inDarkBeat = darkBeat ~= nil and beat >= darkBeat and beat < darkBeat + 1
+	local high = table.find(HIGH_SET, step.phase) ~= nil or (step.phase == LaserNames.Phase.Main and bar.high)
+	if high and not inDarkBeat and out.lit == 0 then
+		m.darkHigh += 1
+	end
+	if table.find(CALM_SET, step.phase) ~= nil then
+		m.darkCalm += if out.lit == 0 then 1 else 0
+		local doubled = false
+		for _, beams in out.beams do
+			local lit = 0
+			for _, b in beams do
+				lit += if b.lit then 1 else 0
+			end
+			doubled = doubled or lit > 1
+		end
+		m.overCalm += if out.lit > TUNING.CalmBeams or doubled then 1 else 0
+	end
+	if step.phase == LaserNames.Phase.Main then
+		local layout = engine.rig.layout
+		local group: number? = nil
+		local spread = false
+		for i, beams in out.beams do
+			for _, b in beams do
+				if b.lit then
+					spread = spread or (group ~= nil and group ~= layout.groupOf[i])
+					group = layout.groupOf[i]
+				end
+			end
+		end
+		local hero = step.hero
+		local venueLevel = hero ~= nil and hero.level == LEVEL.Venue
+		m.groove += if out.lit > TUNING.GrooveBeams or spread or venueLevel then 1 else 0
+	end
+end
+
+-- a build's steps whose shape is at the venue level
+local function buildFaults(engine: Engine): number
+	local faults = 0
+	for _, step in engine.steps do
+		local hero = step.hero
+		if step.phase == LaserNames.Phase.Build and hero ~= nil and hero.level == LEVEL.Venue then
+			faults += 1
+		end
+	end
+	return faults
+end
+
 local function measure(venue: Venue, engine: Engine): Measure
 	local m: Measure = {
 		samples = 0,
@@ -385,6 +462,10 @@ local function measure(venue: Venue, engine: Engine): Measure
 		epochs = 0,
 		badLayer = 0,
 		breaks = 0,
+		darkHigh = 0,
+		darkCalm = 0,
+		overCalm = 0,
+		groove = 0,
 		digest = {},
 	}
 	local runs: { [string]: Still } = {}
@@ -401,7 +482,8 @@ local function measure(venue: Venue, engine: Engine): Measure
 		if out.lit > venue.rig.cap and not inBurst(engine, step, beat) then
 			m.overCap += 1
 		end
-		local hold = (if step ~= nil then step.holdBars else ENGINE.Score.HoldBars.Edm) * BAR_BEATS
+		lightsInto(m, engine, step, out, beat)
+		local hold = engine.holdBeats
 		beamsInto(m, venue.rig, out, beat, hold, runs)
 		local burstTurn = step ~= nil and step.star ~= nil and beat == engine.bars[step.startBar].startBeat + 1
 		local onBar = isBarStart(engine, beat)
@@ -432,7 +514,20 @@ local function named(list: { string }): string
 end
 
 for _, venue in VENUES do
-	local bad = { cap = {}, still = {}, bar = {}, epoch = {}, layer = {}, clear = {}, same = {} }
+	local bad = {
+		cap = {},
+		still = {},
+		bar = {},
+		epoch = {},
+		layer = {},
+		clear = {},
+		same = {},
+		high = {},
+		calm = {},
+		sweep = {},
+		groove = {},
+		build = {},
+	}
 	local maxBeams = 0
 	for _, key in venue.keys do
 		local engine = compile(venue, key)
@@ -459,6 +554,29 @@ for _, venue in VENUES do
 		if m.breaks > 0 then
 			table.insert(bad.clear, `{key} ({m.breaks})`)
 		end
+		if m.darkHigh > 0 then
+			table.insert(bad.high, `{key} ({m.darkHigh})`)
+		end
+		if m.darkCalm > 0 or m.overCalm > 0 then
+			table.insert(bad.calm, `{key} ({m.darkCalm} dark, {m.overCalm} over)`)
+		end
+		if m.groove > 0 then
+			table.insert(bad.groove, `{key} ({m.groove})`)
+		end
+		local builds = buildFaults(engine)
+		if builds > 0 then
+			table.insert(bad.build, `{key} ({builds})`)
+		end
+		local calmSteps, slow = 0, 0
+		for _, step in engine.steps do
+			if table.find(CALM_SET, step.phase) ~= nil then
+				calmSteps += 1
+				slow += if step.turnBars == ENGINE.Shapes.TurnBars.Soft then 1 else 0
+			end
+		end
+		if slow ~= calmSteps then
+			table.insert(bad.sweep, `{key} ({calmSteps - slow} of {calmSteps})`)
+		end
 		local again = measure(venue, compile(venue, key))
 		if table.concat(again.digest, ";") ~= table.concat(m.digest, ";") or #m.digest == 0 then
 			table.insert(bad.same, key)
@@ -471,13 +589,100 @@ for _, venue in VENUES do
 	check(#venue.keys == 2, `{venue.name}: one EDM and one techno track are checked ({table.concat(venue.keys, ", ")})`)
 	check(#bad.cap == 0, `{venue.name}: beams lit at once stay within the cap outside a burst{named(bad.cap)}`)
 	check(#bad.clear == 0, `{venue.name}: every lit beam keeps the crowd's clearance and the rig{named(bad.clear)}`)
-	check(#bad.still == 0, `{venue.name}: no beam stays still past its genre's hold{named(bad.still)}`)
+	check(
+		#bad.still == 0,
+		`{venue.name}: no lit beam stays still past {ENGINE.Score.HoldBeats} beats: each hold ends by a step{named(
+			bad.still
+		)}`
+	)
+	check(#bad.high == 0, `{venue.name}: high energy is never dark but for a build's dark beat{named(bad.high)}`)
+	check(
+		#bad.calm == 0,
+		`{venue.name}: calm sections are lit with at most {TUNING.CalmBeams} beams, one per laser{named(bad.calm)}`
+	)
+	check(
+		#bad.groove == 0,
+		`{venue.name}: a groove lights one group's fan or group shape, at most {TUNING.GrooveBeams} beams{named(
+			bad.groove
+		)}`
+	)
+	check(#bad.build == 0, `{venue.name}: a build draws a fan or group shape{named(bad.build)}`)
+	check(
+		#bad.sweep == 0,
+		`{venue.name}: calm sections sweep once in {ENGINE.Shapes.TurnBars.Soft} bars{named(bad.sweep)}`
+	)
 	check(#bad.bar == 0, `{venue.name}: shapes change only on bar lines (the burst's turn aside){named(bad.bar)}`)
 	check(#bad.epoch == 0, `{venue.name}: the epoch changes only where and wherever the shapes do{named(bad.epoch)}`)
 	check(#bad.layer == 0, `{venue.name}: every lit beam names its layer and every dark one none{named(bad.layer)}`)
 	check(
 		#bad.same == 0,
 		`{venue.name}: two compiles of a track give the same frames (no random draw){named(bad.same)}`
+	)
+end
+
+-- every track of a venue's lists, in list order
+local function allTracks(venue: Venue): { string }
+	local kit: KitVenue = if venue.id == Kit.ShowVenues.hanmadang.Id
+		then Kit.ShowVenues.hanmadang
+		else Kit.ShowVenues.eclipse
+	local keys, taken = {}, {}
+	for _, list in { Kit.Sound.Playlists[kit.Lists.Club], Kit.Sound.Party[kit.Lists.Hard] } do
+		for _, key in list do
+			if TrackData[key] ~= nil and not taken[key] then
+				taken[key] = true
+				table.insert(keys, key)
+			end
+		end
+	end
+	return keys
+end
+
+-- a drop's layers (items 1 and 29, brief 55 item 25), on every track of the venue's lists: the hero lights beams, the
+-- accent keeps within AccentShare of the cap, and a roof hero (a whole-core shape) lights one beam per laser within
+-- the cap; a drop step that breaks one is named
+local function dropFaults(rig: Rig, engine: Engine, key: string, out: { string }): number
+	local roofHeroes = 0
+	for _, step in engine.steps do
+		local hero, accent = step.hero, step.accent
+		if step.phase == LaserNames.Phase.Drop and hero ~= nil then
+			local accentBeams = 0
+			if accent ~= nil then
+				accentBeams = #accent.members * rig.members[LaserDraw.key(accent.level, accent.shape)].perEmitter
+			end
+			local roof = hero.level == LEVEL.Venue and ROOF[hero.shape] == true
+			roofHeroes += if roof then 1 else 0
+			local roofOk = not roof or (hero.oneBeam and #hero.members <= rig.cap)
+			if #hero.members == 0 or accentBeams > TUNING.AccentShare * rig.cap or not roofOk then
+				table.insert(out, `{key} {hero.shape}+{if accent ~= nil then accent.shape else "-"} @{step.startBeat}`)
+			end
+		end
+	end
+	return roofHeroes
+end
+
+for _, venue in VENUES do
+	local bad: { string } = {}
+	local drops, roofHeroes = 0, 0
+	for _, key in allTracks(venue) do
+		local engine = compile(venue, key)
+		roofHeroes += dropFaults(venue.rig, engine, key, bad)
+		-- a forced roof shape (brief 55 item 27) is one beam per laser of its core, within the cap
+		for shape in ROOF do
+			local forced = engine.forced[LaserDraw.key(LEVEL.Venue, shape)]
+			if forced == nil or not forced.oneBeam or #forced.members == 0 or #forced.members > venue.rig.cap then
+				table.insert(bad, `{key} forced {shape}`)
+			end
+		end
+		for _, step in engine.steps do
+			drops += if step.phase == LaserNames.Phase.Drop then 1 else 0
+		end
+	end
+	print(`INFO {venue.name}: {drops} drop stretches, {roofHeroes} with a roof hero`)
+	check(
+		#bad == 0,
+		`{venue.name}: a drop's hero lights beams, its accent within AccentShare of the cap, a roof hero or force one beam per laser{named(
+			bad
+		)}`
 	)
 end
 

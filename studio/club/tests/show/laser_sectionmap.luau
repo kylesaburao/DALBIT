@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the laser engine's section map (studio/club/client/Show/Laser/SectionMap.luau, brief 51 items 2, 23
--- and 25), on every track TrackData holds and on small hand-made analyses, with the tuning read from Kit.LaserEngine.
+-- and 25; brief 55 items 2 to 4), on every track TrackData holds and on small hand-made analyses, with the tuning read from Kit.LaserEngine.
 -- Each test names the failure it catches. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_sectionmap.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/SectionMap.luau
 -- The runner passes Kit's source, the Roblox stubs' host and SectionMap's own text in as `...`. It prints one line per
@@ -19,8 +19,6 @@ type TrackAnalysis = ShowTypes.TrackAnalysis
 
 local PARAMS: SectionMap.Params = Kit.LaserEngine.Sections
 local LABEL = ShowNames.SectionLabel
--- the labels a dark bar may carry (SectionMap's header)
-local DARK_LABELS = { LABEL.Main, LABEL.Breakdown, LABEL.Outro }
 -- the text a pick or random draw would need in a module's source
 local RANDOM_TEXT = { "KeyedRandom", "math.random", "Random.new" }
 
@@ -255,6 +253,31 @@ test("a lead-in takes LeadInBars, or the bars there are after a drop or the star
 	check(select(1, buildBars(startBars, 1, #startBars)) == 0, "a build before the track's first beat")
 end)
 
+test("an early drop's lead-in is its last OpeningLeadInBars bars (catches an opening read as build)", function()
+	local beatsPer = PARAMS.BarBeats
+	-- main bars before the first drop: fewer than a lead-in, so it reaches the opening
+	local early = PARAMS.LeadInBars - 2
+	local d1 = early * beatsPer
+	local a = analysisOf(d1 + 4 * beatsPer, {
+		{ startBeat = 0, endBeat = d1, label = LABEL.Main, energy = 0.3 },
+		{ startBeat = d1, endBeat = d1 + 4 * beatsPer, label = LABEL.Drop, energy = 0.9 },
+	})
+	local compiled = SectionMap.compile(a, PARAMS)
+	if not compiled.ok then
+		error("the section map refused the analysis")
+	end
+	local bars = compiled.value.bars
+	local ramp = PARAMS.OpeningLeadInBars
+	local builds, leadIns = buildBars(bars, 1, early)
+	check(builds == ramp and leadIns == ramp, "opening lead-in takes " .. builds .. " of " .. ramp)
+	local kept = true
+	for k = 1, early - ramp do
+		kept = kept and bars[k].label == LABEL.Main and not bars[k].leadIn
+	end
+	check(kept, "the bars before the ramp keep their section")
+	check(bars[early - ramp + 1].leadIn and bars[early].darkBeat == d1 - 1, "the ramp ends with the drop's dark beat")
+end)
+
 test("a hand-made 7-bar build steps 1,1,2,2,3,3,4 and goes dark on its last beat (catches the step count)", function()
 	local a = analysisOf(64, {
 		{ startBeat = 0, endBeat = 28, label = LABEL.Build, energy = 0.3 },
@@ -293,32 +316,17 @@ test("a long high stretch rests, never early in a drop or on a build (catches 16
 end)
 
 test(
-	"dark bars sit only in quiet main, breakdown or outro stretches, no shorter than MinDarkBars (catches flicker)",
+	"quiet bars are exactly the soft main bars, for the calm set (brief 55 item 4; catches a soft bar left out)",
 	function()
-		local darkTotal = 0
+		local quietTotal = 0
 		eachMap(function(key, map)
-			local dark, run = 0, 0
-			for i, bar in map.bars do
-				if bar.dark then
-					dark += 1
-					run += 1
-					check(table.find(DARK_LABELS, bar.label) ~= nil, key .. ": dark in a " .. bar.label)
-					check(
-						not bar.high and not bar.rest and bar.number > 0,
-						key .. ": dark on a high, rest or pickup bar"
-					)
-					check(bar.energy <= PARAMS.QuietEnergy, key .. ": dark bar not quiet")
-				end
-				local ends = bar.dark and (i == #map.bars or not map.bars[i + 1].dark)
-				if ends then
-					check(run >= PARAMS.MinDarkBars, key .. ": dark run of " .. run)
-					run = 0
-				end
+			for _, bar in map.bars do
+				local soft = bar.label == LABEL.Main and not bar.high and not bar.rest and bar.number > 0
+				check(bar.quiet == (soft and bar.energy <= PARAMS.QuietEnergy), key .. ": quiet on the wrong bar")
+				quietTotal += if bar.quiet then 1 else 0
 			end
-			check(dark <= math.floor(PARAMS.DarkShare * #map.bars), key .. ": more than DarkShare dark")
-			darkTotal += dark
 		end)
-		check(darkTotal > 0, "no real track goes dark")
+		check(quietTotal > 0, "no real track has a quiet main bar")
 	end
 )
 
@@ -344,7 +352,7 @@ test("the same analysis compiles to the same map (catches order- or state-depend
 			local o = b[i]
 			local same = bar.startBeat == o.startBeat and bar.endBeat == o.endBeat and bar.label == o.label
 			same = same and bar.energy == o.energy and bar.buildStep == o.buildStep and bar.darkBeat == o.darkBeat
-			same = same and bar.rest == o.rest and bar.dark == o.dark and bar.dropStart == o.dropStart
+			same = same and bar.rest == o.rest and bar.quiet == o.quiet and bar.dropStart == o.dropStart
 			check(same, key .. ": bar " .. i .. " differs")
 		end
 	end
@@ -356,7 +364,7 @@ test("invalid params are refused (catches a zero step or share past 1 compiling)
 	zeroStep.BuildStepBars = 0
 	check(not SectionMap.compile(a, zeroStep).ok, "zero build step")
 	local pastOne: SectionMap.Params = table.clone(PARAMS)
-	pastOne.DarkShare = 2
+	pastOne.QuietEnergy = 2
 	check(not SectionMap.compile(a, pastOne).ok, "share past 1")
 end)
 

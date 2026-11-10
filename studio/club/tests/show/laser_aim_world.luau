@@ -8,11 +8,10 @@
 local kitSrc, stubsSrc = ...
 local Fixture = require("./fixtures/laserrig")
 local LaserAimWorld = require("../../client/Show/Laser/LaserAimWorld")
-local LaserScan = require("../../client/LaserScan")
+local LaserField = require("../../client/Show/Laser/LaserField")
 local RigRows = require("../../client/RigRows")
 local RigTypes = require("../../client/RigTypes")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
-local VenueBeams = require("../../client/VenueBeams")
 local Kit = require("../KitShim")(kitSrc, stubsSrc)
 
 type Emitter = RigTypes.Emitter
@@ -48,46 +47,100 @@ for _, row in Fixture.Stadium.Fixtures do
 	table.insert(production.Fixtures, row :: RigTypes.PlanRow)
 end
 local emitters = RigRows.stadium(production, STADIUM, NAMES, warn)
-local classes = VenueBeams.laserScan(VenueBeams.of(Kit.ShowVenues.hanmadang, warn)) :: LaserScan.Classes
-local scan: LaserAimWorld.Scan = {
-	classes = classes,
-	names = P.Names.LaserAim,
-	centre = { x = P.Spots.Floor.Centre.x, y = P.Spots.Floor.Centre.y },
-	wallR = P.LaserWall.R,
-	wallZ = P.LaserWall.Z,
-}
-local spans = LaserAimWorld.spans(emitters, STADIUM, scan, warn)
+local anchors = RigRows.stadiumAnchors(P.Anchors)
+local centre = anchors.floorCentre
+local spans = LaserAimWorld.spans(emitters, STADIUM, NAMES, anchors, warn)
 
--- every emitter has a span: today's classes through the scan (their Rig.Aims windows carry no Low), the new sets
--- through Rig.Aims (catches a class neither source knows, which would leave a laser with no reach)
+-- the plan run from p to the circle of radius r about c along a world yaw (p inside the circle)
+local function runTo(p: RigTypes.Point, c: RigTypes.Point2, r: number, yaw: number): number
+	local px, py = p.x - c.x, p.y - c.y
+	local along = px * math.cos(yaw) + py * math.sin(yaw)
+	return -along + math.sqrt(along * along + r * r - px * px - py * py)
+end
+
+-- the shortest run from p to the wall face over the yaws within pan of facing: a ray's run is least along the lens's
+-- outward radial and grows as the ray turns from it, so the least is at that radial when it lies in the window, else at
+-- one of the window's two edges
+local function shortestRun(p: RigTypes.Point, c: RigTypes.Point2, r: number, facing: number, pan: number): number
+	local best = math.min(runTo(p, c, r, facing - pan), runTo(p, c, r, facing + pan))
+	local outward = math.atan2(p.y - c.y, p.x - c.x)
+	local off = (outward - facing + math.pi) % (2 * math.pi) - math.pi
+	if math.abs(off) <= pan then
+		best = math.min(best, runTo(p, c, r, outward))
+	end
+	return best
+end
+
+-- every emitter has a span: its class's Rig.Aims window, its Low the window's or, under LowRule Clearance, the lens's
+-- steepest allowed dip: to the clearance plane at the nearest wall-face point within its pan of its facing (brief 55
+-- item 25; catches a class with no window, which would leave a laser with no reach, and a rule's Low worked out from
+-- the wrong lens, radius or wall point)
 do
-	local all, today, windows = #said == 0, true, true
+	local all, windows, ruled = #said == 0, true, 0
+	local stands = anchors.stands :: RigTypes.Stands
 	for i, e in emitters do
 		local s = spans[i]
-		all = all and s ~= nil
-		if s ~= nil then
-			local w = STADIUM.Aims[e.aim]
-			if w ~= nil and w.Low ~= nil then
-				windows = windows and math.abs(s.centre - e.yaw) < EPS and math.abs(s.pan - math.rad(w.Pan)) < EPS
-			else
-				local c = scan.centre
-				local bearing = math.atan2(c.y - e.position.y, c.x - e.position.x)
-				today = today and math.abs(s.centre - bearing) < EPS and s.low <= s.high
-				-- a today's class with a Rig.Aims window (no Low): its pan and highest are the window's
-				if w ~= nil then
-					today = today
-						and math.abs(s.pan - math.rad(w.Pan)) < EPS
-						and math.abs(s.high - math.max(math.rad(w.High), s.low)) < EPS
-				end
+		local w = STADIUM.Aims[e.aim]
+		all = all and s ~= nil and w ~= nil
+		if s ~= nil and w ~= nil then
+			local low = w.Low
+			local want = if low ~= nil then math.rad(low) else nil
+			if w.LowRule == NAMES.LowRule.Clearance then
+				local p, c = e.position, anchors.halo.centre
+				local facing = LaserField.facingOf(e, NAMES, centre)
+				local run = shortestRun(p, c, stands.innerR, facing, math.rad(w.Pan))
+				want = math.atan((anchors.ceiling - p.z) / run)
+				ruled += 1
 			end
+			windows = windows
+				and want ~= nil
+				and math.abs(s.pan - math.rad(w.Pan)) < EPS
+				and math.abs(s.low - want) < EPS
+				and math.abs(s.high - math.rad(w.High)) < EPS
 		end
 	end
-	check(all, "every stadium emitter has a span, with no warning")
+	check(all, "every stadium emitter has a span from its class's Rig.Aims window, with no warning")
+	check(windows and ruled > 0, "each span's pan and high are its window's, its low the window's or its lens's rule's")
+end
+
+-- a LowRule in a venue without the stands it reads is warned and leaves no span (catches a rule worked out from a
+-- missing wall face)
+do
+	local w: { string } = {}
+	local bare: RigTypes.Anchors = table.clone(anchors)
+	bare.stands = nil
+	local i = 1
+	while STADIUM.Aims[emitters[i].aim].LowRule == nil do
+		i += 1
+	end
+	local out = LaserAimWorld.spans({ emitters[i] }, STADIUM, NAMES, bare, function(reason: string)
+		table.insert(w, reason)
+	end)
+	check(out[1] == nil and #w == 1, "a LowRule window in a venue without stands is warned, no span")
+end
+
+-- every span centres on its laser's facing (brief 51 item 94, "Centre on facing"): the bearing to the floor's centre
+-- for Out and Down, the built yaw for every other class (catches a window centred on the built yaw of a laser built
+-- facing out, or on the bowl's centre for a wall or speaker laser)
+do
+	local ok, inward, built = true, 0, 0
+	for i, e in emitters do
+		local s = spans[i]
+		if s ~= nil then
+			local p = e.position
+			local bearing = math.atan2(centre.y - p.y, centre.x - p.x)
+			local want = if e.aim == NAMES.Aim.Out or e.aim == NAMES.Aim.Down then bearing else e.yaw
+			ok = ok
+				and math.abs(s.centre - want) < EPS
+				and math.abs(s.centre - LaserField.facingOf(e, NAMES, centre)) < EPS
+			inward += if want == bearing then 1 else 0
+			built += if want == e.yaw then 1 else 0
+		end
+	end
 	check(
-		today,
-		"today's classes centre on the bearing to the bowl's centre, low at or under high, pan and high Rig.Aims'"
+		ok and inward > 0 and built > 0,
+		"Out and Down spans centre on the bearing to the floor's centre, the rest on their yaw"
 	)
-	check(windows, "a new set's span is its Rig.Aims window about the emitter's yaw")
 end
 
 -- a target inside the span solves to its own direction, unclamped (catches a wrong frame or sign)
@@ -149,10 +202,10 @@ do
 	local w: { string } = {}
 	local e: Emitter = table.clone(emitters[1])
 	e.aim = NAMES.Aim.Booth
-	local out = LaserAimWorld.spans({ e }, STADIUM, nil, function(reason: string)
+	local out = LaserAimWorld.spans({ e }, STADIUM, NAMES, anchors, function(reason: string)
 		table.insert(w, reason)
 	end)
-	check(out[1] == nil and #w == 1, "an emitter whose class neither the rig nor the scan knows is warned, no span")
+	check(out[1] == nil and #w == 1, "an emitter whose class the rig has no window for is warned, no span")
 end
 
 print(`{passed} passed, {failed} failed`)
