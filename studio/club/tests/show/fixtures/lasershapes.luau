@@ -5,7 +5,7 @@
 -- and laser_venue_shapes.luau require it.
 -- The cases:
 --   stadium today    -- the real SeoulShowPlan's laser rows (today's 72, Towers, the only live set), the fixture's anchors
---                    -- (the plan emits none yet), Kit's Rig; spans from today's scan (VenueBeams.laserScan)
+--                    -- (the plan emits none yet), Kit's Rig; spans from Rig.Aims about each laser's facing
 --   stadium built    -- the same and the fixture's Centre and Edge rows, every set live (their rebuild), spans from
 --                    -- Rig.Aims for the new sets
 --   ECLIPSE today    -- the stacks (Plan.CLUB_LASERS), the only live set, and the fixture's anchors
@@ -17,11 +17,9 @@ local Fixture = require("./laserrig")
 local LaserAimWorld = require("../../../client/Show/Laser/LaserAimWorld")
 local LaserHeadroom = require("../../../client/Show/Laser/LaserHeadroom")
 local LaserField = require("../../../client/Show/Laser/LaserField")
-local LaserScan = require("../../../client/LaserScan")
 local RigRows = require("../../../client/RigRows")
 local RigTypes = require("../../../client/RigTypes")
 local SeoulPlan = require("../../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
-local VenueBeams = require("../../../client/VenueBeams")
 
 type Emitter = RigTypes.Emitter
 type Layout = LaserField.Layout
@@ -33,7 +31,6 @@ export type Case = {
 	today: boolean,
 	build: () -> Layout,
 	spans: { Span? },
-	openSpans: { Span? },
 	warnings: { string },
 }
 export type Stats = {
@@ -44,7 +41,7 @@ export type Stats = {
 	sampledBreaks: number,
 	clamps: number,
 	clampedIds: { [string]: boolean },
-	classes: { [string]: { lit: number, clamps: number, open: number } },
+	classes: { [string]: { lit: number, clamps: number } },
 	overFan: number,
 	unthreaded: number,
 	-- lit beams whose target is behind their laser (item 93: each laser draws the part of a shape it faces)
@@ -66,24 +63,6 @@ local NOT_A_SHAPE = "not_a_shape"
 
 local Shapes = {}
 
--- the spans with today's stadium classes' low opened to straight down: the reading in which a beam ends at its target
--- and LaserHeadroom alone keeps it off the crowd, so the scan's lowest (a beam running on to its first hit) no longer
--- binds. Today's classes are those whose span comes from the scan (no Rig.Aims window, or one without a Low); the new
--- sets' windows (Rig.Aims, with a Low) stand as they are
-function Shapes.openLow(emitters: { Emitter }, spans: { Span? }, rig: RigTypes.KitRig): { Span? }
-	local out: { Span? } = {}
-	for i, e in emitters do
-		local s = spans[i]
-		local w = rig.Aims[e.aim]
-		if s ~= nil and (w == nil or w.Low == nil) then
-			out[i] = { centre = s.centre, pan = s.pan, low = -math.pi / 2, high = s.high }
-		else
-			out[i] = s
-		end
-	end
-	return out
-end
-
 -- a rig whose every set is live: the new sets at their rebuild
 local function allLive(rig: RigTypes.KitRig): RigTypes.KitRig
 	local sets: { [string]: RigTypes.KitSet } = {}
@@ -102,13 +81,6 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 	local rig: RigTypes.KitRig = Kit.ShowVenues.hanmadang.Rig
 	local P = SeoulPlan.Production
 	local anchors = RigRows.stadiumAnchors(Fixture.Stadium.Anchors :: RigTypes.StadiumAnchors)
-	local scan: LaserAimWorld.Scan = {
-		classes = VenueBeams.laserScan(VenueBeams.of(Kit.ShowVenues.hanmadang, warn)) :: LaserScan.Classes,
-		names = P.Names.LaserAim,
-		centre = { x = P.Spots.Floor.Centre.x, y = P.Spots.Floor.Centre.y },
-		wallR = P.LaserWall.R,
-		wallZ = P.LaserWall.Z,
-	}
 	local today = RigRows.stadium(P, rig, names, warn)
 	local production: RigTypes.StadiumProduction = { Names = Fixture.Stadium.Names, Fixtures = table.clone(P.Fixtures) }
 	for _, row in Fixture.Stadium.Fixtures do
@@ -118,7 +90,7 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 	local builtRig = allLive(rig)
 	local tuning = Kit.LaserEngine.Shapes
 	local function case(name: string, isToday: boolean, emitters: { Emitter }, r: RigTypes.KitRig): Case
-		local spans = LaserAimWorld.spans(emitters, r, scan, warn)
+		local spans = LaserAimWorld.spans(emitters, r, names, anchors, warn)
 		local warnings: { string } = {}
 		local function w(reason: string, detail: string?)
 			table.insert(warnings, if detail ~= nil then reason .. " " .. detail else reason)
@@ -130,7 +102,6 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 				return LaserField.layout(emitters, anchors, r, names, tuning, w)
 			end,
 			spans = spans,
-			openSpans = Shapes.openLow(emitters, spans, r),
 			warnings = warnings,
 		}
 	end
@@ -208,7 +179,7 @@ local function eclipseCases(Kit: any, Plan: any, warn: (string, string?) -> ()):
 	local builtRig = allLive(rig)
 	local tuning = Kit.LaserEngine.Shapes
 	local function case(name: string, isToday: boolean, r: RigTypes.KitRig): Case
-		local spans = LaserAimWorld.spans(all, r, nil, warn)
+		local spans = LaserAimWorld.spans(all, r, names, anchors, warn)
 		local warnings: { string } = {}
 		local function w(reason: string, detail: string?)
 			table.insert(warnings, if detail ~= nil then reason .. " " .. detail else reason)
@@ -220,7 +191,6 @@ local function eclipseCases(Kit: any, Plan: any, warn: (string, string?) -> ()):
 				return LaserField.layout(all, anchors, r, names, tuning, w)
 			end,
 			spans = spans,
-			openSpans = spans,
 			warnings = warnings,
 		}
 	end
@@ -258,6 +228,9 @@ function Shapes.frames(Kit: any, layout: Layout): { Frame }
 							chaseStep = score.ChaseStep.Fast,
 							meet = { x = x, y = y, z = z },
 							energy = energy,
+							hold = 0,
+							holdBeats = math.huge, -- no hold step: the shape alone
+							shift = 0,
 						})
 					end
 				end
@@ -301,15 +274,14 @@ local function sampledBreak(layout: Layout, e: Emitter, b: LaserField.Beam, roof
 	return not roof and rigLow ~= nil and b.z > rigLow + SAMPLE_EPS
 end
 
-local function tally(stats: Stats, class: string, clamped: boolean, open: boolean)
+local function tally(stats: Stats, class: string, clamped: boolean)
 	local c = stats.classes[class]
 	if c == nil then
-		c = { lit = 0, clamps = 0, open = 0 }
+		c = { lit = 0, clamps = 0 }
 		stats.classes[class] = c
 	end
 	c.lit += 1
 	c.clamps += if clamped then 1 else 0
-	c.open += if open then 1 else 0
 end
 
 -- whether a target is out of an emitter's span (no span: out)
@@ -350,7 +322,7 @@ local function measure(stats: Stats, layout: Layout, case: Case, fanBeams: numbe
 					stats.clamps += 1
 					stats.clampedIds[e.id] = true
 				end
-				tally(stats, e.aim, clamped, clampedBy(case.openSpans[i], p, b))
+				tally(stats, e.aim, clamped)
 			end
 		end
 		stats.lit += lit
@@ -386,10 +358,10 @@ function Shapes.run(Kit: any, evaluate: Evaluate, shape: string, case: Case, roo
 end
 
 -- the aim classes with no clamp, sorted
-function Shapes.clean(stats: Stats, open: boolean): { string }
+function Shapes.clean(stats: Stats): { string }
 	local out: { string } = {}
 	for class, c in stats.classes do
-		if (if open then c.open else c.clamps) == 0 then
+		if c.clamps == 0 then
 			table.insert(out, class)
 		end
 	end
@@ -397,12 +369,11 @@ function Shapes.clean(stats: Stats, open: boolean): { string }
 	return out
 end
 
--- one line of the clamp matrix: each aim class's share of lit beams clamped, under the class windows as they stand and
--- with today's classes' low opened
+-- one line of the clamp matrix: each aim class's share of lit beams clamped under its window
 function Shapes.matrix(stats: Stats): string
 	local parts: { string } = {}
 	for class, c in stats.classes do
-		table.insert(parts, string.format("%s %d%%/%d%%", class, 100 * c.clamps // c.lit, 100 * c.open // c.lit))
+		table.insert(parts, string.format("%s %d%%", class, 100 * c.clamps // c.lit))
 	end
 	table.sort(parts)
 	return table.concat(parts, ", ")
@@ -603,11 +574,11 @@ function Shapes.levelSuite(Kit: any, Plan: any, level: Level, check: Check): { [
 	return stats
 end
 
--- the shapes with an aim class clear of every clamp in a case, under the windows as they stand or with today's low open
-function Shapes.throwable(stats: { [string]: Stats }, open: boolean): { string }
+-- the shapes with an aim class clear of every clamp in a case
+function Shapes.throwable(stats: { [string]: Stats }): { string }
 	local out: { string } = {}
 	for shape, s in stats do
-		if #Shapes.clean(s, open) > 0 then
+		if #Shapes.clean(s) > 0 then
 			table.insert(out, shape)
 		end
 	end

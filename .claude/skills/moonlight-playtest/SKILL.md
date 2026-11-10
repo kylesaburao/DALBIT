@@ -38,3 +38,7 @@ checklist in the brief that asked for this run. Then follow this list.
 - console lines from the scripts under test;
 - anything skipped and why;
 - the model that ran it.
+- **Error gate first** (the user, 2026-11-09: "Play test runs need to confirm no errors before they spend time running a
+  playtest. I shouldn't need to surface these issues"): read the Client and Server console right after Play starts and
+  again once in the area under test; any game-script error stops the run at once and is reported with its trace, every
+  item NOT RUN. Whoever lands a change that goes live checks the same right away, before reporting it live.

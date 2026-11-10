@@ -8,12 +8,12 @@
 --   - genre: Kit.LaserTracks.Overrides[key].genre, else techno when the key holds TechnoMarker, else EDM (item 59);
 --   - signature hero (item 50): the override's hero, else a keyed pick from the genre's drop heroes;
 --   - colour pair (items 47 and 50): the override's index into LaserNames.ColourPairs, else a keyed pick;
---   - holdBars (item 22) and chaseStep (item 27, a share of a bar: Fast at FastBpm and over) for the engine.
+--   - holdBeats (brief 55 item 19, the tuning's) and chaseStep (item 27, a share of a bar: Fast at FastBpm and over) for the engine.
 -- Each bar takes a phase: between on the pickup before the first downbeat (item 56: the between-tracks halo holds until
--- the first look snaps in on the first downbeat), dark, rest, build, drop, intro, calm (breakdown and outro) or main, in
--- that order of precedence (SectionMap's flags and labels). A segment is a run of bars of one phase and one section (a
--- build runs whole; a drop's downbeat always starts one). Its shape length (items 54 and 60): a build's and a between or
--- dark segment's whole length; on a techno track Slow; otherwise Fast in drops, Slow in intro, calm and rest, Default in
+-- the first look snaps in on the first downbeat), rest, build, drop, intro, calm (breakdown, outro and SectionMap's quiet
+-- main bars: brief 55 item 4) or main, in that order of precedence (SectionMap's flags and labels); no phase is dark
+-- (brief 55 items 2 and 3). A segment is a run of bars of one phase and one section (a build runs whole; a drop's
+-- downbeat always starts one). Its shape length (items 54 and 60): a build's and a between segment's whole length; on a techno track Slow; otherwise Fast in drops, Slow in intro, calm and rest, Default in
 -- main. Inside a segment the shape changes every shape length from the segment's start, the last clipped by its end.
 -- Shapes (items 30 to 33, 36, 57): each phase and genre has a menu (MENUS below); each menu's order is a keyed
 -- permutation per track (item 37), walked on across the track. A drop's downbeat lands on the signature hero, its later
@@ -30,6 +30,7 @@
 --   LaserScore.Burst: { Shape }                   a peak drop's burst shapes, one a beat from its downbeat
 --   LaserScore.Between: Look                       the look between tracks (item 56)
 --   LaserScore.genreOf(tracks, key) -> Genre
+--   LaserScore.phaseOf(bar) -> Phase              a SectionMap bar's phase (the precedence above); EnergyStep's source
 --   LaserScore.compile(input) -> Outcome<Score>     the frozen score; Reason.InvalidInput for invalid tuning, a
 --                                                  non-positive bpm or an override that names no genre, no drop hero
 --                                                  of its genre or no colour pair
@@ -38,7 +39,7 @@
 --   LaserScore.reducedAt(score, beat) -> ReducedSlot?  the same over the reduced slots
 --   LaserScore.order(score, phase, accent) -> { Shape }?  the track's keyed order of the menu a phase walks (a drop's
 --                                                  hero menu, or with accent its accent menu): the order a caller walks
---                                                  for the next shape when one can't be thrown; nil for between and dark
+--                                                  for the next shape when one can't be thrown; nil for between
 -- Pure: no Roblox API, no Kit and no venue names. Test: studio/club/tests/show/laser_score.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserScore. Mirror of studio/club/client/Show/Laser/LaserScore.luau.
 local BeatMap = require("../BeatMap")
@@ -63,7 +64,7 @@ export type Tracks = { TechnoMarker: string, Overrides: { [string]: Override } }
 -- Kit.LaserEngine.Score
 export type Tuning = {
 	ShapeBars: { Fast: number, Default: number, Slow: number },
-	HoldBars: { Edm: number, Techno: number },
+	HoldBeats: number,
 	ChaseStep: { Fast: number, Slow: number, FastBpm: number },
 	PeakBars: number,
 }
@@ -79,7 +80,7 @@ export type Input = {
 export type Look = { phase: Phase, level: Level, hero: Shape, colour: Colour }
 -- one stretch of the score, [startBeat, endBeat) over bars startBar .. startBar + bars - 1 (SectionMap bar indices).
 -- segmentBar is its segment's first bar, the anchor its shape grid of shapeBars counts from; hero and level are nil
--- when dark
+-- for between (the venue's Between look)
 export type Slot = {
 	phase: Phase,
 	startBar: number,
@@ -94,7 +95,6 @@ export type Slot = {
 	heroColour: Colour?,
 	accentColour: Colour?,
 	whiteHits: boolean,
-	dark: boolean,
 	sparse: boolean,
 	buildStep: number?,
 	lastBuildBar: boolean,
@@ -115,7 +115,7 @@ export type Score = {
 	genre: Genre,
 	hero: Shape,
 	colourPair: LaserNames.ColourPair,
-	holdBars: number,
+	holdBeats: number,
 	chaseStep: number,
 	slots: { Slot },
 	starts: { number },
@@ -144,7 +144,9 @@ local MENU = table.freeze({
 	Accent = "accent",
 })
 
--- each menu by genre (items 30 to 33 and 57, filtered by item 36's genre looks; main takes the menu's remaining shapes)
+-- each menu by genre (items 30 to 33 and 57, filtered by item 36's genre looks; main takes the menu's remaining shapes).
+-- Main and build hold no venue-level shape (brief 55 item 18: only drops get the venue-wide shapes, calm sections their
+-- slow sheets and halos at CalmBeams)
 local MENUS: { [string]: { [Genre]: { Shape } } } = table.freeze({
 	[MENU.Intro] = table.freeze({
 		[GENRE.Edm] = table.freeze({ SHAPE.SlowFan, SHAPE.Ceiling }),
@@ -164,13 +166,12 @@ local MENUS: { [string]: { [Genre]: { Shape } } } = table.freeze({
 			SHAPE.JoinedFan,
 			SHAPE.CrossX,
 			SHAPE.Cage,
-			SHAPE.Columns,
 		}),
-		[GENRE.Techno] = table.freeze({ SHAPE.Sheet, SHAPE.Sweep, SHAPE.Tunnel, SHAPE.Ceiling }),
+		[GENRE.Techno] = table.freeze({ SHAPE.Sheet, SHAPE.Sweep, SHAPE.Tunnel }),
 	}),
 	[MENU.Build] = table.freeze({
-		[GENRE.Edm] = table.freeze({ SHAPE.Converge, SHAPE.GroupChase, SHAPE.Vortex, SHAPE.Cone }),
-		[GENRE.Techno] = table.freeze({ SHAPE.Converge, SHAPE.GroupChase, SHAPE.Vortex, SHAPE.Cone }),
+		[GENRE.Edm] = table.freeze({ SHAPE.Converge, SHAPE.GroupChase, SHAPE.Cone }),
+		[GENRE.Techno] = table.freeze({ SHAPE.Converge, SHAPE.GroupChase, SHAPE.Cone }),
 	}),
 	[MENU.Hero] = table.freeze({
 		[GENRE.Edm] = table.freeze({ SHAPE.Star, SHAPE.OpenClose, SHAPE.Crossfire, SHAPE.Sunburst }),
@@ -181,7 +182,7 @@ local MENUS: { [string]: { [Genre]: { Shape } } } = table.freeze({
 		[GENRE.Techno] = table.freeze({ SHAPE.FlickerChase, SHAPE.LightWalls, SHAPE.GridCeiling }),
 	}),
 })
--- the menu a phase walks (drop walks Hero and Accent; between and dark take none)
+-- the menu a phase walks (drop walks Hero and Accent; between takes none)
 local PHASE_MENU: { [Phase]: string } = table.freeze({
 	[PHASE.Intro] = MENU.Intro,
 	[PHASE.Calm] = MENU.Calm,
@@ -225,7 +226,7 @@ end
 local function validTuning(t: Tuning): boolean
 	local s = t.ShapeBars
 	local shapes = wholeCount(s.Fast) and wholeCount(s.Default) and wholeCount(s.Slow)
-	local holds = positive(t.HoldBars.Edm) and positive(t.HoldBars.Techno)
+	local holds = positive(t.HoldBeats)
 	local c = t.ChaseStep
 	return shapes and holds and positive(c.Fast) and positive(c.Slow) and positive(c.FastBpm) and wholeCount(t.PeakBars)
 end
@@ -311,11 +312,9 @@ local function newState(input: Input, genre: Genre, hero: Shape): State
 	return { input = input, genre = genre, hero = hero, walks = walks, others = { order = others, next = 1 } }
 end
 
-local function phaseOf(bar: Bar): Phase
+function LaserScore.phaseOf(bar: Bar): Phase
 	if bar.number == 0 then
 		return PHASE.Between
-	elseif bar.dark then
-		return PHASE.Dark
 	elseif bar.rest then
 		return PHASE.Rest
 	elseif bar.label == LABEL.Build then
@@ -324,7 +323,7 @@ local function phaseOf(bar: Bar): Phase
 		return PHASE.Drop
 	elseif bar.label == LABEL.Intro then
 		return PHASE.Intro
-	elseif bar.label == LABEL.Breakdown or bar.label == LABEL.Outro then
+	elseif bar.label == LABEL.Breakdown or bar.label == LABEL.Outro or bar.quiet then
 		return PHASE.Calm
 	end
 	return PHASE.Main
@@ -336,8 +335,8 @@ local function startsSegment(bars: { Bar }, i: number): boolean
 		return true
 	end
 	local bar, before = bars[i], bars[i - 1]
-	local phase: Phase = phaseOf(bar)
-	if phase ~= phaseOf(before) or bar.dropStart then
+	local phase: Phase = LaserScore.phaseOf(bar)
+	if phase ~= LaserScore.phaseOf(before) or bar.dropStart then
 		return true
 	end
 	return phase ~= PHASE.Build and bar.section ~= before.section
@@ -346,7 +345,7 @@ end
 -- a segment's shape length (items 54 and 60)
 local function shapeBarsOf(state: State, phase: Phase, segmentBars: number): number
 	local s = state.input.tuning.ShapeBars
-	if phase == PHASE.Build or phase == PHASE.Between or phase == PHASE.Dark then
+	if phase == PHASE.Build or phase == PHASE.Between then
 		return segmentBars
 	elseif state.genre == GENRE.Techno then
 		return s.Slow
@@ -385,7 +384,6 @@ local function newSlot(phase: Phase, bars: { Bar }, segment: number, a: number, 
 		heroColour = nil,
 		accentColour = nil,
 		whiteHits = false,
-		dark = phase == PHASE.Dark,
 		sparse = phase == PHASE.Intro,
 		buildStep = bars[a].buildStep,
 		lastBuildBar = bars[b].lastBuildBar,
@@ -397,9 +395,6 @@ end
 -- the slot's shapes and colours for its phase
 local function dress(state: State, slot: Slot, hero: Shape?)
 	local phase = slot.phase
-	if phase == PHASE.Dark then
-		return
-	end
 	if phase == PHASE.Between then
 		slot.hero, slot.heroColour = LaserScore.Between.hero, LaserScore.Between.colour
 	else
@@ -441,7 +436,7 @@ end
 -- one segment's slots, bars a .. b, cut on its shape length from its start
 local function segmentSlots(state: State, a: number, b: number, out: { Slot })
 	local bars = state.input.map.bars
-	local phase: Phase = phaseOf(bars[a])
+	local phase: Phase = LaserScore.phaseOf(bars[a])
 	if phase == PHASE.Build then
 		buildSlots(state, a, b, out)
 		return
@@ -536,7 +531,7 @@ function LaserScore.compile(input: Input): Outcome<Score>
 		genre = genre,
 		hero = hero,
 		colourPair = pair,
-		holdBars = if genre == GENRE.Techno then tuning.HoldBars.Techno else tuning.HoldBars.Edm,
+		holdBeats = tuning.HoldBeats,
 		chaseStep = if input.bpm >= tuning.ChaseStep.FastBpm then tuning.ChaseStep.Fast else tuning.ChaseStep.Slow,
 		slots = slots,
 		starts = slotStarts(slots),

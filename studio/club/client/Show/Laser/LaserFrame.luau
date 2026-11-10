@@ -7,18 +7,23 @@
 --     (out.colourFrom, out.blend; item 52);
 --   - ctx.force (STAFF, item 53; LASER SWEEP is the venue sweep, item 39; LaserForce.read's Force): from its atBeat
 --     (a downbeat) to its untilBeat, its shape, or with none the stretch's own shape at its level;
---   - a dark stretch, and a build's dark beat (item 23): nothing lit;
+--   - a build's dark beat before a drop (item 23): nothing lit;
 --   - a peak drop's first bar (item 41): the star on its first beat, the sunburst to the bar's end, every laser of each;
 --   - a build's last bar: its narrowing sweep (item 23);
 --   - otherwise the hero layer and, in a drop, the accent layer (items 17 and 29).
--- Every layer blanks its beams for the last HoldBlankBeats of each hold of holdBars bars (item 22: a beam moves, blanks
--- or changes shape within its genre's hold), on one grid counted from the track's first bar, so a beam held still from
--- one stretch into the next still blanks in time; a force blanks on the EDM hold. A drop's first HitBeats of a beat are one shared hit on every lit beam
--- (item 55). A hit is a flash (white, item 47) only where the stretch has white hits, REDUCE MOTION is off and the
--- flash gate (the room's FlashGuard, item 61) accepts the hit's onset; otherwise the beam keeps its layer's colour. A
--- lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark (item 92), warned with the emitter's id
--- (the caller's warn says each reason and detail once). Each lit beam carries its layer's index (BeamOut.layer) and
--- every frame its shapes' epoch (Out.epoch, the stretch part's, REDUCE MOTION stretch's, force's or between's;
+-- Every layer steps at the end of each hold of engine.holdBeats beats (brief 55 item 19: a lit beam is still at most that
+-- long; item 15: the hold ends with a step, not a blank): the frame's shift (LaserField.holdShift) alternates on one
+-- grid counted from the track's first bar, so a beam held still from one stretch into the next still steps in time.
+-- A layer whose shape lights no beam in a frame (none drawn, or every drawn beam outside its laser's aim span: a roof
+-- shape whose beams thread no gap, a chase between its lasers) draws its first fallback that lights (Step.heroFallbacks,
+-- Step.accentFallbacks: the layer's previous shapes, latest first) for that frame, warned with the shape; with none
+-- that lights it stays dark, warned (brief 55 item 15; hitAt's onset scan draws the same and warns nothing). Out.hero,
+-- Out.accent and Out.epoch stay the stretch's own. A drop's first HitBeats of a beat are one shared hit on every lit
+-- beam (item 55). A hit is a flash (white, item 47) only where the stretch has white hits, REDUCE MOTION is
+-- off and the flash gate (the room's FlashGuard, item 61) accepts the hit's onset; otherwise the beam keeps its layer's
+-- colour. A lit beam LaserDraw.aim refuses (its target outside its aim span) stays dark (item 92), warned with the
+-- emitter's id (the caller's warn says each reason and detail once). Each lit beam carries its layer's index
+-- (BeamOut.layer) and every frame its shapes' epoch (Out.epoch, the stretch part's, REDUCE MOTION stretch's, force's or between's;
 -- LaserDraw's contract).
 --
 -- API:
@@ -44,6 +49,8 @@ type Out = LaserDraw.Out
 local PHASE = LaserNames.Phase
 local COLOUR = LaserNames.Colour
 local LAYERS = LaserDraw.Layers
+-- no fallbacks (the build's narrowing sweep)
+local NONE: { Layer } = table.freeze({})
 
 local LaserFrame = {}
 
@@ -55,8 +62,17 @@ local function indexAt(starts: { number }, endBeat: number, beat: number): numbe
 	return BeatMap.bisectRight(starts, beat)
 end
 
--- the frame's timing at a beat, for a shape counted from bar shapeBar over shapeBars bars
-local function time(engine: Engine, beat: number, shapeBar: number, shapeBars: number, turnBars: number, still: boolean)
+-- the frame's timing at a beat, for a shape counted from bar shapeBar over shapeBars bars, stepping on the engine's
+-- holds unless still (between tracks and under REDUCE MOTION: no step)
+local function time(
+	engine: Engine,
+	beat: number,
+	shapeBar: number,
+	shapeBars: number,
+	turnBars: number,
+	stepped: boolean,
+	still: boolean
+)
 	local f = engine.frame
 	local k = indexAt(engine.barStarts, engine.endBeat, beat)
 	local rig = engine.rig
@@ -74,35 +90,75 @@ local function time(engine: Engine, beat: number, shapeBar: number, shapeBars: n
 		f.bar = 0
 	end
 	f.length, f.turnBars, f.barBeats, f.chaseStep = shapeBars, turnBars, rig.barBeats, engine.chaseStep
+	if stepped then
+		f.hold, f.holdBeats = (beat - engine.barStarts[1]) // engine.holdBeats, engine.holdBeats
+		f.shift = LaserField.holdShift(rig.layout.tuning, f.hold)
+	else
+		f.hold, f.holdBeats, f.shift = 0, turnBars * rig.barBeats, 0
+	end
 	local x, y, z = LaserField.meetPoint(rig.layout.anchors, rig.layout.tuning, engine.hops[k], rig.layout.meetZ)
 	f.meet.x, f.meet.y, f.meet.z = x, y, z
 end
 
--- whether a beat is in the blank at the end of a hold of holdBars bars, on the track's one grid
-local function blanked(engine: Engine, holdBars: number, beat: number): boolean
-	local hold = holdBars * engine.rig.barBeats
-	local into = (beat - engine.barStarts[1]) % hold
-	return into >= hold - engine.rig.tuning.HoldBlankBeats
-end
-
-local function drawLayer(engine: Engine, layer: Layer)
-	local layout = engine.rig.layout
-	LaserDraw.draw(layer.level, layer.shape, layout, engine.frame, layer.members)
+-- draws a layer; whether any of its beams lights: drawn lit with its target inside its laser's aim span
+local function drawLayer(engine: Engine, layer: Layer): boolean
+	local rig = engine.rig
+	local layout = rig.layout
+	LaserDraw.draw(layer.level, layer.shape, layout, engine.frame, layer.members, layer.oneBeam)
 	for _, i in layer.members do
 		engine.owner[i] = layer
 	end
+	for _, i in layer.members do
+		for _, beam in layout.beams[i] do
+			if beam.lit and LaserDraw.aim(rig, i, beam) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
--- a stretch's layer at the beat, unless it is in a hold's blank
-local function drawIn(engine: Engine, layer: Layer?, step: Step, beat: number)
-	if layer ~= nil and not blanked(engine, step.holdBars, beat) then
-		time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, false)
-		drawLayer(engine, layer)
+-- clears a drawn layer that lit nothing: its members' beams dark and unowned
+local function undraw(engine: Engine, layer: Layer)
+	local layout = engine.rig.layout
+	for _, i in layer.members do
+		engine.owner[i] = nil
+		for _, beam in layout.beams[i] do
+			beam.lit, beam.hit = false, false
+		end
+	end
+end
+
+-- a stretch's layer at the beat, or its first fallback that lights in a frame where it lights nothing (the header);
+-- loud: warn (evaluate does; hitAt's onset scan doesn't)
+local function drawIn(engine: Engine, layer: Layer?, fallbacks: { Layer }, step: Step, beat: number, loud: boolean)
+	if layer == nil then
+		return
+	end
+	time(engine, beat, step.shapeBar, step.shapeBars, step.turnBars, true, false)
+	if drawLayer(engine, layer) then
+		return
+	end
+	undraw(engine, layer)
+	for _, fallback in fallbacks do
+		if drawLayer(engine, fallback) then
+			if loud then
+				engine.rig.warn("a layer's shape lights no beam in a frame; a previous shape stays lit", layer.shape)
+			end
+			return
+		end
+		undraw(engine, fallback)
+	end
+	if loud then
+		engine.rig.warn(
+			"a layer's shape lights no beam in a frame and no earlier shape does; it stays dark",
+			layer.shape
+		)
 	end
 end
 
 -- the stretch's layers at the beat (the header's order after REDUCE MOTION and force); the drop's shared hit flag
-local function drawStep(engine: Engine, step: Step, beat: number): boolean
+local function drawStep(engine: Engine, step: Step, beat: number, loud: boolean): boolean
 	local out = engine.out
 	out.phase = step.phase
 	local first = engine.bars[step.startBar]
@@ -123,16 +179,13 @@ local function drawStep(engine: Engine, step: Step, beat: number): boolean
 	if star ~= nil and sunburst ~= nil and beat < first.endBeat then
 		local layer = if beat < first.startBeat + 1 then star else sunburst
 		out.hero = layer.shape
-		if blanked(engine, step.holdBars, beat) then
-			return false
-		end
-		time(engine, beat, step.startBar, step.shapeBars, step.turnBars, false)
+		time(engine, beat, step.startBar, step.shapeBars, step.turnBars, true, false)
 		drawLayer(engine, layer)
 		return beat - first.startBeat < engine.hitBeats
 	end
 	local hero = if inSweep then step.sweep else step.hero
-	drawIn(engine, hero, step, beat)
-	drawIn(engine, step.accent, step, beat)
+	drawIn(engine, hero, if inSweep then NONE else step.heroFallbacks, step, beat, loud)
+	drawIn(engine, step.accent, step.accentFallbacks, step, beat, loud)
 	out.hero = if hero ~= nil then hero.shape else nil
 	out.accent = if step.accent ~= nil then step.accent.shape else nil
 	return step.dropStart and beat - first.startBeat < engine.hitBeats
@@ -158,12 +211,9 @@ local function drawForce(engine: Engine, ctx: LaserDraw.Context): boolean
 	engine.out.hero = layer.shape
 	local epoch = engine.forcedEpoch[LaserDraw.key(layer.level, layer.shape)]
 	engine.out.epoch = if epoch ~= nil then epoch else engine.betweenEpoch
-	if blanked(engine, engine.forceHold, ctx.beat) then
-		return true
-	end
 	local k = math.max(1, indexAt(engine.barStarts, engine.endBeat, force.atBeat))
 	local bars = (force.untilBeat - force.atBeat) / engine.rig.barBeats
-	time(engine, ctx.beat, k, bars, engine.rig.layout.tuning.TurnBars.Drop, false)
+	time(engine, ctx.beat, k, bars, engine.rig.layout.tuning.TurnBars.Drop, true, false)
 	drawLayer(engine, layer)
 	engine.out.hero = layer.shape
 	return true
@@ -178,7 +228,7 @@ local function drawReduced(engine: Engine, beat: number)
 	if layer == nil then
 		return
 	end
-	time(engine, beat, 1, 1, engine.rig.layout.tuning.TurnBars.Calm, true)
+	time(engine, beat, 1, 1, engine.rig.layout.tuning.TurnBars.Calm, false, true)
 	drawLayer(engine, layer)
 	out.hero = layer.shape
 	if stretch ~= nil then
@@ -192,7 +242,7 @@ local function drawBetween(engine: Engine, beat: number)
 	engine.out.phase = PHASE.Between
 	engine.out.epoch = engine.betweenEpoch
 	if layer ~= nil then
-		time(engine, beat, 1, 1, engine.rig.layout.tuning.TurnBars.Calm, false)
+		time(engine, beat, 1, 1, engine.rig.layout.tuning.TurnBars.Calm, false, false)
 		drawLayer(engine, layer)
 		engine.out.hero = layer.shape
 	end
@@ -226,7 +276,7 @@ local function drawAll(engine: Engine, ctx: LaserDraw.Context): boolean
 		drawBetween(engine, beat)
 		return false
 	end
-	return drawStep(engine, step, beat)
+	return drawStep(engine, step, beat, ctx ~= engine.scan)
 end
 
 -- whether the gate accepts the flash onset holding the beat
