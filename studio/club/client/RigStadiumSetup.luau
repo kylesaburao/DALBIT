@@ -51,9 +51,9 @@
 --   Kit.Light.ClubLedWall's Brightness for a wall's light (these have none). The strips' tints are the room accents'
 --   colours and, on a hit, Kit.LightColorLed; the walls in white (stadiumRunsOf) keep their built Tower white.
 --   The stadium wall's runs (brief 56 items 53 and 57): the keys of the plan's Production.ArchDomains rows whose group isn't a
---   sector's (Names.Zone.SectorPrefix), SeoulRoom's split: seoul_show_runs.client_domains puts the stadium's
+--   sector's (SeoulRoom.isSectorGroup over Names.Zone.SectorPrefix): seoul_show_runs.client_domains puts the stadium's
 --   house.stadium.<role>.NNN runs (its STADIUM_GROUP) after the rig's there, so these are the fork lines and the wall's lines.
---   Dusk: the sky's lit rule (SkyLit, found in ReplicatedStorage's sky folder with no yield) over Kit.Atmosphere.Sun at the
+--   Dusk: the sky's lit rule (SkyLit, found in ReplicatedStorage's sky folder with no yield, as DryZone is) over Kit.Atmosphere.Sun at the
 --   garden uplights' hour (Kit.Atmosphere.DayNight.kinds.GardenUplight, DayNight's), on Lighting.ClockTime; no SkyLit
 --   module, or one that fails to load, warns once and gives nil (the walls never breathe).
 --   The LED bars' strobe lights: StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound.
@@ -72,6 +72,7 @@
 -- ReplicatedStorage.DalbitClub.RigStadiumSetup. Mirror of studio/club/client/RigStadiumSetup.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_session.luau (its header has the sources).
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClubRave = require("./ClubRave")
@@ -356,20 +357,28 @@ local function planOf(entry: HazeEntry): (unknown?, string?)
 	return VenuePlans.find(name)
 end
 
--- the sky's DryZone module, or nil, warned
-local function dryZoneOf(deps: Deps): DryZoneModule?
+-- the sky folder's module of this name, loaded, or nil, warned (what is lost with it: lost) when it is missing or fails
+local function skyModuleOf(deps: Deps, name: string, lost: string): unknown?
 	local sky = ReplicatedStorage:FindFirstChild(SkyNames.Folder)
-	local found = if sky ~= nil then sky:FindFirstChild(SkyNames.Module.DryZone) else nil
+	local found = if sky ~= nil then sky:FindFirstChild(name) else nil
 	if found == nil or not found:IsA("ModuleScript") then
-		deps.warn(MODULE .. " (" .. deps.venueId .. "): no DryZone module in the sky's folder")
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): no " .. name .. " module in the sky's folder" .. lost)
 		return nil
 	end
 	local ok, loaded = pcall(require, found)
 	if not ok then
-		deps.warn(MODULE .. " (" .. deps.venueId .. "): DryZone failed to load (" .. tostring(loaded) .. ")")
+		deps.warn(
+			MODULE .. " (" .. deps.venueId .. "): " .. name .. " failed to load (" .. tostring(loaded) .. ")" .. lost
+		)
 		return nil
 	end
-	return loaded :: DryZoneModule
+	return loaded
+end
+
+-- the sky's DryZone module, or nil, warned
+local function dryZoneOf(deps: Deps): DryZoneModule?
+	local loaded = skyModuleOf(deps, SkyNames.Module.DryZone, "")
+	return if loaded ~= nil then loaded :: DryZoneModule else nil
 end
 
 -- the world height of the plan's floor (the Seoul transform: Y = Root.z + plan z), or nil when the plan has none
@@ -613,7 +622,7 @@ local function stadiumRunsOf(plan: unknown?): { [string]: boolean }?
 	local prefix = production.Names.Zone.SectorPrefix
 	local runs: { [string]: boolean } = {}
 	for _, row in production.ArchDomains do
-		if string.sub(row.group, 1, #prefix) ~= prefix then
+		if not SeoulRoom.isSectorGroup(row.group, prefix) then
 			runs[row.id] = true
 		end
 	end
@@ -622,22 +631,14 @@ end
 
 -- whether it is dusk now (the header's), or nil, warned, with no SkyLit module
 local function duskOf(deps: Deps): (() -> boolean)?
-	local sky = ReplicatedStorage:FindFirstChild(SkyNames.Folder)
-	local found = if sky ~= nil then sky:FindFirstChild(SkyNames.Module.SkyLit) else nil
-	if found == nil or not found:IsA("ModuleScript") then
-		deps.warn(MODULE .. " (" .. deps.venueId .. "): no SkyLit module in the sky's folder; the walls never breathe")
-		return nil
-	end
-	local ok, loaded = pcall(require, found)
-	if not ok then
-		deps.warn(MODULE .. " (" .. deps.venueId .. "): SkyLit failed to load (" .. tostring(loaded) .. ")")
+	local loaded = skyModuleOf(deps, SkyNames.Module.SkyLit, "; the walls never breathe")
+	if loaded == nil then
 		return nil
 	end
 	local hours = (loaded :: SkyLitModule)(Kit.Atmosphere.Sun)
 	local at: number = Kit.Atmosphere.DayNight.kinds.GardenUplight
-	local lighting = game:GetService("Lighting")
 	return function(): boolean
-		return hours.lit(at, lighting.ClockTime)
+		return hours.lit(at, Lighting.ClockTime)
 	end
 end
 
