@@ -335,6 +335,7 @@
   "studio/club/client/Show/HoldFamily.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/Show/HoldFanFamily.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/Show/KeyedRandom.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
+  "studio/club/client/Show/Laser/EnergyStep.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/Show/Laser/LaserAimWorld.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/Show/Laser/LaserDraw.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/club/client/Show/Laser/LaserEngine.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
