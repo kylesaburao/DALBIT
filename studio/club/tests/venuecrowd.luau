@@ -2,7 +2,8 @@
 -- Offline tests for a venue's crowd runner (studio/club/VenueCrowd.luau) with fake adapters, a fake level signal and a
 -- fake clock: ECLIPSE's level counts from its fixed cast and event dancers, a synthetic stadium (60/90/120) ramping on
 -- level changes, Off emptying the floor, arrivals spawning at entrances, leavers retiring at the exit nearest their
--- spot, the switch, two runners sharing nothing, and stop() retiring every body and disconnecting.
+-- spot, the switch, two runners sharing nothing, stop() retiring every body and disconnecting, and a lost body
+-- leaving the count.
 -- Run from the repo root:
 --     luau studio/club/tests/venuecrowd.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values are the
@@ -471,6 +472,28 @@ test("failures warn: no spots, a failed spawn, an unknown level", function()
 	check(table.find(s.warnings, VenueCrowd.Reason.Unknown) ~= nil, "Unknown warned")
 	check(table.find(s.warnings, VenueCrowd.Reason.SpawnFailed) ~= nil, "SpawnFailed warned")
 	eq(r:count(), 0, "nothing held")
+	r:stop()
+end)
+
+-- catches a lost body (a failed off-tick build) staying counted: the crowd would stay one short for good
+test("lost: a body that will never stand leaves the count and its spot, and the next tick admits another", function()
+	local w, s = world(), signals(LEVELS.Low)
+	local counts = { Low = 3, Night = 3, Full = 3 }
+	local r = runner(w, s, counts, "Stadium", 11)
+	r:start()
+	run(w, s, SETTLE)
+	eq(r:count(), 3, "the crowd in")
+	local gone = w.bodies[2]
+	r:lost(gone)
+	eq(r:count(), 2, "off the count")
+	eq(r:bodies(), 2, "off the bodies")
+	eq(gone.retiredAt, nil, "not retired: it never stood")
+	r:lost(gone)
+	eq(r:count(), 2, "a second loss of it does nothing")
+	run(w, s, SETTLE)
+	eq(r:count(), 3, "another admitted")
+	eq(#w.bodies, 4, "one new body")
+	eq(w.bodies[4].at, gone.at, "on the lost body's spot, the first free one")
 	r:stop()
 end)
 

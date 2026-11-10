@@ -3,9 +3,9 @@
 -- and LaserField.luau, brief 51 items 6, 26, 34, 35, 40, 46 and 69; brief 55 item 31's hold), on the rig fixture's anchors
 -- (studio/club/tests/show/fixtures/laserrig.luau), the real stadium plan's lasers and Kit's Rig and
 -- LaserEngine.Shapes. Each check names the failure it catches. Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_headroom.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/LaserHeadroom.luau studio/club/client/Show/Laser/LaserField.luau studio/club/client/Show/Laser/LaserAimWorld.luau
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_headroom.luau kit studio/npc/tests/kit.luau studio/club/client/Show/Laser/LaserHeadroom.luau studio/club/client/Show/Laser/LaserField.luau studio/club/client/Show/Laser/LaserAimWorld.luau studio/club/client/Show/Laser/LaserFieldLayout.luau studio/club/client/Show/Laser/LaserFieldPut.luau studio/club/client/Show/Laser/LaserFieldTiming.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local kitSrc, stubsSrc, clearanceSrc, fieldSrc, aimSrc = ...
+local kitSrc, stubsSrc, clearanceSrc, fieldSrc, aimSrc, layoutSrc, putSrc, timingSrc = ...
 local Fixture = require("./fixtures/laserrig")
 local LaserHeadroom = require("../../client/Show/Laser/LaserHeadroom")
 local LaserDraw = require("../../client/Show/Laser/LaserDraw")
@@ -554,7 +554,15 @@ do
 end
 
 -- no random source in the laser path (item 66)
-for name, src in { LaserHeadroom = clearanceSrc, LaserField = fieldSrc, LaserAimWorld = aimSrc } do
+local SOURCES: { [string]: string } = {
+	LaserHeadroom = clearanceSrc,
+	LaserField = fieldSrc,
+	LaserAimWorld = aimSrc,
+	LaserFieldLayout = layoutSrc,
+	LaserFieldPut = putSrc,
+	LaserFieldTiming = timingSrc,
+}
+for name, src in SOURCES do
 	local found = Shapes.randomRequires(src)
 	check(#found == 0, `{name} names no random source {table.concat(found, ", ")}`)
 end

@@ -4,30 +4,38 @@
 -- Kit.Detail), every position in plan studs (x east, y north, z up) and every yaw in plan degrees counter-clockwise from
 -- +x. A piece is a Box (centre, sizes along its yaw, across it and up) or a Post (a vertical cylinder: centre, its
 -- diameter as sa and sb, its length as sz), with the finish role the glue gives it.
--- A unit is Club.laser's seven parts: a Base plate (the yoke's thickness), two YokeArms either side of the Emitter, two
--- cooling Fins on the emitter's far side and the Lens on its front. Standing, its base lies on the mount face and the
--- emitter above it; hung, the base lies under the mount face and the emitter below it.
+-- Two units, each a Unit record (below) the mounts take:
+--   - the yoke unit (the stacks', today's lasers): Club.laser's seven parts, a Base plate (the yoke's thickness), two
+--     YokeArms either side of the Emitter, two cooling Fins on the emitter's far side and the Lens on its front;
+--   - the bar unit (the booth's and the walls', brief 51 item 48; Kit.Detail's bar unit gives the rule): a Base plate,
+--     a Stem (HANG_BOLT_L long) from its centre to a level Housing across the aim, and the row of LASER_UNIT_LENSES
+--     lenses on the housing's front face at its mid-height, LASER_UNIT_PITCH apart: the centre one the Lens, its
+--     row-mates LensRow pieces of the same glass.
+-- Standing, a unit's base lies on the mount face and its body above it; hung, the base lies under the mount face and the
+-- body below it.
 --   ClubLaserLayout.Names, .Shape, .Role                 -- the pieces' names (the lens's BuildNames.Rig.Lens), shapes
 --                                                           and finish roles
 --   ClubLaserLayout.dimsOf(detail) -> Dims             -- the sizes from Kit.Detail (its keys below, beside each field)
---   ClubLaserLayout.lensAhead(d) -> number               -- the lens's centre ahead of the unit's centre
---   ClubLaserLayout.lensRise(d) -> number                -- the lens's centre over (standing) or under (hung) the mount face
+--   ClubLaserLayout.yoke(d) -> Unit                      -- the yoke unit
+--   ClubLaserLayout.barUnit(d) -> Unit                   -- the bar unit
+--   ClubLaserLayout.lensAhead(d) -> number               -- the yoke unit's lens centre ahead of its centre
+--   ClubLaserLayout.lensRise(d) -> number                -- its lens centre over (standing) or under (hung) the mount face
 --   ClubLaserLayout.unit(d, x, y, z, yaw, hung) -> ({Piece}, Point)
---     the unit whose mount face is centred on (x, y, z), aimed along yaw, and its lens's centre
---   ClubLaserLayout.centreOf(d, lens, yaw) -> (number, number)
---     the plan point of the unit's centre whose lens's centre is lens
+--     the yoke unit whose mount face is centred on (x, y, z), aimed along yaw, and its lens's centre
+--   ClubLaserLayout.centreOf(u, lens, yaw) -> (number, number)
+--     the plan point of unit u's centre whose lens's centre is lens
 --   ClubLaserLayout.onTop(d, x, y, z, yaw) -> ({Piece}, Point)
---     a unit standing on a top at z, its centre over (x, y): today's place on a speaker stack
---   ClubLaserLayout.bracket(d, lens, yaw, standoff) -> {Piece}
---     a standing unit whose lens's centre is lens, on a stand-off bracket from the wall face `standoff` behind the lens
---     (brief 51 item 77): two flat arms (the clamp bar's thickness, the yoke's width) under the yoke arms, from the wall
---     face to the yoke arms' front ends. Errors when the unit's back would reach the wall
---   ClubLaserLayout.pendant(d, lens, yaw, zCeil) -> {Piece}
---     a hung unit whose lens's centre is lens, on a pendant from the ceiling at zCeil matching the halo's hangers (brief
---     55 item 10): a CableGrip on the base, a fine Cable up to a CeilingCup. Errors when the cable has no length
---   ClubLaserLayout.bar(d, lenses, yaw, from, to, zTop) -> (Piece, {{Piece}})
+--     a yoke unit standing on a top at z, its centre over (x, y): today's place on a speaker stack
+--   ClubLaserLayout.bracket(d, u, lens, yaw, standoff) -> {Piece}
+--     a standing unit u whose lens's centre is lens, on a stand-off bracket from the wall face `standoff` behind the lens
+--     (brief 51 item 77): two flat arms (the clamp bar's thickness, the yoke's width) under the unit's base (Unit's arm
+--     fields), from the wall face to their front ends. Errors when the unit's back would reach the wall
+--   ClubLaserLayout.pendant(d, u, lens, yaw, zCeil) -> {Piece}
+--     a hung unit u whose lens's centre is lens, on a pendant from the ceiling at zCeil matching the halo's hangers
+--     (brief 55 item 10): a CableGrip on the base, a fine Cable up to a CeilingCup. Errors when the cable has no length
+--   ClubLaserLayout.bar(d, u, lenses, yaw, from, to, zTop) -> (Piece, {{Piece}})
 --     a slim bar (brief 55 item 11) from plan point from to plan point to, its top at zTop, and in lenses' order the hung
---     units whose lenses' centres are lenses, all aimed along yaw, each on a HangBolt from its base up to the bar.
+--     units u whose lenses' centres are lenses, all aimed along yaw, each on a HangBolt from its base up to the bar.
 --     Errors when a unit's centre is off the bar's line or its bolt has no length
 -- Allocation: each call builds its pieces. State: none. ModuleScript at
 -- ServerStorage.DalbitBuild.Build.ClubLaserLayout. Mirror of studio/build/Build/ClubLaserLayout.luau. Test:
@@ -49,6 +57,14 @@ export type Dims = {
 	armT: number,
 	barW: number,
 	barH: number,
+	-- the bar unit: its housing's length, height and depth (LASER_UNIT_L, LASER_UNIT_H, LASER_UNIT_D), its lenses' count
+	-- and pitch (LASER_UNIT_LENSES, LASER_UNIT_PITCH) and its stem's section (LASER_STAND; its length is boltL)
+	unitL: number,
+	unitH: number,
+	unitD: number,
+	lenses: number,
+	pitch: number,
+	stem: number,
 	-- the hang bolt and the halo's hanger: bolt length and radius (HANG_BOLT_L, HANG_BOLT_R), the cable's radius
 	-- (RIG_CABLE_R), the ceiling cup's radius and height (HALO_CUP_R, HALO_CUP_H)
 	boltL: number,
@@ -70,6 +86,12 @@ export type Detail = {
 	CLAMP_T: number,
 	LASER_BAR_W: number,
 	LASER_BAR_H: number,
+	LASER_UNIT_L: number,
+	LASER_UNIT_H: number,
+	LASER_UNIT_D: number,
+	LASER_UNIT_LENSES: number,
+	LASER_UNIT_PITCH: number,
+	LASER_STAND: number,
 	HANG_BOLT_L: number,
 	HANG_BOLT_R: number,
 	RIG_CABLE_R: number,
@@ -89,6 +111,17 @@ export type Piece = {
 	sz: number,
 	yaw: number,
 }
+-- a unit as its mounts see it: its lens's centre ahead of the unit's centre and over (standing) or under (hung) its
+-- mount face; its back behind its centre; the bracket arms' front ends ahead of its centre and their offset either side
+-- of its axis; and its pieces, its mount face centred on (x, y, z), aimed along yaw, with its lens's centre
+export type Unit = {
+	ahead: number,
+	rise: number,
+	back: number,
+	armFront: number,
+	armSide: number,
+	pieces: (x: number, y: number, z: number, yaw: number, hung: boolean) -> ({ Piece }, Point),
+}
 
 local ClubLaserLayout = {}
 
@@ -97,7 +130,10 @@ ClubLaserLayout.Names = table.freeze({
 	YokeArm = "YokeArm",
 	Fin = "Fin",
 	Emitter = "Emitter",
+	Housing = "Housing",
+	Stem = "Stem",
 	Lens = BuildNames.Rig.Lens,
+	LensRow = "LensRow",
 	BracketArm = "BracketArm",
 	CableGrip = "CableGrip",
 	Cable = "Cable",
@@ -172,6 +208,12 @@ function ClubLaserLayout.dimsOf(detail: Detail): Dims
 		armT = detail.CLAMP_T,
 		barW = detail.LASER_BAR_W,
 		barH = detail.LASER_BAR_H,
+		unitL = detail.LASER_UNIT_L,
+		unitH = detail.LASER_UNIT_H,
+		unitD = detail.LASER_UNIT_D,
+		lenses = detail.LASER_UNIT_LENSES,
+		pitch = detail.LASER_UNIT_PITCH,
+		stem = detail.LASER_STAND,
 		boltL = detail.HANG_BOLT_L,
 		boltR = detail.HANG_BOLT_R,
 		cableR = detail.RIG_CABLE_R,
@@ -206,16 +248,77 @@ function ClubLaserLayout.unit(d: Dims, x: number, y: number, z: number, yaw: num
 	return pieces, lens
 end
 
-function ClubLaserLayout.centreOf(d: Dims, lens: Point, yaw: number): (number, number)
-	local p = local3(lens.x, lens.y, lens.z, yaw, -ClubLaserLayout.lensAhead(d), 0, 0)
+function ClubLaserLayout.yoke(d: Dims): Unit
+	local t = d.yoke
+	return {
+		ahead = ClubLaserLayout.lensAhead(d),
+		rise = ClubLaserLayout.lensRise(d),
+		back = d.length / 2,
+		-- under the yoke arms, to their front ends
+		armFront = d.length / 4,
+		armSide = d.width / 2 + t / 2,
+		pieces = function(x: number, y: number, z: number, yaw: number, hung: boolean): ({ Piece }, Point)
+			return ClubLaserLayout.unit(d, x, y, z, yaw, hung)
+		end,
+	}
+end
+
+-- the bar unit's plate: the stem's section and a plate's thickness either side (the yoke base's rule)
+local function barPlate(d: Dims): number
+	return d.stem + 2 * d.yoke
+end
+
+-- the bar unit's pieces (the header), its mount face centred on (x, y, z)
+local function barPieces(d: Dims, x: number, y: number, z: number, yaw: number, hung: boolean): ({ Piece }, Point)
+	local s = if hung then -1 else 1
+	local h, t, stem, plate = d.unitH, d.yoke, d.boltL, barPlate(d)
+	local zc = t + stem + h / 2
+	local function at(a: number, b: number, dz: number): Point
+		return local3(x, y, z, yaw, a, b, s * dz)
+	end
+	local pieces = {
+		box(N.Base, ROLE.Housing, at(0, 0, t / 2), plate, plate, t, yaw),
+		box(N.Stem, ROLE.Housing, at(0, 0, t + stem / 2), d.stem, d.stem, stem, yaw),
+		box(N.Housing, ROLE.Housing, at(0, 0, zc), d.unitD, d.unitL, h, yaw),
+	}
+	local ahead = d.unitD / 2 + d.line / 2
+	local lens = at(ahead, 0, zc)
+	local n = d.lenses
+	for k = 1, n do
+		local name = if 2 * k == n + 1 then N.Lens else N.LensRow
+		local p = at(ahead, (k - (n + 1) / 2) * d.pitch, zc)
+		table.insert(pieces, box(name, ROLE.Lens, p, d.line, d.lens, d.lens, yaw))
+	end
+	return pieces, lens
+end
+
+function ClubLaserLayout.barUnit(d: Dims): Unit
+	assert(d.lenses % 2 == 1, "ClubLaserLayout.barUnit: an even row of lenses has no centre Lens")
+	local plate = barPlate(d)
+	return {
+		ahead = d.unitD / 2 + d.line / 2,
+		rise = d.yoke + d.boltL + d.unitH / 2,
+		-- the housing's back face
+		back = d.unitD / 2,
+		-- under the plate's sides, to its front edge
+		armFront = plate / 2,
+		armSide = plate / 2 - d.yoke / 2,
+		pieces = function(x: number, y: number, z: number, yaw: number, hung: boolean): ({ Piece }, Point)
+			return barPieces(d, x, y, z, yaw, hung)
+		end,
+	}
+end
+
+function ClubLaserLayout.centreOf(u: Unit, lens: Point, yaw: number): (number, number)
+	local p = local3(lens.x, lens.y, lens.z, yaw, -u.ahead, 0, 0)
 	return p.x, p.y
 end
 
 -- the unit (standing or hung) whose lens's centre is lens, and its mount face's height
-local function fromLens(d: Dims, lens: Point, yaw: number, hung: boolean): ({ Piece }, number)
-	local x, y = ClubLaserLayout.centreOf(d, lens, yaw)
-	local z = lens.z + (if hung then 1 else -1) * ClubLaserLayout.lensRise(d)
-	local pieces = ClubLaserLayout.unit(d, x, y, z, yaw, hung)
+local function fromLens(u: Unit, lens: Point, yaw: number, hung: boolean): ({ Piece }, number)
+	local x, y = ClubLaserLayout.centreOf(u, lens, yaw)
+	local z = lens.z + (if hung then 1 else -1) * u.rise
+	local pieces = u.pieces(x, y, z, yaw, hung)
 	return pieces, z
 end
 
@@ -223,23 +326,22 @@ function ClubLaserLayout.onTop(d: Dims, x: number, y: number, z: number, yaw: nu
 	return ClubLaserLayout.unit(d, x, y, z, yaw, false)
 end
 
-function ClubLaserLayout.bracket(d: Dims, lens: Point, yaw: number, standoff: number): { Piece }
-	local pieces, z = fromLens(d, lens, yaw, false)
-	local x, y = ClubLaserLayout.centreOf(d, lens, yaw)
-	-- along the unit from its centre: the wall face, and the yoke arms' front ends
-	local wall, front = ClubLaserLayout.lensAhead(d) - standoff, d.length / 4
-	assert(wall < -d.length / 2, "ClubLaserLayout.bracket: the unit's back reaches the wall (the stand-off is short)")
-	local t = d.yoke
+function ClubLaserLayout.bracket(d: Dims, u: Unit, lens: Point, yaw: number, standoff: number): { Piece }
+	local pieces, z = fromLens(u, lens, yaw, false)
+	local x, y = ClubLaserLayout.centreOf(u, lens, yaw)
+	-- along the unit from its centre: the wall face, and the arms' front ends
+	local wall, front = u.ahead - standoff, u.armFront
+	assert(wall < -u.back, "ClubLaserLayout.bracket: the unit's back reaches the wall (the stand-off is short)")
 	for _, side in { -1, 1 } do
-		local p = local3(x, y, z, yaw, (wall + front) / 2, side * (d.width / 2 + t / 2), -d.armT / 2)
-		table.insert(pieces, box(N.BracketArm, ROLE.Housing, p, front - wall, t, d.armT, yaw))
+		local p = local3(x, y, z, yaw, (wall + front) / 2, side * u.armSide, -d.armT / 2)
+		table.insert(pieces, box(N.BracketArm, ROLE.Housing, p, front - wall, d.yoke, d.armT, yaw))
 	end
 	return pieces
 end
 
-function ClubLaserLayout.pendant(d: Dims, lens: Point, yaw: number, zCeil: number): { Piece }
-	local pieces, z = fromLens(d, lens, yaw, true)
-	local x, y = ClubLaserLayout.centreOf(d, lens, yaw)
+function ClubLaserLayout.pendant(d: Dims, u: Unit, lens: Point, yaw: number, zCeil: number): { Piece }
+	local pieces, z = fromLens(u, lens, yaw, true)
+	local x, y = ClubLaserLayout.centreOf(u, lens, yaw)
 	local zGrip, zCup = z + d.boltL, zCeil - d.cupH
 	assert(zCup > zGrip, "ClubLaserLayout.pendant: the unit hangs at the ceiling (no cable)")
 	table.insert(pieces, post(N.CableGrip, ROLE.Grip, x, y, z, zGrip, d.boltR))
@@ -250,6 +352,7 @@ end
 
 function ClubLaserLayout.bar(
 	d: Dims,
+	u: Unit,
 	lenses: { Point },
 	yaw: number,
 	from: { number },
@@ -263,8 +366,8 @@ function ClubLaserLayout.bar(
 	local bar = box(N.LaserBar, ROLE.Housing, centre, run, d.barW, d.barH, math.deg(math.atan2(dy, dx)))
 	local units: { { Piece } } = {}
 	for _, lens in lenses do
-		local pieces, z = fromLens(d, lens, yaw, true)
-		local x, y = ClubLaserLayout.centreOf(d, lens, yaw)
+		local pieces, z = fromLens(u, lens, yaw, true)
+		local x, y = ClubLaserLayout.centreOf(u, lens, yaw)
 		local off = math.abs((x - from[1]) * dy - (y - from[2]) * dx) / run
 		assert(off <= ON_LINE, "ClubLaserLayout.bar: a laser's centre is off the bar's line")
 		assert(zBar > z, "ClubLaserLayout.bar: a laser hangs into the bar (no bolt)")

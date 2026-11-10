@@ -1,9 +1,8 @@
 --!strict
 -- The show core's room primitives (brief 41 item 19): the numeric pieces the room families share, a port of the
--- reference's psc/patterns.py (ring_distance, halo_lobe, laser_fan), psc/atmosphere.py (density_at,
--- preparation_source, optical_visibility, particle_position) and psc/budget.py (flash_schedule). The atmosphere
--- functions are art-directed visual references, not ventilation or physical safety models, and flashSchedule is a
--- conservative planning guard, not a screen-space flash evaluator (the reference's own words).
+-- reference's psc/patterns.py (ring_distance, halo_lobe, laser_fan) and psc/atmosphere.py (density_at,
+-- preparation_source, optical_visibility, particle_position). The atmosphere functions are art-directed visual
+-- references, not ventilation or physical safety models (the reference's own words).
 --
 -- Units: coordinates and phases on a ring are cycles (1 is one full turn), pans are radians, seconds are seconds, and
 -- densities are the art-directed fraction the room families blend.
@@ -28,15 +27,10 @@
 --     the exact position after `age` seconds under constant acceleration and linear drag, written into `out` and
 --     returned (out may be origin: each axis reads its inputs before writing). Below DRAG_MINIMUM it is the drag-free
 --     parabola, as the reference.
--- Flash budget:
---   flashSchedule(times: { number }, maximum: number, window: number) -> { number }: the sorted unique times, each
---     accepted when fewer than `maximum` already accepted lie in (t - window, t], with the reference's FLASH_SLACK on
---     the window's open end. It is planning-time: it allocates its sorted copy and its result.
 -- Invalid inputs raise an error naming the function, as the reference raises ValueError: a width <= 0; a negative
 -- count or spread, a count or index that isn't an integer, an index outside [1, count]; a negative or non-finite
--- atmosphere input, seconds <= 0 for preparationSource; a negative drag or age; a negative maximum, a non-positive or
--- non-finite window, a non-finite time. Checks are written positively, so a NaN fails them (the reference lets a NaN
--- width or maximum through). Every query but flashSchedule allocates nothing.
+-- atmosphere input, seconds <= 0 for preparationSource; a negative drag or age. Checks are written positively, so a NaN
+-- fails them (the reference lets a NaN width through). Every query allocates nothing.
 -- Pure: no Roblox API, no Kit, no state. ModuleScript at ReplicatedStorage.DalbitClub.Show.RoomMath. Mirror of
 -- studio/club/client/Show/RoomMath.luau.
 local ShowTypes = require("./ShowTypes")
@@ -48,9 +42,6 @@ local RoomMath = {}
 -- below this drag the particle follows the drag-free parabola (archive reference/psc/atmosphere.py,
 -- particle_position)
 RoomMath.DRAG_MINIMUM = 1e-10
--- a flash leaves the window when it is at most t - window plus this slack (archive reference/psc/budget.py,
--- flash_schedule)
-RoomMath.FLASH_SLACK = 1e-12
 
 -- a ring is one cycle long, so no two coordinates are more than half a cycle apart
 local RING = 1
@@ -205,35 +196,6 @@ function RoomMath.particlePosition(
 	out.y = axis(origin.y, velocity.y, acceleration.y, drag, age, coefficient)
 	out.z = axis(origin.z, velocity.z, acceleration.z, drag, age, coefficient)
 	return out
-end
-
-function RoomMath.flashSchedule(times: { number }, maximum: number, window: number): { number }
-	if not (maximum >= 0) or not (window > 0 and window < math.huge) then
-		fail("flashSchedule", "needs maximum >= 0 and a finite, positive window")
-	end
-	local sorted = table.clone(times)
-	for _, t in sorted do
-		if not (t > -math.huge and t < math.huge) then
-			fail("flashSchedule", "every time must be finite")
-		end
-	end
-	table.sort(sorted)
-	local accepted: { number } = {}
-	-- the active window is accepted[head ..]: every active flash was accepted, in time order
-	local head = 1
-	local previous: number? = nil
-	for _, time in sorted do
-		if time ~= previous then -- sorted(set(times)): equal times are one cluster
-			previous = time
-			while head <= #accepted and accepted[head] <= time - window + RoomMath.FLASH_SLACK do
-				head += 1
-			end
-			if #accepted - head + 1 < maximum then
-				table.insert(accepted, time)
-			end
-		end
-	end
-	return accepted
 end
 
 return table.freeze(RoomMath)
