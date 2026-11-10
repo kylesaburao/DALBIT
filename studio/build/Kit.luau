@@ -9124,6 +9124,27 @@ Kit.LaserEngine = table.freeze({
 Kit.HazeSwell = table.freeze({
 	EaseBars = 3, -- bars after the drop's downbeat the swell takes to ease back to the haze's own level (item 28: 2 to 4)
 })
+-- The stadium's ring LED patterns (brief 57, studio/club/client/StadiumLedPatterns.luau): the 30 ring runs' own patterns
+-- on a frame with no room row, stepped with the music on Kit.LaserEngine.Sections' section map. A level is a panel's glow
+-- (ClubRigLed's: Transparency LED_DIM * (1 - level)). Client only: no Build or context constructor and no show compile
+-- reads it.
+Kit.StadiumLedPatterns = table.freeze({
+	PatternBars = 2, -- bars each pattern runs before the next in its energy step's list, so changes fall on bar lines
+	-- beats a pattern step takes (one odd and even swap, one sector, one ring) in each energy step: calm slow, the groove on
+	-- the beat, a build from the beat up (BuildFold), a drop twice a beat
+	StepBeats = table.freeze({ Calm = 2, Groove = 1, Build = 1, Drop = 1 / 2 }),
+	ChaseSteps = 4, -- pattern steps a chase takes to lap its ring: a bar on the groove's beat
+	ChaseArc = 1 / 6, -- the share of a turn the chase's lit arc spans: one sector
+	BuildFold = 2, -- a build's rate multiplies by this at each build step, held so no run steps past the flash cap
+	Low = 0, -- an unlit sample's level: the panel at LED_DIM, dim, not dark
+	CalmPeak = Kit.Detail.LED_BASE, -- the calm chases' lit level: dim
+	Peak = Kit.Detail.LED_PEAK, -- every other step's lit level and a drop hit's, the walls' peak: never full
+	Hold = Kit.Detail.LED_BASE, -- the drop's unison hold, under Peak so each drop hit's flash reads
+	-- a flash, which the per-run flash limit counts: a sample rising within one frame from at most FlashFrom to at least
+	-- FlashRise (halfway from the rest to the peak)
+	FlashFrom = Kit.Detail.LED_BASE,
+	FlashRise = (Kit.Detail.LED_BASE + Kit.Detail.LED_PEAK) / 2,
+})
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
 Kit.DjScreens = {

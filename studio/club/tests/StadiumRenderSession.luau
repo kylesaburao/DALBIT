@@ -148,6 +148,8 @@ local function loadSessionModules(K: World)
 	K.modules.VenueBeams = K.VenueBeams
 	K.modules.StadiumHazePlan = K.StadiumHazePlan
 	K.modules.HazeSwell = K.HazeSwell
+	K.modules.StadiumLedSeams = require("../client/StadiumLedSeams")
+	K.modules.StadiumLedPatterns = require("../client/StadiumLedPatterns")
 	K.modules["../DalbitShared/PlaceNames"] = K.PlaceNames
 	K.modules[K.planModule] = K.SeoulShowPlan
 	K.modules[K.dryModule] = K.DryZone
