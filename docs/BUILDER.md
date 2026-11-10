@@ -36,7 +36,7 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
 - **No `git stash` in worktrees** (2026-11-01, after an implementer's `git stash pop` applied another session's stash): the stash list is shared by every worktree of the repo, so a pop can apply someone else's work. Commit work in progress to the branch instead.
 - **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool, 0 of 16 slots free, and the builders' kills by pid were denied). The code-quality gate (any mode, `--rebaseline` included) and the full suite are heavy runs.
   1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites.py --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as CLAUDE.md "luau-lsp" gives it), which must show no new diagnostic.
-  2. The builder runs the gate and the full suite once per merge candidate: the branch it is about to fast-forward main to, with main merged in. A `--rebaseline` (downward only) happens in that run's branch, once.
+  2. The builder runs the gate once per merge candidate (the branch it is about to fast-forward main to, with main merged in), together with the suites `which_suites.py` lists for that diff. A `--rebaseline` (downward only) happens in that branch, once, before the run, so new files enter the baseline at 0. The full suite runs once per delivery batch (the rule above), only when `which_suites.py` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites, never runs on top of them. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time: ask whoever holds Rojo (the director, or the session managing the directors) for the turn.
   3. Each builder has at most two heavy runs queued or running at once, across all its worktrees.
   4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
@@ -47,6 +47,9 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      merge is clean and where main changed no line or entry the candidate itself changed (for example other entries
      in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only when the
      merge had conflicts, or main changed a line or entry the candidate also changed.
+     Generated output (PreparedNumerics, SeoulPlan*, SeoulShowPlan, SeoulNames and the like) never counts as shared
+     (the user, 2026-11-09): regenerate it on the merged main, then rerun only the freshness and `--check` steps and the
+     candidate's own suites. A conflict in a source file still means a full rerun.
   7. **A merge train on a shared integration branch** (the director, 2026-11-03, on the user's "identify optimization or
      improvement on coordination, and apply it", after five builders' full suites queued on one saturated pool and one
      was killed after 33 of 335 suites): when several builders feed one integration branch (brief 42's `seoul`), only its
@@ -161,9 +164,9 @@ Details: [`ops/subagents.md`](ops/subagents.md).
    your brief. Layout goes through `render_plan.py` first, with both checks
    passing.
 2. **Build offline** in your worktree: code against `Plan` and `Kit`, with
-   unparented and offline tests. Before merging, run
-   `python3 studio/gates/run_suites.py` in the background with a log (every
-   offline suite and the code-quality gate; it ends `DONE` with counts).
+   unparented and offline tests. Before merging, run the suites the diff
+   touches (`which_suites.py`) and the code-quality gate, in the background
+   with a log; the full `run_suites.py` only under "Heavy runs" item 2.
 3. **Take the place slot** when the director gives it (one holder at a time).
    Merge into main; the director's Rojo syncs it into the place. Build a
    sibling, gate it, swap it in, tell the user to save.

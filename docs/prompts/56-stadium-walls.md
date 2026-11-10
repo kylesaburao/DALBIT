@@ -244,7 +244,10 @@ The findings that change the brief:
     13.75 studs along the beam either side, so a break per shoe would darken 61% to 80% of the mouth line, against answer
     125's lit edge.
     - Each shoe has a channel in its top face that the line runs through, LINE_REVEAL clear each side.
-    - The roof uplight housings slide clear of each shoe's full reach (33 of the 53).
+    - The roof uplight housings slide clear of each shoe's full reach. That leaves 14 clear windows per mouth beam, and
+      each holds one housing centred in it, about 29.6 studs apart. So each beam has 3 or 4 fewer uplights, about 10 fewer
+      in all, where the forks add 45 of their own lighting the same oak. b2 chose this over bunched pairs; it's the
+      director's call, for the user to overrule.
     - It's a roof file (d1's), so it goes in item 40's diff, through f5 to b2. (d2, on w1's real-shoe check.)
 42. **The steepest lean stays**: 64 degrees from vertical at the arrival mouth's SKY GATE end. The mouth ends lean
     outward like the roof's springs.
@@ -260,3 +263,90 @@ The findings that change the brief:
     Roof is missing. f5 moves the checkout to w1's candidate.
 
 Owner: w1 (d2's builder, area file `docs/builders/w1.md`).
+
+## The material pass (the user, 2026-11-09, on the TestPlace3 captures)
+
+The user: "Focus on shipping it in, then elaborate out how to add further material detail. Right now it reads primarily
+as wood structure and unfinished because it's mainly just wood looking. The walls should carry the MOONLIGHT design
+language." The walls as built ship first. This pass follows as its own merge. Every material is already in Kit.Palette
+(README section 7), so Palette doesn't change.
+
+47. **The wall takes MOONLIGHT's materials** (the rec): "All five changes". Oak stays on the forks, the ring beam and the
+    piers' faces, where the wall meets the roof's oak.
+    - **The base (0 to 30) is board-formed Concrete** in 2-stud bands, like the house's structure. It sits on a Black
+      stone plinth, with a thin recessed Brass line along its top edge.
+    - **The louvres are dark bronze** (Facade fins), the house's own facade fins.
+    - **Each pier is a finished assembly.** Its oak cladding has a recessed dark bronze reveal down both edges (the
+      steel core), it stands on a Black stone foot, and a thin Brass ring marks where it passes the base's top.
+    - **Hidden warm light.** A recessed Glow line runs in the joint between the base and the bronze louvres. The piers'
+      feet are washed softly from below. The source never shows.
+    - **The inner wall matches, a value darker.** A Concrete base, dark bronze frames round the glass in place of oak,
+      and oak only on its piers.
+48. **The towers' base rings match** (the rec): "Yes, match the wall". The same concrete base, bronze louvres and
+    finished oak piers, so the rings and the wall stay one construction (answer 8).
+
+### The material pass, rounds 2 to 4 (the user, 2026-11-09)
+
+The user, while asked about house materials: "Moonlight design language but not a complete copy. The Hanmadang stadium is
+a distinct visual entity with bold choices", then "Remember it is a rave/EDM stadium", and "Ask at least 3 rounds of
+questions". The wall borrows MOONLIGHT's materials and belongs to the show. These answers replace items 47 and 48 where
+they differ: the base's brass line and the joint's Glow line go, and the piers change.
+
+49. **Charcoal concrete base** (chosen over the rec of the house's pale board-formed concrete): "Charcoal concrete". The
+    Charcoal Palette entry.
+50. **The base is fluted, with lit grooves** (the rec): "Fluted, with lit grooves". Deep vertical flutes all round. Some
+    grooves hold a show light line, so by day it reads as a dark ribbed wall and at night as a beating light field.
+51. **A light band chases round the drum** (the rec): "A light band that chases". A broad show light band runs round the
+    drum at the concourse roof line, where the base meets the screen. It sweeps and chases round the stadium on builds
+    and flashes on drops.
+52. **Every bronze louvre has a lit inner edge** (the rec): "Lit inner edge on every blade". Deep dark bronze blades,
+    each with a show light line on its inner edge. At night the screen is a show wall that patterns chase across; by
+    day it is a solid bronze screen.
+53. **The wall's show lights run in white only** (chosen over the rec of the show's colours): "White only". Every line
+    is Tower white, like the forks and the towers' edges: it pulses and chases, and never changes colour.
+54. **Piers: charcoal below, oak above** (the rec): "Charcoal below, oak above". Below the concourse roof each pier is
+    fluted charcoal concrete, part of the base. Above the band it turns to oak and rises into the forks.
+55. **The ring beam's line joins the show** (the rec): "Yes, white show line". The ring beam's underside line runs in
+    show white with the forks and the band. The roof's own edge keeps its warm steady line (item 41), setting the roof
+    apart.
+56. **The arrival arch is a light gate** (the rec): "A light gate". The arch's underside carries a broad show white line
+    that flares on drops.
+57. **Between shows the lines breathe** (the rec): "Slow breathing". From dusk, between shows, the wall's lines glow dim
+    and rise and fall slowly.
+58. **The inner wall pulses for the crowd** (the rec): "Yes, it pulses for the crowd". A fluted charcoal base, dark
+    bronze frames round the glass, and white show lines up the inner piers, facing the audience.
+59. **The towers' base rings carry the same show lights** (the rec): "Yes, the band runs unbroken". The rings take the
+    fluted base, the lit louvres and the chasing band, so the band runs round the stadium and its three towers without a
+    break.
+60. **The warm washes stay** (the rec): "Keep the warm washes". Soft warm light at the piers' feet and on the oak, so the
+    white show sits over a warm glow.
+61. **The fork nodes and shoes stay dark bronze** (the rec): "Keep dark bronze".
+
+The director's calls:
+62. **The README's tone exception widens.** Tower white on the wall's lines joins the towers' and the rig's exception
+    (section 1), for these lines only.
+63. **The new lines are show runs,** in the forks' pattern (items 17 and 23): their domains go after the forks', which
+    come after the towers'. Item 23's movement-data procedure applies, and the merge takes a show-data slot.
+64. **Between-show breathing uses whatever the show system already does for the towers' lines between shows,** if
+    anything. If it needs new runtime behaviour in StadiumStrips (b2's), the change goes to d1 first.
+65. **Part cost:** w1 reports the count. The place is about 383,000 of about 500,000.
+
+### Symmetry at the arrival (the user, 2026-11-09, on a capture of the arrival face)
+
+The user: "The draft looks asymmetric". w1 found two causes, offline.
+- **The roof.** The arrival mouth's edge mirrors about 270 in height but not in plan: it ends 45 studs further out at SKY
+  GATE (r 305.1 against GUST's 260.1), following SKY GATE's face. The forks follow it, so their radial lean is 19.6
+  degrees at the GUST end against 53.5 at SKY GATE.
+- **The wall's arch.** Its span (235.34 to 312.84) centres on 274.09, so the arch-merge rule dropped piers unevenly.
+
+66. **Deferred to a later session: the roof's arrival edge is reshaped symmetric about 270** (the rec): "Reshape the
+    roof's arrival edge". The user, after: "DONT DO THIS ROOF REDESIGN YET", "IT IS IN A LATER SESSON". Nothing
+    changes in this session. The roof is d1's; b2 chooses how when it runs.
+    - The user, refining it: "redesign the roof to carry the same curves and shape, but to be symmetric about the width
+      visible from the front entrance. Supporting structure from the tower will carry the difference." The mouth keeps
+      its curves and height profile. Its plan mirrors the GUST half about 270 across the width seen from the entrance.
+      Where SKY GATE's face stands further out, structure from the tower bridges the gap between the edge's end and the
+      face.
+67. **Deferred with item 66. The wall's arch springs from the joint edges, 227.15 and 312.85,** symmetric about 270 and the mouth's own span.
+    The piers and the drops mirror. The forks re-land on the reshaped edge. (The director's call, in the material-pass
+    branch.)
