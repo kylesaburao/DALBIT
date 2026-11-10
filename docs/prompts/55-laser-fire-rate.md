@@ -45,3 +45,21 @@ procedure.
 ## Diagnosis (2026-11-09)
 
 b1's offline measurement on main d26cd4e8: the stadium engine lights beams for 50 to 90% of each track (72% over 33 Hanmadang tracks, 23 to 28 beams while lit); the flash budget and beam cap darken nothing. The user saw about 5% "After, in MOONLIGHT", so the gap is runtime, most likely item 92's latch on rig Steel and Pylon hits. The user: one diagnostic Play run "MOONLIGHT" (the rec): Play only, nothing written or saved, back to Edit after.
+
+The diagnostic Play ("MOONLIGHT laser latch diagnosis", a new Sonnet playtest started by b1; MOONLIGHT back in Edit at 00:39:42 UTC, no writes or saves), StadiumHardstyle about 116 s: lit about 21.6% of samples, mean 0.49 of 72 lasers lit (about 4 beams while lit), 13 all-dark-layer warnings; about 21% of dark beams' rays end on ring steel (`Production.Frame.Rings`, `RingLines`) or tower pylons. Cause: brief 51 item 92's latch (one Frame or Compound hit darkens a laser and its mirror for the rest of the shape; every move recasts).
+
+## The user's answers, round 2 (2026-11-09)
+
+8. **Steel and pylon hits:** "Beam ends on it" (the rec): a beam meeting ring steel or a pylon stops there and stays lit. The latch keeps only item 69's crowd-dip class. Replaces item 92's Frame and Compound stops.
+9. **Calm shapes:** "12 beams, 8-bar sweep" (the rec): at most 12 beams in calm sections; a slow sheet or halo takes 8 bars to sweep once.
+10. **ECLIPSE north glass lasers:** "Ceiling drop" (the rec): a short pendant matching the halo's hangers.
+11. **ECLIPSE booth bar:** "Yes, slim black bar" (the rec): the four booth lasers on a slim black bar across the LED wall's top edge, between the speaker stacks.
+12. **ECLIPSE stack lasers:** "Join the engine" (the rec): the two speaker-stack lasers leave ClubRig's sweep for the new engine.
+13. **ECLIPSE halo hardware:** "Beam ends there" (the rec): a beam ending on the halo's heads, floods, cables or line arrays is an intended end, lit.
+
+## The director's calls (2026-11-09), for the user to overrule
+
+14. The south partition pair (over the speakeasy and VIP restroom doors) uses the west wall's stand-off bracket (brief 51 item 77).
+15. Item 2 in code: `HoldBlankBeats` 0 (a hold ends with a step, still within item 22); high-energy sections drop item 74's dark stretches, keeping only item 23's dark beat; roof or chase frames that draw nothing keep the layer's previous shape lit. Item 4 needs no new threshold: softer tracks reach the calm set through LaserScore's existing energy marks.
+16. With the per-emitter limit (items 6 and 7), brief 51 item 72's proof rows are redefined: flash_probe reports each emitter's maximum rate (at most 10); ROOMRATE and NOLASER_ rows legitimately move. Golden and dump references are re-recorded only after the user approves the look in Play.
+17. Order: the latch (item 8), item 94 after b2's train, items 2 to 4 and 9, items 6 and 7, then ECLIPSE (item 5, a Building Lower/Eclipse MOONLIGHT turn). The batched stadium Play follows the first three.
