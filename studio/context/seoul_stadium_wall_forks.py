@@ -200,7 +200,8 @@ def _layout(shell: Any, fr: geom.Frame, foot_r: float, foot_z: float) -> Layout:
     beam_of = {b.key: b for b in beams}
     for key, deg in sorted({(b.key, b.to) for b in bs}, key=lambda kd: _order(fr, beam_of[kd[0]], kd[1])):
         mine = [i for i, b in enumerate(bs) if b.key == key and b.to == deg]
-        s = ends.shoe(beam_of[key], bs[mine[0]].land, [dirs[i] for i in mine], [ups[i] for i in mine])
+        s = ends.shoe(beam_of[key], bs[mine[0]].land, bs[mine[0]].on_axis, [dirs[i] for i in mine],
+                      [ups[i] for i in mine])
         for i, e in zip(mine, s.ends):
             top_end[i] = e
         shoes.append(Landed(key, deg, mine, s))

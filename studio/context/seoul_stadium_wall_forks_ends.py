@@ -20,9 +20,11 @@ The suite: python3 studio/context/tests/seoul_stadium_wall_forks_ends_test.py
   along its aim) on the base, HOUSING_GAP inward of the seats, its lowest edge on the base: its top faces up the fork,
   along the mean of its branches' directions (one branch's own at a fork with one), and carries the roof's
   Kit.Light.GardenUplight on that face (the emitter's).
-- The top shoe: bronze under the edge beam, at least wd.SHOE_HALF_ALONG each way of the landing along the beam and
-  the beam's EDGE_W plus SHOE_MARGIN each side across, grown to cover its seats' level faces with SHOE_MARGIN round
-  them (the branches lean out, so their ends stand inward of the beam), clipped at the end faces. Its top follows the
+- The top shoe: bronze under the edge beam, wd.SHOE_HALF_ALONG each way of the landing along the beam's axis (the
+  roof's measure for its light-line breaks: along the axis, read square to it, seoul_roof_edge_breaks') and the beam's
+  EDGE_W plus SHOE_MARGIN each side across, grown where its seats' level faces reach further (with SHOE_MARGIN round
+  them: the branches lean out, so their ends stand inward of the beam), clipped at the end faces; Shoe.along gives its
+  reach in the roof's measure. Its top follows the
   beam's underside: one piece per underside span it passes (the end plate's level underside on a springing segment,
   each oak length's pitched underside), each a box and a wedge with a level bottom; at a station two pieces stand
   SHOE_REVEAL apart past their plan bend, as the beam's own lengths do. Its bottom is SHOE_T under the lowest top;
@@ -199,14 +201,14 @@ def foot(junction: Vec, radial: Vec2, dirs: Sequence[Vec], ups: Sequence[Vec]) -
     def point(r: float, tt: float, z: float) -> Vec:
         return tr.add(tr.add(tr.scale(rad3, r), tr.scale(left3, tt)), (0.0, 0.0, z))
 
-    half = wd.BASE_HALF_ALONG
-    if max(tj - t0, t1 - tj) + BASE_MARGIN > half:
+    long = wd.BASE_HALF_ALONG
+    if max(tj - t0, t1 - tj) + BASE_MARGIN > long:
         raise ValueError("seoul_stadium_wall_forks_ends: a fork's seats and uplight reach %.2f along the ring from its "
-                         "pier, past BASE_HALF_ALONG %.2f less the base's margin" % (max(tj - t0, t1 - tj), half))
+                         "pier, past BASE_HALF_ALONG %.2f less the base's margin" % (max(tj - t0, t1 - tj), long))
     base = geom.Box(point((r0 + r1) / 2, tj, junction[2] + BASE_T / 2), rad3, UP, r1 - r0 + 2 * BASE_MARGIN,
-                    2 * half, BASE_T)
+                    2 * long, BASE_T)
     caps = [geom.Cap(point(r0 - BASE_MARGIN / 2 if i < 0 else r1 + BASE_MARGIN / 2,
-                           tj + j * (half - BASE_MARGIN / 2), top + geom.BOLT_H / 2),
+                           tj + j * (long - BASE_MARGIN / 2), top + geom.BOLT_H / 2),
                      UP, geom.BOLT_D, geom.BOLT_H) for i, j in geom.CORNER_SIGNS]
     housing = geom.Box(point(hr, tj, top + reach(UP)), hx, aim, redges.UPLIGHT_W, redges.UPLIGHT_D, redges.UPLIGHT_H)
     return Foot(ends, seats, base, caps, housing)
@@ -232,6 +234,33 @@ def project(axis: Sequence[Vec], p: Sequence[float]) -> tuple[float, float]:
             best, at, side = dist, acc + k, -(p[0] - q[0]) * d[1] + (p[1] - q[1]) * d[0]
         acc += n
     return at, side
+
+
+def along_3d(axis: Sequence[Vec], s: float, to_3d: bool) -> float:
+    """A place along a beam's axis turned between project()'s plan measure and the measure along the axis itself
+    (seoul_roof_edge_breaks': the roof's light-line breaks are SHOE_HALF_ALONG of it each way of a shoe)."""
+    acc2 = acc3 = 0.0
+    for a, b in zip(axis, axis[1:]):
+        n2, n3 = math.dist(a[:2], b[:2]), math.dist(a, b)
+        if (s <= acc2 + n2) if to_3d else (s <= acc3 + n3):
+            return acc3 + (s - acc2) * n3 / n2 if to_3d else acc2 + (s - acc3) * n2 / n3
+        acc2, acc3 = acc2 + n2, acc3 + n3
+    return acc3 + (s - acc2) if to_3d else acc2 + (s - acc3)
+
+
+def under_along(axis: Sequence[Vec], s3: float) -> float:
+    """project()'s plan measure of the underside point at axis measure s3 (the axis point there less EDGE_H / 2 along
+    its segment's up: forward of it in plan by EDGE_H / 2 times the segment's pitch's sine; level on the springing
+    segments), as the roof reads its line's breaks square to the axis."""
+    acc3 = 0.0
+    last = len(axis) - 2
+    for i, (a, b) in enumerate(zip(axis, axis[1:])):
+        n3 = math.dist(a, b)
+        if s3 <= acc3 + n3 or i == last:
+            spring = i == 0 or i == last
+            return along_3d(axis, s3, False) + (0.0 if spring else rdims.EDGE_H / 2 * (b[2] - a[2]) / n3)
+        acc3 += n3
+    return along_3d(axis, s3, False)
 
 
 class Feature(NamedTuple):
@@ -305,7 +334,7 @@ class Piece(NamedTuple):
 class Shoe(NamedTuple):
     pieces: list[Piece]
     bottom: float
-    along: tuple[float, float]   # its reach along the beam from the landing, each way (the first negative)
+    along: tuple[float, float]   # its reach along the beam's axis from the landing, each way (the first negative)
     ends: list[Vec]
     seats: list[list[Spec]]
     caps: list[geom.Cap]
@@ -368,14 +397,17 @@ def _corners(specs: Sequence[Spec]) -> list[Vec]:
     return out
 
 
-def shoe(beam: geom.Beam, landing: Vec, dirs: Sequence[Vec], ups: Sequence[Vec]) -> Shoe:
+def shoe(beam: geom.Beam, landing: Vec, on_axis: Vec, dirs: Sequence[Vec], ups: Sequence[Vec]) -> Shoe:
     """The shoe at a landing, grown along and across over its seats (SHOE_PASSES rounds: a longer shoe may sit
     lower, which draws the ends back further)."""
     fs = features(beam)
     total = project(beam.axis, beam.axis[-1])[0]
     centre, _ = project(beam.axis, landing)
     half_w = rdims.EDGE_W / 2 + SHOE_MARGIN
-    lo, hi, c0, c1 = -wd.SHOE_HALF_ALONG, wd.SHOE_HALF_ALONG, -half_w, half_w
+    c3 = along_3d(beam.axis, project(beam.axis, on_axis)[0], True)
+    lo = under_along(beam.axis, c3 - wd.SHOE_HALF_ALONG) - centre
+    hi = under_along(beam.axis, c3 + wd.SHOE_HALF_ALONG) - centre
+    c0, c1 = -half_w, half_w
     held = math.nan
     for _ in range(SHOE_PASSES):
         ps = pieces(fs, max(0.0, centre + lo), min(total, centre + hi), c0, c1)
@@ -400,7 +432,8 @@ def shoe(beam: geom.Beam, landing: Vec, dirs: Sequence[Vec], ups: Sequence[Vec])
     main = min(ps, key=lambda p: _seg_dist(_plan(landing), p.p0, p.p1))
     tops = [c for c in _corners([x for g in seats for x in g]) if abs(c[2] - bottom) <= MIN_LEG]
     over = max([0.0] + [min(_outside(p, c) for p in _bridged(ps)) for c in tops])
-    return Shoe(ps, bottom, (lo, hi), ends_, seats, _shoe_caps(main, bottom), over)
+    reach = (_axis_of(beam.axis, centre + lo) - c3, _axis_of(beam.axis, centre + hi) - c3)
+    return Shoe(ps, bottom, reach, ends_, seats, _shoe_caps(main, bottom), over)
 
 
 def _past_ends(ps: Sequence[Piece], tops: Sequence[Vec]) -> tuple[float, float]:
@@ -451,6 +484,16 @@ def _outside(p: Piece, c: Sequence[float]) -> float:
     k = (c[0] - p.p0[0]) * d[0] + (c[1] - p.p0[1]) * d[1]
     a = -(c[0] - p.p0[0]) * d[1] + (c[1] - p.p0[1]) * d[0]
     return max(0.0, -k, k - n, p.c0 - a, a - p.c1)
+
+
+def _axis_of(axis: Sequence[Vec], s2: float) -> float:
+    """The axis measure whose underside point lies at project()'s plan measure s2 (under_along inverted, bisection)."""
+    near = along_3d(axis, s2, True)
+    lo, hi = near - rdims.EDGE_H, near + rdims.EDGE_H     # the underside stands at most EDGE_H / 2 off in plan
+    for _ in range(FIT_STEPS):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if under_along(axis, mid) < s2 else (lo, mid)
+    return (lo + hi) / 2
 
 
 def _seg_dist(p: Vec2, a: Vec2, b: Vec2) -> float:
