@@ -8519,14 +8519,14 @@ do
 	-- Low: each lens's own, by item 69's clearance rule (LowRule Clearance, LaserAimWorld.clearanceLow; brief 55 item
 	-- 25): the steepest dip, -atan((lens z - the clearance plane) / run), run the shortest plan run from the lens to the
 	-- stands' inner radius within Pan of its facing (sqrt(innerR^2 - r^2) for a lens facing the centre).
-	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94), written to six decimals
-	-- and rounded up so the highest aim stays inside the window: Out the sheet (Laser016), Down the tunnel (Laser067),
-	-- Wall the X (cross_x, Laser050), Speaker the cage (Laser047)
+	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94), on the whole live rig as
+	-- the runtime lays it out, written to six decimals and rounded up so the highest aim stays inside the window: Out
+	-- the cage (Laser001), Down the tunnel (Laser067), Wall the X (cross_x, Laser046), Speaker the sheet (Laser047)
 	local TOWERS_PAN = 90
-	local TOWERS_OUT_HIGH = 71.556484
+	local TOWERS_OUT_HIGH = 71.921320
 	local TOWERS_DOWN_HIGH = 6.997671
-	local TOWERS_WALL_HIGH = 70.259773
-	local TOWERS_SPEAKER_HIGH = 83.073265
+	local TOWERS_WALL_HIGH = 65.861685
+	local TOWERS_SPEAKER_HIGH = 80.402430
 	local STADIUM_RIG = table.freeze({
 		Sets = table.freeze({
 			[RIG.Set.Towers] = table.freeze({
