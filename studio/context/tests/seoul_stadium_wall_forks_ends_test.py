@@ -7,7 +7,8 @@ the plane, the branch touching the seat and reaching into nothing, at a foot and
 branches: apart at its draw-back and meeting a little short of it. envelope() on made-up underside stretches picks the
 lowest. slot() on a made-up piece: round a line row over it with SLOT_REVEAL each side, a skew row clipped to the
 piece's length, none for a row past its end, a raise for a row wider than the piece; piece_specs() makes a slotted
-piece's two cheeks. Then on the real plan core: every fork's and shoe's rows apart and out of each other's planes, every
+piece's two cheeks; seat_spans() cuts a skew top seat under the slot into slices, each wholly outside the slot's
+faces (a slice too thin to keep left out), and leaves a seat clear of it whole. Then on the real plan core: every fork's and shoe's rows apart and out of each other's planes, every
 top seat inside its shoe's footprint (the shoes' reach along the beam printed), and every shoe against the roof's own
 edge rows (seoul_roof_edges.emit): touching the beam, reaching into none of its members, and LINE_REVEAL (within
 JOINT_TOL) off the light line, its fills and the uplight housings (item 41: the line runs on through each shoe's slot).
@@ -131,6 +132,22 @@ def test_slot() -> None:
           "piece_specs: a slotted piece is two cheeks either side of its slot (%s)" % widths)
 
 
+def test_seat_spans() -> None:
+    piece = ends.Piece((0.0, 0.0), (10.0, 0.0), 5.0, 5.0, -3.0, 3.0, (-0.5, 0.5))
+    u = tr.unit((1.0, 0.1, 2.0))
+    up = geom.level_up(u)
+    end = (5.0, 0.0, 0.0)
+    spans = ends.seat_spans(end, u, up, piece)
+    sides = []
+    for a in spans or []:
+        ys = [q[1] for q in ends._corners(ends.seat(end, u, up, 2.0, False, a))]
+        sides.append(-1 if max(ys) <= -0.5 + TOL else 1 if min(ys) >= 0.5 - TOL else 0)
+    check(spans is not None and sorted(sides) == [-1, 1],
+          "seat_spans: a skew seat under the slot cut into two slices, one each side of it (%s, %s)" % (spans, sides))
+    clear = ends.seat_spans((5.0, 2.9, 0.0), u, up, piece._replace(c1=9.0))
+    check(clear is None, "seat_spans: a seat clear of the slot is left whole")
+
+
 def rows_by(w: Any) -> tuple[list[Any], dict[str, list[int]]]:
     dec = w.decoded()
     parts, metas = dec[rows.KEY_PARTS], dec[rows.KEY_META]
@@ -205,6 +222,7 @@ def main() -> int:
     test_fit()
     test_envelope()
     test_slot()
+    test_seat_spans()
     test_real()
     failed = [m for ok, m in results if not ok]
     if failed:

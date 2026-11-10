@@ -36,9 +36,9 @@ API
         into them at most JOINT_TOL); every shoe within SHOE_REACH of its landing along the beam, the first and last
         on a beam within SHOE_END_REACH (the roof slides its uplight housings clear by these); once the Roof section
         has run, every shoe row at least LINE_REVEAL (within JOINT_TOL) off the beam's light line, its fills and the
-        uplight housings, and off the front of every Soffit-lit strip's lit face (the face swept FRONT_DEPTH out
-        along its normal: no shoe row stands in front of a line light); the part count against the brief's figure
-        (item 18, INFO).
+        uplight housings, and every shoe and top seat row that far off the space under each Soffit-lit strip's lit
+        face (the face swept FRONT_DEPTH straight down: nothing of a shoe stands in front of a line light; the other
+        fork rows there counted, INFO); the part count against the brief's figure (item 18, INFO).
     fork_clearances(ctx) -> {RIB_CLEAR: studs, TOWER_EDGE_CLEAR: studs}: measured on the built Stadium and Roof rows
         (ctx.tables, after the Roof section): the least exact distance from any fork-family row to any Roof row outside
         the mouth edge beams' models (RoofMouth*) and the roof's tower edges (RoofTowerEdge*), and to the tower edges;
@@ -122,7 +122,7 @@ JOINT_TOL = sc.kit_detail("JOINT_TOL")
 SHOE_REACH = wd.SHOE_REACH_ALONG                         # every shoe's reach along the beam each way (item 41)
 SHOE_END_REACH = wd.SHOE_END_REACH_ALONG                 # the first and last shoe's on a beam
 LINE_REVEAL = redges.LINE_REVEAL                         # a shoe row's least gap to the light line's rows
-FRONT_DEPTH = REACH                                      # a lit face's front is looked at this far out along its normal
+FRONT_DEPTH = REACH                                      # the space under a lit face is looked at this far down
 
 
 # --- the layout -------------------------------------------------------------------------------------------------------
