@@ -9,19 +9,22 @@ published return; seoul_towers_roof_seat calls it (seat_plans, its rows and its 
 The roof is read through the seat's roof module (seoul_towers_roof_seat.load_roof):
     roof_return(ctx) -> {RET_TOWER (a tower key), RET_POINTS [E, J] as (x, y, deck z), RET_SECTION (w, h)}: the level
         return; its underside is deck z less h
-    roof_tip_line(ctx) -> [(plan polygon, z0, z1)]: the warm line's rows near E (its strips, the bend's wedges and pads)
-        as the roof builds them; the channel clears them
+    the warm line under the return (tip_line): roof_tip_line(ctx) -> [(plan polygon, z0, z1)] where the roof publishes
+        it (a stand-in roof), else the return's line band from the roof's edge plan (EDGES_MODULE's plan on the roof's
+        inputs(ctx).shell, dims and spine_curves(ctx); RETURN_MODULE's line_band of the return landing on the tower) as
+        one row: the band's centre line a to b, half_w each side, from its underside up its depth
     dims: seoul_roof_dims (TOWER_EDGE_W, TOWER_EDGE_H, NODE_T, NODE_BOLTS, BOLT_CAP_D, BOLT_CAP_H)
-A roof without roof_return has no bearer; one without roof_tip_line can't place the channel, so it has none either
-(bearer_of says why, and seoul_towers_roof_seat.seat_plans prints it as one NOTE line).
+A roof without roof_return has no bearer; one giving no line can't place the channel, so it has none either (bearer_of
+says why, and seoul_towers_roof_seat.seat_plans prints it as one NOTE line).
 
 What it lays (plan studs, z above the street; s along the beam from its foot, out from the face)
 - The beam: level and square to the face facet nearest E (its outward normal through E), in the roof's tower edge
   section (TOWER_EDGE_W across, TOWER_EDGE_H deep), its top at the return's underside, from its plate's front face out
-  past E by the return's width (RET_SECTION w), so the tip's whole section bears on it. Where the line's rows cross it,
+  to E (its end face square to it through E: the tip rests on its end, the user's drawing). Where the line's rows cross
+  it,
   the top is a channel LINE_REVEAL clear of them along and under: a body box under the channel and a cheek box over each
   stretch the line doesn't cross (one past the channel shorter than the beam's width is left open).
-- The knee brace: BRACE_DEG off level in the beam's vertical plane, BRACE_W across and BRACE_W deep, its axis meeting
+- The knee brace: BRACE_DEG off level in the beam's vertical plane, brace_w(dims) across and as deep, its axis meeting
   the beam's underside BRACE_REACH out from its plate's front face. Its two cut ends: a box between its square end
   faces and one right-angled wedge at each end filling to the beam's underside and to the plate (the roof springer's
   method: one face square to the member, one on the bearing face).
@@ -31,7 +34,9 @@ What it lays (plan studs, z above the street; s along the beam from its foot, ou
   BOLT_CAP_H) one diameter in from each plate's sides, square to it, on its front face (the node plates' rule).
 
 API
-    BRACE_DEG, BRACE_REACH, BRACE_W: the brace's decisions; BEARER_ROLE the bearer's house role and Meta component
+    BRACE_DEG, BRACE_REACH: the brace's decisions; brace_w(dims) its section (the beam's width, square); BEARER_ROLE the
+        bearer's house role and Meta component
+    tip_line(ctx, roof, tower_key) -> [(plan polygon, z0, z1)] or None: the warm line's rows the channel clears
     Bearer: tower, facet (0-based on the loft), foot (plan), out (unit plan normal), top, end (s of the far end),
         beam [box], channel (s0, s1) or None and its bottom z, plates [box], caps [(centre, axis)], brace (p0, p1),
         wedges [(corner, a, b)] (3-D right triangles), brace_contact (z0, z1) on the face; a box is the seat's
@@ -47,6 +52,7 @@ API
         and no facade rule outside the windows
 The suite: python3 studio/context/tests/seoul_towers_roof_brace_test.py
 """
+import importlib
 import math
 import sys
 from pathlib import Path
@@ -64,11 +70,13 @@ import seoul_towers_rows as TR  # noqa: E402
 # ---------------------------------------------------------------------------------------------------- decisions
 BRACE_DEG = 45.0       # the knee brace's axis off level (brief 59 item 4: "about 45 degrees")
 BRACE_REACH = 16.0     # studs: where the brace's axis meets the beam's underside, out from its plate's front face; its
-                       # foot lands between SKY GATE's floor lines at 60 and 80 (a brace plate on a floor line raises)
+                       # foot lands between two of SKY GATE's floor lines (a brace plate on a floor line raises)
 LINE_REVEAL = ST.SET   # Kit.Detail.COPLANAR_SET, the roof's LINE_REVEAL (seoul_roof_edges): the channel's clearance
 
 # ---------------------------------------------------------------------------------------------------- names
 ROOF_RETURN, ROOF_TIP_LINE = "roof_return", "roof_tip_line"     # the roof's functions read here
+ROOF_INPUTS, ROOF_CURVES = "inputs", "spine_curves"
+EDGES_MODULE, RETURN_MODULE = "seoul_roof_edges", "seoul_roof_edges_return"   # the roof's edge plan and its return
 RET_TOWER, RET_POINTS, RET_SECTION = "tower", "points", "section"   # roof_return's fields
 DIM_EDGE_W, DIM_EDGE_H, DIM_NODE_T = "TOWER_EDGE_W", "TOWER_EDGE_H", "NODE_T"   # the roof dims read here
 DIM_BOLTS, DIM_CAP_D, DIM_CAP_H = "NODE_BOLTS", "BOLT_CAP_D", "BOLT_CAP_H"
@@ -238,7 +246,7 @@ def bearer(tower, tip, section, line, dims, bearer_id=""):
     k, a, f, out = _facet(tower, tip, (top + bottom) / 2)
     t = (tip[0] - a[0]) * f[0] + (tip[1] - a[1]) * f[1]
     foot = (a[0] + f[0] * t, a[1] + f[1] * t)
-    end = (tip[0] - foot[0]) * out[0] + (tip[1] - foot[1]) * out[1] + section[0]
+    end = (tip[0] - foot[0]) * out[0] + (tip[1] - foot[1]) * out[1]
     plate, s0 = _plate(tower, k, foot, out, ew + 2 * margin, bottom - margin, top + margin, d)
     channel, channel_z = channel_of(foot, out, ew / 2, top, line)
     bw = brace_w(dims)
@@ -253,21 +261,48 @@ def bearer(tower, tip, section, line, dims, bearer_id=""):
                   (p0, p1), wedges, contact, bw, (d[DIM_CAP_D], d[DIM_CAP_H]))
 
 
+def _band_row(band):
+    """A LineBand (seoul_roof_edges_return) as one row: its centre line a to b, half_w each side, its underside up its
+    depth."""
+    a, b = band.a, band.b
+    ln = math.hypot(b[0] - a[0], b[1] - a[1])
+    left = (-(b[1] - a[1]) / ln * band.half_w, (b[0] - a[0]) / ln * band.half_w)
+    poly = [(a[0] + left[0], a[1] + left[1]), (a[0] - left[0], a[1] - left[1]), (b[0] - left[0], b[1] - left[1]),
+            (b[0] + left[0], b[1] + left[1])]
+    return poly, band.under, band.under + band.depth
+
+
+def tip_line(ctx, roof, tower_key):
+    published = getattr(roof, ROOF_TIP_LINE, None)
+    if published is not None:
+        return list(published(ctx))
+    inputs, curves = getattr(roof, ROOF_INPUTS, None), getattr(roof, ROOF_CURVES, None)
+    if inputs is None or curves is None:
+        return None
+    dims = getattr(roof, RS.ROOF_DIMS)
+    plan = importlib.import_module(EDGES_MODULE).plan(inputs(ctx).shell, dims, curves(ctx))
+    rets = [r for r in plan.returns if r.tower == tower_key]
+    if not rets:
+        return None
+    return [_band_row(importlib.import_module(RETURN_MODULE).line_band(rets[0], dims))]
+
+
 def bearer_of(ctx, roof, tower, ids):
     """(Bearer or None, note or None) for the tower: None without a return landing on it (or a roof without
-    roof_return); with a note when the roof publishes no roof_tip_line. ids (seoul_towers_rows.HouseIds) names it."""
+    roof_return); with a note when the roof gives no line (tip_line). ids (seoul_towers_rows.HouseIds) names it."""
     ret_fn = getattr(roof, ROOF_RETURN, None)
     if ret_fn is None:
         return None, None
     ret = ret_fn(ctx)
     if ret[RET_TOWER] != tower["key"]:
         return None, None
-    line_fn = getattr(roof, ROOF_TIP_LINE, None)
-    if line_fn is None:
-        return None, (f"NOTE seoul_towers_roof_brace: the roof publishes no {ROOF_TIP_LINE}: no bearer under "
-                      f"{tower['key']}'s return tip (its channel needs the warm line's rows)")
+    line = tip_line(ctx, roof, tower["key"])
+    if line is None:
+        return None, (f"NOTE seoul_towers_roof_brace: the roof gives no warm line under {tower['key']}'s return (no "
+                      f"{ROOF_TIP_LINE} and no return in its edge plan): no bearer under its tip (its channel needs "
+                      f"the line's rows)")
     dims = getattr(roof, RS.ROOF_DIMS)
-    return bearer(tower, ret[RET_POINTS][0], ret[RET_SECTION], list(line_fn(ctx)), dims, ids.next(BEARER_ROLE)), None
+    return bearer(tower, ret[RET_POINTS][0], ret[RET_SECTION], line, dims, ids.next(BEARER_ROLE)), None
 
 
 def boxes(b):
@@ -321,7 +356,7 @@ def check_geometry(b, ret):
     top, under = max(RS.box_z(x)[1] for x in b.beam), min(RS.box_z(x)[0] for x in b.beam)
     s0 = min(_s(b, x[RS.ENV_C]) - x[RS.ENV_S][0] / 2 for x in b.beam)
     across = (tip[0] - b.foot[0]) * -b.out[1] + (tip[1] - b.foot[1]) * b.out[0]
-    over = s0 <= _s(b, tip) <= b.end and abs(across) <= b.beam[0][RS.ENV_S][1] / 2
+    over = s0 <= _s(b, tip) <= b.end + RSC.FIT_TOL and abs(across) <= b.beam[0][RS.ENV_S][1] / 2
     square = all(abs(x[RS.ENV_YAW] - math.degrees(math.atan2(b.out[1], b.out[0]))) <= RSC.FIT_TOL for x in b.beam)
     p0, p1 = b.brace
     slope = (p1[2] - p0[2]) / (_s(b, p1) - _s(b, p0))
@@ -406,7 +441,7 @@ def checks(ctx, tables, roof, view, plans):
         if b is None:
             continue
         ret = getattr(roof, ROOF_RETURN)(ctx)
-        line = list(getattr(roof, ROOF_TIP_LINE)(ctx))
+        line = tip_line(ctx, roof, b.tower)
         out += [check_geometry(b, ret), check_plates(ctx, p[RS.P_TOWER], b), check_channel(b, line),
                 check_rows(view, tables, p[RS.P_TOWER], b)]
     return out

@@ -58,7 +58,7 @@ RAY_EPS = 1e-12                                   # a ray this near parallel to 
 BEAM_002 = "rigging.portal_collecting_beam.002"   # s3's id of SKY GATE's exposed beam (answer 142)
 TIP_TOWER, TIP_FACET = "SkyGate", 1               # the user's: the return's tip bearer on SKY GATE's nose facet
 TIP_DECK, TIP_OUT = 105.0, 29.0                   # the stub return's deck line, its tip this far out from the facet
-TIP_PAST, TIP_LINE_DEG, TIP_LINE_LEN = 2.0, 45.0, 6.0   # the stub line crosses the beam this far past the tip
+TIP_BACK, TIP_LINE_DEG, TIP_LINE_LEN = 1.5, 45.0, 6.0   # the stub line crosses the beam this far short of the tip
 
 
 def report(ok, msg):
@@ -234,7 +234,7 @@ class Proud(Stub):
 
 class Tipped(Stub):
     """The stub with a return whose tip stands TIP_OUT out from the middle of SKY GATE's nose facet's plain stretch,
-    the warm line's one row crossing the bearer just past it, and the roof's dims (seoul_roof_dims)."""
+    the warm line's one row crossing the bearer just short of it, and the roof's dims (seoul_roof_dims)."""
     dims = RD
 
     def roof_return(self, ctx):
@@ -252,7 +252,7 @@ class Tipped(Stub):
     def roof_tip_line(self, ctx):
         tip, under = self.roof_return(ctx)[RB.RET_POINTS][0], TIP_DECK - RD.EDGE_H
         _, _, _, out = RB._facet(self.towers[TIP_TOWER], tip, under)
-        c = (tip[0] + out[0] * TIP_PAST, tip[1] + out[1] * TIP_PAST)
+        c = (tip[0] - out[0] * TIP_BACK, tip[1] - out[1] * TIP_BACK)
         a = math.atan2(out[1], out[0]) + math.radians(TIP_LINE_DEG)
         u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
         poly = [(c[0] + u[0] * i * TIP_LINE_LEN / 2 + v[0] * j * RD.EDGE_LIGHT_W / 2,
