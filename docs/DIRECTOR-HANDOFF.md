@@ -59,6 +59,9 @@ The user asked to close out at 14:30. Every builder wrote its area file; nothing
    - The black base plate overhangs the ring beam with nothing under it (the survey's 7.0 studs out, 3.5 in).
    - Bronze bolt caps sit loose and tilted on the plate, reading as debris.
    - The top shoes under the roof's edge beam are to be checked for the same faults.
+7. **The stadium crowd fills slowly and stands spread thin** (brief 56 item 70; d1's area, the crowd's movement). The
+   user: "Yes, queue it". Brief 58's playtest saw 48 in the stadium after about 17 minutes against 120 at Full, spread
+   thinly over the floor.
 
 **Open with the user.** Brief 50 item 38: 30 short roof stations left open (0.03 to 0.35 studs, about 120 up). Below's 7 open stair corners (about 1.99-stud gaps behind wedges; the building code area, a later brief). Skin21 rows 54984/54897: a known false joints reading (item 37a).
 
