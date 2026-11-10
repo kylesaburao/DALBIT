@@ -1298,7 +1298,10 @@ ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   LASER_MIN_Z (a head standing on a counter on the VIP
                   ledge, plus LASER_HEAD_CLEAR) along its whole length and
                   ends where it hits (the user's rule, DECISIONS
-                  "ECLIPSE detail" 10b). The halo's glow lines and the
+                  "ECLIPSE detail" 10b). Once the laser engine takes
+                  ECLIPSE's lasers over (section 33.3, ECLIPSE lasers), the
+                  stacks leave this sweep and join the booth's and walls'
+                  lasers on the engine. The halo's glow lines and the
                   corona are lit parts that breathe with the swell (from
                   HALO_GLOW_MIN of full; the corona at CORONA_GLOW of the
                   halo's glow), the corona over 8 Corona SurfaceLights
@@ -7612,7 +7615,8 @@ Lasers         One laser system on both venues: LaserSystem owns binding,
                level, colour, width, brightness, the lens, going dark and
                handing back; BeamCast casts a beam and places its end; the
                aims come in from LaserAims (ECLIPSE's club sweep, rave and
-               room frames) and LaserFan (the stadium). ClubRigLasers is the
+               room frames) and LaserFan (the laser engine's lasers: the
+               stadium's, and ECLIPSE's once live). ClubRigLasers is the
                thin forward ClubRig requires.
 Stadium lasers The laser engine draws them in every phase (brief 51:
                BASELINE, the room's scenes, between tracks, reduce motion);
@@ -7622,9 +7626,8 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                RigRows, partners by Rig.Mirror's Round rule, the plan's
                Anchors, each lens's span from the Beams' scan windows): it
                builds the venue's record once (LaserEngine.rig, on the first
-               room compile; no cast) and compiles the playing track. ECLIPSE
-               keeps today's laser looks and has no LaserHost until its Booth
-               and Walls sets are live (LaserVenueInput.eclipseLive). The room's flash plan
+               room compile; no cast) and compiles the playing track
+               (ECLIPSE's engine: ECLIPSE lasers below). The room's flash plan
                takes the engine's onsets in place of the laser rows'
                (RoomConfig.laserOnsets), so the room's laser gate is the
                engine's flash gate. Each frame StadiumLasers evaluates the
@@ -7669,6 +7672,37 @@ Stadium lasers The laser engine draws them in every phase (brief 51:
                its beams by ECLIPSE's rule (dim by the brightest lit level,
                the accent while a lit beam shows a colour). The venue's
                Show.Families.Lasers off keeps them dark, warned.
+ECLIPSE lasers The laser engine takes ECLIPSE's lasers over only while Kit's
+               Booth and Walls sets are both Live (LaserVenueInput.eclipseLive,
+               brief 51 item 83, brief 55 item 5); until then ECLIPSE keeps
+               today's laser looks and builds no LaserHost. Live, EclipseRoom
+               gives the room a LaserHost over LaserVenueInput.eclipse (the
+               plan's booth 4, walls 6 and the two stacks through RigRows,
+               ids RigRows.eclipseId: Booth1-4, Walls1-6, Stacks1-2; partners
+               by the plan's Across pairs, the stacks' by their mirror images;
+               the CLUB_LASER_* anchors; each lens's span from Rig.Aims' Booth,
+               Sheet and Stack windows) and no laser projectors, so the room's
+               laser rows draw nothing and its flash plan takes the engine's
+               onsets. The stacks leave ClubRig's sweep (ClubRigLasers) and the
+               rave's laser looks (RigCache keeps no laser), brief 55 item 12.
+               RigClub draws them through EclipseLasers: StadiumLasers' frame
+               over the room's LaserHost, each emitter's beams on the model
+               under the rig named its id (LaserFan.bind: BuildNames.Rig.Lens,
+               Origin and the targets StadiumRigNames.TargetPrefix 1..N), with
+               the session frame's room gate and accent, or with no frame
+               (ClubRig not answering) on the music with no flash; dark with no
+               music and under the Off lease. Every laser casts before any beam
+               shows; a beam stops at its first hit and stays lit there: the
+               halo's heads, floods, cables and line arrays, a wall, the glass,
+               the ceiling, an NPC (brief 55 item 13). Rays pass through the
+               lasers and every player's character (EclipseLaserStops). Only a
+               drawn beam that dips under the crowd clearance (Rig.Clearance
+               .OverFloor 12 over the club's floor, LaserHeadroom.dips) darkens
+               that laser and its mirror partner until the next shape
+               (LaserLatch, brief 55 item 8). The looks and colours are the
+               stadium's rule (RigStadiumSetup.values and paletteOf over the
+               venue, VenueColours.laser). The venue's Show.Families.Lasers off,
+               or a room with no LaserHost, keeps them dark, warned.
 Haze           36 emitter cells over the floor annulus, thin always and
                thicker with the set's energy (StadiumHaze, StadiumHazePlan),
                swelling to its thickest over a build's last bar and easing back
