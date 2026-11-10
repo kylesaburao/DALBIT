@@ -9,7 +9,8 @@
 -- onto the pit's floor; round the Stage spiral on that floor, its stair's plan box plus inset clear (east of it on the
 -- gallery's axis, its south-east corner, south of the foot landing); the spiral's foot landing, its flights and landings in
 -- order, to its head on the deck; round the deck's lane
--- (DjRotation.ringPath, Lane and Step as the headliner walks) from the counter nearest the head to the DJ's own; its Stand.
+-- (DjRotation.ringPath, Lane and Step as the DJs walk between the sets) from the stand nearest the head to the DJ's own; its
+-- Stand.
 -- The way down is the same reversed.
 --
 --   DjSwapRoute.PLAN                 -- the plan's names this module reads: its Below section, the Names module, the places
@@ -22,7 +23,8 @@
 --       -- clear of the door and a spacing off the point inside it, each with a straight clear line from that point, past the
 --       -- open leaf
 --   DjSwapRoute.paths(route, ring, centre, station, spot, cfg) -> (up: Path?, down: Path?, reason?)
---       -- both ways between waiting spot `spot` and the counter `station` (ring: DjRotation's counters in ring order)
+--       -- both ways between waiting spot `spot` and the stand `station` (ring: one DJ set's stands as DjRotation's
+--       -- counters, in order along the set)
 --   DjSwapRoute.length(path, upto, from) -> number
 --       -- the flat studs along path's points from..upto, from 1 when not given (a humanoid's WalkSpeed is flat: stairs count
 --       -- as their run)
@@ -524,7 +526,7 @@ function DjSwapRoute.fromPlan(below: unknown, rows: Rows, o: Opts): (Route?, str
 	return { spots = spots, inside = inside, gate = gate, body = body }, nil
 end
 
--- the counter in ring nearest p: its station
+-- the stand in ring nearest p: its station
 local function nearestStation(ring: { DjRotation.Counter }, p: Point): string?
 	local best: string? = nil
 	local bestGap = math.huge

@@ -8325,16 +8325,17 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 --            -- falloff)
 --   Djs      -- Count (the booth's DJs in the event), Rotation { Kind (ShowVenueRotation), Every (phrases, or
 --            -- ShowVenueRotation.Track) }, DropMove (the hype DJs' move on each drop, one of Kit.ClubLife.Dances),
---            -- Runner (true: a VenueDjs runner for the counter kind; false: ECLIPSE's B2B), and for the counter kind
---            -- Cast { Headliner, Hype } (look names in its Crowd.Looks module's DJ_LOOKS) and DjRotation's walk round
---            -- the ring: Lane and Step (the lane's offset from the stands' radius, negative toward the centre, and the
---            -- longest step, studs), or LaneShare and StepShare, the rule that derives the two from the venue's
---            -- geometry (VenueGeometry.walk): Lane = LaneShare times (the approaches' start radius minus the stands'
---            -- radius, both about the floor's centre), Step = StepShare times the counters' spacing round the lane
---            -- (2 pi (the stands' radius + Lane) / the counters). ECLIPSE's cast is ClubLooks' (its Dj look and
+--            -- Runner (true: a VenueDjs runner for the set kind; false: ECLIPSE's B2B), and for the set kind
+--            -- Cast { Headliner, Hype } (look names in its Crowd.Looks module's DJ_LOOKS), Run { least, most } (the
+--            -- tracks the group plays at one set before it walks to the next, drawn each time; the side its walk passes
+--            -- is the plan's, Geometry's Walk.Via) and DjRotation's walk: Lane and Step (the lane's offset from the
+--            -- stands' radius, negative toward the centre, and the longest step, studs), or LaneShare and StepShare, the
+--            -- rule that derives the two from the venue's geometry (VenueGeometry.walk): Lane = the walk band's R0 +
+--            -- LaneShare times its width, less the stands' radius (both about the floor's centre), Step = StepShare
+--            -- times the mean gap between a set's neighbouring stands. ECLIPSE's cast is ClubLooks' (its Dj look and
 --            -- ClubLooks.B2B), so its entry has no Cast
 --   Geometry -- for a venue other than ECLIPSE: its plan's module in ServerStorage.DalbitContext (Plan) and the
---            -- path to its crowd geometry in it (Path: Counters, Approach, Floor, Entrances, Exits, Zone), Base
+--            -- path to its crowd geometry in it (Path: Sets, Walk, Floor, Entrances, Exits, Zone), Base
 --            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's),
 --            -- and Gates (optional: the path to the plan's gate records, { key, x, y } each; with it, the geometry is
 --            -- in the plan's own shape, its Entrances and Exits gate keys, and VenueGeometry.fromPlan reads it);
@@ -8345,7 +8346,7 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 -- cast and NightShare of the event dancers (rounded down), Full the cast and every event dancer (EventDancers). While
 -- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in EventLooks' looks) and the house
 -- life brings none to the pit (Kit.Npc.ClubExtrasRunner).
-Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter", Track = "track" })
+Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Set = "set", Track = "track" })
 -- The laser rig's names (brief 51 items 58 and 62), the single definition of each, for each venue's Rig (below) and the
 -- rig-data contract (studio/club/client/RigTypes.luau):
 --   Set     -- a venue's emitter sets: the stadium's Towers (today's tower and ring lasers), Centre (the DJ platform's
@@ -8460,7 +8461,11 @@ do
 	-- the stadium's clearance (item 69, the user: "11 studs over a standing player's head"): two standing heights over
 	-- a head, the house's own overhead clearance (render_plan.py's CLUB_RIG_MIN_Z, 2 x AVATAR_H)
 	local STADIUM_OVER_FLOOR = Plan.AVATAR_H + Plan.CLUB_RIG_MIN_Z
-	local STADIUM_CENTRE_COUNT = 8 -- item 43: "about 8 lasers in a ring on the DJ platform's top"
+	local STADIUM_CENTRE_COUNT = 8 -- item 84: 8 lasers on the DJ platform, on the slots the two DJ sets leave free
+	-- item 84: the deck's slot grid, degrees between slot centres, the grid through the main DJ set's bearing
+	local STADIUM_CENTRE_SLOT = 36
+	-- item 84: a deck laser pans this many degrees either side of its outward yaw
+	local STADIUM_CENTRE_PAN = 36
 	local STADIUM_EDGE_COUNT = 12 -- item 44: "about 12 lasers round the floor's rim"
 	-- today's stadium lasers' scan (brief 46 item 39), read by hanmadang.Beams (VenueBeams.laserScan). PanOut and PanIn: degrees either side of the bowl's centre, for the classes built
 	-- facing out (Out, Down) and in (Wall, Speaker). OutHigh, DownHigh and InHigh: degrees of elevation a ray's y climbs
@@ -8489,10 +8494,9 @@ do
 				Live = true,
 				Stage = false,
 			}),
-			-- the DJ platform's ring on the deck: a neighbour group per walk side, either side of the DJ sets'
-			-- axis. RadiusShare:
-			-- the ring's radius as a share of the way from the deck's opening (deckOpeningR) out to the DJs' stand
-			-- (djStandR), so the lenses stand clear of both
+			-- the DJ platform's lasers (item 84): one on each Slot of the grid the DJ sets' spans leave free, in the
+			-- two walk sectors between the sets, the generator placing them (seoul_production_laserrows' Centre
+			-- rule); a neighbour group per walk side, either side of the DJ sets' axis
 			[RIG.Set.Centre] = table.freeze({
 				Count = STADIUM_CENTRE_COUNT,
 				Aim = RIG.Aim.Deck,
@@ -8501,7 +8505,7 @@ do
 				Live = false,
 				Stage = true,
 				On = RIG.On.Deck,
-				RadiusShare = 0.5,
+				Slot = STADIUM_CENTRE_SLOT,
 			}),
 			-- the floor rim's posts (item 49), evenly round, each on its own post: a neighbour group is the posts on
 			-- one side of the bowl (its ring sector, between the radial trusses). MastShare: the posts' offset from the monitor masts' grid as a share of the masts' step (the
@@ -8540,11 +8544,14 @@ do
 				LowRule = RIG.LowRule.Clearance,
 				High = TOWERS_SPEAKER_HIGH,
 			}),
-			-- a deck lens aims outward and up only. Pan: one ring spacing either side, so neighbours' fans overlap and a
-			-- spoke reaches every bearing. Low: a beam from a lens on the deck at this rises past the stadium clearance
-			-- before the crowd's inner edge (the generator's clearance check holds it); High: steep, for the star and
-			-- the roof's sunburst and vortex through the ring rig's gaps
-			[RIG.Aim.Deck] = table.freeze({ Pan = 360 / STADIUM_CENTRE_COUNT, Low = 35, High = 80 }),
+			-- a deck lens aims outward and up only. Pan: item 84's sweep either side of its yaw.
+			-- Low: the clearance rule's lowest tilt (items 69, 78 and 89), the generator's derived value at the plan's
+			-- precision (seoul_production_laserrows' Centre rule; its rig check holds Kit to it): the radial line from
+			-- a lens (midway between the DJs' walk and the parapet, its underside at the parapet's top) to the
+			-- clearance plane (Clearance.OverFloor) at the floor's inner edge, the podium's; an outward beam never
+			-- crosses the DJs' walk, inside the lenses. High: steep, for the star and the roof's sunburst and vortex
+			-- through the ring rig's gaps
+			[RIG.Aim.Deck] = table.freeze({ Pan = STADIUM_CENTRE_PAN, Low = 46.428, High = 80 }),
 			-- a rim lens throws level sheets across the bowl and upright walls. Pan: a third of a turn either side of
 			-- the bowl's centre reaches the floor's rim on both sides. Low: item 69's clearance rule (laser_aim_windows):
 			-- the lowest lens stands at the clearance plane (LensMin), so level is the lowest tilt whose ray stays at or
@@ -8709,12 +8716,13 @@ do
 		-- value ShowBeat's, published on its Configuration (VenueConfig). Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
 		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
 		-- the stadium's look data (studio/club/SeoulLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
-		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS; Rotation, the "counter" kind (b4's DjRotation.KIND.COUNTER) with the headliner moving every track
-		-- ("track", Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's
-		-- size; OnStage, the DJs on stage (the user: the cast stays all seven, four on stage): the first of the cast, the
-		-- headliner then the hype DJs in Cast's order, the rest spawned off stage for the swaps (VenueDjs); the walk's rule (answer 144: from the stage's geometry), LaneShare a half (the lane midway across the deck
-		-- from the stands back to the stair's head, where each counter's approach starts) and StepShare one (a step for
-		-- each counter the headliner passes, so it walks behind each one). Names: the stadium's own, its event's attribute
+		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS; Rotation, the set kind (brief 53: the DJs on
+		-- stage play back to back at one of the two DJ sets, the one playing passing at every track,
+		-- Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's size;
+		-- OnStage, the DJs on stage (the user: the cast stays all seven, four on stage): the first of the cast, the
+		-- headliner then the hype DJs in Cast's order, the rest spawned off stage for the swaps (VenueDjs); the walk's
+		-- rule (answer 144: from the stage's geometry), LaneShare a half (the middle of the walk band, the stand ring:
+		-- brief 53 item 13) and StepShare one (a step for each stand the group passes). Names: the stadium's own, its event's attribute
 		-- names ECLIPSE's. Geometry: SeoulPlan's Production.Spots (b4's spots, studio/context/seoul_production.py), its z
 		-- raised by the plan's Root.z, its gate keys the Stadium section's entrance records.
 		-- Haze (brief 44 answers 6 and 8): the bowl's client haze over the floor annulus, thin always and thicker with the
@@ -8878,11 +8886,11 @@ do
 				-- the crowd's spots over the floor (FloorSpots.spread; brief 46 item 70, the user: "Spread across the floor"):
 				-- no band at the stage's front, walkers pass between the dancers, and a smaller crowd is a thinner one
 				Spread = table.freeze({
-					-- studs from the floor's centre every spot keeps within: the stage's solids end about 45 out and the
-					-- rim's rails begin about 203 out, each cleared by CL.SpotInset
-					Inner = 52,
+					-- studs from the floor's centre every spot keeps inside, the rim's rails cleared by CL.SpotInset;
+					-- the spots start at the floor's InnerR (the podium's edge) plus CL.SpotInset
 					Outer = 196,
-					-- studs: the spacing a dancer keeps at Inner and at Outer, a falloff so the front stays denser
+					-- studs: the spacing a dancer keeps at the floor's inner edge and at Outer, a falloff so the front
+					-- stays denser
 					Near = 12,
 					Far = 40,
 					-- draws a dancer's spot is the best of: enough for an even spread with no grid in it
@@ -8911,7 +8919,10 @@ do
 				Count = 1 + #STADIUM_CAST.Hype,
 				OnStage = 4,
 				Cast = STADIUM_CAST,
-				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Counter, Every = Kit.ShowVenueRotation.Track }),
+				Rotation = table.freeze({ Kind = Kit.ShowVenueRotation.Set, Every = Kit.ShowVenueRotation.Track }),
+				-- the tracks the group plays at a set before it walks to the other, drawn from least to most each time
+				-- (brief 53 answer 4, the user: "randomly between [1,4]")
+				Run = table.freeze({ 1, 4 }),
 				DropMove = CL.B2B.DropMove,
 				HypeAction = "StadiumDjHype", -- the StaffLines action of a hype DJ's line (ClubLifeSpeech.hype)
 				LaneShare = 0.5,
@@ -8998,13 +9009,9 @@ do
 				SlewMax = 8,
 			}),
 			-- the stadium's CO2 jets, fog and confetti (StadiumBlastsPlan, StadiumBlasts; brief 46 item 37): only what
-			-- differs from ECLIPSE's, whose jet Rate the stadium keeps (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). No Build or context
-			-- constructor reads it
+			-- differs from ECLIPSE's, whose jet Rate the stadium keeps (ClubBlastsConfig, Kit.ClubLife.Rave.Haze, ClubLightsConfig). The
+			-- stage's jets stand on the plan's parapet (Production.Spots.Stage). No Build or context constructor reads it
 			Blasts = table.freeze({
-				-- the stage parapet, which SeoulShowPlan doesn't carry: stage.parapet.001 in docs/detail-notes/seoul/
-				-- archive/geometry/chunks/stage.ndjson, centreline 11.78 m and top 3.7 m, over Root.mPerStud
-				ParapetR = 39.267,
-				ParapetTop = 12.333,
 				Co2 = table.freeze({
 					-- studs a second straight up: under ClubBlastsConfig's Drag and Life, a column about 30 studs high
 					Speed = table.freeze({ 66, 86 }),

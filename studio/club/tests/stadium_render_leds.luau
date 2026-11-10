@@ -50,9 +50,18 @@ check(#K.rigRuns == #K.SeoulShowPlan.Production.ArchDomains, `every rig run is t
 check(#K.strips > 0 and type(K.strips[1].built) == "number", `the rig's strips ({#K.strips})`)
 check(#K.bars == 24 and type(K.bars[1].built) == "number", `the rig's bars' lenses ({#K.bars})`)
 check(K.StadiumRigNames.StadiumSection == K.SeoulNames.Models.Stadium, "StadiumRigNames' StadiumSection is SeoulNames'")
-check(#K.revealModels == 10, `every reveal row names a Stadium section model ({#K.revealModels})`)
--- Stage's facets per station times its rows per facet, the generator's: seoul_stadium_stage's check says the same
-check(#K.reveals == 180, `the reveals' parts ({#K.reveals})`)
+local revealRows = 0
+for _ in K.REVEALS.samples do
+	revealRows += 1
+end
+-- one reveal row per DJ set (seoul_stadium_dims.DJ_SETS), each naming a Stadium section model
+check(
+	#K.revealModels == revealRows and revealRows == 2,
+	`every reveal row names a Stadium section model ({#K.revealModels} of {revealRows})`
+)
+-- the two sets' parts, each set dims.DJ_SET_FACETS facets times stage.SEGMENT_ROWS rows, the generator's
+-- (seoul_stadium_djgear._check_reveals)
+check(#K.reveals == 48, `the reveals' parts ({#K.reveals})`)
 check(K.lineChunk ~= nil and #K.lineParts > 0, `the Frame's chunk holds the rings' underside lines ({#K.lineParts})`)
 check(#K.lineChunk:GetChildren() == #K.lineParts, "every part of the chunk is a Neon line")
 check(K.otherNeon == 0, `the Frame's only other Neon parts are in Columns ({K.otherNeon})`)

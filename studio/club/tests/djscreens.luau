@@ -78,7 +78,7 @@ test("the stadium's names are SeoulNames' and its plan's, the path's too", funct
 	eq(Kit.Atmosphere.Client.SeoulRoot, SeoulNames.Root, "the Seoul root")
 	eq(StadiumRigNames.StadiumSection, SeoulNames.Models.Stadium, "the stadium section")
 	holds(hasString(SeoulPlanStadium, NAMES.Component.PlayerScreen), "no player_screen in the plan")
-	holds(hasString(SeoulPlanStadium, NAMES.Component.MixerScreen), "no mixer_screen in the plan")
+	holds(hasString(SeoulPlanStadium, NAMES.Component.MixerScreen), "no mixer level meter in the plan")
 	eq(Kit.DjScreens.Stadium, Kit.ShowVenues.hanmadang.Id, "the stadium's venue")
 end)
 
@@ -227,7 +227,8 @@ end)
 
 test("the row stands inside margin and padding on every real screen's shape", function()
 	local D = Kit.Detail
-	-- the stadium's sizes: seoul_stadium_stage.py's player and mixer screens, in metres (only their shape matters)
+	-- Kit.Detail's player, mixer meter and laptop screens, which ECLIPSE's gear and the stadium's
+	-- (seoul_stadium_djgear.py's _player, _mixer and laptop) share, then two narrower shapes (only the shape matters)
 	local shapes = {
 		{ D.CDJ_SCREEN_W, D.CDJ_SCREEN_D, CFG.WaveBars },
 		{ D.MIXER_W - 2 * D.EQUIP_INSET, D.CLUB_LINE, CFG.MeterBars },

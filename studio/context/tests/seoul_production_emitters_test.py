@@ -3,7 +3,8 @@
 and numbering order, the masts' grid phase, group keys, member footprints, a footprint's azimuths inside a band, the free
 windows of a turn (one crossing azimuth 0 cut there), the ring gaps' bands, windows and heights, the windows clear of
 every member as an annular sector (exact: a member inside, across a window's radial side, across an arc, holding
-the whole window, and windows past a quarter turn), a polygon's gap to a segment, the stage point and the stands' band. Prints a FAIL
+the whole window, and windows past a quarter turn), the deck's free slots, a side of an axis and a rising lens's lowest
+tilt, a polygon's gap to a segment, the stage point and the stands' band. Prints a FAIL
 line per failure and one DONE line, and exits nonzero on a failure.
 Run from the repo root: python3 studio/context/tests/seoul_production_emitters_test.py
 """
@@ -52,6 +53,36 @@ def test_grid():
     except ValueError:
         pass
     check("group_key: the set's name in lower case and the group's number", em.group_key("Edge", 4) == "edge.4")
+
+
+def test_slots():
+    out = em.at_azimuths(CENTRE, 10.0, 3.0, [370.0, 90.0], em.OUTWARD, 40)
+    check("at_azimuths: one per azimuth, in order, wrapped", [round(e["Azimuth"], 6) for e in out] == [10.0, 90.0])
+    p = out[1]["Position"]
+    check("at_azimuths: on its radius, facing out", near(p[0], CENTRE[0]) and near(p[1], CENTRE[1] + 10.0)
+          and near(out[1]["Yaw"], 90.0) and out[1]["Tilt"] == 40)
+    free = em.free_slots(36.0, 180.0, [(180.0, 18.0), (0.0, 18.0)])
+    check("free_slots: the grid through the phase less each span's slot", free == [36.0, 72.0, 108.0, 144.0, 216.0,
+                                                                                  252.0, 288.0, 324.0], "%r" % free)
+    for half in (21.0, 24.0):
+        wide = em.free_slots(36.0, 180.0, [(180.0, half), (0.0, half)])
+        check("free_slots: a wider span (half %g) that reaches no other slot's centre takes no more" % half,
+              wide == free, "%r" % wide)
+    edge = em.free_slots(36.0, 180.0, [(180.0, 36.0)])
+    check("free_slots: a slot on a span's end is in the span", 144.0 not in edge and 216.0 not in edge, "%r" % edge)
+    try:
+        em.free_slots(35.0, 0.0, [])
+        check("free_slots: a step that doesn't divide the turn raises", False)
+    except ValueError:
+        pass
+    check("side: counter-clockwise from a0 to a1 is 1, the rest 2", em.side(216.0, 180.0, 0.0) == 1
+          and em.side(36.0, 180.0, 0.0) == 2 and em.side(180.0, 180.0, 0.0) == 1)
+    check("lowest_tilt: the radial line to the plane at the edge", near(em.lowest_tilt(30.0, 13.0, 35.0, 18.0), 45.0))
+    try:
+        em.lowest_tilt(35.0, 13.0, 30.0, 18.0)
+        check("lowest_tilt: an edge inside the lens raises", False)
+    except ValueError:
+        pass
 
 
 def test_footprints():
@@ -163,6 +194,7 @@ def test_misc():
 
 test_ring()
 test_grid()
+test_slots()
 test_footprints()
 test_extent_and_windows()
 test_gaps()
