@@ -36,6 +36,9 @@
 --   LaserScore.slotAt(score, beat) -> Slot?        the slot holding a beat: a binary search that allocates nothing;
 --                                                  nil outside the track's bars
 --   LaserScore.reducedAt(score, beat) -> ReducedSlot?  the same over the reduced slots
+--   LaserScore.order(score, phase, accent) -> { Shape }?  the track's keyed order of the menu a phase walks (a drop's
+--                                                  hero menu, or with accent its accent menu): the order a caller walks
+--                                                  for the next shape when one can't be thrown; nil for between and dark
 -- Pure: no Roblox API, no Kit and no venue names. Test: studio/club/tests/show/laser_score.luau. ModuleScript at
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserScore. Mirror of studio/club/client/Show/Laser/LaserScore.luau.
 local BeatMap = require("../BeatMap")
@@ -119,6 +122,8 @@ export type Score = {
 	reduced: { ReducedSlot },
 	reducedStarts: { number },
 	endBeat: number,
+	-- each menu's keyed order for this track, by menu name
+	orders: { [string]: { Shape } },
 }
 
 local SHAPE = LaserNames.Shape
@@ -519,7 +524,12 @@ function LaserScore.compile(input: Input): Outcome<Score>
 		return invalid()
 	end
 	local tuning = input.tuning
-	local slots = scoreSlots(newState(input, genre, hero))
+	local state = newState(input, genre, hero)
+	local orders: { [string]: { Shape } } = {}
+	for menu, walk in state.walks do
+		orders[menu] = table.freeze(table.clone(walk.order))
+	end
+	local slots = scoreSlots(state)
 	local reduced = table.freeze(reducedSlots(input.map.bars))
 	local score: Score = table.freeze({
 		trackKey = key,
@@ -533,6 +543,7 @@ function LaserScore.compile(input: Input): Outcome<Score>
 		reduced = reduced,
 		reducedStarts = reducedStarts(reduced),
 		endBeat = input.map.endBeat,
+		orders = table.freeze(orders),
 	})
 	return { ok = true, value = score }
 end
@@ -553,6 +564,14 @@ end
 function LaserScore.reducedAt(score: Score, beat: number): ReducedSlot?
 	local k = indexAt(score.reducedStarts, score.endBeat, beat)
 	return if k > 0 then score.reduced[k] else nil
+end
+
+function LaserScore.order(score: Score, phase: Phase, accent: boolean): { Shape }?
+	if phase == PHASE.Drop then
+		return score.orders[if accent then MENU.Accent else MENU.Hero]
+	end
+	local menu = PHASE_MENU[phase]
+	return if menu ~= nil then score.orders[menu] else nil
 end
 
 return table.freeze(LaserScore)

@@ -10,12 +10,8 @@ local ClubCues = require("../../client/ClubCues")
 local ClubLightsConfig = require("../../client/ClubLightsConfig")
 local ClubLightsNames = require("../../client/ClubLightsNames")
 local ClubNames = require("../../client/ClubNames")
-local ClubRave = require("../../client/ClubRave")
-local RaveLasers = require("../../client/RaveLasers")
-local RaveNames = require("../../client/RaveNames")
 local RaveRigNames = require("../../client/RaveRigNames")
 local Rules = require("../../client/StadiumLightsRules")
-local RoomNames = require("../../client/Show/RoomNames")
 local VenueAt = require("../../client/VenueAt")
 local LifeNames = require("../../ClubLifeNames")
 local Mock = require("../../../context/tests/seoul_mock")
@@ -70,19 +66,11 @@ local function reader(t: { [string]: any }): Rules.Read
 	end
 end
 
-local PROJECTORS = {
-	{ id = "L1", rayCount = 5, coordinate = 0, side = -1 },
-	{ id = "L2", rayCount = 5, coordinate = 0.5, side = 1 },
-	{ id = "L3", rayCount = 3, coordinate = 1, side = 1 },
-}
 local warned: { string } = {}
 local function new(over: { [string]: any }?): Rules.State
 	local values: any = {
 		flashGap = FLASH_GAP,
 		flashOn = FLASH_ON,
-		beat = VENUE.Rave.NominalBeat,
-		params = ClubRave.params(Kit.ClubLife.Client),
-		projectors = PROJECTORS,
 		warn = function(reason: string, _: string?)
 			table.insert(warned, reason)
 		end,
@@ -133,7 +121,7 @@ test("BLACKOUT DROP: dark from its At until the next drop's lead, then everythin
 	local s, read = pressed(K.Blackout)
 	local handBack = AT + (DROP - LEAD - MARGIN - START)
 	local over, kind = stepAt(s, read, AT)
-	assert(over ~= nil and over.dark and over.lit == false and over.lasers == nil, "dark, with the strips")
+	assert(over ~= nil and over.dark and over.lit == false, "dark, with the strips")
 	assert(not over.hold, "BLACKOUT DROP holds nothing")
 	eq(kind, K.Blackout, "running")
 	over = stepAt(s, read, handBack - 0.01)
@@ -177,7 +165,7 @@ test("a client arriving mid-cue takes it on its next frame", function()
 	local late
 	s, read = pressed(K.Sweep)
 	late, kind = stepAt(s, read, AT + 3)
-	assert(late ~= nil and late.lasers ~= nil, "a late LASER SWEEP sweeps")
+	eq(late, nil, "a late LASER SWEEP puts nothing on top: the laser engine plays it")
 	eq(kind, K.Sweep, "a late LASER SWEEP runs")
 end)
 
@@ -188,7 +176,7 @@ local function flashes(dt: number): (number, number)
 	local now = AT
 	while now < AT + ClubLightsConfig.Span[K.Strobe] do
 		local over = stepAt(s, read, now)
-		assert(over ~= nil and not over.dark and over.lasers == nil, "only the strips")
+		assert(over ~= nil and not over.dark, "only the strips")
 		assert(over.hold, "the heads, cones and lasers held for the whole burst")
 		local lit = over.lit == true
 		if lit and not was then
@@ -318,62 +306,11 @@ test("STROBE BURST under reduce motion: steady, no flash", function()
 	end
 end)
 
-test("LASER SWEEP: every laser lit, in unison, as ECLIPSE's lasers in unison at the Rave level", function()
-	local s, read = pressed(K.Sweep)
-	local P = assert(ClubRave.params(Kit.ClubLife.Client))
-	local moved = false
-	local lastX: number? = nil
-	for i = 0, 40 do
-		local now = AT + i * 0.1
-		local over, kind = stepAt(s, read, now)
-		assert(over ~= nil and not over.dark and over.lit == nil and not over.hold, "only the lasers")
-		eq(kind, K.Sweep, "running")
-		local list = assert(over.lasers, "frames")
-		eq(#list, #PROJECTORS, "one frame per projector")
-		-- ECLIPSE's own: a unison state on the same beat
-		local b = (START + (now - AT)) * BPM / 60
-		local phrase = math.floor(b / P.PhraseBeats)
-		local ref: any = {
-			unison = true,
-			allRed = false,
-			lsection = RaveNames.MAIN,
-			lbuildProgress = 0,
-			L = P.levels[RaveNames.RAVE],
-			b = b,
-			phrase = phrase,
-			dir = if phrase % 2 == 0 then 1 else -1,
-		}
-		for j, f in list do
-			eq(f.projectorId, PROJECTORS[j].id, "the projector's id")
-			eq(f.width, 1, "as built width")
-			eq(f.brightness, 1, "as built brightness")
-			local n = PROJECTORS[j].rayCount
-			eq(#f.rays, n, "its rays")
-			RaveLasers.lasers(ref, P, n)
-			for k, ray in f.rays do
-				local level, yaw, tilt, accent = RaveLasers.beam(ref, 1, k, n)
-				eq(level, 1, "ECLIPSE's unison lights every beam")
-				eq(ray.intensity, 1, "lit")
-				eq(ray.valid, true, "valid")
-				eq(ray.x, yaw, "ECLIPSE's swing")
-				eq(ray.y, tilt, "ECLIPSE's tilt")
-				eq(ray.role, if accent then RoomNames.ColourRole.Accent else RoomNames.ColourRole.Base, "colour")
-			end
-		end
-		-- the same ray count: the same rays
-		eq(list[1].rays, list[2].rays, "one swing for every laser of a ray count")
-		local x = list[1].rays[1].x
-		moved = moved or (lastX ~= nil and x ~= lastX)
-		lastX = x
-	end
-	assert(moved, "it sweeps")
-end)
-
-test("LASER SWEEP's length: 8 bars at the track's tempo, its span with none", function()
+test("LASER SWEEP puts nothing on top and runs 8 bars at the track's tempo, its span with none", function()
 	local s, read = pressed(K.Sweep)
 	local ends = AT + ClubLightsConfig.SweepBars * BAR * 60 / BPM
 	local over, kind = stepAt(s, read, ends - 0.01)
-	assert(over ~= nil and over.lasers ~= nil, "sweeping")
+	eq(over, nil, "the laser engine plays it: nothing on top")
 	eq(kind, K.Sweep, "to its bars' end")
 	over, kind = stepAt(s, read, ends)
 	eq(over, nil, "over after its bars")
@@ -384,10 +321,10 @@ test("LASER SWEEP's length: 8 bars at the track's tempo, its span with none", fu
 	local noTempo = new()
 	local noRead = reader(t)
 	Rules.read(noTempo, noRead)
-	over = stepAt(noTempo, noRead, AT + ClubLightsConfig.Span[K.Sweep] - 0.01)
-	assert(over ~= nil and over.lasers ~= nil, "sweeps its span on the nominal beat")
-	over = stepAt(noTempo, noRead, AT + ClubLightsConfig.Span[K.Sweep])
-	eq(over, nil, "over at its span")
+	local _, running = stepAt(noTempo, noRead, AT + ClubLightsConfig.Span[K.Sweep] - 0.01)
+	eq(running, K.Sweep, "runs its span")
+	local _, ended = stepAt(noTempo, noRead, AT + ClubLightsConfig.Span[K.Sweep])
+	eq(ended, nil, "over at its span")
 end)
 
 test("LASER SWEEP under reduce motion: nothing on top, still running", function()
@@ -395,20 +332,6 @@ test("LASER SWEEP under reduce motion: nothing on top, still running", function(
 	local over, kind = stepAt(s, read, AT + 1, true)
 	eq(over, nil, "nothing")
 	eq(kind, K.Sweep, "running, as ECLIPSE's")
-end)
-
-test("LASER SWEEP with no rave values or no projectors warns and shows nothing", function()
-	table.clear(warned)
-	local s, read = pressed(K.Sweep, { params = "none" })
-	local over, kind = stepAt(s, read, AT + 1)
-	eq(over, nil, "no params")
-	eq(kind, K.Sweep, "running")
-	assert(#warned >= 1, "warned")
-	table.clear(warned)
-	s, read = pressed(K.Sweep, { projectors = "none" })
-	over = stepAt(s, read, AT + 1)
-	eq(over, nil, "no projectors")
-	assert(#warned >= 1, "warned")
 end)
 
 -- ---------------------------------------------------------------- ClubLights.request's routing, under the mock

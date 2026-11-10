@@ -12,7 +12,10 @@
 --   StaffRules.chatMusic(rest, zones, labels, verbs, listOf, titles)
 --                                           -- /music's words as such a request: the zone by its key or label, the
 --                                           -- verb, and a pick's track by its key or its title (titles[key]), each
---                                           -- in any case, the title's spaces optional
+--                                           -- in any case, the title's spaces optional; the zone also by one of
+--                                           -- StaffRules.ZoneAliases' hidden words, when its zone is one of zones
+--   StaffRules.ZoneAliases                  -- /music's hidden zone words (lower case), each to a Kit.Sound.Staff.zones
+--                                           -- key: words a zone's label no longer shows (brief 54 item 14)
 --   StaffRules.chatVisit(rest, keys, labels) -- /visit's words as a VISIT chip's key: one of keys (Kit.Celeb.Random, a
 --                                           -- group's key or a star's id) or its chip's label (labels, in keys'
 --                                           -- order), in any case, spaces and underscores optional ("seoah", "oda
@@ -90,6 +93,10 @@ local StaffRules = {}
 
 -- the music verb (a key of Kit.Sound.Staff.verbs) whose request names a track
 local PICK = "pick"
+
+-- /music's hidden zone words, each to its Kit.Sound.Staff.zones key (studio/sky/tests/staff.luau holds them to Kit's
+-- zones): the venue's old name, kept for staff who still type it
+StaffRules.ZoneAliases = table.freeze({ stadium = "Hanmadang" }) :: { [string]: string }
 
 -- a zone's list in force, nil where the playlists aren't running
 export type ListOf = (string) -> { string }?
@@ -181,6 +188,10 @@ function StaffRules.chatMusic(
 		if string.lower(label) == string.lower(zoneWord) then
 			zone = z
 		end
+	end
+	local aliased = StaffRules.ZoneAliases[string.lower(zoneWord)]
+	if zone == nil and aliased ~= nil and table.find(zones, aliased) ~= nil then
+		zone = aliased
 	end
 	local words = {}
 	for _, w in verbs do

@@ -16,7 +16,13 @@
 --     chips with the server's extra targets after them (the Seoul plan's: SkyTeleports), under Kit's rules for
 --     ExtraTeleports (a key one word, unique and free of the separator, a label free of it, a landing, a group of
 --     ids); the new lists, the extras taken, in order, and the keys refused, for the caller to warn of
--- Types: Chip, Group, Published, Extra.
+--   TeleportTargets.towerGroups(extras, ids, groupLabels, separator) -> TowerGroups
+--     each named tower its own group: an extra with a tower moves from its group to the tower's (id the group's id,
+--     GROUP_JOIN and the tower's id; label the tower's name), which stands right after its group in ids' order, the
+--     towers in the extras' order. The group they left then has no chip and draws nothing, so the towers' names are the
+--     headings in its place (the panel has one level of heading). An extra whose tower's id or name holds the separator
+--     stays in its group, its key listed in `unheaded` for the caller to warn of. The extras are copied, never changed.
+-- Types: Chip, Group, Published, Extra, ExtraTower, TowerGroups.
 -- ModuleScript at ReplicatedStorage.DalbitSky.TeleportTargets. Mirror of studio/sky/client/TeleportTargets.luau in the
 -- project folder.
 local TeleportTargets = {}
@@ -26,10 +32,24 @@ export type Group = { id: string, label: string, chips: { Chip } }
 -- the chips as published, one entry per chip: its key, its label and its group's id
 export type Published = { keys: { string }, labels: { string }, groupOf: { string } }
 -- an extra target: its key, its chip's text, its group's id and its landing (plan x, y and the finished floor's z)
-export type Extra = { key: string, label: string, group: string, x: number, y: number, z: number }
+-- the named tower an extra target stands under: its id and its name (the heading over its chips)
+export type ExtraTower = { id: string, label: string }
+export type Extra = {
+	key: string,
+	label: string,
+	group: string,
+	x: number,
+	y: number,
+	z: number,
+	tower: ExtraTower?,
+}
+-- towerGroups' answer: the extras (each named tower's in its own group), the groups' ids and labels with the towers'
+-- after their group, and the keys left in their group because their tower's id or name holds the separator
+export type TowerGroups = { extras: { Extra }, ids: { string }, labels: { string }, unheaded: { string } }
 
 local STRING, NUMBER = "string", "number"
 local SPACE = "%s" -- a key is one word
+local GROUP_JOIN = "." -- between a group's id and a tower's, the id of the tower's own group
 
 function TeleportTargets.groups(
 	keys: { string },
@@ -118,6 +138,58 @@ function TeleportTargets.extend(
 		end
 	end
 	return out, accepted, refused
+end
+
+-- whether a tower's id and name are free of separator
+local function headable(tower: ExtraTower, separator: string): boolean
+	return string.find(tower.id, separator, 1, true) == nil and string.find(tower.label, separator, 1, true) == nil
+end
+
+function TeleportTargets.towerGroups(
+	extras: { Extra },
+	ids: { string },
+	groupLabels: { string },
+	separator: string
+): TowerGroups
+	local subs: { [string]: { string } } = {} -- a group's id -> its towers' group ids, in order
+	local subLabels: { [string]: string } = {}
+	local out: { Extra }, unheaded: { string } = {}, {}
+	for _, extra in extras do
+		local copy = table.clone(extra)
+		local tower = extra.tower
+		if tower ~= nil and headable(tower, separator) then
+			local id = extra.group .. GROUP_JOIN .. tower.id
+			if subLabels[id] == nil then
+				subLabels[id] = tower.label
+				local list = subs[extra.group]
+				if list == nil then
+					list = {}
+					subs[extra.group] = list
+				end
+				table.insert(list, id)
+			end
+			copy.group = id
+		elseif tower ~= nil then
+			table.insert(unheaded, tostring(extra.key))
+		end
+		table.insert(out, copy)
+	end
+	local newIds: { string }, newLabels: { string } = {}, {}
+	for i, id in ids do
+		local label = groupLabels[i]
+		if label ~= nil then -- a group without a label is left out with its chips (groups)
+			table.insert(newIds, id)
+			table.insert(newLabels, label)
+		end
+		local list = subs[id]
+		if list ~= nil then
+			for _, sub in list do
+				table.insert(newIds, sub)
+				table.insert(newLabels, subLabels[sub])
+			end
+		end
+	end
+	return { extras = out, ids = newIds, labels = newLabels, unheaded = unheaded }
 end
 
 return table.freeze(TeleportTargets)

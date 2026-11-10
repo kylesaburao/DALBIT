@@ -1,6 +1,7 @@
 --!strict
 -- Offline tests for the one laser firing step (studio/club/client/BeamCast.luau): a ray's length at its hit, at its max
--- and at a shorter limit with no hit, the ray it casts and its params, the ray running for max whatever the limit; the end placed in the lens's space; and
+-- and at a shorter limit with no hit, the ray it casts and its params, the ray running for max whatever the limit; cast's
+-- length with the ray's hit (nil with none, brief 51 item 92); the end placed in the lens's space; and
 -- fire from a turned lens (the ray in the world, the end in the lens's space); and characters' list. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/beam_cast.luau studio/club/client/BeamCast.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The vectors and
@@ -111,6 +112,14 @@ hitAt = nil
 check(BeamCast.length(FROM, DIR, 100, PARAMS, limitTo(500)) == 100, "a longer limit: the max")
 check(BeamCast.length(FROM, DIR, 100, PARAMS, limitTo(0)) == 0, "a limit of 0: 0")
 check(BeamCast.length(FROM, DIR, 100, PARAMS, limitTo(-5)) == 0, "a limit under 0: 0")
+
+-- ---------------------------------------------------------------- cast: the length and the ray's hit
+hitAt = vec(30, 10, 0)
+local castLength, castHit = BeamCast.cast(FROM, DIR, 100, PARAMS)
+check(castLength == 30 and castHit ~= nil and castHit.Position == hitAt, "cast: a hit's length and the hit")
+hitAt = nil
+castLength, castHit = BeamCast.cast(FROM, DIR, 100, PARAMS, limitTo(40))
+check(castLength == 40 and castHit == nil, "cast: no hit, the limit's length and no hit")
 
 -- ---------------------------------------------------------------- place
 local target: any = {}

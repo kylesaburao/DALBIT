@@ -1,0 +1,131 @@
+--!strict
+-- LaserFanMoves: the fan level's shapes (brief 51 items 7, 9, 13, 30 and 93): one emitter's fan of Tuning.FanBeams
+-- beams, centred on the emitter's facing at the meeting point's elevation (LaserField.fanAim: each laser draws the part
+-- of a shape it faces, item 93) and moving about that aim. Each emitter draws its own fan; fans don't mirror (item 6
+-- makes mirroring the default for group and venue shapes). A beam's target is on its direction at the meeting point's
+-- distance, held to the clearance by LaserField.put. Beams of an emitter outside its fan stay dark.
+-- The moves (u a beam's place across the fan, -1 to 1; the turn the frame's, item 34; angles from Kit.LaserEngine.Shapes.Fan):
+--   open_close    -- the fan snaps open to Spread on each beat's hit and closes to Narrow of it between (the hit flag
+--                 -- set on the open fan)
+--   sweep         -- the whole fan swings side to side, Sweep either way, once a turn
+--   ripple        -- the fan holds and one beam lights at a time, across it and back, a chase step each
+--   scissor       -- the two halves swing through each other once a turn and cross, parted by Scissor up and down
+--   cone          -- the beams on a circle of Cone round the aim, spinning once a turn, closing by ConeClose over the
+--                 -- shape's length toward one beam (item 31)
+--   height_wave   -- the beams rise and fall Wave in turn across the fan, the wave crossing once a turn
+--   flicker_chase -- the fan holds and each beam blinks in turn, a chase step each, as a hit
+--   roll          -- the fan turns round its aim like a propeller, once a turn
+--   slow_fan      -- the fan drifts side to side, Drift either way, once a turn (item 30's single slow fan)
+-- Every swing scales with the frame's energy (LaserField.swing).
+-- API:
+--   LaserFanMoves.Shapes: { Shape }                         the moves this module draws
+--   LaserFanMoves.evaluate(shape, layout, frame, members) -> boolean
+--     writes every member's fan for the frame (members: emitter indices, nil every live one); false, writing nothing,
+--     for a shape this level doesn't draw
+-- Pure: no Roblox API, no Kit, no random source. Allocation: none. State: none. ModuleScript at
+-- ReplicatedStorage.DalbitClub.Show.Laser.LaserFanMoves. Mirror of studio/club/client/Show/Laser/LaserFanMoves.luau.
+-- Test: studio/club/tests/show/laser_fan_moves.luau.
+local LaserField = require("./LaserField")
+local LaserNames = require("./LaserNames")
+
+type Layout = LaserField.Layout
+type Frame = LaserField.Frame
+type Shape = LaserNames.Shape
+
+local SHAPE = LaserNames.Shape
+local TURN = 2 * math.pi
+
+-- a move: beam k's place u across the fan and its index c among n fan beams -> its yaw and pitch offsets from the aim,
+-- whether it is lit and whether it is a hit
+type Move = (frame: Frame, layout: Layout, u: number, c: number, n: number) -> (number, number, boolean, boolean)
+
+local function half(layout: Layout): number
+	return math.rad(layout.tuning.Fan.Spread) / 2
+end
+
+local MOVES: { [Shape]: Move } = {
+	[SHAPE.OpenClose] = function(frame, layout, u)
+		local hit = LaserField.hit(frame, layout.tuning, false)
+		local open = if hit then 1 else layout.tuning.Fan.Narrow
+		return u * half(layout) * open, 0, true, hit
+	end,
+	[SHAPE.Sweep] = function(frame, layout, u)
+		local swing = math.rad(layout.tuning.Fan.Sweep) * LaserField.swing(frame, layout.tuning)
+		return u * half(layout) + swing * math.sin(LaserField.turn(frame)), 0, true, false
+	end,
+	[SHAPE.Ripple] = function(frame, layout, u, c, n)
+		return u * half(layout), 0, c == LaserField.chase(frame, n, true), false
+	end,
+	[SHAPE.Scissor] = function(frame, layout, u)
+		local turn = LaserField.turn(frame)
+		local side = if u < 0 then -1 elseif u > 0 then 1 else 0
+		local part = math.rad(layout.tuning.Fan.Scissor) * LaserField.swing(frame, layout.tuning)
+		return u * half(layout) * math.cos(turn), side * part * math.sin(turn), true, false
+	end,
+	[SHAPE.Cone] = function(frame, layout, _u, c, n)
+		local fan = layout.tuning.Fan
+		local closed = math.clamp(frame.bar / frame.length, 0, 1) * fan.ConeClose
+		local radius = math.rad(fan.Cone) * (1 - closed)
+		local a = TURN * (c - 1) / n + LaserField.turn(frame)
+		return radius * math.cos(a), radius * math.sin(a), true, false
+	end,
+	[SHAPE.HeightWave] = function(frame, layout, u, c, n)
+		local wave = math.rad(layout.tuning.Fan.Wave) * LaserField.swing(frame, layout.tuning)
+		return u * half(layout), wave * math.sin(LaserField.turn(frame) - TURN * (c - 1) / n), true, false
+	end,
+	[SHAPE.FlickerChase] = function(frame, layout, u, c, n)
+		local lit = c == LaserField.chase(frame, n, false)
+		return u * half(layout), 0, lit, lit
+	end,
+	[SHAPE.Roll] = function(frame, layout, u)
+		local a = LaserField.turn(frame)
+		local r = u * half(layout)
+		return r * math.cos(a), r * math.sin(a), true, false
+	end,
+	[SHAPE.SlowFan] = function(frame, layout, u)
+		local drift = math.rad(layout.tuning.Fan.Drift) * LaserField.swing(frame, layout.tuning)
+		return u * half(layout) + drift * math.sin(LaserField.turn(frame)), 0, true, false
+	end,
+}
+
+local SHAPES: { Shape } = {}
+for shape in MOVES do
+	table.insert(SHAPES, shape)
+end
+table.sort(SHAPES)
+
+local LaserFanMoves = {}
+
+LaserFanMoves.Shapes = table.freeze(SHAPES)
+
+-- one emitter's fan: its fan beams by the move, the rest dark
+local function drawFan(layout: Layout, frame: Frame, move: Move, i: number)
+	local e = layout.emitters[i]
+	local yaw, pitch, reach = LaserField.fanAim(layout, i, frame.meet)
+	local first, n = LaserField.fanBeams(layout, i)
+	for k, b in layout.beams[i] do
+		local c = k - first + 1
+		if c >= 1 and c <= n then
+			local dyaw, dpitch, lit, hit = move(frame, layout, LaserField.spread(c, n), c, n)
+			local x, y, z = LaserField.along(e.position, yaw + dyaw, pitch + dpitch, reach)
+			LaserField.put(layout, i, k, x, y, z, lit, hit, false)
+		else
+			b.lit, b.hit = false, false
+		end
+	end
+end
+
+function LaserFanMoves.evaluate(shape: Shape, layout: Layout, frame: Frame, members: { number }?): boolean
+	local move = MOVES[shape]
+	if move == nil then
+		return false
+	end
+	for _, i in LaserField.select(layout, members) do
+		if layout.member[i] then
+			drawFan(layout, frame, move, i)
+		end
+	end
+	return true
+end
+
+return table.freeze(LaserFanMoves)

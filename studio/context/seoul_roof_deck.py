@@ -5,10 +5,12 @@ The suite: python3 studio/context/tests/seoul_roof_deck_test.py
 
 What it builds (plan studs, z above the street; every size from seoul_roof_dims, Kit.Detail or named below)
 - The layer: seoul_roof_dims' deck, S to S + dims.DECK_T, on the ribs' tops (S) and under the skin (S + DECK_T). Each
-  board is flat: its plane is S's tangent plane at its plan centre, its underside lifted to the highest point of S
-  over its footprint (sampled on a FIT_GRID grid, FIT_MARGIN / 2 to spare), and it is DECK_T less DECK_SAG_SHARE of
-  DECK_T less SKIN_DIP thick, so while S strays from the plane by at most that share less FIT_MARGIN over the
-  footprint, the whole board lies inside the layer and under the skin's plates, which dip up to SKIN_DIP under its line.
+  board is flat, a chord: its underside runs between its two end lines, each through S's point on the run's axis at
+  the board's end, lifted along S's normal until S stays under the underside over the board's footprint (sampled on a
+  FIT_GRID grid, FIT_MARGIN / 2 to spare; the rise split between the ends by where S stands highest, CHAIN_ROUNDS
+  rounds), its across direction square to S's normal at its plan centre. It is DECK_T less DECK_SAG_SHARE of DECK_T
+  less SKIN_DIP thick, so while S strays from its plane by at most that share less FIT_MARGIN over the footprint, the
+  whole board lies inside the layer and under the skin's plates, which dip up to SKIN_DIP under its line.
   A board that would still meet a lattice part or a member's row past PEN_TOL (a member's top standing over S: a spine's
   spring end keeps its height) has its underside lifted along its normal by what it meets (_add_lifts, LIFT_ROUNDS
   rounds), thinner by the lift down to LIFT_THIN_MIN of its thickness so its top stays under the skin's plates.
@@ -17,14 +19,17 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   dims.EDGE_SAMPLES and each tower edge's chain, and the skin never stands off the deck over a member), less the
   crown hub dims.HUB_CLEAR round the root; every face a plumb plane, consecutive faces mitred (a step between
   near-parallel ones), a face whose edge would run backward left out (cover()).
-- The runs: one board run per bay of the lobe's first rib family (seoul_roof_geom.ribs; the bay between the spine's
-  line and rib 1 is laid along the spine, every other along its two ribs' bisector), and, past the family's last rib
-  where no first rib bounds a bay, parallel strips dims.RIB_PITCH wide laid along that last rib. A run's sides keep
-  SEAM_W / 2 off each rib's plumb centre plane (so the seam between two runs sits on the rib's top) and its boards
-  are at most BOARD_L long, short enough that their sides stay over the rib's top (the fan's taper), split in two
-  while S strays from a board's plane past the share and the halves stay at least BOARD_MIN long. Consecutive
-  boards of a run keep Kit.Detail.SEAM_W apart (the reveal that reads as boards) about the plane square to the run
-  between them.
+- The runs: one board run per bay of the lobe's first rib family (seoul_roof_geom.ribs; each bay, the one between the
+  spine's line and rib 1 too, laid along its two sides' bisector), and, past the family's last rib where no first rib
+  bounds a bay, parallel strips dims.RIB_PITCH wide laid along that last rib. A run's sides keep SEAM_W / 2 off each
+  rib's and the spine's plumb centre plane (so the seam between two runs sits on the rib's top, or the spine's) and its
+  boards are at most BOARD_L long, short enough that their sides stay over the rib's top (the fan's taper), split in
+  two while S strays from a board's plane past the share and the halves stay at least BOARD_MIN long.
+- The joints: consecutive boards of a run butt, no reveal: the earlier board's end square on the joint, the later
+  board's every corner on its end face or past it. Two narrow boards (at least CHAIN_ASPECT times as long as wide)
+  share their end line and keep their sides even about the run's axis (unless that alone would make a board a misfit),
+  so they meet on one line in plane, height and centre; any other end lifts on its own. Within a board, two bars in
+  line that share a side line run as one box over the narrower's width (_align).
 - The ends: a board's corners all stay FACE_SET inside the cover's plumb faces, the outermost there (the conservative
   side of its top and underside), so its ends lie flush on the roof's edge, a spine's line or the hub; where a face
   crosses the board obliquely the board is a box and the oak wedges filling to the face (the board's region cut at
@@ -65,7 +70,9 @@ from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_memo
 import seoul_roof_geom as geom
+import seoul_roof_deck_joints as joints_of   # the board joints under the joints gate
 import seoul_roof_ribs as ribs
+import seoul_roof_ribs_corner as corr   # the gate's corner measure's boxes
 import seoul_roof_ribs_layout as rlay
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -95,7 +102,9 @@ BOARD_L = 16.0            # a board at most this long along its run (about 5 m, 
 BOARD_MIN = 4.0           # a board splits for S's curve no shorter than this; under it the misfit is reported
 FIT_GRID = 8              # S sampled on this many steps each way over a board's footprint (and at its corners)
 SPLIT_ROUNDS = 8          # rounds of splitting a run's boards for S's curve (and of halving an empty trapezoid)
-FIT_ROUNDS = 4            # rounds of a board's fit (its underside's height moves its conservative faces)
+FIT_ROUNDS = 4            # rounds of a flat board's fit (its underside's height moves its conservative faces)
+WINDOW_ROUNDS = 3         # rounds of settling a board's ends and sides against each other
+CHAIN_ROUNDS = 8          # rounds of lifting a run's end lines until every board's underside clears S
 OWNER_STRIDE = 1000       # an owner's number: (pass * OWNER_STRIDE + bay) * OWNER_STRIDE + board, over any real count
 HUB_STEP_DEG = 15.0       # the crown hub's clearance circle in chords of at most this much bearing (circumscribed)
 MITER_MIN_DEG = 1.0       # consecutive faces closer to parallel than this join by a step, not a mitre
@@ -103,10 +112,17 @@ COVER_STEP = 2.0          # the cover check's grid
 COVER_CELL = 8.0          # the cover check's plan hash
 BIG = 1.0e6               # an open end of a board's window
 LIFT_THIN_MIN = 0.25      # a lifted board keeps at least this share of its thickness
+LIFT_STEP = sc.kit_detail("JOINT_TOL")   # consecutive boards' lifts differ by at most this, their centre lines
+                          # within half of it (seoul_roof_deck_joints)
 LIFT_ROUNDS = 4           # rounds of lifting boards off what they meet (a lift can change the axis their overlap reads on)
+CHAIN_SHARE = 0.5         # a construction parameter: a board at least this share of a joint member's aspect
+                          # (Kit.Detail.JOINT_ASPECT) long for its width shares its end lines with such neighbours, so
+                          # boards near the gate's member length already meet it on one line before they reach it
 SAGITTA_DIV = 8.0         # a chord L long on a curve bending k per stud stands k L^2 / SAGITTA_DIV off it
 
 SEAM_W = sc.kit_detail("SEAM_W")
+BAR_ASPECT = sc.kit_detail("JOINT_ASPECT")   # a box at least this many times as long as wide is a joint member (bar)
+CHAIN_ASPECT = CHAIN_SHARE * BAR_ASPECT   # a construction parameter: the aspect CHAIN_SHARE gives (above)
 COPLANAR_SET = ribs.COPLANAR_SET
 SKIN_DIP = 3 * COPLANAR_SET   # a skin plate strays half seoul_roof_skin.SAG_MAX (2 COPLANAR_SET) under the boards' line:
                               # the board's top stays under it, COPLANAR_SET to spare so the two never share a plane
@@ -372,7 +388,7 @@ def bays(shell: geom.Shell, dims: Any, k: int, firsts: Sequence[geom.Line], lobe
     out = []
     for j in range(len(dirs) - 1):
         d0, d1 = dirs[j], dirs[j + 1]
-        axis = spine if j == 0 else geom.unit2((d0[0] + d1[0], d0[1] + d1[1]))
+        axis = geom.unit2((d0[0] + d1[0], d0[1] + d1[1]))
         sides = (_side(f, d0, d1), _side(f, d1, d0))
         taper = max(abs(_cross2(axis, d0)), abs(_cross2(axis, d1)))
         out.append(Bay(k, PASS_FAN, j, f, axis, sides, taper, _bay_poly(lobe_cover, sides, margin)))
@@ -390,11 +406,6 @@ def bays(shell: geom.Shell, dims: Any, k: int, firsts: Sequence[geom.Line], lobe
 
 
 # --------------------------------------------------------------------------------------------- a board's frame
-def _frame(shell: geom.Shell, c: P2, axis: P2) -> Frame:
-    n, t, b = shell.frame(c[0], c[1], axis)
-    return Frame(shell.point(*c), t, b, n)
-
-
 def _plan(fr: Frame, s: float, w: float, h: float) -> Vec:
     return _add(_add(_add(fr.o, _mul(fr.t, s)), _mul(fr.b, w)), _mul(fr.n, h))
 
@@ -478,16 +489,15 @@ class Window(NamedTuple):
     w1: float
 
 
-Joint = tuple[Vec, Vec]   # a point on S between two boards and the unit normal of the plane square to the run there
+Joint = tuple[Vec, Vec]   # a point on two boards' shared end line and the unit normal of the plane they butt about
 
 
 def _joint_s(fr: Frame, joint: Joint, ws: Sequence[float], hs: Sequence[float], start: bool) -> float:
-    """The s where the board's end clears the joint's plane by SEAM_W / 2 at every corner (w, h)."""
+    """The s where the board's end butts the joint's plane: every corner (w, h) on it or behind it."""
     q, m = joint
     mt, mb, mn = _dot(m, fr.t), _dot(m, fr.b), _dot(m, fr.n)
     base = _dot(m, _sub(fr.o, q))
-    want = SEAM_W / 2 if start else -SEAM_W / 2
-    ss = [(want - base - w * mb - h * mn) / mt for w in ws for h in hs]
+    ss = [(-base - w * mb - h * mn) / mt for w in ws for h in hs]
     return max(ss) if start else min(ss)
 
 
@@ -506,26 +516,31 @@ def _side_w(fr: Frame, f: Face2, ss: Sequence[float], hs: Sequence[float]) -> tu
 
 
 def _window(fr: Frame, bay: Bay, cov: list[P2], joints: tuple[Optional[Joint], Optional[Joint]],
-            hs: Sequence[float]) -> Window:
-    s0, s1 = min(p[0] for p in cov), max(p[0] for p in cov)
-    w0, w1 = min(p[1] for p in cov), max(p[1] for p in cov)
-    for _ in range(2):
-        if joints[0] is not None:
-            s0 = max(s0, _joint_s(fr, joints[0], (w0, w1), hs, True))
-        if joints[1] is not None:
-            s1 = min(s1, _joint_s(fr, joints[1], (w0, w1), hs, False))
+            hs: Sequence[float], even: bool) -> Window:
+    """The board's s and w ranges: its ends at its joints for its w range, its sides inside the bay's for its s range and
+    even about the run's axis (so consecutive boards share a centre line), each settled against the other WINDOW_ROUNDS
+    times from the cover's ranges (so an end stands no farther back than the board's own corners need)."""
+    cs0, cs1 = min(p[0] for p in cov), max(p[0] for p in cov)
+    cw0, cw1 = min(p[1] for p in cov), max(p[1] for p in cov)
+    s0, s1, w0, w1 = cs0, cs1, cw0, cw1
+    for _ in range(WINDOW_ROUNDS):
+        s0 = cs0 if joints[0] is None else max(cs0, _joint_s(fr, joints[0], (w0, w1), hs, True))
+        s1 = cs1 if joints[1] is None else min(cs1, _joint_s(fr, joints[1], (w0, w1), hs, False))
+        lo, hi = -BIG, BIG
         for f in bay.sides:
-            lo, hi = _side_w(fr, f, (s0, s1), hs)
-            w0, w1 = max(w0, lo), min(w1, hi)
+            a, b = _side_w(fr, f, (s0, s1), hs)
+            lo, hi = max(lo, a), min(hi, b)
+        half = min(-lo, hi)
+        w0, w1 = (max(cw0, -half), min(cw1, half)) if even else (max(cw0, lo), min(cw1, hi))
     return Window(s0, s1, w0, w1)
 
 
-def _region(fr: Frame, bay: Bay, joints: tuple[Optional[Joint], Optional[Joint]], h0: float, h1: float
+def _region(fr: Frame, bay: Bay, joints: tuple[Optional[Joint], Optional[Joint]], h0: float, h1: float, even: bool
             ) -> list[P2]:
     cov = _map(fr, bay.poly, h0, h1)
     if len(cov) < 3:
         return []
-    win = _window(fr, bay, cov, joints, (h0, h1))
+    win = _window(fr, bay, cov, joints, (h0, h1), even)
     if win.s1 - win.s0 < SLICE_MIN or win.w1 - win.w0 < SLICE_MIN:
         return []
     for line in ((1.0, 0.0, -win.s0), (-1.0, 0.0, win.s1), (0.0, 1.0, -win.w0), (0.0, -1.0, win.w1)):
@@ -546,16 +561,16 @@ def _stray(shell: geom.Shell, fr: Frame, s: float, w: float) -> float:
     return _dot(_sub(shell.point(x[0], x[1]), x), fr.n)
 
 
-def _strays(shell: geom.Shell, fr: Frame, region: list[P2]) -> tuple[list[float], float]:
-    """S's height over the board's plane (along its normal) at the region's corners and the grid points inside it,
-    and S's sharpest bend over the grid (its second differences along s and w, per stud squared)."""
+def _strays(shell: geom.Shell, fr: Frame, region: list[P2]) -> tuple[list[tuple[float, float]], float]:
+    """S's height over the board's plane (along its normal) at the region's corners and the grid points inside it, each
+    with its s, and S's sharpest bend over the grid (its second differences along s and w, per stud squared)."""
     ss, ws = [p[0] for p in region], [p[1] for p in region]
     s0, w0 = min(ss), min(ws)
     hs, hw = (max(ss) - s0) / FIT_GRID, (max(ws) - w0) / FIT_GRID
     grid = [[_stray(shell, fr, s0 + hs * i, w0 + hw * j) for j in range(FIT_GRID + 1)] for i in range(FIT_GRID + 1)]
-    out = [_stray(shell, fr, s, w) for s, w in region]
+    out = [(s, _stray(shell, fr, s, w)) for s, w in region]
     mid = (sum(ss) / len(ss), sum(ws) / len(ws))
-    out += [grid[i][j] for i in range(FIT_GRID + 1) for j in range(FIT_GRID + 1)
+    out += [(s0 + hs * i, grid[i][j]) for i in range(FIT_GRID + 1) for j in range(FIT_GRID + 1)
             if geom.point_in_polygon(region, _toward((s0 + hs * i, w0 + hw * j), mid))]
     bend = 0.0
     for i in range(1, FIT_GRID):
@@ -619,7 +634,34 @@ def pieces(region: list[P2]) -> tuple[list[Piece], int]:
         for k in range(0, len(edges) - 1, 2):
             if edges[k + 1][1] - edges[k][1] >= SLICE_MIN:
                 _trapezoid(sa, sb, edges[k][0], edges[k + 1][0], out)
-    return _merge(out), dropped
+    return _align(_merge(out)), dropped
+
+
+def _align(ps: list[Piece]) -> list[Piece]:
+    """Two bars end to end in a board (each at least BAR_ASPECT times as long as wide) that share one side line: one
+    box over the narrower's w range runs through both slices and the wider's leftover is a box of its own (the same
+    count), so a board's boxes in line share a centre line."""
+    out: list[Piece] = []
+    last: Optional[int] = None   # out's index of the box in line with the next slice's
+    for p in ps:
+        q = out[last] if last is not None else None
+        if p[0] != rows.SHAPE_BOX or q is None or abs(q[1] + q[3] - p[1]) >= JOINT_TOL:
+            if p[0] == rows.SHAPE_BOX:
+                last = len(out)
+            out.append(p)
+            continue
+        same_lo, same_hi = abs(q[2] - p[2]) < JOINT_TOL, abs(q[2] + q[4] - p[2] - p[4]) < JOINT_TOL
+        lo, hi = max(q[2], p[2]), min(q[2] + q[4], p[2] + p[4])
+        wide = q if q[4] > p[4] else p
+        rest = (hi, wide[2] + wide[4]) if same_lo else (wide[2], lo)
+        if (same_lo == same_hi or q[3] < BAR_ASPECT * q[4] or p[3] < BAR_ASPECT * p[4]
+                or rest[1] - rest[0] < SLICE_MIN):
+            last = len(out)
+            out.append(p)
+            continue
+        out[last] = (rows.SHAPE_BOX, q[1], lo, q[3] + p[3], hi - lo, 1, 1)
+        out.append((rows.SHAPE_BOX, wide[1], rest[0], wide[3], rest[1] - rest[0], 1, 1))
+    return out
 
 
 def _merge(ps: list[Piece]) -> list[Piece]:
@@ -652,27 +694,144 @@ def _part(fr: Frame, pc: Piece, under: float, sz: Sizes, sid: str, owner: rlay.O
 class Fit(NamedTuple):
     fr: Frame
     region: list[P2]
-    under: float
+    under: float            # a flat board's underside over its plane; a chord's rise still needed for S to stay under it
     sag: float
     bend: float
+    at: float               # where along a chord (0 its start, 1 its end) S stands highest over the underside
+    even: bool = False      # a chord: its sides even about the run's axis
 
 
-def _fit(shell: geom.Shell, bay: Bay, x0: float, x1: float, joints: tuple[Optional[Joint], Optional[Joint]],
-         sz: Sizes) -> Fit:
+Ends = tuple[Optional[Joint], Optional[Joint]]
+
+
+def _chord(shell: geom.Shell, bay: Bay, a: Vec, b: Vec, x0: float, x1: float) -> Frame:
+    """A board's frame on the chord from end line point a to b: o their midpoint, t along the chord, n S's normal at the
+    board's plan centre square to t, b across (n x t)."""
     c = _along(bay.mid, bay.axis, (x0 + x1) / 2)
-    fr = _frame(shell, c, bay.axis)
+    t = _unit(_sub(b, a))
+    n0 = shell.normal(c[0], c[1])
+    n = _unit(_sub(n0, _mul(t, _dot(n0, t))))
+    return Frame(_mul(_add(a, b), 0.5), t, _cross(n, t), n)
+
+
+def _rise(f: Fit) -> tuple[float, float]:
+    """How far a board still dipping under S raises its start and end: its rise split between them by where S stands
+    highest (the least squares split that lifts that point by the rise)."""
+    if len(f.region) < 3 or f.under <= FIT_TOL:
+        return 0.0, 0.0
+    a, b = 1.0 - f.at, f.at
+    k2 = a * a + b * b
+    return f.under * a / k2, f.under * b / k2
+
+
+def _narrow(f: Fit) -> bool:
+    """Whether a board is long for its width (CHAIN_ASPECT): its region's s extent over its w extent."""
+    if len(f.region) < 3:
+        return False
+    ss, ws = [p[0] for p in f.region], [p[1] for p in f.region]
+    return max(ss) - min(ss) >= CHAIN_ASPECT * (max(ws) - min(ws))
+
+
+Lifts = list[list[float]]   # each board's start and end lifted along S's normal at its cuts
+
+
+class Layout(NamedTuple):
+    """How a run's boards lie: which joints share an end line (by cut), which boards are chords (else flat) and which
+    keep their sides even about the run's axis (a shared end)."""
+    shared: set[int]
+    chord: list[bool]
+    even: list[bool]
+
+
+def _lay_run(shell: geom.Shell, bay: Bay, cuts: list[float], feet: list[tuple[Vec, Vec]], lifts: Lifts, lay: Layout,
+             sz: Sizes) -> tuple[list[Fit], list[Ends]]:
+    """The run's boards (feet: S's point and normal at each cut): a chord between its lifted end points, or flat on S's
+    tangent plane at its plan centre. Each butts the next about its own end face (through the shared end point, or S's
+    point at the cut): the earlier board's end square on the joint, the later board's every corner on it or past it."""
+    n = len(cuts) - 1
+    starts = [_add(feet[k][0], _mul(feet[k][1], lifts[k][0])) for k in range(n)]
+    stops = [_add(feet[k + 1][0], _mul(feet[k + 1][1], lifts[k][1])) for k in range(n)]
+    frames = [_chord(shell, bay, starts[k], stops[k], cuts[k], cuts[k + 1]) if lay.chord[k]
+              else _frame(shell, _along(bay.mid, bay.axis, (cuts[k] + cuts[k + 1]) / 2), bay.axis) for k in range(n)]
+    joints: list[Joint] = [(stops[k - 1] if k in lay.shared else feet[k][0], frames[k - 1].t) for k in range(1, n)]
+    ends: list[Ends] = [(None if k == 0 else joints[k - 1], None if k == n - 1 else joints[k]) for k in range(n)]
+    fits = [_fit(shell, bay, frames[k], ends[k], sz, math.dist(starts[k], stops[k]), lay.even[k]) if lay.chord[k]
+            else _flat_fit(shell, bay, frames[k], ends[k], sz) for k in range(n)]
+    return fits, ends
+
+
+def _fit_run(shell: geom.Shell, bay: Bay, cuts: list[float], sz: Sizes) -> tuple[list[Fit], list[Ends]]:
+    """The run's boards as chords, each end line through S's point on the axis at its cut, lifted along S's normal
+    until no chord's underside dips under S (FIT_MARGIN / 2 to spare), CHAIN_ROUNDS rounds at most. Where two narrow
+    boards meet (_narrow, read off the boards laid flat on S's tangent planes first), both share that end line and keep
+    their sides even about the axis, so they meet on one line in plane and height; any other end lifts on its own."""
+    plan = [_along(bay.mid, bay.axis, x) for x in cuts]
+    feet = [(shell.point(p[0], p[1]), shell.normal(p[0], p[1])) for p in plan]
+    n = len(cuts) - 1
+    lifts: Lifts = [[0.0, 0.0] for _ in range(n)]
+    fits, ends = _lay_run(shell, bay, cuts, feet, lifts, Layout(set(), [False] * n, [False] * n), sz)
+    narrow = [_narrow(f) for f in fits]
+    shared = {k for k in range(1, n) if narrow[k - 1] and narrow[k]}
+    lay = Layout(shared, [True] * n, [k in shared or k + 1 in shared for k in range(n)])
+    for _ in range(CHAIN_ROUNDS):
+        fits, ends = _lay_run(shell, bay, cuts, feet, lifts, lay, sz)
+        rise = [list(_rise(f)) for f in fits]
+        for k in shared:
+            rise[k - 1][1] = rise[k][0] = max(rise[k - 1][1], rise[k][0])
+        if max(max(r) for r in rise) <= 0.0:
+            break
+        lifts = [[a + ra, b + rb] for (a, b), (ra, rb) in zip(lifts, rise)]
+    else:
+        print("%s seoul_roof_deck: a run's end lines did not settle in %d rounds at (%.1f, %.1f); a board still under S "
+              "lifts off its end lines" % (WARN, CHAIN_ROUNDS, bay.mid[0], bay.mid[1]))
+    out = [f._replace(under=max(f.under, 0.0)) for f in fits]
+    for k, f in enumerate(out):
+        if f.even and _misfit(f, sz):
+            free = _fit(shell, bay, f.fr, ends[k], sz, math.inf, False)   # its rise's place is not read
+            if len(free.region) >= 3 and not _misfit(free, sz):
+                out[k] = f._replace(region=free.region, sag=free.sag, bend=free.bend, even=False)
+    return out, ends
+
+
+def _frame(shell: geom.Shell, c: P2, axis: P2) -> Frame:
+    n, t, b = shell.frame(c[0], c[1], axis)
+    return Frame(shell.point(*c), t, b, n)
+
+
+def _flat_fit(shell: geom.Shell, bay: Bay, fr: Frame, joints: Ends, sz: Sizes) -> Fit:
+    """One board flat on S's tangent plane at its plan centre, its underside lifted to the highest point of S over it
+    (FIT_MARGIN / 2 to spare), FIT_ROUNDS rounds (the underside's height moves its conservative faces)."""
     under, sag, bend = 0.0, 0.0, 0.0
     region: list[P2] = []
     for _ in range(FIT_ROUNDS):
-        region = _region(fr, bay, joints, under, under + sz.t)
+        region = _region(fr, bay, joints, under, under + sz.t, False)
         if len(region) < 3:
-            return Fit(fr, [], 0.0, 0.0, 0.0)
+            return Fit(fr, [], 0.0, 0.0, 0.0, 0.0)
         strays, bend = _strays(shell, fr, region)
-        settled = abs(max(strays) + FIT_MARGIN / 2 - under) <= FIT_TOL
-        under, sag = max(under, max(strays) + FIT_MARGIN / 2), max(strays) - min(strays)
+        top = max(v for _, v in strays)
+        settled = abs(top + FIT_MARGIN / 2 - under) <= FIT_TOL
+        under, sag = max(under, top + FIT_MARGIN / 2), top - min(v for _, v in strays)
         if settled:
             break
-    return Fit(fr, region, under, sag, bend)
+    return Fit(fr, region, under, sag, bend, 0.0)
+
+
+def _fit(shell: geom.Shell, bay: Bay, fr: Frame, joints: Ends, sz: Sizes, length: float, even: bool) -> Fit:
+    """One board on its chord (`length` long, its frame's o at the middle; even: its sides even about the axis): its
+    region, how far its underside must still rise for S to stay under it (FIT_MARGIN / 2 to spare), S's stray from its
+    plane, S's sharpest bend over it and where S stands highest."""
+    region = _region(fr, bay, joints, 0.0, sz.t, even)
+    if len(region) < 3:
+        return Fit(fr, [], 0.0, 0.0, 0.0, 0.0, even)
+    strays, bend = _strays(shell, fr, region)
+    top_s, top = max(strays, key=lambda v: v[1])
+    lo = min(v for _, v in strays)
+    return Fit(fr, region, top + FIT_MARGIN / 2, top - lo, bend, min(1.0, max(0.0, 0.5 + top_s / length)), even)
+
+
+def _misfit(f: Fit, sz: Sizes) -> bool:
+    """Whether a board strays past the share or lies over a crease of S."""
+    return _over(f, sz) or f.bend > sz.crease
 
 
 def _over(f: Fit, sz: Sizes) -> bool:
@@ -683,20 +842,6 @@ def _over(f: Fit, sz: Sizes) -> bool:
 def _extent(bay: Bay) -> tuple[float, float]:
     xs = [_dot2(bay.axis, (p[0] - bay.mid[0], p[1] - bay.mid[1])) for p, _ in bay.poly]
     return min(xs), max(xs)
-
-
-def _joints(shell: geom.Shell, bay: Bay, cuts: list[float]) -> list[Joint]:
-    """The plane square to the run at each inner cut: through S's point on the axis there, its normal the mean of the
-    two boards' run directions."""
-    frames = [_frame(shell, _along(bay.mid, bay.axis, (a + b) / 2), bay.axis) for a, b in zip(cuts, cuts[1:])]
-    out = []
-    for k in range(1, len(cuts) - 1):
-        p = _along(bay.mid, bay.axis, cuts[k])
-        out.append((shell.point(*p), _unit(_add(frames[k - 1].t, frames[k].t))))
-    return out
-
-
-Ends = tuple[Optional[Joint], Optional[Joint]]
 
 
 CutRun = tuple[list[float], list[Fit], list[Ends], int]   # (cuts, each board's fit, each board's ends, splits made)
@@ -711,12 +856,11 @@ def _cut_run(shell: geom.Shell, bay: Bay, sz: Sizes) -> CutRun:
     ends: list[Ends] = []
     splits = 0
     for r in range(SPLIT_ROUNDS + 1):
-        joints = _joints(shell, bay, cuts)
-        ends = [(None if k == 0 else joints[k - 1], None if k == len(cuts) - 2 else joints[k])
-                for k in range(len(cuts) - 1)]
-        fits = [_fit(shell, bay, a, b, e, sz) for (a, b), e in zip(zip(cuts, cuts[1:]), ends)]
+        fits, ends = _fit_run(shell, bay, cuts, sz)
+        turns = joints_of.corner_turns([_box(f, sz) for f in fits], BAR_ASPECT, JOINT_TOL)
+        longer = {k if cuts[k + 1] - cuts[k] >= cuts[k + 2] - cuts[k + 1] else k + 1 for k in turns}
         split = [k for k, f in enumerate(fits)
-                 if _over(f, sz) and (cuts[k + 1] - cuts[k]) / 2 >= BOARD_MIN]
+                 if (_over(f, sz) or k in longer) and (cuts[k + 1] - cuts[k]) / 2 >= BOARD_MIN]
         if len(split) == 0 or r == SPLIT_ROUNDS:
             break
         splits += len(split)
@@ -725,13 +869,21 @@ def _cut_run(shell: geom.Shell, bay: Bay, sz: Sizes) -> CutRun:
     return cuts, fits, ends, splits
 
 
+def _box(f: Fit, sz: Sizes) -> corr.Box:
+    """A board as the joints gate reads it (seoul_roof_ribs_corner.Box): its region's s and w extents, sz.t thick."""
+    if len(f.region) < 3:
+        return corr.box(f.fr.o, f.fr.t, f.fr.n, 0.0, 0.0, sz.t)
+    ss, ws = [p[0] for p in f.region], [p[1] for p in f.region]
+    return corr.box(f.fr.o, f.fr.t, f.fr.n, max(ss) - min(ss), max(ws) - min(ws), sz.t)
+
+
 def _lifted(f: Fit, bay: Bay, ends: Ends, sz: Sizes, lift: float) -> tuple[list[P2], float, Sizes]:
     """A board's region, underside and sizes with its lift (its fit's own when it has none, or when the lift empties
     it): thinner by the lift, down to LIFT_THIN_MIN of its thickness."""
     if lift <= 0.0:
         return f.region, f.under, sz
     t = max(sz.t - lift, sz.t * LIFT_THIN_MIN)
-    region = _region(f.fr, bay, ends, f.under + lift, f.under + lift + t)
+    region = _region(f.fr, bay, ends, f.under + lift, f.under + lift + t, f.even)
     if len(region) < 3:
         print("%s seoul_roof_deck: a lift of %.3f empties a board at (%.1f, %.1f); it stays at its fit"
               % (WARN, lift, f.fr.o[0], f.fr.o[1]))
@@ -766,7 +918,7 @@ def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int], lifts: 
         parts = [_part(f.fr, pc, under, fitted, sid, owner) for pc in got]
         if len(parts) == 0:
             continue
-        misfit = _over(f, sz) or f.bend > sz.crease
+        misfit = _misfit(f, sz)
         counts[N_MISFIT] += 1 if misfit else 0
         out.append(Board(sid, (f.fr.o[0], f.fr.o[1]), cuts[k + 1] - cuts[k], f.sag, f.bend, misfit, parts))
     return out
@@ -788,10 +940,20 @@ def _deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], c
     held: dict[str, CutRun] = {}
     d = _lay_deck(shell, dims, spines, lifts, held)
     for _ in range(LIFT_ROUNDS):
-        if not _add_lifts(d, others, lifts):
+        met = _add_lifts(d, others, lifts)
+        if not (joints_of.even(_runs(d), lifts, LIFT_STEP) or met):
             break
         d = _lay_deck(shell, dims, spines, lifts, held)
     return d
+
+
+def _runs(d: Deck) -> list[list[str]]:
+    """The boards' ids by run, in order (a run is a bay's: its owner number less the board's)."""
+    out: dict[tuple[int, int], list[str]] = {}
+    for b in d.boards:
+        owner = b.parts[0].owner
+        out.setdefault((owner[1], owner[2] // OWNER_STRIDE), []).append(b.sid)
+    return list(out.values())
 
 
 def _add_lifts(d: Deck, others: list[list[Any]], lifts: dict[str, float]) -> bool:
@@ -962,23 +1124,32 @@ def _seam_lines(shell: geom.Shell, dims: Any) -> list[tuple[P2, P2]]:
     return [(ln.a, ln.b) for firsts, _ in geom.ribs(shell, dims.EDGE_SAMPLES) for ln in firsts]
 
 
-def _check_cover(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]], lat: ribs.Lattice) -> list[Check]:
-    """Every point of the cover on the grid under a board, a rib's top or within COVER_TOL of a board; a point left
-    open within BOARD_MIN of a misfit board is S's crease's, and one on a seam's rib line where the lattice has no rib
-    top is the lattice's: each listed by place."""
+def _spine_tops(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]) -> list[tuple[P2, P2, float]]:
+    """Each spine's line (plan) and half its width: the spine's top, which the boards beside it run up to."""
+    return [(b.a, b.b, spines[b.key][0] / 2) for k in range(len(shell.seats))
+            for b in geom.lobe_bounds(shell, k, dims.EDGE_SAMPLES) if b.kind == geom.SPINE_KIND]
+
+
+def _check_cover(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]], lat: ribs.Lattice,
+                 spines: Sequence[tuple[float, float]]) -> list[Check]:
+    """Every point of the cover on the grid under a board, a rib's or a spine's top or within COVER_TOL of a board; a
+    point left open within BOARD_MIN of a misfit board is S's crease's, and one on a seam's rib line where the lattice
+    has no rib top is the lattice's: each listed by place."""
     of, misfit = _owners(d)
     seams = _seam_lines(shell, dims)
     feet = [[(q[0], q[1]) for q in sc.hull([(c[0], c[1]) for c in cs])] for cs in corners]
     tops = []
     for p in lat.parts:
-        if p.component == ribs.C_RIB:
+        if p.component in (ribs.C_RIB, rlay.C_CAP):   # a cap is its piece's end, drawn back off a turn
             cs = rows.corners(ribs.part_row(p))
             tops.append([(q[0], q[1]) for q in sc.hull([(cs[x][0], cs[x][1]) for x in ribs.TOP_CORNERS])])
     fh, th = _hash(feet), _hash(tops)
+    spine_tops = _spine_tops(shell, dims, spines)
     total, missed, creased, no_rib = 0, [], [], []
     for p in (q for poly in d.cover for q in _grid([v for v, _ in poly])):
         total += 1
-        if _covered(p, feet, fh, COVER_TOL) or _covered(p, tops, th, 0.0):
+        if (_covered(p, feet, fh, COVER_TOL) or _covered(p, tops, th, 0.0)
+                or any(_seg_dist(a, b, p) <= half for a, b, half in spine_tops)):
             continue
         if any(of[i] in misfit for i in _near(p, feet, fh, BOARD_MIN)):
             creased.append(p)
@@ -986,8 +1157,8 @@ def _check_cover(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]]
             no_rib.append(p)
         else:
             missed.append(p)
-    return [(len(missed) == 0, "every point of the cover (a %g stud grid, %d points) under a deck board, a rib's top "
-             "or within COVER_TOL of a board, outside misfit boards (%d not: %s)"
+    return [(len(missed) == 0, "every point of the cover (a %g stud grid, %d points) under a deck board, a rib's or a "
+             "spine's top or within COVER_TOL of a board, outside misfit boards (%d not: %s)"
              % (COVER_STEP, total, len(missed), missed[:10])),
             (INFO, "%s deck cover: %d points not covered within BOARD_MIN of misfit boards (%s); %d on a seam's rib "
              "line with no rib top over them (%s)" % (WARN, len(creased), creased[:12], len(no_rib), no_rib[:12]))]
@@ -1052,7 +1223,7 @@ def checks(ctx: Any, tables: Any, shell: geom.Shell, dims: Any) -> list[Check]:
     by_kind: dict[str, int] = {}
     for p in d.parts:
         by_kind[p.component] = by_kind.get(p.component, 0) + 1
-    return (_check_layer(shell, dims, d, corners) + _check_misfits(shell, dims, d) + _check_cover(shell, dims, d, corners, lat)
+    return (_check_layer(shell, dims, d, corners) + _check_misfits(shell, dims, d) + _check_cover(shell, dims, d, corners, lat, spines)
             + _check_volumes(shell, d, prs, lat, _member_rows(shell, dims, curves))
             + [(all(w.parts_in(m) <= chunk for m in models), "every Deck model at most %d parts (%d models)"
                 % (chunk, len(models))),

@@ -32,9 +32,6 @@ SPINE_CLAD = 0.6          # the spines' oak cladding round the truss's steel sec
 
 # --- the plan outline ------------------------------------------------------------------------------------------------
 MOUTH_SWELL = 30.0        # each mouth's edge reaches this far past the drum's fins (finR) at its crown (answer 129)
-SLOT_W = 2.0              # the lit glass slot, from the tower's outline, when seoul_towers_roof_seat isn't loaded:
-                          # seoul_roof.slot_w reads that module's SLOT_W first. A copy, as this values module imports
-                          # none of the towers' chain; the roof's edge stops this short of the facade
 DRY_MARGIN = 8.0          # the mouths' edges stay at least this far outside the fins' outer radius (dry under the roof)
 
 # --- the surface's evaluation (seoul_roof_geom) ----------------------------------------------------------------------
@@ -117,8 +114,9 @@ RUN_RISE = 0.5            # studs: a spine envelope run near its spring rises at
 RUN_STEP = 0.25           # studs: the spine's centre line is sampled this often (plan) near its spring
 STREET_Z = 0.0            # the dry zone's floor: the street
 
-# --- the part budget (answers 130 and 145: full detail, about 48,000 to 50,000 parts with the oak deck boards) --------
-BUDGET_MIN, BUDGET_MAX = 40000, 52000
+# --- the part budget (answers 130 and 145: full detail with the oak deck boards; brief 50: every joint closed, about
+# 57,000 at most) -----------------------------------------------------------------------------------------------------
+BUDGET_MIN, BUDGET_MAX = 40000, 57000
 PARTS_PER_NODE = 1 + NODE_BOLTS + 2      # the plate, its bolt caps, two tenon ends
 
 

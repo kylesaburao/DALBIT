@@ -1,0 +1,551 @@
+--!strict
+-- Offline checks for the laser engine (studio/club/client/Show/Laser/LaserEngine.luau and its parts, brief 51 items 1,
+-- 22, 46, 51, 59, 61, 69 and 92) on its logic, one check per rule the user answered (item 88): the beam limits, the
+-- clearance and the rig, the genre holds, bar-line changes, no random draw and the flash cap. The venues: the stadium's
+-- input as the game builds it (LaserVenueInput.stadium on the real SeoulShowPlan and Kit) and
+-- the fixture's "ECLIPSE built" case (its Booth and Walls sets Live, the fixture's anchors). The tracks: one EDM and
+-- one techno track of each venue's lists (TrackData), not every track. Each check names the failure it catches. Run
+-- from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_engine.luau kit studio/npc/tests/kit.luau \
+--     studio/club/client/Show/Laser/LaserFrame.luau studio/club/client/Show/Laser/LaserDraw.luau \
+--     studio/club/client/Show/Laser/LaserField.luau studio/club/client/Show/Laser/LaserNames.luau \
+--     studio/club/client/Show/Laser/LaserAimWorld.luau studio/club/client/Show/Laser/LaserFanMoves.luau \
+--     studio/club/client/Show/Laser/LaserGroupShapes.luau studio/club/client/Show/Laser/LaserVenueShapes.luau \
+--     studio/club/client/Show/Laser/LaserHeadroom.luau studio/club/client/Show/Laser/SectionMap.luau \
+--     studio/club/client/Show/BeatMap.luau studio/club/client/Show/Beat.luau studio/club/client/Show/Energy.luau \
+--     studio/club/client/Show/RoomTypes.luau studio/club/client/Show/RoomNames.luau \
+--     studio/club/client/Show/ShowNames.luau studio/club/client/Show/ShowTypes.luau studio/club/client/Show/Vec.luau \
+--     studio/club/client/LaserScan.luau studio/club/client/RigTypes.luau \
+--     studio/club/client/Show/Laser/LaserEngine.luau studio/club/client/Show/Laser/LaserPlan.luau \
+--     studio/club/client/Show/Laser/LaserScore.luau studio/club/client/Show/KeyedRandom.luau
+-- The runner passes Kit's source, the Roblox stubs' host and those modules' texts in as `...` (SCANNED below names them
+-- in that order). It prints one line per check, INFO lines with the measurements, and the totals; it exits with an
+-- error when a check fails.
+-- The frame checks sample each track a step of item 27's fast chase step apart (Kit.LaserEngine.Score.ChaseStep.Fast
+-- of a bar), from its first downbeat to its end:
+--   - beam limits (items 1, 51 and 92): beams lit at once at most the venue's cap (Engine.BeamCap) outside a peak
+--     drop's burst bar; every shape's members are the layout's (the live lasers, the core for a roof shape);
+--   - clearance and the rig (items 46 and 69): every lit beam's target keeps LaserHeadroom's rule from its lens (over the
+--     crowd's clearance, under the ring rig, a roof beam through a gap);
+--   - genre holds (item 22): no lit beam still (its direction exactly unchanged from sample to sample) longer than the
+--     hold of the stretch it is in, or of the one its still run began in when that was longer;
+--   - bar lines (items 16, 41 and 92): the hero and accent shapes change only on bar lines (the burst's star to sunburst
+--     on its second beat aside); Out.epoch changes only where the shapes may (bar lines and the burst's turn), and
+--     wherever they do; BeamOut.layer names the layer that lit each beam; a STAFF force's start and end move the epoch;
+--   - no random draw (item 59): no random source in LaserFrame's require graph, none but LaserScore's keyed pick in
+--     LaserEngine's, and two compiles of one track give the same frames;
+--   - the flash cap (item 61): REDUCE MOTION's frames hold no flash, a gate that refuses every onset leaves no flash,
+--     and the onsets come in time order in the flash guard's form.
+local kitSrc, stubsSrc = ...
+local scanned = { select(3, ...) }
+local BeatMap = require("../../client/Show/BeatMap")
+local CueMaps = require("../../client/CueMaps")
+local LaserDraw = require("../../client/Show/Laser/LaserDraw")
+local LaserEngine = require("../../client/Show/Laser/LaserEngine")
+local LaserField = require("../../client/Show/Laser/LaserField")
+local LaserHeadroom = require("../../client/Show/Laser/LaserHeadroom")
+local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
+local LaserVenueShapes = require("../../client/Show/Laser/LaserVenueShapes")
+local RigTypes = require("../../client/RigTypes")
+local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
+local Shapes = require("./fixtures/lasershapes")
+local ShowTypes = require("../../client/Show/ShowTypes")
+local TrackCues = require("../../client/Show/TrackCues")
+local TrackData = require("../../client/Show/TrackData")
+local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
+
+type Engine = LaserEngine.Engine
+type Rig = LaserEngine.Rig
+
+-- the modules passed in after Kit and the stubs, in the command's order, by their path under studio/club/client
+local SCANNED = {
+	"Show/Laser/LaserFrame",
+	"Show/Laser/LaserDraw",
+	"Show/Laser/LaserField",
+	"Show/Laser/LaserNames",
+	"Show/Laser/LaserAimWorld",
+	"Show/Laser/LaserFanMoves",
+	"Show/Laser/LaserGroupShapes",
+	"Show/Laser/LaserVenueShapes",
+	"Show/Laser/LaserHeadroom",
+	"Show/Laser/SectionMap",
+	"Show/BeatMap",
+	"Show/Beat",
+	"Show/Energy",
+	"Show/RoomTypes",
+	"Show/RoomNames",
+	"Show/ShowNames",
+	"Show/ShowTypes",
+	"Show/Vec",
+	"LaserScan",
+	"RigTypes",
+	"Show/Laser/LaserEngine",
+	"Show/Laser/LaserPlan",
+	"Show/Laser/LaserScore",
+	"Show/KeyedRandom",
+}
+-- the text a random source needs; the keyed pick (KeyedRandom) is allowed in compile's graph only (item 59)
+local RANDOM_TEXT = { "math%.random", "Random%.new" }
+local KEYED = "Show/KeyedRandom"
+
+local passed, failed = 0, 0
+local function check(ok: boolean, what: string)
+	if ok then
+		passed += 1
+		print("PASS " .. what)
+	else
+		failed += 1
+		print("FAIL " .. what)
+	end
+end
+
+local ENGINE = Kit.LaserEngine
+local TUNING: LaserDraw.Tuning = ENGINE.Engine
+local BAR_BEATS: number = ENGINE.Sections.BarBeats
+-- the checks' sample step in beats: item 27's fast chase step (a share of a bar), the finest step a shape moves on
+local STEP_BEATS: number = ENGINE.Score.ChaseStep.Fast * BAR_BEATS
+local LAYERS = LaserEngine.Layers
+local GENRE = LaserNames.Genre
+local LEVEL = LaserNames.Level
+local warned: { [string]: number } = {}
+local function warn(reason: string, detail: string?)
+	warned[reason] = (warned[reason] or 0) + 1
+	local _ = detail
+end
+
+-- no random draw (item 59): the require graphs
+do
+	local texts: { [string]: string } = {}
+	for k, path in SCANNED do
+		texts[path] = scanned[k]
+	end
+	local function resolve(from: string, rel: string): string
+		local parts = string.split(from, "/")
+		table.remove(parts)
+		for _, piece in string.split(rel, "/") do
+			if piece == ".." then
+				table.remove(parts)
+			elseif piece ~= "." then
+				table.insert(parts, piece)
+			end
+		end
+		return table.concat(parts, "/")
+	end
+	-- every module reachable from root (paths), and the ones whose text wasn't passed in
+	local function graph(root: string): ({ string }, { string })
+		local seen, list, missing = {}, {}, {}
+		local stack = { root }
+		while #stack > 0 do
+			local path = table.remove(stack) :: string
+			if not seen[path] then
+				seen[path] = true
+				table.insert(list, path)
+				local text = texts[path]
+				if text == nil then
+					table.insert(missing, path)
+				else
+					for rel in string.gmatch(text, 'require%("([^"]+)"%)') do
+						table.insert(stack, resolve(path, rel))
+					end
+				end
+			end
+		end
+		return list, missing
+	end
+	-- the modules of a graph holding a random source (the keyed pick counting as one unless allowed)
+	local function random(list: { string }, keyed: boolean): { string }
+		local out = {}
+		for _, path in list do
+			local found = path == KEYED and not keyed
+			for _, pattern in RANDOM_TEXT do
+				found = found or string.find(texts[path] or "", pattern) ~= nil
+			end
+			if found then
+				table.insert(out, path)
+			end
+		end
+		return out
+	end
+	local frameGraph, frameMissing = graph(SCANNED[1])
+	local engineGraph, engineMissing = graph("Show/Laser/LaserEngine")
+	local inFrame, inEngine = random(frameGraph, false), random(engineGraph, true)
+	check(#frameMissing == 0, `every module LaserFrame requires is scanned {table.concat(frameMissing, ", ")}`)
+	check(#engineMissing == 0, `every module LaserEngine requires is scanned {table.concat(engineMissing, ", ")}`)
+	check(#inFrame == 0, `no random source in LaserFrame's require graph (item 59) {table.concat(inFrame, ", ")}`)
+	check(
+		#inEngine == 0,
+		`no random draw in LaserEngine's graph but LaserScore's keyed pick (item 59) {table.concat(inEngine, ", ")}`
+	)
+end
+
+-- each venue's case from the shapes fixture: today's live sets, real emitters, the fixture's anchors
+local CASES: { [string]: Shapes.Case } = {}
+for _, case in Shapes.cases(Kit, Plan, warn) do
+	CASES[case.name] = case
+end
+
+type Venue = { id: string, name: string, rig: Rig, keys: { string } }
+-- a Kit.ShowVenues entry's fields read here
+type KitVenue = { Id: string, Lists: { Club: string, Hard: string } }
+
+local function rigInput(venue: KitVenue, case: Shapes.Case, anchors: RigTypes.Anchors): LaserEngine.RigInput
+	local layout = case.build()
+	return {
+		venue = venue.Id,
+		emitters = layout.emitters,
+		anchors = anchors,
+		rig = layout.rig,
+		names = Kit.LaserRigNames,
+		spans = case.spans,
+		shapes = ENGINE.Shapes,
+		tuning = TUNING,
+		barBeats = BAR_BEATS,
+		warn = warn,
+	}
+end
+
+local function rigOf(name: string, input: LaserEngine.RigInput): Rig
+	local outcome = LaserEngine.rig(input)
+	assert(outcome.ok, "the engine refused the venue " .. name)
+	return outcome.value
+end
+
+-- one EDM and one techno track of the venue's lists (the first of each, in list order)
+local function tracksOf(venue: KitVenue): { string }
+	local keys, taken = {}, {}
+	for _, list in { Kit.Sound.Playlists[venue.Lists.Club], Kit.Sound.Party[venue.Lists.Hard] } do
+		for _, key in list do
+			local techno = string.find(key, Kit.LaserTracks.TechnoMarker, 1, true) ~= nil
+			local genre = if techno then GENRE.Techno else GENRE.Edm
+			if TrackData[key] ~= nil and not taken[genre] then
+				taken[genre] = true
+				table.insert(keys, key)
+			end
+		end
+	end
+	return keys
+end
+
+-- the stadium's name in the checks' lines
+local STADIUM_NAME = "stadium today"
+local VENUES: { Venue } = {}
+do
+	local stadium, eclipse = Kit.ShowVenues.hanmadang, Kit.ShowVenues.eclipse
+	local eCase = CASES["ECLIPSE built"]
+	local eAnchors = eCase.build().anchors
+	local sRig = rigOf(STADIUM_NAME, LaserVenueInput.stadium(SeoulShowPlan, Kit, stadium.Id, warn))
+	local eRig = rigOf(eCase.name, rigInput(eclipse, eCase, eAnchors))
+	table.insert(VENUES, { id = stadium.Id, name = STADIUM_NAME, rig = sRig, keys = tracksOf(stadium) })
+	table.insert(VENUES, { id = eclipse.Id, name = eCase.name, rig = eRig, keys = tracksOf(eclipse) })
+end
+
+-- beam limits (items 1, 51 and 92): every shape's members are the layout's (the core for a roof shape), the most beams
+-- one lights its members' fan (1 for a one-beam shape)
+local ROOF: { [string]: boolean }, ONE_BEAM: { [string]: boolean } = {}, {}
+for shape in LaserVenueShapes.Roof do
+	ROOF[shape] = true
+end
+for shape in LaserVenueShapes.OneBeam do
+	ONE_BEAM[shape] = true
+end
+for _, venue in VENUES do
+	local layout, ok, shapes = venue.rig.layout, true, 0
+	for _, found in venue.rig.members do
+		shapes += 1
+		local atVenue = found.level == LEVEL.Venue
+		local want: { number } = if atVenue and ROOF[found.shape] then layout.core else layout.order
+		local most = 0
+		for _, i in want do
+			local _, n = LaserField.fanBeams(layout, i)
+			most = math.max(most, n)
+		end
+		if atVenue and ONE_BEAM[found.shape] then
+			most = math.min(most, 1)
+		end
+		ok = ok and table.concat(found.members, " ") == table.concat(want, " ") and found.perEmitter == most
+	end
+	check(ok and shapes > 0, `{venue.name}: every shape's members are the layout's, with its beams per laser`)
+end
+
+local CUE_PARAMS = CueMaps.params(Kit.ClubLife.Show.Cues)
+
+local function compile(venue: Venue, key: string): Engine
+	local analysis: ShowTypes.TrackAnalysis = TrackData[key]
+	local map = BeatMap.fromAnalysis(analysis)
+	assert(map.ok, "no beat map for " .. key)
+	local peaks: { number } = {}
+	for _, cue in TrackCues.fromAnalysis(analysis, CUE_PARAMS) do
+		local beat = if cue.peak then BeatMap.beatAt(map.value, cue.t) else nil
+		if beat ~= nil then
+			table.insert(peaks, beat)
+		end
+	end
+	local outcome = LaserEngine.compile({
+		rig = venue.rig,
+		analysis = analysis,
+		bpm = BeatMap.meanBpm(analysis) or 0,
+		peakBeats = peaks,
+		tracks = Kit.LaserTracks,
+		sections = ENGINE.Sections,
+		score = ENGINE.Score,
+		sweepBars = ENGINE.Score.ShapeBars.Default,
+	})
+	assert(outcome.ok, "compile refused " .. key)
+	return outcome.value
+end
+
+local function isBarStart(engine: Engine, beat: number): boolean
+	return table.find(engine.barStarts, beat) ~= nil
+end
+
+local function stepAt(engine: Engine, beat: number): LaserDraw.Step?
+	for _, step in engine.steps do
+		if beat >= step.startBeat and beat < step.endBeat then
+			return step
+		end
+	end
+	return nil
+end
+
+-- whether a beat is in a peak drop's burst bar
+local function inBurst(engine: Engine, step: LaserDraw.Step?, beat: number): boolean
+	return step ~= nil and step.star ~= nil and beat < engine.bars[step.startBar].endBeat
+end
+
+-- one track's measures over its samples
+type Measure = {
+	samples: number,
+	maxBeams: number,
+	overCap: number,
+	stillOver: number,
+	offBar: number,
+	epochOffBar: number,
+	epochMissed: number,
+	epochs: number,
+	badLayer: number,
+	breaks: number,
+	digest: { string },
+}
+-- a still run per beam: its direction, the beat it began and the hold it began under
+type Still = { dx: number, dy: number, dz: number, beat: number, hold: number }
+
+-- whether a lit beam keeps the clearance rule from its lens (a roof beam: one rising through a gap)
+local function keeps(rig: Rig, i: number, b: LaserEngine.BeamOut): boolean
+	local layout = rig.layout
+	local e = layout.emitters[i]
+	local p = e.position
+	local roof = b.z > p.z and LaserHeadroom.threads(layout.bounds, p, b.x, b.y, b.z)
+	return LaserHeadroom.holds(layout.bounds, p, b.x, b.y, b.z, e.stage, roof)
+end
+
+-- the frame's beams into the measure: the layers, the clearance, the holds and the frame's digest
+local function beamsInto(
+	m: Measure,
+	rig: Rig,
+	out: LaserEngine.Out,
+	beat: number,
+	hold: number,
+	runs: { [string]: Still }
+)
+	for i, beams in out.beams do
+		for k, b in beams do
+			local id = `{i}:{k}`
+			local run = runs[id]
+			local named = b.layer == LAYERS.Hero or (b.layer == LAYERS.Accent and out.accent ~= nil)
+			if b.lit ~= named then
+				m.badLayer += 1
+			end
+			if not b.lit then
+				runs[id] = nil
+			else
+				m.breaks += if keeps(rig, i, b) then 0 else 1
+				-- still means exactly the same direction (item 22): no tolerance
+				if run == nil or run.dx ~= b.dx or run.dy ~= b.dy or run.dz ~= b.dz then
+					runs[id] = { dx = b.dx, dy = b.dy, dz = b.dz, beat = beat, hold = hold }
+				elseif beat - run.beat > math.max(hold, run.hold) then
+					m.stillOver += 1
+					runs[id] = { dx = b.dx, dy = b.dy, dz = b.dz, beat = beat, hold = hold }
+				end
+				table.insert(m.digest, string.format("%d:%d:%.6f:%.6f:%.6f:%s", i, k, b.dx, b.dy, b.dz, b.colour))
+			end
+		end
+	end
+end
+
+local function measure(venue: Venue, engine: Engine): Measure
+	local m: Measure = {
+		samples = 0,
+		maxBeams = 0,
+		overCap = 0,
+		stillOver = 0,
+		offBar = 0,
+		epochOffBar = 0,
+		epochMissed = 0,
+		epochs = 0,
+		badLayer = 0,
+		breaks = 0,
+		digest = {},
+	}
+	local runs: { [string]: Still } = {}
+	local lastShapes: string? = nil
+	local lastEpoch: number? = nil
+	local ctx: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = false, force = nil }
+	local beat = engine.barStarts[1]
+	while beat < engine.endBeat do
+		ctx.beat = beat
+		local out = LaserEngine.evaluate(engine, ctx, nil)
+		local step = stepAt(engine, beat)
+		m.samples += 1
+		m.maxBeams = math.max(m.maxBeams, out.lit)
+		if out.lit > venue.rig.cap and not inBurst(engine, step, beat) then
+			m.overCap += 1
+		end
+		local hold = (if step ~= nil then step.holdBars else ENGINE.Score.HoldBars.Edm) * BAR_BEATS
+		beamsInto(m, venue.rig, out, beat, hold, runs)
+		local burstTurn = step ~= nil and step.star ~= nil and beat == engine.bars[step.startBar].startBeat + 1
+		local onBar = isBarStart(engine, beat)
+		local shapes = `{out.hero or ""}|{out.accent or ""}`
+		local changed = out.hero ~= nil and lastShapes ~= nil and shapes ~= lastShapes
+		if changed and not onBar and not burstTurn then
+			m.offBar += 1
+		end
+		local mayChange = onBar or burstTurn
+		if lastEpoch ~= nil and out.epoch ~= lastEpoch then
+			m.epochs += 1
+			m.epochOffBar += if mayChange then 0 else 1
+		elseif changed and mayChange then
+			-- the shapes changed (on a bar line or at the burst's turn) with the epoch held
+			m.epochMissed += 1
+		end
+		if out.hero ~= nil then
+			lastShapes = shapes
+		end
+		lastEpoch = out.epoch
+		beat += STEP_BEATS
+	end
+	return m
+end
+
+local function named(list: { string }): string
+	return if #list == 0 then "" else " (" .. table.concat(list, "; ") .. ")"
+end
+
+for _, venue in VENUES do
+	local bad = { cap = {}, still = {}, bar = {}, epoch = {}, layer = {}, clear = {}, same = {} }
+	local maxBeams = 0
+	for _, key in venue.keys do
+		local engine = compile(venue, key)
+		local m = measure(venue, engine)
+		maxBeams = math.max(maxBeams, m.maxBeams)
+		if m.overCap > 0 then
+			table.insert(bad.cap, `{key} ({m.overCap})`)
+		end
+		if m.stillOver > 0 then
+			table.insert(bad.still, `{key} ({m.stillOver})`)
+		end
+		if m.offBar > 0 then
+			table.insert(bad.bar, `{key} ({m.offBar})`)
+		end
+		if m.epochOffBar > 0 or m.epochMissed > 0 or m.epochs == 0 then
+			table.insert(
+				bad.epoch,
+				`{key} ({m.epochOffBar} where the shapes may not change, {m.epochMissed} missed, {m.epochs} changes)`
+			)
+		end
+		if m.badLayer > 0 then
+			table.insert(bad.layer, `{key} ({m.badLayer})`)
+		end
+		if m.breaks > 0 then
+			table.insert(bad.clear, `{key} ({m.breaks})`)
+		end
+		local again = measure(venue, compile(venue, key))
+		if table.concat(again.digest, ";") ~= table.concat(m.digest, ";") or #m.digest == 0 then
+			table.insert(bad.same, key)
+		end
+		print(
+			`INFO {venue.name} {key}: {engine.genre}, {m.samples} frames, {#m.digest} lit beam samples, {m.epochs} epoch changes`
+		)
+	end
+	print(`INFO {venue.name}: most beams lit at once {maxBeams}, cap {venue.rig.cap}`)
+	check(#venue.keys == 2, `{venue.name}: one EDM and one techno track are checked ({table.concat(venue.keys, ", ")})`)
+	check(#bad.cap == 0, `{venue.name}: beams lit at once stay within the cap outside a burst{named(bad.cap)}`)
+	check(#bad.clear == 0, `{venue.name}: every lit beam keeps the crowd's clearance and the rig{named(bad.clear)}`)
+	check(#bad.still == 0, `{venue.name}: no beam stays still past its genre's hold{named(bad.still)}`)
+	check(#bad.bar == 0, `{venue.name}: shapes change only on bar lines (the burst's turn aside){named(bad.bar)}`)
+	check(#bad.epoch == 0, `{venue.name}: the epoch changes only where and wherever the shapes do{named(bad.epoch)}`)
+	check(#bad.layer == 0, `{venue.name}: every lit beam names its layer and every dark one none{named(bad.layer)}`)
+	check(
+		#bad.same == 0,
+		`{venue.name}: two compiles of a track give the same frames (no random draw){named(bad.same)}`
+	)
+end
+
+-- the flash cap (item 61) and a force's epoch, on the stadium's first track
+do
+	local venue = VENUES[1]
+	local key = venue.keys[1]
+	local engine = compile(venue, key)
+	local flashes, refused = 0, 0
+	local calm: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = true, force = nil }
+	local plain: LaserEngine.Context = { beat = 0, songTime = 0, reduceMotion = false, force = nil }
+	local function never(_: number): boolean
+		return false
+	end
+	local beat = engine.barStarts[1]
+	while beat < engine.endBeat do
+		calm.beat, plain.beat = beat, beat
+		for _, beams in LaserEngine.evaluate(engine, calm, nil).beams do
+			for _, b in beams do
+				flashes += if b.flash then 1 else 0
+			end
+		end
+		for _, beams in LaserEngine.evaluate(engine, plain, never).beams do
+			for _, b in beams do
+				refused += if b.flash then 1 else 0
+			end
+		end
+		beat += STEP_BEATS
+	end
+	check(flashes == 0, `REDUCE MOTION: no beam flashes on {key} ({flashes})`)
+	check(refused == 0, `a flash gate that refuses every onset leaves no beam flashing on {key} ({refused})`)
+	local onsets: { ShowTypes.Onset } = {}
+	local n = LaserEngine.onsets(engine, engine.barStarts[1], engine.endBeat, function(b: number): number
+		return b
+	end, 1, onsets)
+	local ordered = true
+	for k = 2, #onsets do
+		ordered = ordered and onsets[k].time >= onsets[k - 1].time
+	end
+	check(n == #onsets and ordered, `the onsets come in time order in the flash guard's form ({n} on {key})`)
+
+	-- a force from a downbeat to a later one: its shape throughout, a new epoch at its start, the plan's own at its end
+	local forced = engine.forced[LaserDraw.key(LEVEL.Venue, LaserNames.Shape.Sweep)]
+	local at, untilBeat = engine.barStarts[3], engine.barStarts[5]
+	local force: LaserEngine.Force =
+		{ level = LEVEL.Venue, shape = LaserNames.Shape.Sweep, atBeat = at, untilBeat = untilBeat }
+	local probe: LaserEngine.Context = { beat = at - STEP_BEATS, songTime = 0, reduceMotion = false, force = force }
+	local before = LaserEngine.evaluate(engine, probe, nil).epoch
+	probe.beat = at
+	local startOut = LaserEngine.evaluate(engine, probe, nil)
+	local during, startEpoch = startOut.hero, startOut.epoch
+	probe.beat = untilBeat - STEP_BEATS
+	local lastEpoch = LaserEngine.evaluate(engine, probe, nil).epoch
+	probe.beat = untilBeat
+	local afterEpoch = LaserEngine.evaluate(engine, probe, nil).epoch
+	probe.force = nil
+	local planEpoch = LaserEngine.evaluate(engine, probe, nil).epoch
+	check(forced ~= nil and during == forced.shape, "a force draws its shape from its downbeat")
+	check(
+		startEpoch ~= before and lastEpoch == startEpoch and afterEpoch ~= startEpoch and afterEpoch == planEpoch,
+		"a force's start and end move the epoch, constant between, the plan's own after"
+	)
+end
+
+for reason, n in warned do
+	print(`INFO warned {n}x: {reason}`)
+end
+print(`{passed} passed, {failed} failed`)
+if failed > 0 then
+	error(`{failed} tests failed`)
+end

@@ -3,7 +3,7 @@
 local Types = require("../PreparedSceneData")
 local Family = require("../Show/FamilyDataTypes")
 local deepFreeze = require("./Freeze")
-local scene1: Family.SceneData = require("./SharedFamilyScene34216ffae97b4304")
+local scene1: Family.SceneData = require("./SharedFamilyScene9a7073fa894399a2")
 local scene2: Family.SceneData = {
 	["breathingCrown"] = {
 		["depth"] = 0.47499999999999998,
@@ -65,7 +65,7 @@ local scene3: Family.SceneData = {
 		["start"] = 0.34999999999999998,
 	},
 }
-local scene4: Family.SceneData = require("./SharedFamilyScene46073cfc4eb28f02")
+local scene4: Family.SceneData = require("./SharedFamilySceneb93ada6fe68fb4ca")
 local scene5: Family.SceneData = {
 	["breathingCrown"] = {
 		["depth"] = 0.45000000000000001,
@@ -114,11 +114,11 @@ local scene5: Family.SceneData = {
 }
 local scene6: Family.SceneData = require("./SharedFamilyScene2be8d6b015dadc70")
 local scene7: Family.SceneData = require("./SharedFamilySceneda8f4c53cb9d6412")
-local scene8: Family.SceneData = require("./SharedFamilyScene77b14e546cf67cbd")
+local scene8: Family.SceneData = require("./SharedFamilyScene253ba6f6f5eb4a27")
 local scene9: Family.SceneData = require("./SharedFamilyScened4f26cfaef5e6ef3")
 local scene10: Family.SceneData = require("./SharedFamilyScene9cee01b7b76d8c50")
-local scene11: Family.SceneData = require("./SharedFamilyScenef745665bc0ea4a87")
-local scene12: Family.SceneData = require("./SharedFamilyScenee46c64b1db05e24a")
+local scene11: Family.SceneData = require("./SharedFamilyScenea40ed0e582451de9")
+local scene12: Family.SceneData = require("./SharedFamilyScenebf749f050ae6328b")
 local scene13: Family.SceneData = { ["hold"] = true }
 local scene14: Family.SceneData = {
 	["radialCrown"] = {
@@ -132,7 +132,7 @@ local scene14: Family.SceneData = {
 		["worst"] = 0.50398367095387908,
 	},
 }
-local scene15: Family.SceneData = require("./SharedFamilyScene9e8f1e07f0b6dc0d")
+local scene15: Family.SceneData = require("./SharedFamilySceneeff092bca5f6c121")
 local scene16: Family.SceneData = { ["hold"] = true }
 local scenes: { [string]: Family.SceneData } = {
 	["afterglow"] = scene1,

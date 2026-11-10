@@ -1,23 +1,30 @@
 --!strict
--- One venue's DJ swaps under way (brief 46 items 25 and 27): the DJ coming up sets off the walk's length before the track
--- change, the DJ going leaves at the change, and the one takes the other's counter. Pure Luau: every Roblox call goes
--- through the adapters, so the offline test (studio/club/tests/djswaps.luau) drives it with fakes. No module state.
+-- One venue's DJ swaps under way (brief 46 items 25 and 27, brief 53 item 14): the DJ coming up sets off the walk's length
+-- before the track change, the DJ going leaves at the change, and the one takes the other's stand. Pure Luau: every Roblox
+-- call goes through the adapters, so the offline test (studio/club/tests/djswaps.luau) drives it with fakes. No module
+-- state.
 --
 --   DjSwaps.REASON
 --   DjSwaps.new(o) -> Swaps
 --   Swaps.trackChanged()         -- the show's next play started: its swap's DJ going leaves now
 --   Swaps.clock(left, now)       -- each tick: left, the seconds to the next track's start, nil while unknown; now, seconds
---   Swaps.onCounter(cast) -> boolean -- whether hype DJ cast stands at its counter now
+--   Swaps.onCounter(cast) -> boolean -- whether hype DJ cast stands at its stand now
+--   Swaps.slotOf(cast) -> (number?, number?) -- the slot hype DJ cast stands at now and the set it stands at, nil off stage
+--   Swaps.setChanged(set)        -- the DJs on stage have set off for set: the stage, and each of them, stands there now
 --   Swaps.stop()                 -- ends everything: no adapter is called after, and a door held is let go
 --
+-- The sets: each DJ at a stand stands at one of the venue's DJ sets (o.set at the start; each setChanged moves them all).
+-- The DJ going walks down from the set it stands at; the DJ coming up walks to the set o.setOf gives for the later of its
+-- swap's play and the play now, the set the stage stands at when it steps in. A set change between its setting off and
+-- its arrival (two changes inside one walk up) leaves it at the set it walked to, warned once.
 -- The swap into play t (DjRoster.change):
 --   the DJ coming up sets off when left <= the walk to its ready point / its body's speed, and any wait for the door; if the
 --   change comes first (a skip, or no next start published), it sets off at the change;
 --   it walks to its ready point (DjSwapRoute's Path.ready), and if the change has not come it stands there with its act on;
 --   it walks back to its spot (warned once) when no change is coming: the next start moved beyond the lead, or the start has
 --   been unknown or past for the lead's seconds. It sets off again once the next start is beyond the lead, or at a change.
---   at the change the DJ going walks down to the spot the other left, and the one coming walks onto the counter.
---   Arriving restarts a DJ's act (adapters.settle); the one coming first takes a move no DJ at a counter uses
+--   at the change the DJ going walks down to the spot the other left, and the one coming walks onto the stand.
+--   Arriving restarts a DJ's act (adapters.settle); the one coming first takes a move no DJ at a stand uses
 --   (adapters.pickAct).
 -- One swap runs at a time: a change while a swap is under way waits, and its swap starts, change passed, as that one ends.
 -- The walks are the server's (adapters.walk: DjSwapWalk along the route's points), so the timing is exact and no walk fails.
@@ -38,6 +45,7 @@ type Path = DjSwapRoute.Path
 DjSwaps.REASON = table.freeze({
 	NO_SPEED = "a swapping DJ's body has no walk speed: it arrives at once, setting off at the change",
 	NO_CHANGE = "no track change came for the DJ waiting at its ready point: it walks back to its spot",
+	LEFT_SET = "a DJ coming up reached a set the stage had left: it stands there",
 })
 
 export type Adapters<Body> = {
@@ -56,8 +64,8 @@ export type Adapters<Body> = {
 	releaseDoor: () -> (),
 	warn: (message: string) -> (),
 }
--- paths[slot][spot]: DJ up to that slot's counter from that waiting spot, and back
-export type Ways = { [number]: { [number]: { up: Path, down: Path } } }
+-- ways[set][slot][spot]: DJ up to that slot's stand at that set from that waiting spot, and back
+export type Ways = { [number]: { [number]: { [number]: { up: Path, down: Path } } } }
 export type Opts<Body> = {
 	id: string, -- the venue's id, in warnings
 	start: number, -- the play the bodies stand for (DjRoster.at)
@@ -65,7 +73,9 @@ export type Opts<Body> = {
 	onHype: number,
 	bodies: { [number]: Body }, -- by cast index
 	ways: Ways,
-	standYaw: { [number]: number }, -- by slot
+	set: number, -- the set the stage stands at for the start
+	setOf: (play: number) -> number, -- the set the stage stands at for a play
+	standYaw: { [number]: number }, -- by set: the way its DJs face
 	spotYaw: { [number]: number }, -- by spot
 	doorTime: number, -- seconds a held door takes to swing and settle
 	adapters: Adapters<Body>,
@@ -74,13 +84,16 @@ export type Swaps = {
 	trackChanged: () -> (),
 	clock: (left: number?, now: number) -> (),
 	onCounter: (cast: number) -> boolean,
+	slotOf: (cast: number) -> (number?, number?),
+	setChanged: (set: number) -> (),
 	stop: () -> (),
 }
 
 type Swap = {
 	change: DjRoster.Change,
+	set: number, -- the set the DJ coming up walks to
 	up: Path,
-	down: Path,
+	down: Path, -- up reversed: the DJ coming up's way back
 	changed: boolean, -- the track change has come
 	ready: boolean, -- the DJ coming up stands on its ready point
 	comingIn: boolean,
@@ -97,9 +110,10 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 	local current: Swap? = nil
 	local stopped = false
 	local warned: { [string]: boolean } = {}
-	local counters: { [number]: boolean } = {}
+	local counters: { [number]: number } = {} -- each hype DJ at a stand: its slot
+	local standSet: { [number]: number } = {} -- and the set it stands at
 	for _, seat in DjRoster.at(o.start, o.hype, o.onHype).on do
-		counters[seat.cast] = true
+		counters[seat.cast], standSet[seat.cast] = seat.slot, o.set
 	end
 	local door = DoorHold.new(ad.holdDoor, ad.releaseDoor)
 	local leadPlay, lead = 0, 0
@@ -185,8 +199,11 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 				table.insert(others, o.bodies[cast])
 			end
 			ad.pickAct(body, others)
-			counters[s.change.coming] = true
-			ad.settle(body, o.standYaw[s.change.slot])
+			counters[s.change.coming], standSet[s.change.coming] = s.change.slot, s.set
+			if o.setOf(played) ~= s.set then
+				warnOnce(DjSwaps.REASON.LEFT_SET)
+			end
+			ad.settle(body, o.standYaw[s.set])
 			s.comingIn = true
 			tryFinish(s)
 		end)
@@ -194,8 +211,10 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 
 	local function leave(s: Swap)
 		local body = o.bodies[s.change.going]
-		counters[s.change.going] = nil
-		walk(body, s.down, 1, #s.down.points, function()
+		local from = standSet[s.change.going]
+		counters[s.change.going], standSet[s.change.going] = nil, nil
+		local down = o.ways[from][s.change.slot][s.change.spot].down
+		walk(body, down, 1, #down.points, function()
 			ad.settle(body, o.spotYaw[s.change.spot])
 			s.goingIn = true
 			tryFinish(s)
@@ -204,9 +223,11 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 
 	local function begin(track: number)
 		local c = DjRoster.change(track, o.hype, o.onHype)
-		local way = o.ways[c.slot][c.spot]
+		local set = o.setOf(math.max(track, played))
+		local way = o.ways[set][c.slot][c.spot]
 		local s: Swap = {
 			change = c,
+			set = set,
 			up = way.up,
 			down = way.down,
 			changed = played >= track,
@@ -226,7 +247,7 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 			if s.changed then
 				stepIn(s)
 			else
-				ad.settle(o.bodies[c.coming], o.standYaw[c.slot])
+				ad.settle(o.bodies[c.coming], o.standYaw[set])
 			end
 		end)
 	end
@@ -253,7 +274,7 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 	local function leadOf(track: number): number
 		if leadPlay ~= track then
 			local c = DjRoster.change(track, o.hype, o.onHype)
-			local up = o.ways[c.slot][c.spot].up
+			local up = o.ways[o.setOf(track)][c.slot][c.spot].up
 			local speed = speedOf(o.bodies[c.coming])
 			leadPlay = track
 			if speed < math.huge then
@@ -321,7 +342,15 @@ function DjSwaps.new<Body>(o: Opts<Body>): Swaps
 			end
 		end,
 		onCounter = function(cast: number): boolean
-			return counters[cast] == true
+			return counters[cast] ~= nil
+		end,
+		slotOf = function(cast: number): (number?, number?)
+			return counters[cast], standSet[cast]
+		end,
+		setChanged = function(set: number)
+			for cast in counters do
+				standSet[cast] = set
+			end
 		end,
 		stop = function()
 			if stopped then

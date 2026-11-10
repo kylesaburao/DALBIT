@@ -81,7 +81,7 @@ Check = tuple[bool, str]
 # --- the audience floor's pattern (answer 58) ----------------------------------------------------------------------
 RING_PITCH = 7.0          # a warm line every 23 studs: a few metres, so the rings read across a 444-stud floor
 BAND_W = 0.6              # a band 2 studs wide: a stride's width, warm against the BlackStone at a distance
-FIRST_BAND_R = dims.STAGE_R + RING_PITCH   # the first band one pitch out from the stage's base
+FIRST_BAND_R = dims.FLOOR_BAND_ANCHOR_R + RING_PITCH   # the first band one pitch out from the bands' anchor
 LAST_BAND_CLEAR = RING_PITCH / 2           # the last band ends at least half a pitch inside the audience floor's edge
 BAND_FACETS = dims.STAGE_FACETS            # each band piece spans two of the floor edge's facets
 JOINT_EVERY = dims.RING_FACETS // BAND_FACETS   # a radial joint on every second facet line: where band pieces meet
@@ -502,13 +502,14 @@ def _bands(out: _Out, keepouts: Sequence[Polygon]) -> None:
 
 
 def _joints(out: _Out, keepouts: Sequence[Polygon]) -> None:
-    """The radial joints from the stage's base to the audience floor's edge, on every JOINT_EVERY-th facet line."""
+    """The radial joints from the podium's base (dims.PODIUM_R) to the audience floor's edge, on every JOINT_EVERY-th
+    facet line."""
     ctx = out.ctx
     end = _apothem(dims.AUDIENCE_R, dims.RING_FACETS)   # inside the edge's facets on either side of the line
     for j in range(dims.RING_FACETS // JOINT_EVERY):
         deg = dims.RING_PHASE + j * JOINT_EVERY * dims.BAY_DEG
         style = Style(F_JOINT, out.house(ROLE_JOINT, j + 1, AT_AUDIENCE), rows.FLAG_DECOR)
-        a, b = _polar(ctx, dims.STAGE_R, deg), _polar(ctx, end, deg)
+        a, b = _polar(ctx, dims.PODIUM_R, deg), _polar(ctx, end, deg)
         b = _add(b, _unit(_sub(a, b)), STEP)   # a step short of the edge, out of any field tile's end plane
         _inlay(out, a, b, ctx.studs(JOINT_W), LINE_LAYER, style, keepouts)
 

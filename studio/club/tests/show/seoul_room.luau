@@ -1,19 +1,17 @@
 --!strict
 -- Offline tests for the Seoul 2100 stadium's room builder (studio/club/client/SeoulRoom.luau) on the real generated
--- data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit: one projector per laser
--- row with the row's binding key, the data's beam count, its azimuth's share of a turn and its half of the bowl;
--- the ArchDomains rows then the Towers.ArchDomains rows as domains, then the bars' ring and the reveals' last, the rows'
+-- data, studio/services/ReplicatedStorage/DalbitShared/SeoulShowPlan.luau, and the house Kit: no laser projectors, as the
+-- laser engine draws the stadium's lasers, and the room's laser engine (laserHost) over the stadium's venue
+-- (LaserVenueInput); the ArchDomains rows then the Towers.ArchDomains rows as domains, then the bars' ring and the reveals' last, the rows'
 -- and the bars' ranks and senses unchanged by them; the fixtures (one RoomLed fixture per domain, each bar's BindingKey its
 -- azimuth-order sample); the keys (each reveal's BindingKey its azimuth-order sample, the washes' and the cabinets'); every
 -- scene's arch row moving RoomLed's levels for the rig's, the bars' and the reveals' domains on a real session's frames; a
 -- forced scene reaching the frame's room row and clearing back to the plan; the strips' level passing the knee at a real
 -- track's biggest energy, which itself never does; the blasts' emitters (StadiumBlastsPlan) and no haze zones; every
--- Kit-sourced value (the rows but their lasers, semantic, flash, beats a bar, the families' params but the lasers' looks'
--- tuning) ECLIPSE's own, as EclipseRoom builds them over the house Plan; the stadium's own laser rows and tuning (each
--- scene's onsets ECLIPSE's, every ray inside the renderer's domain, the roof looks well up in every class's window but Down's, which hangs under its ring and stops at level,
--- the quiet scenes more lit than ECLIPSE's); and the venue's RoomShow
--- compiling on a logged stadium track through the venue session (VenueTrack) with no warning, its lasers evaluating
--- every projector's rays in a cue with a row and its atmosphere off. The session's heads are ECLIPSE's (EclipseManifest
+-- Kit-sourced value (the rows, semantic, flash, beats a bar, every family's params) ECLIPSE's own, as EclipseRoom builds
+-- them over the house Plan; and the venue's RoomShow compiling on a logged stadium track through the venue session
+-- (VenueTrack) with no warning, its laser flash onsets the laser engine's for the track (LaserHost.onsets) and its
+-- atmosphere off. The session's heads are ECLIPSE's (EclipseManifest
 -- over the house Plan): the room reads only their score's cues and their flash onsets, and the stadium heads' config
 -- over its own manifest is the runner's. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/seoul_room.luau kit studio/npc/tests/kit.luau
@@ -36,11 +34,8 @@ local VenueLevel = require("../../client/VenueLevel")
 local VenueStep = require("../../client/VenueStep")
 local VenueTrack = require("../../client/VenueTrack")
 local ArchFields = require("../../client/Show/ArchFields")
-local LaserScan = require("../../client/LaserScan")
-local Lasers = require("../../client/Show/Lasers")
+local LaserHost = require("../../client/Show/Laser/LaserHost")
 local RoomTypes = require("../../client/Show/RoomTypes")
-local ShowNames = require("../../client/Show/ShowNames")
-local VenueBeams = require("../../client/VenueBeams")
 local RaveBuses = require("../../client/RaveBuses")
 local RoomLed = require("../../client/RoomLed")
 local ClubWarn = require("../../client/ClubWarn")
@@ -49,34 +44,13 @@ local kitSrc, stubsHostSrc = ...
 local Kit, Plan = require("../KitShim")(kitSrc, stubsHostSrc)
 
 local TOL = 1e-9
-local LASERS = 72
 local BARS = 24
-local REVEALS = 10
+-- one reveal per DJ set (brief 53)
+local REVEALS = #SeoulPlan.Production.Spots.Sets
 local WASHES = 24
 local CABINETS = 8
 -- seconds past a frame's song time the levels are compared at: not whole beats, so a beat look isn't sampled in phase
 local LEVEL_TIMES = { 0, 1.3, 2.9, 4.7, 7.1, 11.3 }
-local DEGREES_A_TURN = 360 -- the data's Azimuth is degrees; its share of a turn is the projector's coordinate
--- degrees of elevation a roof look stays over: at 15 and up a beam lands on the roof's underside from any lens (the
--- item 39 survey's grid over the roof part rows)
-local ROOF_MIN_DEGREES = 15
--- the laser tuning the stadium keeps from ECLIPSE: its pulse timings and levels, so the flash plan's laser onsets and
--- what a pulse does stay ECLIPSE's
-local KEPT_LASER_PARAMS = {
-	"fadeBeats",
-	"floor",
-	"peak",
-	"gateStepBeats",
-	"gateWidthBeats",
-	"stabAttackBeats",
-	"stabDecayBeats",
-	"heartbeatSpacingBeats",
-	"chaseGroupSize",
-	"calmShare",
-	"onsetPriority",
-}
--- the rig's beats sampled per cue: past the cue's edge fade, on and off the beat
-local SAMPLE_BEATS, SAMPLE_STEP, CUE_BEATS = 320, 0.1, 64
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
@@ -96,12 +70,6 @@ end
 local function eq(a: unknown, b: unknown, what: string)
 	if a ~= b then
 		error(string.format("%s: expected %s, got %s", what, tostring(b), tostring(a)), 2)
-	end
-end
-
-local function near(a: number, b: number, what: string)
-	if math.abs(a - b) > TOL then
-		error(string.format("%s: expected %.12g, got %.12g", what, b, a), 2)
 	end
 end
 
@@ -146,84 +114,18 @@ test("the build warns nothing", function()
 	eq(#said, 0, "warnings (" .. table.concat(said, "; ") .. ")")
 end)
 
-test("one projector per laser row: its binding key, the data's beams, its azimuth's turn share and half", function()
-	local rows = laserRows()
-	eq(#rows, LASERS, "laser rows")
-	local projectors = ROOM.lasers.projectors
-	eq(#projectors, LASERS, "projectors")
-	local sides = { [-1] = 0, [1] = 0 }
-	for k, row in rows do
-		local p = projectors[k]
-		eq(p.id, row.BindingKey, "projector " .. k .. " id")
-		eq(p.rayCount, P.LaserBeams, row.BindingKey .. " rays")
-		near(p.coordinate, row.Azimuth / DEGREES_A_TURN, row.BindingKey .. " coordinate")
-		eq(p.side, if p.coordinate < 1 / 2 then -1 else 1, row.BindingKey .. " side")
-		sides[p.side] += 1
-	end
-	eq(sides[-1], LASERS / 2, "projectors in the first half")
-	eq(sides[1], LASERS / 2, "projectors in the second half")
+test("no laser projectors: the room's lasers are the laser engine's, its host over the stadium's venue", function()
+	eq(#ROOM.lasers.projectors, 0, "projectors")
+	local host = ROOM.laserHost
+	assert(host ~= nil, "the room has a laser engine")
+	eq(host.input.venue, SeoulRoom.Venue, "the host's venue")
+	eq(#host.input.emitters, #laserRows(), "an emitter per laser row")
+	eq(host.built, false, "the build builds no engine record yet")
 end)
 
 local TOWER_ROWS = SeoulPlan.Towers.ArchDomains
 local RIG = #P.ArchDomains
 local PATHS = RIG + #TOWER_ROWS -- the rig's and the towers' domains, ahead of the two rings
-
--- each pylon's towers given and the laser rows' Wall and Speaker places, checked against perTower
-local function checkTowers(projectors: { RoomTypes.Projector }, perTower: number)
-	local byId: { [string]: RoomTypes.Projector } = {}
-	for _, p in projectors do
-		byId[p.id] = p
-	end
-	local aims = P.Names.LaserAim
-	local places: { [number]: number } = {}
-	local drawn = 0
-	for _, row in laserRows() do
-		local p = byId[row.BindingKey]
-		local place = 0
-		if row.Aim == aims.Wall or row.Aim == aims.Speaker then
-			place = (places[row.Pylon] or 0) + 1
-			places[row.Pylon] = place
-		end
-		local draws = place >= 1 and place <= perTower
-		eq(p.tower, if draws then row.Pylon else nil, row.BindingKey .. "'s tower")
-		eq(p.rayCount, P.LaserBeams, row.BindingKey .. "'s beams")
-		drawn += if draws then 1 else 0
-	end
-	eq(drawn, perTower * #P.Pylons, "the lasers that draw a shape")
-end
-
-test("the quiet scenes are calm rows, off the hard scenes' rapid, and rapid_fire mirrors", function()
-	local calm = { "Void", "Nocturne", "Afterglow", "Rest", "Orbit" }
-	local isCalm: { [string]: boolean } = {}
-	for _, scene in calm do
-		isCalm[scene] = true
-	end
-	local show = Kit.ShowVenues.hanmadang.Show
-	for scene, row in show.Rooms do
-		eq(row.laser.calm == true, isCalm[scene] == true, scene .. "'s calm")
-		if isCalm[scene] == true then
-			eq(row.laser.rapid, nil, scene .. "'s rapid")
-		end
-	end
-	eq(show.Lasers.patterns.fireRelationship, RoomNames.Relationship.Mirrored, "rapid_fire's relationship")
-end)
-
-test("tower shapes: Kit's perTower of each tower's Wall and Speaker lasers draw, one value moves it", function()
-	local show = Kit.ShowVenues.hanmadang.Show
-	checkTowers(ROOM.lasers.projectors, show.TowerShapes.perTower)
-	-- the same Kit with every one of a tower's four
-	local shapes = table.clone(show.TowerShapes)
-	shapes.perTower = 4
-	local nextShow = table.clone(show)
-	nextShow.TowerShapes = shapes
-	local nextVenue = table.clone(Kit.ShowVenues.hanmadang)
-	nextVenue.Show = nextShow
-	local venues = table.clone(Kit.ShowVenues)
-	venues.hanmadang = nextVenue
-	local nextKit: any = table.clone(Kit)
-	nextKit.ShowVenues = venues
-	checkTowers(SeoulRoom.build(SeoulPlan, nextKit, collect).lasers.projectors, shapes.perTower)
-end)
 
 test("the domains are the ArchDomains rows, the tower rows, then the bars' ring, then the reveals'", function()
 	local domains = ROOM.arch.domains
@@ -372,134 +274,25 @@ test("the emitters are the blasts plan's: the jets round the bowl and one confet
 	eq(ROOM.events.emitters[F.Sparks], nil, "sparks")
 end)
 
-test("every Kit-sourced value but the laser rows and looks' tuning is ECLIPSE's", function()
+test("every Kit-sourced value is ECLIPSE's", function()
 	for scene, row in ECLIPSE_ROWS do
 		local own = ROWS[scene]
 		assert(own ~= nil, tostring(scene) .. ": no row")
 		same(own.arch, row.arch, tostring(scene) .. " arch")
 		same(own.atmosphere, row.atmosphere, tostring(scene) .. " atmosphere")
 		same(own.events, row.events, tostring(scene) .. " events")
+		same(own.laser, row.laser, tostring(scene) .. " laser")
 	end
 	for scene in ROWS do
 		assert(ECLIPSE_ROWS[scene] ~= nil, tostring(scene) .. ": no row in ECLIPSE")
 	end
-	local own: { [string]: unknown } = ROOM.lasers.params :: any
-	local theirs: { [string]: unknown } = ECLIPSE.lasers.params :: any
-	for _, field in KEPT_LASER_PARAMS do
-		eq(own[field], theirs[field], "laser params " .. field)
-	end
+	same(ROOM.lasers.params, ECLIPSE.lasers.params, "laser params")
 	same(ROOM.semantic, ECLIPSE.semantic, "semantic")
 	same(ROOM.arch.params, ECLIPSE.arch.params, "arch params")
 	same(ROOM.events.params, ECLIPSE.events.params, "event params")
 	same(ROOM.flash, ECLIPSE.flash, "flash")
 	eq(ROOM.flashTolerance, ECLIPSE.flashTolerance, "flash tolerance")
 	eq(ROOM.beatsPerBar, ECLIPSE.beatsPerBar, "beats a bar")
-end)
-
--- a beat's own number as its time, for comparing onsets by beat
-local function beatOf(beat: number): number
-	return beat
-end
-
-test("each scene's laser onsets fall on ECLIPSE's beats, so the flash plan's laser requests hold", function()
-	for scene, row in ROWS do
-		local theirs = ECLIPSE_ROWS[scene]
-		local a: { RoomTypes.Onset }, b: { RoomTypes.Onset } = {}, {}
-		Lasers.onsets(row.laser, ROOM.lasers.params, 0, CUE_BEATS, beatOf, a)
-		Lasers.onsets(theirs.laser, ECLIPSE.lasers.params, 0, CUE_BEATS, beatOf, b)
-		eq(#a, #b, tostring(scene) .. " onsets")
-		for i, onset in a do
-			near(onset.time, b[i].time, tostring(scene) .. " onset " .. i)
-		end
-	end
-end)
-
--- calls visit(scene, frame, ray) for every ray of every stadium scene over a cue's sampled beats
-local function everyRay(visit: (scene: string, projector: RoomTypes.Projector, ray: RoomTypes.LaserRay) -> ())
-	local made = Lasers.new(ROOM.lasers.projectors)
-	assert(made.ok, "the rig")
-	local rig = made.value
-	local byId: { [string]: RoomTypes.Projector } = {}
-	for _, p in ROOM.lasers.projectors do
-		byId[p.id] = p
-	end
-	for scene, row in ROWS do
-		for k = 0, SAMPLE_BEATS do
-			local beat = k * SAMPLE_STEP
-			local ok = Lasers.evaluate(rig, row.laser, {
-				songTime = beat,
-				beat = beat,
-				beatSeconds = 1,
-				cueStartBeat = 0,
-				cueEndBeat = CUE_BEATS,
-				variation = 1,
-				accent = RoomNames.Accent.AccentA,
-				allAccent = false,
-				energy = 1,
-				reduceMotion = false,
-				flashMaxRate = 2,
-			}, ROOM.lasers.params)
-			assert(ok, tostring(scene) .. " didn't evaluate")
-			for _, frame in Lasers.frames(rig) do
-				for _, ray in frame.rays do
-					visit(scene, byId[frame.projectorId], ray)
-				end
-			end
-		end
-	end
-end
-
-test("every stadium row keeps every ray inside the renderer's domain", function()
-	everyRay(function(scene: string, projector: RoomTypes.Projector, ray: RoomTypes.LaserRay)
-		assert(ray.valid, tostring(scene) .. " " .. projector.id .. ": a ray left the domain, so it went dark")
-	end)
-end)
-
-test("the roof looks stay well up in the windows that rise, and a scene plays one", function()
-	local beams = VenueBeams.of(Kit.ShowVenues.hanmadang, ClubWarn.new("seoul_room", collect))
-	local classes = VenueBeams.laserScan(beams)
-	assert(classes ~= nil, "no scan windows")
-	local least = math.rad(ROOF_MIN_DEGREES)
-	local lowestLow = math.rad(-15) -- at or under any lens's lowest aim at the wall
-	local roofScenes = 0
-	for _, row in ROWS do
-		if row.laser.look == RoomNames.LaserLook.RoofSweep then
-			roofScenes += 1
-		end
-	end
-	assert(roofScenes > 0, "no scene plays the roof look")
-	everyRay(function(scene: string, _projector: RoomTypes.Projector, ray: RoomTypes.LaserRay)
-		if ROWS[scene].laser.look == RoomNames.LaserLook.RoofSweep then
-			for _, window in { classes.out, classes.inward } do
-				assert(LaserScan.pitch(window, lowestLow, ray.y) >= least - TOL, tostring(scene) .. " under the roof")
-			end
-		end
-	end)
-end)
-
-test("the stadium's rays are coloured but on a hit; ECLIPSE's params leave it to each look", function()
-	eq(ROOM.lasers.params.accentRest, true, "the stadium's accentRest")
-	eq(ECLIPSE.lasers.params.accentRest, nil, "ECLIPSE's accentRest")
-	everyRay(function(scene: string, _projector: RoomTypes.Projector, ray: RoomTypes.LaserRay)
-		assert(
-			ray.role == RoomNames.ColourRole.Accent or ray.role == RoomNames.ColourRole.ImpactWhite,
-			scene .. ": a ray's role is " .. ray.role
-		)
-	end)
-end)
-
-test("the quiet scenes light more than ECLIPSE's, and every scene moves in mirrored pairs", function()
-	for scene, row in ROWS do
-		local mirrored = row.laser.relationship == RoomNames.Relationship.Mirrored
-		assert(mirrored or row.laser.activeShare == 0, `{scene} lights lasers and isn't mirrored`)
-	end
-	for _, name in { "Void", "Nocturne" } do
-		local scene = (ShowNames.SceneId :: any)[name]
-		assert(
-			ROWS[scene].laser.activeShare > ECLIPSE_ROWS[scene].laser.activeShare,
-			name .. " isn't more lit than ECLIPSE's"
-		)
-	end
 end)
 
 -- the venue session's deps over the stadium's room and ECLIPSE's heads, its warnings into said
@@ -540,7 +333,7 @@ local function rowTime(show: RoomShow.RoomShow): number?
 	return nil
 end
 
-test("the room compiles on a stadium track and its lasers play every projector's rays", function()
+test("the room compiles on a stadium track and its laser onsets are the laser engine's", function()
 	table.clear(said)
 	local key = Kit.Sound.Party.Hanmadang[1]
 	local analysis = TrackData[key]
@@ -570,12 +363,18 @@ test("the room compiles on a stadium track and its lasers play every projector's
 	})
 	assert(row ~= nil, key .. ": no row at the cue's middle")
 	local out = show.output
-	eq(out.hasLasers, true, "lasers")
 	eq(out.hasAtmosphere, false, "atmosphere")
 	eq(#out.atmosphere, 0, "haze zones")
-	eq(#out.lasers, LASERS, "laser frames")
-	for _, frame in out.lasers do
-		eq(#frame.rays, P.LaserBeams, frame.projectorId .. " rays")
+	eq(#out.lasers, 0, "laser frames")
+	local host = ROOM.laserHost
+	assert(host ~= nil, "the room has a laser engine")
+	local engine = LaserHost.onsets(host, key, analysis, ROOM.lasers.params.onsetPriority)
+	assert(engine ~= nil, key .. ": the laser engine gives no onsets")
+	local planned = show.onsets[RoomNames.RoomFamily.Lasers]
+	eq(#planned, #engine, "the room's laser onsets")
+	for i, onset in engine do
+		eq(planned[i].id, onset.id, "onset " .. i .. " id")
+		eq(planned[i].time, onset.time, "onset " .. i .. " time")
 	end
 end)
 

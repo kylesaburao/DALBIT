@@ -6,8 +6,9 @@
 -- (studio/sky/tests/skynames.luau) read one table.
 --   SkyNames.Folder         -- DalbitSky: the folder in ReplicatedStorage and in ServerScriptService
 --   SkyNames.Module.<m>     -- the sky's modules, by their names in that folder (RainLevel among them, and the staff
---                           -- panel's parts: PanelUi, PanelFrame, a Panel<section> module per section, and
---                           -- PanelVersion and VersionText for the header's build version)
+--                           -- panel's parts: PanelUi, PanelFrame, PanelRail, PanelControls, StaffLayout, a
+--                           -- Panel<category> module per category, and PanelVersion and VersionText for the rail's
+--                           -- build version)
 --   SkyNames.Inst.<i>       -- instances the sky makes or finds by name: ReplicatedStorage.SkySync, its child
 --                           -- Configurations Rain, Banner, Panel and Drones, Panel's TrackTitles, the GUIs the
 --                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui;
@@ -19,6 +20,8 @@
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
 --                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes); and the weather's
 --                           -- own (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight)
+--   SkyNames.PanelAttr.<a>  -- the STAFF panel's own attributes on its SkyPanel ScreenGui: ForcePhone, the phone-mode
+--                           -- override (PanelFrame)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
 --                           -- argument a client fires (VenueCrowd and VenueEvent: a show venue's CROWD row,
 --                           -- VenueCrowdRules), and Fade, VisitAnswer and BannerAnswer, the ones the server fires back
@@ -39,8 +42,8 @@
 --   SkyNames.Size.<s>   -- the HudText text sizes they use (Kit.Display's <size>TextSize)
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
 --                           -- the house UI kit and the shared HudLayout and Scope, the player's HUD helpers and the
---                           -- shared HUD components the staff panel draws with (HudNames, HudChips, HudTracks,
---                           -- HudInputs, HudLines), and the EVENTS tab's words, the sound's playlists, the celebrity
+--                           -- shared HUD components the staff panel draws with (HudNames, HudChips, HudInputs,
+--                           -- HudLines, HudPulse), and the EVENTS tab's words, the sound's playlists, the celebrity
 --                           -- visits, the club's folder with its LIGHTS names, client names, LIGHTS values and blasts'
 --                           -- values, the clients' copies of the build's data and names, and the clients' Seoul
 --                           -- plan SeoulShowPlan),
@@ -80,14 +83,20 @@ SkyNames.Module = table.freeze({
 	Outdoors = "Outdoors",
 	RainParts = "RainParts",
 	DryZone = "DryZone",
-	PanelWidth = "PanelWidth",
 	PanelUi = "PanelUi",
+	PanelControls = "PanelControls",
+	PanelRail = "PanelRail",
+	PanelCrowds = "PanelCrowds",
+	StaffLayout = "StaffLayout",
+	SkyShowLights = "SkyShowLights",
 	PanelFrame = "PanelFrame",
 	PanelTime = "PanelTime",
 	PanelRain = "PanelRain",
 	PanelDrones = "PanelDrones",
 	PanelLights = "PanelLights",
 	LightsRow = "LightsRow",
+	PanelLasers = "PanelLasers",
+	PanelVenues = "PanelVenues",
 	PanelMusic = "PanelMusic",
 	PanelCrowd = "PanelCrowd",
 	VenueCrowdRules = "VenueCrowdRules",
@@ -154,6 +163,10 @@ SkyNames.Attr = table.freeze({
 	outS = "outS",
 })
 
+SkyNames.PanelAttr = table.freeze({
+	ForcePhone = "ForcePhone",
+})
+
 SkyNames.Request = table.freeze({
 	Cue = "Cue",
 	RainCue = "RainCue",
@@ -167,6 +180,7 @@ SkyNames.Request = table.freeze({
 	Visit = "Visit",
 	Drones = "Drones",
 	Lights = "Lights",
+	Lasers = "Lasers",
 	Fade = "Fade",
 	VisitAnswer = "VisitAnswer",
 	BannerAnswer = "BannerAnswer",
@@ -278,7 +292,7 @@ SkyNames.Other = table.freeze({
 	ClubBlastsConfig = "ClubBlastsConfig",
 	HudNames = "HudNames",
 	HudChips = "HudChips",
-	HudTracks = "HudTracks",
+	HudPulse = "HudPulse",
 	HudInputs = "HudInputs",
 	HudLines = "HudLines",
 	EdgeDisc = "EdgeDisc",

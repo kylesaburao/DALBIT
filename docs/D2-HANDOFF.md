@@ -1,4 +1,99 @@
-# d2 handoff: the Seoul 2100 director's live state
+# d2 handoff
+
+## Live state (2026-11-09, written before compaction): read this first
+
+**Who and how.** This session is d2, a Moonlight director running beside d1 (about 9 h in; d1 owns builders b1 and b2,
+their branches and worktrees, TestPlace and TestPlace2, and the sections of DIRECTOR-HANDOFF.md about its work).
+- **f5** (session `k-bbq-roblox-f5`, address `uds:/tmp/cc-socks/51383.sock`; reply to the `from=` of its messages)
+  manages both directors:
+  - it owns every `rojo serve`, the main auto-pull and the test checkouts;
+  - it serialises merges to main, MOONLIGHT write turns and show-data regenerations across d1 and d2.
+- d2 never starts or stops Rojo and never moves a checkout. It messages f5 before any merge to main, MOONLIGHT write or
+  serve change, and sends f5 a short status at each step end and before going idle.
+- d2 asks the user questions directly (AskUserQuestion, recommended option first, plain words, no ASCII art).
+- Images reach the user by `open <path>` (Preview) plus the full path in chat; there is no SendUserFile tool here.
+- d2's worktree: `../k-bbq-roblox-d2` (branches d2-56-brief, merged, and d2-handoff). Never `git switch` in the main
+  checkout `../k-bbq-roblox`: Rojo serves it.
+
+**Places.** MOONLIGHT (104997607967276) on Rojo 34872, served from main by f5. Writes go only through f5;
+read-only calls and captures are allowed unless f5 holds them (it held them once for d1's Play run, then lifted the
+hold).
+- d2's test place: TestPlace3 (placeId 115358272845375), Rojo 34875 from `../k-bbq-roblox-testplace3`, at main d26cd4e8.
+  f5 serves and moves it on request.
+- TestPlace and TestPlace2 are d1's.
+
+**The task (the user, through f5): brief 56, the stadium walls** (`docs/prompts/56-stadium-walls.md`, on main
+25c60bc3; read it in full, items 1 to 33). The user: the walls feel "too thin and weak ... just metal slits and glass
+walls", and should "support the design of the roof rather than the 2 components being seemingly visually disjoint".
+- **Interview done (answers 1 to 11).**
+  - The wall carries the roof: 60 forked oak piers, 4 by 10. The fork branches cross into a diamond lattice and land in
+    bronze shoes under the roof's mouth edge beams.
+  - Oak louvres between the piers, and a deep oak ring beam (4 by 12) at DRUM_TOP 67, capped in the roof's shingles.
+  - The entrance arch is redone in oak. The inner glass wall gets oak piers and frames, and the towers' base rings
+    match.
+  - Lighting: foot wash, light lines, an uplight per fork, and a Tower-white show line on each fork.
+  - About +10,000 to 14,000 parts.
+- **Director's calls:** items 12 to 19, and items 30 to 32 (budgets, show-data order, README).
+- **Corrections from the real grid:** items 19a to 19c.
+  - About 44 piers at grade; the rest stand over the tower joints.
+  - Over the joints, the proposal is piers and louvres standing on the tower ring's beam from 40 to 67, with no forks.
+  - Piers straddle the glass lines.
+- **Still to settle with the user on w1's survey render:** items 19b (over the joints) and 19c (the radial depth).
+- Captures of today's stadium are local only, in `docs/stadium-walls-captures/` (git-ignored). The four sent to the user:
+  - 08: the roof as a floating disc over a fence of fins;
+  - 03: the plain wall from the plaza;
+  - 05: inside, the roof's oak lattice;
+  - 07: the drum meeting NEEDLE's finned base ring.
+
+**Builder w1** (a `builder` subagent of this session, name `w1`, area file `docs/builders/w1.md`).
+- Running brief 56 item 33, the offline survey only: no build, no Studio writes, no held files.
+  - Worktree `../k-bbq-roblox-w1`, branch w1-56-survey from main.
+  - Deliverables:
+    - the pier table by bearing;
+    - the fork landings on the edge beam;
+    - the radial extents;
+    - the branch section;
+    - part counts;
+    - plan and elevation renders of one mouth and one joint, in `docs/stadium-walls-captures/`;
+    - TestPlace3's Seoul build state against MOONLIGHT's (studio-reader, read-only);
+    - the build's file list, free or held.
+- Last told: d1's clearances (below). A subagent can't survive this session's end. If w1 is gone after compaction, start
+  a new `builder` named w1 from `docs/builders/w1.md` and the brief, and check origin/w1-56-survey for pushed survey work
+  first.
+
+**d1's clearances (f5, 2026-11-09).**
+1. The roof-check exception in `seoul_roof_checks.py` (brief 56 item 21) is allowed. w1's line-level diff goes to f5 first,
+   f5 passes it to d1's b2, and w1 edits only after b2's OK. seoul_roof_fit.py needs no change.
+2. The towers' base rings (seoul_towers_lobby*, the terrace and joint modules) are free. Ignore origin/b1-tp-cand.
+3. seoul_show_runs.py and SeoulShow.luau are free. SeoulShowPlan.luau is regenerated after brief 53, never merged by hand.
+4. Held until brief 53 lands on main (b2, branch origin/b2-53-fix; never build on it):
+   - seoul_stadium.py, seoul_stadium_dims.py, seoul_stadium_djgear.py, seoul_stadium_djsets.py,
+     seoul_stadium_floor.py and seoul_stadium_stage.py;
+   - seoul_production.py, seoul_production_checks.py, seoul_production_client.py, seoul_production_emitters.py,
+     seoul_production_laserrows.py and seoul_production_rigchecks.py;
+   - the generated SeoulPlan*, SeoulShowPlan and SeoulNames;
+   - Kit.luau, and their tests.
+
+   Ask f5 before any edit to seoul_stadium.py, seoul_stadium_dims.py or Kit.luau. Rebase w1 onto main once 53 lands.
+5. Show-data regenerating merges go in order on main: 53, then item 94, then brief 55's steps, then 56, which may slot
+   between 55's steps. Ask f5 for a slot. Whoever lands second merges main and regenerates.
+6. MOONLIGHT turns: 53's Stadium and Production turn first, then 56's Stadium and Towers turn (moonlight-writer, graft).
+
+**Promised to f5.**
+- The render and the survey numbers' summary when they go to the user.
+- A status at each step end and before idling.
+
+**Next, in order.**
+1. Read w1's survey report, and check its numbers and renders (look at the PNGs).
+2. Open the renders for the user (`open`) and ask about 19b and 19c with AskUserQuestion. Send the render paths and the
+   summary to f5. Record the answers in brief 56 as numbered items with the user's words, on a d2 branch; f5 merges
+   docs.
+3. Release w1's build: wall modules free now; held files after 53 lands. It builds in TestPlace3 (ask f5 to move the
+   checkout to w1's candidate), and the captures go to the user for the look.
+4. Then the merge slot, the show-data regeneration, the Stadium and Towers MOONLIGHT turn and one Play run with a new
+   playtest subagent (brief 56 item 29), all through f5.
+
+## Historical: the 2026-11-02 d2 (Seoul 2100)
 
 d2 is a second director (the user started it 2026-11-02), reporting to the main director (peer session
 `k-bbq-roblox-5f`, address `uds:/tmp/cc-socks/6994.sock`; reply to the `from=` of its messages; its own state is in

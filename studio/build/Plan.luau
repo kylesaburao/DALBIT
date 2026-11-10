@@ -768,6 +768,7 @@ return {
 	PLANTER_X = { 191, 198 },
 	PLANTER_Y = { { 14, 40 }, { 46, 84 }, { 120, 136 }, { 142, 194 }, { 200, 226 } },
 	PLATE = 240,
+	PLAYER_W = 1,
 	PORTAL_DOOR = { 90, 104 },
 	PORTAL_X1 = 200,
 	RAFTS = {
