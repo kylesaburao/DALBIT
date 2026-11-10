@@ -5678,11 +5678,15 @@ Kit.ClubLife = {
 		DjgSway = 94613464905595,
 	},
 	-- the crowd (ClubLife, on the server)
-	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), each worn
-	                            -- once before any twice, each presentation keeping its share (HouseRules.roster)
+	Dancers = 16,               -- the club's dancers: the user's dancer looks, the clubbers' and the rave dancers' (each
+	                            -- pool twice as many women as men), each worn once before any twice, each presentation
+	                            -- keeping its pool's share (HouseRules.roster)
 	ClubberShare = 1 / 3,       -- the experienced clubbers' share of the ECLIPSE crowd (brief 18 item 25: about a third,
 	                            -- mixed with the upscale looks), in ClubberLookData.LOOKS' looks: for the clubbers'
 	                            -- behaviour in ClubLife
+	RaveShare = 1 / 3,          -- the rave dancers' share of the pit's Dancers (brief 58 answer 10: a third of the
+	                            -- regulars, every night), in RaveLookData.CROWD_LOOKS' looks, out of the upscale looks'
+	                            -- share; the clubbers keep theirs (ClubLifeCast.dancers)
 	NpcScale = Kit.House.NpcScale, -- every NPC's scale (Kit.House)
 	DanceTime = { 120, 240 }, -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 }, -- seconds per sit (the user: 1 to 2 minutes)
@@ -8337,7 +8341,7 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 --   GuestSet -- the visiting DJ's set (optional): Kit.ClubLife.GuestSet
 -- ECLIPSE's levels (the user's answer 50): Off empties the club's dancers, Low is the fixed cast (Dancers), Night the
 -- cast and NightShare of the event dancers (rounded down), Full the cast and every event dancer (EventDancers). While
--- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in EventLooks' looks) and the house
+-- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in RaveLookData's looks) and the house
 -- life brings none to the pit (Kit.Npc.ClubExtrasRunner).
 Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Set = "set", Track = "track" })
 -- The attributes a show venue's server runners publish on its Configuration, the single definition of each:
@@ -8407,7 +8411,7 @@ do
 	-- a venue crowd's flow, dancers a second through its entrances and exits: slow, so ECLIPSE's arrivals never bunch
 	-- at its one service lift's door; the stadium takes ECLIPSE's (brief 42 answer 143)
 	local ARRIVE_RATE, LEAVE_RATE = 0.25, 0.5
-	-- the stadium's DJs: the headliner and the six hype DJs, by their look names in SeoulLookData's DJ_LOOKS
+	-- the stadium's DJs: the headliner and the six hype DJs, by their look names in RaveLookData's DJ_LOOKS
 	local STADIUM_CAST = table.freeze({
 		Headliner = "Dain",
 		Hype = table.freeze({ "Yeseo", "Lumi", "Ahyoung", "Saebom", "Junho", "Kai" }),
@@ -8684,7 +8688,7 @@ do
 				}),
 				ArriveRate = ARRIVE_RATE,
 				LeaveRate = LEAVE_RATE,
-				Looks = "EventLooks",
+				Looks = "RaveLookData",
 				StartDancing = CL.StartDancing,
 				Shake = table.freeze({ Club = CL.Client.ShakeClub, Pit = CL.Client.ShakePit, Rim = CL.Client.ShakeRim }),
 			}),
@@ -8714,8 +8718,8 @@ do
 		-- and the lasers' width, brightness and glow (brief 44), each field's unit and reason beside it. Beat: every
 		-- value ShowBeat's, published on its Configuration (VenueConfig). Crowd: Counts, the dancers at each crowd level (the user's answers 32 and 36); ArriveRate,
 		-- LeaveRate, StartDancing and Shake (the camera shake's Club and Pit strengths and Rim falloff) ECLIPSE's; Looks,
-		-- the stadium's look data (studio/club/SeoulLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
-		-- and the six hype DJs by their look names in SeoulLookData's DJ_LOOKS; Rotation, the set kind (brief 53: the DJs on
+		-- the stadium's look data (studio/club/RaveLookData.luau, a ClubLifeNames.Looks entry). Djs: Cast, the headliner
+		-- and the six hype DJs by their look names in RaveLookData's DJ_LOOKS; Rotation, the set kind (brief 53: the DJs on
 		-- stage play back to back at one of the two DJ sets, the one playing passing at every track,
 		-- Kit.ShowVenueRotation.Track); DropMove, the hype DJs' move on each drop, ECLIPSE's; Count, the cast's size;
 		-- OnStage, the DJs on stage (the user: the cast stays all seven, four on stage): the first of the cast, the
@@ -8877,7 +8881,7 @@ do
 				Counts = table.freeze({ Low = 60, Night = 90, Full = 120 }),
 				ArriveRate = ARRIVE_RATE,
 				LeaveRate = LEAVE_RATE,
-				Looks = "SeoulLookData",
+				Looks = "RaveLookData",
 				StartDancing = CL.StartDancing,
 				-- floor spots a drift may range over per dancer: at the Low count, every spot Spread makes (a dancer's own and
 				-- its Pod, for each of the Full count), so every level's dancers have their pods to drift over

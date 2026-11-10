@@ -1,17 +1,17 @@
 --!strict
--- The dark techno event's looks as data (brief 58): the trial crowd for 한마당 and ECLIPSE's new attendees, and the
--- stadium's seven DJs restyled, in ClubLookData's Look shape (NpcLooks' Look: skin, the six body scales and Roblox-made
+-- The dark techno event's looks as data (brief 58): the crowd of 한마당 and of ECLIPSE's pit (its event extras and a
+-- third of its regular dancers, Kit.ClubLife.RaveShare), and the stadium's seven DJs, in ClubLookData's Look shape
+-- (NpcLooks' Look: skin, the six body scales and Roblox-made
 -- catalogue items, each id beside its catalogue name, and an intent, the look's intended appearance in one line, what a
 -- judge checks its captures against). Pure data: no Roblox API but Color3 for the skins (a plain { R, G, B } stand-in
 -- off Roblox), so the offline tests load it.
 --
 --   RaveLookData.DJ, .EVENT     -- the roles (ClubLookData's): a stadium DJ, a crowd dancer
---   RaveLookData.CROWD_LOOKS    -- { Look }: the 8 trial crowd looks, role EVENT (5 women, then 3 men), one per
+--   RaveLookData.CROWD_LOOKS    -- { Look }: the 8 crowd looks, role EVENT (5 women, then 3 men), one per
 --                               -- archetype of the crowd research but the long coat's (archetype 7), whose place a
 --                               -- clean tonal layered look takes
 --   RaveLookData.DJ_LOOKS       -- { Look }: the stadium's seven DJs, role DJ, the headliner first (5 women, then 2
---                               -- men), each the same person as today's stadium DJ of that name and place (face, skin
---                               -- and build kept), in black headphones
+--                               -- men), by the names Kit's hanmadang Djs.Cast gives, in black headphones
 --
 -- The direction (the user, 2026-11-09): darker rave wear for a large techno event in 2100, not the full upscale club;
 -- clean, no stereotypes. Mostly black, with charcoal and graphite; no accent colour yet. Hoodies, cargo and sneakers are
@@ -21,8 +21,7 @@
 -- (the DJs' seven as five and two), and every look of a presentation wears one head (the classic Woman or Man Head),
 -- which HouseRules.roster splits a pool by. Every look wears a layered shoe pair and no classic pants (a classic pants
 -- texture paints its own shoes). No two looks share face, hair and skin together, here or in any other look data
--- module, but each DJ and the stadium DJ it restyles. Items: any Roblox-made catalogue item, priced, free or off sale,
--- never an upload or a third party's; no logos.
+-- module. Items: any Roblox-made catalogue item, priced, free or off sale, never an upload or a third party's; no logos.
 -- What can't be built: the long open coat (crowd archetype 7, DJ archetype 1) and the long tunic over trousers (DJ
 -- archetype 5). The catalogue has no Roblox-made long black coat, Business Coat - Gray renders a light hip-length
 -- blazer, rigid Part panels below a jacket read as a flat slab behind the legs, and Chiffon Skirt - Black over trousers
@@ -202,8 +201,8 @@ local crowd: { Look } = table.clone(CROWD_WOMEN)
 table.move(CROWD_MEN, 1, #CROWD_MEN, #crowd + 1, crowd)
 RaveLookData.CROWD_LOOKS = table.freeze(crowd)
 
--- The DJs: the headliner, then the six hype DJs, the stadium's names, order, faces, skins and builds, every one in
--- black headphones.
+-- The DJs: the headliner, then the six hype DJs, in the order Kit's hanmadang Djs.Cast names them, every one in black
+-- headphones.
 RaveLookData.DJ_LOOKS = table.freeze({
 	look(FEMALE, {
 		name = "Dain",

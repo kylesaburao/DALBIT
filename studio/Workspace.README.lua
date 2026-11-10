@@ -2495,7 +2495,7 @@ does not build them, so the Building snapshot is unchanged.
         (Yena, Riku), built by NpcLooks,
         their Part garments (the harness, the chain) by Garments. EventLooks
         (ModuleScript): the 12 event looks, worn by the VIP floor's
-        dancers and the event's extras. Both read ClubLookData
+        dancers and the Life script's event parties. Both read ClubLookData
         (ModuleScript, pure data): the "Upscale Nightlife" set (5q),
         sleek black, tailored, statement jackets and a few harnesses,
         two women to each man, nothing daytime. B2B (ModuleScript, pure):
@@ -2514,6 +2514,20 @@ does not build them, so the Building snapshot is unchanged.
         (Buddy's Black Cap) on 4, longHair (very long black hair) on 3
         of the 10 women; every hair is black (no brown or auburn).
         Kit.ClubLife.ClubberShare is their share of the ECLIPSE crowd.
+        RaveLookData (ModuleScript, pure data; brief 58): the dark techno
+        event's looks, Kit.ShowVenues' Crowd.Looks for both venues. Its 8
+        crowd looks (5 women, 3 men; no headphones) dress the stadium's
+        crowd, ECLIPSE's pit extras and Kit.ClubLife.RaveShare (a third)
+        of the pit's regular dancers; its 7 DJ looks are the stadium's
+        DJs (Dain, the headliner, then the six hype DJs, the names in
+        Kit.ShowVenues.hanmadang.Djs.Cast), each in black headphones. All
+        black, charcoal and graphite: tees, hoodies, cargo, caps and
+        sneakers allowed, nothing sleeveless, no mesh, fishnets or
+        harnesses; the DJs dress a step above the crowd. A thin
+        cool-white light line (the LightLine Part garment) marks the 2100
+        look: one line on about a third of the crowd, two or three on each
+        DJ; Dain wears a white leather jacket so she reads from the floor.
+        Offline tests studio/club/tests/ravelooks.luau.
         The show venues' crowds (brief 42 answer 39 item 8): ClubLifeVenue
         (a venue's names, lists and Claims keys from its Kit.ShowVenues
         entry) and ClubLifeVenues (one crowd per venue: ECLIPSE's
@@ -2665,12 +2679,21 @@ does not build them, so the Building snapshot is unchanged.
         sky's; unset reads Low). Off sends the fixed cast (the pit's
         Dancers and the VIP floor's) out to the lift front, removed
         unseen; Low is the fixed cast; Night adds Kit.ClubLife.NightShare
-        of the EventDancers and Full all of them, in EventLooks' looks,
-        appearing unseen at the lift front and walking to free pit spots
-        (a VenueCrowd runner, ClubLifeLevel and ClubLifeExtras), and the
+        of the EventDancers and Full all of them, in RaveLookData's crowd
+        looks, appearing unseen at the lift front and walking to free pit
+        spots (a VenueCrowd runner, ClubLifeLevel and ClubLifeExtras), and the
         Life script brings no pit event dancers (Kit.Npc.ClubExtrasRunner).
         Hina and the B2B DJs stay at every level. With Crowd.Runner off
         the fixed cast dances at every level.
+  Rave         Kit.ClubLife.RaveShare (a third) of the Dancers slots,
+        every night, wear RaveLookData's crowd looks (brief 58 answer 10):
+        Clubbers.count of them, spread evenly over the slots that are not
+        a clubber's (ClubLifeCast.dancers), each look once, out of the
+        upscale looks' share; the clubbers keep theirs, and each kind's
+        roster keeps its pool's women and men (about two women to each man
+        across the pit). They carry no clubber flag. The pit's extras wear
+        the same 8 looks, so at Night and Full a rave dancer and an extra
+        can wear one look at once.
   Clubbers     the experienced clubbers (brief 18 item 25): dark
         underground looks (ClubberLookData, built by ClubLooks), about
         Kit.ClubLife.ClubberShare (a third) of the crowd, mixed with the
