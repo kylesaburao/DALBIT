@@ -55,8 +55,7 @@ def _right_pair(pl: Any, tri: Sequence[Point2], t: float, tag: Any) -> list[Any]
 def _corner_tris(pl: Any, ab: tuple[Point2, Point2], corners: Sequence[Point2], ci: Point2, own: float,
                  gap: float) -> list[list[Point2]]:
     """The fan, in plate coordinates, from the end's hypotenuse ab, moved gap off it, through the corners standing
-    beyond it (on the side away from ci, inside the strip's laid plate) and within own of its centre line across (a
-    high course's laps over its low neighbours are theirs to fill)."""
+    beyond it (on the side away from ci) and within own of its centre line across (inside the strip's laid plate)."""
     ca, cb = ab
     side = (cb[0] - ca[0]) * (ci[1] - ca[1]) - (cb[1] - ca[1]) * (ci[0] - ca[0])
     out = [pl.coords(v) for v in corners]
@@ -105,13 +104,16 @@ def fill(lay: Any, strip: Any, poly: Sequence[Point2], ends: Any, specs: Sequenc
         pl = spec.pl
         zs = [pl.side(ends[k][0]) * spec.hz for k in (0, 1)]
         xs = skin._end_xs(pl, ends, zs, at)
-        own = spec.hz - (pl.half_across(lay.d.SHINGLE_LAP) if strip.lift > 0 else 0.0)
-        tris = _corner_tris(pl, ((xs[0], zs[0]), (xs[1], zs[1])), corners, ((spec.x0 + spec.x1) / 2, 0.0), own,
+        tris = _corner_tris(pl, ((xs[0], zs[0]), (xs[1], zs[1])), corners, ((spec.x0 + spec.x1) / 2, 0.0), spec.hz,
                             skin.JOINT_GAP)
         deep = max((_past((xs[0], zs[0]), (xs[1], zs[1]), t[1]) for t in tris), default=0.0)
         if deep <= checks.COVER_EDGE_TOL:   # a shallower corner lies in the band along the outline the coverage
                                              # leaves open (the edges' tops): left as the end wedge leaves it
             continue
+        mine = [v for v in corners if any(pl.coords(v) == t[1] for t in tris)]
+        if any(v in lay.filled for v in mine):   # a corner in two strips' laid plates (a high course's lap) is
+            continue                             # filled once, by the strip laid first
+        lay.filled.extend(mine)
         for tri in tris:
             frame = _frame(lay, strip, pl, (xs, zs), at, sum(c[0] for c in tri) / 3)
             plate = [frame.coords(pl.plan(*c)) for c in tri]
