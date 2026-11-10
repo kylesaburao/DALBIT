@@ -34,6 +34,11 @@ local function fakeStage(K: World)
 	K.planModule = K.Mock.new("ModuleScript")
 	K.planModule.Name = K.Kit.ShowVenues.hanmadang.Plan
 	K.planModule.Parent = K.shared
+	-- the venue's Configuration, where the server publishes the DJs' stage (none published: every DJ front light plays)
+	K.venueConfig = K.Mock.new("Configuration")
+	K.venueConfig.Name = K.Kit.ShowVenues.hanmadang.Names.Config
+	K.venueConfig.AttributeChanged = K.signal()
+	K.venueConfig.Parent = K.replicated
 	K.tagAdded, K.tagRemoved = K.signal(), K.signal()
 	-- the fixture tag's signals, apart from the music's
 	K.fixtureAdded, K.fixtureRemoved = K.signal(), K.signal()
@@ -253,6 +258,7 @@ local function loadSessionModules(K: World)
 	K.modules.ClubNames = K.ClubNames
 	K.modules.StadiumFixtures = K.Mock.load(K.fixturesSrc, "StadiumFixtures", K.modules)
 	K.modules.DjLight = K.Mock.load(K.djLightSrc, "DjLight", K.modules)
+	K.modules.StadiumDjStands = require("../client/StadiumDjStands") -- pure: no Roblox API
 	K.modules.StadiumDjLights = K.Mock.load(K.djLightsSrc, "StadiumDjLights", K.modules)
 	K.modules.RaveBuses = K.RaveBuses
 	K.modules.RigSession = K.Mock.load(K.rigSessionSrc, "RigSession", K.modules)

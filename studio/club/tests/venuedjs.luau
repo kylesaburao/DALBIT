@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for a venue's DJ runner, the "set" rotation kind (studio/club/VenueDjs.luau) with fake adapters: the
 -- start's spawn at the run's set, the role passing at each track, the group's walk to the other set round the side
--- WalkVia names, the drop move, a restart, a fast double set change, two runners side by side, the enabled switch, stop,
+-- WalkVia names, the stage given (the set's plan number and the stand playing, on a change), the drop move, a restart, a fast double set change, two runners side by side, the enabled switch, stop,
 -- the rejected kinds and data, and the swaps at the two sets. Run from the repo root:
 --     luau studio/club/tests/venuedjs.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The sets, cast, path
@@ -111,6 +111,8 @@ type Fake = {
 	connected: number,
 	on: boolean,
 	onClock: ((number?, number) -> ())?,
+	-- each stage given: the set's plan number and the stand playing
+	stages: { { set: number, stand: number } },
 }
 
 -- fake adapters: bodies are tables, a walk is recorded and finishes only when the test calls its done
@@ -125,6 +127,7 @@ local function fake(): Fake
 		connected = 0,
 		on = true,
 		onClock = nil,
+		stages = {},
 		adapters = {
 			enabled = function()
 				return f.on
@@ -164,6 +167,9 @@ local function fake(): Fake
 			role = function(b, playing)
 				b.playing = playing
 				b.roles += 1
+			end,
+			stage = function(set, stand)
+				table.insert(f.stages, { set = set, stand = stand })
 			end,
 			trackChanged = function(cb)
 				f.track = cb
@@ -320,6 +326,57 @@ test("tracks: the role passes back to back; at a run's end all walk to the same 
 		end
 	end
 	ok(walks > 0, "the group walked")
+end)
+
+test("stage: given before the spawns, then at each change that moves it, the set as its plan number", function()
+	local f = fake()
+	local o = opts(f, "stadium")
+	-- plan numbers that are not the sets' order, so the index can't stand in for them
+	local numbered: { DjSet } = {}
+	for n, set in sets do
+		local c = table.clone(set)
+		c.Set = 10 * n
+		table.insert(numbered, c)
+	end
+	o.sets = numbered
+	local r = assert(VenueDjs.new(o), "a runner")
+	eq(#f.stages, 1, "one stage at the start")
+	eq(f.stages[1].set, numbered[r.state().set].Set, "the start's set, its plan number")
+	eq(f.stages[1].stand, r.state().playing, "the start's stand playing")
+	fire(f, "track1") -- names the track playing
+	eq(#f.stages, 1, "the first signal moves nothing")
+	local walked = false
+	for t = 2, TRACKS do
+		local before, given = r.state(), #f.stages
+		local walks = #f.walks
+		fire(f, "track" .. t)
+		local s = r.state()
+		local moved = s.set ~= before.set or s.playing ~= before.playing
+		eq(#f.stages, given + (if moved then 1 else 0), "a stage given exactly when it moved")
+		local last = f.stages[#f.stages]
+		eq(last.set, numbered[s.set].Set, "the set the stage stands at")
+		eq(last.stand, s.playing, "the stand playing")
+		if s.set ~= before.set then
+			walked = true
+			ok(#f.walks > walks, "a set's change is given as the walk starts")
+			finishAll(f)
+		end
+	end
+	ok(walked, "the group walked")
+	eq(#f.warnings, 0, "no warnings")
+end)
+
+test("stage: one DJ on stage inside a run moves nothing, so no stage is given after the start's", function()
+	local f = fake()
+	local o = runOpts(f, "stadium", { 4, 4 })
+	local d = table.clone(o.djs)
+	d.OnStage = 1
+	o.djs = d
+	assert(VenueDjs.new(o), "a runner")
+	fire(f, "track1")
+	fire(f, "track2")
+	fire(f, "track3")
+	eq(#f.stages, 1, "one stand, one set for the run: only the start's stage")
 end)
 
 test("drops: every DJ on its stand but the one playing and those walking plays the drop move", function()

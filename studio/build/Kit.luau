@@ -8333,7 +8333,8 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 --            -- rule that derives the two from the venue's geometry (VenueGeometry.walk): Lane = the walk band's R0 +
 --            -- LaneShare times its width, less the stands' radius (both about the floor's centre), Step = StepShare
 --            -- times the mean gap between a set's neighbouring stands. ECLIPSE's cast is ClubLooks' (its Dj look and
---            -- ClubLooks.B2B), so its entry has no Cast
+--            -- ClubLooks.B2B), so its entry has no Cast; IdleFront (optional, the set kind's) the share of its DJ front
+--            -- lights' built Brightness they hold, steady, at the set the stage isn't at (StadiumDjLights)
 --   Geometry -- for a venue other than ECLIPSE: its plan's module in ServerStorage.DalbitContext (Plan) and the
 --            -- path to its crowd geometry in it (Path: Sets, Walk, Floor, Entrances, Exits, Zone), Base
 --            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's),
@@ -8347,6 +8348,11 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 -- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in EventLooks' looks) and the house
 -- life brings none to the pit (Kit.Npc.ClubExtrasRunner).
 Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Set = "set", Track = "track" })
+-- The attributes a show venue's server runners publish on its Configuration, the single definition of each:
+--   DjSet, DjStand -- the set kind's stage (VenueStage over VenueDjs' stage): the plan Set number the DJs play at and
+--                  -- the stand playing there, numbers, the stand written first; the clients' DJ front lights read
+--                  -- them (StadiumDjLights)
+Kit.ShowVenueAttr = table.freeze({ DjSet = "DjSet", DjStand = "DjStand" })
 -- The laser rig's names (brief 51 items 58 and 62), the single definition of each, for each venue's Rig (below) and the
 -- rig-data contract (studio/club/client/RigTypes.luau):
 --   Set     -- a venue's emitter sets: the stadium's Towers (today's tower and ring lasers), Centre (the DJ platform's
@@ -8928,6 +8934,8 @@ do
 				LaneShare = 0.5,
 				StepShare = 1,
 				Runner = true,
+				-- brief 53 item 3: "the other set stands ready, lit low, until they swap"
+				IdleFront = 0.25,
 			}),
 			Names = table.freeze({
 				Crowd = "HanmadangCrowd",
