@@ -47,3 +47,23 @@ tests and the gate, one Play per batch through the director.
 
 - **The roof's part budget rises as needed** (the user: "Raise as needed"). b2 reports the new count; the place cap
   (about 500,000) is the only hard limit.
+- **The plan the user judged** (2026-11-10): b3's top-down drawing of the mouth, two panels (today; proposed), local
+  capture `scratchpad/b3/arrival-mouth-plan.png` (not kept). It shows today's edge running out to SKY GATE, the mirrored
+  edge, a dashed return beam from the mirrored end to SKY GATE, and the strip between them shaded. Numbers (b2's probe on
+  main): the mouth spans 227.15 to 312.85 in bearing, already symmetric in its springs and height; its plan ends at r
+  262.31 at GUST and 306.82 at SKY GATE; mouth crown r 282.0. The mirrored end sits 44.5 studs short of SKY GATE's tower
+  edge and 48.75 short of its face.
+- **Smooth mirrored curve** (the user: "Smooth curve"): R = 262.31 + 19.69 sin(pi s) over the mouth, one arc through
+  the entrance axis with no bend; the GUST half moves out by up to 4.7 studs, and GUST's forks with it.
+- **The strip between the mirrored edge and SKY GATE is open sky** (the user: "Open sky"): bronze beams from SKY GATE
+  cross it and carry the return beam, so the structure shows; the dry zone shrinks and rain falls there.
+- **A level return beam** closes the roof from the mirrored end round to SKY GATE's tower edge, in the mouth edge's
+  section; SKY GATE's roof spring stays on its face as the return's root.
+- **The return's tip is a cantilever from SKY GATE with a bronze knee brace to the face below** (the user: "Cantilever
+  + knee brace"): all of its support comes from the tower.
+- **The warm line light runs unbroken** along the mirrored edge and on along the return beam (the user: "Yes,
+  unbroken").
+- **Owners:** b2 the roof, the return, SKY GATE's beams and knee brace and `seoul_towers_roof_seat` (s4's area, no
+  builder this session); b3 the wall's arch re-centred to 227.15 to 312.85, piers and drops mirrored, forks re-landed on
+  the new edge. b3's wall half merges first, or both together (b2 and b3's agreed order). The movement-data procedure
+  applies (SeoulShowPlan is a numerics input). Turns: Stadium, Production, Towers.
