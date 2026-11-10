@@ -4,21 +4,19 @@
 -- accepted flashes are eclipse_dump's ACCEPTED lines). eclipse_proofs.sh runs it on the working tree and on a ref and
 -- compares the two. For every track of Kit.Sound.Party.Hanmadang and of the venue's club playlist, through
 -- VenueTrack.compile on SeoulRoom and SeoulManifest in normal motion at the venue's flash cap:
---   TRACK: per flash family but the lasers the onsets the guard (FlashGuard) accepts and refuses, and a fingerprint of
+--   TRACK: per flash family but the lasers the onsets the limit (FlashGuard) accepts and refuses, and a fingerprint of
 --     those families' accepted onsets' times;
 --   LASER_TRACK: the same for the lasers' family alone;
---   ROOMRATE: the highest accepted rate over the venue's Flash.Window, every family's cluster starts together, and the
---     cap Flash.MaxRate;
+--   EMITTERRATE: per emitter of every family but the lasers (FlashGuard.emitterTimes, by its key), the emitter's
+--     highest rate (1 over its shortest gap between two accepted flashes; 0 with fewer than two) and the cap
+--     Flash.MaxRate; LASER_EMITTERRATE: the same for the lasers' emitters;
 --   LASER_LOOK: the laser onsets accepted and refused per laser look;
---   CALMRATE: the same rate under reduced motion (the room's calm plan, which accepts no flash) and the cap
---     Flash.CalmRate;
---   NOLASER_TRACK and NOLASER_ROOMRATE: TRACK and ROOMRATE again under the plan the guard makes with no laser onsets
---     (noLaserPlan), the room with no lasers: they read no laser value, so a change to the lasers alone
---     leaves them the same.
--- TRACK holds no laser value and LASER_ lines only laser values. ROOMRATE and CALMRATE are neither: the guard keeps one budget for
--- every family (a laser onset can start or join another family's cluster, and the lasers rank above the events), so a
--- change to the lasers alone can move it and TRACK's accepted counts. The two fingerprints add to one modulo
--- FINGERPRINT_MOD.
+--   CALMRATE: the highest emitter rate under reduced motion (the room's calm plan, which accepts no flash) and the cap
+--     Flash.CalmRate.
+-- Each emitter is limited on its own, with no count shared between emitters or families, so TRACK and EMITTERRATE read
+-- no laser value and LASER_ lines only laser values: a change to the lasers alone moves LASER_ lines only. The two
+-- fingerprints add to one modulo FINGERPRINT_MOD. On a tree whose plan has no emitterTimes (a room-wide budget), each
+-- family's accepted times stand in for its one emitter.
 -- PARTY and TRACKS count the tracks; NODATA names a track with no TrackData. It does not check the rate against the cap
 -- itself: it exits nonzero only on an error, and ends with DONE. To run it alone, from the repo root, give
 -- luau_bundle.py this file and the sources `kit studio/npc/tests/kit.luau`.
@@ -28,7 +26,6 @@ local FlashGuard = require("../../client/Show/FlashGuard")
 local RaveShow = require("../../client/RaveShow")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomShow = require("../../client/Show/RoomShow")
-local RoomTypes = require("../../client/Show/RoomTypes")
 local SeoulManifest = require("../../client/SeoulManifest")
 local SeoulPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local SeoulRoom = require("../../client/SeoulRoom")
@@ -49,7 +46,8 @@ local RATE_FORMAT = "%.3f"
 local LOOK_PATTERN = "^([%w_]+):"
 local LOOK_UNKNOWN = "?"
 local LASER_PREFIX = "LASER_"
-local NOLASER_PREFIX = "NOLASER_"
+-- an emitter key's family, at its start: the family alone, or the family and a separator
+local KEY_FAMILY = "^(%a+)"
 
 local function warnLine(m: string)
 	print("WARN " .. m)
@@ -77,11 +75,11 @@ local deps: any = {
 local comfort: any = { flashMaxRate = flash.MaxRate, reduceMotion = false }
 
 -- one plan's outcome on a compiled room's onsets: the TRACK row (every family but the lasers) and the LASER_TRACK row
--- after the track key, the laser onsets accepted and refused per look, and the most accepted cluster starts in a window
-type Tally = { row: { string }, laserRow: { string }, looks: { [string]: { number } }, maxCount: number }
+-- after the track key, and the laser onsets accepted and refused per look
+type Tally = { row: { string }, laserRow: { string }, looks: { [string]: { number } } }
 
 local function tally(key: string, room: any, plan: any): Tally
-	local t: Tally = { row = { key }, laserRow = { key }, looks = {}, maxCount = 0 }
+	local t: Tally = { row = { key }, laserRow = { key }, looks = {} }
 	local fingerprint, laserFingerprint = 0, 0
 	for _, family in FAMILIES do
 		local isLaser = family == RoomNames.RoomFamily.Lasers
@@ -90,7 +88,6 @@ local function tally(key: string, room: any, plan: any): Tally
 			local ok = FlashGuard.accepted(plan, RoomShow.requestId(family :: any, onset.id))
 			if ok then
 				accepted += 1
-				t.maxCount = math.max(t.maxCount, FlashGuard.count(plan, onset.time - flash.Window, onset.time))
 				familyFingerprint = (familyFingerprint + math.floor(onset.time * FINGERPRINT_SCALE) * #family)
 					% FINGERPRINT_MOD
 			else
@@ -120,49 +117,81 @@ local function tally(key: string, room: any, plan: any): Tally
 	return t
 end
 
--- the guard's normal-motion plan over the room's onsets of every family but the lasers, with the room's flash params:
--- the plan a room with no lasers compiles, since no other family's onsets read the lasers (RoomShow familyOnsets)
-local function noLaserPlan(room: any): any
-	local requests: { RoomTypes.FlashRequest } = {}
-	for _, family in FAMILIES do
-		if family ~= RoomNames.RoomFamily.Lasers then
-			for _, onset in room.onsets[family] or {} do
-				local id = RoomShow.requestId(family :: any, onset.id)
-				table.insert(
-					requests,
-					{ time = onset.time, family = family :: any, priority = onset.priority, id = id }
-				)
-			end
-		end
+-- each emitter's accepted flash times by key: the plan's emitterTimes, or its familyTimes by family name on a tree
+-- without them
+local function emitterTimes(plan: any): { [string]: { number } }
+	if plan.emitterTimes ~= nil then
+		return plan.emitterTimes
 	end
-	local plan = FlashGuard.compile(requests, deps.room.flash, false)
-	if not plan.ok then
-		error("flash_probe: the no-laser flash plan failed: " .. tostring(plan.reason))
-	end
-	return plan.value
+	return plan.familyTimes
 end
 
-local function rateRow(name: string, key: string, maxCount: number, cap: number)
+-- an emitter's highest rate: 1 over its shortest gap between two distinct accepted flashes, 0 with fewer than two
+local function highestRate(times: { number }): number
+	local shortest = math.huge
+	for k = 2, #times do
+		local gap = times[k] - times[k - 1]
+		if gap > 0 then
+			shortest = math.min(shortest, gap)
+		end
+	end
+	return if shortest < math.huge then 1 / shortest else 0
+end
+
+local function sortedKeys(times: { [string]: { number } }): { string }
+	local keys = {}
+	for k in times do
+		table.insert(keys, k)
+	end
+	table.sort(keys)
+	return keys
+end
+
+local function isLaserKey(emitter: string): boolean
+	return string.match(emitter, KEY_FAMILY) == RoomNames.RoomFamily.Lasers
+end
+
+local function rateRow(name: string, key: string, emitter: string, rate: number, cap: number)
 	print(
 		name
 			.. "\t"
 			.. key
 			.. "\t"
-			.. string.format(RATE_FORMAT, maxCount / flash.Window)
+			.. emitter
+			.. "\t"
+			.. string.format(RATE_FORMAT, rate)
 			.. "\t"
 			.. string.format(RATE_FORMAT, cap)
 	)
 end
 
--- one track's TRACK, LASER_TRACK and ROOMRATE rows, its LASER_LOOK rows, its CALMRATE row, and its NOLASER_TRACK and
--- NOLASER_ROOMRATE rows
+-- one EMITTERRATE or LASER_EMITTERRATE row per emitter of the plan, in key order
+local function emitterRows(key: string, plan: any)
+	local times = emitterTimes(plan)
+	for _, emitter in sortedKeys(times) do
+		local name = if isLaserKey(emitter) then LASER_PREFIX .. "EMITTERRATE" else "EMITTERRATE"
+		rateRow(name, key, emitter, highestRate(times[emitter]), flash.MaxRate)
+	end
+end
+
+-- the highest emitter rate of a plan
+local function planRate(plan: any): number
+	local most = 0
+	for _, times in emitterTimes(plan) do
+		most = math.max(most, highestRate(times))
+	end
+	return most
+end
+
+-- one track's TRACK and LASER_TRACK rows, its EMITTERRATE and LASER_EMITTERRATE rows, its LASER_LOOK rows and its
+-- CALMRATE row
 local function printTrack(key: string, duration: number)
 	local compiled: any = VenueTrack.compile(deps, key, duration, comfort, ClubWarn.new("compile", warnLine))
 	local room = compiled.room
 	local t = tally(key, room, room.flash)
 	print("TRACK\t" .. table.concat(t.row, "\t"))
 	print(LASER_PREFIX .. "TRACK\t" .. table.concat(t.laserRow, "\t"))
-	rateRow("ROOMRATE", key, t.maxCount, flash.MaxRate)
+	emitterRows(key, room.flash)
 	local names = {}
 	for name in t.looks do
 		table.insert(names, name)
@@ -171,18 +200,21 @@ local function printTrack(key: string, duration: number)
 	for _, name in names do
 		print(LASER_PREFIX .. "LOOK\t" .. key .. "\t" .. name .. "\t" .. t.looks[name][1] .. "\t" .. t.looks[name][2])
 	end
-	rateRow("CALMRATE", key, tally(key, room, room.calmFlash).maxCount, flash.CalmRate)
-	local bare = tally(key, room, noLaserPlan(room))
-	print(NOLASER_PREFIX .. "TRACK\t" .. table.concat(bare.row, "\t"))
-	rateRow(NOLASER_PREFIX .. "ROOMRATE", key, bare.maxCount, flash.MaxRate)
+	print(
+		"CALMRATE\t"
+			.. key
+			.. "\t"
+			.. string.format(RATE_FORMAT, planRate(room.calmFlash))
+			.. "\t"
+			.. string.format(RATE_FORMAT, flash.CalmRate)
+	)
 end
 
 print("TRACK\tkey\theadsA\theadsR\tarchA\tarchR\teventA\teventR\tfp")
 print(LASER_PREFIX .. "TRACK\tkey\tlaserA\tlaserR\tfp")
-print("ROOMRATE\tkey\tmaxRate\tcap")
+print("EMITTERRATE\tkey\temitter\tmaxRate\tcap")
+print(LASER_PREFIX .. "EMITTERRATE\tkey\temitter\tmaxRate\tcap")
 print("CALMRATE\tkey\tmaxRate\tcalmCap")
-print(NOLASER_PREFIX .. "TRACK\tkey\theadsA\theadsR\tarchA\tarchR\teventA\teventR\tfp")
-print(NOLASER_PREFIX .. "ROOMRATE\tkey\tmaxRate\tcap")
 local list = table.clone(Kit.Sound.Party.Hanmadang)
 print("PARTY", #list)
 for _, key in Kit.Sound.Playlists[venue.Lists.Club] do

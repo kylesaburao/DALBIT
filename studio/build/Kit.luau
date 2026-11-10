@@ -2094,9 +2094,9 @@ Kit.Detail = {
 	                        -- SpotLight fades to nothing at its Range)
 	HEAD_MIN = 0.5,         -- head and laser brightness fraction at the set's quietest (smoothed, never a flash)
 	HEAD_FLASH = 2,         -- head brightness scale while it flashes on a drop
-	-- flashes: the user's caps for every flashing fixture in both venues, the strobes and the moving heads' flashes,
-	-- strobes and head flashes together (brief 46 item 61)
-	FLASH_CAP_RATE = 10,    -- flashes per second at most in normal play
+	-- flashes: the user's caps for every flashing fixture in both venues, each laser emitter and each lamp on its own
+	-- (brief 55 items 6 and 7): no count is shared between fixtures
+	FLASH_CAP_RATE = 10,    -- flashes per second at most for one emitter or lamp in normal play
 	FLASH_CALM_RATE = 3,    -- flashes per second at most under reduce motion, and the floor every fade, ramp and counted
 	                        -- beat keeps (their gap, 1 / this, is what "a flash gap" means to a fade)
 	FLASH_ON = 0.05,        -- seconds a flash stays lit
@@ -7409,9 +7409,6 @@ do
 	assert(H.PeakHold >= 1, "Kit.ClubLife.Rave.Halo.PeakHold: a peak's flash shorter than a drop's")
 	assert(H.StrobeOn > 0 and H.StrobeOn < 1, "Kit.ClubLife.Rave.Halo.StrobeOn: not a share of a beat")
 end
--- the room flash guard's cluster window in seconds (brief 41 answer 20: flashes within one short window count as one):
--- b3's room tests' default (studio/club/tests/show/roomshow.luau CLUSTER), for the look round; Kit.ClubLife.Show.Flash
-local SHOW_FLASH_CLUSTER = 1 / 16
 -- ORBIT's own parameters (the archive's docs/12 "ORBIT"): one circle every PeriodBeats, RadiusShare of the pit's half
 -- size, the light breathing between Floor and Peak once every BreathBeats. Kit.ClubLife.Show.Orbit, and Specs.Orbit
 -- reads its period, levels and radius from it
@@ -8177,19 +8174,14 @@ Kit.ClubLife.Show = table.freeze({
 		holdBeats = 4,
 		washAccentEnergy = 0.7,
 	}),
-	-- the room's flash guard (Show/FlashGuard, brief 41 answer 20; studio/club/client/EclipseRoom.luau reads it): at
-	-- most MaxRate flashes a second (the house cap) over Window seconds room-wide, onsets within ClusterWindow counted as
-	-- one (SHOW_FLASH_CLUSTER above), and each family's gate accepting a frame within Tolerance seconds of an accepted
-	-- onset: half the cluster window, as b3's tests set it, so a gate never reaches into a neighbouring cluster. Rank is
-	-- the user's order by Show/RoomNames.RoomFamily field name, higher kept first: the heads, then the architecture tier
-	-- (strobes, halo impacts, VIP inlay), then the lasers, then the events (the jets); the atmosphere makes no flashes
+	-- the flash limit (Show/FlashGuard, brief 55 items 6 and 7; RoomSettings reads it): each laser emitter and each
+	-- lamp flashes at most MaxRate times a second on its own, with no room-wide count, and each family's gate accepts a
+	-- frame within Tolerance seconds of an accepted onset: under half of one emitter's gap (1 / MaxRate), so a gate
+	-- never reaches into a neighbouring flash
 	Flash = table.freeze({
 		MaxRate = Kit.Detail.FLASH_CAP_RATE,
 		CalmRate = Kit.Detail.FLASH_CALM_RATE, -- comfort's rate under reduce motion, and the fades' and beats' floor
-		Window = 1,
-		ClusterWindow = SHOW_FLASH_CLUSTER,
-		Tolerance = SHOW_FLASH_CLUSTER / 2,
-		Rank = table.freeze({ Heads = 4, Architecture = 3, Lasers = 2, Events = 1, Atmosphere = 0 }),
+		Tolerance = 1 / 32,
 	}),
 	-- the room's semantic stream (Show/Semantic, studio/club/client/EclipseRoom.luau): the energy change that makes an
 	-- energy event, and the seconds a semantic event may fire late, read from Kit.ClubLife.ShowBeat (the one source b4's

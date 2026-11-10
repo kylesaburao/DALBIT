@@ -1,10 +1,10 @@
 --!strict
 -- Offline tests for the room composer (studio/club/client/Show/RoomShow.luau) over a synthetic two-minute track on a
 -- non-uniform beat map, sixteen cues of SCENE_BEATS beats, one per scene row in fixtures/roomspecs.luau: every scene
--- evaluates with every family's intent, compiles are deterministic, the room's accepted flashes stay within the flash
--- params' maxRate in every window, every accepted laser and architecture onset finds its accepted entry from the time
--- the family rebuilds per frame, BASELINE and times outside the score give no intent, two shows from different
--- configs evaluate independently when interleaved, and evaluate allocates nothing. Run from the repo root:
+-- evaluates with every family's intent, compiles are deterministic, each emitter's accepted flashes stand at least 1 /
+-- the flash params' maxRate apart, every accepted laser and architecture onset finds its accepted entry from the time
+-- the family rebuilds per frame, BASELINE and times outside the score give no intent, two shows from different configs
+-- evaluate independently when interleaved, and evaluate allocates nothing. Run from the repo root:
 --     luau studio/club/tests/show/roomshow.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The params are the
 -- tests' own small values, so the expectations don't move when a venue is tuned.
@@ -78,11 +78,9 @@ local WOBBLE = 0.03
 local WOBBLE_BEATS = 7
 -- the frame step for sweeps, in seconds
 local FRAME = 1 / 30
--- the flash guard's test policy
+-- the flash limit's test policy: each emitter's flashes a second, and the gates' tolerance, under half its gap
 local MAX_RATE = 3
-local WINDOW = 1
-local CLUSTER = 1 / 16
-local TOLERANCE = CLUSTER / 2
+local TOLERANCE = 1 / 32
 -- the allocation check's evaluations and its margin in KB
 local ALLOC_RUNS = 2000
 local ALLOC_MARGIN_KB = 1
@@ -317,15 +315,7 @@ local function familyParams(flash: boolean, priority: number): RoomTypes.EventFa
 	}
 end
 
-local RANK: RoomTypes.FlashRank = {
-	[Family.Heads] = 4,
-	[Family.Architecture] = 3,
-	[Family.Lasers] = 2,
-	[Family.Events] = 1,
-	[Family.Atmosphere] = 0,
-}
-
--- a head flash on every beat of the scene's cue, so the guard has to rank the heads against the room
+-- a head flash on every beat of the scene's cue, so the heads' emitter has flashes for the limit to space
 local function headOnsets(scenes: { SceneId }, scene: SceneId): { ShowTypes.Onset }
 	local list: { ShowTypes.Onset } = {}
 	local from = cueStart(scenes, scene)
@@ -383,7 +373,7 @@ local function config(scenes: { SceneId }, wide: boolean): RoomConfig
 				[EventFamily.Sparks] = familyParams(false, 0),
 			},
 		},
-		flash = { maxRate = MAX_RATE, window = WINDOW, clusterWindow = CLUSTER, rank = RANK },
+		flash = { maxRate = MAX_RATE },
 		flashTolerance = TOLERANCE,
 		headOnsets = headOnsets(scenes, Scene.Hammer),
 	}
@@ -528,19 +518,16 @@ test("compiles are deterministic: the same config gives the same frames, flashes
 	end
 end)
 
-test("the room's accepted flashes stay within maxRate in every window", function()
-	local cap = math.floor(MAX_RATE * WINDOW)
-	local starts = SHOW.flash.starts
-	assert(#starts > 0, "no accepted flash")
-	for _, s in starts do
-		local n = FlashGuard.count(SHOW.flash, s - WINDOW, s)
-		assert(n <= cap, string.format("%d flashes in the window ending %.4f", n, s))
+test("each emitter's accepted flashes stand at least 1 / maxRate apart", function()
+	local emitters = 0
+	for key, times in FlashGuard.emitterTimes(SHOW.flash) do
+		emitters += 1
+		for k = 2, #times do
+			local gap = times[k] - times[k - 1]
+			assert(gap >= 1 / MAX_RATE, string.format("%s: two flashes %.4f s apart at %.4f", key, gap, times[k]))
+		end
 	end
-	local requested = 0
-	for _, list in SHOW.onsets do
-		requested += #list
-	end
-	assert(#starts < requested, "the guard dropped nothing, so the test doesn't exercise it")
+	assert(emitters > 1, "fewer than two emitters flashed")
 	assert(#SHOW.onsets[Family.Heads] > 0 and #SHOW.onsets[Family.Lasers] > 0, "families missing onsets")
 	assert(#SHOW.onsets[Family.Architecture] > 0, "no architecture onsets")
 end)

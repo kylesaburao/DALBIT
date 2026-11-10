@@ -22,8 +22,9 @@
 --     (1 - minIntensity) * the peak's energy; seed KeyedRandom.hash(track key, id); recovery
 --     ShowNames.Recovery.SkipOnSeek;
 --   - the output is sorted by (time, id), the order EventCursor uses, and frozen with each event and its emitter list.
--- Flash: a family whose params set flash (the jets, by the venue's params) sends one onset per event to the
--- aggregate flash guard; RoomEvents.accept keeps the guard's accepted ones and passes every non-flash event through.
+-- Flash: a family whose params set flash (the jets, by the venue's params) sends one onset per event to the flash
+-- guard, which limits each of the event's emitters on its own; RoomEvents.accept keeps the guard's accepted ones and
+-- passes every non-flash event through.
 -- Reduce motion changes nothing here: the guard drops flash onsets under it.
 --
 --   RoomEvents.compile(input: CompileInput) -> Outcome<{ RoomEvent }>

@@ -1,33 +1,34 @@
 --!strict
--- The room's aggregate flash guard (brief 41 item 19): it keeps the whole room, every family together, within the
--- flash cap (params.maxRate flashes a second over params.window seconds). Each family's per-fixture gate caps that
--- family alone, so out of phase the room can pass the cap; every family's flashes gate on the one plan this module
--- compiles, and the families' own gates stay as a final cap. The guard only drops flashes: it never raises a rate,
--- adds a flash or moves one. It counts timing only (archive docs/11 "Aggregate flash scheduling"): it is not a
--- screen-space flash evaluator and makes no accessibility-compliance claim (archive docs/16): luminance, red flash,
--- area and moving beams are outside it.
+-- The flash limit on each emitter (brief 55 items 6 and 7): every laser emitter and every lamp flashes at most `rate`
+-- times a second on its own; no emitter's flashes take another's turn, and there is no room-wide count. Under reduced
+-- motion nothing flashes. The guard only drops flashes: it never adds a flash or moves one. It counts timing only
+-- (archive docs/11 "Aggregate flash scheduling"): it is not a screen-space flash evaluator and makes no
+-- accessibility-compliance claim (archive docs/16): luminance, red flash, area and moving beams are outside it.
 --
--- The family order is params.rank, which the venue adapter fills from Kit with the user's ruling (heads, then the
--- architecture tier, then lasers, then events); onsets within params.clusterWindow of a cluster's start count as one
--- flash; under reduced motion nothing flashes. No Kit and no venue names: every value arrives in params.
+-- The limiter: an emitter's flash at t is accepted when it is the emitter's first, when it stands at the same time as
+-- the emitter's last accepted flash (the same flash, asked twice), when t is earlier than that last one (a seek back:
+-- the emitter starts again from t), or when t is at least 1 / rate after it. An accepted flash becomes the emitter's
+-- last. A non-finite t or a rate that isn't finite and positive accepts nothing.
 --
--- Algorithm (deterministic, compiled once per track over every family's onsets, so a seek or a join gets the same
--- answer, I05 and I06):
---   1. requests are sorted by (time, id); a cluster starts at the first request not yet in one and takes every later
---      request at most clusterWindow after that start. Its time is the start, its rank the highest
---      params.rank[family] of its members and its priority the highest member priority;
---   2. clusters are taken in (rank desc, priority desc, time asc, first id asc) order, and one is accepted when, with
---      it, no half-open window (s - window, s] holds more than floor(maxRate * window) accepted cluster starts
---      (RoomMath.FLASH_SLACK on the open end, as the reference). With every cluster of one rank and one priority this
---      is the reference flash_schedule (RoomMath.flashSchedule) over the cluster starts;
---   3. every member of an accepted cluster is accepted, at its own time.
+-- The track's plan (compiled once per track over every family's onsets, so a seek or a join gets the same answer, I05
+-- and I06): requests are taken in (time, id) order, and a request is accepted when every one of its emitters accepts
+-- it. A request's emitters are its emitters field, each keyed by its family (emitterKey); a request with none is one
+-- flash of its family's whole schedule (every fixture of the family flashes on it: the heads, the lasers' engine and
+-- the architecture's fields), keyed by the family alone, so each of those fixtures, flashing on a subset of the
+-- schedule, stays within the rate too. No Kit and no venue names: the rate arrives in params.
 --
 -- API:
+--   emitters() -> EmitterState: a new limiter state, one per venue (or per compile); it holds each emitter's last
+--     accepted flash time;
+--   emitter(state, key: string, t: number, rate: number) -> boolean: whether the emitter named key may flash at song
+--     time t (the limiter above), recording the flash when it accepts it. It allocates only on an emitter's first
+--     flash;
+--   emitterKey(family: RoomFamily, emitterId: string?) -> string: the limiter key compile gives a request's emitter
+--     (the family alone when emitterId is nil);
 --   compile(requests: { FlashRequest }, params: FlashParams, reduceMotion: boolean) -> Outcome<FlashPlan>: the
---     track's plan, frozen. It fails with Reason.InvalidInput for a non-finite time or priority, an empty or
---     duplicate id, a family with no finite rank, a negative or non-finite maxRate or clusterWindow, or a window
---     that isn't finite and positive. Under reduceMotion the input is still checked and nothing is accepted. It is
---     planning-time and allocates;
+--     track's plan, frozen. It fails with Reason.InvalidInput for a non-finite time or priority, an empty or duplicate
+--     id, an empty emitter id, or a maxRate that isn't finite and positive. Under reduceMotion the input is still
+--     checked and nothing is accepted. It is planning-time and allocates;
 --   accepted(plan, id: string) -> boolean: the request was accepted;
 --   acceptedIds(plan) -> { [string]: boolean }: the accepted ids (the plan's frozen set);
 --   allowedAt(plan, family: RoomFamily, time: number, tolerance: number) -> boolean: an accepted onset of that
@@ -36,12 +37,11 @@
 --   gate(plan, family: RoomFamily, tolerance: number) -> RoomTypes.FlashGate: allowedAt for one family and
 --     tolerance, a closure built once per family for the family's evaluate gate argument; it allocates nothing per
 --     call;
---   count(plan, from: number, to: number) -> number: the accepted cluster starts in (from, to], for tests and
---     diagnostics, with RoomMath.FLASH_SLACK on the open end as the guard's own window.
--- Pure: no Roblox API, no Kit, no state. ModuleScript at ReplicatedStorage.DalbitClub.Show.FlashGuard. Mirror of
--- studio/club/client/Show/FlashGuard.luau.
+--   emitterTimes(plan) -> { [string]: { number } }: each emitter key's accepted flash times ascending, for tests and
+--     diagnostics.
+-- Pure: no Roblox API, no Kit, no module state (the limiter's state is the caller's EmitterState). ModuleScript at
+-- ReplicatedStorage.DalbitClub.Show.FlashGuard. Mirror of studio/club/client/Show/FlashGuard.luau.
 local BeatMap = require("./BeatMap")
-local RoomMath = require("./RoomMath")
 local RoomTypes = require("./RoomTypes")
 local ShowNames = require("./ShowNames")
 local ShowTypes = require("./ShowTypes")
@@ -53,10 +53,13 @@ type RoomFamily = RoomTypes.RoomFamily
 type FlashGate = RoomTypes.FlashGate
 type Outcome<T> = ShowTypes.Outcome<T>
 
--- one cluster of requests: its start time, rank, priority, first member's id and its members
-type Cluster = { time: number, rank: number, priority: number, firstId: string, members: { FlashRequest } }
+-- each emitter's last accepted flash time, by limiter key
+export type EmitterState = { [string]: number }
 
 local FlashGuard = {}
+
+-- an emitter's limiter key: its family, then its id
+local EMITTER_KEY = "%s/%s"
 
 local isFinite = BeatMap.isFinite
 local bisectRight = BeatMap.bisectRight
@@ -65,24 +68,50 @@ local function invalid(): Outcome<FlashPlan>
 	return { ok = false, reason = ShowNames.Reason.InvalidInput }
 end
 
-local function paramsValid(params: FlashParams): boolean
-	return isFinite(params.maxRate)
-		and params.maxRate >= 0
-		and isFinite(params.window)
-		and params.window > 0
-		and isFinite(params.clusterWindow)
-		and params.clusterWindow >= 0
+local function rateValid(rate: number): boolean
+	return isFinite(rate) and rate > 0
 end
 
-local function requestsValid(requests: { FlashRequest }, params: FlashParams): boolean
+-- whether the emitter's last accepted flash (nil: none) lets a flash at t through at rate
+local function ready(last: number?, t: number, rate: number): boolean
+	return last == nil or t <= last or t - last >= 1 / rate
+end
+
+function FlashGuard.emitters(): EmitterState
+	return {}
+end
+
+function FlashGuard.emitter(state: EmitterState, key: string, t: number, rate: number): boolean
+	if not (isFinite(t) and rateValid(rate)) or not ready(state[key], t, rate) then
+		return false
+	end
+	state[key] = t
+	return true
+end
+
+function FlashGuard.emitterKey(family: RoomFamily, emitterId: string?): string
+	if emitterId == nil then
+		return family
+	end
+	return string.format(EMITTER_KEY, family, emitterId)
+end
+
+local function requestsValid(requests: { FlashRequest }): boolean
 	local seen: { [string]: boolean } = {}
 	for _, request in requests do
-		local rank = params.rank[request.family]
 		if #request.id == 0 or seen[request.id] ~= nil then
 			return false
 		end
-		if not (isFinite(request.time) and isFinite(request.priority) and rank ~= nil and isFinite(rank)) then
+		if not (isFinite(request.time) and isFinite(request.priority)) then
 			return false
+		end
+		local ids = request.emitters
+		if ids ~= nil then
+			for _, id in ids do
+				if #id == 0 then
+					return false
+				end
+			end
 		end
 		seen[request.id] = true
 	end
@@ -96,119 +125,84 @@ local function byTimeThenId(a: FlashRequest, b: FlashRequest): boolean
 	return a.id < b.id
 end
 
-local function byAcceptOrder(a: Cluster, b: Cluster): boolean
-	if a.rank ~= b.rank then
-		return a.rank > b.rank
+-- a request's limiter keys: one per emitter, or its family alone when it names none
+local function keysOf(request: FlashRequest): { string }
+	local ids = request.emitters
+	if ids == nil or #ids == 0 then
+		return { FlashGuard.emitterKey(request.family, nil) }
 	end
-	if a.priority ~= b.priority then
-		return a.priority > b.priority
+	local keys = table.create(#ids)
+	for i, id in ids do
+		keys[i] = FlashGuard.emitterKey(request.family, id)
 	end
-	if a.time ~= b.time then
-		return a.time < b.time
-	end
-	return a.firstId < b.firstId
+	return keys
 end
 
-local function clusterize(requests: { FlashRequest }, params: FlashParams): { Cluster }
+-- the requests every emitter of which accepts, in (time, id) order, with each accepted emitter key's times
+local function accept(requests: { FlashRequest }, rate: number): ({ FlashRequest }, { [string]: { number } })
 	local sorted = table.clone(requests)
 	table.sort(sorted, byTimeThenId)
-	local clusters: { Cluster } = {}
+	local state = FlashGuard.emitters()
+	local chosen: { FlashRequest } = {}
+	local times: { [string]: { number } } = {}
 	for _, request in sorted do
-		-- requestsValid has checked every family's rank, so this is never the default
-		local rank = params.rank[request.family] or -math.huge
-		local current = clusters[#clusters]
-		if current ~= nil and request.time - current.time <= params.clusterWindow then
-			table.insert(current.members, request)
-			current.rank = math.max(current.rank, rank)
-			current.priority = math.max(current.priority, request.priority)
-		else
-			local cluster: Cluster = {
-				time = request.time,
-				rank = rank,
-				priority = request.priority,
-				firstId = request.id,
-				members = { request },
-			}
-			table.insert(clusters, cluster)
+		local keys = keysOf(request)
+		local fits = true
+		for _, key in keys do
+			fits = fits and ready(state[key], request.time, rate)
+		end
+		if fits then
+			table.insert(chosen, request)
+			for _, key in keys do
+				FlashGuard.emitter(state, key, request.time, rate)
+				local list = times[key]
+				if list == nil then
+					list = {}
+					times[key] = list
+				end
+				if list[#list] ~= request.time then
+					table.insert(list, request.time)
+				end
+			end
 		end
 	end
-	return clusters
+	return chosen, times
 end
 
--- the accepted starts in (s - window, s], the window ending at s
-local function inWindow(starts: { number }, s: number, window: number): number
-	return bisectRight(starts, s) - bisectRight(starts, s - window + RoomMath.FLASH_SLACK)
-end
-
--- whether adding a start at t keeps every window ending at t or at a later accepted start that reaches back to t
--- within capacity
-local function fits(starts: { number }, t: number, window: number, capacity: number): boolean
-	if inWindow(starts, t, window) + 1 > capacity then
-		return false
-	end
-	for k = bisectRight(starts, t) + 1, #starts do
-		local s = starts[k]
-		if s - window + RoomMath.FLASH_SLACK >= t then
-			break
-		end
-		if inWindow(starts, s, window) + 1 > capacity then
-			return false
-		end
-	end
-	return true
-end
-
-local function accept(clusters: { Cluster }, params: FlashParams): { Cluster }
-	local capacity = math.floor(params.maxRate * params.window)
-	local order = table.clone(clusters)
-	table.sort(order, byAcceptOrder)
-	local starts: { number } = {}
-	local chosen: { Cluster } = {}
-	for _, cluster in order do
-		if fits(starts, cluster.time, params.window, capacity) then
-			table.insert(starts, bisectRight(starts, cluster.time) + 1, cluster.time)
-			table.insert(chosen, cluster)
-		end
-	end
-	return chosen
-end
-
-local function buildPlan(chosen: { Cluster }): FlashPlan
+local function buildPlan(chosen: { FlashRequest }, emitterTimes: { [string]: { number } }): FlashPlan
 	local ids: { [string]: boolean } = {}
 	local familyTimes: { [RoomFamily]: { number } } = {}
-	local starts: { number } = {}
-	for _, cluster in chosen do
-		table.insert(starts, cluster.time)
-		for _, member in cluster.members do
-			ids[member.id] = true
-			local times = familyTimes[member.family]
-			if times == nil then
-				times = {}
-				familyTimes[member.family] = times
-			end
-			table.insert(times, member.time)
+	for _, request in chosen do
+		ids[request.id] = true
+		local times = familyTimes[request.family]
+		if times == nil then
+			times = {}
+			familyTimes[request.family] = times
 		end
+		table.insert(times, request.time)
 	end
-	table.sort(starts)
 	for _, times in familyTimes do
-		table.sort(times)
+		table.freeze(times)
+	end
+	for _, times in emitterTimes do
 		table.freeze(times)
 	end
 	return table.freeze({
 		acceptedIds = table.freeze(ids),
 		familyTimes = table.freeze(familyTimes),
-		starts = table.freeze(starts),
+		emitterTimes = table.freeze(emitterTimes),
 	})
 end
 
 function FlashGuard.compile(requests: { FlashRequest }, params: FlashParams, reduceMotion: boolean): Outcome<FlashPlan>
-	if not (paramsValid(params) and requestsValid(requests, params)) then
+	if not (rateValid(params.maxRate) and requestsValid(requests)) then
 		return invalid()
 	end
 	if reduceMotion then
-		return { ok = true, value = buildPlan({}) }
+		return { ok = true, value = buildPlan({}, {}) }
 	end
-	return { ok = true, value = buildPlan(accept(clusterize(requests, params), params)) }
+	local chosen, times = accept(requests, params.maxRate)
+	return { ok = true, value = buildPlan(chosen, times) }
 end
 
 function FlashGuard.accepted(plan: FlashPlan, id: string): boolean
@@ -234,8 +228,8 @@ function FlashGuard.gate(plan: FlashPlan, family: RoomFamily, tolerance: number)
 	end
 end
 
-function FlashGuard.count(plan: FlashPlan, from: number, to: number): number
-	return bisectRight(plan.starts, to) - bisectRight(plan.starts, from + RoomMath.FLASH_SLACK)
+function FlashGuard.emitterTimes(plan: FlashPlan): { [string]: { number } }
+	return plan.emitterTimes
 end
 
 return table.freeze(FlashGuard)

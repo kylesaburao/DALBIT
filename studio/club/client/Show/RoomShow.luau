@@ -15,15 +15,16 @@
 --         - the events: RoomEvents.compile over the cues' event rows and the peaks;
 --         - the flash plan: every family's onsets (Lasers.onsets and ArchFields.onsets per cue with a row, at the beat
 --           map's times; with config.laserOnsets, the laser engine's for the whole track in place of Lasers.onsets
---           (brief 51 item 61: the stadium's); RoomEvents.onsets;
---           config.headOnsets, the heads' own, tagged heads) as FlashRequests to
---           FlashGuard.compile with config.flash. A request's id is its family and its onset's id (REQUEST_ID), so two
---           families' onset ids never collide. A second plan is compiled under reduced motion (nothing flashes);
+--           (the stadium's); RoomEvents.onsets; config.headOnsets, the heads' own, tagged heads) as FlashRequests to
+--           FlashGuard.compile with config.flash, which limits each emitter on its own. A request's id is its family
+--           and its onset's id (REQUEST_ID), so two families' onset ids never collide. An event's request names the
+--           event's emitters (RoomEvent.emitterIds); every other family's onset is one flash of the family's whole
+--           schedule, so its request names none. A second plan is compiled under reduced motion (nothing flashes);
 --         - the gates, one per family: FlashGuard.gate(plan, family, config.flashTolerance) for the lasers, the
 --           architecture (its evaluate and strobe) and the heads (headsGate, for the adapter to pass the heads'
 --           evaluate). flashTolerance absorbs the gap between an onset's planned time
 --           (the beat map's time of its beat) and the time a family rebuilds per frame from the frame's local beat
---           period; the adapter sets it under half the flash params' cluster window;
+--           period; the adapter sets it under half of one emitter's flash gap (1 / config.flash.maxRate);
 --         - events, the RoomEvents the guard accepts (RoomEvents.accept), and calmEvents, those under reduced motion
 --           (no flash family's events); puffs, the atmosphere's. The adapter plays each list through EventCursor with
 --           RoomEvents.cursorEvents and RoomEvents.byId, and picks events or calmEvents by its reduce-motion setting.
@@ -92,7 +93,7 @@ export type AtmosphereConfig = {
 export type EventConfig = { emitters: RoomTypes.EventEmitters, params: RoomTypes.EventParams }
 
 -- one track's composer input: the track's key, analysis, beat clock (Beat.build), score and track cues (nil: no drops,
--- so no peaks), each scene's room row, the semantic params, each family's venue values, the flash guard's params and
+-- so no peaks), each scene's room row, the semantic params, each family's venue values, the flash limit's params and
 -- the gates' tolerance in seconds, and the heads' flash onsets from the heads' own compiler. laserOnsets: the laser engine's flash onsets for the whole track, in place of the laser
 -- rows' (nil: the rows', Lasers.onsets)
 export type RoomConfig = {
@@ -283,14 +284,23 @@ function RoomShow.requestId(family: RoomFamily, id: string): string
 end
 local requestId = RoomShow.requestId
 
-local function flashRequests(onsets: { [RoomFamily]: { Onset } }): { FlashRequest }
+-- every family's onsets as flash requests, an event's naming its emitters (RoomEvent.emitterIds by the onset's id)
+local function flashRequests(onsets: { [RoomFamily]: { Onset } }, events: { RoomEvent }): { FlashRequest }
+	local emittersOf: { [string]: { string } } = {}
+	for _, ev in events do
+		emittersOf[ev.id] = ev.emitterIds
+	end
 	local requests: { FlashRequest } = {}
 	for family: RoomFamily, list in onsets do
+		local isEvent = family == FAMILY.Events
 		for _, onset in list do
-			table.insert(
-				requests,
-				{ time = onset.time, family = family, priority = onset.priority, id = requestId(family, onset.id) }
-			)
+			table.insert(requests, {
+				time = onset.time,
+				family = family,
+				priority = onset.priority,
+				id = requestId(family, onset.id),
+				emitters = if isEvent then emittersOf[onset.id] else nil,
+			})
 		end
 	end
 	return requests
@@ -417,7 +427,7 @@ function RoomShow.compile(config: RoomConfig): Outcome<RoomShow>
 	end
 	local parts = made.value
 	local onsets = familyOnsets(config, parts.cues, parts.events)
-	local requests = flashRequests(onsets)
+	local requests = flashRequests(onsets, parts.events)
 	local plan = FlashGuard.compile(requests, config.flash, false)
 	local calmPlan = FlashGuard.compile(requests, config.flash, true)
 	if not plan.ok then
