@@ -4,7 +4,10 @@ heights (the centre, the tower edges, the mouths' crowns), its continuity and it
 smoothing radius, the springs on the faces, the tower edges (their points and chords) slot off the towers and a tower
 edge kept a gap off a member standing in front of its tower (slot_edge's keep_off), the rib families entering by their
 own towers and crossing, the nodes on both ribs and on the surface, the convex pieces tiling the outline, the boxes, the
-raised tiles' density and the prism distance.
+raised tiles' density and the prism distance; and a shell with an arrival axis (brief 59 item 4): its mouth symmetric
+about the axis in R and Z, E at its clockwise end's radius, the level return from E to J on the next tower's edge, R and
+S continuous across E and J (no crease beyond what the outline window leaves at an ordinary spring), the outline, its
+convex pieces and the lattice with the return.
 Run from the repo root: python3 studio/context/tests/seoul_roof_geom_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -41,6 +44,13 @@ PER_MOUTH = 48
 SEED = 7
 MEMBER_BACK, MEMBER_DEPTH, MEMBER_WIDTH = 6.0, 4.0, 10.0   # a member box this far in front of tower 0's nearest point
 MEMBER_GAP = 2.5          # the tower edge keeps this off the member
+ARRIVAL_MOUTH = 1         # the stand-in arrival mouth (towers 1 to 2): its axis is its middle bearing
+ARRIVAL_PUSH = 40.0       # tower 2 stands this much further out for the arrival shell, so the mouth starts lopsided
+LANDING_OFF_DEG = 6.65    # the return lands this far counter-clockwise of the mouth's end ray
+SYM_SAMPLES = 24          # bearings either side of the axis the mirror is checked on
+RAY_EPS = 1e-7            # radians either side of E's and J's rays R's continuity is checked over
+RAY_JUMP = 1e-4           # studs R may move over RAY_EPS there
+CREASE_RADII = (0.25, 0.5, 0.75)   # shares of OUTLINE_BAND in from the outline the crease is measured at
 
 failures = []
 
@@ -51,17 +61,18 @@ def check(ok, what):
         print("FAIL " + what)
 
 
-def hexagon(deg):
+def hexagon(deg, push=0.0):
     a = math.radians(deg)
-    c = (ROOT[0] + TOWER_R * math.cos(a), ROOT[1] + TOWER_R * math.sin(a))
+    c = (ROOT[0] + (TOWER_R + push) * math.cos(a), ROOT[1] + (TOWER_R + push) * math.sin(a))
     return [(c[0] + TOWER_SIZE * math.cos(a + 2 * math.pi * k / TOWER_SIDES),
              c[1] + TOWER_SIZE * math.sin(a + 2 * math.pi * k / TOWER_SIDES)) for k in range(TOWER_SIDES)]
 
 
-def build():
+def build(pushes=(0.0,) * len(BEARINGS)):
+    """The stand-in towers and their shell, each tower pushed out from TOWER_R by its push."""
     towers, seats = [], []
     for n, deg in enumerate(BEARINGS):
-        poly = hexagon(deg)
+        poly = hexagon(deg, pushes[n])
         a, h = math.radians(deg), math.radians(HALF_DEG)
         face = geom.near_chain(ROOT, poly, a - h, a + h)
         edge = geom.slot_edge(ROOT, [poly], a - h, a + h, SLOT, math.radians(STEP_DEG), SAG)
@@ -161,12 +172,13 @@ def test_keep_off(towers):
 
 def test_lattice(s):
     lobes = geom.ribs(s, PER_MOUTH)
+    n = len(s.seats)
     for k, (first, second) in enumerate(lobes):
         check(len(first) > 0 and len(second) > 0, "lobe %d has both families" % k)
-        n = len(s.seats)
         for fam, tower in ((first, k), (second, (k + 1) % n)):
-            check(all(ln.start in ((geom.TOWER_KIND, tower), (geom.MOUTH_KIND, k)) for ln in fam),
-                  "lobe %d's family from tower %d starts on its edge or the mouth" % (k, tower))
+            entries = ((geom.TOWER_KIND, tower), (geom.MOUTH_KIND, k), (geom.RETURN_KIND, k))
+            check(all(ln.start in entries for ln in fam),
+                  "lobe %d's family from tower %d starts on its edge, its return or the mouth" % (k, tower))
             check(fam[0].start == (geom.TOWER_KIND, tower), "lobe %d's family from tower %d starts by its edge"
                   % (k, tower))
             check(all(s.inside(*ln.a) and s.inside(*ln.b) for ln in fam), "lobe %d's ribs stay on the roof" % k)
@@ -246,8 +258,107 @@ def test_distances():
     check(same, "boundary_distance is polygon_distance's size; its sign is point_in_polygon")
 
 
+def _ray_xy(s, a, r):
+    return (ROOT[0] + r * math.cos(a), ROOT[1] + r * math.sin(a))
+
+
+def _crease(s, a, r):
+    """S's slope change across the ray at bearing a, OUTLINE_DELTA in arc either side of it at radius r."""
+    t = OUTLINE_DELTA / r
+    z = [s.height(*_ray_xy(s, a + k * t, r)) for k in (-1, 0, 1)]
+    return abs(z[0] - 2 * z[1] + z[2]) / OUTLINE_DELTA
+
+
+def arrival_shell():
+    """A shell with tower 2 pushed out (ARRIVAL_PUSH) and the outline window, plain and with the arrival mouth and its
+    return."""
+    k, nxt = ARRIVAL_MOUTH, (ARRIVAL_MOUTH + 1) % len(BEARINGS)
+    _, s = build(tuple(ARRIVAL_PUSH if n == nxt else 0.0 for n in range(len(BEARINGS))))
+    windowed = PARAMS._replace(outline_band=OUTLINE_BAND, outline_slope=OUTLINE_SLOPE)
+    w = geom.Shell(ROOT, s.seats, windowed)
+    start = w.edges[k].a0 + w.edges[k].span
+    axis = start + geom.ccw_from(start, w.edges[nxt].a0) / 2
+    landing = w.edges[nxt].a0 + math.radians(LANDING_OFF_DEG)
+    return w, geom.Shell(ROOT, s.seats, windowed._replace(arrival_axis=geom.wrap(axis), return_landing=landing))
+
+
+def test_arrival(w, a):
+    """The arrival mouth mirrored about its axis, E at its clockwise end's radius, the level return to J."""
+    k, nxt = ARRIVAL_MOUTH, (ARRIVAL_MOUTH + 1) % len(a.seats)
+    axis, ray = a.params.arrival_axis, w.edges[nxt].a0
+    half = geom.ccw_from(axis, ray)
+    sym = [(a.edge_radius(axis + half * q / SYM_SAMPLES), a.edge_radius(axis - half * q / SYM_SAMPLES),
+            a.edge_height(axis + half * q / SYM_SAMPLES), a.edge_height(axis - half * q / SYM_SAMPLES))
+           for q in range(SYM_SAMPLES + 1)]
+    check(all(abs(r0 - r1) < TOL and abs(z0 - z1) < TOL for r0, r1, z0, z1 in sym),
+          "the arrival mouth is symmetric about its axis in R and Z")
+    check(abs(w.edge_radius(axis + half / 2) - w.edge_radius(axis - half / 2)) > 1.0,
+          "the stand-in's plain mouth is lopsided (the mirror moves it)")
+    crown = a.mouth_crown(k)
+    check(abs(a.bearing(crown) - axis) < 1e-9 and abs(math.dist(ROOT, crown[:2]) - PARAMS.mouth_r) < TOL,
+          "the arrival mouth's crown is on the axis at mouth_r")
+    ra = math.dist(ROOT, a.tower_edge(k)[-1])
+    ends = a.return_edge(k)
+    check(ends is not None and all(a.return_edge(m) is None for m in range(len(a.seats)) if m != k),
+          "only the arrival mouth has a return")
+    e, j = ends
+    end = a.mouth(k, PER_MOUTH)[-1]
+    check(math.dist(end[:2], e) < TOL and abs(math.dist(ROOT, e) - ra) < TOL and abs(a.bearing(e) - ray) < 1e-9,
+          "the mouth ends at E: its clockwise end's radius on the next tower edge's start ray")
+    full = list(a.seats[nxt].edge)
+    want = geom.ccw_from(ray, a.params.return_landing)
+    at = next(m for m, p in enumerate(full) if geom.ccw_from(ray, a.bearing(p)) >= want - geom.EPS)
+    check(j == full[at] and a.tower_edge(nxt) == full[at:], "J is the tower edge's first point at or past the landing, "
+          "and the tower edge starts there")
+    deck = a.seats[nxt].deck_z
+    run = [(e[0] + (j[0] - e[0]) * q / PER_MOUTH, e[1] + (j[1] - e[1]) * q / PER_MOUTH) for q in range(PER_MOUTH + 1)]
+    check(all(abs(a.height(*p) - deck) < TOL for p in run), "the return is level at the tower's deck z")
+    check(all(a.sector(a.bearing(p))[:2] == (geom.RETURN_KIND, k) for p in run[1:-1]), "the return is its own sector")
+    check(all(abs(math.dist(ROOT, p) - a.edge_radius(a.bearing(p))) < TOL for p in run), "R on the return is its chord")
+    spring = a.mouth_dir(nxt, geom.RIGHT)
+    into = geom.unit2(geom._sub(a.mouth(k, PER_MOUTH)[-2][:2], e))
+    check(spring[0] * into[0] + spring[1] * into[1] > 0.99, "mouth_dir at the return's tower leaves E into the mouth")
+    springs = a.mouth_springs()
+    check(any(math.dist(e, q) < TOL for q in springs) and any(math.dist(j, q) < TOL for q in springs),
+          "the mouth springs hold E and J")
+    rebuilt = geom.Shell(ROOT, a.seats, a.params)
+    check(rebuilt.tower_edge(nxt) == a.tower_edge(nxt), "a shell rebuilt from the seats cuts the same edge")
+
+
+def test_return_smooth(a):
+    """R and S continuous across E's and J's rays: no jump in R, S's slope bounded, and the crease the corner leaves
+    spread by the outline window (softer than the same shell's without it)."""
+    e, j = a.return_edge(ARRIVAL_MOUTH)
+    bare = geom.Shell(ROOT, a.seats, a.params._replace(outline_band=0.0, outline_slope=0.0))
+    for name, ray in (("E", a.bearing(e)), ("J", a.bearing(j))):
+        jump = abs(a.edge_radius(ray + RAY_EPS) - a.edge_radius(ray - RAY_EPS))
+        check(jump < RAY_JUMP, "R is continuous across %s's ray (%.2e)" % (name, jump))
+        worst = 0.0
+        for share in CREASE_RADII:
+            r = a.edge_radius(ray) - OUTLINE_BAND * share
+            p, q = _ray_xy(a, ray - DELTA / r, r), _ray_xy(a, ray + DELTA / r, r)
+            worst = max(worst, abs(a.height(*q) - a.height(*p)) / math.dist(p, q))
+            got, without = _crease(a, ray, r), _crease(bare, ray, r)
+            check(got < without, "the window spreads S's crease across %s's ray %.2f of the band in (%.4f, %.4f "
+                  "without it)" % (name, share, got, without))
+        check(worst < SLOPE_MAX, "S is continuous across %s's ray (slope %.3f)" % (name, worst))
+
+
+def test_arrival_outline(a):
+    outline = a.outline(PER_MOUTH)
+    e, j = a.return_edge(ARRIVAL_MOUTH)
+    at = [m for m, p in enumerate(outline) if math.dist(p, e) < TOL]
+    check(len(at) == 1 and math.dist(outline[(at[0] + 1) % len(outline)], j) < TOL, "the outline runs E then J")
+    test_pieces_and_boxes(a)
+    test_lattice(a)
+
+
 def main():
     towers, s = build()
+    w, a = arrival_shell()
+    test_arrival(w, a)
+    test_return_smooth(a)
+    test_arrival_outline(a)
     test_fan(s)
     test_distances()
     test_heights(towers, s)
