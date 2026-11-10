@@ -1,14 +1,15 @@
 --!strict
--- The lasers' aim spans on the live input path (brief 55 items 5, 12, 21, 28, 29 and 30): each venue's engine record as
--- the game builds it (LaserVenueInput.eclipse on the real Plan and Kit, the record EclipseRoom's LaserHost runs;
+-- The lasers' aim spans on the live input path (brief 55 items 5, 12, 21, 28, 29, 30 and 31): each venue's engine record
+-- as the game builds it (LaserVenueInput.eclipse on the real Plan and Kit, the record EclipseRoom's LaserHost runs;
 -- LaserVenueInput.stadium on the real SeoulShowPlan and Kit), every track of the venue's lists (TrackData) compiled on
 -- it, each sampled a step of Kit's fast chase step (Kit.LaserEngine.Score.ChaseStep.Fast of a bar) apart from its first
--- downbeat to its end. One check per venue and aim class: no beam the engine draws lit aims below its laser's Low (item
--- 30, "Lift to lowest tilt": the shapes lift a target to its laser's lowest elevation, so LaserDraw.aim never refuses
--- one for a dip). The failure it catches: a drawn beam under its window's Low, which stays dark and warns "a drawn
--- beam's target is outside its laser's aim span" in game (ECLIPSE's Stacks and Walls, the stadium's Centre deck). A beam
--- refused above its High or past its pan is a separate question (item 30) and printed as INFO only. Each class's INFO
--- line gives its lowest and highest drawn elevation beside Kit's window, and the lasers and shapes refused.
+-- downbeat to its end. One check per venue and aim class (ECLIPSE's Booth, Sheet and Stack; the stadium's Towers classes
+-- and its Centre deck): no beam the engine draws lit is refused by its laser's aim span on any side (items 30 and 31:
+-- the shapes hold a target to its window's nearest edge, Low, High and Pan, so LaserDraw.aim never refuses one). The
+-- failure it catches: a drawn beam outside its window, which stays dark and warns "a drawn beam's target is outside its
+-- laser's aim span" in game (seen on ECLIPSE's Stacks and Walls and the stadium's Centre deck). Each class's
+-- INFO lines give its lowest and highest drawn elevation beside Kit's window and the lasers and shapes refused, under
+-- Low and otherwise (above High or past the pan).
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/eclipse_spans.luau kit studio/npc/tests/kit.luau
 -- It prints INFO lines per class, one line per check and the totals; it exits with an error when a check fails.
@@ -157,7 +158,10 @@ local function run(label: string, input: LaserEngine.RigInput, venue: KitVenue &
 			)
 			print(`INFO {label} {aim}: {t.other} refused above High or past the pan: {listOf(t.otherIds)}`)
 			print(`INFO {label} {aim}: {t.under} refused under Low: {listOf(t.underIds)}`)
-			check(t.under == 0, `{label} {aim}: no lit beam aims under its laser's Low (lifted to it)`)
+			check(
+				t.under == 0 and t.other == 0,
+				`{label} {aim}: no lit beam is outside its laser's window on any side (held to its edge)`
+			)
 		end
 	end
 end
