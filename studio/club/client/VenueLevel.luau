@@ -8,15 +8,27 @@
 --     this frame's level, 0..1: energy over its running peak for the track, eased over smooth seconds. A new track starts
 --     the peak and the level at 0. A peak of 0 (no energy heard yet) gives 0, so a silent start stays dark
 --   VenueLevel.clear(l): no track, the peak and the level 0
---   VenueLevel.newHit() -> Hit
---   VenueLevel.hit(l, row, strobing, beat, dt, smooth, gap) -> number?
---     the LED strips' hit this frame: 1 on a hit, easing to 0 over smooth seconds. A hit is the show's own: on a frame with
---     a room row (row true) each new accepted flash (strobing, VenueColours' strip hit: strobing's rise, so the flash guard
---     has already counted it); on a frame with none (BASELINE) each new beat of the heads' grid (beat, VenueHeadLevels.beat,
---     the flash cap's). One nearer the last than gap seconds (1 / the comfort policy's flash rate) is left out, so no mix of
---     the two passes the cap. nil on a frame with no row and no grid (reduce motion, no tempo): no hit source, so the strips
---     keep the sectional level
---   VenueLevel.clearHit(l): no hit, none remembered
+--   VenueLevel.newHit(keys, accept) -> Hit
+--     keys: each LED strip's limiter key by its wall key (FlashGuard.emitterKey of the architecture family and the wall's
+--     key, made once per strip); accept: the venue session's flash limiter (FlashGuard.emitter on the session's state at the
+--     venue's Show.Flash.MaxRate), asked with a strip's key and the session's clock (brief 55 items 6, 7 and 23)
+--   VenueLevel.hit(l, row, strobing, beat, dt, smooth) -> number?
+--     the strips' hit source this frame, before any limit: 1 on an onset, easing to 0 over smooth seconds. An onset is the
+--     show's own: on a frame with a room row (row true) each new accepted flash (strobing, VenueColours' strip hit:
+--     strobing's rise, so the room's flash guard has already counted it); on a frame with none (BASELINE) each new beat of
+--     the heads' grid (beat, VenueHeadLevels.beat, the flash cap's). nil on a frame with no row and no grid (reduce motion,
+--     no tempo): no hit source, so the strips keep the sectional level. The ring runs' patterns take this (their own
+--     per-run limit, StadiumLedPatterns' allowFlash, on the same keys and clock)
+--   VenueLevel.strips(l, t, held, shown) -> { [string]: number }?
+--     each strip's hit this frame, by wall key, after VenueLevel.hit: on this frame's onset a strip whose limiter accepts it
+--     at the session's clock t takes 1, and every strip eases over the smooth VenueLevel.hit took; a strip refused keeps
+--     easing from its last hit. held (nil: none) names the walls another writer limits this frame (the ring runs' patterns,
+--     by key): they aren't asked. shown false (a staff cue's lit stands in place of the levels) asks none. nil exactly when
+--     VenueLevel.hit gave nil. The map is the handle's, reused every frame. Allocation: none
+--   VenueLevel.flash(l, t) -> boolean
+--     a flash of every strip at once (a staff cue's on-edge): each strip's limiter asked at t; true when one accepts
+--   VenueLevel.most(hits) -> number: the largest strip hit (0 with none), for the walls' shared level
+--   VenueLevel.clearHit(l): no hit, none remembered (the limiter's record stays the session's)
 --   VenueLevel.lifted(level, hit, knee) -> number
 --     the level the strips' look reads on a hit: level held to knee (ClubRigLed's LedBase) between hits, up by hit times
 --     level past it, so the strips rise toward LedPeak on each hit, by as much as the section is loud
@@ -30,7 +42,18 @@
 -- ModuleScript at ReplicatedStorage.DalbitClub.VenueLevel. Mirror of studio/club/client/VenueLevel.luau.
 
 export type Level = { track: string?, peak: number, level: number }
-export type Hit = { strobing: boolean, beat: number?, since: number, hit: number }
+export type Hit = {
+	strobing: boolean,
+	beat: number?,
+	-- the unlimited source, whether this frame had an onset, its ease factor and whether it has a source
+	source: number,
+	onset: boolean,
+	ease: number,
+	live: boolean,
+	keys: { [string]: string },
+	accept: (key: string, t: number) -> boolean,
+	hits: { [string]: number },
+}
 
 local VenueLevel = {}
 
@@ -52,34 +75,70 @@ function VenueLevel.clear(l: Level)
 	l.track, l.peak, l.level = nil, 0, 0
 end
 
-function VenueLevel.newHit(): Hit
-	return { strobing = false, beat = nil, since = math.huge, hit = 0 }
+function VenueLevel.newHit(keys: { [string]: string }, accept: (key: string, t: number) -> boolean): Hit
+	local hits: { [string]: number } = {}
+	for wall in keys do
+		hits[wall] = 0
+	end
+	return {
+		strobing = false,
+		beat = nil,
+		source = 0,
+		onset = false,
+		ease = 1,
+		live = false,
+		keys = keys,
+		accept = accept,
+		hits = hits,
+	}
 end
 
 function VenueLevel.clearHit(l: Hit)
-	l.strobing, l.beat, l.since, l.hit = false, nil, math.huge, 0
+	l.strobing, l.beat, l.source, l.onset, l.ease, l.live = false, nil, 0, false, 1, false
+	for wall in l.hits do
+		l.hits[wall] = 0
+	end
 end
 
-function VenueLevel.hit(
-	l: Hit,
-	row: boolean,
-	strobing: boolean,
-	beat: number?,
-	dt: number,
-	smooth: number,
-	gap: number
-): number?
-	local onset = if row then strobing and not l.strobing else beat ~= nil and beat ~= l.beat
+function VenueLevel.hit(l: Hit, row: boolean, strobing: boolean, beat: number?, dt: number, smooth: number): number?
+	l.onset = if row then strobing and not l.strobing else beat ~= nil and beat ~= l.beat
 	l.strobing, l.beat = strobing, beat
-	l.since += dt
-	l.hit *= math.exp(-dt / smooth)
-	if onset and l.since >= gap then
-		l.since, l.hit = 0, 1
+	l.ease = math.exp(-dt / smooth)
+	l.source *= l.ease
+	if l.onset then
+		l.source = 1
 	end
-	if not row and beat == nil then
-		return nil
+	l.live = row or beat ~= nil
+	return if l.live then l.source else nil
+end
+
+function VenueLevel.strips(l: Hit, t: number, held: { [string]: any }?, shown: boolean): { [string]: number }?
+	local hits, ease = l.hits, l.ease
+	local asks = l.onset and shown
+	for wall, key in l.keys do
+		local v = hits[wall] * ease
+		if asks and (held == nil or held[wall] == nil) and l.accept(key, t) then
+			v = 1
+		end
+		hits[wall] = v
 	end
-	return l.hit
+	return if l.live then hits else nil
+end
+
+function VenueLevel.flash(l: Hit, t: number): boolean
+	local any = false
+	for _, key in l.keys do
+		any = l.accept(key, t) or any
+	end
+	return any
+end
+
+function VenueLevel.most(hits: { [string]: number }): number
+	local most = 0
+	for _, v in hits do
+		most = math.max(most, v)
+	end
+	return most
 end
 
 function VenueLevel.lifted(level: number, hit: number, knee: number): number
