@@ -445,8 +445,8 @@ do
 	K.render:Fire(1 / 60)
 	check(allOn(false), "no music: every light off")
 	K.tagAdded:Fire(K.music)
-	K.render:Fire(1 / 60)
-	check(allOn(true), "music back, mid-flash: lit again")
+	K.render:Fire(1 / K.venue.Show.Flash.MaxRate)
+	check(allOn(true), "music back past each bar's gap, mid-flash: lit again")
 
 	-- stop
 	session.scope:clean()
@@ -474,9 +474,12 @@ do
 		bars = K.FX.bars,
 		watch = K.RigWatch.new(bareRig, K.Scope.new()),
 		warn = K.record,
+		emitters = K.modules["Show/FlashGuard"].emitters(),
+		maxRate = K.venue.Show.Flash.MaxRate,
+		flashOn = K.Kit.Detail.FLASH_ON,
 	})
-	StadiumStrobes.write(noBars, true)
-	StadiumStrobes.write(noBars, false)
+	StadiumStrobes.write(noBars, true, true)
+	StadiumStrobes.write(noBars, false, false)
 	check(K.warnedWith("StadiumStrobes") == 1, `no light bound warns once ({#K.Mock.warnings})`)
 	check(StadiumStrobes.count(noBars) == 0, "a rig with no bar binds no light")
 end

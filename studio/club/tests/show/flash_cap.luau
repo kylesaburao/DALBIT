@@ -8,8 +8,10 @@
 -- same assertions. ClubRigLook gives no flash under reduce motion with the Strobe cue, and without it starts at the
 -- cap's average at 60, 30 and 24 frames a second, carrying each frame's overshoot, the rises staying on rampGap; STROBE
 -- BURST flashes at the cap by its own clock at those frame rates (its line in the run gives each count, and what a
--- frame longer than FLASH_ON gives), its flashes reach a bar's strobe light as edges on uneven frames, and it holds lit
--- steady under reduce motion, the stadium's strobes off; VenueLevel.hit gives no strip hit; the comfort pair is
+-- frame longer than FLASH_ON gives), its rises reach each bar's strobe light as edges on uneven frames, every one a
+-- strict gap keeps, and it holds lit steady under reduce motion, the stadium's strobes off; the stadium's lamps each keep
+-- their own gap (brief 55 items 6, 7 and 23): each bar's strobe light and each LED strip flashes at most once a gap on its
+-- own, a lamp refused staying dark while another flashes, and none under reduce motion; VenueLevel gives no strip hit; the comfort pair is
 -- recompiled on a live toggle; the fades' floors don't move with the cap; a real RigCache and StadiumLightsCues take
 -- the cap's gap; DjScreens' pulse stays on the floor's rate. Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/flash_cap.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumLightsCues.luau studio/club/client/DjScreens.client.luau
@@ -119,6 +121,8 @@ local ClubRigLook = loaded(lookSrc, "ClubRigLook", {
 })
 local StadiumStrobes = loaded(strobesSrc, "StadiumStrobes", {
 	["./ClubWarn"] = ClubWarn,
+	["./Show/FlashGuard"] = FlashGuard,
+	["./Show/RoomNames"] = RoomNames,
 	["./RigWatch"] = { add = function() end },
 	["./RoomBus"] = {},
 	["../DalbitShared/BuildNames"] = BuildNames,
@@ -560,14 +564,52 @@ test("STROBE BURST: a frame longer than FLASH_ON can miss a window, and stays un
 	assert(rises <= D.FLASH_CAP_RATE * span, rises .. " flashes in " .. span .. " seconds")
 end)
 
-test("STROBE BURST: every flash of an uneven run reaches a bar's strobe light as an edge", function()
+-- ---------------------------------------------------------------- per-lamp limits (brief 55 items 6, 7 and 23)
+-- the stadium's bars' strobes over two bars, each its own emitter, on one flash limiter state at the venue's MaxRate
+local BARS = { key = "bars", samples = { BarA = 1, BarB = 2 } }
+local function barStrobes(venue: any): any
+	return StadiumStrobes.new({
+		venueId = venue.Id,
+		bars = BARS,
+		watch = {},
+		warn = warnLine,
+		emitters = FlashGuard.emitters(),
+		maxRate = venue.Show.Flash.MaxRate,
+		flashOn = D.FLASH_ON,
+	} :: any)
+end
+-- a light on the bar named bar, counting its on-edges' handle-clock times into times
+local function edgeLight(strobes: any, bar: string, times: { number }): any
+	local light: any = setmetatable({}, {
+		__newindex = function(_: any, key: string, on: boolean)
+			eq(key, "Enabled", "the property written")
+			if on then
+				table.insert(times, strobes.clock)
+			end
+		end,
+	})
+	strobes.lights[light] = strobes.bars[bar]
+	return light
+end
+-- whether every pair of times stands at least gap apart
+local function spaced(times: { number }, gap: number): boolean
+	for i = 2, #times do
+		if times[i] - times[i - 1] < gap - SLACK then
+			return false
+		end
+	end
+	return true
+end
+
+test("STROBE BURST: an uneven run's flashes reach each bar's strobe light as edges, each bar within its gap", function()
 	local K = ClubLightsNames.Kind
 	local A = ClubLightsNames.Attr
 	local AT, TRACK = 1000, "TestTrack"
 	local venue = Kit.ShowVenues.hanmadang
 	local span = ClubLightsConfig.Span[K.Strobe]
+	local gap = 1 / venue.Show.Flash.MaxRate
 	local s = StadiumLightsRules.new({
-		flashGap = 1 / venue.Show.Flash.MaxRate,
+		flashGap = gap,
 		flashOn = D.FLASH_ON,
 		warn = function(_reason: string, _what: string?) end,
 	})
@@ -576,40 +618,128 @@ test("STROBE BURST: every flash of an uneven run reaches a bar's strobe light as
 		return attrs[name]
 	end
 	StadiumLightsRules.read(s, read)
-	local edges = 0
-	local light: any = setmetatable({}, {
-		__newindex = function(_: any, key: string, on: boolean)
-			eq(key, "Enabled", "the property written")
-			if on then
-				edges += 1
-			end
-		end,
-	})
-	local strobes =
-		StadiumStrobes.new({ venueId = venue.Id, bars = { samples = {} }, watch = {}, warn = warnLine } :: any)
-	strobes.lights[light] = true
+	local strobes = barStrobes(venue)
+	local timesA, timesB = {}, {}
+	edgeLight(strobes, "BarA", timesA)
+	edgeLight(strobes, "BarB", timesB)
 	local frames = { FRAME, FRAME, 4 * FRAME } -- the long frame is longer than FLASH_ON
 	local t, k = 0, 1
+	-- the burst's own rises, and those a strict gap keeps (the limiter's rule, worked here by hand)
+	local rises, kept, wasLit, lastKept = 0, 0, false, -math.huge
 	while t < span - SLACK do
 		local over = StadiumLightsRules.step(s, TRACK, 0, false, AT + t, read)
-		StadiumStrobes.write(strobes, StadiumStrobes.lit(nil, over, false, nil))
+		StadiumStrobes.own(strobes, false, frames[k])
+		local lit = StadiumStrobes.lit(nil, over, false, nil)
+		if lit and not wasLit then
+			rises += 1
+			if strobes.clock - lastKept >= gap then
+				kept, lastKept = kept + 1, strobes.clock
+			end
+		end
+		wasLit = lit
+		StadiumStrobes.write(strobes, lit, StadiumStrobes.held(nil, over))
 		t += frames[k]
 		k = k % #frames + 1
 	end
-	print(string.format("      burst on the light, uneven frames: %d edges in %.1f s", edges, span))
-	assert(math.abs(edges - D.FLASH_CAP_RATE * span) <= 1, edges .. " edges")
+	print(
+		string.format(
+			"      burst on two bars, uneven frames: %d rises, %d and %d edges in %.1f s",
+			rises,
+			#timesA,
+			#timesB,
+			span
+		)
+	)
+	eq(#timesA, #timesB, "the bars, flashing together, flash alike")
+	assert(spaced(timesA, gap) and spaced(timesB, gap), "each bar's edges at least its gap apart")
+	assert(math.abs(rises - D.FLASH_CAP_RATE * span) <= 1, rises .. " rises")
+	eq(#timesA, kept, "every rise a strict gap keeps reaches each bar as an edge")
+end)
+
+test("the bars' strobes: each bar flashes at most once a gap on its own, and none under reduce motion", function()
+	local venue = Kit.ShowVenues.hanmadang
+	local gap = 1 / venue.Show.Flash.MaxRate
+	local strobes = barStrobes(venue)
+	local timesA, timesB = {}, {}
+	edgeLight(strobes, "BarA", timesA)
+	edgeLight(strobes, "BarB", timesB)
+	-- BarB flashed just before (its key taken by an earlier flash): the next room flash lights BarA alone
+	local keyB = strobes.bars.BarB.key
+	assert(FlashGuard.emitter(strobes.deps.emitters, keyB, 0, venue.Show.Flash.MaxRate), "BarB's earlier flash")
+	-- the room's strobe on every frame and off every other: each bar's on-edges stay a gap apart
+	for i = 1, SECONDS / FRAME do
+		StadiumStrobes.own(strobes, true, FRAME)
+		local strobe = i % 2 == 0
+		StadiumStrobes.write(strobes, StadiumStrobes.lit(strobe, nil, false, true), StadiumStrobes.held(strobe, nil))
+		if i == 1 then
+			eq(#timesA, 1, "BarA lights")
+			eq(#timesB, 0, "BarB, inside its gap, stays dark")
+		end
+	end
+	assert(spaced(timesA, gap) and spaced(timesB, gap), "each bar's edges at least its gap apart")
+	assert(#timesA <= SECONDS / gap + 1 and #timesB <= SECONDS / gap + 1, #timesA .. " and " .. #timesB .. " edges")
+	assert(#timesB > 0, "BarB flashes once its gap is past")
+	-- reduce motion: the bus's strobe is nil (RoomStrobe's), and no own flash or cue shows
+	local calm = barStrobes(venue)
+	local calmTimes = {}
+	edgeLight(calm, "BarA", calmTimes)
+	local burst = { dark = false, hold = true, lit = true }
+	for _ = 1, SECONDS / FRAME do
+		StadiumStrobes.own(calm, true, FRAME)
+		StadiumStrobes.write(calm, StadiumStrobes.lit(nil, nil, true, true), StadiumStrobes.held(nil, nil))
+		StadiumStrobes.write(calm, StadiumStrobes.lit(nil, burst, true, true), StadiumStrobes.held(nil, burst))
+	end
+	eq(#calmTimes, 0, "no bar flashes under reduce motion")
+end)
+
+test("the LED strips: each strip's hit at most once a gap on its own, and none under reduce motion", function()
+	local venue = Kit.ShowVenues.hanmadang
+	local rate = venue.Show.Flash.MaxRate
+	local state = FlashGuard.emitters()
+	local keys = {
+		wallA = FlashGuard.emitterKey(RoomNames.RoomFamily.Architecture, "wallA"),
+		wallB = FlashGuard.emitterKey(RoomNames.RoomFamily.Architecture, "wallB"),
+	}
+	local l = VenueLevel.newHit(keys, function(key: string, t: number): boolean
+		return FlashGuard.emitter(state, key, t, rate)
+	end)
+	local last: { [string]: number } = {}
+	local clock = 0
+	-- a grid beat on every frame: far over the rate
+	for i = 1, SECONDS / FRAME do
+		clock += FRAME
+		VenueLevel.hit(l, false, false, i, FRAME, D.LED_SMOOTH)
+		local hits = assert(VenueLevel.strips(l, clock, nil, true), "the strips' hits")
+		for wall, v in hits do
+			if v == 1 then
+				local before = last[wall]
+				assert(before == nil or clock - before >= 1 / rate - SLACK, wall .. " within its gap at " .. clock)
+				last[wall] = clock
+			end
+		end
+	end
+	assert(last.wallA ~= nil and last.wallB ~= nil, "both strips hit")
 end)
 
 test("VenueLevel.hit: no strip hit under reduce motion", function()
-	local gap = 1 / Kit.ShowVenues.hanmadang.Show.Flash.CalmRate
-	local l = VenueLevel.newHit()
+	local rate = Kit.ShowVenues.hanmadang.Show.Flash.MaxRate
+	local state = FlashGuard.emitters()
+	local keys = { wall = FlashGuard.emitterKey(RoomNames.RoomFamily.Architecture, "wall") }
+	local l = VenueLevel.newHit(keys, function(key: string, t: number): boolean
+		return FlashGuard.emitter(state, key, t, rate)
+	end)
+	local clock = 0
 	for _ = 1, SECONDS / FRAME do
+		clock += FRAME
 		-- BASELINE: no grid under reduce motion, no hit source
-		eq(VenueLevel.hit(l, false, false, nil, FRAME, D.LED_SMOOTH, gap), nil, "BASELINE")
+		eq(VenueLevel.hit(l, false, false, nil, FRAME, D.LED_SMOOTH), nil, "BASELINE")
+		eq(VenueLevel.strips(l, clock, nil, true), nil, "BASELINE's strips")
 	end
 	for _ = 1, SECONDS / FRAME do
+		clock += FRAME
 		-- a scene's row: no flash accepted, no strip hit
-		eq(VenueLevel.hit(l, true, false, nil, FRAME, D.LED_SMOOTH, gap), 0, "a row")
+		eq(VenueLevel.hit(l, true, false, nil, FRAME, D.LED_SMOOTH), 0, "a row")
+		eq(assert(VenueLevel.strips(l, clock, nil, true), "a row's strips").wall, 0, "a row's strip")
 	end
 end)
 

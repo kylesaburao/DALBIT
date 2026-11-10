@@ -57,14 +57,20 @@
 --     heads, cones and lasers dark (StadiumRig.render's over), the strips and bars at dark, the bars' strobe lights off and
 --     the washes and cabinets as built, and the DJ front lights dark (StadiumDjLights.dark); a strips cue shows them full or dark in place of the bus's levels and the wall's
 --     pattern; a held cue (STROBE BURST) leaves the heads, cones, lasers, washes and cabinets as they stand, so the strips'
---     gate, which the bars' strobe lights share, is the only flash in the stadium, with no recompile of the room. With no music the cue is cleared, and the session's stop stops it.
+--     pattern, which the bars' strobe lights share, is the only flash in the stadium, with no recompile of the room; its
+--     on-edges pass each strip's and each bar's own limiter (below). With no music the cue is cleared, and the session's stop stops it.
 --     The LED bars' strobe lights (StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound): each frame after
 --     the strips, on the bus's strobe, or a staff cue's lit in its place (StadiumStrobes.lit). With the venue's
 --     Show.Families.Strobes on, the stadium's own flashes (StadiumStrobes.own): through a drop's first Kit.Detail.DROP_TIME
 --     seconds (VenueHeadLevels.dropping) under any bus strobe, unlike ECLIPSE's ClubRigLook where a room row's strobe overrides
 --     a drop's, and with the bus's strobe nil on the level's beat flashes (VenueHeadLevels.flashBoost at Rave and Event), each
---     Kit.Detail.FLASH_ON seconds. Room and own flashes together keep the venue's Comfort.flashRate (StadiumStrobes.room). Off
---     with no music.
+--     Kit.Detail.FLASH_ON seconds. Every on-edge of a bar's light, the room's, a cue's or its own, passes the bar's own
+--     limiter (brief 55 items 6, 7 and 23). Off with no music.
+--     The flash limit is per lamp: the session holds one FlashGuard.emitters state, and each bar's strobe light, each LED
+--     strip (its wall key, the ring runs' patterns asking the same key for a ring run's wall), and each head (VenueHeadLevels)
+--     flashes at most once in each 1 / Show.Flash.MaxRate seconds on its own (FlashGuard.emitter at the venue's MaxRate).
+--     The strips and ring runs ask on the session's clock (the render frames' seconds), the heads on the song time, the
+--     bars on the strobes' clock. Under reduce motion nothing reaches them: no grid, no bus strobe, no strip source.
 --     The LED strips and bars (RigStadiumSetup): each frame StadiumStrips.write: the bus's led levels, the colours' stripTint, the music's TimePosition, steady under reduce
 --     motion (there at time 0, the level bars' pattern, whose every 1-row panel holds LedPeak), the ring runs' patterns
 --     (StadiumLedPatterns.frame on the track's energy step at its TimePosition, StadiumLedSeams.stepAt, and the hit below;
@@ -74,8 +80,10 @@
 --     reduce motion and no staff cue's lit, else
 --     StadiumLedPatterns.idle; none with no step, the runs keeping the wall's own pattern), and the level: the frame's
 --     energy over its running peak for the track, eased over Kit.Detail.LED_SMOOTH (VenueLevel.step), lifted on each hit
---     (VenueLevel.hit: each accepted strobe where there's a room row, each beat of the heads' grid on BASELINE, at most
---     Show.Flash.MaxRate a second, eased off over Kit.Detail.LED_SMOOTH; StadiumStrips.write). The washes and cabinets keep
+--     (VenueLevel.hit: each accepted strobe where there's a room row, each beat of the heads' grid on BASELINE, eased off
+--     over Kit.Detail.LED_SMOOTH; VenueLevel.strips: each strip's own, through its limiter, the ring runs' walls left to
+--     their patterns while those show; StadiumStrips.write). A staff cue's lit shows on the strips when its on-edge passes
+--     the strips' limiters (VenueLevel.flash); under reduce motion its steady lit shows as it is. The washes and cabinets keep
 --     the level unlifted. The colour: each panel tints toward frame.accent's colour (the rig's
 --     accents, as the heads' and lasers') in the venue's Rave.ColorSteps, on BASELINE and under reduce motion too, and shows
 --     Kit.LightColorLed on a hit (VenueColours.stripTint), the built colour with no room.
@@ -136,6 +144,7 @@ local VenueStep = require("./VenueStep")
 local ClubWarn = require("./ClubWarn")
 local ShowTypes = require("./Show/ShowTypes")
 local Comfort = require("./Show/Comfort")
+local FlashGuard = require("./Show/FlashGuard")
 local Kit = require("../DalbitShared/Kit")
 
 local MODULE = RigStadiumSetup.MODULE
@@ -148,6 +157,10 @@ local TINT_FULL = 1
 local NO_FLASH = 0
 
 type Session = RigSession.Session
+-- the session's clock, which render advances
+type Clock = { t: number }
+-- a staff cue's lit on the strips: whether it shows, and whether this lit's rise has asked the limiters
+type CueStrips = { shown: boolean, asked: boolean }
 type Frame = VenueShow.Frame
 type Input = RigSession.Input
 export type Venue = RigSession.Venue
@@ -177,7 +190,7 @@ local function stripsWrite(
 	calm: boolean,
 	level: number,
 	lit: boolean?,
-	hit: number?,
+	hits: { [string]: number }?,
 	ring: { [string]: { number } }?
 )
 	if strips == nil then
@@ -188,14 +201,15 @@ local function stripsWrite(
 	if lit ~= nil then
 		StadiumStrips.write(strips, nil, share, tint, STILL_TIME, lit, 0)
 	else
-		StadiumStrips.write(strips, levels, share, tint, if calm then STILL_TIME else pos, calm, level, hit, ring)
+		StadiumStrips.write(strips, levels, share, tint, if calm then STILL_TIME else pos, calm, level, hits, ring)
 	end
 end
 
 -- the ring runs' patterns this frame, nil where the room's levels differ run to run (roomLed, not flat: the decision
 -- StadiumLedPatterns.roomWins holds for each bar), reduce motion or a staff cue's lit show instead (shown false), or the
 -- track has no energy step: the patterns idle then. A flat room row leaves the runs to the patterns, read before the
--- strips' hit lifts the room's levels
+-- strips' hits lift the room's levels. hit is the strips' unlimited source (VenueLevel.hit): each run's own limit is the
+-- one on its flash
 local function ringLevels(
 	ringLeds: RigStadiumSetup.RingLeds?,
 	roomLed: { [string]: { number } }?,
@@ -227,14 +241,13 @@ local function busLevelOf(levels: VenueHeadLevels.Levels?, calm: boolean): strin
 	return if level ~= nil then level else ClubRave.CLUB
 end
 
--- this frame's own flash of the strobe lights (StadiumStrobes.own): switched the venue's Strobes switch, strobe the bus's
--- field (a level's beat flash stands only where it is nil, a drop's under any), rate its flash rate
+-- this frame's own flash wish of the strobe lights (StadiumStrobes.own): switched the venue's Strobes switch, strobe the
+-- bus's field (a level's beat flash stands only where it is nil, a drop's under any)
 local function ownFlash(
 	strobes: StadiumStrobes.Strobes,
 	levels: VenueHeadLevels.Levels?,
 	switched: boolean,
 	strobe: boolean?,
-	rate: number,
 	dt: number
 ): boolean
 	local wanted = switched
@@ -243,7 +256,21 @@ local function ownFlash(
 			VenueHeadLevels.dropping(levels, Kit.Detail.DROP_TIME)
 			or (strobe == nil and VenueHeadLevels.flashBoost(levels, true, false) ~= nil)
 		)
-	return StadiumStrobes.own(strobes, wanted, 1 / rate, Kit.Detail.FLASH_ON, dt)
+	return StadiumStrobes.own(strobes, wanted, dt)
+end
+
+-- whether a staff cue's lit (nil: none) shows on the strips this frame, from last frame's state: a rise lights them when
+-- a strip's limiter accepts it (VenueLevel.flash at t), and they stay lit while it stands; a rise refused stays dark
+-- until lit drops (left out, never shown late); under reduce motion its steady lit shows as it is
+local function cueStrips(hit: VenueLevel.Hit, cue: CueStrips, lit: boolean?, calm: boolean, t: number): boolean
+	if lit ~= true then
+		cue.shown, cue.asked = false, false
+	elseif calm then
+		cue.shown, cue.asked = true, true
+	elseif not cue.asked then
+		cue.shown, cue.asked = VenueLevel.flash(hit, t), true
+	end
+	return cue.shown
 end
 
 -- what the start built, for the hooks
@@ -267,6 +294,10 @@ type Built = {
 	rings: StadiumRings.Rings?,
 	ringLeds: RigStadiumSetup.RingLeds?,
 	comfort: ShowTypes.ComfortPolicy,
+	-- the session's flash limiter state, and its clock (the frames' seconds) the strips' and ring runs' flashes share
+	emitters: FlashGuard.EmitterState,
+	clock: Clock,
+	stripKeys: { [string]: string },
 }
 
 -- the hooks over the parts the start built
@@ -283,7 +314,13 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	local lit, warned = false, false
 	local ledLevel = VenueLevel.new()
 	local swell = VenueLevel.new()
-	local ledHit = VenueLevel.newHit()
+	local maxRate = venue.Show.Flash.MaxRate
+	local emitters, clock = built.emitters, built.clock
+	local ledHit = VenueLevel.newHit(built.stripKeys, function(key: string, t: number): boolean
+		return FlashGuard.emitter(emitters, key, t, maxRate)
+	end)
+	-- a staff cue's lit on the strips: its rise through the strips' limiters
+	local cueStrip: CueStrips = { shown = false, asked = false }
 	local warnOnce = ClubWarn.new(MODULE, deps.warn)
 	local event = VenueEvent.new(deps.venueId)
 	-- this frame's player, which readInput sets for render: with a frame on, it stands all frame
@@ -311,6 +348,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 			roomOff(roomBus, strips, strobes)
 			VenueLevel.clear(ledLevel)
 			VenueLevel.clearHit(ledHit)
+			cueStrip.shown, cueStrip.asked = false, false
 			VenueLevel.clear(swell)
 			deps.rig:SetAttribute(SWELL, nil)
 			if fixtures ~= nil then
@@ -384,6 +422,7 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 	local function render(maybe: Frame?, frameInput: Input, dt: number)
 		local frame = maybe :: Frame
 		local track, pos, calm = frameInput.track, frameInput.pos, frameInput.calm
+		clock.t += dt
 		if rings ~= nil then
 			StadiumRings.step(rings, track, pos, calm, dt)
 		end
@@ -418,29 +457,21 @@ local function driveOf(deps: Deps, built: Built): RigSession.Drive
 		local look = if moment ~= nil and moments ~= nil then moments.look else nil
 		StadiumRig.render(rig, frame, colours, dt, over, boost, moment, engine, beat, look)
 		local level = VenueLevel.step(ledLevel, track, energy, dt, Kit.Detail.LED_SMOOTH)
-		local hit = VenueLevel.hit(
-			ledHit,
-			frame.row ~= nil,
-			colours.stripHit,
-			beat,
-			dt,
-			Kit.Detail.LED_SMOOTH,
-			1 / frameInput.flashMaxRate
-		)
+		local source = VenueLevel.hit(ledHit, frame.row ~= nil, colours.stripHit, beat, dt, Kit.Detail.LED_SMOOTH)
 		local cueLit = if over ~= nil then over.lit else nil
-		local ring = ringLevels(built.ringLeds, deps.bus.led, track, pos, not calm and cueLit == nil, dt, hit)
-		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, cueLit, hit, ring)
+		local ring = ringLevels(built.ringLeds, deps.bus.led, track, pos, not calm and cueLit == nil, dt, source)
+		local hits = VenueLevel.strips(ledHit, clock.t, ring, cueLit == nil)
+		local cueShown = cueStrips(ledHit, cueStrip, cueLit, calm, clock.t)
+		local stripsLit = if cueLit == true then cueShown else cueLit
+		stripsWrite(strips, deps.bus.led, frame, colours, pos, calm, level, stripsLit, hits, ring)
 		if strobes ~= nil then
-			local own = ownFlash(
+			local strobe = deps.bus.strobe
+			local own = ownFlash(strobes, levels, venue.Show.Families.Strobes == true, strobe, dt)
+			StadiumStrobes.write(
 				strobes,
-				levels,
-				venue.Show.Families.Strobes == true,
-				deps.bus.strobe,
-				frameInput.flashMaxRate,
-				dt
+				StadiumStrobes.lit(strobe, over, calm, own),
+				StadiumStrobes.held(strobe, over)
 			)
-			local roomStrobe = StadiumStrobes.room(strobes, deps.bus.strobe, 1 / frameInput.flashMaxRate)
-			StadiumStrobes.write(strobes, StadiumStrobes.lit(roomStrobe, over, calm, own))
 		end
 		if fixtures ~= nil then
 			if over ~= nil and over.dark then
@@ -535,7 +566,9 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 		end)
 	end
 	local music = RigStadiumSetup.musicOf(scope, deps.venue.Zone)
-	local levels = RigStadiumSetup.levelsOf(deps, show, beams)
+	local emitters = FlashGuard.emitters()
+	local clock: Clock = { t = 0 }
+	local levels = RigStadiumSetup.levelsOf(deps, show, beams, emitters)
 	local djLights = StadiumDjLights.start(deps.rig, levels, deps.bus, scope, deps.venueId, deps.warn, {
 		plan = if plan ~= nil then plan :: StadiumDjLights.Plan else nil,
 		config = VenueAt.namedConfig(deps.venue),
@@ -559,7 +592,7 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 	local watch = RigWatch.new(deps.rig, scope)
 	local keys = if plan ~= nil then SeoulRoom.keys(plan :: SeoulRoom.PlanInput) else nil
 	local strips = RigStadiumSetup.stripsOf(deps, show, scope, watch, keys)
-	local strobes = RigStadiumSetup.strobesOf(deps, show, watch)
+	local strobes = RigStadiumSetup.strobesOf(deps, show, watch, emitters)
 	local fixtures = RigStadiumSetup.fixturesOf(deps, watch, keys, beams.washRange)
 	local rings = RigStadiumSetup.ringsOf(deps, plan, floorY, watch, scope)
 	if rings ~= nil then
@@ -594,8 +627,13 @@ local function build(deps: Deps, show: RaveRigVenue.Handle, parts: RigSession.Pa
 			else nil,
 		lasers = lasersOf(deps, show),
 		rings = rings,
-		ringLeds = RigStadiumSetup.ringLedsOf(deps, show, plan, strips),
+		ringLeds = RigStadiumSetup.ringLedsOf(deps, show, plan, strips, emitters, function(): number
+			return clock.t
+		end),
 		comfort = show.comfort,
+		emitters = emitters,
+		clock = clock,
+		stripKeys = RigStadiumSetup.stripKeysOf(show),
 		hazeSwell = HazeSwell.new(
 			show.tracks,
 			Kit.LaserEngine.Sections,
