@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests of the looks tests' shared checker (studio/club/tests/LookChecks.luau, brief 42 answers 41 and 42): a
--- synthetic stand-in pool (the tests' own looks, in SeoulLookData's shape: DJs in headphones and a crowd at two women
+-- synthetic stand-in pool (the tests' own looks, in RaveLookData's shape: DJs in headphones and a crowd at two women
 -- to each man) passes every rule, and one fault at a time fails the rule it breaks: a look twinning another by face,
 -- hair and skin (in its pool and against another module's), the wrong share of women, a DJ without headphones and a
 -- crowd look in them; then ECLIPSE's DJs (ClubLookData) wear headphones and its pit dancers don't. Run from the repo
