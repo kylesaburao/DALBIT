@@ -392,6 +392,7 @@ test("the stadium glue: the venue, the cast by name and both runners from Stadiu
 			face = function(_b: number, _y: number) end,
 			play = function(_b: number, _m: string) end,
 			role = function(_b: number, _playing: boolean) end,
+			stage = function(_set: number, _stand: number) end,
 			trackChanged = function(_cb: (VenueDjs.TrackId) -> ()): () -> ()
 				return function() end
 			end,
