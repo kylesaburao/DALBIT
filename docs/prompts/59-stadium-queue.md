@@ -73,3 +73,8 @@ tests and the gate, one Play per batch through the director.
   builder this session); b3 the wall's arch re-centred to 227.15 to 312.85, piers and drops mirrored, forks re-landed on
   the new edge. b3's wall half merges first, or both together (b2 and b3's agreed order). The movement-data procedure
   applies (SeoulShowPlan is a numerics input). Turns: Stadium, Production, Towers.
+- **The director's calls on the wall half** (b3's survey, 2026-11-10; for the user to overrule): the arch springs at
+  227.158 and 312.842, centred on 270; the piers under the arch mirror (252 newly dropped, 56 built piers to 55). GUST's
+  terrace end screen stops its sill and glass on the arch beam's top where they meet, as the louvres do. Forks 252 and
+  288, left with a 2.24-stud gap under their feet, get a bronze saddle from the arch beam's top to the ring beam, like
+  the pier saddles (item 68's intent). Forks 258, 264, 270, 276 and 282 already mirror and stay.
