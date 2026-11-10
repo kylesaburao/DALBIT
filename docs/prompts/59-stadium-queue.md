@@ -28,9 +28,16 @@ tests and the gate, one Play per batch through the director.
 3. **The fork's foot connector makes physical sense** (brief 56 item 68, its spec as written there): a bronze knuckle
    shoe with a socket on the branch's own axis, on a bearing plate wholly on the pier's head within the ring beam's top,
    bolt caps in a regular pattern; the top shoes under the edge beam checked and fixed the same way.
+   **Closed, already live** (b3, 2026-11-10): built in brief 56 version 2 (d5778cac feet, 42efcb8b tops, live at
+   6a7f2ea7). On main 97886f0c, 84 of 84 foot and top sockets sit on their branch's axis, every plate is within the ring
+   beam's top and the pier's width, and all 360 caps are square and seated. Six forks in the arrival mouth (258, 264, 270,
+   276, 282, 288) bear on the ring beam with no pier head under them; item 4's wall half rebuilds them.
 4. **The roof's arrival mouth is symmetric about 270** (brief 56 items 66 and 67). The roof half is b2's, the wall's arch
    re-centring and the forks' re-landing are b3's. Design by interview below; nothing starts before it.
 
 ## The roof interview (2026-11-10)
 
 (answers recorded here as the user gives them)
+
+- **The roof's part budget rises as needed** (the user: "Raise as needed"). b2 reports the new count; the place cap
+  (about 500,000) is the only hard limit.
