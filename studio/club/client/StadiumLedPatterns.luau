@@ -1,8 +1,8 @@
 --!strict
 -- The stadium's ring LED patterns (brief 57): the 30 LED strip runs on the five rings (SeoulShowPlan's
 -- Production.ArchDomains, each one sector of a ring) play patterns in turn with the music's energy steps, in place of
--- ECLIPSE's wall patterns, on frames where the room gives no levels of its own or only flat ones (flat, below). Pure Luau, no Roblox API and no Kit:
--- every value is passed in.
+-- ECLIPSE's wall patterns, on frames where the room gives no levels of its own or only ones alike on every run (flat,
+-- below). Pure Luau, no Roblox API and no Kit: every value is passed in.
 --   StadiumLedPatterns.new(deps) -> Patterns
 --     deps.rows       the plan's ArchDomains rows: id, group (the sector's zone, deps.sectorPrefix and its number, the
 --                     sectors running clockwise from the arrival azimuth), sampleCount, direction (1: samples run
@@ -10,18 +10,20 @@
 --                     sector or whose sampleCount isn't a whole count of at least 1 is left out, warned once
 --     deps.values     Kit.StadiumLedPatterns
 --     deps.maxRate    the venue's flash cap (Show.Flash.MaxRate), flashes a second
---     deps.allowFlash the per-run flash limit (StadiumLedSeams.emitter at maxRate): whether the run with this domain id
---                     may flash at a clock time
+--     deps.allowFlash the per-run flash limit (FlashGuard.emitter at maxRate): whether the run with this domain id may
+--                     flash at a clock time
 --     deps.warn       Roblox's warn
 --   StadiumLedPatterns.frame(p, now, dt, hit) -> { [string]: { number } }
 --     every run's levels this frame by domain id, one per sample (a list of sampleCount, its column order), each 0..1.
 --     now is StadiumLedSeams.stepAt's: its energy step picks a list of patterns (MENUS), and the pattern is the list's
---     entry floor(now.stepBar / values.PatternBars) in turn, so it changes only on a bar line, with no random draw:
+--     entry floor(now.stepBar / values.PatternBars) in turn, so it changes only on a bar line, with no random draw. A
+--     step with an opener (OPENS) plays it through its stretch's first values.PatternBars bars, then its list in turn
+--     from floor((now.stepBar - values.PatternBars) / values.PatternBars), never the opener again:
 --       Calm    a chase, a ring-to-ring ripple; lit at values.CalmPeak, slow (values.StepBeats.Calm beats a step)
 --       Groove  alternating segments, a sector sweep, a chase; on the beat
 --       Build   the groove's three and the ripple, values.BuildFold times faster at each build step
---       Drop    a unison hold at values.Hold, then the groove's three fast; each drop hit (hit, VenueLevel.hit's level)
---               lifts every sample to at least hit times values.Peak: the unison flash
+--       Drop    opens on a unison hold at values.Hold, then the groove's three fast in turn; each drop hit (hit,
+--               VenueLevel.hit's level) lifts every sample to at least hit times values.Peak: the unison flash
 --     The patterns (a step: values.StepBeats of the step's beats, over the build's fold; held, halving by BuildFold, to at
 --     most maxRate steps a second at now.bps):
 --       chase      a lit arc values.ChaseArc of a turn wide laps each ring every values.ChaseSteps steps, odd rings
@@ -34,9 +36,11 @@
 --     values.FlashFrom to at least values.FlashRise; a run with one asks deps.allowFlash once (its domain id, the
 --     patterns' own clock), and when refused its rising samples hold the last frame's levels. The lists are reused
 --   StadiumLedPatterns.flat(p, led) -> boolean
---     whether the room's levels led (by domain id) are one level round the bowl: every sample of every run led holds lies
---     within values.FlatSpread of the others. False when led holds none of the runs. A flat room row leaves the ring runs
---     to the patterns, so no room row lights the whole bowl in unison
+--     whether the room's levels led (by domain id) are alike round the bowl: the mean of each run's samples led holds lies
+--     within values.FlatSpread of every other run's. A path field (aurora, drift, counter_rotation) paints the same
+--     profile along every run, so its runs' means agree and it is flat however it varies along a run. False when led
+--     holds none of the runs. A flat room row leaves the ring runs to the patterns, so no room row lights the whole bowl
+--     in unison
 --   StadiumLedPatterns.roomWins(p, led, track, now) -> boolean
 --     whether the room's levels led (nil: no room row) show on the runs this frame in place of the patterns: led given and
 --     not flat. Decided on the first frame of each bar (now's bar and inBars, StadiumLedSeams.stepAt's) from that
@@ -46,7 +50,8 @@
 --   StadiumLedPatterns.flashed(p) -> { [string]: boolean }  each run's last frame: whether it flashed (by domain id)
 --   StadiumLedPatterns.idle(p, dt): a frame showing other levels (the room's, reduce motion, a staff cue): the clock runs,
 --     and the next frame's flashes count from values.Low
---   StadiumLedPatterns.Pattern: the patterns' names; StadiumLedPatterns.Menus: each energy step's list
+--   StadiumLedPatterns.Pattern: the patterns' names; StadiumLedPatterns.Menus: each energy step's list;
+--   StadiumLedPatterns.Opens: the steps that open their stretch on a pattern of their own (Drop: hold)
 -- Allocation per frame: none. State: each Patterns' own; the module holds none. ModuleScript at
 -- ReplicatedStorage.DalbitClub.StadiumLedPatterns. Mirror of studio/club/client/StadiumLedPatterns.luau.
 -- Test: studio/club/tests/show/stadium_led_patterns.luau.
@@ -72,7 +77,7 @@ table.freeze(PATTERN)
 local CALM: { Pattern } = { PATTERN.Chase, PATTERN.Ripple }
 local GROOVE: { Pattern } = { PATTERN.Alternate, PATTERN.Sweep, PATTERN.Chase }
 local BUILD: { Pattern } = { PATTERN.Alternate, PATTERN.Sweep, PATTERN.Chase, PATTERN.Ripple }
-local DROP: { Pattern } = { PATTERN.Hold, PATTERN.Alternate, PATTERN.Sweep, PATTERN.Chase }
+local DROP: { Pattern } = { PATTERN.Alternate, PATTERN.Sweep, PATTERN.Chase }
 local MENUS: { [Step]: { Pattern } } = {
 	[STEP.Calm] = table.freeze(CALM),
 	[STEP.Groove] = table.freeze(GROOVE),
@@ -80,6 +85,9 @@ local MENUS: { [Step]: { Pattern } } = {
 	[STEP.Drop] = table.freeze(DROP),
 }
 table.freeze(MENUS)
+-- the pattern a step's stretch opens on, for its first PatternBars bars
+local OPENS: { [Step]: Pattern } = { [STEP.Drop] = PATTERN.Hold }
+table.freeze(OPENS)
 
 -- Kit.StadiumLedPatterns
 export type Values = {
@@ -146,6 +154,7 @@ export type Patterns = {
 local StadiumLedPatterns = {}
 StadiumLedPatterns.Pattern = PATTERN
 StadiumLedPatterns.Menus = MENUS
+StadiumLedPatterns.Opens = OPENS
 
 -- the row's sector number, nil when its group isn't a sector
 local function sectorOf(group: string, prefix: string): number?
@@ -330,11 +339,14 @@ function StadiumLedPatterns.flat(p: Patterns, led: { [string]: { number } }): bo
 	local lo, hi = math.huge, -math.huge
 	for _, run in p.runs do
 		local levels = led[run.id]
-		if levels ~= nil then
+		if levels ~= nil and #levels > 0 then
+			local sum = 0
 			for _, level in levels do
-				lo = math.min(lo, level)
-				hi = math.max(hi, level)
+				sum += level
 			end
+			local mean = sum / #levels
+			lo = math.min(lo, mean)
+			hi = math.max(hi, mean)
 		end
 	end
 	return hi >= lo and hi - lo <= p.deps.values.FlatSpread
@@ -362,8 +374,15 @@ function StadiumLedPatterns.roomWins(p: Patterns, led: { [string]: { number } }?
 end
 
 function StadiumLedPatterns.patternOf(p: Patterns, now: Now): Pattern
+	local bars = p.deps.values.PatternBars
 	local menu: { Pattern } = MENUS[now.step]
-	return menu[math.floor(now.stepBar / p.deps.values.PatternBars) % #menu + 1]
+	local open: Pattern? = OPENS[now.step]
+	if open == nil then
+		return menu[math.floor(now.stepBar / bars) % #menu + 1]
+	elseif now.stepBar < bars then
+		return open
+	end
+	return menu[math.floor((now.stepBar - bars) / bars) % #menu + 1]
 end
 
 function StadiumLedPatterns.frame(p: Patterns, now: Now, dt: number, hit: number): { [string]: { number } }
