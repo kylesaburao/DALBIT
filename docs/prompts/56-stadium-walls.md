@@ -88,6 +88,30 @@ What's there today (read from main and MOONLIGHT, 2026-11-09):
 19. **Players may climb** the piers and forks (keep it fun). The terraces' end screens (brief 42 answer 106) stay
     where the terraces meet the wall.
 
+## Corrections to items 13 and 14 (d2, 2026-11-09, after a check against the real grid)
+
+19a. **The pier grid isn't 60 at grade.**
+    - The 6-degree lines fall exactly on the arrival (270), the three tower joints (90, 210, 330) and the three
+      concourse wells (60, 180, 300).
+    - The joints and the arrival take about 115 degrees, so about 44 piers stand at grade. The rest of the 60-pier
+      rhythm (item 4) stands over the joints (item 19b).
+    - Six of the twelve exits open into joints, so "flanking every exit" applies to the six exits in the open wall.
+    - The piers either side of the arrival stand on or replace the archive's portal jambs, whichever the survey shows.
+    - w1's survey gives the pier table by bearing: at grade, over a joint, or on the arch.
+19b. **Over the joints: the director's proposal, to settle with the user on the survey's render.** The tower's base ring
+    (item 8) runs at grade up to its ring top. Above it, from the ring top (40 studs) to the drum's ring beam (67), the
+    drum's piers continue at the 26-stud rhythm standing on the tower ring's beam, with louvres between them, as the
+    fins wrap there today (answer 89). Forks only where a mouth's edge beam is overhead: none over a joint.
+    - Check 26's "no pier in an opening" means at grade, up to the opening's head.
+19c. **Radial positions: from the survey.** An outer pier 10 deep can't stand wholly outside the fin line, because it
+    would reach about 7 studs onto the Site's foot course (d1's files). An inner pier 6 deep can't stand wholly inside
+    the inner glass, because the crowd floor's edge is under 2 studs inside it.
+    - Default: each pier straddles its glass line. The outer pier is mostly inside the concourse, between the archive's
+      perimeter columns. The inner pier is split across the inner glass, clear of the concourse lanes and the crowd
+      floor.
+    - w1's survey gives each pier's radial extent against those neighbours. If the default reads too shallow from the
+      plaza, d2 asks the user.
+
 ## Constraints
 
 20. **Hold until brief 53 lands** (f5, for d1). Until brief 53 is on main and its Stadium and Production MOONLIGHT turn
@@ -102,9 +126,15 @@ What's there today (read from main and MOONLIGHT, 2026-11-09):
     Offline work in the wall's own modules can start now on a branch. Check with f5 before any edit to
     seoul_stadium.py, seoul_stadium_dims.py or Kit.luau.
 21. **The roof's files are d1's** (seoul_roof*.py).
-    - The forks touch the roof's edge beam, so seoul_roof_checks.py's clearance rule needs one exception: the wall's
-      bearing rows may touch the edge beam's rows, overlapping at most JOINT_TOL, as answer 127's shoes do. Every other
-      Stadium row keeps OPEN_BAND_MIN.
+    - The roof's clearance rule is a distance test: every Stadium row at least OPEN_BAND_MIN (20 studs) from every Roof
+      row. The forks' whole upper length fails it, along with their show strips and uplight carriers, not only the
+      shoes. The exception needed in seoul_roof_checks.py:
+      - The wall's fork family (branches, nodes, show strips, uplight carriers, top shoes) is left out of the 20-stud
+        band.
+      - Each of those rows keeps at least the roof's FIXTURE_CLEAR from every Roof row, except the edge beam.
+      - Only the top shoes may touch the mouth edge beam's rows, overlapping at most JOINT_TOL, as answer 127's shoes
+        do.
+      - Every other Stadium row keeps OPEN_BAND_MIN.
     - seoul_roof_fit.py needs no change while DRUM_TOP and FIN_R1 keep their values.
     - The exact diff goes to f5 before any edit; f5 clears it with d1.
 22. **The towers' base rings** are in the towers' files (seoul_towers_lobby_design_plan.py and the terrace and joint
@@ -133,5 +163,29 @@ What's there today (read from main and MOONLIGHT, 2026-11-09):
     - the uplights at dusk;
     - the rain still dry under the roof;
     - the walk through the exits and the arrival.
+
+30. **Part budgets: the director's call, for the user to overrule.** Three plan budgets fail at item 18's figure, so
+    each is raised:
+    - seoul_stadium_drum_checks.DRUM_BUDGET is 5,000. The wall gets its own budget line in its own module, at item
+      18's figure.
+    - seoul_stadium.BUDGETS' "drum, concourse and entrances" group is 6,500, failing at 1.5x. It is held, so it's
+      raised after brief 53 lands, through f5.
+    - The towers' LOBBY_BUDGET (1,000 a lobby) is raised by the base ring's share.
+    Each raise is named with this item.
+31. **Show data is serialised.** Any edit to a seoul_stadium*.py file trips the prepared-show freshness check, so
+    regeneration is near certain. The fork runs' domains export through held files (seoul_production_client.py and
+    SeoulShowPlan). So the wall's show runs and the regeneration come after brief 53's, and are sequenced by f5 with
+    brief 55's.
+32. **The README stays current.** Tower white on the forks widens an exception recorded as "for those lines only"
+    (answer 10 covers it). Update Workspace.README sections 1, 7, 9 and 33.2 (the drum), and 33.4 (the base rings).
+33. **First step: an offline survey, not a build.** w1 reports:
+    - the pier table by bearing (item 19a);
+    - each fork's landing on the mouth edge beam (point and height);
+    - the radial extents (item 19c);
+    - a part count per item;
+    - a plan and elevation render of one mouth's wall and one joint (item 19b).
+
+    No held file is touched. d2 settles 19b and 19c with the user on the render, folds the survey into this brief, then
+    releases the build.
 
 Owner: w1 (d2's builder, area file `docs/builders/w1.md`).
