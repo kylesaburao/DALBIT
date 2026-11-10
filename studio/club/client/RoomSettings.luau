@@ -19,8 +19,7 @@
 --     events      rig.emitters and each event family's params from Show.Events, each burst as long as ECLIPSE's
 --                 renderer's (ClubBlastsConfig's Co2 and Confetti Seconds; sparks take the jets'); a family whose
 --                 values name no event-row family or sequence is left out, warned
---     flash, flashTolerance  Show.Flash: MaxRate, Window, ClusterWindow, Rank by RoomNames.RoomFamily field name, and
---                 Tolerance
+--     flash, flashTolerance  Show.Flash: MaxRate (each emitter's own flashes a second) and Tolerance
 --     beatsPerBar Rave.BarBeats
 --     atmosphere(trackKey, clock)  rig.zones, RoomHaze.params of Show.Atmosphere keyed by the track, the bar starts
 --                 (clock.downbeats) as the puff beats (Show.Atmosphere.Puffs: an eligible bar start puffs)
@@ -76,13 +75,7 @@ export type ShowInput = {
 	Atmosphere: RoomHaze.AtmosphereInput,
 	Semantic: { EnergyStep: number, MaxLate: number },
 	Events: { [string]: EventInput },
-	Flash: {
-		MaxRate: number,
-		Window: number,
-		ClusterWindow: number,
-		Tolerance: number,
-		Rank: { [string]: number },
-	},
+	Flash: { MaxRate: number, Tolerance: number },
 }
 
 -- the Kit.ClubLife.Rave values the room reads
@@ -147,7 +140,6 @@ for _, v: EventSequence in table.clone(RoomNames.EventSequence) :: { [string]: E
 	SEQUENCES[v] = v
 end
 local SCENES: { [string]: SceneId } = table.clone(ShowNames.SceneId)
-local FAMILIES: { [string]: RoomTypes.RoomFamily } = table.clone(RoomNames.RoomFamily)
 local EVENT_FAMILIES: { [string]: EventFamily } = table.clone(RoomNames.EventFamily)
 
 -- one Kit row as a RoomRow, nil when it names a value RoomNames lacks
@@ -272,15 +264,7 @@ local function eventParamsOf(show: ShowInput, warn: Warn): RoomTypes.EventParams
 end
 
 local function flashOf(show: ShowInput): RoomTypes.FlashParams
-	local f = show.Flash
-	local rank: RoomTypes.FlashRank = {}
-	for name: string, family: RoomTypes.RoomFamily in FAMILIES do
-		local r = f.Rank[name]
-		if r ~= nil then
-			rank[family] = r
-		end
-	end
-	return { maxRate = f.MaxRate, window = f.Window, clusterWindow = f.ClusterWindow, rank = rank }
+	return { maxRate = show.Flash.MaxRate }
 end
 
 function RoomSettings.room(kit: KitInput, warn: Warn, rig: Rig): VenueTrack.RoomVenue

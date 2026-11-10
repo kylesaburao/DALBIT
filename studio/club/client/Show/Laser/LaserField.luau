@@ -49,6 +49,12 @@
 --                                                    through its lens square to its facing
 --   LaserField.fanAim(layout, i, meet) -> (yaw, pitch, distance)   a fan's aim (item 93): emitter i's facing, at the
 --                                                    meeting point's elevation and distance from its lens
+--   LaserField.rankIn(layout, list, i, mirrored) -> (rank, count)   member i's place 1.. among list's entries that
+--                                                    draw (members; in a mirrored shape those that lead), and how
+--                                                    many draw: what a chase or a stepping wave counts over
+--   LaserField.reaches(layout, i, x, y, z) -> boolean   whether emitter i's beam to the point keeps LaserHeadroom's
+--                                                    rule as it stands, unlifted: a shape meeting at one point leaves
+--                                                    out a laser that would be lifted off it (brief 55 item 25)
 --   LaserField.rankAlong(layout, i, ux, uy) -> number   emitter i's place 1.. in its group, the group's live emitters
 --                                                    ordered by how far each one's facing points along (ux, uy) (ties
 --                                                    by slot): the share of a line shape the laser faces
@@ -87,7 +93,9 @@
 --                                                            beat, of the bar's first beat only when downbeat
 --   LaserField.chase(frame, count, back) -> number           the chase's place 1..count at the frame, a step a
 --                                                            chaseStep; back: there and back
---   LaserField.spread(k, n) -> number                        beam k of n across a fan, -1 to 1 (0 for one beam)
+--   LaserField.spread(k, n) -> number                        beam k of n across a fan, -1 to 1; one beam at 0, its
+--                                                            place's shift (k - 1) a share of the half fan, so a lone
+--                                                            beam steps at each hold's end too
 --   LaserField.swing(frame, tuning) -> number                a motion's share at the frame's energy, EnergyFloor to 1
 --   LaserField.toward(from, x, y, z) -> (yaw, pitch, distance)    the world direction and distance to a point
 --   LaserField.along(from, yaw, pitch, distance) -> (x, y, z)     the point at a world direction and distance
@@ -438,6 +446,24 @@ function LaserField.fanAim(layout: Layout, i: number, meet: Point): (number, num
 	return layout.facing[i], pitch, reach
 end
 
+function LaserField.rankIn(layout: Layout, list: { number }, i: number, mirrored: boolean): (number, number)
+	local rank, count = 0, 0
+	for _, k in list do
+		if layout.member[k] and (not mirrored or LaserField.leads(layout, k)) then
+			count += 1
+			if k == i then
+				rank = count
+			end
+		end
+	end
+	return rank, count
+end
+
+function LaserField.reaches(layout: Layout, i: number, x: number, y: number, z: number): boolean
+	local e = layout.emitters[i]
+	return LaserHeadroom.holds(layout.bounds, e.position, x, y, z, e.stage, false)
+end
+
 function LaserField.rankAlong(layout: Layout, i: number, ux: number, uy: number): number
 	local mine, slot = layout.facingX[i] * ux + layout.facingY[i] * uy, layout.slot[i]
 	local rank = 1
@@ -608,7 +634,7 @@ function LaserField.chase(frame: Frame, count: number, back: boolean): number
 end
 
 function LaserField.spread(k: number, n: number): number
-	return if n > 1 then 2 * (k - 1) / (n - 1) - 1 else 0
+	return if n > 1 then 2 * (k - 1) / (n - 1) - 1 else k - 1
 end
 
 function LaserField.swing(frame: Frame, tuning: Tuning): number

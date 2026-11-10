@@ -2094,9 +2094,9 @@ Kit.Detail = {
 	                        -- SpotLight fades to nothing at its Range)
 	HEAD_MIN = 0.5,         -- head and laser brightness fraction at the set's quietest (smoothed, never a flash)
 	HEAD_FLASH = 2,         -- head brightness scale while it flashes on a drop
-	-- flashes: the user's caps for every flashing fixture in both venues, the strobes and the moving heads' flashes,
-	-- strobes and head flashes together (brief 46 item 61)
-	FLASH_CAP_RATE = 10,    -- flashes per second at most in normal play
+	-- flashes: the user's caps for every flashing fixture in both venues, each laser emitter and each lamp on its own
+	-- (brief 55 items 6 and 7): no count is shared between fixtures
+	FLASH_CAP_RATE = 10,    -- flashes per second at most for one emitter or lamp in normal play
 	FLASH_CALM_RATE = 3,    -- flashes per second at most under reduce motion, and the floor every fade, ramp and counted
 	                        -- beat keeps (their gap, 1 / this, is what "a flash gap" means to a fade)
 	FLASH_ON = 0.05,        -- seconds a flash stays lit
@@ -7409,9 +7409,6 @@ do
 	assert(H.PeakHold >= 1, "Kit.ClubLife.Rave.Halo.PeakHold: a peak's flash shorter than a drop's")
 	assert(H.StrobeOn > 0 and H.StrobeOn < 1, "Kit.ClubLife.Rave.Halo.StrobeOn: not a share of a beat")
 end
--- the room flash guard's cluster window in seconds (brief 41 answer 20: flashes within one short window count as one):
--- b3's room tests' default (studio/club/tests/show/roomshow.luau CLUSTER), for the look round; Kit.ClubLife.Show.Flash
-local SHOW_FLASH_CLUSTER = 1 / 16
 -- ORBIT's own parameters (the archive's docs/12 "ORBIT"): one circle every PeriodBeats, RadiusShare of the pit's half
 -- size, the light breathing between Floor and Peak once every BreathBeats. Kit.ClubLife.Show.Orbit, and Specs.Orbit
 -- reads its period, levels and radius from it
@@ -8177,19 +8174,14 @@ Kit.ClubLife.Show = table.freeze({
 		holdBeats = 4,
 		washAccentEnergy = 0.7,
 	}),
-	-- the room's flash guard (Show/FlashGuard, brief 41 answer 20; studio/club/client/EclipseRoom.luau reads it): at
-	-- most MaxRate flashes a second (the house cap) over Window seconds room-wide, onsets within ClusterWindow counted as
-	-- one (SHOW_FLASH_CLUSTER above), and each family's gate accepting a frame within Tolerance seconds of an accepted
-	-- onset: half the cluster window, as b3's tests set it, so a gate never reaches into a neighbouring cluster. Rank is
-	-- the user's order by Show/RoomNames.RoomFamily field name, higher kept first: the heads, then the architecture tier
-	-- (strobes, halo impacts, VIP inlay), then the lasers, then the events (the jets); the atmosphere makes no flashes
+	-- the flash limit (Show/FlashGuard, brief 55 items 6 and 7; RoomSettings reads it): each laser emitter and each
+	-- lamp flashes at most MaxRate times a second on its own, with no room-wide count, and each family's gate accepts a
+	-- frame within Tolerance seconds of an accepted onset: under half of one emitter's gap (1 / MaxRate), so a gate
+	-- never reaches into a neighbouring flash
 	Flash = table.freeze({
 		MaxRate = Kit.Detail.FLASH_CAP_RATE,
 		CalmRate = Kit.Detail.FLASH_CALM_RATE, -- comfort's rate under reduce motion, and the fades' and beats' floor
-		Window = 1,
-		ClusterWindow = SHOW_FLASH_CLUSTER,
-		Tolerance = SHOW_FLASH_CLUSTER / 2,
-		Rank = table.freeze({ Heads = 4, Architecture = 3, Lasers = 2, Events = 1, Atmosphere = 0 }),
+		Tolerance = 1 / 32,
 	}),
 	-- the room's semantic stream (Show/Semantic, studio/club/client/EclipseRoom.luau): the energy change that makes an
 	-- energy event, and the seconds a semantic event may fire late, read from Kit.ClubLife.ShowBeat (the one source b4's
@@ -8333,7 +8325,8 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 --            -- rule that derives the two from the venue's geometry (VenueGeometry.walk): Lane = the walk band's R0 +
 --            -- LaneShare times its width, less the stands' radius (both about the floor's centre), Step = StepShare
 --            -- times the mean gap between a set's neighbouring stands. ECLIPSE's cast is ClubLooks' (its Dj look and
---            -- ClubLooks.B2B), so its entry has no Cast
+--            -- ClubLooks.B2B), so its entry has no Cast; IdleFront (optional, the set kind's) the share of its DJ front
+--            -- lights' built Brightness they hold, steady, at the set the stage isn't at (StadiumDjLights)
 --   Geometry -- for a venue other than ECLIPSE: its plan's module in ServerStorage.DalbitContext (Plan) and the
 --            -- path to its crowd geometry in it (Path: Sets, Walk, Floor, Entrances, Exits, Zone), Base
 --            -- (optional: the path to the plan's own height, added to every z; absent when its z are Kit.world's),
@@ -8347,6 +8340,11 @@ Kit.ClubLife.Client.ShowBeatMaxLate = Kit.ClubLife.ShowBeat.MaxLate
 -- its Crowd.Runner is on, its event dancers are the runner's (by the lift front, in EventLooks' looks) and the house
 -- life brings none to the pit (Kit.Npc.ClubExtrasRunner).
 Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Set = "set", Track = "track" })
+-- The attributes a show venue's server runners publish on its Configuration, the single definition of each:
+--   DjSet, DjStand -- the set kind's stage (VenueStage over VenueDjs' stage): the plan Set number the DJs play at and
+--                  -- the stand playing there, numbers, the stand written first; the clients' DJ front lights read
+--                  -- them (StadiumDjLights)
+Kit.ShowVenueAttr = table.freeze({ DjSet = "DjSet", DjStand = "DjStand" })
 -- The laser rig's names (brief 51 items 58 and 62), the single definition of each, for each venue's Rig (below) and the
 -- rig-data contract (studio/club/client/RigTypes.luau):
 --   Set     -- a venue's emitter sets: the stadium's Towers (today's tower and ring lasers), Centre (the DJ platform's
@@ -8365,8 +8363,8 @@ Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Set = "set", Track
 --   On      -- where a new set mounts: Deck (the DJ platform's top), Rim (posts at the floor's rim), Booth (behind the DJ
 --           -- booth), Walls (the club's walls)
 --   LowRule -- a window's Low by rule, worked out per lens at span build time (LaserAimWorld): Clearance, item 69's
---           -- clearance, the dip whose ray reaches the clearance plane at the wall face (the stands band's inner
---           -- radius) across the bowl's centre
+--           -- clearance, the steepest dip a lens may take: its ray reaches the clearance plane at the nearest point of
+--           -- the wall face (the stands band's inner radius) within the window's Pan of the lens's facing
 --   Anchor  -- the world anchors a venue's plan carries for the shapes (item 58): Stage (the point over the stage the
 --           -- star meets at), FloorCentre, Halo (the ring round the bowl or floor), Ceiling (the clearance plane),
 --           -- RingGaps (the ring rig's clear windows, the stadium's), Stands (the concourse roof band inside the bowl,
@@ -8477,8 +8475,9 @@ do
 	-- today's Towers classes' windows (brief 51 items 69, 89, 93 and 94), each derived and asserted by
 	-- studio/club/tests/show/laser_aim_windows.luau (its derivation: tests/show/fixtures/laseraims.luau).
 	-- Pan: the front half a laser draws (item 93, LaserField.ahead), a quarter turn either side of its facing.
-	-- Low: each lens's own, by item 69's clearance rule (LowRule Clearance, LaserAimWorld): -atan((lens z -
-	-- Clearance.OverFloor) / (the lens's plan radius + the stands' inner radius)).
+	-- Low: each lens's own, by item 69's clearance rule (LowRule Clearance, LaserAimWorld.clearanceLow; brief 55 item
+	-- 25): the steepest dip, -atan((lens z - the clearance plane) / run), run the shortest plan run from the lens to the
+	-- stands' inner radius within Pan of its facing (sqrt(innerR^2 - r^2) for a lens facing the centre).
 	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94), written to six decimals
 	-- and rounded up so the highest aim stays inside the window: Out the sheet (Laser016), Down the tunnel (Laser067),
 	-- Wall the X (cross_x, Laser050), Speaker the cage (Laser047)
@@ -8929,6 +8928,8 @@ do
 				LaneShare = 0.5,
 				StepShare = 1,
 				Runner = true,
+				-- brief 53 item 3: "the other set stands ready, lit low, until they swap"
+				IdleFront = 0.25,
 			}),
 			Names = table.freeze({
 				Crowd = "HanmadangCrowd",
@@ -9079,6 +9080,10 @@ Kit.LaserEngine = table.freeze({
 		BarBeats = Kit.ClubLife.BarBeats,
 		BuildStepBars = 2, -- a build's speed and density step up every this many bars (item 23)
 		LeadInBars = 8, -- a drop with no marked build takes this many bars before it as its build (item 73)
+		-- brief 55 item 26 (the user: "Short ramp into the drop"): a lead-in that would reach the track's opening takes
+		-- only this many bars before the drop, one build step (BuildStepBars) with its dark beat; the bars before it
+		-- keep their own section
+		OpeningLeadInBars = 2,
 		RestAfterBars = 16, -- high bars in a row before a rest (item 25)
 		RestBars = 4, -- a rest's calm bars (item 25)
 		HighEnergy = 0.85, -- a bar at least this loud counts as high energy, as a drop bar does
@@ -9159,6 +9164,30 @@ Kit.LaserEngine = table.freeze({
 -- the drop. Client only: no Build or context constructor and no show compile reads it.
 Kit.HazeSwell = table.freeze({
 	EaseBars = 3, -- bars after the drop's downbeat the swell takes to ease back to the haze's own level (item 28: 2 to 4)
+})
+-- The stadium's ring LED patterns (brief 57, studio/club/client/StadiumLedPatterns.luau): the 30 ring runs' own patterns
+-- on a frame with no room row or a flat one (FlatSpread), stepped with the music on Kit.LaserEngine.Sections' section map. A level is a panel's glow
+-- (ClubRigLed's: Transparency LED_DIM * (1 - level)). Client only: no Build or context constructor and no show compile
+-- reads it.
+Kit.StadiumLedPatterns = table.freeze({
+	PatternBars = 2, -- bars each pattern runs before the next in its energy step's list, so changes fall on bar lines
+	-- beats a pattern step takes (one odd and even swap, one sector, one ring) in each energy step: calm slow, the groove on
+	-- the beat, a build from the beat up (BuildFold), a drop twice a beat
+	StepBeats = table.freeze({ Calm = 2, Groove = 1, Build = 1, Drop = 1 / 2 }),
+	ChaseSteps = 4, -- pattern steps a chase takes to lap its ring: a bar on the groove's beat
+	ChaseArc = 1 / 6, -- the share of a turn the chase's lit arc spans: one sector
+	BuildFold = 2, -- a build's rate multiplies by this at each build step, held so no run steps past the flash cap
+	Low = 0, -- an unlit sample's level: the panel at LED_DIM, dim, not dark
+	CalmPeak = Kit.Detail.LED_BASE, -- the calm chases' lit level: dim
+	Peak = Kit.Detail.LED_PEAK, -- every other step's lit level and a drop hit's, the walls' peak: never full
+	Hold = Kit.Detail.LED_BASE, -- the drop's unison hold, under Peak so each drop hit's flash reads
+	-- a flash, which the per-run flash limit counts: a sample rising within one frame from at most FlashFrom to at least
+	-- FlashRise (halfway from the rest to the peak)
+	FlashFrom = Kit.Detail.LED_BASE,
+	FlashRise = (Kit.Detail.LED_BASE + Kit.Detail.LED_PEAK) / 2,
+	-- a room row whose levels over every ring run's samples lie within this spread is flat (one level round the bowl):
+	-- the ring runs play their patterns instead, and the room's levels stay on the walls, bars and reveals
+	FlatSpread = 0.02,
 })
 -- The DJ screens' level meter and waveform (brief 46 item 55, studio/club/client/DjScreens.client.luau; the rules are
 -- DjScreenLevels'). Read by that client alone, no Build. Spacing is the house's, in the screens' SurfaceGui px.
