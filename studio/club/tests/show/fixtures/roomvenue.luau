@@ -12,7 +12,6 @@ local rows = require("./roomspecs")
 type LaserLook = RoomTypes.LaserLook
 type EventSequence = RoomNames.EventSequence
 
-local Family = RoomNames.RoomFamily
 local EventFamily = RoomNames.EventFamily
 local DOMAIN = RoomNames.DomainTopology
 
@@ -152,17 +151,9 @@ local function familyParams(flash: boolean, priority: number): RoomTypes.EventFa
 	}
 end
 
-local RANK: RoomTypes.FlashRank = {
-	[Family.Heads] = 4,
-	[Family.Architecture] = 3,
-	[Family.Lasers] = 2,
-	[Family.Events] = 1,
-	[Family.Atmosphere] = 0,
-}
-
+-- the flash limit's test policy: each emitter's flashes a second, and the gates' tolerance, under half its gap
 local MAX_RATE = 3
-local WINDOW = 1
-local CLUSTER = 1 / 16
+local TOLERANCE = 1 / 32
 
 return function(wide: boolean): VenueTrack.RoomVenue
 	local projectors: { RoomTypes.Projector } = {
@@ -207,8 +198,8 @@ return function(wide: boolean): VenueTrack.RoomVenue
 				[EventFamily.Sparks] = familyParams(false, 0),
 			},
 		},
-		flash = { maxRate = MAX_RATE, window = WINDOW, clusterWindow = CLUSTER, rank = RANK },
-		flashTolerance = CLUSTER / 2,
+		flash = { maxRate = MAX_RATE },
+		flashTolerance = TOLERANCE,
 		beatsPerBar = 4,
 		atmosphere = function(trackKey: string, clock: RoomTypes.BeatClock): RoomShow.AtmosphereConfig
 			return { zones = zones, params = atmosphereParams(trackKey), puffBeats = clock.phrases }

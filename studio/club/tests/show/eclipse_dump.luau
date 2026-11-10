@@ -1,10 +1,10 @@
 --!strict
 -- Run by: sh studio/club/tests/show/eclipse_proofs.sh [--plain] [ref]
 -- Prints ECLIPSE's show core as one canonical text, so two trees can be compared byte for byte: same text, same values
--- at compile level. eclipse_proofs.sh runs it on the working tree and on a ref and compares the two. Each line is either
--- laser-free or a LASER_ line that holds laser values only, so a change to the lasers alone shows as LASER_ lines (and
--- the flash budget's lines below). A value is a laser value when its key, at any depth, names the lasers: LASER_WORD in
--- the key in any case, or a key in LASER_KEYS. A line and its LASER_ line hold every value of the whole between them.
+-- at compile level. eclipse_proofs.sh runs it on the working tree and on a ref and compares the two. Each line is
+-- either laser-free or a LASER_ line that holds laser values only, so a change to the lasers alone shows as LASER_
+-- lines. A value is a laser value when its key, at any depth, names the lasers: LASER_WORD in the key in any case, or a
+-- key in LASER_KEYS. A line and its LASER_ line hold every value of the whole between them.
 -- The lines:
 --   KITSHOW and LASER_KITSHOW: Kit.ClubLife.Show in full; VENUESHOW: that the venue reads that same table;
 --   ROOM and LASER_ROOM: every value EclipseRoom.build returns on the real Plan and Kit;
@@ -17,16 +17,13 @@
 --     SAMPLE_RATE;
 --     OUTPUT and LASER_OUTPUT: a hash of RoomShow's output over the same samples, split by the output's top-level keys:
 --     the lasers' frames and hasLasers on the laser side; context, architecture, wash, strobe and atmosphere on the other;
---     ROOMRATE: the highest rate of the plan's accepted cluster starts over the guard's window, every family together,
---     and the cap Flash.MaxRate; CALMRATE: the same for the reduced-motion plan (which accepts no flash) against
---     Flash.CalmRate;
---     NOLASER_ACCEPTED, NOLASER_ROOMRATE and NOLASER_OUTPUT: ACCEPTED, ROOMRATE and OUTPUT again for the room with no
---     lasers: the guard's plan over every other family's onsets (noLaserPlan) and a fresh compile played with the gates
---     over it (withPlan). They read no laser value, so a change to the lasers alone leaves them the same.
--- The flash budget is shared: every family's onsets go through one FlashGuard plan (RoomShow.compile), where a laser
--- onset can start or join another family's cluster and takes budget before the events' lower rank. So a change to the
--- lasers alone can also move ACCEPTED, ROOMRATE and, through the architecture's flash gate, OUTPUT; the NOLASER_ lines
--- show those lines' values without the lasers. CUES and ONSETS read no flash plan, so they have no NOLASER_ line.
+--     EMITTERRATE and LASER_EMITTERRATE: per emitter (FlashGuard.emitterTimes, by its key; the lasers' on the laser
+--     side), its highest rate (1 over its shortest gap between two accepted flashes; 0 with fewer than two) and the
+--     cap Flash.MaxRate; CALMRATE: the highest emitter rate of the reduced-motion plan (which accepts no flash) against
+--     Flash.CalmRate.
+-- Each emitter is limited on its own (FlashGuard), with no count shared between emitters or families, so no laser onset
+-- moves another family's ACCEPTED, EMITTERRATE or, through the architecture's flash gate, OUTPUT. On a tree whose plan
+-- has no emitterTimes (a room-wide budget), each family's accepted times stand in for its one emitter.
 -- Every hash step's operand stays where % is exact, so the plain interpreter and native code print the same text.
 -- It does not cover reduced motion, forced scenes, the moving heads' evaluate or what the Roblox renderers do with these
 -- values. It compares nothing itself: it exits nonzero only on an error, and ends with DONE. To run it alone, from the
@@ -40,7 +37,6 @@ local FlashGuard = require("../../client/Show/FlashGuard")
 local RaveShow = require("../../client/RaveShow")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomShow = require("../../client/Show/RoomShow")
-local RoomTypes = require("../../client/Show/RoomTypes")
 local Semantic = require("../../client/Show/Semantic")
 local TrackData = require("../../client/Show/TrackData")
 local VenueTrack = require("../../client/VenueTrack")
@@ -60,14 +56,14 @@ local TOKEN_NONFINITE = -1
 local TOKEN_TRUE = -2
 local TOKEN_FALSE = -3
 local TOKEN_OTHER = -4
--- a key naming the lasers holds a laser value, matched in lower case: Kit's Lasers, Families.Lasers, Flash.Rank.Lasers
--- and the rows' laser; the room's lasers, rows' laser and flash rank's lasers; the onsets' lasers family; the output's
--- lasers and hasLasers
+-- a key naming the lasers holds a laser value, matched in lower case: Kit's Lasers, Families.Lasers and the rows'
+-- laser; the room's lasers and rows' laser; the onsets' lasers family; the output's lasers and hasLasers
 local LASER_WORD = "laser"
 -- keys that hold laser values without LASER_WORD in their name: Kit.ClubLife.Show.RoomClub, the lasers at Club
 local LASER_KEYS: { [any]: boolean } = table.freeze({ RoomClub = true })
 local LASER_PREFIX = "LASER_"
-local NOLASER_PREFIX = "NOLASER_"
+-- an emitter key's family, at its start: the family alone, or the family and a separator
+local KEY_FAMILY = "^(%a+)"
 local RATE_FORMAT = "%.3f"
 local LASER_REQUEST = RoomShow.requestId(RoomNames.RoomFamily.Lasers, "")
 
@@ -299,43 +295,45 @@ local function play(t: any, show: any, duration: number, frame: (output: any) ->
 	end
 end
 
--- the guard's normal-motion plan over a compiled room's onsets of every family but the lasers, with the room's flash
--- params: the plan a room with no lasers compiles, since no other family's onsets read the lasers (RoomShow
--- familyOnsets)
-local function noLaserPlan(r: any): any
-	local requests: { RoomTypes.FlashRequest } = {}
-	for family, onsets in r.onsets do
-		if family ~= RoomNames.RoomFamily.Lasers then
-			for _, onset in onsets do
-				local id = RoomShow.requestId(family, onset.id)
-				table.insert(requests, { time = onset.time, family = family, priority = onset.priority, id = id })
-			end
+-- each emitter's accepted flash times by key: the plan's emitterTimes, or its familyTimes by family name on a tree
+-- without them
+local function emitterTimes(plan: any): { [string]: { number } }
+	if plan.emitterTimes ~= nil then
+		return plan.emitterTimes
+	end
+	return plan.familyTimes
+end
+
+-- an emitter's highest rate: 1 over its shortest gap between two distinct accepted flashes, 0 with fewer than two
+local function highestRate(times: { number }): number
+	local shortest = math.huge
+	for k = 2, #times do
+		local gap = times[k] - times[k - 1]
+		if gap > 0 then
+			shortest = math.min(shortest, gap)
 		end
 	end
-	local plan = FlashGuard.compile(requests, room.flash, false)
-	if not plan.ok then
-		error("eclipse_dump: the no-laser flash plan failed: " .. tostring(plan.reason))
+	return if shortest < math.huge then 1 / shortest else 0
+end
+
+-- one EMITTERRATE or LASER_EMITTERRATE line per emitter of the plan, in key order
+local function printEmitters(key: string, plan: any)
+	local times = emitterTimes(plan)
+	for _, emitter in sortedKeys(times) do
+		local laser = string.match(emitter, KEY_FAMILY) == RoomNames.RoomFamily.Lasers
+		local rate = string.format(RATE_FORMAT, highestRate(times[emitter]))
+		local name = if laser then LASER_PREFIX .. "EMITTERRATE" else "EMITTERRATE"
+		print(name, key, emitter, rate, string.format(RATE_FORMAT, flashKit.MaxRate))
 	end
-	return plan.value
 end
 
--- the compiled room r with plan as its flash plan and every family's gate over it, as RoomShow.compile makes them
-local function withPlan(r: any, plan: any): any
-	local show = table.clone(r)
-	show.flash = plan
-	show.laserGate = FlashGuard.gate(plan, RoomNames.RoomFamily.Lasers, room.flashTolerance)
-	show.archGate = FlashGuard.gate(plan, RoomNames.RoomFamily.Architecture, room.flashTolerance)
-	show.headsGate = FlashGuard.gate(plan, RoomNames.RoomFamily.Heads, room.flashTolerance)
-	return show
-end
-
--- the plan's highest rate of accepted cluster starts over the guard's window, and the cap it is held to
+-- the highest emitter rate of the plan, and the cap it is held to
 local function printRate(name: string, key: string, plan: any, cap: number)
 	local most = 0
-	for _, start in plan.starts do
-		most = math.max(most, FlashGuard.count(plan, start - room.flash.window, start))
+	for _, times in emitterTimes(plan) do
+		most = math.max(most, highestRate(times))
 	end
-	print(name, key, string.format(RATE_FORMAT, most / room.flash.window), string.format(RATE_FORMAT, cap))
+	print(name, key, string.format(RATE_FORMAT, most), string.format(RATE_FORMAT, cap))
 end
 
 -- one track's lines with the room as compiled
@@ -360,25 +358,11 @@ local function printTrack(key: string, duration: number)
 	print(LASER_PREFIX .. "FRAMES", key, n, rays)
 	print("OUTPUT", key, free)
 	print(LASER_PREFIX .. "OUTPUT", key, laser)
-	printRate("ROOMRATE", key, r.flash, flashKit.MaxRate)
+	printEmitters(key, r.flash)
 	printRate("CALMRATE", key, r.calmFlash, flashKit.CalmRate)
-end
-
--- one track's NOLASER_ lines: a fresh compile (its own rigs and output) played under the plan with no laser onsets
-local function printBare(key: string, duration: number)
-	local t: any = VenueTrack.compile(deps, key, duration, comfort, ClubWarn.new("compile", warnLine))
-	local plan = noLaserPlan(t.room)
-	print(NOLASER_PREFIX .. "ACCEPTED", key, canon(FlashGuard.acceptedIds(plan)))
-	printRate(NOLASER_PREFIX .. "ROOMRATE", key, plan, flashKit.MaxRate)
-	local free = 0
-	play(t, withPlan(t.room, plan), duration, function(output: any)
-		free = digestSide(free, output, false)
-	end)
-	print(NOLASER_PREFIX .. "OUTPUT", key, free)
 end
 
 for _, key in Kit.Sound.Party.Eclipse do
 	printTrack(key, TrackData[key].duration)
-	printBare(key, TrackData[key].duration)
 end
 print("DONE")

@@ -16,6 +16,8 @@
 --   flicker_chase -- the fan holds and each beam blinks in turn, a chase step each, as a hit
 --   roll          -- the fan turns round its aim like a propeller, once a turn
 --   slow_fan      -- the fan drifts side to side, Drift either way, once a turn (item 30's single slow fan)
+-- Roll and scissor tilt beams down from the aim: each beam keeps at or over the dip that meets the clearance plane at
+-- the wall face along its line (LaserHeadroom.wall), so neither asks its laser for a target under the clearance.
 -- Every swing scales with the frame's energy (LaserField.swing). A beam's place across its fan takes the frame's hold
 -- step (LaserField.place, brief 55 item 15), so a beam a move holds still steps at each hold's end.
 -- API:
@@ -27,6 +29,7 @@
 -- ReplicatedStorage.DalbitClub.Show.Laser.LaserFanMoves. Mirror of studio/club/client/Show/Laser/LaserFanMoves.luau.
 -- Test: studio/club/tests/show/laser_fan_moves.luau.
 local LaserField = require("./LaserField")
+local LaserHeadroom = require("./LaserHeadroom")
 local LaserNames = require("./LaserNames")
 
 type Layout = LaserField.Layout
@@ -89,6 +92,10 @@ local MOVES: { [Shape]: Move } = {
 	end,
 }
 
+-- the moves that tilt beams down from the aim (roll and scissor): each beam keeps at or over the dip that meets the
+-- clearance plane at the wall face its plan line reaches (wallDip), so it never asks its laser for a target under it
+local HELD: { [Shape]: true } = { [SHAPE.Roll] = true, [SHAPE.Scissor] = true }
+
 local SHAPES: { Shape } = {}
 for shape in MOVES do
 	table.insert(SHAPES, shape)
@@ -99,8 +106,19 @@ local LaserFanMoves = {}
 
 LaserFanMoves.Shapes = table.freeze(SHAPES)
 
+-- the lowest pitch from emitter i along a world yaw whose line meets the clearance plane at the wall face (the stands'
+-- inner radius, LaserHeadroom.wall); none without stands or a wall ahead
+local function wallDip(layout: Layout, i: number, yaw: number): number
+	local p = layout.emitters[i].position
+	local run = LaserHeadroom.wall(layout.bounds, p, p.x + math.cos(yaw), p.y + math.sin(yaw))
+	if run == nil then
+		return -math.huge
+	end
+	return -math.atan2(p.z - layout.bounds.low, run)
+end
+
 -- one emitter's fan: its fan beams by the move, the rest dark
-local function drawFan(layout: Layout, frame: Frame, move: Move, i: number)
+local function drawFan(layout: Layout, frame: Frame, move: Move, i: number, held: boolean)
 	local e = layout.emitters[i]
 	local yaw, pitch, reach = LaserField.fanAim(layout, i, frame.meet)
 	local first, n = LaserField.fanBeams(layout, i)
@@ -108,7 +126,11 @@ local function drawFan(layout: Layout, frame: Frame, move: Move, i: number)
 		local c = k - first + 1
 		if c >= 1 and c <= n then
 			local dyaw, dpitch, lit, hit = move(frame, layout, LaserField.spread(LaserField.place(frame, c), n), c, n)
-			local x, y, z = LaserField.along(e.position, yaw + dyaw, pitch + dpitch, reach)
+			local beamPitch = pitch + dpitch
+			if held then
+				beamPitch = math.max(beamPitch, wallDip(layout, i, yaw + dyaw))
+			end
+			local x, y, z = LaserField.along(e.position, yaw + dyaw, beamPitch, reach)
 			LaserField.put(layout, i, k, x, y, z, lit, hit, false)
 		else
 			b.lit, b.hit = false, false
@@ -121,9 +143,10 @@ function LaserFanMoves.evaluate(shape: Shape, layout: Layout, frame: Frame, memb
 	if move == nil then
 		return false
 	end
+	local held = HELD[shape] == true
 	for _, i in LaserField.select(layout, members) do
 		if layout.member[i] then
-			drawFan(layout, frame, move, i)
+			drawFan(layout, frame, move, i, held)
 		end
 	end
 	return true
