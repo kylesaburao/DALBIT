@@ -2,7 +2,8 @@
 -- Offline tests for the room composer (studio/club/client/Show/RoomShow.luau) over a synthetic two-minute track on a
 -- non-uniform beat map, sixteen cues of SCENE_BEATS beats, one per scene row in fixtures/roomspecs.luau: every scene
 -- evaluates with every family's intent, compiles are deterministic, each emitter's accepted flashes stand at least 1 /
--- the flash params' maxRate apart, every accepted laser and architecture onset finds its accepted entry from the time
+-- the flash params' maxRate apart, the lasers' and the architecture's onsets name every projector and domain (no
+-- family-wide key), every accepted laser and architecture onset finds its accepted entry from the time
 -- the family rebuilds per frame, BASELINE and times outside the score give no intent, two shows from different configs
 -- evaluate independently when interleaved, and evaluate allocates nothing. Run from the repo root:
 --     luau studio/club/tests/show/roomshow.luau
@@ -530,6 +531,25 @@ test("each emitter's accepted flashes stand at least 1 / maxRate apart", functio
 	assert(emitters > 1, "fewer than two emitters flashed")
 	assert(#SHOW.onsets[Family.Heads] > 0 and #SHOW.onsets[Family.Lasers] > 0, "families missing onsets")
 	assert(#SHOW.onsets[Family.Architecture] > 0, "no architecture onsets")
+end)
+
+test("the lasers' and the architecture's onsets name every projector and domain; no family key is limited", function()
+	local cfg = config(SCENES, false)
+	for family, records in { [Family.Lasers] = cfg.lasers.projectors, [Family.Architecture] = cfg.arch.domains } do
+		for _, onset in SHOW.onsets[family] do
+			local named = onset.emitters
+			assert(named ~= nil and #named == #records, family .. " onset " .. onset.id .. " names the wrong count")
+			for k, r in records do
+				assert(named[k] == r.id, family .. " onset " .. onset.id .. " names " .. tostring(named[k]))
+			end
+		end
+	end
+	for _, family in { Family.Lasers, Family.Architecture } do
+		assert(
+			FlashGuard.emitterTimes(SHOW.flash)[FlashGuard.emitterKey(family, nil)] == nil,
+			family .. " shares one key"
+		)
+	end
 end)
 
 -- every accepted onset of a family, as the family rebuilds its time on frames from half a beat before it to one

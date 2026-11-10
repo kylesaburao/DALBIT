@@ -79,7 +79,9 @@ end
 -- (RigCache.gap): its step in beats and the steps between one group's flashes. CapMode Rig (the cap on the whole
 -- rig): the level's Step, doubled until a step lasts `fastest`, every group on every step. CapMode Cone (the cap on each
 -- cone): the level's Step kept, each group flashing only every so many steps, its turn by its number, so no cone
--- flashes within `fastest` of its last flash (the rig's flashes spread over the steps between)
+-- flashes within `fastest` of its last flash (the rig's flashes spread over the steps between). Either way each cone
+-- (every cone is in one group) flashes at most once in step * every beats, never under `fastest`: the per-emitter flash
+-- limit (brief 55 items 6 and 7) at the venue's rate, as RigCache.gap passes it
 function RaveCones.coneGrid(CL: Values, C: Values, beatLen: number, fastest: number): (number, number)
 	local step, every = CL.Step, 1
 	if C.CapMode == N.CAP_RIG then

@@ -11,7 +11,9 @@
 -- rates (its line in the run gives each count, and what a frame longer than FLASH_ON gives), its flashes reach a bar's
 -- strobe light as edges on uneven frames, and it holds lit steady under reduce motion, the stadium's strobes off;
 -- VenueLevel.hit gives no strip hit; the comfort pair is recompiled on a live toggle; the fades' floors don't move with
--- the cap; a real RigCache and StadiumLightsCues take the cap's gap; DjScreens' pulse stays on the floor's rate. Run
+-- the cap; a real RigCache and StadiumLightsCues take the cap's gap; DjScreens' pulse stays on the floor's rate; every
+-- flash onset names its emitters with no family-wide key (each venue's line gives its head onsets kept); the cones'
+-- grid keeps each cone at the venue's gap at every tempo from the slowest track's to twice the fastest's. Run
 -- from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/flash_cap.luau kit studio/npc/tests/kit.luau studio/club/client/ClubRigLook.luau studio/club/client/ClubRigConfig.luau studio/club/client/StadiumStrobes.luau studio/club/client/StadiumLightsCues.luau studio/club/client/DjScreens.client.luau
 -- The runner passes Kit's source, studio/npc/tests/kit.luau (the Roblox stubs' host) and the five sources in as `...`: four
@@ -274,6 +276,34 @@ for _, venueId in { "eclipse", "hanmadang" } do
 		end
 		assert(total > 0, "no flash was accepted on any track")
 	end)
+
+	-- b2-lamp-compile block (brief 55 items 6 and 7): every flashing family names its emitters, so no key is a family's
+	-- shared schedule; the heads' alternations (alternating, paired, HAMMER's A and B) are limited per head
+	test(venueId .. ": every flash onset names its emitters, and no family shares one key", function()
+		assert(#keys > 0, "no tracks")
+		local headsSeen, headsKept = 0, 0
+		for _, key in keys do
+			local room = assert(sharedTrack(key, normalPolicy).room, key)
+			local times = FlashGuard.emitterTimes(room.flash)
+			local F = RoomNames.RoomFamily
+			for _, family: RoomNames.RoomFamily in { F.Heads, F.Lasers, F.Architecture, F.Events } do
+				eq(times[FlashGuard.emitterKey(family, nil)], nil, key .. ": the family key " .. family)
+				for _, onset in room.onsets[family] or {} do
+					local named = onset.emitters
+					assert(named ~= nil and #named > 0, key .. ": " .. family .. " onset " .. onset.id .. " names none")
+				end
+			end
+			for _, onset in room.onsets[RoomNames.RoomFamily.Heads] do
+				headsSeen += 1
+				if FlashGuard.accepted(room.flash, RoomShow.requestId(RoomNames.RoomFamily.Heads, onset.id)) then
+					headsKept += 1
+				end
+			end
+		end
+		print(string.format("      %s: %d of %d head onsets kept", venueId, headsKept, headsSeen))
+		assert(headsSeen > 0, "no head onsets")
+	end)
+	-- end of the b2-lamp-compile block
 
 	test(venueId .. ": under reduce motion no flash is accepted and the strobe is 0 at every sample", function()
 		assert(#keys > 0, "no tracks")
@@ -708,6 +738,36 @@ test("the floors derive from the calm rate, whatever the cap", function()
 	local CL = Kit.ClubLife
 	eq(CL.Client.CueLead, math.acos(1 - 2 * CL.CueOpen) / math.pi / D.FLASH_CALM_RATE, "CueLead")
 end)
+
+-- b2-lamp-compile block (brief 55 items 6 and 7): ECLIPSE's cones flash on ClubRave.coneGrid's grid at RigCache.gap,
+-- the venue's per-emitter gap; under either CapMode each cone's group flashes at most once in step * every beats, which
+-- is never under that gap at any tempo the tracks play
+test("the cones: each cone's flashes stand at least the venue's gap apart under either CapMode", function()
+	local fastest = 1 / Kit.ShowVenues.eclipse.Show.Flash.MaxRate
+	local C = Kit.ClubLife.Rave.Cones
+	local slowest, quickest = math.huge, 0
+	for _, key in tracksOf(Kit.ShowVenues.eclipse) do
+		local bpm = BeatMap.meanBpm(TrackData[key])
+		if bpm ~= nil then
+			slowest, quickest = math.min(slowest, bpm), math.max(quickest, bpm)
+		end
+	end
+	assert(quickest > 0, "no track tempo")
+	local checked = 0
+	for name, CL in C.Levels do
+		for _, mode in { ClubRave.CAP_RIG, ClubRave.CAP_CONE } do
+			for bpm = math.floor(slowest), math.ceil(2 * quickest) do
+				local beatLen = 60 / bpm
+				local step, every = ClubRave.coneGrid(CL, { CapMode = mode }, beatLen, fastest)
+				local apart = step * every * beatLen
+				assert(apart >= fastest - SLACK, string.format("%s %s at %d BPM: %.4f s apart", name, mode, bpm, apart))
+				checked += 1
+			end
+		end
+	end
+	assert(checked > 0, "no cone level")
+end)
+-- end of the b2-lamp-compile block
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

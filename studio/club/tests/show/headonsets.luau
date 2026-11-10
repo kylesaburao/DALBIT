@@ -8,8 +8,10 @@
 -- a hair before) and every pulse start a frame scan of the pulse shares finds is listed; MACHINE's move ceiling, a
 -- dark word and a freeze drop pulses, a crossfade keeps the fading ones, and no windows list at least as many;
 -- non-pulsing scenes list none; reduced motion lists none and a lower cap fewer; ids are deterministic, unique and
--- sorted; inside a cue no group's onsets come faster than the cap; and on every list a test takes, show.onsets equals,
--- id, time and priority exactly, HeadOnsets.fromCompiled over a second, independent compile of the same config.
+-- sorted; inside a cue no group's onsets come faster than the cap; each onset names its heads (manifest fixture ids,
+-- once each) and HAMMER's and paired_pulse's two sides name no head in common; and on every list a test takes,
+-- show.onsets equals, id, time, priority and emitters exactly, HeadOnsets.fromCompiled over a second, independent
+-- compile of the same config.
 -- Run from the repo root:
 --     luau studio/club/tests/show/headonsets.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -119,7 +121,12 @@ local function list(config: ShowConfig, show: Show, comfort: ComfortPolicy): { O
 	eq(#onsets, #again, "onsets as a second compile's")
 	for i, o in onsets do
 		local p = again[i]
-		if o.id ~= p.id or o.time ~= p.time or o.priority ~= p.priority then
+		local named, again2 = o.emitters or {}, p.emitters or {}
+		local same = #named == #again2
+		for k, id in named do
+			same = same and again2[k] == id
+		end
+		if o.id ~= p.id or o.time ~= p.time or o.priority ~= p.priority or not same then
 			error(
 				string.format(
 					"onset %d: %s at %.17g differs from a second compile's %s at %.17g",
@@ -542,6 +549,38 @@ test("paired groups take turns and coinciding groups share one onset", function(
 	for _, o in list(alternating, build(alternating), NORMAL) do
 		assert(not seen[o.time], "one onset an instant")
 		seen[o.time] = true
+	end
+end)
+
+test("each onset names its heads, and paired sides name none in common", function()
+	for name, config in pulsingConfigs() do
+		local ids: { [string]: boolean } = {}
+		for _, f in config.manifest.fixtures do
+			ids[f.id] = true
+		end
+		for _, o in list(config, build(config), NORMAL) do
+			local named = o.emitters
+			assert(named ~= nil and #named > 0, name .. ": " .. o.id .. " names no head")
+			for k, id in named do
+				assert(ids[id], name .. ": " .. o.id .. " names " .. id .. ", no head of the manifest")
+				assert(k == 1 or named[k - 1] ~= id, name .. ": " .. o.id .. " names " .. id .. " twice")
+			end
+		end
+	end
+	local configs = pulsingConfigs()
+	for _, name in { "hammer", "paired_pulse" } do
+		local config = configs[name]
+		local sides: { [string]: { [string]: boolean } } = { [SIDE.A] = {}, [SIDE.B] = {} }
+		for _, o in list(config, build(config), NORMAL) do
+			local side = sides[tagsOf(o)[1]]
+			for _, id in o.emitters or {} do
+				side[id] = true
+			end
+		end
+		assert(next(sides[SIDE.A]) ~= nil and next(sides[SIDE.B]) ~= nil, name .. " both sides name heads")
+		for id in sides[SIDE.A] do
+			eq(sides[SIDE.B][id], nil, name .. " " .. id .. " on both sides")
+		end
 	end
 end)
 
