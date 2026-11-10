@@ -500,6 +500,7 @@ class _Lay(NamedTuple):
     cells: list[Cell]
     dropped: list[str]
     gaps: list[tuple[float, Point2]]
+    filled: list[Point2]      # the boundary corners a strip's end has carried out to (seoul_roof_skin_corner)
 
 
 Ends = tuple[tuple[Point2, Point2], tuple[Point2, Point2]]   # each edge's (entry, exit), plan
@@ -944,7 +945,7 @@ def _layout(shell: geom.Shell, d: Any) -> Layout:
     def pick(course: int, cell: int) -> bool:
         return lattice.raised(course, cell, d.TILE_A, d.TILE_B, d.TILE_MOD)
 
-    lay = _Lay(shell, d, [], pick, crown.clear, [], [], [], [])
+    lay = _Lay(shell, d, [], pick, crown.clear, [], [], [], [], [])
     count = [0]
     for k in range(len(shell.seats)):
         _courses(lay, k, count)

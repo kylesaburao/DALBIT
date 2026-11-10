@@ -154,7 +154,7 @@ def test_joints():
             frames.append(skin._Plate(skin._add(j, x, s * half), x, y, skin._cross(x, y), (1.0, 0.0), (0.0, 1.0),
                                       half, 0.0))
         specs = [skin._Spec(f, -half, half, hz, (None, None)) for f in frames]
-        lay = skin._Lay(None, dims, [], None, lambda p, r: True, [], [], [], [])
+        lay = skin._Lay(None, dims, [], None, lambda p, r: True, [], [], [], [], [])
         a, b = skin._joints(lay, specs)
         for m, n, end in ((a, b, a.x1), (b, a, b.x0)):
             u = m.pl.x if end == m.x1 else tuple(-c for c in m.pl.x)
