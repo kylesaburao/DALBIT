@@ -6,8 +6,9 @@ It loads seoul_plan.py and calls its generate() once, in this process, which is 
 it prints its summary (every core and section check; a GATED line doesn't fail it). What generate prints is held, as
 that command's caller would hold it: its FAIL lines are printed, then a PASS or FAIL line with the summary, and on a
 failure the tail of what went to stderr. A crash while loading or generating is a FAIL with its traceback's tail, and
-the checks that read the generated modules don't run (a NOTE line says so); the writer's check at the end needs none of
-them, so it still runs if the load succeeded. The suite is its own process, so the generation is a fresh one. It
+the checks that read the generated modules don't run (a NOTE line says so); the writer's checks at the end (every
+section empty, and a list of rows whose fields differ typed as one row type) need none of them, so they still run if the
+load succeeded. The suite is its own process, so the generation is a fresh one. It
 compares every committed module the generator writes (SeoulPlan.luau, each SeoulPlan<Section>.luau and its pages, any
 unused one, and SeoulShowPlan.luau) with its output (a stale or missing export is a FAIL: re-run seoul_plan.py), checks that every
 `require("./X")` in a generated module names a module the generator writes, beside it, checks that SeoulShowPlan's
@@ -128,6 +129,14 @@ def check_generated(plan, texts, check):
           f"order: {', '.join(top)}")
 
 
+def check_row_types(plan, check):
+    """The writer's type for a list of tables whose fields differ: one table type, a field some rows lack optional (a
+    union of row types can't be read without narrowing it)."""
+    got = plan["LUAU"]["luau_type"]([{"Id": "a", "At": {"z": 1}}, {"Id": "b", "At": {"z": 2}, "Set": "c"}])
+    want = "{ { Id: string, At: { z: number }, Set: string? } }"
+    check(got == want, f"a list of rows with an extra field is one row type, the field optional: {got}")
+
+
 def main():
     failures = []
 
@@ -143,6 +152,7 @@ def main():
         print("NOTE generate() returned no modules: the checks that read them did not run")
     if plan is not None:
         check_empty_sections(plan, [k for k, _ in plan["SECTIONS"]], check)
+        check_row_types(plan, check)
 
     print("ALL PASS" if not failures else f"{len(failures)} FAILED")
     return 1 if failures else 0

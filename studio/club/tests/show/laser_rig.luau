@@ -2,12 +2,14 @@
 -- Offline tests for the laser rig-data contract (brief 51 item 62: studio/club/client/RigTypes.luau, RigRows.luau and
 -- Kit's LaserRigNames and ShowVenues.<id>.Rig), on the real Kit and plan and the illustrative fixture
 -- studio/club/tests/show/fixtures/laserrig.luau: every name is its own single definition; each venue's sets, aims,
--- clusters, mounts, mirror rule and anchors resolve to Kit's names; the built sets are live and the rest off;
--- each fan's beams the plan's; the clearances derive from Plan.AVATAR_H and the rigs' heights; the stadium's rows (today's
--- 72 and the fixture's) read as emitters with their sets' counts, aims, clusters and half-turn partners, its anchors
--- as the engine's record; ECLIPSE's tuples in the contract's layout, its anchors read and a plan without them warned;
--- ECLIPSE's real plan (render_plan.py's emitters and anchors) as emitters: counts, clusters, mirror partners across the
--- stage's axis, lenses and anchors inside the clearance band, and a plan or tuple the adapter can't read warned.
+-- clusters, mounts, mirror rule and anchors resolve to Kit's names; the built sets (today's, the deck's Centre, brief 55
+-- item 20, and ECLIPSE's booth and walls, brief 55 item 5) are live and every other new set off; each fan's beams the
+-- plan's; the clearances derive from Plan.AVATAR_H and the rigs' heights; the stadium's rows (today's 72 and the
+-- fixture's) read as emitters with their sets' counts, aims, clusters and half-turn partners, the plan's own rows of each
+-- live new set likewise, its anchors as the engine's record; ECLIPSE's tuples in the contract's layout, its anchors read
+-- and a plan without them warned; ECLIPSE's real plan (render_plan.py's emitters and anchors) as emitters: counts,
+-- clusters, mirror partners across the stage's axis, lenses and anchors inside the clearance band, and a plan or tuple
+-- the adapter can't read warned.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_rig.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -71,9 +73,11 @@ end
 
 local SETS, AIMS, CLUSTERS = valuesOf(NAMES.Set), valuesOf(NAMES.Aim), valuesOf(NAMES.Cluster)
 local MIRRORS, ONS, ANCHORS = valuesOf(NAMES.Mirror), valuesOf(NAMES.On), valuesOf(NAMES.Anchor)
--- the built sets: the stadium's towers, and ECLIPSE's stacks, booth and walls (brief 55 item 5's rebuild)
-local TODAY = {
+-- the sets Kit has live: the stadium's towers and the deck's Centre (brief 55 item 20), and ECLIPSE's stacks, booth and
+-- walls (brief 55 item 5's rebuild)
+local LIVE = {
 	[NAMES.Set.Towers] = true,
+	[NAMES.Set.Centre] = true,
 	[NAMES.Set.Stacks] = true,
 	[NAMES.Set.Booth] = true,
 	[NAMES.Set.Walls] = true,
@@ -88,7 +92,7 @@ local function rigChecks(label: string, rig: KitRig)
 			and CLUSTERS[set.Cluster] == true
 			and (set.Aim == nil or (AIMS[set.Aim] == true and rig.Aims[set.Aim] ~= nil))
 			and (set.On == nil or ONS[set.On] == true)
-		live = live and set.Live == (TODAY[name] == true)
+		live = live and set.Live == (LIVE[name] == true)
 		if set.LensMin ~= nil then
 			lenses = lenses and set.LensMin >= rig.Clearance.OverFloor
 		end
@@ -173,10 +177,17 @@ do
 	check(ECLIPSE.Aims[NAMES.Aim.Stack].Low ~= nil, "ECLIPSE stacks: the aim window has a fixed Low")
 end
 
--- the stadium: today's rows and the fixture's as emitters
+-- the stadium: today's rows and the fixture's as emitters (the plan's rows of a live new set are read on their own below,
+-- since the fixture stands in for them with the same keys)
 local production: RigTypes.StadiumProduction = { Names = Fixture.Stadium.Names, Fixtures = {} }
 local todayCount = 0
+local planRows: { RigTypes.PlanRow } = {}
 for _, row in SeoulPlan.Production.Fixtures do
+	local set = (row :: RigTypes.StadiumRow).Set
+	if set ~= nil then
+		table.insert(planRows, row)
+		continue
+	end
 	if row.Family == SeoulPlan.Production.Names.Family.Laser then
 		todayCount += 1
 	end
@@ -281,6 +292,45 @@ for _, name in { NAMES.Set.Centre, NAMES.Set.Edge } do
 		)
 		check(lenses, `stadium {name}: every lens stands at or over LensMin`)
 		check(even, `stadium {name}: evenly round the floor's centre, or on its Slot grid`)
+	end
+end
+
+-- the plan's own rows of each live new set: its Count of them, each with its set's aim, stage and beams and a partner in
+-- the set half a turn round, read with no warning
+do
+	local laser = SeoulPlan.Production.Names.Family.Laser
+	local own: RigTypes.StadiumProduction = { Names = { Family = { Laser = laser } }, Fixtures = planRows }
+	local warnPlan, saidPlan = collect()
+	local planEmitters = RigRows.stadium(own, STADIUM, NAMES, warnPlan)
+	local planById: { [string]: Emitter } = {}
+	for _, e in planEmitters do
+		planById[e.id] = e
+	end
+	local floor = SeoulPlan.Production.Spots.Floor.Centre
+	local function around(e: Emitter): number
+		return math.atan2(e.position.y - floor.y, e.position.x - floor.x) % TURN
+	end
+	check(#saidPlan == 0, "stadium plan: every live new set's row reads with no warning")
+	for name, set in STADIUM.Sets do
+		if set.Count == nil or not set.Live then
+			continue
+		end
+		local n, ok = 0, true
+		for _, e in planEmitters do
+			if e.set == name then
+				n += 1
+				local p = if e.partner ~= nil then planById[e.partner] else nil
+				ok = ok
+					and e.aim == set.Aim
+					and e.stage == set.Stage
+					and e.beams == set.Beams
+					and p ~= nil
+					and p.set == name
+					and near(around(p), around(e) + TURN / 2)
+			end
+		end
+		check(n == set.Count, `stadium plan {name}: the plan's rows are the live set's Count ({n})`)
+		check(ok, `stadium plan {name}: every row's aim, stage and beams are its set's, its partner half a turn round`)
 	end
 end
 

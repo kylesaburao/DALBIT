@@ -9,21 +9,25 @@ API
         table the Production table's data (Compounds, Rig, Fixtures, Sensors, Monitors, Spots, Detail, Finish, Names);
         fascia s2's inner fascia as seoul_production.fascia(ctx) gives it; runs the LED strip runs [{Id, Ring, Pieces,
         BindingKey}]. On one writer (ctx.rows()) it runs the compounds (seoul_production_compounds), the rig's
-        structure (seoul_production_rig) with the PA carriers' rams (seoul_production_rams), the fixtures
-        (seoul_production_fixtures), handing them the surfaces of the mounts written before them and every Fixtures row but the strips' (STRIP_FAMILY), then the rings' Tower white
-        underside lines (seoul_production_rig.underside_rows), broken round every part the fixtures wrote, every part
-        under the rig's Frame locked (FLAG_STRUCTURAL, its lit lines too), then the LED strips
+        structure (seoul_production_rig) with the PA carriers' rams (seoul_production_rams) and the live laser sets'
+        posts (seoul_production_rig.post_rows over seoul_production_laserrows.live), the fixtures
+        (seoul_production_fixtures), handing them the surfaces of the mounts written before them, every Fixtures row
+        but the strips' (STRIP_FAMILY) and the live StageSets (the lens-height rule's exempt sets), then the rings'
+        Tower white underside lines (seoul_production_rig.underside_rows), broken round every part the fixtures
+        wrote, every part under the rig's Frame locked (FLAG_STRUCTURAL, its lit lines too), then the LED strips
         (seoul_production_strips) last, under the fixtures' Rig.
         show is {Venue: Names.Venue, Rig: the fixtures' Rig Models index, Runs: [{Model, Run}] each LED strip run's
         Models index and id}.
     mount_surfaces(table, decoded, fascia) -> {mount id: surface}: the surface each built fixture's Mount offers,
         in seoul_production_fixtures' Mounts shape: a ring's band underside (its ZMin), the drum's fascia, or the box
-        of the first part written for the mount's id (a member's own part comes before its detail). decoded is a
+        of the first part written for the mount's id (a member's own part comes before its detail), a top
+        (MOUNT_TOP) when that part's Meta role is a laser post's (seoul_production_rig.LASER_POST). decoded is a
         writer's or reader's decoded() rows.
     COMPOUND_NAME, PART_CAP: the compounds' model names and the most parts in one model.
     STRIP_FAMILY: the Names.Family key of the rows seoul_production_strips builds, not seoul_production_fixtures.
 """
 import os
+import runpy
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +43,8 @@ PART_CAP = fixtures.MODEL_PART_CAP  # rows.md: a model is a chunk of at most abo
 STRIP_FAMILY = strips.FAMILY_KEY
 
 _P = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_PARTS])}
+_M = {c: i for i, c in enumerate(sr.FIELDS[sr.KEY_META])}
+LASERROWS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seoul_production_laserrows.py")
 
 
 def _first_parts(decoded):
@@ -68,7 +74,9 @@ def mount_surfaces(table, decoded, fascia):
             out[mount] = {"Kind": fixtures.MOUNT_FASCIA, "Centre": tuple(fascia["Centre"]), "R": fascia["R"],
                           "Facet": fascia["Facet"]}
         elif mount in first:
-            out[mount] = {"Kind": fixtures.MOUNT_BOX, "Corners": sr.corners(first[mount])}
+            part = first[mount]
+            post = decoded[sr.KEY_META][part[_P["meta"]] - 1][_M["component"]] == rig.LASER_POST
+            out[mount] = {"Kind": fixtures.MOUNT_TOP if post else fixtures.MOUNT_BOX, "Corners": sr.corners(part)}
         else:
             raise ValueError("seoul_production_rows: fixture %s's Mount %s is built by no row" % (f["Id"], mount))
     return out
@@ -80,8 +88,10 @@ def build(ctx, table, fascia, runs):
     compounds.rows(rs, table)
     structure = rig.rows(rs, table)
     rams.rows(rs, table, structure)
+    live = runpy.run_path(LASERROWS, run_name="notmain")["live"](ctx, table)
+    rig.post_rows(structure, table, live["Posts"])
     strip = table["Names"]["Family"][STRIP_FAMILY]
-    hung = dict(table, Fixtures=[f for f in table["Fixtures"] if f["Family"] != strip])
+    hung = dict(table, Fixtures=[f for f in table["Fixtures"] if f["Family"] != strip], StageSets=live["StageSets"])
     mounts = mount_surfaces(hung, rs.decoded(), fascia)
     before = rs.count()
     report = fixtures.rows(rs, dict(hung, Mounts=mounts))
