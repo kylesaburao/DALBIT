@@ -80,13 +80,19 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
         outer face within SLOT_W of its line stands flush (brief 46 item 15)
     spring_proud(tower, spring) -> studs: how far the spring's point stands out from the tower's outline at its height
         (its plan distance; 0 on or inside it), so a shoe reaches back past the outline from a spring off the face
+    reach_proud(spring, proud, outline) -> studs: the proud that brings an edge shoe's back to the face: proud when a
+        back corner of shoe_box(spring, proud) lies inside outline (face_band's stepped outline at the spring's height,
+        as check_seats reads it), else proud plus the nearer back corner's run along -SP_DIR to the outline and SET past
+        it, so that corner reads inside; proud when neither corner's run meets the outline
+    ray_run(p, d, poly) -> studs or None: the least run s > 0 at which p + s d meets an edge of the closed polygon
     roof_bands(ctx, roof=None) -> {towerKey: [(plan rect, z0, z1)]}: the roof's spring band at each tower, its shoes'
         boxes, the slot's lit band along its roof edge (SLOT_W each side of each run, SLOT_H tall over its heights)
         and the roof's envelopes; {} without a roof. seoul_towers_facade_recess raises a recess's head over every
         element meeting a member's keep-out (RECESS_ROOF_GAP)
     shoes(ctx, roof=None) -> [{ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW}]: one per spring in roof_springs' order (each
         shoe_box with its spring_proud on the design tower, none for a shoe whose back seats on an exposed member's
-        face, seoul_towers_roof_seat_checks.seat_of), ENV_ID house.skyscrapers.roofseat_shoe.NNN
+        face, seoul_towers_roof_seat_checks.seat_of; an edge shoe off any member, ROOF_EDGE_ROLES, reaches the face:
+        reach_proud on the tower's stepped outline), ENV_ID house.skyscrapers.roofseat_shoe.NNN
         (seoul_towers_rows.HouseIds), ENV_ROLE SHOE_ROLE; [] without a roof
     check_shoe_fronts(ctx, roof=None) -> [(passed, message)]: every shoe's front face SLOT_W (within SET) from its
         spring's member end (point + SLOT_W dir); [] without a roof
@@ -175,6 +181,7 @@ FB_EDGES_AT, FB_MEMBER_FACES, FB_SOFFIT = "edges_at", "member_faces", "soffit"
 FB_MEMBER_SIDES = "member_sides"
 OUTLINE_MEMO = 8   # outlines a band holds: its callers ask each part's few heights in a row (all a larger one would catch)
 ROOF_ENV_SPINE = "ENV_SPINE"   # the roof module's name for its spines' envelope role (roof_envelopes' ENV_ROLE)
+ROOF_EDGE_ROLES = ("ROLE_EDGE_L", "ROLE_EDGE_R")   # the roof module's names for its edge springs' roles (SP_ROLE)
 ROOF_DIMS, ROOF_OAK_H = "dims", "TOWER_EDGE_H"   # the roof module's dims and their tower edge member's depth
 MF_ID, MF_A, MF_B, MF_Z0, MF_Z1, MF_OUT = "id", "a", "b", "z0", "z1", "out"   # a member face's fields
 ROOF_MODULE = "seoul_roof"                               # b1's roof, read lazily
@@ -405,6 +412,36 @@ def spring_proud(tower, spring):
     return 0.0 if G.inside((px, py), poly) else plan_dist(poly, (px, py))
 
 
+def ray_run(p, d, poly):
+    best = None
+    for k, a in enumerate(poly):
+        b = poly[(k + 1) % len(poly)]
+        e = (b[0] - a[0], b[1] - a[1])
+        den = d[0] * e[1] - d[1] * e[0]
+        if abs(den) < G.SAT_EPS:
+            continue
+        w = (a[0] - p[0], a[1] - p[1])
+        s, u = (w[0] * e[1] - w[1] * e[0]) / den, (w[0] * d[1] - w[1] * d[0]) / den
+        if s > 0 and 0 <= u <= 1 and (best is None or s < best):
+            best = s
+    return best
+
+
+def reach_proud(spring, proud, outline):
+    rect = box_rect(shoe_box(spring, proud))
+    back = (rect[0], rect[3])                            # box_rect's corners behind the bearing face
+    if any(G.inside(c, outline) for c in back):
+        return proud
+    dx, dy = spring[SP_DIR]
+    runs = [s for c in back if (s := ray_run(c, (-dx, -dy), outline)) is not None]
+    return proud + min(runs) + ST.SET if runs else proud
+
+
+def edge_roles(roof):
+    """The roof's edge spring roles (ROOF_EDGE_ROLES it names)."""
+    return {r for n in ROOF_EDGE_ROLES if (r := getattr(roof, n, None)) is not None}
+
+
 def box_rect(box):
     """A box's plan corners (an upright box: its yaw only), CCW."""
     (cx, cy, _), (sa, sb, _), yaw = box[ENV_C], box[ENV_S], math.radians(box[ENV_YAW])
@@ -466,11 +503,16 @@ def shoes(ctx, roof=None):
     towers = {t["key"]: t for t in ST.tower_records(ctx, sources={k: TL.DESIGN for k in TOWER_KEYS})}
     envelopes = RC.rig_envelopes(ctx)
     faces = {k: [f for e, _ in RC.exposed(t, envelopes) for f in member_sides(ctx, e)] for k, t in towers.items()}
+    edges, recess = edge_roles(roof), {}
     out = []
     for spring in roof.roof_springs(ctx):
         key = spring[SP_TOWER]
         seated = RSC.seat_of(shoe_box(spring), faces[key]) is not None   # answer 142: its back on a member's face
         proud = 0.0 if seated else spring_proud(towers[key], spring)
+        if not seated and spring[SP_ROLE] in edges:      # an edge shoe reaches the face (b2's rule)
+            if key not in recess:
+                recess[key] = RC.plan(towers[key], envelopes)   # face_band's outline: the plan without the roof's band
+            proud = reach_proud(spring, proud, RC.stepped(towers[key], recess[key], spring[SP_POINT][2])[0])
         out.append({ENV_ID: ids.next(SHOE_ROLE), ENV_ROLE: SHOE_ROLE, **shoe_box(spring, proud)})
     return out
 
