@@ -3,16 +3,27 @@
 -- 22, brief 55 item 18) on every case of the shapes fixture (studio/club/tests/show/fixtures/lasershapes.luau: the real
 -- stadium plan's lasers, the rig fixture's sets and ECLIPSE's tuples). Each check names the failure it catches: a thinned
 -- set over its count or not the most units that fit; a mirrored pair split; units taken unevenly round the venue; a
--- whole-core shape thinned; a pool holding lasers outside its groups; within keeping a laser outside its pool. Run from
--- the repo root:
+-- whole-core shape thinned; a pool holding lasers outside its groups; within keeping a laser outside its pool. On the
+-- live input (LaserVenueInput.eclipse over the real Plan and Kit, LaserVenueInput.stadium over the real SeoulShowPlan,
+-- every track of each venue's lists, as eclipse_spans builds them), thinned lasers take turns (brief 55 item 33): over a
+-- track's thinned venue-wide stretches of one energy step and kept size, each unit (LaserFit.units) is kept in a number of stretches
+-- within one of every other unit's. The failure it catches: thinning that keeps the same units in every stretch (seen on
+-- ECLIPSE, where Stacks1/2, Walls4 and Walls6 lit every thinned shape and Walls2 and Walls5 rarely lit). Run from the
+-- repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_fit.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local kitSrc, stubsSrc = ...
+local EnergyStep = require("../../client/Show/Laser/EnergyStep")
 local LaserDraw = require("../../client/Show/Laser/LaserDraw")
+local LaserEngine = require("../../client/Show/Laser/LaserEngine")
+local LaserField = require("../../client/Show/Laser/LaserField")
 local LaserFit = require("../../client/Show/Laser/LaserFit")
 local LaserNames = require("../../client/Show/Laser/LaserNames")
+local LaserVenueInput = require("../../client/Show/Laser/LaserVenueInput")
 local LaserVenueShapes = require("../../client/Show/Laser/LaserVenueShapes")
+local SeoulShowPlan = require("../../../services/ReplicatedStorage/DalbitShared/SeoulShowPlan")
 local Shapes = require("./fixtures/lasershapes")
+local TrackData = require("../../client/Show/TrackData")
 local Kit, Plan = require("../KitShim")(kitSrc, stubsSrc)
 
 local passed, failed = 0, 0
@@ -108,6 +119,106 @@ for _, case in Shapes.cases(Kit, Plan, function() end) do
 	end
 	check(poolOk, `{case.name}: a pool is its groups' lasers, and within keeps them alone (a roof shape's whole core)`)
 end
+
+-- a Kit.ShowVenues entry's fields read here
+type KitVenue = { Id: string, Lists: { Club: string, Hard: string } }
+
+-- every track of the venue's lists with analysis, each once, in list order (as eclipse_spans)
+local function tracksOf(venue: KitVenue): { string }
+	local keys, seen = {}, {}
+	for _, list in { Kit.Sound.Playlists[venue.Lists.Club], Kit.Sound.Party[venue.Lists.Hard] } do
+		for _, key in list do
+			if TrackData[key] ~= nil and not seen[key] then
+				seen[key] = true
+				table.insert(keys, key)
+			end
+		end
+	end
+	return keys
+end
+
+-- the energy steps whose heroes are thinned from a pool of neighbour groups, not the whole venue
+local POOLED: { [string]: boolean } = { [EnergyStep.Step.Groove] = true, [EnergyStep.Step.Build] = true }
+
+-- per energy step and kept size, how many of the track's thinned venue-wide stretches (a hero over every laser, no pool
+-- and no accent) keep each unit (a stretch: a run of steps with one hero and accent shape, counted once)
+local function keptCounts(layout: LaserField.Layout, engine: LaserEngine.Engine): { [string]: { number } }
+	local units = LaserFit.units(layout, layout.order)
+	local unitOf: { [number]: number } = {}
+	for u, unit in units do
+		for _, i in unit do
+			unitOf[i] = u
+		end
+	end
+	local out: { [string]: { number } } = {}
+	local lastRun = ""
+	for _, step in engine.steps do
+		local hero, accent = step.hero, step.accent
+		local run = `{if hero ~= nil then hero.shape else ""}|{if accent ~= nil then accent.shape else ""}`
+		local fresh = run ~= lastRun
+		lastRun = run
+		if
+			fresh
+			and hero ~= nil
+			and accent == nil
+			and not POOLED[EnergyStep.ofPhase(step.phase)]
+			and not LaserFit.whole(hero.level, hero.shape)
+			and #hero.members > 0
+			and #hero.members < #layout.order
+		then
+			local group = `{EnergyStep.ofPhase(step.phase)} kept {#hero.members}`
+			local counts = out[group]
+			if counts == nil then
+				counts = table.create(#units, 0)
+				out[group] = counts
+			end
+			local kept: { [number]: boolean } = {}
+			for _, i in hero.members do
+				kept[unitOf[i]] = true
+			end
+			for u in kept do
+				counts[u] += 1
+			end
+		end
+	end
+	return out
+end
+
+local function turnsOn(label: string, input: LaserEngine.RigInput, venue: KitVenue)
+	local made = LaserEngine.rig(input)
+	assert(made.ok, "laser_fit: the engine declines " .. label)
+	local rig = made.value
+	local even, groups = true, 0
+	for _, key in tracksOf(venue) do
+		local compileInput = LaserVenueInput.track(rig, TrackData[key], Kit)
+		assert(compileInput ~= nil, "laser_fit: no beat map for " .. key)
+		local outcome = LaserEngine.compile(compileInput)
+		assert(outcome.ok, "laser_fit: the engine refuses " .. key)
+		for group, counts in keptCounts(rig.layout, outcome.value) do
+			groups += 1
+			local low, high = math.huge, -math.huge
+			for _, n in counts do
+				low, high = math.min(low, n), math.max(high, n)
+			end
+			even = even and high - low <= 1
+			print(`INFO {label} {key} {group}: stretches per unit {table.concat(counts, " ")}`)
+		end
+	end
+	check(
+		groups > 0 and even,
+		`{label}: over each track's thinned venue-wide stretches of one energy step and size, every unit is kept within one of the others`
+	)
+end
+
+local quiet = function() end
+local eInput = LaserVenueInput.eclipse(Plan, Kit, Kit.ShowVenues.eclipse.Id, quiet)
+assert(eInput ~= nil, "laser_fit: ECLIPSE's plan has no laser anchors")
+turnsOn("ECLIPSE", eInput, Kit.ShowVenues.eclipse)
+turnsOn(
+	"stadium",
+	LaserVenueInput.stadium(SeoulShowPlan, Kit, Kit.ShowVenues.hanmadang.Id, quiet),
+	Kit.ShowVenues.hanmadang
+)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

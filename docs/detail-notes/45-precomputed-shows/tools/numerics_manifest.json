@@ -1105,13 +1105,13 @@
     "studio/club/client/Show/Laser/LaserEngine.luau": "a8329ec9419a9446d222f1241c24e4c9072ded250c3b8ea78aa07c7b9ba8cf75",
     "studio/club/client/Show/Laser/LaserFanMoves.luau": "34e47816e30647e5f6ee95d1341da7aa36513dd051a5a552d34f970cf0f383ec",
     "studio/club/client/Show/Laser/LaserField.luau": "03d93af434955b3113292edbe071a6bbda8596e4d2b573e50e1406fe97d2d247",
-    "studio/club/client/Show/Laser/LaserFit.luau": "57135ab03747cf08119b0af970ae392c0bb1aea7b0d101cecfdeb12772de89a6",
+    "studio/club/client/Show/Laser/LaserFit.luau": "63aae11e440f24464b128a475f585cd7fd7a893a1a74c163352cf3be09a6ef0d",
     "studio/club/client/Show/Laser/LaserFrame.luau": "47d857a60ddaf7c0c0355413f958a3a56d3eb450c443f78770aa301670cedd5a",
     "studio/club/client/Show/Laser/LaserGroupShapes.luau": "868ccfecebf63fac813864b2b60e614dc4451b5cefbc2bba33c0e5a5fd015837",
     "studio/club/client/Show/Laser/LaserHeadroom.luau": "9f1dfd0b6d1c6dfd796706cc9eebef4b4d11cd26478510734e35631f8c75cbe4",
     "studio/club/client/Show/Laser/LaserHost.luau": "80d82a7944e1376cac0af5f2facbb314c391d3fb01b4fe2f0a3659268afcbbdd",
     "studio/club/client/Show/Laser/LaserNames.luau": "e40a374bbee876feb6493bfbc7a10529de314a22d0f37ea5917e314b73c1b63f",
-    "studio/club/client/Show/Laser/LaserPlan.luau": "4484a84fa91b623b11f06ae61f7f7be38218b5cbba4ac4b2b5319897b19fb405",
+    "studio/club/client/Show/Laser/LaserPlan.luau": "b13ace4172aa709ad4290a026efc711a7891313977b0f13567991d85eda8299c",
     "studio/club/client/Show/Laser/LaserScore.luau": "56448d83e4e2d9b6cf08b815365388414bcee703a16cd0b8ebf28cbb8022a329",
     "studio/club/client/Show/Laser/LaserVenueInput.luau": "26fba1677c416462d2160928a34ef4571e25c39d592eea32a016025bb91d7ff8",
     "studio/club/client/Show/Laser/LaserVenueShapes.luau": "9f24a409045e532ea44ad0aa5c8e384508e0c519a19ea252745e99d28d0edcad",
@@ -4208,7 +4208,7 @@
     },
     "Index.luau": {
       "bytes": 6090,
-      "sha256": "60b4c9b476876bb37cb697425bd0f3963989977085979e935047cc88b4391f0d"
+      "sha256": "14d0083b4148543178dcae95ee0414c658378899e775c0591ee4e68aedbab33f"
     },
     "SharedFamilyScene12ae6470b0dcb159.luau": {
       "bytes": 137480,
@@ -4302,7 +4302,7 @@
   "scope": "all",
   "sharedBytes": 1955993,
   "sharedModuleCount": 22,
-  "sourceDigest": "3ca2f5f6a296ff1f539cf73181031afe4206f29f9934527e1bdae4d1c57507a3",
+  "sourceDigest": "3cc02f35f8d708a59df5f5a6dd877e872575d015ff7247dfd3dca82ff0c34918",
   "tracks": [
     {
       "analysisRevision": 782053453.0,
