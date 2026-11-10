@@ -37,8 +37,10 @@ Tone         Quiet future. Technology is invisible; the future shows through
              by day and Neon at night only (section 27), for that ceiling
              only. One exception (brief 42 answers 54 and 63, the user):
              the Seoul towers' megaframe edges and the stadium rig's
-             strips, Neon in Tower white, the tower lines run with the
-             stadium's show (sections 7 and 9), for those lines only.
+             strips, Neon in Tower white, and (brief 56 answer 10) the
+             white lines on the stadium wall's forks; the tower lines and
+             the fork lines run with the stadium's show (sections 7 and
+             9), for those lines only.
 Identity    Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
 Brand        MOONLIGHT (달빛, "moonlight"): one house, three venues, one evening
@@ -1101,15 +1103,16 @@ user's approval; built-in Material, Color3 RGB):
   Seal red           SmoothPlastic  178, 40, 30  the calligraphy scrolls'
                                                 seals (낙관) only
   Tower white        Neon           236,244,255  the Seoul towers' megaframe
-                                                edges and the stadium rig's
-                                                strips only, the tower lines
-                                                run with the stadium's
-                                                show;
+                                                edges, the stadium rig's
+                                                strips and the stadium
+                                                wall's fork lines only, the
+                                                tower and fork lines run
+                                                with the stadium's show;
                                                 outside the frozen
                                                 Kit.Palette, in
                                                 Kit.SeoulTowers.Finish (the
                                                 user, brief 42 answers 54
-                                                and 63)
+                                                and 63, brief 56 answer 10)
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
 the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in
@@ -1329,9 +1332,10 @@ Neon              The only self-lit material. Use it only recessed and at low
                   (Build/Moon, section 5: the hall's, G's and the lift
                   halls'), Neon at a calibrated scale of their tones
                   (Kit.Moon), a steady soft glow, and the Seoul towers'
-                  megaframe edges and the stadium rig's strips in Tower
-                  white, the tower lines running with the stadium's
-                  show (section 7). The stair's
+                  megaframe edges, the stadium rig's strips and the
+                  stadium wall's fork lines in Tower white, the tower and
+                  fork lines running with the stadium's show (section 7).
+                  The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
@@ -6879,7 +6883,7 @@ Where          The root is the DJ platform's centre at plan (1700, -200) on
                0.3 above the street. The archive's south faces plan west.
 Axis           Arrival runs straight east along the boulevard to the grand
                entrance (the 4th) at (1455, -200): a double-height glazed
-               portal in the finned drum, the fins arching over it. 바람 GUST
+               portal in the oak-piered drum under its oak arch. 바람 GUST
                (B, the twisting tower) on the north at (1512, 142) and 하늘문
                SKY GATE (C, the open crown) on the south at (1500, -563)
                frame it (answers 109 and 112); 바늘 NEEDLE (A, the faceted
@@ -7187,10 +7191,16 @@ Values         Finishes Kit.Palette keys only (Stone, Paving, Concrete,
 ------------
 Workspace.DalbitSeoul.Stadium, round the DJ platform at the root. Archive
 metres (plan studs = m / 0.3) and degrees (CCW from archive east) here.
-Built          8,964 parts (5,661 structural and locked), 61 models, 25
-               SurfaceLights, 31 signs, in the generated plan (the joints are
-               not yet built in a place). The lit lines are Glow strips; real
-               lights only in the concourse's coves and the lobby.
+Built          In the generated plan, without the forks: 11,035 parts
+               (10,623 structural and locked): the outer wall 3,301, floor
+               2,215, drum and concourse 2,382, entrances 1,813 (the inner
+               wall's 1,035 among them), DJ platform 1,231; 31 signs. The
+               forks add about 2,200 parts (to be confirmed). Models and
+               lights in all, with the forks: to be confirmed. The lit lines
+               are Glow strips, the forks' show lines Tower white; real
+               lights in the concourse's coves, the lobby, the
+               DJ sets, under the ring beam (40 Kit.Light.Soffit) and on the
+               forks (45 Kit.Light.GardenUplight).
 Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                -0.5, from the stage pit's edge (r 8.25) to the drum (r 75.0).
                The audience floor (answer 58) is BlackStone to r 66.6 in
@@ -7207,27 +7217,118 @@ Floor          Floor01..06 (60-degree sectors): the slab, top 0 and underside
                Kit.Detail.COPLANAR_SET (where an outline runs nearly along
                it) is left open, a crack flush to the eye, and counted in
                the floor's area check.
-Drum           Drum01..06 (answers 15, 57): the glazing line at r 74.6, a bay
-               every 3 degrees, 0 to 8.0; 480 pale Stainless fins (four a
-               bay, r 74.81 to 75.6) from the lit foot band (a Glow strip
-               behind a stone lip, washing the fins) to the cornice at 20.1
-               (67 studs), a Stainless ring with a Glow line, full round. The
-               arch (answers 55, 99), a lit band, springs at 6.2 where the
-               foot rings of the towers at GalleryC and GalleryB meet the
-               drum (GUST's at 236.5 degrees; SKY GATE's ring ends inside its
-               joint, so that spring sits on the joint's edge at 312.8) and
-               crowns at 13.5 over the arrival, level there. Six end screens (answer 106): glass and mullions
-               in the glazing line behind the fins over each terrace end's
-               bays, from the terrace floor (12.0, 40 studs) to 20.1.
+Drum           Drum01..06 (answers 15, 57; brief 56 items 12, 36, 39): the
+               glazing line at r 74.6, a bay every 3 degrees. In it, from
+               the slab to the concourse roof's top (9.0, 30 studs), the
+               solid oak base: per facet a kick to the piers' shoes, a panel
+               to 8.0 and a lintel, the oak stopping at each grade pier's
+               faces and, on every other bay line, round a bronze core
+               showing as a reveal (the roof edge's jointing); under the
+               arch it stops at the arch beam. Glass only at the exits and
+               the arrival (Entrances). Outside it the lit foot band (a
+               BlackStone plinth, a Glow strip behind a stone lip) washes
+               the piers and louvres, stopping round each grade pier's shoe.
+               Six end screens (answer 106): sill, glass, head and a
+               Stainless mullion a bay line in the glazing line over each
+               terrace end's bays, from the terrace floor (12.0, 40 studs)
+               to the ring beam, cut round the piers.
+Wall           Wall01..06 (brief 56, the user: "Wall carries the roof"): the
+               outer wall in the roof's oak, bronze and brass.
+               Piers: a bearing every 6 degrees from 0 (60), each 4 by 10
+               studs on r 72.9 to 75.9, 3.6 studs proud of the oak base and
+               about 4 of the louvres: a bronze shoe with brass bolt caps,
+               oak halves in lifts round a bronze core showing as a reveal,
+               the head running on beside the ring beam to its top. 56
+               built: grade 24, exit 8 (either side of Exit01, 02, 05 and
+               06), arrival 2, arch 7 (on the arch beam), joint 15 (on the
+               joint beams). None at 258, 270, 282 and 288, where the arch
+               merges into the ring beam; Exit10 stands under the arch with
+               no pier either side.
+               Louvres: 348 oak blades at the fins' pitch (four a bay), on a
+               band set back 3 studs (r 73.91 to 74.70), from the concourse
+               roof's top (a joint beam's top over a joint) to the ring
+               beam's underside, standing on the arch beam where it crosses
+               and stopping at the end screens' floor.
+               Ring beam: full round, 4 by 12 studs (the roof's edge beam),
+               its outer face on r 75.6, 16.5 to 20.1 (55 to 67 studs, its
+               top DRUM_TOP): oak lengths per facet with a bronze core at
+               each bay line, a Stainless shingle cap with raised tiles,
+               bare round each fork's base, and a steady warm Glow line
+               under it with 40 Kit.Light.Soffit.
+               Joint beams: one oak beam across each joint, r 72.9 to the
+               seam (74.81), on the concourse roof (9.0) up to the tower
+               ring's top (12.0, 40 studs), from the flanking pier's face to
+               the other's (GalleryB's arch side from the joint's edge); the
+               joint piers and louvres stand on it.
+               Arch beam (answers 55, 99; brief 56 items 9, 43): 4 by 12
+               studs of oak on the arch line, a steady Glow line under it.
+               Its underside springs at 6.2 where the foot rings of the
+               towers at GalleryC and GalleryB meet the drum (GUST's at 235.3
+               degrees; SKY GATE's ring ends inside its joint, so that spring
+               sits on the joint's edge at 312.8) and crowns at 13.5 over
+               the arrival, level there; near the crown its top merges into
+               the ring beam's underside.
+               Arrival piers: 264 and 276, in the archive portal jambs'
+               place at their radius, from grade to the ring beam's top,
+               tied to it by an oak tie.
+Forks          WallForks<A><B>NN (seoul_stadium_wall_forks; brief 56 items 3,
+               14, 42, 45): 45 forks, only under the roof's three mouth edge
+               beams, none over a joint. From each pier's head two oak
+               branches (2.4 by 4.8 studs, the roof's rib at 1.5 times) lean
+               out to the edge beam over the next pier each way, the mouth
+               ends leaning outward like the roof's springs (at most 64
+               degrees from vertical, at the arrival mouth's SKY GATE end):
+               84 branches, the 6 end branches whose landing falls past a
+               beam's end faces not built. Neighbours cross at mid-pitch in
+               42 nodes in the roof's style: a bronze plate on each face
+               with brass bolt caps and oak tenon ends, packed bronze plates
+               at the widest gaps (24 nodes). Each branch end sits on a
+               bronze seat. Per fork a bronze base on the ring beam's top
+               with brass bolt caps and an uplight housing
+               (Kit.Light.GardenUplight, steady warm, lit from dusk by the
+               sky's DayNight, as the roof's own uplights); under the edge
+               beam a bronze top shoe takes the two branches arriving over
+               its pier, its top following the beam's underside. Players may
+               climb them.
+Show runs      6 runs, house.stadium.fork_line.001 to .006
+               (seoul_stadium_wall_fork_runs; brief 56 items 10, 17): one
+               per mouth per branch family, in the roof edges' mouth order
+               (NeedleGust, GustSkyGate, SkyGateNeedle), the through branches
+               rising counter-clockwise, then the stopped ones. Each is a
+               model WallForkLine<A><B><Ccw|Cw> of flat Tower white strips
+               along both faces of every branch piece, tagged ShowFixture
+               (VenueNames.Tag.Fixture) with ShowVenue hanmadang and ShowRun
+               its id (SeoulShow.markRuns, from SeoulStadium.luau); each
+               strip carries ShowDomain and ShowSample (28 samples a run,
+               foot to top, branch by branch, a branch's two faces sharing
+               one). SeoulPlan.Stadium.Show ({Venue, Runs}) lists them and
+               ArchDomains holds their domains (radius 1), exported after
+               the rig's in SeoulShowPlan.Production.ArchDomains; SeoulRoom
+               ranks them after the towers'. Steadily lit until the
+               stadium's show drives them (StadiumStrips).
 Concourse      Concourse01..06 (answer 18): the roof, 8.0 clear to its top at
                9.0, from the inner fascia (r 67.0) to the glazing: a Charcoal
                soffit with a recessed Glow cove and a Kit.Light.Soffit every
                fifth bay (24); the fascia clear of trim from 8.0 to 9.0 (s3's
-               washes); the 8 surviving perimeter columns in board-formed
-               Concrete. InnerWall01..06 (answer 56): the glazed inner wall
-               just outside r 67.0, slab to soffit, cut on every entrance's
-               path and round every stair well head, each cut framed by Fin
-               posts. Answer 80: at each concourse well (60, 180, 300) it
+               washes); the 2 surviving perimeter columns in board-formed
+               Concrete (the others stand on grade piers' lines, omitted).
+               InnerWall01..06 (answer 56; brief 56 items 7, 38): the glazed
+               inner wall just outside r 67.0, slab to soffit, in oak-framed
+               bays (a dark kick, a brass sill, glass, an oak transom at the
+               exits' door head, glass, an oak head rail under the soffit),
+               an oak mullion on each vertex no pier stands on; cut on every
+               entrance's path and round every stair well head, each cut
+               framed in oak posts and an oak head. 30 inner piers, one
+               opposite an outer pier where the lanes allow: 3 by 6 studs,
+               r 67.0 to 68.8 (the inner face on the fascia's plane), slab to
+               8.0 under s3's washes, a bronze shoe with brass bolt caps,
+               three oak lifts over bronze reveals and a bronze head plate.
+               The other 30 bearings stay clear: 16 in the well-head and
+               joint lanes, 12 in the joints' clear arcs (78, 84, 96, 102,
+               198, 204, 216, 222, 318, 324, 336, 342), and 264 and 276 in the
+               arrival's lobby. At an open-wall exit the inner opening runs
+               on to its pier, the pier its jamb. Answer 80: at each
+               concourse well (60, 180, 300) it
                opens over the well head's arc plus a 12-stud lane at each
                end (from the head's guard to the wall), so the head stands
                across the wall's line with open floor on both sides; the
@@ -7240,19 +7341,25 @@ Joints         GalleryA (90), GalleryB (330), GalleryC (210) (answers 88 to
                109: NEEDLE at 90, SKY GATE at 330, GUST at 210). One opening
                from the exit before its bearing to the exit after it, 17.15
                degrees either side (147 studs at the seam), open to 8.0. No
-               glazing, no doors: a post at each end where that exit's frame
-               stood, a head bar and a brass threshold on the seam. Inside it
-               the glazing and the foot band go; over it the fins start at
-               the tower's ring top (12.0, 40 studs), over s4's double-height
-               lobby, and rise to the cornice (answer 89's wrap). The
-               archive's bronze portal jambs stand free in the shared lobby.
+               glazing, no doors: an oak post at each end where that exit's
+               frame stood, an oak head bar and a brass threshold on the
+               seam. Inside it there is no glazing and no foot band. Over it
+               (brief 56 item 34), at the tower's ring top (12.0, 40 studs)
+               over s4's double-height lobby, the wall's joint beam carries
+               five joint piers and the louvres up to the ring beam, with no
+               fork above; the tower ring's beam butts it at NEEDLE's and
+               SKY GATE's ends (GUST's stops on its end line). The archive's
+               bronze portal jambs stand free in the shared lobby.
                The two exits inside keep their records and their 출구 EXIT n
                signs, hung under the head bar on their axes, signed both ways.
 Entrances      Arrival (270, answer 14), 14.7 (49 studs) clear, glazed
                sliding pairs parked open: the double-height portal under the
-               arch with a canopy signed 한마당 CONVERGENCE toward the
-               boulevard and the lit lobby (a Kit.Light.LobbyCeiling, totems
-               무대 STAGE and 출구 EXITS).
+               arch beam, between the arrival piers (its jambs), with a
+               canopy signed 한마당 CONVERGENCE toward the boulevard and the
+               lit lobby (a Kit.Light.LobbyCeiling, totems 무대 STAGE and
+               출구 EXITS). The frames in the glazing line (posts, door-head
+               transoms and head bars) are oak (brief 56 item 36); the
+               mullions, doors and tracks bronze.
 Lobby          The arrival lobby's ceiling (d2's settlement), 93 parts in
                Arrival: the G hall's walnut slats (Palette Walnut, the
                LiftHallWalnut swatch; Kit.LiftHall's ceiling section, 0.3 by
@@ -7267,8 +7374,10 @@ Lobby          The arrival lobby's ceiling (d2's settlement), 93 parts in
                at 7.80.
 Exits          Exit01..12 (answer 64) at 15 + 30(n - 1) degrees: one clear
                5 m (16.67-stud) opening each, no middle column, glazed sliding
-               pairs parked open (always walkable), the door head 3.6, a dark
-               panel signed 출구 EXIT n on both faces; attribute RouteId.
+               pairs parked open (always walkable), framed in oak, the door
+               head 3.6, a dark panel signed 출구 EXIT n on both faces;
+               attribute RouteId. At an open-wall exit the parked stacks
+               stand inside its flanking piers' shoes.
                Exit03, 04, 07, 08, 11 and 12 open into the joints (above).
 DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
                deck (2.2 to 2.5) and the parapet with a Brass cap line. One
@@ -7282,8 +7391,14 @@ DJ platform    Stage (r 12.0): a faceted BlackStone base, the PolishedBlack
                LED white screens. Both carry Station; counters FacingYaw.
 Sources        studio/context/seoul_stadium.py (the facade) over
                seoul_stadium_floor, _drum (+ _drum_checks), _entrances
-               (+ _entrances_checks), _lobby and _stage, with _dims (shared
-               values), _joints (the joints' geometry and checks), _geom,
+               (+ _entrances_checks, _innerwall and _innerwall_piers),
+               _lobby, _stage, _wall (+ _wall_piers, _wall_beams,
+               _wall_louvres and _wall_checks), _wall_forks (+
+               _wall_forks_geom, _wall_forks_ends and _wall_forks_checks)
+               and _wall_fork_runs, in that build order, with _dims (shared
+               values), _wall_dims (the wall's shared values) and _wall_grid
+               (the pier table by bearing: kind, exit, joint, foot), _joints
+               (the joints' geometry and checks), _geom,
                _parts and _checks (which reads Kit's values: kit_number,
                kit_detail); generated into SeoulPlan.Stadium
                (SeoulPlanStadium and its pages, never hand-edited); built by
@@ -7295,7 +7410,9 @@ Interfaces     Stadium.interfaces (plan studs): washR, washZ0, washZ1 (s3's
                (kind joint), Arrival (grand), Exit01..12 (exit).
                Stadium.omitted: column .017 and fascia .059 to .062 (the
                arrival portal), the 12 exit-axis columns, fascia .021, .022,
-               .047, .048, .073 and .074 (the joints). Openings cut from
+               .047, .048, .073 and .074 (the joints), the columns on grade
+               piers' lines (brief 56 item 13) and the arrival's two portal
+               jambs, its piers in their place (item 37). Openings cut from
                peers: s3's seoul_production.riser_boxes (required: without it
                the section stops with an error), and s5's
                seoul_below.stadium_heads (required: the wells, the arrival
@@ -7334,7 +7451,25 @@ Checks         seoul_plan.py prints: every s2 archive id built or omitted, the
                the ring round it clear of every part and other opening, each
                line naming the other sections whose parts it counted; the
                lobby ceiling's slat section and pitch (Kit.LiftHall's), its
-               light unobstructed and its headroom.
+               light unobstructed and its headroom. The wall's (brief 56
+               item 26): every pier the grid builds built, the counts by
+               kind and the bearings not built; no pier, louvre or beam in
+               an exit's, the arrival's or a joint's clear width below its
+               head; a 12-stud lane on each exit's and the arrival's axis
+               from the concourse's inner edge out past the wall; every
+               louvre inside its set-back band; every wall model at most
+               1,000 parts and the total against the wall's own budget line
+               (item 30), by component, reported against item 18; no
+               coplanar overlap or interpenetration among its parts. The
+               forks': their counts; every branch landing in a shoe, each
+               shoe touching its mouth's edge beam, reaching into it at most
+               JOINT_TOL, and within SHOE_HALF_ALONG of its landing; the
+               shoes clear of the beam's light line and uplight housings;
+               the forks' own budget line. The runs': each run against
+               seoul_show_runs, its model and every strip's domain and
+               sample. The inner piers: none in a lane, a joint's clear arc,
+               a cut or the arrival's lobby, each outside the fascia's plane
+               and under the concourse's clear height.
                Tests: studio/context/tests/seoul_stadium*_test.py and
                tests/seoul_stadium.luau (a mock build).
 
@@ -7438,7 +7573,8 @@ Fixtures       364 rows: 72 heads (24 pylon, 16 on each of the three head
 Show data      SeoulShowPlan.Production: Fixtures, Zones (floor, sector.1..6,
                pylon.1..8), HeadLimits, HeadRest, Spots, SoundPoints and
                ArchDomains (the 30 LED runs, radius a share of the widest
-               ring's mid radius). The manifest builder
+               ring's mid radius, then the stadium wall's 6 fork runs,
+               radius 1: 33.2 Show runs). The manifest builder
                SeoulManifest (studio/club/client) emits the heads only. The
                venue id is hanmadang; its entry is
                Kit.ShowVenues.hanmadang.
@@ -7784,14 +7920,30 @@ Lobby          Model Lobby in each tower's Persistent model: the stone floor
                stadium sign's pylon; the street entrance and its canopy on
                the side away from the drum. Arrivals reserves s5's podium
                stair and service lift (answer 100, a slot through the raft).
-Foot ring      Round each base up to LOBBY_TOP (the house lobby's double
-               height): s2's Stainless fins at s2's pitch, a BlackStone
-               plinth, a warm Glow strip and a stone lip. Its roof, at
-               TERRACE_Z, is the terrace's floor.
+Foot ring      Round each base up to the terrace's floor (TERRACE_Z, 40), in
+               the stadium wall's construction (brief 56 item 8;
+               seoul_towers_ring): oak piers at the drum's 26-stud rhythm
+               along the ring's outer face, 3 by 7.5 studs (the drum's pier
+               at the tower edge's scale), marching out from two door piers
+               clear of the street entrance's canopy, each on bronze shoes
+               with brass bolt caps outside and inside the ring's glass, oak
+               halves round a bronze core showing as a reveal; oak louvres
+               between them at the drum fins' pitch, plinth to beam; and a
+               3 by 8 stud oak ring beam (the roof's tower edge section), a
+               bronze core at each pier, under a Stainless shingle cap flush
+               with the terrace's floor, a warm Glow line under it with
+               Kit.Light.Soffit lights. Over NEEDLE's and SKY GATE's joints
+               the beam runs on to the drum's outer line and butts the
+               wall's joint beam; GUST's stops on its end line. Models
+               RingFrame1 and RingFrame2 under the tower's Lobby (at most
+               CHUNK_CAP parts each): NEEDLE 36 piers, 251 louvres, 1,282
+               parts; GUST 42, 283, 1,412; SKY GATE 36, 252, 1,313. The
+               BlackStone plinth, its warm Glow strip and the stone lip run
+               round it. Its roof, at TERRACE_Z, is the terrace's floor.
 Terrace        In progress (answers 96 to 107): a walkable planted horseshoe
                24 studs out that skips the drum side, behind a waist-high
                glass rail with a planter strip, closed at each end by a glass
-               screen behind the drum's fins; an open stair from the lobby
+               screen behind the drum's louvres; an open stair from the lobby
                through a glass door, and the lift stop 3층 테라스 TERRACE
                (storey 3, Kit.Lifts.TowerFloors.Terrace). The Terraces table
                holds its plan.
@@ -7819,7 +7971,10 @@ Show runs      17 runs. Each is one model under its tower's model, named by
                  SkyGate  frame_edge.001 and .002 (rings) round the
                           boulevard and stadium mouths; curve_line.001 (the
                           post's line), .002 (the far face's foot)
-Steady         Outside the show: the foot ring's warm Glow strip, SKY GATE's
+               The stadium wall's 6 fork runs, house.stadium.fork_line.001
+               to .006, follow the same pattern (33.2 Show runs).
+Steady         Outside the show: the foot ring's warm Glow strip and its
+               ring beam's Glow line, SKY GATE's
                warm P:Glow ribs under the frame's beam, NEEDLE's MastGlow tip
                (the house mast lamp, kept on by CityLights) and the lit
                floors, about a quarter, switched by CityLights.
@@ -7838,7 +7993,8 @@ Files          studio/context: seoul_towers.py (the section, footprints,
                _crown, _crown_band, _crown_gate, _crown_checks, _lift, _lobby,
                _lobby_checks, _sky, _sky_view, _sky_checks, _gallery, _heads,
                _rows and _layout (.py); the v2 lobby's
-               seoul_towers_lobby_design, _plan and _checks (.py). Generated:
+               seoul_towers_lobby_design, _plan and _checks, and its foot
+               ring's seoul_towers_ring and _ring_plan (.py). Generated:
                SeoulPlanTowers (pages SeoulPlanTowers1 and 2). Constructors:
                SeoulTowers.luau (reads SeoulPlan.Towers, marks the runs
                through SeoulShow) and SeoulTowersFacade.luau (the facade rows
@@ -7897,10 +8053,13 @@ Files          studio/context/: seoul_roof.py (the facade: section, checks,
                seoul_roof_fit.py (the contract's fit checks and
                seat_boxes), seoul_roof_envelopes.py (roof_envelopes'
                boxes), and the modules in build order (seoul_roof.MODULES):
-               seoul_roof_spines, seoul_roof_edges, seoul_roof_ribs (with
+               seoul_roof_spines, seoul_roof_edges (with
+               seoul_roof_edges_checks and seoul_roof_edge_breaks, the pure
+               light-line breaks), seoul_roof_ribs (with
                seoul_roof_ribs_layout, the pure lattice), seoul_roof_skin
                (with seoul_roof_skin_checks) and seoul_roof_checks (the
-               whole-section checks; writes nothing). Generated:
+               whole-section checks, with seoul_roof_fork_rules; writes
+               nothing). Generated:
                SeoulPlanRoof (paged, SeoulPlanRoof1..n) and
                SeoulShowPlan.Roof. Tests: studio/context/tests/
                seoul_roof_test.py and seoul_roof_<geom, spines, edges, ribs,
@@ -7947,6 +8106,19 @@ Towers (b4)    The roof reads the towers' outlines from b4's seat module
                step, each recess pocket bridged straight across its mouth,
                answer 11) and dims.BEAM_GAP off each exposed member standing
                in it, chords included.
+Wall (w1)      Brief 56 item 41: each mouth edge beam's light line breaks
+               at the stadium wall's top shoes, as at a bearing, stopping
+               SHOE_HALF_ALONG plus its end reveal either side of each shoe
+               (where a pier bearing's radial meets the beam's axis); an
+               uplight housing a shoe would overlap slides along the beam
+               clear of it (seoul_roof_edge_breaks). Items 21 and 40: the
+               checks leave the wall's fork family out of the 20-stud open
+               band: its top shoes may touch the mouth edge beam (at most
+               JOINT_TOL into it) and keep the line's reveal off its trim,
+               no other fork row touches a mouth's rows, and the family
+               keeps its measured clearances from the ribs and the tower
+               edges; every other Stadium row keeps OPEN_BAND_MIN
+               (seoul_roof_fork_rules).
 Rig (s3)       The roof reads the trusses and beam 002 from the archive
                (never s3's rig functions, which read roof_springs and
                spine_curves); the spines replace the trusses and the rings
