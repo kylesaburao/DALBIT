@@ -374,6 +374,8 @@ back to back with the next track preloaded, so "between shows" (item 57) never h
     Kit.StadiumBreath (Low 0.25, High 0.6, Period 7 s, Steps 20; d2 approved w1's values). During an event they follow
     the show (item 58). Under reduce motion the breath holds at Low. Only the stadium's wall runs and the new ring lines
     breathe and stay white; the towers' existing show lines keep their tint (d2's calls).
+    - d2's call on the review: with an event on but no music playing there is no show to follow, so the lines
+      breathe then too.
 70. **The stadium crowd's slow fill and thin spread go in the work queue** (the rec): "Yes, queue it". The playtest saw
     48 after about 17 minutes against 120 at Full, standing spread thin. d1's area (the crowd's movement); not part of
     this brief.
