@@ -12,7 +12,9 @@
 --   RigStadiumSetup.floorOf(plan) -> number?                  the plan floor's world height
 --   RigStadiumSetup.hazeOf(deps, plan, missing) -> Handle?    the bowl's haze, started
 --   RigStadiumSetup.musicOf(scope, zone) -> () -> AudioPlayer?  the venue's placed player, read each frame
---   RigStadiumSetup.stripsOf(deps, show, scope, watch, keys) -> Strips?   the LED strips and bars
+--   RigStadiumSetup.stripsOf(deps, show, scope, watch, keys, white) -> Strips?   the LED strips and bars
+--   RigStadiumSetup.stadiumRunsOf(plan) -> { [string]: boolean }?   the stadium wall's run keys (nil with no plan)
+--   RigStadiumSetup.duskOf(deps) -> (() -> boolean)?          whether it is dusk now, read each frame
 --   RigStadiumSetup.strobesOf(deps, show, watch, emitters) -> Strobes?  the LED bars' strobe lights
 --   RigStadiumSetup.fixturesOf(deps, watch, keys, washRange) -> Fixtures?  the washes and cabinets
 --   RigStadiumSetup.ringsOf(deps, plan, floorY, watch, scope) -> Rings?  the five rings' ride
@@ -47,7 +49,13 @@
 --   they stay as built): StadiumStrips over deps.show.fixtures' led and bars, the plan's platform reveals and the rings'
 --   underside lines. The look is ECLIPSE's: Kit.Detail LED_DIM, LED_MODE, LED_WAVE, LED_BASE, LED_PEAK and LED_KNEE, and
 --   Kit.Light.ClubLedWall's Brightness for a wall's light (these have none). The strips' tints are the room accents'
---   colours and, on a hit, Kit.LightColorLed.
+--   colours and, on a hit, Kit.LightColorLed; the walls in white (stadiumRunsOf) keep their built Tower white.
+--   The stadium wall's runs (brief 56 items 53 and 57): the keys of the plan's Production.ArchDomains rows whose group isn't a
+--   sector's (SeoulRoom.isSectorGroup over Names.Zone.SectorPrefix): seoul_show_runs.client_domains puts the stadium's
+--   house.stadium.<role>.NNN runs (its STADIUM_GROUP) after the rig's there, so these are the fork lines and the wall's lines.
+--   Dusk: the sky's lit rule (SkyLit, found in ReplicatedStorage's sky folder with no yield, as DryZone is) over Kit.Atmosphere.Sun at the
+--   garden uplights' hour (Kit.Atmosphere.DayNight.kinds.GardenUplight, DayNight's), on Lighting.ClockTime; no SkyLit
+--   module, or one that fails to load, warns once and gives nil (the walls never breathe).
 --   The LED bars' strobe lights: StadiumStrobes over deps.show.fixtures' bars; no bars warned, none bound.
 --   The ring LED runs' patterns, with strips and a plan (none with no strips; no plan warned, the runs keeping the walls'
 --   own pattern): StadiumLedPatterns over the plan's Production.ArchDomains and its Names.Zone.SectorPrefix, at
@@ -64,6 +72,7 @@
 -- ReplicatedStorage.DalbitClub.RigStadiumSetup. Mirror of studio/club/client/RigStadiumSetup.luau.
 -- Test: python3 studio/gates/luau_bundle.py studio/club/tests/stadium_render_session.luau (its header has the sources).
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ClubRave = require("./ClubRave")
@@ -99,6 +108,8 @@ local SkyNames = require("../DalbitSky/SkyNames")
 
 -- the sky's dry zone's type from its static path; dryZoneOf finds it by name
 type DryZoneModule = typeof(require(ReplicatedStorage.DalbitSky.DryZone))
+-- the sky's lit rule's type from its static path; duskOf finds it by name
+type SkyLitModule = typeof(require(ReplicatedStorage.DalbitSky.SkyLit))
 
 local MODULE = "RigStadium"
 -- the LED strips' and ring LED runs' flash family: the architecture tier's (FlashGuard's ranks)
@@ -346,20 +357,28 @@ local function planOf(entry: HazeEntry): (unknown?, string?)
 	return VenuePlans.find(name)
 end
 
--- the sky's DryZone module, or nil, warned
-local function dryZoneOf(deps: Deps): DryZoneModule?
+-- the sky folder's module of this name, loaded, or nil, warned (what is lost with it: lost) when it is missing or fails
+local function skyModuleOf(deps: Deps, name: string, lost: string): unknown?
 	local sky = ReplicatedStorage:FindFirstChild(SkyNames.Folder)
-	local found = if sky ~= nil then sky:FindFirstChild(SkyNames.Module.DryZone) else nil
+	local found = if sky ~= nil then sky:FindFirstChild(name) else nil
 	if found == nil or not found:IsA("ModuleScript") then
-		deps.warn(MODULE .. " (" .. deps.venueId .. "): no DryZone module in the sky's folder")
+		deps.warn(MODULE .. " (" .. deps.venueId .. "): no " .. name .. " module in the sky's folder" .. lost)
 		return nil
 	end
 	local ok, loaded = pcall(require, found)
 	if not ok then
-		deps.warn(MODULE .. " (" .. deps.venueId .. "): DryZone failed to load (" .. tostring(loaded) .. ")")
+		deps.warn(
+			MODULE .. " (" .. deps.venueId .. "): " .. name .. " failed to load (" .. tostring(loaded) .. ")" .. lost
+		)
 		return nil
 	end
-	return loaded :: DryZoneModule
+	return loaded
+end
+
+-- the sky's DryZone module, or nil, warned
+local function dryZoneOf(deps: Deps): DryZoneModule?
+	local loaded = skyModuleOf(deps, SkyNames.Module.DryZone, "")
+	return if loaded ~= nil then loaded :: DryZoneModule else nil
 end
 
 -- the world height of the plan's floor (the Seoul transform: Y = Root.z + plan z), or nil when the plan has none
@@ -437,7 +456,8 @@ local function stripsOf(
 	show: RaveRigVenue.Handle,
 	scope: Scope.Scope,
 	watch: RigWatch.Watch,
-	keys: SeoulRoom.Keys?
+	keys: SeoulRoom.Keys?,
+	white: { [string]: boolean }?
 ): StadiumStrips.Strips?
 	if deps.venue.Show.Families.LedWalls ~= true then
 		return nil
@@ -467,6 +487,7 @@ local function stripsOf(
 		},
 		accents = stripColours(),
 		colorSteps = deps.venue.Rave.ColorSteps,
+		white = white,
 		scope = scope,
 		warn = deps.warn,
 	})
@@ -592,6 +613,35 @@ local function ringLedsOf(
 	}
 end
 
+-- the stadium wall's run keys (the header's), or nil with no plan
+local function stadiumRunsOf(plan: unknown?): { [string]: boolean }?
+	if plan == nil then
+		return nil
+	end
+	local production = (plan :: SeoulRoom.PlanInput).Production
+	local prefix = production.Names.Zone.SectorPrefix
+	local runs: { [string]: boolean } = {}
+	for _, row in production.ArchDomains do
+		if not SeoulRoom.isSectorGroup(row.group, prefix) then
+			runs[row.id] = true
+		end
+	end
+	return runs
+end
+
+-- whether it is dusk now (the header's), or nil, warned, with no SkyLit module
+local function duskOf(deps: Deps): (() -> boolean)?
+	local loaded = skyModuleOf(deps, SkyNames.Module.SkyLit, "; the walls never breathe")
+	if loaded == nil then
+		return nil
+	end
+	local hours = (loaded :: SkyLitModule)(Kit.Atmosphere.Sun)
+	local at: number = Kit.Atmosphere.DayNight.kinds.GardenUplight
+	return function(): boolean
+		return hours.lit(at, Lighting.ClockTime)
+	end
+end
+
 -- each LED strip's flash limiter key by its wall key (the ring runs' key for a ring run's wall), made once
 local function stripKeysOf(show: RaveRigVenue.Handle): { [string]: string }
 	local keys: { [string]: string } = {}
@@ -621,4 +671,6 @@ return table.freeze({
 	ringsOf = ringsOf,
 	ringLedsOf = ringLedsOf,
 	stripKeysOf = stripKeysOf,
+	stadiumRunsOf = stadiumRunsOf,
+	duskOf = duskOf,
 })

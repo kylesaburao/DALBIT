@@ -25,6 +25,8 @@
 --     deps.watch    the session's RigWatch over deps.rig, which the bars read
 --     deps.look     ClubRigLed's values
 --     deps.accents  each room accent's colour, deps.colorSteps the tint's steps (StepTint)
+--     deps.white    the wall keys whose panels keep their built colour (brief 56 item 53: the stadium's runs, Tower white);
+--                   their level still follows the show. nil: none
 --     deps.scope    takes every connection (each run's own in a scope of its own, cleaned as the run leaves)
 --     deps.warn     Roblox's warn. Warned once each: the first part whose domain has no fixture; a part with bad
 --                   attributes (per part name or domain); a bars or reveals key with no fixture; a rig with no section,
@@ -42,8 +44,18 @@
 --     every wall in ClubRigLed, through VenueLevel.lifted at look.ledKnee by the largest hit (VenueLevel.most). pattern's levels are shown as given: the
 --     ring patterns take a drop's hit themselves, through their flash limit. The two are joined in a map the handle reuses,
 --     never in led's lists. No allocation but a colour's first making and the joined map's first keys
---   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound. A part that leaves goes
---     back too, so one that returns is bound at its built values
+--     A wall held by breathe is left out of the levels and the colours: the breath has it
+--   StadiumStrips.breathe(s, keys, level): between shows (brief 56 item 57) every wall whose key is in keys is held out of
+--     write and its panels shown at level, a share of their built light (0 dark to 1 as built): Transparency built +
+--     (1 - built) * (1 - level), their Color left as it stands (a white wall's is its built one). The caller passes a
+--     stepped level (breathLevel), and the parts are written only when it changes or a breath starts; a part bound while
+--     held takes the level at once. Allocates only for a keys table other than the last one
+--   StadiumStrips.breathLevel(t, breath) -> number: the breath's level at clock t, pure: breath.Low + (breath.High -
+--     breath.Low) * (1 - cos(2 pi t / breath.Period)) / 2, stepped to breath.Steps steps of the swing (Kit.StadiumBreath)
+--   StadiumStrips.breathing(s) -> boolean: whether breathe holds any wall
+--   StadiumStrips.endBreath(s): the held walls' parts back at their built Transparency and the walls back in write
+--   StadiumStrips.rest(s): every bound part back at the Transparency and Color it had when bound, and the breath ended. A
+--     part that leaves goes back too, so one that returns is bound at its built values
 --   StadiumStrips.counts(s) -> (parts, runs): the parts bound and the tagged runs held
 --   StadiumStrips.Names: the part attributes' names, mirroring SeoulNames.Attr (server-only; stadium_render_leds checks them)
 -- ModuleScript at ReplicatedStorage.DalbitClub.StadiumStrips. Mirror of studio/club/client/StadiumStrips.luau.
@@ -82,6 +94,7 @@ export type Deps = {
 	look: ClubRigLed.Look,
 	accents: { [string]: Color3 },
 	colorSteps: number,
+	white: { [string]: boolean }?,
 	scope: Scope.Scope,
 	warn: (message: string) -> (),
 }
@@ -101,12 +114,28 @@ export type Strips = {
 	unknownSaid: boolean,
 	written: boolean,
 	joined: { [string]: { number } },
+	-- the breath: the keys it holds (nil: none), the walls write shows (all, or holdShown while held) and the level last
+	-- written (nil: none yet); holdKeys and holdShown, the last keys held and the walls but theirs, kept for the next breath
+	held: { [string]: boolean }?,
+	shown: { Wall },
+	breathAt: number?,
+	holdKeys: { [string]: boolean }?,
+	holdShown: { Wall },
 }
+-- the between-show breath's values (Kit.StadiumBreath)
+export type Breath = { Low: number, High: number, Period: number, Steps: number }
 
 local StadiumStrips = {}
 
 local NAMES = table.freeze({ ShowDomain = "ShowDomain", ShowSample = "ShowSample" })
 StadiumStrips.Names = NAMES
+
+local TURN = 2 * math.pi -- a full turn, in radians
+
+-- a part's Transparency at a share of its built light
+local function breathT(built: number, level: number): number
+	return built + (1 - built) * (1 - level)
+end
 
 local function attach(s: Strips, part: BasePart, wall: Wall, col: number, run: Run?)
 	if s.bound[part] ~= nil then
@@ -122,6 +151,10 @@ local function attach(s: Strips, part: BasePart, wall: Wall, col: number, run: R
 	}
 	if run ~= nil then
 		run.parts[part] = true
+	end
+	local held, at = s.held, s.breathAt
+	if held ~= nil and at ~= nil and held[wall.key] == true then
+		part.Transparency = breathT(part.Transparency, at)
 	end
 end
 
@@ -384,6 +417,11 @@ function StadiumStrips.new(deps: Deps): Strips
 		unknownSaid = false,
 		written = false,
 		joined = {},
+		held = nil,
+		shown = walls,
+		breathAt = nil,
+		holdKeys = nil,
+		holdShown = walls,
 	}
 	if deps.underside == true then
 		s.lines = UndersideMap.new(function(part: BasePart, key: string, col: number)
@@ -441,14 +479,22 @@ local function warnEmpty(s: Strips)
 	end
 end
 
+-- whether a wall keeps its built colour: white only, or held by the breath
+local function keepsColour(s: Strips, key: string): boolean
+	local white, held = s.deps.white, s.held
+	return (white ~= nil and white[key] == true) or (held ~= nil and held[key] == true)
+end
+
 -- every panel's colour this frame (the header's)
 local function writeColours(s: Strips, share: number?, accent: string?)
 	local bound, steps, colours = s.bound, s.deps.colorSteps, s.deps.accents
 	for _, wall in s.walls do
-		for _, q in wall.panels do
-			local col = StepTint.next(bound[q.part].tint, accent, share, steps, colours)
-			if col ~= nil then
-				q.part.Color = col
+		if not keepsColour(s, wall.key) then
+			for _, q in wall.panels do
+				local col = StepTint.next(bound[q.part].tint, accent, share, steps, colours)
+				if col ~= nil then
+					q.part.Color = col
+				end
 			end
 		end
 	end
@@ -512,11 +558,69 @@ function StadiumStrips.write(
 			raise(led, hits, look.ledPeak)
 		end
 	end
-	ClubRigLed.show(s.walls, look, t, false, steady, shown, levelsShown(s, led, pattern))
+	ClubRigLed.show(s.shown, look, t, false, steady, shown, levelsShown(s, led, pattern))
 	writeColours(s, share, accent)
 end
 
+-- the walls write shows while keys are held: every wall but theirs, made again only for other keys
+local function hold(s: Strips, keys: { [string]: boolean })
+	if s.holdKeys ~= keys then
+		local shown: { Wall } = {}
+		for _, wall in s.walls do
+			if keys[wall.key] ~= true then
+				table.insert(shown, wall)
+			end
+		end
+		s.holdKeys, s.holdShown = keys, shown
+	end
+	s.held, s.shown, s.breathAt = keys, s.holdShown, nil
+end
+
+function StadiumStrips.breathe(s: Strips, keys: { [string]: boolean }, level: number)
+	if s.held ~= keys then
+		hold(s, keys)
+	end
+	if s.breathAt == level then
+		return
+	end
+	s.breathAt = level
+	local bound = s.bound
+	for _, wall in s.walls do
+		if keys[wall.key] == true then
+			for _, q in wall.panels do
+				q.part.Transparency = breathT(bound[q.part].built, level)
+			end
+		end
+	end
+end
+
+function StadiumStrips.breathLevel(t: number, breath: Breath): number
+	local swing = (1 - math.cos(TURN * t / breath.Period)) / 2
+	return breath.Low + (breath.High - breath.Low) * math.round(swing * breath.Steps) / breath.Steps
+end
+
+function StadiumStrips.breathing(s: Strips): boolean
+	return s.held ~= nil
+end
+
+function StadiumStrips.endBreath(s: Strips)
+	local held = s.held
+	if held == nil then
+		return
+	end
+	s.held, s.shown, s.breathAt = nil, s.walls, nil
+	local bound = s.bound
+	for _, wall in s.walls do
+		if held[wall.key] == true then
+			for _, q in wall.panels do
+				q.part.Transparency = bound[q.part].built
+			end
+		end
+	end
+end
+
 function StadiumStrips.rest(s: Strips)
+	s.held, s.shown, s.breathAt = nil, s.walls, nil
 	for part in s.bound do
 		restore(part, s.bound[part])
 	end
