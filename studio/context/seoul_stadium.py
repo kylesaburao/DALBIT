@@ -236,7 +236,7 @@ S2_IDS = ("site.grade_slab.001", "site.concourse_slab.001", "site.drainage_chann
 S5_STAGE_IDS = (STAGE_CORE_ID, "stage.stage_service_pit.001")
 
 # --- answer 39 item 6's part budgets: (label, parts, the modules charged) -----------------------------------------
-WALL_BUDGET = 4000    # brief 56 item 30: the outer wall's own line, at the count it builds (seoul_stadium_wall_checks)
+WALL_BUDGET = 3992    # brief 56 item 30: the outer wall's own line, at the count it builds (seoul_stadium_wall_checks)
 FORKS_BUDGET = 2499   # brief 56 item 30: the forks' own line, at the count they build (seoul_stadium_wall_forks)
 BUDGETS = (("drum, concourse and entrances", 6500, (DRUM, ENTRANCES, LOBBY)),
            ("outer wall (brief 56 item 30, its own line)", WALL_BUDGET, (WALL,)),

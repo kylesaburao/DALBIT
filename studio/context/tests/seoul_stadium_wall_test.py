@@ -5,7 +5,9 @@ Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_test.py
 
 It builds the wall, checks what the module's checks don't measure (the ring beam's faces and top, a grade pier's
 foot, shaft and faces, an arch pier's shoe on the arch beam, the joint beams' top inside the seam, the arch beam under
-the ring beam, the cap bare over every pier bearing, no louvre on a built pier's bearing, build and emit agreeing),
+the ring beam, the cap bare over every pier bearing, no louvre on a built pier's bearing, build and emit agreeing;
+brief 56's material pass: a grade pier Charcoal below the concourse roof's top and oak above, the louvres dark bronze,
+the band's three strips round a grade pier at the band's height, the ring line's strips under the ring beam),
 runs seoul_stadium_wall_checks through seoul_stadium_wall.checks, prints the parts per model, and ends `ALL PASS`
 (exit 0) or lists each FAIL (exit 1).
 """
@@ -21,17 +23,23 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 
 import seoul_plan  # noqa: E402
+import seoul_rows as rows  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_drum as drum  # noqa: E402
 import seoul_stadium_wall as wall  # noqa: E402
 import seoul_stadium_wall_beams as beams  # noqa: E402
 import seoul_stadium_wall_dims as wdims  # noqa: E402
 import seoul_stadium_wall_grid as grid  # noqa: E402
+import seoul_stadium_wall_lines as lines  # noqa: E402
+import seoul_stadium_wall_strips as strips  # noqa: E402
 
 QUARTER_TURN = 90.0      # degrees: a cap part this near a fork's bearing is on its side of the drum
 TOL = 1e-6           # studs
 GRADE_DEG = 6.0      # a grade pier's bearing (the survey's table)
 ARCH_DEG = 246.0     # an arch pier's
+
+FINISH = rows.FIELDS[rows.KEY_PARTS].index("finish")
+WRAP = 3             # the band's strips round a grade pier: its two sides and its front
 
 results: list[tuple[bool, str]] = []
 
@@ -146,6 +154,29 @@ def test_beams(ctx: Any, probe: Probe, plan: wall.Plan) -> None:
           % (probe.rec.lights, beams.light_every(plan)))
 
 
+def test_materials(ctx: Any, probe: Probe, plan: wall.Plan) -> None:
+    w = probe.rec.w
+    split = ctx.z(dims.CONCOURSE_ROOF_TOP)
+    base = probe.near(wall.C_PIER_BASE, GRADE_DEG, 1.0)
+    oak = probe.near(wall.C_PIER, GRADE_DEG, 1.0)
+    check(len(base) > 0 and all(w.part(i)[FINISH] == wall.CHARCOAL for i in base)
+          and abs(max(p[2] for i in base for p in probe.corners(i)) - split) < TOL
+          and min(p[2] for i in oak for p in probe.corners(i)) >= split - TOL,
+          "the pier at %.0f: Charcoal to the concourse roof's top, oak above (item 54)" % GRADE_DEG)
+    check(all(w.part(i)[FINISH] == wall.BRONZE for i in probe.rec.louvres), "every louvre dark bronze (item 52)")
+    z0, z1 = (ctx.z(z) for z in plan.band_z)
+    band = probe.near(lines.BAND, GRADE_DEG, 1.0)
+    check(len(band) == WRAP and all(abs(min(p[2] for p in probe.corners(i)) - z0) < TOL
+                                    and abs(max(p[2] for p in probe.corners(i)) - z1) < TOL for i in band),
+          "the band's %d strips round the pier at %.0f, from %.2f to %.2f studs (item 51)" % (len(band), GRADE_DEG,
+                                                                                         z0, z1))
+    under = ctx.z(plan.ring_z[0])
+    ring = probe.of(lines.RING_LINE)
+    check(len(ring) > 0 and all(abs(max(p[2] for p in probe.corners(i)) - under) < TOL for i in ring),
+          "the ring line's %d strips under the ring beam (item 55)" % len(ring))
+    check(set(probe.rec.written) == set(strips.ROLES), "the strips of %s" % ", ".join(sorted(probe.rec.written)))
+
+
 def main() -> int:
     objects, constants, _ = seoul_plan.load_archive()
     ctx = seoul_plan.Ctx(objects, constants)
@@ -161,6 +192,7 @@ def main() -> int:
     test_ring(ctx, probe)
     test_piers(ctx, probe, plan)
     test_beams(ctx, probe, plan)
+    test_materials(ctx, probe, plan)
     for passed, msg in wall.checks(ctx, {}):
         check(passed, msg)
     failed = [m for ok, m in results if not ok]
