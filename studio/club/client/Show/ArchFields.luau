@@ -20,11 +20,14 @@
 --     positive or an intensity outside [0, 1]; the caller warns;
 --   wash(row, ctx, params, out: WashSample) -> boolean: the wash's role and mix (below); false for an invalid row;
 --   strobe(row, ctx, params, gate: FlashGate?) -> number: the strobes' strength this frame (below);
---   onsets(row, params, startBeat, endBeat, beatTime: (beat: number) -> number, out: { Onset }) -> number: appends the
---     field's intended flash onsets in [startBeat, endBeat), the cue's own start and end beats, and returns how many.
---     Ids are the field and the onset beat (ONSET_ID), so the same cue gives the same ids; priority is the row's
---     intensity. Onsets are concentric_impact's impacts, alternate's bank switches when params.alternateFlashes, and
---     clockwork's steps when params.strobe and params.clockworkStrobe;
+--   onsets(row, params, startBeat, endBeat, beatTime: (beat: number) -> number, out: { Onset }, emitters: { string }?)
+--     -> number: appends the field's intended flash onsets in [startBeat, endBeat), the cue's own start and end beats,
+--     and returns how many. Ids are the field and the onset beat (ONSET_ID), so the same cue gives the same ids;
+--     priority is the row's intensity. Onsets are concentric_impact's impacts, alternate's bank switches when
+--     params.alternateFlashes, and clockwork's steps when params.strobe and params.clockworkStrobe. Each onset names
+--     emitters (the room passes every domain's id: every domain flashes on each of these, alternate one bank of its
+--     own samples, so the guard limits each domain on its own; nil: the family's shared schedule). The strobes flash on
+--     the same accepted onsets (strobe below), so they keep each domain's rate;
 --   gate: a RoomTypes.FlashGate, (time: number) -> boolean, whether the room's flash guard accepted the
 --     onset at that song time (FlashGuard.gate). evaluate and strobe ask it about the onset beat's time
 --     ctx.songTime + (beat - ctx.beat) * ctx.beatSeconds, linear in the frame's local beat period: exact under the
@@ -512,7 +515,8 @@ function ArchFields.onsets(
 	startBeat: number,
 	endBeat: number,
 	beatTime: (beat: number) -> number,
-	out: { Onset }
+	out: { Onset },
+	emitters: { string }?
 ): number
 	local every = if validRow(row) then flashEvery(row, params) else nil
 	if every == nil then
@@ -521,10 +525,12 @@ function ArchFields.onsets(
 	local count = 0
 	local beat = startBeat
 	while beat < endBeat do
-		table.insert(
-			out,
-			{ id = string.format(ONSET_ID, row.field, beat), time = beatTime(beat), priority = row.intensity }
-		)
+		table.insert(out, {
+			id = string.format(ONSET_ID, row.field, beat),
+			time = beatTime(beat),
+			priority = row.intensity,
+			emitters = emitters,
+		})
 		count += 1
 		beat = startBeat + count * every
 	end
