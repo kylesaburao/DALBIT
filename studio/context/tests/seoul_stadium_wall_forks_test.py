@@ -31,6 +31,7 @@ import seoul_roof_edges as redges  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium_wall_forks as forks  # noqa: E402
 import seoul_stadium_wall_forks_checks as fork_checks  # noqa: E402
+import seoul_stadium_wall_forks_tie_checks as tie_checks  # noqa: E402
 
 TOL = 1e-6
 P = rows.FIELDS[rows.KEY_PARTS]
@@ -44,7 +45,7 @@ L_PART, L_CLASS, L_FACE = L.index("part"), L.index("class"), L.index("face")
 F = forks.FAMILY
 OAK_PARTS = (F.BRANCH, F.FILL, F.TENON)
 BRONZE_PARTS = (F.NODE_PLATE, F.PACKED_PLATE, F.SOCKET, F.SOCKET_CHEEK, F.KNUCKLE, F.BASE, F.UPLIGHT,
-                F.TOP_SHOE)
+                F.TOP_SHOE, F.TIE, F.TIE_FILL, F.TIE_SHOE, F.TIE_SEAT)
 RUNS = 6                 # two run families per mouth, three mouths
 CLEAR_GAP = 7.0          # the made-up rib's gap over the made-up fork row
 EDGE_GAP = 3.0           # the made-up tower edge's
@@ -103,7 +104,8 @@ def test_build(ctx: Any) -> None:
     redges.emit(roof_rows, roof.shell(ctx), rdims)
     ctx.tables[forks.ROOF] = roof_rows.tables()
     lines = forks.checks(ctx, ctx.tables[forks.STADIUM])
-    check(not any(forks.PENDING in msg for _, msg in lines), "checks: the Roof's lines measured on the edges' rows")
+    check(not any(forks.PENDING in msg and tie_checks.TOWERS not in msg for _, msg in lines),
+          "checks: the Roof's lines measured on the edges' rows (the Towers' rows aren't built here)")
     for ok, msg in lines:
         check(ok, "checks with the roof edges: " + msg)
     del ctx.tables[forks.ROOF]
