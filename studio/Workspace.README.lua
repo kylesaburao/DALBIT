@@ -8289,14 +8289,16 @@ Brief 43's answers:
   145  full detail with the oak deck boards, 40,000 to 52,000 parts
 Files          studio/context/: seoul_roof.py (the facade: section, checks,
                client and the published functions), seoul_roof_geom.py (the
-               pure shell: surface S, outline, tower edges, pencils, ribs,
+               pure shell: surface S, outline, tower edges, the return's
+               landing), seoul_roof_lattice.py (the lobes, pencils, ribs,
                courses, crossings), seoul_roof_dims.py (every shared value),
                seoul_roof_fit.py (the contract's fit checks and
                seat_boxes), seoul_roof_envelopes.py (roof_envelopes'
                boxes), and the modules in build order (seoul_roof.MODULES):
                seoul_roof_spines, seoul_roof_edges (with
-               seoul_roof_edges_checks and seoul_roof_edge_slides, the pure
-               uplight slides), seoul_roof_ribs (with
+               seoul_roof_edges_checks, seoul_roof_edge_slides, the pure
+               uplight slides, and seoul_roof_edges_return, the arrival
+               mouth and its return), seoul_roof_ribs (with
                seoul_roof_ribs_layout, the pure lattice), seoul_roof_skin
                (with seoul_roof_skin_checks) and seoul_roof_checks (the
                whole-section checks, with seoul_roof_fork_rules; writes
@@ -8314,8 +8316,9 @@ Published      seoul_roof.roof_springs(ctx): nine springs {tower, role,
                (seoul_roof_edges.end_frames), so the end face is point +
                SLOT_W dir. roof_edge(ctx, tower): the oak edge's line SLOT_W
                off the tower, at the deck line. roof_envelopes(ctx): the
-               roof's boxes (spine, mouth, tower edge runs and shell tiles,
-               rig_envelopes' shape). spine_curves(ctx): each spine's
+               roof's boxes (spine, mouth and return, tower edge runs and
+               shell tiles, rig_envelopes' shape). roof_return(ctx): the
+               return {tower, points E and J at its top, section}. spine_curves(ctx): each spine's
                centre curve, spring and section (s3 hangs the rings from
                them). dry_zone(ctx) and client: SeoulShowPlan.Roof.DryZone
                {Polygons, ZMin, ZMax}. The section's tables carry Lowest and
@@ -8367,6 +8370,20 @@ Rig (s3)       The roof reads the trusses and beam 002 from the archive
                hang from spine_curves. The checks read s3's rig_envelopes:
                an exposed member (its Exposed field) keeps dims.BEAM_GAP
                from the roof, every other member dims.FIXTURE_CLEAR.
+Arrival        Brief 59 item 4 (the user): the arrival mouth (GUST to SKY
+               GATE) is mirrored about the entry axis, and at its end E its
+               edge beam runs on into a level return, RoofReturnSkyGate, in
+               its section (4 by 12, its top on SKY GATE's deck line) to J
+               on SKY GATE's portal column (seoul_roof_geom.landing: the
+               middle of the tower edge's chord arriving where the edge
+               rounds the column's corner toward E). The beam turns at E on
+               a station (a bronze core in the reveal) and the warm line
+               runs on unbroken under the return, a Soffit light and an
+               uplight on it. The return's end plate at J is SKY GATE's
+               edge_r spring; SKY GATE's tower edge starts at J and dies
+               into the return's inner face. The strip between the return
+               and SKY GATE is open sky; the wall's forks land on the mouths
+               only.
 Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and
                StreetRain scales its rate to zero under it (b1-dryroof), through
                DryZoneLive, which the weather sounds read too: muffled thunder

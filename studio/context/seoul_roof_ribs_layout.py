@@ -294,7 +294,7 @@ class Members:
 
     def __init__(self, shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]]):
         self.shell, self.spines = shell, list(spines)
-        self.depth = {geom.MOUTH_KIND: dims.EDGE_H, geom.TOWER_KIND: dims.TOWER_EDGE_H}
+        self.depth = {geom.MOUTH_KIND: dims.EDGE_H, geom.RETURN_KIND: dims.EDGE_H, geom.TOWER_KIND: dims.TOWER_EDGE_H}
         self.reach = dims.RIB_W + dims.RIB_H + max(dims.EDGE_W, dims.TOWER_EDGE_W)   # the chords an end can meet
         sz = sizes(dims)
         self.spine_boxes = []
@@ -309,6 +309,9 @@ class Members:
             self.chains[(geom.MOUTH_KIND, k)] = _chain_faces(shell.root, mouth, dims.EDGE_W, geom.MOUTH_KIND, k)
             self.chains[(geom.TOWER_KIND, k)] = _chain_faces(shell.root, shell.tower_edge(k), dims.TOWER_EDGE_W,
                                                              geom.TOWER_KIND, k)
+            ret = shell.return_edge(k)   # the arrival mouth's return: the mouth edge's section
+            if ret is not None:
+                self.chains[(geom.RETURN_KIND, k)] = _chain_faces(shell.root, ret, dims.EDGE_W, geom.RETURN_KIND, k)
         for key, chords in sorted(self.chains.items()):
             boxes = [self.chord_box(a, b, f, sz) for a, b, f in chords]
             self.chord_boxes += boxes
