@@ -1,52 +1,37 @@
-"""The stadium wall's forks, the branches' ends (brief 56 items 14, 17 and 41; w1's contract): the bronze seats each
-branch end lands on, the bronze base on the ring beam under each fork with its uplight, and the bronze top shoe under
-the mouth edge beam taking the branches that arrive over a pier. Pure: the layout (seoul_stadium_wall_forks_geom) is
-passed in; the fits test their parts as rows (seoul_rows.RowWriter) with the Stadium section's own solids check
-(seoul_stadium_checks.solids at PENETRATION_TOL). Plan studs, z above the street.
+"""The stadium wall's forks, the top shoes (brief 56 items 14, 41 and 68; w1's contract): the bronze shoe under the
+mouth edge beam taking the branches that arrive over a pier, the plate the top knuckle hangs from
+(seoul_stadium_wall_forks_knuckle.top). Also the solids test and fit values the knuckles share. Pure: the layout
+(seoul_stadium_wall_forks_geom) is passed in; parts are tested as rows (seoul_rows.RowWriter) with the Stadium
+section's own solids check (seoul_stadium_checks.solids). Plan studs, z above the street.
 The suite: python3 studio/context/tests/seoul_stadium_wall_forks_ends_test.py
 
-- A seat (the roof's springer method): a branch's square end face sits on a bronze seat whose one face is square to
-  the branch and whose other is level, so the two meet exactly at any roll. The seat's square face is the end
-  rectangle's bounding rectangle in the branch's level frame (its level across and its up in its vertical plane); it
-  is a box and a wedge, the box only where the end stands clear of the level face.
-- The ends are drawn back: the two branches meeting at a foot, or at a shoe, each stop the same distance t along
-  their axes from the shared point (the foot on the ring beam, the landing on the edge beam's underside), the least t
-  at which neither's end nor seat meets the other's (bisection over FIT_STEPS) and each seat keeps its level face.
-- The base: a bronze plate BASE_T thick on the ring beam's top, square to the pier's bearing, wd.BASE_HALF_ALONG each
-  way of the pier along the ring (the ring beam's cap stops there) and radially over the seats and the uplight's
-  housing with BASE_MARGIN past them (it raises when they reach within BASE_MARGIN of its ends); four brass bolt caps
-  in the margin at its corners.
-- The uplight (items 10 and 17): seoul_roof_edges' housing (UPLIGHT_W along the ring, UPLIGHT_D across, UPLIGHT_H
-  along its aim) on the base, HOUSING_GAP inward of the seats, its lowest edge on the base: its top faces up the fork,
-  along the mean of its branches' directions (one branch's own at a fork with one), and carries the roof's
-  Kit.Light.GardenUplight on that face (the emitter's).
-- The top shoe: bronze under the edge beam, at least wd.SHOE_HALF_ALONG each way of the landing along the beam's axis
-  (the roof's measure for its housing slides: along the axis, read square to it, seoul_roof_edge_slides') and the
-  beam's EDGE_W plus SHOE_MARGIN each side across, grown where its seats' level faces reach further (with SHOE_MARGIN
-  round them: the branches lean out, so their ends stand inward of the beam), clipped at the end faces; Shoe.along
-  gives its reach in the roof's measure. Its top follows the beam's underside: one piece per underside span it passes
-  (the end plate's level underside on a springing segment, each oak length's pitched underside); at a station two
-  pieces stand SHOE_REVEAL apart past their plan bend, as the beam's own lengths do. Its bottom is SHOE_T under the
-  lowest top; four brass caps on the sides of the piece under the landing.
+- The top shoe: bronze under the edge beam, wd.SHOE_HALF_ALONG each way of the landing along the beam's axis (the
+  roof's measure for its housing slides: along the axis, read square to it, seoul_roof_edge_slides'), clipped at the
+  end faces, and inside the beam's underside across (EDGE_W, SHOE_SET in from each face: nothing of it stands past
+  the beam, item 68); Shoe.along gives its reach in the roof's measure. Its top follows the beam's underside: one
+  piece per underside span it passes (the end plate's level underside on a springing segment, each oak length's
+  pitched underside); at a station two pieces stand SHOE_REVEAL apart past their plan bend, as the beam's own
+  lengths do. Its bottom is level, SHOE_T under the lowest top; four brass caps (the piers' shoes' size) on it, square
+  to it, two at each end of the shoe, one diameter in from its sides (on the cheeks) and from the outer end of the
+  outermost piece long enough to hold one (CAP_ROOM): clear of the knuckle hung at the landing.
 - The slot (item 41): the beam's light line runs on unbroken through the shoe. A piece the line passes over is two
   bronze cheeks, one each side of an open slot from its top to its bottom, so the line's Soffit lights shine down
   through it; each cheek is a box and a wedge with a level bottom. The slot is as wide as the line's rows (its strips
   and corner fills, the roof's built rows passed in) reach across within the piece's length, and SLOT_REVEAL more each
-  side (and along past each end); a piece with no line over it is whole. A top seat under the slot is cut the same
-  way: its slices either side stop at the slot's faces (seat_spans), so nothing stands in front of the line.
+  side (and along past each end); a piece with no line over it is whole.
+- The knuckle's anchor: on the shoe's bottom, across at the middle of the cheek on the side the branches arrive from
+  (cheek), along at the landing; the knuckle slides it along the cheek's run (Shoe.run) to stand under its arms.
+  cheek_past measures how far the knuckle's foot stands off those cheeks.
 
 API
-    seat(end, u, up, plane_z, below) -> list[spec]: the seat at a branch end (end the end face's centre, u the
-        branch's direction foot to top, up its depth axis, plane_z the level face's height, below True at a foot).
-    seat_frame(u, up) -> (s0, up0, hs, hu): the end rectangle's level frame and half-extents.
-    fit(junction, dirs, ups, sign, t0) -> float: the draw-back (above).
-    foot(junction, radial, dirs, ups) -> Foot: the base, seats, ends and housing of one fork.
+    apart(groups, tol=0) -> whether no part of one group reaches into another's by more than tol.
     features(beam) -> list[Feature]: a beam's underside stretches from its first end face; envelope(features, lo, hi):
         the lowest one over each stretch; project(axis, p) -> (along, across) against the beam's axis.
-    shoe(beam, landing, on_axis, dirs, ups, line) -> Shoe: the shoe's pieces (each with its slot), its reach along
-        the beam, its seats, ends, caps and how far a seat overhangs it (0 once grown); line the beam's light-line rows
-        as corner lists. slot(piece, line) -> its slot's (right, left) across, or None; piece_specs(piece, bottom) ->
-        its parts.
+    shoe(beam, landing, on_axis, dirs, line) -> Shoe: the shoe's pieces (each with its slot), its bottom, its reach
+        along the beam, its caps, how far it stands past the beam's faces (0), the knuckle's anchor, side and run; line
+        the beam's light-line rows as corner lists. slot(piece, line) -> its slot's (right, left) across, or None;
+        piece_specs(piece, bottom) -> its parts; caps(pieces, bottom) -> the four caps; cheek(piece, side) and
+        cheek_past(shoe, points).
 """
 from __future__ import annotations
 
@@ -66,106 +51,24 @@ Vec2 = geom.Vec2
 Spec = object
 
 # --- this module's values ---------------------------------------------------------------------------------------------
-BASE_T = geom.NODE_T                  # the base plate: as thick as a node plate
-BASE_MARGIN = 2 * geom.BOLT_D         # past the seats and housing, room for its bolt caps
 SHOE_T = geom.W / 2                   # the shoe's depth under its lowest top: half a branch's width
-SHOE_MARGIN = wd.PIER_SHOE_MARGIN     # the shoe stands this far past the beam's faces each side, as the piers' shoes
+SHOE_SET = geom.COPLANAR_SET          # the shoe stands this far in from the edge beam's faces: inside its underside
+SHOE_BOLT_D, SHOE_BOLT_H = rdims.BOLT_CAP_D, rdims.BOLT_CAP_H   # its caps: the piers' shoes' (the roof's own size)
+CAP_ROOM = 2 * SHOE_BOLT_D            # a piece holds an end cap: its centre one diameter in, half a diameter to spare
 SHOE_REVEAL = redges.JOINT_REVEAL     # two shoe pieces at a station stand this far apart, as the beam's lengths
 SLOT_REVEAL = redges.LINE_REVEAL      # a shoe's slot stands this far off the light line's rows, each side and along
-HOUSING_GAP = geom.BOLT_D             # the uplight's housing stands this far inward of the seats
 STUB = 4 * geom.H                     # a branch is tested this far from its end: the two branches only diverge past it
 FIT_STEPS = 20                        # the fit's bisection steps: FIT_MAX / 2 ** FIT_STEPS is under 1e-4 studs
 FIT_MAX = 6 * geom.H                  # no end draws back further (a fit that would raises)
-SHOE_PASSES = 8                       # rounds growing a shoe over its seats (it settles within MIN_LEG)
 MIN_LEG = tr.MIN_LEG
 PROBE_FINISH = rows.FINISH_PALETTE + rdims.BRONZE   # the fits' scratch rows' finish (any valid one)
 UP = geom.UP
+DOWN: Vec = (0.0, 0.0, -1.0)
 
 
-# --- a seat -----------------------------------------------------------------------------------------------------------
-def seat_frame(u: Vec, up: Vec) -> tuple[Vec, Vec, float, float]:
-    up0 = geom.level_up(u)
-    s0 = tr.unit(tr.cross(u, up0))
-    across = tr.unit(tr.cross(up, u))
-    corners = [tr.add(tr.scale(across, i * geom.W / 2), tr.scale(up, j * geom.H / 2))
-               for i in (-1.0, 1.0) for j in (-1.0, 1.0)]
-    return s0, up0, max(abs(tr.dot(c, s0)) for c in corners), max(abs(tr.dot(c, up0)) for c in corners)
-
-
-def _flat(p: Vec, z: float) -> Vec:
-    return (p[0], p[1], z)
-
-
-def seat(end: Vec, u: Vec, up: Vec, plane_z: float, below: bool,
-         span: Optional[tuple[float, float]] = None) -> list[Spec]:
-    """The seat's parts; span (a0, a1) along its level across s0 keeps only that slice of it (the whole -hs..hs)."""
-    s0, up0, hs, hu = seat_frame(u, up)
-    a0, a1 = (-hs, hs) if span is None else span
-    shift = tr.scale(s0, (a0 + a1) / 2)
-    lo = tr.add(tr.sub(end, tr.scale(up0, hu)), shift)
-    hi = tr.add(tr.add(end, tr.scale(up0, hu)), shift)
-    width = a1 - a0
-    out: list[Spec] = []
-    if below:
-        h = lo[2] - plane_z
-        if h > MIN_LEG:
-            mid = (lo[2] + plane_z) / 2
-            out.append(geom.Bar(_flat(hi, mid), _flat(lo, mid), width, h, UP))
-        out.append(geom.Tri(_flat(hi, lo[2]), hi, lo, width))
-    else:
-        h = plane_z - hi[2]
-        if h > MIN_LEG:
-            mid = (hi[2] + plane_z) / 2
-            out.append(geom.Bar(_flat(hi, mid), _flat(lo, mid), width, h, UP))
-        out.append(geom.Tri(_flat(lo, hi[2]), lo, hi, width))
-    return out
-
-
-def seat_spans(end: Vec, u: Vec, up: Vec, p: Piece) -> Optional[list[tuple[float, float]]]:
-    """The slices (along the seat's level across s0) of a top seat clear of piece p's slot: every point of a slice
-    stands at or outside the slot's faces across the piece, as its cheeks do, so the line's light falls clear between
-    them. None when the whole seat already stands clear (or p has no slot)."""
-    if p.slot is None:
-        return None
-    s0, up0, hs, hu = seat_frame(u, up)
-    _, left, _ = _frame(p)
-    c_end = (end[0] - p.p0[0]) * left[0] + (end[1] - p.p0[1]) * left[1]
-    ks = s0[0] * left[0] + s0[1] * left[1]
-    bh = hu * abs(up0[0] * left[0] + up0[1] * left[1])   # how far its profile (up0's plan part) reaches across
-    lo, hi = p.slot
-    if c_end + hs * abs(ks) + bh <= lo or c_end - hs * abs(ks) - bh >= hi:
-        return None
-    if abs(ks) < tr.RIGHT_TOL:
-        raise ValueError("seoul_stadium_wall_forks_ends: a top seat at %r lies along the light line's slot, so no "
-                         "slice of it clears the slot" % (end,))
-    cuts = sorted(((lo - c_end - bh) / ks, (hi - c_end + bh) / ks))   # where it leaves the slot, each side
-    out = [(a0, a1) for a0, a1 in ((-hs, min(hs, cuts[0])), (max(-hs, cuts[1]), hs)) if a1 - a0 > MIN_LEG]
-    return out
-
-
-def _min_t(u: Vec, up: Vec, sign: float, gap: float) -> float:
-    """The least draw-back keeping the seat's level face clear of the end: gap is how far the level face stands past
-    the shared point (up at a foot, down at a shoe)."""
-    _, up0, _, hu = seat_frame(u, up)
-    return max(0.0, (gap + hu * up0[2]) / u[2])
-
-
-def _rows(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], sign: float, t: float, plane_z: float
-          ) -> tuple[list[list[Spec]], list[Vec]]:
-    """Each branch's end stub and seat at draw-back t: sign +1 at a foot (the body above the junction), -1 at a shoe."""
-    groups, ends = [], []
-    for u, up in zip(dirs, ups):
-        body = tr.scale(u, sign)
-        end = tr.add(junction, tr.scale(body, t))
-        ends.append(end)
-        groups.append([geom.Bar(end, tr.add(end, tr.scale(body, STUB)), geom.W, geom.H, up)]
-                      + seat(end, u, up, plane_z, sign > 0))
-    return groups, ends
-
-
-def apart(groups: Sequence[Sequence[Spec]]) -> bool:
-    """Whether no part of one group reaches into a part of another (the section's solids test, with no tolerance:
-    touching is apart, so two seats' level faces never overlap in one plane)."""
+def apart(groups: Sequence[Sequence[Spec]], tol: float = 0.0) -> bool:
+    """Whether no part of one group reaches into a part of another by more than tol (the section's solids test; with
+    no tolerance touching is apart)."""
     w = rows.RowWriter()
     model = w.model("Probe")
     owner = []
@@ -173,81 +76,8 @@ def apart(groups: Sequence[Sequence[Spec]]) -> bool:
         for spec in specs:
             geom.write(w, spec, finish=PROBE_FINISH, meta=0, flags="", model=model)
             owner.append(g)
-    found = sc.solids(w.decoded()[rows.KEY_PARTS], rows.corners, tol=0.0)["offenders"]
+    found = sc.solids(w.decoded()[rows.KEY_PARTS], rows.corners, tol=tol)["offenders"]
     return all(owner[i - 1] == owner[j - 1] for i, j, _ in found)
-
-
-def fit(junction: Vec, dirs: Sequence[Vec], ups: Sequence[Vec], sign: float, plane_z: float) -> float:
-    gap = sign * (plane_z - junction[2])
-    lo = max(_min_t(u, up, sign, gap) for u, up in zip(dirs, ups))
-    if len(dirs) < 2 or apart(_rows(junction, dirs, ups, sign, lo, plane_z)[0]):
-        return lo
-    hi = FIT_MAX
-    if not apart(_rows(junction, dirs, ups, sign, hi, plane_z)[0]):
-        raise ValueError("seoul_stadium_wall_forks_ends: two branches still meet %.1f from their junction %r"
-                         % (hi, junction))
-    for _ in range(FIT_STEPS):
-        mid = (lo + hi) / 2
-        lo, hi = (lo, mid) if apart(_rows(junction, dirs, ups, sign, mid, plane_z)[0]) else (mid, hi)
-    return hi
-
-
-# --- the foot ---------------------------------------------------------------------------------------------------------
-class Foot(NamedTuple):
-    ends: list[Vec]            # each branch's end face centre, in dirs' order
-    seats: list[list[Spec]]    # each branch's seat
-    base: geom.Box
-    caps: list[geom.Cap]
-    housing: geom.Box
-
-
-def _extent(specs: Sequence[Spec], radial: Vec2) -> tuple[float, float, float, float]:
-    """The specs' plan corners' extent (r0, r1, t0, t1) along radial and its left, from the origin."""
-    w = rows.RowWriter()
-    model = w.model("Probe")
-    pts = []
-    for spec in specs:
-        pts += rows.corners(w.part(geom.write(w, spec, finish=PROBE_FINISH, meta=0, flags="", model=model)))
-    rs = [p[0] * radial[0] + p[1] * radial[1] for p in pts]
-    ts = [-p[0] * radial[1] + p[1] * radial[0] for p in pts]
-    return min(rs), max(rs), min(ts), max(ts)
-
-
-def foot(junction: Vec, radial: Vec2, dirs: Sequence[Vec], ups: Sequence[Vec]) -> Foot:
-    top = junction[2] + BASE_T
-    t = fit(junction, dirs, ups, 1.0, top)
-    groups, ends = _rows(junction, dirs, ups, 1.0, t, top)
-    seats = [g[1:] for g in groups]
-    r0, r1, t0, t1 = _extent([s for g in seats for s in g], radial)
-    tj = -junction[0] * radial[1] + junction[1] * radial[0]
-    rad3, left3 = (radial[0], radial[1], 0.0), (-radial[1], radial[0], 0.0)
-    aim = tr.unit(tr.scale(tr.add(dirs[0], dirs[-1]), 0.5))
-    hx = tr.unit(tr.sub(left3, tr.scale(aim, tr.dot(left3, aim))))
-    half = (redges.UPLIGHT_W / 2, redges.UPLIGHT_H / 2, redges.UPLIGHT_D / 2)
-    axes = (hx, aim, tr.cross(hx, aim))
-
-    def reach(v: Vec) -> float:
-        """The housing's half-extent along v."""
-        return sum(h * abs(tr.dot(a, v)) for h, a in zip(half, axes))
-
-    hr = r0 - HOUSING_GAP - reach(rad3)
-    r0 = min(r0, hr - reach(rad3))
-    t0, t1 = min(t0, tj - reach(left3)), max(t1, tj + reach(left3))
-
-    def point(r: float, tt: float, z: float) -> Vec:
-        return tr.add(tr.add(tr.scale(rad3, r), tr.scale(left3, tt)), (0.0, 0.0, z))
-
-    long = wd.BASE_HALF_ALONG
-    if max(tj - t0, t1 - tj) + BASE_MARGIN > long:
-        raise ValueError("seoul_stadium_wall_forks_ends: a fork's seats and uplight reach %.2f along the ring from its "
-                         "pier, past BASE_HALF_ALONG %.2f less the base's margin" % (max(tj - t0, t1 - tj), long))
-    base = geom.Box(point((r0 + r1) / 2, tj, junction[2] + BASE_T / 2), rad3, UP, r1 - r0 + 2 * BASE_MARGIN,
-                    2 * long, BASE_T)
-    caps = [geom.Cap(point(r0 - BASE_MARGIN / 2 if i < 0 else r1 + BASE_MARGIN / 2,
-                           tj + j * (long - BASE_MARGIN / 2), top + geom.BOLT_H / 2),
-                     UP, geom.BOLT_D, geom.BOLT_H) for i, j in geom.CORNER_SIGNS]
-    housing = geom.Box(point(hr, tj, top + reach(UP)), hx, aim, redges.UPLIGHT_W, redges.UPLIGHT_D, redges.UPLIGHT_H)
-    return Foot(ends, seats, base, caps, housing)
 
 
 # --- the shoe ---------------------------------------------------------------------------------------------------------
@@ -375,10 +205,11 @@ class Shoe(NamedTuple):
     pieces: list[Piece]
     bottom: float
     along: tuple[float, float]   # its reach along the beam's axis from the landing, each way (the first negative)
-    ends: list[Vec]
-    seats: list[list[Spec]]
     caps: list[geom.Cap]
-    overhang: float          # how far a seat's top reaches past the shoe's footprint (0 when inside)
+    overhang: float          # how far a piece stands past the edge beam's faces across (0 when inside)
+    anchor: Vec              # the knuckle's anchor: on its bottom, mid-cheek on the branches' side, at the landing
+    side: float              # the branches' side across (+1 left of the beam's axis, -1 right)
+    run: Vec2                # the plan direction of the piece under the landing: its cheek's run
 
 
 def _dir(f: Feature) -> Vec2:
@@ -481,65 +312,46 @@ def _corners(specs: Sequence[Spec]) -> list[Vec]:
     return out
 
 
-def shoe(beam: geom.Beam, landing: Vec, on_axis: Vec, dirs: Sequence[Vec], ups: Sequence[Vec],
-         line: Sequence[Sequence[Vec]]) -> Shoe:
-    """The shoe at a landing, grown along and across over its seats (SHOE_PASSES rounds: a longer shoe may sit
-    lower, which draws the ends back further), each piece slotted round the light line's rows."""
+def shoe(beam: geom.Beam, landing: Vec, on_axis: Vec, dirs: Sequence[Vec], line: Sequence[Sequence[Vec]]) -> Shoe:
+    """The shoe at a landing (the module docstring): SHOE_HALF_ALONG each way along the beam, inside its underside
+    across, each piece slotted round the light line's rows; dirs the arriving branches' directions (foot to top)."""
     fs = features(beam)
     total = project(beam.axis, beam.axis[-1])[0]
     centre, _ = project(beam.axis, landing)
-    half_w = rdims.EDGE_W / 2 + SHOE_MARGIN
+    half_w = rdims.EDGE_W / 2 - SHOE_SET
     c3 = along_3d(beam.axis, project(beam.axis, on_axis)[0], True)
     lo = under_along(beam.axis, c3 - wd.SHOE_HALF_ALONG) - centre
     hi = under_along(beam.axis, c3 + wd.SHOE_HALF_ALONG) - centre
-    c0, c1 = -half_w, half_w
-    held = math.nan
-    for _ in range(SHOE_PASSES):
-        ps = pieces(fs, max(0.0, centre + lo), min(total, centre + hi), c0, c1)
-        bottom = min(min(p.z0, p.z1) for p in ps) - SHOE_T
-        if bottom != held:
-            held = bottom
-            t = fit(landing, dirs, ups, -1.0, bottom)
-            groups, ends_ = _rows(landing, dirs, ups, -1.0, t, bottom)
-            seats = [g[1:] for g in groups]
-            where = [project(beam.axis, c) for c in _corners([x for g in seats for x in g])]
-        before, after = _past_ends(ps, [c for c in _corners([x for g in seats for x in g])
-                                        if abs(c[2] - bottom) <= MIN_LEG])
-        grown = (min(lo, min(a for a, _ in where) - centre - SHOE_MARGIN) - before,
-                 max(hi, max(a for a, _ in where) - centre + SHOE_MARGIN) + after,
-                 min(c0, min(c for _, c in where) - SHOE_MARGIN), max(c1, max(c for _, c in where) + SHOE_MARGIN))
-        if max(abs(g - h) for g, h in zip(grown, (lo, hi, c0, c1))) <= MIN_LEG:
-            break
-        lo, hi, c0, c1 = grown
-    else:
-        raise ValueError("seoul_stadium_wall_forks_ends: the shoe at %r still grows after %d passes"
-                         % (landing, SHOE_PASSES))
-    main = min(ps, key=lambda p: _seg_dist(_plan(landing), p.p0, p.p1))
-    tops = [c for c in _corners([x for g in seats for x in g]) if abs(c[2] - bottom) <= MIN_LEG]
-    over = max([0.0] + [min(_outside(p, c) for p in _bridged(ps)) for c in tops])
-    reach = (_axis_of(beam.axis, centre + lo) - c3, _axis_of(beam.axis, centre + hi) - c3)
+    ps = pieces(fs, max(0.0, centre + lo), min(total, centre + hi), -half_w, half_w)
+    bottom = min(min(p.z0, p.z1) for p in ps) - SHOE_T
     ps = [p._replace(slot=slot(p, line)) for p in ps]
-    seats = [_split(e, u, up, bottom, ps, g) for e, u, up, g in zip(ends_, dirs, ups, seats)]
-    return Shoe(ps, bottom, reach, ends_, seats, _shoe_caps(main, bottom), over)
+    main = min(ps, key=lambda p: _seg_dist(_plan(landing), p.p0, p.p1))
+    d, left, _ = _frame(main)
+    side = 1.0 if sum(-(u[0] * left[0] + u[1] * left[1]) for u in dirs) >= 0 else -1.0
+    c0, c1 = cheek(main, side)
+    k = (landing[0] - main.p0[0]) * d[0] + (landing[1] - main.p0[1]) * d[1]
+    mid = (c0 + c1) / 2
+    anchor = (main.p0[0] + d[0] * k + left[0] * mid, main.p0[1] + d[1] * k + left[1] * mid, bottom)
+    over = max([0.0] + [max(p.c1, -p.c0) - rdims.EDGE_W / 2 for p in ps])
+    reach = (_axis_of(beam.axis, centre + lo) - c3, _axis_of(beam.axis, centre + hi) - c3)
+    return Shoe(ps, bottom, reach, caps(ps, bottom), over, anchor, side, d)
 
 
-def _split(end: Vec, u: Vec, up: Vec, bottom: float, ps: Sequence[Piece], whole: list[Spec]) -> list[Spec]:
-    """A top seat cut either side of the slot of the piece it stands under (seat_spans), else whole."""
-    p = min(ps, key=lambda q: _seg_dist(_plan(end), q.p0, q.p1))
-    spans = seat_spans(end, u, up, p)
-    if spans is None:
-        return whole
-    return [x for a in spans for x in seat(end, u, up, bottom, False, a)]
+def cheek(p: Piece, side: float) -> tuple[float, float]:
+    """A piece's cheek across on one side of its slot (the side's half of a whole piece)."""
+    if side > 0:
+        return (p.slot[1] if p.slot is not None else 0.0), p.c1
+    return p.c0, (p.slot[0] if p.slot is not None else 0.0)
 
 
-def _past_ends(ps: Sequence[Piece], tops: Sequence[Vec]) -> tuple[float, float]:
-    """How far a seat's level face reaches before the first piece's start and past the last piece's end, each along
-    that piece's own line (the beam's axis turns at its stations, so its projection can fall short there)."""
-    first, last = ps[0], ps[-1]
-    df, dl = _unit2(first), _unit2(last)
-    before = max([0.0] + [-((c[0] - first.p0[0]) * df[0] + (c[1] - first.p0[1]) * df[1]) for c in tops])
-    after = max([0.0] + [(c[0] - last.p1[0]) * dl[0] + (c[1] - last.p1[1]) * dl[1] for c in tops])
-    return before, after
+def cheek_past(sh: Shoe, points: Sequence[Sequence[float]]) -> float:
+    """How far plan points stand outside the shoe's cheeks on its branches' side (its pieces reaching across their
+    reveals, as _bridged), 0 when every point is under one."""
+    worst = 0.0
+    for c in points:
+        worst = max(worst, min(_outside(p._replace(c0=cheek(p, sh.side)[0], c1=cheek(p, sh.side)[1]), c)
+                               for p in _bridged(sh.pieces)))
+    return worst
 
 
 def _bridged(ps: Sequence[Piece]) -> list[Piece]:
@@ -598,16 +410,21 @@ def _seg_dist(p: Vec2, a: Vec2, b: Vec2) -> float:
     return math.dist(p, (a[0] + d[0] * k, a[1] + d[1] * k))
 
 
-def _shoe_caps(p: Piece, bottom: float) -> list[geom.Cap]:
-    """Four brass caps on the main piece's two long sides, one bolt diameter in from its ends, half way up."""
-    d = tr.unit((p.p1[0] - p.p0[0], p.p1[1] - p.p0[1], 0.0))
-    left = (-d[1], d[0], 0.0)
-    z = (bottom + min(p.z0, p.z1)) / 2
-    length = math.dist(p.p0, p.p1)
+def caps(ps: Sequence[Piece], bottom: float) -> list[geom.Cap]:
+    """Four brass caps on the shoe's bottom, square to it (axis down), two at each end: on the outermost piece at
+    least CAP_ROOM long, one diameter in from its outer end and from its sides, each on a cheek."""
     out = []
-    for i, j in geom.CORNER_SIGNS:
-        k = length / 2 + i * max(0.0, length / 2 - geom.BOLT_D)
-        across = (p.c1 if j > 0 else p.c0) + j * geom.BOLT_H / 2
-        c = (p.p0[0] + d[0] * k + left[0] * across, p.p0[1] + d[1] * k + left[1] * across, z)
-        out.append(geom.Cap(c, tr.scale(left, j), geom.BOLT_D, geom.BOLT_H))
+    for order, first in ((list(ps), True), (list(ps)[::-1], False)):
+        p = next((q for q in order if _frame(q)[2] >= CAP_ROOM), None)
+        if p is None:
+            raise ValueError("seoul_stadium_wall_forks_ends: no shoe piece is %.2f long for its end caps" % CAP_ROOM)
+        d, left, n = _frame(p)
+        k = SHOE_BOLT_D if first else n - SHOE_BOLT_D
+        for across in (p.c0 + SHOE_BOLT_D, p.c1 - SHOE_BOLT_D):
+            if p.slot is not None and p.slot[0] < across + SHOE_BOLT_D / 2 and across - SHOE_BOLT_D / 2 < p.slot[1]:
+                raise ValueError("seoul_stadium_wall_forks_ends: a cap %.3f across reaches the slot %r" % (across,
+                                                                                                         p.slot))
+            c = (p.p0[0] + d[0] * k + left[0] * across, p.p0[1] + d[1] * k + left[1] * across,
+                 bottom - SHOE_BOLT_H / 2)
+            out.append(geom.Cap(c, DOWN, SHOE_BOLT_D, SHOE_BOLT_H))
     return out
