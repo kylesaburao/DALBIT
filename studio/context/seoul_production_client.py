@@ -2,7 +2,9 @@
 """Seoul 2100 (brief 42): the production section's client table (SeoulShowPlan.Production), s3's.
 
 client(ctx, tables) -> dict: Names, Fixtures rows, Zones, HeadLimits, HeadRest, SoundPoints, Spots, ArchDomains
-(the LED strip runs as the Room module's architecture domains, the Production table's rows as they are) and LaserBeams
+(the venue's runs as the Room module's architecture domains, through seoul_show_runs.client_domains: the Production
+table's rows as they are, the LED strip runs, then the Stadium table's, the wall's fork show lines (brief 56 item 17),
+so SeoulRoom drives them as it drives the rig's, after the towers' by their group) and LaserBeams
 (a laser's fan of beams, seoul_production_fixtures.LASER["BEAMS"]), LaserWall {R, Z}: the first inner wall's plan
 radius and top height (the concourse roof's fascia, STADIUM_PLACEHOLDER_M's washR and washZ1), the lowest a laser's beam may
 aim at (LaserScan.lowest), Rings: every Rig.Rings band
@@ -29,6 +31,7 @@ SP = runpy.run_path(str(Path(__file__).resolve().parent / "seoul_production.py")
  _plan_azimuth) = (
     SP[k] for k in ("NAMES", "FAMILY", "GROUP", "ZONE", "AVATAR_H", "ARRIVAL_AZIMUTH", "SECTOR_COUNT", "_tables", "_r",
                     "_v", "_xyz", "_tuple", "_mean", "_plan_azimuth"))
+SHOW_RUNS = SP["SHOW_RUNS"]                     # the venue's run contract (seoul_show_runs.py)
 
 TOPOLOGY = dict(Surface="surface", Volume="volume")  # ShowNames.Topology's values used here
 NO_PARENT = ""       # a zone's ParentId when it has no parent
@@ -209,6 +212,7 @@ def client(ctx, tables):
                         PanAcceleration=math.radians(ACCEL_DEG), TiltAcceleration=math.radians(ACCEL_DEG)),
         HeadRest=dict(Pan=0, Tilt=-quarter),
         SoundPoints=[dict(p, Position=_xyz(p["Position"])) for p in prod["SoundPoints"]],
-        Spots=_client_spots(prod["Spots"]), ArchDomains=prod["ArchDomains"], LaserBeams=FIXTURES.LASER["BEAMS"],
+        Spots=_client_spots(prod["Spots"]), ArchDomains=SHOW_RUNS["client_domains"](prod, SP["_stadium"](ctx)),
+        LaserBeams=FIXTURES.LASER["BEAMS"],
         LaserWall=dict(R=_r(SP["_stadium_value"](ctx, "washR")), Z=_r(SP["_stadium_value"](ctx, "washZ1"))),
         Rings=_client_rings(prod), Pylons=_client_pylons(prod), Anchors=_anchors(ctx, prod))

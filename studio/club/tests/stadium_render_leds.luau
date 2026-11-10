@@ -51,7 +51,7 @@ K.localPlayer:SetAttribute(K.Kit.House.ReduceMotion, false)
 
 check(K.SN.ShowDomain == K.SeoulNames.Attr.ShowDomain, "StadiumStrips' ShowDomain is SeoulNames'")
 check(K.SN.ShowSample == K.SeoulNames.Attr.ShowSample, "StadiumStrips' ShowSample is SeoulNames'")
-check(#K.rigRuns == #K.SeoulShowPlan.Production.ArchDomains, `every rig run is tagged ({#K.rigRuns})`)
+check(#K.rigRuns == #K.SeoulPlan.Production.ArchDomains, `every rig run is tagged ({#K.rigRuns})`)
 
 check(#K.strips > 0 and type(K.strips[1].built) == "number", `the rig's strips ({#K.strips})`)
 check(#K.bars == 24 and type(K.bars[1].built) == "number", `the rig's bars' lenses ({#K.bars})`)
@@ -431,8 +431,8 @@ local function staffCueChecks()
 	end
 end
 staffCueChecks()
--- the stadium's tower lines have no parts in this rig, so their fixtures are the one thing StadiumStrips says
-local TOWER_GAP = `{#K.SeoulShowPlan.Towers.ArchDomains} of `
+-- the tower lines and the wall's fork runs have no parts in this rig, so their fixtures are all StadiumStrips says
+local TOWER_GAP = `{#K.SeoulShowPlan.Towers.ArchDomains + #K.SeoulPlan.Stadium.Show.Runs} of `
 local noWarn = true
 for _, message in K.Mock.warnings do
 	local towerGap = string.find(message, TOWER_GAP, 1, true) ~= nil

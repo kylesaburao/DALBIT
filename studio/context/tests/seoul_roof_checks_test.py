@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_roof_checks.py (the stadium roof's whole-section checks): each pure check on
 fake rows written through seoul_rows, a violating and a passing case each (the exact distance, the clearance rules,
+the wall's fork family's exception (brief 56 items 21 and 40: the rows' classes, the shoes' contact, the rib and
+tower-edge clearances, the fork lines only when a fork row is near),
 the terraces' headroom, the towers' outlines and slot, coplanar faces and interpenetration, the budget, the heights,
 the Lowest, the flags, the rows' owners from the section's MODULE_ROWS), then checks(ctx, ...) on the real archive: with no Roof row every line
 passes, and with one fake member over the stage the lines run against the real Stadium, Production and Towers rows.
@@ -20,6 +22,8 @@ sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_checks as rc  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
+import seoul_roof_edges as edges  # noqa: E402
+import seoul_roof_fork_rules as fr  # noqa: E402
 import seoul_rows as sr  # noqa: E402
 
 OAK, GLOW, BRASS = sr.FINISH_PALETTE + dims.OAK, sr.FINISH_PALETTE + dims.GLOW, sr.FINISH_PALETTE + dims.BRASS
@@ -125,6 +129,94 @@ def test_clearance():
     exposed_in = box((50, 0, 9.5), (4, 4, 4), owner="Production", tag=rc.PEER_EXPOSED)
     check(not passes(rc.clearance_lines([loose], [exposed_in], V), rc.LBL_EXPOSED)[0], "an exposed member 0.5 off fails")
     check(all(ok for ok, _ in rc.clearance_lines([], [near_drum], V)), "no Roof row: every clearance line passes")
+
+
+FORK_PREFIX = "WallFork"   # a test family's model-name prefix
+C_BRANCH, C_SHOE, C_PLATE = "branch", "shoe", "packed_plate"   # test Meta components
+FAMILY = fr.Family((FORK_PREFIX,), C_SHOE, 8.0, 4.0)
+VF = V._replace(rib=FAMILY.rib, tower_edge=FAMILY.tower_edge, reveal=edges.LINE_REVEAL)
+
+
+def test_fork_classes():
+    roles = rc.ROOF_ROLES
+    check(fr.roof_class(edges.H_MOUTH, edges.C_BEAM, roles) == fr.ROOF_MOUTH_BEAM
+          and fr.roof_class(edges.H_MOUTH, edges.C_SPRINGER, roles) == fr.ROOF_MOUTH_BEAM
+          and fr.roof_class(edges.H_MOUTH, edges.C_LINE, roles) == fr.ROOF_MOUTH_TRIM
+          and fr.roof_class(edges.H_MOUTH, edges.C_UPLIGHT, roles) == fr.ROOF_MOUTH_TRIM
+          and fr.roof_class(edges.H_TOWER, edges.C_TOWER_EDGE, roles) == fr.ROOF_TOWER_EDGE
+          and fr.roof_class("rib", edges.C_BEAM, roles) == "",
+          "a Roof row's class by its house id's role and its component (the mouth's beam and its trim)")
+    check(fr.in_family(FAMILY, ["Chunk", FORK_PREFIX + "1"], C_SHOE) == fr.PEER_FORK_SHOE
+          and fr.in_family(FAMILY, [FORK_PREFIX + "1"], C_PLATE) == fr.PEER_FORK
+          and fr.in_family(FAMILY, [FORK_PREFIX + "1"], C_BRANCH) == fr.PEER_FORK,
+          "a family row's class: a shoe, or any other (a packed plate too; under a chunk model too)")
+    check(fr.in_family(FAMILY, ["Drum"], C_SHOE) == "", "a row in another model is not in the family")
+    w = sr.RowWriter()
+    top = w.model(FORK_PREFIX + "Mouth1")
+    chunk = w.model("Chunk1", parent=top)
+    drum = w.model("Drum")
+    for comp, model in ((C_SHOE, chunk), (C_BRANCH, top), (C_BRANCH, drum)):
+        meta = w.meta("house.stadium.wall.001", "stadium", comp, "Stadium")
+        w.box(0, 0, 0, 1, 1, 1, finish=OAK, meta=meta, model=model)
+    region = (-10.0, -10.0, -10.0, 10.0, 10.0, 10.0)
+    got = rc.peer_solids(w.tables(), rc.STADIUM, lambda _: rc.PEER_DRUM, region, 1.0, (), FAMILY)
+    check([x.tag for x in got] == [fr.PEER_FORK_SHOE, fr.PEER_FORK, rc.PEER_DRUM], "peer_solids classes the family's "
+          "rows and leaves the others to tag_of: %s" % [x.tag for x in got])
+    got = rc.peer_solids(w.tables(), rc.STADIUM, lambda _: rc.PEER_DRUM, region, 1.0, ())
+    check(all(x.tag == rc.PEER_DRUM for x in got), "without the family every row is the drum's")
+    w = sr.RowWriter()
+    for role, comp in ((edges.H_MOUTH, edges.C_BEAM), (edges.H_MOUTH, edges.C_LINE_FILL),
+                       (edges.H_TOWER, edges.C_TOWER_EDGE), ("rib", edges.C_BEAM)):
+        w.box(0, 0, 0, 1, 1, 1, finish=OAK, meta=w.meta(edges.HOUSE_ID % (role, 1), "roof", comp, "Roof"), model=0)
+    check(rc.roof_tags(w.tables()) == {1: fr.ROOF_MOUTH_BEAM, 2: fr.ROOF_MOUTH_TRIM, 3: fr.ROOF_TOWER_EDGE},
+          "roof_tags reads the edges' roles and components")
+    forks = type("Forks", (), {"FAMILY": type("F", (), {"MODEL_PREFIX": FORK_PREFIX, "TOP_SHOE": C_SHOE}),
+                               "RIB_CLEAR": "rib", "TOWER_EDGE_CLEAR": "edge",
+                               "fork_clearances": staticmethod(lambda ctx: {"rib": 7.5, "edge": 4.25})})
+    got = fr.family(forks, None)
+    check(got.models == (FORK_PREFIX,) and got.shoe == C_SHOE and got.rib == 7.5 and got.tower_edge == 4.25,
+          "family reads the forks module's FAMILY and fork_clearances: %s" % (got,))
+
+
+def test_fork_clearance():
+    mouth = box((0, 0, 100), (4, 4, 4), tag=fr.ROOF_MOUTH_BEAM)
+    trim = box((20, 0, 100), (4, 4, 4), tag=fr.ROOF_MOUTH_TRIM)
+    edge = box((50, 0, 100), (4, 4, 4), tag=fr.ROOF_TOWER_EDGE)
+    rib = box((-50, 0, 100), (4, 4, 4))
+
+    def peer(c, tag):
+        return box(c, (4, 4, 4), owner=rc.STADIUM, tag=tag)
+
+    ok, msg = passes(rc.clearance_lines([mouth], [peer((0, 0, 96), fr.PEER_FORK_SHOE)], VF), fr.LBL_SHOE)
+    check(ok, "a top shoe touching a mouth edge beam passes: " + msg)
+    check(not passes(rc.clearance_lines([mouth], [peer((0, 0, 97), fr.PEER_FORK_SHOE)], VF), fr.LBL_SHOE)[0],
+          "a top shoe 1 into the beam fails")
+    ok, msg = passes(rc.clearance_lines([mouth], [peer((0, 0, 95.98), fr.PEER_FORK)], VF), fr.LBL_MOUTH)
+    check(ok, "a branch 0.02 off the beam passes: " + msg)
+    check(not passes(rc.clearance_lines([mouth], [peer((0, 0, 95.995), fr.PEER_FORK)], VF), fr.LBL_MOUTH)[0],
+          "a branch 0.005 off the beam fails: its gap must exceed JOINT_TOL (only the shoes may touch)")
+    check(not passes(rc.clearance_lines([trim], [peer((20, 0, 96), fr.PEER_FORK)], VF), fr.LBL_MOUTH)[0],
+          "a branch touching a mouth's housing fails")
+    ok, msg = passes(rc.clearance_lines([trim], [peer((20, 0, 95.98), fr.PEER_FORK_SHOE)], VF), fr.LBL_SHOE_TRIM)
+    check(ok, "a shoe the line's reveal off a mouth's light line passes: " + msg)
+    check(not passes(rc.clearance_lines([trim], [peer((20, 0, 96), fr.PEER_FORK_SHOE)], VF), fr.LBL_SHOE_TRIM)[0],
+          "a shoe touching a mouth's light line fails")
+    short = edges.LINE_REVEAL - 2 * edges.FIT_TOL   # past the rows' rounding, still over JOINT_TOL
+    check(not passes(rc.clearance_lines([trim], [peer((20, 0, 96 - short), fr.PEER_FORK_SHOE)], VF),
+                     fr.LBL_SHOE_TRIM)[0], "a shoe %g off a mouth's light line fails: the reveal's only slack is the "
+          "rows' rounding (FIT_TOL)" % short)
+    check(passes(rc.clearance_lines([rib], [peer((-50, 0, 87), fr.PEER_FORK)], VF), fr.LBL_RIB)[0],
+          "a branch 9 under a rib passes the rib clearance 8")
+    check(not passes(rc.clearance_lines([rib], [peer((-50, 0, 89), fr.PEER_FORK_SHOE)], VF), fr.LBL_RIB)[0],
+          "a shoe 7 under a rib fails it")
+    check(passes(rc.clearance_lines([edge], [peer((50, 0, 91), fr.PEER_FORK)], VF), fr.LBL_TOWER_EDGE)[0],
+          "a branch 5 under a tower edge passes the tower-edge clearance 4")
+    check(not passes(rc.clearance_lines([edge], [peer((50, 0, 93), fr.PEER_FORK)], VF), fr.LBL_TOWER_EDGE)[0],
+          "a branch 3 under a tower edge fails")
+    ok, msg = passes(rc.clearance_lines([rib], [peer((-50, 0, 87), rc.PEER_DRUM)], VF), rc.LBL_DRUM)
+    check(not ok, "a drum row 9 under the roof still keeps OPEN_BAND_MIN: " + msg)
+    lines = rc.clearance_lines([rib], [peer((-50, 0, 50), rc.PEER_DRUM)], VF)
+    check(not any(label in msg for _, msg in lines for label in fr.LABELS), "no fork row near: no fork lines")
 
 
 def test_terraces():
@@ -291,6 +383,8 @@ def test_real(plan, ctx):
 def main():
     test_distance()
     test_clearance()
+    test_fork_classes()
+    test_fork_clearance()
     test_terraces()
     test_towers()
     test_overlap()
