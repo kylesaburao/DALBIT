@@ -14,9 +14,9 @@ side of it, the plate's own ends; seoul_stadium_wall_forks.fork_bearings) and mi
 
 The show lines (seoul_stadium_wall_strips, Tower white, one strip a sample):
 - RING_LINE (item 55): under the ring beam's centre, seoul_stadium_wall_lines.LINE_W across and LINE_T deep, one strip
-  per facet piece, from pier face to pier face (inside the bay lines' rays elsewhere) and stopping wherever the arch
-  beam comes within the line's depth of the ring beam's underside. A warm Kit.Light.Soffit on the ring beam's oak,
-  facing down, every light_every facets, keeps the warm wash on the oak below (item 60).
+  per facet piece, from pier face to pier face (a fork saddle's faces too; inside the bay lines' rays elsewhere) and
+  stopping wherever the arch beam comes within the line's depth of the ring beam's underside. A warm Kit.Light.Soffit
+  on the ring beam's oak, facing down, every light_every facets, keeps the warm wash on the oak below (item 60).
 - ARCH_LINE (item 56): under the arch beam's underside, seoul_stadium_wall_lines.BAND_H across centred in its depth and
   LINE_T deep, one strip per facet, inside the springs' rays.
 
@@ -25,6 +25,7 @@ API
 - light_every(plan) -> int: a Kit.Light.Soffit on the ring beam's oak every this many facets.
 - is_pier_line(deg) -> bool: deg is one of seoul_stadium_wall_dims.pier_bearings().
 - fork_bearings(ctx) -> the bearings a fork stands on (seoul_stadium_wall_forks', loaded where it is read).
+- fork_saddles(ctx, plan) -> the fork bearings a fork saddle carries (seoul_stadium_wall_piers builds it).
 - arch_beam_span(plan, fr, k) -> (s0, s1) or None: the arch beam's stretch on facet k (Frame(k, R_IN) places).
 
 Units: archive metres and degrees (seoul_stadium_wall.Plan).
@@ -63,6 +64,27 @@ def fork_bearings(ctx: Any) -> tuple[float, ...]:
     import seoul_stadium_wall_forks as forks  # loaded here: the forks read the roof, which this module need not
 
     return forks.fork_bearings(ctx)
+
+
+def fork_saddles(ctx: Any, plan: wall.Plan) -> tuple[float, ...]:
+    """The fork bearings a bronze fork saddle carries (seoul_stadium_wall_piers): a fork's whose pier row is
+    KIND_NONE while the arch beam's top at the bearing (the row's foot, the merge rule's own measure) stays more than
+    seoul_stadium_drum.MIN_PIECE under the ring beam's underside, so neither a pier head nor the arch beam is under
+    its plate."""
+    forks = fork_bearings(ctx)
+    return tuple(p.bearing for p in plan.table if p.kind == grid.KIND_NONE
+                 and any(abs(wall.stadium.wrap(p.bearing - f)) < grid.ANGLE_EPS for f in forks)
+                 and plan.ring_z[0] - plan.m(p.foot) > drum.MIN_PIECE)
+
+
+def saddle_corners(plan: wall.Plan, deg: float, half: float) -> list[tuple[int, list[Point]]]:
+    """A saddle's corners on each facet beside bearing deg (k, archive points): its side `half` across the bearing at
+    the ring beam's inner and outer faces. Square to each facet, a saddle reaches its farthest of them along it, so it
+    covers its width over the beam's depth (seoul_stadium_wall_piers builds it; the ring line stops at that face)."""
+    sin_h = math.sin(drum.HALF_FACET)
+    reach = (plan.ring_a[0] / COS_H - half * sin_h, plan.ring_a[1] / COS_H + half * sin_h)
+    j = round((deg - dims.RING_PHASE) / drum.FACET_DEG)
+    return [(k, [wall.at(deg, t, r) for r in reach]) for k, t in ((j - 1, -half), (j, half))]
 
 
 def is_pier_line(deg: float) -> bool:
@@ -162,11 +184,17 @@ def _arch_reach(plan: wall.Plan, k: int, floor: float) -> Optional[tuple[float, 
     return wall.along(k, fr.at(lo, 0.0)), wall.along(k, fr.at(hi, 0.0))
 
 
-def _line_ends(plan: wall.Plan, k: int) -> Ends:
-    """The ring beam's light line on facet k: from pier face to pier face, mitred on other bay lines."""
+def _line_ends(plan: wall.Plan, k: int, saddles: tuple[float, ...]) -> Ends:
+    """The ring beam's light line on facet k: from pier face to pier face, or a fork saddle's face, mitred on other
+    bay lines."""
     out = []
     for j, sign in ((k, 1.0), (k + 1, -1.0)):
         deg = drum.theta(j)
+        if any(abs(wall.stadium.wrap(deg - b)) < grid.ANGLE_EPS for b in saddles):
+            corners = dict(saddle_corners(plan, deg, plan.m(wdims.BASE_HALF_ALONG)))
+            places = [wall.along(k, p) for p in corners[j - 1 if sign < 0 else j]]
+            out.append(wall.perp_line(k, max(places) if sign > 0 else min(places)))
+            continue
         pier = plan.pier_at(deg)
         under = pier is not None and pier.kind != grid.KIND_ARRIVAL
         out.append(wall.offset_line(deg, sign * plan.w / 2 if under else 0.0))
@@ -178,12 +206,12 @@ def _line_span(k: int, band: tuple[float, float], ends: Ends) -> tuple[float, fl
     return max(_s(k, a, ends[0]) for a in band), min(_s(k, a, ends[1]) for a in band)
 
 
-def _ring_line(ctx: Any, rec: wall.Record, plan: wall.Plan, k: int) -> None:
+def _ring_line(ctx: Any, rec: wall.Record, plan: wall.Plan, k: int, saddles: tuple[float, ...]) -> None:
     a0, a1 = plan.ring_a
     centre = (a0 + a1) / 2
     band = (centre - plan.line_w / 2, centre + plan.line_w / 2)
     z = (plan.ring_z[0] - plan.line_t, plan.ring_z[0])
-    s0, s1 = _line_span(k, band, _line_ends(plan, k))
+    s0, s1 = _line_span(k, band, _line_ends(plan, k, saddles))
     pieces = [(s0, s1)]
     gap = _arch_reach(plan, k, z[0])
     if gap is not None:
@@ -210,6 +238,7 @@ def _ring(ctx: Any, rec: wall.Record, plan: wall.Plan) -> None:
     counters = [0] * wall.SHINGLE_COURSES
     r = (plan.ring_a[0] / COS_H, plan.ring_a[1] / COS_H)
     forks = fork_bearings(ctx)
+    saddles = fork_saddles(ctx, plan)
     for k in range(dims.RING_FACETS):
         sid = wall.HOUSE_ID % (wall.H_RING, k + 1)
         model = rec.model(drum.theta(k) + drum.FACET_DEG / 2)
@@ -221,7 +250,7 @@ def _ring(ctx: Any, rec: wall.Record, plan: wall.Plan) -> None:
             rec.lights += 1
         _core(ctx, rec, plan, k, r, plan.ring_z, sid)
         _cap(ctx, rec, plan, k, counters, forks)
-        _ring_line(ctx, rec, plan, k)
+        _ring_line(ctx, rec, plan, k, saddles)
 
 
 # --- the joint beams -------------------------------------------------------------------------------------------------

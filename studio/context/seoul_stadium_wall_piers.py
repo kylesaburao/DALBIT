@@ -20,8 +20,15 @@ A pier, on its bearing's frame (t across, r out), PIER_W across and PIER_D deep:
   ring beam's top, and an oak tie (halves round a core) spans from the ring beam's outer face to the pier's inner
   face over the ring beam's height.
 
+A fork saddle (brief 56 item 67): where a fork stands over a bearing whose pier is not built (KIND_NONE) and the arch
+beam's top stays under the ring beam's underside there (seoul_stadium_wall_beams.fork_saddles), a bronze saddle fills
+from the beam's sloping top to the ring beam's underside over the ring beam's depth, the fork's bearing plate's length
+(seoul_stadium_wall_dims.BASE_HALF_ALONG either side of the bearing) along it, so the plate bears on the arch beam.
+Its Meta id is H_FORK_SADDLE with its pier's number, its component C_FORK_SADDLE.
+
 API
-- build(ctx, rec, plan): every pier's rows; rec.piers maps each built bearing to its kind.
+- build(ctx, rec, plan): every pier's rows and every fork saddle's; rec.piers maps each built bearing to its kind and
+  rec.saddles each fork saddle's bearing to its parts.
 
 Units: archive metres and degrees (seoul_stadium_wall.Plan).
 """
@@ -36,6 +43,8 @@ import seoul_stadium_dims as dims
 import seoul_stadium_drum as drum
 import seoul_stadium_geom as geom
 import seoul_stadium_wall as wall
+import seoul_stadium_wall_beams as beams
+import seoul_stadium_wall_dims as wdims
 import seoul_stadium_wall_grid as grid
 
 Span = tuple[float, float]
@@ -169,27 +178,25 @@ def _arch_tops(plan: wall.Plan, k: int, s: Span) -> Optional[list[float]]:
     return [min(za + (zb - za) * (x - sa) / (sb - sa) + plan.arch_h, plan.ring_z[0]) for x in s]
 
 
-def _saddle_spans(plan: wall.Plan, deg: float) -> list[tuple[int, Span]]:
-    """Each facet's stretch (Frame(k, R_IN) places) under an arch pier's shoe: from the bay line to the shoe's side,
-    its farthest over the beam's depth."""
-    half = plan.w / 2 + plan.margin
-    reach = (plan.ring_a[0] / COS_H - half * SIN_H, plan.ring_a[1] / COS_H + half * SIN_H)
-    j = round((deg - dims.RING_PHASE) / drum.FACET_DEG)
+def _saddle_spans(plan: wall.Plan, deg: float, half: float) -> list[tuple[int, Span]]:
+    """Each facet's stretch (Frame(k, R_IN) places) under a saddle `half` either side of bearing deg: from the bay
+    line to the saddle's side, its farthest over the beam's depth."""
     out = []
-    for k, t in ((j - 1, -half), (j, half)):
+    for n, (k, pts) in enumerate(beams.saddle_corners(plan, deg, half)):
         fr = drum.Frame(k % dims.RING_FACETS, drum.R_IN)
-        places = [(p[0] - fr.o[0]) * fr.t[0] + (p[1] - fr.o[1]) * fr.t[1] for p in (wall.at(deg, t, r) for r in reach)]
-        out.append((k, (min(places), fr.length) if k < j else (0.0, max(places))))
+        places = [(p[0] - fr.o[0]) * fr.t[0] + (p[1] - fr.o[1]) * fr.t[1] for p in pts]
+        out.append((k, (min(places), fr.length) if n == 0 else (0.0, max(places))))
     return out
 
 
-def _saddle(ctx: Any, rec: wall.Record, plan: wall.Plan, deg: float, sid: str, model: int) -> float:
-    """The bronze saddle under an arch pier's shoe, between the sloping arch beam's top and the shoe's level
-    underside; returns that underside (the beam's highest top under the shoe)."""
-    sides = [(k, s, _arch_tops(plan, k, s)) for k, s in _saddle_spans(plan, deg)]
-    zb = max(z for _, _, tops in sides if tops is not None for z in tops)
-    st = rec.style(wall.BRONZE, wall.LOCKED, sid, wall.C_SADDLE, model)
+def _saddle(ctx: Any, rec: wall.Record, plan: wall.Plan, deg: float, half: float, ceiling: Optional[float],
+            st: drum.Style) -> float:
+    """A bronze saddle `half` either side of bearing deg over the ring beam's depth, between the sloping arch beam's
+    top and a level top: `ceiling`, or the beam's highest top under it when None. Returns that top."""
+    sides = [(k, s, _arch_tops(plan, k, s)) for k, s in _saddle_spans(plan, deg, half)]
+    zb = max(z for _, _, tops in sides if tops is not None for z in tops) if ceiling is None else ceiling
     base = drum.R_IN * COS_H
+    component = wall.C_SADDLE if ceiling is None else wall.C_FORK_SADDLE
     for k, s, tops in sides:
         if tops is None or zb - min(tops) < drum.MIN_PIECE:
             continue
@@ -199,8 +206,18 @@ def _saddle(ctx: Any, rec: wall.Record, plan: wall.Plan, deg: float, sid: str, m
         pieces = [p for t in geom.strip_fill(poly) for p in geom.trapezoid_pieces(t)]
         drum.plane_pieces(ctx, rec, drum.Frame(k % dims.RING_FACETS, drum.R_IN), pieces, plan.ring_a[0] - base,
                           plan.ring_a[1] - base, st)
-        wall.note(rec, before, wall.C_SADDLE)
+        wall.note(rec, before, component)
     return zb
+
+
+def _fork_saddle(ctx: Any, rec: wall.Record, plan: wall.Plan, p: grid.Pier, number: int) -> None:
+    """The bronze fork saddle under a fork's bearing plate where no pier stands (beams.fork_saddles): between the arch
+    beam's top and the ring beam's underside, the plate's length (BASE_HALF_ALONG either side) along the bearing."""
+    model = rec.model(p.bearing)
+    st = rec.style(wall.BRONZE, wall.LOCKED, wall.HOUSE_ID % (wall.H_FORK_SADDLE, number), wall.C_FORK_SADDLE, model)
+    before = len(rec.parts)
+    _saddle(ctx, rec, plan, p.bearing, plan.m(wdims.BASE_HALF_ALONG), plan.ring_z[0], st)
+    rec.saddles[p.bearing] = rec.parts[before:]
 
 
 def _pier(ctx: Any, rec: wall.Record, plan: wall.Plan, p: grid.Pier, number: int) -> None:
@@ -211,7 +228,8 @@ def _pier(ctx: Any, rec: wall.Record, plan: wall.Plan, p: grid.Pier, number: int
     r = plan.arrival_r if arrival else plan.pier_r
     foot = plan.m(p.foot)
     if p.kind == grid.KIND_ARCH:
-        foot = _saddle(ctx, rec, plan, deg, sid, model)
+        foot = _saddle(ctx, rec, plan, deg, plan.w / 2 + plan.margin, None,
+                       rec.style(wall.BRONZE, wall.LOCKED, sid, wall.C_SADDLE, model))
     _shoe(ctx, rec, plan, deg, r, foot, 0.0 if arrival else plan.margin, sid, model)
     top = plan.ring_z[1] if arrival else plan.ring_z[0]
     _shaft(ctx, rec, plan, deg, r, (foot + plan.shoe_h, top), sid, model)
@@ -223,6 +241,9 @@ def _pier(ctx: Any, rec: wall.Record, plan: wall.Plan, p: grid.Pier, number: int
 
 
 def build(ctx: Any, rec: wall.Record, plan: wall.Plan) -> None:
+    saddles = beams.fork_saddles(ctx, plan)
     for n, p in enumerate(plan.table, start=1):
         if p.kind in grid.BUILT_KINDS:
             _pier(ctx, rec, plan, p, n)
+        elif any(abs(wall.stadium.wrap(p.bearing - b)) < grid.ANGLE_EPS for b in saddles):
+            _fork_saddle(ctx, rec, plan, p, n)
