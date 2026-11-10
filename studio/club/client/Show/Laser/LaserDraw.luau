@@ -99,7 +99,7 @@ export type Layer = {
 	colour: LaserNames.Colour,
 	bright: number,
 	index: number,
-	-- whether each member lights its fan's middle beam alone (a calm layer, brief 55 item 9)
+	-- whether each member lights its fan's middle beam alone (a calm layer, brief 55 item 9; a roof hero, item 25)
 	oneBeam: boolean,
 }
 -- one stretch of a track's plan, [startBeat, endBeat) over SectionMap bars startBar .. endBar: its layers (hero, a drop's
