@@ -9,7 +9,9 @@ On made-up line models in a row writer (no plan core): publish gives the runs pr
 domain a stadium path of its strips; add publishes only the ring roles, into WallLineDomains and Show, and {} with
 none; line_checks passes on a complete role and names the absent roles PENDING; it fails a role short of its runs,
 a strip not Tower white, a sampleCount off its strips, a run whose Show model is another model and a part outside a
-run carrying its ShowDomain; checks reads the Towers' table. Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
+run carrying its ShowDomain; checks reads the Towers' table; loaded by runpy and merged through
+seoul_towers.merge_module after a tower lines' Show, the ring runs follow the tower runs and their domains stay apart.
+Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -152,10 +154,43 @@ def test_towers() -> None:
           "checks pass on the Towers' table (%s)" % [m for ok, m in got if not ok])
 
 
+def test_towers_hook() -> None:
+    """The module as seoul_towers loads it (runpy, add called positionally on the section's writer), merged through
+    seoul_towers.merge_module onto a section whose tower lines already gave a Show and ArchDomains."""
+    import runpy
+
+    import seoul_towers
+
+    path = os.path.join(os.path.dirname(HERE), "seoul_stadium_wall_line_runs.py")
+    mod = runpy.run_path(path, run_name="notmain")
+    w = rows.RowWriter()
+    tower_run = "house.Gust.outline.001"
+    tower_model = w.model("GustLines")
+    extra: dict[str, Any] = {}
+    bands: dict[str, list[Any]] = {}
+    before = {show_runs.DOMAINS_KEY: [show_runs.stadium_domain(tower_run, 1)], show_runs.SHOW_KEY: {
+        show_runs.SHOW_VENUE: rows.VENUE_ID, show_runs.SHOW_RUNS_KEY: [{show_runs.SHOW_MODEL: tower_model,
+                                                                       show_runs.SHOW_RUN: tower_run}]}}
+    seoul_towers.merge_module(extra, bands, "seoul_towers_lines", before)
+    for role in lines.TOWER_ROLES:
+        for n in range(1, lines.count(role) + 1):
+            emit(w, role, n)
+    seoul_towers.merge_module(extra, bands, "seoul_stadium_wall_line_runs", mod["add"](None, w, []))
+    runs = [r[show_runs.SHOW_RUN] for r in extra[show_runs.SHOW_KEY][show_runs.SHOW_RUNS_KEY]]
+    rings = [i for role in lines.TOWER_ROLES for i in lines.run_ids(role)]
+    check(runs == [tower_run] + rings and [d["id"] for d in extra[show_runs.DOMAINS_KEY]] == [tower_run]
+          and [d["id"] for d in extra[show_runs.WALL_DOMAINS_KEY]] == rings,
+          "merged by seoul_towers: the ring runs after the tower lines' in Show, their domains apart from ArchDomains")
+    got = mod["checks"](None, dict(w.tables(), **extra))
+    check(all(ok for ok, _ in got), "the runpy-loaded checks pass on the merged Towers table (%s)"
+          % [m for ok, m in got if not ok])
+
+
 def main() -> int:
     test_publish()
     test_faults()
     test_towers()
+    test_towers_hook()
     failed = [m for ok, m in results if not ok]
     if failed:
         print("%d FAIL" % len(failed))
