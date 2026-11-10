@@ -140,7 +140,8 @@ class Feature(NamedTuple):
 
 def features(beam: geom.Beam) -> list[Feature]:
     """The underside from the first end face: the end plate's level underside, the springer's sloped underside, each
-    oak length's bottom face (its axis less half the beam's depth along its up), and the far end's two."""
+    oak length's bottom face (its axis less half the beam's depth along its up), and the far end's two (a meeting
+    end has no plate: its end face stands over the springer's foot, seoul_stadium_wall_forks_geom.end_face)."""
     a0, a1 = beam.spring_from
     b0, b1 = beam.spring_to
     f0 = (beam.faces[0][0], beam.faces[0][1], a0[2])
@@ -151,7 +152,8 @@ def features(beam: geom.Beam) -> list[Feature]:
         drop = tr.scale(up, rdims.EDGE_H / 2)
         segs.append((tr.sub(p, drop), tr.sub(q, drop)))
     segs += [(b1, a1), (a1, f1)]
-    return [Feature(p, q, project(beam.axis, p)[0], project(beam.axis, q)[0]) for p, q in segs]
+    return [Feature(p, q, project(beam.axis, p)[0], project(beam.axis, q)[0]) for p, q in segs
+            if math.dist(_plan(p), _plan(q)) > MIN_LEG]
 
 
 def _at(f: Feature, s: float) -> Vec:

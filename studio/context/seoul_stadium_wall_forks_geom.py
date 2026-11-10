@@ -7,7 +7,10 @@ The suite: python3 studio/context/tests/seoul_stadium_wall_forks_geom_test.py
 The layout (survey section 2's method):
 - A mouth's edge beam is its axis polyline from end face to end face: the end face, the first oak length's start,
   every station (the lengths bridged across the reveals), the last length's end and the far end face
-  (seoul_roof_edges.Mouth). A bearing lies under the beam when it falls between the end faces' bearings.
+  (seoul_roof_edges.Mouth). An end face is the end plate's outer face; at a meeting end (the arrival mouth's, where it
+  runs on into its return: a springer and no plate) it is the springer's level end, so nothing of the forks stands
+  under the reveal, the station's core or the return beam past it. A bearing lies under the beam when it falls
+  between the end faces' bearings.
 - A fork stands on every pier bearing under a beam. Its foot is on the ring beam's centre line at its top on the
   pier's bearing. It has a branch toward each neighbouring pier, one pitch along each way. A branch lands on the edge
   beam's underside where the radial at the neighbour's bearing meets the beam's axis (EDGE_H / 2 down along the
@@ -27,7 +30,8 @@ The layout (survey section 2's method):
 
 API
     Frame(root, turn): plan_dir(frame, deg) -> the plan unit vector at an archive bearing; bearing_of(frame, p).
-    beam_of(mouth, key) -> Beam: a seoul_roof_edges.Mouth's axis, stations, end faces and spring undersides.
+    beam_of(mouth, key) -> Beam: a seoul_roof_edges.Mouth's axis, stations, end faces and spring undersides;
+        end_face(end) -> where the beam's rows stop at one of its ends.
     branches(frame, beams, bearings, foot_r, foot_z, pitch) -> (list[Branch], list[Skipped])
     pairs(frame, branches) -> list[Pair]: each crossing pair (through, stopped), its normal, closest points and gap.
     up_of(branches, pairs) -> list[Vec]: each branch's depth axis (its pair's normal; an unpaired branch's level
@@ -43,6 +47,7 @@ import math
 from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_roof_dims as rdims
+import seoul_roof_edges as redges
 import seoul_roof_geom as rgeom
 import seoul_roof_ribs_layout as ribs_layout
 import seoul_stadium_checks as sc
@@ -163,7 +168,7 @@ def _square_to(u: Vec) -> Vec:
 class Beam(NamedTuple):
     key: str                      # the mouth's two tower keys (seoul_roof_edges.MODEL_MOUTH's)
     axis: list[Vec]               # end face, first oak start, stations, last oak end, far end face
-    faces: tuple[Vec, Vec]        # the end faces' centres
+    faces: tuple[Vec, Vec]        # the end faces' centres (end_face)
     stations: list[Vec]
     lengths: list[tuple[Vec, Vec]]
     spring_from: tuple[Vec, Vec]        # each end plate's inner bottom edge's middle: the springer's underside starts
@@ -176,10 +181,21 @@ class Landing(NamedTuple):
     seg: int         # the axis segment it lies under (0 and the last: the springing segments)
 
 
+def end_face(e: Any) -> Vec:
+    """Where the beam's own rows stop at an end (a seoul_roof_edges.EndFrame), at its axis height: the end plate's
+    outer face; at a meeting end (ROLE_MEET, no plate) the springer's level end, the middle of its level wedge's
+    vertical leg (from its top corner u down to its foot f), a reveal short of the station the return runs on from."""
+    if e.role != redges.ROLE_MEET:
+        return e.face
+    top, foot = e.wedges[0].u, e.wedges[0].f
+    return tr.scale(tr.add(top, foot), 0.5)
+
+
 def beam_of(mouth: Any, key: str) -> Beam:
     ends, lengths, joints = mouth.ends, mouth.lengths, mouth.joints
-    axis = [ends[0].face, lengths[0][0]] + [j.at for j in joints] + [lengths[-1][1], ends[1].face]
-    return Beam(key, axis, (ends[0].face, ends[1].face), [j.at for j in joints], list(lengths),
+    faces = (end_face(ends[0]), end_face(ends[1]))
+    axis = [faces[0], lengths[0][0]] + [j.at for j in joints] + [lengths[-1][1], faces[1]]
+    return Beam(key, axis, faces, [j.at for j in joints], list(lengths),
                 (ends[0].wedges[0].f, ends[1].wedges[0].f), (ends[0].wedges[1].f, ends[1].wedges[1].f))
 
 

@@ -7,8 +7,9 @@ the end faces left out, each pair's normal outward and square to both branches, 
 stopped branch's two pieces and fills touching the through branch's side faces and reaching into nothing, the node
 plates, packs, bolt caps and tenon ends where the docstring puts them, and write()'s rows against seoul_rows.corners.
 Then on the real plan core (seoul_roof's shell and edge plan) the survey's counts (survey-report.md section 2: 84
-branches, 42 crossings, the 6 branches past an end face, node gaps 0.04 to 4.29) and every real crossing as rows. Ends
-`ALL PASS` (exit 0) or lists each FAIL (exit 1).
+branches, 42 crossings, the 6 branches past an end face, node gaps from 0.04) with the largest node gap on the arrival
+mouth brief 59 item 4 shapes (SURVEY_GAP), and every real crossing as rows. Ends `ALL PASS` (exit 0) or lists each
+FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 
 import seoul_plan  # noqa: E402
+import seoul_roof_edges as redges  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_wall_dims as wd  # noqa: E402
@@ -34,10 +36,12 @@ FINISH = rows.FINISH_PALETTE + "Oak"
 # the made-up mouth: a level beam on a circle about the origin, its axis CHORDS straight lengths
 FAKE_R, FAKE_Z, FAKE_FOOT_R, FAKE_FOOT_Z = 280.0, 110.0, 250.0, 67.0
 FAKE_FROM, FAKE_TO, CHORDS = 9.0, 51.0, 12
-# the survey (section 2): the branches past an end face, the counts, the node gaps' range
+FAKE_LEVEL_END = 47.9    # a made-up meeting end's springer level end: past the last length's end (47.5), short of 48
+# the survey (section 2): the branches past an end face, the counts, the node gaps' range (its least; its largest on
+# brief 59 item 4's arrival mouth)
 SURVEY_SKIPPED = {(72, 78), (108, 102), (192, 198), (228, 222), (312, 318), (348, 342)}
 SURVEY_BRANCHES, SURVEY_PAIRS = 84, 42
-SURVEY_GAP = (0.041, 4.289)
+SURVEY_GAP = (0.041, 3.677)
 GAP_TOL = 0.1            # studs: the feet stand on the ring beam's vertex line (250.09), the survey's on 250.0
 
 results: list[tuple[bool, str]] = []
@@ -51,10 +55,12 @@ def check(passed: bool, msg: str) -> None:
 class FakeEnd(NamedTuple):
     face: geom.Vec
     wedges: Any
+    role: str = redges.ROLE_EDGE_L
 
 
 class FakeWedge(NamedTuple):
     f: geom.Vec
+    u: geom.Vec = (0.0, 0.0, 0.0)
 
 
 class FakeJoint(NamedTuple):
@@ -67,11 +73,18 @@ class FakeMouth(NamedTuple):
     joints: Any
 
 
-def fake_beam(fr: geom.Frame) -> geom.Beam:
+def fake_beam(fr: geom.Frame, meet: bool = False) -> geom.Beam:
+    """The made-up mouth; meet: its far end a meeting end (its face the station, its springer's level end at
+    FAKE_LEVEL_END)."""
     pts = [geom.at(fr, FAKE_FROM + (FAKE_TO - FAKE_FROM) * k / CHORDS, FAKE_R, FAKE_Z) for k in range(CHORDS + 1)]
     lengths = [(pts[0], pts[1])] + [(pts[k], pts[k + 1]) for k in range(1, CHORDS - 1)] + [(pts[-2], pts[-1])]
-    ends = [FakeEnd(pts[0], (FakeWedge(pts[0]), FakeWedge(pts[0]))),
-            FakeEnd(pts[-1], (FakeWedge(pts[-1]), FakeWedge(pts[-1])))]
+    far = FakeEnd(pts[-1], (FakeWedge(pts[-1]), FakeWedge(pts[-1])))
+    if meet:
+        level = geom.at(fr, FAKE_LEVEL_END, FAKE_R, FAKE_Z)
+        half = (0.0, 0.0, geom.rdims.EDGE_H / 2)
+        foot = FakeWedge(tr.sub(level, half), tr.add(level, half))
+        far = FakeEnd(pts[-1], (foot, foot), redges.ROLE_MEET)
+    ends = [FakeEnd(pts[0], (FakeWedge(pts[0]), FakeWedge(pts[0]))), far]
     mouth = FakeMouth(ends, lengths[1:-1], [FakeJoint(p) for p in pts[2:-2]])
     return geom.beam_of(mouth, "Fake")
 
@@ -128,6 +141,13 @@ def test_fake() -> None:
           "made-up mouth: a branch each way between neighbouring piers under it (%d)" % len(bs))
     check({(round(s.pier), round(s.to)) for s in skipped} == {(12, 6), (48, 54)},
           "made-up mouth: the two branches past the end faces left out (%s)" % [(s.pier, s.to) for s in skipped])
+    met, met_skipped = geom.branches(fr, [fake_beam(fr, meet=True)], bearings, FAKE_FOOT_R, FAKE_FOOT_Z, 6.0)
+    level = geom.at(fr, FAKE_LEVEL_END, FAKE_R, FAKE_Z)
+    check(math.dist(fake_beam(fr, meet=True).faces[1], level) < TOL
+          and {(round(b.pier), round(b.to)) for b in met} == inner - {(42, 48), (48, 42)}
+          and {(round(s.pier), round(s.to)) for s in met_skipped} == {(12, 6), (42, 48)},
+          "made-up mouth: a meeting end's face is its springer's level end, a bearing past it (48) not under the beam "
+          "(%s)" % sorted((round(s.pier), round(s.to)) for s in met_skipped))
     lands = all(abs(b.land[2] - (FAKE_Z - geom.rdims.EDGE_H / 2)) < TOL for b in bs)
     check(lands, "made-up mouth: every landing on the level beam's underside (EDGE_H / 2 under its axis)")
     ps = geom.pairs(fr, bs)
