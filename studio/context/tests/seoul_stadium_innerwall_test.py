@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Offline test of studio/context/seoul_stadium_innerwall.py's inner piers and oak frames (brief 56 items 7, 38 and
-44) and of seoul_stadium_innerwall_piers.py, on the real plan core (seoul_plan.Ctx over the archive), the rows writer
-and the peers' openings (seoul_stadium.peer_openings).
+"""Offline test of studio/context/seoul_stadium_innerwall.py's inner piers, bronze frames, fluted Charcoal base and the
+piers' white show lines (brief 56 items 7, 38, 44, 47, 49, 53, 58 and 63) and of seoul_stadium_innerwall_piers.py,
+on the real plan core (seoul_plan.Ctx over the archive), the rows writer and the peers' openings
+(seoul_stadium.peer_openings).
 
 It checks:
 - which pier bearings stand, derived from the lane rules: those blocked by a well head's lane or a joint's lane are
@@ -12,8 +13,11 @@ It checks:
   each model under seoul_plan.CHUNK;
 - one pier's recipe: its part count, its inner face on the fascia, its bolt caps clear of the glass's band, its
   reveals clear of the wall's transom and head rail;
-- the built wall: no mullion on a standing pier's vertex, each pier meeting an oak rail or head on both sides at the
-  soffit, the oak frames in place;
+- the built wall: no mullion on a standing pier's vertex, each pier meeting a bronze rail or head on both sides at the
+  soffit, the frames bronze and the base Charcoal (no oak but the piers'), each base's ribs whole cells inside its bay;
+- the lines: the inner wall's line checks, then seoul_stadium_wall_line_runs.publish and line_checks on the built
+  rows (the six INNER_PIER runs fill and pass the naming contract's checks); one pier's strips on its lifts' crowd
+  face;
 - the chord rules on made-up intervals: a cut ending under MIN_PANEL short of a pier runs to it with no post, the
   kick stops on the shoe and the glass on the pier.
 The entrances' own test (seoul_stadium_entrances_test.py) runs their checks (paths, wells, lanes, coplanar overlap
@@ -38,7 +42,10 @@ import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_entrances as ent  # noqa: E402
 import seoul_stadium_innerwall as iw  # noqa: E402
 import seoul_stadium_innerwall_piers as ip  # noqa: E402
+import seoul_show_runs as show_runs  # noqa: E402
 import seoul_stadium_wall_dims as wd  # noqa: E402
+import seoul_stadium_wall_line_runs as line_runs  # noqa: E402
+import seoul_stadium_wall_lines as lines  # noqa: E402
 
 # The survey's inner piers that can't stand (section 3: the well heads' 12-stud lanes and the joints' lanes).
 SURVEY_BLOCKED = (48.0, 54.0, 60.0, 66.0, 90.0, 168.0, 174.0, 180.0, 186.0, 210.0, 270.0, 288.0, 294.0, 300.0,
@@ -108,14 +115,44 @@ def test_wall(ctx: Any, o: ent.Out, plist: list[ip.Pier]) -> None:
         sides = {ent.local(ctx, p.bearing, n.foot[0])[0] > 0 for n in rails}
         if len(sides) < 2:
             lonely.append(p.bearing)
-    check(len(lonely) == 0, "each standing pier meets an oak head rail or opening head on both sides (alone: %s)" %
+    check(len(lonely) == 0, "each standing pier meets a bronze head rail or opening head on both sides (alone: %s)" %
           lonely)
     low = [i for i in on_vertex
-           if o.w.part(i)[FINISH] not in (ip.OAK, ent.DARK_STONE, ent.BRASS, ent.GLASS)]
-    check(len(low) == 0, "nothing but the bays' kick, sill, glass and oak rails meets a pier below the head (%d)" %
-          len(low))
+           if o.w.part(i)[FINISH] not in (iw.BRONZE, ent.DARK_STONE, iw.CHARCOAL, ent.BRASS, ent.GLASS)]
+    check(len(low) == 0, "nothing but the bays' kick, base, sill, glass and bronze rails meets a pier below the head "
+          "(%d)" % len(low))
     finishes = {o.w.part(n.index)[FINISH] for n in wall}
-    check(ip.OAK in finishes and ent.FIN not in finishes, "the frames are oak, no Fin member left in the wall")
+    check(iw.BRONZE in finishes and iw.CHARCOAL in finishes and ip.OAK not in finishes,
+          "the frames are bronze and the base Charcoal, no oak in the wall but the piers' (%s)" % sorted(finishes))
+    base = [n for n in wall if o.w.part(n.index)[FINISH] == iw.CHARCOAL]
+    tops = {round(n.z1, 6) for n in base}
+    check(tops == {round(ctx.z(iw.base_top() - iw.SILL_H), 6)},
+          "%d base parts, all topped by the brass sill at the base's top (%s)" % (len(base), sorted(tops)))
+    ribs = iw.flutes(-1.0, 1.0)
+    cell = 2.0 / len(ribs)
+    check(ribs[0][0] > -1.0 and ribs[-1][1] < 1.0 and all(abs((b - a) - cell * iw.FLUTE_RIB) < 1e-9 for a, b in ribs),
+          "the ribs: %d whole cells in a 2 m bay, each %g of its cell, a half flute at each end" % (
+              len(ribs), iw.FLUTE_RIB))
+
+
+def test_lines(ctx: Any, o: ent.Out, plist: list[ip.Pier]) -> None:
+    per_m = ctx.studs(1.0)
+    strips = ip.line_parts(per_m)
+    check(len(strips) == len(ip.lifts(per_m)) and all(b.r1 == ip.radii(per_m)[0] for b in strips)
+          and all(abs((b.t1 - b.t0) * per_m - lines.breadth(lines.INNER_PIER)) < 1e-9 for b in strips)
+          and all(b.finish == lines.WHITE and b.flags == lines.LIT for b in strips),
+          "a pier's line: %d white strips, one on each lift's crowd face, %g studs across" % (
+              len(strips), lines.breadth(lines.INNER_PIER)))
+    stand = [p for p in plist if len(p.reasons) == 0]
+    runs = iw.line_runs(stand)
+    check(sorted(runs) == list(range(1, lines.count(lines.INNER_PIER) + 1)),
+          "every drum sector holds a standing pier: %s" % {n: [p.bearing for p in ps] for n, ps in runs.items()})
+    domains, show = line_runs.publish(o.w, (lines.INNER_PIER,))
+    tables = o.w.tables()
+    tables[show_runs.DOMAINS_KEY] = domains
+    tables[show_runs.SHOW_KEY] = {show_runs.SHOW_VENUE: rows.VENUE_ID, show_runs.SHOW_RUNS_KEY: show}
+    for ok, msg in line_runs.line_checks(tables, (lines.INNER_PIER,), show_runs.DOMAINS_KEY):
+        check(ok, "published: " + msg)
 
 
 def test_chords() -> None:
@@ -147,6 +184,7 @@ def main() -> int:
         check(ok, msg)
     test_recipe(ctx.studs(1.0))
     test_wall(ctx, o, plist)
+    test_lines(ctx, o, plist)
     test_chords()
     failed = [m for ok, m in results if not ok]
     if len(failed) > 0:

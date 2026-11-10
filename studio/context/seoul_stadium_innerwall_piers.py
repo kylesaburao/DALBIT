@@ -1,4 +1,4 @@
-"""The Seoul 2100 stadium's inner piers (brief 56, items 7, 38 and 44; w1's contract,
+"""The Seoul 2100 stadium's inner piers (brief 56, items 7, 38, 44 and 58; w1's contract,
 docs/detail-notes/56-stadium-walls/contract.md): one oak pier on the inner glass wall opposite each outer pier, its
 recipe, which bearings can stand, and the checks on what seoul_stadium_innerwall built. Geometry only: the inner wall
 lays the parts through the entrances' writer and passes this module the plan polygons it measures against.
@@ -13,7 +13,8 @@ to top:
   lip, all beyond the glass's band;
 - PIER_LIFTS oak lifts (the roof's OAK), each meeting the next over a bronze reveal: the core showing REVEAL_H tall,
   REVEAL_INSET in from the oak's faces;
-- a bronze head plate (the roof's node plate thickness, NODE_T) on the pier's section, up to the soffit.
+- a bronze head plate (the roof's node plate thickness, NODE_T) on the pier's section, up to the soffit;
+- on its crowd face, a white show line (item 58, line_parts): a Tower white strip on each oak lift.
 
 Which bearings stand (item 38): the inner wall's lane rules decide, read from their owners (BLOCK_* reasons):
 - BLOCK_WELL_LANE: the shoe within the entrances' ROUTE_MIN_STUDS of a well's head (the inner wall's own rule round
@@ -33,7 +34,10 @@ API
 - body_half(per_m), shoe_half(per_m) -> metres: half the pier's and its shoe's width across the bearing; radii(per_m)
   -> (r0, r1) the pier's faces along it; shoe_r1(per_m) the shoe's outer face. per_m is plan studs a metre
   (ctx.studs(1.0)).
-- parts(per_m) -> list[Box]: one pier's parts, bottom to top (part_count(per_m) their number).
+- parts(per_m) -> list[Box]: one pier's parts, bottom to top (part_count(per_m) their number); lifts(per_m) -> the oak
+  lifts' (z0, z1), bottom to top.
+- line_parts(per_m) -> list[Box]: the pier's white show line (item 58): one strip on each lift's crowd face, bottom to
+  top (seoul_stadium_wall_lines' INNER_PIER strip). The inner wall writes them into the line models, not with parts().
 - reasons(foot, site) -> list of BLOCK_*: why a pier with this plan footprint can't stand ([] when it can).
 - Pier(bearing, number, reasons); plan(bearings, feet, site) -> list[Pier]: every bearing with its number (1 up, the
   bearings' order) and its reasons, feet[i] bearing i's shoe footprint.
@@ -60,6 +64,7 @@ import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_entrances as ent  # noqa: E402
 import seoul_stadium_geom as geom  # noqa: E402
 import seoul_stadium_wall_dims as wd  # noqa: E402
+import seoul_stadium_wall_lines as lines  # noqa: E402
 
 Point = geom.Point
 Polygon = list[Point]
@@ -145,19 +150,30 @@ def _shoe(per_m: float) -> list[Box]:
         Box(t - d, t + d, r - d, r + d, z1, z1 + h, BRASS, ent.DECOR) for t, r in caps]
 
 
+def _head_z(per_m: float) -> float:
+    """The bronze head plate's underside (metres): the top of the oak."""
+    return dims.CONCOURSE_CLEAR - rdims.NODE_T / per_m
+
+
+def lifts(per_m: float) -> list[tuple[float, float]]:
+    """The oak lifts' (z0, z1), bottom to top (metres): from the shoe's top to the head plate, a reveal between each
+    two."""
+    reveal = REVEAL_H / per_m
+    bottom, top = dims.SLAB_TOP + ent.KICK_H, _head_z(per_m)
+    lift = (top - bottom - (PIER_LIFTS - 1) * reveal) / PIER_LIFTS
+    return [(bottom + k * (lift + reveal), bottom + k * (lift + reveal) + lift) for k in range(PIER_LIFTS)]
+
+
 def _shaft(per_m: float) -> list[Box]:
     r0, r1 = radii(per_m)
     half, inset, reveal = body_half(per_m), REVEAL_INSET / per_m, REVEAL_H / per_m
-    bottom, top = dims.SLAB_TOP + ent.KICK_H, dims.CONCOURSE_CLEAR - rdims.NODE_T / per_m
-    lift = (top - bottom - (PIER_LIFTS - 1) * reveal) / PIER_LIFTS
     out = []
-    for k in range(PIER_LIFTS):
-        z0 = bottom + k * (lift + reveal)
-        out.append(Box(-half, half, r0, r1, z0, z0 + lift, OAK, ent.SOLID))
-        if k < PIER_LIFTS - 1:
-            out.append(Box(-half + inset, half - inset, r0 + inset, r1 - inset, z0 + lift, z0 + lift + reveal,
-                           BRONZE, ent.SOLID))
-    return out + [Box(-half, half, r0, r1, top, dims.CONCOURSE_CLEAR, BRONZE, ent.SOLID)]
+    spans = lifts(per_m)
+    for k, (z0, z1) in enumerate(spans):
+        out.append(Box(-half, half, r0, r1, z0, z1, OAK, ent.SOLID))
+        if k < len(spans) - 1:
+            out.append(Box(-half + inset, half - inset, r0 + inset, r1 - inset, z1, z1 + reveal, BRONZE, ent.SOLID))
+    return out + [Box(-half, half, r0, r1, _head_z(per_m), dims.CONCOURSE_CLEAR, BRONZE, ent.SOLID)]
 
 
 def parts(per_m: float) -> list[Box]:
@@ -166,6 +182,16 @@ def parts(per_m: float) -> list[Box]:
 
 def part_count(per_m: float) -> int:
     return len(parts(per_m))
+
+
+def line_parts(per_m: float) -> list[Box]:
+    """The pier's white show line (brief 56 item 58; seoul_stadium_wall_lines' INNER_PIER strip): one strip on each
+    oak lift, bottom to top, on the crowd face (the inner face, on the fascia's plane), lines.breadth across, centred
+    on the bearing, lines.LINE_T proud of the face, the lift's height: so it stands that far inside the fascia's
+    plane, under the head plate and the washes' band."""
+    r0 = radii(per_m)[0]
+    half, proud = lines.breadth(lines.INNER_PIER) / 2 / per_m, lines.LINE_T / per_m
+    return [Box(-half, half, r0 - proud, r0, z0, z1, lines.WHITE, lines.LIT) for z0, z1 in lifts(per_m)]
 
 
 # --- which bearings stand (item 38) -----------------------------------------------------------------------------------
