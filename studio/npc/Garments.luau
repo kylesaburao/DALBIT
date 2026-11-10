@@ -1138,7 +1138,7 @@ local function headband(ctx: Ctx, model: Model)
 	end
 end
 
-local DRESS = table.freeze({
+local DRESS: { [string]: (Ctx, Model) -> () } = table.freeze({
 	Apron = function(ctx: Ctx, model: Model)
 		apron(ctx, model, ctx.cfg.Apron)
 	end,
@@ -1164,7 +1164,7 @@ local DRESS = table.freeze({
 	Lightstick = lightstick,
 })
 
-local kindSet = {}
+local kindSet: { [string]: boolean } = {}
 for kind in DRESS do
 	kindSet[kind] = true
 end
