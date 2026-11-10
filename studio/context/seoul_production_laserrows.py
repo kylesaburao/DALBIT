@@ -42,7 +42,8 @@ rig_rows(ctx) -> list: the Fixtures rows of the sets Kit has live (Live), [] whi
 live(ctx, prod) -> {Posts, StageSets}: what the sets Kit has live build besides their rows, for seoul_production_rows'
     build: Posts, their posts as layout gives them (seoul_production_rig.post_rows writes them); StageSets, their names
     whose rows the lens-height rule exempts (seoul_production_rigchecks.stage_exempt). prod as layout's.
-Loaded by seoul_production.py (its _fixtures calls this file's), which it loads by path in turn for the names it shares.
+Loaded by seoul_production_fixturelist.py (its fixture_rows calls this file's); it loads seoul_production.py by path
+for the names it shares.
 """
 import math
 import runpy
