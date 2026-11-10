@@ -25,7 +25,7 @@
 --     Ids are the field and the onset beat (ONSET_ID), so the same cue gives the same ids; priority is the row's
 --     intensity. Onsets are concentric_impact's impacts, alternate's bank switches when params.alternateFlashes, and
 --     clockwork's steps when params.strobe and params.clockworkStrobe;
---   gate: a RoomTypes.FlashGate, (time: number) -> boolean, whether the room's aggregate flash guard accepted the
+--   gate: a RoomTypes.FlashGate, (time: number) -> boolean, whether the room's flash guard accepted the
 --     onset at that song time (FlashGuard.gate). evaluate and strobe ask it about the onset beat's time
 --     ctx.songTime + (beat - ctx.beat) * ctx.beatSeconds, linear in the frame's local beat period: exact under the
 --     current tempo, and within one beat's tempo drift of beatTime(beat) otherwise, which the guard's tolerance

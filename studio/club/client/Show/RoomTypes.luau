@@ -380,7 +380,7 @@ export type EventEmitters = { [EventFamily]: { string } }
 -- one event family's scarcity and look: cooldown seconds between two of its bursts, cap bursts per song, the
 -- sequences a burst may take (a keyed choice picks one), stagger seconds between a sequence's steps, each event's
 -- duration in seconds, the intensity floor the peak's energy scales up from (to 1), the seconds an event may still
--- fire late, whether its events are flashes for the aggregate flash guard, and their onsets' priority
+-- fire late, whether its events are flashes for the flash guard, and their onsets' priority
 export type EventFamilyParams = {
 	cooldown: number,
 	cap: number,
@@ -396,17 +396,22 @@ export type EventFamilyParams = {
 -- every event-row family's params (jets, confetti and sparks each need an entry)
 export type EventParams = { [EventFamily]: EventFamilyParams }
 
--- a family's intended flash onset at a song time, before the flash guard ranks it (ShowTypes defines it)
+-- a family's intended flash onset at a song time, before the flash guard limits it (ShowTypes defines it)
 export type Onset = ShowTypes.Onset
 
--- a flash the guard ranks across families: higher priority wins, ties by id
-export type FlashRequest = { time: number, family: RoomFamily, priority: number, id: string }
+-- one flash onset the guard limits: its song time, family, priority (the onset's own) and id; emitters names the
+-- fixtures that flash on it, each limited on its own (FlashGuard), nil or empty when every fixture of the family
+-- flashes on it
+export type FlashRequest = {
+	time: number,
+	family: RoomFamily,
+	priority: number,
+	id: string,
+	emitters: { string }?,
+}
 
--- each family's flash rank: a higher rank keeps its flashes first when the guard must drop some
-export type FlashRank = { [RoomFamily]: number }
-
--- the flash guard's policy: maxRate flashes a second over window seconds; onsets within clusterWindow count as one
-export type FlashParams = { maxRate: number, window: number, clusterWindow: number, rank: FlashRank }
+-- the flash guard's policy: each emitter flashes at most maxRate times a second
+export type FlashParams = { maxRate: number }
 
 -- a family's flash gate: whether the flash guard accepted the family's flash onset at a song time (FlashGuard.gate
 -- builds one; Lasers.evaluate, ArchFields.evaluate and ArchFields.strobe take one)
@@ -414,11 +419,11 @@ export type FlashGate = (time: number) -> boolean
 
 -- a track's compiled flash plan, built only by FlashGuard.compile: acceptedIds the accepted requests' ids,
 -- familyTimes[family] that family's accepted onset times ascending (nil: the family has no accepted onset), and
--- starts the accepted clusters' start times ascending
+-- emitterTimes[key] each emitter's accepted flash times ascending, by FlashGuard.emitterKey
 export type FlashPlan = {
 	acceptedIds: { [string]: boolean },
 	familyTimes: { [RoomFamily]: { number } },
-	starts: { number },
+	emitterTimes: { [string]: { number } },
 }
 
 -- the per-frame inputs every family generator reads, filled in place once per frame by the composer

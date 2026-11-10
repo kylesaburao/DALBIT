@@ -1,6 +1,6 @@
 --!strict
 -- The show core's head flash onsets (brief 41 item 15): every pulse start the heads actually flash over one compiled
--- track, for a venue's aggregate flash guard, which ranks them by priority. It reads the show ShowCore.new compiled
+-- track, for a venue's flash guard, which limits them per emitter. It reads the show ShowCore.new compiled
 -- (its Compiled and transition Windows) through the frame's own functions (CueFrame, Transitions.sample):
 --   - a spec cue (CuePlan.spec) lists onsets only when its envelope pulses (Envelopes.pulsing); a HAMMER cue without a
 --     spec lists HAMMER's paired pulse. BASELINE, ORBIT without a spec and every non-pulsing envelope list none;

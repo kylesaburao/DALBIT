@@ -1,16 +1,16 @@
 --!strict
--- Offline tests for the room's aggregate flash guard (studio/club/client/Show/FlashGuard.luau): the cap holds in
--- every window over many keyed random multi-family streams, a higher-ranked family displaces a lower one, onsets
--- within the cluster window count as one flash, one rank and one priority equal RoomMath.flashSchedule, reduced
--- motion accepts nothing, compiles are deterministic and order-free, the gate's tolerance edges, two plans queried
--- interleaved answer independently (no module-level state), and invalid input.
+-- Offline tests for the per-emitter flash limit (studio/club/client/Show/FlashGuard.luau): one emitter flashes at most
+-- RATE times a second, different emitters are independent (no shared room count, across and within families), the
+-- same flash asked twice is one flash and a seek back starts the emitter again, reduced motion accepts nothing, every
+-- emitter's accepted flashes stand at least 1 / RATE apart over many keyed random multi-family streams, compiles are
+-- deterministic and order-free, the gate's tolerance edges, two plans queried interleaved answer independently (no
+-- module-level state), and invalid input.
 -- Run from the repo root:
 --     luau studio/club/tests/show/flashguard.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 -- The params here are test values: the adapter fills the real ones from Kit.
 local FlashGuard = require("../../client/Show/FlashGuard")
 local KeyedRandom = require("../../client/Show/KeyedRandom")
-local RoomMath = require("../../client/Show/RoomMath")
 local RoomNames = require("../../client/Show/RoomNames")
 local RoomTypes = require("../../client/Show/RoomTypes")
 local ShowNames = require("../../client/Show/ShowNames")
@@ -25,26 +25,19 @@ local Family = RoomNames.RoomFamily
 local NAN = 0 / 0
 local INF = math.huge
 
--- the user's order: heads, then the architecture tier, then lasers, then events; atmosphere last
-local RANK: RoomTypes.FlashRank = {
-	[Family.Heads] = 4,
-	[Family.Architecture] = 3,
-	[Family.Lasers] = 2,
-	[Family.Events] = 1,
-	[Family.Atmosphere] = 0,
-}
 local FAMILIES: { RoomFamily } = { Family.Heads, Family.Architecture, Family.Lasers, Family.Events, Family.Atmosphere }
-local MAX_RATE = 3
-local WINDOW = 1
--- a power of two, so a member exactly CLUSTER after its start is exact in binary
-local CLUSTER = 1 / 16
+local RATE = 10
+local GAP = 1 / RATE
+-- a dyadic frame step, so frame times are exact in binary
+local FRAME = 1 / 64
+local RUN_SECONDS = 5
 local STREAMS = 200
 local STREAM_REQUESTS = 80
 local STREAM_SECONDS = 12
+-- the emitter ids a stream's event requests draw from
+local STREAM_EMITTERS = { "jet1", "jet2", "jet3" }
 
-local function params(clusterWindow: number): FlashParams
-	return { maxRate = MAX_RATE, window = WINDOW, clusterWindow = clusterWindow, rank = RANK }
-end
+local PARAMS: FlashParams = { maxRate = RATE }
 
 local passed, failed = 0, {}
 
@@ -95,22 +88,30 @@ local function timesOf(plan: FlashPlan, family: RoomFamily): { number }
 	return times
 end
 
-local function request(id: string, time: number, family: RoomFamily, priority: number): FlashRequest
-	return { id = id, time = time, family = family, priority = priority }
+local function request(id: string, time: number, family: RoomFamily, emitters: { string }?): FlashRequest
+	return { id = id, time = time, family = family, priority = 0, emitters = emitters }
 end
 
 local function unit(stream: number, i: number, field: string): number
 	return KeyedRandom.unit({ "flashguard", KeyedRandom.fromInt(stream), KeyedRandom.fromInt(i), field })
 end
 
--- a dense keyed random stream over every family, times quantised to milliseconds so equal times occur
-local function stream(n: number, families: { RoomFamily }, samePriority: boolean): { FlashRequest }
+-- a dense keyed random stream over every family, times quantised to milliseconds so equal times occur; an events
+-- request names one or two of STREAM_EMITTERS
+local function stream(n: number): { FlashRequest }
 	local out = {}
 	for i = 1, STREAM_REQUESTS do
 		local time = math.floor(unit(n, i, "time") * STREAM_SECONDS * 1000) / 1000
-		local family: RoomFamily = families[1 + math.floor(unit(n, i, "family") * #families)]
-		local priority = if samePriority then 0 else math.floor(unit(n, i, "priority") * 4)
-		table.insert(out, request("r" .. i, time, family, priority))
+		local family: RoomFamily = FAMILIES[1 + math.floor(unit(n, i, "family") * #FAMILIES)]
+		local emitters: { string }? = nil
+		if family == Family.Events then
+			local first = 1 + math.floor(unit(n, i, "emitter") * #STREAM_EMITTERS)
+			emitters = { STREAM_EMITTERS[first] }
+			if unit(n, i, "pair") < 0.5 then
+				table.insert(emitters, STREAM_EMITTERS[first % #STREAM_EMITTERS + 1])
+			end
+		end
+		table.insert(out, request("r" .. i, time, family, emitters))
 	end
 	return out
 end
@@ -131,133 +132,139 @@ local function sameSet(a: { [string]: boolean }, b: { [string]: boolean }, what:
 	end
 end
 
-test("the cap holds in every window over keyed random multi-family streams", function()
-	for n = 1, STREAMS do
-		local plan = compiled(stream(n, FAMILIES, false), params(CLUSTER), false)
-		check(#plan.starts > 0, "stream " .. n .. ": nothing accepted")
-		for _, s in plan.starts do
-			local inWindow = FlashGuard.count(plan, s - WINDOW, s)
-			check(
-				inWindow <= MAX_RATE * WINDOW,
-				string.format("stream %d: %d starts in the window ending %g", n, inWindow, s)
-			)
+-- the most of times (ascending) in any half-open second (s - 1, s]
+local function busiestSecond(times: { number }): number
+	local most, first = 0, 1
+	for k, s in times do
+		while times[first] <= s - 1 do
+			first += 1
 		end
-		-- every accepted member's time is in its family's list
+		most = math.max(most, k - first + 1)
+	end
+	return most
+end
+
+-- an emitter asked every frame for RUN_SECONDS: its accepted times
+local function everyFrame(state: FlashGuard.EmitterState, key: string): { number }
+	local times = {}
+	for i = 0, RUN_SECONDS / FRAME do
+		local t = i * FRAME
+		if FlashGuard.emitter(state, key, t, RATE) then
+			table.insert(times, t)
+		end
+	end
+	return times
+end
+
+test("one emitter flashes at most RATE times a second, each flash at least 1 / RATE after the last", function()
+	local times = everyFrame(FlashGuard.emitters(), "laser1")
+	check(#times > RUN_SECONDS, "the emitter barely flashed: " .. #times)
+	check(busiestSecond(times) <= RATE, "more than RATE in a second: " .. busiestSecond(times))
+	for k = 2, #times do
+		check(times[k] - times[k - 1] >= GAP, string.format("two flashes %.4f s apart", times[k] - times[k - 1]))
+	end
+end)
+
+test("different emitters are independent: one emitter's flashes take nothing from another's", function()
+	local state = FlashGuard.emitters()
+	local alone = everyFrame(FlashGuard.emitters(), "lamp2")
+	local first = everyFrame(state, "lamp1")
+	local second = everyFrame(state, "lamp2")
+	sameList(second, alone, "lamp2 beside lamp1")
+	sameList(first, alone, "lamp1 beside lamp2")
+	-- in a plan: two families at one moment, and two events on different jets, are all accepted
+	local plan = compiled({
+		request("heads", 1, Family.Heads),
+		request("laser", 1 + FRAME, Family.Lasers),
+		request("arch", 1 + 2 * FRAME, Family.Architecture),
+		request("jetA", 1, Family.Events, { "jet1" }),
+		request("jetB", 1 + FRAME, Family.Events, { "jet2" }),
+	}, PARAMS, false)
+	for _, id in { "heads", "laser", "arch", "jetA", "jetB" } do
+		check(FlashGuard.accepted(plan, id), id .. " refused beside another emitter")
+	end
+end)
+
+test("an emitter's second flash inside its gap is refused, whatever the family's other emitters do", function()
+	local plan = compiled({
+		request("laser1", 0, Family.Lasers),
+		request("laser2", GAP / 2, Family.Lasers),
+		request("laser3", GAP, Family.Lasers),
+		request("jetA", 0, Family.Events, { "jet1", "jet2" }),
+		request("jetB", GAP / 2, Family.Events, { "jet2", "jet3" }),
+		request("jetC", GAP / 2, Family.Events, { "jet3" }),
+	}, PARAMS, false)
+	check(FlashGuard.accepted(plan, "laser1") and FlashGuard.accepted(plan, "laser3"), "a lasers flash on its gap lost")
+	check(not FlashGuard.accepted(plan, "laser2"), "a lasers flash inside the gap kept")
+	check(not FlashGuard.accepted(plan, "jetB"), "an event sharing a jet inside its gap kept")
+	check(FlashGuard.accepted(plan, "jetC"), "an event on a free jet refused")
+	local times = FlashGuard.emitterTimes(plan)
+	sameList(times[FlashGuard.emitterKey(Family.Events, "jet3")], { GAP / 2 }, "jet3's flashes")
+	sameList(times[FlashGuard.emitterKey(Family.Lasers, nil)], { 0, GAP }, "the lasers' flashes")
+end)
+
+test("the same flash asked twice is one flash, and a seek back starts the emitter again", function()
+	local state = FlashGuard.emitters()
+	check(FlashGuard.emitter(state, "head1", 4, RATE), "the first flash refused")
+	check(FlashGuard.emitter(state, "head1", 4, RATE), "the same flash refused")
+	check(not FlashGuard.emitter(state, "head1", 4 + GAP / 2, RATE), "a flash inside the gap accepted")
+	check(FlashGuard.emitter(state, "head1", 1, RATE), "a seek back refused")
+	check(not FlashGuard.emitter(state, "head1", 1 + GAP / 2, RATE), "the seek back didn't start the emitter again")
+	check(not FlashGuard.emitter(state, "head1", NAN, RATE), "a NaN time accepted")
+	check(not FlashGuard.emitter(state, "head2", 0, 0), "a zero rate accepted")
+	check(not FlashGuard.emitter(state, "head2", 0, NAN), "a NaN rate accepted")
+	local plan = compiled({ request("a", 2, Family.Heads), request("b", 2, Family.Heads) }, PARAMS, false)
+	check(FlashGuard.accepted(plan, "a") and FlashGuard.accepted(plan, "b"), "a same-time member refused")
+	sameList(FlashGuard.emitterTimes(plan)[Family.Heads], { 2 }, "one flash")
+end)
+
+test("every emitter's accepted flashes stand 1 / RATE apart over keyed random multi-family streams", function()
+	for n = 1, STREAMS do
+		local plan = compiled(stream(n), PARAMS, false)
+		local ids = 0
+		for _ in FlashGuard.acceptedIds(plan) do
+			ids += 1
+		end
+		check(ids > 0, "stream " .. n .. ": nothing accepted")
+		check(ids < STREAM_REQUESTS, "stream " .. n .. ": nothing dropped")
+		for key, times in FlashGuard.emitterTimes(plan) do
+			check(busiestSecond(times) <= RATE, "stream " .. n .. ": " .. key .. " over RATE in a second")
+			for k = 2, #times do
+				check(times[k] - times[k - 1] >= GAP, "stream " .. n .. ": " .. key .. " inside its gap")
+			end
+		end
 		local members = 0
 		for k = 1, #FAMILIES do
 			local family: RoomFamily = FAMILIES[k]
 			members += #timesOf(plan, family)
 		end
-		local ids = 0
-		for _ in FlashGuard.acceptedIds(plan) do
-			ids += 1
-		end
 		check(members == ids, "stream " .. n .. ": family times and ids disagree")
-		-- the stream is denser than the cap, so the guard must drop some
-		check(ids < STREAM_REQUESTS, "stream " .. n .. ": nothing dropped")
-	end
-end)
-
-test("the count takes the guard's window: a start on the window's edge, by float noise, isn't in it", function()
-	local late = WINDOW - RoomMath.FLASH_SLACK / 2
-	local plan = compiled({
-		request("first", 0, Family.Lasers, 0),
-		request("second", late, Family.Lasers, 0),
-	}, { maxRate = 1, window = WINDOW, clusterWindow = 0, rank = RANK }, false)
-	check(FlashGuard.accepted(plan, "first") and FlashGuard.accepted(plan, "second"), "the guard refused an edge start")
-	check(FlashGuard.count(plan, late - WINDOW, late) == 1, "the count took the edge start into the window")
-	check(FlashGuard.count(plan, -INF, INF) == 2, "not two starts")
-end)
-
-test("a heads onset displaces a laser onset in the same window", function()
-	local plan = compiled({
-		request("laser1", 0, Family.Lasers, 9),
-		request("laser2", 0.25, Family.Lasers, 9),
-		request("laser3", 0.5, Family.Lasers, 9),
-		request("heads", 0.75, Family.Heads, 0),
-	}, params(0), false)
-	check(FlashGuard.accepted(plan, "heads"), "heads dropped")
-	check(FlashGuard.accepted(plan, "laser1") and FlashGuard.accepted(plan, "laser2"), "early lasers dropped")
-	check(not FlashGuard.accepted(plan, "laser3"), "the third laser kept")
-	check(FlashGuard.count(plan, -INF, INF) == MAX_RATE, "not three starts")
-end)
-
-test("the architecture tier displaces lasers, and lasers displace events", function()
-	local plan = compiled({
-		request("events", 0, Family.Events, 0),
-		request("lasers", 0.25, Family.Lasers, 0),
-		request("arch", 0.5, Family.Architecture, 0),
-	}, { maxRate = 2, window = WINDOW, clusterWindow = 0, rank = RANK }, false)
-	check(FlashGuard.accepted(plan, "arch") and FlashGuard.accepted(plan, "lasers"), "a higher tier dropped")
-	check(not FlashGuard.accepted(plan, "events"), "events kept over higher tiers")
-end)
-
-test("two families within the cluster window are one flash, both accepted", function()
-	local plan = compiled({
-		request("heads", 1, Family.Heads, 0),
-		request("laser", 1 + CLUSTER, Family.Lasers, 0),
-		request("late", 1 + 2 * CLUSTER + CLUSTER, Family.Lasers, 0),
-	}, params(CLUSTER), false)
-	check(FlashGuard.accepted(plan, "heads") and FlashGuard.accepted(plan, "laser"), "a cluster member dropped")
-	check(FlashGuard.count(plan, 0, 1) == 1, "the cluster counted more than once")
-	check(FlashGuard.count(plan, -INF, INF) == 2, "the late laser isn't its own cluster")
-	check(FlashGuard.allowedAt(plan, Family.Lasers, 1 + CLUSTER, 0), "the laser member's own time not allowed")
-end)
-
-test("a cluster takes its highest member's rank", function()
-	local plan = compiled({
-		request("laser1", 0, Family.Lasers, 0),
-		request("laser2", 0.25, Family.Lasers, 0),
-		request("laser3", 0.5, Family.Lasers, 0),
-		request("events", 0.75, Family.Events, 0),
-		request("heads", 0.75 + CLUSTER, Family.Heads, 0),
-	}, params(CLUSTER), false)
-	check(
-		FlashGuard.accepted(plan, "events") and FlashGuard.accepted(plan, "heads"),
-		"the heads-ranked cluster dropped"
-	)
-	check(not FlashGuard.accepted(plan, "laser3"), "the third laser kept")
-end)
-
-test("one rank and one priority equal RoomMath.flashSchedule", function()
-	for n = 1, STREAMS do
-		local requests = stream(n, { Family.Lasers }, true)
-		local times = {}
-		for _, r in requests do
-			table.insert(times, r.time)
-		end
-		for _, p in { params(0), { maxRate = MAX_RATE, window = 2, clusterWindow = 0, rank = RANK } } do
-			local plan = compiled(requests, p, false)
-			local expected = RoomMath.flashSchedule(times, math.floor(p.maxRate * p.window), p.window)
-			sameList(plan.starts, expected, "stream " .. n)
-		end
 	end
 end)
 
 test("reduced motion accepts nothing and still checks its input", function()
-	local plan = compiled(stream(1, FAMILIES, false), params(CLUSTER), true)
+	local plan = compiled(stream(1), PARAMS, true)
 	check(next(FlashGuard.acceptedIds(plan)) == nil, "an id accepted")
-	check(FlashGuard.count(plan, -INF, INF) == 0, "a start accepted")
+	check(next(FlashGuard.emitterTimes(plan)) == nil, "an emitter flashed")
 	for k = 1, #FAMILIES do
 		local family: RoomFamily = FAMILIES[k]
 		check(#timesOf(plan, family) == 0, family .. " has times")
 	end
-	local outcome = FlashGuard.compile({ request("bad", NAN, Family.Heads, 0) }, params(CLUSTER), true)
+	local outcome = FlashGuard.compile({ request("bad", NAN, Family.Heads) }, PARAMS, true)
 	check(not outcome.ok, "NaN accepted under reduced motion")
 end)
 
 test("two compiles are equal and input order is irrelevant", function()
 	for n = 1, STREAMS do
-		local requests = stream(n, FAMILIES, false)
+		local requests = stream(n)
 		local reversed = {}
 		for i = #requests, 1, -1 do
 			table.insert(reversed, requests[i])
 		end
-		local a = compiled(requests, params(CLUSTER), false)
-		local b = compiled(requests, params(CLUSTER), false)
-		local c = compiled(reversed, params(CLUSTER), false)
-		sameList(a.starts, b.starts, "stream " .. n .. " twice")
-		sameList(a.starts, c.starts, "stream " .. n .. " reversed")
+		local a = compiled(requests, PARAMS, false)
+		local b = compiled(requests, PARAMS, false)
+		local c = compiled(reversed, PARAMS, false)
+		sameSet(a.acceptedIds, b.acceptedIds, "stream " .. n .. " twice")
 		sameSet(a.acceptedIds, c.acceptedIds, "stream " .. n .. " reversed ids")
 		for k = 1, #FAMILIES do
 			local family: RoomFamily = FAMILIES[k]
@@ -268,7 +275,7 @@ end)
 
 test("the gate holds at its tolerance edges", function()
 	local tolerance = 0.25
-	local plan = compiled({ request("heads", 2, Family.Heads, 0) }, params(0), false)
+	local plan = compiled({ request("heads", 2, Family.Heads) }, PARAMS, false)
 	local gate: FlashGate = FlashGuard.gate(plan, Family.Heads, tolerance)
 	for _, t in { 2, 2 - tolerance, 2 + tolerance } do
 		check(FlashGuard.allowedAt(plan, Family.Heads, t, tolerance), "edge " .. t .. " refused")
@@ -284,8 +291,8 @@ end)
 
 test("two plans from different requests answer independently when queried interleaved", function()
 	local tolerance = 0.25
-	local first = compiled({ request("a", 1, Family.Heads, 0) }, params(0), false)
-	local second = compiled({ request("b", 3, Family.Heads, 0), request("c", 5, Family.Lasers, 0) }, params(0), false)
+	local first = compiled({ request("a", 1, Family.Heads) }, PARAMS, false)
+	local second = compiled({ request("b", 3, Family.Heads), request("c", 5, Family.Lasers) }, PARAMS, false)
 	local firstGate: FlashGate = FlashGuard.gate(first, Family.Heads, tolerance)
 	local secondGate: FlashGate = FlashGuard.gate(second, Family.Heads, tolerance)
 	for _ = 1, 3 do
@@ -293,25 +300,23 @@ test("two plans from different requests answer independently when queried interl
 		check(secondGate(3) and not firstGate(3), "second's onset leaked")
 		check(FlashGuard.accepted(first, "a") and not FlashGuard.accepted(second, "a"), "first's id leaked")
 		check(FlashGuard.accepted(second, "c") and not FlashGuard.accepted(first, "c"), "second's id leaked")
-		check(FlashGuard.count(first, -INF, INF) == 1 and FlashGuard.count(second, -INF, INF) == 2, "counts mixed")
 		check(not FlashGuard.allowedAt(first, Family.Lasers, 5, tolerance), "second's laser leaked")
 		check(FlashGuard.allowedAt(second, Family.Lasers, 5, tolerance), "second's laser lost")
 	end
 end)
 
 test("invalid input is rejected", function()
-	local good = request("a", 0, Family.Heads, 0)
-	rejected({ good, request("a", 1, Family.Lasers, 0) }, params(0), "duplicate id")
-	rejected({ request("", 0, Family.Heads, 0) }, params(0), "empty id")
-	rejected({ request("nan", NAN, Family.Heads, 0) }, params(0), "NaN time")
-	rejected({ request("inf", INF, Family.Heads, 0) }, params(0), "infinite time")
-	rejected({ request("p", 0, Family.Heads, NAN) }, params(0), "NaN priority")
-	rejected({ good }, { maxRate = MAX_RATE, window = 0, clusterWindow = 0, rank = RANK }, "zero window")
-	rejected({ good }, { maxRate = MAX_RATE, window = INF, clusterWindow = 0, rank = RANK }, "infinite window")
-	rejected({ good }, { maxRate = -1, window = WINDOW, clusterWindow = 0, rank = RANK }, "negative rate")
-	rejected({ good }, { maxRate = NAN, window = WINDOW, clusterWindow = 0, rank = RANK }, "NaN rate")
-	rejected({ good }, { maxRate = MAX_RATE, window = WINDOW, clusterWindow = -1, rank = RANK }, "negative cluster")
-	rejected({ good }, { maxRate = MAX_RATE, window = WINDOW, clusterWindow = 0, rank = {} }, "missing rank")
+	local good = request("a", 0, Family.Heads)
+	rejected({ good, request("a", 1, Family.Lasers) }, PARAMS, "duplicate id")
+	rejected({ request("", 0, Family.Heads) }, PARAMS, "empty id")
+	rejected({ request("nan", NAN, Family.Heads) }, PARAMS, "NaN time")
+	rejected({ request("inf", INF, Family.Heads) }, PARAMS, "infinite time")
+	rejected({ { id = "p", time = 0, family = Family.Heads, priority = NAN } }, PARAMS, "NaN priority")
+	rejected({ request("e", 0, Family.Events, { "" }) }, PARAMS, "empty emitter id")
+	rejected({ good }, { maxRate = 0 }, "zero rate")
+	rejected({ good }, { maxRate = -1 }, "negative rate")
+	rejected({ good }, { maxRate = NAN }, "NaN rate")
+	rejected({ good }, { maxRate = INF }, "infinite rate")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

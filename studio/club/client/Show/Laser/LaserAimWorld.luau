@@ -9,10 +9,16 @@
 -- tilt: local pan counter-clockwise from the lens's forward, local tilt up from the lens's level.
 --
 -- API:
---   LaserAimWorld.clearanceLow(emitter, anchors) -> number?
---     a lens's Low by item 69's clearance (LowRule Clearance, brief 51 item 94): -atan((lens z - the clearance plane) /
---     (its plan radius about the halo's centre + the stands band's inner radius)), the dip whose ray reaches the plane
---     at the wall face across the bowl's centre; radians; nil in a venue without stands
+--   LaserAimWorld.clearanceLow(emitter, anchors, facing, pan) -> number?
+--     a lens's Low by item 69's clearance (LowRule Clearance, brief 51 item 94; brief 55 item 25): the steepest dip a
+--     beam may take, the one that meets the clearance plane at the nearest point of the wall face (the stands band's
+--     inner radius about the halo's centre) the lens reaches within pan of its facing (world yaw, radians):
+--     -atan((lens z - the clearance plane) / run), run the shortest plan run from the lens to the wall face over those
+--     yaws, along the yaw nearest the lens's outward radial (for a lens inside the face, a ray's run shrinks as it turns
+--     toward that radial). A lens facing the centre with a quarter turn of pan runs square to its radial:
+--     sqrt(innerR^2 - r^2). Any steeper dip meets the plane over the crowd. LaserHeadroom's fit and the renderer's dip
+--     latch hold each actual ray to the clearance; this is the window's outer bound. Radians; nil in a venue without
+--     stands
 --   LaserAimWorld.windowSpan(emitter, window, names, anchors) -> Span
 --     an emitter's span from its Rig.Aims window (degrees): Pan either side of its facing (LaserField.facingOf about the
 --     floor's centre: brief 51 item 94, "Centre on facing"), Low (the window's, or its LowRule's for this lens) to High;
@@ -54,14 +60,18 @@ local function wrap(a: number): number
 	return if w > math.pi then w - TURN else w
 end
 
-function LaserAimWorld.clearanceLow(emitter: Emitter, anchors: Anchors): number?
+function LaserAimWorld.clearanceLow(emitter: Emitter, anchors: Anchors, facing: number, pan: number): number?
 	local stands = anchors.stands
 	if stands == nil then
 		return nil
 	end
 	local c, p = anchors.halo.centre, emitter.position
-	local r = math.sqrt((p.x - c.x) ^ 2 + (p.y - c.y) ^ 2)
-	return -math.atan2(p.z - anchors.ceiling, r + stands.innerR)
+	local px, py = p.x - c.x, p.y - c.y
+	-- the yaw within the pan nearest the outward radial, and the run along it to the wall face
+	local yaw = facing + math.clamp(wrap(math.atan2(py, px) - facing), -pan, pan)
+	local along = px * math.cos(yaw) + py * math.sin(yaw)
+	local run = -along + math.sqrt(along * along - (px * px + py * py - stands.innerR * stands.innerR))
+	return -math.atan2(p.z - anchors.ceiling, run)
 end
 
 -- a window's Low for an emitter in radians: its own, or its rule's; nil when it has neither or the venue can't work the
@@ -71,7 +81,8 @@ local function lowOf(emitter: Emitter, window: RigTypes.KitWindow, names: RigTyp
 		return math.rad(window.Low)
 	end
 	if window.LowRule == names.LowRule.Clearance then
-		return LaserAimWorld.clearanceLow(emitter, anchors)
+		local facing = LaserField.facingOf(emitter, names, anchors.floorCentre)
+		return LaserAimWorld.clearanceLow(emitter, anchors, facing, math.rad(window.Pan))
 	end
 	return nil
 end

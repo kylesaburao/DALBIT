@@ -5,11 +5,13 @@
 -- Pan: LaserField.ahead admits a target when it is not behind the line through the lens square to its facing, the front
 -- half (item 93), so every class pans a quarter turn either side of its facing (LaserField.facingOf).
 --
--- Low (item 69's clearance): a ray dipping from a lens over the clearance plane reaches the plane farthest from the lens
--- where its run to the wall face (the stands band's inner radius) is longest. Each lens's lowest tilt is the dip that
--- reaches the plane at the wall face on its longest run inside its front half: through the bowl's centre when the centre
--- is in front of it, else along the edge of its front half nearest the centre. Each lens keeps its own (Kit's LowRule
--- Clearance, worked out at span build time by LaserAimWorld.clearanceLow); the class's most restrictive is reported.
+-- Low (item 69's clearance, brief 55 item 25): a beam may end on the wall face (the stands band's inner radius) at or
+-- over the clearance plane, so the steepest dip a lens may take is the one that meets the plane at the nearest wall-face
+-- point inside its front half: a ray's run from a lens inside the face is least along its outward radial and grows as
+-- it turns from it, so the nearest point lies along the front half's edge nearest that radial (square to the radial,
+-- sqrt(innerR^2 - r^2), for a lens facing the centre), or on the radial itself when it lies in the front half. Each
+-- lens keeps its own (Kit's LowRule Clearance, worked out at span build time by LaserAimWorld.clearanceLow); the
+-- class's most restrictive is reported.
 --
 -- High: the exact maximum, over every shape on the menu (LaserNames.LevelOf and the venue sweep: every live laser is a
 -- member of every shape, LaserPlan), every meeting point (LaserField.meetPoint's hops at the layout's meetZ) and every
@@ -676,18 +678,19 @@ local function lows(layout: Layout): ({ [string]: { low: number, id: string } },
 	for _, i in layout.order do
 		local e = layout.emitters[i]
 		local p = e.position
-		local cx, cy = c.x - p.x, c.y - p.y
+		local ox, oy = p.x - c.x, p.y - c.y
 		local fx, fy = layout.facingX[i], layout.facingY[i]
-		local ux, uy = cx, cy
-		if cx * fx + cy * fy < 0 then
-			-- the centre is behind: the edge of the front half nearest it
-			local side = if cx * -fy + cy * fx >= 0 then 1 else -1
+		-- the front half's direction nearest the outward radial: the radial itself when it is in front, else the
+		-- front half's edge on its side
+		local ux, uy = ox, oy
+		if ox * fx + oy * fy < 0 then
+			local side = if ox * -fy + oy * fx >= 0 then 1 else -1
 			ux, uy = -fy * side, fx * side
 		end
 		local len = math.sqrt(ux * ux + uy * uy)
 		ux, uy = ux / len, uy / len
-		local along = cx * ux + cy * uy
-		local run = along + math.sqrt(r * r - (cx * cx + cy * cy) + along * along)
+		local along = ox * ux + oy * uy
+		local run = -along + math.sqrt(r * r - (ox * ox + oy * oy) + along * along)
 		local low = -math.deg(math.atan2(p.z - layout.bounds.low, run))
 		lenses[e.id] = low
 		local cur = out[e.aim]
