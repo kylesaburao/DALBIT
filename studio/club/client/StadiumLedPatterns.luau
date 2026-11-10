@@ -10,8 +10,8 @@
 --                     sector or whose sampleCount isn't a whole count of at least 1 is left out, warned once
 --     deps.values     Kit.StadiumLedPatterns
 --     deps.maxRate    the venue's flash cap (Show.Flash.MaxRate), flashes a second
---     deps.allowFlash the per-run flash limit (StadiumLedSeams.allow over a limiter at maxRate): whether a run's key may
---                     flash at a clock time
+--     deps.allowFlash the per-run flash limit (StadiumLedSeams.emitter at maxRate): whether the run with this domain id
+--                     may flash at a clock time
 --     deps.warn       Roblox's warn
 --   StadiumLedPatterns.frame(p, now, dt, hit) -> { [string]: { number } }
 --     every run's levels this frame by domain id, one per sample (a list of sampleCount, its column order), each 0..1.

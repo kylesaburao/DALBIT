@@ -8,8 +8,8 @@
 -- hit's unison flash), each energy step's patterns and speed (a build faster at each build step), patterns changing
 -- only on bar lines with no random draw, each run's flashes at most Show.Flash.MaxRate a second over whole tracks at
 -- the highest tempo TrackData holds and over a long build and drop at it, at 60 frames a second and on uneven frames,
--- and the energy steps read off the section map. Reduce motion, the room's levels and a staff cue taking precedence
--- are the session's (studio/club/tests/stadium_render_leds.luau). Run from the repo root:
+-- the energy steps EnergyStep's with the bars of each stretch counted, and the emitter limit's rules (b1's). Reduce
+-- motion, the room's levels and a staff cue taking precedence are the session's (studio/club/tests/stadium_render_leds.luau). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/stadium_led_patterns.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...` (KitShim). It prints
 -- one line per test and ends with the totals; it exits with an error when a test fails.
@@ -17,7 +17,7 @@ local StadiumLedPatterns = require("../../client/StadiumLedPatterns")
 local StadiumLedSeams = require("../../client/StadiumLedSeams")
 local BeatMap = require("../../client/Show/BeatMap")
 local SectionMap = require("../../client/Show/Laser/SectionMap")
-local ShowNames = require("../../client/Show/ShowNames")
+local EnergyStep = require("../../client/Show/Laser/EnergyStep")
 local ShowTypes = require("../../client/Show/ShowTypes")
 local TrackData = require("../../client/Show/TrackData")
 local VenueLevel = require("../../client/VenueLevel")
@@ -39,7 +39,6 @@ local ROWS = SeoulPlan.Production.ArchDomains
 local PREFIX = SeoulPlan.Production.Names.Zone.SectorPrefix
 local STEP = StadiumLedSeams.Step
 local PATTERN = StadiumLedPatterns.Pattern
-local LABEL = ShowNames.SectionLabel
 local TOL = 1e-9
 -- a frame long enough that the flash limit never holds a step: the patterns' shapes alone
 local LONG_DT = 1
@@ -73,16 +72,16 @@ local function record(message: string)
 	table.insert(warnings, message)
 end
 
--- fresh patterns over the plan, each run's flashes through a limiter at the venue's cap
+-- fresh patterns over the plan, each run's flashes through an emitter limit at the venue's cap
 local function newPatterns(): Patterns
-	local limiter = StadiumLedSeams.limiter(MAX_RATE)
+	local emitters = StadiumLedSeams.emitters()
 	return StadiumLedPatterns.new({
 		rows = ROWS,
 		sectorPrefix = PREFIX,
 		values = V,
 		maxRate = MAX_RATE,
 		allowFlash = function(key: string, t: number): boolean
-			return StadiumLedSeams.allow(limiter, key, t)
+			return StadiumLedSeams.emitter(emitters, key, t, MAX_RATE)
 		end,
 		warn = record,
 	})
@@ -483,35 +482,22 @@ test("patterns change only on bar lines, and a track plays the same every time",
 	end)
 end)
 
-test("the energy steps follow the section map: build at its build step, drop, calm and groove", function()
+test("the steps are EnergyStep's (a build's step at least 1), each stretch's bars counted from 0", function()
 	local steps = StadiumLedSeams.steps(TrackData, SECTIONS, function() end)
 	for key, analysis in TrackData do
-		local map = SectionMap.compile(analysis, SECTIONS)
+		local energy = EnergyStep.compile(analysis, SECTIONS)
 		local beats = BeatMap.fromAnalysis(analysis)
-		if map.ok and beats.ok then
-			for _, bar in map.value.bars do
+		if energy.ok and beats.ok then
+			local bars = energy.value.map.bars
+			for i, bar in bars do
 				local mid = BeatMap.timeAt(beats.value, (bar.startBeat + bar.endBeat) / 2) :: number
 				local now = StadiumLedSeams.stepAt(steps, key, mid) :: Now
-				local label = bar.label
-				local calm = bar.number == 0
-					or bar.dark
-					or bar.rest
-					or label == LABEL.Intro
-					or label == LABEL.Breakdown
-					or label == LABEL.Outro
-				if calm then
-					check(now.step == STEP.Calm, `{key} bar {bar.index}: calm`)
-				elseif label == LABEL.Build then
-					check(
-						now.step == STEP.Build and now.buildStep == bar.buildStep,
-						`{key} bar {bar.index}: build step`
-					)
-				elseif label == LABEL.Drop then
-					check(now.step == STEP.Drop, `{key} bar {bar.index}: drop`)
-				else
-					check(now.step == STEP.Groove, `{key} bar {bar.index}: groove`)
-				end
-				check(now.stepBar >= 0 and now.stepBar == math.floor(now.stepBar), `{key} bar {bar.index}: stretch bar`)
+				local moment = energy.value.moments[i]
+				check(now.step == moment.step, `{key} bar {i}: EnergyStep's step`)
+				check(now.buildStep == math.max(moment.buildStep, 1), `{key} bar {i}: the build step`)
+				local fresh = i == 1 or moment.step ~= energy.value.moments[i - 1].step or bar.dropStart
+				check(not fresh or now.stepBar == 0, `{key} bar {i}: a new stretch starts at 0`)
+				check(now.stepBar >= 0 and now.stepBar == math.floor(now.stepBar), `{key} bar {i}: stretch bar`)
 			end
 		end
 	end
@@ -527,13 +513,21 @@ test("a track with no analysis gives no step, warned once; no track gives none",
 	check(StadiumLedSeams.stepAt(steps, "NoSuchTrack", 20) == nil and #said == 1, `warned once ({#said})`)
 end)
 
-test("the limiter: a key's flashes at least 1 / rate apart, each key its own", function()
-	local l = StadiumLedSeams.limiter(MAX_RATE)
+test("the emitter limit: b1's rules, each key its own", function()
+	local e = StadiumLedSeams.emitters()
 	local gap = 1 / MAX_RATE
-	check(StadiumLedSeams.allow(l, "a", 0), "the first flash")
-	check(not StadiumLedSeams.allow(l, "a", gap / 2), "one too soon")
-	check(StadiumLedSeams.allow(l, "b", gap / 2), "another key's own")
-	check(StadiumLedSeams.allow(l, "a", gap), "one a gap on")
+	check(StadiumLedSeams.emitter(e, "a", 1, MAX_RATE), "the first flash")
+	check(StadiumLedSeams.emitter(e, "a", 1, MAX_RATE), "the same t is the same flash")
+	check(not StadiumLedSeams.emitter(e, "a", 1 + gap / 2, MAX_RATE), "one too soon")
+	check(StadiumLedSeams.emitter(e, "b", 1 + gap / 2, MAX_RATE), "another key's own")
+	check(StadiumLedSeams.emitter(e, "a", 1 + gap, MAX_RATE), "one a gap on")
+	check(StadiumLedSeams.emitter(e, "a", 0, MAX_RATE), "a seek back: accepted")
+	check(not StadiumLedSeams.emitter(e, "a", gap / 2, MAX_RATE), "the key starts again from the seek")
+	check(not StadiumLedSeams.emitter(e, "c", math.huge, MAX_RATE), "a non-finite t is refused")
+	check(not StadiumLedSeams.emitter(e, "c", 0, 0 / 0), "a non-finite rate is refused")
+	check(StadiumLedSeams.emitterKey("f") == "f", "a family alone")
+	local k1, k2 = StadiumLedSeams.emitterKey("f", "1"), StadiumLedSeams.emitterKey("f", "2")
+	check(k1 ~= k2 and k1 ~= "f", "each emitter of a family its own key")
 end)
 
 test("a refused flash holds the run's rising samples, and after idle the next frame counts from Low", function()

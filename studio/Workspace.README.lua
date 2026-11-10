@@ -7526,10 +7526,10 @@ Show look      Client-side, on each client's RigStadium (briefs 44 and
                With no room row the 30 ring runs (and their underside lines)
                play patterns of their own in place of the wall's (brief 57,
                StadiumLedPatterns, Kit.StadiumLedPatterns), on the track's
-               energy step from its section map (StadiumLedSeams): calm parts
-               a slow, dim chase round each ring (odd rings clockwise, even
-               ones the other way) or a ripple from the innermost ring out and
-               back; the groove alternating odd and even sectors, a sweep of
+               energy step (EnergyStep, the lasers' own, through
+               StadiumLedSeams): calm parts a slow, dim chase round each
+               ring (odd rings clockwise, even ones the other way) or a
+               ripple from the innermost ring out and back; the groove alternating odd and even sectors, a sweep of
                the six sectors round the bowl or the chase, on the beat; a
                build the same and the ripple, faster at each build step; a
                drop a unison hold, then the groove's patterns twice a beat,
