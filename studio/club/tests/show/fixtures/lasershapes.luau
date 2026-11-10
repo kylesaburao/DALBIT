@@ -90,7 +90,7 @@ local function stadiumCases(Kit: any, warn: (string, string?) -> ()): { Case }
 	local builtRig = allLive(rig)
 	local tuning = Kit.LaserEngine.Shapes
 	local function case(name: string, isToday: boolean, emitters: { Emitter }, r: RigTypes.KitRig): Case
-		local spans = LaserAimWorld.spans(emitters, r, names, anchors.floorCentre, warn)
+		local spans = LaserAimWorld.spans(emitters, r, names, anchors, warn)
 		local warnings: { string } = {}
 		local function w(reason: string, detail: string?)
 			table.insert(warnings, if detail ~= nil then reason .. " " .. detail else reason)
@@ -179,7 +179,7 @@ local function eclipseCases(Kit: any, Plan: any, warn: (string, string?) -> ()):
 	local builtRig = allLive(rig)
 	local tuning = Kit.LaserEngine.Shapes
 	local function case(name: string, isToday: boolean, r: RigTypes.KitRig): Case
-		local spans = LaserAimWorld.spans(all, r, names, anchors.floorCentre, warn)
+		local spans = LaserAimWorld.spans(all, r, names, anchors, warn)
 		local warnings: { string } = {}
 		local function w(reason: string, detail: string?)
 			table.insert(warnings, if detail ~= nil then reason .. " " .. detail else reason)

@@ -9,12 +9,17 @@
 -- tilt: local pan counter-clockwise from the lens's forward, local tilt up from the lens's level.
 --
 -- API:
---   LaserAimWorld.windowSpan(emitter, window, names, centre) -> Span
+--   LaserAimWorld.clearanceLow(emitter, anchors) -> number?
+--     a lens's Low by item 69's clearance (LowRule Clearance, brief 51 item 94): -atan((lens z - the clearance plane) /
+--     (its plan radius about the halo's centre + the stands band's inner radius)), the dip whose ray reaches the plane
+--     at the wall face across the bowl's centre; radians; nil in a venue without stands
+--   LaserAimWorld.windowSpan(emitter, window, names, anchors) -> Span
 --     an emitter's span from its Rig.Aims window (degrees): Pan either side of its facing (LaserField.facingOf about the
---     floor's centre: brief 51 item 94, "Centre on facing"), Low to High
---   LaserAimWorld.spans(emitters, rig, names, centre, warn) -> { Span? }
---     each emitter's span by its index: windowSpan when rig.Aims has its aim class with a Low; nil, warned with the
---     emitter's id, otherwise
+--     floor's centre: brief 51 item 94, "Centre on facing"), Low (the window's, or its LowRule's for this lens) to High;
+--     errors on a window with neither
+--   LaserAimWorld.spans(emitters, rig, names, anchors, warn) -> { Span? }
+--     each emitter's span by its index: windowSpan when rig.Aims has its aim class with a Low or a LowRule this venue can
+--     work out; nil, warned with the emitter's id, otherwise
 --   LaserAimWorld.solve(span, from, x, y, z) -> (yaw, pitch, clamped)
 --     the world yaw and pitch from the point from to (x, y, z), clamped into span; clamped is true when either moved, or
 --     when the target is at the lens (no direction: the span's centre at its lowest)
@@ -32,6 +37,7 @@ local RigTypes = require("../../RigTypes")
 
 type Emitter = RigTypes.Emitter
 type Point = RigTypes.Point
+type Anchors = RigTypes.Anchors
 
 export type Span = { centre: number, pan: number, low: number, high: number }
 export type Warn = (reason: string, detail: string?) -> ()
@@ -48,20 +54,42 @@ local function wrap(a: number): number
 	return if w > math.pi then w - TURN else w
 end
 
+function LaserAimWorld.clearanceLow(emitter: Emitter, anchors: Anchors): number?
+	local stands = anchors.stands
+	if stands == nil then
+		return nil
+	end
+	local c, p = anchors.halo.centre, emitter.position
+	local r = math.sqrt((p.x - c.x) ^ 2 + (p.y - c.y) ^ 2)
+	return -math.atan2(p.z - anchors.ceiling, r + stands.innerR)
+end
+
+-- a window's Low for an emitter in radians: its own, or its rule's; nil when it has neither or the venue can't work the
+-- rule out
+local function lowOf(emitter: Emitter, window: RigTypes.KitWindow, names: RigTypes.KitNames, anchors: Anchors): number?
+	if window.Low ~= nil then
+		return math.rad(window.Low)
+	end
+	if window.LowRule == names.LowRule.Clearance then
+		return LaserAimWorld.clearanceLow(emitter, anchors)
+	end
+	return nil
+end
+
 function LaserAimWorld.windowSpan(
 	emitter: Emitter,
 	window: RigTypes.KitWindow,
 	names: RigTypes.KitNames,
-	centre: Point
+	anchors: Anchors
 ): Span
-	local low = window.Low
+	local low = lowOf(emitter, window, names, anchors)
 	if low == nil then
-		error(`a Rig.Aims window without Low has no window span ({emitter.id})`)
+		error(`a Rig.Aims window without a Low or a LowRule this venue works out has no span ({emitter.id})`)
 	end
 	return table.freeze({
-		centre = LaserField.facingOf(emitter, names, centre),
+		centre = LaserField.facingOf(emitter, names, anchors.floorCentre),
 		pan = math.rad(window.Pan),
-		low = math.rad(low),
+		low = low,
 		high = math.rad(window.High),
 	})
 end
@@ -70,16 +98,19 @@ function LaserAimWorld.spans(
 	emitters: { Emitter },
 	rig: RigTypes.KitRig,
 	names: RigTypes.KitNames,
-	centre: Point,
+	anchors: Anchors,
 	warn: Warn
 ): { Span? }
 	local out: { Span? } = {}
 	for i, e in emitters do
 		local window = rig.Aims[e.aim]
-		if window ~= nil and window.Low ~= nil then
-			out[i] = LaserAimWorld.windowSpan(e, window, names, centre)
+		if window ~= nil and lowOf(e, window, names, anchors) ~= nil then
+			out[i] = LaserAimWorld.windowSpan(e, window, names, anchors)
 		else
-			warn("an emitter's aim class has no window with a Low in the rig; it has no span", e.id)
+			warn(
+				"an emitter's aim class has no window with a Low or a LowRule the venue works out; it has no span",
+				e.id
+			)
 		end
 	end
 	return out

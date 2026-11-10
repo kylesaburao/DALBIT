@@ -8363,6 +8363,9 @@ Kit.ShowVenueRotation = table.freeze({ Handover = "handover", Counter = "counter
 --           -- class; Across, partners reflected across the line through the stage point and the floor's centre
 --   On      -- where a new set mounts: Deck (the DJ platform's top), Rim (posts at the floor's rim), Booth (behind the DJ
 --           -- booth), Walls (the club's walls)
+--   LowRule -- a window's Low by rule, worked out per lens at span build time (LaserAimWorld): Clearance, item 69's
+--           -- clearance, the dip whose ray reaches the clearance plane at the wall face (the stands band's inner
+--           -- radius) across the bowl's centre
 --   Anchor  -- the world anchors a venue's plan carries for the shapes (item 58): Stage (the point over the stage the
 --           -- star meets at), FloorCentre, Halo (the ring round the bowl or floor), Ceiling (the clearance plane),
 --           -- RingGaps (the ring rig's clear windows, the stadium's), Stands (the concourse roof band inside the bowl,
@@ -8390,6 +8393,7 @@ Kit.LaserRigNames = table.freeze({
 	Cluster = table.freeze({ Zone = "Zone", Half = "Half", Set = "Set", Wall = "Wall" }),
 	Mirror = table.freeze({ Round = "Round", Across = "Across" }),
 	On = table.freeze({ Deck = "Deck", Rim = "Rim", Booth = "Booth", Walls = "Walls" }),
+	LowRule = table.freeze({ Clearance = "Clearance" }),
 	Anchor = table.freeze({
 		Stage = "Stage",
 		FloorCentre = "FloorCentre",
@@ -8444,7 +8448,8 @@ do
 	--             -- elsewhere), and the mounting rule's own shares beside it
 	--   Aims      -- every aim class's window in degrees: Pan either side of the emitter's facing (LaserField.facingOf:
 	--             -- the bearing to the floor's centre for Out and Down, the built yaw for every other class), Low and
-	--             -- High the elevations a beam runs between
+	--             -- High the elevations a beam runs between; LowRule (a LaserRigNames.LowRule) in place of Low where
+	--             -- each lens's Low comes from a rule
 	--   Mirror    -- Rule (a LaserRigNames.Mirror rule) and Default (looks mirror unless they say otherwise: item 6)
 	--   Clearance -- OverFloor, studs over the crowd's floor every beam over the crowd stays at or above (item 69), and
 	--             -- Under, studs over the floor every such beam stays at or under (the overhead rig's underside)
@@ -8464,23 +8469,17 @@ do
 	-- at level: any rise would end on its own band
 	local STADIUM_SCAN = table.freeze({ PanOut = 60, PanIn = 45, OutHigh = 65, DownHigh = 0, InHigh = 80 })
 	-- today's Towers classes' windows (brief 51 items 69, 89, 93 and 94), each derived and asserted by
-	-- studio/club/tests/show/laser_aim_windows.luau (its derivation: tests/show/fixtures/laseraims.luau), written to six
-	-- decimals, each rounded up: a High so the highest aim stays inside the window, a Low toward level so no beam dips
-	-- past the clearance rule.
+	-- studio/club/tests/show/laser_aim_windows.luau (its derivation: tests/show/fixtures/laseraims.luau).
 	-- Pan: the front half a laser draws (item 93, LaserField.ahead), a quarter turn either side of its facing.
-	-- Low: item 69's clearance: -atan((lens z - Clearance.OverFloor) / run), run the lens's longest plan run to the wall
-	-- face (the stands' inner radius) inside its front half (through the bowl's centre for every Towers lens), for the
-	-- class's most restrictive lens: Out a pylon lens (Laser005), Down Laser068, Wall Laser034, Speaker Laser036.
-	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94): Out the sheet (Laser016),
-	-- Down the tunnel (Laser067), Wall the X (cross_x, Laser050), Speaker the cage (Laser047)
+	-- Low: each lens's own, by item 69's clearance rule (LowRule Clearance, LaserAimWorld): -atan((lens z -
+	-- Clearance.OverFloor) / (the lens's plan radius + the stands' inner radius)).
+	-- High: the highest elevation any shape on the menu asks of the class's lenses (item 94), written to six decimals
+	-- and rounded up so the highest aim stays inside the window: Out the sheet (Laser016), Down the tunnel (Laser067),
+	-- Wall the X (cross_x, Laser050), Speaker the cage (Laser047)
 	local TOWERS_PAN = 90
-	local TOWERS_OUT_LOW = -6.909862
 	local TOWERS_OUT_HIGH = 71.556484
-	local TOWERS_DOWN_LOW = -12.611973
 	local TOWERS_DOWN_HIGH = 6.997671
-	local TOWERS_WALL_LOW = -7.222061
 	local TOWERS_WALL_HIGH = 70.259773
-	local TOWERS_SPEAKER_LOW = -8.188717
 	local TOWERS_SPEAKER_HIGH = 83.073265
 	local STADIUM_RIG = table.freeze({
 		Sets = table.freeze({
@@ -8521,12 +8520,24 @@ do
 		}),
 		Aims = table.freeze({
 			-- today's Towers classes (TOWERS_* above)
-			[RIG.Aim.Out] = table.freeze({ Pan = TOWERS_PAN, Low = TOWERS_OUT_LOW, High = TOWERS_OUT_HIGH }),
-			[RIG.Aim.Down] = table.freeze({ Pan = TOWERS_PAN, Low = TOWERS_DOWN_LOW, High = TOWERS_DOWN_HIGH }),
-			[RIG.Aim.Wall] = table.freeze({ Pan = TOWERS_PAN, Low = TOWERS_WALL_LOW, High = TOWERS_WALL_HIGH }),
+			[RIG.Aim.Out] = table.freeze({
+				Pan = TOWERS_PAN,
+				LowRule = RIG.LowRule.Clearance,
+				High = TOWERS_OUT_HIGH,
+			}),
+			[RIG.Aim.Down] = table.freeze({
+				Pan = TOWERS_PAN,
+				LowRule = RIG.LowRule.Clearance,
+				High = TOWERS_DOWN_HIGH,
+			}),
+			[RIG.Aim.Wall] = table.freeze({
+				Pan = TOWERS_PAN,
+				LowRule = RIG.LowRule.Clearance,
+				High = TOWERS_WALL_HIGH,
+			}),
 			[RIG.Aim.Speaker] = table.freeze({
 				Pan = TOWERS_PAN,
-				Low = TOWERS_SPEAKER_LOW,
+				LowRule = RIG.LowRule.Clearance,
 				High = TOWERS_SPEAKER_HIGH,
 			}),
 			-- a deck lens aims outward and up only. Pan: one ring spacing either side, so neighbours' fans overlap and a
