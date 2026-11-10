@@ -7,14 +7,15 @@ API
     checks(ctx, tables, shell, dims) -> [(passed, message)]: the module's lines:
       rows       the section's tables hold this module's models with the parts the plan emits (the plan built with
                  the spine curves; the spines' uplight models compared once the section holds them, else PENDING)
-      joints     per mouth, every station: both lengths' axes meet at the station within Kit.Detail.JOINT_TOL, the core
-                 block on it, the reveal at least JOINT_REVEAL; per tower edge, the trapezoids' footprints tile the
+      joints     per mouth, every station (the arrival mouth's with its return's, the station at E between them): both
+                 lengths' axes meet at the station within Kit.Detail.JOINT_TOL, the core block on it, the reveal at
+                 least JOINT_REVEAL; per tower edge, the trapezoids' footprints tile the
                  edge's band exactly (their area against the band's, within JOINT_TOL along its outline)
-      ends       each end plate against roof_springs' edge spring: the end face's centre at the spring's point plus
-                 slot_w along its dir, the same dir and section
-      lights     per mouth the line lights' count and spacing along the beam, the uplights' count per beam (one per
-                 clear window between the wall's shoes, else about UPLIGHT_PITCH apart), tower edge and spine; no tag
-                 on any part (steady architecture light)
+      ends       each end plate (a return's at J too; a meeting end has none) against roof_springs' edge spring:
+                 the end face's centre at the spring's point plus slot_w along its dir, the same dir and section
+      lights     per mouth and return the line lights' count and spacing along the beam, the uplights' count per
+                 beam (one per clear window between the wall's shoes, else about UPLIGHT_PITCH apart), tower edge and
+                 spine; no tag on any part (steady architecture light)
       windows    per mouth with the wall's shoes, each uplight housing whole inside its own clear window, at the
                  nearest place on a length (not a springing one) to the window's middle, within FIT_TOL
       towers     every corner of every part at least slot_w outside each tower's outline at its height
@@ -38,8 +39,8 @@ import seoul_stadium_checks as schecks
 from seoul_roof_edges import (COPLANAR_SET, C_BEAM, C_CORE, C_LINE, C_TOWER_EDGE, C_UPLIGHT, Check, FIT_TOL, F_CENTRE,
                                F_FINISH, F_MODEL, F_PITCH, F_SX, F_YAW, JOINT_REVEAL, JOINT_TOL, K_DIR, K_POINT,
                                K_ROLE, K_SECTION, K_TOWER, LIGHT_CLASS, LIGHT_PART, LIGHT_PITCH, LINE_LIGHT_KIND,
-                               MODEL_NAME, Mouth, Plan, Record, SPINE_SIDES, TAG_PART, TowerEdge, UPLIGHT_W, Vec,
-                               _add, _cross, _dot, _mul, _sub, _unit, emit)
+                               MODEL_NAME, ROLE_MEET, Mouth, Plan, Record, SPINE_SIDES, TAG_PART, TowerEdge, UPLIGHT_W,
+                               Vec, _add, _cross, _dot, _mul, _sub, _unit, emit)
 
 
 def _field(row: Sequence[Any], name: str) -> Any:
@@ -66,8 +67,11 @@ def _line_gap(c1: Vec, u1: Vec, c2: Vec, u2: Vec) -> tuple[float, Vec]:
     return math.dist(p1, p2), _mul(_add(p1, p2), 0.5)
 
 
-def _mouth_joints(parts: Sequence[Any], rec: Record, m: Mouth) -> Check:
-    beams, cores = rec.parts[m.name][C_BEAM], rec.parts[m.name][C_CORE]
+def _mouth_joints(parts: Sequence[Any], rec: Record, m: Mouth, p: Plan) -> Check:
+    """The mouth's stations, and its return's (the station at E) where it has one."""
+    names = [m.name] + [r.name for r in p.returns if r.k == m.k]
+    beams = [i for name in names for i in rec.parts[name][C_BEAM]]
+    cores = [i for name in names for i in rec.parts[name][C_CORE]]
     worst_gap, worst_core, least_reveal = 0.0, 0.0, math.inf
     for j in range(len(beams) - 1):
         ca, ua, la = _axis(parts[beams[j] - 1])
@@ -78,7 +82,7 @@ def _mouth_joints(parts: Sequence[Any], rec: Record, m: Mouth) -> Check:
         least_reveal = min(least_reveal, math.dist(_add(ca, _mul(ua, la / 2)), _sub(cb, _mul(ub, lb / 2))))
     ok = worst_gap <= JOINT_TOL and worst_core <= JOINT_TOL and least_reveal >= JOINT_REVEAL - JOINT_TOL
     return (ok, "roof edges %s: %d oak lengths meet on their stations (axes %.5f apart at worst, the core %.5f off; "
-            "tol %g), reveals at least %.3f (%g)" % (m.name, len(beams), worst_gap, worst_core, JOINT_TOL,
+            "tol %g), reveals at least %.3f (%g)" % (" and ".join(names), len(beams), worst_gap, worst_core, JOINT_TOL,
                                                      least_reveal, JOINT_REVEAL))
 
 
@@ -94,7 +98,7 @@ def _tower_tiles(parts: Sequence[Any], rec: Record, t: TowerEdge) -> Check:
 def _end_checks(p: Plan, springs: Sequence[dict[str, Any]], slot: float, dims: Any) -> list[Check]:
     by = {(r[K_TOWER], r[K_ROLE]): r for r in springs}
     out = []
-    for e in [e for m in p.mouths for e in m.ends]:
+    for e in [e for m in list(p.mouths) + list(p.returns) for e in m.ends if e.role != ROLE_MEET]:
         r = by.get((e.tower, e.role))
         if r is None:
             out.append((False, "roof edges %s %s: roof_springs has no such spring" % (e.tower, e.role)))
@@ -119,18 +123,19 @@ def _light_checks(dec: dict[str, Any], rec: Record, p: Plan, dims: Any) -> list[
         lights.setdefault(row[LIGHT_PART], []).append(row[LIGHT_CLASS])
     up_kind = rows.LIGHT_KIT + dims.UPLIGHT_KIND
     out = []
-    for m in p.mouths:
+    for m in list(p.mouths) + list(p.returns):
         strips = rec.parts[m.name][C_LINE]
         at = [m.at[n] for n, i in enumerate(strips) if lights.get(i) == [LINE_LIGHT_KIND]]
         n_line = max(1, round(m.length / LIGHT_PITCH))
-        step = max(b - a for a, b in zip(m.at, m.at[1:]))
+        step = max((b - a for a, b in zip(m.at, m.at[1:])), default=m.length)
         gaps = [b - a for a, b in zip(at, at[1:])]
         ok = len(at) == n_line and all(abs(g - m.length / n_line) <= step for g in gaps)
         out.append((ok, "roof edges %s line: %d Soffit lights (%d planned), gaps %s (about %.1f, within a length's "
                     "step %.1f)" % (m.name, len(at), n_line, "/".join("%.1f" % g for g in gaps), m.length / n_line,
                                     step)))
         ups = rec.parts[m.name][C_UPLIGHT]
-        n_up = len(m.windows) if len(m.windows) > 0 else max(1, round(m.length / dims.UPLIGHT_PITCH))
+        wins = m.windows if isinstance(m, Mouth) else []   # a return carries no wall shoes
+        n_up = len(wins) if len(wins) > 0 else max(1, round(m.length / dims.UPLIGHT_PITCH))
         ok = len(ups) == n_up and all(lights.get(i) == [up_kind] for i in ups)
         out.append((ok, "roof edges %s: %d uplights (%s, %d planned: one per clear window between the wall's shoes, "
                     "else about %g apart)" % (m.name, len(ups), dims.UPLIGHT_KIND, n_up, dims.UPLIGHT_PITCH)))
@@ -268,7 +273,7 @@ def checks(ctx: Any, tables: Any, shell: Any, dims: Any) -> list[Check]:
     got = _by_model(dec)
     others = [row for name, rs in got.items() if name not in rec.models for row in rs]
     out = _rows_check(got, _by_model(sdec), rec, p)
-    out += [_mouth_joints(parts, rec, m) for m in p.mouths] + [_tower_tiles(parts, rec, t) for t in p.towers]
+    out += [_mouth_joints(parts, rec, m, p) for m in p.mouths] + [_tower_tiles(parts, rec, t) for t in p.towers]
     out += _end_checks(p, roof.springs_of(ins), ins.slot_w, dims)
     out += _light_checks(sdec, rec, p, dims)
     out += [_window_check(m) for m in p.mouths if len(m.windows) > 0]

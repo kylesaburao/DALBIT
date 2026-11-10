@@ -171,8 +171,8 @@ def _soffit(ins: Any, springs: list[dict[str, Any]], band: dict[str, Any]) -> li
 
 # --------------------------------------------------------------------------------------------- the towers
 def _near_points(s: geom.Shell, i: int) -> list[geom.Point2]:
-    """Roof points near tower i: its edge's points and chord midpoints, the shell inward of them and the mouths'
-    stretch beside it (points and chord midpoints)."""
+    """Roof points near tower i: its edge's points and chord midpoints, the shell inward of them, the mouths'
+    stretch beside it (points and chord midpoints) and the return landing on it (its chord, INWARD_STEP apart)."""
     edge = s.tower_edge(i)
     out = list(edge)
     for a, b in zip(edge, edge[1:]):
@@ -185,6 +185,11 @@ def _near_points(s: geom.Shell, i: int) -> list[geom.Point2]:
         pts = [(p[0], p[1]) for p in s.mouth(k, dims.EDGE_SAMPLES)]
         pts += [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(pts, pts[1:])]
         out += [p for p in pts if min(math.dist(p, edge[0]), math.dist(p, edge[-1])) <= NEAR_TOWER]
+    ret = s.return_edge((i - 1) % n)
+    if ret is not None:
+        e, j = ret
+        steps = max(1, math.ceil(math.dist(e, j) / INWARD_STEP))
+        out += [(e[0] + (j[0] - e[0]) * q / steps, e[1] + (j[1] - e[1]) * q / steps) for q in range(steps + 1)]
     return out
 
 
@@ -217,12 +222,12 @@ def _fins(ctx: Any, ins: Any, depth: float) -> list[Check]:
             if s.inside(x, y):
                 band = min(band, s.height(x, y) - depth - top)
         kind, _, _ = s.sector(a)
-        if kind == geom.MOUTH_KIND:
+        if kind in (geom.MOUTH_KIND, geom.RETURN_KIND):
             reach = min(reach, s.edge_radius(a) - fin_r)
     return [(band >= dims.OPEN_BAND_MIN, "roof over the fin crown: open band at least %.1f studs (crown z %.1f, "
              "underside S less %.1f; at least %g)" % (band, top, depth, dims.OPEN_BAND_MIN)),
-            (reach >= dims.DRY_MARGIN, "roof dry over the drum: the mouths reach at least %.1f studs past the fins "
-             "(r %.1f; at least %g)" % (reach, fin_r, dims.DRY_MARGIN))]
+            (reach >= dims.DRY_MARGIN, "roof dry over the drum: the mouths and the return reach at least %.1f studs past "
+             "the fins (r %.1f; at least %g)" % (reach, fin_r, dims.DRY_MARGIN))]
 
 
 def _terraces(ins: Any, depth: float) -> list[Check]:

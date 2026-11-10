@@ -16,7 +16,8 @@ API
                           rises at most dims.RUN_RISE along its centre, so the boxes follow the spine's curve off the
                           tower; beyond it, runs of at most dims.ENVELOPE_SEG
           ENV_MOUTH       each mouth's edge beam and its light line, inside the mouth's edge line (its outer face on
-                          it), in runs of at most ENVELOPE_SEG
+                          it), in runs of at most ENVELOPE_SEG; then each return's (Shell.return_edge: the arrival
+                          mouth's level return, in the mouth edge's section) the same way
           ENV_TOWER_EDGE  each tower edge's member, inside the roof's edge line: a box per chain segment (split at
                           ENVELOPE_SEG)
           ENV_SHELL       the shell in square plan tiles of dims.SHELL_TILE (yaw 0) over the outline's bounds, each
@@ -264,6 +265,11 @@ def envelopes(shell: geom.Shell, spines: Sequence[SpineLine], keep: Keep,
         mouth = _densify([(p[0], p[1]) for p in shell.mouth(k, dims.EDGE_SAMPLES)], dims.ENVELOPE_SEG / 2)
         line = _inset(shell, mouth, dims.EDGE_W / 2)
         out += _member_boxes(_on_shell(shell, line, depth), dims.EDGE_W, ENV_MOUTH, 1 + len(out) - n, 0.0, seats)
+    for k in range(len(shell.edges)):
+        ends = shell.return_edge(k)
+        if ends is not None:
+            line = _inset(shell, _densify(list(ends), dims.ENVELOPE_SEG / 2), dims.EDGE_W / 2)
+            out += _member_boxes(_on_shell(shell, line, depth), dims.EDGE_W, ENV_MOUTH, 1 + len(out) - n, 0.0, seats)
     n = len(out)
     for i in range(len(shell.edges)):
         chain = shell.tower_edge(i)
