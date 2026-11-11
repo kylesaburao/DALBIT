@@ -286,3 +286,13 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
     (AssetService:CreateMeshPartAsync, CreateSurfaceAppearanceAsync), parts as the fallback until an item's ids are all
     set and whenever a build fails. That runtime path is unverified until a test place opens: it joins item 37's Play
     run (owner: this brief). Each batch folder's list file gives every file its upload name and the slot for its id.
+
+## Answers, round 11 (the user, 2026-11-10)
+
+52. **The DJ and chef minigames, phase 2 (item 47): "Take every recommendation"** for the 13 questions of
+    `docs/detail-notes/61/phase2-design.md` at 4293f50c7: MIX on both the ECLIPSE and hall decks under one rule set, ECLIPSE
+    first on TrackData's analyses and CrowdLevel, the hall's 6 tracks analysed once in a TestPlace2 band-log run (director-1
+    confirmed the track_analysis.py second output, a code-only add, and lends TestPlace2 for the run), MIX's own meter in the
+    hall; THE LINE timed on the server, graded PERFECT, GOOD or PLAIN, HEAD CHEF by 25 cook shifts or 40 PERFECT dishes; and
+    the rest of the recommended options as written there. Owner: mb2, after mb1's DECKS and cook port land. Phase 3
+    (TABLESIDE GRILL) still comes to the user before it is built.
