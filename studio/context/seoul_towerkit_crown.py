@@ -9,19 +9,19 @@ An octagon prism here is seoul_towerkit_form.chamfered(centre, w, w, CHAMFER_OCT
 turned turn_deg counter-clockwise, main edges square to the turned axes) from z0 to z1, as three boxes (the middle
 band across, the two end bands) and a wedge at each chamfer (Sink.right_triangle, its right angle at the bands'
 corner, centred on the octagon's mid-height): 7 parts, faces meeting face to face. No face lies on a
-plane through the centre, so concentric octagons overlapping in height (a tier through the one below's roof stone, the
-finial through its ring) share no face plane.
+plane through the centre, so concentric octagons overlapping in height (the finial through its ring) share no face
+plane.
 
 API
     tier(sink, centre, w, z0, z1, *, accent, turn_deg=0.0) -> TierOut: a regular stone octagon (STONE, structural)
         w across its flats from z0, carrying its roof stone (seoul_towerkit_roofstone.roof_stone on the octagon's
         Shape, main and chamfer faces alternating, proj CROWN_ROOF_PROJ, lifted corners, its lip in `accent`, the
-        tower's accent metal) with its underside at z1. The octagon rises on through the roof stone to its flat top,
-        z1 + ROOF_STONE_T, so the stone reads as one roof over the tier; the next tier or the finial stands on that top
-        or rises from z1 through it (no faces shared). turn_deg (an addition to kit.md) turns the octagon with its
-        shaft.
-    TierOut(parts, top, corners, eave_line): parts, the tier's and its roof stone's Parts indices; top, z1 +
-        ROOF_STONE_T; corners and eave_line, the roof stone's (seoul_towerkit_roofstone.RoofStoneOut).
+        tower's accent metal) within the tier's own height, its underside at z1 - ROOF_STONE_T and its flat top at z1,
+        flush with the octagon's flat top, so the tier keeps its given heights and the next tier or the finial stands
+        on z1 at its full height. turn_deg (an addition to kit.md) turns the octagon with its shaft. ValueError when
+        the tier is no taller than its roof stone.
+    TierOut(parts, top, corners, eave_line): parts, the tier's and its roof stone's Parts indices; top, z1 (where the
+        next piece stands); corners and eave_line, the roof stone's (seoul_towerkit_roofstone.RoofStoneOut).
     finial(sink, centre, d, z0, z1, ring_d, *, accent, turn_deg=0.0) -> list[int]: a BRONZE octagon d across from z0
         to z1, and an octagon ring in `accent` (the tower's accent metal) ring_d across, FINIAL_RING_H tall, centred
         on its mid-height (ring_d > d).
@@ -89,14 +89,14 @@ def octagon(sink: SK.Sink, piece: str, centre: F.Point2, w: float, z0: float, z1
 def tier(sink: SK.Sink, centre: F.Point2, w: float, z0: float, z1: float, *, accent: str,
          turn_deg: float = 0.0) -> TierOut:
     """One crown tier (module docstring)."""
-    if not z0 < z1:
-        raise ValueError("seoul_towerkit_crown.tier: z0 %r isn't below z1 %r" % (z0, z1))
-    top = z1 + V.ROOF_STONE_T
+    if not z0 + V.ROOF_STONE_T < z1:
+        raise ValueError("seoul_towerkit_crown.tier: %r..%r is no taller than its roof stone (%r)"
+                         % (z0, z1, V.ROOF_STONE_T))
     meta = sink.meta(V.PIECE_CROWN, COMPONENT_TIER)
-    parts = octagon(sink, V.PIECE_CROWN, centre, w, z0, top, turn_deg, finish=V.STONE, meta=meta)
+    parts = octagon(sink, V.PIECE_CROWN, centre, w, z0, z1, turn_deg, finish=V.STONE, meta=meta)
     shape = F.chamfered(centre, w, w, F.CHAMFER_OCTAGON, turn_deg)
-    roof = RS.roof_stone(sink, shape, z1, accent=accent, proj=V.CROWN_ROOF_PROJ)
-    return TierOut(tuple(parts) + roof.parts, top, roof.corners, roof.eave_line)
+    roof = RS.roof_stone(sink, shape, z1 - V.ROOF_STONE_T, accent=accent, proj=V.CROWN_ROOF_PROJ)
+    return TierOut(tuple(parts) + roof.parts, z1, roof.corners, roof.eave_line)
 
 
 def finial(sink: SK.Sink, centre: F.Point2, d: float, z0: float, z1: float, ring_d: float, *, accent: str,
