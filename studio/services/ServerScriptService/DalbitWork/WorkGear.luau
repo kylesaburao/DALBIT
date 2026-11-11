@@ -23,10 +23,12 @@
 -- (ToolFlip; a flip inside the gap waits it out, then the Tool's state then applies). In hand the root is welded at the
 -- grip hand's attachment (WorkGearPlan.hand: the left for a LEFT-HANDED player, Kit.Food.Hand.LeftHandedAttr, read at
 -- each equip; Kit.Food.Eat's names), tipped forward by the tool's grip.pitch, and ToolPose's hold pose plays; out of
--- hand the weld goes and the pose stops unless another Tool is in hand. TRAY out calls StaffBus.unstow(player), TRAY put
--- away StaffBus.stow(player, tool) (Life's TrayCarry hand rides inside the Tool while stowed).
+-- hand the weld goes and the pose stops unless another Tool is in hand. TRAY out calls StaffBus.unstow(player) and TRAY put
+-- away StaffBus.stow(player, tool) at once, on the Tool's own Equipped and Unequipped (Life's TrayCarry hand rides inside
+-- the Tool while stowed); taking the TRAY back unstows first, so a stowed set outlives its Tool.
 --
--- A tray set in hand: gear.trayHeld(player, held) sets ToolPose's tray flag (pose.tray). While the character's
+-- A tray set in hand: gear.trayHeld(player, held) sets ToolPose's tray flag (pose.tray); the caller that holds or lets
+-- go of a set calls it. While the character's
 -- ToolPose.ATTR.Tray is set the TRAY's own board hides; when it clears with a work Tool in hand, the hold pose plays
 -- again. Taking the kit back clears the flag.
 --
@@ -55,6 +57,7 @@ local WorkGearConfig = require(ReplicatedStorage.DalbitWork.WorkGearConfig)
 local WorkGearNames = require(ReplicatedStorage.DalbitWork.WorkGearNames)
 local WorkGearRules = require(ReplicatedStorage.DalbitWork.WorkGearRules)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
+local FoodNames = require(ServerScriptService.DalbitFood.FoodNames)
 local ToolFlip = require(ServerScriptService.DalbitFood.ToolFlip)
 local ToolPose = require(ServerScriptService.DalbitFood.ToolPose)
 local WorkGearPlan = require("./WorkGearPlan")
@@ -258,8 +261,8 @@ local function builder(d: Deps)
 	local function tray(model: Model)
 		local holder = Instance.new(CLASS.Model)
 		local built = FoodModels.tray(holder, 0, 0, 0, 0).model :: Model
-		local board = built.PrimaryPart or built:FindFirstChildWhichIsA(CLASS.BasePart, true)
-		if board ~= nil then
+		local board = built:FindFirstChild(FoodNames.TRAY.Base)
+		if board ~= nil and board:IsA(CLASS.BasePart) then
 			built.PrimaryPart = board :: BasePart
 			built:PivotTo(CFrame.new(vec(WorkGearPlan.trayAt(Kit.Food.Models.Tray.T))) * CFrame.Angles(QUARTER, 0, 0))
 		else
@@ -368,7 +371,6 @@ function WorkGear.start(d: Deps): Gear
 			h.weld = nil
 		end
 		showModel(h, char)
-		stowCall(player, h, false)
 		if char ~= nil and not anyOtherOut(char, h.tool) then
 			pose.hold(char, false, isLeft(player))
 		end
@@ -388,7 +390,6 @@ function WorkGear.start(d: Deps): Gear
 		weld.Parent = h.root
 		h.weld = weld
 		showModel(h, char)
-		stowCall(player, h, true)
 		pose.hold(char, true, isLeft(player))
 	end
 
@@ -413,7 +414,9 @@ function WorkGear.start(d: Deps): Gear
 		end
 	end
 
-	local function drop(h: Held)
+	-- the Tool and its model gone, its connections first (no Unequipped stows into a Tool going away); a TRAY's stowed
+	-- set comes back to the body first (StaffBus.unstow), so it outlives the Tool
+	local function drop(player: Player, h: Held)
 		h.dropped = true
 		local waiting = h.waiting
 		if waiting ~= nil then
@@ -424,6 +427,9 @@ function WorkGear.start(d: Deps): Gear
 			c:Disconnect()
 		end
 		table.clear(h.conns)
+		if h.key == Names.Tool.Tray and h.tool.Parent ~= nil then
+			stowCall(player, h, true)
+		end
 		h.model:Destroy()
 		h.tool:Destroy()
 	end
@@ -462,23 +468,26 @@ function WorkGear.start(d: Deps): Gear
 		table.insert(
 			h.conns,
 			tool.Equipped:Connect(function()
+				stowCall(player, h, true)
 				sync(player, h)
 			end)
 		)
 		table.insert(
 			h.conns,
 			tool.Unequipped:Connect(function()
+				stowCall(player, h, false)
 				sync(player, h)
 			end)
 		)
-		-- a Tool lost while the kit still wants it (its Backpack replaced at a respawn) is made again
+		-- the TRAY's set follows the Tool at once (a stale stow makes the next carry take nothing); the weld and the pose
+		-- follow it at most once per gap (sync). A Tool lost while the kit still wants it (its Backpack replaced at a respawn) is made again
 		table.insert(
 			h.conns,
 			tool.Destroying:Connect(function()
 				if h.dropped or records[player] ~= rec or rec.held[key] ~= h then
 					return
 				end
-				drop(h)
+				drop(player, h)
 				rec.held[key] = nil
 				task.defer(function()
 					if records[player] == rec and player.Parent == Players then
@@ -497,7 +506,7 @@ function WorkGear.start(d: Deps): Gear
 			local h = rec.held[key]
 			if h == nil or h.tool.Parent == nil then
 				if h ~= nil then
-					drop(h)
+					drop(player, h)
 				end
 				local made = make(player, rec, key)
 				if made ~= nil then
@@ -531,7 +540,7 @@ function WorkGear.start(d: Deps): Gear
 		end
 		records[player] = nil
 		for _, h in rec.held do
-			drop(h)
+			drop(player, h)
 		end
 		local char = player.Character
 		if char ~= nil and ToolPose.trayHeld(char) then
@@ -578,7 +587,7 @@ function WorkGear.start(d: Deps): Gear
 		for _, key in WorkGearPlan.diff(rec.kit, want).take do
 			local h = rec.held[key]
 			if h ~= nil then
-				drop(h)
+				drop(player, h)
 				rec.held[key] = nil
 			end
 		end
