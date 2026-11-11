@@ -16,6 +16,8 @@ from lib.ctx import KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROU
 MESH_NAME = "CharcoalBeret"
 THETAS = 96
 NAP_SCALE, NAP_STRENGTH, NAP_DISTANCE = 140.0, 0.6, 0.012  # wool nap bump, baked into the normal map
+FLECK_SCALE, FLECK_AMOUNT = 60.0, 0.16  # heathered wool: fine lighter and darker fibres in the charcoal
+MOTTLE_SCALE, MOTTLE_AMOUNT = 4.0, 0.07  # a broad, soft unevenness of the felted cloth
 BIND_R = 0.027  # the rim binding's tube radius
 HEAD_R = 0.5  # the head's radius: the inside of the rim
 UNDER_DOME = 0.075  # how high the hollow underside rises at its middle
@@ -54,6 +56,8 @@ def build(ctx):
 
     mat = ctx.material(crown[0]["finish"])
     materials.noise_bump(mat, scale=NAP_SCALE, strength=NAP_STRENGTH, distance=NAP_DISTANCE)
+    kit.vary_value(mat, FLECK_SCALE, FLECK_AMOUNT, detail=8.0, sat=0.1)
+    kit.vary_value(mat, MOTTLE_SCALE, MOTTLE_AMOUNT, detail=2.0)
     mb = kit.MB()
 
     # profile (radius, height along the axis): the hollow underside from its middle out to the rim, round the rolled

@@ -15,6 +15,7 @@
 --       -- DjHandoverAt, and the upcoming DJ carries DjNext (markNext). While a guest has the booth the rotation holds
 --       -- (its schedule made again from the primary after the set). Off the event: Hina takes the deck back (but from a
 --       -- guest at the deck for its set), nobody is upcoming and no swap is coming; the B2B DJs' trips take them out.
+--       -- While a player holds ECLIPSE's deck (ClubLifeDeck.step) the rotation pauses and resumes from now, as it does for a guest set.
 --       -- A tick that errors is warned (once per error) and the next tick runs: the controller lives as long as the
 --       -- Script.
 --
@@ -44,6 +45,7 @@ local Booth = require("./ClubLifeBooth")
 local Trip = require("./ClubLifeTrip")
 local Guest = require("./ClubLifeGuest")
 local Cast = require("./ClubLifeCast")
+local Deck = require("./ClubLifeDeck")
 
 local Kit, B2B, CueClock, EarlyDjs, GuestSet, DjPlan, DjGearTimes =
 	D.Kit, D.B2B, D.CueClock, D.EarlyDjs, D.GuestSet, D.DjPlan, D.DjGearTimes
@@ -261,8 +263,9 @@ local function tick(S: S, l: Loop, b2bLooks: { Cast.DancerLook })
 		l.asideFor = nextStart
 		task.spawn(standAside, S, nextStart)
 	end
-	if S.eventOn and Booth.guestOn(S) then
-		-- the guest has the booth: the rotation holds (its schedule made again from the primary after the set)
+	-- a player holds the deck (or Hina is walking back to it), or the guest has the booth: the rotation holds (its
+	-- schedule made again from the primary after the set, and resuming from now after a player's turn)
+	if Deck.step(S) or (S.eventOn and Booth.guestOn(S)) then
 		l.track = nil
 		publishHandover(S, l, nil)
 	elseif S.eventOn then

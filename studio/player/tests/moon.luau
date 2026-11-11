@@ -266,8 +266,19 @@ test("shop: by slot, priced items only, price chips, BUY and GIFT by the balance
 	-- an item at exactly the balance can be bought
 	local exact = MoonRules.shop(cat, assert(MoonRules.state({ balance = 250 })), W)
 	eq(exact[3].buy, true, "250 at a balance of 250")
-	-- the house catalogue: 13 slots and the 54 items with a MOON price (the earned titles, the premium items and the VIP
-	-- set have none)
+	-- the house catalogue: a heading per slot that sells something and a row per item with a MOON price (the earned
+	-- titles, the premium items and the VIP set have none)
+	local sellingSlots, pricedItems = {}, 0
+	for _, item in Catalogue.List do
+		if item.price ~= nil then
+			pricedItems += 1
+			sellingSlots[item.slot] = true
+		end
+	end
+	local sellingCount = 0
+	for _ in sellingSlots do
+		sellingCount += 1
+	end
 	local house = MoonRules.shop(assert(MoonRules.catalogue(houseJson())), assert(MoonRules.state({})), W)
 	local headings, items = 0, 0
 	for _, r in house do
@@ -278,8 +289,8 @@ test("shop: by slot, priced items only, price chips, BUY and GIFT by the balance
 			eq(r.buy, false, r.item .. " unaffordable at 0")
 		end
 	end
-	eq(headings, 13, "every slot sells something")
-	eq(items, 54, "the priced items")
+	eq(headings, sellingCount, "a heading per selling slot")
+	eq(items, pricedItems, "the priced items")
 end)
 
 -- ---------------------------------------------------------------- OWNED
