@@ -18,7 +18,7 @@ journal from byte 0, and the state's server.snapshot says which happened and why
 
 It also runs `mcheck flush` (flush.py: --mcheck names the binary, --flush-delay-s shortens the window for a test) and
 reads the progress branch's files every speed.SPEED_S for the speed view (speed.py: --progress names the worktree).
-The reconciler (watch.py) runs every watch.RECONCILE_S: --lock-path names the machine-lock pool and --places-cmd the
+The reconciler (watch.py) runs every watch.RECONCILE_S and its top cpu pass every watch.TOP_S: --lock-path names the machine-lock pool and --places-cmd the
 places command, so a test touches neither real one.
 
 --port 0 takes a free port. Once serving it prints LISTENING with the port, so a test can read it.
@@ -208,7 +208,7 @@ class App:
         self.watch = watch.Watch(root, self.hub, args.lock_path, places)
         self.loops: list = [(POLL_S, self._tail_once), (SNAPSHOT_S, self._snapshot_once),
                             (speed.SPEED_S, self._speed_once), (watch.RECONCILE_S, self.watch.reconcile),
-                            (observe.PLACES_S, self.watch.places)]
+                            (observe.PLACES_S, self.watch.places), (watch.TOP_S, self.watch.top)]
 
     def _tail_once(self) -> None:
         self.tail.poll()

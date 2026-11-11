@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The reconciler: a task whose process dies without a done shows lost within RECONCILE_TARGET_S, and a late done
 clears it; overdue; landed, not closed (a temp git repo as the main checkout), never for a task on main or a branch
-only fast-forwarded to main; an unclaimed run from a live holder of a temp machine-lock slot, claimed once a task names
-its pid; the machine block (pool, hold) and main's commits.
+only fast-forwarded to main; an untracked run from a live holder of a temp machine-lock slot, shown with what, who,
+slots and its start, and tracked once a task names its pid; the machine block (pool, hold), the top cpu rows and
+main's commits.
 Run from the repo root: python3 tools/dash/tests/test_reconcile.py
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ import unittest
 
 import dashtest as dt
 
+import procview
 import reconcile
 import watch
 
@@ -51,7 +53,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(got, {"a": [reconcile.FLAG_LOST], "b": [reconcile.FLAG_OVERDUE],
                                "c": [reconcile.FLAG_LANDED]})
 
-    def test_unclaimed(self) -> None:
+    def test_untracked(self) -> None:
         procs = {1: (0, "launchd"), 10: (1, "zsh -c python3 studio/gates/run_suites.py > /tmp/r.log"),
                  11: (10, "python3 studio/gates/run_suites.py"), 12: (11, "luau x"),
                  20: (1, "python3 studio/context/seoul_plan.py"), 30: (1, "vim run_suites.py"),
@@ -61,9 +63,28 @@ class RulesTest(unittest.TestCase):
         self.assertEqual([(r["pid"], r["slots"]) for r in runs], [(10, 1), (20, 0), (40, 1)])
         tasks = {"t": task("t", log="/tmp/r.log"), "u": task("u", cwd="/wt/b"), "v": task("v", pid=20,
                                                                                          state="done-pass")}
-        self.assertEqual([r["pid"] for r in reconcile.unclaimed(tasks, holders, procs)], [20])
+        self.assertEqual([r["pid"] for r in reconcile.untracked(tasks, holders, procs)], [20])
         tasks["v"]["state"] = "running"
-        self.assertEqual(reconcile.unclaimed(tasks, holders, procs), [])
+        self.assertEqual(reconcile.untracked(tasks, holders, procs), [])
+
+    def test_shown(self) -> None:
+        main = "/Users/k/M/k-bbq-roblox"
+        procs = {1: (0, "launchd", None), 10: (1, "/bin/zsh -c source snap.sh && eval 'python3 run_suites.py'", 1000),
+                 11: (10, "python3 studio/gates/run_suites.py --only a", 1001), 12: (11, "luau x", 1002),
+                 13: (12, "luau y", 1003), 20: (1, "python3 studio/context/seoul_plan.py --check", None)}
+        holders = [{"pid": 11, "cwd": main + "-b2-lk-site", "since": "2026-11-11T15:32:44-07:00"}]
+        runs = reconcile.heavy_runs(holders, procs)
+        self.assertEqual(reconcile.cwd_pids(runs[0], procs), [])    # its holder line names the worktree
+        self.assertEqual(reconcile.cwd_pids(runs[1], procs), [20])
+        self.assertEqual(reconcile.cwd_pids({"pid": 10, "cwd": None}, procs), [10, 11, 12])
+        got = reconcile.shown(runs, procs, {20: main}, main)
+        self.assertEqual(got, [
+            {"pid": 10, "what": "run_suites (1 suite)", "who": "b2-lk-site", "slots": 1, "started": 1000,
+             "cwd": main + "-b2-lk-site"},
+            {"pid": 20, "what": "seoul_plan --check", "who": "main", "slots": 0, "started": None, "cwd": main}])
+        runs[0]["pid"] = 99   # gone from procs: its holder line's start
+        self.assertEqual(reconcile.shown(runs[:1], procs, {}, main)[0]["started"],
+                         reconcile._epoch("2026-11-11T15:32:44-07:00"))
 
 
 class ServerReconcileTest(unittest.TestCase):
@@ -130,19 +151,27 @@ class ServerReconcileTest(unittest.TestCase):
         self.post(dt.line("b4", 6, "director", "start", owner="main", title="on main", branch="main"))
         self.flags_within(lambda f: f.get("late") == [reconcile.FLAG_OVERDUE], watch.RECONCILE_S + MARGIN_S)
 
-        # unclaimed: the slot holder until a task names its pid
+        # untracked: the slot holder until a task names its pid
         state = self.server.wait_state(
-            lambda s: holder.pid in [r["pid"] for r in (s.get("unclaimed") or {}).get("runs", [])],
+            lambda s: holder.pid in [r["pid"] for r in (s.get(watch.PART_UNTRACKED) or {}).get("runs", [])],
             watch.RECONCILE_S + MARGIN_S)
+        run = next(r for r in state[watch.PART_UNTRACKED]["runs"] if r["pid"] == holder.pid)
+        self.assertEqual((run["what"], run["who"], run["slots"]), ("python3 -c", "other", 1))
+        self.assertIsNotNone(run["started"])
         pool = state["machine"]["pool"]
         self.assertEqual(pool["free"], pool["size"] - 1)
         self.assertIn({"pid": holder.pid, "cwd": "/wt/nobody", "since": "2026-11-11T14:00:00-07:00"}, pool["holders"])
         self.assertEqual(state["machine"]["hold"]["regen"], "r1")
+        self.assertEqual(state["machine"]["hold"]["since"], HOLD["since"])
         self.assertIn("seoul_plan_check", state["machine"]["hold"]["line"])
         self.assertEqual([c["subject"] for c in state["main"]["commits"]], ["base"])
         self.post(dt.line("b4", 7, "claim", "start", owner="b4", title="c", pid=holder.pid))
         self.server.wait_state(
-            lambda s: holder.pid not in [r["pid"] for r in s["unclaimed"]["runs"]], watch.RECONCILE_S + MARGIN_S)
+            lambda s: holder.pid not in [r["pid"] for r in s[watch.PART_UNTRACKED]["runs"]],
+            watch.RECONCILE_S + MARGIN_S)
+        top = self.server.wait_state(lambda s: (s.get(watch.PART_TOP) or {}).get("rows"), watch.TOP_S + MARGIN_S)
+        self.assertIsNone(top[watch.PART_TOP]["error"])
+        self.assertLessEqual(len(top[watch.PART_TOP]["rows"]), procview.TOP_SHOWN)
 
         # lost: the task's process dies without a done
         sleeper.kill()
