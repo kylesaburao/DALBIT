@@ -577,3 +577,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     half height; a clash of 100 ms or more shows as a double pulse; the lightsticks pulse on the hall's beat (HallPulse).
     Kit's flash caps apply; reduce motion turns the pulses off. Build through director-1 at a MOONLIGHT turn; g2's
     client merges after it.
+132. **DANGER words stay Led** (rec; the user, 2026-11-11; refines item 128): the DANGER role is a #D24A3A ring (and
+    focus ring) with Led words, since red words measure about 3.7 to 4.2:1, under the 4.5:1 text bar. The ring alone
+    carries the danger.
