@@ -78,3 +78,6 @@
 {"id":"b4:78","writer":"b4","seq":78,"t":"2026-11-11T23:38:12.540Z","task":"regen:numerics-b4","kind":"block","reason":"land.sh: needs the director (show data)"}
 {"id":"b4:79","writer":"b4","seq":79,"t":"2026-11-11T23:39:06.575Z","task":"b4:brief63-wiring","kind":"step","stage":"rust","n":2,"total":5}
 {"id":"b4:80","writer":"b4","seq":80,"t":"2026-11-11T23:41:16.333Z","task":"b4:brief63-dash-status","kind":"step","stage":"tests","n":3,"total":4}
+{"id":"b4:81","writer":"b4","seq":81,"t":"2026-11-11T23:42:31.131Z","task":"b4:brief63-wiring","kind":"step","stage":"diffs","n":3,"total":5}
+{"id":"b4:82","writer":"b4","seq":82,"t":"2026-11-11T23:42:31.154Z","task":"b4:brief63-wiring","kind":"step","stage":"check.sh","n":4,"total":5}
+{"id":"b4:83","writer":"b4","seq":83,"t":"2026-11-11T23:42:32.444Z","task":"regen:numerics-b4","kind":"done","result":"pass","sha":"3f67870ee"}
