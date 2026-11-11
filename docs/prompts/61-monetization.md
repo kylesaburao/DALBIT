@@ -251,8 +251,8 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
     built, featured first in the vitrine. Later monthly batches: m1 briefs each month's four (standing owner: the
     monetization director).
 47. **The DJ and chef game systems, phases 2 and 3** (q9, q10): MIX and THE LINE, then TABLESIDE GRILL with REQUEST
-    GRILL. Owner: mb2 after items 45 and 46; each phase's design comes to the user through m1 before it is built. The
-    stadium stays NPC-only.
+    GRILL. Owner: mb2 after items 45 and 46; each phase's design comes to the user through m1 before it is built. A player DJ at the stadium (Hanmadang) is
+    undecided; the user never ruled it NPC-only (the user, 2026-11-11: "I never said HANMADANG was npc only").
 
 ## Answers, round 9 (the user, 2026-11-10)
 
@@ -363,7 +363,7 @@ is on main.
          never extra MOON per item 52's "a rating must pay nothing", unless the user changes it).
       5. Which tracks: the zone's existing playlists only (no uploads), and whether the hall's 6 tracks' beat analysis
          (TestPlace2 band-log run) is still needed (yes, for beat alignment).
-    - The stadium stays NPC-only (item 52).
+    - A stadium (Hanmadang) player DJ is undecided; the user never ruled it NPC-only (2026-11-11).
 
 ## Answers, round 12: the player DJ redesign (the user, 2026-11-11; item 59's design round, gameplay director)
 
