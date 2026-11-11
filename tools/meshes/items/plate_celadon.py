@@ -1,17 +1,21 @@
 """plate_celadon: a lobed celadon plate. One turned body (a flat well at the parts' height where food sits, a rim with
 ten raised petal lobes round its edge, each with a shallow radial vein on the crown, a foot) and, from the dumped
 Inlay ring and InlayCentre, a white slip ring and button standing a hair proud in the well as rounded beads.
-Colour (painted per texel): the jade Celadon glaze, a touch deeper where it pools on the rim's slope and round each
-bead, crazed by a fine crackle (dark hairlines along two scales of Voronoi cells, per-cell tone drift); the beads in
-Ceramic with a lighter crackle. Roughness and metalness are one value each (the glaze's), so both are uniform
-swatches. One mesh, CeladonPlate."""
+Painted per texel:
+  colour: the jade Celadon glaze, a touch deeper where it pools on the rim's slope, round each bead and in the carved
+          lines (an incised line tracing each petal lobe, a double line round the well's edge), paler where it thins over
+          the lobes' crests, crazed by a fine crackle (dark hairlines along two scales of Voronoi cells, per-cell tone
+          drift); the beads in Ceramic with a lighter crackle;
+  normal: the carved lines and the glaze's faint orange-peel. Why: the carving is a hair deep under the glaze, so it
+          has to catch the light as a line, which the rim's geometry cannot carry at that width.
+Roughness and metalness are one value each (the glaze's), so both are uniform swatches. One mesh, CeladonPlate."""
 import math
 
 import numpy as np
 
 from items import _plate_kit as kit
 from lib import geometry
-from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from lib.ctx import KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS
 
 MESH_NAME = "CeladonPlate"
 SEGMENTS = 120
@@ -27,6 +31,14 @@ BEAD_RISE = 0.0035  # item units: the inlay's height over the well (the dumped I
 CRACKLE = ((0.12, 0.035, 0.85), (0.065, 0.04, 0.3))  # (cell studs, hairline width in cells, strength)
 CRACK_TONE = 0.87  # a hairline's brightness against the glaze
 SEED = 31
+# the incised lotus petal on each lobe: its outline's radius is PETAL_BASE + PETAL_REACH * cos(angle across the lobe)
+# ** PETAL_SHAPE (item units); WELL_LINES: a double incised line round the well's edge
+PETAL_BASE, PETAL_REACH, PETAL_SHAPE = 0.437, 0.05, 1.4
+PETAL_LINE = 0.006  # item units: half-width of a carved line
+WELL_LINES = (0.405, 0.413)
+GROOVE_HEIGHT = 0.4
+POOLED = (0.66, 1.5)  # glaze pooled in a carved line: value, saturation against the Celadon finish
+BUMP = (1.0, 0.002)  # bump strength, studs of relief over the height map's full range
 
 WELL_TOP = 0.0655
 RIM_TOP = 0.0755
@@ -88,7 +100,17 @@ def _crackle(x, y, z):
     return dark, tone
 
 
-def _colour(ctx, grid, inlay, u):
+def _petal_groove(r, th):
+    """0..1: the incised line tracing each petal lobe (and a double line round the well's edge)."""
+    d = ((th * LOBES / (2 * math.pi) + 0.5) % 1.0 - 0.5) * math.pi  # -pi/2..pi/2 across a lobe
+    rho = PETAL_BASE + PETAL_REACH * np.cos(d) ** PETAL_SHAPE
+    m = kit.smoothstep(PETAL_LINE, PETAL_LINE * 0.3, np.abs(r - rho)) * kit.smoothstep(PETAL_BASE - 0.004, PETAL_BASE + 0.004, r)
+    for r0 in WELL_LINES:
+        m = np.maximum(m, kit.smoothstep(PETAL_LINE * 0.8, PETAL_LINE * 0.25, np.abs(r - r0)))
+    return m
+
+
+def _maps(ctx, grid, inlay, u):
     celadon, white = kit.rgb01(ctx, "Celadon"), kit.rgb01(ctx, "Ceramic")
     ring_r, ring_w, centre_r = inlay
     x, y, r, h, th = grid["x"], grid["y"], grid["r"] / u, grid["h"] / u, grid["theta"]
@@ -101,18 +123,26 @@ def _colour(ctx, grid, inlay, u):
     bead = np.maximum(kit.smoothstep(ring_w / 2 + 0.002, ring_w / 2 - 0.002, d_ring),
                       kit.smoothstep(centre_r + 0.002, centre_r - 0.002, r)) * on_bead
     edge_d = np.minimum(np.abs(d_ring - ring_w / 2), np.abs(r - centre_r))
+    on_crown = (h > 0.065) & grid["in_top"]
+    groove = _petal_groove(r, th) * on_crown
     glaze = np.broadcast_to(celadon, shape + (3,)) * (1.0 + 0.10 * pool + 0.05 * tone)[..., None]
-    # the glaze runs deeper on the rim's slope, round the beads, and in the veins
+    # the glaze runs deeper on the rim's slope, round the beads, in the veins and the carved lines; thinner on crests
     deep = kit.smoothstep(0.40, 0.44, r) * (h > 0.06) * 0.07
     deep = deep + 0.10 * kit.smoothstep(0.012, 0.0, edge_d) * (r < 0.4)
     vein = np.exp(-(((th * LOBES / (2 * math.pi) + 0.5) % 1.0 - 0.5) * 2 * math.pi / LOBES / VEIN_HALF) ** 2)
     deep = deep + 0.10 * vein * kit.smoothstep(0.43, 0.46, r) * (r < 0.5) * (h > 0.065)
-    glaze = glaze * (1.0 - deep)[..., None]
+    crest = _lobe(th) * kit.smoothstep(0.47, 0.5, r) * (h > 0.065)
+    glaze = glaze * (1.0 - deep + 0.06 * crest)[..., None]
+    pooled = np.broadcast_to(celadon, shape + (3,)) * POOLED[0]
+    pooled = pooled.mean(axis=-1, keepdims=True) + (pooled - pooled.mean(axis=-1, keepdims=True)) * POOLED[1]
+    glaze = kit.mix(glaze, pooled, groove * 0.9)
     slip = np.broadcast_to(white, shape + (3,)) * (0.96 + 0.07 * (kit.value_noise(x, y, 9.0, SEED + 4) - 0.5) + 0.04 * tone)[..., None]
     col = kit.mix(glaze, slip, bead)
     crack = (1.0 - 0.6 * bead) * dark
     col = col * (1.0 - (1.0 - CRACK_TONE) * crack)[..., None]
-    return np.clip(col, 0, 1)
+    peel = kit.value_noise(x, y, 140.0, SEED + 6) - 0.5
+    height = 0.5 - GROOVE_HEIGHT * groove + 0.04 * peel
+    return np.clip(col, 0, 1), np.clip(height, 0, 1)
 
 
 def build(ctx):
@@ -136,10 +166,12 @@ def build(ctx):
     plate = kit.Plate(MESH_NAME, prof, SEGMENTS, outline=outline, bump=bump)
     body = plate.obj
     body.data.name = MESH_NAME
-    img = kit.make_image(MESH_NAME + "ColorWork", _colour(ctx, plate.pixel_grid(), inlay, u))
-    body.data.materials.append(kit.painted_material(ctx.material("Celadon"), "CeladonGlaze", img))
+    col, height = _maps(ctx, plate.pixel_grid(), inlay, u)
+    body.data.materials.append(kit.textured_material(ctx.material("Celadon"), "CeladonGlaze",
+                                                     kit.make_image(MESH_NAME + "ColorWork", col),
+                                                     kit.make_gray(MESH_NAME + "HeightWork", height), BUMP))
     geometry.apply_modifiers(body)
     plate.assign_uvs()
     rough, metal = kit.finish_surface(ctx, "Celadon")
-    ctx.tag(body, KIND_TEXTURED, uniform={MAP_METALNESS: metal, MAP_ROUGHNESS: rough})
+    ctx.tag(body, KIND_TEXTURED, maps=(MAP_COLOR, MAP_NORMAL), uniform={MAP_METALNESS: metal, MAP_ROUGHNESS: rough})
     return [body]
