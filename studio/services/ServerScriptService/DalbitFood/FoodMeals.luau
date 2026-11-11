@@ -67,6 +67,8 @@
 --       (ProfileRules.spill)
 -- The Spill event is made fresh here, beside MealComplete. Each meal's MOON record (MealMoon) is kept beside the meal
 -- and dropped with it.
+-- noteChef also fires world.perfectEvent (ServerStorage.DalbitFood.PerfectPiece, player) once per grilled piece of a
+-- player seated with an open meal (MealMoon.perfectPieces): a perfectly grilled piece, the profile's GRILL MASTER count.
 -- Values: Kit.Food.Table (SittingGrace, SpillEvent), Kit.Food.Place.Hold, Kit.Food.Eat.SipAtAttribute, Kit.Food.Menu,
 -- Kit.Food.Tools (CarriedFolder, ToolAttr: Id, MealKey).
 local FoodState = require("./FoodState")
@@ -664,6 +666,9 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		if not MealMoon.addChef(rec, grilled, burnt) then
 			lost(player, "a CHEF note with counts that are not whole numbers")
 			return false
+		end
+		for _ = 1, MealMoon.perfectPieces(meals[player] ~= nil, (world.seatOf(player)) ~= nil, grilled) do
+			world.perfectEvent:Fire(player)
 		end
 		return true
 	end

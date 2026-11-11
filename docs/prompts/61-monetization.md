@@ -314,3 +314,16 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
     their textures, including the approved and exported ones, gets a refinement pass by Opus agents (the user's model choice
     for this pass), then one combined review of all 66, then one export and the one upload request. HYPE's cheer (item 55)
     is the licensed library sound 9120974708 (Pro Sound Effects, 3.8 s crowd cheers), no upload; the Play run judges it.
+57. **Phase 3, TABLESIDE GRILL: "Take every recommendation"** for the 8 questions of `docs/detail-notes/61/phase3-design.md`
+    (885f604d4): REQUEST GRILL on the MENU panel posts a GrillFor job; a cook or server on shift (NPC servers when no player
+    is) turns and plates up to 3 pieces a visit for one JOB; the diner keeps the grill; DONE-window pieces are PERFECT
+    toward HEAD CHEF; pay at most one visit per table each 300 s; and the rest as written there. Owner: mb2, which in this
+    brief also owns the edits it needs in `DalbitFood` and `studio/npc` (no other builder holds them now; brief 60's
+    builders don't touch them), going through mb1 for its shift and profile files. The GRILL MASTER stat
+    (`perfectPieces`) has no producer on main today; mb2 adds it with this phase (an existing gap, fixed now).
+58. **Quiet-night front roles: guests come to the player** (rec). While a player works coat check, security or the ECLIPSE
+    bar, NPC guests come by that post at least every 2 minutes (a coat to check, a wave-in, a drink order), even at a Low
+    crowd level; the rest of the crowd is unchanged. Owner: mb1 with slice 5 (front jobs).
+
+Store train live: main 696ed198 (mb1), synced to MOONLIGHT by Rojo, not yet Play-tested (item 37); every Kit.Store id is
+nil until the user creates the passes and products, so every Robux row shows unavailable.

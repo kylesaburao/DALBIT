@@ -22,9 +22,9 @@ What it owns
   the roof's edge light, seoul_roof_dims.EDGE_LIGHT_W, EDGE_LIGHT_T); PLANTER_H (a planter's height, the house's
   guard height: Plan.BALUSTRADE_H, through context_plan's P); LAWN_INSET, LAWN_H (a planter's lawn in from the
   stone's edge, and its height: context_plan.DETAIL's lawn). All already studs.
-- The finish keys (seoul_rows finish keys). The K: entries are named Kit.SeoulTowers.Finish placeholders, so a
-  colour the user settles drops into Kit with no code change: STONE (the tower stone), BAND (the band), ACCENT (the
-  cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block),
+- The finish keys (seoul_rows finish keys). The K: entries are named Kit.SeoulTowers.Finish entries, so a
+  colour the user changes drops into Kit with no code change: STONE (the tower stone), BAND (the band), ACCENT (the
+  cold cyan show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block),
   SEAL_STROKE_FINISH (the seal's steady strokes, a low-value Neon so the glow fills no gap). WHITE is the towers'
   existing Tower white (K:SeoulTowers.TowerWhite). The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass,
   the band's recessed line), GLASS, DARK_SCREEN (a dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE
@@ -179,7 +179,7 @@ MIN_SIZE = TV.MIN_SIZE             # the smallest part side
 MAX_SIZE = TV.MAX_SIZE             # the largest part side
 
 # ---------------------------------------------------------------------------------------------------- finishes
-# The K: entries are placeholders in Kit.SeoulTowers.Finish: brief 60's colours are open with the user.
+# The K: entries are named entries in Kit.SeoulTowers.Finish, so a colour changes in Kit only.
 _K = SR.FINISH_KIT + TOWERS_TABLE + SR.FINISH_KIT_SEP
 # the layered material palette's roles (brief 60): each piece writes the role it is, never a material
 PLINTH = _K + "TowerPlinth"        # the base and collar, 0 to the collar's top
