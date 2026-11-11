@@ -408,6 +408,8 @@ show the three stone towers round the drum from the arrival, from above and NEED
     A beam's end may sit inside the stone housing of the column it frames into, over that column's housed height (SKY
     GATE's beam 002 into column 004's pilaster), as the roof reads a beam framing into a housed column; the beam's open
     span stays exposed and checked.
+    The roof's clearance from the rig and fixtures leaves out a housed column over its housed height in the same way
+    (GUST's curb round its pilasters meets the stone, not the steel of columns 005 and 006).
   - **The roof seat's slot check skips kit towers** (2026-11-11, b2): kit towers have no slot glass under the roof edge
     by design (the roof seats on the stone face), so `check_slot` skips them as `check_envelopes` already does; the
     kit's seat rules cover the seat. No geometry changes.
