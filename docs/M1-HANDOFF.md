@@ -1,67 +1,52 @@
-# Gameplay director handoff (brief 61; live state 2026-11-11)
+# Gameplay director handoff (brief 61; live state 2026-11-11, wrap-up)
 
-The session "gameplay" directs player gameplay and the DJ (brief 61, `docs/prompts/61-monetization.md`, items 1 to 95)
-beside director-1 (session k-bbq-roblox-5c, socket uds:/tmp/cc-socks/31275.sock), who owns every rojo serve, the main
-auto-pull, MOONLIGHT build turns, checkout moves and show-data regenerations. Through director-1 only: SeoulPlan or
-show-data regenerations, ranges where a folder vanishes, default.project.json, MOONLIGHT turns, test-place moves. Docs- and
-code-only merges go straight to main. No status pings.
+The session "gameplay" directs player gameplay and the DJ (brief 61, `docs/prompts/61-monetization.md`, items 1 to
+140) beside director-1 (session k-bbq-roblox-5c, socket uds:/tmp/cc-socks/31275.sock), who owns serves, checkout moves,
+MOONLIGHT turns, show-data regenerations and the Rust tooling (b4). The user's stop line (item 139): finish in-flight
+work, then stop; start nothing new.
 
-## Places
+## Builders
 
-- TestPlace (34874, placeId 135283198056591): g1's, at 0c4653066.
-- TestPlace4 (34876, placeId 132261704591630): g2's, at 1852fb6de.
-- TestPlace2: back with director-1. Studio's Assistant MCP permissions there (and per game): Connect to the internet on,
-  allow list `127.0.0.1:8791` (host and port; `ops/studio-mcp.md`). They don't reach Play's Server datamodel, so the
-  band-logger relay runs as an ordinary Script, deleted after, unsaved; the user's yes is per run (current yes: the three
-  candidate tracks in TestPlace4).
+- **g1** (`docs/builders/mb1.md`), running. Finishing, in order:
+  - g1-djfix 11b512188 (the console prompt on the hall side of the console, DeckHooks.may waits for Work, staff
+    may DJ): without it the user can join the line but can't reach the prompt from the floor, and staff are refused.
+  - g1-moon (the wide MOON panel, plus button roles, tab tint, Robux green, DangerRed, glass tokens and the 44/52 px
+    sizes): its rebaseline failed on its own debt (Kit StyLua 963 > 961, MoonAlbumTab not --!strict, 3 literals in
+    MoonPanel). An implementer is fixing it, then it lands.
+  - Then mb1.md, and g1 stops.
+- **g2** (`docs/builders/mb2.md`): stopped (about 700k tokens). Open items are in mb2.md: the MixPanelLayout split
+  (origin/g2-split 8c777da08), 6 pre-existing coplanar overlaps in Main/Hall, small DJ panel gaps.
+- **g3** (`docs/builders/g3.md`): stopped. Tool-based jobs slice 1 is on main (ce11e5fa0). Slices 2 (bars) and
+  3 (tableside and front roles) are next session, planned in g3.md.
 
-## Builders (background `builder` subagents of this session; restart from the area files if the session is new)
+## On main this session
 
-- **g1** (area file `docs/builders/mb1.md`): store, MOON, shifts, DalbitWork, DalbitProfile, now also studio/sound's
-  Playlists.hand/release, Handed_, MusicSync, staff verbs, RoomAt for the DJ. In flight: g1-playfix (confetti ECLIPSE
-  detection, cook-offer stall, NPC ticket payload, grillStaff, GrillFor take). Then: ask director-1 to move TestPlace and
-  TestPlace4, one fresh playtest for item 37's not-run items (other roles, ranks, TEAM, coat rail) and THE LINE/TABLESIDE
-  re-run (FRY/FLIP, full staff visit, rush off), plus a top-of-screen capture of the TopStack pills (2fdb32550) for the
-  user. Then the DJ seams in DalbitWork (DeckHooks seat/unseat Outcome/job/active/may/claimHall/line/remove, Forfeit).
-- **g2** (area file `docs/builders/mb2.md`): retention, THE LINE, TABLESIDE (live), DalbitMix (the DJ build). In flight:
-  the DalbitMix contract candidate (branch g2-contract); two playtests in TestPlace4, one at a time: the band log of three
-  MusicDj candidates (Terrace After Dark 105297737079379, Midnight Smoke & Rhodes 133761858829355, Velvet Current
-  140205537956288) and the key-lock retest in real key-lock mode (speed s, pitch 1/s, make-up gain). Then: MixJudge,
-  MixBeat, MixLine, MixDecks, Mix.server, MixAudio. The client panel waits for cdj-designer's boards.
+- **The player DJ, hall only:** g2-pview 279b10276; audio and hot cues f4c7a3a6c; HallPulse e5a3eaa53.
+- **The hall booth gear and mix lights:** live in MOONLIGHT (turn 338f78964, sums 906fae528).
+- **Sound handover:** g1-sound bc4f42c11.
+- **Terrace After Dark:** 0c0521d1d.
+- **Tool jobs slice 1:** ce11e5fa0.
+- **Fixes:** the PASS fix b7bf2ca48; the earlier play-test fixes.
+- **Process:** item 137 (land first, the user play-tests and nothing waits on them); item 138 (no design or judge
+  rounds unless asked, reports only at landings); mwait is the only wait; the fast gate and Kit-section which_suites
+  are b4's (Rust); all new tooling is Rust.
 
-## Design agents running (Opus, background; their final reports come to this session)
+## Next session (not started)
 
-- **cdj-designer** (item 94): Pioneer and Serato design language for the DJ panel and the hall booth gear, 2100 Seoul;
-  research, redesigned boards in scratchpad `djui2/project/`, booth proposal `cdj-booth.md`, own judge loop to A-.
-  Then: publish to the DJ canvas https://claude.ai/artifact/QMFyyPeTZzkTCGR9cTu6dx, ask the user its questions (hot cue
-  pads), send g2 the boards; the booth gear is a Build change at a MOONLIGHT turn through director-1.
-- **moon-designer** (item 83): the wide MOON panel with 3D previews, boards in scratchpad `moonui/project/`, own judge
-  loop; fed by ui-research (`roblox-panels-research.md`). Then: publish a new canvas, ask the user, g1 builds (ui-loop
-  stages 3 and 4).
-- **mech-designer** (item 88): tool-based job gameplay (knife on meat, tray for drinks), proposal `mech-design.md`, own
-  judge loop; fed by mech-research (`mech-research.md`). Then: the user's questions (host leads parties? two tickets per
-  tray? all back-bar items as world targets?), then g1/g2 rework.
-(Scratchpad: /private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/.)
-
-## Settled this session (brief 61 items 59 to 95)
-
-The player DJ: hall first, full CDJ set, SYNC tempo only with key lock, 3-song turns, DJ line, majority SKIP DJ vote, back
-to back (anyone; pay with the DJ unlock), a good blend pays a JOB, a completed turn pays SHIFT, ratings DJ only,
-HEADPHONE, RGB waveform colours (palette exception, DJ waveforms only), phone tabs under 500 tall or 700 wide, fine tempo
-buttons on touch. Spec `docs/detail-notes/61/dj-workflow.md`, approved boards `docs/detail-notes/61/dj-ui/`. MusicDj is
-replaced (item 95): its Kit.Sound change stays on a branch; director-1 folds it into b2's show-data regeneration if ready
-in time, else after the tower deploy; never merge it ourselves. 18+ design for adults (item 76). THE LINE decisions 74,
-75. ON SHIFT pill goal for the current role on a second line, PERFECT DISHES counter only, TopStack (84 to 87). The UI
-loop is `docs/ops/ui-loop.md`.
+- Item 140: the player DJ in ECLIPSE and HANMADANG, with lights that work through a mix. This is a design round with
+  the user and director-1 first. The user never ruled the stadium NPC-only (corrected in the brief).
+- Tool jobs slices 2 and 3 (g3.md).
+- The MixPanelLayout split (mb2.md).
 
 ## Waiting on the user
 
-- Uploads (`USER_REQUIRED_ACTIONS.md` "Ready now"), now with the 24 icons in `uploads/icons-61/`.
-- Picking the MusicDj replacement once the three are measured.
-- The designers' questions as their loops finish.
+- Uploads (`USER_REQUIRED_ACTIONS.md`): the 24 icons (re-rendered from the meshes), WorkShake and WorkPoint, pass
+  and product ids.
+- Their own play test of the DJ once g1-djfix lands (staff can DJ in Studio; a non-staff test player has no profile).
 
 ## Traps
 
-- `Catalogue.Slots` stays one statement; never StyLua whole Catalogue.luau or Kit.luau.
-- Never edit the 183 show-data-hashed files (`numerics_manifest.json`); a file in `studio/club/client/Show/` is hashed too.
-- Show renders in Preview once per finished job; one upload request per job.
+- Never edit the 183 show-data-hashed files; never StyLua whole Kit.luau. The builders' own files must pass the gate;
+  never touch the baseline by hand.
+- A held suite runs through closures (clublife runs seoul_plan_check); during a hold, ask first.
+- Killing runs with -9 is denied in this session; the whole-tree TERM stop (e3b3ceae2) is the way.
