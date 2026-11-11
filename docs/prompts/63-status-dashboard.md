@@ -22,7 +22,9 @@ described". Owner b4 (`docs/builders/b4-rust.md`), built beside brief 62's quick
    `places.sh` (holds, moves, serves) call `mcheck` at each stage they already write to `.status`. Agents add only task
    lines (start, block, done); the director posts MOONLIGHT turns and "needs you" items.
 3. **The server, Python standard library only** (`tools/dash/server.py` plus one `index.html`): binds `127.0.0.1:34900`,
-   folds the journals into state, serves the page, pushes changes as Server-Sent Events (the page reconnects by itself
+   folds the journals into state, serves the page, pushes changes as Server-Sent Events. **Live** (the user, 2026-11-11:
+   "ideally this is a live update system"): an event is on the page within 1 s, from `mcheck`'s notify, with the server
+   also tailing the journals every second so a lost notify still shows within 1 s, and the reconciler's states within 5 s (the page reconnects by itself
    and re-reads the whole state on reconnect), and keeps a snapshot file it rewrites atomically so a replay stays fast.
    Run, stop and health-checked by `tools/director/places.sh dash start|stop|status`; `places.sh status` shows it. The
    director keeps it up and restarts it when it is down.
