@@ -469,3 +469,8 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
 92. **Fine tempo buttons on touch** (rec): TEMPO - and + beside each phone tempo fader, 0.05% a step.
 93. The director's calls from the loop (the user may overrule): the vote reads YES 2 OF 3 NEEDED (the needed count, not
     the voters); LOAD AGAIN TO REPLACE shows in the deck's name row for 2 s.
+94. The user (2026-11-11): "I want the CDJ equipment to follow design language from pioneer, Serato, etc, while still
+    keeping the futuristic seoul feel". **Both** (rec): the on-screen mixer panel (jog wheels, hot cue pads, the RGB
+    waveform, the DJM channel strip) and the hall booth's gear in the world, remodelled to match, both keeping the house's
+    smoked glass and LED of 2100 Seoul. The panel goes back through the UI loop (research, design with a judge) before
+    its build; the booth gear is a Build change at its owner's MOONLIGHT turn.
