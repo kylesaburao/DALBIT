@@ -9,9 +9,11 @@ arranges one for the look).
   setbacks, crowns, unchanged) dressed in brief 64's facades, plus SKY GATE's park, terraces and lintel ceiling painting
   (items 13 and 14; their runtime is a later brief).
 - **The spec:** `docs/detail-notes/64/facade-3d.html` (accepted, item 18) and brief 64 items 1 to 18. The game matches
-  the study (`docs/ops/rules.md` "Building in the place"). Its plan and dimensions come from the real forms: where
-  the study's simplified massing differs from `seoul-towers`' forms, the forms win, and the facade system is laid on
-  them at the study's proportions (bays, tiers in floors, depths, element sizes). Every such difference goes in the plan.
+  the study (`docs/ops/rules.md` "Building in the place"). The study wins everywhere (the user, 2026-11-11: "I am approving
+  the artifact design, not an adaptation of the design onto existing constraints"): its massing, dimensions, counts and
+  element sizes are built as drawn. Where today's forms, kit or place differ, they change to match the study. Where
+  the study can't be built as drawn (a hard clearance such as the stadium envelope, a part cap, an engine limit), the
+  plan lists it and the director asks the user. Nothing is adapted silently.
 - **Moved from b5** (`docs/builders/b5-rust-seoul.md` "The Luau side of the switch"): the Folders and Models package
   and the deploy tooling (the deploy driver and the generated expected diff). The towers are the first Rust deploy.
 - **Crates:** b6 owns the new `tools/rs/seoul-facades`. It builds on b5's crates (`geom`, `poly`, `planar`, `spatial`,
