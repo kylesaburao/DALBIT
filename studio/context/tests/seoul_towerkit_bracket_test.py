@@ -97,11 +97,10 @@ def check_count():
 
 def check_reach():
     """Catches a top arm short of or past the band's proud face, or not under the band (measured from rows)."""
-    finish = SR.FIELDS[SR.KEY_PARTS].index("finish")
     worst = 0.0
     for parts in SETS:
-        oak = [bounds(i) for i in parts if ROWS.part(i)[finish] == V.OAK]
-        top = max(oak, key=lambda b: b[1][2])
+        arms = [bounds(i) for i in parts[1:1 + V.BRACKET_TIERS]]   # bracket() writes the plate, then the arms
+        top = max(arms, key=lambda b: b[1][2])
         worst = max(worst, abs(-top[0][1] - V.BAND_PROUD), abs(top[1][2] - TOP_Z))
         worst = max(worst, max(b[1][2] for b in map(bounds, parts)) - TOP_Z)
     return worst < TOL, f"top arm reaches BAND_PROUD {V.BAND_PROUD} with its top at the band's underside, {STEP_NOTE}"

@@ -12,12 +12,16 @@ from pathlib import Path
 
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
+sys.path.insert(0, str(CONTEXT / "tests"))
 import seoul_plan as P  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SD  # noqa: E402
+import seoul_towerkit_band_test as BT  # noqa: E402
 import seoul_towerkit_collar as C  # noqa: E402
+import seoul_towerkit_eave as E  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
+import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_lobby_design_plan as LDP  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
@@ -29,6 +33,8 @@ CLEAR = 1e-3         # studs: a hole's open box shrunk by this before parts are 
 # The representative collar (the brief): a 560 x 430 base chamfered 0.15, from the street to the drum's top.
 SIZE_W, SIZE_D, CHAMFER = 560.0, 430.0, 0.15
 Z0 = 0.0
+ACCENT = V.accent_metal(V.TOWER_NEEDLE)   # the eave lip's accent metal (any tower's)
+STONES = (V.PLINTH, V.STONE, V.SOFFIT)    # the collar's stone roles
 
 
 class Ctx:
@@ -43,18 +49,19 @@ F_FIELD = {name: k for k, name in enumerate(SR.FIELDS[SR.KEY_PARTS])}
 COMPONENT_COL = SR.FIELDS[SR.KEY_META].index("component")
 
 
-def build(holes=(), openings=(), wraps=()):
+def build(holes=(), openings=(), wraps=(), deck_holes=()):
     rows = SR.RowWriter()
     parent = rows.model(PREFIX, stream=SR.STREAM_PERSISTENT)
     sink = SK.Sink(rows, TR.HouseIds(), parent, PREFIX, SR.STREAM_PERSISTENT)
     shape = F.chamfered((0.0, 0.0), SIZE_W, SIZE_D, CHAMFER, 0.0)
-    return rows, sink, shape.points, C.collar(sink, shape.points, Z0, Z1, holes=holes, openings=openings, wraps=wraps)
+    return rows, sink, shape.points, C.collar(sink, shape.points, Z0, Z1, accent=ACCENT, holes=holes,
+                                              openings=openings, wraps=wraps, deck_holes=deck_holes)
 
 
-def fin_wrap(shaft):
-    """A fin's footprint on the shaft's edge 0 (its middle): three drum pitches wide, standing two collars out of the
-    face and reaching a collar into the shaft."""
-    a, b = shaft[0], shaft[1]
+def fin_wrap(shaft, edge=0):
+    """A fin's footprint on the shaft's edge `edge` (its middle): three drum pitches wide, standing two collars out of
+    the face and reaching a collar into the shaft."""
+    a, b = shaft[edge], shaft[(edge + 1) % len(shaft)]
     u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
     nrm = F.edge_normal(a, b)
     mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -104,7 +111,7 @@ def gap(a, b):
     axes += [TR.cross(p, q) for p in a.axes for q in b.axes]
     worst = -math.inf
     for ax in axes:
-        if TR.length(ax) < TOL:
+        if TR.length(ax) < TR.UNIT_EPS:   # parallel axes: no direction (seoul_towers_rows.unit refuses)
             continue
         ax = TR.unit(ax)
         ra = sum(h * abs(TR.dot(ax, v)) for h, v in zip(a.half, a.axes))
@@ -121,6 +128,8 @@ SOLIDS = [Solid(ROWS, i) for i in OUT.parts]
 WRAP = fin_wrap(SHAFT)
 W_ROWS, _, _, W_OUT = build(wraps=(WRAP,))
 W_SOLIDS = [Solid(W_ROWS, i) for i in W_OUT.parts]
+WRAPS2 = (WRAP, fin_wrap(SHAFT, 4))       # two fins, on opposite faces
+W2_ROWS, _, _, W2_OUT = build(wraps=WRAPS2)
 
 
 # ---------------------------------------------------------------------------------------------------- checks
@@ -240,7 +249,7 @@ def check_top(solids, outline, label):
 
 def check_floating(solids):
     """Catches a part touching no stone, or stone not tied to the street through other stone (oriented boxes)."""
-    stone = [s for s in solids if s.finish == V.STONE]
+    stone = [s for s in solids if s.finish in STONES]
     grounded = {s.index for s in stone if s.lo[2] <= Z0 + TOUCH}
     todo = [s for s in stone if s.index in grounded]
     while todo:
@@ -250,26 +259,21 @@ def check_floating(solids):
                 grounded.add(s.index)
                 todo.append(s)
     tied = [s for s in stone if s.index in grounded]
-    loose = [s.index for s in solids if s.finish != V.STONE
+    loose = [s.index for s in solids if s.finish not in STONES
              and not any(near(s, t, TOUCH) and gap(s, t) <= TOUCH for t in tied)]
     ok = len(grounded) == len(stone) and loose == []
     return ok, (f"stone tied to the street ({len(grounded)} of {len(stone)}), every other part on it "
                 f"({len(loose)} loose)")
 
 
-def check_eave_laps(solids, label):
-    """Catches two eave boxes that lap (at a corner or a turned joint) sharing their top or bottom plane, which would
-    z-fight on the soffit or the top; and anything under the street."""
-    boxes = [s for s in solids if s.component == C.COMPONENT_EAVE and s.shape == SR.SHAPE_BOX]
-    shared = 0
-    for k, a in enumerate(boxes):
-        for b in boxes[k + 1:]:
-            if near(a, b, 0) and gap(a, b) < -TOL and (abs(a.lo[2] - b.lo[2]) < C.SET - TOL
-                                                       or abs(a.hi[2] - b.hi[2]) < C.SET - TOL):
-                shared += 1
-    under = sum(1 for s in solids if s.lo[2] < Z0 - TOL)
-    return shared == 0 and under == 0, (f"{label}: lapping eave boxes share no plane ({shared}), {under} under the "
-                                        f"street")
+def check_zfight(rows, label):
+    """Catches two collar faces z-fighting by the joints gate's rule (seoul_towerkit_band_test.zfights: the same
+    outward normal in one plane, overlapping, not buried), the eave's skin and its laps included; and anything under
+    the street."""
+    parts = [rows.part(i + 1) for i in range(rows.count())]
+    found = BT.zfights(parts)
+    under = sum(1 for i in range(rows.count()) if min(c[2] for c in rows.corners(i + 1)) < Z0 - TOL)
+    return len(found) == 0 and under == 0, f"{label}: {len(found)} z-fights {found[:3]}, {under} under the street"
 
 
 def check_x_planes():
@@ -360,43 +364,162 @@ def check_bad_holes():
 
 
 def check_eave_line():
-    """Catches an eave line that isn't a closed ring of unit outward normals for the show."""
-    pts = OUT.eave_line
-    ok = len(pts) > 2 and pts[0] == pts[-1]
+    """Catches a whole collar's eave line that isn't one closed ring of unit outward normals for the show."""
+    lines = OUT.eave_lines
+    pts = lines[0] if len(lines) == 1 else []
+    ok = len(lines) == 1 and len(pts) > 2 and pts[0] == pts[-1]
     ok = ok and all(abs(TR.length(nrm) - 1) < TOL and nrm[2] == 0 for _, nrm in pts)
     return ok, f"eave line closed with unit normals ({len(pts)} nodes)"
 
 
-def lip_report():
-    """How far the eave's lip stands in over the deck near the vertices (the usable width's loss there)."""
-    eave = [s for s in SOLIDS if s.component == C.COMPONENT_EAVE]
-    n = len(OUT.outline)
-    worst = 0.0
-    for s in eave:
-        for p in s.corners:
-            if p[2] > Z1 + TOL:
-                worst = max(worst, -max(outward(p, i) for i in range(n)))
-    return worst
+def probe_free(solids, points):
+    """The points (x, y, z) that lie inside any part (oriented boxes, a wedge by its box shrunk to its slope)."""
+    return [p for p in points if any(near(s, box_solid(p, ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (TOUCH,) * 3), 0)
+                                     and gap(s, box_solid(p, ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (TOUCH,) * 3)) < -TOL
+                                     for s in solids)]
+
+
+def quad_points(quad, z0, z1):
+    """Sample points inside a plan quad (shrunk by CLEAR) over z0 to z1."""
+    out = []
+    for wa in (0.1, 0.5, 0.9):
+        for wb in (0.1, 0.5, 0.9):
+            a = BT.lerp(quad[0], quad[1], wa)
+            b = BT.lerp(quad[3], quad[2], wa)
+            p = BT.lerp(a, b, wb)
+            for wz in (0.02, 0.5, 0.98):
+                out.append((p[0], p[1], z0 + (z1 - z0) * wz))
+    return out
+
+
+def joint_quad(edge, s0, s1, slant):
+    """A drum-side joint opening on outer edge `edge` from s0 to s1 along its face, its sides leaning `slant` studs
+    along the face over the collar's depth (b3's end rays), from the street to the collar's top."""
+    a, b = OUT.outline[edge], OUT.outline[(edge + 1) % len(OUT.outline)]
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    nrm = F.edge_normal(a, b)
+
+    def at(s, d):
+        return (a[0] + u[0] * s - nrm[0] * d, a[1] + u[1] * s - nrm[1] * d)
+    return C.OpeningQuad(at(s0, 0.0), at(s1, 0.0), at(s0 + slant, V.COLLAR_PROUD), at(s1 - slant, V.COLLAR_PROUD),
+                         Z0, Z1)
+
+
+def check_joint():
+    """Catches a drum-side joint opening (reaching the collar's top, corner to corner on edge 0 with its rays leaning,
+    and a slanted one inside edge 2's face) with stone, glass or the eave left inside its quad, a pier left standing
+    in it, a surround, jambs or a lintel added, the eave not broken at its ends (two open runs), a break end left
+    open, or a z-fight."""
+    edge_len = math.dist(OUT.outline[0], OUT.outline[1])
+    # corner to corner, its rays leaning in past the corners' mitres (the shaft points inside the shaft edge's ends)
+    lean = 1.5 * C.PROUD * math.tan(math.pi / 8)     # the 0.15 chamfer turns each corner by an eighth of a turn
+    whole = joint_quad(0, 0.0, edge_len, lean)
+    e2 = math.dist(OUT.outline[2], OUT.outline[3])
+    part = joint_quad(2, e2 * 0.3, e2 * 0.6, V.COLLAR_PROUD * 0.4)
+    rows, _, _, out = build(openings=(whole, part))
+    solids = [Solid(rows, i) for i in out.parts]
+    inside = []
+    for q in (whole, part):
+        poly = (q.face_a, q.face_b, q.shaft_b, q.shaft_a)
+        centre = (sum(p[0] for p in poly) / 4, sum(p[1] for p in poly) / 4)
+        shrunk = [(p[0] + (centre[0] - p[0]) * CLEAR * 10, p[1] + (centre[1] - p[1]) * CLEAR * 10) for p in poly]
+        inside += probe_free(solids, quad_points(shrunk, Z0 + CLEAR, Z1 + V.BAND_LIFT))
+    surround = sum(1 for s in solids if s.component == C.COMPONENT_SURROUND)
+    floating_ok, floating = check_floating(solids)
+    z_ok, z_msg = check_zfight(rows, "joint")
+    runs = out.eave_lines
+    ok = len(inside) == 0 and surround == 0 and floating_ok and z_ok and len(runs) == 2
+    ok = ok and all(r[0] != r[-1] for r in runs)
+    return ok, (f"joint openings clear ({len(inside)} points in a part, first {inside[:2]}), {surround} surround bars, "
+                f"{len(runs)} eave runs, {floating}; {z_msg}")
+
+
+def check_back():
+    """Catches the eave's lifted lip left open behind, above the deck (a probe just inside its inner face finds no
+    stone), or standing in over the deck (a probe just inside the outer outline finds a part)."""
+    ring = E.eave_ring(OUT.outline, Z1 - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
+                       V.EAVE_SEGS)
+    open_, over, seen = [], [], 0
+    for k, seg in enumerate(ring):
+        tops = [seg.top_inner[e][2] for e in (0, 1)]
+        if min(tops) - Z1 < 4 * C.SKIN:
+            continue
+        seen += 1
+        mid = BT.lerp(seg.inner[0], seg.inner[1], 0.5)
+        z = Z1 + (sum(tops) / 2 - Z1) / 2
+        n = seg.normal
+        if not probe_free(SOLIDS, [(mid[0] + n[0] * C.SKIN / 2, mid[1] + n[1] * C.SKIN / 2, z)]):
+            open_.append(k)
+        if probe_free(SOLIDS, [(mid[0] - n[0] * C.SKIN / 2, mid[1] - n[1] * C.SKIN / 2, z)]):
+            over.append(k)
+    ok = seen > 0 and len(open_) == 0 and len(over) == 0
+    return ok, f"the lip's back closed over the deck on {seen} segments ({len(open_)} open, {len(over)} standing in)"
+
+
+def check_cut_opening():
+    """Catches a spec.Cut not taken as an opening (it must clear the same door as the plain rectangle)."""
+    head = Z1 - V.BAND_H
+    a, b = OUT.outline[4], OUT.outline[5]
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    s_mid = math.dist(a, b) / 2
+    w = C.PIER_PITCH
+    lo = (a[0] + u[0] * (s_mid - w / 2), a[1] + u[1] * (s_mid - w / 2))
+    hi = (a[0] + u[0] * (s_mid + w / 2), a[1] + u[1] * (s_mid + w / 2))
+    rows_a, _, _, out_a = build(openings=(SP.Cut(lo, hi, Z0, head / 2),))
+    rows_b, _, _, out_b = build(openings=((lo, hi, Z0, head / 2),))
+    same = sorted(rows_a.part(i) for i in out_a.parts) == sorted(rows_b.part(i) for i in out_b.parts)
+    return same, f"a Cut and a plain rectangle build the same door ({len(out_a.parts)} parts)"
+
+
+def check_deck_hole():
+    """Catches a deck hole left covered (a probe in it at the deck finds stone), its bronze ring missing or not on
+    the deck, or a z-fight among the ring's laps."""
+    a, b = OUT.outline[2], OUT.outline[3]
+    nrm = F.edge_normal(a, b)
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    mid = ((a[0] + b[0]) / 2 - nrm[0] * V.COLLAR_PROUD / 2, (a[1] + b[1]) / 2 - nrm[1] * V.COLLAR_PROUD / 2)
+    half = V.COLLAR_PROUD / 4
+    hole = tuple((mid[0] + u[0] * sx * half - nrm[0] * sy * half, mid[1] + u[1] * sx * half - nrm[1] * sy * half)
+                 for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)))
+    if F.signed_area(hole) < 0:
+        hole = hole[::-1]
+    rows, _, _, out = build(deck_holes=(hole,))
+    solids = [Solid(rows, i) for i in out.parts]
+    centre = (mid[0], mid[1])
+    covered = probe_free(solids, [(centre[0], centre[1], Z1 - V.BAND_H / 2), (centre[0], centre[1], Z1 - CLEAR)])
+    ring = [s for s in solids if s.component == C.COMPONENT_RING]
+    on_deck = all(s.lo[2] <= Z1 + TOL for s in ring)
+    floating_ok, floating = check_floating(solids)
+    z_ok, z_msg = check_zfight(rows, "deck hole")
+    ok = len(covered) == 0 and len(ring) == len(hole) and on_deck and floating_ok and z_ok
+    return ok, (f"deck hole open ({len(covered)} probes in stone), {len(ring)} ring bars on the deck, {floating}; "
+                f"{z_msg}")
+
+
+def counts(solids):
+    comps = {}
+    for s in solids:
+        comps[s.component] = comps.get(s.component, 0) + 1
+    return ", ".join(f"{k} {v}" for k, v in sorted(comps.items()))
 
 
 def main():
     results = [check_rhythm(), check_outline(), check_faces(), check_top(SOLIDS, OUT.outline, "plain"),
-               check_floating(SOLIDS), check_eave_laps(SOLIDS, "plain"), check_eave_laps(W_SOLIDS, "wrapped"),
+               check_floating(SOLIDS), check_zfight(ROWS, "plain"), check_zfight(W2_ROWS, "two fins"),
                check_x_planes(), check_holes(), check_openings(), check_bad_holes(),
                check_eave_line(), check_wrap_outline(),
                check_ring(SOLIDS, (SHAFT,), OUT.outline, "plain"),
                check_ring(W_SOLIDS, (SHAFT, WRAP), W_OUT.outline, "wrapped"),
-               check_top(W_SOLIDS, W_OUT.outline, "wrapped"), check_floating(W_SOLIDS)]
+               check_top(W_SOLIDS, W_OUT.outline, "wrapped"), check_floating(W_SOLIDS),
+               check_joint(), check_back(), check_cut_opening(), check_deck_hole()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
         print(("PASS " if passed else "FAIL ") + msg)
-    comps = {}
-    for s in SOLIDS:
-        comps[s.component] = comps.get(s.component, 0) + 1
+    w2 = [Solid(W2_ROWS, i) for i in W2_OUT.parts]
     print(f"parts: {len(OUT.parts)} for a {SIZE_W:g} x {SIZE_D:g} base chamfered {CHAMFER:g}, {Z0:g} to {Z1:g}: "
-          + ", ".join(f"{k} {v}" for k, v in sorted(comps.items())) + f"; lip in over the deck at most "
-          f"{lip_report():.2f} where it lifts (usable width there {V.COLLAR_PROUD - lip_report():.2f})")
+          + counts(SOLIDS))
+    print(f"parts: {len(W2_OUT.parts)} with two fins wrapped: " + counts(w2))
     print("ALL PASS" if bad == 0 else f"{bad} FAILED")
     return 1 if bad else 0
 
