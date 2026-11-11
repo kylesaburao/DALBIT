@@ -1,8 +1,10 @@
 """NEON FAN (HAND): a Korean folding fan (buchae), held by its pivot, the leaf lit violet. Two meshes.
 
-FanFrame (colour; uniform roughness and metalness): the two tapered guard sticks with rounded ends, the fine ribs under
-the open lower fan, the thin ribs backing each fold of the leaf, a thread woven through the ribs, and the pivot rivet
-with a domed head and washers. FanLeaf (glow, finish VisorEdge): the pleated paper leaf, one sheet folded in zigzag
+FanFrame (colour and metalness maps, uniform roughness: it joins the black Hood sticks and the Stainless rivet, plastic
+and metal of near-equal roughness): the
+two tapered guard sticks with rounded ends, the fine ribs under the open lower fan, the thin ribs backing each fold of
+the leaf, a thread woven through the ribs, and the pivot rivet with a domed head and washers. The colour map carries a
+soft mottle and darker crevices in each finish's own hue. FanLeaf (glow, finish VisorEdge): the pleated paper leaf, one sheet folded in zigzag
 pleats that converge on the pivot, with a softly scalloped top edge.
 
 The fan lies in the YZ plane about the pivot (the dumped Rivet, axis X). A spoke at angle `a` points along
@@ -17,7 +19,9 @@ import bpy
 import mathutils
 
 from lib import frames, geometry, materials
-from lib.ctx import KIND_GLOW, KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from lib.ctx import KIND_GLOW, KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_ROUGHNESS
+
+from . import _face_kit as K
 
 ITEM_ID = "neon_fan"
 FRAME_NAME = "FanFrame"
@@ -46,6 +50,9 @@ THREAD_AT = 0.7  # the thread's radius from the pivot, as a fraction of the lowe
 THREAD_WEAVE = 0.0035  # item units the thread passes in front of and behind the ribs
 RIVET_DOME = 0.28  # the rivet head's height, as a fraction of its radius
 WASHER_THICK = 0.18  # washer thickness over the rivet's radius; the washer takes the dumped rivet's radius
+HOOD_MOTTLE = (10.0, 0.14)  # noise per stud, value variation
+CAVITY = (0.02, 0.4)  # AO distance (item units), darkening
+STEEL_GRAIN = (200.0, 0.08)  # noise per stud, value spread
 
 
 def _spoke(a):
@@ -129,8 +136,11 @@ def _frame_mesh(ctx, pieces):
     guards, sticks, leafs = pieces["Guard"], pieces["Stick"], pieces["Leaf"]
     rivet = pieces["Rivet"][0]
     pivot = mathutils.Vector(ctx.studs(rivet["cf"]["pos"]))
-    hood = ctx.material(guards[0]["finish"])
-    steel = ctx.material(rivet["finish"])
+    hood = K.finish_material(ctx, guards[0]["finish"], "Fan")
+    steel = K.finish_material(ctx, rivet["finish"], "Fan")
+    K.tone_variation(hood, (HOOD_MOTTLE[0],) * 3, HOOD_MOTTLE[1])
+    K.cavity(hood, CAVITY[0] * u, CAVITY[1])
+    K.tone_variation(steel, (STEEL_GRAIN[0],) * 3, STEEL_GRAIN[1], detail=2.0)
 
     def angle_of(p):
         c = mathutils.Vector(ctx.studs(p["cf"]["pos"])) - pivot
@@ -254,9 +264,9 @@ def build(ctx):
         pieces.setdefault(p["name"], []).append(p)
     frame, g = _frame_mesh(ctx, pieces)
     leaf = _leaf_mesh(ctx, g)
-    hood = materials.SURFACE[ctx.material(pieces["Guard"][0]["finish"])["roblox_material"]]
     leaf_finish = pieces["Leaf"][0]["finish"]
+    hood_rough = materials.SURFACE[pieces["Guard"][0]["resolved"]["material"]][0]
     return [
-        ctx.tag(frame, KIND_TEXTURED, uniform={MAP_ROUGHNESS: hood[0], MAP_METALNESS: hood[1]}),
+        ctx.tag(frame, KIND_TEXTURED, maps=(MAP_COLOR, MAP_METALNESS), uniform={MAP_ROUGHNESS: hood_rough}),
         ctx.tag(leaf, KIND_GLOW, glow_finish=leaf_finish),
     ]

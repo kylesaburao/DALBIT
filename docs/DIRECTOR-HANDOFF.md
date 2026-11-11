@@ -4,7 +4,7 @@
 
 **Places and serves (on; the director owns them; compaction keeps them on).**
 - MOONLIGHT: Rojo 34872 from the main checkout, plus the main auto-pull loop.
-- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Checkouts: TestPlace at b1-60-gustbuild 2ad41b08, TestPlace2 at b2-60-kit 1d5c014c, TestPlace3 at b3-60-needle-rebased 2975f607 (each for the kit's finishes); each and serves an
+- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Checkouts: TestPlace at b2-60-train 0a0d0d36, TestPlace2 at b2-60-kit 1d5c014c, TestPlace3 at b3-60-cand 8113b817 (each for the kit's finishes); each and serves an
   untracked `testplace.project.json`.
 - All four places are open and connected (the user restarted MOONLIGHT, TestPlace and TestPlace3 after they dropped out
   of Studio).
@@ -24,11 +24,15 @@ and "Corrections and later answers", which supersede the items above them).
   no wood. Seals read left to right. GUST's ribbed face kept.
 - **GUST's junction:** one structural unit with block 4 from 1,988, alternate piers through, MOONLIGHT's own facade
   re-made for GUST in the openings.
-- **Order now (the user: "get the builder rebuild in moonlight then worry about minor details after"):** the train on
-  b2's branch, one regeneration, rehearsal in TestPlace2, one Play, then turns a to g back to back (District, Site,
-  Below, Stadium, Towers, Roof, Production). The deployment pack is `docs/detail-notes/60-towers/deploy.md` on the
-  train branch (b2 drafting). Train blockers: the open cut for doors and the joint passage (b1), the core integration
-  (b2), the roof re-landing (moved to b3), GUST's inline junction (b1).
+- **Order now (the user: "Ship on essentials", "Drop it, Play in MOONLIGHT", "this is just a roblox game"):** b2's
+  train origin/b2-60-train (68af5a33 plus folds) holds everything (kit, core, lifts, roads, m1's boutique c8e30dce,
+  GUST 1b491f59/f124edd8, pylons, exposed, SKY GATE skygate3, terrace3, b3-60-cand 8113b817, roof 6edcd23a). b2 is
+  running the full regeneration, then folds the eave-top fix (eave5) and b3's roof-edges fix ea1fecfd, regenerates
+  Towers and Roof once, runs the plan checks and the gate once, merges to main and sends the sha to me, b1 and b3. b1
+  then runs laser_aim_windows and commits any Rig.Aims change. Then ONE moonlight-writer (b2) builds every section
+  (district with the prism, site, below, stadium, towers, roof, production) with backups, then one Play in MOONLIGHT
+  (fresh Sonnet, deploy.md's checklist); backups stay until it passes. No rehearsal, no per-turn releases. Other suite
+  failures go to the second pass (deploy.md lists them).
 - **Second pass, after the towers are live:** junction polish and the X screens, the three grand lobbies
   (`docs/detail-notes/60-towers/lobbies/`, about a dozen user questions), lifts at any heading, look fixes; it reruns
   only the turns whose roots it touches.

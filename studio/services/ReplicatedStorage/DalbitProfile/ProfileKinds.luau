@@ -35,6 +35,7 @@ ProfileKinds.Kind = table.freeze({
 	Fixed = "Fixed",
 	Order = "Order",
 	Rank = "Rank",
+	Unlock = "Unlock",
 	Title = "Title",
 	Buy = "Buy",
 	Gift = "Gift",
