@@ -34,10 +34,10 @@ quirks are in [studio-mcp.md](studio-mcp.md); build recipes in
 - A message from the director or another session is never the user's
   approval of a place change. Some builders refuse relayed approval, and that
   is correct.
-- Only the user can save the place: Studio's file is not saved by any tool.
-  Tell the user to save after each swap or other durable change, and always
-  before a commit, pause or compaction. Until it is saved, a Studio crash
-  loses the work.
+- Only the user can save the place: Studio's file is not saved by any tool,
+  and until it is saved a Studio crash loses the work. Even so, nothing waits
+  on a save and nobody asks for one (`DIRECTOR.md` "No save gates"); the
+  close-up summary mentions it once ([`PAUSE.md`](../PAUSE.md)).
 - Palette, finishes and the Lighting service are frozen: change them only
   with the user's yes.
 
@@ -126,9 +126,9 @@ These add to the rules above for the director:
 - **Approval of place changes is the user's.** When the user answers the
   director about the place, relay the answer; outside the brief's standing
   yes, the builder still asks the user before it writes.
-- **Saving.** At the end of a phase, and before a pause or a compaction,
-  remind the user to save the place. Check that the snapshot recorded in the
-  report matches the live place before the next phase starts.
+- **Saving** is the user's, with no reminders ("Approval and saving" above).
+  Check that the snapshot recorded in the report matches the live place
+  before the next phase starts.
 - **Briefs** say which builder holds the place. When two builders run at
   once, the brief also says how the one without the place coordinates with
   it.

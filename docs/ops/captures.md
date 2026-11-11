@@ -73,9 +73,25 @@ and checkout that took it, and may be gone later.
 ## Sending
 
 - The builder sends every capture to the director as it is taken, with its
-  absolute path and camera position.
-- The director forwards every capture to the user (SendUserFile) as it
-  arrives.
+  absolute path and camera position. The user can't see SendUserFile cards
+  from a builder or other subagent session (2026-10-30: the user "could not
+  see the images you sent directly"), so images reach them only through the
+  director.
+- **Check before sending** (the user, 2026-11-07, on the STAFF panel sketch:
+  "take a screenshot of the artifact before proposing it"). Render or
+  screenshot a sketch, page or UI look first, then check it yourself for
+  padding, margins and text fit before the user sees it.
+- **Send photos, not questions** (the user, the same day: "Send photos don't
+  invoke ask user questions"). The director sends the images the user must
+  judge with SendUserFile and waits for their reply; a look never goes in an
+  AskUserQuestion.
+- **A job of many renders opens once** (brief 61's meshes, 2026-11-10: "You
+  never showed the renders anywhere", when only paths were listed, then
+  "don't keep opening. wait until everything is done"). Hold the renders
+  until the whole job is rendered, copy them to
+  `/Users/kyle/Documents/MOONLIGHT/uploads/review-<job>/` and `open` them in
+  Preview in one go, with one review question. Fixes after the review get one
+  more combined look. Paths in chat don't count as showing.
 
 ## Where they are kept
 

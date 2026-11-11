@@ -256,6 +256,12 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
   no MaterialVariants, no uploaded textures). The exceptions the user chose:
   6e's uploaded animations, and catalog clothing and accessories for avatar
   items in 6a (ROADMAP).
+- **Detail over low poly, even for distant context** (the user, 2026-10-28,
+  on a 49-part test tower: "Please add more detail. This is too low poly.";
+  DECISIONS C3). The world reads as real architecture: fins, floor edges,
+  lit windows, crowns. When proposing part budgets, lead with the detailed
+  option and present its part cost as the user's trade-off, even when a
+  brief says "cheap in parts", and prototype at the detail you'd ship.
 - **Single height datum:** lower finished floor = ±0. Main floor +20, rafts
   +44, soffit +68, deck top +80, deck bottom −12, dance pit −2, VIP ledge +1.
 - **World mapping:** plan x → world +X, plan y → world −Z, plan z → world +Y,
@@ -313,6 +319,18 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
   everywhere in the game, and document to not add it ever again"): no sign,
   label, UI text or script string in the place uses U+00B7. Use a space or a
   line break. The wordmark is "달빛 MOONLIGHT" (README §15).
+- **The game's name is MOONLIGHT** (the user, 2026-11-01: "There should be no
+  recorded rule on the "DALBIT" claim. It's always "MOONLIGHT""; the HUD
+  spec's decisions say the same). Player-facing text never says "DALBIT";
+  game text that still does is to become MOONLIGHT. Code identifiers
+  (`DalbitBuild`, `DalbitFood`), the DALBIT GitHub repo and the Roblox group
+  are names, not wordmarks, and stay.
+- **An adults' game** (the user, 2026-11-11: "don't dumb it down. Make it
+  closer to an enjoyable experience for adults"). MOONLIGHT requires 18+
+  verification. Every gameplay design proposes real-world depth and adult
+  pacing: no hand-holding, childish feedback words or toy-like
+  simplifications (the user chose a true CDJ mixer over a DJ timing game).
+  Asset names still follow "Asset names".
 - **Character clothing** (the user, 2026-10-28): a Sonnet subagent visually
   judges every NPC or uniform outfit against its intended look (from
   captures) before it is accepted. Every brief that builds characters
@@ -320,7 +338,10 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 - **The part cap:** total parts in the whole place (`Workspace.Dalbit`,
   `Workspace.DalbitContext` with the Sky Garden, and `Workspace.DalbitDistrict`)
   at most about 500,000, with streaming (the user, 2026-11-02: "I am raising the build limit to 500k";
-  brief 15 section 1, DECISIONS 5o-1).
+  brief 15 section 1, DECISIONS 5o-1). When the user says "build limit" or
+  "Roblox token count", they mean this part count, not the builder
+  replacement token trigger in [`builders/README.md`](../builders/README.md);
+  ask one plain question before editing rules over an ambiguous limit.
 
 ## Screen UI
 
@@ -361,6 +382,14 @@ current-state comments only.
 ## No invented checks (the user, 2026-11-07)
 
 "Please stop all of these arbitrary checks", on a 90% beam pass share and a 0.54 lit-share floor that no brief asked for. A check, threshold, floor, share or tolerance goes into code, tests or a gate only when it enforces a rule the user answered, or the code-quality gate. Don't invent a number to judge a look or to accept partial failure. If a rule seems to need a number the user never gave, bring it to the director as a question instead of picking one. Don't add in-game work (casting, sampling, preparation) to settle something the data already fixes.
+
+## No disk caches (the user, 2026-11-06)
+
+"Don't persist anything to disk", in reply to a proposed per-section Seoul plan cache. A tool is never sped up by
+saving computed results (caches, stored layouts, saved dumps) to disk; make the computation itself cheaper. Generated
+files the repo already tracks are unaffected, including the Kit path list in the committed `numerics_manifest.json`
+(the user: "do whatever is most efficient"). If a case looks like an exception, ask first, and state a cost or saving
+only once it's measured.
 
 ## When a rule gets in the way
 
