@@ -3,7 +3,9 @@
 #   places.sh serve <port>...   start a serve per port (34872 also starts the main auto-pull), verify each answers
 #                               200 and pins its own placeId; then the user presses Connect in each place
 #   places.sh move <port> <sha> run the folder check and the project-file check; on a pass, detach the checkout
-#                               at <sha> and verify the serve answers; on a fail, print why and move nothing
+#                               at <sha>, verify the serve answers, then run the disk side of the Source-size check
+#                               (msizes, docs/ops/rojo.md "Rojo quirks"), which prints its TSV and the compare
+#                               command for the place side; on a fail, print why and move nothing
 #   places.sh status            every serve and the auto-pull: pid, HTTP code, checkout HEAD; the hold's line, if any
 #   places.sh stop              stop every serve and the auto-pull (close-up only, docs/PAUSE.md)
 #   places.sh hold <suite>... [--reason <text>] [--regen <tag>]
@@ -19,7 +21,9 @@ MAIN=${0:A:h:h:h}
 ROOT=${MAIN:h}
 LOGS=/private/tmp/moonlight-director
 mkdir -p $LOGS
-USAGE_LINES=2,16  # the header's command lines, printed for an unknown command
+SIZES=msizes  # the Source-size check, on PATH (tools/rs/README.md "msizes")
+SIZES_TSV=sizes  # its disk TSV in $LOGS: <this>-<port>-<short sha>.tsv
+USAGE_LINES=2,18  # the header's command lines, printed for an unknown command
 
 # hold.py's HOLD_FILE, HOLD_FILE_ENV and KEY_* names
 HOLD_FILE_DEFAULT=/private/tmp/moonlight-hold.json
@@ -98,8 +102,17 @@ move() {
   [[ -n $(git -C $d status --porcelain --untracked-files=no) ]] && { echo "NOT MOVED: uncommitted changes in $d"; return 1 }
   git -C $d checkout -q --detach $new && sleep 3
   echo "$p ${DIR[$p]}: ${old:0:9} -> ${new:0:9}, http $(code $p)"
-  local dels=$(git -C $d diff --name-only --diff-filter=D $old $new | wc -l | tr -d ' ')
-  [[ $dels != 0 ]] && echo "deletes $dels: run the Source-size check (docs/ops/rojo.md 'Rojo quirks') and remove stale duplicates"
+  if [[ $(git -C $d rev-parse HEAD) == $new ]]; then
+    sizes $p $d ${new:0:9}
+  else
+    echo "sizes: NOT RUN: $d is not at ${new:0:9}"
+  fi
+  return 0
+}
+
+sizes() {  # the Source-size check's disk side for port $1's checkout $2 at short sha $3; never fails the move
+  command -v $SIZES > /dev/null || { echo "sizes: NOT RUN: $SIZES is not on PATH (tools/rs/README.md \"msizes\")"; return 0 }
+  $SIZES disk --project $(project $1) --out $LOGS/$SIZES_TSV-$1-$3.tsv $2 || echo "sizes: NOT RUN: $SIZES disk failed, exit $?"
   return 0
 }
 
