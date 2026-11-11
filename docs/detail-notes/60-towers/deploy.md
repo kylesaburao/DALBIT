@@ -200,6 +200,11 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
 - **Roof, deck/ribs (b3):** rib 1.0.020's fill stands 0.1045 over S against RIB_RISE 0.005. Fix it at its source in the
   ribs' fill placement, so it stays within RIB_RISE. Then remove CLEAR_ROUNDS and the clear pass from seoul_roof_deck
   (2562ea77), which the Construction architecture rule forbids as a fix-up loop.
+- **From the MOONLIGHT Play (2026-11-11):** RoofReturnSkyGate's free end post at plan (1487.8, 396.1) stands 0.75 off
+  SKY GATE's RoofSeat, touching nothing; the pathfinder finds no route up NEEDLE's open stair (walkable step by step; the
+  mid landing's 99 x 38 wall ends at x 2322.3); each terrace guard is 2 runs with gaps of 48, 48 and 110 studs closed by
+  tower parts, to walk end to end; the Site lost one seat (5 to 4), not yet identified; DisplaySpare warns "RiserTop has
+  no RiserBlock" from the backup SeoulGraft_60a_District until it is deleted.
 - **Roof, more:** seoul_roof_skin.py and seoul_roof_edges.py over 1,000 lines; the roof-seat suite's kit-tower FAILs and
   a StopIteration at check_seat 599; the curb (30 tall, 28 to 45 wide; GUST's curb boxes stand above its pilaster tops
   at 128.47).
