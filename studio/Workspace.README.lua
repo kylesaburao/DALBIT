@@ -6978,7 +6978,7 @@ Plan           studio/context/seoul_plan.py is the source of truth. It reads
                seoul_roof in that order (a later one reads the earlier tables
                through ctx; an absent script leaves its table empty),
                prints its checks (1 the archive's counts, 2 the transform and
-               landmarks, 3 the clearances: 125.4 to the Bamboo Prism and
+               landmarks, 3 the clearances: 275.6 to the Bamboo Prism and
                360.6 to the Jade Pagoda (each at least 30), 152.2 to the
                plate's east edge and 252.6 to the district's (each more than
                0), 297.3 to the east taxi route's waypoints (at least 60), 4
@@ -7029,7 +7029,7 @@ District       district_plan.py takes the Site's district-facing values
                              plaza 45 studs short of the drum's face.
                  Hanmadang-gil 한마당길, the stadium's service road, one
                              lane each way with Saebyeok-gil's sidewalks,
-                             from a signalled T (BVxHG) at x 1219, east of
+                             from a signalled T (BVxHG) at x 1149, east of
                              the Bamboo Prism and west of SKY GATE's
                              footprint: south till its walk clears the south
                              tower by the setback (further where the yard
