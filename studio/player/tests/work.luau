@@ -310,7 +310,7 @@ test("diff: add, change and remove by id", function()
 	eq(two.remove[2], "Z")
 end)
 
-test("tools: offers keep their tool and target; targeted offers lose their prompt, the card and the rim's key", function()
+test("tools: an offer keeps its tool and target; a targeted one loses its prompt and the card", function()
 	local O = WorkNames.Offer
 	local food = "Food:7"
 	local v = R.state({
@@ -334,9 +334,11 @@ test("tools: offers keep their tool and target; targeted offers lose their promp
 	eq(R.stepTarget(v, "Steam"), nil, "another step has no target")
 	eq(R.stepTarget(nil, "Simmer"), nil)
 	eq(R.cardShown(v), true, "an untargeted offer keeps the card")
-	local cook = R.state({ shift = { chip = C.Chips[1].id }, job = { offers = { offers[1] }, card = { verb = O.Cook } } })
+	local cook =
+		R.state({ shift = { chip = C.Chips[1].id }, job = { offers = { offers[1] }, card = { verb = O.Cook } } })
 	eq(R.cardShown(cook), false, "every offer targeted: the card hides")
-	local pass = R.state({ shift = { chip = C.Chips[1].id }, job = { offers = {}, pass = { plates = {}, tickets = {} } } })
+	local pass =
+		R.state({ shift = { chip = C.Chips[1].id }, job = { offers = {}, pass = { plates = {}, tickets = {} } } })
 	eq(R.cardShown(pass), false, "a PASS card with no offer hides")
 	local front = R.state({ shift = { chip = C.Chips[1].id }, job = { offers = {}, card = { verb = O.Cook } } })
 	eq(R.cardShown(front), true, "no offer and no pass: the card stays")
