@@ -22,7 +22,9 @@ BRIM_STITCH = (0.028, 0.055, 0.082)  # stitch rows, this far in from the rim
 STITCH_R = 0.0036
 BAND_SEGMENTS = 120
 BAND_CORNER = 0.4  # strap section's corner radius as a fraction of its thinner side
-BAND_END_STEPS = 0
+BAND_END_STEPS = 3  # the strap's ends round off
+MOTTLE_SCALE, MOTTLE_AMOUNT = 6.0, 0.14  # moulded plastic's soft value variation (colour map)
+GRAIN_SCALE, GRAIN_AMOUNT = 70.0, 0.08  # a fine matte grain in it
 EDGE_SEGMENTS = 56
 EDGE_END_STEPS = 4
 EDGE_RADIUS_FRACTION = 1.01  # the rail's centre radius over the dumped blocks' mean radius (their chords lie inside the arc)
@@ -42,6 +44,8 @@ def build(ctx):
     pcs = kit.pieces_by_name(ctx)
     band, brim, edge = pcs["Band"], pcs["Brim"][0], pcs["Edge"]
     body_mat = ctx.material(brim["finish"])
+    kit.vary_value(body_mat, MOTTLE_SCALE, MOTTLE_AMOUNT, detail=2.0)
+    kit.vary_value(body_mat, GRAIN_SCALE, GRAIN_AMOUNT, detail=8.0)
     edge_mat = ctx.material(edge[0]["finish"])
 
     # ---- the headband: a strap on the arc the dumped blocks lie on
