@@ -13188,6 +13188,8 @@ do
 	-- the NEW pill beside a slot word in the index: its words this far in from its round ends, so the longest slot word
 	-- and its pill share the index lane with RowGap between them (studio/player/tests/moon_parts.luau)
 	V.NewPillIndexPaddingX = U
+	-- a tab track's option: its words this far in from its round ends (the Tabs board)
+	V.TabPaddingX = 4 * U
 	-- STORE's icon tiles: TileColumns across, each TileHeight tall with its TileIcon square at the left
 	V.TileHeight = 16 * U
 	V.TileIcon = 14 * U
