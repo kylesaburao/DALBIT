@@ -1,6 +1,6 @@
 # mb1: monetization and player shifts (brief 61)
 
-**Area:** brief 61 items 25 to 38 (`docs/prompts/61-monetization.md`): the store core and every Robux purchase, MOON
+**Area:** brief 61 items 25 to 38 and 42 to 58 (its mb1 parts) (`docs/prompts/61-monetization.md`): the store core and every Robux purchase, MOON
 packs and gifts, VIP and Double MOON, the premium line and the VIP set, the MOON panel's STORE tab, server moments,
 VIP booths first, photo mode extras, player shifts (the 6c2 port) and the role locks. Reports to m1 (the monetization
 director), never to the user or director-1. Every helper runs on Sonnet. No test place: offline only.
@@ -17,33 +17,81 @@ director), never to the user or director-1. Every helper runs on Sonnet. No test
   (new folders), the WORK and DECKS clients in `studio/player/client`, StaffBus seams in `studio/npc`.
 - `studio/anim/out/premium`: SKY STEP, FLOAT, FIREWORK CHEERS (the user uploads them).
 
-**Decisions (m1, on mb1's survey, brief 61 "m1's decisions on mb1's survey"):**
-- Multipliers round each grant to the nearest whole, halves up.
-- GIFT for Robux items and Gift MOON hides when either player's IsPaidItemTradingAllowed is false.
-- Gift intents are saved in the buyer's profile before the prompt.
-- Paid consumables are never refused after the charge, and an owed moment re-queues on rejoin.
-- `Kit.Work` lives in `DalbitWork`'s own `WorkConfig`.
-- The ECLIPSE and stadium player DJ is not built; the hall DJ's DECKS ports.
+**Decisions:** brief 61 "m1's decisions on mb1's survey" and DECISIONS b61-1 to b61-35. In short: multipliers round
+each grant to the nearest whole, halves up, and apply to play only (DAILY, VISIT and TEAM count as play; goals, FIRST
+NIGHT, rank-ups, set rewards, milestones, packs, gifts, refunds and the welcome never). GIFT for Robux items and Gift
+MOON hides when either player's IsPaidItemTradingAllowed is false. Gift intents are saved in the buyer's profile before
+the prompt. A paid consumable is never refused after the charge, and an owed moment re-queues on rejoin. `Kit.Work`
+lives in `DalbitWork`'s `WorkConfig`. The ECLIPSE player deck is built with CROSSFADE off (the hall deck keeps it); an
+event or B2B set takes the deck back and clocks the player out (D6). HYPE plays the licensed cheer 9120974708 at both
+decks. Ranks are CREW, SENIOR, LEAD (item 49). Role locks have no trial (answer 43).
 
-**Worktrees and branches** (session scratchpad `mb1/`):
-- `wt` on `mb1-61` (integration);
-- `core` on `mb1-core`;
-- `parts` on `mb1-parts`;
-- `photo` on `mb1-photo`;
-- `work` on `mb1-work`;
-- `anim` on `mb1-anim`.
+**Rules learned (keep):**
+- The club's saved show data hashes 183 input files (list from
+  `docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py`'s manifest `dependencies`, e.g.
+  `studio/npc/client/NpcNames.luau`, Garments, HouseLookData, StaffLines, SeatPrompt). Never edit one: put new names
+  in your own module, and check `git diff --name-only origin/main...HEAD | grep -Fxf <list>` plus
+  `studio/club/tests/prepared_freshness.py` before every merge.
+- `Catalogue.Slots` must stay one statement (`Catalogue.Slots = { ... }`): `studio/context/district_plan.py` parses it
+  with a regex, and a StyLua reflow broke 14 seoul suites once. Never run StyLua over whole `Catalogue.luau` or
+  `Kit.luau`; format only your own lines (Kit's StyLua hunk count is ratcheted).
+- `FindFirstChildWhichIsA("Class")` keeps the child's type and is not a literal access; `FindFirstChildOfClass` with a
+  literal counts against the gate.
 
-**Live:** nothing yet.
+**Worktrees and branches** (session scratchpad `mb1/`; every branch below is merged to main and can be dropped):
+`wt` (mb1-61), `core`, `parts`, `photo`, `work`, `workclient`, `shifts`, `booths`, `hooks`, `store`, `earn`, `moments`,
+`storetab`, `mesh`, `seams`, `hooks2`, `front`, `dj`, `roles`, `docs`, `anim`, and `mainchk` (a detached check tree).
 
-**In flight:**
-- the store core (with the Profile.server split);
-- the premium and VIP parts;
-- photo extras;
-- the shift pure rules;
-- the premium animations.
+**Live on main** (synced to MOONLIGHT by Rojo; nothing Play-tested, no test place this session):
+- 1d4e109d: the premium animations in `studio/anim/out/premium` (SkyStep, Float, FireworkCheers).
+- 5706c230: the shift pure rules (`ReplicatedStorage/DalbitWork`).
+- 1ede4929: SkyMoments (`studio/sky`) and ClubMoments (`studio/club`).
+- c63bc8e2, 65098549: the VIP booth hold (`studio/npc/VipBooth*`).
+- 9b9555e4: the `Dancing` character attribute (`EmoteNames.State.DancingAttribute`) and
+  `ServerStorage.DalbitFood.OrderPlaced`.
+- 696ed198: the store train: the store core, packs and Gift MOON, VIP and Double MOON with multipliers and the gold
+  title, the VIP set and nine premium items with worn effects, the moments queue with VIP's free confetti, the STORE
+  tab and MoonTabs, Robux prices in SHOP, photo extras and their pass, ProfileApi.
+- 53e5e5f0: the runtime mesh switch (ProfileMeshes, ProfileMeshRules, ProfileMeshCache) over mb3's CatalogueMeshes.
+- 84b6fc5e, c204b3c4: ProfileApi Kind Order, the PerfectPiece hook (GRILL MASTER), `read().umbraFound`.
+- 3fc0bf73: player shifts: the time clocks and WORK panel, every role's jobs, the front roles (coat check, security
+  WAVE IN and HOLD BACK, VIP host WELCOME, SEAT VIP, POUR TOWER), ECLIPSE bar NPC orders, the 2-minute guest floor
+  (`FrontConfig.GuestFloorSeconds`), the hall deck (CROSSFADE) and the ECLIPSE deck, HYPE with the cheer, the DROP job,
+  the pay hook (JOB 5, SHIFT 50), FIRST SHIFT, ranks with piping and LEAD titles, TEAM with the kitchen card and the
+  pass's moon glyph, the role locks (MOON or pass), the idle clock-out; the records (README sections 34 and 35, DECISIONS
+  b61, this file).
+Every Kit.Store id is nil until the user creates the passes and products, so every Robux row shows unavailable and
+the role passes can't be bought yet (MOON unlocks work).
 
-**On hold:**
-- item 35 (role locks) and the role-specific parts of item 34, until the user answers mb2's proposal (item 39);
-- item 37 (icon renders and the Play run), until a test place opens.
+**In flight:** nothing.
 
-**Open items:** none yet.
+**On hold:** item 37 (the icon renders and the Play run) until a test place opens.
+
+**Open items:**
+- Item 37's Play list (below).
+- The user's ids: passes and products into Kit.Store (through m1); mesh ids into `tools/meshes/ids.json` and a
+  regenerated CatalogueMeshes (mb3); the three premium animations' ids, then their catalogue entries and DanceBeats
+  entries (period 2, 4 beats, phase 0, not airborne) for SKY STEP and FLOAT.
+- mb2's GoalsWork attribute: `WorkGoal.attribute()` (`studio/player/client/WorkGoal.luau`) returns nil until mb2's
+  DalbitGoals names module is on main; then wire it there (P5 typed require).
+- SEAT VIP serves VIP-pass players' requests at the host desk only: no NPC party is routed to a VIP booth.
+- The coat post gets no floor guest while its rail is full (its window still resets).
+- `Profile.server.luau`, `ProfileRules.luau` and `ProfileParts.luau` are not `--!strict` (each at 0 new diagnostics;
+  strict needs a typed rewrite). `HostDesk.luau` is 1,209 lines, unchanged by this brief (its VIP seams are in
+  `HostDeskVip.luau`); it still wants a split.
+- `Kit.Sound.Assets.HypeCheer` volume 0.6 is a starting value for the Play run.
+
+**Next steps for the replacement:** the open items above as their inputs arrive (ids from m1, mb2's names module), then
+item 37's Play run when m1 says a test place is open (a fresh Sonnet playtest per run, the list below).
+
+## Item 37 Play list
+- Store: test purchases of each pass/pack/moment/premium item; gift to a scripted second participant (incl. leaving before receipt); Pass_* attributes; GIFT hidden by policy.
+- Moments: drone show queue, confetti only in ECLIPSE, NEXT/FULL, everyone's banner, VIP free daily confetti.
+- VIP booths: held only while empty and a VIP holder in the club; RESERVED prompt for others; NPC parties skip; nobody moved.
+- Photo extras: filters/frames/stamp on the photographing client; dimmed with price without the pass; frame and stamp in the shot.
+- Worn fx: lightstick beat pulse in ECLIPSE (UNBROKEN and HOLO), aurora drift, halo breathe; reduce motion holds them.
+- Meshes (items 50-51): CreateMeshPartAsync with rbxassetid ids on server and client; CreateSurfaceAppearanceAsync map keys; MeshPart Size scaling; axes match item frame; liquid X-up and setFill; welds; fx tint on glow meshes; SurfaceAppearance survives Clone; failed create falls back with one warn; Displays re-show after ready; shop card mesh preview.
+- Shifts: a shift in each role; clocks at main (43.8,150.65) and lower (46.65,164.2); idle clock-out; NPC leaves/returns; ECLIPSE deck (Hina steps aside, swaps pause, FULL in B2B); hall crossfade; HYPE shake in ECLIPSE.
+- Roles: a locked chip shows UNLOCK with the MOON and pass prices; a MOON unlock spends once; STAFF use every role; the rank word on the ON SHIFT pill; SENIOR and LEAD piping; RANK UP toast once.
+- TEAM: a cook to server to player diner chain pays +5 TEAM each; the "FROM THE KITCHEN" card on the tray; the moon glyph on the pass ticket.
+- Front roles: coat rail and tickets, WAVE IN, HOLD BACK on a celebrity's fans, VIP WELCOME, SEAT VIP, POUR TOWER, ECLIPSE bar NPC orders, the 2-minute guest floor at a Low crowd; HYPE cheer (9120974708) loudness.

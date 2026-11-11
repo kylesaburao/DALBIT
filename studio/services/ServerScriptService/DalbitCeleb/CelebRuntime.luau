@@ -50,6 +50,12 @@
 --                                 -- table whose seats stand at seatPoints (plan)
 --   R.sidestep(post, star, player) -- a guard's playful step into the way (52; CelebRules.sidestep with cfg): the plan
 --                                 -- point it steps to, or nil
+--   R.backOff(at, face, back)     -- a fan's step back (CelebRules.backOff): the plan point, or nil
+--   R.fans()                      -- the visits whose fans and photographer stand in the lobby and have not been held back
+--                                 -- (the security's HOLD BACK): each { visit, models (their bodies, never a player's) }
+--   R.holdBack(visit, back, hold) -- those bodies step back (the handle's stepBack: back studs, hold seconds, then to their
+--                                 -- places) once per visit: the number that stepped, 0 when the visit has none standing
+--                                 -- or was held back already
 --   R.step(night)                 -- one pass: night { number, fraction (0..1, nil by day) } or nil (no sky): the
 --                                 -- night's visits when due (CelebRules.night, at most Overlap in), the meetings, the
 --                                 -- chefs' kitchen visits, the guest sets, and the stars' prompts offered (deps.prompts;
@@ -76,7 +82,9 @@
 -- venue the walk goes into, its doors held) }), arrived(starId) (that walk: nil while walking, true there, false when
 -- it did not get there or was replaced), back(starId) (the star rejoins its party: to its seat, or its club dancing,
 -- or with its party's own walk where that moved on meanwhile; the bodyguards that followed it follow it back to their
--- stands), and optionally inClub() (its party staying in its ECLIPSE leg) and lend(starId) (the star's body, the
+-- stands), and optionally lobby() (the bodies of its fans and photographer standing in the lobby, a list of Models; nil
+-- or empty where none stands) and stepBack(back, hold) (those bodies step back studs and return after hold seconds,
+-- returning how many stepped), and optionally inClub() (its party staying in its ECLIPSE leg) and lend(starId) (the star's body, the
 -- house's NPC, handed to the club: the house leaves it alone and holds its party's stay till back(starId));
 -- play(name, starId, weight) plays at weight (0..1).
 local CelebRuntime = {}
@@ -469,6 +477,33 @@ function CelebRuntime.new(deps)
 
 	function R.sidestep(post: { number }, star: { number }, player: { number }): { number }?
 		return rules.sidestep(post, star, player, cfg)
+	end
+
+	function R.backOff(at: { number }, face: { number }, back: number): { number }?
+		return rules.backOff(at, face, back)
+	end
+
+	function R.fans()
+		local out = {}
+		for _, v in visits do
+			local h = v.handle
+			if h ~= nil and h.lobby ~= nil and v.heldBack ~= true and not v.home then
+				local models = h.lobby()
+				if #models > 0 then
+					table.insert(out, { visit = v, models = models })
+				end
+			end
+		end
+		return out
+	end
+
+	function R.holdBack(v, back: number, hold: number): number
+		local h = v.handle
+		if h == nil or h.stepBack == nil or v.heldBack == true then
+			return 0
+		end
+		v.heldBack = true
+		return h.stepBack(back, hold)
 	end
 
 	function R.leftLift(v, t: number)

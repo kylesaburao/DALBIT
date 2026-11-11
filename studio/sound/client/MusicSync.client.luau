@@ -14,6 +14,8 @@
 -- preloads it) is loaded on a silent local player wired to nothing, so the track change finds it loaded; it is
 -- dropped once that track has started. Nothing it sets replicates. A player that loses the tag or leaves this client
 -- (streamed out) has its connections disconnected and its preload dropped; it is followed afresh when it is back.
+-- A zone with a CROSSFADE set (SoundSync's Crossfade_<zone>) overlaps its tracks: MusicFade lays the old track's tail under
+-- the new one, called at the start of every sync.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.MusicSync. Mirror of
 -- studio/sound/client/MusicSync.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -23,11 +25,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SOUND_NAMES = "SoundNames"
 type SoundNamesT = typeof(require(script.Parent.SoundNames))
 type TransportT = typeof(require(script.Parent.Transport))
+local MusicFade = require(script.Parent.MusicFade)
 local folder = script.Parent :: Instance
 local N = require(folder:WaitForChild(SOUND_NAMES)) :: SoundNamesT
 
 local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync)
 local Transport = require(folder:WaitForChild(N.Module.Transport)) :: TransportT
+local crossfade = MusicFade.new(config)
 
 -- Roblox's property names this script follows on a player (properties, not names the sound system owns)
 local ASSET, IS_READY, IS_PLAYING = "Asset", "IsReady", "IsPlaying"
@@ -48,6 +52,7 @@ local function state(player: AudioPlayer)
 end
 
 local function sync(player: AudioPlayer)
+	crossfade.observe(player) -- a CROSSFADE zone's new track gets the old one's tail (MusicFade)
 	local stop, play, seek = Transport.client(state(player))
 	if stop then
 		-- the seek from where the stopped copy stands
@@ -122,6 +127,7 @@ local function unfollow(instance: Instance)
 		return
 	end
 	followed[instance] = nil
+	crossfade.forget(instance :: AudioPlayer)
 	for _, connection in f.connections do
 		connection:Disconnect()
 	end
