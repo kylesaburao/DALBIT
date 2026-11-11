@@ -35,6 +35,9 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
   - feedback and state: every action shows its result (pressed, pending, done, failed), with empty, loading,
     unavailable and error states drawn;
   - error prevention: a confirm before spending or anything irreversible, and disabled states that say why;
+  - button roles (brief 61 item 112; the user: "Buttons of different semantic meaning should have different colors,
+    sizing, focus, etc"): PRIMARY solid Led and taller, SECONDARY Led ring, TERTIARY text only, SPEND in Brass, DANGER
+    a SealRed ring, each with its own focus ring; one PRIMARY per view;
   - consistency with the other house panels (the same words, controls and patterns for the same jobs);
   - readable contrast (4.5:1 for text on its real background), and nothing conveyed by colour alone;
   - scannability: short labels and numbers, and no wall of text;
