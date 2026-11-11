@@ -103,15 +103,42 @@ attempt, superseded. mb2-line, mb2-perfect, mb2-shop, mb2-retention, mb2-debtfix
 - Band-log note: the relay must run as an ordinary Script in ServerScriptService (the user's yes, 2026-11-11); run
   through execute_luau in the Play server it fails with "Assistant HTTP permissions are not configured".
 
+- Later the same session (all on main):
+  - Play fixes: 6c365c5e0 (NPC servers leave a fresh GrillFor to a player on shift until CoverSeconds, through
+    FoodBus.grillStaff and grillCoverSeconds); f10b0b9b3 (Tableside binds TablesideHooks.done).
+  - Hall track: MusicDj is now Terrace After Dark (Soulful Mix) (DistroKid, Deep Vocallo; 105297737079379; 119 BPM,
+    constant grid), with HallTrackData regenerated (director-1 landed g2-musicdj). The raw hall band logs stay outside
+    the repo; the band-log relay must run as an ordinary Script, not through execute_luau.
+  - Key lock: on at ±8% with +2.4 dB make-up (brief 61 item 111; real key-lock spike: level and delay pass, the
+    smooth track's highs 3 to 4 dB off), MixConfig.KeyLock with a switch. Spike tools: docs/detail-notes/61/tools/
+    keylock_spike_*.client.luau and band_bpm.py (branch g2-spike, not merged).
+  - The hall player DJ, whole (279b10276 and before: 3d83b0a1d contract and pure modules, f4c7a3a6c audio and hot
+    cues): DalbitMix pure modules (MixNames, MixConfig, DeckMath, MixState, MixBeat, MixJudge, MixLineRules and its
+    parts, MixAudioRules, MixPanelLayout/Names/Config, MixPanelInputRules, MixWaveRules, MixTrackList, MixPanelAir,
+    MixLineView); the server (ServerScriptService.DalbitMix: Mix.server, MixDecks*, MixLine*); the clients
+    (studio/player/client: MixEngine/MixAudio, MixPanel*, MixWave, MixLineHud*, MixDanger); PLAY A GOOD SET in Goals;
+    the TopStack Dj slot. Seams with g1: DeckHooks seat, unseat(Outcome), job, active, may("Dj"), busy, renew,
+    claimHall, line, remove. 7f7893a0a fixes MixWave's readout through HudText (screen_text).
+  - The hall booth's gear and mix-driven light fixtures (HallGear, HallLights; Kit.HallGear, Kit.HallLights,
+    Kit.Light.HallCan, HallBoothWash; Snapshot.elements): live in MOONLIGHT since the hall turn (338f78964, sums
+    906fae528: 744 to 751 rows, +118 parts, +8 lights). Props.djGear and Props.deck retired.
+  - HallPulse, the hall lights client driven by the mix (e5a3eaa53): HallPulseRules, HallPulseFixtures, MixConfig.Lights.
+- Not verified in Studio or Play: the DJ stack, HallPulse (the user play-tests, item 137).
+
 **Open items (next steps):**
-0. MIX is superseded by the DJ redesign (brief 61 items 59 to 82, docs/detail-notes/61/dj-workflow.md): no DJ build
-   until the director sends it; `origin/mb2-mix` stays unmerged for reuse.
-1. One Play run (TestPlace4, fresh Sonnet playtest) of THE LINE and TABLESIDE: cook a SIMMER, FRY/FLIP and PLATE dish
-   (rings, marks, a PERFECT dish's glint and perfectDishes), ORDER RUSH at 6 tickets; REQUEST GRILL, a staff visit's
-   TURN, TAKE, DONE, paid and unpaid ends. Needs TestPlace4 moved to current main.
-2. Proposed values for the user's look (all marked proposed in LineConfig): STEAM and BREW bands, capTo, the ring bands,
-   FlipShares, Hud sizes, GlintSeconds 3; LineServerConfig.RushCheckSeconds 1.
-3. Retention and goals, NEW IN SHOP: Play checks in TestPlace4 as the director asks.
+0. The panel layout split: origin/g2-split 8c777da08 (MixPanelLayout into Ctx, Overlays, Parts, Full, Tabs and Place
+   behind the same facade; identical output proven over 17 viewports). Needs the downward --rebaseline, the gate and
+   its four suites, then the landing.
+1. The 6 pre-existing coplanar overlaps in Main/Hall found by the hall turn's scoped joints check (LivingWall frame or
+   trough against Clump, x4; HanjiField HanjiStile against HanjiGlow, x2); the whole-Building mock passes them.
+2. DANGER buttons use the ButtonDangerRing fallback (MixDanger) until g1-roles' HudChips (role Danger) is on main;
+   then switch MixPanel and MixLineHud to HudChips.
+3. Hall presence (RoomAt) and Playlists.hand/release reach g1-sound through MixLineProbe's optional probes, warning once
+   until g1-sound lands; then remove the fallbacks (presence: everyone counts as in the hall).
+4. DJ panel gaps left: the PARTY mark, the ON AIR/IN MIX pills, LOAD lit while loading, the title's song count and turn
+   cap (not published), D-pad focus over list rows, a reopen-disc EdgeButtons entry (a Kit.Display change).
+5. Tool-based jobs (item 88) belong to builder g3; g3 edits LineHudView and the Tableside binder (pieces with ids,
+   TONGS on the rest calls done).
 4. At close-out of the brief: Workspace.README (a section for retention and goals, MIX; section 30 and the food loop
    section for REQUEST GRILL), DECISIONS (items 43 to 57 with the user's words).
 5. Item 46's monthly batches: each month m1 briefs four MOON items; propose with mb3's meshes first, fallback parts
