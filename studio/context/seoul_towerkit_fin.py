@@ -193,13 +193,3 @@ def pilaster(sink: SK.Sink, face: F.Face, envelope: F.Outline, z0: float, z1: fl
                     finish=V.FIN, meta=meta, flags=FLAGS)
     top = CP.cap(sink, outline, None, z1)
     return PilasterOut(outline, z1 + V.CAP_T, SP.Cut(outline[3], outline[2], z0, z1), (part, *top))
-
-
-def pilaster_plan(face: F.Face, envelope: F.Outline, z0: float, z1: float) -> PilasterOut:
-    """STUB (drop on rebase; the name is b3's to settle): the pilaster's outline, top and cut without building it (no
-    parts), for a tower's spec(), which has no sink. The real pilaster run on a sink over a row writer that is then
-    dropped."""
-    import seoul_towers_rows as TR   # the stub's own: house ids for the dropped writer
-    out = pilaster(SK.Sink(SR.RowWriter(), TR.HouseIds(), 0, COMPONENT_PILASTER, SR.STREAM_PERSISTENT), face, envelope,
-                   z0, z1)
-    return PilasterOut(out.outline, out.top, out.cut, ())

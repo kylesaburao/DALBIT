@@ -24,10 +24,8 @@ API
                exits, not on the footprint) and Entrance(face, point, normal): the face of block 1 the axis from the
                drum's centre through the tower's centre leaves by, on the side away from the drum, and that point
         terrace  Terrace(z, side, door): GUST's data for b2's terrace module at the collar's top: side, the lift stop's
-               side (seoul_towers_lift.lift_layout's s: +1 when the lift hall opens toward plan +x, -1 toward -x); door,
-               an Entrance(face, point, normal), the door from the lift hall onto the ledge: on the main face of block 1
-               whose outward normal faces side most (the hall's axis along plan x meets block 1 on a chamfer, since the
-               core stays plan-square while block 1 turns), at the foot of the square from the hall's mouth onto it
+               side and door from seoul_tower_gust.terrace_door (the rule is GUST's, which its terrace_site hands b2):
+               door an Entrance(face, point, normal) on block 1's main face facing side most
         sky    SkyFloor(z, z_ceiling, inner, floor, ceiling): the empty shell from the stop to z + BAND_H in block 4:
                inner its outline's inner_outline at z, floor and ceiling that SET further in (the house's FLOOR_IN
                rule: the slabs stop the coplanar set inside the glass's inner face)
@@ -255,20 +253,9 @@ def _lobby(ctx: Any, key: str, z: float, block1: Outline, centre: Point2) -> Lob
                  opening[TJ.O_WIDTH], entrance)
 
 
-def _terrace(ctx: Any, z: float, form: KF.Form, centre: Point2) -> Terrace:
-    lay = LF.lift_layout(ctx, None, centre=centre)
-    mouth = (lay["x"](lay["um"]), lay["cy"] + (lay["v0"] + lay["v1"]) / 2)   # the hall's mouth, mid bank
-    side = int(lay["s"])
-    faces = form.faces(0)
-    k = max((j for j, f in enumerate(faces) if f.kind == KF.FACE_MAIN), key=lambda j: faces[j].normal[0] * side)
-    a, b = faces[k].a0, faces[k].b0
-    ln = math.dist(a, b)
-    s = ((mouth[0] - a[0]) * (b[0] - a[0]) + (mouth[1] - a[1]) * (b[1] - a[1])) / ln
-    if not 0 <= s <= ln:
-        raise ValueError(f"seoul_tower_gust_interior: the lift hall's mouth {mouth} squares onto block 1's face {k} "
-                         f"at {s:.2f}, off its {ln:.2f}")
-    foot = (a[0] + (b[0] - a[0]) * s / ln, a[1] + (b[1] - a[1]) * s / ln)
-    return Terrace(z, side, Entrance(k, foot, faces[k].normal))
+def _terrace(ctx: Any, z: float, form: KF.Form) -> Terrace:
+    side, k, foot = GUST.terrace_door(ctx, form)
+    return Terrace(z, side, Entrance(k, foot, form.faces(0)[k].normal))
 
 
 def _sky(form: KF.Form, z: float) -> SkyFloor:
@@ -285,7 +272,7 @@ def interior(ctx: Any) -> Interior:
     collar = _offset(block1, KV.COLLAR_PROUD)
     lift = _lift(ctx, form, key, centre)
     lobby = _lobby(ctx, key, lift.stops[0].z, block1, centre)
-    terrace = _terrace(ctx, lift.stops[1].z, form, centre)
+    terrace = _terrace(ctx, lift.stops[1].z, form)
     sky = _sky(form, lift.stops[2].z)
     return Interior(key, centre, block1, form.blocks[0].z1, collar, lift, lobby, terrace, sky)
 
