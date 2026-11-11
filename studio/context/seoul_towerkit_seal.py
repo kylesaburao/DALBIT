@@ -5,7 +5,7 @@ on each tower, high and facing the arrival. Writes through a seoul_towerkit_sink
 Units: plan studs; z is above the street.
 
 What it builds (body not implemented yet): the SEAL_SIZE square block (SEAL), SEAL_DEPTH proud of the stone, and the
-name's strokes (seoul_towerkit_glyphs.strokes, SEAL_STROKE wide) as white bars (ACCENT) inset in it, steady (not a
+name's strokes (seoul_towerkit_glyphs.strokes, SEAL_STROKE wide) as white bars (WHITE) inset in it, steady (not a
 show run), inside the display margin (docs/ops/rules.md "Screen UI" spacing from Kit.Display).
 
 API

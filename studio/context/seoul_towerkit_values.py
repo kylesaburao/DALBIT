@@ -19,8 +19,8 @@ What it owns
   the roof's edge light, seoul_roof_dims.EDGE_LIGHT_W, EDGE_LIGHT_T). All already studs.
 - The finish keys (seoul_rows finish keys). The five K: entries are named Kit.SeoulTowers.Finish placeholders, so a
   colour the user settles drops into Kit with no code change: STONE (the tower stone), BAND (the band), ACCENT (the
-  cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block). The
-  palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass, the band's recessed line), OAK, GLASS, DARK_SCREEN (a
+  cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block). WHITE
+  is the towers' existing Tower white (K:SeoulTowers.TowerWhite), the seal's steady strokes. The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass, the band's recessed line), OAK, GLASS, DARK_SCREEN (a
   dark slot's screen, P:Hood).
 - The piece names (PIECE_*, PIECES): a Sink counts parts per piece and refuses any other name.
 - The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE; PATTERNS).
@@ -141,12 +141,13 @@ BAND = _K + "TowerBand"
 ACCENT = _K + "TowerAccent"
 GLOW = _K + "TowerGlow"
 SEAL = _K + "TowerSeal"
+WHITE = _K + "TowerWhite"
 BRONZE = SR.FINISH_PALETTE + "Fin"
 BAND_LINE = SR.FINISH_PALETTE + "Brass"
 OAK = SR.FINISH_PALETTE + "Oak"
 GLASS = SR.FINISH_PALETTE + "Glass"
 DARK_SCREEN = SR.FINISH_PALETTE + "Hood"
-FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN)
+FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, WHITE, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN)
 
 # ---------------------------------------------------------------------------------------------------- pieces
 PIECE_BAND = "band"
