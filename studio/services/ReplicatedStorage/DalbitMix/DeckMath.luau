@@ -8,7 +8,11 @@
 --                                            { verb = Load, track } | Play | Pause | Cue | CueHold | CueRelease | Tempo, Sync
 --                                            ({ value = the tempo fraction }, clamped to Tempo.Range; Sync takes DeckMath.sync's)
 --                                            | NudgeDown | NudgeUp | NudgeRelease | Loop4, Loop8 ({ beats = the track's beat
---                                            times }) | LoopExit
+--                                            times }) | LoopExit | HotCueSet, HotCueJump, HotCueClear ({ pad = 1..HotCue.Count }).
+--                                            HotCueSet stores the playhead in the pad (an occupied pad is overwritten), playing or paused,
+--                                            not snapped to the beat; HotCueJump moves the playhead to the pad and keeps playing or
+--                                            paused as it was, leaves any loop and is refused on an empty pad or during a CUE preview;
+--                                            HotCueClear empties the pad. Load clears every pad.
 --   acceptPress(at, now)                  -- the press time the server uses: at when 0 to Press.WindowSeconds old, else now
 --   nudgeEndsAt(deck)                     -- when a held nudge is released at the latest, or nil
 --   effectiveBpm(baseBpm, tempo, nudge)   -- baseBpm x (1 + tempo + nudge)
@@ -27,7 +31,13 @@ local MixState = require("./MixState")
 local Verb, Filter = MixNames.Verb, MixNames.Filter
 
 type DeckState = MixState.DeckState
-export type Change = { verb: MixNames.VerbName, value: number?, track: string?, beats: { number }? }
+export type Change = {
+	verb: MixNames.VerbName,
+	value: number?,
+	track: string?,
+	beats: { number }?,
+	pad: number?,
+}
 export type Patch = {
 	track: string?,
 	playing: boolean?,
@@ -35,6 +45,7 @@ export type Patch = {
 	tempo: number?,
 	nudge: number?,
 	cue: number?,
+	hotCues: { [number]: number }?,
 	loop: MixState.Loop?,
 }
 export type FilterSetting = { mode: MixNames.FilterMode, cutoffHz: number? }
@@ -189,6 +200,7 @@ local function moved(deck: DeckState, t: number, pos: number, patch: Patch, drop
 		tempo = pick(patch.tempo, deck.tempo),
 		nudge = pick(patch.nudge, deck.nudge),
 		cue = pick(patch.cue, deck.cue),
+		hotCues = pick(patch.hotCues, deck.hotCues),
 		loop = loop,
 		owner = deck.owner,
 	}
@@ -232,6 +244,34 @@ local function transport(deck: DeckState, t: number, pos: number, verb: string):
 	return nil, nil
 end
 
+-- The hot cue verbs: the pad's checked index, then the deck moved or its pad changed.
+local function hotCue(deck: DeckState, t: number, pos: number, change: Change): (DeckState?, string?)
+	local pad = change.pad
+	if pad == nil or pad ~= math.floor(pad) or pad < 1 or pad > MixConfig.HotCue.Count then
+		return nil, change.verb .. " without a pad in range"
+	end
+	local stored = deck.hotCues[pad]
+	if change.verb == Verb.HotCueJump then
+		if stored == nil then
+			return nil, "HotCueJump on an empty pad"
+		end
+		if deck.preview then
+			return nil, "HotCueJump during a CUE preview"
+		end
+		return moved(deck, t, stored, {}, true), nil
+	end
+	local cues: { [number]: number } = table.clone(deck.hotCues)
+	if change.verb == Verb.HotCueSet then
+		if deck.track == MixNames.Encoding.NoTrack then
+			return nil, "HotCueSet on an empty deck"
+		end
+		cues[pad] = pos
+	else
+		cues[pad] = nil
+	end
+	return moved(deck, t, pos, { hotCues = cues }), nil
+end
+
 function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckState, string?)
 	local verb = change.verb
 	local pos = DeckMath.position(deck, t)
@@ -241,7 +281,13 @@ function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckSta
 			if change.track == nil then
 				return deck, "Load without a track"
 			end
-			result = moved(deck, t, 0, { track = change.track, playing = false, preview = false, cue = 0 }, true)
+			result = moved(
+				deck,
+				t,
+				0,
+				{ track = change.track, playing = false, preview = false, cue = 0, hotCues = {} },
+				true
+			)
 		elseif verb == Verb.Tempo or verb == Verb.Sync then
 			if change.value == nil then
 				return deck, verb .. " without a value"
@@ -259,6 +305,8 @@ function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckSta
 			result = moved(deck, t, pos, { loop = loop })
 		elseif verb == Verb.LoopExit then
 			result = moved(deck, t, pos, {}, true)
+		elseif verb == Verb.HotCueSet or verb == Verb.HotCueJump or verb == Verb.HotCueClear then
+			result, refusal = hotCue(deck, t, pos, change)
 		else
 			return deck, "not a transport change: " .. verb
 		end
