@@ -39,3 +39,19 @@ described". Owner b4 (`docs/builders/b4-rust.md`), built beside brief 62's quick
    places (each serve and its sha); main (latest commits, known red suites).
 6. **The rule** after it lands: a task starts and ends with `mcheck` (`BUILDER.md` "Reporting" points here); builders
    still report to their director.
+
+## The log in git (the user, 2026-11-11)
+
+"I'm thinking that the checkin persists deterministically to git somewhere so it can also serve as a reference for
+development speed. It just so happens that a website can view it." Answered "Own branch":
+
+7. **The `progress` branch** in this repo, append-only, pushed to origin, never merged into main and never force-pushed.
+   It holds `progress/<YYYY-MM-DD>/<writer>.jsonl`, one file per writer per day, events in (writer, sequence) order, so
+   the same events always give the same bytes and writers never conflict.
+8. **`mcheck flush`** (Rust) copies journal lines not yet flushed into a dedicated worktree of `progress` (beside the main
+   checkout), commits ("progress: <n> events, <writers>") and pushes; one flush at a time under a machine lock; a flush
+   with nothing new makes no commit. The server runs it every 10 minutes and when a task closes; the director runs it at
+   close-up. A missed flush loses nothing: the local journal is the source and the next flush catches up.
+9. **Development speed** is read from the branch: per task, start-to-done time, time per step, time blocked, waits,
+   result; summed per brief, builder and kind (landing, regeneration, MOONLIGHT turn, suite run). The page shows these
+   beside the live state, read from the same files.
