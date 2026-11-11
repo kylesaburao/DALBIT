@@ -31,6 +31,9 @@
 --                                               -- item of its own Catalogue slot and nil for any other id (the house
 --                                               -- piece stays)
 --
+-- A piece with fx (a Catalogue.Fx name) carries it as the attribute Kit.Profile.Effects.Attr (and fxTo as ToAttr), and
+-- a worn one the tag Kit.Profile.Effects.Tag, so ProfileFxClient finds and animates it on every client.
+--
 -- The item's frame: a wearable's origin is its slot's anchor on the rig part (fractions of the part's size from its
 -- centre; the rig faces -Z, its right is +X); a flair piece's is the house piece's foot. Every length in a spec is in
 -- the item's unit: a wearable's, its rig part's size along an axis (or another rig part's, so it scales with the body);
@@ -154,11 +157,21 @@ local function mirrored(op)
 	return m
 end
 
-type Rec = { name: string, class: string, shape: string, size: Vector3, cf: CFrame, finish: string, liquid: boolean? }
+type Rec = {
+	name: string,
+	class: string,
+	shape: string,
+	size: Vector3,
+	cf: CFrame,
+	finish: string,
+	liquid: boolean?,
+	fx: string?,
+	fxTo: string?,
+}
 
 local function rec(out: { Rec }, op, size: Vector3, cf: CFrame, shape: string?, class: string?)
 	table.insert(out, { name = op[2], class = class or "Part", shape = shape or "Block", size = size, cf = cf,
-		finish = op.f })
+		finish = op.f, fx = op.fx, fxTo = op.fxTo })
 end
 
 -- a box of size (along, t, w) from a to b (studs), t along the normal n
@@ -411,6 +424,13 @@ local function newPart(r: Rec, Kit): BasePart
 	end
 	p.Size = r.size
 	dress(p, ProfileParts.finish(Kit, r.finish))
+	if r.fx ~= nil then
+		local E = Kit.Profile.Effects
+		p:SetAttribute(E.Attr, r.fx)
+		if r.fxTo ~= nil then
+			p:SetAttribute(E.ToAttr, r.fxTo)
+		end
+	end
 	return p
 end
 
@@ -455,6 +475,9 @@ function ProfileParts.wear(character: Instance, id: string, Kit, Catalogue): (Mo
 		weld.C0 = at
 		weld.C1 = CFrame.identity
 		weld.Parent = p
+		if r.fx ~= nil then
+			p:AddTag(Kit.Profile.Effects.Tag)
+		end
 		p.Parent = model
 		top = math.max(top, topOf(at, r.size))
 	end
