@@ -228,3 +228,27 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
 
 42. **The UNBROKEN LIGHTSTICK's beat glow** (6c-design item 25: "glows on the beat in ECLIPSE"): found by mb1 never built
     (lit steadily only). mb1 builds the beat pulse with the HOLO LIGHTSTICK's (item 29). Owner: mb1, this brief.
+
+## Answers, round 8: the strategy proposal (the user, 2026-11-10)
+
+43. **"Take every recommendation"** for the 22 questions of `docs/detail-notes/61/strategy.md` (0c9c2af4, 38f3c5af7),
+    **except question 7: "No 10 minute trial"** (against the rec): locked roles have no free trial, so answer 9 stands
+    unchanged. Every other question takes its recommended option as written there (questions 1 to 6 and 8 to 22).
+    m1's decision on the multiplier scope (mb2's open point): VIP's and Double MOON's multipliers apply to MOON earned by
+    play, DAILY, VISIT and TEAM included; not to goal rewards (question 21), FIRST NIGHT, rank-ups, set rewards, NIGHTS
+    OUT milestones, packs, gifts, refunds or the welcome.
+
+## Work items from the strategy (m1, 2026-11-10)
+
+44. **mb1, with the shifts (items 34, 35, now released):** the front roles' jobs (q1), flat pay (q2), ECLIPSE bar NPC
+    orders while a player tends it (q3), ranks REGULAR, SENIOR, LEAD (q4), FIRST SHIFT (q5), TEAM (q6), the hall DJ's DECKS
+    with CROSSFADE off at ECLIPSE (q8), and the role locks of item 35 with no trial.
+45. **mb2, retention (new modules, profile seams through mb1, who owns `DalbitProfile`'s existing files):** FIRST NIGHT
+    (q11), the GOALS tab with TONIGHT and THIS WEEK (q12, q13), NIGHTS OUT milestones and the LOCAL title (q14), event
+    nights unchanged (q15), WITH FRIENDS and INVITE (q16), photocard set rewards (q17), the offer rules (q19 to q22).
+46. **mb2, the first NEW IN SHOP batch** (q18): four new MOON items, proposed to the user through m1 before they are
+    built, featured first in the vitrine. Later monthly batches: m1 briefs each month's four (standing owner: the
+    monetization director).
+47. **The DJ and chef game systems, phases 2 and 3** (q9, q10): MIX and THE LINE, then TABLESIDE GRILL with REQUEST
+    GRILL. Owner: mb2 after items 45 and 46; each phase's design comes to the user through m1 before it is built. The
+    stadium stays NPC-only.
