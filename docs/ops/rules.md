@@ -425,8 +425,9 @@ naming the rule and the allowed route:
   director.
 
 The hooks read the command line or the edit only: a script file's contents, a Monitor command and what the shell
-expands at run time are not seen, so the rules still bind there. A hook that fails to start lets the call through. A
-session loads the hooks when it starts (or from the `/hooks` menu). Test them with
+expands at run time are not seen, so the rules still bind there. A hook bug lets the call through: a missing
+`guard.py` is skipped and an error is reported, never a block. A session loads the hooks when it starts (or from the
+`/hooks` menu). Test them with
 `python3 .claude/hooks/tests/guard_test.py`, which feeds sample inputs against a fixture tree and checks each allow and
 deny and each call's CPU time.
 

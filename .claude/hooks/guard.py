@@ -3,7 +3,9 @@
 
 Reads the hook's JSON on stdin and prints a deny decision, or nothing to allow. A command that names none of the words
 a rule looks for exits at once. The rules are in guard_rules.py; .claude/hooks/tests/guard_test.py feeds sample inputs.
-A hook that fails to start or raises lets the call through (Claude Code's default), so a hook bug never blocks work.
+A hook bug never blocks work: the settings command exits 0 when this file is missing (Python's own exit 2 for a missing
+script would block every call), and an exception exits 1, which Claude Code reports and lets the call through.
+/usr/bin/python3 runs it directly: the pyenv shim alone costs more than the whole check.
 """
 from __future__ import annotations
 

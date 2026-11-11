@@ -84,6 +84,29 @@ director_reasons() {  # what base..head holds that docs/DIRECTOR.md "Several dir
   return 0
 }
 
+suite_plan() {  # which_suites.py's output -> `RUN <run_suites command>`, `NONE <why>` or `BAD <its first line>`
+  local out=$1
+  local first=$(head -1 $out)
+  if [[ $first == $NO_SUITES ]]; then
+    print -r -- "NONE which_suites.py: $NO_SUITES"
+  elif grep -q "^$FULL_REASON" $out; then
+    print -r -- "RUN $RUN_LINE --skip $GATE_SUITE"  # the full suite; step 4 runs the gate
+  elif [[ $first == $RUN_LINE* ]]; then
+    local -a words=(${(z)first}) only
+    local i
+    for (( i = 1; i <= $#words; i++ )); do
+      [[ ${words[i]} == --only && ${words[i+1]-} != $GATE_SUITE ]] && only+=(--only ${words[i+1]})
+    done
+    if (( $#only )); then
+      print -r -- "RUN $RUN_LINE $only"
+    else
+      print -r -- "NONE which_suites.py listed only the gate, which step 4 runs"
+    fi
+  else
+    print -r -- "BAD $first"
+  fi
+}
+
 land() {
   local dry=0 branch="" arg
   for arg in "$@"; do
@@ -128,23 +151,13 @@ land() {
 
   # 3. the suites the range touches
   ${WHICH[@]} $UPSTREAM > $logs/which.txt 2>&1 || { stop 3 "which_suites.py failed ($logs/which.txt)"; return 1 }
-  local first=$(head -1 $logs/which.txt) suites_line
+  local plan=$(suite_plan $logs/which.txt) suites_line
   local -a run
-  if [[ $first == $NO_SUITES ]]; then
-    suites_line="suites: none (which_suites.py: $NO_SUITES)"
-  elif grep -q "^$FULL_REASON" $logs/which.txt; then
-    run=(${(z)RUN_LINE} --skip $GATE_SUITE)
-  elif [[ $first == $RUN_LINE* ]]; then
-    local -a words=(${(z)first}) only
-    local i
-    for (( i = 1; i <= $#words; i++ )); do
-      [[ ${words[i]} == --only && ${words[i+1]-} != $GATE_SUITE ]] && only+=(--only ${words[i+1]})
-    done
-    (( $#only )) && run=(${(z)RUN_LINE} $only) || suites_line="suites: none (which_suites.py listed only the gate, step 4)"
-  else
-    stop 3 "which_suites.py printed an unexpected first line: $first"
-    return 1
-  fi
+  case $plan in
+    RUN\ *) run=(${(z)plan#RUN }) ;;
+    NONE\ *) suites_line="suites: none (${plan#NONE })" ;;
+    *) stop 3 "which_suites.py printed an unexpected first line: ${plan#BAD }"; return 1 ;;
+  esac
   if (( $#run )); then
     ${run[@]} > $logs/suites.log 2>&1
     local rc=$?

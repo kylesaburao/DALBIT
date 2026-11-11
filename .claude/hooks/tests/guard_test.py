@@ -24,6 +24,7 @@ HOOKS = os.path.dirname(HERE)
 REPO = os.path.dirname(os.path.dirname(HOOKS))
 SETTINGS = os.path.join(REPO, ".claude", "settings.json")
 PROJECT_DIR_ENV = "CLAUDE_PROJECT_DIR"
+GUARD_NAME = "guard.py"
 sys.path.insert(0, HOOKS)
 import guard_rules as rules  # noqa: E402
 
@@ -194,6 +195,22 @@ def cases(fx: dict) -> list[tuple]:
         # untouched tools
         ("plain ls", bash("ls -la"), w, ALLOW),
         ("read tool", ("Read", {"file_path": f"{w}/{base}"}), w, ALLOW),
+        # allowed lookalikes (each was a false deny once)
+        ("shell syntax check of land.sh", bash("zsh -n tools/land.sh && echo ok"), w, ALLOW),
+        ("bash -lc reading land.sh", bash("bash -lc 'cat tools/land.sh'"), w, ALLOW),
+        ("http read into a local", ("mcp__Roblox_Studio__execute_luau",
+                                    {"code": "local wasHttpEnabled = svc.HttpEnabled\nreturn wasHttpEnabled"}), w, ALLOW),
+        ("http read into a table", ("mcp__Roblox_Studio__execute_luau",
+                                    {"code": "return { HttpEnabled = svc.HttpEnabled }"}), w, ALLOW),
+        ("restore --staged in main", bash("git restore --staged docs/HANDOFF.md"), m, ALLOW),
+        ("restore docs file in main", bash("git restore docs/HANDOFF.md"), m, ALLOW),
+        ("checkout docs folder in main, no --", bash("git checkout docs"), m, ALLOW),
+        ("restore studio file in main", bash("git restore studio/npc"), m, DENY),
+        ("restore . in main", bash("git restore ."), m, DENY),
+        ("which_suites given the baseline", bash(f"python3 studio/gates/which_suites.py --files {base}"), w, ALLOW),
+        # a missing hook file lets every call through (Python's exit 2 for it would block)
+        ("hook file missing", bash(f"python3 {gate} --rebaseline --allow-raise", **BG), w, ALLOW,
+         {PROJECT_DIR_ENV: fx["root"]}),
     ]
 
 
@@ -202,14 +219,16 @@ def hook_command() -> str:
     with open(SETTINGS, encoding="utf-8") as f:
         settings = json.load(f)
     return next(h["command"] for group in settings["hooks"]["PreToolUse"] for h in group["hooks"]
-                if h["command"].endswith('guard.py"'))
+                if GUARD_NAME in h["command"])
 
 
 def run_case(case: tuple, fx: dict, env: dict) -> tuple[bool, str, float]:
+    """A case is (name, (tool, input), cwd, want[, fixture key of a process list, or env overrides])."""
     name, (tool, tool_input), cwd, want = case[:4]
     case_env = dict(env)
     if len(case) > 4:
-        case_env[rules.PS_FILE_ENV] = fx[case[4]]
+        extra = case[4]
+        case_env.update(extra if isinstance(extra, dict) else {rules.PS_FILE_ENV: fx[extra]})
     event = {"session_id": "test", "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input,
              "cwd": cwd}
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
