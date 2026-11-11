@@ -175,6 +175,16 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
   (no cap) writing its log, for example `python3 studio/gates/run_suites.py > <scratchpad>/<name>/full.log 2>&1;
   echo DONE $?`; its exit wakes you, so it needs no Monitor. Short runs keep the rule below.
 - **A run is its own background job; a wait watches it** (b3, 2026-11-11: a probe started as a helper's Monitor command died when the helper ended, losing J's probe after its Roof build; earlier, 2026-11-01, Monitors tailing a log from a killed run left orphaned `tail -F` processes and idle helpers): start each long run as its own Bash `run_in_background` job, `<job> > <scratchpad>/<name>/run.log 2>&1; echo "DONE exit $?" >> <log>`, and note its pid, so the run outlives whoever started it. Watch it with a Monitor or wait that ends on the DONE line or on the pid's exit, never on the log alone: `until grep -q DONE <log> || ! kill -0 <pid>; do sleep 5; done; grep -E 'FAIL|DONE|Traceback|Error' <log>`. Its timeout is the shortest that covers the run. Never stop a run just to hand back: hand back with its log and pid, and whoever resumes arms the wait ("No polling while you wait"). A held lock, or a run that needs stopping, goes to your parent at once with its pids, before any attempt to kill it. A wait on a marker another agent promised (an ALLDONE line, a commit) gets a deadline (`timeout` or a loop count) and also ends when that agent's process exits; before reporting or shutting down, stop any wait whose target finished another way (the user, 2026-11-09, after such a wait outlived `/exit`: "Why is there a shell running").
+- **Every wait ends by itself; nothing outlives its owner** (the user, 2026-11-11: "Why are there so many stale loops
+  and shells etc that I have to ask to clean up?"; a helper's `until grep DONE <log>` loop ran 22 minutes on a log
+  whose run never started, because it was queued for the lock, and outlived the helper). Three rules, for builders and every helper:
+  1. A wait has three exits: the DONE line, the run's pid gone (`! kill -0 <pid>`), and a deadline (`timeout <s>` or
+     a loop count no longer than the run's expected length plus its lock wait). A wait on a log alone is forbidden; if
+     the run has no pid yet (queued for the lock), the wait also ends when the queue's own process ends.
+  2. Before any helper hands back, it stops every wait, Monitor and loop it started (TaskStop on each, then
+     `kill -0` to confirm). A run it leaves going is named in its report with log and pid, and its parent arms the wait.
+  3. At each step report, a builder lists its live background jobs in one line (`jobs`, pids) and stops any whose target
+     has ended. The director asks only when a report omits it.
 - **Holds name suites; closures count** (g1, 2026-11-11, during b2's regeneration hold on seoul_plan_check and
   prepared_freshness): (1) a held suite can be pulled in through another suite's closure (clublife runs
   seoul_plan_check), so grepping `which_suites`' printed list misses it. During a hold, treat any branch whose files
