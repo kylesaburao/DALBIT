@@ -1,13 +1,15 @@
 # The Rust tooling workspace (brief 62, docs/ops/rules.md "Tooling is Rust"). One crate per tool; README.md lists them.
 [workspace]
 resolver = "3"
-members = ["cache", "checks", "common", "datum", "geom", "graph", "keepout", "kit", "luaupage", "mjob", "msizes", "mstatus", "planar", "plandiff", "poly", "pyrandom", "seoul-core", "spatial", "whichsuites"]
+members = ["cache", "checks", "common", "datum", "geom", "graph", "keepout", "kit", "luaupage", "mcheck", "mjob", "msizes", "mstatus", "planar", "plandiff", "poly", "pyrandom", "seoul-core", "spatial", "whichsuites"]
 
 [workspace.package]
 edition = "2024"
 publish = false
 
 [workspace.dependencies]
+# UTC wall time with milliseconds (mcheck's journal lines).
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # sha256 for fingerprints (cache).
 sha2 = "0.10"
 # The node output codec (graph): serde's traits and derive, with postcard as the compact deterministic format.
