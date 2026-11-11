@@ -65,6 +65,7 @@ local REASON = table.freeze({
 	NoView = "noview",
 	Decode = "decode",
 	Meals = "meals",
+	Umbra = "umbra",
 	Friends = "friends",
 	Swap = "swap",
 	Pay = "pay:",
@@ -159,6 +160,12 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 					"DalbitGoals.GoalsRun: a saved goals section is not this format, goals start afresh"
 				)
 			end
+		end
+		if view.umbraFound == nil then
+			deps.say(
+				REASON.Umbra,
+				"DalbitGoals.GoalsRun: ProfileApi.read gives no umbraFound, the UMBRA goal is not offered"
+			)
 		end
 		local ctx = context(player, view)
 		local fresh = rules.GoalRules.ensure(state, ctx.now, ctx)
