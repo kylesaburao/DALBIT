@@ -328,6 +328,7 @@ test(
 	function()
 		local h = bothDecks()
 		local step = 1 / (MixConfig.Rate.TransportPerSecond * 2)
+		local first = h.clock.now
 		for _ = 1, MixConfig.Rate.TransportPerSecond do
 			local before = attr(h, Deck.A, Attr.Deck.Playing)
 			toggle(h)
@@ -337,9 +338,15 @@ test(
 		local before = attr(h, Deck.A, Attr.Deck.Playing)
 		toggle(h)
 		expect(attr(h, Deck.A, Attr.Deck.Playing) == before, "a press over the per-second count went through")
-		clearWindow(h)
+		h.clock.now = first + 1 + 0.001
 		toggle(h)
-		expect(attr(h, Deck.A, Attr.Deck.Playing) ~= before, "a press once the second rolled on was refused")
+		expect(
+			attr(h, Deck.A, Attr.Deck.Playing) ~= before,
+			"a press once the first left the rolling second was refused"
+		)
+		before = attr(h, Deck.A, Attr.Deck.Playing)
+		toggle(h)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == before, "the window reset whole instead of rolling")
 	end
 )
 
