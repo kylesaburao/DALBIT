@@ -17,6 +17,7 @@ API
     face_point(centre, bearing, k, z) -> Point2: the middle of fin k's face at z
     door_cut(centre, bearing, w, h) -> Cut: the east door, w wide and h tall, beside the east fin and its collar wrap
         on DOOR_TOWARD's side
+    collar_opening(cut, normal) -> (a, b, z0, z1): a shaft-face cut moved out COLLAR_PROUD: the collar's opening
     fin_cut(centre, bearing, k, z0, z1) -> Cut: fin k's footprint on its face, left as stone behind it
     seal_point(centre, bearing) -> Point3, seal_cut(centre, bearing) -> Cut: the seal's centre on the drum-side face
         at SEAL_Z, and its SEAL_SIZE square left as stone
@@ -100,6 +101,12 @@ def door_cut(centre: F.Point2, bearing: float, w: float, h: float) -> SP.Cut:
     mid = face_point(centre, bearing, S.DOOR_FIN, S.COLLAR_Z0)
     a = _add(mid, t, side * (S.FIN_THICK / 2 + KV.COLLAR_PROUD))
     return SP.Cut(a, _add(a, t, side * w), S.COLLAR_Z0, S.COLLAR_Z0 + h)
+
+
+def collar_opening(cut: SP.Cut, normal: F.Point2) -> Tuple[F.Point2, F.Point2, float, float]:
+    """A cut on the shaft face moved out COLLAR_PROUD along the face's normal: the collar's opening (a, b, z0, z1) on
+    its outer face."""
+    return (_add(cut.a, normal, KV.COLLAR_PROUD), _add(cut.b, normal, KV.COLLAR_PROUD), cut.z0, cut.z1)
 
 
 def fin_cut(centre: F.Point2, bearing: float, k: int, z0: float, z1: float) -> SP.Cut:

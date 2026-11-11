@@ -31,8 +31,8 @@ proud solids (seoul_tower_needle_plan.proud: the collar, the four fins, the thre
 the skin is given.
 
 API
-    Inputs(joint=(), ties=(), shoes=()): seoul_towerkit_spec.Cuts: the shared lobby's joint opening on the drum side
-        (b3's collar-drum design; a collar opening and a skin cut), the tie plates
+    Inputs(joint=(), ties=(), shoes=()): seoul_towerkit_spec.Cuts on the shaft's faces: the shared lobby's joint
+        opening on the drum side (b3's collar-drum design; a skin cut, and moved out COLLAR_PROUD the collar's opening), the tie plates
         (seoul_stadium_wall_forks.face_cuts(ctx)[TOWER_KEY]) and the roof's spring shoes (skin cuts).
     DoorSize(w, h): the east door's opening; door_size() reads the lobby's entrance (seoul_towers_layout ENTRANCE_W,
         DOOR_H and the head, FIN2_W).
@@ -194,10 +194,18 @@ def _crown(sink: SK.Sink, fm: F.Form, centre: F.Point2, bearing: float) -> list[
     return eaves
 
 
-def _collar(sink: SK.Sink, fm: F.Form, fins: Tuple[FinPiece, ...], inputs: Inputs, door: SP.Cut) -> COL.CollarOut:
+def _collar(sink: SK.Sink, fm: F.Form, fins: Tuple[FinPiece, ...], inputs: Inputs, door: SP.Cut,
+            bearing: float) -> COL.CollarOut:
     wraps = tuple(_footprint(fins, k, S.COLLAR_Z0) for k in range(len(S.FIN_TOPS)) if S.fin_start(k) == S.COLLAR_Z0)
     return COL.collar(sink, fm.outlines_at(S.COLLAR_Z0)[0], S.COLLAR_Z0, S.COLLAR_TOP,
-                      openings=tuple((c.a, c.b, c.z0, c.z1) for c in (door,) + inputs.joint), wraps=wraps)
+                      openings=_openings(inputs, door, bearing), wraps=wraps)
+
+
+def _openings(inputs: Inputs, door: SP.Cut, bearing: float) -> Tuple[COL.Opening, ...]:
+    """The east door and the joint, on the collar's outer face."""
+    drum = S.fin_normal(S.FIN_DRUM, bearing)
+    return ((P.collar_opening(door, S.fin_normal(S.DOOR_FIN, bearing)),)
+            + tuple(P.collar_opening(c, drum) for c in inputs.joint))
 
 
 def _show(sink: SK.Sink, runs: Any, chamfers: list[list[P.Node]], eaves: list[list[P.Node]]) -> None:
@@ -222,7 +230,7 @@ def add(ctx: Any, sink: SK.Sink, runs: Any = None, *, inputs: Inputs = Inputs(),
     fins = _fins(sink, fm, brg)
     eaves = _roof_stones(sink, fm, fins)
     eaves += _crown(sink, fm, centre, brg)
-    collar = _collar(sink, fm, fins, inputs, door_cut)
+    collar = _collar(sink, fm, fins, inputs, door_cut, brg)
     SEAL.seal(sink, P.seal_point(centre, brg), S.fin_normal(S.FIN_DRUM, brg), S.NAME_KEY)
     eaves.append(collar.eave_line)
     _show(sink, runs, chamfers, eaves)
