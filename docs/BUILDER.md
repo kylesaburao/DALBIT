@@ -141,7 +141,7 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
 ## Start
 
 1. Read `docs/HANDOFF.md`, this file, your brief in full, and the place's
-   `Workspace.README` in full (or its mirror `studio/Workspace.README.lua`).
+   `Workspace.README` (or its mirror `studio/Workspace.README.lua`) by section: its opening, sections 1 to 4 (concept, coordinates, structure, clearance) and 17 (build workflow), and every numbered section the task touches, each in full; never the whole file at once (about 153,000 tokens; the user, 2026-11-11). The section list: `grep -n -B1 -E '^-{4,}$' studio/Workspace.README.lua`.
 2. Check the brief's preconditions: a clean tree, the expected HEAD, the
    snapshots equal to the repo. If one fails, stop and tell the director.
 3. Work in your own worktree. Pick the Studio instance by placeId

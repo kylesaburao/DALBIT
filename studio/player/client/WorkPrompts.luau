@@ -5,8 +5,11 @@
 -- (HousePrompts draws it), on an Attachment in an invisible anchored part Client.PromptPart studs across at the offer's
 -- point, in the client's own Folder Client.PromptFolder in Workspace, which never replicates: ActionText the offer's
 -- word (rules.offerWord), HoldDuration its hold, MaxActivationDistance Client.StationReach, no line of sight needed (the
--- stations stand inside counters and hoods). A press sends (WorkNames.Request.Do, verb, id). Kept by the offer's id and
--- rebuilt only when what it shows changes (rules.diff).
+-- stations stand inside counters and hoods). A press sends (WorkNames.Request.Do, verb, id). A Step offer whose step
+-- THE LINE holds (LineRules.holdOf; its HoldDuration, rules.offerHold, is the band's capTo through WorkConfig.Cook
+-- .Holds) also sends (WorkNames.Request.Hold, verb, id) when the hold begins, and its one Do goes on the release
+-- (PromptButtonHoldEnded) or on the full hold (Triggered), whichever comes first (WorkHoldPress); every other prompt
+-- sends its Do on Triggered. Kept by the offer's id and rebuilt only when what it shows changes (rules.diff).
 -- The time clock's prompt. The server builds each clock with a ProximityPrompt named Client.ClockPrompt under Workspace
 -- .<Client.ClockFolder> whose ActionText is CLOCK IN; while the player is on shift this client's copy of it reads
 -- Client.ClockPromptOnShift (WORK: it opens the panel with the chip lit), and the server's words come back off shift.
@@ -15,8 +18,10 @@
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkPrompts. Mirror of studio/player/client/WorkPrompts.luau in the
 -- project folder.
 local Scope = require("../DalbitShared/Scope")
+local LineRules = require("../DalbitLine/LineRules")
 local WorkNames = require("../DalbitWork/WorkNames")
 local WorkClientNames = require("./WorkClientNames")
+local WorkHoldPress = require("./WorkHoldPress")
 local WorkState = require("./WorkState")
 local WorkView = require("./WorkView")
 
@@ -59,9 +64,25 @@ function WorkPrompts.new(state: WorkState.State, scope: Scope.Scope): Prompts
 		prompt.HoldDuration = rules.offerHold(o)
 		prompt.MaxActivationDistance = T.StationReach
 		prompt.RequiresLineOfSight = false
-		prompt.Triggered:Connect(function()
-			state.send(WorkNames.Request.Do, o.verb, o.id)
-		end)
+		-- the prompt is destroyed with its part, which disconnects these
+		if o.step ~= nil and LineRules.holdOf(o.step) ~= nil then
+			local latch = WorkHoldPress.new()
+			local function press()
+				if latch.finish() then
+					state.send(WorkNames.Request.Do, o.verb, o.id)
+				end
+			end
+			prompt.PromptButtonHoldBegan:Connect(function()
+				latch.began()
+				state.send(WorkNames.Request.Hold, o.verb, o.id)
+			end)
+			prompt.PromptButtonHoldEnded:Connect(press)
+			prompt.Triggered:Connect(press)
+		else
+			prompt.Triggered:Connect(function()
+				state.send(WorkNames.Request.Do, o.verb, o.id)
+			end)
+		end
 		prompt.Parent = attachment
 		part.Parent = folder
 		parts[o.id], shown[o.id] = part, rules.offerKey(o)
