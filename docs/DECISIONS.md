@@ -2373,3 +2373,44 @@ Spec: `docs/prompts/46-stadium-lights-lasers.md`. The show client's calls.
 | b50-r6 | Skin end pieces: an exception to brief 43 answer 3 ("No shingle is joined or enlarged") | Keep slivers / **drop end pieces under 1 stud** | The user: "Allow it" (item 34): at those ends only, the neighbouring shingle grows by less than half the strip's width |
 | b50-r7 | Deck ends, spines, tower edges | **Butt the board ends; a bronze wedge per web-diagonal end (option B); the oak band's bronze flush; tower-edge slivers merged into chords of at least 2** | The director's yeses (item 33), for the user to overrule |
 | b50-r8 | `Kit.Joint.coplanar` and the lap reading | **Measure the real gap** (along a face's normal; between the solids for laps) | Both gave false hits that depended on world position (faces 0.16 to 0.9 apart read as coplanar at about 1,800 studs). The director's call (2026-11-07), for the user to overrule; the slab probe's own misses are filed in `docs/builders/s3.md` for a later brief |
+
+## Brief 61 (mb1): the store and player shifts (2026-11-10)
+The answers of `docs/prompts/61-monetization.md` that mb1 built (answers 1 to 24, 40, 41, 43, 49 to 51, 55, 56 and 58 and item 44) and m1's decisions on mb1's survey. The user's words are quoted where the brief quotes them.
+
+| Id | Decision | Options | Chosen |
+|---|---|---|---|
+| b61-1 | Business model (answer 1) | Robux only / **both, MOON stays earnable** | Robux buys MOON packs and passes; every shop item stays earnable for free |
+| b61-2 | Fairness (answer 2) | Pay to win / **looks, fun, soft perks** | The user: "Looks, fun, soft perks." Purchases are cosmetic, social, server-wide moments or soft perks |
+| b61-3 | Game passes (answer 3) | **VIP, Double MOON, Gift Robux items, Photo mode extras** | The user took all four; the VIP title leaves the MOON shop and its MOON buyers keep it |
+| b61-4 | Developer products (answer 4) | MOON packs, Server moments, Gift MOON, Call a celebrity | The user took the first three, not "Call a celebrity" |
+| b61-5 | Role unlocks (answer 5) | Roles free / **MOON to unlock, earned by play, Robux as a pass and a way to jump ahead** | The user: "Moon to unlock role, gameplay engagement required to earn moon, robux as pass and way to jump ahead." Against the rec |
+| b61-6 | VIP soft perks (answer 6) | Host desk priority / arrival line / **VIP booths first and a free daily server moment** | The user's pick; the booths hold for a VIP holder in ECLIPSE and the daily moment is the confetti |
+| b61-7 | Premium line (answers 7, 14, 18) | **12 items bought one by one with Robux** | The nine part-built items and the animations SKY STEP, FLOAT and FIREWORK CHEERS, each for yourself or as a gift, 49 to 199 Robux |
+| b61-8 | Prices (answer 8) | **As proposed** | Passes VIP 499, Double MOON 299, Gift 99, Photo extras 149; packs 500 for 99, 1,650 for 249, 6,250 for 699; moments confetti 25, drone show 99 |
+| b61-9 | Locked roles (answer 9) | All free / **the skilled ones locked** | Host, server, runner, coat check, security and VIP host free; bartender, cook (with the pass) and DJ need unlocking |
+| b61-10 | Unlock costs (answer 10) | **1,000 / 1,500 / 2,500 MOON** | Bartender 1,000, cook 1,500, DJ 2,500 |
+| b61-11 | Role passes (answer 11) | **A pass per role** | BARTENDER PASS 149, CHEF PASS 199 (cook and pass), DJ PASS 299 Robux, each unlocking for good |
+| b61-12 | Saved shifts (answer 12) | **Keep the role** / lock it | Players with a saved shift in a role that becomes locked keep it, free (WorkLocks reads the saved shift counts) |
+| b61-13 | VIP set (answer 13) | **As proposed** | VIP title in gold, GOLD MOON CHOPSTICKS, GOLD MOON CUP, VIP CRESCENT PIN, MIDNIGHT VELVET SCARF; VIP holders only, never sold for MOON |
+| b61-14 | Store tab (answer 15) | **A STORE tab after SHOP** | PASSES, MOON PACKS and MOMENTS; premium items sit in SHOP with a Robux price; a locked role shows UNLOCK with its price and pass |
+| b61-15 | Moments (answers 16, 20) | **As proposed**, champagne tower dropped | One at a time, up to five queued shown as NEXT, FULL beyond; a toast for everyone; the champagne tower is already a free ECLIPSE menu item, so the moments are the drone show and the confetti |
+| b61-16 | Photo extras (answer 17) | **As proposed** | Six filters, four frames and a MOONLIGHT stamp on the photographing client only; dimmed with the price without the pass |
+| b61-17 | Icons (answer 19) | **We render them** | Renders and the Play run wait for a test place (item 37) |
+| b61-18 | VIP booths (answer 21) | **Never move anyone** | A free booth is held only while a VIP holder is in ECLIPSE and nobody sits in it; others see it reserved |
+| b61-19 | Showcase (answer 22) | **Store only for now** | Premium and VIP items show only in the MOON panel; the boutique and vitrine keep the MOON items |
+| b61-20 | Build scope (answers 23, 24) | **Offline now; shifts ship in brief 61** | Player shifts (6c2) port to today's code, with the role locks on top |
+| b61-21 | Animation folder (answer 40) | **premium** | studio/anim/out/premium, ServerStorage.DalbitAnims.premium |
+| b61-22 | Pass and animation names (answer 41) | BAR SHIFT PASS, FIREWORK SALUTE / **names kept** | BARTENDER PASS and FIREWORK CHEERS, against the rec |
+| b61-23 | Strategy proposal (answer 43) | **Take every recommendation**, except no trial | The user: "Take every recommendation" except question 7: "No 10 minute trial"; locked roles have no free trial. Multipliers apply to MOON earned by play, DAILY, VISIT and TEAM included, not to goal rewards, FIRST NIGHT, rank-ups, set rewards, NIGHTS OUT milestones, packs, gifts, refunds or the welcome |
+| b61-24 | Shift work from the strategy (item 44) | **Front jobs, flat pay, bar orders, ranks, FIRST SHIFT, TEAM, DJ decks, role locks** | Built in the shifts: jobs for coat check, security and VIP host; JOB 5 and SHIFT 50 in every role; one in twenty ECLIPSE arrivals orders at a player's bar; the decks as the user took them |
+| b61-25 | Rank names (answer 49) | REGULAR / **CREW** | NEW, CREW, SENIOR, LEAD at 0, 5, 15 and 30 shifts, so the first rank does not repeat the bought title REGULAR |
+| b61-26 | Cosmetic meshes (answers 50, 51) | Parts / **meshes with textures, uploaded by the user** | The user: "I installed blender"; every cosmetic. The game builds each mesh at run time from CatalogueMeshes (CreateMeshPartAsync, CreateSurfaceAppearanceAsync), parts as the fallback until an item's ids are set and whenever a build fails; mb1 owns the runtime switch, unverified until the Play run |
+| b61-27 | HYPE cheer (answers 55, 56) | The drop moment plus a house sound / **a new crowd cheer** | The licensed library sound 9120974708 (Pro Sound Effects), no upload, at both decks; with the dancers' drop moment and the camera shake in ECLIPSE. If an event or a guest B2B set starts while a player holds the ECLIPSE deck the club takes it back and clocks the player out with a line |
+| b61-28 | Quiet-night front roles (answer 58) | **Guests come to the player** | A worked coat check, podium or ECLIPSE bar sees a guest at least every 120 s (FrontConfig.GuestFloorSeconds), even at a Low crowd |
+| b61-29 | Multiplier rounding (m1) | Floor / **nearest whole, halves up** | TOAST 5 at 1.5x is 8 (ProfileMultiplier.scale) |
+| b61-30 | PolicyService gifting (m1) | Ignore / **hide GIFT by policy** | GIFT for Robux items and Gift MOON hides when either player's IsPaidItemTradingAllowed is false; IsEligibleToPurchaseCommerceProduct is checked too; the MOON cosmetic gift is unchanged |
+| b61-31 | Gift intents (m1) | Recipient in the prompt / **saved in the buyer's profile first** | With no intent found the grant goes to the buyer; one intent per product |
+| b61-32 | Paid consumables (m1) | Refuse after the charge / **never refuse** | Checks run before the prompt; at receipt a confetti still fires, the queue may pass five, a gift whose recipient owns the item goes to the buyer, and if both own it the buyer gets MOON at the 99 pack's rate |
+| b61-33 | Owed moments (m1) | Lose on a crash / **save as owed** | A paid moment is recorded in the buyer's profile until it runs and re-queues on their next join |
+| b61-34 | Kit.Work (m1) | In Kit / **DalbitWork's own WorkConfig** | Shift values live out of studio/build |
+| b61-35 | The deck taken back for an event (m1, D6) | Refuse the event / **the club takes the deck back** | The player is clocked out with a line (RefusalWords.Closed) and Hina returns |

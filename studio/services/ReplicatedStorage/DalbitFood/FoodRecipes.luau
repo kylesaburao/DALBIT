@@ -16,6 +16,7 @@
 --               meat's tones, Seed), showing its Pieces left. simple: one slab and one slab per piece left
 --   StewPot     full: FoodModels.stewPot, Seed. simple: one cylinder
 --   GiftCard    full: FoodModels.giftCard reading FROM <GiftName>. simple: nothing
+--   KitchenCard full: the same card reading FROM THE KITCHEN over <GiftName> (a player cook's or bartender's, TEAM). simple: nothing
 --   Plate with a FoodItem (a delivered dish, brief 22 item 48): full: FoodModels.plated, the item's food on the plate at
 --               its Level and DishLeft (Kit.Food.Models.Plated). simple: one disc
 --   BeerGlass   its FoodItem Somaek fills it paler (FoodModels.DRINK)
@@ -464,6 +465,13 @@ local function recipes(TableDetail: any): { [string]: Recipe }
 		full = function(parent: Instance, attrs: Attrs): Model?
 			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
 			return FoodModels.giftCard(parent, x, y, z, yaw, attrs[A.GiftName] or "").model
+		end,
+	}
+
+	R.KitchenCard = {
+		full = function(parent: Instance, attrs: Attrs): Model?
+			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
+			return FoodModels.giftCard(parent, x, y, z, yaw, attrs[A.GiftName] or "", M.GiftCard.KitchenFrom).model
 		end,
 	}
 

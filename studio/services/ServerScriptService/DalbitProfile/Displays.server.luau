@@ -4,7 +4,7 @@
 --     WorldCFrame is where an item's base sits, up its UpVector, the item's front (the wearer's -Z, a flair piece's
 --     as it lies at a seat) toward its LookVector, out of the case to the viewer.
 --   The boutique (Display = Places.Boutique): each slot's anchors (Slot attribute) take the slot's sold items in the
---     catalogue's order (DisplayRules.slotItems), one each, in the anchors' Index order (then their names); an anchor
+--     catalogue's order (DisplayRules.boutiqueItems), one each, in the anchors' Index order (then their names); an anchor
 --     past the slot's items stays empty.
 --   The vitrine (Display = Places.Lift): the anchor of Index i shows the day's i-th featured item (DisplayRules.featured,
 --     Featured of them). The day is the UTC day (ProfileRules.day on the server clock, the profile server's DAILY day),
@@ -19,6 +19,8 @@
 --   Prompts: every ProximityPrompt tagged PromptTag gets the Item attribute the MOON panel's SHOP opens at (the client
 --     reads it): a boutique prompt's (its Slot attribute) the slot's first item, the vitrine's (no Slot) the day's
 --     first featured item.
+--     An item shown before its mesh template is ready (ProfileMeshes) is its parts version; when the template becomes
+--     ready every anchor showing that item is rebuilt from the meshes (the ready signal, no polling).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Displays. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Displays.server.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -33,7 +35,13 @@ local D = K.Display
 local folder = ReplicatedStorage:WaitForChild(K.Client.Folder)
 local ProfileRules = require(folder:WaitForChild("ProfileRules"))
 local DisplayRules = require(folder:WaitForChild("DisplayRules"))
-local ProfileParts = require(folder:WaitForChild("ProfileParts"))
+-- the profile folder's modules this script finds by name
+local NAME =
+	table.freeze({ Parts = "ProfileParts", Meshes = "ProfileMeshes", Shared = "DalbitShared", Scope = "Scope" })
+local ProfileParts = require(folder:WaitForChild(NAME.Parts))
+local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
+local Scope = require(ReplicatedStorage:WaitForChild(NAME.Shared):WaitForChild(NAME.Scope))
+local scope = Scope.new()
 
 -- the rules' values for the day alone (no star roster needed)
 local R = ProfileRules.new(K, Catalogue, nil)
@@ -42,10 +50,10 @@ local function today(): number
 	return ProfileRules.day(workspace:GetServerTimeNow(), R)
 end
 
--- each slot's sold items, in the catalogue's order
+-- each slot's boutique items, in the catalogue's order
 local bySlot = {}
 for _, slot in DisplayRules.slots(Catalogue) do
-	bySlot[slot] = DisplayRules.slotItems(slot, Catalogue)
+	bySlot[slot] = DisplayRules.boutiqueItems(slot, Catalogue)
 end
 
 local day = today()
@@ -107,7 +115,7 @@ local function show(a: Attachment, id: string?)
 		return
 	end
 	clear(a)
-	local model = if id then ProfileParts.display(id, Kit, Catalogue) else nil
+	local model = if id then ProfileParts.display(id, Kit, Catalogue, ProfileMeshes.session()) else nil
 	if id and not model then
 		warnOnce(id, id .. " has no parts to show")
 	end
@@ -196,6 +204,16 @@ CollectionService:GetInstanceRemovedSignal(D.AnchorTag):Connect(later)
 CollectionService:GetInstanceAddedSignal(D.PromptTag):Connect(later)
 
 refresh()
+
+-- an item's mesh template became ready: each anchor showing it as parts is shown again, now from the meshes
+scope:add(ProfileMeshes.session().onReady(function(id: string)
+	for a, s in shown do
+		if s.item == id then
+			clear(a)
+			show(a, id)
+		end
+	end
+end))
 
 -- the day's turn: the vitrine's next six
 while true do

@@ -13,12 +13,16 @@
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileFlair.luau in the project folder.
 local ProfileFlair = {}
 
+-- the modules found beside this one, by name
+local NAME = table.freeze({ Parts = "ProfileParts", Meshes = "ProfileMeshes" })
+
 function ProfileFlair.register(TableDetail)
 	local shared = game:GetService("ReplicatedStorage"):WaitForChild("DalbitShared")
 	local Kit = require(shared:WaitForChild("Kit"))
 	local Catalogue = require(shared:WaitForChild("Catalogue"))
-	local ProfileParts = require(script.Parent:WaitForChild("ProfileParts"))
-	for slot, build in ProfileParts.flairs(Kit, Catalogue) do
+	local ProfileParts = require(script.Parent:WaitForChild(NAME.Parts))
+	local ProfileMeshes = require(script.Parent:WaitForChild(NAME.Meshes))
+	for slot, build in ProfileParts.flairs(Kit, Catalogue, ProfileMeshes.session()) do
 		TableDetail.flair(slot, build)
 	end
 end

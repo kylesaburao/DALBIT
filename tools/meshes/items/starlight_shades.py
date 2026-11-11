@@ -1,7 +1,9 @@
-"""STARLIGHT SHADES (FACE slot): slim round mirrored lenses in gold rims with a lens groove, a gold arched bridge, a
-diagonal end-piece and hinge knuckle on each side, and gold temples with a slight ear bend. Three meshes: the lenses
-(ShadesLens, dark mirror), the gold frame (ShadesFrame) and the glints (ShadesGlint, a glow mesh: a four-point sparkle
-and a bead on each lens).
+"""STARLIGHT SHADES (FACE slot): slim round mirrored lenses in gold rims with a lens groove and a ring of milgrain beads
+round each rim's front, a gold arched bridge, a diagonal end-piece and a hinge knuckle capped by a slotted screw on each
+side, and gold temples with a slight ear bend. Three meshes: the lenses (ShadesLens, dark mirror; its colour map deepens
+toward the top like a gradient mirror coat), the gold frame (ShadesFrame; its colour map carries a soft mottle and
+darker crevices in the gold's own hue) and the glints (ShadesGlint, a glow mesh: a four-point sparkle and a bead on each
+lens). Both textured meshes: colour map, uniform roughness and metalness.
 
 Modelled in item units (the face's frame: x right, y up, front at -Z), converted to Blender studs at the end."""
 import math
@@ -12,11 +14,14 @@ import mathutils
 from lib import frames, geometry
 from lib.ctx import KIND_GLOW, KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
 
+from . import _face_kit as K
+
 DETAILS = (
     ("front, right lens", (0.2, 0.08, -0.06), 0.42, 0, 5),
     ("glint and rim", (0.24, 0.12, -0.066), 0.14, 20, 15),
-    ("bridge", (0.0, 0.09, -0.05), 0.16, 25, 20),
+    ("bridge and milgrain", (0.0, 0.09, -0.05), 0.16, 25, 20),
     ("hinge and temple", (0.5, 0.05, 0.0), 0.3, -60, 25),
+    ("hinge screw", (0.46, 0.08, -0.03), 0.1, -40, 45),
 )
 
 LENS_NAME, FRAME_NAME, GLINT_NAME = "ShadesLens", "ShadesFrame", "ShadesGlint"
@@ -38,6 +43,12 @@ KNUCKLE_R = 0.009
 GLINT_ARM, GLINT_WAIST = 0.035, 0.0065  # sparkle half length and its waist (the dumped GlintLine is 0.07 long)
 GLINT_DEPTH = 0.007
 BEAD_FRACTION = 0.8  # the bead is this fraction of the dumped Glint ball, so it stays in the sparkle's depth
+MILGRAIN_R = 0.0048  # the rim's front beads: radius (item units) and spacing (centre to centre over the radius)
+MILGRAIN_SPACING = 2.5
+SCREW_R, SCREW_H, SCREW_SLOT = 0.0075, 0.004, 0.0016  # the hinge screw head (item units)
+GOLD_MOTTLE = (40.0, 0.07)  # noise per stud, value variation
+GOLD_CAVITY = (0.015, 0.35)  # AO distance (item units), darkening
+LENS_GRADIENT = (1.5, 0.65)  # the mirror's value at the lens bottom and top
 GLINT_Z_OFFSET = -0.0625  # the sparkle's centre plane: its back rests on the lens dome, its front stays inside the glint ball's reach
 
 
@@ -94,11 +105,14 @@ def build(ctx):
         place_lathe(ctx, lens, c)
         lens_objs.append(lens)
     lens = geometry.join(LENS_NAME, lens_objs)
-    lens.data.materials.append(ctx.material(lens_p["finish"]))
+    lens_mat = K.finish_material(ctx, lens_p["finish"], "Shades")
+    lens.data.materials.append(lens_mat)
     geometry.smooth(lens, weighted=False)
-    lmat = ctx.material(lens_p["finish"]).node_tree.nodes["Principled BSDF"]
+    lmat = lens_mat.node_tree.nodes["Principled BSDF"]
     lmat.inputs["Metallic"].default_value = 1.0  # a mirror: the finish's own dark colour, fully metallic
     lens_rough = lmat.inputs["Roughness"].default_value
+    lens_y = centres[0][1]
+    K.gradient_value(lens_mat, "Z", (lens_y - lens_r) * u, (lens_y + lens_r) * u, *LENS_GRADIENT)
 
     # ---- frame: rims with a lens groove
     gi = GROOVE_HALF
@@ -110,13 +124,18 @@ def build(ctx):
         rim = geometry.lathe("Rim", [(r * u, h * u) for r, h in smooth_outline], segments=SEGMENTS, closed=True)
         place_lathe(ctx, rim, c)
         parts.append(rim)
+        parts.append(K.bead_ring("Milgrain", to_b(ctx, (c[0], c[1], c[2] - hz)), (rim_inner_r + rim_outer_r) / 2 * u,
+                                 MILGRAIN_R * u, MILGRAIN_SPACING))
 
     parts.append(_bridge(ctx, pieces["Bridge"]))
     parts += _sides(ctx, pieces)
     frame = geometry.join(FRAME_NAME, parts)
-    frame.data.materials.append(ctx.material(rim_p["finish"]))
+    gold_mat = K.finish_material(ctx, rim_p["finish"], "Shades")
+    K.tone_variation(gold_mat, (GOLD_MOTTLE[0],) * 3, GOLD_MOTTLE[1])
+    K.cavity(gold_mat, GOLD_CAVITY[0] * u, GOLD_CAVITY[1])
+    frame.data.materials.append(gold_mat)
     geometry.smooth(frame)
-    gold = ctx.material(rim_p["finish"]).node_tree.nodes["Principled BSDF"]
+    gold = gold_mat.node_tree.nodes["Principled BSDF"]
 
     glint = _glint(ctx, pieces)
     glint.data.materials.append(ctx.material(pieces["Glint"][0]["finish"]))
@@ -248,6 +267,8 @@ def _sides(ctx, pieces):
         kn = geometry.cylinder("Knuckle", KNUCKLE_R * u, tht * u * 1.4, segments=20, bevel_width=0.003 * u)
         kn.location = to_b(ctx, (start.x, start.y, start.z))
         out.append(kn)
+        top = mathutils.Vector(to_b(ctx, (start.x, start.y + tht * 0.7, start.z)))
+        out.append(K.screw_head("Screw", SCREW_R * u, SCREW_H * u, SCREW_SLOT * u, top))
     return out
 
 

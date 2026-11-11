@@ -24,19 +24,18 @@
 -- CarryTrays), Kit.Food.Table.HelpChance.
 -- Mirror of studio/npc/LifeStaff.luau in the project folder.
 
-local DalbitNpcs = script.Parent
-local D = require(DalbitNpcs.LifeDeps) :: any
-local S = require(DalbitNpcs.LifeState) :: any
-local N = require(DalbitNpcs.LifeNames) :: any
-local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
-local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
-local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
-local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
-local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
-local LifeWalkers = require(DalbitNpcs.LifeWalkers) :: any
-local Food = require(DalbitNpcs.LifeFood) :: any
-local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
-local LifeSpeech = require(DalbitNpcs.LifeSpeech) :: any
+local D = require("./LifeDeps")
+local S = require("./LifeState")
+local N = require("./LifeNames")
+local LifeGeo = require("./LifeGeo")
+local LifeLinks = require("./LifeLinks")
+local LifePlaces = require("./LifePlaces")
+local LifeBodies = require("./LifeBodies")
+local LifeWalk = require("./LifeWalk")
+local LifeWalkers = require("./LifeWalkers")
+local Food = require("./LifeFood")
+local LifeJobs = require("./LifeJobs")
+local LifeSpeech = require("./LifeSpeech")
 
 local Kit, Machine, Staff, HouseLooks = D.Kit, D.Machine, D.Staff, D.HouseLooks
 local NpcBody, NpcWalk, HouseRules = D.NpcBody, D.NpcWalk, D.HouseRules
@@ -429,6 +428,11 @@ local function workLoop(r: Staffer)
 	local current = nil
 	r.npc.model:SetAttribute(C.BusyAttribute, true) -- working its post: a standing obstacle to the walkers
 	while S.alive and r.npc.model.Parent do
+		-- a player stands in for it (StaffBus): no work till it is back at its post
+		if r.retired == true or r.returning == true then
+			task.wait(C.Tick)
+			continue
+		end
 		local name = if work.rotate
 			then HouseRules.pickOther(work.anims, current, S.rng)
 			else Machine.pick(work.anims, S.rng)
@@ -440,7 +444,7 @@ local function workLoop(r: Staffer)
 		end
 		task.wait(S.rng:NextNumber(work.gap[1], work.gap[2]))
 		if errand and errand.on and pickup and S.rng:NextNumber() < errand.chance then
-			local ok, err = pcall(errandWalk)
+			local ok: boolean, err: unknown = pcall(errandWalk)
 			if not ok then
 				warn("Life: " .. tostring(r.name) .. "'s errand: " .. tostring(err))
 			end
@@ -489,7 +493,7 @@ local function staffMain(r: Staffer, look: any)
 		hold(npc, true)
 		animate(npc)
 		if e.role == N.Role.Host then
-			S.host.npc = npc
+			S.host.npc, S.host.record = npc, r
 		else
 			workLoop(r)
 		end

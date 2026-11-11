@@ -7,7 +7,11 @@ gilding is in the maps, not the geometry, so the well stays dead flat:
   normal: baked from the same height field (crinkled leaf, a tilt per sheet, lifted seams, sunk breaks). Why a normal
           map: the crinkle has to catch light as glints, which a flat surface cannot do and which geometry at that
           scale (about a hundredth of a stud) cannot carry.
-Roughness and metalness are one value each (the Gold finish's), so both are uniform swatches.
+  roughness: the leaf's own with a little crinkle, the breaks, seams and Line the duller ground metal's, the flakes
+          the Brass metal's, the rubbed rim and foot burnished smoother. Why: rubbed-through leaf reads by its sheen
+          as much as its colour.
+The leaf carries on over the rim's edge, the outer wall and the underside (each strip texel painted at its surface
+point), rubbed at the rim and the foot. Metalness is one value (the Gold finish's), a uniform swatch.
 One mesh, GoldLeafPlate. Modelled in studs from item units at the end of the profile."""
 import math
 
@@ -18,8 +22,11 @@ from lib import geometry, materials
 from lib.ctx import KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS
 
 MESH_NAME = "GoldLeafPlate"
-SEGMENTS = 72
+SEGMENTS = 120
 CHAIKIN_PASSES = 2
+SIMPLIFY = 0.00012  # item units: flat runs of the profile keep only the points that turn it
+FOOT_RUB_H = 0.004  # item units: the strip below this height is the foot ring, rubbed like the rim
+BURNISH = 0.06  # roughness taken off where the leaf is rubbed but holds
 TEX = 512  # the atlas the export bakes; the working image uses the same layout so render and bake agree
 TOP_FRACTION = 0.8  # the top-down tile fills the lower-left TOP_FRACTION of the image
 BAND_V = 0.82  # everything that does not face up is unwrapped round the plate in the strip above this v
@@ -75,8 +82,10 @@ def mix(a, b, t):
 
 # ---------------------------------------------------------------- the gilding
 
-def leaf_maps(ctx):
-    """Colour (RGB 0..1, sRGB) and height (0..1) arrays over the whole atlas layout, top tile plus the strip."""
+def leaf_maps(ctx, prof):
+    """Colour (RGB 0..1, sRGB), height (0..1) and roughness (0..1) arrays over the whole atlas layout: the top tile and
+    the strip (the rim's edge, the outer wall and the underside, each strip texel at its surface point, so the leaf
+    carries on over the edge). prof: the spun profile in studs."""
     rng = np.random.default_rng(SEED)
     unit = ctx.unit
     fin = ctx.specs["finishes"]
@@ -87,10 +96,16 @@ def leaf_maps(ctx):
 
     rows = np.arange(TEX) + 0.5
     v, u = np.meshgrid(rows / TEX, rows / TEX, indexing="ij")  # v rows (bottom first), u columns
-    x = (u / TOP_FRACTION) * 2 * HALF - HALF
-    y = (v / TOP_FRACTION) * 2 * HALF - HALF
     in_top = (u < TOP_FRACTION) & (v < TOP_FRACTION)
+    strip = v >= BAND_V
+    pr = np.array(prof)
+    arc = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(pr, axis=0).T))])
+    s_arc = np.clip((v - BAND_V) / (1.0 - BAND_V - 0.01), 0.0, 1.0) * arc[-1]
+    r_s, h_s = np.interp(s_arc, arc, pr[:, 0]), np.interp(s_arc, arc, pr[:, 1])
+    x = np.where(strip, r_s * np.cos(2 * math.pi * u), (u / TOP_FRACTION) * 2 * HALF - HALF)
+    y = np.where(strip, r_s * np.sin(2 * math.pi * u), (v / TOP_FRACTION) * 2 * HALF - HALF)
     r = np.hypot(x, y)
+    foot = strip & (h_s < FOOT_RUB_H * unit)  # the foot ring, rubbed on the table
 
     # sheets of leaf: a grid turned off the plate's axes, rows offset at random (laid like bricks)
     sheet = 0.33  # studs
@@ -136,7 +151,7 @@ def leaf_maps(ctx):
     height = height - 0.10 * seam_mask * gap
 
     # tiny breaks: pin holes and scuffs, many more where the rim is rubbed
-    rim_rub = smoothstep(0.49, 0.585, r)
+    rim_rub = np.maximum(smoothstep(0.49, 0.585, r), foot * 0.8)
     pins = smoothstep(0.86 - 0.06 * rim_rub, 0.90 - 0.06 * rim_rub, fine) * smoothstep(0.45, 0.7, low + 0.2 * rim_rub)
     scuff = smoothstep(0.80 - 0.08 * rim_rub, 0.86 - 0.08 * rim_rub, grain) * rim_rub * 0.8
     brk = np.clip(pins + scuff, 0.0, 1.0)
@@ -144,6 +159,7 @@ def leaf_maps(ctx):
     height = height - 0.12 * brk
 
     # the dumped Flakes: torn Brass scraps at the dumped positions
+    flakes = np.zeros_like(r)
     for p in ctx.worn_pieces():
         if p["name"] != "Flake":
             continue
@@ -153,7 +169,8 @@ def leaf_maps(ctx):
         d = np.hypot(dx, dy)
         torn = value_noise(x, y, 70.0, tabs[3], (cx * 31, cy * 17))
         reach = rad * (0.85 + 0.55 * (torn - 0.5))
-        m = smoothstep(reach, reach * 0.8, d)
+        m = smoothstep(reach, reach * 0.8, d) * in_top
+        flakes = np.maximum(flakes, m)
         fl_t = np.clip(0.9 + 0.3 * (torn - 0.5), 0.0, 1.0)
         fl = mix(np.broadcast_to(gold, (TEX, TEX, 3)), np.broadcast_to(brass, (TEX, TEX, 3)), fl_t)
         rimline = smoothstep(reach * 0.7, reach, d) * m
@@ -168,15 +185,22 @@ def leaf_maps(ctx):
             line_w = p["size"][0] * unit
             break
     broken = smoothstep(0.68, 0.82, value_noise(x, y, 17.0, tabs[4], (6.2, 3.9)))
-    lm = smoothstep(line_w / 2, line_w * 0.15, np.abs(r - line_r)) * (1.0 - broken)
+    lm = smoothstep(line_w / 2, line_w * 0.15, np.abs(r - line_r)) * (1.0 - broken) * in_top
     col_rgb = mix(col_rgb, np.broadcast_to(shade, (TEX, TEX, 3)), lm * 0.8)
     height = height - 0.14 * lm
 
-    # strip and unused texels: plain Gold with the same grain, flat
-    plain = mix(np.broadcast_to(gold, (TEX, TEX, 3)), np.broadcast_to(brass, (TEX, TEX, 3)), 0.15 + 0.2 * grain)
-    col_rgb = np.where(in_top[..., None], col_rgb, plain)
-    height = np.where(in_top, height, 0.5)
-    return np.clip(col_rgb, 0, 1), np.clip(height, 0, 1)
+    # roughness: the leaf's own, a little crinkle, the breaks and the line the ground metal's, the flakes the Brass
+    # metal's, the rubbed rim and foot burnished smoother where the leaf holds
+    g_rough, ground_rough = _rough(ctx, "Gold"), _rough(ctx, "BrassShade")
+    rough = g_rough + 0.04 * (crease - 0.5) + 0.03 * seam_mask
+    rough = rough + (ground_rough - rough) * np.clip(brk * 0.8 + lm * 0.8 + seam_mask * gap * 0.6, 0, 1)
+    rough = rough + (_rough(ctx, "Brass") - rough) * flakes
+    rough = rough - BURNISH * rim_rub * (1.0 - brk)
+    return np.clip(col_rgb, 0, 1), np.clip(height, 0, 1), np.clip(rough, 0, 1)
+
+
+def _rough(ctx, finish):
+    return materials.principled(ctx.material(finish)).inputs["Roughness"].default_value
 
 
 def make_image(name, rgb, colour):
@@ -192,8 +216,8 @@ def make_image(name, rgb, colour):
     return img
 
 
-def gilded_material(ctx, colour_img, height_img):
-    """A copy of the Gold finish's material with the leaf colour and its crinkle bump wired in."""
+def gilded_material(ctx, colour_img, height_img, rough_img):
+    """A copy of the Gold finish's material with the leaf colour, its crinkle bump and its roughness wired in."""
     mat = ctx.material("Gold").copy()
     mat.name = "GoldLeaf"
     nt = mat.node_tree
@@ -210,6 +234,10 @@ def gilded_material(ctx, colour_img, height_img):
     bump.inputs["Distance"].default_value = BUMP_DISTANCE
     nt.links.new(h.outputs["Color"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    r = nt.nodes.new("ShaderNodeTexImage")
+    r.image = rough_img
+    r.interpolation = "Linear"
+    nt.links.new(r.outputs["Color"], b.inputs["Roughness"])
     return mat
 
 
@@ -229,7 +257,19 @@ def profile_points():
             out.append((0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]))
         out.append(pts[-1])
         pts = out
-    return pts
+    return _simplify(pts, SIMPLIFY)
+
+
+def _simplify(pts, tol):
+    """Drops interior points closer than tol to the chord of their neighbours (flat runs need no rings)."""
+    out = [pts[0]]
+    for k in range(1, len(pts) - 1):
+        a, b, c = out[-1], pts[k], pts[k + 1]
+        ln = math.hypot(c[0] - a[0], c[1] - a[1]) or 1.0
+        if abs((c[0] - a[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (c[1] - a[1])) / ln > tol:
+            out.append(b)
+    out.append(pts[-1])
+    return out
 
 
 def assign_uvs(obj, prof):
@@ -269,16 +309,16 @@ def build(ctx):
     prof = [(r * u, h * u) for r, h in profile_points()]
     body = geometry.lathe(MESH_NAME, prof, segments=SEGMENTS)
     body.data.name = MESH_NAME
-    colour, height = leaf_maps(ctx)
+    colour, height, rough = leaf_maps(ctx, prof)
     cimg = make_image(MESH_NAME + "ColorWork", colour, True)
     himg = make_image(MESH_NAME + "HeightWork", height, False)
-    mat = gilded_material(ctx, cimg, himg)
+    rimg = make_image(MESH_NAME + "RoughWork", rough, False)
+    mat = gilded_material(ctx, cimg, himg, rimg)
     body.data.materials.append(mat)
     geometry.smooth(body)
     geometry.apply_modifiers(body)
     assign_uvs(body, prof)
     gold = ctx.material("Gold").node_tree.nodes["Principled BSDF"]
-    ctx.tag(body, KIND_TEXTURED, maps=(MAP_COLOR, MAP_NORMAL),
-            uniform={MAP_METALNESS: gold.inputs["Metallic"].default_value,
-                     MAP_ROUGHNESS: gold.inputs["Roughness"].default_value})
+    ctx.tag(body, KIND_TEXTURED, maps=(MAP_COLOR, MAP_NORMAL, MAP_ROUGHNESS),
+            uniform={MAP_METALNESS: gold.inputs["Metallic"].default_value})
     return [body]
