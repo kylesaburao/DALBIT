@@ -12,7 +12,7 @@ The open stair (answer 97; the director's answer (a)) is the kit's (seoul_towerk
 spine from the lobby's floor to the hall, a CLEAR_PRIMARY walk. stair_place finds its spot as the lobby's fit-out
 leaves room (stair_spot: the first spot, side away from s5's zone first, outermost then frontmost, whose footprint and
 a CLEAR_PRIMARY approach at its foot stand CLEAR_AISLE inside the hall's outline and CLEAR_PRIMARY off the core, the
-columns, the jambs, the zone and the fit-out), its first flight climbing back along the lobby's axis toward the drum
+columns, the jambs, the zone, the fit-out and each terrace door's approach in the hall: door_approach), its first flight climbing back along the lobby's axis toward the drum
 and its second returning outward of it. Only its foot and landing are this module's; a lobby redesign re-places them.
 The lobby's ceiling opens over the stair's whole footprint (lobby_well); the hall's floor opens over the second
 flight and the spine from the arrival back to a tread before the first tread whose climber's head, or whose guard,
@@ -24,8 +24,11 @@ API
         megacolumn's envelope across it), the shafts, the stair's well and the envelopes inside it, each COLUMN_GAP
         grown
     notch(outline, hole) -> polygon: a simple polygon less a convex hole across its boundary
-    stair_place(plan, lay, zone, site, spots, led) -> StairSpot: plan the lobby's design plan, zone s5's arrival zone,
-        spots the lobby's fit-out (seoul_towers_lobby_design_plan.fitout_spots)
+    stair_place(plan, lay, zone, site, spots, led, doors=()) -> StairSpot: plan the lobby's design plan, zone s5's
+        arrival zone, spots the lobby's fit-out (seoul_towers_lobby_design_plan.fitout_spots), doors the terrace
+        doors' spots (seoul_towers_terrace_plan.door_spot)
+    door_start(spot) -> plan point: a terrace door's route point in the hall, HALL_IN + APPROACH in from its middle
+    door_approach(spot) -> polygon: the door's width from the face in to door_start's depth (the stair keeps off it)
     StairSpot(foot, heading, landing, layout, lobby_well, hall_well, well_guard, foot_at, head): the kit's arguments
         (foot (x, y, z), heading degrees, landing (x, y, z)), its layout (seoul_towerkit_stair.layout), the two wells
         (plan quads), the guard's centre line round the hall's well (plan points, open at the arrival), and the plan
@@ -62,6 +65,18 @@ WELL_GUARD_W = KS.GUARD_W                   # the hall's well guard: the Sky Gar
 
 def hall_poly(led):
     return ccw(DL.offset(ccw(list(led.face)), -HALL_IN))
+
+
+def door_start(spot):
+    inward = HALL_IN + APPROACH
+    return (spot["at"][0] - spot["n"][0] * inward, spot["at"][1] - spot["n"][1] * inward)
+
+
+def door_approach(spot):
+    at, t, n = spot["at"], spot["t"], spot["n"]
+    half, inward = spot["width"] / 2, HALL_IN + APPROACH
+    return ccw([(at[0] + t[0] * s * half - n[0] * d, at[1] + t[1] * s * half - n[1] * d)
+                for s, d in ((-1, 0.0), (1, 0.0), (1, inward), (-1, inward))])
 
 
 def hall_rings(led, lay, site, well=None):
@@ -138,14 +153,14 @@ def _frame_rect(f, u0, u1, v0, v1):
     return ccw([f.plan(u0, v0), f.plan(u1, v0), f.plan(u1, v1), f.plan(u0, v1)])
 
 
-def stair_spot(plan, lay, zone, site, spots, led):
+def stair_spot(plan, lay, zone, site, spots, led, doors=()):
     """(uF, v_in, side): the stair's foot at u = uF, its outer stringer's face |v| = v_in off the axis on side (+1 / -1)
-    (module docstring)."""
+    (module docstring); doors the terrace doors' spots."""
     f = plan["frame"]
     length, width = KS.plan_size(led.z - plan["z"]["floor_top"], STAIR_W)
     room = ccw(DL.offset(hall_poly(led), -CLEAR_AISLE))
     keep = ([DP.core_poly(lay)] + [poly for poly, _, _ in DP.blocks(site)] + [DP.rect_poly(zone)]
-            + _furniture(plan, spots))
+            + _furniture(plan, spots) + [door_approach(d) for d in doors])
     us = [f.uv(p)[0] for p in room]
     vs = [abs(f.uv(p)[1]) for p in room]
     zone_side = 1 if f.uv(((zone[0] + zone[2]) / 2, (zone[1] + zone[3]) / 2))[1] > 0 else -1
@@ -173,10 +188,10 @@ def _well_start(sp, z_slab):
     return sp.end
 
 
-def stair_place(plan, lay, zone, site, spots, led):
+def stair_place(plan, lay, zone, site, spots, led, doors=()):
     """The open stair's spot, its layout, wells and route points (module docstring)."""
     f = plan["frame"]
-    u_f, v_in, side = stair_spot(plan, lay, zone, site, spots, led)
+    u_f, v_in, side = stair_spot(plan, lay, zone, site, spots, led, doors)
     z0 = plan["z"]["floor_top"]
     n = KS.risers_for(led.z - z0)
     end = (n - 1) * KS.STAIR_TREAD
