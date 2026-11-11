@@ -69,7 +69,7 @@ TOWERS = [
     dict(name="N-far", c=(180, 1250), s=(260, 260), top=2200, tier="far", design="sky_park"),
     dict(name="S-far", c=(90, -1150), s=(280, 280), top=2400, tier="far", design="conservatory_ring"),
     # mid tier: a west silhouette either side of the sun, one in the east
-    dict(name="ESE-mid", c=(1050, -420), s=(240, 240), top=1500, tier="mid", design="bamboo_prism"),
+    dict(name="ESE-mid", c=(910, -880), s=(240, 240), top=1500, tier="mid", design="bamboo_prism"),
     dict(name="WNW-mid", c=(-720, 560), s=(240, 240), top=1700, tier="mid", design="ink_stone"),
     dict(name="WSW-mid", c=(-640, -720), s=(240, 240), top=1300, tier="mid", design="garden_breaks"),
 ]
