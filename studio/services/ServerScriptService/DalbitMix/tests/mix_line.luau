@@ -4,6 +4,7 @@
 --     luau studio/services/ServerScriptService/DalbitMix/tests/mix_line.luau
 -- It prints one line per test and the totals; it exits with an error when a test fails.
 local MixConfig = require("../../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixLineConfig = require("../../../ReplicatedStorage/DalbitMix/MixLineConfig")
 local MixLineNames = require("../../../ReplicatedStorage/DalbitMix/MixLineNames")
 local MixLineRules = require("../../../ReplicatedStorage/DalbitMix/MixLineRules")
 local MixLineView = require("../../../ReplicatedStorage/DalbitMix/MixLineView")
@@ -272,6 +273,12 @@ test("a 3-song turn handed over unseats Completed, bumps greatSets and fires Goa
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "the turn pays SHIFT")
 	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 1, "greatSets bumped once")
 	eq(count(rig.log, "goals:1:GREAT SET"), 1, "the Goals bus")
+	eq(rig.strip.mine[1].setWord, MixNames.SetWord.GreatSet, "the DJ is shown the set word")
+	eq(
+		rig.strip.mine[1].setWordEndsAt,
+		rig.clock.now + MixLineConfig.SetWord.Seconds,
+		"the set word shows for its window"
+	)
 	eq(count(rig.log, "job:1"), Turns.Songs, "one JOB a clean blend, three a turn")
 	eq(count(rig.log, "owners:2,2"), 1, "the next DJ holds both decks")
 	eq(count(rig.log, "fade"), 0, "the house does not take the decks on a handover")
@@ -298,6 +305,7 @@ test("a turn left before all songs counted pays no SHIFT and no set", function()
 	rig.line.leaveDecks(1)
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Left"), 1, "unseated as Left")
 	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 0, "no greatSets for a part set")
+	eq(rig.strip.mine[1] == nil or rig.strip.mine[1].setWord == nil, true, "a turn left early shows no set word")
 end)
 
 test("a rough blend makes the set SET DONE: Completed but no bump", function()
@@ -314,6 +322,7 @@ test("a rough blend makes the set SET DONE: Completed but no bump", function()
 	rig.line.onLouder(Deck.B)
 	eq(count(rig.log, "unseat:1:" .. WORD .. ":Completed"), 1, "still a completed turn")
 	eq(count(rig.log, "bump:1:" .. MixLineNames.Stat.GreatSets), 0, "SET DONE counts nothing")
+	eq(rig.strip.mine[1].setWord, MixNames.SetWord.SetDone, "SET DONE is still shown")
 	eq(count(rig.log, "job:1"), 1, "only the clean blend paid")
 end)
 

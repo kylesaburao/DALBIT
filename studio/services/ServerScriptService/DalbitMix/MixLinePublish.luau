@@ -38,6 +38,8 @@ local function writeMine(player: Instance, mine: MixLineView.Mine?)
 	write(player, Mine.Invite, if mine ~= nil then mine.invite else nil)
 	write(player, Mine.InviteEndsAt, if mine ~= nil then mine.inviteEndsAt else nil)
 	write(player, Mine.Notice, if mine ~= nil then mine.notice else nil)
+	write(player, Mine.SetWord, if mine ~= nil then mine.setWord else nil)
+	write(player, Mine.SetWordEndsAt, if mine ~= nil then mine.setWordEndsAt else nil)
 end
 
 function MixLinePublish.new(
