@@ -616,3 +616,18 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     slice 1. Not started this session: tool-based jobs slices 2 (bars) and 3 (tableside and front roles), and g2's
     MixPanelLayout split (g2 is at about 700k tokens, so its queue is cut to g2-pulse). Each builder writes its area
     file at its last landing.
+140. **Task: the player DJ in ECLIPSE and HANMADANG** (the user, 2026-11-11: "Add a task to support DJ in ECLIPSE and
+    HANMADANG. The light system should still somehow work with mixing"). Next session; a design round with the user
+    and director-1 (owner of the saved shows and show data) before any build. Requirements:
+    - players DJ both venues with the hall's mixer, line, turns, vote and pay rules (items 59 to 79), at each venue's
+      own booth;
+    - the lights, lasers and rig keep working through a mix, not only on a single track: the saved per-track shows
+      are the base, and a blend needs a rule. Options to propose then: follow the louder deck's saved show, switching
+      at the crossfader's midpoint on a phrase line; cross-dissolve the two decks' shows by the crossfader; or drive a
+      live beat layer from MixBeat (as HallPulse does) over a generic show during the overlap, with each deck's saved
+      show returning once it plays alone. Tempo and nudge changes must keep the saved show in time (shows re-timed
+      by the deck's speed);
+    - the NPC DJ rosters (ECLIPSE's DJs, HANMADANG's seven) hand over to players and return when the house takes the
+      music back;
+    - stays within the movement-data update procedure (docs/detail-notes/45-precomputed-shows/README.md) and never
+      edits the hashed show-data files outside director-1's regeneration.
