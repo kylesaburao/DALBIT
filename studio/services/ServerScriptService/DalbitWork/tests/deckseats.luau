@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the DJ line's seams: DeckHooks' shift seam (attachWork and its forwards, may's bounded wait for the
--- attach), its hall claim, its line and remove forwards and Outcome, and DeckSeats (the seam Work.server attaches) over fakes of WorkShifts and WorkAccess. Run
--- from the repo root:
+-- attach), its hall claim, its line and remove forwards and Outcome, and DeckSeats (the seam Work.server attaches) over
+-- fakes of WorkShifts and WorkAccess. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitWork/tests/deckseats.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. WorkShifts, Decks and
 -- Work.server need the Roblox runtime, so the wiring that calls these is checked in Studio; what they decide is here.
