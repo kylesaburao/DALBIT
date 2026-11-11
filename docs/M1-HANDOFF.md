@@ -7,15 +7,12 @@ work, then stop; start nothing new.
 
 ## Builders
 
-- **g1** (`docs/builders/mb1.md`), running. Finishing, in order:
-  - g1-djfix 11b512188 (the console prompt on the hall side of the console, DeckHooks.may waits for Work, staff
-    may DJ): without it the user can join the line but can't reach the prompt from the floor, and staff are refused.
-  - g1-moon (the wide MOON panel, plus button roles, tab tint, Robux green, DangerRed, glass tokens and the 44/52 px
-    sizes): its rebaseline failed on its own debt (Kit StyLua 963 > 961, MoonAlbumTab not --!strict, 3 literals in
-    MoonPanel). An implementer is fixing it, then it lands.
-  - Then mb1.md, and g1 stops.
-- **g2** (`docs/builders/mb2.md`): stopped (about 700k tokens). Open items are in mb2.md: the MixPanelLayout split
-  (origin/g2-split 8c777da08), 6 pre-existing coplanar overlaps in Main/Hall, small DJ panel gaps.
+- **g1** (`docs/builders/mb1.md`): stopped after landing the DJ fixes 258fcf72e and the wide MOON panel 7391c25f8;
+  its open items are in mb1.md.
+- **g2** (`docs/builders/mb2.md`): restarted fresh for item 141 only (the user's published-game report: the DJ panel
+  layout is broken, the buttons do nothing, the panel flickers, and the decks are heard only through HEADPHONE). A Fable
+  reviewer, dj-review, is reviewing the DJ code, sending causes to g2 and writing docs/reviews/61-dj-review.md
+  (uncommitted; I commit it).
 - **g3** (`docs/builders/g3.md`): stopped. Tool-based jobs slice 1 is on main (ce11e5fa0). Slices 2 (bars) and
   3 (tableside and front roles) are next session, planned in g3.md.
 
