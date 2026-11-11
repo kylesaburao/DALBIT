@@ -46,30 +46,8 @@ export type MixState = {
 	crossOwner: number,
 }
 export type AttrValue = string | number | boolean
-export type PressVerb =
-	"Play"
-	| "Pause"
-	| "Cue"
-	| "CueHold"
-	| "CueRelease"
-	| "Sync"
-	| "NudgeDown"
-	| "NudgeUp"
-	| "NudgeRelease"
-	| "Loop4"
-	| "Loop8"
-	| "LoopExit"
-export type PlainVerb =
-	"Hype"
-	| "Leave"
-	| "Accept"
-	| "Decline"
-	| "JoinLine"
-	| "LeaveLine"
-	| "TakeDecks"
-	| "VoteStart"
-	| "VoteYes"
-	| "VoteNo"
+export type PressVerb = string -- the verbs MixState.Shape gives deck and at
+export type PlainVerb = string -- the verbs that carry nothing
 export type PressRequest = { verb: PressVerb, deck: DeckId, at: number }
 export type LoadRequest = { verb: "Load", deck: DeckId, track: string, at: number }
 export type TempoRequest = { verb: "Tempo", deck: DeckId, value: number, at: number }
@@ -338,6 +316,40 @@ local function readField(raw: { [string]: unknown }, name: string): (unknown, Re
 	return n, nil
 end
 
+-- The checked fields as the Request of `verb`, or nil when a field the shape needs is not there.
+local function buildRequest(verb: string, v: { [string]: unknown }): Request?
+	local deck, at, value, track, control, guest =
+		v[Field.Deck], v[Field.At], v[Field.Value], v[Field.Track], v[Field.Control], v[Field.Guest]
+	if verb == Verb.Load then
+		if type(deck) == "string" and type(track) == "string" and type(at) == "number" then
+			return { verb = Verb.Load, deck = deck, track = track, at = at }
+		end
+	elseif verb == Verb.Tempo then
+		if type(deck) == "string" and type(value) == "number" and type(at) == "number" then
+			return { verb = Verb.Tempo, deck = deck, value = value, at = at }
+		end
+	elseif verb == Verb.Channel then
+		if type(deck) == "string" and type(control) == "string" and type(value) == "number" then
+			return { verb = Verb.Channel, deck = deck, control = control, value = value }
+		end
+	elseif verb == Verb.Crossfader then
+		if type(value) == "number" then
+			return { verb = Verb.Crossfader, value = value }
+		end
+	elseif verb == Verb.Invite then
+		if type(guest) == "number" then
+			return { verb = Verb.Invite, guest = guest }
+		end
+	elseif MixState.Shape[verb] == PRESS_FIELDS then
+		if type(deck) == "string" and type(at) == "number" then
+			return { verb = verb, deck = deck, at = at }
+		end
+	else
+		return { verb = verb }
+	end
+	return nil
+end
+
 function MixState.parseRequest(raw: unknown): (Request?, RejectReason?)
 	if type(raw) ~= "table" then
 		return nil, Reject.Shape
@@ -362,7 +374,11 @@ function MixState.parseRequest(raw: unknown): (Request?, RejectReason?)
 		local floor = if verb == Verb.Tempo then -limit else 0
 		out[Field.Value] = math.clamp(value, floor, limit)
 	end
-	return out :: any, nil
+	local request = buildRequest(verb :: string, out)
+	if request == nil then
+		return nil, Reject.Shape
+	end
+	return request, nil
 end
 
 return table.freeze(MixState)
