@@ -5,15 +5,18 @@
 mod job;
 
 use std::io::{self, Write};
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 
+use common::deadline::{Deadline, SECONDS_PER_HOUR};
 use common::jobs::{self, JobMeta, JobPaths, UNRESOLVED_SHA};
 use common::runlog::{RunLog, wait_command};
 use common::status::{StatusFile, unix_now};
 
 use crate::checks::{Check, find};
 use crate::git;
-use job::{Job, LOG_PREFIX, NOTE_ERROR};
+pub use job::LOG_PREFIX;
+use job::{Job, NOTE_ERROR};
 
 /// The status file's stage while the job's worktree is made.
 pub const STAGE_WORKTREE: &str = "worktree";
@@ -47,6 +50,14 @@ pub const PRINT_STATUS: &str = "status";
 pub const PRINT_PID: &str = "pid";
 /// The wait command ([`wait_command`]).
 pub const PRINT_WAIT: &str = "wait";
+/// Hours in the printed wait command's deadline ([`WAIT_DEADLINE`]).
+const WAIT_DEADLINE_HOURS: u64 = 2;
+/// The printed wait command's deadline: long enough for the longest check (a full suite or a Seoul check) and its
+/// wait for the machine lock. A waiter that knows its check is shorter passes a shorter one.
+pub const WAIT_DEADLINE: Deadline = Deadline::new(match NonZeroU64::new(WAIT_DEADLINE_HOURS * SECONDS_PER_HOUR) {
+    Some(seconds) => seconds,
+    None => NonZeroU64::MIN,
+});
 
 /// Where a run's files go and what it may run.
 #[derive(Clone, Debug)]
@@ -202,6 +213,6 @@ fn print_start(out: &mut dyn Write, id: &str, paths: &JobPaths) -> io::Result<()
     writeln!(out, "{PRINT_LOG} {}", paths.log.display())?;
     writeln!(out, "{PRINT_STATUS} {}", paths.status.display())?;
     writeln!(out, "{PRINT_PID} {pid}")?;
-    writeln!(out, "{PRINT_WAIT} {}", wait_command(&paths.log, pid))?;
+    writeln!(out, "{PRINT_WAIT} {}", wait_command(&paths.log, pid, WAIT_DEADLINE))?;
     out.flush()
 }

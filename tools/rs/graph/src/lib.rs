@@ -28,10 +28,11 @@
 //!
 //! # The code hash
 //!
-//! [`CODE_HASH`] is this crate's and the cache crate's source hash, made by `build.rs` with [`cache::code_hash`]. A
-//! generator crate does the same in its own `build.rs` over its sources and the shared crates whose code shapes its
-//! outputs, and passes the result ([`Fingerprint::from_hex`] of its `env!("CODE_HASH")`) as its nodes' code
-//! fingerprint, so a code change misses the cache for its own nodes only.
+//! [`CODE_HASH`] is the hash of this crate's and the cache crate's sources and the workspace's `Cargo.lock`, made by
+//! `build.rs` with [`cache::code_hash_with_files`]. A generator crate does the same in its own `build.rs` over its
+//! sources, the shared crates whose code shapes its outputs and the lock, and passes the result
+//! ([`Fingerprint::from_hex`] of its `env!("CODE_HASH")`) as its nodes' code fingerprint, so a code change, or a
+//! dependency's version change, misses the cache for its own nodes only.
 //!
 //! # Keep-out tiles
 //!
@@ -66,7 +67,8 @@ pub use node::{BuildError, BuildFn, BuildInputs, Node};
 pub use report::{MANIFEST_SEPARATOR, Manifest, ManifestEntry, NodeResult, Outcome, RunReport, RunWarning};
 pub use tiles::{AXES, Bounds, tile_inputs};
 
-/// The sha256 of this crate's and the cache crate's sources, in hex (made by `build.rs`).
+/// The code hash of this crate's and the cache crate's sources and the workspace's `Cargo.lock`, in hex (made by
+/// `build.rs`).
 pub const CODE_HASH: &str = env!("CODE_HASH");
 
 /// [`CODE_HASH`] as a fingerprint.

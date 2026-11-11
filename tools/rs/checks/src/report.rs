@@ -5,7 +5,7 @@ use std::io::{self, Write};
 
 use crate::error::Error;
 use crate::id::{CheckId, ElementId};
-use crate::outcome::{Outcome, one_line};
+use crate::outcome::{Outcome, line_text};
 use crate::table::TierTable;
 use crate::tier::Tier;
 
@@ -21,8 +21,18 @@ pub const EXCEPTED_WORD: &str = "EXCEPTED";
 pub const INFO_WORD: &str = "INFO";
 /// A failure the caller holds back from failing the run (another owner's limit), passed through as given.
 pub const GATED_WORD: &str = "GATED";
-/// The summary line's first word, before its counts: `blocking FAIL n, WARN m, PASS p`.
+/// The summary line's first word: `blocking failures n, warnings m, passed p`. The summary holds neither
+/// [`FAIL_WORD`] nor [`WARN_WORD`], so `grep FAIL` and `grep WARN` on a log count only real failure lines.
 pub const SUMMARY_WORD: &str = "blocking";
+/// The summary's name for the blocking failures' count.
+pub const SUMMARY_FAILURES: &str = "failures";
+/// The summary's name for the warnings' count.
+pub const SUMMARY_WARNINGS: &str = "warnings";
+/// The summary's name for the passes' count.
+pub const SUMMARY_PASSED: &str = "passed";
+/// The words no caller text may hold (a note, a message or an element id), so that only a failure's own line holds
+/// [`FAIL_WORD`] and only a warning's [`WARN_WORD`].
+pub const RESERVED_WORDS: [&str; 2] = [FAIL_WORD, WARN_WORD];
 /// The exit code of a run with a blocking failure; any other run exits 0.
 pub const FAIL_EXIT: i32 = 1;
 /// The exit code of a run without one.
@@ -100,7 +110,7 @@ impl<'t> Report<'t> {
     }
 
     fn note(&mut self, word: &str, text: &str) -> Result<(), Error> {
-        self.notes.push(format!("{word} {}", one_line(text)?));
+        self.notes.push(format!("{word} {}", line_text(text)?));
         Ok(())
     }
 
@@ -164,7 +174,7 @@ impl<'t> Report<'t> {
 
     /// The report's lines, in order: the notes as added; each outcome's line, sorted
     /// (`<WORD> <check id> <element>[ <partner>]: <message>`); the tally, one `<count> <check id>` line per failing
-    /// blocking check; and the summary, [`SUMMARY_WORD`] `FAIL n, WARN m, PASS p`.
+    /// blocking check; and the summary, `blocking failures n, warnings m, passed p` ([`SUMMARY_WORD`]).
     pub fn lines(&self) -> Vec<String> {
         let mut lines = self.notes.clone();
         for outcome in self.sorted() {
@@ -184,7 +194,7 @@ impl<'t> Report<'t> {
         );
         let counts = self.counts();
         lines.push(format!(
-            "{SUMMARY_WORD} {FAIL_WORD} {}, {WARN_WORD} {}, {PASS_WORD} {}",
+            "{SUMMARY_WORD} {SUMMARY_FAILURES} {}, {SUMMARY_WARNINGS} {}, {SUMMARY_PASSED} {}",
             counts.blocking_fail, counts.warn, counts.pass
         ));
         lines

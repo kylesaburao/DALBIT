@@ -1,0 +1,264 @@
+--!strict
+-- Offline test of the hall lights' rules (DalbitMix/HallPulseRules.luau). Each test names the failure it catches. Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitMix/tests/hall_pulse_rules.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails. Params are the Kit values' roles
+-- (any consistent set works: the rules read none of Kit); the tests read the design's numbers from HallPulseRules.Config.
+local HallPulseRules = require("../HallPulseRules")
+local MixConfig = require("../MixConfig")
+
+local R, C = HallPulseRules, MixConfig.Lights
+local params: HallPulseRules.Params = { flashOn = 0.05, capRate = 10, calmRate = 3, rest = 0.4, stripRest = 0.6 }
+local BEAT = 0.5 -- seconds: a test tempo
+local FRAME = 1 / 60
+
+local passed, failed = 0, {}
+local function expect(ok: boolean, what: string?)
+	if not ok then
+		error(what or "expectation failed", 2)
+	end
+end
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): string?
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function near(a: number, b: number, eps: number?): boolean
+	return math.abs(a - b) <= (eps or 1e-9)
+end
+
+test("bassFull is the 95th percentile of every value, not the max or the mean", function()
+	local values = {}
+	for i = 1, 100 do
+		table.insert(values, i / 100)
+	end
+	values[100] = 5 -- an outlier above the percentile must not set it
+	local full = R.bassFull({ values })
+	expect(full ~= nil and near(full, 0.95), "got " .. tostring(full))
+	expect(R.bassFull({ {}, {} }) == nil, "no values must be nil, not 0")
+end)
+
+test("crossed fires on a forward whole-beat step and nowhere else", function()
+	expect(R.crossed(3.98, 4.01, 0.2), "a step over a whole beat must fire")
+	expect(not R.crossed(3.2, 3.5, 0.2), "no whole number crossed")
+	expect(not R.crossed(4.01, 3.98, 0.2), "a step back (a loop wrap) must not fire")
+	expect(not R.crossed(3.5, 7.5, 0.2), "a jump (CUE, a hot cue, a load) must not fire")
+	expect(not R.crossed(nil, 4.01, 0.2), "the first frame has no last position")
+end)
+
+test("a pulse rises over FLASH_ON then decays by a quarter-beat e-fold", function()
+	local s = R.new()
+	R.fire(s, 1, params, false)
+	expect(near(R.pulse(s, BEAT, params), 0), "a pulse starts at 0 and rises")
+	R.advance(s, params.flashOn)
+	expect(near(R.pulse(s, BEAT, params), 1), "full height after FLASH_ON")
+	R.advance(s, C.DecayBeats * BEAT)
+	expect(near(R.pulse(s, BEAT, params), math.exp(-1), 1e-9), "one e-fold after a quarter beat")
+	expect(R.pulse(R.new(), BEAT, params) == 0, "no pulse before any beat")
+end)
+
+test("pulses closer than 1/FLASH_CAP_RATE merge to the larger height; later ones start anew", function()
+	local s = R.new()
+	R.fire(s, 0.4, params, false)
+	R.advance(s, 1 / params.capRate / 2)
+	R.fire(s, 0.9, params, false)
+	R.advance(s, 1 / params.capRate / 2 - 1e-6)
+	R.fire(s, 0.1, params, false)
+	expect(near(s.peak, 0.9), "the merged pulse takes the larger height, got " .. s.peak)
+	R.advance(s, 2e-6)
+	R.fire(s, 0.5, params, false)
+	expect(near(s.peak, 0.5) and s.age == 0, "after the window a new pulse starts")
+end)
+
+test("two grids a flam apart show two pulses, in phase one", function()
+	local function count(offset: number): number
+		local s, n = R.new(), 0
+		local last = s.age
+		local t = 0
+		for _ = 1, math.floor(BEAT * 4 / FRAME) do
+			R.advance(s, FRAME)
+			t += FRAME
+			-- grid A fires on the beat, grid B at the offset
+			for _, at in { BEAT, BEAT + offset } do
+				if t - FRAME < at and t >= at then
+					R.fire(s, 0.5, params, false)
+				end
+			end
+			if s.age < last then
+				n += 1
+			end
+			last = s.age
+		end
+		return n
+	end
+	expect(count(0.02) == 1, "a 20 ms flam is under the cap window: one pulse")
+	expect(count(2 / params.capRate) >= 2, "a gap over the window is two pulses")
+end)
+
+test("reduce motion fires no pulse at all", function()
+	local s = R.new()
+	R.fire(s, 1, params, true)
+	R.advance(s, params.flashOn)
+	expect(R.pulse(s, BEAT, params) == 0, "pulse under reduce motion")
+end)
+
+test("a pulse is never fired faster than FLASH_CAP_RATE however the beats arrive", function()
+	local s, fired = R.new(), 0
+	local last = s.age
+	for _ = 1, 600 do -- 10 s of a beat every frame
+		R.advance(s, FRAME)
+		R.fire(s, 1, params, false)
+		if s.age < last then
+			fired += 1
+		end
+		last = s.age
+	end
+	expect(fired <= 10 * params.capRate, "fired " .. fired .. " in 10 s")
+end)
+
+test("height hands over with the weights and the level", function()
+	local wa, wb = R.weights(0.8, 0.2)
+	expect(near(wa, 0.8) and near(wb, 0.2), "shares of the level")
+	local silentA, silentB = R.weights(0, 0)
+	expect(silentA == 0 and silentB == 0, "neither audible: no pulses")
+	local belowA, belowB = R.weights(MixConfig.Silence.Audible, MixConfig.Silence.Audible / 2)
+	expect(belowA == 0 and belowB == 0, "an inaudible deck has no share")
+	expect(
+		near(R.height(1, 0, 1), C.HeightBase) and near(R.height(1, 1, 1), C.HeightBase + C.HeightLevel),
+		"L scales the height"
+	)
+	expect(near(R.height(1, 1, C.HouseScale), (C.HeightBase + C.HeightLevel) * C.HouseScale), "the house halves it")
+end)
+
+test("L follows the target with the design's attack and release, and a LOW kill keeps it down", function()
+	local s = R.new()
+	for _ = 1, 3 / FRAME do
+		R.setLevel(s, 1, FRAME, false, params)
+	end
+	expect(s.level > 0.99, "L reaches the bass within seconds")
+	local before = s.level
+	for _ = 1, 1 / FRAME do
+		R.setLevel(s, 0, FRAME, false, params)
+	end
+	expect(near(s.level, before * math.exp(-1), 0.02), "release is a one second one-pole, got " .. s.level)
+	local killed = R.new()
+	for _ = 1, 8 * 4 * BEAT / FRAME do -- 8 bars with the LOW killed on the only deck
+		R.setLevel(killed, 0.03, FRAME, false, params)
+		expect(killed.level <= 0.1, "L over 0.1 with the LOW killed")
+	end
+end)
+
+test("L attacks over a third of a second normally and over a second under reduce motion", function()
+	local fast, slow = R.new(), R.new()
+	for _ = 1, math.floor(1 / params.calmRate / FRAME) do
+		R.setLevel(fast, 1, FRAME, false, params)
+		R.setLevel(slow, 1, FRAME, true, params)
+	end
+	expect(near(fast.level, 1 - math.exp(-1), 0.03), "normal attack, got " .. fast.level)
+	expect(slow.level < fast.level / 2, "reduce motion must attack slower")
+end)
+
+test("a curve gap holds L for two seconds then falls to 0 over one", function()
+	local s = R.new()
+	for _ = 1, 3 / FRAME do
+		R.setLevel(s, 1, FRAME, false, params)
+	end
+	local held = s.level
+	for _ = 1, math.floor(C.GapHoldSeconds / FRAME) do
+		R.setLevel(s, nil, FRAME, false, params)
+	end
+	expect(near(s.level, held), "L must hold through the gap's first seconds")
+	for _ = 1, math.ceil((C.GapFallSeconds + 0.1) / FRAME) do
+		R.setLevel(s, nil, FRAME, false, params)
+	end
+	expect(s.level == 0, "L must reach 0 after the fall, got " .. s.level)
+	R.setLevel(s, 0.5, FRAME, false, params)
+	expect(s.gapSeconds == 0, "a known value ends the gap")
+end)
+
+test("the phrase lift rises, holds a bar, falls a bar, and a kerb segment starts later", function()
+	local rise = math.max(C.LiftRiseBeats * BEAT, 1 / params.calmRate) / BEAT -- beats
+	local bar = MixConfig.Takeback.BeatsPerBar
+	expect(R.lift(-1, BEAT, 0, C.LiftRiseBeats, false, params) == 0, "no lift before the line")
+	expect(near(R.lift(rise / 2, BEAT, 0, C.LiftRiseBeats, false, params), 0.5), "half way up")
+	expect(R.lift(rise + bar / 2, BEAT, 0, C.LiftRiseBeats, false, params) == 1, "held for a bar")
+	expect(near(R.lift(rise + bar + bar / 2, BEAT, 0, C.LiftRiseBeats, false, params), 0.5), "falling over a bar")
+	expect(R.lift(rise + 2 * bar + 0.1, BEAT, 0, C.LiftRiseBeats, false, params) == 0, "gone after the fall")
+	expect(R.lift(1, BEAT, 3 * C.RunStepBeats, C.RunRiseBeats, false, params) == 0, "a later segment has not started")
+	expect(R.lift(1, BEAT, 0, C.RunRiseBeats, false, params) > 0, "the first segment has")
+end)
+
+test("a rise is never faster than FLASH_CALM_RATE, at a fast tempo too", function()
+	local fast = 0.2 -- a beat of 0.2 s: a quarter of the calm gap per beat
+	local t = 1 / params.calmRate / 2 / fast -- beats: half the calm gap
+	expect(R.lift(t, fast, 0, C.RunRiseBeats, false, params) <= 0.5 + 1e-9, "faster than the calm rate")
+end)
+
+test("reduce motion slows the lift to its fixed rise and fall", function()
+	expect(near(R.lift(C.ReduceLiftSeconds / BEAT / 2, BEAT, 0, C.LiftRiseBeats, true, params), 0.5), "slow rise")
+	local bar = MixConfig.Takeback.BeatsPerBar
+	local end_ = (C.ReduceLiftSeconds + C.HoldBars * bar * BEAT + C.ReduceLiftSeconds) / BEAT
+	expect(R.lift(end_ + 0.01, BEAT, 0, C.LiftRiseBeats, true, params) == 0, "slow fall ends")
+end)
+
+test("brightness: the built value at rest, never over the peak, and the kick wash and cans share it", function()
+	local peak = 2
+	expect(near(R.canBrightness(peak, 0, 0, params), peak * params.rest), "rest is the built value")
+	expect(R.canBrightness(peak, 1, 1, params) <= peak, "never above the Kit peak")
+	expect(
+		near(R.canBrightness(peak, 0, 1, params), peak * (params.rest + C.DriveShare)),
+		"a full pulse lifts by DriveShare"
+	)
+	expect(near(R.stripTransparency(0, params), params.stripRest), "a strip's rest is the built value")
+	expect(near(R.stripTransparency(1, params), params.stripRest - C.StripDrive), "a strip's most")
+	local base = 0.6 -- any panel base: a lift of 1 adds PanelLift of it
+	expect(
+		near(R.panelBrightness(base, 0), base) and near(R.panelBrightness(base, 1), base * (1 + C.PanelLift)),
+		"panels rise by PanelLift"
+	)
+end)
+
+test("the gate fades from and back to the built state over FadeSeconds", function()
+	expect(near(R.fade(2, 5, 0), 2) and near(R.fade(2, 5, 1), 5) and near(R.fade(2, 5, 0.5), 3.5), "fade")
+	local g = 0
+	for _ = 1, math.floor(C.FadeSeconds / FRAME / 2) do
+		g = R.stepGate(g, true, FRAME)
+	end
+	expect(near(g, 0.5, 0.02), "half a fade in half the time, got " .. g)
+	for _ = 1, 2 * 60 do
+		g = R.stepGate(g, false, FRAME)
+	end
+	expect(g == 0, "back to the built state")
+end)
+
+test("the gate is the main floor within the radius of DJ_FRONT", function()
+	local gate: HallPulseRules.Gate = { frontX = 68, frontY = 22, zMin = 20, zMax = 68, radius = C.GateRadius }
+	expect(R.inGate(68, 22, 25, gate), "at the booth")
+	expect(not R.inGate(68, 22, 100, gate), "above the soffit")
+	expect(not R.inGate(68, 22, 5, gate), "below the main floor")
+	expect(not R.inGate(68 + C.GateRadius + 1, 22, 25, gate), "past the radius")
+	expect(R.inGate(68 + C.GateRadius - 1, 22, 25, gate), "just inside the radius")
+end)
+
+test("a gap in a curve is found by its span", function()
+	local gaps = { { startTime = 10, endTime = 12 } }
+	expect(R.inGap(gaps, 10) and R.inGap(gaps, 11.9), "inside")
+	expect(not R.inGap(gaps, 12) and not R.inGap(gaps, 9.9) and not R.inGap(nil, 11), "outside or no gaps")
+end)
+
+test("changed writes only past the share of the range", function()
+	expect(not R.changed(1, 1 + C.WriteStep * 0.5, 1), "a small move is not written")
+	expect(R.changed(1, 1 + C.WriteStep * 1.01, 1), "a move past the step is")
+end)
+
+print(("%d passed, %d failed"):format(passed, #failed))
+if #failed > 0 then
+	error("FAIL: " .. table.concat(failed, ", "))
+end

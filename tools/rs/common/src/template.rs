@@ -27,9 +27,20 @@ pub(crate) fn fill(template: &str, fields: &[(&str, &str)]) -> String {
     out
 }
 
+/// The template's text before its first `{name}` field (the whole template when it has none).
+pub(crate) fn literal_prefix(template: &str) -> &str {
+    template.split(FIELD_OPEN).next().unwrap_or(template)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::fill;
+    use super::{fill, literal_prefix};
+
+    #[test]
+    fn literal_prefix_stops_at_the_first_field() {
+        assert_eq!(literal_prefix("waiting for {path} ({free})"), "waiting for ");
+        assert_eq!(literal_prefix("no fields"), "no fields");
+    }
 
     #[test]
     fn fills_named_fields() {
