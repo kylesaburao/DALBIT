@@ -15,7 +15,7 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
 
 1. **Game passes** on the Creator Dashboard for MOONLIGHT (name / Robux / description). Each pass and product's icon is
    in `/Users/kyle/Documents/MOONLIGHT/uploads/icons-61/` (512 px PNGs; `upload_list.md` there names each file).
-   Hold the icons: they are being re-rendered from the meshes (brief 61 item 113); this line changes when they are ready.
+   Ready: every icon showing a cosmetic with a mesh is rendered from that mesh (brief 61 item 113).
    - VIP / 499 / The gold VIP title, the VIP set (gold moon chopsticks, gold moon cup, VIP crescent pin, midnight velvet scarf), 1.5x MOON from play, a free confetti moment every day and first call on the ECLIPSE VIP booths.
    - DOUBLE MOON / 299 / Earn 2x MOON from everything you do in MOONLIGHT. 3x with VIP.
    - GIFT PASS / 99 / Gift premium items to anyone in your server.
