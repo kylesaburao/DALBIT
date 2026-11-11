@@ -39,7 +39,8 @@ API
     eave_ring(shape, z, h, proj, lift, run, tip, segs) -> list[EaveSegment]: the band round `shape` (a Shape or a
         plain Outline), its segments counter-clockwise from vertex 0 (the first segment starts at its first point).
         Consecutive segments share their end points exactly (the same tuples), round the closed ring. ValueError for
-        an outline that isn't counter-clockwise or has a straight vertex, a chamfer face with a reflex end, or a size
+        an outline that isn't counter-clockwise or has a straight vertex or a convex corner sharper than square (a
+        square corner builds: its two sides' segments meet on its mitre), a chamfer face with a reflex end, or a size
         out of range (h, proj, run > 0; lift, tip >= 0; segs >= 1).
     EaveSegment: one straight segment.
         side: the outline edge index it lies along (points[side] -> points[side + 1]);
@@ -202,6 +203,8 @@ def _check(outline: F.Outline, h: float, proj: float, lift: float, run: float, t
         turn = _cross2(_sub2(b, a), _sub2(c, b)) / (math.dist(a, b) * math.dist(b, c))
         if abs(turn) <= STRAIGHT_TOL:
             raise ValueError("%s.eave_ring: the outline doesn't turn at vertex %d" % (MODULE, i))
+        if turn > 0 and _dot2(_sub2(b, a), _sub2(c, b)) < -STRAIGHT_TOL * math.dist(a, b) * math.dist(b, c):
+            raise ValueError("%s.eave_ring: the outline's corner at vertex %d is sharper than square" % (MODULE, i))
         convex.append(turn > 0)
     return convex
 

@@ -31,10 +31,11 @@ COL = G.COL
 ACCENT = V.accent_metal(V.TOWER_GUST)   # the test band's tower accent metal (its edge)
 
 
-def build():
+def build(shape=None):
+    shape = G.shape() if shape is None else shape
     rows, sink, _ = G.fresh()
-    out = B.band(sink, G.shape(), TOP, accent=ACCENT)
-    ring = E.eave_ring(G.shape(), TOP - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
+    out = B.band(sink, shape, TOP, accent=ACCENT)
+    ring = E.eave_ring(shape, TOP - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
                        V.EAVE_SEGS)
     parts = [rows.part(i + 1) for i in range(rows.count())]
     return sink, out, ring, parts
@@ -98,7 +99,7 @@ def check_count(sink, out, ring, parts):
     """Reports the part count (the estimate); catches parts outside the part size limits."""
     sizes = [r[COL[k]] for r in parts for k in ("sx", "sy", "sz")]
     ok = all(V.MIN_SIZE <= s <= V.MAX_SIZE for s in sizes) and sink.counts() == {V.PIECE_BAND: len(parts)}
-    return ok, (f"band() on 560 x 430 (chamfer 0.15): {len(parts)} parts over {len(ring)} segments, sizes "
+    return ok, (f"band(): {len(parts)} parts over {len(ring)} segments, sizes "
                 f"{min(sizes):.3f}..{max(sizes):.3f}")
 
 
@@ -273,6 +274,11 @@ def main():
     state = build()
     results = [check(*state) for check in (check_count, check_surfaces, check_groove, check_lines, check_zfight,
                                            check_out)]
+    w, d = G.LEG     # SKY GATE's leg: a plain rectangle, every corner square
+    leg = build(((0.0, 0.0), (w, 0.0), (w, d), (0.0, d)))
+    for check in (check_count, check_surfaces, check_groove, check_lines, check_zfight):
+        passed, msg = check(*leg)
+        results.append((passed, f"{w:g} x {d:g} rectangle: {msg}"))
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
