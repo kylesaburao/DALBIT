@@ -1,6 +1,6 @@
 --!strict
--- Offline tests for the DJ line's seams: DeckHooks' shift seam (attachWork and its forwards), its hall claim, its line and
--- remove forwards and Outcome, and DeckSeats (the seam Work.server attaches) over fakes of WorkShifts and WorkAccess. Run
+-- Offline tests for the DJ line's seams: DeckHooks' shift seam (attachWork and its forwards, may's bounded wait for the
+-- attach), its hall claim, its line and remove forwards and Outcome, and DeckSeats (the seam Work.server attaches) over fakes of WorkShifts and WorkAccess. Run
 -- from the repo root:
 --     luau studio/services/ServerScriptService/DalbitWork/tests/deckseats.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. WorkShifts, Decks and
@@ -82,6 +82,51 @@ local function seats()
 end
 
 -- ---------------------------------------------------------------- DeckHooks
+-- DeckHooks' timer and wake swapped for ones the test runs by hand; returns the pending timers
+local function handTimers(): { { seconds: number, fn: () -> () } }
+	local timers: { { seconds: number, fn: () -> () } } = {}
+	DeckHooks.delay = function(seconds: number, fn: () -> ())
+		table.insert(timers, { seconds = seconds, fn = fn })
+	end
+	DeckHooks.wake = function(thread: thread, w: DeckHooks.WorkSeam?)
+		coroutine.resume(thread, w)
+	end
+	return timers
+end
+
+-- a seam whose may answers Dj only
+local function mayDjSeam(): DeckHooks.WorkSeam
+	local function no(): boolean
+		return false
+	end
+	return {
+		seat = function(_p, _c, _r)
+			return false
+		end,
+		unseat = function(_p, _l, _o) end,
+		renew = no,
+		job = no,
+		busy = no,
+		active = no,
+		may = function(_p, role)
+			return role == WorkNames.Role.Dj
+		end,
+	}
+end
+
+-- may asked in a thread of its own with nothing attached, its bound then passed by hand: its answer
+local function mayAtBound(player: any, role: string): boolean?
+	local timers = handTimers()
+	local answer: boolean? = nil
+	coroutine.resume(coroutine.create(function()
+		answer = DeckHooks.may(player, role)
+	end))
+	for _, timer in timers do
+		timer.fn()
+	end
+	return answer
+end
+
 test("Outcome: Completed, Forfeit and Left, distinct and frozen", function()
 	-- catches a missing outcome or one the binding system could change
 	local O = DeckHooks.Outcome
@@ -96,7 +141,7 @@ test("shift forwards: false or a no-op with one warn each until Work attaches", 
 	eq(DeckHooks.seat(playerA, HALL.id, true), false, "seat")
 	eq(DeckHooks.job(playerA), false, "job")
 	eq(DeckHooks.active(playerA), false, "active")
-	eq(DeckHooks.may(playerA, WorkNames.Role.Dj), false, "may")
+	eq(mayAtBound(playerA, WorkNames.Role.Dj), false, "may")
 	eq(DeckHooks.busy(playerA), false, "busy")
 	eq(DeckHooks.renew(playerA), false, "renew")
 	DeckHooks.unseat(playerA, nil, DeckHooks.Outcome.Left)
@@ -106,6 +151,43 @@ test("shift forwards: false or a no-op with one warn each until Work attaches", 
 	DeckHooks.busy(playerA)
 	DeckHooks.renew(playerA)
 	eq(#warned, 7, "no second warn")
+end)
+
+test("may: asked before Work attaches, it waits and answers from the seam once attached", function()
+	-- catches a staff or pass holder refused the DJ line because DalbitMix asked before Work.server attached
+	local timers = handTimers()
+	table.clear(warned)
+	local answer: boolean? = nil
+	local thread = coroutine.create(function()
+		answer = DeckHooks.may(playerA, WorkNames.Role.Dj)
+	end)
+	coroutine.resume(thread)
+	eq(answer, nil, "waiting")
+	eq(#timers, 1, "one bound")
+	eq(timers[1].seconds, DeckHooks.AttachWaitSeconds, "the bound")
+	local detach = DeckHooks.attachWork(mayDjSeam())
+	eq(answer, true, "the seam's answer")
+	timers[1].fn()
+	eq(coroutine.status(thread), "dead", "the late bound wakes nothing")
+	eq(#warned, 0, "no warn")
+	detach()
+end)
+
+test("may: the bound passes with nothing attached, so false with one warn", function()
+	-- catches a wait that never ends or a refusal that is not said
+	local timers = handTimers()
+	table.clear(warned)
+	local answer: boolean? = nil
+	coroutine.resume(coroutine.create(function()
+		answer = DeckHooks.may(playerA, WorkNames.Role.Dj)
+	end))
+	eq(answer, nil, "waiting")
+	timers[1].fn()
+	eq(answer, false, "refused at the bound")
+	eq(#warned, 1, "one warn")
+	local detach = DeckHooks.attachWork(mayDjSeam())
+	eq(DeckHooks.may(playerA, WorkNames.Role.Dj), true, "attached: answered at once")
+	detach()
 end)
 
 test("attachWork: forwards each call; a stale detach leaves a newer attach alone", function()

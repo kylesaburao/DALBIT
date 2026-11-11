@@ -139,7 +139,11 @@ local hooks: MixLine.Hooks = {
 	end,
 	may = function(id)
 		local player = playerOf(id)
-		return player ~= nil and DeckHooks.may(player, MixLineNames.Role.Dj)
+		if player == nil then
+			return false
+		end
+		-- DeckHooks.may can yield for Work's attach: a player who left meanwhile is no longer asked about
+		return DeckHooks.may(player, MixLineNames.Role.Dj) and playerOf(id) ~= nil
 	end,
 	renew = if renewHooks.renew ~= nil
 		then function(id)
@@ -273,11 +277,17 @@ local console = Instance.new("Folder")
 console.Name = MixLineNames.Console.Folder
 console.Parent = workspace
 scope:add(console)
+-- the prompt stands MixLineConfig.Prompt.FrontGap out from the console's DJ-side face (its low plan y edge, toward Plan.DJ_SPOT),
+-- at the console's top; Kit.world maps plan y to world -z
 local rect = Plan.DJ_CONSOLE
 scope:add(
 	MixLinePrompt.create(
 		console,
-		Kit.world((rect[1] + rect[3]) / 2, rect[4], Plan.Z_MAIN + Plan.DJ_PLINTH + Plan.COUNTER_Z),
+		Kit.world(
+			(rect[1] + rect[3]) / 2,
+			rect[2] - MixLineConfig.Prompt.FrontGap,
+			Plan.Z_MAIN + Plan.DJ_PLINTH + Plan.COUNTER_Z
+		),
 		function(player)
 			if limiter.allow(player, MixLineArgs.Act.JoinLeave, os.clock()) then
 				MixLineAct.prompt(mixLine, player.UserId)
