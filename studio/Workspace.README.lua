@@ -8726,8 +8726,11 @@ DJ decks      The HALL DJ chip reads the DJ line from server start (brief 61
               item 148): a press in WORK joins the line through DeckHooks.line,
               never a clock-in, so the line is the only way to be hall DJ; the
               hall's claim (DeckHooks.hallClaimed) only hands the deck to the
-              mixer and turns DROP off. The older deck controls below: the HALL
-              DJ chip (Decks, hall zone; DecksHud): NEXT, SKIP, the
+              mixer and turns DROP off. The hall's decks are the player DJ's
+              mixer panel (DalbitMix: two decks with PLAY, CUE, LOAD, SYNC, hot
+              cues, loops, jog and tempo, a three-band EQ, filter and fader per
+              channel, the crossfader, HEADPHONE, HYPE and MORE). The ECLIPSE
+              DJ chip's controls (Decks; DecksHud): NEXT, SKIP, the
               pads FILTER, ECHO and RISER, HYPE and CROSSFADE (the overlap of one
               track's end and the next's start, Decks.Fade 4 to 16 s, default 8;
               Playlists.fade, the client's MusicFade lays a ghost of the old
