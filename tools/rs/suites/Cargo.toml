@@ -20,5 +20,8 @@ regex.workspace = true
 serde_json.workspace = true
 signal-hook.workspace = true
 
+[build-dependencies]
+cache = { path = "../cache" }
+
 [lints]
 workspace = true

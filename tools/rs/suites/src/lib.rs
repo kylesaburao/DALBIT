@@ -10,26 +10,36 @@
 //! - [`runner`], [`procs`], [`printer`] and [`stop`]: the parallel run on the machine pool, each suite in a process
 //!   group of its own, the ordered lines, and the stop on SIGTERM and SIGINT;
 //! - [`outcome`]: a suite's verdict and the DONE line;
+//! - [`batch`], [`key`], [`scan`], [`record`], [`hooks`], [`prepare`] and [`timing`]: beyond the Python, the light
+//!   suites batched on one slot, the per-suite result cache in the main checkout's `cache/` (off by default:
+//!   `--cache`), the known reds judged against main (`--known-red`), and the per-suite times beside `--log`;
 //! - [`selftest`]: the lock self-test;
 //! - [`repo`]: git and the files on disk;
 //! - [`py`]: the CPython text and `re` behaviour the output depends on;
 //! - [`consts`] and [`patterns`]: the Python's named constants and patterns.
 
 pub mod app;
+pub mod batch;
 pub mod cli;
 pub mod closure;
 pub mod consts;
 pub mod discover;
 pub mod error;
 pub mod hold;
+pub mod hooks;
+pub mod key;
 pub mod outcome;
 pub mod parity;
 pub mod patterns;
+pub mod prepare;
 pub mod printer;
 pub mod procs;
 pub mod py;
+pub mod record;
 pub mod repo;
 pub mod runner;
+pub mod scan;
 pub mod selftest;
 pub mod stop;
 mod template;
+pub mod timing;

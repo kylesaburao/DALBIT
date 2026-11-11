@@ -17,18 +17,24 @@ use crate::consts::{FAIL_EXIT, LIST_LINE};
 use crate::discover::{self, Suite};
 use crate::error::Error;
 use crate::hold::{self, HOLD_EXIT};
+use crate::hooks::{CacheHooks, Modes, done_extra};
 use crate::outcome::{Outcome, done_line};
 use crate::patterns::Patterns;
+use crate::prepare;
 use crate::printer::Printer;
 use crate::procs::Processes;
 use crate::repo::{self, Disk};
-use crate::runner::{ERROR_PREFIX, NoHooks, Run};
+use crate::runner::{ERROR_PREFIX, Run};
 use crate::selftest::{self, FULL_TAKER_MODE, TAKER_MODE};
 use crate::stop;
 use crate::template::fill;
+use crate::timing::{STAGE_LOCK, Timing};
 
 /// The git arguments of the tree a closure walk sees (which_suites.py `repo_tree`).
 const TREE_LISTING: [&str; 4] = ["ls-files", "--cached", "--others", "--exclude-standard"];
+/// Overrides the machine pool's path (`FULL_RUN_LOCK`), so a test of this binary never touches the machine's pool; the
+/// Python has no such override and never needs one.
+pub const POOL_FILE_ENV: &str = "MOONLIGHT_POOL_FILE";
 /// Why there is no closure when no manifest was given.
 const NO_MANIFEST: &str = "no --closures manifest was given";
 
@@ -140,12 +146,29 @@ fn run(args: &Args) -> Result<i32, Error> {
         return Ok(HOLD_EXIT);
     }
     let suites: Vec<Suite> = selected.into_iter().cloned().collect();
+    let timing = Arc::new(timing_for(args, suites.len()));
     let procs = Arc::new(Processes::new());
     let printer = Arc::new(Printer::new(suites.len()));
-    stop::trap(Arc::clone(&procs), Arc::clone(&printer)).map_err(|e| Error::io("trap the stop signals", e))?;
+    let on_stop = Arc::clone(&timing);
+    stop::trap(
+        Arc::clone(&procs),
+        Arc::clone(&printer),
+        Box::new(move |code| on_stop.done(code)),
+    )
+    .map_err(|e| Error::io("trap the stop signals", e))?;
+    timing.stage(STAGE_LOCK);
     let (_full_lock, env_added) = full_suite_lock(args)?;
-    let pool = Pool::new(FULL_RUN_LOCK, None, inherited_slots(env)).map_err(|e| Error::io("the machine pool", e))?;
-    let items = (0..suites.len()).map(|i| vec![i]).collect();
+    let pool_path = env(POOL_FILE_ENV).unwrap_or_else(|| FULL_RUN_LOCK.into());
+    let pool = Pool::new(pool_path, None, inherited_slots(env)).map_err(|e| Error::io("the machine pool", e))?;
+    let modes = Modes {
+        cache: args.cache && !args.no_cache,
+        known_red: args.known_red,
+    };
+    let (results, times) = prepare::stores(&root);
+    let keys = prepare::keys(&root, &suites, &manifest, modes);
+    let items = prepare::items(&suites, times.as_ref(), &patterns, &pool);
+    let head = if modes.cache { head_state(&root) } else { None };
+    let hooks = CacheHooks::new(&suites, keys, results, times, &timing, modes, &root, head);
     let run = Run {
         suites: &suites,
         pool: &pool,
@@ -153,16 +176,45 @@ fn run(args: &Args) -> Result<i32, Error> {
         printer: &printer,
         patterns: &patterns,
         env: env_added,
-        hooks: &NoHooks,
+        hooks: &hooks,
     };
     let outcomes = run.run(items);
-    let lines = [done_line(&outcomes, "")];
+    let lines = [done_line(&outcomes, &done_extra(&outcomes))];
     print_lines(&lines).map_err(|e| Error::io("stdout", e))?;
-    Ok(if outcomes.contains(&Outcome::Fail) {
+    let code = if outcomes.contains(&Outcome::Fail) {
         FAIL_EXIT
     } else {
         0
+    };
+    timing.done(code);
+    Ok(code)
+}
+
+/// The status and times files beside `--log`'s path; none (with a warning when they can't be written) otherwise.
+fn timing_for(args: &Args, suites: usize) -> Timing {
+    let Some(log) = &args.log else {
+        return Timing::none();
+    };
+    Timing::beside(log, suites).unwrap_or_else(|error| {
+        let _ = writeln!(
+            io::stderr(),
+            "{ERROR_PREFIX}no status or times file beside {}: {error}",
+            log.display()
+        );
+        Timing::none()
     })
+}
+
+/// The commit checked out and the paths that differ from it, for stored results' commit; `None` with a warning when
+/// git can't say.
+fn head_state(root: &Path) -> Option<(String, std::collections::BTreeSet<String>)> {
+    match repo::head(root).and_then(|head| Ok((head, repo::dirty_paths(root)?))) {
+        Ok(state) => Some(state),
+        Err(error) => {
+            let _ = writeln!(io::stderr(), "{ERROR_PREFIX}stored results name no commit: {error}");
+            None
+        }
+    }
 }
 
 /// The full-suite lock a run holds, if any, and the variables it adds to the suites' environment.
