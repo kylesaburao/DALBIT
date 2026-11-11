@@ -7,13 +7,13 @@ use crate::patterns::Patterns;
 use crate::py::re::{findall0, findall1, group, sub_first};
 use crate::py::text::{rstrip, split_whitespace, splitlines};
 
-/// The folder suites live under (`STUDIO`, run_suites.py).
+/// The folder suites live under (`STUDIO`, studio/gates/run_suites.py:69).
 pub const STUDIO: &str = "studio";
-/// The folder segment that marks a test (`TESTS_SEGMENT`, run_suites.py).
+/// The folder segment that marks a test (`TESTS_SEGMENT`, studio/gates/run_suites.py:70).
 const TESTS_SEGMENT: &str = "tests";
-/// A suite's file extensions (`SUITE_EXTS`, run_suites.py).
+/// A suite's file extensions (`SUITE_EXTS`, studio/gates/run_suites.py:71).
 const SUITE_EXTS: [&str; 3] = [".luau", ".sh", ".py"];
-/// The header's length in lines (`HEADER_LINES`, run_suites.py).
+/// The header's length in lines (`HEADER_LINES`, studio/gates/run_suites.py:72).
 const HEADER_LINES: usize = 60;
 /// What joins commands in a suite's command line.
 const AND_THEN: &str = "&&";

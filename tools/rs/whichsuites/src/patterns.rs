@@ -10,7 +10,7 @@ use crate::py::re::compile;
 
 /// The repo's top folders a path literal starts with (`REPO_TOPS`).
 const REPO_TOPS: &str = "(?:studio|docs|plans|tools)";
-/// The commands a suite header names (`TOOLS`, run_suites.py).
+/// The commands a suite header names (`TOOLS`, studio/gates/run_suites.py:90).
 const TOOLS: &str = "(?:luau|sh|python3)";
 
 /// The compiled patterns.
@@ -113,21 +113,21 @@ pub struct Patterns {
     /// `CLOSER_ONLY.match`.
     pub closer_only: Regex,
     // run_suites.py
-    /// `COMMENT_COMMAND.match`.
+    /// `COMMENT_COMMAND.match` (studio/gates/run_suites.py:91).
     pub comment_command: Regex,
-    /// `DOCSTRING_COMMAND.match`.
+    /// `DOCSTRING_COMMAND.match` (studio/gates/run_suites.py:92).
     pub docstring_command: Regex,
-    /// `INLINE_COMMAND`.
+    /// `INLINE_COMMAND` (studio/gates/run_suites.py:93).
     pub inline_command: Regex,
-    /// `CONTINUATION_PREFIX`.
+    /// `CONTINUATION_PREFIX` (studio/gates/run_suites.py:94).
     pub continuation_prefix: Regex,
-    /// `OPTIONAL_ARGS`.
+    /// `OPTIONAL_ARGS` (studio/gates/run_suites.py:95).
     pub optional_args: Regex,
-    /// `SCRIPT`.
+    /// `SCRIPT` (studio/gates/run_suites.py:96).
     pub script: Regex,
-    /// `PLAIN_LUAU.match`.
+    /// `PLAIN_LUAU.match` (studio/gates/run_suites.py:97).
     pub plain_luau: Regex,
-    /// `PLACEHOLDER`.
+    /// `PLACEHOLDER` (studio/gates/run_suites.py:73).
     pub placeholder: Regex,
     /// discover()'s inline pattern for the tests a shell script runs.
     pub wrapped_luau: Regex,
