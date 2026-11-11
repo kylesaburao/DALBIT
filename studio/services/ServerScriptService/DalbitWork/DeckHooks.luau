@@ -41,7 +41,10 @@
 --   DeckHooks.active(player) -> boolean   on a line chip's shift (the hall's; ECLIPSE's deck is not these calls')
 --   DeckHooks.may(player, role) -> boolean   WorkAccess's role lock: a player who may not work the role earns nothing. The line chip's
 --                                 role is WorkNames.Role.Dj ("Dj"), the roster role of its NPC (WorkRules.chips) and the key of
---                                 Kit.Profile.RoleLocks, so the DJ unlock and this agree
+--                                 Kit.Profile.RoleLocks, so the DJ unlock and this agree. Asked before Work attaches its shifts, it
+--                                 yields until the attach (woken by attachWork, no polling) for at most DeckHooks.AttachWaitSeconds,
+--                                 so a staff or pass holder is never refused by start-up order; false with a warn when the bound
+--                                 passes, or at once from a thread that cannot yield
 -- The hall claim (the binding system's; Work.server and Decks read it):
 --   DeckHooks.claimHall() -> () -> ()   the line chip's deck is the DJ line's: its NEXT, SKIP, pads, CROSSFADE and DROP off, the
 --                                 chip reading WorkConfig.JoinLine and its press going to the line handler; returns the unclaim
@@ -49,7 +52,7 @@
 --   DeckHooks.hallClaimed() -> boolean
 --   DeckHooks.Outcome             frozen { Completed, Forfeit, Left }
 -- Types: Handlers, HypeSeam, WorkSeam, Outcome.
--- State (the bound handlers, the attached decks and shift seam, the claim, the warn flags) lives in this module; its owner
+-- State (the bound handlers, the attached decks and shift seam, the threads waiting in may, the claim, the warn flags) lives in this module; its owner
 -- is Work.server for the attaches and detaches, and the binding system (DalbitMix) for bind, unbind, claim and unclaim.
 -- ModuleScript at ServerScriptService.DalbitWork.DeckHooks.
 export type Handlers = {
@@ -75,6 +78,16 @@ local DeckHooks = {
 	warn = function(message: string) -- where a refusal is said; a test swaps it
 		warn(message)
 	end,
+	-- the bound's timer and the waiters' wake (the task library, which plain luau lacks; a test swaps them)
+	delay = function(seconds: number, fn: () -> ())
+		task.delay(seconds, fn)
+	end,
+	wake = function(thread: thread, w: WorkSeam?)
+		task.defer(thread, w)
+	end,
+	-- Work.server attaches within its start-up, after the NPC, food and profile modules it waits on: this covers a slow
+	-- start, and a press asked that early still gets its answer rather than a refusal
+	AttachWaitSeconds = 30,
 	Outcome = table.freeze({ Completed = "Completed", Forfeit = "Forfeit", Left = "Left" }),
 }
 
@@ -85,6 +98,7 @@ local attached: HypeSeam? = nil
 local warned = false
 local work: WorkSeam? = nil
 local warnedWork: { [string]: boolean } = {} -- per call, until a shift seam attaches
+local waiting: { thread } = {} -- the threads in may waiting for a shift seam, woken by attachWork
 local warnedBound: { [string]: boolean } = {} -- per handler, until handlers bind
 local claim: number? = nil -- the claim in force
 local claims = 0 -- each claim's token
@@ -180,6 +194,11 @@ end
 function DeckHooks.attachWork(w: WorkSeam): () -> ()
 	work = w
 	table.clear(warnedWork)
+	local ready = table.clone(waiting)
+	table.clear(waiting)
+	for _, thread in ready do
+		DeckHooks.wake(thread, w)
+	end
 	return function()
 		if work == w then
 			work = nil
@@ -219,8 +238,36 @@ function DeckHooks.active(player: Player): boolean
 	return w ~= nil and w.active(player)
 end
 
+-- the shift seam, waiting for Work's attach (bounded, woken by attachWork) while none is attached; nil when the bound passes
+local function awaitSeam(): WorkSeam?
+	if work ~= nil then
+		return work
+	end
+	if not coroutine.isyieldable() then
+		return seam("may")
+	end
+	local thread = coroutine.running()
+	table.insert(waiting, thread)
+	DeckHooks.delay(DeckHooks.AttachWaitSeconds, function()
+		local at = table.find(waiting, thread)
+		if at ~= nil then -- else attachWork woke it already
+			table.remove(waiting, at)
+			DeckHooks.wake(thread, nil)
+		end
+	end)
+	local w: WorkSeam? = coroutine.yield()
+	if w == nil then
+		refuse(
+			warnedWork,
+			"may",
+			"waited " .. DeckHooks.AttachWaitSeconds .. " s and Work never attached its shifts; refused"
+		)
+	end
+	return w
+end
+
 function DeckHooks.may(player: Player, role: string): boolean
-	local w = seam("may")
+	local w = awaitSeam()
 	return w ~= nil and w.may(player, role)
 end
 
