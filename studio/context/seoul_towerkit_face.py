@@ -30,6 +30,8 @@ API
     face_section(spec, z, *, cuts=True) -> FaceSection: pure, from a seoul_towerkit_spec.TowerSpec. Valid for
         0 <= z <= spec.form.top (ValueError otherwise). A form has no gaps (GUST's junction storey is a block of its
         own), so a z no block covers raises ValueError too.
+    cuts_on(spec, block_index, face_index, z0, z1) -> tuple[Cut]: the spec's cuts overlapping z0..z1 that the
+        nearest-face rule (at each cut's overlap middle) gives that main face: what a tower passes to skin() for a span.
     slots_at(spec, block_index, face_index, z, *, cuts=True) -> list[(s0, s1)]: the slot spans along that main face's
         edge at z, measured from its first (CCW) point; [] on a chamfer face. ValueError when the block doesn't hold z.
     span_at(spec, block_index, z) -> (lo, hi): the span of the block holding z (the frustum rule).
@@ -174,21 +176,43 @@ def span_at(spec: SP.TowerSpec, block_index: int, z: float) -> Span:
     return (lo, min(b for b in bounds if b > lo))
 
 
-def _cut_spans(spec: SP.TowerSpec, z: float) -> dict[Tuple[int, int], list[Span]]:
-    """Each cut holding z, as a span along the edge at z of the main face nearest its midpoint, keyed (block, face)."""
+def _cut_faces(spec: SP.TowerSpec, z: float) -> list[Tuple[int, int, F.Point2, F.Point2, SP.Cut]]:
+    """Each cut holding z with the main face (of a block covering z) nearest its midpoint: (block, face, edge a,
+    edge b at z, cut). The one rule assigning a cut to a face (cuts_on, and the face query's own spans)."""
     edges = [(bi, fi, a, b) for bi in _block_indices(spec.form, z)
              for fi, ((a, b), kind) in enumerate(zip(_edges(spec.form.blocks[bi].outline_at(z)),
                                                     spec.form.blocks[bi].shape_at(z).kinds))
              if kind == F.FACE_MAIN]
-    out: dict[Tuple[int, int], list[Span]] = {}
+    out = []
     for cut in spec.cuts:
         if not cut.holds(z) or not edges:
             continue
         mid = _along(cut.a, cut.b, 0.5)
         bi, fi, a, b = min(edges, key=lambda e: _seg_dist(mid, e[2], e[3]))
-        u = _unit(_sub(b, a))
-        sa, sb = _dot(_sub(cut.a, a), u), _dot(_sub(cut.b, a), u)
-        out.setdefault((bi, fi), []).append((min(sa, sb), max(sa, sb)))
+        out.append((bi, fi, a, b, cut))
+    return out
+
+
+def cuts_on(spec: SP.TowerSpec, block_index: int, face_index: int, z0: float, z1: float) -> Tuple[SP.Cut, ...]:
+    """The spec's cuts overlapping the height range z0..z1 that belong to that main face, each judged by the
+    nearest-face rule at the middle of its overlap with the range: what a tower module passes to skin() for the span
+    z0..z1, so the skin and the face query cut the same slots (a cut shorter than the span is still found)."""
+    out = []
+    for cut in spec.cuts:
+        lo, hi = max(cut.z0, z0), min(cut.z1, z1)
+        if hi <= lo:
+            continue
+        zm = (lo + hi) / 2
+        if any(c is cut and (bi, fi) == (block_index, face_index) for bi, fi, _a, _b, c in _cut_faces(spec, zm)):
+            out.append(cut)
+    return tuple(out)
+
+
+def _cut_spans(spec: SP.TowerSpec, z: float) -> dict[Tuple[int, int], list[Span]]:
+    """Each cut holding z, as a span along the edge at z of the main face nearest its midpoint, keyed (block, face)."""
+    out: dict[Tuple[int, int], list[Span]] = {}
+    for bi, fi, a, b, cut in _cut_faces(spec, z):
+        out.setdefault((bi, fi), []).append(F.edge_span(a, b, cut.a, cut.b))
     return out
 
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The shared tower kit's form (studio/context/seoul_towerkit_form.py): chamfered outlines, blocks, faces, the form's
-covering rule and its checks. Run from the repo root:
+covering rule, its checks, and the placement against the drum on the plan core's real ctx. Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_form_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
 import math
+import runpy
 import sys
 from pathlib import Path
 
@@ -12,6 +13,11 @@ CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
+import seoul_towers_drum_line as DL  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
+from seoul_towers_values import SET  # noqa: E402
+
+PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 
 TOL = 1e-9
 CENTRE = (100.0, -40.0)   # an arbitrary plan centre
@@ -20,6 +26,12 @@ SHARE = 0.15              # a test chamfer share (GUST's)
 TURN = 30.0               # a test turn
 Z0, Z1, Z2 = 0.0, 680.0, 1340.0
 PROBE = 1.0               # studs: a probe this far along an outward normal lies outside
+FACING = 90.0             # degrees: a kit block's turn less its bearing puts its local +y along the bearing
+NEAR = 0.05               # studs: a placement reproduces a probe's recorded centre this close
+# b2's collar probe (brief 60 item 6, GUST 560x430 on the loft's code chamfer and camber, the slide recomputed at the
+# placed radius): its recorded centres, the collar at the drum and the shaft at the drum (the latter b1's figure)
+PROBE_COLLAR = (1459.307, 232.89)
+PROBE_SHAFT = (1471.81, 211.234)
 
 
 def inside(points, p):
@@ -126,18 +138,104 @@ def check_checks():
     return good and all(caught), f"checks pass a good form and catch each bad one {caught}"
 
 
-def check_place_stub():
-    """Catches place returning a made-up centre before it is implemented."""
-    try:
-        F.place(None, two_blocks(), 0.0, "collar")
-    except NotImplementedError:
-        return True, "place raises NotImplementedError until implemented"
-    return False, "place returned without an implementation"
+def make_ctx():
+    objects, constants, _ = PLAN["load_archive"]()
+    return PLAN["Ctx"](objects, constants)
+
+
+def probe_form(b):
+    """GUST's block 1 as the probe built it: the loft's chamfered rectangle with its camber (GUST's spec), D radial
+    and W along the drum, u toward ctx.root (the loft's TO_ROOT axes on bearing b)."""
+    spec = TL.DESIGN_SPECS[V.TOWER_GUST]
+    halves = {TL.PU: D / 2, TL.MU: D / 2, TL.PV: W / 2, TL.MV: W / 2}
+    yaw = math.radians(b + TL.HALF_TURN)
+    d, n = (math.cos(yaw), math.sin(yaw)), (-math.sin(yaw), math.cos(yaw))
+    pts = [(u * d[0] + v * n[0], u * d[1] + v * n[1]) for u, v in TL.chamfer_points(spec, halves)]
+    sh = F.shape(pts)
+    return F.Form((F.Block(sh, sh, Z0, Z1),))
+
+
+def kit_form(w, d, share):
+    """A kit block about the origin, its local -y face toward the drum on bearing b (local +y along the bearing)."""
+    def build(b):
+        sh = F.chamfered((0.0, 0.0), w, d, share, b - FACING)
+        return F.Form((F.Block(sh, sh, Z0, Z1),))
+    return build
+
+
+def check_place_probe(ctx):
+    """Catches a placement or slide that doesn't reproduce the probe: the wrong outline meeting, a capped search, the
+    slide measured on the wrong radius."""
+    collar, bc = F.place_on_pad(ctx, V.TOWER_GUST, probe_form, F.MEETS_COLLAR)
+    shaft, bs = F.place_on_pad(ctx, V.TOWER_GUST, probe_form, F.MEETS_SHAFT)
+    ok = math.dist(collar, PROBE_COLLAR) <= NEAR and math.dist(shaft, PROBE_SHAFT) <= NEAR
+    ok = ok and abs(F.bearing(ctx, V.TOWER_GUST, math.dist(collar, (ctx.root.x, ctx.root.y))) - bc) < 1e-6
+    return ok, ("place_on_pad reproduces the probe's GUST: collar (%.3f, %.3f) bearing %.3f, shaft (%.3f, %.3f) "
+                "bearing %.3f" % (collar[0], collar[1], bc, shaft[0], shaft[1], bs))
+
+
+def clearance_at(ctx, form, centre, meets):
+    drum = DL.outer_line(ctx)
+    return min(DL.clearance([(centre[0] + p[0], centre[1] + p[1]) for p in o], drum)
+               for o in F.meeting_outlines(form, meets))
+
+
+def check_place_clears_by_set(ctx):
+    """Catches a collar placed short of SET or standing further off than the bisection's tolerance."""
+    out = []
+    for key, build in ((V.TOWER_GUST, kit_form(W, D, SHARE)), (V.TOWER_NEEDLE, kit_form(550.0, 550.0, SHARE)),
+                       (V.TOWER_SKYGATE, kit_form(565.0, 395.0, 0.0))):
+        centre, b = F.place_on_pad(ctx, key, build, F.MEETS_COLLAR)
+        out.append(clearance_at(ctx, build(b), centre, F.MEETS_COLLAR))
+    ok = all(SET <= c <= SET + F.PLACE_TOL for c in out)
+    return ok, "each collar clears the drum by SET, not more: %s (SET %r)" % (["%.5f" % c for c in out], SET)
+
+
+def check_shaft_closer(ctx):
+    """Catches MEETS_SHAFT and MEETS_COLLAR measuring the same outline: on one bearing, a face square to it stands
+    COLLAR_PROUD nearer with the shaft meeting."""
+    build = kit_form(W, D, SHARE)
+    _, b = F.place_on_pad(ctx, V.TOWER_GUST, build, F.MEETS_COLLAR)
+    root = (ctx.root.x, ctx.root.y)
+    rc = math.dist(F.place(ctx, build(b), b, F.MEETS_COLLAR), root)
+    rs = math.dist(F.place(ctx, build(b), b, F.MEETS_SHAFT), root)
+    return abs(rc - rs - V.COLLAR_PROUD) <= 2 * F.PLACE_TOL, "the shaft sits %.4f nearer (COLLAR_PROUD %r)" % (
+        rc - rs, V.COLLAR_PROUD)
+
+
+def check_camber_gap(ctx):
+    """Records why the kit's flat block isn't the probe's centre: the loft's camber bows the drum face's middle out,
+    4 t (1 - t) CAMBER of its half length at the middle facet's ends (t = 3/7, 4/7 of 7 facets)."""
+    spec = TL.DESIGN_SPECS[V.TOWER_GUST]
+    edges = spec["face_edges"]
+    t = (edges // 2) / edges
+    face = (1 - spec["chamfer"]) * W      # the drum face: W less a chamfer's share of each half side
+    bow = 4 * t * (1 - t) * TL.CAMBER * face / 2
+    _, b = F.place_on_pad(ctx, V.TOWER_GUST, probe_form, F.MEETS_COLLAR)
+    root = (ctx.root.x, ctx.root.y)
+    gap = (math.dist(F.place(ctx, probe_form(b), b, F.MEETS_COLLAR), root)
+           - math.dist(F.place(ctx, kit_form(W, D, SHARE)(b), b, F.MEETS_COLLAR), root))
+    return abs(gap - bow) <= 2 * F.PLACE_TOL, "the probe's camber puts it %.4f further out (the bow %.4f)" % (gap, bow)
+
+
+def check_place_refuses():
+    """Catches an unknown meets accepted or a form with nothing at grade placed."""
+    sh = F.chamfered(CENTRE, W, D, SHARE, 0)
+    raised = 0
+    for form, meets in ((F.Form((F.Block(sh, sh, Z0, Z1),)), "neither"),
+                        (F.Form((F.Block(sh, sh, Z1, Z2),)), F.MEETS_COLLAR)):
+        try:
+            F.meeting_outlines(form, meets)
+        except ValueError:
+            raised += 1
+    return raised == 2, "an unknown meets and a form with no outline at grade are refused (%d of 2)" % raised
 
 
 def main():
     results = [check_chamfered(), check_square_and_octagon(), check_covering(), check_frustum(), check_faces(),
-               check_checks(), check_place_stub()]
+               check_checks(), check_place_refuses()]
+    ctx = make_ctx()
+    results += [check_place_probe(ctx), check_place_clears_by_set(ctx), check_shaft_closer(ctx), check_camber_gap(ctx)]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
