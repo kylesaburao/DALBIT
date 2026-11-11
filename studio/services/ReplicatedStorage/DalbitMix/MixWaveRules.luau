@@ -1,6 +1,6 @@
 --!strict
 -- MixWaveRules: the arithmetic of the DJ panel's waveforms, overview, level meters and phase meter, pure (values passed in, no
--- Roblox API); requires MixBeat and MixConfig. MixWave (the client glue) draws what these return. Every window number is
+-- Roblox API); requires MixBeat, MixConfig and MixJudge (the grid gap). MixWave (the client glue) draws what these return. Every window number is
 -- MixConfig.Wave; the HIGH colour is passed in (Kit.Display.Led), LOW and MID are MixConfig.Wave.Colors.
 -- docs/detail-notes/61/dj-workflow.md "The waveform", brief 61 items 116 and 117.
 --   barSeconds()                          -- WindowSeconds / WindowBars: the song time one bar spans (the curves' 0.25 s hop)
@@ -43,7 +43,6 @@ export type Side = { track: MixBeat.Track, pos: number, bpm: number }
 export type PhaseOffset = { beats: number, ms: number }
 
 local MS = 1000
-local SECONDS_PER_MINUTE = 60
 local Wave = MixConfig.Wave
 
 -- The panel's own drawing numbers; they follow the boards (docs/detail-notes/61/dj-ui/Main and Metrics).
@@ -179,7 +178,9 @@ end
 function MixWaveRules.phaseOffset(incoming: Side, other: Side): PhaseOffset
 	local multiplier = MixJudge.nearestMultiplier(incoming.bpm, other.bpm)
 	local gap, beatSeconds = MixJudge.gridGap(incoming, other, multiplier)
-	local beats = -gap -- the judge's gap is the incoming grid ahead of the other's; the meter reads how far it is behind
+	-- from the incoming deck's tempo up the judge's gap is the incoming grid ahead of the other's, the meter's sign the reverse;
+	-- below it the two read the other grid ahead of the incoming one, the same
+	local beats = if multiplier >= 1 then -gap else gap
 	return { beats = beats, ms = beats * beatSeconds * MS }
 end
 
