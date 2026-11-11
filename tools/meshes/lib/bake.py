@@ -73,7 +73,8 @@ def ensure_uv(obj):
 def _target_nodes(obj, image):
     """An image node in each of the object's materials, active, as the bake target. Returns the nodes."""
     made = []
-    for mat in obj.data.materials:
+    for i, mat in enumerate(obj.data.materials):
+        assert mat is not None, "%s: material slot %d is empty, so its faces would bake black" % (obj.name, i)
         nodes = mat.node_tree.nodes
         n = nodes.new("ShaderNodeTexImage")
         n.image = image
@@ -119,7 +120,7 @@ def _restore(undo):
 
 
 def _bake_one(obj, kind, size, directory, high=None):
-    name = map_name(obj.name, kind)
+    name = map_name(obj.get("map_prefix", obj.name), kind)  # a mesh shared by several items names each item's maps by its map_prefix
     img = bpy.data.images.new(name, size, size, alpha=False)
     img.colorspace_settings.name = "sRGB" if kind == ctxmod.MAP_COLOR else NON_COLOR
     nodes = _target_nodes(obj, img)
