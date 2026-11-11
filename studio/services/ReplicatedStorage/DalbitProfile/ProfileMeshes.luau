@@ -1,0 +1,108 @@
+--!strict
+-- ProfileMeshes: the Roblox side of the cosmetics' meshes. It builds an item's template from CatalogueMeshes at run time
+-- (AssetService:CreateMeshPartAsync for each mesh, AssetService:CreateSurfaceAppearanceAsync for its maps) and holds
+-- this machine's one session cache of them (ProfileMeshCache), so the server and each client build an item's template
+-- once and ProfileParts clones it for every use.
+--
+--   ProfileMeshes.session() -> Cache<Template>   the machine's cache (the same one every call): get(id) is the item's
+--                                                template when it is ready, else nil (the parts version is built), and
+--                                                the first get for an id starts the build; fault(id, reason) warns
+--                                                once per item; onReady(fn) calls fn(id) when an item's template becomes ready
+--                                                and returns the function that stops the calls
+--   ProfileMeshes.build(meshes) -> { MeshPart }  a template's parts, one per mesh in order, each unparented with its
+--                                                SurfaceAppearance when it has maps; yields; errors (after destroying
+--                                                what it made) when any create call fails
+-- Types: Template (the item's meshes and their MeshParts, parallel), Source (the cache's type).
+-- Creation yields, so nothing waits on it: an item built before its template is ready is the parts version and stays
+-- so; items worn, shown or set down after that use the meshes; the boutique and vitrine rebuild a Model on onReady, and a
+-- MOON shop card builds its preview from the meshes the next time it is drawn. An item with no CatalogueMeshes entry is silent; an
+-- entry whose ids are not all set, or whose build fails, shows its parts version with one warning per item.
+-- Values: the map kinds' CreateSurfaceAppearanceAsync keys are in MAP_KEYS. Owner: the profile (mb1). Pure parts:
+-- ProfileMeshRules and ProfileMeshCache. Offline test: none (Roblox calls only; the Studio play run checks them).
+-- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileMeshes. Mirror of
+-- studio/services/ReplicatedStorage/DalbitProfile/ProfileMeshes.luau in the project folder.
+local AssetService = game:GetService("AssetService")
+
+local CatalogueMeshes = require("./CatalogueMeshes")
+local ProfileMeshCache = require("./ProfileMeshCache")
+
+local ProfileMeshes = {}
+
+type Mesh = CatalogueMeshes.Mesh
+export type Template = { meshes: { Mesh }, parts: { MeshPart } }
+export type Source = ProfileMeshCache.Cache<Template>
+
+local MAP_KEYS: { [string]: string } = table.freeze({
+	color = "ColorMap",
+	normal = "NormalMap",
+	roughness = "RoughnessMap",
+	metalness = "MetalnessMap",
+})
+
+local function createPart(m: Mesh): MeshPart
+	local uri = m.mesh
+	if uri == nil then
+		error(m.name .. " has no mesh id")
+	end
+	local part = AssetService:CreateMeshPartAsync(Content.fromUri(uri))
+	local maps: { [string]: Content } = {}
+	for kind, key in MAP_KEYS do
+		local map = (m.maps :: { [string]: string })[kind]
+		if map ~= nil then
+			maps[key] = Content.fromUri(map)
+		end
+	end
+	if next(maps) ~= nil then
+		local ok, appearance = pcall(AssetService.CreateSurfaceAppearanceAsync, AssetService, maps)
+		if not ok then
+			part:Destroy()
+			error(m.name .. " surface appearance: " .. tostring(appearance))
+		end
+		(appearance :: SurfaceAppearance).Parent = part
+	end
+	return part
+end
+
+function ProfileMeshes.build(meshes: { Mesh }): { MeshPart }
+	local made: { MeshPart } = {}
+	for _, m in meshes do
+		local ok, part = pcall(createPart, m)
+		if not ok then
+			for _, p in made do
+				p:Destroy()
+			end
+			error(tostring(part), 0)
+		end
+		table.insert(made, part :: MeshPart)
+	end
+	return made
+end
+
+local session: Source = ProfileMeshCache.new({
+	list = function(id: string): ({ Mesh }?, string?)
+		local entry = CatalogueMeshes.Items[id]
+		if entry == nil then
+			return nil, nil
+		end
+		local meshes = CatalogueMeshes.complete(id)
+		if meshes == nil then
+			return nil, "its mesh or map ids are not all set"
+		end
+		return meshes, nil
+	end,
+	create = function(_id: string, meshes: { Mesh }): Template
+		return { meshes = meshes, parts = ProfileMeshes.build(meshes) }
+	end,
+	spawn = function(fn: () -> ())
+		task.spawn(fn)
+	end,
+	warn = function(message: string)
+		warn(message)
+	end,
+})
+
+function ProfileMeshes.session(): Source
+	return session
+end
+
+return table.freeze(ProfileMeshes)

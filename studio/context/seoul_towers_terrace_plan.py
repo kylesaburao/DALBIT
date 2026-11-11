@@ -40,10 +40,12 @@ API (plan studs; led a Ledge)
         (0-based, the face's order), t along it, n out, lane its CLEAR_PRIMARY wide path across the bays to the walk
     door_row(spot) -> the Terraces row's door {x, y, tx, ty, nx, ny, width, z0, z1, facet, cut}: cut the skin's world
         rect {ax, ay, bx, by, z0, z1}: the opening and its frame (the jambs FIN2_W each side, the head HEAD_H over)
-    features(led, spots, keep) -> {trees, benches, bollards, beds}: trees [(p, t)] every TREE_STEP along the bays'
-        middle with the first door midway between two; benches [(p, t, n)] in BENCHES_MAX gaps at most, BENCHES_MIN at
-        least, each CLEAR_AISLE or more off the skin's glass (glass_line) and FLOAT_GAP off the face; bollards [p] in
-        the other gaps; beds [quad] filling each facet's bays round them
+    features(led, spots, keep) -> {trees, benches, bollards, beds}: trees [(p, t)] at one even spacing along the bays'
+        middle with the first door midway between two, the first of TREE_STEP and then SET further each way within
+        TREE_MIN..TREE_MAX that puts no tree inside the row on a facet corner, in a door's lane or in a keep-out (only
+        an end tree, within END_CLEAR of an end cut, drops; ValueError when none does); benches [(p, t, n)] in
+        BENCHES_MAX gaps at most, BENCHES_MIN at least, each CLEAR_AISLE or more off the skin's glass (glass_line) and
+        FLOAT_GAP off the face; bollards [p] in the other gaps; beds [quad] filling each facet's bays round them
     glass_line(led) -> polygon: the skin's glass, the face moved the kit's GLASS_SET in
     footprints(fe) -> [(kind, polygon)]
     ledge_of(ctx, tower, plan) -> Ledge: the tower's ledge: z the joint's terrace z (seoul_towers_joint's T_Z), the
@@ -100,8 +102,8 @@ TRIM = GUARD_W + PLANTER_BAND            # the bands' pieces stop this far from 
 RIG_GAP = GUARD_W                        # answer 117: clear round a rig envelope, too narrow for a player to pass
 NEAR_MARGIN = 1e-6                       # chain_runs measures a sample within half and this of a keep-out's box
 SHRUB_H = GUARD_H - PLANTER_H            # the planting's foliage over its planter: level with the guard's rail
-TREE_STEP = 35.0                         # answer 107: a small tree every 30 to 40 studs (the middle)
-TREE_MIN, TREE_MAX = 30.0, 40.0          # answer 107's range, for the checks
+TREE_STEP = 35.0                         # answer 107: a small tree every 30 to 40 studs (the middle, tried first)
+TREE_MIN, TREE_MAX = 30.0, 40.0          # answer 107's range: the spacings the trees try, and the checks
 BENCHES_MIN, BENCHES_MAX = 4, 6          # answer 107
 WALK_KERB = (BAYS_W - TREE_POT) / 2     # the bays' standing pieces stop this short of the walk: a tree's pot centred
                                          # in the bays, the benches' fronts and the bollards' faces on its line
@@ -324,16 +326,40 @@ def _fits(led, poly, blocks):
     return in_bays and all(led.kept(p, TRIM + END_CLEAR) for p in poly) and clear_of(poly, blocks)
 
 
-def _trees(led, mid, s_door, blocks):
+def _tree_steps():
+    """The even spacings a tree row tries: TREE_STEP, then SET further each way within TREE_MIN..TREE_MAX."""
+    out = [TREE_STEP]
+    for i in range(1, int(max(TREE_MAX - TREE_STEP, TREE_STEP - TREE_MIN) / SET + 0.5) + 1):
+        out += [s for s in (TREE_STEP + i * SET, TREE_STEP - i * SET) if TREE_MIN - SET / 2 <= s <= TREE_MAX + SET / 2]
+    return [min(max(s, TREE_MIN), TREE_MAX) for s in out]
+
+
+def _tree_row(led, mid, s_door, step, blocks):
+    """The trees step apart along the bays' middle mid with door 1 (at s_door) midway between two: [(s, p, t)], or None
+    when a tree inside the row can't stand (a facet corner, a door's lane, a rig keep-out) or either tree beside door 1
+    can't. Only an end tree drops: one within END_CLEAR of an end cut."""
     trees = []
-    k = -math.floor(s_door / TREE_STEP + 0.5)
-    while s_door + (k + 0.5) * TREE_STEP <= mid.length:
-        p, _, t = mid.point(s_door + (k + 0.5) * TREE_STEP)
+    k = -math.floor(s_door / step + 0.5)
+    while s_door + (k + 0.5) * step <= mid.length:
+        s = s_door + (k + 0.5) * step
+        p, _, t = mid.point(s)
         foot = _rect(p, t, (-t[1], t[0]), -TREE_POT / 2, TREE_POT / 2, -TREE_POT / 2, TREE_POT / 2)
         if _fits(led, foot, blocks):
-            trees.append((s_door + (k + 0.5) * TREE_STEP, p, t))
+            trees.append((s, p, t))
+        elif k in (-1, 0) or all(led.kept(q, TRIM + END_CLEAR) for q in foot):
+            return None
         k += 1
     return trees
+
+
+def _trees(led, mid, s_door, blocks):
+    """Answer 107's trees: the first even spacing of _tree_steps whose row (_tree_row) stands."""
+    for step in _tree_steps():
+        row = _tree_row(led, mid, s_door, step, blocks)
+        if row is not None:
+            return row
+    raise ValueError(f"seoul_towers_terrace_plan: {led.key}'s terrace has no even tree spacing in {TREE_MIN} to "
+                     f"{TREE_MAX} with door 1 midway between two trees and no tree inside the row dropped")
 
 
 def features(led, spots, keep):

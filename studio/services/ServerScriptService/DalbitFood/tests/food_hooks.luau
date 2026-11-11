@@ -80,7 +80,7 @@ type Options = {
 }
 
 -- what the stand-ins record: the reasons the player was told, Setting's ordered and release calls
-type Seen = { told: { string }, ordered: number, released: number }
+type Seen = { told: { string }, orders: { { any } }, ordered: number, released: number }
 
 local function seatedAt(key: string?, seat: any): (any) -> (string?, any)
 	return function()
@@ -143,7 +143,7 @@ end
 -- the hooks installed over stand-ins, with the real FoodMeals as their meals (openOf); returns the hooks, the shared
 -- state, what the stand-ins saw and the FoodHooks (its sendGift)
 local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.FoodHooks)
-	local seen: Seen = { told = {}, ordered = 0, released = 0 }
+	local seen: Seen = { told = {}, orders = {}, ordered = 0, released = 0 }
 	local MenuServer = { hooks = {} :: any }
 	local Kit = {
 		Food = {
@@ -227,6 +227,11 @@ local function installed(o: Options): (any, FoodState.State, Seen, FoodHooks.Foo
 				return nil
 			end,
 		},
+		orderEvent = {
+			Fire = function(_self, player, key)
+				table.insert(seen.orders, { player, key })
+			end,
+		},
 		mealEvent = {
 			Parent = {
 				FindFirstChild = function()
@@ -256,6 +261,9 @@ test("an order the kitchen takes: true, nothing told", function()
 	local hooks, _, seen = installed(options())
 	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), true, "taken")
 	eq(#seen.told, 0, "nothing told")
+	eq(#seen.orders, 1, "OrderPlaced fired once")
+	eq(seen.orders[1][1], PLAYER, "OrderPlaced player")
+	eq(seen.orders[1][2], KEY, "OrderPlaced tableKey")
 end)
 
 test("no kitchen running: false, NoKitchen told", function()
@@ -265,6 +273,7 @@ test("no kitchen running: false, NoKitchen told", function()
 	local hooks, _, seen = installed(o)
 	eq(hooks.onOrder(PLAYER, KEY, { a = 1 }), false, "not taken")
 	eq(seen.told[1], FoodNotice.REASON.NoKitchen, "told NoKitchen")
+	eq(#seen.orders, 0, "no OrderPlaced for a refused order")
 	eq(#said, 1, "warned once")
 end)
 

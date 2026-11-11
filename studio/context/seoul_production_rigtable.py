@@ -44,9 +44,10 @@ DROPPED_BEAMS = frozenset(RIG_ID % (Role.COLLECTOR, n) for n in (1, 3))
 TOWER_NEEDLE = "Needle"
 TOWER_SKY_GATE = "SkyGate"
 # The members that stand exposed in front of a tower's glass, which steps behind them: SKY GATE's two columns and its
-# collecting beam (answers 117, 137), NEEDLE's two columns (answer 118). Each id -> that tower's key.
-EXPOSED = {RIG_ID % (Role.MEGACOLUMN, 1): TOWER_NEEDLE, RIG_ID % (Role.MEGACOLUMN, 2): TOWER_NEEDLE,
-           RIG_ID % (Role.MEGACOLUMN, 3): TOWER_SKY_GATE, RIG_ID % (Role.MEGACOLUMN, 4): TOWER_SKY_GATE,
+# collecting beam (answers 117, 137). NEEDLE's two columns (megacolumns 001 and 002) are housed in stone, in its
+# collar from the street to 67 and in its drum-side fin above (brief 60), so neither stands exposed. Each id -> that
+# tower's key.
+EXPOSED = {RIG_ID % (Role.MEGACOLUMN, 3): TOWER_SKY_GATE, RIG_ID % (Role.MEGACOLUMN, 4): TOWER_SKY_GATE,
            RIG_ID % (Role.COLLECTOR, 2): TOWER_SKY_GATE}
 EXPOSED_KEY = "Exposed"   # rig_envelopes' field on an exposed member's envelopes
 # The ring hangers beyond the archive's three primary hangers (answer 139: every ring hangs from the spines), "house.

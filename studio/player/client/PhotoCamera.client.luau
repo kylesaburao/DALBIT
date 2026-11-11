@@ -43,6 +43,9 @@
 -- (moving under TapSlop, within TapTime) shows or hides the overlay; the mouse pointer shows only with it. Sizes are px
 -- at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
 -- MinScale..MaxScale: SettingsRules.scale, the HUDs' one scale).
+-- The extras (PhotoExtras, PhotoExtrasRules): under the controls row, a FILTER row (six looks, each a camera effect) and a
+-- FRAME row (four frames, and a STAMP chip), for the PHOTO EXTRAS pass; the frame and the stamp are drawn in a layer of
+-- this GUI outside the overlay, so they stay in the shot when the overlay is hidden.
 -- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay; the
 -- names: PhotoNames (Attr the Configuration's attributes, Prop the properties followed), Kit.Display's HudLook.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
@@ -71,6 +74,7 @@ local config = folder:WaitForChild(PlayerNames.Config.PhotoMode)
 local display = ReplicatedStorage:WaitForChild(PLACE.Display)
 local PhotoRules = require("./PhotoRules")
 local PhotoHold = require("./PhotoHold")
+local PhotoExtras = require("./PhotoExtras")
 local SettingsRules = require("./SettingsRules")
 local EdgeSlot = require("./EdgeSlot")
 local HudText = require("./HudText")
@@ -158,6 +162,7 @@ local TOP: PhotoRules.PlateSizes = table.freeze({
 	lineGap = ROW_GAP,
 	keyCap = LINE.keyCap,
 	label = LINE.label,
+	extraRows = PhotoExtras.rowCount,
 })
 -- the marks the hints are written with, and the hints' lines (PhotoRules.hints of Kit's text)
 local MARKS: PhotoRules.Marks =
@@ -398,7 +403,7 @@ end)
 -- the rule under the controls row, as wide as the row (a fixed width, so no part of the plate is sized by the plate)
 local topRule = HudLines.rule(topPlate)
 topRule.Size = UDim2.fromOffset(PhotoRules.stack(barWidths, SECTION_GAP, 0), HAIRLINE)
-topRule.LayoutOrder = 2
+topRule.LayoutOrder = 2 + PhotoExtras.rowCount
 
 -- A hint (PhotoRules.hints' lines): its lines RowGap apart, each PhotoRules.lineHeights tall, each line's units
 -- SectionGap apart with a vertical rule between, a unit's key caps (HudChips.key), gesture word (Primary) and action
@@ -436,8 +441,22 @@ local function hint(parent: Instance, lines: { { PhotoRules.Hint } })
 end
 local keysHeight = PhotoRules.stack(PhotoRules.lineHeights(KEYS_LINES, LINE), ROW_GAP, 0)
 local keysHint = box(topPlate, Names.Inst.Hint, UDim2.fromOffset(0, keysHeight), Enum.AutomaticSize.X)
-keysHint.LayoutOrder = 3
+keysHint.LayoutOrder = 3 + PhotoExtras.rowCount
 hint(keysHint, KEYS_LINES)
+-- the extras' rows (FILTER, FRAME) under the controls row, and the shot layer holding the frame and the stamp in gui,
+-- which hiding the overlay and the HUD leave on
+local extras = PhotoExtras.new({
+	player = player,
+	config = config,
+	display = display,
+	loadingName = PLACE.DisplayLoading,
+	plate = topPlate,
+	firstOrder = 2,
+	gui = gui,
+	rowHeight = CONTROL_H,
+	rowGap = ROW_GAP,
+	controlSize = CONTROL,
+})
 
 -- on touch, at the bottom right: UP over DOWN (FlyKeyWidth wide) on a plate, the touch hint on a plate under it
 local flyPad, padScale = holder(Names.Inst.Fly, Vector2.new(1, 1), Enum.HorizontalAlignment.Right)
@@ -488,6 +507,7 @@ local function place()
 	end
 	local margin = cfg(A.ScreenMargin) * s
 	topScale.Scale, padScale.Scale = s, s
+	extras.scale(s)
 	top.Position = UDim2.new(0.5, 0, 0, margin)
 	flyPad.Position = UDim2.new(1, -margin, 1, -margin)
 end
@@ -641,6 +661,7 @@ enter = function()
 	fov = math.clamp(math.round(camera.FieldOfView), cfg(A.FovMin), cfg(A.FovMax))
 	speed = cfg(A.Speed)
 	camera.CameraType = Enum.CameraType.Scriptable
+	extras.enter(camera)
 	cameraWatch = camera:GetPropertyChangedSignal(PROP.CameraType):Connect(function()
 		if camera.CameraType ~= Enum.CameraType.Scriptable then
 			leave(false)
@@ -685,6 +706,7 @@ leave = function(restoreCamera: boolean)
 		cameraWatch = nil
 	end
 	drag = nil
+	extras.leave()
 	table.clear(flying)
 	lit(upKey, false)
 	lit(downKey, false)

@@ -40,7 +40,9 @@
 -- (ReportGap); nil when it ends), and DanceSession tells each dance's start and end (its dancing effect). While either
 -- plays the server sets the character attribute Kit.Food.Tools.StowFoodAttribute true, and clears it when neither
 -- does, at death, a new character or leaving: DalbitFood puts a food tool away meanwhile (drinks stay in hand); this
--- script never touches tools. CHEERS TO ALL (Kit.Emotes.CheersEmote) asks first (Cheers, Kit.Emotes.RemoteCheers): with
+-- script never touches tools. The same dancing effect sets the boolean character attribute N.State.DancingAttribute true while a
+-- dance plays and false when it ends, is replaced or the player is gone; an emote never sets it.
+-- CHEERS TO ALL (Kit.Emotes.CheersEmote) asks first (Cheers, Kit.Emotes.RemoteCheers): with
 -- a drink out (the character's Kit.Food.Eat.HeldKindAttribute, a kind of ReplicatedStorage.DalbitFood's Hand.DRINKS)
 -- the server starts the food's toast (Eat.toast, ServerScriptService.DalbitFood.Eat, found by FoodNames), which raises
 -- the real glass, and replies EmoteNames.Cheers.Glass; else, or when the toast is refused or fails (warned once), or
@@ -295,6 +297,18 @@ local stow = EmoteFood.tracker(function(player: Player, on: boolean)
 	character:SetAttribute(STOW_FOOD, if on then true else nil)
 end)
 
+-- N.State.DancingAttribute on the character: true while a dance (not an emote) plays, false when it ends
+local function markDancing(player: Player, on: boolean)
+	local character = player.Character
+	if character == nil then
+		if on then
+			warnOnce("a dance began for a player with no character, so no Dancing attribute is set")
+		end
+		return
+	end
+	character:SetAttribute(N.State.DancingAttribute, on)
+end
+
 session = DanceSession.new({
 	sticks = sticks,
 	offer = offer,
@@ -304,6 +318,7 @@ session = DanceSession.new({
 	end,
 	dancing = function(player: Player, on: boolean)
 		stow:dance(player, on)
+		markDancing(player, on)
 	end,
 })
 

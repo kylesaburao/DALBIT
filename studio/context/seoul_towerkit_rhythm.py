@@ -13,6 +13,11 @@ API
     PIER_W, PITCH: the pier width and the slot pitch.
     slots(face_len) -> list[(s0, s1)]: the slot spans along the face, in order.
     end_pier(face_len) -> float: the width of each end pier (face_len / 2 when there are no slots).
+    kept_piers(count, keep_every) -> tuple[bool, ...]: which of a face's count piers (the end piers included, so a run
+        of n slots has n + 1, in order along the face) stand through a zone that keeps every keep_every-th pier: pier
+        k when min(k, count - 1 - k) is a multiple of keep_every, so the end piers always stand and the run is
+        symmetric on the face (keep_every 2: openings of 2, 3, 2 slots on 7 slots, 2, 1, 2 on 5). The skin and the
+        face query both read it. ValueError when keep_every is under 1.
 
 The suite: python3 studio/context/tests/seoul_towerkit_rhythm_test.py
 """
@@ -50,3 +55,10 @@ def end_pier(face_len: float) -> float:
         return face_len / 2
     run = n * V.SLOT_W + (n - 1) * PIER_W
     return (face_len - run) / 2
+
+
+def kept_piers(count: int, keep_every: int) -> tuple[bool, ...]:
+    """Which of count piers stand through a zone keeping every keep_every-th pier (module docstring)."""
+    if keep_every < 1:
+        raise ValueError("seoul_towerkit_rhythm.kept_piers: keep_every %r is under 1" % keep_every)
+    return tuple(min(k, count - 1 - k) % keep_every == 0 for k in range(count))

@@ -18,6 +18,9 @@
 -- and Enabled is written only when it changes. Every Kit.Seats.Tick seconds the script looks only at the roots
 -- themselves, for a swap (below).
 --
+-- A held VIP booth (VipBooths, brief 61 item 32): its seats are player holds in Claims, so the prompt stays shown, and a
+-- press by a player who is neither a VIP holder nor staff is refused (VipBooth.maySit).
+--
 -- A seated player sees no sit prompt (brief 28, the user: "when seated, sit down prompt for other seats should not
 -- appear"): each prompt carries the CollectionService tag Kit.Seats.Name, and ReplicatedStorage.DalbitNpcs the attribute
 -- NpcNames.Attr.SitPromptName with that name, which ReplicatedStorage.DalbitNpcs.SeatClient hides by on each client.
@@ -65,6 +68,7 @@ local S = Kit.Seats
 -- the NPCs' shared names (the clients' folder, which Rojo maps, holds them)
 local npcShared = ReplicatedStorage.DalbitNpcs
 local NpcNames = require(npcShared.NpcNames)
+local VipBooth = require(npcShared.VipBooth)
 
 -- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
 -- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear)
@@ -168,6 +172,14 @@ local function sit(player, seat)
 		return
 	end
 	if not SeatPrompt.within(root.Position, seat.Position, S.Distance + S.Reach) then
+		return
+	end
+	-- a VIP booth's seat while its booth is held (VipBooths) is for VIP holders and staff alone; its prompt reads
+	-- Reserved for the others on their client (VipBoothClient)
+	local held = seat:GetAttribute(Kit.VipBooths.HeldAttribute) == true
+	local vip = player:GetAttribute(Kit.VipBooths.VipAttribute) == true
+	local staff = player:GetAttribute(Kit.Atmosphere.Staff.attribute) == true
+	if not VipBooth.maySit(held, vip, staff) then
 		return
 	end
 	-- a clear line from the player to the prompt's point (the client's line of sight, checked again): nothing but the

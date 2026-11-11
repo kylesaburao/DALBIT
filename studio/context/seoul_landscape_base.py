@@ -16,8 +16,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the site's sibling modules
 from seoul_landscape_geom import (  # noqa: E402
-    MIN_PIECE, band_yrange, box_poly, ccw, clip_all, clip_fit, convex_parts, dist_poly_poly, grow_box, in_poly, overlap,
-    poly_center, strip_reach,
+    BAND_EPS, MIN_PIECE, band_yrange, box_poly, ccw, clip_all, clip_fit, convex_parts, dist_poly_poly, grow_box,
+    in_poly, overlap, poly_center, strip_reach,
 )
 
 SP = runpy.run_path(str(HERE / "seoul_plan.py"), run_name="notmain")     # the plan core (ctx, CHUNK, the landmarks)
@@ -216,6 +216,10 @@ class Site:
         self.north_walk = mirrored + self.north_extra
         self.sky_clear = min(dist_poly_poly(p, [(x, self.north_walk) for x in self.north_run]) for p in sky)
         self.bounds = (edge[2], south, edge[2] + G["reach"], 2 * self.cy - south + self.north_extra)
+        # the ground's run east of the plate's edge under the east tower (district_plan.g_plate_east), within the site's
+        # y band: the lawn, the groves and the walk round the tower's east face run on over it (None: none)
+        east = DP["g_plate_east"]()
+        self.east = None if east is None else (east[0], max(east[1], south), east[2], min(east[3], self.bounds[3]))
         self.walk_w = (bv[1] - bv[0]) / 2 - DP["ST"]["BV"]["half"]   # the boulevard's sidewalk
         self.end_x = district["boulevard_end_x"]
         self.boulevard = (self.bounds[0], bv[0], self.end_x, bv[1])
@@ -323,6 +327,23 @@ class Site:
         xw = min(top[0] + D["link"] / 4, max(p[0] for p in sky) - D["link"] / 4)
         reach = D["path"] / 2 + D["pad"]
         return xw, (xw - reach, self.east_x + reach)
+
+    def east_x1(self, y0, y1):
+        """The grounds' east edge over the band y0..y1: the ground's run east (Site.east) where the band lies within
+        its y range, else the bounds'."""
+        e = self.east
+        return e[2] if e is not None and e[1] - BAND_EPS <= y0 and y1 <= e[3] + BAND_EPS else self.bounds[2]
+
+    def inside(self, p, margin=0.0):
+        """Whether plan point p lies on the grounds (the bounds, or the ground's run east, Site.east), at least margin
+        in from their outer edges."""
+        x0, y0, x1, y1 = self.bounds
+        rects = [self.bounds] + ([(x0, self.east[1], self.east[2], self.east[3])] if self.east is not None else [])
+        return any(r[0] + margin <= p[0] <= r[2] - margin and r[1] + margin <= p[1] <= r[3] - margin for r in rects)
+
+    def areas(self):
+        """The grounds as rects that tile them: the bounds and the ground's run east (Site.east) when there is one."""
+        return [self.bounds] + ([self.east] if self.east is not None else [])
 
     def tower_of(self, poly):
         """The name of the tower whose footprint poly is."""

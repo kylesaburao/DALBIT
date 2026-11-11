@@ -9,6 +9,8 @@
 --                                 Emotes.server builds, and the Kit.Emotes keys it publishes under their own names (the
 --                                 protocol's: the remotes' names, the Player attributes' names, the tempo prefixes and
 --                                 LoadWait; and the wheel's button and play values). DanceClient reads them by these names
+--   EmoteNames.State.<s>       -- the character attributes Emotes.server sets: DancingAttribute, a boolean, true while a
+--                                 dance (not an emote) plays and false otherwise (the server's DanceSession knows)
 --   EmoteNames.Module.<m>      -- the player system's modules they require by name (PlayerNames.Module)
 --   EmoteNames.Character.<c>   -- a character's parts they find (Roblox's names; Humanoid is its class name too;
 --                                 PlayerNames.Roblox)
@@ -69,6 +71,9 @@ local EmoteNames = table.freeze({
 		FadeTime = "FadeTime",
 		StopSpeed = "StopSpeed",
 		StopStates = "StopStates",
+	}),
+	State = table.freeze({
+		DancingAttribute = "Dancing",
 	}),
 	Module = table.freeze({
 		EmoteList = MODULE.EmoteList,
