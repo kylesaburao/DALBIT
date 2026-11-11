@@ -680,3 +680,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
       procedure (docs/detail-notes/45-precomputed-shows/README.md), with a recommendation;
     - the design questions for the user, each with a recommended answer, and the points to settle with director-1.
     Written to `docs/detail-notes/61/venue-dj-prep.md`. The director then runs the design round.
+145. **Bug: the top-centre HUD stack jumps** (the user, 2026-11-11, a capture of the FIRST NIGHT goal pill with HIDE
+    over the DJ turn card (SET DONE, REJOIN LINE, 0:07): "The content here appears to vertically stack and the
+    controls jump up and down for moon coin gained or other system messages. That should NOT be the case."). A
+    passing message (MOON gained, a system line, a toast) must never move a control. Persistent controls (the goal
+    pill, the DJ line and turn cards, any card with buttons) keep fixed places; passing messages take their own
+    reserved place that doesn't push them, and stack only among themselves. Fixed in the bug loop (item 143) at the
+    owner of that stack, with a layout test that a message's arrival and departure leave every control's position
+    unchanged.
