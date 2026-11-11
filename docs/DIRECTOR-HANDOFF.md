@@ -8,8 +8,8 @@ turns and checkout moves go through it (lean multi-director rules). The session 
 DJ work (brief 61, `docs/M1-HANDOFF.md`).
 
 **Places.** All five serves and the main auto-pull run under `tools/director/places.sh` (pids and logs in
-`/private/tmp/moonlight-director/`; `places.sh status`). MOONLIGHT 34872 (main, unchanged since brief 59: Seoul
-f85c90af14d0 except Site d4f7db12a036 and Below dd17f0bee30e, 396,402 parts); TestPlace2 34873 (b2, at 1d5c014ca);
+`/private/tmp/moonlight-director/`; `places.sh status`). MOONLIGHT 34872 (main; Seoul
+ea47fef26d93 in all six sections after brief 60, 404,612 parts, plus gameplay's hall turn); TestPlace2 34873 (b2, at 1d5c014ca);
 TestPlace3 34875 (b3, at 8113b8179); TestPlace 34874 (gameplay's g1, at 5d4760e69); TestPlace4
 34876 (gameplay's g2, at 5d4760e69). All connected by the user.
 
