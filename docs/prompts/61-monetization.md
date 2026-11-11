@@ -791,3 +791,15 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     5. The next Play batch checks that ChatWindowConfiguration's position matches a GUI's AbsolutePosition and that
        the cards rise when chat collapses.
     6. The Metrics board (`docs/detail-notes/61/dj-ui/Metrics.dc.html`) is brought to the left-stack placement.
+155. **The DJ panel with the HUD stacks** (the user, 2026-11-11, a capture of the open DJ panel on desktop: "Buggy
+    look. Centre pill thing has weird sizing spacing and overlaps DJ. Remove the "ON THE DECKS" thing"). Seen: the ON
+    SHIFT pill drawn two rows tall with its reserved goal row empty, overlapping the panel's top edge; the FIRST NIGHT
+    pill drawn over DECK A's title and BPM; the left strip "ON THE DECKS <name>" shown to the DJ.
+    1. **Remove the ON THE DECKS strip** everywhere (the DJ line's strip row and its kept spacer): nothing names the
+       DJ on screen; the line and turn cards keep their own words.
+    2. **Nothing overlaps the open DJ panel**: while it is open, the top-centre pills (ON SHIFT, the work line,
+       FIRST NIGHT) and the left cards hide, as the other edge panels do (item 154.2); they return when it closes.
+    3. **The ON SHIFT pill is one row**: its work goal is a passing message under the controls (item 145's Message
+       kind), not a reserved empty row. This replaces item 145's reserved goal row; the no-jump rule still holds,
+       since a message moves no control.
+    A layout test checks, at every matrix size, that no HUD element intersects the open DJ panel's rect.
