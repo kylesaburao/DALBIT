@@ -20,8 +20,9 @@ import math
 import seoul_rows as sr
 from seoul_production_fixgeom import _Frame, _dir, _spread, _to_part
 from seoul_production_fixtures import (ATT_ORIGIN, ATT_TARGET, BEAM_EMISSION, BEAM_SEGMENTS, FINISH_BODY, FINISH_LENS,
-                                       FINISH_METAL, HUNG_LASER, LASER, MOUNT_BOX, MOUNT_TOP, MOUNT_UNDERSIDE, PART,
-                                       PROJECTOR, _room, _surface, _wall_bracket, hang_reach)
+                                       FINISH_METAL, FLAGS_DECOR_LOCKED, FLAGS_LENS, HUNG_LASER, LASER, MOUNT_BOX,
+                                       MOUNT_TOP, MOUNT_UNDERSIDE, PART, PROJECTOR, _room, _surface, _wall_bracket,
+                                       hang_reach)
 
 LEVEL = 0.0  # degrees: the bar unit's housing and lenses stand level; its beams take the row's Tilt
 
@@ -127,7 +128,7 @@ def _bar(u, m, row):
     for k in range(n):
         name = PART["LENS"] if 2 * k == n - 1 else PART["LENS_ROW"]
         part = u.rod(name, m, g, -lt / 2, (k - (n - 1) / 2) * unit["pitch"], 0, lt, unit["lens"] / 2, FINISH_LENS,
-                     sr.FLAG_DECOR)
+                     FLAGS_LENS)
         if name == PART["LENS"]:
             lens = part
     _laser_targets(u.rs, lens, row, g.point(-lt / 2, 0, 0), lt, u.data, LEVEL)
@@ -171,7 +172,7 @@ def laser(u, m, row):
     for a in _spread(-lt - bl, -lt, l["FINS"]):
         fh = l["FIN_H"] * sz
         u.box(PART["FIN"], m, f, a, 0, sz / 2 + fh / 2, (l["FIN_T"] * sx, l["FIN_W"] * sy, fh), FINISH_METAL,
-              sr.FLAG_DECOR)
-    lens = u.rod(PART["LENS"], m, f, -lt / 2, 0, 0, lt, l["LENS_SIDE"] * sy / 2, FINISH_LENS, sr.FLAG_DECOR)
+              FLAGS_DECOR_LOCKED)
+    lens = u.rod(PART["LENS"], m, f, -lt / 2, 0, 0, lt, l["LENS_SIDE"] * sy / 2, FINISH_LENS, FLAGS_LENS)
     _laser_targets(rs, lens, row, f.point(-lt / 2, 0, 0), lt, u.data, row.tilt)
     return [m]

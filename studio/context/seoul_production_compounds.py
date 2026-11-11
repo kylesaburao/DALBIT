@@ -5,12 +5,12 @@ Reads the Production table's `Compounds` (docs/detail-notes/seoul/production.md,
 through s1's row writer (seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md) as one Atomic model:
 - Ground: the founded pad and the plinth, each split into boxes round the riser well so the well stays open, the
   well's hatch propped open over its hatch side's edge, and brass lines on the plinth's top edges;
-- Fence: the five panels as posts (structural), rails and mesh bars at FENCE_BAR_PITCH;
+- Fence: the five panels as posts, rails and mesh bars at FENCE_BAR_PITCH;
 - Gate: the working swing gate in the fence gap, a leaf model of frame and bar rows emitted closed at its absolute
   yaw, and one Gates row (carrier the latch-side stile, sound GATE_SOUND, the open yaw relative to closed, outward);
 - Cabinets: the distribution, network and haze enclosures with a base, door seams, handles and vents (the haze
   cabinet's top stays clear for its nozzle, a fixture);
-- Pylon: the columns with base plates, bolts and collars, the horizontals and diagonals (structural), the cap with
+- Pylon: the columns with base plates, bolts and collars, the horizontals and diagonals, the cap with
   brass lines, the cable tray with clamps, the array hanger and suspension (the line-array modules are fixtures), the
   two service landings (walkable decks round the ladder's opening, grating and kick plates) and their guards (the top
   rail, a mid rail and posts);
@@ -34,6 +34,8 @@ Every archive member is exactly one part whose Meta names its id and its role as
 cut round the climbing line keeps its largest piece as that part); detail parts carry their member's id with the
 component "<role>.<detail>". House parts carry "house.<group>.<role>.<nnn>" ids and their parent's group and role.
 Players may climb anything: nothing here stops them.
+Every part is locked (FLAG_STRUCTURAL, the swinging gate's leaf and the hatch too: seoul_production_locks' rule, every
+part locked but the lights); the compounds hold no light.
 
 API
     rows(rs, tables) -> list of Models indices, one compound model per compound in table order
@@ -43,7 +45,6 @@ API
         centre-line points (plan studs) and its section, w along the ladder's width; a rung is (a, b), drawn as a
         cylinder rung_d across. meta is one Meta index for every part, or a list of 2 + len(rungs) (stiles, then
         rungs). Every part collides; flags apply to all.
-    STRUCTURAL_COMPONENTS: the components written with FLAG_STRUCTURAL (for checks).
     CLIMB_ROOM, LADDER_HANDHOLD: the climbing line's depth inward from the ladder's inner face, and the stiles' reach
         above the top surface, in studs (for checks).
     WELL_GUARD_ID, HATCH_ID: the riser guard's and hatch's house id patterns, by compound index (for checks).
@@ -160,13 +161,6 @@ D = dict(piece="piece", brass="brass", knuckle="knuckle", handle="handle", post=
          rail="rail", bar="bar", stile="stile", latch="latch", base="base", seam="seam", vent="vent", roof="roof",
          plate="plate", bolt="bolt", collar="collar", clamp="clamp", shackle="shackle", grating="grating",
          kick="kick")
-
-# Components written structural: the pad, plinth, fence posts, pylon frame, landings, guard posts and the ladder.
-STRUCTURAL_COMPONENTS = frozenset((
-    "independent_foundation", "independent_foundation.piece", "compound_plinth", "compound_plinth.piece",
-    "fence_panel.post", "pylon_column", "pylon_column.plate", "pylon_horizontal", "pylon_diagonal", "pylon_cap",
-    "pylon_cap.piece", "array_hanger", "service_platform", "service_platform.piece", "safety_guard.post",
-    "riser_guard.post", "ladder_stile", "ladder_rung"))
 
 # ---- the adapter: the only reader of the Production table's shapes -------------------------------------------------
 Beam = namedtuple("Beam", "id a b w h")
@@ -341,19 +335,18 @@ class _Writer:
         return self.rs.meta(source_id, group, component, self.placement)
 
     @staticmethod
-    def flags(source_id, detail, decor):
-        """FLAG_STRUCTURAL when the component is in STRUCTURAL_COMPONENTS, FLAG_DECOR when decor."""
-        structural = _component(source_id, detail)[1] in STRUCTURAL_COMPONENTS
-        return (FLAG_STRUCTURAL if structural else "") + (FLAG_DECOR if decor else "")
+    def flags(decor):
+        """FLAG_STRUCTURAL on every part (the module docstring), FLAG_DECOR too when decor."""
+        return FLAG_STRUCTURAL + (FLAG_DECOR if decor else "")
 
     def box(self, source_id, detail, mat, model, c, s, yaw=0.0, pitch=0.0, decor=False, shape=SHAPE_BOX):
         fn = self.rs.cyl if shape == SHAPE_CYL else self.rs.box
         return fn(c[0], c[1], c[2], s[0], s[1], s[2], yaw, pitch, finish=self.fin[mat],
-                  meta=self.meta(source_id, detail), flags=self.flags(source_id, detail, decor), model=model)
+                  meta=self.meta(source_id, detail), flags=self.flags(decor), model=model)
 
     def member(self, source_id, detail, mat, model, a, b, w, h, decor=False):
         return self.rs.member(a[0], a[1], a[2], b[0], b[1], b[2], w, h, finish=self.fin[mat],
-                              meta=self.meta(source_id, detail), flags=self.flags(source_id, detail, decor),
+                              meta=self.meta(source_id, detail), flags=self.flags(decor),
                               model=model)
 
     def beam(self, beam, detail, mat, model, yaw):

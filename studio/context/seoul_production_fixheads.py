@@ -17,9 +17,9 @@ import math
 import seoul_rows as sr
 from seoul_production_fixgeom import _Frame, _spread
 from seoul_production_fixtures import (AT_REST_TOL, ATT_END, ATT_ORIGIN, BEAM_EMISSION, BEAM_SEGMENTS, DOWN, FACE_RIGHT,
-                                       FINISH_BODY, FINISH_LENS, FINISH_METAL, HEAD, HUNG_HEAD, LIGHT_HEAD, MOUNT_BOX,
-                                       MOUNT_UNDERSIDE, PAN_MODEL, PART, PIVOT_ATTR, STRAIGHT_DOWN, TILT_MODEL,
-                                       _room, _surface, _wall_bracket, hang_reach)
+                                       FINISH_BODY, FINISH_LENS, FINISH_METAL, FLAGS_DECOR_LOCKED, FLAGS_LENS, HEAD,
+                                       HUNG_HEAD, LIGHT_HEAD, MOUNT_BOX, MOUNT_UNDERSIDE, PAN_MODEL, PART, PIVOT_ATTR,
+                                       STRAIGHT_DOWN, TILT_MODEL, _room, _surface, _wall_bracket, hang_reach)
 
 
 def _head_beams(rs, lens, lt, lens_r, kit, colour):
@@ -67,9 +67,9 @@ def head(u, m, row, kit):
     u.box(PART["BASE"], m, f, 0, 0, z_base + bh / 2, (h["BASE_L"] * sx, h["BASE_W"] * sy, bh), FINISH_BODY)
     line = h["LINE"] * sy
     u.box(PART["DISPLAY"], m, f, 0, h["BASE_W"] * sy / 2 + line / 2, z_base + bh / 2,
-          (h["DISPLAY_W"] * sx, line, h["DISPLAY_H"] * sz), FINISH_LENS, sr.FLAG_DECOR)
+          (h["DISPLAY_W"] * sx, line, h["DISPLAY_H"] * sz), FINISH_LENS, FLAGS_LENS)
     u.box(PART["VENT"], m, f, 0, -h["BASE_W"] * sy / 2 - line / 2, z_base + bh / 2,
-          (h["BASE_L"] * sx / 2, line, bh / 2), FINISH_METAL, sr.FLAG_DECOR)
+          (h["BASE_L"] * sx / 2, line, bh / 2), FINISH_METAL, FLAGS_DECOR_LOCKED)
     u.post(PART["BEARING"], m, f, 0, 0, z_pan + h["BEARING_H"] * sz / 2, h["BEARING_H"] * sz, h["BEARING_R"] * sx,
            FINISH_METAL)
     x, y, z = row.position
@@ -99,16 +99,16 @@ def _head_body(u, tilt, f, size, kit):
     u.rod(PART["AXLE"], tilt, f, 0, 0, 0, bl + 2 * h["GAP"] * sx, h["HUB_R"] * sz / 2, FINISH_METAL)
     for s in (-1, 1):
         u.box(PART["PANEL"], tilt, f, 0, s * (bd / 2 + line / 2), 0, (bl - 2 * h["GAP"] * sx, line, bhh / 2),
-              FINISH_METAL, sr.FLAG_DECOR)
+              FINISH_METAL, FLAGS_DECOR_LOCKED)
     for a in _spread(-bl / 2, bl / 2, h["FINS"]):
         u.box(PART["FIN"], tilt, f, a, 0, bhh / 2 + h["FIN_H"] * sz / 2, (h["FIN_T"] * sx, bd, h["FIN_H"] * sz),
-              FINISH_METAL, sr.FLAG_DECOR)
+              FINISH_METAL, FLAGS_DECOR_LOCKED)
     z_snout = -bhh / 2
     sh, snr = h["SNOUT_H"] * sz, h["SNOUT_R"] * sx
     u.post(PART["SNOUT"], tilt, f, 0, 0, z_snout - sh / 2, sh, snr, FINISH_BODY)
     z_nose, lt = z_snout - sh, h["LENS_T"] * sz
     u.post(PART["BEZEL"], tilt, f, 0, 0, z_nose + lt / 2, lt, snr + h["BEZEL"] * sx, FINISH_BODY)
     lens_r = h["LENS_R"] * sx
-    lens = u.post(PART["LENS"], tilt, f, 0, 0, z_nose - lt / 2, lt, lens_r, FINISH_LENS, sr.FLAG_DECOR, pitch=DOWN)
+    lens = u.post(PART["LENS"], tilt, f, 0, 0, z_nose - lt / 2, lt, lens_r, FINISH_LENS, FLAGS_LENS, pitch=DOWN)
     rs.light(lens, sr.LIGHT_KIT + LIGHT_HEAD, FACE_RIGHT, 0, 0, 0, "", kit["head"][2], False)
     _head_beams(rs, lens, lt, lens_r, kit, u.data.finish[FINISH_LENS])

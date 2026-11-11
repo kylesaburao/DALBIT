@@ -41,7 +41,10 @@ What it builds
   (named by Names.Group, in GROUP_ORDER, only groups with fixtures); under each, one model per fixture named by its
   BindingKey with FIXTURE_ATTRS. Platform rows (Names.Group.Platform) are s2's geometry and emit nothing.
 - Every part carries Meta: the fixture's SourceObjectId (its Id for a house fixture without one), the family, the
-  part's role and the fixture's group. Fixtures are unlocked; lights, beams and emitters are built dark.
+  part's role and the fixture's group. Lights, beams and emitters are built dark. Every part is locked (FLAGS_LOCKED,
+  seoul_production_locks' rule) but the lights: the lens finish's parts (lenses, a head's display, the sensors' and
+  monitors' lenses) and the haze unit's outlet, which holds its emitter (FLAGS_CARRIER). Locked stops only Studio's
+  viewport selection; the runtime still moves the heads by CFrame.
 - Every fixture meets its Mount (MOUNT_PART names the part that does): a hung unit under a ring band reaches its
   underside (a head's clamp, a ring laser's base, an LED bar's hangers) at its row's Size, the clamp or the arms taking
   up any room past hang_reach; a pylon unit carries a wall plate on its column's nearest face and an arm to it; a bar
@@ -137,6 +140,12 @@ FINISH_BODY = "fixture_body"
 FINISH_METAL = "fixture_metal"
 FINISH_LENS = "lens"
 FINISH_CABLE = "cable"
+
+# Part flags (seoul_production_locks: every part locked but the lights)
+FLAGS_LOCKED = sr.FLAG_STRUCTURAL                       # every part that gives no light, the default
+FLAGS_DECOR_LOCKED = sr.FLAG_DECOR + sr.FLAG_STRUCTURAL  # small trim: no collision, locked
+FLAGS_LENS = sr.FLAG_DECOR                               # a lens-finish part: no collision, editable
+FLAGS_CARRIER = ""                                       # a body-finish part holding an emitter: collides, editable
 
 # ---------------------------------------------------------------- values
 MODEL_PART_CAP = 1000  # rows.md: a model is a chunk of at most about 1,000 parts
@@ -371,7 +380,7 @@ class _Unit:
     def __init__(self, rs, data, source, group, placement):
         self.rs, self.data, self.source, self.group, self.placement = rs, data, source, group, placement
 
-    def put(self, shape, role, model, pos, size, angles, finish, flags=""):
+    def put(self, shape, role, model, pos, size, angles, finish, flags=FLAGS_LOCKED):
         meta = self.rs.meta(self.source, self.group, role, self.placement)
         add = {sr.SHAPE_BOX: self.rs.box, sr.SHAPE_CYL: self.rs.cyl}[shape]
         p = add(pos[0], pos[1], pos[2], size[0], size[1], size[2], angles[0], angles[1], angles[2],
@@ -379,20 +388,20 @@ class _Unit:
         self.rs.name(p, role)
         return p
 
-    def box(self, role, model, f, a, b, c, size, finish, flags=""):
+    def box(self, role, model, f, a, b, c, size, finish, flags=FLAGS_LOCKED):
         return self.put(sr.SHAPE_BOX, role, model, f.point(a, b, c), size, f.angles(), finish, flags)
 
-    def rod(self, role, model, f, a, b, c, length, r, finish, flags=""):
+    def rod(self, role, model, f, a, b, c, length, r, finish, flags=FLAGS_LOCKED):
         """A cyl along the frame's x."""
         return self.put(sr.SHAPE_CYL, role, model, f.point(a, b, c), (length, 2 * r, 2 * r), f.angles(), finish,
                         flags)
 
-    def rod_across(self, role, model, f, a, b, c, length, r, finish, flags=""):
+    def rod_across(self, role, model, f, a, b, c, length, r, finish, flags=FLAGS_LOCKED):
         """A cyl along the frame's plan-local y (frame yaw-only)."""
         return self.put(sr.SHAPE_CYL, role, model, f.point(a, b, c), (length, 2 * r, 2 * r),
                         (f.yaw + ACROSS, 0.0, 0.0), finish, flags)
 
-    def member(self, role, model, a, b, w, finish, flags=""):
+    def member(self, role, model, a, b, w, finish, flags=FLAGS_LOCKED):
         """A square bar w across from plan point a to plan point b."""
         meta = self.rs.meta(self.source, self.group, role, self.placement)
         p = self.rs.member(a[0], a[1], a[2], b[0], b[1], b[2], w, w, finish=self.data.finish[finish], meta=meta,
@@ -400,7 +409,7 @@ class _Unit:
         self.rs.name(p, role)
         return p
 
-    def post(self, role, model, f, a, b, c, height, r, finish, flags="", pitch=VERTICAL):
+    def post(self, role, model, f, a, b, c, height, r, finish, flags=FLAGS_LOCKED, pitch=VERTICAL):
         """A vertical cyl (frame yaw-only), its axis up (or down for a lens: pitch DOWN)."""
         return self.put(sr.SHAPE_CYL, role, model, f.point(a, b, c), (height, 2 * r, 2 * r), (f.yaw, pitch, 0.0),
                         finish, flags)
@@ -450,7 +459,7 @@ def _wall_bracket(u, m, start, surface):
     u.box(PART["WALL_PLATE"], m, g, pt / 2, 0, 0, (pt, ps, ps), FINISH_METAL)
     for k in (-1, 1):
         u.rod(PART["BOLT"], m, g, pt + b["BOLT_L"] / 2, k * ps / 3, 0, b["BOLT_L"], b["BOLT_R"], FINISH_CABLE,
-              sr.FLAG_DECOR)
+              FLAGS_DECOR_LOCKED)
     front = g.point(pt, 0, 0)
     if math.dist(front, start) > 0:
         u.member(PART["BRACKET"], m, front, start, b["ARM_W"], FINISH_METAL)
@@ -533,7 +542,7 @@ def _ledbar(u, m, row):
               FINISH_METAL)
     lt = b["LENS_T"] * sz
     lens = u.box(PART["LENS"], m, f, 0, 0, -sz / 2 - lt / 2, (sx - 2 * cap, b["LENS_W"] * sy, lt), FINISH_LENS,
-                 sr.FLAG_DECOR)
+                 FLAGS_LENS)
     u.rs.light(lens, sr.LIGHT_KIT + LIGHT_LEDBAR, FACE_BOTTOM, 0, 0, 0, "", u.data.kit["ledbar"][2], False)
     return [m]
 
@@ -548,7 +557,7 @@ def _haze(u, m, row):
     n = _Frame(top, row.yaw, row.tilt)
     u.rod(PART["NOZZLE"], m, n, h["NOZZLE_L"] / 2, 0, 0, h["NOZZLE_L"], h["NOZZLE_R"], FINISH_BODY)
     outlet = u.rod(PART["OUTLET"], m, n, h["NOZZLE_L"] + h["OUTLET_T"] / 2, 0, 0, h["OUTLET_T"], h["OUTLET_R"],
-                   FINISH_METAL)
+                   FINISH_METAL, FLAGS_CARRIER)
     u.rs.emitter(outlet, sr.EMITTER_HAZE, False)
     return [m]
 
@@ -563,7 +572,7 @@ def _speaker(u, m, row):
     u.box(PART["GRILLE"], m, f, -gt / 2, 0, 0, (gt, sx - 2 * seam, sz - 2 * seam), FINISH_METAL)
     wt = p["WAVEGUIDE_T"] * sy
     u.box(PART["WAVEGUIDE"], m, f, wt / 2, 0, 0, (wt, p["WAVEGUIDE_W"] * sx, p["WAVEGUIDE_H"] * sz), FINISH_BODY,
-          sr.FLAG_DECOR)
+          FLAGS_DECOR_LOCKED)
     pt, pl, ph = p["PLATE_T"] * sx, p["PLATE_L"] * sy, p["PLATE_H"] * sz
     a_plate = -sy + pl / 2
     for s in (-1, 1):
@@ -573,7 +582,7 @@ def _speaker(u, m, row):
             u.put(sr.SHAPE_CYL, PART["BOLT"], m, f.point(a_plate + k * pl / 4, b + s * (pt / 2 + p["BOLT_L"] * sx / 2),
                                                           k * ph / 4),
                   (p["BOLT_L"] * sx, 2 * p["BOLT_R"] * sz, 2 * p["BOLT_R"] * sz), (row.yaw + ACROSS, 0.0, 0.0),
-                  FINISH_CABLE, sr.FLAG_DECOR)
+                  FINISH_CABLE, FLAGS_DECOR_LOCKED)
     return [m]
 
 
@@ -596,7 +605,7 @@ def _wash(u, m, row):
     f = _Frame(row.position, row.yaw, row.tilt)
     lt, cl = w["LENS_T"] * sx, w["CAN_L"] * sx
     bt = w["BEZEL_T"] * sx
-    lens = u.rod(PART["LENS"], m, f, -lt / 2, 0, 0, lt, r, FINISH_LENS, sr.FLAG_DECOR)
+    lens = u.rod(PART["LENS"], m, f, -lt / 2, 0, 0, lt, r, FINISH_LENS, FLAGS_LENS)
     u.rod(PART["BEZEL"], m, f, -lt - bt / 2, 0, 0, bt, r * (1 + w["BEZEL_R"]), FINISH_METAL)
     u.rod(PART["CAN"], m, f, -lt - bt - cl / 2, 0, 0, cl, r, FINISH_BODY)
     capl = w["CAP_L"] * sx
@@ -623,7 +632,7 @@ def _wash(u, m, row):
     u.box(PART["WALL_PLATE"], m, g, -bl - pt / 2, 0, zb, (pt, ps, ps), FINISH_METAL)
     for k in (-1, 1):
         u.put(sr.SHAPE_CYL, PART["BOLT"], m, g.point(-bl + b["BOLT_L"] / 2, k * ps / 3, zb),
-              (b["BOLT_L"], 2 * b["BOLT_R"], 2 * b["BOLT_R"]), (row.yaw, 0.0, 0.0), FINISH_CABLE, sr.FLAG_DECOR)
+              (b["BOLT_L"], 2 * b["BOLT_R"], 2 * b["BOLT_R"]), (row.yaw, 0.0, 0.0), FINISH_CABLE, FLAGS_DECOR_LOCKED)
     return [m]
 
 
@@ -638,7 +647,7 @@ def _sensor(u, m, p):
     f = _Frame(p.position, _facing(u.data, p.position))
     bx, by, bz = s["BOX"]
     u.box(PART["HOUSING"], m, f, 0, 0, 0, (bx, by, bz), FINISH_BODY)
-    u.rod(PART["LENS"], m, f, bx / 2 + s["LENS_T"] / 2, 0, 0, s["LENS_T"], s["LENS_R"], FINISH_LENS, sr.FLAG_DECOR)
+    u.rod(PART["LENS"], m, f, bx / 2 + s["LENS_T"] / 2, 0, 0, s["LENS_T"], s["LENS_R"], FINISH_LENS, FLAGS_LENS)
     kx, ky, kz = s["BRACKET"]
     u.box(PART["BRACKET"], m, f, 0, 0, bz / 2 + kz / 2, (kx, ky, kz), FINISH_METAL)
 
@@ -653,7 +662,7 @@ def _monitor(u, m, p):
         raise ValueError("seoul_production_fixtures: monitor %s at z %r leaves no mast above the floor (z %r)"
                          % (p.id, p.position[2], u.data.floor_z))
     u.box(PART["HOUSING"], m, f, 0, 0, 0, (bx, by, bz), FINISH_BODY)
-    u.rod(PART["LENS"], m, f, bx / 2 + s["LENS_T"] / 2, 0, 0, s["LENS_T"], s["LENS_R"], FINISH_LENS, sr.FLAG_DECOR)
+    u.rod(PART["LENS"], m, f, bx / 2 + s["LENS_T"] / 2, 0, 0, s["LENS_T"], s["LENS_R"], FINISH_LENS, FLAGS_LENS)
     u.post(PART["COLLAR"], m, f, 0, 0, -bz / 2 - s["COLLAR_H"] / 2, s["COLLAR_H"], s["COLLAR_R"], FINISH_METAL)
     mast = rise - fz - s["COLLAR_H"]
     u.post(PART["MAST"], m, f, 0, 0, -bz / 2 - s["COLLAR_H"] - mast / 2, mast, s["MAST_R"], FINISH_METAL)
