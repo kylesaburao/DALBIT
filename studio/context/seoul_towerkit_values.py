@@ -10,8 +10,10 @@ What it owns
 - The sizes, read once from Kit.SeoulTowerKit (studio/build/Kit.luau) by seoul_stadium_checks.kit_number, so a value
   changes in Kit only: GLASS_SET, PIER_SLOTS, SLOT_W, BAND_H, BAND_PROUD, BAND_LIFT, BAND_LIFT_RUN, BAND_TIP,
   EAVE_SEGS, EDGE_BRONZE_H, EDGE_BRONZE_D, BAND_LINE_H, BAND_LINE_SET, BRACKET_TIERS, BRACKET_STEP, BRACKET_TIER_H,
-  LATTICE_CELL, SCREEN_SET, FRAME_W, NIGHT_PANEL_H, NIGHT_DARK_SHARE, SEAL_SIZE, SEAL_DEPTH, SEAL_STROKE,
-  ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, CROWN_ROOF_PROJ, FINIAL_RING_H, COLLAR_PROUD, JUNCTION_INSET, JUNCTION_BAY.
+  LATTICE_CELL, SCREEN_SET, FRAME_W, NIGHT_PANEL_H, NIGHT_DARK_SHARE, SEAL_SIZE, SEAL_DEPTH,
+  SEAL_RELIEF, SEAL_FRAME_W,
+  ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, CROWN_ROOF_PROJ, FINIAL_RING_H,
+  COLLAR_PROUD, JUNCTION_INSET, JUNCTION_BAY.
   KIT_NAMES lists them; INT_NAMES the counts among them.
 - Sizes shared by meaning, read from their owners rather than restated: LATTICE_BAR (the stadium's louvre blade,
   seoul_stadium_wall_dims.LOUVRE_T); ACCENT_LINE_W, ACCENT_LINE_T (the cool-white line's breadth and proudness, the
@@ -76,7 +78,7 @@ KIT_NAMES = (
     "BAND_LINE_H", "BAND_LINE_SET",
     "BRACKET_TIERS", "BRACKET_STEP", "BRACKET_TIER_H",
     "LATTICE_CELL", "SCREEN_SET", "FRAME_W", "NIGHT_PANEL_H", "NIGHT_DARK_SHARE",
-    "SEAL_SIZE", "SEAL_DEPTH", "SEAL_STROKE",
+    "SEAL_SIZE", "SEAL_DEPTH", "SEAL_RELIEF", "SEAL_FRAME_W",
     "ROOF_STONE_T", "ROOF_STONE_PROJ", "ROOF_LIFT", "ROOF_LIFT_RUN", "ROOF_TIP", "CROWN_ROOF_PROJ",
     "FINIAL_RING_H",
     "COLLAR_PROUD", "JUNCTION_INSET", "JUNCTION_BAY",
@@ -110,7 +112,8 @@ NIGHT_DARK_SHARE = kit("NIGHT_DARK_SHARE")
 # seal
 SEAL_SIZE = kit("SEAL_SIZE")
 SEAL_DEPTH = kit("SEAL_DEPTH")
-SEAL_STROKE = kit("SEAL_STROKE")
+SEAL_RELIEF = kit("SEAL_RELIEF")
+SEAL_FRAME_W = kit("SEAL_FRAME_W")
 # roof stone and crown
 ROOF_STONE_T = kit("ROOF_STONE_T")
 ROOF_STONE_PROJ = kit("ROOF_STONE_PROJ")
@@ -131,6 +134,9 @@ ACCENT_LINE_W = WL.LINE_W          # the cool-white line's breadth: the stadium 
 ACCENT_LINE_T = WL.LINE_T          # its proudness
 GLOW_LINE_W = RD.EDGE_LIGHT_W      # the warm line under a band: the roof's edge light
 GLOW_LINE_T = RD.EDGE_LIGHT_T
+# the slot's pane and its glow and back panels (b1's skin), read from their owners
+GLASS_T = SC.kit_number("Detail", "GLASS_T")      # a slot's pane: the house's glass (Kit.Detail.GLASS_T)
+SCREEN_PANEL_T = TV.DETAIL["floor"]["lit_t"]      # a slot's glow panels and back: the city's lit panel
 
 CHUNK_CAP = TV.CHUNK_CAP           # parts a chunk model holds at most
 MIN_SIZE = TV.MIN_SIZE             # the smallest part side
