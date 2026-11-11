@@ -161,7 +161,19 @@ def check_shapes(ctx, report):
     report(abs(half - law(z800 / 2)) <= HALF_LAW_TOL and abs(law(0) - 1) < LAW_TOL,
            f"Needle design: width 1.0 at z 0, {half:.3f} at z800 / 2 (the law {law(z800 / 2):.3f}), "
            f"{law(z800):.3f} at z800")
-    sky = towers[SKY_GATE]
+    check_sky_gate_shape(ctx, towers[SKY_GATE], report)
+    gust = towers[GUST]
+    if ST.is_kit(gust):   # GUST's kit form has its own top (seoul_tower_gust)
+        return
+    archive_top = TL.record_base(ctx, GUST)["rings"][-1][0]
+    report(abs(gust["top"] - archive_top * TL.GUST_TOP_SHARE) <= ST.TOP_TOL,
+           f"Gust design: top {gust['top']}, {gust['top'] / archive_top:.3f} of the archive's {archive_top}")
+
+
+def check_sky_gate_shape(ctx, sky, report):
+    """SKY GATE's design loft: its foot, waist and crown widths (answer 94) and the stadium face's recession."""
+    if ST.is_kit(sky):   # SKY GATE's kit form has no loft waist ring (seoul_tower_skygate; seoul_towers_kit_test)
+        return
     yaw = TL.design_axes(ctx, TL.record_base(ctx, SKY_GATE), TL.DESIGN_SPECS[SKY_GATE])
     rings = dict(sky["rings"])
     z_waist = round(sky["top"] * TL.SKY_GATE_WAIST_H, ST.FACADE_DIGITS)
@@ -173,12 +185,6 @@ def check_shapes(ctx, report):
     (u0f, u1f), (u0w, u1w) = got[0][2], got[1][2]
     report(u1f - u1w > u0w - u0f > 0, f"SkyGate design: the stadium face (+u) recedes {u1f - u1w:.1f} to the waist, "
                                       f"the far face {u0w - u0f:.1f}")
-    gust = towers[GUST]
-    if ST.is_kit(gust):   # GUST's kit form has its own top (seoul_tower_gust)
-        return
-    archive_top = TL.record_base(ctx, GUST)["rings"][-1][0]
-    report(abs(gust["top"] - archive_top * TL.GUST_TOP_SHARE) <= ST.TOP_TOL,
-           f"Gust design: top {gust['top']}, {gust['top'] / archive_top:.3f} of the archive's {archive_top}")
 
 
 def _line_dist(poly, p):
