@@ -1,4 +1,4 @@
-//! The machine's one full-suite lock, the port of machine_lock.py's `hold_full_suite`.
+//! The machine's one full-suite lock, the port of machine_lock.py's `hold_full_suite`, and a probe of who holds it.
 
 use std::fs::File;
 use std::io::{self, Write};
@@ -25,6 +25,22 @@ pub fn hold_full_suite(path: &Path) -> io::Result<File> {
     }
     write_details(&file, &holder_details()?)?;
     Ok(file)
+}
+
+/// Who holds the full-suite lock at `path` now, without keeping it: `None` when it is free, else the holder's details
+/// (as [`hold_full_suite`] prints them). Probes with a shared lock taken without blocking and released at once. A
+/// missing file is free and is not created.
+pub fn probe_full_suite(path: &Path) -> io::Result<Option<String>> {
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    if try_lock(&file, Mode::Shared)? {
+        file.unlock()?;
+        return Ok(None);
+    }
+    read_holder(path).map(Some)
 }
 
 fn print_line(line: &str) -> io::Result<()> {

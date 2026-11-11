@@ -1,5 +1,5 @@
 //! The machine-lock pool on its own: take, release and the guard, exhaustion and waiting (including a second waiter
-//! queued behind the first), the inherited slot and the full-suite lock. Every pool lives under the target's temp
+//! queued behind the first), the inherited slot, the pool's output file, and the full-suite lock and its probe. Every pool lives under the target's temp
 //! dir with an explicit small size.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::mpsc;
 use std::thread;
 
-use common::machine_lock::{Pool, hold_full_suite, slot_path};
+use common::machine_lock::{LOCK_TAKEN, Pool, hold_full_suite, probe_full_suite, slot_path};
 use support::{BLOCKED_GRACE, has_contents, pool_path, test_dir, wait_until};
 
 #[test]
@@ -150,4 +150,46 @@ fn full_suite_lock_is_exclusive() {
     let second_file = second.join().unwrap();
     assert!(taken.try_recv().is_ok());
     drop(second_file);
+}
+
+#[test]
+fn full_suite_probe_names_the_holder() {
+    let path = test_dir("full_suite_probe_names_the_holder").join("fullsuite.lock");
+    assert_eq!(probe_full_suite(&path).unwrap(), None);
+    assert!(!path.exists());
+    let held = hold_full_suite(&path).unwrap();
+    let holder = probe_full_suite(&path).unwrap().unwrap();
+    assert!(
+        holder.starts_with(&format!("pid {} in ", std::process::id())),
+        "{holder}"
+    );
+    drop(held);
+    assert_eq!(probe_full_suite(&path).unwrap(), None);
+}
+
+#[test]
+fn waiting_lines_go_to_the_output_file() {
+    let dir = test_dir("waiting_lines_go_to_the_output_file");
+    let path = dir.join("pool.lock");
+    let out = dir.join("out.log");
+    let holder = Pool::new(&path, Some(1), 0).unwrap();
+    let slot = holder.take().unwrap();
+    let waiter = Pool::new(&path, Some(1), 0)
+        .unwrap()
+        .with_output(fs::File::create(&out).unwrap());
+    let taker = thread::spawn(move || {
+        let slot = waiter.take().unwrap();
+        waiter.release(slot).unwrap();
+    });
+    wait_until("the waiting line", || has_contents(&out));
+    holder.release(slot).unwrap();
+    taker.join().unwrap();
+    let text = fs::read_to_string(&out).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 2, "{text}");
+    assert!(
+        lines[0].starts_with(&format!("waiting for lock {}", path.display())),
+        "{text}"
+    );
+    assert_eq!(lines[1], LOCK_TAKEN);
 }

@@ -1,0 +1,12 @@
+[package]
+name = "mstatus"
+version = "0.1.0"
+description = "One screen of where everything is: unlanded branches, mjob jobs, the machine pool and the places."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+common = { path = "../common" }
+
+[lints]
+workspace = true

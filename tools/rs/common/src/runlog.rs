@@ -2,7 +2,7 @@
 //! docs/BUILDER.md ("A run is its own background job"). A wait on the run ends on that line or on the run's exit
 //! ([`wait_command`]).
 
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,9 @@ const SHELL_SAFE: &str = "/._-+:@%,=";
 const QUOTE: char = '\'';
 const QUOTED_QUOTE: &str = r#"'"'"'"#;
 
-/// A run's log, written line by line (each line reaches the file as it is written).
+/// A run's log, written line by line (each line reaches the file as it is written). The log is open in append mode,
+/// so lines from [`RunLog::writer`] handles (a child's output) and from the log itself stay in order and never
+/// overwrite each other.
 #[derive(Debug)]
 pub struct RunLog {
     path: PathBuf,
@@ -26,11 +28,18 @@ pub struct RunLog {
 }
 
 impl RunLog {
-    /// Creates (or empties) the log at `path`.
+    /// Creates (or empties) the log at `path` and opens it for appending.
     pub fn create(path: impl Into<PathBuf>) -> io::Result<Self> {
         let path = path.into();
-        let file = File::create(&path)?;
+        File::create(&path)?;
+        let file = OpenOptions::new().append(true).open(&path)?;
         Ok(Self { path, file })
+    }
+
+    /// Another append handle on the log, e.g. a child's stdout or stderr, or [`crate::machine_lock::Pool`]'s
+    /// output: its writes land at the log's end, after every line written before them.
+    pub fn writer(&self) -> io::Result<File> {
+        self.file.try_clone()
     }
 
     /// The log's path.

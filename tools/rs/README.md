@@ -32,15 +32,127 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | Crate | Binary | Replaces |
 |---|---|---|
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
+| `mjob` | `mjob` | nothing (a new tool): runs a named check against a sha in its own worktree on the machine pool |
+| `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
 
 ### common
 
 - `machine_lock`: a port of `studio/gates/machine_lock.py` with the same constants, messages, files and take order.
   A `Pool` takes and releases slots (`take`, `release`, and `slot()`, a guard that releases on drop); `pool_size`,
   `slot_path`, `held_by_ancestor`, `inherited_slots`, `held_env` and `hold_full_suite` match their Python namesakes.
-  The interop tests run the Python module beside it.
-- `runlog`: a run's log (`RunLog`), whose final line is the run's DONE line, and the wait command a caller prints.
+  The interop tests run the Python module beside it. Beyond the port: `Pool::with_output` sends the pool's waiting
+  and taken lines to a file (a run's log) instead of stdout, and `probe_full_suite` says who holds the full-suite
+  lock without keeping it.
+- `runlog`: a run's log (`RunLog`, open in append mode), whose final line is the run's DONE line, and the wait
+  command a caller prints. `RunLog::writer` hands out another append handle (a child's stdout and stderr).
 - `status`: the `<log>.status` file (`StatusFile` writes it; `parse` and `read` read it).
+- `jobs`: the jobs root's layout (below), the job id and the meta file (`JobMeta`, `parse_meta`). It lives in `common`
+  because both `mjob` and `mstatus` use it, and it is a few constants and one small type over `status`.
+
+### mjob
+
+A deterministic local job runner (no LLM involved), started by a builder as its own Bash `run_in_background` job:
+
+```
+tools/rs/target/debug/mjob run [--keep] <ref> <check> [args...]
+tools/rs/target/debug/mjob checks
+tools/rs/target/debug/mjob --help
+```
+
+`mjob run` blocks until the check ends and exits with the check's code. It prints at once the job id, the log, the
+status file, its pid and the wait command (`runlog::wait_command`), one labelled line each (`job`, `log`, `status`,
+`pid`, `wait`), and at the end the report's path and text. Its steps, each a stage of the status file (step n of 5):
+
+1. `worktree`: resolves `<ref>` in the repo of the current folder (`git rev-parse --verify <ref>^{commit}`), makes the
+   job folder and its meta, log and status, and adds a detached worktree at the sha (`wt/`). The status then says
+   `sources loaded`: the job's sources are frozen at the sha, so the builder may edit its own tree.
+2. `slots`: holds the check's slots from the machine pool (`machine_lock::FULL_RUN_LOCK`, the default size, the
+   inherited slot from the environment); the pool's waiting line goes into the log. A count above the pool's size is
+   held at the pool's size, with a log line.
+3. `run`: runs the check in the worktree, stdout and stderr into the log, stdin null, with `MOONLIGHT_LOCK_HELD` set
+   when mjob holds slots.
+4. `report`: writes the grouped report.
+5. `cleanup`: `git worktree remove --force`, then `git worktree prune` (`--keep` keeps the worktree).
+
+Then the log ends on `DONE exit <code>` and the status on `done exit <code>`, in that order, so a waiter on DONE finds
+the report. A failed mjob step (a bad ref, a worktree that wasn't added, a slot count that wasn't read, a check that
+didn't start) is one `mjob: error: <reason>` line in the log; the report and cleanup still run and the job ends on
+`DONE exit 125` (`runner::STEP_FAILED_EXIT`), or on the check's own code when that is already non-zero. A check killed
+by a signal exits 128 plus the signal. An unknown check or missing required arguments is a usage error (exit 2) before
+any job folder is made. A setup failure once the log exists (the status or meta file not written, stdout closed)
+also ends the log on `DONE exit 125`. If mjob is killed, the OS frees its slot locks.
+
+The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the table `CHECKS`):
+
+| Check | Command (in the job's worktree) | Slots mjob holds |
+|---|---|---|
+| `suites <name>...` | `python3 studio/gates/run_suites.py --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
+| `full-suite` | `python3 studio/gates/run_suites.py` | 0 (it takes its own) |
+| `gate` | `python3 studio/gates/tests/code_quality_test.py` | 0 (it takes its own) |
+| `seoul-check` | `python3 studio/context/seoul_plan.py --check` | `WORKERS_MAX` of the job's `studio/context/seoul_fork.py` (an error if missing) |
+| `numerics` | `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check` | 1 |
+| `numerics-plain` | the same with `--check --plain` | 1 |
+| `district` | in `studio/context`: `python3 district_plan.py <jobdir>/District.svg <jobdir>/DistrictPlan.luau` | 1 |
+
+Extra arguments are appended to the command (each after `--only`, for `suites`).
+
+### mstatus
+
+```
+tools/rs/target/debug/mstatus [--hours H]
+```
+
+One screen, read-only, of four blocks, each under a heading line (H defaults to 24):
+
+1. **Branches:** local branches not on `origin/main` whose last commit is within H hours, newest first, at most 15
+   rows then `and N more`: branch, short sha, ahead and behind `origin/main`, the last commit's age, and the worktree
+   it is checked out in. One `git for-each-ref --no-merged=origin/main`, one `git worktree list --porcelain`, and one
+   `git rev-list --left-right --count` per row shown; never a `git status` per worktree.
+2. **Jobs:** every job folder under the jobs root: id, check, short sha, state (`running`: not done and its pid
+   alive; `done exit N`; `dead`: not done and its pid gone; `unreadable`: no readable meta), stage, step n of N, and
+   elapsed (live while running). Running first, then those finished within H hours, newest first, at most 15 rows. A
+   job's pid is checked with `kill -0` as a child process. A value that couldn't be read shows `?`, with the reason as
+   the row's last cell.
+3. **Pool:** `N of M slots free` (`Pool::probe_held`), then the full-suite lock: `free` or `held by <holder>`
+   (`machine_lock::probe_full_suite`, a shared lock tried and released at once).
+4. **Places:** the output lines of `tools/director/places.sh status`, run from the main checkout (the first entry of
+   `git worktree list --porcelain`); a failure adds its stderr lines and one `places.sh status failed: <exit status>`
+   line.
+
+A block whose source can't be read shows one `unavailable: <reason>` line; the rest of the screen still prints.
+
+## The jobs root
+
+`/private/tmp/moonlight-jobs/` (`jobs::JOBS_ROOT`), beside the machine lock files, so every worktree's jobs are
+visible to one reader. Logs are not computed results, so the cache rule doesn't apply. One folder per job, named by
+its id, `<UTC yyyymmdd-HHMMSS>-<short sha>-<check>` (the sha piece is `unresolved` for a ref that didn't resolve;
+`-2`, `-3` ... are appended when a job of the same second, sha and check exists):
+
+| File | What it holds |
+|---|---|
+| `job.meta` | one `<key> <value>` line per key: `id`, `sha`, `ref`, `check`, `args` (space-joined), `repo`, `cwd`, `pid`, `started` (unix seconds) |
+| `job.log` | mjob's own `mjob: ` lines and the check's stdout and stderr, then `DONE exit <code>` |
+| `job.log.status` | the status line (below): stages `worktree`, `slots`, `run`, `report`, `cleanup`, 5 steps |
+| `job.report` | the grouped report (below) |
+| `wt/` | the detached worktree at the job's sha while the job runs (kept with `--keep`) |
+
+### The report
+
+```
+job <id>
+check <check> <args>
+sha <sha>
+exit <code>
+elapsed <n>s
+total FAIL lines <n>, distinct <m>
+<count> <normalized line>
+...
+```
+
+A FAIL line is a log line containing `FAIL` anywhere (as `grep FAIL` matches), not counting mjob's own `mjob: ` lines.
+Each is normalized by replacing every run of the characters `0-9`, `.` and `-` with `#`; the distinct lines are
+counted and sorted by count, highest first, then by text. This is the grouping of
+`grep FAIL <log> | sed -E 's/[0-9.-]+/#/g' | sort | uniq -c | sort -rn` (docs/BUILDER.md "Seoul plan runs").
 
 ## Log and status formats
 

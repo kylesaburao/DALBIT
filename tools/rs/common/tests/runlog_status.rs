@@ -1,10 +1,11 @@
-//! A run's log and its status file on disk: the log ends on its DONE line, and the status file round-trips through
-//! the writer and the parser with atomic writes.
+//! A run's log and its status file on disk: the log ends on its DONE line, a second handle's lines land in order,
+//! and the status file round-trips through the writer and the parser with atomic writes.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
 
 use std::fs;
+use std::io::Write;
 
 use common::runlog::{DONE_PREFIX, RunLog};
 use common::status::{self, STAGE_START, StatusFile, TEMP_SUFFIX, status_path};
@@ -20,6 +21,21 @@ fn log_ends_on_done_line() {
     let text = fs::read_to_string(&path).unwrap();
     assert_eq!(text, "step one\nstep two\nDONE exit 3\n");
     assert!(text.lines().last().unwrap().starts_with(DONE_PREFIX));
+}
+
+#[test]
+fn writer_appends_in_order() {
+    let path = test_dir("writer_appends_in_order").join("run.log");
+    let mut log = RunLog::create(&path).unwrap();
+    log.line("first").unwrap();
+    let mut child = log.writer().unwrap();
+    child.write_all(b"from the child\n").unwrap();
+    drop(child);
+    log.finish(0).unwrap();
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "first\nfrom the child\nDONE exit 0\n"
+    );
 }
 
 #[test]
