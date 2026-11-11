@@ -241,8 +241,9 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
 ## Work items from the strategy (m1, 2026-11-10)
 
 44. **mb1, with the shifts (items 34, 35, now released):** the front roles' jobs (q1), flat pay (q2), ECLIPSE bar NPC
-    orders while a player tends it (q3), ranks REGULAR, SENIOR, LEAD (q4), FIRST SHIFT (q5), TEAM (q6), the hall DJ's DECKS
-    with CROSSFADE off at ECLIPSE (q8), and the role locks of item 35 with no trial.
+    orders while a player tends it (q3), ranks REGULAR, SENIOR, LEAD (q4), FIRST SHIFT (q5), TEAM (q6), the player DJ decks (q8 as
+    the user took it: the ECLIPSE deck built with CROSSFADE off, the NPC DJ stepping aside and swaps pausing while a
+    player holds it; the hall deck with CROSSFADE), and the role locks of item 35 with no trial.
 45. **mb2, retention (new modules, profile seams through mb1, who owns `DalbitProfile`'s existing files):** FIRST NIGHT
     (q11), the GOALS tab with TONIGHT and THIS WEEK (q12, q13), NIGHTS OUT milestones and the LOCAL title (q14), event
     nights unchanged (q15), WITH FRIENDS and INVITE (q16), photocard set rewards (q17), the offer rules (q19 to q22).
