@@ -196,7 +196,8 @@ def data():
     ctx = PLAN["Ctx"](objects, constants)
     section = TOWERS["section"](ctx)
     families, lit = {}, {}
-    for record, f in zip(TOWERS["tower_records"](ctx), section[FACADE_KEY]["towers"]):
+    for tower, f in zip(TOWERS["tower_records"](ctx), section[FACADE_KEY]["towers"]):
+        record = TOWERS["facade_view"](tower)   # what the section's facade reads (a kit tower's is empty)
         held = f[TOWERS["ROW_WINDOWS"]]
         families[record["key"]] = TOWERS["facade_count"](record, f["clearBands"], held)[1]
         lit[record["key"]] = lit_expect(record, f["clearBands"], held)
