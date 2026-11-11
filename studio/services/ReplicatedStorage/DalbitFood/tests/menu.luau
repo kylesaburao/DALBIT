@@ -90,7 +90,7 @@ local V = {
 	States = "Sent,Cooking,OnItsWay", Steps = "Pouring,Preparing,Cooking", StepState = "Cooking",
 	Pace = { Drink = 0, MeatThin = 1, Stew = 2, Dessert = 2 },
 	MaxPerItem = 3, MaxLines = 2, MaxPerOrder = 4, MaxOpenPerPlayer = 5, MaxOpenPerDiner = 4, MaxKeyLength = 8,
-	OrderGap = 2, CheckGap = 10, GiftGap = 5,
+	OrderGap = 2, CheckGap = 10, GiftGap = 5, GrillGap = 7,
 }
 local STEP = { Stew = "Cooking", MeatThin = "Preparing", Drink = "Pouring", Dessert = "Preparing" }
 local function item(key, category, class, places, extra)
@@ -402,6 +402,9 @@ test("MenuRules.limiter: one order per OrderGap per player, each kind on its own
 	truthy(limiter.allow(a, "Gift", 100.1 + V.GiftGap), "a gift at its gap")
 	truthy(limiter.allow(a, "Check", 100.2), "a check is its own kind")
 	truthy(not limiter.allow(a, "Check", 101), "a check too soon")
+	truthy(limiter.allow(a, "Grill", 100.3), "REQUEST GRILL is its own kind")
+	truthy(not limiter.allow(a, "Grill", 100.3 + V.GrillGap - 0.1), "a request too soon")
+	truthy(limiter.allow(a, "Grill", 100.3 + V.GrillGap), "a request at its gap")
 	limiter.forget(a)
 	truthy(limiter.allow(a, "Check", 101), "forgotten: the first again")
 	truthy(not pcall(limiter.allow, a, "Dance", 200), "an unknown kind has no rate")
@@ -691,7 +694,12 @@ test("Kit: the words are upper-case ASCII with no middle dot; the lists and limi
 	end
 	eq((#categories - gated) % K.ChipColumns, 0, "the always-shown chips fill whole rows")
 	truthy(K.MaxPerItem <= K.MaxPerOrder and K.MaxLines <= K.MaxPerOrder, "the limits agree")
-	truthy(K.OrderGap > 0 and K.CheckGap > 0 and K.GiftGap > 0, "the rate gaps")
+	truthy(K.OrderGap > 0 and K.CheckGap > 0 and K.GiftGap > 0 and K.GrillGap > 0, "the rate gaps")
+	eq(K.GrillGap, K.CheckGap, "REQUEST GRILL is rate-limited as CHECK is")
+	eq(table.find(string.split(K.Places, ","), K.DefaultPlace) ~= nil, true, "the default place")
+	for _, place in string.split(K.GrillPlaces, ",") do
+		truthy(table.find(string.split(K.Places, ","), place), "GrillPlaces names a place: " .. place)
+	end
 	truthy(K.PanelWidth % Kit.Display.Unit == 0 and K.OrdersHeight % Kit.Display.Unit == 0, "the panel on the grid")
 	for _, state in string.split(K.States, ",") do
 		eq(type(K["State" .. state]) == "string" or state == K.StepState, true, "a word for " .. state)

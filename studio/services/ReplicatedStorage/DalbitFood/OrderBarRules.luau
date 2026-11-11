@@ -5,16 +5,17 @@
 --   the counters: YOU at the left and TABLE at the right, two columns SectionGap apart, each its words
 --     (OpenPlayerFormat, OpenTableFormat: the open items with the basket over their cap) over a progress rail
 --     OrderRailHeight tall, RowGap apart; a counter at its cap is lit;
---   SectionGap, then ORDER across the bar, RowGap, then CHECK and JOIN in equal halves RowGap apart.
+--   SectionGap, then ORDER across the bar, RowGap, then CHECK and JOIN in equal halves RowGap apart, and at the grill
+--   tables (`grill`) RowGap and the REQUEST GRILL chip across the bar.
 --
 --   OrderBarRules.fraction(count, cap) -> number     a rail's fill: count of cap, from 0 to 1 (0 with no cap)
 --   OrderBarRules.counters(V, open, n) -> Counters?  YOU's and TABLE's words, lit and fill with the basket's `n` items
 --                                    over `open` (MenuData.Open, the server's open items); nil before the server sent them
 --   OrderBarRules.orderWord(V, n, held) -> string    ORDER's words: why the caps hold the order (HeldWord<held>), else
 --                                    OrderEmptyText, OrderOneFormat or OrderItemsFormat with the basket's count
---   OrderBarRules.layout(V, folded?) -> Layout       the bar's boxes (Layout's type); folded (brief 36 answer 22, a
+--   OrderBarRules.layout(V, folded?, grill?) -> Layout       the bar's boxes (Layout's type); folded (brief 36 answer 22, a
 --                                    short screen once YOUR ORDERS is down to one line): the rails fold into the
---                                    counters' words, each counter its words' line alone
+--                                    counters' words, each counter its words' line alone; grill adds REQUEST GRILL's row
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderBarRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderBarRules.luau in the project folder.
 local MenuData = require("./MenuData")
@@ -31,7 +32,7 @@ export type Layout = {
 	columnW: number, -- a counter's column: half the bar less half a SectionGap
 	halfW: number, -- CHECK or JOIN: half the bar less half a RowGap
 	counterH: number, -- a counter: its words' line, RowGap, its rail (folded: its words' line)
-	buttonsH: number, -- ORDER, RowGap, CHECK and JOIN
+	buttonsH: number, -- ORDER, RowGap, CHECK and JOIN (and, with grill, RowGap and REQUEST GRILL)
 	height: number, -- the bar: the counters, SectionGap, the buttons
 }
 
@@ -67,10 +68,13 @@ function OrderBarRules.orderWord(V: any, n: number, held: string?): string
 	return string.format(if n == 1 then V.OrderOneFormat else V.OrderItemsFormat, n)
 end
 
-function OrderBarRules.layout(V: any, folded: boolean?): Layout
+function OrderBarRules.layout(V: any, folded: boolean?, grill: boolean?): Layout
 	local innerW = V.PanelWidth - 2 * V.PanelPadding
 	local counterH = if folded == true then V.LabelHeight else V.LabelHeight + V.RowGap + V.OrderRailHeight
 	local buttonsH = 2 * V.ChipHeight + V.RowGap
+	if grill == true then
+		buttonsH += V.ChipHeight + V.RowGap
+	end
 	return table.freeze({
 		innerW = innerW,
 		columnW = (innerW - V.SectionGap) / 2,
