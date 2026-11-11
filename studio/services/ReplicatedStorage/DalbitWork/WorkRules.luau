@@ -27,6 +27,9 @@
 --                                         -- name the house freed, or a WorkNames.SeatName no NPC stands behind):
 --                                         -- WorkNames.Refusal.Shift (already on one), Full (that name held) or Role;
 --                                         -- the shift carries seat = true
+--   WorkRules.heir(book, chip, ended) -> player?   who takes over the NPC an ended shift stepped aside: a DJ seat on the
+--                                         -- same chip booked under no roster name, when the ended shift held one; else
+--                                         -- nil (the NPC goes back), so the NPC DJ stays off while players hold the booth
 --   WorkRules.free(book, chip)            -- { [name] = true } of the chip's entries not held (what StaffBus may retire)
 --   WorkRules.clockIn(book, player, chip, name, now, at) -> shift?, reason? -- WorkNames.Refusal.Shift (already on one)
 --                                         -- or Full
@@ -216,6 +219,18 @@ function WorkRules.seat(
 		{ chip = chip.id, name = name, role = role, since = now, still = at, movedAt = now, jobAt = now, seat = true }
 	book.shifts[player] = shift
 	return shift
+end
+
+function WorkRules.heir(book: Book, chip: Chip, ended: Shift): any?
+	if table.find(chip.names, ended.name) == nil then
+		return nil
+	end
+	for player, s in book.shifts do
+		if s.chip == chip.id and s.seat == true and table.find(chip.names, s.name) == nil then
+			return player
+		end
+	end
+	return nil
 end
 
 function WorkRules.clockOut(book: Book, player: any): Shift?

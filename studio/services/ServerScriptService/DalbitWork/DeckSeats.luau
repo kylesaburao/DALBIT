@@ -8,11 +8,11 @@
 --   seat(player, chipId, retireNpc) -> boolean   a line chip (WorkConfig.Chips' line) only: true at once when the player is on
 --                                 it already; a player on another shift is clocked out of it (the plain clock-out) first;
 --                                 then ctx.seat books it (WorkShifts.seat). Every refusal is warned
---   unseat(player, line, outcome)  a DJ shift (a chip with a deck) ends: Completed and Forfeit clock out with that
+--   unseat(player, line, outcome)  a DJ shift on a line chip ends: Completed and Forfeit clock out with that
 --                                 WorkNames.ClockOutWhy, Left with none (the plain clock-out); an unknown outcome is warned
---                                 and ends as Left; off a DJ shift it is warned and does nothing
---   job(player) -> boolean        one JOB of the DECKS verb through ctx.done, on a DJ shift only
---   active(player) -> boolean     on a DJ shift
+--                                 and ends as Left; off one it is warned and does nothing
+--   job(player) -> boolean        one JOB of the DECKS verb through ctx.done, on a line chip's shift only
+--   active(player) -> boolean     on a line chip's shift (ECLIPSE's deck is none of these calls')
 --   may(player, role) -> boolean  ctx.mayRole (WorkAccess)
 -- Types: Ctx.
 local DeckHooks = require("./DeckHooks")
@@ -38,11 +38,11 @@ local Outcome, Why = DeckHooks.Outcome, WorkNames.ClockOutWhy
 local WHY: { [string]: string } = table.freeze({ [Outcome.Completed] = Why.Completed, [Outcome.Forfeit] = Why.Forfeit })
 
 function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
-	-- the chip of the player's DJ shift, nil off one
+	-- the line chip of the player's shift, nil off one
 	local function djChip(player: Player): WorkConfig.Chip?
 		local shift = ctx.book.shifts[player]
 		local chip = if shift ~= nil then ctx.chipById[shift.chip] else nil
-		return if chip ~= nil and chip.deck ~= nil then chip else nil
+		return if chip ~= nil and chip.line == true then chip else nil
 	end
 
 	local function seat(player: Player, chipId: string, retireNpc: boolean): boolean

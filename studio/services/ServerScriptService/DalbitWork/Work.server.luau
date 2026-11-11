@@ -9,7 +9,7 @@
 -- player's State sent when its JSON changed. Shift times are the server clock (workspace:GetServerTimeNow()), the queue's
 -- Life's (os.clock()). Destroying this script clocks every player out and removes what it made.
 -- The profile's seam: the BindableEvent ServerStorage.<Client.Folder>.<Client.Event> carries (player,
--- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut).
+-- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut, WorkNames.ClockOutWhy or nil).
 -- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
 -- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks). The decks' hooks for
 -- another system (the DJ line's mixer) are DeckHooks', both ways: Work attaches the decks and the shift seam (DeckSeats), and
@@ -295,6 +295,7 @@ local shifts = WorkShifts.new({
 	event = remotes.shift,
 	say = say,
 	line = DeckHooks.line,
+	handed = DeckHooks.hallClaimed,
 })
 clockOut = shifts.clockOut
 -- the DJ line's shift seam (DeckSeats): seat, unseat, a JOB, on a DJ shift, the role lock

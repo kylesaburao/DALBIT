@@ -35,6 +35,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
+local DeckRules = require(ReplicatedStorage.DalbitWork.DeckRules)
 local FrontConfig = require(ReplicatedStorage.DalbitWork.FrontConfig)
 local FrontRules = require(ReplicatedStorage.DalbitWork.FrontRules)
 local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
@@ -713,7 +714,7 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 			if zone ~= nil then
 				local name = W.Decks.PadAttribute .. zone .. F.PadSeparator .. F.DropPad
 				ctx.scope:add(sync:GetAttributeChangedSignal(name):Connect(function()
-					if chip.line == true and ctx.handed ~= nil and ctx.handed() then
+					if DeckRules.handed(chip.line == true, ctx.handed ~= nil and ctx.handed()) then
 						return -- the DJ line's mixer pays its own JOBs: the hall's DROP is off
 					end
 					onPad(zone, sync:GetAttribute(name))

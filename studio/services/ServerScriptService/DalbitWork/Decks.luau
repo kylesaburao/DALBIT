@@ -187,7 +187,7 @@ function Decks.new(ctx: Ctx): Decks
 	end
 
 	local function isHanded(d: On): boolean
-		return d.line and ctx.handed ~= nil and ctx.handed()
+		return DeckRules.handed(d.line, ctx.handed ~= nil and ctx.handed())
 	end
 
 	-- a handed deck follows the zone's track without counting or picking; its CROSSFADE leaves the zone as the hand begins
@@ -405,7 +405,7 @@ function Decks.new(ctx: Ctx): Decks
 			return false, Refusal.NotOn
 		end
 		local ok, reason: string? = true, nil
-		if verb ~= Verb.Hype and isHanded(d) then
+		if DeckRules.handedRefuses(isHanded(d), verb, Verb.Hype) then
 			return false, Refusal.Handed
 		elseif verb == Verb.Pad then
 			ok, reason = pad(player, d, value)

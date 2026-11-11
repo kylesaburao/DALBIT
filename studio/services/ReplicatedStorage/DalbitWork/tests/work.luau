@@ -364,6 +364,26 @@ test("seat: a DJ seat books beside a held name, never twice for a player, with s
 	eq(if ended ~= nil then ended.name else nil, name, "clockOut ends the seat")
 end)
 
+test("heir: the NPC a leaving DJ stepped aside stays aside for a seat still on the chip; back when none is", function()
+	-- catches the NPC DJ walking back into the booth at a back-to-back handover, or kept off with no player there
+	local book = WorkRules.new()
+	local hall = chipOf(chips, "HallDj")
+	local seatB = string.format(WorkNames.SeatName, hall.id, 2)
+	assert(WorkRules.seat(book, "pA", hall, "HallDj", 0, AT), "A stepped the NPC aside")
+	assert(WorkRules.seat(book, "pB", hall, seatB, 0, AT), "B beside")
+	local b = WorkRules.clockOut(book, "pB")
+	assert(b ~= nil, "B ends first")
+	eq(WorkRules.heir(book, hall, b), nil, "B held no NPC: nothing to hand over")
+	assert(WorkRules.seat(book, "pB", hall, seatB, 0, AT), "B again")
+	local a = WorkRules.clockOut(book, "pA")
+	assert(a ~= nil, "A ends")
+	eq(WorkRules.heir(book, hall, a), "pB", "B takes the NPC's place")
+	local last = WorkRules.clockOut(book, "pB")
+	assert(last ~= nil, "B ends")
+	last.name = "HallDj" -- as WorkShifts renames the heir's shift
+	eq(WorkRules.heir(book, hall, last), nil, "the last DJ gone: the NPC goes back")
+end)
+
 test("CROSSFADE is the hall deck's alone: ECLIPSE's seat chip has none", function()
 	for _, chip in W.Chips do
 		if chip.fade == true then
