@@ -52,3 +52,9 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     frames alternating tteulsal screens and glass; concrete, oak, dark steel, white light lines, black glass. Two
     refinements: **less tiling repetition in the window sections** (vary the rooms, frames and infill per face, tier and
     height, so no two neighbouring zones repeat) and **black accents on NEEDLE's angled buttress fins** (not pure white).
+12. **GUST's MOONLIGHT junction is roofed** (the user, on the study's junction at 2,000 to 2,045: "The moonlight section I
+    had said to keep it in the same structural form at the top section, but I'm willing to accept the artifact AS LONG
+    as the top roof is covered. Right now the artifact doesn't have a roof over the moonlight bbq transfer point"): the
+    turned top block above the junction is accepted, but the junction storey (MOONLIGHT's future transfer point) is
+    covered over its whole footprint: the band at 2,045 extends as a roof over every part of the junction the turned
+    block above leaves open, so no part of it is open to the sky.
