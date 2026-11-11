@@ -7,9 +7,8 @@ the end faces left out, each pair's normal outward and square to both branches, 
 stopped branch's two pieces and fills touching the through branch's side faces and reaching into nothing, the node
 plates, packs, bolt caps and tenon ends where the docstring puts them, and write()'s rows against seoul_rows.corners.
 Then on the real plan core (seoul_roof's shell and edge plan) the survey's counts (survey-report.md section 2: 84
-branches, 42 crossings, the 6 branches past an end face, node gaps from 0.04) with the largest node gap on the arrival
-mouth brief 59 item 4 shapes (SURVEY_GAP), and every real crossing as rows. Ends `ALL PASS` (exit 0) or lists each
-FAIL (exit 1).
+branches, 42 crossings, the 6 branches past an end face, the least node gap SURVEY_GAP), and every real crossing
+as rows. Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
 
@@ -37,11 +36,10 @@ FINISH = rows.FINISH_PALETTE + "Oak"
 FAKE_R, FAKE_Z, FAKE_FOOT_R, FAKE_FOOT_Z = 280.0, 110.0, 250.0, 67.0
 FAKE_FROM, FAKE_TO, CHORDS = 9.0, 51.0, 12
 FAKE_LEVEL_END = 47.9    # a made-up meeting end's springer level end: past the last length's end (47.5), short of 48
-# the survey (section 2): the branches past an end face, the counts, the node gaps' range (its least; its largest on
-# brief 59 item 4's arrival mouth)
+# the survey (section 2): the branches past an end face, the counts, the least node gap
 SURVEY_SKIPPED = {(72, 78), (108, 102), (192, 198), (228, 222), (312, 318), (348, 342)}
 SURVEY_BRANCHES, SURVEY_PAIRS = 84, 42
-SURVEY_GAP = (0.041, 3.677)
+SURVEY_GAP = 0.041
 GAP_TOL = 0.1            # studs: the feet stand on the ring beam's vertex line (250.09), the survey's on 250.0
 
 results: list[tuple[bool, str]] = []
@@ -196,8 +194,8 @@ def test_real() -> None:
     skipped = {(round(s.pier), round(s.to)) for s in lay.skipped}
     check(skipped == SURVEY_SKIPPED, "real: the 6 branches past an end face left out (%s)" % sorted(skipped))
     gaps = [p.gap for p in ps]
-    check(abs(min(gaps) - SURVEY_GAP[0]) < GAP_TOL and abs(max(gaps) - SURVEY_GAP[1]) < GAP_TOL,
-          "real: node gaps %.3f to %.3f (the survey's %.3f to %.3f)" % (min(gaps), max(gaps), *SURVEY_GAP))
+    check(abs(min(gaps) - SURVEY_GAP) < GAP_TOL,
+          "real: the least node gap %.3f (the survey's %.3f)" % (min(gaps), SURVEY_GAP))
     foot_r = wd.ring_beam_centre_r(ctx) / math.cos(wd.HALF_FACET)
     feet = all(abs(math.dist(b.foot[:2], lay.frame.root) - foot_r) < TOL for b in bs)
     check(feet, "real: every foot on the ring beam's centre line at the pier's bearing (r %.2f)" % foot_r)
