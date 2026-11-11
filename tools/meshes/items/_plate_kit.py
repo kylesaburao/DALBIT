@@ -17,7 +17,7 @@ TEX = 512
 TOP_FRACTION = 0.8
 BAND_V = 0.82
 HALF = 0.6  # studs: the top tile covers x, y in [-HALF, HALF]
-TOP_NORMAL_Z = 0.05
+TOP_NORMAL_Z = 0.4  # faces steeper than this (walls, the rim's outer slope) unroll into the strip, not a planar tile
 STRIP_MIN_ARC = 0.01  # studs: the least arc a strip run is given
 
 
@@ -299,3 +299,46 @@ def finish_surface(ctx, finish):
     from lib import materials
     b = materials.principled(ctx.material(finish))
     return b.inputs["Roughness"].default_value, b.inputs["Metallic"].default_value
+
+
+def make_gray(name, values):
+    """A Non-Color working image from a TEX x TEX array in 0..1 (height or roughness), same layout as the colour."""
+    v = np.clip(values, 0, 1)
+    img = bpy.data.images.new(name, TEX, TEX, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(np.stack([v, v, v, np.ones_like(v)], axis=2).astype(np.float32).ravel())
+    img.pack()
+    return img
+
+
+def textured_material(base, name, colour_img, height_img=None, bump=(1.0, 0.002), rough_img=None):
+    """A copy of a finish's material with the painted colour as its base colour, and optionally a height image through
+    a Bump node (strength, distance in studs for the full 0..1 range: what the normal map bakes) and a roughness image."""
+    from lib import materials
+    mat = painted_material(base, name, colour_img)
+    nt = mat.node_tree
+    b = materials.principled(mat)
+    if height_img is not None:
+        h = nt.nodes.new("ShaderNodeTexImage")
+        h.image = height_img
+        h.interpolation = "Cubic"
+        bn = nt.nodes.new("ShaderNodeBump")
+        bn.inputs["Strength"].default_value, bn.inputs["Distance"].default_value = bump
+        nt.links.new(h.outputs["Color"], bn.inputs["Height"])
+        nt.links.new(bn.outputs["Normal"], b.inputs["Normal"])
+    if rough_img is not None:
+        r = nt.nodes.new("ShaderNodeTexImage")
+        r.image = rough_img
+        r.interpolation = "Linear"
+        nt.links.new(r.outputs["Color"], b.inputs["Roughness"])
+    return mat
+
+
+def turning_rings(r, period, seed, jitter=0.35):
+    """Fine concentric lathe rings at radius r (any units, same as period): -0.5..0.5, each ring's spacing and depth
+    wandering a little so they read as turned by hand."""
+    k = r / period
+    w = value_noise(r * 0.0 + k * 0.37, np.zeros_like(r), 1.0, seed)
+    phase = k + jitter * (w - 0.5)
+    depth = 0.6 + 0.4 * value_noise(k * 0.21, np.ones_like(r), 1.0, seed + 1)
+    return (np.cos(2 * math.pi * phase) * 0.5) * depth
