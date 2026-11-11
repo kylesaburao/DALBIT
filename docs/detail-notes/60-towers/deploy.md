@@ -200,6 +200,10 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
 - **Roof, deck/ribs (b3):** rib 1.0.020's fill stands 0.1045 over S against RIB_RISE 0.005. Fix it at its source in the
   ribs' fill placement, so it stays within RIB_RISE. Then remove CLEAR_ROUNDS and the clear pass from seoul_roof_deck
   (2562ea77), which the Construction architecture rule forbids as a fix-up loop.
+- **Tower locks (a missing flag, not design):** seoul_towerkit_band (6,516 rows), collar (5,121), bracket (1,896) and cap
+  (794) never set FLAG_STRUCTURAL, so 14,327 stone, bronze, glass and deck parts are unlocked, unlike their sibling pieces
+  (fin, crown, roofstone). Flag them "s"; the lattice (37,038, decor "d") is locked too under gates.md's facade rule as
+  "ds". Towers then goes from 22,597 structural to 36,924 (73,962 with the lattice). A Towers-only regeneration and turn.
 - **Looks to finish from the MOONLIGHT Play:** walk a street door into each tower and through to the concourse (item 3
   was pathfinding only); walk GUST's and SKY GATE's ledge and stair end to end (item 4; NEEDLE's was walked); say whether
   the skin gap by J's beak and the 0.608 joint can be seen from where a player can stand (item 7); RoofReturnSkyGate's
