@@ -39,9 +39,13 @@ The tower (the user's numbers, brief 60 item 8)
 - Rig column 004 (HOUSED_COLUMN): housed in a stone pilaster (seoul_towerkit_fin.pilaster, FIN) on block 0's main face
   nearest it, from the collar's top to the column's shaft envelope's top + PILASTER_COVER; its cut runs to the cap's
   top, and the spec carries it as proud stone (an EDGE_FIN Proud, seoul_towerkit_fin.pilaster_plan's outline, from the
-  collar's top to the cap's top). The bronze tie from NEEDLE lands on its side. The column's envelope reaches behind
-  block 0's face, so the collar's deck takes no deck hole for it (its ring would stand in the shaft; DECK_HOLE_NOTE).
+  collar's top to the cap's top). The bronze tie from NEEDLE lands on its side. The collar's deck has no hole for the
+  column: the pilaster stands on the collar's top over the column's footprint, so the column passes through stone there
+  (the rig rule's housed case).
 - The lattice pattern: tteulsal.
+- The sky floor: an empty shell in the lintel, its floor's slab standing on LINTEL_FOOT, so the floor's level is
+  LINTEL_FOOT plus the sky shell's slab (seoul_towers_sky_values.SLAB_T); seoul_towers_sky_floor.design_level reads it
+  (sky_z).
 
 The palette (brief 60 "The layered material palette"): each piece writes its values role. The collar's stone is
 PLINTH (the collar's own role) with SKY GATE's accent metal (V.accent_metal) on its eave's lip, the piers STONE
@@ -60,6 +64,7 @@ API
         unit plan direction of the W axis and of the D axis pointing away from the drum.
     form(ctx) -> Form: placed; blocks in BLOCKS order.
     top(ctx) -> z; arrival(ctx) -> Point2: the unit plan direction toward the arrival (the boulevard).
+    sky_z(ctx) -> z: the sky floor's level (above; seoul_towers_sky_floor.SKY_Z_FN).
     clip(shape, origin, normal) -> Shape: a convex Shape's part on the side of the line through origin that normal
         points away from (its edge kinds kept; the cut edge FACE_MAIN).
     opening(form) -> Outline: the opening's plan rectangle (the slab less both legs), the sill's and soffit's outline.
@@ -174,8 +179,6 @@ LEGS = (BLOCK_LEG_ARRIVAL, BLOCK_LEG_FAR)
 ON_CAP = (BLOCK_SLAB,) + LEGS    # the blocks standing on a cap (block 0's step, the sill): their skins start on it
 BANDED = (BLOCK_BASE, BLOCK_SLAB, BLOCK_LINTEL)   # the blocks with a band on their top (module docstring "Bands")
 FOOT_BANDED = (BLOCK_LINTEL,)    # the blocks with a band on their foot, its top BAND_H up (the lintel's, over the legs)
-DECK_HOLE_NOTE = ("NOTE seoul_tower_skygate: %s's shaft envelope reaches behind block 0's face, so its ring can't "
-                  "lie on the collar's deck (seoul_towerkit_collar refuses it): the collar builds no deck hole for it")
 PIER_FIN_NOTE = ("NOTE seoul_tower_skygate: the skin takes no pier finish on this base, so the legs' and lintel's "
                  "piers build in %s, not %s" % (V.STONE, V.FIN))
 PARTS_META = SR.FIELDS[SR.KEY_PARTS].index("meta")          # seoul_rows' Parts column naming a part's Meta row
@@ -325,6 +328,13 @@ def form_at(centre: F.Point2, bearing_deg: float, toward: F.Point2, top_z: float
 
 def top(ctx: Any) -> float:
     return ctx.z(TOP_M)
+
+
+def sky_z(ctx: Any) -> float:
+    """The sky floor's level: its slab (the sky shell's SLAB_T) on the lintel's foot."""
+    import seoul_towers_sky_values as SKV   # loaded here: it loads the towers' records
+
+    return LINTEL_FOOT + SKV.SLAB_T
 
 
 def arrival(ctx: Any) -> F.Point2:
@@ -636,7 +646,6 @@ def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> AddOut
     ts = _spec_of(ctx, st)
     sink = SK.Sink(rows, ids, parent_model, KEY, stream)
     _collar(sink, ctx, st)
-    print(DECK_HOLE_NOTE % HOUSED_ID)
     print(PIER_FIN_NOTE)
     piers, chamfers = _skins(sink, ts)
     eaves: list[Line] = []
