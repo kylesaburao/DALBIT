@@ -6,10 +6,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use super::files::{Mode, holders_text, lock, open, read_holder, try_lock, write_details};
+use super::multi::hold_multi;
 use super::wait::await_any;
 use super::{
-    GATE_SUFFIX, LOCK_HOLDER_QUEUE, LOCK_HOLDER_SEPARATOR, LOCK_TAKEN, LOCK_WAITING, holder_details, pool_size,
-    slot_path,
+    GATE_SUFFIX, LOCK_HOLDER_QUEUE, LOCK_HOLDER_SEPARATOR, LOCK_TAKEN, LOCK_WAITING, MULTI_WAITING, holder_details,
+    pool_size, slot_path,
 };
 use crate::template::fill;
 
@@ -42,6 +43,8 @@ struct Inner {
     waiting_printed: bool,
     /// [`LOCK_TAKEN`] printed.
     taken_printed: bool,
+    /// [`MULTI_WAITING`] printed.
+    multi_waiting_printed: bool,
 }
 
 /// Which once-per-pool line to print.
@@ -49,6 +52,7 @@ struct Inner {
 enum Once {
     Waiting,
     Taken,
+    MultiWaiting,
 }
 
 /// A process's handle on the machine pool at `path` (`size` slots; every user of one path uses the same size), with
@@ -79,10 +83,8 @@ impl SlotGuard<'_> {
 
 impl Drop for SlotGuard<'_> {
     fn drop(&mut self) {
-        if let Some(slot) = self.slot.take()
-            && let Err(error) = self.pool.release(slot)
-        {
-            let _ = writeln!(io::stderr(), "machine_lock: a slot's release failed: {error}");
+        if let Some(slot) = self.slot.take() {
+            self.pool.release_or_warn(slot);
         }
     }
 }
@@ -107,6 +109,7 @@ impl Pool {
                 inherited,
                 waiting_printed: false,
                 taken_printed: false,
+                multi_waiting_printed: false,
             }),
             output: None,
         })
@@ -142,6 +145,7 @@ impl Pool {
             let printed = match which {
                 Once::Waiting => &mut inner.waiting_printed,
                 Once::Taken => &mut inner.taken_printed,
+                Once::MultiWaiting => &mut inner.multi_waiting_printed,
             };
             if *printed {
                 return Ok(());
@@ -294,6 +298,50 @@ impl Pool {
                 drop(file);
                 Ok(())
             }
+        }
+    }
+
+    /// `count` slots, blocking until all are held: the way a process takes more than one slot (the module docs' rule).
+    /// Holds the multi-take lock ([`super::multi_path`]) while it takes them one by one through [`Pool::take`], so
+    /// multi-slot takers go one at a time, then releases that lock and returns the slots. While another multi-slot
+    /// taker holds the lock, prints [`MULTI_WAITING`] naming it, once per pool. A `count` of 0 returns no slots and
+    /// of 1 takes one slot through [`Pool::take`] alone (a single taker never waits while holding a slot). A `count`
+    /// above the pool's size is an `InvalidInput` error, before anything is taken; when a take fails part-way, the
+    /// slots already taken are released.
+    pub fn take_many(&self, count: usize) -> io::Result<Vec<Slot>> {
+        if count > self.size {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("machine_lock: {count} slots asked of a pool of {}", self.size),
+            ));
+        }
+        if count <= 1 {
+            return (0..count).map(|_| self.take()).collect();
+        }
+        let _multi = hold_multi(&self.path, &self.details, |path, holder| {
+            let path = path.to_string_lossy();
+            let line = fill(MULTI_WAITING, &[("path", &path), ("holder", holder)]);
+            self.print_once(Once::MultiWaiting, &line)
+        })?;
+        let mut slots = Vec::with_capacity(count);
+        while slots.len() < count {
+            match self.take() {
+                Ok(slot) => slots.push(slot),
+                Err(error) => {
+                    for slot in slots {
+                        self.release_or_warn(slot);
+                    }
+                    return Err(error);
+                }
+            }
+        }
+        Ok(slots)
+    }
+
+    /// Releases `slot` where no caller can take the error: a failure goes to stderr.
+    fn release_or_warn(&self, slot: Slot) {
+        if let Err(error) = self.release(slot) {
+            let _ = writeln!(io::stderr(), "machine_lock: a slot's release failed: {error}");
         }
     }
 

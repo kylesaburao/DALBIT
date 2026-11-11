@@ -8,10 +8,20 @@
 //! [`LOCK_TAKEN`] once per [`Pool`]. [`hold_full_suite`] takes the one full-suite lock and [`probe_full_suite`]
 //! says who holds it.
 //!
-//! Every constant carries the Python name and value; the interop tests compare them with the Python module.
+//! **A process that takes more than one slot takes them all in one [`Pool::take_many`] call**, never through repeated
+//! [`Pool::take`] calls. Takers of several slots wait while holding some of them, so two such takers could each hold
+//! part of the pool and wait on each other forever (hold and wait). [`Pool::take_many`] holds the multi-take lock
+//! ([`multi_path`], beside the queue file) while it takes its slots, so multi-slot takers go one at a time, and only
+//! one of them ever waits while holding slots. Every other holder takes one slot and never waits while holding it, so
+//! the waiting taker always gets its slots. Python's users (machine_lock.py's callers, run_suites.py) take one slot
+//! per process and need no multi-take lock.
+//!
+//! Every constant of the port carries the Python name and value; the interop tests compare them with the Python
+//! module. The multi-take constants ([`MULTI_SUFFIX`], [`MULTI_WAITING`]) are Rust only.
 
 mod files;
 mod full_suite;
+mod multi;
 mod pool;
 mod wait;
 
@@ -21,6 +31,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub use full_suite::{hold_full_suite, probe_full_suite};
+pub use multi::multi_path;
 pub use pool::{Pool, Slot, SlotGuard};
 
 use crate::template::fill;
@@ -72,6 +83,11 @@ pub const FULL_SUITE_WAITING: &str =
     "waiting for the full-suite lock {path}: one full run_suites.py at a time on this machine; held by {holder}";
 /// Printed once [`hold_full_suite`] has the lock after waiting.
 pub const FULL_SUITE_TAKEN: &str = "full-suite lock taken";
+/// The multi-take lock file's suffix ([`multi_path`]), held by [`Pool::take_many`] while it takes its slots.
+pub const MULTI_SUFFIX: &str = ".multi";
+/// Printed once per [`Pool`] when [`Pool::take_many`] waits on the multi-take lock.
+pub const MULTI_WAITING: &str =
+    "waiting for the multi-slot lock {path}: one multi-slot taker at a time; held by {holder}";
 
 /// Python's `datetime.isoformat(timespec="seconds")` for an aware local time, e.g. `2026-11-11T14:03:22-08:00`.
 const START_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%:z";
@@ -163,6 +179,14 @@ mod tests {
         assert_eq!(
             slot_path(Path::new("/x/pool.lock"), 3),
             PathBuf::from("/x/pool.lock.slot3")
+        );
+    }
+
+    #[test]
+    fn multi_path_appends_suffix() {
+        assert_eq!(
+            multi_path(Path::new("/x/pool.lock")),
+            PathBuf::from("/x/pool.lock.multi")
         );
     }
 
