@@ -30,8 +30,8 @@ local Catalogue = {}
 Catalogue.Fx = table.freeze({ Pulse = "Pulse", Shimmer = "Shimmer", Breathe = "Breathe", Drift = "Drift" })
 
 -- the slots in the order the SHOP and OWNED tabs show them (decision 26: by slot)
-Catalogue.Slots =
-	{ "CHOPSTICKS", "CUP", "TONGS", "PLATE", "PIN", "NECK", "HEAD", "FACE", "POCKET", "HAND", "MOVE", "EMOTE", "TITLE" }
+Catalogue.Slots = { "CHOPSTICKS", "CUP", "TONGS", "PLATE", "PIN", "NECK", "HEAD", "FACE", "POCKET", "HAND", "MOVE",
+	"EMOTE", "TITLE" }
 
 -- the slot whose equipped item shows under the player's name to everyone (decision 23); its earned items have rules
 Catalogue.Title = "TITLE"
