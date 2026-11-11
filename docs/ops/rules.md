@@ -150,8 +150,9 @@ its own scope.
   the downward `--rebaseline` and the gate share one analysis. The checks, counts, ratchet, file list and baseline stay
   exactly as they are. Before the switch: a full run and an incremental run at the same sha give byte-identical output,
   over at least five landed commits on main; after it, `--full` stays available and runs on demand. The switch commit
-  moves the hook's protected paths ("Hooks" below) to the Rust gate's files. Anything beyond these two changes is
-  still tampering.
+  moves the hook's protected paths ("Hooks" below) to the Rust gate's files. Faster algorithms and runtime inside the
+  runner are in scope ("Tooling is Rust", the user's 2026-11-11 scope line) as long as the output stays byte-identical;
+  any change to the checks, counts, thresholds, file list, ratchet or baseline is still tampering.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
 
@@ -434,6 +435,10 @@ added to a Python generator the rewrite is replacing; a fix to a Python generato
 into the Rust design. Brief 62 is b4's top priority: b4 runs as many parallel helpers as the machine pool allows,
 runs its parity batches without asking the director first (one heavy run at a time, never beside a delivery
 regeneration), and starts the Rust seoul rewrite (order item 3) now, beside the remaining tooling items.
+**Algorithmic and runtime improvements are in scope** (the user, 2026-11-11: "In scope for rust tooling is also
+algorithmic and runtime improvements"): a rewrite is not a line-by-line port. Better algorithms and data structures,
+spatial indexes, incremental and cached work, parallelism and lower start-up cost are all part of it. Parity is on the
+outputs (byte-identical pages and PASS, FAIL and WARN lines), never on the method; seoul keeps its own acceptance.
 
 ## Construction architecture (the user, 2026-11-11)
 
