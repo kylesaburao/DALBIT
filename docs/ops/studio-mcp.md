@@ -161,6 +161,15 @@ Capture quirks are in [captures.md](captures.md).
   type-inference limit, not a syntax error); it builds and runs.
 - Studio is slower with many parts loaded (noticed at about 16,500).
 
+- **HTTP from MCP-run code needs the Assistant's permission, port included** (the user, 2026-11-11). Besides
+  HttpEnabled, Studio checks MCP Permissions (MCP at the bottom right, or Assistant > ... > Settings): Connect to the
+  internet on Allow, and each target on the HTTP domain allow list as host and port (`127.0.0.1:8791` for the band
+  logger's recv.py; a bare `127.0.0.1` is refused with "domain 127.0.0.1:8791 is not in the Assistant HTTP allowlist").
+  Permissions are saved per game and per person, so set them in that place's own window. They cover the Edit
+  datamodel only: in Play, MCP-run code in the Server datamodel is refused with "Assistant HTTP permissions are not
+  configured" even with the list set. HTTP during Play goes through an ordinary Script in the place (the band logger's
+  relay, the user's yes, 2026-11-11), deleted after the run and never saved.
+
 ## `start_stop_play` stuck on "Start play hasn't finished yet"
 
 Both start and stop return this while Studio sits in Edit and still answers reads. Don't retry in a loop. Ask the user to press Play once in Studio; a `start_stop_play` stop then returns "Game Stopped" and the tool works again (2026-11-06, after a playtest kept calling tools past its report).

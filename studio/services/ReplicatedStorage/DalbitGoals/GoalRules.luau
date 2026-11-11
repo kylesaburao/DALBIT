@@ -73,10 +73,11 @@ local function qualifies(def: GoalsConfig.Def, ctx: Ctx): boolean
 	elseif need == GoalsNames.Need.UmbraFound then
 		return ctx.umbraFound
 	elseif need == GoalsNames.Need.Roles then
-		if def.roles == nil or #def.roles == 0 then
+		local roles: { string }? = if def.drawRoles ~= nil then def.drawRoles else def.roles
+		if roles == nil or #roles == 0 then
 			return #ctx.roles > 0
 		end
-		for _, role in def.roles do
+		for _, role in roles do
 			if GoalMatch.contains(ctx.roles, role) then
 				return true
 			end
