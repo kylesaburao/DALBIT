@@ -18,7 +18,7 @@ door is reachable; s5's door span (door_from, door_to): a head's door on the spa
 s5 gives none (absent or both 0), and centred with a WARN naming the span where the span meets an owner or runs past
 the opening's side. The boulevard's links keep a walk off a tower over their run (link_line); the ground's run east
 of the plate's edge under a tower standing past it (district_plan.g_plate_east) and the Site's grounds over it; and
-s5's north-east service stair at its preferred head corner.
+s5's north-east service stair at its preferred head corner where it fits, else where the search places it.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -254,7 +254,7 @@ def test_band_touch():
     joint, far = land["JOINT"], 10 * land["D"]["plaza_r"]
     box, x0, x1 = (40.0, 40.0, 60.0, 60.0), 0.0, 100.0
     site = types.SimpleNamespace(bounds=(x0, 0.0, x1, 100.0), district_boxes=[box], block_boxes=[], solid_parts=[],
-                                 galleries=[], cx=far, cy=far,
+                                 galleries=[], cx=far, cy=far, east=None, east_x1=lambda y0, y1: x1,
                                  at=lambda ang, r: (far + r * math.cos(ang), far + r * math.sin(ang)))
     o = LawnOut()
     land["lawn"](site, o)
@@ -432,7 +432,7 @@ def test_head_on_road():
         dy = shift - head[1]
         flush = [(b[0], b[1] + dy, b[2], b[3] + dy) for b in boxes]
         site = types.SimpleNamespace(bounds=(road[0], shift - 100.0, road[2], shift + 100.0), district_boxes=flush,
-                                     block_boxes=[(head[0], head[1] + dy, head[2], head[3] + dy)])
+                                     block_boxes=[(head[0], head[1] + dy, head[2], head[3] + dy)], east=None)
         rows = land["lawn_rows"](site)
         check(all(yb - ya > geom.BAND_EPS for ya, yb in rows), f"lawn_rows: the band's and the head's edges give one "
               f"break, no sliver row (head at y {shift})")
@@ -671,17 +671,35 @@ def test_east_ground():
           "Site.east_x1 is the run's east edge within its y range, else the bounds'")
 
 
+def ne_opening(at):
+    """(s5's north-east service stair's plate opening, what the layout printed) with its preferred head corner at."""
+    import seoul_below_service as svc
+    kept = svc.NE_SERVICE_AT
+    svc.NE_SERVICE_AT = at
+    try:
+        objects, constants, _ = SP["load_archive"]()
+        ctx = SP["Ctx"](objects, constants)
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            found = [o for o in ctx.plate_openings() if o.get("name") == SITE["HEADS"][0]]
+    finally:
+        svc.NE_SERVICE_AT = kept
+    return (found[0] if len(found) == 1 else None), printed.getvalue()
+
+
 def test_ne_stair():
-    """s5's north-east service stair stands at its preferred head corner (seoul_below_service.NE_SERVICE_AT) where it
-    fits: its plate opening's (x0, y0) corner there."""
-    svc = runpy.run_path(os.path.join(CONTEXT, "seoul_below_service.py"), run_name="notmain")
-    objects, constants, _ = SP["load_archive"]()
-    ctx = SP["Ctx"](objects, constants)
-    with contextlib.redirect_stdout(io.StringIO()):
-        found = [o for o in ctx.plate_openings() if o.get("name") == SITE["HEADS"][0]]
-    want = svc["NE_SERVICE_AT"]
-    check(len(found) == 1 and abs(found[0]["x0"] - want[0]) < 1e-3 and abs(found[0]["y0"] - want[1]) < 1e-3,
-          f"the north-east service stair's opening at {want}: {found}")
+    """s5's north-east service stair (seoul_below_service.ne_service): at its preferred head corner where it fits there
+    (driven at the corner the outward search finds), else at the search's place with a WARN naming the corner."""
+    import seoul_below_service as svc
+    searched, printed = ne_opening((-1e4, -1e4))     # a corner nowhere near the plaza: the search places it
+    check(searched is not None and "searching out from A" in printed,
+          f"a preferred corner that doesn't fit: the search places it, with a WARN ({searched})")
+    if searched is None:
+        return
+    corner = (searched["x0"], searched["y0"])
+    placed, printed = ne_opening(corner)
+    check(placed is not None and abs(placed["x0"] - corner[0]) < 1e-3 and abs(placed["y0"] - corner[1]) < 1e-3
+          and "searching" not in printed, f"a preferred corner that fits {corner}: the opening there ({placed})")
+    check(isinstance(svc.NE_SERVICE_AT, tuple) and len(svc.NE_SERVICE_AT) == 2, "NE_SERVICE_AT is a plan corner")
 
 
 def main():
