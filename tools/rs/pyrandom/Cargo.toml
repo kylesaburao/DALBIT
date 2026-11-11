@@ -1,11 +1,13 @@
 [package]
 name = "pyrandom"
 version = "0.1.0"
-description = "CPython 3.9's random.Random reproduced exactly: MT19937, int seeds and the methods the plan generators use."
+description = "CPython 3.9's random.Random reproduced exactly: MT19937, int and str seeds and the methods the plan generators use."
 edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+# SHA-512 for str seeds (version-2 seeding).
+sha2.workspace = true
 
 [lints]
 workspace = true
