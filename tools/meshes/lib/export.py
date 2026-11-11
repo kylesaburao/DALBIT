@@ -30,6 +30,7 @@ UPLOAD_IMAGE = "Image"
 SHARED = "shared"  # the item column of a swatch: one upload serves every mesh with that value
 LIST_TSV = "upload_list.tsv"
 LIST_MD = "upload_list.md"
+EARLIER_HEADING = "Already uploaded (use the id you already have):"
 
 
 def check_name(name):
@@ -147,7 +148,10 @@ def upload_rows(out_root):
     return list(rows.values())
 
 
-def _write_lists(directory, rows):
+def _write_lists(directory, rows, earlier=()):
+    """The batch's lists: one row per file to upload, the id column blank. earlier: (upload name, type, item, batch
+    folder) rows a previous batch's folder already uploads, listed under their own heading so the user reuses those ids
+    and uploads nothing twice."""
     head = ("upload name", "type", "file", "item", "id")
     with open(os.path.join(directory, LIST_TSV), "w") as f:
         f.write("\t".join(head) + "\n")
@@ -157,6 +161,21 @@ def _write_lists(directory, rows):
         f.write("| " + " | ".join(head) + " |\n|" + "---|" * len(head) + "\n")
         for r in rows:
             f.write("| " + " | ".join(r) + " |  |\n")
+        if earlier:
+            f.write("\n%s\n\n| upload name | type | item | uploaded with |\n|---|---|---|---|\n" % EARLIER_HEADING)
+            for r in earlier:
+                f.write("| " + " | ".join(r) + " |\n")
+
+
+def earlier_names(earlier_dirs):
+    """{upload name: batch folder name} from the upload_list.tsv of each earlier batch's upload folder."""
+    names = {}
+    for d in earlier_dirs or ():
+        with open(os.path.join(d, LIST_TSV)) as f:
+            next(f)
+            for line in f:
+                names.setdefault(line.split("\t")[0], os.path.basename(os.path.normpath(d)))
+    return names
 
 
 def write_batch(out_root, ids_path):
@@ -174,17 +193,23 @@ def write_batch(out_root, ids_path):
     return rows
 
 
-def write_upload_folder(out_root, upload_dir):
+def write_upload_folder(out_root, upload_dir, earlier_dirs=()):
     """Copies exactly the files to upload (FBX, PNG) flat into upload_dir, plus the list files (file column = the bare
-    file name). Nothing else: no manifests, no renders."""
+    file name). Nothing else: no manifests, no renders. A file an earlier batch's folder (earlier_dirs) already uploads,
+    such as a shared swatch, is not copied; the list names it as already uploaded."""
     rows = upload_rows(out_root)
+    done = earlier_names(earlier_dirs)
     os.makedirs(upload_dir, exist_ok=True)
     flat = []
+    earlier = []
     seen = {}
     for name, typ, rel, item in rows:
+        if name in done:
+            earlier.append((name, typ, item, done[name]))
+            continue
         base = os.path.basename(rel)
         assert seen.setdefault(base, rel) == rel, "two different files named %s: %s, %s" % (base, seen[base], rel)
         shutil.copyfile(os.path.join(out_root, rel), os.path.join(upload_dir, base))
         flat.append((name, typ, base, item))
-    _write_lists(upload_dir, flat)
+    _write_lists(upload_dir, flat, earlier)
     return flat
