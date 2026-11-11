@@ -46,6 +46,10 @@ holds NEEDLE, the roof and the Stadium.
   reads it and TrackData is unchanged. Gameplay lands it with land.sh.
 - Project hooks (`.claude/hooks/guard.py`, `docs/ops/rules.md` "Hooks") and `tools/land.sh` are on main 7d1fe04b2.
 
+**MOONLIGHT turns queued after brief 60's deploy and Play:** gameplay's hall Build turn (brief 61 items 118, 130, 131:
+HallGear about 93 parts; the hall's mix-driven fixtures, 25 parts and 8 lights). Gameplay's side writes the constructors on
+an unmerged branch and sends the sha, expected diff and counts; I release the turn and its builder runs one writer.
+
 **Queued after brief 60 (tool speed, from the pipeline measurement, 2026-11-11):** seoul_fork's `run_ordered` stops the
 pool on the first job error (a crash now surfaces only after every job ends); seoul_plan prints a per-check FAIL tally at
 the end (output only); a `--only <section>` mode from b3's section probe. The user said yes (2026-11-11, after brief 60): seoul_fork's
