@@ -4,11 +4,11 @@ towers under their TOWERS keys, a raft each, and rig envelopes placed to pass or
 (depth_into, reach_into, crossings with a crossing through a vertex counted once, heights, tower_of); (a) the raft
 exemption (RAFT_HOSTS: a footing in the raft and a column's foot in it pass, also in a raft split into RAFT_PIECE
 pieces, a column envelope reaching above the raft's top into another row fails); (b) the rig rules (RIG_RULES): an
-EXPOSED column and beam with no row in them pass (SKY GATE's and GUST's), a row in an exposed column's envelope above
+EXPOSED column and beam with no row in them pass (SKY GATE's), a row in an exposed column's envelope above
 the lobby band fails and one below it doesn't count, an exposed column foot wholly below the band is an INFO line;
 NEEDLE's HOUSED megacolumns, read through the kit's face query on a made-up tower spec resolved once for the tower:
 deep in the stone passes, crossing the face fails, the range starts at the street, and a NEEDLE envelope no rule
-covers fails; (c) a truss ending outside its tower passes, one reaching in fails (in (c) and for a row in its envelope in (a)),
+covers fails; GUST's HOUSED megacolumns pass deep in its stone; (c) a truss ending outside its tower passes, one reaching in fails (in (c) and for a row in its envelope in (a)),
 its centre line's crossings counted; the venue lines come from s3's venue_checks; and s3's run contract
 gives SKY GATE two frame edge rings (answer 110: this FAILs on a branch still holding the older seoul_show_runs, until
 the seoul merge). Run from the repo root:
@@ -150,12 +150,10 @@ def test_exposed():
     clear = env("column.004", PR.ENVELOPE_COLUMN, sx + HALF + 8, sy, -5, 120, 10)
     beam = env("beam.001", PR.ENVELOPE_BEAM, sx + HALF + 8, sy, 110, 120, 30, 4, 90.0)
     foot = env("column.004", PR.ENVELOPE_COLUMN_FOOT, sx + HALF + 8, sy, 0, 5, 14)
-    gust = env("column.005", PR.ENVELOPE_COLUMN, CENTRES[TV.GUST][0] + HALF + 8, 0, -5, 120, 10)
-    out = lines([clear, beam, foot, gust])
+    out = lines([clear, beam, foot])
     check([ok for ok, _ in by(out, "(b) column.004 (column,", "(b)")] == [True],
           "(b) SKY GATE: an exposed column with no row in it passes")
     check([ok for ok, _ in by(out, "(b) beam.001", "(b)")] == [True], "(b) SKY GATE: an exposed beam passes")
-    check([ok for ok, _ in by(out, "(b) column.005", "(b)")] == [True], "(b) GUST: an exposed column passes")
     check(len(by(out, "column.004 (column_foot", "INFO (b)")) == 1, "(b) an exposed column foot below the band is INFO")
     out = lines([clear], extra_rows=[(sx + HALF + 8, sy, 60, 70, 4), (sx + HALF + 8, sy, 10, 20, 4)])
     check([ok for ok, _ in by(out, "(b) column.004", "(b)")] == [False], "(b) SKY GATE: a row in an exposed column's "
@@ -163,6 +161,13 @@ def test_exposed():
     out = lines([clear], extra_rows=[(sx + HALF + 8, sy, 10, 20, 4)])
     check([ok for ok, _ in by(out, "(b) column.004", "(b)")] == [True], "(b) SKY GATE: a row below the band doesn't "
                                                                        "count")
+
+
+def test_gust():
+    ids = TV.RIG_RULES[TV.GUST][0].ids
+    out = lines([env(i, PR.ENVELOPE_COLUMN, CENTRES[TV.GUST][0], 0, -5, 120, 10) for i in ids])
+    check(all([ok for ok, _ in by(out, "(b) " + i, "(b)")] == [True] for i in ids),
+          "(b) GUST: its megacolumns housed deep in its stone pass")
 
 
 def test_housed():
@@ -219,6 +224,7 @@ def main():
     test_rows()
     test_exposed()
     test_housed()
+    test_gust()
     test_trusses()
     test_venue()
     print("ALL PASS" if not FAILS else f"{len(FAILS)} FAILED")
