@@ -12127,9 +12127,20 @@ Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
 		LiftDoor = Kit.Finish.LiftDoorDark, -- the tower lift lobbies' door leaves: Moonlight's own leaf finish, by name
-		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py), each an existing swatch by name
-		TowerStone = Kit.Palette.BlackStone, -- placeholder: brief 60's colours are open with the user
-		TowerBand = Kit.Palette.Concrete, -- placeholder: brief 60's colours are open with the user
+		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py): the layered material palette (brief
+		-- 60, "The layered material palette", the user: "Prep this material change"), built-in materials only
+		TowerPlinth = { M.Marble, rgb(28, 30, 34), Reflectance = 0.08 }, -- the base and collar, 0 to 67: near-black
+		TowerStone = { M.Slate, rgb(38, 40, 46) }, -- the main piers: near-black slate
+		TowerFin = { M.Basalt, rgb(30, 31, 35) }, -- NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces
+		TowerBand = { M.Metal, rgb(58, 60, 66) }, -- the bands, eaves and roof stones: gunmetal
+		TowerBronze = { M.Metal, rgb(78, 56, 36) }, -- the brackets and the lattice frames: dark bronze
+		TowerGlass = { M.Glass, rgb(40, 44, 50), Transparency = Kit.Palette.Glass.Transparency }, -- smoked charcoal
+		TowerSoffit = { M.Concrete, rgb(70, 72, 76) }, -- undersides, soffits and service faces only
+		TowerJoint = { M.SmoothPlastic, rgb(14, 15, 17) }, -- the pier faces' recessed panel joints
+		-- one accent metal per tower, on each eave's lifted lip, the seal's frame and the finial ring
+		TowerAccentMetalGust = { M.Metal, rgb(150, 156, 164) }, -- titanium
+		TowerAccentMetalNeedle = { M.Metal, rgb(110, 78, 46) }, -- dark bronze
+		TowerAccentMetalSkyGate = { M.Metal, rgb(176, 140, 72) }, -- brass
 		TowerGlow = Kit.Palette.Glow, -- placeholder: brief 60's colours are open with the user
 		TowerSeal = Kit.Palette.SealRed, -- placeholder: brief 60's colours are open with the user
 		TowerAccent = Kit.Palette.LedWhite, -- the cool show line; placeholder: brief 60's cyan is open with the user
@@ -12194,6 +12205,15 @@ Kit.SeoulTowerKit = {
 	-- show lines (brief 60 item 14): where the cool line runs, one switch per placement, so a later restyle is a value
 	SHOW_EAVE_ON = 1, -- 1: a line along every band's and roof stone's lifted top edge; 0: none
 	SHOW_CHAMFER_ON = 1, -- 1: a line up every chamfer face; 0: none
+	-- the layered palette's tunables (brief 60, "The layered material palette")
+	JOINT_PITCH = 40, -- a recessed panel joint across each pier face this often
+	JOINT_PITCH_WIDE = 80, -- the pitch when JOINT_PITCH would pass JOINT_CAP joints on a tower
+	JOINT_CAP = 3000, -- (a count) about the most joint parts a tower carries
+	JOINT_H = 0.4, -- a panel joint's height
+	JOINT_D = 0.3, -- a panel joint's depth into the pier face
+	GRADE_Z_GUST = 2080, -- height grading: GUST's top segment (block 4 above the junction) from here
+	GRADE_Z_NEEDLE = 2250, -- NEEDLE's top segment (above its 2,250 roof stone, the crown tiers)
+	GRADE_Z_SKYGATE = 1700, -- SKY GATE's top segment (its legs and lintel)
 }
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
