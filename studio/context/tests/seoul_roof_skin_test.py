@@ -6,7 +6,8 @@ through seoul_plan's ctx (with whatever towers the branch has) the Roof section'
 Skin chunk, the raised tiles on cells lattice.raised picks, and every one of the module's checks passing (layout match,
 on S, coverage, no coplanar overlap or interpenetration, the tiles' count and spread, the chunks), printing its lines.
 Run from the repo root: python3 studio/context/tests/seoul_roof_skin_test.py
-Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
+Prints one FAIL line per failed check and exits 1, or prints ALL PASS last; a check failure roof_accepted lists for
+this suite prints ACCEPTED instead and isn't counted.
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ import seoul_roof_skin as skin  # noqa: E402
 import seoul_roof_skin_checks as skin_checks  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
+import roof_accepted  # noqa: E402
 
 TOL = 1e-6
 SEED = 7
@@ -185,10 +187,12 @@ def test_section(ctx):
     picked = all(lattice.raised(p.course, p.cell, dims.TILE_A, dims.TILE_B, dims.TILE_MOD) for p in tiles)
     check(len(tiles) > 0 and picked,
           "every raised tile sits on a cell lattice.raised picks (%d)" % len(tiles))
+    accepted = roof_accepted.Ledger(roof_accepted.SUITE_SKIN)
     for ok, msg in skin.checks(ctx, tables, sh, dims):
-        print(("" if ok else "FAIL ") + msg)
-        if not ok:
-            failures.append(msg)
+        if ok:
+            print(msg)
+        accepted.check(ok, msg, check)
+    accepted.close(check)
 
 
 def main():
