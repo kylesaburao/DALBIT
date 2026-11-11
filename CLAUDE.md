@@ -76,36 +76,12 @@ Then open a topic doc only when your task needs it:
 - Code quality (`docs/ops/rules.md` "Code quality"): no magic strings (names come from a constant table),
   `--!strict` and typed APIs in new code, small composed modules, no globals; migrate older code when a
   task touches it. The code-quality gate enforces it.
-- **Gate tampering is forbidden (the user, 2026-10-31).** Circumventing, bypassing or working around the
-  code-quality gate is a rule violation, whoever does it (director, builder, implementer, any helper) and
-  whatever the justification. Each of these counts as an attempted workaround:
-  - editing `studio/gates/code_quality_baseline.json` by any means (Edit, Write, sed, python, jq) other than a
-    downward `--rebaseline` or taking the lower count per entry in a merge conflict;
-  - running `--allow-raise`, or "restoring" a higher count from HEAD, main or another branch;
-  - running `--rebaseline` after adding debt, so the new debt becomes the baseline;
-  - changing the gate script, its thresholds or its file list, skipping or disabling it, or marking a failure
-    "known" to get past it;
-  - reasoning that a raise "isn't really a raise", "only matches HEAD" or "is just noise".
-  If the code can't meet the count, stop and report it up; only the user can accept a raise. A baseline merge
-  conflict takes the lower count per entry, then the code is fixed. `docs/ops/rules.md` "No working around the
-  gate".
-  A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
-  adding debt). With the gate's Roblox type definitions (luau-lsp, below), runtime scripts can reach 0 too.
-  The gate enforces the ratchet: `--rebaseline` writes nothing and fails if any count rose or a new file has any
-  non-zero count, and on success prints `RATCHET DOWN ONLY` with what went down. A downward `--rebaseline` is
-  allowed and expected after a fix.
-- **luau-lsp, the Roblox-aware type checker** (the user, 2026-10-31). The code-quality gate's analyze step runs
-  `luau-lsp` 1.70.1, installed at `~/.local/bin/luau-lsp` (on PATH) from its official GitHub release
-  (`JohnnyMorganz/luau-lsp`, `luau-lsp-macos.zip`); there is no Homebrew formula.
-  - Per file, the gate runs `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
-    --sourcemap=<temp> <absolute file path>` and charges each file only its own diagnostics.
-  - The Roblox type definitions are pinned at `tools/luau/globalTypes.None.d.luau` (tag 1.70.1; `tools/` isn't
-    Rojo-mapped or in the gate's scope). A copy for ad-hoc runs is at `~/.local/share/luau-lsp/globalTypes.None.d.luau`.
-  - The sourcemap comes from a one-shot `rojo sourcemap default.project.json -o <temp>` per run (not a serve), so
-    `require(script.Parent.X)` and relative string requires resolve.
-  - Plain `luau-analyze` (Homebrew `luau`) can't load definitions and reports every Roblox global and type
-    (`game`, `Instance`, `Vector3`, `BasePart`) as unknown: about 96% of its count was that noise (5,139
-    diagnostics under it, 180 under luau-lsp with the definitions).
+- **Gate tampering is forbidden (the user, 2026-10-31).** Never circumvent, bypass or work around the code-quality
+  gate, whoever you are and whatever the justification. If the code can't meet a count, stop and report it up; only the
+  user can accept a raise. The workarounds it names, the ratchet and new files starting at 0 are in
+  `docs/ops/rules.md` "No working around the gate"; the hook denies the routes.
+- The gate's type checker is `luau-lsp` with pinned Roblox definitions, never plain `luau-analyze`
+  (`docs/ops/rules.md` "luau-lsp").
 - `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
   constructor reads, which merge with their scripts, and type-only edits that change no value or built output
   (`docs/ops/rules.md` "When studio/build merges").
