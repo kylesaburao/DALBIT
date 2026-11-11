@@ -7,8 +7,8 @@
 --
 --   WorkShifts.new(ctx) -> Shifts   ctx: Ctx below
 --   shifts.clockIn(player, chipId)  an OPEN chip the player may take (access.may), when the house has an entry free (no house
---                                   running: the first free name); the panel closes. A chip reading Line (a DJ line holds
---                                   it) the player may take goes to ctx.line instead: nothing is booked here
+--                                   running: the first free name); the panel closes. A chip reading Line (the line chip,
+--                                   always) the player may take goes to ctx.line instead: nothing is booked here
 --   shifts.seat(player, chip, retireNpc) -> boolean   a DJ seat booked with no role lock and no OPEN check (DeckSeats'):
 --                                   retireNpc takes the chip's free roster name from the house as clockIn does, else the
 --                                   seat is named WorkNames.SeatName (chip id, UserId) and no NPC steps aside; then as
@@ -56,7 +56,6 @@ export type Ctx = {
 	event: BindableEvent,
 	say: SayOnce.Say,
 	line: (player: Player) -> boolean, -- a press of a chip reading Line (DeckHooks.line)
-	handed: () -> boolean, -- the DJ line holds the hall (DeckHooks.hallClaimed): the line chip reads Line
 }
 export type Shifts = {
 	clockIn: (player: Player, chipId: string) -> (),
@@ -143,7 +142,6 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		if chip == nil then
 			return
 		end
-		WorkRules.lineHeld(state.book, state.chips, ctx.handed()) -- the claim as it is now, not as the last pass saw it
 		-- the line is joined from any shift: the DJ seat clocks the player out of it when the turn comes (DeckSeats)
 		local chipState = WorkRules.state(state.book, chip)
 		if chipState == WorkNames.State.Line then

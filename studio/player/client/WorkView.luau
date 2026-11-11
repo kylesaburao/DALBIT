@@ -15,7 +15,7 @@
 --   rules.groups(view) -> { Group }        the WORK panel: each group in T.Groups' order with its chips { id, word, state,
 --                                          look (a HudNames state: Lit the chip on shift, Rest an OPEN chip, Unavailable
 --                                          a FULL or a LOCKED chip: T.Locked), tap (a Tap name, or nil) }; a group without
---                                          chips left out. A chip in N.State.Line (a DJ line holds it) reads T.JoinLine at
+--                                          chips left out. A chip in N.State.Line (the line chip, always) reads T.JoinLine at
 --                                          rest and its tap is ClockIn from any shift (the server sends it to the line)
 --   rules.shiftWord(view) -> string?       the ON SHIFT pill's role word: the chip's word, with the rank word before it
 --                                          (T.RankFormat) when the State carries one
