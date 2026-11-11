@@ -12990,9 +12990,8 @@ Kit.MoonPanel = {
 	StoreFree = "FREE", -- the VIP daily confetti's action
 	StoreFreeLine = "VIP DAILY CONFETTI", -- its row's words
 	StoreFull = "FULL", -- a moment's action while the server's queue is full
-	StoreNow = "NOW", -- the moment on show; StoreNone with none
+	StoreNow = "NOW", -- the moment on show
 	StoreNext = "NEXT", -- the moments waiting
-	StoreNone = "NONE",
 	StoreMomentFormat = "%s %s", -- a queued moment: its name, then the buyer's name
 	-- ALBUM (decision 29): a grid of cards, a collected one flips on a tap, a missing one an empty silhouette; a
 	-- group's members as a set under its name

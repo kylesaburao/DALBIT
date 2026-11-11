@@ -32,16 +32,9 @@
 --                                          -- with STAFF (view.staff, ProfileRules.usable's rule); false without a view
 --   MoonRules.playable(view, slice)        -- a DANCE panel or emote wheel slice (EmoteList's): a free one (no item)
 --                                          -- always, a shop one (item, price) while MoonRules.usable
---   MoonRules.action(act, text, look)      -- an Action (STORE's rows)
---   MoonRules.robuxAction(act, word, price, look, T)
---                                          -- a Robux spend's Action: its text the word and the R$ price
---                                          -- (RobuxActionFormat), `robux` true
---   MoonRules.giftTo(targets, T, robuxPrice?)
---                                          -- GIFT TO's rows: each target with SEND (a Robux spend with robuxPrice)
---   An Action is { act (MoonRules.Act: what a tap does), text, look (MoonRules.Look: Rest, Lit, Unavailable, or
---   Status: plain text in the row actions' column, no button), target (SEND's user id), robux (true: a Robux spend,
---   the Robux button role; nil a MOON one or no spend) }; a Line { label, typed
---   (the label is a player's DisplayName in its own case), action }.
+--   An Action (MoonLook's row action, look.action) is { act (MoonRules.Act: what a tap does), text, look
+--   (MoonRules.Look: Rest, Lit, Unavailable, or Status: plain text in the row actions' column, no button), target (SEND's
+--   user id), robux (true: a Robux spend, the Robux button role; nil a MOON one or no spend) }.
 --   MoonRules.heldCard(kind, item, T)      -- the star whose photocard the character holds: its HeldItem attribute
 --                                          -- while its HeldKind is HeldCard (Kit.Profile.Held); nil otherwise
 --   MoonRules.album(stars, view, held, T)
@@ -83,7 +76,6 @@
 --   MoonRules.toastWidth(textW, padX, ring, s)
 --                                          -- a large pill's width in screen px as MoonToast wraps it: its one-row words
 --                                          -- textW, padX each side and the wrapper's ring inset each side, at the HUD scale
---   MoonRules.giftTargets(players, self)   -- the gift picker's players ({ id, name }): everyone but `self`, by name
 --   MoonRules.spendWidth(price, T, rowActionWidth, advance)
 --                                          -- the px of a Robux spend's row action at `price` (Robux): rowActionWidth
 --                                          -- (Kit.Display's RowActionWidth), or wider to fit BUY or SEND with that R$
@@ -115,7 +107,6 @@ MoonRules.Act = table.freeze({
 	Gift = "Gift",
 	Equip = "Equip",
 	Send = "Send",
-	Free = "Free",
 })
 MoonRules.Look = table.freeze({ Rest = "Rest", Lit = "Lit", Unavailable = "Unavailable", Status = "Status" })
 
@@ -413,46 +404,9 @@ export type Store = {
 	giftPass: string,
 }
 
--- ---------------------------------------------------------------- row actions: STORE's
+-- ---------------------------------------------------------------- row actions
 
 export type Action = { act: string, text: string, look: string, target: number?, robux: boolean? }
-export type Line = { label: string, typed: boolean, action: Action }
-export type GiftTo = { heading: string, lines: { Line }, empty: string? }
-
-local ACT, LOOK = MoonRules.Act, MoonRules.Look
-
-local function action(act: string, text: string, look: string, target: number?): Action
-	return { act = act, text = text, look = look, target = target }
-end
-
--- an Action as the other modules make one (MoonStoreRules' rows)
-function MoonRules.action(act: string, text: string, look: string): Action
-	return action(act, text, look, nil)
-end
-
--- a Robux spend: its word and its R$ price on the button
-local function robuxAction(act: string, word: string, price: string, look: string, target: number?, T: Words): Action
-	local a = action(act, string.format(T.RobuxActionFormat, word, price), look, target)
-	a.robux = true
-	return a
-end
-
-function MoonRules.robuxAction(act: string, word: string, price: string, look: string, T: Words): Action
-	return robuxAction(act, word, price, look, nil, T)
-end
-
--- GIFT TO's rows for `targets` (the other players): each name with SEND (a Robux spend at robuxPrice when given), or
--- NoPlayers alone
-function MoonRules.giftTo(targets: { Target }, T: Words, robuxPrice: string?): GiftTo
-	local lines: { Line } = {}
-	for _, p in targets do
-		local send = if robuxPrice ~= nil
-			then robuxAction(ACT.Send, T.Send, robuxPrice, LOOK.Rest, p.id, T)
-			else action(ACT.Send, T.Send, LOOK.Rest, p.id)
-		table.insert(lines, { label = p.name, typed = true, action = send })
-	end
-	return { heading = T.GiftHeading, lines = lines, empty = if #targets == 0 then T.NoPlayers else nil }
-end
 
 -- ---------------------------------------------------------------- ALBUM
 
@@ -629,24 +583,6 @@ end
 
 function MoonRules.toastWidth(textW: number, padX: number, ring: number, s: number): number
 	return (textW + 2 * padX + 2 * ring) * s
-end
-
-export type Target = { id: number, name: string }
-
-function MoonRules.giftTargets(players: { Target }, self: number): { Target }
-	local out: { Target } = {}
-	for _, p in players do
-		if p.id ~= self then
-			table.insert(out, p)
-		end
-	end
-	table.sort(out, function(a: Target, b: Target): boolean
-		if a.name ~= b.name then
-			return a.name < b.name
-		end
-		return a.id < b.id
-	end)
-	return out
 end
 
 function MoonRules.pricedWidth(nameW: number, priceW: number, T: Words): number

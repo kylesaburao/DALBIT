@@ -14,7 +14,8 @@
 --   queue while any moment waits (NEXT and a line per waiting moment). The moment on show reads NOW at MOMENTS'
 --   heading. Every Robux spend is the pane's (BUY R$ n, ROBUX roles; a pack's GIFT: GIFT TO, CONFIRM R$ n, then
 --   Roblox's prompt).
---   MoonStoreTab.render(b, draw)          tab box b drawn from draw.state (b already cleared)
+--   MoonStoreTab.render(b, draw)          tab box b drawn from draw.state (b already cleared); B (draw.back) steps
+--                                         back in the pane first, then from a compact open tile to the grid
 --   MoonStoreTab.focusOn(draw, target)    GET MOON and VIEW PASS (target a MoonPaneRules.Store): STORE shown on its
 --                                         tile (MoonStoreRules.targetKey: the first pack, the GIFT PASS), picked in
 --                                         Wide and scrolled to; the panel's wiring passes it to pane.setStore
@@ -379,13 +380,20 @@ local function compactView(l: Lanes, b: Frame, root: Frame)
 		firstScroll(l)
 		return
 	end
+	local function toGrid()
+		l.memo.open = nil
+		draw.render()
+	end
+	draw.back = function(): boolean
+		if not l.pane.back() then
+			toGrid()
+		end
+		return true
+	end
 	local back = HudChips.chip(nil, {
 		text = draw.V.Back,
 		role = HudNames.ButtonRole.Tertiary,
-		onActivated = function()
-			l.memo.open = nil
-			draw.render()
-		end,
+		onActivated = toGrid,
 	})
 	look.place(back.root, root)
 	local holder = clearFrame()
@@ -438,6 +446,7 @@ function MoonStoreTab.render(b: Frame, draw: Draw)
 		grid = nil,
 		compact = draw.mode ~= nil and draw.mode ~= MoonLayout.Mode.Wide,
 	}
+	draw.back = l.pane.back
 	local root = clearFrame()
 	root.Size = UDim2.new(UDim.new(1, 0), laneHeight(b, draw))
 	look.place(root, b)

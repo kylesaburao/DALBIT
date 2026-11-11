@@ -1,8 +1,9 @@
 -- Offline tests for the MOON panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and
 -- 29): the pure module studio/player/client/MoonRules.luau (numbers, the decoding of State and Config in the profile
--- server's shapes, the tabs, GIFT TO's rows, SHOP's premium cards on Kit.Store (MoonShopRules), the ALBUM's sets,
--- STATS' lines, the disc's look, the toast queue and the layout arithmetic, the panel's state and its transitions
--- (MoonHudState), the names (MoonNames, MoonRules' name tables), the use of the shop's dances and emotes outside the panel (usable, playable; EmoteList.shop on the house catalogue) and Kit.MoonPanel as published.
+-- server's shapes, the tabs, SHOP's premium cards on Kit.Store (MoonShopRules), the ALBUM's sets, STATS' lines, the
+-- disc's look, the toast queue and the layout arithmetic, the panel's state and its transitions (MoonHudState), the
+-- names (MoonNames, MoonRules' name tables), the use of the shop's dances and emotes outside the panel (usable,
+-- playable; EmoteList.shop on the house catalogue) and Kit.MoonPanel as published.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim
 -- environment (as studio/player/tests/events.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon.luau studio/build/Plan.luau kit
@@ -440,17 +441,6 @@ test("layout: chips up to Unit, the album's cards on the grid", function()
 	eq(h, 176, "132 x 4 / 3")
 end)
 
-test("gift targets: everyone in the server but the giver, by name", function()
-	local out = MoonRules.giftTargets({
-		{ id = 1, name = "ZED" }, { id = 2, name = "AMY" }, { id = 3, name = "ME" }, { id = 4, name = "AMY" },
-	}, 3)
-	eq(#out, 3, "three others")
-	eq(out[1].id, 2, "AMY (2)")
-	eq(out[2].id, 4, "AMY (4)")
-	eq(out[3].id, 1, "ZED")
-	eq(#MoonRules.giftTargets({ { id = 3, name = "ME" } }, 3), 0, "alone")
-end)
-
 -- ---------------------------------------------------------------- the panel's state (MoonHudState)
 test("state: new is closed with nothing picked, no profile, PanelWidth wide at scale 1", function()
 	local s = MoonHudState.new(320)
@@ -461,8 +451,6 @@ test("state: new is closed with nothing picked, no profile, PanelWidth wide at s
 	eq(s.chosen, nil, "no tab chosen")
 	eq(s.pickedItem, nil, "no item")
 	eq(s.scrollItem, nil, "no scroll")
-	eq(s.giftFor, nil, "no gift picker")
-	eq(s.storeAt, nil, "no STORE section")
 	eq(s.panelW, 320, "the width given")
 	eq(s.hudScale, 1, "scale 1")
 	truthy(MoonHudState.new(320).flipped ~= s.flipped, "each its own flipped set")
@@ -481,50 +469,25 @@ test("state: a tab tap changes the tab only when enabled and not shown, and drop
 	eq(s.scrollItem, nil, "the scroll dropped")
 end)
 
-test("state: a shop request picks and scrolls to its item; a tap toggles an item and drops gift and scroll", function()
+test("state: a shop request picks and scrolls to its item; a tap toggles an item and drops the scroll", function()
 	local s = MoonHudState.new(320)
-	s.giftFor = "x"
 	MoonHudState.askShop(s, "a", "Shop")
 	eq(s.chosen, "Shop", "SHOP")
 	eq(s.pickedItem, "a", "picked")
 	eq(s.scrollItem, "a", "scrolled to")
-	eq(s.giftFor, nil, "gift picker closed")
 	MoonHudState.askShop(s, nil, "Shop")
 	eq(s.pickedItem, nil, "no item: the top")
 	eq(s.scrollItem, nil, "no scroll")
-	s.giftFor, s.scrollItem = "b", "b"
+	s.scrollItem = "b"
 	MoonHudState.pickItem(s, "b")
 	eq(s.pickedItem, "b", "tapped")
-	eq(s.giftFor, nil, "gift dropped")
 	eq(s.scrollItem, nil, "scroll dropped")
 	MoonHudState.pickItem(s, "b")
 	eq(s.pickedItem, nil, "untapped")
 end)
 
-test("state: GET MOON or VIEW PASS asks STORE at its section; a tab tap or closing drops it", function()
+test("state: a card flips each tap, closing drops the scroll", function()
 	local s = MoonHudState.new(320)
-	s.view, s.shown, s.scrollItem = {} :: any, "Shop", "a"
-	MoonHudState.askStore(s, "Packs", "Store")
-	eq(s.chosen, "Store", "STORE")
-	eq(s.storeAt, "Packs", "at MOON PACKS")
-	eq(s.scrollItem, nil, "SHOP's scroll dropped")
-	s.shown = "Store"
-	eq(MoonHudState.chooseTab(s, "Shop", "Events"), true, "another tab")
-	eq(s.storeAt, nil, "the section dropped with a tab tap")
-	MoonHudState.askStore(s, "GiftPass", "Store")
-	eq(s.storeAt, "GiftPass", "at GIFT PASS")
-	MoonHudState.setOpen(s, false)
-	eq(s.storeAt, nil, "the section dropped on close")
-end)
-
-test("state: GIFT toggles its picker, a card flips each tap, closing drops the scroll", function()
-	local s = MoonHudState.new(320)
-	MoonHudState.toggleGift(s, "a")
-	eq(s.giftFor, "a", "open")
-	MoonHudState.toggleGift(s, "b")
-	eq(s.giftFor, "b", "moved")
-	MoonHudState.toggleGift(s, "b")
-	eq(s.giftFor, nil, "closed")
 	MoonHudState.flipCard(s, "c1")
 	eq(s.flipped.c1, true, "flipped")
 	eq(s.pickedCard, "c1", "tapped")
@@ -570,27 +533,6 @@ test("track: labels in order, the shown tab selected, EVENTS alone enabled befor
 	eq(after.enabled[1], true, "every tab on after a State")
 	eq(MoonRules.track(nil, order, true, "Events", W).selected, 1, "the first tab when none is chosen")
 	eq(MoonRules.track(nil, {}, true, "Events", W).selected, nil, "no tabs: none selected")
-end)
-
-local ACT, LOOK = MoonRules.Act, MoonRules.Look
-
-test("giftTo: each player with SEND to its id, a MOON spend or a Robux one at its price; NoPlayers alone", function()
-	local moon = MoonRules.giftTo({ { id = 7, name = "Minji" }, { id = 9, name = "Haru" } }, W)
-	eq(moon.heading, "TO", "the heading")
-	eq(#moon.lines, 2, "a line per player")
-	eq(moon.lines[1].label, "Minji", "the player's name")
-	eq(moon.lines[1].typed, true, "typed in its own case")
-	eq(moon.lines[1].action.act, ACT.Send, "SEND")
-	eq(moon.lines[1].action.look, LOOK.Rest, "at rest")
-	eq(moon.lines[2].action.target, 9, "to that player")
-	eq(moon.lines[1].action.robux, nil, "a MOON SEND")
-	eq(moon.empty, nil, "players: no NoPlayers")
-	local send = MoonRules.giftTo({ { id = 7, name = "Minji" } }, W, "R49").lines[1].action
-	eq(send.robux, true, "a Robux SEND")
-	eq(send.text, string.format(W.RobuxActionFormat, "S", "R49"), "SEND with its R$ price")
-	local alone = MoonRules.giftTo({}, W)
-	eq(#alone.lines, 0, "nobody: no lines")
-	eq(alone.empty, "NONE", "NoPlayers alone")
 end)
 
 test("disc: lit while open; still with reduce motion or open; pulse while something is new; else breathe", function()
@@ -711,7 +653,6 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 		truthy(M["Stat_" .. name], "a yes-or-no stat is a stat: " .. name)
 	end
 	eq(MoonRules.header(assert(MoonRules.state({ balance = 1240 })), M).label, M.ButtonText, "Kit's header label")
-	truthy(type(MoonRules.giftTo({}, M).empty) == "string", "Kit's NO ONE ELSE HERE")
 	eq(MoonRules.price(300, M), "MOON 300", "Kit's price chip")
 	eq(MoonRules.welcomeUntil(0, M), Kit.Profile.Client.PulseBreaths * Kit.Events.PulsePeriod, "Kit's welcome")
 	eq(MoonRules.bannerUntil(0, M), Kit.Atmosphere.Banner.Hold + Kit.Atmosphere.Banner.Fade, "Kit's banner")

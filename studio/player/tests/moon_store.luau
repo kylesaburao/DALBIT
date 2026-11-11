@@ -51,7 +51,6 @@ local T = {
 	Gift = "GIFT",
 	StoreFull = "FULL",
 	StoreFree = "FREE",
-	StoreNone = "NONE",
 	StoreNow = "NOW",
 	StoreMomentFormat = "%s / %s",
 	StoreEclipseOnly = "ECL",

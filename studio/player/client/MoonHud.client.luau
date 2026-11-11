@@ -11,7 +11,7 @@
 --   MoonLook      the drawing kit the panel and its tabs are made of, with the seam to the spec's shared components
 --   MoonPane, MoonPreview   the panel's one item pane (SHOP, OWNED and STORE show their picked item in it) and its one
 --                 item preview with the live budget, made here and handed to the tabs as draw.pane and draw.preview;
---                 the pane's GET MOON and VIEW PASS show STORE at the section asked for (MoonHudState.askStore)
+--                 the pane's GET MOON and VIEW PASS show STORE on the tile asked for (MoonStoreTab.focusOn)
 --   MoonShopTab, MoonStoreTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
 --                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab), each registered with MoonTabs (the registry any client
 --                 module adds a tab through: GOALS is the goals' own) with its sizing: SHOP, STORE and OWNED Full,
@@ -36,9 +36,9 @@
 -- disc drops the request; without a State the panel opens on EVENTS as ever, SHOP chosen for when one arrives. A
 -- display's prompt in the world (the boutique's vitrines and table, the 151 lift hall's vitrine: a ProximityPrompt
 -- tagged Kit.MoonPanel.ShopPromptTag) opens SHOP the same way, at the item its ShopPromptItemAttribute names. ALBUM,
--- while shown, redraws when the character's held-item attributes change (HOLD); no other tab does. SHOP's gift picker
--- redraws when a player joins or leaves. While the panel shows it publishes its box (EdgeBox), so the tools' hotbar
--- keeps clear of it.
+-- while shown, redraws when the character's held-item attributes change (HOLD); no other tab does (the pane's GIFT TO
+-- follows the players itself). While the panel shows it publishes its box (EdgeBox), so the tools' hotbar keeps clear
+-- of it.
 -- The profile. ReplicatedStorage.<Folder> (Kit.Profile.Client) is the profile server's: its Config (the catalogue and
 -- the star roster, each JSON, by Kit.MoonPanel's CatalogueAttribute and StarsAttribute), State (the player's view as
 -- JSON), Toast (finished words) and Request. State's one listener is ReplicatedStorage.DalbitPlayer.ProfileState, which
@@ -168,20 +168,16 @@ local input: MoonInput.Input
 local edge: EdgeSlot.Panel
 local panel: MoonPanel.Panel
 -- a tab the track or LB/RB chose: it is shown from the top, laid out for its sizing, and the gamepad lands on its focus
--- the tab just chosen, shown from the top and laid out for its sizing; the gamepad lands on its focus
-local function showChosen(fromPad: boolean)
-	panel.body.CanvasPosition = Vector2.zero
-	render()
-	placeAll()
-	local focus = draw.focus
-	input.focus(if focus ~= nil then focus.first else nil, fromPad)
-end
 local function showTab(name: string, fromPad: boolean)
 	if not MoonHudState.chooseTab(state, name, ALWAYS) then
 		render() -- the track shows the tab shown again
 		return
 	end
-	showChosen(fromPad)
+	panel.body.CanvasPosition = Vector2.zero
+	render()
+	placeAll()
+	local focus = draw.focus
+	input.focus(if focus ~= nil then focus.first else nil, fromPad)
 end
 panel = MoonPanel.new(V, D, look, TABS, MoonTabs.names(TABS), function(name: string)
 	showTab(name, false)
@@ -351,10 +347,12 @@ input = MoonInput.new({
 		edge.close() -- the panel's edge, made below before any key can reach this
 	end,
 })
--- GET MOON and VIEW PASS in the pane: STORE at the section asked for (state.storeAt, which the STORE tab shows)
+-- GET MOON and VIEW PASS in the pane: STORE on the tile asked for, laid out for its sizing, the gamepad on its focus
 pane.setStore(function(at: MoonPaneRules.Store)
-	MoonHudState.askStore(state, at, TAB.Store)
-	showChosen(false)
+	MoonStoreTab.focusOn(draw, at)
+	placeAll()
+	local focus = draw.focus
+	input.focus(if focus ~= nil then focus.first else nil, false)
 end)
 -- shows or hides the panel and lights the disc (EdgeSlot.panel calls it on each change of its state); while it is open
 -- its glass follows the daylight, its keys are bound and the top-centre rows hide
@@ -428,19 +426,6 @@ table.insert(connections, player.CharacterAdded:Connect(watchCharacter))
 if player.Character ~= nil then
 	watchCharacter(player.Character)
 end
--- the gift picker's players
-local function playersChanged()
-	if state.open and state.giftFor ~= nil then
-		render()
-	end
-end
-table.insert(connections, Players.PlayerAdded:Connect(playersChanged))
-table.insert(
-	connections,
-	Players.PlayerRemoving:Connect(function()
-		task.defer(playersChanged)
-	end)
-)
 
 -- ---------------------------------------------------------------- the profile server (never waited on)
 -- the view, after each State (ProfileState's, the one listener); and once now, for a State that came before this script

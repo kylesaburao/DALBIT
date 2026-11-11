@@ -5,24 +5,18 @@
 -- drive it (studio/player/tests/moon.luau).
 --   MoonHudState.new(panelW) -> State        the panel closed, nothing picked, no profile yet, panelW wide (its layout
 --                                            fields written by MoonPanel.layout from then on)
---   MoonHudState.setOpen(s, on)              the panel shown or hidden; hiding it drops a shop request's scroll and
---                                            STORE's asked section
+--   MoonHudState.setOpen(s, on)              the panel shown or hidden; hiding it drops a shop request's scroll
 --   MoonHudState.chooseTab(s, name, always) -> boolean
 --                                            a tap on tab `name` (`always` the tab shown without a profile, EVENTS):
 --                                            true when it changes the tab shown (it is enabled and not shown)
 --   MoonHudState.askShop(s, item, shopTab)   a shop request (ProfileState.openShop): SHOP with `item` tapped and
---                                            scrolled to, the gift picker closed
---   MoonHudState.askStore(s, at, storeTab)   GET MOON or VIEW PASS in the item pane (MoonPane.setStore): STORE shown at
---                                            `at` (MoonPaneRules.Store: Packs, GiftPass), kept in s.storeAt for the
---                                            STORE tab to scroll to and drop; a tab tap or closing drops it
---   MoonHudState.pickItem(s, item)           a tap on a SHOP item: tapped, or untapped when it was; the gift picker
---                                            and the request's scroll dropped
---   MoonHudState.toggleGift(s, item)         GIFT on `item`: its picker opens, or closes when open
+--                                            scrolled to
+--   MoonHudState.pickItem(s, item)           a tap on a SHOP item: tapped, or untapped when it was; the request's
+--                                            scroll dropped
 --   MoonHudState.flipCard(s, id)             a tap on a collected ALBUM card: it flips and is the tapped card
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonHudState. Mirror of studio/player/client/MoonHudState.luau in the
 -- project folder.
 local MoonLayout = require("./MoonLayout")
-local MoonPaneRules = require("./MoonPaneRules")
 local MoonRules = require("./MoonRules")
 
 local MoonHudState = {}
@@ -40,8 +34,6 @@ export type State = {
 	pickedItem: string?, -- SHOP's tapped item
 	scrollItem: string?, -- the item a shop request asked for: SHOP scrolls to its row once its place settles
 	scrollRow: any, -- that row (a Frame), as SHOP last drew it; nil when not drawn
-	giftFor: string?, -- the item the gift picker is open for
-	storeAt: MoonPaneRules.Store?, -- the STORE section the pane's GET MOON or VIEW PASS asked for, until STORE shows it
 	pickedCard: string?, -- ALBUM's tapped card
 	flipped: { [string]: boolean }, -- the ALBUM cards turned to their back
 	-- the panel's layout, as MoonPanel.layout last set it (each tab reads it to draw)
@@ -66,8 +58,6 @@ function MoonHudState.new(panelW: number): State
 		pickedItem = nil,
 		scrollItem = nil,
 		scrollRow = nil,
-		giftFor = nil,
-		storeAt = nil,
 		pickedCard = nil,
 		flipped = {},
 		panelW = panelW,
@@ -83,7 +73,7 @@ end
 function MoonHudState.setOpen(s: State, on: boolean)
 	s.open = on
 	if not on then
-		s.scrollItem, s.storeAt = nil, nil
+		s.scrollItem = nil
 	end
 end
 
@@ -93,27 +83,18 @@ function MoonHudState.chooseTab(s: State, name: string, always: string): boolean
 		return false
 	end
 	s.chosen = name
-	s.scrollItem, s.storeAt = nil, nil
+	s.scrollItem = nil
 	return true
 end
 
 function MoonHudState.askShop(s: State, item: string?, shopTab: string)
 	s.chosen = shopTab
-	s.pickedItem, s.scrollItem, s.giftFor = item, item, nil
-end
-
-function MoonHudState.askStore(s: State, at: MoonPaneRules.Store, storeTab: string)
-	s.chosen = storeTab
-	s.scrollItem, s.storeAt = nil, at
+	s.pickedItem, s.scrollItem = item, item
 end
 
 function MoonHudState.pickItem(s: State, item: string)
 	s.pickedItem = if s.pickedItem == item then nil else item
-	s.giftFor, s.scrollItem = nil, nil
-end
-
-function MoonHudState.toggleGift(s: State, item: string)
-	s.giftFor = if s.giftFor == item then nil else item
+	s.scrollItem = nil
 end
 
 function MoonHudState.flipCard(s: State, id: string)
