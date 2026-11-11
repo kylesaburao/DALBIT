@@ -13,7 +13,7 @@ the hall's Dj keys (hallkeys.luau lists them), received by recv.py into a folder
     python3 -I docs/detail-notes/show-control/tools/track_analysis.py docs/detail-notes/eclipse-cues/bands <hall log folder>
 
 A second folder argument adds the hall's Dj zone tracks (Kit.Sound.Playlists.Dj and Kit.Sound.Party.Dj, listed by
-studio/club/tests/show/hallkeys.luau) and writes studio/club/client/Show/HallTrackData.luau, in TrackData's shape,
+studio/club/tests/show/hallkeys.luau) and writes studio/club/client/HallTrackData.luau (beside Show/, since the saved show data hashes every file in Show/), in TrackData's shape,
 with an entry for each of them that has a log in that folder. With no log there, no file is written. TrackData.luau
 is the same with or without it.
 
@@ -100,7 +100,7 @@ BUNDLE_PATH = os.path.join(REPO, "studio", "gates", "luau_bundle.py")
 VENUE_KEYS = ("studio/club/tests/show/venuekeys.luau", "kit", "studio/npc/tests/kit.luau")
 # the hall's Dj zone tracks (hallkeys.luau, run the same way); their analyses go to HALL_OUT_PATH
 HALL_KEYS = ("studio/club/tests/show/hallkeys.luau", "kit", "studio/npc/tests/kit.luau")
-HALL_OUT_PATH = os.path.join(REPO, "studio", "club", "client", "Show", "HallTrackData.luau")
+HALL_OUT_PATH = os.path.join(REPO, "studio", "club", "client", "HallTrackData.luau")
 # HallTrackData's header names the logs by this, since their folder is outside the repo and its name carries no meaning
 HALL_SOURCE = "the hall's band logs (kept outside the repo; re-logged by the band logger with KEYS set to the hall's Dj keys)"
 VENUE_KEY_PREFIX = "key "  # venuekeys.luau's KEY_PREFIX: one line per key
@@ -910,11 +910,11 @@ HEADER = """--!strict
 --     is unknown, and the number held is only a placeholder interpolated between the known values either side, so a
 --     reader must check gaps before using a value. An absent curve has its reason in missing.
 --   revision: the CRC-32 of the track's analysis text, so each regeneration that changes a track changes it.
--- ModuleScript at ReplicatedStorage.DalbitClub.Show.{module}. Mirror of studio/club/client/Show/{module}.luau.
-local DropFallback = require("./DropFallback")
-local ShowNames = require("./ShowNames")
-local ShowTypes = require("./ShowTypes")
-local TrackCodec = require("./TrackCodec")
+-- ModuleScript at ReplicatedStorage.DalbitClub.{place}{module}. Mirror of studio/club/client/{place_path}{module}.luau.
+local DropFallback = require("{requires}DropFallback")
+local ShowNames = require("{requires}ShowNames")
+local ShowTypes = require("{requires}ShowTypes")
+local TrackCodec = require("{requires}TrackCodec")
 
 type TrackAnalysis = ShowTypes.TrackAnalysis
 type Section = ShowTypes.Section
@@ -986,7 +986,11 @@ def write_luau(analyses: list, codec: dict, kit: dict, label_field: dict, reason
     # the Reason alias only when a track names a reason, so the file has no unused local
     uses_reason = any("Reason." in line for body in bodies for line in body)
     command = command or GENERATOR + " " + source
+    # a file inside Show/ requires its neighbours directly; one beside Show/ goes through that folder
+    in_show = os.path.dirname(os.path.abspath(out_path)) == os.path.dirname(OUT_PATH)
     parts = [HEADER.format(generator=GENERATOR, source=source, command=command,
+                           place="Show." if in_show else "", place_path="Show/" if in_show else "",
+                           requires="./" if in_show else "./Show/",
                            module=os.path.splitext(os.path.basename(out_path))[0], hop=number(HOP), units=UNITS,
                            reason_local="local Reason = ShowNames.Reason\n" if uses_reason else "")]
     for body in bodies:
