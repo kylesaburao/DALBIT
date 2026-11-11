@@ -31,7 +31,7 @@ train at the step it names, before turn a. The turn e fallback is my call, for t
 
 1. The Rojo folder check (`docs/ops/rojo.md` "Rojo quirks") on `origin/main..b2-60-train` prints nothing.
 2. `cd studio/context && python3 context_plan.py ContextPlan.luau` writes ContextPlan, with the Bamboo Prism's slot
-   ESE-mid moved to centre (910, -880).
+   ESE-mid moved to centre (870, -920).
 3. `python3 studio/context/seoul_plan.py` writes every SeoulPlan page (Site, Stadium, Production, Towers, Below, Roof),
    plus `DalbitShared/SeoulShowPlan.luau` and SeoulNames. It must end ALL PASS.
 4. `python3 studio/context/district_plan.py studio/context/DistrictPlan.luau` writes DistrictPlan and must end
@@ -200,18 +200,38 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
 - **Roof, deck/ribs (b3):** rib 1.0.020's fill stands 0.1045 over S against RIB_RISE 0.005. Fix it at its source in the
   ribs' fill placement, so it stays within RIB_RISE. Then remove CLEAR_ROUNDS and the clear pass from seoul_roof_deck
   (2562ea77), which the Construction architecture rule forbids as a fix-up loop.
+- **Tower locks (a missing flag, not design):** seoul_towerkit_band (6,516 rows), collar (5,121), bracket (1,896) and cap
+  (794) never set FLAG_STRUCTURAL, so 14,327 stone, bronze, glass and deck parts are unlocked, unlike their sibling pieces
+  (fin, crown, roofstone). Flag them "s"; the lattice (37,038, decor "d") is locked too under gates.md's facade rule as
+  "ds". Towers then goes from 22,597 structural to 36,924 (73,962 with the lattice). A Towers-only regeneration and turn.
+  The director agreed (2026-11-11): a fix in Python, batched with the other Towers second-pass changes into one
+  regeneration and one Towers turn, plus a local check (the Construction architecture rule) that every kit piece's rows
+  carry the flag its kind requires, so a new piece can't skip it silently.
+- **Looks to finish from the MOONLIGHT Play:** walk a street door into each tower and through to the concourse (item 3
+  was pathfinding only); walk GUST's and SKY GATE's ledge and stair end to end (item 4; NEEDLE's was walked); say whether
+  the skin gap by J's beak and the 0.608 joint can be seen from where a player can stand (item 7); RoofReturnSkyGate's
+  free end post at (1487.8, 396.1), 0.75 off SKY GATE's RoofSeat (item 5).
+- **From the MOONLIGHT Play (2026-11-11):** RoofReturnSkyGate's free end post at plan (1487.8, 396.1) stands 0.75 off
+  SKY GATE's RoofSeat, touching nothing; the pathfinder finds no route up NEEDLE's open stair (walkable step by step; the
+  mid landing's 99 x 38 wall ends at x 2322.3); each terrace guard is 2 runs with gaps of 48, 48 and 110 studs closed by
+  tower parts, to walk end to end; the Site lost one seat (5 to 4), not yet identified; DisplaySpare warns "RiserTop has
+  no RiserBlock" from the backup SeoulGraft_60a_District until it is deleted.
 - **Roof, more:** seoul_roof_skin.py and seoul_roof_edges.py over 1,000 lines; the roof-seat suite's kit-tower FAILs and
   a StopIteration at check_seat 599; the curb (30 tall, 28 to 45 wide; GUST's curb boxes stand above its pilaster tops
   at 128.47).
 - **The code-quality gate on the train's files** (the user dropped it for this delivery): any count the train raised is
   fixed in code, never rebaselined upward.
-- **Failing suites carried (the user: ship on essentials):** facade_recess (old cases), crown, lines, sky_floor, raft,
-  loft (ROAD_ROOM 7.52 against 7.7), gust_interior (a TypeError in seoul_stadium_wall_forks_tie.face_shoe from GI.tie_shoes: one outline where a list is expected), and any suite the train's regeneration leaves red outside the plan checks (listed
-  here at the merge).
-
-## The reupdate path (the second pass, after the towers are live)
-
-A later fix reruns only the turns whose roots it touches.
+- **First: main's gate and suite green** (every other director's landing waits on it). The gate: the train's new files
+  enter the baseline by a downward `--rebaseline` at 0, or their diagnostics are fixed in code (b2-60-rebaseline).
+  The full suite on main after brief 60 (b4's run, 575 passed, 27 failed):
+  - 4 timeouts at 1800 s under load: seoul_plan_check, seoul_production_plan, seoul_roof_test, seoul_site_test;
+  - Towers and roof (16): seoul_towers_test (its recount from the Facade table reads 0, since kit towers write none),
+    seoul_towers_build, _crown, _lines, _lobby, _loft (ROAD_ROOM 7.52 against 7.7), _raft, _roof_brace, _roof_seat (kit
+    FAILs and a StopIteration at check_seat 599), _sky, seoul_tower_feet, gust_interior (face_shoe TypeError from
+    GI.tie_shoes), roof_ribs, roof_skin, seoul_patch (Roof tag plan 128, got 113);
+  - stadium walls (3): forks_geom, forks_land, line_runs;
+  - club (4): laser_groups, seoul_room, stadium_render_breath, stadium_render_leds;
+  - sky (1): drones.
 - **Which turns:** regenerate on the fix's sha, then read `seoul_plan_diff.py <live stamp> <new> --chunks`. Skip a
   section that reads "no change" and has no constructor or Kit commit since its live sha.
 - **Same rules:** the writer rule, the gates, the backups and one Play per delivery.

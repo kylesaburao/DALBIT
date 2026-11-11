@@ -421,6 +421,17 @@ show the three stone towers round the drum from the arrival, from above and NEED
   2.0 beside GUST and SKY GATE; the J landing pair touching 0.0738) counts as a warning: listed in the merge message and on
   deploy.md's second-pass list, never hidden by changing a check, threshold or tolerance. Any bigger or visible FAIL still
   blocks.
+- **The south drone swarm moves west (the user, 2026-11-11, "Move swarm 50 west").** The prism's move to (870, -920)
+  left it 14 studs from the South swarm's flight box against CLEAR 40; the swarm's centre goes from x -20 to x -70 (44
+  clear; WSW-mid 42.7, S-far 52.7 and the south taxi route 41.8 unchanged). A Kit value, synced by Rojo.
+- **seoul_room's chamfer lines are sampled by length (the director's call, 2026-11-11):** the kit towers' 112
+  single-light chamfer_line domains get the sample count their length gives, as the eave lines do, keeping the agreed
+  127 runs, so no domain sits dark through broken_orbit's gap; plus the test's sample-timing fix. It rides the Towers
+  second-pass regeneration and numerics with the tower-lock flags.
+- **SKY GATE's skin hole and open joint wait for the Rust roof (the user, 2026-11-11, "Wait for Rust roof").** No skin-only
+  Python fix closes the 4-sample hole and the 0.608 joint by the beak without breaking on-S or part-in-part (seven
+  variants, `scratchpad/b3/impl-gaps.md`); the cause is SKY GATE's 10-stud step at the seat-line corner. Both stay as
+  accepted warnings in MOONLIGHT until brief 62's Rust roof closes the skin by construction. No more Python attempts.
 - **Keep, resolve, resume (the user, 2026-11-11: "Don't abort and revert if issue, keep and resolve then resume").** An
   issue during the MOONLIGHT turns pauses the writer; applied sections and backups stay, the issue is resolved, and the
   turns resume from the pause. No revert unless the user asks (`.claude/agents/moonlight-writer.md`).

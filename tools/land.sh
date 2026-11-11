@@ -11,12 +11,13 @@
 #      folder (named, so the director runs the Source-size check after); --director (only the director, after clearing
 #      the range itself) prints those reasons as "director cleared: <reason>" and continues;
 #   3. the suites studio/gates/which_suites.py lists for the range, through run_suites.py and its machine lock, the
-#      gate's own suite left out because step 4 runs the gate;
+#      gate's own suite left out because step 4 runs the gate; then tools/rs/check.sh (fmt, clippy, test) when the range
+#      touches tools/rs/, which no suite checks;
 #   4. the code-quality gate, once, as docs/ops/rules.md gives it;
 #   5. git push origin <branch>:main, a fast-forward or nothing (never forced); --dry-run stops before it. If main moved
 #      during steps 3 and 4, it rebases and retries (PUSH_RETRIES): at once when the new commits change only docs/ .md
 #      files, after rerunning step 3 when they change other files but none of this branch's; a shared file stops it;
-#   6. a five-line summary: suites, gate, main's sha, what the director must do.
+#   6. a five-line summary: suites (and the Rust check), gate, main's sha, what the director must do.
 # Logs go to a new temp dir, named in each stop line. Never run in the main checkout or a served test-place checkout.
 set -u
 
@@ -36,6 +37,9 @@ TESTS_SEGMENT=/tests/
 SHOW_TOOLS=docs/detail-notes/45-precomputed-shows/tools
 SHOW_GENERATOR=$SHOW_TOOLS/generate.py
 PLACES=tools/director/places.sh
+RUST_TOOLS=tools/rs/
+RUST_CHECK=tools/rs/check.sh
+RUST_LOG=rust_check.log
 
 stop() {  # one line, then the caller returns nonzero
   print -r -- "STOPPED at step $1: $2"
@@ -112,7 +116,27 @@ suite_plan() {  # which_suites.py's output -> `RUN <run_suites command>`, `NONE 
   fi
 }
 
-suites_step() {  # step 3: run what which_suites.py lists for $UPSTREAM..HEAD; sets the caller's suites_line
+suites_step() {  # step 3: the listed suites, then the Rust check; sets the caller's suites_line
+  local logs=$1
+  listed_suites $logs || return 1
+  rust_check $logs || return 1
+  return 0
+}
+
+rust_check() {  # step 3's Rust half: $RUST_CHECK when $UPSTREAM..HEAD touches $RUST_TOOLS; adds to suites_line
+  local logs=$1 rc
+  [[ -n $(git diff --name-only $UPSTREAM HEAD -- $RUST_TOOLS) ]] || return 0
+  ./$RUST_CHECK > $logs/$RUST_LOG 2>&1
+  rc=$?
+  if (( rc != 0 )); then
+    stop 3 "$RUST_CHECK failed, exit $rc ($logs/$RUST_LOG)"
+    return 1
+  fi
+  suites_line+="; $RUST_CHECK: passed"
+  return 0
+}
+
+listed_suites() {  # run what which_suites.py lists for $UPSTREAM..HEAD; sets the caller's suites_line
   local logs=$1 plan rc done_line kind
   local -a run
   ${WHICH[@]} $UPSTREAM > $logs/which.txt 2>&1 || { stop 3 "which_suites.py failed ($logs/which.txt)"; return 1 }

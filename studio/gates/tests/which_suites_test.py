@@ -83,6 +83,10 @@ NO_KIT = "studio/c/tests/no_kit.luau"
 GLOB_DRIVER = "studio/d/tests/globs.py"
 USES_FIXTURE = "studio/g/tests/uses_fixture.luau"
 FIXTURE = "studio/g/tests/fixtures/shape.luau"
+NAMES_RUST = "studio/h/tests/names_rust.py"
+RUST_MANIFEST = ws.RUST_TOOLS_PREFIX + "Cargo.toml"
+RUST_SOURCE = ws.RUST_TOOLS_PREFIX + "common/src/lib.rs"
+RUST_DIFF = [RUST_MANIFEST, ws.RUST_CHECK, RUST_SOURCE]
 FILES = {
     KIT_PATH: KIT,
     "studio/build/Plan.luau": "return {}\n",
@@ -107,6 +111,10 @@ FILES = {
     "studio/f/Unread.luau": "return 3\n",
     USES_FIXTURE: 'local Shape = require("./fixtures/shape")\nprint(Shape)\n',
     FIXTURE: "return 4\n",
+    NAMES_RUST: 'CHECK = "%s"\nTOOLS = "%s"\n' % (ws.RUST_CHECK, ws.RUST_TOOLS_PREFIX),
+    RUST_MANIFEST: "[workspace]\n",
+    ws.RUST_CHECK: "cargo test\n",
+    RUST_SOURCE: "pub fn one() {}\n",
 }
 SUITES = [
     ("a/tests/reads_alpha.luau", BUNDLE + READS_ALPHA + " kit"),
@@ -124,6 +132,7 @@ SUITES = [
     ("c/tests/no_kit.luau", "luau " + NO_KIT),
     ("d/tests/globs.py", "python3 " + GLOB_DRIVER),
     ("g/tests/uses_fixture.luau", "luau " + USES_FIXTURE),
+    ("h/tests/names_rust.py", "python3 " + NAMES_RUST),
 ]
 KIT_TAKERS = {name for name, cmd in SUITES if cmd.endswith(" kit")}
 
@@ -168,6 +177,30 @@ def check_numerics_commands():
     check("the numerics reminder prints the README's fenced commands, or a README command change leaves "
           "\"regenerate, then check:\" with nothing after it",
           documented != [] and printed == documented, (printed, documented))
+
+
+def check_rust_tools(tree):
+    """tools/rs/ paths against the fixture, where a suite's text names the check script and the folder."""
+    got, result = picks(tree, RUST_DIFF)
+    lines = ws.report_lines(result)
+    check("a tools/rs-only diff, the check script included, lists no suite and no full-suite reason, or a Rust change "
+          "runs the Python suites",
+          got == {} and result.full == [] and result.unread == [] and lines[0] == "no suites to run", (got, lines))
+    reminders = ws.rust_lines(set(RUST_DIFF))
+    check("a tools/rs diff prints one reminder naming the check script, or a Rust change goes unchecked",
+          len(reminders) == 1 and reminders[0].startswith("reminder, not run: " + ws.RUST_CHECK + " "), reminders)
+    got, result = picks(tree, RUST_DIFF + ["studio/b/Leaf.luau"])
+    leaf_got, leaf_result = picks(tree, ["studio/b/Leaf.luau"])
+    check("a mixed diff gives the other files' answer, or tools/rs paths change what the rest lists",
+          got == leaf_got and ws.report_lines(result) == ws.report_lines(leaf_result), (got, leaf_got))
+    _, result = picks(tree, RUST_DIFF + ["studio/f/Unread.luau"])
+    lines = ws.report_lines(result)
+    check("a mixed diff's full-suite reason names only the unread file, or a tools/rs path is called unread",
+          result.unread == ["studio/f/Unread.luau"]
+          and lines[1] == ws.FULL_REASON + ws.FULL_UNREAD + "studio/f/Unread.luau",
+          lines)
+    check("a diff with no tools/rs path prints no Rust reminder", ws.rust_lines({"studio/b/Leaf.luau"}) == [],
+          ws.rust_lines({"studio/b/Leaf.luau"}))
 
 
 def main():
@@ -308,6 +341,7 @@ def main():
         result = ws.analyze(tree, SUITES + [wrapped], ["studio/b/Leaf.luau"])
         check("a --only name inside another suite's name is reported, or the run picks up an extra silently",
               result.extras == ["x/b/tests/transitive.luau"], result.extras)
+        check_rust_tools(tree)
     print("DONE %d checks, %d failed" % (len(results), results.count(False)))
     return 0 if all(results) else 1
 
