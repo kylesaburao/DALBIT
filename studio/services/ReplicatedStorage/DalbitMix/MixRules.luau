@@ -15,6 +15,8 @@
 --   MixRules.tapOffset(track, tapTime) -> number?    seconds from the nearest grid beat, negative early; nil off the grid
 --   MixRules.gradeTap(offset, period) -> TapGrade    On, Close or Miss
 --   MixRules.gradeDrop(pressTime, target, timing, period) -> (DropGrade, number)   the grade and the signed error
+--   MixRules.gradeDropError(err, period) -> DropGrade   the grade of a signed error in seconds (the client measures it on
+--       its own copy of the music and reports it in ms; the server grades it here)
 --   MixRules.rowGood(taps) -> boolean                RowGood or more taps CLOSE or better
 --   MixRules.trackPoints(taps, drop) -> number       0 to Track.MaxPoints
 --   MixRules.rateSet(points) -> Rating?              nil unless exactly Set.Tracks tracks, or under GoodAt
@@ -26,6 +28,7 @@
 --   MixRules.countsGreat(rating) -> boolean          GREAT and LEGENDARY add to the greatSets stat
 --   MixRules.words(name, rating) -> string          the set toast's words, the name upper case
 --   MixRules.checkReport(report, lastTrackStart, period) -> (boolean, RejectReason?)   plausibility of a client report
+--       (dropMs, when present, must be a finite number; any size grades, a far one is MISSED)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixRules. Mirror of studio/services/ReplicatedStorage/DalbitMix/MixRules.luau.
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix.luau.
 local MixConfig = require("./MixConfig")
@@ -56,6 +59,8 @@ export type Report = {
 	trackStart: number,
 	-- each tap's offset from its grid beat, in milliseconds
 	offsetsMs: { number },
+	-- the riser press's error on the DJ's own clock, in milliseconds; nil when the DJ did not press it
+	dropMs: number?,
 }
 
 local TapGrade = MixNames.Tap
@@ -113,6 +118,16 @@ function MixRules.gradeTap(offset: number, period: number): MixNames.TapGrade
 	return TapGrade.Miss
 end
 
+function MixRules.gradeDropError(err: number, period: number): MixNames.DropGrade
+	local share = math.abs(err) / period
+	if share <= MixConfig.Drop.CleanFraction then
+		return DropGrade.Clean
+	elseif share <= MixConfig.Drop.NearFraction then
+		return DropGrade.Near
+	end
+	return DropGrade.Missed
+end
+
 function MixRules.gradeDrop(
 	pressTime: number,
 	target: number,
@@ -120,13 +135,7 @@ function MixRules.gradeDrop(
 	period: number
 ): (MixNames.DropGrade, number)
 	local err = pressTime - MixRules.riserAt(target, timing)
-	local share = math.abs(err) / period
-	if share <= MixConfig.Drop.CleanFraction then
-		return DropGrade.Clean, err
-	elseif share <= MixConfig.Drop.NearFraction then
-		return DropGrade.Near, err
-	end
-	return DropGrade.Missed, err
+	return MixRules.gradeDropError(err, period), err
 end
 
 function MixRules.rowGood(taps: { MixNames.TapGrade }): boolean
@@ -239,6 +248,10 @@ function MixRules.checkReport(
 		return false, Reject.TooMany
 	end
 	local limitMs = MixConfig.Report.OffsetFraction * period * MixConfig.Report.MsPerSecond
+	local dropMs = r[Field.DropMs]
+	if dropMs ~= nil and not isFinite(dropMs) then
+		return false, Reject.Shape
+	end
 	for _, ms in list do
 		if not isFinite(ms) then
 			return false, Reject.Shape

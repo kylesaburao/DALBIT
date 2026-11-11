@@ -295,6 +295,24 @@ test("words: the name in upper case and the rating", function()
 	check(MixRules.words("a", MixNames.Rating.Legendary) == "A PLAYED A LEGENDARY SET", "legendary")
 end)
 
+test("gradeDropError: the drop windows, as shares of the period", function()
+	local clean = MixConfig.Drop.CleanFraction * P
+	local nearEdge = MixConfig.Drop.NearFraction * P
+	check(MixRules.gradeDropError(0, P) == MixNames.Drop.Clean, "exact")
+	check(MixRules.gradeDropError(-clean, P) == MixNames.Drop.Clean, "early edge")
+	check(MixRules.gradeDropError(clean + 0.001, P) == MixNames.Drop.Near, "just past clean")
+	check(MixRules.gradeDropError(nearEdge, P) == MixNames.Drop.Near, "nearEdge edge")
+	check(MixRules.gradeDropError(nearEdge + 0.001, P) == MixNames.Drop.Missed, "past nearEdge")
+end)
+
+test("a report's dropMs must be a finite number when present", function()
+	check((MixRules.checkReport({ trackStart = 1, offsetsMs = {}, dropMs = 5000 }, nil, P)), "any size passes")
+	local ok, why = MixRules.checkReport({ trackStart = 1, offsetsMs = {}, dropMs = "x" }, nil, P)
+	check(not ok and why == Reject.Shape, "text refused")
+	ok, why = MixRules.checkReport({ trackStart = 1, offsetsMs = {}, dropMs = 0 / 0 }, nil, P)
+	check(not ok and why == Reject.Shape, "NaN refused")
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("FAIL " .. table.concat(failed, ", "))

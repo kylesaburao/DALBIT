@@ -5,7 +5,7 @@
 --   MixNames.Drop     -- the drop's grade: Clean, Near, Missed
 --   MixNames.Rating   -- a set's rating: Good, Great, Legendary (a set under Good has none: nil)
 --   MixNames.Reject   -- why a client report is refused: Shape, Duplicate, TooMany, OutOfRange
---   MixNames.Field    -- the keys of a client report: TrackStart, OffsetsMs; and of a rated-set message: Zone, Words, Own
+--   MixNames.Field    -- the keys of a client report: TrackStart, OffsetsMs, DropMs; and of a rated-set message: Zone, Words, Own
 --   MixNames.Remote   -- the RemoteEvents under ReplicatedStorage.DalbitMix: Report (client to server), Rated (server to client)
 --   MixNames.Bus      -- the BindableEvent a rated set is published on, under ServerStorage.<Folder>: Folder, SetRated
 --   MixNames.Pad      -- the deck pad the drop is pressed on: Riser (WorkConfig.Decks.Pads' spelling)
@@ -25,7 +25,14 @@ export type MixNames = {
 	Drop: { Clean: "CLEAN", Near: "NEAR", Missed: "MISSED" },
 	Rating: { Good: "GOOD", Great: "GREAT", Legendary: "LEGENDARY" },
 	Reject: { Shape: "shape", Duplicate: "duplicate", TooMany: "tooMany", OutOfRange: "outOfRange", Stale: "stale" },
-	Field: { TrackStart: "trackStart", OffsetsMs: "offsetsMs", Zone: "zone", Words: "words", Own: "own" },
+	Field: {
+		TrackStart: "trackStart",
+		OffsetsMs: "offsetsMs",
+		DropMs: "dropMs",
+		Zone: "zone",
+		Words: "words",
+		Own: "own",
+	},
 	Remote: { Report: "MixReport", Rated: "MixRated" },
 	Bus: { Folder: "DalbitMix", SetRated: "SetRated" },
 	Pad: { Riser: "Riser" },
@@ -54,11 +61,19 @@ local Reject: {
 local Field: {
 	TrackStart: "trackStart",
 	OffsetsMs: "offsetsMs",
+	DropMs: "dropMs",
 	Zone: "zone",
 	Words: "words",
 	Own: "own",
 } =
-	{ TrackStart = "trackStart", OffsetsMs = "offsetsMs", Zone = "zone", Words = "words", Own = "own" }
+	{
+		TrackStart = "trackStart",
+		OffsetsMs = "offsetsMs",
+		DropMs = "dropMs",
+		Zone = "zone",
+		Words = "words",
+		Own = "own",
+	}
 local Remote: { Report: "MixReport", Rated: "MixRated" } = { Report = "MixReport", Rated = "MixRated" }
 local Bus: { Folder: "DalbitMix", SetRated: "SetRated" } = { Folder = "DalbitMix", SetRated = "SetRated" }
 local Pad: { Riser: "Riser" } = { Riser = "Riser" }

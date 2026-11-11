@@ -1,24 +1,30 @@
 --!strict
 -- MixSession: each DJ's MIX state on the deck: the track being played, its taps and drop, and the set of
 -- MixConfig.Set.Tracks tracks, rated when the last of them is scored. Pure Luau with no Roblox API: the player is any
--- value used as a key (P), the beat source, the deck's effects and the rating's delivery come in as Deps, so the offline
--- tests drive it. The deck's three events reach it through DeckHooks (bound by Mix.server): played, padFired. The
--- client's tap report arrives through report. ModuleScript at ServerScriptService.DalbitMix.MixSession.
+-- value used as a key (P), the beat source, the deck's effects, the clock and the rating's delivery come in as Deps, so the
+-- offline tests drive it. The deck's events reach it through DeckHooks (bound by Mix.server): played, padFired, stopped.
+-- The client's report arrives through report. ModuleScript at ServerScriptService.DalbitMix.MixSession.
 --
 --   MixSession.new(deps) -> Session<P>
 --   session.played(player, zone, key, start, mixed)   a track began on the player's deck zone at `start` (the zone
 --       music's TrackStart, server seconds); mixed false: the DJ did not mix it (a shuffle or a staff skip), it scores 0.
---       Scores the track before it, and rates the set when that was its last track. A track from another zone starts a
---       new set (the earlier one is unrated)
+--       The track before it stays open for its report for MixConfig.Report.LateSeconds (the report sent at the track
+--       change), then is scored; the set is rated when that was its last track. A track from another zone starts a new set
+--       (the earlier one is unrated)
 --   session.padFired(player, zone, pad, at)   a pad pressed at server time `at`: the riser's press on the playing track
---       is its drop (the best press kept); a CLEAN drop calls deps.hype once
---   session.report(player, payload) -> (boolean, RejectReason?)   the client's tap report for the playing track:
---       MixRules.checkReport and the track's start match; one report per track start, the first kept
---   session.clear(player)   the player clocked out or left: the set and the track are dropped unrated
+--       is noted; it backs the drop a report carries
+--   session.report(player, payload) -> (boolean, RejectReason?)   the client's one report for a track, { trackStart,
+--       offsetsMs, dropMs? }, sent at the riser press (or at the track change when the DJ pressed none): MixRules.checkReport
+--       and the track's start match, one per track start. The drop is graded from dropMs (the press against the riser's
+--       moment on the DJ's own copy of the music) once a riser press of this player in this zone is within
+--       MixConfig.Report.PressWindow of the report, in either order; a CLEAN drop calls deps.hype once. A drop with no
+--       such press, or no dropMs, is not graded (MISSED, 0 points)
+--   session.clear(player)   the player stopped or left: the set and the tracks are dropped unrated
 --   session.setOf(player) -> { tracks: number, points: number }?   the set so far (the HUD's SET n/4), nil when none
 -- Deps: trackOf(zone, key) the beat of a track (MixRules.MixTrack), nil when the key has none; timing the deck's;
--- riserPad the pad's name; hype(player) the deck's HYPE; bump(player, stat, delta) the profile's stat count;
--- rated(player, zone, rating) a set rated GOOD or better; say a SayOnce.Say.
+-- riserPad the pad's name; now() the server clock; later(seconds, fn) runs fn after seconds; hype(player) the deck's HYPE;
+-- bump(player, stat, delta) the profile's stat count; rated(player, zone, rating) a set rated GOOD or better; say a
+-- SayOnce.Say.
 -- Types: Deps, Session. Offline test: tests/mix_session.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
@@ -29,6 +35,8 @@ export type Deps<P> = {
 	trackOf: (zone: string, key: string) -> MixRules.MixTrack?,
 	timing: MixRules.Timing,
 	riserPad: string,
+	now: () -> number,
+	later: (seconds: number, fn: () -> ()) -> (),
 	hype: (player: P) -> boolean,
 	bump: (player: P, stat: string, delta: number) -> boolean,
 	rated: (player: P, zone: string, rating: string) -> (),
@@ -56,18 +64,15 @@ type Current = {
 	period: number,
 	taps: { MixNames.TapGrade }?,
 	drop: string?,
-	hyped: boolean,
+	pressedAt: number?,
+	dropMs: number?,
+	reportedAt: number?,
 }
 
-type Entry = { current: Current?, zone: string?, points: { number } }
+type Entry = { current: Current?, closing: Current?, zone: string?, points: { number } }
 
 local MixSession = {}
 
-local DROP_RANK: { [string]: number } = {}
-DROP_RANK[MixNames.Drop.Clean] = 2
-DROP_RANK[MixNames.Drop.Near] = 1
-DROP_RANK[MixNames.Drop.Missed] = 0
-table.freeze(DROP_RANK)
 local DEFAULT_PERIOD = 1 -- a report for a track with no beat is checked against one second: it scores nothing anyway
 
 local function scoreOf(c: Current): number
@@ -84,18 +89,13 @@ function MixSession.new<P>(deps: Deps<P>): Session<P>
 	local function entryOf(player: P): Entry
 		local e = entries[player]
 		if e == nil then
-			e = { current = nil, zone = nil, points = {} }
+			e = { current = nil, closing = nil, zone = nil, points = {} }
 			entries[player] = e
 		end
 		return e
 	end
 
-	local function finish(player: P, e: Entry)
-		local c = e.current
-		e.current = nil
-		if c == nil then
-			return
-		end
+	local function finish(player: P, e: Entry, c: Current)
 		table.insert(e.points, scoreOf(c))
 		if #e.points < MixConfig.Set.Tracks then
 			return
@@ -111,9 +111,46 @@ function MixSession.new<P>(deps: Deps<P>): Session<P>
 		deps.rated(player, c.zone, rating)
 	end
 
+	local function closeOut(player: P, e: Entry)
+		local c = e.closing
+		e.closing = nil
+		if c ~= nil then
+			finish(player, e, c)
+		end
+	end
+
+	-- grades the drop once the report's dropMs and a riser press close to its arrival are both here
+	local function resolve(player: P, c: Current)
+		if c.drop ~= nil or c.dropMs == nil or c.pressedAt == nil or c.reportedAt == nil then
+			return
+		end
+		if math.abs(c.reportedAt - c.pressedAt) > MixConfig.Report.PressWindow then
+			deps.say("press", "DalbitMix.MixSession: a drop report had no riser press near it: not graded")
+			return
+		end
+		local grade = MixRules.gradeDropError(c.dropMs / MixConfig.Report.MsPerSecond, c.period)
+		c.drop = grade
+		if grade == MixNames.Drop.Clean then
+			deps.hype(player)
+		end
+	end
+
 	function session.played(player: P, zone: string, key: string, start: number, mixed: boolean)
 		local e = entryOf(player)
-		finish(player, e)
+		closeOut(player, e)
+		local old = e.current
+		if old ~= nil then
+			if old.zone == zone then
+				e.closing = old
+				deps.later(MixConfig.Report.LateSeconds, function()
+					if entries[player] == e and e.closing == old then
+						closeOut(player, e)
+					end
+				end)
+			else
+				finish(player, e, old)
+			end
+		end
 		if e.zone ~= zone then
 			e.points = {}
 			e.zone = zone
@@ -136,7 +173,9 @@ function MixSession.new<P>(deps: Deps<P>): Session<P>
 			period = if track ~= nil then MixRules.period(track.bpm) else DEFAULT_PERIOD,
 			taps = nil,
 			drop = nil,
-			hyped = false,
+			pressedAt = nil,
+			dropMs = nil,
+			reportedAt = nil,
 		}
 	end
 
@@ -146,35 +185,48 @@ function MixSession.new<P>(deps: Deps<P>): Session<P>
 		if c == nil or c.zone ~= zone or pad ~= deps.riserPad or c.target == nil then
 			return
 		end
-		local grade = MixRules.gradeDrop(at - c.start, c.target, deps.timing, c.period)
-		if c.drop == nil or DROP_RANK[grade] > DROP_RANK[c.drop] then
-			c.drop = grade
+		c.pressedAt = at
+		resolve(player, c)
+	end
+
+	local function trackStarting(e: Entry, start: unknown): Current?
+		local cur, closing = e.current, e.closing
+		if cur ~= nil and cur.start == start then
+			return cur
 		end
-		if grade == MixNames.Drop.Clean and not c.hyped then
-			c.hyped = true
-			deps.hype(player)
+		if closing ~= nil and closing.start == start then
+			return closing
 		end
+		return nil
 	end
 
 	function session.report(player: P, payload: unknown): (boolean, string?)
 		local e = entries[player]
-		local c = if e ~= nil then e.current else nil
-		if c == nil then
-			return false, MixNames.Reject.Stale
+		local r = if type(payload) == "table" then payload :: { [string]: unknown } else nil
+		local c = if e ~= nil and r ~= nil then trackStarting(e, r[MixNames.Field.TrackStart]) else nil
+		if e == nil or c == nil then
+			local _, why = MixRules.checkReport(payload, nil, DEFAULT_PERIOD)
+			return false, if why == MixNames.Reject.Shape then why else MixNames.Reject.Stale
 		end
 		local ok, why = MixRules.checkReport(payload, if c.taps ~= nil then c.start else nil, c.period)
 		if not ok then
 			return false, why
 		end
-		local r = payload :: { [string]: unknown }
-		if r[MixNames.Field.TrackStart] ~= c.start then
-			return false, MixNames.Reject.Stale
-		end
+		local body = payload :: { [string]: unknown }
 		local taps: { MixNames.TapGrade } = {}
-		for _, ms in r[MixNames.Field.OffsetsMs] :: { number } do
+		for _, ms in body[MixNames.Field.OffsetsMs] :: { number } do
 			table.insert(taps, MixRules.gradeTap(ms / MixConfig.Report.MsPerSecond, c.period))
 		end
 		c.taps = taps
+		local dropMs = body[MixNames.Field.DropMs]
+		if type(dropMs) == "number" then
+			c.dropMs = dropMs
+			c.reportedAt = deps.now()
+			resolve(player, c)
+		end
+		if c == e.closing then
+			closeOut(player, e)
+		end
 		return true, nil
 	end
 

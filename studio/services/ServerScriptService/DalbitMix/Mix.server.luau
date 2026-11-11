@@ -4,9 +4,10 @@
 --   * makes the two RemoteEvents (MixNames.Remote) under ReplicatedStorage.<MixNames.Bus.Folder>, each once, and the
 --     BindableEvent MixNames.Bus.SetRated under ServerStorage.<same folder>: (player, rating, zone), fired on every set
 --     rated GOOD or better, for the goals;
---   * takes the client's tap report (Remote.Report, one table { trackStart, offsetsMs }): the type check and the
+--   * takes the client's report (Remote.Report, one table { trackStart, offsetsMs, dropMs? }): the type check and the
 --     per-player gap here, the plausibility in MixSession; a refusal is warned once per reason;
---   * binds the deck's events through DeckHooks (found when it appears; nothing happens without it) and sends the
+--   * binds the deck's events (played, padFired, stopped) through DeckHooks (found when it appears; nothing happens
+--     without it, the unbind is in the scope) and sends the
 --     profile's stat through ProfileApi.bump (found the same way);
 --   * announces a rated set: GOOD to the DJ, GREAT and LEGENDARY to every player, each as Remote.Rated { zone, words,
 --     own } (the DJ's own is true); a client shows it when own is true or it is in the deck's sound zone, which only
@@ -33,13 +34,14 @@ local WorkWatch = require(ServerScriptService.DalbitWork.WorkWatch)
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
 
--- what the found modules give: DeckHooks.bind(listener) with the listener's two events, DeckHooks.hype(player), and
--- ProfileApi.bump(player, stat, delta)
+-- what the found modules give: DeckHooks.bind(listener) with the listener's events (each optional) returning its unbind,
+-- DeckHooks.hype(player), and ProfileApi.bump(player, stat, delta)
 type Listener = {
 	played: (player: Player, zone: string, key: string, start: number, mixed: boolean) -> (),
 	padFired: (player: Player, zone: string, pad: string, at: number) -> (),
+	stopped: (player: Player) -> (),
 }
-type DeckHooksT = { bind: (listener: Listener) -> (), hype: (player: Player) -> boolean }
+type DeckHooksT = { bind: (listener: Listener) -> () -> (), hype: (player: Player) -> boolean }
 type ProfileApiT = { bump: (player: Player, stat: string, delta: number) -> boolean }
 
 local REPORT_ACT = "report" -- the report remote's limiter act
@@ -99,6 +101,12 @@ local session = MixSession.new({
 	end,
 	timing = { nextLead = W.Decks.NextLead, padSeconds = W.Decks.PadSeconds, barBeats = Kit.ClubLife.BarBeats },
 	riserPad = MixNames.Pad.Riser,
+	now = function(): number
+		return workspace:GetServerTimeNow()
+	end,
+	later = function(seconds: number, fn: () -> ())
+		task.delay(seconds, fn)
+	end,
 	hype = function(player: Player): boolean
 		if deckHooks == nil then
 			say("hype", "DalbitMix: no DeckHooks yet: a CLEAN drop makes no HYPE")
@@ -147,7 +155,7 @@ WorkWatch.at(scope, MixNames.Path.DeckHooks, function(m)
 		return
 	end
 	deckHooks = hooks
-	hooks.bind({ played = session.played, padFired = session.padFired })
+	scope:add(hooks.bind({ played = session.played, padFired = session.padFired, stopped = session.clear }))
 end)
 
 WorkWatch.at(scope, MixNames.Path.ProfileApi, function(m)
