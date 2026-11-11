@@ -30,8 +30,8 @@ local Catalogue = {}
 Catalogue.Fx = table.freeze({ Pulse = "Pulse", Shimmer = "Shimmer", Breathe = "Breathe", Drift = "Drift" })
 
 -- the slots in the order the SHOP and OWNED tabs show them (decision 26: by slot)
-Catalogue.Slots = { "CHOPSTICKS", "CUP", "TONGS", "PLATE", "PIN", "NECK", "HEAD", "FACE", "POCKET", "HAND", "MOVE",
-	"EMOTE", "TITLE" }
+Catalogue.Slots =
+	{ "CHOPSTICKS", "CUP", "TONGS", "PLATE", "PIN", "NECK", "HEAD", "FACE", "POCKET", "HAND", "MOVE", "EMOTE", "TITLE" }
 
 -- the slot whose equipped item shows under the player's name to everyone (decision 23); its earned items have rules
 Catalogue.Title = "TITLE"
@@ -944,32 +944,44 @@ Catalogue.Parts = {
 			{ "cyl", "Button", d = 0.08, h = 0.03, p = { 0, 0.415, 0 }, f = "BlackCloth" },
 		}, meridians(6, -0.115, 1.064, "Hood"), bill(-0.27, -0.45, 0.5, 0.09, 0.13, "BlackCloth")),
 	},
-	-- the scholar's brimmed hat in a sleek modern form: a wide flat black brim, a straight tall crown, a thin brass band
+	-- the scholar's brimmed hat in a sleek modern form: a short, nearly straight crown (radius 0.51 at its foot, y -0.2,
+	-- to 0.475 at y 0.36) with a small boss up to y 0.384, a wide flat black brim, a thin brass band, and a beaded chin
+	-- string each side hanging outside the head to y -1.018
 	head_gat_2100 = {
 		pieces = {
-			-- the crown tapers 0.5 to 0.4 in radius and is capped round, its top at y 0.45: low enough for the title over
-			-- it (the mesh's crown stands to 0.658)
 			{
 				"lathe",
 				"Crown",
 				p = { 0, -0.2, 0 },
-				steps = {
-					{ 0.16, 0.975 },
-					{ 0.32, 0.925 },
-					{ 0.48, 0.875 },
-					{ 0.59, 0.825 },
-					{ 0.64, 0.78 },
-					{ 0.65, 0.6 },
-				},
+				steps = { { 0.14, 1.02 }, { 0.28, 1.0 }, { 0.42, 0.98 }, { 0.56, 0.95 } },
 				f = "BlackCloth",
 			},
-			-- a slightly oval brim 0.96 by 0.9024 in radius, drooping from y -0.2 at its root to -0.34 at its edge: two
-			-- discs offset in X make the oval
+			{ "cyl", "Boss", d = 0.14, h = 0.024, p = { 0, 0.372, 0 }, f = "BlackCloth" },
+			-- a slightly oval brim 0.96 by 0.9024 in radius, dropping 0.05 from y -0.2 at its root to -0.25 at its edge:
+			-- two discs offset in X make the oval
 			{ "cyl", "Brim", d = 1.2, h = 0.026, p = { 0, -0.2, 0 }, f = "BlackCloth" },
-			{ "cyl", "Brim", d = 1.5, h = 0.026, p = { 0, -0.27, 0 }, f = "BlackCloth" },
-			{ "cyl", "Brim", d = 1.8048, h = 0.026, p = { 0.0576, -0.34, 0 }, f = "BlackCloth" },
-			{ "cyl", "Brim", d = 1.8048, h = 0.026, p = { -0.0576, -0.34, 0 }, f = "BlackCloth" },
+			{ "cyl", "Brim", d = 1.5, h = 0.026, p = { 0, -0.225, 0 }, f = "BlackCloth" },
+			{ "cyl", "Brim", d = 1.8048, h = 0.026, p = { 0.0576, -0.25, 0 }, f = "BlackCloth" },
+			{ "cyl", "Brim", d = 1.8048, h = 0.026, p = { -0.0576, -0.25, 0 }, f = "BlackCloth" },
 			{ "ring", "Band", p = { 0, -0.085, 0 }, d = 1.0, h = 0.08, t = 0.02, k = 16, f = "BrassShade" },
+			{
+				"rod",
+				"String",
+				a = { 0.54, -0.26, 0 },
+				b = { 0.54, -1.0, 0 },
+				d = 0.016,
+				mirror = true,
+				f = "BlackCloth",
+			},
+			{
+				"beads",
+				"Bead",
+				path = { { 0.54, -0.4, 0 }, { 0.54, -1.0, 0 } },
+				d = 0.036,
+				k = 4,
+				mirror = true,
+				f = "BrassShade",
+			},
 		},
 	},
 	-- a short chef's toque in starched white, low enough for the title over it (b25-33): a plain band round the head,
