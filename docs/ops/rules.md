@@ -141,6 +141,18 @@ its own scope.
   The gate enforces the ratchet: `--rebaseline` writes nothing and fails if any count rose or a new file has any
   non-zero count, and on success prints `RATCHET DOWN ONLY` with what went down. A downward `--rebaseline` is
   allowed and expected after a fix.
+- **luau-lsp, the Roblox-aware type checker** (the user, 2026-10-31). The code-quality gate's analyze step runs
+  `luau-lsp` 1.70.1, installed at `~/.local/bin/luau-lsp` (on PATH) from its official GitHub release
+  (`JohnnyMorganz/luau-lsp`, `luau-lsp-macos.zip`); there is no Homebrew formula.
+  - Per file, the gate runs `luau-lsp analyze --formatter=plain --defs=<repo>/tools/luau/globalTypes.None.d.luau
+    --sourcemap=<temp> <absolute file path>` and charges each file only its own diagnostics.
+  - The Roblox type definitions are pinned at `tools/luau/globalTypes.None.d.luau` (tag 1.70.1; `tools/` isn't
+    Rojo-mapped or in the gate's scope). A copy for ad-hoc runs is at `~/.local/share/luau-lsp/globalTypes.None.d.luau`.
+  - The sourcemap comes from a one-shot `rojo sourcemap default.project.json -o <temp>` per run (not a serve), so
+    `require(script.Parent.X)` and relative string requires resolve.
+  - Plain `luau-analyze` (Homebrew `luau`) can't load definitions and reports every Roblox global and type
+    (`game`, `Instance`, `Vector3`, `BasePart`) as unknown: about 96% of its count was that noise (5,139
+    diagnostics under it, 180 under luau-lsp with the definitions).
 - **The fast gate (the user, 2026-11-11: "Improve whatever necessary. This project has bloated to checks and processes
   rather than actually getting work done"; asked directly, "Yes, both").** The gate's runner is rewritten in Rust (brief
   62 order item 5's "gate's runner", moved ahead) with two speed changes the user approved, which are not tampering:
