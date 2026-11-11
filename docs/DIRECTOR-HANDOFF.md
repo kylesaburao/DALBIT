@@ -1,6 +1,6 @@
 # Director handoff
 
-## Live state (2026-11-10, before compaction; director-1, the only director): brief 60 running
+## Live state (2026-11-10; director-1 manages Rojo, MOONLIGHT turns and brief 60; m1 directs monetization, brief 61, builders Opus, agents under them Sonnet)
 
 **Places and serves (on; the director owns them; compaction keeps them on).**
 - MOONLIGHT: Rojo 34872 from the main checkout, plus the main auto-pull loop.
