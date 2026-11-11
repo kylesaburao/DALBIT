@@ -20,8 +20,9 @@
 --   Bar     ShakeSeconds and StirSeconds (the finishing gestures' lengths), Rail (Tiers: bottles per tier, front tier
 --           first; Pitch: the most studs between bottles, the pitch being min(Pitch, run / Tiers[1])), TapGap and
 --           DumpGap (WorkArgs' Limiter gaps for Tap and Dump, seconds)
---   Aim     Tolerance (studs a gamepad's screen-centre ray may miss a target's centre by) and PickBox (the smallest
---           pick box's side, studs)
+--   Aim     Tolerance (studs a gamepad's screen-centre ray may miss a target's centre by), PickBox (the smallest
+--           pick box's side, studs) and StickStep (the share of the right stick's travel past which a flick from rest
+--           steps the aim one target along a row, WorkTools)
 --   Anim    the WorkGearNames.Anim slots' asset ids, nil until uploaded (WorkGear skips a nil one, warned once)
 --   Sounds  the WorkGearNames.Sound slots' asset ids, nil until picked (skipped, warned once)
 -- Types: Vec, Part, Grip, ToolSpec, Gear.
@@ -54,7 +55,7 @@ export type Gear = {
 		TapGap: number,
 		DumpGap: number,
 	},
-	Aim: { Tolerance: number, PickBox: number },
+	Aim: { Tolerance: number, PickBox: number, StickStep: number },
 	Anim: { WorkShake: number?, WorkPoint: number? },
 	Sounds: {
 		BoardKnock: number?,
@@ -274,8 +275,10 @@ local Gear: Gear = {
 		TapGap = 0.3, -- under the Pour gesture's length, so a fast bartender's 4 to 6 pours are never refused
 		DumpGap = 1, -- one dump at a time
 	},
-	-- one bottle's width, so a neighbour never steals a gamepad's pick; a coat or a bottle stays easy to hit
-	Aim = { Tolerance = 1, PickBox = 1 },
+	-- Tolerance and PickBox: one bottle's width, so a neighbour never steals a gamepad's pick; a coat or a bottle stays
+	-- easy to hit. StickStep: past half the stick's travel, so a drift or a slow camera turn never steps the aim, while a
+	-- deliberate flick does
+	Aim = { Tolerance = 1, PickBox = 1, StickStep = 0.5 },
 	Anim = {},
 	Sounds = {},
 }
