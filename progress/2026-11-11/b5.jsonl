@@ -12,3 +12,4 @@
 {"id":"b5:12","writer":"b5","seq":12,"t":"2026-11-11T22:44:50.451Z","task":"b5:brief62-roof-integrate2","kind":"step","stage":"merge-joint","n":2,"total":6}
 {"id":"b5:13","writer":"b5","seq":13,"t":"2026-11-11T22:49:13.481Z","task":"b5:brief62-roof-integrate2","kind":"step","stage":"lattice-round","n":4,"total":6}
 {"id":"b5:14","writer":"b5","seq":14,"t":"2026-11-11T22:50:39.804Z","task":"b5:brief62-roof-integrate2","kind":"step","stage":"check","n":5,"total":6}
+{"id":"b5:15","writer":"b5","seq":15,"t":"2026-11-11T23:03:27.159Z","task":"b5:brief62-roof-integrate2","kind":"done","result":"pass","sha":"b17cdae30"}
