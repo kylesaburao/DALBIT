@@ -169,7 +169,8 @@ test(
 		expect(layout(1280, 720, InputKind.Mouse).scale == 1, "1280x720 is 1")
 		expect(layout(1280, 640, InputKind.Mouse).scale == 1, "1280x640 is 1, not under it")
 		local tablet = layout(1024, 768, InputKind.Mouse)
-		local want = (1024 - 2 * DISPLAY.ScreenMargin) / MixPanelConfig.Tabs.Width
+		local want = (1024 - 2 * DISPLAY.ScreenMargin - DISPLAY.ButtonSize - DISPLAY.ButtonGap)
+			/ MixPanelConfig.Tabs.Width
 		expect(math.abs(tablet.scale - want) < EPS, `1024x768 tablet scale should be {want}, got {tablet.scale}`)
 		expect(layout(667, 375, InputKind.Touch).scale == 1, "PhoneCompact 667x375 is 1: the height would shrink it")
 	end
@@ -640,6 +641,22 @@ test("guest picker: beside the MORE menu inside the viewport, only when asked an
 			case.name .. ": a picker unasked"
 		)
 	end
+end)
+
+test("disc column: in every mode the panel's right edge stays left of the edge disc column by its gap", function()
+	eachState(true, function(case, result)
+		local columnX = case.w - DISPLAY.ScreenMargin - DISPLAY.ButtonSize
+		local clear = case.w - 2 * DISPLAY.ScreenMargin - DISPLAY.ButtonSize - DISPLAY.ButtonGap
+		if result.mode == Mode.Tabs and clear < MixPanelConfig.Tabs.MinWidth then
+			return -- a landscape phone: the compact cluster needs the full width (the PhoneCompact board)
+		end
+		for name, entry in result.elements do
+			expect(
+				entry.rect.x + entry.rect.w <= columnX - DISPLAY.ButtonGap + EPS,
+				`{label(case, result)}: {name} runs under the disc column at x {columnX}`
+			)
+		end
+	end)
 end)
 
 -- ===== Drawing (MixPanelPieces), brief 61 item 141 =====
