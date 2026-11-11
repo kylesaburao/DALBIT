@@ -9,7 +9,8 @@ Per tower the sky module builds (sky_towers: the archive towers, and the design 
   with none; NEEDLE's design floor in its crown's room (needle_room: its finished floor, the room's top under the
   crown's roof) with none (the crown's glass is clear); SKY GATE's design pod at the crown pod's level, to its roof,
   with none;
-- the floor fits: every SkyFloor part inside the facade glass's inner face at its height (the envelope floors), or
+- the floor fits: every SkyFloor part inside the glass's inner face at its height (the envelope floors: the facade's,
+  a kit tower's skin's, seoul_towers_sky_floor.glass_in), or
   inside the pod's box (the pod; a design pod's: the box, the landing or the lobby inside the body's glass), between
   the floor slab's bottom and the room's top;
 - the pod (SKY GATE): its parts inside pod_box (the frame's POD_HALF along plan x, the slab's bottom to the room's
@@ -93,7 +94,7 @@ def check_fits(sky, view, mine, fl, tower):
                     break
             else:
                 zz = min(max(z, tower["rings"][0][0]), tower["top"])
-                glass = sky["ccw"](sky["inset"](sky["ccw"](ST.envelope(tower, zz)), sky["GLASS_IN"] + sky["GLASS_T"]))
+                glass = sky["ccw"](sky["inset"](sky["ccw"](sky["outline"](tower, zz)), sky["glass_in"](tower)))
                 if not sky["inside"](sky["ccw"](sky["inset"](glass, -tol)), (x, y)):
                     bad += 1
                     break

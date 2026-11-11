@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """GUST's spec and composition (studio/context/seoul_tower_gust.py) on the plan core's real ctx, through the kit's real
-placement, skin, junction, seal, pilaster, band, cap and brackets, each wrapped to record its calls. The collar, whose
-body the kit doesn't have yet, is a recording double returning its documented shape.
+placement, skin, junction, seal, pilaster, band, cap, brackets and collar, each wrapped to record its calls (the
+wrappers carry the real piece's signature, so GUST's accent keyword check sees the kit's).
 Each check names the failure it catches:
 - the blocks rise and touch with no gap, the junction storey a block of its own (a gap or overlap that floats or
   z-fights a block);
@@ -19,9 +19,19 @@ Each check names the failure it catches:
 - each skin runs from the stone under it (the collar's top on block 1, CAP_T over a top cap, the foot over the
   junction) to under its band (a skin under the collar, or an end in a cap face's plane, z-fighting);
 - the junction builds block 3's top band and the storey's caps, and add() builds no band or cap there (twice built);
+- every skin add() runs shares one joint pitch, V.joint_pitch of GUST's joint count at V.JOINT_PITCH, and the
+  joints built stay within JOINT_CAP at the narrow pitch (a skin off the tower's joint lines, or a tower over its
+  joint budget);
+- a skin span is graded exactly when it starts at GRADE_Z or above, and both kinds occur (block 4's reveals not
+  turning BAND, or a lower block's turning);
+- the real collar's built outline is the outline placement meets the drum with (a collar off its placed line);
 - spec() gives the band tops, the collar and its proud solid, and the seal's cut (the face query reading GUST wrong);
 - add() makes every call kit.md's composition names, the eave lines are closed rings and the show lines the kit's
   Nodes (no line count: the kit may switch a role off), and checks() passes;
+- add() returns as many show lines per role as RUN_COUNTS says, and seoul_towers_kit accepts RUN_COUNTS (the
+  core's build refusing GUST's lines);
+- terrace_site gives one door on a main face of block 1 facing the lift side, and no slot lies behind its cut, which
+  is among spec()'s cuts (glass behind the terrace door, or a door off the face);
 - scratch() returns None (seoul_scratch raises TypeError on a returned value);
 - rig columns 005 and 006 (the director's call), read from rig_envelopes, each stand nearest a main face of block 1
   facing the drum, and add() builds exactly one pilaster for each with the plan spec() cut (a pilaster missing, on
@@ -38,6 +48,7 @@ Run from the repo root:
     python3 studio/context/tests/seoul_tower_gust_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
+import functools
 import math
 import runpy
 import sys
@@ -46,6 +57,7 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_tower_gust as G  # noqa: E402
 import seoul_towerkit_band as KB  # noqa: E402
@@ -57,6 +69,8 @@ import seoul_towerkit_form as KF  # noqa: E402
 import seoul_towerkit_junction as KJ  # noqa: E402
 import seoul_towerkit_skin as KSK  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
+import seoul_towers_kit as KT  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_sky_floor as SF  # noqa: E402
 import seoul_towers_sky_values as SKY  # noqa: E402
@@ -65,7 +79,10 @@ import seoul_towers_values as TV  # noqa: E402
 FAILS = []
 CALLS = {}                 # piece name -> [(arguments, the piece making the call or None)], filled by the doubles
 OWNER = [None]             # the kit piece running (BY_JUNCTION, BY_PILASTER), so its own bands and caps are told apart
-BY_JUNCTION, BY_PILASTER, BY_PLAN = "junction", "pilaster", "plan"   # BY_PLAN: spec()'s pilaster_plan
+BY_JUNCTION, BY_PILASTER, BY_PLAN = "junction", "pilaster", "plan"   # BY_PLAN: spec()'s pilaster plan
+BY_COUNT = "count"         # skins on another writer than check_add's: joints_at_base's dry run and scratch()
+ADD_ROWS = [None]          # check_add's row writer: a piece writing into it is add()'s own
+SKIN_KEYS = []             # (z0, joint_pitch, graded) of each skin add() runs
 
 
 def check(passed, message):
@@ -94,22 +111,31 @@ def _as(owner, run):
         OWNER[0] = outer
 
 
+def _on_add(sink):
+    return ADD_ROWS[0] is not None and sink.rows is ADD_ROWS[0]
+
+
 def _nodes(outline, z):
     return [((p[0], p[1], z), (0.0, 0.0, 0.0)) for p in tuple(outline) + tuple(outline[:1])]
 
 
-def fake_collar(sink, outline, z0, z1, *, holes=()):
+REAL_SKIN, REAL_JUNCTION, REAL_PILASTER = KSK.skin, KJ.junction, KFI.pilaster
+REAL_BAND, REAL_CAP, REAL_BRACKETS, REAL_COLLAR = KB.band, KC.cap, KBR.brackets, KCO.collar
+BUILT_COLLARS = []         # each CollarOut the real collar returned
+
+
+@functools.wraps(REAL_COLLAR)
+def wrapped_collar(sink, outline, z0, z1, **kw):
+    out = REAL_COLLAR(sink, outline, z0, z1, **kw)
     _record("collar", (z0, z1))
-    return KCO.CollarOut([], tuple(outline), [n[0] for n in _nodes(outline, z1)])
+    BUILT_COLLARS.append(out)
+    return out
 
 
-REAL_SKIN, REAL_JUNCTION, REAL_PILASTER, REAL_PILASTER_PLAN = KSK.skin, KJ.junction, KFI.pilaster, KFI.pilaster_plan
-REAL_BAND, REAL_CAP, REAL_BRACKETS = KB.band, KC.cap, KBR.brackets
-
-
-def wrapped_band(sink, shape, z):
+@functools.wraps(REAL_BAND)
+def wrapped_band(sink, shape, z, **kw):
     _record("band", z)
-    return REAL_BAND(sink, shape, z)
+    return REAL_BAND(sink, shape, z, **kw)
 
 
 def wrapped_cap(sink, outer, inner, z, *, soffit=False):
@@ -123,31 +149,32 @@ def wrapped_brackets(sink, piers, top_z):
     return REAL_BRACKETS(sink, piers, top_z)
 
 
-def wrapped_skin(sink, face, z0, z1, *, pattern, cuts=()):
-    out = REAL_SKIN(sink, face, z0, z1, pattern=pattern, cuts=cuts)
-    _record("skin", (face, tuple(cuts), z0, z1, out))
+@functools.wraps(REAL_SKIN)
+def wrapped_skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts=()):
+    out = REAL_SKIN(sink, face, z0, z1, pattern=pattern, joint_pitch=joint_pitch, graded=graded, cuts=cuts)
+    if _on_add(sink):
+        SKIN_KEYS.append((z0, joint_pitch, graded))
+    _as(None if _on_add(sink) else BY_COUNT, lambda: _record("skin", (face, tuple(cuts), z0, z1, out)))
     return out
 
 
-def wrapped_junction(sink, lower, upper, z0, z1):
-    out = _as(BY_JUNCTION, lambda: REAL_JUNCTION(sink, lower, upper, z0, z1))
+@functools.wraps(REAL_JUNCTION)
+def wrapped_junction(sink, lower, upper, z0, z1, **kw):
+    out = _as(BY_JUNCTION, lambda: REAL_JUNCTION(sink, lower, upper, z0, z1, **kw))
     _record("junction", (z0, z1))
     return out
 
 
 def wrapped_pilaster(sink, face, envelope, z0, z1):
-    out = _as(BY_PILASTER, lambda: REAL_PILASTER(sink, face, envelope, z0, z1))
-    _record("pilaster", (face, out))
+    out = _as(BY_PILASTER if _on_add(sink) else BY_PLAN, lambda: REAL_PILASTER(sink, face, envelope, z0, z1))
+    if _on_add(sink):
+        _record("pilaster", (face, out))
     return out
 
 
-def wrapped_pilaster_plan(face, envelope, z0, z1):
-    return _as(BY_PLAN, lambda: REAL_PILASTER_PLAN(face, envelope, z0, z1))
-
-
-DOUBLES = ((KB, "band", wrapped_band), (KC, "cap", wrapped_cap), (KCO, "collar", fake_collar),
+DOUBLES = ((KB, "band", wrapped_band), (KC, "cap", wrapped_cap), (KCO, "collar", wrapped_collar),
            (KBR, "brackets", wrapped_brackets), (KSK, "skin", wrapped_skin), (KJ, "junction", wrapped_junction),
-           (KFI, "pilaster", wrapped_pilaster), (KFI, "pilaster_plan", wrapped_pilaster_plan))
+           (KFI, "pilaster", wrapped_pilaster))
 
 
 def install():
@@ -254,13 +281,41 @@ def check_skin_ranges(form, skins):
     check(all(f.z0 != G.SPEC.junction[0] for f, _, _, _, _ in skins), "the junction storey gets no skin")
 
 
+def check_joints_and_grading(ctx, rows):
+    s = G.spec(ctx)
+    base, pitch = G.joints_at_base(s), G.joint_pitch(s)
+    metas = rows.decoded()[SR.KEY_META]
+    built = sum(1 for i in range(1, rows.count() + 1)
+                if metas[rows.part(i)[G.PARTS_META] - 1][G.META_COMPONENT] == KSK.COMPONENT_JOINT)
+    pitches = {p for _, p, _ in SKIN_KEYS}
+    within = built <= KV.JOINT_CAP if pitch == KV.JOINT_PITCH else base > KV.JOINT_CAP
+    check(pitches == {pitch} and pitch == KV.joint_pitch(base) and within,
+          "every skin's joint pitch %r is V.joint_pitch of %d joints at JOINT_PITCH (%g), %d joints built, JOINT_CAP %d"
+          % (sorted(pitches), base, KV.JOINT_PITCH, built, KV.JOINT_CAP))
+    graded = [g for _, _, g in SKIN_KEYS]
+    check(all(g == (z0 >= G.GRADE_Z) for z0, _, g in SKIN_KEYS) and any(graded) and not all(graded),
+          "the skins from GRADE_Z %g up are graded (%d of %d)" % (G.GRADE_Z, sum(graded), len(graded)))
+
+
 def check_add(ctx, form):
     CALLS.clear()
-    sink = G.sink_on(ctx.rows())
-    out = G.add(ctx, sink)
-    counts = sink.counts()
-    print("INFO GUST's parts from the sink (the collar a double, none): %d, %s"
+    SKIN_KEYS.clear()
+    BUILT_COLLARS.clear()
+    rows = ctx.rows()
+    model = rows.model(G.SPEC.key, stream=SR.STREAM_PERSISTENT)
+    ADD_ROWS[0] = rows
+    out = G.add(ctx, rows, TR.HouseIds(), model, SR.STREAM_PERSISTENT)
+    ADD_ROWS[0] = None
+    counts = out.counts
+    print("INFO GUST's parts from the sink: %d, %s"
           % (sum(counts.values()), ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
+    check_joints_and_grading(ctx, rows)
+    meets = KF.meeting_outlines(form, KF.MEETS_COLLAR)
+    built = BUILT_COLLARS[0].outline if len(BUILT_COLLARS) == 1 else ()
+    off = max((math.dist(p, q) for p, q in zip(built, meets[0])), default=math.inf)
+    check(len(meets) == 1 and len(built) == len(meets[0]) and off <= TV.SET,
+          "the built collar's outline is the one placement meets the drum with (corners %.4f apart, SET %g)"
+          % (off, TV.SET))
     skins = gust_calls("skin")
     check_seal_skin(ctx, form, skins)
     check_skin_ranges(form, skins)
@@ -279,6 +334,9 @@ def check_add(ctx, form):
     nodes = all(len(n) == 2 and len(n[0]) == 3 and len(n[1]) == 3
                 for line in out.eave_lines + out.chamfer_lines for n in line)
     check(rings and nodes, "the eave lines are closed rings and every show line is the kit's Nodes")
+    got = {KV.SHOW_EAVE: len(out.eave_lines), KV.SHOW_CHAMFER: len(out.chamfer_lines)}
+    check(got == G.RUN_COUNTS and KT.run_counts(G.SPEC.key) == G.RUN_COUNTS,
+          "add's show lines by role %r are RUN_COUNTS %r, which seoul_towers_kit accepts" % (got, G.RUN_COUNTS))
     return out, skins
 
 
@@ -374,6 +432,30 @@ def check_on_collar(form, built):
               "block 1's face" % (G.SPEC.collar_top, b.cut.z0, over))
 
 
+def check_terrace(ctx, form, skins):
+    site = G.terrace_site(ctx)
+    faces = form.faces(0)
+    door = site.doors[0] if len(site.doors) == 1 else None
+    k = min(range(len(faces)), key=lambda j: abs(_local(faces[j], door.at)[1])) if door is not None else -1
+    along, out = _local(faces[k], door.at) if door is not None else (math.nan, math.nan)
+    check(door is not None and faces[k].kind == KF.FACE_MAIN and abs(out) <= TV.SET
+          and 0 <= along <= math.dist(faces[k].a0, faces[k].b0) and site.lift_side in (1, -1)
+          and faces[k].normal[0] * site.lift_side > 0,
+          "terrace_site: one door on block 1's main face %d, %.2f along it, facing its lift side %r"
+          % (k, along, site.lift_side))
+    if door is None:
+        return
+    cut = G.door_cut(faces[k], door)
+    s0, s1 = KF.face_span(faces[k], cut.a, cut.b)
+    on_face = [(cuts, sk) for f, cuts, _, _, sk in skins if f == faces[k]]
+    behind = [sl for _, sk in on_face for sl in sk.slots
+              if _overlaps(*KF.face_span(faces[k], sl.a, sl.b), s0, s1) and _overlaps(sl.z0, sl.z1, cut.z0, cut.z1)]
+    check(cut in G.spec(ctx).cuts and len(on_face) == 1 and cut in on_face[0][0] and not behind
+          and cut.z0 == G.SPEC.collar_top,
+          "no slot behind the terrace door's cut at %.1f to %.1f, z %g to %g, in spec's cuts (%d behind)"
+          % (s0, s1, cut.z0, cut.z1, len(behind)))
+
+
 def check_spec(ctx):
     s = G.spec(ctx)
     check(s.bands == (680.0, 1340.0, G.SPEC.junction[0], s.form.top) and s.collar == (G.STREET, G.SPEC.collar_top),
@@ -396,6 +478,7 @@ def main():
     check_housed(ctx, plans, built)
     check_no_slot_behind(form, built, skins)
     check_on_collar(form, built)
+    check_terrace(ctx, form, skins)
     check(G.scratch(ctx, ctx.rows()) is None, "scratch returns None (seoul_scratch's harness takes no value)")
     check_spec(ctx)
     for passed, message in G.checks(ctx):

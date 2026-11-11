@@ -12,7 +12,10 @@ section's tables (decoded through seoul_towers_layout.View). Per tower:
   (but where it breaks round a rig envelope), its rail's top GUARD_H over the ledge;
 - nothing of the terrace past an end's ray;
 - a CLEAR_PRIMARY walk from each door's lane to both ends, and every seat reachable (Kit.House.AgentRadius); each door's
-  lane clear; a CLEAR_PRIMARY route in the hall from each door to the lift hall's mouth;
+  lane clear; a CLEAR_PRIMARY route in the hall from each door and from the stair's head to the lift hall's mouth;
+- the open stair (answer 97, the director's answer (a)): its parts under Terrace.Stair, two equal flights of the kit's
+  risers from the lobby's floor to the ledge's z, and AVATAR_H clear over every tread and the landing of every part
+  but the stair's own (the wells through the lobby's ceiling and the hall's floor);
 - answer 107: trees TREE_MIN to TREE_MAX apart along the bays, BENCHES_MIN to BENCHES_MAX benches with their Seats, each
   set back (CLEAR_AISLE and more off the skin's glass behind it, FLOAT_GAP off the face), bollards lit;
 - answer 117: no terrace part in s3's rig envelopes;
@@ -21,7 +24,8 @@ section's tables (decoded through seoul_towers_layout.View). Per tower:
 - the chunk caps, the Terraces row's doors.
 
 API
-    checks(ctx, view, tables, tower, plan, lay, site) -> [(passed, message)]
+    checks(ctx, view, tables, tower, plan, lay, site, st) -> [(passed, message)]: st the stair's spot
+        (seoul_towers_terrace.stair_plan)
     terrace_parts(view, tower) -> the Terrace model's parts
 
 The suite: python3 studio/context/tests/seoul_towers_terrace_test.py
@@ -39,9 +43,11 @@ import seoul_stadium_dims as SDIMS  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
+import seoul_towerkit_stair as KS  # noqa: E402
 import seoul_towers_terrace as T  # noqa: E402
 import seoul_towers_terrace_hall as TH  # noqa: E402
 import seoul_towers_terrace_ledge as LG  # noqa: E402
+import seoul_towers_terrace_names as TN  # noqa: E402
 import seoul_towers_terrace_plan as TP  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     AGENT_R, AVATAR_H, CHAIR_DEPTH, CLEAR_AISLE, CLEAR_PRIMARY, FLOOR_LOBBY, KEY_LIFTS, KEY_TERRACES, M_LIFT, M_LOBBY,
@@ -194,19 +200,46 @@ def check_walk(view, led, parts, spots):
     return out
 
 
-def check_hall(view, led, lay, site, spots):
+def check_hall(view, led, lay, site, spots, st):
     key = led.key
     step = DP.DESIGN_ROUTE_CELL
     half = CLEAR_PRIMARY / 2
-    grid, x0, y0 = region_free_grid(view, TH.hall_rings(led, lay, site), led.z, half + step, step)
+    grid, x0, y0 = region_free_grid(view, TH.hall_rings(led, lay, site, st.hall_well), led.z, half + step, step)
     mouth = (lay["x"](lay["um"] + half + step), lay["cy"] + (lay["v0"] + lay["v1"]) / 2)
+    wide = reach(grid, x0, y0, mouth, half, step)
     out = []
     for d, door in enumerate(spots, start=1):
         inward = TH.HALL_IN + half + step
         start = (door["at"][0] - door["n"][0] * inward, door["at"][1] - door["n"][1] * inward)
-        wide = reach(grid, x0, y0, start, half, step)
-        out.append((cell(x0, y0, mouth, step) in wide,
+        out.append((cell(x0, y0, start, step) in wide,
                     f"{key}: a {CLEAR_PRIMARY}-wide route in the hall from door {d} to the lift hall"))
+    out.append((cell(x0, y0, st.head, step) in wide,
+                f"{key}: a {CLEAR_PRIMARY}-wide route in the hall from the stair's head to the lift hall"))
+    return out
+
+
+def check_stair(view, led, st, parts, lobby):
+    """The open stair's parts, its flights and the headroom over its treads and landing."""
+    key = led.key
+    sp = st.layout
+    model = view.model_named(TN.M_STAIR, view.model_named(T.M_TERRACE, view.model_named(key, 0)))
+    own = set(view.under(model)) if model != 0 else set()
+    rise = led.z - sp.foot_z
+    n = KS.risers_for(rise)
+    ok = (len(own) > 0 and sp.risers == n and abs(2 * n * sp.riser - rise) <= SET and sp.riser <= KS.STAIR_RISER
+          and abs(sp.top_landing[2] - led.z) <= SET)
+    out = [(ok, f"{key}: the open stair's {len(own)} parts, two flights of {sp.risers} risers of {sp.riser:.3f} from z "
+                f"{sp.foot_z} to the ledge's {led.z}")]
+    low = set()
+    treads = sp.flight1 + sp.flight2 + [(sp.quad(sp.end, sp.land_far, *sp.outer), sp.land_z)]
+    for poly, top in treads:
+        for i in parts + lobby:
+            if i in own or SR.FLAG_DECOR in view.col(i, "flags"):
+                continue
+            if _hits(view, i, poly, top + STAND_Z, top + AVATAR_H):
+                low.add(i)
+    out.append((len(low) == 0, f"{key}: AVATAR_H {AVATAR_H} clear over every tread and the landing ({len(low)} parts "
+                               f"in it: {sorted({_role(view, i) for i in low})[:LIST]})"))
     return out
 
 
@@ -307,7 +340,7 @@ def check_row(tables, led, spots):
                  f"({len(spots)} planned)")]
 
 
-def checks(ctx, view, tables, tower, plan, lay, site):
+def checks(ctx, view, tables, tower, plan, lay, site, st):
     parts = terrace_parts(view, tower)
     if len(parts) == 0:
         return [(False, f"{tower['key']}: no Terrace model")]
@@ -321,7 +354,8 @@ def checks(ctx, view, tables, tower, plan, lay, site):
     out += check_guard(view, led, parts, keep)
     out += check_ends(view, led, parts)
     out += check_walk(view, led, parts, spots)
-    out += check_hall(view, led, lay, site, spots)
+    out += check_hall(view, led, lay, site, spots, st)
+    out += check_stair(view, led, st, parts, lobby)
     out += check_features(view, tables, led, parts, spots, keep)
     out += check_rig(view, led.key, site, parts)
     out += check_solids(view, led.key, parts, lobby)

@@ -6,7 +6,7 @@ from the archive's lofts; their foundations; the podium galleries from the drum 
 through ctx (seoul_plan.py's docstring lists it); no world coordinates here. Rows through ctx.rows() (s1's
 seoul_rows.RowWriter, docs/detail-notes/seoul/rows.md); the towers' geometry helpers are seoul_towers_rows.py.
 
-API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_terrace_face, seoul_towers_crown,
+API (for the towers' modules: seoul_towers_frame, seoul_towers_lobby, seoul_towers_crown,
 seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_roof_seat)
     FLOOR, LOBBY_TOP           the house floor step (context_plan OWN_TOWER_FLOOR) and the lobby's top
                                (OWN lobby_floors floors over the street), studs
@@ -59,7 +59,7 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
         module's `ClearBands` {towerKey: [{z0, z1}]} joins the Facade's clear bands, its `FacadeWindows`
         {towerKey: [{facets, z0, z1}]} the tower's facade windows, where the rule leaves the facade to the rows). Each
         module keeps its own seoul_towers_rows.HouseIds, so its house roles start with its own prefix (frame_, lobby_,
-        terrace_face_, sky_; this module's are gallery_ and raft_) and no two modules number the same role. Tables two
+        sky_; this module's are gallery_ and raft_) and no two modules number the same role. Tables two
         modules return merge by merge_module: NESTED_TABLES (Lifts) a tower and floor at a time ({towerKey: {floorKey:
         row}}; the same tower and floor from two modules raises), LIST_TABLES (ArchDomains) concatenated in MODULES
         order, SHOW_TABLES (Show = {Venue, Runs}) by merge_show (one venue, else it raises; the runs concatenated); any
@@ -92,8 +92,8 @@ seoul_towers_sky, seoul_towers_lines, seoul_towers_facade_recess, seoul_towers_r
     segments_cross(a, b, c, d) -> bool: the segments cross at a point inside both (a touch at an end isn't one)
     simple_ccw(poly) -> bool: no two non-adjacent edges cross and the polygon winds counter-clockwise
     check_drum_clear(ctx, sources=None) -> [(passed, message)]: answers 88, 105 and 106: per design tower, no edge of
-        its footprint, raft, base ring, foot ring (a kit tower's collar) or terrace ends (a kit tower's joint's)
-        reaches more than TOUCH_TOL inside the drum's outer
+        its footprint, raft, base ring, foot ring (a kit tower's collar) or terrace ends (a kit tower has none here:
+        its ledge's are the terrace module's) reaches more than TOUCH_TOL inside the drum's outer
         line (every point of every edge, seoul_towers_drum_line.entering_edges), the footprint simple and CCW, and an
         INFO line with the least distance of the footprint's edges from the root
 
@@ -156,8 +156,8 @@ from seoul_towers_gallery import (  # noqa: E402,F401
     drum_start, drum_u, entry_u, free_runs, free_spans, gallery_brass, gallery_cove, gallery_geometry, gallery_joint,
     gallery_wall, guard_spec, jamb_rects)
 
-MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_terrace_face",   # the towers' modules, in order
-           "seoul_towers_crown", "seoul_towers_sky", "seoul_towers_lines", "seoul_towers_facade_recess",
+MODULES = ("seoul_towers_frame", "seoul_towers_lobby", "seoul_towers_crown",   # the towers' modules, in order
+           "seoul_towers_sky", "seoul_towers_lines", "seoul_towers_facade_recess",
            "seoul_towers_roof_seat", "seoul_stadium_wall_line_runs")
 SKIP_NOTE = "NOTE %s: iteration 2: built by its v2 module, skipped here: %s"   # archive_towers' line: stem, keys
 CLEAR_BANDS = "ClearBands"                                                   # a module's clear bands table key
@@ -515,9 +515,8 @@ def check_drum_clear(ctx, sources=None):
         if t["source"] != TL.DESIGN:
             continue
         fp = prints[t["nameEn"]]
-        if is_kit(t):
-            ring = list(KT.collar_outline(t[KIT]))
-            ends = joint(ctx, t["nameEn"])[TJ.J_TERRACE][TJ.T_ENDS]
+        if is_kit(t):   # its ledge's ends are the terrace module's (the joint names none)
+            ring, ends = list(KT.collar_outline(t[KIT])), []
         else:
             ring, ends = TJ.foot_ring(ctx, t["rings"][0][1])
         parts = dict(footprint=fp, raft=raft_corners(ctx, t), base=t["rings"][0][1], ring=ring)
