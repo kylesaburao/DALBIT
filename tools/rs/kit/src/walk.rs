@@ -1,0 +1,312 @@
+//! The tracer: what a statement or call the evaluator doesn't run may change, so no value it may change is
+//! reported as static. A trace never runs code; it reads it and marks (`crate::taint`):
+//! - a table that escapes (passed to a function that may keep or change it, put in a table that is kept, assigned,
+//!   returned) as changed throughout, with every table it holds, and the functions it holds as called;
+//! - a field assigned (`t.k = v`) as changed, or the whole table when the key isn't static; a local assigned as
+//!   changed; a write through a loop variable as changing the table the loop walks;
+//! - a called Luau function's body as traced too, its parameters standing for the arguments (or the arguments
+//!   escaping, on a second call in the same trace); a function literal as if called.
+//!
+//! A call or write through a value known only when Kit runs repeats the marks of the trace that made it.
+
+use std::sync::Arc;
+
+use crate::ast::{BinOp, Expr, ExprKind, FieldKind, FuncBody, Span, Stmt, StmtKind};
+use crate::builtins::{ArgUse, arg_use};
+use crate::env::{Env, lookup};
+use crate::heap::{FuncId, TraceId, Val};
+use crate::machine::Machine;
+use crate::taint::Trace;
+use crate::value::Key;
+use crate::values::spreads;
+use crate::walk_res::{Ctx, Res};
+
+impl Machine<'_> {
+    /// Traces statement `stmt`, run in `env`, for `reason`; returns the trace.
+    pub(crate) fn trace_stmt(&mut self, stmt: &Stmt, env: &Env, reason: &str) -> Option<TraceId> {
+        self.trace_rest(std::slice::from_ref(stmt), env, reason)
+    }
+
+    /// Traces `stmts`, run in `env`, as one trace for `reason` at the first one; returns the trace.
+    pub(crate) fn trace_rest(&mut self, stmts: &[Stmt], env: &Env, reason: &str) -> Option<TraceId> {
+        let span = stmts.first().map_or(Span { start: 0, end: 0 }, |s| s.span);
+        let mut trace = self.new_trace(self.key(span), reason);
+        self.walk_block(stmts, &mut self.running(env), &mut trace);
+        trace.taint.trace
+    }
+
+    /// Traces expression `expr` at `span`, run in `env`; `escape` when its value escapes. Returns the trace.
+    pub(crate) fn trace_expr(
+        &mut self,
+        expr: &Expr,
+        env: &Env,
+        escape: bool,
+        reason: &str,
+        span: Span,
+    ) -> Option<TraceId> {
+        let mut trace = self.new_trace(self.key(span), reason);
+        self.walk_expr(expr, escape, &mut self.running(env), &mut trace);
+        trace.taint.trace
+    }
+
+    /// The context of code the evaluator is running in `env`: `...` names the running function's varargs.
+    fn running(&self, env: &Env) -> Ctx {
+        Ctx {
+            varargs: Some(self.varargs()),
+            ..Ctx::new(env.clone(), Vec::new())
+        }
+    }
+
+    fn walk_block(&mut self, body: &[Stmt], ctx: &mut Ctx, trace: &mut Trace) {
+        let mark = ctx.locals.len();
+        for stmt in body {
+            self.walk_stmt(stmt, ctx, trace);
+        }
+        ctx.locals.truncate(mark);
+    }
+
+    fn walk_stmt(&mut self, stmt: &Stmt, ctx: &mut Ctx, trace: &mut Trace) {
+        match &stmt.kind {
+            StmtKind::Local(names, exprs) => {
+                let mut bound = Vec::with_capacity(names.len());
+                for (i, name) in names.iter().enumerate() {
+                    let alias = (names.len() == exprs.len())
+                        .then(|| self.alias(&exprs[i], ctx))
+                        .flatten();
+                    bound.push((name.clone(), alias.unwrap_or(Res::Local)));
+                }
+                for (i, e) in exprs.iter().enumerate() {
+                    let followed = bound.get(i).is_some_and(|(_, r)| !matches!(r, Res::Local));
+                    self.walk_expr(e, !followed, ctx, trace);
+                }
+                ctx.locals.extend(bound);
+            }
+            StmtKind::LocalFunction(name, body) => {
+                ctx.bind_made(std::slice::from_ref(name));
+                self.walk_literal(body, ctx, trace);
+            }
+            StmtKind::Function(target, body) => {
+                self.write(target, ctx, trace);
+                self.walk_literal(body, ctx, trace);
+            }
+            StmtKind::Assign(targets, exprs) => {
+                self.walk_all(exprs, true, ctx, trace);
+                for target in targets {
+                    self.write(target, ctx, trace);
+                }
+            }
+            StmtKind::Compound(_, target, value) => {
+                self.walk_expr(value, false, ctx, trace);
+                self.write(target, ctx, trace);
+            }
+            StmtKind::Call(call) => self.walk_expr(call, false, ctx, trace),
+            StmtKind::Do(body) => self.walk_block(body, ctx, trace),
+            StmtKind::While(cond, body) | StmtKind::Repeat(body, cond) => {
+                let mark = ctx.locals.len();
+                self.walk_expr(cond, false, ctx, trace);
+                self.walk_block(body, ctx, trace);
+                ctx.locals.truncate(mark);
+            }
+            StmtKind::If(arms, otherwise) => {
+                for (cond, body) in arms {
+                    self.walk_expr(cond, false, ctx, trace);
+                    self.walk_block(body, ctx, trace);
+                }
+                self.walk_block(otherwise, ctx, trace);
+            }
+            StmtKind::NumericFor(var, range, body) => {
+                self.walk_all(range, false, ctx, trace);
+                let vars = vec![(var.clone(), Res::Local)];
+                self.walk_scoped(vars, body, ctx, trace);
+            }
+            StmtKind::GenericFor(vars, exprs, body) => {
+                // A walked table's expressions are read, not kept (a listed constructor's items only name values).
+                let entry = self.iterated(exprs, ctx);
+                self.walk_all(exprs, entry.is_none(), ctx, trace);
+                let entry = entry.unwrap_or(Res::Local);
+                let vars = vars.iter().map(|v| (v.clone(), entry.clone())).collect();
+                self.walk_scoped(vars, body, ctx, trace);
+            }
+            StmtKind::Return(exprs) => self.walk_all(exprs, true, ctx, trace),
+            StmtKind::Jump | StmtKind::TypeDecl => {}
+        }
+    }
+
+    fn walk_scoped(&mut self, vars: Vec<(String, Res)>, body: &[Stmt], ctx: &mut Ctx, trace: &mut Trace) {
+        let mark = ctx.locals.len();
+        ctx.locals.extend(vars);
+        self.walk_block(body, ctx, trace);
+        ctx.locals.truncate(mark);
+    }
+
+    fn walk_all(&mut self, exprs: &[Expr], escape: bool, ctx: &mut Ctx, trace: &mut Trace) {
+        for e in exprs {
+            self.walk_expr(e, escape, ctx, trace);
+        }
+    }
+
+    /// A function literal in traced code, read as if called (its parameters made by unknown callers).
+    fn walk_literal(&mut self, body: &Arc<FuncBody>, ctx: &mut Ctx, trace: &mut Trace) {
+        let mark = ctx.locals.len();
+        let outer = ctx.varargs.take();
+        ctx.bind_made(&body.params);
+        self.walk_block(&body.body, ctx, trace);
+        ctx.locals.truncate(mark);
+        ctx.varargs = outer;
+    }
+
+    /// A Luau function called by traced code, its parameters standing for `params` (missing ones made by its
+    /// callers); read once per trace, in its own scope. Returns whether it was read now.
+    pub(crate) fn walk_func(&mut self, f: FuncId, params: Vec<Res>, trace: &mut Trace) -> bool {
+        if !trace.visited.insert(f) {
+            return false;
+        }
+        let Some(func) = self.heap.funcs.get(f) else {
+            return true;
+        };
+        let body = func.body.clone();
+        let mut params = params.into_iter();
+        let locals = body
+            .params
+            .iter()
+            .map(|p| (p.clone(), params.next().unwrap_or(Res::Local)))
+            .collect();
+        self.walk_block(&body.body, &mut Ctx::new(func.env.clone(), locals), trace);
+        true
+    }
+
+    fn walk_expr(&mut self, expr: &Expr, escape: bool, ctx: &mut Ctx, trace: &mut Trace) {
+        match &expr.kind {
+            ExprKind::Nil | ExprKind::Bool(_) | ExprKind::Number(_) | ExprKind::Str(_) => {}
+            ExprKind::Vararg => {
+                if let (true, Some(values)) = (escape, ctx.varargs.clone()) {
+                    for slot in values.items {
+                        self.escape(Res::Val(slot.val), trace);
+                    }
+                    if let Some(u) = values.more {
+                        self.replay(&u, trace);
+                    }
+                }
+            }
+            ExprKind::Interp => self.taint_everything(trace),
+            ExprKind::Function(body) => self.walk_literal(body, ctx, trace),
+            ExprKind::Table(fields) => {
+                for field in fields {
+                    match &field.kind {
+                        FieldKind::Item(v) | FieldKind::Named(_, v) => self.walk_expr(v, escape, ctx, trace),
+                        FieldKind::Keyed(k, v) => {
+                            self.walk_expr(k, escape, ctx, trace);
+                            self.walk_expr(v, escape, ctx, trace);
+                        }
+                    }
+                }
+            }
+            ExprKind::Name(_) | ExprKind::Index(..) => {
+                if let ExprKind::Index(base, key) = &expr.kind {
+                    self.walk_expr(key, false, ctx, trace);
+                    self.walk_expr(base, false, ctx, trace);
+                }
+                if escape {
+                    let res = self.resolve(expr, ctx);
+                    self.escape(res, trace);
+                }
+            }
+            ExprKind::Call(callee, args) => self.walk_call(callee, args, escape, ctx, trace),
+            ExprKind::Method(receiver, method, args) => {
+                self.walk_expr(receiver, true, ctx, trace);
+                self.walk_all(args, true, ctx, trace);
+                match self.resolve(receiver, ctx) {
+                    Res::Val(Val::Table(t)) => {
+                        if let Ok(Some(slot)) = self.heap.get(t, &Key::Name(method.clone())) {
+                            let val = slot.val.clone();
+                            self.escape(Res::Val(val), trace);
+                        }
+                    }
+                    Res::Val(Val::Unknown(u)) => self.replay(&u, trace),
+                    _ => {}
+                }
+            }
+            ExprKind::Binary(op, a, b) => {
+                let operands_escape = escape && matches!(op, BinOp::And | BinOp::Or);
+                self.walk_expr(a, operands_escape, ctx, trace);
+                self.walk_expr(b, operands_escape, ctx, trace);
+            }
+            ExprKind::Unary(_, operand) => self.walk_expr(operand, false, ctx, trace),
+            ExprKind::Paren(inner) => self.walk_expr(inner, escape, ctx, trace),
+            ExprKind::IfElse(arms, otherwise) => {
+                for (cond, value) in arms {
+                    self.walk_expr(cond, false, ctx, trace);
+                    self.walk_expr(value, escape, ctx, trace);
+                }
+                self.walk_expr(otherwise, escape, ctx, trace);
+            }
+        }
+    }
+
+    fn walk_call(&mut self, callee: &Expr, args: &[Expr], escape: bool, ctx: &mut Ctx, trace: &mut Trace) {
+        if let Some(path) = self.required_sibling(callee, args, &ctx.env) {
+            if escape {
+                let module = self.loaded(path);
+                self.escape(module.map_or(Res::Local, Res::Val), trace);
+            }
+            return;
+        }
+        self.walk_expr(callee, false, ctx, trace);
+        let args_escape = match self.resolve(callee, ctx) {
+            Res::Val(Val::Func(f)) => {
+                // Arguments past the named parameters (or a last one giving several values) reach `...`, which the
+                // body's trace can't follow, so they escape.
+                let named = self.heap.funcs.get(f).map_or(0, |func| func.body.params.len());
+                let spread = args.last().is_some_and(spreads);
+                let params: Vec<Option<Res>> = args.iter().map(|a| self.alias(a, ctx)).collect();
+                let followed = params.iter().all(Option::is_some) && args.len() <= named && !spread;
+                let read = self.walk_func(f, params.into_iter().map(|p| p.unwrap_or(Res::Local)).collect(), trace);
+                !(read && followed)
+            }
+            Res::Val(Val::Global(path)) => match arg_use(&path) {
+                ArgUse::Contained => false,
+                ArgUse::PassThrough => escape,
+                ArgUse::Escapes => true,
+            },
+            Res::Dynamic(t) => {
+                self.taint_deep(t, trace);
+                true
+            }
+            Res::Val(Val::Unknown(u)) => {
+                self.replay(&u, trace);
+                true
+            }
+            Res::Val(Val::Table(_)) => {
+                self.taint_everything(trace);
+                true
+            }
+            Res::Val(_) | Res::Local => true,
+        };
+        self.walk_all(args, args_escape, ctx, trace);
+    }
+
+    /// A write to `target` by traced code.
+    fn write(&mut self, target: &Expr, ctx: &mut Ctx, trace: &mut Trace) {
+        match &target.kind {
+            ExprKind::Name(name) if !ctx.is_local(name) => {
+                if let Some(id) = lookup(&ctx.env, name) {
+                    self.taint_bind(id, trace);
+                }
+            }
+            ExprKind::Index(base, key) => {
+                self.walk_expr(base, false, ctx, trace);
+                self.walk_expr(key, false, ctx, trace);
+                match self.resolve(base, ctx) {
+                    Res::Val(Val::Table(t)) => match self.static_key(key, ctx) {
+                        Some(k) => self.taint_field(t, k, trace),
+                        None => self.taint_deep(t, trace),
+                    },
+                    Res::Dynamic(t) => self.taint_deep(t, trace),
+                    Res::Val(Val::Unknown(u)) => self.replay(&u, trace),
+                    Res::Val(_) | Res::Local => {}
+                }
+            }
+            _ => {}
+        }
+    }
+}

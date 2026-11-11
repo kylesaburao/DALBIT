@@ -21,6 +21,7 @@
 
 mod files;
 mod full_suite;
+mod lines;
 mod multi;
 mod pool;
 mod wait;
@@ -31,6 +32,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub use full_suite::{hold_full_suite, probe_full_suite};
+pub use lines::{Lock, LockLine, lock_line};
 pub use multi::multi_path;
 pub use pool::{Pool, Slot, SlotGuard};
 

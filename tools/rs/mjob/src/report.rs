@@ -106,7 +106,6 @@ pub fn group<'a>(lines: impl IntoIterator<Item = &'a str>, skip: impl Fn(&str) -
 
 /// The report's text: the header, the totals line, then one `<count> <line>` line per group.
 pub fn render(header: &Header<'_>, groups: &[Group]) -> String {
-    let total: usize = groups.iter().map(|group| group.count).sum();
     let mut check = header.check.to_owned();
     for arg in header.args {
         check.push(' ');
@@ -118,11 +117,22 @@ pub fn render(header: &Header<'_>, groups: &[Group]) -> String {
     let _ = writeln!(out, "{SHA_HEADING} {}", header.sha);
     let _ = writeln!(out, "{EXIT_HEADING} {}", header.exit);
     let _ = writeln!(out, "{ELAPSED_HEADING} {}{ELAPSED_UNIT}", header.elapsed);
-    let _ = writeln!(out, "{TOTAL_HEADING} {total}{DISTINCT_HEADING} {}", groups.len());
+    let _ = writeln!(out, "{}", totals_line(groups));
     for group in groups {
-        let _ = writeln!(out, "{} {}", group.count, group.line);
+        let _ = writeln!(out, "{}", group_line(group));
     }
     out
+}
+
+/// The totals line of `groups`, `total FAIL lines <n>, distinct <m>`, without its newline.
+pub fn totals_line(groups: &[Group]) -> String {
+    let total: usize = groups.iter().map(|group| group.count).sum();
+    format!("{TOTAL_HEADING} {total}{DISTINCT_HEADING} {}", groups.len())
+}
+
+/// One group's line, `<count> <normalized line>`, without its newline.
+pub fn group_line(group: &Group) -> String {
+    format!("{} {}", group.count, group.line)
 }
 
 #[cfg(test)]

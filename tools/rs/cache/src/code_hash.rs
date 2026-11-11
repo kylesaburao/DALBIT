@@ -1,4 +1,6 @@
-//! [`code_hash`]: one fingerprint of a crate's Rust sources, for a node's key, so a code change misses the cache.
+//! [`code_hash`]: one fingerprint of a crate's Rust sources, for a node's key, so a code change misses the cache;
+//! [`code_hash_with_files`] adds named files beside them (the workspace's `Cargo.lock`, so a dependency's version
+//! change misses it too).
 
 use std::fs;
 use std::io;
@@ -13,22 +15,42 @@ const CODE_HASH_DOMAIN: &str = "cache.code_hash";
 const RUST_EXTENSION: &str = "rs";
 /// Joins a relative path's parts, the same on every system.
 const PATH_SEPARATOR: &str = "/";
+/// The field that starts [`code_hash_with_files`]'s named files, after the folders'.
+const FILES_FIELD: &str = "files";
+/// The label of the workspace's lock file in a code hash.
+pub const CARGO_LOCK: &str = "Cargo.lock";
+/// The workspace's lock file relative to a member crate's folder (`CARGO_MANIFEST_DIR`): every crate is one folder
+/// below `tools/rs`.
+pub const WORKSPACE_LOCK: &str = "../Cargo.lock";
 
 /// The fingerprint of every `.rs` file under `dirs`: for each folder in the given order, its position, then its files
 /// sorted by their `/`-separated path relative to it, each path with its contents. Absolute paths never enter the
 /// hash, so every worktree and machine gets the same value for the same sources. A missing folder is an error.
 ///
-/// A crate uses it from its `build.rs` (with `cache` under `[build-dependencies]`): hash its own `src` folder and
-/// those of the crates whose code shapes its outputs, then hand the hex to the crate and tell Cargo when to rerun:
+/// A crate's `build.rs` uses [`code_hash_with_files`] rather than this alone, with the workspace's `Cargo.lock` among
+/// its files: a crate's outputs depend on its dependencies' code as much as its own.
+pub fn code_hash<P: AsRef<Path>>(dirs: &[P]) -> Result<Fingerprint, CacheError> {
+    Ok(hash_dirs(dirs)?.finish())
+}
+
+/// The fingerprint of every `.rs` file under `dirs` (as [`code_hash`]), then of each of `files` by its label and
+/// contents, in the given order. A label is the caller's name for the file (`Cargo.lock`), so no absolute path
+/// enters the hash; a missing file is an error.
+///
+/// Every crate that keys its outputs on a code hash computes it in its `build.rs` (with `cache` under
+/// `[build-dependencies]`) with this, over its own `src` folder, those of the crates whose code shapes its outputs,
+/// and the workspace's `Cargo.lock` ([`CARGO_LOCK`], at [`WORKSPACE_LOCK`] from a member crate), so a dependency's
+/// version change is a miss too. It hands the hex to the crate and tells Cargo when to rerun:
 ///
 /// ```no_run
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// use std::path::Path;
 /// let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
 /// let dirs = [manifest.join("src"), manifest.join("../cache/src")];
-/// let hash = cache::code_hash(&dirs)?;
-/// for dir in &dirs {
-///     println!("cargo:rerun-if-changed={}", dir.display());
+/// let lock = manifest.join(cache::WORKSPACE_LOCK);
+/// let hash = cache::code_hash_with_files(&dirs, &[(cache::CARGO_LOCK, &lock)])?;
+/// for path in dirs.iter().chain([&lock]) {
+///     println!("cargo:rerun-if-changed={}", path.display());
 /// }
 /// println!("cargo:rustc-env=CODE_HASH={}", hash.to_hex());
 /// # Ok(())
@@ -36,9 +58,24 @@ const PATH_SEPARATOR: &str = "/";
 /// ```
 ///
 /// The crate then reads `env!("CODE_HASH")` and parses it with [`crate::Fingerprint::from_hex`]. Cargo reruns the
-/// script when any file under a `rerun-if-changed` folder changes. The graph crate's own `build.rs` is a working
-/// example.
-pub fn code_hash<P: AsRef<Path>>(dirs: &[P]) -> Result<Fingerprint, CacheError> {
+/// script when a `rerun-if-changed` file, or any file under such a folder, changes. The graph crate's own `build.rs`
+/// is a working example.
+pub fn code_hash_with_files<P: AsRef<Path>, Q: AsRef<Path>>(
+    dirs: &[P],
+    files: &[(&str, Q)],
+) -> Result<Fingerprint, CacheError> {
+    let mut builder = hash_dirs(dirs)?.str(FILES_FIELD).u64(files.len() as u64);
+    for (label, path) in files {
+        let path = path.as_ref();
+        let contents = fs::read(path).map_err(|e| CacheError::io("read", path, e))?;
+        builder = builder.str(label).bytes(&contents);
+    }
+    Ok(builder.finish())
+}
+
+/// The builder after every `.rs` file under `dirs`: for each folder in the given order, its position, then its files
+/// sorted by their relative path, each path with its contents.
+fn hash_dirs<P: AsRef<Path>>(dirs: &[P]) -> Result<FingerprintBuilder, CacheError> {
     let mut builder = FingerprintBuilder::new(CODE_HASH_DOMAIN).u64(dirs.len() as u64);
     for (index, dir) in dirs.iter().enumerate() {
         let mut files = Vec::new();
@@ -50,7 +87,7 @@ pub fn code_hash<P: AsRef<Path>>(dirs: &[P]) -> Result<Fingerprint, CacheError> 
             builder = builder.str(&relative).bytes(&contents);
         }
     }
-    Ok(builder.finish())
+    Ok(builder)
 }
 
 /// Adds every `.rs` file under `dir` to `files`, as its path relative to `base` and its full path.

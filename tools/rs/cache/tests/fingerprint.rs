@@ -5,7 +5,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use cache::{CacheError, FINGERPRINT_HEX_LEN, Fingerprint, FingerprintBuilder, SHORT_HEX_LEN, code_hash};
+use cache::{
+    CARGO_LOCK, CacheError, FINGERPRINT_HEX_LEN, Fingerprint, FingerprintBuilder, SHORT_HEX_LEN, code_hash,
+    code_hash_with_files,
+};
 
 /// The domain the tests build in.
 const DOMAIN: &str = "test.domain";
@@ -95,4 +98,30 @@ fn code_hash_reads_sorted_relative_rs_files() {
     assert_ne!(code_hash(&[&one, &two]).unwrap(), code_hash(&[&one]).unwrap());
     let missing = one.join("missing");
     assert!(matches!(code_hash(&[&missing]), Err(CacheError::Io { .. })));
+}
+
+#[test]
+fn code_hash_with_files_covers_named_files() {
+    let (one, two) = (test_dir("code_files_one"), test_dir("code_files_two"));
+    for dir in [&one, &two] {
+        write(&dir.join("src/lib.rs"), "pub fn f() {}");
+        write(
+            &dir.join("Cargo.lock"),
+            "version = 4\n[[package]]\nname = \"sha2\"\nversion = \"0.10.8\"\n",
+        );
+    }
+    let hash = |dir: &Path| code_hash_with_files(&[dir.join("src")], &[(CARGO_LOCK, dir.join("Cargo.lock"))]).unwrap();
+    let first = hash(&one);
+    assert_eq!(first, hash(&two), "the same sources and lock in another folder");
+    assert_ne!(first, code_hash(&[one.join("src")]).unwrap(), "the lock is in it");
+    fs::write(
+        two.join("Cargo.lock"),
+        "version = 4\n[[package]]\nname = \"sha2\"\nversion = \"0.10.9\"\n",
+    )
+    .unwrap();
+    assert_ne!(first, hash(&two), "a dependency's version changed");
+    let relabelled = code_hash_with_files(&[one.join("src")], &[("other.lock", one.join("Cargo.lock"))]).unwrap();
+    assert_ne!(first, relabelled, "the label is in it");
+    let missing = code_hash_with_files(&[one.join("src")], &[(CARGO_LOCK, one.join("missing.lock"))]);
+    assert!(matches!(missing, Err(CacheError::Io { .. })));
 }

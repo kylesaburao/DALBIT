@@ -31,13 +31,14 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 
 | Crate | Binary | Replaces |
 |---|---|---|
-| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs`, and atomic entries at `<worktree>/cache/<tool>/<item>.<fingerprint>.bin` |
-| `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table with named exception pairs), their PASS, FAIL, WARN and EXCEPTED lines, the tally and the exit code |
+| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs` (a crate's sources and the workspace's `Cargo.lock`), and atomic entries at `<worktree>/cache/<tool>/<item>.<fingerprint>.bin` |
+| `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table with named exception pairs), their PASS, FAIL, WARN and EXCEPTED lines (only a failure's line holds FAIL, only a warning's WARN), the tally, the summary and the exit code |
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
 | `geom` | none (library) | nothing: the shared construction kernel (vectors, the output lattice, row frames, solids, SAT, GJK, `cut_linear`), pure, no I/O |
 | `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
+| `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
-| `mjob` | `mjob` | nothing (a new tool): runs a named check against a sha in its own worktree on the machine pool |
+| `mjob` | `mjob`, `mwait` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
 | `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
 | `poly` | none (library) | nothing: the plan generators' 2D polygon operations on `geom`'s `Vec2` (areas, convexity, point tests, clipping, convex differences, mitred offsets, ear clipping and convex parts, the strip fill, the rect cuts and box algebra), ported by name, pure, no I/O |
@@ -67,6 +68,12 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - `status`: the `<log>.status` file (`StatusFile` writes it; `parse` and `read` read it).
 - `jobs`: the jobs root's layout (below), the job id and the meta file (`JobMeta`, `parse_meta`). It lives in `common`
   because both `mjob` and `mstatus` use it, and it is a few constants and one small type over `status`.
+- `deadline`: a wait's `Deadline` (whole non-zero seconds), parsed from and printed as `90s`, `20m`, `2h` or bare
+  seconds, so `runlog::wait_command` prints what `mwait` parses.
+- `process`: `pid_alive`, `kill -0 <pid>` run as a child process (`mstatus` and `mwait` use it).
+- `machine_lock::lock_line` reads a log line as a lock line (`LockLine::Waiting` or `Taken` of a `Lock`: `Machine`,
+  `FullSuite` or `Multi`), matching `LOCK_WAITING`, `FULL_SUITE_WAITING` and `MULTI_WAITING` by their text before the
+  first field, and `LOCK_TAKEN` and `FULL_SUITE_TAKEN` whole.
 
 ### mjob
 
@@ -79,8 +86,8 @@ tools/rs/target/debug/mjob --help
 ```
 
 `mjob run` blocks until the check ends and exits with the check's code. It prints at once the job id, the log, the
-status file, its pid and the wait command (`runlog::wait_command`), one labelled line each (`job`, `log`, `status`,
-`pid`, `wait`), and at the end the report's path and text. Its steps, each a stage of the status file (step n of 5):
+status file, its pid and the wait command (`runlog::wait_command`: `mwait <log> <pid> <deadline>`,
+with `runner::WAIT_DEADLINE`), one labelled line each (`job`, `log`, `status`, `pid`, `wait`), and at the end the report's path and text. Its steps, each a stage of the status file (step n of 5):
 
 1. `worktree`: resolves `<ref>` in the repo of the current folder (`git rev-parse --verify <ref>^{commit}`), makes the
    job folder and its meta, log and status, and adds a detached worktree at the sha (`wt/`). The status then says
@@ -115,6 +122,55 @@ The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the tab
 | `district` | in `studio/context`: `python3 district_plan.py <jobdir>/District.svg <jobdir>/DistrictPlan.luau` | 1 |
 
 Extra arguments are appended to the command (each after `--only`, for `suites`).
+
+### mwait
+
+The one wait on a run (docs/BUILDER.md "A run is its own background job" and "Every wait ends by itself"), started as
+its own Bash `run_in_background` job:
+
+```
+mwait <log> <target> <deadline>
+```
+
+- `<target>` is the run's pid, or an mjob job: a job id under the jobs root, or a job folder (a target holding a `/`),
+  whose `job.meta` gives the pid and whose `job.log` is the log when `<log>` is `-`.
+- `<deadline>` is `90s`, `20m`, `2h` or a bare number of seconds (`common::deadline`); zero or anything else is a usage
+  error.
+- Every `POLL` it probes the pid (`kill -0` as a child process), reads only the log's bytes appended since the
+  last check, and checks the clock, in that order, so DONE wins when several exits hold at once. A missing log is not
+  an error while the pid lives (the run may not have made it yet). When the pid is first seen gone it reads the log once
+  more after `ENDED_GRACE`, since a shell job's `echo "DONE exit $?" >> <log>` runs just after its command ends.
+- It never stops the run, and ends on exactly one of three exits, each with one stdout line:
+
+| Exit | Code | Line |
+|---|---|---|
+| The log has a line starting with `DONE exit ` (`runlog::DONE_PREFIX`, at the line's start) | `DONE_CODE` 0, whatever N is | `mwait: DONE exit N (<log>)`, then the log's FAIL lines grouped as in mjob's report (`total FAIL lines ...`, at most `FAIL_GROUPS_SHOWN` groups, then `mwait: and K more distinct FAIL lines in the log`) |
+| The pid is gone and there is no DONE line | `ENDED_CODE` 3 | `mwait: ended without DONE: pid P is gone (<log>)` |
+| The deadline passed | `DEADLINE_CODE` 4 | `mwait: deadline <d> passed; the run is <state> (<log>)` |
+
+The deadline's state names the lock a queued run waits for, else says it is running. The status file is read once, at
+the deadline.
+
+- `queued for the machine lock`: the log's last machine waiting line (`LOCK_WAITING`) has no `LOCK_TAKEN` after it,
+  or the log shows no wait and the status file's stage is mjob's `slots`.
+- `queued for the full-suite lock`: a `FULL_SUITE_WAITING` line with no `FULL_SUITE_TAKEN` after it.
+- `queued for the multi-slot lock`: a `MULTI_WAITING` line with no `LOCK_TAKEN` after it, while the status file (when
+  there is one) is still at the `slots` stage. A multi-slot taker whose slots were free prints no taken line, so the
+  next stage ends that wait.
+- `running` otherwise, with the status file's stage and step when there is one (`running: stage run, step 3 of 5`).
+
+- A bad command line (wrong argument count, a bad deadline, pid 0, `-` with a pid, a log whose folder doesn't exist, a
+  job whose meta can't be read) exits `USAGE_CODE` 2, and a log or pid that can't be read exits `ERROR_CODE` 1, each
+  with one `mwait: <reason>` line.
+
+**Install:** one binary for the machine, on PATH, so every worktree and agent runs the same `mwait` without a build of
+its own (`target/` is per worktree and gitignored). From `tools/rs` in a worktree at main's sha (never the main checkout), after a change to mwait lands:
+
+```
+CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait
+```
+
+It lands at `~/.cargo/bin/mwait`. `runlog::WAIT_PROGRAM` is the command name `runlog::wait_command` prints.
 
 ### mstatus
 
@@ -185,11 +241,11 @@ DONE exit <code>
 ```
 
 This is the shell convention of `docs/BUILDER.md` ("A run is its own background job"), where a run's job ends with
-`echo "DONE exit $?" >> <log>`. `runlog::DONE_PREFIX` is `DONE exit `. A wait on the run ends on that line or when the
-run's process is gone; `runlog::wait_command(log, pid)` gives it:
+`echo "DONE exit $?" >> <log>`. `runlog::DONE_PREFIX` is `DONE exit `. A wait on the run is `mwait` (above), which ends
+on that line, when the run's process is gone, or at its deadline; `runlog::wait_command(log, pid, deadline)` gives it:
 
 ```
-until grep -q '^DONE exit' <log> || ! kill -0 <pid>; do sleep 5; done
+mwait <log> <pid> <deadline>
 ```
 
 ### The status file

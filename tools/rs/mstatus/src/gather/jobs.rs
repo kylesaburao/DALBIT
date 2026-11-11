@@ -3,7 +3,6 @@
 
 use std::io;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::time::UNIX_EPOCH;
 
 use common::jobs::{JobPaths, parse_meta, short_sha};
@@ -12,22 +11,13 @@ use common::status::{self, Status};
 use crate::model::{JobRow, JobState, Jobs};
 use crate::select::{ROW_LIMIT, jobs as select_jobs, window_start};
 
-/// The program and argument that test a pid without signalling it.
-const KILL: &str = "kill";
-const KILL_PROBE: &str = "-0";
 /// The check and sha cells of a job whose meta can't be read.
 const UNKNOWN: &str = "?";
 
-/// True when the process `pid` is alive (`kill -0 <pid>` succeeds).
+/// True when the process `pid` is alive ([`common::process::pid_alive`]); false also when `kill` could not be run,
+/// so the job shows as dead rather than running.
 pub fn pid_alive(pid: u32) -> bool {
-    Command::new(KILL)
-        .arg(KILL_PROBE)
-        .arg(pid.to_string())
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
+    common::process::pid_alive(pid).unwrap_or(false)
 }
 
 /// A job's state from its status (when read) and whether its pid is alive: done once the status says so, else
