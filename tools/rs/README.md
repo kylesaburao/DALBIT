@@ -317,8 +317,9 @@ tools/rs/target/release/which_suites_parity --reference <which_suites build> [--
 `which_suites` lists the suites to run for a diff; its crate docs (`whichsuites/src/lib.rs`, with `kitmap`'s for Kit)
 are the spec. Every caller (`tools/land.sh`, `run_suites.py`'s hold check, the docs' commands) runs it through the
 wrapper `bin/which_suites`, which builds the crate of the checkout it is run in with
-`cargo build --release -q -p whichsuites` into one target folder shared by every worktree, the main checkout's
-`tools/rs/target` (found through `git rev-parse --git-common-dir`; `CARGO_TARGET_DIR` replaces it when set), then runs
+`cargo build --release -q -p whichsuites` into one target folder shared by every worktree, `/private/tmp/moonlight-rs-target`
+(outside every checkout, so a sandbox that blocks writes into one can't stop it; `CARGO_TARGET_DIR` replaces it when
+set), then runs
 it with the caller's arguments. The binary reads the repo of the current folder (`git rev-parse --show-toplevel`), so
 the tool that reads a tree is the one built from that tree. Cargo uplifts every worktree's build to the same
 `release/which_suites`, so under a lock (`which_suites.lock` in the target folder) the wrapper hard-links the binary it
