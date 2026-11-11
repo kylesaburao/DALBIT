@@ -33,8 +33,9 @@ API
                     dropped beams (dims.DROPPED_RIG, an INFO line while they are there), and every show fixture, at
                     least dims.FIXTURE_CLEAR under the underside;
                     an exposed member (s3's Exposed field, at a tower's face beside the seats) at least dims.BEAM_GAP;
-                    a member its tower houses (housed_ids: the roof runs under it to the tower's stone, the director's
-                    call A) instead with the roof's top (S plus skin_up) that clearance under its underside
+                    a member its tower houses (housed_ids) left out: a housed column stands in the stone, and the roof
+                    runs under a housed beam to the stone (the director's call A) with its top (S plus skin_up) that
+                    clearance under the beam's underside
           seats     each spring's end box and shoe (seoul_towers_roof_seat.shoes(ctx)) at least
                     dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (beam 002 included);
                     a member-landing spring's shoe sits on its member's envelope (answer 142: the one holding the
@@ -44,8 +45,13 @@ API
         line's boxes; seoul_roof_checks' seat zones).
     terrace_of(tables, key) -> (its ends' points, floor z) or None; terrace_outline_of(tables, key) -> (its ledge's
         outline, floor z) or None: a tower's Terraces row (seoul_roof_checks' terrace region).
-    housed_ids(ctx, envelopes) -> frozenset of rig envelope Ids whose columns their towers house (the rig rules'
-        HOUSED columns, and a tower's collecting beams when every one of its columns is).
+    housed_ranges(ctx, envelopes) -> {column Id: ((z0, z1), ...)}: each rig column its tower houses (a COLUMN
+        envelope every rule covering it HOUSED) and those rules' z ranges, clipped to the envelope (rules_for) and
+        merged; seoul_roof_checks leaves the column's rows out of its rig clearance over them.
+    housed_ids(ctx, envelopes) -> frozenset of rig envelope Ids whose columns their towers house (housed_ranges'
+        columns, and each collecting beam that frames into one: frames_into).
+    frames_into(beam, column) -> whether a collecting beam's envelope has an end (along its yaw) in the column
+        envelope's plan box.
 """
 from __future__ import annotations
 
@@ -62,6 +68,7 @@ import seoul_stadium as stadium
 import seoul_stadium_dims as sdims
 
 Check = tuple[bool, str]
+Range = tuple[float, float]   # a z range, z0 to z1
 Box = tuple[Sequence[float], Sequence[float], float]   # (centre, size, yaw): rig_envelopes' C, S and Yaw
 INFO = True
 PRODUCTION, RIG, RINGS, FIXTURES = "Production", "Rig", "Rings", "Fixtures"
@@ -357,28 +364,56 @@ def _rig_need(e: dict[str, Any]) -> float:
     return dims.BEAM_GAP if EXPOSED in e else dims.FIXTURE_CLEAR
 
 
-def housed_ids(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> frozenset:
-    """The rig envelopes whose columns their towers house (seoul_towers_venue_checks.RIG_RULES, HOUSED over every
-    rule covering them): each such column, and each collecting beam of a tower (tower_of) all of whose columns are."""
+def _beam_role() -> str:
+    import seoul_towers_venue_checks as venue   # lazily: the tower modules read the roof back
+
+    return venue.PR.ENVELOPE_BEAM
+
+
+def frames_into(beam: dict[str, Any], column: dict[str, Any]) -> bool:
+    """Whether an end of the beam's envelope (its length along its yaw, plan) stands in the column envelope's plan box:
+    the beam frames into that column."""
+    t = math.radians(beam[E_YAW])
+    half = (math.cos(t) * beam[E_S][0] / 2, math.sin(t) * beam[E_S][0] / 2)
+    box = _box_corners(column[E_C], column[E_S], column[E_YAW])
+    return any(geom.point_in_polygon(box, (beam[E_C][0] + k * half[0], beam[E_C][1] + k * half[1])) for k in (-1, 1))
+
+
+def merged(ranges: Sequence[Range]) -> tuple[Range, ...]:
+    """The z ranges joined where they meet or overlap, lowest first."""
+    out: list[Range] = []
+    for z0, z1 in sorted(ranges):
+        if len(out) > 0 and z0 <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], z1))
+        else:
+            out.append((z0, z1))
+    return tuple(out)
+
+
+def housed_ranges(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> dict[str, tuple[Range, ...]]:
+    """The rig columns their towers house (seoul_towers_venue_checks.RIG_RULES, HOUSED over every rule covering a
+    COLUMN envelope, tower_of's tower's rules) -> those rules' z ranges, clipped to the envelope and merged."""
     import seoul_towers as towers_mod   # lazily: the tower modules read the roof back
     import seoul_towers_venue_checks as venue
 
     records = towers_mod.tower_records(ctx)
-    roles = (venue.PR.ENVELOPE_COLUMN, venue.PR.ENVELOPE_BEAM)
-    by_tower: dict[str, list[dict[str, Any]]] = {}
-    for e in envelopes:
-        if e[E_ROLE] in roles:
-            by_tower.setdefault(venue.tower_of(e[E_C][:2], records)["key"], []).append(e)
-    out: set[str] = set()
-    for key, mine in by_tower.items():
-        columns = [e for e in mine if e[E_ROLE] == venue.PR.ENVELOPE_COLUMN]
-        housed = {e[E_ID] for e in columns
-                  if len(venue.rules_for(e, key)) > 0 and all(r.mode == venue.HOUSED for r, _, _ in
-                                                              venue.rules_for(e, key))}
-        out |= housed
-        if len(columns) > 0 and len(housed) == len(columns):
-            out |= {e[E_ID] for e in mine if e[E_ROLE] == venue.PR.ENVELOPE_BEAM}
-    return frozenset(out)
+    found: dict[str, list[Range]] = {}
+    for e in (e for e in envelopes if e[E_ROLE] == venue.PR.ENVELOPE_COLUMN):
+        rules = venue.rules_for(e, venue.tower_of(e[E_C][:2], records)["key"])
+        if len(rules) > 0 and all(r.mode == venue.HOUSED for r, _, _ in rules):
+            found.setdefault(e[E_ID], []).extend((z0, z1) for _, z0, z1 in rules)
+    return {key: merged(ranges) for key, ranges in found.items()}
+
+
+def housed_ids(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> frozenset:
+    """The rig envelopes whose columns their towers house (housed_ranges' columns), and each collecting beam framing
+    into one."""
+    import seoul_towers_venue_checks as venue   # lazily: the tower modules read the roof back
+
+    columns = housed_ranges(ctx, envelopes)
+    housed = [e for e in envelopes if e[E_ROLE] == venue.PR.ENVELOPE_COLUMN and e[E_ID] in columns]
+    beams = [e for e in envelopes if e[E_ROLE] == venue.PR.ENVELOPE_BEAM and any(frames_into(e, c) for c in housed)]
+    return frozenset(e[E_ID] for e in housed + beams)
 
 
 def _rig_clear(ctx: Any, tables: dict[str, Any], ins: Any, depth: float, envelopes: list[dict[str, Any]]
@@ -390,9 +425,10 @@ def _rig_clear(ctx: Any, tables: dict[str, Any], ins: Any, depth: float, envelop
             continue
         pts = _box_corners(e[E_C], e[E_S], e[E_YAW]) + [(e[E_C][0], e[E_C][1])]
         need = _rig_need(e)
-        if e[E_ID] in housed:   # the roof runs under it: its top that clearance under the member's underside
-            under = e[E_C][2] - e[E_S][2] / 2 - max(s.height(*p) + dims.skin_up() for p in pts)
-            worst_in = min(worst_in, (under - need, under, need, e[E_ID]))
+        if e[E_ID] in housed:   # a housed column stands in its tower's stone; the roof runs under a housed beam,
+            if e[E_ROLE] == _beam_role():   # its top that clearance under the beam's underside
+                under = e[E_C][2] - e[E_S][2] / 2 - max(s.height(*p) + dims.skin_up() for p in pts)
+                worst_in = min(worst_in, (under - need, under, need, e[E_ID]))
             continue
         clear = _under(s, pts, e[E_C][2] + e[E_S][2] / 2, depth)
         worst_env = min(worst_env, (clear - need, clear, need, e[E_ID]))
