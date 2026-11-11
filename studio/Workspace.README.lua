@@ -6265,9 +6265,13 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               they don't fit at that either does the edge column fill and
               the rest continue one column further in, from its top down
               (then up the next), each column centred on the middle. A
-              desktop or tablet holds all six in one column at ButtonGap; a
-              landscape phone (844 x 390, the smallest supported screen)
-              holds all six at RowGap; a shorter screen spills.
+              With all eight discs up (measured in edge.luau over the
+              ui-loop matrix): 1366 x 768, 1024 x 768, 1510 x 855 and
+              1920 x 1080 hold them in one column at ButtonGap; 1280 x 600
+              and 1000 x 585 in one column at RowGap; a landscape phone
+              (844 x 390, and 667 x 375) in two columns at RowGap, five on
+              the edge and three one pitch in. With fewer discs up the
+              gap widens back to ButtonGap where they fit.
               One disc's panel is open at a time (photo mode counts as
               one): each client holds an EdgeSlot.panel, and the
               LocalPlayer attribute EdgeOpen (Kit.Display.
