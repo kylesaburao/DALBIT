@@ -29,6 +29,7 @@
 --   onDelivered(tray)           FoodBus.Delivered: the tray laid (FoodLay.lay, which marks a gift's entries), GiftEvent for
 --       a gift, the meal's tally (FoodMeals.served). A carried tray (tray.carried = true: Life's server set it down
 --       through FoodBus.setDown, FoodTray's, which laid it) lays nothing more; its GiftEvent and tally still run
+-- onOrder also fires world.orderEvent (ServerStorage.DalbitFood.OrderPlaced) with (player, tableKey) for an order taken.
 -- Values: Kit.Food.Table, Kit.Food.Menu (GiftMaxOpen).
 local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
@@ -145,6 +146,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			if Setting.ordered then
 				Setting.ordered(player, key)
 			end
+			world.orderEvent:Fire(player, key)
 			return true
 		end
 		hooks.placeOf = tablets.placeOf
