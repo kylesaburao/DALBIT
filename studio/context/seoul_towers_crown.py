@@ -45,7 +45,7 @@ API
         800 m, GUST 97% of the archive's top, SKY GATE the archive's top, 700 m)
     nodes(points, normals) -> [(point, normal)]: Runs API nodes, each point closer than TR.MIN_LEG to the last kept
         dropped (so no segment is degenerate)
-    is_design(record) -> bool
+    is_design(record) -> bool: a design tower off the kit (a kit tower's crown is its tower module's)
     For the sky step:
     needle_room(ctx, record) -> {key, z0, level, z1, outline, glass}: the room tier: z0 the loft's top (the floor slab's
         underside), level z0 + the towers' slab (the finished floor), z1 the clear band's top (the ledge slab's
@@ -137,7 +137,8 @@ def _row(key):
 
 
 def is_design(record):
-    return record["source"] == TL.DESIGN
+    """A design tower off the kit (seoul_towers.is_kit: a kit tower's crown is its module's)."""
+    return record["source"] == TL.DESIGN and not ST.is_kit(record)
 
 
 def archive_top(ctx, key):

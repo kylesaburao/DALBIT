@@ -24,7 +24,8 @@ API (plan studs; z above the street; s along a facet from its first vertex, dept
         vertex), each piece's outline that depth in from the loft's
     plans(ctx, towers, envelopes=None, roof=None) -> {towerKey: plan}: the towers' plans on s3's rig (envelopes when
         given) with the roof's spring bands (seoul_towers_roof_seat.roof_bands, roof its stand-in when given): every
-        caller with a ctx reads the plans here, so the fill, the roof seat and the checks share one soffit
+        caller with a ctx reads the plans here, so the fill, the roof seat and the checks share one soffit; a kit tower
+        (seoul_towers.is_kit) has none: it has no curtain wall to recess
     band_meets(near, z0, z1, element) -> bool; pockets(tower, hits, depth, z) -> [plan polygon];
         roof_head(tower, near, z0, z1, band) -> z1 raised over the band
     depth_at(profile, k, s) -> facet k's depth at s
@@ -1006,7 +1007,8 @@ def plans(ctx, towers, envelopes=None, roof=None):
     import seoul_towers_roof_seat as RS   # lazily: it imports this module at its top level
     envelopes = rig_envelopes(ctx) if envelopes is None else envelopes
     bands = RS.roof_bands(ctx, roof)
-    return {t["key"]: p for t in towers if (p := plan(t, envelopes, bands.get(t["key"], ()))) is not None}
+    return {t["key"]: p for t in towers
+            if not ST.is_kit(t) and (p := plan(t, envelopes, bands.get(t["key"], ()))) is not None}
 
 
 def add(ctx, rows, towers, envelopes=None, roof=None, bands=None):

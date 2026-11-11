@@ -7,8 +7,10 @@ The suite: python3 studio/context/tests/seoul_towers_loft_test.py.
 
 API (plan studs; "CCW" about ctx.root for chains, counter-clockwise for polygons)
     joint(ctx, name) -> dict: name a tower's English name (NEEDLE, GUST, SKY GATE, as footprints'), its design loft
-        placed against the drum (seoul_towers_loft.loft, DESIGN), whatever SOURCE builds:
-        J_CENTRE   the placed design centre (x, y)
+        placed against the drum (seoul_towers_loft.loft, DESIGN), whatever SOURCE builds; for a kit tower (brief 60:
+        its module exists, seoul_towers_kit) its spec's form, the "base" below being its collar's outline at grade
+        (seoul_towers_kit.collar_outline, the line that meets the drum):
+        J_CENTRE   the placed design centre (x, y) (a kit tower's: seoul_towers_kit.centre)
         J_FACE     the tower's drum-side face: the base ring's points facing the drum between the opening's two end
                    rays (the rays' crossings and the vertices between), CCW
         J_OPENING  {O_HALF: the half-angle (degrees): from the bearing (s2's axis for the tower's pad, the gallery of
@@ -23,12 +25,16 @@ API (plan studs; "CCW" about ctx.root for chains, counter-clockwise for polygons
                    uneven on a slid tower
         J_RING     {R_OUTLINE: the foot ring's outline, the horseshoe (the base ring offset out TERRACE_OUT, but not on
                    the drum side, ending PLANTER_W short of the drum's outer line) with the base's drum face between its
-                   ends; R_TOP: TERRACE_Z}
+                   ends; R_TOP: TERRACE_Z}; a kit tower's: the collar's outline, R_TOP TERRACE_Z (the joint beam under
+                   it carries the joint piers)
         J_TERRACE  {T_Z: TERRACE_Z, T_ENDS: per end, CCW, {E_INNER: where the base line meets the end line, E_OUTER:
-                   where the horseshoe's outer edge does}}; the end line is the drum's outer line offset PLANTER_W
+                   where the horseshoe's outer edge does}}; the end line is the drum's outer line offset PLANTER_W; a
+                   kit tower's: T_Z its collar's top, T_ENDS kit_ends'
         J_ARCH     the outer end point at the end nearer the arrival axis (answer 99), for the towers whose pads'
                    galleries s2's arch runs between (seoul_stadium_drum ARCH_FROM, ARCH_TO; the arch springs from those
-                   joints' edges); else None
+                   joints' edges), a kit tower's where the arrival side's end ray meets its collar; else None
+    kit_ends(ctx, spec, bearing, half) -> [{E_INNER, E_OUTER}]: a kit tower's terrace ends on the joint's end rays
+        (bearing -half, then +half): the shaft at the collar's top, and the collar, where each ray first meets them
     foot_ring(ctx, base, out=TERRACE_OUT) -> (outline, ends): J_RING's outline and J_TERRACE's ends for a base ring
         (out: the outer face's offset from the base line)
     TERRACE_OUT, PLANTER_W, TERRACE_Z: the foot ring's values, which the lobby step builds from
@@ -134,11 +140,44 @@ def _pad_gallery(key):
     raise ValueError(f"seoul_towers_joint: {key}'s pad {TL.PADS[key]} isn't one of {[r[0] for r in TOWERS]}")
 
 
+def _ray_point(ctx, poly, deg):
+    """Where the ray from the root at deg first meets poly (its near crossing)."""
+    return _point(ctx, deg, DL.ray_hits(poly, (ctx.root.x, ctx.root.y), deg)[0])
+
+
+def kit_ends(ctx, ts, bearing, half):
+    """A kit tower's terrace ends on the joint's end rays (bearing -half, then +half: CCW about the root): E_INNER the
+    shaft's outline at the ledge's floor (the collar's top) on the ray, E_OUTER the collar's outline on it."""
+    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
+    shaft = ts.form.outlines_at(ts.collar[1])
+    if len(shaft) != 1:
+        raise ValueError(f"seoul_towers_joint: {ts.key} has {len(shaft)} outlines at its collar's top, not one")
+    collar = KT.collar_outline(ts)
+    return [{E_INNER: _ray_point(ctx, shaft[0], bearing + s * half), E_OUTER: _ray_point(ctx, collar, bearing + s * half)}
+            for s in (-1, 1)]
+
+
+def _kit_joint(ctx, ts, collar, bearing, half):
+    """A kit tower's (J_RING, J_TERRACE, arch point): the ring the collar's outline with R_TOP TERRACE_Z, the terrace
+    on the collar's top at kit_ends, and the arch's point where the arrival side's end ray meets the collar."""
+    if ts.collar is None:
+        raise ValueError(f"seoul_towers_joint: {ts.key}'s spec has no collar to meet the drum")
+    arrival = DL.archive_dir(ctx, dims.ARRIVAL[1])
+    side = min((-1, 1), key=lambda s: abs(DL.wrap(bearing + s * half - arrival)))
+    return ({R_OUTLINE: list(collar), R_TOP: TERRACE_Z}, {T_Z: ts.collar[1], T_ENDS: kit_ends(ctx, ts, bearing, half)},
+            _ray_point(ctx, collar, bearing + side * half))
+
+
 def joint(ctx, name):
+    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import this one
     key = _row(name)[0]
     gallery = _pad_gallery(key)
-    centre, rings = TL.loft(ctx, key, TL.DESIGN)
-    base = rings[0][1]
+    ts = KT.spec(ctx, key)
+    if ts is None:
+        centre, rings = TL.loft(ctx, key, TL.DESIGN)
+        base = rings[0][1]
+    else:
+        centre, base = KT.centre(ts), list(KT.collar_outline(ts))
     root = (ctx.root.x, ctx.root.y)
     bearing = DL.archive_dir(ctx, dict((g[0], g[1]) for g in dims.GALLERIES)[gallery])
     half = half_angle(ctx, bearing)
@@ -148,13 +187,16 @@ def joint(ctx, name):
     gaps = [DL.ray_hits(base, root, bearing + s * half)[0] - DL.ray_hits(plinth, root, bearing + s * half)[1]
             for s in (-1, 1)]
     crescent = _ccw(edges[:1] + DL.between(ctx, seam, edges[0], edges[1]) + edges[1:] + list(reversed(face)))
-    outline, ends = foot_ring(ctx, base)
-    arch = None
-    if gallery in ARCH_GALLERIES:
-        arrival = DL.archive_dir(ctx, dims.ARRIVAL[1])
-        arch = min((e[E_OUTER] for e in ends), key=lambda p: abs(DL.wrap(DL.angle_of(ctx, p) - arrival)))
+    if ts is not None:
+        ring, terrace, arch = _kit_joint(ctx, ts, base, bearing, half)
+        arch = arch if gallery in ARCH_GALLERIES else None
+    else:
+        outline, ends = foot_ring(ctx, base)
+        ring, terrace = {R_OUTLINE: outline, R_TOP: TERRACE_Z}, {T_Z: TERRACE_Z, T_ENDS: ends}
+        arch = None
+        if gallery in ARCH_GALLERIES:
+            arrival = DL.archive_dir(ctx, dims.ARRIVAL[1])
+            arch = min((e[E_OUTER] for e in ends), key=lambda p: abs(DL.wrap(DL.angle_of(ctx, p) - arrival)))
     return {J_KEY: key, J_NAME: name, J_CENTRE: centre, J_FACE: face,
             J_OPENING: {O_HALF: half, O_EDGES: edges, O_WIDTH: math.dist(*edges)},
-            J_SEAM: seam, J_CRESCENT: crescent, J_GAPS: gaps,
-            J_RING: {R_OUTLINE: outline, R_TOP: TERRACE_Z},
-            J_TERRACE: {T_Z: TERRACE_Z, T_ENDS: ends}, J_ARCH: arch}
+            J_SEAM: seam, J_CRESCENT: crescent, J_GAPS: gaps, J_RING: ring, J_TERRACE: terrace, J_ARCH: arch}
