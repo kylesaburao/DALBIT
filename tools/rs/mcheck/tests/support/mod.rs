@@ -11,7 +11,7 @@ use std::process::{Command, Output};
 use mcheck::call::WRITER_ENV;
 use mcheck::flush::FLUSH_LOCK_ENV;
 use mcheck::flush::due::FLUSH_INTERVAL_ENV;
-use mcheck::notify::SERVER_ADDR_ENV;
+use mcheck::notify::{NOTIFY_BUDGET_ENV, NOTIFY_TRACE_ENV, SERVER_ADDR_ENV};
 use mcheck::root::ROOT_ENV;
 
 /// Git's variables a test run must not inherit.
@@ -45,13 +45,16 @@ pub fn refused_addr() -> String {
     listener.local_addr().unwrap().to_string()
 }
 
-/// The mcheck binary run in `cwd` with `args`, the root override `root` when given, no inherited mcheck or git
-/// variables, git's search stopped at [`tests_root`], the notify sent to `addr` (else a refused address), and the flush
+/// The mcheck binary run in `cwd` with `args`, the root override `root` when given, no inherited mcheck (the notify's
+/// test-only budget and trace included) or git variables, git's search stopped at [`tests_root`], the notify sent to `addr` (else a refused address), and the flush
 /// lock and stamp under [`tests_root`] with [`TEST_FLUSH_INTERVAL_MS`] (a test may set its own), never the machine's.
 pub fn command(cwd: &Path, root: Option<&Path>, addr: Option<&str>, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_mcheck"));
     command.current_dir(cwd).args(args);
-    for name in [ROOT_ENV, WRITER_ENV].into_iter().chain(GIT_ENV) {
+    for name in [ROOT_ENV, WRITER_ENV, NOTIFY_BUDGET_ENV, NOTIFY_TRACE_ENV]
+        .into_iter()
+        .chain(GIT_ENV)
+    {
         command.env_remove(name);
     }
     command.env(GIT_CEILING, tests_root());
