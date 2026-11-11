@@ -183,6 +183,10 @@ show the three stone towers round the drum from the arrival, from above and NEED
   what passes its suites, the gate, the rehearsal and one Play; the MOONLIGHT turns run back to back. GUST's junction
   facade ships in whatever state its suite passes at the train cut, and its polish, the X screens' fate, the lobbies
   and other look details come in a second pass after the towers are live.
+  - **Second pass: lifts at any heading** (the user: "This is a weird constraint for the lift system to have?"). The
+    tower lift rows inherited MOONLIGHT's lift geometry, which only lays a bank along a plan-x wall; the train keeps each
+    tower's core square to the grid (the lift rows now refuse a bank with an error instead of dropping it). The second
+    pass gives a bank a heading, so each lift hall can line up with its tower and lobby.
 - **Expedite again** (the user: "Please continue to expedite"; the director's calls): the sample bay is dropped, since
   the user chose the colours from a swatch and judges the whole towers from their captures; b2 opens the train branch
   now and merges each piece as it passes, not at the end; the regeneration is rehearsed offline on the train as soon as
