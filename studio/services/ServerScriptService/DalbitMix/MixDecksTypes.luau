@@ -71,6 +71,7 @@ export type Core<P> = {
 	loadAgainUntil: { [string]: number },
 	syncRefusedAt: { [string]: number },
 	loadSerial: { [string]: number }, -- per deck: loads so far
+	blendedLoad: { [string]: number }, -- per deck: the load serial a rated blend last went into or out of (nil: none yet)
 	people: { [number]: P },
 	locked: { [number]: boolean },
 	pending: { [string]: Pending<P> },

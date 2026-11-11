@@ -450,16 +450,38 @@ test(
 			#h.rated == 1 and h.rated[1].owners == 2 and h.rated[1].rating == Rating.Clean,
 			"onRated was not given the rating and both owners"
 		)
-		table.insert(h.events, event(Rating.Clean, Deck.B))
-		h.tick()
-		expect(#h.rated == 2, "the repeat rating was not reported")
 		advance(h, MixConfig.Load.GapSeconds + 0.1)
 		load(h, GUEST, Deck.B, "t3")
-		table.insert(h.events, event(Rating.Rough, Deck.B))
-		h.tick()
 		table.insert(h.events, event(Rating.Smooth, Deck.B))
 		h.tick()
-		expect(#h.hypes == 2, "SMOOTH started a HYPE or the second CLEAN did not")
+		expect(#h.rated == 2 and #h.hypes == 1, "SMOOTH of a new load was not rated, or it started a HYPE")
+	end
+)
+
+test(
+	"a blend is rated once per loaded song: a re-blend of the same two loads is neither told, hyped nor reported, and a new load is rated again (crossfader flips of one pair paid a JOB each)",
+	function()
+		local h = started()
+		load(h, DJ, Deck.B, "t2")
+		table.insert(h.events, event(Rating.Clean, Deck.B))
+		h.tick()
+		expect(#h.rated == 1 and #h.hypes == 1 and #h.told == 1, "the first blend into the new load was not rated")
+		for _, back in { Deck.A, Deck.B, Deck.A } do
+			table.insert(h.events, event(Rating.Clean, back))
+			h.tick()
+		end
+		expect(
+			#h.rated == 1 and #h.hypes == 1 and #h.told == 1,
+			"a re-blend of the same loads was rated " .. #h.rated .. " times in all"
+		)
+		advance(h, MixConfig.Load.GapSeconds + 0.1)
+		load(h, DJ, Deck.A, "t3")
+		advance(h, MixConfig.Load.ReplaceSeconds / 2)
+		load(h, DJ, Deck.A, "t3")
+		expect(attr(h, Deck.A, Attr.Deck.Track) == "t3", "deck A was not loaded again")
+		table.insert(h.events, event(Rating.Clean, Deck.A))
+		h.tick()
+		expect(#h.rated == 2, "the blend into a new load was not rated")
 	end
 )
 
