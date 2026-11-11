@@ -672,9 +672,14 @@ def test_east_ground():
 
 
 def ne_opening(at):
-    """(s5's north-east service stair's plate opening, what the layout printed) with its preferred head corner at."""
+    """(s5's north-east service stair's plate opening, what the layout printed) with its preferred head corner at: the
+    Below layout built afresh (its process memo set aside, then restored)."""
+    import seoul_below_layout as lay
     import seoul_below_service as svc
-    kept = svc.NE_SERVICE_AT
+    import seoul_memo as memo
+    kept, held = svc.NE_SERVICE_AT, dict(memo.PROCESS)
+    for key in [k for k in memo.PROCESS if k[0] == lay.LAYOUT_MEMO]:
+        del memo.PROCESS[key]
     svc.NE_SERVICE_AT = at
     try:
         objects, constants, _ = SP["load_archive"]()
@@ -683,6 +688,8 @@ def ne_opening(at):
             found = [o for o in ctx.plate_openings() if o.get("name") == SITE["HEADS"][0]]
     finally:
         svc.NE_SERVICE_AT = kept
+        memo.PROCESS.clear()
+        memo.PROCESS.update(held)
     return (found[0] if len(found) == 1 else None), printed.getvalue()
 
 
