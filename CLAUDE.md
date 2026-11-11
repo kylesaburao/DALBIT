@@ -58,6 +58,9 @@ Then open a topic doc only when your task needs it:
 - **Rules live in the repo** (the user, 2026-11-11: "I need these memories to be portable"): a new standing rule from
   the user goes into the doc that owns it (`docs/DIRECTOR.md`, `docs/BUILDER.md`, `docs/ops/*.md`, a role skill), not
   into Claude memory.
+- **Improvements become rules at once** (the user, 2026-11-11: "if process improvements or efficiencies are identified, they should automatically be written into the agent rules and processes"): when anyone finds a process improvement or
+  efficiency, it is written into the rule or procedure doc that owns it straight away, not left in a report or chat.
+  Builders and helpers send it to their director, who writes it (`docs/DIRECTOR.md` "Improvements become rules").
 - MOONLIGHT is an 18+ game: design gameplay for adults, never dumbed down (the user, 2026-11-11;
   `docs/ops/rules.md` "Play and players").
 - Code quality (`docs/ops/rules.md` "Code quality"): no magic strings (names come from a constant table),

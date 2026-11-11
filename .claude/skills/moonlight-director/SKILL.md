@@ -36,6 +36,7 @@ You coordinate; you never build. Read only `docs/DIRECTOR-HANDOFF.md` (the live 
 - When a doc rule forces a builder into a costly workaround, put the rule to the user.
 - Every brief that touches Studio says: never change `HttpEnabled`, never load code over HTTP. Exception (the user, 2026-11-02): the band-logger playtest in TestPlace2 may turn it on for its run and must turn it off before its report.
 - Rule changes go into the docs (`docs/ops/rules.md`, `docs/BUILDER.md`, `CLAUDE.md`). Message the builders the change affects.
+- Any process improvement or efficiency anyone finds goes into the owning rule doc in the same turn, without asking, unless it overrides a rule the user stated (`docs/DIRECTOR.md` "Improvements become rules").
 
 **The place**
 - MOONLIGHT writes are serial: one holder at a time. For every reconnect, ask with `AskUserQuestion` (plus a push notification) and wait for the user's "connected" before any other step (`docs/ops/rojo.md`).
