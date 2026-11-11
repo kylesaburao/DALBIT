@@ -498,3 +498,13 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
 104. Gestures (rec): reuse the uploaded staff animations and add two new ones (WorkShake, WorkPoint) to the upload batch.
 105. HOST (rec): keep the tablet (6c item 14); MENUS greets the party, the tablet picks the table.
 106. Trays (rec): one ticket per tray for now.
+107. **The wide MOON panel (item 83): the boards** are `docs/detail-notes/61/moon-ui/` (moon-designer, graded A- by
+    moon-judge; canvas https://claude.ai/artifact/EhCCG39hu7i3Qub2knAEPM). 1168 x 630 at HUD scale 1: slot index, item
+    grid, a 356 px detail pane with a live preview by item kind; the phone layout is one column, preview on top. Before
+    the build, Studio checks whether a rig animates in a ViewportFrame (dance preview loop or still) and how Neon reads
+    in the previews. The user's answers (2026-11-11), all rec:
+108. SHOP and OWNED cards 2 across, names on one line.
+109. MOON buys get a CONFIRM step (BUY becomes CONFIRM with the price); gifts confirm the recipient by name before
+    Roblox's prompt.
+110. GET MOON when a player is short; VIEW PASS when gifting needs the GIFT PASS; EQUIP right after a SHOP buy; a star's
+    role (from Kit.Celeb.Stars) in the ALBUM pane.
