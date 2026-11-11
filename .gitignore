@@ -1,5 +1,7 @@
 .DS_Store
 __pycache__/
+# Computed-result cache: one per worktree, never committed (docs/ops/rules.md "Computed-result cache")
+/cache/
 *.pyc
 studio/npc/tests/.kitcheck/
 studio/player/tests/.kitcheck/

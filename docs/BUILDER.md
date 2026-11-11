@@ -101,7 +101,7 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
        seoul_plan runs in under 4 hours, 2 to 4 at once for long stretches, so each took 4 to 24 min against 3.2 alone;
        failures came in 12 waves because the first combined run was cut at `head -60`):
        - Only the train owner runs the full plan or `--check`; other builders iterate with the section probe
-         (`docs/ops/rules.md` "No disk caches", the section exception) and send shas. Never two full runs at once.
+         (with the earlier sections from `cache/`, `docs/ops/rules.md` "Computed-result cache") and send shas. Never two full runs at once.
        - No base-and-candidate pairs: main's base is known, so run only the candidate and compare its FAIL list.
        - Every run writes its whole output to a log (never through `head` or another cap) and takes its exit code from
          the run, not the pipe (`${pipestatus[1]}` in zsh). Read the FAILs grouped, one line per distinct check:
