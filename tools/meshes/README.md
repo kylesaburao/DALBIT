@@ -39,6 +39,14 @@ Output per item (`<out>/<item>/`): `<Mesh>.fbx`, `<Mesh>Color.png` (and `Normal`
 box_centre` (item units, in the item's frame: Roblox puts an uploaded MeshPart's origin at its box centre) and, for a
 glow mesh, `glow_finish`. The export re-imports each FBX and records the box error (`reimport_ok`).
 
+## 3. Generate the runtime module
+
+    python3 tools/meshes/gen_catalogue_meshes.py --out <export dir> [--out <another batch dir> ...]
+
+Reads every `manifest.json` under each `--out` and `tools/meshes/ids.json` and writes
+`studio/services/ReplicatedStorage/DalbitProfile/CatalogueMeshes.luau` (generated, never hand-edited; deterministic, so a
+rerun with no change is a no-op diff). Rerun it with every batch's `--out` after filling ids.
+
 ## Frame and units
 
 The item frame is Roblox's: x right, y up, z back (the wearer faces -Z). Roblox (x, y, z) is Blender (x, -z, y); with
