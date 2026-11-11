@@ -84,7 +84,8 @@ API (plan studs; z above the street)
     ring_in(plan) -> how far the ring stands in from that line: the glazing or the ring's piers (brief 56 item 8),
         the farther; the fit-out against the ring's glass keeps CLEAR_AISLE from it
     leaf_set_in() -> the street door's parked leaves' middle, in from that line: SET inward of the mullions
-    openings(plan) -> [(kind, polygon, z0, z1)]: the street entrance's canopy and the joint (the neck's hull)
+    openings(plan) -> [(kind, polygon, z0, z1)]: the street entrance's canopy (none for a kit tower: its collar has no
+        street door yet) and the joint (the neck's hull)
 
 The heads (answer 100; s4 publishes them, b2's Below fits under them). Plan studs, z above the street; every
 polygon CCW in plan; each record's z is design_plan's z floor_top. below_heads returns {key, z, stair, shaft, landing}:
@@ -328,29 +329,79 @@ def _from_point(chain, p):
     return chain
 
 
-def design_plan(ctx, tower):
-    j = TJ.joint(ctx, tower["nameEn"])
-    base = ccw(tower["rings"][0][1])
-    centre = tower["centre"]
-    edges = j[TJ.J_OPENING][TJ.O_EDGES]
-    a0 = DL.angle_of(ctx, edges[0])
-    bearing = DL.wrap(a0 + DL.wrap(DL.angle_of(ctx, edges[1]) - a0) / 2)
-    seam, end_line = DL.seam_line(ctx), DL.offset(DL.outer_line(ctx), TJ.PLANTER_W)
+def _on_edge(poly, p):
+    """The index of the edge of the closed polygon that p lies on (the nearest)."""
+    n = len(poly)
+    return min(range(n), key=lambda k: seg_dist(p, poly[k], poly[(k + 1) % n]))
+
+
+def chain_ccw(poly, a, b):
+    """The CCW polygon's boundary from a to b (both on it), counter-clockwise, its vertices between included."""
+    n = len(poly)
+    ka, kb = _on_edge(poly, a), _on_edge(poly, b)
+    if ka == kb and vdot(vsub(b, a), vsub(poly[(ka + 1) % n], poly[ka])) > 0:
+        return [a, b]
+    steps = (kb - ka) % n or n
+    return dedupe([a] + [poly[(ka + 1 + k) % n] for k in range(steps)] + [b])
+
+
+def _ring_parts(ctx, tower, base, edges, bearing):
+    """An iteration 2 tower's foot ring: its outer chain split at the end line, the hall's drum side between the end
+    rays' points on it, the ring's roof, its glass and the end lines' glazing."""
+    end_line = DL.offset(DL.outer_line(ctx), TJ.PLANTER_W)
     o_out, b_in, (e_enter, e_leave), (p_enter, p_leave) = _ends(ctx, base, end_line, edges, bearing)
     o_leave, o_enter = o_out[0], o_out[-1]
-    seam_chain = [e_enter] + DL.between(ctx, seam, e_enter, e_leave) + [e_leave]
     drum_chain = dedupe([p_enter] + DL.between(ctx, end_line, p_enter, b_in[0]) + b_in
                         + DL.between(ctx, end_line, b_in[-1], p_leave) + [p_leave])
-    lobby = ccw(dedupe(o_out + DL.between(ctx, end_line, o_enter, p_enter) + [p_enter] + seam_chain + [p_leave]
-                       + DL.between(ctx, end_line, p_leave, o_leave)))
     facade_out = DL.offset(ccw(ST.envelope(tower, TJ.TERRACE_Z)), SLAB_OUT + SET)   # the slab edge's face, SET out
     facade_split = DL.split(facade_out, end_line)
-    band = band_poly(ctx, o_out, end_line, facade_split)
-    rd = ring_dims(ctx)
-    glass_line = DL.offset(base, TJ.TERRACE_OUT - rd["skin"] - GLASS_T / 2)
+    glass_line = DL.offset(base, TJ.TERRACE_OUT - ring_dims(ctx)["skin"] - GLASS_T / 2)
     glass = Chain(dedupe(DL.split(glass_line, DL.offset(end_line, GLASS_T / 2))[0]))
     g_out = DL.split(glass_line, end_line)[0]
     g_leave, g_enter = g_out[0], g_out[-1]
+    return dict(o_out=o_out, edges=(e_enter, e_leave), ends=(p_enter, p_leave), drum_chain=drum_chain,
+                around=DL.between(ctx, end_line, o_enter, p_enter), back=DL.between(ctx, end_line, p_leave, o_leave),
+                band=band_poly(ctx, o_out, end_line, facade_split), glass=glass, end_line=end_line,
+                facade_split=facade_split,
+                end_glass=[dedupe([g_enter] + DL.between(ctx, end_line, g_enter, p_enter) + [p_enter]),
+                           dedupe([p_leave] + DL.between(ctx, end_line, p_leave, g_leave) + [g_leave])],
+                clerestory=_from_point(_from_point(drum_chain, g_enter)[::-1], g_leave)[::-1])
+
+
+def _kit_parts(ctx, j, base, edges, bearing, half):
+    """A kit tower's (brief 60): no foot ring, so no end line, ring roof or end glazing. The collar (the joint's
+    J_RING) meets the drum: the lobby's outer chain is the collar's far side between the end rays' points on it (the
+    joint's face's ends), the hall's drum side the face itself, and the glass the shaft's far side between the rays
+    (the collar's piers fill the band outside it). No clerestory: the drum's joint block closes the crescent over the
+    neck's roof."""
+    root = (ctx.root.x, ctx.root.y)
+    collar, face = ccw(j[TJ.J_RING][TJ.R_OUTLINE]), j[TJ.J_FACE]
+    p_leave, p_enter = face[0], face[-1]                          # the face runs CCW about the root: -half to +half
+    e_leave, e_enter = sorted(edges, key=lambda p: DL.wrap(DL.angle_of(ctx, p) - bearing))
+    shaft = [_at(root, bearing + sgn * half, DL.ray_hits(base, root, bearing + sgn * half)[0]) for sgn in (-1, 1)]
+    return dict(o_out=chain_ccw(collar, p_leave, p_enter), edges=(e_enter, e_leave), ends=(p_enter, p_leave),
+                drum_chain=list(reversed(face)), around=[], back=[], band=None, glass=Chain(chain_ccw(base, *shaft)),
+                end_line=None, facade_split=None, end_glass=[], clerestory=None)
+
+
+def design_plan(ctx, tower):
+    j = TJ.joint(ctx, tower["nameEn"])
+    kit = ST.is_kit(tower)
+    base = ccw(tower["rings"][0][1])
+    centre = tower["centre"]
+    edges = j[TJ.J_OPENING][TJ.O_EDGES]
+    half = j[TJ.J_OPENING][TJ.O_HALF]
+    a0 = DL.angle_of(ctx, edges[0])
+    bearing = DL.wrap(a0 + DL.wrap(DL.angle_of(ctx, edges[1]) - a0) / 2)
+    seam = DL.seam_line(ctx)
+    rp = _kit_parts(ctx, j, base, edges, bearing, half) if kit else _ring_parts(ctx, tower, base, edges, bearing)
+    (e_enter, e_leave), (p_enter, p_leave), o_out = rp["edges"], rp["ends"], rp["o_out"]
+    seam_chain = [e_enter] + DL.between(ctx, seam, e_enter, e_leave) + [e_leave]
+    lobby = dedupe(o_out + rp["around"] + [p_enter] + seam_chain + [p_leave] + rp["back"])
+    if vlen(vsub(lobby[-1], lobby[0])) <= EPS:   # a kit tower's: its outer chain starts where the seam's run ends
+        lobby = lobby[:-1]
+    lobby = ccw(lobby)
+    glass = rp["glass"]
     frame = TowerFrame(centre, bearing)
     s_e = glass.nearest(_axis_hit(glass, centre, frame.d))
     e_at, _, e_t = glass.point(s_e)
@@ -360,17 +411,16 @@ def design_plan(ctx, tower):
              concourse_roof=ctx.z(dims.CONCOURSE_ROOF_TOP))
     if not z["neck_top"] < ZC:
         raise ValueError("seoul_towers_lobby_design_plan: the neck's roof reaches the lobby's ceiling")
-    return dict(key=tower["key"], centre=centre, root=(ctx.root.x, ctx.root.y), bearing=bearing,
-                half=j[TJ.J_OPENING][TJ.O_HALF], frame=frame, axis=frame.d, base=base,
-                hall=ccw(j[TJ.J_RING][TJ.R_OUTLINE]), lobby=lobby, neck=ccw(dedupe(drum_chain + seam_chain[::-1])),
-                band=band, seam=seam_chain, edges=[e_enter, e_leave], drum_chain=drum_chain, outer=o_out,
-                end_glass=[dedupe([g_enter] + DL.between(ctx, end_line, g_enter, p_enter) + [p_enter]),
-                           dedupe([p_leave] + DL.between(ctx, end_line, p_leave, g_leave) + [g_leave])],
-                clerestory=_from_point(_from_point(drum_chain, g_enter)[::-1], g_leave)[::-1],
-                neck_walls=[(e_enter, p_enter), (e_leave, p_leave)], joint=j, end_line=end_line, seam_line=seam,
-                exits=_exits(ctx, seam, bearing, j[TJ.J_OPENING][TJ.O_HALF]), opening=_ray_far(ctx, seam, bearing),
-                glass=glass, entrance=(s_e - ENTRANCE_W / 2, s_e + ENTRANCE_W / 2), entrance_at=e_at,
-                entrance_normal=(e_t[1], -e_t[0]), ring=rd, z=z, facade_split=facade_split)
+    return dict(key=tower["key"], kit=kit, centre=centre, root=(ctx.root.x, ctx.root.y), bearing=bearing,
+                half=half, frame=frame, axis=frame.d, base=base,
+                hall=ccw(j[TJ.J_RING][TJ.R_OUTLINE]), lobby=lobby,
+                neck=ccw(dedupe(rp["drum_chain"] + seam_chain[::-1])), band=rp["band"], seam=seam_chain,
+                edges=[e_enter, e_leave], drum_chain=rp["drum_chain"], outer=o_out, end_glass=rp["end_glass"],
+                clerestory=rp["clerestory"], neck_walls=[(e_enter, p_enter), (e_leave, p_leave)], joint=j,
+                end_line=rp["end_line"], seam_line=seam, exits=_exits(ctx, seam, bearing, half),
+                opening=_ray_far(ctx, seam, bearing), glass=glass,
+                entrance=(s_e - ENTRANCE_W / 2, s_e + ENTRANCE_W / 2), entrance_at=e_at,
+                entrance_normal=(e_t[1], -e_t[0]), ring=ring_dims(ctx), z=z, facade_split=rp["facade_split"])
 
 
 def _design_record(ctx, name):
@@ -920,5 +970,7 @@ def xy_row(p):
 
 
 def openings(plan):
-    return [(KIND_ENTRANCE, entrance_poly(plan, *canopy_rect(plan)), 0.0, LOBBY_H + CANOPY_T),
-            (KIND_JOINT, ccw(hull(plan["neck"])), plan["z"]["floor_top"], plan["z"]["neck_top"])]
+    joint = [(KIND_JOINT, ccw(hull(plan["neck"])), plan["z"]["floor_top"], plan["z"]["neck_top"])]
+    if plan["kit"]:   # a kit tower's collar has no street door yet
+        return joint
+    return [(KIND_ENTRANCE, entrance_poly(plan, *canopy_rect(plan)), 0.0, LOBBY_H + CANOPY_T)] + joint

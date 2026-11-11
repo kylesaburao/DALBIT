@@ -7,9 +7,9 @@ API
         tower, so landings stack): s (the hall's side along plan x, +1 or -1), faceX, door spans, shaft voids, the hall,
         the core, about core_centre(ctx, tower), or about centre (x, y) when given (SKY GATE's crown measures its core
         offset from the tower's own centre this way, so it never reads the offset back)
-    core_centre(ctx, tower) -> (x, y): the core's plan centre: the tower's centre, a design tower's moved by
-        DESIGN_CORE_OFFSET[key] (plan dx, dy studs, or a function (ctx, tower) -> (dx, dy) where the offset is
-        derived), so its Lobby, Terrace and SkyFloor landings stack
+    core_centre(ctx, tower) -> (x, y): the core's plan centre: the tower's centre, a design tower's off the kit moved
+        by DESIGN_CORE_OFFSET[key] (plan dx, dy studs, or a function (ctx, tower) -> (dx, dy) where the offset is
+        derived), so its Lobby, Terrace and SkyFloor landings stack; a kit tower's (seoul_towers.is_kit) its centre
     lift_lobby(rows, tower, z_floor, parent_model, *, ctx, ids, floor_key, z_base=None, z_top=None) -> (model, row):
         builds the Model `LiftLobby` under parent_model (a Models index) at finished floor z_floor and returns its
         Models index and its `Lifts` row (below). The sky floors call it with floor_key "SkyFloor" and their own
@@ -169,9 +169,10 @@ def lift_layout(ctx, tower, centre=None):
 
 
 def core_centre(ctx, tower):
-    """The core's plan centre: the tower's centre, a design tower's moved by DESIGN_CORE_OFFSET (module docstring)."""
+    """The core's plan centre: the tower's centre, a design tower's off the kit moved by DESIGN_CORE_OFFSET (module
+    docstring)."""
     cx, cy = tower["centre"]
-    if tower["source"] != TL.DESIGN:
+    if tower["source"] != TL.DESIGN or ST.is_kit(tower):   # a kit tower's core stands at its centre (no crown pod)
         return cx, cy
     off = DESIGN_CORE_OFFSET[tower["key"]]
     dx, dy = off(ctx, tower) if callable(off) else off
