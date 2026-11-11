@@ -469,14 +469,12 @@ end
 -- the base target; Secondary: the Led ring, the house's button and the default; Tertiary: minor or navigation, words
 -- only, still a full touch target; Spend: anything that spends MOON, a ring in the house's brass; Robux: anything that
 -- spends Robux (passes, products, MOON packs, moments; brief 61 item 126), Spend's look in the Robux green, its R$
--- price on the button; Danger: risky or irreversible, its ring and words in the HUD's danger red (brief 61 item 128;
--- the Danger text role, Text<Role>, beside the house's four).
+-- price on the button; Danger: risky or irreversible, its ring in the HUD's danger red (brief 61 item 128), its words
+-- Led as Secondary's (item 132).
 do
 	local D = Kit.Display
 	local U = D.Unit
 	local brass, red, robux = Kit.Palette.Brass[2], Kit.Palette.DangerRed[2], Kit.Palette.RobuxGreen[2]
-	D.TextDanger, D.TextDangerTransparency = red, 0 -- a Danger button's words, full: the red is already near 3:1's floor
-	D.TextRoles = D.TextRoles .. ",Danger"
 	D.ButtonPrimaryFill, D.ButtonPrimaryFillTransparency = D.Led, 0
 	D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit = "Inverted", "Inverted"
 	D.ButtonPrimaryRing, D.ButtonPrimaryRingTransparency = D.Led, 0
@@ -510,7 +508,7 @@ do
 	D.ButtonRobuxFocus = robux
 	D.ButtonRobuxHeight = D.ChipHeight
 	D.ButtonDangerFill, D.ButtonDangerFillTransparency = D.Button, D.ButtonTransparency
-	D.ButtonDangerTextRest, D.ButtonDangerTextLit = "Danger", "Danger"
+	D.ButtonDangerTextRest, D.ButtonDangerTextLit = D.ButtonSecondaryTextRest, D.ButtonSecondaryTextLit
 	D.ButtonDangerRing = red
 	D.ButtonDangerRingTransparency = 0 -- full: the measured contrast (item 128) holds only at full strength
 	D.ButtonDangerRingLitTransparency = D.RingLitTransparency
