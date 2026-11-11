@@ -12,7 +12,7 @@ on it. What it builds, in the Model `Terrace` (stream default) of the tower's Pe
   Kit.Joint.plan's rule (seoul_towers_terrace_joint), so the members meet flush at each turn and stop on the face.
 - Terrace.Planting: the planter strip inside the guard (concrete, its foliage up to the rail's height), the end
   planter across the ledge inside each return, the shrub beds in the bays, the planter trees (seoul_towers_lobby.tree
-  on the ledge: pot, stems, foliage) every TREE_STEP.
+  on the ledge: pot, stems, foliage) at the plan's one even spacing (TREE_STEP when it fits).
 - Terrace.Seating: the Sky Garden's benches (seoul_towers_sky.bench: stone legs, oak slats, a Seat per SEAT_PITCH) in
   the bays facing out, their backs CLEAR_AISLE and more off the face; the bollards (post, Glow lens with a
   GardenBollard light, cap) at the bays' edge; nothing of the bays within WALK_KERB of the walk.
