@@ -53,6 +53,57 @@ local ITEMS: { [string]: Entry } = {
 			glow = "VisorEdge",
 		},
 	},
+	["chopsticks_bangjja_brass"] = {
+		{
+			name = "BangjjaChopsticks",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 1, y = 0.024, z = 0.136 },
+			centre = { x = 0, y = 0.012, z = 0 },
+		},
+	},
+	["chopsticks_lacquer"] = {
+		{
+			name = "LacquerChopsticks",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 1, y = 0.036, z = 0.13 },
+			centre = { x = 0, y = 0.018, z = 0 },
+		},
+	},
+	["chopsticks_red_lacquer"] = {
+		{
+			name = "BrassLine",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.008, y = 0.034, z = 0.128 },
+			centre = { x = -0.43, y = 0.017, z = 0 },
+		},
+		{
+			name = "RedLacquerChopsticks",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 1, y = 0.034, z = 0.128 },
+			centre = { x = 0, y = 0.017, z = 0 },
+		},
+	},
+	["chopsticks_titanium_2100"] = {
+		{
+			name = "TitaniumChopsticks",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.942, y = 0.034, z = 0.124 },
+			centre = { x = -0.029, y = 0.017, z = 0 },
+		},
+		{
+			name = "TitaniumTip",
+			maps = {},
+			want = {},
+			size = { x = 0.06, y = 0.023, z = 0.102 },
+			centre = { x = 0.47, y = 0.0115, z = 0 },
+			glow = "LitTip",
+		},
+	},
 	["gold_leaf_plate"] = {
 		{
 			name = "GoldLeafPlate",
@@ -200,6 +251,76 @@ local ITEMS: { [string]: Entry } = {
 			glow = "LitTip",
 		},
 	},
+	["neck_black_chain"] = {
+		{
+			name = "BlackChain",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.5721, y = 0.2982, z = 0.598 },
+			centre = { x = 0.0002, y = -0.1124, z = -0.0122 },
+		},
+	},
+	["neck_pearl_strand"] = {
+		{
+			name = "PearlClasp",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.035, y = 0.0264, z = 0.02 },
+			centre = { x = 0, y = 0.025, z = 0.271 },
+		},
+		{
+			name = "PearlStrand",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.5697, y = 0.2392, z = 0.6062 },
+			centre = { x = 0, y = -0.0806, z = -0.0194 },
+		},
+	},
+	["neck_scarf_ivory"] = {
+		{
+			name = "SilkScarf",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.602, y = 0.4093, z = 0.6873 },
+			centre = { x = 0, y = -0.1408, z = -0.0426 },
+		},
+	},
+	["neck_scarf_oxblood"] = {
+		{
+			name = "SilkScarf",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.602, y = 0.4093, z = 0.6873 },
+			centre = { x = 0, y = -0.1408, z = -0.0426 },
+		},
+	},
+	["neck_scarf_royal_blue"] = {
+		{
+			name = "SilkScarf",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.602, y = 0.4093, z = 0.6873 },
+			centre = { x = 0, y = -0.1408, z = -0.0426 },
+		},
+	},
+	["neck_scarf_signal_red"] = {
+		{
+			name = "SilkScarf",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.602, y = 0.4093, z = 0.6873 },
+			centre = { x = 0, y = -0.1408, z = -0.0426 },
+		},
+	},
+	["neck_scarf_teal"] = {
+		{
+			name = "SilkScarf",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.602, y = 0.4093, z = 0.6873 },
+			centre = { x = 0, y = -0.1408, z = -0.0426 },
+		},
+	},
 	["neon_fan"] = {
 		{
 			name = "FanFrame",
@@ -263,6 +384,98 @@ local ITEMS: { [string]: Entry } = {
 			want = { "color", "metalness", "roughness" },
 			size = { x = 0.61, y = 0.27, z = 0.018 },
 			centre = { x = 0, y = 0.06, z = -0.0515 },
+		},
+	},
+	["tongs_copper"] = {
+		{
+			name = "CopperTongLock",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.03, y = 0.01, z = 0.1056 },
+			centre = { x = -0.3, y = 0.025, z = 0 },
+		},
+		{
+			name = "TongArms",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.94, y = 0.026, z = 0.193 },
+			centre = { x = 0.03, y = 0.013, z = 0 },
+		},
+		{
+			name = "TongHinge",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.075, y = 0.0485, z = 0.075 },
+			centre = { x = -0.455, y = 0.0242, z = 0 },
+		},
+	},
+	["tongs_gilt"] = {
+		{
+			name = "GiltTongCollars",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.0541, y = 0.024, z = 0.1086 },
+			centre = { x = -0.28, y = 0.012, z = 0 },
+		},
+		{
+			name = "TongArms",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.94, y = 0.026, z = 0.193 },
+			centre = { x = 0.03, y = 0.013, z = 0 },
+		},
+		{
+			name = "TongHinge",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.075, y = 0.0485, z = 0.075 },
+			centre = { x = -0.455, y = 0.0242, z = 0 },
+		},
+	},
+	["tongs_moonstone"] = {
+		{
+			name = "MoonstoneSleeves",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.32, y = 0.0247, z = 0.1297 },
+			centre = { x = -0.26, y = 0.012, z = 0 },
+		},
+		{
+			name = "TongArms",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.94, y = 0.026, z = 0.193 },
+			centre = { x = 0.03, y = 0.013, z = 0 },
+		},
+		{
+			name = "TongHinge",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.075, y = 0.0485, z = 0.075 },
+			centre = { x = -0.455, y = 0.0242, z = 0 },
+		},
+	},
+	["tongs_titanium"] = {
+		{
+			name = "TitaniumTongPads",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.22, y = 0.026, z = 0.1187 },
+			centre = { x = -0.27, y = 0.013, z = 0 },
+		},
+		{
+			name = "TongArms",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.94, y = 0.026, z = 0.193 },
+			centre = { x = 0.03, y = 0.013, z = 0 },
+		},
+		{
+			name = "TongHinge",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 0.075, y = 0.0485, z = 0.075 },
+			centre = { x = -0.455, y = 0.0242, z = 0 },
 		},
 	},
 	["vip_crescent_pin"] = {
