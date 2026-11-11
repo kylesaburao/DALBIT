@@ -171,6 +171,40 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Test places don't wait for the merge.** Once the API is fixed, b1 and b3 build their towers in their test places
   from the kit branch. Main and MOONLIGHT wait for the merged kit and the user's acceptance of the sample bay.
 
+## Corrections and later answers (2026-11-10, after the builders' surveys)
+
+- **The stadium has no light stone.** Its warm fascia and panels are oak, with charcoal bands and dark bronze (b2's
+  survey). The user: "I don't want the towers to be wooden", then "Elaborate a dark color design similar to moonlight",
+  then "I was thinking of a futuristic color palette (still korean inspired) like in Bladerunner 2049". This replaces
+  item 11's "one shade deeper" stone. The palette (the user's answers):
+  - **mass:** near-black slate ("Near-black slate");
+  - **lattice slots:** a warm white hanji glow ("Warm white hanji"); by day the patterns read faintly through the glass
+    ("Faintly, as pattern");
+  - **the show-lit eave and chamfer edge lines:** cold cyan ("Cold cyan");
+  - **seals:** a hot neon red with white Hangul strokes ("Hot neon red").
+
+  It is a deliberate exception to the README's "quiet future, no neon" tone, for the Seoul towers, by the user's
+  direction. New palette values (the slate, the cyan and the seal red) are the user's yes. The bronze stays P:Fin. The
+  band carrier and its brass line are the director's call: board-formed concrete with a brass line, MOONLIGHT's deck
+  edge, for the user to overrule at the sample bay.
+- **The collar's top is the drum's top, 67** (the user: "The drum's top, 67"), not about 130. **The collar meets the
+  drum** on all three towers (the director's call, from b1's and b3's surveys). The rig's columns stand inside the
+  collar band.
+- **Item 13's trusses:** none exist on main; the roof spines replaced them (answer 127). The spines land in their shoes
+  on the collar's face, and megacolumns pass inside the collar.
+- **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
+  level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
+- **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
+  each tower, behind a glass rail with planters, its lift stop moved up to it (answers 96 to 107 kept).
+- **The sky floors are empty shells until item 17** (the user: "Empty shells, interiors next"): floor, glazing, ceiling
+  and the lift stop, with today's bars, sofas and telescopes removed. Item 17 furnishes them.
+- **The director's calls:**
+  - GUST's seal is centred at 2,925, clear of its sky floor's glazing.
+  - NEEDLE's drum-side fin springs from the collar's top, with the roof's skin cut round it.
+  - NEEDLE's entrance is one door on its east face beside the fin.
+  - NEEDLE's finial top is 3,333, and today's mast goes.
+  - The slots are 14 wide with a 12-stud lattice cell.
+
 ## Checks
 
 - The plan checks (seoul_plan ALL PASS) and the walkability of every lobby, the concourse joint and the plaza.
