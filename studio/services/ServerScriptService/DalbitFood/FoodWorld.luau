@@ -3,11 +3,12 @@
 -- Food module shares. At FoodWorld.new: Workspace.<Eat.WorkspaceFolder> made fresh with Grills, Tables, Tablets and
 -- Settings (the live setting's pieces, each table's under its key), the remote Remotes.<Eat.RemoteGrill> (made when
 -- missing) and the events ServerStorage.<Eat.ServerFolder>.<Table.MealEvent> and <Table.GiftEvent> (made fresh),
--- and FoodNames.EVENT.Order (OrderPlaced, made fresh).
+-- and FoodNames.EVENT.Order (OrderPlaced) and FoodNames.EVENT.Perfect (PerfectPiece), made fresh.
 --
 --   FoodWorld.new(m) -> World   m: { Kit, Tables, TableItems, MenuServer, shared (ReplicatedStorage.DalbitFood) }
 --   World.grillsRoot, tablesRoot, tabletsRoot, settingsRoot   the folders under Workspace.<Eat.WorkspaceFolder>
---   World.remotes, grillRemote, mealEvent, giftEvent, orderEvent (fires player, tableKey when an order is accepted)
+--   World.remotes, grillRemote, mealEvent, giftEvent, orderEvent (fires player, tableKey when an order is accepted),
+--       perfectEvent (fires player for a perfectly grilled piece)
 --   World.rng                    the runtime's Random
 --   World.now()                  grill time, workspace:GetServerTimeNow() (the clients decode by it)
 --   World.planOf(v)              plan (x, y, z) of a world point (Kit.world's axes)
@@ -41,6 +42,7 @@ export type World = {
 	mealEvent: Inst,
 	giftEvent: Inst,
 	orderEvent: Inst,
+	perfectEvent: Inst,
 	rng: any,
 	now: () -> number,
 	planOf: (v: any) -> (number, number, number),
@@ -109,6 +111,7 @@ function FoodWorld.new(m: any): World
 	local serverFolder = folder(ServerStorage, E.ServerFolder)
 	local mealEvent, giftEvent = event(serverFolder, T.MealEvent), event(serverFolder, T.GiftEvent)
 	local orderEvent = event(serverFolder, FoodNames.EVENT.Order)
+	local perfectEvent = event(serverFolder, FoodNames.EVENT.Perfect)
 
 	local function keyFolder(parent: Inst, key: string): Inst
 		local plane = Tables.plane(key)
@@ -137,6 +140,7 @@ function FoodWorld.new(m: any): World
 		mealEvent = mealEvent,
 		giftEvent = giftEvent,
 		orderEvent = orderEvent,
+		perfectEvent = perfectEvent,
 		rng = Random.new(),
 		now = function(): number
 			return workspace:GetServerTimeNow()
