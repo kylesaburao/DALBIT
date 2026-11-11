@@ -30,7 +30,10 @@
 --                                 Left (the plain clock-out). It calls Decks' stopped, so the bound stopped handler runs
 --                                 inside it (a handler that unseats must guard its own re-entry)
 --   DeckHooks.job(player) -> boolean   one JOB (Verb.Decks: its Job MOON and tracksPlayed) through Work's done, which also
---                                 restarts the idle clock; false off a line chip's shift
+--                                 restarts the idle clock; false off a line chip's shift or for a player who may not work the
+--                                 role (a guest without the DJ unlock earns nothing, and a Completed unseat ends as Left)
+--   DeckHooks.busy(player) -> boolean   the DJ's idle clock restarted, nothing paid (the mixer calls it each tick a deck is
+--                                 on air with the DJ in reach); false off a line chip's shift
 --   DeckHooks.active(player) -> boolean   on a line chip's shift (the hall's; ECLIPSE's deck is not these calls')
 --   DeckHooks.may(player, role) -> boolean   WorkAccess's role lock: a player who may not work the role earns nothing
 -- The hall claim (the binding system's; Work.server and Decks read it):
@@ -56,6 +59,7 @@ export type WorkSeam = {
 	seat: (player: Player, chipId: string, retireNpc: boolean) -> boolean,
 	unseat: (player: Player, line: string?, outcome: Outcome) -> (),
 	job: (player: Player) -> boolean,
+	busy: (player: Player) -> boolean,
 	active: (player: Player) -> boolean,
 	may: (player: Player, role: string) -> boolean,
 }
@@ -191,6 +195,11 @@ end
 function DeckHooks.job(player: Player): boolean
 	local w = seam("job")
 	return w ~= nil and w.job(player)
+end
+
+function DeckHooks.busy(player: Player): boolean
+	local w = seam("busy")
+	return w ~= nil and w.busy(player)
 end
 
 function DeckHooks.active(player: Player): boolean
