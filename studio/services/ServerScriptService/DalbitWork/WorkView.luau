@@ -5,7 +5,7 @@
 -- State's JSON: { open, chips = [{ id, state, lock? (the lock key when the player's roles don't open it) }], locks = [{ key,
 -- moon, robux, pass }] (the UNLOCK rows), shift = { chip, since (server time), rank? (the rank word) } or nil, line (a passing line: Idle, NoGuest, an
 -- Assign failure, FULL for a refused clock-in) or nil, job = Jobs.view or nil, host = WorkHost's view or nil, deck =
--- Decks.view or nil (with its own line: a refused press's word) }. Assembled by ReplicatedStorage.DalbitWork.WorkViewRules. A State is sent when its JSON differs from the one last sent; a Ready request (or a new character)
+-- Decks.view or nil (with its own line: a refused press's word) }. Assembled by ReplicatedStorage.DalbitWork.WorkViewRules. A State is sent when its JSON differs from the one last sent (a build or encode that throws sends nothing and warns once per error); a Ready request (or a new character)
 -- clears what was last sent, so it goes again whole.
 --
 --   WorkView.new(ctx) -> View   ctx: { state, jobs, decks, host, access (WorkAccess), event (the State RemoteEvent), say }
@@ -71,7 +71,13 @@ function WorkView.new(ctx: Ctx): View
 			return
 		end
 		local seat = WorkState.seatOf(state, player)
-		local ok, json = pcall(HttpService.JSONEncode, HttpService, build(player))
+		local built, view = pcall(build, player)
+		if not built then
+			local text = tostring(view)
+			ctx.say("build:" .. text, "DalbitWork.WorkView: building the State of " .. player.Name .. ": " .. text)
+			return
+		end
+		local ok, json = pcall(HttpService.JSONEncode, HttpService, view)
 		if not ok then
 			ctx.say(
 				"encode:" .. player.Name,
