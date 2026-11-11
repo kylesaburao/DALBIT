@@ -12,7 +12,8 @@
 -- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut).
 -- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
 -- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks). The decks' hooks for
--- another system (the MIX minigame) are DeckHooks'.
+-- another system (the MIX minigame) are DeckHooks'. TablesideHooks gets the shift question of the food side (a player holds a
+-- shift seat).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitWork.Work. Mirror of
 -- studio/services/ServerScriptService/DalbitWork/Work.server.luau in the project folder.
 local Players = game:GetService("Players")
@@ -35,6 +36,7 @@ local Decks = require("./Decks")
 local FrontJobs = require("./FrontJobs")
 local JobStations = require("./JobStations")
 local Jobs = require("./Jobs")
+local TablesideHooks = require("./TablesideHooks")
 local Uniform = require("./Uniform")
 local WorkAccess = require("./WorkAccess")
 local WorkClocks = require("./WorkClocks")
@@ -55,6 +57,7 @@ type StaffBusT = typeof(require(ServerScriptService.DalbitNpcs.StaffBus))
 type FoodBusT = typeof(require(ServerScriptService.DalbitNpcs.FoodBus))
 type ServiceT = typeof(require(ServerScriptService.DalbitNpcs.Service))
 type KitchenT = typeof(require(ServerScriptService.DalbitNpcs.Kitchen))
+type TableJobsT = typeof(require(ServerScriptService.DalbitNpcs.TableJobs))
 type GarmentsT = typeof(require(ServerScriptService.DalbitNpcs.Garments))
 type HouseLookDataT = typeof(require(ServerScriptService.DalbitNpcs.HouseLookData))
 type MenuDataT = typeof(require(ReplicatedStorage.DalbitFood.MenuData))
@@ -105,7 +108,7 @@ end
 -- the hooks: the food's Tables and Setting, found when they appear
 local hooks: JobStations.Hooks = { tables = nil, setting = nil }
 WorkWatch.at(scope, W.Hooks.Tables, function(m)
-	hooks.tables = WorkWatch.module(m, { "partOf", "anchorOf" }, say)
+	hooks.tables = WorkWatch.module(m, { "partOf", "anchorOf", "all" }, say)
 end)
 WorkWatch.at(scope, W.Hooks.Setting, function(m)
 	hooks.setting = WorkWatch.module(m, { "numberOf" }, say)
@@ -200,6 +203,7 @@ local jobs = Jobs.new({
 	StaffBus = StaffBus,
 	Service = require(npcs:WaitForChild(WorkPaths.Npc.Service)) :: ServiceT,
 	KitchenModule = require(npcs:WaitForChild(WorkPaths.Npc.Kitchen)) :: KitchenT,
+	tableParty = (require(npcs:WaitForChild(WorkPaths.Npc.TableJobs)) :: TableJobsT).party,
 	menu = menu,
 	held = function()
 		local held: { [string]: boolean } = {}
@@ -233,6 +237,10 @@ local decks = Decks.new({
 	stopped = DeckHooks.stopped,
 })
 scope:add(DeckHooks.attach(decks))
+-- the food side asks whether a player holds a shift seat (a staff player at a table has no meal)
+scope:add(TablesideHooks.attachOnShift(function(player: Player): boolean
+	return state.book.shifts[player] ~= nil
+end))
 local host = WorkHost.new({ W = W, state = state, numberOf = jobs.numberOf, push = push, say = say, scope = scope })
 local uniform = Uniform.new({
 	W = W,

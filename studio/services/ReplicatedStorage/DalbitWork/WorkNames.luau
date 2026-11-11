@@ -11,9 +11,10 @@
 --   WorkNames.Kind     the job kinds of the NPC job queue (Service.KINDS; Kit.Npc.JobRoles has a key for each)
 --   WorkNames.Verb     the prompts a chip's player is offered (WorkConfig.Verbs has an entry for each)
 --   WorkNames.Offer    the verbs of an offered prompt (JobRules.offers): the Verb names, plus Step (a cook step) and
---                      Deliver (the tray at its table)
+--                      Deliver (the tray at its table), and TABLESIDE GRILL's Grill, Turn, Take and GrillDone (the job
+--                      card's DONE, sent as a Do press)
 --   WorkNames.DeckChange why the zone's track changed (JobRules.djPays)
---   WorkNames.OfferId  string.format patterns of the prompts' ids that carry the ticket (and the step)
+--   WorkNames.OfferId  string.format patterns of the prompts' ids that carry the ticket (and the step), or a grill table's key
 --   WorkNames.Look     how a mixed drink came out
 --   WorkNames.Prefix   the prefixes of WorkConfig.Client's per-name keys the HUDs read as attributes
 local WorkNames = table.freeze({
@@ -48,7 +49,14 @@ local WorkNames = table.freeze({
 	-- the roster role a seat chip (a chip no NPC entry stands behind) works as, the profile's Dj ladder
 	Role = table.freeze({ Dj = "Dj" }),
 	Refusal = table.freeze({ Shift = "shift", Full = "full", Role = "role" }),
-	Kind = table.freeze({ Order = "Order", Cook = "Cook", Plate = "Plate", Lift = "Lift", Carry = "Carry" }),
+	Kind = table.freeze({
+		Order = "Order",
+		Cook = "Cook",
+		Plate = "Plate",
+		Lift = "Lift",
+		Carry = "Carry",
+		GrillFor = "GrillFor",
+	}),
 	Verb = table.freeze({
 		Cook = "Cook",
 		Plate = "Plate",
@@ -67,6 +75,7 @@ local WorkNames = table.freeze({
 		SeatVip = "SeatVip",
 		PourTower = "PourTower",
 		Drop = "Drop",
+		Grill = "Grill",
 	}),
 	-- why the zone's track changed, as the decks tell JobRules.djPays: only a NEXT that played pays
 	DeckChange = table.freeze({ Next = "Next", Skip = "Skip", Natural = "Natural", Staff = "Staff" }),
@@ -85,8 +94,19 @@ local WorkNames = table.freeze({
 		Welcome = "Welcome",
 		SeatVip = "SeatVip",
 		PourTower = "PourTower",
+		Grill = "Grill",
+		Turn = "Turn",
+		Take = "Take",
+		GrillDone = "GrillDone",
 	}),
-	OfferId = table.freeze({ Step = "Step:%s:%d", Deliver = "Deliver:%s" }),
+	OfferId = table.freeze({
+		Step = "Step:%s:%d",
+		Deliver = "Deliver:%s",
+		Grill = "Grill:%s",
+		Turn = "Turn:%s",
+		Take = "Take:%s",
+		GrillDone = "GrillDone:%s",
+	}),
 	Look = table.freeze({ Right = "Right", Off = "Off", Cloudy = "Cloudy" }),
 	Prefix = table.freeze({
 		Group = "Group_",
