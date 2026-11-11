@@ -168,10 +168,14 @@ pub fn is_kit_file(path: &str) -> bool {
     KIT_FILES.contains(&path)
 }
 
-/// Whether `path` isn't walked for reads (`NOT_WALKED`): shared infrastructure but build_mock_test, Kit's files and
-/// the plan.
+/// Whether `path` isn't walked for reads (`NOT_WALKED`): shared infrastructure but build_mock_test, Kit's files, the
+/// plan, and the process scripts, whose reads are the tools they drive (land.sh names the gate, the show generator and
+/// whole folders), not the inputs of a suite that names or loads them.
 pub fn is_not_walked(path: &str) -> bool {
-    (is_full_suite_file(path) && path != BUILD_MOCK_FILE) || is_kit_file(path) || path == PLAN_FILE
+    (is_full_suite_file(path) && path != BUILD_MOCK_FILE)
+        || is_kit_file(path)
+        || path == PLAN_FILE
+        || PROCESS_SCRIPTS.contains(&path)
 }
 
 /// True for a path under DASH_TOOLS, whose own suites check it.

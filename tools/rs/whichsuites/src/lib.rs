@@ -66,7 +66,9 @@
 //! The process scripts (PROCESS_SCRIPTS and PROCESS_CRATES: land.sh, places.sh, machine_lock.py, hold.py and the
 //! run_suites and which_suites tools with the hold's Rust form) never ask for the full suite: a change to one lists its
 //! own tests (the suites whose test file reads it directly) and the smoke run, a few fast suites through run_suites,
-//! one per runner kind, each the kind's suite with the fewest closure files ([`process`]).
+//! one per runner kind, each the kind's suite with the fewest closure files ([`process`]). A process script counts as
+//! read but isn't walked: what it reads is what it drives (land.sh names the gate, the show generator and whole
+//! folders), not an input of a suite that names or loads it.
 //!
 //! The Rust tools under RUST_TOOLS_PREFIX are checked by RUST_CHECK (fmt, clippy, test), never by run_suites: a path
 //! there lists no suite (but a process tool's smoke run) and gives no full-suite reason, and a diff touching one prints
