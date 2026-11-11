@@ -123,6 +123,20 @@ def check_face_plane():
     return on == 0, f"no bracket face on the pier face's plane ({on})"
 
 
+def check_laps():
+    """Catches two parts of a set that lap (arm into plate) sharing a face plane on the same side, which would
+    z-fight (the faces here are axis-aligned, so a shared plane is an equal bound)."""
+    shared = 0
+    for parts in SETS:
+        bs = [bounds(i) for i in parts]
+        for k, a in enumerate(bs):
+            for b in bs[k + 1:]:
+                if overlap(a, b, TOL) and any(abs(a[side][ax] - b[side][ax]) < TOL for side in (0, 1)
+                                              for ax in range(3)):
+                    shared += 1
+    return shared == 0, f"lapping parts share no face plane ({shared})"
+
+
 def check_floating():
     """Catches a part not tied to the pier through the set (the pier is y >= 0: its stone)."""
     loose = 0
@@ -153,8 +167,8 @@ def check_turned():
 
 
 def main():
-    results = [KIT_RESULT, check_count(), check_reach(), check_apart(), check_face_plane(), check_floating(),
-               check_turned()]
+    results = [KIT_RESULT, check_count(), check_reach(), check_apart(), check_face_plane(), check_laps(),
+               check_floating(), check_turned()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

@@ -77,6 +77,7 @@ class Solid:
         row = rows.part(index)
         self.index = index
         self.finish = row[F_FIELD["finish"]]
+        self.shape = row[F_FIELD["shape"]]
         self.component = rows.decoded()[SR.KEY_META][row[F_FIELD["meta"]] - 1][COMPONENT_COL]
         self.centre = (row[F_FIELD["cx"]], row[F_FIELD["cy"]], row[F_FIELD["cz"]])
         self.axes = TR.axes(row[F_FIELD["yaw"]], row[F_FIELD["pitch"]], row[F_FIELD["roll"]])
@@ -212,8 +213,9 @@ def check_ring(solids, sources, outer, label):
 
 
 def check_top(solids, outline, label):
-    """Catches a deck that isn't flat at z1, or anything standing on the walkable top along a run (the terrace's
-    COLLAR_PROUD), sampled at each edge's middle from the outer face to the stone behind."""
+    """Catches a deck that isn't flat at z1, or anything standing on the walkable top where the eave doesn't lift
+    (the terrace's COLLAR_PROUD), sampled at the middle of each edge with a level run (longer than two BAND_LIFT_RUN)
+    from just inside the outer face to the stone behind."""
     deck = [s for s in solids if s.component == C.COMPONENT_DECK]
     tops = {round(s.hi[2], 6) for s in deck}
     head = Z1 - V.BAND_H
@@ -222,10 +224,12 @@ def check_top(solids, outline, label):
     blocked = 0
     for i in range(n):
         a, b = outline[i], outline[(i + 1) % n]
+        if math.dist(a, b) <= 2 * V.BAND_LIFT_RUN:
+            continue
         nrm = F.edge_normal(a, b)
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        for k in range(1, 10):
-            d = V.COLLAR_PROUD * k / 10
+        for k in range(0, 10):
+            d = CLEAR + (V.COLLAR_PROUD - 2 * CLEAR) * k / 9
             col = box_solid((mid[0] - nrm[0] * d, mid[1] - nrm[1] * d, Z1 + V.BAND_H / 2 + TOUCH),
                             ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (TOUCH, TOUCH, V.BAND_H / 2))
             blocked += sum(1 for s in solids if near(s, col, 0) and gap(s, col) < -TOL)
@@ -251,6 +255,21 @@ def check_floating(solids):
     ok = len(grounded) == len(stone) and loose == []
     return ok, (f"stone tied to the street ({len(grounded)} of {len(stone)}), every other part on it "
                 f"({len(loose)} loose)")
+
+
+def check_eave_laps(solids, label):
+    """Catches two eave boxes that lap (at a corner or a turned joint) sharing their top or bottom plane, which would
+    z-fight on the soffit or the top; and anything under the street."""
+    boxes = [s for s in solids if s.component == C.COMPONENT_EAVE and s.shape == SR.SHAPE_BOX]
+    shared = 0
+    for k, a in enumerate(boxes):
+        for b in boxes[k + 1:]:
+            if near(a, b, 0) and gap(a, b) < -TOL and (abs(a.lo[2] - b.lo[2]) < C.SET - TOL
+                                                       or abs(a.hi[2] - b.hi[2]) < C.SET - TOL):
+                shared += 1
+    under = sum(1 for s in solids if s.lo[2] < Z0 - TOL)
+    return shared == 0 and under == 0, (f"{label}: lapping eave boxes share no plane ({shared}), {under} under the "
+                                        f"street")
 
 
 def check_x_planes():
@@ -362,7 +381,8 @@ def lip_report():
 
 def main():
     results = [check_rhythm(), check_outline(), check_faces(), check_top(SOLIDS, OUT.outline, "plain"),
-               check_floating(SOLIDS), check_x_planes(), check_holes(), check_openings(), check_bad_holes(),
+               check_floating(SOLIDS), check_eave_laps(SOLIDS, "plain"), check_eave_laps(W_SOLIDS, "wrapped"),
+               check_x_planes(), check_holes(), check_openings(), check_bad_holes(),
                check_eave_line(), check_wrap_outline(),
                check_ring(SOLIDS, (SHAFT,), OUT.outline, "plain"),
                check_ring(W_SOLIDS, (SHAFT, WRAP), W_OUT.outline, "wrapped"),
@@ -376,7 +396,7 @@ def main():
         comps[s.component] = comps.get(s.component, 0) + 1
     print(f"parts: {len(OUT.parts)} for a {SIZE_W:g} x {SIZE_D:g} base chamfered {CHAMFER:g}, {Z0:g} to {Z1:g}: "
           + ", ".join(f"{k} {v}" for k, v in sorted(comps.items())) + f"; lip in over the deck at most "
-          f"{lip_report():.2f} near the vertices")
+          f"{lip_report():.2f} where it lifts (usable width there {V.COLLAR_PROUD - lip_report():.2f})")
     print("ALL PASS" if bad == 0 else f"{bad} FAILED")
     return 1 if bad else 0
 
