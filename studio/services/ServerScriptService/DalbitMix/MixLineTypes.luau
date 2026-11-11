@@ -65,6 +65,7 @@ export type Ctx = {
 	heldDeck: string?,
 	result: MixLineView.Result?,
 	notices: { [number]: MixLineView.Result },
+	sets: { [number]: MixLineView.Result }, -- a finished turn's set word by player, until its endsAt
 }
 
 return {}

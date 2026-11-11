@@ -196,6 +196,24 @@ test("a refusal's words show as a row of their own", function()
 	expect(same(words(row), { Words.Unlock }), "notice row wrong")
 end)
 
+test(
+	"a finished set shows its word with REJOIN LINE sending JoinLine, only while the player is out of the line, and goes at its end",
+	function()
+		local ends = NOW + MixConfig.Line.CallUpSeconds
+		local m = mine({ [M.SetWord] = Words.GoodSet, [M.SetWordEndsAt] = ends })
+		local row = rowOf(MixLineView.model(strip({}), m, NOW, true), RowId.Set)
+		expect(same(words(row), { Words.GoodSet, Words.RejoinLine, MixLineView.clock(ends - NOW) }), "set row wrong")
+		local rejoin = buttonOf(row, Verb.JoinLine)
+		expect(rejoin ~= nil and rejoin.role == PartRole.Primary, "REJOIN LINE must be the primary button")
+		local back = mine({ [M.SetWord] = Words.SetDone, [M.SetWordEndsAt] = ends, [M.State] = LineState.Waiting })
+		expect(
+			buttonOf(rowOf(MixLineView.model(strip({}), back, NOW, true), RowId.Set), Verb.JoinLine) == nil,
+			"REJOIN offered to a player already in line"
+		)
+		expect(rowOf(MixLineView.model(strip({}), m, ends, true), RowId.Set) == nil, "an ended set word stayed")
+	end
+)
+
 test("a stranger with nothing to say gets no rows", function()
 	expect(#MixLineView.model(strip({}), STRANGER, NOW, true).rows == 0, "rows drawn for nothing")
 end)

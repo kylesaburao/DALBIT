@@ -16,7 +16,7 @@
 --   MixLineView.clock(secondsLeft) -> "0:24"   whole seconds, rounded up
 --   MixLineView.model(strip, mine, now, inHall) -> Model   the rows to draw: Strip (the hall's one row while a player DJs or a result
 --       shows, only while inHall), Line (the waiting place with LEAVE DJ LINE, or the call-up with TAKE THE DECKS), Invite (B2B WITH
---       <NAME> with ACCEPT and DECLINE), Notice (a refusal's words). Each part is Text (dim or not) or Button (a MixNames.Verb the
+--       <NAME> with ACCEPT and DECLINE), Set (the finished turn's GREAT SET, GOOD SET or SET DONE, with REJOIN LINE for a player not in the line), Notice (a refusal's words). Each part is Text (dim or not) or Button (a MixNames.Verb the
 --       press sends, a PartRole). refreshAt is the server time the words next change (a clock's next second or an expiry), nil when
 --       they never do on their own.
 -- Types: Strip, Mine, Result, Part, Row, Model. Names: RowId, PartKind, PartRole.
@@ -45,6 +45,8 @@ export type Mine = {
 	invite: string?, -- the host's name, while a B2B invite is pending for the player
 	inviteEndsAt: number?,
 	notice: string?, -- a refusal's words (UNLOCK), set by the caller
+	setWord: string?, -- GREAT SET, GOOD SET or SET DONE after a completed turn, set by the caller
+	setWordEndsAt: number?,
 }
 export type Part = { kind: string, text: string, dim: boolean, verb: string?, role: string? }
 export type Row = { id: string, parts: { Part } }
@@ -59,7 +61,7 @@ local WORDS: { [string]: string } = table.freeze({
 	[Action.None] = "",
 })
 
-local RowId = table.freeze({ Strip = "Strip", Line = "Line", Invite = "Invite", Notice = "Notice" })
+local RowId = table.freeze({ Strip = "Strip", Line = "Line", Invite = "Invite", Notice = "Notice", Set = "Set" })
 local PartKind = table.freeze({ Text = "Text", Button = "Button" })
 local PartRole = table.freeze({ Primary = "Primary", Secondary = "Secondary", Danger = "Danger" })
 local Format = table.freeze({ Question = "%s?" })
@@ -139,6 +141,8 @@ function MixLineView.mine(line: Line, id: number, now: number, nameOf: (number) 
 		invite = nil,
 		inviteEndsAt = nil,
 		notice = nil,
+		setWord = nil,
+		setWordEndsAt = nil,
 	}
 	if entry ~= nil and entry.calledAt ~= nil then
 		mine.calledEndsAt = entry.calledAt + MixConfig.Line.CallUpSeconds
@@ -205,6 +209,8 @@ function MixLineView.mineOf(get: (string) -> unknown): Mine
 		invite = str(get, M.Invite),
 		inviteEndsAt = num(get, M.InviteEndsAt),
 		notice = str(get, M.Notice),
+		setWord = str(get, M.SetWord),
+		setWordEndsAt = num(get, M.SetWordEndsAt),
 	}
 end
 
@@ -315,11 +321,26 @@ local function inviteRow(mine: Mine, now: number): Draft?
 	return d
 end
 
+local function setRow(mine: Mine, now: number): Draft?
+	local word = mine.setWord
+	if word == nil or not running(mine.setWordEndsAt, now) then
+		return nil
+	end
+	local d = draft()
+	add(d, text(word, false))
+	if mine.state == nil then
+		add(d, button(Words.RejoinLine, MixNames.Verb.JoinLine, PartRole.Primary))
+	end
+	addClock(d, mine.setWordEndsAt, now)
+	return d
+end
+
 function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolean): Model
 	local drafts: { { id: string, draft: Draft? } } = {
 		{ id = RowId.Strip, draft = if inHall then stripRow(strip, mine, now) else nil },
 		{ id = RowId.Line, draft = lineRow(mine, now) },
 		{ id = RowId.Invite, draft = inviteRow(mine, now) },
+		{ id = RowId.Set, draft = setRow(mine, now) },
 		{
 			id = RowId.Notice,
 			draft = if mine.notice ~= nil then { parts = { text(mine.notice, false) }, changes = {} } else nil,

@@ -6,17 +6,22 @@
 -- button is a HudChips chip in the Lit ring (the LED), a PRIMARY one also filled, a DANGER one in the danger ring with its words
 -- still Led. A row is rebuilt only when its shape (its parts' kinds and verbs) changes; otherwise only the words change, so a
 -- clock ticking never replaces a button under a press. The stack scales with the HUD (SettingsRules.scale) and hides while it
--- has no rows. Its instances and connections are the scope's.
+-- has no rows. It stands centred, or in the strip left of an open edge panel (GoalsPillRules.centreX, as the FIRST NIGHT pill
+-- does), moved again when the panel's box, the stack or the screen changes. Its instances and connections are the scope's.
 --
 --   MixLineHudView.new(playerGui, deps, scope) -> View
 --     deps.send(verb)    a button's MixNames.Verb was pressed
 --     deps.danger        the DANGER ring's colour, nil when Kit.Display has none (the ring then stays the LED's)
+--     deps.player, deps.edgeOpen, deps.edgeBox   the local player and the attribute names (Kit.Display.EdgeOpenAttribute and
+--                        EdgeBoxAttribute) of the open edge panel and its published box
 --   View.render(model)   draw a MixLineView.Model; a second render replaces the first
 -- Types: View, Deps.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MixLineHudView. Mirror of studio/player/client/MixLineHudView.luau in the
 -- project folder.
 local MixLineView = require("../DalbitMix/MixLineView")
 local Scope = require("../DalbitShared/Scope")
+local EdgeBox = require("./EdgeBox")
+local GoalsPillRules = require("./GoalsPillRules")
 local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
 local HudNames = require("./HudNames")
@@ -24,7 +29,7 @@ local HudText = require("./HudText")
 local SettingsRules = require("./SettingsRules")
 local TopStack = require("./TopStack")
 
-export type Deps = { send: (verb: string) -> (), danger: Color3? }
+export type Deps = { send: (verb: string) -> (), danger: Color3?, player: Player, edgeOpen: string, edgeBox: string }
 export type View = { render: (model: MixLineView.Model) -> () }
 
 type Handle = { label: TextLabel?, chip: HudChips.Chip? }
@@ -32,6 +37,7 @@ type Built = { frame: Frame, shape: string, handles: { Handle } }
 
 local NAME = table.freeze({ Gui = "MixLineHud", Stack = "Stack", Row = "Row", Part = "Part" })
 local SHAPE_SEPARATOR = ","
+local SIZE_PROPERTY, SCALE_PROPERTY = "AbsoluteSize", "Scale"
 local N = HudLook.Name
 local PartKind, PartRole = MixLineView.PartKind, MixLineView.PartRole
 
@@ -143,7 +149,7 @@ local function destroy(built: Built)
 	built.frame:Destroy()
 end
 
-local function newStack(scope: Scope.Scope): Frame
+local function newStack(scope: Scope.Scope): (Frame, UIScale)
 	local stack = Instance.new("Frame")
 	stack.Name = NAME.Stack
 	stack.BackgroundTransparency = 1
@@ -176,7 +182,7 @@ local function newStack(scope: Scope.Scope): Frame
 	if camera ~= nil then
 		scope:add(camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale))
 	end
-	return stack
+	return stack, scale
 end
 
 function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope): View
@@ -185,8 +191,35 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	local stack = newStack(scope)
+	local stack, scale = newStack(scope)
 	stack.Parent = gui
+	local function panelLeft(): number?
+		local open = deps.player:GetAttribute(deps.edgeOpen)
+		if type(open) ~= "string" then
+			return nil
+		end
+		local box = EdgeBox.read(deps.player, EdgeBox.name(deps.edgeBox, open), gui.AbsolutePosition)
+		return if box ~= nil then box.x else nil
+	end
+	local place: GoalsPillRules.Place = {
+		ScreenMargin = HudLook.number(N.ScreenMargin),
+		ButtonGap = HudLook.number(N.ButtonGap),
+	}
+	local function centre()
+		local x = GoalsPillRules.centreX(gui.AbsoluteSize.X, stack.AbsoluteSize.X, panelLeft(), scale.Scale, place)
+		local p = stack.Position
+		if p.X.Scale ~= 0 or p.X.Offset ~= x then
+			stack.Position = UDim2.new(0, x, p.Y.Scale, p.Y.Offset)
+		end
+	end
+	scope:add(stack:GetPropertyChangedSignal(SIZE_PROPERTY):Connect(centre))
+	scope:add(gui:GetPropertyChangedSignal(SIZE_PROPERTY):Connect(centre))
+	scope:add(scale:GetPropertyChangedSignal(SCALE_PROPERTY):Connect(centre))
+	scope:add(deps.player.AttributeChanged:Connect(function(attribute: string)
+		if attribute == deps.edgeOpen or EdgeBox.isName(deps.edgeBox, attribute) then
+			centre()
+		end
+	end))
 	local built: { [string]: Built } = {}
 	scope:add(TopStack.claim(TopStack.Slot.Dj, stack))
 	scope:add(function()
@@ -222,6 +255,7 @@ function MixLineHudView.new(playerGui: Instance, deps: Deps, scope: Scope.Scope)
 			end
 		end
 		stack.Visible = #model.rows > 0
+		centre()
 	end
 	return view
 end
