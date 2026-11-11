@@ -42,6 +42,8 @@ ProfileKinds.Kind = table.freeze({
 	Gifted = "Gifted",
 	GiftReceived = "GiftReceived",
 	Refund = "Refund",
+	Owed = "Owed",
+	OwedSent = "OwedSent",
 	Pack = "Pack",
 	Premium = "Premium",
 	Moment = "Moment",
@@ -77,6 +79,8 @@ ProfileKinds.Silent = table.freeze({
 	[K.MomentDone] = true,
 	[K.Moment] = true,
 	[K.Section] = true,
+	[K.Owed] = true,
+	[K.OwedSent] = true,
 })
 
 return table.freeze(ProfileKinds)
