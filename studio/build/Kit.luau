@@ -10027,26 +10027,26 @@ Kit.PhotoMode = {
 	-- frozen) with a BloomEffect only where Bloom* is set: Brightness, Contrast and Saturation as Roblox's effect takes
 	-- them, Tint a Color3. Order places a look's chip in its row. Published as child Configurations of PhotoMode.
 	Filters = {
-		Film = { Text = "FILM", Order = 1, Brightness = 0, Contrast = 0.12, Saturation = -0.15,
+		Film = { Chip = "FILM", Order = 1, Brightness = 0, Contrast = 0.12, Saturation = -0.15,
 			Tint = Color3.fromRGB(255, 244, 228) },
-		Noir = { Text = "NOIR", Order = 2, Brightness = -0.02, Contrast = 0.3, Saturation = -1,
+		Noir = { Chip = "NOIR", Order = 2, Brightness = -0.02, Contrast = 0.3, Saturation = -1,
 			Tint = Color3.fromRGB(255, 255, 255) },
-		NeonNight = { Text = "NEON NIGHT", Order = 3, Brightness = -0.05, Contrast = 0.18, Saturation = 0.4,
+		NeonNight = { Chip = "NEON NIGHT", Order = 3, Brightness = -0.05, Contrast = 0.18, Saturation = 0.4,
 			Tint = Color3.fromRGB(214, 190, 255), BloomIntensity = 0.5, BloomSize = 28, BloomThreshold = 0.9 },
-		WarmHanji = { Text = "WARM HANJI", Order = 4, Brightness = 0.05, Contrast = -0.02, Saturation = -0.05,
+		WarmHanji = { Chip = "WARM HANJI", Order = 4, Brightness = 0.05, Contrast = -0.02, Saturation = -0.05,
 			Tint = Color3.fromRGB(255, 236, 206) },
-		CityCyan = { Text = "CITY CYAN", Order = 5, Brightness = -0.02, Contrast = 0.1, Saturation = 0.1,
+		CityCyan = { Chip = "CITY CYAN", Order = 5, Brightness = -0.02, Contrast = 0.1, Saturation = 0.1,
 			Tint = Color3.fromRGB(190, 236, 255) },
-		SoftGlow = { Text = "SOFT GLOW", Order = 6, Brightness = 0.04, Contrast = -0.1, Saturation = 0.05,
+		SoftGlow = { Chip = "SOFT GLOW", Order = 6, Brightness = 0.04, Contrast = -0.1, Saturation = 0.05,
 			Tint = Color3.fromRGB(255, 246, 250), BloomIntensity = 0.6, BloomSize = 36, BloomThreshold = 0.7 },
 	},
 	-- the frames, screen overlays kept in the shot: Frames/UIStroke/UICorner, sized in shares of the screen (the
 	-- Frame* values below), never images. Keys are PhotoNames.Frame's.
 	Frames = {
-		Photocard = { Text = "PHOTOCARD", Order = 1 },
-		Filmstrip = { Text = "FILMSTRIP", Order = 2 },
-		Instant = { Text = "INSTANT", Order = 3 },
-		BlackBorder = { Text = "BLACK BORDER", Order = 4 },
+		Photocard = { Chip = "PHOTOCARD", Order = 1 },
+		Filmstrip = { Chip = "FILMSTRIP", Order = 2 },
+		Instant = { Chip = "INSTANT", Order = 3 },
+		BlackBorder = { Chip = "BLACK BORDER", Order = 4 },
 	},
 	FrameInk = Color3.fromRGB(8, 8, 10),      -- a strip, a border: near black
 	FramePaper = Color3.fromRGB(244, 240, 232), -- a card's edge, an instant print's border

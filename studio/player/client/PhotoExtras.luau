@@ -65,7 +65,7 @@ export type Extras = {
 }
 
 -- an entry of Filters or Frames: Look's values and its chip's words
-type Entry = PhotoExtrasRules.Look & { Text: string }
+type Entry = PhotoExtrasRules.Look & { Chip: string }
 
 -- one entry from its child Configuration's attributes
 local function entryOf(child: Instance): Entry
@@ -73,7 +73,7 @@ local function entryOf(child: Instance): Entry
 		return child:GetAttribute(name)
 	end
 	return {
-		Text = attr(LOOK.Text),
+		Chip = attr(LOOK.Chip),
 		Order = attr(LOOK.Order),
 		Brightness = attr(LOOK.Brightness),
 		Contrast = attr(LOOK.Contrast),
@@ -356,7 +356,7 @@ function PhotoExtras.new(ctx: Context): Extras
 
 	local filterRow = newRow(cfg(A.FilterText), ctx.firstOrder)
 	for i, id in PhotoExtrasRules.ordered(orders(filters)) do
-		filterChips[id] = newChip(filterRow, filters[id].Text, i, function()
+		filterChips[id] = newChip(filterRow, filters[id].Chip, i, function()
 			filter = PhotoExtrasRules.pick(filter, id)
 		end)
 	end
@@ -364,7 +364,7 @@ function PhotoExtras.new(ctx: Context): Extras
 	local frameCount = 0
 	for i, id in PhotoExtrasRules.ordered(orders(frames)) do
 		frameCount = i
-		frameChips[id] = newChip(frameRow, frames[id].Text, i, function()
+		frameChips[id] = newChip(frameRow, frames[id].Chip, i, function()
 			frame = PhotoExtrasRules.pick(frame, id)
 		end)
 	end
