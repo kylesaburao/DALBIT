@@ -1,7 +1,8 @@
 --!strict
 -- The roles' jobs as rules (6c-design.md decisions 8-11): a ticket's cook method and its steps, a step's check, the
 -- pass's plates and rail, and a drink's mix and how it looks. Pure Luau on plain values, no game access; its only
--- require is WorkNames, so the offline tests drive it (studio/services/ReplicatedStorage/DalbitWork/tests/jobs.luau).
+-- requires are WorkNames and WorkConfig (types only), so the offline tests drive it
+-- (studio/services/ReplicatedStorage/DalbitWork/tests/jobs.luau).
 -- ModuleScript at ReplicatedStorage.DalbitWork.JobRules.
 --
 -- config is WorkConfig's (Cook, Bar, Verbs); menu maps an item key to its menu class (MenuData's items); food is Kit.Food
@@ -49,6 +50,7 @@
 --                                           -- order: plates { { id, dish } } shuffled (JobRules.plates), tickets
 --                                           -- { { id, dish, table?, key? } } in order, picked, called (a list of ids)
 -- Types: Ticket, Menu, Progress, Job, Offer, AtPlaces, OfferState, Extra, Card, Plate, RailTicket, PassCard.
+local WorkConfig = require("./WorkConfig")
 local WorkNames = require("./WorkNames")
 
 local Kind, Verb, OfferName, OfferId = WorkNames.Kind, WorkNames.Verb, WorkNames.Offer, WorkNames.OfferId
@@ -91,17 +93,8 @@ export type Card = {
 export type Plate = { id: number, dish: string? }
 export type RailTicket = { id: number, dish: string?, table: number?, key: string? }
 export type PassCard = { plates: { Plate }, tickets: { RailTicket }, picked: number?, called: { number } }
-type CookConfig = {
-	Cook: {
-		Methods: { [string]: { station: string, steps: { string } } },
-		Holds: { [string]: number },
-		Items: { [string]: string },
-		Classes: { [string]: string },
-	},
-}
-type BarConfig = {
-	Bar: { Recipes: { [string]: { taps: { string }, method: string, ordered: boolean? } } },
-}
+type CookConfig = { Cook: WorkConfig.CookSection }
+type BarConfig = { Bar: WorkConfig.BarSection }
 type Food = { Kitchen: { Classes: { [string]: { cook: number? } } }, Table: { KitchenClass: { [string]: string } } }
 
 local function sortedKeys(t: { [string]: any }): { string }

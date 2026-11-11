@@ -1,0 +1,199 @@
+--!strict
+-- The WORK server (phase 6c2; docs/detail-notes/6c/6c2-plan.md; 6c-design.md decisions 1-15): player shifts. Thin wiring over the
+-- modules beside it: the config (ReplicatedStorage.DalbitWork.WorkConfig, built here once from Kit and Plan), the state
+-- (WorkState), the remotes (WorkRemotes), the time clocks (WorkClocks), clocking in and out (WorkShifts), the uniforms
+-- (Uniform), the jobs (Jobs), the DJ's decks (Decks), the host desk's hooks (WorkHost), each player's State (WorkView) and the
+-- requests (WorkRequests). The rules are ReplicatedStorage.DalbitWork's WorkRules, JobRules, DeckRules and WorkArgs.
+--
+-- Every WorkConfig.Tick: each shift's move and the idle clock-out, the uniforms, the jobs and decks stepped, and each
+-- player's State sent when its JSON changed. Shift times are the server clock (workspace:GetServerTimeNow()), the queue's
+-- Life's (os.clock()). Destroying this script clocks every player out and removes what it made.
+-- The profile's seam: the BindableEvent ServerStorage.<Client.Folder>.<Client.Event> carries (player,
+-- WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil) and (player, ClockOut).
+-- Hooks found by a nil-safe watch, none needed: the host desk (WorkHost), the food's Tables and Setting (the jobs' tables)
+-- and the music's Playlists (the decks).
+-- Script (RunContext Legacy) at ServerScriptService.DalbitWork.Work. Mirror of
+-- studio/services/ServerScriptService/DalbitWork/Work.server.luau in the project folder.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local PlaceNames = require(ReplicatedStorage.DalbitShared.PlaceNames)
+local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
+local Scope = require(ReplicatedStorage.DalbitShared.Scope)
+local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
+local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
+local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
+local Decks = require("./Decks")
+local JobStations = require("./JobStations")
+local Jobs = require("./Jobs")
+local Uniform = require("./Uniform")
+local WorkClocks = require("./WorkClocks")
+local WorkHost = require("./WorkHost")
+local WorkPaths = require("./WorkPaths")
+local WorkRemotes = require("./WorkRemotes")
+local WorkRequests = require("./WorkRequests")
+local WorkShifts = require("./WorkShifts")
+local WorkState = require("./WorkState")
+local WorkView = require("./WorkView")
+local WorkWatch = require("./WorkWatch")
+
+type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
+type CatalogueT = typeof(require(ServerStorage.DalbitBuild.Catalogue))
+type StaffBusT = typeof(require(ServerScriptService.DalbitNpcs.StaffBus))
+type FoodBusT = typeof(require(ServerScriptService.DalbitNpcs.FoodBus))
+type ServiceT = typeof(require(ServerScriptService.DalbitNpcs.Service))
+type KitchenT = typeof(require(ServerScriptService.DalbitNpcs.Kitchen))
+type GarmentsT = typeof(require(ServerScriptService.DalbitNpcs.Garments))
+type HouseLookDataT = typeof(require(ServerScriptService.DalbitNpcs.HouseLookData))
+type MenuDataT = typeof(require(ReplicatedStorage.DalbitFood.MenuData))
+type ProfilePartsT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileParts))
+
+local say = SayOnce.new(warn)
+local scope = Scope.new()
+
+local build = ServerStorage:WaitForChild(PlaceNames.Build)
+local Kit = require(build:WaitForChild(PlaceNames.Kit)) :: KitT
+local Plan = require(build:WaitForChild(PlaceNames.Plan)) :: PlanT
+local Catalogue = require(build:WaitForChild(PlaceNames.Catalogue)) :: CatalogueT
+local npcs = ServerScriptService:WaitForChild(WorkPaths.Npcs)
+local StaffBus = require(npcs:WaitForChild(WorkPaths.Npc.StaffBus)) :: StaffBusT
+local FoodBus = require(npcs:WaitForChild(WorkPaths.Npc.FoodBus)) :: FoodBusT
+local MenuData = require(ReplicatedStorage:WaitForChild(WorkPaths.Food):WaitForChild(WorkPaths.MenuData)) :: MenuDataT
+local ProfileParts =
+	require(ReplicatedStorage:WaitForChild(WorkPaths.Profile):WaitForChild(WorkPaths.ProfileParts)) :: ProfilePartsT
+
+local W = WorkConfig.build(Kit :: WorkConfig.KitView, Plan)
+local chips, leftOut = WorkRules.chips(W, Kit.Npc.Staff)
+for _, id in leftOut do
+	warn("DalbitWork: chip " .. id .. " has no roster entry in Kit.Npc.Staff, so it is left out")
+end
+local state = WorkState.new(W, chips)
+local remotes = WorkRemotes.make(W, chips, scope)
+
+-- a job finished: its stat and MOON through the profile's seam, the idle clock restarted
+local function done(player: Player, verb: string)
+	local shift = state.book.shifts[player]
+	if shift ~= nil then
+		WorkRules.jobDone(shift, workspace:GetServerTimeNow())
+		remotes.shift:Fire(player, WorkNames.ShiftEvent.Job, WorkRules.stat(W, verb))
+	end
+end
+
+local view: WorkView.View? = nil
+local function push(player: Player)
+	if view ~= nil then
+		view.push(player)
+	end
+end
+
+-- the hooks: the food's Tables and Setting, found when they appear
+local hooks: JobStations.Hooks = { tables = nil, setting = nil }
+WorkWatch.at(scope, W.Hooks.Tables, function(m)
+	hooks.tables = WorkWatch.module(m, { "partOf", "anchorOf" }, say)
+end)
+WorkWatch.at(scope, W.Hooks.Setting, function(m)
+	hooks.setting = WorkWatch.module(m, { "numberOf" }, say)
+end)
+
+local menu: { [string]: string } = {}
+for _, item in MenuData.items do
+	menu[item.key] = item.class
+end
+
+local jobs = Jobs.new({
+	Kit = Kit,
+	Plan = Plan,
+	W = W,
+	hooks = hooks,
+	say = say,
+	kitchen = function()
+		return FoodBus.kitchen
+	end,
+	StaffBus = StaffBus,
+	Service = require(npcs:WaitForChild(WorkPaths.Npc.Service)) :: ServiceT,
+	KitchenModule = require(npcs:WaitForChild(WorkPaths.Npc.Kitchen)) :: KitchenT,
+	menu = menu,
+	held = function()
+		local held: { [string]: boolean } = {}
+		for _, s in state.book.shifts do
+			held[s.name] = true
+		end
+		return held
+	end,
+	done = done,
+})
+local decks = Decks.new({ W = W, Kit = Kit, done = done, push = push, say = say, scope = scope })
+local host = WorkHost.new({ W = W, state = state, numberOf = jobs.numberOf, push = push, say = say, scope = scope })
+local uniform = Uniform.new({
+	W = W,
+	Kit = Kit,
+	Catalogue = Catalogue,
+	Garments = require(npcs:WaitForChild(WorkPaths.Npc.Garments)) :: GarmentsT,
+	HouseLookData = require(npcs:WaitForChild(WorkPaths.Npc.HouseLookData)) :: HouseLookDataT,
+	ProfileParts = ProfileParts,
+	say = say,
+})
+local views = WorkView.new({ state = state, jobs = jobs, decks = decks, host = host, event = remotes.state, say = say })
+view = views
+local shifts = WorkShifts.new({
+	state = state,
+	roster = Kit.Npc.Staff,
+	staffBus = StaffBus,
+	jobs = jobs,
+	decks = decks,
+	uniform = uniform,
+	host = host,
+	view = views,
+	event = remotes.shift,
+	say = say,
+})
+WorkRequests.new({
+	state = state,
+	request = remotes.request,
+	shifts = shifts,
+	jobs = jobs,
+	decks = decks,
+	host = host,
+	view = views,
+	done = done,
+	say = say,
+	scope = scope,
+})
+WorkClocks.build({
+	W = W,
+	Kit = Kit,
+	Plan = Plan,
+	scope = scope,
+	onPress = function(player: Player)
+		WorkState.seatOf(state, player).open = true
+		push(player)
+	end,
+})
+
+-- the shift pass: idle clock-outs, the uniforms, the jobs' holds and cover, the decks, each State
+task.spawn(function()
+	while state.alive do
+		shifts.pass()
+		local ok: boolean, err: unknown = pcall(jobs.step, os.clock())
+		if not ok then
+			say("jobs", "DalbitWork: the jobs' step: " .. tostring(err))
+		end
+		ok, err = pcall(decks.step)
+		if not ok then
+			say("decks", "DalbitWork: the decks' step: " .. tostring(err))
+		end
+		views.pushAll()
+		task.wait(W.Tick)
+	end
+end)
+
+script.Destroying:Connect(function()
+	state.alive = false
+	shifts.destroy()
+	host.release()
+	uniform.destroy()
+	decks.destroy()
+	scope:clean()
+end)

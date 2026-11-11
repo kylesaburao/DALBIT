@@ -1,0 +1,75 @@
+--!strict
+-- JobTypes: the types a clocked-in player's jobs share (Jobs, JobOffers, JobPress): the player's record, the NPC queue's
+-- jobs and tickets as Jobs reads them, the modules of other systems it calls, and the environment the three share. Types
+-- only (an empty table at run time). ModuleScript at ServerScriptService.DalbitWork.JobTypes.
+--
+--   Job, Ticket, Kitchen  Service's job, Kitchen's ticket and the kitchen record (FoodBus.kitchen: q the queue); loose,
+--                         the npc modules own their fields
+--   PlayerJob             a clocked-in player's record: the chip, the roster entry, its verbs, role, zones and places,
+--                         the job in hand (job, ticket, cook, mix), when it was last stepped, the passing line and the
+--                         last mixed drink (result)
+--   Ctx                   what Work passes Jobs.new
+--   Env                   the shared environment: ctx, the stations, the menu, the players, the called trays and the npc
+--                         modules (Service, Kitchen)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
+local JobStations = require("./JobStations")
+
+type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
+
+export type Job = { [string]: any }
+export type Ticket = { [string]: any }
+export type Kitchen = { q: { jobs: { Job } }, [string]: any }
+export type Mix = { drink: string? }
+export type Result = { dish: string?, look: string?, table: number?, untilAt: number }
+export type PlayerJob = {
+	player: Player,
+	chip: WorkConfig.Chip,
+	entry: { name: string, role: string, zones: { string }?, runner: boolean? }?,
+	verbs: { [string]: boolean },
+	role: string?,
+	zones: { [string]: boolean }?,
+	counter: Vector3?,
+	pickup: Vector3?,
+	desk: Vector3?,
+	job: Job?,
+	ticket: number?,
+	cook: { method: string, i: number }?,
+	mix: Mix?,
+	steppedAt: number,
+	line: string?,
+	lineAt: number,
+	result: Result?,
+	picked: number?,
+}
+export type StaffBusApi = {
+	postOf: ((name: string) -> (Vector3?, Vector3?))?,
+	liftLoad: (() -> Vector3?)?,
+	unload: ((ticketId: number) -> ())?,
+	greet: ((taker: any) -> number?)?,
+}
+export type Ctx = {
+	Kit: KitT,
+	Plan: PlanT,
+	W: WorkConfig.Config,
+	hooks: JobStations.Hooks,
+	say: (reason: string, message: string) -> (),
+	kitchen: () -> Kitchen?,
+	StaffBus: StaffBusApi,
+	Service: any,
+	KitchenModule: any,
+	menu: { [string]: string },
+	held: () -> { [string]: boolean },
+	done: (player: Player, verb: string) -> (),
+}
+export type Env = {
+	ctx: Ctx,
+	stations: JobStations.Stations,
+	players: { [Player]: PlayerJob },
+	called: { [number]: number },
+}
+
+return {}
