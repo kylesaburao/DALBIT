@@ -183,6 +183,23 @@ local ITEMS: { [string]: Entry } = {
 			centre = { x = -0.0007, y = -0.1405, z = -0.0397 },
 		},
 	},
+	["moon_halo"] = {
+		{
+			name = "HaloGlass",
+			maps = {},
+			want = { "color", "metalness", "roughness" },
+			size = { x = 1, y = 0.02, z = 1 },
+			centre = { x = 0, y = 0.3, z = 0 },
+		},
+		{
+			name = "HaloGlow",
+			maps = {},
+			want = {},
+			size = { x = 0.93, y = 0.1361, z = 0.93 },
+			centre = { x = 0, y = 0.3556, z = 0 },
+			glow = "LitTip",
+		},
+	},
 	["neon_fan"] = {
 		{
 			name = "FanFrame",
