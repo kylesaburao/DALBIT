@@ -96,6 +96,23 @@ def _joint_quad(ctx: Any, fm: F.Form, centre: F.Point2, bearing: float) -> Any:
                            shaft_a=a, shaft_b=b, z0=S.COLLAR_Z0, z1=S.COLLAR_TOP)
 
 
+EXPORTS: list[str] = []   # the exporter modules asked for their face cuts, in order
+
+
+def _tie_cut() -> tuple[F.Point2, F.Point2, float, float]:
+    """A fake exported cut, as a plain (a, b, z0, z1): on the drum-side face above the collar, clear of its fin."""
+    mid = P.face_point(CENTRE, BEARING, S.FIN_DRUM, S.COLLAR_TOP)
+    y = mid[1] + S.FIN_THICK
+    return ((mid[0], y), (mid[0], y + S.FIN_THICK / 2), S.COLLAR_TOP, S.COLLAR_TOP + S.FIN_THICK)
+
+
+def _exporter(stem: str) -> Any:
+    def face_cuts(ctx: Any) -> dict[str, list[Any]]:
+        EXPORTS.append(stem)
+        return {S.TOWER_KEY: [_tie_cut()]}
+    return face_cuts
+
+
 def install() -> None:
     N.SKN.skin = _recorder("skin", _skin_out)
     N.BR.brackets = _recorder("brackets")
@@ -108,6 +125,7 @@ def install() -> None:
     N.SEAL.seal = _recorder("seal")
     N.F.place_on_pad = _place_on_pad
     N.joint_quad = _joint_quad
+    N._exporter = _exporter
 
 
 def of(name: str) -> list[dict[str, Any]]:
@@ -390,6 +408,20 @@ def check_terrace() -> None:
     check(P.lift_side(SimpleNamespace(root=ROOT), CENTRE) == 1, "the lift hall opens toward +x (east of the drum)")
 
 
+def check_exports() -> None:
+    """Catches base_spec calling an exporter (the exporters read it: a cycle), or spec leaving their cuts out: spec is
+    base_spec plus each exporter's face cuts for NEEDLE (the tie's as ties, the roof seat's as shoes)."""
+    ctx = SimpleNamespace(root=ROOT)
+    EXPORTS.clear()
+    base = N.base_spec(ctx)
+    check(EXPORTS == [], "base_spec asks no exporter for its cuts (asked %s)" % EXPORTS)
+    full = N.spec(ctx)
+    stems = [stem for stem, _ in N.EXPORTERS]
+    extra = [c for c in full.cuts if c not in base.cuts]
+    check(EXPORTS == stems and len(extra) == len(stems) and all((c.a, c.b, c.z0, c.z1) == _tie_cut() for c in extra),
+          "spec adds each exporter's cut to base_spec's (asked %s, %d added)" % (EXPORTS, len(extra)))
+
+
 def check_order() -> None:
     """Catches add() calling the pieces out of kit.md's composition order."""
     seen: list[str] = []
@@ -420,6 +452,7 @@ def main() -> int:
     check_order()
     check_sections(out)
     check_terrace()
+    check_exports()
     check_add()
     failed = 0
     for ok, msg in results:
