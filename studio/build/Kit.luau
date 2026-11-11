@@ -12184,6 +12184,10 @@ Kit.SeoulTowerKit = {
 	-- junction
 	JUNCTION_INSET = 30, -- brief 60 item 15: the junction shell this far inside the block below
 	JUNCTION_BAY = 70, -- b1: the junction glazing's bay, near its 68 clear height, so each X accent runs at about 45 degrees
+	-- planter
+	SHRUBS = 3, -- brief 42 answer 71's planted ledge (a count): shrubs in each row, evenly along it
+	SHRUB_W = 2, -- brief 42 answer 71's planted ledge: a shrub's side
+	SHRUB_H = 3, -- brief 42 answer 71's planted ledge: a shrub's height, low against the guard-tall planter
 }
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a

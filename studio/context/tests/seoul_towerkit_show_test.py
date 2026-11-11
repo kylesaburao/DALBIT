@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Sequence
 
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
@@ -170,7 +170,8 @@ def check_section() -> tuple[bool, str]:
             return False, "part %d is %r wide, %r deep, depth axis %r" % (i, width, depth, y)
         back = TR.sub(c, TR.scale(y, depth / 2))
         side = attr(b, i, SR.ATTR_SHOW_SAMPLE) - 1      # sample k runs along side k - 1 (from vertex 0)
-        off = TR.dot(TR.sub(back, (*poly[side], EAVE_Z)), (*F.edge_normal(poly[side], poly[(side + 1) % len(poly)]), 0.0))
+        out = F.edge_normal(poly[side], poly[(side + 1) % len(poly)])
+        off = TR.dot(TR.sub(back, (*poly[side], EAVE_Z)), (*out, 0.0))
         if off > TOL or off < -V.ACCENT_LINE_T:
             return False, "part %d's back face %.6f off its side" % (i, off)
     return True, "%r across, %r deep, back on the surface" % (V.ACCENT_LINE_W, V.ACCENT_LINE_T)
@@ -272,7 +273,9 @@ def _faces(b: Built, i: int):
 
 def _clip(poly: list[tuple[float, float]], a: tuple[float, float], b: tuple[float, float]):
     out = []
-    side: Callable[[tuple[float, float]], float] = lambda p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    def side(p: tuple[float, float]) -> float:
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+
     for k in range(len(poly)):
         p, q = poly[k], poly[(k + 1) % len(poly)]
         sp, sq = side(p), side(q)

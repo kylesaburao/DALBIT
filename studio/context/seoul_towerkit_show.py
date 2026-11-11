@@ -23,9 +23,9 @@ API
         clockwise, as Runs' sample order wants), through `runs` (a ShowRuns for the tower); a polyline whose last
         point is within CLOSE_TOL of its first is a ring (the repeated node dropped), else a path. Returns the run id,
         house.<TowerKey>.<role>.NNN. Where the line turns at a node, both segments stop short of it (corner_trim) so
-        they touch without overlapping: no two of its parts share a face plane over any area. Raises ValueError on a role outside
-        seoul_towerkit_values.SHOW_ROLES, a plain Runs (it would draw Tower white), a sink writing to another
-        RowWriter than runs, or a polyline too short for its topology (a path under 2 nodes, a ring under 3).
+        they touch without overlapping: no two of its parts share a face plane over any area. Raises ValueError on
+        a role outside seoul_towerkit_values.SHOW_ROLES, a plain Runs (it would draw Tower white), a sink writing to
+        another RowWriter than runs, or a polyline too short for its topology (a path under 2 nodes, a ring under 3).
     show(sink, runs, lines, outline) -> list[str]: every polyline of each role in lines ({role: [polyline]}), roles
         in SHOW_ROLES order, each role's polylines in a stable geometric order so run numbering NNN is deterministic:
         rings first, by their lowest z bottom up (ties by their centroid's angle, below); then paths, by their first

@@ -3,7 +3,7 @@
 kit's pieces and the three tower modules (seoul_tower_gust, seoul_tower_needle, seoul_tower_skygate) read, each
 defined once here. Pure Python 3, stdlib plus the owners it reads from.
 
-Units: plan studs; z is above the street. Counts (PIER_SLOTS, EAVE_SEGS, BRACKET_TIERS) are ints; NIGHT_DARK_SHARE is
+Units: plan studs; z is above the street. Counts (PIER_SLOTS, EAVE_SEGS, BRACKET_TIERS, SHRUBS) are ints; NIGHT_DARK_SHARE is
 a share of slots (0..1).
 
 What it owns
@@ -12,17 +12,20 @@ What it owns
   EAVE_SEGS, EDGE_BRONZE_H, EDGE_BRONZE_D, BAND_LINE_H, BAND_LINE_SET, BRACKET_TIERS, BRACKET_STEP, BRACKET_TIER_H,
   LATTICE_CELL, SCREEN_SET, FRAME_W, NIGHT_PANEL_H, NIGHT_DARK_SHARE, SEAL_SIZE, SEAL_DEPTH,
   SEAL_RELIEF, SEAL_FRAME_W,
-  ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, CROWN_ROOF_PROJ, COLLAR_PROUD, JUNCTION_INSET, JUNCTION_BAY.
+  ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, CROWN_ROOF_PROJ, COLLAR_PROUD, JUNCTION_INSET,
+  JUNCTION_BAY, SHRUBS, SHRUB_W, SHRUB_H.
   KIT_NAMES lists them; INT_NAMES the counts among them.
 - Sizes shared by meaning, read from their owners rather than restated: LATTICE_BAR (the stadium's louvre blade,
   seoul_stadium_wall_dims.LOUVRE_T); ACCENT_LINE_W, ACCENT_LINE_T (the cool-white line's breadth and proudness, the
   stadium wall's line, seoul_stadium_wall_lines.LINE_W, LINE_T); GLOW_LINE_W, GLOW_LINE_T (the warm line under a band,
-  the roof's edge light, seoul_roof_dims.EDGE_LIGHT_W, EDGE_LIGHT_T). All already studs.
+  the roof's edge light, seoul_roof_dims.EDGE_LIGHT_W, EDGE_LIGHT_T); PLANTER_H (a planter's height, the house's
+  guard height: Plan.BALUSTRADE_H, through context_plan's P); LAWN_INSET, LAWN_H (a planter's lawn in from the
+  stone's edge, and its height: context_plan.DETAIL's lawn). All already studs.
 - The finish keys (seoul_rows finish keys). The five K: entries are named Kit.SeoulTowers.Finish placeholders, so a
   colour the user settles drops into Kit with no code change: STONE (the tower stone), BAND (the band), ACCENT (the
   cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block). WHITE
   is the towers' existing Tower white (K:SeoulTowers.TowerWhite), the seal's steady strokes. The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass, the band's recessed line), OAK, GLASS, DARK_SCREEN (a
-  dark slot's screen, P:Hood).
+  dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE (P:Foliage), a planter's lawn and shrubs.
 - The piece names (PIECE_*, PIECES): a Sink counts parts per piece and refuses any other name.
 - The lattice patterns (PATTERN_BITSAL for GUST, PATTERN_AJASAL for NEEDLE, PATTERN_TTEULSAL for SKY GATE; PATTERNS).
 - The tower keys (TOWER_NEEDLE, TOWER_GUST, TOWER_SKYGATE; TOWER_KEYS) and Korean names (HANGUL), from
@@ -70,7 +73,7 @@ def kit_int(name: str) -> int:
 
 
 # ---------------------------------------------------------------------------------------------------- sizes (Kit)
-INT_NAMES = ("PIER_SLOTS", "EAVE_SEGS", "BRACKET_TIERS")
+INT_NAMES = ("PIER_SLOTS", "EAVE_SEGS", "BRACKET_TIERS", "SHRUBS")
 KIT_NAMES = (
     "GLASS_SET", "PIER_SLOTS", "SLOT_W",
     "BAND_H", "BAND_PROUD", "BAND_LIFT", "BAND_LIFT_RUN", "BAND_TIP", "EAVE_SEGS", "EDGE_BRONZE_H", "EDGE_BRONZE_D",
@@ -80,6 +83,7 @@ KIT_NAMES = (
     "SEAL_SIZE", "SEAL_DEPTH", "SEAL_RELIEF", "SEAL_FRAME_W",
     "ROOF_STONE_T", "ROOF_STONE_PROJ", "ROOF_LIFT", "ROOF_LIFT_RUN", "ROOF_TIP", "CROWN_ROOF_PROJ",
     "COLLAR_PROUD", "JUNCTION_INSET", "JUNCTION_BAY",
+    "SHRUBS", "SHRUB_W", "SHRUB_H",
 )
 
 # form and rhythm
@@ -124,6 +128,10 @@ COLLAR_PROUD = kit("COLLAR_PROUD")
 # junction
 JUNCTION_INSET = kit("JUNCTION_INSET")
 JUNCTION_BAY = kit("JUNCTION_BAY")
+# planter
+SHRUBS = kit_int("SHRUBS")
+SHRUB_W = kit("SHRUB_W")
+SHRUB_H = kit("SHRUB_H")
 
 # ---------------------------------------------------------------------------------------------------- sizes (owners)
 LATTICE_BAR = WD.LOUVRE_T          # the lattice's bar section: the stadium's louvre blade
@@ -134,6 +142,11 @@ GLOW_LINE_T = RD.EDGE_LIGHT_T
 # the slot's pane and its glow and back panels (b1's skin), read from their owners
 GLASS_T = SC.kit_number("Detail", "GLASS_T")      # a slot's pane: the house's glass (Kit.Detail.GLASS_T)
 SCREEN_PANEL_T = TV.DETAIL["floor"]["lit_t"]      # a slot's glow panels and back: the city's lit panel
+
+# a planter's layers (seoul_towerkit_planter), read from their owners
+PLANTER_H = TV.CP["P"]["BALUSTRADE_H"]            # the planter stands a guard's height: its edge is the guard
+LAWN_INSET = TV.DETAIL["lawn"]["inset"]           # the house's lawns: in from the edge
+LAWN_H = TV.DETAIL["lawn"]["h"]                   # and their height
 
 CHUNK_CAP = TV.CHUNK_CAP           # parts a chunk model holds at most
 MIN_SIZE = TV.MIN_SIZE             # the smallest part side
@@ -153,7 +166,9 @@ BAND_LINE = SR.FINISH_PALETTE + "Brass"
 OAK = SR.FINISH_PALETTE + "Oak"
 GLASS = SR.FINISH_PALETTE + "Glass"
 DARK_SCREEN = SR.FINISH_PALETTE + "Hood"
-FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, WHITE, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN)
+LAWN = SR.FINISH_PALETTE + "Lawn"
+FOLIAGE = SR.FINISH_PALETTE + "Foliage"
+FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, WHITE, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN, LAWN, FOLIAGE)
 
 # ---------------------------------------------------------------------------------------------------- pieces
 PIECE_BAND = "band"
@@ -169,8 +184,9 @@ PIECE_CROWN = "crown"
 PIECE_COLLAR = "collar"
 PIECE_JUNCTION = "junction"
 PIECE_SHOW = "show"
+PIECE_PLANTER = "planter"
 PIECES = (PIECE_BAND, PIECE_EAVE, PIECE_CAP, PIECE_BRACKET, PIECE_SLOT, PIECE_LATTICE, PIECE_SEAL, PIECE_FIN,
-          PIECE_ROOFSTONE, PIECE_CROWN, PIECE_COLLAR, PIECE_JUNCTION, PIECE_SHOW)
+          PIECE_ROOFSTONE, PIECE_CROWN, PIECE_COLLAR, PIECE_JUNCTION, PIECE_SHOW, PIECE_PLANTER)
 
 # ---------------------------------------------------------------------------------------------------- patterns
 PATTERN_BITSAL = "bitsal"         # GUST: the diagonal lattice
