@@ -17,7 +17,10 @@ API
         (seoul_towers_rows.member)
     triangle(piece, a, b, c, thickness, *, finish, meta, flags="", inside=None) -> [wedge, wedge]
         (seoul_towers_rows.triangle)
+    right_triangle(piece, corner, a, b, thickness, *, finish, meta, flags="", inside=None) -> wedge
+        (seoul_towers_rows.right_triangle)
     name(part, name); attr(part, name, value): the writer's.
+    tally(piece, n): counts n parts written outside the chunks (show runs' own models) in counts().
     counts() -> {piece: parts}: parts written per piece (a copy).
     chunks() -> [Models index]: the chunk models opened, in order.
     `piece` is one of seoul_towerkit_values.PIECES; any other name raises ValueError.
@@ -71,6 +74,13 @@ class Sink:
         self._in_chunk += n
         self._counts[piece] = self._counts.get(piece, 0) + n
 
+    def tally(self, piece: str, n: int) -> None:
+        """Counts n parts of `piece` written outside the sink's chunk models (a show run's own model), so counts()
+        covers them; opens no chunk."""
+        if n < 0:
+            raise ValueError("seoul_towerkit_sink.Sink.tally: negative count %r for %r" % (n, piece))
+        self._counts[piece] = self._counts.get(piece, 0) + n
+
     def counts(self) -> dict[str, int]:
         return dict(self._counts)
 
@@ -121,6 +131,16 @@ class Sink:
                            inside=inside)
         self._wrote(piece, TRIANGLE_PARTS)
         return parts
+
+    def right_triangle(self, piece: str, corner: F.Point3, a: F.Point3, b: F.Point3, thickness: float, *,
+                       finish: str, meta: int, flags: str = "", inside: Optional[F.Point3] = None) -> int:
+        """seoul_towers_rows.right_triangle through the sink: one wedge, the right angle at corner (its leg and
+        squareness limits are that function's)."""
+        model = self._chunk(piece, 1)
+        part = TR.right_triangle(self.rows, corner, a, b, thickness, finish=finish, meta=meta, flags=flags,
+                                 model=model, inside=inside)
+        self._wrote(piece, 1)
+        return part
 
     def name(self, part: int, name: str) -> int:
         return self.rows.name(part, name)
