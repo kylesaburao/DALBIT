@@ -4656,6 +4656,14 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
    are unaffected); every new structural piece uses it. Anything that
    opens or moves stays unlocked: the lift door leaves on every floor
    (they open: section 22), the cars, the taxis, the signal lamps.
+   Inside Workspace.DalbitSeoul every part is locked but what gives
+   light and the planting (Studio's hover selects the top Model above an
+   unlocked part, so one outlines the whole district; the user,
+   2026-11-11): Below's lift and swing door leaves, signs, seats and
+   monitors lock, a fixture's housing and a sound carrier lock, and lit
+   screens, lenses, strips, exit signs and plants stay editable. Each Seoul
+   section's lock table refuses a part without its flag
+   (seoul_towerkit_values, seoul_below_locks, seoul_production_locks).
    studio/gates/locks.luau runs with the snapshot gates. A hand edit to
    structure goes back into render_plan.py or the Kit, or a rebuild undoes
    it (docs/TOOLING.md, "Structural lock").
