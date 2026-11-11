@@ -38,6 +38,7 @@ LEG_Z = 2500.0                # two side-by-side rings at one height (SKY GATE's
 LEG_GAP = 200.0               # the legs' rings this far either side of the centre in plan
 LEG_WD = (100.0, 80.0)
 PATH_SPANS = ((0.0, 600.0), (700.0, 1300.0))   # each chamfer's two stacked paths (separate blocks), bottom first
+CHAMFER_SHORT = 47.0          # studs: SKY GATE's shortest chamfer line on the brief 60 plan
 PREFIX = "Show"
 _P = {c: i for i, c in enumerate(SR.FIELDS[SR.KEY_PARTS])}
 
@@ -203,14 +204,14 @@ def check_path_proud() -> tuple[bool, str]:
     b, poly = Built(), outline()
     line = chamfer_paths(poly, F.chamfered(CENTRE, FOOT_WD[0], FOOT_WD[1], CHAMFER, TURN))[0]
     rid = SH.show_line(b.sink, b.runs, V.SHOW_CHAMFER, line)
-    (i,) = b.run_parts(rid)
-    c, _, (y, depth), _ = frame(b, i)
     p, n = line[0]
-    front, back = TR.dot(TR.sub(c, p), n) + depth / 2, TR.dot(TR.sub(c, p), n) - depth / 2
-    if b.runs.domains[0]["topology"] != SRUN.TOPOLOGY_PATH or abs(back) > TOL or \
-            abs(front - V.ACCENT_LINE_T) > TOL:
-        return False, "path %r: back %.6f, front %.6f off the surface" % (b.runs.domains[0], back, front)
-    return True, "a path, back on the face, front %r proud" % V.ACCENT_LINE_T
+    for i in b.run_parts(rid):
+        c, _, (y, depth), _ = frame(b, i)
+        front, back = TR.dot(TR.sub(c, p), n) + depth / 2, TR.dot(TR.sub(c, p), n) - depth / 2
+        if b.runs.domains[0]["topology"] != SRUN.TOPOLOGY_PATH or abs(back) > TOL or \
+                abs(front - V.ACCENT_LINE_T) > TOL:
+            return False, "path %r: back %.6f, front %.6f off the surface" % (b.runs.domains[0], back, front)
+    return True, "a path, each strip's back on the face, front %r proud" % V.ACCENT_LINE_T
 
 
 # ---------------------------------------------------------------------------------------------------- show's order
@@ -252,10 +253,38 @@ def check_show_order() -> tuple[bool, str]:
             return False, "run %r where %s.%03d was due" % (rid, role, numbers[role])
         first = b.run_parts(rid)[0]
         a, z = ends(b, first)
-        node_a, node_b = line[0][0], line[1][0]
+        nodes = SH.chamfer_nodes(line) if role == V.SHOW_CHAMFER else line
+        node_a, node_b = nodes[0][0], nodes[1][0]
         if max(math.dist(a, node_a), math.dist(z, node_b)) > V.ACCENT_LINE_T:
             return False, "%s's first segment %r..%r isn't its line's %r..%r" % (rid, a, z, node_a, node_b)
     return len(ids) == len(want), "%d runs in geometric order" % len(ids)
+
+
+def check_chamfer_samples() -> tuple[bool, str]:
+    """Catches a chamfer line drawn as one strip (one sample, dark through a gap mask) instead of the samples its
+    length gives (ceil(length / CHAMFER_SAMPLE), equal strips, one sample each, one run a line), a strip off the line,
+    or an eave ring's samples changed by it (one a corner span, as check_ring_topology)."""
+    poly = outline()
+    p, n = chamfer_paths(poly, F.chamfered(CENTRE, FOOT_WD[0], FOOT_WD[1], CHAMFER, TURN))[0][0]
+    for length in (CHAMFER_SHORT, 2 * SH.CHAMFER_SAMPLE, PATH_SPANS[0][1] - PATH_SPANS[0][0]):
+        b = Built()
+        top = (p[0], p[1], p[2] + length)
+        rid = SH.show_line(b.sink, b.runs, V.SHOW_CHAMFER, [(p, n), (top, n)])
+        want = max(1, math.ceil(length / SH.CHAMFER_SAMPLE - TOL))
+        dom, parts = b.runs.domains, b.run_parts(rid)
+        if len(dom) != 1 or dom[0]["sampleCount"] != want or len(parts) != want or b.sink.counts() != {
+                V.PIECE_SHOW: want}:
+            return False, "a %r stud chamfer line: %r, %d parts, counts %r; want %d samples" % (
+                length, dom, len(parts), b.sink.counts(), want)
+        spans = [ends(b, i) for i in parts]
+        if any(abs(math.dist(a, z) - length / want) > TOL or abs(a[2] - (p[2] + k * length / want)) > TOL
+               for k, (a, z) in enumerate(spans)):
+            return False, "a %r stud chamfer line's strips %r aren't %d equal spans up it" % (length, spans, want)
+    b, rid, _ = eave_build()
+    if b.runs.domains[0]["sampleCount"] != len(poly):
+        return False, "the eave ring's samples %r, want one a span (%d)" % (b.runs.domains[0], len(poly))
+    return True, "chamfer lines sampled by length (%r studs a strip), the eave ring a sample a span" \
+        % SH.CHAMFER_SAMPLE
 
 
 def check_samples() -> tuple[bool, str]:
@@ -359,7 +388,7 @@ def check_refusals() -> tuple[bool, str]:
 
 
 CHECKS = (check_ids_and_domains, check_ring_topology, check_open_ring, check_strip_meets, check_section, check_path_proud,
-          check_show_order, check_samples, check_no_coplanar, check_refusals)
+          check_show_order, check_chamfer_samples, check_samples, check_no_coplanar, check_refusals)
 
 
 def main() -> int:
