@@ -15,7 +15,7 @@ The hall's playlist, shuffled by the server.
 
 | Name | Store link | Length | Where it plays |
 |---|---|---|---|
-| Deep Hotel Lobby (DistroKid) | https://create.roblox.com/store/asset/125586394550795 | 134 s | Hall DJ playlist |
+| Terrace After Dark (Soulful Mix) (DistroKid, Deep Vocallo) | https://create.roblox.com/store/asset/105297737079379 | 256 s | Hall DJ playlist |
 | Smooth Horizon (DistroKid, Aura Veraz) | https://create.roblox.com/store/asset/129946272187651 | 191 s | Hall DJ playlist |
 | Afterhours Vibe (DistroKid, Aura Veraz) | https://create.roblox.com/store/asset/136675939357510 | 180 s | Hall DJ playlist |
 | Serenity Bay (DistroKid, Chillout Lounge Music) | https://create.roblox.com/store/asset/102043756780351 | 255 s | Hall DJ playlist |
