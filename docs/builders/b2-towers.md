@@ -142,3 +142,9 @@ their branches merge.
   1230.0-1246.5) or 10 at each end. Fix in seoul_towers_terrace_plan._trees: one even spacing in TREE_MIN..TREE_MAX
   (TREE_STEP first), door 1 midway between two trees, reject a spacing that puts an interior tree on a corner or in a
   lane; only end trees may drop. The walk fix is in seoul_towers_terrace_checks._walk_points (above).
+- Train 91abac3a rerun (scratchpad b2/train/t2.log): seoul_towers_kit and GUST PASS; GUST builds in the section (25,156
+  parts) and every tower's lift bank PASSes (bank_case: GUST 0/67/2840; NEEDLE and SKY GATE still on the old path at 40
+  until their kit modules merge). FAIL: seoul_towers_terrace_test (14: the terrace2 items above plus the non-kit
+  NEEDLE/SKY GATE ones) and seoul_tower_gust_interior_test ("rigging.portal_column.001 stands in GUST with no pilaster
+  above the collar": on the train's placement, column 001 now falls inside GUST; b1's replacement or a pilaster for it,
+  ask b1-gust.md's owner).
