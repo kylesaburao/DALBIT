@@ -1,0 +1,103 @@
+--!strict
+-- MixDecksTypes: the types the hall mixer's authoritative server shares across its modules (MixDecks, MixDecksCore,
+-- MixDecksRequests, MixDecksWatch, MixDecksFade). Types only, no values; requires the pure DalbitMix modules for their types.
+--   Env<P>      what the server needs from outside, injected so offline tests drive it: the clock, the ticker, the state's
+--               publish, the request remote, the rating event, the hall tracks, the playlists seam, the hall claim and
+--               HYPE. P is the player type (a Roblox Player at runtime); idOf turns one into its UserId.
+--   Deps<P>     Env plus MixLine's callbacks: onRated, onLouder, onFilled, onRequest, and an optional judge step (tests).
+--   Core<P>     the mutable state one MixDecks owns, passed to its helper modules.
+--   Decks<P>    the public API MixLine calls.
+-- Types: TrackInfo, Handed, Playlists, Env, Deps, Core, Decks, Arm, Pending, Ramp, FadePlan.
+local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
+local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
+local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
+local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
+local Limiter = require("../../ReplicatedStorage/DalbitShared/Limiter")
+local SayOnce = require("../../ReplicatedStorage/DalbitShared/SayOnce")
+
+export type TrackInfo = { analysis: MixBeat.Track, duration: number } -- a hall track's beat analysis and length in seconds
+-- Playlists.hand(at): the hall zone's player stops, and the playing track's key and the server time it started come back (Handed);
+-- deck A takes it over at server time `at` at the position the track has reached. Playlists.release(endsAt): the house
+-- starts its next drawn track at the on-air deck's end, overlapped by the decks' own fade.
+export type Handed = { key: string, start: number } -- the track the house was playing and the server time it started
+export type Playlists = {
+	hand: (at: number) -> Handed?,
+	release: (endsAt: number) -> (),
+}
+export type Env<P> = {
+	now: () -> number, -- the server clock (GetServerTimeNow)
+	idOf: (player: P) -> number,
+	every: (seconds: number, fn: () -> ()) -> () -> (), -- the ticker; returns its stop
+	publish: (changed: { [string]: MixState.AttrValue }) -> (), -- sets these attributes on the published state
+	connect: (handler: (player: P, raw: unknown) -> ()) -> () -> (), -- the request remote's server event; returns its disconnect
+	tell: (player: P, deck: MixNames.DeckId, rating: MixNames.RatingName) -> (), -- the rating word, to a DJ's client
+	track: (key: string) -> TrackInfo?, -- a hall track's analysis, nil for a key that is not one
+	nextTrack: () -> string?, -- the next shuffle track's key, for the house fill
+	playlists: Playlists?, -- nil: take and release warn once and do nothing
+	claimHall: () -> () -> (), -- DeckHooks.claimHall; returns the unclaim
+	hype: (player: P) -> boolean, -- DeckHooks.hype
+	warn: (message: string) -> (),
+	close: () -> (), -- the state and the remotes are no longer this server's
+}
+export type Deps<P> = {
+	env: Env<P>,
+	onRated: (deck: MixNames.DeckId, rating: MixNames.RatingName, owners: { P }) -> (),
+	onLouder: (deck: MixNames.DeckId?) -> (),
+	onFilled: (deck: MixNames.DeckId) -> (),
+	onRequest: (player: P) -> (),
+	step: ((judge: MixJudge.Judge, sample: MixJudge.Sample) -> MixJudge.Event?)?, -- defaults to MixJudge.step
+}
+export type Arm = { track: string, expires: number } -- a LOAD onto an audible deck waiting for its second press
+export type Pending<P> = { player: P, request: MixState.Request } -- a refused continuous value, applied on the next tick
+-- One value moving over time when the decks are handed back: a channel knob or fader of a deck, or the crossfader.
+export type Ramp = {
+	deck: MixNames.DeckId,
+	control: MixNames.ControlName?, -- nil: the crossfader
+	from: number,
+	to: number,
+	startAt: number,
+	seconds: number,
+}
+export type FadePlan = { ramps: { Ramp }, loopExitAt: number, loopDeck: MixNames.DeckId }
+export type Core<P> = {
+	env: Env<P>,
+	say: SayOnce.Say,
+	limiter: Limiter.Limiter<P>,
+	state: MixState.MixState,
+	sent: { [string]: MixState.AttrValue }, -- every attribute last published
+	armed: { [string]: Arm },
+	loadAgainUntil: { [string]: number },
+	syncRefusedAt: { [string]: number },
+	loadSerial: { [string]: number }, -- per deck: loads so far
+	people: { [number]: P },
+	locked: { [number]: boolean },
+	pending: { [string]: Pending<P> },
+	judge: MixJudge.Judge,
+	louder: MixNames.DeckId?,
+	silentSince: number?,
+	active: boolean, -- the players hold the hall
+	houseHeld: boolean, -- the decks are handed back: no rating, no fill
+	unclaim: (() -> ())?,
+	stopTick: (() -> ())?,
+	fade: FadePlan?,
+	warnedHand: boolean,
+	idleOwner: number?, -- the outgoing DJ whose inaudible non-air deck locks (lockIdle)
+	nextDj: { [string]: boolean }, -- per deck: locked and reading NEXT DJ
+	capLocked: { [number]: boolean }, -- owners whose transport and loop-in are locked (capLock)
+}
+export type Decks<P> = {
+	take: (self: Decks<P>, owner: P) -> (),
+	setOwners: (self: Decks<P>, a: P?, b: P?) -> (),
+	lockHandover: (self: Decks<P>, outgoing: P) -> (),
+	lockIdle: (self: Decks<P>, outgoing: P) -> (),
+	capLock: (self: Decks<P>, owner: P) -> (),
+	fadeToHouse: (self: Decks<P>) -> (),
+	release: (self: Decks<P>, endsAt: number) -> (),
+	louder: (self: Decks<P>) -> MixNames.DeckId?,
+	endsAt: (self: Decks<P>, deck: MixNames.DeckId) -> number?,
+	trackOf: (self: Decks<P>, deck: MixNames.DeckId) -> string?,
+	forget: (self: Decks<P>, player: P) -> (),
+	destroy: (self: Decks<P>) -> (),
+}
+
+return table.freeze({})

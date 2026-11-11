@@ -1,0 +1,336 @@
+--!strict
+-- MixLineApply: applies the Events MixLineRules returns to the seams (the decks, the shift book, the profile counter and the Goals
+-- and crowd buses). Thin: every decision is the rules' and every name and number is MixLineNames', MixNames' or MixConfig's.
+-- Requires the rules, the judge (setWord) and MixLineTypes. State lives in the Ctx MixLine passes in.
+--   MixLineApply.run(ctx, events, now)      applies the events in order, then each follow-up they cause (a refused seat rolls the
+--       player back out of the turn), then settles the house hold
+--   MixLineApply.rated(ctx, deckId, rating, owners)   a rated blend: it joins the turn's ratings, pays a JOB to each owner
+--       who may (the line is the only payer: at most Turn.Songs a turn) and tells the crowd on CLEAN or SMOOTH
+-- What each event does to the decks and the shift book (docs/detail-notes/61/dj-workflow.md sections 1 and 4):
+--   TookDecks      seat the player (the first DJ retires the NPC DJ, an incoming DJ books beside it; a refused seat rolls them back),
+--                  lock the outgoing DJ's controls on a handover, give the decks over
+--   HandoverBegan  the outgoing DJ's idle deck locks; at the turn cap their transport and loop-in lock too
+--   GuestJoined    seat the guest beside the host; the guest takes the deck that is not on air
+--   GuestLeft      the guest is unseated as Left and both decks go back to the host
+--   HostLeft       the host is unseated; the guest holds both decks
+--   IncomingLeft   the incoming DJ is unseated as Left; the outgoing DJ's controls come back
+--   TurnEnd        a Completed turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid player; the turn's
+--                  players are unseated with the outcome (Short is a Left: it pays no SHIFT); a rollover renews each player's shift through
+--                  hooks.renew (absent or refused: the player is unseated and seated again), a handover gives the decks to the next DJ, otherwise the house takes the decks back
+--   SongCounted    a house fill is a ROUGH song in the turn's ratings
+--   VotePassed, VoteFailed (too few yes)   the strip's result words for MixConfig.Vote.ResultSeconds
+--   Refused        a warning with the player and the reason, once per reason
+-- ModuleScript at ServerScriptService.DalbitMix.MixLineApply. Tested through tests/mix_line.luau.
+local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
+local MixLineConfig = require("../../ReplicatedStorage/DalbitMix/MixLineConfig")
+local MixLineNames = require("../../ReplicatedStorage/DalbitMix/MixLineNames")
+local MixLineRules = require("../../ReplicatedStorage/DalbitMix/MixLineRules")
+local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
+local MixLineTypes = require("./MixLineTypes")
+
+type Ctx = MixLineTypes.Ctx
+type Event = MixLineRules.Event
+
+local Kind, Outcome, Reason = MixLineRules.Kind, MixLineRules.Outcome, MixLineRules.Reason
+local Rating, SetWord, Words = MixNames.Rating, MixNames.SetWord, MixNames.Words
+local Songs = MixConfig.Turn.Songs
+local MODULE = "DalbitMix.MixLineApply: "
+
+local MixLineApply = {}
+
+local function turnPair(event: Event): { number }
+	local pair: { number } = {}
+	if event.id ~= nil then
+		table.insert(pair, event.id)
+	end
+	if event.other ~= nil then
+		table.insert(pair, event.other)
+	end
+	return pair
+end
+
+-- the shift outcome of a turn's end: Short is no completed turn, so it is a plain Left
+local function shiftOutcome(ctx: Ctx, outcome: string?): string
+	local o = ctx.deps.outcomes
+	if outcome == Outcome.Completed then
+		return o.Completed
+	elseif outcome == Outcome.Forfeit then
+		return o.Forfeit
+	end
+	return o.Left
+end
+
+local function seatIn(ctx: Ctx, id: number, retireNpc: boolean): boolean
+	local ok, seated = pcall(ctx.deps.hooks.seat, id, ctx.deps.chipId, retireNpc)
+	if not ok or seated ~= true then
+		ctx.deps.say(
+			"seat",
+			MODULE .. "the shift book refused the seat of " .. ctx.deps.nameOf(id) .. ", so they leave the turn"
+		)
+		return false
+	end
+	ctx.seated[id] = true
+	ctx.earns[id] = ctx.deps.hooks.may(id)
+	return true
+end
+
+local function unseat(ctx: Ctx, id: number, outcome: string)
+	if not ctx.seated[id] then
+		return
+	end
+	ctx.seated[id], ctx.earns[id] = nil, nil
+	ctx.ending[id] = true
+	local ok = pcall(ctx.deps.hooks.unseat, id, ctx.deps.lineWord, outcome)
+	ctx.ending[id] = nil
+	if not ok then
+		ctx.deps.say("unseat", MODULE .. "the shift book failed to end the shift of " .. ctx.deps.nameOf(id))
+	end
+end
+
+-- a player whose seat was refused leaves the turn again; the events that causes join the ones still to apply
+local function rollBack(ctx: Ctx, id: number, now: number, more: { Event })
+	for _, event in MixLineRules.leaveDecks(ctx.line, id, now) do
+		table.insert(more, event)
+	end
+end
+
+local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
+	local id = event.id :: number
+	local outgoing = event.other
+	if not seatIn(ctx, id, outgoing == nil) then
+		rollBack(ctx, id, now, more)
+		return
+	end
+	if outgoing ~= nil then
+		ctx.deps.decks:lockHandover(outgoing)
+	end
+	ctx.houseHeld = false
+	ctx.deps.decks:take(id)
+end
+
+local function onGuestJoined(ctx: Ctx, event: Event, now: number, more: { Event })
+	local guest, host = event.id :: number, event.other :: number
+	if not seatIn(ctx, guest, false) then
+		rollBack(ctx, guest, now, more)
+		return
+	end
+	ctx.earns[guest] = event.may == true and ctx.earns[guest] == true
+	local louder = ctx.deps.decks:louder()
+	if louder == MixNames.Deck.A then
+		ctx.deps.decks:setOwners(host, guest)
+	else
+		ctx.deps.decks:setOwners(guest, host)
+	end
+end
+
+local function onGuestLeft(ctx: Ctx, event: Event)
+	unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
+	local host = event.other :: number
+	ctx.deps.decks:setOwners(host, host)
+end
+
+local function onHostLeft(ctx: Ctx, event: Event)
+	local outcome = ctx.deps.outcomes.Left
+	if (event.count or 0) >= Songs then
+		outcome = ctx.deps.outcomes.Completed
+	end
+	unseat(ctx, event.id :: number, outcome)
+	local guest = event.other :: number
+	ctx.deps.decks:setOwners(guest, guest)
+end
+
+local function onIncomingLeft(ctx: Ctx, event: Event)
+	unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
+	local dj = MixLineRules.djOf(ctx.line)
+	if dj ~= nil then
+		ctx.deps.decks:take(dj)
+	end
+end
+
+local function payGoodSet(ctx: Ctx, id: number, word: string)
+	if ctx.earns[id] ~= true then
+		return
+	end
+	local ok, counted = pcall(ctx.deps.bump, id, MixLineNames.Stat.GreatSets)
+	if not ok or counted ~= true then
+		ctx.deps.say("bump", MODULE .. "a " .. word .. " was not counted for " .. ctx.deps.nameOf(id))
+	end
+	ctx.deps.setRated(id, word)
+end
+
+local function reseat(ctx: Ctx, id: number, earned: boolean, now: number, more: { Event })
+	if seatIn(ctx, id, false) then
+		ctx.earns[id] = earned
+	else
+		rollBack(ctx, id, now, more)
+	end
+end
+
+-- a rollover's shift closes as Completed and opens again on the same chip through hooks.renew; true when it did
+local function renewShift(ctx: Ctx, id: number): boolean
+	local renew = ctx.deps.hooks.renew
+	if renew == nil then
+		ctx.deps.say("renew", MODULE .. "DeckHooks.renew is not there yet, so a rollover unseats and seats again")
+		return false
+	end
+	local ok, renewed = pcall(renew, id)
+	if not ok or renewed ~= true then
+		ctx.deps.say("renewed", MODULE .. "the shift book refused to renew the shift of " .. ctx.deps.nameOf(id))
+		return false
+	end
+	return true
+end
+
+local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
+	local members = turnPair(event)
+	local word = if event.outcome == Outcome.Completed then MixJudge.setWord(ctx.ratings) else nil
+	local earned: { [number]: boolean } = {}
+	local renewed: { [number]: boolean } = {}
+	for _, id in members do
+		earned[id] = ctx.earns[id] == true
+		if word ~= nil then
+			ctx.sets[id] = { word = word, endsAt = now + MixLineConfig.SetWord.Seconds }
+		end
+		if word == SetWord.GreatSet or word == SetWord.GoodSet then
+			payGoodSet(ctx, id, word)
+		end
+		if event.carryOn == true and event.outcome == Outcome.Completed and ctx.seated[id] == true then
+			renewed[id] = renewShift(ctx, id)
+		end
+		if renewed[id] ~= true then
+			unseat(ctx, id, shiftOutcome(ctx, event.outcome))
+		end
+	end
+	ctx.ratings, ctx.jobs, ctx.played = {}, {}, {}
+	if event.carryOn == true then
+		for _, id in members do
+			if renewed[id] ~= true then
+				reseat(ctx, id, earned[id], now, more)
+			end
+		end
+		return
+	end
+	local nextDj = MixLineRules.djOf(ctx.line)
+	if nextDj ~= nil then
+		ctx.deps.decks:setOwners(nextDj, nextDj)
+	else
+		ctx.heldDeck = ctx.deps.decks:louder()
+		ctx.deps.decks:fadeToHouse()
+		ctx.houseHeld = true
+	end
+end
+
+local function onHandoverBegan(ctx: Ctx, event: Event, now: number)
+	local dj = event.id :: number
+	ctx.deps.decks:lockIdle(dj)
+	local turn = ctx.line.turn
+	if turn ~= nil and now - turn.startedAt >= MixLineRules.capSeconds(ctx.line) then
+		ctx.deps.decks:capLock(dj)
+	end
+end
+
+local function onVote(ctx: Ctx, event: Event, now: number)
+	local word = nil
+	if event.kind == Kind.VotePassed then
+		word = Words.DjSkipped
+	elseif event.reason == Reason.TooFew then
+		word = Words.VoteFailed
+	end
+	if word ~= nil then
+		ctx.result = { word = word, endsAt = now + MixConfig.Vote.ResultSeconds }
+	end
+end
+
+local function onRefused(ctx: Ctx, event: Event)
+	local who = if event.id ~= nil and event.id ~= 0 then ctx.deps.nameOf(event.id) else ""
+	ctx.deps.say(
+		"refused:" .. tostring(event.reason),
+		MODULE
+			.. "a line request"
+			.. (if who ~= "" then " of " .. who else "")
+			.. " was refused: "
+			.. tostring(event.reason)
+	)
+end
+
+local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
+	local kind = event.kind
+	if kind == Kind.TookDecks then
+		onTookDecks(ctx, event, now, more)
+	elseif kind == Kind.GuestJoined then
+		onGuestJoined(ctx, event, now, more)
+	elseif kind == Kind.GuestLeft then
+		onGuestLeft(ctx, event)
+	elseif kind == Kind.HostLeft then
+		onHostLeft(ctx, event)
+	elseif kind == Kind.IncomingLeft then
+		onIncomingLeft(ctx, event)
+	elseif kind == Kind.HandoverBegan then
+		onHandoverBegan(ctx, event, now)
+	elseif kind == Kind.TurnEnd then
+		onTurnEnd(ctx, event, now, more)
+	elseif kind == Kind.SongCounted then
+		if event.rough == true then
+			table.insert(ctx.ratings, Rating.Rough)
+		end
+	elseif kind == Kind.VotePassed or kind == Kind.VoteFailed then
+		onVote(ctx, event, now)
+	elseif kind == Kind.Refused then
+		onRefused(ctx, event)
+	end
+end
+
+-- with nobody on, called, waiting or incoming, the house that holds the decks plays the on-air track out and takes the music back
+local function settle(ctx: Ctx, now: number)
+	local line = ctx.line
+	if ctx.houseHeld and line.turn == nil and line.incoming == nil and #line.queue == 0 then
+		ctx.houseHeld = false
+		local held = ctx.heldDeck
+		ctx.heldDeck = nil
+		local endsAt = if held ~= nil then ctx.deps.decks:endsAt(held) else nil
+		local releaseAt = now
+		if endsAt == nil then
+			ctx.deps.say(
+				"endsAt",
+				MODULE .. "the held deck gives no track end, so the house takes the hall back at once"
+			)
+		else
+			releaseAt = math.max(endsAt, now)
+		end
+		ctx.deps.decks:release(releaseAt)
+	end
+end
+
+function MixLineApply.run(ctx: Ctx, events: { Event }, now: number)
+	local pending = events
+	local at = 1
+	while at <= #pending do
+		handle(ctx, pending[at], now, pending)
+		at += 1
+	end
+	settle(ctx, now)
+end
+
+function MixLineApply.rated(ctx: Ctx, deckId: string, rating: string, owners: { number })
+	local good = rating == Rating.Clean or rating == Rating.Smooth
+	if rating == Rating.Clean or rating == Rating.Smooth or rating == Rating.Rough then
+		table.insert(ctx.ratings, rating :: MixNames.RatingName)
+	else
+		ctx.deps.say("rating", MODULE .. "deck " .. deckId .. " reported an unknown rating " .. tostring(rating))
+		return
+	end
+	if not good then
+		return
+	end
+	for _, id in owners do
+		local paid = ctx.jobs[id] or 0
+		if ctx.earns[id] == true and paid < Songs then
+			ctx.jobs[id] = paid + 1
+			ctx.deps.hooks.job(id)
+		end
+	end
+	ctx.deps.crowd(rating)
+end
+
+return table.freeze(MixLineApply)

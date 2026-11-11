@@ -22,6 +22,7 @@
 --   sync(thisBpm, otherEffBpm, range)     -- the tempo fraction that matches the other deck at x1, x0.5 or x2 (first inside range), or nil
 --   stepTempo(tempo, direction, size)     -- one fader step up (1) or down (-1) of Tempo.Step or FineStep, on the step grid, clamped
 --   keyLockPitch(speed)                   -- 1 / speed: the pitch shifter's setting that keeps the key
+--   loopCount(loop, beats)                -- Loop.Short or Loop.Long: the beats an active loop spans on this grid, nil when none or neither
 --   nearestBeat(beats, seconds)           -- (index, time) of the beat nearest seconds, or nil when there are none
 --   crossfaderGains(x)                    -- (gain A, gain B), equal power: cos and sin of x x pi/2
 --   filter(knob)                          -- { mode = MixNames.Filter.*, cutoffHz? }: low-pass left of centre, high-pass right, Flat in the dead zone
@@ -57,6 +58,7 @@ export type FilterSetting = { mode: MixNames.FilterMode, cutoffHz: number? }
 local DeckMath = {}
 
 local DB_PER_BEL = 20 -- amplitude ratio from dB
+local LOOP_EPSILON = 1e-6 -- seconds: a loop of the grid's own spacing is this close to a fresh one
 
 function DeckMath.speed(deck: DeckState): number
 	return 1 + deck.tempo + deck.nudge * MixConfig.Nudge.Bend
@@ -222,6 +224,21 @@ local function loopFrom(beats: { number }, pos: number, count: number): MixState
 		last = start + count * spacing
 	end
 	return { start = start, length = last - start }
+end
+
+-- How many beats (Loop.Short or Loop.Long) an active loop spans on this beat grid: the one whose length a LOOP verb at the loop's own
+-- start would set. nil when the deck has no loop or it matches neither.
+function DeckMath.loopCount(loop: MixState.Loop?, beats: { number }): number?
+	if loop == nil then
+		return nil
+	end
+	for _, count in { MixConfig.Loop.Short, MixConfig.Loop.Long } do
+		local made = loopFrom(beats, loop.start, count)
+		if made ~= nil and math.abs(made.length - loop.length) <= LOOP_EPSILON then
+			return count
+		end
+	end
+	return nil
 end
 
 local function transport(deck: DeckState, t: number, pos: number, verb: string): (DeckState?, string?)

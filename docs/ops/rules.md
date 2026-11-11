@@ -141,6 +141,17 @@ its own scope.
   The gate enforces the ratchet: `--rebaseline` writes nothing and fails if any count rose or a new file has any
   non-zero count, and on success prints `RATCHET DOWN ONLY` with what went down. A downward `--rebaseline` is
   allowed and expected after a fix.
+- **The fast gate (the user, 2026-11-11: "Improve whatever necessary. This project has bloated to checks and processes
+  rather than actually getting work done"; asked directly, "Yes, both").** The gate's runner is rewritten in Rust (brief
+  62 order item 5's "gate's runner", moved ahead) with two speed changes the user approved, which are not tampering:
+  (1) **incremental and cached**: it analyzes the changed files plus their reverse dependents (the sourcemap and require
+  graph) and reuses every other file's result from `cache/`, keyed by a fingerprint of the file, its dependencies, the
+  luau-lsp version, the definitions file and the configs (selene, StyLua, the gate's own); (2) **one pass per landing**:
+  the downward `--rebaseline` and the gate share one analysis. The checks, counts, ratchet, file list and baseline stay
+  exactly as they are. Before the switch: a full run and an incremental run at the same sha give byte-identical output,
+  over at least five landed commits on main; after it, `--full` stays available and runs on demand. The switch commit
+  moves the hook's protected paths ("Hooks" below) to the Rust gate's files. Anything beyond these two changes is
+  still tampering.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
 

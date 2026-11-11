@@ -1,0 +1,543 @@
+--!strict
+-- The hall player DJ panel on each client (brief 61 items 89 to 93 and 114 to 132; docs/detail-notes/61/dj-workflow.md
+-- section 1 "The panel"): while the local player owns a deck in the published state (the HallMix Configuration in
+-- ReplicatedStorage), it shows MixPanelView, laid out by MixPanelLayout for the screen and the input in use, and driven by
+-- MixPanelInput. Thin wiring: it decodes the state when an attribute changes (event driven, one decode per change burst),
+-- re-lays the panel out when the screen size or the last input kind changes, draws the state at MixConfig.Wave.StateHz while
+-- the panel is open, shows the rating word MixNames.Remote.Rated brings for MixConfig.Rating.ShowSeconds, and sends the DJ's
+-- requests through MixNames.Remote.Request. The panel opens when the player takes a deck and the DECKS disc (a right edge
+-- disc, and a button in the tab layout) closes and reopens it. It mounts MixWave (the waveforms, overviews, meters and the
+-- phase meter) into the slot Frames when that module is present, warning once when it is not. LOAD opens the deck's track list and
+-- MORE's INVITE B2B the guest picker (MixPanelLists, laid out by MixPanelLayout); the played marks are the line strip's Played. While
+-- the panel is open the hall's chat window is resized to the layout's chat rect (MixPanelChat). The deck name rows' air tags and
+-- notices come from MixPanelAir, the load status from MixEngine.loadAttribute and the levels from MixWave.
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixPanel. Mirror of studio/player/client/MixPanel.client.luau.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local HallTrackData = require("../DalbitClub/HallTrackData")
+local EdgeDisc = require("./EdgeDisc")
+local HudIcons = require("./HudIcons")
+local HudLook = require("./HudLook")
+local Kit = require("../DalbitShared/Kit")
+local MixConfig = require("../DalbitMix/MixConfig")
+local MixEngine = require("./MixEngine")
+local MixNames = require("../DalbitMix/MixNames")
+local MixLineNames = require("../DalbitMix/MixLineNames")
+local MixLineView = require("../DalbitMix/MixLineView")
+local MixPanelChat = require("./MixPanelChat")
+local MixPanelInput = require("./MixPanelInput")
+local MixPanelLists = require("./MixPanelLists")
+local MixTrackList = require("../DalbitMix/MixTrackList")
+local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
+local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
+local MixPanelNames = require("../DalbitMix/MixPanelNames")
+local MixPanelView = require("./MixPanelView")
+local MixState = require("../DalbitMix/MixState")
+local PlayerNames = require("./PlayerNames")
+local Scope = require("../DalbitShared/Scope")
+local whenChild = require("./LineWhenChild")
+
+local MODULE = "MixPanel"
+local MIX_WAVE = "MixWave" -- the sibling module that draws the waveforms and meters
+local GUI_NAME = "MixPanel"
+local DISC_NAME = "DecksDisc"
+local InputKind, Tab = MixPanelNames.InputKind, MixPanelNames.Tab
+local Element, DeckPart = MixPanelNames.Element, MixPanelNames.DeckPart
+local NO_LEVELS: { [string]: number } = table.freeze({})
+local Deck, Attr, Remote = MixNames.Deck, MixNames.Attr, MixNames.Remote
+local HALF = 0.5
+
+type WaveDeps = {
+	getState: () -> MixState.MixState?,
+	tracks: MixPanelView.Tracks,
+	led: Color3,
+	ledDim: number?,
+	now: () -> number,
+}
+type WaveMount = { destroy: () -> (), levels: () -> { [string]: number } }
+type MixWaveModule = { mount: (MixPanelView.Slots, WaveDeps) -> WaveMount }
+
+local player = Players.LocalPlayer
+local scope = Scope.new()
+local warned: { [string]: boolean } = {}
+local function warnOnce(reason: string)
+	if not warned[reason] then
+		warned[reason] = true
+		warn(`{MODULE}: {reason}`)
+	end
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = GUI_NAME
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
+scope:add(gui)
+
+local state: MixState.MixState? = nil
+local stateDirty = false
+local rated: { [string]: string } = {}
+local flags: { [string]: { loadAgainUntil: number, syncRefusedAt: number, nextDj: boolean } } = {}
+local requestRemote: RemoteEvent? = nil
+local open = false
+local userClosed = false
+local tab = Tab.DeckA
+local moreOpen = false
+local listDeck: string? = nil -- the deck whose LOAD list is open
+local pickerOpen = false -- the INVITE B2B guest picker
+local selectFirst = false -- the next list render moves the gamepad's selection to its first row
+local played: { string } = {} -- the turn's played track keys (the line strip's Played)
+local ticking = false
+local mountKey = ""
+local mount: WaveMount? = nil
+local holds = MixPanelInputRules.newHold()
+local lastResult: MixPanelLayout.Result? = nil
+
+local zone = MixConfig.Audio.HallZone
+local trackKeys: { string } = {}
+for _, list in { Kit.Sound.Playlists :: { [string]: { string } }, Kit.Sound.Party :: { [string]: { string } } } do
+	local keys = list[zone]
+	if keys ~= nil then
+		for _, key in keys do
+			table.insert(trackKeys, key)
+		end
+	end
+end
+local titles: { [string]: string } = {}
+for _, key in trackKeys do
+	local asset = (Kit.Sound.Assets :: { [string]: { name: string } })[key]
+	if asset ~= nil then
+		titles[key] = asset.name
+	end
+end
+
+local sources: { [string]: MixTrackList.Source } = {}
+for _, key in trackKeys do
+	local analysis = (HallTrackData :: MixPanelView.Tracks)[key]
+	local title = titles[key]
+	if analysis ~= nil and title ~= nil then
+		sources[key] = { title = title, beats = analysis.beats, duration = analysis.duration }
+	end
+end
+
+local function ownsDeck(): boolean
+	local current = state
+	if current == nil then
+		return false
+	end
+	for _, id in Deck.Ids do
+		if current.decks[id].owner == player.UserId then
+			return true
+		end
+	end
+	return false
+end
+
+local function readFlags(config: Instance)
+	for _, id in Deck.Ids do
+		local until_ = config:GetAttribute(Attr.key(id, Attr.Flag.LoadAgainUntil))
+		local refused = config:GetAttribute(Attr.key(id, Attr.Flag.SyncRefusedAt))
+		local nextDj = config:GetAttribute(Attr.key(id, Attr.Flag.NextDj))
+		flags[id] = {
+			loadAgainUntil = if type(until_) == "number" then until_ else 0,
+			syncRefusedAt = if type(refused) == "number" then refused else 0,
+			nextDj = nextDj == true,
+		}
+	end
+end
+
+local extras: MixPanelView.Extras = {
+	tracks = HallTrackData,
+	titles = titles,
+	title = MixNames.Words.PanelTitle,
+	flags = flags,
+	rated = rated,
+	phonesOn = {},
+	levels = {},
+	loads = {},
+	held = function(name: string, published: number, now: number): number
+		return MixPanelInputRules.read(holds, name, now, published)
+	end,
+}
+
+local relayout: () -> ()
+local panelHooks: MixPanelInput.PanelHooks = {
+	close = function()
+		if listDeck ~= nil then
+			listDeck = nil
+		elseif pickerOpen then
+			pickerOpen = false
+		else
+			userClosed = true
+		end
+		relayout()
+	end,
+	toggle = function()
+		userClosed = not userClosed
+		relayout()
+	end,
+	toggleMore = function()
+		moreOpen = not moreOpen
+		pickerOpen = pickerOpen and moreOpen
+		relayout()
+	end,
+	toggleList = function(id: string)
+		listDeck = if listDeck == id then nil else id
+		pickerOpen = false
+		selectFirst = listDeck ~= nil
+		relayout()
+	end,
+	listOpen = function(): boolean
+		return listDeck ~= nil or pickerOpen
+	end,
+	toggleInvite = function()
+		pickerOpen = not pickerOpen
+		listDeck = nil
+		selectFirst = pickerOpen
+		relayout()
+	end,
+	setTab = function(name: string)
+		tab = name
+		listDeck = nil
+		relayout()
+	end,
+	leave = function()
+		local remote = requestRemote
+		if remote ~= nil then
+			remote:FireServer(MixPanelInputRules.plain(MixNames.Verb.Leave))
+		end
+	end,
+	isOpen = function(): boolean
+		return open
+	end,
+}
+
+local view: MixPanelView.View
+local input: MixPanelInput.Input
+local function send(request: MixPanelInputRules.Request)
+	local remote = requestRemote
+	if remote == nil then
+		warnOnce(`{Remote.Request} is not there yet; a request was dropped`)
+		return
+	end
+	remote:FireServer(request)
+end
+
+view = MixPanelView.new(gui, scope, function(name: string, frame: GuiObject, entry: MixPanelLayout.Entry)
+	input.onFrame(name, frame, entry)
+end)
+input = MixPanelInput.new({
+	view = view,
+	holds = holds,
+	scope = scope,
+	now = function(): number
+		return workspace:GetServerTimeNow()
+	end,
+	send = send,
+	getState = function(): MixState.MixState?
+		return state
+	end,
+	setHeadphone = function(id: string, on: boolean, level: number)
+		MixEngine.setHeadphone(id, on, level)
+	end,
+	panel = panelHooks,
+})
+
+local disc = EdgeDisc.new(gui, {
+	name = DISC_NAME,
+	icon = HudIcons.Name.note,
+	label = MixNames.Words.Mixer,
+	onActivated = panelHooks.toggle,
+})
+disc.root.AnchorPoint = Vector2.new(1, HALF)
+disc.root.Position = UDim2.new(1, -HudLook.number(HudLook.Name.ScreenMargin), HALF, 0)
+disc.root.Visible = false
+
+local function inputKind(): string
+	local last = UserInputService:GetLastInputType()
+	if last == Enum.UserInputType.Touch then
+		return InputKind.Touch
+	end
+	if string.find(last.Name, Enum.UserInputType.Gamepad1.Name, 1, true) == 1 then
+		return InputKind.Gamepad
+	end
+	return InputKind.Mouse
+end
+
+local chat = MixPanelChat.new(scope)
+local lists: MixPanelLists.Lists
+
+-- a hall track's own tempo with the deck's tempo and nudge on it
+local function deckBpm(deck: MixState.DeckState): number?
+	local analysis = (HallTrackData :: MixPanelView.Tracks)[deck.track]
+	if analysis == nil then
+		return nil
+	end
+	return MixPanelInputRules.readoutBpm(analysis.beats, deck.tempo, deck.nudge)
+end
+
+local function trackSpec(id: string, current: MixState.MixState): MixPanelLists.Spec
+	local other = if id == Deck.A then Deck.B else Deck.A
+	local otherBpm = deckBpm(current.decks[other])
+	local onDecks: { [string]: string } = {}
+	for _, deckId in Deck.Ids do
+		local track = current.decks[deckId].track
+		if track ~= MixNames.Encoding.NoTrack then
+			onDecks[track] = deckId
+		end
+	end
+	local items: { MixPanelLists.Item } = {}
+	for _, row in MixTrackList.rows(trackKeys, sources, otherBpm, played, onDecks) do
+		table.insert(items, { id = row.key, title = row.title, detail = MixTrackList.detail(row) })
+	end
+	local header, note = MixTrackList.header(id, other, otherBpm)
+	return { header = header, note = note, items = items, empty = nil }
+end
+
+-- Hall presence is not published to clients, so the picker lists every other player in the server.
+local function guestSpec(): MixPanelLists.Spec
+	warnOnce("the hall's presence is not published to clients, so the guest picker lists every other player")
+	local items: { MixPanelLists.Item } = {}
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			table.insert(items, { id = tostring(other.UserId), title = other.DisplayName, detail = nil })
+		end
+	end
+	return { header = MixNames.Words.InviteB2b, note = "", items = items, empty = MixNames.Words.NoGuests }
+end
+
+local function renderLists()
+	local result = lastResult
+	local current = state
+	if result == nil or not open or current == nil then
+		return
+	end
+	local id = listDeck
+	local listName = if id ~= nil then MixPanelNames.deck(id, DeckPart.TrackList) else Element.GuestPicker
+	if id ~= nil then
+		lists.render(listName, view.frames[listName], trackSpec(id, current), result.scale)
+	elseif pickerOpen then
+		lists.render(listName, view.frames[listName], guestSpec(), result.scale)
+	else
+		return
+	end
+	if selectFirst and inputKind() == InputKind.Gamepad then
+		local row = lists.firstRow(listName)
+		if row ~= nil then
+			selectFirst = false
+			GuiService.SelectedObject = row
+		end
+	end
+end
+
+lists = MixPanelLists.new(scope, function(name: string, rowId: string)
+	local deckId = listDeck
+	if name == Element.GuestPicker then
+		local guest = tonumber(rowId)
+		if guest == nil then
+			warnOnce(`a guest row named {rowId} is not a user id; nothing was sent`)
+			return
+		end
+		send(MixPanelInputRules.invite(guest))
+		pickerOpen = false
+		moreOpen = false
+		relayout()
+	elseif deckId ~= nil and name == MixPanelNames.deck(deckId, DeckPart.TrackList) then
+		send(MixPanelInputRules.load(deckId, rowId, workspace:GetServerTimeNow()))
+		-- the list stays for a second pick only where LOAD is still on screen (the full panel), on a deck that is playing, since
+		-- LOAD on an audible deck asks for a second load inside the replace window; in the tabs it covers LOAD, so it closes
+		local current, shown = state, lastResult
+		local stays = current ~= nil
+			and current.decks[deckId].playing
+			and shown ~= nil
+			and shown.mode == MixPanelNames.Mode.Full
+		if not stays then
+			listDeck = nil
+			relayout()
+		end
+	end
+end)
+
+local function waveSlotsKey(slots: MixPanelView.Slots): string
+	local parts: { string } = {}
+	for _, id in Deck.Ids do
+		local deck = slots.decks[id]
+		table.insert(parts, `{deck.waveform ~= nil}{deck.overview ~= nil}{#deck.cells}`)
+	end
+	table.insert(parts, tostring(slots.phaseMeter ~= nil))
+	return table.concat(parts, ",")
+end
+
+local function mountWave()
+	local slots = view.slots(Kit.Display.LedDim)
+	local key = waveSlotsKey(slots)
+	if key == mountKey then
+		return
+	end
+	mountKey = key
+	local current = mount
+	if current ~= nil then
+		current.destroy()
+		mount = nil
+	end
+	local module = script.Parent and script.Parent:FindFirstChild(MIX_WAVE)
+	if module == nil then
+		warnOnce(`{MIX_WAVE} is not present; the waveforms and meters stay empty`)
+		return
+	end
+	local wave = require(module) :: MixWaveModule
+	mount = wave.mount(slots, {
+		getState = function(): MixState.MixState?
+			return state
+		end,
+		tracks = HallTrackData,
+		led = HudLook.color(HudLook.Name.Led),
+		ledDim = Kit.Display.LedDim,
+		now = function(): number
+			return workspace:GetServerTimeNow()
+		end,
+	})
+end
+
+local function tick()
+	if not open then
+		ticking = false
+		return
+	end
+	extras.phonesOn = { [Deck.A] = input.phones(Deck.A), [Deck.B] = input.phones(Deck.B) }
+	local wave = mount
+	extras.levels = if wave ~= nil then wave.levels() else NO_LEVELS
+	for _, id in Deck.Ids do
+		local status = player:GetAttribute(MixEngine.loadAttribute(id))
+		extras.loads[id] = if type(status) == "string" then status else nil
+	end
+	view.render(state, workspace:GetServerTimeNow(), extras)
+	renderLists()
+	task.delay(1 / MixConfig.Wave.StateHz, tick)
+end
+
+relayout = function()
+	local size = gui.AbsoluteSize
+	open = ownsDeck() and not userClosed and size.X > 0 and size.Y > 0
+	if not open then
+		listDeck, pickerOpen, moreOpen = nil, false, false
+	end
+	local result = MixPanelLayout.compute({
+		viewport = { w = math.max(size.X, 1), h = math.max(size.Y, 1) },
+		kind = inputKind(),
+		display = MixPanelView.display(),
+		open = open,
+		tab = tab,
+		moreOpen = moreOpen,
+		listDeck = listDeck,
+		pickerOpen = pickerOpen,
+	})
+	lastResult = result
+	local picked = GuiService.SelectedObject
+	if listDeck == nil and not pickerOpen and picked ~= nil and picked:IsDescendantOf(gui) then
+		GuiService.SelectedObject = nil -- a closed list's row is not left selected
+	end
+	view.layout(result)
+	input.setLayout(result)
+	input.setOpen(open)
+	local chatEntry = result.elements[Element.Chat]
+	chat.place(if open and chatEntry ~= nil then chatEntry.rect else nil, size)
+	local owns = ownsDeck()
+	local tabsDisc = result.elements[MixPanelNames.Element.DecksDisc] ~= nil
+	disc.root.Visible = owns and not tabsDisc
+	EdgeDisc.lit(disc, open)
+	if open then
+		renderLists()
+		mountWave()
+		if not ticking then
+			ticking = true
+			tick()
+		end
+	end
+end
+
+local function decode(config: Instance)
+	stateDirty = false
+	local decoded, reason = MixState.decode(config:GetAttributes())
+	if decoded == nil then
+		warnOnce(`the state could not be read: {reason}`)
+		return
+	end
+	local wasOwner = ownsDeck()
+	state = decoded
+	readFlags(config)
+	if ownsDeck() and not wasOwner then
+		userClosed = false
+	end
+	local owns = ownsDeck()
+	if owns ~= wasOwner or (owns and not userClosed) ~= open then
+		relayout()
+	end
+end
+
+whenChild(ReplicatedStorage, MixNames.State.Name, scope, function(config: Instance)
+	decode(config)
+	scope:add(config.AttributeChanged:Connect(function()
+		if not stateDirty then
+			stateDirty = true
+			task.defer(decode, config)
+		end
+	end))
+end)
+
+whenChild(ReplicatedStorage, MixLineNames.State.Name, scope, function(config: Instance)
+	local function read()
+		local strip = MixLineView.stripOf(function(name: string): unknown
+			return config:GetAttribute(name)
+		end)
+		played = MixLineView.playedKeys(strip.played)
+	end
+	read()
+	scope:add(config.AttributeChanged:Connect(read))
+end)
+
+whenChild(ReplicatedStorage, Remote.Parent, scope, function(folder: Instance)
+	whenChild(folder, Remote.Request, scope, function(remote: Instance)
+		if remote:IsA("RemoteEvent") then
+			requestRemote = remote
+		else
+			warnOnce(`{Remote.Request} is a {remote.ClassName}, not a RemoteEvent`)
+		end
+	end)
+	whenChild(folder, Remote.Rated, scope, function(remote: Instance)
+		if not remote:IsA("RemoteEvent") then
+			warnOnce(`{Remote.Rated} is a {remote.ClassName}, not a RemoteEvent`)
+			return
+		end
+		scope:add(remote.OnClientEvent:Connect(function(deck: unknown, rating: unknown)
+			if type(deck) ~= "string" or type(rating) ~= "string" or (deck ~= Deck.A and deck ~= Deck.B) then
+				warnOnce(`a malformed {Remote.Rated} event was dropped`)
+				return
+			end
+			rated[deck] = rating
+			task.delay(MixConfig.Rating.ShowSeconds, function()
+				if rated[deck] == rating then
+					rated[deck] = nil
+				end
+			end)
+		end))
+	end)
+end)
+
+scope:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
+scope:add(UserInputService.LastInputTypeChanged:Connect(function()
+	local result = lastResult
+	if result ~= nil and open then
+		relayout()
+	end
+end))
+scope:add(function()
+	local current = mount
+	if current ~= nil then
+		current.destroy()
+	end
+end)
+relayout()

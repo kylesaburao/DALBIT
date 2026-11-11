@@ -1,0 +1,531 @@
+--!strict
+-- MixWave: draws the hall player DJ panel's waveforms, overviews, level meters and phase meter into Frames the panel view
+-- places from MixPanelLayout (brief 61 items 116 and 117, docs/detail-notes/61/dj-workflow.md "The waveform"). Roblox glue over
+-- MixWaveRules; it reads the decoded HallMix state and the hall's track analyses and sends nothing.
+--   MixWave.mount(slots, deps): Mount
+--     slots.decks[deckId]   { waveform: Frame?, overview: Frame?, cells: { Frame } } (cells bottom up: the meter's 15 cells)
+--     slots.phaseMeter      Frame?: the phase meter; slots.phaseReadout TextLabel?: the offset's words (MixWaveRules.phaseText)
+--     deps.getState()       the decoded HallMix state (MixState), nil while it can't be read
+--     deps.tracks           HallTrackData: analyses by track key (Kit.Sound.Assets key)
+--     deps.led              Kit.Display.Led: the HIGH band, the lit cells, the ticks and the playhead
+--     deps.ledDim           Kit.Display.LedDim?: an unlit cell's transparency over led (nil: unlit cells are clear)
+--     deps.now()            the server time (workspace:GetServerTimeNow)
+--     Mount.levels()        each deck's level (the judge's) at the last state read, by deck id
+--     Mount.destroy()       stops drawing and removes what mount made (the slot Frames stay, the cells are cleared)
+-- Cost: mount makes every Frame once (the bars, the marks, the overview, the phase bars), none per frame. A RenderStepped
+-- connection, bound to the mount, moves each strip by its Position from the cached deck state and draws a bar only when its
+-- bin enters the window (about four a second); the deck state, the meters, the overview's dimming and the phase meter are read
+-- at MixConfig.Wave.StateHz. The phase meter reads the same state and MixBeat as the judge (MixWaveRules.phaseOffset).
+-- The phase meter's reference bar is the deck on air (the louder); the moving bar and the readout are the other deck's beat
+-- against it, positive when it is late.
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.MixWave. Mirror of studio/player/client/MixWave.luau in the project folder.
+local RunService = game:GetService("RunService")
+
+local DeckMath = require("../DalbitMix/DeckMath")
+local MixBeat = require("../DalbitMix/MixBeat")
+local MixConfig = require("../DalbitMix/MixConfig")
+local MixJudge = require("../DalbitMix/MixJudge")
+local MixNames = require("../DalbitMix/MixNames")
+local MixState = require("../DalbitMix/MixState")
+local MixWaveRules = require("../DalbitMix/MixWaveRules")
+local ShowTypes = require("../DalbitClub/Show/ShowTypes")
+
+local Deck, Encoding = MixNames.Deck, MixNames.Encoding
+local Wave, Look = MixConfig.Wave, MixWaveRules.Look
+local MODULE = "MixWave"
+local OPAQUE, CLEAR = 0, 1
+local BAR_POOL = Wave.WindowBars + 2
+local PHRASE_UNIT = MixConfig.Judge.Phrase.Units[1]
+
+export type DeckSlots = { waveform: Frame?, overview: Frame?, cells: { Frame } }
+export type Slots = { decks: { [string]: DeckSlots }, phaseMeter: Frame?, phaseReadout: TextLabel? }
+export type Deps = {
+	getState: () -> MixState.MixState?,
+	tracks: { [string]: ShowTypes.TrackAnalysis },
+	led: Color3,
+	ledDim: number?,
+	now: () -> number,
+}
+export type Mount = { destroy: () -> (), levels: () -> { [string]: number } }
+
+type Segments = { low: { Frame }, mid: { Frame }, high: { Frame } }
+type View = {
+	id: string,
+	slots: DeckSlots,
+	strip: Frame?,
+	segments: Segments,
+	ticks: { Frame },
+	phrases: { Frame },
+	overviewBars: { Frame },
+	overviewHead: Frame?,
+	key: string,
+	track: MixBeat.Track?,
+	duration: number,
+	profile: MixWaveRules.Profile,
+	phraseStarts: { number },
+	deck: MixState.DeckState?,
+	lo: number?,
+	hi: number?,
+	offset: number?,
+	tickFirst: number,
+	tickLast: number,
+	phraseFirst: number,
+	phraseLast: number,
+	played: number,
+	lit: number,
+}
+type Context = {
+	slots: Slots,
+	deps: Deps,
+	views: { View },
+	colors: MixWaveRules.Colors,
+	phaseBars: { reference: Frame, moving: Frame }?,
+	warned: { [string]: boolean },
+	created: { Instance },
+	levels: { [string]: number }, -- each deck's level at the last state read (the judge's, so the panel's air tags agree with the server)
+}
+
+local MixWave = {}
+
+local function warnOnce(ctx: Context, key: string, reason: string)
+	if ctx.warned[key] then
+		return
+	end
+	ctx.warned[key] = true
+	warn(`{MODULE}: {reason}`)
+end
+
+local function newFrame(parent: Instance, colour: Color3, transparency: number): Frame
+	local frame = Instance.new("Frame")
+	frame.BackgroundColor3 = colour
+	frame.BackgroundTransparency = transparency
+	frame.BorderSizePixel = 0
+	frame.Parent = parent
+	return frame
+end
+
+local function rgbColor(rgb: MixConfig.Rgb): Color3
+	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
+end
+
+local function emptyProfile(): MixWaveRules.Profile
+	return { count = 0, rms = {}, low = {}, mid = {}, high = {} }
+end
+
+-- A pool of thin full height lines, hidden until used.
+local function lineBars(parent: Instance, count: number, pixels: number, colour: Color3, alpha: number): { Frame }
+	local pool = {}
+	for i = 1, count do
+		local line = newFrame(parent, colour, alpha)
+		line.AnchorPoint = Vector2.new(0.5, 0)
+		line.Size = UDim2.new(0, pixels, 1, 0)
+		line.Visible = false
+		pool[i] = line
+	end
+	return pool
+end
+
+-- One band's pooled bar segments, hidden until a bin is drawn into them.
+local function segmentPool(strip: Frame, colour: Color3): { Frame }
+	local pool = {}
+	for i = 1, BAR_POOL do
+		local segment = newFrame(strip, colour, OPAQUE)
+		segment.AnchorPoint = Vector2.new(0, 1)
+		segment.Visible = false
+		pool[i] = segment
+	end
+	return pool
+end
+
+local function buildStrip(ctx: Context, view: View, lane: Frame)
+	lane.ClipsDescendants = true
+	local strip = newFrame(lane, ctx.deps.led, CLEAR)
+	table.insert(ctx.created, strip)
+	view.strip = strip
+	local colors = ctx.colors
+	view.segments = {
+		low = segmentPool(strip, rgbColor(colors.Low)),
+		mid = segmentPool(strip, rgbColor(colors.Mid)),
+		high = segmentPool(strip, rgbColor(colors.High)),
+	}
+	view.ticks = lineBars(strip, Look.MaxMarks, Look.TickPixels, ctx.deps.led, Look.TickTransparency)
+	view.phrases = lineBars(strip, Look.MaxPhraseMarks, Look.PhrasePixels, ctx.deps.led, OPAQUE)
+	local head = newFrame(lane, ctx.deps.led, OPAQUE)
+	head.AnchorPoint = Vector2.new(0.5, 0)
+	head.Position = UDim2.fromScale(Wave.PlayheadShare, 0)
+	head.Size = UDim2.new(0, Look.PhrasePixels, 1, 0)
+	table.insert(ctx.created, head)
+end
+
+local function buildOverview(ctx: Context, view: View, lane: Frame)
+	local count = Wave.OverviewBars
+	for i = 1, count do
+		local bar = newFrame(lane, ctx.deps.led, OPAQUE)
+		bar.AnchorPoint = Vector2.new(0, 0.5)
+		bar.Position = UDim2.fromScale((i - 1) / count, 0.5)
+		bar.Visible = false
+		view.overviewBars[i] = bar
+		table.insert(ctx.created, bar)
+	end
+	local head = newFrame(lane, ctx.deps.led, OPAQUE)
+	head.Size = UDim2.new(0, Look.TickPixels, 1, 0)
+	head.Visible = false
+	view.overviewHead = head
+	table.insert(ctx.created, head)
+end
+
+local function newView(ctx: Context, id: string, slots: DeckSlots): View
+	local view: View = {
+		id = id,
+		slots = slots,
+		strip = nil,
+		segments = { low = {}, mid = {}, high = {} },
+		ticks = {},
+		phrases = {},
+		overviewBars = {},
+		overviewHead = nil,
+		key = Encoding.NoTrack,
+		track = nil,
+		duration = 0,
+		profile = emptyProfile(),
+		phraseStarts = {},
+		deck = nil,
+		lo = nil,
+		hi = nil,
+		offset = nil,
+		tickFirst = 1,
+		tickLast = 0,
+		phraseFirst = 1,
+		phraseLast = 0,
+		played = 0,
+		lit = -1, -- no cell state drawn yet
+	}
+	if slots.waveform ~= nil then
+		buildStrip(ctx, view, slots.waveform)
+	end
+	if slots.overview ~= nil then
+		buildOverview(ctx, view, slots.overview)
+	end
+	return view
+end
+
+local function hideAll(frames: { Frame })
+	for _, frame in frames do
+		frame.Visible = false
+	end
+end
+
+-- One bin's bar: the three band segments stacked from the bar's bottom, centred on the lane.
+local function drawBin(view: View, bin: number)
+	local slot = bin % BAR_POOL + 1
+	local low, mid, high = view.segments.low[slot], view.segments.mid[slot], view.segments.high[slot]
+	local lowH, midH, highH = MixWaveRules.binStack(view.profile, bin)
+	local total = lowH + midH + highH
+	if total <= 0 or view.duration <= 0 then
+		low.Visible, mid.Visible, high.Visible = false, false, false
+		return
+	end
+	local seconds = MixWaveRules.barSeconds()
+	local x, width = bin * seconds / view.duration, seconds * Look.BarFill / view.duration
+	local bottom = 0.5 + total / 2
+	low.Position, low.Size = UDim2.fromScale(x, bottom), UDim2.fromScale(width, lowH)
+	mid.Position, mid.Size = UDim2.fromScale(x, bottom - lowH), UDim2.fromScale(width, midH)
+	high.Position, high.Size = UDim2.fromScale(x, bottom - lowH - midH), UDim2.fromScale(width, highH)
+	low.Visible, mid.Visible, high.Visible = true, true, true
+end
+
+local function drawMarks(
+	pool: { Frame },
+	times: { number },
+	first: number,
+	last: number,
+	duration: number,
+	ctx: Context
+)
+	local count = last - first + 1
+	if count > #pool then
+		warnOnce(ctx, "marks", `{count} marks in one window, drawing {#pool}`)
+		last = first + #pool - 1
+	end
+	hideAll(pool)
+	for i = first, last do
+		local mark = pool[i % #pool + 1]
+		mark.Position = UDim2.fromScale(times[i] / duration, 0)
+		mark.Visible = true
+	end
+end
+
+-- Beat ticks and phrase marks follow the window; they are laid out again only when the set of marks in it changes.
+local function updateMarks(ctx: Context, view: View, track: MixBeat.Track, windowStart: number)
+	local to = windowStart + Wave.WindowSeconds
+	local first, last = MixWaveRules.markRange(track.beats, windowStart, to)
+	if first ~= view.tickFirst or last ~= view.tickLast then
+		view.tickFirst, view.tickLast = first, last
+		drawMarks(view.ticks, track.beats, first, last, view.duration, ctx)
+	end
+	first, last = MixWaveRules.markRange(view.phraseStarts, windowStart, to)
+	if first ~= view.phraseFirst or last ~= view.phraseLast then
+		view.phraseFirst, view.phraseLast = first, last
+		drawMarks(view.phrases, view.phraseStarts, first, last, view.duration, ctx)
+	end
+end
+
+local function updateStrip(ctx: Context, view: View, now: number)
+	local strip, track, deck = view.strip, view.track, view.deck
+	if strip == nil or track == nil or deck == nil then
+		return
+	end
+	local windowStart = MixWaveRules.windowStart(DeckMath.position(deck, now, view.duration))
+	local offset = MixWaveRules.stripOffset(windowStart)
+	if offset ~= view.offset then
+		view.offset = offset
+		strip.Position = UDim2.fromScale(offset, 0)
+		local lo, hi = MixWaveRules.binRange(windowStart)
+		local from, to = MixWaveRules.enterRange(view.lo, view.hi, lo, hi)
+		for bin = from, to do
+			drawBin(view, bin)
+		end
+		view.lo, view.hi = lo, hi
+		updateMarks(ctx, view, track, windowStart)
+	end
+end
+
+local function clearView(view: View)
+	view.track, view.duration, view.profile, view.phraseStarts = nil, 0, emptyProfile(), {}
+	view.lo, view.hi, view.offset, view.played = nil, nil, nil, 0
+	view.tickFirst, view.tickLast, view.phraseFirst, view.phraseLast = 1, 0, 1, 0
+	for _, group in
+		{ view.segments.low, view.segments.mid, view.segments.high, view.ticks, view.phrases, view.overviewBars }
+	do
+		hideAll(group)
+	end
+	if view.overviewHead ~= nil then
+		view.overviewHead.Visible = false
+	end
+end
+
+local function drawOverview(ctx: Context, view: View)
+	local overview = MixWaveRules.overview(view.profile, Wave.OverviewBars, ctx.colors)
+	local width = 1 / Wave.OverviewBars
+	for i, bar in view.overviewBars do
+		bar.Size = UDim2.fromScale(width * Look.BarFill, overview.height[i])
+		bar.BackgroundColor3 = Color3.fromRGB(overview.r[i], overview.g[i], overview.b[i])
+		bar.BackgroundTransparency = OPAQUE
+		bar.Visible = true
+	end
+end
+
+local function loadTrack(ctx: Context, view: View, key: string)
+	view.key = key
+	clearView(view)
+	if key == Encoding.NoTrack then
+		return
+	end
+	local analysis = ctx.deps.tracks[key]
+	if analysis == nil then
+		warnOnce(ctx, "track " .. key, `no analysis for track {key}, its waveform is blank`)
+		return
+	end
+	local curves = analysis.curves
+	local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
+	local problem = MixBeat.check(track)
+	if problem ~= nil then
+		warnOnce(ctx, "track " .. key, `track {key} unreadable ({problem}), its waveform is blank`)
+		return
+	end
+	view.track, view.duration = track, analysis.duration
+	if view.strip ~= nil then
+		view.strip.Size = UDim2.fromScale(analysis.duration / Wave.WindowSeconds, 1)
+	end
+	view.profile = MixWaveRules.profile(track, analysis.duration)
+	view.phraseStarts = MixBeat.phraseStarts(track, PHRASE_UNIT)
+	drawOverview(ctx, view)
+end
+
+local function updateCells(ctx: Context, view: View, level: number)
+	local cells = view.slots.cells
+	local lit = MixWaveRules.litCells(level, #cells)
+	if lit == view.lit then
+		return
+	end
+	view.lit = lit
+	local unlit = if ctx.deps.ledDim ~= nil then ctx.deps.ledDim else CLEAR
+	for i, cell in cells do
+		cell.BackgroundTransparency = if i <= lit then OPAQUE else unlit
+	end
+end
+
+local function updateOverview(view: View, pos: number)
+	local head = view.overviewHead
+	if head == nil or view.track == nil then
+		return
+	end
+	local played = MixWaveRules.playedBars(pos, view.duration, Wave.OverviewBars)
+	head.Position = UDim2.fromScale(math.clamp(pos / view.duration, 0, 1), 0)
+	head.Visible = true
+	if played == view.played then
+		return
+	end
+	local from, to = math.min(played, view.played) + 1, math.max(played, view.played)
+	for i = from, to do
+		view.overviewBars[i].BackgroundTransparency = if i <= played then Look.PlayedTransparency else OPAQUE
+	end
+	view.played = played
+end
+
+local function buildPhase(ctx: Context, meter: Frame)
+	local colour = ctx.deps.led
+	local function bar(alpha: number): Frame
+		local frame = newFrame(meter, colour, alpha)
+		frame.AnchorPoint = Vector2.new(0.5, 0)
+		frame.Size = UDim2.new(0, Look.BarPixels, 1, 0)
+		frame.Visible = false
+		table.insert(ctx.created, frame)
+		return frame
+	end
+	ctx.phaseBars = { reference = bar(Look.ReferenceTransparency), moving = bar(OPAQUE) }
+end
+
+-- The deck's side of the phase pair: its track, position and effective tempo (the judge's input).
+local function sideOf(view: View, now: number): MixWaveRules.Side?
+	local track, deck = view.track, view.deck
+	if track == nil or deck == nil or not deck.playing or deck.preview then
+		return nil
+	end
+	return {
+		track = track,
+		pos = DeckMath.position(deck, now, view.duration),
+		bpm = DeckMath.effectiveBpm(MixBeat.bpmOf(track), deck.tempo, deck.nudge),
+	}
+end
+
+local function showPhase(ctx: Context, offset: MixWaveRules.PhaseOffset?, incomingId: string)
+	local bars, readout = ctx.phaseBars, ctx.slots.phaseReadout
+	if bars ~= nil then
+		bars.reference.Visible = offset ~= nil
+		bars.moving.Visible = offset ~= nil
+		if offset ~= nil then
+			local reference, moving = MixWaveRules.phaseBars(offset.beats)
+			bars.reference.Position = UDim2.fromScale(reference, 0)
+			bars.moving.Position = UDim2.fromScale(moving, 0)
+		end
+	end
+	if readout ~= nil then
+		readout.Text = if offset ~= nil then MixWaveRules.phaseText(incomingId, offset.ms) else ""
+	end
+end
+
+-- Both decks playing: the quieter is the incoming deck, the louder the reference (a tie reads deck B against A).
+local function updatePhase(ctx: Context, levels: { [string]: number }, now: number)
+	local a, b = ctx.views[1], ctx.views[2]
+	local sideA, sideB = sideOf(a, now), sideOf(b, now)
+	if sideA == nil or sideB == nil then
+		showPhase(ctx, nil, Deck.B)
+		return
+	end
+	if levels[Deck.A] < levels[Deck.B] then
+		showPhase(ctx, MixWaveRules.phaseOffset(sideA, sideB), Deck.A)
+	else
+		showPhase(ctx, MixWaveRules.phaseOffset(sideB, sideA), Deck.B)
+	end
+end
+
+-- The 10 Hz read: each deck's state, its track, meter, overview dimming, then the phase meter.
+local function readState(ctx: Context)
+	local state = ctx.deps.getState()
+	if state == nil then
+		warnOnce(ctx, "state", "the HallMix state can't be read, the waveforms hold their last picture")
+		return
+	end
+	local now = ctx.deps.now()
+	local levels: { [string]: number } = {}
+	for _, view in ctx.views do
+		local deck, channel = state.decks[view.id], state.channels[view.id]
+		if deck == nil or channel == nil then
+			warnOnce(ctx, "deck " .. view.id, `deck {view.id} missing from the HallMix state`)
+			view.deck = nil
+			levels[view.id] = 0
+			continue
+		end
+		view.deck = deck
+		if deck.track ~= view.key then
+			loadTrack(ctx, view, deck.track)
+		end
+		local track = view.track
+		local pos = DeckMath.position(deck, now, view.duration)
+		local level = 0
+		if track ~= nil then
+			level = MixJudge.deckLevel(view.id, deck, MixBeat.curvesAt(track, pos), channel, state.crossfader)
+			updateOverview(view, pos)
+		end
+		levels[view.id] = level
+		updateCells(ctx, view, level)
+	end
+	ctx.levels = levels
+	updatePhase(ctx, levels, now)
+end
+
+function MixWave.mount(slots: Slots, deps: Deps): Mount
+	local colors: MixWaveRules.Colors = {
+		Low = Wave.Colors.Low,
+		Mid = Wave.Colors.Mid,
+		High = { r = deps.led.R * 255, g = deps.led.G * 255, b = deps.led.B * 255 },
+	}
+	local ctx: Context = {
+		slots = slots,
+		deps = deps,
+		views = {},
+		colors = colors,
+		phaseBars = nil,
+		warned = {},
+		created = {},
+		levels = {},
+	}
+	for _, id in Deck.Ids do
+		local deckSlots: DeckSlots = { waveform = nil, overview = nil, cells = {} }
+		local given = slots.decks[id]
+		if given ~= nil then
+			deckSlots = given
+		else
+			warnOnce(ctx, "slots " .. id, `no slots for deck {id}, it is not drawn`)
+		end
+		table.insert(ctx.views, newView(ctx, id, deckSlots))
+	end
+	if slots.phaseMeter ~= nil then
+		buildPhase(ctx, slots.phaseMeter)
+	end
+	readState(ctx)
+	local sinceState = 0
+	local stateSeconds = 1 / Wave.StateHz
+	local connection = RunService.RenderStepped:Connect(function(dt: number)
+		sinceState += dt
+		if sinceState >= stateSeconds then
+			sinceState = 0
+			readState(ctx)
+		end
+		local now = deps.now()
+		for _, view in ctx.views do
+			updateStrip(ctx, view, now)
+		end
+	end)
+	local function destroy()
+		connection:Disconnect()
+		for _, instance in ctx.created do
+			instance:Destroy()
+		end
+		table.clear(ctx.created)
+		for _, view in ctx.views do
+			for _, cell in view.slots.cells do
+				cell.BackgroundTransparency = CLEAR
+			end
+		end
+	end
+	return {
+		destroy = destroy,
+		levels = function(): { [string]: number }
+			return ctx.levels
+		end,
+	}
+end
+
+return table.freeze(MixWave)
