@@ -1,0 +1,84 @@
+--!strict
+-- MixLineNames: the names the DJ line rules share, defined once (docs/detail-notes/61/dj-workflow.md sections 1, 2 and 4). Pure Luau,
+-- no Roblox API; requires nothing.
+--   Kind     -- event kinds: Joined, LeftLine, CallUp, Missed, Dropped, TookDecks, HandoverBegan, HandoverCancelled, TurnEnd,
+--               SongCounted, InviteSent, InviteExpired, InviteDeclined, GuestJoined, GuestLeft, HostLeft, IncomingLeft, VoteStarted,
+--               VoteBallot, VotePassed, VoteFailed, Barred, Refused
+--   Outcome  -- a turn's end: Completed (all songs counted, or handed over at the cap, or left after all songs), Forfeit (voted off or
+--               removed), Left (left or disconnected before all songs counted), Short (a second silence fill ended it before all
+--               songs counted; not Forfeit, so the server decides its pay)
+--   Refusal  -- the reason of a Refused event, or of a returned (false, reason)
+--   Reason   -- the reason of a Dropped, VoteFailed or Barred event
+--   Ordinal  -- the place suffixes (1ST, 2ND, 3RD, then TH) and the digits that pick them
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLineNames. Tested through tests/mix_line_rules.luau.
+
+local Kind = table.freeze({
+	Joined = "Joined" :: "Joined",
+	LeftLine = "LeftLine" :: "LeftLine",
+	CallUp = "CallUp" :: "CallUp",
+	Missed = "Missed" :: "Missed",
+	Dropped = "Dropped" :: "Dropped",
+	TookDecks = "TookDecks" :: "TookDecks",
+	HandoverBegan = "HandoverBegan" :: "HandoverBegan",
+	HandoverCancelled = "HandoverCancelled" :: "HandoverCancelled",
+	TurnEnd = "TurnEnd" :: "TurnEnd",
+	SongCounted = "SongCounted" :: "SongCounted",
+	InviteSent = "InviteSent" :: "InviteSent",
+	InviteExpired = "InviteExpired" :: "InviteExpired",
+	InviteDeclined = "InviteDeclined" :: "InviteDeclined",
+	GuestJoined = "GuestJoined" :: "GuestJoined",
+	GuestLeft = "GuestLeft" :: "GuestLeft",
+	HostLeft = "HostLeft" :: "HostLeft",
+	IncomingLeft = "IncomingLeft" :: "IncomingLeft",
+	VoteStarted = "VoteStarted" :: "VoteStarted",
+	VoteBallot = "VoteBallot" :: "VoteBallot",
+	VotePassed = "VotePassed" :: "VotePassed",
+	VoteFailed = "VoteFailed" :: "VoteFailed",
+	Barred = "Barred" :: "Barred",
+	Refused = "Refused" :: "Refused",
+})
+local Outcome = table.freeze({
+	Completed = "Completed" :: "Completed",
+	Forfeit = "Forfeit" :: "Forfeit",
+	Left = "Left" :: "Left",
+	Short = "Short" :: "Short",
+})
+local Refusal = table.freeze({
+	Barred = "barred",
+	AlreadyQueued = "already queued",
+	NotQueued = "not queued",
+	NotCalled = "not called up",
+	Expired = "call-up expired",
+	Busy = "decks busy",
+	NoTurn = "no turn",
+	NotDj = "not the dj",
+	NotInHall = "not in the hall",
+	Handover = "handover under way",
+	Self = "self",
+	Blocked = "pair blocked",
+	NoInvite = "no invite",
+	TooEarly = "too early",
+	TooFew = "too few voters",
+	VoteSpent = "vote spent",
+	VoteRunning = "vote running",
+	NoVote = "no vote",
+	NotVoter = "not a voter",
+	Voted = "already voted",
+})
+local Reason = table.freeze({
+	Missed = "missed",
+	OutOfHall = "out of the hall",
+	Barred = "barred",
+	Ended = "turn ended",
+	TooFew = "not enough yes votes",
+})
+local Ordinal = table.freeze({
+	Suffix = table.freeze({ [1] = "ST", [2] = "ND", [3] = "RD" }),
+	Other = "TH",
+	Tens = 10, -- the last digit
+	Hundred = 100,
+	TeenFirst = 11, -- 11TH, 12TH, 13TH
+	TeenLast = 13,
+})
+
+return table.freeze({ Kind = Kind, Outcome = Outcome, Refusal = Refusal, Reason = Reason, Ordinal = Ordinal })
