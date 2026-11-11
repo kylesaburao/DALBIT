@@ -6,3 +6,6 @@
 {"id":"b5:6","writer":"b5","seq":6,"t":"2026-11-11T22:25:03.519Z","task":"b5:brief62-roof-oracles","kind":"done","result":"pass","sha":"7c0aca4d1"}
 {"id":"b5:7","writer":"b5","seq":7,"t":"2026-11-11T22:25:03.542Z","task":"b5:brief62-roof","kind":"note","text":"oracle dumps at main 7c0aca4d1: six JSON fixtures, Python CPU 99 s (face_query 86 s); Rust comparisons run after the integration merge"}
 {"id":"b5:8","writer":"b5","seq":8,"t":"2026-11-11T22:35:16.259Z","task":"b5:brief62-roof","kind":"note","text":"b5 handing back mid-run: integration pass 1 (ade01444d97827355) still running on b5r-62-seoul"}
+{"id":"b5:9","writer":"b5","seq":9,"t":"2026-11-11T22:39:06.810Z","task":"b5:brief62-roof-integrate1","kind":"note","text":"new b5 took over; check.sh PASS at 8722c342e (pass 1 merged w0, prod, towers, towerkit, shell); pass 2 implementer a376f1baad9736d6c started"}
+{"id":"b5:10","writer":"b5","seq":10,"t":"2026-11-11T22:39:20.339Z","task":"b5:brief62-roof-integrate2","kind":"start","owner":"b5","title":"Seoul integration pass 2 (peers, joint)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b5r-seoul","branch":"b5r-62-seoul","host_pid":53767}
+{"id":"b5:11","writer":"b5","seq":11,"t":"2026-11-11T22:39:23.441Z","task":"b5:brief62-roof-integrate2","kind":"step","stage":"merge-peers","n":1,"total":6}

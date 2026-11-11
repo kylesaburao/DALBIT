@@ -9,3 +9,6 @@
 {"id":"b4:9","writer":"b4","seq":9,"t":"2026-11-11T22:32:54.099Z","task":"b4:dash-sections","kind":"start","owner":"b4","title":"brief63 dash: untracked runs, machine and top cpu","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-b4-rust","branch":"b4-62-rust","host_pid":95381}
 {"id":"b4:10","writer":"b4","seq":10,"t":"2026-11-11T22:33:04.245Z","task":"b4:gate-switch","kind":"step","stage":"landing","n":2,"total":4}
 {"id":"b4:11","writer":"b4","seq":11,"t":"2026-11-11T22:35:01.531Z","task":"b4:checksh-narrow","kind":"done","result":"pass","sha":"b2a66b5d8"}
+{"id":"b4:12","writer":"b4","seq":12,"t":"2026-11-11T22:39:05.424Z","task":"b4:gate-switch","kind":"step","stage":"guard-by-director","n":3,"total":4}
+{"id":"b4:13","writer":"b4","seq":13,"t":"2026-11-11T22:39:05.441Z","task":"b4:gate-switch","kind":"note","text":"landed 2fa7d8e17; warm gate 9.4 s vs python 107 s"}
+{"id":"b4:14","writer":"b4","seq":14,"t":"2026-11-11T22:39:11.635Z","task":"land:b4-62-checksh","kind":"start","owner":"b4","title":"brief62 land checkset (check.sh narrowing)","expect_s":1200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53288}
