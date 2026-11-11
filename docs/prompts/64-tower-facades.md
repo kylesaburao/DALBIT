@@ -36,3 +36,7 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
 7. **Next round: whole towers drawn at tower scale** ("Redraw at tower scale"): each tower in 3D with depth and light,
    beside a generic tower, before anything is built.
 8. **Dark glass** (the user: "if anything, at least use black/dark tinted glass"): the glazing is black or dark-tinted.
+9. **Not a glass wraparound** (the user: "don't require literally total glass facade enclosure at every surface point.
+   There can be structural element that is not glass. The design doesn't require a total glass wraparound."): solid
+   structure shows (piers, frames, cores, blank stone or metal panels, fins, the gate's legs, solid corners); glass fills
+   the zones between.
