@@ -544,3 +544,12 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     the hall. Needs hall fixtures (a Build change at a MOONLIGHT turn through director-1, inside the frozen palette;
     Lighting untouched); ECLIPSE unchanged. Design first: cdj-designer proposes the fixtures and behaviour for the
     user's approval before any build.
+120. **The MOON boards after the Fable review** (moon-judge-fable, A- in round 3; boards `docs/detail-notes/61/moon-ui/`,
+    22 boards; canvas https://claude.ai/artifact/EhCCG39hu7i3Qub2knAEPM). Item 107's 1168 x 630 holds for SHOP, OWNED
+    and STORE; STATS, GOALS, EVENTS and ALBUM size to their content. The user's answers (2026-11-11), all rec:
+121. Selected tabs and chips, house-wide: a 14% Led tint in the track, not a solid fill (solid Led means PRIMARY, item
+    112). This changes HUD spec 5.5 for every panel's tab track.
+122. Resting (secondary) text, house-wide: 55% Led, not 50%, so it passes 4.5:1 on the glass and the card fill.
+123. An empty OWNED tab shows NOTHING YET with OPEN SHOP (PRIMARY). STATS and EVENTS keep the header's 880 px minimum
+    width (about 250 px clear on the right is accepted; the tab row never moves between tabs). The director's call:
+    the gift list leaves out players who already own the item.

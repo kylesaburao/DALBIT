@@ -21,25 +21,24 @@ button{font-family:inherit;font-weight:500;text-transform:uppercase}
 <div aria-hidden="true" style="position: absolute; left: 0; top: 44px; bottom: 0; width: 47px; background: rgba(222,228,236,.03);"></div>
 <div aria-hidden="true" style="position: absolute; right: 0; top: 44px; bottom: 0; width: 47px; background: rgba(222,228,236,.03);"></div>
 <div aria-hidden="true" style="position: absolute; left: 47px; right: 47px; bottom: 0; height: 21px; background: rgba(222,228,236,.03);"></div>
-<div style="position: absolute; left: 180px; top: 14px; color: rgba(222,228,236,.62); text-transform: none;">STORE browse: icon rows in two columns; a tap opens the item as on SHOP.</div>
+<div style="position: absolute; left: 180px; top: 14px; color: rgba(222,228,236,.62); text-transform: none;">STORE browse: three full rows, cut at a gap; a tap opens the item as on SHOP.</div>
 <div aria-label="Right-edge disc column" style="position: absolute; right: 47px; top: 54px; display: flex; flex-direction: column; gap: 8px;"><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="SETTINGS"></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #DEE4EC; background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="MOON"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#DEE4EC" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="DANCE"></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="EMOTE"></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="PHOTO"></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="MENU"></div></div>
 <section aria-label="MOON panel, phone" style="position: absolute; left: 47px; top: 44px; width: 698px; height: 325px; box-sizing: border-box; padding: 12px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden;">
 <div style="display: flex; align-items: center; gap: 12px; flex: none;">
 <div style="display: flex; align-items: baseline; gap: 8px;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">MOON</span><span style="font-size: 24px; line-height: 28px; letter-spacing: 0.01em;">1,240</span></div>
 <div role="tablist" aria-label="MOON tabs" style="display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.1);">
-<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="7"><button type="button" role="tab" aria-selected="{{tb.sel}}" style="height: 44px; padding: 0 10px; border-radius: 22px; border: none; background: {{tb.fill}}; color: {{tb.ink}}; font-size: 12px; letter-spacing: 0.02em;">{{tb.label}}</button></sc-for>
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="7"><button type="button" role="tab" aria-selected="{{tb.sel}}" style="height: 44px; padding: 0 8px; border-radius: 22px; border: none; background: {{tb.fill}}; color: {{tb.ink}}; font-size: 12px; letter-spacing: 0.02em;">{{tb.label}}</button></sc-for>
 </div>
 </div>
-<div style="position: relative; flex-grow: 1; min-height: 0; overflow: hidden;"><div style="display: flex; flex-direction: column; gap: 8px; padding-right: 8px;"><div style="display: flex; justify-content: space-between; align-items: center; height: 16px; flex: none;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">PASSES</span><span style="font-size: 12px; letter-spacing: 0.16em; color: rgba(222,228,236,.5); white-space: nowrap;">YOURS FOR GOOD</span></div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;"><sc-for list="{{passes}}" as="c" hint-placeholder-count="7">
-<button type="button" aria-label="{{c.aria}}" style="box-sizing: border-box; height: 72px; padding: 4px 12px 4px 4px; border-radius: 12px; border: 2px solid {{c.ring}}; background: {{c.fill}}; outline: {{c.focus}}; outline-offset: 4px; color: #DEE4EC; display: flex; align-items: center; gap: 12px; text-align: left; min-width: 0;">
-<span style="width: 60px; height: 60px; flex: none; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed {{c.picRing}}; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0.04em; color: {{c.picInk}};">{{c.icon}}</span>
-<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1;">
-<span style="font-size: 12px; letter-spacing: 0.02em; color: {{c.nameInk}}; white-space: nowrap;">{{c.name}}</span>
+<div style="position: relative; flex-grow: 1; min-height: 0; overflow: hidden; padding: 4px 16px 0 4px; margin-left: -4px;"><div style="display: flex; flex-direction: column; gap: 8px;"><div style="display: flex; justify-content: space-between; align-items: center; height: 16px; flex: none;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">PASSES</span><span style="font-size: 12px; letter-spacing: 0.16em; color: rgba(222,228,236,.5); white-space: nowrap;">YOURS FOR GOOD</span></div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;"><sc-for list="{{passes}}" as="c" hint-placeholder-count="6">
+<button type="button" aria-label="{{c.aria}}" style="box-sizing: border-box; height: 64px; padding: 4px 12px 4px 4px; border-radius: 12px; border: 2px solid {{c.ring}}; background: {{c.fill}}; outline: {{c.focus}}; outline-offset: 4px; color: #DEE4EC; display: flex; align-items: center; gap: 12px; text-align: left; min-width: 0;">
+<span style="width: 56px; height: 56px; flex: none; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed {{c.picRing}}; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0.04em; color: {{c.picInk}};">{{c.icon}}</span>
+<span style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex-grow: 1;">
+<span style="display: flex; justify-content: space-between; gap: 8px;"><span style="font-size: 12px; letter-spacing: 0.02em; color: {{c.nameInk}}; white-space: nowrap;">{{c.name}}</span><sc-if value="{{c.isNew}}" hint-placeholder-val="{{false}}"><span style="height: 20px; box-sizing: border-box; padding: 0 4px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid rgba(222,228,236,.4); color: #DEE4EC; font-size: 12px;">NEW</span></sc-if></span>
 <span style="display: flex; justify-content: space-between; gap: 8px; font-size: 12px; letter-spacing: 0.04em;"><span style="color: {{c.priceInk}}; white-space: nowrap;">{{c.price}}</span><span style="color: {{c.markInk}}; white-space: nowrap;">{{c.mark}}</span></span>
-<span style="font-size: 12px; letter-spacing: 0.02em; color: rgba(222,228,236,.62); white-space: nowrap; text-transform: none;">{{c.pic}}</span>
 </span>
 </button>
-</sc-for></div></div><div aria-hidden="true" style="position: absolute; right: 0px; top: 0px; width: 2px; height: 90px; border-radius: 1px; background: rgba(222,228,236,.4);"></div></div>
+</sc-for></div></div><div aria-hidden="true" style="position: absolute; right: 4px; top: 4px; width: 2px; height: 90px; background: rgba(222,228,236,.4);"></div></div>
 </section>
 </div>
 </x-dc>
@@ -58,8 +57,8 @@ class Component extends DCLogic {
   {
    "label": "STORE",
    "sel": "true",
-   "fill": "#DEE4EC",
-   "ink": "#121212",
+   "fill": "rgba(222,228,236,.14)",
+   "ink": "#DEE4EC",
    "focus": "none"
   },
   {
@@ -104,7 +103,7 @@ class Component extends DCLogic {
    "price": "R$ 499",
    "mark": "",
    "isNew": false,
-   "pic": "vip.png",
+   "pic": "3D MODEL",
    "aria": "VIP",
    "ring": "rgba(222,228,236,.4)",
    "fill": "transparent",
@@ -121,7 +120,7 @@ class Component extends DCLogic {
    "price": "R$ 299",
    "mark": "",
    "isNew": false,
-   "pic": "double_moon.png",
+   "pic": "3D MODEL",
    "aria": "DOUBLE MOON",
    "ring": "rgba(222,228,236,.4)",
    "fill": "transparent",
@@ -138,7 +137,7 @@ class Component extends DCLogic {
    "price": "R$ 99",
    "mark": "OWNED",
    "isNew": false,
-   "pic": "gift_pass.png",
+   "pic": "3D MODEL",
    "aria": "GIFT PASS",
    "ring": "rgba(222,228,236,.4)",
    "fill": "transparent",
@@ -155,7 +154,7 @@ class Component extends DCLogic {
    "price": "R$ 149",
    "mark": "",
    "isNew": false,
-   "pic": "photo_extras.png",
+   "pic": "3D MODEL",
    "aria": "PHOTO EXTRAS",
    "ring": "rgba(222,228,236,.4)",
    "fill": "transparent",
@@ -172,7 +171,7 @@ class Component extends DCLogic {
    "price": "R$ 149",
    "mark": "",
    "isNew": false,
-   "pic": "bartender_pass.png",
+   "pic": "3D MODEL",
    "aria": "BARTENDER PASS",
    "ring": "rgba(222,228,236,.4)",
    "fill": "transparent",
@@ -189,25 +188,8 @@ class Component extends DCLogic {
    "price": "R$ 199",
    "mark": "",
    "isNew": false,
-   "pic": "chef_pass.png",
+   "pic": "3D MODEL",
    "aria": "CHEF PASS",
-   "ring": "rgba(222,228,236,.4)",
-   "fill": "transparent",
-   "focus": "none",
-   "picRing": "rgba(222,228,236,.28)",
-   "picInk": "rgba(222,228,236,.5)",
-   "nameInk": "#DEE4EC",
-   "priceInk": "rgba(222,228,236,.5)",
-   "markInk": "#DEE4EC",
-   "icon": "ICON"
-  },
-  {
-   "name": "DJ PASS",
-   "price": "R$ 299",
-   "mark": "",
-   "isNew": false,
-   "pic": "dj_pass.png",
-   "aria": "DJ PASS",
    "ring": "rgba(222,228,236,.4)",
    "fill": "transparent",
    "focus": "none",
