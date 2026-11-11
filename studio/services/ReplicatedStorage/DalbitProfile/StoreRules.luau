@@ -9,7 +9,7 @@
 --   rules.passOf(passId) -> string?         the pass key of a game pass id
 --   rules.productOf(productId) -> Product?  what a developer product id sells: { kind = Pack | Moment | Item, key }
 --   rules.passKeys() -> { string }          the passes in Kit.Store.PassOrder
---   rules.giftable(kind) -> boolean         only premium items can be gifted
+--   rules.giftable(kind) -> boolean         premium items and MOON packs can be gifted
 --   rules.moonForItem(key) -> number        the MOON a premium item is worth when it can't be granted: the MOON per Robux of
 --                                           Kit.Store.MoonRate's pack times the item's Robux, rounded down
 --   rules.resolveItem(buyerOwns, recipientOwns, gifted) -> Resolution
@@ -92,7 +92,7 @@ function StoreRules.new(cfg: any): Rules
 			return table.clone(cfg.PassOrder)
 		end,
 		giftable = function(kind: string): boolean
-			return kind == kinds.Item
+			return kind == kinds.Item or kind == kinds.Pack
 		end,
 		moonForItem = moonForItem,
 		resolveItem = function(buyerOwns: boolean, recipientOwns: boolean, gifted: boolean): Resolution

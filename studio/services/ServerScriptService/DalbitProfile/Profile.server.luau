@@ -416,7 +416,7 @@ local robux = Store.new({
 			if player == nil then
 				return
 			end
-			if event.kind == EVENT_ITEM and event.from ~= nil then
+			if event.from ~= nil and (event.kind == EVENT_ITEM or event.kind == EVENT_MOON) then
 				toast(player, string.format(K.GiftToast, event.from))
 			elseif event.kind == EVENT_MOON and event.moon ~= nil then
 				toast(player, string.format(K.PointsToast, event.moon, K.ToastWords.Pack))
