@@ -21,6 +21,14 @@ updates this file at each step end and before the director stops or compacts. Th
   `CODE_HASH` should cover `Cargo.lock`; `pyrandom` string seeds (SHA-512 seeding) for district, maple and skyceiling
   at item 5; the tier table is built from `docs/detail-notes/62/check-review.md` once the director sends the final
   table (retired checks aren't ported).
+- **The tier table is final** (the director, a3b5860d1): build it from `docs/detail-notes/62/check-review.md` plus
+  `docs/detail-notes/62/check-review-corrections.md` (about 740 checks after merging three duplicates), correcting
+  wrong descriptions rather than copying them, and add a new whole-place part-cap check, tiered blocking. Built with
+  seoul-core (each Python check mapped to its Rust check id).
+- **Named acceptance case for Roof** (the user, brief 60 Corrections): SKY GATE's skin hole and 0.608 joint at its
+  10-stud step at the seat-line corner (S 27 to 81 degrees steep), which no Python skin placement closes, wait for the
+  Rust roof; closure-by-construction skin must close it, shown as its own case in the Roof diff report. b3's analysis:
+  `scratchpad/b3/impl-gaps.md`.
 - **Toolchain:** `1.99.1-aarch64-apple-darwin` (rustfmt, clippy).
 - **Seoul commits on main to carry into the Rust design:** since e25a6f24c (the survey's sha); listed as the Roof work
   starts.
