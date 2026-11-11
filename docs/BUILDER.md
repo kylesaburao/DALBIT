@@ -60,11 +60,15 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      `prepared_freshness` but no `seoul_*` suite unless it touches what the Seoul generators read. Until `land.sh`
      takes this from the hold file, such a landing is done by hand: rebase, the gate, `run_suites.py --only` on the
      direct suites, fast-forward push.
-  4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids. **A stop takes the whole tree** (2026-11-11: TERM to
-     two landings and a suite run left their `seoul_plan_check` pool workers running as orphans beside a delivery
-     regeneration): `land.sh`, `run_suites.py` and `seoul_plan_check.py` trap TERM and INT, end their own process group
-     (every suite and pool worker), and exit; until b4's fix lands, a stopped run is checked with `ps` for orphans
-     (parent pid 1) and those go to the director.
+  4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it: TaskStop ends only the wrapper shell, so first send `kill -TERM <pid>` to the run's own
+     `land.sh`, `run_suites.py`, `seoul_plan.py`, `seoul_plan_check.py` or `mjob` pid (TERM only, only a run you started),
+     then TaskStop the task (an implementer that hands back stops its own heavy Monitor first). Never `kill -9`, never another
+     agent's run: report those to the director with their pids. **A stop takes the whole tree** (2026-11-11: TERM to two
+     landings and a suite run left their `seoul_plan_check` pool workers running as orphans beside a delivery
+     regeneration): `land.sh`, `run_suites.py`, `seoul_fork.py` (seoul_plan and seoul_plan_check) and `mjob` trap TERM and
+     INT, end each child's process group (every suite and pool worker, KILL after a grace), print `STOPPED by signal`
+     and exit 128+n. Until b4's b4-62-trap lands, a stopped run is checked with `ps` for orphans (parent pid 1) and those
+     go to the director.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
      full suite three times as other merges landed: "Merge if no shared files"). If main moved after the candidate's
