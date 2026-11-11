@@ -159,7 +159,7 @@ fn bad_command_lines_match_argparse() {
     let dir = temp("cli");
     let out = run(&dir, &["--bogus"], &[]);
     assert_eq!(out.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&out.stderr).ends_with("run_suites.py: error: unrecognized arguments: --bogus\n"));
+    assert!(String::from_utf8_lossy(&out.stderr).ends_with("run_suites: error: unrecognized arguments: --bogus\n"));
     fs::remove_dir_all(&dir).unwrap();
 }
 

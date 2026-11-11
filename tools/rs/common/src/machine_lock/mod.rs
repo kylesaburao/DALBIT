@@ -82,7 +82,7 @@ pub const FULL_SUITE_LOCK: &str = concat!(full_run_lock!(), ".fullsuite");
 pub const FULL_SUITE_HELD_ENV: &str = "MOONLIGHT_FULL_SUITE_HELD";
 /// Printed once when [`hold_full_suite`] has to wait.
 pub const FULL_SUITE_WAITING: &str =
-    "waiting for the full-suite lock {path}: one full run_suites.py at a time on this machine; held by {holder}";
+    "waiting for the full-suite lock {path}: one full run_suites at a time on this machine; held by {holder}";
 /// Printed once [`hold_full_suite`] has the lock after waiting.
 pub const FULL_SUITE_TAKEN: &str = "full-suite lock taken";
 /// The multi-take lock file's suffix ([`multi_path`]), held by [`Pool::take_many`] while it takes its slots.
