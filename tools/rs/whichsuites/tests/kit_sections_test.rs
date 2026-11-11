@@ -100,7 +100,7 @@ fn files(extra: &[(&str, &str)]) -> Memory {
         (SEOUL_SKY, "local Kit = ...\nprint(Kit.Sky.Keys)\n"),
         (NAMES_NOTHING, "local Kit = ...\nprint(Kit)\n"),
         (READS_SHAPE, "local Kit = ...\nprint(Kit.Shape.Width)\n"),
-        (FRESHNESS, "print('hashes Kit whole')\n"),
+        (FRESHNESS, "print('checks the numerics')\n"),
         (LAMP, "local Kit = ...\nprint(Kit.Sky.Lamps.on)\n"),
         (NUMERICS_MANIFEST, "{\"dependencies\": {}}\n"),
     ]

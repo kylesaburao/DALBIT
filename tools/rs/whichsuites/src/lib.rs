@@ -35,7 +35,8 @@
 //! a quoted "X" in Luau, the word X in Python and sh. A Python or sh file reads Kit by regex, so a changed key's name
 //! counts for it too, and such a reader needs no block name. Otherwise it is listed for every hunk when: a hunk reaches
 //! no block, its closure names no block at all, its Luau indexes Kit by a variable or iterates it, it reads a whole
-//! tree, or EVERY_KIT_FIELD names it. The Kit loader and the stubs' host don't count as naming fields.
+//! tree, or EVERY_KIT_FIELD names it (the numerics' freshness check, whose Kit reads only a compiler run can name). The
+//! Kit loader and the stubs' host don't count as naming fields.
 //!
 //! Kit, by key: when every changed Kit line is attributed to a key ([`kitmap`] says how, with what they derive), the
 //! run command's kit-field suites are only those whose closure's text names one of those keys, those in
