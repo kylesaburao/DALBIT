@@ -196,6 +196,14 @@ GATE_CLEARANCE = 0.1      # studs each side between the gate leaf and its posts:
 FLOOR_EDGE_MARGIN = 2     # studs the dance floor stops short of the drum's inside face: no one stands on the wall
 MONITOR_CLEAR = 2         # studs: the side of the square kept clear round a perimeter monitor's mast
 
+# Brief 60: NEEDLE's drum-side stone fin (b3's NEEDLE) stands between compounds 3 and 4, and their pylons' caps, brass
+# and lasers reached into its two sides. Each of those compounds moves as a whole (pad, plinth, fence and gate, pylon
+# with its fixtures, cabinets; its riser follows the plinth) along plan y, away from the fin, by COMPOUND_FIN_SHIFT
+# studs, the director's limit, so its pylon clears the fin's side. Applied once, where the archive is read (_role).
+COMPOUND_FIN_SHIFT = 5.6
+COMPOUND_SHIFT_Y = {3: -COMPOUND_FIN_SHIFT, 4: COMPOUND_FIN_SHIFT}  # plan y studs by compound (tower_index)
+MOVED_KEYS = ("center", "start", "end")  # the archive points a compound member's geometry holds (metres)
+
 # s2's Stadium table: SeoulPlan.Stadium.interfaces (plan studs, radii from the stadium centre) and .entrances
 # (records with a key and a kind). Until it lands on seoul, each interface value is a placeholder here in archive
 # metres (s2's provisional values), which _stadium_value converts to studs.
@@ -403,15 +411,54 @@ def sector_of(azimuth):
     return math.ceil(u / width - ANGLE_TOL)
 
 
+def _archive_step(ctx, dx, dy):
+    """The archive (x, y) step in metres that moves a point by plan (dx, dy) studs: ctx.xy's linear part inverted."""
+    o = ctx.xy(0, 0)
+    ax, ay = ctx.xy(1, 0), ctx.xy(0, 1)
+    a, c = ax[0] - o[0], ax[1] - o[1]
+    b, d = ay[0] - o[0], ay[1] - o[1]
+    det = a * d - b * c
+    return (d * dx - b * dy) / det, (a * dy - c * dx) / det
+
+
+def _moved(ctx, obj, dy):
+    """A copy of an archive object moved by plan dy studs along plan y (MOVED_KEYS' points); obj stays as it is."""
+    sx, sy = _archive_step(ctx, 0, dy)
+    g = dict(obj["geometry"])
+    for key in MOVED_KEYS:
+        if key in g:
+            p = list(g[key])
+            p[0], p[1] = p[0] + sx, p[1] + sy
+            g[key] = p
+    return dict(obj, geometry=g)
+
+
+def _role(ctx, role):
+    """ctx.role(role), with each member of a compound in COMPOUND_SHIFT_Y (every PRODUCTION_ROLES object, by the
+    archive plinth nearest it) moved by its shift (brief 60's fin): copies, so ctx's archive objects never change."""
+    objs = ctx.role(role)
+    if role not in PRODUCTION_ROLES:
+        return objs
+    plinths = ctx.role(Role.PLINTH)
+    out = []
+    for obj in objs:
+        m = _mid(obj)
+        i = min(plinths, key=lambda p: math.dist(m[:2], p["geometry"]["center"][:2]))["metadata"]["tower_index"]
+        dy = COMPOUND_SHIFT_Y.get(i, 0)
+        out.append(_moved(ctx, obj, dy) if dy != 0 else obj)
+    return out
+
+
 def _plinths(ctx):
-    return sorted(ctx.role(Role.PLINTH), key=lambda o: o["metadata"]["tower_index"])
+    return sorted(_role(ctx, Role.PLINTH), key=lambda o: o["metadata"]["tower_index"])
 
 
 def _by_compound(ctx, role):
-    """{tower_index: [objects]}: each object of role with the plinth whose centre is nearest it in plan."""
+    """{tower_index: [objects]}: each object of role (_role's, brief 60's moved compounds moved) with the plinth whose
+    centre is nearest it in plan."""
     plinths = _plinths(ctx)
     out = {p["metadata"]["tower_index"]: [] for p in plinths}
-    for obj in ctx.role(role):
+    for obj in _role(ctx, role):
         m = _mid(obj)
         best = min(plinths, key=lambda p: math.dist(m[:2], p["geometry"]["center"][:2]))
         out[best["metadata"]["tower_index"]].append(obj)
