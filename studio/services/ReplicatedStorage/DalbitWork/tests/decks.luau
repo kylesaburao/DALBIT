@@ -298,6 +298,21 @@ test("padFired: only an accepted pad reaches the bound handler", function()
 	eq(#fired, 1, "an unbound handler still fires")
 end)
 
+test("stopped forwards to the bound handler and stops after unbind; unbound calls are no-ops", function()
+	local count = 0
+	DeckHooks.stopped(nil :: any) -- nothing bound: must not error
+	local unbind = DeckHooks.bind({
+		stopped = function(_p)
+			count += 1
+		end,
+	})
+	DeckHooks.stopped(nil :: any)
+	eq(count, 1, "stopped not forwarded")
+	unbind()
+	DeckHooks.stopped(nil :: any)
+	eq(count, 1, "an unbound handler still fires")
+end)
+
 test("played forwards to the bound handler and stops after unbind; unbound calls are no-ops", function()
 	local got = nil
 	DeckHooks.played(nil :: any, "hall", "A", 1, true) -- nothing bound: must not error

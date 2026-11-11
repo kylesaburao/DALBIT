@@ -1,15 +1,15 @@
 --!strict
 -- The one place another system binds to the DJ decks (Decks): ServerScriptService.DalbitMix's MixSession binds it, so
 -- Work.server and Decks need nothing of the MIX minigame. Work.server attaches the Decks it made and forwards Decks'
--- played and padFired hooks to the bound handlers; a system without a bound handler loses nothing.
+-- played, padFired and stopped hooks to the bound handlers; a system without a bound handler loses nothing.
 --
---   DeckHooks.bind(h: Handlers) -> () -> ()   the handlers (Decks.Ctx.played and padFired) take over, replacing any bound
+--   DeckHooks.bind(h: Handlers) -> () -> ()   the handlers (Decks.Ctx.played, padFired and stopped) take over, replacing any bound
 --                                 before; returns the unbind, which clears them only while they are still the bound ones
 --   DeckHooks.hype(player) -> boolean   the player's deck HYPE (Decks.hype, HypeGap included); false when no decks are
 --                                 attached (a warn, once until they attach) or when the deck refuses or isn't held
 --   DeckHooks.attach(decks: HypeSeam) -> () -> ()   Work.server: the decks now running; returns the detach, which the script's
 --                                 Scope runs (a stale detach leaves a newer attach alone)
---   DeckHooks.played(player, zone, key, start, mixed) / DeckHooks.padFired(player, zone, pad, at)   Work.server's
+--   DeckHooks.played(player, zone, key, start, mixed) / DeckHooks.padFired(player, zone, pad, at) / DeckHooks.stopped(player)   Work.server's
 --                                 forwards into the bound handlers (nil-safe)
 -- Types: Handlers, HypeSeam.
 -- State (the bound handlers, the attached decks, the warn flag) lives in this module; its owner is Work.server for the
@@ -18,6 +18,7 @@
 export type Handlers = {
 	played: ((player: Player, zone: string, key: string, start: number, mixed: boolean) -> ())?,
 	padFired: ((player: Player, zone: string, pad: string, at: number) -> ())?,
+	stopped: ((player: Player) -> ())?,
 }
 export type HypeSeam = { hype: (player: Player) -> boolean }
 
@@ -73,6 +74,13 @@ function DeckHooks.padFired(player: Player, zone: string, pad: string, at: numbe
 	local h = bound
 	if h ~= nil and h.padFired ~= nil then
 		h.padFired(player, zone, pad, at)
+	end
+end
+
+function DeckHooks.stopped(player: Player)
+	local h = bound
+	if h ~= nil and h.stopped ~= nil then
+		h.stopped(player)
 	end
 end
 

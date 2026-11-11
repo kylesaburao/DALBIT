@@ -8708,7 +8708,7 @@ DJ decks      The HALL DJ chip (Decks, hall zone; DecksHud): NEXT, SKIP, the
               (the HYPE listener on DeckHypeAt; reduce motion and the slider are
               ClubShake's). A DJ DROP (a RISER landing within DropBeats of a
               phrase start) pays as a job. DeckHooks (DalbitWork) is the one seam
-              other systems bind (played on a track change, padFired, hype);
+              other systems bind (played on a track change, padFired, stopped when a DJ stops, hype);
               the MIX minigame (DalbitMix MixSession) binds it, and DecksHud
               leaves an empty MixSlot row under the plate for its client.
 Pay           Flat in every role: JOB 5 per job and SHIFT 50 once a shift has
