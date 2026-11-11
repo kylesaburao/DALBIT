@@ -453,3 +453,4 @@ three rounds (final A-). It is the player DJ's spec, with these answers:
     (Roblox Tools in the backpack, held and used on the world), proximity prompts, carried objects and world feedback,
     not screen buttons. Next: research (ops/ui-loop.md stage 1), then a design with a judge, then the user's answers,
     before any rework.
+    The user's examples: "i.e. a knife tool is used on a piece of meat, drinks on carried on a tray tool, etc."
