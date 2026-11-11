@@ -8,6 +8,9 @@
 --   PhotoNames.Inst.<i>      what PhotoCamera makes: its ScreenGui, the overlay and its pieces (the top plate, its
 --                            controls row and SPEED and FOV groups, the hint, the touch plates); the PHOTO disc is
 --                            EdgeDisc's, named by its Kit.Display.EdgeButtons name (EdgeSelf)
+--   PhotoNames.Look.<f>      the fields of a Filters entry (text, order, the effect's values) or a Frames entry
+--   PhotoNames.Frame.<f>     the keys of Kit.PhotoMode.Frames
+--   PhotoNames.Loading.<l>   the loading screen's wordmark lines (Kit.Loading's Korean and Latin), read for the stamp
 --   PhotoNames.RenderStep    PhotoCamera's render step binding
 --   PhotoNames.Attr.<a>      the Configuration's attributes PhotoCamera reads: Kit.PhotoMode's keys (with the spacing
 --                            system Kit.displaySpacing copies in), each under its own name
@@ -38,6 +41,12 @@ PhotoNames.Inst = table.freeze({
 	Fly = "Fly",
 	Keys = "Keys",
 	TouchHint = "TouchHint",
+	Filters = "Filters",
+	Frames = "Frames",
+	Shot = "Shot",
+	Stamp = "Stamp",
+	Effect = "PhotoFilter",
+	Bloom = "PhotoFilterBloom",
 })
 
 PhotoNames.RenderStep = "PhotoCamera"
@@ -104,6 +113,61 @@ PhotoNames.Attr = table.freeze({
 	Up = "Up",
 	UpText = "UpText",
 	ValueFormat = "ValueFormat",
+	PassAttribute = "PassAttribute",
+	StaffAttribute = "StaffAttribute",
+	PassRobuxName = "PassRobuxName",
+	PassText = "PassText",
+	PriceFormat = "PriceFormat",
+	FilterText = "FilterText",
+	FrameText = "FrameText",
+	StampText = "StampText",
+	LabelWidth = "LabelWidth",
+	Filters = "Filters",
+	Frames = "Frames",
+	FrameInk = "FrameInk",
+	FramePaper = "FramePaper",
+	FrameCardInset = "FrameCardInset",
+	FrameCardStroke = "FrameCardStroke",
+	FrameCardRadius = "FrameCardRadius",
+	FrameStrip = "FrameStrip",
+	FrameHoles = "FrameHoles",
+	FrameHoleHeight = "FrameHoleHeight",
+	FrameHoleWidth = "FrameHoleWidth",
+	FrameHoleRadius = "FrameHoleRadius",
+	FrameInstantSide = "FrameInstantSide",
+	FrameInstantBottom = "FrameInstantBottom",
+	FrameBorder = "FrameBorder",
+	StampMargin = "StampMargin",
+	StampGap = "StampGap",
+	StampKoreanSize = "StampKoreanSize",
+	StampLatinSize = "StampLatinSize",
+})
+
+-- the fields of one entry of Kit.PhotoMode.Filters or Frames (a child Configuration's attributes)
+PhotoNames.Look = table.freeze({
+	Text = "Text",
+	Order = "Order",
+	Brightness = "Brightness",
+	Contrast = "Contrast",
+	Saturation = "Saturation",
+	Tint = "Tint",
+	BloomIntensity = "BloomIntensity",
+	BloomSize = "BloomSize",
+	BloomThreshold = "BloomThreshold",
+})
+
+-- the keys of Kit.PhotoMode.Frames
+PhotoNames.Frame = table.freeze({
+	Photocard = "Photocard",
+	Filmstrip = "Filmstrip",
+	Instant = "Instant",
+	BlackBorder = "BlackBorder",
+})
+
+-- the loading screen's wordmark source: its attributes on Kit.Display's child Configuration (PlaceNames.DisplayLoading)
+PhotoNames.Loading = table.freeze({
+	Korean = "Korean",
+	Latin = "Latin",
 })
 
 PhotoNames.Prop = table.freeze({

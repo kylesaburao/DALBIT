@@ -6148,6 +6148,30 @@ Overlay       The HUD spec's panel 15 (docs/ui-spec/moonlight-hud), in the
               Kit.PhotoMode's (PhotoRules.hints parses them; the group
               places are PhotoRules.group's). A tap or click on empty screen hides or shows the
               overlay for a clean shot; the mouse pointer shows only with it.
+Extras        PHOTO EXTRAS pass (brief 61 item 33; PhotoExtras and
+              PhotoExtrasRules; values Kit.PhotoMode.Filters, Frames, Frame*,
+              Stamp*). Two more rows in the top plate under the controls (the
+              plate grows by PhotoRules.topHeight's extraRows): FILTER (FILM,
+              NOIR, NEON NIGHT, WARM HANJI, CITY CYAN, SOFT GLOW) and FRAME
+              (PHOTOCARD, FILMSTRIP, INSTANT, BLACK BORDER, then STAMP), HudChips
+              chips lit when in use; a tap on the lit one turns it off. A
+              filter is a ColorCorrectionEffect (plus a BloomEffect on NEON NIGHT
+              and SOFT GLOW) under the client's camera, made on entering photo
+              mode and destroyed on leaving; Lighting is untouched. A frame is
+              Frames, UIStroke and UICorner in shares of the screen, and the
+              stamp (the loading screen's 달빛 MOONLIGHT wordmark, read from
+              Display's Loading Configuration) sits in the bottom right inside
+              the frame's border; both live in a layer of photo mode's own
+              ScreenGui outside the overlay, so they stay in the shot when the
+              overlay or the HUD is hidden. All on the photographing client
+              only. The rows need the pass: the player's Kit.PhotoMode.
+              PassAttribute (set by the store, true) or the staff attribute;
+              without it the chips are dimmed, a PHOTO EXTRAS chip shows the
+              price (the PassRobux attribute PhotoMode.server publishes from
+              Kit.Store when it exists) and a tap calls requestPass, which
+              warns "store not wired" until the store core wires it.
+              PhotoMode.server publishes a table value (Filters, Frames) as a
+              child Configuration. Offline test: tests/photo_extras.luau.
 
 29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
 -------------------------------------------------------------
