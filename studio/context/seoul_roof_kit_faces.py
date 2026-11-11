@@ -19,6 +19,8 @@ API
     pushed(outline, by) -> [Point2]: outline pushed out by `by`, each corner mitred (ValueError where it doubles back).
     seat_at(stone, by) -> (z -> [Point2]): stone(z) pushed out by `by`, held per height.
     housed(stone, centre, z) -> bool: plan point centre lies inside the stone at z (a rig member the stone houses).
+    bearing_edge(spec, p) -> seoul_towerkit_face.FaceEdge: the edge of the designed section at p's z (cuts=False)
+        nearest plan point p (x, y, z): the stone a spring there bears on, its kind telling skin from fin.
 
 The suite: python3 studio/context/tests/seoul_roof_kit_faces_test.py
 """
@@ -85,3 +87,14 @@ def seat_at(stone: OutlineAt, by: float) -> OutlineAt:
 
 def housed(stone: OutlineAt, centre: Point2, z: float) -> bool:
     return geom.point_in_polygon(stone(z), centre)
+
+
+def _segment_distance(p: Point2, a: Point2, b: Point2) -> float:
+    ab = (b[0] - a[0], b[1] - a[1])
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2)))
+    return math.dist(p, (a[0] + ab[0] * t, a[1] + ab[1] * t))
+
+
+def bearing_edge(spec: SP.TowerSpec, p: Sequence[float]) -> KF.FaceEdge:
+    edges = KF.face_section(spec, p[2], cuts=False).edges
+    return min(edges, key=lambda e: _segment_distance((p[0], p[1]), e.a, e.b))
