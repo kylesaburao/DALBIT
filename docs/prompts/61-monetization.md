@@ -225,3 +225,6 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
 - Kit.Work lives in DalbitWork's own WorkConfig, out of studio/build.
 - The ECLIPSE and stadium player DJ (which conflicts with briefs 41 and 53) is not built now; it goes to item 39's
   proposal. The hall DJ's DECKS ports with the shifts.
+
+42. **The UNBROKEN LIGHTSTICK's beat glow** (6c-design item 25: "glows on the beat in ECLIPSE"): found by mb1 never built
+    (lit steadily only). mb1 builds the beat pulse with the HOLO LIGHTSTICK's (item 29). Owner: mb1, this brief.
