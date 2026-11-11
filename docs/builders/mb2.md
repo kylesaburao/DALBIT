@@ -19,10 +19,23 @@ rewards, FIRST NIGHT, rank-ups, set rewards, NIGHTS OUT milestones, packs, gifts
 **Files owned:** new modules only (folders to be settled with mb1). mb1 owns `DalbitProfile`'s existing files, `Kit.Profile`,
 `Kit.Store` and the MOON panel (`studio/player/client/Moon*.luau`); seams are agreed with mb1 directly.
 
-**Worktrees and branches** (session scratchpad `mb2/`): `wt` on `mb2-retention`.
+**Worktrees and branches** (session scratchpad `mb2/`):
+- `wt` on `mb2-retention`: item 45 (DalbitGoals pure and runtime, MoonGoalsTab, GoalsHud pill, DANCE via `Dancing`), at 29389b521.
+  Merges after mb1's store train brings ProfileApi and MoonTabs to main; then the gate and its suites once.
+- `shop` on `mb2-shop` (from mb1-store): item 48, the four NEW IN SHOP items, LOCAL, the NEW chip, vitrine new-first,
+  `boutique = false`, parts fitted to mb3's meshes (4cd21f647; suites queued behind a lock). mb1 reviewed it (no HIGH or MED).
+  Merges after the store train.
+- `boutique-rb`, pushed as origin `mb2-boutique` at c8e30dcef: item 53, boutique spare anchors and the spare hide; rides
+  director-1's District turn through b2's train (not merged by mb2).
+- `mix` on `mb2-mix` (9f5685cca): MixRules and the hall track generator change. `line` on `mb2-line` (aee2d9d7d):
+  LineRules and LineRush. Both wait on mb1's DECKS and cook port; the hall band-log run needs a TestPlace2 gap from m1.
+- `docs` (detached): docs-only commits to main.
 
-**Live:** nothing yet.
+**Live:** docs only: strategy.md (0c9c2af4, 38f3c5af7), phase2-design.md (a464de0f8, 4293f50c7).
 
-**In flight:** item 45, the seam survey and the seam agreement with mb1.
-
-**Open items:** none yet.
+**Open items:**
+- Merge items 45 and 48 after mb1's store train (gate and which_suites once per candidate; check the show-deps list).
+- item 52: MIX (ECLIPSE first) and THE LINE runtime after mb1's port; ask m1 for the TestPlace2 gap for hall band logs.
+- item 47 phase 3 (TABLESIDE GRILL): a design to m1 before building.
+- mb3: send the item 48 branch and sha when merged.
+- README, DECISIONS and this file at close-out.
