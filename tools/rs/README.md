@@ -68,7 +68,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `seoul-core` | none (library) | nothing: what every Seoul section crate shares: the archive (typed objects with their source lines, scene constants, lookups), `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from `datum` with its fingerprints, `Ctx`'s frame helpers, the `seoul_rows` row model element-local on the lattice with its writer, element ids and rows, page assembly in element-id order with the Elements table and the part ledger, the page decoder and element split, per-element compaction and the tolerance table |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
 | `suites` | `run_suites` (run through `bin/run_suites`), `run_suites_parity` | `studio/gates/run_suites.py`, whole: runs every offline suite by its header's command on the machine pool, at byte parity when it switched, with light suites batched on one slot, a per-suite result cache (off by default) and per-suite times; `run_suites_parity` is its cache harness (replay, uncacheable) |
-| `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites.py` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
+| `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
 
 ### common
 
@@ -496,7 +496,7 @@ the checkout it is run in into the shared target folder and runs that build, und
 whole at byte parity: the same options, discovery, `--only`/`--skip` matching, hold refusal (hold.py's file and
 `MOONLIGHT_HOLD_FILE`), machine pool and full-suite lock (`common::machine_lock`, `MOONLIGHT_LOCK_HELD` to each
 suite), one process group per suite, the stop on SIGTERM and SIGINT (`STOPPED by signal ...`, exit 128 + n), timeouts,
-and the same lines in the same order; its usage and error lines still name `run_suites.py`, as argparse printed them.
+and the same lines in the same order; its usage and error lines name `run_suites`, as argparse prints them for that name.
 Its repo is the git top folder of the current folder.
 
 Discovery and closures have one owner, the whichsuites crate: this crate uses its `discover` (the suites and the run
@@ -509,7 +509,8 @@ closures take about 0.6 s, and a key over the tree's contents would cost as much
 
 What differed from the Python at the switch:
 - `--help` adds a section for the options the Python lacks; those options are left out of the usage line and match
-  only when written in full, so every command line the Python takes parses and errs byte for byte as it does.
+  only when written in full, so every command line the Python took parses and errs as it did, the usage and error
+  lines naming `run_suites`.
 - The hold's reach is the same walk `which_suites --reach` runs, in-process; when it can't list the repo, the run is
   refused with the Python's `REACH_FAILED` line as which_suites' own error would fill it (exit 1, its
   `which_suites: error: ` line). A failure of the which_suites wrapper itself (its build) has no in-process match.

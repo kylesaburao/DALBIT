@@ -1,17 +1,18 @@
-//! The command line, parsed as run_suites.py's argparse parser parses it: the same options, long-option prefixes,
-//! `--opt=value`, and the same usage, help and error text (argparse's at its default 80-column width; `COLUMNS` is
-//! not read). The options this tool adds ([`EXTRA_OPTIONS`]) are left out of the usage line and match only when written
-//! in full, so every command line the Python takes parses and errs as it does; they are listed after the Python's help.
+//! The command line, parsed as run_suites.py's argparse parser parsed it: the same options, long-option prefixes,
+//! `--opt=value`, and argparse's usage, help and error text for the program name [`PROG`] (at argparse's default
+//! 80-column width; `COLUMNS` is not read). The options this tool adds ([`EXTRA_OPTIONS`]) are left out of the usage
+//! line and match only when written in full, so every command line the Python took parses and errs as it did; they are
+//! listed after the Python's help.
 
 use std::path::PathBuf;
 
 use crate::template::fill;
 
-/// The program name argparse prints (`sys.argv[0]`'s base name for the Python tool, studio/gates/run_suites.py).
-pub const PROG: &str = "run_suites.py";
-/// argparse's usage line for run_suites.py's parser (studio/gates/run_suites.py:473-477), at its default width.
-pub const USAGE: &str =
-    "usage: run_suites.py [-h] [--only NAME] [--skip NAME] [--list]\n                     [--self-test-lock]\n";
+/// The program name the usage and error lines print: the binary's and its wrapper's (tools/rs/bin/run_suites).
+pub const PROG: &str = "run_suites";
+/// argparse's usage line for run_suites.py's parser (studio/gates/run_suites.py:473-477) with [`PROG`] as its program
+/// name, at its default width (one line).
+pub const USAGE: &str = "usage: run_suites [-h] [--only NAME] [--skip NAME] [--list] [--self-test-lock]\n";
 /// The help text after the usage line: the parser's description and its four options' help
 /// (studio/gates/run_suites.py:473-477).
 pub const HELP_BODY: &str = "\nRun every offline suite (see the module docstring).\n\noptional arguments:\n  -h, --help        show this help message and exit\n  --only NAME       run only suites matching NAME\n  --skip NAME       skip suites matching NAME\n  --list            print the suites' names and commands\n  --self-test-lock  check the machine pool of thread slots and exit\n";
@@ -261,37 +262,37 @@ mod tests {
         }
     }
 
-    /// Lines from Python 3.9's argparse on run_suites.py's parser.
+    /// Lines from Python 3.9's argparse on run_suites.py's parser, with [`PROG`] as its program name.
     #[test]
     fn errors_match_argparse() {
         assert_eq!(
             err_line(run(&["--bogus", "x"])),
-            "run_suites.py: error: unrecognized arguments: --bogus x"
+            "run_suites: error: unrecognized arguments: --bogus x"
         );
         assert_eq!(
             err_line(run(&["--only"])),
-            "run_suites.py: error: argument --only: expected one argument"
+            "run_suites: error: argument --only: expected one argument"
         );
         assert_eq!(
             err_line(run(&["--on"])),
-            "run_suites.py: error: argument --only: expected one argument"
+            "run_suites: error: argument --only: expected one argument"
         );
         assert_eq!(
             err_line(run(&["--list=3"])),
-            "run_suites.py: error: argument --list: ignored explicit argument '3'"
+            "run_suites: error: argument --list: ignored explicit argument '3'"
         );
         assert_eq!(
             err_line(run(&["x", "y", "--list"])),
-            "run_suites.py: error: unrecognized arguments: x y"
+            "run_suites: error: unrecognized arguments: x y"
         );
         assert_eq!(
             err_line(run(&["--sk"])),
-            "run_suites.py: error: argument --skip: expected one argument"
+            "run_suites: error: argument --skip: expected one argument"
         );
         assert!(matches!(run(&["-h"]), Parsed::Help(_)));
         assert_eq!(
             err_line(run(&["--no"])),
-            "run_suites.py: error: unrecognized arguments: --no"
+            "run_suites: error: unrecognized arguments: --no"
         );
     }
 

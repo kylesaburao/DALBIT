@@ -54,7 +54,7 @@ INHERITED = None  # the handle take() returns for the inherited slot (no slot fi
 # "At most one full suite runs on the machine at a time" (the user, 2026-11-09, docs/BUILDER.md "Heavy runs" item 2)
 FULL_SUITE_LOCK = FULL_RUN_LOCK + ".fullsuite"
 FULL_SUITE_HELD_ENV = "MOONLIGHT_FULL_SUITE_HELD"  # the pid of the full run whose suites this process runs under
-FULL_SUITE_WAITING = ("waiting for the full-suite lock {path}: one full run_suites.py at a time on this machine; "
+FULL_SUITE_WAITING = ("waiting for the full-suite lock {path}: one full run_suites at a time on this machine; "
                       "held by {holder}")
 FULL_SUITE_TAKEN = "full-suite lock taken"
 
