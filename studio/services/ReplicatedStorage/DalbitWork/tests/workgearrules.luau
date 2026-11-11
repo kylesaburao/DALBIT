@@ -175,8 +175,8 @@ test("every tool's model, word and gesture resolve", function()
 	end
 end)
 
-local REACH, TOL = 8, WorkGearConfig.Aim.Tolerance
-local ORIGIN = { 0, 2, 10 } -- the camera, behind the character
+local REACH, TOL = W.StationReach, WorkGearConfig.Aim.Tolerance
+local ORIGIN = { 0, 2, REACH + 2 } -- the camera, behind the character and out of reach of what is near it
 local FROM = { 0, 0, 0 } -- the character
 local AHEAD = { origin = ORIGIN, dir = { 0, 0, -1 } }
 local function opts(assist: boolean)
@@ -205,7 +205,10 @@ test("the gamepad's assist takes the centre nearest the ray", function()
 	}
 	eq(R.pick(cands, AHEAD, opts(true)), "near", "nearest the ray")
 	eq(R.pick({ cands[3] }, AHEAD, opts(true)), nil, "past the tolerance")
-	eq(R.pick({ { key = "back", center = { 0, 2, 12 } } }, AHEAD, opts(true)), nil, "behind the origin")
+	-- in reach of the character, but behind the ray's origin
+	local back = { key = "back", center = { 0, 2, REACH + 3 } }
+	local backOpts = { assist = true, tolerance = TOL, reach = REACH, from = { 0, 2, REACH + 4 } }
+	eq(R.pick({ back }, AHEAD, backOpts), nil, "behind the origin")
 	local long = { origin = ORIGIN, dir = { 0, 0, -50 } }
 	eq(R.pick(cands, long, opts(true)), "near", "a long dir")
 	eq(R.pick(cands, { origin = ORIGIN, dir = { 0, 0, 0 } }, opts(true)), nil, "a zero dir")
@@ -219,10 +222,10 @@ end)
 
 -- catches: reach measured from the camera, or a target past reach taken by a hit or the assist
 test("out of reach picks nothing", function()
-	local far = { key = "far", center = { 0, 2, -9 }, hit = true }
+	local far = { key = "far", center = { 0, 2, -(REACH + 1) }, hit = true }
 	eq(R.pick({ far }, AHEAD, opts(true)), nil, "a hit past reach")
-	eq(R.pick({ { key = "far", center = { 0.2, 2, -9 } } }, AHEAD, opts(true)), nil, "an assist past reach")
-	-- 11 studs from the camera, 1 from the character: in reach
+	eq(R.pick({ { key = "far", center = { 0.2, 2, -(REACH + 1) } } }, AHEAD, opts(true)), nil, "an assist past reach")
+	-- past reach from the camera, near the character: in reach
 	eq(R.pick({ { key = "close", center = { 0, 2, -1 }, hit = true } }, AHEAD, opts(false)), "close", "reach from")
 	eq(R.pick({ far, { key = "near", center = { 0.2, 2, -3 } } }, AHEAD, opts(true)), "near", "a hit past reach yields")
 end)
@@ -254,11 +257,15 @@ test("a pick box's key finds its offer", function()
 	local tray7 = { id = "run7", target = R.targetKey(Target.PassTray, "T7") }
 	local prompt = { id = "greet" }
 	local offers = { prompt, slip, trays, food7, tray7 }
-	eq((R.offerFor(offers, R.targetKey(Target.Slip, "T3")) :: any).id, "cook", "any slip")
-	eq((R.offerFor(offers, R.targetKey(Target.Food, "T7")) :: any).id, "step7", "the exact food")
+	local function idOf(key: string): string?
+		local o = R.offerFor(offers, key)
+		return if o ~= nil then o.id else nil
+	end
+	eq(idOf(R.targetKey(Target.Slip, "T3")), "cook", "any slip")
+	eq(idOf(R.targetKey(Target.Food, "T7")), "step7", "the exact food")
 	eq(R.offerFor(offers, R.targetKey(Target.Food, "T8")), nil, "another ticket's food")
-	eq((R.offerFor(offers, R.targetKey(Target.PassTray, "T7")) :: any).id, "run7", "exact before id-less")
-	eq((R.offerFor(offers, R.targetKey(Target.PassTray, "T9")) :: any).id, "carry", "id-less takes the rest")
+	eq(idOf(R.targetKey(Target.PassTray, "T7")), "run7", "exact before id-less")
+	eq(idOf(R.targetKey(Target.PassTray, "T9")), "carry", "id-less takes the rest")
 	eq(R.offerFor(offers, R.targetKey(Target.Bell)), nil, "no bell offered")
 	eq(R.offerFor(offers, "Nowhere:T7"), nil, "an unknown kind")
 	eq(R.offerFor({ prompt }, R.targetKey(Target.Slip)), nil, "a prompt is never picked")
