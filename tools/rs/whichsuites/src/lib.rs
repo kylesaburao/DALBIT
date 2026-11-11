@@ -20,7 +20,9 @@
 //! - its command's source arguments (luau_bundle's paths, `kit`, `ls:<dir>`, `git:<ref>:<path>`);
 //! - Luau requires: `require("./x")`, `require("../x")`, and any other form by its last name (`script.Parent.X`,
 //!   `shared:WaitForChild("X")`), looked up beside the file, then by file stem across the repo;
-//! - Python imports by stem, and repo paths in string literals and `os.path.join` calls;
+//! - Python imports by stem, and repo paths in string literals and `os.path.join` calls, except inside a
+//!   `sys.path.insert` or `sys.path.append` call: an import search path is not a read ([`syspath`]), and the modules
+//!   imported from it are found by stem;
 //! - sh scripts' named paths, their `VAR=` expansions, and words naming a `.luau` in a folder they name.
 //!
 //! Tiers, each included in the command: direct (the suite's command or test file is the changed file), closure (reads
@@ -101,4 +103,5 @@ pub mod reads;
 pub mod report;
 pub mod run;
 pub mod suites;
+pub mod syspath;
 pub mod tree;

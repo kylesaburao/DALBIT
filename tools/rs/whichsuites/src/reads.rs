@@ -14,6 +14,7 @@ use crate::patterns::Patterns;
 use crate::py::path::{dirname, join, normpath, splitext};
 use crate::py::re::{find_all_not_after, findall1, group, is_word, sub};
 use crate::py::text::strip;
+use crate::syspath::{call_spans, inside};
 use crate::tree::Tree;
 
 /// A folder read: its path and whether its whole subtree counts.
@@ -188,7 +189,12 @@ impl<'a, 's> Reader<'a, 's> {
     fn scan_py(&self, path: &str, text: &str, found: &mut Found) -> bool {
         let folder = dirname(path);
         let deep = self.p.py_whole_tree.is_match(text);
+        let search_paths = call_spans(&self.p.py_sys_path, text);
+        let read_at = |at: usize| !inside(&search_paths, at);
         for call in self.p.py_join.captures_iter(text) {
+            if !call.get(0).is_some_and(|m| read_at(m.start())) {
+                continue;
+            }
             let mut parts: Vec<&str> = Vec::new();
             for arg in group(&call, 1).split(',') {
                 match self.p.py_literal_full.captures(strip(arg)) {
@@ -201,7 +207,8 @@ impl<'a, 's> Reader<'a, 's> {
                 self.add_path(&parts.join("/"), &folder, found, deep);
             }
         }
-        for literal in findall1(&self.p.py_literal, text) {
+        let literals = self.p.py_literal.captures_iter(text).filter_map(|c| c.get(1));
+        for literal in literals.filter(|m| read_at(m.start())).map(|m| m.as_str()) {
             if !(literal.contains('/') || ends_with_any(literal, &READABLE_EXTS)) {
                 continue;
             }
@@ -215,7 +222,7 @@ impl<'a, 's> Reader<'a, 's> {
                 }
             }
         }
-        if self.p.py_same_folder.is_match(text) {
+        if self.p.py_same_folder.find_iter(text).any(|m| read_at(m.start())) {
             found.folders.insert((folder.clone(), false));
         }
         if deep && text.contains(LS_FILES) {

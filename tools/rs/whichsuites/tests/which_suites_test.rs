@@ -18,6 +18,7 @@ use whichsuites::numerics::read_numerics;
 use whichsuites::patterns::Patterns;
 use whichsuites::py::json;
 use whichsuites::py::path::normpath;
+use whichsuites::reads::Reader;
 use whichsuites::report::{numerics_lines, report_lines, rust_lines};
 use whichsuites::tree::{Source, Tree};
 
@@ -694,5 +695,48 @@ fn the_real_show_data_is_show_data() {
         prefixes.contains(&"studio/club/client/PreparedNumerics/".to_owned())
             && prefixes.contains(&NUMERICS_MANIFEST.to_owned()),
         "show data lands during a hold: {prefixes:?}"
+    );
+}
+
+#[test]
+fn a_sys_path_entry_is_not_a_folder_read() {
+    let files: BTreeMap<String, String> = [
+        (
+            "studio/x/tool.py",
+            "import os\nimport sys\nsys.path.insert(0, os.path.join(REPO, \"studio\", \"lib\"))\n\
+             sys.path.append(\"studio/lib2\")\nimport helper\n",
+        ),
+        (
+            "studio/x/data.py",
+            "import os\nDATA = os.path.join(REPO, \"studio\", \"lib\")\n",
+        ),
+        ("studio/lib/helper.py", "X = 1\n"),
+        ("studio/lib/other.json", "{}\n"),
+        ("studio/lib2/more.py", "Y = 2\n"),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .collect();
+    let source = Memory(files);
+    let paths: Vec<String> = source.0.keys().cloned().collect();
+    let tree = Tree::new(&source, &paths);
+    let p = Patterns::new().unwrap();
+    let mut reader = Reader::new(&tree, &p);
+    let tool = reader.reads("studio/x/tool.py");
+    assert!(
+        tool.folders.is_empty(),
+        "a sys.path entry reads every file in its folder: {:?}",
+        tool.folders
+    );
+    assert!(
+        tool.files.contains("studio/lib/helper.py"),
+        "a module imported from a sys.path entry is lost: {:?}",
+        tool.files
+    );
+    let data = reader.reads("studio/x/data.py");
+    assert!(
+        data.folders.contains(&("studio/lib".to_owned(), false)),
+        "a join outside sys.path stops counting as a folder read: {:?}",
+        data.folders
     );
 }
