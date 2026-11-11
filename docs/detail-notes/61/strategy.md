@@ -14,7 +14,7 @@ are to be measured in item 37's Play run.
 ## Summary
 
 - **Roles keep answers 9 to 12.** Pay is flat in every role (JOB 5, SHIFT 50, as `Kit.Profile.Earn` has it): a busy
-  15-minute shift earns about 100 to 130 MOON in any role, so a role pass buys a role's fun, never a better rate. Skill
+  15-minute shift earns about 95 to 120 MOON (est.) in any role, so a role pass buys a role's fun, never a better rate. Skill
   pays in ranks, titles and looks.
 - **Two gaps found in the unmerged shift code** (`origin/6c2-builder5`): COAT CHECK, SECURITY and VIP HOST have no jobs,
   so these free roles could never earn SHIFT, and the ECLIPSE bar has work only when players order. The proposal adds
@@ -101,7 +101,7 @@ are to be measured in item 37's Play run.
 | CLUB | ECLIPSE DJ | DJ | Hina steps aside (6c 13; a seat chip, no NPC entry) | `DJ_CLUB` | DECKS and the new DROP job | 10 to 11 | 100 to 105 |
 
 - **One evening.** A shift is about half of an evening's MOON (6c item 24 puts an evening at 150 to 200).
-- **Unlock pacing** is retention-planner's final model, which I co-sign.
+- **Unlock pacing** is retention-planner's final model, which roles-planner co-signs.
   - A base evening is about 195 MOON: two meals (~70), one 15-minute shift (~100), DAILY 10 and a star (15). With its
     goals, an evening is about 350.
   - Session 1 ends with about 440 MOON held.
@@ -378,7 +378,7 @@ All goal and milestone rewards are fixed MOON: never multiplied by VIP or Double
 7. **Social pulls**:
    - exist: TABLE FOR N for friends and Roblox parties at `HOST_DESK` (brief 29); GIFT of MOON items (6c 28); FULL TABLE title (a toast with 6); private-room booking at the host desk tablet, BOOK and RELEASE with a door plate (6c 33; `studio/npc/HostDesk.luau`, README "Host desk"; Plan `BOOKABLE_NORTH_ROOMS`, `BOOKABLE_WEST_ROOMS`); the coming Gift MOON and Robux-item gifts (answers 3, 4).
    - new, roles-planner's: TEAM +5 MOON to each player in a cook, pass, server, diner chain (at least 2 distinct players, the diner not the carrier), multiplied as play; TABLESIDE GRILL (a cook or server grilling for a table) in its chef phase 3.
-   - new, mine: WITH FRIENDS: a MEAL eaten at a table with a Roblox friend (`IsFriendsWith`, cached as HostDesk does) pays +10 MOON once per meal, multiplied as play. INVITE: a chip in GOALS opening Roblox's own invite (`SocialService:PromptGameInvite`), with no MOON for it: Creator Rewards strictly prohibits encouraging alternate accounts and pays only for genuine engagement ([Creator Rewards](https://create.roblox.com/docs/creator-rewards)), and a join reward invites exactly that. A rewarded invite is offered only as an alternative (question 16).
+   - new, retention-planner's: WITH FRIENDS: a MEAL eaten at a table with a Roblox friend (`IsFriendsWith`, cached as HostDesk does) pays +10 MOON once per meal, multiplied as play. INVITE: a chip in GOALS opening Roblox's own invite (`SocialService:PromptGameInvite`), with no MOON for it: Creator Rewards strictly prohibits encouraging alternate accounts and pays only for genuine engagement ([Creator Rewards](https://create.roblox.com/docs/creator-rewards)), and a join reward invites exactly that. A rewarded invite is offered only as an alternative (question 16).
    - groups: the obvious Roblox pull, a reward for joining the Roblox community, can't be offered today: every member of the community `Kit.Atmosphere.Staff.group` is STAFF (sky, music, crowd, banner, teleport tools, every MOON item). A join reward first needs STAFF narrowed to a rank in that community, or a second public community (question 22). Any text for it says MOONLIGHT, never the community's own name.
    - no leaderboards, points and stats stay private (6c 23 kept).
 8. **Collections (exist)**: the SHOP's 54 MOON items, OWNED filling by slot, the earned titles. New sink: NEW IN SHOP, four new permanent MOON items each month (not seasonal: they stay in the shop, so 6c 25's "without seasonal sets" holds), shown with a NEW chip for that month; the vitrine's daily six (`b25-48`) features them first.
@@ -388,7 +388,7 @@ All goal and milestone rewards are fixed MOON: never multiplied by VIP or Double
 ## Progression pacing
 
 
-Real rates: `Kit.Profile.Earn` (Welcome 100, Meal 20, Toast 5, Chef 10, Job 5, Shift 50, Visit 25 per area once ever over 8 areas, Daily 10, Celeb 15 per star per server night, Umbra 100 once; Spill -5). Today on main JOB and SHIFT pay nothing (shifts are unmerged, answer 24): a free evening today is meals, a star and DAILY, about 85. The rows below are after brief 61. Meal length (about 8 min) and job rate (about 1 per 60-90 s, so a 15-minute shift about 10 jobs) are estimates to measure in item 37's Play run. Which grants count as "play" for the multipliers is my assumption: everything in `Kit.Profile.Earn` but the welcome (DAILY and VISIT included); the director's decision names only packs, gifts, refunds and the welcome as excluded.
+Real rates: `Kit.Profile.Earn` (Welcome 100, Meal 20, Toast 5, Chef 10, Job 5, Shift 50, Visit 25 per area once ever over 8 areas, Daily 10, Celeb 15 per star per server night, Umbra 100 once; Spill -5). Today on main JOB and SHIFT pay nothing (shifts are unmerged, answer 24): a free evening today is meals, a star and DAILY, about 85. The rows below are after brief 61. Meal length (about 8 min) and job rate (about 1 per 60-90 s, so a 15-minute shift about 10 jobs) are estimates to measure in item 37's Play run. Which grants count as "play" for the multipliers is retention-planner's assumption, for m1 to confirm (its decision names only packs, gifts, refunds and the welcome as excluded): everything in `Kit.Profile.Earn` but the welcome (DAILY and VISIT included); the director's decision names only packs, gifts, refunds and the welcome as excluded.
 
 MOON per source, one 40-minute evening (a returning free player):
 
@@ -430,13 +430,13 @@ General rule (new, recommended): no purchase prompt ever opens by itself. Offers
 
 No paid random items: MOON can be bought with Robux, so under Roblox's policy anything random bought with MOON would count as a paid random item and need disclosed odds and `PolicyService` `ArePaidRandomItemsRestricted` checks ([Paid random items](https://create.roblox.com/docs/production/monetization/paid-random-items)). Rule: nothing random is ever sold for MOON or Robux (no card packs, no mystery boxes). TONIGHT's free goal draw is not a purchase.
 
-| Offer (answer) | Robux | Why it is not pay-to-win | Where it is shown | Depth I would add (new) |
+| Offer (answer) | Robux | Why it is not pay-to-win | Where it is shown | Depth proposed (new) |
 |---|---|---|---|---|
 | VIP pass (3, 6, 13, 21) | 499 | a gold title, a 4-piece look, 1.5x on play earnings (goals and the welcome excluded), one free confetti a day, booths held only while empty and nobody moved | STORE PASSES; the reserved look on a held VIP booth (Plan `VIP_BOOTH_X`, `VIP_LEDGE`; answer 21) | a tap on a reserved booth opens STORE on VIP (where the player is already looking, never a pop-up); the free confetti is the VIP's daily return (RETURN LOOPS 9), its toast reading "<NAME> (VIP) STARTED THE CONFETTI" so the room sees what VIP gives |
 | Double MOON (3) | 299 | time only: every MOON item and role stays earnable | STORE PASSES | the UNLOCK row's progress line names how much sooner: "620 / 1,000 MOON" and under it "DOUBLE MOON: 2x FROM PLAY", one row, no countdown |
 | Gift Robux items (3) | 99 | gifting only | STORE PASSES; FOR SOMEONE HERE on a premium card | without the pass, GIFT on a premium card shows the pass's price in place of SEND, so the need is met where it arises |
 | Photo extras (3, 17) | 149 | looks on the photographer's own screen | dimmed FILTER and FRAME rows with the price (answer 17) | the PHOTOCARD frame is the one players will want with a star: a star's PHOTO prompt (it holds its pose 8 s, `Kit.Celeb.Prompts`) is the moment the dimmed row is seen, so no extra placement is needed |
-| Role passes (11) | 149 / 199 / 299 | the role is reachable with MOON in about 2-18 h of free play; pay stays flat (JOB 5 in every role, agreed with roles-planner) | the WORK panel's UNLOCK row (answer 15), STORE PASSES | UNLOCK shows progress first ("620 / 1,000 MOON"), then the pass; roles-planner's TRY (one free 10-minute trial shift per locked role, JOB only, **[CHANGES ANSWER 9]**, its question) lets a player feel the role before spending; I keep TRY out of FIRST NIGHT and TONIGHT so no goal leads toward a purchase |
+| Role passes (11) | 149 / 199 / 299 | the role is reachable with MOON in about 2-18 h of free play; pay stays flat (JOB 5 in every role, agreed with roles-planner) | the WORK panel's UNLOCK row (answer 15), STORE PASSES | UNLOCK shows progress first ("620 / 1,000 MOON"), then the pass; roles-planner's TRY (one free 10-minute trial shift per locked role, JOB only, **[CHANGES ANSWER 9]**, its question) lets a player feel the role before spending; retention-planner keeps TRY out of FIRST NIGHT and TONIGHT so no goal leads toward a purchase |
 | MOON packs, Gift MOON (4, 8) | 99 / 249 / 699 | buys time toward earnable things | STORE MOON PACKS with BUY and GIFT | Gift MOON is the social one: a friend can top up a friend near an unlock; the toast "GIFT FROM <NAME>" exists (`Kit.Profile.GiftToast`) |
 | Moments (4, 16, 20) | drone 99, confetti 25 | server-wide fun, the buyer's name on a toast; one at a time, queue of 5 | STORE MOMENTS | event nights are when a server is fullest and in ECLIPSE, so MOMENTS shows "EVENT NIGHT" as status text while one runs (a true fact, not a timer); the drone show's best time (after dusk) to be checked against `studio/sky`'s start path |
 | Premium line, 12 items (7, 14, 18) | 49-199 | looks only, never sold for MOON | SHOP cards beside MOON items | NEW IN SHOP months (RETURN LOOPS 8) may add a premium item beside the four MOON items, at most one in five, so the free shop always grows faster |
@@ -462,6 +462,10 @@ Against earlier 6c decisions (the user's, 2026-10-31) and other records:
 - **[CHANGES 6c 10]** TABLESIDE GRILL in chef phase 3 (question 10).
 - **[CHANGES 6c 12]** CROSSFADE held off on the ECLIPSE deck until checked (question 8).
 - 6c 15's front-role duties gain real jobs: an extension, not a change (question 1).
+- Two Monetization fit details go a step past answers already given: NEW IN SHOP adding at most one premium item in five
+  grows answer 14's list of 12 (**[CHANGES ANSWERS 7 AND 14]**, question 18); a tap on a held VIP booth opening
+  STORE on VIP is a world touchpoint for an offer, which answer 22 (store only) did not cover; the confetti toast
+  "<NAME> (VIP) STARTED THE CONFETTI" adds "(VIP)" to answer 16's toast wording. Each stands only if the user agrees.
 - **[CHANGES DECISIONS 5q-en-1]** only with question 15's world-clock option.
 - **[CHANGES Kit.Atmosphere.Staff]** only with question 22's STAFF-by-rank option.
 
@@ -515,6 +519,7 @@ Each has the recommended option first.
 10. **TABLESIDE GRILL** (chef phase 3).
     - Recommended: yes; staff on shift may grill at a table, and diners may REQUEST GRILL (changes 6c 10).
     - Keep grill help NPC-only.
+    - Decide after THE LINE (chef phase 2) is built and played.
 
 **The first session and return loops**
 
@@ -554,6 +559,8 @@ Each has the recommended option first.
 18. **New MOON items over time.**
     - Recommended: NEW IN SHOP, four permanent items each month, featured first in the vitrine.
     - Four every three months.
+    - The recommended four MOON items a month, plus at most one new premium Robux item for every five MOON items
+      (**[CHANGES ANSWERS 7 AND 14]**: the premium line grows past its 12).
     - No new items for now.
 
 **Monetization**
@@ -566,9 +573,11 @@ Each has the recommended option first.
 20. **A starter bundle.**
     - Recommended: none for now; decide from the first weeks' purchases.
     - A permanent FIRST NIGHT BUNDLE (VIP and 1,650 MOON together for less), never timed.
+    - A permanent ROLE BUNDLE: the Bartender, Chef and DJ passes together for less than their 647 Robux, never timed.
 21. **Whether VIP and Double MOON multiply goal rewards.**
     - Recommended: no; goals, milestones and the welcome stay fixed.
     - Yes, like every play earning.
+    - VIP multiplies goal rewards (1.5x), Double MOON doesn't, so the pass with the looks also carries the bonus.
 22. **A reward for joining the Roblox community.**
     - Recommended: not now: every member of the community is STAFF today (`Kit.Atmosphere.Staff.group`), so a join
       reward would hand out the staff tools.
