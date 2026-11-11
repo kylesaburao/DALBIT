@@ -535,9 +535,10 @@ def build_design_lobby(ctx, rows, tower, ids, site, footprint):
     stair_guard(rows, plan, heads[DP.HEAD_STAIR], meta("guard", DP.M_HEADS), meta("guard", DP.M_HEADS))
     service_shaft(rows, plan, heads[DP.HEAD_SHAFT], meta("shaft", DP.M_HEADS), meta("shaft_door", DP.M_HEADS))
     foot_band(rows, plan, piers, meta("foot", M_RING))
-    ring_metas = {key: meta(key, M_RING)["meta"] for key in TRING.ROLES}
-    TRING.build(rows, plan, lobby, ring_metas.__getitem__, tower["model"], RP.ring_number(ctx, plan),
-                RP.band_stops(ctx, plan))
+    if not ST.is_kit(tower):   # a kit tower's collar stands where the foot ring was (brief 60 item 13)
+        ring_metas = {key: meta(key, M_RING)["meta"] for key in TRING.ROLES}
+        TRING.build(rows, plan, lobby, ring_metas.__getitem__, tower["model"], RP.ring_number(ctx, plan),
+                    RP.band_stops(ctx, plan))
     ring_glazing(rows, plan, RP.glass_cuts(plan, piers), meta("glazing", M_GLAZING))
     L.entrance_leaves(rows, plan, meta("entrance", M_GLAZING), set_in=DP.leaf_set_in())
     joint_glazing(rows, plan, meta("neck_glass", M_GLAZING))
