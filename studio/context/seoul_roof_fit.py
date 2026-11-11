@@ -33,8 +33,9 @@ API
                     dropped beams (dims.DROPPED_RIG, an INFO line while they are there), and every show fixture, at
                     least dims.FIXTURE_CLEAR under the underside;
                     an exposed member (s3's Exposed field, at a tower's face beside the seats) at least dims.BEAM_GAP;
-                    a member its tower houses (housed_ids: the roof runs under it to the tower's stone, the director's
-                    call A) instead with the roof's top (S plus skin_up) that clearance under its underside
+                    a member its tower houses (housed_ids) left out: a housed column stands in the stone, and the roof
+                    runs under a housed beam to the stone (the director's call A) with its top (S plus skin_up) that
+                    clearance under the beam's underside
           seats     each spring's end box and shoe (seoul_towers_roof_seat.shoes(ctx)) at least
                     dims.BEAM_GAP from every rig envelope but the trusses and the dropped beams (beam 002 included);
                     a member-landing spring's shoe sits on its member's envelope (answer 142: the one holding the
@@ -357,6 +358,12 @@ def _rig_need(e: dict[str, Any]) -> float:
     return dims.BEAM_GAP if EXPOSED in e else dims.FIXTURE_CLEAR
 
 
+def _beam_role() -> str:
+    import seoul_towers_venue_checks as venue   # lazily: the tower modules read the roof back
+
+    return venue.PR.ENVELOPE_BEAM
+
+
 def housed_ids(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> frozenset:
     """The rig envelopes whose columns their towers house (seoul_towers_venue_checks.RIG_RULES, HOUSED over every
     rule covering them): each such column, and each collecting beam of a tower (tower_of) all of whose columns are."""
@@ -390,9 +397,10 @@ def _rig_clear(ctx: Any, tables: dict[str, Any], ins: Any, depth: float, envelop
             continue
         pts = _box_corners(e[E_C], e[E_S], e[E_YAW]) + [(e[E_C][0], e[E_C][1])]
         need = _rig_need(e)
-        if e[E_ID] in housed:   # the roof runs under it: its top that clearance under the member's underside
-            under = e[E_C][2] - e[E_S][2] / 2 - max(s.height(*p) + dims.skin_up() for p in pts)
-            worst_in = min(worst_in, (under - need, under, need, e[E_ID]))
+        if e[E_ID] in housed:   # a housed column stands in its tower's stone; the roof runs under a housed beam,
+            if e[E_ROLE] == _beam_role():   # its top that clearance under the beam's underside
+                under = e[E_C][2] - e[E_S][2] / 2 - max(s.height(*p) + dims.skin_up() for p in pts)
+                worst_in = min(worst_in, (under - need, under, need, e[E_ID]))
             continue
         clear = _under(s, pts, e[E_C][2] + e[E_S][2] / 2, depth)
         worst_env = min(worst_env, (clear - need, clear, need, e[E_ID]))
