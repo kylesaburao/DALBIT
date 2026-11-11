@@ -25,8 +25,10 @@ The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL styl
     from LOBBY_TOP up: below it the lobby's seoul_towers_lobby_design_checks.check_rig keeps its rows off the
     columns, so an exposed range wholly below gets an INFO line).
   The entries: NEEDLE's megacolumns 001 and 002 are HOUSED from the street to their top (brief 60: in the collar to
-  the drum's top, in the drum-side fin above). GUST's and SKY GATE's are EXPOSED over their full height for now: b1
-  fills GUST's and b2 SKY GATE's from their towers' specs.
+  the drum's top, in the drum-side fin above). GUST's megacolumns 005 and 006 are HOUSED from the street to their top
+  (the director's call: in the collar to its top, in a stone pilaster on block 1's drum-side face above; until the kit's
+  pilaster lands, their check fails above the collar). SKY GATE's are EXPOSED over their full height for now: b2 fills
+  them from SKY GATE's spec.
 - (c) The radial trusses (Role TRUSS; answers 123 and 127: roof spines ending at bronze shoes on the facade): no truss
   reaches into its tower, its envelope's plan polygon overlapping the tower's outline by no more than SET at the
   heights of its band, with its centre line's crossings of the outline (crossings) named.
@@ -92,7 +94,8 @@ def _megacolumn(n):
 RIG_RULES = {
     # brief 60: NEEDLE's portal columns stand in its collar to the drum's top and in its drum-side fin above
     NEEDLE: (RigRule(HOUSED, (_megacolumn(1), _megacolumn(2)), STREET_Z, None),),
-    GUST: (RigRule(EXPOSED, None, None, None),),       # b1's to fill from GUST's spec (brief 60)
+    # the director's call: GUST's portal columns stand in its collar, then in a stone pilaster on block 1's drum side
+    GUST: (RigRule(HOUSED, (_megacolumn(5), _megacolumn(6)), STREET_Z, None),),
     SKY_GATE: (RigRule(EXPOSED, None, None, None),),   # b2's to fill from SKY GATE's spec (brief 60)
 }
 # The raft hosts the portal footings and the columns' feet (module docstring): the envelope roles a raft row may meet.
