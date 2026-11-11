@@ -16,7 +16,7 @@
 --   tick()                    the clocks (the 30 s on air, the call-up, the vote, the invite, the hall absence), the AFK stamp
 --                             (each tick a deck is on air and an owner stands within MixConfig.Afk.StandRadiusStuds of DJ_SPOT,
 --                             deps.hooks.busy), then publishes
---   onRated(deckId, rating, owners)   MixDecks' callback: the blend joins the turn's ratings, a CLEAN or SMOOTH pays an owner a JOB
+--   onRated(deckId, rating, owners)   MixDecks' callback: the blend joins the turn's ratings, a CLEAN or SMOOTH pays an owner a JOB (the line is the only payer)
 --   onLouder(deckId)          MixDecks' callback: a deck became the louder one (nil: none); starts the on-air clock
 --   onFilled(deckId)          MixDecks' callback: the house filled silence; a ROUGH song of the turn
 --   onRequest(id)             MixDecks' callback: an accepted control; the DJ's idle clock restarts

@@ -43,6 +43,7 @@ local GoalsNames = table.freeze({
 		Purchase = "Purchase",
 		Stat = "Stat",
 		Song = "Song",
+		Set = "Set",
 	}),
 	Grant = table.freeze({
 		Meal = "Meal",
@@ -79,6 +80,9 @@ local GoalsNames = table.freeze({
 		SoundNames = "SoundNames",
 		Player = "DalbitPlayer",
 		EmoteNames = "EmoteNames",
+		Mix = "DalbitMix",
+		MixNames = "MixNames",
+		MixLineNames = "MixLineNames",
 		FoodNames = "FoodNames",
 		FriendCache = "FriendCache",
 		GoalRules = "GoalRules",
@@ -154,6 +158,7 @@ local GoalsNames = table.freeze({
 		Card = "WeekCard",
 		Rank = "WeekRank",
 		PerfectDishes = "WeekPerfectDishes",
+		Set = "WeekSet",
 	}),
 	First = table.freeze({
 		Order = "Order",

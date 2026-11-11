@@ -4,11 +4,12 @@
 -- view's types. Every player is a user id; Mix.server maps a Player to its id and back.
 --   Decks    -- MixDecks' interface as the line uses it (by user id: MixLineDecks wraps the real one): take(owner),
 --               setOwners(aOwner, bOwner), lockHandover(outgoing), lockIdle(outgoing), capLock(owner),
---               fadeToHouse(), release(endsAt), louder() (the on-air deck's id, nil with none), destroy()
---   Hooks    -- DeckHooks' calls by user id: seat, unseat, job, busy, may
+--               fadeToHouse(), release(endsAt), endsAt(deckId) (the deck's track end, nil when it has none), louder() (the on-air deck's id, nil with none), destroy()
+--   Hooks    -- DeckHooks' calls by user id: seat, unseat, job, busy, may, and renew (optional: a rollover's fresh shift on the same
+--               chip; absent, the line unseats and seats again)
 --   Outcomes -- DeckHooks.Outcome's values
 --   Deps     -- what MixLine is built from: decks, hooks, outcomes, the chip's id and word, clocks, names, the stat bump, the Goals
---               and crowd buses, the track end, the distance to DJ_SPOT, the publisher and the one-time warning
+--               and crowd buses, the distance to DJ_SPOT, the publisher and the one-time warning
 --   Ctx      -- the line's state: the Line, who this module seated, who is paid, the turn's ratings and JOB counts, who is being
 --               unseated (the stopped callback ignores them), the house hold, the last result and the notices
 -- ModuleScript at ServerScriptService.DalbitMix.MixLineTypes.
@@ -24,6 +25,7 @@ export type Decks = {
 	capLock: (self: Decks, owner: number) -> (),
 	fadeToHouse: (self: Decks) -> (),
 	release: (self: Decks, endsAt: number) -> (),
+	endsAt: (self: Decks, deckId: string) -> number?,
 	louder: (self: Decks) -> string?,
 	destroy: (self: Decks) -> (),
 }
@@ -33,6 +35,7 @@ export type Hooks = {
 	job: (id: number) -> boolean,
 	busy: (id: number) -> boolean,
 	may: (id: number) -> boolean,
+	renew: ((id: number) -> boolean)?,
 }
 export type Outcomes = { Completed: string, Forfeit: string, Left: string }
 export type Deps = {
@@ -46,7 +49,6 @@ export type Deps = {
 	bump: (id: number, stat: string) -> boolean,
 	setRated: (id: number, setWord: string) -> (),
 	crowd: (rating: string) -> (),
-	trackEndsAt: (deckId: string?) -> number,
 	distanceToSpot: (id: number) -> number?,
 	publish: (strip: MixLineView.Strip, mine: { [number]: MixLineView.Mine }) -> (),
 	say: (reason: string, message: string) -> (),

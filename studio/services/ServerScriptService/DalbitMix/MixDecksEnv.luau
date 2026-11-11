@@ -7,7 +7,7 @@
 --                                               (MixNames.State.Name) and, under the MixNames.Remote.Parent folder, the request and
 --                                               rated RemoteEvents; the clock is the server's, the ticker a task loop whose errors are
 --                                               warned and never stop it, the hall tracks are HallTrackData read through MixBeat.track
---                                               (cached per key), the claim, JOB and HYPE are DeckHooks'. close() removes what it made
+--                                               (cached per key), the claim and HYPE are DeckHooks'. close() removes what it made
 -- Types: Seams. MixDecks' types are MixDecksTypes'.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -127,7 +127,6 @@ function MixDecksEnv.runtime(seams: Seams): Types.Env<Player>
 		nextTrack = seams.nextTrack,
 		playlists = seams.playlists,
 		claimHall = DeckHooks.claimHall,
-		job = DeckHooks.job,
 		hype = DeckHooks.hype,
 		warn = function(message: string)
 			warn(message)

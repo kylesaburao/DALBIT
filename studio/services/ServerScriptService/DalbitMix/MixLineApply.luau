@@ -5,7 +5,7 @@
 --   MixLineApply.run(ctx, events, now)      applies the events in order, then each follow-up they cause (a refused seat rolls the
 --       player back out of the turn), then settles the house hold
 --   MixLineApply.rated(ctx, deckId, rating, owners)   a rated blend: it joins the turn's ratings, pays a JOB to each owner
---       who may (at most one per song a turn) and tells the crowd on CLEAN or SMOOTH
+--       who may (the line is the only payer: at most Turn.Songs a turn) and tells the crowd on CLEAN or SMOOTH
 -- What each event does to the decks and the shift book (docs/detail-notes/61/dj-workflow.md sections 1 and 4):
 --   TookDecks      seat the player (the first DJ retires the NPC DJ, an incoming DJ books beside it; a refused seat rolls them back),
 --                  lock the outgoing DJ's controls on a handover, give the decks over
@@ -15,8 +15,8 @@
 --   HostLeft       the host is unseated; the guest holds both decks
 --   IncomingLeft   the incoming DJ is unseated as Left; the outgoing DJ's controls come back
 --   TurnEnd        a Completed turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid player; the turn's
---                  players are unseated with the outcome (Short is a Left: it pays no SHIFT); a rollover seats the same players
---                  again, a handover gives the decks to the next DJ, otherwise the house takes the decks back
+--                  players are unseated with the outcome (Short is a Left: it pays no SHIFT); a rollover renews each player's shift through
+--                  hooks.renew (absent or refused: the player is unseated and seated again), a handover gives the decks to the next DJ, otherwise the house takes the decks back
 --   SongCounted    a house fill is a ROUGH song in the turn's ratings
 --   VotePassed, VoteFailed (too few yes)   the strip's result words for MixConfig.Vote.ResultSeconds
 --   Refused        a warning with the player and the reason, once per reason
@@ -166,21 +166,44 @@ local function reseat(ctx: Ctx, id: number, earned: boolean, now: number, more: 
 	end
 end
 
+-- a rollover's shift closes as Completed and opens again on the same chip through hooks.renew; true when it did
+local function renewShift(ctx: Ctx, id: number): boolean
+	local renew = ctx.deps.hooks.renew
+	if renew == nil then
+		ctx.deps.say("renew", MODULE .. "DeckHooks.renew is not there yet, so a rollover unseats and seats again")
+		return false
+	end
+	local ok, renewed = pcall(renew, id)
+	if not ok or renewed ~= true then
+		ctx.deps.say("renewed", MODULE .. "the shift book refused to renew the shift of " .. ctx.deps.nameOf(id))
+		return false
+	end
+	return true
+end
+
 local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	local members = turnPair(event)
 	local word = if event.outcome == Outcome.Completed then MixJudge.setWord(ctx.ratings) else nil
 	local earned: { [number]: boolean } = {}
+	local renewed: { [number]: boolean } = {}
 	for _, id in members do
 		earned[id] = ctx.earns[id] == true
 		if word == SetWord.GreatSet or word == SetWord.GoodSet then
 			payGoodSet(ctx, id, word)
 		end
-		unseat(ctx, id, shiftOutcome(ctx, event.outcome))
+		if event.carryOn == true and event.outcome == Outcome.Completed and ctx.seated[id] == true then
+			renewed[id] = renewShift(ctx, id)
+		end
+		if renewed[id] ~= true then
+			unseat(ctx, id, shiftOutcome(ctx, event.outcome))
+		end
 	end
 	ctx.ratings, ctx.jobs = {}, {}
 	if event.carryOn == true then
 		for _, id in members do
-			reseat(ctx, id, earned[id], now, more)
+			if renewed[id] ~= true then
+				reseat(ctx, id, earned[id], now, more)
+			end
 		end
 		return
 	end
@@ -259,9 +282,19 @@ local function settle(ctx: Ctx, now: number)
 	local line = ctx.line
 	if ctx.houseHeld and line.turn == nil and line.incoming == nil and #line.queue == 0 then
 		ctx.houseHeld = false
-		local endsAt = ctx.deps.trackEndsAt(ctx.heldDeck)
+		local held = ctx.heldDeck
 		ctx.heldDeck = nil
-		ctx.deps.decks:release(math.max(endsAt, now))
+		local endsAt = if held ~= nil then ctx.deps.decks:endsAt(held) else nil
+		local releaseAt = now
+		if endsAt == nil then
+			ctx.deps.say(
+				"endsAt",
+				MODULE .. "the held deck gives no track end, so the house takes the hall back at once"
+			)
+		else
+			releaseAt = math.max(endsAt, now)
+		end
+		ctx.deps.decks:release(releaseAt)
 	end
 end
 
