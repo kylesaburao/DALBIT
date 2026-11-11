@@ -50,6 +50,8 @@
 //!
 //! The Rust tools under RUST_TOOLS_PREFIX are checked by RUST_CHECK (fmt, clippy, test), never by run_suites: a path
 //! there lists no suite and gives no full-suite reason, and a diff touching one prints a reminder to run RUST_CHECK.
+//! The dashboard's tools under DASH_TOOLS_PREFIX are the same, checked by their own tests (DASH_TESTS, each file run
+//! with python3), with a reminder naming them.
 //!
 //! --only matches any name containing its argument, so a selected name inside another suite's name would run that one
 //! too; the output names any such extra.

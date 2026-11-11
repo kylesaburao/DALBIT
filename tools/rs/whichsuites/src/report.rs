@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use crate::analyze::{Analysis, Pick, Tier, one_reason};
 use crate::consts::{
-    FULL_ONLY, FULL_REASON, FULL_SHARED, FULL_UNREAD, KIT_ENTRY, ONLY, PROOFS, RUN_LINE, RUST_CHECK, STADIUM_DATA,
-    STADIUM_NOTE, is_kit_file, is_rust_tool,
+    DASH_TESTS, FULL_ONLY, FULL_REASON, FULL_SHARED, FULL_UNREAD, KIT_ENTRY, ONLY, PROOFS, RUN_LINE, RUST_CHECK,
+    STADIUM_DATA, STADIUM_NOTE, is_dash_tool, is_kit_file, is_rust_tool,
 };
 use crate::kitmap::{self, KitChange};
 use crate::kitreaders::{KitReaders, kit_hit};
@@ -201,6 +201,16 @@ pub fn proof_lines(
         }
     }
     lines
+}
+
+/// The dashboard tools' reminder, when `changed` touches DASH_TOOLS_PREFIX: how DASH_TESTS run.
+pub fn dash_lines(changed: &BTreeSet<String>) -> Vec<String> {
+    if !changed.iter().any(|p| is_dash_tool(p)) {
+        return Vec::new();
+    }
+    vec![format!(
+        "reminder, not run: {DASH_TESTS} (each file: python3 {DASH_TESTS}/<file>.py)"
+    )]
 }
 
 /// The RUST_CHECK reminder, when `changed` touches the Rust tools (`rust_lines`).
