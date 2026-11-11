@@ -11,7 +11,10 @@ kept by the fill as the rule keeps it. With a spring roof (SpringRoof: one spine
 reaching over the recess's head, its envelope rising SPINE_RISE over the spring's top as it leaves), beam 002's head
 rises RECESS_ROOF_GAP over the spine's envelope (seat_soffit there) and the other members' stay, the window with it,
 check_roof_head passes on that plan and fails on the plan without the band, and the section built with it passes the
-module's checks and check_rows. Run from the repo root:
+module's checks and check_rows. Those loft cases need a design tower off the kit; while every design tower is a kit
+tower (seoul_towers.is_kit, brief 60) they are skipped with a NOTE line, and the kit cases run: no kit tower has a
+recess or window, the module's checks pass on the section, and a kit tower's one line (kit_case) fails on a part within
+CLEAR of an exposed member and passes on one clear of it. Run from the repo root:
     python3 studio/context/tests/seoul_towers_facade_recess_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -158,6 +161,26 @@ def band_case(ctx, envs, windows, report):
            f"{lines}; the plain fill against it misses {missed}")
 
 
+def kit_case(ctx, towers, report):
+    """A kit tower's line (check_recess on SKY GATE's record, its members marked Exposed): a probe part inside beam
+    002's guard fails it, one CLEAR and more off every member passes it."""
+    t = next(x for x in towers if x["key"] == SKY_GATE)
+    envs = envelopes({i: SKY_GATE for i in WANT[SKY_GATE]})
+    beam = next(e for e in envs if e[RC.ENV_ID] == BEAM_002)
+    c, s = beam[RC.ENV_C], beam[RC.ENV_S]
+    probes = {"inside": (c[0], c[1], c[2] + s[2] / 2 + RC.CLEAR / 2), "clear": (c[0], c[1], c[2] + s[2] + RC.CLEAR)}
+    got = {}
+    for label, (x, y, z) in probes.items():
+        rows = SR.RowWriter()
+        model = rows.model("probe")
+        rows.box(x, y, z, 1.0, 1.0, 1.0, finish=ST.FIN_FIN, meta=rows.meta("probe", ST.GROUP, ROLE["glazing"],
+                                                                            "probe"), model=model)
+        got[label] = RCC.check_recess([t], rows.tables(), envs)
+    report(ST.is_kit(t) and len(got["inside"]) == 1 and not got["inside"][0][0] and len(got["clear"]) == 1
+           and got["clear"][0][0], f"kit: a part within CLEAR of beam 002 fails SKY GATE's line, one clear passes it: "
+                                   f"{[m for _, m in got['inside'] + got['clear']]}")
+
+
 def main():
     results = []
 
@@ -168,6 +191,14 @@ def main():
     ctx = PLAN["Ctx"](objects, constants)
     envs = envelopes()
     towers, windows, tables = section(ctx, envs)
+    if not ST.design_towers(towers):
+        kits = [t["key"] for t in towers if ST.is_kit(t)]
+        report(len(kits) > 0 and windows == {}, f"kit towers {kits}: no recess, no window ({windows})")
+        for passed, msg in RCC.check_recess(towers, tables, envs) + RCC.check_fills(towers, tables):
+            report(passed, "check: " + msg)
+        kit_case(ctx, towers, report)
+        print("NOTE no design tower off the kit: the loft recess cases are skipped")
+        return finish(results)
     by_key = {t["key"]: t for t in towers}
     for key, want in WANT.items():
         got = sorted(e[RC.ENV_ID] for e, _ in RC.exposed(by_key[key], envs))
@@ -203,6 +234,10 @@ def main():
     band_case(ctx, envs, windows, report)
     held_case(envs, report)
     check_spring_band(ctx, envs, report)
+    return finish(results)
+
+
+def finish(results):
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

@@ -211,9 +211,7 @@ def check_hall(view, led, lay, site, spots, st):
     wide = reach(grid, x0, y0, mouth, half, step)
     out = []
     for d, door in enumerate(spots, start=1):
-        inward = TH.HALL_IN + half + step
-        start = (door["at"][0] - door["n"][0] * inward, door["at"][1] - door["n"][1] * inward)
-        out.append((cell(x0, y0, start, step) in wide,
+        out.append((cell(x0, y0, TH.door_start(door), step) in wide,
                     f"{key}: a {CLEAR_PRIMARY}-wide route in the hall from door {d} to the lift hall"))
     out.append((cell(x0, y0, st.head, step) in wide,
                 f"{key}: a {CLEAR_PRIMARY}-wide route in the hall from the stair's head to the lift hall"))
