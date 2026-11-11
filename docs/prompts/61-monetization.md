@@ -520,3 +520,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     - SPEND (anything that spends MOON or Robux: BUY, CONFIRM, GET MOON, pass and pack buys): Palette Brass;
     - DANGER (risky or irreversible: SKIP DJ, REMOVE DJ, CLOCK OUT, LEAVE, forfeit): a ring in Palette SealRed;
     each role with its own focus ring for gamepad. Colours are named in Kit.Display from Kit.Palette, never literals.
+113. **Icons render the meshes, not the parts** (the user, 2026-11-11: "We generated meshes. This icons should use the
+    meshes, not blocs"). Every pass and product icon in `uploads/icons-61/` that shows a cosmetic is re-rendered from its
+    generated mesh (`tools/meshes/`, Blender, textured), same framing, house black and Brass ring; icons with no mesh
+    (moments, packs) stay. The current set is not uploaded until the re-render replaces it.
