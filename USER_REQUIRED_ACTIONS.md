@@ -13,8 +13,8 @@ DALBIT group, and send the director each animation's name and id.
 
 Brief 61 (monetization), everything at once (the user: one request when every batch is ready). Send m1 every id by name.
 
-1. **Game passes** on the Creator Dashboard for MOONLIGHT (name / Robux / description). Icons follow later; create them
-   without icons now.
+1. **Game passes** on the Creator Dashboard for MOONLIGHT (name / Robux / description). Each pass and product's icon is
+   in `/Users/kyle/Documents/MOONLIGHT/uploads/icons-61/` (512 px PNGs; `upload_list.md` there names each file).
    - VIP / 499 / The gold VIP title, the VIP set (gold moon chopsticks, gold moon cup, VIP crescent pin, midnight velvet scarf), 1.5x MOON from play, a free confetti moment every day and first call on the ECLIPSE VIP booths.
    - DOUBLE MOON / 299 / Earn 2x MOON from everything you do in MOONLIGHT. 3x with VIP.
    - GIFT PASS / 99 / Gift premium items to anyone in your server.
