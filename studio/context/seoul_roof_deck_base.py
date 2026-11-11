@@ -39,7 +39,6 @@ N_RUNS, N_BOARDS, N_BOXES, N_WEDGES = "runs", "boards", "boxes", "wedges"
 N_SPLIT, N_MISFIT, N_DROPPED = "boards split for S's curve", "misfits", "slices under COPLANAR_SET left out"
 N_EMPTY = "boards with no cover in their window"
 N_FIN = "parts left out round a kit tower's fin"
-N_CLEARED = "boards clipped clear of a rib's fill"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
 DECK_SAG_SHARE = 0.5      # S strays at most this share of dims.DECK_T from a board's plane; the board is the rest thick,
@@ -60,8 +59,7 @@ BIG = 1.0e6               # an open end of a board's window
 LIFT_THIN_MIN = 0.25      # a lifted board keeps at least this share of its thickness
 LIFT_STEP = sc.kit_detail("JOINT_TOL")   # consecutive boards' lifts differ by at most this, their centre lines
                           # within half of it (seoul_roof_deck_joints)
-LIFT_ROUNDS = 4           # rounds of lifting boards off what they meet (a lift can change the axis their overlap reads on)
-CLEAR_ROUNDS = 2          # rounds of clipping boards clear of the fills they still meet (a clipped edge can reach another)
+LIFT_ROUNDS = 4           # rounds of lifting boards off what they meet (a lifted board's region can reach another)
 CHAIN_SHARE = 0.5         # a construction parameter: a board at least this share of a joint member's aspect
                           # (Kit.Detail.JOINT_ASPECT) long for its width shares its end lines with such neighbours, so
                           # boards near the gate's member length already meet it on one line before they reach it
@@ -182,6 +180,7 @@ class Board(NamedTuple):
     bend: float             # S's sharpest bend over it (per stud)
     misfit: bool
     parts: list[rlay.Part]
+    n: Vec                  # its frame's normal, along which its underside lifts (seoul_roof_deck_run._lifted)
 
 
 class Deck(NamedTuple):

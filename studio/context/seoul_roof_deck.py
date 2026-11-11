@@ -12,12 +12,11 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   less SKIN_DIP thick, so while S strays from its plane by at most that share less FIT_MARGIN over the footprint, the
   whole board lies inside the layer and under the skin's plates, which dip up to SKIN_DIP under its line.
   A board that would still meet a lattice part or a member's row past PEN_TOL (a member's top standing over S: a spine's
-  spring end keeps its height) has its underside lifted along its normal by what it meets (_add_lifts, LIFT_ROUNDS
-  rounds), thinner by the lift down to LIFT_THIN_MIN of its thickness so its top stays under the skin's plates. A
-  board still meeting a rib's fill after those rounds (a fill's sliver reaching farther into it than the sliver is
-  thick, so each round lifts it by the overlap the solids test reads, short of the reach) has its region clipped
-  COPLANAR_SET clear of the fill's corners by whichever cut along its run or across it keeps the most of the board
-  (_clear, CLEAR_ROUNDS rounds); slivers left under COPLANAR_SET go as any board's do.
+  spring end keeps its height; a rib's mitre pad standing in the layer) has its underside lifted along its normal by
+  how far what it meets stands over it at its highest inside the board's footprint (_add_lifts, rise), so a thin pad
+  seats the board on its top in one lay; LIFT_ROUNDS rounds at most, for what a lift reaches next and the runs'
+  evened lifts. A lifted board is thinner by the lift down to LIFT_THIN_MIN of its thickness so its top stays under the
+  skin's plates.
 - The cover: each lobe of seoul_roof_lattice.lobe_bounds whole, over its members' tops (every member's top is on S, so
   the layer above it is the deck's: the boards run to the spines' lines, each mouth's edge line chord by chord at
   dims.EDGE_SAMPLES and each tower edge's chain, and the skin never stands off the deck over a member), less the
@@ -74,7 +73,7 @@ Files (this module is the facade seoul_roof calls; each part is a sibling module
     seoul_roof_deck_board.py    one board: its frame's coordinates, its region, S's stray under it, its pieces
     seoul_roof_deck_run.py      one run: its cuts, its chords' fit, its splits, its boards with their lifts
     seoul_roof_deck_joints.py   the board joints under the joints gate
-    seoul_roof_deck_lay.py      the layout: the lift and clear rounds, the fins' holes, the members' rows
+    seoul_roof_deck_lay.py      the layout: the lift rounds and their measure, the fins' holes, the members' rows
     seoul_roof_deck_write.py    writing the parts and the printed lines
     seoul_roof_deck_checks.py   the checks
     this file                   build, and the names the deck's importers and its suite read
@@ -92,20 +91,20 @@ from seoul_roof_deck_base import (
     PASS_FAN, PASS_STRIP, PEN_TOL, PENDING, SEAM_W, SKIN_DIP, WARN, Bay, Board, Check, Deck, Face2, Frame, P2, Poly,
     Sizes, Vec, sizes,
 )
-from seoul_roof_deck_board import Piece, _clear, _part, _plan, pieces
+from seoul_roof_deck_board import Piece, _part, _plan, pieces
 from seoul_roof_deck_checks import checks
 from seoul_roof_deck_cover import bays, clip, cover
-from seoul_roof_deck_lay import _add_lifts, _deck, _member_rows, deck
+from seoul_roof_deck_lay import _add_lifts, _deck, _member_rows, deck, rise
 from seoul_roof_deck_run import CutRun, Fit, _cut_run, _lifted
 from seoul_roof_deck_write import _chunk, _counts_line, _misfit_line, write
 
 __all__ = (  # the API (module docstring), and the names the deck's importers, its suite and its siblings' docs read
-    "build", "checks", "deck", "cover", "clip", "bays", "pieces", "write", "sizes", "ribs", "sc",
+    "build", "checks", "deck", "cover", "clip", "bays", "pieces", "rise", "write", "sizes", "ribs", "sc",
     "BAR_ASPECT", "BOARD_ID", "BOARD_L", "BOARD_MIN", "C_BOARD", "C_BOARD_CUT", "COPLANAR_SET", "COVER_TOL",
     "DECK_MEMO", "DECK_SAG_SHARE", "FACE_SET", "INFO", "JOINT_TOL", "LAYER_TOL", "LIFT_STEP", "LOCKED",
     "MEMBER_MODULES", "MODEL_DECK", "PASS_FAN", "PASS_STRIP", "PEN_TOL", "PENDING", "SEAM_W", "SKIN_DIP", "WARN",
     "Bay", "Board", "Check", "CutRun", "Deck", "Face2", "Fit", "Frame", "P2", "Piece", "Poly", "Sizes", "Vec",
-    "_add_lifts", "_chunk", "_clear", "_cut_run", "_deck", "_lifted", "_member_rows", "_part", "_plan",
+    "_add_lifts", "_chunk", "_cut_run", "_deck", "_lifted", "_member_rows", "_part", "_plan",
 )
 
 
