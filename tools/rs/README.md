@@ -40,7 +40,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
-| `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it |
+| `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it; `mcheck flush` copies the journals to the append-only `progress` branch, commits and pushes |
 | `mjob` | `mjob`, `mwait` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does |
 | `msizes` | `msizes` | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
@@ -188,6 +188,7 @@ mcheck done <task> pass|fail [--sha X]
 mcheck note <task> <text>
 mcheck needs-user <text> [--id X]
 mcheck needs-user --clear <id>
+mcheck flush [--if-due]
 ```
 
 - **The journal:** each call appends one JSON line to `<root>/status/journal/<writer>.jsonl`. The root is the main
@@ -207,9 +208,27 @@ mcheck needs-user --clear <id>
   Every failure is ignored: the server also tails the journals.
 - **Exit codes:** 0 written (whatever the notify did), 1 the journal couldn't be written (one `mcheck: ` line on
   stderr), 2 usage.
-- **Cost:** one process start, one flock, a tail read, one write with fsync and the notify attempt; about 11 ms a
-  call measured with the server down and with a listener up (release build, of which about 8 ms is starting a
-  process).
+- **Cost:** one process start, one flock, a tail read, one write with fsync and the notify attempt; about 11 to 14 ms
+  a call (release build, of which about 8 ms is starting a process), the same with the server down, with a
+  listener up, and with a self-flush started.
+- **The progress branch (brief 63 items 7 and 8):** `mcheck flush` copies journal lines not yet flushed into the
+  worktree `<root's parent>/<root's name>-progress` of the branch `progress` (made when missing: from the local
+  branch, else tracking `origin/progress`, else a new orphan branch), as `progress/<YYYY-MM-DD>/<writer>.jsonl` (the
+  UTC date of each line's `t`, lines verbatim in seq order, so the same events give the same bytes). The flushed
+  position is derived from those files (each writer's last `seq` there; a file ending in a partial line is cut back
+  first), so a lost worktree, branch or interrupted flush loses and repeats nothing. It commits
+  `progress: <n> events, <writers>` when anything changed, pushes when ahead of `origin/progress`, and on a rejected
+  push fetches, rebases its own commits and retries (`flush::tree::PUSH_TRIES`); never a force push or a merge into
+  main. Each git command runs with no terminal prompt and is killed after `flush::git::GIT_TIMEOUT`. It prints one
+  `mcheck flush: ` line and exits 0 (nothing new included), or 1 with one `mcheck: flush failed: ` line.
+  It refuses a root that isn't a main checkout (the parent of its own common git dir), so it never works on a
+  repository that merely contains the root.
+- **One flush at a time:** under the flush lock `<FULL_RUN_LOCK>.mcheck-flush` beside the machine pool's lock files
+  (`MCHECK_FLUSH_LOCK` overrides it); every flush writes the stamp `<lock>.last` (unix ms). `--if-due` flushes only
+  when the lock is free and the stamp is `flush::due::FLUSH_INTERVAL` (30 s) old or more, else exits 0 silently.
+- **The self-flush:** when a call's notify fails (the server is down) and the stamp says a flush is due, the call
+  starts `mcheck flush --if-due` as a detached child (its own process group, no stdin, stdout or stderr) and returns at
+  once. With the server up, the server runs the flushes.
 
 ### mstatus
 

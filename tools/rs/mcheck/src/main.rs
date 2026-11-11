@@ -1,5 +1,6 @@
 //! The `mcheck` binary: parses the command line, writes the event to the journal, then notifies the dashboard and
-//! ignores how that went. Exit codes are [`mcheck::error`]'s.
+//! ignores how that went; when the notify failed (the server is down) it starts a detached self-flush if one is due.
+//! `mcheck flush` runs a flush and prints its one line. Exit codes are [`mcheck::error`]'s.
 
 use std::io::{self, Write};
 use std::process;
@@ -7,6 +8,7 @@ use std::process;
 use mcheck::call::{self, Env};
 use mcheck::cli::{self, Caller, Command, USAGE};
 use mcheck::error::{McheckError, WRITTEN_EXIT};
+use mcheck::flush::{self, FlushPaths, due};
 use mcheck::notify::{self, NOTIFY_BUDGET, SERVER_ADDR_ENV};
 
 /// Starts mcheck's own messages on stderr.
@@ -34,13 +36,37 @@ fn run(argv: &[String]) -> i32 {
         Ok(Command::Event(request)) => match call::write(request, &caller, &Env::from_process()) {
             Ok(written) => {
                 let addr_override = std::env::var(SERVER_ADDR_ENV).ok();
-                let _ = notify::address(addr_override.as_deref())
+                let notified = notify::address(addr_override.as_deref())
                     .and_then(|addr| notify::notify(addr, &written.line, NOTIFY_BUDGET));
+                if notified.is_err()
+                    && let Ok(paths) = FlushPaths::from_env(&written.root)
+                {
+                    due::spawn_if_due(&paths.root, &paths.stamp);
+                }
                 WRITTEN_EXIT
             }
             Err(error) => fail(&error),
         },
+        Ok(Command::Flush { if_due }) => run_flush(&caller, if_due),
         Err(error) => fail(&error),
+    }
+}
+
+/// Runs a flush of the root found from the caller and prints its line (nothing for a skip).
+fn run_flush(caller: &Caller, if_due: bool) -> i32 {
+    let root = match mcheck::root::locate(&caller.cwd, Env::from_process().root) {
+        Ok(root) => root,
+        Err(error) => return fail(&error),
+    };
+    let flushed = FlushPaths::from_env(&root).and_then(|paths| flush::flush(&paths, if_due, due::now_ms()));
+    match flushed {
+        Ok(flushed) => {
+            if let Some(line) = flushed.line() {
+                let _ = writeln!(io::stdout().lock(), "{line}");
+            }
+            WRITTEN_EXIT
+        }
+        Err(error) => fail(&McheckError::Flush(error)),
     }
 }
 

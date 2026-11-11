@@ -16,6 +16,7 @@ pub const BLOCK: &str = "block";
 pub const DONE: &str = "done";
 pub const NOTE: &str = "note";
 pub const NEEDS_USER: &str = "needs-user";
+pub const FLUSH: &str = "flush";
 /// The help flags.
 const HELP: [&str; 2] = ["--help", "-h"];
 /// The options.
@@ -28,6 +29,8 @@ const EXPECT: &str = "--expect";
 const SHA: &str = "--sha";
 const ID: &str = "--id";
 const CLEAR: &str = "--clear";
+/// `flush`'s one flag.
+const IF_DUE: &str = "--if-due";
 /// Ends the options.
 const END_OF_OPTIONS: &str = "--";
 /// What starts an option.
@@ -49,7 +52,10 @@ mcheck: check in a task's status to the writer's journal (brief 63); never block
   mcheck note <task> <text>
   mcheck needs-user <text> [--id X]
   mcheck needs-user --clear <id>
+  mcheck flush [--if-due]
 
+flush copies new journal lines to the progress branch, commits and pushes (--if-due: only when none is running
+and the last one is due; else exit 0 silently).
 Every event subcommand takes --writer <name> (else MCHECK_WRITER, else the task's start owner, else anon).
 Exit 0 written, 1 the journal couldn't be written, 2 usage.
 ";
@@ -70,6 +76,11 @@ pub enum Command {
     Help,
     /// Write one event.
     Event(Request),
+    /// Flush the journals to the progress branch; `if_due` only when one is due.
+    Flush {
+        /// `--if-due`.
+        if_due: bool,
+    },
 }
 
 /// One event to write.
@@ -197,6 +208,13 @@ pub fn parse(argv: &[String], caller: &Caller) -> Result<Command, McheckError> {
     };
     if HELP.contains(&command.as_str()) {
         return Ok(Command::Help);
+    }
+    if command == FLUSH {
+        return match args {
+            [] => Ok(Command::Flush { if_due: false }),
+            [flag] if flag == IF_DUE => Ok(Command::Flush { if_due: true }),
+            _ => Err(usage(format!("{FLUSH} takes only {IF_DUE}"))),
+        };
     }
     let (split, task, kind) = match command.as_str() {
         START => start(args, caller)?,

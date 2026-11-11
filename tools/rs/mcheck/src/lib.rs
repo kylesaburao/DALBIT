@@ -12,12 +12,15 @@
 //! - [`json`]: JSON string escaping and the small reads of a line's fields;
 //! - [`journal`]: the locked append with its per-writer sequence number, and the task's start owner;
 //! - [`notify`]: the dashboard notify;
-//! - [`error`]: the typed error and its exit code.
+//! - [`error`]: the typed error and its exit code;
+//! - [`flush`]: `mcheck flush`, the journals to the `progress` branch (brief 63 items 7 and 8), and the detached
+//!   self-flush a call starts when the server is down.
 
 pub mod call;
 pub mod cli;
 pub mod error;
 pub mod event;
+pub mod flush;
 pub mod journal;
 pub mod json;
 pub mod names;
