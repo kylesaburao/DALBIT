@@ -10868,9 +10868,9 @@ end
 table.freeze(Kit.Store.PackOrder)
 table.freeze(Kit.Store.MomentOrder)
 table.freeze(Kit.Store.EclipseMoments)
+assert(Kit.Store.Passes[Kit.PhotoMode.PassKey], "Kit.PhotoMode.PassKey: no such pass in Kit.Store.Passes")
 table.freeze(Kit.Store.Retry)
 table.freeze(Kit.Store.PolicyKeys)
-assert(Kit.Store.Passes[Kit.PhotoMode.PassKey], "Kit.PhotoMode.PassKey: no such pass in Kit.Store.Passes")
 -- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
 -- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
 -- colour, each with its reason. Built-in materials only.
@@ -12599,11 +12599,10 @@ Kit.MoonPanel = {
 	StoreHeadingPasses = "PASSES",
 	StoreHeadingPacks = "MOON PACKS",
 	StoreHeadingMoments = "MOMENTS",
-	StoreGiftLine = "GIFT TO A PLAYER", -- a pack's second row: its GIFT action
 	StoreFree = "FREE",             -- the VIP daily confetti's action
 	StoreFreeLine = "VIP DAILY CONFETTI", -- its row's words
 	StoreFull = "FULL",             -- a moment's action while the server's queue is full
-	StoreNow = "NOW",               -- the moment on show; NowNone with none
+	StoreNow = "NOW",               -- the moment on show; StoreNone with none
 	StoreNext = "NEXT",             -- the moments waiting
 	StoreNone = "NONE",
 	StoreMomentFormat = "%s %s",    -- a queued moment: its name, then the buyer's name
@@ -12625,7 +12624,7 @@ Kit.MoonPanel = {
 	No = "NO",
 	YesNoStats = "umbraFound",      -- comma-separated
 	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): the HUD spec's MOON panel, its
-	-- tab track of five across the content
+	-- tab track across the content
 	PanelWidth = 96 * Kit.Display.Unit,
 	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
 	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
