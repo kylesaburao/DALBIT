@@ -9,7 +9,7 @@ outer faces meet at the offset polygon's corners. The terrace, with SOURCE desig
 Lifts row is one LiftTowerRows reads (its fields' types, inward +1 or -1, the call panel on the wall's face, Kit's
 storey) on the Lobby row's wall; the Terraces row carries the ledge's ends and the doors the plan gives, and the rig
 columns' holes; the open stair (the kit's) climbs from the lobby's floor to the hall, its checks among the
-terrace's; answer 105's bands make the ledge's width (the collar's proud); a synthetic rig envelope across the ledge
+terrace's, its footprint CLEAR_PRIMARY or more off each terrace door's approach in the hall; answer 105's bands make the ledge's width (the collar's proud); a synthetic rig envelope across the ledge
 breaks the guard and keeps every feature RIG_GAP off it (answer 117); the checks catch a part past an end's ray, a
 block on the walk and a part in a rig envelope; the rows are the same on a second run. Then the whole section
 (seoul_towers.section) on the same ctx: every tower's bank has the stops Lobby at the design lobby's floor, Terrace at
@@ -40,6 +40,7 @@ import seoul_towers_lift as LF  # noqa: E402
 import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_terrace as T  # noqa: E402
 import seoul_towers_terrace_checks as TC  # noqa: E402
+import seoul_towers_terrace_hall as TH  # noqa: E402
 import seoul_towers_terrace_joint as J  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_terrace_plan as TP  # noqa: E402
@@ -194,7 +195,11 @@ def row_cases(ctx, towers, extra, site):
             row["path"] == LY.PATH_SEP.join([LY.PATH_ROOT, key, T.M_TERRACE, LY.M_LIFT])
         check(ok, f"{key}: the Terrace row reads as LiftTowerRows' (fields, inward, call panel on the wall, storey "
                   f"{row and row['storey']}), on the Lobby's and the sky landing's wall, path {row and row['path']}")
-        _, _, mine, led, spots, _ = _context(ctx, tower, site)
+        _, _, mine, led, spots, st = _context(ctx, tower, site)
+        gaps = [DL.clearance(list(st.lobby_well), TH.door_approach(s)) for s in spots]
+        check(len(gaps) > 0 and min(gaps) >= LY.CLEAR_PRIMARY,
+              f"{key}: the open stair's footprint stands CLEAR_PRIMARY {LY.CLEAR_PRIMARY} or more off each terrace "
+              f"door's approach in the hall ({', '.join('%.2f' % g for g in gaps)})")
         trow = extra[LY.KEY_TERRACES][key]
         want_doors = [TP.door_row(s) for s in spots]
         check(trow.get("doors") == want_doors and trow.get("door") == want_doors[0]

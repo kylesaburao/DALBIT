@@ -12,7 +12,8 @@ API
         the steel itself, as it seats on a member, answer 142; a COLUMN_HOLED part not against a column, below); the
         window on the facade and the fill keeping the tower's clear bands (band_misses); check_roof_head; an INFO line
         (pieces by member and facet, depths, the fill's parts by component). windows {towerKey: [window]}, the Facade
-        table's when None
+        table's when None. A kit tower (seoul_towers.is_kit) has no curtain wall, so no recess, window, rule facade or
+        clear bands to read: its one line is no part of the section within CLEAR of an exposed member (the same guards)
     band_misses(view, tower, fill_parts, bands) -> {role: count}: the fill's parts that don't keep the clear bands as
         the rule does, each part at its corners' middle height: glass or a closure in a band but not clear
         (ST.FIN_CLEAR), or out of every band but not the tower's glass; a slab edge or spandrel of a floor line inside
@@ -25,7 +26,8 @@ API
         seat part by more than CORNER_TOL (one filler per facade cell) and no part of either fill reaching into the
         rule's facade cell on a facet no window holds (its shell short of each corner's margin, where two facets meet;
         the part's plan sections at SLICES heights) by more than TOUCH_TOL; two fills' parts meeting at a corner of the
-        loft (_at_corner) are the corner's, as the rule's own facets' are
+        loft (_at_corner) are the corner's, as the rule's own facets' are; a kit tower has no rule facade and no recess
+        fill, so none of its lines
     checks(ctx, tables) -> [(passed, message)]: check_recess (on the roof's spring bands) and check_fills on the
         section, s3's envelope role names
         against the module's mirrors, and one line when no rig member stands at a facade
@@ -218,6 +220,25 @@ def check_roof_head(tower, p, band):
                         f"{len(short)} short {short[:6]}")]
 
 
+def _others(view, comp, guards, steel, own):
+    """{(component, member id)} of the section's parts not in own within their guards (_guards_for) of a member."""
+    return sorted({(view.metas[view.col(i, "meta") - 1][comp], e[RC.ENV_ID])
+                   for i in range(1, len(view.parts) + 1) if i not in own
+                   for e, g in _guards_for(view, i, comp, guards, steel) if _meets(view.parts[i - 1], g)})
+
+
+def _kit_lines(view, comp, tower, envelopes):
+    """A kit tower's line: no part of the section within CLEAR of an exposed member (none when none stands at it)."""
+    members = RC.exposed(tower, envelopes)
+    if not members:
+        return []
+    guards = [(e, top, _guard(e, top)) for e, top in members]
+    steel = [(e, _guard(e, top, 0.0)) for e, top in members]
+    others = _others(view, comp, guards, steel, set())
+    return [(not others, f"{tower['key']}: no part of the section within CLEAR {RC.CLEAR} of its {len(members)} "
+                         f"exposed rig members (a kit tower: no recess): {others}")]
+
+
 def check_recess(towers, tables, envelopes, windows=None, springs=None):
     """windows {towerKey: [window]} (the Facade table's when None); springs {towerKey: band} (none when None)."""
     view = View(tables)
@@ -225,6 +246,9 @@ def check_recess(towers, tables, envelopes, windows=None, springs=None):
     comp = SR.FIELDS[SR.KEY_META].index("component")
     springs = {} if springs is None else springs
     for t in towers:
+        if ST.is_kit(t):
+            out += _kit_lines(view, comp, t, envelopes)
+            continue
         p = RC.plan(t, envelopes, springs.get(t["key"], ()))
         if p is None:
             continue
@@ -236,9 +260,7 @@ def check_recess(towers, tables, envelopes, windows=None, springs=None):
         own = {i for i, _ in fill_parts}
         fill_hits = sorted({e[RC.ENV_ID] for i, _ in fill_parts for e, _, g in guards if _meets(view.parts[i - 1], g)})
         rule = {e[RC.ENV_ID]: len(got) for e, top, _ in guards if (got := rule_hits(t, mine, e, top))}
-        others = sorted({(view.metas[view.col(i, "meta") - 1][comp], e[RC.ENV_ID])
-                         for i in range(1, len(view.parts) + 1) if i not in own
-                         for e, g in _guards_for(view, i, comp, guards, steel) if _meets(view.parts[i - 1], g)})
+        others = _others(view, comp, guards, steel, own)
         missed = band_misses(view, t, fill_parts, bands)
         onto = all(ST.LOBBY_TOP <= w[RC.W_Z0] and w[RC.W_Z1] <= t["top"] for w in mine)
         roles = {}
@@ -345,6 +367,8 @@ def check_fills(towers, tables):
     view = View(tables)
     out = []
     for t in towers:
+        if ST.is_kit(t):   # no rule facade and no recess fill (the module docstring)
+            continue
         windows, _ = _window(tables, t["key"])
         recess = [i for i, _ in _fill_parts(view, t)]
         seat = _seat_parts(view, t)
