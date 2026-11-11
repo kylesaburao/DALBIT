@@ -706,3 +706,15 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     director-1's standing points: the analyzer is a runtime wire, not a Build change; ECLIPSE's rig slice runs
     eclipse_proofs and rave_golden by hand before landing; flash caps at up to 12% fast tempo are checked in the
     build's tests.
+147. **Venue DJ design round, batch 2, and the house fill** (the user, 2026-11-11):
+    1. The house fill after a DJ's own PAUSE: **wait longer first**. A pause the DJ makes starts a grace period of
+       Silence.PauseGraceSeconds (30 s, one 16-bar phrase at the hall's tempo; a MixConfig value) before any fill.
+       Silence the DJ didn't make (a track ending, an empty deck) keeps the 4 s fill. After the grace, the fill goes
+       as today.
+    2. HANMADANG's stage: the player DJs at **the main set's centre, and the NPC DJs stay** beside them, the user: "NPC
+       stay but they don't speak or say anything. Just animate". They take no turns, no lines and no chat while a
+       player has the decks; they animate only.
+    3. Getting on stage: **moved onto the stage**. A JOIN DJ LINE point on the floor at the stage front; when called
+       up the player is moved onto the stage, and back to the floor after the turn, as the lifts move riders.
+    4. The role: **one DJ role and unlock for all three venues** (the hall, ECLIPSE and HANMADANG), with the hall's
+       pay rules.
