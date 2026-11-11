@@ -20,7 +20,8 @@ holds NEEDLE, the roof and the Stadium.
 
 **At compaction (2026-11-11 late night).** Dashboard: http://127.0.0.1:34900/ (`places.sh dash`; every task checks in with
 `mcheck`). Builders (subagents of this session; message by name or id): b2 (a37eb2f2070960637), b3 (a091dea1534c7a8b7),
-b4 (a9d7ff3b8e764100b), b5 (a28ed945a9c35f14f). The old b2, b3, b4 and b5 are replaced and stopped; never resume them.
+b4 (a9d7ff3b8e764100b), b5 (a28ed945a9c35f14f), b6 (aedc4b3ca454db050, Rust tower facades, brief 64 items 17-18:
+plan first, `docs/builders/b6-rust-facades.md`). The old b2, b3, b4 and b5 are replaced and stopped; never resume them.
 Replace any builder at 400k `subagent_tokens` and stop the old one only after its helpers are finished or handed over.
 
 - **towerfix2, one regeneration and one MOONLIGHT turn** (b2, local b2-sp-towerfix2 e4610b998 in k-bbq-roblox-b2-sp5):
@@ -37,8 +38,8 @@ Replace any builder at 400k `subagent_tokens` and stop the old one only after it
   b4; gate delete running. Gate-key diff goes to the user to apply (gates.md route). Queued: run_suites switch, then
   `--cache`/`--known-red` sign-off, process-script and tools/dash suites, brief 63 wiring.
 - **b5:** Rust seoul integration pass 2 check.sh running (b5r-62-seoul b17cdae30); then oracle comparisons, landing
-  (`land.sh --director`, cleared), curb/fin retirement, wave 2, the lattice as first timed family. Carries brief 64
-  (facades), brief 65 glass and doors, the Folder/Model Luau item, the deploy driver.
+  (`land.sh --director`, cleared), curb/fin retirement, wave 2, the lattice as first timed family. Carries
+  brief 65 glass and doors (brief 64, the Folder/Model item and the deploy driver moved to b6).
 - **Brief 64 tower facades:** the 3D study is the design (artifact https://claude.ai/artifact/K8oX5hDCgqkYsWKr38NYLd,
   source scratchpad facade-3d.html). Fable agent adca99ad429740064 is revising it: NEEDLE calmer (item 15), then the
   colour comparison (item 16: ORIGINAL beside the proposal docs/detail-notes/64/colour-handoff.md, palettes 01-04).
