@@ -39,7 +39,10 @@
 --                           ids, sorted), titles (the title ids the player can use: owned,
 --                           earned, VIP's through the pass), roles (the roster roles usable: the free ones, those a role
 --                           lock or its pass opened, those with a saved shift, every role for STAFF), ranks ({ [role] =
---                           { shifts, rank, nextAt } } for each ladder) }; nil without a loaded profile
+--                           { shifts, rank, nextAt } } for each ladder), owns(itemId) -> boolean (whether the profile
+--                           owns the Catalogue item: the record the SHOP and OWNED tabs read, bought, given, earned or
+--                           unlocked; never true for an item only usable through STAFF or the VIP pass; false for a
+--                           non-string id; as of this read) }; nil without a loaded profile
 --   ProfileApi.bind(backend)             the profile server's, once at start
 -- Types: Grant, Read, Rank, Backend. Owner: the profile server. Offline test: tests/profile_api.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileApi. Mirror of
@@ -60,6 +63,7 @@ export type Read = {
 	titles: { string },
 	roles: { string },
 	ranks: { [string]: Rank },
+	owns: (itemId: string) -> boolean,
 }
 export type Backend = {
 	grantFixed: (player: Player, id: string, points: number, word: string) -> boolean,
