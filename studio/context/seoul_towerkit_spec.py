@@ -17,14 +17,15 @@ Types
         collar: (z0, z1) the collar's heights, or None;
         proud: the other solids standing proud of the form, for the face query (the collar, the fins; the bands come
             from `bands`);
-        cuts: the face rectangles left as stone surrounds (collar, junction, truss holes, shoes): every slot a cut
-            overlaps reads as stone.
+        cuts: the face rectangles the skin cuts: a CUT_STONE cut is a stone surround (collar, junction, truss holes,
+            shoes), every slot it overlaps reading as stone; a CUT_OPEN cut is an opening (a door, a passage).
     Proud(kind, z0, z1, outlines): a proud solid holding z0 <= z < z1, kind one of PROUD_KINDS (EDGE_BAND, EDGE_FIN,
         EDGE_COLLAR); outlines(z) -> list[Outline] its plan outlines at z (each counter-clockwise; a list, so a
         tapering collar or two fins are one solid). Each outline reaches into the stone (its inner side lies inside
         the form's outline at that height), so the face query's union meets no shared edge.
-    Cut(a, b, z0, z1): a world rectangle on a main face's plane: plan points a and b on the face (either order),
-        holding z0 <= z < z1.
+    Cut(a, b, z0, z1, kind=CUT_STONE): a world rectangle on a main face's plane: plan points a and b on the face
+        (either order), holding z0 <= z < z1; kind one of seoul_towerkit_values.CUT_KINDS (seoul_towerkit_skin says
+        what each builds).
     Both Proud and Cut answer holds(z).
 """
 from __future__ import annotations
@@ -70,9 +71,12 @@ class Cut:
     b: F.Point2
     z0: float
     z1: float
+    kind: str = V.CUT_STONE
 
     def __post_init__(self) -> None:
         _check_range("Cut", self.z0, self.z1)
+        if self.kind not in V.CUT_KINDS:
+            raise ValueError("seoul_towerkit_spec.Cut: kind %r isn't one of %r" % (self.kind, V.CUT_KINDS))
         if self.a == self.b:
             raise ValueError("seoul_towerkit_spec.Cut: a and b are the same point %r" % (self.a,))
 
