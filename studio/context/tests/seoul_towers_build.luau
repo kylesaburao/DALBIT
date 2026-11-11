@@ -17,9 +17,9 @@
 --   build as well, and the plan's tables are unchanged.
 -- - The fixture: a small tower with a clear band and windows, on the section's second model: its count and families,
 --   and its clear glass (detail.clearFinish) as the rule counts it.
--- - The design set (seoul_towers_lines' runs, the driver's): built without a warning; each Show.Runs model carries the
---   Fixture tag, its Run and the Show's Venue, and its parts their run's ShowDomain with ShowSample 1..n each once;
---   the tagged models are the runs, one for one.
+-- - The design set (the driver's fixture show runs, drawn as a kit tower's): built without a warning; each Show.Runs
+--   model carries the Fixture tag, its Run and the Show's Venue, and its parts their run's ShowDomain with ShowSample
+--   1..n each once; the tagged models are the runs, one for one.
 -- - Reading and merging: a bad section errors naming SeoulTowers; with no kit.VenueNames the build warns once and
 --   marks nothing, on the plan's show as it is: the ShowLines parts untagged with their show data set, else the
 --   Show.Runs models untagged with their parts' ShowDomain and ShowSample set, else a NOTE skips the case; a detail
@@ -323,8 +323,8 @@ end
 
 -- ---------------------------------------------------------------------------------------------------- the show
 local N = Towers.Names
--- what a section's show holds: the archive frame's ShowLines (per part), else the design lines' Show.Runs (per run
--- model), else nothing
+-- what a section's show holds: the archive frame's ShowLines (per part), else the show runs' Show.Runs (per run
+-- model: the kit towers'), else nothing
 local SHOW_LINES, SHOW_RUNS, SHOW_NONE = "lines", "runs", "none"
 local function showOf(sec: any): string
 	local secLines = sec[N.ShowLines]
@@ -473,7 +473,7 @@ check(badRun(N.RunModel, #design.Models + 1), "a Show run whose Model names no M
 check(badRun(N.RunId, 5), "a Show run whose Run isn't a string errors naming SeoulTowers")
 
 -- ---------------------------------------------------------------------------------------------------- reading
--- no kit.VenueNames, on the plan's show as it is: the frame's lines per part, else the design runs per run model
+-- no kit.VenueNames, on the plan's show as it is: the frame's lines per part, else the show runs per run model
 local bare = table.clone(kit)
 bare.VenueNames = nil
 if sectionMode == SHOW_NONE then

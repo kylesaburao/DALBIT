@@ -7,11 +7,13 @@ them: every module check passes; each floor's level is the floor line nearest it
 furniture model); the checks catch a part outside the glass, a part before the lift doors and a part in an aperture
 post; and the rows are the same on a second run.
 Then on the design records (every tower switched to the design source, built with the crowns as the section runs
-them): NEEDLE's floor in its crown's room, GUST's at the floor line nearest 850 m with its clear band and SKY GATE's in
-the crown's pod at its level, its lobby in the crown's body; each floor's checks pass (the pod's: the landing flush,
-the door's clear way and width, the walk through it); its SkyFloor Lifts row has answer 67's storey and the lift wall
-lifts_row gives the ground landing (the Lobby row, computed: the design lobby isn't built here); a Seat on the floor
-fails the empty shell's check and a part in the pod's door fails the door's check.
+them), each floor of its kind (seoul_towers_sky_floor.kind): a kit tower's an envelope at its module's sky z with its
+clear band (brief 60); off the kit, NEEDLE's in its crown's room, GUST's at the floor line nearest 850 m with its clear
+band and SKY GATE's in the crown's pod at its level, its lobby in the crown's body; each floor's checks pass (a pod's:
+the landing flush, the door's clear way and width, the walk through it); its SkyFloor Lifts row has answer 67's storey
+and the lift wall lifts_row gives the ground landing (the Lobby row, computed: the design lobby isn't built here); a
+Seat on the floor fails the empty shell's check, and where a tower's floor is a pod, a part in its door fails the
+door's check (with no pod, a NOTE says so).
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_sky_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -26,6 +28,7 @@ PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
+import seoul_towers_sky_floor as SF  # noqa: E402
 
 # The suite exercises the archive build on every tower first, so it sets the loft's shared SOURCE to the archive's
 # before any record is made; main() then sets it to the design's for the design floors.
@@ -165,7 +168,7 @@ def design(ctx):
     towers, tables = build(ctx, mods=mods)
     out = SKY["checks"](ctx, tables)
     bad = [m for ok, m in out if not ok]
-    built = [t for t in towers if SKY["DESIGN_KIND"][t["key"]] in SKY["DESIGN_BUILT"]]
+    built = [t for t in towers if SF.kind(t) in SKY["DESIGN_BUILT"]]
     check(len(out) > 0 and not bad and len(built) == len(towers),
           "design: the sky floors' %d checks pass on %s%s" % (len(out), [t["key"] for t in built],
                                                               "" if not bad else ": " + "; ".join(bad)))
@@ -173,7 +176,7 @@ def design(ctx):
     LF = SKY["LF"]
     for t in towers:
         key = t["key"]
-        kind = SKY["DESIGN_KIND"][key]
+        kind = SF.kind(t)
         f = floors[key]
         if kind == SKY["KIND_ROOM"]:
             room = CROWN["needle_room"](ctx, t)
@@ -182,7 +185,9 @@ def design(ctx):
             pod = CROWN["sky_gate_pod"](ctx, t)
             z, top, want = pod["level"], pod["z1"], []
         else:
-            z = ST.LOBBY_TOP + round((ctx.z(SKY["DESIGN_LEVEL_M"][key]) - ST.LOBBY_TOP) / ST.FLOOR) * ST.FLOOR
+            z = SF.kit_sky_z(ctx, t)
+            if z is None:
+                z = ST.LOBBY_TOP + round((ctx.z(SKY["DESIGN_LEVEL_M"][key]) - ST.LOBBY_TOP) / ST.FLOOR) * ST.FLOOR
             top = z + SKY["BAND_H"]
             want = [dict(z0=z, z1=top)]
         check(f["kind"] == kind and f["z"] == z and f["top"] == top and tables[ST.CLEAR_BANDS][key] == want,
@@ -203,7 +208,11 @@ def design(ctx):
     _, t4 = build(ctx, a_seat, mods)
     check(len(fails(ctx, t4, "an empty shell")) == 1, "design: a Seat on the floor fails the empty shell's check")
 
-    gate = next(t for t in towers if SKY["DESIGN_KIND"][t["key"]] == SKY["KIND_POD"])
+    gate = next((t for t in towers if SF.kind(t) == SKY["KIND_POD"]), None)
+    if gate is None:
+        print("NOTE design: no tower's sky floor is a pod (%s): the pod door's check has nothing to catch"
+              % {t["key"]: SF.kind(t) for t in towers})
+        return
 
     def in_door(rows, towers_, extra):
         fl = SKY["Floor"](ctx, gate)
