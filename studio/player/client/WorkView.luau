@@ -1,0 +1,597 @@
+--!strict
+-- The shift HUDs' rules (6c-design.md decisions 5, 8 to 12 and 14): what the WORK panel, the ON SHIFT pill, the job card,
+-- the station prompts, the PASS card, the mixer, the HOST panel and the DECKS panel show for a State from the shift
+-- server, decided on plain values. Pure Luau: no Roblox API, the names and the values passed in, so the offline tests
+-- drive it (studio/player/tests/work.luau). Every reader takes the server's JSON as it was decoded (unknown) and keeps
+-- only what has the right shape, so a field the server leaves out reads as absent, never as an error.
+--   WorkView.new(N, T, chips) -> Rules
+--     N      WorkNames (ReplicatedStorage.DalbitWork, which a pure module here can't require): its State and Prefix
+--     T      WorkConfig.Client, by name (the words and sizes the rules read)
+--     chips  WorkConfig.Chips
+--   rules.list(text)                       a comma-separated Client list as { string }
+--   rules.state(raw) -> View?              a State decoded: { open, chips = { { id, state } }, shift = { chip, since }?,
+--                                          job?, host?, deck?, line? }; nil when raw is no State
+--   rules.groups(view) -> { Group }        the WORK panel: each group in T.Groups' order with its chips { id, word, state,
+--                                          look (a HudNames state: Lit the chip on shift, Rest an OPEN chip, Unavailable
+--                                          a FULL chip), tap (a Tap name, or nil) }; a group without chips left out
+--   rules.chipWord(id) -> string?          a chip's word
+--   rules.line(view) -> string?            the passing line on show: job.line, else the State's own line
+--   rules.lineNew(prev, now) -> string?    now when it is words and not the last one shown
+--   rules.pillTop() -> number              the ON SHIFT pill's top, px under the topbar at HUD scale 1: ScreenMargin and a
+--                                          Large pill (ChipHeight inside its ring) and RowGap below it, up to a whole Unit
+--   rules.offerWord(offer) / offerHold(offer) / offerPoint(offer) / offerKey(offer)
+--                                          a station prompt's ActionText (Step_<step>, Verb_<verb>, then T[verb] for
+--                                          Deliver, else the verb), its HoldDuration (the offer's hold, else Hold_<step>,
+--                                          else a tap), its point and a signature of what it shows
+--   rules.diff(shown, offers) -> Diff      the prompts to change { add, change, remove } from shown { [id] = key }
+--   (names: { [menu item key]: its name })
+--   rules.dishWord(key, names) / tableWord(t) / stepAt(card) / card(card, names) / pass(pass, picked, names)
+--                                          the job card and the PASS card as the HUD draws them
+--   rules.pick(picked, kind, id) -> (picked, match)   a tap on the PASS card: a Plate picks or unpicks it; a Ticket with
+--                                          a plate picked returns nil and the plate to match
+--   rules.tap(taps, key) / untap(taps)     the mixer's taps after a back-bar tap (at most T.MaxTaps) or a tap on those held
+--   rules.recipe(recipes, drink) -> { string }?   a drink's recipe as words (its taps, then its method)
+--   rules.host(host) -> Host?              the HOST panel: { open, parties = { { id, party, size?, tables } } }
+--   rules.deck(raw) -> Deck?               the DECKS panel's view of a State's deck
+--   rules.panelWidth(cellW, cols) -> number   a panel cols chips cellW wide across, RowGap apart, inside PanelPadding
+-- Types: Names, Values, Recipe, ChipRow, View, Group, GroupChip, OfferRaw, Diff, Card, CardStep, PassView, Host, Party, Deck, Rules.
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkView. Mirror of studio/player/client/WorkView.luau in the project
+-- folder.
+local HudNames = require("./HudNames")
+local WorkClientNames = require("./WorkClientNames")
+
+local WorkView = {}
+
+local CHIP, PICK, TAP = HudNames.State, WorkClientNames.Pick, WorkClientNames.Tap
+
+export type Values = { [string]: any }
+export type Recipe = { taps: { string }, method: string, ordered: boolean? }
+export type ChipRow = {
+	id: string,
+	group: string,
+	word: string,
+	names: { string },
+	jobs: { string },
+	uniform: string,
+	deck: string?,
+	role: string?,
+}
+export type Names = typeof(require("../DalbitWork/WorkNames"))
+export type OfferRaw = { id: string, verb: string, step: string?, at: { number }, hold: number? }
+export type Job = {
+	offers: { OfferRaw },
+	card: { [any]: any }?,
+	pass: { [any]: any }?,
+	mix: { drink: string? }?,
+	line: string?,
+}
+export type View = {
+	open: boolean,
+	chips: { { id: string, state: string } },
+	shift: { chip: string, since: number? }?,
+	job: Job?,
+	host: { [any]: any }?,
+	deck: { [any]: any }?,
+	line: string?,
+}
+export type GroupChip = { id: string, word: string, state: string, look: string, tap: string? }
+export type Group = { group: string, word: string, chips: { GroupChip } }
+export type Diff = { add: { OfferRaw }, change: { OfferRaw }, remove: { string } }
+export type CardStep = { word: string, look: string }
+export type Card = { title: string, dish: string?, table: string?, look: string?, steps: { CardStep } }
+export type PlateView = { id: number, word: string, look: string }
+export type TicketView = { id: number, word: string?, table: string?, called: boolean }
+export type PassView = { plates: { PlateView }, tickets: { TicketView }, picked: number? }
+export type Party = {
+	id: string | number,
+	party: string,
+	size: string?,
+	tables: { { key: string | number, word: string } },
+}
+export type Host = { open: boolean, parties: { Party } }
+export type Deck = {
+	zone: string?,
+	track: string?,
+	title: string?,
+	start: number?,
+	length: number?,
+	paused: number?,
+	list: { string },
+	titles: { [string]: string },
+	next: string?,
+	pads: { [string]: number },
+	hypeAt: number?,
+}
+export type Rules = {
+	list: (text: unknown) -> { string },
+	state: (raw: unknown) -> View?,
+	groups: (view: View?) -> { Group },
+	chipWord: (chipId: string?) -> string?,
+	line: (view: View?) -> string?,
+	lineNew: (prev: string?, now: string?) -> string?,
+	pillTop: () -> number,
+	offerWord: (offer: OfferRaw) -> string,
+	offerHold: (offer: OfferRaw) -> number,
+	offerPoint: (offer: OfferRaw) -> { number },
+	offerKey: (offer: OfferRaw) -> string,
+	diff: (shown: { [string]: string }, offers: { OfferRaw }) -> Diff,
+	dishWord: (key: unknown, names: { [string]: string }) -> string?,
+	tableWord: (t: unknown) -> string?,
+	stepAt: (card: { [any]: any }) -> number?,
+	card: (card: { [any]: any }?, names: { [string]: string }) -> Card?,
+	pass: (pass: { [any]: any }?, picked: number?, names: { [string]: string }) -> PassView?,
+	pick: (picked: number?, kind: string, tapped: number) -> (number?, number?),
+	tap: (taps: { string }, key: string) -> { string },
+	untap: (taps: { string }) -> { string },
+	recipe: (recipes: { [string]: Recipe }, drink: string?) -> { string }?,
+	host: (host: { [any]: any }?) -> Host?,
+	deck: (raw: { [any]: any }?) -> Deck?,
+	panelWidth: (cellW: number, cols: number) -> number,
+}
+
+local function str(v: unknown): string?
+	if type(v) == "string" and v ~= "" then
+		return v
+	end
+	return nil
+end
+local function num(v: unknown): number?
+	if type(v) == "number" and v == v then
+		return v
+	end
+	return nil
+end
+local function key(v: unknown): (string | number)?
+	local s = str(v)
+	if s ~= nil then
+		return s
+	end
+	return num(v)
+end
+local function tbl(v: unknown): { [any]: any }?
+	if type(v) == "table" then
+		return v :: { [any]: any }
+	end
+	return nil
+end
+
+-- the rows of a decoded list or map, none when it is neither
+local function rows(v: unknown): { [any]: any }
+	local t = tbl(v)
+	if t == nil then
+		return {}
+	end
+	return t
+end
+
+local function point(raw: unknown): { number }?
+	local t = tbl(raw)
+	if t == nil then
+		return nil
+	end
+	local x, y, z = num(t[1]), num(t[2]), num(t[3])
+	if x ~= nil and y ~= nil and z ~= nil then
+		return { x, y, z }
+	end
+	return nil
+end
+
+local function offersOf(raw: unknown): { OfferRaw }
+	local out: { OfferRaw } = {}
+	for _, o in rows(raw) do
+		local at = point(tbl(o) and o.at)
+		if type(o) == "table" and str(o.id) ~= nil and str(o.verb) ~= nil and at ~= nil then
+			table.insert(out, { id = o.id, verb = o.verb, step = str(o.step), at = at, hold = num(o.hold) })
+		end
+	end
+	return out
+end
+
+local function jobOf(raw: unknown): Job?
+	local j = tbl(raw)
+	if j == nil then
+		return nil
+	end
+	local card, pass, mix = tbl(j.card), tbl(j.pass), tbl(j.mix)
+	return {
+		offers = offersOf(j.offers),
+		card = if card ~= nil and str(card.verb) ~= nil then card else nil,
+		pass = pass,
+		mix = if mix ~= nil then { drink = str(mix.drink) } else nil,
+		line = str(j.line),
+	}
+end
+
+local function deckOf(raw: { [any]: any }?): Deck?
+	if raw == nil then
+		return nil
+	end
+	local list: { string } = {}
+	for _, k in rows(raw.list) do
+		if str(k) ~= nil then
+			table.insert(list, k)
+		end
+	end
+	local titles: { [string]: string } = {}
+	for k, title in rows(raw.titles) do
+		if str(k) ~= nil and str(title) ~= nil then
+			titles[k] = title
+		end
+	end
+	local pads: { [string]: number } = {}
+	for name, ends in rows(raw.pads) do
+		if str(name) ~= nil and num(ends) ~= nil then
+			pads[name] = ends
+		end
+	end
+	return {
+		zone = str(raw.zone),
+		track = str(raw.track),
+		title = str(raw.title),
+		start = num(raw.start),
+		length = num(raw.length),
+		paused = num(raw.paused),
+		list = list,
+		titles = titles,
+		next = str(raw.next),
+		pads = pads,
+		hypeAt = num(raw.hypeAt),
+	}
+end
+
+local function stateOf(raw: unknown): View?
+	local s = tbl(raw)
+	if s == nil then
+		return nil
+	end
+	local chips: { { id: string, state: string } } = {}
+	for _, c in rows(s.chips) do
+		if type(c) == "table" and str(c.id) ~= nil and str(c.state) ~= nil then
+			table.insert(chips, { id = c.id, state = c.state })
+		end
+	end
+	local shift = tbl(s.shift)
+	return {
+		open = s.open == true,
+		chips = chips,
+		shift = if shift ~= nil and str(shift.chip) ~= nil
+			then { chip = shift.chip, since = num(shift.since) }
+			else nil,
+		job = jobOf(s.job),
+		host = tbl(s.host),
+		deck = tbl(s.deck),
+		line = str(s.line),
+	}
+end
+
+local function listOf(text: unknown): { string }
+	local out: { string } = {}
+	if type(text) == "string" then
+		for _, s in string.split(text, ",") do
+			if s ~= "" then
+				table.insert(out, s)
+			end
+		end
+	end
+	return out
+end
+
+-- a WORK chip's look: Lit on shift, Rest when OPEN, else Unavailable (FULL)
+local function chipLook(onShift: boolean, isOpen: boolean): string
+	if onShift then
+		return CHIP.Lit
+	elseif isOpen then
+		return CHIP.Rest
+	end
+	return CHIP.Unavailable
+end
+
+function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
+	local R = {} :: Rules
+	local P = N.Prefix
+
+	local function words(name: string): string?
+		return str(T[name])
+	end
+
+	R.list = listOf
+	R.state = stateOf
+	R.deck = function(raw)
+		return deckOf(raw)
+	end
+
+	function R.chipWord(chipId: string?): string?
+		for _, c in chips do
+			if c.id == chipId then
+				return c.word
+			end
+		end
+		return nil
+	end
+
+	function R.groups(view: View?): { Group }
+		local byId: { [string]: ChipRow } = {}
+		for _, c in chips do
+			byId[c.id] = c
+		end
+		local current = if view ~= nil and view.shift ~= nil then view.shift.chip else nil
+		local viewChips: { { id: string, state: string } } = if view ~= nil then view.chips else {}
+		local out: { Group } = {}
+		for _, group in listOf(T.Groups) do
+			local g: Group = { group = group, word = words(P.Group .. group) or group, chips = {} }
+			for _, s in viewChips do
+				local c = byId[s.id]
+				if c ~= nil and c.group == group then
+					local isOpen = s.state == N.State.Open
+					local look = chipLook(s.id == current, isOpen)
+					local tap: string? = nil
+					if isOpen and s.id ~= current then
+						tap = if current ~= nil then TAP.Switch else TAP.ClockIn
+					end
+					local state = if isOpen then T.Open else T.Full
+					local entry: GroupChip = { id = s.id, word = c.word, state = state, look = look, tap = tap }
+					table.insert(g.chips, entry)
+				end
+			end
+			if #g.chips > 0 then
+				table.insert(out, g)
+			end
+		end
+		return out
+	end
+
+	function R.line(view: View?): string?
+		if view == nil then
+			return nil
+		end
+		if view.job ~= nil and view.job.line ~= nil then
+			return view.job.line
+		end
+		return view.line
+	end
+
+	function R.lineNew(prev: string?, now: string?): string?
+		if now ~= nil and now ~= prev then
+			return now
+		end
+		return nil
+	end
+
+	-- under the band the MOON toast and the staff's banner take: ScreenMargin, a Large pill (ChipHeight in its ring),
+	-- RowGap below it, up to a whole Unit
+	function R.pillTop(): number
+		local band = T.ChipHeight + 2 * T.RingWidth
+		return math.ceil((T.ScreenMargin + band + T.RowGap) / T.Unit) * T.Unit
+	end
+
+	function R.offerWord(offer: OfferRaw): string
+		local step = if offer.step ~= nil then words(P.Step .. offer.step) else nil
+		if step ~= nil then
+			return step
+		end
+		return words(P.Verb .. offer.verb) or words(offer.verb) or string.upper(offer.verb)
+	end
+
+	function R.offerHold(offer: OfferRaw): number
+		if offer.hold ~= nil then
+			return offer.hold
+		end
+		local held = if offer.step ~= nil then num(T[P.Hold .. offer.step]) else nil
+		return if held ~= nil then held else 0
+	end
+
+	function R.offerPoint(offer: OfferRaw): { number }
+		return offer.at
+	end
+
+	function R.offerKey(offer: OfferRaw): string
+		local p = offer.at
+		return string.format(
+			"%s|%s|%s|%s|%s|%s",
+			R.offerWord(offer),
+			tostring(R.offerHold(offer)),
+			tostring(p[1]),
+			tostring(p[2]),
+			tostring(p[3]),
+			offer.verb
+		)
+	end
+
+	function R.diff(shown: { [string]: string }, offers: { OfferRaw }): Diff
+		local d: Diff = { add = {}, change = {}, remove = {} }
+		local seen: { [string]: boolean } = {}
+		for _, o in offers do
+			if seen[o.id] == nil then
+				seen[o.id] = true
+				local sig = R.offerKey(o)
+				if shown[o.id] == nil then
+					table.insert(d.add, o)
+				elseif shown[o.id] ~= sig then
+					table.insert(d.change, o)
+				end
+			end
+		end
+		for id in shown do
+			if seen[id] == nil then
+				table.insert(d.remove, id)
+			end
+		end
+		table.sort(d.remove)
+		return d
+	end
+
+	function R.dishWord(k: unknown, names: { [string]: string }): string?
+		local name = str(k)
+		if name == nil then
+			return nil
+		end
+		local dish = names[name]
+		if dish ~= nil then
+			return dish
+		end
+		return words(P.Class .. name) or string.upper(name)
+	end
+
+	function R.tableWord(t: unknown): string?
+		local n = num(t)
+		if n == nil and type(t) == "string" then
+			n = tonumber(t)
+		end
+		if n ~= nil then
+			return string.format(T.TableFormat, tostring(n))
+		end
+		return str(t)
+	end
+
+	function R.stepAt(card: { [any]: any }): number?
+		local at = num(card.step)
+		if at ~= nil then
+			return at
+		end
+		local steps = tbl(card.steps)
+		if steps ~= nil and str(card.step) ~= nil then
+			return table.find(steps, card.step)
+		end
+		return nil
+	end
+
+	function R.card(card: { [any]: any }?, names: { [string]: string }): Card?
+		if card == nil then
+			return nil
+		end
+		local at = R.stepAt(card)
+		local steps: { CardStep } = {}
+		for i, step in rows(card.steps) do
+			if str(step) ~= nil then
+				local look: string = CHIP.Rest
+				if at ~= nil and i < at then
+					look = CHIP.Unavailable
+				elseif at == i then
+					look = CHIP.Lit
+				end
+				table.insert(steps, { word = words(P.Step .. step) or string.upper(step), look = look })
+			end
+		end
+		local verb: string = card.verb
+		local lookWord = if str(card.look) ~= nil then words(P.Look .. card.look) else nil
+		return {
+			title = words(P.Verb .. verb) or words(verb) or string.upper(verb),
+			dish = R.dishWord(card.dish, names),
+			table = R.tableWord(card.table) or str(card.key),
+			look = lookWord,
+			steps = steps,
+		}
+	end
+
+	function R.pass(pass: { [any]: any }?, picked: number?, names: { [string]: string }): PassView?
+		if pass == nil then
+			return nil
+		end
+		local plates: { PlateView } = {}
+		local tickets: { TicketView } = {}
+		local keep: number? = nil
+		local called: { [any]: boolean } = {}
+		for _, cid in rows(pass.called) do
+			called[cid] = true
+		end
+		for _, p in rows(pass.plates) do
+			if type(p) == "table" and num(p.id) ~= nil then
+				local lit = p.id == picked
+				if lit then
+					keep = picked
+				end
+				local look: string = if lit then CHIP.Lit else CHIP.Rest
+				table.insert(plates, { id = p.id, word = R.dishWord(p.dish, names) or "", look = look })
+			end
+		end
+		for _, t in rows(pass.tickets) do
+			if type(t) == "table" and num(t.id) ~= nil then
+				table.insert(tickets, {
+					id = t.id,
+					word = R.dishWord(t.dish, names),
+					table = R.tableWord(t.table) or str(t.key),
+					called = t.called == true or called[t.id] == true,
+				})
+			end
+		end
+		return { plates = plates, tickets = tickets, picked = keep }
+	end
+
+	function R.pick(picked: number?, kind: string, tapped: number): (number?, number?)
+		if kind == PICK.Plate then
+			if picked == tapped then
+				return nil, nil
+			end
+			return tapped, nil
+		end
+		if kind == PICK.Ticket and picked ~= nil then
+			return nil, picked
+		end
+		return picked, nil
+	end
+
+	function R.tap(taps: { string }, k: string): { string }
+		local out = table.clone(taps)
+		if #out < T.MaxTaps then
+			table.insert(out, k)
+		end
+		return out
+	end
+
+	function R.untap(taps: { string }): { string }
+		local out = table.clone(taps)
+		table.remove(out)
+		return out
+	end
+
+	function R.recipe(recipes: { [string]: Recipe }, drink: string?): { string }?
+		if drink == nil then
+			return nil
+		end
+		local r = recipes[drink]
+		if r == nil then
+			return nil
+		end
+		local out: { string } = {}
+		for _, t in r.taps do
+			table.insert(out, words(P.Bar .. t) or string.upper(t))
+		end
+		table.insert(out, words(P.Bar .. r.method) or string.upper(r.method))
+		return out
+	end
+
+	function R.host(host: { [any]: any }?): Host?
+		if host == nil then
+			return nil
+		end
+		local parties: { Party } = {}
+		for _, p in rows(host.pending) do
+			if type(p) == "table" and key(p.id) ~= nil then
+				local tables: { { key: string | number, word: string } } = {}
+				for _, t in rows(p.tables) do
+					local tk = if type(t) == "table" then key(t.key) else key(t)
+					if tk ~= nil then
+						local n = if type(t) == "table" then t.number else nil
+						table.insert(tables, { key = tk, word = R.tableWord(n) or tostring(tk) })
+					end
+				end
+				local size = num(p.size)
+				table.insert(parties, {
+					id = p.id,
+					party = str(p.party) or "",
+					size = if size ~= nil then string.format(T.SizeFormat, size) else nil,
+					tables = tables,
+				})
+			end
+		end
+		return { open = host.open == true, parties = parties }
+	end
+
+	function R.panelWidth(cellW: number, cols: number): number
+		return cols * cellW + (cols - 1) * T.RowGap + 2 * T.PanelPadding
+	end
+
+	return R
+end
+
+return WorkView
