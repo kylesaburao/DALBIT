@@ -15,7 +15,7 @@
 --   MoonStoreRules.shopStore(store, sale) -> MoonRules.Store
 --       what SHOP and OWNED read of the store: store Kit.Store, sale Catalogue.Sale
 --   MoonStoreRules.orderOf(store) -> Order    Kit.Store's PackOrder, MomentOrder and EclipseMoments
--- A Row is { kind (Kit.Store.Kinds), key, name, description, chip, dim, main?, gift?, free? }; an action is a
+-- A Row is { kind (Kit.Store.Kinds), key, name, blurb (Kit.Store's Line), chip, dim, main?, gift?, free? }; an action is a
 -- MoonRules.Action.
 -- Types: Row, Sections, Order, Entry, Config. Test: studio/player/tests/moon_store.luau. ModuleScript at
 -- ReplicatedStorage.DalbitPlayer.MoonStoreRules. Mirror of studio/player/client/MoonStoreRules.luau in the project folder.
@@ -29,7 +29,7 @@ export type Row = {
 	kind: string,
 	key: string,
 	name: string,
-	description: string,
+	blurb: string,
 	chip: string,
 	dim: boolean,
 	main: Action?,
@@ -37,7 +37,7 @@ export type Row = {
 	free: Action?,
 }
 -- an entry of Kit.Store's Passes, Packs or Moments, and Kit.Store as far as the STORE tab reads it
-export type Entry = { Name: string, Robux: number, Description: string, Id: number? }
+export type Entry = { Name: string, Robux: number, Line: string, Id: number? }
 export type Config = {
 	Kinds: { Pass: string, Pack: string, Moment: string, Item: string },
 	PassOrder: { string },
@@ -65,7 +65,7 @@ local function row(kind: string, key: string, entry: Entry, T: MoonRules.Words):
 		kind = kind,
 		key = key,
 		name = entry.Name,
-		description = entry.Description,
+		blurb = entry.Line,
 		chip = MoonRules.robux(entry.Robux, T),
 		dim = entry.Id == nil,
 		main = nil,
