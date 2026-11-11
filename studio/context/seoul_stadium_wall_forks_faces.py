@@ -55,7 +55,7 @@ import seoul_towerkit_spec as kitspec
 
 Vec = tie.Vec
 TrimRows = dict[str, list[list[Vec]]]
-FACES_FROM_KIT = False   # the train sets it True once every tower module of seoul_towerkit_face.TOWER_MODULES exists
+FACES_FROM_KIT = True   # every tower module of seoul_towerkit_face.TOWER_MODULES exists
 
 
 class TowerFace(NamedTuple):
