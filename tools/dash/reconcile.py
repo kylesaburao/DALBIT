@@ -8,28 +8,35 @@ flags() marks each open task (running or blocked, no done) with, in this order:
     FLAG_OVERDUE  its start gave expect_s and that long has passed since the start
 The flags are an overlay: the folded tasks are never changed, so a late done clears them on the next pass.
 
-unclaimed() lists the heavy runs no open task accounts for. A heavy run is a process holding a machine-lock slot (its
-holder line names its pid, worktree and start) or one whose command runs a HEAVY_SCRIPTS script with an INTERPRETER
-(so an editor or a grep naming the script is not one); a heavy process under
-another heavy one is part of that one. An open task accounts for a run when its pid is the run's pid or an ancestor's,
+untracked() lists the heavy runs no open task accounts for (the untracked runs). A heavy run is a process holding a
+machine-lock slot (its holder line names its pid, worktree and start) or one procview.is_heavy names: a run of a heavy
+tool in procview.NAMED (the python scripts by their interpreter, the Rust binaries and land.sh by name, so an editor or
+a grep naming one is not one), itself or through its shell's `-c` script; a heavy process under another heavy one is
+part of that one. An open task accounts for a run when its pid is the run's pid or an ancestor's,
 when its log path is in the run's command line, or when its cwd is the worktree a slot holder line names.
+
+shown() gives each untracked run as the page shows it, {pid, what, who, slots, started, cwd}: what and who from
+procview.py (who is the place of the holder line's worktree, else of the first folder cwds gives for the run's
+process or its descendants within CWD_DEPTH, else procview.UNKNOWN), started in unix seconds from the run's process
+start, else its holder line's time. cwd_pids(run, procs) names the pids whose cwds shown() can use.
 """
 from __future__ import annotations
 
+import datetime
 import os
 
 import events as ev
 import fold
+import procview
 
 FLAG_LOST = "lost"
 FLAG_LANDED = "landed-not-closed"
 FLAG_OVERDUE = "overdue"
 OPEN_STATES = (fold.STATE_RUNNING, fold.STATE_BLOCKED)
-HEAVY_SCRIPTS = ("seoul_plan.py", "run_suites.py", "code_quality_test.py")
-INTERPRETER = "python"
 COMMAND_SHOWN = 200
 SOURCE_SLOT = "slot"
 SOURCE_PS = "ps"
+CWD_DEPTH = 2   # a run's own process, its children and theirs: past a shell wrapper to the tool
 
 
 def open_tasks(tasks: dict) -> list:
@@ -53,7 +60,7 @@ def flags(tasks: dict, now: float, alive, landed) -> dict:
 
 
 def ancestors(pid: int, procs: dict) -> list:
-    """pid and its ancestors in procs (pid -> (ppid, command)), nearest first."""
+    """pid and its ancestors in procs (pid -> (ppid, command, ...), observe.processes), nearest first."""
     chain, seen = [], set()
     while pid in procs and pid not in seen:
         chain.append(pid)
@@ -62,14 +69,10 @@ def ancestors(pid: int, procs: dict) -> list:
     return chain or [pid]
 
 
-def is_heavy(command: str) -> bool:
-    return INTERPRETER in command and any(script in command for script in HEAVY_SCRIPTS)
-
-
 def heavy_runs(holders: list, procs: dict) -> list:
-    """The heavy runs: slot holders (dicts with pid, cwd, since) and HEAVY_SCRIPTS processes, each folded into its
+    """The heavy runs: slot holders (dicts with pid, cwd, since) and procview.is_heavy processes, each folded into its
     top-most heavy ancestor, one entry per run with its slot count."""
-    heavy_pids = {pid for pid, (_, command) in procs.items() if is_heavy(command)}
+    heavy_pids = {pid for pid, value in procs.items() if procview.is_heavy(value[1])}
     runs: dict = {}
 
     def top(pid: int) -> int:
@@ -100,7 +103,39 @@ def _accounts(task: dict, run: dict, procs: dict) -> bool:
     return bool(task["cwd"] and run["cwd"] and os.path.normpath(task["cwd"]) == os.path.normpath(run["cwd"]))
 
 
-def unclaimed(tasks: dict, holders: list, procs: dict) -> list:
+def untracked(tasks: dict, holders: list, procs: dict) -> list:
     """The heavy runs (heavy_runs) no open task accounts for."""
     live = open_tasks(tasks)
     return [run for run in heavy_runs(holders, procs) if not any(_accounts(t, run, procs) for t in live)]
+
+
+def cwd_pids(run: dict, procs: dict) -> list:
+    """The run's process and its descendants within CWD_DEPTH, shallowest first, when no holder line names its
+    worktree."""
+    if run["cwd"]:
+        return []
+    level = {run["pid"]: 0}
+    for pid in procview.subtree(run["pid"], procs)[1:]:
+        parent = procs[pid][0]
+        if level.get(parent, CWD_DEPTH) < CWD_DEPTH:
+            level[pid] = level[parent] + 1
+    return list(level)
+
+
+def _epoch(text: str | None) -> float | None:
+    try:
+        return datetime.datetime.fromisoformat(text).timestamp() if text else None
+    except ValueError:
+        return None
+
+
+def shown(runs: list, procs: dict, cwds: dict, main_root: str) -> list:
+    out = []
+    for run in runs:
+        cwd = run["cwd"] or next((cwds[p] for p in cwd_pids(run, procs) if cwds.get(p)), None)
+        value = procs.get(run["pid"], ())
+        started = value[2] if len(value) > 2 and value[2] is not None else _epoch(run["since"])
+        out.append({"pid": run["pid"], "what": procview.what(run["pid"], procs) if run["pid"] in procs else
+                    procview.SHELL_LABEL, "who": procview.place(cwd, main_root) or procview.UNKNOWN,
+                    "slots": run["slots"], "started": started, "cwd": cwd})
+    return out
