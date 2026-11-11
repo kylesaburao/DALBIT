@@ -60,3 +60,5 @@
 {"id":"b4:60","writer":"b4","seq":60,"t":"2026-11-11T23:27:52.443Z","task":"b4:brief63-dash-status","kind":"step","stage":"read","n":1,"total":4}
 {"id":"b4:61","writer":"b4","seq":61,"t":"2026-11-11T23:28:37.413Z","task":"b4:kit-narrowing2","kind":"done","result":"pass","sha":"02f21f626"}
 {"id":"b4:62","writer":"b4","seq":62,"t":"2026-11-11T23:29:15.310Z","task":"land:b4-62-kitnarrow","kind":"start","owner":"b4","title":"brief62 Kit-section narrowing 213811f74","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4n/land-kn/run.log","expect_s":2400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":94728}
+{"id":"b4:63","writer":"b4","seq":63,"t":"2026-11-11T23:29:59.418Z","task":"b4:freshness-sections","kind":"start","owner":"b4","title":"prepared_freshness hashes only the Kit sections the numerics read","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":98852}
+{"id":"b4:64","writer":"b4","seq":64,"t":"2026-11-11T23:30:22.567Z","task":"b4:freshness-sections","kind":"step","stage":"investigate","n":1,"total":5}
