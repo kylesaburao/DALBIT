@@ -1,0 +1,301 @@
+--!strict
+-- MixDecksRequests: what the hall mixer server does with one client request (MixNames.Remote.Request): the check of its
+-- shape (MixState.parseRequest), whose it is to send (the deck's owner, the crossfader to either owner, a locked sender
+-- nothing), the per-player rate limit (DalbitShared.Limiter, gaps from MixConfig.Rate and Load), then the change itself. The
+-- line verbs (join, leave, invite, vote, take) are MixLine's and are ignored here without a warning or a limit spent.
+--   Requests.gaps()                       -- the limiter's gaps: transport and release at 1 / Rate.TransportPerSecond, continuous at
+--                                            1 / Rate.ControlPerSecond, Load.GapSeconds per deck (act Requests.loadAct(deck))
+--   Requests.loadAct(deck)                -- the limiter's act of one deck's LOAD
+--   Requests.handle(core, onRequest, player, raw)   -- one request as the remote delivers it; an accepted control publishes the
+--                                            state and calls onRequest(player)
+--   Requests.drain(core, onRequest)       -- applies each continuous value the limit held back, the latest per control (the tick
+--                                            calls it, so "latest value wins" holds when the last of a drag was refused)
+-- Press times go through DeckMath.acceptPress and never before the deck's anchor. A LOAD onto an audible deck arms LOAD AGAIN
+-- TO REPLACE for Load.ReplaceSeconds (the Attr.Flag.LoadAgainUntil timestamp); the second press of the same track inside it
+-- loads. A SYNC that finds no tempo stamps Attr.Flag.SyncRefusedAt and changes nothing. A refusal warns once per reason.
+-- Types are MixDecksTypes'.
+local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
+local MixBeat = require("../../ReplicatedStorage/DalbitMix/MixBeat")
+local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
+local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
+local Core = require("./MixDecksCore")
+local Types = require("./MixDecksTypes")
+
+local Verb, Deck, Encoding = MixNames.Verb, MixNames.Deck, MixNames.Encoding
+
+type Core<P> = Types.Core<P>
+type Flat = { verb: string, deck: string?, at: number?, track: string?, value: number?, control: string?, pad: number? }
+
+local MODULE = Core.MODULE
+local ACT_TRANSPORT, ACT_RELEASE, ACT_CONTINUOUS, ACT_LOAD = "transport", "release", "continuous", "load"
+
+local function verbSet(verbs: { string }): { [string]: boolean }
+	local set: { [string]: boolean } = {}
+	for _, verb in verbs do
+		set[verb] = true
+	end
+	return table.freeze(set)
+end
+local TRANSPORT = verbSet({
+	Verb.Load,
+	Verb.Play,
+	Verb.Pause,
+	Verb.Cue,
+	Verb.CueHold,
+	Verb.Sync,
+	Verb.NudgeDown,
+	Verb.NudgeUp,
+	Verb.Loop4,
+	Verb.Loop8,
+	Verb.LoopExit,
+	Verb.HotCueSet,
+	Verb.HotCueJump,
+	Verb.HotCueClear,
+	Verb.Hype,
+})
+local RELEASE = verbSet({ Verb.CueRelease, Verb.NudgeRelease })
+local CONTINUOUS = verbSet({ Verb.Tempo, Verb.Channel, Verb.Crossfader })
+
+local Requests = {}
+
+function Requests.loadAct(deck: string): string
+	return ACT_LOAD .. MixNames.Attr.Separator .. deck
+end
+
+function Requests.gaps(): { [string]: number }
+	local gaps: { [string]: number } = {
+		[ACT_TRANSPORT] = 1 / MixConfig.Rate.TransportPerSecond,
+		[ACT_RELEASE] = 1 / MixConfig.Rate.TransportPerSecond,
+		[ACT_CONTINUOUS] = 1 / MixConfig.Rate.ControlPerSecond,
+	}
+	for _, id in Deck.Ids do
+		gaps[Requests.loadAct(id)] = MixConfig.Load.GapSeconds
+	end
+	return gaps
+end
+
+local function actOf(verb: string): string?
+	if TRANSPORT[verb] then
+		return ACT_TRANSPORT
+	elseif RELEASE[verb] then
+		return ACT_RELEASE
+	elseif CONTINUOUS[verb] then
+		return ACT_CONTINUOUS
+	end
+	return nil
+end
+
+-- whether the sender may do this: a deck's own verbs are its owner's, the shared ones (crossfader, HYPE) any owner's
+local function mayDo<P>(core: Core<P>, userId: number, flat: Flat): boolean
+	local deckId = flat.deck
+	if deckId ~= nil then
+		local deck = core.state.decks[deckId]
+		return deck ~= nil and deck.owner == userId
+	end
+	for _, id in Deck.Ids do
+		if core.state.decks[id].owner == userId then
+			return true
+		end
+	end
+	return false
+end
+
+local function performChannel<P>(core: Core<P>, flat: Flat): boolean
+	local deckId, control, value = flat.deck, flat.control, flat.value
+	if deckId == nil or control == nil or value == nil then
+		core.say("channel", MODULE .. "a Channel request without its deck, control or value was dropped")
+		return false
+	end
+	Core.setControl(core.state.channels[deckId], control, value)
+	return true
+end
+
+local function loadOnto<P>(core: Core<P>, player: P, deckId: string, key: string, at: number): boolean
+	local env = core.env
+	local now = env.now()
+	local deck = core.state.decks[deckId]
+	if env.track(key) == nil then
+		core.say("load:" .. key, MODULE .. "LOAD of " .. key .. " refused: not a hall track")
+		return false
+	end
+	if Core.levels(core, deckId, now).level > MixConfig.Silence.Audible then
+		local arm = core.armed[deckId]
+		if arm == nil or arm.track ~= key or now > arm.expires then
+			local expires = now + MixConfig.Load.ReplaceSeconds
+			core.armed[deckId] = { track = key, expires = expires }
+			core.loadAgainUntil[deckId] = expires
+			return true
+		end
+	end
+	core.armed[deckId] = nil
+	core.loadAgainUntil[deckId] = nil
+	if not core.limiter.allow(player, Requests.loadAct(deckId), now) then
+		core.say(
+			"loadgap:" .. deckId,
+			MODULE
+				.. "LOAD onto deck "
+				.. deckId
+				.. " refused: one load per deck each "
+				.. MixConfig.Load.GapSeconds
+				.. " s"
+		)
+		return false
+	end
+	local loaded =
+		DeckMath.reanchor(deck, math.max(DeckMath.acceptPress(at, now), deck.anchor), { verb = Verb.Load, track = key })
+	core.state.decks[deckId] = loaded
+	core.loadSerial[deckId] += 1
+	return true
+end
+
+-- SYNC: this deck's tempo from the other deck's effective BPM, or the refusal flash when none of x1, x0.5, x2 fits
+local function syncTempo<P>(core: Core<P>, deckId: string, now: number): number?
+	local other = if deckId == Deck.A then Deck.B else Deck.A
+	local own, theirs = Core.trackOf(core, deckId), Core.bpmOf(core, other)
+	local tempo = nil
+	if own ~= nil and theirs ~= nil then
+		tempo = DeckMath.sync(MixBeat.bpmOf(own.analysis), theirs, MixConfig.Tempo.Range)
+	end
+	if tempo == nil then
+		core.syncRefusedAt[deckId] = now
+	end
+	return tempo
+end
+
+local function performTransport<P>(core: Core<P>, flat: Flat, now: number): boolean
+	local deckId = flat.deck
+	if deckId == nil then
+		return false
+	end
+	local deck = core.state.decks[deckId]
+	if deck.track == Encoding.NoTrack then
+		core.say(
+			"empty:" .. deckId,
+			MODULE .. flat.verb .. " on empty deck " .. deckId .. " refused: nothing is loaded"
+		)
+		return false
+	end
+	local at = flat.at
+	local t = math.max(if at ~= nil then DeckMath.acceptPress(at, now) else now, deck.anchor)
+	local info = Core.trackOf(core, deckId)
+	local change: DeckMath.Change = { verb = flat.verb :: MixNames.VerbName, value = flat.value, pad = flat.pad }
+	if info ~= nil then
+		change.beats, change.duration = info.analysis.beats, info.duration
+	end
+	if flat.verb == Verb.Sync then
+		change.value = syncTempo(core, deckId, now)
+		if change.value == nil then
+			return true
+		end
+	end
+	local moved, refusal = DeckMath.reanchor(deck, t, change)
+	if refusal ~= nil then
+		core.say("refusal:" .. refusal, MODULE .. "request refused: " .. refusal)
+		return false
+	end
+	core.state.decks[deckId] = moved
+	return true
+end
+
+local function perform<P>(core: Core<P>, player: P, userId: number, flat: Flat, now: number): boolean
+	local verb = flat.verb
+	if verb == Verb.Hype then
+		return core.env.hype(player)
+	elseif verb == Verb.Crossfader then
+		if flat.value == nil then
+			return false
+		end
+		core.state.crossfader, core.state.crossOwner = flat.value, userId
+		return true
+	elseif verb == Verb.Channel then
+		return performChannel(core, flat)
+	elseif verb == Verb.Load then
+		local deckId, key, at = flat.deck, flat.track, flat.at
+		if deckId == nil or key == nil or at == nil then
+			return false
+		end
+		return loadOnto(core, player, deckId, key, at)
+	end
+	return performTransport(core, flat, now)
+end
+
+local function pendingKey(flat: Flat): string
+	return flat.verb
+		.. MixNames.Attr.Separator
+		.. tostring(flat.deck)
+		.. MixNames.Attr.Separator
+		.. tostring(flat.control)
+end
+
+local function run<P>(core: Core<P>, onRequest: (P) -> (), player: P, request: MixState.Request, now: number)
+	local flat = request :: Flat
+	local act = actOf(flat.verb)
+	if act == nil then
+		return
+	end
+	local userId = core.env.idOf(player)
+	core.people[userId] = player
+	if core.locked[userId] == true then
+		core.say(
+			"locked:" .. userId,
+			MODULE .. "request from " .. userId .. " refused: their panel is read-only for the handover"
+		)
+		return
+	end
+	if flat.deck ~= nil and core.nextDj[flat.deck] == true then
+		core.say(
+			"nextdj:" .. flat.deck,
+			MODULE .. flat.verb .. " on deck " .. flat.deck .. " refused: it is locked for the next DJ"
+		)
+		return
+	end
+	if core.capLocked[userId] == true and TRANSPORT[flat.verb] and flat.verb ~= Verb.Hype then
+		core.say(
+			"cap:" .. userId,
+			MODULE .. flat.verb .. " from " .. userId .. " refused: the turn is at its cap, transport is locked"
+		)
+		return
+	end
+	if not mayDo(core, userId, flat) then
+		core.say(
+			"owner:" .. userId .. flat.verb,
+			MODULE .. flat.verb .. " from " .. userId .. " refused: not the owner of that control"
+		)
+		return
+	end
+	if not core.limiter.allow(player, act, now) then
+		if act == ACT_CONTINUOUS then
+			core.pending[pendingKey(flat)] = { player = player, request = request }
+		end
+		core.say(
+			"rate:" .. act,
+			MODULE .. act .. " requests over the limit are dropped (continuous ones apply on the next tick)"
+		)
+		return
+	end
+	core.pending[pendingKey(flat)] = nil
+	if perform(core, player, userId, flat, now) then
+		Core.flush(core)
+		onRequest(player)
+	end
+end
+
+function Requests.handle<P>(core: Core<P>, onRequest: (P) -> (), player: P, raw: unknown)
+	local request, reason = MixState.parseRequest(raw)
+	if request == nil then
+		core.say("parse:" .. tostring(reason), MODULE .. "a request was refused: " .. tostring(reason))
+		return
+	end
+	run(core, onRequest, player, request, core.env.now())
+end
+
+function Requests.drain<P>(core: Core<P>, onRequest: (P) -> ())
+	local now = core.env.now()
+	for key, held in table.clone(core.pending) do
+		core.pending[key] = nil
+		run(core, onRequest, held.player, held.request, now)
+	end
+end
+
+return table.freeze(Requests)

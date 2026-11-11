@@ -7,12 +7,17 @@
 --                           Sync, NudgeDown, NudgeUp, NudgeRelease, Loop4, Loop8, LoopExit, HotCueSet, HotCueJump, HotCueClear), the mixer (Channel, Crossfader,
 --                           Hype), and the line and the turn (Leave, Invite, Accept, Decline, JoinLine, LeaveLine, TakeDecks,
 --                           VoteStart, VoteYes, VoteNo)
---   MixNames.Remote      -- the one RemoteEvent the client's requests go through: Request, under ReplicatedStorage.DalbitMix
+--   MixNames.Remote      -- the RemoteEvents under ReplicatedStorage[Remote.Parent]: Request (client to server, every verb) and Rated
+--                           (server to a DJ's client: the deck and the rating word)
 --   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest, Pad (a hot cue pad)
 --   MixNames.State       -- the state's Configuration: Name (HallMix) and Parent (ReplicatedStorage)
 --   MixNames.Attr        -- the attribute keys of the published state: Deck (per-deck fields), Control (a channel's, the Control
 --                           names), Shared (Crossfader, CrossOwner), Separator, Attr.key(deck, field) joins them, and
---                           Attr.hotCue(deck, pad) is one hot cue pad's key (Attr.Deck.HotCue and the pad number)
+--                           Attr.hotCue(deck, pad) is one hot cue pad's key (Attr.Deck.HotCue and the pad number), and
+--                           Attr.Flag the server's two timestamps per deck (key(deck, Flag.x)): LoadAgainUntil (the server time
+--                           LOAD AGAIN TO REPLACE shows until; the name row shows it while it is ahead) and SyncRefusedAt (the
+--                           server time a SYNC found no tempo that fits; the BPM readout flashes when it changes) and NextDj (a
+--                           boolean: the outgoing DJ's other deck is locked and its name row reads Words.NextDj)
 --   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop) and NoHotCue (a hot cue pad's value when empty)
 --   MixNames.Filter      -- what the filter knob does: Lowpass, Highpass, Flat
 --   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest, Pad
@@ -118,7 +123,7 @@ local Field = table.freeze({
 	Guest = "guest",
 	Pad = "pad",
 })
-local Remote = table.freeze({ Request = "MixRequest" })
+local Remote = table.freeze({ Request = "MixRequest", Rated = "MixRated", Parent = "DalbitMix" })
 local State = table.freeze({ Name = "HallMix", Parent = "ReplicatedStorage" })
 
 local DeckAttr = table.freeze({
@@ -135,11 +140,13 @@ local DeckAttr = table.freeze({
 	Owner = "Owner",
 	HotCue = "HotCue",
 })
+local FlagAttr = table.freeze({ LoadAgainUntil = "LoadAgainUntil", SyncRefusedAt = "SyncRefusedAt", NextDj = "NextDj" })
 local SEPARATOR = "_"
 local Attr = table.freeze({
 	Deck = DeckAttr,
 	Control = Control,
 	Shared = table.freeze({ Crossfader = "Crossfader", CrossOwner = "CrossOwner" }),
+	Flag = FlagAttr,
 	Separator = SEPARATOR,
 	-- the attribute key of one deck's field or control, for example key("A", "Low")
 	key = function(deck: string, field: string): string
