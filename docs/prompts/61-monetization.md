@@ -327,3 +327,9 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
 
 Store train live: main 696ed198 (mb1), synced to MOONLIGHT by Rojo, not yet Play-tested (item 37); every Kit.Store id is
 nil until the user creates the passes and products, so every Robux row shows unavailable.
+
+## Paused (the user, 2026-11-11)
+
+Brief 61 is paused. The full state and resume order are in `docs/M1-HANDOFF.md`; the area files are
+`docs/builders/mb1.md`, `mb2.md` and `mb3.md`. MIX is WIP on `origin/mb2-mix` (b4de46958); everything else listed there
+is on main.
