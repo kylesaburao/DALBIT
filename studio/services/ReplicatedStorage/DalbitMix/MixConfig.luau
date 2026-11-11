@@ -15,7 +15,7 @@
 --   Vote        Seconds, MajorityShare (more than), MinYes, MinVoters, NotBeforeSeconds, BarSeconds, ResultSeconds
 --   B2b         InviteSeconds, GuestOffsetStuds, DeclinesBlock
 --   Silence     Audible, FillSeconds, CutGapSeconds
---   Takeback    FlatBars, ChannelSeconds, OtherFadeSeconds, HandLeadSeconds
+--   Takeback    FlatBars, BeatsPerBar, ChannelSeconds, OtherFadeSeconds, HandLeadSeconds
 --   Afk         StandRadiusStuds
 --   Rate        TransportPerSecond, ControlHz, ControlPerSecond, JoinLeaveSeconds, InviteGapSeconds
 --   Request     MaxTrackKeyLength
@@ -70,7 +70,13 @@ export type MixConfig = {
 	},
 	B2b: { InviteSeconds: number, GuestOffsetStuds: number, DeclinesBlock: number },
 	Silence: { Audible: number, FillSeconds: number, CutGapSeconds: number },
-	Takeback: { FlatBars: number, ChannelSeconds: number, OtherFadeSeconds: number, HandLeadSeconds: number },
+	Takeback: {
+		FlatBars: number,
+		BeatsPerBar: number,
+		ChannelSeconds: number,
+		OtherFadeSeconds: number,
+		HandLeadSeconds: number,
+	},
 	Afk: { StandRadiusStuds: number },
 	Rate: {
 		TransportPerSecond: number,
@@ -236,6 +242,7 @@ local MixConfig: MixConfig = {
 	}),
 	Takeback = table.freeze({
 		FlatBars = 2, -- a house-held deck's EQ, filter and loop go flat over this many bars
+		BeatsPerBar = 4, -- a bar of the hall's house and lounge tracks, for the flat time
 		ChannelSeconds = 4, -- its channel and the crossfader come to it over this long
 		OtherFadeSeconds = 4, -- the other deck fades out in the same time (a passed skip vote too)
 		HandLeadSeconds = 1, -- Playlists.hand: deck A takes over at a server time this far ahead
