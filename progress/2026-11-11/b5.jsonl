@@ -25,3 +25,4 @@
 {"id":"b5:25","writer":"b5","seq":25,"t":"2026-11-11T23:47:28.718Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"follow-up: check.sh (rerun after the manifest-dir fix)","n":2,"total":3}
 {"id":"b5:26","writer":"b5","seq":26,"t":"2026-11-11T23:52:08.607Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"follow-up: commit and report","n":3,"total":3}
 {"id":"b5:27","writer":"b5","seq":27,"t":"2026-11-11T23:52:08.632Z","task":"b5:brief62-roof-hash-oracle","kind":"done","result":"pass","sha":"4495f69c6"}
+{"id":"b5:28","writer":"b5","seq":28,"t":"2026-11-11T23:52:54.267Z","task":"land:b5r-62-seoul","kind":"start","owner":"b5","title":"Land Seoul integration (passes 1, 2, code hash, oracles)","pid":66242,"log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b5/land-seoul.log","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":67717}
