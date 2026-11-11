@@ -410,6 +410,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
     span stays exposed and checked.
     The roof's clearance from the rig and fixtures leaves out a housed column over its housed height in the same way
     (GUST's curb round its pilasters meets the stone, not the steel of columns 005 and 006).
+  - **The roof skin rounds SKY GATE's seat-line corner** (2026-11-11, b3): where SKY GATE's kit outline steps out about
+    10 studs (1530.8, -410), the roof surface gets the same smoothing bridge the return's corners already have, over
+    about 16 studs of arc each side; the spines and the surface on the outline don't move.
   - **The roof seat's slot check skips kit towers** (2026-11-11, b2): kit towers have no slot glass under the roof edge
     by design (the roof seats on the stone face), so `check_slot` skips them as `check_envelopes` already does; the
     kit's seat rules cover the seat. No geometry changes.
