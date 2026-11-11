@@ -197,8 +197,9 @@ GLASS = _K + "TowerGlass"          # the slot glass: smoked charcoal
 DARK_SCREEN = SR.FINISH_PALETTE + "Hood"
 LAWN = SR.FINISH_PALETTE + "Lawn"
 FOLIAGE = SR.FINISH_PALETTE + "Foliage"
-FINISHES = (STONE, BAND, ACCENT, GLOW, SEAL, SEAL_STROKE_FINISH, WHITE, BRONZE, BAND_LINE, OAK, GLASS, DARK_SCREEN,
-            LAWN, FOLIAGE)
+_ACCENT_METAL = "TowerAccentMetal"   # + a tower key: that tower's accent metal finish
+FINISHES = (PLINTH, STONE, FIN, BAND, SOFFIT, JOINT, ACCENT, GLOW, SEAL, SEAL_STROKE_FINISH, WHITE, BRONZE, BAND_LINE,
+            OAK, GLASS, DARK_SCREEN, LAWN, FOLIAGE)   # each tower's accent metal is appended below (accent_metal)
 
 # ---------------------------------------------------------------------------------------------------- pieces
 PIECE_BAND = "band"
@@ -252,7 +253,6 @@ PANEL = TV.CITY["panel"]           # the CityLights panel name a lit screen's gl
 
 
 # ---------------------------------------------------------------------------------------------------- per tower
-_ACCENT_METAL = "TowerAccentMetal"
 GRADE_Z = {TOWER_GUST: GRADE_Z_GUST, TOWER_NEEDLE: GRADE_Z_NEEDLE, TOWER_SKYGATE: GRADE_Z_SKYGATE}
 
 
@@ -274,3 +274,6 @@ def joint_pitch(joints_at_base: int) -> float:
     """The panel joints' pitch for a tower: JOINT_PITCH, or JOINT_PITCH_WIDE when JOINT_PITCH would give the tower
     more than JOINT_CAP joint parts (joints_at_base: the tower's joint count at JOINT_PITCH)."""
     return JOINT_PITCH if joints_at_base <= JOINT_CAP else JOINT_PITCH_WIDE
+
+
+FINISHES = FINISHES + tuple(accent_metal(k) for k in TOWER_KEYS)
