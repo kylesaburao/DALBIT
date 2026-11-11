@@ -19,11 +19,15 @@
 --   LocalHold: newHold(), hold(h, key, value, now), read(h, key, now, published)   the DJ's own value kept Press.LocalHoldSeconds
 --   Requests: press(verb, deck, at), pad(verb, deck, pad, at), tempo(deck, value, at), channel(deck, control, value),
 --             crossfader(value), load(deck, track, at), plain(verb)   MixState's shapes, keyed by MixNames.Field
+--   target(name)                                     what a layout element is: Target { kind (Kind.Deck, Pad, Channel, Shared), deck?, part, pad? }
+--   listOf(names)                                    the values of a name table, as a list
+--   Kind                                             the Target kinds
 -- Tested by tests/mix_panel_input.luau.
 local DeckMath = require("./DeckMath")
 local MixConfig = require("./MixConfig")
 local MixNames = require("./MixNames")
 local MixPanelClientConfig = require("./MixPanelClientConfig")
+local MixPanelNames = require("./MixPanelNames")
 
 local Verb, Field = MixNames.Verb, MixNames.Field
 local FULL_TURN = 360
@@ -36,7 +40,41 @@ export type Hold = { [string]: { value: number, at: number } }
 export type Request = { [string]: string | number }
 export type Sent = { key: string, value: number }
 
+export type Target = { kind: string, deck: string?, part: string, pad: number? }
+
+local Kind = table.freeze({ Deck = "Deck", Pad = "Pad", Channel = "Channel", Shared = "Shared" })
+local targets: { [string]: Target } = {}
+
+local function listOf(names: { [string]: string }): { string }
+	local out: { string } = {}
+	for _, name in names do
+		table.insert(out, name)
+	end
+	return out
+end
+
+for _, id in MixNames.Deck.Ids do
+	for _, part in listOf(MixPanelNames.DeckPart) do
+		targets[MixPanelNames.deck(id, part)] = { kind = Kind.Deck, deck = id, part = part }
+	end
+	for index, part in MixPanelNames.PadParts do
+		targets[MixPanelNames.deck(id, part)] = { kind = Kind.Pad, deck = id, part = part, pad = index }
+	end
+	for _, part in listOf(MixPanelNames.ChannelPart) do
+		targets[MixPanelNames.channel(id, part)] = { kind = Kind.Channel, deck = id, part = part }
+	end
+end
+for _, part in listOf(MixPanelNames.Element) do
+	targets[part] = { kind = Kind.Shared, part = part }
+end
+
 local MixPanelInputRules = {}
+MixPanelInputRules.Kind = Kind
+MixPanelInputRules.listOf = listOf
+
+function MixPanelInputRules.target(name: string): Target?
+	return targets[name]
+end
 
 local function clamp01(v: number): number
 	return math.clamp(v, 0, 1)
@@ -106,9 +144,7 @@ function MixPanelInputRules.stickStep(value: number, axis: number, dt: number, f
 end
 
 function MixPanelInputRules.doubleClick(last: DoubleClick?, key: string, now: number): (boolean, DoubleClick)
-	local hit = last ~= nil
-		and last.key == key
-		and now - last.at <= MixPanelClientConfig.Input.DoubleClickSeconds
+	local hit = last ~= nil and last.key == key and now - last.at <= MixPanelClientConfig.Input.DoubleClickSeconds
 	if hit then
 		return true, { key = key, at = -math.huge }
 	end
