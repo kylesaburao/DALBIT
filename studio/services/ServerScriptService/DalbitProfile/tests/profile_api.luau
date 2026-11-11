@@ -355,6 +355,17 @@ test("read: meals is the saved meals-eaten stat (0 before a meal, then each coun
 	eq(b.read(player).meals, 1, "one meal")
 end)
 
+test(
+	"read: umbraFound is false until UMBRA is found, then true (a goal offered before would be unreachable)",
+	function()
+		local player, s, b, rt = rig(1, true)
+		eq(b.read(player).umbraFound, false, "not found yet")
+		local _, e = ProfileRules.umbra(s.session, NOW, R)
+		rt.landed(player, e)
+		eq(b.read(player).umbraFound, true, "found")
+	end
+)
+
 test("rolesOf lists distinct roles in the roster's order", function()
 	eq(
 		table.concat(ProfileApiRuntime.rolesOf({ { role = "Host" }, { role = "Server" }, { role = "Host" } }), ","),
