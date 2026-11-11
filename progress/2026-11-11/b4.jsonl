@@ -13,3 +13,4 @@
 {"id":"b4:13","writer":"b4","seq":13,"t":"2026-11-11T22:39:05.441Z","task":"b4:gate-switch","kind":"note","text":"landed 2fa7d8e17; warm gate 9.4 s vs python 107 s"}
 {"id":"b4:14","writer":"b4","seq":14,"t":"2026-11-11T22:39:11.635Z","task":"land:b4-62-checksh","kind":"start","owner":"b4","title":"brief62 land checkset (check.sh narrowing)","expect_s":1200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53288}
 {"id":"b4:15","writer":"b4","seq":15,"t":"2026-11-11T22:45:58.939Z","task":"land:b4-62-checksh","kind":"done","result":"pass","sha":"335e9ce55"}
+{"id":"b4:16","writer":"b4","seq":16,"t":"2026-11-11T22:47:42.709Z","task":"b4:gate-switch","kind":"step","stage":"delete-python","n":4,"total":4}
