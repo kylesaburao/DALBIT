@@ -156,7 +156,8 @@ def check_width():
 
 
 def check_limits_and_joints():
-    """Catches a part past the part limits (a 2,600 fin in one piece) or two parts' faces z-fighting."""
+    """Catches a part past the part limits (a 2,600 fin in one piece), two parts' faces z-fighting, or a fin part
+    not in the palette's FIN role."""
     face = needle_face()
     rows, sink, out = build(face)
     parts = rows.decoded()[SR.KEY_PARTS]
@@ -164,8 +165,9 @@ def check_limits_and_joints():
     fits = all(V.MIN_SIZE <= s <= V.MAX_SIZE for s in sizes)
     flat = SC.coplanar(parts, SR.corners)["offenders"]
     counted = sink.counts() == {V.PIECE_FIN: len(out.parts)}
-    return fits and flat == [] and counted, (
-        "%d parts within %r..%r (largest %.1f), coplanar overlaps %s, counted as the fin"
+    fin_role = all(rows.part(i)[PART_FIELDS.index("finish")] == V.FIN for i in out.parts)
+    return fits and flat == [] and counted and fin_role, (
+        "%d parts within %r..%r (largest %.1f), coplanar overlaps %s, counted as the fin, all FIN"
         % (len(out.parts), V.MIN_SIZE, V.MAX_SIZE, max(sizes), flat))
 
 
@@ -265,6 +267,7 @@ def check_pilaster():
            and all(abs(line_distance(p, a, b)) <= TOL for p in (out.cut.a, out.cut.b)))
     ok = all(abs(c - V.PILASTER_COVER) <= TOL for c in cover) and back <= TOL and plan and heights and cut
     capped = out.top == HOUSED[1] + V.CAP_T and len(out.parts) > 1 and sink.counts().get(V.PIECE_CAP, 0) > 0
+    capped = capped and rows.part(out.parts[0])[PART_FIELDS.index("finish")] == V.FIN
     ok = ok and capped and V.PILASTER_COVER >= TV.SET
     try:
         FN.pilaster(sink, face, tuple((p[0] - 30 * F.edge_normal(a, b)[0], p[1] - 30 * F.edge_normal(a, b)[1])

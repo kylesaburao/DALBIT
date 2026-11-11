@@ -24,6 +24,7 @@ import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 PREFIX = "RoofTest"
+ACCENT = V.accent_metal(V.TOWER_NEEDLE)   # the lifted lip's finish: NEEDLE's accent metal
 TOL = 1e-6              # studs: float agreement
 Z = 750.0               # the stone's underside (NEEDLE's first pagoda band, brief 60 item 7)
 # NEEDLE's shaft at 750: 520 across, its chamfer 18.6% (15% at the foot to a regular octagon at 3,000); the fins on two
@@ -104,7 +105,7 @@ def needle(width=SHAFT_W, chamfer=SHAFT_CHAMFER, wrapped=FIN_FACES, proj=None):
     form = F.Form((F.Block(sh, sh, 0.0, FIN_TOP),))
     fins = [FN.fin(sink, form.faces(0)[k], 0.0, FIN_TOP, FIN_THICK, FIN_PROJ, 0.0) for k in wrapped]
     top = Z + V.ROOF_STONE_T
-    out = RS.roof_stone(sink, sh.points, Z, wraps=[f.footprint(top) for f in fins], proj=proj)
+    out = RS.roof_stone(sink, sh.points, Z, accent=ACCENT, wraps=[f.footprint(top) for f in fins], proj=proj)
     return rows, sink, sh.points, fins, out
 
 
@@ -129,7 +130,7 @@ def hull_area(points):
 
 
 def stone_rows(rows, out):
-    return [i for i in out.parts if rows.part(i)[FINISH_COL] == V.STONE]
+    return [i for i in out.parts if rows.part(i)[FINISH_COL] == V.BAND]
 
 
 # ---------------------------------------------------------------------------------------------------- checks
