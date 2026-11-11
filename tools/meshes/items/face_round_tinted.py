@@ -1,7 +1,9 @@
 """ROUND TINTED GLASSES (FACE slot): round lenses of amber-brown tinted glass, brass rims with a lens groove, a slim
-brass arched bridge, a brass end-piece and hinge knuckle on each side, brass temples with a slight ear bend, and a clear
-nose pad on a short brass arm each side. Two meshes: the glass (RoundTintLens: the two tinted lenses and the two clear
-nose pads, transparent) and the brass frame (RoundTintFrame).
+brass arched bridge, a brass end-piece and a hinge knuckle capped by a slotted screw on each side, brass temples with a
+slight ear bend, and a clear nose pad on a short brass arm each side. Two meshes, each a colour map with uniform
+roughness and metalness: the glass (RoundTintLens: the two tinted lenses, their tint deepening toward the top as a
+gradient tint does, and the two clear nose pads, transparent) and the brass frame (RoundTintFrame: a soft mottle and
+darker crevices in the brass's own hue).
 
 Modelled in item units (the face's frame: x right, y up, front at -Z), converted to Blender studs at the end.
 The tube, rounded-rectangle and arch helpers are the ones starlight_shades.py uses, copied here."""
@@ -13,11 +15,14 @@ import mathutils
 from lib import frames, geometry, materials
 from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
 
+from . import _face_kit as K
+
 DETAILS = (
     ("front, right lens", (0.2, 0.08, -0.06), 0.42, 0, 5),
     ("rim and groove", (0.3, 0.06, -0.06), 0.14, 35, 15),
     ("bridge and pad", (0.04, 0.05, -0.04), 0.2, 25, 20),
     ("hinge and temple", (0.5, 0.05, 0.0), 0.3, -60, 25),
+    ("hinge screw", (0.46, 0.08, -0.03), 0.1, -40, 45),
 )
 
 LENS_NAME, FRAME_NAME = "RoundTintLens", "RoundTintFrame"
@@ -37,6 +42,10 @@ KNUCKLE_R = 0.009
 PAD_ARM_R = 0.0045  # the pad arm's wire radius
 PAD_SQUASH = 0.55  # a pad's thickness over its width
 PAD_FLAT = 0.78  # a pad's height over its width
+SCREW_R, SCREW_H, SCREW_SLOT = 0.0075, 0.004, 0.0016  # the hinge screw head (item units)
+BRASS_MOTTLE = (40.0, 0.08)  # noise per stud, value variation
+BRASS_CAVITY = (0.015, 0.4)  # AO distance (item units), darkening
+TINT_GRADIENT = (1.2, 0.7)  # the tint's value at the lens bottom and top
 
 
 def chaikin(pts, passes, closed=True):
@@ -95,16 +104,19 @@ def build(ctx):
     for c in centres:
         lens = geometry.lathe(LENS_NAME, [(r * u, h * u) for r, h in prof], segments=SEGMENTS, closed=True)
         place_lathe(ctx, lens, c)
-        lens.data.materials.append(ctx.material(lens_p["finish"]))
         lens_objs.append(lens)
     pad_p = pieces["NosePad"]
+    glass_mats = [K.finish_material(ctx, lens_p["finish"], "Round"), K.finish_material(ctx, pad_p[0]["finish"], "Round")]
+    for o in lens_objs:
+        o.data.materials.append(glass_mats[0])
     for p in pad_p:
-        lens_objs.append(_pad(ctx, p))
+        lens_objs.append(_pad(ctx, p, glass_mats[1]))
     lens = geometry.join(LENS_NAME, lens_objs)
     geometry.smooth(lens, weighted=False)
-    glass_mats = [ctx.material(lens_p["finish"]), ctx.material(pad_p[0]["finish"])]
     for m in glass_mats:
         _glassy(m)
+    lens_y = centres[0][1]
+    K.gradient_value(glass_mats[0], "Z", (lens_y - lens_r) * u, (lens_y + lens_r) * u, *TINT_GRADIENT)
     lens_rough = glass_mats[0].node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value
 
     # ---- frame: rims with a lens groove
@@ -121,9 +133,12 @@ def build(ctx):
     parts += _sides(ctx, pieces)
     parts += _pad_arms(ctx, pieces, centres, rim_inner_r, hz)
     frame = geometry.join(FRAME_NAME, parts)
-    frame.data.materials.append(ctx.material(rim_p["finish"]))
+    brass_mat = K.finish_material(ctx, rim_p["finish"], "Round")
+    K.tone_variation(brass_mat, (BRASS_MOTTLE[0],) * 3, BRASS_MOTTLE[1])
+    K.cavity(brass_mat, BRASS_CAVITY[0] * u, BRASS_CAVITY[1])
+    frame.data.materials.append(brass_mat)
     geometry.smooth(frame)
-    brass = ctx.material(rim_p["finish"]).node_tree.nodes["Principled BSDF"]
+    brass = brass_mat.node_tree.nodes["Principled BSDF"]
 
     return [
         ctx.tag(lens, KIND_TEXTURED, uniform={MAP_METALNESS: 0.0, MAP_ROUGHNESS: lens_rough}),
@@ -139,7 +154,7 @@ def _glassy(mat):
     mat.use_backface_culling = True
 
 
-def _pad(ctx, p):
+def _pad(ctx, p, mat):
     """A clear nose pad: a flattened oval disc, its face turned to look along the pad's line to the face's middle."""
     u = ctx.unit
     d = p["size"][0] * u
@@ -148,7 +163,7 @@ def _pad(ctx, p):
     geometry.apply_modifiers(obj)
     obj.data.transform(mathutils.Matrix.Rotation(math.radians(-25 if p["cf"]["pos"][0] > 0 else 25), 4, "Z"))
     obj.location = to_b(ctx, p["cf"]["pos"])
-    obj.data.materials.append(ctx.material(p["finish"]))
+    obj.data.materials.append(mat)
     return obj
 
 
@@ -288,6 +303,8 @@ def _sides(ctx, pieces):
         kn = geometry.cylinder("Knuckle", KNUCKLE_R * u, tht * u * 1.4, segments=20, bevel_width=0.003 * u)
         kn.location = to_b(ctx, (start.x, start.y, start.z))
         out.append(kn)
+        top = mathutils.Vector(to_b(ctx, (start.x, start.y + tht * 0.7, start.z)))
+        out.append(K.screw_head("Screw", SCREW_R * u, SCREW_H * u, SCREW_SLOT * u, top))
     return out
 
 
