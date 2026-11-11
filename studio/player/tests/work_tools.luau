@@ -1,8 +1,8 @@
 --!strict
 -- Offline tests for the work tools' use press rules (studio/player/client/WorkToolsRules.luau) over the real
 -- WorkGearRules and names: which offer a pick box takes, a wrong tool, a held step, PASS's two-step MATCH (a right and a
--- wrong one), the bell's ticket, the big targets' centres, and the right stick's step along a row. Run from the repo
--- root:
+-- wrong one), the bell's ticket, the big targets' centres, the right stick's step along a row, and what
+-- input a held use ends on. Run from the repo root:
 --     luau studio/player/tests/work_tools.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local WorkToolsRules = require("../client/WorkToolsRules")
@@ -164,6 +164,22 @@ test("a step moves along the row and holds at its ends", function()
 	assert(rules.step(row, "z", 1) == "a")
 	assert(rules.step(row, nil, -1) == "c")
 	assert(rules.step({}, "a", 1) == nil)
+end)
+
+-- catches: lifting any other finger ending a touch hold early (JOB-R1-4): every touch has one UserInputType
+test("holdBy: a touch is its own input; a key, a gamepad button and a mouse button are their key", function()
+	local TOUCH, MOUSE, KEYBOARD, PAD = "Touch", "MouseButton1", "Keyboard", "Gamepad1"
+	local NONE, E, R2 = "None", "E", "ButtonR2"
+	local thumb, finger = { name = "thumb" }, { name = "finger" }
+	local function by(object: any, kind: string, code: string): any
+		return WorkToolsRules.holdBy(object, kind, code, TOUCH, NONE)
+	end
+	assert(by(thumb, TOUCH, NONE) == thumb, "a touch keeps its own InputObject")
+	assert(by(finger, TOUCH, NONE) ~= by(thumb, TOUCH, NONE), "another finger's end is not the hold's")
+	assert(by({}, MOUSE, NONE) == MOUSE, "a mouse button: its UserInputType")
+	assert(by({}, KEYBOARD, E) == E, "a key: its KeyCode")
+	assert(by({}, PAD, R2) == R2, "a gamepad button: its KeyCode")
+	assert(by({}, KEYBOARD, E) == by({}, KEYBOARD, E), "a key's end is the hold's whatever its InputObject")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
