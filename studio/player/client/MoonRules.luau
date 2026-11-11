@@ -8,7 +8,7 @@
 --   MoonRules.header(view, T)              -- the header's row: { label (ButtonText, "MOON"), figure (the balance as
 --                                          -- MoonRules.number gives it, drawn at TitleTextSize) or unavailable
 --                                          -- (Unavailable in its place without a view), warn (State isn't saving:
---                                          -- the warn icon) }
+--                                          -- the warn icon) and savingOff (SavingOff, its words beside the icon) }
 --   MoonRules.state(raw)                   -- the one decoding of State's JSON (after JSONDecode; the profile server's
 --                                          -- shape: balance, owned [{ id, from? }], equipped [{ slot, id }], album
 --                                          -- [{ star, at }], statRows [{ group, name, value }], saving, welcome,
@@ -32,36 +32,9 @@
 --                                          -- with STAFF (view.staff, ProfileRules.usable's rule); false without a view
 --   MoonRules.playable(view, slice)        -- a DANCE panel or emote wheel slice (EmoteList's): a free one (no item)
 --                                          -- always, a shop one (item, price) while MoonRules.usable
---   MoonRules.shop(cat, view, T, S?)       -- SHOP's rows by slot: { heading = slot } then its priced items
---                                          -- { item, name, slot, price, robux, priceText, chip, owned, buy, gift, equip,
---                                          -- worn }. S (a Store: Catalogue.Sale's words, Kit.Store.Items, the VIP and
---                                          -- GIFT passes' keys) adds the premium items (sale Robux) with their Robux
---                                          -- price: BUY while it has a product id and isn't owned, GIFT while it has
---                                          -- one, the player's policy allows gifting (view.canGift) and the GIFT PASS
---                                          -- is held (or STAFF); without S they are left out. MOON items: BUY
---                                          -- while not owned and affordable, GIFT while affordable (the server refuses
---                                          -- a gift its recipient owns), EQUIP for STAFF (view.staff: every sold item
---                                          -- usable, ProfileRules.usable) outside a played slot; an earned title (no
---                                          -- price) isn't sold
---   MoonRules.owned(cat, view, T, S?)      -- OWNED's rows by slot: { heading = slot } then the items the player may
---                                          -- use (owned, sold to STAFF, or the VIP set with the VIP pass held (S))
---                                          -- { item, name, slot, worn, equip, from }:
---                                          -- `equip` false in a played slot (MOVE, EMOTE: played, never equipped),
---                                          -- `from` the gift's tag (GiftFrom with the sender's name)
---   MoonRules.opened(r, giftOpen, targets, T)
---                                          -- the opened SHOP item's highlight row (r a MoonRules.shop item): { title
---                                          -- (its name), price (its price Lit, Close; OWNED as Status when owned),
---                                          -- lines: FOR YOU with BUY (OWNED as Status when owned; Unavailable when
---                                          -- it can't be bought), FOR SOMEONE HERE with GIFT (Lit while giftOpen,
---                                          -- Unavailable when it can't be given), FOR STAFF with EQUIP or WORN (Lit)
---                                          -- for STAFF; giftTo while giftOpen and it can be given: { heading
---                                          -- (GiftHeading), lines (each target's name, typed, with SEND to its id),
---                                          -- empty (NoPlayers with nobody to pick) } }
---   MoonRules.ownedAction(r, T)            -- an OWNED row's row action: WORN (Lit) on what's worn, EQUIP otherwise;
---                                          -- nil in a played slot
---   An Action is { act (MoonRules.Act: what a tap does), text, look (MoonRules.Look: Rest, Lit, Unavailable, or
---   Status: plain text in the row actions' column, no button), target (SEND's user id) }; a Line { label, typed
---   (the label is a player's DisplayName in its own case), action }.
+--   An Action (MoonLook's row action, look.action) is { act (MoonRules.Act: what a tap does), text, look
+--   (MoonRules.Look: Rest, Lit, Unavailable, or Status: plain text in the row actions' column, no button), target (SEND's
+--   user id), robux (true: a Robux spend, the Robux button role; nil a MOON one or no spend) }.
 --   MoonRules.heldCard(kind, item, T)      -- the star whose photocard the character holds: its HeldItem attribute
 --                                          -- while its HeldKind is HeldCard (Kit.Profile.Held); nil otherwise
 --   MoonRules.album(stars, view, held, T)
@@ -103,24 +76,20 @@
 --   MoonRules.toastWidth(textW, padX, ring, s)
 --                                          -- a large pill's width in screen px as MoonToast wraps it: its one-row words
 --                                          -- textW, padX each side and the wrapper's ring inset each side, at the HUD scale
---   MoonRules.giftTargets(players, self)   -- the gift picker's players ({ id, name }): everyone but `self`, by name
---   MoonRules.scrollTo(rowY, topY, canvasH, windowH, px)
---                                          -- the scrolling body's CanvasPosition.Y that puts a row's top at its top:
---                                          -- the row's AbsolutePosition.Y less the canvas's top (topY: the shown tab's
---                                          -- box, the first thing on the canvas), so it holds wherever the canvas is
---                                          -- scrolled and wherever the panel stands; canvasH and windowH the body's
---                                          -- AbsoluteCanvasSize.Y and AbsoluteWindowSize.Y; all four screen px (under
---                                          -- the HUD's UIScale). px: screen px per CanvasPosition unit. Clamped to the
---                                          -- canvas: 0 to its height less the window's, never past its end
---   MoonRules.settled(was, now)            -- whether two frames' readings ({ at, canvas, window }: the row's place on
---                                          -- the canvas, the canvas's and the window's heights) are the same, so the
---                                          -- layout has settled; false without the earlier one
+--   MoonRules.spendWidth(price, T, rowActionWidth, advance)
+--                                          -- the px of a Robux spend's row action at `price` (Robux): rowActionWidth
+--                                          -- (Kit.Display's RowActionWidth), or wider to fit BUY or SEND with that R$
+--                                          -- price at ChipTextSize, by HudLayout.estimateWidth at `advance`
+--                                          -- (Kit.Display's TextAdvanceEstimate, a bound above the HUD face's
+--                                          -- advance), as MoonRules.chipWidth rounds it
 --   MoonRules.pricedWidth(nameW, priceW, T)
 --                                          -- a dimmed shop item's chip (a DANCE panel chip): its name nameW px wide,
 --                                          -- RowGap, then its smaller price priceW px wide on the same row, as
 --                                          -- MoonRules.chipWidth rounds them
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonRules. Mirror of studio/player/client/MoonRules.luau in the
 -- project folder.
+local HudLayout = require("./HudLayout")
+
 local MoonRules = {}
 
 local GROUP = 3 -- digits between a number's separators
@@ -138,7 +107,6 @@ MoonRules.Act = table.freeze({
 	Gift = "Gift",
 	Equip = "Equip",
 	Send = "Send",
-	Free = "Free",
 })
 MoonRules.Look = table.freeze({ Rest = "Rest", Lit = "Lit", Unavailable = "Unavailable", Status = "Status" })
 
@@ -165,17 +133,18 @@ function MoonRules.robux(price: number, T: Words): string
 	return string.format(T.RobuxFormat, MoonRules.number(price, T.Thousands))
 end
 
-export type Header = { label: string, figure: string?, unavailable: string?, warn: boolean }
+export type Header = { label: string, figure: string?, unavailable: string?, warn: boolean, savingOff: string? }
 
 function MoonRules.header(view: View?, T: Words): Header
 	if view == nil then
-		return { label = T.ButtonText, figure = nil, unavailable = T.Unavailable, warn = false }
+		return { label = T.ButtonText, figure = nil, unavailable = T.Unavailable, warn = false, savingOff = nil }
 	end
 	return {
 		label = T.ButtonText,
 		figure = MoonRules.number(view.balance, T.Thousands),
 		unavailable = nil,
 		warn = not view.saving,
+		savingOff = if view.saving then nil else T.SavingOff,
 	}
 end
 
@@ -426,23 +395,6 @@ function MoonRules.playable(view: View?, slice: { item: string?, price: number? 
 	return slice.item == nil or MoonRules.usable(view, slice.item, slice.price ~= nil)
 end
 
-export type Heading = { heading: string }
-export type ShopItem = {
-	item: string,
-	name: string,
-	slot: string,
-	price: number, -- MOON, or Robux when `robux`
-	robux: boolean, -- a premium item: sold for Robux, never MOON
-	priceText: string, -- the price chip's words ("MOON 300", "R$ 49")
-	chip: string,
-	owned: boolean,
-	buy: boolean,
-	gift: boolean,
-	equip: boolean,
-	worn: boolean,
-}
-export type ShopRow = Heading | ShopItem
-
 -- What the shop needs of the Robux store: Catalogue.Sale's words, Kit.Store.Items (the premium items' prices and ids) and
 -- the two passes that matter to it (Kit.Store.VipPass and GiftPass)
 export type Store = {
@@ -452,171 +404,9 @@ export type Store = {
 	giftPass: string,
 }
 
--- the premium item `item` as the store sells it, nil for any other
-local function premiumOf(item: Item, S: Store?): { Robux: number, Id: number? }?
-	if S == nil or item.price ~= nil or item.sale ~= S.sale.Robux then
-		return nil
-	end
-	return S.items[item.id]
-end
+-- ---------------------------------------------------------------- row actions
 
-local function shopItem(item: Item, slot: string, view: View, cat: Catalogue, T: Words, S: Store?): ShopItem?
-	local owned = view.owned[item.id] == true
-	local price, premium = item.price, premiumOf(item, S)
-	local robux = price == nil
-	local cost: number, text: string, buy: boolean, gift: boolean
-	if price ~= nil then
-		local affordable = view.balance >= price
-		cost, text, buy, gift = price, MoonRules.price(price, T), affordable and not owned, affordable
-	elseif premium ~= nil and S ~= nil then
-		local available = premium.Id ~= nil
-		cost, text, buy = premium.Robux, MoonRules.robux(premium.Robux, T), available and not owned
-		gift = available and view.canGift and (view.passes[S.giftPass] == true or view.staff)
-	else
-		return nil
-	end
-	return {
-		item = item.id,
-		name = item.name,
-		slot = slot,
-		price = cost,
-		robux = robux,
-		priceText = text,
-		chip = if owned then T.Owned else text,
-		owned = owned,
-		buy = buy,
-		gift = gift,
-		equip = view.staff and not cat.played[slot],
-		worn = view.equipped[slot] == item.id,
-	}
-end
-
-function MoonRules.shop(cat: Catalogue, view: View, T: Words, S: Store?): { ShopRow }
-	local rows: { ShopRow } = {}
-	for _, slot in cat.slots do
-		local headed = false
-		for _, item in cat.list do
-			local r = if item.slot == slot then shopItem(item, slot, view, cat, T, S) else nil
-			if r ~= nil then
-				if not headed then
-					table.insert(rows, { heading = slot })
-					headed = true
-				end
-				table.insert(rows, r)
-			end
-		end
-	end
-	return rows
-end
-
-export type OwnedItem = { item: string, name: string, slot: string, worn: boolean, equip: boolean, from: string? }
-export type OwnedRow = Heading | OwnedItem
-
--- whether the player may use a catalogue item (ProfileRules.usable): owned, sold to STAFF, or in the VIP set with the VIP
--- pass held
-local function usableItem(view: View, item: Item, S: Store?): boolean
-	if MoonRules.usable(view, item.id, item.price ~= nil or item.sale ~= nil) then
-		return true
-	end
-	return S ~= nil and item.sale == S.sale.Vip and view.passes[S.vipPass] == true
-end
-
-function MoonRules.owned(cat: Catalogue, view: View, T: Words, S: Store?): { OwnedRow }
-	local rows: { OwnedRow } = {}
-	for _, slot in cat.slots do
-		local headed = false
-		for _, item in cat.list do
-			if item.slot == slot and usableItem(view, item, S) then
-				if not headed then
-					table.insert(rows, { heading = slot })
-					headed = true
-				end
-				local from = view.gifts[item.id]
-				table.insert(rows, {
-					item = item.id,
-					name = item.name,
-					slot = slot,
-					worn = view.equipped[slot] == item.id,
-					equip = not cat.played[slot],
-					from = if from ~= nil then string.format(T.GiftFrom, from) else nil,
-				})
-			end
-		end
-	end
-	return rows
-end
-
--- ---------------------------------------------------------------- row actions: the opened item and OWNED's
-
-export type Action = { act: string, text: string, look: string, target: number? }
-export type Line = { label: string, typed: boolean, action: Action }
-export type GiftTo = { heading: string, lines: { Line }, empty: string? }
-export type Opened = { title: string, price: Action, lines: { Line }, giftTo: GiftTo? }
-
-local ACT, LOOK = MoonRules.Act, MoonRules.Look
-
-local function action(act: string, text: string, look: string, target: number?): Action
-	return { act = act, text = text, look = look, target = target }
-end
-
--- an Action as the other modules make one (MoonStoreRules' rows)
-function MoonRules.action(act: string, text: string, look: string): Action
-	return action(act, text, look, nil)
-end
-
-local function line(label: string, a: Action): Line
-	return { label = label, typed = false, action = a }
-end
-
--- GIFT TO under the opened item: each other player with SEND, or NO ONE ELSE HERE
-local function giftTo(targets: { Target }, T: Words): GiftTo
-	local lines: { Line } = {}
-	for _, p in targets do
-		table.insert(lines, { label = p.name, typed = true, action = action(ACT.Send, T.Send, LOOK.Rest, p.id) })
-	end
-	return { heading = T.GiftHeading, lines = lines, empty = if #targets == 0 then T.NoPlayers else nil }
-end
-
--- GIFT TO's rows for `targets` (the other players), as under an opened shop item: each name with SEND, or NoPlayers
-function MoonRules.giftTo(targets: { Target }, T: Words): GiftTo
-	return giftTo(targets, T)
-end
-
-function MoonRules.opened(r: ShopItem, giftOpen: boolean, targets: { Target }, T: Words): Opened
-	local owned = action(ACT.None, T.Owned, LOOK.Status)
-	local lines: { Line } = {
-		line(
-			T.ForYou,
-			if r.owned then owned else action(ACT.Buy, T.Buy, if r.buy then LOOK.Rest else LOOK.Unavailable)
-		),
-		line(
-			T.ForSomeoneHere,
-			action(ACT.Gift, T.Gift, if not r.gift then LOOK.Unavailable elseif giftOpen then LOOK.Lit else LOOK.Rest)
-		),
-	}
-	if r.equip then
-		table.insert(
-			lines,
-			line(
-				T.ForStaff,
-				action(ACT.Equip, if r.worn then T.Worn else T.Equip, if r.worn then LOOK.Lit else LOOK.Rest)
-			)
-		)
-	end
-	return {
-		title = r.name,
-		price = if r.owned then owned else action(ACT.Close, r.priceText, LOOK.Lit),
-		lines = lines,
-		giftTo = if giftOpen and r.gift then giftTo(targets, T) else nil,
-	}
-end
-
-function MoonRules.ownedAction(r: OwnedItem, T: Words): Action?
-	if not r.equip then
-		return nil
-	end
-	return action(ACT.Equip, if r.worn then T.Worn else T.Equip, if r.worn then LOOK.Lit else LOOK.Rest)
-end
+export type Action = { act: string, text: string, look: string, target: number?, robux: boolean? }
 
 -- ---------------------------------------------------------------- ALBUM
 
@@ -760,6 +550,16 @@ function MoonRules.chipWidth(textW: number, T: Words): number
 	return math.ceil((textW + 2 * T.ChipPaddingX) / T.Unit) * T.Unit
 end
 
+function MoonRules.spendWidth(robux: number, T: Words, rowActionWidth: number, advance: number): number
+	local price = MoonRules.robux(robux, T)
+	local widest = 0
+	for _, word in { T.Buy, T.Send } do
+		local text = string.format(T.RobuxActionFormat, word, price)
+		widest = math.max(widest, HudLayout.estimateWidth(text, T.ChipTextSize, advance))
+	end
+	return math.max(rowActionWidth, MoonRules.chipWidth(widest, T))
+end
+
 function MoonRules.grid(contentW: number, T: Words): (number, number, number)
 	local cols = T.AlbumColumns
 	local w = math.floor((contentW - (cols - 1) * T.RowGap) / cols / T.Unit) * T.Unit
@@ -783,35 +583,6 @@ end
 
 function MoonRules.toastWidth(textW: number, padX: number, ring: number, s: number): number
 	return (textW + 2 * padX + 2 * ring) * s
-end
-
-export type Target = { id: number, name: string }
-
-function MoonRules.giftTargets(players: { Target }, self: number): { Target }
-	local out: { Target } = {}
-	for _, p in players do
-		if p.id ~= self then
-			table.insert(out, p)
-		end
-	end
-	table.sort(out, function(a: Target, b: Target): boolean
-		if a.name ~= b.name then
-			return a.name < b.name
-		end
-		return a.id < b.id
-	end)
-	return out
-end
-
-function MoonRules.scrollTo(rowY: number, topY: number, canvasH: number, windowH: number, px: number): number
-	local last = math.max(0, (canvasH - windowH) / px)
-	return math.clamp((rowY - topY) / px, 0, last)
-end
-
-export type Reading = { at: number, canvas: number, window: number }
-
-function MoonRules.settled(was: Reading?, now: Reading): boolean
-	return was ~= nil and was.at == now.at and was.canvas == now.canvas and was.window == now.window
 end
 
 function MoonRules.pricedWidth(nameW: number, priceW: number, T: Words): number

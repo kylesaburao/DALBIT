@@ -9,7 +9,9 @@
 -- own case (HudText.Keep.Typed) on one line, never wrapped, the strip at most MaxWidth of the screen wide (a
 -- UISizeConstraint on its root). Its sizes are px at ReferenceHeight under a UIScale by the viewport's height, the
 -- panel's, from SkySync's Banner Configuration (Kit.Atmosphere.Banner); Top px under the core UI's top bar. It takes
--- no input.
+-- no input. While the MOON panel is open over the top of the screen the banner's GUI is off (brief 61 item 135): the
+-- LocalPlayer's open edge panel (the Configuration's CoverAttribute, EdgeSlot's) naming CoveredBy (the MOON disc); its
+-- timing runs on, so a banner with time left shows again when the panel closes.
 -- The GUI is built in code (ResetOnSpawn false). Script (RunContext Client) at ReplicatedStorage.DalbitSky.Banner.
 -- Mirror of studio/sky/client/Banner.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -36,6 +38,8 @@ type BannerValues = {
 	MinScale: number,
 	MaxScale: number,
 	MaxWidth: number,
+	CoverAttribute: string,
+	CoveredBy: string,
 }
 local B = sync:WaitForChild(N.Inst.Banner):GetAttributes() :: BannerValues
 
@@ -80,6 +84,14 @@ if workspace.CurrentCamera ~= nil then
 	table.insert(connections, workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale))
 end
 rescale()
+
+-- off while the panel named CoveredBy is open over the top of the screen
+local localPlayer = Players.LocalPlayer :: Player
+local function cover()
+	gui.Enabled = localPlayer:GetAttribute(B.CoverAttribute) ~= B.CoveredBy
+end
+table.insert(connections, localPlayer:GetAttributeChangedSignal(B.CoverAttribute):Connect(cover))
+cover()
 
 local shown = 0 -- counts the messages shown, so an older one's fade-out leaves a newer one up
 local function show()

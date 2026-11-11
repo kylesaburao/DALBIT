@@ -1,17 +1,19 @@
 --!strict
--- The MOON panel's STATS tab (README section 30; brief 36 panel 08): State's statRows (MoonRules.stats) as one section
--- per group, an edge line between them: the group's heading row, then its fact rows FactHeight tall, RowGap apart,
--- each its label Secondary and its value Primary (MoonStatsRows).
+-- The MOON panel's STATS tab (README section 30; brief 36 panel 08; brief 61 S6, the Tabs board and PhoneStats): State's
+-- statRows (MoonRules.stats) as one group per Kit.Profile.StatGroups name side by side, a divider between them
+-- (MoonContentView): each group's heading over its facts, a fact's label Secondary and its value Primary at its right.
+-- The tab is content-sized (the "Content" sizing MoonHud registers it with): the panel is as wide as the groups need, never under
+-- HeaderMinWidth, and as tall as the tallest group (MoonContentRules); a phone draws the same groups at its own px.
 --   MoonStatsTab.render(b, draw)   tab box b drawn from draw.state (b already cleared)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonStatsTab. Mirror of studio/player/client/MoonStatsTab.luau in
 -- the project folder.
 local HudText = require("./HudText")
+local MoonContentRules = require("./MoonContentRules")
+local MoonContentView = require("./MoonContentView")
 local MoonLook = require("./MoonLook")
 local MoonRules = require("./MoonRules")
-local MoonStatsRows = require("./MoonStatsRows")
 
 type Draw = MoonLook.Draw
-type Fact = { label: string, value: string }
 
 local MoonStatsTab = {}
 
@@ -21,19 +23,12 @@ function MoonStatsTab.render(b: Frame, draw: Draw)
 		look.note(b, HudText.Role.Disabled, V.Unavailable)
 		return
 	end
-	local nextSection = look.sections(b)
-	local sec: Frame? = nil
-	for _, l in MoonRules.stats(view.statRows, V) do
-		local heading = (l :: { heading: string }).heading
-		if heading ~= nil then
-			sec = nextSection()
-			MoonStatsRows.heading(look, sec :: Frame, heading)
-			continue
+	local content = MoonContentView.new(b, look, V)
+	for _, g in MoonContentRules.groups(MoonRules.stats(view.statRows, V)) do
+		local group = content.group(g.heading, g.state)
+		for _, f in g.facts do
+			group.fact(f.label, f.value)
 		end
-		local into = if sec ~= nil then sec else nextSection() -- MoonRules.stats heads every group, so sec is there
-		sec = into
-		local fact = l :: Fact
-		MoonStatsRows.fact(look, into, V.FactHeight, fact.label, fact.value)
 	end
 end
 

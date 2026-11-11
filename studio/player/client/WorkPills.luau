@@ -1,10 +1,11 @@
 --!strict
 -- The shift's two pills at the top centre of the screen (6c-design.md decisions 5 and 7), WorkHud's: ON SHIFT and the
 -- line under it. Each is a black-glass pill, fully round, in a CanvasGroup so it fades whole over Client.LineFade.
--- The ON SHIFT pill. While the player's State has a shift it shows two rows: ON SHIFT, the chip's word (with the rank word
--- before it, WorkView's shiftWord) and a CLOCK OUT chip (WorkNames.Request.ClockOut), then under them the goal's words and
--- count when the goals system has a work goal for the role (WorkGoal); the second row is absent without one. It fades out
--- when the shift ends. It claims TopStack's Shift slot, under the band the MOON toast and the staff's banner take.
+-- The ON SHIFT pill. While the player's State has a shift it shows two rows: ON SHIFT, the chip's word (with the rank
+-- word before it, WorkView's shiftWord) and a CLOCK OUT chip (WorkNames.Request.ClockOut; HudChips' Danger role), then
+-- under them the goal's words and count when the goals system has a work goal for the role (WorkGoal); the second row
+-- is absent without one. It fades out when the shift ends. It claims TopStack's Shift slot, under the band the MOON
+-- toast and the staff's banner take.
 -- The line pill. A passing line (a job's line, or the State's own, CLOCKED OUT on the idle clock-out) shows in a pill under
 -- it (TopStack's WorkLine slot) for Client.LineSeconds and fades over Client.LineFade; an older line's fade leaves a newer
 -- line be.
@@ -19,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 
 local Scope = require("../DalbitShared/Scope")
 local WorkNames = require("../DalbitWork/WorkNames")
+local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local TopStack = require("./TopStack")
@@ -44,7 +46,7 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 	local fade = TweenInfo.new(T.LineFade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 	-- a pill: a CanvasGroup holding a fully round glass sheet inset by the edge line's width (it clips), its words and
-	-- chips across it RowGap apart
+	-- chips across it RowGap apart, PanelPadding in from its round ends on both sides, so a row reads with even margins
 	local function shell(name: string, stacked: boolean): (CanvasGroup, Frame, UIScale)
 		local p = Instance.new("CanvasGroup")
 		p.Name = name
@@ -63,7 +65,7 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 		HudText.plate(sheet, HudText.PlateRole.Panel)
 		look.corner(sheet, look.round)
 		local inset = Instance.new("UIPadding")
-		inset.PaddingLeft, inset.PaddingRight = UDim.new(0, T.PanelPadding), UDim.new(0, T.RowGap)
+		inset.PaddingLeft, inset.PaddingRight = UDim.new(0, T.PanelPadding), UDim.new(0, T.PanelPadding)
 		inset.PaddingTop, inset.PaddingBottom = UDim.new(0, T.RowGap), UDim.new(0, T.RowGap)
 		inset.Parent = sheet
 		local flow = look.list(sheet, T.RowGap, not stacked)
@@ -99,19 +101,18 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 	HudText.text(word(roleRow, ROLE.Secondary), T.OnShift)
 	local chipWord = word(roleRow, ROLE.Primary)
 	local goalWord = word(goalRow, ROLE.Secondary)
-	local clockOut, clockOutRing = look.chip(nil, T.ClockOut, ui.widest({ T.ClockOut }))
-	ui.chipState(clockOut, clockOutRing, HudNames.State.Rest)
-	look.place(clockOut, roleRow)
-	scope:add(clockOut.Activated:Connect(function()
-		state.send(WorkNames.Request.ClockOut)
-	end))
+	local clockOut = HudChips.chip(nil, {
+		text = T.ClockOut,
+		role = HudNames.ButtonRole.Danger,
+		onActivated = function()
+			state.send(WorkNames.Request.ClockOut)
+		end,
+	})
+	look.place(clockOut.root, roleRow)
+	scope:add(clockOut.activated)
 
-	-- the line pill: words only, so its right inset matches its left
+	-- the line pill: words only
 	local linePill, lineSheet, lineScale = shell(PILL.Line, false)
-	local lineInset = lineSheet:FindFirstChildWhichIsA("UIPadding")
-	if lineInset ~= nil then
-		lineInset.PaddingRight = lineInset.PaddingLeft
-	end
 	local lineWord = word(lineSheet, ROLE.Primary)
 
 	local function fadeTo(pill: CanvasGroup, shown: boolean, onGone: () -> ())

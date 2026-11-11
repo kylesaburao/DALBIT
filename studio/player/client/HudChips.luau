@@ -8,39 +8,57 @@
 --   HudChips.chip(parent, opts) -> Chip: opts `text?`, `icon?` (a HudIcons name, IconSize.S), `kind` (ChipKind,
 --     default Chip), `state` (State, default Rest), `accent?` (a Color3 replacing the lit LED: the ring while lit and
 --     the fill), `fill?` (true: the accent at AccentFillTransparency inside), `ink?` (true: an InvertInk face instead
---     of the glass), `height?` (px; default ChipHeight), `size?` (the label's HudText.Size; default Chip), `key?` (a
---     HudChips.key cap after the label, RowGap apart: photo mode's UP [E]), `face?` (the label's HudText.Face; default
---     Hud; World for an in-world chip, the tablet's MENU button; the key cap and icon keep theirs), `keep?` (a HudText.Keep
---     reason, as a pill's: a chip showing a player's name keeps its case, also through HudChips.text), `onActivated?`.
+--     of the glass), `height?` (px; default the role's Height, Secondary's ChipHeight), `size?` (the label's
+--     HudText.Size; default Chip), `key?` (a HudChips.key cap after the label, RowGap apart: photo mode's UP [E]),
+--     `face?` (the label's HudText.Face; default Hud; World for an in-world chip, the tablet's MENU button; the key cap
+--     and icon keep theirs), `keep?` (a HudText.Keep reason, as a pill's: a chip showing a player's name keeps its
+--     case, also through HudChips.text), `onActivated?`.
 --     `maxWidth?` (px, a Chip only): the chip grows to fit its words up to maxWidth, past which it stays maxWidth wide and
 --     its label is cut short at its end (one line, TextTruncate AtEnd), the side padding, icon and key cap kept inside.
 --     `pressable?` (true: an Unavailable chip keeps its Unavailable look but still takes a press and fires onActivated,
 --     an unowned item that opens the shop; default false, an Unavailable chip takes no press).
+--     `role?` (a HudNames.ButtonRole, default Secondary, the Led ring): the chip's face, text roles, ring, gamepad
+--     focus ring and default height are its role's (Kit.Display's Button<Role><Token>, HudLook.role,
+--     ButtonRoles.paint); `accent`, `fill`, `ink` and `height` given win over the role's; a Cancel keeps its own look
+--     in any role.
 --     `root` is a TextButton; `icon` and `key` are the drawn icon and cap when asked for. Corners fully round.
 --     Shapes: Chip `height` tall, ChipPaddingX each side of its label, as wide as its content (AutomaticSize X);
---     RowAction RowActionWidth wide, label centred; Footer and Cancel its parent's width, label centred (Cancel: the
---     CancelFill face, its ring the spec's matching border drawn over that fill, HudLayout.over of the fill on itself,
---     so it reads as a lighter edge; the label lit); Square `height` square, an icon only. On RowAction, Footer and
---     Cancel the label fills the chip's width less ChipPaddingX each side and any icon and key cap (with their gaps),
---     its words centred on one line and cut short at the end when too long (TextTruncate AtEnd), so a long label never
---     spills.
---     States: Rest ring Rest, text Secondary; Lit ring Lit (or the accent), text Primary; Unavailable ring and text
---     Disabled; it still sinks a press (Active), so the press never reaches the world under it, but fires onActivated
---     only when `pressable`. No hover change (the spec has none on chips). A key cap's ring follows the
---     state: Rest its own KeyRingTransparency ring, Lit the Lit ring (or the accent), Unavailable the Disabled ring;
---     its label stays Primary.
+--     RowAction RowActionWidth wide (or `width?` px: a row actions' column sized to its widest label), label centred;
+--     Footer and Cancel its parent's width, label centred (Cancel: the CancelFill face, its ring the spec's matching
+--     border drawn over that fill, HudLayout.over of the fill on itself, so it reads as a lighter edge; the label lit);
+--     Square `height` square, an icon only. On RowAction, Footer and Cancel the label fills the chip's width less
+--     ChipPaddingX each side and any icon and key cap (with their gaps), its words centred on one line and cut short at
+--     the end when too long (TextTruncate AtEnd), so a long label never spills.
+--     States, each the role's (ButtonRoles.paint): Rest its rest ring and text (Secondary's: ring Rest, text
+--     Secondary); Lit its lit ring (or the accent) and text (Secondary's: ring Lit, text Primary); Unavailable, for
+--     every role, the glass with the ring and text Disabled; it still sinks a press (Active), so the press never
+--     reaches the world under it, but fires onActivated only when `pressable`. No hover change (the spec has none on
+--     chips). A key cap's ring follows the state in the role's ring colour: Rest at its own KeyRingTransparency, Lit at
+--     RingLitTransparency (or the accent), Unavailable the Disabled ring; its label stays Primary. Gamepad focus: the
+--     chip's SelectionImageObject is its role's focus ring, a RingWidth line in the role's Focus colour ButtonFocusGap
+--     px outside it, filled with the Focus colour at SelectedFillTransparency on a role with no face (Tertiary;
+--     ButtonRoles.focusFill). Every role works the same way: SpendMain and RobuxMain (the filled main spends) and
+--     Primary are MainButtonHeight tall by their tokens.
 --   HudChips.state(chip, state, tween?), HudChips.fill(chip, on), HudChips.text(chip | pill, text).
---   HudChips.pending(chip, still) -> stop: the chip's ring pulses (HudPulse.ring; the accent, else Led) until stop, which
---     repaints the ring for the chip's state at once; `still` holds it steady. Meanwhile HudChips.state leaves the ring to
---     the pulse (its text, face and key ring still update), and the label and fill never change for it. A new pending on
---     the same chip ends the last one. stop is safe to call twice and after the chip is destroyed.
+--   HudChips.dress(root, ring, role, state, tween?) -> text role: a button drawn outside HudChips.chip (a MoonLook
+--     chip) painted in a role and state: its face and ring (ButtonRoles.paint) and its gamepad focus ring; it returns
+--     the text role its words take, for the caller's HudText.role.
+--   HudChips.focus(root, role?, inside?): any button's gamepad focus ring in a role (default Secondary: the Led ring),
+--     as a chip's: a selection track's option, a MOON card; `inside` draws its line just inside root's edge instead
+--     (an option in a list that scrolls flush to its lane, where a ring outside would be clipped).
+--   HudChips.pending(chip, still) -> stop: the chip's ring pulses (HudPulse.ring; the accent, else the role's ring
+--     colour) until stop, which repaints the ring for the chip's state at once; `still` holds it steady. Meanwhile
+--     HudChips.state leaves the ring to the pulse (its text, face and key ring still update), and the label and fill
+--     never change for it. A new pending on the same chip ends the last one. stop is safe to call twice and after the
+--     chip is destroyed.
 --   HudChips.pair(parent, optsA, optsB) -> (Chip, Chip, Frame): two chips (kind default Footer) in equal halves
 --     RowGap apart, in a transparent row ChipHeight tall and its parent's width.
 --   HudChips.pill(parent, opts) -> Pill: `text`, `size` (PillSize: Small PillSmallHeight with the label size and
 --     ChipPaddingX, Large ChipHeight with the chip size and PillLargePaddingX), `icon?`, `keep?` (a HudText.Keep
 --     reason). The glass face (Button at ButtonTransparency), the resting ring. HudChips.show(pill, shown, tween?).
 --   HudChips.tag(parent, text, opts?) -> Tag: TagHeight tall, a Hairline ring at RingTransparency, the label size in
---     Secondary. `opts.keep?` (a HudText.Keep reason, as a pill's) lets a tag holding a player's name keep its case.
+--     Secondary. `opts.keep?` (a HudText.Keep reason, as a pill's) lets a tag holding a player's name keep its case;
+--     `opts.padX?` (px) sets its words' inset from its round ends (default TagPaddingX; the MOON index's NEW pill).
 --   HudChips.key(parent, key, opts?) -> Key: a key cap at least KeyCapSize square, KeyCapRadius corners, a ring at
 --     KeyRingTransparency (`strong`: the Strong ring role, over a busy scene), the label size in Primary.
 --   HudChips.destroy(handle).
@@ -49,6 +67,7 @@
 -- folder.
 local TweenService = game:GetService("TweenService")
 
+local ButtonRoles = require("./ButtonRoles")
 local HudIcons = require("./HudIcons")
 local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
@@ -57,7 +76,7 @@ local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 
 local N = HudLook.Name
-local State, ChipKind, PillSize = HudNames.State, HudNames.ChipKind, HudNames.PillSize
+local State, ChipKind, PillSize, ButtonRole = HudNames.State, HudNames.ChipKind, HudNames.PillSize, HudNames.ButtonRole
 
 local HudChips = {}
 
@@ -76,6 +95,8 @@ export type ChipOptions = {
 	keep: string?,
 	maxWidth: number?,
 	pressable: boolean?,
+	width: number?,
+	role: HudNames.ButtonRole?,
 	onActivated: (() -> ())?,
 }
 
@@ -91,6 +112,7 @@ export type Chip = {
 	filled: boolean,
 	ink: boolean,
 	pressable: boolean,
+	role: HudNames.ButtonRole,
 	activated: RBXScriptConnection,
 	pending: (() -> ())?, -- the stop of the pending pulse on its ring, while one runs (HudChips.pending)
 }
@@ -113,7 +135,7 @@ export type Pill = {
 
 export type Tag = { root: Frame, label: TextLabel, ring: UIStroke }
 
-export type TagOptions = { keep: string? }
+export type TagOptions = { keep: string?, padX: number? }
 
 export type KeyOptions = { strong: boolean? }
 
@@ -124,11 +146,6 @@ local TEXT_ROLE: { [HudNames.State]: string } = table.freeze({
 	[State.Rest] = HudText.Role.Secondary,
 	[State.Lit] = HudText.Role.Primary,
 	[State.Unavailable] = HudText.Role.Disabled,
-})
-local RING_ROLE: { [HudNames.State]: string } = table.freeze({
-	[State.Rest] = HudText.RingRole.Rest,
-	[State.Lit] = HudText.RingRole.Lit,
-	[State.Unavailable] = HudText.RingRole.Disabled,
 })
 
 -- a face or line fully clear (a component hidden, a highlight off)
@@ -196,34 +213,82 @@ local function label(parent: GuiObject, opts: HudText.Options): TextLabel
 	return t
 end
 
--- a chip's face colour and transparency for its kind, fill and ink
-local function face(chip: Chip): (Color3, number)
+-- the look an unavailable button takes in every role: the glass, the Disabled ring and text
+local function offLook(): ButtonRoles.Off
+	return {
+		face = HudLook.color(N.Button),
+		faceTransparency = HudLook.number(N.ButtonTransparency),
+		ring = HudLook.color(N.RingDisabled),
+		ringTransparency = HudLook.number(N.RingDisabledTransparency),
+		text = HudText.Role.Disabled,
+	}
+end
+
+-- a role's face, text role and ring in a state
+local function rolePaint(role: HudNames.ButtonRole, state: HudNames.State): ButtonRoles.Paint
+	return ButtonRoles.paint(HudLook.role(role), state, offLook())
+end
+
+-- the gamepad focus ring: root's SelectionImageObject, a round frame ButtonFocusGap px outside root (`inside`: root's
+-- own size, the line inside its edge) with a RingWidth line in the role's Focus colour, its face the role's focus fill
+-- (ButtonRoles.focusFill); made once, then only repainted
+local function focusRing(root: GuiObject, tokens: ButtonRoles.Tokens, inside: boolean?)
+	local colour = tokens.focus
+	local fill = ButtonRoles.focusFill(tokens, HudLook.number(N.SelectedFillTransparency))
+	local shown: GuiObject? = root.SelectionImageObject
+	local line = if shown ~= nil then shown:FindFirstChildWhichIsA("UIStroke") else nil
+	if shown ~= nil and line ~= nil then
+		line.Color = colour
+		shown.BackgroundColor3 = colour
+		shown.BackgroundTransparency = fill
+		return
+	end
+	local gap = if inside == true then 0 else HudLook.number(N.ButtonFocusGap)
+	local frame = Instance.new("Frame")
+	frame.BackgroundColor3 = colour
+	frame.BackgroundTransparency = fill
+	frame.BorderSizePixel = 0
+	frame.Size = UDim2.new(1, 2 * gap, 1, 2 * gap)
+	frame.Position = UDim2.fromOffset(-gap, -gap)
+	HudLook.corner(frame)
+	local ring = HudLook.stroke(frame, colour, HudLook.number(N.RingLitTransparency), HudLook.number(N.RingWidth))
+	if inside == true then
+		ring.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	end
+	root.SelectionImageObject = frame
+end
+
+-- a chip's face colour and transparency for its kind, fill, ink and its role's look
+local function face(chip: Chip, look: ButtonRoles.Paint): (Color3, number)
 	if chip.kind == ChipKind.Cancel then
 		return HudLook.color(N.Led), HudLook.number(N.CancelFillTransparency)
 	end
 	if chip.filled and chip.accent ~= nil then
 		return chip.accent, HudLook.number(N.AccentFillTransparency)
 	end
-	local colour = if chip.ink then HudLook.color(N.InvertInk) else HudLook.color(N.Button)
-	return colour, HudLook.number(N.ButtonTransparency)
+	if chip.ink then
+		return HudLook.color(N.InvertInk), HudLook.number(N.ButtonTransparency)
+	end
+	return look.fill, look.fillTransparency
 end
 
--- a key cap's ring for its chip's state (the cap's own key ring at rest)
-local function paintKeyRing(chip: Chip, tween: TweenInfo?)
+-- a key cap's ring for its chip's state, in its role's ring colour (the cap's own key ring at rest)
+local function paintKeyRing(chip: Chip, look: ButtonRoles.Paint, tween: TweenInfo?)
 	local key = chip.key
 	if key == nil then
 		return
 	end
-	if chip.state == State.Lit and chip.accent ~= nil then
-		paintRing(key.ring, chip.accent, HudLook.number(N.RingLitTransparency), tween)
+	if chip.state == State.Lit then
+		local colour = if chip.accent ~= nil then chip.accent else look.ring
+		paintRing(key.ring, colour, HudLook.number(N.RingLitTransparency), tween)
 	elseif chip.state == State.Rest then
-		paintRing(key.ring, HudLook.color(N.Led), HudLook.number(N.KeyRingTransparency), tween)
+		paintRing(key.ring, look.ring, HudLook.number(N.KeyRingTransparency), tween)
 	else
-		HudText.ringRole(key.ring, RING_ROLE[chip.state], tween)
+		HudText.ringRole(key.ring, HudText.RingRole.Disabled, tween)
 	end
 end
 
--- a chip's own ring for its kind and state
+-- a chip's own ring for its kind, state and role
 local function paintChipRing(chip: Chip, tween: TweenInfo?)
 	local state = chip.state
 	if chip.kind == ChipKind.Cancel and state ~= State.Unavailable then
@@ -232,7 +297,8 @@ local function paintChipRing(chip: Chip, tween: TweenInfo?)
 	elseif state == State.Lit and chip.accent ~= nil then
 		paintRing(chip.ring, chip.accent, HudLook.number(N.RingLitTransparency), tween)
 	else
-		HudText.ringRole(chip.ring, RING_ROLE[state], tween)
+		local look = rolePaint(chip.role, state)
+		paintRing(chip.ring, look.ring, look.ringTransparency, tween)
 	end
 end
 
@@ -245,7 +311,8 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	-- the world under it (the food hand), and a refresh never touches a button's input between a press's down and up;
 	-- the Activated handler (HudChips.chip) acts only while usable or pressable
 	local cancel = chip.kind == ChipKind.Cancel
-	local role = if cancel and usable then HudText.Role.Primary else TEXT_ROLE[state]
+	local look = rolePaint(chip.role, state)
+	local role = if cancel then (if usable then HudText.Role.Primary else TEXT_ROLE[state]) else look.text
 	HudText.role(chip.label, role, tween)
 	if chip.icon ~= nil then
 		HudIcons.tint(chip.icon, role, tween)
@@ -253,9 +320,28 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	if chip.pending == nil then -- a new tween on the ring would end the pulse; its stop repaints it
 		paintChipRing(chip, tween)
 	end
-	paintKeyRing(chip, tween)
-	local colour, alpha = face(chip)
+	paintKeyRing(chip, look, tween)
+	local colour, alpha = face(chip, look)
 	paintFace(chip.root, colour, alpha, tween)
+end
+
+function HudChips.dress(
+	root: GuiObject,
+	ring: UIStroke,
+	role: HudNames.ButtonRole,
+	state: HudNames.State,
+	tween: TweenInfo?
+): string
+	local tokens = HudLook.role(role)
+	local look = ButtonRoles.paint(tokens, state, offLook())
+	paintFace(root, look.fill, look.fillTransparency, tween)
+	paintRing(ring, look.ring, look.ringTransparency, tween)
+	focusRing(root, tokens)
+	return look.text
+end
+
+function HudChips.focus(root: GuiObject, role: HudNames.ButtonRole?, inside: boolean?)
+	focusRing(root, HudLook.role(if role ~= nil then role else ButtonRole.Secondary), inside)
 end
 
 function HudChips.pending(chip: Chip, still: boolean): () -> ()
@@ -263,7 +349,8 @@ function HudChips.pending(chip: Chip, still: boolean): () -> ()
 	if last ~= nil then
 		last()
 	end
-	local stopPulse = HudPulse.ring(chip.ring, if chip.accent ~= nil then chip.accent else HudLook.color(N.Led), still)
+	local colour = if chip.accent ~= nil then chip.accent else HudLook.role(chip.role).ring
+	local stopPulse = HudPulse.ring(chip.ring, colour, still)
 	local stop: () -> ()
 	stop = function()
 		stopPulse()
@@ -281,7 +368,7 @@ function HudChips.fill(chip: Chip, on: boolean)
 		warn("HudChips.fill: a chip without an accent has no fill; its face stays the glass")
 	end
 	chip.filled = on
-	local colour, alpha = face(chip)
+	local colour, alpha = face(chip, rolePaint(chip.role, chip.state))
 	chip.root.BackgroundColor3 = colour
 	chip.root.BackgroundTransparency = alpha
 end
@@ -290,14 +377,15 @@ function HudChips.text(handle: Chip | Pill, text: string)
 	HudText.text(handle.label, text)
 end
 
--- a chip's size for its kind, `h` px tall; ChipPaddingX inside a Chip's sides (the others centre their label)
-local function shape(root: TextButton, kind: HudNames.ChipKind, h: number)
+-- a chip's size for its kind, `h` px tall (a RowAction `w` px wide); ChipPaddingX inside a Chip's sides (the others
+-- centre their label)
+local function shape(root: TextButton, kind: HudNames.ChipKind, h: number, w: number)
 	if kind == ChipKind.Chip then
 		root.Size = UDim2.fromOffset(0, h)
 		root.AutomaticSize = Enum.AutomaticSize.X
 		row(root, HudLook.number(N.ChipPaddingX))
 	elseif kind == ChipKind.RowAction then
-		root.Size = UDim2.fromOffset(HudLook.number(N.RowActionWidth), h)
+		root.Size = UDim2.fromOffset(w, h)
 		row(root)
 	elseif kind == ChipKind.Square then
 		root.Size = UDim2.fromOffset(h, h)
@@ -349,10 +437,20 @@ end
 
 function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local kind: HudNames.ChipKind = if opts.kind ~= nil then opts.kind else ChipKind.Chip
+	local role: HudNames.ButtonRole = if opts.role ~= nil then opts.role else ButtonRole.Secondary
+	if kind == ChipKind.Cancel and role ~= ButtonRole.Secondary then
+		warn("HudChips.chip: a Cancel keeps its own look; its role " .. role .. " is left out")
+	end
+	local tokens = HudLook.role(role)
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
 	root.BorderSizePixel = 0
 	root.Active = true -- it sinks every press in every state (HudChips.state)
-	shape(root, kind, if opts.height ~= nil then opts.height else HudLook.number(N.ChipHeight))
+	if opts.width ~= nil and kind ~= ChipKind.RowAction then
+		warn("HudChips.chip: width applies to a RowAction only; this kind keeps its own width")
+	end
+	local w = if opts.width ~= nil then opts.width else HudLook.number(N.RowActionWidth)
+	shape(root, kind, if opts.height ~= nil then opts.height else tokens.height, w)
+	focusRing(root, tokens)
 	HudLook.corner(root)
 	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])
 	local onActivated = opts.onActivated
@@ -384,6 +482,7 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 		filled = opts.fill == true,
 		ink = opts.ink == true,
 		pressable = opts.pressable == true,
+		role = role,
 		activated = root.Activated:Connect(function()
 			if (chip.state ~= State.Unavailable or chip.pressable) and onActivated ~= nil then
 				onActivated()
@@ -490,7 +589,8 @@ local function capsule(height: number, padX: number): Frame
 end
 
 function HudChips.tag(parent: Instance?, text: string, opts: TagOptions?): Tag
-	local root = capsule(HudLook.number(N.TagHeight), HudLook.number(N.TagPaddingX))
+	local padX = if opts ~= nil and opts.padX ~= nil then opts.padX else HudLook.number(N.TagPaddingX)
+	local root = capsule(HudLook.number(N.TagHeight), padX)
 	HudLook.corner(root)
 	local ring =
 		HudLook.stroke(root, HudLook.color(N.Led), HudLook.number(N.RingTransparency), HudLook.number(N.Hairline))

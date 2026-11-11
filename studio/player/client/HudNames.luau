@@ -9,6 +9,14 @@
 --                          the chip text size)
 --   HudNames.Motion.<m>    an edge disc's ring: Still, Breathe (BreathePeriod), Pulse (PulsePeriod)
 --   HudNames.IconSize.<i>  an icon's size: S (IconSmall), M (IconMedium), Default (IconRegular), L (IconLarge)
+--   HudNames.ButtonRole.<r>  a button's semantic role (brief 61 item 112; its look is Kit.Display's
+--                          Button<Role><Token>, ButtonRoles): Primary (the view's one main action), Secondary (the
+--                          default: the Led ring), Tertiary (minor or navigation: words only), Spend (spends MOON),
+--                          Robux (spends Robux, its R$ price on it), Danger (risky or irreversible), SpendMain and
+--                          RobuxMain (Spend and Robux as the view's main action: filled in their colour, MainButtonHeight)
+--   HudNames.TextSizeName.<s>  HudText's text sizes (Kit.Display's <Size>TextSize): Chip, Label, Title, Message,
+--                          Control
+--   HudNames.TextRole.<r>  HudText's text roles (Kit.Display.TextRoles): Primary, Secondary, Disabled, Inverted
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
 --                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
 --                          HousePrompts: true = restyled by it, false = given back to Roblox's style)
@@ -20,6 +28,9 @@ export type ChipKind = "Chip" | "RowAction" | "Footer" | "Cancel" | "Square"
 export type PillSize = "Small" | "Large"
 export type Motion = "Still" | "Breathe" | "Pulse"
 export type IconSize = "S" | "M" | "Default" | "L"
+export type ButtonRole = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Robux" | "Danger" | "SpendMain" | "RobuxMain"
+export type TextSizeName = "Chip" | "Label" | "Title" | "Message" | "Control"
+export type TextRole = "Primary" | "Secondary" | "Disabled" | "Inverted"
 
 local State: { Rest: State, Lit: State, Unavailable: State } = table.freeze({
 	Rest = "Rest" :: State,
@@ -54,6 +65,43 @@ local IconSize: { S: IconSize, M: IconSize, Default: IconSize, L: IconSize } = t
 	L = "L" :: IconSize,
 })
 
+local ButtonRole: {
+	Primary: ButtonRole,
+	Secondary: ButtonRole,
+	Tertiary: ButtonRole,
+	Spend: ButtonRole,
+	Robux: ButtonRole,
+	Danger: ButtonRole,
+	SpendMain: ButtonRole,
+	RobuxMain: ButtonRole,
+} =
+	table.freeze({
+		Primary = "Primary" :: ButtonRole,
+		Secondary = "Secondary" :: ButtonRole,
+		Tertiary = "Tertiary" :: ButtonRole,
+		Spend = "Spend" :: ButtonRole,
+		Robux = "Robux" :: ButtonRole,
+		Danger = "Danger" :: ButtonRole,
+		SpendMain = "SpendMain" :: ButtonRole,
+		RobuxMain = "RobuxMain" :: ButtonRole,
+	})
+
+local TextSizeName: { Chip: TextSizeName, Label: TextSizeName, Title: TextSizeName, Message: TextSizeName, Control: TextSizeName } =
+	table.freeze({
+		Chip = "Chip" :: TextSizeName,
+		Label = "Label" :: TextSizeName,
+		Title = "Title" :: TextSizeName,
+		Message = "Message" :: TextSizeName,
+		Control = "Control" :: TextSizeName,
+	})
+
+local TextRole: { Primary: TextRole, Secondary: TextRole, Disabled: TextRole, Inverted: TextRole } = table.freeze({
+	Primary = "Primary" :: TextRole,
+	Secondary = "Secondary" :: TextRole,
+	Disabled = "Disabled" :: TextRole,
+	Inverted = "Inverted" :: TextRole,
+})
+
 local Attr = table.freeze({
 	PromptOff = "PromptOff",
 	PromptHouse = "PromptHouse",
@@ -65,5 +113,8 @@ return table.freeze({
 	PillSize = PillSize,
 	Motion = Motion,
 	IconSize = IconSize,
+	ButtonRole = ButtonRole,
+	TextSizeName = TextSizeName,
+	TextRole = TextRole,
 	Attr = Attr,
 })

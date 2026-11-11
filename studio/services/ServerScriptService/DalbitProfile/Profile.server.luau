@@ -44,6 +44,9 @@
 --     toast and State's `multiplier` carry the final value.
 --   ProfileApi (ProfileApiRuntime): the grants, sections and signals other systems use; grant() tells it each grant that
 --     lands, ProfileAreaRun each area entry, and the request and store paths each purchase.
+--   Result (ProfileResultRuntime, the contract ReplicatedStorage.DalbitProfile.ProfileResult): each Buy, Gift, BuyRobux and
+--     GiftTargets request answered to its sender: pending, ok, failed with a reason, sent, recipient left; GiftTargets
+--     (a Request action of ProfileResult's) answers who a gift can go to (never the asker or an owner of the item).
 -- State's JSON (ProfileView), to its own player only (points and stats stay private).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Profile. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Profile.server.luau in the project folder.
@@ -68,6 +71,7 @@ local NAME = table.freeze({
 	Meshes = "ProfileMeshes",
 	Flair = "ProfileFlair",
 	StoreRules = "StoreRules",
+	Result = "ProfileResult",
 	Head = "Head",
 })
 local build = ServerStorage:WaitForChild(NAME.Build)
@@ -88,6 +92,7 @@ local ProfileParts = require(folder:WaitForChild(NAME.Parts))
 local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
 local ProfileFlair = require(folder:WaitForChild(NAME.Flair))
 local StoreRules = require(folder:WaitForChild(NAME.StoreRules))
+local ProfileResult = require(folder:WaitForChild(NAME.Result))
 local ProfileSaves = require("./ProfileSaves")
 local ProfileRequests = require("./ProfileRequests")
 local ProfileState = require("./ProfileState")
@@ -105,6 +110,7 @@ local ProfileAreaRun = require("./ProfileAreaRun")
 local ProfileApi = require("./ProfileApi")
 local ProfileApiRuntime = require("./ProfileApiRuntime")
 local ProfileRoles = require("./ProfileRoles")
+local ProfileResultRuntime = require("./ProfileResultRuntime")
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 -- the shared helpers' names under ReplicatedStorage
@@ -144,6 +150,7 @@ local remotes = ProfileConfig.publish({
 	end,
 })
 local request, stateRemote, toastRemote = remotes.request, remotes.state, remotes.toast
+local resultRemote = ProfileResultRuntime.remote(folder, ProfileResult.Names.Remote)
 
 -- the store, or nil where DataStores can't be reached (a place not published)
 local okStore, store = pcall(DataStoreService.GetDataStore, DataStoreService, K.Store)
@@ -280,6 +287,7 @@ local function publish(player: Player, s)
 end
 
 local schedule -- ProfileSaves' (below)
+local result: ProfileResultRuntime.Runtime<Player> -- the Result remote's answers (below, once the store exists)
 
 -- a held gift whose payment landed (ProfileRules.saved's deliver): the item into its recipient's ledger, if they are
 -- still here (their state stays while they leave); else the gift is cancelled and the giver refunded
@@ -293,10 +301,12 @@ local function deliverGift(player: Player, s, g)
 			if not ts.leaving then
 				toast(target, string.format(K.GiftToast, g.entry.from))
 			end
+			result.giftDelivered(g.entry)
 			return
 		end
 	end
 	ProfileRules.refund(s.session, g)
+	result.giftRefunded(g.entry)
 	schedule(player, s, K.SaveDelay)
 	publish(player, s)
 	local item, from = tostring(g.entry.item), tostring(g.entry.from)
@@ -310,6 +320,9 @@ local function landed(player: Player, s, outcome)
 	end
 	for _, g in outcome.deliver do
 		deliverGift(player, s, g)
+	end
+	for _, g in outcome.cancelled do
+		result.giftRefused(g.entry)
 	end
 end
 
@@ -365,13 +378,19 @@ local robux = Store.new({
 			MarketplaceService:PromptGamePassPurchase(player, passId)
 		end,
 		onPassFinished = function(cb)
-			local conn = MarketplaceService.PromptGamePassPurchaseFinished:Connect(cb)
+			local conn = MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+				cb(player, passId, purchased)
+				result.passFinished(player, storeRules.passOf(passId), purchased)
+			end)
 			return function()
 				conn:Disconnect()
 			end
 		end,
 		onProductFinished = function(cb)
-			local conn = MarketplaceService.PromptProductPurchaseFinished:Connect(cb)
+			local conn = MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, purchased)
+				cb(userId, productId, purchased)
+				result.productFinished(userId, storeRules.productOf(productId), purchased)
+			end)
 			return function()
 				conn:Disconnect()
 			end
@@ -417,6 +436,7 @@ local robux = Store.new({
 			end
 		end,
 		notify = function(userId, event)
+			result.robuxLanded(userId, event.item, event.buyer) -- the buyer's answer, whether or not the recipient is here
 			local player, s = liveState(userId)
 			if player == nil then
 				return
@@ -470,7 +490,41 @@ local robux = Store.new({
 	disconnects = disconnects,
 })
 mayGift = robux.mayGift
+result = ProfileResultRuntime.new({
+	actions = Kit.Profile.Actions,
+	kinds = Kit.Store.Kinds,
+	fire = function(player: Player, payload)
+		resultRemote:FireClient(player, payload)
+	end,
+	playerOf = function(userId: number): Player?
+		return Players:GetPlayerByUserId(userId)
+	end,
+	userIdOf = function(player: Player): number
+		return player.UserId
+	end,
+	players = function(): { Player }
+		return Players:GetPlayers()
+	end,
+	ready = function(player: Player): boolean
+		local s = stateOf(player)
+		return s ~= nil and not s.leaving
+	end,
+	robuxLive = function(userId: number): boolean
+		return (liveState(userId)) ~= nil
+	end,
+	owns = function(player: Player, key: string): boolean
+		local s = states[player]
+		return s ~= nil and ProfileRules.view(s.session, R).owned[key] ~= nil
+	end,
+	isStaff = isStaff,
+	items = R.items,
+	rules = storeRules,
+	store = robux,
+	giftPass = Kit.Store.GiftPass,
+	say = say,
+})
 robux.start()
+scope:add(robux.momentBought.connect(result.momentLanded))
 for _, disconnect in disconnects do
 	scope:add(disconnect)
 end
@@ -652,9 +706,11 @@ local function giftTo(player: Player, s, id: string, userId: number, t: number)
 	local target = Players:GetPlayerByUserId(userId)
 	local ts = target and stateOf(target)
 	if not ts then
+		result.giftLeft(player, id, userId)
 		return
 	end
-	local gave, _, _, isHeld = ProfileRules.gift(s.session, ts.session, id, player.DisplayName, t, R, store ~= nil)
+	local gave, why, got, isHeld = ProfileRules.gift(s.session, ts.session, id, player.DisplayName, t, R, store ~= nil)
+	result.moonGift(player, id, userId, gave, why, isHeld == true, got)
 	if not gave then
 		return
 	end
@@ -674,29 +730,37 @@ local function isUserId(x): boolean
 end
 
 -- the Request remote's actions, their gaps and the per-player limiter (ProfileRequests.admit); a dropped request's
--- warning, once per reason; PlayerRemoving forgets a leaving player
+-- warning, once per reason, and its answer when the limiter held it back; PlayerRemoving forgets a leaving player
 local ACTION = Kit.Profile.Actions
-local requestGaps = ProfileRequests.requestGaps(ACTION, C.ServerGap)
+local requestGaps = ProfileRequests.requestGaps(ACTION, C.ServerGap, { ProfileResult.Names.GiftTargets })
 local requests: Limiter.Limiter<Player> = Limiter.new(requestGaps, SayOnce.new(warn))
 local sayDropped = SayOnce.new(warn)
 
 scope:add(request.OnServerEvent:Connect(function(player, action, a, b, c)
-	local name = ProfileRequests.admit(action, requestGaps, function(act: string): boolean
+	local name, heldBack = ProfileRequests.admit(action, requestGaps, function(act: string): boolean
 		return requests.allow(player, act, os.clock())
 	end, sayDropped)
 	if name == nil then
+		if heldBack ~= nil then
+			result.refused(player, heldBack, a, b, ProfileResult.Reason.Limited)
+		end
 		return
 	end
 	local s = stateOf(player)
 	if not s then
+		result.refused(player, name, a, b, ProfileResult.Reason.NotReady)
 		return
 	end
 	local t = now()
 	if name == ACTION.Buy and type(a) == "string" then
-		if ProfileRules.buy(s.session, a, t, R) then
+		local bought, why = ProfileRules.buy(s.session, a, t, R)
+		if bought then
 			changed(player, s)
 			api.purchased(player, a, ProfileApi.Currency.Moon, false)
 		end
+		result.moonBuy(player, a, bought, why)
+	elseif name == ProfileResult.Names.GiftTargets then
+		result.giftTargets(player, a, b)
 	elseif name == ACTION.Gift and type(a) == "string" and type(b) == "number" and b == math.floor(b) then
 		giftTo(player, s, a, b, t)
 	elseif name == ACTION.Equip and type(a) == "string" and (b == nil or type(b) == "string") then
@@ -720,6 +784,7 @@ scope:add(request.OnServerEvent:Connect(function(player, action, a, b, c)
 		roles.unlock(player, s, a, isStaff(player))
 	elseif name == ACTION.BuyRobux and type(a) == "string" and type(b) == "string" and isUserId(c) then
 		local ok, reason = robux.buy(player.UserId, a, b, c)
+		result.robuxAsked(player, a, b, c, ok, reason)
 		if not ok then
 			saySkipped(
 				"BuyRobux:" .. tostring(reason),
