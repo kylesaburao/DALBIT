@@ -49,12 +49,13 @@ FIRST NIGHT, rank-ups, set rewards, NIGHTS OUT milestones, packs, gifts, refunds
   yes to merge alone (DistrictPlan byte-identical by cmp, plan checks PASS). Its seoul and district suite loop was still
   running at the hand-over (log `mb2/plancount2.log`): merge to main once it ends with no FAIL, ahead of tableside (b2
   waits on it).
-- `mb2-tableside` 93d88be3e (worktree `tableside`): phase 3 offline (TablesideRules, Grill.visitStep,
+- `mb2-tableside` (see below) (worktree `tableside`): phase 3 offline (TablesideRules, Grill.visitStep,
   LineRules.pieceMark, REQUEST GRILL chip and remotes, the GrillFor job with the NPC answer, staff seams
   `Tables.staffReach`, `FoodGrill.turn`, `FoodMeals.setOnShift`, CHEF and perfect credit for a Grill-remote take), GAT
-  2100's fallback refit to mb3's approved shape, the duplicate OrderPlaced listener dropped. Its full suite failed 13 (12 seoul context suites from a StyLua reflow of
-  Catalogue.Slots, now restored to main's form at 93d88be3e, and the gate test before the baseline commit); the gate and
-  those 13 were rerunning at the hand-over (log `mb2/table13.log`). If they pass: merge main, folder check, push.
+  2100's fallback refit to mb3's approved shape, the duplicate OrderPlaced listener dropped. Its full suite failed 13: 12 seoul context suites because StyLua reflowed
+  Catalogue.Slots, which main's district_plan.py reads with a regex, plus the gate test. Restoring the old line form
+  costs a StyLua hunk over the rebaselined 0, so the branch keeps StyLua's form (last commit on mb2-tableside) and needs
+  mb2-plancount on main first: merge main in, rerun the gate and those 12 seoul suites, then the folder check and push.
 - `origin/mb2-boutique` c8e30dcef: item 53 for b2's train (district_plan `_ROOM` per slot with spares, the spare hide
   through `Kit.Profile.Display.Spare` and `DisplaySpare`). Not merged by mb2. b2 regenerates DistrictPlan in its train.
   It will conflict with mb2-plancount's port of the same sold-count parse: take mb2-boutique's version.
