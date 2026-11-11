@@ -2213,7 +2213,7 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
 (brief 34)        DroneFlight (pure), Drones (RunContext Client) and
                   ServerScriptService.DalbitSky.SkyDrones: two mirrored
                   swarms of 600 neon spheres each (no lights) over the city,
-                  the south one about plan (-20, -920) at z 400, seen from
+                  the south one about plan (-70, -920) at z 400, seen from
                   the portal's south end and the Sky Garden, the north one
                   about plan (170, 900) at z 800, seen from the portal's
                   north end (DroneConfig.Swarms; the drones' tests keep
