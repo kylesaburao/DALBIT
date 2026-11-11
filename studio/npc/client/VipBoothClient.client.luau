@@ -33,10 +33,10 @@ local function published(name: string): string
 end
 
 local TAG = published(ATTR.SitPromptName)
-local HELD = published(ATTR.VipHeldName)
-local VIP = published(ATTR.VipPassName)
-local STAFF = published(ATTR.StaffPassName)
-local RESERVED = published(ATTR.ReservedText)
+local HELD = published(VipBooth.Names.VipHeldName)
+local VIP = published(VipBooth.Names.VipPassName)
+local STAFF = published(VipBooth.Names.StaffPassName)
+local RESERVED = published(VipBooth.Names.ReservedText)
 
 local session = Scope.new()
 local watched: { [ProximityPrompt]: { own: Scope.Scope, text: string } } = {}

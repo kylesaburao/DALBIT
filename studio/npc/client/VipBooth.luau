@@ -7,6 +7,10 @@
 -- Plain values in, no Roblox API: the server's VipBooths script and SeatPrompts, and the client's VipBoothClient,
 -- call these; studio/npc/tests/vipbooth.luau drives them offline.
 --
+--   VipBooth.Names.<n>             -- the names the booth hold publishes on the DalbitNpcs folder for VipBoothClient:
+--                                  -- VipHeldName (the booth Seat attribute true while held), VipPassName and
+--                                  -- StaffPassName (the Player attributes of a VIP holder and of staff), ReservedText
+--                                  -- (a held seat's prompt text). VipBooths.server sets them, VipBoothClient reads them
 --   VipBooth.vipInClub(people)     -- whether some person { vip, inClub } is a VIP holder in ECLIPSE
 --   VipBooth.held(seats, vipInClub) -- whether a booth is held: seats are { occupied, disabled, owner, ours } (owner:
 --                                  -- the seat's Claims owner or nil; ours: that owner is the booth's own hold). Held
@@ -22,7 +26,21 @@ export type Seat = { occupied: boolean, disabled: boolean, owner: any?, ours: bo
 export type Person = { vip: boolean, inClub: boolean }
 export type Point = { X: number, Y: number, Z: number }
 
-local VipBooth = {}
+export type Names = {
+	VipHeldName: string,
+	VipPassName: string,
+	StaffPassName: string,
+	ReservedText: string,
+}
+
+local VipBooth = {
+	Names = table.freeze({
+		VipHeldName = "VipHeldName",
+		VipPassName = "VipPassName",
+		StaffPassName = "StaffPassName",
+		ReservedText = "ReservedText",
+	}) :: Names,
+}
 
 function VipBooth.vipInClub(people: { Person }): boolean
 	for _, person in people do

@@ -13,7 +13,7 @@
 -- Re-evaluated on events: a seat's Occupant or Disabled, a Claims change on a booth seat, a prompt added or removed, a
 -- player's VIP attribute, a player leaving; and, for who is in ECLIPSE, on each Kit.Seats.Tick (positions have no event).
 -- It also publishes, on ReplicatedStorage.DalbitNpcs, the attribute names and Reserved text the client reads
--- (NpcNames.Attr). Destroying this script frees every seat it holds.
+-- (VipBooth.Names). Destroying this script frees every seat it holds.
 -- Mirror of studio/npc/VipBooths.server.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -27,7 +27,6 @@ local HostRules = require(DalbitNpcs.HostRules)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 
 local npcShared = ReplicatedStorage.DalbitNpcs
-local NpcNames = require(npcShared.NpcNames)
 local VipBooth = require(npcShared.VipBooth)
 
 local V = Kit.VipBooths
@@ -187,10 +186,10 @@ local function rescan()
 end
 
 -- the names and text the client reads
-npcShared:SetAttribute(NpcNames.Attr.VipHeldName, V.HeldAttribute)
-npcShared:SetAttribute(NpcNames.Attr.VipPassName, V.VipAttribute)
-npcShared:SetAttribute(NpcNames.Attr.StaffPassName, STAFF)
-npcShared:SetAttribute(NpcNames.Attr.ReservedText, V.Reserved)
+npcShared:SetAttribute(VipBooth.Names.VipHeldName, V.HeldAttribute)
+npcShared:SetAttribute(VipBooth.Names.VipPassName, V.VipAttribute)
+npcShared:SetAttribute(VipBooth.Names.StaffPassName, STAFF)
+npcShared:SetAttribute(VipBooth.Names.ReservedText, V.Reserved)
 
 session:add(CollectionService:GetInstanceAddedSignal(Kit.Seats.Name):Connect(function(prompt: Instance)
 	local seat = seatOfPrompt(prompt)

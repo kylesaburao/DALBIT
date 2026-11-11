@@ -12198,11 +12198,11 @@ Kit.Seats.CallClear = Kit.Lifts.CallDistance
 -- Models whose name starts with ChunkPrefix (Build names them ChunkPrefix .. Plan.VIP_BOOTH_X); their Seats are found
 -- by their sit prompts (Kit.Seats.Name).
 Kit.VipBooths = {
-	VipAttribute = "Pass_Vip",   -- true on a Player holding the VIP pass (the store core sets it)
+	VipAttribute = "Pass_Vip", -- true on a Player holding the VIP pass (the store core sets it)
 	ChunkPrefix = "VipBooth_",
-	HeldAttribute = "VipHeld",   -- true on a booth Seat while its booth is held
-	HoldKind = "Vip",            -- the kind of the hold record the seats are claimed with (HostRules.hold)
-	Reserved = "RESERVED",       -- a held seat's prompt text for a player who may not sit there
+	HeldAttribute = "VipHeld", -- true on a booth Seat while its booth is held
+	HoldKind = "Vip", -- the kind of the hold record the seats are claimed with (HostRules.hold)
+	Reserved = "RESERVED", -- a held seat's prompt text for a player who may not sit there
 }
 -- the swing doors' prompt (Walls.swing builds each with a ProximityPrompt and a clone of the DoorSwing template): its
 -- words, which ServerScriptService.DoorWords sets on every swing door at run start, so a built door shows them without
