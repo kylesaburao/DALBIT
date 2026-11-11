@@ -1,8 +1,9 @@
 --!strict
 -- Offline tests for the stadium lasers' mirror partners (RigRows.partners under Kit's Rig.Mirror rule), on the real
--- plan's rows: every laser one partner, partners mutual, in one class, at one height and radius, on opposite halves of
--- the bowl (the first half turn of azimuth and the second), the plan's crossed pairs; a rule other than Round gives
--- none, warned.
+-- plan's rows: every laser one partner, partners mutual, in one class, at one height, at one place (a pylon's lasers at
+-- one distance from their pylon's centre, the plan's Pylons columns, since the compounds stand where the plan puts
+-- them; a ring's at one radius of the bowl), on opposite halves of the bowl (the first half turn of azimuth and the
+-- second), the plan's crossed pairs; a rule other than Round gives none, warned.
 -- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/club/tests/show/laser_groups.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -52,8 +53,20 @@ local assigned = RigRows.partners(keyed, Kit.ShowVenues.hanmadang.Rig.Mirror.Rul
 
 -- partners
 do
-	local centre = P.Spots.Floor.Centre
+	-- each pylon's centre on plan: the mean of its columns
+	local pylonCentres: { [number]: { x: number, y: number } } = {}
+	for _, pylon: any in P.Pylons do
+		local x, y = 0, 0
+		for _, column in pylon.Columns do
+			x += column.x
+			y += column.y
+		end
+		pylonCentres[pylon.Index] = { x = x / #pylon.Columns, y = y / #pylon.Columns }
+	end
+	-- a row's distance from its pylon's centre, or a ring's from the floor's centre
 	local function radius(r: any): number
+		local found = pylonCentres[r.Pylon]
+		local centre = if found ~= nil then found else P.Spots.Floor.Centre
 		local dx, dy = r.Position.x - centre.x, r.Position.y - centre.y
 		return math.sqrt(dx * dx + dy * dy)
 	end
@@ -70,7 +83,7 @@ do
 	check(count == #list and #list > 0, `every laser has a partner, no other row has ({count} of {#list})`)
 	check(mutual, "partners name each other")
 	check(class and height, "partners share a class and a height")
-	check(round, "partners stand at one radius")
+	check(round, "partners stand at one place on their pylons or rings")
 	check(opposite, "partners stand on opposite sides of the room")
 	check(assigned.Laser029 == "Laser046" and assigned.Laser030 == "Laser045", "Wall crosses the columns")
 	check(assigned.Laser031 == "Laser048" and assigned.Laser032 == "Laser047", "Speaker crosses the columns")
