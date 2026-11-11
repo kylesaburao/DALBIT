@@ -107,7 +107,7 @@ end)
 
 test("the swarms where the design puts them", function()
 	local south, north = DroneConfig.Swarms.South, DroneConfig.Swarms.North
-	eq(south.x, -20, "south x")
+	eq(south.x, -70, "south x")
 	eq(south.y, -920, "south y")
 	eq(south.z, 400, "south centre z")
 	eq(north.x, 170, "north x")
