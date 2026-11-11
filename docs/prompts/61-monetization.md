@@ -811,3 +811,10 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     shows the house crescent), the cue notch at the cue point's angle, and the position notch turning one turn per
     1.8 s while playing (item 64). Built from Kit.Display, with a layout test that each mark exists and the position
     notch's angle follows the play time.
+157. **Board conformance for every brief 61 screen** (the user, 2026-11-11: "despite the bug review loop, you did not
+    consider the actual artifact design"). An Opus verifier compares each built screen with its approved boards,
+    element by element, from the code (offline) and then from Play captures of each board state (ui-loop stage 4):
+    the DJ panel and its phone layouts (`docs/detail-notes/61/dj-ui/`), the DJ line cards and moments, the MOON panel
+    (`docs/detail-notes/61/moon-ui/`) and the hall lights. Every difference goes to g2 as a numbered fix; a
+    difference the user has since overruled (items 141 to 156) is listed, not fixed. Exit: every state matches, or 3
+    rounds, then the captures go to the user.

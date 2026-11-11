@@ -93,6 +93,12 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
 
 ## 4. Verify (a Sonnet playtest and an Opus verifier)
 
+**The boards are the spec for a built screen** (the user, 2026-11-11, after a bug-review loop passed the DJ panel while
+its jog drew none of the board's marks: "despite the bug review loop, you did not consider the actual artifact
+design"). A screen isn't done until this stage passes against its boards. Every review of a built screen (a bug loop,
+a phase review, a fix round) checks it element by element against its approved boards, and lists each board element
+as built, built differently or missing; spec items and code alone never count as covering the look.
+
 - A fresh Sonnet `playtest` in the area's test place opens the screen in each state the boards show, at desktop size
   and in the phone layout (forced through the layout module's mode when Studio can't emulate the device), and saves a
   capture of each under `docs/*-captures/` (local only, `ops/captures.md`).
