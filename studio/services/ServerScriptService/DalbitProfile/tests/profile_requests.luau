@@ -31,16 +31,15 @@ local function eq(actual: any, expected: any, what: string)
 	end
 end
 
-local ACTIONS: ProfileRequests.Actions =
-	{
-		Buy = "Buy",
-		Gift = "Gift",
-		Equip = "Equip",
-		Hold = "Hold",
-		BuyRobux = "BuyRobux",
-		FreeMoment = "FreeMoment",
-		UnlockRole = "UnlockRole",
-	}
+local ACTIONS: ProfileRequests.Actions = {
+	Buy = "Buy",
+	Gift = "Gift",
+	Equip = "Equip",
+	Hold = "Hold",
+	BuyRobux = "BuyRobux",
+	FreeMoment = "FreeMoment",
+	UnlockRole = "UnlockRole",
+}
 local GAP = 0.25 -- a binary fraction, so a time exactly one gap on adds up exactly
 local D = ProfileRequests.Dropped
 
@@ -82,8 +81,17 @@ end
 
 test("the gaps hold every action and nothing else", function()
 	local gaps = ProfileRequests.requestGaps(ACTIONS, GAP)
-	for _, name in { ACTIONS.Buy, ACTIONS.Gift, ACTIONS.Equip, ACTIONS.Hold, ACTIONS.BuyRobux, ACTIONS.FreeMoment,
-		ACTIONS.UnlockRole } do
+	for _, name in
+		{
+			ACTIONS.Buy,
+			ACTIONS.Gift,
+			ACTIONS.Equip,
+			ACTIONS.Hold,
+			ACTIONS.BuyRobux,
+			ACTIONS.FreeMoment,
+			ACTIONS.UnlockRole,
+		}
+	do
 		eq(gaps[name], GAP, name)
 	end
 	local count = 0
@@ -159,6 +167,38 @@ test("different actions each pass, and players are apart", function()
 	eq(r.admit("A", ACTIONS.Hold, 10), ACTIONS.Hold, "HOLD at the same time")
 	eq(r.admit("B", ACTIONS.Buy, 10), ACTIONS.Buy, "another player's BUY")
 	eq(r.admit("A", ACTIONS.Buy, 10.05), nil, "A's BUY again inside the gap")
+end)
+
+test("an extra action gets the gap and is admitted like the others", function()
+	local extra = "GiftTargets"
+	local gaps = ProfileRequests.requestGaps(ACTIONS, GAP, { extra })
+	eq(gaps[extra], GAP, "the extra action's gap")
+	eq(gaps[ACTIONS.Buy], GAP, "the actions keep theirs")
+	eq(ProfileRequests.requestGaps(ACTIONS, GAP)[extra], nil, "no extra without it")
+	local limiter: Limiter.Limiter<string> = Limiter.new(gaps, SayOnce.new(function(_: string) end))
+	local function admit(t: number): (string?, string?)
+		return ProfileRequests.admit(extra, gaps, function(a: string): boolean
+			return limiter.allow("A", a, t)
+		end, function(_: string, _: string) end)
+	end
+	eq(admit(10), extra, "admitted")
+end)
+
+test("a held-back action is named as the second value; junk and admitted ones are not", function()
+	local gaps = ProfileRequests.requestGaps(ACTIONS, GAP)
+	local function quiet(_: string, _: string) end
+	local name, held = ProfileRequests.admit(ACTIONS.Buy, gaps, function(_: string): boolean
+		return false
+	end, quiet)
+	eq(name, nil, "held back")
+	eq(held, ACTIONS.Buy, "named")
+	name, held = ProfileRequests.admit(ACTIONS.Buy, gaps, function(_: string): boolean
+		return true
+	end, quiet)
+	eq(name, ACTIONS.Buy, "admitted")
+	eq(held, nil, "nothing held back")
+	name, held = ProfileRequests.admit("Steal", gaps, never, quiet)
+	eq(name == nil and held == nil, true, "junk names nothing")
 end)
 
 test("forget clears a player's record", function()
