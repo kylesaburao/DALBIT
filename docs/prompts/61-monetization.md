@@ -447,3 +447,9 @@ three rounds (final A-). It is the player DJ's spec, with these answers:
 86. **PERFECT DISHES: counter only** (rec), no STATS row; it feeds HEAD CHEF.
 87. Top-centre pills overlapped (the user's capture: ON SHIFT over FIRST NIGHT). One TopStack module (store and shifts
     area) stacks every top-centre pill: ON SHIFT, then GOALS, a Kit.Display row gap apart.
+88. The user (2026-11-11): "Note, game play mechanisms other than DJ should leverage traditional roblox game play UI
+    design elements and tool usage rather than being purely press a button on the screen. Research on this aspect and
+    apply it". Applies to the shifts and their jobs (THE LINE, TABLESIDE, bar, serving, front roles): in-world tools
+    (Roblox Tools in the backpack, held and used on the world), proximity prompts, carried objects and world feedback,
+    not screen buttons. Next: research (ops/ui-loop.md stage 1), then a design with a judge, then the user's answers,
+    before any rework.
