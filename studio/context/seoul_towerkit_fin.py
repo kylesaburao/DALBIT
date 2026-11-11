@@ -25,6 +25,16 @@ API
         footprint(z) -> Outline: the fin's plan rectangle at z, counter-clockwise: its two outer corners, then its two
             back corners on the face's line at z. ValueError outside z0..z1.
     face_line(face, z) -> (a, b): the face's plan edge at z.
+    pilaster(sink, face, envelope, z0, z1) -> PilasterOut: a plumb stone pilaster (STONE, structural, piece PIECE_FIN)
+        housing a column whose plan envelope is `envelope` (an Outline) in front of `face`, from z0 to z1, no taper.
+        Its plan is the envelope's extent along and out of the face, PILASTER_COVER more on every side but the face
+        side, run back to the face's line: at z0 or z1, whichever lies further in along the face's normal, so on a
+        leaning face the pilaster's foot passes into the stone rather than standing off it. Its top is the plain stone
+        top at z1, as the fin's: no cap. One box. ValueError when z0..z1 isn't inside the face's heights, the envelope
+        reaches behind the face, or PILASTER_COVER is under seoul_towers_values.SET (Kit.Detail.COPLANAR_SET).
+    PilasterOut(outline, top, cut, parts): outline, the pilaster's plan (counter-clockwise: its two front corners,
+        then its two back corners on the face's line); top, z1; cut, the seoul_towerkit_spec.Cut on the face behind
+        it (its back corners, z0, z1), for TowerSpec.cuts; parts, the Parts indices written.
 
 The suite: python3 studio/context/tests/seoul_towerkit_fin_test.py
 """
@@ -40,9 +50,12 @@ sys.path.insert(0, str(HERE))
 import seoul_rows as SR  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
+import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
+import seoul_towers_values as TV  # noqa: E402
 
 COMPONENT = "tower_fin"      # the fin's Meta component
+COMPONENT_PILASTER = "tower_pilaster"   # the pilaster's
 FLAGS = SR.FLAG_STRUCTURAL   # stone is structure, locked
 
 
@@ -135,3 +148,46 @@ def fin(sink: SK.Sink, face: F.Face, z0: float, z1: float, thick: float, proj0: 
         if math.dist(bb, ob) >= V.MIN_SIZE:
             parts += sink.triangle(V.PIECE_FIN, oa, ob, bb, thick, finish=V.STONE, meta=meta, flags=FLAGS)
     return FinOut(tuple(parts), face, z0, z1, thick, proj0, proj1)
+
+
+# ---------------------------------------------------------------------------------------------------- pilaster
+@dataclass(frozen=True)
+class PilasterOut:
+    outline: F.Outline
+    top: float
+    cut: SP.Cut
+    parts: tuple[int, ...]
+
+
+def _back_line(face: F.Face, z0: float, z1: float) -> tuple[F.Point2, F.Point2]:
+    """The face's line at z0 or z1, whichever lies further in along its normal."""
+    lines = [face_line(face, z) for z in (z0, z1)]
+    return min(lines, key=lambda ab: ab[0][0] * face.normal[0] + ab[0][1] * face.normal[1])
+
+
+def pilaster(sink: SK.Sink, face: F.Face, envelope: F.Outline, z0: float, z1: float) -> PilasterOut:
+    """The pilaster housing a column (module docstring)."""
+    if not face.z0 <= z0 < z1 <= face.z1:
+        raise ValueError("seoul_towerkit_fin.pilaster: %r..%r isn't inside the face's %r..%r" % (z0, z1, face.z0,
+                                                                                                 face.z1))
+    if V.PILASTER_COVER < TV.SET:
+        raise ValueError("seoul_towerkit_fin.pilaster: PILASTER_COVER %r is under SET %r" % (V.PILASTER_COVER, TV.SET))
+    a, b = _back_line(face, z0, z1)
+    length = math.dist(a, b)
+    u = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+    n = F.edge_normal(a, b)
+    along = [(p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1] for p in envelope]
+    out = [(p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] for p in envelope]
+    if min(out) < 0:
+        raise ValueError("seoul_towerkit_fin.pilaster: the envelope reaches %.3f behind the face" % -min(out))
+    s0, s1, d = min(along) - V.PILASTER_COVER, max(along) + V.PILASTER_COVER, max(out) + V.PILASTER_COVER
+
+    def at(s: float, t: float) -> F.Point2:
+        return (a[0] + u[0] * s + n[0] * t, a[1] + u[1] * s + n[1] * t)
+
+    outline = (at(s0, d), at(s1, d), at(s1, 0.0), at(s0, 0.0))
+    c = at((s0 + s1) / 2, d / 2)
+    meta = sink.meta(V.PIECE_FIN, COMPONENT_PILASTER)
+    part = sink.box(V.PIECE_FIN, c[0], c[1], (z0 + z1) / 2, s1 - s0, d, z1 - z0, math.degrees(math.atan2(u[1], u[0])),
+                    finish=V.STONE, meta=meta, flags=FLAGS)
+    return PilasterOut(outline, z1, SP.Cut(outline[3], outline[2], z0, z1), (part,))

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The shared tower kit's buttress fin (studio/context/seoul_towerkit_fin.py) on NEEDLE's leaning shaft face. Run from
-the repo root:
+"""The shared tower kit's buttress fin (studio/context/seoul_towerkit_fin.py) on NEEDLE's leaning shaft face, and its
+pilaster housing a rig column on GUST's block 1. Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_fin_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -17,6 +17,7 @@ import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
+import seoul_towers_values as TV  # noqa: E402
 
 PREFIX = "FinTest"
 TOL = 1e-6                       # studs: float agreement
@@ -138,8 +139,69 @@ def check_refusals():
     return bad == 0, "out-of-range heights and empty fins refused (%d accepted)" % bad
 
 
+# GUST's block 1 (brief 60 item 6: 560 x 430, chamfered 15%), turned; a rig column's square envelope standing off its
+# face, housed from the collar's top to just over the column's top
+GUST = ((40.0, 25.0), 560.0, 430.0, 0.15, 30.0, 0.0, 680.0)
+COLUMN = (6.0, 12.0)          # the column's envelope: its side, and how far its back stands off the face
+COLUMN_AT = 0.3               # the column's centre along the face, a share of its length
+HOUSED = (67.0, 123.0)
+
+
+def gust_face():
+    centre, w, d, chamfer, turn, z0, z1 = GUST
+    sh = F.chamfered(centre, w, d, chamfer, turn)
+    return F.Form((F.Block(sh, sh, z0, z1),)).faces(0)[0]
+
+
+def column(face):
+    side, gap = COLUMN
+    a, b = face.a0, face.b0
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    n = F.edge_normal(a, b)
+    s = math.dist(a, b) * COLUMN_AT
+    pts = [(s + du, gap + dn) for du, dn in ((0, 0), (side, 0), (side, side), (0, side))]
+    return tuple((a[0] + u[0] * p + n[0] * q, a[1] + u[1] * p + n[1] * q) for p, q in pts)
+
+
+def check_pilaster():
+    """Catches a pilaster that doesn't cover its column by PILASTER_COVER on every side but the face's, stands off
+    the face plane, or whose cut doesn't span its width and height."""
+    face = gust_face()
+    env = column(face)
+    rows = SR.RowWriter()
+    parent = rows.model(PREFIX, stream=SR.STREAM_PERSISTENT)
+    sink = SK.Sink(rows, TR.HouseIds(), parent, PREFIX, SR.STREAM_PERSISTENT)
+    out = FN.pilaster(sink, face, env, *HOUSED)
+    a, b = face.a0, face.b0
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+
+    def along(p):
+        return (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1]
+    cover = (min(along(p) for p in env) - min(along(p) for p in out.outline),
+             max(along(p) for p in out.outline) - max(along(p) for p in env),
+             max(line_distance(p, a, b) for p in out.outline) - max(line_distance(p, a, b) for p in env))
+    back = max(abs(line_distance(p, a, b)) for p in out.outline[2:])
+    corners = rows.corners(out.parts[0])
+    plan = all(any(math.dist(c[:2], p) <= TOL for p in out.outline) for c in corners)
+    heights = sorted({round(c[2], 9) for c in corners}) == list(HOUSED)
+    width = math.dist(out.outline[2], out.outline[3])
+    cut = (abs(math.dist(out.cut.a, out.cut.b) - width) <= TOL and (out.cut.z0, out.cut.z1) == HOUSED
+           and all(abs(line_distance(p, a, b)) <= TOL for p in (out.cut.a, out.cut.b)))
+    ok = all(abs(c - V.PILASTER_COVER) <= TOL for c in cover) and back <= TOL and plan and heights and cut
+    ok = ok and out.top == HOUSED[1] and V.PILASTER_COVER >= TV.SET
+    try:
+        FN.pilaster(sink, face, tuple((p[0] - 30 * F.edge_normal(a, b)[0], p[1] - 30 * F.edge_normal(a, b)[1])
+                                      for p in env), *HOUSED)
+        ok = False
+    except ValueError:
+        pass
+    return ok, "pilaster covers its column by %s, its back on the face (%.2g), one box, cut %.1f wide %s" % (
+        cover, back, width, (out.cut.z0, out.cut.z1))
+
+
 def main():
-    results = [check_back_on_face(), check_projection(), check_width(), check_limits_and_joints(), check_refusals()]
+    results = [check_back_on_face(), check_projection(), check_width(), check_limits_and_joints(), check_refusals(),
+               check_pilaster()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
