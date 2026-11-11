@@ -43,10 +43,15 @@ API
     site(ctx, inputs=Inputs(), door=None) -> Site(centre, bearing, form, door, terrace, joint, cuts):
         NEEDLE placed
         with every world cut the skin and the spec read; add() and spec() share it
-    spec_of(site) -> TowerSpec; spec(ctx, inputs=Inputs()) -> TowerSpec (SPEC_FN: the face query's entry)
+    spec_of(site) -> TowerSpec
+    base_spec(ctx) -> TowerSpec: NEEDLE's own (form, placement, proud stone, its own cuts); never calls an exporter,
+        since the exporters read it (seoul_towerkit_face.tower_spec(..., cuts=False))
+    exported_inputs(ctx) -> Inputs: the exporters' cuts on NEEDLE (EXPORTERS' face_cuts: the tie's plates, the roof
+        seat's shoes); an exporter without face_cuts here gives none, with a NOTE
+    spec(ctx) -> TowerSpec: base_spec plus the exported cuts (SPEC_FN: the face query's entry)
     terrace_site(ctx) -> TerraceSite: the terrace's door (seoul_tower_needle_plan.terrace_door) and the lift's side
         (seoul_towers_terrace_plan's SITE_FN)
-    build(ctx, sink, *, inputs=Inputs(), door=None) -> NeedleOut: the composition through sink
+    build(ctx, sink, *, inputs=None, door=None) -> NeedleOut: the composition through sink (inputs: exported_inputs)
     NeedleOut(centre, bearing, form, collar, fins, door, chamfer_lines, eave_lines): what other sections read
     add(ctx, rows, ids, parent_model, stream) -> AddOut(counts, eave_lines, chamfer_lines): the Towers core's entry
         (seoul_towers_kit's contract): build on a Sink of rows under parent_model
@@ -56,6 +61,7 @@ API
 """
 from __future__ import annotations
 
+import importlib
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -81,6 +87,9 @@ import seoul_towers_terrace_ledge as TLG  # noqa: E402
 
 ORIGIN = (0.0, 0.0)            # build_form's centre: place_on_pad translates the form from there
 Cuts = Tuple[SP.Cut, ...]
+FACE_CUTS_FN = "face_cuts"     # an exporter's {tower key: [cut]} of what it cuts into the towers' faces
+EXPORTERS = (("seoul_stadium_wall_forks", "ties"), ("seoul_towers_roof_seat", "shoes"))   # (module, Inputs field)
+NOTE_NO_EXPORT = "NOTE seoul_tower_needle: %s has no %s here, so it cuts nothing into NEEDLE"
 
 
 @dataclass(frozen=True)
@@ -180,8 +189,33 @@ def spec_of(st: Site) -> SP.TowerSpec:
                         tuple(P.proud(st.centre, st.bearing)), st.cuts)
 
 
-def spec(ctx: Any, inputs: Inputs = Inputs()) -> SP.TowerSpec:
-    return spec_of(site(ctx, inputs))
+def base_spec(ctx: Any) -> SP.TowerSpec:
+    """NEEDLE's own TowerSpec: its form, placement, proud stone and own cuts, with no exporter's cuts (the exporters
+    read it, so it never calls one)."""
+    return spec_of(site(ctx))
+
+
+def _exporter(stem: str) -> Any:
+    """An exporter module's face_cuts function, or None where the module has none."""
+    return getattr(importlib.import_module(stem), FACE_CUTS_FN, None)
+
+
+def exported_inputs(ctx: Any) -> Inputs:
+    """The cuts other sections export into NEEDLE's faces: the tie's plates and the roof seat's shoes."""
+    got: dict[str, Cuts] = {}
+    for stem, field in EXPORTERS:
+        fn = _exporter(stem)
+        if fn is None:
+            print(NOTE_NO_EXPORT % (stem, FACE_CUTS_FN))
+            got[field] = ()
+            continue
+        got[field] = tuple(c if isinstance(c, SP.Cut) else SP.Cut(*c) for c in fn(ctx).get(S.TOWER_KEY, ()))
+    return Inputs(**got)
+
+
+def spec(ctx: Any) -> SP.TowerSpec:
+    """base_spec plus the exported cuts (exported_inputs)."""
+    return spec_of(site(ctx, exported_inputs(ctx)))
 
 
 def terrace_site(ctx: Any) -> TLG.TerraceSite:
@@ -254,9 +288,9 @@ def _collar(sink: SK.Sink, st: Site) -> COL.CollarOut:
                       openings=(street, st.joint), wraps=P.collar_wraps(st.form, st.bearing))
 
 
-def build(ctx: Any, sink: SK.Sink, *, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -> NeedleOut:
-    """The composition (module docstring) through sink."""
-    st = site(ctx, inputs, door)
+def build(ctx: Any, sink: SK.Sink, *, inputs: Optional[Inputs] = None, door: Optional[DoorSize] = None) -> NeedleOut:
+    """The composition (module docstring) through sink; inputs the exported cuts (exported_inputs when None)."""
+    st = site(ctx, exported_inputs(ctx) if inputs is None else inputs, door)
     fm, centre, brg = st.form, st.centre, st.bearing
     piers, chamfers = _skins(sink, fm, st.cuts)
     for z, row in zip(S.ROOF_STONE_Z, piers):
