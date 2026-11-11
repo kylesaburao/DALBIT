@@ -14,3 +14,5 @@
 {"id":"b5:14","writer":"b5","seq":14,"t":"2026-11-11T22:50:39.804Z","task":"b5:brief62-roof-integrate2","kind":"step","stage":"check","n":5,"total":6}
 {"id":"b5:15","writer":"b5","seq":15,"t":"2026-11-11T23:03:27.159Z","task":"b5:brief62-roof-integrate2","kind":"done","result":"pass","sha":"b17cdae30"}
 {"id":"b5:16","writer":"b5","seq":16,"t":"2026-11-11T23:10:54.650Z","task":"b5:brief62-roof-integrate2","kind":"done","result":"pass","sha":"5f8f044cb"}
+{"id":"b5:17","writer":"b5","seq":17,"t":"2026-11-11T23:14:01.860Z","task":"b5:brief62-roof-hash-oracle","kind":"start","owner":"b5","title":"Code-hash closure and Rust oracle comparisons","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":93655}
+{"id":"b5:18","writer":"b5","seq":18,"t":"2026-11-11T23:14:06.955Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"Part A: code_dirs_of and build.rs","n":1,"total":4}
