@@ -24,8 +24,8 @@ API
     seal_point(centre, bearing) -> Point3: the seal's centre on the drum-side face at SEAL_Z
     seal_cut(centre, bearing) -> WorldCut: the seal's SEAL_SIZE square on the drum-side face, left as stone
     face_cuts(form, i, cuts, z0, z1) -> {face index: [(s0, s1, z0, z1)]}: world cuts as the skin's face cuts on block
-        i's main faces between z0 and z1: each cut on the main face nearest it, s from the face's start at the cut's
-        middle height
+        i's main faces between z0 and z1, by the face query's rule: each on the main face whose edge at the cut's
+        middle height lies nearest its midpoint, s along that edge from its first point
     chamfer_lines(form, spans) -> [[Node]]: per skin span, a path up the middle of each chamfer face, bottom up
     tier_outline(centre, bearing, w) -> Outline: a crown octagon w across
 """
@@ -123,24 +123,29 @@ def seal_cut(centre: F.Point2, bearing: float) -> WorldCut:
     return (_add(mid, t, -half), _add(mid, t, half), S.SEAL_Z - half, S.SEAL_Z + half)
 
 
-def _start_at(face: F.Face, z: float) -> F.Point2:
-    return _lerp2(face.a0, face.a1, (z - face.z0) / (face.z1 - face.z0))
+def _seg_dist(p: F.Point2, a: F.Point2, b: F.Point2) -> float:
+    d = (b[0] - a[0], b[1] - a[1])
+    t = min(1.0, max(0.0, _dot((p[0] - a[0], p[1] - a[1]), d) / _dot(d, d)))
+    return math.dist(p, _lerp2(a, b, t))
 
 
 def face_cuts(fm: F.Form, i: int, cuts: Tuple[WorldCut, ...], z0: float, z1: float) -> dict[int, list[FaceCut]]:
-    mains = [f for f in fm.faces(i) if f.kind == F.FACE_MAIN]
+    """The face query's rule (seoul_towerkit_face, b2): each cut on the main face whose edge at the cut's middle
+    height lies nearest its midpoint, s along that edge from its first point."""
+    block = fm.blocks[i]
     out: dict[int, list[FaceCut]] = {}
     for a, b, c0, c1 in cuts:
         lo, hi = max(z0, c0), min(z1, c1)
         if lo >= hi:
             continue
         zm, mid = (lo + hi) / 2, _lerp2(a, b, 0.5)
-        face = min(mains, key=lambda f: abs(_dot((mid[0] - _start_at(f, zm)[0], mid[1] - _start_at(f, zm)[1]),
-                                                f.normal)))
-        start = _start_at(face, zm)
-        d = _left(face.normal)
+        pts = block.outline_at(zm)
+        edges = [(k, pts[k], pts[(k + 1) % len(pts)]) for k, kind in enumerate(block.bottom.kinds)
+                 if kind == F.FACE_MAIN]
+        k, start, end = min(edges, key=lambda e: _seg_dist(mid, e[1], e[2]))
+        d = _left(F.edge_normal(start, end))
         s = sorted(_dot((p[0] - start[0], p[1] - start[1]), d) for p in (a, b))
-        out.setdefault(face.index, []).append((s[0], s[1], lo, hi))
+        out.setdefault(k, []).append((s[0], s[1], lo, hi))
     return out
 
 
