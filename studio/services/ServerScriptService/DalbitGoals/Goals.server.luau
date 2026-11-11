@@ -5,8 +5,7 @@
 -- finds the table's players (DalbitFood's Setting) and the friendship answers (DalbitNpcs' FriendCache around
 -- Player.IsFriendsWithAsync), and publishes.
 -- Publishes: ReplicatedStorage.DalbitGoals.View (RemoteEvent, each player's GoalsText.payload, to that player only), the
--- Player attributes GoalsWork (the open TONIGHT work goal's words and count, "" with none; the WORK client reads it) and
--- GoalsWorkId (that goal's id, the GoalsConfig key, nil with none; set and cleared with GoalsWork) and takes
+-- Player attribute GoalsWork (the open TONIGHT work goal's words and count, "" with none; the WORK client reads it) and takes
 -- ReplicatedStorage.DalbitGoals.Request (RemoteEvent, (action, slot?): SWAP a TONIGHT slot, HIDE the FIRST NIGHT pill;
 -- GoalsRequests admits it, one per GoalsConfig.Request.Gap a player and action). Names: GoalsNames.
 -- Expects of ProfileApi (mb1's): the signals granted, stat and purchased, and the functions GoalsTypes.Api names. A player's
@@ -146,9 +145,8 @@ local run = GoalsRun.new(rules, {
 	publish = function(player, payload)
 		viewRemote:FireClient(player, payload)
 	end,
-	setWork = function(player, text, id)
+	setWork = function(player, text)
 		player:SetAttribute(N.Attr.Work, text)
-		player:SetAttribute(N.Attr.WorkId, id)
 	end,
 	spawn = function(fn)
 		task.spawn(fn)
