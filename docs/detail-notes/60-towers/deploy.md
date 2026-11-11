@@ -221,13 +221,17 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   at 128.47).
 - **The code-quality gate on the train's files** (the user dropped it for this delivery): any count the train raised is
   fixed in code, never rebaselined upward.
-- **Failing suites carried (the user: ship on essentials):** facade_recess (old cases), crown, lines, sky_floor, raft,
-  loft (ROAD_ROOM 7.52 against 7.7), gust_interior (a TypeError in seoul_stadium_wall_forks_tie.face_shoe from GI.tie_shoes: one outline where a list is expected), and any suite the train's regeneration leaves red outside the plan checks (listed
-  here at the merge).
-
-## The reupdate path (the second pass, after the towers are live)
-
-A later fix reruns only the turns whose roots it touches.
+- **First: main's gate and suite green** (every other director's landing waits on it). The gate: the train's new files
+  enter the baseline by a downward `--rebaseline` at 0, or their diagnostics are fixed in code (b2-60-rebaseline).
+  The full suite on main after brief 60 (b4's run, 575 passed, 27 failed):
+  - 4 timeouts at 1800 s under load: seoul_plan_check, seoul_production_plan, seoul_roof_test, seoul_site_test;
+  - Towers and roof (16): seoul_towers_test (its recount from the Facade table reads 0, since kit towers write none),
+    seoul_towers_build, _crown, _lines, _lobby, _loft (ROAD_ROOM 7.52 against 7.7), _raft, _roof_brace, _roof_seat (kit
+    FAILs and a StopIteration at check_seat 599), _sky, seoul_tower_feet, gust_interior (face_shoe TypeError from
+    GI.tie_shoes), roof_ribs, roof_skin, seoul_patch (Roof tag plan 128, got 113);
+  - stadium walls (3): forks_geom, forks_land, line_runs;
+  - club (4): laser_groups, seoul_room, stadium_render_breath, stadium_render_leds;
+  - sky (1): drones.
 - **Which turns:** regenerate on the fix's sha, then read `seoul_plan_diff.py <live stamp> <new> --chunks`. Skip a
   section that reads "no change" and has no constructor or Kit commit since its live sha.
 - **Same rules:** the writer rule, the gates, the backups and one Play per delivery.
