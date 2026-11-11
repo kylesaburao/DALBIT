@@ -234,6 +234,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
   wall's top cladding is cut round the fin's foot (b3); pylon lasers 040 and 043 and the Compound03/04 pylon caps move
   clear of the fin's sides by at most 5.6 (b1's rig, under the movement-data procedure; its regeneration comes through
   the director). The fin is not notched.
+  - Where the fin passes through the roof (b3's build call, accepted): the deck, skin and lattice drop any part that
+    would enter the fin, and a stone curb in the band finish runs round the fin on the roof's surface; exact trimming
+    of every board at the fin's faces is a second-pass detail if the user wants it.
 - **NEEDLE past the district's east edge** (b2's survey; the director's call): nothing lies east of x 2416, where the
   ground plate ends (the district's bounds grown by the haze reach). The ground plate extends east only, to about
   x 2780 over the site's y band, covering NEEDLE's footprint, the 30 setback and a lawn margin; the site's lawn and
