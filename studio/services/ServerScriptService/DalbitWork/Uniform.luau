@@ -70,10 +70,11 @@ type State = {
 local Uniform = {}
 
 local JACKET_KIND = "Jacket" -- HouseLookData's item kind of a jacket
+local HUMANOID_CLASS = "Humanoid" -- the class a character's Humanoid is found by
 local HEADSET_MODEL = "Headset" -- the headset's Model under the uniform's own
 
 local function humanoidOf(character: Model): Humanoid?
-	return character:FindFirstChildOfClass("Humanoid")
+	return character:FindFirstChildOfClass(HUMANOID_CLASS)
 end
 
 local function jacketId(ctx: Ctx, look: string): number?
