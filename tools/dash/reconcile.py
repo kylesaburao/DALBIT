@@ -26,7 +26,8 @@ procview.py (who is the place of the holder line's worktree, else of the first f
 process or its descendants within CWD_DEPTH, else procview.UNKNOWN), started in unix seconds from the run's process
 start, else its holder line's time, and log the first `--log` (runstatus.log_in) its process or its descendants within
 CWD_DEPTH name, made absolute against cwd (None when it is relative and cwd unknown). cwd_pids(run, procs) names the
-pids whose cwds shown() can use.
+pids whose cwds shown() can use. own_status(run, status, procs) keeps a run's status only when its pid is the run's
+process or under it.
 """
 from __future__ import annotations
 
@@ -145,6 +146,11 @@ def cwd_pids(run: dict, procs: dict) -> list:
     """The run's process and its descendants within CWD_DEPTH, shallowest first, when no holder line names its
     worktree."""
     return [] if run["cwd"] else near(run["pid"], procs)
+
+
+def own_status(run: dict, status: dict | None, procs: dict) -> dict | None:
+    """status when its pid is the run's process or one under it, else None (a previous run's file at the same log)."""
+    return status if status is not None and status["pid"] in procview.subtree(run["pid"], procs) else None
 
 
 def run_log(pid: int, procs: dict) -> str | None:

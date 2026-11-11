@@ -4,8 +4,8 @@ changed:
     flags      task id -> its flags (lost, landed-not-closed, overdue)
     runstatus  {tasks: task id -> the status (runstatus.py) of the run behind its `--log`, for the open tasks with
                 one (reconcile.run_status), skipped: the status files this pass could not parse}
-    untracked  {runs: the heavy runs no open task accounts for (reconcile.shown), each with status (its log's, or
-                None), error}
+    untracked  {runs: the heavy runs no open task accounts for (reconcile.shown), each with status (its log's when
+                reconcile.own_status keeps it, else None), error}
     machine    {load (1, 5 and 15 min), pool {size, free, holders, unparsed} or {error},
                 hold {line, summary, since, regen, error}}
     main       {ref, commits (the latest observe.MAIN_COMMITS), error, red: main's known red suites (knownred.red,
@@ -103,13 +103,13 @@ class Watch:
                 out[task["task"]] = status
         return out
 
-    def _run_statuses(self, runs: list, skipped: list) -> list:
+    def _run_statuses(self, runs: list, procs: dict, skipped: list) -> list:
         out = []
         for run in runs:
             status, bad = runstatus.read(run["log"]) if run["log"] else (None, False)
             if bad:
                 skipped.append(runstatus.status_path(run["log"]))
-            out.append(dict(run, status=status))
+            out.append(dict(run, status=reconcile.own_status(run, status, procs)))
         return out
 
     def _main(self, git_error: str | None) -> dict:
@@ -143,7 +143,7 @@ class Watch:
         runs = reconcile.untracked(tasks, pool["holders"], procs)
         wanted = {pid: procs[pid][1] for run in runs for pid in reconcile.cwd_pids(run, procs)}
         cwds = self.run_cwds.lookup(wanted) if wanted else {}
-        shown = self._run_statuses(reconcile.shown(runs, procs, cwds, self.root), skipped)
+        shown = self._run_statuses(reconcile.shown(runs, procs, cwds, self.root), procs, skipped)
         self.hub.set_part(PART_UNTRACKED, {"runs": shown, "error": procs_error})
         self.hub.set_part(PART_RUNSTATUS, {"tasks": statuses, "skipped": sorted(skipped)})
         self.hub.set_part(PART_MACHINE, {"load": [round(x, 2) for x in os.getloadavg()], "pool": pool,

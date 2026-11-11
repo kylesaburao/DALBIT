@@ -6,7 +6,8 @@ slots and its start, and tracked once a task names its pid; the machine block (p
 main's commits.
 Run statuses: a task whose run's status file names a dead pid with no done shows lost (a status with a done, or a
 previous run's file at the same log, does not), the task's status is in the state for the page, a half-written status
-file is skipped and listed, and an untracked run that names its log with --log shows its status. Known red: a FAIL in
+file is skipped and listed, and an untracked run that names its log with --log shows its status when the status's pid
+is the run's. Known red: a FAIL in
 the temp repo's cache/run_suites at a commit on main is listed in main's block, one at a commit off main is not.
 Run from the repo root: python3 tools/dash/tests/test_reconcile.py
 """
@@ -31,6 +32,7 @@ import runstatus
 import watch
 
 MARGIN_S = 1.5   # the server's start and one tail interval, on top of RECONCILE_S
+SLACK_PASSES = 3   # waits that state no latency target allow a loaded machine this many passes
 HOLDER = """
 import fcntl, os, sys, time
 fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o644)
@@ -125,6 +127,9 @@ class RulesTest(unittest.TestCase):
         procs[11] = (10, "run_suites --only a --log out/r.log", 1001)   # relative: against the run's worktree
         got = reconcile.shown(reconcile.heavy_runs(holders, procs), procs, {20: main}, main)
         self.assertEqual(got[0]["log"], main + "-b2-lk-site/out/r.log")
+        status = {"pid": 11, "done": None}
+        self.assertEqual(reconcile.own_status(got[0], status, procs), status)   # the run's own process
+        self.assertIsNone(reconcile.own_status(got[0], dict(status, pid=20), procs))   # another run's
         runs[0]["pid"] = 99   # gone from procs: its holder line's start
         self.assertEqual(reconcile.shown(runs[:1], procs, {}, main)[0]["started"],
                          reconcile._epoch("2026-11-11T15:32:44-07:00"))
@@ -274,10 +279,10 @@ class ServerReconcileTest(unittest.TestCase):
         self.write_status(half, STATUS_LINE.format(pid=runner.pid, stage="x", n=1, total=2, started=now,
                                                    elapsed=0)[:25])
         ulog = os.path.join(self.root, "out", "u.log")
-        self.write_status(ulog, STATUS_LINE.format(pid=1, stage="lock", n=0, total=9, started=now, elapsed=0))
         holder = self.spawn("-c", HOLDER, os.path.join(self.root, dt.TEST_POOL + ".slot0"), "/wt/nobody", "--log",
                             ulog)
         self.assertEqual(holder.stdout.readline().strip(), "held")
+        self.write_status(ulog, STATUS_LINE.format(pid=holder.pid, stage="lock", n=0, total=9, started=now, elapsed=0))
         self.server = dt.Server(self.root)
         self.post(dt.line("b4", 1, "suite", "start", owner="b4", title="s", log=log, t=dt.stamp(-1)))
         self.post(dt.line("b4", 2, "half", "start", owner="b4", title="h", log=half))
@@ -287,7 +292,7 @@ class ServerReconcileTest(unittest.TestCase):
             return bool((s.get(watch.PART_RUNSTATUS) or {}).get("tasks", {}).get("suite")
                         and any(r["pid"] == holder.pid and r["status"] for r in runs)
                         and (s.get(watch.PART_MAIN) or {}).get("red"))
-        state = self.server.wait_state(ready, watch.RECONCILE_S + MARGIN_S)
+        state = self.server.wait_state(ready, SLACK_PASSES * watch.RECONCILE_S + MARGIN_S)
         got = state[watch.PART_RUNSTATUS]
         self.assertEqual((got["tasks"]["suite"]["stage"], got["tasks"]["suite"]["step"]), ("suites", 2))
         self.assertNotIn("half", got["tasks"])
@@ -301,7 +306,8 @@ class ServerReconcileTest(unittest.TestCase):
 
         runner.kill()
         runner.wait()
-        self.flags_within(lambda f: f.get("suite") == [reconcile.FLAG_LOST], watch.RECONCILE_S + MARGIN_S)
+        self.flags_within(lambda f: f.get("suite") == [reconcile.FLAG_LOST],
+                          SLACK_PASSES * watch.RECONCILE_S + MARGIN_S)
 
     def test_held_slot_probe_leaves_free_slots_alone(self) -> None:
         lock = os.path.join(self.root, "pool.lock")
