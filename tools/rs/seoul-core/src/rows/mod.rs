@@ -1,0 +1,26 @@
+//! The row model of `studio/context/seoul_rows.py` (`docs/detail-notes/seoul/rows.md`), element-local.
+//!
+//! - [`names`]: the key, column, shape, flag, stream, finish, light, emitter, sign and attribute names, with the
+//!   Python's names.
+//! - [`value`]: the cell types ([`Shape`], [`Flags`], [`Finish`], [`Stream`], [`AttrValue`], [`Ref`]).
+//! - [`part`]: [`Part`], [`Model`] and [`Meta`].
+//! - [`schema`]: the per-part keys ([`RowKey`]) as one schema of [`Cell`]s.
+//! - [`geometry`]: `corners()`, `bounds()` and `member()`'s frame on geom.
+//! - [`writer`]: [`ElementWriter`], `RowWriter` for one element.
+//!
+//! A row is built element-locally: strings are values and references are [`Ref`]s (an index into the element's own
+//! list, or another element's row by its id). The encoding (Strings indices, 0/1 booleans, the global numbering) is
+//! page assembly's ([`crate::assemble`]). Every number is a lattice value ([`geom::Milli`]) from the moment it is
+//! written, so every check sees what ships (arch-fable's proposal 1).
+
+pub mod geometry;
+pub mod names;
+pub mod part;
+pub mod schema;
+pub mod value;
+pub mod writer;
+
+pub use part::{Meta, Model, Part, Pivot};
+pub use schema::{Cell, Col, Row, RowKey, Target};
+pub use value::{AttrValue, Finish, Flags, Ref, Shape, Stream, is_finish};
+pub use writer::{BeamSpec, ElementWriter, GateSpec, LightSpec, PartSpec, attr_number};
