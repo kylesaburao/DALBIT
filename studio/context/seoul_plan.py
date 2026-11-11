@@ -610,14 +610,15 @@ def route_clearance(ctx, points, route):
 
 
 def check_clearances(ctx, points):
-    """3. The development's span and clearances (answer 39 item 3). The rules pass or fail: the plate's east edge and
-    the district's east edge clear (> 0), the Bamboo Prism's and the Jade Pagoda's slots at least the district's
+    """3. The development's span and clearances (answer 39 item 3). The rules pass or fail: the plate's east edge (its
+    run east's, district_plan.g_plate_east, where it has one) and the district's east edge clear (> 0), the Bamboo Prism's and the Jade Pagoda's slots at least the district's
     SETBACK off, the east taxi route's waypoints at least TAXI_TOWER_MARGIN (check 4 holds its spline to the same).
     The approved figures are reproduced (pass or fail) while the outline stays inside the archive's span, and become
     INFO lines once the footprints pass it (the approval was for the archive's extents). Returns (checks, info)."""
     district = ctx.district()
     edge = district["g_district_bounds"]()
-    plate_east = edge[2] + district["G"]["reach"]
+    run_east = district["g_plate_east"]()   # the ground's run east under a tower past the haze plate's edge, if any
+    plate_east = edge[2] + district["G"]["reach"] if run_east is None else run_east[2]
     setback, margin = district["SETBACK"], CP["TAXI_TOWER_MARGIN"]
     dev = span(points)
     beyond = dev != span(development_points(ctx))

@@ -143,14 +143,14 @@ local function meal(session, mealId, seat, bites, start, now)
 end
 
 -- ---------------------------------------------------------------- the catalogue
-test("catalogue: 65 items by slot, in the panel's order", function()
-	eq(#Catalogue.List, 65, "items (decision 25)")
+test("catalogue: 78 items by slot, in the panel's order", function()
+	eq(#Catalogue.List, 78, "items (decision 25, the VIP set and the premium line)")
 	local per = {}
 	for _, item in Catalogue.List do
 		per[item.slot] = (per[item.slot] or 0) + 1
 	end
-	local expect = { CHOPSTICKS = 4, CUP = 6, TONGS = 4, PLATE = 3, PIN = 4, NECK = 7, HEAD = 5, FACE = 3, POCKET = 1,
-		HAND = 3, MOVE = 6, EMOTE = 4, TITLE = 15 }
+	local expect = { CHOPSTICKS = 6, CUP = 7, TONGS = 5, PLATE = 4, PIN = 5, NECK = 9, HEAD = 6, FACE = 4, POCKET = 1,
+		HAND = 6, MOVE = 6, EMOTE = 4, TITLE = 15 }
 	for slot, n in expect do
 		eq(per[slot], n, "items in " .. slot)
 	end
@@ -164,6 +164,21 @@ test("catalogue: 65 items by slot, in the panel's order", function()
 	end
 end)
 
+test("catalogue: the VIP set and the premium line carry a sale kind and no MOON price", function()
+	local vip = { "gold_moon_chopsticks", "gold_moon_cup", "vip_crescent_pin", "midnight_velvet_scarf" }
+	local robux = { "gold_leaf_plate", "obsidian_chopsticks", "jade_tongs", "moon_halo", "starlight_shades",
+		"aurora_scarf", "neon_fan", "holo_lightstick", "lantern_umbrella" }
+	for kind, ids in { [Catalogue.Sale.Vip] = vip, [Catalogue.Sale.Robux] = robux } do
+		for _, id in ids do
+			local item = Catalogue.Items[id]
+			truthy(item ~= nil, id .. ": in the catalogue")
+			eq(item.sale, kind, id .. ": sale kind")
+			eq(item.price, nil, id .. ": no MOON price")
+			eq(item.earn, nil, id .. ": not earned")
+		end
+	end
+end)
+
 test("catalogue: names, ids, prices and earn rules", function()
 	local middleDot = "\u{B7}"
 	for id, item in Catalogue.Items do
@@ -172,7 +187,8 @@ test("catalogue: names, ids, prices and earn rules", function()
 		eq(item.id, id, "keyed by its id")
 	end
 	eq(Catalogue.Items.title_maitre_d.name, "MAITRE D'", "MAITRE D' with an apostrophe")
-	eq(Catalogue.Items.title_vip.price, 1000, "VIP")
+	eq(Catalogue.Items.title_vip.price, nil, "VIP has no MOON price")
+	eq(Catalogue.Items.title_vip.sale, Catalogue.Sale.Vip, "VIP is held by the pass, never sold")
 	eq(Catalogue.Items.face_hexa_mask.price, 600, "HEXA MASK")
 	eq(Catalogue.Items.tongs_copper.price, 100, "COPPER TONGS")
 	eq(Catalogue.Items.hand_unbroken_lightstick.price, 500, "UNBROKEN LIGHTSTICK")
@@ -184,13 +200,13 @@ test("catalogue: names, ids, prices and earn rules", function()
 			if item.earn then
 				earned += 1
 				eq(item.price, nil, item.id .. ": earned, not sold")
-			else
+			elseif item.sale == nil then
 				bought += 1
 			end
 		end
 	end
 	eq(earned, 10, "earned titles")
-	eq(bought, 5, "bought titles")
+	eq(bought, 4, "bought titles")
 	truthy(Catalogue.Played.MOVE and Catalogue.Played.EMOTE and not Catalogue.Played.HAND, "played slots")
 	-- the part specs are checked against the items by tests/parts.luau
 	truthy(next(Catalogue.Parts), "Parts holds the wearables' and the flair's specs")

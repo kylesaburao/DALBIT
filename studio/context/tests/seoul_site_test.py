@@ -16,7 +16,10 @@ inside the drum's plate cut (s5's walls_in: the opening is the head's whole outl
 is built, nothing overlaps another owner, the cut stays closed from below round it, every exit stays paved and its
 door is reachable; s5's door span (door_from, door_to): a head's door on the span where it can stand, centred where
 s5 gives none (absent or both 0), and centred with a WARN naming the span where the span meets an owner or runs past
-the opening's side.
+the opening's side. The boulevard's links keep a walk off a tower over their run (link_line); the ground's run east
+of the plate's edge under a tower standing past it (district_plan.g_plate_east) and the Site's grounds over it; and
+s5's north-east service stair at its preferred head corner where it fits (at NE_SERVICE_AT, its passage in three
+legs round Stair L1-L2 A's reservation), else where the search places it.
 Run from the repo root: python3 studio/context/tests/seoul_site_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -252,7 +255,7 @@ def test_band_touch():
     joint, far = land["JOINT"], 10 * land["D"]["plaza_r"]
     box, x0, x1 = (40.0, 40.0, 60.0, 60.0), 0.0, 100.0
     site = types.SimpleNamespace(bounds=(x0, 0.0, x1, 100.0), district_boxes=[box], block_boxes=[], solid_parts=[],
-                                 galleries=[], cx=far, cy=far,
+                                 galleries=[], cx=far, cy=far, east=None, east_x1=lambda y0, y1: x1,
                                  at=lambda ang, r: (far + r * math.cos(ang), far + r * math.sin(ang)))
     o = LawnOut()
     land["lawn"](site, o)
@@ -430,7 +433,7 @@ def test_head_on_road():
         dy = shift - head[1]
         flush = [(b[0], b[1] + dy, b[2], b[3] + dy) for b in boxes]
         site = types.SimpleNamespace(bounds=(road[0], shift - 100.0, road[2], shift + 100.0), district_boxes=flush,
-                                     block_boxes=[(head[0], head[1] + dy, head[2], head[3] + dy)])
+                                     block_boxes=[(head[0], head[1] + dy, head[2], head[3] + dy)], east=None)
         rows = land["lawn_rows"](site)
         check(all(yb - ya > geom.BAND_EPS for ya, yb in rows), f"lawn_rows: the band's and the head's edges give one "
               f"break, no sliver row (head at y {shift})")
@@ -605,6 +608,117 @@ def test_door_span():
     check(head["span"] is None and "door span W 15.0 to 25.0" in printed and "past the opening's side" in printed,
           f"a span past the opening's side: the centred door with a WARN naming it ({printed!r})")
 
+
+def link_site(parts, cy=0.0, cx=500.0):
+    """A stand-in Site for link_line: the root at (cx, cy), a tower's convex pieces."""
+    s = types.SimpleNamespace(cx=cx, cy=cy, foundation_parts=[parts])
+    s.circle_x = lambda y, r: cx - math.sqrt(max(0.0, r * r - (y - cy) ** 2))
+    return s
+
+
+def test_link_line():
+    """A boulevard's link (seoul_landscape.link_line): link off its walk with no tower over its run; nearer, so its
+    half width, a walk and two joints stand between it and a tower's footprint over the run, on either side; and the
+    link check fails, naming it, where no room is left between the walk and the tower."""
+    land = runpy.run_path(os.path.join(CONTEXT, "seoul_landscape.py"), run_name="notmain")
+    D, J = land["D"], land["JOINT"]
+    gap = D["primary"] / 2 + D["walk"] + 2 * J
+    edge = 10.0
+    far = edge + D["link"]
+    yl = land["link_line"](link_site([]), 1, edge, 0.0)
+    check(abs(yl - far) < EPS, f"no tower: the link runs link {D['link']} off its walk (y {yl})")
+    low = far - 20.0                       # a tower's footprint whose south face crosses the link's line
+    tower = geom.box_poly((-50.0, low, 2000.0, low + 200.0))
+    yl = land["link_line"](link_site([tower]), 1, edge, 0.0)
+    check(abs(yl - (low - gap)) < EPS, f"a tower over the run: the link at its face less {gap} (y {yl})")
+    south = geom.box_poly((-50.0, -low - 200.0, 2000.0, -low))
+    yl = land["link_line"](link_site([south]), -1, -edge, 0.0)
+    check(abs(yl - (-low + gap)) < EPS, f"the south link mirrors it (y {yl})")
+    off = geom.box_poly((5000.0, low, 5100.0, low + 200.0))
+    yl = land["link_line"](link_site([off]), 1, edge, 0.0)
+    check(abs(yl - far) < EPS, f"a tower past the run's end leaves it (y {yl})")
+
+
+def test_east_ground():
+    """The ground's run east (district_plan.g_plate_east): none where the east-most footprint stands its setback and
+    east_lawn inside the plate's edge; east to that footprint's edge plus both across its y range grown by both where
+    it stands past it, tiled with the plate. The Site's grounds (Site.inside, east_x1) take it in, the seam included."""
+    dp = runpy.run_path(os.path.join(CONTEXT, "district_plan.py"), run_name="notmain")
+    fn = dp["g_plate_east"]
+    plate = dp["grow"](dp["g_district_bounds"](), dp["G"]["reach"])
+    reach = dp["SETBACK"] + dp["G"]["east_lawn"]
+    site_v = fn.__globals__["SITE"]
+
+    def east_with(box):
+        pts = [list(q) for q in geom.box_poly(box)]
+        fps = [{SP["FP_NAME"]: "T", SP["FP_PART"]: SP["PART_TOWER"], SP["FP_POINTS"]: pts}]
+        fn.__globals__["SITE"] = dict(site_v, **{SP["FOOTPRINTS_KEY"]: fps})
+        try:
+            return fn(), len(dp["g_plate_tiles"]())
+        finally:
+            fn.__globals__["SITE"] = site_v
+    inside, n_in = east_with((plate[2] - reach - 100.0, -50.0, plate[2] - reach, 50.0))
+    check(inside is None, f"a tower its setback and east_lawn inside the plate's edge: no run east ({inside})")
+    out, n_out = east_with((plate[2] - 100.0, -60.0, plate[2] + 300.0, 40.0))
+    want = (plate[2], -60.0 - reach, plate[2] + 300.0 + reach, 40.0 + reach)
+    check(out is not None and all(abs(a - b) < EPS for a, b in zip(out, want)),
+          f"a tower past the plate's edge: the run east {out} is {want}")
+    check(n_out == n_in + 1, f"the run east is tiled with the plate ({n_in} then {n_out} tiles)")
+    s = types.SimpleNamespace(bounds=(0.0, -100.0, 100.0, 100.0), east=(100.0, -20.0, 150.0, 30.0))
+    inside_fn, x1_fn = base.Site.inside, base.Site.east_x1
+    check(inside_fn(s, (140.0, 0.0)) and inside_fn(s, (100.0, 25.0), 4.0) and not inside_fn(s, (140.0, 50.0)),
+          "Site.inside takes the run east in, across the seam, and nothing beside it")
+    check(x1_fn(s, -10.0, 10.0) == 150.0 and x1_fn(s, 20.0, 40.0) == 100.0,
+          "Site.east_x1 is the run's east edge within its y range, else the bounds'")
+
+
+def ne_opening(at):
+    """(s5's north-east service stair's plate opening, what the layout printed, its passage's corridor names) with its
+    preferred head corner at: the Below layout built afresh (its process memo set aside, then restored)."""
+    import seoul_below_layout as lay
+    import seoul_below_service as svc
+    import seoul_memo as memo
+    kept, held = svc.NE_SERVICE_AT, dict(memo.PROCESS)
+    for key in [k for k in memo.PROCESS if k[0] == lay.LAYOUT_MEMO]:
+        del memo.PROCESS[key]
+    svc.NE_SERVICE_AT = at
+    try:
+        objects, constants, _ = SP["load_archive"]()
+        ctx = SP["Ctx"](objects, constants)
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            found = [o for o in ctx.plate_openings() if o.get("name") == SITE["HEADS"][0]]
+        built = lay.layout(ctx)
+        passage = [c["name"] for c in built.corridors if c["name"].startswith(svc.NE_PASSAGE)]
+    finally:
+        svc.NE_SERVICE_AT = kept
+        memo.PROCESS.clear()
+        memo.PROCESS.update(held)
+    return (found[0] if len(found) == 1 else None), printed.getvalue(), passage
+
+
+def test_ne_stair():
+    """s5's north-east service stair (seoul_below_service.ne_service): at its preferred head corner where it fits there
+    (driven at the corner the outward search finds), else at the search's place with a WARN naming the corner; at
+    NE_SERVICE_AT, where Stair L1-L2 A's reservation stands across the straight passage, there with the passage in
+    three legs round it."""
+    import seoul_below_service as svc
+    at, printed, passage = ne_opening(svc.NE_SERVICE_AT)
+    check(at is not None and abs(at["x0"] - svc.NE_SERVICE_AT[0]) < 1e-3 and abs(at["y0"] - svc.NE_SERVICE_AT[1])
+          < 1e-3 and "searching" not in printed, f"at NE_SERVICE_AT {svc.NE_SERVICE_AT}: the opening there ({at})")
+    check(passage == [f"{svc.NE_PASSAGE} leg {i}" for i in (1, 2, 3)],
+          f"at NE_SERVICE_AT the straight passage meets Stair L1-L2 A: three legs round it ({passage})")
+    searched, printed, _ = ne_opening((-1e4, -1e4))     # a corner nowhere near the plaza: the search places it
+    check(searched is not None and "searching out from A" in printed,
+          f"a preferred corner that doesn't fit: the search places it, with a WARN ({searched})")
+    if searched is None:
+        return
+    corner = (searched["x0"], searched["y0"])
+    placed, printed, _ = ne_opening(corner)
+    check(placed is not None and abs(placed["x0"] - corner[0]) < 1e-3 and abs(placed["y0"] - corner[1]) < 1e-3
+          and "searching" not in printed, f"a preferred corner that fits {corner}: the opening there ({placed})")
+    check(isinstance(svc.NE_SERVICE_AT, tuple) and len(svc.NE_SERVICE_AT) == 2, "NE_SERVICE_AT is a plan corner")
+
+
 def main():
     test_centroid()
     test_landmarks()
@@ -621,6 +735,9 @@ def main():
     test_head_on_road_site()
     test_head_on_plaza_site()
     test_door_span()
+    test_link_line()
+    test_east_ground()
+    test_ne_stair()
     if failures:
         print(f"{len(failures)} FAILED")
         return 1
