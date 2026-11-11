@@ -59,9 +59,10 @@ def margin(p, outline):
     return best
 
 
-def built(outer, inner, soffit=False):
+def built(outer, inner, soffit=False, finish=None):
     rows, sink, _ = G.fresh()
-    parts = [rows.part(i) for i in C.cap(sink, outer, inner, Z, soffit=soffit)]
+    role = finish if finish is not None else (V.SOFFIT if soffit else V.STONE)
+    parts = [rows.part(i) for i in C.cap(sink, outer, inner, Z, soffit=soffit, finish=role)]
     return sink, parts
 
 
@@ -151,8 +152,17 @@ def check_refusals():
     return refused == 2, f"{refused} of 2 bad outlines refused"
 
 
+def check_finish():
+    """Catches a cap written in another finish than the role its caller gives (STONE, SOFFIT, FIN)."""
+    bad = []
+    for finish in (V.STONE, V.SOFFIT, V.FIN):
+        _, parts = built(*next(iter(PAIRS.values())), finish=finish)
+        bad += [finish for r in parts if r[G.COL["finish"]] != finish]
+    return len(bad) == 0, f"every part in the caller's finish ({len(bad)} off)"
+
+
 def main():
-    results = [check_area(), check_once(), check_faces(), check_whole(), check_refusals()]
+    results = [check_area(), check_once(), check_faces(), check_whole(), check_refusals(), check_finish()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
