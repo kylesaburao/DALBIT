@@ -1,7 +1,9 @@
-"""The stadium roof shell's outline window at a return's two corners (brief 59 item 4), split from seoul_roof_geom:
-the R the window reads where R itself turns a corner, so S doesn't crease along the corner's ray. Pure Python, stdlib
-only: no ctx, no repo modules; seoul_roof_geom.Shell passes R in as a function of bearing.
-The suite: python3 studio/context/tests/seoul_roof_geom_test.py (test_return_smooth, test_window_bridge)
+"""The stadium roof shell's outline window at a return's two corners (brief 59 item 4) and at a beak inside a tower
+edge (brief 60), split from seoul_roof_geom: the R the window reads where R itself turns a corner, so S doesn't crease
+along the corner's ray. Pure Python, stdlib only: no ctx, no repo modules; seoul_roof_geom.Shell passes R in as a
+function of bearing.
+The suite: python3 studio/context/tests/seoul_roof_geom_test.py (test_return_smooth, test_window_bridge,
+test_tower_bridge)
 
 Frame: seoul_roof_geom's (bearings in radians counter-clockwise about the shell's root, radii in plan studs).
 
@@ -18,6 +20,8 @@ Frame: seoul_roof_geom's (bearings in radians counter-clockwise about the shell'
   (1 - e^-x < x: the blend never takes back the whole depth in) and reads the bridge a few of its depths in, so the
   corner turns smoothly from just inside the outline, its reach turning across the ray by at most 1 / e of R's turn
   (x e^-x) instead of all of it at the outline.
+- A tower edge's beak (a chain point where R's slope falls, that no bridge spans): the same bridge and blend, across
+  the beak's ray (seoul_roof_geom.Shell picks its span).
 
 API
     corner_rise(radius, ray, h) -> how much R's slope rises across the ray over the step h (0 when it falls)
