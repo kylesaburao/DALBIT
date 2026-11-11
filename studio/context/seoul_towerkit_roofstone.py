@@ -14,14 +14,15 @@ What it builds
   outline. Each segment is written by the shared seoul_towerkit_eave.stone: a level segment solid boxes, a lifted one
   a closed skin SKIN thick (Kit.SeoulTowerKit.CAP_T, the kit's stone plate). A level segment holding a wrap's span is
   cut round it here, as boxes from z to its top.
-- The wraps: for each footprint in `wraps` (a fin's FinOut.footprint), the side whose line holds its back edge; the
-  ring there is replaced by a flat U round it at the same projection: two legs proj wide beside the fin from the
-  outline to its front, and a front proj deep across the fin and the legs, all z to z + ROOF_STONE_T (no wrap face
-  lies in a fin's side planes, so a fin leaning into the front doesn't z-fight). The ring's flat boxes stop
-  at the U's ends, so ring and wrap meet face to face at shared points. The lift stays at the outline's own corners:
-  the run is the smaller of ROOF_LIFT_RUN and the flat side left between each wrap and its side's ends (a NOTE on
-  stderr names a shortened run); a wrap that doesn't fit on its side raises ValueError (leave that fin out of
-  `wraps` where it hides inside the ring).
+- The wraps: for each footprint in `wraps` (a fin's section where it meets the stone, its back edge on the outline),
+  the side whose line holds its back edge; the ring there is replaced by one flat block, z to z + ROOF_STONE_T, from
+  the outline out to the footprint's front and `wrap_proj` past it, and `wrap_proj` beside the fin on each side: the
+  fin stops under the stone and stands again on its top, so the stone runs solid through it, as the massing's wrap
+  does (no block face lies in a fin's side planes). The ring's flat boxes stop at the block's ends, so ring and wrap
+  meet face to face at shared points. The lift stays at the outline's own corners: the run is the smaller of
+  ROOF_LIFT_RUN and the flat side left between each wrap and its side's ends (a NOTE on stderr names a shortened
+  run). A wrap that doesn't fit on its side, or whose front doesn't pass the ring's, raises ValueError (leave that fin
+  out of `wraps` where it hides inside the ring).
 - The lifted lip (item 9): the accent metal, EDGE_BRONZE_H tall, EDGE_BRONZE_D deep, on the stone's top along its
   outer edge over every lifted segment, its outer face flush with the stone's.
 - The cool-white eave line is returned, not built (the show builds it, item 14).
@@ -30,10 +31,11 @@ Callers pass the shape and the footprints at the stone's top (z + ROOF_STONE_T) 
 the fins lean into the stone rather than away from it.
 
 API
-    roof_stone(sink, shape, z, *, accent, wraps=(), proj=None) -> RoofStoneOut. `accent` is the lip's finish (the
-        tower's seoul_towerkit_values.accent_metal). `shape` is a seoul_towerkit_form.Shape (or a
+    roof_stone(sink, shape, z, *, accent, wraps=(), proj=None, wrap_proj=None) -> RoofStoneOut. `accent` is the
+        lip's finish (the tower's seoul_towerkit_values.accent_metal). `shape` is a seoul_towerkit_form.Shape (or a
         plain Outline, every edge a main face). proj overrides ROOF_STONE_PROJ (the crown's tiers pass
-        CROWN_ROOF_PROJ; an addition to kit.md's signature).
+        CROWN_ROOF_PROJ; an addition to kit.md's signature); wrap_proj is the wraps' reach past each fin's front and
+        beside it (the ring's projection when None).
     RoofStoneOut(parts, run, corners, eave_line):
         parts: the Parts indices written;
         run: the lift run the ring used;
@@ -128,14 +130,15 @@ def find_wrap(sides: Sequence[Side], footprint: F.Outline) -> Wrap:
     raise ValueError("seoul_towerkit_roofstone: footprint %r has no back edge on the outline" % (footprint,))
 
 
-def lift_run(sides: Sequence[Side], wraps: Sequence[Wrap], proj: float) -> float:
+def lift_run(sides: Sequence[Side], wraps: Sequence[Wrap], wrap_proj: float) -> float:
     """ROOF_LIFT_RUN, shortened to the flat side each wrap leaves before its side's ends."""
     run = V.ROOF_LIFT_RUN
     for w in wraps:
-        room = min(w.s0 - proj, sides[w.side].length - (w.s1 + proj))
+        room = min(w.s0 - wrap_proj, sides[w.side].length - (w.s1 + wrap_proj))
         if room < V.MIN_SIZE:
-            raise ValueError("seoul_towerkit_roofstone: a wrap on side %d (%.1f..%.1f, proj %.1f) leaves %.1f of its "
-                             "%.1f side for the corner lift" % (w.side, w.s0, w.s1, proj, room, sides[w.side].length))
+            raise ValueError("seoul_towerkit_roofstone: a wrap on side %d (%.1f..%.1f, wrap %.1f) leaves %.1f of its "
+                             "%.1f side for the corner lift" % (w.side, w.s0, w.s1, wrap_proj, room,
+                                                                sides[w.side].length))
         run = min(run, room)
     if run < V.ROOF_LIFT_RUN:
         print(NOTE % ("the wraps shorten the corner lift's run from %.1f to %.1f" % (V.ROOF_LIFT_RUN, run)),
@@ -170,14 +173,10 @@ def _segment(sink: SK.Sink, side: Side, seg: E.EaveSegment, spans: list[tuple[fl
     return parts
 
 
-def _wrap_parts(sink: SK.Sink, side: Side, w: Wrap, proj: float, z: float, meta: int) -> list[int]:
-    """The flat U round one footprint: two legs beside it out to its front, and a front across it and the legs."""
-    top, a, b = z + V.ROOF_STONE_T, w.s0 - proj, w.s1 + proj
-    parts = [_box(sink, side, (a, b), (w.depth, w.depth + proj), z, top, meta)]
-    if w.depth >= V.MIN_SIZE:
-        parts += [_box(sink, side, (a, w.s0), (0.0, w.depth), z, top, meta),
-                  _box(sink, side, (w.s1, b), (0.0, w.depth), z, top, meta)]
-    return parts
+def _wrap_parts(sink: SK.Sink, side: Side, w: Wrap, wrap_proj: float, z: float, meta: int) -> list[int]:
+    """The flat block through one footprint: from the outline out wrap_proj past its front, wrap_proj beside it."""
+    return [_box(sink, side, (w.s0 - wrap_proj, w.s1 + wrap_proj), (0.0, w.depth + wrap_proj), z,
+                 z + V.ROOF_STONE_T, meta)]
 
 
 # ---------------------------------------------------------------------------------------------------- edge and line
@@ -198,14 +197,15 @@ def _bronze(sink: SK.Sink, ring: Sequence[E.EaveSegment], accent: str, meta: int
     return parts
 
 
-def _wrap_points(side: Side, w: Wrap, proj: float, top: float) -> list[F.Point3]:
-    front = w.depth + proj
-    return [side.at(w.s0 - proj, proj, top), side.at(w.s0 - proj, front, top), side.at(w.s1 + proj, front, top),
-            side.at(w.s1 + proj, proj, top)]
+def _wrap_points(side: Side, w: Wrap, proj: float, wrap_proj: float, top: float) -> list[F.Point3]:
+    """A wrap's top-outer points: out from the ring's front (proj) along one side, across its front, back to the
+    ring."""
+    a, b, front = w.s0 - wrap_proj, w.s1 + wrap_proj, w.depth + wrap_proj
+    return [side.at(a, proj, top), side.at(a, front, top), side.at(b, front, top), side.at(b, proj, top)]
 
 
 def _outline_points(sides: Sequence[Side], ring: Sequence[E.EaveSegment], wraps: Sequence[Wrap],
-                    proj: float) -> list[F.Point3]:
+                    proj: float, wrap_proj: float) -> list[F.Point3]:
     """The top-outer points round the ring, the wraps' U in its flat segments, counter-clockwise."""
     pts: list[F.Point3] = []
     for seg in ring:
@@ -214,7 +214,7 @@ def _outline_points(sides: Sequence[Side], ring: Sequence[E.EaveSegment], wraps:
         if seg.level:
             s0, s1 = side.s(seg.inner[0]), side.s(seg.inner[1])
             for w in sorted((w for w in wraps if w.side == seg.side and s0 < w.s0 < s1), key=lambda w: w.s0):
-                pts += _wrap_points(side, w, proj, seg.top[0][2])
+                pts += _wrap_points(side, w, proj, wrap_proj, seg.top[0][2])
     return [p for k, p in enumerate(pts) if math.dist(p, pts[k - 1]) > TOL]
 
 
@@ -243,25 +243,31 @@ def _corners(outline: F.Outline, ring: Sequence[E.EaveSegment]) -> tuple[F.Point
 
 # ---------------------------------------------------------------------------------------------------- the piece
 def roof_stone(sink: SK.Sink, shape: Union[F.Shape, F.Outline], z: float, *, accent: str,
-               wraps: Sequence[F.Outline] = (), proj: Optional[float] = None) -> RoofStoneOut:
+               wraps: Sequence[F.Outline] = (), proj: Optional[float] = None,
+               wrap_proj: Optional[float] = None) -> RoofStoneOut:
     """The roof stone (module docstring)."""
     p = V.ROOF_STONE_PROJ if proj is None else proj
-    if p < V.MIN_SIZE:
-        raise ValueError("seoul_towerkit_roofstone: projection %r under MIN_SIZE" % (p,))
+    wp = p if wrap_proj is None else wrap_proj
+    if min(p, wp) < V.MIN_SIZE:
+        raise ValueError("seoul_towerkit_roofstone: projection %r or wrap %r under MIN_SIZE" % (p, wp))
     outline = shape.points if isinstance(shape, F.Shape) else tuple(shape)
     if F.signed_area(outline) <= 0:
         raise ValueError("seoul_towerkit_roofstone: the outline isn't counter-clockwise")
     sides = [Side.of(outline, i) for i in range(len(outline))]
     found = [find_wrap(sides, fp) for fp in wraps]
-    run = lift_run(sides, found, p)
+    inside = [w for w in found if w.depth + wp <= p + TOL]
+    if len(inside) > 0:
+        raise ValueError("seoul_towerkit_roofstone: a wrap's front (fin %.1f out, wrap %.1f) doesn't pass the ring's "
+                         "%.1f" % (inside[0].depth, wp, p))
+    run = lift_run(sides, found, wp)
     ring = E.eave_ring(shape, z, V.ROOF_STONE_T, p, V.ROOF_LIFT, run, V.ROOF_TIP, V.EAVE_SEGS)
     stone = sink.meta(V.PIECE_ROOFSTONE, COMPONENT_STONE)
     parts: list[int] = []
     for seg in ring:
-        spans = [(w.s0 - p, w.s1 + p) for w in found if w.side == seg.side]
+        spans = [(w.s0 - wp, w.s1 + wp) for w in found if w.side == seg.side]
         parts += _segment(sink, sides[seg.side], seg, spans, stone)
     for w in found:
-        parts += _wrap_parts(sink, sides[w.side], w, p, z, stone)
+        parts += _wrap_parts(sink, sides[w.side], w, wp, z, stone)
     parts += _bronze(sink, ring, accent, sink.meta(V.PIECE_ROOFSTONE, COMPONENT_EDGE))
-    line = _nodes(_outline_points(sides, ring, found, p))
+    line = _nodes(_outline_points(sides, ring, found, p, wp))
     return RoofStoneOut(tuple(parts), run, _corners(outline, ring), line)

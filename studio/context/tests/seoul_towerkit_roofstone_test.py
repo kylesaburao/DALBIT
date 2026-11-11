@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The shared tower kit's pagoda roof stone (studio/context/seoul_towerkit_roofstone.py) round NEEDLE's 750 band with
-two fins wrapped, its segments from the real eave law (seoul_towerkit_eave.eave_ring). Run from the repo root:
+"""The shared tower kit's pagoda roof stone (studio/context/seoul_towerkit_roofstone.py) round NEEDLE's first roof stone
+with two fins wrapped, its segments from the real eave law (seoul_towerkit_eave.eave_ring). Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_roofstone_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -25,9 +25,13 @@ import seoul_towers_rows as TR  # noqa: E402
 PREFIX = "RoofTest"
 ACCENT = V.accent_metal(V.TOWER_NEEDLE)   # the lifted lip's finish: NEEDLE's accent metal
 TOL = 1e-6              # studs: float agreement
-Z = 750.0               # the stone's underside (NEEDLE's first pagoda band, brief 60 item 7)
+Z = 720.0               # the stone's underside (NEEDLE's first roof stone, its top at brief 60 item 7's 750)
 # NEEDLE's shaft at 750: 520 across, its chamfer 18.6% (15% at the foot to a regular octagon at 3,000); the fins on two
-# main faces, 120 thick, 100 out at the foot and 0 at 2,600 (a straight prism here: the suite reads one height)
+# main faces, 120 thick, 100 out at the foot and 0 at 2,600 (a straight prism here: the suite reads one height), each
+# stopping under the stone and standing again on its top, as NEEDLE's do
+SHORT_FIN_PROJ = 70.0   # a fin 49 out at the stone's top: inside the ring's projection
+SHORT_WRAP = 20.0       # a wrap reaching less far than the ring: past that fin's front only with it
+LOW_FIN_PROJ = 40.0     # a fin 28 out at the stone's top: SHORT_WRAP past it stays inside the ring
 SHAFT_W, SHAFT_CHAMFER = 520.0, 0.186
 FIN_THICK, FIN_PROJ, FIN_TOP = 120.0, 100.0, 2600.0
 FIN_FACES = (0, 4)
@@ -47,14 +51,18 @@ def fresh():
     return rows, SK.Sink(rows, TR.HouseIds(), parent, PREFIX, SR.STREAM_PERSISTENT)
 
 
-def needle(width=SHAFT_W, chamfer=SHAFT_CHAMFER, wrapped=FIN_FACES, proj=None):
-    """The shaft's outline at Z, its fins, and the roof stone wrapping them."""
+def needle(width=SHAFT_W, chamfer=SHAFT_CHAMFER, wrapped=FIN_FACES, proj=None, fin_proj=FIN_PROJ, wrap_proj=None):
+    """The shaft's outline at Z, its fins (the pieces standing on the stone's top), and the roof stone wrapping them."""
     rows, sink = fresh()
     sh = F.chamfered((0.0, 0.0), width, width, chamfer, 0.0)
-    form = F.Form((F.Block(sh, sh, 0.0, FIN_TOP),))
-    fins = [FN.fin(sink, form.faces(0)[k], 0.0, FIN_TOP, FIN_THICK, FIN_PROJ, 0.0) for k in wrapped]
     top = Z + V.ROOF_STONE_T
-    out = RS.roof_stone(sink, sh.points, Z, accent=ACCENT, wraps=[f.footprint(top) for f in fins], proj=proj)
+    form = F.Form((F.Block(sh, sh, 0.0, Z), F.Block(sh, sh, top, FIN_TOP)))
+    for k in wrapped:
+        FN.fin(sink, form.faces(0)[k], 0.0, Z, FIN_THICK, fin_proj, fin_proj * (1.0 - Z / FIN_TOP))
+    fins = [FN.fin(sink, form.faces(1)[k], top, FIN_TOP, FIN_THICK, fin_proj * (1.0 - top / FIN_TOP), 0.0)
+            for k in wrapped]
+    out = RS.roof_stone(sink, sh.points, Z, accent=ACCENT, wraps=[f.footprint(top) for f in fins], proj=proj,
+                        wrap_proj=wrap_proj)
     return rows, sink, sh.points, fins, out
 
 
@@ -118,26 +126,42 @@ def check_corners():
         n, V.ROOF_LIFT, V.ROOF_TIP, bad, span[0], span[1])
 
 
-def check_wraps():
-    """Catches a wrap off its fin by other than the projection, or a gap or overlap between ring and wraps."""
-    rows, _, outline, fins, out = needle()
+def _wrap_case(fin_proj=FIN_PROJ, wrap_proj=None):
+    """One wrap case: (wrap points missing from the eave line, the stone's plan area, the ring and wraps' less the
+    shaft's, overlapping stone parts)."""
+    rows, _, outline, fins, out = needle(fin_proj=fin_proj, wrap_proj=wrap_proj)
     top = Z + V.ROOF_STONE_T
+    wp = V.ROOF_STONE_PROJ if wrap_proj is None else wrap_proj
     sides = [RS.Side.of(outline, i) for i in range(len(outline))]
     line = [p for p, _ in out.eave_line]
     bad = []
     for f in fins:
         w = RS.find_wrap(sides, f.footprint(top))
-        want = RS._wrap_points(sides[w.side], w, V.ROOF_STONE_PROJ, top)
+        want = RS._wrap_points(sides[w.side], w, V.ROOF_STONE_PROJ, wp, top)
         if not all(any(math.dist(p, q) <= TOL for q in line) for p in want):
             bad.append(w)
     body = [i for i in stone_rows(rows, out) if min(c[2] for c in rows.corners(i)) <= Z + TOL]
     got = sum(hull_area(rows.corners(i)) for i in body)
-    want_area = area(line[:-1]) - area(outline) - sum(area(f.footprint(top)) for f in fins)
     parts = rows.decoded()[SR.KEY_PARTS]
     deep = SC.solids([parts[i - 1] for i in body], SR.corners)["offenders"]
-    ok = len(bad) == 0 and abs(got - want_area) <= TOL * len(body) * 100 and deep == []
-    return ok, ("wraps proj round each fin (bad %s); the stone's plan %.3f = ring less shaft and fins %.3f; "
-                "body overlaps %s" % (bad, got, want_area, deep))
+    return bad, got, area(line[:-1]) - area(outline), deep, len(body)
+
+
+def check_wraps():
+    """Catches a wrap off its fin by other than wrap_proj past its front and beside it (the ring's projection by
+    default, a narrower one round a fin inside the ring), the stone not running solid through the fin, a gap or
+    overlap between ring and wraps, and a wrap whose front doesn't pass the ring accepted."""
+    got = []
+    for fin_proj, wrap_proj in ((FIN_PROJ, None), (SHORT_FIN_PROJ, SHORT_WRAP)):
+        bad, plan, want, deep, n = _wrap_case(fin_proj, wrap_proj)
+        got.append(len(bad) == 0 and abs(plan - want) <= TOL * n * 100 and deep == [])
+    try:
+        needle(fin_proj=LOW_FIN_PROJ, wrap_proj=SHORT_WRAP)
+        refused = False
+    except ValueError:
+        refused = True
+    return all(got) and refused, ("wraps round each fin, the stone solid through it, ring and wraps meeting (default, "
+                                  "narrow wrap): %s; a wrap inside the ring refused: %s" % (got, refused))
 
 
 def check_joints_and_limits():
@@ -157,7 +181,7 @@ def check_run():
     """Catches the lift reaching into a wrap (run not shortened) or a wrap wider than its side accepted."""
     _, _, outline, _, out = needle()
     side = RS.Side.of(outline, 0)
-    room = (side.length - FIN_THICK) / 2 - V.ROOF_STONE_PROJ
+    room = (side.length - FIN_THICK) / 2 - V.ROOF_STONE_PROJ   # the wrap's default reach beside the fin
     _, _, _, _, bare = needle(wrapped=())
     try:
         needle(width=NARROW_W, chamfer=NARROW_CHAMFER, wrapped=(0,))
