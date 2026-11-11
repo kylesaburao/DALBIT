@@ -735,3 +735,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     chat, stacking downward there with the same Control and Message rule (item 145). They clear the chat window and
     the Roblox topbar at every size of the screen-size matrix (`docs/ops/ui-loop.md`) and never reach the screen's
     centre column. A layout test checks this at each matrix size.
+150. **Tool jobs, two calls from the spec** (the director, from `docs/detail-notes/61/mech-design.md`, for bug-review's
+    JOB-R1-5 and a spec gap):
+    1. A held step (SIMMER, STEAM, BREW, the pour) ends at its release or its cap, and switching or stowing the tool
+       mid-hold is a release ("Knowing the tool and switching fast is the skill"). The closing Do is graded
+       wherever the tool is, since the hold began with the right tool; the server always ends the hold (holdAt
+       cleared, the cues stopped, LineHooks told).
+    2. The bell: a press with any tool rings it for everyone near, at any time (mech-design "CALL"). It marks a tray
+       called (CallGlow, the heat lamp) only when the player has a matched tray.
