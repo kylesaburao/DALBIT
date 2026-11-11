@@ -218,6 +218,13 @@ show the three stone towers round the drum from the arrival, from above and NEED
   sample bay shows a seal hung this way under a bracketed band.
 - **The terrace's lift stop is 5층 테라스 TERRACE** on all three towers (the user: "5층 테라스 TERRACE"), by answer 67's
   4 m storey rule at the collar top's 67; this replaces answer 104's 3층.
+- **The terrace ledge stops short of the roof** (b3; the director's call): on all three towers the ledge at 67 ends
+  where the stadium roof's underside reaches TERRACE_HEADROOM (40) over it, about 28.4 degrees either side of the drum
+  bearing, so the horseshoe skips a slightly wider drum side; the ends stay clear of the rig columns and the fin.
+- **The collar meets the drum** (b3's design, with b2): a stone joint block closes the crescent between drum and collar
+  from 27.67 to 67, the lintel over the passage through the collar (0 to 26.67, the drum opening's head); the X lattice
+  runs on the visible collar face; the white band at 27 to 30 runs round the collar and bridges to the drum's band
+  unbroken. The tower-ring show runs go from 9 to 3 at the regeneration.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
