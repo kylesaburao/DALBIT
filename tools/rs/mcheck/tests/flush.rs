@@ -30,8 +30,6 @@ const FLUSH_POLL: Duration = Duration::from_millis(50);
 const CALL_MAX: Duration = Duration::from_millis(800);
 /// The shortened flush interval of the waiting tests.
 const SHORT_INTERVAL: Duration = Duration::from_millis(1500);
-/// A second `--when-due` exits within this.
-const QUICK_EXIT: Duration = Duration::from_millis(500);
 
 struct Setup {
     dir: PathBuf,
@@ -328,11 +326,19 @@ fn with_the_server_down_calls_inside_the_interval_are_flushed_at_its_end_by_one_
     }
 }
 
+/// Catches: a second `--when-due` that waits on a lock instead of exiting at once (silently, exit 0) while a waiter
+/// holds the pending lock; a first waiter that lets go of the pending lock before it holds the flush lock; and a waiter
+/// that doesn't flush, once, the event written while it waited. Synchronised on the locks, not on time, so machine load
+/// can't change the path taken: the test holds the flush lock, so the first waiter can't flush at once whatever the
+/// interval and must take the pending lock, and the second must exit while both locks are still held (a second that
+/// waited on either would never exit before the test lets go).
 #[test]
 fn a_second_when_due_exits_at_once_while_one_waits() {
     let s = Setup::new("flush-one-waiter");
     append(&s.root, "a", &[line("a", 1, "2026-11-11T10:00:00.000Z")]);
     s.flush(&[]);
+    let flush_lock = lock::open(&s.lock).unwrap();
+    lock::take(&flush_lock).unwrap();
     let waiter = s
         .mcheck(&["flush", "--when-due"], SHORT_INTERVAL)
         .stdout(Stdio::piped())
@@ -340,15 +346,31 @@ fn a_second_when_due_exits_at_once_while_one_waits() {
         .unwrap();
     let began = Instant::now();
     while !lock::held(&s.pending()) {
-        assert!(began.elapsed() < FLUSH_WAIT, "the first waiter never waited");
+        assert!(
+            began.elapsed() < FLUSH_WAIT,
+            "the first waiter never took the pending lock"
+        );
         thread::sleep(FLUSH_POLL);
     }
+    let mut second = s
+        .mcheck(&["flush", "--when-due"], SHORT_INTERVAL)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
     let began = Instant::now();
-    let second = s.mcheck(&["flush", "--when-due"], SHORT_INTERVAL).output().unwrap();
-    assert!(began.elapsed() < QUICK_EXIT, "{:?}", began.elapsed());
+    while second.try_wait().unwrap().is_none() {
+        assert!(began.elapsed() < FLUSH_WAIT, "the second waiter waited on a lock");
+        thread::sleep(FLUSH_POLL);
+    }
+    let second = second.wait_with_output().unwrap();
     assert_eq!(second.status.code(), Some(WRITTEN_EXIT));
     assert_eq!(stdout(&second), "");
+    assert!(
+        lock::held(&s.pending()),
+        "the first waiter let go of the pending lock early"
+    );
     append(&s.root, "a", &[line("a", 2, "2026-11-11T11:00:00.000Z")]);
+    drop(flush_lock);
     let first = waiter.wait_with_output().unwrap();
     assert!(stdout(&first).contains("\"progress: 1 events, a\""), "{first:?}");
     assert_eq!(s.commits(), 2);
