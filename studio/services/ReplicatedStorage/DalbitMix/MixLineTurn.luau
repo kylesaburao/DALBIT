@@ -8,7 +8,8 @@
 --   advance(line, now, events)         -- begins or cancels a handover and calls the next player; runs after every change
 --   takeDecks(line, id, now, events)   -- the called-up player (with a DJ still on, the incoming one waits)
 --   untake(line, id, now, events)      -- a take the decks refused: the turn (or the incoming one) it began is undone and the player is
---                                         back at the head of the line, called again (MixLineQueue.callNext's CallUp)
+--                                         back at the head of the line with the misses they had, called again with a fresh call
+--                                         window (MixLineQueue.callNext's CallUp)
 --   onAir(line, now, events), offAir(line), fill(line, now, events), count(line, now, events)
 --   leaveDecks(line, id, now, events)  -- the DJ, the guest or the incoming DJ gives up the decks
 --   finish(line, outcome, now, events) -- ends the turn; an incoming DJ becomes the turn
@@ -105,6 +106,7 @@ function MixLineTurn.newTurn(dj: number, now: number): Turn
 		vote = nil,
 		invite = nil,
 		declines = {},
+		misses = 0,
 	}
 end
 
@@ -117,6 +119,7 @@ function MixLineTurn.takeDecks(line: Line, id: number, now: number, events: { Ev
 	else
 		MixLineQueue.dequeue(line, id)
 		local turn = MixLineTurn.newTurn(id, now)
+		turn.misses = entry.misses
 		local outgoing = line.turn
 		if outgoing == nil then
 			line.turn = turn
@@ -129,15 +132,16 @@ end
 
 function MixLineTurn.untake(line: Line, id: number, now: number, events: { Event })
 	local t, incoming = line.turn, line.incoming
+	local undone: Turn
 	if incoming ~= nil and incoming.dj == id then
-		line.incoming = nil
+		undone, line.incoming = incoming, nil
 	elseif t ~= nil and t.dj == id then
-		line.turn = nil
+		undone, line.turn = t, nil
 	else
 		refuse(events, id, Refusal.NotDj)
 		return
 	end
-	local entry: MixLineData.Entry = { id = id, misses = 0, calledAt = nil, outSince = nil }
+	local entry: MixLineData.Entry = { id = id, misses = undone.misses, calledAt = nil, outSince = nil }
 	if not line.hall[id] then
 		entry.outSince = now
 	end

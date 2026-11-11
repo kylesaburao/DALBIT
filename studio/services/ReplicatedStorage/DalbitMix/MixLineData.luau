@@ -50,6 +50,7 @@ export type Turn = {
 	vote: Vote?,
 	invite: Invite?,
 	declines: { [string]: number },
+	misses: number, -- the call-ups the DJ missed in the line before this take, kept if the decks refuse it (MixLineTurn.untake)
 }
 export type Vote = {
 	turn: Turn,

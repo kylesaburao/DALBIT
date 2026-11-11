@@ -11,7 +11,8 @@
 --   ends a DJ or guest turn), setInHall(line, id, inHall, now) (every player in the hall, line or not; a waiting entry out of the
 --   hall for MixConfig.Line.OutOfHallSeconds is dropped, a called-up one is not), tick(line, now), placeOf(line, id), placeText(line, id)
 --   (YOU ARE 3RD), stateOf(line, id) (a MixNames.LineState name, nil for a stranger), djOf(line), guestOf(line).
--- The decks: takeDecks(line, id, now), untake(line, id, now) (a take the decks refused: back at the head of the line, called again),
+-- The decks: takeDecks(line, id, now), untake(line, id, now) (a take the decks refused: back at the head of the line with the
+--   misses they had, called again with a fresh call window),
 --   onAir(line, now), offAir(line), fill(line, now), leaveDecks(line, id, now),
 --   remove(line, now, bar) (staff), setLongestTrack(line, seconds or nil), capSeconds(line). See MixLineTurn.
 -- Back to back: invite(line, host, guest, now, may), accept(line, guest, now), decline(line, guest). `may` is whether the guest may
