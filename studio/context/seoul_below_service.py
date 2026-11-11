@@ -8,8 +8,10 @@ Each is found by a search on gallery A's frame (s along its axis, t to its side)
   slot, its door on a short wall;
 - the north-east service stair: a back-of-house switchback whose head is on the plaza (s1's), outside the drum, the
   district's SETBACK off every tower's footprint and a kerb off any tower gallery's, its head with s1's pavilion round
-  it (SITE_HEAD_MARGIN) clear of every public exit's paved band (exit_bands), reached from A at L1 by a passage; its
-  head's door on the edge its top flight arrives at, across that flight;
+  it (SITE_HEAD_MARGIN) clear of every public exit's paved band (exit_bands), reached from A at L1 by a passage
+  (straight out from A's wall, or where blocks stand in its way three legs round them: out from A just past the
+  blocks' end along A, along A just past their far side, then on to the well; _ne_passage); its head's door on the
+  edge its top flight arrives at, across that flight;
 - the dock (answer 47, 78): a hall whose truck ramp runs on along A's right normal (+u, plan south) up to the yard,
   the hall, the ramp and the goods lift the SETBACK off every tower's footprint (the ramp, yard and road move, never
   NEEDLE), the ramp and the goods lift's plaza head on the plaza. The hall abuts A when it can; else a WIDE passage
@@ -46,6 +48,8 @@ T_MAX = 400     # why: the farthest a passage runs out from gallery A (past a do
 # corner, 59 clear of NEEDLE's collar-at-drum footprint and inside T_MAX; ne_service searches out from A only where
 # it doesn't fit
 NE_SERVICE_AT = (1840.0, 150.0)
+NE_PASSAGE = "North-east service passage"   # its corridor's name; " leg 1" to " leg 3" when it bends (_ne_passage)
+TOWER_HIT = "a tower's footprint"   # _ne_meets' name for a tower footprint a passage leg crosses (not a block)
 
 
 def _a_limit(L):
@@ -83,15 +87,17 @@ def show_control(L):
 def ne_service(L):
     """The north-east service stair (the module docstring): at NE_SERVICE_AT when it fits there (_ne_fits: its head on
     the plaza, SETBACK off the towers and GALLERY_GAP off their galleries, its head and s1's pavilion round it clear of
-    the exits' bands, its passage from A clear and within T_MAX of it); else the nearest place out from A (then along
-    it) that fits. Raises when neither does."""
+    the exits' bands, its passage from A clear (_ne_passage) and its inner wall within T_MAX of A, measured square out
+    from A's axis whatever the passage's route); else the nearest place out from A (then along it) that fits. Raises
+    when neither does."""
     k = _ne_frame(L)
     at_s, at_t = _ne_preferred(L, k)
     why = _ne_fits(L, k, at_s, at_t)
     if why is None:
+        legs = _ne_passage(L, k, at_s, at_t)[0]
         L.notes.append(f"north-east service stair at its preferred head corner {NE_SERVICE_AT} (s {at_s:.1f}, t "
-                       f"{at_t:.1f} on A's frame)")
-        _build_ne(L, k["g"], k["side"], at_s, at_t, at_t + 2 * BOH + L.RWT, k["run"])
+                       f"{at_t:.1f} on A's frame), its passage in {len(legs)} leg(s)")
+        _build_ne(L, k["g"], k["side"], at_s, at_t, at_t + 2 * BOH + L.RWT, k["run"], legs)
         return
     print(f"WARN seoul_below_service: the north-east service stair doesn't fit at its preferred head corner "
           f"{NE_SERVICE_AT} ({why}): searching out from A")
@@ -102,7 +108,8 @@ def ne_service(L):
             if s_near + BOH > k["top"]:
                 break
             if _ne_fits(L, k, s_near, t_in) is None:
-                _build_ne(L, k["g"], k["side"], s_near, t_in, t_in + 2 * BOH + L.RWT, k["run"])
+                legs = _ne_passage(L, k, s_near, t_in)[0]
+                _build_ne(L, k["g"], k["side"], s_near, t_in, t_in + 2 * BOH + L.RWT, k["run"], legs)
                 return
     raise ValueError(f"seoul_below_service: the north-east service stair fits neither at its preferred head corner "
                      f"{NE_SERVICE_AT} ({why}) nor anywhere out from A within T_MAX {T_MAX}: on the plaza, SETBACK "
@@ -112,11 +119,20 @@ def ne_service(L):
 
 def _ne_frame(L):
     """What every north-east stair placement reads: gallery A, its side, the gallery wall's offset, the stair's run and
-    top flight's run, how far along A it may reach, the blocks it keeps off and the exits' bands."""
+    top flight's run, how far along A it may reach, the blocks it keeps off (and their extents on A's frame,
+    _frame_extent) and the exits' bands."""
     g = L.gallery["A"]
+    blk = blocks(L, "L1", skip=(g["name"],)) + l12_reserve(L)
     return dict(g=g, side=NE_SERVICE["side"], wall_t=g["width"] / 2 + L.WT, run=2 * BOH + (N_LOW - 1) * STAIR_TREAD,
                 run2=switchback_runs(L.H["L1"], L.O["plaza_floor"], N_LOW)[4],   # the top flight's (_build_ne's)
-                top=_a_limit(L) - BOH, blk=blocks(L, "L1", skip=(g["name"],)) + l12_reserve(L), bands=exit_bands(L))
+                top=_a_limit(L) - BOH, blk=blk, ext=[_frame_extent(g, NE_SERVICE["side"], n, q) for n, q in blk],
+                bands=exit_bands(L))
+
+
+def _frame_extent(g, side, name, poly):
+    """A block's extent on gallery g's frame: (name, least s, most s along it, most t out from it on side)."""
+    pts = [project(q, g["o"], g["yaw"]) for q in poly]
+    return name, min(p[0] for p in pts), max(p[0] for p in pts), max(side * p[1] for p in pts)
 
 
 def _ne_head_at(L, k, s_near, t_in):
@@ -161,11 +177,79 @@ def _ne_fits(L, k, s_near, t_in):
         return f"within GALLERY_GAP {GALLERY_GAP} of a tower's gallery"
     if exits_under(k["bands"], _ne_head_at(L, k, s_near, t_in), SITE_HEAD_MARGIN - 1e-6):
         return f"its head within SITE_HEAD_MARGIN {SITE_HEAD_MARGIN} of an exit's band"
-    pas = frame_rect(g, s_p - BOH / 2 - L.WT, s_p + BOH / 2 + L.WT, side * k["wall_t"], side * (t_in - RWT))
-    if not towers_clear(L, pas, 0.0):
-        return "its passage from A crosses a tower's footprint"
-    hit = clear(env, k["blk"]) + clear(pas, k["blk"])
-    return None if not hit else f"it or its passage meets {hit[:3]}"
+    hit = clear(env, k["blk"])
+    if hit:
+        return f"it meets {hit[:3]}"
+    return _ne_passage(L, k, s_near, t_in)[1]
+
+
+def _ne_leg_rect(k, s0, s1, t0, t1):
+    """A passage leg's outline with its walls on A's frame: s0..s1 along A by t0..t1 out from it (on k's side)."""
+    return frame_rect(k["g"], min(s0, s1), max(s0, s1), k["side"] * t0, k["side"] * t1)
+
+
+def _ne_meets(L, k, poly):
+    """The blocks a passage leg meets, with TOWER_HIT when it crosses a tower's footprint (empty when it's clear)."""
+    return clear(poly, k["blk"]) + ([] if towers_clear(L, poly, 0.0) else [TOWER_HIT])
+
+
+def _ne_reach(k, names):
+    """How far out from A (t on k's side) the named blocks reach."""
+    return max(far for n, _, _, far in k["ext"] if n in names)
+
+
+def _ne_along(s1, s_p, h):
+    """The leg along A's record ends: from h behind the leg out from A (at s1) to h past the last leg (at s_p)."""
+    d = 1.0 if s_p > s1 else -1.0
+    return s1 - d * h, s_p + d * h
+
+
+def _ne_passage(L, k, s_near, t_in):
+    """(legs, None) for the north-east stair's passage from A's wall to its well wall's outer face on the near
+    flight's axis s_p, as plan point pairs [(a, b)]; (None, why) when no route is clear of the blocks and outside the
+    towers' footprints. Straight out from A where that is clear; else three BOH legs round the blocks it meets: out
+    from A at s1, along A at tk (its middle line), then on to the well at s_p. The legs out from A and on to the well
+    end open on the leg along A's wall faces. s1 stands h (a leg's half width with its walls) past the end along A of
+    some block, nearest s_p first, where the leg out from A is clear; tk is h past the far side of the blocks the
+    straight passage meets, raised past each block the leg along A then meets (_ne_knee)."""
+    g, side, h = k["g"], k["side"], BOH / 2 + L.WT
+    s_p, t_end = s_near + BOH / 2, t_in - L.RWT
+
+    def P(s, t):
+        return at(g["o"], g["yaw"], s, side * t)
+
+    hit = _ne_meets(L, k, _ne_leg_rect(k, s_p - h, s_p + h, k["wall_t"], t_end))
+    if not hit:
+        return [(P(s_p, k["wall_t"]), P(s_p, t_end))], None
+    if TOWER_HIT in hit:
+        return None, f"its passage from A meets {hit[:3]}"
+    tk0 = _ne_reach(k, hit) + h
+    starts = sorted({e + d for _, s0, s1, _ in k["ext"] for e in (s0, s1) for d in (-h, h)
+                     if BOH <= e + d <= k["top"] and abs(e + d - s_p) >= 2 * h}, key=lambda s: abs(s - s_p))
+    for s1 in starts:
+        tk = _ne_knee(L, k, s1, s_p, tk0, t_end)
+        if tk is None or _ne_meets(L, k, _ne_leg_rect(k, s1 - h, s1 + h, k["wall_t"], tk - h)) or \
+                _ne_meets(L, k, _ne_leg_rect(k, s_p - h, s_p + h, tk + h, t_end)):
+            continue
+        a2, b2 = _ne_along(s1, s_p, h)
+        return [(P(s1, k["wall_t"]), P(s1, tk - h)), (P(a2, tk), P(b2, tk)), (P(s_p, tk + h), P(s_p, t_end))], None
+    return None, f"its passage from A meets {hit[:3]}, and no three-leg route round them is clear"
+
+
+def _ne_knee(L, k, s1, s_p, tk, t_end):
+    """The leg along A's middle line out from A (tk) for legs at s1 and s_p: from tk, raised past the far side of each
+    block it meets by its half width with its walls until it is clear; None when it meets a tower's footprint or leaves
+    no room for the last leg."""
+    h = BOH / 2 + L.WT
+    a, b = _ne_along(s1, s_p, h)
+    while tk + h < t_end:
+        hit = _ne_meets(L, k, _ne_leg_rect(k, a, b, tk - h, tk + h))
+        if not hit:
+            return tk
+        if TOWER_HIT in hit:
+            return None
+        tk = _ne_reach(k, hit) + h
+    return None
 
 
 def _ne_head(L, g, side, s_far, top_s, t_in, t_out):
@@ -174,7 +258,8 @@ def _ne_head(L, g, side, s_far, top_s, t_in, t_out):
     return frame_rect(g, top_s, s_far + L.RWT, side * (t_in - L.RWT), side * (t_out + L.RWT))
 
 
-def _build_ne(L, g, side, s_near, t_in, t_out, run):
+def _build_ne(L, g, side, s_near, t_in, t_out, run, legs):
+    """The north-east stair at s_near, t_in on A's frame, its head and its passage along legs (_ne_passage's)."""
     O, H = L.O, L.H
     s_far = s_near + run
     st, k = switchback(L, "North-east service stair", g, side, s_far, -1, t_in, t_out, H["L1"], O["plaza_floor"], BOH,
@@ -190,18 +275,27 @@ def _build_ne(L, g, side, s_near, t_in, t_out, run):
                         walls_in=True, **{HEAD_DOOR: door_face(L.ctx.yaw(g["yaw"] + 180.0)), HEAD_DOOR_LINE: line}))
     L.solids.append((st["name"], grow(box_poly(st["well"]), L.RWT), H["L1Slab"], O["plaza_floor"], "stair"))
     s_p = k["s_near"] + BOH / 2
-    a = k["P"](s_p, g["width"] / 2 + L.WT)
-    b = k["P"](s_p, t_in - L.RWT)          # on the well wall's outer face: the well's opening carries it in
-    pas = corridor(L, "North-east service passage", a, b, BOH, "L1", "aisle")
-    open_corridor(g, a, BOH, pas["name"])
-    open_corridor(pas, a, BOH, g["name"])
-    patch(L, a, pas["yaw"], BOH, 2 * L.WT, "L1", g["name"], pas["name"])
+    b = legs[-1][1]                         # on the well wall's outer face: the well's opening carries it in
+    cors = [corridor(L, NE_PASSAGE if len(legs) == 1 else f"{NE_PASSAGE} leg {i + 1}", p, q, BOH, "L1", "aisle")
+            for i, (p, q) in enumerate(legs)]
+    _butt(L, g, cors[0], legs[0][0])
+    if len(cors) == 3:                      # the legs out from A and on to the well end open on the middle leg's walls
+        _butt(L, cors[1], cors[0], legs[0][1])
+        _butt(L, cors[1], cors[2], legs[2][0])
+    pas = cors[-1]
     open_corridor(pas, b, BOH, st["name"])
     patch(L, b, pas["yaw"], BOH, 2 * L.RWT, "L1", pas["name"], st["name"])
     well["openings"] = [dict(side="v-" if side > 0 else "v+", s=project(b, well["c"], well["yaw"])[0], width=BOH,
                              z=H["L1"], height=DOOR_H)]
     L.floors.append((f"{st['name']} foot", rect_poly(k["P"](s_p, t_in + BOH / 2), g["yaw"], BOH, BOH), "L1", "aisle"))
     L.arrivals.append((f"{st['name']} foot", k["P"](s_p, t_in + BOH / 2), "L1", "aisle"))
+
+
+def _butt(L, wall, end, p):
+    """Corridor end's open end at p on corridor wall's wall face: an opening in each and the floor through the wall."""
+    open_corridor(wall, p, BOH, end["name"])
+    open_corridor(end, p, BOH, wall["name"])
+    patch(L, p, end["yaw"], BOH, 2 * L.WT, "L1", wall["name"], end["name"])
 
 
 # ---- the dock, its ramp and the goods lift --------------------------------------------------------------------------
