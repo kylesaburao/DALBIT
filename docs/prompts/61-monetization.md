@@ -691,3 +691,18 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     Applied by the director under the same rule: a control keeps its height while it is up. The ON SHIFT pill
     reserves its goal row for the whole shift (the row empty when there is no goal), and the DJ line's strip row
     keeps its place when no DJ is on the decks (drawn empty), so a goal's completion or a skip never moves the cards.
+146. **Venue DJ design round, batch 1** (the user, 2026-11-11; the questions are `docs/detail-notes/61/venue-dj-prep.md`
+    section 5):
+    1. Lights through a mix: **at the bass swap**. The lights follow the deck carrying the bassline and change on the
+       next bar after the DJ brings the new bass in, however the DJ blends. No show-data regeneration; the on-air
+       source and rig seams stay out of the fingerprint list (director-1 agreed, and agreed item 60's "louder" means
+       the bassline).
+    2. Order: **HANMADANG first**, then ECLIPSE. HANMADANG's work starts from main after b3's lowered rig columns and
+       the towerfix2 regeneration land (director-1 says when).
+    3. ECLIPSE event night: **the player finishes their turn**, then the guest DJs take over; the line waits until the
+       event ends.
+    4. ECLIPSE's current deck buttons (NEXT, SKIP, the pads, HYPE): **retired**; the cheer comes from good blends and
+       the drops from each song's own show.
+    director-1's standing points: the analyzer is a runtime wire, not a Build change; ECLIPSE's rig slice runs
+    eclipse_proofs and rave_golden by hand before landing; flash caps at up to 12% fast tempo are checked in the
+    build's tests.
