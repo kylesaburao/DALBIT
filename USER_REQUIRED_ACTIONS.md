@@ -43,6 +43,9 @@ Brief 61 (monetization), everything at once (the user: one request when every ba
    - FLOAT / 199 / A dance that drifts as if weightless.
 3. **Animations**: `ServerStorage.DalbitAnims.premium` in MOONLIGHT (repo `studio/anim/out/premium`). Save each to Roblox
    under its own name (SkyStep, Float, FireworkCheers) under the DALBIT group.
+   Also `ServerStorage.DalbitAnims.work` (repo `studio/anim/out/work`, main ce11e5fa0): WorkShake and WorkPoint, the
+   job tools' two gestures (brief 61 item 104). Save each under its own name and send the director both ids; until then
+   each gesture is skipped.
 4. **Cosmetic meshes and textures** (mb3, main 3ea3fb607): 265 files, 95 meshes (.fbx) and 170 images (.png), in 13
    folders under `/Users/kyle/Documents/MOONLIGHT/uploads/`, in this order: cosmetics-vip, cosmetics-premium,
    cosmetics-shop-chopsticks, -shop-cup, -shop-tongs, -shop-plate, -shop-pin, -shop-neck, -shop-head, -shop-face,
