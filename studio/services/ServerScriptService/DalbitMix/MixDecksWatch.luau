@@ -9,7 +9,9 @@
 --                               deps.onFilled nor deps.onLouder is called). Otherwise: a Blend or Cut event is told to the owners of both decks (the pair, B2B
 --                               included), starts a HYPE on CLEAN, and calls deps.onRated(deck, rating, owners) (MixLine pays
 --                               the JOB), once per loaded song: a blend into a deck whose load (its load serial) a rated blend
---                               already went into or out of is a re-blend and none of this happens; a change of the louder deck calls deps.onLouder; Silence.FillSeconds of summed level under
+--                               already went into or out of is a re-blend and none of this happens; a change of the louder deck
+--                               that holds Judge.HoldSeconds (at once from none) calls deps.onLouder; Silence.FillSeconds of
+--                               summed level under
 --                               Silence.Audible (after a DJ's PAUSE left the hall silent, Silence.PauseGraceSeconds from the
 --                               pause at the earliest; an audible sample or a fill ends that grace) loads Env.nextTrack onto the
 --                               stopped or quieter deck, plays it with its strip flat
@@ -191,6 +193,7 @@ local function fill<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [str
 	core.armed[id], core.loadAgainUntil[id] = nil, nil
 	-- the fill is the louder deck from its start, so a turn the fill ends holds it (and is released at its end)
 	core.louder = id
+	core.louderNext, core.louderSince = nil, nil
 	if core.houseHeld then
 		-- nobody's song: the house holds the fill, and the hand-back fade starts again toward it
 		core.heldDeck = id
@@ -220,6 +223,26 @@ local function watchSilence<P>(core: Core<P>, deps: Deps<P>, now: number, levels
 	end
 end
 
+-- the louder deck changes once the levels have read the new one for Judge.HoldSeconds (at once from none), so a level wobbling
+-- at Silence.Audible through a moving crossfader does not flip it
+local function watchLouder<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [string]: MixJudge.DeckLevels })
+	local reading: MixNames.DeckId? = MixJudge.louderOf(levels[Deck.A].level, levels[Deck.B].level)
+	if reading == core.louder then
+		core.louderNext, core.louderSince = nil, nil
+		return
+	end
+	if core.louderSince == nil or reading ~= core.louderNext then
+		core.louderNext, core.louderSince = reading, now
+	end
+	local since = core.louderSince :: number
+	if core.louder ~= nil and now - since < MixConfig.Judge.HoldSeconds then
+		return
+	end
+	core.louder = reading
+	core.louderNext, core.louderSince = nil, nil
+	deps.onLouder(reading)
+end
+
 local function judgeAndWatch<P>(core: Core<P>, deps: Deps<P>, now: number)
 	local sample, levels = sampleOf(core, now)
 	local step: (MixJudge.Judge, MixJudge.Sample) -> MixJudge.Event? = if deps.step ~= nil
@@ -229,11 +252,7 @@ local function judgeAndWatch<P>(core: Core<P>, deps: Deps<P>, now: number)
 	if event ~= nil then
 		rated(core, deps, event)
 	end
-	local louder: MixNames.DeckId? = MixJudge.louderOf(levels[Deck.A].level, levels[Deck.B].level)
-	if louder ~= core.louder then
-		core.louder = louder
-		deps.onLouder(louder)
-	end
+	watchLouder(core, deps, now, levels)
 	watchSilence(core, deps, now, levels)
 end
 

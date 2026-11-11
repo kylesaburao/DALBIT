@@ -30,6 +30,8 @@ type Rig = {
 	releases: { number },
 	zone: Zone,
 	louder: string?, -- the louder deck as MixDecks last called onLouder
+	louderCalls: number, -- how many times MixDecks called onLouder
+	rated: { string }, -- each rating MixDecks reported, as deck .. rating
 	people: { [number]: P },
 	fillKey: { key: string },
 	houseStarted: number, -- seconds the house track had played when the hall was handed over
@@ -65,7 +67,10 @@ local HOUSE_KEY, QUIET_INTRO_KEY = "MusicDj", "DjAfterhours"
 local HOUSE_STARTED = 60 -- seconds the house track had played when the hall was handed over
 local OFF_PHASE = MixConfig.Judge.SampleSeconds * 1.2 -- a tick step off the analysis's knots
 local LINE_TICK = 1 -- seconds between the line's own ticks, as Mix.server runs them
-local UNTIL_QUIET_SECONDS = 120 -- a bound on waiting for a filtered loop to dip under Silence.Audible: two minutes of the track
+-- the probe's crossfade: from deck A to deck B in 1/16 steps every half second
+local CROSSFADE_STEPS, CROSSFADE_STEP_SECONDS = 16, 0.5
+-- a bound on waiting for the louder deck to read none once both decks are shut: the louder deck's hold, well inside the fill's wait
+local UNTIL_QUIET_SECONDS = MixConfig.Judge.HoldSeconds * 2
 -- a DJ's PAUSE silences the hall: the house fills after the silence rule's own wait and the pause's grace, whichever is longer
 local PAUSE_FILL = math.max(MixConfig.Silence.FillSeconds, MixConfig.Silence.PauseGraceSeconds)
 
@@ -108,6 +113,8 @@ local function newRig(): Rig
 		releases = {},
 		zone = { handed = false, pendingEnd = nil, fired = {}, silent = false },
 		louder = nil,
+		louderCalls = 0,
+		rated = {},
 		people = { [DJ] = { UserId = DJ }, [NEXT] = { UserId = NEXT }, [GUEST] = { UserId = GUEST } },
 		fillKey = { key = QUIET_INTRO_KEY },
 		houseStarted = HOUSE_STARTED,
@@ -168,9 +175,12 @@ local function newRig(): Rig
 	}
 	local real = MixDecks.new({
 		env = env,
-		onRated = function() end,
+		onRated = function(deck, rating)
+			table.insert(rig.rated, deck .. rating)
+		end,
 		onLouder = function(deck)
 			rig.louder = deck
+			rig.louderCalls += 1
 			lineOf(rig).onLouder(deck)
 		end,
 		onFilled = function(deck)
@@ -505,8 +515,8 @@ test(
 		send(rig, DJ, {
 			[Field.Verb] = Verb.Channel,
 			[Field.Deck] = Deck.A,
-			[Field.Control] = Control.Filter,
-			[Field.Value] = 0.1,
+			[Field.Control] = Control.Fader,
+			[Field.Value] = 0,
 		})
 		send(rig, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = MixDecksFade.crossfaderToward(Deck.A) })
 		press(rig, DJ, Verb.Loop4, Deck.A)
@@ -515,7 +525,8 @@ test(
 			run(rig, OFF_PHASE)
 			waited += OFF_PHASE
 		end
-		expect(rig.louder == nil, "no deck went under Silence.Audible within " .. UNTIL_QUIET_SECONDS .. " s")
+		expect(rig.louder == nil, "the louder deck did not read none within " .. UNTIL_QUIET_SECONDS .. " s")
+		expect(#rig.filled == 0, "the house filled before the DJ left")
 		expect(playing(rig, Deck.A) == true, "deck A is not playing")
 		lineOf(rig).leaveDecks(DJ)
 		expect(#rig.releases == 1 and rig.releases[1] > rig.clock.now + LINE_TICK, "the house was released at once")
@@ -596,6 +607,36 @@ test(
 		run(rig, PAUSE_FILL + LINE_TICK)
 		expect(#rig.filled == 1, "the next DJ's pause was not filled once")
 		expect(table.find(rig.unseated, NEXT .. ":Left") == nil, "the next DJ's turn ended at its first fill")
+	end
+)
+
+test(
+	"one gradual crossfade between two decks of the same track changes the louder deck once and rates at most one blend (the louder deck and the judge flapped at Silence.Audible every few ticks)",
+	function()
+		local rig = soloOnAir()
+		send(rig, DJ, {
+			[Field.Verb] = Verb.Load,
+			[Field.Deck] = Deck.B,
+			[Field.Track] = HOUSE_KEY,
+			[Field.At] = rig.clock.now,
+		})
+		run(rig, OFF_PHASE)
+		press(rig, DJ, Verb.Play, Deck.B)
+		run(rig, OFF_PHASE)
+		local before, ratedBefore = rig.louderCalls, #rig.rated
+		local steps = CROSSFADE_STEPS
+		for step = 1, steps do
+			send(rig, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = step / steps })
+			run(rig, CROSSFADE_STEP_SECONDS)
+		end
+		run(rig, MixConfig.Judge.HoldSeconds * 2)
+		local changes = rig.louderCalls - before
+		expect(changes <= 1, "the louder deck changed " .. changes .. " times in one crossfade")
+		expect(rig.louder == Deck.B, "deck B is not the louder deck at the crossfade's end")
+		expect(
+			#rig.rated - ratedBefore <= 1,
+			"one crossfade was rated " .. (#rig.rated - ratedBefore) .. " times: " .. table.concat(rig.rated, ", ")
+		)
 	end
 )
 
