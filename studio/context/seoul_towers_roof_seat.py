@@ -841,3 +841,9 @@ def add(ctx, rows, towers, roof=None):
 def checks(ctx, tables, roof=None, sources=None):
     import seoul_towers_roof_seat_checks as RSC   # lazily: it imports this module at its top level
     return RSC.checks(ctx, tables, roof, sources) + check_shoe_fronts(ctx, roof)
+
+
+def face_cuts(ctx):
+    """STUB (drop on rebase): the roof seat's shoes on the towers' faces, {tower_key: [(a, b, z0, z1)]} (b2's export);
+    none yet."""
+    return {}
