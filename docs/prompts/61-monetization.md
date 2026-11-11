@@ -752,6 +752,13 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        measured from the real button rect, not estimated: the rail moves up or into its two columns until it clears.
     3. The rail's discs keep at least 8 px between them at every matrix size (metric 6); where one column can't, it
        takes two.
+    The director's answers for parts 2 and 3: a new Kit.Display.TargetSpacing = 8 (device px between adjacent touch
+    targets at any HUD scale, in Kit.DisplaySpacing; it lands after director-1's hold ends). On a touch phone the
+    measured jump button (25 to 95 px from the right edge) leaves 3 discs per column above it, so the rail takes 3
+    columns (3, 3, 2) on 844 x 390 and 667 x 375; 1280 x 600 and 1000 x 585 take 2 columns; larger sizes keep 1. Every
+    disc client passes touch and the real HUD scale so all discs agree on one layout (Settings, PhotoCamera,
+    EmoteWheel, MoonPanel and MoonLayout, MixPanel.client, the club's DanceHudView, DalbitFood's AwayTimer, the STAFF
+    disc through the sky's PanelFrame), none of them show data.
 152. **DJ rulings for g2-srv2** (the director, from dj-workflow.md; each the recommended option):
     1. CUE on a playing deck pauses it and starts the 30 s pause grace too, as a DJ-made silence.
     2. One rating per load also spends the outgoing deck's load, so blending back into the handed house track never
