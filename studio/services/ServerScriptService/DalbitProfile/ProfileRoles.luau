@@ -2,7 +2,8 @@
 -- ProfileRoles: the profile's side of player shifts (brief 61 items 34, 35, 43 and 44): the pay for a shift's events, the
 -- role ladders' rank-ups, the role locks, and what ProfileApi.read reports of them. The shift server (DalbitWork) fires
 -- ServerStorage.DalbitWork.Shift (Kit.Profile.Hooks.Shift) with (player, kind, arg), kind a WorkNames.ShiftEvent: ClockIn
--- (arg the roster role), Job (arg the stat name or nil), ClockOut. Each is checked here before a rule sees it.
+-- (arg the roster role), Job (arg the stat name or nil), ClockOut (arg nil, or a WorkNames.ClockOutWhy: Completed pays SHIFT
+-- whatever the shift's length and jobs, Forfeit pays none; ProfileShift.How). Each is checked here before a rule sees it.
 --
 --   ProfileRoles.new(d) -> Roles         d: Deps; the parts that need no server function (made before ProfileApi binds)
 --   roles.usable(v, staff) -> { string } the roster roles the profile may work: free ones, opened locks, held passes, roles
@@ -33,7 +34,7 @@ export type Rules = {
 	view: (session: any, R: Resolved) -> any,
 	clockIn: (session: any, role: string, now: number) -> (boolean, any?),
 	job: (session: any, ev: any, now: number, R: Resolved) -> (boolean, any),
-	clockOut: (session: any, now: number, R: Resolved) -> (boolean, any),
+	clockOut: (session: any, now: number, R: Resolved, how: string?) -> (boolean, any),
 	record: (session: any, kind: string, fields: { [string]: any }, id: string?) -> (boolean, any),
 }
 export type Resolved = { [string]: any } -- ProfileRules.new's resolved values
@@ -80,7 +81,13 @@ local Kind = ProfileKinds.Kind
 local QUIET = table.freeze({
 	[ProfileShift.Why.Short] = true,
 	[ProfileShift.Why.Jobs] = true,
+	[ProfileShift.Why.Forfeit] = true,
 	[ProfileLocks.Why.Owned] = true,
+})
+-- a ClockOut event's reason (WorkNames.ClockOutWhy) as the shift rule's (ProfileShift.How)
+local HOW = table.freeze({
+	[WorkNames.ClockOutWhy.Completed] = ProfileShift.How.Completed,
+	[WorkNames.ClockOutWhy.Forfeit] = ProfileShift.How.Forfeit,
 })
 -- the reason an UnlockRole of a STAFF member is refused: they work every role already
 ProfileRoles.Why = table.freeze({ Staff = "staff" })
@@ -131,11 +138,11 @@ function ProfileRoles.new(d: Deps): Roles
 		return Rules.view(s.session, R).shifts[role] or 0
 	end
 
-	local function clockOut(player: Player, s: ProfileState.State, grant: Grant)
+	local function clockOut(player: Player, s: ProfileState.State, grant: Grant, how: string?)
 		local shift = s.session.memory.shift
 		local role = if shift ~= nil then shift.role else nil
 		local before = if role ~= nil then shiftsIn(s, role) else 0
-		local ok, e = Rules.clockOut(s.session, d.now(), R)
+		local ok, e = Rules.clockOut(s.session, d.now(), R, how)
 		if not ok then
 			refused("ClockOut", player, e)
 			return
@@ -168,7 +175,14 @@ function ProfileRoles.new(d: Deps): Roles
 				refused("Job", player, e)
 			end
 		elseif kind == Shift.ClockOut then
-			clockOut(player, s, st.grant)
+			local how = if type(arg) == "string" then HOW[arg] else nil
+			if arg ~= nil and how == nil then
+				d.say(
+					"shift:why",
+					"DalbitProfile.ProfileRoles: a ClockOut reason it does not know ends as a plain clock-out"
+				)
+			end
+			clockOut(player, s, st.grant, how)
 		else
 			d.say(
 				"shift:kind",

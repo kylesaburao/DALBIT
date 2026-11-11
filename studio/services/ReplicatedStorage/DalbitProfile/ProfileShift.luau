@@ -10,8 +10,11 @@
 --     deps.view(session, R)           the session's merged view
 --     deps.stat(view, name)           a stat of a view
 --   shift.clockIn(session, role, now) -> (boolean, reason?)
---   shift.job(session, ev, now, R) / shift.clockOut(session, now, R) -> (true, entry) or (false, reason)
--- Reasons: ProfileShift.Why, Shift (clocked in already, or not clocked in), Stat, Short, Jobs. Types: Deps, Shift.
+--   shift.job(session, ev, now, R) / shift.clockOut(session, now, R, how?) -> (true, entry) or (false, reason)
+--     how (ProfileShift.How, nil for a plain clock-out): Completed (a player DJ's completed turn, brief 61 item 78) pays
+--     SHIFT and saves the role's shift whatever its length and jobs; Forfeit (a turn voted off or removed) ends the shift
+--     with no SHIFT (reason Forfeit)
+-- Reasons: ProfileShift.Why, Shift (clocked in already, or not clocked in), Stat, Short, Jobs, Forfeit. Types: Deps, Shift.
 -- FirstShift's lower bar holds only for a session whose stored profile is known (loaded) and shows no saved shift in any
 -- role: a session whose load failed sees a blank profile, so it is held to the normal bar.
 -- Owner: ProfileRules (re-exports clockIn, job and clockOut). Values: Kit.Profile (through R). Offline test:
@@ -25,7 +28,8 @@ local ProfileShift = {}
 local KIND = ProfileKinds.Kind
 -- seconds in a minute: Kit.Profile.Shift.MinMinutes against os.time's seconds
 ProfileShift.Time = table.freeze({ SecondsPerMinute = 60 })
-ProfileShift.Why = table.freeze({ Shift = "shift", Stat = "stat", Short = "short", Jobs = "jobs" })
+ProfileShift.Why = table.freeze({ Shift = "shift", Stat = "stat", Short = "short", Jobs = "jobs", Forfeit = "forfeit" })
+ProfileShift.How = table.freeze({ Completed = "completed", Forfeit = "forfeit" })
 local Why = ProfileShift.Why
 
 type Memory = { role: string, start: number, jobs: number }
@@ -39,7 +43,7 @@ export type Deps = {
 export type Shift = {
 	clockIn: (session: any, role: string, now: number) -> (boolean, any?),
 	job: (session: any, ev: any, now: number, R: any) -> (boolean, any),
-	clockOut: (session: any, now: number, R: any) -> (boolean, any),
+	clockOut: (session: any, now: number, R: any, how: string?) -> (boolean, any),
 }
 
 function ProfileShift.new(deps: Deps): Shift
@@ -73,22 +77,27 @@ function ProfileShift.new(deps: Deps): Shift
 	end
 
 	-- clocking out (or the idle clock-out): SHIFT (decision 18) when clocked in MinMinutes with MinJobs jobs at least,
-	-- counted for the role; a profile with no shift saved yet is held to FirstShift's lower bar (brief 61 item 44). The jobs'
-	-- points have counted already either way.
-	local function clockOut(session, now: number, R)
+	-- counted for the role; a profile with no shift saved yet is held to FirstShift's lower bar (brief 61 item 44). A
+	-- Completed turn skips the bar, a Forfeit one pays nothing. The jobs' points have counted already either way.
+	local function clockOut(session, now: number, R, how: string?)
 		local shift: Memory? = session.memory.shift
 		if shift == nil then
 			return false, Why.Shift
 		end
 		session.memory.shift = nil
-		-- the lower bar needs the stored profile known: a blind session (failed load) views a blank one
-		local first = session.ledger.loaded and deps.stat(deps.view(session, R), "shifts") == 0
-		local bar = if first then R.firstShift else R.shift
-		if now - shift.start < bar.MinMinutes * ProfileShift.Time.SecondsPerMinute then
-			return false, Why.Short
+		if how == ProfileShift.How.Forfeit then
+			return false, Why.Forfeit
 		end
-		if shift.jobs < bar.MinJobs then
-			return false, Why.Jobs
+		if how ~= ProfileShift.How.Completed then
+			-- the lower bar needs the stored profile known: a blind session (failed load) views a blank one
+			local first = session.ledger.loaded and deps.stat(deps.view(session, R), "shifts") == 0
+			local bar = if first then R.firstShift else R.shift
+			if now - shift.start < bar.MinMinutes * ProfileShift.Time.SecondsPerMinute then
+				return false, Why.Short
+			end
+			if shift.jobs < bar.MinJobs then
+				return false, Why.Jobs
+			end
 		end
 		return deps.credit(session, {
 			id = deps.newId(session, "shift"),
