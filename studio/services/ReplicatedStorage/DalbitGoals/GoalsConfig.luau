@@ -168,7 +168,7 @@ local GoalsConfig = {
 		[T.Gift] = def("GIFT SOMEONE", 1, { K.Purchase }, { gift = true }),
 		[T.Dance] = def("DANCE IN ECLIPSE FOR 2 SONGS", 2, { K.Song }),
 	},
-	WeekOrder = { W.Shifts, W.Roles, W.Meals, W.Venues, W.Card, W.Rank },
+	WeekOrder = { W.Shifts, W.Roles, W.Meals, W.Venues, W.Card, W.Rank, W.Set },
 	Week = {
 		[W.Shifts] = def("WORK 3 SHIFTS", 3, { K.Shift }),
 		[W.Roles] = def("WORK 2 DIFFERENT ROLES", 2, { K.Shift }, { distinct = "role", requires = N.Need.ManyRoles }),
@@ -176,6 +176,8 @@ local GoalsConfig = {
 		[W.Venues] = def("VISIT 4 VENUES IN ONE NIGHT", 4, { K.Visit, K.Enter }, { distinct = "area", perDay = true }),
 		[W.Card] = def("COLLECT A NEW PHOTOCARD", 1, { K.Card }, { requires = N.Need.MissingCard }),
 		[W.Rank] = def("REACH A NEW RANK", 1, { K.Rank }, { requires = N.Need.RankNear }),
+		-- a set rated GOOD or better (MixSession); drawn only when the HALL DJ or ECLIPSE DJ chip is usable
+		[W.Set] = def("PLAY A GOOD SET", 1, { K.Set }, { roles = { R.HallDj, R.EclipseDj }, requires = N.Need.Roles }),
 	},
 	FirstOrder = { F.Order, F.Meal, F.Toast, F.Buy, F.Shift, F.Eclipse },
 	First = {

@@ -11,7 +11,8 @@
 -- Expects of ProfileApi (mb1's): the signals granted, stat and purchased, and the functions GoalsTypes.Api names. A player's
 -- goals load on their first signal (every area entry is one) or request: ProfileApi.read has a view by then.
 -- DANCE IN ECLIPSE: GoalsDanceWatch (the character's Dancing attribute, SoundSync's ECLIPSE track, and each Enter or Visit
--- grant's area) makes the Song events; ProfileApi grants nothing for it. DalbitFood's OrderPlaced becomes an Order event.
+-- grant's area) makes the Song events; ProfileApi grants nothing for it. DalbitFood's OrderPlaced becomes an Order event, and
+-- DalbitMix's SetRated (a set rated GOOD or better) a Set event.
 -- Connections: every one is held in `scope`, cleaned when the script is destroyed; a leaving player's state, limiter record
 -- and friend pairs are dropped on PlayerRemoving.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitGoals.Goals. Mirror of
@@ -45,6 +46,7 @@ type FriendCacheT = typeof(require(ServerScriptService.DalbitNpcs.FriendCache))
 type SoundNamesT = typeof(require(ReplicatedStorage.DalbitSound.SoundNames))
 type EmoteNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.EmoteNames))
 type FoodNamesT = typeof(require(ServerScriptService.DalbitFood.FoodNames))
+type MixNamesT = typeof(require(ReplicatedStorage.DalbitMix.MixNames))
 
 -- the one place this script names where its own names live, before it can read them
 local OWN = table.freeze({ Folder = "DalbitGoals", Names = "GoalsNames" })
@@ -215,6 +217,28 @@ task.spawn(function()
 	scope:add(orderEvent.Event:Connect(function(player: unknown, _tableKey: unknown)
 		if typeof(player) == "Instance" and player:IsA("Player") then
 			run.ordered(player)
+		end
+	end))
+end)
+
+-- a set rated GOOD or better (DalbitMix's SetRated, fired with the player, the rating and the zone)
+task.spawn(function()
+	local mixFolder = ReplicatedStorage:WaitForChild(M.Mix, WAIT)
+	local namesModule = if mixFolder ~= nil then mixFolder:WaitForChild(M.MixNames, WAIT) else nil
+	if namesModule == nil then
+		warn("DalbitGoals: DalbitMix's names are missing: PLAY A GOOD SET never advances")
+		return
+	end
+	local MixNames = require(namesModule :: ModuleScript) :: MixNamesT
+	local busFolder = ServerStorage:WaitForChild(MixNames.Bus.Folder, WAIT)
+	local event = if busFolder ~= nil then busFolder:WaitForChild(MixNames.Bus.SetRated, WAIT) else nil
+	if event == nil or not event:IsA("BindableEvent") then
+		warn("DalbitGoals: " .. MixNames.Bus.SetRated .. " is missing: PLAY A GOOD SET never advances")
+		return
+	end
+	scope:add(event.Event:Connect(function(player: unknown, _rating: unknown, _zone: unknown)
+		if typeof(player) == "Instance" and player:IsA("Player") then
+			run.setRated(player)
 		end
 	end))
 end)

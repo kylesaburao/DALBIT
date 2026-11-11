@@ -20,6 +20,11 @@
 --   MixRules.rateSet(points) -> Rating?              nil unless exactly Set.Tracks tracks, or under GoodAt
 --   MixRules.crowdAfterTrack(level, drop, rowGood) -> number   the level after a track's drop and tap row
 --   MixRules.crowdEase(level, seconds) -> number     the level after easing down for seconds, never under Min
+--   MixRules.landed(phrases, pressAt, padSeconds, tolerance) -> boolean   whether a riser pressed at pressAt (song seconds)
+--       lands its drop (pressAt + padSeconds) within tolerance of one of the phrase starts: the rule JobRules.dropLanded names
+--   MixRules.reachesZone(rating) -> boolean          GREAT and LEGENDARY are announced to the deck's zone, GOOD to the DJ only
+--   MixRules.countsGreat(rating) -> boolean          GREAT and LEGENDARY add to the greatSets stat
+--   MixRules.words(name, rating) -> string          the set toast's words, the name upper case
 --   MixRules.checkReport(report, lastTrackStart, period) -> (boolean, RejectReason?)   plausibility of a client report
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixRules. Mirror of studio/services/ReplicatedStorage/DalbitMix/MixRules.luau.
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix.luau.
@@ -134,7 +139,7 @@ function MixRules.rowGood(taps: { MixNames.TapGrade }): boolean
 	return good >= MixConfig.Tap.RowGood
 end
 
-function MixRules.trackPoints(taps: { MixNames.TapGrade }, drop: MixNames.DropGrade?): number
+function MixRules.trackPoints(taps: { MixNames.TapGrade }, drop: string?): number
 	local points = 0
 	if MixRules.rowGood(taps) then
 		points += MixConfig.Tap.RowPoints
@@ -184,6 +189,28 @@ end
 
 function MixRules.crowdEase(level: number, seconds: number): number
 	return clampCrowd(level - MixConfig.Crowd.EasePerSecond * math.max(seconds, 0))
+end
+
+function MixRules.landed(phrases: { number }, pressAt: number, padSeconds: number, tolerance: number): boolean
+	local lands = pressAt + padSeconds
+	for _, start in phrases do
+		if math.abs(start - lands) <= tolerance then
+			return true
+		end
+	end
+	return false
+end
+
+function MixRules.reachesZone(rating: string): boolean
+	return rating ~= MixNames.Rating.Good
+end
+
+function MixRules.countsGreat(rating: string): boolean
+	return rating ~= MixNames.Rating.Good
+end
+
+function MixRules.words(name: string, rating: string): string
+	return string.format(MixConfig.Words.Rated, string.upper(name), rating)
 end
 
 local function isFinite(v: unknown): boolean

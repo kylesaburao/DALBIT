@@ -10,7 +10,9 @@
 --   Track        MaxPoints (a track's most)
 --   Set          Tracks (a rated set's length), GoodAt, GreatAt, LegendaryAt (set points)
 --   Crowd        Min, Max, CleanGain, NearGain, RowGain (added per drop and good row), EasePerSecond
---   Report       MaxOffsets (a report's most), OffsetFraction (each offset's limit as a share of P), MsPerSecond
+--   Report       MaxOffsets (a report's most), OffsetFraction (each offset's limit as a share of P), MsPerSecond,
+--                GapSeconds (a player's reports at least this far apart)
+--   Words        Rated (the set toast's format: the DJ's name, the rating)
 --   Target       BarsBeforeNext (the target phrase starts at least this many bars before the NEXT pick)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixConfig. Mirror of studio/services/ReplicatedStorage/DalbitMix/MixConfig.luau.
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix.luau.
@@ -35,7 +37,8 @@ export type MixConfig = {
 		RowGain: number,
 		EasePerSecond: number,
 	},
-	Report: { MaxOffsets: number, OffsetFraction: number, MsPerSecond: number },
+	Report: { MaxOffsets: number, OffsetFraction: number, MsPerSecond: number, GapSeconds: number },
+	Words: { Rated: string },
 	Target: { BarsBeforeNext: number },
 }
 
@@ -67,7 +70,8 @@ local MixConfig: MixConfig = {
 		RowGain = 0.17,
 		EasePerSecond = 0.05,
 	}),
-	Report = table.freeze({ MaxOffsets = 8, OffsetFraction = 1, MsPerSecond = 1000 }),
+	Report = table.freeze({ MaxOffsets = 8, OffsetFraction = 1, MsPerSecond = 1000, GapSeconds = 1 }),
+	Words = table.freeze({ Rated = "%s PLAYED A %s SET" }),
 	Target = table.freeze({ BarsBeforeNext = 1 }),
 }
 

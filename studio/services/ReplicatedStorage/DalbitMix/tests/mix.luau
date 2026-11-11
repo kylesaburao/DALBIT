@@ -272,6 +272,29 @@ test("a malformed report is refused, never thrown on", function()
 	end
 end)
 
+test("landed: a press lands when its drop is within tolerance of a phrase start, as JobRules.dropLanded", function()
+	local phrases = { 10, 26, 42 }
+	local pad = 4
+	local tol = 0.5
+	check(MixRules.landed(phrases, 26 - pad, pad, tol), "exactly on a phrase")
+	check(MixRules.landed(phrases, 26 - pad + tol, pad, tol), "late by the tolerance lands")
+	check(MixRules.landed(phrases, 26 - pad - tol, pad, tol), "early by the tolerance lands")
+	check(not MixRules.landed(phrases, 26 - pad + tol + 0.01, pad, tol), "just past the tolerance misses")
+	check(not MixRules.landed({}, 5, pad, tol), "no phrases never lands")
+end)
+
+test("rating reach: GOOD stays with the DJ, GREAT and LEGENDARY go to the zone and count", function()
+	check(not MixRules.reachesZone(MixNames.Rating.Good), "GOOD to the DJ only")
+	check(MixRules.reachesZone(MixNames.Rating.Great) and MixRules.reachesZone(MixNames.Rating.Legendary), "zone")
+	check(not MixRules.countsGreat(MixNames.Rating.Good), "GOOD is no great set")
+	check(MixRules.countsGreat(MixNames.Rating.Great) and MixRules.countsGreat(MixNames.Rating.Legendary), "counts")
+end)
+
+test("words: the name in upper case and the rating", function()
+	check(MixRules.words("Yuna", MixNames.Rating.Great) == "YUNA PLAYED A GREAT SET", "great")
+	check(MixRules.words("a", MixNames.Rating.Legendary) == "A PLAYED A LEGENDARY SET", "legendary")
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("FAIL " .. table.concat(failed, ", "))
