@@ -3,14 +3,15 @@
 the section calls): the name tables (room kinds, door plates, Room record fields, sides, models, light kinds, palette
 entries), the house values the crew rooms read (PLAN_KEYS, DETAIL_KEYS), every crew size with its why, a piece's frame
 in the room (Sub) and one room's writer context (Fit: boxes, wedges, rails, posts, lights, and downlights kept clear
-of the shell's glow lines). Python 3, stdlib only; not run by Rojo (.py). Imports seoul_rows and seoul_below_signs (the
-plates' words) only; the other seoul_below_crew_* modules import from it.
+of the shell's glow lines). Python 3, stdlib only; not run by Rojo (.py). Imports seoul_rows, seoul_below_signs (the
+plates' words) and seoul_below_locks (the flag sets) only; the other seoul_below_crew_* modules import from it.
 
 The suite: python3 studio/context/tests/seoul_below_crew_test.py
 """
 import math
 
 import seoul_rows as SR
+from seoul_below_locks import DECOR_LOCKED, LIT, LOCKED
 from seoul_below_signs import room_sign
 
 
@@ -52,6 +53,9 @@ MODEL_FIT, MODEL_WALLS = "Fit", "WallFit"  # the room's child models: floating g
 LIGHT_DOWN, LIGHT_WALK, LIGHT_COVE, LIGHT_PANEL = "HwaDown", "HwaWalkDown", "Cove", "Panel"  # Kit.Light kinds
 FACE_DOWN, FACE_UP, FACE_FRONT = "Bottom", "Top", "Front"  # NormalId names a light shines from
 KIT_LIGHT_UNUSED = 0                   # a kit light's range, angle and brightness: Kit.Light's own values win
+# A piece's flags (seoul_below_locks): every part locked but what gives light (LIT, LIT_DECOR: an LED face, a screen
+# with its Panel light). SOLID is Fit's default.
+SOLID, DECOR, SEAT = LOCKED, DECOR_LOCKED, SR.FLAG_SEAT + LOCKED
 
 # Palette entries the crew rooms use beyond the kit's FIN roles (contract "The row writer": basement entries only).
 PAL = {
@@ -199,25 +203,25 @@ class Fit:
         self.ids[role] = self.ids.get(role, 0) + 1
         return self.kit.meta(self.w, role, self.ids[role], piece, self.name)
 
-    def bx(self, s, a0, b0, a1, b1, z0, z1, fin, m, model, flags=""):
+    def bx(self, s, a0, b0, a1, b1, z0, z1, fin, m, model, flags=SOLID):
         """A box over a0..a1 by b0..b1 in s's frame, z0..z1 over s's floor."""
         u, v = s.at((a0 + a1) / 2, (b0 + b1) / 2)
         return self.f.box(self.w, u, v, s.z + z0, a1 - a0, b1 - b0, z1 - z0, finish=self.fin(fin), model=model,
                           flags=flags, meta=m, yaw=s.face - 90)
 
-    def wedge(self, s, a0, b0, a1, b1, z0, z1, fin, m, model, flags="", high_front=False):
+    def wedge(self, s, a0, b0, a1, b1, z0, z1, fin, m, model, flags=SOLID, high_front=False):
         """A wedge over the rect, its full height at -b (at +b when high_front), sloping to the other edge."""
         u, v = s.at((a0 + a1) / 2, (b0 + b1) / 2)
         return self.f.wedge(self.w, u, v, s.z + z0, a1 - a0, b1 - b0, z1 - z0, finish=self.fin(fin), model=model,
                             flags=flags, meta=m, yaw=s.face - 90 + (180 if high_front else 0))
 
-    def rail(self, s, a0, a1, b, z, d, fin, m, model, flags=""):
+    def rail(self, s, a0, a1, b, z, d, fin, m, model, flags=SOLID):
         """A horizontal cylinder d across along a from a0 to a1, its axis at (b, z)."""
         u, v = s.at((a0 + a1) / 2, b)
         return self.f.cyl(self.w, u, v, s.z + z - d / 2, a1 - a0, d, d, finish=self.fin(fin), model=model,
                           flags=flags, meta=m, yaw=s.face - 90)
 
-    def post(self, s, a, b, z0, z1, d, fin, m, model, flags=""):
+    def post(self, s, a, b, z0, z1, d, fin, m, model, flags=SOLID):
         u, v = s.at(a, b)
         return self.f.vcyl(self.w, u, v, s.z + z0, s.z + z1, d, finish=self.fin(fin), model=model, flags=flags,
                            meta=m)
@@ -255,9 +259,9 @@ class Fit:
         sq = Sub(u, v, 0)
         dl, dh = H["DOWNLIGHT"], H["DOWNLIGHT_H"]
         dh += H["COPLANAR_SET"]  # why: its face never coplanar with the shell's glow channels (DOWNLIGHT_H deep)
-        self.bx(sq, -dl / 2, -dl / 2, dl / 2, dl / 2, self.h - dh, self.h, "hood", m, model, SR.FLAG_DECOR)
+        self.bx(sq, -dl / 2, -dl / 2, dl / 2, dl / 2, self.h - dh, self.h, "hood", m, model, DECOR)
         r = dl / 2 - H["DOWNLIGHT_RING"]
         lens = self.bx(sq, -r, -r, r, r, self.h - dh - H["DIFFUSER_T"], self.h - dh, "glow", m, model,
-                       SR.FLAG_DECOR + SR.FLAG_NO_SHADOW)
+                       LIT)
         self.light(lens, kind, FACE_DOWN)
         return lens

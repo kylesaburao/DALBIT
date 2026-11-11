@@ -28,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from seoul_below_corridor_base import (  # noqa: E402
-    CAB_DOOR_T, COMPOUND_EN, COMPOUND_KO, FLAG_DECOR, FLAG_STRUCT, HANDLE, HANDLE_L, MODEL_SEP, OPENING_MARGIN,
+    CAB_DOOR_T, COMPOUND_EN, COMPOUND_KO, DECOR, SOLID, HANDLE, HANDLE_L, MODEL_SEP, OPENING_MARGIN,
     ROLE_SHAFT, ROOM_SIDES, SIGN_OVER, _add, _len, _nearest_free, _rot, _sub, _warn,
 )
 from seoul_production_compounds import ladder_rows  # noqa: E402 (s3's ladder: stiles and rungs as rows)
@@ -125,8 +125,8 @@ def _well(ctx, w, kit, d, ids, riser, m):
     meta = ids.either(found, "riser_well", "riser_well", riser["vestibule"]["name"])
     zf = wl["z0"] - d.finish_t
     f.box(w, 0.0, 0.0, zf - d.slab_t, 2 * (hu + d.t), 2 * (hv + d.t), d.slab_t, finish=d.fin["slab"], model=m,
-          flags=FLAG_STRUCT, meta=meta)
-    f.box(w, 0.0, 0.0, zf, 2 * hu, 2 * hv, d.finish_t, finish=d.fin["slab"], model=m, flags=FLAG_STRUCT, meta=meta)
+          flags=SOLID, meta=meta)
+    f.box(w, 0.0, 0.0, zf, 2 * hu, 2 * hv, d.finish_t, finish=d.fin["slab"], model=m, flags=SOLID, meta=meta)
     side = _well_open_side(riser)
     walls = {
         "v+": (-hu - d.t, hv + d.t / 2, hu + d.t, hv + d.t / 2, 2 * hu),
@@ -174,7 +174,7 @@ def _vestibule_fit(w, kit, d, ids, riser, shell, side, x):
     into = math.copysign(1.0, -line)                              # toward the room's middle
     base = line + into * face["off"]
 
-    def box(s, depth0, depth, z0, along, sz, finish, flags=""):
+    def box(s, depth0, depth, z0, along, sz, finish, flags=SOLID):
         c = base + into * (depth0 + depth / 2)
         u, v = (s, c) if side[0] == "v" else (c, s)
         su, sv = (along, depth) if side[0] == "v" else (depth, along)
@@ -186,16 +186,16 @@ def _vestibule_fit(w, kit, d, ids, riser, shell, side, x):
     leaf = (CC_W - CC_LEAF_GAP) / 2
     for k in (-1, 1):
         s = cc + k * (leaf + CC_LEAF_GAP) / 2
-        box(s, CC_D - CAB_DOOR_T, CAB_DOOR_T, CC_PLINTH, leaf, CC_H - CC_PLINTH - CC_VENT_H, fin["hood"], FLAG_DECOR)
-        box(s, CC_D - CAB_DOOR_T, CAB_DOOR_T, CC_H - CC_VENT_H, leaf, CC_VENT_H, fin["grate"], FLAG_DECOR)
+        box(s, CC_D - CAB_DOOR_T, CAB_DOOR_T, CC_PLINTH, leaf, CC_H - CC_PLINTH - CC_VENT_H, fin["hood"], DECOR)
+        box(s, CC_D - CAB_DOOR_T, CAB_DOOR_T, CC_H - CC_VENT_H, leaf, CC_VENT_H, fin["grate"], DECOR)
         box(cc + k * (CC_LEAF_GAP / 2 + HANDLE), CC_D, HANDLE, (CC_H - HANDLE_L) / 2, HANDLE, HANDLE_L, fin["steel"],
-            FLAG_DECOR)
+            DECOR)
     jb = x + (CC_W + JB_GAP) / 2
     box(jb, 0.0, JB_D, JB_Z, JB_W, JB_H, fin["steel"])
     c = base + into * JB_D / 2
     for k in (-1, 1):
         u, v = (jb + k * JB_W / 4, c) if side[0] == "v" else (c, jb + k * JB_W / 4)
-        f.vcyl(w, u, v, JB_Z + JB_H, room["h"], CONDUIT_D, finish=fin["steel"], model=m, flags=FLAG_DECOR, meta=meta)
+        f.vcyl(w, u, v, JB_Z + JB_H, room["h"], CONDUIT_D, finish=fin["steel"], model=m, flags=DECOR, meta=meta)
     ref = base - into * face["off"]
     u, v = (x, ref) if side[0] == "v" else (ref, x)
     cpd = riser["compound"]

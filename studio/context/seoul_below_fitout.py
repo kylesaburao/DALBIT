@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Seoul 2100 (brief 42), s5's Below section: the fit-out run (seoul_below.py is the entry).
 
-`build(ctx, layout)` makes one row writer (ctx.rows()) and calls every fit-out module's `build(ctx, layout, w, kit)` in
-MODULES order on the Below table's layout records (the contract's keys: Rooms, Corridors, Stairs, Lifts, Pit, Hub,
-Risers, Dock, Drainage), with the kit module (seoul_below_kit) as `kit`. It returns a Fit: the writer and each module's span of
-Parts indices (first, last; 1-based, inclusive; first > last when the module wrote none), so the checks can charge
-every part and light to the module that made it. `claims(layout)` names, for every Room record, the modules that build
-it (the room coverage check). `lift_fields(layout)` is the lifts module's LiftFields over the same records.
+`build(ctx, layout)` makes one row writer (ctx.rows(), wrapped in seoul_below_locks.Writer, which checks each part's
+structural lock as it is written) and calls every fit-out module's `build(ctx, layout, w, kit)` in MODULES order on the
+Below table's layout records (the contract's keys: Rooms, Corridors, Stairs, Lifts, Pit, Hub, Risers, Dock, Drainage),
+with the kit module (seoul_below_kit) as `kit`, then closes the writer, so a part left without its lock and without a
+light raises there. It returns a Fit: the writer and each module's span of Parts indices (first, last; 1-based,
+inclusive; first > last when the module wrote none), so the checks can charge every part and light to the module that
+made it. `claims(layout)` names, for every Room record, the modules that build it (the room coverage check).
+`lift_fields(layout)` is the lifts module's LiftFields over the same records.
 
 Junctions: one owner each (the checks' cross-module overlap test holds every pair of modules to it, no exceptions)
 - A gallery (A to D, and L2's A to C) starts on the pit's or the hub's OUTER face (seoul_below_base.ring_reach: the
@@ -39,6 +41,7 @@ import seoul_below_crew as crew  # noqa: E402
 import seoul_below_dock as dock  # noqa: E402
 import seoul_below_kit as kit  # noqa: E402
 import seoul_below_lifts as lifts  # noqa: E402
+import seoul_below_locks as locks  # noqa: E402
 import seoul_below_pit as pit  # noqa: E402
 import seoul_below_plant as plant  # noqa: E402
 import seoul_below_stair as stair  # noqa: E402
@@ -80,12 +83,13 @@ class Fit:
 
 def build(ctx, layout):
     """Every module's rows on layout into one writer (the module docstring)."""
-    w = ctx.rows()
+    w = locks.Writer(ctx.rows())
     spans = {}
     for key, mod in MODULES:
         first = w.count() + 1
         mod.build(ctx, layout, w, kit)
         spans[key] = (first, w.count())
+    w.close()
     return Fit(w, spans)
 
 

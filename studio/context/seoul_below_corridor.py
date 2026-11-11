@@ -75,8 +75,8 @@ sys.path.insert(0, HERE)
 from seoul_below_corridor_base import (  # noqa: E402
     BAND_EVERY_TILES, BLADE_JAMB, BLADE_T, CAB_D, CAB_DOOR_T, CAB_FRAME, CAB_H, CAB_SKIN, CAB_W, CAB_Z, COMPOUND_EN,
     COMPOUND_KO, COMPOUND_RE, CORRIDORS, DOCK, DRAIN_W, Dims, END_A, END_B, END_MARGIN, END_MITRE, END_OPEN, END_WALL,
-    EXT_BESIDE, EXT_H, EXT_HEAD, EXT_R, EXT_STANDOFF, EXT_Z, EXTINGUISHER, FILL_MIN, FIRE_HOSE, FLAG_DECOR, FLAG_JOINT,
-    FLAG_STRUCT, GROUP, HANDLE, HANDLE_L, JOIN_TOL, JUNCTION_KINDS, KEYWORDS, KIND_CORRIDOR, KIND_LIFT, KIND_PIT,
+    EXT_BESIDE, EXT_H, EXT_HEAD, EXT_R, EXT_STANDOFF, EXT_Z, EXTINGUISHER, FILL_MIN, FIRE_HOSE, DECOR, TRIM,
+    SOLID, GROUP, HANDLE, HANDLE_L, JOIN_TOL, JUNCTION_KINDS, KEYWORDS, KIND_CORRIDOR, KIND_LIFT, KIND_PIT,
     KIND_ROOM, KIND_STAIR, KIND_UNKNOWN, LIFTS, LIGHT_KIND, MITRE_MAX, MITRE_TOL, MODEL_SEP, OPENING_MARGIN,
     OPENING_SIGN, PIPE_DROP, PIPE_RUNS, REEL_R, REEL_T, RISERS, ROLE_CABLE, ROLE_FLOOR, ROLE_WALL, ROOMS,
     SERVICES_DEPTH, SIDE_L, SIDE_R, SIGN_EN, SIGN_KO, SIGN_OVER, STAIRS, TRAY_DROP, TRAY_INSET, WHO, _add,
@@ -441,16 +441,16 @@ def _floor(r):
     opening's reveal."""
     ch, d, fin = r.ch, r.d, r.d.fin
     half, zt = ch.W / 2, ch.z - d.finish_t
-    _layer(r, -half - d.t, half + d.t, zt - d.slab_t, zt, finish=fin["slab"], meta=r.meta["slab"], flags=FLAG_STRUCT,
+    _layer(r, -half - d.t, half + d.t, zt - d.slab_t, zt, finish=fin["slab"], meta=r.meta["slab"], flags=SOLID,
            inner=False)
     vd0, vd1 = _drain_band(ch, d)
     for v0, v1 in ((-half, vd0), (vd1, half)):
-        _layer(r, v0, v1, zt, ch.z, finish=fin["floor"], meta=r.meta["tiles"], flags=FLAG_STRUCT, inner=True)
+        _layer(r, v0, v1, zt, ch.z, finish=fin["floor"], meta=r.meta["tiles"], flags=SOLID, inner=True)
     lo, hi = span(ch, vd0, vd1, True, d)
     for u0, u1, m in r.pieces(lo, hi):
         r.kit.drain_channel(r.w, r.f, u0, (vd0 + vd1) / 2, u1, (vd0 + vd1) / 2, ch.z, DRAIN_W, model=m,
                             meta=r.meta["drain"])
-    mitre_fill(r.w, ch, vd0, vd1, zt, ch.z, finish=fin["floor"], meta=r.meta["tiles"], flags=FLAG_STRUCT,
+    mitre_fill(r.w, ch, vd0, vd1, zt, ch.z, finish=fin["floor"], meta=r.meta["tiles"], flags=SOLID,
                model=r.models[-1])
     _joints(r, vd1, half)
     _reveal_floors(r)
@@ -468,14 +468,14 @@ def _joints(r, v0, v1):
         if u - width / 2 <= lo or u + width / 2 >= hi:
             continue
         r.f.box(r.w, u, (v0 + v1) / 2, ch.z, width, v1 - v0, d.set, finish=d.fin["wall_dark"], model=r.seg(u),
-                flags=FLAG_JOINT, meta=r.meta["joint"])
+                flags=TRIM, meta=r.meta["joint"])
     j = math.ceil(v0 / d.tile)
     while j * d.tile < v1 - d.joint:
         if j * d.tile > v0 + d.joint:
             lo_j, hi_j = span(ch, j * d.tile - d.joint / 2, j * d.tile + d.joint / 2, True, d)
             for u0, u1, m in r.pieces(lo_j, hi_j):
                 r.f.box(r.w, (u0 + u1) / 2, j * d.tile, ch.z, u1 - u0, d.joint, d.set, finish=d.fin["wall_dark"],
-                        model=m, flags=FLAG_JOINT, meta=r.meta["joint"])
+                        model=m, flags=TRIM, meta=r.meta["joint"])
         j += 1
 
 
@@ -486,13 +486,13 @@ def _reveal_floors(r):
         for o in ch.side_openings(side):
             if r.names.kind(o["to"]) != KIND_ROOM:
                 r.f.box(r.w, o["s"], sgn * (ch.W / 2 + d.t / 2), ch.z - d.finish_t, o["width"], d.t, d.finish_t,
-                        finish=d.fin["floor"], model=r.seg(o["s"]), flags=FLAG_STRUCT, meta=r.meta["tiles"])
+                        finish=d.fin["floor"], model=r.seg(o["s"]), flags=SOLID, meta=r.meta["tiles"])
     for end in (END_A, END_B):
         o = ch.end_opening[end]
         if o is not None and ch.end[end] == END_WALL and r.names.kind(o["to"]) != KIND_ROOM:
             u = d.t / 2 if end == END_A else ch.L - d.t / 2
             r.f.box(r.w, u, 0.0, ch.z - d.finish_t, d.t, o["width"], d.finish_t, finish=d.fin["floor"],
-                    model=r.seg(u), flags=FLAG_STRUCT, meta=r.meta["tiles"])
+                    model=r.seg(u), flags=SOLID, meta=r.meta["tiles"])
 
 
 def _opening_h(r, o):
@@ -514,7 +514,7 @@ def _walls(r):
                    if u0 < o["s"] < u1]
             r.kit.wall(r.w, r.f, u0, vc, u1, vc, z0, top - z0, d.t, finish=d.fin["wall"], model=m, openings=ops,
                        meta=r.meta[side], bands=True, face=face)
-        mitre_fill(r.w, ch, v_lo, v_hi, z0, top, finish=d.fin["wall"], meta=r.meta[side], flags=FLAG_STRUCT,
+        mitre_fill(r.w, ch, v_lo, v_hi, z0, top, finish=d.fin["wall"], meta=r.meta[side], flags=SOLID,
                    model=r.models[-1])
         for o in ch.side_openings(side):
             _door(r, o, o["s"], vc, 0.0)
@@ -554,9 +554,9 @@ def _skirting(r):
         for a, b in runs:
             for u0, u1, m in r.pieces(a, b):
                 r.f.box(r.w, (u0 + u1) / 2, (v_lo + v_hi) / 2, ch.z, u1 - u0, d.skirting_d, d.skirting_h,
-                        finish=d.fin["skirting"], model=m, flags=FLAG_DECOR, meta=r.meta["skirting"])
+                        finish=d.fin["skirting"], model=m, flags=DECOR, meta=r.meta["skirting"])
         mitre_fill(r.w, ch, v_lo, v_hi, ch.z, ch.z + d.skirting_h, finish=d.fin["skirting"],
-                   meta=r.meta["skirting"], flags=FLAG_DECOR, model=r.models[-1])
+                   meta=r.meta["skirting"], flags=DECOR, model=r.models[-1])
     for end in (END_A, END_B):
         if ch.end[end] == END_WALL:
             _end_skirting(r, end)
@@ -575,7 +575,7 @@ def _end_skirting(r, end):
     for a, b in runs:
         if b - a > JOIN_TOL:
             r.f.box(r.w, u, (a + b) / 2, ch.z, d.skirting_d, b - a, d.skirting_h, finish=d.fin["skirting"],
-                    model=r.seg(u), flags=FLAG_DECOR, meta=r.meta["skirting"])
+                    model=r.seg(u), flags=DECOR, meta=r.meta["skirting"])
 
 
 def _ceiling(r):
@@ -583,10 +583,10 @@ def _ceiling(r):
     and the pipes (the runs on hangers to the lining)."""
     ch, d, fin = r.ch, r.d, r.d.fin
     half, zc = ch.W / 2, ch.z + ch.h
-    _layer(r, -half, half, zc, zc + d.lining_t, finish=fin["ceiling"], meta=r.meta["lining"], flags=FLAG_STRUCT,
+    _layer(r, -half, half, zc, zc + d.lining_t, finish=fin["ceiling"], meta=r.meta["lining"], flags=SOLID,
            inner=True)
     _layer(r, -half - d.t, half + d.t, zc + d.lining_t, zc + d.lining_t + d.roof_t, finish=fin["slab"],
-           meta=r.meta["roof"], flags=FLAG_STRUCT, inner=False)
+           meta=r.meta["roof"], flags=SOLID, inner=False)
     lo, hi = span(ch, -d.glow_half, d.glow_half, True, d)
     for u0, u1, m in r.pieces(lo, hi):
         r.kit.glow_line(r.w, r.f, u0, 0.0, u1, 0.0, zc, model=m, light_kind=LIGHT_KIND, every=d.light_every,
@@ -700,7 +700,7 @@ def _blade(r, u, sgn, text):
     zc = (z0 + z1) / 2
     vc = sgn * (ch.W / 2 - d.fit_off - proj / 2)
     m = r.seg(u)
-    r.f.box(r.w, u, vc, zc - height / 2, BLADE_T, proj, height, finish=d.fin["hood"], model=m, flags=FLAG_DECOR,
+    r.f.box(r.w, u, vc, zc - height / 2, BLADE_T, proj, height, finish=d.fin["hood"], model=m, flags=DECOR,
             meta=r.meta["sign"])
     for du, yaw in ((-BLADE_T / 2, 180.0), (BLADE_T / 2, 0.0)):
         r.kit.sign(r.w, r.f, u + du, vc, zc, yaw, text[0], text[1], model=m, meta=r.meta["sign"])
@@ -742,24 +742,25 @@ def _hose_cabinet(r, u):
     back = ch.W / 2 - d.fit_off          # the box's back, on the wall's fit-out line
     z0, sk = ch.z + CAB_Z, CAB_SKIN
     inner = CAB_D - sk
-    f.box(w, u, back - sk / 2, z0, CAB_W, sk, CAB_H, finish=fin["steel"], model=m, meta=meta)
+    f.box(w, u, back - sk / 2, z0, CAB_W, sk, CAB_H, finish=fin["steel"], model=m, flags=SOLID, meta=meta)
     for k in (-1, 1):
         f.box(w, u + k * (CAB_W - sk) / 2, back - sk - inner / 2, z0, sk, inner, CAB_H, finish=fin["steel"],
-              model=m, meta=meta)
+              model=m, flags=SOLID, meta=meta)
     for zb in (z0, z0 + CAB_H - sk):
-        f.box(w, u, back - sk - inner / 2, zb, CAB_W - 2 * sk, inner, sk, finish=fin["steel"], model=m, meta=meta)
+        f.box(w, u, back - sk - inner / 2, zb, CAB_W - 2 * sk, inner, sk, finish=fin["steel"], model=m, flags=SOLID,
+              meta=meta)
     reel_v = back - sk - REEL_T / 2
     f.cyl(w, u, reel_v, z0 + CAB_H / 2 - REEL_R, REEL_T, 2 * REEL_R, 2 * REEL_R, finish=fin["hood"], model=m,
-          meta=meta, yaw=90.0)
+          flags=SOLID, meta=meta, yaw=90.0)
     vd = back - CAB_D - CAB_DOOR_T / 2
     fr = CAB_FRAME
     for du, dz, su, sz in ((0.0, 0.0, CAB_W, fr), (0.0, CAB_H - fr, CAB_W, fr),
                            (-(CAB_W - fr) / 2, fr, fr, CAB_H - 2 * fr), ((CAB_W - fr) / 2, fr, fr, CAB_H - 2 * fr)):
-        f.box(w, u + du, vd, z0 + dz, su, CAB_DOOR_T, sz, finish=fin["steel"], model=m, flags=FLAG_DECOR, meta=meta)
+        f.box(w, u + du, vd, z0 + dz, su, CAB_DOOR_T, sz, finish=fin["steel"], model=m, flags=DECOR, meta=meta)
     f.box(w, u, vd, z0 + fr, CAB_W - 2 * fr, CAB_DOOR_T, CAB_H - 2 * fr, finish=fin["glass"], model=m,
-          flags=FLAG_DECOR + "n", meta=meta)
+          flags=TRIM, meta=meta)
     f.box(w, u + CAB_W / 2 - fr - HANDLE, vd - CAB_DOOR_T / 2 - HANDLE / 2, z0 + (CAB_H - HANDLE_L) / 2, HANDLE,
-          HANDLE, HANDLE_L, finish=fin["trim"], model=m, flags=FLAG_DECOR, meta=meta)
+          HANDLE, HANDLE_L, finish=fin["trim"], model=m, flags=DECOR, meta=meta)
     _sign(r, u, ch.W / 2, z0 + CAB_H + SIGN_OVER, -90.0, FIRE_HOSE, m)
 
 
@@ -771,13 +772,13 @@ def _extinguisher(r, u):
     back = ch.W / 2 - d.fit_off
     z0 = ch.z + EXT_Z
     plate = EXT_STANDOFF / 2
-    f.box(w, u, back - plate / 2, z0, 2 * EXT_R, plate, EXT_H, finish=fin["steel"], model=m, meta=meta)
+    f.box(w, u, back - plate / 2, z0, 2 * EXT_R, plate, EXT_H, finish=fin["steel"], model=m, flags=SOLID, meta=meta)
     f.box(w, u, back - plate - plate / 2, z0 + EXT_H / 2, HANDLE, plate, HANDLE, finish=fin["steel"], model=m,
-          meta=meta)
+          flags=SOLID, meta=meta)
     vc = back - EXT_STANDOFF - EXT_R
     body = EXT_H - EXT_HEAD
-    f.vcyl(w, u, vc, z0, z0 + body, 2 * EXT_R, finish=fin["hood"], model=m, meta=meta)
-    f.vcyl(w, u, vc, z0 + body, z0 + EXT_H, EXT_R, finish=fin["steel"], model=m, meta=meta)
+    f.vcyl(w, u, vc, z0, z0 + body, 2 * EXT_R, finish=fin["hood"], model=m, flags=SOLID, meta=meta)
+    f.vcyl(w, u, vc, z0 + body, z0 + EXT_H, EXT_R, finish=fin["steel"], model=m, flags=SOLID, meta=meta)
     _sign(r, u, ch.W / 2, z0 + EXT_H + SIGN_OVER, -90.0, EXTINGUISHER, m)
 
 
