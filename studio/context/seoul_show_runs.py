@@ -110,12 +110,10 @@ LOUVRE_EDGE_ROLE = "louvre_edge"           # item 52: each louvre's inner edge
 RING_LINE_ROLE = "ring_beam_line"          # item 55: the ring beam's underside
 ARCH_LINE_ROLE = "arch_line"               # item 56: the arch's broad line
 INNER_PIER_ROLE = "inner_pier_line"        # item 58: up the inner piers, facing the crowd
-RING_BAND_ROLE = "tower_ring_band"         # item 59: the towers' base rings' band, louvre edges and lit flutes
-RING_LOUVRE_ROLE = "tower_ring_louvre"
-RING_GROOVE_ROLE = "tower_ring_groove"
+RING_BAND_ROLE = "tower_ring_band"         # item 59 (brief 60): the white band round each tower's collar
 WALL_SECTORS = 6                           # a drum role's runs: one per drum sector (the rig's sectors)
 WALL_ARCHES = 1                            # the arrival arch's line: one run
-WALL_TOWERS = 3                            # a ring role's runs: one per tower's base ring
+WALL_TOWERS = 3                            # the ring role's runs: one per tower's collar band
 WALL_LINE_RUNS = MappingProxyType({
     BASE_GROOVE_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
     BAND_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
@@ -124,8 +122,6 @@ WALL_LINE_RUNS = MappingProxyType({
     ARCH_LINE_ROLE: (TOPOLOGY_PATH, WALL_ARCHES),
     INNER_PIER_ROLE: (TOPOLOGY_PATH, WALL_SECTORS),
     RING_BAND_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
-    RING_LOUVRE_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
-    RING_GROOVE_ROLE: (TOPOLOGY_PATH, WALL_TOWERS),
 })
 # Every stadium run: the forks', then the wall's lines in their order
 STADIUM_RUNS = MappingProxyType({

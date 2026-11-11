@@ -30,9 +30,9 @@ RIG_RADII = (1, 0.7, 0.55)   # a ring's mid radius over the production ring's: i
 SAMPLES_PER_RUN = 8
 TOWER_COUNT = 17       # the agreed tower runs (d2's confirmation; answer 110's second SKY GATE frame edge)
 FORK_COUNT = 6         # the wall's fork runs: three mouth edge beams, two branch families each (brief 56 item 17)
-LINE_COUNT = 40        # the wall's lines (item 63): five drum roles in six sectors, the arch, three ring roles by three
+LINE_COUNT = 34        # the wall's lines (item 63): five drum roles in six sectors, the arch, the collar band by three
 STADIUM_COUNT = FORK_COUNT + LINE_COUNT
-RING_ROLES = (runs_mod.RING_BAND_ROLE, runs_mod.RING_LOUVRE_ROLE, runs_mod.RING_GROOVE_ROLE)   # the Towers table's
+RING_ROLES = (runs_mod.RING_BAND_ROLE,)   # the Towers table's
 
 
 def check(label, ok, detail=""):
@@ -90,12 +90,12 @@ def check_ids():
                 "house.Needle.Ribbon.001", "house.rigging.led_strip.001.x", None, 7):
         check("parse rejects %r" % (bad,), runs_mod.parse(bad) is None)
     wall = runs_mod.stadium_run_ids()
-    check("46 stadium runs", len(wall) == STADIUM_COUNT, str(len(wall)))
+    check("%d stadium runs" % STADIUM_COUNT, len(wall) == STADIUM_COUNT, str(len(wall)))
     check("first and last stadium ids",
           wall[0] == "house.stadium.fork_line.001" and wall[FORK_COUNT - 1] == "house.stadium.fork_line.006"
-          and wall[FORK_COUNT] == "house.stadium.base_groove.001" and wall[-1] == "house.stadium.tower_ring_groove.003",
+          and wall[FORK_COUNT] == "house.stadium.base_groove.001" and wall[-1] == "house.stadium.tower_ring_band.003",
           "%s .. %s" % (wall[0], wall[-1]))
-    check("the wall lines' runs total 40", sum(c for _, c in runs_mod.WALL_LINE_RUNS.values()) == LINE_COUNT)
+    check("the wall lines' runs total %d" % LINE_COUNT, sum(c for _, c in runs_mod.WALL_LINE_RUNS.values()) == LINE_COUNT)
     check("stadium_role", runs_mod.stadium_role("house.stadium.band.002") == runs_mod.BAND_ROLE
           and runs_mod.stadium_role("house.Gust.outline.001") is None and runs_mod.stadium_role(None) is None)
     narrow = runs_mod.stadium_expected((runs_mod.ARCH_LINE_ROLE, runs_mod.FORK_ROLE))

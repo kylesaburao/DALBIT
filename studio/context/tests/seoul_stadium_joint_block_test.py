@@ -36,6 +36,7 @@ TOL = 1e-6
 AREA_TOL = 1e-3           # square studs: the crescent's area against its numeric integral
 STEPS = 20000             # the integral's steps across the span
 GALLERY = "GalleryA"      # NEEDLE's joint
+NOTCH = 5.0               # studs: a notch pushed into the collar's outline, making it not convex
 CORNER_TURN = 30.0        # degrees: the shaft turned so its chamfer's corners face the drum between the end rays
 SHOE_H = 3.0              # a stand-in shoe's height: any band inside the block's height
 
@@ -175,6 +176,18 @@ def check_bad_placements(ctx: Any) -> None:
     except ValueError:
         raised = True
     check(raised, "end rays crossing the collar on two edges raise")
+    j = needle(ctx)
+    notched = list(j.collar)
+    mid = ((notched[0][0] + notched[1][0]) / 2, (notched[0][1] + notched[1][1]) / 2)
+    inward = math.dist(mid, j.centre)
+    notched.insert(1, (mid[0] + (j.centre[0] - mid[0]) * NOTCH / inward,
+                       mid[1] + (j.centre[1] - mid[1]) * NOTCH / inward))
+    try:
+        JB.cheeks(ctx, j._replace(collar=notched))
+        raised = False
+    except ValueError:
+        raised = True
+    check(raised, "a collar outline that isn't convex (a fin's wrap) raises")
 
 
 def _shoe(ctx: Any, j: JB.Joint, out: float) -> SJ.Solid:
