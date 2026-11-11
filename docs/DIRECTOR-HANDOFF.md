@@ -75,8 +75,12 @@ reference image). Answers so far:
   - glass: about a third of each face, set 8 studs deep;
   - night: most lattice screens glow warm;
   - stone: one shade deeper than the stadium's (a palette change, the user's yes).
-- Open: b1's massing round K (eaves, pagoda tiers, seals, collar, GUST junction); the lattice pattern and the bracket
-  questions; then the brief, the shared tower kit, and the towers in parallel.
+  - lattice screens: one classic pattern per tower, in one family: GUST diagonal bitsal, NEEDLE the 亞-shaped ajasal,
+    SKY GATE the open square tteulsal;
+  - brackets: a row of oak and bronze gongpo under every band, one over each stone pier;
+  - the oak X-diagonals are accents only (the user: "The X diagonal should not visually clutter the design. They only
+    exist as accents"): in the base collars and across GUST's MOONLIGHT junction, nowhere else.
+- Open: b1's massing round K (eaves, pagoda tiers, seals, collar, GUST junction); then the brief, the shared tower kit, and the towers in parallel.
 
 Next: b1 builds two massing options per tower in TestPlace (scratch, no repo change), and b2 captures today's towers from
 the reference's viewpoint. I check both before they go to the user. Then a brief, once the user asks.
