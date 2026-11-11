@@ -1,0 +1,177 @@
+# Brief 60: the three towers in the stadium's language (director-1, 2026-11-10)
+
+The user, 2026-11-10: "Elaborate with me in how to unify the design language of the 3 towers connected to Hanmadang
+stadium. Currently, it looks like the 3 towers inherit a 'default' tower design from the rest of the game, which doesn't
+align with the stadium. It looks like towers that are out of place. I want the towers to be redesigned to match the same
+design language, remain bold, and lean on more of the 'thick and chunky' super massive tower design." Also: "I want the
+shapes to be bold as I gave a prior reference image, but it seems like Opus last timed just generated a generic shape."
+
+Then: "Once screencaptures are accepted and design is settled, consider developing a common construct kit or system to
+ensure consistency where it matters, then build in tower in parallel to expedite." The massing was accepted on
+2026-11-10 ("Accept, write the brief").
+
+Every builder: read `docs/BUILDER.md` (its process rules at the top), `docs/ops/rules.md` (binding build rules, "Code
+quality", the part cap), `docs/ops/massing.md` and this brief. Never change `HttpEnabled`, never load code over HTTP.
+Focused suites while iterating; the full suite and the gate once per candidate; merge on focused tests and the gate.
+The movement-data procedure applies (the towers' lit lines are show fixtures). The part budget rises as needed (the
+user: "Raise as needed"); the place cap of about 500,000 is the only hard limit (live total 396,402; the towers 70,475
+today). Report estimates from the kit's sample bay before the full towers.
+
+## What's there today (b2's survey, 2026-11-10; captures local, not kept)
+
+- The towers wear the city's tower skin: blue glass curtain wall, thin floor slabs, the city's lit-window panels
+  (`seoul_towers_facade`, the CITY panel names CityLights switches), and thin white show lines (brief 42 answers 74, 86).
+- They read as needle-thin rods: 2,700 to 3,550 studs tall on bases about 300 to 330 wide.
+- Their lit lines are strokes on flat glass, not creases where planes meet.
+- Interfaces that must re-fit:
+  - the roof's seats and tower edges (`seoul_towers_roof_seat`, `seoul_towers_roof_brace`, brief 59 item 4's return on
+    SKY GATE's portal column);
+  - the wall forks' and bronze tie's shoes on the tower faces (brief 59 item 5);
+  - the rig's six megacolumns inside the tower bases, with its trusses springing from the drum-side faces at about 120
+    (brief 42 answer 90);
+  - the shared lobby joints with the concourse (answer 89), the lift banks, and the sky floors;
+  - the district's roads and paths round the footprints (answers 77, 78).
+
+## The design (the user's answers, 2026-11-10)
+
+The form is the accepted massing (`docs/ops/massing.md`; the model `Massing59_K` in TestPlace, unsaved; its captures
+local in b1's worktree `docs/59-captures/K1-arrival.png`, `K2-elevated.png` and `K3-needle-crown.png`, not kept). They
+show the three stone towers round the drum from the arrival, from above and NEEDLE's crown close up.
+
+1. **Stone monoliths, stone-dominant** ("Stone-dominant"): the stadium's stone family, with glass set deep between
+   thick stone piers.
+2. **Stepped monoliths, bold** ("Stepped monoliths"; option A picked over B: "Images 1,3 are good. I don't like the
+   design in Image 2"). Moves "moderately harder" than the first sketch.
+3. **Thickness: the middle ground** (the user: "This seems too excessive on thickness. Scale in middleground"): bases
+   about 1.75 times today's, about 530 to 565 studs.
+4. **Heights kept** ("Keep the heights"): today's tower heights (the archive's 1,000, 900 and 800 m). The massing ran at
+   3,333, 3,000 and 2,667; scale its heights to the real tops.
+5. **Names kept** ("Keep the names"): 바늘 NEEDLE, 바람 GUST, 하늘문 SKY GATE.
+6. **GUST, the pinwheel.**
+   - Plan blocks, chamfered 15%:
+     - 560x430 from 0 to 680;
+     - 530x410 from 680 to 1,340;
+     - 495x385 from 1,340 to 2,000;
+     - 445x340 from 2,045 to the top.
+   - Each block turns 30 degrees further than the one below.
+7. **NEEDLE, the obelisk with buttresses** (the user: "Not a large fan of it" of the stepped NEEDLE; the eye was
+   dropped as "too similar to the sky gate"; then "Combine concepts from Obelisk and Buttresses. Make the crown/peak
+   thicker, I don't want a thin top").
+   - The shaft tapers from 550 square at the foot to 430 at 3,000. Its corner chamfer grows from 15% to a regular
+     octagon (29.3%).
+   - Four stone buttress fins sit on the middle of each face: 120 thick, projecting 140 at the foot and tapering to 0.
+     Their tops spiral: the arrival's fin at 2,600, then clockwise from above 2,200, 1,800 and 1,400.
+   - **Pagoda tiers** ("Yes, pagoda tiers"): the bands at 750, 1,500 and 2,250 are roof stones. Each is 30 thick and
+     projects 60 past the shaft, wrapping the fins, with corners lifting 40 over 150 and 25 further out at the vertex.
+   - **Crown: the stepped capital as a pagoda top** ("Crown 2 as a pagoda top"): three octagonal tiers, 470 from 3,000 to
+     3,100, 400 to 3,200 and 320 to 3,290. Each carries a roof stone projecting 40 with lifted corners. A short, thick
+     bronze finial sits on top: an octagon 140 across from 3,290 to the top, with a ring 170 across.
+8. **SKY GATE, the gate.**
+   - Blocks 565x395 from 0 to 1,000 and 540x375 to 1,700.
+   - Above 1,700, an opening 325 wide runs through the slab to 2,560, facing the drum's centre. Stone legs of 107.5 frame
+     it, under a stone lintel to the top.
+   - A planted ledge, 325x220, sits at the opening's foot.
+9. **The techno-modern Korean layer** (the user: "Maintain the general shapes and design language, but also add in
+   techno-modern futuristic korean influence"):
+   - **Upturned eave corners on every band** ("Upturned eave corners"). The band itself lifts toward each corner and
+     projects further there, as a curve in the real build; the massing's facets are a stand-in. Bronze edges the lifted
+     top.
+   - **Bracket sets under the bands** ("A row under every band"): oak and bronze gongpo clusters, machined and scaled
+     up, one over each stone pier.
+   - **Lit lattice screens in the slots** ("Lit lattice screens"), one classic pattern per tower in one family ("One
+     pattern per tower"): GUST diagonal bitsal, NEEDLE the 亞-shaped ajasal, SKY GATE the open square tteulsal. Same frame
+     and glow on all three.
+   - **No five-colour accents** ("No, keep the palette").
+10. **A lit red dojang (seal) on each tower** (the user's own addition: "Lit red Dojang block on each tower").
+    - **Face** ("Tower name in seal Hangul"): the tower's name in square seal-script Hangul, its strokes glowing white out
+      of the red.
+    - **Place** ("High, facing the arrival"): near the crown, on the face toward the arrival boulevard: GUST and NEEDLE at
+      about 2,850 (scaled), SKY GATE on its arrival-side leg at about 2,400.
+    - **Size** ("About 80 studs square").
+    - **Colour** ("Yes, add a seal red"): one new palette colour, a deep vermilion, for the seals only.
+11. **The skin.**
+    - **Slots** ("Tall vertical slots"): narrow full-height slots between thick stone piers, broken only by the bands.
+    - **Glass** ("About a third, 8 studs deep"): the piers twice the slots' width, the glass 8 studs back.
+    - **Night** ("Most slots, warm"): most lattice screens glow warm, like hanji lanterns, a few dark. They are switched
+      with the city's night; the CityLights names move to the screens.
+    - **Stone** ("One shade deeper"): the towers' stone is one shade deeper than the stadium's, a palette change by the
+      user's yes. The bands keep the stadium's band colour.
+12. **The oak X-diagonals are accents only** (the user: "The X diagonal should not visually clutter the design. They
+    only exist as accents"). They appear in the base collars ("In the base collars") and across GUST's MOONLIGHT junction
+    ("At GUST's MOONLIGHT junction"), nowhere else. This supersedes the first answer's full-height recessed lattice.
+13. **The stadium joint: a visible stone collar** ("A visible stone collar", "Up to the drum's top band").
+    - A deep stone ring round each tower's base from the street to the drum's top band (about 130), 25 proud, with eave
+      corners.
+    - The stadium's X-lattice runs round inside the collar.
+    - The shared lobby with the concourse stays (answer 89).
+    - The rig's trusses pass through the collar with their steel collars (answer 90).
+14. **Show light** ("Eave and chamfer edges"): thin cool-white lines on the eave corners and the tower chamfers play
+    with the show. The warm lines under the bands, the lattice screens and the seals stay steady.
+15. **MOONLIGHT's future home: GUST** ("GUST, at a block joint"; "Shell only"). GUST's third and fourth blocks meet at
+    about 2,000 studs (600 m, MOONLIGHT's junction height). A double-height junction, 2,000 to 2,045, set 30 inside the
+    block below, is built as a shell: its stone band, glazing, X accents, and floor and ceiling slabs, empty inside.
+    Item 18 ends the shell.
+16. **Interiors: a follow-on phase** ("A follow-on phase", after "Redesign them too"). This brief keeps every tower's
+    ground lobby, its lift bank and the concourse joint working, refitted to the new plans. Each sky floor stays at its
+    floor as a reachable shell with its lift stop (the director's call). Item 17 ends the shells.
+17. **The towers' interiors** (placeholder, owner: the director). A design interview and a brief of their own after
+    this one: lobbies, sky floors and their bars, in the stadium's language.
+18. **MOONLIGHT's move into GUST** (placeholder, owner: the director). The user, 2026-11-10: "Long term I'm thinking of
+    moving the MOONLIGHT bbq, club, etc into one of these new towers". A brief when the user asks.
+
+## The director's calls (for the user to overrule)
+
+- Each tower stands against the drum, as today (answer 88). The massing's ring of centres was a stand-in; the real
+  centre follows from the new footprint meeting the drum.
+- The real eaves curve: several short segments per corner, not the massing's single facet.
+- Seal Hangul: blocky square seal-script strokes as white Neon bars, inset in the red block.
+- The lattice screens sit in a bronze frame inside each slot, behind the glass line, lit from behind.
+- Builders and places: b2 builds the kit, then SKY GATE, in TestPlace2. b3 builds NEEDLE in TestPlace3, which the user
+  reopens. b1 builds GUST in TestPlace.
+
+## The order
+
+1. **The shared tower kit** (b2, TestPlace2). Python generator modules under `studio/context/`, with Kit values for
+   every named size and colour, and a suite. Load the conceptual-first skill before planning it: one owner per piece,
+   used by all three towers, and the generic city facade untouched.
+   - **The pieces:**
+     - the banded stone fascia with curved eave corners, its bronze edge and the show-lit edge line;
+     - the bracket set;
+     - the slot unit: stone pier, deep glass, the lattice-screen frame with three patterns, the warm glow and the city's
+       night names;
+     - the seal block with its Hangul strokes;
+     - the buttress fin;
+     - the pagoda roof stone;
+     - the crown pieces;
+     - the collar with its X accents;
+     - the junction shell.
+   - **Sample bay:** one built in TestPlace2, two bands high with a corner, captured for the user's acceptance. The
+     user's words: "Once screencaptures are accepted". The towers start after that yes.
+   - **Meanwhile, b1 and b3:** offline prep for their towers, against the kit's agreed names: the footprint and its
+     meeting with the drum, the lobby and lift refit, and the road and path changes, with the plan checks. Nothing goes
+     to their places before the kit merges.
+2. **The towers in parallel**, each from the kit:
+   - b1: GUST and its junction;
+   - b2: SKY GATE, plus the roof's seats and tower edges and the return's landing on SKY GATE;
+   - b3: NEEDLE, plus the forks' and tie's shoes on all three towers' faces, and the collars' meeting with the drum.
+
+   Each tower merges on its focused tests and the gate. The site's roads and paths are b2's (its area), with b1's and
+   b3's footprints.
+3. **One regenerate on the combined sha** (seoul_plan, numerics --plain and --check). Then the full suites and the
+   gate once. Then a rehearsal in a test place and one Play.
+4. **MOONLIGHT turns, one writer at a time:** Towers, Roof, Stadium, Production, and the district if roads move. Each
+   needs its expected diff from the generated plans, short calls, and the Roof in slices (brief 59's lessons).
+5. **One look round:** captures of each tower and the arrival, checked, then sent to the user.
+
+## Checks
+
+- The plan checks (seoul_plan ALL PASS) and the walkability of every lobby, the concourse joint and the plaza.
+- The part count per tower against the estimate.
+- The show runs regenerated, with the numerics --check PASS.
+- Nothing floats, and nothing z-fights at the collar, the junction or the roof seats.
+- No invented thresholds: only the user's answers and the existing checks.
+
+## Report (each builder to the director)
+
+What merged (shas), the part counts, the checks, the captures (paths, said in words), and what's open. Never ask the
+user anything directly.
