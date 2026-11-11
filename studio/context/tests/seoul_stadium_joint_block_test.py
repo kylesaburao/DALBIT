@@ -28,7 +28,7 @@ import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
-from seoul_towers_layout import area, clip  # noqa: E402
+from seoul_towers_layout import area  # noqa: E402
 
 SHAFT_W = 550.0           # NEEDLE's square shaft (the design note's loft stand-in)
 CHAMFER = 0.15
@@ -135,33 +135,33 @@ def check_cheeks(ctx: Any, j: JB.Joint) -> None:
         widths))
 
 
-def check_opening_and_jambs(ctx: Any, j: JB.Joint, pieces: list[list[tuple[float, float]]]) -> None:
-    """Catches an opening past the collar's corners (the X lattice would stop short of them) or on the wrong face,
-    jambs missing or overlapping the block, or a gap left in the collar band between the rays' reach at the shaft (the
-    block's part in the band and the jambs fill it exactly)."""
+def check_opening(ctx: Any, j: JB.Joint, pieces: list[list[tuple[float, float]]]) -> None:
+    """Catches an opening off the collar's corners (the X lattice would stop short of or past them), its sides off the
+    end rays or its inner edge off the shaft, and the block overlapping a stand-in collar built with the quad removed
+    (the collar band less the shaft and the quad) or leaving the lintel inside the quad unfilled."""
     ap = WD.joint_line_apothem(ctx)
-    cut = JB.opening(ctx, j)
-    corner = ap * math.tan(math.radians(dims.JOINT_HALF_DEG))
-    half = (ap + V.COLLAR_PROUD) * math.tan(math.radians(dims.JOINT_HALF_DEG))
-    ends = sorted([local(ctx, j, cut.a), local(ctx, j, cut.b)], key=lambda p: p[1])
-    check(all(abs(x - ap) < TOL for x, _ in ends) and abs(ends[0][1] + corner) < TOL
-          and abs(ends[1][1] - corner) < TOL and cut.z0 == JB.STREET and abs(cut.z1 - ctx.z(dims.DRUM_TOP)) < TOL,
-          "the opening on the collar's face corner to corner, %.3f wide (%.3f), from the street to %.2f"
-          % (math.dist(cut.a, cut.b), 2 * corner, cut.z1))
-    jambs = JB.jambs(ctx, j)
-    want = V.COLLAR_PROUD * V.COLLAR_PROUD * math.tan(math.radians(dims.JOINT_HALF_DEG)) / 2
-    overlap = max((area(sc_clip(jb.poly, p)) for jb in jambs for p in pieces), default=0.0)
-    check(len(jambs) == 2 and all(abs(area(jb.poly) - want) < TOL for jb in jambs) and overlap < sc.SLIVER_AREA,
-          "two jambs along the rays, %.3f square studs each (%.3f), clear of the block (worst overlap %.2e)"
-          % (area(jambs[0].poly) if jambs else 0.0, want, overlap))
-    a = math.radians(j.bearing)
-    nrm = (math.cos(a), math.sin(a))
-    face = ap + ctx.root.x * nrm[0] + ctx.root.y * nrm[1]
-    in_band = sum(area(q) for q in (clip(p, nrm, face) for p in pieces) if len(q) >= 3)
-    rect = 2 * half * V.COLLAR_PROUD
-    filled = in_band + sum(area(jb.poly) for jb in jambs)
-    check(abs(filled - rect) < AREA_TOL, "the block's part in the collar band and the jambs fill the opening there "
-          "(%.3f against %.3f)" % (filled, rect))
+    quad = JB.opening(ctx, j)
+    tan = math.tan(math.radians(dims.JOINT_HALF_DEG))
+    want = ((quad.face_a, ap, -ap * tan), (quad.face_b, ap, ap * tan),
+            (quad.shaft_a, ap + V.COLLAR_PROUD, -(ap + V.COLLAR_PROUD) * tan),
+            (quad.shaft_b, ap + V.COLLAR_PROUD, (ap + V.COLLAR_PROUD) * tan))
+    at = all(abs(local(ctx, j, p)[0] - x) < TOL and abs(local(ctx, j, p)[1] - y) < TOL for p, x, y in want)
+    check(at and quad.z0 == JB.STREET and abs(quad.z1 - ctx.z(dims.DRUM_TOP)) < TOL,
+          "the opening corner to corner on the collar's face (%.3f wide), along the end rays to the shaft (%.3f wide), "
+          "from the street to %.2f" % (math.dist(quad.face_a, quad.face_b), math.dist(quad.shaft_a, quad.shaft_b),
+                                       quad.z1))
+    poly = JB.quad_poly(quad)
+    in_collar = sum(_overlap(p, list(j.collar)) for p in pieces)
+    in_shaft = sum(_overlap(p, list(j.shaft)) for p in pieces)
+    in_quad = sum(_overlap(p, poly) for p in pieces)
+    stone = in_collar - in_shaft - in_quad
+    check(abs(stone) < AREA_TOL and abs(in_quad - area(poly)) < AREA_TOL and in_shaft < AREA_TOL,
+          "the block overlaps no stand-in collar stone (%.4f sq studs) and fills the quad as the lintel (%.3f against "
+          "%.3f)" % (stone, in_quad, area(poly)))
+
+
+def _overlap(p: list[tuple[float, float]], q: list[tuple[float, float]]) -> float:
+    return area(sc_clip(p, q))
 
 
 def check_bad_placements(ctx: Any) -> None:
@@ -217,13 +217,13 @@ def wrapped(j: JB.Joint) -> JB.Joint:
 
 def check_wrapped(ctx: Any, j: JB.Joint) -> None:
     """Catches a wrapped (non-convex) collar refused or read wrongly: three fins wrapped, the drum face's cheeks,
-    opening and jambs stay the plain collar's."""
+    opening and block stay the plain collar's."""
     w = wrapped(j)
     fins = (len(w.collar) - len(j.collar)) // 4
     same = (JB.cheeks(ctx, w) == JB.cheeks(ctx, j) and JB.opening(ctx, w) == JB.opening(ctx, j)
-            and JB.jambs(ctx, w) == JB.jambs(ctx, j) and JB.block_pieces(ctx, w) == JB.block_pieces(ctx, j))
-    check(fins == 3 and same, "a collar wrapping %d outer fins gives the plain collar's cheeks, opening, jambs and "
-          "block" % fins)
+            and JB.block_pieces(ctx, w) == JB.block_pieces(ctx, j))
+    check(fins == 3 and same, "a collar wrapping %d outer fins gives the plain collar's cheeks, opening and block"
+          % fins)
 
 
 def _shoe(ctx: Any, j: JB.Joint, out: float) -> SJ.Solid:
@@ -254,7 +254,7 @@ def check_checks(ctx: Any, j: JB.Joint) -> None:
 
 
 def check_build(ctx: Any, j: JB.Joint, pieces: list[list[tuple[float, float]]]) -> None:
-    """Catches the block or jambs written outside their footprints or heights, in another finish, piece or name, or
+    """Catches the block written outside its footprint or height, in another finish, piece or name, or
     not structural."""
     rows = SR.RowWriter()
     parent = rows.model("Test", stream=SR.STREAM_PERSISTENT)
@@ -264,21 +264,20 @@ def check_build(ctx: Any, j: JB.Joint, pieces: list[list[tuple[float, float]]]) 
     p = SR.FIELDS[SR.KEY_PARTS]
     names = {n[0]: n[1] for n in dec[SR.KEY_PART_NAMES]}
     z0, z1 = JB.block_z(ctx)
-    jambs = [jb.poly for jb in JB.jambs(ctx, j)]
     bad = []
     for i in parts:
         row = dec[SR.KEY_PARTS][i - 1]
         name = names.get(i)
-        polys, lo = (pieces, z0) if name == JB.NAME_BLOCK else (jambs, JB.STREET)
+        polys, lo = pieces, z0
         corners = SR.corners(row)
         inside = all(any(all((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) >= -TOL * math.dist(a, b)
                              for a, b in zip(q, q[1:] + q[:1])) for q in polys) for c in corners)
         if (not inside or min(c[2] for c in corners) < lo - TOL or max(c[2] for c in corners) > z1 + TOL
                 or row[p.index("finish")] != V.STONE or row[p.index("flags")] != JB.FLAGS
-                or name not in (JB.NAME_BLOCK, JB.NAME_JAMB)):
+                or name != JB.NAME_BLOCK):
             bad.append(i)
     check(len(parts) > 0 and len(bad) == 0 and sink.counts() == {V.PIECE_COLLAR: len(parts)},
-          "%d stone parts inside the block's and the jambs' footprints and heights, counted as the collar (wrong: %s)"
+          "%d stone parts inside the block's footprint and height, counted as the collar (wrong: %s)"
           % (len(parts), bad[:5]))
 
 
@@ -289,7 +288,7 @@ def main() -> int:
     check_rays_and_z(ctx, j)
     pieces = check_pieces(ctx, j)
     check_cheeks(ctx, j)
-    check_opening_and_jambs(ctx, j, pieces)
+    check_opening(ctx, j, pieces)
     check_bad_placements(ctx)
     check_wrapped(ctx, j)
     check_checks(ctx, j)
