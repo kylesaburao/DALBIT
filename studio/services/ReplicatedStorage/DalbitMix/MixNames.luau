@@ -4,17 +4,18 @@
 --   MixNames.Deck        -- the two decks: A, B; Deck.Ids lists them in order
 --   MixNames.Control     -- a channel strip's controls: Low, Mid, High, Filter, Fader (each a knob 0..1)
 --   MixNames.Verb        -- every request the client sends: the transport (Load, Play, Pause, Cue, CueHold, CueRelease, Tempo,
---                           Sync, NudgeDown, NudgeUp, NudgeRelease, Loop4, Loop8, LoopExit), the mixer (Channel, Crossfader,
+--                           Sync, NudgeDown, NudgeUp, NudgeRelease, Loop4, Loop8, LoopExit, HotCueSet, HotCueJump, HotCueClear), the mixer (Channel, Crossfader,
 --                           Hype), and the line and the turn (Leave, Invite, Accept, Decline, JoinLine, LeaveLine, TakeDecks,
 --                           VoteStart, VoteYes, VoteNo)
 --   MixNames.Remote      -- the one RemoteEvent the client's requests go through: Request, under ReplicatedStorage.DalbitMix
---   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest
+--   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest, Pad (a hot cue pad)
 --   MixNames.State       -- the state's Configuration: Name (HallMix) and Parent (ReplicatedStorage)
 --   MixNames.Attr        -- the attribute keys of the published state: Deck (per-deck fields), Control (a channel's, the Control
---                           names), Shared (Crossfader, CrossOwner), Separator, and Attr.key(deck, field) joins them
---   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop)
+--                           names), Shared (Crossfader, CrossOwner), Separator, Attr.key(deck, field) joins them, and
+--                           Attr.hotCue(deck, pad) is one hot cue pad's key (Attr.Deck.HotCue and the pad number)
+--   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop) and NoHotCue (a hot cue pad's value when empty)
 --   MixNames.Filter      -- what the filter knob does: Lowpass, Highpass, Flat
---   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest
+--   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest, Pad
 --   MixNames.Rating      -- a blend's rating, only to its DJ: Clean, Smooth, Rough
 --   MixNames.SetWord     -- a turn's closing word: GreatSet, GoodSet, SetDone
 --   MixNames.LineState   -- a player's place in the DJ line: Waiting, CalledUp, OnDecks, Guest, HandingOver, Dropped
@@ -38,6 +39,9 @@ export type VerbName =
 	| "Loop4"
 	| "Loop8"
 	| "LoopExit"
+	| "HotCueSet"
+	| "HotCueJump"
+	| "HotCueClear"
 	| "Channel"
 	| "Crossfader"
 	| "Hype"
@@ -86,6 +90,9 @@ local Verb = table.freeze({
 	Loop4 = "Loop4" :: "Loop4",
 	Loop8 = "Loop8" :: "Loop8",
 	LoopExit = "LoopExit" :: "LoopExit",
+	HotCueSet = "HotCueSet" :: "HotCueSet",
+	HotCueJump = "HotCueJump" :: "HotCueJump",
+	HotCueClear = "HotCueClear" :: "HotCueClear",
 	Channel = "Channel" :: "Channel",
 	Crossfader = "Crossfader" :: "Crossfader",
 	Hype = "Hype" :: "Hype",
@@ -109,6 +116,7 @@ local Field = table.freeze({
 	Value = "value",
 	Control = "control",
 	Guest = "guest",
+	Pad = "pad",
 })
 local Remote = table.freeze({ Request = "MixRequest" })
 local State = table.freeze({ Name = "HallMix", Parent = "ReplicatedStorage" })
@@ -125,6 +133,7 @@ local DeckAttr = table.freeze({
 	LoopStart = "LoopStart",
 	LoopLength = "LoopLength",
 	Owner = "Owner",
+	HotCue = "HotCue",
 })
 local SEPARATOR = "_"
 local Attr = table.freeze({
@@ -136,9 +145,13 @@ local Attr = table.freeze({
 	key = function(deck: string, field: string): string
 		return deck .. SEPARATOR .. field
 	end,
+	-- the attribute key of one deck's hot cue pad (1-based), for example hotCue("A", 2)
+	hotCue = function(deck: string, pad: number): string
+		return deck .. SEPARATOR .. DeckAttr.HotCue .. tostring(pad)
+	end,
 })
 
-local Encoding = table.freeze({ NoTrack = "", NoLoop = 0 })
+local Encoding = table.freeze({ NoTrack = "", NoLoop = 0, NoHotCue = -1 })
 
 local Filter = table.freeze({
 	Lowpass = "Lowpass",
@@ -154,6 +167,7 @@ local Reject = table.freeze({
 	Value = "value",
 	Track = "track",
 	Guest = "guest",
+	Pad = "pad",
 })
 
 local Rating = table.freeze({
@@ -205,6 +219,8 @@ local Words = table.freeze({
 	TempoUp = "TEMPO +",
 	Loop4 = "LOOP 4",
 	Loop8 = "LOOP 8",
+	HotCue = "HOT CUE",
+	HotCueClear = "CLEAR",
 	Reach = "REACH",
 	Played = "PLAYED",
 	Party = "PARTY",
