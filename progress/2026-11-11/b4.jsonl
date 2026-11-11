@@ -72,3 +72,4 @@
 {"id":"b4:72","writer":"b4","seq":72,"t":"2026-11-11T23:33:24.873Z","task":"b4:brief63-wiring","kind":"step","stage":"design","n":1,"total":5}
 {"id":"b4:73","writer":"b4","seq":73,"t":"2026-11-11T23:33:57.708Z","task":"b4:gate-key","kind":"step","stage":"patch written; crate checks running, then parity runs","n":3,"total":6}
 {"id":"b4:74","writer":"b4","seq":74,"t":"2026-11-11T23:34:19.661Z","task":"regen:numerics-b4","kind":"start","owner":"b4","title":"numerics regeneration (luau_bundle docstring stale input)","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4n/regen/run.log","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":23852}
+{"id":"b4:75","writer":"b4","seq":75,"t":"2026-11-11T23:36:20.127Z","task":"b4:gate-key","kind":"step","stage":"parity runs on five main shas (background)","n":4,"total":6}
