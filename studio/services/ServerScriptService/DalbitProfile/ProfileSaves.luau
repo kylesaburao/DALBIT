@@ -12,6 +12,9 @@
 --   leave(player, s): the leave (and shutdown) saves (ProfileLeave.settle: LeaveGrace, then up to LeaveRounds writes of
 --     LeaveTries tries LeaveGap apart). The state stays in `states`, taking grants, until they settle; a leave that
 --     can't save warns. Then the state goes, and s.left is set.
+--   flush(player, s): one write of what is unsaved now (waiting for one in flight) with SaveTries tries, for a caller that
+--     needs its entry saved before it goes on (the store's receipts and gift intents): (true) when it landed or there was
+--     nothing to write, (false, why) otherwise, with no store included.
 --   closeAll(): BindToClose's: leaves every state still here and waits (on events, not a poll) until every leave has
 --     settled.
 -- Deps: the store, the key, the server's publish, landed and states, ProfileRules and its values R, StoreRetry,
@@ -29,6 +32,7 @@ export type StoreRetry = {
 	save: (update: () -> any, retry: Retry, wait: (seconds: number) -> ()) -> (boolean, string?),
 }
 
+local NO_STORE = "no DataStore"
 local NO_TRANSFORM = "UpdateAsync returned without running the transform"
 -- the warnings: a refused purchase (the item, the player, its price), a failed scheduled save (the player, the error,
 -- AutosaveEvery) and a failed leave (the player, the error)
@@ -72,6 +76,7 @@ export type Saves = {
 	schedule: (player: Player, s: State, delay: number) -> (),
 	leave: (player: Player, s: State) -> (),
 	closeAll: () -> (),
+	flush: (player: Player, s: State) -> (boolean, string?),
 }
 
 -- a thread parked on `list` until wakeAll; the caller rechecks its condition
@@ -237,7 +242,16 @@ function ProfileSaves.new(d: Deps): Saves
 		end
 	end
 
-	return { schedule = schedule, leave = leave, closeAll = closeAll }
+	-- a write of what is unsaved now, waiting for one in flight: true when it landed or there was nothing to write
+	local function flush(player: Player, s: State): (boolean, string?)
+		local store = d.store
+		if store == nil then
+			return false, NO_STORE
+		end
+		return write(store, player, s, saveRetry)
+	end
+
+	return { schedule = schedule, leave = leave, closeAll = closeAll, flush = flush }
 end
 
 return table.freeze(ProfileSaves)
