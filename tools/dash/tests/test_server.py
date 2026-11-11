@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""The server: a kill mid-run replays to a fresh fold's state, SSE carries a change within the live target by notify
-and by the tail alone (both latencies printed), the snapshot is atomic, and a damaged snapshot means a full refold.
+"""The server: a kill mid-run replays to a fresh fold's state, SSE carries a change within the live target by the
+notify alone (posted before the journal holds its line, so the tail can't apply it first), by mcheck's order of journal
+write then notify (answered "applied" or "seen", whichever of notify and tail came first) and by the tail alone (the
+three latencies printed), the snapshot is atomic, and a damaged snapshot means a full refold.
 Run from the repo root: python3 tools/dash/tests/test_server.py
 """
 from __future__ import annotations
@@ -19,6 +21,8 @@ import journal
 import server
 
 FOLD_WAIT_S = 10.0
+NOTIFY_APPLIED = "applied\n"   # POST /notify's answers (server.Handler.do_POST): a new id, and an id already applied
+NOTIFY_SEEN = "seen\n"
 
 
 def folded_part(state: dict) -> dict:
@@ -71,26 +75,47 @@ class ServerTest(unittest.TestCase):
     def test_sse_change_after_notify_and_by_tail(self) -> None:
         s = self.start()
         sse = dt.Sse(s.port)
+
+        def task_event(task: str):
+            return lambda name, data: name == hub.EVENT_TASK and data["task"] == task
+
         try:
             sse.wait(lambda name, data: name == hub.EVENT_STATE, FOLD_WAIT_S)
-            body = dt.line("b4", 1, "live", "start", owner="b4", title="notify path")
-            dt.append(self.root, "b4", body)
+
+            # the notify alone: posted before its line is in the journal, so the tail can't apply it first
+            body = dt.line("b4", 1, "notified", "start", owner="b4", title="notify path")
             sent = time.monotonic()
-            self.assertEqual(s.notify(body), (200, "applied\n"))
-            arrived, _, data = sse.wait(lambda name, data: name == hub.EVENT_TASK and data["task"] == "live",
-                                        server.LIVE_TARGET_S)
+            self.assertEqual(s.notify(body), (200, NOTIFY_APPLIED))
+            arrived, _, data = sse.wait(task_event("notified"), server.LIVE_TARGET_S)
             by_notify = arrived - sent
             self.assertEqual(data["value"]["title"], "notify path")
-            self.assertEqual(s.notify(body), (200, "seen\n"))
+            dt.append(self.root, "b4", body)
+            self.assertEqual(s.notify(body), (200, NOTIFY_SEEN))
 
-            dt.append(self.root, "b4", dt.line("b4", 2, "live", "step", stage="tail", n=1, total=2))
+            # mcheck's order, the journal write then the notify: the tail may apply the line first, and then the
+            # notify is a no-op by id, so either answer is right and the latency from the write is what's checked
+            body = dt.line("b4", 2, "live", "start", owner="b4", title="journal then notify")
+            dt.append(self.root, "b4", body)
+            written = time.monotonic()
+            status, answer = s.notify(body)
+            self.assertEqual(status, 200)
+            self.assertIn(answer, (NOTIFY_APPLIED, NOTIFY_SEEN))
+            arrived, _, data = sse.wait(task_event("live"), server.LIVE_TARGET_S)
+            by_write = arrived - written
+            self.assertEqual(data["value"]["title"], "journal then notify")
+            first = "notify" if answer == NOTIFY_APPLIED else "tail"
+
+            dt.append(self.root, "b4", dt.line("b4", 3, "live", "step", stage="tail", n=1, total=2))
             written = time.monotonic()
             arrived, _, data = sse.wait(
-                lambda name, data: name == hub.EVENT_TASK and data["value"]["stage"] == "tail", server.LIVE_TARGET_S)
+                lambda name, data: task_event("live")(name, data) and data["value"]["stage"] == "tail",
+                server.LIVE_TARGET_S)
             by_tail = arrived - written
-            print(f"\nlatency: notify {by_notify * 1000:.0f} ms, tail only {by_tail * 1000:.0f} ms "
+            print(f"\nlatency: notify alone {by_notify * 1000:.0f} ms, write then notify {by_write * 1000:.0f} ms "
+                  f"(applied by the {first}), tail only {by_tail * 1000:.0f} ms "
                   f"(target {server.LIVE_TARGET_S * 1000:.0f} ms)")
             self.assertLess(by_notify, server.LIVE_TARGET_S)
+            self.assertLess(by_write, server.LIVE_TARGET_S)
             self.assertLess(by_tail, server.LIVE_TARGET_S)
         finally:
             sse.close()
