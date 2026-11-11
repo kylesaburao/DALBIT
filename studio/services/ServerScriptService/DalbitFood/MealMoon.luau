@@ -18,9 +18,9 @@
 --   MealMoon.creditOf(hasOpen, hasKept) -> Credit?   which of the eater's meals a bite, sip, spill or CHEF note goes
 --       to (answers 21, 79, 132): their open meal, else their kept meal, else none (nil). The eater's, whoever's
 --       seating the food came from
---   MealMoon.perfectPieces(hasOpen, grilled) -> number   the perfectly grilled pieces a CHEF note adds to the GRILL MASTER
+--   MealMoon.perfectPieces(hasOpen, seated, grilled) -> number   the perfectly grilled pieces a CHEF note adds to the GRILL MASTER
 --       count: all `grilled` (pieces taken off a grill done, the actor's last place or flip) when the player has an
---       open meal, else 0 (a kept meal, or none, counts none)
+--       open meal and sits at a table, else 0 (a kept meal, none, or a diner stood up counts none)
 --   MealMoon.CREDIT                                 the Credit names: Open, Kept
 
 export type Chef = { grilled: number, burnt: number }
@@ -89,8 +89,8 @@ function MealMoon.creditOf(hasOpen: boolean, hasKept: boolean): Credit?
 	return nil
 end
 
-function MealMoon.perfectPieces(hasOpen: boolean, grilled: number): number
-	if hasOpen and whole(grilled) then
+function MealMoon.perfectPieces(hasOpen: boolean, seated: boolean, grilled: number): number
+	if hasOpen and seated and whole(grilled) then
 		return grilled
 	end
 	return 0
