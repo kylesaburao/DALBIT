@@ -74,7 +74,15 @@ local function grantOf(e: any): ProfileGrant.Grant
 	return assert(ProfileGrant.of(e), "the entry is no grant")
 end
 
-type Log = { granted: { any }, stat: { any }, purchased: { any }, toasts: { any }, warns: { string }, saves: number }
+type Log = {
+	loaded: number,
+	granted: { any },
+	stat: { any },
+	purchased: { any },
+	toasts: { any },
+	warns: { string },
+	saves: number,
+}
 
 -- a runtime on one fake player with the given factor; `loaded` false gives no state
 local function rig(factor: number, loaded: boolean)
@@ -83,14 +91,18 @@ local function rig(factor: number, loaded: boolean)
 	ProfileRules.setFactor(s.session, function(): number
 		return factor
 	end)
-	local log: Log = { granted = {}, stat = {}, purchased = {}, toasts = {}, warns = {}, saves = 0 }
+	local log: Log = { loaded = 0, granted = {}, stat = {}, purchased = {}, toasts = {}, warns = {}, saves = 0 }
 	local api = {
+		loaded = ProfileSignal.new() :: ProfileSignal.Signal<Player>,
 		granted = ProfileSignal.new() :: ProfileSignal.Signal<Player, ProfileGrant.Grant>,
 		stat = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, number>,
 		purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean>,
 		Currency = ProfileApi.Currency,
 		bind = ProfileApi.bind,
 	}
+	api.loaded:Connect(function()
+		log.loaded += 1
+	end)
 	api.granted:Connect(function(_p, g)
 		table.insert(log.granted, g)
 	end)
@@ -300,6 +312,35 @@ test("purchased and the store's events: Robux item for the buyer, gift for the b
 	eq(log.granted[3].kind, "Pack", "pack")
 	eq(log.granted[3].points, 500, "pack points")
 	eq(log.purchased[4].item, "Moon500", "pack key")
+end)
+
+test(
+	"loaded fires once per state, however often the server announces it (a double fire would double a listener's work)",
+	function()
+		local player, s, _, rt, log = rig(1, true)
+		rt.loaded(player, s)
+		rt.loaded(player, s)
+		eq(log.loaded, 1, "fired once")
+	end
+)
+
+test(
+	"loaded fires again for a new session's state (a repeat of the guard across sessions would silence a rejoin)",
+	function()
+		local player, s, _, rt, log = rig(1, true)
+		local other = ProfileState.new(ProfileRules.session("sid2", ProfileRules.decode({}, R), true))
+		rt.loaded(player, s)
+		rt.loaded(player, other)
+		eq(log.loaded, 2, "once per state")
+	end
+)
+
+test("read: meals is the saved meals-eaten stat (0 before a meal, then each counted meal)", function()
+	local player, s, b, rt = rig(1, true)
+	eq(b.read(player).meals, 0, "none yet")
+	local _, e = ProfileRules.meal(s.session, { id = "t1:1:100", seat = "t1", bites = 5, start = NOW - 600 }, NOW, R)
+	rt.landed(player, e)
+	eq(b.read(player).meals, 1, "one meal")
 end)
 
 test("rolesOf lists distinct roles in the roster's order", function()

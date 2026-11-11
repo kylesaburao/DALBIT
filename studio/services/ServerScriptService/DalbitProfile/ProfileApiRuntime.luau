@@ -6,6 +6,8 @@
 --
 --   ProfileApiRuntime.new(d) -> Runtime    binds ProfileApi to the profile's rules (d.api.bind)
 --   ProfileApiRuntime.rolesOf(staff) -> { string }   the distinct roles of Kit.Npc.Staff's roster, in its order
+--   runtime.loaded(player, s)              the player's profile has loaded (the server calls it once ready): fires loaded,
+--                                          once per state however often it is called
 --   runtime.landed(player, entry)          a grant rule's entry landed in the ledger: fires granted (the entry's Grant)
 --                                          and stat (each stat it carries)
 --   runtime.enter(player, state, area)     the player entered an area: fires granted with an Enter grant
@@ -42,6 +44,7 @@ export type Deps = {
 	say: (key: string, message: string) -> (),
 }
 export type Runtime = {
+	loaded: (player: Player, s: ProfileState.State) -> (),
 	landed: (player: Player, entry: any) -> (),
 	enter: (player: Player, s: ProfileState.State, area: string) -> (),
 	purchased: (player: Player, itemId: string, currency: string, gift: boolean) -> (),
@@ -69,6 +72,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 	local Rules, R = d.Rules, d.R
 	local enters = 0
 	local stored = 0
+	local announced: { [ProfileState.State]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 	local K = ProfileKinds.Kind
 
 	-- a grant of the store's, which has no ledger entry here: its id from the session's and a count
@@ -168,7 +172,8 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			end
 		end
 		return {
-			nightsOut = Rules.stat(v, "nightsOut"),
+			nightsOut = Rules.stat(v, ProfileKinds.Stat.NightsOut),
+			meals = Rules.stat(v, ProfileKinds.Stat.Meals),
 			album = album,
 			titles = titles,
 			roles = table.clone(d.roles),
@@ -186,6 +191,13 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 	})
 
 	return {
+		loaded = function(player: Player, s: ProfileState.State)
+			if announced[s] == true then
+				return
+			end
+			announced[s] = true
+			d.api.loaded:Fire(player)
+		end,
 		landed = function(player: Player, entry: any)
 			local grant = ProfileGrant.of(entry)
 			if grant ~= nil then

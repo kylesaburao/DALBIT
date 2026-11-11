@@ -12,8 +12,10 @@
 --                           Premium and Title fire as grants land. Enter (points 0, area) fires on every entry to an
 --                           area, not only the once-ever Visit. Order, Rank and Team are declared and not fired yet:
 --                           the profile has no hook on a tablet order (the food loop's events it hooks are the meal's
---                           end, a spill, a toast and a card), Rank comes with the roles slice, Team grants arrive as
+--                           end, a spill, a toast and a card; the order is only a callback, FoodHooks' hooks.onOrder), Rank comes with the roles slice, Team grants arrive as
 --                           Play through grantPlay.
+--     ProfileApi.loaded     (player)   once per session, when the player's saved profile has loaded (at join, or later
+--                           when the first load failed and a retry succeeded); read and the grants work from then on
 --     ProfileApi.stat       (player, statName, delta)   on every stat bump (a counter a grant carries)
 --     ProfileApi.purchased  (player, itemId, currency, gift)   a shop item bought: currency ProfileApi.Currency.Moon or
 --                           Robux; gift true when the buyer paid for another player. For a Robux pack itemId is the pack
@@ -29,7 +31,8 @@
 --     ProfileApi.setSection(player, name, data) -> boolean          save a JSON-safe table; the last write in a session
 --                           wins per section; false for a bad name or value, or data equal to what is saved
 --   Reading
---     ProfileApi.read(player) -> Read?   { nightsOut, album (star ids), titles (the title ids the player can use: owned,
+--     ProfileApi.read(player) -> Read?   { nightsOut, meals (the saved meals-eaten count), album (the card ids, the star
+--                           ids, sorted), titles (the title ids the player can use: owned,
 --                           earned, VIP's through the pass), roles (the roster roles usable: every role for now),
 --                           ranks ({} for now) }; nil without a loaded profile
 --   ProfileApi.bind(backend)             the profile server's, once at start
@@ -46,6 +49,7 @@ export type Grant = ProfileGrant.Grant
 export type Rank = { shifts: number, rank: string, nextAt: number? }
 export type Read = {
 	nightsOut: number,
+	meals: number,
 	album: { string },
 	titles: { string },
 	roles: { string },
@@ -63,6 +67,7 @@ export type Backend = {
 ProfileApi.Kind = ProfileKinds.Kind
 ProfileApi.Currency = table.freeze({ Moon = "Moon", Robux = "Robux" })
 
+ProfileApi.loaded = ProfileSignal.new() :: ProfileSignal.Signal<Player>
 ProfileApi.granted = ProfileSignal.new() :: ProfileSignal.Signal<Player, Grant>
 ProfileApi.stat = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, number>
 ProfileApi.purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean>

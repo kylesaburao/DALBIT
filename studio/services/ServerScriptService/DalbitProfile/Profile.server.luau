@@ -538,6 +538,7 @@ local function retryLoad(player: Player, s)
 		if ok and states[player] == s and not s.session.ledger.loaded then
 			ProfileRules.loaded(s.session, ProfileRules.decode(raw, R))
 			changed(player, s)
+			api.loaded(player, s)
 			return
 		end
 	end
@@ -585,6 +586,9 @@ local function join(player: Player)
 		end
 	end
 	s.ready = true
+	if s.session.ledger.loaded then
+		api.loaded(player, s)
+	end
 	if moments ~= nil then
 		moments.playerReady(player.UserId)
 	end
