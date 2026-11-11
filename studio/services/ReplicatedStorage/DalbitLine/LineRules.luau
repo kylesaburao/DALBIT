@@ -7,6 +7,9 @@
 --   LineRules.holdMark(step, held)                   Mark? for SIMMER, STEAM, BREW; nil when released too early (cancel)
 --   LineRules.flipConfig(cookSeconds)                the grill Config of FLIP's one-sided class
 --   LineRules.flipMark(fryAt, flipAt, cookSeconds)   Mark from the FRY to FLIP gap against that class's stages
+--   LineRules.pieceMark(piece, now, cfg)             Mark of a grill piece taken off at now (TABLESIDE GRILL's take): PERFECT
+--                                                    when it is done inside its window, GOOD when a done side has begun to
+--                                                    char, PLAIN otherwise (raw, cooking or burnt)
 --   LineRules.ringPhase(now, startAt, period)        the ring's phase 0..1 (a pure function of time)
 --   LineRules.ringMark(step, phase)                  Mark for PLATE, ASSEMBLE, SCOOP
 --   LineRules.dishMark(marks)                        Mark? of a dish: PERFECT if every mark is, GOOD if none is PLAIN,
@@ -116,6 +119,21 @@ function LineRules.flipMark(fryAt: number, flipAt: number, cookSeconds: number):
 		return Mark.Good
 	end
 	return Mark.Plain
+end
+
+-- the piece's marks, read from its state on the server clock: only a piece in its DONE state is graded up
+function LineRules.pieceMark(piece: GrillPiece.Piece, now: number, cfg: Config): Mark
+	if GrillPiece.state(piece, now, cfg) ~= GrillPiece.STATE.Done then
+		return Mark.Plain
+	end
+	local charring = false
+	for side = 1, 2 do
+		local stage, fraction = GrillPiece.stage(piece, side, now, cfg)
+		if stage == STAGE.Done and fraction > 0 then
+			charring = true
+		end
+	end
+	return if charring then Mark.Good else Mark.Perfect
 end
 
 function LineRules.ringPhase(now: number, startAt: number, period: number): number

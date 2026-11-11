@@ -53,6 +53,10 @@
 --   Grill.decodeGrill(attrs)                   -- { flare: Flare?, grime, needsSwap } from such a table
 --   Grill.npcStep(grill, now, rng, cfg)        -- the actions an NPC diner takes now: { kind = ACTION.x, id, side?, at? }
 --   Grill.helpStep(grill, now, cfg)            -- the flip a passing server or cook gives a neglected piece, or nil
+--   Grill.turnOver(piece, now, cfg)            -- seconds the piece's down side has been done when it is one to turn, else nil
+--   Grill.takeable(piece, now, cfg)            -- the piece is done and not burnt: one to take to a plate
+--   Grill.visitStep(grill, now, cfg)           -- { Action } of one tableside visit: a Flip for each neglected piece, then
+--                                              -- a Take for each done piece, at most cfg.VisitPieces of them
 -- Actions are data: the caller applies Flip, Take and Cut through Grill.flip, Grill.take and Grill.cut (a Cut's `at`),
 -- with the NPC's key as the actor, and acts on Burn (a puff of smoke, a laugh; sent once per piece, the first step
 -- that sees any side burnt). npcStep keeps its random draws on the pieces (piece.plan, piece.distracted), so repeated
@@ -521,26 +525,72 @@ function Grill.npcStep(grill: GrillRecord, now: number, rng: Rng, cfg: Config): 
 	return actions
 end
 
+-- how long the piece's down side has been done when it is one to turn over (a flipping class whose down side is done and
+-- not burnt and whose other side is not cooked yet), else nil
+function Grill.turnOver(piece: Piece, now: number, cfg: Config): number?
+	local stage = GrillPiece.stage(piece, piece.down, now, cfg)
+	local other = GrillPiece.stage(piece, 3 - piece.down, now, cfg)
+	if GrillPiece.class(cfg, piece.cls).Flip and stage == STAGE.Done and not cooked(other) then
+		return GrillPiece.sideSeconds(piece, piece.down, now) - GrillPiece.times(piece.cls, cfg).done
+	end
+	return nil
+end
+
+-- whether the piece is done (both sides of a flipping class) and not yet burnt: one to take to a plate
+function Grill.takeable(piece: Piece, now: number, cfg: Config): boolean
+	return GrillPiece.state(piece, now, cfg) == GrillPiece.STATE.Done
+end
+
 -- the piece a passing server or cook flips: its down side has been done for cfg.HelpAfter seconds and is not yet
 -- burnt, and the other side still needs cooking; the most neglected first. One-sided classes need no flip. Nobody is
 -- locked out of a piece.
 function Grill.helpStep(grill: GrillRecord, now: number, cfg: Config): Action?
 	local best, bestOver = nil, -1
 	for _, piece in grill.pieces do
-		local stage = GrillPiece.stage(piece, piece.down, now, cfg)
-		local other = GrillPiece.stage(piece, 3 - piece.down, now, cfg)
-		if GrillPiece.class(cfg, piece.cls).Flip and stage == STAGE.Done and not cooked(other) then
-			local t = GrillPiece.times(piece.cls, cfg)
-			local over = GrillPiece.sideSeconds(piece, piece.down, now) - t.done
-			if over >= cfg.HelpAfter and over > bestOver then
-				best, bestOver = piece, over
-			end
+		local over = Grill.turnOver(piece, now, cfg)
+		if over ~= nil and over >= cfg.HelpAfter and over > bestOver then
+			best, bestOver = piece, over
 		end
 	end
 	if best ~= nil then
 		return { kind = ACTION.Flip, id = best.id }
 	end
 	return nil
+end
+
+-- what one tableside visit does now: a flip for every piece helpStep would turn (the most neglected first), then a take
+-- for each piece that is done, at most cfg.VisitPieces takes (the lowest ids first). The caller applies them in order,
+-- the actor being the visitor.
+function Grill.visitStep(grill: GrillRecord, now: number, cfg: Config): { Action }
+	local limit = cfg.VisitPieces
+	if limit == nil then
+		error("Grill.visitStep: cfg has no VisitPieces (Kit.Food.Grill)", 2)
+	end
+	local flips: { { id: number, over: number } } = {}
+	local takes: { number } = {}
+	for _, piece in grill.pieces do
+		local over = Grill.turnOver(piece, now, cfg)
+		if over ~= nil and over >= cfg.HelpAfter then
+			table.insert(flips, { id = piece.id, over = over })
+		elseif Grill.takeable(piece, now, cfg) then
+			table.insert(takes, piece.id)
+		end
+	end
+	table.sort(flips, function(a, b)
+		if a.over ~= b.over then
+			return a.over > b.over
+		end
+		return a.id < b.id
+	end)
+	table.sort(takes)
+	local out: { Action } = {}
+	for _, f in flips do
+		table.insert(out, { kind = ACTION.Flip, id = f.id })
+	end
+	for i = 1, math.min(limit, #takes) do
+		table.insert(out, { kind = ACTION.Take, id = takes[i] })
+	end
+	return out
 end
 
 return Grill

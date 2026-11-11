@@ -110,6 +110,7 @@ export type Config = {
 	NpcDistractChance: number,
 	NpcLateReact: { number },
 	HelpAfter: number,
+	VisitPieces: number?, -- pieces a tableside visit takes at most (Grill.visitStep)
 	Strip: { Pieces: number, BiteMax: number, MinPiece: number, NpcCutAt: number },
 	Flare: { Every: { number }, Lasts: number, Radius: number, Rate: number },
 	Dirt: { PerBurnt: number, SwapAt: number, RetryAfter: number },

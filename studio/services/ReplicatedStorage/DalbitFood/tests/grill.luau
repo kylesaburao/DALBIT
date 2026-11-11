@@ -517,6 +517,40 @@ test("Grill.helpStep: flips only a neglected piece whose other side needs cookin
 	eq(Grill.helpStep(grill, 16 + 10 + CFG.HelpAfter + 5, CFG), nil, "both sides done: a flip helps nothing")
 end)
 
+test("Grill.visitStep: flips neglected pieces, takes done ones, at most VisitPieces takes", function()
+	local cfg = table.clone(CFG)
+	cfg.VisitPieces = 2
+	local grill = Grill.new("Large", cfg)
+	local neglected = Grill.place(grill, "x", "Thin", 0) :: any
+	eq(#Grill.visitStep(grill, 5, cfg), 0, "nothing to do while raw")
+	local doneA = Grill.place(grill, "x", "Thin", 0) :: any
+	local doneB = Grill.place(grill, "x", "Thin", 0) :: any
+	local doneC = Grill.place(grill, "x", "Thin", 0) :: any
+	for _, p in { doneA, doneB, doneC } do
+		Grill.flip(grill, p.id, 10) -- the second side starts cooking; both done by 20
+	end
+	local acts = Grill.visitStep(grill, 16, cfg) :: any
+	eq(#acts, 1, "only the neglected piece is turned while the others cook")
+	eq(acts[1].kind, Grill.ACTION.Flip, "a flip")
+	eq(acts[1].id, neglected.id, "the neglected one")
+	acts = Grill.visitStep(grill, 21, cfg) :: any
+	eq(#acts, 3, "its flip and two takes")
+	eq(acts[1].kind, Grill.ACTION.Flip, "flips first")
+	eq(acts[2].kind, Grill.ACTION.Take, "then takes")
+	eq(acts[2].id, doneA.id, "the lowest id first")
+	eq(acts[3].id, doneB.id, "at most VisitPieces takes")
+	eq(#Grill.visitStep(grill, 100, cfg), 0, "burnt pieces are left on the grill")
+end)
+
+test("Grill.visitStep: a config with no VisitPieces is an error; turnOver and takeable read one piece", function()
+	local grill = Grill.new("Large", CFG)
+	local p = Grill.place(grill, "x", "Thin", 0) :: any
+	eq(pcall(Grill.visitStep, grill, 0, CFG), false, "no VisitPieces")
+	eq(Grill.turnOver(p, 5, CFG), nil, "raw: nothing to turn")
+	near(Grill.turnOver(p, 13, CFG) :: number, 3, "done for 3 s")
+	eq(Grill.takeable(p, 13, CFG), false, "one side only")
+end)
+
 test("Grill.helpStep: picks the most neglected of several", function()
 	local grill = Grill.new("Large", CFG)
 	local a = Grill.place(grill, "a", "Thin", 0) :: any
