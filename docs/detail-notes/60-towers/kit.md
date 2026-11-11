@@ -153,7 +153,7 @@ Proposed by b2 (question 5 for the densities):
 | EAVE_SEGS | 5 | segments per side of a corner |
 | EDGE_BRONZE_H, EDGE_BRONZE_D | 2, 1 | the bronze edge on the lifted top |
 | BRACKET_TIERS, BRACKET_STEP, BRACKET_TIER_H | 3, 4, 6 | three stepped arms reaching the band's proud face |
-| SEAL_DEPTH, SEAL_STROKE | 4, 6 | the block proud of the stone; stroke width |
+| SEAL_DEPTH, SEAL_RELIEF, SEAL_FRAME_W | 4, 0.5, 2 | the block proud of the stone; the strokes and frame proud of the red; the frame's width (the stroke width follows each name's glyph grid) |
 
 Shared by meaning, read from their owners rather than restated: the cool-white line section (the stadium wall's
 `LINE_W` / `LINE_T`), the warm line (`seoul_roof_dims.EDGE_LIGHT`), the collar's X member (the forks' oak branch
