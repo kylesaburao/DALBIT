@@ -29,9 +29,9 @@ API (seoul_roof's module contract)
                      137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
                    and every Roof row over a terrace (the hull of its ends, the Towers section's Terraces row) at least
                      dims.TERRACE_HEADROOM over its floor (the row's z)
-      fins       no deck, skin, lattice or curb row (FIN_OWNERS) inside a kit tower's fin (seoul_roof_fin_holes.KitFins'
-                 stone, at dims.TOWER_SAMPLES heights through the row's z range) by more than JOINT_TOL: the roof's
-                 hole round NEEDLE's drum-side fin
+      fins       no deck, skin, lattice, curb or edge row (FIN_OWNERS) inside a kit tower's fin
+                 (seoul_roof_fin_holes.KitFins' stone, at dims.TOWER_SAMPLES heights through the row's z range) by
+                 more than JOINT_TOL: the roof's hole round NEEDLE's drum-side fin and GUST's pilasters
       towers     no Roof row inside a tower's outline (the facade's stepped outline, seoul_roof.band_outlines through
                  the row's own z range: dims.TOWER_SAMPLES heights and either side of each recess step) by more than
                  JOINT_TOL, and every Roof row off the seats at least the slot outside it
@@ -108,8 +108,8 @@ F_NAME, F_PARENT = "name", "parent"               # the Models rows' fields
 MODEL_COL = {name: i for i, name in enumerate(sr.FIELDS[sr.KEY_MODELS])}
 MODEL_NAME, MODEL_PARENT = MODEL_COL[F_NAME], MODEL_COL[F_PARENT]
 F_MODEL = "model"         # a Parts row's model field
-FIN_OWNERS = ("seoul_roof_ribs", "seoul_roof_deck", "seoul_roof_skin", "seoul_roof_curb")   # the modules a fin's
-                                                                                         # hole keeps out
+FIN_OWNERS = ("seoul_roof_ribs", "seoul_roof_deck", "seoul_roof_skin", "seoul_roof_curb",   # the modules a fin's
+              "seoul_roof_edges")                                                         # hole keeps out
 WALL_FORKS = "seoul_stadium_wall_forks"   # w1's fork family and its measured clearances (brief 56), read in the checks
 MOUTH_BEAM = frozenset((edges.C_BEAM, edges.C_CORE, edges.C_END, edges.C_SPRINGER))   # a mouth's structural rows
 MOUTH_TRIM = frozenset((edges.C_LINE, edges.C_LINE_FILL, edges.C_UPLIGHT))   # its light line, fills and housings

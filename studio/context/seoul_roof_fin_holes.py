@@ -21,12 +21,18 @@ API
             fin's edges that hold one of face_section's EDGE_FIN edges (its stone outside the shaft and collar), in
             order; fins in the same order.
         .faces(z) -> [[(a, b)]]: those footprint edges, so two faces meeting at a corner share it.
+        .shadows(heights) -> [[Point2]]: each fin's footprint over the heights as one convex outline (CCW): the hull
+            of its footprints at those of the heights it holds (a fin tapering with z).
     Dropped(key, fin, hull, z0, z1, extent): a part a fin's hole left out: its tower's key, the fin's place among the
         tower's fins where it entered, its plan hull, z range and plan extent (the largest distance between two of
         its plan corners).
     Holes(seats, samples): the fins of every seat that has them (seoul_roof_geom.Seat.fins, a KitFins);
         .entered(corners, z0, z1) -> (tower key, fin place) of the fin the plan hull enters at one of `samples`
-        heights from z0 to z1, or None; .blocked(corners, z0, z1) -> bool: whether it enters any.
+        heights from z0 to z1, or None; .blocked(corners, z0, z1) -> bool: whether it enters any;
+        .trim(poly, z0, z1) -> [[Point2]]: a convex plan polygon (CCW) standing z0..z1 that blocked() holds, less every
+            fin's shadows over those heights, as convex pieces (CCW), so a member stops on the fin's faces
+            COPLANAR_SET off its stone; [] when it lies wholly inside, [poly] when it enters none;
+        .trim_segment(seg, z0, z1) -> [(Point2, Point2)]: a plan segment less the same shadows, its pieces in order.
     of(shell, samples) -> Holes: the shell's seats' fins.
     cut(holes, parts, corners_of) -> (kept, [Dropped]): the parts in order less those entering a fin; corners_of(part)
         gives a part's corners (x, y, z).
@@ -101,6 +107,15 @@ class KitFins:
         return [[(foot[k], foot[(k + 1) % len(foot)]) for k in ks] for foot, ks in zip(self.footprints(z),
                                                                                       self.exposed(z))]
 
+    def shadows(self, heights: Sequence[float]) -> list[list[Point2]]:
+        held: dict[tuple[int, int], list[Point2]] = {}
+        for z in heights:
+            for i, p in enumerate(self.spec.proud):
+                if p.kind == KF.EDGE_FIN and p.holds(z):
+                    for j, o in enumerate(p.outlines(z)):
+                        held.setdefault((i, j), []).extend(kit_faces.pushed(tuple(o), TV.SET))
+        return [_hull(pts) for pts in held.values()]
+
 
 def extent(hull: Sequence[Point2]) -> float:
     return max((math.dist(a, b) for a in hull for b in hull), default=0.0)
@@ -121,6 +136,63 @@ def _hull(points: Sequence[Point2]) -> list[Point2]:
         return out[:-1]
 
     return half(pts) + half(pts[::-1])
+
+
+def _side(p: Point2, a: Point2, b: Point2) -> float:
+    """Positive on the left of a -> b (inside a counter-clockwise outline's edge), negative on its right."""
+    return geom._cross(geom._sub(b, a), geom._sub(p, a))
+
+
+def _keep(poly: Sequence[Point2], a: Point2, b: Point2, sign: float) -> list[Point2]:
+    """The convex polygon's part on the side of the line a -> b where sign * _side >= 0 (Sutherland-Hodgman)."""
+    out: list[Point2] = []
+    for p, q in zip(poly, list(poly[1:]) + [poly[0]]):
+        sp, sq = sign * _side(p, a, b), sign * _side(q, a, b)
+        if sp >= 0.0:
+            out.append(p)
+        if (sp >= 0.0) != (sq >= 0.0):
+            t = sp / (sp - sq)
+            out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+    return out
+
+
+def _less(poly: Sequence[Point2], hole: Sequence[Point2]) -> list[list[Point2]]:
+    """A convex polygon less a convex hole (both CCW), as convex pieces: per hole edge, the part outside it and
+    inside the edges before it. Pieces of no area are left out."""
+    if not geom._convex_overlap(list(poly), list(hole)):
+        return [list(poly)]
+    out: list[list[Point2]] = []
+    rest = list(poly)
+    for k in range(len(hole)):
+        a, b = hole[k], hole[(k + 1) % len(hole)]
+        piece = _keep(rest, a, b, -1.0)
+        if len(piece) >= 3 and abs(geom.polygon_area(piece)) > 0.0:
+            out.append(piece)
+        rest = _keep(rest, a, b, 1.0)
+        if len(rest) < 3:
+            break
+    return out
+
+
+def _segment_less(seg: tuple[Point2, Point2], hole: Sequence[Point2]) -> list[tuple[Point2, Point2]]:
+    """A segment less a convex hole (CCW): the parts before and after its stretch inside (Cyrus-Beck)."""
+    p, q = seg
+    d = geom._sub(q, p)
+    t0, t1 = 0.0, 1.0
+    for k in range(len(hole)):
+        a, b = hole[k], hole[(k + 1) % len(hole)]
+        f0, df = _side(p, a, b), geom._cross(geom._sub(b, a), d)
+        if df == 0.0:
+            if f0 < 0.0:
+                return [seg]
+        elif df > 0.0:
+            t0 = max(t0, -f0 / df)
+        else:
+            t1 = min(t1, -f0 / df)
+    if t0 >= t1:
+        return [seg]
+    at = [(p[0] + d[0] * t, p[1] + d[1] * t) for t in (t0, t1)]
+    return [s for s in ((p, at[0]), (at[1], q)) if math.dist(s[0], s[1]) > 0.0]
 
 
 class Holes:
@@ -144,6 +216,23 @@ class Holes:
 
     def blocked(self, corners: Sequence[Point2], z0: float, z1: float) -> bool:
         return self.entered(corners, z0, z1) is not None
+
+    def _shadows(self, z0: float, z1: float) -> list[list[Point2]]:
+        return [s for _, fins in self.fins for s in fins.shadows(self._heights(z0, z1))]
+
+    def trim(self, poly: Sequence[Point2], z0: float, z1: float) -> list[list[Point2]]:
+        if not self.blocked(poly, z0, z1):
+            return [list(poly)]
+        pieces = [list(poly)]
+        for shadow in self._shadows(z0, z1):
+            pieces = [q for p in pieces for q in _less(p, shadow)]
+        return pieces
+
+    def trim_segment(self, seg: tuple[Point2, Point2], z0: float, z1: float) -> list[tuple[Point2, Point2]]:
+        parts = [seg]
+        for shadow in self._shadows(z0, z1):
+            parts = [q for p in parts for q in _segment_less(p, shadow)]
+        return parts
 
 
 def of(shell: geom.Shell, samples: int) -> Holes:

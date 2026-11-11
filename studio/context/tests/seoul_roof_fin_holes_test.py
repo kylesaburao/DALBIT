@@ -3,7 +3,9 @@
 drum-side face from half its height): the fin's footprint is its outline pushed COPLANAR_SET out, its faces the three
 outside the shaft (the sides and the toe) pushed the same, none below the fin; a part entering the footprint at any
 height of its range is blocked, one standing more than COPLANAR_SET off the fin or under it isn't; cut keeps the rest
-in order and reports each part it left out with its plan extent.
+in order and reports each part it left out with its plan extent; trim stops a band crossing the fin COPLANAR_SET off
+its sides (pieces either side), leaves out one wholly inside and keeps one clear, and trim_segment does the same for a
+segment.
 Run from the repo root: python3 studio/context/tests/seoul_roof_fin_holes_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -113,10 +115,35 @@ def test_blocked(spec):
           "a line is printed only when parts are left out")
 
 
+def test_trim(spec):
+    """A band crossing the fin stops COPLANAR_SET off its sides; one wholly inside is gone; one clear is kept."""
+    holes = make_holes(spec)
+    z0, z1 = FIN_Z0 + 1.0, FIN_Z0 + 2.0
+    x0, x1 = -HALF - FIN_P / 2 - BOX / 2, -HALF - FIN_P / 2 + BOX / 2
+    band = [(x0, -2 * FIN_W), (x1, -2 * FIN_W), (x1, 2 * FIN_W), (x0, 2 * FIN_W)]
+    pieces = holes.trim(band, z0, z1)
+    ys = sorted((min(p[1] for p in q), max(p[1] for p in q)) for q in pieces)
+    want = [(-2 * FIN_W, -FIN_W / 2 - TV.SET), (FIN_W / 2 + TV.SET, 2 * FIN_W)]
+    check(len(ys) == 2 and all(abs(a[k] - b[k]) < TOL for a, b in zip(ys, want) for k in (0, 1))
+          and all(geom.polygon_area(q) > 0 for q in pieces),
+          "trim stops a band crossing the fin COPLANAR_SET off its two sides, counter-clockwise (%r)" % (ys,))
+    inside = [(x0, -BOX), (x1, -BOX), (x1, BOX), (x0, BOX)]
+    clear = [(x0, 2 * FIN_W), (x1, 2 * FIN_W), (x1, 3 * FIN_W), (x0, 3 * FIN_W)]
+    check(holes.trim(inside, z0, z1) == [] and holes.trim(clear, z0, z1) == [clear],
+          "trim leaves out a part wholly inside the fin and keeps one clear of it")
+    check(holes.trim(band, FIN_Z0 - 2.0, FIN_Z0 - 1.0) == [band], "trim keeps a band under the fin whole")
+    mid = (x0 + x1) / 2
+    segs = holes.trim_segment(((mid, -2 * FIN_W), (mid, 2 * FIN_W)), z0, z1)
+    ends = [(round(a[1], 9), round(b[1], 9)) for a, b in segs]
+    check(ends == [(-2 * FIN_W, round(-FIN_W / 2 - TV.SET, 9)), (round(FIN_W / 2 + TV.SET, 9), 2 * FIN_W)],
+          "trim_segment keeps the segment's two stretches outside the fin, in order (%r)" % (ends,))
+
+
 def main():
     spec = make_spec()
     test_fins(spec)
     test_blocked(spec)
+    test_trim(spec)
     if failures:
         print("%d FAILED" % len(failures))
         sys.exit(1)
