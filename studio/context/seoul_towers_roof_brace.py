@@ -50,7 +50,10 @@ API
     slide(tower, k, f, plates) -> studs along f (facet k's unit direction, square to the plates): the least move, SET
         clear, that takes the plates out of facets k - 1's and k + 1's facade shells at every height they span (0 when
         they are clear)
-    bearer_of(ctx, roof, tower) -> (Bearer or None, note or None)
+    bearer_of(ctx, roof, tower) -> (Bearer or None, note or None); a kit tower's on its stone (with_stone)
+    with_stone(ctx, roof, tower) -> the record, a kit tower's carrying KIT_STONE (z -> the roof's stone outline): the
+        bearer then stands on the stone, its plates COPLANAR_SET off it NODE_T thick, no slide, no floor lines (the
+        kit has no facade there); check_kit_plates(tower, b) holds the plates so
     boxes(b) -> [box]: its upright boxes and the brace's upright bound (the facade's cuts take the plates alone)
     build(rows, b, meta_of, model): its rows (FIN_FIN bronze, FIN_BRASS caps, structural), meta_of(component) their
         Meta row: BEARER_BEAM_ROLE for the beam's boxes, BEARER_ROLE for the rest
@@ -76,6 +79,7 @@ import seoul_towers_roof_seat_checks as RSC  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------------- decisions
+KIT_STONE = "kitStone"   # a kit tower record's stone at a height (with_stone: the roof's seoul_roof.stone_at for it)
 BRACE_DEG = 45.0       # the knee brace's axis off level (brief 59 item 4: "about 45 degrees")
 BRACE_REACH = 16.0     # studs: where the brace's axis meets the beam's underside, out from its plate's front face; its
                        # foot lands between two of SKY GATE's floor lines (a brace plate on a floor line raises)
@@ -123,9 +127,23 @@ def brace_w(dims):
 
 
 # ---------------------------------------------------------------------------------------------------- the face
+def _outline(tower, z):
+    """The face the bearer stands on at z: a kit tower's stone (KIT_STONE, with_stone), else its loft."""
+    stone = tower.get(KIT_STONE)
+    return ST.envelope(tower, z) if stone is None else stone(z)
+
+
+def with_stone(ctx, roof, tower):
+    """The tower record, a kit tower's carrying its stone (KIT_STONE: the roof's seoul_roof.stone_at for it)."""
+    if not ST.is_kit(tower):
+        return tower
+    t = next(t for t in roof.inputs(ctx).towers if t.key == tower["key"])
+    return {**tower, KIT_STONE: roof.stone_at(t)}
+
+
 def _facet(tower, p, z):
-    """(k, a, along unit, outward normal) of the loft's facet nearest plan point p at z."""
-    poly = ST.envelope(tower, z)
+    """(k, a, along unit, outward normal) of the face's edge (_outline) nearest plan point p at z."""
+    poly = _outline(tower, z)
     k, _ = RS.nearest(poly, p)
     a, b = poly[k], poly[(k + 1) % len(poly)]
     ln = math.dist(a, b)
@@ -134,7 +152,7 @@ def _facet(tower, p, z):
 
 def _face_s(tower, k, foot, out, z):
     """The facet k's plane at z, as s along out from foot."""
-    a = ST.envelope(tower, z)[k]
+    a = _outline(tower, z)[k]
     return (a[0] - foot[0]) * out[0] + (a[1] - foot[1]) * out[1]
 
 
@@ -148,13 +166,17 @@ def _box(foot, out, s0, s1, across, z0, z1):
 def _plate(tower, k, foot, out, across, z0, z1, d):
     """(plate, s of its front face): a plate across wide over z0..z1 (the member's footprint and SHOE_MARGIN round it
     given), from SHOE_DEPTH inside the face to NODE_T proud of it at every height it spans. Raises when a floor line's
-    slab edge or spandrel would meet it."""
+    slab edge or spandrel would meet it. On a kit tower's stone (no facade, STONE_SHOE_DEPTH): from COPLANAR_SET off the
+    stone at every height it spans to NODE_T in front of that."""
+    levels = RS.levels(tower, z0, z1)
+    if KIT_STONE in tower:
+        s_in = max(_face_s(tower, k, foot, out, z) for z in levels) + ST.SET + RS.STONE_SHOE_DEPTH
+        return _box(foot, out, s_in, s_in + d[DIM_NODE_T], across, z0, z1), s_in + d[DIM_NODE_T]
     for _, z in ST.floor_lines(tower):
         lo, hi = ST.floor_extent(z)
         if lo < z1 and hi > z0:
             raise ValueError(f"seoul_towers_roof_brace: {tower['key']}'s plate {z0:.2f}..{z1:.2f} meets the floor line "
                              f"at {z} ({lo:.2f}..{hi:.2f})")
-    levels = RS.levels(tower, z0, z1)
     s_out = max(_face_s(tower, k, foot, out, z) for z in levels) + d[DIM_NODE_T]
     s_in = min(_face_s(tower, k, foot, out, z) for z in levels) - RS.SHOE_DEPTH
     return _box(foot, out, s_in, s_out, across, z0, z1), s_out
@@ -196,6 +218,8 @@ def _clear_of(tower, k, o, g, plates):
 
 
 def slide(tower, k, f, plates):
+    if KIT_STONE in tower:   # a kit tower's stone has no facade shells to keep out of
+        return 0.0
     away_next = _clear_of(tower, k, k + 1, (-f[0], -f[1]), plates)
     away_prev = _clear_of(tower, k, k - 1, f, plates)
     if away_next > 0.0 and away_prev > 0.0:
@@ -357,7 +381,8 @@ def bearer_of(ctx, roof, tower, ids):
                       f"{ROOF_TIP_LINE} and no return in its edge plan): no bearer under its tip (its channel needs "
                       f"the line's rows)")
     dims = getattr(roof, RS.ROOF_DIMS)
-    return bearer(tower, ret[RET_POINTS][0], ret[RET_SECTION], line, dims, ids.next(BEARER_ROLE)), None
+    return bearer(with_stone(ctx, roof, tower), ret[RET_POINTS][0], ret[RET_SECTION], line, dims,
+                  ids.next(BEARER_ROLE)), None
 
 
 def boxes(b):
@@ -455,6 +480,21 @@ def _other_shells(tower, b, plate):
     return out
 
 
+def check_kit_plates(tower, b):
+    """On a kit tower's stone: each plate's back COPLANAR_SET (within FIT_TOL) off the stone at every height it spans,
+    none of it inside the stone."""
+    offs = []
+    for pl in b.plates:
+        z0, z1 = RS.box_z(pl)
+        back = RS.box_rect(pl)[0], RS.box_rect(pl)[3]   # box_rect's corners behind the bearing face
+        for z in RS.levels(tower, z0, z1):
+            poly = _outline(tower, z)
+            offs += [RS.plan_dist(poly, c) * (-1 if G.inside(c, poly) else 1) for c in back]
+    ok = all(o >= ST.SET - RSC.FIT_TOL for o in offs)
+    return (ok, f"{b.tower} bearer: plates' backs {min(offs):.3f} studs off the stone at least (COPLANAR_SET "
+                f"{ST.SET}, on a kit tower's stone)")
+
+
 def check_plates(ctx, tower, b):
     """Each plate wholly on its facet's plain stretch (the stepped outline's edge on the loft's facet) at every height
     it spans, its front NODE_T proud, out of every other facet's facade shell, and off every floor line."""
@@ -511,6 +551,8 @@ def checks(ctx, tables, roof, view, plans):
             continue
         ret = getattr(roof, ROOF_RETURN)(ctx)
         line = tip_line(ctx, roof, b.tower)
-        out += [check_geometry(b, ret), check_plates(ctx, p[RS.P_TOWER], b), check_channel(b, line),
+        tower = with_stone(ctx, roof, p[RS.P_TOWER])
+        plates = check_kit_plates(tower, b) if KIT_STONE in tower else check_plates(ctx, tower, b)
+        out += [check_geometry(b, ret), plates, check_channel(b, line),
                 check_rows(view, tables, p[RS.P_TOWER], b)]
     return out
