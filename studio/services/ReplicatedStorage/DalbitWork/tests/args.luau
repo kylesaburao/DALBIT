@@ -90,6 +90,17 @@ test("Mix wants an array of at most maxTaps texts and a method text", function()
 	eq(args.check(R.Mix, { "Soju" }, nil), nil, "no method")
 end)
 
+test("Deck Fade wants a finite number, counted as Fade", function()
+	eq(args.check(R.Deck, D.Fade, 8), "Deck:Fade")
+	eq(args.check(R.Deck, D.Fade, 8.5), "Deck:Fade")
+	eq(args.check(R.Deck, D.Fade, nil), nil, "no number")
+	eq(args.check(R.Deck, D.Fade, "8"), nil, "text")
+	eq(args.check(R.Deck, D.Fade, 0 / 0), nil, "NaN")
+	eq(args.check(R.Deck, D.Fade, math.huge), nil, "infinity")
+	eq(args.check(R.Deck, D.Fade, -math.huge), nil, "minus infinity")
+	eq(args.check(R.Deck, D.Fade, {}), nil, "a table")
+end)
+
 test("Deck wants a deck verb; a pad its name, counted per pad; Next a key; Skip and Hype nothing", function()
 	eq(args.check(R.Deck, D.Skip, nil), "Deck:Skip")
 	eq(args.check(R.Deck, D.Skip, "x"), nil)
@@ -99,7 +110,7 @@ test("Deck wants a deck verb; a pad its name, counted per pad; Next a key; Skip 
 	eq(args.check(R.Deck, D.Pad, "Echo"), "Deck:Pad:Echo")
 	eq(args.check(R.Deck, D.Pad, "Filter"), "Deck:Pad:Filter")
 	eq(args.check(R.Deck, D.Pad, "Riser"), nil, "not a pad of this config")
-	eq(args.check(R.Deck, "Crossfade", 3), nil, "no such deck verb")
+	eq(args.check(R.Deck, "Nope", 3), nil, "no such deck verb")
 end)
 
 test("acts lists every act check can return, once each", function()
@@ -123,6 +134,7 @@ test("acts lists every act check can return, once each", function()
 			"Deck:Next",
 			"Deck:Skip",
 			"Deck:Hype",
+			"Deck:Fade",
 			"Deck:Pad",
 			"Deck:Pad:Echo",
 		}

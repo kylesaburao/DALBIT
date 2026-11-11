@@ -96,6 +96,7 @@ ClubLifeNames.Module = keyed({
 	-- the club's shared ones (ReplicatedStorage.DalbitClub)
 	"DalbitClub",
 	"ClubNames",
+	"ClubDeckNames",
 	"ClubCues",
 	"CueMaps",
 	"Show",
@@ -147,6 +148,14 @@ ClubLifeNames.Side = table.freeze({ North = "N" })
 ClubLifeNames.CastKind = table.freeze({ Pit = "pit", Vip = "vip" })
 ClubLifeNames.Looks = keyed({ "EventLooks", "RaveLookData" })
 ClubLifeNames.LookList = table.freeze({ Crowd = "CROWD_LOOKS", Djs = "DJ_LOOKS" })
-ClubLifeNames.Warn = keyed({ "DropPayload", "NightClock", "StaffSpeech", "NoDeckHolder", "IncomingGone", "B2BTick" })
+ClubLifeNames.Warn = keyed({
+	"DropPayload",
+	"NightClock",
+	"StaffSpeech",
+	"NoDeckHolder",
+	"IncomingGone",
+	"B2BTick",
+	"DeckTaken",
+})
 
 return table.freeze(ClubLifeNames)

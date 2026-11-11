@@ -101,6 +101,7 @@ export type Deck = {
 	next: string?,
 	pads: { [string]: number },
 	hypeAt: number?,
+	fade: number?,
 	line: string?,
 }
 export type Rules = {
@@ -237,6 +238,7 @@ local function deckOf(raw: { [any]: any }?): Deck?
 		next = str(raw.next),
 		pads = pads,
 		hypeAt = num(raw.hypeAt),
+		fade = num(raw.fade),
 		line = str(raw.line),
 	}
 end

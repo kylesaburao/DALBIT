@@ -14,17 +14,30 @@
 --   SKIP ("Skip"): with a NEXT queued it plays now (and counts as it starts); else Playlists.skip.
 --   Pads ("Pad", name): a pad not playing fires: SoundSync's PadAttribute .. zone .. "_" .. name is set to the server time,
 --     and every client's DECKS HUD plays FILTER and ECHO on its copy of the zone's music for PadSeconds.
+--   CROSSFADE ("Fade", seconds): the hall deck only (the chip's fade): the overlap, from Decks.Fade.Least to .Most, of a
+--     track's end and the next's start, set on the zone (Playlists.fade: the next track starts that long before the playing
+--     one ends, every client overlapping the tails, DalbitSound.MusicFade) from Decks.Fade.Default when the player clocks in
+--     to the zone gapless again when they clock out. A NEXT is picked that much earlier too. ECLIPSE's deck refuses it (NoFade):
+--     its saved shows follow one track at a time on the shared clock.
 --   HYPE ("Hype"): at most one each HypeGap: SoundSync's HypeAttribute .. zone is set to the server time; every client
 --     shakes its camera (the HUD gates it by where the player is).
 --
 --   Decks.new(ctx) -> Decks   ctx: Ctx below
+--   decks.claim(player, chip) -> boolean  before the shift is booked: a seat chip (ECLIPSE's deck) takes the club's deck
+--                                 (DeckClub: the club says open, Hina steps aside); true for any other chip
 --   decks.start(player, chip)     the chip's deck zone opens for the player
---   decks.stop(player)            closes it: NEXT dropped
---   decks.step()                  each WorkConfig.Tick: track changes, NEXT's pick, the pause
+--   decks.stop(player)            closes it: NEXT dropped, a seat chip's deck given back to the club
+--   decks.step()                  each WorkConfig.Tick: track changes, NEXT's pick, the pause; ctx.closed says a seat
+--                                 chip's deck is closed while the club does, and a player whose deck the club took back
+--                                 (an event or a guest set needs the booth) is clocked out through ctx.out
 --   decks.view(player) -> DeckView?  State.deck, nil off the decks
 --   decks.request(player, verb, value) -> (ok, reason?)   verbs WorkNames.DeckVerb; reasons WorkNames.DeckRefusal
 --   decks.destroy()               the watches off
 -- Types: Ctx, DeckView, Decks.
+-- ECLIPSE's deck (the seat chip, WorkConfig's EclipseDj) goes through the same Playlists.pick and Playlists.skip as the
+-- hall's: both zones play one track at a time on the zone's shared clock (Track and TrackStart on its player), and the
+-- saved shows are keyed per track by that clock, so a pick or skip only changes which track plays. NEXT offers the zone's
+-- list in force (Playlists.list), each of whose tracks has a saved show (Kit's cue map per track and PreparedNumerics).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -35,6 +48,7 @@ local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local MusicState = require(ReplicatedStorage.DalbitSound.MusicState)
 local SoundNames = require(ReplicatedStorage.DalbitSound.SoundNames)
+local DeckClub = require("./DeckClub")
 local WorkWatch = require("./WorkWatch")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
@@ -42,12 +56,13 @@ type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Refusal, Verb = WorkNames.DeckRefusal, WorkNames.DeckVerb
 local PAD_SEPARATOR = "_" -- SoundSync's pad attribute: PadAttribute, the zone, this, the pad
 local PLAYLISTS_PATH = "ServerScriptService." .. SoundNames.Module.Folder .. "." .. SoundNames.Module.Playlists
-local PLAYLIST_FUNCTIONS = { "skip", "pick", "list" }
+local PLAYLIST_FUNCTIONS = { "skip", "pick", "list", "fade" }
 
 type Playlists = {
 	skip: (zone: string) -> (),
 	pick: (zone: string, key: string) -> (),
 	list: (zone: string) -> { string }?,
+	fade: (zone: string, seconds: number?) -> (),
 }
 export type Ctx = {
 	W: WorkConfig.Config,
@@ -56,9 +71,13 @@ export type Ctx = {
 	push: (player: Player) -> (),
 	say: SayOnce.Say,
 	scope: Scope.Scope,
+	club: DeckClub.DeckClub,
+	closed: { [string]: boolean }, -- WorkRules' book.closed: a seat chip's id while the club says its deck is closed
+	out: (player: Player, line: string?) -> (), -- clocks the player out (WorkShifts.clockOut)
 }
 export type DeckView = DeckRules.View
 export type Decks = {
+	claim: (player: Player, chip: WorkConfig.Chip) -> boolean,
 	start: (player: Player, chip: WorkConfig.Chip) -> (),
 	stop: (player: Player) -> (),
 	step: () -> (),
@@ -69,6 +88,8 @@ export type Decks = {
 
 type On = {
 	zone: string,
+	seat: boolean, -- ECLIPSE's deck: the club's, held until stop
+	fades: boolean, -- the chip has CROSSFADE (the hall's): the zone's overlap is the deck's while it plays
 	deck: DeckRules.Deck,
 	seenTrack: string?,
 	seenStart: number?,
@@ -123,7 +144,9 @@ function Decks.new(ctx: Ctx): Decks
 	end
 
 	local function planPick(player: Player, d: On, track: string, start: number, length: number?, now: number)
-		local key, delay = DeckRules.plan(d.deck, start, length, now, D.NextLead, W.Tick)
+		-- the pick starts its track NextLead after it is made, so with a CROSSFADE set it is made that long earlier too
+		local lead = D.NextLead + (if d.deck.fade ~= nil then d.deck.fade else 0)
+		local key, delay = DeckRules.plan(d.deck, start, length, now, lead, W.Tick)
 		if key == nil or delay == nil then
 			return
 		end
@@ -172,14 +195,34 @@ function Decks.new(ctx: Ctx): Decks
 			return
 		end
 		local track, startAt, _, paused = music(zone)
+		local fade = if chip.fade == true then D.Fade.Default else nil
 		on[player] = {
 			zone = zone,
-			deck = DeckRules.new(),
+			seat = chip.seat == true,
+			fades = chip.fade == true,
+			deck = DeckRules.new(fade),
 			seenTrack = track,
 			seenStart = startAt,
 			wasPaused = paused ~= nil,
 			token = 0,
 		}
+		if fade ~= nil and playlists ~= nil then
+			playlists.fade(zone, fade)
+		end
+	end
+
+	local function claim(player: Player, chip: WorkConfig.Chip): boolean
+		if chip.seat ~= true then
+			return true
+		end
+		return (ctx.club.hold(player))
+	end
+
+	-- the deck's CROSSFADE off the zone: it is the deck's while the player works it, and the zone is gapless again after
+	local function unfade(d: On)
+		if d.fades and playlists ~= nil then
+			playlists.fade(d.zone, nil)
+		end
 	end
 
 	local function stop(player: Player)
@@ -187,10 +230,28 @@ function Decks.new(ctx: Ctx): Decks
 		if d ~= nil then
 			d.token += 1
 			on[player] = nil
+			unfade(d)
+		end
+		ctx.club.release(player) -- a claim that never became a shift is given back too (no-op for anyone not holding it)
+	end
+
+	-- each seat chip's deck closed while the club says so; a player whose deck the club took back is sent off it
+	local function syncClub()
+		local open = ctx.club.open()
+		for _, chip in W.Chips do
+			if chip.seat == true then
+				ctx.closed[chip.id] = not open
+			end
+		end
+		for player, d in table.clone(on) do
+			if d.seat and not ctx.club.holds(player) then
+				ctx.out(player, D.RefusalWords[Refusal.Closed])
+			end
 		end
 	end
 
 	local function step()
+		syncClub()
 		local now = serverNow()
 		for player, d in table.clone(on) do
 			stepOne(player, d, now)
@@ -236,6 +297,9 @@ function Decks.new(ctx: Ctx): Decks
 			return false, Refusal.Busy
 		end
 		setSync(D.HypeAttribute .. d.zone, now)
+		if d.seat then
+			ctx.club.hype(now) -- ECLIPSE's clients shake through the club's own signal (ClubShake)
+		end
 		return true, nil
 	end
 
@@ -262,6 +326,16 @@ function Decks.new(ctx: Ctx): Decks
 		end
 	end
 
+	local function fade(d: On, list: Playlists, value: unknown): (boolean, string?)
+		if not d.fades then
+			return false, Refusal.NoFade
+		elseif not DeckRules.setFade(d.deck, value, D.Fade) then
+			return false, Refusal.Bad
+		end
+		list.fade(d.zone, d.deck.fade)
+		return true, nil
+	end
+
 	local function request(player: Player, verb: string, value: unknown): (boolean, string?)
 		local d = on[player]
 		if d == nil then
@@ -272,11 +346,13 @@ function Decks.new(ctx: Ctx): Decks
 			ok, reason = pad(d, value)
 		elseif verb == Verb.Hype then
 			ok, reason = hype(d)
-		elseif verb ~= Verb.Next and verb ~= Verb.Skip then
+		elseif verb ~= Verb.Next and verb ~= Verb.Skip and verb ~= Verb.Fade then
 			return false, Refusal.Bad
 		elseif playlists == nil then
 			ctx.say("nomusic", "DalbitWork.Decks: no DalbitSound.Playlists, so NEXT and SKIP are refused")
 			return false, Refusal.NoMusic
+		elseif verb == Verb.Fade then
+			ok, reason = fade(d, playlists, value)
 		elseif verb == Verb.Next then
 			ok, reason = queue(d, playlists, value)
 		else
@@ -287,10 +363,13 @@ function Decks.new(ctx: Ctx): Decks
 	end
 
 	local function destroy()
+		for _, d in on do
+			unfade(d)
+		end
 		table.clear(on)
 	end
 
-	return { start = start, stop = stop, step = step, view = view, request = request, destroy = destroy }
+	return { claim = claim, start = start, stop = stop, step = step, view = view, request = request, destroy = destroy }
 end
 
 return Decks

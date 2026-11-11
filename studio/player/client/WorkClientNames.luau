@@ -15,7 +15,7 @@
 --   WorkClientNames.Pad.<p>      the pads DecksFx gives a sound (Filter, Echo); WorkClientNames.Fx.<f> the names of its sound
 --                                values after WorkNames.Prefix.Fx (FilterType, FilterHigh, FilterLow, EchoDelay,
 --                                EchoFeedback, EchoWet)
---   WorkClientNames.Deck.<d>     the DECKS panel's words after WorkNames.Prefix.Deck (NowPlaying, Next, Skip, Hype, None);
+--   WorkClientNames.Deck.<d>     the DECKS panel's words after WorkNames.Prefix.Deck (NowPlaying, Next, Skip, Hype, Crossfade, Seconds, None);
 --                                WorkClientNames.PadSeparator the "_" between a zone and its pad in SoundSync's attribute
 --   WorkClientNames.Class.<c>    the Roblox classes checked by name: Wire, ProximityPrompt, RemoteEvent
 --   WorkClientNames.Warn         the prefix of every warning a shift HUD module says
@@ -43,7 +43,15 @@ local WorkClientNames = table.freeze({
 	}),
 	-- the names of the DECKS panel's words after WorkNames.Prefix.Deck in WorkConfig.Client, and the separator between a
 	-- zone and its pad in SoundSync's pad attribute (WorkConfig.Decks.PadAttribute .. zone .. separator .. pad)
-	Deck = table.freeze({ NowPlaying = "NowPlaying", Next = "Next", Skip = "Skip", Hype = "Hype", None = "None" }),
+	Deck = table.freeze({
+		NowPlaying = "NowPlaying",
+		Next = "Next",
+		Skip = "Skip",
+		Hype = "Hype",
+		Crossfade = "Crossfade",
+		Seconds = "Seconds",
+		None = "None",
+	}),
 	PadSeparator = "_",
 	-- the Roblox classes the HUDs check by name
 	Class = table.freeze({ Wire = "Wire", ProximityPrompt = "ProximityPrompt", RemoteEvent = "RemoteEvent" }),
@@ -107,6 +115,10 @@ local WorkClientNames = table.freeze({
 		"Pads",
 		"PadSeconds",
 		"PadAttribute",
+		"HypeAttribute",
+		"HypeGap",
+		"FadeLeast",
+		"FadeMost",
 	}),
 })
 
