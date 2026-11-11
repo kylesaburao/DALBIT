@@ -61,9 +61,9 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Taking the role (zero-context start)
 
-1. Read this file and `docs/DIRECTOR-HANDOFF.md` (its "Live state" first),
-   then `docs/HANDOFF.md` and `docs/ROADMAP.md`. Open DECISIONS, the briefs
-   and the topic docs as the live state needs them.
+1. Run `/moonlight-director` and read `docs/DIRECTOR-HANDOFF.md` (the live state only; history is in
+   `DIRECTOR-HANDOFF-history.md`). Open this file, `docs/HANDOFF.md`, `docs/ROADMAP.md`, DECISIONS, the briefs
+   and the topic docs only as the live state needs them.
 2. Run `git log --oneline -10` and `git status`, and compare them with the
    live state.
 3. **Confirm MOONLIGHT and count the test places** (the user, 2026-10-31: "confirms MOONLIGHT mcp is active,
@@ -71,8 +71,9 @@ context, or one resumed after compaction. To take it on, read this file and
    place instances"). Call `list_roblox_studios` and confirm MOONLIGHT (placeId `104997607967276`) is
    connected; if not, ask the user to open it. Then ask the user (`AskUserQuestion`) how many test places
    are open, and which, and check each by placeId (the ports table in [`ops/rojo.md`](ops/rojo.md)).
-4. Restart Rojo and the auto-pull loop from the main checkout at once, and a serve for each test place named
-   ([`ops/rojo.md`](ops/rojo.md)); the user reconnects each.
+4. Restart Rojo and the auto-pull loop from the main checkout at once, and a serve for each test place named:
+   `tools/director/places.sh serve 34872 <test ports>` ([`ops/rojo.md`](ops/rojo.md) for the rules); the user
+   reconnects each.
 5. **Builders: one per test place, at least one, each owning a topic area.** Builders are subagents of this
    session ("Builders are the director's subagents" above) and long-term orchestrators of a topic area (the user,
    2026-10-31: "builders act as long term persistent orchestrators that own a topic area"). The count is one per
