@@ -18,6 +18,7 @@
 --   Sep       the separator of a prop's key and its signature's fields
 --   RackId    the two racks' ids in their keys
 --   Refresh   seconds between two diffs of the wanted props
+--   WaitSeconds  the longest wait for DalbitNpcs' modules
 --   Loops     the house sizzle loops the cues reuse
 --   Slip, Clip, Dish, Plate, Bell, Tray, Rack, Table, Hold, Flip, Gui: the props' sizes and the cues' values
 local Kind = table.freeze({
@@ -80,6 +81,7 @@ local WorkPropsConfig = table.freeze({
 	RackId = table.freeze({ Load = "Load", Pickup = "Pickup" }), -- the two racks' ids: 151's load point, 150's pickup
 	-- a slip appears within a quarter second of its press, and FLIP's piece browns in steps too small to see
 	Refresh = 0.25,
+	WaitSeconds = 30, -- DalbitNpcs' modules: Work.server has them before it starts the props, so this is a long margin
 	Slip = table.freeze({
 		Width = 1.0, -- a dish's name in the label type stays legible from the cook's side of the pass
 		Height = 1.3, -- two rows: the dish and the table
@@ -99,10 +101,7 @@ local WorkPropsConfig = table.freeze({
 		Lid = table.freeze({ 0.95, 0.08, 0.95 }), -- the pot's lid over the vessel's mouth
 		Box = 1.2, -- the Food pick box's side: a dish on a crowded station stays easy to hit
 	}),
-	Plate = table.freeze({
-		Box = 1.2, -- a plate's pick box: under the pass's slot pitch, over the aim's smallest box
-		Spread = 7919, -- a prime the seed mixes a ticket id by, so successive tickets land in scattered free slots
-	}),
+	Plate = table.freeze({ Box = 1.2 }), -- a plate's pick box: under the pass's slot pitch, over the aim's smallest box
 	Bell = table.freeze({ Radius = 0.2, Height = 0.25, Box = 1 }), -- a counter bell
 	Tray = table.freeze({
 		Gap = 0.4, -- between two carry-ready trays at the hot end
