@@ -219,6 +219,24 @@ test("release: a job given back lets the set go; leaving forgets the hand", func
 	eq(StaffBus.release(book, "p1", sets, w.ops), nil, "nothing more to release")
 end)
 
+test("reset: a new Building empties a player's hand with the servers', so a reused ticket id is taken again", function()
+	local book, sets, w = StaffBus.new(), {}, trayWorld({ [7] = 1 })
+	local a = { id = 7 }
+	StaffBus.hold(book, "p1", a, stepFor({ a }), sets, w.ops)
+	local hands = {}
+	for _, holder in book.hands do
+		table.insert(hands, holder.hand)
+	end
+	local counts = TrayCarry.reset(sets, hands, function()
+		return false
+	end, w.ops)
+	eq(counts.held, 1, "the player's set taken out of its hand")
+	eq(#handOf(book, "p1").sets, 0, "the hand is empty")
+	local again = { id = 7 }
+	eq(StaffBus.hold(book, "p1", again, stepFor({ again }), sets, w.ops), true, "the new ticket 7 is held")
+	eq(sets[7].ticket, again, "the new Building's set, not the old one")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("staffbus tests failed: " .. table.concat(failed, "; "))
