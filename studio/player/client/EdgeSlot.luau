@@ -15,7 +15,7 @@
 -- (Kit.Display's spacing system, whole Units, at the HUD scale), in EdgeButtons' order upward from the lowest, the
 -- column centred on the screen's vertical middle. A column holds the rows whose discs stay ScreenMargin inside the
 -- screen's top and bottom (at least one). When the present discs don't fit one column at ButtonGap, the gap tightens
--- to RowGap (the spacing system's gap between buttons in a row), so a landscape phone holds every disc in one column;
+-- to RowGap (the spacing system's gap between buttons in a row) (with all eight discs up a landscape phone needs two);
 -- when they don't fit at RowGap either, the edge column fills and the rest continue in the next column in (a pitch to
 -- the left), downward from its top, then upward in the one after, and so on, each column centred on the middle on its
 -- own (a shorter column stands half a pitch off the edge column's rows when their counts differ by an odd number; half
