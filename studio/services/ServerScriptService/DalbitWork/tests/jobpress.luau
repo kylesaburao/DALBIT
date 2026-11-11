@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests of JobPress's presses on the work tools (brief 61 item 88; mech-design.md sections 2 and 3): the tool
 -- check (the right tool, a wrong one, an offer with no tool, no tool out), RUN as two presses, TAKE TRAY calling
--- StaffBus.carry, DELIVER calling StaffBus.setDown, and an unconverted verb (MIX) pressed with no tool. Run from the repo
+-- StaffBus.carry, DELIVER calling StaffBus.setDown, a hold's closing Do with the tool gone, and an unconverted verb (MIX)
+-- pressed with no tool. Run from the repo
 -- root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitWork/tests/jobpress.luau studio/services/ServerScriptService/DalbitWork/JobPress.luau
 -- The Luau command line can't give a required module globals, so JobPress comes in as text and loads here behind a fake
@@ -93,7 +94,8 @@ local function harness(): any
 			holdBegan = function()
 				h.holdBegan = true
 			end,
-			step = function(): boolean
+			step = function(_: any, step: string): boolean
+				h.stepped = step
 				return true
 			end,
 		},
@@ -339,6 +341,34 @@ test("the cook's times: stepAt at each step's press, holdAt from the hold until 
 	eq(h.press(Request.Do, Offer.Step, h.offers[1].id), true)
 	eq(h.p.holdAt, nil, "cleared by its Do")
 	eq(h.p.stepAt, 15, "PLATE's clock")
+end)
+
+test("a hold's closing Do is graded wherever the tool is now; a tool switched mid-hold is its release", function()
+	-- catches the server refusing the release Do once the tool's reparent arrives first (JOB-R1-5): the pot kept
+	-- simmering (holdAt set) and THE LINE never hearing the step
+	local h = harness()
+	h.post(Kind.Cook, 7)
+	h.q.jobs[1].staff = h.player
+	h.p.job, h.p.ticket = h.q.jobs[1], 7
+	h.p.cook = { method = "Stew", i = 1 }
+	h.env.ctx.W.Cook = { Methods = { Stew = { steps = { "Simmer", "Plate" }, station = "Hob" } }, Holds = {} }
+	local id = string.format(WorkNames.OfferId.Step, "7", 1)
+	local o =
+		{ id = id, verb = Offer.Step, at = POINT, step = "Simmer", tool = T.Ladle, target = key(Target.Food, "7") }
+	h.offers = { o }
+	h.tool = T.Ladle
+	h.now = 20
+	eq(h.press(Request.Hold, o.verb, o.id), true, "the hold begins with the ladle")
+	h.tool = nil -- stowed: the Tool's reparent reaches the server before the Do
+	h.now = 23
+	eq(h.press(Request.Do, o.verb, o.id), true, "the closing Do is taken")
+	eq(h.stepped, "Simmer", "THE LINE grades it")
+	eq(h.p.cook.i, 2, "the step advances")
+	eq(h.p.holdAt, nil, "the hold ends")
+	h.tool = T.Knife
+	h.offers = { { id = "p", verb = Offer.Step, at = POINT, step = "Plate", tool = T.Ladle, target = o.target } }
+	eq(h.press(Request.Do, Offer.Step, "p"), false, "with no hold, a step still needs its tool")
+	eq(h.p.cook.i, 2)
 end)
 
 test("an unconverted verb (MIX) is pressed with no tool out", function()
