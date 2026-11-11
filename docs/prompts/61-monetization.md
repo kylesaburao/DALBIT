@@ -303,3 +303,8 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
     district_plan.py change and its boutique test on a branch; m1 asks director-1 to carry it in its next context
     MOONLIGHT turn (owner: m1, this brief).
 54. **Shop meshes, NECK, CHOPSTICKS and TONGS slots (15 items): approved** (rec), held for the one upload at the end.
+55. **HYPE: a new crowd cheer sound** (against the rec of the club's drop moment plus an existing house sound). HYPE plays a
+    new crowd-cheer one-shot at both decks (ECLIPSE, with the dancers' drop moment and the camera shake, and the hall). mb1
+    picks a candidate from Roblox's licensed audio library first (no upload); if none fits, a file for the user to upload
+    joins the brief's one upload request at the end. m1's decision (overrulable): if an event or a guest B2B set starts
+    while a player holds the ECLIPSE deck, the club takes the deck back and the player is clocked out with a line.
