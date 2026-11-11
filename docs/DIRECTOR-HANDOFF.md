@@ -27,6 +27,8 @@ holds NEEDLE, the roof and the Stadium.
   parallel helpers: J (corner smoothing in seoul_roof_geom, approved), E (`b3-60-roofE`), the deck/rib pair
   (`b3-60-roofdeck`), G (`b3-60-roofG`); H clears with b2-60-rig. b3 folds them, runs one Roof section probe, sends b2
   the sha.
+- Expedited (the user, 2026-11-11): roof misses under 0.1 stud warn this delivery (brief 60 Corrections); b2 regenerates
+  on roofskin 8f0ac2570 (deck pair, G, J) without waiting for E; E and the J landing pair go to the second pass.
 - Then b2: one full regeneration (numerics included, the 19 obsolete SharedFamilyScene deletes approved), the plan
   checks, the gate, the folder check, **a message to the director with the sha before the merge**, the merge, then the
   director runs the Source-size check on MOONLIGHT (PreparedNumerics delete+add) before b2's release request; one
