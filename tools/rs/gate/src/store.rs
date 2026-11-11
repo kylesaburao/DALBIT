@@ -1,11 +1,16 @@
 //! [`GateCache`]: the gate's entries in the one shared cache, `cache/gate/` at the main checkout's root
 //! (`cache::Cache::open_shared`), one per analyze target and one per linted file, each read only on its exact key and
-//! named by repo-relative path, so every worktree reads the entries any of them wrote. A cache problem (an unreadable or corrupt entry, a failed write)
-//! is a NOTE on stderr and costs a re-run of that file, never a count.
+//! named by repo-relative path, so every worktree reads the entries any of them wrote. A cache problem is a NOTE on
+//! stderr and costs measuring, never a count, a failure or a line on stdout:
+//! - a corrupt entry, or one that holds another file's record, is measured again (a NOTE per entry);
+//! - a cache that can't be used (its folder can't be found, created or listed; an entry can't be read, written,
+//!   renamed into place or its older entries deleted: a read-only folder, a sandbox that blocks writes) turns the cache
+//!   off for the rest of the run, with one NOTE line, and every file it hasn't answered is measured.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use cache::{Cache, Fingerprint, Lookup};
@@ -43,6 +48,8 @@ pub struct GateCache<'a> {
     lint_global: Fingerprint,
     analyze_keys: Mutex<BTreeMap<String, Fingerprint>>,
     lint_keys: Mutex<BTreeMap<String, Fingerprint>>,
+    /// Set by the first read or write that fails: no entry is read or written after it.
+    off: AtomicBool,
 }
 
 /// A tool's `--version` line.
@@ -79,6 +86,7 @@ impl<'a> GateCache<'a> {
                 lint_global,
                 analyze_keys: Mutex::default(),
                 lint_keys: Mutex::default(),
+                off: AtomicBool::new(false),
             }),
             Err(why) => {
                 out.err_line(&format!("{NOTE} off for this run: {why}; every file is measured"));
@@ -91,8 +99,21 @@ impl<'a> GateCache<'a> {
         self.out.err_line(&format!("{NOTE} {what}"));
     }
 
-    /// The payload at `item` and `key`, when there is a readable one.
+    /// Turns the cache off for the rest of the run after a read or write that failed; only the first prints its NOTE.
+    fn turn_off(&self, what: &str, error: &cache::CacheError) {
+        if !self.off.swap(true, Ordering::SeqCst) {
+            self.note(&format!(
+                "{what} failed: {error}; the cache is off for the rest of this run, and every file it hasn't answered \
+                 is measured"
+            ));
+        }
+    }
+
+    /// The payload at `item` and `key`, when there is a readable one (never once the cache is off).
     fn read(&self, item: &str, key: &Fingerprint) -> Option<Value> {
+        if self.off.load(Ordering::SeqCst) {
+            return None;
+        }
         match self.cache.get(item, key) {
             Ok(Lookup::Hit { bytes, .. }) => {
                 let value = String::from_utf8(bytes).ok().and_then(|t| loads(&t));
@@ -107,15 +128,19 @@ impl<'a> GateCache<'a> {
                 None
             }
             Err(e) => {
-                self.note(&format!("read failed: {e}; measured again"));
+                self.turn_off("a read", &e);
                 None
             }
         }
     }
 
+    /// Writes `payload` at `item` and `key` (nothing once the cache is off).
     fn write(&self, item: &str, key: &Fingerprint, payload: &Value) {
+        if self.off.load(Ordering::SeqCst) {
+            return;
+        }
         if let Err(e) = self.cache.put(item, key, dumps(payload).as_bytes()) {
-            self.note(&format!("write failed: {e}"));
+            self.turn_off("a write", &e);
         }
     }
 

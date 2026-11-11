@@ -1,4 +1,4 @@
-# selene for the code-quality gate (studio/gates/tests/code_quality_test.py; docs/ops/rules.md, Code quality).
+# selene for the code-quality gate (tools/rs/bin/code_quality; docs/ops/rules.md, Code quality).
 # moonlight.yml is the Roblox standard library (roblox.yml) with the rule's deprecated globals added.
 std = "moonlight"
 

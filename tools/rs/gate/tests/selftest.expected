@@ -1,0 +1,106 @@
+PASS count 1 'x:GetAttribute("A")'
+PASS count 1 "x:SetAttribute('A', 1)"
+PASS count 1 'x:GetAttributeChangedSignal("A"):Connect(f)'
+PASS count 1 'x:WaitForChild("A")'
+PASS count 1 'x:WaitForChild("A", 5)'
+PASS count 1 'x:FindFirstChild("A")'
+PASS count 1 'x:FindFirstChild("A", true)'
+PASS count 1 'x:FindFirstChildOfClass("Humanoid")'
+PASS count 1 'CollectionService:GetTagged("T")'
+PASS count 1 'CollectionService:HasTag(x, "T")'
+PASS count 1 'x:HasTag("T")'
+PASS count 1 'CollectionService:AddTag(x, "T")'
+PASS count 1 'x:AddTag("T")'
+PASS count 1 'x:WaitForChild"A"'
+PASS count 1 'if x.Name == "A" then end'
+PASS count 1 "if x.Name ~= 'A' then end"
+PASS count 1 'if "A" == x.Name then end'
+PASS count 1 'if "A" ~= a.b[1].Name then end'
+PASS count 0 'x:GetAttribute(ATTR.X)'
+PASS count 0 'x:GetAttribute(name)'
+PASS count 0 'CollectionService:HasTag(x, TAG)'
+PASS count 0 'x:FindFirstChild([[A]])'
+PASS count 0 'x:FindFirstChild(`A{n}`)'
+PASS count 0 '-- x:GetAttribute("A")'
+PASS count 0 '--[[ x:GetAttribute("A")\nx.Name == "A" ]]'
+PASS count 0 '--[==[ x:GetAttribute("A") ]] x.Name == "A" ]==]'
+PASS count 0 'local s = \'x:GetAttribute("A")\''
+PASS count 0 'local s = "x.Name == \\"A\\""'
+PASS count 0 'local s = [[x:WaitForChild("A")]]'
+PASS count 0 'if "A" == x.Name:lower() then end'
+PASS count 1 'local v = (y :: any):GetAttribute("A") -- and a comment x:GetAttribute("B")'
+PASS any_casts 1 'local v = x :: any'
+PASS any_casts 1 'local v = x::any'
+PASS any_casts 1 'local v = (x :: any).y'
+PASS any_casts 1 'local v = x :: any?'
+PASS any_casts 1 'local v = x :: any | nil'
+PASS any_casts 2 'local v = (a :: any) + (b ::any)'
+PASS any_casts 0 'local v = x :: anything'
+PASS any_casts 0 'local v = x :: AnyThing'
+PASS any_casts 0 'local v = x :: {any}'
+PASS any_casts 0 'local v: any = x'
+PASS any_casts 0 '-- local v = x :: any'
+PASS any_casts 0 '--[[ local v = x :: any ]]'
+PASS any_casts 0 '--[==[ x :: any ]] x :: any ]==]'
+PASS any_casts 0 'local s = "x :: any"'
+PASS any_casts 0 "local s = 'x::any'"
+PASS any_casts 0 'local s = [[x :: any]]'
+PASS any_casts 0 'local s = `x :: any`'
+PASS any_casts 1 'local v = x :: any -- y :: any "z :: any"'
+PASS ratchet any_casts rise fails
+PASS ratchet any_casts equal passes
+PASS ratchet any_casts drop is better
+PASS ratchet new file with a cast carries debt
+PASS ratchet new file at zero carries none
+PASS ratchet a key absent from every entry in scope is new
+PASS ratchet a key missing from some entries is not new
+PASS ratchet an out-of-scope entry doesn't decide
+PASS ratchet a full baseline has no new keys
+PASS ratchet a key absent everywhere is filled with its count
+PASS ratchet a partial key at 0 is filled
+PASS ratchet a partial key above 0 is refused as new-file debt
+PASS ratchet a normal run refuses a missing key
+PASS strict True b'--!strict\nlocal x = 1\n'
+PASS strict True b'--!strict\r\nlocal x = 1\n'
+PASS strict False b'\n--!strict\nlocal x = 1\n'
+PASS strict False b'\xef\xbb\xbf--!strict\n'
+PASS strict False b'--!nonstrict\n'
+PASS strict False b'local x = 1 --!strict\n'
+PASS analyze 1 ['/repo/studio/a/M.luau [game/S/M]:3:1-4: (W0) TypeError: x']
+PASS analyze 1 ['studio/a/M.luau:3:1-4: (W0) LocalShadow: x']
+PASS analyze 1 ['/repo/studio/a/M.luau:3:1: (E0) SyntaxError: x']
+PASS analyze 0 ['/repo/studio/a/Other.luau [game/S/Other]:3:1-4: (W0) TypeError: x']
+PASS analyze 0 ['studio/a/M.luau.bak:3:1: (W0) x', 'studio/a/MM.luau:3:1: (W0) x']
+PASS analyze 0 ['[INFO] Loading definitions file: @roblox', '[WARN] client does not allow', '  {any} | {|  |}']
+PASS analyze 0 ['/repo/studio/a/Other.luau:1:1: (E0) CodeTooComplex: Code is too complex to typecheck!']
+PASS analyze too-complex ['/repo/studio/a/M.luau [game/S/M]:1:1: (E0) CodeTooComplex: Code is too complex to typecheck!']
+PASS analyze too-complex ['/repo/studio/a/M.luau: code is too complex to typecheck']
+PASS lock held by ancestor False {}
+PASS lock held by ancestor True {'MOONLIGHT_LOCK_HELD': '4242'}
+PASS lock held by ancestor False {'MOONLIGHT_LOCK_HELD': ''}
+PASS lock held by ancestor False {'MOONLIGHT_LOCK_HELD': 'yes'}
+PASS analyze target ('studio/a/M.luau', '/repo/studio/a/M.luau') ('studio/a/M.luau', '/repo/studio/a/M.luau', '/repo/studio/a/M.luau', '/repo')
+PASS analyze target ('studio/a/M.luau', '/repo/studio/a/M.luau') ('studio/s/Shared/M.luau', '/repo/studio/s/Shared/M.luau', '/repo/studio/a/M.luau', '/repo')
+PASS analyze target ('studio/a/B/P.luau', '/repo/studio/a/B/P.luau') ('studio/s/Shared/B/P.luau', '/repo/studio/s/Shared/B/P.luau', '/repo/studio/a/B/P.luau', '/repo')
+PASS analyze a mirror counts its real file's lines, mapped and unmapped
+NOTE analyze batch of 2 files from studio/a/A.luau analyzed file by file: the batch timed out after 240 s
+NOTE analyze batch of 2 files from studio/a/A.luau analyzed file by file: its output's sentinels are missing or out of order
+NOTE analyze batch of 2 files from studio/a/A.luau analyzed file by file: its output's sentinels are missing or out of order
+NOTE analyze batch of 2 files from studio/a/A.luau analyzed file by file: luau-lsp wrote a diagnostic to stderr, which has no sentinels to place it by file
+PASS batch the command puts each file's sentinel after it
+PASS batch each file is charged from its own block
+PASS batch a file with no lines gets an empty block, not the next file's
+PASS batch too complex is charged to its own file only
+PASS batch a sentinel's line is in no block
+PASS batch sentinel 1 is not sentinel 10
+PASS batch the plan puts every target in one batch
+PASS batch the plan deals the largest first, in turn
+PASS batch the plan makes no more batches than targets
+PASS batch a batch charges each file from its own block
+PASS batch a timed-out batch falls back to per-file
+PASS batch a batch missing a sentinel falls back to per-file
+PASS batch a batch with sentinels out of order falls back to per-file
+PASS batch a batch with a diagnostic on stderr falls back to per-file
+PASS batch a batch with only log lines on stderr stands
+PASS batch live: two files in one luau-lsp batch get their own counts, as alone
+101 passed, 0 failed

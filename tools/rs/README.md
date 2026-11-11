@@ -35,7 +35,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table of blocking, warning and retired checks with named exception pairs; a retired check can't be reported), their PASS, FAIL, WARN and EXCEPTED lines (only a failure's line holds FAIL, only a warning's WARN), the tally, the summary and the exit code. `tables/seoul.tiers` is the Seoul plan's table from the user's check review (brief 62), hand-curated, until a seoul crate takes it |
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
 | `datum` | none (library) | nothing; layer 0 of the construction graph: `studio/context/context_plan.py`'s values the plan generators read (its constants, `TOWERS`, `DESIGNS`, `TIER`, `OWN`, `DETAIL`, `CITY`, `TAXI_ROUTES`, `P` through `kit` and what derives from it, and the helpers `rect`, `extents`, `rect_dist`, `catmull`) as typed values with Python's bits (CPython's `math` through `geom::pymath`, re-exported), each a fingerprinted graph source item; a live parity test against the Python |
-| `gate` | `code_quality` | `studio/gates/tests/code_quality_test.py`, at the switch commit: the code-quality gate's runner, incremental and cached, its output byte for byte the Python's |
+| `gate` | `code_quality` (run as `tools/rs/bin/code_quality`) | `studio/gates/tests/code_quality_test.py`: the code-quality gate, incremental and cached, its output byte for byte the Python's |
 | `geom` | none (library) | nothing: the shared construction kernel (vectors, the output lattice, row frames, solids, SAT, GJK, `cut_linear` whose kept pieces never overlap a keep-out deeper than `tol` under SAT, `cut_linear_prepared` on prepared keep-outs with the same results, `Prepared` solids built once for repeated SAT and GJK tests, and `pymath`, CPython 3.9's `hypot`, `radians` and `degrees` with the Python's bits for ported code), pure, no I/O; an optional `serde` feature (off by default) derives serde on the values a `Solid` holds |
 | `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
@@ -86,15 +86,30 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 ### gate
 
 ```
-tools/rs/target/release/code_quality [--rebaseline [--allow-raise]] [--self-test] [--per-file] [--dump-analyze OUT_JSON] [--full]
+tools/rs/bin/code_quality [--rebaseline] [--self-test] [--per-file] [--dump-analyze OUT_JSON] [--full]
 ```
 
-The code-quality gate's runner: `studio/gates/tests/code_quality_test.py` ported whole, with the two speed changes the
-user approved (`docs/ops/rules.md` "The fast gate"). Its checks, counts, file list, ratchet, baseline file, messages,
-exit codes and modes are the Python's, and its output is byte for byte the Python's (`--self-test` included); the
-argument parser is argparse's, abbreviations included (`--rebase` is `--rebaseline`), plus `--full`. Run it from inside
-the repo: the repo is the working directory's git toplevel. The Python stays the gate until the switch commit.
+The code-quality gate (`docs/ops/gates.md` "Code quality"): `studio/gates/tests/code_quality_test.py` ported whole, with
+the two speed changes the user approved (`docs/ops/gates.md` "The fast gate"). Its checks, counts, file list, ratchet,
+baseline file, messages, exit codes and modes are the Python's, and its output is byte for byte the Python's
+(`--self-test` included; `gate/tests/selftest.expected` holds the Python's); the argument parser is argparse's,
+abbreviations included (`--rebase` is `--rebaseline`), plus `--full`. The crate docs (`gate/src/lib.rs`) are its
+contract. Run it from inside the repo: the repo is the working directory's git toplevel.
 
+Every caller runs it through `tools/rs/bin/code_quality`, a zsh wrapper in `which_suites`'s pattern: it builds the gate
+crate of the checkout it is run in (`cargo build --release -q -p gate` from that checkout's `tools/rs`, so with the
+pinned toolchain) into the machine's one shared build folder, `/private/tmp/moonlight-rs-target` (`CARGO_TARGET_DIR`
+replaces it when set), and under a lock in that folder hard-links the binary to a path of this checkout's own
+(`code_quality-trees/`), which it runs with the arguments in the working directory, so another worktree's build can't
+swap the binary between the build and the run. A failed build prints cargo's errors and exits with cargo's code; it
+never runs an older binary. When the last build came from the same checkout, the wrapper costs about 0.15 s (`--help`:
+0.16 to 0.19 s wall through it, 0.02 s from the binary, at a load average of 15; one run of five took 2.8 s, since the
+build folder and its cargo lock are every wrapper's); after another checkout's build, cargo rebuilds the gate crate
+(its dependencies stay built), about 3 s.
+
+- **An unusable cache is a miss.** A cache folder the gate can't create, list, read or write (a read-only folder, a
+  sandbox that blocks writes) turns the cache off for the run with one `NOTE cache` line on stderr; every file is
+  measured and stdout is what `--full` prints (`gate/tests/unusable_cache.rs`).
 - **Incremental and cached.** Entries live in the shared cache, `cache/gate/` at the main checkout's root
   (`cache::Cache::open_shared`): one per analyze target (its count or too-complex) and one per scope file (selene's
   errors and warnings, StyLua's hunks), each keyed by everything that can move it; the crate docs (`gate/src/lib.rs`)
@@ -156,7 +171,7 @@ The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the tab
 |---|---|---|
 | `suites <name>...` | `python3 studio/gates/run_suites.py --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
 | `full-suite` | `python3 studio/gates/run_suites.py` | 0 (it takes its own) |
-| `gate` | `python3 studio/gates/tests/code_quality_test.py` | 0 (it takes its own) |
+| `gate` | `zsh tools/rs/bin/code_quality` | 0 (it takes its own) |
 | `seoul-check` | `python3 studio/context/seoul_plan.py --check` | `WORKERS_MAX` of the job's `studio/context/seoul_fork.py` (an error if missing) |
 | `numerics` | `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check` | 1 |
 | `numerics-plain` | the same with `--check --plain` | 1 |

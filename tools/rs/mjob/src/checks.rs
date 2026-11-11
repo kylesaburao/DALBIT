@@ -78,7 +78,7 @@ pub const FULL_SUITE: Check = Check {
 pub const GATE: Check = Check {
     name: "gate",
     about: "the code-quality gate; it takes its own slots",
-    argv: &["python3", "studio/gates/tests/code_quality_test.py"],
+    argv: &["zsh", "tools/rs/bin/code_quality"],
     arg_flag: None,
     workdir: ROOT_DIR,
     slots: Slots::Fixed(0),

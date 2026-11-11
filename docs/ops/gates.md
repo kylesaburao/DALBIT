@@ -75,9 +75,11 @@ sh studio/club/tests/show/eclipse_proofs.sh --plain <ref>
 either and prints a `NOTE` on native. The steps are in the
 [saved movement-data procedure](../detail-notes/45-precomputed-shows/README.md#generation-and-required-validation).
 
-## Code quality: `studio/gates/tests/code_quality_test.py`
+## Code quality: `tools/rs/bin/code_quality`
 
-The enforcement of the Code quality rule ([rules.md](rules.md)): a per-file
+The enforcement of the Code quality rule ([rules.md](rules.md)), the Rust crate `tools/rs/gate` (its crate docs are
+its contract; `tools/rs/README.md` "gate"), run through the wrapper `tools/rs/bin/code_quality`, which builds it into
+the machine's shared build folder `/private/tmp/moonlight-rs-target` and runs it from the working directory, inside the repo: a per-file
 ratchet over every `.luau` file under `studio/` that git tracks (test files
 excluded). `studio/gates/code_quality_baseline.json` records each file's
 `--!strict` first line, its literal-string name accesses (`GetAttribute("X")`,
@@ -96,8 +98,11 @@ counter and the strict check on fixtures.
 After migrating a file, or adding one, record it in the same commit:
 
 ```
-python3 studio/gates/tests/code_quality_test.py --rebaseline
+tools/rs/bin/code_quality --rebaseline
 ```
+
+The gate itself is `tools/rs/bin/code_quality` with no arguments, and `--full` measures every file without the cache.
+Both are heavy runs: a Bash `run_in_background` job with a log (docs/BUILDER.md "Heavy runs"); `--self-test` is quick.
 
 Counts only go down and `strict` only goes from false to true: a count that
 rose keeps its old value and fails. Nobody runs `--allow-raise`: only the user
