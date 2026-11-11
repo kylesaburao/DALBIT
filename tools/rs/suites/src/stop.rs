@@ -20,7 +20,8 @@ use crate::printer::Printer;
 use crate::procs::Processes;
 use crate::template::fill;
 
-/// The signals that stop the run, with the names the STOPPED line gives them (Python's `signal.Signals(n).name`).
+/// The signals that stop the run (`STOP_SIGNALS`, studio/gates/run_suites.py:77), with the names the STOPPED line gives
+/// them (Python's `signal.Signals(n).name`).
 pub const STOP_SIGNALS: [(i32, &str); 2] = [(SIGTERM, "SIGTERM"), (SIGINT, "SIGINT")];
 /// The flag's value while no signal has come.
 const NO_SIGNAL: usize = 0;

@@ -7,12 +7,13 @@ use std::path::PathBuf;
 
 use crate::template::fill;
 
-/// The program name argparse prints (`sys.argv[0]`'s base name for the Python tool).
+/// The program name argparse prints (`sys.argv[0]`'s base name for the Python tool, studio/gates/run_suites.py).
 pub const PROG: &str = "run_suites.py";
-/// argparse's usage line and the help text after it, at its default width.
+/// argparse's usage line for run_suites.py's parser (studio/gates/run_suites.py:473-477), at its default width.
 pub const USAGE: &str =
     "usage: run_suites.py [-h] [--only NAME] [--skip NAME] [--list]\n                     [--self-test-lock]\n";
-/// The help text after the usage line.
+/// The help text after the usage line: the parser's description and its four options' help
+/// (studio/gates/run_suites.py:473-477).
 pub const HELP_BODY: &str = "\nRun every offline suite (see the module docstring).\n\noptional arguments:\n  -h, --help        show this help message and exit\n  --only NAME       run only suites matching NAME\n  --skip NAME       skip suites matching NAME\n  --list            print the suites' names and commands\n  --self-test-lock  check the machine pool of thread slots and exit\n";
 /// The help lines of the options this tool adds.
 pub const EXTRA_HELP: &str = "\nrun_suites (Rust) options, not in the usage line:\n  --cache           reuse and store per-suite results in the shared cache (off by default)\n  --no-cache        neither reuse nor store results (wins over --cache)\n  --log PATH        the run's log: progress to PATH.status, per-suite times to PATH.times\n  --known-red       a FAIL whose fingerprint matches a FAIL cached at a commit on main prints KNOWN RED\n";
