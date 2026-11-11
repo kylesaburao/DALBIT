@@ -14,6 +14,7 @@ local FrontConfig = require("./FrontConfig")
 local WorkNames = require("./WorkNames")
 
 local Verb, Kind, Look, Prefix = WorkNames.Verb, WorkNames.Kind, WorkNames.Look, WorkNames.Prefix
+local Offer = WorkNames.Offer
 
 export type Finish = unknown
 export type Chip = {
@@ -93,6 +94,7 @@ export type Config = {
 	Open: string,
 	Full: string,
 	Verbs: { [string]: VerbEntry },
+	OfferWords: { [string]: string },
 	HoldSeconds: number,
 	CoverSeconds: number,
 	IdleSeconds: number,
@@ -164,7 +166,7 @@ local function chips(kit: KitView): { Chip }
 			group = "Kitchen",
 			word = "COOK",
 			names = { "CookA", "CookB" },
-			jobs = { Verb.Cook },
+			jobs = { Verb.Cook, Verb.Grill },
 			uniform = "Chef",
 		},
 		{
@@ -180,7 +182,7 @@ local function chips(kit: KitView): { Chip }
 			group = "Floor",
 			word = "SERVER",
 			names = { "ServerSouth", "ServerNorth", "ServerTerrace", "ServerEastWing" },
-			jobs = { Verb.Carry },
+			jobs = { Verb.Carry, Verb.Grill },
 			uniform = "Apron",
 		},
 		{
@@ -188,7 +190,7 @@ local function chips(kit: KitView): { Chip }
 			group = "Floor",
 			word = "LOWER SERVER",
 			names = { "ServerLowerA", "ServerLowerB", "ServerLowerC", "ServerLowerD" },
-			jobs = { Verb.Carry },
+			jobs = { Verb.Carry, Verb.Grill },
 			uniform = "Apron",
 		},
 		{
@@ -196,7 +198,7 @@ local function chips(kit: KitView): { Chip }
 			group = "Floor",
 			word = "RUNNER",
 			names = { "ServerFloater", "ServerDining" },
-			jobs = { Verb.Run, Verb.Carry },
+			jobs = { Verb.Run, Verb.Carry, Verb.Grill },
 			uniform = "Apron",
 		},
 		{
@@ -299,6 +301,7 @@ local function verbs(): { [string]: VerbEntry }
 		[Verb.Greet] = { word = "GREET", stat = "guestsSeated" },
 		[Verb.Seat] = { word = "SEAT", stat = "guestsSeated" },
 		[Verb.Decks] = { word = "DECKS", stat = "tracksPlayed" },
+		[Verb.Grill] = { kind = Kind.GrillFor, word = "GRILL FOR GUESTS" },
 	}
 end
 
@@ -594,6 +597,7 @@ local function clientWords(): { [string]: ClientValue }
 		Released = "BACK TO THE TEAM", -- the card's line when a held job goes back (HoldSeconds)
 		Idle = "CLOCKED OUT", -- the pill's last line on the idle clock-out
 		NoGuest = "NO ONE WAITING", -- GREET's line with nobody at the desk
+		NothingToGrill = "NOTHING TO GRILL YET", -- GRILL FOR GUESTS's line when its visit closes with nothing done
 		Close = "CLOSE", -- the WORK panel, the mixer and the HOST panel open from the world, so each has a CLOSE chip
 		Call = "CALL", -- the PASS card's bell for a ticket (decision 9)
 		Plates = "PLATES", -- the PASS card's two lists: the plates under the lamps, the tickets on the rail
@@ -640,6 +644,9 @@ local function clientDerived(client: { [string]: ClientValue }, c: Config, kit: 
 	end
 	for verb, v in c.Verbs do
 		client[Prefix.Verb .. verb] = v.word
+	end
+	for offer, word in c.OfferWords do
+		client[Prefix.Verb .. offer] = word
 	end
 	client.Deliver = c.Verbs[Verb.Carry].deliver :: string
 	for step, word in c.Cook.Words do
@@ -719,6 +726,8 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		Open = "OPEN",
 		Full = "FULL",
 		Verbs = verbTable,
+		-- the words of the prompts a held GRILL FOR GUESTS shows at the table (WorkNames.Offer's Turn, Take and GrillDone)
+		OfferWords = { [Offer.Turn] = "TURN", [Offer.Take] = "TAKE", [Offer.GrillDone] = "DONE" },
 		-- decision 4, "an ignored job is picked up by an NPC colleague after a while": a job a player took and hasn't
 		-- stepped on for HoldSeconds goes back open for the NPCs (Service.release). Three walks the length of the
 		-- main floor (some 10 s each) and a step's work: room to walk a tray to the far terrace, short enough that a

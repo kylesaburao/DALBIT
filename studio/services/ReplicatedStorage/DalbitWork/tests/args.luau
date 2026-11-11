@@ -66,6 +66,13 @@ test("Do wants an offer verb and an id, counted per offer verb", function()
 	eq(args.check(R.Do, WorkNames.Offer.Cook, 4), nil, "a numeric id")
 end)
 
+test("Do takes the GRILL FOR GUESTS offers, a table's key as the id", function()
+	-- catches a Grill, Turn, Take or GrillDone press being dropped as no offer, or counted under another verb
+	for _, name in { WorkNames.Offer.Grill, WorkNames.Offer.Turn, WorkNames.Offer.Take, WorkNames.Offer.GrillDone } do
+		eq(args.check(R.Do, name, "Table12"), "Do:" .. name)
+	end
+end)
+
 test("Hold wants the Step offer verb and an id, one act", function()
 	-- catches a Hold for a non-Step offer, or without a text id, reaching the handler
 	eq(args.check(R.Hold, WorkNames.Offer.Step, "S1"), R.Hold)

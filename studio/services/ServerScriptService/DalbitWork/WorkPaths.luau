@@ -13,7 +13,15 @@
 --   WorkPaths.Class    the Roblox class names a character's animation is found by
 export type Paths = {
 	Npcs: string,
-	Npc: { StaffBus: string, FoodBus: string, Service: string, Kitchen: string, Garments: string, HouseLookData: string },
+	Npc: {
+		StaffBus: string,
+		FoodBus: string,
+		Service: string,
+		Kitchen: string,
+		TableJobs: string,
+		Garments: string,
+		HouseLookData: string,
+	},
 	Food: string,
 	MenuData: string,
 	Profile: string,
@@ -32,6 +40,7 @@ local WorkPaths: Paths = table.freeze({
 		FoodBus = "FoodBus",
 		Service = "Service",
 		Kitchen = "Kitchen",
+		TableJobs = "TableJobs",
 		Garments = "Garments",
 		HouseLookData = "HouseLookData",
 	}),

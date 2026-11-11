@@ -24,7 +24,7 @@ type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
 
 export type Hooks = {
-	tables: { partOf: (key: string) -> Instance?, anchorOf: (key: string) -> Instance? }?,
+	tables: { partOf: (key: string) -> Instance?, anchorOf: (key: string) -> Instance?, all: () -> { string } }?,
 	setting: { numberOf: (key: string) -> number? }?,
 }
 export type Ctx = { Kit: KitT, Plan: PlanT, W: WorkConfig.Config, hooks: Hooks, say: SayOnce.Say }

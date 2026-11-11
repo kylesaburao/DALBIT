@@ -9,11 +9,12 @@
 --   jobs.start(player, chip, entry)  the player works chip (WorkRules.chips' copy) as roster entry (nil for a seat chip):
 --                           its role, its zones (WorkRules.zonesOf: none for an entry that works no queue), its pickup and
 --                           its post's stand, where the house's NPC worked (StaffBus.postOf)
---   jobs.stop(player)       the job in hand goes back open (Service.giveBack; a Cook job tells LineHooks.stopped); the player's offers end; the front roles'
---                           claims (ctx.front) given up
+--   jobs.stop(player)       the job in hand goes back open (Service.giveBack; a Cook job tells LineHooks.stopped, a GRILL FOR GUESTS
+--                           visit TablesideHooks.stopped); the player's offers end; the front roles' claims (ctx.front) given up
 --   jobs.step(now)          every WorkConfig.Tick with os.clock(): a job dropped meanwhile (its party left) leaves the hand;
 --                           one not stepped on for HoldSeconds goes back open with the line Released (decision 4,
---                           WorkRules.stale); the cover (an open ticket job older than CoverSeconds that only held entries
+--                           WorkRules.stale); a held GRILL FOR GUESTS visit asks the food side whether it is over
+--                           (TablesidePress.step); the cover (an open ticket job older than CoverSeconds that only held entries
 --                           could take, WorkRules.stalled) is taken by the house and finished after its act time
 --                           (job.duration, else Kit.Npc.ActTime), a lower tray's taken off the car first; the called trays
 --                           and passing lines expire
@@ -32,6 +33,8 @@ local JobPress = require("./JobPress")
 local LineHooks = require("./LineHooks")
 local JobStations = require("./JobStations")
 local JobTypes = require("./JobTypes")
+local TablesideHooks = require("./TablesideHooks")
+local TablesidePress = require("./TablesidePress")
 
 export type JobView = {
 	offers: { { [string]: any } },
@@ -100,6 +103,9 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 		if p ~= nil and p.cook ~= nil then
 			LineHooks.stopped(player) -- the shift ended or the player left with a Cook job in hand
 		end
+		if p ~= nil and p.grill ~= nil then
+			TablesideHooks.stopped(player, p.grill.key) -- ... or with a GRILL FOR GUESTS visit in hand
+		end
 		ctx.front.stop(player)
 		local _, q = JobOffers.queueOf(env)
 		if p ~= nil and q ~= nil then
@@ -122,6 +128,8 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 		elseif job ~= nil and WorkRules.stale(p.steppedAt, now, W) then
 			Service.release(q, job)
 			JobPress.drop(p, W.Client.Released :: string)
+		elseif job ~= nil and p.grill ~= nil then
+			TablesidePress.step(env, p, q, JobPress) -- the visit's end, if the food side says it is over
 		end
 		if p.line ~= nil and now - p.lineAt >= (W.Client.LineSeconds :: number) then
 			p.line = nil
@@ -194,8 +202,11 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 				p.cook,
 				ctx.menu,
 				W,
-				if ticket ~= nil then stations.numberOf(ticket.key) else nil,
-				{ called = if called then true else nil }
+				if ticket ~= nil
+					then stations.numberOf(ticket.key)
+					elseif p.grill ~= nil then stations.numberOf(p.grill.key)
+					else nil,
+				{ called = if called then true else nil, done = if p.grill ~= nil and p.grill.acted then true else nil }
 			)
 		elseif p.result ~= nil then
 			card = { verb = WorkNames.Verb.Mix, dish = p.result.dish, look = p.result.look, table = p.result.table }

@@ -22,7 +22,9 @@
 -- was. THE LINE's LineHooks hear a Cook job taken with a method (began), each Step press before it advances (step: false
 -- keeps the step), the last step's finish (finished: the mark kept on the ticket's payload under LineRules.payloadKey()) and every
 -- exit of the held Cook job (stopped: JobPress.drop); Hold (the hold-begin of the current Step offer, checked as a Do press,
--- advancing nothing) tells holdBegan. No press can block, move or touch another player.
+-- advancing nothing) tells holdBegan. A GRILL FOR GUESTS visit (TablesidePress: Grill, Turn, Take and GrillDone offers) is held in
+-- the player's record; its exits all pass JobPress.drop, which tells TablesideHooks.stopped, and a paid finish counts as the
+-- Grill verb's job. No press can block, move or touch another player.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LineRules = require(ReplicatedStorage.DalbitLine.LineRules)
@@ -33,6 +35,8 @@ local JobTypes = require("./JobTypes")
 local LineHooks = require("./LineHooks")
 local LinePress = require("./LinePress")
 local PlayerBody = require("./PlayerBody")
+local TablesideHooks = require("./TablesideHooks")
+local TablesidePress = require("./TablesidePress")
 local WorkPaths = require("./WorkPaths")
 
 local Kind, Verb, Offer, Request = WorkNames.Kind, WorkNames.Verb, WorkNames.Offer, WorkNames.Request
@@ -70,7 +74,10 @@ local function drop(p: JobTypes.PlayerJob, line: string?)
 	if p.cook ~= nil then
 		LineHooks.stopped(p.player) -- a held Cook job leaves the hand by this path (finish, stale, gone, dropped)
 	end
-	p.job, p.ticket, p.cook, p.mix = nil, nil, nil, nil
+	if p.grill ~= nil then
+		TablesideHooks.stopped(p.player, p.grill.key) -- a held visit leaves the hand by this path too
+	end
+	p.job, p.ticket, p.cook, p.mix, p.grill = nil, nil, nil, nil, nil
 	if line ~= nil then
 		setLine(p, line)
 	end
@@ -131,7 +138,9 @@ local function press(
 	local ctx = env.ctx
 	local W, F = ctx.W, ctx.Kit.Food
 	local verb = offer.verb
-	if verb == Offer.Cook then
+	if TablesidePress.is(verb) then
+		TablesidePress.press(env, p, q, offer, JobPress)
+	elseif verb == Offer.Cook then
 		local job = take(env, p, q, Kind.Cook)
 		local t = if job ~= nil and job.ticket ~= nil then ctx.KitchenModule.get(k, job.ticket) else nil
 		local method = if t ~= nil then JobRules.cookMethod(t, ctx.menu, W, F) else nil
@@ -371,5 +380,6 @@ end
 
 JobPress.take = take
 JobPress.drop = drop
+JobPress.finish = finish
 
 return JobPress

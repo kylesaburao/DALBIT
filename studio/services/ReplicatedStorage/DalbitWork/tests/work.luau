@@ -157,7 +157,8 @@ test("every job verb's kind is a queue kind some chip role may take", function()
 	for _, chip in chips do
 		for _, verb in chip.jobs do
 			local kind = W.Verbs[verb].kind
-			if kind then
+			-- GRILL FOR GUESTS is taken with Service.take, not takeAs: the chip's verb is the role gate (JobRoles names the NPC server)
+			if kind and kind ~= WorkNames.Kind.GrillFor then
 				-- a bar chip's Mix and Carry are its lane's: the bartender may take Plate and Carry
 				assert(
 					N.JobRoles[kind][chip.role],
