@@ -95,7 +95,7 @@ pub fn flushed_seq(tree: &Path, writer: &str) -> io::Result<u64> {
     }
     let mut last = 0;
     for entry in fs::read_dir(progress)? {
-        let file = entry?.path().join(writer).with_extension(JOURNAL_EXTENSION);
+        let file = entry?.path().join(journal::file_name(writer));
         if !file.is_file() {
             continue;
         }
@@ -142,7 +142,7 @@ pub fn copy(root: &Path, tree: &Path) -> io::Result<Copied> {
         for (date, bytes) in new_lines(&journal, after)? {
             let dir = tree.join(PROGRESS_DIR).join(&date);
             fs::create_dir_all(&dir)?;
-            let path = dir.join(&writer).with_extension(JOURNAL_EXTENSION);
+            let path = dir.join(journal::file_name(&writer));
             let mut file = OpenOptions::new().append(true).create(true).open(path)?;
             file.write_all(&bytes)?;
             copied.events += bytes.iter().filter(|b| **b == NEWLINE).count();

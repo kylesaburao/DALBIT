@@ -142,3 +142,21 @@ fn the_writer_comes_from_the_flag_the_env_the_start_owner_or_anon() {
     assert_eq!(run(&root, &clear).status.code(), Some(WRITTEN_EXIT));
     assert!(lines(&root, "main")[1].ends_with("\"kind\":\"needs-user-clear\",\"nid\":\"main:1\"}"));
 }
+
+#[test]
+fn a_writer_with_a_dot_keeps_its_whole_name_and_dot_names_are_refused() {
+    let root = test_dir("dotted");
+    for writer in ["a", "a.b", "a.c"] {
+        let output = run(&root, &["note", "t", writer, "--writer", writer]);
+        assert_eq!(output.status.code(), Some(WRITTEN_EXIT));
+    }
+    for writer in ["a", "a.b", "a.c"] {
+        let lines = lines(&root, writer);
+        assert_eq!(lines.len(), 1, "{writer}");
+        assert!(lines[0].starts_with(&format!("{{\"id\":\"{writer}:1\",\"writer\":\"{writer}\",")));
+    }
+    for writer in [".", ".."] {
+        let output = run(&root, &["note", "t", "x", "--writer", writer]);
+        assert_eq!(output.status.code(), Some(USAGE_EXIT), "{writer}");
+    }
+}

@@ -29,9 +29,14 @@ pub fn dir(root: &Path) -> PathBuf {
         .fold(root.to_path_buf(), |path, part| path.join(part))
 }
 
+/// A writer's file name, `<writer>.jsonl` (a dot in the writer's name stays: it is not an extension).
+pub fn file_name(writer: &str) -> String {
+    format!("{writer}.{JOURNAL_EXTENSION}")
+}
+
 /// The journal of `writer` under `root`.
 pub fn path(root: &Path, writer: &str) -> PathBuf {
-    dir(root).join(writer).with_extension(JOURNAL_EXTENSION)
+    dir(root).join(file_name(writer))
 }
 
 /// What a journal's end says.

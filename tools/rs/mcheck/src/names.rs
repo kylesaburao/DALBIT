@@ -7,6 +7,8 @@ use crate::error::McheckError;
 pub const WRITER_MAX: usize = 64;
 /// The longest task name.
 pub const TASK_MAX: usize = 128;
+/// The names a writer may not take: they name folders, not files.
+const RESERVED_WRITERS: [&str; 2] = [".", ".."];
 /// Punctuation a writer name may hold besides ASCII letters and digits.
 const WRITER_PUNCTUATION: &str = "._-";
 /// Punctuation a task name (and a needs-user id) may hold besides ASCII letters and digits.
@@ -28,18 +30,18 @@ fn is_name(text: &str, max: usize, punctuation: &str) -> bool {
 
 /// A writer name: `[A-Za-z0-9._-]`, 1 to [`WRITER_MAX`] characters. `what` names its source in the error.
 pub fn writer(text: &str, what: &str) -> Result<String, McheckError> {
-    if is_name(text, WRITER_MAX, WRITER_PUNCTUATION) {
+    if is_writer(text) {
         Ok(text.to_owned())
     } else {
         Err(McheckError::Usage(format!(
-            "{what} {text:?} is not a writer name ([A-Za-z0-9._-], 1 to {WRITER_MAX} characters)"
+            "{what} {text:?} is not a writer name ([A-Za-z0-9._-], 1 to {WRITER_MAX} characters, not . or ..)"
         )))
     }
 }
 
-/// True when `text` is a writer name.
+/// True when `text` is a writer name (and not `.` or `..`).
 pub fn is_writer(text: &str) -> bool {
-    is_name(text, WRITER_MAX, WRITER_PUNCTUATION)
+    is_name(text, WRITER_MAX, WRITER_PUNCTUATION) && !RESERVED_WRITERS.contains(&text)
 }
 
 /// A task name, or a needs-user id: `[A-Za-z0-9._:/-]`, 1 to [`TASK_MAX`] characters.
@@ -87,6 +89,9 @@ mod tests {
         assert!(writer("b4", "w").is_ok());
         assert!(writer("run_suites.x-1", "w").is_ok());
         assert!(writer("a/b", "w").is_err());
+        assert!(writer(".", "w").is_err());
+        assert!(writer("..", "w").is_err());
+        assert!(writer("a.b", "w").is_ok());
         assert!(writer("", "w").is_err());
         assert!(writer(&"a".repeat(WRITER_MAX + 1), "w").is_err());
         assert!(task("63/mcheck:core", "t").is_ok());
