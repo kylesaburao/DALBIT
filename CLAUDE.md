@@ -81,7 +81,7 @@ Then open a topic doc only when your task needs it:
   user can accept a raise. The workarounds it names, the ratchet and new files starting at 0 are in
   `docs/ops/rules.md` "No working around the gate"; the hook denies the routes.
 - The gate's type checker is `luau-lsp` with pinned Roblox definitions, never plain `luau-analyze`
-  (`docs/ops/rules.md` "luau-lsp").
+  (`docs/ops/gates.md` "Code quality").
 - `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
   constructor reads, which merge with their scripts, and type-only edits that change no value or built output
   (`docs/ops/rules.md` "When studio/build merges").
