@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use common::deadline::Deadline;
 
 use crate::error::McheckError;
+use crate::flush::Mode;
 use crate::names;
 
 /// The subcommands.
@@ -29,8 +30,9 @@ const EXPECT: &str = "--expect";
 const SHA: &str = "--sha";
 const ID: &str = "--id";
 const CLEAR: &str = "--clear";
-/// `flush`'s one flag.
+/// `flush`'s flags.
 const IF_DUE: &str = "--if-due";
+const WHEN_DUE: &str = "--when-due";
 /// Ends the options.
 const END_OF_OPTIONS: &str = "--";
 /// What starts an option.
@@ -52,10 +54,11 @@ mcheck: check in a task's status to the writer's journal (brief 63); never block
   mcheck note <task> <text>
   mcheck needs-user <text> [--id X]
   mcheck needs-user --clear <id>
-  mcheck flush [--if-due]
+  mcheck flush [--if-due | --when-due]
 
 flush copies new journal lines to the progress branch, commits and pushes (--if-due: only when none is running
-and the last one is due; else exit 0 silently).
+and the last one is due, else exit 0 silently; --when-due: the self-flush a call starts when the server is down,
+which waits for the flush interval's end when not due, one waiter at a time).
 Every event subcommand takes --writer <name> (else MCHECK_WRITER, else the task's start owner, else anon).
 Exit 0 written, 1 the journal couldn't be written, 2 usage.
 ";
@@ -76,10 +79,10 @@ pub enum Command {
     Help,
     /// Write one event.
     Event(Request),
-    /// Flush the journals to the progress branch; `if_due` only when one is due.
+    /// Flush the journals to the progress branch, in `mode`.
     Flush {
-        /// `--if-due`.
-        if_due: bool,
+        /// No flag, `--if-due` or `--when-due`.
+        mode: Mode,
     },
 }
 
@@ -211,9 +214,10 @@ pub fn parse(argv: &[String], caller: &Caller) -> Result<Command, McheckError> {
     }
     if command == FLUSH {
         return match args {
-            [] => Ok(Command::Flush { if_due: false }),
-            [flag] if flag == IF_DUE => Ok(Command::Flush { if_due: true }),
-            _ => Err(usage(format!("{FLUSH} takes only {IF_DUE}"))),
+            [] => Ok(Command::Flush { mode: Mode::Now }),
+            [flag] if flag == IF_DUE => Ok(Command::Flush { mode: Mode::IfDue }),
+            [flag] if flag == WHEN_DUE => Ok(Command::Flush { mode: Mode::WhenDue }),
+            _ => Err(usage(format!("{FLUSH} takes at most one of {IF_DUE} and {WHEN_DUE}"))),
         };
     }
     let (split, task, kind) = match command.as_str() {

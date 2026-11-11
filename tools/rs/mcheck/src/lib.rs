@@ -8,6 +8,7 @@
 //! - [`cli`]: the command line, parsed into a [`cli::Command`];
 //! - [`names`]: what a writer, a task, a text and the other values may hold;
 //! - [`root`]: the shared root (the main checkout) and the caller's branch;
+//! - [`discover`]: the repository read from its files, without starting git;
 //! - [`event`]: one event's JSON line, keys in the contract's order;
 //! - [`json`]: JSON string escaping and the small reads of a line's fields;
 //! - [`journal`]: the locked append with its per-writer sequence number, and the task's start owner;
@@ -18,6 +19,7 @@
 
 pub mod call;
 pub mod cli;
+pub mod discover;
 pub mod error;
 pub mod event;
 pub mod flush;

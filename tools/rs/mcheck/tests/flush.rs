@@ -1,7 +1,9 @@
 //! `mcheck flush` on a temp main checkout whose `origin` is a temp bare repository (never the real remote): one
 //! commit for two flushes with nothing new, two writers on two days giving the expected files and bytes, an
 //! interrupted flush recovering, a lost worktree and branch rebuilt from `origin/progress` without repeats, a
-//! rejected push rebased and retried, `--if-due` skipping, and the detached self-flush when the server is down.
+//! rejected push rebased and retried, `--if-due` skipping, and the detached self-flush when the server is down: at
+//! once when due, else at the interval's end by one waiter. Runs use the real flush interval unless a test shortens
+//! it through `MCHECK_FLUSH_INTERVAL_MS`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod support;
@@ -9,15 +11,15 @@ mod support;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use mcheck::cli::Kind;
 use mcheck::error::WRITTEN_EXIT;
 use mcheck::event::render;
-use mcheck::flush::due::{self, FLUSH_INTERVAL};
-use mcheck::flush::{FLUSH_LOCK_ENV, STAMP_SUFFIX, copy, tree};
+use mcheck::flush::due::{self, FLUSH_INTERVAL, FLUSH_INTERVAL_ENV};
+use mcheck::flush::{FLUSH_LOCK_ENV, PENDING_SUFFIX, STAMP_SUFFIX, copy, lock, tree};
 use support::{command, git, journal, repo, test_dir};
 
 /// How long a test waits for a detached flush to finish.
@@ -26,6 +28,10 @@ const FLUSH_WAIT: Duration = Duration::from_secs(20);
 const FLUSH_POLL: Duration = Duration::from_millis(50);
 /// A call's wall time with the server down stays under this, whatever the flush it starts takes.
 const CALL_MAX: Duration = Duration::from_millis(800);
+/// The shortened flush interval of the waiting tests.
+const SHORT_INTERVAL: Duration = Duration::from_millis(1500);
+/// A second `--when-due` exits within this.
+const QUICK_EXIT: Duration = Duration::from_millis(500);
 
 struct Setup {
     dir: PathBuf,
@@ -63,27 +69,32 @@ impl Setup {
         PathBuf::from(format!("{}{STAMP_SUFFIX}", self.lock.display()))
     }
 
+    fn pending(&self) -> PathBuf {
+        PathBuf::from(format!("{}{PENDING_SUFFIX}", self.lock.display()))
+    }
+
+    /// mcheck with this setup's root and lock and the flush interval `interval`.
+    fn mcheck(&self, args: &[&str], interval: Duration) -> Command {
+        let mut command = command(&self.root, Some(&self.root), None, args);
+        command
+            .env(FLUSH_LOCK_ENV, &self.lock)
+            .env(FLUSH_INTERVAL_ENV, due::millis(interval).to_string());
+        command
+    }
+
     fn flush(&self, args: &[&str]) -> Output {
         let args: Vec<&str> = ["flush"].iter().chain(args).copied().collect();
-        let output = command(&self.root, Some(&self.root), None, &args)
-            .env(FLUSH_LOCK_ENV, &self.lock)
-            .output()
-            .unwrap();
+        let output = self.mcheck(&args, FLUSH_INTERVAL).output().unwrap();
         assert_eq!(output.status.code(), Some(WRITTEN_EXIT), "{output:?}");
         output
     }
 
-    fn note(&self, text: &str) -> Duration {
+    fn note(&self, text: &str, interval: Duration) -> Duration {
         let began = Instant::now();
-        let output = command(
-            &self.root,
-            Some(&self.root),
-            None,
-            &["note", "t", text, "--writer", "a"],
-        )
-        .env(FLUSH_LOCK_ENV, &self.lock)
-        .output()
-        .unwrap();
+        let output = self
+            .mcheck(&["note", "t", text, "--writer", "a"], interval)
+            .output()
+            .unwrap();
         assert_eq!(output.status.code(), Some(WRITTEN_EXIT), "{output:?}");
         began.elapsed()
     }
@@ -266,34 +277,79 @@ fn if_due_skips_silently_while_the_lock_is_held_or_a_flush_is_recent() {
     due::write_stamp(&s.stamp(), due::now_ms()).unwrap();
     assert_eq!(stdout(&s.flush(&["--if-due"])), "");
     assert_eq!(s.commits(), 0);
-    let old = due::now_ms() - FLUSH_INTERVAL.as_millis() as u64 - 1_000;
+    let old = due::now_ms() - due::millis(FLUSH_INTERVAL) - 1_000;
     due::write_stamp(&s.stamp(), old).unwrap();
     assert!(stdout(&s.flush(&["--if-due"])).contains("\"progress: 1 events, a\""));
     assert_eq!(s.commits(), 1);
     assert!(due::read_stamp(&s.stamp()).unwrap() > old);
 }
 
-#[test]
-fn with_the_server_down_calls_start_at_most_one_flush_per_interval() {
-    let s = Setup::new("flush-self");
-    let first = s.note("one");
-    s.wait_for_commits(1);
-    let stamp = due::read_stamp(&s.stamp()).unwrap();
-    thread::sleep(Duration::from_secs(1));
-    let second = s.note("two");
-    thread::sleep(Duration::from_secs(1));
-    assert_eq!(s.commits(), 1, "a second flush started within the interval");
-    assert_eq!(due::read_stamp(&s.stamp()), Some(stamp));
-    // As if the last flush ran an interval and a second ago.
-    let old = due::now_ms() - FLUSH_INTERVAL.as_millis() as u64 - 1_000;
-    due::write_stamp(&s.stamp(), old).unwrap();
-    let third = s.note("three");
-    s.wait_for_commits(2);
+/// Every journal line of `a` is on the branch, in order.
+fn all_flushed(s: &Setup) {
     let journal_text = fs::read_to_string(journal(&s.root, "a")).unwrap();
     let files = git(&s.origin, &["ls-tree", "-r", "--name-only", "progress"]);
     let all: String = files.lines().map(|path| s.shown(path)).collect();
     assert_eq!(all, journal_text);
+}
+
+#[test]
+fn with_the_server_down_a_due_call_flushes_at_once() {
+    let s = Setup::new("flush-self-due");
+    // As if the last flush ran an interval and a second ago (the real interval).
+    let old = due::now_ms() - due::millis(FLUSH_INTERVAL) - 1_000;
+    due::write_stamp(&s.stamp(), old).unwrap();
+    let began = Instant::now();
+    let call = s.note("one", FLUSH_INTERVAL);
+    s.wait_for_commits(1);
+    assert!(began.elapsed() < FLUSH_INTERVAL, "the flush waited");
+    assert!(call < CALL_MAX, "{call:?}");
+    all_flushed(&s);
+}
+
+#[test]
+fn with_the_server_down_calls_inside_the_interval_are_flushed_at_its_end_by_one_waiter() {
+    let s = Setup::new("flush-self-wait");
+    let first = s.note("one", SHORT_INTERVAL);
+    s.wait_for_commits(1);
+    let stamp = due::read_stamp(&s.stamp()).unwrap();
+    let second = s.note("two", SHORT_INTERVAL);
+    let third = s.note("three", SHORT_INTERVAL);
+    if due::now_ms() + due::millis(FLUSH_POLL) * 2 < stamp + due::millis(SHORT_INTERVAL) {
+        assert_eq!(s.commits(), 1, "a flush ran before the interval's end");
+    }
+    s.wait_for_commits(2);
+    assert!(due::read_stamp(&s.stamp()).unwrap() >= stamp + due::millis(SHORT_INTERVAL));
+    thread::sleep(SHORT_INTERVAL * 2);
+    assert_eq!(s.commits(), 2, "more than one waiter flushed");
+    assert!(!lock::held(&s.pending()), "a waiter is left");
+    all_flushed(&s);
     for call in [first, second, third] {
         assert!(call < CALL_MAX, "{call:?}");
     }
+}
+
+#[test]
+fn a_second_when_due_exits_at_once_while_one_waits() {
+    let s = Setup::new("flush-one-waiter");
+    append(&s.root, "a", &[line("a", 1, "2026-11-11T10:00:00.000Z")]);
+    s.flush(&[]);
+    let waiter = s
+        .mcheck(&["flush", "--when-due"], SHORT_INTERVAL)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let began = Instant::now();
+    while !lock::held(&s.pending()) {
+        assert!(began.elapsed() < FLUSH_WAIT, "the first waiter never waited");
+        thread::sleep(FLUSH_POLL);
+    }
+    let began = Instant::now();
+    let second = s.mcheck(&["flush", "--when-due"], SHORT_INTERVAL).output().unwrap();
+    assert!(began.elapsed() < QUICK_EXIT, "{:?}", began.elapsed());
+    assert_eq!(second.status.code(), Some(WRITTEN_EXIT));
+    assert_eq!(stdout(&second), "");
+    append(&s.root, "a", &[line("a", 2, "2026-11-11T11:00:00.000Z")]);
+    let first = waiter.wait_with_output().unwrap();
+    assert!(stdout(&first).contains("\"progress: 1 events, a\""), "{first:?}");
+    assert_eq!(s.commits(), 2);
 }

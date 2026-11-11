@@ -10,11 +10,15 @@ use std::process::{Command, Output};
 
 use mcheck::call::WRITER_ENV;
 use mcheck::flush::FLUSH_LOCK_ENV;
+use mcheck::flush::due::FLUSH_INTERVAL_ENV;
 use mcheck::notify::SERVER_ADDR_ENV;
 use mcheck::root::ROOT_ENV;
 
 /// Git's variables a test run must not inherit.
 const GIT_ENV: [&str; 4] = ["GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
+/// The flush interval every test run uses unless it sets its own: short, so a self-flush a test starts by the way
+/// (with the server down) ends soon after the test.
+pub const TEST_FLUSH_INTERVAL_MS: &str = "200";
 /// The flush lock every test run uses unless it sets its own.
 const SHARED_FLUSH_LOCK: &str = "flush.lock";
 /// Stops git's repository search above a test folder.
@@ -43,7 +47,7 @@ pub fn refused_addr() -> String {
 
 /// The mcheck binary run in `cwd` with `args`, the root override `root` when given, no inherited mcheck or git
 /// variables, git's search stopped at [`tests_root`], the notify sent to `addr` (else a refused address), and the flush
-/// lock and stamp under [`tests_root`] (a test may set its own), never the machine's.
+/// lock and stamp under [`tests_root`] with [`TEST_FLUSH_INTERVAL_MS`] (a test may set its own), never the machine's.
 pub fn command(cwd: &Path, root: Option<&Path>, addr: Option<&str>, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_mcheck"));
     command.current_dir(cwd).args(args);
@@ -52,6 +56,7 @@ pub fn command(cwd: &Path, root: Option<&Path>, addr: Option<&str>, args: &[&str
     }
     command.env(GIT_CEILING, tests_root());
     command.env(FLUSH_LOCK_ENV, tests_root().join(SHARED_FLUSH_LOCK));
+    command.env(FLUSH_INTERVAL_ENV, TEST_FLUSH_INTERVAL_MS);
     if let Some(root) = root {
         command.env(ROOT_ENV, root);
     }
