@@ -28,7 +28,8 @@ What it builds
   diagonals corner to corner, an X (OAK, the stadium forks' branch section seoul_stadium_wall_dims.BRANCH_SECTION);
   the second diagonal sits COPLANAR_SET deeper than the first, so their faces never share a plane.
 - The head: a stone deck BAND_H deep from the shaft face to the outer face, its top flat at z1 (per edge a box and a
-  right-triangle wedge at each mitred end). Its walkable width is COLLAR_PROUD along every run (the terrace's 25).
+  right-triangle wedge at each mitred end). Its walkable width is COLLAR_PROUD (the terrace's 25) wherever the eave
+  doesn't lift; where it lifts, its lip stands in over the deck's outer edge (eave_parts).
 - The eave (STONE): seoul_towerkit_eave.eave_ring round the outer outline with the band's preset (BAND_H tall,
   BAND_PROUD out, BAND_LIFT over BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS), its bottom COPLANAR_SET under the head, so its top
   along the runs lies COPLANAR_SET under the deck's; its stone stands BAND_PROUD beyond the outer outline (BAND_PROUD +
@@ -56,7 +57,8 @@ API
     eave_parts(sink, piece, segs, finish, meta) -> list[int]: an eave ring's segments as parts: per segment a box
         along its outer face, deep enough to reach its inner line (so it buries into the wall behind), and where its
         top lifts a wedge carrying the slope; where the outer line turns outward at a joint the boxes run on past it
-        (depth * sin(turn)) to close the gap behind. The outer face and the top are true; the error of a segment whose
+        (depth * sin(turn)) to close the gap behind; every other segment is set COPLANAR_SET down (_drop), so two that
+        lap never share a top or bottom plane. The outer face and the top are true; the error of a segment whose
         lift and projection both change lies inside the wall behind or, above the wall's top, as a sliver on the lip's
         inner side.
     eave_edge(sink, piece, segs, meta) -> list[int]: the bronze edge along an eave ring's top outer edge.
@@ -70,7 +72,7 @@ import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Tuple
+from typing import Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -156,19 +158,6 @@ class _Cut:
     @property
     def region(self) -> Span:
         return (self.s0 - PIER_W, self.s1 + PIER_W)
-
-
-class _PieceRows:
-    """seoul_towers_rows' writer interface over a Sink, so its right_triangle writes counted parts."""
-
-    def __init__(self, sink: SK.Sink, piece: str) -> None:
-        self.sink = sink
-        self.piece = piece
-
-    def wedge(self, cx: float, cy: float, cz: float, sx: float, sy: float, sz: float, yaw: float, pitch: float,
-              roll: float, *, finish: str, meta: int, flags: str, model: Any) -> int:
-        return self.sink.wedge(self.piece, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, finish=finish, meta=meta,
-                               flags=flags)
 
 
 # ---------------------------------------------------------------------------------------------------- plan
@@ -403,10 +392,11 @@ def _bay(sink: SK.Sink, e: _Edge, span: Span, regions: list[Span], z: Span, meta
            for g in pieces]
     if pieces == [span]:
         up = (e.n[0], e.n[1], 0.0)
+        trim = -X_W / 2 * (span[1] - span[0]) / (z[1] - z[0])   # each end drawn back so its corner meets z0 or the head
         for k, (sa, sb) in enumerate((span, (span[1], span[0]))):
             d = X_FRONT + X_D / 2 + k * SET
             out.append(sink.member(PIECE, e.at(sa, d, z[0]), e.at(sb, d, z[1]), X_W, X_D, finish=V.OAK,
-                                   meta=meta[COMPONENT_X], up=up))
+                                   meta=meta[COMPONENT_X], up=up, extend=trim))
     return out
 
 
@@ -439,20 +429,18 @@ def _inside_corner(sink: SK.Sink, prev: _Edge, nxt: _Edge, z0: float, z1: float,
     k = PROUD / (1 + n0[0] * n1[0] + n0[1] * n1[1])
     zm = (z0 + z1) / 2
     inner = (o[0] - (n0[0] + n1[0]) * k, o[1] - (n0[1] + n1[1]) * k, zm)
-    rows = _PieceRows(sink, PIECE)
-    return [TR.right_triangle(rows, (o[0] - n[0] * PROUD, o[1] - n[1] * PROUD, zm), (o[0], o[1], zm), inner,
-                              z1 - z0, finish=V.STONE, meta=meta, model=0) for n in (n0, n1)]
+    return [sink.right_triangle(PIECE, (o[0] - n[0] * PROUD, o[1] - n[1] * PROUD, zm), (o[0], o[1], zm), inner,
+                                z1 - z0, finish=V.STONE, meta=meta) for n in (n0, n1)]
 
 
 def _deck(sink: SK.Sink, e: _Edge, head: float, z1: float, meta: int) -> list[int]:
     """The edge's deck: a box between the shaft edge's ends and a right-triangle wedge at each mitred end."""
     out = [_box(sink, e, (e.miter0, e.length - e.miter1), (0.0, PROUD), (head, z1), finish=V.STONE, meta=meta)]
     zm = (head + z1) / 2
-    rows = _PieceRows(sink, PIECE)
     for foot, end in ((e.miter0, 0.0), (e.length - e.miter1, e.length)):
         if abs(foot - end) >= TR.MIN_LEG:
-            out.append(TR.right_triangle(rows, e.at(foot, 0.0, zm), e.at(end, 0.0, zm), e.at(foot, PROUD, zm),
-                                         HEAD_H, finish=V.STONE, meta=meta, model=0))
+            out.append(sink.right_triangle(PIECE, e.at(foot, 0.0, zm), e.at(end, 0.0, zm), e.at(foot, PROUD, zm),
+                                           HEAD_H, finish=V.STONE, meta=meta))
     return out
 
 
@@ -484,9 +472,16 @@ def _depth(seg: E.EaveSegment) -> float:
     return max((a[0] - p[0]) * n[0] + (a[1] - p[1]) * n[1] for p in seg.inner)
 
 
+def _drop(k: int, count: int) -> float:
+    """How far segment k of a ring is set down, so two neighbours that lap never share a top or bottom plane:
+    COPLANAR_SET on every other segment, twice that on the last of an odd ring (which meets the first)."""
+    if count % 2 == 1 and k == count - 1:
+        return 2 * SET
+    return (k % 2) * SET
+
+
 def eave_parts(sink: SK.Sink, piece: str, segs: list[E.EaveSegment], finish: str, meta: int) -> list[int]:
     """An eave ring's segments as parts (module docstring)."""
-    rows = _PieceRows(sink, piece)
     out = []
     count = len(segs)
     for k, seg in enumerate(segs):
@@ -498,8 +493,9 @@ def eave_parts(sink: SK.Sink, piece: str, segs: list[E.EaveSegment], finish: str
         length = math.dist(seg.bottom[0][:2], seg.bottom[1][:2])
         ext0 = depth * math.sin(max(0.0, -_turn(_outer(segs[k - 1])[1], u)))
         ext1 = depth * math.sin(max(0.0, -_turn(u, _outer(segs[(k + 1) % count])[1])))
-        zb = seg.bottom[0][2]
-        lo, hi = min(seg.top[0][2], seg.top[1][2]), max(seg.top[0][2], seg.top[1][2])
+        drop = _drop(k, count)
+        zb = seg.bottom[0][2] - drop
+        lo, hi = min(seg.top[0][2], seg.top[1][2]) - drop, max(seg.top[0][2], seg.top[1][2]) - drop
         mid = (length + ext1 - ext0) / 2
         c = (a[0] + u[0] * mid - n[0] * depth / 2, a[1] + u[1] * mid - n[1] * depth / 2, (zb + lo) / 2)
         out.append(sink.box(piece, c[0], c[1], c[2], length + ext0 + ext1, depth, lo - zb,
@@ -507,19 +503,21 @@ def eave_parts(sink: SK.Sink, piece: str, segs: list[E.EaveSegment], finish: str
         if hi - lo >= TR.MIN_LEG:
             high, low = (seg.top[1], seg.top[0]) if seg.top[1][2] > seg.top[0][2] else (seg.top[0], seg.top[1])
             sh = (-n[0] * depth / 2, -n[1] * depth / 2, 0.0)
-            corner = TR.add((high[0], high[1], lo), sh)
-            out.append(TR.right_triangle(rows, corner, TR.add(high, sh), TR.add((low[0], low[1], lo), sh), depth,
-                                         finish=finish, meta=meta, model=0))
+            foot = TR.add((high[0], high[1], lo), sh)
+            out.append(sink.right_triangle(piece, foot, TR.add((high[0], high[1], hi), sh),
+                                           TR.add((low[0], low[1], lo), sh), depth, finish=finish, meta=meta))
     return out
 
 
 def eave_edge(sink: SK.Sink, piece: str, segs: list[E.EaveSegment], meta: int) -> list[int]:
-    """The bronze edge along an eave ring's top outer edge, set COPLANAR_SET into the stone and under its top."""
+    """The bronze edge along an eave ring's top outer edge (each segment's as eave_parts sets it down), set
+    COPLANAR_SET into the stone and under its top."""
     out = []
     count = len(segs)
     for k, seg in enumerate(segs):
         _, u, n = _outer(seg)
-        a3, b3 = seg.top
+        down = (0.0, 0.0, -_drop(k, count))
+        a3, b3 = TR.add(seg.top[0], down), TR.add(seg.top[1], down)
         along = TR.unit(TR.sub(b3, a3), "eave_edge")
         perp = TR.unit(TR.sub(UP, TR.scale(along, TR.dot(UP, along))), "eave_edge")
         n3 = (n[0], n[1], 0.0)
