@@ -58,16 +58,16 @@ While this trial runs, the director starts it on its own, without asking:
 | g2 | TestPlace4 (34876) | Gameplay (brief 61): retention, the DJ and chef game systems, TABLESIDE GRILL | `mb2.md` |
 | g3 | see `docs/M1-HANDOFF.md` | Gameplay (brief 61): tool-based jobs | `g3.md` |
 
-g1 to g3 report to the gameplay director (`docs/M1-HANDOFF.md`), never to this director. Each file's `*-history-*.md`
-files hold its earlier sessions.
+g1 to g3 report to the gameplay director (`docs/M1-HANDOFF.md`), never to this director. Earlier sessions' files are in
+`history/`.
 
 Areas with no builder now. The director routes their work to the closest builder; the record is the last owner's file:
 
 | Area | Owns | Record |
 |---|---|---|
 | NPCs, staff and animation | `studio/npc` (Life and its modules, Staff, Service, Kitchen, Seating, walking, looks), `studio/anim`, tipsy (`Tipsy.luau` and its effects), celebrity visits (`DalbitCeleb`) | `b1.md` |
-| Food, ordering and the MOON shop | `DalbitFood` (Menu, Eat, Interact, Grill, Stew, Setting, PlaceClient, TableItems, FoodModels, MenuPanel and the rest), `DalbitBars`, `DalbitProfile` (MOON, the shop) | `b2-history-food.md`, `b2-history-moon.md` |
-| Player features and sound | `studio/player` (settings and the mixer, sprint, emotes and the wheel, dance sessions, photo mode, events, the updraft, `HudText`, `EdgeSlot`), `studio/sound` (playlists, ambience, music sync, footsteps), `studio/first` (the loading screen) | git history (`b3-history-ordering.md` names it) |
+| Food, ordering and the MOON shop | `DalbitFood` (Menu, Eat, Interact, Grill, Stew, Setting, PlaceClient, TableItems, FoodModels, MenuPanel and the rest), `DalbitBars`, `DalbitProfile` (MOON, the shop) | `history/b2-history-food.md`, `history/b2-history-moon.md` |
+| Player features and sound | `studio/player` (settings and the mixer, sprint, emotes and the wheel, dance sessions, photo mode, events, the updraft, `HudText`, `EdgeSlot`), `studio/sound` (playlists, ambience, music sync, footsteps), `studio/first` (the loading screen) | git history (`history/b3-history-ordering.md` names it) |
 | The ECLIPSE club | `studio/club` (club NPCs, DJs and cues, dances, the rig and lights, the DANCE HUD, glowsticks, the camera shake) | `b4.md`, `b6-club.md` |
 | Lifts, sky, streets and display | `studio/lifts`, `studio/sky`, `studio/streets`, `studio/display` | `b5.md` |
 | The building code, gate tools and loose service scripts | `studio/build`, `studio/context`, `plans/`, `studio/gates`, `tools/luau`, and the unowned `studio/services` folders (Lighting, SoundService, StarterGui, StarterPack, StarterPlayer, Teams, TextChatService, `DoorWords`) | `b6.md` |

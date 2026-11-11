@@ -2,7 +2,7 @@
 
 b2's durable state (docs/builders/README.md). Written 2026-11-01 by the offline b2 of the external-review session; a
 new b2 carries the area on from here. The earlier b2 file (food, ordering and the MOON shop) is
-`docs/builders/b2-history-food.md`; its food content belongs to b1 now, ordering and tables to b3.
+`docs/builders/history/b2-history-food.md`; its food content belongs to b1 now, ordering and tables to b3.
 
 ## The area (this session, the director's split)
 - **MOON and the profile** (`DalbitProfile`: Profile.server, ProfileRules, ProfileRequests, the shop and its client;
