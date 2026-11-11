@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOON panel phone, STORE</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#DEE4EC}a:hover{color:#ffffff}
+button{font-family:inherit;font-weight:500;text-transform:uppercase}
+</style>
+</helmet>
+<div style="width: 844px; height: 390px; box-sizing: border-box; position: relative; overflow: hidden; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; line-height: 16px;">
+<div style="position: absolute; inset: 0; background: #101214;"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; right: 0; height: 44px; background: rgba(222,228,236,.03); display: flex; align-items: center; padding-left: 60px; color: rgba(222,228,236,.2);">ROBLOX MENU</div>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 44px; bottom: 0; width: 47px; background: rgba(222,228,236,.03);"></div>
+<div aria-hidden="true" style="position: absolute; right: 0; top: 44px; bottom: 0; width: 47px; background: rgba(222,228,236,.03);"></div>
+<div aria-hidden="true" style="position: absolute; left: 47px; right: 47px; bottom: 0; height: 21px; background: rgba(222,228,236,.03);"></div>
+<div style="position: absolute; left: 180px; top: 14px; color: rgba(222,228,236,.62); text-transform: none;">STORE browse: icon rows in two columns; a tap opens the item as on SHOP.</div>
+<div aria-label="Right-edge disc column" style="position: absolute; right: 47px; top: 54px; display: flex; flex-direction: column; gap: 8px;"><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="SETTINGS"></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #DEE4EC; background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="MOON"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#DEE4EC" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="DANCE"></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="EMOTE"></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="PHOTO"></div><div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); background: rgba(20,22,24,.85); box-sizing: border-box; display: flex; align-items: center; justify-content: center;" aria-label="MENU"></div></div>
+<section aria-label="MOON panel, phone" style="position: absolute; left: 47px; top: 44px; width: 698px; height: 325px; box-sizing: border-box; padding: 12px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden;">
+<div style="display: flex; align-items: center; gap: 12px; flex: none;">
+<div style="display: flex; align-items: baseline; gap: 8px;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">MOON</span><span style="font-size: 24px; line-height: 28px; letter-spacing: 0.01em;">1,240</span></div>
+<div role="tablist" aria-label="MOON tabs" style="display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.1);">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="7"><button type="button" role="tab" aria-selected="{{tb.sel}}" style="height: 44px; padding: 0 10px; border-radius: 22px; border: none; background: {{tb.fill}}; color: {{tb.ink}}; font-size: 12px; letter-spacing: 0.02em;">{{tb.label}}</button></sc-for>
+</div>
+</div>
+<div style="position: relative; flex-grow: 1; min-height: 0; overflow: hidden;"><div style="display: flex; flex-direction: column; gap: 8px; padding-right: 8px;"><div style="display: flex; justify-content: space-between; align-items: center; height: 16px; flex: none;"><span style="font-size: 12px; letter-spacing: 0.16em; color: #DEE4EC; white-space: nowrap;">PASSES</span><span style="font-size: 12px; letter-spacing: 0.16em; color: rgba(222,228,236,.5); white-space: nowrap;">YOURS FOR GOOD</span></div><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;"><sc-for list="{{passes}}" as="c" hint-placeholder-count="7">
+<button type="button" aria-label="{{c.aria}}" style="box-sizing: border-box; height: 72px; padding: 4px 12px 4px 4px; border-radius: 12px; border: 2px solid {{c.ring}}; background: {{c.fill}}; outline: {{c.focus}}; outline-offset: 4px; color: #DEE4EC; display: flex; align-items: center; gap: 12px; text-align: left; min-width: 0;">
+<span style="width: 60px; height: 60px; flex: none; border-radius: 8px; background: rgba(222,228,236,.04); border: 1px dashed {{c.picRing}}; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 12px; letter-spacing: 0.04em; color: {{c.picInk}};">{{c.icon}}</span>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1;">
+<span style="font-size: 12px; letter-spacing: 0.02em; color: {{c.nameInk}}; white-space: nowrap;">{{c.name}}</span>
+<span style="display: flex; justify-content: space-between; gap: 8px; font-size: 12px; letter-spacing: 0.04em;"><span style="color: {{c.priceInk}}; white-space: nowrap;">{{c.price}}</span><span style="color: {{c.markInk}}; white-space: nowrap;">{{c.mark}}</span></span>
+<span style="font-size: 12px; letter-spacing: 0.02em; color: rgba(222,228,236,.62); white-space: nowrap; text-transform: none;">{{c.pic}}</span>
+</span>
+</button>
+</sc-for></div></div><div aria-hidden="true" style="position: absolute; right: 0px; top: 0px; width: 2px; height: 90px; border-radius: 1px; background: rgba(222,228,236,.4);"></div></div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+ "tabs": [
+  {
+   "label": "SHOP",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.5)",
+   "focus": "none"
+  },
+  {
+   "label": "STORE",
+   "sel": "true",
+   "fill": "#DEE4EC",
+   "ink": "#121212",
+   "focus": "none"
+  },
+  {
+   "label": "OWNED",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.5)",
+   "focus": "none"
+  },
+  {
+   "label": "ALBUM",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.5)",
+   "focus": "none"
+  },
+  {
+   "label": "STATS",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.5)",
+   "focus": "none"
+  },
+  {
+   "label": "GOALS",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.5)",
+   "focus": "none"
+  },
+  {
+   "label": "EVENTS",
+   "sel": "false",
+   "fill": "transparent",
+   "ink": "rgba(222,228,236,.5)",
+   "focus": "none"
+  }
+ ],
+ "passes": [
+  {
+   "name": "VIP",
+   "price": "R$ 499",
+   "mark": "",
+   "isNew": false,
+   "pic": "vip.png",
+   "aria": "VIP",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "focus": "none",
+   "picRing": "rgba(222,228,236,.28)",
+   "picInk": "rgba(222,228,236,.5)",
+   "nameInk": "#DEE4EC",
+   "priceInk": "rgba(222,228,236,.5)",
+   "markInk": "#DEE4EC",
+   "icon": "ICON"
+  },
+  {
+   "name": "DOUBLE MOON",
+   "price": "R$ 299",
+   "mark": "",
+   "isNew": false,
+   "pic": "double_moon.png",
+   "aria": "DOUBLE MOON",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "focus": "none",
+   "picRing": "rgba(222,228,236,.28)",
+   "picInk": "rgba(222,228,236,.5)",
+   "nameInk": "#DEE4EC",
+   "priceInk": "rgba(222,228,236,.5)",
+   "markInk": "#DEE4EC",
+   "icon": "ICON"
+  },
+  {
+   "name": "GIFT PASS",
+   "price": "R$ 99",
+   "mark": "OWNED",
+   "isNew": false,
+   "pic": "gift_pass.png",
+   "aria": "GIFT PASS",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "focus": "none",
+   "picRing": "rgba(222,228,236,.28)",
+   "picInk": "rgba(222,228,236,.5)",
+   "nameInk": "#DEE4EC",
+   "priceInk": "rgba(222,228,236,.5)",
+   "markInk": "#DEE4EC",
+   "icon": "ICON"
+  },
+  {
+   "name": "PHOTO EXTRAS",
+   "price": "R$ 149",
+   "mark": "",
+   "isNew": false,
+   "pic": "photo_extras.png",
+   "aria": "PHOTO EXTRAS",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "focus": "none",
+   "picRing": "rgba(222,228,236,.28)",
+   "picInk": "rgba(222,228,236,.5)",
+   "nameInk": "#DEE4EC",
+   "priceInk": "rgba(222,228,236,.5)",
+   "markInk": "#DEE4EC",
+   "icon": "ICON"
+  },
+  {
+   "name": "BARTENDER PASS",
+   "price": "R$ 149",
+   "mark": "",
+   "isNew": false,
+   "pic": "bartender_pass.png",
+   "aria": "BARTENDER PASS",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "focus": "none",
+   "picRing": "rgba(222,228,236,.28)",
+   "picInk": "rgba(222,228,236,.5)",
+   "nameInk": "#DEE4EC",
+   "priceInk": "rgba(222,228,236,.5)",
+   "markInk": "#DEE4EC",
+   "icon": "ICON"
+  },
+  {
+   "name": "CHEF PASS",
+   "price": "R$ 199",
+   "mark": "",
+   "isNew": false,
+   "pic": "chef_pass.png",
+   "aria": "CHEF PASS",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "focus": "none",
+   "picRing": "rgba(222,228,236,.28)",
+   "picInk": "rgba(222,228,236,.5)",
+   "nameInk": "#DEE4EC",
+   "priceInk": "rgba(222,228,236,.5)",
+   "markInk": "#DEE4EC",
+   "icon": "ICON"
+  },
+  {
+   "name": "DJ PASS",
+   "price": "R$ 299",
+   "mark": "",
+   "isNew": false,
+   "pic": "dj_pass.png",
+   "aria": "DJ PASS",
+   "ring": "rgba(222,228,236,.4)",
+   "fill": "transparent",
+   "focus": "none",
+   "picRing": "rgba(222,228,236,.28)",
+   "picInk": "rgba(222,228,236,.5)",
+   "nameInk": "#DEE4EC",
+   "priceInk": "rgba(222,228,236,.5)",
+   "markInk": "#DEE4EC",
+   "icon": "ICON"
+  }
+ ]
+};
+  }
+}
+</script>
+</body>
+</html>
