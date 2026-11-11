@@ -2,16 +2,16 @@
 """The towers' sky floors (studio/context/seoul_towers_sky.py and its checks, seoul_towers_sky_checks.py) on the plan
 core's real ctx (seoul_plan.py's archive and Ctx), built after the frame and the lobbies as seoul_towers.section runs
 them: every module check passes; each floor's level is the floor line nearest its answer's height, its clear band
-(NEEDLE, GUST) or none (SKY GATE's pod); its Lifts row sits over the ground landing's; its BarAnchors hold the bar's
-order point and stools and the lounge's seats; the plates name every tower in view; the checks catch a part outside
-the glass, a part before the lift doors and a part in an aperture post; and the rows are the same on a second run.
+(NEEDLE, GUST) or none (SKY GATE's pod); its Lifts row sits over the ground landing's; each floor is an empty shell
+(brief 60's later answers: its SkyFloors row only its key, level, top and kind, no BarAnchors table, no Seat and no
+furniture model); the checks catch a part outside the glass, a part before the lift doors and a part in an aperture
+post; and the rows are the same on a second run.
 Then on the design records (every tower switched to the design source, built with the crowns as the section runs
 them): NEEDLE's floor in its crown's room, GUST's at the floor line nearest 850 m with its clear band and SKY GATE's in
 the crown's pod at its level, its lobby in the crown's body; each floor's checks pass (the pod's: the landing flush,
-the door's clear way and width, the walk through it), its bar holds DESIGN_STOOLS stools, its lounge SOFA_GROUPS sofa
-groups, every seat a one-sitter Seat; its SkyFloor Lifts row has answer 67's storey and the lift wall lifts_row gives
-the ground landing (the Lobby row, computed: the design lobby isn't built here); a two-sitter Seat fails the seat check
-and a part in the pod's door fails the door's check.
+the door's clear way and width, the walk through it); its SkyFloor Lifts row has answer 67's storey and the lift wall
+lifts_row gives the ground landing (the Lobby row, computed: the design lobby isn't built here); a Seat on the floor
+fails the empty shell's check and a part in the pod's door fails the door's check.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_sky_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -37,6 +37,8 @@ CROWN = runpy.run_path(str(CONTEXT / "seoul_towers_crown.py"), run_name="notmain
 FRAME = SKY["FRAME"]
 PROBE = 1.0          # a probe part's side
 OUT = 50.0           # a probe this far outside the floor's outline
+FLOOR_FIELDS = ("key", "z", "top", "kind")   # an empty shell's SkyFloors row
+ANCHORS = "BarAnchors"                       # the table the furnished floors published
 results = []
 
 
@@ -114,17 +116,8 @@ def main():
         check(sky_row["z"] == z and sky_row["faceX"] == ground["faceX"] and sky_row["door1Y"] == ground["door1Y"],
               "%s: the sky landing at z %g over the ground's (faceX %.3f, door1Y %.3f)"
               % (key, z, sky_row["faceX"], sky_row["door1Y"]))
-        a = tables[SKY["KEY_ANCHORS"]][key]
-        check(a["key"] == SKY["BAR_KEY"] + key and len(a["seats"]) == f["stools"]
-              and SKY["MIN_STOOLS"] <= f["stools"] <= SKY["BAR_STOOLS"] and len(a["lounge"]["seats"]) > 0
-              and all(abs(s["z"] - (z + SKY["BAR_SEAT_Z"])) < SKY["TOL"] for s in a["seats"]),
-              "%s: BarAnchors %s, %d stools at BAR_SEAT_Z, %s with %d seats"
-              % (key, a["key"], len(a["seats"]), a["lounge"]["key"], len(a["lounge"]["seats"])))
-        fl = SKY["Floor"](ctx, t)
-        view = SKY["towers_in_view"](ctx, fl, towers)
-        named = {n for row in f["names"] for text in row for n in text.split(SKY["NAME_JOIN"])}
-        check({x[2] for x in view} <= named and len(view) == len(ST.CP["TOWERS"]) + len(towers),   # + Moonlight, - self
-              "%s: %d towers in view, every one named on its %d plates" % (key, len(view), f["scopes"]))
+        check(set(f) == set(FLOOR_FIELDS), "%s: an empty shell's SkyFloors row %s" % (key, sorted(f)))
+    check(ANCHORS not in tables, "no BarAnchors table: the sky floors hold no bar or lounge")
 
     def outside(rows, towers_, extra):
         fl = SKY["Floor"](ctx, towers_[0])
@@ -200,21 +193,15 @@ def design(ctx):
         check(row["z"] == z and row["storey"] == LF.storey(z) and all(row[k] == lobby[k] for k in fields),
               "design %s: SkyFloor storey %d, the Lobby row's lift wall %s" % (key, row["storey"],
                                                                              {k: row[k] for k in fields}))
-        a = tables[SKY["KEY_ANCHORS"]][key]
-        lo, hi = SKY["DESIGN_STOOLS"]
-        check(lo <= f["stools"] <= hi and len(a["seats"]) == f["stools"] and len(a["lounge"]["seats"]) >=
-              SKY["SOFA_GROUPS"][0] * 2 * SKY["SOFA_SEATS"],
-              "design %s: %d stools, %d lounge seats, %d benches, %d telescopes" % (key, f["stools"],
-                                                                                 len(a["lounge"]["seats"]),
-                                                                                 f["benches"], f["scopes"]))
+        check(set(f) == set(FLOOR_FIELDS), "design %s: an empty shell's SkyFloors row %s" % (key, sorted(f)))
 
-    def wide_seat(rows, towers_, extra):
+    def a_seat(rows, towers_, extra):
         fl = SKY["Floor"](ctx, built[0])
-        rows.box(fl.centre[0], fl.centre[1], fl.z + PROBE, 2 * SKY["SEAT_PITCH"], PROBE, PROBE,
+        rows.box(fl.centre[0], fl.centre[1], fl.z + PROBE, SKY["SEAT_PITCH"], PROBE, PROBE,
                  finish=SKY["FIN_STONE"], flags=SR.FLAG_SEAT, model=sky_model(rows, built[0]["key"]))
 
-    _, t4 = build(ctx, wide_seat, mods)
-    check(len(fails(ctx, t4, "too wide")) == 1, "design: a two-sitter Seat fails the seat check")
+    _, t4 = build(ctx, a_seat, mods)
+    check(len(fails(ctx, t4, "an empty shell")) == 1, "design: a Seat on the floor fails the empty shell's check")
 
     gate = next(t for t in towers if SKY["DESIGN_KIND"][t["key"]] == SKY["KIND_POD"])
 
