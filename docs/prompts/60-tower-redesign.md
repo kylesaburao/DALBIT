@@ -247,6 +247,12 @@ show the three stone towers round the drum from the arrival, from above and NEED
   - unchanged: TowerBronze, TowerGlass (smoked charcoal), the accent metals, the hanji glow, the cyan lines and the
     seals (hot neon red, white strokes).
   - By night the stone goes dim and the hanji screens, cyan edges and red seals carry the bold look.
+  - **The band colour stays dark giwa gunmetal** (the user, from a swatch of both on the real materials: "B: dark
+    giwa gunmetal", over the massing's warm taupe).
+- **The massing is the base look** (the user: "I really like the massing concept and already consider it close to what
+  I would expect. My expectation for the actual build out is taking that and adding even more detail for final product
+  version"). Every tower is checked against the massing at 1/10 from the K angles, the same camera with the massing
+  tower and the real copy in turn; any loss of form is a defect.
 - **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
   then "Prep this material change" of the director's proposal). Built-in materials only; each is a named finish in
   Kit.SeoulTowers.Finish, replacing the stone and concrete placeholders:
