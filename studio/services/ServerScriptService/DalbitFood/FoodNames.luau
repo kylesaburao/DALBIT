@@ -13,6 +13,7 @@
 --   FoodNames.TRAY     the service-car tray's base part (FoodModels.tray's board)
 --   FoodNames.GRILL_ACT the Grill remote's acts (its first argument): place a MeatPlate's piece, flip, take
 --   FoodNames.DONE     the NPC grill act FoodGrill.npcGrill reports beside Grill.npcStep's (Grill.ACTION)
+--   FoodNames.EVENT    the order event's name (OrderPlaced)
 --   FoodNames.GIFT     a gift ticket's owner prefix, and FoodBus.sendGift's refusal reasons
 local FoodNames = {}
 
@@ -92,6 +93,12 @@ FoodNames.GRILL_ACT = table.freeze({
 
 FoodNames.DONE = table.freeze({
 	place = "place",
+})
+
+-- the BindableEvents Food makes under ServerStorage.<Kit.Food.Eat.ServerFolder> besides Kit's MealEvent, SpillEvent and
+-- GiftEvent: Order fires (player, tableKey) when a tablet order is accepted (FoodHooks.onOrder)
+FoodNames.EVENT = table.freeze({
+	Order = "OrderPlaced",
 })
 
 FoodNames.GIFT = table.freeze({
