@@ -6,20 +6,20 @@ stdlib plus the kit's own modules; face_at and solid_distance load a tower modul
 
 Units: plan studs; z is above the street. Outlines are counter-clockwise; holes, if a union makes one, clockwise.
 
-The section at z is the outermost built stone: the union of the form's outlines at z (seoul_towerkit_form.Form) and of
-every spec.proud solid holding z (collar, bands, fins), as plan polygons, not necessarily convex (SKY GATE's legs give
-two). Its edges:
+The section at z is the outermost built stone: the union of the form's outlines at z (seoul_towerkit_form.Form), of
+each band holding z (spec.bands: from its top - BAND_H to its top, the outline of each block there pushed out
+BAND_PROUD, mitred; the eave's lifted corners aren't read) and of every spec.proud solid holding z (collar, fins), as
+plan polygons, not necessarily convex (SKY GATE's legs give two). Its edges:
 - on a form's main face, split by the rhythm (slots_at): pier stretches EDGE_STONE depth 0, slot stretches
   EDGE_RECESS depth GLASS_SET (the glass that far behind the pier plane);
 - on a chamfer face: EDGE_STONE depth 0;
-- on a proud solid: the solid's kind (EDGE_BAND, EDGE_FIN, EDGE_COLLAR), depth 0.
+- on a band: EDGE_BAND; on a proud solid: its kind (EDGE_BAND, EDGE_FIN, EDGE_COLLAR); depth 0.
 Stone hidden inside another solid is not in the section (the collar hides the shaft's piers below its top).
 
-The frustum rule (slots_at): a block's faces are split into spans at its z0, its z1 and every band bottom
-(spec.bands) strictly between; a span's slot count comes from the face's length at the span's narrower end
-(seoul_towerkit_rhythm.slots), the slots keep SLOT_W and their pitch, and the run stays centred on the face at every
-z, so the end piers take the taper. A span ends at a band's bottom (not its top): the band covers the face from its
-bottom up, so the stretch it hides belongs to the span above.
+The frustum rule (slots_at): a block's faces are split into spans at its z0, its z1 and every band's bottom and top
+strictly between, so the skin between two bands is one span and the face a band hides is a span of its own; a span's
+slot count comes from the face's length at the span's narrower end (seoul_towerkit_rhythm.slots), the slots keep
+SLOT_W and their pitch, and the run stays centred on the face at every z, so the end piers take the taper.
 
 Cuts: spec.cuts holding z, each on the main face (of a block covering z) nearest its midpoint, projected onto that
 face's edge at z; with cuts=True every slot a cut overlaps reads as stone (the skin snaps a cut to whole piers the same
@@ -28,14 +28,14 @@ never depends on the cuts it produces).
 
 API
     face_section(spec, z, *, cuts=True) -> FaceSection: pure, from a seoul_towerkit_spec.TowerSpec. Valid for
-        0 <= z <= spec.form.top (ValueError otherwise); in a gap of the form (GUST's junction) the section holds only
-        the proud solids there, possibly nothing.
+        0 <= z <= spec.form.top (ValueError otherwise). A form has no gaps (GUST's junction storey is a block of its
+        own), so a z no block covers raises ValueError too.
     slots_at(spec, block_index, face_index, z, *, cuts=True) -> list[(s0, s1)]: the slot spans along that main face's
         edge at z, measured from its first (CCW) point; [] on a chamfer face. ValueError when the block doesn't hold z.
     span_at(spec, block_index, z) -> (lo, hi): the span of the block holding z (the frustum rule).
     section_distance(section, p) -> float: the signed plan distance from p (x, y) to the section's stone, negative
         inside; a recess edge counts as its recessed line, GLASS_SET behind, closed by its jambs (a point in a slot's
-        pocket is outside). ValueError for an empty section.
+        pocket is outside).
     load_spec(ctx, path) -> TowerSpec: runs the tower module at path and calls its spec(ctx) (SPEC_FN); a missing
         file raises FileNotFoundError naming it.
     tower_spec(ctx, tower_key) -> TowerSpec: load_spec of TOWER_MODULES[tower_key] beside this file.
@@ -168,7 +168,8 @@ def span_at(spec: SP.TowerSpec, block_index: int, z: float) -> Span:
     if not block.z0 <= z <= block.z1:
         raise ValueError("seoul_towerkit_face.span_at: block %d (%r..%r) doesn't hold z %r"
                          % (block_index, block.z0, block.z1, z))
-    bounds = [block.z0] + [b for b in spec.bands if block.z0 < b < block.z1] + [block.z1]
+    marks = [z for top in spec.bands for z in (top - V.BAND_H, top)]
+    bounds = [block.z0] + sorted(z for z in marks if block.z0 < z < block.z1) + [block.z1]
     lo = max(b for b in bounds[:-1] if b <= z)
     return (lo, min(b for b in bounds if b > lo))
 
@@ -322,25 +323,49 @@ def _corners(loop: list[_Piece]) -> F.Outline:
 
 
 # ---------------------------------------------------------------------------------------------------- the section
+def _offset(outline: F.Outline, by: float) -> F.Outline:
+    """outline (CCW) pushed out by `by`, each corner mitred (the band's plain line, without its eave tips)."""
+    n = len(outline)
+    out: list[F.Point2] = []
+    for i in range(n):
+        p, a, b = outline[i - 1], outline[i], outline[(i + 1) % n]
+        n0, n1 = F.edge_normal(p, a), F.edge_normal(a, b)
+        bend = 1 + _dot(n0, n1)
+        if bend < EPS:
+            raise ValueError("seoul_towerkit_face: an outline doubles back at %r" % (a,))
+        out.append((a[0] + (n0[0] + n1[0]) * by / bend, a[1] + (n0[1] + n1[1]) * by / bend))
+    return tuple(out)
+
+
+def _solids(spec: SP.TowerSpec, z: float, cuts: bool) -> Tuple[list[F.Outline], list[list[_Piece]]]:
+    """Every solid at z: its polygon and its edges as pieces (the blocks, the bands, spec.proud)."""
+    blocks = _block_indices(spec.form, z)
+    if not blocks:
+        raise ValueError("seoul_towerkit_face.face_section: no block of %s's form covers z %r" % (spec.key, z))
+    cut_spans = _cut_spans(spec, z) if cuts else {}
+    shafts = [spec.form.blocks[bi].outline_at(z) for bi in blocks]
+    polys = list(shafts)
+    owned = [_block_pieces(spec, bi, z, cut_spans) for bi in blocks]
+    proud = [(EDGE_BAND, _offset(o, V.BAND_PROUD)) for top in spec.bands if top - V.BAND_H <= z < top
+             for o in shafts]
+    for solid in spec.proud:
+        if solid.holds(z):
+            proud += [(solid.kind, tuple(o)) for o in solid.outlines(z)]
+    for kind, outline in proud:
+        if F.signed_area(outline) <= 0:
+            raise ValueError("seoul_towerkit_face.face_section: a %s outline at z %r isn't counter-clockwise"
+                             % (kind, z))
+        polys.append(outline)
+        owned.append([_Piece(a, b, kind, 0.0) for a, b in _edges(outline)])
+    return polys, owned
+
+
 def face_section(spec: SP.TowerSpec, z: float, *, cuts: bool = True) -> FaceSection:
     """The outermost built stone of spec's tower at z (module docstring)."""
     if not 0 <= z <= spec.form.top:
         raise ValueError("seoul_towerkit_face.face_section: z %r outside 0..%r (%s's form)"
                          % (z, spec.form.top, spec.key))
-    cut_spans = _cut_spans(spec, z) if cuts else {}
-    polys: list[F.Outline] = []
-    owned: list[list[_Piece]] = []
-    for bi in _block_indices(spec.form, z):
-        polys.append(spec.form.blocks[bi].outline_at(z))
-        owned.append(_block_pieces(spec, bi, z, cut_spans))
-    for proud in spec.proud:
-        if proud.holds(z):
-            for outline in proud.outlines(z):
-                if F.signed_area(tuple(outline)) <= 0:
-                    raise ValueError("seoul_towerkit_face.face_section: a %s outline at z %r isn't counter-clockwise"
-                                     % (proud.kind, z))
-                polys.append(tuple(outline))
-                owned.append([_Piece(a, b, proud.kind, 0.0) for a, b in _edges(tuple(outline))])
+    polys, owned = _solids(spec, z, cuts)
     kept: list[_Piece] = []
     for owner, pieces in enumerate(owned):
         others = [poly for qi, poly in enumerate(polys) if qi != owner]

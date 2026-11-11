@@ -109,10 +109,12 @@ check(all(abs(math.hypot(*e.normal) - 1) < TOL for e in sec.edges), "every edge 
 taper = spec([block(top_share=TAPER)], bands=(MID,))
 tb = taper.form.blocks[0]
 lo, hi = FACE.span_at(taper, 0, MID / 2)
-check((lo, hi) == (0.0, MID), "span_at: a band's bottom ends the span below it")
+check((lo, hi) == (0.0, MID - V.BAND_H), "span_at: a band's bottom (its top - BAND_H) ends the span below it")
+check(FACE.span_at(taper, 0, MID - V.BAND_H / 2) == (MID - V.BAND_H, MID)
+      and FACE.span_at(taper, 0, MID + 1) == (MID, H), "span_at: the band is a span, its top starts the next")
 fi, a, b = main_faces(tb, 0.0)[0]
 narrow = math.dist(*[tb.outline_at(hi)[k % 8] for k in (fi, fi + 1)])
-for z in (0.0, MID / 2, MID - 1):
+for z in (0.0, MID / 2, MID - V.BAND_H - 1):
     got = FACE.slots_at(taper, 0, fi, z)
     pts = tb.outline_at(z)
     length = math.dist(pts[fi], pts[(fi + 1) % 8])
@@ -154,6 +156,18 @@ check(len(bsec.outlines) == 1 and len(bsec.outlines[0]) == len(b0.bottom.points)
 check(not any(e.kind == FACE.EDGE_RECESS and FACE._seg_dist(e.a, a0, c0) < TOL
               and abs((e.a[0] - m0[0]) * u0[0] + (e.a[1] - m0[1]) * u0[1]) < half - TOL
               for e in bsec.edges), "no recess edge survives under the band")
+
+# --- spec.bands: from a band's top - BAND_H to its top the section is the outline pushed out BAND_PROUD, every edge
+# band; at its top it isn't (catches bands read as bottoms, the eave tips read, or the band left out)
+banded = spec([block()], bands=(MID,))
+inband, atop = FACE.face_section(banded, MID - V.BAND_H), FACE.face_section(banded, MID)
+check(len(inband.outlines) == 1 and same_outline(inband.outlines[0], offset(b0.outline_at(0.0), V.BAND_PROUD))
+      and all(e.kind == FACE.EDGE_BAND and e.depth == 0 for e in inband.edges),
+      "inside a band the outline is pushed out BAND_PROUD, every edge band")
+check(same_outline(atop.outlines[0], b0.outline_at(0.0)) and not any(e.kind == FACE.EDGE_BAND for e in atop.edges),
+      "at the band's top the shaft's own face")
+check(same_outline(FACE.face_section(banded, MID - V.BAND_H - 1).outlines[0], b0.outline_at(0.0)),
+      "under the band's bottom the shaft's own face")
 
 # --- two side-by-side blocks (SKY GATE's legs) give two outlines (catches a chain that joins them)
 legs = spec([block(centre=(CENTRE[0] - W, CENTRE[1])), block(centre=(CENTRE[0] + W, CENTRE[1]))])
@@ -207,7 +221,11 @@ for z in (-1.0, H + 1):
         check(False, "z %r raises" % z)
     except ValueError:
         check(True, "z %r raises" % z)
-check(len(FACE.face_section(spec([block(z0=MID)]), MID / 2).outlines) == 0, "under the form (z >= 0): an empty section")
+try:
+    FACE.face_section(spec([block(z0=MID)]), MID / 2)
+    check(False, "a z no block covers raises")
+except ValueError:
+    check(True, "a z no block covers raises")
 
 # --- loading a tower module (catches a missing module passing silently or spec(ctx) not called)
 with tempfile.TemporaryDirectory() as tmp:
