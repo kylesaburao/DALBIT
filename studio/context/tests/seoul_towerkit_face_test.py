@@ -213,6 +213,15 @@ check(same_spans(recess_on(FACE.face_section(cut_spec, MID), a0, c0), with_cuts)
       and same_spans(recess_on(FACE.face_section(cut_spec, MID, cuts=False), a0, c0), designed),
       "face_section follows slots_at in both modes")
 check(same_spans(FACE.slots_at(cut_spec, 0, fi0, MID + 2), designed), "a cut holds only its own heights")
+FACE.tower_spec = lambda ctx, key: cut_spec   # type: ignore[assignment]
+try:
+    s_cut = (designed[k][0] + designed[k][1]) / 2
+    glass = (a0[0] + u0[0] * s_cut - n0[0] * V.GLASS_SET, a0[1] + u0[1] * s_cut - n0[1] * V.GLASS_SET, MID)
+    check(abs(FACE.solid_distance(None, V.TOWER_GUST, glass, cuts=False)) < TOL
+          and FACE.solid_distance(None, V.TOWER_GUST, glass, cuts=True) < 0,
+          "solid_distance: a cut slot's glass line is the surface with cuts=False, inside stone with cuts=True")
+finally:
+    FACE.tower_spec = real_tower_spec   # type: ignore[assignment]
 
 # --- the z range (catches a query below the street or over the top answering silently)
 for z in (-1.0, H + 1):
