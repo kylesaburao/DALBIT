@@ -70,7 +70,7 @@ Each panel doc has:
 Full specification: [`docs/design-system.md`](docs/design-system.md).
 
 - **Glass:** `#141618` at 85% with a 2 px `#DEE4EC` edge at 30%, 12 px radius and 16 px blur. Panels have 20 px padding.
-- **Type:** Montserrat 500, always upper case and never wrapped. Text is cool-white LED `#DEE4EC` at three strengths: 100% (titles, values, selected), 50% (resting), 20% (unavailable).
+- **Type:** Montserrat 500, always upper case and never wrapped. Text is cool-white LED `#DEE4EC` at three strengths: 100% (titles, values, selected), 55% (resting; brief 61 item 122), 20% (unavailable). A selected tab or chip is a 14% tint in its track, not a solid fill (brief 61 item 121); solid Led is the PRIMARY button role (item 112).
 
   | Use | Size |
   |---|---|
@@ -159,7 +159,7 @@ Artboards on the canvas reference the stylesheet and art by server URL (`/_blob/
 ## Known limitations
 
 - **Screenshot font.** The PNGs use DejaVu Sans as a stand-in for Montserrat, because no font download was possible while building. Layout, spacing, colour and state are exact. For true letterforms, open the HTML in `panels/` online, or view the live canvas. See [rendering-and-verification.md](docs/rendering-and-verification.md).
-- **Contrast.** Resting text at the brief's 50% measures 4.38 : 1 on glass, just under WCAG AA (4.5). Raising it to 55% would pass. This is logged as a recommendation, not applied, because the brief fixes 50% ([design-system.md](docs/design-system.md) §1).
+- **Contrast.** Resting text is 55% (brief 61 item 122): about 5.05 : 1 on night glass. In daylight the glass darkens (item 125) to keep 4.5 : 1.
 - **Touch targets.** Tabs (28 px) and list options (32 px) are below the 44 px touch guideline. They are fine for mouse and tight for phones.
 - **Placeholder copy.** Some copy is invented: track and act names, rooms, two player names, some emotes and prices. See [placeholders.md](docs/placeholders.md).
 - **Static interactions.** States are drawn rather than wired. The exception is disc hover, which works on the canvas.
