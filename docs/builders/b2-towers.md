@@ -148,3 +148,10 @@ their branches merge.
   NEEDLE/SKY GATE ones) and seoul_tower_gust_interior_test ("rigging.portal_column.001 stands in GUST with no pilaster
   above the collar": on the train's placement, column 001 now falls inside GUST; b1's replacement or a pilaster for it,
   ask b1-gust.md's owner).
+- eave3 (the whole-slab eave lift, high priority) is pushed as WIP: origin/b2-60-eave3 64d7c28a (on kit 8b9cc22b). Band,
+  roof stone, face and collar suites pass; eave and crown were rerunning (scratchpad eave4.log, crown4.log). To finish:
+  read those, rebase onto the current kit (03a9e918 or later), run_suites --only seoul_towerkit, merge into the kit, send
+  the sha to b3 and b1's replacement. Law: an EaveSegment's `bottom` (outer face bottom) at z + lift, `bottom_inner` at z
+  on the wall line, face h tall; new eave.soffit(seg); band.band_eave(shape, z) shared by band, collar and face. Part
+  counts: band (560x430 Shape) 716 -> 788, roof stone (500 octagon) 440 -> 512. Open: should face_at follow the soffit's
+  slope under a lifted corner (today it reads the full projection there)? kit.md items 4 and 5 need soffit() and band_eave.
