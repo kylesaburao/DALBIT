@@ -13,6 +13,8 @@ sha2 = "0.10"
 # The node output codec (graph): serde's traits and derive, with postcard as the compact deterministic format.
 serde = { version = "1", features = ["derive"] }
 postcard = { version = "1", default-features = false, features = ["alloc"] }
+# SIGTERM and SIGINT as a flag through a safe API (mjob's stop; it uses unsafe inside, our code doesn't).
+signal-hook = { version = "0.4.6", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -96,8 +96,8 @@ with `runner::WAIT_DEADLINE`), one labelled line each (`job`, `log`, `status`, `
    inherited slot from the environment) in one `Pool::take_many` call (the multi-slot rule above); the pool's waiting
    lines, the multi-take lock's included, go into the log. A count above the pool's size is held at the pool's size,
    with a log line.
-3. `run`: runs the check in the worktree, stdout and stderr into the log, stdin null, with `MOONLIGHT_LOCK_HELD` set
-   when mjob holds slots.
+3. `run`: runs the check in the worktree as the leader of a process group of its own, stdout and stderr into the
+   log, stdin null, with `MOONLIGHT_LOCK_HELD` set when mjob holds slots.
 4. `report`: writes the grouped report.
 5. `cleanup`: `git worktree remove --force`, then `git worktree prune` (`--keep` keeps the worktree).
 
@@ -108,6 +108,10 @@ didn't start) is one `mjob: error: <reason>` line in the log; the report and cle
 by a signal exits 128 plus the signal. An unknown check or missing required arguments is a usage error (exit 2) before
 any job folder is made. A setup failure once the log exists (the status or meta file not written, stdout closed)
 also ends the log on `DONE exit 125`. If mjob is killed, the OS frees its slot locks and the multi-take lock.
+SIGTERM and SIGINT stop the job (`mjob::stop`, through signal-hook): mjob sends SIGTERM to the check's process group,
+then SIGKILL when anything of it is still alive after `stop::STOP_GRACE`; a stop while the slots are awaited or before
+the check starts means the check never starts. The report and cleanup still run, and the job ends on
+`DONE exit <128 + the signal>`.
 
 The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the table `CHECKS`):
 

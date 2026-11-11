@@ -67,8 +67,7 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      landings and a suite run left their `seoul_plan_check` pool workers running as orphans beside a delivery
      regeneration): `land.sh`, `run_suites.py`, `seoul_fork.py` (seoul_plan and seoul_plan_check) and `mjob` trap TERM and
      INT, end each child's process group (every suite and pool worker, KILL after a grace), print `STOPPED by signal`
-     and exit 128+n. Until b4's b4-62-trap lands, a stopped run is checked with `ps` for orphans (parent pid 1) and those
-     go to the director.
+     and exit 128+n.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
      full suite three times as other merges landed: "Merge if no shared files"). If main moved after the candidate's
