@@ -3,8 +3,8 @@
 fascia with curved eave corners round a block at a band height. Pure Python 3, stdlib plus the kit modules; writes
 through a seoul_towerkit_sink.Sink (piece PIECE_BAND).
 
-Units: plan studs; z is above the street. The outline is counter-clockwise and convex (the lines' bends are
-convex corners).
+Units: plan studs; z is above the street. The outline is counter-clockwise and convex, its corners square or
+wider (SKY GATE's legs are plain rectangles; the lines' bends are convex corners).
 
 What it builds, round seoul_towerkit_eave.eave_ring(shape, z - BAND_H, BAND_H, BAND_PROUD, BAND_LIFT,
 BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS) (the band preset: its back face on the outline, its top z on the level runs and
