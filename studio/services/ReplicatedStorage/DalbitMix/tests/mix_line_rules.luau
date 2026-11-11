@@ -1,0 +1,487 @@
+--!strict
+-- Offline test of the hall player DJ's line, turn, back to back and vote rules (DalbitMix/MixLineRules.luau). Each test names the
+-- failure it catches; every limit is read from MixConfig. Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_line_rules.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails.
+local MixConfig = require("../MixConfig")
+local MixLineRules = require("../MixLineRules")
+local MixNames = require("../MixNames")
+
+local Kind, Outcome, Refusal = MixLineRules.Kind, MixLineRules.Outcome, MixLineRules.Refusal
+local Turns, LineCfg, VoteCfg, B2bCfg = MixConfig.Turn, MixConfig.Line, MixConfig.Vote, MixConfig.B2b
+local LineState = MixNames.LineState
+
+local passed, failed = 0, {}
+local function expect(ok: boolean, what: string?)
+	if not ok then
+		error(what or "expectation failed", 2)
+	end
+end
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): string?
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function find(events: { MixLineRules.Event }, kind: string): MixLineRules.Event?
+	for _, e in events do
+		if e.kind == kind then
+			return e
+		end
+	end
+	return nil
+end
+local function has(events: { MixLineRules.Event }, kind: string): boolean
+	return find(events, kind) ~= nil
+end
+
+-- a line with the given players in the hall
+local function hallWith(ids: { number }): MixLineRules.Line
+	local line = MixLineRules.new()
+	for _, id in ids do
+		MixLineRules.setInHall(line, id, true, 0)
+	end
+	return line
+end
+
+-- player `id` joins an idle booth and takes the decks at time `at`; returns the line
+local function seated(line: MixLineRules.Line, id: number, at: number)
+	MixLineRules.join(line, id, at)
+	local took = MixLineRules.takeDecks(line, id, at)
+	expect(has(took, Kind.TookDecks), "taking the decks was refused")
+end
+
+-- puts one song on air at `at` and lets it count
+local function playSong(line: MixLineRules.Line, at: number): { MixLineRules.Event }
+	local events = MixLineRules.onAir(line, at)
+	for _, e in MixLineRules.tick(line, at + Turns.OnAirSeconds) do
+		table.insert(events, e)
+	end
+	return events
+end
+
+test(
+	"a joiner at an idle booth is called up at once and a first miss sends them to the back, a second drops them",
+	function()
+		local line = hallWith({ 1, 2 })
+		local joined = MixLineRules.join(line, 1, 0)
+		expect(has(joined, Kind.CallUp), "an idle booth did not call the head")
+		MixLineRules.join(line, 2, 1)
+		expect(
+			MixLineRules.placeText(line, 2) == "YOU ARE 2ND",
+			"position words wrong: " .. tostring(MixLineRules.placeText(line, 2))
+		)
+		local first = MixLineRules.tick(line, LineCfg.CallUpSeconds)
+		local missed = find(first, Kind.Missed)
+		expect(missed ~= nil and missed.id == 1, "the first miss was not reported")
+		expect(MixLineRules.placeOf(line, 1) == 2, "a miss must send the player to the back")
+		local call = find(first, Kind.CallUp)
+		expect(call ~= nil and call.id == 2, "the next player was not called after a miss")
+		local second = MixLineRules.tick(line, LineCfg.CallUpSeconds * 2)
+		expect(find(second, Kind.Missed) ~= nil, "player 2's first miss missing")
+		local third = MixLineRules.tick(line, LineCfg.CallUpSeconds * 3)
+		local dropped = find(third, Kind.Dropped)
+		expect(dropped ~= nil and dropped.id == 1, "a second miss must drop the player")
+		expect(MixLineRules.stateOf(line, 1) == nil, "a dropped player is still in the line")
+	end
+)
+
+test("a late take of the decks is refused (the window is the doc's, not the tick's)", function()
+	local line = hallWith({ 1 })
+	MixLineRules.join(line, 1, 0)
+	local took = MixLineRules.takeDecks(line, 1, LineCfg.CallUpSeconds + 1)
+	expect(has(took, Kind.Refused) and not has(took, Kind.TookDecks))
+end)
+
+test(
+	"a 3-song turn with nobody waiting is spent, and the next song starts a new turn that completes the old one",
+	function()
+		local line = hallWith({ 1 })
+		seated(line, 1, 0)
+		local at = 0
+		for _ = 1, Turns.Songs do
+			local events = playSong(line, at)
+			expect(not has(events, Kind.TurnEnd), "the turn ended before its next song")
+			at += Turns.OnAirSeconds
+		end
+		expect(MixLineRules.stateOf(line, 1) == LineState.OnDecks)
+		local nextSong = MixLineRules.onAir(line, at + 1)
+		local ended = find(nextSong, Kind.TurnEnd)
+		expect(ended ~= nil and ended.outcome == Outcome.Completed and ended.carryOn == true, "no Completed rollover")
+		expect(ended ~= nil and ended.count == Turns.Songs)
+		expect(MixLineRules.djOf(line) == 1, "the DJ must carry on")
+	end
+)
+
+test("a song flicked off air before the clock does not count (a crossfader flick must not burn songs)", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 0)
+	MixLineRules.onAir(line, 0)
+	MixLineRules.offAir(line)
+	local events = MixLineRules.tick(line, Turns.OnAirSeconds * 2)
+	expect(not has(events, Kind.SongCounted), "an off-air song was counted")
+end)
+
+test(
+	"a 3-song turn with someone waiting calls them up at the last count, hands over on their first song, and completes",
+	function()
+		local line = hallWith({ 1, 2 })
+		seated(line, 1, 0)
+		MixLineRules.join(line, 2, 1)
+		expect(not has(playSong(line, 10), Kind.CallUp), "called before the last song")
+		expect(not has(playSong(line, 100), Kind.CallUp))
+		local last = playSong(line, 200)
+		expect(has(last, Kind.HandoverBegan) and has(last, Kind.CallUp), "the last count must start the handover")
+		local took = MixLineRules.takeDecks(line, 2, 260)
+		expect(has(took, Kind.TookDecks))
+		expect(
+			MixLineRules.stateOf(line, 1) == LineState.HandingOver and MixLineRules.djOf(line) == 1,
+			"the outgoing DJ keeps the decks"
+		)
+		local done = MixLineRules.onAir(line, 300)
+		local ended = find(done, Kind.TurnEnd)
+		expect(
+			ended ~= nil and ended.id == 1 and ended.outcome == Outcome.Completed,
+			"all songs counted must be Completed"
+		)
+		expect(MixLineRules.djOf(line) == 2, "the incoming DJ takes the turn on their first song")
+	end
+)
+
+test("the cap starts the handover only while someone is waiting", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	local cap = MixLineRules.capSeconds(line)
+	expect(cap == Turns.Songs * Turns.CapFallbackTrackSeconds + Turns.CapExtraSeconds, "cap formula wrong")
+	expect(not has(MixLineRules.tick(line, cap + 1), Kind.HandoverBegan), "an empty line must not cap a turn")
+	local joined = MixLineRules.join(line, 2, cap + 2)
+	expect(has(joined, Kind.HandoverBegan) and has(joined, Kind.CallUp), "a late joiner after the cap is called up")
+	MixLineRules.setLongestTrack(line, 100)
+	expect(
+		MixLineRules.capSeconds(line) == Turns.Songs * 100 + Turns.CapExtraSeconds,
+		"the longest hall track sets the cap"
+	)
+end)
+
+test("before the cap a waiting player is not called up", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	local joined = MixLineRules.join(line, 2, 5)
+	expect(not has(joined, Kind.CallUp) and not has(joined, Kind.HandoverBegan))
+	expect(not has(MixLineRules.tick(line, MixLineRules.capSeconds(line) - 1), Kind.HandoverBegan))
+	expect(
+		has(MixLineRules.tick(line, MixLineRules.capSeconds(line)), Kind.HandoverBegan),
+		"the cap must start the handover"
+	)
+end)
+
+test("the DJ leaving early ends the turn Left and calls the next, leaving after all songs is Completed", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 1)
+	local events = MixLineRules.leaveDecks(line, 1, 5)
+	local ended = find(events, Kind.TurnEnd)
+	expect(ended ~= nil and ended.outcome == Outcome.Left, "an early leave must be Left")
+	expect(has(events, Kind.CallUp), "the next DJ is called up")
+	local line2 = hallWith({ 1 })
+	seated(line2, 1, 0)
+	for i = 1, Turns.Songs do
+		playSong(line2, (i - 1) * Turns.OnAirSeconds)
+	end
+	local late = find(MixLineRules.leaveDecks(line2, 1, 500), Kind.TurnEnd)
+	expect(late ~= nil and late.outcome == Outcome.Completed, "leaving after the last song must still be Completed")
+end)
+
+test("a second house fill ends the turn softly, and the first counts as a ROUGH song", function()
+	local line = hallWith({ 1 })
+	seated(line, 1, 0)
+	local first = find(MixLineRules.fill(line, 10), Kind.SongCounted)
+	expect(first ~= nil and first.rough == true and first.count == 1, "a fill must count one rough song")
+	expect(MixLineRules.djOf(line) == 1)
+	local second = MixLineRules.fill(line, 50)
+	local ended = find(second, Kind.TurnEnd)
+	expect(ended ~= nil and ended.outcome == Outcome.Short, "a second fill must end the turn")
+	expect(MixLineRules.djOf(line) == nil)
+end)
+
+test("a fill during a handover belongs to nobody", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 1)
+	MixLineRules.tick(line, MixLineRules.capSeconds(line))
+	expect(#MixLineRules.fill(line, MixLineRules.capSeconds(line) + 1) == 0, "a handover fill must emit nothing")
+end)
+
+-- a DJ (1) with players 2 to 5 in the hall, `at` seconds into the turn
+local function voteRoom(extra: { number }): MixLineRules.Line
+	local ids = { 1 }
+	for _, id in extra do
+		table.insert(ids, id)
+	end
+	local line = hallWith(ids)
+	seated(line, 1, 0)
+	return line
+end
+
+test(
+	"a vote is not offered under the minimum voters, in the first 120 s, or with a guest and the DJ counted as voters",
+	function()
+		local few = voteRoom({ 2, 3 })
+		local ok, why = MixLineRules.canStartVote(few, VoteCfg.NotBeforeSeconds)
+		expect(not ok and why == Refusal.TooFew, "two voters must not offer a vote")
+		local early = voteRoom({ 2, 3, 4 })
+		ok, why = MixLineRules.canStartVote(early, VoteCfg.NotBeforeSeconds - 1)
+		expect(not ok and why == Refusal.TooEarly, "a vote in the first 120 s must be refused")
+		ok = MixLineRules.canStartVote(early, VoteCfg.NotBeforeSeconds)
+		expect(ok, "a vote from the 2-minute mark with 3 voters must be offered")
+		MixLineRules.invite(early, 1, 4, 10, true)
+		MixLineRules.accept(early, 4, 11)
+		ok, why = MixLineRules.canStartVote(early, VoteCfg.NotBeforeSeconds)
+		expect(not ok and why == Refusal.TooFew, "a guest must not count as a voter")
+	end
+)
+
+test(
+	"a vote passes on a majority with at least the minimum YES, bars 15 min, ends the turn Forfeit and covers the guest",
+	function()
+		local line = voteRoom({ 2, 3, 4, 5, 6 })
+		MixLineRules.invite(line, 1, 6, 10, true)
+		MixLineRules.accept(line, 6, 11)
+		local t0 = VoteCfg.NotBeforeSeconds
+		local started = MixLineRules.voteStart(line, 2, t0)
+		local vs = find(started, Kind.VoteStarted)
+		expect(
+			vs ~= nil and vs.voters == 4 and vs.needed == 3,
+			"voters are the hall minus DJ and guest; needed is a majority of at least 3"
+		)
+		expect(
+			MixLineRules.tallyText(line) == "YES 1 OF 3 NEEDED",
+			"the line reads yes so far and the needed count: " .. tostring(MixLineRules.tallyText(line))
+		)
+		expect(has(MixLineRules.voteCast(line, 1, true, t0 + 1), Kind.Refused), "the DJ must not vote")
+		expect(has(MixLineRules.voteCast(line, 2, true, t0 + 1), Kind.Refused), "one ballot each")
+		MixLineRules.voteCast(line, 3, true, t0 + 2)
+		local final = MixLineRules.voteCast(line, 4, true, t0 + 3)
+		expect(has(final, Kind.VotePassed), "3 of 4 must pass")
+		local ended = find(final, Kind.TurnEnd)
+		expect(
+			ended ~= nil and ended.outcome == Outcome.Forfeit and ended.other == 6,
+			"the pair is clocked out as Forfeit"
+		)
+		expect(
+			MixLineRules.isBarred(line, 1, t0 + 3) and MixLineRules.isBarred(line, 6, t0 + 3),
+			"the guest is barred too"
+		)
+		expect(MixLineRules.isBarred(line, 1, t0 + 3 + VoteCfg.BarSeconds - 1))
+		expect(not MixLineRules.isBarred(line, 1, t0 + 3 + VoteCfg.BarSeconds), "the bar must expire")
+		expect(has(MixLineRules.join(line, 1, t0 + 10), Kind.Refused), "a barred player cannot join the line")
+	end
+)
+
+test("a vote needs the minimum YES even when a bare majority is smaller", function()
+	local line = voteRoom({ 2, 3, 4 })
+	MixLineRules.voteStart(line, 2, VoteCfg.NotBeforeSeconds)
+	local second = MixLineRules.voteCast(line, 3, true, VoteCfg.NotBeforeSeconds + 1)
+	expect(not has(second, Kind.VotePassed), "2 YES of 3 voters is a majority but under the minimum")
+	expect(has(MixLineRules.voteCast(line, 4, true, VoteCfg.NotBeforeSeconds + 2), Kind.VotePassed))
+end)
+
+test("a failed vote spends the turn's one vote and leaves the DJ on", function()
+	local line = voteRoom({ 2, 3, 4 })
+	local t0 = VoteCfg.NotBeforeSeconds
+	MixLineRules.voteStart(line, 2, t0)
+	local failedEvents = MixLineRules.tick(line, t0 + VoteCfg.Seconds)
+	expect(has(failedEvents, Kind.VoteFailed), "an unfinished vote fails at its deadline")
+	expect(MixLineRules.djOf(line) == 1)
+	local ok, why = MixLineRules.canStartVote(line, t0 + 100)
+	expect(not ok and why == Refusal.VoteSpent, "a second vote in one turn must be refused")
+	expect(has(MixLineRules.voteStart(line, 3, t0 + 100), Kind.Refused))
+end)
+
+test("no vote starts once the handover begins", function()
+	local line = voteRoom({ 2, 3, 4, 5 })
+	MixLineRules.join(line, 5, 1)
+	MixLineRules.tick(line, MixLineRules.capSeconds(line))
+	local ok, why = MixLineRules.canStartVote(line, MixLineRules.capSeconds(line) + 1)
+	expect(not ok and why == Refusal.Handover, "no vote once the handover begins")
+end)
+
+test("a running vote survives the handover beginning, and a pass still forfeits and bars the DJ", function()
+	local line = voteRoom({ 2, 3, 4, 5 })
+	MixLineRules.join(line, 5, 1)
+	local t0 = VoteCfg.NotBeforeSeconds
+	playSong(line, 0)
+	playSong(line, Turns.OnAirSeconds)
+	MixLineRules.onAir(line, t0 - 20)
+	MixLineRules.voteStart(line, 2, t0)
+	local counted = MixLineRules.tick(line, t0 - 20 + Turns.OnAirSeconds)
+	expect(has(counted, Kind.HandoverBegan), "the last song counting begins the handover")
+	expect(MixLineRules.tally(line) ~= nil, "a vote already running must survive the handover")
+	MixLineRules.voteCast(line, 3, true, t0 + 11)
+	local passedEvents = MixLineRules.voteCast(line, 4, true, t0 + 12)
+	local ended = find(passedEvents, Kind.TurnEnd)
+	expect(
+		has(passedEvents, Kind.VotePassed) and ended ~= nil and ended.outcome == Outcome.Forfeit,
+		"the running vote still passes"
+	)
+	expect(MixLineRules.isBarred(line, 1, t0 + 12))
+end)
+
+test("a waiting player out of the hall for the limit is dropped, and coming back resets the clock", function()
+	local line = hallWith({ 1, 2, 3 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 1)
+	MixLineRules.setInHall(line, 2, false, 10)
+	expect(#MixLineRules.tick(line, 10 + LineCfg.OutOfHallSeconds - 1) == 0, "dropped early")
+	local dropped = find(MixLineRules.tick(line, 10 + LineCfg.OutOfHallSeconds), Kind.Dropped)
+	expect(dropped ~= nil and dropped.id == 2, "out of the hall for the limit must drop")
+	MixLineRules.join(line, 3, 100)
+	MixLineRules.setInHall(line, 3, false, 100)
+	MixLineRules.setInHall(line, 3, true, 130)
+	MixLineRules.setInHall(line, 3, false, 140)
+	expect(MixLineRules.stateOf(line, 3) == LineState.Waiting)
+	expect(
+		find(MixLineRules.tick(line, 140 + LineCfg.OutOfHallSeconds - 1), Kind.Dropped) == nil,
+		"coming back resets the clock"
+	)
+end)
+
+test("a called-up player keeps the window anywhere", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 1)
+	local cap = MixLineRules.capSeconds(line)
+	MixLineRules.setInHall(line, 2, false, cap - LineCfg.OutOfHallSeconds + 10)
+	expect(has(MixLineRules.tick(line, cap), Kind.CallUp), "the cap calls the waiting player")
+	local later = MixLineRules.tick(line, cap + 20)
+	expect(
+		MixLineRules.stateOf(line, 2) == LineState.CalledUp and find(later, Kind.Dropped) == nil,
+		"a called-up player is not dropped"
+	)
+end)
+test("a player joining from outside the hall is dropped after the limit unless they arrive", function()
+	local line = MixLineRules.new()
+	MixLineRules.join(line, 1, 0)
+	MixLineRules.join(line, 2, 0)
+	local events = MixLineRules.tick(line, LineCfg.OutOfHallSeconds)
+	expect(MixLineRules.stateOf(line, 2) == nil or find(events, Kind.Missed) ~= nil)
+end)
+
+test("leaving the server drops a line holder at once and ends a DJ's turn", function()
+	local line = hallWith({ 1, 2, 3 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 1)
+	MixLineRules.join(line, 3, 1)
+	local gone = MixLineRules.playerLeft(line, 3, 5)
+	expect(has(gone, Kind.LeftLine) and MixLineRules.stateOf(line, 3) == nil, "a disconnect leaves a ghost in the line")
+	local dj = MixLineRules.playerLeft(line, 1, 6)
+	expect(has(dj, Kind.TurnEnd) and has(dj, Kind.CallUp), "a disconnected DJ ends the turn and calls the next")
+end)
+
+test("an invite expires, one is pending at a time, and two declines block the pair for the turn", function()
+	local line = hallWith({ 1, 2, 3 })
+	seated(line, 1, 0)
+	local sent = find(MixLineRules.invite(line, 1, 2, 10, true), Kind.InviteSent)
+	expect(sent ~= nil and sent.expiresAt == 10 + B2bCfg.InviteSeconds)
+	expect(has(MixLineRules.invite(line, 1, 3, 11, true), Kind.Refused), "only one invite pending")
+	expect(
+		has(MixLineRules.accept(line, 2, 10 + B2bCfg.InviteSeconds), Kind.Refused),
+		"an expired invite cannot be accepted"
+	)
+	expect(has(MixLineRules.tick(line, 10 + B2bCfg.InviteSeconds), Kind.InviteExpired))
+	local sentAgain = MixLineRules.invite(line, 1, 2, 40, true)
+	expect(has(sentAgain, Kind.InviteSent), "an expiry is not a decline")
+	local first = find(MixLineRules.decline(line, 2), Kind.InviteDeclined)
+	expect(first ~= nil and first.count == 1 and first.blocked == false)
+	MixLineRules.invite(line, 1, 2, 60, true)
+	local second = find(MixLineRules.decline(line, 2), Kind.InviteDeclined)
+	expect(second ~= nil and second.blocked == true, "the second decline blocks")
+	expect(has(MixLineRules.invite(line, 1, 2, 80, true), Kind.Refused), "a blocked pair cannot be invited again")
+	expect(has(MixLineRules.invite(line, 1, 3, 80, true), Kind.InviteSent), "the block is per pair")
+end)
+
+test(
+	"a guest is anyone in the hall, carries the may flag, keeps their line place, and the host leaving makes them the DJ",
+	function()
+		local line = hallWith({ 1, 2, 3 })
+		seated(line, 1, 0)
+		MixLineRules.join(line, 2, 1)
+		MixLineRules.join(line, 3, 1)
+		expect(MixLineRules.placeOf(line, 2) == 1)
+		MixLineRules.invite(line, 1, 2, 10, false)
+		local joined = find(MixLineRules.accept(line, 2, 12), Kind.GuestJoined)
+		expect(joined ~= nil and joined.may == false, "the may flag rides on GuestJoined")
+		expect(
+			MixLineRules.stateOf(line, 2) == LineState.Guest and MixLineRules.placeOf(line, 2) == 1,
+			"the guest keeps the line place"
+		)
+		local left = MixLineRules.leaveDecks(line, 1, 20)
+		expect(
+			has(left, Kind.HostLeft) and not has(left, Kind.TurnEnd),
+			"the host leaving must not end the guest's turn"
+		)
+		expect(MixLineRules.djOf(line) == 2 and MixLineRules.guestOf(line) == nil)
+	end
+)
+
+test("a guest at the head of the line is skipped by the call-up and keeps the place", function()
+	local line = hallWith({ 1, 2, 3 })
+	seated(line, 1, 0)
+	MixLineRules.join(line, 2, 1)
+	MixLineRules.join(line, 3, 1)
+	MixLineRules.invite(line, 1, 2, 5, true)
+	MixLineRules.accept(line, 2, 6)
+	local events = MixLineRules.tick(line, MixLineRules.capSeconds(line))
+	local call = find(events, Kind.CallUp)
+	expect(call ~= nil and call.id == 3, "the call-up must skip the guest")
+	expect(MixLineRules.placeOf(line, 2) == 1)
+end)
+
+test("a guest leaving returns the decks to the host", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	MixLineRules.invite(line, 1, 2, 5, true)
+	MixLineRules.accept(line, 2, 6)
+	expect(has(MixLineRules.leaveDecks(line, 2, 9), Kind.GuestLeft))
+	expect(MixLineRules.djOf(line) == 1 and MixLineRules.guestOf(line) == nil)
+end)
+
+test("staff removal ends the turn Forfeit and bars only when asked", function()
+	local line = hallWith({ 1, 2 })
+	seated(line, 1, 0)
+	local ended = find(MixLineRules.remove(line, 5, false), Kind.TurnEnd)
+	expect(ended ~= nil and ended.outcome == Outcome.Forfeit and not MixLineRules.isBarred(line, 1, 6))
+	local line2 = hallWith({ 1 })
+	seated(line2, 1, 0)
+	MixLineRules.remove(line2, 5, true)
+	expect(MixLineRules.isBarred(line2, 1, 6))
+end)
+
+test("position words use the right ordinals", function()
+	local line = MixLineRules.new()
+	for id = 1, 23 do
+		MixLineRules.join(line, id, 0)
+	end
+	-- player 1 is called up (still placed 1ST); 2 -> 2ND, 3 -> 3RD, 11 -> 11TH, 12 -> 12TH, 21 -> 21ST, 22 -> 22ND
+	expect(MixLineRules.placeText(line, 1) == "YOU ARE 1ST")
+	expect(MixLineRules.placeText(line, 3) == "YOU ARE 3RD")
+	expect(MixLineRules.placeText(line, 11) == "YOU ARE 11TH")
+	expect(MixLineRules.placeText(line, 12) == "YOU ARE 12TH")
+	expect(MixLineRules.placeText(line, 21) == "YOU ARE 21ST")
+	expect(MixLineRules.placeText(line, 22) == "YOU ARE 22ND")
+	expect(MixLineRules.placeText(line, 99) == nil)
+end)
+
+print(("%d passed, %d failed"):format(passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, ", "))
+end
