@@ -8,8 +8,7 @@ turns and checkout moves go through it (lean multi-director rules). The session 
 DJ work (brief 61, `docs/M1-HANDOFF.md`).
 
 **Places.** MOONLIGHT on 34872 (main) plus the auto-pull; TestPlace2 on 34873 (b2); TestPlace3 on 34875 (b3). All three
-were connected by the user. TestPlace (34874) and TestPlace4 (34876) are served and connected for "gameplay"'s builders;
-TestPlace2 is on loan to "gameplay" for the hall band-log run (HttpEnabled on for that run only). Serve
+were connected by the user. TestPlace (34874) and TestPlace4 (34876) are served and connected for "gameplay"'s builders; Serve
 logs and pids are in this session's scratchpad (`rojo/`).
 
 **Builders (the user: two).** b2 holds the kit, SKY GATE, the site and roads, Below, the train and the deploy pack, plus
