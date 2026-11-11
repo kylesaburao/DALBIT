@@ -76,7 +76,7 @@ export type Clock = WorkConfig.Clock
 export type Floors = { [string]: { z: number } }
 export type Plan = { CORE: { number }, SVC_DOOR_MAIN: { number }, SVC_DOOR_LOWER: { number } }
 export type ClockPlace = { floor: string, at: { number }, face: { number } }
-export type PanelChip = { id: string, state: string }
+export type PanelChip = { id: string, state: string, lock: string? }
 export type PanelView = { open: boolean, chips: { PanelChip }, shift: { chip: string, since: number }? }
 
 function WorkRules.entry(roster: Roster, name: string): RosterEntry?

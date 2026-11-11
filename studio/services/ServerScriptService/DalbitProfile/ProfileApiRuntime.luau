@@ -17,9 +17,10 @@
 --                                          player; for a gift, `buyer`, nil when they are not in this server)
 --   runtime.storeMoon(player, state, moon, itemId)   MOON bought with Robux landed (a pack, or a premium item the player
 --                                          already owned, itemId): fires granted (Pack) and purchased
--- d: { api (ProfileApi), Rules, R, Catalogue, roles, stateOf, viewOf, isStaff, grant, changed, say } (grant and changed the
--- server's: the toast and the save; stateOf(player) the state of a player whose profile is loaded here, else nil; say(key,
--- message) a warning, once per key). A call for a player with no loaded profile warns and gives false or nil.
+-- d: { api (ProfileApi), Rules, R, Catalogue, usable, ranksOf, stateOf, viewOf, isStaff, grant, changed, say }: usable(v,
+-- staff) the roster roles a view may work and ranksOf(v) its ladders (ProfileRoles'); grant and changed the server's: the
+-- toast and the save; stateOf(player) the state of a player whose profile is loaded here, else nil; say(key, message) a
+-- warning, once per key. A call for a player with no loaded profile warns and gives false or nil.
 -- Types: Deps, Runtime. Owner: the profile server. Offline test: tests/profile_api.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileApiRuntime. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileApiRuntime.luau.
@@ -35,7 +36,8 @@ export type Deps = {
 	Rules: any,
 	R: any,
 	Catalogue: any,
-	roles: { string },
+	usable: (v: any, staff: boolean) -> { string },
+	ranksOf: (v: any) -> { [string]: ProfileApi.Rank },
 	stateOf: (player: Player) -> ProfileState.State?,
 	viewOf: (player: Player, s: ProfileState.State) -> any,
 	isStaff: (player: Player) -> boolean,
@@ -177,8 +179,8 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 			meals = Rules.stat(v, ProfileKinds.Stat.Meals),
 			album = album,
 			titles = titles,
-			roles = table.clone(d.roles),
-			ranks = {},
+			roles = d.usable(v, staff),
+			ranks = d.ranksOf(v),
 		}
 	end
 

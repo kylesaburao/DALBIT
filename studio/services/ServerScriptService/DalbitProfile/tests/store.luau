@@ -54,6 +54,7 @@ local K = {
 	Spill = { Free = 2 },
 	Meal = { MinBites = 3, AwaySeconds = 120 },
 	Shift = { MinMinutes = 15, MinJobs = 3 },
+	FirstShift = { MinMinutes = 5, MinJobs = 3 },
 	VisitAreas = { "HwaMain", "Umbra" },
 	Stats = { Table = { "meals" } },
 	StatGroups = { "Table" },

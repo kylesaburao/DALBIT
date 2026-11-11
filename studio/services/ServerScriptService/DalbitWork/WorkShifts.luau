@@ -6,7 +6,7 @@
 -- back. ModuleScript at ServerScriptService.DalbitWork.WorkShifts.
 --
 --   WorkShifts.new(ctx) -> Shifts   ctx: Ctx below
---   shifts.clockIn(player, chipId)  an OPEN chip the player may take (WorkAccess.may), when the house has an entry free (no house
+--   shifts.clockIn(player, chipId)  an OPEN chip the player may take (access.may), when the house has an entry free (no house
 --                                   running: the first free name); the panel closes
 --   shifts.clockOut(player, line)   the shift ended, the NPC back, the uniform off; line shows on the player's State
 --   shifts.pass()                   each WorkConfig.Tick: every shift's move (WorkRules.moved on the root) and the idle
@@ -40,6 +40,7 @@ export type Ctx = {
 	decks: Decks.Decks,
 	uniform: Uniform.Uniform,
 	host: WorkHost.Host,
+	access: WorkAccess.Access,
 	view: WorkView.View,
 	event: BindableEvent,
 	say: SayOnce.Say,
@@ -102,7 +103,8 @@ function WorkShifts.new(ctx: Ctx): Shifts
 		then
 			return
 		end
-		if not WorkAccess.may(player, chip.id) then
+		if not ctx.access.may(player, chip) then
+			ctx.say("locked:" .. player.Name, "DalbitWork.WorkShifts: " .. player.Name .. " may not take the locked chip " .. chip.id)
 			WorkState.say(state, player, nil)
 			return
 		end
@@ -122,7 +124,7 @@ function WorkShifts.new(ctx: Ctx): Shifts
 			return
 		end
 		local entry = WorkRules.entry(ctx.roster, name)
-		ctx.uniform.wear(player, chip.uniform)
+		ctx.uniform.wear(player, chip.uniform, ctx.access.piping(ctx.access.read(player), shift.role))
 		ctx.event:Fire(player, ShiftEvent.ClockIn, shift.role)
 		ctx.jobs.start(player, chip, entry)
 		if chip.deck ~= nil then

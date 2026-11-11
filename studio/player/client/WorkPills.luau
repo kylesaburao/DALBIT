@@ -1,13 +1,15 @@
 --!strict
 -- The shift's two pills at the top centre of the screen (6c-design.md decisions 5 and 7), WorkHud's: ON SHIFT and the
 -- line under it. Each is a black-glass pill, fully round, in a CanvasGroup so it fades whole over Client.LineFade.
--- The ON SHIFT pill. While the player's State has a shift it shows ON SHIFT, the chip's word and a CLOCK OUT chip
+-- The ON SHIFT pill. While the player's State has a shift it shows ON SHIFT, the chip's word (with the rank word before it,
+-- WorkView's shiftWord), the goal's words when the goals system has a work goal (WorkGoal) and a CLOCK OUT chip
 -- (WorkNames.Request.ClockOut), WorkView's pillTop under the band the MOON toast and the staff's banner take. It fades
--- out when the shift ends.
+-- out when the shift ends. The goal shows after the role in the one row: nothing when it is empty.
 -- The line pill. A passing line (a job's line, or the State's own, CLOCKED OUT on the idle clock-out) shows in a pill a
 -- RowGap under it for Client.LineSeconds and fades over Client.LineFade; an older line's fade leaves a newer line be.
 --   WorkPills.new(ui, state, gui, scope) -> Pills
---   pills.shift(word)     the shift's chip word, or nil when there is no shift
+--   pills.shift(word)     the shift's role word (rank included), or nil when there is no shift
+--   pills.goal(words)     the goal's words after the role, or nil for none
 --   pills.line(words)     a line to show now
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale, placed again on each rescale.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkPills. Mirror of studio/player/client/WorkPills.luau in the project
@@ -26,6 +28,7 @@ local WorkPills = {}
 
 export type Pills = {
 	shift: (word: string?) -> (),
+	goal: (words: string?) -> (),
 	line: (words: string) -> (),
 }
 
@@ -78,6 +81,8 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 	local shiftPill, shiftSheet, shiftScale = shell(PILL.OnShift)
 	HudText.text(word(shiftSheet, ROLE.Secondary), T.OnShift)
 	local chipWord = word(shiftSheet, ROLE.Primary)
+	local goalWord = word(shiftSheet, ROLE.Secondary)
+	goalWord.Visible = false
 	local clockOut, clockOutRing = look.chip(nil, T.ClockOut, ui.widest({ T.ClockOut }))
 	ui.chipState(clockOut, clockOutRing, HudNames.State.Rest)
 	look.place(clockOut, shiftSheet)
@@ -120,6 +125,13 @@ function WorkPills.new(ui: WorkUi.Ui, state: WorkState.State, gui: ScreenGui, sc
 				shiftPill.Visible = false
 			end
 		end)
+	end
+
+	function pills.goal(words: string?)
+		goalWord.Visible = words ~= nil
+		if words ~= nil then
+			HudText.text(goalWord, words)
+		end
 	end
 
 	local lineCount = 0 -- the lines shown, so an older line's fade leaves a newer one be

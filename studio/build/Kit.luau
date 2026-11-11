@@ -10673,6 +10673,28 @@ Kit.Profile = {
 	Meal = { MinBites = 3, AwaySeconds = 120 },
 	-- SHIFT (decision 18): clocked in MinMinutes with MinJobs jobs done at least
 	Shift = { MinMinutes = 15, MinJobs = 3 },
+	-- FIRST SHIFT (brief 61 item 44): the first shift a profile ever saves pays SHIFT after MinMinutes with MinJobs jobs
+	FirstShift = { MinMinutes = 5, MinJobs = 3 },
+	-- RANKS (brief 61 items 34 and 49): one ladder per roster role, by the shifts saved in that role. Steps in order, each
+	-- reached at At shifts; UpMoon fixed MOON once at each rank-up with UpWord on its toast; Piping the Kit.Profile.Finish
+	-- name of the uniform piece's piping at a rank
+	Ranks = {
+		Roles = { "Host", "Server", "Cook", "Pass", "Bartender", "Dj", "CoatCheck", "Security", "VipHost" },
+		Steps = { { Name = "NEW", At = 0 }, { Name = "CREW", At = 5 }, { Name = "SENIOR", At = 15 }, { Name = "LEAD", At = 30 } },
+		UpMoon = 25,
+		UpWord = "RANK UP",
+		Piping = { SENIOR = "Brass", LEAD = "Gold" },
+	},
+	-- TEAM (brief 61 item 43): Moon (played, so multiplied) with Word on its toast, to each player in a dish's chain of at
+	-- least MinPlayers, at most one each Gap seconds per player
+	Team = { Moon = 5, Word = "TEAM", MinPlayers = 2, Gap = 60 },
+	-- ROLE LOCKS (brief 61 item 35, no trial): a lock key is the Kit.Store.Passes key that opens it; Moon the price, Roles the
+	-- roster roles it opens. The other roles are free
+	RoleLocks = {
+		Bartender = { Moon = 1000, Roles = { "Bartender" } },
+		Chef = { Moon = 1500, Roles = { "Cook", "Pass" } },
+		Dj = { Moon = 2500, Roles = { "Dj" } },
+	},
 	-- VISIT (decision 18): each area once ever, as the area tests name them
 	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Stadium", "Street" },
 	-- the STATS tab's three groups in its order (decision 21). shifts sums the per-role counts; venues, celebsMet,
@@ -10742,7 +10764,7 @@ Kit.Profile = {
 	DebitToast = "-%d MOON %s", -- a rule's debit (SPILL): %d the MOON taken, %s the rule's word
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
 		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL",
-		Pack = "PACK" }, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
+		Pack = "PACK", Unlock = "UNLOCK" }, -- Pack: MOON bought with Robux, or a premium gift item turned into MOON at the pack rate
 	GiftToast = "GIFT FROM %s",
 	RefusedToast = "NOT ENOUGH MOON", -- a purchase or gift the stored balance refused at the save (review F3-03)
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
@@ -10771,6 +10793,7 @@ Kit.Profile = {
 		CardGranted = "ServerStorage.DalbitCeleb.CardGranted",  -- (player, starId)
 		ToastedWith = "ServerStorage.DalbitCeleb.ToastedWith",  -- (player, starId)
 		Celeb = "ServerScriptService.DalbitCeleb.Celeb",        -- ModuleScript: hold
+		Shift = "ServerStorage.DalbitWork.Shift",               -- (player, kind, arg): the shift server's ClockIn, Job, ClockOut
 		Sky = "ReplicatedStorage.SkySync",
 	},
 	-- the held photocard (builder4's 6b2 interfaces): the character's attributes HeldItem (the star's id) and HeldKind
@@ -10835,6 +10858,7 @@ Kit.Profile.Actions = table.freeze({
 	Hold = "Hold",
 	BuyRobux = "BuyRobux",
 	FreeMoment = "FreeMoment", -- no arguments: the VIP daily confetti
+	UnlockRole = "UnlockRole", -- (lock key): spends the lock's MOON to open its roles
 })
 Kit.Profile.Client.ServerGap = Kit.Profile.Client.RequestGap * Kit.Profile.Client.ServerGapShare
 

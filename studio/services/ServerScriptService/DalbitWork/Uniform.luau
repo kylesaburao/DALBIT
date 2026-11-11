@@ -3,10 +3,12 @@
 -- WorkConfig.Uniforms, put on at clock-in and taken off at clock-out. ModuleScript at ServerScriptService.DalbitWork.Uniform.
 --
 --   Uniform.new(ctx) -> Uniform   ctx: { W (the WorkConfig), Kit, Catalogue, Garments, HouseLookData, ProfileParts, say }
---   uniform.wear(player, key)     puts the uniform (a WorkConfig.Uniforms key) on the player's character, now if its
+--   uniform.wear(player, key, piping?)  puts the uniform (a WorkConfig.Uniforms key) on the player's character, now if its
 --                                 appearance has loaded, else once it has; worn again on each new character
 --                                 (CharacterAppearanceLoaded: its body parts and their scale are final then) until remove.
---                                 Never yields (the dressing runs in its own thread); an unknown key is warned and wears nothing
+--                                 Never yields (the dressing runs in its own thread); an unknown key is warned and wears nothing.
+--                                 `piping`, a Kit.Profile.Finish name (a SENIOR or LEAD rank's), adds a band round the hem of
+--                                 a uniform with a garment or a jacket (WorkPiping): a thin Part welded to WorkConfig.Piping.Part
 --   uniform.remove(player)        takes it off: the pieces go, the saved HumanoidDescription is applied again
 --   uniform.refresh(player)       the DJ headset follows the player's own HEAD item (below); Work calls it each Tick
 --   uniform.destroy()             every player's uniform off, every connection gone
@@ -30,6 +32,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
+local WorkPiping = require(ReplicatedStorage.DalbitWork.WorkPiping)
 local UniformJacket = require("./UniformJacket")
 local WorkPaths = require("./WorkPaths")
 
@@ -49,7 +52,7 @@ export type Ctx = {
 	say: (reason: string, message: string) -> (),
 }
 export type Uniform = {
-	wear: (player: Player, key: string) -> (),
+	wear: (player: Player, key: string, piping: string?) -> (),
 	remove: (player: Player) -> (),
 	refresh: (player: Player) -> (),
 	destroy: () -> (),
@@ -57,6 +60,8 @@ export type Uniform = {
 
 type State = {
 	key: string,
+	piping: string?, -- the Kit.Profile.Finish name of the rank's piping
+
 	scope: Scope.Scope,
 	saved: { [Model]: HumanoidDescription? }, -- each character's description before the jacket
 	dressing: Model?,
@@ -167,6 +172,43 @@ local function headset(ctx: Ctx, character: Model, id: string)
 	end
 end
 
+-- the rank's piping: a thin band welded round the rig part's hem, in the uniform's own Model
+local function pipe(ctx: Ctx, character: Model, finishName: string)
+	local part = character:FindFirstChild(ctx.W.Piping.Part)
+	if part == nil or not part:IsA("BasePart") then
+		ctx.say("piping", "DalbitWork.Uniform: no " .. ctx.W.Piping.Part .. " on the character, so its rank piping is not worn")
+		return
+	end
+	local parent = holder(ctx, character)
+	if parent:FindFirstChild(ctx.W.Piping.Name) ~= nil then
+		return
+	end
+	local spec = WorkPiping.spec({ part.Size.X, part.Size.Y, part.Size.Z }, ctx.W.Piping)
+	local finish = ctx.ProfileParts.finish(ctx.Kit, finishName)
+	local band = Instance.new("Part")
+	band.Name = ctx.W.Piping.Name
+	band.Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3])
+	band.Material = finish[1]
+	band.Color = finish[2]
+	band.Transparency = finish.Transparency
+	band.Reflectance = finish.Reflectance
+	band.Massless = true
+	band.CanCollide = false
+	band.CanQuery = false
+	band.CanTouch = false
+	band.CastShadow = false
+	band.Anchored = false
+	local at = CFrame.new(0, spec.y, 0)
+	band.CFrame = part.CFrame * at
+	local weld = Instance.new("Weld")
+	weld.Part0 = part
+	weld.Part1 = band
+	weld.C0 = at
+	weld.C1 = CFrame.identity
+	weld.Parent = band
+	band.Parent = parent
+end
+
 local function wearKinds(ctx: Ctx, character: Model, u: WorkConfig.Uniform)
 	local kinds = kindsOf(u)
 	if #kinds == 0 then
@@ -204,6 +246,9 @@ function Uniform.new(ctx: Ctx): Uniform
 		end
 		strip(ctx, character, state.key)
 		wearKinds(ctx, character, u)
+		if state.piping ~= nil and WorkPiping.pipes(u) then
+			pipe(ctx, character, state.piping)
+		end
 		if u.headset ~= nil then
 			headset(ctx, character, u.headset)
 		end
@@ -233,13 +278,13 @@ function Uniform.new(ctx: Ctx): Uniform
 		end
 	end
 
-	local function wear(player: Player, key: string)
+	local function wear(player: Player, key: string, piping: string?)
 		if W.Uniforms[key] == nil then
 			ctx.say("wear:" .. key, "DalbitWork.Uniform: no uniform " .. key)
 			return
 		end
 		remove(player)
-		local state: State = { key = key, scope = Scope.new(), saved = {}, dressing = nil }
+		local state: State = { key = key, piping = piping, scope = Scope.new(), saved = {}, dressing = nil }
 		states[player] = state
 		state.scope:add(player.CharacterAppearanceLoaded:Connect(function(character)
 			task.spawn(dress, player, state, character)

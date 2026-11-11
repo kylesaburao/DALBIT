@@ -15,6 +15,9 @@
 --   state.changed                     a signal fired after each State
 --   state.send(action, ...)           a Request (a WorkNames.Request verb first), in order, at most one each
 --                                     Client.RequestGap
+--   state.profile(action, ...)        a request to the profile server (Kit.Profile.Actions: UnlockRole, BuyRobux), found as
+--                                     it appears under ReplicatedStorage.<Kit.Profile.Client.Folder>.<Request>, queued as
+--                                     send is
 -- Once the State is listened to and the Request found, the server is told the client listens (WorkNames.Request.Ready):
 -- it sends the State again whole, since one sent before this module connected is lost.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkState. Mirror of studio/player/client/WorkState.luau in the project
@@ -43,6 +46,7 @@ export type State = {
 	view: () -> WorkView.View?,
 	changed: RBXScriptSignal,
 	send: (action: string, ...any) -> (),
+	profile: (action: string, ...any) -> (),
 }
 
 local made: State? = nil
@@ -70,6 +74,8 @@ local function make(): State
 	local say = SayOnce.new(warn)
 	local scope = Scope.new()
 	local requests = MoonRequests.new(T.RequestGap)
+	local profileRequests = MoonRequests.new(T.RequestGap)
+	local profileClient = Kit.Profile.Client
 	local changed = scope:add(Instance.new("BindableEvent"))
 	local view: WorkView.View? = nil
 	local listening, found = false, false
@@ -121,9 +127,29 @@ local function make(): State
 	if folder ~= nil then
 		attach(folder)
 	end
+	-- the profile server's Request, for UNLOCK and the passes
+	local profileFound = false
+	local function onProfileChild(c: Instance)
+		if not profileFound and c.Name == profileClient.Request and c:IsA(WorkClientNames.Class.RemoteEvent) then
+			profileRequests.setRemote(c :: RemoteEvent)
+			profileFound = true
+		end
+	end
+	local function attachProfile(f: Instance)
+		scope:add(f.ChildAdded:Connect(onProfileChild))
+		for _, c in f:GetChildren() do
+			onProfileChild(c)
+		end
+	end
+	local profileFolder = ReplicatedStorage:FindFirstChild(profileClient.Folder)
+	if profileFolder ~= nil then
+		attachProfile(profileFolder)
+	end
 	scope:add(ReplicatedStorage.ChildAdded:Connect(function(c: Instance)
 		if c.Name == T.Folder then
 			attach(c)
+		elseif c.Name == profileClient.Folder then
+			attachProfile(c)
 		end
 	end))
 
@@ -137,6 +163,7 @@ local function make(): State
 		end,
 		changed = changed.Event,
 		send = requests.send,
+		profile = profileRequests.send,
 	}
 end
 
