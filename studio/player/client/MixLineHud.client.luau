@@ -1,9 +1,9 @@
 --!strict
 -- The hall player DJ line's HUD, on each client (docs/detail-notes/61/dj-workflow.md sections 1 and 2; brief 61 items 93, 128 and
 -- 132). It reads what the server publishes (the HallMixLine Configuration's MixLineNames.Strip attributes and the local Player's
--- MixLineNames.Mine attributes), has MixLineView turn them into rows, and has MixLineHudView draw them: ON THE DECKS and NEXT with
--- SKIP DJ and the vote's YES and NO at the top edge, and the player's own YOU ARE 3RD with LEAVE DJ LINE, YOU'RE UP with TAKE THE
--- DECKS, and a B2B invite's ACCEPT and DECLINE. A press sends its line verb to the MixNames.Remote.Request remote as the one-field
+-- MixLineNames.Mine attributes), has MixLineView turn them into rows, and has MixLineHudView draw them at the screen's left edge
+-- under the chat window (brief 61 item 149): ON THE DECKS and NEXT with SKIP DJ and the vote's YES and NO, and the player's own
+-- YOU ARE 3RD with LEAVE DJ LINE, YOU'RE UP with TAKE THE DECKS, and a B2B invite's ACCEPT and DECLINE. A press sends its line verb to the MixNames.Remote.Request remote as the one-field
 -- request MixState.Shape gives it; the server checks it. It also copies the player's own Action word onto the console's one
 -- ProximityPrompt (found under Workspace by MixLineNames.Console), so each player's prompt reads their own words, and turns the
 -- prompt off for a player on the decks.
