@@ -658,3 +658,16 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     ends is seated with no decks ("handnone") and every control is refused. Playlists.handed tells "still handed" from
     "nothing to hand", and MixDecks re-takes its own state. Lands on its DJ suites, prepared_freshness and the gate
     (BUILDER.md 3a), then g2 stops.
+143. **Bug-fix loop** (the user, 2026-11-11: "Just keep fixing bugs, run an autonomous review loop with Opus agent").
+    This lifts item 139's stop for bug fixes in brief 61's landed gameplay code; it starts no new features. The
+    loop:
+    - an Opus reviewer (read-only) reviews the landed code area by area, the player DJ first (DalbitMix, the DJ
+      panel, the sound handover, HallPulse), then the MOON panel and DalbitWork, then tool jobs slice 1. It sends
+      each confirmed bug to g2 with its file:line, the failing path and a failing input, highest severity first, and
+      re-reviews each landing;
+    - g2 fixes each bug through implementers, with a test that fails before the fix, and lands by hand per
+      BUILDER.md 3a in small batches;
+    - design calls, spec gaps and anything needing the user's eyes go to the director as questions, never into a
+      fix;
+    - the loop ends for an area when a re-review finds no High or Medium bug, or after 4 rounds per area. Whatever
+      is open then goes to the user. Builder reports come only at landings (item 138).
