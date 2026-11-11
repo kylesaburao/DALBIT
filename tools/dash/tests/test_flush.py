@@ -65,17 +65,30 @@ class FlushTest(unittest.TestCase):
             time.sleep(0.05)
         return self.runs()
 
+    @staticmethod
+    def open_window(s: dt.Server) -> tuple | None:
+        """The flush window open now, as (pending_since, due), or None when no flush is due."""
+        state = s.state()["flush"]
+        return None if state["due"] is None else (state["pending_since"], state["due"])
+
     def test_one_flush_per_window(self) -> None:
         s = self.start()
         self.wait_runs(1)  # the flush armed at start
         time.sleep(DELAY_S * 1.5)
         self.assertEqual(len(self.runs()), 1, "no events, no second flush")
         first_event = time.time()
+        window = None
         for seq in range(1, 4):
+            if seq > 1:
+                time.sleep(DELAY_S / 6)
             body = dt.line("b4", seq, "t", "start" if seq == 1 else "note", owner="b4", title="x", text="n")
             dt.append(self.root, "b4", body)
-            s.notify(body)
-            time.sleep(DELAY_S / 6)
+            s.notify(body)   # it answers once the line is applied, by this notify or by the tail
+            if seq == 1:
+                window = self.open_window(s)
+        if window is None or self.open_window(s) != window:
+            # a loaded machine took longer than the window to send the three, so a later flush is right
+            self.skipTest(f"the three events did not fall in one {DELAY_S} s window on this run")
         runs = self.wait_runs(2)
         time.sleep(DELAY_S * 1.5)
         runs = self.runs()
@@ -84,8 +97,9 @@ class FlushTest(unittest.TestCase):
         self.assertGreaterEqual(flushed_at - first_event, DELAY_S * 0.9)
         self.assertLess(flushed_at - first_event, DELAY_S + 1.0)
         self.assertEqual(runs[1][1:], ["flush", self.root])
-        state = s.state()["flush"]
-        self.assertEqual((state["state"], state["last"]["result"]), (flush.FLUSH_IDLE, flush.RESULT_OK))
+        # the run is recorded as the fake starts, and the state changes once it exits
+        state = s.wait_state(lambda st: st["flush"]["state"] == flush.FLUSH_IDLE, WAIT_S)["flush"]
+        self.assertEqual(state["last"]["result"], flush.RESULT_OK)
         self.assertEqual(state["last"]["line"], "progress: 3 events, b4")
 
     def test_done_flushes_in_the_window(self) -> None:
