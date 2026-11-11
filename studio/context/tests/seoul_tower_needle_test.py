@@ -70,7 +70,7 @@ def _ring(outline: F.Outline, z: float) -> list[tuple[F.Point3, F.Point3]]:
 
 
 def _collar_out(sink: Any, outline: F.Outline, z0: float, z1: float, **_: Any) -> COL.CollarOut:
-    return COL.CollarOut([], outline, _ring(outline, z1))
+    return COL.CollarOut([], outline, [_ring(outline, z1)])
 
 
 def _fin_out(sink: Any, face: F.Face, z0: float, z1: float, thick: float, proj0: float, proj1: float) -> Any:
@@ -96,11 +96,6 @@ def _joint_quad(ctx: Any, fm: F.Form, centre: F.Point2, bearing: float) -> Any:
                            shaft_a=a, shaft_b=b, z0=S.COLLAR_Z0, z1=S.COLLAR_TOP)
 
 
-def _joint_soffit(ctx: Any) -> float:
-    """A fake joint block soffit, under the collar's head (the real one is the drum's passage head)."""
-    return S.COLLAR_TOP / 2
-
-
 def install() -> None:
     N.SKN.skin = _recorder("skin", _skin_out)
     N.BR.brackets = _recorder("brackets")
@@ -113,7 +108,6 @@ def install() -> None:
     N.SEAL.seal = _recorder("seal")
     N.F.place_on_pad = _place_on_pad
     N.joint_quad = _joint_quad
-    N.joint_soffit = _joint_soffit
 
 
 def of(name: str) -> list[dict[str, Any]]:
@@ -282,9 +276,8 @@ def check_collar(out: N.NeedleOut) -> None:
           % side)
     joint = kw["openings"][1]
     quad = _joint_quad(None, out.form, CENTRE, BEARING)
-    check(joint == (quad.face_a, quad.face_b, quad.z0, min(quad.z1, _joint_soffit(None))),
-          "the joint's opening reaches the collar as its quad's face edge up to the joint block's soffit (the collar "
-          "takes rects)")
+    check(joint == quad and kw.get("accent") == S.ACCENT,
+          "the joint's opening reaches the collar as the joint block's Quad, the collar in NEEDLE's accent metal")
 
 
 def check_place() -> None:

@@ -21,7 +21,8 @@ The composition (docs/detail-notes/60-towers/kit.md "Composition"):
    step (the top where the upper piece steps in, the soffit where it overhangs: both are asked at every step, the kit
    builds what each leaves) and the bronze finial, with NEEDLE's accent metal;
 6. the collar from the street to the drum's top round the shaft, wrapping the three outer fins (their footprints at
-   the street), with the street door and the joint's opening (seoul_stadium_joint_block.opening) through it;
+   the street), with the street door (a plain rect) and the joint's opening (seoul_stadium_joint_block.opening's
+   Quad) through it, in NEEDLE's accent metal;
 7. the seal on the drum-side face, facing the arrival;
 8. the show lines (item 14) are returned, not built: the chamfer line the skin gives up each chamfer face per block and
    the eave lines of the roof stones, the tiers and the collar; the Towers core (seoul_towers_kit) publishes them.
@@ -39,8 +40,7 @@ API
     build_form(bearing) -> Form: NEEDLE's form about the origin, turned for bearing (place_on_pad's builder)
     placed(ctx) -> (centre, bearing): place_on_pad's answer for NEEDLE
     joint_quad(ctx, form, centre, bearing) -> Quad: the collar's opening over the drum span
-    joint_soffit(ctx) -> z: the joint block's underside
-    site(ctx, inputs=Inputs(), door=None) -> Site(centre, bearing, form, door, terrace, joint, joint_soffit, cuts):
+    site(ctx, inputs=Inputs(), door=None) -> Site(centre, bearing, form, door, terrace, joint, cuts):
         NEEDLE placed
         with every world cut the skin and the spec read; add() and spec() share it
     spec_of(site) -> TowerSpec; spec(ctx, inputs=Inputs()) -> TowerSpec (SPEC_FN: the face query's entry)
@@ -82,8 +82,6 @@ import seoul_towers_terrace_ledge as TLG  # noqa: E402
 ORIGIN = (0.0, 0.0)            # build_form's centre: place_on_pad translates the form from there
 NOTE_TERRACE_CUT = ("NOTE seoul_tower_needle: the terrace door is a stone-surround skin cut until the skin's open cut "
                     "kind lands (b1, on b2's ruling)")
-NOTE_JOINT_RECT = ("NOTE seoul_tower_needle: the collar takes rect openings, so the joint's opening goes as its quad's "
-                   "face edge, up to the joint block's soffit, until the collar takes the Quad (b2)")
 Cuts = Tuple[SP.Cut, ...]
 
 
@@ -110,7 +108,6 @@ class Site:
     door: SP.Cut
     terrace: TLG.TerraceDoor
     joint: Any                  # seoul_stadium_joint_block.Quad
-    joint_soffit: float         # the joint block's underside (the passage's lintel)
     cuts: Cuts
 
 
@@ -167,12 +164,6 @@ def joint_quad(ctx: Any, fm: F.Form, centre: F.Point2, bearing: float) -> Any:
     return JB.opening(ctx, JB.Joint(collar, shaft, centre, P.joint_bearing(ctx)))
 
 
-def joint_soffit(ctx: Any) -> float:
-    import seoul_stadium_joint_block as JB   # loaded here: it loads the towers' layout
-
-    return JB.block_z(ctx)[0]
-
-
 def site(ctx: Any, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -> Site:
     centre, bearing = placed(ctx)
     size = door_size() if door is None else door
@@ -183,7 +174,7 @@ def site(ctx: Any, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -
     fins = tuple(P.fin_cut(centre, bearing, k, z0, z1)
                  for k in range(len(S.FIN_TOPS)) for _, z0, z1 in P.fin_segments(k))
     own = (P.terrace_cut(terrace, bearing, size.terrace_h), P.seal_cut(centre, bearing))
-    return Site(centre, bearing, fm, street, terrace, quad, joint_soffit(ctx), fins + own + inputs.ties + inputs.shoes)
+    return Site(centre, bearing, fm, street, terrace, quad, fins + own + inputs.ties + inputs.shoes)
 
 
 def spec_of(st: Site) -> SP.TowerSpec:
@@ -261,10 +252,8 @@ def _crown(sink: SK.Sink, fm: F.Form, centre: F.Point2, bearing: float) -> list[
 def _collar(sink: SK.Sink, st: Site) -> COL.CollarOut:
     """The collar round the shaft and the outer fins, the street door and the joint through it."""
     street = P.collar_opening(st.door, S.fin_normal(S.DOOR_FIN, st.bearing))
-    print(NOTE_JOINT_RECT)
-    joint = (st.joint.face_a, st.joint.face_b, st.joint.z0, min(st.joint.z1, st.joint_soffit))
-    return COL.collar(sink, st.form.outlines_at(S.COLLAR_Z0)[0], S.COLLAR_Z0, S.COLLAR_TOP,
-                      openings=(street, joint), wraps=P.collar_wraps(st.form, st.bearing))
+    return COL.collar(sink, st.form.outlines_at(S.COLLAR_Z0)[0], S.COLLAR_Z0, S.COLLAR_TOP, accent=S.ACCENT,
+                      openings=(street, st.joint), wraps=P.collar_wraps(st.form, st.bearing))
 
 
 def build(ctx: Any, sink: SK.Sink, *, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -> NeedleOut:
@@ -280,7 +269,7 @@ def build(ctx: Any, sink: SK.Sink, *, inputs: Inputs = Inputs(), door: Optional[
     eaves += _crown(sink, fm, centre, brg)
     collar = _collar(sink, st)
     SEAL.seal(sink, P.seal_point(centre, brg), S.fin_normal(S.FIN_DRUM, brg), S.NAME_KEY, accent=S.ACCENT)
-    eaves.append(collar.eave_line)
+    eaves += collar.eave_lines
     return NeedleOut(centre, brg, fm, collar, fins, st.door, chamfers, eaves)
 
 
@@ -291,10 +280,12 @@ def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> AddOut
     return AddOut(sink.counts(), out.eave_lines, out.chamfer_lines)
 
 
-# the show lines add() returns per role (seoul_towers_kit's RUN_COUNTS): an eave line per roof stone, per tier and the
-# collar's; a chamfer line per chamfer face per block
+# the show lines add() returns per role (seoul_towers_kit's RUN_COUNTS): an eave line per roof stone and per tier, and
+# the collar's (one path round the one opening that reaches its top, the joint: seoul_towerkit_collar's rule); a
+# chamfer line per chamfer face per block
+COLLAR_EAVE_LINES = 1
 RUN_COUNTS = {
-    KV.SHOW_EAVE: len(S.ROOF_STONE_Z) + len(S.TIERS) + 1,
+    KV.SHOW_EAVE: len(S.ROOF_STONE_Z) + len(S.TIERS) + COLLAR_EAVE_LINES,
     KV.SHOW_CHAMFER: sum(1 for kind in P.shaft(ORIGIN, 0.0, S.COLLAR_Z0).kinds if kind == F.FACE_CHAMFER)
     * len(S.BLOCKS),
 }
