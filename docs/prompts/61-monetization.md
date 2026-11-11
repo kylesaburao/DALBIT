@@ -321,3 +321,9 @@ m1's decisions on mb1's survey (invisible; the user may overrule):
     brief also owns the edits it needs in `DalbitFood` and `studio/npc` (no other builder holds them now; brief 60's
     builders don't touch them), going through mb1 for its shift and profile files. The GRILL MASTER stat
     (`perfectPieces`) has no producer on main today; mb2 adds it with this phase (an existing gap, fixed now).
+58. **Quiet-night front roles: guests come to the player** (rec). While a player works coat check, security or the ECLIPSE
+    bar, NPC guests come by that post at least every 2 minutes (a coat to check, a wave-in, a drink order), even at a Low
+    crowd level; the rest of the crowd is unchanged. Owner: mb1 with slice 5 (front jobs).
+
+Store train live: main 696ed198 (mb1), synced to MOONLIGHT by Rojo, not yet Play-tested (item 37); every Kit.Store id is
+nil until the user creates the passes and products, so every Robux row shows unavailable.

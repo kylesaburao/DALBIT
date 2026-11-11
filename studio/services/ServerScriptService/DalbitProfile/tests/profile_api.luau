@@ -303,6 +303,18 @@ test("landed fires granted and a stat signal per counter; Enter has points 0 and
 	eq(enter.id ~= log.granted[#log.granted - 1].id, true, "each entry its own id")
 end)
 
+test("order fires granted with an Order grant: points 0, the table, an id of its own, no stat", function()
+	local player, s, _, rt, log = rig(1, true)
+	rt.order(player, s, "t7")
+	rt.order(player, s, "t7")
+	local g = log.granted[1]
+	eq(g.kind, "Order", "kind")
+	eq(g.points, 0, "points")
+	eq(g.tableKey, "t7", "table")
+	eq(g.id ~= log.granted[2].id, true, "each order its own id")
+	eq(#log.stat, 0, "no stat")
+end)
+
 test("purchased and the store's events: Robux item for the buyer, gift for the buyer, pack", function()
 	local player, s, _, rt, log = rig(1, true)
 	rt.purchased(player, "jade_tongs", "Moon", false)
@@ -348,6 +360,17 @@ test("read: meals is the saved meals-eaten stat (0 before a meal, then each coun
 	rt.landed(player, e)
 	eq(b.read(player).meals, 1, "one meal")
 end)
+
+test(
+	"read: umbraFound is false until UMBRA is found, then true (a goal offered before would be unreachable)",
+	function()
+		local player, s, b, rt = rig(1, true)
+		eq(b.read(player).umbraFound, false, "not found yet")
+		local _, e = ProfileRules.umbra(s.session, NOW, R)
+		rt.landed(player, e)
+		eq(b.read(player).umbraFound, true, "found")
+	end
+)
 
 test("rolesOf lists distinct roles in the roster's order", function()
 	eq(

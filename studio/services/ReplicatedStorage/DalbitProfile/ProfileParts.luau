@@ -9,14 +9,14 @@
 --                                               -- { name, class, shape, size, cf, finish, liquid }
 --   ProfileParts.finish(Kit, name)              -- Kit.Profile.Finish's entry resolved: { material, colour,
 --                                               -- Transparency, Reflectance }
---   ProfileParts.wear(character, id, Kit, Catalogue)  -- a wearable's Model (not parented), its parts welded to the
+--   ProfileParts.wear(character, id, Kit, Catalogue, meshes?)  -- a wearable's Model (not parented), its parts welded to the
 --                                               -- character's rig part, and the highest point over that part's centre
 --                                               -- in its frame (studs); nil when the item has no wearable spec or the
 --                                               -- character lacks the part
---   ProfileParts.flair(id, Kit, Catalogue)      -- a flair item's Model (not parented), anchored, its WorldPivot the
+--   ProfileParts.flair(id, Kit, Catalogue, meshes?)      -- a flair item's Model (not parented), anchored, its WorldPivot the
 --                                               -- house piece's pivot (Kit.Profile.FlairBase): the foot at the origin,
 --                                               -- X along the piece, Y up; nil when the item has no flair spec
---   ProfileParts.display(id, Kit, Catalogue)    -- the item on show (Kit.Profile.Display): a Model (not parented),
+--   ProfileParts.display(id, Kit, Catalogue, meshes?)    -- the item on show (Kit.Profile.Display): a Model (not parented),
 --                                               -- anchored, no collision, query or touch, its WorldPivot its base;
 --                                               -- flair as `flair` builds it, a wearable unattached at the stand-in
 --                                               -- rig's sizes (Kit.Profile.Display.Rig) on its slot's stand when it
@@ -26,10 +26,19 @@
 --   ProfileParts.flairSet(Kit, equipped)        -- the set Setting.equip takes from a view's equipped ({ [Catalogue
 --                                               -- slot] = id }): { [Kit.Profile.Flair value] = id }, a slot with
 --                                               -- nothing equipped absent
---   ProfileParts.flairs(Kit, Catalogue)         -- the table flair's builders by TableDetail slot (Kit.Profile.Flair's
+--   ProfileParts.flairs(Kit, Catalogue, meshes?)         -- the table flair's builders by TableDetail slot (Kit.Profile.Flair's
 --                                               -- values): { [slot] = fn(id, attrs) -> Model? }, each `flair` for an
 --                                               -- item of its own Catalogue slot and nil for any other id (the house
 --                                               -- piece stays)
+--
+-- Meshes: `meshes` is ProfileMeshes.session() (nil: parts only). When its template for the item is ready (the item's
+-- CatalogueMeshes entry complete and built), wear, flair and display build the item from clones of its MeshParts, each
+-- at its mesh's centre and size times the item's unit in the item's frame (ProfileMeshRules.place), a glow mesh dressed
+-- in its finish and carrying the fx of the parts piece with that finish, a liquid mesh taking the Liquid piece's size
+-- and cframe; every transform above (the rig weld, the flair's lean, the display's bounds, `still`) applies as to
+-- parts. Otherwise, and when placing fails, the parts version is built, as before. A template is built asynchronously
+-- (ProfileMeshCache), so an item built before it is ready stays parts; later ones use the meshes. A display's stand is
+-- always parts.
 --
 -- A piece with fx (a Catalogue.Fx name) carries it as the attribute Kit.Profile.Effects.Attr (and fxTo as ToAttr), and
 -- a worn one the tag Kit.Profile.Effects.Tag, so ProfileFxClient finds and animates it on every client.
@@ -49,6 +58,8 @@
 -- glass is laid.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileParts. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileParts.luau in the project folder.
+local ProfileMeshRules = require("./ProfileMeshRules")
+
 local ProfileParts = {}
 
 -- ---------------------------------------------------------------- specs
@@ -163,15 +174,24 @@ type Rec = {
 	shape: string,
 	size: Vector3,
 	cf: CFrame,
-	finish: string,
+	finish: string?,
+	template: BasePart?,
 	liquid: boolean?,
 	fx: string?,
 	fxTo: string?,
 }
 
 local function rec(out: { Rec }, op, size: Vector3, cf: CFrame, shape: string?, class: string?)
-	table.insert(out, { name = op[2], class = class or "Part", shape = shape or "Block", size = size, cf = cf,
-		finish = op.f, fx = op.fx, fxTo = op.fxTo })
+	table.insert(out, {
+		name = op[2],
+		class = class or "Part",
+		shape = shape or "Block",
+		size = size,
+		cf = cf,
+		finish = op.f,
+		fx = op.fx,
+		fxTo = op.fxTo,
+	})
 end
 
 -- a box of size (along, t, w) from a to b (studs), t along the normal n
@@ -187,8 +207,13 @@ local function rodBetween(out, op, a: Vector3, b: Vector3, d: number)
 	local run = b - a
 	local up = if math.abs(run.Unit.Y) > 0.99 then Vector3.zAxis else Vector3.yAxis
 	-- lookAt turns -Z to b; a quarter turn about Y brings the Cylinder's axis (X) onto it
-	rec(out, op, Vector3.new(run.Magnitude, d, d), CFrame.lookAt((a + b) / 2, b, up) * CFrame.Angles(0, math.pi / 2, 0),
-		"Cylinder")
+	rec(
+		out,
+		op,
+		Vector3.new(run.Magnitude, d, d),
+		CFrame.lookAt((a + b) / 2, b, up) * CFrame.Angles(0, math.pi / 2, 0),
+		"Cylinder"
+	)
 end
 
 -- the points of a polyline at n even spacings along it, ends included
@@ -226,8 +251,13 @@ end
 
 -- { "cyl", name, d = across, h = length, p = centre, axis = "X"|"Y"|"Z" (default Y), r, f }
 function OPS.cyl(out, op, u)
-	rec(out, op, Vector3.new(op.h * u, op.d * u, op.d * u),
-		CFrame.new(v3(op.p, u)) * angles(op.r) * CYL[op.axis or "Y"](), "Cylinder")
+	rec(
+		out,
+		op,
+		Vector3.new(op.h * u, op.d * u, op.d * u),
+		CFrame.new(v3(op.p, u)) * angles(op.r) * CYL[op.axis or "Y"](),
+		"Cylinder"
+	)
 end
 
 -- { "ball", name, d, p, f }: a sphere (Roblox keeps a Ball part round)
@@ -254,8 +284,12 @@ function OPS.ring(out, op, u)
 	local len = 2 * rc * math.tan(math.pi / op.k) + t / 2
 	for i = 0, op.k - 1 do
 		local a = 2 * math.pi * i / op.k
-		rec(out, op, Vector3.new(t, op.h * u, len),
-			frame * CFrame.new(rc * math.cos(a), 0, -rc * math.sin(a)) * CFrame.Angles(0, a, 0))
+		rec(
+			out,
+			op,
+			Vector3.new(t, op.h * u, len),
+			frame * CFrame.new(rc * math.cos(a), 0, -rc * math.sin(a)) * CFrame.Angles(0, a, 0)
+		)
 	end
 end
 
@@ -274,8 +308,12 @@ function OPS.lathe(out, op, u)
 			local len = 2 * rc * math.tan(math.pi / op.k) + t / 2
 			for i = 0, op.k - 1 do
 				local a = 2 * math.pi * i / op.k
-				rec(out, op, Vector3.new(t, h, len),
-					frame * CFrame.new(rc * math.cos(a), mid, -rc * math.sin(a)) * CFrame.Angles(0, a, 0))
+				rec(
+					out,
+					op,
+					Vector3.new(t, h, len),
+					frame * CFrame.new(rc * math.cos(a), mid, -rc * math.sin(a)) * CFrame.Angles(0, a, 0)
+				)
 			end
 		else
 			rec(out, op, Vector3.new(h, st[2] * u, st[2] * u), frame * CFrame.new(0, mid, 0) * CYL.Y(), "Cylinder")
@@ -302,8 +340,14 @@ function OPS.tri(out, op, u)
 		local run = (finish - foot).Magnitude
 		if run > 1e-6 then
 			local back = (foot - finish).Unit
-			rec(out, op, Vector3.new(op.t * u, height, run),
-				CFrame.fromMatrix((foot + finish) / 2 + up * height / 2, up:Cross(back), up), "Block", "WedgePart")
+			rec(
+				out,
+				op,
+				Vector3.new(op.t * u, height, run),
+				CFrame.fromMatrix((foot + finish) / 2 + up * height / 2, up:Cross(back), up),
+				"Block",
+				"WedgePart"
+			)
 		end
 	end
 end
@@ -320,8 +364,12 @@ function OPS.arc(out, op, u)
 		local w = op.w * u * (if op.lune then math.sin(math.pi * (i - 0.5) / op.k) else 1)
 		local rc = R - w / 2
 		local len = 2 * R * math.tan(math.abs(step) / 2)
-		rec(out, op, Vector3.new(len, w, op.t * u),
-			frame * CFrame.new(rc * math.cos(a), rc * math.sin(a), 0) * CFrame.Angles(0, 0, a + math.pi / 2))
+		rec(
+			out,
+			op,
+			Vector3.new(len, w, op.t * u),
+			frame * CFrame.new(rc * math.cos(a), rc * math.sin(a), 0) * CFrame.Angles(0, 0, a + math.pi / 2)
+		)
 	end
 end
 
@@ -335,9 +383,15 @@ function OPS.spokes(out, op, u)
 	for i = 1, op.k do
 		local a = math.rad(op.from + (op.to - op.from) * (if op.k == 1 then 0.5 else (i - 1) / (op.k - 1)))
 		local pleat = math.rad(op.pleat or 0) * (if i % 2 == 0 then 1 else -1)
-		rec(out, op, Vector3.new(len, op.w * u, op.t * u),
-			frame * CFrame.new(rc * math.cos(a), rc * math.sin(a), 0) * CFrame.Angles(0, 0, a) * CFrame.Angles(pleat, 0,
-				0))
+		rec(
+			out,
+			op,
+			Vector3.new(len, op.w * u, op.t * u),
+			frame
+				* CFrame.new(rc * math.cos(a), rc * math.sin(a), 0)
+				* CFrame.Angles(0, 0, a)
+				* CFrame.Angles(pleat, 0, 0)
+		)
 	end
 end
 
@@ -374,8 +428,13 @@ end
 -- makes one, its X up) that FoodModels.setFill raises and lowers
 function OPS.liquid(out, op, u)
 	local h = op.h * u
-	rec(out, op, Vector3.new(h, op.d * u, op.d * u), CFrame.new(v3(op.p, u) + Vector3.new(0, h / 2, 0)) * CYL.Y(),
-		"Cylinder")
+	rec(
+		out,
+		op,
+		Vector3.new(h, op.d * u, op.d * u),
+		CFrame.new(v3(op.p, u) + Vector3.new(0, h / 2, 0)) * CYL.Y(),
+		"Cylinder"
+	)
 	out[#out].liquid = true
 end
 
@@ -417,13 +476,20 @@ local function dress(p: BasePart, f)
 end
 
 local function newPart(r: Rec, Kit): BasePart
-	local p = Instance.new(r.class) :: BasePart
-	p.Name = r.name
-	if r.class == "Part" then
-		(p :: Part).Shape = Enum.PartType[r.shape]
+	local p: BasePart
+	if r.template ~= nil then
+		p = r.template:Clone()
+	else
+		p = Instance.new(r.class) :: BasePart
+		if r.class == "Part" then
+			(p :: Part).Shape = Enum.PartType[r.shape]
+		end
 	end
+	p.Name = r.name
 	p.Size = r.size
-	dress(p, ProfileParts.finish(Kit, r.finish))
+	if r.finish ~= nil then
+		dress(p, ProfileParts.finish(Kit, r.finish))
+	end
 	if r.fx ~= nil then
 		local E = Kit.Profile.Effects
 		p:SetAttribute(E.Attr, r.fx)
@@ -432,6 +498,49 @@ local function newPart(r: Rec, Kit): BasePart
 		end
 	end
 	return p
+end
+
+local function vec(v: ProfileMeshRules.Vec): Vector3
+	return Vector3.new(v.x, v.y, v.z)
+end
+
+-- the item's recs: its meshes' when its template is ready and they place (each as a Rec with a `template` to clone, in
+-- the item's frame and unit as the parts version's), else the parts version's `ProfileParts.pieces`. `meshes` is
+-- ProfileMeshes.session() (nil: always parts).
+local function itemRecs(spec, unit: number, id: string, meshes): { Rec }
+	local recs = ProfileParts.pieces(spec, unit)
+	local made = if meshes ~= nil then meshes.get(id) else nil
+	if made == nil then
+		return recs
+	end
+	local placed, reason = ProfileMeshRules.place(made.meshes, recs, unit)
+	if placed == nil then
+		meshes.fault(id, reason)
+		return recs
+	end
+	local out: { Rec } = {}
+	for i, at in placed do
+		local m = made.meshes[i]
+		local r: Rec = {
+			name = m.name,
+			class = "MeshPart",
+			shape = "Block",
+			size = vec(at.size),
+			cf = CFrame.identity,
+			finish = at.finish,
+			template = made.parts[i],
+			fx = at.fx,
+			fxTo = at.fxTo,
+		}
+		if at.liquidAt ~= nil then
+			local lq = recs[at.liquidAt]
+			r.size, r.cf, r.liquid, r.name = lq.size, lq.cf, true, lq.name
+		else
+			r.cf = CFrame.new(vec(at.centre :: ProfileMeshRules.Vec))
+		end
+		table.insert(out, r)
+	end
+	return out
 end
 
 -- the item's unit: unit is an axis of its rig part, or { part, axis } (another rig part's)
@@ -444,7 +553,7 @@ local function rigUnit(character: Instance, spec): number?
 	return if p and p:IsA("BasePart") then (p.Size :: any)[axis] else nil
 end
 
-function ProfileParts.wear(character: Instance, id: string, Kit, Catalogue): (Model?, number?)
+function ProfileParts.wear(character: Instance, id: string, Kit, Catalogue, meshes): (Model?, number?)
 	local spec = ProfileParts.spec(Catalogue, id)
 	if not spec or not spec.on then
 		return nil, nil
@@ -459,7 +568,7 @@ function ProfileParts.wear(character: Instance, id: string, Kit, Catalogue): (Mo
 	local model = Instance.new("Model")
 	model.Name = string.format(Kit.Profile.Parts.Model, spec.slot)
 	local top = -math.huge
-	for _, r in ProfileParts.pieces(spec, u) do
+	for _, r in itemRecs(spec, u, id, meshes) do
 		local at = origin * r.cf
 		local p = newPart(r, Kit)
 		p.Anchored = false
@@ -484,7 +593,7 @@ function ProfileParts.wear(character: Instance, id: string, Kit, Catalogue): (Mo
 	return model, top
 end
 
-function ProfileParts.flair(id: string, Kit, Catalogue): Model?
+function ProfileParts.flair(id: string, Kit, Catalogue, meshes): Model?
 	local spec = ProfileParts.spec(Catalogue, id)
 	local base = spec and spec.house and Kit.Profile.FlairBase[spec.house]
 	if not base then
@@ -498,7 +607,7 @@ function ProfileParts.flair(id: string, Kit, Catalogue): Model?
 		else CFrame.identity
 	local model = Instance.new("Model")
 	model.Name = string.format(Kit.Profile.Parts.Model, spec.slot)
-	for _, r in ProfileParts.pieces(spec, u) do
+	for _, r in itemRecs(spec, u, id, meshes) do
 		local cf = lean * r.cf
 		local p = newPart(r, Kit)
 		p.Anchored = true
@@ -526,12 +635,12 @@ function ProfileParts.flairSet(Kit, equipped: { [string]: string }): { [string]:
 	return set
 end
 
-function ProfileParts.flairs(Kit, Catalogue): { [string]: (id: any, attrs: any?) -> Model? }
+function ProfileParts.flairs(Kit, Catalogue, meshes): { [string]: (id: any, attrs: any?) -> Model? }
 	local out = {}
 	for slot, name in Kit.Profile.Flair do
 		out[name] = function(id)
 			local item = Catalogue.Items[id]
-			return if item and item.slot == slot then ProfileParts.flair(id, Kit, Catalogue) else nil
+			return if item and item.slot == slot then ProfileParts.flair(id, Kit, Catalogue, meshes) else nil
 		end
 	end
 	return out
@@ -565,13 +674,13 @@ local function still(model: Model)
 	end
 end
 
-function ProfileParts.display(id: string, Kit, Catalogue): Model?
+function ProfileParts.display(id: string, Kit, Catalogue, meshes): Model?
 	local spec = ProfileParts.spec(Catalogue, id)
 	if not spec then
 		return nil
 	end
 	if spec.house then
-		local model = ProfileParts.flair(id, Kit, Catalogue)
+		local model = ProfileParts.flair(id, Kit, Catalogue, meshes)
 		if model then
 			still(model)
 		end
@@ -594,7 +703,7 @@ function ProfileParts.display(id: string, Kit, Catalogue): Model?
 	model.Name = string.format(Kit.Profile.Parts.Model, spec.slot)
 	local lo = Vector3.new(math.huge, math.huge, math.huge)
 	local hi = Vector3.new(-math.huge, -math.huge, -math.huge)
-	local recs = ProfileParts.pieces(spec, u)
+	local recs = itemRecs(spec, u, id, meshes)
 	if spec.stand then
 		for _, r in ProfileParts.pieces({ pieces = spec.stand }, u) do
 			table.insert(recs, r)

@@ -38,6 +38,7 @@ type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type CatalogueT = typeof(require(ReplicatedStorage.DalbitShared.Catalogue))
 type ProfilePartsT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileParts))
+type ProfileMeshesT = typeof(require(ReplicatedStorage.DalbitProfile.ProfileMeshes))
 type MenuCardT = typeof(require(ReplicatedStorage.DalbitFood.MenuCard))
 
 -- the modules this tab finds by name: the shared folder's names module, the profile's parts, the shared card
@@ -45,8 +46,12 @@ local NAMES = table.freeze({
 	Shared = "DalbitShared",
 	PlaceNames = "PlaceNames",
 	ProfileParts = "ProfileParts",
+	ProfileMeshes = "ProfileMeshes",
 	MenuCard = "MenuCard",
 })
+
+-- the card template key's format for an item built from meshes
+local KEY = table.freeze({ Meshed = "%s.meshes" })
 
 local shared = ReplicatedStorage:WaitForChild(NAMES.Shared)
 local PlaceNames = require(shared:WaitForChild(NAMES.PlaceNames) :: ModuleScript) :: PlaceNamesT
@@ -55,6 +60,7 @@ type Display = typeof(Kit.Display)
 local Catalogue = require(shared:WaitForChild(PlaceNames.Catalogue) :: ModuleScript) :: CatalogueT
 local profileFolder = ReplicatedStorage:WaitForChild(Kit.Profile.Client.Folder)
 local ProfileParts = require(profileFolder:WaitForChild(NAMES.ProfileParts) :: ModuleScript) :: ProfilePartsT
+local ProfileMeshes = require(profileFolder:WaitForChild(NAMES.ProfileMeshes) :: ModuleScript) :: ProfileMeshesT
 local foodFolder = ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder)
 local MenuCard = require(foodFolder:WaitForChild(NAMES.MenuCard) :: ModuleScript) :: MenuCardT
 
@@ -97,10 +103,19 @@ local function cardsFor(body: ScrollingFrame, draw: Draw): Cards
 	return cards
 end
 
+-- a card's template key: the item's id, with the meshes' mark once its mesh template is ready (so a card drawn after
+-- that builds its preview from the meshes, and the parts template, if cached, is not reused)
+local function cardKey(id: string): string
+	if ProfileMeshes.session().get(id) ~= nil then
+		return string.format(KEY.Meshed, id)
+	end
+	return id
+end
+
 -- an item's model on show, built when its card first scrolls into view
 local function builder(id: string): () -> Model?
 	return function(): Model?
-		return ProfileParts.display(id, Kit, Catalogue)
+		return ProfileParts.display(id, Kit, Catalogue, ProfileMeshes.session())
 	end
 end
 
@@ -202,7 +217,7 @@ local function itemCard(cards: Cards, grid: Frame, cardBox: CardBox, order: numb
 	local look, state, V = draw.look, draw.state, draw.V
 	local picked = state.pickedItem == r.item
 	local card = cards.card(grid, cardBox, {
-		key = r.item,
+		key = cardKey(r.item),
 		name = r.name,
 		order = order,
 		wholeCard = true,
