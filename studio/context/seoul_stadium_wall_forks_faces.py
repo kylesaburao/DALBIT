@@ -1,5 +1,6 @@
 """The stadium wall's forks, the tower faces the tie lands on (brief 60): the one seam through which the tie's end
-shoes (seoul_stadium_wall_forks_tie.face_shoe) and their checks (seoul_stadium_wall_forks_tie_checks) read the towers.
+shoes (seoul_stadium_wall_forks_tie.face_shoe) and their checks (seoul_stadium_wall_forks_tie_checks) read the towers,
+and the ring beam's cap (seoul_stadium_wall_beams.tower_stones) reads the stone it stops round (outlines_at only).
 Plan studs, z above the street.
 The suites: python3 studio/context/tests/seoul_stadium_wall_forks_test.py (the real plan through this seam) and
 seoul_stadium_wall_forks_tie_test.py (made-up faces).
