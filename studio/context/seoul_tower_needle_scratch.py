@@ -11,8 +11,9 @@ are patched for this build only and restored after it, so add() and the section 
 
 API
     SKIP_STUBS: bool
-    run(ctx, writer, add) -> (NeedleOut, Sink): add(ctx, sink) on a Sink round writer, the stubs skipped when
-        SKIP_STUBS; prints the placed centre and the parts per piece (Sink.counts())
+    run(ctx, writer, build) -> (NeedleOut, Sink): build(ctx, sink) (seoul_tower_needle.build) on a Sink round writer,
+        the stubs skipped when SKIP_STUBS; prints the placed centre, the show lines it returns (the Towers core
+        publishes them; a scratch build doesn't) and the parts per piece (Sink.counts())
 """
 from __future__ import annotations
 
@@ -31,7 +32,6 @@ import seoul_towerkit_crown as CR  # noqa: E402
 import seoul_towerkit_fin as FIN  # noqa: E402
 import seoul_towerkit_roofstone as RS  # noqa: E402
 import seoul_towerkit_seal as SEAL  # noqa: E402
-import seoul_towerkit_show as SHOW  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
@@ -41,6 +41,7 @@ SKIP_STUBS = True
 SCRATCH_PARENT = 0             # the Sink's parent model in a scratch build: the section's own model
 NOTE_SKIP = "NOTE seoul_tower_needle_scratch: %s.%s skipped in this scratch build (%s: %s)"
 NOTE_CENTRE = "NOTE seoul_tower_needle_scratch: NEEDLE placed at (%.2f, %.2f), bearing %.2f"
+NOTE_LINES = "NOTE seoul_tower_needle_scratch: %d eave and %d chamfer show lines returned, not built here (the core's)"
 NOTE_COUNTS = "NOTE seoul_tower_needle_scratch: parts by piece %s, %d in all"
 SKIPPED = (NotImplementedError, TypeError, ValueError)
 
@@ -64,7 +65,7 @@ def _bare_collar(sink: Any, outline: Any, z0: float, z1: float, **_: Any) -> COL
 STANDINS: Tuple[Tuple[Any, str, Callable[..., Any]], ...] = (
     (SKN, "skin", _nothing), (BR, "brackets", _nothing), (FIN, "fin", _nothing), (RS, "roof_stone", _no_roof_stone),
     (CR, "tier", _no_tier), (CR, "finial", _nothing), (CAP, "cap", _nothing), (COL, "collar", _bare_collar),
-    (SEAL, "seal", _nothing), (SHOW, "show_line", _nothing),
+    (SEAL, "seal", _nothing),
 )
 
 
@@ -81,7 +82,7 @@ def _tolerant(module: Any, name: str, real: Callable[..., Any], standin: Callabl
     return call
 
 
-def run(ctx: Any, writer: Any, add: Callable[..., Any]) -> Tuple[Any, SK.Sink]:
+def run(ctx: Any, writer: Any, build: Callable[..., Any]) -> Tuple[Any, SK.Sink]:
     sink = SK.Sink(writer, TR.HouseIds(), SCRATCH_PARENT, S.TOWER_KEY, SR.STREAM_PERSISTENT)
     saved = [(module, name, getattr(module, name)) for module, name, _ in STANDINS]
     noted: set = set()
@@ -89,11 +90,12 @@ def run(ctx: Any, writer: Any, add: Callable[..., Any]) -> Tuple[Any, SK.Sink]:
         if SKIP_STUBS:
             for (module, name, standin), (_, _, real) in zip(STANDINS, saved):
                 setattr(module, name, _tolerant(module, name, real, standin, noted))
-        out = add(ctx, sink)
+        out = build(ctx, sink)
     finally:
         for module, name, real in saved:
             setattr(module, name, real)
     counts = sink.counts()
     print(NOTE_CENTRE % (out.centre[0], out.centre[1], out.bearing))
+    print(NOTE_LINES % (len(out.eave_lines), len(out.chamfer_lines)))
     print(NOTE_COUNTS % (counts, sum(counts.values())))
     return out, sink

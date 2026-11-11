@@ -22,9 +22,8 @@ The composition (docs/detail-notes/60-towers/kit.md "Composition"):
 6. the collar from the street to the drum's top round the shaft, wrapping the three outer fins (their footprints at
    the street), with the street door and the joint's opening (seoul_stadium_joint_block.opening) through it;
 7. the seal on the drum-side face, facing the arrival;
-8. the show lines (item 14): the chamfer line the skin gives up each chamfer face per block and the eave lines of the
-   roof stones, the tiers and the collar, through `runs` (a seoul_towers_lines.Runs for the tower); without runs none
-   are built and a NOTE says so.
+8. the show lines (item 14) are returned, not built: the chamfer line the skin gives up each chamfer face per block and
+   the eave lines of the roof stones, the tiers and the collar; the Towers core (seoul_towers_kit) publishes them.
 
 The TowerSpec (seoul_towerkit_spec): the placed form; no `bands` (NEEDLE's bands are its roof stones, whose
 projection isn't a band's BAND_PROUD: they are proud solids instead); the ajasal pattern; the collar's heights; the
@@ -39,13 +38,18 @@ API
     build_form(bearing) -> Form: NEEDLE's form about the origin, turned for bearing (place_on_pad's builder)
     placed(ctx) -> (centre, bearing): place_on_pad's answer for NEEDLE
     joint_quad(ctx, form, centre, bearing) -> Quad: the collar's opening over the drum span
-    site(ctx, inputs=Inputs(), door=None) -> Site(centre, bearing, form, door, terrace, joint, cuts): NEEDLE placed
+    joint_soffit(ctx) -> z: the joint block's underside
+    site(ctx, inputs=Inputs(), door=None) -> Site(centre, bearing, form, door, terrace, joint, joint_soffit, cuts):
+        NEEDLE placed
         with every world cut the skin and the spec read; add() and spec() share it
     spec_of(site) -> TowerSpec; spec(ctx, inputs=Inputs()) -> TowerSpec (SPEC_FN: the face query's entry)
     terrace_site(ctx) -> TerraceSite: the terrace's door (seoul_tower_needle_plan.terrace_door) and the lift's side
         (seoul_towers_terrace_plan's SITE_FN)
-    add(ctx, sink, runs=None, *, inputs=Inputs(), door=None) -> NeedleOut
+    build(ctx, sink, *, inputs=Inputs(), door=None) -> NeedleOut: the composition through sink
     NeedleOut(centre, bearing, form, collar, fins, door, chamfer_lines, eave_lines): what other sections read
+    add(ctx, rows, ids, parent_model, stream) -> AddOut(counts, eave_lines, chamfer_lines): the Towers core's entry
+        (seoul_towers_kit's contract): build on a Sink of rows under parent_model
+    RUN_COUNTS {role: lines}: the show lines add() returns per role
     scratch(ctx, writer): the shared scratch-build harness's entry ("seoul_tower_needle:scratch"):
         seoul_tower_needle_scratch.run (a Sink round writer, the kit's stubs skipped while SKIP_STUBS).
 """
@@ -68,7 +72,6 @@ import seoul_towerkit_fin as FIN  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_roofstone as RS  # noqa: E402
 import seoul_towerkit_seal as SEAL  # noqa: E402
-import seoul_towerkit_show as SHOW  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towerkit_spec as SP  # noqa: E402
@@ -76,9 +79,8 @@ import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_terrace_ledge as TLG  # noqa: E402
 
 ORIGIN = (0.0, 0.0)            # build_form's centre: place_on_pad translates the form from there
-NOTE_NO_RUNS = "NOTE seoul_tower_needle: no Runs given, so NEEDLE's %d show lines are not built"
 NOTE_JOINT_RECT = ("NOTE seoul_tower_needle: the collar takes rect openings, so the joint's opening goes as its quad's "
-                   "face edge until the collar takes the Quad (b2)")
+                   "face edge, up to the joint block's soffit, until the collar takes the Quad (b2)")
 Cuts = Tuple[SP.Cut, ...]
 
 
@@ -105,7 +107,17 @@ class Site:
     door: SP.Cut
     terrace: TLG.TerraceDoor
     joint: Any                  # seoul_stadium_joint_block.Quad
+    joint_soffit: float         # the joint block's underside (the passage's lintel)
     cuts: Cuts
+
+
+@dataclass(frozen=True)
+class AddOut:
+    """add()'s answer to the Towers core (seoul_towers_kit): parts per piece and the show lines by role."""
+
+    counts: dict[str, int]
+    eave_lines: list[list[P.Node]]
+    chamfer_lines: list[list[P.Node]]
 
 
 @dataclass(frozen=True)
@@ -152,6 +164,12 @@ def joint_quad(ctx: Any, fm: F.Form, centre: F.Point2, bearing: float) -> Any:
     return JB.opening(ctx, JB.Joint(collar, shaft, centre, P.joint_bearing(ctx)))
 
 
+def joint_soffit(ctx: Any) -> float:
+    import seoul_stadium_joint_block as JB   # loaded here: it loads the towers' layout
+
+    return JB.block_z(ctx)[0]
+
+
 def site(ctx: Any, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -> Site:
     centre, bearing = placed(ctx)
     size = door_size() if door is None else door
@@ -163,7 +181,7 @@ def site(ctx: Any, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -
                  for k in range(len(S.FIN_TOPS)) for _, z0, z1 in P.fin_segments(k))
     own = (street, P.terrace_cut(terrace, bearing, size.terrace_h), SP.Cut(quad.shaft_a, quad.shaft_b, quad.z0, quad.z1),
            P.seal_cut(centre, bearing))
-    return Site(centre, bearing, fm, street, terrace, quad, fins + own + inputs.ties + inputs.shoes)
+    return Site(centre, bearing, fm, street, terrace, quad, joint_soffit(ctx), fins + own + inputs.ties + inputs.shoes)
 
 
 def spec_of(st: Site) -> SP.TowerSpec:
@@ -242,23 +260,13 @@ def _collar(sink: SK.Sink, st: Site) -> COL.CollarOut:
     """The collar round the shaft and the outer fins, the street door and the joint through it."""
     street = P.collar_opening(st.door, S.fin_normal(S.DOOR_FIN, st.bearing))
     print(NOTE_JOINT_RECT)
-    joint = (st.joint.face_a, st.joint.face_b, st.joint.z0, st.joint.z1)
+    joint = (st.joint.face_a, st.joint.face_b, st.joint.z0, min(st.joint.z1, st.joint_soffit))
     return COL.collar(sink, st.form.outlines_at(S.COLLAR_Z0)[0], S.COLLAR_Z0, S.COLLAR_TOP,
                       openings=(street, joint), wraps=P.collar_wraps(st.form, st.bearing))
 
 
-def _show(sink: SK.Sink, runs: Any, chamfers: list[list[P.Node]], eaves: list[list[P.Node]]) -> None:
-    if runs is None:
-        print(NOTE_NO_RUNS % (len(chamfers) + len(eaves)))
-        return
-    for line in chamfers:
-        SHOW.show_line(sink, runs, KV.SHOW_CHAMFER, line)
-    for line in eaves:
-        SHOW.show_line(sink, runs, KV.SHOW_EAVE, line)
-
-
-def add(ctx: Any, sink: SK.Sink, runs: Any = None, *, inputs: Inputs = Inputs(),
-        door: Optional[DoorSize] = None) -> NeedleOut:
+def build(ctx: Any, sink: SK.Sink, *, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -> NeedleOut:
+    """The composition (module docstring) through sink."""
     st = site(ctx, inputs, door)
     fm, centre, brg = st.form, st.centre, st.bearing
     piers, chamfers = _skins(sink, fm, st.cuts)
@@ -268,13 +276,28 @@ def add(ctx: Any, sink: SK.Sink, runs: Any = None, *, inputs: Inputs = Inputs(),
     eaves = _roof_stones(sink, fm, fins)
     eaves += _crown(sink, fm, centre, brg)
     collar = _collar(sink, st)
-    SEAL.seal(sink, P.seal_point(centre, brg), S.fin_normal(S.FIN_DRUM, brg), S.NAME_KEY)
+    SEAL.seal(sink, P.seal_point(centre, brg), S.fin_normal(S.FIN_DRUM, brg), S.NAME_KEY, accent=S.ACCENT)
     eaves.append(collar.eave_line)
-    _show(sink, runs, chamfers, eaves)
     return NeedleOut(centre, brg, fm, collar, fins, st.door, chamfers, eaves)
+
+
+def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> AddOut:
+    """The Towers core's entry (seoul_towers_kit): build on a Sink of the core's writer under parent_model."""
+    sink = SK.Sink(rows, ids, parent_model, S.TOWER_KEY, stream)
+    out = build(ctx, sink)
+    return AddOut(sink.counts(), out.eave_lines, out.chamfer_lines)
+
+
+# the show lines add() returns per role (seoul_towers_kit's RUN_COUNTS): an eave line per roof stone, per tier and the
+# collar's; a chamfer line per chamfer face per block
+RUN_COUNTS = {
+    KV.SHOW_EAVE: len(S.ROOF_STONE_Z) + len(S.TIERS) + 1,
+    KV.SHOW_CHAMFER: sum(1 for kind in P.shaft(ORIGIN, 0.0, S.COLLAR_Z0).kinds if kind == F.FACE_CHAMFER)
+    * len(S.BLOCKS),
+}
 
 
 def scratch(ctx: Any, writer: Any) -> None:
     import seoul_tower_needle_scratch as SC   # loaded here: it reads this module's add
 
-    SC.run(ctx, writer, add)
+    SC.run(ctx, writer, build)

@@ -17,6 +17,7 @@ from typing import Any
 
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
+import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SDIM  # noqa: E402
 import seoul_tower_needle as N  # noqa: E402
 import seoul_tower_needle_plan as P  # noqa: E402
@@ -27,6 +28,7 @@ import seoul_towerkit_fin as FINK  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
+import seoul_towers_rows as TR  # noqa: E402
 
 EPS = 1e-6                    # float rounding only
 BEARING = 0.0                 # NEEDLE's pad bearing (seoul_towers_loft: on the arrival axis, behind the drum)
@@ -38,7 +40,7 @@ CENTRE = (ROOT.x + S.SHAFT_FOOT, ROOT.y)      # the fake place_on_pad's answer: 
 SECTION_Z = (30.0, 100.0, 1600.0, 2900.0)     # the face query's heights: collar, drum fin, three fins, no fin
 # the pieces in kit.md's composition order (form and place, skin, brackets, fins, roof stones, crown, collar, seal,
 # show), each run of one piece's calls counted once
-ORDER = ("place", "skin", "brackets", "fin", "roof_stone", "tier", "cap", "finial", "collar", "seal", "show_line")
+ORDER = ("place", "skin", "brackets", "fin", "roof_stone", "tier", "cap", "finial", "collar", "seal")
 
 results: list[tuple[bool, str]] = []
 
@@ -94,6 +96,11 @@ def _joint_quad(ctx: Any, fm: F.Form, centre: F.Point2, bearing: float) -> Any:
                            shaft_a=a, shaft_b=b, z0=S.COLLAR_Z0, z1=S.COLLAR_TOP)
 
 
+def _joint_soffit(ctx: Any) -> float:
+    """A fake joint block soffit, under the collar's head (the real one is the drum's passage head)."""
+    return S.COLLAR_TOP / 2
+
+
 def install() -> None:
     N.SKN.skin = _recorder("skin", _skin_out)
     N.BR.brackets = _recorder("brackets")
@@ -104,9 +111,9 @@ def install() -> None:
     N.CAP.cap = _recorder("cap")
     N.COL.collar = _recorder("collar", _collar_out)
     N.SEAL.seal = _recorder("seal")
-    N.SHOW.show_line = _recorder("show_line")
     N.F.place_on_pad = _place_on_pad
     N.joint_quad = _joint_quad
+    N.joint_soffit = _joint_soffit
 
 
 def of(name: str) -> list[dict[str, Any]]:
@@ -264,8 +271,9 @@ def check_collar(out: N.NeedleOut) -> None:
           % side)
     joint = kw["openings"][1]
     quad = _joint_quad(None, out.form, CENTRE, BEARING)
-    check(joint == (quad.face_a, quad.face_b, quad.z0, quad.z1),
-          "the joint's opening reaches the collar as its quad's face edge (the collar takes rects)")
+    check(joint == (quad.face_a, quad.face_b, quad.z0, min(quad.z1, _joint_soffit(None))),
+          "the joint's opening reaches the collar as its quad's face edge up to the joint block's soffit (the collar "
+          "takes rects)")
 
 
 def check_place() -> None:
@@ -286,14 +294,22 @@ def check_caps() -> None:
 
 
 def check_show(out: N.NeedleOut) -> None:
-    """Catches a chamfer or eave line left out of the show: one chamfer run per chamfer face per block, one eave run per
-    roof stone, tier and the collar."""
-    roles = [kw["args"][2] for kw in of("show_line")]
+    """Catches a chamfer or eave line left out of what build() returns for the show (one chamfer line per chamfer face
+    per block, one eave line per roof stone, tier and the collar), or RUN_COUNTS saying otherwise."""
     chamfers = sum(1 for i in range(len(S.BLOCKS)) for f in out.form.faces(i) if f.kind == F.FACE_CHAMFER)
     eaves = len(S.ROOF_STONE_Z) + len(S.TIERS) + 1
-    check(roles.count(KV.SHOW_CHAMFER) == chamfers and roles.count(KV.SHOW_EAVE) == eaves,
-          "show lines: %d chamfer (%d wanted), %d eave (%d wanted)"
-          % (roles.count(KV.SHOW_CHAMFER), chamfers, roles.count(KV.SHOW_EAVE), eaves))
+    got = {KV.SHOW_EAVE: len(out.eave_lines), KV.SHOW_CHAMFER: len(out.chamfer_lines)}
+    check(got == {KV.SHOW_EAVE: eaves, KV.SHOW_CHAMFER: chamfers} and got == N.RUN_COUNTS,
+          "show lines returned %s (RUN_COUNTS %s)" % (got, N.RUN_COUNTS))
+
+
+def check_add() -> None:
+    """Catches add() off the Towers core's contract: on the core's writer it returns AddOut with the parts per piece
+    and as many lines per role as RUN_COUNTS."""
+    got = N.add(SimpleNamespace(root=ROOT), SR.RowWriter(), TR.HouseIds(), 0, SR.STREAM_PERSISTENT)
+    lines = {KV.SHOW_EAVE: len(got.eave_lines), KV.SHOW_CHAMFER: len(got.chamfer_lines)}
+    check(isinstance(got, N.AddOut) and isinstance(got.counts, dict) and lines == N.RUN_COUNTS,
+          "add(ctx, rows, ids, parent_model, stream) -> AddOut with %s lines" % lines)
 
 
 def _reach(section: FQ.FaceSection, n: F.Point2) -> float:
@@ -376,7 +392,7 @@ def check_order() -> None:
 def main() -> int:
     install()
     ctx = SimpleNamespace(root=ROOT)
-    out = N.add(ctx, sink=SimpleNamespace(), runs=object(), door=DOOR)
+    out = N.build(ctx, SimpleNamespace(), door=DOOR)
     check_shaft()
     check_fin_taper()
     check_compass()
@@ -393,6 +409,7 @@ def main() -> int:
     check_order()
     check_sections(out)
     check_terrace()
+    check_add()
     failed = 0
     for ok, msg in results:
         print(("PASS " if ok else "FAIL ") + msg)
