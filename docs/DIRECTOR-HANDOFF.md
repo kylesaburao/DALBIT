@@ -35,7 +35,7 @@ and "Corrections and later answers", which supersede the items above them).
 
 **Builder replacements in progress (2026-11-10, the user flagged b2 at 750k, b3 at 609k, b1 at 496k tokens):** the
 overlapped trial (docs/builders/README.md). Old builders wind down and write docs/builders/b1-gust.md, b2-towers.md,
-b3-needle.md; replacements ramp up read-only: b1 a2c7f2db229a489bc, b2 a31ecfe3e59434cc2, b3 a2085a2e8ebb0746a. On each
+b3-needle.md; replacements: b1 a2c7f2db229a489bc (ramping up), b2 a31ecfe3e59434cc2 (took over, file 48db7745), b3 a2085a2e8ebb0746a (took over, file 7b6bb99b1). On each
 old builder's final report, tell its replacement to re-read the file at that sha and take over, and give the others the
 new ids. The old ids below are never resumed after that.
 
