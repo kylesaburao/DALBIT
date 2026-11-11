@@ -3,9 +3,12 @@
 -- frozen. Pure data, requires nothing. ReplicatedStorage.DalbitWork.WorkNames.
 --
 --   WorkNames.ShiftEvent the Shift event's kinds (the profile's seam): ClockIn, Job, ClockOut
+--   WorkNames.ClockOutWhy a ClockOut event's argument: nil for a plain clock-out, Completed (a player DJ's completed turn:
+--                      SHIFT whatever its length and jobs) or Forfeit (a turn voted off or removed: no SHIFT)
+--   WorkNames.SeatName a string.format pattern of a DJ seat booked with no NPC stepping aside: the chip's id, the UserId
 --   WorkNames.Request, Panel, DeckVerb, DeckRefusal the Request remote's verbs, its panels, the DECKS verbs and why a
 --                      DECKS verb is refused
---   WorkNames.State    a chip's state as WorkRules.state returns it (WorkConfig.Open and Full are its words)
+--   WorkNames.State    a chip's state as WorkRules.state returns it (WorkConfig.Open, Full and JoinLine are its words)
 --   WorkNames.Role     the roster role a seat chip works as (ECLIPSE's deck: Dj)
 --   WorkNames.Refusal  why WorkRules.clockIn refuses: already on a shift, the entry not free, a chip with no role
 --   WorkNames.Kind     the job kinds of the NPC job queue (Service.KINDS; Kit.Npc.JobRoles has a key for each)
@@ -20,7 +23,11 @@
 local WorkNames = table.freeze({
 	-- the Shift event's first argument after the player (WorkConfig.Client.Event, the profile's seam)
 	ShiftEvent = table.freeze({ ClockIn = "ClockIn", Job = "Job", ClockOut = "ClockOut" }),
-	State = table.freeze({ Open = "Open", Full = "Full" }),
+	ClockOutWhy = table.freeze({ Completed = "Completed", Forfeit = "Forfeit" }),
+	-- a seat's shift name, never a roster name, so a second player DJ books beside the one the NPC stepped aside for
+	SeatName = "%s:%d",
+	-- Line: the hall's DJ chip while another system runs its DJ line (DeckHooks.claimHall): a press joins the line
+	State = table.freeze({ Open = "Open", Full = "Full", Line = "Line" }),
 	-- the Request remote's first argument (client to server), and its second for Close and Deck
 	Request = table.freeze({
 		ClockIn = "ClockIn",
@@ -45,6 +52,7 @@ local WorkNames = table.freeze({
 		NotOn = "NotOn",
 		Closed = "Closed",
 		NoFade = "NoFade",
+		Handed = "Handed",
 	}),
 	-- the roster role a seat chip (a chip no NPC entry stands behind) works as, the profile's Dj ladder
 	Role = table.freeze({ Dj = "Dj" }),

@@ -19,7 +19,7 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
 
 - The designer drafts the screen as design-canvas artboards (`.dc.html`): every state the spec names, at desktop
   (1280 to 1440 wide) and phone landscape (844 x 390 with safe insets: top under the Roblox menu, 47 px sides, 21 px
-  bottom), drawn in the house look (12 px minimum, weight 500, LED alpha 100/50/20, rings for state, 44 px targets,
+  bottom), drawn in the house look (12 px minimum, weight 500, LED alpha 100/55/20, rings for state, 44 px targets,
   upper case, no middle dot).
 - The judge grades each round A to F on spec coverage, house look, usability for the game's adult players, layout and
   legibility (sizes computed from the source), mobile and inputs, and production UI principles, and sends numbered
@@ -31,6 +31,11 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
   - spacing on one scale (the Kit.Display Unit and its multiples), consistent gaps between like elements, and room
     around groups that is larger than the room inside them;
   - visual hierarchy: one primary action per view, and size, weight and alpha ranked by importance;
+  - text hierarchy and alignment (the user, 2026-11-11, on the MOON moments pane: "text itself should have hiearchy and
+    consistent alignment"): a small set of text tiers (title, item, value, label, hint) told apart by size, weight and
+    alpha, never by spacing alone; a name and its price or value are separate elements on their tiers, not one run of
+    text; every column of values and status words aligns to one edge (right-aligned values and status words share
+    the right edge, as the header's tag does); letter-spacing is one value per tier;
   - alignment to a shared grid and edges, and consistent placement of like controls across tabs and states;
   - feedback and state: every action shows its result (pressed, pending, done, failed), with empty, loading,
     unavailable and error states drawn;
@@ -48,6 +53,33 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
   - the same principles hold in the phone layout and with a gamepad (focus order, a visible focus ring, back always
     available).
   The verifier in stage 4 checks the built screen against the same list.
+- Production metrics (the user, 2026-11-11: "Ask the fable judge what other metrics it should be judging on", "then
+  apply those suggestions"; drafted by moon-judge-fable). Each is a graded axis, measured, not eyeballed:
+  1. Screen-size matrix (must): compute the HUD scale (height / 720, clamped as Kit.Display says) at 1280 x 600,
+     1366 x 768, 1920 x 1080, 1024 x 768 and 667 x 375; text stays 12 device px or more, targets 44 or more, nothing
+     clipped at every size. The boards carry a breakpoint table by width and height, and a tablet board.
+  2. Worst-case content (must): render with a 7-digit balance, the longest real catalogue name, a 5-digit price and a
+     20-character player name; no real string truncates, and extremes have a stated rule.
+  3. Purchase integrity (must; an 18+ store): the price and currency sit beside every spend; no pre-selected upsell;
+     the free path is as visible as the paid one; irreversibility is stated; timers are honest; policy-hidden states
+     are drawn.
+  4. Contrast on the real background (must): computed with the panel glass over night, mid-grey and the brightest
+     daylight the game shows; text 4.5:1, rings and focus 3:1.
+  5. Focus graph (must at stage 4, should at design): every control reachable by gamepad and keyboard, focus defined
+     after each state change, scroll follows focus, B always backs out, no trap.
+  6. Touch spacing and reach (should): 8 px or more between adjacent targets; the main action in thumb reach and clear
+     of the thumbstick and jump button.
+  7. Coexistence (should): no overlap with Roblox's topbar, chat or purchase prompt, or the house pills and toasts;
+     toast placement while open and the movement rule while open are written down.
+  8. Motion and timing (should): a motion table for every state change (100 to 250 ms, no size jump without a tween,
+     the delay before a pending state shows, toast time, a reduced-motion line).
+  9. Performance budget (should at design, must at stage 4): live ViewportFrames and looping rigs per view under a
+     stated cap per device; lists build only the rows in view; no frame drop on a phone.
+  10. Steps per task (should): the top tasks (buy, gift, equip) in 5 or fewer taps and 12 or fewer gamepad presses.
+  11. One word per thing (should): one term per concept across the screen and the house panels; labels two words or
+      fewer.
+  12. Density (nice): about half a typical list in view, or a sort or filter. Also nice: sound and haptic feedback per
+      action, and remembering the last tab, slot and scroll place between opens.
 - Exit: overall A- with nothing blocking, or 4 rounds. The judge stays in the loop until then; neither hands back early.
 - The director publishes the canvas as a private Artifact and asks the user only what the loop left for them (layout
   choices, palette questions). Answers go into the brief before stage 3.

@@ -9,6 +9,7 @@
 --                                   and PassOrder), say }
 --   access.read(player) -> Read?    the profile's read, nil while it has none; callers read once and pass it on
 --   access.may(player, chip) -> boolean   whether the player may take the chip: a free role, or a usable one
+--   access.mayRole(player, role) -> boolean   the same for a roster role (DeckHooks.may: a DJ who may not earns nothing)
 --   access.locks(read, chips) -> ({ [chipId]: lockKey }, { WorkLocks.Row })   the chips locked for the player and the UNLOCK
 --                                   rows that cover them (WorkLocks)
 --   access.rankWord(read, role) -> string?   the rank word for the ON SHIFT pill ("SENIOR"), nil for NEW or no profile
@@ -32,6 +33,7 @@ export type Ctx = { api: Api, kit: Kit, say: (reason: string, message: string) -
 export type Access = {
 	read: (player: Player) -> Read?,
 	may: (player: Player, chip: Chip) -> boolean,
+	mayRole: (player: Player, role: string) -> boolean,
 	locks: (read: Read?, chips: { Chip }) -> ({ [string]: string }, { WorkLocks.Row }),
 	rankWord: (read: Read?, role: string) -> string?,
 	piping: (read: Read?, role: string) -> string?,
@@ -58,20 +60,27 @@ function WorkAccess.new(ctx: Ctx): Access
 	function access.read(player: Player): Read?
 		return ctx.api.read(player)
 	end
-	function access.may(player: Player, chip: Chip): boolean
-		local role = chip.role
-		if role == nil or locks.keyOf(role) == nil then
+	function access.mayRole(player: Player, role: string): boolean
+		if locks.keyOf(role) == nil then
 			return true
 		end
 		local read = access.read(player)
 		if read == nil then
 			ctx.say(
 				"may:" .. player.Name,
-				"DalbitWork.WorkAccess: " .. player.Name .. " has no profile yet, so " .. chip.id .. " stays locked"
+				"DalbitWork.WorkAccess: "
+					.. player.Name
+					.. " has no profile yet, so the role "
+					.. role
+					.. " stays locked"
 			)
 			return false
 		end
 		return table.find(read.roles, role) ~= nil
+	end
+	function access.may(player: Player, chip: Chip): boolean
+		local role = chip.role
+		return role == nil or access.mayRole(player, role)
 	end
 	function access.locks(read: Read?, chips: { Chip }): ({ [string]: string }, { WorkLocks.Row })
 		local locked = WorkLocks.chipLocks(chips, locks.keyOf, usableSet(read))

@@ -319,6 +319,71 @@ test("the ECLIPSE deck is a seat chip: kept whole with its role, OPEN until held
 	eq(WorkRules.state(book, seat), WorkNames.State.Open, "open again")
 end)
 
+test("the line chip: the hall's alone; Line while claimed, whatever its shifts; back as it was after", function()
+	-- catches a line chip on ECLIPSE's deck, a chip the claim leaves OPEN or FULL, or a claim that outlives its end
+	local lineChips = {}
+	for _, chip in chips do
+		if chip.line == true then
+			table.insert(lineChips, chip.id)
+		end
+	end
+	eq(#lineChips, 1, "one line chip")
+	eq(lineChips[1], "HallDj", "the hall's")
+	local book = WorkRules.new()
+	local hall, cook = chipOf(chips, "HallDj"), chipOf(chips, "Cook")
+	assert(WorkRules.clockIn(book, "p1", hall, "HallDj", 0, AT))
+	eq(WorkRules.state(book, hall), WorkNames.State.Full, "FULL while held, unclaimed")
+	WorkRules.lineHeld(book, chips, true)
+	eq(WorkRules.state(book, hall), WorkNames.State.Line, "Line while claimed, held or not")
+	eq(WorkRules.state(book, cook), WorkNames.State.Open, "other chips untouched")
+	for _, row in WorkRules.view(book, chips, "p2", true).chips do
+		if row.id == hall.id then
+			eq(row.state, WorkNames.State.Line, "the panel's view reads Line")
+		end
+	end
+	WorkRules.lineHeld(book, chips, false)
+	eq(WorkRules.state(book, hall), WorkNames.State.Full, "FULL again once unclaimed")
+	eq(next(book.line), nil, "nothing left in the line set")
+	eq(W.JoinLine, W.Client.JoinLine, "the chip's word reaches the HUD")
+end)
+
+test("seat: a DJ seat books beside a held name, never twice for a player, with seat set", function()
+	-- catches a second DJ refused FULL on the one-name chip, or a player booked on two shifts
+	local book = WorkRules.new()
+	local hall = chipOf(chips, "HallDj")
+	local first = WorkRules.seat(book, "p1", hall, "HallDj", 0, AT)
+	assert(first ~= nil and first.seat == true and first.role == WorkNames.Role.Dj, "the first DJ seated as a Dj")
+	local again, why = WorkRules.seat(book, "p2", hall, "HallDj", 0, AT)
+	eq(again, nil, "the same name twice")
+	eq(why, WorkNames.Refusal.Full)
+	local name = string.format(WorkNames.SeatName, hall.id, 2)
+	assert(WorkRules.seat(book, "p2", hall, name, 0, AT) ~= nil, "the second DJ under a seat name")
+	local _, twice = WorkRules.seat(book, "p2", hall, string.format(WorkNames.SeatName, hall.id, 3), 0, AT)
+	eq(twice, WorkNames.Refusal.Shift, "one shift a player")
+	local ended = WorkRules.clockOut(book, "p2")
+	eq(if ended ~= nil then ended.name else nil, name, "clockOut ends the seat")
+end)
+
+test("heir: the NPC a leaving DJ stepped aside stays aside for a seat still on the chip; back when none is", function()
+	-- catches the NPC DJ walking back into the booth at a back-to-back handover, or kept off with no player there
+	local book = WorkRules.new()
+	local hall = chipOf(chips, "HallDj")
+	local seatB = string.format(WorkNames.SeatName, hall.id, 2)
+	assert(WorkRules.seat(book, "pA", hall, "HallDj", 0, AT), "A stepped the NPC aside")
+	assert(WorkRules.seat(book, "pB", hall, seatB, 0, AT), "B beside")
+	local b = WorkRules.clockOut(book, "pB")
+	assert(b ~= nil, "B ends first")
+	eq(WorkRules.heir(book, hall, b), nil, "B held no NPC: nothing to hand over")
+	assert(WorkRules.seat(book, "pB", hall, seatB, 0, AT), "B again")
+	local a = WorkRules.clockOut(book, "pA")
+	assert(a ~= nil, "A ends")
+	eq(WorkRules.heir(book, hall, a), "pB", "B takes the NPC's place")
+	local last = WorkRules.clockOut(book, "pB")
+	assert(last ~= nil, "B ends")
+	last.name = "HallDj" -- as WorkShifts renames the heir's shift
+	eq(WorkRules.heir(book, hall, last), nil, "the last DJ gone: the NPC goes back")
+end)
+
 test("CROSSFADE is the hall deck's alone: ECLIPSE's seat chip has none", function()
 	for _, chip in W.Chips do
 		if chip.fade == true then

@@ -45,6 +45,10 @@
 --   DeckRules.hypeZone(name, prefix, zones) -- the zone a SoundSync attribute name is HYPE for (prefix .. zone, the zone one
 --                                           -- of zones), else nil: the cheer plays to that zone only
 --   DeckRules.shake(age, seconds)           -- HYPE's shake envelope, 1 at the press easing to 0 at `seconds`
+--   DeckRules.handed(line, claimed)         -- whether a deck is the DJ line's: the line chip's (WorkConfig.Chips' line)
+--                                           -- while the hall is claimed (DeckHooks.claimHall)
+--   DeckRules.handedRefuses(handed, verb, keep) -- whether a handed deck refuses verb: every verb but keep (HYPE, which
+--                                           -- the mixer fires through DeckHooks.hype); a deck not handed refuses none
 -- Types: Deck, Music, View.
 local DeckRules = {}
 
@@ -285,6 +289,14 @@ end
 function DeckRules.shake(age: number, seconds: number): number
 	local left = 1 - math.clamp(age / seconds, 0, 1)
 	return left * left
+end
+
+function DeckRules.handed(line: boolean, claimed: boolean): boolean
+	return line and claimed
+end
+
+function DeckRules.handedRefuses(handed: boolean, verb: string, keep: string): boolean
+	return handed and verb ~= keep
 end
 
 return DeckRules

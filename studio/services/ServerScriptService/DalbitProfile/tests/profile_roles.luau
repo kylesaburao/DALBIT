@@ -260,6 +260,34 @@ test("UnlockRole is refused for STAFF with a warning and no toast, and records n
 	eq(#said, warned + 1, "warned")
 end)
 
+test(
+	"a ClockOut's reason: Completed pays SHIFT at any length, Forfeit pays none quietly, an unknown one is warned",
+	function()
+		-- catches the reason dropped on the event (item 78's SHIFT held to the bar, a forfeit paid), a forfeit warned as a
+		-- fault, or an unknown reason that leaves the shift open
+		local Why = WorkNames.ClockOutWhy
+		local before, saved = view().balance, view().shifts.Dj or 0
+		roles.handle(start, player, Shift.ClockIn, "Dj")
+		clock += 60
+		roles.handle(start, player, Shift.ClockOut, Why.Completed)
+		eq(view().shifts.Dj, saved + 1, "a minute with no jobs, completed: a saved Dj shift")
+		eq(view().balance >= before + K.Earn.Shift, true, "SHIFT paid")
+		local warned = #said
+		roles.handle(start, player, Shift.ClockIn, "Dj")
+		for _ = 1, 3 do
+			roles.handle(start, player, Shift.Job, nil)
+		end
+		clock += 15 * 60
+		roles.handle(start, player, Shift.ClockOut, Why.Forfeit)
+		eq(view().shifts.Dj, saved + 1, "a forfeit saves no shift")
+		eq(#said, warned, "a forfeit is the rules working, not warned")
+		roles.handle(start, player, Shift.ClockIn, "Dj")
+		roles.handle(start, player, Shift.ClockOut, "Strange")
+		eq(#said > warned, true, "an unknown reason is warned")
+		eq(state.session.memory.shift, nil, "and still ends the shift")
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("tests failed: " .. table.concat(failed, "; "))
