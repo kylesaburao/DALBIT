@@ -71,6 +71,10 @@ section's sibling build, trial diff, graft and gates as one short call from a ge
 verdict); `places.sh move` ending with the script-to-disk size and duplicate check; a generated expected-diff list from the
 live build stamps; a fixed console error gate for Play runs; and a `status` command from git, jobs and places instead of
 status messages. Built now (the user): project hooks that block rule violations, and `land.sh` for builders.
+Also queued (2026-11-11, from today's landing jam; for b4, in Rust): **landings judge a red suite against main**: a suite
+that fails on the branch also runs (or is read from mjob's cached result) on the branch's origin/main base; failing on
+both, it is main's known red and doesn't stop the landing (it's listed); failing only on the branch, it stops. Until it
+exists, branches whose listed suites are red on main come to the director to land by hand.
 Also queued (the user, 2026-11-11, after brief 60): **narrower test selection**: which_suites.py reads which Kit
 section (and which plan page) a change touches, so a Kit.Sound edit runs the sound and club suites, not seoul_plan_check
 (a one-line MusicDj change ran the whole Seoul plan suite); and **the computed-result cache** (`docs/ops/rules.md`
