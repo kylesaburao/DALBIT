@@ -25,3 +25,5 @@
 {"id":"b4:25","writer":"b4","seq":25,"t":"2026-11-11T22:59:40.121Z","task":"b4:gate-switch","kind":"done","result":"pass","sha":"be620d8d4"}
 {"id":"b4:26","writer":"b4","seq":26,"t":"2026-11-11T22:59:40.139Z","task":"b4:gate-switch","kind":"note","text":"step 4/4 continues as b4:gate-delete"}
 {"id":"b4:27","writer":"b4","seq":27,"t":"2026-11-11T23:00:14.176Z","task":"b4:gate-delete","kind":"step","stage":"start","n":1,"total":7}
+{"id":"b4:28","writer":"b4","seq":28,"t":"2026-11-11T23:00:18.807Z","task":"b4:gate-delete","kind":"step","stage":"script","n":2,"total":7}
+{"id":"b4:29","writer":"b4","seq":29,"t":"2026-11-11T23:00:32.793Z","task":"b4:gate-delete","kind":"step","stage":"stopped","n":2,"total":7}
