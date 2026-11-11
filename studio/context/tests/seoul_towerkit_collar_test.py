@@ -43,12 +43,27 @@ F_FIELD = {name: k for k, name in enumerate(SR.FIELDS[SR.KEY_PARTS])}
 COMPONENT_COL = SR.FIELDS[SR.KEY_META].index("component")
 
 
-def build(holes=()):
+def build(holes=(), openings=(), wraps=()):
     rows = SR.RowWriter()
     parent = rows.model(PREFIX, stream=SR.STREAM_PERSISTENT)
     sink = SK.Sink(rows, TR.HouseIds(), parent, PREFIX, SR.STREAM_PERSISTENT)
     shape = F.chamfered((0.0, 0.0), SIZE_W, SIZE_D, CHAMFER, 0.0)
-    return rows, sink, shape.points, C.collar(sink, shape.points, Z0, Z1, holes=holes)
+    return rows, sink, shape.points, C.collar(sink, shape.points, Z0, Z1, holes=holes, openings=openings, wraps=wraps)
+
+
+def fin_wrap(shaft):
+    """A fin's footprint on the shaft's edge 0 (its middle): three drum pitches wide, standing two collars out of the
+    face and reaching a collar into the shaft."""
+    a, b = shaft[0], shaft[1]
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    nrm = F.edge_normal(a, b)
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    half = 3 * C.PIER_PITCH / 2
+
+    def at(s, d):
+        return (mid[0] + u[0] * s + nrm[0] * d, mid[1] + u[1] * s + nrm[1] * d)
+    return (at(-half, 2 * V.COLLAR_PROUD), at(-half, -V.COLLAR_PROUD), at(half, -V.COLLAR_PROUD),
+            at(half, 2 * V.COLLAR_PROUD))[::-1]
 
 
 ROWS, SINK, SHAFT, OUT = build()
@@ -102,6 +117,9 @@ def near(a, b, tol):
 
 
 SOLIDS = [Solid(ROWS, i) for i in OUT.parts]
+WRAP = fin_wrap(SHAFT)
+W_ROWS, _, _, W_OUT = build(wraps=(WRAP,))
+W_SOLIDS = [Solid(W_ROWS, i) for i in W_OUT.parts]
 
 
 # ---------------------------------------------------------------------------------------------------- checks
@@ -141,26 +159,79 @@ def check_faces():
     return ok, f"piers reach the outer face on every edge and nowhere past it (proud {proud:.2e})"
 
 
-def check_top():
+def seg_dist(p, a, b):
+    d = (b[0] - a[0], b[1] - a[1])
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2)))
+    return math.dist(p, (a[0] + d[0] * t, a[1] + d[1] * t))
+
+
+def inside(p, poly, tol):
+    """Whether p lies inside poly (any simple polygon) or within tol of its boundary."""
+    n = len(poly)
+    if min(seg_dist(p, poly[i], poly[(i + 1) % n]) for i in range(n)) <= tol:
+        return True
+    hit = False
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+            hit = not hit
+    return hit
+
+
+def check_wrap_outline():
+    """Catches a wrapped collar's outer line that isn't the union of the shaft's and the fin's offsets: every edge
+    COLLAR_PROUD from the nearer of the two at its middle, no point nearer than that, and the fin's two inside
+    corners kept."""
+    sources = (SHAFT, WRAP)
+    out = W_OUT.outline
+    n = len(out)
+
+    def dist(p):
+        return min(0.0 if inside(p, src, 0) else min(seg_dist(p, src[i], src[(i + 1) % len(src)])
+                                                      for i in range(len(src))) for src in sources)
+    mids = [dist(((out[i][0] + out[(i + 1) % n][0]) / 2, (out[i][1] + out[(i + 1) % n][1]) / 2)) for i in range(n)]
+    near_pts = min(dist(p) for p in out)
+    reflex = sum(1 for i in range(n) if F.signed_area((out[i - 1], out[i], out[(i + 1) % n])) < 0)
+    ok = all(abs(m - V.COLLAR_PROUD) < TOL for m in mids) and near_pts >= V.COLLAR_PROUD - TOL and reflex == 2
+    return ok, f"wrapped outline: {n} edges at COLLAR_PROUD from the shaft or fin, {reflex} inside corners"
+
+
+def check_ring(solids, sources, outer, label):
+    """Catches collar stone (piers, deck, corner columns) outside the outer line or inside the shaft or a wrap."""
+    stray = 0
+    for s in solids:
+        if s.component not in (C.COMPONENT_PIER, C.COMPONENT_DECK):
+            continue
+        for p in s.corners:
+            q = (p[0], p[1])
+            deep = any(inside(q, src, 0) and min(seg_dist(q, src[i], src[(i + 1) % len(src)])
+                                                 for i in range(len(src))) > TOUCH for src in sources)
+            if deep or not inside(q, outer, TOUCH):
+                stray += 1
+    return stray == 0, f"{label}: piers and deck within the collar's ring ({stray} corners stray)"
+
+
+def check_top(solids, outline, label):
     """Catches a deck that isn't flat at z1, or anything standing on the walkable top along a run (the terrace's
-    COLLAR_PROUD), sampled at each edge's middle from the outer face to the shaft."""
-    deck = [s for s in SOLIDS if s.component == C.COMPONENT_DECK]
+    COLLAR_PROUD), sampled at each edge's middle from the outer face to the stone behind."""
+    deck = [s for s in solids if s.component == C.COMPONENT_DECK]
     tops = {round(s.hi[2], 6) for s in deck}
     head = Z1 - V.BAND_H
     bottoms = {round(s.lo[2], 6) for s in deck}
-    n = len(OUT.outline)
+    n = len(outline)
     blocked = 0
     for i in range(n):
-        a, b = OUT.outline[i], OUT.outline[(i + 1) % n]
+        a, b = outline[i], outline[(i + 1) % n]
         nrm = F.edge_normal(a, b)
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         for k in range(1, 10):
             d = V.COLLAR_PROUD * k / 10
             col = box_solid((mid[0] - nrm[0] * d, mid[1] - nrm[1] * d, Z1 + V.BAND_H / 2 + TOUCH),
                             ((1, 0, 0), (0, 1, 0), (0, 0, 1)), (TOUCH, TOUCH, V.BAND_H / 2))
-            blocked += sum(1 for s in SOLIDS if near(s, col, 0) and gap(s, col) < -TOL)
+            blocked += sum(1 for s in solids if near(s, col, 0) and gap(s, col) < -TOL)
     ok = tops == {round(Z1, 6)} and bottoms == {round(head, 6)} and blocked == 0
-    return ok, f"deck flat at z1 {Z1:.3f} from {head:.3f}; walkable width {V.COLLAR_PROUD} clear ({blocked} blocked)"
+    return ok, (f"{label}: deck flat at z1 {Z1:.3f} from {head:.3f}; walkable width {V.COLLAR_PROUD} clear "
+                f"({blocked} blocked)")
 
 
 def check_floating(solids):
@@ -178,7 +249,8 @@ def check_floating(solids):
     loose = [s.index for s in solids if s.finish != V.STONE
              and not any(near(s, t, TOUCH) and gap(s, t) <= TOUCH for t in tied)]
     ok = len(grounded) == len(stone) and loose == []
-    return ok, f"stone tied to the street ({len(grounded)} of {len(stone)}), every other part on it ({len(loose)} loose)"
+    return ok, (f"stone tied to the street ({len(grounded)} of {len(stone)}), every other part on it "
+                f"({len(loose)} loose)")
 
 
 def check_x_planes():
@@ -232,6 +304,28 @@ def check_holes():
     return ok, f"holes open ({inside} parts inside), {surround} surround bars, {floating}"
 
 
+def check_openings():
+    """Catches an opening left with parts inside, given a bronze surround (it is a plain gap), or leaving what it
+    displaces floating: a door on edge 4 standing on the street, and one high on the wrapped fin's face."""
+    head = Z1 - V.BAND_H
+    a, b = OUT.outline[4], OUT.outline[5]
+    u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
+    s_mid = math.dist(a, b) / 2
+    w = C.PIER_PITCH
+
+    def on(s):
+        return (a[0] + u[0] * s, a[1] + u[1] * s)
+    door = (on(s_mid + w / 2), on(s_mid - w / 2), Z0, head / 2)
+    rows, _, _, out = build(openings=(door,))
+    solids = [Solid(rows, i) for i in out.parts]
+    box = hole_box(4, s_mid, w, Z0, head / 2)
+    inside_n = sum(1 for s in solids if near(s, box, 0) and gap(s, box) < -TOL)
+    surround = sum(1 for s in solids if s.component == C.COMPONENT_SURROUND)
+    floating_ok, floating = check_floating(solids)
+    ok = inside_n == 0 and surround == 0 and floating_ok
+    return ok, f"a door open ({inside_n} parts inside), {surround} surround bars, {floating}"
+
+
 def check_bad_holes():
     """Catches a hole into the head or across a corner pier accepted instead of refused with its reason."""
     a, b = OUT.outline[0], OUT.outline[1]
@@ -267,8 +361,12 @@ def lip_report():
 
 
 def main():
-    results = [check_rhythm(), check_outline(), check_faces(), check_top(), check_floating(SOLIDS), check_x_planes(),
-               check_holes(), check_bad_holes(), check_eave_line()]
+    results = [check_rhythm(), check_outline(), check_faces(), check_top(SOLIDS, OUT.outline, "plain"),
+               check_floating(SOLIDS), check_x_planes(), check_holes(), check_openings(), check_bad_holes(),
+               check_eave_line(), check_wrap_outline(),
+               check_ring(SOLIDS, (SHAFT,), OUT.outline, "plain"),
+               check_ring(W_SOLIDS, (SHAFT, WRAP), W_OUT.outline, "wrapped"),
+               check_top(W_SOLIDS, W_OUT.outline, "wrapped"), check_floating(W_SOLIDS)]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
