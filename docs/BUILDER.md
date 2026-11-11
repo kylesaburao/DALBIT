@@ -51,7 +51,15 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      (`/private/tmp/moonlight-hold.json`: the held suites, who set it, why, since when). While it exists, `run_suites.py`,
      `land.sh` and `which_suites.py` expand each run's suites through their closures and refuse to start any held
      one (land.sh stops before step 3, printing the hold), and `seoul_plan.py` refuses a full run unless it is the
-     regeneration the hold names. Until b4's change lands, the director's message is the hold.
+     regeneration the hold names. Until b4's change lands, the director's message is the hold. **Landing during a hold** (the user via gameplay, 2026-11-11: "why is
+     gameplay held when none of it needs a place rebuild"): a branch whose diff touches no Kit file (`Kit.luau`,
+     `KitPalette.luau`, the Kit modules), no `Plan.luau`, nothing under `studio/context/` or `studio/build/`, and no show
+     data or numerics input lands beside the regeneration on its own direct suites plus the gate, skipping the held suites
+     that `which_suites.py` adds; the landing message says so. A branch that touches a Kit file needs
+     `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear, with its direct suites and
+     `prepared_freshness` but no `seoul_*` suite unless it touches what the Seoul generators read. Until `land.sh`
+     takes this from the hold file, such a landing is done by hand: rebase, the gate, `run_suites.py --only` on the
+     direct suites, fast-forward push.
   4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids. **A stop takes the whole tree** (2026-11-11: TERM to
      two landings and a suite run left their `seoul_plan_check` pool workers running as orphans beside a delivery
      regeneration): `land.sh`, `run_suites.py` and `seoul_plan_check.py` trap TERM and INT, end their own process group
