@@ -463,6 +463,11 @@ just built to `which_suites-trees/<checkout path>/which_suites` and runs that li
 swap the binary between the build and the run. A warm build is a no-op check, about 0.16 s; a cold one builds the
 crate and its dependencies (about 20 s).
 
+**Until the build scripts read their folder at run time** (b4's suites fix, the user's gate diff): a build that fails
+with `Io { op: "list", path: "<removed worktree>/tools/rs/<crate>/src" }` is a build script compiled in a worktree
+since removed. Run `CARGO_TARGET_DIR=/private/tmp/moonlight-rs-target cargo clean --release -p <crate>`, then rebuild
+from the main checkout (which is never removed). Delete this paragraph with the fix.
+
 A Kit change whose every changed line is a value in a named section (`Block.Key`) runs only its own suites, the
 sections' kit-field readers, `prepared_freshness` and the gate (docs/BUILDER.md "Heavy runs" item 3a): the wide Kit
 set and the Seoul suites join only when a touched section, or one Kit computes from it, is read by a Seoul generator,
