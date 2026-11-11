@@ -40,8 +40,9 @@ train at the step it names, before turn a. The turn e fallback is my call, for t
    display anchors and taller vitrines), whose change rides this regeneration; its own regenerated `.luau` is not taken.
 5. The movement-data procedure (`docs/detail-notes/45-precomputed-shows/README.md`): `generate_numerics.py --plain`,
    then `--check --plain` PASS. The tower-ring runs go from 9 to 3; the new tower roles are eave_line and chamfer_line.
-6. The code-quality gate, once, in the background with a log. No full suite: a failing suite outside the plan checks
-   goes on the second-pass list.
+6. No code-quality gate before the merge (the user, 2026-11-11: "drop b2 code quality gate for pass 2"); it runs on
+   the train's files in the second pass. No full suite: a failing suite outside the plan checks goes on the second-pass
+   list.
 7. Fill the numbers:
    - **The chunk diff:** `python3 studio/context/seoul_plan_diff.py ed27c03b <train> --chunks > <scratch>/plan-diff.txt`.
      For Site and Below, use their own live commits as the old sha (`--section Site` or `--section Below`).
@@ -182,6 +183,8 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   name, plate bounds, the rig_envelopes loop; split seoul_roof_deck.py (1,304 lines) and seoul_roof_checks.py (1,103);
   a rib fill standing 0.1045 over S under a deck board against RIB_RISE 0.005, which no check catches; the geom corner
   bridge could fire at many points on a future concave tower face.
+- **The code-quality gate on the train's files** (the user dropped it for this delivery): any count the train raised is
+  fixed in code, never rebaselined upward.
 - **Failing suites carried (the user: ship on essentials):** facade_recess (old cases), crown, lines, sky_floor, raft,
   loft (ROAD_ROOM 7.52 against 7.7), gust_interior (a TypeError in seoul_stadium_wall_forks_tie.face_shoe from GI.tie_shoes: one outline where a list is expected), and any suite the train's regeneration leaves red outside the plan checks (listed
   here at the merge).
