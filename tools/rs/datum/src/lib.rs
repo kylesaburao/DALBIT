@@ -36,7 +36,7 @@ mod extents;
 pub mod flat;
 mod items;
 mod plan;
-pub mod pymath;
+pub use geom::pymath;
 mod scalars;
 mod shapes;
 mod source;

@@ -1,10 +1,10 @@
 //! cut_linear: kept and dropped pieces by hand for box and prism keep-outs, flush contact within the tolerance isn't a
-//! cut, turned members, and the curved kinds cut conservatively.
+//! cut, turned members, and the curved kinds cut conservatively (a ball the same prepared).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use geom::cut::{CROSS_TOL_SHARE, cut_linear};
+use geom::cut::{CROSS_TOL_SHARE, cut_linear, cut_linear_prepared};
 use geom::solid::{Ball, Block, CYLINDER_FACETS, Cylinder, Prism};
-use geom::{Frame, GeomError, RowAngles, Solid, Vec2, Vec3};
+use geom::{Frame, GeomError, Prepared, RowAngles, Solid, Vec2, Vec3};
 
 const EPS: f64 = 1e-9;
 const TOL: f64 = 1e-3;
@@ -158,11 +158,13 @@ fn curved_keep_outs_cut_conservatively() {
         "{lo} {hi}"
     );
     let ball = Solid::Ball(Ball::new(Vec3::new(3.0, 0.0, 0.0), 0.5).unwrap());
+    let prepared = Prepared::new(&ball).unwrap();
     let cut = cut_linear(&board(), &[ball], 0.1, TOL).unwrap();
     assert!(
         same(&cut.removed, &[(2.5, 3.5)]),
         "a ball by its bounding cube: {cut:?}"
     );
+    assert_eq!(cut_linear_prepared(&board(), &[&prepared], 0.1, TOL).unwrap(), cut);
 }
 
 #[test]

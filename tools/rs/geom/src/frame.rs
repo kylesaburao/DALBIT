@@ -16,6 +16,7 @@
 
 use crate::error::{GeomError, Result};
 use crate::mat3::Mat3;
+use crate::pymath::{degrees, hypot};
 use crate::vec::Vec3;
 
 /// Below this, a frame's local `u` axis has no plan direction (a plumb axis): [`Frame::row_angles`] gives yaw 0 and
@@ -115,17 +116,17 @@ impl Frame {
     /// `|b - a|` (the member's `sx`); an error when `a` and `b` are the same point.
     pub fn from_member(a: Vec3, b: Vec3) -> Result<(Self, f64)> {
         let d = b - a;
-        let run = d.x.hypot(d.y);
-        let length = run.hypot(d.z);
+        let run = hypot(d.x, d.y);
+        let length = hypot(run, d.z);
         if !(length > 0.0 && length.is_finite()) {
             return Err(GeomError::ZeroLength {
                 what: "Frame::from_member",
             });
         }
-        let yaw = if run > 0.0 { d.y.atan2(d.x).to_degrees() } else { 0.0 };
+        let yaw = if run > 0.0 { degrees(d.y.atan2(d.x)) } else { 0.0 };
         let angles = RowAngles {
             yaw,
-            pitch: d.z.atan2(run).to_degrees(),
+            pitch: degrees(d.z.atan2(run)),
             roll: 0.0,
         };
         Ok((Self::from_row(a.lerp(b, 0.5), angles), length))

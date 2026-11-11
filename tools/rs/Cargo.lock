@@ -116,6 +116,7 @@ name = "datum"
 version = "0.1.0"
 dependencies = [
  "cache",
+ "geom",
  "graph",
  "kit",
  "serde",
@@ -403,6 +404,7 @@ name = "seoul-core"
 version = "0.1.0"
 dependencies = [
  "cache",
+ "datum",
  "geom",
  "graph",
  "kit",

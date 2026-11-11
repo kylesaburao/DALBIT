@@ -3,8 +3,9 @@
 //!
 //! - [`archive`]: the archive (`seoul_plan.load_archive`): typed objects with their source lines, scene.json's
 //!   constants, scene_index.json, lookups by id, role and group.
-//! - [`pyconst`] and [`frames`]: `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z read from its text, ROOT_XY, and
-//!   `Ctx`'s helpers (xy, z, studs, yaw, outline, bounds, beam, box) as pure functions.
+//! - [`frames`]: `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from their one owner, the `datum` crate (with
+//!   datum's source fingerprints), ROOT_XY, and `Ctx`'s helpers (xy, z, studs, yaw, outline, bounds, beam, box) as pure
+//!   functions.
 //! - [`rows`]: the row model of `seoul_rows.py`, element-local, on the lattice, with its writer.
 //! - [`element`]: [`ElementId`] and [`ElementRows`].
 //! - [`assemble`]: page assembly: the global numbering in element-id order, the section table in the Python's key
@@ -21,7 +22,6 @@ pub mod decode;
 pub mod element;
 pub mod error;
 pub mod frames;
-pub mod pyconst;
 pub mod rows;
 pub mod tolerance;
 

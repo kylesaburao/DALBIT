@@ -6,6 +6,7 @@
 //! The cuts take `min_piece`, the narrowest piece they keep ([`crate::eps::MIN_PIECE`] is the site's).
 
 use geom::Vec2;
+use geom::pymath::{hypot, radians};
 
 use crate::convex::{edges, overlap};
 use crate::eps::AXIS_EPS;
@@ -45,7 +46,7 @@ impl Rect {
     /// The unit axes `(u, v)`.
     #[must_use]
     pub fn axes(&self) -> (Vec2, Vec2) {
-        let a = self.yaw.to_radians();
+        let a = radians(self.yaw);
         let u = Vec2::new(a.cos(), a.sin());
         (u, u.perp())
     }
@@ -61,9 +62,7 @@ impl Rect {
     pub fn distance(&self, p: Vec2) -> f64 {
         let (u, v) = self.axes();
         let d = p - self.centre;
-        (d.dot(u).abs() - self.hu)
-            .max(0.0)
-            .hypot((d.dot(v).abs() - self.hv).max(0.0))
+        hypot((d.dot(u).abs() - self.hu).max(0.0), (d.dot(v).abs() - self.hv).max(0.0))
     }
 
     /// The rect halved across its longer side (`u` on a tie): the `-` half, then the `+` half (`halves` of

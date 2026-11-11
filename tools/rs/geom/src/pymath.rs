@@ -1,8 +1,11 @@
 //! CPython 3.9's `math` functions whose results the ported values depend on, computed the way CPython computes them
 //! so a value derived here has the Python value's bits: `radians` and `degrees` multiply by CPython's constants, and
-//! `hypot` is CPython 3.9's `vector_norm` (a compensated sum, not the C library's `hypot`). The rest (`sqrt`, `sin`,
-//! `cos`, `asin`, `pow`) are the C library's on both sides, so Rust's `f64` methods give the same bits; `x ** n` is
-//! `f64::powf`, never `powi`.
+//! `hypot` is CPython 3.9's `vector_norm` (a compensated sum, not the C library's `hypot`, whose bits differ from it on
+//! about 38% of random pairs). The rest (`sqrt`, `sin`, `cos`, `asin`, `atan2`, `pow`) are the C library's on
+//! both sides, so Rust's `f64` methods give the same bits; `x ** n` is `f64::powf`, never `powi`.
+//!
+//! Code ported from a Python function calls these where the Python calls `math.hypot`, `math.radians` or
+//! `math.degrees` ([`crate::Vec2::length`] is `hypot`); the `datum` crate re-exports this module.
 
 use std::f64::consts::PI;
 
