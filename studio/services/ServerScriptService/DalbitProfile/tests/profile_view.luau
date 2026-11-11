@@ -7,7 +7,10 @@ local ProfileView = require("../ProfileView")
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local err: any = nil
+	local ok = xpcall(fn, function(e: any)
+		err = e
+	end)
 	if ok then
 		passed += 1
 		print("PASS  " .. name)
@@ -36,6 +39,14 @@ local deps: ProfileView.Deps = {
 	},
 	R = {},
 	passKeys = { "Vip", "Dj", "Chef" },
+	multiplier = {
+		of = function(passes: { [string]: any }, staff: boolean): number
+			return if staff then 1 elseif passes.Vip ~= nil then 1.5 else 1
+		end,
+		scale = function(_kind: string, points: number): number
+			return points
+		end,
+	},
 }
 
 test(
@@ -57,6 +68,9 @@ test(
 		eq(captured.equipped[1].slot, "HAND", "equipped")
 		eq(captured.saving, true, "saving")
 		eq(captured.balance, 5, "balance")
+		eq(captured.multiplier, 1.5, "the play multiplier")
+		ProfileView.json(deps, v, true, false, true)
+		eq(captured.multiplier, 1, "STAFF earn none")
 	end
 )
 

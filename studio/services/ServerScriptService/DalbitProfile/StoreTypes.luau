@@ -15,14 +15,15 @@
 --              productId, purchased)) each returning a disconnect function, setReceiptHandler(cb(info) -> decision)
 --   Receipt    the receipt info Roblox passes: { PurchaseId, PlayerId, ProductId }
 --   Decision   the two answers to a receipt: { Granted, NotProcessedYet } (ProductPurchaseDecision's values)
---   Event      what notify is told: { kind = Item | Moon, item = id?, from = giver's name?, moon = number? }
+--   Event      what notify is told: { kind = Item | Moon, item = id? (the premium item, or the pack's key), from = giver's
+--              name?, buyer = the gift buyer's UserId?, moon = number? }
 -- Owner: the profile server's store. Offline test: none (types only).
 -- ModuleScript at ServerScriptService.DalbitProfile.StoreTypes. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/StoreTypes.luau.
 local StoreTypes = {}
 
 export type Live = { session: any, view: () -> any }
-export type Event = { kind: string, item: string?, from: string?, moon: number? }
+export type Event = { kind: string, item: string?, from: string?, buyer: number?, moon: number? }
 export type Sessions = {
 	live: (userId: number) -> Live?,
 	player: (userId: number) -> any,

@@ -1,0 +1,133 @@
+--!strict
+-- ProfileApi: the profile's owner API for the other server systems (the roles slice, the title and quest systems): what
+-- the profile publishes and the grants and saved data it takes. Require it from ServerScriptService.DalbitProfile. The
+-- profile server binds the working side at start (ProfileApiRuntime); a call before that, or for a player without a
+-- loaded profile here, warns and gives false or nil.
+--
+--   Signals (ProfileSignal; connect with :Connect and keep the connection)
+--     ProfileApi.granted    (player, Grant)   after every grant lands in the session ledger, its points final (after
+--                           the play multiplier); Grant (ProfileGrant): { kind, points, id, area?, role?, rank?, star?,
+--                           item?, tableKey?, count? }. Kinds are ProfileApi.Kind: Meal, Toast, Job, Shift, Visit,
+--                           Daily, Celeb, Card, Umbra, Chef, Spill, Fixed, Play, Buy, Gift, GiftReceived, Refund, Pack,
+--                           Premium and Title fire as grants land. Enter (points 0, area) fires on every entry to an
+--                           area, not only the once-ever Visit. Order, Rank and Team are declared and not fired yet:
+--                           the profile has no hook on a tablet order (the food loop's events it hooks are the meal's
+--                           end, a spill, a toast and a card), Rank comes with the roles slice, Team grants arrive as
+--                           Play through grantPlay.
+--     ProfileApi.stat       (player, statName, delta)   on every stat bump (a counter a grant carries)
+--     ProfileApi.purchased  (player, itemId, currency, gift)   a shop item bought: currency ProfileApi.Currency.Moon or
+--                           Robux; gift true when the buyer paid for another player. For a Robux pack itemId is the pack
+--                           key; a gift bought with Robux fires for the buyer when they are in this server.
+--   Grants
+--     ProfileApi.grantFixed(player, id, points, word) -> boolean    points never multiplied; each id counts once; the
+--                           toast reads "+N MOON <word>"
+--     ProfileApi.grantPlay(player, id, points, word) -> boolean     as grantFixed, multiplied (VIP 1.5x, DOUBLE MOON 2x,
+--                           both 3x, STAFF none; rounded to the nearest whole, halves up)
+--     ProfileApi.grantTitle(player, titleId) -> boolean             an earned Catalogue title, owned from then on
+--   Saved sections
+--     ProfileApi.section(player, name) -> { [string]: any }?        the section's saved table (a copy), nil when none
+--     ProfileApi.setSection(player, name, data) -> boolean          save a JSON-safe table; the last write in a session
+--                           wins per section; false for a bad name or value, or data equal to what is saved
+--   Reading
+--     ProfileApi.read(player) -> Read?   { nightsOut, album (star ids), titles (the title ids the player can use: owned,
+--                           earned, VIP's through the pass), roles (the roster roles usable: every role for now),
+--                           ranks ({} for now) }; nil without a loaded profile
+--   ProfileApi.bind(backend)             the profile server's, once at start
+-- Types: Grant, Read, Rank, Backend. Owner: the profile server. Offline test: tests/profile_api.luau.
+-- ModuleScript at ServerScriptService.DalbitProfile.ProfileApi. Mirror of
+-- studio/services/ServerScriptService/DalbitProfile/ProfileApi.luau.
+local ProfileGrant = require("./ProfileGrant")
+local ProfileKinds = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds")
+local ProfileSignal = require("./ProfileSignal")
+
+local ProfileApi = {}
+
+export type Grant = ProfileGrant.Grant
+export type Rank = { shifts: number, rank: string, nextAt: number? }
+export type Read = {
+	nightsOut: number,
+	album: { string },
+	titles: { string },
+	roles: { string },
+	ranks: { [string]: Rank },
+}
+export type Backend = {
+	grantFixed: (player: Player, id: string, points: number, word: string) -> boolean,
+	grantPlay: (player: Player, id: string, points: number, word: string) -> boolean,
+	grantTitle: (player: Player, titleId: string) -> boolean,
+	section: (player: Player, name: string) -> { [string]: any }?,
+	setSection: (player: Player, name: string, data: { [string]: any }) -> boolean,
+	read: (player: Player) -> Read?,
+}
+
+ProfileApi.Kind = ProfileKinds.Kind
+ProfileApi.Currency = table.freeze({ Moon = "Moon", Robux = "Robux" })
+
+ProfileApi.granted = ProfileSignal.new() :: ProfileSignal.Signal<Player, Grant>
+ProfileApi.stat = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, number>
+ProfileApi.purchased = ProfileSignal.new() :: ProfileSignal.Signal<Player, string, string, boolean>
+
+-- the working side, set once by the profile server (bind); until then every call warns
+local backend: Backend? = nil
+
+local function unbound(call: string)
+	warn("DalbitProfile: ProfileApi." .. call .. " before the profile server has started")
+end
+
+function ProfileApi.bind(b: Backend)
+	if backend ~= nil then
+		warn("DalbitProfile: ProfileApi.bind called twice; the first binding stays")
+		return
+	end
+	backend = b
+end
+
+function ProfileApi.grantFixed(player: Player, id: string, points: number, word: string): boolean
+	if backend == nil then
+		unbound("grantFixed")
+		return false
+	end
+	return backend.grantFixed(player, id, points, word)
+end
+
+function ProfileApi.grantPlay(player: Player, id: string, points: number, word: string): boolean
+	if backend == nil then
+		unbound("grantPlay")
+		return false
+	end
+	return backend.grantPlay(player, id, points, word)
+end
+
+function ProfileApi.grantTitle(player: Player, titleId: string): boolean
+	if backend == nil then
+		unbound("grantTitle")
+		return false
+	end
+	return backend.grantTitle(player, titleId)
+end
+
+function ProfileApi.section(player: Player, name: string): { [string]: any }?
+	if backend == nil then
+		unbound("section")
+		return nil
+	end
+	return backend.section(player, name)
+end
+
+function ProfileApi.setSection(player: Player, name: string, data: { [string]: any }): boolean
+	if backend == nil then
+		unbound("setSection")
+		return false
+	end
+	return backend.setSection(player, name, data)
+end
+
+function ProfileApi.read(player: Player): Read?
+	if backend == nil then
+		unbound("read")
+		return nil
+	end
+	return backend.read(player)
+end
+
+return table.freeze(ProfileApi)

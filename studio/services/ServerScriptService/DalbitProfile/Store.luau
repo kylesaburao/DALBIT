@@ -252,7 +252,7 @@ function Store.new(d: Deps): Store
 		if not recorded then
 			return grantBuyer(info, key, buyerP, product)
 		end
-		tell(intent.recipient, { kind = EVENT.Item, item = key, from = intent.from })
+		tell(intent.recipient, { kind = EVENT.Item, item = key, from = intent.from, buyer = buyerId })
 		-- the buyer's receipt and the intent cleared in one write: a replay finds the receipt
 		local marker = { kind = KIND.Receipt, id = receiptId(pid), fields = { receipt = pid, intentClear = product } }
 		return (writeEntries(buyerId, { marker }, pid))
@@ -291,7 +291,7 @@ function Store.new(d: Deps): Store
 			local fields = { receipt = pid, bought = cfg.Packs[product.key].Moon }
 			landed = writeEntries(buyerId, { { kind = KIND.Pack, id = receiptId(pid), fields = fields } }, pid)
 			if landed then
-				tell(buyerId, { kind = EVENT.Moon, moon = fields.bought })
+				tell(buyerId, { kind = EVENT.Moon, item = product.key, moon = fields.bought })
 			end
 		elseif product.kind == kinds.Moment then
 			local fields = { receipt = pid, owed = { kind = product.key, purchaseId = pid } }
