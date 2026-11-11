@@ -21,6 +21,7 @@ local RunService = game:GetService("RunService")
 local DeckRules = require("../DalbitWork/DeckRules")
 local WorkNames = require("../DalbitWork/WorkNames")
 local Scope = require("../DalbitShared/Scope")
+local DecksCheer = require("./DecksCheer")
 local DecksFx = require("./DecksFx")
 local HudInputs = require("./HudInputs")
 local HudNames = require("./HudNames")
@@ -42,6 +43,7 @@ local chipH: number = T.ChipHeight
 local LEFT = Enum.TextXAlignment.Left
 
 DecksFx.new(state, scope)
+DecksCheer.new(state, scope)
 
 local function deckWord(name: string): string
 	return T[PREFIX.Deck .. name]

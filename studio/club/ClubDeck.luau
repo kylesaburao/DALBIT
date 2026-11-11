@@ -17,6 +17,7 @@
 --   deck.release(userId) -> boolean        let go: true when this player held it
 --   deck.clear()                           the club takes it back (an event or a guest set needs the booth)
 --   deck.hype(now)                         HYPE at server time now
+--   deck.hypeAt() -> number?               the server time of the latest HYPE (the club answers it with a drop)
 -- Types: Access, Names, Deck.
 local ClubDeck = {}
 
@@ -34,6 +35,7 @@ export type Deck = {
 	release: (userId: number) -> boolean,
 	clear: () -> (),
 	hype: (now: number) -> (),
+	hypeAt: () -> number?,
 }
 
 function ClubDeck.new(names: Names, carrier: Access): Deck
@@ -77,7 +79,12 @@ function ClubDeck.new(names: Names, carrier: Access): Deck
 	local function hype(now: number)
 		carrier.set(A.HypeAt, now)
 	end
+	local function hypeAt(): number?
+		local at = carrier.get(A.HypeAt)
+		return if type(at) == "number" then at else nil
+	end
 	return {
+		hypeAt = hypeAt,
 		open = open,
 		setOpen = setOpen,
 		holder = holder,

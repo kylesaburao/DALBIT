@@ -18,6 +18,7 @@ local N = require("./ClubLifeNames")
 local State = require("./ClubLifeState")
 local Rules = require("./ClubLifeRules")
 local Booth = require("./ClubLifeBooth")
+local Music = require("./ClubLifeMusic")
 local Dj = require("./ClubLifeDj")
 local ClubDeck = require("./ClubDeck")
 
@@ -78,6 +79,20 @@ local function stepBack(S: S, hina: State.Npc)
 	S.deckWalking = false
 end
 
+-- a player DJ's HYPE brings the dancers' drop moment: the club's own drop signal, fired here (its owner), for the track
+-- playing at the place it has reached
+local function dropOnHype(S: S, deck: ClubDeck.Deck)
+	local at = deck.hypeAt()
+	if at == nil or at == S.deckHypeAt then
+		return
+	end
+	S.deckHypeAt = at
+	local p = Music.playing(S)
+	if p ~= nil then
+		S.dropSignal:Fire({ track = p.key, kind = D.ClubCues.KIND.drop, time = p.pos, peak = true })
+	end
+end
+
 local function reconcile(S: S, held: boolean)
 	if held == S.deckAside or S.deckWalking then
 		return
@@ -106,6 +121,7 @@ local function deckOf(S: S): ClubDeck.Deck
 		end,
 	})
 	S.deck = deck
+	S.deckHypeAt = deck.hypeAt() or 0 -- a HYPE before this club started is not answered
 	return deck
 end
 
@@ -121,6 +137,7 @@ function ClubLifeDeck.step(S: S): boolean
 			)
 		end
 	end
+	dropOnHype(S, deck)
 	local held = deck.held()
 	reconcile(S, held)
 	return held or S.deckAside or S.deckWalking

@@ -115,6 +115,8 @@ local WorkClientNames = table.freeze({
 		"Pads",
 		"PadSeconds",
 		"PadAttribute",
+		"HypeAttribute",
+		"HypeGap",
 		"FadeLeast",
 		"FadeMost",
 	}),

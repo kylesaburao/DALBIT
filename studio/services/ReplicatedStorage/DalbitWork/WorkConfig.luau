@@ -78,6 +78,7 @@ export type Decks = {
 	NextLead: number,
 	PadAttribute: string,
 	HypeAttribute: string,
+	HypeCheer: string?, -- the Kit.Sound.Assets key of the crowd's cheer on HYPE, nil for none
 	Fade: { Least: number, Most: number, Default: number },
 	Fx: { [string]: string | number },
 	Words: { [string]: string },
@@ -125,7 +126,7 @@ export type KitView = {
 	Display: { [string]: any },
 	DisplaySpacing: { string },
 	Settings: { Client: { ChangeGap: number, PanelWidth: number, RailHeight: number } },
-	Sound: { Sync: { PressLead: number }, Playlists: { [string]: { string } } },
+	Sound: { Sync: { PressLead: number }, Playlists: { [string]: { string } }, Assets: { [string]: unknown } },
 	Detail: { WASH_BPM: number },
 	Profile: { Client: { ToastSeconds: number, ServerGapShare: number } },
 	Atmosphere: { Banner: { Fade: number } },
@@ -496,6 +497,9 @@ local function decks(kit: KitView): Decks
 		-- CROSSFADE (decision 12, the user's 4 to 16 s; the hall deck only): the overlap of one track's end and the next's
 		-- start the DJ sets, and the one a DJ starts at
 		Fade = { Least = 4, Most = 16, Default = 8 },
+		-- the crowd's cheer on HYPE at both decks (an Effects sound through the deck zone's own emitters; in ECLIPSE it comes
+		-- with the dancers' drop moment and the shake): a Kit.Sound.Assets key, nil while the place has no such asset
+		HypeCheer = if kit.Sound.Assets.HypeCheer ~= nil then "HypeCheer" else nil,
 		PadAttribute = "DeckPad_",
 		HypeAttribute = "Hype_",
 		-- the pads' sounds on each client, laid on the zone's music: FILTER a low-pass sweep from FilterHigh (the
@@ -636,6 +640,9 @@ local function clientDecks(client: { [string]: ClientValue }, c: Config, kit: Ki
 	local D = c.Decks
 	client.Pads, client.PadSeconds, client.HypeGap = table.concat(D.Pads, ","), D.PadSeconds, D.HypeGap
 	client.ShakeSeconds, client.ShakeAmplitude = D.ShakeSeconds, D.ShakeAmplitude
+	if D.HypeCheer ~= nil then
+		client.HypeCheer = D.HypeCheer
+	end
 	client.FadeLeast, client.FadeMost = D.Fade.Least, D.Fade.Most
 	client.PadAttribute, client.HypeAttribute = D.PadAttribute, D.HypeAttribute
 	client.ReduceMotion = kit.ClubLife.Client.ReduceMotion

@@ -609,6 +609,9 @@ Kit.Sound.Assets = {
 	BarWalla = { id = 9112746607, name = "Bar Walla Los Angeles 1 (PSE)",
 		why = "HWA's walla: a small crowd at a bar with glass and ice, low so the talk stays a murmur",
 		volume = HWA_MUSIC * 3 / 7 },
+	-- the crowd's cheer on a player DJ's HYPE (WorkConfig.Decks.HypeCheer), an Effects sound: 3.8 s
+	HypeCheer = { id = 9120974708, name = "Wrestling Crowd 8 (SFX)",
+		why = "the crowd cheers when a player DJ hits HYPE, at both decks", volume = 0.6 },
 	MusicEclipse = { id = 132406979286759, name = "Modern Techno Instrumental Mix (DistroKid)",
 		why = "the club's set: the longest techno candidate, so the fewest repeats", volume = 0.8 },
 	MusicUmbra = { id = 92315202227466, name = "Blue Hour Jazz (DistroKid)", why = "low, close jazz in the speakeasy at dusk",
@@ -10485,6 +10488,7 @@ do
 	for _, list in {
 		Kit.Sound.Sizzle.loops, Kit.Sound.Zones.Kitchen.sounds, Kit.Sound.Zones.Lift.sounds,
 		{ D.Flush.open, D.Flush.close, D.Bookcase.open, D.Bookcase.close, Kit.Lifts.Hum, Kit.Lifts.Chime },
+		{ "HypeCheer" },
 	} do
 		table.move(list, 1, #list, #S.Groups.Effects + 1, S.Groups.Effects)
 	end
