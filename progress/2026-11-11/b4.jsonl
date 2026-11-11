@@ -31,3 +31,5 @@
 {"id":"b4:31","writer":"b4","seq":31,"t":"2026-11-11T23:00:56.032Z","task":"b4:gate-delete","kind":"step","stage":"landsh","n":3,"total":7}
 {"id":"b4:32","writer":"b4","seq":32,"t":"2026-11-11T23:01:33.779Z","task":"b4:gate-delete","kind":"step","stage":"gitkeep-docs","n":4,"total":7}
 {"id":"b4:33","writer":"b4","seq":33,"t":"2026-11-11T23:01:42.437Z","task":"b4:gate-delete","kind":"step","stage":"hookdiff","n":5,"total":7}
+{"id":"b4:34","writer":"b4","seq":34,"t":"2026-11-11T23:05:36.751Z","task":"b4:gate-delete","kind":"step","stage":"checks","n":6,"total":7}
+{"id":"b4:35","writer":"b4","seq":35,"t":"2026-11-11T23:05:52.825Z","task":"b4:gate-delete","kind":"step","stage":"commit","n":7,"total":7}
