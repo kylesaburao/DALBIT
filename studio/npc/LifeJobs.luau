@@ -45,7 +45,7 @@
 --                                  -- a tray's measure, its placing (the whole Model pivoted so its board sits at the
 --                                  -- hand's hold or at its rise on the board below), the stack's weld, the rack's
 --                                  -- holder (a Model named LifeJobs.NAME.TrayStack), the grip
---   LifeJobs.init(), LifeJobs.teardown() -- FoodBus.postJob filled, and cleared
+--   LifeJobs.init(), LifeJobs.teardown() -- FoodBus.postJob and dropJob filled, and cleared
 -- Trays (item 42, the visible tray; TrayCarry has the rules): a server carries each Carry's trays (FoodBus.trayFor's)
 -- from its pickup to the table and a Lift's from the pass to the service car, the bottom board welded at the grip hand
 -- at Kit.Npc.TrayHold by the same weld as a prop's blocks (weldAt), every further tray stacked on the one below on that
@@ -295,7 +295,12 @@ local function dropJob(kind: string, key: string, spotId: string?)
 end
 
 -- FoodBus.JobDone fired for a food server's job as it is finished
-local function fireDone(done: TableJobs.Done)
+-- (a GrillFor an NPC server finished first has its visit: FoodBus.visit, before the job is reported done)
+local function fireDone(done: TableJobs.Done, taker: any?)
+	local visit = FoodBus.visit
+	if done.kind == KIND.GrillFor and visit ~= nil and taker ~= nil and table.find(S.servers, taker) ~= nil then
+		visit(done.key)
+	end
 	FoodBus.JobDone:Fire(done)
 end
 
@@ -578,12 +583,14 @@ end
 
 function LifeJobs.init()
 	FoodBus.postJob = postJob
+	FoodBus.dropJob = dropJob
 	S.trayOps = trayOps
 end
 
 -- FoodBus.postJob cleared, and every tray still in the book destroyed
 function LifeJobs.teardown()
 	FoodBus.postJob = nil
+	FoodBus.dropJob = nil
 	TrayCarry.clear(S.trays, trayOps)
 end
 

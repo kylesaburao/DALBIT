@@ -4,14 +4,16 @@
 --   the counters: YOU in the left column and TABLE in the right, SectionGap apart, each its words over its progress
 --     rail, RowGap apart; a counter at its cap is lit (the Primary role), else at rest (Secondary);
 --   ORDER across the bar (its row fills, so ORDER is always the bar's width), RowGap, then CHECK and JOIN in equal halves
---     RowGap apart (their row fills, so CHECK takes the row while JOIN is hidden). JOIN starts hidden.
+--     RowGap apart (their row fills, so CHECK takes the row while JOIN is hidden). JOIN starts hidden. Under them, at the grill
+--     tables, REQUEST GRILL across the bar in a row of its own (hidden elsewhere: bar.fold's grill).
 --
 --   OrderBar.new(deps) -> Bar        deps: chrome (MenuChrome), HudText, V (Kit.Food.Menu), draw (OrderBarDraw.bar's),
 --                                    parent (the panel's body) and order (the bar's LayoutOrder there)
 --   bar.refresh(open, n, held)       the counters, their rails and ORDER's words for the server's open items
 --                                    (MenuData.Open; nil before it sent them: no words, empty rails), the basket's `n`
 --                                    items and why the caps hold the order (MenuData.held's reason, or nil)
---   bar.fold(on)                     the rails folded into the counters' words (OrderBarRules.layout's folded) or shown
+--   bar.fold(on, grill)              the rails folded into the counters' words (OrderBarRules.layout's folded) or shown, and
+--                                    REQUEST GRILL's row shown or not (OrderBarRules.layout's grill)
 --   bar's fields                     the bar's frame, the counters' words and the three buttons (Bar's type)
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderBar. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/OrderBar.luau in the project folder.
@@ -32,6 +34,7 @@ local NAMES = table.freeze({
 	Buttons = "Buttons",
 	Order = "Order",
 	Halves = "Halves",
+	Grill = "Grill",
 })
 
 export type Deps = {
@@ -50,8 +53,9 @@ export type Bar = {
 	orderChip: OrderBarDraw.Footer,
 	checkChip: OrderBarDraw.Footer,
 	joinChip: OrderBarDraw.Footer,
+	grillChip: OrderBarDraw.Footer,
 	refresh: (open: MenuData.Open?, n: number, held: string?) -> (),
-	fold: (on: boolean) -> (),
+	fold: (on: boolean, grill: boolean) -> (),
 }
 
 -- a row whose children fill its width, `gap` apart, at LayoutOrder `order` in `parent`
@@ -107,13 +111,18 @@ function OrderBar.new(deps: Deps): Bar
 	local orderChip = draw.footer(orderRow, OrderBarRules.orderWord(V, 0, nil))
 	local checkChip = draw.footer(halves, V.CheckText)
 	local joinChip = draw.footer(halves, V.JoinText)
+	local grillRow = fillRow(chrome, buttons, chipH, NAMES.Grill, 3, 0)
+	local grillChip = draw.footer(grillRow, V.GrillText)
+	grillRow.Visible = false
 	checkChip.button.Size = UDim2.fromOffset(box.halfW, chipH)
 	joinChip.button.Size = UDim2.fromOffset(box.halfW, chipH)
 	checkChip.button.LayoutOrder, joinChip.button.LayoutOrder = 1, 2
 	joinChip.button.Visible = false
 
-	local function fold(on: boolean)
-		local b = OrderBarRules.layout(V, on)
+	local function fold(on: boolean, grill: boolean)
+		local b = OrderBarRules.layout(V, on, grill)
+		grillRow.Visible = grill
+		buttons.Size = UDim2.new(1, 0, 0, b.buttonsH)
 		youRail.root.Visible, tableRail.root.Visible = not on, not on
 		counters.Size = UDim2.new(1, 0, 0, b.counterH)
 		frame.Size = UDim2.new(1, 0, 0, b.height)
@@ -137,6 +146,7 @@ function OrderBar.new(deps: Deps): Bar
 		orderChip = orderChip,
 		checkChip = checkChip,
 		joinChip = joinChip,
+		grillChip = grillChip,
 		refresh = refresh,
 		fold = fold,
 	}

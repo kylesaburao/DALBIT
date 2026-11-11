@@ -550,7 +550,7 @@ test("sets: a rated set is one Set event, and PLAY A GOOD SET takes it", functio
 end)
 test("orders: an accepted order pays SIT AND ORDER, with the meal fallback kept", function()
 	local env = newEnv(0)
-	env.run.ordered(me)
+	env.run.granted(me, { kind = G.Order, points = 0, id = "o1", tableKey = "T1" })
 	expect(table.find(paidIds(env, "fixed"), string.format(N.RewardId.First, N.First.Order)) ~= nil, "the step paid")
 	expect(table.find(C.First[N.First.Order].kinds, N.Kind.Meal) ~= nil, "a meal also counts")
 end)

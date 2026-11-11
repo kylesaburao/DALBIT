@@ -8710,7 +8710,7 @@ DJ decks      The HALL DJ chip (Decks, hall zone; DecksHud): NEXT, SKIP, the
               phrase start) pays as a job. DeckHooks (DalbitWork) is the one seam
               other systems bind (played on a track change, padFired, stopped when a DJ stops, hype);
               the MIX minigame (DalbitMix MixSession) binds it, and DecksHud
-              leaves an empty MixSlot row under the plate for its client.
+              leaves a MixSlot under the plate for its client: zero height, growing to its content, its section hidden while empty, the plate refitting as it resizes.
 Pay           Flat in every role: JOB 5 per job and SHIFT 50 once a shift has
               lasted Kit.Profile.Shift.MinMinutes (15) with MinJobs (3) jobs
               (Kit.Profile.Earn; both multiplied as play). FIRST SHIFT: the first

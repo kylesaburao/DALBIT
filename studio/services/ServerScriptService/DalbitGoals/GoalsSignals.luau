@@ -11,7 +11,6 @@
 --                                  or ROBUX)
 --   GoalsSignals.eventOfSong(rules) -> Event   one ECLIPSE song danced (GoalsDance decides which track changes count)
 --   GoalsSignals.eventOfSet(rules) -> Event   one set rated GOOD or better (DalbitMix's SetRated)
---   GoalsSignals.eventOfOrder(rules) -> Event   one accepted tablet order (DalbitFood's OrderPlaced)
 --   GoalsSignals.kindsMissing(rules, kinds) -> { string }   the GoalsNames.Grant spellings kinds (ProfileApi.Kind) lacks
 local GoalsTypes = require("./GoalsTypes")
 
@@ -76,10 +75,6 @@ end
 
 function GoalsSignals.eventOfSet(rules: Rules): Event
 	return { kind = rules.Names.Kind.Set, delta = 1 }
-end
-
-function GoalsSignals.eventOfOrder(rules: Rules): Event
-	return { kind = rules.Names.Kind.Order, delta = 1 }
 end
 
 function GoalsSignals.kindsMissing(rules: Rules, kinds: { [string]: string }): { string }

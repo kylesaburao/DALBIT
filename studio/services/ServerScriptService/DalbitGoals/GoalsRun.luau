@@ -16,7 +16,6 @@
 --   run.purchased(player, currency, gift)   a ProfileApi.purchased payload
 --   run.song(player)                a danced ECLIPSE song (GoalsDance): a Song event
 --   run.setRated(player)            a set rated GOOD or better (DalbitMix): a Set event
---   run.ordered(player)             an accepted tablet order (OrderPlaced): an Order event
 --   run.request(player, action, slot?)   an admitted request (GoalsRequests.admit): SWAP a TONIGHT slot, or HIDE the pill
 --   run.leave(player)               drops the player's state; every change was saved as it happened
 -- Every goal, FIRST NIGHT, NIGHTS OUT and set reward is paid with api.grantFixed (never multiplied), WITH FRIENDS with
@@ -52,7 +51,6 @@ export type Run = {
 	purchased: (player: Who, currency: string, gift: boolean) -> (),
 	song: (player: Who) -> (),
 	setRated: (player: Who) -> (),
-	ordered: (player: Who) -> (),
 	request: (player: Who, action: string, slot: string?) -> (),
 	leave: (player: Who) -> (),
 }
@@ -287,10 +285,6 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 
 	function run.setRated(player: Who)
 		advance(player, GoalsSignals.eventOfSet(rules))
-	end
-
-	function run.ordered(player: Who)
-		advance(player, GoalsSignals.eventOfOrder(rules))
 	end
 
 	function run.request(player: Who, action: string, slot: string?)
