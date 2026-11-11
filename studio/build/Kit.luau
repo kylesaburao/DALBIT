@@ -12161,8 +12161,8 @@ Kit.SeoulTowerKit = {
 	-- band and eave
 	BAND_H = 30, -- the accepted massing (docs/ops/massing.md): the band's height
 	BAND_PROUD = 7, -- the accepted massing: the band's face this far proud of the stone
-	BAND_LIFT = 15, -- kit.md: the roof stone's lift law scaled to a fascia
-	BAND_LIFT_RUN = 100, -- kit.md: the run before a corner over which the band lifts
+	BAND_LIFT = 25, -- the accepted massing (K): a band corner lifts this much
+	BAND_LIFT_RUN = 120, -- the accepted massing (K): over this run before the corner
 	BAND_TIP = 15, -- kit.md: the band's extra projection at a corner's vertex
 	EAVE_SEGS = 5, -- kit.md (a count): straight segments per side of a corner
 	EDGE_BRONZE_H = 2, -- kit.md: the bronze edge on the lifted top, its height
