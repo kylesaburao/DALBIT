@@ -9,9 +9,9 @@
 //! or `-c` string given to `python3`, `luau` or a shell), scanned as that language. One rule reads text rather than
 //! code: Python runs git and the external tools by naming them in a string (`["git", "show"]`), so the tool rule
 //! matches Python's string literals that start with a tool's name; Luau has no way to run a program, so no rule there
-//! looks for one. A seed clears its own language's randomness rule only. The shared test infrastructure is left out
-//! of a suite's scan by its caller ([`crate::key::KeyContext::uncacheable`]); [`FORCE_UNCACHEABLE`] adds the gate's
-//! two suites, whose external tools no file of theirs names.
+//! looks for one. A seed clears its own language's randomness rule only. Every code file of a suite's closure is
+//! scanned, the shared test infrastructure included ([`crate::key::KeyContext::uncacheable`]); [`FORCE_UNCACHEABLE`]
+//! adds the gate's two suites, whose external tools no file of theirs names.
 //!
 //! Pure: the texts are passed in. Each file is read once per run into its [`Marks`] (which rules it flags and which
 //! it clears), and a suite's verdict combines its files' marks.

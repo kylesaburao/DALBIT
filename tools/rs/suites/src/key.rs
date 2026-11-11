@@ -174,12 +174,13 @@ impl KeyContext {
         marks
     }
 
-    /// Why the suite is never cached, or `None`.
+    /// Why the suite is never cached, or `None`: every code file of its closure is scanned, the shared test
+    /// infrastructure included.
     pub fn uncacheable(&self, suite: &Suite, closure: &Closure) -> Option<String> {
         let files: Vec<(&str, Marks)> = closure
             .files
             .iter()
-            .filter(|f| scanned(f) && !FULL_SUITE_FILES.contains(&f.as_str()))
+            .filter(|f| scanned(f))
             .map(|f| (f.as_str(), self.marks(f)))
             .collect();
         let deep = closure.folders.iter().any(|(_, deep)| *deep);
