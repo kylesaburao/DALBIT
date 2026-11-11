@@ -12,13 +12,13 @@ materials.
   to stop or before compacting. On taking the role: confirm MOONLIGHT through the MCP, ask the user how many
   test places are open (zero is fine), start Rojo for each, then start the builders.
 - **Builder** (the director's `builder` subagent, `.claude/agents/builder.md`): a long-term orchestrator that
-  owns a topic area across phases. Read `docs/HANDOFF.md`, `docs/BUILDER.md`, your area file
+  owns a topic area across phases. Read `docs/HANDOFF.md`, `docs/BUILDER.md`, `docs/ops/rules.md` by section, your area file
   `docs/builders/<name>.md`, then your brief.
 - **Anyone else**: `docs/HANDOFF.md`.
 
 Each role has a repo skill that gives a fresh reminder of its rules: `/moonlight-director`,
 `/moonlight-builder`, `/moonlight-designer`, `/moonlight-reviewer` and `/moonlight-playtest` (before any Play run). Invoke it when you take the role,
-after compaction, or when asked.
+after compaction, or when asked (a builder subagent starts from its agent file's reading list instead).
 
 ## Builders and subagent roles
 

@@ -151,7 +151,8 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 
 ## Start
 
-1. Read `docs/HANDOFF.md`, this file, your brief in full, and the place's
+1. Read `docs/HANDOFF.md`, this file, your brief in full, `ops/rules.md` by section (its opening and the sections
+   your brief touches), and the place's
    `Workspace.README` (or its mirror `studio/Workspace.README.lua`) by section: its opening, sections 1 to 4 (concept, coordinates, structure, clearance) and 17 (build workflow), and every numbered section the task touches, each in full; never the whole file at once (about 153,000 tokens; the user, 2026-11-11). The section list: `grep -n -B1 -E '^-{4,}$' studio/Workspace.README.lua`.
 2. Check the brief's preconditions (a clean tree, the expected HEAD). If one
    fails, stop and tell the director.
@@ -226,8 +227,8 @@ the branch before it ("Heavy runs" item 2).
 
 ## Open when needed
 
-- Before your first build or code change: [`ops/rules.md`](ops/rules.md)
-  (the binding build rules).
+- Before a build or code change: the sections of [`ops/rules.md`](ops/rules.md)
+  it touches.
 - Before your first Studio call: [`ops/studio-mcp.md`](ops/studio-mcp.md).
 - Before your first place write, swap, Play run or Studio restart:
   [`ops/place.md`](ops/place.md).
