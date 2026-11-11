@@ -9,7 +9,7 @@
 --   jobs.start(player, chip, entry)  the player works chip (WorkRules.chips' copy) as roster entry (nil for a seat chip):
 --                           its role, its zones (WorkRules.zonesOf: none for an entry that works no queue), its pickup and
 --                           its post's stand, where the house's NPC worked (StaffBus.postOf)
---   jobs.stop(player)       the job in hand goes back open (Service.giveBack); the player's offers end; the front roles'
+--   jobs.stop(player)       the job in hand goes back open (Service.giveBack; a Cook job tells LineHooks.stopped); the player's offers end; the front roles'
 --                           claims (ctx.front) given up
 --   jobs.step(now)          every WorkConfig.Tick with os.clock(): a job dropped meanwhile (its party left) leaves the hand;
 --                           one not stepped on for HoldSeconds goes back open with the line Released (decision 4,
@@ -29,6 +29,7 @@ local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
 local JobOffers = require("./JobOffers")
 local JobPress = require("./JobPress")
+local LineHooks = require("./LineHooks")
 local JobStations = require("./JobStations")
 local JobTypes = require("./JobTypes")
 
@@ -96,6 +97,9 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 	local function stop(player: Player)
 		local p = env.players[player]
 		env.players[player] = nil
+		if p ~= nil and p.cook ~= nil then
+			LineHooks.stopped(player) -- the shift ended or the player left with a Cook job in hand
+		end
 		ctx.front.stop(player)
 		local _, q = JobOffers.queueOf(env)
 		if p ~= nil and q ~= nil then

@@ -5,7 +5,7 @@
 -- moves a ticket on after a finish as after any taker's, so a player's job needs no Life code. ModuleScript at
 -- ServerScriptService.DalbitWork.JobPress.
 --
---   JobPress.request(env, player, verb, a, b) -> boolean   a press of WorkNames.Request's Do, Match, Call, Mix or Close;
+--   JobPress.request(env, player, verb, a, b) -> boolean   a press of WorkNames.Request's Do, Hold, Match, Call, Mix or Close;
 --                          true when the view may have changed
 --
 -- The presses (offer verbs): Cook (COOK at the ticket rail: the oldest Cook job in the entry's zones, its method by
@@ -19,13 +19,19 @@
 -- the tray called for CallGlow seconds. Mix (the mixer's SHAKE, STIR or POUR): with a lane's job, JobRules.mix's look is
 -- kept on the ticket's payload under Bar.LookKey and the Plate finished; without one, free mixing names the recipe
 -- (JobRules.named) and finishes nothing. Every finish of a ticket's job tells the TEAM bonus (ctx.team.hand) whose hand it
--- was. No press can block, move or touch another player.
+-- was. THE LINE's LineHooks hear a Cook job taken with a method (began), each Step press before it advances (step: false
+-- keeps the step), the last step's finish (finished: the mark kept on the ticket's payload under LineRules.payloadKey()) and every
+-- exit of the held Cook job (stopped: JobPress.drop); Hold (the hold-begin of the current Step offer, checked as a Do press,
+-- advancing nothing) tells holdBegan. No press can block, move or touch another player.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local LineRules = require(ReplicatedStorage.DalbitLine.LineRules)
 local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local JobOffers = require("./JobOffers")
 local JobTypes = require("./JobTypes")
+local LineHooks = require("./LineHooks")
+local LinePress = require("./LinePress")
 local PlayerBody = require("./PlayerBody")
 local WorkPaths = require("./WorkPaths")
 
@@ -61,6 +67,9 @@ local function take(
 end
 
 local function drop(p: JobTypes.PlayerJob, line: string?)
+	if p.cook ~= nil then
+		LineHooks.stopped(p.player) -- a held Cook job leaves the hand by this path (finish, stale, gone, dropped)
+	end
 	p.job, p.ticket, p.cook, p.mix = nil, nil, nil, nil
 	if line ~= nil then
 		setLine(p, line)
@@ -128,15 +137,27 @@ local function press(
 		local method = if t ~= nil then JobRules.cookMethod(t, ctx.menu, W, F) else nil
 		if job ~= nil and method ~= nil then
 			p.cook = JobRules.newCook(method)
+			LineHooks.began(
+				p.player,
+				{ ticket = job.ticket :: number, method = method, dish = JobRules.dish(t, ctx.menu) },
+				workspace:GetServerTimeNow()
+			)
 		elseif job ~= nil then
 			finish(env, p, q, Verb.Cook) -- nothing on it is cooked: done at the rail
 		end
 	elseif verb == Offer.Step then
 		if p.cook ~= nil and offer.step ~= nil then
+			if not LineHooks.step(p.player, offer.step, workspace:GetServerTimeNow()) then
+				return -- a handler refused the step: it stays current
+			end
 			local ok, done = JobRules.step(p.cook, offer.step, W)
 			if ok then
 				p.steppedAt = os.clock()
 				if done then
+					local ticket = if p.ticket ~= nil then ctx.KitchenModule.get(k, p.ticket) else nil
+					if ticket ~= nil then
+						LinePress.stamp(p.player, ticket.id, ticket.payload, LineRules.payloadKey())
+					end
 					finish(env, p, q, Verb.Cook)
 				end
 			end
@@ -216,6 +237,21 @@ local function doPress(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unkn
 		end
 	end
 	return false
+end
+
+-- the hold-begin press of a held step: validated as a Do press of the current Step offer; advances nothing
+local function doHold(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unknown, offerId: unknown): boolean
+	if p.cook == nil then
+		return false
+	end
+	local step = LinePress.holdStep(JobOffers.offers(env, p), offerVerb, offerId, Offer.Step, function(at: Vector3?)
+		return inReach(env, p.player, at)
+	end)
+	if step == nil then
+		return false
+	end
+	LineHooks.holdBegan(p.player, step, workspace:GetServerTimeNow())
+	return true
 end
 
 local function doMatch(env: JobTypes.Env, p: JobTypes.PlayerJob, plateId: unknown, ticketId: unknown): boolean
@@ -315,6 +351,8 @@ function JobPress.request(env: JobTypes.Env, player: Player, verb: string, a: un
 	end
 	if verb == Request.Do then
 		return doPress(env, p, a, b)
+	elseif verb == Request.Hold then
+		return doHold(env, p, a, b)
 	elseif verb == Request.Match then
 		return doMatch(env, p, a, b)
 	elseif verb == Request.Call then
