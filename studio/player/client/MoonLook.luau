@@ -3,9 +3,9 @@
 -- are made of, in the house look (Kit.Display through HudText) at Kit.MoonPanel's spacing. MoonHud makes one Look with
 -- new() and hands it to MoonPanel and to each tab's module.
 --   MoonLook.new(V, D) -> Look   V reads Kit.MoonPanel by name, D Kit.Display (each a Configuration's attributes)
---   look.<spacing>               panelPad, sectionGap, rowGap, labelH, chipH (Kit.MoonPanel), ringWidth (Kit.Display)
---                                and actionW (the row actions' column: MoonRules.actionWidth, RowActionWidth or
---                                wider to fit the widest Robux spend's label)
+--   look.<spacing>               panelPad, sectionGap, rowGap, labelH, chipH (Kit.MoonPanel), ringWidth and actionW (a
+--                                row action's width, RowActionWidth) (Kit.Display)
+--   look.spendW(price)           a Robux spend's row action px at `price` (MoonRules.spendWidth: never under actionW)
 --   look.nameKeep                how the panel shows a player's name: a HudText.Keep reason (Typed, the name as typed) or
 --                                nil (the house capitals, as now); GIFT TO's names and OWNED's GIFT FROM tags read it
 --   look.round, look.cardCorner  a full round (the disc, chips and the toast's pill) and a card's CornerRadius
@@ -21,7 +21,8 @@
 --                                the house's flush key; its state ("Lit", "Rest" or "Disabled"); one at a row's right end
 --   look.sections(b)             a tab's sections: the first, then an edge line before each next one
 -- The spec's shared components the panel draws (brief 36; b3's HudChips, HudLines, HudIcons), one function each:
---   look.action(f, a, onTap)     a MoonRules.Action as a row action (HudChips RowAction, RowActionWidth) at row f's
+--   look.action(f, a, onTap, width?)  a MoonRules.Action as a row action (HudChips RowAction, `width` px, default
+--                                actionW: STORE's column and a SHOP Robux spend pass look.spendW's) at row f's
 --                                right end, the row actions' one column: Lit, Rest or Unavailable (no tap), or Status as
 --                                plain Secondary words centred in the column; onTap on a tap (the chip's own
 --                                connection, ended with it). A Buy or a Send (MoonRules.Act) takes the Spend button
@@ -64,6 +65,7 @@ export type Look = {
 	chipH: number,
 	ringWidth: number,
 	actionW: number,
+	spendW: (price: number) -> number,
 	nameKeep: string?,
 	round: UDim,
 	cardCorner: UDim,
@@ -89,7 +91,7 @@ export type Look = {
 	chipState: (c: TextButton, ring: UIStroke, state: string) -> (),
 	rightChip: (f: Frame, words: string, w: number, state: string, x: number?) -> TextButton,
 	sections: (b: Frame) -> () -> Frame,
-	action: (f: Frame, a: MoonRules.Action, onTap: (() -> ())?) -> GuiObject,
+	action: (f: Frame, a: MoonRules.Action, onTap: (() -> ())?, width: number?) -> GuiObject,
 	tag: (parent: Instance, words: string, keep: string?) -> GuiObject,
 	nameText: (f: Frame, name: string, maxW: number, keep: string?) -> TextLabel,
 	highlight: (parent: Instance) -> Frame,
@@ -330,12 +332,13 @@ local function rightEnd(inst: GuiObject, f: Frame)
 end
 
 local function parts(look: Look)
-	function look.action(f: Frame, a: MoonRules.Action, onTap: (() -> ())?): GuiObject
+	function look.action(f: Frame, a: MoonRules.Action, onTap: (() -> ())?, width: number?): GuiObject
+		local w = if width ~= nil then width else look.actionW
 		local state: HudNames.State? = CHIP_STATE[a.look]
 		if state == nil then -- Status: words in the column, no button
 			local t = HudText.new("TextLabel", nil, { text = a.text, size = HudText.Size.Label, role = ROLE.Secondary })
 			t.TextXAlignment = CENTRE
-			t.Size = UDim2.new(0, look.actionW, 1, 0)
+			t.Size = UDim2.new(0, w, 1, 0)
 			rightEnd(t, f)
 			return t
 		end
@@ -344,7 +347,7 @@ local function parts(look: Look)
 			text = a.text,
 			state = state,
 			role = roleOf(a),
-			width = look.actionW,
+			width = w,
 			onActivated = onTap,
 		})
 		rightEnd(chip.root, f)
@@ -393,11 +396,14 @@ function MoonLook.new(V: any, D: any): Look
 		labelH = V.LabelHeight,
 		chipH = V.ChipHeight,
 		ringWidth = D.RingWidth,
-		actionW = MoonRules.actionWidth(V, D.RowActionWidth, D.TextAdvanceEstimate),
+		actionW = D.RowActionWidth,
 		nameKeep = nil,
 		round = UDim.new(0.5, 0),
 		cardCorner = UDim.new(0, V.CornerRadius),
 	} :: Look
+	function look.spendW(price: number): number
+		return MoonRules.spendWidth(price, V, D.RowActionWidth, D.TextAdvanceEstimate)
+	end
 	frames(look)
 	words(look, D)
 	parts(look)

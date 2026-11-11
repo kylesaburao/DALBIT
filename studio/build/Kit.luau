@@ -12899,8 +12899,8 @@ Kit.MoonPanel = {
 }
 -- a Robux spend's button: its word, then its R$ price ("BUY R$ 49"; brief 61 item 126)
 Kit.MoonPanel.RobuxActionFormat = "%s %s"
--- the widest Robux price the row actions' column is sized for (MoonRules.actionWidth): a 5-digit price, the worst case
--- docs/ops/ui-loop.md asks every view to fit; no Kit.Store price is wider (studio/player/tests/moon.luau)
+-- the widest Robux price STORE's row actions' column is sized for (MoonRules.spendWidth): a 5-digit price, the worst
+-- case docs/ops/ui-loop.md asks every view to fit; no Kit.Store price is wider (studio/player/tests/moon.luau)
 Kit.MoonPanel.RobuxWidestPrice = 10000
 do
 	local V, P = Kit.MoonPanel, Kit.Profile.Client

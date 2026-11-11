@@ -935,29 +935,42 @@ test("Kit: the STORE tab and SHOP's premium rows on Kit.Store as it stands (a pr
 	eq(premium, want, "every Kit.Store item is a premium row in SHOP")
 end)
 
--- docs/ops/ui-loop.md's worst case: no real string is cut short. The row actions' column fits BUY and SEND with every
--- Kit.Store price and with RobuxWidestPrice (the rule's 5-digit price), by HudText's offline width bound
--- (HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate) at the button's text size
+-- docs/ops/ui-loop.md's worst case: no real string is cut short. STORE's row actions' column (MoonRules.spendWidth at
+-- RobuxWidestPrice, the rule's 5-digit price) fits BUY and SEND at every Kit.Store price; a SHOP premium item's own
+-- fitted button (spendWidth at its price) fits its BUY and SEND; every other row action keeps RowActionWidth. By
+-- HudText's offline width bound (HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate) at the button's text size
 local WORST_DIGITS = 5
-test("Kit: the row actions' column fits every Robux spend's label, the 5-digit worst case too", function()
+local function fits(price: number, w: number, what: string)
 	local D = Kit.Display
-	local w = MoonRules.actionWidth(M, D.RowActionWidth, D.TextAdvanceEstimate)
-	eq(w % D.Unit, 0, "the column on the grid")
-	truthy(w >= D.RowActionWidth, "never under RowActionWidth")
+	for _, word in { M.Buy, M.Send } do
+		local text = string.format(M.RobuxActionFormat, word, MoonRules.robux(price, M))
+		local need = HudLayout.estimateWidth(text, M.ChipTextSize, D.TextAdvanceEstimate) + 2 * M.ChipPaddingX
+		truthy(need <= w, text .. " fits " .. what)
+	end
+end
+local function spendW(price: number): number
+	return MoonRules.spendWidth(price, M, Kit.Display.RowActionWidth, Kit.Display.TextAdvanceEstimate)
+end
+
+test("Kit: STORE's column fits every Store price and the 5-digit case; a SHOP item's button its own", function()
+	local D = Kit.Display
 	truthy(#tostring(M.RobuxWidestPrice) >= WORST_DIGITS, "RobuxWidestPrice is the 5-digit worst case")
-	local prices = { M.RobuxWidestPrice }
-	for _, group in { Kit.Store.Passes, Kit.Store.Packs, Kit.Store.Moments, Kit.Store.Items } do
+	local column = spendW(M.RobuxWidestPrice)
+	eq(column % D.Unit, 0, "STORE's column on the grid")
+	fits(M.RobuxWidestPrice, column, "STORE's column")
+	for _, group in { Kit.Store.Passes, Kit.Store.Packs, Kit.Store.Moments } do
 		for _, entry in group do
-			table.insert(prices, entry.Robux)
+			fits(entry.Robux, column, "STORE's column")
 		end
 	end
-	for _, price in prices do
-		for _, word in { M.Buy, M.Send } do
-			local text = string.format(M.RobuxActionFormat, word, MoonRules.robux(price, M))
-			local need = HudLayout.estimateWidth(text, M.ChipTextSize, D.TextAdvanceEstimate) + 2 * M.ChipPaddingX
-			truthy(need <= w, text .. " fits the column")
-		end
+	for _, entry in Kit.Store.Items do
+		local w = spendW(entry.Robux)
+		eq(w % D.Unit, 0, "a SHOP button on the grid")
+		truthy(w >= D.RowActionWidth, "a SHOP button never under RowActionWidth")
+		fits(entry.Robux, w, "its SHOP button")
 	end
+	-- a one-digit price's label fits RowActionWidth, so its button keeps it: the rule only widens what needs it
+	eq(spendW(1), D.RowActionWidth, "a short label keeps RowActionWidth")
 end)
 
 -- the user's look round (brief 36, 07): MOON and the 56 px figure on one baseline. Both are bottom-aligned in the
