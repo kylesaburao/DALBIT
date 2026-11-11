@@ -2,3 +2,5 @@
 {"id":"b3:2","writer":"b3","seq":2,"t":"2026-11-11T22:28:37.250Z","task":"b3-65-dark","kind":"start","owner":"b3","title":"Brief 65: stadium lighting zone and sliding doors (game code)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":66136}
 {"id":"b3:3","writer":"b3","seq":3,"t":"2026-11-11T22:28:37.272Z","task":"b3-needle-roof","kind":"step","stage":"identify","n":1,"total":4}
 {"id":"b3:4","writer":"b3","seq":4,"t":"2026-11-11T22:40:40.373Z","task":"b3-needle-roof","kind":"block","reason":"design call with the director: portal columns rise above the roof skin; options in scratchpad/b3/needle-roof.md"}
+{"id":"b3:5","writer":"b3","seq":5,"t":"2026-11-11T22:43:22.232Z","task":"b3-needle-roof","kind":"step","stage":"build","n":2,"total":4}
+{"id":"b3:6","writer":"b3","seq":6,"t":"2026-11-11T22:43:22.294Z","task":"b3-needle-roof","kind":"note","text":"user chose Lower the rig columns; A rig lowering (b3-rig-lower), B towers trim + roof closes + envelope check (b3-needle-roof) running"}
