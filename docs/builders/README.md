@@ -54,6 +54,7 @@ While this trial runs, the director starts it on its own, without asking:
 | b2 | TestPlace2 (34873) | Food, ordering and the MOON shop | `DalbitFood` (Menu, Eat, Interact, Grill, Stew, Setting, PlaceClient, TableItems, FoodModels, MenuPanel and the rest), `DalbitBars`, `DalbitProfile` (MOON, the shop) |
 | b3 | TestPlace3 (34875) | Player features and sound | `studio/player` (settings and the mixer, sprint, emotes and the wheel, dance sessions, photo mode, events, the updraft, `HudText`, `EdgeSlot`), `studio/sound` (playlists, ambience, music sync, footsteps), `studio/first` (the loading screen) |
 | b4 | TestPlace4 (34876) | The ECLIPSE club | `studio/club` (club NPCs, DJs and cues, dances, the rig and lights, the DANCE HUD, glowsticks, the camera shake) |
+| b4 (from 2026-11-11) | none (offline only) | Rust tooling (brief 62) | `tools/rs/` and each Python tool it rewrites until the switch; area file `b4-rust.md` (the earlier b4's club record stays in `b4.md`) |
 | b5 | TestPlace5 (34877) | Lifts, sky, streets and display | `studio/lifts`, `studio/sky`, `studio/streets`, `studio/display` |
 | b6 | none (offline only) | The building code, gate tools and loose service scripts | `studio/build`, `studio/context`, `plans/`, `studio/gates`, `tools/luau`, and the unowned `studio/services` folders (Lighting, SoundService, StarterGui, StarterPack, StarterPlayer, Teams, TextChatService, `DoorWords`) |
 

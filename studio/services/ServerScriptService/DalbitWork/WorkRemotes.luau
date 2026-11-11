@@ -5,7 +5,7 @@
 -- WorkConfig.Chips' order, Client.RecipesAttribute the recipes as JSON { [item] = { taps, method, ordered } }) and the
 -- RemoteEvents Client.Request (client to server) and Client.State (to its own player); and ServerStorage.<Client.Folder>.
 -- <Client.Event>, the BindableEvent the profile hooks: (player, WorkNames.ShiftEvent.ClockIn, role), (player, Job, stat or nil),
--- (player, ClockOut). ModuleScript at ServerScriptService.DalbitWork.WorkRemotes.
+-- (player, ClockOut, WorkNames.ClockOutWhy or nil). ModuleScript at ServerScriptService.DalbitWork.WorkRemotes.
 --
 --   WorkRemotes.make(W, chips, scope) -> Remotes   { request: RemoteEvent, state: RemoteEvent, shift: BindableEvent }; nil
 --                                       fields never: a missing ReplicatedStorage.<Client.Folder> is an error (Rojo owns it)
