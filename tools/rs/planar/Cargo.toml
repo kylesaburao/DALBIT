@@ -1,0 +1,13 @@
+[package]
+name = "planar"
+version = "0.1.0"
+description = "Planar operations on solids: cut_panel (a planar piece minus keep-outs, in its own plane) and the coplanar-face overlap test. Pure, no I/O."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+geom = { path = "../geom" }
+poly = { path = "../poly" }
+
+[lints]
+workspace = true

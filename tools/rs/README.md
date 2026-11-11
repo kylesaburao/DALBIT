@@ -38,6 +38,8 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
 | `mjob` | `mjob` | nothing (a new tool): runs a named check against a sha in its own worktree on the machine pool |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
+| `planar` | none (library) | nothing: planar operations on solids, `cut_panel` (a convex panel less every keep-out's footprint on its slab, as kept and dropped convex pieces) and the coplanar-face overlap test (`seoul_stadium_checks.coplanar`), on `geom` and `poly`, pure, no I/O |
+| `poly` | none (library) | nothing: the plan generators' 2D polygon operations on `geom`'s `Vec2` (areas, convexity, point tests, clipping, convex differences, mitred offsets, ear clipping and convex parts, the strip fill, the rect cuts and box algebra), ported by name, pure, no I/O |
 | `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
 
