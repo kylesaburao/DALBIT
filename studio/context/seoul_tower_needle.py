@@ -13,7 +13,8 @@ The composition (docs/detail-notes/60-towers/kit.md "Composition"):
    (the fins' footprints, the east door, the seal, the joint opening, the tie plates and the roof's shoes); the bracket
    row under each roof stone, one over each pier;
 3. the fins, per block, each tapering from its projection at its foot to 0 at its top;
-4. the roof stones at ROOF_STONE_Z, each wrapping the fins spec.roof_wraps names there (their FinOut footprints);
+4. the roof stones at ROOF_STONE_Z, each wrapping the fins that project past it there (spec.roof_wraps; their FinOut
+   footprints);
 5. the crown: the three octagonal tiers (each from the one below's z1, rising through its roof stone), a cap at each step (the top where the upper piece steps in, the soffit where it
    overhangs: both are asked at every step, the kit builds what each leaves) and the bronze finial;
 6. the collar from the street to the drum's top round the shaft, wrapping the three outer fins (their footprints at
