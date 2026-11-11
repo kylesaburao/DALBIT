@@ -12158,7 +12158,7 @@ Kit.SeoulTowerKit = {
 	-- cap
 	-- bracket
 	BRACKET_TIERS = 3, -- kit.md (a count): stepped arms per bracket set
-	BRACKET_STEP = 4, -- kit.md: each arm reaches this much further than the one below
+	BRACKET_STEP = 2, -- each arm reaches this much further than the one below; (TIERS - 1) * STEP + the plate stays under BAND_PROUD
 	BRACKET_TIER_H = 6, -- kit.md: each arm's height
 	-- slot and lattice
 	LATTICE_CELL = 12, -- kit.md (b2's proposal, the density question): the pattern's repeat
