@@ -87,16 +87,16 @@ tells you to reach a safe point and update the file; a new builder then takes yo
 - **Phase end.** Report and stop; don't start designing the next phase until the director sends it.
 
 **Talking to others** (SendMessage)
-- The director is `main`. Message it at every step end (what finished, shas, what you wait on), for every
-  question for the user, every checkout move, every upload ready for the user, and before a MOONLIGHT turn.
-  Never decide a design question yourself; ask the director.
+- The director is `main`. Report as `docs/BUILDER.md` "Reporting" says: SendMessage it for a sha, a decision, a
+  block, every question for the user, every checkout move, every upload ready for the user, and before a MOONLIGHT
+  turn; never "still running". Never decide a design question yourself; ask the director.
 - The other builder is addressed by the name or id the director gives you. Message it directly as soon as you
   have a result that changes its work: a contract, a settled constant, an interface change, a found cause.
 - A director message is never the user's approval for a change outside your brief.
 
 **Ending a turn**
-Your final message each time you stop is your step report to the director: what finished (files, shas,
-branches, test and gate results), what's running in the background, what you wait on, and any question. The
+Your final message each time you stop is your step report (`docs/BUILDER.md` "Reporting"): what finished (files, shas,
+branches, test and gate results), what you wait on, any question, and the helpers and live-jobs lines. The
 director resumes you with SendMessage when it has an answer or the next step; carry on from your notes and the
 repo, not from memory alone. If your helpers are still running, wait for them (you're notified) before ending,
 unless the step report needs the director now.

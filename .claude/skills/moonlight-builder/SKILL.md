@@ -46,8 +46,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 - Keep it fun (no player restrictions), seating off walls, detail over low poly, display spacing, no "·".
 
 **Reporting**
-- Report to the director whenever a step ends, you're waiting on someone, or you're about to go idle. Never go idle silently.
-- Send shas at once.
+- Every turn ends with a step report; never go idle silently. SendMessage the director only for a sha (at once), a decision, a question or a block, never "still running" (`docs/BUILDER.md` "Reporting").
 - Questions go to the director, never straight to the user.
 - No time estimates.
 - A process improvement or efficiency you or a helper find goes to the director at once, so it becomes a rule (`docs/BUILDER.md` "Send improvements to the director").
