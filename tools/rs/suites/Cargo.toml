@@ -16,6 +16,7 @@ path = "src/bin/run_suites_parity.rs"
 [dependencies]
 cache = { path = "../cache" }
 common = { path = "../common" }
+mcheck = { path = "../mcheck" }
 whichsuites = { path = "../whichsuites" }
 regex.workspace = true
 signal-hook.workspace = true

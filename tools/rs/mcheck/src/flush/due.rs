@@ -3,13 +3,14 @@
 //! ([`FLUSH_INTERVAL`], or [`FLUSH_INTERVAL_ENV`]'s milliseconds, which tests set). A call whose notify failed
 //! starts `mcheck flush --when-due` as a detached child, so the call returns at once.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use super::{FlushPaths, lock};
+use super::{FLUSH_LOCK_ENV, FlushPaths, lock};
 use crate::root::ROOT_ENV;
 
 /// The most time between flushes while events arrive (the user, 2026-11-11: every event reaches git within 30 s).
@@ -62,22 +63,22 @@ pub fn is_due(last: Option<u64>, now: u64, interval: Duration) -> bool {
     last.is_none_or(|last| last > now || now - last >= millis(interval))
 }
 
-/// Starts `mcheck flush --when-due` for `paths.root` as a detached child (its own process group, no stdin, stdout or
-/// stderr) and returns at once, unless no flush is due and a waiter already holds the pending lock: true when a child
-/// was started. Every failure is ignored, as the notify's are.
-pub fn spawn_self_flush(paths: &FlushPaths) -> bool {
+/// Starts `program` (the mcheck binary: the binary's own executable, or mcheck on PATH for a tool that checks in from
+/// its own process through [`crate::checkin`]) as `mcheck flush --when-due` for `paths.root`, a detached child (its own
+/// process group, no stdin, stdout or stderr, the flush lock's path in [`FLUSH_LOCK_ENV`]), and returns at once,
+/// unless no flush is due and a waiter already holds the pending lock: true when a child was started. Every failure is
+/// ignored, as the notify's are.
+pub fn spawn_self_flush(paths: &FlushPaths, program: &OsStr) -> bool {
     let due = is_due(read_stamp(&paths.stamp), now_ms(), interval());
     if !due && lock::held(&paths.pending) {
         return false;
     }
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    // The child outlives this process, which exits at once; init reaps it.
+    // The child outlives this process, which may exit at once; init reaps it.
     #[allow(clippy::zombie_processes)]
-    let started = Command::new(exe)
+    let started = Command::new(program)
         .args(SELF_FLUSH_ARGS)
         .env(ROOT_ENV, &paths.root)
+        .env(FLUSH_LOCK_ENV, &paths.lock)
         .current_dir(&paths.root)
         .process_group(OWN_GROUP)
         .stdin(Stdio::null())

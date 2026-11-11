@@ -199,6 +199,11 @@ didn't start) is one `mjob: error: <reason>` line in the log; the report and cle
 by a signal exits 128 plus the signal. An unknown check or missing required arguments is a usage error (exit 2) before
 any job folder is made. A setup failure once the log exists (the status or meta file not written, stdout closed)
 also ends the log on `DONE exit 125`. If mjob is killed, the OS frees its slot locks and the multi-take lock.
+Each stage of the status file is also a check-in (`mcheck::checkin` below; `runner::Config::checkin`): a start of the
+task `mjob:<job id>` (its pid and log; writer and owner `MCHECK_WRITER`, else `runner::CHECKIN_WRITER`, `mjob`), a step
+per stage (n of 5) and a done after the status's (`pass` on exit 0, else `fail`, with the job's sha when it resolved).
+The check runs with `MCHECK_TASK` set to that task, so a `run_suites --log` under it steps it; an mjob under a parent
+task writes only `mjob: <stage>` steps of it and passes the parent on.
 SIGTERM and SIGINT stop the job (`mjob::stop`, through signal-hook): mjob sends SIGTERM to the check's process group,
 then SIGKILL when anything of it is still alive after `stop::STOP_GRACE`; a stop while the slots are awaited or before
 the check starts means the check never starts. The report and cleanup still run, and the job ends on
@@ -301,6 +306,15 @@ mcheck flush [--if-due | --when-due]
   fsync and the notify attempt. Measured on the release build: about 11 to 13 ms a call from a linked worktree (a
   start, a step found by its start's owner, a step with `--writer`) and with `MCHECK_ROOT`, of which about 8 ms is
   starting a process; the same with the server down, with a listener up, and with a self-flush started.
+- **Check-ins from another tool** (`mcheck::checkin`, brief 63 item 2): `run_suites` and `mjob` link the crate and
+  check in from their own process, with no mcheck process: `CheckIn::begin` (a start, unless under a parent), `step`
+  and `done`. Events are written and delivered (`checkin::deliver`: the notify, then the self-flush through `mcheck` on
+  PATH, `checkin::SELF_FLUSH_PROGRAM`, when the notify failed) in order on a thread of their own, so the tool never
+  waits on the server; only `done` waits for the queued events. A check-in prints nothing and never changes the tool's
+  output or exit code; a value mcheck's command line would refuse is dropped. **The parent scheme:** a tool that
+  checks in hands its task to its children in `MCHECK_TASK` (`checkin::PARENT_TASK_ENV`); a tool that finds it set
+  opens no task of its own and records its stages as steps `<label>: <stage>` of the parent's task, and its end as the
+  step `<label>: done pass|fail`, with no start and no done. `tools/land.sh` exports its `land:<branch>`.
 - **The progress branch (brief 63 items 7 and 8):** `mcheck flush` copies journal lines not yet flushed into the
   worktree `<root's parent>/<root's name>-progress` of the branch `progress` (made when missing: from the local
   branch, else tracking `origin/progress`, else a new orphan branch), as `progress/<YYYY-MM-DD>/<writer>.jsonl` (the
@@ -575,7 +589,12 @@ Beyond the Python (none of it changes a line on stdout but `KNOWN RED`):
   in the DONE line and doesn't fail the run.
 - **`--log <path>`**: `<path>.status` (common's format; the stage names the last suite's seconds and slot wait, the
   step counts suites done) and `<path>.times` (one tab-separated line per suite: name, `run` or `hit`, seconds, slot
-  wait, verdict, key, a hash of its lines).
+  wait, verdict, key, a hash of its lines). Each status change is also a check-in (`suites::checkin`, through
+  `mcheck::checkin` below): a start of the task `suites:<pid>-<start's unix seconds>` (its pid and log; writer and owner
+  `MCHECK_WRITER`, else `run_suites`), a step per stage with the status file's stage text (`lock` at step 0, then
+  `suites, last ...`), and a done (`pass` on exit 0, else `fail`, with `git rev-parse HEAD`); under a parent task, only
+  `run_suites: <stage>` steps of it. A plain run (no `--log`) checks in nothing; no check-in reaches stdout, stderr or
+  the log.
 
 `run_suites_parity` (never under `check.sh`; it runs real suites): `replay <run_suites binary> <scratch> <args file>
 <sha>...` runs a cached and a fresh run at each commit in a worktree of its own and checks they print alike (after

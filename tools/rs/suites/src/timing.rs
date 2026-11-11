@@ -7,6 +7,8 @@
 //! - `<log>.times`: one tab-separated line per suite as it ends ([`TIMES_HEADER`]): its name, `run` or `hit`, its
 //!   seconds, the seconds its slot took to come, its verdict, its result key (or `-`) and a short hash of its printed
 //!   lines (what the replay compares).
+//!
+//! Each status change is also a check-in when one was attached ([`Timing::check_in`], [`crate::checkin`]).
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
@@ -16,6 +18,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use cache::Fingerprint;
 use common::status::StatusFile;
 
+use crate::checkin::RunCheckIn;
 use crate::outcome::Outcome;
 
 /// The times file's suffix after the log's path.
@@ -60,6 +63,7 @@ struct Inner {
     status: StatusFile,
     times: File,
     done: u32,
+    checkin: Option<RunCheckIn>,
 }
 
 /// The run's status and times files.
@@ -102,6 +106,7 @@ impl Timing {
                 status: StatusFile::new(log, total)?,
                 times,
                 done: 0,
+                checkin: None,
             })),
         })
     }
@@ -110,12 +115,30 @@ impl Timing {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// When the status file is written (`--log`), the started time it records (unix seconds) and its step count.
+    pub fn started_and_steps(&self) -> Option<(u64, u32)> {
+        self.inner()
+            .as_ref()
+            .map(|inner| (inner.status.status().started, inner.status.status().steps))
+    }
+
+    /// Attaches the run's check-ins: every later stage, suite end and done checks in too.
+    pub fn check_in(&self, checkin: RunCheckIn) {
+        if let Some(inner) = self.inner().as_mut() {
+            inner.checkin = Some(checkin);
+        }
+    }
+
     /// Sets the status's stage.
     pub fn stage(&self, name: &str) {
-        if let Some(inner) = self.inner().as_mut()
-            && let Err(e) = inner.status.stage(name)
-        {
-            warn(&e);
+        if let Some(inner) = self.inner().as_mut() {
+            if let Err(e) = inner.status.stage(name) {
+                warn(&e);
+            }
+            let (done, steps) = (inner.done, inner.status.status().steps);
+            if let Some(checkin) = inner.checkin.as_mut() {
+                checkin.step(name, done, steps);
+            }
         }
     }
 
@@ -145,14 +168,22 @@ impl Timing {
         if let Err(e) = result {
             warn(&e);
         }
+        let steps = inner.status.status().steps;
+        if let Some(checkin) = inner.checkin.as_mut() {
+            checkin.step(&stage, done, steps);
+        }
     }
 
-    /// Marks the run done with its exit code.
+    /// Marks the run done with its exit code; the check-ins end after the status file, so the done waits on nothing
+    /// a status reader needs.
     pub fn done(&self, code: i32) {
-        if let Some(inner) = self.inner().as_mut()
-            && let Err(e) = inner.status.done(code)
-        {
-            warn(&e);
+        if let Some(inner) = self.inner().as_mut() {
+            if let Err(e) = inner.status.done(code) {
+                warn(&e);
+            }
+            if let Some(checkin) = inner.checkin.as_mut() {
+                checkin.done(code);
+            }
         }
     }
 }

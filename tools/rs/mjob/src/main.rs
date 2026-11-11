@@ -6,6 +6,7 @@ use std::process;
 
 use common::jobs::JOBS_ROOT;
 use common::machine_lock::{FULL_RUN_LOCK, inherited_slots};
+use mcheck::checkin::Settings;
 use mjob::checks::{CHECKS, listing};
 use mjob::cli::{self, Action};
 use mjob::runner::{self, Config, Outcome, RunError, STEP_FAILED_EXIT};
@@ -63,6 +64,7 @@ fn run(keep: bool, request: &runner::Request) -> i32 {
         checks: CHECKS,
         keep,
         stop,
+        checkin: Some(Settings::from_process()),
     };
     match runner::run(&config, request, &mut io::stdout()) {
         Ok(outcome) => print_report(&outcome),

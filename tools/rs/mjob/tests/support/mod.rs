@@ -103,6 +103,7 @@ impl Fixture {
             checks,
             keep,
             stop: Stop::new(),
+            checkin: None,
         }
     }
 

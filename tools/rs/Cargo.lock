@@ -334,6 +334,7 @@ name = "mjob"
 version = "0.1.0"
 dependencies = [
  "common",
+ "mcheck",
  "signal-hook",
 ]
 
@@ -679,6 +680,7 @@ version = "0.1.0"
 dependencies = [
  "cache",
  "common",
+ "mcheck",
  "regex",
  "signal-hook",
  "whichsuites",

@@ -1,23 +1,43 @@
 //! The result cache, the known reds and the times on a temporary repo (its own `cache/`, as its git common dir is its
 //! own). Like run_suites_test.rs, the binary runs under `MOONLIGHT_LOCK_HELD`, `MOONLIGHT_FULL_SUITE_HELD` and
-//! `MOONLIGHT_POOL_FILE`, so no machine lock file is touched.
+//! `MOONLIGHT_POOL_FILE`, so no machine lock file is touched. Its check-ins (`--log` runs check in) go to a root of the
+//! test's own outside the repo, with a refused notify address, a test flush lock and no inherited writer or parent
+//! task, so no test event reaches the machine's journals or dashboard and the repo stays clean for the cache.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use common::machine_lock::{FULL_SUITE_HELD_ENV, LOCK_HELD_ENV};
+use mcheck::call::WRITER_ENV;
+use mcheck::checkin::PARENT_TASK_ENV;
+use mcheck::flush::FLUSH_LOCK_ENV;
+use mcheck::flush::due::FLUSH_INTERVAL_ENV;
+use mcheck::notify::{NOTIFY_BUDGET_ENV, SERVER_ADDR_ENV};
+use mcheck::root::ROOT_ENV;
 use suites::app::POOL_FILE_ENV;
+use suites::checkin::DEFAULT_WRITER;
 
 const BIN: &str = env!("CARGO_BIN_EXE_run_suites");
 const PASS: &str = "x/tests/a_pass.sh";
 const FAIL: &str = "x/tests/b_fail.sh";
 const CLOCK: &str = "x/tests/c_clock.sh";
+/// The test check-ins' flush interval: short, so a self-flush started by the way ends soon.
+const TEST_FLUSH_INTERVAL_MS: &str = "200";
 
 struct Repo {
     dir: PathBuf,
     out: PathBuf,
+    /// The check-ins' root.
+    status: PathBuf,
+}
+
+/// A loopback address nothing listens on (a port bound and released).
+fn refused_addr() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.local_addr().unwrap().to_string()
 }
 
 fn git(dir: &Path, args: &[&str]) {
@@ -31,6 +51,7 @@ impl Repo {
         let _ = fs::remove_dir_all(&base);
         let dir = base.join("repo");
         let out = base.join("out");
+        let status = base.join("mcheck");
         fs::create_dir_all(dir.join("studio/x/tests")).unwrap();
         fs::create_dir_all(&out).unwrap();
         git(&dir, &["init", "-q", "-b", "main"]);
@@ -54,16 +75,33 @@ impl Repo {
         .unwrap();
         git(&dir, &["add", "."]);
         git(&dir, &["commit", "-q", "-m", "suites"]);
-        Self { dir, out }
+        Self { dir, out, status }
     }
 
     fn run(&self, args: &[&str], log: &str) -> (Output, String) {
+        self.run_under(args, log, None)
+    }
+
+    /// [`Repo::run`] with the parent task `parent` in the environment.
+    fn run_under(&self, args: &[&str], log: &str, parent: Option<&str>) -> (Output, String) {
         let log = self.out.join(log);
-        let out = Command::new(BIN)
+        let mut command = Command::new(BIN);
+        command
+            .env_remove(PARENT_TASK_ENV)
+            .env_remove(WRITER_ENV)
+            .env_remove(NOTIFY_BUDGET_ENV);
+        if let Some(parent) = parent {
+            command.env(PARENT_TASK_ENV, parent);
+        }
+        let out = command
             .args(args)
             .arg("--log")
             .arg(&log)
             .current_dir(&self.dir)
+            .env(ROOT_ENV, &self.status)
+            .env(SERVER_ADDR_ENV, refused_addr())
+            .env(FLUSH_LOCK_ENV, self.out.join("flush.lock"))
+            .env(FLUSH_INTERVAL_ENV, TEST_FLUSH_INTERVAL_MS)
             .env(LOCK_HELD_ENV, std::process::id().to_string())
             .env(FULL_SUITE_HELD_ENV, std::process::id().to_string())
             .env(
@@ -170,5 +208,78 @@ fn a_fail_stored_on_main_is_a_known_red() {
     assert_eq!(
         stdout(&plain),
         "FAIL x/tests/b_fail.sh (exit 1)\n     FAIL b\nDONE 0 passed, 1 failed\n"
+    );
+}
+
+/// The run's check-in lines.
+fn checkins(repo: &Repo) -> Vec<String> {
+    let path = repo
+        .status
+        .join("status/journal")
+        .join(format!("{DEFAULT_WRITER}.jsonl"));
+    fs::read_to_string(path).unwrap().lines().map(str::to_owned).collect()
+}
+
+/// Catches: a `--log` run that doesn't check in, checks in out of order, loses its start, a suite's step or its done
+/// with the commit, or prints anything of it (the stdout is the parity lines).
+#[test]
+fn a_logged_run_checks_in_its_stages_and_ends_with_the_commit() {
+    let repo = Repo::new("checkin");
+    let (out, _) = repo.run(&["--only", "x/tests/"], "run.log");
+    assert_eq!(
+        stdout(&out),
+        "PASS x/tests/a_pass.sh (ok 1)\nFAIL x/tests/b_fail.sh (exit 1)\n     FAIL b\nPASS x/tests/c_clock.sh (t)\nDONE 2 \
+         passed, 1 failed\n"
+    );
+    assert!(out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
+    let lines = checkins(&repo);
+    let kinds: Vec<&str> = lines
+        .iter()
+        .map(|line| line.split("\"kind\":\"").nth(1).unwrap().split('"').next().unwrap())
+        .collect();
+    assert_eq!(kinds, ["start", "step", "step", "step", "step", "done"], "{lines:?}");
+    assert!(lines[0].contains("\"task\":\"suites:") && lines[0].contains("\"title\":\"run_suites, 3 suites\""));
+    assert!(
+        lines[1].contains("\"stage\":\"lock\",\"n\":0,\"total\":3"),
+        "{}",
+        lines[1]
+    );
+    assert!(lines[4].contains("\"n\":3,\"total\":3"), "{}", lines[4]);
+    let head = String::from_utf8(
+        Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(&repo.dir)
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+    assert!(
+        lines[5].ends_with(&format!("\"result\":\"fail\",\"sha\":\"{}\"}}", head.trim())),
+        "{}",
+        lines[5]
+    );
+}
+
+/// Catches: a run under a parent task (land.sh's, mjob's) that opens a task of its own instead of stepping the
+/// parent's.
+#[test]
+fn under_a_parent_task_the_run_writes_only_labelled_steps() {
+    let repo = Repo::new("checkin-parent");
+    let (out, _) = repo.run_under(&["--only", "a_pass"], "run.log", Some("land:b4-x"));
+    assert_eq!(stdout(&out), "PASS x/tests/a_pass.sh (ok 1)\nDONE 1 passed, 0 failed\n");
+    let lines = checkins(&repo);
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .all(|line| line.contains("\"task\":\"land:b4-x\",\"kind\":\"step\"")),
+        "{lines:?}"
+    );
+    assert!(lines[0].contains("\"stage\":\"run_suites: lock\""), "{}", lines[0]);
+    assert!(
+        lines[2].contains("\"stage\":\"run_suites: done pass\",\"n\":1,\"total\":1"),
+        "{}",
+        lines[2]
     );
 }

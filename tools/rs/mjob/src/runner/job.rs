@@ -10,14 +10,15 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::Instant;
 
-use common::jobs::{JobMeta, JobPaths};
+use common::jobs::{JobMeta, JobPaths, UNRESOLVED_SHA};
 use common::machine_lock::{Pool, Slot, held_env};
 use common::runlog::RunLog;
 use common::status::StatusFile;
+use mcheck::checkin::CheckIn;
 
 use super::{
     Config, Request, SIGNAL_EXIT_BASE, STAGE_CLEANUP, STAGE_REPORT, STAGE_RUN, STAGE_SLOTS, STAGE_WORKTREE, STAGES,
-    STEP_FAILED_EXIT,
+    STEP_FAILED_EXIT, STEPS,
 };
 use crate::checks::{Check, ROOT_DIR, Slots};
 use crate::stop::{STOP_GRACE, STOP_POLL, end_group};
@@ -64,6 +65,8 @@ pub(super) struct Job<'a> {
     started: Instant,
     /// The repo the worktree was added to, once it was.
     worktree_repo: Option<PathBuf>,
+    /// The job's check-ins, when it makes them.
+    checkin: Option<CheckIn>,
 }
 
 impl<'a> Job<'a> {
@@ -86,7 +89,14 @@ impl<'a> Job<'a> {
             status,
             started: Instant::now(),
             worktree_repo: None,
+            checkin: None,
         }
+    }
+
+    /// The job with its check-ins: each stage and the end check in too.
+    pub(super) fn with_checkin(mut self, checkin: Option<CheckIn>) -> Self {
+        self.checkin = checkin;
+        self
     }
 
     /// Runs the steps with the resolved repo and sha (or why they didn't resolve), writes the report, cleans up,
@@ -109,7 +119,12 @@ impl<'a> Job<'a> {
         }
         let mut status = self.status;
         self.log.finish(exit)?;
-        status.done(exit)?;
+        let ended = status.done(exit);
+        if let Some(checkin) = self.checkin.as_mut() {
+            let resolved = self.meta.sha != UNRESOLVED_SHA;
+            checkin.done(exit == 0, resolved.then_some(self.meta.sha.as_str()));
+        }
+        ended?;
         Ok(exit)
     }
 
@@ -135,6 +150,9 @@ impl<'a> Job<'a> {
             .position(|name| *name == stage)
             .ok_or_else(|| format!("no stage named {stage}"))?;
         let step = u32::try_from(index + 1).map_err(|error| error.to_string())?;
+        if let Some(checkin) = self.checkin.as_mut() {
+            checkin.step(stage, u64::from(step), u64::from(STEPS));
+        }
         self.status.stage(stage).map_err(|error| error.to_string())?;
         self.status.step(step).map_err(|error| error.to_string())
     }
@@ -248,6 +266,10 @@ impl<'a> Job<'a> {
             .process_group(NEW_PROCESS_GROUP);
         if held {
             held_env(&mut command);
+        }
+        if let Some(checkin) = &self.checkin {
+            let (name, task) = checkin.child_env();
+            command.env(name, task);
         }
         let mut child = command
             .spawn()

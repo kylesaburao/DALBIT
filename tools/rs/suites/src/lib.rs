@@ -15,6 +15,7 @@
 //! - [`batch`], [`key`], [`scan`], [`record`], [`hooks`], [`prepare`] and [`timing`]: beyond the Python, the light
 //!   suites batched on one slot, the per-suite result cache in the main checkout's `cache/` (off by default:
 //!   `--cache`), the known reds judged against main (`--known-red`), and the per-suite times beside `--log`;
+//! - [`checkin`]: with `--log`, the run's check-ins to the status dashboard (brief 63);
 //! - [`selftest`]: the lock self-test;
 //! - [`repo`]: git and the files on disk;
 //! - [`consts`] and [`patterns`]: the Python's named constants and the runner's pattern (the CPython text and `re`
@@ -22,6 +23,7 @@
 
 pub mod app;
 pub mod batch;
+pub mod checkin;
 pub mod cli;
 pub mod closure;
 pub mod consts;
