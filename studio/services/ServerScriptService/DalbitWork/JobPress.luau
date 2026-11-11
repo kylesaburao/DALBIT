@@ -19,7 +19,8 @@
 -- car's rack at the lift on 151, Plan.SVC_LIFT, StaffBus.liftLoad's point: the Lift job finished with Kit.Npc.Anim's
 -- LiftLoad, and the set goes back for the rack's load by TrayCarry's rule; an offer with no ticket takes and finishes at
 -- once), Carry (TAKE TRAY at the entry's pickup: the oldest ready Carry in its zones whose table has a place,
--- of the offer's target's kind (JobRules.carryFrom), a lower tray taken off the car by StaffBus.unload; then
+-- of the offer's target's kind (JobRules.carryFrom; an offer with no target takes only a bar lane's), a lower tray
+-- taken off the car by StaffBus.unload; then
 -- StaffBus.carry holds the set, a lower tray's once it is off the rack), Deliver (at the ticket's table: the Carry
 -- finished once StaffBus.setDown has laid the set with Kit.Npc.Anim's TraySetDown; Food lays the tray), Mix (at the bar's counter: the lane's Plate job taken and the mixer opened with its drink, or
 -- the mixer opened for free mixing with none), Greet (at the host desk: StaffBus.greet; with an arrival the player bows,
@@ -180,7 +181,7 @@ local function pressRun(env: JobTypes.Env, p: JobTypes.PlayerJob, q: { jobs: { J
 	end
 end
 
--- TAKE TRAY: the oldest ready Carry of the offer's kind (the pass's, the rack's; any for an offer with no target)
+-- TAKE TRAY: the oldest ready Carry of the offer's kind (the pass's, the rack's; a bar lane's for an offer with no target)
 local function pressCarry(
 	env: JobTypes.Env,
 	p: JobTypes.PlayerJob,
@@ -198,7 +199,8 @@ local function pressCarry(
 				return false
 			end
 			local t = if j.ticket ~= nil then ctx.KitchenModule.get(k, j.ticket) else nil
-			return from == nil or (t ~= nil and JobRules.carryFrom(t, zone) == from)
+			-- the untargeted prompt (from nil) takes only a Carry with no carryFrom: a bar lane's, never a kitchen tray
+			return t ~= nil and JobRules.carryFrom(t, zone) == from
 		end,
 	})
 	local t = if job ~= nil and job.ticket ~= nil then ctx.KitchenModule.get(k, job.ticket) else nil

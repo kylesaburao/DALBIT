@@ -417,6 +417,27 @@ test("a bar lane's Carry stays on its prompt: no carry on the take, no set-down 
 	eq(#h.gestures, 0, "no gesture")
 end)
 
+test("the untargeted TAKE TRAY takes only a bar lane's Carry, never a kitchen tray", function()
+	-- catches the bar lane's prompt taking the oldest kitchen tray bare-handed, past the TRAY check
+	local h = harness()
+	h.post(Kind.Carry, 6, { lift = false, lane = ZONE })
+	h.post(Kind.Carry, 12, { lift = false, lane = "SomeBar" })
+	h.offers = { { id = Offer.Carry, verb = Offer.Carry, at = POINT } }
+	h.tool = nil
+	eq(h.press(Request.Do, Offer.Carry, Offer.Carry), true)
+	eq(h.p.ticket, 12, "the bar's drink, not the older kitchen tray")
+	eq(h.q.jobs[1].staff, nil, "the kitchen tray still open")
+	eq(#h.carried, 0, "no carry")
+	local only = harness()
+	only.post(Kind.Carry, 6, { lift = false, lane = ZONE })
+	only.post(Kind.Carry, 4, { lift = true, lane = ZONE })
+	only.offers = { { id = Offer.Carry, verb = Offer.Carry, at = POINT } }
+	only.press(Request.Do, Offer.Carry, Offer.Carry)
+	eq(only.p.job, nil, "with only kitchen trays posted, nothing taken")
+	eq(#only.carried, 0, "nothing carried")
+	eq(#only.unloaded, 0, "nothing off the rack")
+end)
+
 test("MATCH needs the CLOTH", function()
 	-- catches a PASS match made with another tool or none
 	local h = harness()
