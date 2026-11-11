@@ -374,16 +374,34 @@ test(
 )
 
 test(
-	"HotCueClear empties only its pad, never moves the deck, and clearing an empty pad is harmless (a clear that seeked would glitch the audio)",
+	"HotCueClear on a paused deck empties only its pad and never moves the deck (a clear that seeked would glitch the audio)",
 	function()
-		local d = deck({ track = "T", playing = true, anchor = 10, pos = 5, hotCues = { [1] = 1, [PAD] = 2 } })
+		local d = deck({ track = "T", playing = false, anchor = 10, pos = 5, hotCues = { [1] = 1, [PAD] = 2 } })
 		local a, why = DeckMath.reanchor(d, 12, change(Verb.HotCueClear, { pad = PAD }))
 		expect(why == nil and a.hotCues[PAD] == nil and a.hotCues[1] == 1 and d.hotCues[PAD] == 2)
-		expect(a.playing and near(DeckMath.position(a, 12), 7))
-		local b = DeckMath.reanchor(a, 13, change(Verb.HotCueClear, { pad = PAD }))
-		expect(b.hotCues[PAD] == nil)
+		expect(not a.playing and a.pos == 5)
 	end
 )
+
+test(
+	"HotCueClear on a playing deck recalls the pad and keeps it, and on an empty pad changes nothing (a mid-mix clear would lose a cue)",
+	function()
+		local d = deck({ track = "T", playing = true, anchor = 10, pos = 5, hotCues = { [1] = 1, [PAD] = 20 } })
+		local a, why = DeckMath.reanchor(d, 12, change(Verb.HotCueClear, { pad = PAD }))
+		expect(why == nil and a.hotCues[PAD] == 20 and a.playing and a.pos == 20 and a.anchor == 12)
+		local b, bWhy = DeckMath.reanchor(d, 12, change(Verb.HotCueClear, { pad = 3 }))
+		expect(bWhy == nil and b == d, "clearing an empty pad must leave the deck as it was")
+		local paused = deck({ track = "T", pos = 5 })
+		local c, cWhy = DeckMath.reanchor(paused, 12, change(Verb.HotCueClear, { pad = 3 }))
+		expect(cWhy == nil and c == paused)
+	end
+)
+
+test("HotCueSet is clamped to the track length when it is given (a cue past the end could not be played)", function()
+	local d = deck({ track = "T", playing = true, anchor = 0, pos = 5 })
+	local a = DeckMath.reanchor(d, 100, change(Verb.HotCueSet, { pad = 1, duration = 60 }))
+	expect(a.hotCues[1] == 60)
+end)
 
 test(
 	"LOAD clears every hot cue and the other transport verbs keep them (cues of the old song must not carry over)",
