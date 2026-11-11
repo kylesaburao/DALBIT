@@ -1948,12 +1948,12 @@ Catalogue.List = {
 }
 
 -- whether an item is new in the month with this key ("YYYY-MM"; a nil item is not)
-function Catalogue.isNew(item, monthKey: string): boolean
+function Catalogue.isNew(item: { new: string? }?, monthKey: string): boolean
 	return item ~= nil and item.new ~= nil and item.new == monthKey
 end
 
 -- whether the boutique's cases hold an item (every item does unless its `boutique` is false; a nil item does not)
-function Catalogue.inBoutique(item): boolean
+function Catalogue.inBoutique(item: { boutique: boolean? }?): boolean
 	return item ~= nil and item.boutique ~= false
 end
 
