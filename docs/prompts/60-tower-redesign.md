@@ -188,6 +188,10 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Deployment calls** (b2's pack, docs/detail-notes/60-towers/deploy.md; the director's calls): no Play in MOONLIGHT
   between turns, only each turn's console check and gates; the one Play is the rehearsal's in TestPlace2. Turn e may
   fall back to a whole-root swap folding in turn g if the chunked swap fails.
+- **No rehearsal; the Play runs in MOONLIGHT** (the user, asked whether a rehearsal is required: "Drop it, Play in
+  MOONLIGHT"). Once the plan checks and the gate pass, turns a to g run straight in MOONLIGHT, each with its sibling
+  build, expected-diff check, swap and backup; the one Play (a fresh Sonnet playtest, deploy.md's checklist) runs in
+  MOONLIGHT after turn g, and the backups stay until it passes. This replaces the TestPlace2 rehearsal below.
 - **Ship on essentials** (the user: "a lot of time is being spent on random test failures and not a lot on progress",
   then "Ship on essentials"). This delivery deploys once these pass: the one regeneration, the plan checks
   (seoul_plan --check, district_plan's checks, numerics --check), the code-quality gate, the TestPlace2 rehearsal build
