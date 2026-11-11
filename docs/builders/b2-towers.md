@@ -137,3 +137,8 @@ their branches merge.
   3. Unassigned overlaps: NEEDLE's terrace_door vs terrace_floor; stair_guard vs stair_guard and vs stair_stringer on all
      three towers (the stair kit piece, mine). b3's: lobby floor/ceiling vs stair stringer. SKY GATE's z 40 rows and its
      ring roof vs the terrace door clear once the kit SKY GATE (b2-60-skygate2) is in.
+- terrace2's tree cause (diag2): GUST's dropped slot at 1395.9 lands on a facet corner (1396.2) where the 4.8 pot can't
+  fit in the bays band. Trees can't stand at facet corners (~0.5-1), door 1's lane (~16.5: NEEDLE 763.5-780.0, GUST
+  1230.0-1246.5) or 10 at each end. Fix in seoul_towers_terrace_plan._trees: one even spacing in TREE_MIN..TREE_MAX
+  (TREE_STEP first), door 1 midway between two trees, reject a spacing that puts an interior tree on a corner or in a
+  lane; only end trees may drop. The walk fix is in seoul_towers_terrace_checks._walk_points (above).
