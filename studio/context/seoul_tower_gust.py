@@ -4,17 +4,23 @@ add(), which composes the shared tower kit's calls in kit.md's order ("Compositi
 docs/detail-notes/60-towers/kit.md). How a piece looks is the kit's; this module holds GUST's numbers and the order of
 its calls only. Pure Python 3 stdlib plus the kit and the plan sources it reads. Plan studs; z above the street.
 
-The form (item 6): four chamfered blocks, each turned TURN_STEP anticlockwise seen from above on the one below, and
-between blocks 3 and 4 the junction storey, a block of its own: block 3's outline inset by JUNCTION_INSET and turned
-with block 3. Block 1's long side runs across the bearing, so its long faces face the drum. The junction is
+The form (item 6): four chamfered blocks, each turned TURN_STEP anticlockwise seen from above on the one below. Block
+1's long side runs across the bearing, so its long faces face the drum. The blocks touch with no gap. The junction is
 MOONLIGHT's full storey (the user: "Full 92"), from MOONLIGHT's deck bottom to its deck top, its floor on MOONLIGHT's
-lower floor, all read from Plan through context_plan. The blocks touch with no gap.
+lower floor, all read from Plan through context_plan; it is the foot of block 4, one structural unit with it (the
+user, brief 60 "GUST's junction is one structural unit with block 4"): block 4 starts at the junction's foot, block 3
+ends there with an ordinary step (its band, brackets and cap, the soffit under block 4's overhang), and block 4's skin
+carries JUNCTION_ZONE over the storey: every KEEP_EVERY-th pier runs through, the others stop at MOONLIGHT's slabs,
+the openings glazed flush with the dark bronze X screens behind, and the junction piece's slab-edge spandrels across
+them and its slabs behind.
 
 API
-    SPEC: GustSpec, frozen: the blocks (BlockSpec w, d, z0, z1, turn, inset; the junction storey is the one with an
-        inset), the chamfer, the junction (z0, z1, floor), the collar's top, the seal's centre height and the pattern
-    shape_of(block, centre, bearing) -> Shape: a BlockSpec's chamfered outline about centre, moved in by its inset
-        (each edge by the same distance, so a chamfer's leg shrinks by CUT_SHARE of it)
+    SPEC: GustSpec, frozen: the blocks (BlockSpec w, d, z0, z1, turn), the chamfer, the junction (z0, z1, floor), the
+        collar's top, the seal's centre height and the pattern
+    JUNCTION_ZONE: the junction storey's seoul_towerkit_skin.ScreenZone (seoul_towerkit_junction.zone: the storey,
+        PATTERN_X in BRONZE, KEEP_EVERY), until b2's TowerSpec.zones carries it: every skin takes it; only block 4's
+        main faces reach it
+    shape_of(block, centre, bearing) -> Shape: a BlockSpec's chamfered outline about centre
     form_at(centre, bearing) -> Form; placement(ctx) -> (centre, bearing): seoul_towerkit_form.place_on_pad with the
         collar meeting the drum (MEETS_COLLAR, the director's call) and answer 112's slide at the placed radius;
         form(ctx) -> Form: placed
@@ -31,8 +37,8 @@ API
         pilaster wraps the part in front of the face, and the stone the skin leaves behind the pilaster's cut (RECESS
         deep, seoul_towerkit_skin) houses the part behind it
     pilasters(ctx, f) -> tuple[Pilaster]: each housed column's pilaster on block 1 (column, face index, the envelope
-        in front, z0 the collar's top, z1 the shaft's top + PILASTER_COVER) and its plan: seoul_towerkit_fin.pilaster
-        run on a throwaway sink (outline, top, cut; no parts kept)
+        in front, z0 the collar's top, z1 the shaft's top + PILASTER_COVER) and its plan:
+        seoul_towerkit_fin.pilaster_plan (outline, top, cut; no parts)
     pilaster_cut(out) -> Cut: a PilasterOut's cut from its foot to its top (its cap included), so the skin leaves
         stone behind the whole pilaster
     TerraceDoor(at, width), TerraceSite(doors, lift_side): STUB, b2's seoul_towers_terrace_ledge types (not on the
@@ -46,15 +52,13 @@ API
         terrace_door's door, ENTRANCE_W wide (seoul_towers_layout, the default site's width), and its lift side
     door_cut(face, door) -> Cut: STUB, b2's seoul_towers_terrace_plan.door_row rule (use its cut once it lands): the
         door's opening and frame on the face, FIN2_W jambs each side, from the collar's top to DOOR_H + HEAD_H over it
-    spec(ctx) -> seoul_towerkit_spec.TowerSpec: the placed form, the band tops (680, 1,340, the junction's band on
-        block 3 at its foot, the top), the pattern, the collar (its outline place's meeting outline) and the cuts (the
-        seal's, the pilasters', the terrace door's and the tie's and roof seat's shoes)
+    spec(ctx) -> seoul_towerkit_spec.TowerSpec: the placed form, the band tops (each block's top), the pattern, the
+        collar (its outline place's meeting outline) and the cuts (the seal's, the pilasters', the terrace door's and
+        the tie's and roof seat's shoes)
     skin_range(form, i) -> (z0, z1): block i's skin, to the bottom of its band, from: the collar's top on block 1 (no
-        skin under the collar); its foot + CAP_T where the block below carries a top cap (its stone z to z + CAP_T);
-        its foot over the junction storey (only the junction's soffit, below the foot)
-    GRADE_Z: V.grade_z of GUST, block 4's foot; a skin span from it up is graded (skin(graded=True)).
-    accent(piece) -> {ACCENT: V.accent_metal(GUST)} when the kit piece's signature takes ACCENT, else {}: band,
-        junction and collar get it this way (the seal takes it always)
+        skin under the collar); its foot + CAP_T on the others (the block below carries a top cap, its stone z to
+        z + CAP_T)
+    GRADE_Z: V.grade_z of GUST; a skin span from it up is graded (skin(graded=True)).
     joints_at_base(spec) -> int: GUST's joint parts at V.JOINT_PITCH, the sum of seoul_towerkit_skin.joint_count
         over every skin add() runs (the same faces, spans and cuts); joint_pitch(spec) -> float: V.joint_pitch of it,
         computed once per add() and passed to every skin
@@ -63,26 +67,25 @@ API
     add(ctx, rows, ids, parent_model, stream) -> GustOut(counts, eave_lines, chamfer_lines, pilasters): GUST through
         the kit on a seoul_towerkit_sink.Sink over rows (prefix the tower key) under parent_model: per block the skin of every
         face (its cuts seoul_towerkit_face.cuts_on over the skin's span, joint_pitch(spec), graded from GRADE_Z up),
-        its brackets (none under the seal's width:
-        the seal hangs as a plaque under block 4's band) and its band; the junction storey's shell, which builds block
-        3's top band and the caps at the storey itself; a cap on each other block's top, a soffit under each overhang
-        and the roof cap; the collar round block 1 from the street to its top (no holes: rig columns 005 and 006 rise
-        through it, and the collar has no parameter for a member through its head); the pilasters
-        (seoul_towerkit_fin.pilaster); the seal, in GUST's accent metal. Returns the sink's
-        parts per piece, the show lines as lists of the kit's Nodes (the bands' eave lines, the junction's band's
-        included, and the skin's chamfer lines; seoul_towers_kit publishes them) and the pilasters as built
+        JUNCTION_ZONE), its brackets (none under the seal's width: the seal hangs as a plaque under block 4's band)
+        and its band, in GUST's accent metal; the junction (seoul_towerkit_junction) over block 4's slots; a cap on each
+        block's top below the next, a soffit under each overhang and the roof cap; the collar round block 1 from the
+        street to its top, in GUST's accent metal, its deck cut round rig columns 005 and 006 (their shaft envelopes,
+        deck_holes); the pilasters (seoul_towerkit_fin.pilaster); the seal, in GUST's accent metal. Returns the sink's
+        parts per piece, the show lines as lists of the kit's Nodes (the bands' eave lines and the skin's chamfer
+        lines; seoul_towers_kit publishes them) and the pilasters as built
     scratch(ctx, writer) -> None: add() into writer under a new Persistent model named for GUST (the scratch harness's
         entry point, seoul_tower_gust:scratch, which takes no return value); it draws no show lines
     checks(ctx) -> [(passed, message)]: the kit's form checks, then SPEC's laws on the placed form
 
 Not built here (later, other owners): the ground lobby and its lift rows, the terrace on the collar's top and its lift
-stop (b2's terrace module), the sky-floor shell (empty until item 17), MOONLIGHT's move into the junction (item 18).
+stop (b2's terrace module), the sky-floor shell (empty until item 17), MOONLIGHT's move into the junction (item 18),
+MOONLIGHT's facade bays and kinetic fins in the junction's openings.
 
 The suite: python3 studio/context/tests/seoul_tower_gust_test.py
 """
 from __future__ import annotations
 
-import inspect
 import math
 import sys
 from dataclasses import dataclass
@@ -105,6 +108,7 @@ import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_fin as KFI  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_junction as KJ  # noqa: E402
+import seoul_towerkit_prism as KPR  # noqa: E402
 import seoul_towerkit_seal as KSE  # noqa: E402
 import seoul_towerkit_show as KSH  # noqa: E402
 import seoul_towerkit_sink as KSI  # noqa: E402
@@ -138,15 +142,15 @@ BLOCK2_TOP = 1340.0      # item 6: block 2, 530 x 410, to 1,340
 SIZES = ((560.0, 430.0), (530.0, 410.0), (495.0, 385.0), (445.0, 340.0))   # item 6: (long, short) per block
 SEAL_Z = 2925.0          # the director's call (brief 60, later answers): the seal's centre, clear of the sky floor
 JUNCTION_Z0 = _STREET + _P["Z_DECK_BOT"]         # the user ("Full 92"): MOONLIGHT's deck bottom
-JUNCTION_Z1 = _STREET + _P["Z_DECK_TOP"]         # MOONLIGHT's deck top: block 4 starts here
+JUNCTION_Z1 = _STREET + _P["Z_DECK_TOP"]         # MOONLIGHT's deck top
 JUNCTION_FLOOR = _STREET + _P["Z_LOWER"]         # the junction's floor on MOONLIGHT's lower floor
 COLLAR_TOP = _studs(dims.DRUM_TOP)               # the user ("The drum's top, 67"): the collar from the street to it
 STREET = 0.0
-CUT_SHARE = 2 - math.sqrt(2)                     # a 45-degree cut's leg shrinks by this share of an inset
 TURN_TOL = 10.0 ** -TV.FACADE_DIGITS             # degrees: principal_yaw rounds to FACADE_DIGITS places
 ORIGIN: F.Point2 = (0.0, 0.0)
 HOUSED_COLUMNS = (5, 6)  # the director's call (brief 60): rig columns 005 and 006 housed in pilasters on block 1
 HOUSED_IDS = tuple(RT.RIG_ID % (RT.Role.MEGACOLUMN, n) for n in HOUSED_COLUMNS)
+KEEP_EVERY = 2           # the director's answer (brief 60): every second pier runs through MOONLIGHT's storey
 
 
 @dataclass(frozen=True)
@@ -156,7 +160,6 @@ class BlockSpec:
     z0: float
     z1: float
     turn: float          # degrees anticlockwise from block 1's yaw
-    inset: float         # the junction storey's inset inside the block below; 0 for a block
 
 
 @dataclass(frozen=True)
@@ -173,19 +176,17 @@ class GustSpec:
 
 def _blocks() -> tuple[BlockSpec, ...]:
     (w1, d1), (w2, d2), (w3, d3), (w4, d4) = SIZES
-    return (BlockSpec(w1, d1, STREET, BLOCK1_TOP, 0.0, 0.0),
-            BlockSpec(w2, d2, BLOCK1_TOP, BLOCK2_TOP, TURN_STEP, 0.0),
-            BlockSpec(w3, d3, BLOCK2_TOP, JUNCTION_Z0, 2 * TURN_STEP, 0.0),
-            BlockSpec(w3, d3, JUNCTION_Z0, JUNCTION_Z1, 2 * TURN_STEP, V.JUNCTION_INSET),   # turned with block 3
-            BlockSpec(w4, d4, JUNCTION_Z1, _studs(TOP_M), 3 * TURN_STEP, 0.0))
+    return (BlockSpec(w1, d1, STREET, BLOCK1_TOP, 0.0),
+            BlockSpec(w2, d2, BLOCK1_TOP, BLOCK2_TOP, TURN_STEP),
+            BlockSpec(w3, d3, BLOCK2_TOP, JUNCTION_Z0, 2 * TURN_STEP),
+            BlockSpec(w4, d4, JUNCTION_Z0, _studs(TOP_M), 3 * TURN_STEP))     # block 4 from the junction's foot
 
 
 SPEC = GustSpec(key=V.TOWER_GUST, blocks=_blocks(), chamfer=CHAMFER, junction=(JUNCTION_Z0, JUNCTION_Z1),
                 junction_floor=JUNCTION_FLOOR, collar_top=COLLAR_TOP, seal_z=SEAL_Z, pattern=V.PATTERN_BITSAL)
-JUNCTION = next(i for i, b in enumerate(SPEC.blocks) if b.inset > 0)   # the junction storey's block index
-TOP = len(SPEC.blocks) - 1                                              # block 4, the seal's
+TOP = len(SPEC.blocks) - 1                                              # block 4: the junction's and the seal's
 GRADE_Z = V.grade_z(SPEC.key)     # height grading: a skin span from here up is graded (its piers' reveals BAND)
-ACCENT = "accent"                 # the kit pieces' keyword for the tower's accent metal (V.accent_metal)
+ACCENT_METAL = V.accent_metal(SPEC.key)
 PARTS_META = SR.FIELDS[SR.KEY_PARTS].index("meta")         # seoul_rows' Parts column naming a part's Meta row
 META_COMPONENT = SR.FIELDS[SR.KEY_META].index("component")  # seoul_rows' Meta column naming its component
 
@@ -231,9 +232,7 @@ class TerraceSite:
 
 # ---------------------------------------------------------------------------------------------------- the form
 def shape_of(b: BlockSpec, centre: F.Point2, bearing_deg: float) -> F.Shape:
-    leg = SPEC.chamfer * min(b.w, b.d) - b.inset * CUT_SHARE
-    w, d = b.w - 2 * b.inset, b.d - 2 * b.inset
-    return F.chamfered(centre, w, d, leg / min(w, d), bearing_deg + TANGENT + b.turn)
+    return F.chamfered(centre, b.w, b.d, SPEC.chamfer, bearing_deg + TANGENT + b.turn)
 
 
 def form_at(centre: F.Point2, bearing_deg: float) -> F.Form:
@@ -253,7 +252,7 @@ def form(ctx: Any) -> F.Form:
 
 
 def band_tops() -> tuple[float, ...]:
-    return tuple(b.z1 for i, b in enumerate(SPEC.blocks) if i != JUNCTION)
+    return tuple(b.z1 for b in SPEC.blocks)
 
 
 # ---------------------------------------------------------------------------------------------------- the seal
@@ -327,13 +326,6 @@ def in_front(face: F.Face, envelope: F.Outline) -> F.Outline:
     return tuple(out)
 
 
-def _pilaster_plan(face: F.Face, envelope: F.Outline, z0: float, z1: float) -> KFI.PilasterOut:
-    """The pilaster's outline, top and cut for spec(), which has no sink: the real pilaster on a throwaway sink."""
-    dry = KSI.Sink(SR.RowWriter(), TR.HouseIds(), 0, SPEC.key, SR.STREAM_PERSISTENT)
-    out = KFI.pilaster(dry, face, envelope, z0, z1)
-    return KFI.PilasterOut(out.outline, out.top, out.cut, ())
-
-
 def pilasters(ctx: Any, f: F.Form) -> tuple[Pilaster, ...]:
     out = []
     for column in housed_columns(ctx):
@@ -341,7 +333,7 @@ def pilasters(ctx: Any, f: F.Form) -> tuple[Pilaster, ...]:
         face = f.faces(0)[k]
         envelope = in_front(face, column.envelope)
         z0, z1 = SPEC.collar_top, column.top + V.PILASTER_COVER
-        out.append(Pilaster(column, k, envelope, z0, z1, _pilaster_plan(face, envelope, z0, z1)))
+        out.append(Pilaster(column, k, envelope, z0, z1, KFI.pilaster_plan(face, envelope, z0, z1)))
     return tuple(out)
 
 
@@ -406,6 +398,9 @@ def door_cuts(ctx: Any, f: F.Form) -> list[KSP.Cut]:
     return [door_cut(f.faces(0)[k], d) for d in site.doors]
 
 
+JUNCTION_ZONE = KJ.zone(JUNCTION_Z0, JUNCTION_Z1, V.PATTERN_X, V.BRONZE, KEEP_EVERY)
+
+
 def spec(ctx: Any) -> KSP.TowerSpec:
     f = form(ctx)
     collar = F.meeting_outlines(f, F.MEETS_COLLAR)
@@ -416,25 +411,10 @@ def spec(ctx: Any) -> KSP.TowerSpec:
 
 
 # ---------------------------------------------------------------------------------------------------- add
-def accent(piece: Any) -> dict[str, str]:
-    """The accent keyword for a kit piece that takes it (ACCENT in its signature), else none: band, junction and
-    collar gain the keyword in the kit's next branches."""
-    return {ACCENT: V.accent_metal(SPEC.key)} if ACCENT in inspect.signature(piece).parameters else {}
-
-
 def skin_range(f: F.Form, i: int) -> tuple[float, float]:
     b = f.blocks[i]
-    if i == 0:
-        z0 = SPEC.collar_top
-    elif i - 1 == JUNCTION:
-        z0 = b.z0
-    else:
-        z0 = b.z0 + V.CAP_T
+    z0 = SPEC.collar_top if i == 0 else b.z0 + V.CAP_T
     return (z0, b.z1 - V.BAND_H)
-
-
-def _skin_blocks() -> list[int]:
-    return [i for i in range(len(SPEC.blocks)) if i != JUNCTION]
 
 
 def _skin_span(s: KSP.TowerSpec, i: int, k: int) -> tuple[F.Face, float, float, tuple[KSP.Cut, ...]]:
@@ -446,18 +426,19 @@ def _skin_span(s: KSP.TowerSpec, i: int, k: int) -> tuple[F.Face, float, float, 
 
 
 def _skin(sink: Any, s: KSP.TowerSpec, i: int, k: int, pitch: float) -> KSK.SkinOut:
-    """Block i's face k skinned over skin_range, graded from GRADE_Z up, its joints at pitch."""
+    """Block i's face k skinned over skin_range, graded from GRADE_Z up, its joints at pitch, with JUNCTION_ZONE."""
     face, z0, z1, cuts = _skin_span(s, i, k)
-    return KSK.skin(sink, face, z0, z1, pattern=SPEC.pattern, joint_pitch=pitch, graded=z0 >= GRADE_Z, cuts=cuts)
+    return KSK.skin(sink, face, z0, z1, pattern=SPEC.pattern, joint_pitch=pitch, graded=z0 >= GRADE_Z, cuts=cuts,
+                    screens=(JUNCTION_ZONE,))
 
 
 def joints_at_base(s: KSP.TowerSpec) -> int:
     """GUST's joint parts at V.JOINT_PITCH: seoul_towerkit_skin.joint_count summed over every skin add() runs."""
     total = 0
-    for i in _skin_blocks():
+    for i in range(len(s.form.blocks)):
         for k in range(len(s.form.faces(i))):
             face, z0, z1, cuts = _skin_span(s, i, k)
-            total += KSK.joint_count(face, z0, z1, V.JOINT_PITCH, cuts=cuts)
+            total += KSK.joint_count(face, z0, z1, V.JOINT_PITCH, cuts=cuts, screens=(JUNCTION_ZONE,))
     return total
 
 
@@ -466,22 +447,29 @@ def joint_pitch(s: KSP.TowerSpec) -> float:
     return V.joint_pitch(joints_at_base(s))
 
 
-def _block(sink: Any, s: KSP.TowerSpec, i: int, seal_at: F.Face, pitch: float) -> tuple[Line | None, list[Line]]:
-    """One block's skin and brackets, and its band unless the junction builds it (block 3's); its eave line (None
-    for block 3's) and chamfer lines."""
+@dataclass(frozen=True)
+class _BlockOut:
+    eave: Line
+    chamfers: list[Line]
+    slots: list[KSK.Slot]
+
+
+def _block(sink: Any, s: KSP.TowerSpec, i: int, seal_at: F.Face, pitch: float) -> _BlockOut:
+    """One block's skin, brackets and band: its eave line, chamfer lines and slots."""
     f = s.form
     skin_top = skin_range(f, i)[1]
     piers: list[KSK.Pier] = []
     chamfers: list[Line] = []
+    slots: list[KSK.Slot] = []
     for k, face in enumerate(f.faces(i)):
         out = _skin(sink, s, i, k, pitch)
         piers.extend(clear_of_seal(face, out.piers) if face == seal_at else out.piers)
+        slots.extend(out.slots)
         if face.kind == F.FACE_CHAMFER:
             chamfers.append(out.chamfer_line)
     KBR.brackets(sink, piers, skin_top)
-    if i == JUNCTION - 1:
-        return None, chamfers
-    return KB.band(sink, f.blocks[i].top, f.blocks[i].z1, **accent(KB.band)).eave_line, chamfers   # the Shape: its chamfers lift
+    eave = KB.band(sink, f.blocks[i].top, f.blocks[i].z1, accent=ACCENT_METAL).eave_line   # the Shape: its chamfers lift
+    return _BlockOut(eave, chamfers, slots)
 
 
 def overhangs(upper: F.Outline, lower: F.Outline) -> bool:
@@ -493,19 +481,17 @@ def overhangs(upper: F.Outline, lower: F.Outline) -> bool:
 
 
 def _caps(sink: Any, f: F.Form) -> None:
-    """A cap on each lower block's top, a soffit under each overhang, the roof cap; none at the junction storey,
-    whose caps the junction builds."""
-    steps = [(f.blocks[k], f.blocks[k + 1]) for k in range(len(f.blocks) - 1) if JUNCTION not in (k, k + 1)]
-    for below, above in steps:
-        KC.cap(sink, below.top.points, above.bottom.points, below.z1)
+    """A cap on each lower block's top, a soffit under each overhang, the roof cap."""
+    for below, above in zip(f.blocks, f.blocks[1:]):
+        KC.cap(sink, below.top.points, above.bottom.points, below.z1, finish=V.STONE)
         if overhangs(above.bottom.points, below.top.points):
-            KC.cap(sink, above.bottom.points, below.top.points, below.z1, soffit=True)
-    KC.cap(sink, f.blocks[-1].top.points, None, f.top)
+            KC.cap(sink, above.bottom.points, below.top.points, below.z1, soffit=True, finish=V.SOFFIT)
+    KC.cap(sink, f.blocks[-1].top.points, None, f.top, finish=V.STONE)
 
 
 def _run_counts() -> dict[str, int]:
     f = form_at(ORIGIN, 0.0)
-    chamfers = sum(1 for i in _skin_blocks() for face in f.faces(i) if face.kind == F.FACE_CHAMFER)
+    chamfers = sum(1 for i in range(len(f.blocks)) for face in f.faces(i) if face.kind == F.FACE_CHAMFER)
     return {V.SHOW_EAVE: len(band_tops()), V.SHOW_CHAMFER: chamfers}
 
 
@@ -520,19 +506,17 @@ def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> GustOu
     pitch = joint_pitch(s)
     eaves: list[Line] = []
     chamfers: list[Line] = []
-    for i in _skin_blocks():
-        eave, lines = _block(sink, s, i, seal_at, pitch)
-        if eave is not None:
-            eaves.append(eave)
-        chamfers.extend(lines)
-    j = f.blocks[JUNCTION]
-    shell = KJ.junction(sink, f.blocks[JUNCTION - 1].top.points, f.blocks[JUNCTION + 1].bottom.points, j.z0, j.z1,
-                        **accent(KJ.junction))
-    eaves.append(shell.band.eave_line)                      # block 3's top band, the junction's
+    for i in range(len(f.blocks)):
+        out = _block(sink, s, i, seal_at, pitch)
+        eaves.append(out.eave)
+        chamfers.extend(out.chamfers)
+        if i == TOP:
+            KJ.junction(sink, f.blocks[TOP].bottom.points, JUNCTION_Z0, JUNCTION_Z1, slots=tuple(out.slots))
     _caps(sink, f)
-    KCO.collar(sink, f.blocks[0].bottom.points, STREET, SPEC.collar_top, **accent(KCO.collar))
+    holes = tuple(KPR.ccw(c.envelope) for c in housed_columns(ctx))
+    KCO.collar(sink, f.blocks[0].bottom.points, STREET, SPEC.collar_top, accent=ACCENT_METAL, deck_holes=holes)
     built = tuple(KFI.pilaster(sink, f.faces(0)[p.face], p.envelope, p.z0, p.z1) for p in pilasters(ctx, f))
-    KSE.seal(sink, seal_centre(seal_at), seal_at.normal, SPEC.key, accent=V.accent_metal(SPEC.key))
+    KSE.seal(sink, seal_centre(seal_at), seal_at.normal, SPEC.key, accent=ACCENT_METAL)
     return GustOut(sink.counts(), eaves, chamfers, built)
 
 
@@ -554,19 +538,9 @@ def axis_turn(below: F.Outline, above: F.Outline) -> float:
     return turn - TL.HALF_TURN if turn > TL.HALF_TURN / 2 else turn
 
 
-def inset_of(outer: F.Outline, inner: F.Outline) -> list[float]:
-    """Per edge, how far inner's edge lies inside outer's (the same vertex order)."""
-    n = len(outer)
-    out = []
-    for k in range(n):
-        nx, ny = F.edge_normal(outer[k], outer[(k + 1) % n])
-        out.append((outer[k][0] - inner[k][0]) * nx + (outer[k][1] - inner[k][1]) * ny)
-    return out
-
-
 def spec_checks(f: F.Form) -> list[tuple[bool, str]]:
-    """SPEC's laws on a form: the blocks touch; each turns as SPEC says on the one below; the junction storey is
-    block 3 inset JUNCTION_INSET and holds its floor; the seal on block 4's skin."""
+    """SPEC's laws on a form: the blocks touch; each turns as SPEC says on the one below; block 4 starts at the
+    junction's foot, the storey inside it holding its floor; the seal on block 4's skin."""
     out = []
     for k, (below, above) in enumerate(zip(f.blocks, f.blocks[1:])):
         out.append((below.z1 == above.z0, "GUST: block %d's top %g meets block %d at %g"
@@ -575,13 +549,11 @@ def spec_checks(f: F.Form) -> list[tuple[bool, str]]:
         turn = axis_turn(below.top.points, above.bottom.points)
         out.append((math.isclose(turn, want, abs_tol=TURN_TOL), "GUST: block %d turns %.3f on block %d (law %g)"
                     % (k + 1, turn, k, want)))
-    insets = inset_of(f.blocks[JUNCTION - 1].top.points, f.blocks[JUNCTION].bottom.points)
-    out.append((all(math.isclose(t, V.JUNCTION_INSET) for t in insets),
-                "GUST: the junction storey lies %.3f to %.3f inside block 3 (JUNCTION_INSET %g)"
-                % (min(insets), max(insets), V.JUNCTION_INSET)))
-    j = f.blocks[JUNCTION]
-    out.append(((j.z0, j.z1) == SPEC.junction and j.z0 < SPEC.junction_floor < j.z1,
-                "GUST: the junction storey %g to %g holds its floor %g" % (j.z0, j.z1, SPEC.junction_floor)))
+    top = f.blocks[TOP]
+    j0, j1 = SPEC.junction
+    out.append((top.z0 == j0 and j1 <= top.z1 and j0 < SPEC.junction_floor < j1,
+                "GUST: block 4 starts at the junction's foot %g, the storey to %g inside it holding its floor %g"
+                % (top.z0, j1, SPEC.junction_floor)))
     z0, z1 = skin_range(f, TOP)
     half = V.SEAL_SIZE / 2
     lo, hi = SPEC.seal_z - half, SPEC.seal_z + half
