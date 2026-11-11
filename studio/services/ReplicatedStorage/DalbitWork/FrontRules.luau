@@ -20,6 +20,9 @@
 --                                           wrap, then again); nil when the rail is full or the owner's coat hangs already
 --   FrontRules.lift(rail, ticket) -> Coat?  the coat of that ticket taken down; nil when none hangs
 --   FrontRules.coatOf(rail, owner) -> Coat? the coat the owner left
+--   FrontRules.oldestCoat(rail, accept) -> Coat?  the oldest hung coat (the lowest seq) whose owner accept(owner) takes; nil when none
+--   FrontRules.rekey(rail, ticket, owner) -> Coat?  the coat of that ticket given to owner, ticket and hook kept; nil when none
+--                                           hangs or owner's coat hangs already
 --   FrontRules.hung(rail) -> { Coat }       the coats in hook order
 --   FrontRules.full(rail) -> boolean
 --   FrontRules.newQueue() -> Queue          waiting guests, oldest first
@@ -52,7 +55,7 @@ local FrontRules = {}
 
 local GOLDEN = 0.6180339887498949 -- the conjugate of the golden ratio: n * GOLDEN mod 1 spreads evenly whatever n counts to
 
-export type Coat = { slot: number, ticket: number, owner: any }
+export type Coat = { slot: number, ticket: number, owner: any, seq: number } -- seq: the order hung in, never wrapped
 export type Floor = { since: { [string]: number } }
 export type Rail = { slots: number, hooks: { [number]: Coat }, issued: number }
 export type Queue = { ids: { any }, since: { [any]: number } }
@@ -180,7 +183,7 @@ function FrontRules.hang(rail: Rail, owner: any, wrap: number): Coat?
 	for slot = 1, rail.slots do
 		if rail.hooks[slot] == nil then
 			rail.issued += 1
-			local coat: Coat = { slot = slot, ticket = (rail.issued - 1) % wrap + 1, owner = owner }
+			local coat: Coat = { slot = slot, ticket = (rail.issued - 1) % wrap + 1, owner = owner, seq = rail.issued }
 			rail.hooks[slot] = coat
 			return coat
 		end
@@ -192,6 +195,29 @@ function FrontRules.lift(rail: Rail, ticket: number): Coat?
 	for slot, coat in rail.hooks do
 		if coat.ticket == ticket then
 			rail.hooks[slot] = nil
+			return coat
+		end
+	end
+	return nil
+end
+
+function FrontRules.oldestCoat(rail: Rail, accept: (owner: any) -> boolean): Coat?
+	local oldest: Coat? = nil
+	for _, coat in rail.hooks do
+		if accept(coat.owner) and (oldest == nil or coat.seq < oldest.seq) then
+			oldest = coat
+		end
+	end
+	return oldest
+end
+
+function FrontRules.rekey(rail: Rail, ticket: number, owner: any): Coat?
+	if FrontRules.coatOf(rail, owner) ~= nil then
+		return nil
+	end
+	for _, coat in rail.hooks do
+		if coat.ticket == ticket then
+			coat.owner = owner
 			return coat
 		end
 	end
