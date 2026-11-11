@@ -69,6 +69,17 @@ test("the bar's list is the drinks served at the place, minus the skipped: the t
 	eq(table.concat(list, ","), "Beer,Eclipse")
 end)
 
+test("a plan rect is read by name and a missing or malformed one is nil: a typo must not become a zero rect", function()
+	local plan = { ROOM = { 1, 2, 3, 4 }, BAD = { 1, 2, 3 }, SIDE = 158 }
+	local rect = FrontRules.rectOf(plan, "ROOM")
+	eq(rect and rect[3], 3)
+	eq(FrontRules.rectOf(plan, "BAD"), nil)
+	eq(FrontRules.rectOf(plan, "NONE"), nil)
+	eq(FrontRules.rectOf(plan, "SIDE"), nil)
+	eq(FrontRules.numberOf(plan, "SIDE"), 158)
+	eq(FrontRules.numberOf(plan, "ROOM"), nil)
+end)
+
 test("a point is on the ledge inside its rect, edges included: a guest a stud off must not be welcomed", function()
 	local rect = { 166, 82, 206, 126 }
 	eq(FrontRules.inRect(rect, 166, 126), true)

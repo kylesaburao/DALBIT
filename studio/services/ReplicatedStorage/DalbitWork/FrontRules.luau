@@ -11,6 +11,8 @@
 --                                           nothing from any Random, so the same night draws the same
 --   FrontRules.drinks(items, place, class, skip) -> { string }  the keys of items (MenuData's: key, class, places) of class
 --                                           served at place, but those in skip, sorted
+--   FrontRules.rectOf(plan, name) -> { number }?  the plan's rect of that name { x0, y0, x1, y1 }; nil when it is none
+--   FrontRules.numberOf(plan, name) -> number?   the plan's number of that name; nil when it is none
 --   FrontRules.inRect(rect, x, y) -> boolean  the plan point (x, y) is in the plan rect { x0, y0, x1, y1 }, edges included
 --   FrontRules.newRail(slots) -> Rail       an empty rail of slots hooks
 --   FrontRules.hang(rail, owner, wrap) -> Coat?   owner's coat on the first free hook, with the next ticket number (1 to
@@ -79,6 +81,24 @@ function FrontRules.drinks(items: { Item }, place: string, class: string, skip: 
 	end
 	table.sort(out)
 	return out
+end
+
+function FrontRules.rectOf(plan: { [string]: unknown }, name: string): { number }?
+	local r = plan[name]
+	if type(r) ~= "table" then
+		return nil
+	end
+	local rect = r :: { unknown }
+	local x0, y0, x1, y1 = rect[1], rect[2], rect[3], rect[4]
+	if type(x0) == "number" and type(y0) == "number" and type(x1) == "number" and type(y1) == "number" then
+		return { x0, y0, x1, y1 }
+	end
+	return nil
+end
+
+function FrontRules.numberOf(plan: { [string]: unknown }, name: string): number?
+	local n = plan[name]
+	return if type(n) == "number" then n else nil
 end
 
 function FrontRules.inRect(rect: { number }, x: number, y: number): boolean
