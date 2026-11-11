@@ -4,7 +4,7 @@ seoul_towers_joint), on the plan core's real ctx with a fixture tower module sta
 form: two stacked blocks, two legs side by side, a lintel; placed with seoul_towerkit_form.place_on_pad so its collar
 meets the drum). Checks the envelope rings, the run table, the record, footprint, joint, raft and loft checks of the
 kit tower, the other towers on their iteration 2 path, its empty facade view, the kit build on its own writer (the
-fixture's parts under its tower model, the show step's NOTE while show_line is a stub, RUN_COUNTS held), and the
+fixture's parts under its tower model, its show runs those the run table expects, RUN_COUNTS held), and the
 iteration 2 lines and crowns building nothing on it. Run from the repo root:
     python3 studio/context/tests/seoul_towers_kit_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -99,9 +99,16 @@ def fixture_add(ctx, rows, ids, parent_model, stream):
                  max(xs) - min(xs), max(ys) - min(ys), b.z1 - b.z0, finish=V.STONE,
                  meta=sink.meta(FIXTURE_ROLE, FIXTURE_COMPONENT))
     eaves = []
+    ring = KT.grade_outline(ts)
+    n = len(ring)
+    normals = []
+    for k in range(n):
+        a, b = F.edge_normal(ring[k - 1], ring[k]), F.edge_normal(ring[k], ring[(k + 1) % n])
+        m = math.hypot(a[0] + b[0], a[1] + b[1])
+        normals.append(((a[0] + b[0]) / m, (a[1] + b[1]) / m, 0.0))
     for z in ts.bands:
-        ring = KT.grade_outline(ts)
-        eaves.append([((p[0], p[1], z), (1.0, 0.0, 0.0)) for p in ring + ring[:1]])
+        nodes = [((p[0], p[1], z), nm) for p, nm in zip(ring, normals)]
+        eaves.append(nodes + nodes[:1])
     return AddOut(sink.counts(), eaves, [])
 
 
@@ -154,8 +161,9 @@ def test_rings(ctx):
 def test_runs():
     with kit_fixture():
         table = KT.tower_runs(SRUN.TOWER_RUNS)
-    want = {V.SHOW_EAVE: (SRUN.TOPOLOGY_RING, FIXTURE_RUNS[V.SHOW_EAVE]),
-            V.SHOW_CHAMFER: (SRUN.TOPOLOGY_PATH, FIXTURE_RUNS[V.SHOW_CHAMFER])}
+    want = {role: spec for role, spec in ((V.SHOW_EAVE, (SRUN.TOPOLOGY_RING, FIXTURE_RUNS[V.SHOW_EAVE])),
+                                          (V.SHOW_CHAMFER, (SRUN.TOPOLOGY_PATH, FIXTURE_RUNS[V.SHOW_CHAMFER])))
+            if role in V.SHOW_ROLES_ON}
     check(table[KEY] == want, "runs: the kit tower's roles %r" % (table[KEY],))
     others = {k: v for k, v in table.items() if k != KEY}
     check(others == {k: dict(v) for k, v in SRUN.TOWER_RUNS.items() if k != KEY},
@@ -263,9 +271,13 @@ def test_build(ctx, towers):
     record = dict(towers[KEY], model=rows.model(KEY, 0, SR.STREAM_PERSISTENT))
     out = io.StringIO()
     with kit_fixture(), contextlib.redirect_stdout(out):
-        tables, counts = KT.build(ctx, rows, TR.HouseIds(), record)
-    check(KT.NOT_YET % KEY in out.getvalue() and tables == {},
-          "build: the show step's NOTE and no run tables while show_line is a stub")
+        tables, counts = KT.build(ctx, rows, TR.HouseIds(), record, record[ST.KIT])
+    runs = [r[SRUN.SHOW_RUN] for r in tables.get(SRUN.SHOW_KEY, {}).get(SRUN.SHOW_RUNS_KEY, [])]
+    with kit_fixture():
+        want = SRUN.tower_run_ids({KEY: KT.tower_runs({KEY: {}})[KEY]})
+    domains = [d["id"] for d in tables.get(SRUN.DOMAINS_KEY, [])]
+    check(sorted(runs) == sorted(want) and sorted(domains) == sorted(want),
+          "build: the show runs and their domains are the run table's %r" % (want,))
     blocks = len(fixture_spec(ctx).form.blocks)
     dec = SR.reader(rows.tables()).decoded()
     name_col = SR.COLUMNS[SR.KEY_MODELS].index("name")
@@ -281,7 +293,7 @@ def test_build(ctx, towers):
     KT.module = lambda key: lying
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            KT.build(ctx, SR.RowWriter(), TR.HouseIds(), dict(record, model=0))
+            KT.build(ctx, SR.RowWriter(), TR.HouseIds(), dict(record, model=0), record[ST.KIT])
         check(False, "build: lines not matching RUN_COUNTS raise")
     except ValueError:
         check(True, "build: lines not matching RUN_COUNTS raise")

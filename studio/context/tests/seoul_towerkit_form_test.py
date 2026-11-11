@@ -27,10 +27,11 @@ Z0, Z1, Z2 = 0.0, 680.0, 1340.0
 PROBE = 1.0               # studs: a probe this far along an outward normal lies outside
 FACING = 90.0             # degrees: a kit block's turn less its bearing puts its local +y along the bearing
 NEAR = 0.05               # studs: a placement reproduces a probe's recorded centre this close
-# b2's collar probe (brief 60 item 6, GUST 560x430 on the loft's code chamfer and camber, the slide recomputed at the
-# placed radius): its recorded centres, the collar at the drum and the shaft at the drum (the latter b1's figure)
-PROBE_COLLAR = (1459.307, 232.89)
-PROBE_SHAFT = (1471.81, 211.234)
+# GUST's probe (brief 60 item 6, GUST 560x430 on the loft's code chamfer and camber, the slide recomputed at the
+# placed radius): the centres with the collar and with the shaft meeting the drum's joint line
+# (seoul_stadium_wall_dims.joint_line), recorded from place_on_pad when the joint line replaced the outer line
+PROBE_COLLAR = (1458.950, 233.509)
+PROBE_SHAFT = (1471.448, 211.862)
 
 
 def inside(points, p):
