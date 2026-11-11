@@ -7,7 +7,7 @@
 --   MixPanelInput.new(deps) -> Input
 --     deps.view, deps.holds (MixPanelInputRules.Hold), deps.scope, deps.now() (the server time), deps.send(request),
 --     deps.getState(), deps.setHeadphone(deck, on, level),
---     deps.panel (PanelHooks: close, toggle, toggleMore, toggleList, toggleInvite, setTab, leave, isOpen)
+--     deps.panel (PanelHooks: close, toggle, toggleMore, toggleList, toggleInvite, listOpen, setTab, leave, isOpen)
 --   input.onFrame(name, frame, entry)    pass to MixPanelView.new as onCreate: connects a frame's pointer input once
 --   input.setLayout(result)              the elements now on screen (the focus grid follows them)
 --   input.setOpen(open)                  binds the keys while the panel is open (and releases every held control on close)
@@ -54,6 +54,7 @@ export type PanelHooks = {
 	toggleMore: () -> (),
 	toggleList: (string) -> (), -- LOAD: the deck's track list opens or closes
 	toggleInvite: () -> (), -- INVITE B2B: the guest picker opens or closes
+	listOpen: () -> boolean, -- a track list or the guest picker is open: the pad's A and D-pad then drive the list's own rows
 	setTab: (string) -> (),
 	leave: () -> (),
 	isOpen: () -> boolean,
@@ -620,8 +621,15 @@ local function newInput(deps: Deps): Input
 	end
 
 	local function padButtons()
-		local function button(code: Enum.KeyCode, act: (boolean) -> ())
-			bind(ACTION_PREFIX .. code.Name, keyHandler(act), code)
+		-- yieldsToList: with a list open the press passes through, so Roblox's own selection moves over and presses the list's rows
+		local function button(code: Enum.KeyCode, act: (boolean) -> (), yieldsToList: boolean?)
+			local handler = keyHandler(act)
+			bind(ACTION_PREFIX .. code.Name, function(name, state, input)
+				if yieldsToList == true and deps.panel.listOpen() then
+					return Enum.ContextActionResult.Pass
+				end
+				return handler(name, state, input)
+			end, code)
 		end
 		button(Enum.KeyCode.ButtonB, function(down: boolean)
 			if down then
@@ -651,7 +659,7 @@ local function newInput(deps: Deps): Input
 			else
 				endButton(focus)
 			end
-		end)
+		end, true)
 		for key, direction in
 			{
 				[Enum.KeyCode.DPadUp] = "Up",
@@ -664,7 +672,7 @@ local function newInput(deps: Deps): Input
 				if down then
 					moveFocus(direction)
 				end
-			end)
+			end, true)
 		end
 	end
 

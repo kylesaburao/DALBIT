@@ -45,6 +45,14 @@ local function warnOnce(reason: string, message: string)
 	end
 end
 
+local function dangerRing(): Color3?
+	local colour = MixDanger.ring()
+	if colour == nil then
+		warnOnce("danger", `{MixDanger.MISSING}, so danger buttons keep the LED ring`)
+	end
+	return colour
+end
+
 -- ---------------------------------------------------------------- presses
 local request: RemoteEvent? = nil
 
@@ -74,7 +82,7 @@ end)
 local config: Instance? = nil
 local view = MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui), {
 	send = send,
-	danger = MixDanger.ring(),
+	danger = dangerRing(),
 	player = player,
 	edgeOpen = Kit.Display.EdgeOpenAttribute,
 	edgeBox = Kit.Display.EdgeBoxAttribute,

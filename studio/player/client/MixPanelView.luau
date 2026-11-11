@@ -150,6 +150,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 		local role = ringRole.Rest
 		local danger = if entry.role == Role.Danger then MixDanger.ring() else nil
+		if entry.role == Role.Danger and danger == nil then
+			warnOnce(`{MixDanger.MISSING}, so a danger button's ring is the strong one`)
+		end
 		if lit[name] == true then
 			role = ringRole.Lit
 		end
