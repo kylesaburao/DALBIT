@@ -4,8 +4,9 @@ synthetic slots on a turned raft (a rect across it at full depth, a rect inside 
 turned off the raft's axes and one within ALIGN_TOL, a slot that misses its raft in plan or in z, a slot naming a tower
 that isn't one, a slot ending a sliver short of a face); load_slots with no seoul_below, one without raft_slots and one
 with it; and on the plan core's real ctx, archive and design (each asked for by sources): the uncut raft is the
-foundation box exactly, add_foundation writes the one row it always wrote under the archive's id with no slots and the
-cut pieces under RAFT_PIECE house ids with one, check_rafts passes the whole rafts when seoul_below's slots aren't
+foundation box exactly (seoul_towers.foundation_box, which add_foundation reads: a kit tower's from its collar),
+add_foundation writes the one row it always wrote under the archive's id with no slots and the cut pieces under
+RAFT_PIECE house ids with one, check_rafts passes the whole rafts when seoul_below's slots aren't
 available, and it passes the cut raft and fails a whole raft that a slot should open. Run from the repo root:
     python3 studio/context/tests/seoul_towers_raft_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -166,7 +167,7 @@ def design_slots(ctx, towers):
     """A corridor-sized slot at the middle of each design raft, from its upper half up to the lobby's top."""
     out = []
     for t in towers:
-        raft = TL.foundation_box(ctx, t["key"], t["rings"], t["source"])
+        raft = ST.foundation_box(ctx, t)
         z0 = ST.foundation_top(ctx) - raft[1][2] / 2
         out.append(slot(plan_rect(raft, 0.0, 0.0, SLOT_W, SLOT_L), z0, LOBBY_TOP, tower=t["nameEn"]))
     return out
@@ -178,7 +179,7 @@ def check_real(ctx, report):
         rows = SR.RowWriter()
         towers = ST.tower_records(ctx, rows, sources=dict.fromkeys(TL.SOURCE, sources))
         for t, row in zip(towers, ST.TOWERS):
-            raft = TL.foundation_box(ctx, t["key"], t["rings"], t["source"])
+            raft = ST.foundation_box(ctx, t)
             (x, y), (sx, sy, sz), yaw = raft
             report(RF.cut(raft, top, []) == [((x, y, top - sz / 2), (sx, sy, sz), yaw)],
                    f"{label} {t['key']}: the uncut raft is the foundation box exactly")
