@@ -139,6 +139,24 @@ def check_returns(ctx: Any, j: JB.Joint, fronts: list, neck: list, cheeks: list)
     check(ok, "the returns on the front planes from the front strips' ends to the cheeks' landings, touching them")
 
 
+def check_arch_side(ctx: Any, j: JB.Joint, fronts: list, neck: list) -> None:
+    """Catches a cheek with no grade pier on its side (an arch tower's arch side) taking a pier's front across the
+    joint (running out into the collar, its return crossing the joint block) instead of stopping flush on the arch
+    beam's outer face with no return. The hi side's piers are left out to stand in for the arch's side."""
+    root = (ctx.root.x, ctx.root.y)
+    lo_side = [f for f in fronts if DL.wrap(math.degrees(math.atan2(f.u[1], f.u[0])) - j.bearing) < 0]
+    lo, hi = [p for p in JBD.pieces(ctx, j, neck, lo_side) if p.front is not None]
+    deg = JB.end_rays(j)[1]
+    face = JBD.arch_face(ctx, deg)
+    corner = math.dist(root, JB.cheeks(ctx, j)[1].outer)
+    on_face = [q for q in hi.poly if abs(JBD.front_local(root, face, q)[1] - face.face) < TOL]
+    inward = max(math.dist(root, q) for q in hi.poly) <= corner + JBD.LINE_T
+    rets = JBD.returns(ctx, j, neck, lo_side)
+    check(hi.front == face and len(on_face) == 2 and inward and len(rets) == 1 and rets[0].front == lo.front,
+          "with no grade pier on its side the cheek runs in from the collar (%.2f) to the arch beam's face (%.2f) "
+          "with no return; the other keeps its pier and return" % (corner, face.face))
+
+
 def check_samples(ctx: Any, j: JB.Joint, fronts: list, neck: list) -> list:
     """Catches a strip longer than a drum bay, strips lost or doubled in the split (their lengths against the pieces'),
     or the samples out of clockwise order about the tower."""
@@ -197,6 +215,7 @@ def main() -> int:
     check_face(ctx, j, fronts)
     cheeks = check_cheeks(ctx, j, fronts, neck)
     check_returns(ctx, j, fronts, neck, cheeks)
+    check_arch_side(ctx, j, fronts, neck)
     found = check_samples(ctx, j, fronts, neck)
     check_unbroken(ctx, j, fronts, neck)
     check_build(ctx, j, neck, found)

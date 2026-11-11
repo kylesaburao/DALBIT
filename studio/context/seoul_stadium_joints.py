@@ -58,10 +58,11 @@ API
 - checks(ctx, read, decoded) -> list[(bool, str)]: on every part of the section (seoul_rows.reader's): per joint its
   half-angle against s4's and its record's fields, its arc clear from the concourse to the seam between the slab and
   Plan.DOOR_H but for the free-standing jambs and columns, and a LANE_W lane on its bearing from inside the inner wall
-  to the tower's face; per exit inside a joint, a LANE_W lane on its axis the same way; per tower, no part but the
-  jambs (which stand in its lobby) in its ring's outline (the base and the foot ring) or its crescent (the lobby
-  between the seam and its face) below the ring's top; and lobby_checks on seoul_stadium.tower_lobbies(ctx, log)
-  (log, default print, takes its PROVISIONAL line).
+  to the tower's face; per exit inside a joint, a LANE_W lane on its axis the same way; per tower off the kit, no
+  part but the jambs (which stand in its lobby) in its ring's outline (the base and the foot ring) or its crescent
+  (the lobby between the seam and its face) below the ring's top (a kit tower has no foot ring: its joint block
+  and passage stand there, seoul_stadium_wall_joints.block_keys, so log takes a KIT_NOTE line instead); and
+  lobby_checks on seoul_stadium.tower_lobbies(ctx, log) (log, default print, takes its PROVISIONAL line).
 
 Units: archive metres and degrees here; plan studs only through ctx and the joint records (which are plan studs).
 """
@@ -97,6 +98,8 @@ MAX_LISTED = 5
 # the section's names this module reads
 SOURCE_ID = "source_id"                                   # seoul_rows.reader's meta field
 PLAN_DOOR_H = "DOOR_H"                                    # Plan.DOOR_H, the house's door height (studs)
+KIT_NOTE = ("NOTE seoul_stadium_joints: %s (at %s) is a kit tower (brief 60): its joint block and passage stand "
+            "where the foot ring stood, so the ring outline check is skipped")
 
 
 class Concourse(NamedTuple):
@@ -396,6 +399,20 @@ def _check_tower(solids: Sequence[Solid], j: facade.Joint, jambs: str) -> Check:
             % (j.name, j.key, top, _listed(in_ring), _listed(in_crescent)))
 
 
+def _block_keys(ctx: Any) -> set[str]:
+    """The towers' keys whose joint block stands (seoul_stadium_wall_joints.block_keys)."""
+    import seoul_stadium_wall_joints as wall_joints  # loaded here: it imports seoul_stadium, which loads this one
+
+    return wall_joints.block_keys(ctx)
+
+
+def _record_key(record: dict[str, Any]) -> Optional[str]:
+    """A joint record's tower key (s4's J_KEY), None on a stand-in record without one."""
+    import seoul_towers_joint as tower_joint  # its names; loaded here, as the towers' modules read this one
+
+    return record.get(tower_joint.J_KEY)
+
+
 def _free_standing() -> tuple[str, str]:
     """The archive id prefixes of what stands free in a joint: the portal jambs (first) and the perimeter columns."""
     import seoul_stadium_drum as drum  # the archive's roles; loaded here, as the drum imports this module
@@ -436,6 +453,7 @@ def checks(ctx: Any, read: Any, d: dict[str, list[Any]], log: Optional[facade.Lo
     walk = _walk(ctx)
     free = _free_standing()
     fixed = [s for s in parts if not s.source.startswith(free)]
+    blocked = _block_keys(ctx)
     out: list[Check] = []
     for j in facade.joints_at(ctx):
         out.append(_check_record(j.key, j.deg, j.name, j.record))
@@ -446,5 +464,9 @@ def checks(ctx: Any, read: Any, d: dict[str, list[Any]], log: Optional[facade.Lo
                     "free-standing jambs and columns (in it: %s)" % (j.key, walk.z1, _listed(found))))
         out.append(_lane(ctx, parts, walk, j.record, "%s's middle" % j.key, j.deg))
         out += [_lane(ctx, parts, walk, j.record, "%s (in %s)" % (e[0], j.key), e[1]) for e in exits_of(j.deg)]
-        out.append(_check_tower(parts, j, free[0]))
+        if _record_key(j.record) in blocked:
+            if log is not None:
+                log(KIT_NOTE % (j.name, j.key))
+        else:
+            out.append(_check_tower(parts, j, free[0]))
     return out + _lobby_checks(ctx, parts, facade.tower_lobbies(ctx, log))
