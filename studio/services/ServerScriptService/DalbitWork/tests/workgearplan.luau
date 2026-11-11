@@ -1,6 +1,7 @@
 --!strict
 -- Offline tests for WorkGearPlan (brief 61 items 88 and 103): a kit change's take and give, the grip hand, a round
--- part's turn, the steel tongs, the flair's fit and the tray's seat. Run from the repo root:
+-- part's turn, the steel tongs, the flair's fit, the tray's seat and
+-- when letting go of a tool ends the hold pose. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitWork/tests/workgearplan.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. WorkGear (the Tools
 -- themselves) needs the Roblox runtime and is checked in Studio; what it decides is here.
@@ -106,6 +107,14 @@ end)
 -- catches: the tray's board through the hand
 test("the tray rests on the fist", function()
 	eq(list(P.trayAt(0.07)), "0,0,0.035", "half its thickness above")
+end)
+
+-- catches: the kit taken back with a tool in hand leaving the hold pose looping (JOB-R1-3)
+test("letting go of a tool in hand ends the pose unless another tool is out", function()
+	eq(P.poseEnds(true, false), true, "the last tool in hand put away or taken back")
+	eq(P.poseEnds(true, true), false, "another tool still out keeps the pose")
+	eq(P.poseEnds(false, false), false, "a tool never in hand started no pose")
+	eq(P.poseEnds(false, true), false, "nor with another out")
 end)
 
 -- catches: the flair map naming a tool that does not exist
