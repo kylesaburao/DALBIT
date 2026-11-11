@@ -19,6 +19,7 @@
 --   { flag = "umbra" }           UMBRA found
 --   { cards = group }            the album holds every star of that Kit.Celeb.Groups group
 --   { met = "all" }              every star in Kit.Celeb.Stars met
+--   { any = { rule, ... } }      any one of the listed rules (each one of the forms above) holds
 -- ModuleScript at ServerStorage.DalbitBuild.Catalogue and, for the clients, ReplicatedStorage.DalbitShared.Catalogue
 -- (a link to the same file). Mirror of studio/build/Catalogue.luau in the project folder.
 local Catalogue = {}
@@ -2009,7 +2010,7 @@ Catalogue.List = {
 	{ id = "title_vip", name = "VIP", slot = "TITLE", sale = Catalogue.Sale.Vip },
 	-- TITLE, earned, not sold
 	{ id = "title_grill_master", name = "GRILL MASTER", slot = "TITLE", earn = { stat = "perfectPieces", at = 100 } },
-	{ id = "title_head_chef", name = "HEAD CHEF", slot = "TITLE", earn = { shifts = "Cook", at = 25 } },
+	{ id = "title_head_chef", name = "HEAD CHEF", slot = "TITLE", earn = { any = { { shifts = "Cook", at = 25 }, { stat = "perfectDishes", at = 40 } } } },
 	{ id = "title_barkeep", name = "BARKEEP", slot = "TITLE", earn = { stat = "drinksMixed", at = 50 } },
 	{ id = "title_maitre_d", name = "MAITRE D'", slot = "TITLE", earn = { stat = "guestsSeated", at = 100 } },
 	{ id = "title_selecta", name = "SELECTA", slot = "TITLE", earn = { shifts = "Dj", at = 10 } },
