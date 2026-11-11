@@ -51,6 +51,10 @@ BEARING_TOL = 1e-3      # degrees: a placed centre on its pad's archive bearing,
 FRAMING = (GUST, SKY_GATE)   # the two towers that frame the arrival (answer 109 swaps their pads)
 ROAD_ROOM = 7.7         # studs, answer 112: the room SKY GATE's west edge left short at Hanmadang-gil's T
 NAME_EN = {GUST: "GUST", SKY_GATE: "SKY GATE", NEEDLE: "NEEDLE"}   # footprints' and joint's English names
+OFFSET_SIDE = 10.0      # studs: the synthetic square offset() moves
+OFFSET_D = 1.5          # studs: how far it moves the square's edges
+OFFSET_TURN = 37.0      # degrees: the square turned so its split edges' midpoints are collinear only to rounding
+OFFSET_TOL = 1e-9       # studs: offset()'s points against the plain square's, float rounding only
 
 
 def make_ctx():
@@ -221,6 +225,40 @@ def check_joint(report):
     gust = ST.joint(ctx, ST.TOWERS[1][3])[TJ.J_GAPS]
     report(SLOT[0] <= min(gust) <= SLOT[1], f"GUST joint: its flat face leaves {min(gust):.2f} at the exits "
                                             f"(answer 91: {SLOT[0]:g} to {SLOT[1]:g})")
+
+
+def _square(turn_deg):
+    c, s = math.cos(math.radians(turn_deg)), math.sin(math.radians(turn_deg))
+    return [(x * c - y * s, x * s + y * c) for x, y in ((0.0, 0.0), (OFFSET_SIDE, 0.0), (OFFSET_SIDE, OFFSET_SIDE),
+                                                        (0.0, OFFSET_SIDE))]
+
+
+def _with_midpoints(poly):
+    """poly with each edge halved, as seoul_towers_kit.rings splits a ring's edges: every other vertex collinear."""
+    n = len(poly)
+    return [p for k in range(n) for p in (poly[k], tuple((poly[k][i] + poly[(k + 1) % n][i]) / 2 for i in (0, 1)))]
+
+
+def check_offset(report):
+    """offset() on a ring with collinear vertices (SKY GATE's grade ring, split to its tower's point count): one point
+    per vertex, the corners the plain polygon's mitres and each split point moved d along its edge's normal, where the
+    mitre's parallel edges divided by zero; a repeated point or a doubled-back edge is a ValueError."""
+    for turn in (0.0, OFFSET_TURN):
+        plain = _square(turn)
+        split = _with_midpoints(plain)
+        for d in (OFFSET_D, -OFFSET_D):
+            want = _with_midpoints(DL.offset(plain, d))
+            got = DL.offset(split, d)
+            err = max(math.dist(a, b) for a, b in zip(got, want)) if len(got) == len(want) else math.inf
+            report(err <= OFFSET_TOL, f"offset: a square turned {turn} with collinear midpoints, d {d}: "
+                                      f"{len(got)} points for {len(split)}, off the mitred square's by {err:.2e}")
+    for name, poly in (("a repeated point", [plain[0]] + plain), ("a doubled-back edge", plain[:2] + [plain[0]])):
+        try:
+            DL.offset(poly, OFFSET_D)
+            raised = False
+        except ValueError:
+            raised = True
+        report(raised, f"offset: {name} is a ValueError")
 
 
 def check_profiles(report):
@@ -440,6 +478,7 @@ def main():
         if not passed:
             fails.append(msg)
 
+    check_offset(report)
     ctx = make_ctx()
     check_archive(ctx, report)
     check_design(ctx, report)
