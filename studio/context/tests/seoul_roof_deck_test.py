@@ -2,10 +2,10 @@
 """Offline test of studio/context/seoul_roof_deck.py (the stadium roof's oak deck boards) on the real archive through
 seoul_plan's ctx and the roof's facade (seoul_roof.inputs, with whatever towers the branch has): a board's box and
 wedges where its frame puts them (seoul_rows.corners), the slicing of a board's region into pieces that fill it and
-stay inside it, a thin tall sliver under a board lifting it clear in one lay, consecutive bar boards butting in line
-as the joints gate reads them, build writing nothing without the spine curves and the whole deck with them (models
-under the chunk cap, ids stable, every part off the crown hub, both kinds of part), and the module's own checks all
-passing.
+stay inside it, a slice whose edges meet on the board's top line cut whole (no staircase from rounding), a thin tall
+sliver under a board lifting it clear in one lay, consecutive bar boards butting in line as the joints gate reads them,
+build writing nothing without the spine curves and the whole deck with them (models under the chunk cap, ids stable,
+every part off the crown hub, both kinds of part), and the module's own checks all passing.
 Run from the repo root: python3 studio/context/tests/seoul_roof_deck_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -22,6 +22,7 @@ sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_deck as deck  # noqa: E402
 import seoul_roof_deck_base as deck_base  # noqa: E402
+import seoul_roof_deck_board as deck_board  # noqa: E402
 import seoul_roof_deck_joints as joints  # noqa: E402
 import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
@@ -39,6 +40,12 @@ REGION = [(0.0, 0.0), (9.0, 0.0), (11.0, 2.5), (8.0, 5.0), (1.5, 5.0)]
 CORNER_PIECE = (rows.SHAPE_WEDGE, 2.0, 1.0, 3.0, 1.5, -1, 1)   # a wedge: right angle (2, 1), s leg back, w leg up
 LIFT_BOARD = (rows.SHAPE_BOX, 0.0, 0.0, 4.0, 3.0, 1, 1)   # test_lift's board piece, its underside on the frame's plane
 SLIVER = (2.0, 1.5, 0.02, 0.114, 0.1045)   # test_lift's sliver: its s and w, width and height, top over the plane
+# test_exact_corners: board house.roof.deck.2.0.024.033's top line w and left end s (a lifted board whose clipped
+# corner on that line came out an ulp over it, so pieces() halved its apex slice into a staircase), a cover polygon
+# whose edge reaches past that line at such a value, and a region whose corner on it rounds over when read back
+TOP_W, END_S = 6.163228771853689, -4.388785410803342
+OVER_COVER = [(-5.972, -3.0), (-1.722956208820202, -1.5653059263539488), (2.899, 8.303), (-5.211, 7.188)]
+CORNER_REGION = [(-4.0, -3.0), (-1.5, -2.7741), (2.5, TOP_W), (-4.0, TOP_W)]
 
 failures = []
 
@@ -109,6 +116,30 @@ def test_pieces():
     check(abs(area - want) < TOL and dropped == 0, "a board's pieces fill its region (%.4f of %.4f, %d dropped)"
           % (area, want, dropped))
     check(outside < TOL, "a board's pieces stay inside its region (%.2g past it)" % outside)
+
+
+def _no_staircase(region, what):
+    """pieces() cuts each slice between the region's corners into at most a box and two wedges (no empty trapezoid
+    halved down to SPLIT_ROUNDS) and fills the region."""
+    got, dropped = deck.pieces(region)
+    area = sum(ls * lw if shape == rows.SHAPE_BOX else ls * lw / 2 for shape, _, _, ls, lw, _, _ in got)
+    slices = len({p[0] for p in region}) - 1
+    check(len(got) <= 3 * slices and dropped == 0 and abs(area - geom.polygon_area(region)) < TOL,
+          "%s: %d pieces over %d slices (at most 3 each), %d dropped, area %.6f of %.6f"
+          % (what, len(got), slices, dropped, area, geom.polygon_area(region)))
+
+
+def test_exact_corners():
+    """The failure caught: a slice whose two edges meet at a corner on the board's top line reads that corner an ulp
+    apart on the two edges (a clip crossing interpolated off its line, or an edge's far end read back by
+    interpolation), so the slice's box is empty by rounding and pieces() halves it into a staircase of boxes and
+    wedges, more parts meeting the skin."""
+    region = deck_board._clip_sw(deck_board._clip_sw(OVER_COVER, (1.0, 0.0, -END_S)), (0.0, -1.0, TOP_W))
+    on = [p for p in region if p[1] >= TOP_W]
+    check(len(on) == 2 and all(p[1] == TOP_W for p in on) and all(p[0] >= END_S for p in region),
+          "a clip crossing on a line of constant w or s takes the line's value exactly (%r)" % region)
+    _no_staircase(region, "a cover clipped to the board's window")
+    _no_staircase(CORNER_REGION, "a region whose corner on its top line rounds over when read back")
 
 
 def _lift_deck(fr, under, sz):
@@ -271,6 +302,7 @@ def main():
     test_joints()
     test_frame()
     test_pieces()
+    test_exact_corners()
     test_lift()
     test_sizes()
     test_build(make_ctx())

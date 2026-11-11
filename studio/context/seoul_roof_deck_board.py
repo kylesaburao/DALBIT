@@ -87,6 +87,8 @@ def _onto(p: P2, line: Line3) -> P2:
 
 
 def _clip_sw(pts: list[P2], line: Line3) -> list[P2]:
+    """The polygon's part on the line's inside. A crossing on a line of constant s or w takes the line's own value
+    there, so every edge laid along such a line is exactly along it (pieces() reads an edge's ends as given)."""
     out = []
     n = len(pts)
     for i in range(n):
@@ -97,7 +99,12 @@ def _clip_sw(pts: list[P2], line: Line3) -> list[P2]:
             out.append(p)
         if (fp >= 0) != (fq >= 0):
             k = fp / (fp - fq)
-            out.append((p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k))
+            s, w = p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k
+            if line[1] == 0.0:
+                s = -line[2] / line[0]
+            if line[0] == 0.0:
+                w = -line[2] / line[1]
+            out.append((s, w))
     return out
 
 
@@ -230,6 +237,11 @@ def _trapezoid(sa: float, sb: float, lo: tuple[float, float], hi: tuple[float, f
 
 
 def _at_s(p: P2, q: P2, s: float) -> float:
+    """The edge p q's w at s: an end's own w at that end's s, so two edges meeting at a corner meet there exactly."""
+    if s == p[0]:
+        return p[1]
+    if s == q[0]:
+        return q[1]
     return p[1] + (q[1] - p[1]) * (s - p[0]) / (q[0] - p[0])
 
 
