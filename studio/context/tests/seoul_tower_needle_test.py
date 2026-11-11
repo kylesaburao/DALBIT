@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""NEEDLE's spec, plan and composition (studio/context/seoul_tower_needle.py, _spec.py, _plan.py), offline: the kit's
-pieces that still raise are faked here by recorders (each records its piece and arguments), so add() runs on a tiny
-fake ctx with no archive. Each check names the failure it catches. Run from the repo root:
+"""NEEDLE's spec, plan, composition and TowerSpec (studio/context/seoul_tower_needle.py, _spec.py, _plan.py),
+offline: the kit's pieces that still raise or haven't landed (place_on_pad, MEETS_COLLAR, the eave lines' returns,
+the collar's wraps and openings) are faked here by recorders (each records its piece and arguments), so add() runs on
+a tiny fake ctx with no archive; the TowerSpec is read through the kit's real face query (face_section). Each check
+names the failure it catches. Run from the repo root:
     python3 studio/context/tests/seoul_tower_needle_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -20,6 +22,7 @@ import seoul_tower_needle as N  # noqa: E402
 import seoul_tower_needle_plan as P  # noqa: E402
 import seoul_tower_needle_spec as S  # noqa: E402
 import seoul_towerkit_collar as COL  # noqa: E402
+import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
@@ -30,6 +33,9 @@ WEST, NORTH, EAST, SOUTH = (-1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, -1.0)
 COMPASS = (WEST, NORTH, EAST, SOUTH)   # the settled fin order: drum side first, then clockwise seen from above
 ROOT = SimpleNamespace(x=1700.0, y=-200.0)   # a fake drum centre: any point serves
 DOOR = N.DoorSize(1.0, 1.0)   # a fake door: the composition doesn't read its size
+CENTRE = (ROOT.x + S.SHAFT_FOOT, ROOT.y)      # the fake place_on_pad's answer: any point on the bearing serves
+MEETS_COLLAR = "collar"       # the fake kit name place_on_pad's branch defines
+SECTION_Z = (30.0, 100.0, 1600.0, 2900.0)     # the face query's heights: collar, drum fin, three fins, no fin
 # the pieces in kit.md's composition order (form and place, skin, brackets, fins, roof stones, crown, collar, seal,
 # show), each run of one piece's calls counted once
 ORDER = ("place", "skin", "brackets", "fin", "roof_stone", "tier", "cap", "finial", "collar", "seal", "show_line")
@@ -56,27 +62,36 @@ def _skin_out(sink: Any, face: F.Face, z0: float, z1: float, **_: Any) -> SKN.Sk
     return SKN.SkinOut([SKN.Pier((face.a1[0], face.a1[1], z1), 1.0, face.normal)], [])
 
 
+def _ring(outline: F.Outline, z: float) -> list[tuple[F.Point3, F.Point3]]:
+    return [((p[0], p[1], z), (0.0, 0.0, 0.0)) for p in outline]
+
+
 def _collar_out(sink: Any, outline: F.Outline, z0: float, z1: float, **_: Any) -> COL.CollarOut:
-    return COL.CollarOut([], outline, [(p[0], p[1], z1) for p in outline])
+    return COL.CollarOut([], outline, _ring(outline, z1))
 
 
-def _place(ctx: Any, form: F.Form, bearing: float, meets: str) -> F.Point2:
-    calls.append(("place", dict(meets=meets)))
-    return (ctx.root.x + S.SHAFT_FOOT, ctx.root.y)
+def _eave_out(sink: Any, *args: Any, **_: Any) -> Any:
+    return SimpleNamespace(eave_line=_ring(((0.0, 0.0),), args[-1]))
+
+
+def _place_on_pad(ctx: Any, key: str, build: Any, meets: str) -> tuple[F.Point2, float]:
+    calls.append(("place", dict(key=key, meets=meets, form=build(BEARING))))
+    return CENTRE, BEARING
 
 
 def install() -> None:
     N.SKN.skin = _recorder("skin", _skin_out)
     N.BR.brackets = _recorder("brackets")
     N.FIN.fin = _recorder("fin")
-    N.RS.roof_stone = _recorder("roof_stone")
-    N.CR.tier = _recorder("tier")
+    N.RS.roof_stone = _recorder("roof_stone", _eave_out)
+    N.CR.tier = _recorder("tier", _eave_out)
     N.CR.finial = _recorder("finial")
     N.CAP.cap = _recorder("cap")
     N.COL.collar = _recorder("collar", _collar_out)
     N.SEAL.seal = _recorder("seal")
     N.SHOW.show_line = _recorder("show_line")
-    N.F.place = _place
+    N.F.place_on_pad = _place_on_pad
+    N.F.MEETS_COLLAR = MEETS_COLLAR
 
 
 def of(name: str) -> list[dict[str, Any]]:
@@ -178,9 +193,10 @@ def check_skin(out: N.NeedleOut) -> None:
         i = next(j for j, (z0, z1) in enumerate(spans) if z0 < f.z1 and z1 > f.z0)
         kw = next(kw for kw in skins if kw["args"][1].index == f.face.index and kw["args"][2] == spans[i][0])
         zm = (max(f.z0, spans[i][0]) + min(f.z1, spans[i][1])) / 2
-        pts = out.form.blocks[i].outline_at(zm)
-        half = math.dist(pts[f.face.index], pts[(f.face.index + 1) % len(pts)]) / 2
-        centred = [c for c in kw["cuts"] if near((c[0] + c[1]) / 2, half) and near(c[1] - c[0], S.FIN_THICK)]
+        ea, eb = kw["args"][1].edge_at(zm)
+        half = math.dist(ea, eb) / 2
+        spans_on = [F.edge_span(ea, eb, c.a, c.b) for c in kw["cuts"]]
+        centred = [c for c in spans_on if near((c[0] + c[1]) / 2, half) and near(c[1] - c[0], S.FIN_THICK)]
         check(len(centred) == 1, "fin %d's cut is centred on its face in span %d (half length %.2f)" % (f.k, i, half))
 
 
@@ -197,11 +213,74 @@ def check_crown() -> None:
           "the finial's top is %.2f (%g m)" % (fin[4], S.HEIGHT_M))
 
 
-def check_collar() -> None:
-    """Catches a collar that doesn't run from the street to the drum's top."""
+def check_collar(out: N.NeedleOut) -> None:
+    """Catches a collar that doesn't run from the street to the drum's top, that wraps the drum-side fin (it starts at
+    the collar's top) or misses an outer one, or has no opening for the east door."""
     kw = of("collar")[0]
     z0, z1 = kw["args"][2], kw["args"][3]
     check(z0 == 0.0 and near(z1, SDIM.DRUM_TOP / S.M_PER_STUD), "the collar runs from %g to %.2f" % (z0, z1))
+    wrapped = sorted(_facing(w) for w in kw["wraps"])
+    outer = [k for k in range(len(S.FIN_TOPS)) if S.fin_start(k) < z1]
+    check(wrapped == outer, "the collar wraps fins %s (the fins standing in it: %s)" % (wrapped, outer))
+    door = out.door
+    side = (door.a[1] - CENTRE[1]) * S.DOOR_TOWARD[1] + (door.a[0] - CENTRE[0]) * S.DOOR_TOWARD[0]
+    check(kw["openings"][0] == door and door.z0 == 0.0 and side > S.FIN_THICK / 2,
+          "the east door is a collar opening from the street, on the fin's DOOR_TOWARD side (%.1f past the centre)"
+          % side)
+
+
+def check_place() -> None:
+    """Catches NEEDLE placed under another key, with the shaft meeting the drum, or by a form not its own."""
+    kw = of("place")[0]
+    form = kw["form"]
+    check(kw["key"] == S.TOWER_KEY and kw["meets"] == MEETS_COLLAR and form.blocks == N.build_form(BEARING).blocks,
+          "place_on_pad: NEEDLE's key, the collar meeting the drum, its form about the origin")
+
+
+def check_caps() -> None:
+    """Catches a crown step left without its cap both ways (the top where the upper piece steps in, the soffit where it
+    overhangs)."""
+    steps = [S.TOP_Z] + [z1 for _, _, z1 in S.TIERS]
+    caps = [(kw["args"][3], kw.get("soffit", False)) for kw in of("cap")]
+    want = [(z, soffit) for z in steps for soffit in (False, True)]
+    check(caps == want, "caps both ways at each crown step: %s" % caps)
+
+
+def check_show(out: N.NeedleOut) -> None:
+    """Catches a chamfer or eave line left out of the show: one chamfer run per chamfer face per block, one eave run per
+    roof stone, tier and the collar."""
+    roles = [kw["args"][2] for kw in of("show_line")]
+    chamfers = sum(1 for i in range(len(S.BLOCKS)) for f in out.form.faces(i) if f.kind == F.FACE_CHAMFER)
+    eaves = len(S.ROOF_STONE_Z) + len(S.TIERS) + 1
+    check(roles.count(KV.SHOW_CHAMFER) == chamfers and roles.count(KV.SHOW_EAVE) == eaves,
+          "show lines: %d chamfer (%d wanted), %d eave (%d wanted)"
+          % (roles.count(KV.SHOW_CHAMFER), chamfers, roles.count(KV.SHOW_EAVE), eaves))
+
+
+def _reach(section: FQ.FaceSection, n: F.Point2) -> float:
+    return max((p[0] - CENTRE[0]) * n[0] + (p[1] - CENTRE[1]) * n[1] for o in section.outlines for p in o)
+
+
+def check_sections(out: N.NeedleOut) -> None:
+    """Catches the TowerSpec reading NEEDLE wrongly through the kit's face query: at each SECTION_Z the section reaches
+    out on each compass face exactly as far as the stone there (the collar's COLLAR_PROUD round the shaft and its fins
+    below its top; above it the shaft and each fin standing there; no fin where none stands), with the matching edge
+    kinds."""
+    sp = N.spec_at(CENTRE, BEARING, N.cuts(CENTRE, BEARING, N.Inputs(), out.door))
+    for z in SECTION_Z:
+        section = FQ.face_section(sp, z)
+        kinds = {e.kind for e in section.edges}
+        collar = KV.COLLAR_PROUD if z < S.COLLAR_TOP else 0.0
+        for k in range(len(S.FIN_TOPS)):
+            fin_z = S.COLLAR_Z0 if collar > 0 else z
+            fin = S.fin_proj(S.FIN_TOPS[k], fin_z) if S.fin_start(k) <= fin_z < S.FIN_TOPS[k] else 0.0
+            want = S.width_at(S.COLLAR_Z0 if collar > 0 else z) / 2 + fin + collar
+            got = _reach(section, S.fin_normal(k, BEARING))
+            check(near(got, want), "face_section at z %g reaches %.2f toward fin %d's face (%.2f wanted)"
+                  % (z, got, k, want))
+        has_fin = len(S.fins_at(z)) > 0 and collar == 0.0
+        check((KV.EDGE_COLLAR in kinds) == (collar > 0) and (KV.EDGE_FIN in kinds) == has_fin,
+              "face_section at z %g: edge kinds %s" % (z, sorted(kinds)))
 
 
 def check_seal() -> None:
@@ -227,14 +306,18 @@ def check_order() -> None:
 def main() -> int:
     install()
     ctx = SimpleNamespace(root=ROOT)
-    out = N.add(ctx, sink=SimpleNamespace(), runs=object(), bearing=BEARING, door=DOOR)
+    out = N.add(ctx, sink=SimpleNamespace(), runs=object(), door=DOOR)
     check_shaft()
     check_fin_taper()
     check_compass()
     check_built(out)
     check_skin(out)
     check_crown()
-    check_collar()
+    check_collar(out)
+    check_place()
+    check_caps()
+    check_show(out)
+    check_sections(out)
     check_seal()
     check_order()
     failed = 0
