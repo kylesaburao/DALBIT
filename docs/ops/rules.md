@@ -133,7 +133,8 @@ its own scope.
     "known" to get past it;
   - reasoning that a raise "isn't really a raise", "only matches HEAD" or "is just noise".
   If the code can't meet the count, stop and report it up; only the user can accept a raise. A baseline merge
-  conflict takes the lower count per entry, then the code is fixed.
+  conflict takes the lower count per entry (`python3 tools/gate/merge_baseline_lower.py <ours> <theirs> <out>`), then
+  the code is fixed.
   A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
   adding debt). The gate gets Roblox type definitions so runtime scripts can reach 0 (task pending, after the
   subagent pause); until then no new file's non-zero count is accepted as settled.
@@ -396,6 +397,39 @@ earlier Seoul section on each try cost 213 s for the roof). While fixing one sec
 sections before it once into a scratch file in its scratchpad and rerun only the section being fixed against it. The
 file is never committed and never read by the final full `seoul_plan --check`, which still builds everything. It is
 rebuilt when any file an earlier section imports changes, and deleted when the fix is done.
+
+## Hooks (the user, 2026-11-11)
+
+Project hooks (`.claude/settings.json`, checked in) run `.claude/hooks/guard.py` before every Bash, Edit, Write,
+MultiEdit, NotebookEdit and `execute_luau` call. A call that breaks one of these rules is denied with a one-line reason
+naming the rule and the allowed route:
+- **The gate's files** ("No working around the gate" above): an edit of `studio/gates/code_quality_baseline.json` or
+  `studio/gates/tests/code_quality_test.py`, or a Bash write of either (sed or perl in place, a redirect, tee, cp or mv
+  onto it, git checkout or restore of it from any ref, inline Python that writes it, another script handed its path),
+  and any `--allow-raise`. Allowed: the gate itself (`--rebaseline` only ratchets down), and for a baseline merge
+  conflict `python3 tools/gate/merge_baseline_lower.py <ours> <theirs> <out>` (the lower count per entry; its header
+  gives the git stage commands), then `git add`.
+- **Served checkouts** ([rojo.md](rojo.md) "The test places' project files"; BUILDER.md "Never write into the main
+  checkout"): git checkout, switch, pull, reset, rebase, merge, stash or restore inside, or with `-C` on, a test-place
+  checkout `tools/director/places.sh` serves; a checkout, switch, restore or stash that changes the main checkout's
+  `studio/`. Allowed: `places.sh move` (the director), MCP source writes, and every git command in your own worktree.
+- **Seoul plan runs** (BUILDER.md "Seoul plan runs"): `seoul_plan.py` piped through `head` or `tail`, and a second full
+  run (not `--only`) while one is running (found with `ps`; the reason gives its pid).
+- **Long runs in the foreground** (BUILDER.md "Never block on long runs"): a full `run_suites.py` (no `--only`), a full
+  `seoul_plan.py`, the gate (other than `--self-test`) or `tools/land.sh` without `run_in_background`.
+- **HttpEnabled** ([adding-music.md](adding-music.md) step 3): `execute_luau` code that sets `HttpEnabled` to anything
+  but `false`. The one exception is the band-logger playtest in TestPlace2, whose code carries the marker comment
+  `-- band-log run TestPlace2`. Setting it false is always allowed.
+- **Folder deletes** ([rojo.md](rojo.md) "Rojo quirks"): `rm -r`, `rmdir` or `git rm -r` of a folder inside a served
+  checkout or under the main checkout's `studio/`. Delete the files and keep the folder, or bring the range to the
+  director.
+
+The hooks read the command line or the edit only: a script file's contents, a Monitor command and what the shell
+expands at run time are not seen, so the rules still bind there. A hook bug lets the call through: a missing
+`guard.py` is skipped and an error is reported, never a block. A session loads the hooks when it starts (or from the
+`/hooks` menu). Test them with
+`python3 .claude/hooks/tests/guard_test.py`, which feeds sample inputs against a fixture tree and checks each allow and
+deny and each call's CPU time.
 
 ## When a rule gets in the way
 

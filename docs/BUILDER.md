@@ -38,7 +38,7 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
 - **No `git stash` in worktrees** (2026-11-01, after an implementer's `git stash pop` applied another session's stash): the stash list is shared by every worktree of the repo, so a pop can apply someone else's work. Commit work in progress to the branch instead.
 - **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool, 0 of 16 slots free, and the builders' kills by pid were denied). The code-quality gate (any mode, `--rebaseline` included) and the full suite are heavy runs.
   1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites.py --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as CLAUDE.md "luau-lsp" gives it), which must show no new diagnostic.
-  2. The builder runs the gate once per merge candidate (the branch it is about to fast-forward main to, with main merged in), together with the suites `which_suites.py` lists for that diff. A `--rebaseline` (downward only) happens in that branch, once, before the run, so new files enter the baseline at 0. The full suite runs once per delivery batch (the rule above), only when `which_suites.py` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites, never runs on top of them. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time: `run_suites.py` takes a machine-wide lock for a full run and waits for it (`docs/ops/gates.md`).
+  2. The builder runs the gate once per merge candidate (the branch it is about to fast-forward main to, rebased onto main), together with the suites `which_suites.py` lists for that diff: `tools/land.sh` ("Landing on main") does both. A `--rebaseline` (downward only) happens in that branch, once, before the run, so new files enter the baseline at 0. The full suite runs once per delivery batch (the rule above), only when `which_suites.py` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites, never runs on top of them. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time: `run_suites.py` takes a machine-wide lock for a full run and waits for it (`docs/ops/gates.md`).
   3. Each builder has at most two heavy runs queued or running at once, across all its worktrees.
   4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
@@ -182,9 +182,9 @@ Details: [`ops/subagents.md`](ops/subagents.md).
    your brief. Layout goes through `render_plan.py` first, with both checks
    passing.
 2. **Build offline** in your worktree: code against `Plan` and `Kit`, with
-   unparented and offline tests. Before merging, run the suites the diff
-   touches (`which_suites.py`) and the code-quality gate, in the background
-   with a log; the full `run_suites.py` only under "Heavy runs" item 2.
+   unparented and offline tests. Land on main with `tools/land.sh`
+   ("Landing on main" below): it runs the suites the diff touches and the
+   code-quality gate; the full `run_suites.py` only under "Heavy runs" item 2.
 3. **Take the place slot** when the director gives it (one holder at a time).
    Merge into main; the director's Rojo syncs it into the place. Build a
    sibling, gate it, swap it in. Never wait on or ask for a save
@@ -192,8 +192,9 @@ Details: [`ops/subagents.md`](ops/subagents.md).
 4. **Gate** at the phase start and end: snapshot rows, locks and joints.
 5. **Record**: DECISIONS, the README, HANDOFF, `docs/STATE.md`, your phase
    notes; copy scratchpad work into `docs/`.
-6. **Commit, merge, push, report** to the director with the numbers. The
-   director reviews after the push; fixes come as follow-up commits.
+6. **Commit, land, report** to the director with the numbers: `tools/land.sh`
+   pushes to main. The director reviews after the push; fixes come as
+   follow-up commits.
 7. Delete your own backups once the phase gate passes. Compact at the end of
    each committed phase.
 
@@ -207,6 +208,32 @@ Talking to people:
   approval for a place change.
 - When the director sends a STOP or hold, confirm in one line and hold
   exactly what it names until it releases you.
+
+## Landing on main
+
+`tools/land.sh [--dry-run] <branch>` lands a branch on main from your own
+worktree, with the branch checked out and the tree clean. It replaces the
+manual merge candidate steps: run it as a Bash `run_in_background` job with a
+log (a hook denies it in the foreground). It stops at the first failure with
+one line:
+
+1. fetches and rebases the branch onto `origin/main`; a conflict aborts the
+   rebase (rebase by hand, then rerun);
+2. prints `needs the director: <reason>` for what the director handles
+   (`DIRECTOR.md` "Several directors"): a regenerated page (SeoulPlan*,
+   *Plan.luau and the other `Generated by` pages), show data, a
+   `default.project.json` change, a folder that vanishes, or deletes and adds
+   in one folder. Send that line to the director;
+3. runs the suites `which_suites.py` lists for the range (the full suite when
+   it says so), through `run_suites.py` and its machine lock;
+4. runs the code-quality gate once;
+5. pushes `<branch>:main`, a fast-forward or nothing, never forced; if main
+   moved meanwhile it stops, and you rerun it;
+6. prints five lines: what happened, the suites, the gate, main's sha and
+   what the director must do.
+
+`--dry-run` stops before the push. A downward `--rebaseline` still happens in
+the branch before it ("Heavy runs" item 2).
 
 ## Open when needed
 
