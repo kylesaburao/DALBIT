@@ -47,7 +47,15 @@ local TAP = WorkClientNames.Tap
 local ACTION, KINDS, CHIP = Kit.Profile.Actions, Kit.Store.Kinds, HudNames.State
 
 local pills = WorkPills.new(ui, state, gui, scope)
-WorkGoal.watch(Players.LocalPlayer, pills.goal, scope)
+local goalName = WorkGoal.attribute()
+if goalName ~= nil then
+	local me = Players.LocalPlayer
+	local function readGoal()
+		pills.goal(WorkGoal.words(me:GetAttribute(goalName)))
+	end
+	scope:add(me:GetAttributeChangedSignal(goalName):Connect(readGoal))
+	readGoal()
+end
 local card = WorkCard.new(ui, gui, state)
 local prompts = WorkPrompts.new(state, scope)
 

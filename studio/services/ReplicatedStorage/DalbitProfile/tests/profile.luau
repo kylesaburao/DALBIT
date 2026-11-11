@@ -206,7 +206,7 @@ test("catalogue: names, ids, prices and earn rules", function()
 			end
 		end
 	end
-	eq(earned, 10, "earned titles")
+	eq(earned, 15, "earned titles")
 	eq(bought, 4, "bought titles")
 	truthy(Catalogue.Played.MOVE and Catalogue.Played.EMOTE and not Catalogue.Played.HAND, "played slots")
 	-- the part specs are checked against the items by tests/parts.luau
