@@ -6,8 +6,9 @@
 -- optionally stat (a Stat event's stat), area, roles (any of these; empty or absent means any role), minCount (a Toast's
 -- people), gift and currency (a Purchase's), distinct ("role" or "area": count different values), perDay (the distinct
 -- values reset each UTC day), requires (a Need the context must meet), either (offered only as one of two goals in a slot).
--- TONIGHT's NIGHT pool has no dance goal: no per-song signal exists for a player dancing (DanceSession reports only
--- dancing or not); a goal for it joins Pools.Night when one does.
+-- TONIGHT's NIGHT pool has no dance goal: nothing says a player is dancing, only that they emote or dance (the character's
+-- StowFood attribute, set for both), and no song-change event pairs with it; a goal for it joins Pools.Night when a
+-- dance-only signal exists.
 local N = require("./GoalsNames")
 
 export type Def = {
@@ -55,6 +56,24 @@ local GoalsConfig = {
 		WeekAll = 100,
 		Set = { [N.Set.Unbroken] = 150, [N.Set.All] = 300 },
 	},
+	Friends = { Id = "friends:%s", Points = 10, Word = "WITH FRIENDS" }, -- a play grant (multiplied), once a meal
+	-- the goal event kind each ProfileApi grant kind becomes (Daily is absent: it only moves NIGHTS OUT)
+	GrantEvents = {
+		[N.Grant.Meal] = K.Meal,
+		[N.Grant.Toast] = K.Toast,
+		[N.Grant.Job] = K.Job,
+		[N.Grant.Shift] = K.Shift,
+		[N.Grant.Visit] = K.Visit,
+		[N.Grant.Enter] = K.Enter,
+		[N.Grant.Celeb] = K.Celeb,
+		[N.Grant.Card] = K.Card,
+		[N.Grant.Team] = K.Team,
+		[N.Grant.Order] = K.Order,
+		[N.Grant.Rank] = K.Rank,
+	},
+	RankOrder = { N.Rank.Crew, N.Rank.Senior, N.Rank.Lead },
+	SetGroups = { [N.Set.Unbroken] = "UNBROKEN" }, -- the set's Kit.Celeb.Groups key; the All set is every Kit.Celeb.Stars id
+	Request = { Gap = 0.5 }, -- seconds between a player's requests of one action
 	WeekGoals = 5,
 	RankWithinShifts = 3,
 	MinRoles = 2,
@@ -73,9 +92,21 @@ local GoalsConfig = {
 		Week = "THIS WEEK",
 		NightsRow = "%d NIGHTS OUT",
 		EitherJoin = " OR ",
-		FirstBonus = "ALL SIX",
-		TonightBonus = "ALL THREE",
-		WeekBonus = "ALL FIVE",
+		Done = "DONE",
+		Swap = "SWAP",
+		Invite = "INVITE",
+		Hide = "HIDE",
+		Pill = "%s %d/%d: %s", -- FIRST NIGHT, the steps done, the steps, the next step's words
+		WorkText = "%s  %d / %d", -- the open work goal's words, have, need
+		Count = "%d / %d",
+		ValueJoin = "  ", -- between a row's count and its MOON
+		InviteRow = "BRING A FRIEND",
+		Bonus = { -- each section's all-done bonus words
+			[N.Section.First] = "ALL SIX",
+			[N.Section.Tonight] = "ALL THREE",
+			[N.Section.Week] = "ALL FIVE",
+		},
+		Moon = "+%d MOON",
 		SetRow = { [N.Set.Unbroken] = "ALL FIVE UNBROKEN CARDS", [N.Set.All] = "ALL ELEVEN CARDS" },
 	},
 	SlotOrder = { N.Slot.Table, N.Slot.Work, N.Slot.Night },

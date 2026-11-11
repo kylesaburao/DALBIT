@@ -14,6 +14,10 @@
 --   Title      the title ids the view names (the earn rule is the Catalogue's, not this system's)
 --   Need       what a goal needs from the player's context to be drawn
 --   Tonight, Week, First   the goals' and steps' ids
+--   Grant      ProfileApi.Kind's spellings the runtime reads (Daily is a milestone trigger, not a goal event)
+--   Remote, Action, Field, Attr   the retention runtime's remotes under ReplicatedStorage, the request's actions, the
+--              saved section's fields and the Player attribute the WORK client reads
+--   Module     the modules and folders the runtime finds by name
 local GoalsNames = table.freeze({
 	Section = table.freeze({
 		Saved = "goals",
@@ -37,6 +41,44 @@ local GoalsNames = table.freeze({
 		Purchase = "Purchase",
 		Stat = "Stat",
 	}),
+	Grant = table.freeze({
+		Meal = "Meal",
+		Toast = "Toast",
+		Job = "Job",
+		Shift = "Shift",
+		Visit = "Visit",
+		Enter = "Enter",
+		Celeb = "Celeb",
+		Card = "Card",
+		Team = "Team",
+		Order = "Order",
+		Rank = "Rank",
+		Daily = "Daily",
+	}),
+	Remote = table.freeze({ Folder = "DalbitGoals", View = "View", Request = "Request" }),
+	Action = table.freeze({ Swap = "Swap", Hide = "Hide" }),
+	Field = table.freeze({ State = "state", Hidden = "hidden" }),
+	Attr = table.freeze({ Work = "GoalsWork" }),
+	Gui = table.freeze({ Hud = "DalbitGoals" }), -- the goals HUD's ScreenGui
+	Tab = "Goals", -- the MOON panel tab the goals draw in (MoonTabs.register)
+	Module = table.freeze({
+		Shared = "DalbitShared",
+		PlaceNames = "PlaceNames",
+		Limiter = "Limiter",
+		SayOnce = "SayOnce",
+		Scope = "Scope",
+		Profile = "DalbitProfile",
+		ProfileApi = "ProfileApi",
+		Food = "DalbitFood",
+		Setting = "Setting",
+		Npcs = "DalbitNpcs",
+		FriendCache = "FriendCache",
+		GoalRules = "GoalRules",
+		FirstNightRules = "FirstNightRules",
+		MilestoneRules = "MilestoneRules",
+		GoalsConfig = "GoalsConfig",
+		GoalsNames = "GoalsNames",
+	}),
 	Slot = table.freeze({ Table = "Table", Work = "Work", Night = "Night" }),
 	Role = table.freeze({
 		Cook = "Cook",
@@ -57,6 +99,7 @@ local GoalsNames = table.freeze({
 	Area = table.freeze({ Eclipse = "Eclipse", Umbra = "Umbra", Terrace = "Terrace" }),
 	Stat = table.freeze({
 		PerfectPieces = "perfectPieces",
+		NightsOut = "nightsOut",
 		PhotoTaken = "PhotoTaken",
 		SkyGardenNights = "skyGardenNights",
 	}),

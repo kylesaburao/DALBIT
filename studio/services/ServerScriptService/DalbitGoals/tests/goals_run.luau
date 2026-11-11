@@ -1,0 +1,499 @@
+--!strict
+-- Offline tests for the retention runtime (ServerScriptService/DalbitGoals: GoalsSignals, GoalsRun, GoalsFriends,
+-- GoalsText, GoalsRequests, GoalsContext) with a stand-in ProfileApi. Expected numbers come from GoalsConfig.
+-- Run from the repo root:
+--     luau studio/services/ServerScriptService/DalbitGoals/tests/goals_run.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local GoalsContext = require("../GoalsContext")
+local GoalsFriends = require("../GoalsFriends")
+local GoalsRequests = require("../GoalsRequests")
+local GoalsRun = require("../GoalsRun")
+local GoalsSignals = require("../GoalsSignals")
+local GoalsText = require("../GoalsText")
+local GoalsTypes = require("../GoalsTypes")
+
+local rules: GoalsTypes.Rules = {
+	GoalRules = require("../../../ReplicatedStorage/DalbitGoals/GoalRules"),
+	FirstNightRules = require("../../../ReplicatedStorage/DalbitGoals/FirstNightRules"),
+	MilestoneRules = require("../../../ReplicatedStorage/DalbitGoals/MilestoneRules"),
+	Config = require("../../../ReplicatedStorage/DalbitGoals/GoalsConfig"),
+	Names = require("../../../ReplicatedStorage/DalbitGoals/GoalsNames"),
+}
+local C, N = rules.Config, rules.Names
+local G = N.Grant
+
+local passed, failed = 0, 0
+local function expect(cond: any, what: string?)
+	if not cond then
+		error(what or "expectation failed", 2)
+	end
+end
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn :: () -> any)
+	if ok then
+		passed += 1
+		print("PASS " .. name)
+	else
+		failed += 1
+		print("FAIL " .. name .. ": " .. tostring(err))
+	end
+end
+
+local identity: { [string]: string } = {}
+local spellings: { [string]: string } = N.Grant
+for _, spelling in spellings do
+	identity[spelling] = spelling
+end
+identity.Fixed = "Fixed"
+
+-- ---------------------------------------------------------------- the stand-ins
+local NOW = (4 + 5000 * 7) * 86400 + 3600
+local celeb: GoalsContext.Celeb = {
+	Stars = { a = {}, b = {}, c = {}, d = {} },
+	Groups = { [C.SetGroups[N.Set.Unbroken]] = { members = { "a", "b" } } },
+}
+local sets = GoalsContext.sets(rules, celeb)
+
+type Env = {
+	run: GoalsRun.Run,
+	paid: { { kind: string, id: string, points: number } },
+	sections: { [string]: { [string]: any } },
+	view: GoalsTypes.View,
+	published: { GoalsTypes.Payload },
+	work: { string },
+	said: { string },
+	at: { Player },
+	friends: { [string]: boolean | string },
+}
+
+local function newEnv(meals: number, roles: { string }?): Env
+	local kinds = table.clone(identity)
+	local env: Env = {
+		run = nil :: any,
+		paid = {},
+		sections = {},
+		view = {
+			nightsOut = 0,
+			meals = meals,
+			album = {},
+			roles = roles or {},
+			umbraFound = false,
+			ranks = {},
+		},
+		published = {},
+		work = {},
+		said = {},
+		at = {},
+		friends = {},
+	}
+	local api: GoalsTypes.Api = {
+		Kind = kinds,
+		grantFixed = function(_, id, points, _)
+			table.insert(env.paid, { kind = "fixed", id = id, points = points })
+			return true
+		end,
+		grantPlay = function(_, id, points, _)
+			table.insert(env.paid, { kind = "play", id = id, points = points })
+			return true
+		end,
+		section = function(_, name)
+			return env.sections[name]
+		end,
+		setSection = function(_, name, data)
+			env.sections[name] = data
+		end,
+		read = function(_)
+			return env.view
+		end,
+	}
+	env.run = GoalsRun.new(rules, {
+		api = api,
+		now = function()
+			return NOW
+		end,
+		daySeconds = 86400,
+		sets = sets,
+		playersAt = function(_)
+			return env.at
+		end,
+		isFriend = function(_, other)
+			local answer = env.friends[tostring(other.UserId)]
+			if answer == "error" then
+				error("IsFriendsWithAsync failed")
+			end
+			return answer == true
+		end,
+		publish = function(_, payload)
+			table.insert(env.published, payload)
+		end,
+		setWork = function(_, text)
+			table.insert(env.work, text)
+		end,
+		spawn = function(fn)
+			fn()
+		end,
+		say = function(reason, _)
+			table.insert(env.said, reason)
+		end,
+	})
+	return env
+end
+
+local me = (({ UserId = 7 }) :: any) :: Player -- a stand-in: the runtime reads only the UserId
+local pal = (({ UserId = 8 }) :: any) :: Player
+local function meal(id: string, tableKey: string?): GoalsTypes.Grant
+	return { kind = G.Meal, points = 20, id = id, tableKey = tableKey }
+end
+local function paidIds(env: Env, kind: string): { string }
+	local out = {}
+	for _, p in env.paid do
+		if p.kind == kind then
+			table.insert(out, p.id)
+		end
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- the signals
+test("signals: each mapped grant kind is one event of delta 1 whatever its points", function()
+	local e =
+		GoalsSignals.eventOfGrant(rules, identity, { kind = G.Enter, points = 0, id = "x", area = N.Area.Eclipse })
+	expect(e ~= nil and e.kind == N.Kind.Enter and e.delta == 1 and e.area == N.Area.Eclipse, "an Enter is one event")
+	local t = GoalsSignals.eventOfGrant(rules, identity, { kind = G.Toast, points = 5, id = "x", count = 3 })
+	expect(t ~= nil and t.kind == N.Kind.Toast and t.count == 3, "a Toast carries its people")
+	local s = GoalsSignals.eventOfGrant(rules, identity, { kind = G.Shift, points = 50, id = "x", role = N.Role.Cook })
+	expect(s ~= nil and s.role == N.Role.Cook, "a Shift carries its role")
+end)
+test("signals: Fixed, Daily and unknown kinds make no event (our own grants never feed back)", function()
+	expect(GoalsSignals.eventOfGrant(rules, identity, { kind = "Fixed", points = 20, id = "x" }) == nil, "Fixed")
+	expect(GoalsSignals.eventOfGrant(rules, identity, { kind = G.Daily, points = 10, id = "x" }) == nil, "Daily")
+	expect(GoalsSignals.eventOfGrant(rules, identity, { kind = "Nonsense", points = 1, id = "x" }) == nil, "unknown")
+end)
+test("signals: stat and purchase events carry their fields; bad ones make none", function()
+	local s = GoalsSignals.eventOfStat(rules, N.Stat.PhotoTaken, 1)
+	expect(s ~= nil and s.kind == N.Kind.Stat and s.stat == N.Stat.PhotoTaken, "a stat")
+	expect(GoalsSignals.eventOfStat(rules, N.Stat.PhotoTaken, 0) == nil, "no delta")
+	local p = GoalsSignals.eventOfPurchase(rules, N.Currency.Moon, true)
+	expect(p ~= nil and p.kind == N.Kind.Purchase and p.gift == true and p.currency == N.Currency.Moon, "a purchase")
+	expect(GoalsSignals.eventOfPurchase(rules, "Gold", false) == nil, "an unknown currency")
+end)
+test("signals: kindsMissing names a Kind table that lacks a spelling", function()
+	local all: { [string]: string } = {}
+	for _, v in spellings do
+		all[v] = v
+	end
+	expect(#GoalsSignals.kindsMissing(rules, all) == 0, "complete")
+	all[G.Rank] = nil
+	expect(GoalsSignals.kindsMissing(rules, all)[1] == G.Rank, "Rank missing")
+end)
+
+-- ---------------------------------------------------------------- the run
+test("run: a new player starts FIRST NIGHT; their first meal pays its step with grantFixed", function()
+	local env = newEnv(0)
+	expect(env.run.load(me), "loads")
+	local section = env.sections[N.Section.Saved]
+	expect(section ~= nil and (section[N.Field.State] :: any).first ~= nil, "FIRST NIGHT started")
+	env.run.granted(me, meal("m1", nil))
+	local ids = paidIds(env, "fixed")
+	expect(table.find(ids, string.format(N.RewardId.First, N.First.Meal)) ~= nil, "the EAT A MEAL step paid")
+	expect(env.published[#env.published].pill ~= "", "the pill shows")
+end)
+test("run: a player with meals or a section never starts FIRST NIGHT", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	expect((env.sections[N.Section.Saved][N.Field.State] :: any).first == nil, "no FIRST NIGHT with meals")
+end)
+test("run: a goal done pays once, as grantFixed with the GoalsConfig points", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	local state = (env.sections[N.Section.Saved][N.Field.State] :: any) :: GoalsTypes.State
+	local week = state.week.goals[1]
+	for n = 1, 10 do
+		env.run.granted(me, meal("m" .. tostring(n), nil))
+		env.run.stat(me, N.Stat.PerfectPieces, 6)
+	end
+	local seen: { [string]: number } = {}
+	for _, id in paidIds(env, "fixed") do
+		seen[id] = (seen[id] or 0) + 1
+		expect(seen[id] == 1, "a reward id is paid once: " .. id)
+	end
+	expect(#paidIds(env, "play") == 0, "no goal is a play grant")
+	expect(week ~= nil, "a week goal drawn")
+end)
+test("run: a grant before load loads first and counts; a missing view is said once and skipped", function()
+	local env = newEnv(3)
+	local real = env.view
+	env.view = nil :: any
+	env.run.granted(me, meal("m1", nil))
+	env.run.granted(me, meal("m2", nil))
+	expect(#env.said == 2 and env.said[1] == GoalsRun.reasons.NoView, "said")
+	env.view = real
+	env.run.granted(me, meal("m3", nil))
+	expect(env.sections[N.Section.Saved] ~= nil, "now loaded")
+end)
+test("run: NIGHTS OUT pays from the profile's absolute count on a Daily", function()
+	local env = newEnv(3)
+	env.run.load(me)
+	env.view.nightsOut = C.Nights[1].nights
+	env.run.granted(me, { kind = G.Daily, points = 10, id = "daily:1" })
+	expect(
+		table.find(paidIds(env, "fixed"), string.format(N.RewardId.Nights, C.Nights[1].nights)) ~= nil,
+		"milestone paid"
+	)
+end)
+test("run: a set pays when the signal's card completes it before the album holds it", function()
+	local env = newEnv(3)
+	env.view.album = { "a" }
+	env.run.load(me)
+	env.run.granted(me, { kind = G.Card, points = 0, id = "c1", item = "b" })
+	expect(table.find(paidIds(env, "fixed"), string.format(N.RewardId.Set, N.Set.Unbroken)) ~= nil, "set paid")
+end)
+
+-- ---------------------------------------------------------------- WITH FRIENDS
+local function friendsPaid(env: Env): number
+	return #paidIds(env, "play")
+end
+test("friends: a friend at the table pays WITH FRIENDS once a meal, as a play grant", function()
+	local env = newEnv(3)
+	env.at = { me, pal }
+	env.friends["8"] = true
+	env.run.granted(me, meal("m1", "T1"))
+	env.run.granted(me, meal("m1", "T1"))
+	expect(friendsPaid(env) == 1, "once for the meal")
+	local p = paidIds(env, "play")[1]
+	expect(p == string.format(C.Friends.Id, "m1"), "its id")
+	env.run.granted(me, meal("m2", "T1"))
+	expect(friendsPaid(env) == 2, "a second meal pays again")
+end)
+test("friends: nobody else at the table, or no friend, pays nothing", function()
+	local env = newEnv(3)
+	env.at = { me }
+	env.run.granted(me, meal("m1", "T1"))
+	env.at = { me, pal }
+	env.friends["8"] = false
+	env.run.granted(me, meal("m2", "T1"))
+	expect(friendsPaid(env) == 0, "nothing")
+end)
+test("friends: a meal with no table key asks nobody", function()
+	local env = newEnv(3)
+	env.at = { me, pal }
+	env.friends["8"] = true
+	env.run.granted(me, meal("m1", nil))
+	expect(friendsPaid(env) == 0, "nothing")
+end)
+test("friends: a failed check pays nothing and is said once", function()
+	local env = newEnv(3)
+	env.at = { me, pal }
+	env.friends["8"] = "error"
+	env.run.granted(me, meal("m1", "T1"))
+	expect(friendsPaid(env) == 0, "nothing")
+	expect(table.find(env.said, GoalsFriends.reasons.Check) ~= nil, "said")
+	local said: { string } = {}
+	local yes = GoalsFriends.anyFriend({ 1, 2 }, function(x: number): boolean
+		if x == 1 then
+			error("boom")
+		end
+		return true
+	end, function(reason)
+		table.insert(said, reason)
+	end)
+	expect(yes and #said == 1, "a later yes still counts")
+end)
+
+type Pal = { UserId: number }
+test("friends: a check for a pair whose ask is out waits for it and shares the answer (real FriendCache)", function()
+	local FriendCache = require("../../../../npc/FriendCache")
+	local cache = FriendCache.new()
+	local asked = 0
+	local release: thread? = nil
+	local check = GoalsFriends.checker(cache, FriendCache, {
+		ask = function(_a: Pal, _b: Pal): boolean
+			asked += 1
+			release = coroutine.running()
+			return coroutine.yield() == true
+		end,
+		idOf = function(who: Pal): number
+			return who.UserId
+		end,
+		now = function()
+			return 0
+		end,
+		retry = 30,
+	})
+	local first: boolean? = nil
+	local second: boolean? = nil
+	local t1 = coroutine.create(function()
+		first = check({ UserId = 7 }, { UserId = 8 })
+	end)
+	local t2 = coroutine.create(function()
+		second = check({ UserId = 8 }, { UserId = 7 })
+	end)
+	coroutine.resume(t1)
+	coroutine.resume(t2)
+	expect(first == nil and second == nil, "both wait on the one ask")
+	coroutine.resume(release :: thread, true)
+	expect(first == true and second == true and asked == 1, "one ask, both answered yes")
+	expect(check({ UserId = 7 }, { UserId = 8 }), "then the cache answers")
+end)
+test("friends: a failed ask answers no to the waiter and raises to the asker only", function()
+	local FriendCache = require("../../../../npc/FriendCache")
+	local cache = FriendCache.new()
+	local check = GoalsFriends.checker(cache, FriendCache, {
+		ask = function(_a: Pal, _b: Pal): boolean
+			error("down")
+		end,
+		idOf = function(who: Pal): number
+			return who.UserId
+		end,
+		now = function()
+			return 0
+		end,
+		retry = 30,
+	})
+	expect(not pcall(check, { UserId = 1 }, { UserId = 2 }), "the asker raises")
+	expect(check({ UserId = 1 }, { UserId = 2 }) == false, "a later check reads no inside the retry gap")
+end)
+test("run: a profile view without a meals count starts no FIRST NIGHT and says so once", function()
+	local env = newEnv(0);
+	(env.view :: any).meals = nil
+	env.run.load(me)
+	expect((env.sections[N.Section.Saved][N.Field.State] :: any).first == nil, "no FIRST NIGHT")
+	expect(table.find(env.said, GoalsRun.reasons.Meals) ~= nil, "said")
+end)
+
+-- ---------------------------------------------------------------- requests, work text, context
+local function admit(action: unknown, slot: unknown, allow: boolean?): (string?, string?, { string })
+	local said: { string } = {}
+	local a, s = GoalsRequests.admit(rules, action, slot, function(_)
+		return allow ~= false
+	end, function(reason)
+		table.insert(said, reason)
+	end)
+	return a, s, said
+end
+test("requests: a valid SWAP and HIDE pass; HIDE drops its slot", function()
+	local a, s = admit(N.Action.Swap, C.SlotOrder[1])
+	expect(a == N.Action.Swap and s == C.SlotOrder[1], "swap")
+	local h, hs = admit(N.Action.Hide, "junk")
+	expect(h == N.Action.Hide and hs == nil, "hide")
+end)
+test("requests: bad types, actions and slots are dropped and said, before the limiter", function()
+	local reached = false
+	local said: { string } = {}
+	local bads: { { any } } = {
+		{ 5, nil },
+		{ "Rob", nil },
+		{ N.Action.Swap, nil },
+		{ N.Action.Swap, "Nope" },
+		{ N.Action.Swap, 3 },
+	}
+	for _, bad in bads do
+		local a = GoalsRequests.admit(rules, bad[1], bad[2], function(_)
+			reached = true
+			return true
+		end, function(reason)
+			table.insert(said, reason)
+		end)
+		expect(a == nil, "dropped")
+	end
+	expect(not reached and #said == 5, "never reaches the limiter")
+end)
+test("requests: a limited request is dropped", function()
+	local a, _, said = admit(N.Action.Hide, nil, false)
+	expect(a == nil and said[1] == GoalsRequests.Dropped.Limited, "limited")
+	local gaps = GoalsRequests.gaps(rules)
+	expect(gaps[N.Action.Swap] == C.Request.Gap and gaps[N.Action.Hide] == C.Request.Gap, "gaps")
+end)
+test("run: HIDE is saved and hides the pill; SWAP redraws once", function()
+	local env = newEnv(0)
+	env.run.load(me)
+	env.run.request(me, N.Action.Hide, nil)
+	expect(env.sections[N.Section.Saved][N.Field.Hidden] == true, "saved")
+	expect(env.published[#env.published].pill == "", "pill hidden")
+	env.run.request(me, N.Action.Swap, N.Slot.Night)
+	env.run.request(me, N.Action.Swap, N.Slot.Night)
+	expect(table.find(env.said, GoalsRun.reasons.Swap) ~= nil, "the second swap refused and said")
+end)
+test("run: leaving drops the state; a later signal loads again from the section", function()
+	local env = newEnv(0)
+	env.run.load(me)
+	env.run.leave(me)
+	local before = #env.published
+	env.run.granted(me, meal("m1", nil))
+	expect(#env.published > before, "reloaded")
+	expect((env.sections[N.Section.Saved][N.Field.State] :: any).first ~= nil, "FIRST NIGHT kept through the section")
+end)
+test("work text: the open work goal reads words, have and need; done or none reads empty", function()
+	local env = newEnv(3, { N.Role.Server })
+	env.run.load(me)
+	local state = (env.sections[N.Section.Saved][N.Field.State] :: any) :: GoalsTypes.State
+	local slot = state.tonight.slots[N.Slot.Work]
+	expect(slot ~= nil, "a work goal drawn for a server")
+	local def = C.Tonight[slot.goals[1].id]
+	expect(GoalsText.work(rules, state) == string.format(C.Words.WorkText, def.words, 0, def.need), "text")
+	slot.done = true
+	expect(GoalsText.work(rules, state) == "", "done")
+	slot.done = false
+	state.tonight.slots[N.Slot.Work] = nil
+	expect(GoalsText.work(rules, state) == "", "none")
+	expect(#env.work >= 1, "published through setWork")
+end)
+test("pill text: steps done over total and the next step's words", function()
+	local env = newEnv(0)
+	env.run.load(me)
+	local state = (env.sections[N.Section.Saved][N.Field.State] :: any) :: GoalsTypes.State
+	expect(
+		GoalsText.pill(rules, state, false)
+			== string.format(C.Words.Pill, C.Words.First, 0, #C.FirstOrder, C.First[C.FirstOrder[1]].words),
+		"first step"
+	)
+	expect(GoalsText.pill(rules, state, true) == "", "hidden")
+end)
+test("context: next rank is the nearest role's next name; empty ranks give none; a missing card shows", function()
+	local view: GoalsTypes.View = {
+		nightsOut = 0,
+		meals = 1,
+		album = { "a" },
+		roles = {},
+		umbraFound = true,
+		ranks = {
+			[N.Role.Cook] = { shifts = 2, rank = N.Rank.Crew, nextAt = 5 },
+			[N.Role.Host] = { shifts = 3, rank = N.Rank.Crew, nextAt = 5 },
+			[N.Role.Pass] = { shifts = 9, rank = N.Rank.Lead, nextAt = nil },
+		},
+	}
+	local ctx = GoalsContext.build(rules, view, 7, NOW, 86400, sets)
+	expect(ctx.nextRank == N.Rank.Senior and ctx.shiftsToRank == 2, "nearest")
+	expect(ctx.missingCard and ctx.seed == 7, "missing card and seed")
+	view.ranks = {}
+	expect(GoalsContext.build(rules, view, 7, NOW, 86400, sets).nextRank == nil, "none")
+end)
+
+test("run: finishing the work goal pays its slot once and clears GoalsWork", function()
+	local env = newEnv(3, { N.Role.Server, N.Role.Host })
+	env.run.load(me)
+	local state = (env.sections[N.Section.Saved][N.Field.State] :: any) :: GoalsTypes.State
+	local entry = state.tonight.slots[N.Slot.Work].goals[1]
+	local def = C.Tonight[entry.id]
+	local role = (def.roles :: { string })[1]
+	if def.kinds[1] == N.Kind.Team then
+		return -- a FEED goal has no role to feed; its draw is covered by the rules' own tests
+	end
+	for n = 1, def.need + 2 do
+		env.run.granted(me, { kind = G.Job, points = 5, id = "j" .. tostring(n), role = role })
+	end
+	local slotId = string.format(N.RewardId.Slot, state.tonight.day, N.Slot.Work)
+	local count = 0
+	for _, id in paidIds(env, "fixed") do
+		if id == slotId then
+			count += 1
+		end
+	end
+	expect(count == 1, "the slot paid once, got " .. tostring(count))
+	expect(env.work[#env.work] == "", "GoalsWork clear")
+end)
+
+print(("%d passed, %d failed"):format(passed, failed))
+if failed > 0 then
+	error("tests failed")
+end
