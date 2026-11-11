@@ -5,7 +5,8 @@ legs' facing edges, the legs' outer faces flush with the slab's, the placement o
 the drum's joint line, the bands on the banded block tops and the lintel's foot (none on the legs), the street door
 and the cuts' kinds, the seal's face on the arrival side and its cut, the tower module contract (seoul_towers_kit:
 Cuts, callable Proud outlines, RUN_COUNTS against add's lines, base_spec), every finish add() writes a values role, the
-pilaster round rig column 004 and its proud stone, and the terrace's door and its open cut. Run from the repo root:
+pilaster round rig column 004 and its proud stone, the terrace's door and its open cut, and the sky floor's level in
+the lintel. Run from the repo root:
     python3 studio/context/tests/seoul_tower_skygate_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -296,6 +297,17 @@ def test_terrace(ctx, ts):
                                                                                 cut.z0))
 
 
+def test_sky(ctx, ts):
+    """Catches a sky floor off the lintel: its slab not standing on the lintel's foot, or its floor at or over the
+    top."""
+    import seoul_towers_sky_values as SKV
+
+    z = SG.sky_z(ctx)
+    check(z - SKV.SLAB_T == SG.LINTEL_FOOT and z < ts.form.top,
+          "the sky floor's slab stands on the lintel's foot %.0f, its floor at %.2f under the top %.2f"
+          % (SG.LINTEL_FOOT, z, ts.form.top))
+
+
 def main():
     ctx = make_ctx()
     ts = SG.spec(ctx)
@@ -312,6 +324,7 @@ def main():
     test_add(ctx)
     test_pilaster(ctx, ts)
     test_terrace(ctx, ts)
+    test_sky(ctx, ts)
     failed = RESULTS.count(False)
     print("ALL PASS" if failed == 0 else "%d FAILED" % failed)
     sys.exit(1 if failed else 0)

@@ -2,6 +2,8 @@
 """The towers' sky floors' levels and floor plan (brief 42, s4), as seoul_towers_sky.py's header describes.
 
     level(ctx, key, levels=LEVEL_M), design_level(ctx, tower), is_design(tower), sky_towers(towers, stem=None)
+    kit_sky_z(ctx, tower) -> z or None: a kit tower module's sky_z(ctx) (SKY_Z_FN), the level design_level uses for it;
+        None for a tower off the kit or a module without one (DESIGN_LEVEL_M's floor line then)
     kind(tower) -> the floor's kind: a design tower's DESIGN_KIND, but KIND_ENVELOPE for a kit tower (brief 60: its sky
         floor an empty shell inside its form at its sky z, none of the iteration 2 crowns' rooms or pods); an archive
         tower's is Floor's to settle
@@ -31,6 +33,7 @@ import seoul_towers as ST  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 import seoul_towers_lift as LF  # noqa: E402
+import seoul_towers_kit as KT  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 from seoul_towers_sky_values import (  # noqa: E402
     BAND_H, CLEAR_AISLE, CLEAR_PRIMARY, DESIGN_BUILT, DESIGN_KIND, DESIGN_LEVEL_M, DOOR_H, EPS, FLOOR, FLOOR_IN,
@@ -42,6 +45,7 @@ from seoul_towers_sky_pod import (  # noqa: E402
     crown, gate_box, pod_box)
 
 CORE_FACES = ("back", "north", "south", "hall")   # the core's faces (Floor.core_faces' names)
+SKY_Z_FN = "sky_z"         # a kit tower module's sky floor level: sky_z(ctx) -> z (its floor's top)
 
 
 # ---------------------------------------------------------------------------------------------------- levels
@@ -51,17 +55,28 @@ def level(ctx, key, levels=None):
 
 
 def design_level(ctx, tower):
-    """A design tower's sky floor (z, j): NEEDLE's its crown room's finished floor (needle_room's level), SKY GATE's its
-    pod's (sky_gate_pod's level), j the floor line nearest it; GUST's and every kit tower's the floor line nearest
-    DESIGN_LEVEL_M (as level())."""
+    """A design tower's sky floor (z, j): a kit tower's its module's sky z (SKY_Z_FN) where it gives one; NEEDLE's its
+    crown room's finished floor (needle_room's level), SKY GATE's its pod's (sky_gate_pod's level), j the floor line
+    nearest it; GUST's and every other kit tower's the floor line nearest DESIGN_LEVEL_M (as level())."""
     key = tower["key"]
-    if kind(tower) == KIND_ROOM:
+    own = kit_sky_z(ctx, tower)
+    if own is not None:
+        z = own
+    elif kind(tower) == KIND_ROOM:
         z = crown().needle_room(ctx, tower)["level"]
     elif kind(tower) == KIND_POD:
         z = crown().sky_gate_pod(ctx, tower)["level"]
     else:
         return level(ctx, key, DESIGN_LEVEL_M)
     return z, round((z - LOBBY_TOP) / FLOOR)
+
+
+def kit_sky_z(ctx, tower):
+    """A kit tower's sky floor level from its module (SKY_Z_FN), or None when it isn't a kit tower or gives none."""
+    if not ST.is_kit(tower):
+        return None
+    fn = getattr(KT.module(tower["key"]), SKY_Z_FN, None)
+    return None if fn is None else fn(ctx)
 
 
 def is_design(tower):
