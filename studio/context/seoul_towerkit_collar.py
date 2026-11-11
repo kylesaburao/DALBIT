@@ -4,8 +4,8 @@
 top, with an eave of lifted corners on top and the stadium's X diagonals, in bronze, behind glass between stone
 piers. Writes through a seoul_towerkit_sink.Sink (piece PIECE_COLLAR); its stone, glass and deck are
 seoul_towerkit_prism solids, cut by the openings and deck holes. Finishes by role (seoul_towerkit_values): PLINTH for
-its stone (piers, jambs, the eave), STONE for its deck, SOFFIT for the eave's underside, the tower's accent metal for the
-eave's lip, GLASS, and BRONZE for the X, a hole's surround and a deck hole's ring (the towers carry no wood).
+its stone (piers, jambs, the eave), STONE for its deck, SOFFIT for the eave's underside, the tower's accent metal for
+the eave's lip, GLASS, and BRONZE for the X, a hole's surround and a deck hole's ring (the towers carry no wood).
 
 Settled by the director: the collar's top is the drum's top (seoul_stadium_dims.DRUM_TOP via ctx.studs, passed in as
 z1), and the collar meets the drum (seoul_towerkit_form.place).
