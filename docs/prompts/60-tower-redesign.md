@@ -310,6 +310,10 @@ show the three stone towers round the drum from the arrival, from above and NEED
   sits under it as at every other step. Between the piers over MOONLIGHT's two floors (1,988 to 2,080) the facade is
   its own: wide glazing with the dark bronze X screens and the slab edges at MOONLIGHT's floor levels, flush with the
   block's face, not recessed. The shell behind stays empty until item 18.
+  - The glazing (the director's call): every second pier runs through as the structure; the piers between them stop
+    at the floor deck (1,988 to 2,000) and resume over the ceiling deck (2,068 to 2,080), so each opening is two slots
+    and a pier wide; the corner and chamfer piers stay. The glass sits flush, the dark bronze X screens behind it, the
+    slab edges across as spandrels.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
