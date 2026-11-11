@@ -220,6 +220,31 @@ local function row(key, lines)
 	return key .. " count " .. #lines .. " checksum " .. Snapshot.sum(body(lines)) .. "\n"
 end
 
+-- Element sums: one row per Model under root whose name is a key of `ids` (a set of element names, such as
+-- Kit.HallGear.Names.Model's values), in name order, each "<name> count <n> checksum <sum>\n" over the lines of every part
+-- and light inside that Model. An element rebuilds when its row changes, and a deploy's expected diff is the rows that
+-- differ. A name in `ids` with no Model under root is an error (a unit that was never built).
+function Snapshot.elements(root, ids)
+	local found = {}
+	for _, d in root:GetDescendants() do
+		if d:IsA("Model") and ids[d.Name] then
+			assert(not found[d.Name], "Snapshot.elements: two Models named " .. d.Name)
+			found[d.Name] = Snapshot.lines(d)
+		end
+	end
+	local names = {}
+	for name in ids do
+		assert(found[name], "Snapshot.elements: no Model named " .. name)
+		table.insert(names, name)
+	end
+	table.sort(names)
+	local out = {}
+	for _, name in names do
+		table.insert(out, row(name, found[name]))
+	end
+	return table.concat(out)
+end
+
 -- One row per key in key order, then the total row (equal to take's count line), each
 -- "<key> count <n> checksum <sum>\n". Building and the slice pass modelRows false (a row per
 -- system, zone and Props folder); the context passes true (a row per tower, OwnTower, Taxis).
