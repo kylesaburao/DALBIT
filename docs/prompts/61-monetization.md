@@ -33,3 +33,17 @@ Status: design interview with the user. No build work is briefed yet.
    - Server moments: a drone show over the skyline, a confetti burst in ECLIPSE, a champagne tower at your table, with
      the buyer's name on a toast for everyone.
    - Gift MOON: send a MOON pack to another player in the server.
+5. **Roles: "Moon to unlock role, gameplay engagement required to earn moon, robux as pass and way to jump ahead."**
+   Against the rec (roles free, Robux role kits). This changes 6c item 1 ("any player can clock in, no group or level
+   gate"): roles are unlocked with MOON, MOON is earned by playing, and Robux buys a pass or MOON to get there sooner.
+   Which roles, the costs and the passes are asked in round 3.
+6. **VIP soft perks: VIP booths first, and a free daily server moment** (not host desk priority, not the arrival line).
+   - VIP booths first: the two booths on ECLIPSE's VIP ledge hold for VIP holders while one is in the club; anyone may
+     sit there when no VIP holder wants them.
+   - Free daily server moment: one small server moment a day, such as the confetti burst, at no charge.
+7. **Robux items: a small premium line** (rec): about 12 items bought one by one with Robux, shown in SHOP with a Robux
+   price, things MOON can't buy (for example a gold-leaf grill plate, a glowing moon halo, a neon fan, a holographic
+   lightstick), each buyable for yourself or as a gift.
+8. **Prices: as proposed** (rec), in Robux. Passes: VIP 499, Double MOON 299, Gift Robux items 99, Photo extras 149.
+   MOON packs: 500 MOON for 99, 1,650 for 249, 6,250 for 699. Moments: confetti 25, champagne tower 49, drone show 99.
+   Premium items 49 to 199. Prices can change later on the Roblox site.
