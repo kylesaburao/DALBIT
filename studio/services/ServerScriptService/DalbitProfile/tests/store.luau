@@ -245,7 +245,7 @@ local function newWorld()
 			w.said[reason] = message
 		end,
 		Decision = DECISION,
-		momentOk = function(kind: string): (boolean, string?)
+		momentOk = function(kind: string, _: number): (boolean, string?)
 			return w.moments[kind] ~= false, nil
 		end,
 		disconnects = {},

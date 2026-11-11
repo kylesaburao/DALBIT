@@ -5,14 +5,16 @@
 --   = true } the purchases granted (only grows, so a receipt delivered again grants nothing; kept whole because a
 --   purchase is rare and a forgotten id would grant twice); `pendingGifts` { [product id] = { recipient = userId, from =
 --   the buyer's name? } } the gift a buyer is about to pay for, one per product, the latest wins; `owedMoments` a list of
---   { kind, purchaseId }: the moments paid for and not yet shown.
+--   { kind, purchaseId }: the moments paid for and not yet shown; `lastFreeMoment` the UTC day number of the
+--   VIP's last free daily moment (only grows).
 --
---   ProfileStoreFields.decode(raw, p)   reads the four fields of a stored value `raw` into the decoded profile `p`; a
+--   ProfileStoreFields.decode(raw, p)   reads the five fields of a stored value `raw` into the decoded profile `p`; a
 --                                       missing or wrongly typed field becomes empty
 --   ProfileStoreFields.apply(out, e)    applies an entry's store fields to the profile being merged: `passes` { [key] =
 --                                       held } sets or clears passes, `intent` { product, recipient, from } sets a gift
 --                                       intent and `intentClear` (a product id) clears one, `owed` { kind, purchaseId }
---                                       adds an owed moment and `owedDone` (a purchaseId) removes it
+--                                       adds an owed moment and `owedDone` (a purchaseId) removes it, and
+--                                       `freeMomentDay` raises lastFreeMoment to that day
 -- Owner: ProfileRules (the profile's merge). Offline test: tests/profile.luau and the store's (tests/store.luau).
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileStoreFields. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileStoreFields.luau.
@@ -64,6 +66,7 @@ function ProfileStoreFields.decode(raw: any, p: any)
 	p.receipts = setOf(raw.receipts)
 	p.pendingGifts = intentsOf(raw.pendingGifts)
 	p.owedMoments = momentsOf(raw.owedMoments)
+	p.lastFreeMoment = if isCount(raw.lastFreeMoment) then raw.lastFreeMoment else nil
 end
 
 function ProfileStoreFields.apply(out: any, e: any)
@@ -80,6 +83,9 @@ function ProfileStoreFields.apply(out: any, e: any)
 	end
 	if e.owed ~= nil then
 		table.insert(out.owedMoments, { kind = e.owed.kind, purchaseId = e.owed.purchaseId })
+	end
+	if e.freeMomentDay ~= nil and (out.lastFreeMoment == nil or out.lastFreeMoment < e.freeMomentDay) then
+		out.lastFreeMoment = e.freeMomentDay
 	end
 	if e.owedDone ~= nil then
 		for i = #out.owedMoments, 1, -1 do
