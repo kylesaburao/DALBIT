@@ -82,3 +82,5 @@
 {"id":"b4:82","writer":"b4","seq":82,"t":"2026-11-11T23:42:31.154Z","task":"b4:brief63-wiring","kind":"step","stage":"check.sh","n":4,"total":5}
 {"id":"b4:83","writer":"b4","seq":83,"t":"2026-11-11T23:42:32.444Z","task":"regen:numerics-b4","kind":"done","result":"pass","sha":"3f67870ee"}
 {"id":"b4:84","writer":"b4","seq":84,"t":"2026-11-11T23:45:13.958Z","task":"b4:gate-key","kind":"step","stage":"five-sha parity byte-identical; cross-worktree runs (background)","n":5,"total":6}
+{"id":"b4:85","writer":"b4","seq":85,"t":"2026-11-11T23:46:14.430Z","task":"b4:buildrs-fix","kind":"start","owner":"b4","title":"suites build.rs bakes a checkout path; which_suites misses a new test","expect_s":3600,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":10593}
+{"id":"b4:86","writer":"b4","seq":86,"t":"2026-11-11T23:46:35.801Z","task":"b4:process-narrowing","kind":"step","stage":"checks","n":2,"total":5}
