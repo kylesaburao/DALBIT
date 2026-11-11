@@ -4,7 +4,8 @@ clearance boxes, run from seoul_towers.checks after every towers module's own. P
 modules and the tower kit's face query only; placement only through ctx, the tower records and the tower specs.
 
 The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL style; NOTE and INFO lines pass):
-- Runs: s3's seoul_show_runs.venue_checks(ctx) (answer 63), its lines as they come.
+- Runs: s3's seoul_show_runs.venue_checks(ctx, towers) (answer 63), its lines as they come; towers the towers' run
+  table, seoul_towers_kit.tower_runs(TOWER_RUNS) (a kit tower's runs its kit roles, brief 60).
 - (a) Rows clear of the rig: no Towers Parts row reaches more than SET into a rig envelope (s3's
   seoul_production.rig_envelopes, answer 90), one line per envelope naming the rows' source ids. RAFT_HOSTS is the one
   exemption, by design: a tower's raft (every raft piece, by its Meta component FOUNDATION_COMPONENT, the archive's
@@ -72,6 +73,7 @@ from seoul_towers_lobby_design_plan import ENV_C, ENV_ID, ENV_ROLE, ENV_S, ENV_Y
 SHOW_RUNS = HERE / "seoul_show_runs.py"          # s3's run contract: venue_checks(ctx)
 PRODUCTION = HERE / "seoul_production.py"        # s3's section: rig_envelopes(ctx)
 VENUE_FN, RIG_FN = "venue_checks", "rig_envelopes"
+TOWER_RUNS = "TOWER_RUNS"                        # s3's towers' iteration 2 run table
 NOT_MAIN = "notmain"                             # runpy's run_name, as seoul_plan loads a section
 
 NEEDLE, GUST, SKY_GATE = "Needle", "Gust", "SkyGate"   # seoul_towers.TOWERS' keys (rig_lines checks they are)
@@ -321,7 +323,9 @@ def rig_lines(ctx, tables, towers, envelopes, specs=None):
 
 
 def venue_lines(ctx):
-    return list(runpy.run_path(str(SHOW_RUNS), run_name=NOT_MAIN)[VENUE_FN](ctx))
+    import seoul_towers_kit as KT   # lazily: the kit's values import modules that import seoul_towers
+    runs = runpy.run_path(str(SHOW_RUNS), run_name=NOT_MAIN)
+    return list(runs[VENUE_FN](ctx, KT.tower_runs(runs[TOWER_RUNS])))
 
 
 def checks(ctx, tables, towers):
