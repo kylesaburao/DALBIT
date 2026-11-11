@@ -1006,6 +1006,9 @@ test("Kit: the gift, check and tablet words are capitals with no middle dot; the
 	local cardWords = Kit.Food.Models.GiftCard.From
 	truthy(type(cardWords) == "string" and cardWords ~= "", "the card's FROM row has words")
 	truthy(cardWords == string.upper(cardWords), "the card's words are capitals")
+	local card = Kit.Food.Models.GiftCard
+	truthy(card.KitchenFrom == string.upper(card.KitchenFrom) and card.KitchenFrom ~= cardWords, "the kitchen card's heading")
+	truthy(type(card.KitchenKey) == "string" and card.KitchenKey ~= "giftFrom", "the kitchen card's payload field is not a gift's")
 	-- every state has a word, but the step state, whose word is the order's step's (Step<step>)
 	for _, state in string.split(K.States, ",") do
 		truthy(type(K["State" .. state]) == "string" or state == K.StepState, "no word for " .. state)
