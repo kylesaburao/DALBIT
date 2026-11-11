@@ -286,7 +286,9 @@ changed unit, or a large change: `SeoulBuild.build` unparented, then
 `SeoulBuild.swap` (`Build5o.swap("seoul", built)` is the same call). Two copies
 never overlap, the live root goes to `ServerStorage.DalbitSeoul_PreSeoul`, and the
 new root carries `BuildVersion` and all six section versions. It takes seconds
-(measured: Towers, 305 writes, about 2.8 s in and 1 s out). `Build5o.swap` moves every
+(measured: Towers, 305 writes, about 2.8 s in and 1 s out). A SeoulGraft apply of a whole section is
+slower: brief 60's Towers, 347 units and 85,349 parts, took about 10 s yielding after each move, the Roof (69 units)
+about 3 s. `Build5o.swap` moves every
 kind through the same mover, `SwapMover`, its limit that plan's chunk plus
 `Kit.SeoulSwap.overCap`.
 
