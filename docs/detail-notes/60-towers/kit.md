@@ -77,12 +77,17 @@ constants in `seoul_towerkit_values`). Every function writes through a `Sink` an
 4. `seoul_towerkit_eave`: the one eave law: `eave_ring(shape, z, h, proj, lift, run, tip, segs) -> list[EaveSegment]`: a
    band round a Shape or Outline that lifts by `lift` over the last `run` before each corner and projects `tip` further
    at the vertex, in `segs` straight segments per side of a corner (a chamfer face is the corner; reflex vertices stay
-   level). `stone(sink, piece, seg, *, skin, finish, underside, meta, component, gaps, flags, breaks)` is the one writer
-   that turns segments into parts (the band's, the collar's, the roof stone's); `split`, `eave_ease`, `slab_polygon`.
-5. `seoul_towerkit_band`: `band(sink, shape, z, *, accent) -> BandOut(corners, eave_line)`: z is the band's top; the
-   fascia (BAND_H tall, BAND_PROUD proud, finish BAND, soffit underside), a recessed brass line (BAND_LINE), the edge in
-   the tower's accent metal on the lifted top, the warm Glow line under it (steady), and the cool-white eave line
-   returned as show nodes. `edge` and `chain` are the shared line writers.
+   level). The lift raises the whole slab at constant thickness: the outer face stays `h` tall from z + the lift, and
+   the soffit rises from the wall line (at z) to the face's bottom, so a lifted corner's tip is `h` thick with its
+   soffit at z + `lift`. `stone(sink, piece, seg, *, skin, finish, underside, meta, component, gaps, flags, breaks)` is
+   the one writer that turns segments into parts (the band's, the collar's, the roof stone's); `soffit(seg)` (the
+   underside's plane triangles), `split`, `eave_ease`, `slab_polygon`.
+5. `seoul_towerkit_band`: `band_eave(shape, z)` is the band's eave ring with its level top at z, the one place its
+   preset is read (the band, the collar's eave and the face query use it).
+   `band(sink, shape, z, *, accent) -> BandOut(corners, eave_line)`: z is the band's top; the fascia (BAND_H tall,
+   BAND_PROUD proud, finish BAND, soffit underside), a recessed brass line (BAND_LINE), the edge in the tower's accent
+   metal on the lifted top, the warm Glow line under the soffit's outer edge, following its slope (steady), and the
+   cool-white eave line returned as show nodes. `edge` and `chain` are the shared line writers.
 6. `seoul_towerkit_cap`: `cap(sink, outer, inner, z, *, soffit=False, finish) -> list[int]`: the horizontal stone where
    a block steps in, a tier steps, or an opening shows an underside or reveal (CAP_T thick; the outlines need not nest);
    `pieces(outer, inner)` and `triangles(poly)` are pure.
