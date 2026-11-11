@@ -6,10 +6,10 @@ edge line and square to Shell.mouth_dir, the models and their parts (the spines'
 seoul_roof.spine_curves), a repeat build writing the same tables, the tower edges' chords (a rounded corner's slivers
 joined, every chord at least TOWER_CHORD_MIN, the line within TOWER_CHORD_SHIFT, the vertices outside the slot), the
 mouths' light lines unbroken (each strip's centre line meeting the next one's, the strips never overlapping, a pair of
-glow wedges at each bend the joints gate reads as a corner), the housings slid clear of the wall's shoes (brief 56
-item 41: each shoe on its pier bearing's radial, the line and its Soffit lights as with no shoes, the uplight count
-kept, every housing clear of every shoe's reach by LINE_REVEAL), and every line of the module's checks passing on its
-own rows.
+glow wedges at each bend the joints gate reads as a corner, each return's line band holding its fills and strips),
+the housings slid clear of the wall's shoes (brief 56 item 41: each shoe on its pier bearing's radial, the line and its
+Soffit lights as with no shoes, the uplight count kept, every housing clear of every shoe's reach by LINE_REVEAL), and
+every line of the module's checks passing on its own rows.
 Run from the repo root: python3 studio/context/tests/seoul_roof_edges_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -28,6 +28,7 @@ import seoul_roof_edge_slides as slides  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_edges as edges  # noqa: E402
 import seoul_roof_edges_checks as edges_checks  # noqa: E402
+import seoul_roof_edges_return as ret_mod  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_rows as rows  # noqa: E402
@@ -267,6 +268,16 @@ def test_light_lines(p):
                   % (m.name, j + 1, worst))
         check(len(solids) >= corners > 0, "%s: %d glow wedges and pads at its %d corner bends" % (
             m.name, len(solids), corners))
+    for r in p.returns:
+        band = ret_mod.line_band(r, dims)
+        u = edges._unit((band.b[0] - band.a[0], band.b[1] - band.a[1], 0.0))
+        left, length = (-u[1], u[0], 0.0), math.dist(band.a[:2], band.b[:2])
+        pts = [q for wd in r.fills for q in ret_mod.wedge_points(wd)] + [q for ab in r.strips for q in ab]
+        out = [q for q in pts if not (-TOL <= edges._dot(edges._sub(q, band.a), u) <= length + TOL
+                                      and abs(edges._dot(edges._sub(q, band.a), left)) <= band.half_w + TOL
+                                      and band.under - TOL <= q[2] <= band.under + band.depth + TOL)]
+        check(len(r.fills) > 0 and len(out) == 0, "%s's line band (the bearer's channel) holds its %d fills' corners and "
+              "its strips' ends (%d outside)" % (r.name, len(r.fills), len(out)))
 
 
 def _beam(m):

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Offline test of studio/context/seoul_roof_geom.py (with seoul_roof_slot's tower edges and seoul_roof_window's
-outline window at the return's corners) on three stand-in hexagonal towers round a root: the surface's
+"""Offline test of studio/context/seoul_roof_geom.py (with seoul_roof_slot's tower edges and seoul_roof_window's outline
+window at the return's corners and a tower edge's beaks) on three stand-in hexagonal towers round a root: the surface's
 heights (the centre, the tower edges, the mouths' crowns), its continuity and its normals' continuity inside the
 smoothing radius, the springs on the faces, the tower edges (their points and chords) slot off the towers and a tower
 edge kept a gap off a member standing in front of its tower (slot_edge's keep_off), the rib families entering by their
@@ -10,7 +10,8 @@ about the axis in R and Z, E at its clockwise end's radius, the level return fro
 S continuous across E and J (no crease beyond what the outline window leaves at an ordinary spring), the return's end
 cut parallel to the landing member's arrival face, the outline, its convex pieces and the lattice with the return; and
 the window's ease and bridge on their own (a corner's rise and fall, the bridge meeting R's value and slope at its ends,
-the blend closing on the outline).
+the blend closing on the outline); and a tower edge that steps out on one ray, its beak bridged (S on the outline and
+along the spine as without the bridge, the crease on the ray softer), with no bridge on tower edges without a beak.
 Run from the repo root: python3 studio/context/tests/seoul_roof_geom_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -63,8 +64,12 @@ CREASE_RADII = (0.25, 0.5, 0.75)   # shares of OUTLINE_BAND in from the outline 
 CUT_DEPTH = 3.3           # the return's end stands this far off the landing member's arrival face (a shoe's depth)
 BEAK_R, BEAK_RISE, BEAK_FALL = 270.0, 200.0, 1500.0   # the stand-in beak: R at its peak, its slope (per radian) before
 BEAK_END, BEAK_HALF = 0.004, 0.04                     # and after; it falls this far past the peak; the bridge's half span
+OPEN_DEPTHS = 16          # depths over the outline band the bridge's blend is read at
 BEAK_STEP = 1e-7          # radians: the bridge's slope at its ends is read over this step
 BEAK_SLOPE_TOL = 1e-2     # per radian: how far that slope may stand off R's (the step's own error is under a tenth)
+STEP_OUT = 10.0           # the stand-in tower edge's step: its radius steps out this far on one ray
+STEP_SHARE = 0.25         # that ray's share of the edge's bearing span from its clockwise end
+STEP_TURN = 1e-5          # radians the step's chord turns about the root
 
 failures = []
 
@@ -390,7 +395,7 @@ def test_return_smooth(a):
 
 def test_cut(a):
     """The return's end cut parallel to the landing member's arrival face, CUT_DEPTH off it: J on the line from E
-    through the uncut landing, return_cut across the beam's width along that plane; and the outline window following R
+    through the uncut landing, return_cut across the beam's width along that plane; and the outline window bridged
     across a corner E that points away from the root."""
     k, nxt = ARRIVAL_MOUTH, (ARRIVAL_MOUTH + 1) % len(a.seats)
     c = geom.Shell(ROOT, a.seats, a.params._replace(landing_depth=CUT_DEPTH))
@@ -413,12 +418,16 @@ def test_cut(a):
     check(outer == j and abs((inner[0] - corner[0]) * normal[0] + (inner[1] - corner[1]) * normal[1] - CUT_DEPTH) < TOL
           and abs(across - w) < TOL and geom._sub(inner, j)[0] * toward[0] + geom._sub(inner, j)[1] * toward[1] > 0,
           "the cut runs from J along the plane to the beam's inner side, its width across on the stage's side")
-    ray = c.bearing(e)
+    ray, h = c.bearing(e), geom.TANGENT_STEP
     r = c.edge_radius(ray) - OUTLINE_BAND * CREASE_RADII[0]
-    same = all(abs(c._window(ray + q * geom.TANGENT_STEP, r) - c._window_in(c.edge_radius(ray + q * geom.TANGENT_STEP),
-                                                                            r)) < TOL for q in range(-2, 3))
-    check(c._eases[k] == 0.0 and same, "where E's corner points away from the root (the stand-in's) the outline window "
-          "follows R across it (the real roof's eased corner: seoul_roof_test)")
+
+    def turn(window):
+        return abs(window(ray + h) - 2.0 * window(ray) + window(ray - h)) / h
+
+    bridged, raw = turn(lambda t: c._window(t, r)), turn(lambda t: c._window_in(c.edge_radius(t), r))
+    check(c._eases[k] == 0.0 and k in c._e_bridges and bridged < raw, "where E's corner points away from the root (the "
+          "stand-in's) the outline window is bridged across it, not eased, turning less than following R would "
+          "(%.2e, %.2e)" % (bridged, raw))
 
 
 def test_window_bridge():
@@ -438,11 +447,56 @@ def test_window_bridge():
     check(max(ends) < TOL and max(slopes) < BEAK_SLOPE_TOL, "the bridge meets R and its slope at both ends (%.2e, %.2e)"
           % (max(ends), max(slopes)))
     r, br = beak(0.0), b.radius(BEAK_HALF)
-    check(window.blended(r, br, 0.0, OUTLINE_BAND) == r and abs(window.blended(r, br, OUTLINE_BAND, OUTLINE_BAND) - br)
-          < TOL and window.blended(r, br, OUTLINE_BAND, 0.0) == r,
-          "the blend reads R on the outline (and without a band) and the bridge a band in")
+    check(window.blended(r, br, 0.0, OUTLINE_BAND) == r and window.blended(r, br, OUTLINE_BAND, 0.0) == r,
+          "the blend reads R on the outline (and without a band)")
+    depths = [OUTLINE_BAND * q / OPEN_DEPTHS for q in range(1, OPEN_DEPTHS + 1)]
+    taken = [r - window.blended(r, br, d, OUTLINE_BAND) for d in depths]
+    # Catches a blend that shuts the window short of the outline (takes back the whole depth in) or runs past the bridge.
+    check(all(0.0 < t < min(d, r - br) for t, d in zip(taken, depths)) and taken == sorted(taken),
+          "the blend takes back less than the depth in and the bridge's depth under R, more the deeper in (%s)"
+          % ", ".join("%.3f" % t for t in taken))
+    check(r - br - taken[-1] <= (r - br) * math.exp(-OUTLINE_BAND / (r - br)) + TOL,
+          "a band in, the blend reads the bridge within e^(-band / its depth under R) of that depth (%.2e)"
+          % (r - br - taken[-1]))
     check(window.eased(r, 1.0, BEAK_HALF, BEAK_HALF) == r and window.eased(r, 1.0, BEAK_HALF / 2, BEAK_HALF) < r,
           "E's ease takes R back inside its span and nothing at its end")
+
+
+def stepped_shell(s):
+    """Shell s's seats with tower 0's edge two straight stretches square to its spine's bearing, the outer STEP_OUT
+    further out, stepping out on the ray at STEP_SHARE of the edge's span (a beak where the step meets the outer
+    stretch, as SKY GATE's edge has), with the outline window; and the step's beak's bearing."""
+    e, spine = s.edges[0], s.seats[0].spine_angle
+    near = min(math.dist(ROOT, p) for p in e.chain)
+    at = e.a0 + e.span * STEP_SHARE
+    n = math.ceil(e.span / math.radians(STEP_DEG))
+    rays = sorted({e.a0 + e.span * q / n for q in range(n + 1)} | {at, at + STEP_TURN})
+    edge = [_ray_xy(s, b, (near if b <= at else near + STEP_OUT) / math.cos(b - spine)) for b in rays]
+    seats = [seat._replace(edge=edge) if i == 0 else seat for i, seat in enumerate(s.seats)]
+    windowed = PARAMS._replace(outline_band=OUTLINE_BAND, outline_slope=OUTLINE_SLOPE)
+    return geom.Shell(ROOT, seats, windowed), at + STEP_TURN
+
+
+def test_tower_bridge(s):
+    """A beak inside a tower edge bridged as a return's corners are: one bridge centred on its ray, OUTLINE_BAND of arc
+    each side, short of the spine; S on the outline and along the spine as without it, the crease on the ray softer;
+    no bridge on tower edges without a beak."""
+    check(len(s._tower_bridges) == 0, "no tower bridge where no tower edge has a beak")
+    t, beak = stepped_shell(s)
+    bare = stepped_shell(s)[0]
+    bare._tower_bridges = []
+    bs = t._tower_bridges
+    half = OUTLINE_BAND / t.edge_radius(beak)
+    check(len(bs) == 1 and abs(bs[0].start + bs[0].width / 2 - beak) < TOL and abs(bs[0].width - 2 * half) < TOL,
+          "one bridge across the step's beak, OUTLINE_BAND of arc each side (%r)" % bs)
+    spine = t.spine(0, PER_MOUTH)
+    check(all(abs(t.height(*p) - DECK) < TOL for p in t.tower_edge(0)), "S on the stepped tower edge is its deck z")
+    check(spine == bare.spine(0, PER_MOUTH), "the bridge leaves S along the spine as it was")
+    for share in CREASE_RADII:
+        r = t.edge_radius(beak - STEP_TURN) - OUTLINE_BAND * share
+        got, without = _crease(t, beak, r), _crease(bare, beak, r)
+        check(got < without, "the bridge spreads S's crease across the beak's ray %.2f of the band in (%.4f, %.4f "
+              "without it)" % (share, got, without))
 
 
 def test_arrival_outline(a):
@@ -462,6 +516,7 @@ def main():
     test_cut(a)
     test_arrival_outline(a)
     test_window_bridge()
+    test_tower_bridge(s)
     test_fan(s)
     test_distances()
     test_heights(towers, s)

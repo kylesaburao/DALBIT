@@ -34,6 +34,7 @@ INFO_PREFIX = "roof deck"      # the start of the checks' part count line
 TILT = (0.3, -0.2)            # the test plane's slope in x and y
 REGION = [(0.0, 0.0), (9.0, 0.0), (11.0, 2.5), (8.0, 5.0), (1.5, 5.0)]
 CORNER_PIECE = (rows.SHAPE_WEDGE, 2.0, 1.0, 3.0, 1.5, -1, 1)   # a wedge: right angle (2, 1), s leg back, w leg up
+FILL_BOX = (4.0, 4.02, -0.01, 0.05, 0.1)   # test_clear's fill: s range, w range (poking in at REGION's w = 0 edge), top
 
 failures = []
 
@@ -99,6 +100,22 @@ def test_pieces():
     check(abs(area - want) < TOL and dropped == 0, "a board's pieces fill its region (%.4f of %.4f, %d dropped)"
           % (area, want, dropped))
     check(outside < TOL, "a board's pieces stay inside its region (%.2g past it)" % outside)
+
+
+def test_clear():
+    """A board's region clipped clear of a fill poking in at its edge: every fill point COPLANAR_SET outside it, by the
+    cut that keeps the most of the board (a thin strip off that edge, not the board's end)."""
+    fr = deck.Frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    s0, s1, w0, w1, h1 = FILL_BOX
+    fill = [(s, w, h) for s in (s0, s1) for w in (w0, w1) for h in (0.0, h1)]
+    got = deck._clear(fr, REGION, [fill])
+    gap = min(geom.polygon_distance(got, (p[0], p[1])) for p in fill) if len(got) >= 3 else -math.inf
+    check(gap >= deck.COPLANAR_SET - TOL, "a board clipped clear of a fill stands COPLANAR_SET off it (%.4f)" % gap)
+    kept = geom.polygon_area(got) if len(got) >= 3 else 0.0
+    strip = (w1 + deck.COPLANAR_SET) * (max(p[0] for p in REGION) - min(p[0] for p in REGION))
+    check(kept >= geom.polygon_area(REGION) - strip - TOL, "the clip takes the thin strip at the fill's edge (%.3f of %.3f)"
+          % (kept, geom.polygon_area(REGION)))
+    check(deck._clear(fr, REGION, []) == REGION, "a board with no fill to clear keeps its region")
 
 
 def test_sizes():
@@ -227,6 +244,7 @@ def main():
     test_joints()
     test_frame()
     test_pieces()
+    test_clear()
     test_sizes()
     test_build(make_ctx())
     if failures:
