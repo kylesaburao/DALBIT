@@ -25,8 +25,11 @@ GOLD_NAME = "ScarfGoldEdge"
 RING_STEPS = 96  # segments round a ring
 SECTION_EXPONENT = 3.0  # superellipse exponent of a rolled cloth section (2 = ellipse)
 SECTION_POINTS = 10
-WAVES = ((5, 0.6, 0.011), (9, 2.1, 0.006))  # (lobes, phase, radial amplitude in studs) of a ring's soft undulation
-SAG = 0.025  # studs the band dips at the front under the knot
+WAVES = ((13, 0.6, 0.0025), (21, 2.1, 0.0015))  # (lobes, phase, radial amplitude in studs) of a ring's soft undulation
+SAG = 0.0
+NECK_GAP = 0.012  # studs between the neck form and the band's inside
+FOLD_OUT = 0.035  # studs the fold ring's centre sits outside the band's, so it tucks under it
+TAILS_IN = 0.045  # studs the tails and knot move toward the body with the snugger band  # studs the band dips at the front under the knot
 FRONT_ANGLE = -math.pi / 2  # theta of the wearer's front (-Z)
 
 TAIL_ROWS = (-1, -0.92, -0.8, -0.64, -0.46, -0.26, -0.06, 0.14, 0.34, 0.54, 0.72, 0.86, 0.95, 1.0)  # length samples
@@ -89,7 +92,7 @@ def _to_object(name, bm, material):
     return obj
 
 
-def _ring(bm, R, y, hu, hv, breathing, height_wobble=0.06):
+def _ring(bm, R, y, hu, hv, breathing, height_wobble=0.03):
     rows = []
     for i in range(RING_STEPS):
         th = 2 * math.pi * i / RING_STEPS
@@ -140,7 +143,7 @@ class Tail:
 
     def __init__(self, ctx, piece, twist):
         m = frames.cf_matrix(piece["cf"], ctx.unit)
-        self.c = m.translation.copy()
+        self.c = m.translation.copy() + mathutils.Vector((0, 0, TAILS_IN))
         self.L = m.col[0].xyz.normalized()
         self.N = m.col[1].xyz.normalized()
         self.W = m.col[2].xyz.normalized()
@@ -183,7 +186,7 @@ def _gold_ring_piping(bm, R, y, hv, breathing):
     for i in range(RING_STEPS):
         th = 2 * math.pi * i / RING_STEPS
         cx, cy, cz, _ = _ring_centre(R, y, th, breathing)
-        h = hv * (1 + 0.06 * math.sin(7 * th + breathing))
+        h = hv * (1 + 0.03 * math.sin(7 * th + breathing))
         path.append(mathutils.Vector((cx, cy + h, cz)))
         ups.append(mathutils.Vector((0, 1, 0)))
     return path, ups
@@ -214,17 +217,8 @@ def _knot(bm, centre, radii):
         bm.faces.new((bot, verts[-1][i], verts[-1][j]))
 
 
-SHEEN_WEIGHT, SHEEN_ROUGHNESS, SHEEN_TINT = 0.7, 0.35, 0.5  # render-only grazing lift: neutral grey, no new hue
-# render-only suns (strength, elevation deg, azimuth deg): world-fixed, so every turnaround view gets some rim and fill
-RENDER_LIGHTS = ((2.0, 55, 200), (1.5, 35, 90), (1.2, 35, 290), (1.0, 20, 0))
-
-
-def _sheen(mat):
-    b = materials.principled(mat)
-    b.inputs["Sheen Weight"].default_value = SHEEN_WEIGHT
-    b.inputs["Sheen Roughness"].default_value = SHEEN_ROUGHNESS
-    t = SHEEN_TINT
-    b.inputs["Sheen Tint"].default_value = (t, t, t, 1.0)
+# render-only rim sun (strength, elevation deg, azimuth deg): from behind and above, so the silhouette and nap edges read
+RENDER_LIGHTS = ((2.2, 50, 200),)
 
 
 def _render_lights():
@@ -245,25 +239,26 @@ def build(ctx):
         pieces.setdefault(p["name"], []).append(p)
     u = ctx.unit
     band, fold, knot = pieces["Band"][0], pieces["Fold"][0], pieces["Knot"][0]
-    band_r = abs(band["cf"]["pos"][0]) * u  # the apothem of the 12-sided ring
-    fold_r = abs(fold["cf"]["pos"][0]) * u
+    neck = next(p for p in ctx.pieces if p["name"] == "StandNeck")
+    neck_r = neck["size"][1] * u / 2  # the neck form's radius (its cylinder's diameter is size.y)
+    band_t, fold_t = band["size"][0] * u / 2, fold["size"][0] * u / 2
+    band_r = neck_r + NECK_GAP + band_t  # snug: the band's inside just clears the neck
+    fold_r = band_r + FOLD_OUT
     band_y, band_h = band["cf"]["pos"][1] * u, band["size"][1] * u / 2
     fold_y, fold_h = fold["cf"]["pos"][1] * u, fold["size"][1] * u / 2
-    band_t, fold_t = band["size"][0] * u / 2, fold["size"][0] * u / 2
     top_edge_y = band_y + band_h  # the dumped Edge sits on the band's top
 
     velvet_mat = ctx.material("BlackCloth")
     materials.noise_bump(velvet_mat, scale=NAP_SCALE, strength=NAP_STRENGTH, distance=NAP_DISTANCE)
     gold_mat = ctx.material(pieces["Edge"][0]["finish"])
 
-    _sheen(velvet_mat)
     _render_lights()
 
     # ---- velvet
     bm = bmesh.new()
     _ring(bm, band_r, band_y, band_t, band_h, 0.0)
-    _ring(bm, fold_r, fold_y, fold_t, fold_h, 1.7, height_wobble=0.1)
-    kc = mathutils.Vector(ctx.studs(knot["cf"]["pos"]))
+    _ring(bm, fold_r, fold_y, fold_t, fold_h, 1.7, height_wobble=0.05)
+    kc = mathutils.Vector(ctx.studs(knot["cf"]["pos"])) + mathutils.Vector((0, 0, TAILS_IN))
     kr = knot["size"][0] * u / 2
     _knot(bm, kc, (kr * 1.3, kr * 1.2, kr * 1.2))
     velvet = _to_object(VELVET_NAME + "Body", bm, velvet_mat)

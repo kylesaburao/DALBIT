@@ -71,6 +71,15 @@ def reimport_box(path):
     return lo, hi
 
 
+def to_liquid_frame(ctx, obj):
+    """Re-frames a liquid mesh (modelled in the item frame) into the spec Liquid piece's own frame: the Roblox-local
+    axes of the piece, origin at its centre (so the mesh's box is centred on the origin), in studs."""
+    geometry.apply_modifiers(obj)
+    geometry.bake_transform(obj)
+    cf = frames.cf_matrix(ctx.liquid_piece()["cf"], ctx.unit)
+    obj.data.transform(frames.P4 @ cf.inverted() @ frames.P4.inverted())
+
+
 def export_item(ctx, objs, maps_by_obj, directory, size_px, swatch_dir):
     """Exports every textured and glow mesh; returns the item's manifest (a dict, also written as manifest.json)."""
     meshes = []
@@ -79,6 +88,8 @@ def export_item(ctx, objs, maps_by_obj, directory, size_px, swatch_dir):
         if kind == ctxmod.KIND_PARTS:
             continue
         check_name(obj.name)
+        if kind == ctxmod.KIND_LIQUID:
+            to_liquid_frame(ctx, obj)
         lo, hi = frames.bbox_roblox([obj])
         tris = geometry.tri_count([obj])
         fbx = os.path.join(directory, obj.name + ".fbx")
@@ -104,6 +115,10 @@ def export_item(ctx, objs, maps_by_obj, directory, size_px, swatch_dir):
         }
         if kind == ctxmod.KIND_GLOW:
             entry["glow_finish"] = obj["glow_finish"]
+        if kind == ctxmod.KIND_LIQUID:
+            entry["liquid"] = True
+            entry["liquid_finish"] = obj["liquid_finish"]
+            entry["frame"] = "Liquid piece local frame (height along +X); box_size is in that frame"
         entry["reimport_ok"] = err <= CHECK_TOLERANCE
         meshes.append(entry)
     manifest = {"item": ctx.id, "unit_studs": ctx.unit, "unit_part": ctx.frame["unit"]["part"],
