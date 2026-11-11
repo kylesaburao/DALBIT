@@ -768,28 +768,50 @@ def _under_s(shell: Any, pts: list[tuple[float, float, float]], w: float, h: flo
     return out
 
 
-def _plate_in_fin(holes: fin_holes.Holes, c: Sequence[float], u: geom.Point2, wh: tuple[float, float]) -> bool:
-    """Whether the spine's end face centred at c, square to its plan direction u (its section, w across and h deep,
-    dims.FIT_TOL along), enters a kit tower's fin (seoul_roof_fin_holes' blocked rule)."""
-    left, half = (-u[1] * wh[0] / 2, u[0] * wh[0] / 2), dims.FIT_TOL / 2
-    plate = [(c[0] + su * u[0] * half + sl * left[0], c[1] + su * u[1] * half + sl * left[1])
-             for su, sl in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    return holes.blocked(plate, c[2] - wh[1] / 2, c[2] + wh[1] / 2)
+Plate = list[geom.Point2]
+EndRule = Callable[[Plate, float, float], bool]
 
 
-def _fin_end(holes: fin_holes.Holes, pts: Sequence[tuple[float, float, float]], wh: tuple[float, float]
+def _plate(c: Sequence[float], u: geom.Point2, w: float) -> Plate:
+    """The spine's end face centred at c in plan, square to its plan direction u: w across, dims.FIT_TOL along."""
+    left, half = (-u[1] * w / 2, u[0] * w / 2), dims.FIT_TOL / 2
+    return [(c[0] + su * u[0] * half + sl * left[0], c[1] + su * u[1] * half + sl * left[1])
+            for su, sl in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def _near_member(members: Sequence[Member], clear: float) -> EndRule:
+    """An end rule: the end face (plate, z0, z1) comes within clear in plan of an exposed rig member's face whose
+    heights come within clear of its own."""
+    def near(plate: Plate, z0: float, z1: float) -> bool:
+        for m in members:
+            if max(m.z0 - z1, z0 - m.z1) >= clear:
+                continue
+            d = min([geom._point_segment(q, m.a, m.b) for q in plate]
+                    + [geom._point_segment(e, plate[k], plate[(k + 1) % len(plate)]) for e in (m.a, m.b)
+                       for k in range(len(plate))])
+            if d < clear:
+                return True
+        return False
+    return near
+
+
+def _cut_end(pts: Sequence[tuple[float, float, float]], wh: tuple[float, float], stops: EndRule
              ) -> list[tuple[float, float, float]]:
-    """The centre curve from where it leaves a kit tower's fin on (NEEDLE's drum-side fin): the last point whose end
-    face enters one, then bisection on the segment after it to within dims.FIT_TOL of the face's footprint
-    (COPLANAR_SET off the stone), the next point left out when the end lies past the segment's middle (so no bay is a
-    sliver); the curve unchanged when no point's face enters one."""
+    """The centre curve from where its end face last meets stops on (walking from the stage's centre out): the last
+    point whose end face does, then bisection on the segment after it to within dims.FIT_TOL, the next point left
+    out when the end lies past the segment's middle (so no bay is a sliver); the curve unchanged when no point's
+    does."""
     u = geom.unit2((pts[-1][0] - pts[0][0], pts[-1][1] - pts[0][1]))
-    inside = [k for k, p in enumerate(pts) if _plate_in_fin(holes, p, u, wh)]
+
+    def hit(c: Sequence[float]) -> bool:
+        return stops(_plate(c, u, wh[0]), c[2] - wh[1] / 2, c[2] + wh[1] / 2)
+
+    inside = [k for k, p in enumerate(pts) if hit(p)]
     if len(inside) == 0:
         return list(pts)
     k = inside[-1]
     if k + 1 >= len(pts):
-        raise ValueError("seoul_roof: a spine's curve ends inside a kit tower's fin")
+        raise ValueError("seoul_roof: a spine's curve ends inside its stop (a kit fin or a rig member's clearance)")
     a, b = pts[k], pts[k + 1]
 
     def at(t: float) -> tuple[float, float, float]:
@@ -798,15 +820,17 @@ def _fin_end(holes: fin_holes.Holes, pts: Sequence[tuple[float, float, float]], 
     lo, hi = 0.0, 1.0
     while (hi - lo) * math.dist(a[:2], b[:2]) > dims.FIT_TOL:
         mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if _plate_in_fin(holes, at(mid), u, wh) else (lo, mid)
-    rest = pts[k + 2:] if hi > 0.5 else pts[k + 1:]   # no record point within half a sample of the new end
+        lo, hi = (mid, hi) if hit(at(mid)) else (lo, mid)
+    rest = pts[k + 2:] if hi > 0.5 else pts[k + 1:]
     return [at(hi)] + list(rest)
 
 
 def spine_curves_of(ins: Inputs, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]:
     """Each spine's centre: S less half its depth, eased over dims.SPINE_EASE from its spring's height where the two
-    differ (a spring set back off the tower edge's line, seat_on_face), and kept under S (_under_s); where it runs
-    through a kit tower's fin (NEEDLE's), from where it leaves the fin on (_fin_end), its spring there."""
+    differ (a spring set back off the tower edge's line, seat_on_face), and kept under S (_under_s); cut (_cut_end,
+    its spring then the cut) where it leaves a kit tower's fin (seoul_roof_fin_holes' blocked rule, COPLANAR_SET off
+    the stone: NEEDLE's) or first comes within dims.FIXTURE_CLEAR (the spines' rig clearance) of an exposed rig
+    member of its tower (SKY GATE's beam 002)."""
     out = []
     holes = fin_holes.of(ins.shell, dims.TOWER_SAMPLES)
     for i in range(len(ins.towers)):
@@ -817,7 +841,8 @@ def spine_curves_of(ins: Inputs, n: int = SPINE_SAMPLES) -> list[dict[str, Any]]
         pts = [(p[0], p[1], p[2] - h / 2 + off * max(0.0, 1.0 - math.dist(p[:2], line[0][:2]) / dims.SPINE_EASE))
                for p in line]
         under = _under_s(ins.shell, pts, w, h)
-        kept = _fin_end(holes, under, (w, h))
+        near = _near_member(ins.towers[i].members, dims.FIXTURE_CLEAR)
+        kept = _cut_end(under, (w, h), lambda pl, z0, z1: holes.blocked(pl, z0, z1) or near(pl, z0, z1))
         spring = (sp[0], sp[1], z) if len(kept) == len(under) else kept[0]
         out.append({K_TOWER: ins.shell.seats[i].key, K_SPRING: spring, K_POINTS: kept, K_SECTION: (w, h)})
     return out
