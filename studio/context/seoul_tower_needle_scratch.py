@@ -3,8 +3,9 @@
 (seoul_scratch.py "seoul_tower_needle:scratch") runs. Pure Python 3, stdlib plus the kit's modules.
 
 SKIP_STUBS (scratch builds only, never the section): while a kit piece NEEDLE calls is still a stub, the build would
-stop at it. With SKIP_STUBS set, each piece call that raises NotImplementedError (a stub's body), or TypeError (a
-signature the kit hasn't taken yet, b2's rulings: the collar's wraps and openings), builds nothing for that call and
+stop at it. With SKIP_STUBS set, each piece call that raises NotImplementedError (a stub's body), TypeError (a
+signature the kit hasn't taken yet) or ValueError (a piece refusing an input it is ruled to take, as the collar's eave
+on its wrapped, non-convex outline), builds nothing for that call and
 gives a stand-in result (the piece's own empty Out type), and a NOTE names the piece and the error once; every other piece builds as usual. The pieces
 are patched for this build only and restored after it, so add() and the section never see a stand-in.
 
@@ -41,7 +42,7 @@ SCRATCH_PARENT = 0             # the Sink's parent model in a scratch build: the
 NOTE_SKIP = "NOTE seoul_tower_needle_scratch: %s.%s skipped in this scratch build (%s: %s)"
 NOTE_CENTRE = "NOTE seoul_tower_needle_scratch: NEEDLE placed at (%.2f, %.2f), bearing %.2f"
 NOTE_COUNTS = "NOTE seoul_tower_needle_scratch: parts by piece %s, %d in all"
-SKIPPED = (NotImplementedError, TypeError)
+SKIPPED = (NotImplementedError, TypeError, ValueError)
 
 
 def _nothing(*_: Any, **__: Any) -> list:

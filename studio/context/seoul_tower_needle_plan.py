@@ -15,8 +15,9 @@ API
         centre out to its projection past the shaft face (so it reaches into the stone, as the face query and the
         wraps want), grown by `grow` on its three outer sides
     face_point(centre, bearing, k, z) -> Point2: the middle of fin k's face at z
-    door_cut(centre, bearing, w, h) -> Cut: the east door, w wide and h tall, beside the east fin and its collar wrap
-        on DOOR_TOWARD's side
+    door_cut(centre, bearing, w, h) -> Cut: the east door, w wide and h tall, beside the east fin on DOOR_TOWARD's
+        side, clear of the collar's wrap round the fin, its corner pier there and the door's own jamb (the collar's
+        PIER_W each)
     collar_opening(cut, normal) -> (a, b, z0, z1): a shaft-face cut moved out COLLAR_PROUD: the collar's opening
     fin_cut(centre, bearing, k, z0, z1) -> Cut: fin k's footprint on its face, left as stone behind it
     seal_point(centre, bearing) -> Point3, seal_cut(centre, bearing) -> Cut: the seal's centre on the drum-side face
@@ -39,6 +40,7 @@ from typing import Callable, Tuple
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import seoul_tower_needle_spec as S  # noqa: E402
+import seoul_towerkit_collar as COL  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
@@ -99,7 +101,7 @@ def door_cut(centre: F.Point2, bearing: float, w: float, h: float) -> SP.Cut:
     t = _left(n)
     side = math.copysign(1.0, _dot(t, S.DOOR_TOWARD))
     mid = face_point(centre, bearing, S.DOOR_FIN, S.COLLAR_Z0)
-    a = _add(mid, t, side * (S.FIN_THICK / 2 + KV.COLLAR_PROUD))
+    a = _add(mid, t, side * (S.FIN_THICK / 2 + KV.COLLAR_PROUD + 2 * COL.PIER_W))
     return SP.Cut(a, _add(a, t, side * w), S.COLLAR_Z0, S.COLLAR_Z0 + h)
 
 
