@@ -4,7 +4,8 @@
 -- the module warning prefixes. Names the shift rules share (the Request verbs and Panel names, the states, the deck
 -- verbs, WorkConfig.Client's per-name prefixes) are WorkNames', not repeated here. Pure Luau, no Roblox API and no
 -- requires, so the offline tests read it (studio/player/tests/work.luau).
---   WorkClientNames.Gui.<g>      a HUD's ScreenGui: Work (WorkHud), Bar (BarHud), Host (HostHud), Decks (DecksHud)
+--   WorkClientNames.Gui.<g>      a HUD's ScreenGui: Work (WorkHud), Bar (BarHud), Host (HostHud), Decks (DecksHud);
+--                                MixSlot the empty row under the DECKS plate's sections where the MIX minigame's client builds
 --   WorkClientNames.Panel.<p>    the panels' and cards' Instance names: Work, Job, Mixer, Host, Decks
 --   WorkClientNames.Side.<s>     where a panel stands: Centre (the screen's) or Left (its left edge's middle)
 --   WorkClientNames.Pill.<p>     the top centre pills' names: OnShift and Line
@@ -23,7 +24,13 @@
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkClientNames. Mirror of studio/player/client/WorkClientNames.luau in
 -- the project folder.
 local WorkClientNames = table.freeze({
-	Gui = table.freeze({ Work = "DalbitWork", Bar = "DalbitBar", Host = "DalbitHost", Decks = "DalbitDecks" }),
+	Gui = table.freeze({
+		Work = "DalbitWork",
+		Bar = "DalbitBar",
+		Host = "DalbitHost",
+		Decks = "DalbitDecks",
+		MixSlot = "MixSlot",
+	}),
 	Panel = table.freeze({ Work = "Work", Job = "Job", Mixer = "Mixer", Host = "Host", Decks = "Decks" }),
 	Side = table.freeze({ Centre = "Centre", Left = "Left" }),
 	Pill = table.freeze({ OnShift = "OnShift", Line = "Line" }),
