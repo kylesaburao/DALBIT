@@ -11881,18 +11881,21 @@ Kit.Npc.ActTime.ReplaceWater = 3
 Kit.Npc.ActTime.EmptyScrap = 4
 Kit.Npc.ActTime.ClearPot = 4
 Kit.Npc.ActTime.ClearOpenTable = 6
+Kit.Npc.ActTime.GrillFor = Kit.Npc.ActTime.SwapGrate -- a visit at a grill table (TABLESIDE GRILL): a grate swap's time
 Kit.Npc.JobRoles.WipeSpill = { Server = true }
 Kit.Npc.JobRoles.SwapGrate = { Server = true }
 Kit.Npc.JobRoles.ReplaceWater = { Server = true }
 Kit.Npc.JobRoles.EmptyScrap = { Server = true }
 Kit.Npc.JobRoles.ClearPot = { Server = true }
 Kit.Npc.JobRoles.ClearOpenTable = { Server = true }
+Kit.Npc.JobRoles.GrillFor = { Server = true } -- a player cook's role comes with the shift's port
 Kit.Npc.StaffAct.WipeSpill = "PlateClear"
 Kit.Npc.StaffAct.SwapGrate = "GrateSwap"
 Kit.Npc.StaffAct.ReplaceWater = "TraySetDown"
 Kit.Npc.StaffAct.EmptyScrap = "PlateClear"
 Kit.Npc.StaffAct.ClearPot = "PlateClear"
 Kit.Npc.StaffAct.ClearOpenTable = "PlateClear"
+Kit.Npc.StaffAct.GrillFor = "TongsFlip"
 -- the servers' tidy (brief 37 answers 29 and 81; LifeTidy): an idle server posts a CollectEmpties job at the nearest
 -- table or place with empty glasses or cups on it (Kit.Food.Tools.EmptyTag) and collects them all there. Seconds acting
 -- (the same clearing gesture as a scrap dish's), and its tier: below a party's own jobs, so servers tidy only when no
@@ -12617,6 +12620,13 @@ Kit.Food = {
 		NpcLateReact = { 1, 3 }, -- seconds after a missed side has burnt before the diner reacts
 		-- staff help (decision 5)
 		HelpAfter = 8, -- seconds a down side may sit done before staff flip it: above NpcReact's top, so staff don't pre-empt an attentive diner
+		VisitPieces = 3, -- pieces one tableside visit takes to the plates at most (Grill.visitStep; Kit.Food.GrillFor.Pieces): the same as Profile.Chef.MinPieces, its own value
+	},
+	-- TABLESIDE GRILL (brief 61 item 57, docs/detail-notes/61/phase3-design.md; ReplicatedStorage.DalbitTableside): a
+	-- diner's REQUEST GRILL is answered by a server's or a cook's visit at the table. Proposed values, awaiting the user
+	GrillFor = { -- Pieces (Kit.Food.Grill.VisitPieces) is set with Kit.Food.Menu's derived values
+		IdleSeconds = 60, -- seconds a request waits with nothing to turn or take before it closes unpaid
+		TableGap = 300, -- seconds between two paid visits that nobody asked for at one table (about one dusk)
 	},
 	-- The table's stew pot on its burner (ReplicatedStorage.DalbitFood.Stew; brief 22 item 43; contract C4)
 	Stew = {
@@ -13043,6 +13053,8 @@ Kit.Food = {
 		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
 		RemoteGift = "Gift",         -- client to server: the table to send to and the item
 		RemoteGiftResult = "GiftResult", -- server to client: whether the gift went, and why not when it did not
+		RemoteGrill = "Grill",       -- client to server: the table's key (REQUEST GRILL; a second press cancels)
+		RemoteGrillState = "GrillState", -- server to client: the table's key and its chip's state (TablesideNames.Chip)
 		States = "Sent,Cooking,ChefPlate,OnItsWay", -- an open order's states, in the order it passes through them
 		                             -- (ChefPlate in place of Cooking and OnItsWay once 6b2's chef plates it)
 		-- the kitchen step an item's `step` names (MenuData), in the order the panel prefers when two items finish
@@ -13080,6 +13092,12 @@ Kit.Food = {
 		JoinText = "JOIN",
 		JoinPlaces = "Grill,Trench",
 		JoinModule = "PartyClient",
+		-- REQUEST GRILL (brief 61 item 57): a chip in the bar's CHECK and JOIN row at the tables of GrillPlaces, three
+		-- states: ask, asked (a second press cancels), and nothing to grill yet
+		GrillText = "REQUEST GRILL",
+		GrillAskedText = "GRILL REQUESTED",
+		GrillOrderFirstText = "ORDER MEAT FIRST",
+		GrillPlaces = "Grill,Trench",
 		-- the title row's place name (OpenMenu's `where`, a tablet place's name): at most this many characters, so it fits
 		-- beside the title and SEND with its seat (studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau)
 		WhereNameMax = 24,
@@ -14067,6 +14085,12 @@ do
 	-- the open orders' window: OrdersLines order rows, RowGap apart, so it never cuts a row at rest
 	V.OrdersHeight = V.OrdersLines * V.OrderRowHeight + (V.OrdersLines - 1) * D.RowGap
 	assert(V.MinListRows >= 1 and V.MinListRows <= V.ListRows, "Kit.Food.Menu: MinListRows is not within 1..ListRows")
+	-- REQUEST GRILL presses are rate-limited as CHECK's are; a finished visit has taken the pieces one visit takes
+	V.GrillGap = V.CheckGap
+	Kit.Food.GrillFor.Pieces = Kit.Food.Grill.VisitPieces
+	for _, place in string.split(V.GrillPlaces, ",") do
+		assert(table.find(string.split(V.Places, ","), place), "Kit.Food.Menu: GrillPlaces names no place " .. place)
+	end
 	-- JOIN's places are places, the default one (a grill table's) among them
 	for _, place in string.split(V.JoinPlaces, ",") do
 		assert(table.find(string.split(V.Places, ","), place), "Kit.Food.Menu: JoinPlaces names no place " .. place)

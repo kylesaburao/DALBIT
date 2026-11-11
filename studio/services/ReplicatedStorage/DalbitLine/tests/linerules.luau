@@ -80,6 +80,57 @@ test("flip: a longer kitchen class stretches the stages", function()
 	eq(LineRules.flipMark(FRY_AT, at, COOK * 3), Mark.Plain, "slower class: still raw")
 end)
 
+-- a grill piece (the one-sided class) put down at FRY_AT and judged `share` of a cook's seconds later; and a flipping
+-- class piece with its second side put down at the flip
+local function pieceAfter(share: number): string
+	local cfg = LineRules.flipConfig(COOK)
+	local piece = {
+		id = 1,
+		cut = LineConfig.FlipClass,
+		cls = LineConfig.FlipClass,
+		down = 1,
+		downAt = FRY_AT,
+		secs = { 0, 0 },
+		frozen = false,
+		strip = 0,
+		cutIndex = 0,
+		len = 1,
+		slots = 1,
+	}
+	return LineRules.pieceMark(piece, FRY_AT + share * COOK, cfg)
+end
+test("pieceMark: DONE inside its window is PERFECT, charring GOOD, anything else PLAIN", function()
+	eq(pieceAfter(S.BrowningAt / 2), Mark.Plain, "raw")
+	eq(pieceAfter(S.DoneAt - 0.01), Mark.Plain, "still browning")
+	eq(pieceAfter(S.DoneAt), Mark.Perfect, "window start")
+	eq(pieceAfter(S.DoneAt + S.DoneWindow), Mark.Perfect, "window end")
+	eq(pieceAfter(S.DoneAt + S.DoneWindow + S.CharDelay / 2), Mark.Good, "charring")
+	eq(pieceAfter(S.DoneAt + S.DoneWindow + S.CharDelay + 0.01), Mark.Plain, "burnt")
+end)
+test("pieceMark: a two-sided piece is PERFECT only with both sides done, GOOD when either side chars", function()
+	local cfg = LineRules.flipConfig(COOK)
+	local class = cfg.Classes[LineConfig.FlipClass]
+	class.Flip = true
+	local done, window = class.DoneAt, class.DoneWindow
+	local piece = {
+		id = 1,
+		cut = LineConfig.FlipClass,
+		cls = LineConfig.FlipClass,
+		down = 2,
+		downAt = FRY_AT + done + 1,
+		secs = { done + window + 1, 0 }, -- the first side has charred a little (past its window), the second just went down
+		frozen = false,
+		strip = 0,
+		cutIndex = 0,
+		len = 1,
+		slots = 1,
+	}
+	eq(LineRules.pieceMark(piece, piece.downAt + 1, cfg), Mark.Plain, "the second side is still raw")
+	eq(LineRules.pieceMark(piece, piece.downAt + done, cfg), Mark.Good, "both done, the first charring")
+	piece.secs[1] = done
+	eq(LineRules.pieceMark(piece, piece.downAt + done, cfg), Mark.Perfect, "both done inside their windows")
+end)
+
 test("ring phase is a pure function of time and wraps each period", function()
 	local p = LineConfig.Rings[Step.Plate].period
 	eq(LineRules.ringPhase(7, 7, p), 0, "start")
