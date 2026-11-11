@@ -27,6 +27,7 @@ The suite: python3 studio/context/tests/seoul_towerkit_eave_test.py (with the bo
 """
 from __future__ import annotations
 
+import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -49,5 +50,51 @@ class EaveSegment:
 
 def eave_ring(outline: F.Outline, z: float, h: float, proj: float, lift: float, run: float, tip: float,
               segs: int) -> list[EaveSegment]:
-    """The eave band's segments round outline (module docstring). Not implemented yet."""
-    raise NotImplementedError("seoul_towerkit_eave.eave_ring: not implemented yet (the band's implementer)")
+    """STUB stand-in (drop on rebase): the band's implementer owns the real body. A reflex vertex gets no lift."""
+    n = len(outline)
+    normals = [F.edge_normal(outline[i], outline[(i + 1) % n]) for i in range(n)]
+    convex = [normals[i - 1][0] * normals[i][1] - normals[i - 1][1] * normals[i][0] > 0 for i in range(n)]
+
+    def weight(d: float) -> float:
+        x = max(0.0, 1.0 - d / run)
+        return 1.0 - math.cos(math.pi * x / 2)
+
+    corner = []
+    for i in range(n):
+        a, b = normals[i - 1], normals[i]
+        m = (a[0] + b[0], a[1] + b[1])
+        ml = math.hypot(m[0], m[1])
+        m = (m[0] / ml, m[1] / ml)
+        k = (proj + (tip if convex[i] else 0.0)) / (m[0] * b[0] + m[1] * b[1])
+        corner.append((outline[i][0] + m[0] * k, outline[i][1] + m[1] * k))
+
+    def point(i: int, s: float, length: float) -> tuple:
+        p, q = outline[i], outline[(i + 1) % n]
+        j = (i + 1) % n
+        if s <= 0:
+            return p, corner[i], proj + (tip if convex[i] else 0.0), lift if convex[i] else 0.0
+        if s >= length:
+            return q, corner[j], proj + (tip if convex[j] else 0.0), lift if convex[j] else 0.0
+        w = max(weight(s) if convex[i] else 0.0, weight(length - s) if convex[j] else 0.0)
+        t = s / length
+        inner = (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+        pr = proj + tip * w
+        return inner, (inner[0] + normals[i][0] * pr, inner[1] + normals[i][1] * pr), pr, lift * w
+
+    out: list[EaveSegment] = []
+    for i in range(n):
+        length = math.dist(outline[i], outline[(i + 1) % n])
+        r = min(run, length / 2)
+        stops = [0.0, length]
+        if convex[i]:
+            stops += [r * k / segs for k in range(segs + 1)]
+        if convex[(i + 1) % n]:
+            stops += [length - r + r * k / segs for k in range(segs + 1)]
+        stops = sorted(stops)
+        stops = [x for k, x in enumerate(stops) if k == 0 or x - stops[k - 1] > 1e-9]
+        for s0, s1 in zip(stops, stops[1:]):
+            i0, o0, p0, l0 = point(i, s0, length)
+            i1, o1, p1, l1 = point(i, s1, length)
+            out.append(EaveSegment(i, (i0, i1), ((o0[0], o0[1], z), (o1[0], o1[1], z)),
+                                   ((o0[0], o0[1], z + h + l0), (o1[0], o1[1], z + h + l1)), (p0, p1), (l0, l1)))
+    return out
