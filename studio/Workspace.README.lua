@@ -342,9 +342,30 @@ Entrance hall     48 tall. The monolithic stair and light shaft sit on the
                   on the axis between the pairs. The DJ stands at the south
                   facade with their back to the glass, facing the hall: a
                   dark-stone console with a brass line on its hall face,
-                  two decks and a mixer on it, on a 1-stud plinth that also
-                  carries the DJ's spot, and a 12-high dark speaker slab on
-                  each side. Either side of the DJ, between the speakers and
+                  the booth's gear on it (HallGear, Kit.HallGear: two
+                  players and a two-channel mixer at 2 x real plan size and
+                  1.4 x real height, the cables behind them and headphones
+                  on the console; each a Model of its own, named from
+                  Kit.HallGear.Names.Model, with self-lit SurfaceGui screens
+                  that carry a black Backing frame for a client to draw
+                  over; nothing in them collides, and nothing enters the
+                  keep-outs at Plan.DJ_SPOT and the console's front out to
+                  Plan.DJ_FRONT, each up to avatar height), on a 1-stud
+                  plinth that also carries the DJ's spot, and a 12-high
+                  dark speaker slab on each side. Mix-driven light fixtures
+                  (HallLights, Kit.HallLights): 6 HallCan SpotLight cans in
+                  the soffit (3 x 2 grid), a lit kerb strip along each
+                  inner kerb in 8 segments (16 in all) with a Segment
+                  attribute counting from the booth outward, a wash in the
+                  kick recess with 2 HallBoothWash SurfaceLights, and the
+                  hanji field's panels tagged with the attribute
+                  Kit.HallLights.Names.Panel. All are built at rest
+                  (Kit.HallLights.Rest of the light's Kit.Light brightness,
+                  StripRest transparency for the strips); the client
+                  HallPulse that will drive them from the player mix is not
+                  built yet. Snapshot.elements gives one count and checksum
+                  row per gear and light Model, so a deploy's expected diff
+                  is the units that changed. Either side of the DJ, between the speakers and
                   the channels, a window bar ledge on the south glass with
                   3 stools (LEDGES_HALL). In the water (G5): two seokdeung,
                   concrete stone lanterns with a flickering fire, near each
