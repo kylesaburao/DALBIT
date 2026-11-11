@@ -22,9 +22,14 @@ on it. What it builds, in the Model `Terrace` (stream default) of the tower's Pe
   (seoul_towers_lobby.entrance_leaves on the hall's floor) and a stone sill across the skin's depth from the face to
   the hall's floor; the skin's cut is the tower's (the Terraces row's doors' cut).
 - Terrace.LiftLobby: seoul_towers_lift's landing at floor key Terrace (Kit's storey: 5층 테라스 TERRACE).
+- Terrace.Stair: the lobby's open stair up to the hall (answer 97; seoul_towerkit_stair through a Sink, its chunks
+  StairChunk_<n>), at the spot seoul_towers_terrace_hall.stair_place gives; the hall's floor opens over its second
+  flight (the hall's well) with the house guard round the well but at the arrival.
 
 API
-    build_terrace(ctx, rows, tower, ids, plan, lay, site) -> (Lifts row, Terraces row): the Terraces row {z, outline,
+    stair_plan(ctx, tower, plan, lay, zone, site, spots) -> seoul_towers_terrace_hall.StairSpot: the stair's spot, for
+        the lobby's ceiling (its lobby_well) before its rows
+    build_terrace(ctx, rows, tower, ids, plan, lay, site, st) -> (Lifts row, Terraces row): the Terraces row {z, outline,
         outerEdge, ends, holes, door, doors}: the ledge's walkable outline, the collar's edge between the ends, the two
         ends' {inner, outer} (CCW about the root: the roof's headroom ends), the rig columns' holes in it, the first door
         and every door (seoul_towers_terrace_plan.door_row)
@@ -39,6 +44,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "gates"))
 import seoul_rows as SR  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
+import seoul_towerkit_sink as SK  # noqa: E402
+import seoul_towerkit_stair as KS  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_joint as TJ  # noqa: E402
@@ -52,8 +59,7 @@ import seoul_towers_terrace_names as N  # noqa: E402
 import seoul_towers_terrace_plan as TP  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     DOWN_FACE, DOWNLIGHT, DN, FIN2_D, FIN2_W, FIN_BRASS, FIN_CONCRETE, FIN_FIN, FIN_FOLIAGE, FIN_GLASS, FIN_GLOW,
-    FIN_OAK, FIN_STAINLESS, FIN_STONE, GLASS_T, GROUP, LIGHT_DOWN, LOBBY_TOP, PATH_SEP, RECESS, S, SET, TOP_GLASS,
-    Chain, box_at, ccw, plate, region_plate, vlen, vsub)
+    FIN_OAK, FIN_STAINLESS, FIN_STONE, GLASS_T, GROUP, LIGHT_DOWN, PATH_SEP, RECESS, S, SET, Chain, box_at, ccw, plate, region_plate, vlen, vsub)
 from seoul_towers_lift import lift_lobby  # noqa: E402
 
 FLOOR_TERRACE, M_TERRACE, ROLE, N_BOLLARD = N.FLOOR_TERRACE, N.M_TERRACE, N.ROLE, N.N_BOLLARD
@@ -61,7 +67,8 @@ M_GUARD, M_PLANTING, M_SEATING, M_SHELL, M_DOOR = N.M_GUARD, N.M_PLANTING, N.M_S
 COMPONENT_TERRACE = N.COMPONENT_TERRACE
 LIGHT_BOLLARD = SR.LIGHT_KIT + "GardenBollard"   # Kit.Light.GardenBollard: the Sky Garden's bollards'
 HALL_LIGHT_STEP = TP.TREE_STEP                   # the hall's downlights: a tree step apart, lift hall to door
-SLAB_T = LOBBY_TOP - TOP_GLASS                   # the hall's floor slab and the door's sill: the lobby's slab edge
+SLAB_T = TH.HALL_SLAB_T                          # the hall's floor slab and the door's sill
+STAIR_CHUNK = "StairChunk"                       # the stair's chunk models under Terrace.Stair (the Sink's prefix)
 GLASS_MID = KV.GLASS_SET + KV.GLASS_T / 2        # the skin's glass's middle, in from the shaft's face
 
 
@@ -190,22 +197,23 @@ def bays(rows, led, fe, meta):
 
 
 # ---------------------------------------------------------------------------------------------------- the hall
-def hall(rows, led, lay, site, spots, bearing, meta):
+def hall(rows, led, lay, site, spots, st, bearing, meta):
     z = led.z
-    rings = TH.hall_rings(led, lay, site)
+    rings = TH.hall_rings(led, lay, site, st.hall_well)
     region_plate(rows, rings, z - SLAB_T, z, bearing, finish=FIN_STONE, flags=S, **meta(ROLE["floor"], M_SHELL))
     region_plate(rows, rings[:1] + rings[2:], TP.hall_zc(z), TP.hall_top(z), bearing, finish=FIN_OAK, flags=S,
                  **meta(ROLE["ceiling"], M_SHELL))
     L.core_skin(rows, lay, meta(ROLE["core"], M_SHELL), z_floor=z, z_ceiling=TP.hall_zc(z))
     kw = meta(ROLE["light"], M_SHELL)
-    for p in hall_lights(lay, spots):
+    for p in hall_lights(lay, spots, st):
         part = box_at(rows, p, (1.0, 0.0), DOWNLIGHT, DOWNLIGHT, TP.hall_zc(z) - RECESS, TP.hall_zc(z),
                       finish=FIN_GLOW, flags=DN, **kw)
         rows.light(part, LIGHT_DOWN, DOWN_FACE, 0, 0, 0, "", shadows=True)
 
 
-def hall_lights(lay, spots):
-    """A downlight every HALL_LIGHT_STEP on the line from the lift hall's mouth to each door, in from the skin."""
+def hall_lights(lay, spots, st):
+    """A downlight every HALL_LIGHT_STEP on the line from the lift hall's mouth to each door, in from the skin, and
+    one over the stair's head."""
     a = (lay["x"](lay["um"]), lay["cy"] + (lay["v0"] + lay["v1"]) / 2)
     out = []
     for spot in spots:
@@ -213,7 +221,7 @@ def hall_lights(lay, spots):
         b = (spot["at"][0] - spot["n"][0] * inward, spot["at"][1] - spot["n"][1] * inward)
         n = max(1, int(vlen(vsub(b, a)) / HALL_LIGHT_STEP))
         out += [(a[0] + (b[0] - a[0]) * (k + 0.5) / n, a[1] + (b[1] - a[1]) * (k + 0.5) / n) for k in range(n)]
-    return out
+    return out + [st.head]
 
 
 def door_set(rows, spot, kw):
@@ -240,6 +248,21 @@ def door_set(rows, spot, kw):
                       set_in=GLASS_T / 2 + DP.leaf_set_in(), z_floor=z0)
 
 
+# ---------------------------------------------------------------------------------------------------- the stair
+def stair_plan(ctx, tower, plan, lay, zone, site, spots):
+    return TH.stair_place(plan, lay, zone, site, spots, TP.ledge_of(ctx, tower, plan))
+
+
+def stair_rows(rows, ids, terrace, led, st, kw):
+    """The kit's stair under Terrace.Stair, and the house guard round the hall's well (kw's model)."""
+    model = rows.model(N.M_STAIR, terrace, SR.STREAM_DEFAULT)
+    sink = SK.Sink(rows, ids, model, STAIR_CHUNK, SR.STREAM_DEFAULT)
+    out = KS.stair(sink, st.foot, st.heading, led.z, width=TH.STAIR_W, landing=st.landing)
+    for across, z0, z1, finish in _guard_layers(led.z):
+        J.emit(rows, J.plan(st.well_guard, {J.ACROSS: across, J.Z0: z0, J.Z1: z1}), finish=finish, flags=S, **kw)
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------- the row
 def terrace_row(led, site, spots):
     """The Terraces row (module docstring)."""
@@ -254,8 +277,9 @@ def terrace_row(led, site, spots):
 
 
 # ---------------------------------------------------------------------------------------------------- the terrace
-def build_terrace(ctx, rows, tower, ids, plan, lay, site):
-    """One tower's terrace and hall; returns the Terrace Lifts row and the Terraces row."""
+def build_terrace(ctx, rows, tower, ids, plan, lay, site, st):
+    """One tower's terrace, hall and stair (st: stair_plan's, which the lobby's ceiling was cut for); returns the
+    Terrace Lifts row and the Terraces row."""
     led = TP.ledge_of(ctx, tower, plan)
     spots = [TP.door_spot(led, d) for d in TP.site_of(ctx, tower, led, lay).doors]
     terrace, meta = _models(rows, tower, ids)
@@ -265,7 +289,8 @@ def build_terrace(ctx, rows, tower, ids, plan, lay, site):
     for quad in TP.end_planters(led):
         bed(rows, quad, led.z, meta(ROLE["planter"], M_PLANTING))
     bays(rows, led, TP.features(led, spots, keep), meta)
-    hall(rows, led, lay, site, spots, plan["bearing"], meta)
+    hall(rows, led, lay, site, spots, st, plan["bearing"], meta)
+    stair_rows(rows, ids, terrace, led, st, meta(ROLE["well_guard"], M_GUARD))
     for spot in spots:
         door_set(rows, spot, meta(ROLE["door"], M_DOOR))
     _, row = lift_lobby(rows, tower, led.z, terrace, ctx=ctx, ids=ids, floor_key=FLOOR_TERRACE,
