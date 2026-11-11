@@ -428,6 +428,7 @@ class Shell:
         self._eases = {k: window.corner_rise(self.edge_radius, r.ray, TANGENT_STEP) for k, r in self._returns.items()}
         self._bridges = {k: b for k in self._returns for b in [self._bridge(k)] if b is not None}
         self._e_bridges = {k: b for k in self._returns for b in [self._e_bridge(k)] if b is not None}
+        self._tower_bridges = self._find_tower_bridges()
         self.r_in = min(self._grid_radii()) - EPS
         self._table()
 
@@ -674,10 +675,31 @@ class Shell:
             return None
         return window.bridge_of(self.edge_radius, ret.ray - half, ret.ray + half, TANGENT_STEP)
 
+    def _find_tower_bridges(self) -> list[window.Bridge]:
+        """A bridge across each beak inside a tower edge (a chain point whose corner points away from the root) that
+        no other bridge spans, as far each side of the corner's ray (seoul_roof_window): outline_band of arc at the
+        corner's R, or less to stop at the nearest other bridge, chain end or the tower's spine bearing."""
+        out = list(self._bridges.values()) + list(self._e_bridges.values())
+        for i, e in enumerate(self.edges):
+            for p in e.chain[1:-1]:
+                a = self.bearing(p)
+                if any(ccw_from(b.start, a) < b.width for b in out):
+                    continue
+                if window.corner_fall(self.edge_radius, a, TANGENT_STEP) <= 0.0:
+                    continue
+                stops = [e.a0, e.a0 + e.span, self.seats[i].spine_angle]
+                stops += [s for b in out for s in (b.start, b.start + b.width)]
+                half = min([self.params.outline_band / self.edge_radius(a)]
+                           + [abs(math.remainder(s - a, TURN)) for s in stops])
+                if half > 0.0:
+                    out.append(window.bridge_of(self.edge_radius, a - half, a + half, TANGENT_STEP))
+        return out[len(self._bridges) + len(self._e_bridges):]
+
     def _window_radius(self, sector: tuple[str, int, float], theta: float, radius: float, r: float) -> float:
         """The R the outline window reads at (theta, r) (theta wrapped; sector(theta)'s, R radius there): R, eased off
-        E's corner over a return's first half and bridged under a beak at E or J (seoul_roof_window)."""
-        for b in list(self._bridges.values()) + list(self._e_bridges.values()):
+        E's corner over a return's first half and bridged under a beak at E, J or inside a tower edge
+        (seoul_roof_window)."""
+        for b in list(self._bridges.values()) + list(self._e_bridges.values()) + self._tower_bridges:
             off = ccw_from(b.start, theta)
             if off < b.width:
                 return window.blended(radius, b.radius(off), radius - r, self.params.outline_band)
