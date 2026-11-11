@@ -253,6 +253,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
   I would expect. My expectation for the actual build out is taking that and adding even more detail for final product
   version"). Every tower is checked against the massing at 1/10 from the K angles, the same camera with the massing
   tower and the real copy in turn; any loss of form is a defect.
+  - GUST's first check (b1's captures K1 and K2): blocks, turns, plan size and bands match the massing. The eave
+    corners lifted 15 over 100 against the massing's 25 over 120, a defect; the kit takes 25 over 120 for all three
+    towers. The X accents read as oak; they are dark bronze metal (TowerBronze), since the towers have no wood.
+  - **The ribbed face stays** (the user, on GUST's face reading as ribbed pale stone with dark slots against the
+    massing's plain stone: "Keep the ribbed face").
 - **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
   then "Prep this material change" of the director's proposal). Built-in materials only; each is a named finish in
   Kit.SeoulTowers.Finish, replacing the stone and concrete placeholders:
