@@ -301,6 +301,10 @@ show the three stone towers round the drum from the arrival, from above and NEED
     - After the rebuild (b3's captures Kc and K3): the roof stones, crown and finial read as the massing's; the
       courses read faintly. The second pass adds a visible joint line at each course step. The brackets under the
       roof stones stay (the user's bracket sets), and the drum-side fin runs down to the collar.
+    - **Second pass: a greater course-step angle** (the user: "pass 2: course step angle should be greater"). Each
+      course's step on NEEDLE's shaft reads stronger than today's 2.9-per-side setback. The director brings two 1/10
+      variants beside the massing at the second pass's start (a steeper sloped ledge at each step; each course leaning
+      in more, sawtooth, with the overall taper kept), and the user picks.
   - **The ribbed face stays** (the user, on GUST's face reading as ribbed pale stone with dark slots against the
     massing's plain stone: "Keep the ribbed face").
 - **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
