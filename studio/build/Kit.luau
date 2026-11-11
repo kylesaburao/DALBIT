@@ -12143,6 +12143,9 @@ Kit.SeoulTowers = {
 		TowerAccentMetalSkyGate = { M.Metal, rgb(176, 140, 72) }, -- brass
 		TowerGlow = Kit.Palette.Glow, -- placeholder: brief 60's colours are open with the user
 		TowerSeal = Kit.Palette.SealRed, -- placeholder: brief 60's colours are open with the user
+		-- brief 60: the seal's white strokes, softened so the glow fills no gap (a low-value Neon, as Kit.Palette.Glow);
+		-- value pending the user's look
+		TowerSealStroke = { M.Neon, rgb(150, 150, 146) },
 		TowerAccent = Kit.Palette.LedWhite, -- the cool show line; placeholder: brief 60's cyan is open with the user
 	},
 }

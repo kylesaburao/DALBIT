@@ -13,16 +13,18 @@ plane through the centre, so concentric octagons overlapping in height (a tier t
 finial through its ring) share no face plane.
 
 API
-    tier(sink, centre, w, z0, z1, *, turn_deg=0.0) -> TierOut: a regular stone octagon (STONE, structural) w across
-        its flats from z0, carrying its roof stone (seoul_towerkit_roofstone.roof_stone on the octagon's Shape, main and
-        chamfer faces alternating, with proj CROWN_ROOF_PROJ, lifted corners) with its underside at z1. The octagon rises on through the roof stone to its flat top,
+    tier(sink, centre, w, z0, z1, *, accent, turn_deg=0.0) -> TierOut: a regular stone octagon (STONE, structural)
+        w across its flats from z0, carrying its roof stone (seoul_towerkit_roofstone.roof_stone on the octagon's
+        Shape, main and chamfer faces alternating, proj CROWN_ROOF_PROJ, lifted corners, its lip in `accent`, the
+        tower's accent metal) with its underside at z1. The octagon rises on through the roof stone to its flat top,
         z1 + ROOF_STONE_T, so the stone reads as one roof over the tier; the next tier or the finial stands on that top
         or rises from z1 through it (no faces shared). turn_deg (an addition to kit.md) turns the octagon with its
         shaft.
     TierOut(parts, top, corners, eave_line): parts, the tier's and its roof stone's Parts indices; top, z1 +
         ROOF_STONE_T; corners and eave_line, the roof stone's (seoul_towerkit_roofstone.RoofStoneOut).
-    finial(sink, centre, d, z0, z1, ring_d, *, turn_deg=0.0) -> list[int]: a bronze (BRONZE) octagon d across from z0
-        to z1, and a bronze octagon ring ring_d across, FINIAL_RING_H tall, centred on its mid-height (ring_d > d).
+    finial(sink, centre, d, z0, z1, ring_d, *, accent, turn_deg=0.0) -> list[int]: a BRONZE octagon d across from z0
+        to z1, and an octagon ring in `accent` (the tower's accent metal) ring_d across, FINIAL_RING_H tall, centred
+        on its mid-height (ring_d > d).
     octagon(sink, piece, centre, w, z0, z1, turn_deg, *, finish, meta) -> list[int]: the octagon prism.
 
 The suite: python3 studio/context/tests/seoul_towerkit_crown_test.py
@@ -84,7 +86,8 @@ def octagon(sink: SK.Sink, piece: str, centre: F.Point2, w: float, z0: float, z1
     return parts
 
 
-def tier(sink: SK.Sink, centre: F.Point2, w: float, z0: float, z1: float, *, turn_deg: float = 0.0) -> TierOut:
+def tier(sink: SK.Sink, centre: F.Point2, w: float, z0: float, z1: float, *, accent: str,
+         turn_deg: float = 0.0) -> TierOut:
     """One crown tier (module docstring)."""
     if not z0 < z1:
         raise ValueError("seoul_towerkit_crown.tier: z0 %r isn't below z1 %r" % (z0, z1))
@@ -92,11 +95,11 @@ def tier(sink: SK.Sink, centre: F.Point2, w: float, z0: float, z1: float, *, tur
     meta = sink.meta(V.PIECE_CROWN, COMPONENT_TIER)
     parts = octagon(sink, V.PIECE_CROWN, centre, w, z0, top, turn_deg, finish=V.STONE, meta=meta)
     shape = F.chamfered(centre, w, w, F.CHAMFER_OCTAGON, turn_deg)
-    roof = RS.roof_stone(sink, shape, z1, proj=V.CROWN_ROOF_PROJ)
+    roof = RS.roof_stone(sink, shape, z1, accent=accent, proj=V.CROWN_ROOF_PROJ)
     return TierOut(tuple(parts) + roof.parts, top, roof.corners, roof.eave_line)
 
 
-def finial(sink: SK.Sink, centre: F.Point2, d: float, z0: float, z1: float, ring_d: float, *,
+def finial(sink: SK.Sink, centre: F.Point2, d: float, z0: float, z1: float, ring_d: float, *, accent: str,
            turn_deg: float = 0.0) -> list[int]:
     """The bronze finial (module docstring)."""
     if ring_d <= d:
@@ -107,4 +110,4 @@ def finial(sink: SK.Sink, centre: F.Point2, d: float, z0: float, z1: float, ring
     mid = (z0 + z1) / 2
     return (octagon(sink, V.PIECE_CROWN, centre, d, z0, z1, turn_deg, finish=V.BRONZE, meta=meta)
             + octagon(sink, V.PIECE_CROWN, centre, ring_d, mid - V.FINIAL_RING_H / 2, mid + V.FINIAL_RING_H / 2,
-                      turn_deg, finish=V.BRONZE, meta=meta))
+                      turn_deg, finish=accent, meta=meta))
