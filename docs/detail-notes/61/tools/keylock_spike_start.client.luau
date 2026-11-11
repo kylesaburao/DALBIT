@@ -164,6 +164,7 @@ for _, branch in branches do
 	table.insert(analyzers, a)
 	table.insert(data.analyzers, blank())
 end
+folder.Parent = workspace
 
 local ranges: { { number } } = {}
 local function setRanges(n: number)

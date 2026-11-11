@@ -139,7 +139,7 @@ local firstTested = if keylock then 2 else 1
 local lags: { number } = {}
 local makeups: { number } = {} -- dB the tested copy needs to match its plain copy
 local sumMakeup = 0
-for k, pair in data.pairs do
+for k, pair in data.compares do
 	local plain, tested = data.analyzers[pair[1]], data.analyzers[pair[2]]
 	lags[k] = bestLag(plain.rms, tested.rms)
 	if k >= firstTested then
@@ -149,12 +149,12 @@ for k, pair in data.pairs do
 end
 local gain = 0
 if keylock then
-	gain = sumMakeup / (#data.pairs - firstTested + 1)
+	gain = sumMakeup / (#data.compares - firstTested + 1)
 	table.insert(lines, string.format("makeup %+.2f dB", gain))
 end
 local gainRatio = 10 ^ (gain / DB_PER_DECADE)
 local pass = true
-for k, pair in data.pairs do
+for k, pair in data.compares do
 	local text = string.format("%s lag %df %dms", data.labels[k], lags[k], math.round(lags[k] * meanDt * MS))
 	if k >= firstTested then
 		local residual = gain - makeups[k] -- the tested minus the plain mean RMS in dB, after the gain
