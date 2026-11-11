@@ -533,10 +533,11 @@ def check_channel(b, line):
 
 def check_rows(view, tables, tower, b):
     """Its rows built, each meeting no other Towers row by more than TOUCH_TOL; its boxes meet no facade rule outside
-    the windows."""
+    the windows (an iteration 2 tower's: a kit tower has no facade rule)."""
     own = RSC._parts_by_source(view).get(b.id, [])
     hits = sorted({i for j in own for i in RSC.hits_rows(view, view.corners(j), skip=set(own))})
-    rule = [h for box in boxes(b) for h in RSC.rule_hits(tower, RSC.tower_windows(tables, tower["key"]), box)]
+    rule = [] if ST.is_kit(tower) else [   # a kit tower has no facade rule to meet
+        h for box in boxes(b) for h in RSC.rule_hits(tower, RSC.tower_windows(tables, tower["key"]), box)]
     return (len(own) == part_count(b) and not hits and not rule,
             f"{b.tower} bearer {b.id}: {len(own)} rows (want {part_count(b)}: the beam's {len(b.beam)}, "
             f"{len(b.plates)} plates, {len(b.caps)} caps, the brace and its {len(b.wedges)} wedges), meeting "
