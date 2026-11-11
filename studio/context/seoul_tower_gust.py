@@ -52,9 +52,14 @@ API
         terrace_door's door, ENTRANCE_W wide (seoul_towers_layout, the default site's width), and its lift side
     door_cut(face, door) -> Cut: STUB, b2's seoul_towers_terrace_plan.door_row rule (use its cut once it lands): the
         door's opening and frame on the face, FIN2_W jambs each side, from the collar's top to DOOR_H + HEAD_H over it
-    spec(ctx) -> seoul_towerkit_spec.TowerSpec: the placed form, the band tops (each block's top), the pattern, the
-        collar (its outline place's meeting outline) and the cuts (the seal's, the pilasters', the terrace door's and
-        the tie's and roof seat's shoes)
+    base_spec(ctx) -> seoul_towerkit_spec.TowerSpec: the placed form, the band tops (680, 1,340, the junction's band
+        on block 3 at its foot, the top), the pattern, the collar (its outline place's meeting outline), the proud
+        stone (the collar, and each pilaster as EDGE_FIN, pilaster_proud) and GUST's own cuts (the seal's, the
+        pilasters', the terrace door's); it never reads the exporters (the face query's cuts=False path reads it, so
+        spec -> exporters -> joints -> spec doesn't cycle)
+    spec(ctx) -> TowerSpec: base_spec plus the exported cuts, the tie's and roof seat's shoes (shoe_cuts)
+    pilaster_proud(f, pilaster) -> seoul_towerkit_spec.Proud: kind EDGE_FIN from the collar's top to the pilaster's
+        capped top, its PilasterOut outline with the corners on block 1's face line moved TV.SET into the block
     skin_range(form, i) -> (z0, z1): block i's skin, to the bottom of its band, from: the collar's top on block 1 (no
         skin under the collar); its foot + CAP_T on the others (the block below carries a top cap, its stone z to
         z + CAP_T)
@@ -77,6 +82,18 @@ API
     scratch(ctx, writer) -> None: add() into writer under a new Persistent model named for GUST (the scratch harness's
         entry point, seoul_tower_gust:scratch, which takes no return value); it draws no show lines
     checks(ctx) -> [(passed, message)]: the kit's form checks, then SPEC's laws on the placed form
+    Site(face, door); site(ctx) -> Site: the street door (seoul_towers_lobby_hall reads site(ctx).door), a Cut of kind
+        V.CUT_OPEN on block 1's face `face` at interior(ctx).lobby's entrance point, a before b along the face, from
+        the street to the door's head, door_size() (seoul_towers_layout ENTRANCE_W by DOOR_H + FIN2_W, NEEDLE's
+        door_size source); spec() never calls it (interior() reads the joint, which reads spec())
+    street_door(face, at) -> Cut: that rule on any face point
+    joint_bearing(ctx) -> degrees: GUST's joint axis, the gallery of the pad it stands on (seoul_towers_loft.PADS), as
+        seoul_towers_joint.joint reads it
+    joint_opening(ctx, f) -> seoul_stadium_joint_block.Quad: the drum-side passage through the collar
+    collar_openings(ctx, f) -> (street, passage): the collar's openings: the street door moved out COLLAR_PROUD along
+        its face's normal (NEEDLE's collar_opening rule, mirrored), and the passage. The street door takes no skin
+        cut: the collar refuses a door reaching its head, and block 1's skin starts at the collar's top.
+    The terrace door's cut (door_cut) is V.CUT_OPEN, so the skin leaves it open with stone reveals.
 
 Not built here (later, other owners): the ground lobby and its lift rows, the terrace on the collar's top and its lift
 stop (b2's terrace module), the sky-floor shell (empty until item 17), MOONLIGHT's move into the junction (item 18),
@@ -88,7 +105,7 @@ from __future__ import annotations
 
 import math
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -390,7 +407,7 @@ def door_cut(face: F.Face, door: TerraceDoor) -> KSP.Cut:
     half = door.width / 2 + LY.FIN2_W
     z0 = SPEC.collar_top
     return KSP.Cut((door.at[0] - t[0] * half, door.at[1] - t[1] * half),
-                   (door.at[0] + t[0] * half, door.at[1] + t[1] * half), z0, z0 + LY.DOOR_H + LOBBY.HEAD_H)
+                   (door.at[0] + t[0] * half, door.at[1] + t[1] * half), z0, z0 + LY.DOOR_H + LOBBY.HEAD_H, V.CUT_OPEN)
 
 
 def door_cuts(ctx: Any, f: F.Form) -> list[KSP.Cut]:
@@ -401,13 +418,19 @@ def door_cuts(ctx: Any, f: F.Form) -> list[KSP.Cut]:
 JUNCTION_ZONE = KJ.zone(JUNCTION_Z0, JUNCTION_Z1, V.PATTERN_X, V.BRONZE, KEEP_EVERY)
 
 
-def spec(ctx: Any) -> KSP.TowerSpec:
+def base_spec(ctx: Any) -> KSP.TowerSpec:
     f = form(ctx)
     collar = F.meeting_outlines(f, F.MEETS_COLLAR)
     proud = KSP.Proud(V.EDGE_COLLAR, STREET, SPEC.collar_top, lambda z: list(collar))
-    cuts = (seal_cut(seal_face(ctx, f)),) + tuple(pilaster_cut(p.plan) for p in pilasters(ctx, f)) \
-        + tuple(door_cuts(ctx, f)) + tuple(shoe_cuts(ctx))
-    return KSP.TowerSpec(SPEC.key, f, band_tops(), SPEC.pattern, (STREET, SPEC.collar_top), (proud,), cuts)
+    plans = pilasters(ctx, f)
+    fins = tuple(pilaster_proud(f, p) for p in plans)
+    cuts = (seal_cut(seal_face(ctx, f)),) + tuple(pilaster_cut(p.plan) for p in plans) + tuple(door_cuts(ctx, f))
+    return KSP.TowerSpec(SPEC.key, f, band_tops(), SPEC.pattern, (STREET, SPEC.collar_top), (proud,) + fins, cuts)
+
+
+def spec(ctx: Any) -> KSP.TowerSpec:
+    s = base_spec(ctx)
+    return replace(s, cuts=s.cuts + tuple(shoe_cuts(ctx)))
 
 
 # ---------------------------------------------------------------------------------------------------- add
@@ -514,7 +537,8 @@ def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> GustOu
             KJ.junction(sink, f.blocks[TOP].bottom.points, JUNCTION_Z0, JUNCTION_Z1, slots=tuple(out.slots))
     _caps(sink, f)
     holes = tuple(KPR.ccw(c.envelope) for c in housed_columns(ctx))
-    KCO.collar(sink, f.blocks[0].bottom.points, STREET, SPEC.collar_top, accent=ACCENT_METAL, deck_holes=holes)
+    KCO.collar(sink, f.blocks[0].bottom.points, STREET, SPEC.collar_top, accent=ACCENT_METAL, deck_holes=holes,
+               openings=collar_openings(ctx, f))
     built = tuple(KFI.pilaster(sink, f.faces(0)[p.face], p.envelope, p.z0, p.z1) for p in pilasters(ctx, f))
     KSE.seal(sink, seal_centre(seal_at), seal_at.normal, SPEC.key, accent=ACCENT_METAL)
     return GustOut(sink.counts(), eaves, chamfers, built)
@@ -564,3 +588,91 @@ def spec_checks(f: F.Form) -> list[tuple[bool, str]]:
 def checks(ctx: Any) -> list[tuple[bool, str]]:
     f = form(ctx)
     return F.checks(f) + spec_checks(f)
+
+
+# ---------------------------------------------------------------------------------------------------- the doors
+_TOWER_KEY, _TOWER_GALLERY = 0, 7   # seoul_towers_values.TOWERS columns: the tower key, its gallery (s2's axis)
+
+
+@dataclass(frozen=True)
+class Site:
+    face: int             # block 1's face holding the street door
+    door: KSP.Cut         # the street door on that face (seoul_towers_lobby_hall reads it as site(ctx).door)
+
+
+def door_size() -> tuple[float, float]:
+    """The street door's width and height with its head: the lobby's entrance, as NEEDLE's door_size reads it."""
+    import seoul_towers_layout as LY   # lazily, as _terrace_site
+
+    return LY.ENTRANCE_W, LY.DOOR_H + LY.FIN2_W
+
+
+def street_door(face: F.Face, at: F.Point2) -> KSP.Cut:
+    """The street door, door_size() wide and tall, centred on at on face's line, a before b along the face."""
+    w, h = door_size()
+    length = math.dist(face.a0, face.b0)
+    t = ((face.b0[0] - face.a0[0]) / length, (face.b0[1] - face.a0[1]) / length)
+    return KSP.Cut((at[0] - t[0] * w / 2, at[1] - t[1] * w / 2), (at[0] + t[0] * w / 2, at[1] + t[1] * w / 2),
+                   STREET, STREET + h, V.CUT_OPEN)
+
+
+def _site(ctx: Any, f: F.Form) -> Site:
+    import seoul_tower_gust_interior as GI   # lazily: it imports this module
+
+    entrance = GI.interior(ctx).lobby.entrance
+    return Site(entrance.face, street_door(f.faces(0)[entrance.face], entrance.point))
+
+
+def site(ctx: Any) -> Site:
+    """The street door at the lobby's entrance. Never called from spec(): interior() reads the joint, whose kit
+    tower reads spec()."""
+    return _site(ctx, form(ctx))
+
+
+def _collar_opening(cut: KSP.Cut, normal: F.Point2) -> KSP.Cut:
+    """A cut on the shaft's face moved out COLLAR_PROUD along the face's normal, onto the collar's outer face: the
+    rule of NEEDLE's seoul_tower_needle_plan.collar_opening (b3's, not importable here), mirrored."""
+    p = V.COLLAR_PROUD
+    return KSP.Cut((cut.a[0] + normal[0] * p, cut.a[1] + normal[1] * p),
+                   (cut.b[0] + normal[0] * p, cut.b[1] + normal[1] * p), cut.z0, cut.z1, cut.kind)
+
+
+def joint_bearing(ctx: Any) -> float:
+    """GUST's joint axis about ctx.root: the gallery of the pad GUST stands on (seoul_towers_loft.PADS), the bearing
+    seoul_towers_joint.joint reads (its rule mirrored: its _pad_gallery is private)."""
+    import seoul_towers_drum_line as DL   # loaded here, as the doors' other readers are
+
+    pad = TL.PADS[SPEC.key]
+    gallery = next(row[_TOWER_GALLERY] for row in TV.TOWERS if row[_TOWER_KEY] == pad)
+    return DL.archive_dir(ctx, dict((g[0], g[1]) for g in dims.GALLERIES)[gallery])
+
+
+def joint_opening(ctx: Any, f: F.Form) -> Any:
+    """The drum-side passage through the collar: seoul_stadium_joint_block.opening's Quad for GUST."""
+    import seoul_stadium_joint_block as JB   # lazily: it loads the towers' layout
+
+    shaft = f.blocks[0].bottom.points
+    centre = (sum(p[0] for p in shaft) / len(shaft), sum(p[1] for p in shaft) / len(shaft))
+    return JB.opening(ctx, JB.Joint(KCO.outer_outline(shaft), shaft, centre, joint_bearing(ctx)))
+
+
+def collar_openings(ctx: Any, f: F.Form) -> tuple[Any, ...]:
+    """The collar's openings: the street door pushed out to the collar's face, and the joint passage. The street door
+    never needs a skin cut: the collar refuses a door reaching its head, and block 1's skin starts at its top."""
+    st = _site(ctx, f)
+    return (_collar_opening(st.door, f.faces(0)[st.face].normal), joint_opening(ctx, f))
+
+
+# ---------------------------------------------------------------------------------------------------- the pilasters' stone
+def pilaster_proud(f: F.Form, p: Pilaster) -> KSP.Proud:
+    """A pilaster as proud stone for the face query (kind EDGE_FIN): its plan outline from the collar's top to its
+    capped top, the corners on block 1's face line moved TV.SET (the house's coplanar step) into the block, so the
+    outline reaches into the stone as seoul_towerkit_spec.Proud asks."""
+    a, b = KFI.face_line(f.faces(0)[p.face], p.z0)
+    n = F.edge_normal(a, b)
+    outline = []
+    for q in p.plan.outline:
+        d = (q[0] - a[0]) * n[0] + (q[1] - a[1]) * n[1]
+        outline.append((q[0] - n[0] * TV.SET, q[1] - n[1] * TV.SET) if abs(d) <= TV.SET else q)
+    fixed = tuple(outline)
+    return KSP.Proud(V.EDGE_FIN, p.z0, p.plan.top, lambda z: [fixed])
