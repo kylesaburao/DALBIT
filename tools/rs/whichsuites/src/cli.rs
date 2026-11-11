@@ -2,7 +2,7 @@
 //! `--files PATH [PATH ...]`, with argparse's abbreviations, `--`, `=` values, help text and error lines. The program
 //! name is the basename of argv[0], as argparse takes it, and the help is laid out for its default 78 columns.
 
-use crate::disk::py_str_repr;
+use crate::py::errors::str_repr;
 use crate::py::path::basename;
 
 /// The help option's names.
@@ -256,7 +256,7 @@ impl Parse<'_> {
                 }
                 Err(Action::Error(format!(
                     "argument {HELP_NAME}: ignored explicit argument {}",
-                    py_str_repr(rest)
+                    str_repr(rest)
                 )))
             }
             (Opt::Files, Some(value)) => {

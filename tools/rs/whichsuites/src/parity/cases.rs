@@ -23,14 +23,27 @@ pub struct Case {
     pub args: Vec<String>,
     /// The edits in place while it runs.
     pub edits: Vec<Edit>,
+    /// The hold file while it runs (None: no hold file).
+    pub hold: Option<HoldFile>,
+}
+
+/// What sits at the hold file's path during a case.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HoldFile {
+    /// A file with this text.
+    Text(String),
+    /// A folder, which can't be read as a file.
+    Folder,
 }
 
 impl Case {
-    fn plain(name: &str, args: &[&str]) -> Self {
+    /// A case with these arguments and no edit or hold.
+    pub fn plain(name: &str, args: &[&str]) -> Self {
         Self {
             name: name.to_owned(),
             args: args.iter().map(|a| (*a).to_owned()).collect(),
             edits: Vec::new(),
+            hold: None,
         }
     }
 }
@@ -139,6 +152,7 @@ fn edit_case_with(name: &str, args: &[&str], path: &str, text: Option<String>) -
             path: path.to_owned(),
             text: text?,
         }],
+        hold: None,
     })
 }
 
@@ -236,6 +250,7 @@ pub fn commit_case(sha: &str, paths: &[String]) -> Case {
         name: format!("commit {}", &sha[..sha.len().min(10)]),
         args,
         edits: Vec::new(),
+        hold: None,
     }
 }
 

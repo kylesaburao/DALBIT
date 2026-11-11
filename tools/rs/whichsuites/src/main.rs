@@ -4,7 +4,8 @@ use std::io;
 use std::process;
 
 use whichsuites::cli::prog;
-use whichsuites::run::{EXIT_CRASH, main_with};
+use whichsuites::hold::{HOLD_FILE_ENV, hold_path};
+use whichsuites::run::{EXIT_CRASH, Place, main_with};
 
 /// The program name when argv[0] is missing.
 const DEFAULT_PROG: &str = "which_suites";
@@ -14,7 +15,14 @@ fn main() {
     let name = prog(&argv.next().unwrap_or_else(|| DEFAULT_PROG.to_owned()));
     let args: Vec<String> = argv.collect();
     let code = match std::env::current_dir() {
-        Ok(cwd) => main_with(&name, &args, &cwd, &mut io::stdout().lock(), &mut io::stderr().lock()),
+        Ok(cwd) => {
+            let hold_file = hold_path(std::env::var_os(HOLD_FILE_ENV).map(|v| v.to_string_lossy().into_owned()));
+            let place = Place {
+                cwd: &cwd,
+                hold_file: &hold_file,
+            };
+            main_with(&name, &args, &place, &mut io::stdout().lock(), &mut io::stderr().lock())
+        }
         Err(error) => {
             eprintln!("which_suites: error: no current folder: {error}");
             EXIT_CRASH

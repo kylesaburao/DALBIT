@@ -6,24 +6,22 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-use serde_json::Value;
-
 use crate::analyze::analyze;
 use crate::cli::{self, Action};
-use crate::consts::{
-    BASE_PLACEHOLDER, NUMERICS_DEPENDENCIES, NUMERICS_MANIFEST, NUMERICS_README, UPSTREAM, is_kit_file,
-};
+use crate::consts::{BASE_PLACEHOLDER, UPSTREAM, is_kit_file};
 use crate::diffs::{KitDiff, changed_between, default_base};
 use crate::discover::{STUDIO, SuiteFiles, discover, test_files};
-use crate::disk::{Disk, os_error_repr, py_str_repr, read_strict};
+use crate::disk::Disk;
 use crate::error::Error;
 use crate::git::{Git, toplevel};
+use crate::hold::{HoldError, UNREADABLE_EXIT, read_hold};
+use crate::holdreport::hold_report;
 use crate::kitmap::KitChange;
+use crate::numerics::read_numerics;
 use crate::patterns::Patterns;
 use crate::py::path::{join, normpath};
-use crate::py::re::findall0;
 use crate::py::text::{decode, splitlines};
-use crate::report::{NumericsInputs, full_lines, numerics_lines, proof_lines, report_lines, rust_lines};
+use crate::report::{full_lines, numerics_lines, proof_lines, report_lines, rust_lines};
 use crate::tree::Tree;
 
 /// The exit code of a run that printed its answer, or the help.
@@ -37,17 +35,25 @@ const SHORT_SHA: usize = 8;
 /// The prefix of the Rust tool's own error line, for a stop the Python would show as a traceback.
 const ERROR_PREFIX: &str = "which_suites: error: ";
 
-/// Runs the tool with `args` (after argv[0]) from `cwd`, writing to `out` and `err`; returns the exit code.
-pub fn main_with(prog: &str, args: &[String], cwd: &Path, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+/// Where a run happens: its folder and its hold file (`hold.hold_path()`).
+pub struct Place<'a> {
+    /// The current folder.
+    pub cwd: &'a Path,
+    /// The hold file's path.
+    pub hold_file: &'a str,
+}
+
+/// Runs the tool with `args` (after argv[0]) at `place`, writing to `out` and `err`; returns the exit code.
+pub fn main_with(prog: &str, args: &[String], place: &Place<'_>, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     let written = match cli::parse(args) {
         Action::Help => out.write_all(cli::help(prog).as_bytes()).map(|()| EXIT_OK),
         Action::Error(message) => err
             .write_all(cli::error_text(prog, &message).as_bytes())
             .map(|()| EXIT_USAGE),
-        Action::Run(parsed) => match answer(cwd, parsed.base.as_deref(), parsed.files.as_deref()) {
-            Ok(lines) => out
+        Action::Run(parsed) => match answer(place, parsed.base.as_deref(), parsed.files.as_deref()) {
+            Ok((lines, code)) => out
                 .write_all(lines.iter().map(|l| format!("{l}\n")).collect::<String>().as_bytes())
-                .map(|()| EXIT_OK),
+                .map(|()| code),
             Err(error) => err
                 .write_all(format!("{ERROR_PREFIX}{error}\n").as_bytes())
                 .map(|()| EXIT_CRASH),
@@ -78,9 +84,9 @@ impl SuiteFiles for RepoFiles<'_> {
     }
 }
 
-/// The lines to print.
-fn answer(cwd: &Path, base_arg: Option<&str>, files: Option<&[String]>) -> Result<Vec<String>, Error> {
-    let repo_path = toplevel(cwd)?;
+/// The lines to print and the exit code.
+fn answer(place: &Place<'_>, base_arg: Option<&str>, files: Option<&[String]>) -> Result<(Vec<String>, i32), Error> {
+    let repo_path = toplevel(place.cwd)?;
     let repo = repo_path.to_string_lossy().into_owned();
     let p = Patterns::new()?;
     let git = Git::new(&repo_path);
@@ -96,11 +102,16 @@ fn answer(cwd: &Path, base_arg: Option<&str>, files: Option<&[String]>) -> Resul
                 Some(base) => base.to_owned(),
                 None => match default_base(&git)? {
                     Some(base) => base,
-                    None => return Ok(full_lines(&format!("no merge-base with {UPSTREAM} to diff against"))),
+                    None => {
+                        return Ok((
+                            full_lines(&format!("no merge-base with {UPSTREAM} to diff against")),
+                            EXIT_OK,
+                        ));
+                    }
                 },
             };
             let Some(changed) = changed_between(&git, &base)? else {
-                return Ok(full_lines(&format!("git can't diff against {base}")));
+                return Ok((full_lines(&format!("git can't diff against {base}")), EXIT_OK));
             };
             let label = base_arg.map_or_else(|| base.chars().take(SHORT_SHA).collect(), str::to_owned);
             if changed.iter().any(|c| is_kit_file(&tree.real(c))) {
@@ -121,52 +132,16 @@ fn answer(cwd: &Path, base_arg: Option<&str>, files: Option<&[String]>) -> Resul
     let changed: Vec<String> = changed.into_iter().collect();
     let result = analyze(&tree, &p, &suites, &changed, kit_change.as_ref());
     let real_changed: BTreeSet<String> = changed.iter().map(|c| tree.real(c)).collect();
+    let hold = match read_hold(place.hold_file, fs::read(place.hold_file)) {
+        Ok(hold) => hold,
+        Err(HoldError::Unreadable(line)) => return Ok((vec![line], UNREADABLE_EXIT)),
+        Err(HoldError::NotUtf8) => return Err(Error::Decode(place.hold_file.to_owned())),
+    };
+    let (result, hold_lines) = hold_report(&tree, &p, &suites, result, &real_changed, hold.as_ref())?;
     let mut lines = report_lines(&result);
-    lines.extend(numerics_lines(&read_numerics(&p, &repo)?, &real_changed));
+    lines.extend(hold_lines);
+    lines.extend(numerics_lines(&read_numerics(&tree, &p)?, &real_changed));
     lines.extend(proof_lines(&tree, &p, &changed, kit_change.as_ref(), &base_label));
     lines.extend(rust_lines(&real_changed));
-    Ok(lines)
-}
-
-/// The numerics manifest's inputs and the README's commands (`numerics_lines`' reads); an error Python catches is
-/// its repr, one it doesn't stops the run.
-pub fn read_numerics(p: &Patterns, repo: &str) -> Result<NumericsInputs, Error> {
-    let manifest = match read_text(&join(repo, NUMERICS_MANIFEST)) {
-        Ok(text) => text,
-        Err(repr) => return Ok(Err(repr)),
-    };
-    let value: Value = match serde_json::from_str(&manifest) {
-        Ok(value) => value,
-        Err(error) => return Ok(Err(format!("JSONDecodeError({})", py_str_repr(&error.to_string())))),
-    };
-    let Value::Object(top) = value else {
-        return Err(Error::ManifestType("the manifest is not an object".to_owned()));
-    };
-    let Some(dependencies) = top.get(NUMERICS_DEPENDENCIES) else {
-        return Ok(Err(format!("KeyError({})", py_str_repr(NUMERICS_DEPENDENCIES))));
-    };
-    let inputs: BTreeSet<String> = match dependencies {
-        Value::Object(map) => map.keys().cloned().collect(),
-        Value::Array(items) => items.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect(),
-        Value::String(text) => text.chars().map(String::from).collect(),
-        other => return Err(Error::ManifestType(other.to_string())),
-    };
-    let readme = match read_text(&join(repo, NUMERICS_README)) {
-        Ok(text) => text,
-        Err(repr) => return Ok(Err(repr)),
-    };
-    let commands = findall0(&p.numerics_command, &readme)
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
-    Ok(Ok((inputs, commands)))
-}
-
-/// A strict UTF-8 read, or the repr of Python's error.
-fn read_text(path: &str) -> Result<String, String> {
-    match read_strict(path) {
-        Ok(Some(text)) => Ok(text),
-        Ok(None) => Err(format!("UnicodeDecodeError('utf-8', {})", py_str_repr(path))),
-        Err(error) => Err(os_error_repr(&error)),
-    }
+    Ok((lines, EXIT_OK))
 }

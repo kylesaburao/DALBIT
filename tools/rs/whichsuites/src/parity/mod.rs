@@ -5,6 +5,7 @@
 
 pub mod cases;
 pub mod compare;
+pub mod holds;
 
 use std::fs;
 use std::io::Write;
@@ -14,8 +15,9 @@ use std::time::Instant;
 
 use crate::error::Error;
 use crate::git::Git;
+use crate::hold::HOLD_FILE_ENV;
 use crate::py::text::splitlines;
-use cases::{Case, Edit, commit_case, docs_only, edit_cases, fixed_cases};
+use cases::{Case, Edit, HoldFile, commit_case, docs_only, edit_cases, fixed_cases};
 use compare::{Outcome, Timing, first_difference};
 
 /// The Python tool, from a worktree's root.
@@ -53,12 +55,16 @@ pub struct CaseResult {
     pub rust_s: f64,
 }
 
-/// Runs `program args` in `dir`, timed.
-fn timed(program: &Path, args: &[String], dir: &Path) -> Result<(Outcome, f64), Error> {
+/// The hold file every case's runs read, beside the scratch worktree so it is never an untracked file in it.
+const HOLD_NAME: &str = "hold.json";
+
+/// Runs `program args` in `dir` with the hold file at `hold`, timed.
+fn timed(program: &Path, args: &[String], dir: &Path, hold: &Path) -> Result<(Outcome, f64), Error> {
     let start = Instant::now();
     let output = Command::new(program)
         .args(args)
         .current_dir(dir)
+        .env(HOLD_FILE_ENV, hold)
         .stdin(Stdio::null())
         .output()
         .map_err(|source| Error::Io {
@@ -111,14 +117,15 @@ fn all_cases(git: &Git, scratch: &Path, commits: usize) -> Result<Vec<Case>, Err
         &read("tools/rs/Cargo.toml")?,
         &read("docs/HANDOFF.md")?,
     ));
+    cases.extend(holds::hold_cases());
     cases.extend(commit_cases(git, commits)?);
     Ok(cases)
 }
 
-/// Puts a case's edits in place; returns what to restore (each path's old text, None for a new file).
 /// Each edited path's old text, None for a new file.
 type Restore = Vec<(PathBuf, Option<Vec<u8>>)>;
 
+/// Puts a case's edits in place; returns what to restore.
 fn apply(scratch: &Path, edits: &[Edit]) -> Result<Restore, Error> {
     let mut restore = Vec::new();
     for edit in edits {
@@ -147,13 +154,40 @@ fn undo(restore: Restore) -> Result<(), Error> {
     Ok(())
 }
 
+fn io_error(path: &Path) -> impl FnOnce(std::io::Error) -> Error + '_ {
+    move |source| Error::Io {
+        what: path.display().to_string(),
+        source,
+    }
+}
+
+/// Puts the case's hold file (or folder) at `hold`.
+fn place_hold(hold: &Path, file: Option<&HoldFile>) -> Result<(), Error> {
+    match file {
+        None => Ok(()),
+        Some(HoldFile::Text(text)) => fs::write(hold, text).map_err(io_error(hold)),
+        Some(HoldFile::Folder) => fs::create_dir(hold).map_err(io_error(hold)),
+    }
+}
+
+/// Removes what `place_hold` put at `hold`.
+fn clear_hold(hold: &Path, file: Option<&HoldFile>) -> Result<(), Error> {
+    match file {
+        None => Ok(()),
+        Some(HoldFile::Text(_)) => fs::remove_file(hold).map_err(io_error(hold)),
+        Some(HoldFile::Folder) => fs::remove_dir(hold).map_err(io_error(hold)),
+    }
+}
+
 /// Runs one case on both tools.
-fn run_case(case: &Case, scratch: &Path, link: &Path) -> Result<CaseResult, Error> {
+fn run_case(case: &Case, scratch: &Path, link: &Path, hold: &Path) -> Result<CaseResult, Error> {
     let restore = apply(scratch, &case.edits)?;
+    place_hold(hold, case.hold.as_ref())?;
     let mut python_args = vec![PYTHON_TOOL.to_owned()];
     python_args.extend(case.args.iter().cloned());
-    let python = timed(Path::new(PYTHON), &python_args, scratch);
-    let rust = timed(link, &case.args, scratch);
+    let python = timed(Path::new(PYTHON), &python_args, scratch, hold);
+    let rust = timed(link, &case.args, scratch, hold);
+    clear_hold(hold, case.hold.as_ref())?;
     undo(restore)?;
     let ((python, python_s), (rust, rust_s)) = (python?, rust?);
     Ok(CaseResult {
@@ -179,6 +213,7 @@ pub fn run(config: &Config, out: &mut dyn Write) -> Result<Vec<CaseResult>, Erro
         what: link.display().to_string(),
         source,
     })?;
+    let hold = config.scratch.join(HOLD_NAME);
     git.checked(&["worktree", "add", "--detach", &worktree.to_string_lossy(), &sha])?;
     let results = all_cases(&git, &worktree, config.commits).and_then(|cases| {
         let io = |source| Error::Io {
@@ -188,7 +223,7 @@ pub fn run(config: &Config, out: &mut dyn Write) -> Result<Vec<CaseResult>, Erro
         writeln!(out, "sha {sha}, {} cases", cases.len()).map_err(io)?;
         let mut results = Vec::new();
         for case in &cases {
-            let result = run_case(case, &worktree, &link)?;
+            let result = run_case(case, &worktree, &link, &hold)?;
             let line = match &result.difference {
                 None => format!(
                     "SAME {} (python {:.2}s, rust {:.2}s)",

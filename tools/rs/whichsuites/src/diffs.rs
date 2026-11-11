@@ -6,11 +6,11 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::consts::{KIT_ENTRY, KIT_MODULES, PALETTE_FILE, UPSTREAM};
-use crate::disk::read_strict;
 use crate::error::Error;
 use crate::git::Git;
 use crate::kitmap::{self, KitChange, code_of};
 use crate::patterns::Patterns;
+use crate::py::errors::decode_strict;
 use crate::py::path::join;
 use crate::py::re::group;
 use crate::py::text::{splitlines, strip};
@@ -73,9 +73,8 @@ impl KitDiff<'_> {
     fn show(&self, reference: Option<&str>, path: &str) -> Result<Option<String>, Error> {
         let Some(reference) = reference else {
             let full = join(&self.repo.to_string_lossy(), path);
-            return match read_strict(&full) {
-                Ok(Some(text)) => Ok(Some(text)),
-                Ok(None) => Err(Error::Decode(full)),
+            return match std::fs::read(&full) {
+                Ok(bytes) => decode_strict(bytes).map(Some).map_err(|_| Error::Decode(full.clone())),
                 Err(_) => Ok(None),
             };
         };
