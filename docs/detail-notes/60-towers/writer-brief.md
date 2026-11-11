@@ -7,7 +7,7 @@ every backup**. b2 fills each `<...>` at release. Without the release line fille
 
 ## Release (b2 fills at release)
 
-- **Released by the director:** `<release line: date and the director's words>`.
+- **Released by the director:** "Released by the director 2026-11-11 after the Source-size check (1257/1257)".
 - **Deployed:** main `37ce675ec`, the train `b2-60-train` merged, with the regeneration `05da309b8` and the
   Rig.Aims Highs (Out 74.114596, Wall 78.780701; laser_aim_windows 38 passed) in that same commit. SeoulPlan version `ea47fef26d93` (`grep -m1 'version = ' studio/context/SeoulPlan.luau`).
 - **Plan diff:** `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b2/release/plan-diff.txt` (Site: `plan-diff-site.txt` from e23736d9; Below: `plan-diff-below.txt` from 25ce7c90c, same folder): `seoul_plan_diff.py ed27c03b 05da309b8 --chunks`, plus the Site and Below lines
