@@ -184,8 +184,7 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   steeper course step; lifts at any heading; the three grand lobbies; NEEDLE's 6 lost spine-light stations.
 - **Roof:** seat FAILs, the brace, the spine kink, the curb look, the seoul_roof_edges split, the placing guard, roof_cuts'
   name, plate bounds, the rig_envelopes loop; split seoul_roof_deck.py (1,304 lines) and seoul_roof_checks.py (1,103);
-  a rib fill standing 0.1045 over S under a deck board against RIB_RISE 0.005, which no check catches; the geom corner
-  bridge could fire at many points on a future concave tower face.
+  the geom corner bridge could fire at many points on a future concave tower face.
 - **Roof misses under 0.1 stud, warnings this delivery (the user, brief 60 Corrections):** E, the near-foot shingles at
   GUST's and SKY GATE's spine feet stop 1.957 off the slot against 2 (and 1.977 against the towers, 9 pairs); a 0.07
   setback uncovers (1563.5, 40.0) beside GUST's spine cap, so try trimming the end wedges' slot-side corners. J, the
@@ -198,6 +197,9 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   into skin plate 39622, deepest 0.200; roof clear of the towers at the slot 1.977 (at least 2, 9 pairs); at the seats
   0.0738 deep (102 touching, 2 past); outside GUST and SKY GATE off the seats 1.957 (the slot 2); interpenetration 74
   pairs past brief 46's figures (deck x skin 251, skin x skin 67, ribs x skin 4, edges x skin 3), deepest 0.200.
+- **Roof, deck/ribs (b3):** rib 1.0.020's fill stands 0.1045 over S against RIB_RISE 0.005. Fix it at its source in the
+  ribs' fill placement, so it stays within RIB_RISE. Then remove CLEAR_ROUNDS and the clear pass from seoul_roof_deck
+  (2562ea77), which the Construction architecture rule forbids as a fix-up loop.
 - **Roof, more:** seoul_roof_skin.py and seoul_roof_edges.py over 1,000 lines; the roof-seat suite's kit-tower FAILs and
   a StopIteration at check_seat 599; the curb (30 tall, 28 to 45 wide; GUST's curb boxes stand above its pilaster tops
   at 128.47).
