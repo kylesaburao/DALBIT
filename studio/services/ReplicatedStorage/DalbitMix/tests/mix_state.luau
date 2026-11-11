@@ -1,0 +1,237 @@
+--!strict
+-- Offline test of the hall mix's state contract (DalbitMix/MixState.luau): the attribute encoding both ways and the request
+-- check. Each test names the failure it catches; limits are read from MixConfig. Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_state.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails.
+local MixConfig = require("../MixConfig")
+local MixNames = require("../MixNames")
+local MixState = require("../MixState")
+
+local Attr, Field, Reject, Verb = MixNames.Attr, MixNames.Field, MixNames.Reject, MixNames.Verb
+local passed, failed = 0, {}
+local function expect(ok: boolean, what: string?)
+	if not ok then
+		error(what or "expectation failed", 2)
+	end
+end
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): string?
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function sample(): MixState.MixState
+	local s = MixState.empty()
+	s.decks.A = {
+		track = "DjAfterhours",
+		anchor = 123.5,
+		pos = 42.25,
+		playing = true,
+		preview = false,
+		tempo = 0.031,
+		nudge = -1,
+		cue = 3.5,
+		loop = { start = 10.5, length = 2.25 },
+		owner = 1234,
+	}
+	s.channels.B = { low = 0.1, mid = 0.2, high = 0.3, filter = 0.4, fader = 0.9 }
+	s.crossfader, s.crossOwner = 0.75, 99
+	return s
+end
+
+test("encode then decode returns the same state (a lost or renamed field would desync every listener)", function()
+	local s = sample()
+	local back, why = MixState.decode(MixState.encode(s))
+	if back == nil then
+		error(tostring(why))
+	end
+	local loop = back.decks.A.loop
+	expect(back.decks.A.track == s.decks.A.track and back.decks.A.pos == 42.25 and back.decks.A.anchor == 123.5)
+	expect(
+		back.decks.A.playing and not back.decks.A.preview and back.decks.A.nudge == -1 and back.decks.A.owner == 1234
+	)
+	expect(loop ~= nil and loop.start == 10.5 and loop.length == 2.25)
+	expect(back.decks.B.loop == nil and back.decks.B.track == MixNames.Encoding.NoTrack)
+	expect(
+		back.channels.B.low == 0.1
+			and back.channels.B.fader == 0.9
+			and back.channels.A.fader == MixConfig.Defaults.Fader
+	)
+	expect(back.crossfader == 0.75 and back.crossOwner == 99)
+end)
+
+test(
+	"the encoding writes the documented keys with only attribute types (a table or nil value cannot be set as an attribute)",
+	function()
+		local attrs = MixState.encode(sample())
+		expect(attrs[Attr.key(MixNames.Deck.A, Attr.Deck.Pos)] == 42.25)
+		expect(attrs[Attr.key(MixNames.Deck.B, Attr.Control.Fader)] == 0.9)
+		expect(attrs[Attr.Shared.Crossfader] == 0.75 and attrs[Attr.Shared.CrossOwner] == 99)
+		local count = 0
+		for key, value in attrs do
+			count += 1
+			local kind = type(value)
+			expect(kind == "string" or kind == "number" or kind == "boolean", key)
+		end
+		local perDeck, shared = 0, 0
+		for _ in Attr.Deck do
+			perDeck += 1
+		end
+		for _ in Attr.Control.Ids do
+			perDeck += 1
+		end
+		for _ in Attr.Shared do
+			shared += 1
+		end
+		expect(count == 2 * perDeck + shared, tostring(count))
+	end
+)
+
+test(
+	"no loop is LoopLength NoLoop and an empty deck's track is NoTrack (an absent attribute could not be told from a missing one)",
+	function()
+		local attrs = MixState.encode(MixState.empty())
+		expect(attrs[Attr.key(MixNames.Deck.A, Attr.Deck.LoopLength)] == MixNames.Encoding.NoLoop)
+		expect(attrs[Attr.key(MixNames.Deck.A, Attr.Deck.Track)] == MixNames.Encoding.NoTrack)
+	end
+)
+
+test(
+	"decode refuses a missing or wrongly typed attribute and names it (a half-published state must not be read as a full one)",
+	function()
+		local attrs = MixState.encode(sample())
+		local key = Attr.key(MixNames.Deck.B, Attr.Control.Mid)
+		attrs[key] = nil
+		local state, why = MixState.decode(attrs)
+		expect(state == nil and why ~= nil and string.find(why, key, 1, true) ~= nil)
+		attrs[key] = "x"
+		expect(MixState.decode(attrs) == nil)
+		local nan = MixState.encode(sample())
+		nan[Attr.Shared.Crossfader] = 0 / 0
+		expect(MixState.decode(nan) == nil)
+		expect(MixState.decode({}) == nil)
+	end
+)
+
+test("an empty state starts every control at its default (a knob at 0 would kill the band)", function()
+	local s = MixState.empty()
+	expect(s.channels.A.low == MixConfig.Defaults.Knob and s.channels.B.filter == MixConfig.Defaults.Knob)
+	expect(s.crossfader == MixConfig.Defaults.Crossfader and s.decks.A.tempo == MixConfig.Defaults.Tempo)
+	expect(s.decks.A ~= s.decks.B and s.channels.A ~= s.channels.B)
+end)
+
+test(
+	"every verb has a request shape and the shapes name only real request fields (a verb without one is unparseable)",
+	function()
+		local fields: { [string]: boolean } = {}
+		for _, f in Field :: { [string]: string } do
+			fields[f] = true
+		end
+		for _, verb in Verb do
+			local shape = MixState.Shape[verb :: string]
+			expect(shape ~= nil, tostring(verb))
+			for _, f in shape do
+				expect(fields[f], f)
+			end
+		end
+	end
+)
+
+test("a well-formed press, load, tempo, channel, crossfader, invite and plain request all parse", function()
+	local function ok(raw: { [string]: unknown })
+		local req, why = MixState.parseRequest(raw)
+		if req == nil then
+			error(tostring(why))
+		end
+		expect(req.verb == raw[Field.Verb])
+	end
+	ok({ verb = Verb.Play, deck = "A", at = 12.5 })
+	ok({ verb = Verb.Load, deck = "B", track = "DjAfterhours", at = 1 })
+	ok({ verb = Verb.Tempo, deck = "A", value = 0.01, at = 1 })
+	ok({ verb = Verb.Channel, deck = "B", control = MixNames.Control.Low, value = 0.5 })
+	ok({ verb = Verb.Crossfader, value = 0.5 })
+	ok({ verb = Verb.Invite, guest = 5 })
+	ok({ verb = Verb.JoinLine })
+	ok({ verb = Verb.VoteYes, extra = "ignored" })
+end)
+
+test(
+	"a request with an unknown verb, wrong deck, wrong control, bad track or bad guest is refused with its reason (the remote trusts nothing)",
+	function()
+		local function refused(raw: unknown, reason: string)
+			local req, why = MixState.parseRequest(raw)
+			expect(req == nil and why == reason, tostring(why))
+		end
+		refused(nil, Reject.Shape)
+		refused("Play", Reject.Shape)
+		refused({}, Reject.Verb)
+		refused({ verb = "Nope" }, Reject.Verb)
+		refused({ verb = 5 }, Reject.Verb)
+		refused({ verb = Verb.Play, deck = "C", at = 1 }, Reject.Deck)
+		refused({ verb = Verb.Play, at = 1 }, Reject.Deck)
+		refused({ verb = Verb.Channel, deck = "A", control = "Bass", value = 0 }, Reject.Control)
+		refused({ verb = Verb.Load, deck = "A", track = "", at = 1 }, Reject.Track)
+		refused(
+			{ verb = Verb.Load, deck = "A", track = string.rep("x", MixConfig.Request.MaxTrackKeyLength + 1), at = 1 },
+			Reject.Track
+		)
+		refused({ verb = Verb.Load, deck = "A", track = 5, at = 1 }, Reject.Track)
+		refused({ verb = Verb.Invite, guest = 0 }, Reject.Guest)
+		refused({ verb = Verb.Invite, guest = 1.5 }, Reject.Guest)
+		refused({ verb = Verb.Invite, guest = "5" }, Reject.Guest)
+	end
+)
+
+test(
+	"NaN, infinity and non-number values and press times are refused (a NaN would poison the deck's position)",
+	function()
+		local function refused(value: unknown)
+			local a = MixState.parseRequest({ verb = Verb.Tempo, deck = "A", value = value, at = 1 })
+			local b = MixState.parseRequest({ verb = Verb.Play, deck = "A", at = value })
+			expect(a == nil and b == nil)
+		end
+		refused(0 / 0)
+		refused(math.huge)
+		refused(-math.huge)
+		refused("1")
+		refused(nil)
+	end
+)
+
+test(
+	"knob values are clamped to 0..1 and a tempo to the range (an out-of-range value must not reach the audio)",
+	function()
+		local function value(raw: { [string]: unknown }): number
+			local req = MixState.parseRequest(raw)
+			expect(req ~= nil)
+			return (req :: any).value
+		end
+		expect(value({ verb = Verb.Crossfader, value = 7 }) == 1 and value({ verb = Verb.Crossfader, value = -7 }) == 0)
+		expect(value({ verb = Verb.Channel, deck = "A", control = "Low", value = 2 }) == 1)
+		expect(value({ verb = Verb.Tempo, deck = "A", value = 5, at = 0 }) == MixConfig.Tempo.Range)
+		expect(value({ verb = Verb.Tempo, deck = "A", value = -5, at = 0 }) == -MixConfig.Tempo.Range)
+	end
+)
+
+test("a parsed request carries only its shape's fields (an extra field must not ride through to the server)", function()
+	local req = MixState.parseRequest({ verb = Verb.Play, deck = "A", at = 1, track = "x", evil = true })
+	expect(req ~= nil)
+	local n = 0
+	for _ in req :: any do
+		n += 1
+	end
+	expect(n == 1 + #MixState.Shape[Verb.Play])
+end)
+
+print(("%d passed, %d failed"):format(passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, ", "))
+end
