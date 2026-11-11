@@ -28,3 +28,5 @@ distance through walls. Only `SkyCycle` (studio/sky/client) writes Lighting.
    their inner face.
 5. The director's calls: a short test-place trial first (glass darkness, shadow, sky occlusion, the zone's values); the
    louvre band closes too; no moving parts on the roof band.
+6. **The glass waits for the Rust Stadium** ("Wait for Rust"): the zone and the sliding doors are built now (game code,
+   owner b3); the black glass in the fork band and behind the louvres comes with b5's Rust Stadium section (brief 62).
