@@ -1,5 +1,5 @@
-//! The port of studio/gates/tests/which_suites_test.py: the same fixture tree, the same checks and the same expected
-//! outcomes, each test named for the failure it catches, plus its one read of the real numerics README and manifest.
+//! which_suites on a small fixture tree, each test named for the failure it catches, plus one read of the real
+//! numerics README and manifest and of the real show data.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};

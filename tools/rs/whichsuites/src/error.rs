@@ -1,5 +1,4 @@
-//! The crate's errors: each is a point where the Python tool stops with a traceback (exit 1), or one the Rust tool
-//! meets before the Python one could (no repo to read).
+//! The crate's errors: each stops a run with one `which_suites: error: <reason>` line on stderr (exit 1).
 
 use std::fmt;
 

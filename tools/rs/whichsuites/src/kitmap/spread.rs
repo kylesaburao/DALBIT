@@ -1,5 +1,5 @@
-//! The worklist of what a Kit change reaches, block by block (which_suites_kit.py `_Spread`, `_seed_comment` and
-//! `_seed_reads`).
+//! The worklist of what a Kit change reaches, block by block ([`Spread`],
+//! `seed_comment` and `seed_reads`).
 
 use std::collections::{BTreeMap, BTreeSet};
 

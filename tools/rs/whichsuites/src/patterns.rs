@@ -1,6 +1,6 @@
 //! Every regular expression the tool uses, compiled once by [`Patterns::new`] and passed down. Each keeps the name and
-//! the text of its Python constant (which_suites.py, which_suites_kit.py or run_suites.py). A pattern Python applies
-//! with `match` starts with `^`, and one it applies with `fullmatch` is wrapped in `\A(?:...)\z`. The two
+//! the text it has in Python's `re` syntax (run_suites.py's discovery patterns are run_suites.py's own). A pattern
+//! applied as `re.match` starts with `^`, and one applied as `re.fullmatch` is wrapped in `\A(?:...)\z`. The two
 //! lookbehinds are applied by [`crate::py::re::find_all_not_after`]: `SH_PATH` here is its body, and
 //! `LUAU_WHOLE_KIT` is split into its two alternatives.
 
@@ -8,7 +8,7 @@ use regex::Regex;
 
 use crate::py::re::compile;
 
-/// The repo's top folders a path literal starts with (`REPO_TOPS`, which_suites.py).
+/// The repo's top folders a path literal starts with (`REPO_TOPS`).
 const REPO_TOPS: &str = "(?:studio|docs|plans|tools)";
 /// The commands a suite header names (`TOOLS`, run_suites.py).
 const TOOLS: &str = "(?:luau|sh|python3)";
@@ -16,7 +16,7 @@ const TOOLS: &str = "(?:luau|sh|python3)";
 /// The compiled patterns.
 #[derive(Debug)]
 pub struct Patterns {
-    // which_suites.py
+    // the reads and the report
     /// `SH_PATH` without its lookbehind `(?<![\w/.-])`.
     pub sh_path: Regex,
     /// `SH_ASSIGN`.
@@ -75,7 +75,7 @@ pub struct Patterns {
     pub show_sink_base: Regex,
     /// `SHOW_SINK_NAME`.
     pub show_sink_name: Regex,
-    // which_suites_kit.py
+    // Kit's change map (kitmap)
     /// `KIT_CHAIN`.
     pub kit_chain: Regex,
     /// `KIT_HEAD.match`.

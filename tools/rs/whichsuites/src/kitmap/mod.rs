@@ -1,5 +1,31 @@
-//! Maps changed lines of Kit's source to the top-level `Kit.X` blocks and the keys they change: a port of
-//! studio/gates/which_suites_kit.py, whose docstring is the spec. Pure: it takes text and line ranges.
+//! Maps changed lines of Kit's source to the top-level `Kit.X` blocks and the keys they change. Pure: it takes text and
+//! line ranges, and touches neither git nor the disk.
+//!
+//! Kit's layout: every top-level statement opens at column 0 (`Kit.X = {`, `Kit.X.y = 1`, `function Kit.x(...)`,
+//! `local a`, `do`, `for`, `assert(...)`) and closes at column 0 (`}`, `end`, `)`), so a statement runs from one opener
+//! to the line before the next. A comment between statements belongs to the statement after it.
+//!
+//! - A changed line in a `Kit.X...` statement changes block X at the key the line names (without one, the nearest
+//!   table around it or the statement's own key; with none of those, the whole block).
+//! - A changed `local` changes every statement that names it, and a compound statement (`do`, `for`) changes what it
+//!   writes.
+//! - A change spreads: a statement that reads the changed `Kit.X.key` (any `Kit.X` when the whole block changed) or a
+//!   changed local changes what that statement defines, until nothing new appears. So a block computed from another is
+//!   listed with it. A read of a whole `Kit.X` table isn't followed for a key's change, which keeps one field from
+//!   reaching every block.
+//! - A comment-only change lists the block it sits in and spreads nowhere.
+//! - A change that reaches no block (`return Kit`, a local nobody names, a statement that names no block) is
+//!   unattributed, which means every suite that takes Kit.
+//!
+//! Fields, for the narrower run command: a changed line is attributed when it names its own key (`key =`, every one on
+//! the line; `Kit.X.key =` as a statement or a compound's write, and any `key =` inside a table a compound writes to
+//! Kit) or is a top-level `local`. A line that only closes (`}`, `end`) counts for nothing either way. It isn't
+//! attributed when it's an array element or any other value with no key on the line, sits in a function body or a
+//! compound's other lines (its own locals and loops), or opens a whole block (`Kit.X =`, so an added or renamed
+//! block), or when the change is to Kit.Palette, whose swatches Kit names in strings. Derivation follows the keys and
+//! locals: a Kit line that reads `.key` or `["key"]` or names the local adds the keys that line assigns (its own, else
+//! the nearest around it, else the statement's; a function's body assigns the function's key) and the top-level local
+//! it defines, until nothing new appears. A comment-only hunk stays with its block.
 //!
 //! [`kit_change`] gives a side's [`KitChange`]; [`merge`] joins the old side's and the new side's, from
 //! [`KitChange::no_change`]. [`palette_change`] spreads Kit.Palette's changed swatches; [`block_names`] lists Kit's
@@ -18,7 +44,7 @@ use crate::patterns::Patterns;
 use parse::{Kind, is_comment_or_blank};
 use spread::Spread;
 
-/// Kit.Palette's block name (`PALETTE_BLOCK`, which_suites_kit.py).
+/// Kit.Palette's block name (`PALETTE_BLOCK`).
 pub const PALETTE_BLOCK: &str = "Palette";
 
 /// What a Kit change reaches (`KitChange`).

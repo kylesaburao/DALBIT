@@ -1,5 +1,5 @@
 //! The changed fields, for the narrower run command: each changed line's own keys, then every key derived from them
-//! on Kit's other lines (which_suites_kit.py `_line_seed`, `_attribute`, `_read_index` and `_derive`).
+//! on Kit's other lines (`line_seed`, `attribute`, `read_index` and `derive`).
 
 use std::collections::{BTreeMap, BTreeSet};
 

@@ -1,4 +1,5 @@
-//! The `which_suites` binary: the same arguments, output and exit codes as studio/gates/which_suites.py.
+//! The `which_suites` binary (the crate docs are its spec); run it through tools/rs/bin/which_suites, which builds it
+//! from the checkout it reads.
 
 use std::io;
 use std::process;

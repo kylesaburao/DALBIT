@@ -1,6 +1,6 @@
-//! The numerics manifest's inputs and the README's commands, read as which_suites.py's `numerics_inputs` and
-//! `numerics_lines` read them: an error Python catches (OSError, ValueError, KeyError) becomes its repr, and one it
-//! doesn't (a TypeError or AttributeError from a manifest of the wrong shape) stops the run.
+//! The numerics manifest's inputs and the README's commands, read by `numerics_inputs` and
+//! `numerics_lines`: a read or parse error becomes its Python repr (OSError, ValueError, KeyError) in the reminder, and
+//! a manifest of the wrong shape stops the run.
 
 use std::collections::BTreeSet;
 

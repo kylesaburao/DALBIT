@@ -1,4 +1,4 @@
-//! The pure core (which_suites.py `analyze`): the suites for a set of changed paths, at their tiers, with the wider set
+//! The pure core (`analyze`): the suites for a set of changed paths, at their tiers, with the wider set
 //! when a Kit change narrows.
 
 use std::collections::BTreeSet;

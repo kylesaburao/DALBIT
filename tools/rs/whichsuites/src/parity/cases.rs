@@ -70,7 +70,7 @@ pub const ARG_CASES: [(&str, &[&str]); 8] = [
     ("argparse --files with no path", &["--files"]),
     ("argparse two positionals", &["HEAD~1", "HEAD~2"]),
     ("argparse unknown option", &["--bogus"]),
-    ("argparse abbreviation", &["--fi", "studio/gates/which_suites.py"]),
+    ("argparse abbreviation", &["--fi", "studio/gates/hold.py"]),
     (
         "argparse = value and a base",
         &["--files=studio/build/Plan.luau", "HEAD~1"],

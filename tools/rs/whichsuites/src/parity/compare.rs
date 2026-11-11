@@ -1,5 +1,7 @@
 //! A case's two outcomes compared byte for byte, and the run's summary with the times.
 
+use std::collections::BTreeSet;
+
 use super::CaseResult;
 
 /// What a tool printed and how it exited.
@@ -24,44 +26,68 @@ fn shown(line: Option<&str>) -> String {
 }
 
 /// The first differing line of one stream, or None when identical.
-fn stream_difference(name: &str, python: &[u8], rust: &[u8]) -> Option<String> {
-    if python == rust {
+fn stream_difference(name: &str, reference: &[u8], current: &[u8]) -> Option<String> {
+    if reference == current {
         return None;
     }
-    let python = String::from_utf8_lossy(python);
-    let rust = String::from_utf8_lossy(rust);
-    let (a, b): (Vec<&str>, Vec<&str>) = (python.split('\n').collect(), rust.split('\n').collect());
+    let reference = String::from_utf8_lossy(reference);
+    let current = String::from_utf8_lossy(current);
+    let (a, b): (Vec<&str>, Vec<&str>) = (reference.split('\n').collect(), current.split('\n').collect());
     let at = (0..a.len().max(b.len()))
         .find(|&i| a.get(i) != b.get(i))
         .unwrap_or_default();
     Some(format!(
-        "{name} line {}: python {} | rust {}",
+        "{name} line {}: reference {} | current {}",
         at + 1,
         shown(a.get(at).copied()),
         shown(b.get(at).copied())
     ))
 }
 
-/// The first difference between the Python's and the Rust's outcome, or None when byte-identical.
-pub fn first_difference(python: &Outcome, rust: &Outcome) -> Option<String> {
-    stream_difference("stdout", &python.stdout, &rust.stdout)
-        .or_else(|| stream_difference("stderr", &python.stderr, &rust.stderr))
+/// The first difference between the reference's and this build's outcome, or None when byte-identical.
+pub fn first_difference(reference: &Outcome, current: &Outcome) -> Option<String> {
+    stream_difference("stdout", &reference.stdout, &current.stdout)
+        .or_else(|| stream_difference("stderr", &reference.stderr, &current.stderr))
         .or_else(|| {
-            (python.code != rust.code).then(|| format!("exit code: python {:?} | rust {:?}", python.code, rust.code))
+            (reference.code != current.code)
+                .then(|| format!("exit code: reference {:?} | current {:?}", reference.code, current.code))
         })
+}
+
+/// The stdout lines only one build printed, in order: `- <line>` for the reference's, then `+ <line>` for this
+/// build's, each shortened to SHOWN_CHARS. Empty when the stdouts are equal.
+pub fn changed_lines(reference: &[u8], current: &[u8]) -> Vec<String> {
+    if reference == current {
+        return Vec::new();
+    }
+    let reference = String::from_utf8_lossy(reference);
+    let current = String::from_utf8_lossy(current);
+    let (old, new): (Vec<&str>, Vec<&str>) = (reference.lines().collect(), current.lines().collect());
+    let (old_set, new_set): (BTreeSet<&str>, BTreeSet<&str>) =
+        (old.iter().copied().collect(), new.iter().copied().collect());
+    let short = |line: &str| line.chars().take(SHOWN_CHARS).collect::<String>();
+    let gone = old
+        .iter()
+        .filter(|l| !new_set.contains(*l))
+        .map(|l| format!("- {}", short(l)));
+    let added = new
+        .iter()
+        .filter(|l| !old_set.contains(*l))
+        .map(|l| format!("+ {}", short(l)));
+    gone.chain(added).collect()
 }
 
 /// The run times: average and maximum per tool, with the slowest case.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Timing {
-    /// The Python's average seconds.
-    pub python_avg: f64,
-    /// The Python's maximum seconds and its case.
-    pub python_max: (f64, String),
-    /// The Rust's average seconds.
-    pub rust_avg: f64,
-    /// The Rust's maximum seconds and its case.
-    pub rust_max: (f64, String),
+    /// The reference's average seconds.
+    pub reference_avg: f64,
+    /// The reference's maximum seconds and its case.
+    pub reference_max: (f64, String),
+    /// This build's average seconds.
+    pub current_avg: f64,
+    /// This build's maximum seconds and its case.
+    pub current_max: (f64, String),
 }
 
 impl Timing {
@@ -78,10 +104,10 @@ impl Timing {
                 )
         };
         Self {
-            python_avg: results.iter().map(|r| r.python_s).sum::<f64>() / count,
-            python_max: max_of(|r| r.python_s),
-            rust_avg: results.iter().map(|r| r.rust_s).sum::<f64>() / count,
-            rust_max: max_of(|r| r.rust_s),
+            reference_avg: results.iter().map(|r| r.reference_s).sum::<f64>() / count,
+            reference_max: max_of(|r| r.reference_s),
+            current_avg: results.iter().map(|r| r.current_s).sum::<f64>() / count,
+            current_max: max_of(|r| r.current_s),
         }
     }
 }
@@ -102,12 +128,12 @@ pub fn summary(results: &[CaseResult], timing: &Timing) -> Vec<String> {
         ),
         format!("first difference: {first}"),
         format!(
-            "python: average {:.2}s, max {:.2}s ({})",
-            timing.python_avg, timing.python_max.0, timing.python_max.1
+            "reference: average {:.3}s, max {:.3}s ({})",
+            timing.reference_avg, timing.reference_max.0, timing.reference_max.1
         ),
         format!(
-            "rust: average {:.3}s, max {:.3}s ({})",
-            timing.rust_avg, timing.rust_max.0, timing.rust_max.1
+            "current: average {:.3}s, max {:.3}s ({})",
+            timing.current_avg, timing.current_max.0, timing.current_max.1
         ),
     ]
 }
@@ -129,11 +155,17 @@ mod tests {
         assert_eq!(first_difference(&outcome("a\nb\n", 0), &outcome("a\nb\n", 0)), None);
         assert_eq!(
             first_difference(&outcome("a\nb\n", 0), &outcome("a\nc\n", 0)).unwrap(),
-            "stdout line 2: python \"b\" | rust \"c\""
+            "stdout line 2: reference \"b\" | current \"c\""
         );
         assert_eq!(
             first_difference(&outcome("a\n", 0), &outcome("a\n", 1)).unwrap(),
-            "exit code: python Some(0) | rust Some(1)"
+            "exit code: reference Some(0) | current Some(1)"
         );
+    }
+
+    #[test]
+    fn lists_the_lines_only_one_build_printed() {
+        assert!(changed_lines(b"a\nb\n", b"a\nb\n").is_empty());
+        assert_eq!(changed_lines(b"a\nb\nc\n", b"a\nd\nc\n"), ["- b", "+ d"]);
     }
 }

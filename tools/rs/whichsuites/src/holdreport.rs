@@ -1,4 +1,4 @@
-//! which_suites under a hold (which_suites.py `show_data_prefixes`, `hold_blockers`, `suite_reach`, `apply_hold` and
+//! which_suites under a hold (`show_data_prefixes`, `hold_blockers`, `suite_reach`, `apply_hold` and
 //! `hold_report`): the run line without the picks that would run a held suite or one reaching it, a LEFT_OUT line per
 //! pick left out, the hold's line and the landing verdict.
 
