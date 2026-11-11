@@ -21,6 +21,7 @@
 -- LeaveRounds). ModuleScript at ServerScriptService.DalbitProfile.ProfileSaves. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileSaves.luau.
 local ProfileLeave = require("./ProfileLeave")
+local ProfileState = require("./ProfileState")
 
 type Retry = { tries: number, gap: number } -- StoreRetry's Retry
 -- the shared retry (ReplicatedStorage.DalbitShared.StoreRetry), passed in by the server
@@ -37,23 +38,9 @@ local NOT_SAVED_ON_LEAVING =
 	"DalbitProfile: profile of %s not saved on leaving (%s): its unsaved MOON and items are lost"
 local SAVE_WARNING = "save" -- the warned key of a failed scheduled save
 
--- the ProfileRules session's parts a write reads (ProfileRules.session)
-export type Ledger = { loaded: boolean, entries: { any }, equips: { [string]: any } }
-export type Session = { stored: any, ledger: Ledger }
--- the profile server's per-player state, the fields used here (the server's header lists them all)
-export type State = {
-	session: Session,
-	saving: boolean,
-	saveWaiters: { thread },
-	leaving: boolean,
-	left: boolean,
-	leftWaiters: { thread },
-	due: number?,
-	token: number,
-	equipsDirty: boolean,
-	welcomeSaved: boolean,
-	warned: { [string]: boolean },
-}
+-- the profile server's per-player state (ProfileState), the fields used here: the session's ledger and stored value, the
+-- save flags and the leave's
+export type State = ProfileState.State
 -- what a landed write settled (ProfileRules.saved): a refusal to toast, the held gifts delivered or cancelled
 export type Outcome = { notEnough: boolean, deliver: { any }, cancelled: { any } }
 -- ProfileRules' functions a write calls, with the rules' values R
