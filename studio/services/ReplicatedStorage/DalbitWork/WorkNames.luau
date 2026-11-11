@@ -13,6 +13,28 @@
 --   WorkNames.Prefix   the prefixes of WorkConfig.Client's per-name keys the HUDs read as attributes
 local WorkNames = table.freeze({
 	State = table.freeze({ Open = "Open", Full = "Full" }),
+	-- the Request remote's first argument (client to server), and its second for Close and Deck
+	Request = table.freeze({
+		ClockIn = "ClockIn",
+		ClockOut = "ClockOut",
+		Close = "Close",
+		Ready = "Ready",
+		Do = "Do",
+		Match = "Match",
+		Call = "Call",
+		Mix = "Mix",
+		Assign = "Assign",
+		Deck = "Deck",
+	}),
+	Panel = table.freeze({ Work = "Work", Host = "Host", Mix = "Mix" }),
+	DeckVerb = table.freeze({ Next = "Next", Skip = "Skip", Pad = "Pad", Hype = "Hype" }),
+	DeckRefusal = table.freeze({
+		Bad = "Bad",
+		Busy = "Busy",
+		NoMusic = "NoMusic",
+		NotListed = "NotListed",
+		NotOn = "NotOn",
+	}),
 	Refusal = table.freeze({ Shift = "shift", Full = "full", Role = "role" }),
 	Kind = table.freeze({ Order = "Order", Cook = "Cook", Plate = "Plate", Lift = "Lift", Carry = "Carry" }),
 	Verb = table.freeze({
