@@ -17,7 +17,9 @@ API (plan studs; angles plan degrees about ctx.root unless named archive)
         convex polygon, as distances along the ray
     clearance(a, b) -> studs: the least distance between two convex CCW polygons, 0.0 when they overlap or touch
     clears(a, b, need) -> bool: clearance(a, b) >= need, the pairs far off left unmeasured
-    offset(poly, d) -> polygon: a convex CCW polygon's edges moved d outward, mitred
+    offset(poly, d) -> polygon: a convex CCW polygon's edges moved d outward, mitred, one point per vertex: a vertex
+        between two edges on one line (a ring's split edge, seoul_towers_kit.rings) moves d along their normal;
+        ValueError for a zero-length edge or one that doubles back
     inside(poly, p) -> bool: p strictly inside a convex CCW polygon
     split(poly, other) -> (outside, inside): poly's boundary chains outside and inside a convex `other` it crosses twice
     between(ctx, poly, p, q) -> points: poly's vertices strictly between p's and q's angles about ctx.root, p to q
@@ -41,6 +43,7 @@ import seoul_stadium_drum as SD  # noqa: E402
 FULL_TURN, HALF_TURN = 360.0, 180.0
 NEAR_MARGIN = 1e-6   # studs: clears() measures a vertex-edge pair within need and this of the edge's box
 PARALLEL = 1e-12        # a ray and an edge whose cross product is under this are parallel (no crossing)
+COLLINEAR = 1e-9        # two edges' unit directions whose cross product is under this lie on one line (offset)
 
 
 def outer_apothem_m():
@@ -168,19 +171,28 @@ def clears(a, b, need):
 
 
 def offset(poly, d):
-    """A convex CCW polygon's edges moved d outward (negative: inward), meeting at their new corners (mitred)."""
+    """A convex CCW polygon's edges moved d outward (negative: inward), meeting at their new corners (mitred), one point
+    per vertex. A vertex whose two edges lie on one line has no mitre: it moves d along their shared normal."""
     n = len(poly)
     lines = []
     for k in range(n):
         a, b = poly[k], poly[(k + 1) % n]
         ln = math.hypot(b[0] - a[0], b[1] - a[1])
+        if ln == 0.0:
+            raise ValueError(f"seoul_towers_drum_line.offset: vertices {k} and {(k + 1) % n} repeat the point {a}")
         t = ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln)
         out = (t[1], -t[0])
         lines.append(((a[0] + out[0] * d, a[1] + out[1] * d), t))
     pts = []
     for k in range(n):
         (p, t), (q, u) = lines[k - 1], lines[k]
-        s = ((q[0] - p[0]) * u[1] - (q[1] - p[1]) * u[0]) / (t[0] * u[1] - t[1] * u[0])
+        turn = t[0] * u[1] - t[1] * u[0]
+        if abs(turn) < COLLINEAR:
+            if t[0] * u[0] + t[1] * u[1] < 0:
+                raise ValueError(f"seoul_towers_drum_line.offset: the outline doubles back at vertex {k} {poly[k]}")
+            pts.append(q)          # q is poly[k] moved d along the line's normal
+            continue
+        s = ((q[0] - p[0]) * u[1] - (q[1] - p[1]) * u[0]) / turn
         pts.append((p[0] + s * t[0], p[1] + s * t[1]))
     return pts
 
