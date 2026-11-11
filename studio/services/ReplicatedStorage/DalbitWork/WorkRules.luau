@@ -8,17 +8,28 @@
 -- The config values passed in are WorkConfig's (Chips, Verbs, IdleSeconds, IdleMove, HoldSeconds, CoverSeconds,
 -- Clock); roster is Kit.Npc.Staff, JobRoles is Kit.Npc.JobRoles, kitchen is Kit.Food.Kitchen (its Zone, and Bar.Role the
 -- bartender's role). A shift is { chip (its id), name (the roster entry stood in for), role (the roster role the
--- profile counts), since, still (the plan point last counted still, a { x, y, z }), movedAt, jobAt }.
+-- profile counts), since, still (the plan point last counted still, a { x, y, z }), movedAt, jobAt, seat (booked as a DJ
+-- seat: DeckHooks' seat, not the WORK panel) }.
 --
 --   WorkRules.chips(config, roster)       -- the chips the house has, in config.Chips' order: a copy of each with `names`
 --                                         -- cut to the roster's (a chip with none is left out, its id listed in the
 --                                         -- second result for the caller to warn of) and `role` its first entry's role; a
 --                                         -- seat chip (chip.seat) stays whole, its names = { its id } and its role given
 --   WorkRules.entry(roster, name)         -- the roster entry by name, or nil
---   WorkRules.new()                       -- an empty book { shifts = { [player] = shift }, closed = { [chipId] = true } }
---                                         -- (closed: a seat chip the club says may not be taken: FULL)
+--   WorkRules.new()                       -- an empty book { shifts = { [player] = shift }, closed = { [chipId] = true },
+--                                         -- line = { [chipId] = true } } (closed: a seat chip the club says may not be
+--                                         -- taken: FULL; line: a line chip a DJ line holds: Line)
 --   WorkRules.held(book, chipId)          -- { [name] = true } of the chip's entries held, and the count of its shifts
---   WorkRules.state(book, chip)           -- WorkNames.State.Open or Full (Full too while book.closed has the chip)
+--   WorkRules.state(book, chip)           -- WorkNames.State.Line while book.line has the chip, else Open or Full (Full
+--                                         -- too while book.closed has the chip)
+--   WorkRules.lineHeld(book, chips, claimed) -- book.line set to every line chip (chip.line) while claimed, else emptied
+--   WorkRules.seat(book, player, chip, name, now, at) -> shift?, reason? -- a DJ seat booked under name (a roster
+--                                         -- name the house freed, or a WorkNames.SeatName no NPC stands behind):
+--                                         -- WorkNames.Refusal.Shift (already on one), Full (that name held) or Role;
+--                                         -- the shift carries seat = true
+--   WorkRules.heir(book, chip, ended) -> player?   who takes over the NPC an ended shift stepped aside: a DJ seat on the
+--                                         -- same chip booked under no roster name, when the ended shift held one; else
+--                                         -- nil (the NPC goes back), so the NPC DJ stays off while players hold the booth
 --   WorkRules.free(book, chip)            -- { [name] = true } of the chip's entries not held (what StaffBus may retire)
 --   WorkRules.clockIn(book, player, chip, name, now, at) -> shift?, reason? -- WorkNames.Refusal.Shift (already on one)
 --                                         -- or Full
@@ -64,8 +75,9 @@ export type Shift = {
 	still: { number },
 	movedAt: number,
 	jobAt: number,
+	seat: boolean?,
 }
-export type Book = { shifts: { [any]: Shift }, closed: { [string]: boolean } }
+export type Book = { shifts: { [any]: Shift }, closed: { [string]: boolean }, line: { [string]: boolean } }
 export type RosterEntry = { name: string, role: string, zones: { string }?, runner: boolean? }
 export type Roster = { RosterEntry }
 export type Chip = WorkConfig.Chip
@@ -116,7 +128,7 @@ function WorkRules.chips(config: { Chips: { Chip } }, roster: Roster): ({ Chip }
 end
 
 function WorkRules.new(): Book
-	return { shifts = {}, closed = {} }
+	return { shifts = {}, closed = {}, line = {} }
 end
 
 function WorkRules.held(book: Book, chipId: string): ({ [string]: boolean }, number)
@@ -142,6 +154,9 @@ function WorkRules.free(book: Book, chip: Chip): { [string]: boolean }
 end
 
 function WorkRules.state(book: Book, chip: Chip): string
+	if book.line[chip.id] == true then
+		return State.Line
+	end
 	if book.closed[chip.id] == true or next(WorkRules.free(book, chip)) == nil then
 		return State.Full
 	end
@@ -169,6 +184,53 @@ function WorkRules.clockIn(
 	local shift = { chip = chip.id, name = name, role = role, since = now, still = at, movedAt = now, jobAt = now }
 	book.shifts[player] = shift
 	return shift
+end
+
+function WorkRules.lineHeld(book: Book, chips: { Chip }, claimed: boolean)
+	for _, chip in chips do
+		if chip.line == true and claimed then
+			book.line[chip.id] = true
+		elseif chip.line == true then
+			book.line[chip.id] = nil
+		end
+	end
+end
+
+function WorkRules.seat(
+	book: Book,
+	player: any,
+	chip: Chip,
+	name: string,
+	now: number,
+	at: { number }
+): (Shift?, string?)
+	if book.shifts[player] ~= nil then
+		return nil, Refusal.Shift
+	end
+	local held = WorkRules.held(book, chip.id)
+	if held[name] == true then
+		return nil, Refusal.Full
+	end
+	local role = chip.role
+	if role == nil then
+		return nil, Refusal.Role
+	end
+	local shift =
+		{ chip = chip.id, name = name, role = role, since = now, still = at, movedAt = now, jobAt = now, seat = true }
+	book.shifts[player] = shift
+	return shift
+end
+
+function WorkRules.heir(book: Book, chip: Chip, ended: Shift): any?
+	if table.find(chip.names, ended.name) == nil then
+		return nil
+	end
+	for player, s in book.shifts do
+		if s.chip == chip.id and s.seat == true and table.find(chip.names, s.name) == nil then
+			return player
+		end
+	end
+	return nil
 end
 
 function WorkRules.clockOut(book: Book, player: any): Shift?

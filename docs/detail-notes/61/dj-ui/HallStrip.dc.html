@@ -18,12 +18,12 @@ button{font-family:inherit;font-weight:500}
 <div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 28px 40px; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; display: flex; flex-direction: column; gap: 10px; font-size: 12px;">
 <sc-for list="{{rows}}" as="row" hint-placeholder-count="12">
 <div style="display: flex; align-items: center; gap: 24px; min-height: 52px;">
-<span style="width: 300px; flex-shrink: 0; color: rgba(222,228,236,.5);">{{row.who}}</span>
+<span style="width: 300px; flex-shrink: 0; color: rgba(222,228,236,.55);">{{row.who}}</span>
 <div style="height: 52px; box-sizing: border-box; padding: 0 4px 0 20px; display: flex; align-items: center; gap: 14px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 26px; text-transform: uppercase; letter-spacing: 0.04em;">
 <sc-for list="{{row.parts}}" as="p" hint-placeholder-count="3">
 <sc-if value="{{p.isText}}" hint-placeholder-val="{{true}}"><span style="color: {{p.ink}}; white-space: nowrap; font-size: 14px;">{{p.text}}</span></sc-if>
-<sc-if value="{{p.isButton}}" hint-placeholder-val="{{false}}"><button type="button" style="height: 44px; min-width: 72px; padding: 0 18px; border-radius: 22px; border: 2px solid {{p.ring}}; background: transparent; color: {{p.btnInk}}; font-size: 12px; letter-spacing: 0.04em;">{{p.text}}</button></sc-if>
-<sc-if value="{{p.isKey}}" hint-placeholder-val="{{false}}"><span style="min-width: 28px; height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; border-radius: 6px; border: 2px solid rgba(222,228,236,.5);">{{p.text}}</span></sc-if>
+<sc-if value="{{p.isButton}}" hint-placeholder-val="{{false}}"><button type="button" style="height: 44px; min-width: 72px; padding: 0 18px; border-radius: 22px; border: 2px solid {{p.ring}}; background: transparent; color: {{p.btnInk}}; font-size: 12px; letter-spacing: 0.02em;">{{p.text}}</button></sc-if>
+<sc-if value="{{p.isKey}}" hint-placeholder-val="{{false}}"><span style="min-width: 28px; height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; border-radius: 6px; border: 2px solid rgba(222,228,236,.55);">{{p.text}}</span></sc-if>
 </sc-for>
 <span style="width: 12px;"></span>
 </div>
@@ -34,18 +34,19 @@ button{font-family:inherit;font-weight:500}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
   renderVals() {
-    const t = (text, dim) => ({ isText: true, text, ink: dim ? 'rgba(222,228,236,.5)' : '#DEE4EC' });
-    const b = (text, lit) => ({ isButton: true, text, ring: lit ? '#DEE4EC' : 'rgba(222,228,236,.4)', btnInk: lit ? '#DEE4EC' : 'rgba(222,228,236,.5)' });
+    const t = (text, dim) => ({ isText: true, text, ink: dim ? 'rgba(222,228,236,.55)' : '#DEE4EC' });
+    // Button roles (brief 61 item 112): DANGER is a SealRed ring with LED text; SECONDARY an LED ring.
+    const b = (text, role) => ({ isButton: true, text, ring: role === 'danger' ? '#B2281E' : '#DEE4EC', btnInk: '#DEE4EC' });
     const k = (text) => ({ isKey: true, text });
     return {
       rows: [
-        { who: 'Everyone in the hall, top edge', parts: [t('ON THE DECKS MINA'), t('NEXT JOON +2', true), b('SKIP DJ')] },
+        { who: 'Everyone in the hall, top edge', parts: [t('ON THE DECKS MINA'), t('NEXT JOON +2', true), b('SKIP DJ', 'danger')] },
         { who: 'Under 3 eligible voters: no SKIP DJ', parts: [t('ON THE DECKS MINA'), t('NEXT JOON', true)] },
-        { who: 'A vote is running (voters fixed at start), before you answer', parts: [t('SKIP DJ?'), b('YES'), b('NO'), t('0:24', true)] },
+        { who: 'A vote is running (voters fixed at start), before you answer', parts: [t('SKIP DJ?'), b('YES', 'danger'), b('NO'), t('0:24', true)] },
         { who: 'After you vote (4 voters: 3 needed)', parts: [t('YES 2 OF 3 NEEDED'), t('0:17', true)] },
         { who: 'Result, 3 s', parts: [t('DJ SKIPPED')] },
         { who: 'Result, 3 s', parts: [t('VOTE FAILED')] },
-        { who: 'You are in the DJ line', parts: [t('YOU ARE 3RD'), b('LEAVE LINE')] },
+        { who: 'You are in the DJ line', parts: [t('YOU ARE 3RD'), b('LEAVE LINE', 'danger')] },
         { who: 'You are called up, 45 s', parts: [t("YOU'RE UP, TAKE THE DECKS"), t('0:41', true)] },
         { who: 'You missed your call (first miss)', parts: [t('MISSED, BACK OF THE LINE')] },
         { who: 'Out of the hall over 60 s, or a second miss', parts: [t('LEFT THE DJ LINE')] },

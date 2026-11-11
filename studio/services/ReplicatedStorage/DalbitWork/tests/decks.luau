@@ -6,6 +6,7 @@
 local DeckHooks = require("../../../ServerScriptService/DalbitWork/DeckHooks")
 local DeckRules = require("../DeckRules")
 local WorkConfig = require("../WorkConfig")
+local WorkNames = require("../WorkNames")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -354,6 +355,33 @@ test("hype: false with no decks attached; forwards once attached; detach is stal
 	eq(DeckHooks.hype(nil :: any), false, "a stale detach removed the newer decks (or a refusal was lost)")
 	detachSecond()
 	eq(DeckHooks.hype(nil :: any), false, "detached")
+end)
+
+test("handed: the line chip's deck while claimed refuses NEXT, SKIP, pads and CROSSFADE, never HYPE", function()
+	-- catches a claimed hall deck still taking a press the mixer owns, HYPE refused to the mixer, or a deck refusing
+	-- anything while unclaimed or off the line chip (ECLIPSE's)
+	local V2 = WorkNames.DeckVerb
+	eq(DeckRules.handed(true, true), true, "the line chip, claimed")
+	eq(DeckRules.handed(true, false), false, "unclaimed")
+	eq(DeckRules.handed(false, true), false, "not the line chip")
+	for _, verb in { V2.Next, V2.Skip, V2.Pad, V2.Fade } do
+		eq(DeckRules.handedRefuses(true, verb, V2.Hype), true, verb .. " refused while handed")
+	end
+	eq(DeckRules.handedRefuses(true, V2.Hype, V2.Hype), false, "HYPE stays")
+	for _, verb in V2 do
+		eq(DeckRules.handedRefuses(false, verb, V2.Hype), false, verb .. " while not handed")
+	end
+	local hallLine, eclipseLine = nil, nil
+	for _, chip in W.Chips do
+		if chip.id == "HallDj" then
+			hallLine = chip.line
+		elseif chip.id == "EclipseDj" then
+			eclipseLine = chip.line
+		end
+	end
+	eq(hallLine, true, "the hall's chip is the line chip")
+	eq(eclipseLine, nil, "ECLIPSE's is untouched")
+	eq(type(D.RefusalWords[WorkNames.DeckRefusal.Handed]), "string", "a handed refusal has its word")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
