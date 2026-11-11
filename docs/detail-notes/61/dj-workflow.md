@@ -31,7 +31,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 **Called up.** When the DJ ahead puts their last song on air, or leaves, the head of the line gets YOU'RE UP, TAKE THE DECKS. The console prompt then reads TAKE THE DECKS for them alone.
 - **The window is 45 s.** The hall's far corner is about 180 studs from the booth, roughly 11 s at walking pace, so that leaves slack.
 - **A miss** sends you to the back once. A second miss drops you.
-- **Taking the decks** places you at DJ_SPOT, books the shift and opens the panel. You can close the panel and move around; the decks stay yours.
+- **Taking the decks** places you at DJ_SPOT, books the shift and opens the panel, closing any other edge panel (MOON, EMOTE, settings, photo and the rest: one edge panel is open at a time). You can close the panel (B, or the DECKS disc in the right rail) and move around; the decks stay yours. Opening another edge panel closes the DJ panel; the DECKS disc opens it again.
 
 **The first turn of a night.** The house track becomes deck A and keeps playing from where it was, at speed 1. You mix out of it with your first track on deck B. That house track isn't one of your songs.
 
