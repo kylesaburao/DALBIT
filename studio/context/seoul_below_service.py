@@ -10,7 +10,8 @@ Each is found by a search on gallery A's frame (s along its axis, t to its side)
   district's SETBACK off every tower's footprint and a kerb off any tower gallery's, its head with s1's pavilion round
   it (SITE_HEAD_MARGIN) clear of every public exit's paved band (exit_bands), reached from A at L1 by a passage
   (straight out from A's wall, or where blocks stand in its way three legs round them: out from A just past the
-  blocks' end along A, along A just past their far side, then on to the well; _ne_passage); its head's door on the
+  blocks' end along A, along A just past their far side, then on to the well; _ne_passage), never across the
+  perimeter footing under a perimeter column (_column_lines); its head's door on the
   edge its top flight arrives at, across that flight;
 - the dock (answer 47, 78): a hall whose truck ramp runs on along A's right normal (+u, plan south) up to the yard,
   the hall, the ramp and the goods lift the SETBACK off every tower's footprint (the ramp, yard and road move, never
@@ -28,13 +29,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # the sibling seoul_below_* modules
 from seoul_below_base import (  # noqa: E402
-    AISLE, APRON, BAYS, BAY_W, BOH, DOCK_D, DOCK_H, DOCK_LEN, DOCK_SIDE, DOOR_H, DOOR_LIFT, FINISH_T, GALLERY_GAP,
-    LIFT_DOOR, LIFT_IDS, LOBBY, M_PER_STUD, NE_SERVICE, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE, RAMP_W, SETBACK,
-    SHOW_CONTROL, SITE_HEAD_MARGIN, SLAB_T, STAIR_TREAD, STEP, SUMP, SVC_SHAFT, TURN_MAX, WIDE, angle_gap, at, box_poly,
-    corridor, dirv, door_to_corridor, grow, heading, open_corridor, patch, project, rect_poly, room, seg_poly,
+    AISLE, APRON, BAYS, BAY_W, BOH, CHORD_DEG, DOCK_D, DOCK_H, DOCK_LEN, DOCK_SIDE, DOOR_H, DOOR_LIFT, ENTRANCE_COLUMN,
+    FINISH_T, GALLERY_GAP, LIFT_DOOR, LIFT_IDS, LOBBY, M_PER_STUD, NE_SERVICE, RAMP_DRAIN_W, RAMP_HEAD, RAMP_SLOPE,
+    RAMP_W, SETBACK, SHOW_CONTROL, SITE_HEAD_MARGIN, SLAB_T, STAIR_TREAD, STEP, SUMP, SVC_SHAFT, TURN_MAX, WIDE,
+    angle_gap, at, box_poly, corridor, dirv, door_to_corridor, grow, heading, open_corridor, patch, project, rect_poly,
+    room, seg_poly,
 )
 from seoul_below_clear import (  # noqa: E402
-    blocks, clear, exit_bands, exits_under, frame_rect, gallery_gap, l12_reserve, l2_reserve, on_plaza, towers_clear,
+    Block, blocks, clear, exit_bands, exits_under, frame_rect, gallery_gap, l12_reserve, l2_reserve, on_plaza,
+    towers_clear,
 )
 from seoul_below_routes import switchback, switchback_runs  # noqa: E402
 from seoul_below_yard import HEAD_DOOR, HEAD_DOOR_LINE, door_face  # noqa: E402
@@ -122,11 +125,25 @@ def _ne_frame(L):
     top flight's run, how far along A it may reach, the blocks it keeps off (and their extents on A's frame,
     _frame_extent) and the exits' bands."""
     g = L.gallery["A"]
-    blk = blocks(L, "L1", skip=(g["name"],)) + l12_reserve(L)
+    blk = blocks(L, "L1", skip=(g["name"],)) + l12_reserve(L) + _column_lines(L)
     return dict(g=g, side=NE_SERVICE["side"], wall_t=g["width"] / 2 + L.WT, run=2 * BOH + (N_LOW - 1) * STAIR_TREAD,
                 run2=switchback_runs(L.H["L1"], L.O["plaza_floor"], N_LOW)[4],   # the top flight's (_build_ne's)
                 top=_a_limit(L) - BOH, blk=blk, ext=[_frame_extent(g, NE_SERVICE["side"], n, q) for n, q in blk],
                 bands=exit_bands(L))
+
+
+def _column_lines(L):
+    """Each perimeter column's line across the perimeter footing's annulus (perimeter_footing's: from its chords' inner
+    reach to its outer radius, on the column's bearing from the drum's centre, the column's width wide), as blocks: a
+    passage crossing one would break the footing under the column (the layout's check_footing)."""
+    f = L.O["perim"]
+    r_in = f["r0"] * math.cos(math.radians(CHORD_DEG / 2))
+    out = []
+    for c in L.O["columns"]:
+        if c["id"] != ENTRANCE_COLUMN:
+            d = dirv(heading((0.0, 0.0), c["c"]))
+            out.append((c["id"], Block(seg_poly((d[0] * r_in, d[1] * r_in), (d[0] * f["r1"], d[1] * f["r1"]), c["w"]))))
+    return out
 
 
 def _frame_extent(g, side, name, poly):
