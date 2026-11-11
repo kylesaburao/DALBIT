@@ -181,6 +181,12 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Nobody waits on a sha** (the user: "Expedite with parallelization where possible"). Every piece, tower module and
   site step starts now against kit.md's names on a stub commit, dropped at the rebase. Each builder runs its helpers in
   parallel up to its cap; no step waits on another builder's helper.
+- **SKY GATE's sky floor sits in the lintel** (b2's lift check; the director's call): its archive stop at 2,340 stood
+  in the gate's opening (1,700 to 2,560), where there is no floor. The sky floor shell goes inside the lintel, from
+  2,560 to the top, at the core's x,y, looking down through the gate; the core stays put (the lifts are teleport rides).
+- **Deployment calls** (b2's pack, docs/detail-notes/60-towers/deploy.md; the director's calls): no Play in MOONLIGHT
+  between turns, only each turn's console check and gates; the one Play is the rehearsal's in TestPlace2. Turn e may
+  fall back to a whole-root swap folding in turn g if the chunked swap fails.
 - **MOONLIGHT first, details after** (the user: "dont block on the lobby planners, get the builder rebuild in moonlight
   then worry about minor details after"). Nothing waits on the lobby designs or on capture rounds. The train ships
   what passes its suites, the gate, the rehearsal and one Play; the MOONLIGHT turns run back to back. GUST's junction
