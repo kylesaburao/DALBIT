@@ -20,6 +20,8 @@
 --                                   -- its post), nil, nil for a name with no record
 --   StaffBus.liftLoad()             -- where a Lift job loads the service lift on 151 (a world point), nil before the
 --                                   -- house runs
+--   StaffBus.lowerPickup()          -- the lower floor's tray pickup at the service lift (LifePlaces.landing of
+--                                   -- Kit.Lifts.LOWER, a world point), nil before the house runs
 -- A player's trays (brief 61 item 88, the TRAY; TrayCarry has the rules, LifeHands fills these and steps the hands):
 --   StaffBus.carry(taker, ticketId) -> boolean   -- the ticket's set (TrayCarry.fill: a lower-floor tray's is the set
 --                                   -- StaffBus.unload takes off the rack, never filled twice) held in the taker's grip
@@ -77,6 +79,7 @@ StaffBus.greet = nil :: ((taker: any) -> number?)?
 StaffBus.unload = nil :: ((ticketId: number) -> ())?
 StaffBus.postOf = nil :: ((name: string) -> (Vector3?, Vector3?))?
 StaffBus.liftLoad = nil :: (() -> Vector3?)?
+StaffBus.lowerPickup = nil :: (() -> Vector3?)?
 StaffBus.carry = nil :: ((taker: any, ticketId: number) -> boolean)?
 StaffBus.setDown = nil :: ((taker: any, ticketId: number) -> boolean?)?
 StaffBus.stow = nil :: ((taker: any, tool: any) -> ())?
