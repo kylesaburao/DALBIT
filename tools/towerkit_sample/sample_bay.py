@@ -17,7 +17,8 @@ What it builds, every part through one seoul_towerkit_sink.Sink under one Model 
 - the seal (NAME_GUST) as a plaque on block 2's main face SEAL_FACE, centred on it, its top SEAL_GAP under the top
   band's underside; that face's skin gets the seal's rect as a cut (seoul_towerkit_form.face_span), so the seal sits
   on stone;
-- brackets under each band, one over every pier of the block below it, but none over the seal's width;
+- brackets under each band, one over every pier of the block below it, but none whose pier's centre lies within
+  the seal's width;
 - the show lines (the band's eave lines, the chamfer lines) are skipped: seoul_towerkit_show builds only show runs,
   which a scratch model doesn't get. The run prints that it skipped them.
 It prints the Sink's part count per piece at the end (the estimate input) and returns it.
@@ -122,11 +123,11 @@ def _seal_place(face: F.Face, top: float) -> Tuple[F.Point3, SN.Cut]:
 
 
 def _clear_of(face: F.Face, piers: list[SN.Pier], span: Tuple[float, float]) -> list[SN.Pier]:
-    """The piers whose width along the face misses the span (s0, s1)."""
+    """The piers whose centre along the face (where a bracket hangs) lies outside the span (s0, s1)."""
     out = []
     for p in piers:
         s = F.face_span(face, (p.centre[0], p.centre[1]), (p.centre[0], p.centre[1]))[0]
-        if s + p.width * HALF <= span[0] or s - p.width * HALF >= span[1]:
+        if s < span[0] or s > span[1]:
             out.append(p)
     return out
 
