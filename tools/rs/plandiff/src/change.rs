@@ -1,4 +1,4 @@
-//! A change: one part added, removed, moved or turned, with its two sides and how they differ.
+//! A change: one part added, removed, moved, turned or reflagged, with its two sides and how they differ.
 
 use geom::{Aabb3, Vec3};
 
@@ -16,6 +16,10 @@ pub enum ChangeKind {
     Moved,
     /// Matched, its centre within [`MOVE_TOL`](crate::MOVE_TOL) but the solid shifted more than that (turned in place).
     Turned,
+    /// Matched, its flags differ (flags are not a match key). Reported beside, not instead of, a move or turn of the
+    /// same part: a part both moved and reflagged is one `Moved` (or `Turned`) change and one `Reflagged` change, so it
+    /// counts once under each.
+    Reflagged,
 }
 
 impl ChangeKind {
@@ -27,6 +31,7 @@ impl ChangeKind {
             Self::Added => "added",
             Self::Moved => "moved",
             Self::Turned => "turned",
+            Self::Reflagged => "reflagged",
         }
     }
 }
@@ -46,7 +51,7 @@ pub struct PartRef {
     pub aabb: Aabb3,
 }
 
-/// One part added, removed, moved or turned.
+/// One part added, removed, moved, turned or reflagged.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     /// What happened.
@@ -71,6 +76,8 @@ pub struct Change {
     pub size_change: f64,
     /// The region group it is in, by index in [`Options::regions`](crate::Options::regions).
     pub region: Option<usize>,
+    /// The flags in A and in B (set only on a [`ChangeKind::Reflagged`] change).
+    pub flags: Option<[String; 2]>,
     /// The cases it is in, by index in [`Options::cases`](crate::Options::cases).
     pub cases: Vec<usize>,
 }
@@ -126,6 +133,7 @@ impl Change {
             rotation,
             size_change,
             region: None,
+            flags: None,
             cases: Vec::new(),
         }
     }
@@ -142,6 +150,8 @@ pub struct Counts {
     pub moved: usize,
     /// Parts turned in place.
     pub turned: usize,
+    /// Parts whose flags changed (a moved part may also be here).
+    pub reflagged: usize,
 }
 
 impl Counts {
@@ -161,13 +171,14 @@ impl Counts {
             ChangeKind::Added => self.added += 1,
             ChangeKind::Moved => self.moved += 1,
             ChangeKind::Turned => self.turned += 1,
+            ChangeKind::Reflagged => self.reflagged += 1,
         }
     }
 
     /// Every change counted.
     #[must_use]
     pub fn total(&self) -> usize {
-        self.removed + self.added + self.moved + self.turned
+        self.removed + self.added + self.moved + self.turned + self.reflagged
     }
 
     /// The sum of two counts.
@@ -178,6 +189,7 @@ impl Counts {
             added: self.added + o.added,
             moved: self.moved + o.moved,
             turned: self.turned + o.turned,
+            reflagged: self.reflagged + o.reflagged,
         }
     }
 }

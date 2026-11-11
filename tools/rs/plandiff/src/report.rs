@@ -35,11 +35,11 @@ pub(crate) fn point(p: Vec3) -> String {
     format!("({}, {}, {})", num(p.x), num(p.y), num(p.z))
 }
 
-/// Counts as `added a removed r moved m turned t`.
+/// Counts as `added a removed r moved m turned t reflagged f`.
 fn counts_line(c: &Counts) -> String {
     format!(
-        "added {} removed {} moved {} turned {}",
-        c.added, c.removed, c.moved, c.turned
+        "added {} removed {} moved {} turned {} reflagged {}",
+        c.added, c.removed, c.moved, c.turned, c.reflagged
     )
 }
 
@@ -72,11 +72,21 @@ fn element_block(out: &mut Vec<String>, e: &ElementDiff, keep: &dyn Fn(&Change) 
         both(&Counts::of(primary.iter().copied()), raw_counts.as_ref())
     ));
     let mut moves: Vec<&Change> = primary
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|c| matches!(c.kind, ChangeKind::Moved | ChangeKind::Turned))
         .collect();
     moves.sort_by(|x, y| y.reach().total_cmp(&x.reach()).then(order(x).cmp(&order(y))));
     for c in moves.into_iter().take(WORST_MOVES) {
+        out.push(format!("  {}", change_line(c)));
+    }
+    let mut reflagged: Vec<&Change> = primary
+        .iter()
+        .copied()
+        .filter(|c| c.kind == ChangeKind::Reflagged)
+        .collect();
+    reflagged.sort_by_key(|c| order(c));
+    for c in reflagged {
         out.push(format!("  {}", change_line(c)));
     }
 }
@@ -100,6 +110,9 @@ fn change_line(c: &Change) -> String {
             num(c.shape_shift),
             num(c.rotation)
         ));
+    }
+    if let Some([fa, fb]) = &c.flags {
+        line.push_str(&format!(" flags \"{fa}\" -> \"{fb}\""));
     }
     for s in [side("A", &c.a), side("B", &c.b)].into_iter().flatten() {
         line.push(' ');

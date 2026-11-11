@@ -1,4 +1,4 @@
-//! The CSV: one row per part added, removed, moved or turned, on the report's basis (the joined parts with the join on,
+//! The CSV: one row per part added, removed, moved, turned or reflagged (the last with `flags_a` and `flags_b`), on the report's basis (the joined parts with the join on,
 //! else the raw ones; the `basis` column says which), elements by id and each element's changes in kind, then index,
 //! order. A field holding a comma, a quote or a line break is quoted, its quotes doubled (RFC 4180). Deterministic.
 
@@ -12,7 +12,7 @@ use crate::report::num;
 pub const CSV_HEADER: &str = "basis,kind,element,region,cases,shape,finish,\
 a_index,a_pieces,a_x,a_y,a_z,a_sx,a_sy,a_sz,\
 b_index,b_pieces,b_x,b_y,b_z,b_sx,b_sy,b_sz,\
-distance,shape_shift,rotation_deg,size_change";
+distance,shape_shift,rotation_deg,size_change,flags_a,flags_b";
 /// The `basis` column's values.
 const BASIS_JOINED: &str = "joined";
 const BASIS_RAW: &str = "raw";
@@ -84,6 +84,8 @@ impl Diff {
         row.extend(side(c.a.as_ref()));
         row.extend(side(c.b.as_ref()));
         row.extend([num(c.distance), num(c.shape_shift), num(c.rotation), num(c.size_change)]);
+        let [fa, fb] = c.flags.clone().unwrap_or_default();
+        row.extend([field(&fa), field(&fb)]);
         row
     }
 }

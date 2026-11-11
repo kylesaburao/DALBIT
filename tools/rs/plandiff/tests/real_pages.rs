@@ -197,7 +197,7 @@ fn a_shifted_element_and_a_dropped_part_are_exactly_the_changes() {
     assert!(!main.contains(&format!("ELEMENT {dropped_element}:")), "{text}");
     assert!(main.contains(&format!("ELEMENT {shifted}:")), "{text}");
     assert!(text.contains(&format!(
-        "REGION GROUP {REGION}: added 0 removed 1 moved 0 turned 0 in 1 elements"
+        "REGION GROUP {REGION}: added 0 removed 1 moved 0 turned 0 reflagged 0 in 1 elements"
     )));
     assert!(text.contains(&format!("VERDICT {SKY_GATE_CASE}: CHANGED")), "{text}");
     let summary: Vec<&str> = text

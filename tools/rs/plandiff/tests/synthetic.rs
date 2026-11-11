@@ -189,7 +189,9 @@ fn a_split_board_is_two_raw_parts_and_one_joined() {
     assert_eq!((r.removed, r.added), (1, 2));
     let text = joined.text();
     assert!(
-        text.contains("added 0 removed 0 moved 0 turned 0; raw added 2 removed 1 moved 0 turned 0"),
+        text.contains(
+            "added 0 removed 0 moved 0 turned 0 reflagged 0; raw added 2 removed 1 moved 0 turned 0 reflagged 0"
+        ),
         "{text}"
     );
     assert!(text.contains("TOTAL parts A 1 B 2 (joined A 1 B 1)"), "{text}");
@@ -282,17 +284,19 @@ fn regions_take_their_changes_out_of_the_main_list() {
         "{text}"
     );
     assert!(
-        text.contains("REGION GROUP former ACCEPT regions: added 0 removed 0 moved 1 turned 0 in 1 elements"),
+        text.contains(
+            "REGION GROUP former ACCEPT regions: added 0 removed 0 moved 1 turned 0 reflagged 0 in 1 elements"
+        ),
         "{text}"
     );
     // The part moved out of the box (centre 3 * APART to 3 * APART + 0.2) is the boxed group's.
     assert!(
-        text.contains("REGION GROUP boxed: added 0 removed 0 moved 1 turned 0 in 1 elements"),
+        text.contains("REGION GROUP boxed: added 0 removed 0 moved 1 turned 0 reflagged 0 in 1 elements"),
         "{text}"
     );
     assert!(
         text.contains(&format!(
-            "ELEMENT {EL}: parts A 5 B 5; added 1 removed 1 moved 0 turned 1"
+            "ELEMENT {EL}: parts A 5 B 5; added 1 removed 1 moved 0 turned 1 reflagged 0"
         )),
         "{text}"
     );
@@ -319,7 +323,7 @@ fn cases_list_their_changes_with_a_verdict() {
     };
     let text = diff(&a, &b, &options).unwrap().text();
     assert!(
-        text.contains("VERDICT removed board: CHANGED (added 0 removed 1 moved 0 turned 0)"),
+        text.contains("VERDICT removed board: CHANGED (added 0 removed 1 moved 0 turned 0 reflagged 0)"),
         "{text}"
     );
     assert!(text.contains("VERDICT kept board: UNCHANGED"), "{text}");
@@ -394,4 +398,48 @@ fn crossing_members_keep_their_own_partners_when_nudged() {
     ];
     let d = diff(&a, &b, &plain()).unwrap();
     assert_eq!(counts(&d).total(), 0, "{}", d.text());
+}
+
+fn flagged(x: f64, flags: &str) -> Part {
+    Part::from_row(
+        EL,
+        Shape::Block,
+        at(x, 0.0, 0.0),
+        BOARD,
+        RowAngles::default(),
+        CONCRETE,
+        flags,
+    )
+}
+
+#[test]
+fn a_flag_difference_alone_is_a_reflagged_change() {
+    let d = diff(&[flagged(0.0, "ds")], &[flagged(0.0, "s")], &plain()).unwrap();
+    let c = counts(&d);
+    assert_eq!((c.added, c.removed, c.moved, c.turned, c.reflagged), (0, 0, 0, 0, 1));
+    let ch = &d.elements[0].changes()[0];
+    assert_eq!(ch.kind, ChangeKind::Reflagged);
+    assert_eq!(ch.flags, Some(["ds".to_owned(), "s".to_owned()]));
+    assert!(d.text().contains("reflagged 1"), "{}", d.text());
+    assert!(d.text().contains("flags \"ds\" -> \"s\""), "{}", d.text());
+    let same = diff(&[flagged(0.0, "s")], &[flagged(0.0, "s")], &plain()).unwrap();
+    assert_eq!(counts(&same).total(), 0);
+}
+
+#[test]
+fn a_moved_and_reflagged_part_counts_under_both() {
+    let d = diff(&[flagged(0.0, "")], &[flagged(0.5, "s")], &plain()).unwrap();
+    let c = counts(&d);
+    assert_eq!((c.added, c.removed, c.moved, c.reflagged), (0, 0, 1, 1));
+    assert_eq!(c.total(), 2);
+}
+
+#[test]
+fn the_csv_row_carries_both_flags() {
+    let d = diff(&[flagged(0.0, "ds")], &[flagged(0.0, "")], &plain()).unwrap();
+    let csv = d.csv();
+    assert!(csv.lines().next().unwrap().ends_with(",flags_a,flags_b"));
+    let row = csv.lines().nth(1).unwrap();
+    assert!(row.starts_with("raw,reflagged,"), "{row}");
+    assert!(row.ends_with(",ds,"), "{row}");
 }
