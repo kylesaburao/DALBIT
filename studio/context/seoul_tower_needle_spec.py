@@ -51,6 +51,8 @@ import seoul_towers_values as TV  # noqa: E402
 TOWER_KEY = KV.TOWER_NEEDLE
 NAME_KEY = GLY.NAME_NEEDLE           # the seal's 바늘
 PATTERN = KV.PATTERN_AJASAL          # item 9: the 亞-shaped lattice
+ACCENT = KV.accent_metal(TOWER_KEY)  # the layered palette: NEEDLE's accent metal (eave lips, finial ring)
+GRADE_Z = KV.grade_z(TOWER_KEY)      # the layered palette: skin spans from here up are graded
 M_PER_STUD = TV.CP["M_PER_STUD"]
 
 # ---------------------------------------------------------------------------------------------------- the shaft

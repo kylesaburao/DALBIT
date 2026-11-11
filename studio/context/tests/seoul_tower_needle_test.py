@@ -33,7 +33,7 @@ BEARING = 0.0                 # NEEDLE's pad bearing (seoul_towers_loft: on the 
 WEST, NORTH, EAST, SOUTH = (-1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, -1.0)
 COMPASS = (WEST, NORTH, EAST, SOUTH)   # the settled fin order: drum side first, then clockwise seen from above
 ROOT = SimpleNamespace(x=1700.0, y=-200.0)   # a fake drum centre: any point serves
-DOOR = N.DoorSize(1.0, 1.0)   # a fake door: the composition doesn't read its size
+DOOR = N.DoorSize(1.0, 1.0, 1.0)   # a fake door size: the composition doesn't read it
 CENTRE = (ROOT.x + S.SHAFT_FOOT, ROOT.y)      # the fake place_on_pad's answer: any point on the bearing serves
 SECTION_Z = (30.0, 100.0, 1600.0, 2900.0)     # the face query's heights: collar, drum fin, three fins, no fin
 # the pieces in kit.md's composition order (form and place, skin, brackets, fins, roof stones, crown, collar, seal,
@@ -84,6 +84,16 @@ def _place_on_pad(ctx: Any, key: str, build: Any, meets: str) -> tuple[F.Point2,
     return CENTRE, BEARING
 
 
+def _joint_quad(ctx: Any, fm: F.Form, centre: F.Point2, bearing: float) -> Any:
+    """A fake joint opening on the drum-side face from the street to the collar's top (the real one needs the drum)."""
+    n, half = S.fin_normal(S.FIN_DRUM, bearing), S.FIN_THICK   # any width but the fin's serves
+    mid = P.face_point(centre, bearing, S.FIN_DRUM, S.COLLAR_Z0)
+    a, b = (mid[0], mid[1] - half), (mid[0], mid[1] + half)
+    out = (n[0] * KV.COLLAR_PROUD, n[1] * KV.COLLAR_PROUD)
+    return SimpleNamespace(face_a=(a[0] + out[0], a[1] + out[1]), face_b=(b[0] + out[0], b[1] + out[1]),
+                           shaft_a=a, shaft_b=b, z0=S.COLLAR_Z0, z1=S.COLLAR_TOP)
+
+
 def install() -> None:
     N.SKN.skin = _recorder("skin", _skin_out)
     N.BR.brackets = _recorder("brackets")
@@ -96,6 +106,7 @@ def install() -> None:
     N.SEAL.seal = _recorder("seal")
     N.SHOW.show_line = _recorder("show_line")
     N.F.place_on_pad = _place_on_pad
+    N.joint_quad = _joint_quad
 
 
 def of(name: str) -> list[dict[str, Any]]:
@@ -251,6 +262,10 @@ def check_collar(out: N.NeedleOut) -> None:
           "the east door is a collar opening on its outer face (COLLAR_PROUD out) from the street, on the fin's "
           "DOOR_TOWARD side (%.1f past the centre)"
           % side)
+    joint = kw["openings"][1]
+    quad = _joint_quad(None, out.form, CENTRE, BEARING)
+    check(joint == (quad.face_a, quad.face_b, quad.z0, quad.z1),
+          "the joint's opening reaches the collar as its quad's face edge (the collar takes rects)")
 
 
 def check_place() -> None:
@@ -290,7 +305,7 @@ def check_sections(out: N.NeedleOut) -> None:
     out on each compass face exactly as far as the stone there (the collar's COLLAR_PROUD round the shaft and its fins
     below its top; above it the shaft and each fin standing there; no fin where none stands), with the matching edge
     kinds."""
-    sp = N.spec_at(CENTRE, BEARING, N.cuts(CENTRE, BEARING, N.Inputs(), out.door))
+    sp = N.spec_of(N.site(SimpleNamespace(root=ROOT), door=DOOR))
     for z in SECTION_Z:
         section = FQ.face_section(sp, z)
         kinds = {e.kind for e in section.edges}
@@ -318,6 +333,37 @@ def check_seal() -> None:
           "the seal's foot %.1f stands above its face's fin top %s" % (centre[2] - KV.SEAL_SIZE / 2, on_face))
 
 
+def check_palette() -> None:
+    """Catches the layered palette's inputs missed: NEEDLE's accent metal on every roof stone, tier and the finial;
+    one joint pitch for the whole skin (seoul_towerkit_values.joint_pitch of its joint count); grading on the spans
+    from GRADE_Z up and on no other."""
+    accents = [kw.get("accent") for name in ("roof_stone", "tier", "finial") for kw in of(name)]
+    check(len(accents) > 0 and all(a == S.ACCENT for a in accents), "accent %s on %d roof stones, tiers and the finial"
+          % (S.ACCENT, len(accents)))
+    skins = of("skin")
+    pitch = KV.joint_pitch(P.joints_at_base(P.form(CENTRE, BEARING), S.skin_spans()))
+    check(all(kw["joint_pitch"] == pitch for kw in skins), "every skin call at the tower's joint pitch %g" % pitch)
+    graded = sorted({kw["args"][2] for kw in skins if kw["graded"]})
+    want = sorted({z0 for z0, _ in S.skin_spans() if z0 >= S.GRADE_Z})
+    check(graded == want and len(want) > 0, "graded skin spans from %s (GRADE_Z %g)" % (graded, S.GRADE_Z))
+
+
+def check_terrace() -> None:
+    """Catches the terrace door off the east face, on the street door's side of the fin, inside the fin's collar wrap,
+    or missing from the cuts, and the lift's side read the wrong way."""
+    st = N.site(SimpleNamespace(root=ROOT), door=DOOR)
+    door = st.terrace
+    n = S.fin_normal(S.DOOR_FIN, BEARING)
+    rel = (door.at[0] - CENTRE[0], door.at[1] - CENTRE[1])
+    along = rel[0] * S.DOOR_TOWARD[0] + rel[1] * S.DOOR_TOWARD[1]
+    on_face = near(rel[0] * n[0] + rel[1] * n[1], S.width_at(S.TERRACE_Z) / 2)
+    clear = -along - door.width / 2 >= S.FIN_THICK / 2 + KV.COLLAR_PROUD - EPS
+    cut = [c for c in st.cuts if c.z0 == S.TERRACE_Z and near(math.dist(c.a, c.b), door.width)]
+    check(on_face and clear and len(cut) == 1, "the terrace door stands on the east face at the collar's top, past the "
+                                               "fin's wrap away from the street door, and cuts the skin")
+    check(P.lift_side(SimpleNamespace(root=ROOT), CENTRE) == 1, "the lift hall opens toward +x (east of the drum)")
+
+
 def check_order() -> None:
     """Catches add() calling the pieces out of kit.md's composition order."""
     seen: list[str] = []
@@ -342,9 +388,11 @@ def main() -> int:
     check_place()
     check_caps()
     check_show(out)
-    check_sections(out)
     check_seal()
+    check_palette()
     check_order()
+    check_sections(out)
+    check_terrace()
     failed = 0
     for ok, msg in results:
         print(("PASS " if ok else "FAIL ") + msg)
