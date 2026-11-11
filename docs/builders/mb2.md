@@ -125,6 +125,65 @@ attempt, superseded. mb2-line, mb2-perfect, mb2-shop, mb2-retention, mb2-debtfix
   - HallPulse, the hall lights client driven by the mix (e5a3eaa53): HallPulseRules, HallPulseFixtures, MixConfig.Lights.
 - Not verified in Studio or Play: the DJ stack, HallPulse (the user play-tests, item 137).
 
+**Hand-over (builder g2, 2026-11-11, at the end of the item 143 bug loop). Start here.** The fresh g2 owns this area
+plus, since g1 stopped, the MOON panel, DalbitWork, DalbitProfile and the tool-job files (the gameplay director's grant).
+Report to the gameplay director (`main`); the Opus reviewer `bug-review` re-reviews landings (the director gives its
+new address). Rules that changed this session: land with `tools/land.sh` (which_suites picks a Kit change's suites by
+section, 5ed8bb0ae; its `kit:` line shows the rule and it marks main's known reds); a hand landing chains every step
+with `&&` and treats a missing tool as a failure (BUILDER 3a); the runners are Rust (`tools/rs/bin/run_suites`,
+`tools/rs/bin/code_quality`; the Python ones are gone); prepared_freshness is green again on main (3f67870ee) and must
+pass. Trap: until b4's code fix lands, if `run_suites` fails to build after a `git worktree remove`, run
+`cargo clean --release -p suites` in the shared target `/private/tmp/moonlight-rs-target` under run_suites' lock and
+tell the director (for b4); the gate build too: on `Io { op: "list", path: "<removed worktree>/tools/rs/<crate>/src" }`
+run `CARGO_TARGET_DIR=/private/tmp/moonlight-rs-target cargo clean --release -p <crate>` and rebuild from the main
+checkout (tools/rs/README.md, e6be432f9). Remove no worktree until b4's fix lands. which_suites may miss a
+brand-new test file for its own module: add it by hand. Every task starts and ends with `mcheck` (BUILDER "Reporting").
+
+Landed this session (all on main): item 141 be289b63d (and mb2.md b529b8d44); F2 waveform ticks 21b9262df; DJ-R1-3
+HallPulse house feed 7d0138542; item 145 f92a78c75 and aad5d4ca6 (fixed rows); DJ-R1-5 5af7d0201; item 142 with
+DJ-R1-1/2/4 b78b4b4b8; DJ-R2-2 / item 148 b2c3ddf68; README 0a5aa9de5; JOB-R1-1 31db8e539; DJ-R1-9, the kept-strip
+spacer, DJ-R2-4 4649c24f1; docs f5edb0399; rail measured 5849e70d1; MOON-R1-1 35037c67b; item 147.1 with DJ-R2-1,
+R1-6, R1-7, R1-8, R2-3, R2-5 d4d599c51; item 149 f7fff1de8; JOB-R1-2/3/4/5 and the bell (item 150) 9ddadf8a0;
+item 151.1 owed MOON a68fe873f; item 152 340f56c25 (CUE starts the grace; untake keeps misses; MixDecksCore.airDeck for the B2B guest; the server publishes its louder deck, Attr.Shared.Louder, read by MixPanelAir and HallPulse; dj-workflow.md current; fadeToHouse publishes the held deck as louder, so a retake during a hold that began with none gets no immediate onLouder). The loop: areas 1 (DJ) and 2 (MOON) closed with no High or
+Medium; area 3 (tool jobs) awaits bug-review's re-review of 9ddadf8a0.
+
+Branches: g2-railclear parked empty (no worktree holds it now). Every other g2 branch is merged. Worktrees to remove
+after b4's fix lands (`git worktree remove`, one literal path each), all under
+/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/:
+djfix, layout, client, djsrv, tools.
+
+**Queue for the fresh g2, in order:**
+1. Item 151 parts 2 and 3, the right rail (rulings recorded under item 151): add `Kit.Display.TargetSpacing = 8`
+   (device px between adjacent touch targets at any HUD scale, ui-loop metric 6) in Kit.DisplaySpacing; EdgeSlot keeps
+   8 px or more between discs at every matrix size: one column at 1366x768, 1024x768, 1510x855, 1920x1080; two at
+   1280x600 and 1000x585 (ButtonGap, 7 + 1); on touch at 844x390 and 667x375 three columns (3, 3, 2) whose floor is
+   the touch JumpButton's top less ScreenMargin. The jump rect: Roblox PlayerModule TouchJump's small-screen rule
+   (size 70, 25 px from the right, 20 from the bottom, matching Kit.Player.SprintJump*); the Sprint client measures the
+   live JumpButton, so the edge clients may pass the measured rect, with the pure helper as the fallback. Every disc
+   client passes touch and the real HUD scale (granted: Settings, PhotoCamera, EmoteWheel, MoonPanel/MoonLayout,
+   MixPanel.client, studio/club/client/DanceHudView, DalbitFood AwayTimer, studio/sky PanelFrame); MoonLayout also
+   calls EdgeSlot.gap/rows. Failing-first numbers and the probe: scratchpad g2probe/probe.luau. Then README section 29's
+   counts.
+2. Item 154 (the director's answers to item 149's six questions; read it).
+3. Item 153: hall presence (gap G1: MixLineProbe returns true for everyone), release the hall when idle, a read-only
+   panel for the outgoing DJ until their song fades, taking the decks places the DJ at the console.
+4. Item 150 follow-ups (rulings): every hold the server ends tells LineHooks, graded or not (an ended-ungraded hook;
+   keep the reach check); any player with any tool rings the bell, not only PASS workers; CALL checks the ticket is
+   Ready on the pass (JOB-R1-6).
+5. Logged Lows from the loop: DJ: setLongestTrack unused; a house fill during a handover becomes louder at once and
+   ends the outgoing turn Completed on the fill. MOON-R1-2, MOON-R1-3; JOB-R1-6 (with 4), JOB-R1-7 (bug-review's
+   reports name them).
+6. Open from item 151.1 (owed MOON): ProfileRules.luau (~983 lines) and Profile.server.luau (~990) need a split before
+   anything more; a failed forward retries only at the recipient's next save or load; a giver live on another server is
+   covered by code but no test; gifts given at once (no hold) carry no refundTo.
+7. Open from item 149: a card's first wrap pushes the cards below once; at 667x375 five worst-case cards can run off the
+   bottom; Play checks of ChatWindowConfiguration's coordinates and chat collapse; the Metrics board still shows the
+   strip at top-centre.
+8. Open from item 141: the DJ fix itself was Play-verified (Crossfader wiring, deck B acts) but the rail, hotbar hide,
+   corners and empty box were not seen in Play; key-hint caps and lane tags not drawn; phase meter 2 bars not 2 x 16
+   cells; crossfader cap 16 px (board 22); MixPanelLayout ~970 lines (split before adding; origin/g2-split predates and
+   must be redone).
+
 **Item 141, the hall DJ panel fix (builder g2, restarted 2026-11-11): on main at be289b63d** (branches g2-djfix, -layout, -client, -srv merged; new files MixPanelPieces, tests/mix_takeover; empty-deck "BPM --" is not on a board, the brief's suggestion). Choices for the director to overrule: the hotbar's keys are ignored while the panel is open; house fills skip quiet intros (MusicDj from 15.5 s); a called-off hand-over gives the decks back (a scope addition). The capture's GUI viewport was about 1510 x 855 (full mode), not item 141's 1000 x 585. Causes found (a read-only
 MOONLIGHT Play run, an offline simulation and the Fable review docs/reviews/61-dj-review.md) and fixed:
 - Audio only through PHONES: MixEngine build() parented Channel->Crossfader to the crossfader and route() destroyed every
@@ -146,7 +205,7 @@ MOONLIGHT Play run, an offline simulation and the Fable review docs/reviews/61-d
   the rail (Kit.Display.EdgeDecks, EdgeDecksAttribute; EdgeButtons and EdgePresence), the hotbar hidden under the open
   panel (EdgeBox, HotbarRules.visible's `under`; its keys ignored meanwhile).
 
-**Open items (next steps):**
+**Older open items (before the hand-over queue above):**
 0. From item 141, not fixed: at 667 x 375 the tabs panel still runs under the rail discs (Compact needs 611 px; a
    narrower profile or hiding the discs while open is a design call); key hint row caps and lane tags are not drawn;
    the phase meter is two bars, not the board's 2 x 16 cells; the crossfader cap is 16 px (board 22); MixPanelLayout is
