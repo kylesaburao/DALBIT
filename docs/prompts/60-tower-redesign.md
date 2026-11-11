@@ -199,6 +199,12 @@ show the three stone towers round the drum from the arrival, from above and NEED
   what passes its suites, the gate, the rehearsal and one Play; the MOONLIGHT turns run back to back. GUST's junction
   facade ships in whatever state its suite passes at the train cut, and its polish, the X screens' fate, the lobbies
   and other look details come in a second pass after the towers are live.
+  - **Second pass: storey window lines on all three towers** (the user: "these are fundamentally residential or office
+    towers, there should still be horizontal window lines"). Today's skin reads as tall vertical slots only. The
+    second pass gives the slots storey lines: a spandrel or transom across each slot at every storey (the 4 m storey
+    rule), so the glass reads as stacked windows with floors behind, and at night the hanji glow goes window by window
+    (most lit, some dark) instead of a whole slot. The director brings a 1/10 and a close capture of one face with the
+    lines, with the part cost per tower against the room left, before it is built on all three.
   - **Second pass: lifts at any heading** (the user: "This is a weird constraint for the lift system to have?"). The
     tower lift rows inherited MOONLIGHT's lift geometry, which only lays a bank along a plan-x wall; the train keeps each
     tower's core square to the grid (the lift rows now refuse a bank with an error instead of dropping it). The second
