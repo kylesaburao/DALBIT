@@ -4,7 +4,8 @@ with its own namespace as `sky`, so the build module stays within the house's fi
 section's tables back through seoul_rows.reader (the lobby's View).
 
 Per tower the sky module builds (sky_towers: the archive towers, and the design towers whose kind is in DESIGN_BUILT):
-- the level: the floor line nearest LEVEL_M (an archive tower's) or DESIGN_LEVEL_M (a design tower's), STOREYS
+- the level: the floor line nearest LEVEL_M (an archive tower's) or DESIGN_LEVEL_M (a design tower's), or a kit
+  tower module's own sky z (seoul_towers_sky_floor.kit_sky_z: SKY GATE's in its lintel) where it gives one, STOREYS
   storeys tall; an envelope floor inside the loft with its ClearBands row; SKY GATE's archive pod over its shaft's top
   with none; NEEDLE's design floor in its crown's room (needle_room: its finished floor, the room's top under the
   crown's roof) with none (the crown's glass is clear); SKY GATE's design pod at the crown pod's level, to its roof,
@@ -38,6 +39,7 @@ import math
 
 import seoul_rows as SR
 import seoul_towers as ST
+import seoul_towers_sky_floor as SF
 
 WALL_FIELDS = ("faceX", "inward", "door1Y", "pitch", "depth", "panelD", "bayWidth")   # a Lifts row's lift wall
 
@@ -52,7 +54,13 @@ def _info(sky, ctx, tables):
 def check_level(sky, ctx, fl, tower, bands):
     key = tower["key"]
     m = sky["DESIGN_LEVEL_M" if fl.design else "LEVEL_M"][key]
-    near = abs(fl.z - ctx.z(m)) <= sky["FLOOR"] / 2 and fl.j >= 0
+    own = SF.kit_sky_z(ctx, tower)
+    if own is None:
+        near = abs(fl.z - ctx.z(m)) <= sky["FLOOR"] / 2 and fl.j >= 0
+        source = "%g m -> z %g (ctx.z %.1f; floor line %d)" % (m, fl.z, ctx.z(m), fl.j)
+    else:
+        near = abs(fl.z - own) < sky["TOL"] and fl.j >= 0
+        source = "its module's z %g -> z %g (floor line %d)" % (own, fl.z, fl.j)
     if fl.gate:
         pod = sky["crown"]().sky_gate_pod(ctx, tower)
         ok = (near and abs(fl.z - pod["level"]) < sky["TOL"] and abs(fl.top - pod["z1"]) < sky["TOL"]
@@ -70,8 +78,7 @@ def check_level(sky, ctx, fl, tower, bands):
     else:
         ok = near and fl.z > tower["top"] and (bands is None or bands.get(key) == [])
         what = "a pod over the shaft's top %s, no clear band" % tower["top"]
-    return [(ok, "%s sky floor: %g m -> z %g (ctx.z %.1f; floor line %d), %d storeys to %g; %s"
-             % (key, m, fl.z, ctx.z(m), fl.j, sky["STOREYS"], fl.top, what))]
+    return [(ok, "%s sky floor: %s, %d storeys to %g; %s" % (key, source, sky["STOREYS"], fl.top, what))]
 
 
 def check_fits(sky, view, mine, fl, tower):
