@@ -15,8 +15,6 @@ reads no section). Per tower:
   rows;
 - no two of the lobby's own non-decor parts overlapping, but the intended contacts, named (ALLOW_CORNER: glazing or
   cove pieces meeting at their run's corner; ALLOW_ASSEMBLY: one planter's, the desk's or the lift lobby's pieces);
-  the open stair's pieces (STAIR_ROLES) are left to seoul_towers_terrace_checks.check_solids, which sweeps them against
-  the lobby's exactly;
 - CLEAR_PRIMARY routes from the street door to the lift hall, the joint's opening, each exit beside the tower, the
   below-street stair's arrival, the service lift's landing and the open stair's foot (ROUTE_STAIR), round the
   columns, the jambs, the stair's cut and the shaft; every seat reachable (Kit.House.AgentRadius);
@@ -36,8 +34,7 @@ reads no section). Per tower:
 - the chunk caps, the names and signs, the street door facing away from the drum and its approach under the
   canopy;
 - the terrace, its hall and the open stair (seoul_towers_terrace_checks), and the terrace clear of the Stadium's rows
-  outside the opening's span and of the Production rows;
-- a CLEAR_PRIMARY route from the street door to the stair's foot (ROUTE_STAIR).
+  outside the opening's span and of the Production rows.
 
 API
     checks(ctx, view, tables, tower, site, sections, names_signs) -> [(passed, message)]; site:
@@ -83,20 +80,17 @@ JOINT_R = FIN2_D + GLASS_T     # a corner joint's reach from its run's corner: a
 # their runs turn a corner, the middle of the region they share within JOINT_R of that corner, over the larger of the
 # sine and cosine of the angle between the two pieces (the reach of two members' inner faces meeting at an angle);
 # and one assembly's own pieces (a planted tree's pot, trunk, limbs and crown; the desk's brass band set in its body;
-# b3's lift lobby's shaft walls on its pit slab), the same sourceId of one of those roles. The open stair's pieces
-# (STAIR_ROLES: sloped, so their boxes reach past them) are swept exactly against the lobby's by
-# seoul_towers_terrace_checks.check_solids instead.
+# b3's lift lobby's shaft walls on its pit slab), the same sourceId of one of those roles.
 ALLOW_CORNER, ALLOW_ASSEMBLY = "corner joints", "assembly pieces"
 CORNER_FAMILIES = ((ROLE["glazing"], ROLE["neck_glass"]), (ROLE["cove"],))
 ASSEMBLY_ROLES = (ROLE["planter"], ROLE["desk"], ROLE["lift"])
-STAIR_ROLES = (T.ROLE["tread"], T.ROLE["spine"], T.ROLE["stair_guard"])
 ZONE_SAMPLES = 8               # the floor's cover over the zone, the seam and the heads, samples a side
 BALUSTRADE_H = RP["BALUSTRADE_H"]   # the house guard's least height over the floor
 HEAD_GUARD, HEAD_SHAFT, HEAD_DOOR = (DP.HEAD_ROLES[k] for k in ("guard", "shaft", "shaft_door"))
 HEAD_PARTS = (HEAD_GUARD, HEAD_SHAFT, HEAD_DOOR)   # the heads' own roles: what may stand in the arrival zone
 STADIUM_LIST = 12              # source ids listed in the INFO line, at most
 GAP_TOL = 1e-3                 # studs: a measured gap against its named value (the tables' places)
-ROUTE_STAIR = "stair"           # check_routes' point at the open stair's foot (seoul_towers_terrace_plan.stair)
+ROUTE_STAIR = "stair"           # check_routes' point at the open stair's foot (seoul_towers_terrace_hall.StairSpot)
 COLUMN_ROLES = (PR.ENVELOPE_COLUMN, PR.ENVELOPE_COLUMN_FOOT)   # s3's envelopes a lobby part keeps COLUMN_GAP from
 NO_PART = "none"              # check_rig's nearest part when none reaches a column's height
 
@@ -383,8 +377,6 @@ def check_self(view, plan, mine):
     allowed = {ALLOW_CORNER: 0, ALLOW_ASSEMBLY: 0}
     bad = {}
     for i, j in _self_pairs(view, solid):
-        if _role(view, i) in STAIR_ROLES or _role(view, j) in STAIR_ROLES:
-            continue
         kind = _allowed(view, i, j, corners)
         if kind is None:
             what = " / ".join(sorted((_role(view, i) + " " + view.names.get(i, ""),
@@ -772,12 +764,11 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     if DP.SECTION_PRODUCTION in sections:
         out += check_production(view, plan, mine, sections[DP.SECTION_PRODUCTION])
     out += check_self(view, plan, mine)
-    rect = DP.arrival_zone(heads)                 # the zone the lobby placed the fitout and the open stair round
-    spots = DP.fitout_spots(plan, lay, rect, mine_site)
     import seoul_towers_terrace as TB             # lazily: it loads seoul_towers_lobby, which imports this module
     import seoul_towers_terrace_checks as TC
-    st = TB.stair_plan(plan, lay, rect, mine_site, spots, tower)
-    out += check_routes(ctx, view, plan, lay, mine_site, heads, mine, st["foot"])
+    spots = DP.fitout_spots(plan, lay, DP.arrival_zone(heads), mine_site)
+    st = TB.stair_plan(ctx, tower, plan, lay, DP.arrival_zone(heads), mine_site, spots)
+    out += check_routes(ctx, view, plan, lay, mine_site, heads, mine, st.foot_at)
     out += check_aisles(view, plan, mine_site, zone, mine)
     out += check_zone(ctx, view, plan, lay, mine_site, zone, heads, mine)
     out += check_heads(view, plan, heads, row, mine)
@@ -789,7 +780,7 @@ def checks(ctx, view, tables, tower, site, sections, names_signs):
     out += check_entrance(plan)
     out += check_approach(view, plan, lobby, tables)
     out += TC.checks(ctx, view, tables, tower, plan, lay, mine_site, st)
-    terrace = TC.terrace_parts(view, tower)[0]
+    terrace = TC.terrace_parts(view, tower)
     if DP.SECTION_STADIUM in sections:
         out += check_stadium(ctx, view, plan, terrace, sections[DP.SECTION_STADIUM], what=T.M_TERRACE)
     if DP.SECTION_PRODUCTION in sections:

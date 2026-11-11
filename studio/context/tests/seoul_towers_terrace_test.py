@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""The foot ring's terrace, its hall and the lobby's open stair (studio/context/seoul_towers_terrace.py with its plan
-seoul_towers_terrace_plan.py, its checks seoul_towers_terrace_checks.py and Kit.Joint.plan's port
-seoul_towers_terrace_joint.py). The joint port: a closed square, a closed octagon and an open run in an upright plane
-with a pitched turn and a plumb end each tile their band exactly (the pieces' volumes add to the band's, no two solids
-overlap: seoul_stadium_checks.solids), and a run's outer faces meet at the offset polygon's corners. The terrace, with
-SOURCE design switched on as the lobby test does (the Site, Stadium and Production sections run first): every terrace
-check passes for each design tower; the Terrace Lifts row is one LiftTowerRows reads (its fields' types, inward +1 or
--1, the call panel on the wall's face, a whole storey 3) on the Lobby row's wall; the Terraces row carries the door,
-the one seoul_towers_terrace_plan.door(ctx, tower) gives, which meets b3's facade cut (facet in the envelope's order,
-on its glass line, its width, the jambs SET clear of its frame, the hall floor's edge at FLOOR_IN), and the rig
-columns' holes;
-answer 105's bands make TERRACE_OUT; a synthetic rig envelope across the terrace breaks the guard and keeps every
-feature RIG_GAP off it (answer 117); the checks catch a part in an end screen's slot, a block on the walk and a part
-in a rig envelope; the rows are the same on a second run.
+"""The terrace on the collar's top and its hall (studio/context/seoul_towers_terrace.py with its ledge
+seoul_towers_terrace_ledge.py, its plan seoul_towers_terrace_plan.py, its hall seoul_towers_terrace_hall.py, its
+checks seoul_towers_terrace_checks.py and Kit.Joint.plan's port seoul_towers_terrace_joint.py). The joint port: a
+closed square, a closed octagon and an open run in an upright plane with a pitched turn and a plumb end each tile their
+band exactly (the pieces' volumes add to the band's, no two solids overlap: seoul_stadium_checks.solids), and a run's
+outer faces meet at the offset polygon's corners. The terrace, with SOURCE design switched on as the lobby test does
+(the Site, Stadium and Production sections run first): every terrace check passes for each design tower; the Terrace
+Lifts row is one LiftTowerRows reads (its fields' types, inward +1 or -1, the call panel on the wall's face, Kit's
+storey) on the Lobby row's wall; the Terraces row carries the ledge's ends and the doors the plan gives, and the rig
+columns' holes; the open stair (the kit's) climbs from the lobby's floor to the hall, its checks among the
+terrace's; answer 105's bands make the ledge's width (the collar's proud); a synthetic rig envelope across the ledge
+breaks the guard and keeps every feature RIG_GAP off it (answer 117); the checks catch a part past an end's ray, a
+block on the walk and a part in a rig envelope; the rows are the same on a second run.
+The ledge's z and the collar's edge come through seoul_towers_joint (the joint's terrace z: the collar's top once the
+core reads the kit). seoul_towers_terrace_ledge_test.py checks the ledge on a contract fixture.
 Run from the repo root:
     python3 studio/context/tests/seoul_towers_terrace_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -27,6 +28,7 @@ sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_checks as SC  # noqa: E402
+import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
@@ -35,8 +37,8 @@ import seoul_towers_lobby_design_plan as DP  # noqa: E402
 import seoul_towers_terrace as T  # noqa: E402
 import seoul_towers_terrace_checks as TC  # noqa: E402
 import seoul_towers_terrace_joint as J  # noqa: E402
+import seoul_towers_joint as TJ  # noqa: E402
 import seoul_towers_terrace_plan as TP  # noqa: E402
-import seoul_towers_terrace_stair as TS  # noqa: E402
 
 L = runpy.run_path(str(CONTEXT / "seoul_towers_lobby.py"), run_name="notmain")
 DESIGN = ST.TL.DESIGN
@@ -139,9 +141,12 @@ def _context(ctx, tower, site):
     plan = DP.design_plan(ctx, tower)
     lay = LF.lift_layout(ctx, tower)
     mine = DP.near(site, plan)
-    zone = DP.arrival_zone(DP.below_heads(ctx, tower, site))   # the heads' rect, as the lobby places them
-    st = T.stair_plan(plan, lay, zone, mine, DP.fitout_spots(plan, lay, zone, mine), tower)
-    return plan, lay, mine, st
+    led = TP.ledge_of(ctx, tower, plan)
+    spots = [TP.door_spot(led, d) for d in TP.site_of(ctx, tower, led, lay).doors]
+    heads = DP.below_heads(ctx, tower, site)
+    zone = DP.arrival_zone(heads)                 # the heads' rect, as the lobby places them
+    st = T.stair_plan(ctx, tower, plan, lay, zone, mine, DP.fitout_spots(plan, lay, zone, mine))
+    return plan, lay, mine, led, spots, st
 
 
 def row_cases(ctx, towers, extra, site):
@@ -155,65 +160,41 @@ def row_cases(ctx, towers, extra, site):
                                 floor_key=LY.FLOOR_SKY)
         typed = row is not None and all(isinstance(row.get(f), kind) for f, kind in ROW_TYPES.items())
         ok = typed and row["inward"] in (1, -1) and row["callPanel"]["x"] == row["faceX"] and \
-            row["storey"] == int(row["storey"]) == TC.TERRACE_STOREY and \
+            row["storey"] == int(row["storey"]) == LF.TERRACE_STOREY and \
             all(row[f] == lobby[f] == srow[f] for f in WALL) and \
             row["path"] == LY.PATH_SEP.join([LY.PATH_ROOT, key, T.M_TERRACE, LY.M_LIFT])
         check(ok, f"{key}: the Terrace row reads as LiftTowerRows' (fields, inward, call panel on the wall, storey "
                   f"{row and row['storey']}), on the Lobby's and the sky landing's wall, path {row and row['path']}")
-        door = extra[LY.KEY_TERRACES][key].get("door")
-        check(door is not None and set(door) == set(TC.DOOR_KEYS), f"{key}: the Terraces row's door {door}")
-        check(door == TP.door(ctx, tower), f"{key}: seoul_towers_terrace_plan.door(ctx, tower) is the Terraces row's "
-                                           f"door (the facade's cut reads it from ctx and the record alone)")
-        door_contract(tower, door)
-        holes = extra[LY.KEY_TERRACES][key].get("holes")
-        want = DP.column_holes(DP.design_plan(ctx, tower)["band"], DP.near(site, DP.design_plan(ctx, tower)), DP.ENV)
+        _, _, mine, led, spots, _ = _context(ctx, tower, site)
+        trow = extra[LY.KEY_TERRACES][key]
+        want_doors = [TP.door_row(s) for s in spots]
+        check(trow.get("doors") == want_doors and trow.get("door") == want_doors[0]
+              and all(set(d) == set(TC.DOOR_KEYS) for d in want_doors),
+              f"{key}: the Terraces row's {len(trow.get('doors', []))} door(s), the plan's, each with the skin's cut")
+        ends = [(e[TJ.E_INNER], e[TJ.E_OUTER]) for e in trow.get("ends", [])]
+        want_ends = [(DP.xy_row(e.inner), DP.xy_row(e.outer)) for e in led.ends]
+        check(ends == want_ends, f"{key}: the Terraces row's ends are the ledge's (the roof's headroom ends)")
+        want = DP.column_holes(list(led.polygon()), mine, DP.ENV)
+        holes = trow.get("holes")
         check(holes is not None and len(holes) == len(want),
-              f"{key}: the Terraces row's {len(holes or [])} holes, one per rig column through the ring's roof "
+              f"{key}: the Terraces row's {len(holes or [])} holes, one per rig column through the ledge "
               f"({len(want)})")
 
 
-def door_contract(tower, door):
-    """b3's facade cut (seoul_towers_terrace_face) reads the door: facet in seoul_towers.envelope's order, the point on
-    the facade's glass line, the row's width ENTRANCE_W, the inner jambs SET clear of its frame (which stops SET short
-    of the glass's inner face, D glassT from the glass line), the hall's floor edge at its sill's FLOOR_IN."""
-    key = tower["key"]
-    det = ST.facade_detail()
-    env = ST.envelope(tower, door["z0"])
-    line = ST.inset(env, det["glassIn"])
-    n = len(line)
-    k = door["facet"]
-    p = (door["x"], door["y"])
-    on = LY.seg_dist(p, line[k], line[(k + 1) % n])
-    nearest = min(range(n), key=lambda i: LY.seg_dist(p, line[i], line[(i + 1) % n]))
-    a, b = env[k], env[(k + 1) % n]
-    t = ((b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b))
-    f = ((p[0] - a[0]) * t[0] + (p[1] - a[1]) * t[1]) / math.dist(a, b)
-    frame_in = det["glassT"] - det["set"]          # b3's frame's inner end, in from the glass line
-    jamb_gap = LY.GLASS_T - frame_in                # the terrace's jambs start on the glass's inner face
-    hall = TS.hall_poly(tower)
-    floor_in = min(LY.seg_dist(q, a, b) for q in hall)
-    check(on <= det["glassT"] / 2 and nearest == k and 0.0 < f < 1.0 and door["width"] == LY.ENTRANCE_W
-          and jamb_gap >= det["set"] - LY.EPS and abs(floor_in - T.SKY.FLOOR_IN) <= LY.SET,
-          f"{key}: the door meets the facade cut: facet {k} of the envelope's order holds it (at {f:.3f} of its "
-          f"length, the nearest {nearest}), {on:.4f} off the facade's glass line, width {door['width']}, the jambs "
-          f"{jamb_gap:.3f} clear of the frame, the hall floor's edge {floor_in:.3f} in (FLOOR_IN {T.SKY.FLOOR_IN})")
-
-
 def rig_case(ctx, tower, site):
-    """A synthetic envelope across the terrace's walk and edge: the guard breaks round it, every feature keeps clear."""
-    plan, lay, mine, _ = _context(ctx, tower, site)
+    """A synthetic envelope across the ledge's walk and edge: the guard breaks round it, every feature keeps clear."""
+    _, _, mine, led, spots, _ = _context(ctx, tower, site)
     o0, o1 = TP.bands()[TP.BAND_GUARD]
-    chain = LY.Chain(TP._terrace_chain(plan, (o0 + o1) / 2))
+    chain = LY.Chain(TP.terrace_chain(led, (o0 + o1) / 2))
     p, _, t = chain.point(chain.length / 3)
     n = (t[1], -t[0])
     c = (p[0] - n[0] * TP.WALK_W / 2, p[1] - n[1] * TP.WALK_W / 2)
     side = TP.WALK_W
     env = TP._rect(c, t, n, -side / 2, side / 2, -side / 2, side / 2)
-    fake = dict(mine, **{DP.RIG: [dict(id="test.column", role="column", poly=env, z0=0.0, z1=TP.TERRACE_TOP)]})
-    keep = TP.keep_outs(plan, fake)
-    runs = TP.chain_runs(plan, (o0 + o1) / 2, keep, TP.GUARD_W / 2)
-    door = TP.door_spot(tower, plan, lay)
-    fe = TP.features(plan, door, keep, TP.glass_line(tower))
+    fake = dict(mine, **{DP.RIG: [dict(id="test.column", role="column", poly=env, z0=0.0, z1=TP.terrace_top(led))]})
+    keep = TP.keep_outs(led, fake)
+    runs = TP.rail_runs(led, keep)
+    fe = TP.features(led, spots, keep)
     feet = [poly for _, poly in TP.footprints(fe)] + fe[TP.BEDS]
     clear = all(DL.clearance(LY.ccw(f), LY.ccw(env)) >= TP.RIG_GAP - LY.SET for f in feet)
     run_clear = all(min(DL.clearance(LY.ccw(env), [q, q, q]) for q in run) >= TP.RIG_GAP - LY.SET for run in runs)
@@ -224,21 +205,20 @@ def rig_case(ctx, tower, site):
 
 def negatives(ctx, towers, rows, extra, site):
     tower = towers[0]
-    plan, lay, mine, st = _context(ctx, tower, site)
+    plan, lay, mine, led, spots, st = _context(ctx, tower, site)
     view = LY.View(_tables(rows, extra))
     model = view.model_named(T.M_GUARD, view.model_named(T.M_TERRACE, view.model_named(tower["key"], 0)))
     meta = rows.meta("test.slot", LY.GROUP, T.ROLE["guard"], tower["key"])
-    ends = plan["joint"][DP.TJ.J_TERRACE][DP.TJ.T_ENDS]
-    e = ends[0]
-    q = ((e[DP.TJ.E_INNER][0] + e[DP.TJ.E_OUTER][0]) / 2, (e[DP.TJ.E_INNER][1] + e[DP.TJ.E_OUTER][1]) / 2)
-    rows.box(q[0], q[1], TP.TERRACE_Z + 1, 1.0, 1.0, 1.0, finish=FINISH, meta=meta, model=model)
-    door = TP.door_spot(tower, plan, lay)
-    start, _ = TC._walk_points(plan, door)
+    e = led.ends[0]
+    nrm, _ = led.cut(0, 0.0)
+    q = ((e.inner[0] + e.outer[0]) / 2 - nrm[0], (e.inner[1] + e.outer[1]) / 2 - nrm[1])   # past end 0's ray
+    rows.box(q[0], q[1], led.z + 1, 1.0, 1.0, 1.0, finish=FINISH, meta=meta, model=model)
+    start, _ = TC._walk_points(led, spots[0])
     w0, w1 = TP.bands()[TP.BAND_WALK]
-    chain = LY.Chain(TP._terrace_chain(plan, (w0 + w1) / 2))
+    chain = LY.Chain(TP.terrace_chain(led, (w0 + w1) / 2))
     s = chain.nearest(start) + TP.TREE_STEP
     p, _, t = chain.point(s)
-    rows.box(p[0], p[1], TP.TERRACE_Z + 1, 2.0, TP.WALK_W, 2.0, math.degrees(math.atan2(t[1], t[0])),
+    rows.box(p[0], p[1], led.z + 1, 2.0, TP.WALK_W, 2.0, math.degrees(math.atan2(t[1], t[0])),
              finish=FINISH, meta=meta, model=model)
     column = mine[DP.RIG][0]
     cx = sum(x for x, _ in column["poly"]) / len(column["poly"])
@@ -247,9 +227,9 @@ def negatives(ctx, towers, rows, extra, site):
     got = TC.checks(ctx, LY.View(_tables(rows, extra)), _tables(rows, extra), tower, plan, lay, mine, st)
     key = tower["key"]
     caught = [any(not ok and key in msg and what in msg for ok, msg in got)
-              for what in ("end screen slots", "walk from the door to terrace end", "rig envelopes")]
-    check(all(caught), f"{key}: the checks catch a part in an end screen's slot, a block on the walk and a part in "
-                       f"a rig envelope ({caught})")
+              for what in ("past the ends' rays", "walk from door 1 to terrace end", "rig envelopes")]
+    check(all(caught), f"{key}: the checks catch a part past an end's ray, a block on the walk and a part in a rig "
+                       f"envelope ({caught})")
 
 
 def _tables(rows, extra):
@@ -264,16 +244,15 @@ def design_cases():
     site = DP.site_obstacles(ctx)
     view = LY.View(tables)
     for tower in towers:
-        plan, lay, mine, st = _context(ctx, tower, site)
+        plan, lay, mine, led, spots, st = _context(ctx, tower, site)
         for passed, msg in TC.checks(ctx, view, tables, tower, plan, lay, mine, st):
             check(passed, "terrace check: " + msg)
-        parts, stair = TC.terrace_parts(view, tower)
-        fe = TP.features(plan, TP.door_spot(tower, plan, lay), TP.keep_outs(plan, mine),
-                         TP.glass_line(tower))
-        check(True, f"INFO {tower['key']}: {len(parts)} terrace parts, {len(stair)} stair parts; "
-                    f"{len(fe[TP.TREES])} trees, {len(fe[TP.BENCHES])} benches, {len(fe[TP.BOLLARDS])} bollards, "
-                    f"{len(fe[TP.BEDS])} beds; the stair's foot at u {st['u_f']:.0f}, |v| {st['v_in']:.0f} on side "
-                    f"{st['side']}")
+        parts = TC.terrace_parts(view, tower)
+        fe = TP.features(led, spots, TP.keep_outs(led, mine))
+        check(True, f"INFO {tower['key']}: {len(parts)} terrace parts; {len(fe[TP.TREES])} trees, "
+                    f"{len(fe[TP.BENCHES])} benches, {len(fe[TP.BOLLARDS])} bollards, {len(fe[TP.BEDS])} beds; ends "
+                    f"{', '.join('%.3f' % DL.wrap(e.deg - led.bearing) for e in led.ends)} degrees off the bearing; the "
+                    f"stair's {st.layout.risers} risers a flight, its foot at {st.foot_at}")
     row_cases(ctx, towers, extra, site)
     rig_case(ctx, towers[0], site)
     _, rows2, extra2, _ = design_build(site_ctx())
@@ -284,8 +263,9 @@ def design_cases():
 
 def main():
     b = TP.bands()
-    check(b[TP.BAND_GUARD][1] == ST.TJ.TERRACE_OUT and b[TP.BAND_WALK][1] - b[TP.BAND_WALK][0] >= LY.CLEAR_PRIMARY,
-          f"answer 105's bands {b} make TERRACE_OUT {ST.TJ.TERRACE_OUT} with a primary walk")
+    check(b[TP.BAND_GUARD][1] == TP.LEDGE_W == KV.COLLAR_PROUD
+          and b[TP.BAND_WALK][1] - b[TP.BAND_WALK][0] >= LY.CLEAR_PRIMARY,
+          f"answer 105's bands {b} make the ledge's width (the collar's proud {KV.COLLAR_PROUD}) with a primary walk")
     joint_cases()
     design_cases()
     failed = results.count(False)

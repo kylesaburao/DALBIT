@@ -31,15 +31,19 @@ API
         {x (u -> plan x), cy} serves as lay (the design lobby's service lift shaft)
     door_leaves(rows, lay, u_mid, a0, a1, z_floor, door_h, door_kw, name=N_DOOR): one door's two leaves (LiftDoor, or
         name) and its LiftSeam (the bank's doors, and the design lobby's service lift door)
-    shaft_voids(lay, z_floor), front_clear(lay, z_floor): b3's clear volumes; lifts_row(lay, tower, z_floor, path)
+    shaft_voids(lay, z_floor), front_clear(lay, z_floor): b3's clear volumes; lifts_row(lay, tower, z_floor, path,
+        floor_key=None)
+    floor_storey(floor_key, z_floor) -> int: a landing's figure: Kit's storey for a floor Kit names one for
+        (KIT_STOREYS: the terrace's, TERRACE_STOREY), else storey(z_floor)
     check_doors, check_clear, check_wall (view, ...): b3's doors, voids, the clear floor and the bare lift wall
 
 The `Lifts` table (b3's fields; one row per tower and landing): Lifts[towerKey][floorKey] with floorKey "Lobby" (here),
-"Terrace" (a design tower's terrace hall at TERRACE_Z, storey 3: seoul_towers_terrace, answer 104) or "SkyFloor" (the
-sky floors), each through lift_lobby:
+"Terrace" (a design tower's terrace hall on the collar's top: seoul_towers_terrace) or "SkyFloor" (the sky floors),
+each through lift_lobby:
     z            the finished floor's z (studs above the street)
-    storey       the figure the ride counter runs to: storey(z), round(z * M_PER_STUD * Kit.Lifts.LOWER / ALTITUDE_M)
-                 (answer 67); the street lobby (z 0) is 1
+    storey       the figure the ride counter runs to (floor_storey): storey(z), round(z * M_PER_STUD *
+                 Kit.Lifts.LOWER / ALTITUDE_M) (answer 67), the street lobby (z 0) 1; the terrace's Kit's
+                 (Kit.Lifts.TowerFloors.Terrace.storey, the user's 5층 테라스 TERRACE, brief 60)
     path         the LiftLobby model's dotted path, always the full form from Workspace:
                  Workspace.DalbitSeoul.Towers.<Key>.<Floor model>.LiftLobby (the lobby's Workspace.DalbitSeoul.Towers.
                  <Key>.Lobby.LiftLobby; the sky's under its SkyFloor model)
@@ -71,6 +75,7 @@ import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
+import seoul_towers_terrace_names as TN  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
     CAR_SLAB, CORE_WALL, CP, D, DN, DOOR_H, DOWNLIGHT, DOWN_FACE, FIN_BLACKSTONE, FIN_CONCRETE, FIN_GLOW, FIN_HOOD,
     FIN_INVISIBLE, FIN_LIFT_DOOR, FIN_STAINLESS, FIN_WALNUT, GROUP, INTERIOR_LIFT_HALL, LIGHT_DOOR_SPOT, LOBBY_H,
@@ -111,6 +116,10 @@ LOWER_STOREY = int(kit_number(r'^\tLOWER = "(\d+)",', "Kit.Lifts.LOWER"))
 ALTITUDE_M = CP["ALTITUDE_M"]
 M_PER_STUD = CP["M_PER_STUD"]
 LOBBY_STOREY = 1               # the street lobby's figure (b3 shows it as L)
+# brief 60 (the user): the terrace's stop is 5층 테라스 TERRACE on all three towers, Kit's figure for it
+TERRACE_STOREY = int(kit_number(r"^Kit\.Lifts\.TowerFloors = \{\n(?:\t[^\n]*\n)*?\tTerrace = \{[^\n}]*\bstorey = (\d+)",
+                                "Kit.Lifts.TowerFloors.Terrace.storey"))
+KIT_STOREYS = {TN.FLOOR_TERRACE: TERRACE_STOREY}   # the floors whose figure Kit names, by floor key
 FRAMED = False                 # the doors open in the lift wall's plain reveal: no brass architrave (Kit.Lifts.Floors'
                                # framed), so b3's held strip runs tight round the opening on the wall's face
 
@@ -202,9 +211,14 @@ def storey(z_floor):
     return LOBBY_STOREY if z_floor <= 0 else round(z_floor * M_PER_STUD * LOWER_STOREY / ALTITUDE_M)
 
 
-def lifts_row(lay, tower, z_floor, path):
+def floor_storey(floor_key, z_floor):
+    """A landing's figure: Kit's for a floor it names one for (KIT_STOREYS), else answer 67's storey(z_floor)."""
+    return KIT_STOREYS[floor_key] if floor_key in KIT_STOREYS else storey(z_floor)
+
+
+def lifts_row(lay, tower, z_floor, path, floor_key=None):
     x = lay["faceX"]
-    return dict(z=z_floor, storey=storey(z_floor), path=path, faceX=x, inward=lay["s"],
+    return dict(z=z_floor, storey=floor_storey(floor_key, z_floor), path=path, faceX=x, inward=lay["s"],
                 door1Y=lay["cy"] + sum(lay["doors"][0]) / 2, pitch=LIFT_PITCH, doors=LIFTS, depth=SHAFT_D,
                 framed=FRAMED, bayWidth=(lay["v1"] - PANEL_D) - lay["doors"][-1][1], panelD=PANEL_D,
                 callPanel=dict(x=x, y=lay["cy"] + lay["call_v"], z=z_floor + CALL_Z),
@@ -322,7 +336,7 @@ def lift_lobby(rows, tower, z_floor, parent_model, *, ctx, ids, floor_key, z_bas
     _lift_hall(rows, lay, z_floor, kw)
     _shafts(rows, lay, z_floor, z_base, z_top, dict(kw, finish=FIN_CONCRETE, flags=S))
     path = PATH_SEP.join(model_path(rows, model))
-    return model, lifts_row(lay, tower, z_floor, path)
+    return model, lifts_row(lay, tower, z_floor, path, floor_key)
 
 
 def model_path(rows, model):
