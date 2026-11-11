@@ -94,7 +94,7 @@ test("the FILTER row has the six looks in the spec's order, each with words and 
 	local ids = PhotoExtrasRules.ordered(orders(M.Filters))
 	local words = {}
 	for _, id in ids do
-		table.insert(words, M.Filters[id].Text)
+		table.insert(words, M.Filters[id].Chip)
 	end
 	truthy(
 		table.concat(words, "|") == "FILM|NOIR|NEON NIGHT|WARM HANJI|CITY CYAN|SOFT GLOW",
@@ -108,7 +108,7 @@ test("the FRAME row has the four frames, each a name PhotoExtrasRules draws", fu
 	truthy(#ids == 4, "four frames")
 	for _, id in ids do
 		truthy(PhotoNames.Frame[id] == id, id .. " is a PhotoNames.Frame")
-		truthy(M.Frames[id].Text == string.upper(M.Frames[id].Text), id .. " text is upper case")
+		truthy(M.Frames[id].Chip == string.upper(M.Frames[id].Chip), id .. " text is upper case")
 		local parts = PhotoExtrasRules.frameParts(id, M, ASPECT)
 		truthy(#parts > 0, id .. " draws rectangles")
 	end
@@ -240,7 +240,7 @@ test("the names PhotoExtras reads are published: Attr keys in Kit, Look fields i
 	truthy(M.PassAttribute == "Pass_PhotoExtras", "the pass attribute the store sets")
 	truthy(M.StaffAttribute == Kit.Atmosphere.Staff.attribute, "staff count as holders")
 	for id, look in M.Filters do
-		truthy(look.Text ~= nil and look.Order ~= nil, id .. " has text and order")
+		truthy(look.Chip ~= nil and look.Order ~= nil, id .. " has text and order")
 		for field in look do
 			truthy(PhotoNames.Look[field] == field, id .. "." .. field .. " is a PhotoNames.Look field")
 		end
@@ -256,10 +256,10 @@ end)
 test("the extras' words are upper case with no middle dot", function()
 	local words = { M.PassText, M.FilterText, M.FrameText, M.StampText }
 	for _, e in M.Filters do
-		table.insert(words, e.Text)
+		table.insert(words, e.Chip)
 	end
 	for _, e in M.Frames do
-		table.insert(words, e.Text)
+		table.insert(words, e.Chip)
 	end
 	for _, w in words do
 		truthy(w == string.upper(w), w .. " is upper case")

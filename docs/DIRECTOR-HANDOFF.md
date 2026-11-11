@@ -4,7 +4,7 @@
 
 **Places and serves (on; the director owns them; compaction keeps them on).**
 - MOONLIGHT: Rojo 34872 from the main checkout, plus the main auto-pull loop.
-- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Each checkout is detached at main 4f0eed60 (TestPlace3 at b3-60-needle-rebased 3680a18f and TestPlace2 at b2-60-kit 1d5c014c, for the kit's finishes) and serves an
+- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Checkouts: TestPlace at b1-60-gustbuild 2ad41b08, TestPlace2 at b2-60-kit 1d5c014c, TestPlace3 at b3-60-needle-rebased 2975f607 (each for the kit's finishes); each and serves an
   untracked `testplace.project.json`.
 - All four places are open and connected (the user restarted MOONLIGHT, TestPlace and TestPlace3 after they dropped out
   of Studio).
@@ -16,21 +16,28 @@
 roof mouth and the bronze tie. Seoul sections read f85c90af14d0; the place totals 396,402 parts.
 
 **Brief 60, the three towers' redesign** (`docs/prompts/60-tower-redesign.md`; read it in full, including "Expedited"
-and "Corrections and later answers").
-- **Form:** accepted massing option A at the middle-ground width.
-  - GUST: the pinwheel.
-  - NEEDLE: the obelisk with buttresses, pagoda tiers and the pagoda crown with a bronze finial.
-  - SKY GATE: the gate.
-- **Korean layer:** eave corners, gongpo brackets, lattice screens, and red seals.
-- **Palette** (the user's Blade Runner 2049 direction): near-black slate, warm white hanji slot glow, cold cyan show
-  edges, hot neon red seals.
-- **Fit:** the collar meets the drum, its top at 67, with the terrace on it; GUST's junction is MOONLIGHT's full storey,
-  1,988 to 2,080; the sky floors are empty shells.
-- **Order:** the shared kit is split three ways (b2 owns its API and merges), then the sample bay for the user's
-  acceptance, then the towers in parallel; b1 and b3 may build in their test places from the kit branch.
-- **Documents:**
-  - the method: `docs/ops/massing.md`;
-  - the kit contract: `docs/detail-notes/60-towers/kit.md` on branch b2-60-kit (2aba2d14).
+and "Corrections and later answers", which supersede the items above them).
+- **Form:** the accepted massing is the base look; the build is the massing plus more detail, checked at 1/10 from the
+  K cameras (massing tower and real copy swapped in place).
+- **Palette:** "Future Korean first": pale granite piers, marble plinth, limestone fins, dark giwa-gunmetal bands and
+  eaves (the user chose them from a swatch), dark bronze joinery, smoked glass, hanji glow, cyan lines, hot red seals;
+  no wood. Seals read left to right. GUST's ribbed face kept.
+- **GUST's junction:** one structural unit with block 4 from 1,988, alternate piers through, MOONLIGHT's own facade
+  re-made for GUST in the openings.
+- **Order now (the user: "get the builder rebuild in moonlight then worry about minor details after"):** the train on
+  b2's branch, one regeneration, rehearsal in TestPlace2, one Play, then turns a to g back to back (District, Site,
+  Below, Stadium, Towers, Roof, Production). The deployment pack is `docs/detail-notes/60-towers/deploy.md` on the
+  train branch (b2 drafting). Train blockers: the open cut for doors and the joint passage (b1), the core integration
+  (b2), the roof re-landing (moved to b3), GUST's inline junction (b1).
+- **Second pass, after the towers are live:** junction polish and the X screens, the three grand lobbies
+  (`docs/detail-notes/60-towers/lobbies/`, about a dozen user questions), lifts at any heading, look fixes; it reruns
+  only the turns whose roots it touches.
+
+**Builder replacements in progress (2026-11-10, the user flagged b2 at 750k, b3 at 609k, b1 at 496k tokens):** the
+overlapped trial (docs/builders/README.md). Old builders wind down and write docs/builders/b1-gust.md, b2-towers.md,
+b3-needle.md; replacements ramp up read-only: b1 a2c7f2db229a489bc, b2 a31ecfe3e59434cc2, b3 a2085a2e8ebb0746a. On each
+old builder's final report, tell its replacement to re-read the file at that sha and take over, and give the others the
+new ids. The old ids below are never resumed after that.
 
 **Builders (fresh, started for brief 60).** They are not registered by name; the names b1, b2 and b3 point to the old,
 stopped builders. Always message by id; they reach me at "main".
