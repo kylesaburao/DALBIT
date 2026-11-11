@@ -671,3 +671,12 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
       fix;
     - the loop ends for an area when a re-review finds no High or Medium bug, or after 4 rounds per area. Whatever
       is open then goes to the user. Builder reports come only at landings (item 138).
+144. **Preparation for item 140** (the user, 2026-11-11: "And do the preparation work to support ECLIPSE and
+    HANMADANG"). Before the design round, an Opus designer prepares it from the code, with no build:
+    - a map of what exists: ECLIPSE's and HANMADANG's booths and decks in the Plan, the NPC DJ rosters and hand-over
+      points, how saved shows are chosen, timed and played per track, and what DalbitMix assumes is the hall;
+    - the seams a player DJ needs at each venue, and what in DalbitMix must become per-venue;
+    - the light-through-a-mix options from item 140, each costed against the show runtime and the movement-data
+      procedure (docs/detail-notes/45-precomputed-shows/README.md), with a recommendation;
+    - the design questions for the user, each with a recommended answer, and the points to settle with director-1.
+    Written to `docs/detail-notes/61/venue-dj-prep.md`. The director then runs the design round.
