@@ -23,6 +23,8 @@ const BUNDLED: &str = "b/tests/bundled.luau";
 const TINY: &str = "c/tests/tiny.py";
 const PROOF: &str = "d/tests/proof.sh";
 const LOCK_TEST: &str = "e/tests/lock_test.py";
+/// Names land.sh, as the dashboard's process view does.
+const NAMES_LAND: &str = "f/tests/names_land.py";
 const DASH_SERVER: &str = "tools/dash/server.py";
 const DASH_PAGE: &str = "tools/dash/index.html";
 const DASH_TEST: &str = "tools/dash/tests/test_server.py";
@@ -32,7 +34,7 @@ fn files() -> BTreeMap<String, String> {
     [
         (HOLD, "import json\n"),
         (MACHINE_LOCK, "import fcntl\n"),
-        (LAND, "echo land\n"),
+        (LAND, "luau studio/a/Leaf.luau\n"),
         (PLACES, "echo places\n"),
         (
             "studio/gates/tests/hold_test.py",
@@ -51,6 +53,7 @@ fn files() -> BTreeMap<String, String> {
         ("studio/c/tests/tiny.py", "print(3)\n"),
         ("studio/d/tests/proof.sh", "echo proof\n"),
         ("studio/e/tests/lock_test.py", "import machine_lock\n"),
+        ("studio/f/tests/names_land.py", "LAND = \"tools/land.sh\"\n"),
         (DASH_SERVER, "import json\n"),
         (DASH_PAGE, "<html></html>\n"),
         (DASH_TEST, "import server\n"),
@@ -73,6 +76,7 @@ fn suites() -> Vec<(String, String)> {
         (TINY, "python3 studio/c/tests/tiny.py".to_owned()),
         (PROOF, "sh studio/d/tests/proof.sh".to_owned()),
         (LOCK_TEST, "python3 studio/e/tests/lock_test.py".to_owned()),
+        (NAMES_LAND, "python3 studio/f/tests/names_land.py".to_owned()),
         (HOLD_TEST, "python3 studio/gates/tests/hold_test.py".to_owned()),
         (SEOUL, "python3 studio/s/tests/seoul_x_test.py".to_owned()),
         (DASH_TEST, format!("python3 {DASH_TEST}")),
@@ -159,9 +163,11 @@ fn land_sh_and_machine_lock_no_longer_ask_for_the_full_suite() {
         "machine_lock.py is still shared infrastructure"
     );
     let result = analysis(&[LAND]);
+    let mut want = smoke();
+    want.insert(NAMES_LAND.to_owned(), Tier::Closure);
     assert!(
-        picks(&result) == smoke() && result.unread.is_empty() && result.full.is_empty(),
-        "land.sh, which no suite reads, asks for the full suite: {:?}",
+        picks(&result) == want && result.unread.is_empty() && result.full.is_empty(),
+        "land.sh asks for the full suite, or misses the test that names it: {:?}",
         report_lines(&result)
     );
     let result = analysis(&[MACHINE_LOCK]);
@@ -210,7 +216,8 @@ fn a_smoke_suite_already_listed_keeps_its_own_tier_and_no_smoke_comes_without_a_
     let lines = report_lines(&result);
     assert!(
         picks(&result) == BTreeMap::from([(BIG.to_owned(), Tier::Closure)]) && !lines[1].contains("smoke"),
-        "a plain change gets a smoke run or a smoke count: {lines:?}"
+        "a plain change gets a smoke run or a smoke count, or a suite that names land.sh reads what land.sh names: \
+         {lines:?}"
     );
 }
 

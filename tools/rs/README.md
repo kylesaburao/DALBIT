@@ -499,7 +499,8 @@ read runs all of them. The process scripts (`PROCESS_SCRIPTS`, `PROCESS_CRATES`:
 `tools/director/places.sh`, `studio/gates/machine_lock.py`, `studio/gates/hold.py`, run_suites and which_suites with
 their wrappers and crates) never ask for the full suite: a change lists their own tests (the suites whose test file
 reads one directly) and the smoke run (`process`): per runner kind (plain `luau`, `luau_bundle`, `python3`) the suite
-with the fewest closure files, on the `smoke` tier, which the counts line shows only when it lists one. `analyze` is
+with the fewest closure files, on the `smoke` tier, which the counts line shows only when it lists one. A process
+script counts as read but isn't walked (its reads are the tools it drives). `analyze` is
 the pure core, on a `Tree` whose texts, bytes and real
 paths come from a `Source` (the disk, or a test's fixture). Its output was byte-identical to the Python tool it
 replaced on the parity corpus, and the `py` module keeps the CPython 3.9 behaviour that output is defined by:
