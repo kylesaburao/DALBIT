@@ -188,6 +188,10 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Deployment calls** (b2's pack, docs/detail-notes/60-towers/deploy.md; the director's calls): no Play in MOONLIGHT
   between turns, only each turn's console check and gates; the one Play is the rehearsal's in TestPlace2. Turn e may
   fall back to a whole-root swap folding in turn g if the chunked swap fails.
+- **No rehearsal; the Play runs in MOONLIGHT** (the user, asked whether a rehearsal is required: "Drop it, Play in
+  MOONLIGHT"). Once the plan checks and the gate pass, turns a to g run straight in MOONLIGHT, each with its sibling
+  build, expected-diff check, swap and backup; the one Play (a fresh Sonnet playtest, deploy.md's checklist) runs in
+  MOONLIGHT after turn g, and the backups stay until it passes. This replaces the TestPlace2 rehearsal below.
 - **Ship on essentials** (the user: "a lot of time is being spent on random test failures and not a lot on progress",
   then "Ship on essentials"). This delivery deploys once these pass: the one regeneration, the plan checks
   (seoul_plan --check, district_plan's checks, numerics --check), the code-quality gate, the TestPlace2 rehearsal build
@@ -205,6 +209,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
     rule), so the glass reads as stacked windows with floors behind, and at night the hanji glow goes window by window
     (most lit, some dark) instead of a whole slot. The director brings a 1/10 and a close capture of one face with the
     lines, with the part cost per tower against the room left, before it is built on all three.
+  - **Second pass, from GUST's rebuild on the thin eaves** (b1's F3, the director's list): where a band sits at a step
+    under a turned block (block 3 under the junction), the upturned eave reads as a thin lip with an open dark trough
+    between it and the block above. b2 found it on every band and roof stone, so it is fixed before the train's
+    Towers turn instead (the band's top closes to the wall through the lift). The junction openings read as flat warm
+    panels by day (the glow behind the X dominates); MOONLIGHT's bays replace that infill.
   - **Second pass: lifts at any heading** (the user: "This is a weird constraint for the lift system to have?"). The
     tower lift rows inherited MOONLIGHT's lift geometry, which only lays a bank along a plan-x wall; the train keeps each
     tower's core square to the grid (the lift rows now refuse a bank with an error instead of dropping it). The second
