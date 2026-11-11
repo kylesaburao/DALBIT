@@ -31,7 +31,7 @@ train at the step it names, before turn a. The turn e fallback is my call, for t
 
 1. The Rojo folder check (`docs/ops/rojo.md` "Rojo quirks") on `origin/main..b2-60-train` prints nothing.
 2. `cd studio/context && python3 context_plan.py ContextPlan.luau` writes ContextPlan, with the Bamboo Prism's slot
-   ESE-mid moved to centre (910, -880).
+   ESE-mid moved to centre (870, -920).
 3. `python3 studio/context/seoul_plan.py` writes every SeoulPlan page (Site, Stadium, Production, Towers, Below, Roof),
    plus `DalbitShared/SeoulShowPlan.luau` and SeoulNames. It must end ALL PASS.
 4. `python3 studio/context/district_plan.py studio/context/DistrictPlan.luau` writes DistrictPlan and must end
