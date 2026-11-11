@@ -165,6 +165,9 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 "Delegate; keep your own context lean" above. You keep: decisions, questions to the
 director and commits. One writer at a time to the place, `render_plan.py`,
 the README and the Build modules; read-only subagents may run in parallel.
+Parallel implementers branch from a landed skeleton that already holds the shared types, ids, constants' one home and
+numeric helpers; one that needs a new shared helper asks you instead of writing its own (b5, 2026-11-11: five branches
+made three copies of each).
 
 ## The loop
 

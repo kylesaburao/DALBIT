@@ -112,7 +112,7 @@ Also queued (2026-11-11, from today's landing jam; for b4, in Rust): **landings 
 that fails on the branch also runs (or is read from mjob's cached result) on the branch's origin/main base; failing on
 both, it is main's known red and doesn't stop the landing (it's listed); failing only on the branch, it stops. Until it
 exists, branches whose listed suites are red on main come to the director to land by hand.
-Also queued (the user, 2026-11-11, after brief 60): **narrower test selection**: which_suites.py reads which Kit
+Also queued (the user, 2026-11-11, after brief 60): **narrower test selection**: which_suites (now Rust, `tools/rs/bin/which_suites`) reads which Kit
 section (and which plan page) a change touches, so a Kit.Sound edit runs the sound and club suites, not seoul_plan_check
 (a one-line MusicDj change ran the whole Seoul plan suite); and **the computed-result cache** (`docs/ops/rules.md`
 "Computed-result cache", rule written): a `cache/` helper keyed by input fingerprints, written atomically with the old
