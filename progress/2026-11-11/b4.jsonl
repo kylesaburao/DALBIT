@@ -65,3 +65,7 @@
 {"id":"b4:65","writer":"b4","seq":65,"t":"2026-11-11T23:31:42.706Z","task":"land:b4-62-kitnarrow","kind":"done","result":"pass","sha":"5ed8bb0ae"}
 {"id":"b4:66","writer":"b4","seq":66,"t":"2026-11-11T23:31:42.722Z","task":"b4:kit-narrowing2","kind":"done","result":"pass","sha":"5ed8bb0ae"}
 {"id":"b4:67","writer":"b4","seq":67,"t":"2026-11-11T23:31:59.887Z","task":"b4:process-narrowing","kind":"start","owner":"b4","title":"which_suites: process scripts and tools/dash to their own suites","expect_s":5400,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":11851}
+{"id":"b4:68","writer":"b4","seq":68,"t":"2026-11-11T23:32:26.241Z","task":"b4:freshness-sections","kind":"step","stage":"premise check: Kit already per-read narrowed; red cause luau_bundle.py","n":2,"total":3}
+{"id":"b4:69","writer":"b4","seq":69,"t":"2026-11-11T23:32:47.559Z","task":"b4:freshness-sections","kind":"step","stage":"report written; no build (premise wrong)","n":3,"total":3}
+{"id":"b4:70","writer":"b4","seq":70,"t":"2026-11-11T23:32:49.768Z","task":"b4:freshness-sections","kind":"done","result":"pass"}
+{"id":"b4:71","writer":"b4","seq":71,"t":"2026-11-11T23:32:50.822Z","task":"b4:brief63-dash-status","kind":"step","stage":"code","n":2,"total":4}
