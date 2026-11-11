@@ -57,6 +57,14 @@
 --   FoodBus.visit(key)              -- an NPC server's finished GrillFor job at that grill (TABLESIDE GRILL): FoodGrill.visit turns the
 --                                   -- neglected pieces and takes the done ones to the plates; the pieces taken. Life calls it just before
 --                                   -- JobDone fires, only when the taker is an NPC server (a player's visit is the player's own acts)
+--   FoodBus.grillSeam               -- the grill's side of a staff player's GRILL FOR GUESTS visit (DalbitTableside.Tableside reads it at
+--                                   -- each call; nil until the food runtime fills it): now() (the grill's clock), load(key) (pieces on
+--                                   -- the grill, MeatPlates), pieces(key) (the grill's records), hasDiner(key), plated(key) (a diner's
+--                                   -- plate to take onto), requested(key) (a diner's REQUEST GRILL is open), ensureJob(key) (the GrillFor
+--                                   -- job is open at the table, posted at player priority when it is not), reach(character, key)
+--                                   -- (Tables.staffReach), turn(key, id, actor) (a staff turn, the actor's credit kept), take(key, id) (a
+--                                   -- done piece onto a diner's plate, the requester's first, credited as the Grill remote's take is),
+--                                   -- onCleared(fn) -> unsubscribe (fn(key) when a sitting ends)
 --   FoodBus.keyOf(seat)             -- the grill key a Seat belongs to, or nil (grills only)
 --   FoodBus.placeOf(seat)           -- the key and menu place of a Seat's table: a grill's key and its tablet's Place, or
 --                                   -- a TabletPlace's Key and Place; nil, nil elsewhere (Life's NPC parties order by it)
@@ -107,6 +115,20 @@
 -- first (Life). FoodBus.route(floor, npc, from, to) is that ask: fn's waypoints and hops (a table, else nil), or nil (no
 -- route, nil, an empty list or an error, warned)
 -- Mirror of studio/npc/FoodBus.luau in the project folder.
+export type GrillSeam = {
+	now: () -> number,
+	load: (key: string) -> (number, number),
+	pieces: (key: string) -> { any },
+	hasDiner: (key: string) -> boolean,
+	plated: (key: string) -> boolean,
+	requested: (key: string) -> boolean,
+	ensureJob: (key: string) -> boolean,
+	reach: (character: Instance, key: string) -> boolean,
+	turn: (key: string, id: number, actor: number) -> any?,
+	take: (key: string, id: number) -> any?,
+	onCleared: (fn: (key: string) -> ()) -> () -> (),
+}
+
 local FoodBus = {}
 
 FoodBus.giftRule = nil :: ((from: any, key: string, itemKey: string) -> (boolean, string?))?
@@ -165,6 +187,7 @@ FoodBus.placeOf = nil :: ((seat: any) -> (string?, string?))?
 FoodBus.hasFood = nil :: ((key: string) -> boolean)?
 FoodBus.npcGrill = nil :: ((key: string, rng: any) -> { any })?
 FoodBus.help = nil :: ((key: string) -> any?)?
+FoodBus.grillSeam = nil :: GrillSeam?
 FoodBus.visit = nil :: ((key: string) -> number)?
 FoodBus.dropJob = nil :: ((kind: string, key: string, spotId: string?) -> ())?
 FoodBus.postJob = nil :: ((kind: string, key: string, spotId: string?, opts: { priority: number? }?) -> number?)?
