@@ -46,7 +46,11 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      about 20% of a core). While the managing director has announced a deploy regeneration, no session starts a landing or
      suite run that includes `seoul_plan_check` or `prepared_freshness`, nor a full plan run; single-module suites,
      docs and Studio work go on. The director announces the end.
-  4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids.
+  4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids. **A stop takes the whole tree** (2026-11-11: TERM to
+     two landings and a suite run left their `seoul_plan_check` pool workers running as orphans beside a delivery
+     regeneration): `land.sh`, `run_suites.py` and `seoul_plan_check.py` trap TERM and INT, end their own process group
+     (every suite and pool worker), and exit; until b4's fix lands, a stopped run is checked with `ps` for orphans
+     (parent pid 1) and those go to the director.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
      full suite three times as other merges landed: "Merge if no shared files"). If main moved after the candidate's
