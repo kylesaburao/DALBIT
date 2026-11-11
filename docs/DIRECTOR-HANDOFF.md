@@ -64,8 +64,19 @@ reference image). Answers so far:
      the slot (pier, deep glass, recessed lattice, lattice screen), the seal, the buttress fin, the crown pieces and their
      Kit values.
   2. Then one builder per tower builds in parallel, each in its own test place.
-- Open: the NEEDLE crown pick; then a massing round with eaves, pagoda tiers and seals; then the remaining questions (the
-  MOONLIGHT floor reserve, the skin and the stadium joint) and the brief.
+- Fit and skin (the user, 2026-11-10):
+  - MOONLIGHT reserve: GUST, at a block joint moved to about 2,000 studs; a double-height junction built as a shell
+    only;
+  - joint: a visible stone collar round each tower's base, up to the drum's top band (about 130), with eave corners;
+  - show light: the eave and chamfer edges play with the show; the band warm lines and lattice screens stay steady;
+  - interiors: redesigned in a follow-on phase; this brief keeps the lobbies and lifts working, refitted;
+  - NEEDLE's crown: C2 as a pagoda top (its tiers become roof stones), under a short, thick bronze finial;
+  - slots: tall vertical slots between thick stone piers;
+  - glass: about a third of each face, set 8 studs deep;
+  - night: most lattice screens glow warm;
+  - stone: one shade deeper than the stadium's (a palette change, the user's yes).
+- Open: b1's massing round K (eaves, pagoda tiers, seals, collar, GUST junction); the lattice pattern and the bracket
+  questions; then the brief, the shared tower kit, and the towers in parallel.
 
 Next: b1 builds two massing options per tower in TestPlace (scratch, no repo change), and b2 captures today's towers from
 the reference's viewpoint. I check both before they go to the user. Then a brief, once the user asks.
