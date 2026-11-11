@@ -48,11 +48,11 @@ The tower (the user's numbers, brief 60 item 8)
   (sky_z).
 
 The palette (brief 60 "The layered material palette"): each piece writes its values role. The collar's stone is
-PLINTH (the collar's own role) with SKY GATE's accent metal (V.accent_metal) on its eave's lip, the piers STONE
-through the skin, the pilaster FIN, the bands carry the accent metal, the caps STONE on tops and SOFFIT under the
-lintel, the seal's frame the accent metal. The legs' and lintel's piers are STONE where FIN is the design: the skin on
-this base takes no pier finish, and add() prints PIER_FIN_NOTE saying so. The skin spans from V.grade_z(SKY GATE) up
-are graded; every skin uses one joint pitch, V.joint_pitch of the tower's joint parts at V.JOINT_PITCH.
+PLINTH (the collar's own role) with SKY GATE's accent metal (V.accent_metal) on its eave's lip, the piers through the
+skin STONE on blocks 0 and 1 and FIN on the legs and the lintel (FIN_PIERED, the skin's pier_finish), the pilaster
+FIN, the bands carry the accent metal, the caps STONE on tops and SOFFIT under the lintel, the seal's frame the accent
+metal. The skin spans from V.grade_z(SKY GATE) up are graded (their reveals the skin's graded finish); every skin uses
+one joint pitch, V.joint_pitch of the tower's joint parts at V.JOINT_PITCH.
 
 API
     KEY: the tower key. RUN_COUNTS: {role: lines} add() returns, per seoul_towers_kit's contract.
@@ -179,8 +179,7 @@ LEGS = (BLOCK_LEG_ARRIVAL, BLOCK_LEG_FAR)
 ON_CAP = (BLOCK_SLAB,) + LEGS    # the blocks standing on a cap (block 0's step, the sill): their skins start on it
 BANDED = (BLOCK_BASE, BLOCK_SLAB, BLOCK_LINTEL)   # the blocks with a band on their top (module docstring "Bands")
 FOOT_BANDED = (BLOCK_LINTEL,)    # the blocks with a band on their foot, its top BAND_H up (the lintel's, over the legs)
-PIER_FIN_NOTE = ("NOTE seoul_tower_skygate: the skin takes no pier finish on this base, so the legs' and lintel's "
-                 "piers build in %s, not %s" % (V.STONE, V.FIN))
+FIN_PIERED = LEGS + (BLOCK_LINTEL,)  # the blocks whose skin's piers are FIN (module docstring "The palette")
 PARTS_META = SR.FIELDS[SR.KEY_PARTS].index("meta")          # seoul_rows' Parts column naming a part's Meta row
 META_COMPONENT = SR.FIELDS[SR.KEY_META].index("component")  # seoul_rows' Meta column naming its component
 TOWER_KEY_COL, TOWER_GALLERY_COL = 0, 7                     # seoul_towers_values.TOWERS columns: key, gallery
@@ -582,7 +581,9 @@ def skin_spans(ts: SP.TowerSpec) -> list[Tuple[int, float, float]]:
 def _skin(sink: SK.Sink, ts: SP.TowerSpec, i: int, face: F.Face, z0: float, z1: float,
           pitch: float) -> SN.SkinOut:
     cuts = FQ.cuts_on(ts, i, face.index, z0, z1) if face.kind == F.FACE_MAIN else ()
-    return SN.skin(sink, face, z0, z1, pattern=ts.pattern, joint_pitch=pitch, graded=z0 >= GRADE_Z, cuts=cuts)
+    finish = V.FIN if i in FIN_PIERED else V.STONE
+    return SN.skin(sink, face, z0, z1, pattern=ts.pattern, joint_pitch=pitch, graded=z0 >= GRADE_Z, cuts=cuts,
+                   pier_finish=finish)
 
 
 def joints_at_base(ts: SP.TowerSpec) -> int:
@@ -646,7 +647,6 @@ def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> AddOut
     ts = _spec_of(ctx, st)
     sink = SK.Sink(rows, ids, parent_model, KEY, stream)
     _collar(sink, ctx, st)
-    print(PIER_FIN_NOTE)
     piers, chamfers = _skins(sink, ts)
     eaves: list[Line] = []
     for z in ts.bands:
