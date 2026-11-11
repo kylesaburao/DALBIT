@@ -12,7 +12,8 @@
 --                                     hand is noted); a Cook or Mix finish for a player diner stamps the payload once
 --   team.delivered(tray)              FoodBus.Delivered's tray: settles its ticket's chain, the diner (the tray's owner, when a
 --                                     Player) last; each player paid has the grant id team:<server>:<ticket>
--- Types: Ctx, Team. Offline tests: the chain book's (tests/team.luau).
+--   team.left(userId)                 the player left: their TEAM Gap entry is dropped (Work.server calls it on PlayerRemoving)
+-- The Gap starts only when grantPlay returned true (TeamRules.paid). Types: Ctx, Team. Offline tests: the chain book's (tests/team.luau).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -31,6 +32,7 @@ export type Ticket = { id: number, owner: unknown?, isPlayer: boolean?, payload:
 export type Team = {
 	hand: (player: Player, ticket: Ticket?, verb: string) -> (),
 	delivered: (tray: unknown) -> (),
+	left: (userId: number) -> (),
 }
 
 local WorkTeam = {}
@@ -76,10 +78,17 @@ function WorkTeam.new(ctx: Ctx): Team
 		local diner = playerOf(t.owner)
 		for _, userId in book.settle(ticket, if diner ~= nil then diner.UserId else nil, ctx.now()) do
 			local player = Players:GetPlayerByUserId(userId)
-			if player ~= nil then
-				ctx.api.grantPlay(player, string.format(GRANT, ctx.server, ticket), ctx.cfg.Moon, ctx.cfg.Word)
+			if player == nil then
+				continue -- left before the pay: their Gap is not started
+			end
+			if ctx.api.grantPlay(player, string.format(GRANT, ctx.server, ticket), ctx.cfg.Moon, ctx.cfg.Word) then
+				book.paid(userId, ctx.now())
 			end
 		end
+	end
+
+	function team.left(userId: number)
+		book.leave(userId)
 	end
 
 	return table.freeze(team)

@@ -10,7 +10,7 @@
 --   roles.ranksOf(v) -> { [role]: Rank } each ladder's { shifts, rank, nextAt } (ProfileApi.read's ranks)
 --   roles.start(s)                       the shift event hooked: JOB and SHIFT pay, the rank-up grants; s: Start below
 --   roles.handle(s, player, kind, arg)   one shift event of a Player (start's connection calls it; the tests do)
---   roles.unlock(player, state, key)     the UnlockRole request: spends the lock's MOON through grant (a refusal is warned,
+--   roles.unlock(player, state, key, staff)  the UnlockRole request (refused for STAFF, who work every role): spends the lock's MOON through grant (a refusal is warned,
 --                                        once per reason; too little MOON toasts Kit.Profile.RefusedToast)
 -- Pay is the profile's rules' (Kit.Profile.Earn Job and Shift, multiplied as play; FirstShift's lower bar for the first
 -- shift ever saved). A rank-up grants Kit.Profile.Ranks.UpMoon once ever (ProfileApi.grantFixed, never multiplied, its id
@@ -22,16 +22,37 @@ local ProfileApi = require("./ProfileApi")
 local ProfileKinds = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds")
 local ProfileLocks = require("../../ReplicatedStorage/DalbitProfile/ProfileLocks")
 local ProfileRanks = require("../../ReplicatedStorage/DalbitProfile/ProfileRanks")
+local ProfileShift = require("../../ReplicatedStorage/DalbitProfile/ProfileShift")
 local ProfileState = require("./ProfileState")
 local Scope = require("../../ReplicatedStorage/DalbitShared/Scope")
 local WorkNames = require("../../ReplicatedStorage/DalbitWork/WorkNames")
 
 local ProfileRoles = {}
 
+export type Rules = {
+	view: (session: any, R: Resolved) -> any,
+	clockIn: (session: any, role: string, now: number) -> (boolean, any?),
+	job: (session: any, ev: any, now: number, R: Resolved) -> (boolean, any),
+	clockOut: (session: any, now: number, R: Resolved) -> (boolean, any),
+	record: (session: any, kind: string, fields: { [string]: any }, id: string?) -> (boolean, any),
+}
+export type Resolved = { [string]: any } -- ProfileRules.new's resolved values
+export type RanksConfig = {
+	Roles: { string },
+	Steps: { ProfileRanks.Step },
+	Piping: { [string]: string },
+	UpMoon: number,
+	UpWord: string,
+}
+export type Config = {
+	Ranks: RanksConfig,
+	RoleLocks: ProfileLocks.Config,
+	RefusedToast: string,
+}
 export type Deps = {
-	K: any, -- Kit.Profile
-	Rules: any,
-	R: any,
+	K: Config, -- Kit.Profile
+	Rules: Rules,
+	R: Resolved,
 	roster: { string }, -- the roster roles, in order
 	now: () -> number,
 	say: (key: string, message: string) -> (),
@@ -50,13 +71,19 @@ export type Roles = {
 	ranksOf: (v: any) -> { [string]: ProfileRanks.Rank },
 	start: (s: Start) -> (),
 	handle: (s: Start, player: Player, kind: unknown, arg: unknown) -> (),
-	unlock: (player: Player, s: ProfileState.State, key: string) -> boolean,
+	unlock: (player: Player, s: ProfileState.State, key: string, staff: boolean) -> boolean,
 }
 
 local Shift = WorkNames.ShiftEvent
 local Kind = ProfileKinds.Kind
 -- the reasons a clock-out pays nothing that are the rules working (a short or jobless shift), never worth a warning
-local QUIET = table.freeze({ short = true, jobs = true, [ProfileLocks.Why.Owned] = true })
+local QUIET = table.freeze({
+	[ProfileShift.Why.Short] = true,
+	[ProfileShift.Why.Jobs] = true,
+	[ProfileLocks.Why.Owned] = true,
+})
+-- the reason an UnlockRole of a STAFF member is refused: they work every role already
+ProfileRoles.Why = table.freeze({ Staff = "staff" })
 
 function ProfileRoles.new(d: Deps): Roles
 	local Rules, R, K = d.Rules, d.R, d.K
@@ -94,7 +121,9 @@ function ProfileRoles.new(d: Deps): Roles
 			return
 		end
 		local id = role .. ":" .. rank
-		ProfileApi.grantFixed(player, id, K.Ranks.UpMoon, K.Ranks.UpWord)
+		if not ProfileApi.grantFixed(player, id, K.Ranks.UpMoon, K.Ranks.UpWord) then
+			return -- refused or counted already: the rank-up is not announced
+		end
 		ProfileApi.granted:Fire(player, { kind = Kind.Rank, points = 0, id = id, role = role, rank = rank })
 	end
 
@@ -161,7 +190,11 @@ function ProfileRoles.new(d: Deps): Roles
 		end)
 	end
 
-	function roles.unlock(player: Player, s: ProfileState.State, key: string): boolean
+	function roles.unlock(player: Player, s: ProfileState.State, key: string, staff: boolean): boolean
+		if staff then
+			refused("UnlockRole", player, ProfileRoles.Why.Staff)
+			return false
+		end
 		if started == nil then
 			d.say(
 				"unlock:start",

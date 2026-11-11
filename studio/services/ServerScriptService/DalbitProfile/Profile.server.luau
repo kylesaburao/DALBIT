@@ -716,7 +716,7 @@ scope:add(request.OnServerEvent:Connect(function(player, action, a, b, c)
 			end
 		end
 	elseif name == ACTION.UnlockRole and type(a) == "string" then
-		roles.unlock(player, s, a)
+		roles.unlock(player, s, a, isStaff(player))
 	elseif name == ACTION.BuyRobux and type(a) == "string" and type(b) == "string" and isUserId(c) then
 		local ok, reason = robux.buy(player.UserId, a, b, c)
 		if not ok then

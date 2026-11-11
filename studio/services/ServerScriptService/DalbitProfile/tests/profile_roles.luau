@@ -81,11 +81,12 @@ local R = ProfileRules.new(
 
 -- the profile API, bound to a recorder of the grants a rank-up makes
 local fixed: { { id: string, points: number, word: string } } = {}
+local fixedResult = true -- what the stub's grantFixed answers
 local rankEvents: { any } = {}
 ProfileApi.bind({
 	grantFixed = function(_p: Player, id: string, points: number, word: string): boolean
 		table.insert(fixed, { id = id, points = points, word = word })
-		return true
+		return fixedResult
 	end,
 	grantPlay = function(): boolean
 		return true
@@ -112,7 +113,7 @@ end)
 local clock = 1000000
 local said: { string } = {}
 local roles = ProfileRoles.new({
-	K = K,
+	K = K :: ProfileRoles.Config,
 	Rules = ProfileRules,
 	R = R,
 	roster = { "Host", "Server", "Dj" },
@@ -231,16 +232,33 @@ test(
 	"UnlockRole spends the MOON and opens the lock; too little MOON toasts NOT ENOUGH MOON and records nothing",
 	function()
 		local entries = #state.session.ledger.entries
-		eq(roles.unlock(player, state, "Dj"), false, "short of 2,500")
+		eq(roles.unlock(player, state, "Dj", false), false, "short of 2,500")
 		eq(toasts[#toasts], K.RefusedToast, "the player sees why")
 		eq(#state.session.ledger.entries, entries, "nothing recorded")
 		state.session.stored.balance = 3000
-		eq(roles.unlock(player, state, "Dj"), true, "covered")
+		eq(roles.unlock(player, state, "Dj", false), true, "covered")
 		eq(table.concat(roles.usable(view(), false), ","), "Host,Server,Dj", "the lock is open")
-		eq(roles.unlock(player, state, "Dj"), false, "again")
-		eq(roles.unlock(player, state, "Nope"), false, "an unknown key")
+		eq(roles.unlock(player, state, "Dj", false), false, "again")
+		eq(roles.unlock(player, state, "Nope", false), false, "an unknown key")
 	end
 )
+
+test("a rank-up whose grantFixed is refused is not announced as Kind.Rank", function()
+	shift("Server", 15, 3) -- Server's 1st saved shift: no rank yet
+	rankEvents = {}
+	fixedResult = false
+	shift("Server", 15, 3) -- its 2nd: CREW, the grant refused
+	fixedResult = true
+	eq(#rankEvents, 0, "no Rank grant fired for a refused rank-up")
+end)
+
+test("UnlockRole is refused for STAFF with a warning and no toast, and records nothing", function()
+	local entries, toastCount, warned = #state.session.ledger.entries, #toasts, #said
+	eq(roles.unlock(player, state, "Dj", true), false, "STAFF may not spend MOON on a lock")
+	eq(#state.session.ledger.entries, entries, "nothing recorded")
+	eq(#toasts, toastCount, "no toast")
+	eq(#said, warned + 1, "warned")
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

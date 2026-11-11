@@ -14,6 +14,7 @@
 -- and the music's Playlists and the club's player deck (DeckClub: ECLIPSE's seat chip) (the decks).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitWork.Work. Mirror of
 -- studio/services/ServerScriptService/DalbitWork/Work.server.luau in the project folder.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -181,6 +182,9 @@ local team = WorkTeam.new({
 	say = say,
 })
 scope:add(FoodBus.Delivered.Event:Connect(team.delivered))
+scope:add(Players.PlayerRemoving:Connect(function(player: Player)
+	team.left(player.UserId)
+end))
 
 local jobs = Jobs.new({
 	Kit = Kit,
