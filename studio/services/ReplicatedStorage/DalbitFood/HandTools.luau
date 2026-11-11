@@ -23,7 +23,8 @@
 -- clinks or taps (a pick-up, 33); a switch plays nothing.
 --   Keys of its own: Kit.Food.Tools.DropKey drops the tool out (11); the gamepad's Use (Kit.Food.Tools.Hotbar.Gamepad)
 -- takes a bite or sip (58). B is the hotbar's. Neither acts in photo mode (InputGate, Kit.PhotoMode.Attribute); the
--- hand client gates its own presses and hover the same way.
+-- hand client gates its own presses and hover the same way. While a work tool is out (WorkStandDown) a press does
+-- nothing here: the work client has the click, the tap and the gamepad's Use.
 --   The hand's IK lets go of the arm while a gesture plays (pausedUntil); seated or on foot it carries nothing while a
 -- tool is out (holdsTool) and plays only a click's reach: the server's hold pose has the arm.
 --   The pour glow (pourGlow, answers 55, 93): holding the water bottle or with a bottle tool out, another diner's
@@ -66,6 +67,7 @@ local ToolHit = require("./ToolHit")
 local ToolIntent = require("./ToolIntent")
 local ToolNames = require("./ToolNames")
 local ToolRules = require("./ToolRules")
+local WorkStandDown = require("./WorkStandDown")
 
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit)) -- a type only, never run
 
@@ -407,8 +409,8 @@ function HandTools.new(deps: Deps): Tools
 
 	function tools.press(s: Sense?, diner: Model?, input: ToolIntent.Input): (boolean, HandIntent.Intent?)
 		local character = if s ~= nil then s.character else player.Character
-		if character == nil then
-			return false, nil
+		if character == nil or WorkStandDown.out(character, T.GearAttribute) then
+			return false, nil -- none, or a work tool has the press
 		end
 		local rec, tool = tools.out(character)
 		local heldKind = character:GetAttribute(Hand.ATTR.HeldKind)

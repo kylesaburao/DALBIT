@@ -16,12 +16,9 @@
 -- waits it out, then the Tool's state then applies, so a burst ends in its real state); a Tool destroyed calls the
 -- Unequipped hook at once, so a Tool gone while out (with no Unequipped reaching a Player) never leaves its item held;
 -- their connections and any wait go with the Tool.
---   The hold pose (answers 94, 130, 82): Kit.Food.Tools.Anims' Hold (HoldLeft for a LEFT-HANDED player,
--- Kit.Food.Hand.LeftHandedAttr) from Kit.Npc.Anim at Kit.Food.Tools.HoldPriority, looped while a tool is out; an id not
--- uploaded yet is skipped, warned once. Its track is found by its id among the Animator's playing tracks (no Luau table
--- keyed by the character): a stow stops every hold pose playing, an equip with one playing loads no second. A track
--- stopped and still fading out (listed as playing, its WeightTarget 0) is not the pose playing: a stow and an equip in
--- one frame (one Tool replacing another, a pick with a tool out) plays a new track.
+--   The hold pose (answers 94, 130, 82): world.holdPose(char, on) is ToolPose's (its header has the rules: one track,
+-- found on the Animator; a stow and an equip in one frame; a tray in hand first), the left hand's for a LEFT-HANDED
+-- owner (Kit.Food.Hand.LeftHandedAttr, read at each call).
 --   The servers' empties (answers 29, 81): a laid-back empty vessel's entry carries the CollectionService tag
 -- Kit.Food.Tools.EmptyTag and Kit.Food.Tools.SpotKeyAttribute (its table's key); one counts while it lies in a table
 -- folder still empty.
@@ -47,6 +44,7 @@ local Players = game:GetService("Players")
 local CarriedItems = require("./CarriedItems")
 local PourRules = require("./PourRules")
 local ToolFlip = require("./ToolFlip")
+local ToolPose = require("./ToolPose")
 local ToolStore = require("./ToolStore")
 
 type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
@@ -80,12 +78,10 @@ local ToolWorld = {}
 -- Roblox's own names: the classes found on a character and a player
 local ROBLOX = table.freeze({
 	Humanoid = "Humanoid",
-	Animator = "Animator",
 	Backpack = "Backpack",
 	Tool = "Tool",
 	Model = "Model",
 })
-local ASSET = "rbxassetid://" -- an animation id's content prefix
 
 -- the metatable of a weak-keyed table
 local WEAK = table.freeze({ __mode = "k" })
@@ -137,72 +133,16 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		return world.gripModel(char, carried.entry, model, left)
 	end
 
-	-- the hold pose's content ids (both hands'), its tracks found by them on the character's Animator: the Animator
-	-- outlives any Luau wrapper of the character, so a stow always finds the playing pose to stop
-	local function poseId(key: string): string?
-		local id = (Kit.Npc.Anim :: { [string]: number })[key]
-		return if id ~= nil and id ~= 0 then ASSET .. id else nil
-	end
-	local function animatorOf(char: Model): Animator?
-		local h = humanoid(char)
-		local found = if h ~= nil then h:FindFirstChildOfClass(ROBLOX.Animator) else nil
-		return if found ~= nil and found:IsA(ROBLOX.Animator) then found :: Animator else nil
-	end
-	-- the hold pose tracks playing on the animator: stopped (all but `keep`'s id), and whether one of `keep` plays. A
-	-- stopped track stays listed while it fades out, its WeightTarget 0: it is never kept, so an equip right after a
-	-- stow plays a new track rather than finding the one fading
-	local function stopPoses(animator: Animator, keep: string?): boolean
-		local hold, holdLeft = poseId(T.Anims.Hold), poseId(T.Anims.HoldLeft)
-		local kept = false
-		for _, track in animator:GetPlayingAnimationTracks() do
-			local animation: Animation? = track.Animation
-			local id = if animation ~= nil then animation.AnimationId else nil
-			local fading = track.WeightTarget <= 0
-			if id ~= nil and id == keep and not fading then
-				kept = true
-			elseif id ~= nil and not fading and (id == hold or id == holdLeft) then
-				track:Stop()
-			end
-		end
-		return kept
-	end
-
+	-- the hold pose (ToolPose's, shared with the work tools): the left hand's for a LEFT-HANDED owner, read at each call
+	local pose = ToolPose.new({
+		ids = Kit.Npc.Anim :: { [string]: number },
+		hold = T.Anims.Hold,
+		holdLeft = T.Anims.HoldLeft,
+		priority = T.HoldPriority,
+	}, "ToolWorld")
 	function world.holdPose(char: Model, on: boolean)
-		local animator = animatorOf(char)
-		if not on then
-			if animator ~= nil then
-				stopPoses(animator, nil)
-			end
-			return
-		end
 		local owner = world.ownerOf(char)
-		local left = owner ~= nil and owner:GetAttribute(Kit.Food.Hand.LeftHandedAttr) == true
-		local key = if left then T.Anims.HoldLeft else T.Anims.Hold
-		local id = poseId(key)
-		if id == nil then
-			warnOnce(key, "no Kit.Npc.Anim." .. key .. " yet (an upload): the hold pose is skipped")
-			return
-		elseif animator == nil then
-			warnOnce("animator", "a character has no Animator: the hold pose is skipped")
-			return
-		elseif stopPoses(animator, id) then
-			return -- already playing: never a second track
-		end
-		local priority = Enum.AnimationPriority:FromName(T.HoldPriority)
-		if priority == nil then
-			warnOnce(T.HoldPriority, "no Enum.AnimationPriority." .. T.HoldPriority .. ": the hold pose is skipped")
-			return
-		end
-		local animation = Instance.new("Animation")
-		animation.AnimationId = id
-		local ok, loaded = pcall(animator.LoadAnimation, animator, animation)
-		if not ok then
-			warnOnce(key .. "load", "the hold pose did not load: " .. tostring(loaded))
-			return
-		end
-		loaded.Priority = priority
-		loaded.Looped = true
-		loaded:Play()
+		pose.hold(char, on, owner ~= nil and owner:GetAttribute(Kit.Food.Hand.LeftHandedAttr) == true)
 	end
 
 	function world.unequip(char: Model)
