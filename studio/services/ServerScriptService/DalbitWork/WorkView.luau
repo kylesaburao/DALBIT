@@ -4,7 +4,7 @@
 --
 -- State's JSON: { open, chips = [{ id, state }], shift = { chip, since (server time) } or nil, line (a passing line: Idle, NoGuest, an
 -- Assign failure, FULL for a refused clock-in) or nil, job = Jobs.view or nil, host = WorkHost's view or nil, deck =
--- Decks.view or nil }. A State is sent when its JSON differs from the one last sent; a Ready request (or a new character)
+-- Decks.view or nil (with its own line: a refused press's word) }. Assembled by ReplicatedStorage.DalbitWork.WorkViewRules. A State is sent when its JSON differs from the one last sent; a Ready request (or a new character)
 -- clears what was last sent, so it goes again whole.
 --
 --   WorkView.new(ctx) -> View   ctx: { state, jobs, decks, host, event (the State RemoteEvent), say }
@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SayOnce = require(ReplicatedStorage.DalbitShared.SayOnce)
 local WorkRules = require(ReplicatedStorage.DalbitWork.WorkRules)
+local WorkViewRules = require(ReplicatedStorage.DalbitWork.WorkViewRules)
 local Decks = require("./Decks")
 local Jobs = require("./Jobs")
 local WorkHost = require("./WorkHost")
@@ -30,15 +31,7 @@ export type Ctx = {
 	event: RemoteEvent,
 	say: SayOnce.Say,
 }
-export type StateView = {
-	open: boolean,
-	chips: { WorkRules.PanelChip },
-	shift: { chip: string, since: number }?,
-	line: string?,
-	job: Jobs.JobView?,
-	host: WorkHost.HostView?,
-	deck: Decks.DeckView?,
-}
+export type StateView = WorkViewRules.StateView
 export type View = { push: (player: Player) -> (), pushAll: () -> () }
 
 local WorkView = {}
@@ -49,24 +42,20 @@ function WorkView.new(ctx: Ctx): View
 
 	local function build(player: Player): StateView
 		local seat = WorkState.seatOf(state, player)
-		if seat.line ~= nil and os.clock() - seat.lineAt >= (W.Client.LineSeconds :: number) then
-			seat.line = nil
-		end
-		local panel = WorkRules.view(state.book, state.chips, player, seat.open)
 		local shift = state.book.shifts[player]
 		local deck = nil
 		if shift ~= nil and state.chipById[shift.chip].deck ~= nil then
 			deck = ctx.decks.view(player)
 		end
-		return {
-			open = panel.open,
-			chips = panel.chips,
-			shift = panel.shift,
-			line = seat.line,
+		return WorkViewRules.build({
+			panel = WorkRules.view(state.book, state.chips, player, seat.open),
+			seat = seat,
+			now = os.clock(),
+			seconds = W.Client.LineSeconds :: number,
 			job = if shift ~= nil then ctx.jobs.view(player) else nil,
 			host = ctx.host.view(player),
 			deck = deck,
-		}
+		})
 	end
 
 	local function push(player: Player)

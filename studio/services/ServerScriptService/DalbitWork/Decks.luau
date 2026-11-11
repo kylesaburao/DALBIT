@@ -57,19 +57,7 @@ export type Ctx = {
 	say: SayOnce.Say,
 	scope: Scope.Scope,
 }
-export type DeckView = {
-	zone: string,
-	track: string?,
-	title: string?,
-	start: number?,
-	length: number?,
-	paused: number?,
-	list: { string },
-	titles: { [string]: string },
-	next: string?,
-	pads: { [string]: number },
-	hypeAt: number?,
-}
+export type DeckView = DeckRules.View
 export type Decks = {
 	start: (player: Player, chip: WorkConfig.Chip) -> (),
 	stop: (player: Player) -> (),
@@ -220,19 +208,14 @@ function Decks.new(ctx: Ctx): Decks
 		for _, key in list do
 			titles[key] = ctx.Kit.trackTitle(key)
 		end
-		return {
-			zone = d.zone,
+		local playing: DeckRules.Music = {
 			track = track,
 			title = if track ~= nil and ctx.Kit.Sound.Assets[track] ~= nil then ctx.Kit.trackTitle(track) else nil,
 			start = startAt,
 			length = length,
 			paused = paused,
-			list = list,
-			titles = titles,
-			next = d.deck.next,
-			pads = DeckRules.running(d.deck, serverNow(), D),
-			hypeAt = DeckRules.hypeReady(d.deck, D),
 		}
+		return DeckRules.view(d.deck, d.zone, playing, list, titles, serverNow(), D, nil)
 	end
 
 	local function pad(d: On, value: unknown): (boolean, string?)
