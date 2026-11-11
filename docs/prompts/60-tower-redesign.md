@@ -422,8 +422,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
   deploy.md's second-pass list, never hidden by changing a check, threshold or tolerance. Any bigger or visible FAIL still
   blocks.
 - **The south drone swarm moves west (the user, 2026-11-11, "Move swarm 50 west").** The prism's move to (870, -920)
-  left it 14 studs from the South swarm's flight box against CLEAR 40; the swarm's centre goes from x -20 to x -70 (44
-  clear; WSW-mid 42.7, S-far 52.7 and the south taxi route 41.8 unchanged). A Kit value, synced by Rojo.
+  left it 14 studs from the South swarm's flight box against CLEAR 40; the swarm's centre goes from x -20 to x -70, which
+  clears the prism by 64 studs (WSW-mid 42.7, S-far 52.7 and the south taxi route 41.8 unchanged). The value is in
+  `studio/sky/client/DroneConfig.luau`, synced by Rojo.
 - **seoul_room's chamfer lines are sampled by length (the director's call, 2026-11-11):** the kit towers' 112
   single-light chamfer_line domains get the sample count their length gives, as the eave lines do, keeping the agreed
   127 runs, so no domain sits dark through broken_orbit's gap; plus the test's sample-timing fix. It rides the Towers
