@@ -29,6 +29,8 @@ local Build = {
 	ClubLasers = require(script.ClubLasers),
 	Dining = require(script.Dining),
 	Hall = require(script.Hall),
+	HallGear = require(script.HallGear),
+	HallLights = require(script.HallLights),
 	Service = require(script.Service),
 	Circulation = require(script.Circulation),
 	Architecture = require(script.Architecture),
@@ -921,6 +923,7 @@ function Zones.Main.Hall(f)
 		end
 	end
 	Build.Hall.build(f)
+	Build.HallLights.build(f)
 end
 
 -- Lounge: a group of facing low sofas across an oak table with a lamp on a rug, at each of
@@ -4608,14 +4611,11 @@ function PropZones.Portal.Terrace(f)
 	flush(f)
 end
 
--- Hall: the DJ's two decks and mixer centred on the console; the host desk's top, the meat
+-- Hall: the DJ's two players, mixer, cables and headphones on the console (Build/HallGear); the host desk's top, the meat
 -- fridge's trays, the coffee bar's kit, the wine wall's bottles, the lotus and the vases
 -- (Build/Hall).
 function PropZones.Main.Hall(f)
-	local _, c, zc = djConsole()
-	local m, flush = Kit.chunk("DjGear")
-	Props.djGear(m, (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, zc)
-	flush(f)
+	Build.HallGear.build(f)
 	Build.Hall.props(f)
 end
 

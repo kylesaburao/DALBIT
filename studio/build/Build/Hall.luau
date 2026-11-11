@@ -921,7 +921,9 @@ end
 -- exception): Build/Moon's moon jar in its bezel on a dark mount off the grid, sized (MOON_R) so the bezel clears the
 -- bay's oak members by MOON_CLEAR, its upper base carrying the Moon light toward the hall like the light shaft's; art
 -- with a light, unlocked. zFloor, zTop, zMoon: Hall.hanji's (default the main floor's); exported for the G lobby hall.
-function Hall.moonField(f, zFloor, zTop, zMoon)
+-- `tag`, when given, is an attribute set true on each of the hanji panels, for a client that drives them (the main
+-- floor's hall passes Kit.HallLights.Names.Panel; a lobby's call leaves them untagged).
+function Hall.moonField(f, zFloor, zTop, zMoon, tag)
 	local H = Hall.hanji(zFloor, zTop, zMoon)
 	local face = H.face
 	local m, flush = Kit.chunk("HanjiField")
@@ -938,6 +940,9 @@ function Hall.moonField(f, zFloor, zTop, zMoon)
 	for _, g in H.glows do
 		local glow = Kit.box(m, "HanjiGlow", g[1], face - D.DIFFUSER_T, g[3], g[2], face, g[4], P.Glow, DECOR)
 		Kit.light(glow, "Panel", Fitout.SIDE_FACE.S)
+		if tag ~= nil then
+			glow:SetAttribute(tag, true)
+		end
 	end
 	flush(f)
 	m, flush = Kit.chunk("Moon")
@@ -1025,7 +1030,7 @@ function Hall.build(f)
 	planters(f)
 	vasePlinths(f)
 	seokdeungs(f)
-	Hall.moonField(f)
+	Hall.moonField(f, nil, nil, nil, Kit.HallLights.Names.Panel)
 	lantern(f)
 end
 
