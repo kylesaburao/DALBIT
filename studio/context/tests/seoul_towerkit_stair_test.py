@@ -4,8 +4,9 @@ a top at the drum's top (the collar's, through the plan core's ctx), a CLEAR_PRI
 turned so nothing leans on the axes. Each check names the failure it catches: two equal flights whose risers are no
 taller than the house's and add up to the rise exactly; the landing at half the rise; the last riser arriving at the top
 where the top landing starts; the footprint plan_size gives; the guard's rail GUARD_H plumb over the nosing line; no two
-pieces of different roles overlapping (seoul_stadium_checks.solids); a caller's landing on the right turns the
-switchback to the right and builds the same stair mirrored; a landing off flight 1's end raises.
+pieces overlapping (seoul_stadium_checks.solids) or sharing a face plane where both show (coplanar), so the guard's runs
+meet flush at the landing; a caller's landing on the right turns the switchback to the right and builds the same
+stair mirrored; a landing off flight 1's end raises.
 Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_stair_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -88,11 +89,14 @@ def flight_cases(top, rows, out, role):
         tops_ok.append(hi > FOOT[2] + S.GUARD_H - TOL and a >= -TOL)
     check(len(rails) > 0 and all(tops_ok), f"{len(rails)} rail runs, each topping out GUARD_H or more over the floor")
     decoded = rows.decoded()[SR.KEY_PARTS]
-    got = SC.solids([decoded[i - 1] for i in out.parts], SR.corners)
-    bad = [(a, b) for a, b, _ in got["offenders"] if role[out.parts[a - 1]] != role[out.parts[b - 1]]
-           and S.ROLE_GUARD not in (role[out.parts[a - 1]], role[out.parts[b - 1]])]
-    check(len(bad) == 0, f"no two pieces of different roles overlap but the guards on their stringers "
-                         f"({got['checked']} checked, {len(bad)} pairs)")
+    mine = [decoded[i - 1] for i in out.parts]
+    got, flat = SC.solids(mine, SR.corners), SC.coplanar(mine, SR.corners)
+    pairs = sorted({tuple(sorted((role[out.parts[a - 1]], role[out.parts[b - 1]])))
+                    for a, b, *_ in got["offenders"] + flat["offenders"]})
+    check(len(got["offenders"]) == 0 and len(flat["offenders"]) == 0,
+          f"no two pieces overlap or share a face plane where both show, the guards' joints among them "
+          f"({got['checked']} checked, {len(got['offenders'])} overlapping and {len(flat['offenders'])} coplanar "
+          f"pairs: {pairs})")
 
 
 def landing_cases(top, out):
