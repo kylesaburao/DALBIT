@@ -512,3 +512,11 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     s = 1.08 and 0.92): a constant make-up gain of about +2.4 dB holds the level to ±0.11 dB, delay is a constant 25 ms,
     no dropouts. DjPartyMesmerize passes every band; DjSmoothHorizon misses only on highs (3.3 and 4.1 dB against 2).
     The user judges it by ear at the DJ Play review; MixConfig keeps a switch.
+112. **Button roles** (rec; the user, 2026-11-11: "Buttons of different semantic meaning should have different colors,
+    sizing, focus, etc"; a palette exception for the HUD, approved with the scheme). Every HUD button takes one role:
+    - PRIMARY (the view's one main action): solid Led fill, dark text, taller than the base target;
+    - SECONDARY: the Led ring (today's button);
+    - TERTIARY (minor, navigation): text only, still a 44 px target;
+    - SPEND (anything that spends MOON or Robux: BUY, CONFIRM, GET MOON, pass and pack buys): Palette Brass;
+    - DANGER (risky or irreversible: SKIP DJ, REMOVE DJ, CLOCK OUT, LEAVE, forfeit): a ring in Palette SealRed;
+    each role with its own focus ring for gamepad. Colours are named in Kit.Display from Kit.Palette, never literals.
