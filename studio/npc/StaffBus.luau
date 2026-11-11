@@ -55,6 +55,10 @@
 --   StaffBus.lower(book, taker, id, ops) -> boolean? -- TrayCarry.setDown on the taker's hand; nil with no hand or set
 --   StaffBus.stowHand(book, taker, tool)   -- the hand marked stowed in tool (the caller moves the trays)
 --   StaffBus.unstowHand(book, taker)       -- the hand out again, marked to re-grip on its next step
+--   StaffBus.bodyGone(book, taker, ops)    -- the taker's character removed: every tray of the hand loosed (ops.loose,
+--                                          -- out of the body and out of a stowed TRAY Tool alike, so none dies with
+--                                          -- them) and the hand unstowed (unstowHand), its sets kept: the next step
+--                                          -- re-grips them at the new body. Nothing with no hand
 --   StaffBus.release(book, taker, sets, ops) -- the taker gone: every set let go by TrayCarry's rule, the hand forgotten
 --                                          -- (the Holder, for the caller's own cleanup, or nil)
 -- Types: Book, Who, Holder (hand, stowed: the Tool while put away, and the runtime's track and connection, opaque here).
@@ -220,6 +224,21 @@ function StaffBus.unstowHand(book: Book, taker: any)
 		holder.stowed = nil
 		holder.hand.restack = true
 	end
+end
+
+function StaffBus.bodyGone(book: Book, taker: any, ops: TrayCarry.Ops)
+	local holder = book.hands[taker]
+	if holder == nil then
+		return
+	end
+	local trays = {}
+	for _, set in holder.hand.sets do
+		for _, tray in set.trays do
+			table.insert(trays, tray)
+		end
+	end
+	ops.loose(trays)
+	StaffBus.unstowHand(book, taker)
 end
 
 function StaffBus.release(book: Book, taker: any, sets: { [number]: TrayCarry.Set }, ops: TrayCarry.Ops): Holder?

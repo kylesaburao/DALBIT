@@ -179,13 +179,14 @@ local function stepPlayer(player: Player, holder: StaffBus.Holder)
 	syncAnim(player, holder)
 end
 
--- the character's removal: its trays taken out of it (and out of a Backpack's TRAY Tool) first, so they outlive it
+-- the character's removal: its trays taken out of it (and out of a Backpack's TRAY Tool) first, so they outlive it, and
+-- the hand unstowed (StaffBus.bodyGone), so the next step re-grips them at the new body whatever runs first
 local function link(player: Player, holder: StaffBus.Holder)
 	if holder.link ~= nil then
 		return
 	end
 	holder.link = player.CharacterRemoving:Connect(function()
-		S.trayOps.loose(traysOf(holder))
+		StaffBus.bodyGone(S.staffBook, player, S.trayOps)
 		holder.track = nil
 	end)
 end
