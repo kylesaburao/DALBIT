@@ -3,8 +3,8 @@
 rhythm puts them, its glass GLASS_SET back, its dark slots deterministic per tower, cuts leaving no slot part inside
 them and stopping whole slots, the glow panels named for CityLights on the night grid, a chamfer face with no slot and
 its show line, a frustum's span keeping the narrower length's slots with only the end piers widening, each part kind's
-palette role, the piers' recessed panel joints at every joint_pitch with no coplanar faces, and grading turning only
-the reveals BAND.
+palette role, the piers' recessed panel joints at every joint_pitch with no coplanar faces, joint_count matching the
+joints the skin builds, and grading turning only the reveals BAND.
 Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_skin_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -335,8 +335,9 @@ def check_real_faces() -> tuple[bool, str]:
         "GLASS_SET, all within RECESS, the slots as slots_at reads them at both ends" % faces
 
 
-def check_real_cut() -> tuple[bool, str]:
-    """Catches the skin and the face query stopping different slots for one world cut on a tapered face."""
+def real_cut() -> tuple[SP.TowerSpec, F.Face, SP.Cut]:
+    """NEEDLE's first main face and a world cut on it round CUT_Z, CUT_H tall, over half its second slot and SKIP
+    of the pier past it."""
     spec = towers()[1]
     f = next(x for x in spec.form.faces(0) if x.kind == F.FACE_MAIN)
     s0, s1 = FQ.slots_at(spec, 0, f.index, CUT_Z, cuts=False)[1]
@@ -344,11 +345,16 @@ def check_real_cut() -> tuple[bool, str]:
     u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
     pa = (a[0] + u[0] * (s0 + s1) / 2, a[1] + u[1] * (s0 + s1) / 2)
     pb = (a[0] + u[0] * (s1 + SKIP), a[1] + u[1] * (s1 + SKIP))
-    z0, z1 = CUT_Z - CUT_H / 2, CUT_Z + CUT_H / 2
-    cut = SP.TowerSpec(spec.key, spec.form, (), spec.pattern, None, (), (SP.Cut(pa, pb, z0, z1),))
-    half = math.dist(a, b) / 2
+    return spec, f, SP.Cut(pa, pb, CUT_Z - CUT_H / 2, CUT_Z + CUT_H / 2)
+
+
+def check_real_cut() -> tuple[bool, str]:
+    """Catches the skin and the face query stopping different slots for one world cut on a tapered face."""
+    spec, f, c = real_cut()
+    cut = SP.TowerSpec(spec.key, spec.form, (), spec.pattern, None, (), (c,))
+    half = math.dist(*edge(spec, f.index, CUT_Z)) / 2
     want = [(q0 - half, q1 - half) for q0, q1 in FQ.slots_at(cut, 0, f.index, CUT_Z)]
-    out = build(f, spec.key, f.z0, f.z1, cuts=(SP.Cut(pa, pb, z0, z1),), pattern=spec.pattern)[2]
+    out = build(f, spec.key, f.z0, f.z1, cuts=(c,), pattern=spec.pattern)[2]
     got = sorted((centred(spec, f.index, s.a, s.z0), centred(spec, f.index, s.b, s.z0)) for s in out.slots
                  if s.z0 <= CUT_Z < s.z1)
     if not same(got, want) or len(want) != len(FQ.slots_at(spec, 0, f.index, CUT_Z, cuts=False)) - 1:
@@ -422,6 +428,30 @@ def check_joints() -> tuple[bool, str]:
         "deep, across each pier's stone face, on two spans" % (total, V.JOINT_PITCH)
 
 
+def check_joint_count() -> tuple[bool, str]:
+    """Catches joint_count drifting from the skin: a count that misses or adds a pier, a joint band or a part of a
+    split strip, counts joints on a chamfer face, or reads a cut the skin doesn't, on every face of a turned GUST
+    block and NEEDLE's tapering shaft (whole and over SPAN, off the pitch grid), at JOINT_PITCH and JOINT_PITCH_WIDE,
+    and on NEEDLE's face with a cut."""
+    spec, f, c = real_cut()
+    cases = [(s, x, z0, z1, ()) for s in towers() for x in s.form.faces(0)
+             for z0, z1 in ((x.z0, x.z1), SPAN) if z1 <= x.z1] + [(spec, f, f.z0, f.z1, (c,))]
+    total = 0
+    for s, x, z0, z1, cuts in cases:
+        for pitch in (V.JOINT_PITCH, V.JOINT_PITCH_WIDE):
+            rows = build(x, s.key, z0, z1, cuts=cuts, pattern=s.pattern, joint_pitch=pitch)[0]
+            built = sum(1 for k in components(rows).values() if k == S.COMPONENT_JOINT)
+            counted = S.joint_count(x, z0, z1, pitch, cuts=cuts)
+            if counted != built:
+                return False, "%s face %d (%s) %g..%g at pitch %g with %d cuts: joint_count %d, the skin built %d" % (
+                    s.key, x.index, x.kind, z0, z1, pitch, len(cuts), counted, built)
+            total += built
+    if total == 0:
+        return False, "no joints built on any of %d spans" % len(cases)
+    return True, "joint_count matches the %d joints the skin builds over %d spans at two pitches, one with a cut" % (
+        total, len(cases))
+
+
 def faces_of(rows: SR.RowWriter, i: int) -> list[tuple[int, int, float, tuple[float, float], tuple[float, float]]]:
     """A box's six faces on the sample face's axes: (axis, outward sign, plane, and its extents on the other two)."""
     ext = [extent(rows, i, a) for a in range(3)]
@@ -480,7 +510,7 @@ def check_graded() -> tuple[bool, str]:
 CHECKS = (check_rhythm, check_glass_set, check_dark, check_cuts, check_pockets, check_panels, check_chamfer,
           check_frustum,
           check_real_faces, check_real_cut,
-          check_roles, check_joints, check_coplanar, check_graded,
+          check_roles, check_joints, check_joint_count, check_coplanar, check_graded,
           check_counts, check_refuses)
 
 
