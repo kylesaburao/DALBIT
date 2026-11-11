@@ -1,83 +1,55 @@
 # Director handoff
 
-## Live state (2026-11-10; director-1 manages Rojo, MOONLIGHT turns and brief 60; m1 directs monetization, brief 61, builders Opus, agents under them Sonnet)
+## Paused (2026-11-11, the user: "this has been 6 hours of virtually no progress. prepare for shutdown")
 
-**Places and serves (on; the director owns them; compaction keeps them on).**
-- MOONLIGHT: Rojo 34872 from the main checkout, plus the main auto-pull loop.
-- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Checkouts: TestPlace at b2-60-train 0a0d0d36, TestPlace2 at b2-60-kit 1d5c014c, TestPlace3 at b3-60-cand 8113b817 (each for the kit's finishes); each and serves an
-  untracked `testplace.project.json`.
-- All four places are open and connected (the user restarted MOONLIGHT, TestPlace and TestPlace3 after they dropped out
-  of Studio).
-- Logs are in the session scratchpad (`rojo-<port>.log`, `autopull.log`).
-- Before moving a served checkout: the folder check from its real HEAD, the project unchanged, `checkout --detach`, then
-  `curl :PORT/api/rojo` returns 200.
+Full stop. Every Rojo serve and the auto-pull are off. MOONLIGHT is unchanged: brief 59 is still live, Seoul sections
+read f85c90af14d0, 396,402 parts. Nothing from brief 60 is in the place. m1 (brief 61, monetization) was asked to close
+out; its handoff is its own.
 
-**Live in MOONLIGHT.** Brief 59, all five items: the crowd fill, the laser clean-up with bars and Edge, the fork foot, the
-roof mouth and the bronze tie. Seoul sections read f85c90af14d0; the place totals 396,402 parts.
+**Brief 60, the three towers** (`docs/prompts/60-tower-redesign.md`, read "Expedited" and "Corrections and later
+answers" first). The rules for the rest: ship on essentials (one uncapped regeneration, the plan checks, the
+code-quality gate, one moonlight-writer for every section with backups, one Play in MOONLIGHT; no rehearsal), and
+**a failing check gets the smallest fix that passes, never a new design element** (the user: "why are you expanding
+scope again"). Bigger ideas go to the second pass.
 
-**Brief 60, the three towers' redesign** (`docs/prompts/60-tower-redesign.md`; read it in full, including "Expedited"
-and "Corrections and later answers", which supersede the items above them).
-- **Form:** the accepted massing is the base look; the build is the massing plus more detail, checked at 1/10 from the
-  K cameras (massing tower and real copy swapped in place).
-- **Palette:** "Future Korean first": pale granite piers, marble plinth, limestone fins, dark giwa-gunmetal bands and
-  eaves (the user chose them from a swatch), dark bronze joinery, smoked glass, hanji glow, cyan lines, hot red seals;
-  no wood. Seals read left to right. GUST's ribbed face kept.
-- **GUST's junction:** one structural unit with block 4 from 1,988, alternate piers through, MOONLIGHT's own facade
-  re-made for GUST in the openings.
-- **Order now (the user: "Ship on essentials", "Drop it, Play in MOONLIGHT", "this is just a roblox game"):** b2's
-  train origin/b2-60-train (68af5a33 plus folds) holds everything (kit, core, lifts, roads, m1's boutique c8e30dce,
-  GUST 1b491f59/f124edd8, pylons, exposed, SKY GATE skygate3, terrace3, b3-60-cand 8113b817, roof 6edcd23a). b2 is
-  running the full regeneration, then folds the eave-top fix (eave5) and b3's roof-edges fix ea1fecfd, regenerates
-  Towers and Roof once, runs the plan checks and the gate once, merges to main and sends the sha to me, b1 and b3. b1
-  then runs laser_aim_windows and commits any Rig.Aims change. Then ONE moonlight-writer (b2) builds every section
-  (district with the prism, site, below, stadium, towers, roof, production) with backups, then one Play in MOONLIGHT
-  (fresh Sonnet, deploy.md's checklist); backups stay until it passes. No rehearsal, no per-turn releases. Other suite
-  failures go to the second pass (deploy.md lists them).
-- **Second pass, after the towers are live:** junction polish and the X screens, the three grand lobbies
-  (`docs/detail-notes/60-towers/lobbies/`, about a dozen user questions), lifts at any heading, look fixes; it reruns
-  only the turns whose roots it touches.
+**Where it stopped.** Everything is on b2's train, `origin/b2-60-train` 5d45d9f3: the kit with the swatch colours and
+eave5, GUST, SKY GATE skygate3, terrace3, b3-60-cand, b3's roof edges, b3's planfix 7159a954 (0 Stadium FAILs), roads2
+867ba200 (Site and district clear: prism slot (870,-920), boulevard walks end at x 1289/1297 and the Site forecourt
+paves on to the ring plaza, links 1 and 2 built), m1's boutique and main's district_plan.py fix 821e513d.
 
-**Builder replacements in progress (2026-11-10, the user flagged b2 at 750k, b3 at 609k, b1 at 496k tokens):** the
-overlapped trial (docs/builders/README.md). Old builders wind down and write docs/builders/b1-gust.md, b2-towers.md,
-b3-needle.md; replacements: b1 a2c7f2db229a489bc (took over, file 10d1f29d), b2 a31ecfe3e59434cc2 (took over, file 48db7745), b3 a2085a2e8ebb0746a (took over, file 7b6bb99b1). On each
-old builder's final report, tell its replacement to re-read the file at that sha and take over, and give the others the
-new ids. The old ids below are never resumed after that.
+Not yet on the train:
+- `b2-60-towerfix` 7517111c (WIP): SKY GATE column 003 left exposed with face stone SET off the steel (kit towers only,
+  CLEAR 2.0 elsewhere); NEEDLE's walk and seats end at fins 019/034/047, benches on the reachable segments (6 placed,
+  BENCHES_MIN 4). One FAIL left in seoul_towers_terrace_test.
+- `b3-60-roof` c2a557f6 (the train holds it up to c639781d: spines keep main's live curves and end COPLANAR_SET off the
+  kit stone, no re-spring; headroom tested against the real ledge outline). c2a557f6 adds the roof under SKY GATE's
+  beam 002 to the stone, exempt only from "roof over the rig" for beams framing into a housed column, still clear below
+  the beam.
+- `b3-60-roofskin` 18c5e82e (WIP): the last Roof FAILs (19 at pause).
+- Below, 2 FAILs from the NE stair passage move: a footing break at "North-east service passage leg 3" (column 006)
+  and 12 structure parts over the roof top near (1935,-275). b2-60-below has no edits yet.
 
-**Builders (fresh, started for brief 60).** They are not registered by name; the names b1, b2 and b3 point to the old,
-stopped builders. Always message by id; they reach me at "main".
-- **b1 (GUST), TestPlace, a1b81caae02d28765:**
-  - kit pieces: lattice, skin (slot unit), junction;
-  - the seoul_tower_gust.py spec;
-  - worktree k-bbq-roblox-b1-60;
-  - told to start implementers against kit.md without waiting for b2's skeleton.
-- **b2 (the kit, then SKY GATE, the roof seats and the site), TestPlace2, a66719d0c5ec26c3a:**
-  - writes the kit's skeleton (values, sink, form, face types), plus the band and eave, bracket, seal and collar;
-  - does the seoul_towers.py core switch and adds the TOWER_RUNS eave and chamfer roles;
-  - builds the terrace module;
-  - proposes the slate, cyan and seal-red values with the sample bay.
-- **b3 (NEEDLE, the forks' and tie's re-landing on face_at, the collar-to-drum meeting), TestPlace3,
-  a66440fa0389fec1a:**
-  - kit pieces: fin, roof stone, tier, finial;
-  - a tie face-seam implementer on b3-60-shoes;
-  - worktree k-bbq-roblox-b3-60;
-  - told to start against kit.md.
-- The old builders' area files: b1.md 6d86561b, b2.md bf6b5541, w1.md (the "b3" heading) ae26bc5b.
+**Resume order.**
+1. b2: fix the terrace test FAIL on towerfix; the Below fix (smallest: a lintel over the break, trim the parts).
+2. b3: on roofskin, merge b3-60-roof and the newest train, finish the Roof FAILs, one seoul_plan --check, sha to b2.
+3. b2: fold all of it, then **one uncapped regeneration and the full plan checks on the combined train first**, so
+   every conflict shows at once (this session's slowness came from checks run late and capped at 60 lines, so
+   failures arrived in waves). Then the gate, deploy.md, merge to main, sha to b1 and b3.
+4. b1: laser_aim_windows on that sha, Rig.Aims if a window moved.
+5. b2: one moonlight-writer for every section (`docs/detail-notes/60-towers/writer-brief-draft.md`, with
+   writer-notes-stadium.md, writer-notes-production.md, build5o-calls.md, deploy.md on the train), then one Play.
 
-**Pending.**
-- From b2: the skeleton sha, sent to b1 and b3.
-- Then the sample bay's captures, for me to check and send to the user for acceptance, with b2's proposed palette values
-  and the band carrier (my call: board-formed concrete with a brass line).
-- No question to the user is open.
+**Builder records.** Pause records at the top of `docs/builders/b1.md`, `b2.md`, `b3.md`. Builders are ephemeral:
+start fresh ones from those files and the areas (GUST and Production; the kit, SKY GATE, site, roads, Below and the
+train; NEEDLE, the roof and the Stadium).
 
-**Next actions.**
-1. Relay the builders' results.
-2. Answer their questions; the user's design questions go through AskUserQuestion and are recorded in brief 60.
-3. On the sample bay's acceptance, release the towers.
-4. Later: one regenerate on the combined sha, a rehearsal and a Play in a test place, then the MOONLIGHT turns serially
-   (Towers, Roof, Stadium, Production, the district), then one look round.
+**Second pass** (after the towers are live): the three grand lobbies (`docs/detail-notes/60-towers/lobbies/`), storey
+window lines on all towers, the steeper course step, GUST's junction infill as MOONLIGHT's glass bays, NEEDLE's fin
+openings so the terrace past the fins is reachable, SKY GATE column 003 housed with the roof landing, lifts at any
+heading, the roof's curb look and spine kink, collar deck holes, GUST's lost spine-light stations, and the suite
+failures deploy.md lists.
 
-**Scratch.** The massing model Massing59_K (and earlier variants) is in TestPlace, unsaved. Its captures are in
-`../k-bbq-roblox-b1-59caps/docs/59-captures/`.
+**Places.** Test places hold scratch copies only (Massing59_K in TestPlace, unsaved); nothing there needs keeping.
 
 ## Live state (2026-11-09, late; d1): scope closed
 
