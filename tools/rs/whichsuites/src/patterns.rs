@@ -39,6 +39,8 @@ pub struct Patterns {
     pub py_join: Regex,
     /// `PY_IMPORT`.
     pub py_import: Regex,
+    /// A call that adds an import search path entry (`syspath`): its arguments are not reads.
+    pub py_sys_path: Regex,
     /// `PY_SAME_FOLDER`.
     pub py_same_folder: Regex,
     /// `PY_KIT_TOKEN`.
@@ -146,6 +148,7 @@ impl Patterns {
             py_literal_full: compile(r#"\A(?:["']([\w./*%{}$+-]{1,200})["'])\z"#)?,
             py_join: compile(r"\bjoin\(([^()]*)\)")?,
             py_import: compile(r"(?m)^\s*(?:from\s+([\w.]+)\s+import\s+([\w, ]+)|import\s+([\w., ]+))")?,
+            py_sys_path: compile(r"\bsys\.path\.(?:insert|append)\(")?,
             py_same_folder: compile(r#"\bjoin\(\s*(?:HERE|here|os\.path\.dirname\(__file__\))\s*,\s*[^"'\s]"#)?,
             py_kit_token: compile(r#"["']kit["']"#)?,
             py_whole_tree: compile(r"\brecursive=True|\bos\.walk\(|\brglob\(|ls-files")?,
