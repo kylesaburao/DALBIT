@@ -34,6 +34,7 @@ local WARN = "DalbitPlayer.HallPulse: "
 local HOUSE_DECK = "House" -- the one feed's id when the house track drives the lights
 local Config = MixConfig.Lights
 local Deck = MixNames.Deck
+local CharacterNames = table.freeze({ Root = "HumanoidRootPart" })
 
 type Feed = {
 	id: string,
@@ -353,7 +354,7 @@ scope:add(disconnectStep)
 
 local function insideGate(): boolean
 	local character = player.Character
-	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+	local root = if character ~= nil then character:FindFirstChild(CharacterNames.Root) else nil
 	if root == nil or not root:IsA("BasePart") then
 		return false
 	end
