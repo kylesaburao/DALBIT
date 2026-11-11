@@ -379,3 +379,15 @@ is on main.
     start, no two basslines clashing at full volume, no silence) pays like any shift job (JOB, 5 MOON, multiplied as
     play) and replaces the DROP job. The crowd reacts, a rating word shows after the blend, and good sets count toward
     HEADLINER. This overrides item 52's "a rating must pay nothing" for mixes.
+64. **Deck screen: waveform and beat marks** (rec). Like a CDJ screen: a scrolling waveform with beat and phrase marks, a
+    phase meter showing whether the two decks' beats line up, the BPM and the tempo %. No target windows or timing
+    prompts.
+65. **Tracks: all six hall tracks** (rec): the four normal hall tracks and the two party tracks, any time. With no player
+    DJ the hall's playlist runs as today.
+66. **Inputs: panel plus keys** (rec). An on-screen mixer panel (drag faders and knobs, tap buttons; mouse and touch);
+    keys for PLAY and CUE per deck, nudge and the crossfader; a gamepad moves between controls with the D-pad.
+67. **Ratings: DJ only** (against the rec of naming great sets to the room). After each blend the DJ sees CLEAN, SMOOTH
+    or ROUGH (CLEAN and SMOOTH are good and pay the JOB); the set rating shows to the DJ only. Nobody else is told; the
+    crowd reaction stays (NPC guests near the booth raise a glass, the HYPE cheer).
+68. The user: "Ensure this dj gameplay is consider multiplayer gameplay too. A player can't be DJ indefinitely, and there
+    should be a voting mechanism to kick a DJ." Settled in round 14 below.
