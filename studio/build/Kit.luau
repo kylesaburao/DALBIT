@@ -12156,6 +12156,7 @@ Kit.SeoulTowerKit = {
 	BAND_LINE_H = 1, -- b2 (the user's palette answers): the band's recessed brass line, its height
 	BAND_LINE_SET = 0.5, -- b2: the brass line's recess depth into the band face
 	-- cap
+	CAP_T = 4, -- b2 (proposed): a cap stone's thickness where a block steps in or an opening shows its underside
 	-- bracket
 	BRACKET_TIERS = 3, -- kit.md (a count): stepped arms per bracket set
 	BRACKET_STEP = 2, -- each arm reaches this much further than the one below; (TIERS - 1) * STEP + the plate stays under BAND_PROUD
