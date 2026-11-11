@@ -45,7 +45,7 @@ INFO = fc.INFO
 PREFIX = fc.PREFIX + "tie: "
 TIE_STEM = forks.TIE_ID.split("%")[0]
 TIE_PARTS = (forks.FAMILY.TIE, forks.FAMILY.TIE_FILL, forks.FAMILY.TIE_SHOE, forks.FAMILY.TIE_SEAT)
-TOWERS = "Towers"                                # seoul_plan.SECTIONS' key
+TOWERS = fc.TOWERS
 RETURN_PREFIX = redges.MODEL_RETURN.split("%")[0]
 SHOE_CAPS = len(tie.EDGE_SIGNS)
 FIT_TOL = redges.FIT_TOL
@@ -340,12 +340,10 @@ def _roof_lines(ctx: Any, dec: fc.Decoded, mine: Sequence[int]) -> list[Check]:
 
 
 def _tower_lines(ctx: Any, dec: fc.Decoded, mine: Sequence[int]) -> list[Check]:
-    tw_tables = getattr(ctx, "tables", {}).get(TOWERS, {})
-    if not tw_tables:
+    gap = fc.tower_gap(ctx, dec, mine)
+    if gap is None:
         return [(True, PREFIX + "%s the tie against the towers' rows: the Towers section hasn't run (its shoes are "
                  "checked on the towers' outlines above)" % forks.PENDING)]
-    tw = fc.Decoded(tw_tables)
-    towers = fc._solids(tw, range(1, len(tw.parts) + 1), TOWERS)
-    off = fc.least_distance(fc._solids(dec, mine, forks.STADIUM), towers, forks.REACH)
+    off = gap.least
     return [(off > forks.JOINT_TOL, PREFIX + "against the towers' rows: every tie row more than JOINT_TOL %g off "
              "them (least %.4f)" % (forks.JOINT_TOL, off))]
