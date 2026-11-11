@@ -245,16 +245,18 @@ def check_mitre():
 
 
 def check_refusals():
-    """Catches a clockwise outline or one with a straight vertex accepted (no mitre there)."""
+    """Catches a clockwise outline, one with a straight vertex (no mitre there) or a corner sharper than square
+    accepted."""
     square = ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
     straight = ((0.0, 0.0), (5.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
+    sharp = ((0.0, 0.0), (10.0, 0.0), (2.0, 10.0))
     refused = 0
-    for pts in (tuple(reversed(square)), straight):
+    for pts in (tuple(reversed(square)), straight, sharp):
         try:
             E.eave_ring(pts, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1)
         except ValueError:
             refused += 1
-    return refused == 2, f"{refused} of 2 bad outlines refused"
+    return refused == 3, f"{refused} of 3 bad outlines refused (clockwise, straight, sharper than square)"
 
 
 def wrapped():
@@ -357,6 +359,27 @@ def check_reflex_stone():
                 f"{len(fights)} z-fights {fights[:3]}")
 
 
+LEG = (107.5, 375.0)     # SKY GATE's leg above 1,700: square convex corners, sides shorter than two runs
+
+
+def check_square_corners():
+    """Catches stone round a plain rectangle (SKY GATE's leg: every corner square) refused, a square corner without
+    its full lift and tip, or its two sides' segments not meeting on its mitre: a gap in the surfaces, stone proud of
+    them, or a z-fight."""
+    import seoul_towerkit_band_test as BT
+    w, d = LEG
+    pts = ((0.0, 0.0), (w, 0.0), (w, d), (0.0, d))
+    ring = band_ring(pts)
+    parts = _stone_rows(ring)
+    gaps, proud = _surface_faults(ring, parts)
+    fights = BT.zfights(parts)
+    tips = [seg for seg in ring if seg.inner[0] in pts]
+    lifted = all(seg.lift[0] == V.BAND_LIFT and abs(seg.proj[0] - V.BAND_PROUD - V.BAND_TIP) <= TOL for seg in tips)
+    ok = len(gaps) == 0 and len(proud) == 0 and len(fights) == 0 and lifted and len(tips) == 4
+    return ok, (f"stone round a {w:g} x {d:g} rectangle: {len(parts)} parts, corners lifted {lifted}, "
+                f"{len(gaps)} gaps, {len(proud)} proud, {len(fights)} z-fights {fights[:3]}")
+
+
 def check_breaks():
     """Catches a broken ring's end left open (a probe just inside the end's station plane finds no stone), stone past
     it, or a z-fight at the end plates: the fin's front side dropped, its neighbours broken at the fin's corners."""
@@ -452,7 +475,7 @@ def main():
     results = [check_joints(), check_joints(shape()), check_joints(wrapped()), check_count(), check_lift_law(),
                check_ease(), check_chamfer_share(), check_shape_corners(), check_shape_clamp(), check_mitre(),
                check_refusals(), check_reflex(), check_split(), check_slabs(), check_course(), check_reflex_stone(),
-               check_breaks()]
+               check_square_corners(), check_breaks()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

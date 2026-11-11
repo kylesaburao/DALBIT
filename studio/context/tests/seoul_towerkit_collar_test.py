@@ -18,6 +18,7 @@ import seoul_rows as SR  # noqa: E402
 import seoul_stadium_dims as SD  # noqa: E402
 import seoul_towerkit_band_test as BT  # noqa: E402
 import seoul_towerkit_collar as C  # noqa: E402
+import seoul_towerkit_eave as E  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
 import seoul_towerkit_spec as SP  # noqa: E402
@@ -405,11 +406,14 @@ def joint_quad(edge, s0, s1, slant):
 
 
 def check_joint():
-    """Catches a drum-side joint opening (reaching the collar's top, corner to corner on edge 0, and a slanted one
-    inside edge 2's face) with stone, glass or the eave left inside its quad, a pier left standing in it, a surround,
-    jambs or a lintel added, the eave not broken at its ends (two open runs), a break end left open, or a z-fight."""
+    """Catches a drum-side joint opening (reaching the collar's top, corner to corner on edge 0 with its rays leaning,
+    and a slanted one inside edge 2's face) with stone, glass or the eave left inside its quad, a pier left standing
+    in it, a surround, jambs or a lintel added, the eave not broken at its ends (two open runs), a break end left
+    open, or a z-fight."""
     edge_len = math.dist(OUT.outline[0], OUT.outline[1])
-    whole = joint_quad(0, 0.0, edge_len, 0.0)
+    # corner to corner, its rays leaning in past the corners' mitres (the shaft points inside the shaft edge's ends)
+    lean = 1.5 * C.PROUD * math.tan(math.pi / 8)     # the 0.15 chamfer turns each corner by an eighth of a turn
+    whole = joint_quad(0, 0.0, edge_len, lean)
     e2 = math.dist(OUT.outline[2], OUT.outline[3])
     part = joint_quad(2, e2 * 0.3, e2 * 0.6, V.COLLAR_PROUD * 0.4)
     rows, _, _, out = build(openings=(whole, part))
@@ -428,6 +432,28 @@ def check_joint():
     ok = ok and all(r[0] != r[-1] for r in runs)
     return ok, (f"joint openings clear ({len(inside)} points in a part, first {inside[:2]}), {surround} surround bars, "
                 f"{len(runs)} eave runs, {floating}; {z_msg}")
+
+
+def check_back():
+    """Catches the eave's lifted lip left open behind, above the deck (a probe just inside its inner face finds no
+    stone), or standing in over the deck (a probe just inside the outer outline finds a part)."""
+    ring = E.eave_ring(OUT.outline, Z1 - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
+                       V.EAVE_SEGS)
+    open_, over, seen = [], [], 0
+    for k, seg in enumerate(ring):
+        tops = [seg.top_inner[e][2] for e in (0, 1)]
+        if min(tops) - Z1 < 4 * C.SKIN:
+            continue
+        seen += 1
+        mid = BT.lerp(seg.inner[0], seg.inner[1], 0.5)
+        z = Z1 + (sum(tops) / 2 - Z1) / 2
+        n = seg.normal
+        if not probe_free(SOLIDS, [(mid[0] + n[0] * C.SKIN / 2, mid[1] + n[1] * C.SKIN / 2, z)]):
+            open_.append(k)
+        if probe_free(SOLIDS, [(mid[0] - n[0] * C.SKIN / 2, mid[1] - n[1] * C.SKIN / 2, z)]):
+            over.append(k)
+    ok = seen > 0 and len(open_) == 0 and len(over) == 0
+    return ok, f"the lip's back closed over the deck on {seen} segments ({len(open_)} open, {len(over)} standing in)"
 
 
 def check_cut_opening():
@@ -485,7 +511,7 @@ def main():
                check_ring(SOLIDS, (SHAFT,), OUT.outline, "plain"),
                check_ring(W_SOLIDS, (SHAFT, WRAP), W_OUT.outline, "wrapped"),
                check_top(W_SOLIDS, W_OUT.outline, "wrapped"), check_floating(W_SOLIDS),
-               check_joint(), check_cut_opening(), check_deck_hole()]
+               check_joint(), check_back(), check_cut_opening(), check_deck_hole()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
