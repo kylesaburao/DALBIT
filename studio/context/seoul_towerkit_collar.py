@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The shared tower kit's base collar (brief 60 items 12 and 13 as corrected; docs/detail-notes/60-towers/kit.md
 "Pieces" 15): a deep stone ring round a tower's base, COLLAR_PROUD proud of the shaft, from the street to the drum's
-top, with an eave of lifted corners on top and the stadium's oak X diagonals behind glass between stone piers. Writes
-through a seoul_towerkit_sink.Sink (piece PIECE_COLLAR); its stone, glass and deck are seoul_towerkit_prism solids,
-cut by the openings and deck holes. Finishes by role (seoul_towerkit_values): PLINTH for its
-stone (piers, jambs, the eave), STONE for its deck, SOFFIT for the eave's underside, the tower's accent metal for the
-eave's lip, GLASS, OAK, and BRONZE for a hole's surround and a deck hole's ring.
+top, with an eave of lifted corners on top and the stadium's X diagonals, in bronze, behind glass between stone
+piers. Writes through a seoul_towerkit_sink.Sink (piece PIECE_COLLAR); its stone, glass and deck are
+seoul_towerkit_prism solids, cut by the openings and deck holes. Finishes by role (seoul_towerkit_values): PLINTH for
+its stone (piers, jambs, the eave), STONE for its deck, SOFFIT for the eave's underside, the tower's accent metal for the
+eave's lip, GLASS, and BRONZE for the X, a hole's surround and a deck hole's ring (the towers carry no wood).
 
 Settled by the director: the collar's top is the drum's top (seoul_stadium_dims.DRUM_TOP via ctx.studs, passed in as
 z1), and the collar meets the drum (seoul_towerkit_form.place).
@@ -27,7 +27,7 @@ What it builds
   the two; between the corner piers, piers the drum's width (seoul_stadium_wall_dims.PIER_W) at the drum's pier rhythm
   (PIER_PITCH: two of its bays at its glazing line, about 26 studs), the run split into
   round((run + PIER_W) / PIER_PITCH) equal bays. An edge too short for one bay is one stone block.
-- In each bay: glass (Kit.Detail.GLASS_T) GLASS_SET behind the outer face, and behind the glass two oak diagonals
+- In each bay: glass (Kit.Detail.GLASS_T) GLASS_SET behind the outer face, and behind the glass two bronze diagonals
   corner to corner, an X (the stadium forks' branch section seoul_stadium_wall_dims.BRANCH_SECTION); the second
   diagonal sits COPLANAR_SET deeper than the first, so their faces never share a plane.
 - The head: a deck BAND_H deep from the shaft face to the outer face, its top flat at z1 (per edge a rectangle and a
@@ -117,7 +117,7 @@ HEAD_H = V.BAND_H                         # the head (the deck and the eave) is 
 PIER_W = WD.PIER_W                        # the drum's pier width
 # the drum's pier rhythm: two of its bays at its glazing line, in studs (seoul_towers_lobby_design_plan's pier_pitch)
 PIER_PITCH = SD.GLAZING_R / TV.CP["M_PER_STUD"] * math.radians(WD.PIER_PITCH_DEG)
-X_W, X_D = WD.BRANCH_SECTION              # the forks' oak branch: across, deep
+X_W, X_D = WD.BRANCH_SECTION              # the forks' branch section: across, deep
 GLASS_T = TV.KIT_GLASS_T
 SET = TV.SET                              # Kit.Detail.COPLANAR_SET: lapped faces this far apart
 X_FRONT = V.GLASS_SET + GLASS_T + SET     # the first diagonal's front face, behind the glass
@@ -542,7 +542,7 @@ def _bay(sink: SK.Sink, e: _Edge, span: Span, regions: list[Span], z: Span, clea
         trim = -X_W / 2 * (span[1] - span[0]) / (z[1] - z[0])   # each end drawn back so its corner meets z0 or the head
         for k, (sa, sb) in enumerate((span, (span[1], span[0]))):
             d = X_FRONT + X_D / 2 + k * SET
-            out.append(sink.member(PIECE, e.at(sa, d, z[0]), e.at(sb, d, z[1]), X_W, X_D, finish=V.OAK,
+            out.append(sink.member(PIECE, e.at(sa, d, z[0]), e.at(sb, d, z[1]), X_W, X_D, finish=V.BRONZE,
                                    meta=meta[COMPONENT_X], up=up, extend=trim))
     return glass, out
 

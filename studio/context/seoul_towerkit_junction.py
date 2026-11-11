@@ -19,9 +19,9 @@ What it builds, in the storey z0 to z1 (the caller's levels; the kit types none)
   on the glass line from the floor top to the soffit; a corner post on each vertex, square to its bisector, and
   mullions between the bays. Each side splits into the whole number of equal bays nearest JUNCTION_BAY wide (one at
   least). Glass and mullion sections are the house's (Kit.Detail, through seoul_towers_values).
-- The oak X accents: one X per bay, outside the glass, its back on the glass's outer face, both diagonals inscribed
-  corner to corner in the bay's clear rectangle (mullion or post face to face along the side, floor top to soffit).
-  The section is the stadium forks' oak branch (seoul_stadium_wall_dims.BRANCH_SECTION: across, deep). One diagonal
+- The bronze X accents (BRONZE): one X per bay, outside the glass, its back on the glass's outer face, both
+  diagonals inscribed corner to corner in the bay's clear rectangle (mullion or post face to face along the side,
+  floor top to soffit). The section is the stadium forks' branch (seoul_stadium_wall_dims.BRANCH_SECTION: across, deep). One diagonal
   runs through; the other is COPLANAR_SET shallower on each face, so the two cross in one plane with no coplanar faces.
 - The stone, through the kit's pieces: the band round lower with its top at z0 (band); block 3's top from lower to the
   glass line, from z0 to z0 + CAP_T (cap, STONE); block 4's underside outside the glass line, from z1 - CAP_T to z1
@@ -68,7 +68,7 @@ Z_DECK_BOT, Z_LOWER = TL.RP["Z_DECK_BOT"], TL.RP["Z_LOWER"]
 Z_SOFFIT, Z_DECK_TOP = TL.RP["Z_SOFFIT"], TL.RP["Z_DECK_TOP"]
 STOREY = Z_DECK_TOP - Z_DECK_BOT                 # the junction's height: MOONLIGHT's full storey
 
-ACCENT_W, ACCENT_D = WD.BRANCH_SECTION           # the oak X's section: across the glazing, deep off it
+ACCENT_W, ACCENT_D = WD.BRANCH_SECTION           # the X's section: across the glazing, deep off it
 GLASS_T, MULLION_W, MULLION_D = TV.KIT_GLASS_T, TV.MULLION_W, TV.MULLION_D
 COPLANAR_SET = TV.SET                            # Kit.Detail.COPLANAR_SET: the crossing diagonal's set-in per face
 DECK = TV.FIN_CONCRETE                           # the floor deck: MOONLIGHT's raw concrete
@@ -228,7 +228,7 @@ def _accents(sink: SK.Sink, sides: list[_Side], bays: list[Bay], z0: float, z1: 
         up = (side.out[0], side.out[1], 0.0)
         for sign, depth in ((1, ACCENT_D), (-1, ACCENT_D - 2 * COPLANAR_SET)):
             out.append(sink.member(V.PIECE_JUNCTION, _at(side, sc - sign * ds, off, zc - dz),
-                                   _at(side, sc + sign * ds, off, zc + dz), ACCENT_W, depth, finish=V.OAK, meta=meta,
+                                   _at(side, sc + sign * ds, off, zc + dz), ACCENT_W, depth, finish=V.BRONZE, meta=meta,
                                    flags=LOCKED, up=up))
     return out
 
