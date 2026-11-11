@@ -36,7 +36,14 @@ export type View = {
 	holdEnded: () -> (),
 }
 
-local NAME = table.freeze({ Gui = "LineHud", Track = "Track", Tick = "Tick", Marker = "Marker", Segment = "Segment" })
+local NAME = table.freeze({
+	Gui = "LineHud",
+	Track = "Track",
+	Tick = "Tick",
+	Marker = "Marker",
+	Head = "Head",
+	Segment = "Segment",
+})
 local FULL = 360 -- degrees round
 local CENTRE = 0.5
 local TENTH = 10 -- the elapsed seconds change the text once a tenth
@@ -132,6 +139,16 @@ function LineHudView.new(playerGui: Instance, Kit: KitT, scope: Scope.Scope): Vi
 		ticks[i] = { holder = holder, tick = tick }
 	end
 
+	-- the ring's head: a lit tick at the fill's end, so a dim band still shows where the ring is
+	local head = frame(ringBox, NAME.Head, UDim2.fromOffset(ringPx, ringPx))
+	head.AnchorPoint = Vector2.new(CENTRE, CENTRE)
+	head.Position = UDim2.fromScale(CENTRE, CENTRE)
+	local headTick = frame(head, NAME.Tick, UDim2.fromOffset(tickPx, width * 2))
+	headTick.AnchorPoint = Vector2.new(CENTRE, 0)
+	headTick.Position = UDim2.fromScale(CENTRE, 0)
+	headTick.BackgroundColor3 = look.lit
+	headTick.BackgroundTransparency = 0
+
 	-- FLIP's bar: four stage segments and the marker
 	local barBox = frame(stack, "Bar", UDim2.fromOffset(barPx, D.RailHeight))
 	barBox.LayoutOrder = 1
@@ -221,6 +238,7 @@ function LineHudView.new(playerGui: Instance, Kit: KitT, scope: Scope.Scope): Vi
 		if degrees ~= shownDegrees then
 			shownDegrees = degrees
 			local r = rings[band]
+			head.Rotation = FULL - erased
 			r.spin.Rotation = -erased -- the arc grows clockwise from twelve
 			r.ring.apply(AwayRing.halves(erased))
 		end

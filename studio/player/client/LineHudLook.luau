@@ -1,8 +1,8 @@
 --!strict
 -- LineHudLook: the colours of the cook's HUD, read from Kit (brief 61 item 52). Bands are monochrome Led, told apart by
 -- transparency (the MIX HUD's way, with no restricted Palette colour): green (PERFECT) is Kit.Display's RingLit at
--- RingLitTransparency, amber (GOOD) the same Led at AccentFillTransparency, red (PLAIN) at TextDisabledTransparency, and
--- neutral the ring at rest (Ring at RingTransparency). FLIP's bar takes the grill's meat ramp (the beef tones, in the grill's stage order). The sheen is the
+-- RingLitTransparency, amber (GOOD) the same Led at RingStrongTransparency, red (PLAIN) at RingDisabledTransparency, and
+-- neutral the ring at rest (Ring at RingRestTransparency): brightest to dimmest, so red reads as gone past. FLIP's bar takes the grill's meat ramp (the beef tones, in the grill's stage order). The sheen is the
 -- display's lit ring colour. The names a colour is chosen by are LineHudRules.Band and GrillPiece.STAGE.
 --
 --   LineHudLook.new(Kit) -> Look
@@ -41,10 +41,10 @@ function LineHudLook.new(Kit: KitT): Look
 		[Band.Red] = display.RingLit,
 	}
 	local levels: { [string]: number } = {
-		[Band.Neutral] = display.RingTransparency,
+		[Band.Neutral] = display.RingRestTransparency,
 		[Band.Green] = display.RingLitTransparency,
-		[Band.Amber] = display.AccentFillTransparency,
-		[Band.Red] = display.TextDisabledTransparency,
+		[Band.Amber] = display.RingStrongTransparency,
+		[Band.Red] = display.RingDisabledTransparency,
 	}
 	local stages: { [string]: Color3 } = {
 		[STAGE.Raw] = palette.BeefRaw[2] :: Color3,
