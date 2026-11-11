@@ -23,8 +23,8 @@
 --   look.action(f, a, onTap)     a MoonRules.Action as a row action (HudChips RowAction, RowActionWidth) at row f's
 --                                right end, the row actions' one column: Lit, Rest or Unavailable (no tap), or Status as
 --                                plain Secondary words centred in the column; onTap on a tap (the chip's own
---                                connection, ended with it). A Buy (MoonRules.Act.Buy) takes the Spend button role
---                                (HudNames.ButtonRole); every other action the default
+--                                connection, ended with it). A Buy or a Send (MoonRules.Act) takes the Spend button
+--                                role (HudNames.ButtonRole); every other action the default
 --   look.tag(parent, words, keep?)  a tag (HudChips.tag: GIFT FROM and the sender's name) as parent's next row, in its
 --                                own case with a HudText.Keep reason `keep`
 --   look.nameText(f, name, maxW, keep?)  a player's name as plain words (Primary at ChipTextSize, HudText.Size.Chip, in
@@ -309,9 +309,10 @@ local CHIP_STATE: { [string]: HudNames.State } = {
 	[LOOK.Unavailable] = STATE.Unavailable,
 }
 
--- an Action's button role: a Buy spends MOON or Robux; every other action the default (HudChips.chip's)
+-- an Action's button role: a Buy or a Send spends MOON or Robux; every other action the default (HudChips.chip's)
 local ACT_ROLE: { [string]: HudNames.ButtonRole } = table.freeze({
 	[ACT.Buy] = HudNames.ButtonRole.Spend,
+	[ACT.Send] = HudNames.ButtonRole.Spend,
 })
 
 -- inst at row f's right end, centred down it
