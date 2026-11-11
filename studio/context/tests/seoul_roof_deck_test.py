@@ -2,9 +2,10 @@
 """Offline test of studio/context/seoul_roof_deck.py (the stadium roof's oak deck boards) on the real archive through
 seoul_plan's ctx and the roof's facade (seoul_roof.inputs, with whatever towers the branch has): a board's box and
 wedges where its frame puts them (seoul_rows.corners), the slicing of a board's region into pieces that fill it and
-stay inside it, consecutive bar boards butting in line as the joints gate reads them, build writing nothing without
-the spine curves and the whole deck with them (models under the chunk cap, ids stable, every part off the crown hub,
-both kinds of part), and the module's own checks all passing.
+stay inside it, a thin tall sliver under a board lifting it clear in one lay, consecutive bar boards butting in line
+as the joints gate reads them, build writing nothing without the spine curves and the whole deck with them (models
+under the chunk cap, ids stable, every part off the crown hub, both kinds of part), and the module's own checks all
+passing.
 Run from the repo root: python3 studio/context/tests/seoul_roof_deck_test.py
 Prints one FAIL line per failed check and exits 1, or prints ALL PASS last.
 """
@@ -20,11 +21,13 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 import seoul_roof as roof  # noqa: E402
 import seoul_roof_deck as deck  # noqa: E402
+import seoul_roof_deck_base as deck_base  # noqa: E402
 import seoul_roof_deck_joints as joints  # noqa: E402
 import seoul_roof_ribs_corner as corner  # noqa: E402
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
 import seoul_roof_ribs as ribs  # noqa: E402
+import seoul_roof_ribs_layout as rlay  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 
 TOL = 1e-6
@@ -34,7 +37,8 @@ INFO_PREFIX = "roof deck"      # the start of the checks' part count line
 TILT = (0.3, -0.2)            # the test plane's slope in x and y
 REGION = [(0.0, 0.0), (9.0, 0.0), (11.0, 2.5), (8.0, 5.0), (1.5, 5.0)]
 CORNER_PIECE = (rows.SHAPE_WEDGE, 2.0, 1.0, 3.0, 1.5, -1, 1)   # a wedge: right angle (2, 1), s leg back, w leg up
-FILL_BOX = (4.0, 4.02, -0.01, 0.05, 0.1)   # test_clear's fill: s range, w range (poking in at REGION's w = 0 edge), top
+LIFT_BOARD = (rows.SHAPE_BOX, 0.0, 0.0, 4.0, 3.0, 1, 1)   # test_lift's board piece, its underside on the frame's plane
+SLIVER = (2.0, 1.5, 0.02, 0.114, 0.1045)   # test_lift's sliver: its s and w, width and height, top over the plane
 
 failures = []
 
@@ -60,11 +64,16 @@ def _cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
-def test_frame():
+def _tilted():
+    """The test frame, on the plane TILT slopes."""
     n = _unit((-TILT[0], -TILT[1], 1.0))
     t = _unit((1.0, 0.0, TILT[0]))
     t = _unit(tuple(t[i] - n[i] * sum(t[j] * n[j] for j in range(3)) for i in range(3)))
-    fr = deck.Frame((5.0, 7.0, 100.0), t, _cross(n, t), n)
+    return deck.Frame((5.0, 7.0, 100.0), t, _cross(n, t), n)
+
+
+def test_frame():
+    fr = _tilted()
     sz = deck.sizes(dims)
     under = 0.05
     owner = (deck.C_BOARD, 0, 0)
@@ -102,20 +111,38 @@ def test_pieces():
     check(outside < TOL, "a board's pieces stay inside its region (%.2g past it)" % outside)
 
 
-def test_clear():
-    """A board's region clipped clear of a fill poking in at its edge: every fill point COPLANAR_SET outside it, by the
-    cut that keeps the most of the board (a thin strip off that edge, not the board's end)."""
-    fr = deck.Frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
-    s0, s1, w0, w1, h1 = FILL_BOX
-    fill = [(s, w, h) for s in (s0, s1) for w in (w0, w1) for h in (0.0, h1)]
-    got = deck._clear(fr, REGION, [fill])
-    gap = min(geom.polygon_distance(got, (p[0], p[1])) for p in fill) if len(got) >= 3 else -math.inf
-    check(gap >= deck.COPLANAR_SET - TOL, "a board clipped clear of a fill stands COPLANAR_SET off it (%.4f)" % gap)
-    kept = geom.polygon_area(got) if len(got) >= 3 else 0.0
-    strip = (w1 + deck.COPLANAR_SET) * (max(p[0] for p in REGION) - min(p[0] for p in REGION))
-    check(kept >= geom.polygon_area(REGION) - strip - TOL, "the clip takes the thin strip at the fill's edge (%.3f of %.3f)"
-          % (kept, geom.polygon_area(REGION)))
-    check(deck._clear(fr, REGION, []) == REGION, "a board with no fill to clear keeps its region")
+def _lift_deck(fr, under, sz):
+    """A deck of the one test board (LIFT_BOARD) with its underside `under` over the frame's plane."""
+    owner = (deck.C_BOARD, 0, 0)
+    part = deck._part(fr, LIFT_BOARD, under, sz, "test", owner)
+    return deck.Deck([part], [deck.Board("test", fr.o[:2], LIFT_BOARD[3], 0.0, 0.0, False, [part], fr.n)], {}, [])
+
+
+def test_lift():
+    """A thin tall sliver standing into a board from under it: the overlap the solids test reads is only its width,
+    but the board's lift is how far the sliver stands over its underside, so one lay seats the board on its top."""
+    fr = _tilted()
+    sz = deck.sizes(dims)
+    s, w, width, height, top = SLIVER
+    sliver = ribs.part_row(rlay.Part(rows.SHAPE_BOX, deck._plan(fr, s, w, top - height / 2), width, width, height, fr.t,
+                                     fr.n, sz.oak, deck.LOCKED, "", "", ("", 0, 0)))
+    d = _lift_deck(fr, 0.0, sz)
+    depth = [x[2] for x in deck.sc.solids([ribs.part_row(d.parts[0]), sliver], rows.corners)["offenders"]]
+    check(len(depth) == 1 and depth[0] < top, "the solids test reads the sliver's meeting short of its reach (%s)"
+          % depth)
+    lifts = {}
+    met = deck._add_lifts(d, [sliver], lifts)
+    lift = lifts.get("test", 0.0)
+    check(met and abs(lift - top) < TOL, "the board lifts by the sliver's top over its underside (%.4f of %g)"
+          % (lift, top))
+    thin = sz._replace(t=max(sz.t - lift, sz.t * deck_base.LIFT_THIN_MIN))   # as seoul_roof_deck_run._lifted lays it
+    laid = _lift_deck(fr, lift, thin)
+    again = {}
+    check(not deck._add_lifts(laid, [sliver], again) and len(again) == 0, "one lay clears the sliver (%s)" % again)
+    beside = ribs.part_row(rlay.Part(rows.SHAPE_BOX, deck._plan(fr, -1.0, w, 0.0), width, width, height, fr.t, fr.n,
+                                     sz.oak, deck.LOCKED, "", "", ("", 0, 0)))
+    board = rows.corners(ribs.part_row(d.parts[0]))
+    check(abs(deck.rise(board, fr.n, rows.corners(beside))) < TOL, "a part beside the footprint sets no lift")
 
 
 def test_sizes():
@@ -244,7 +271,7 @@ def main():
     test_joints()
     test_frame()
     test_pieces()
-    test_clear()
+    test_lift()
     test_sizes()
     test_build(make_ctx())
     if failures:
