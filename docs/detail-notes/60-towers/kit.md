@@ -1,58 +1,50 @@
-# Brief 60: the shared tower kit (contract draft, b2)
+# Brief 60: the shared tower kit (contract, b2)
 
-Status: **draft for agreement** (b2, 2026-11-10). It becomes the contract once the director has answered the
-questions at the end. It is a planning record: it authorizes no code by itself. Code starts on the director's go,
-in b2's worktree `k-bbq-roblox-b2-60kit` (branch `b2-60-kit`).
+Status: **the contract for the kit as built** (b2, 2026-11-10). Each module's docstring in
+`studio/context/seoul_towerkit_*.py` is its exact contract; this file is the map: what each piece is for, who owns what,
+and the Kit values. Code lives in b2's kit branch `b2-60-kit`.
 
-Read first: `docs/prompts/60-tower-redesign.md` (the spec; items cited as "item N"), `docs/ops/massing.md`,
-`docs/ops/rules.md` "Code quality", README section 33.4 (`studio/Workspace.README.lua`).
-
-Handoff workflow: not offered; assessed unnecessary (the builder's area file `docs/builders/b2.md` is this project's
-required continuation record for the kit).
+Read first: `docs/prompts/60-tower-redesign.md` (the spec; items cited as "item N"; "Expedited" and "Corrections and
+later answers" are the latest word), `docs/ops/massing.md`, `docs/ops/rules.md` "Code quality", README section 33.4
+(`studio/Workspace.README.lua`), `docs/detail-notes/60-towers/deploy.md` (the parts table and the turns).
 
 ## The problem and the outcome
 
-The three Hanmadang towers are rebuilt as stone monoliths in one language (brief 60). Three builders build them in
-parallel: b1 GUST, b3 NEEDLE, b2 SKY GATE. Everything they share (the look of every repeated piece, the tower's
-form, and the one query other sections read about a tower's face) has one owner, this kit, so the three towers
-can't drift apart and no section reads a tower two ways.
+The three Hanmadang towers are built as monoliths in one language (brief 60). Three builders build them in parallel:
+b1 GUST, b3 NEEDLE, b2 SKY GATE. Everything they share (the look of every repeated piece, the tower's form, and the one
+query other sections read about a tower's face) has one owner, this kit, so the three towers can't drift apart and no
+section reads a tower two ways.
 
 Acceptance:
 - every piece in "Pieces" exists once, under `studio/context/seoul_towerkit_*.py`, each with its offline suite
   `studio/context/tests/seoul_towerkit_<piece>_test.py`;
 - every named size and colour comes from Kit (values below); no literal in a tower module repeats one;
-- the sample bay, built in TestPlace2 from the kit, is captured and accepted by the user (brief 60, "The order" 1);
 - the generic city facade (`SeoulTowersFacade.luau`, the city's lit panels) is untouched.
 
 Non-goals: the towers themselves (each builder's), the interiors (items 16 and 17), MOONLIGHT's move (item 18).
 
-## What exists today (main 34bdb05f; read-only survey, b2 and b3)
+## What the kit sits on
 
-- A section emits rows through `seoul_rows.RowWriter` (`ctx.rows()`); geometry helpers `seoul_towers_rows`
-  (`member`, `triangle`, `right_triangle`, `HouseIds`). Plan studs, z above the street; archive metres x 1 / 0.3.
-- `seoul_towers.py` runs `MODULES` (each with `add` and `checks`); one Persistent model per tower (`Needle`, `Gust`,
-  `SkyGate`); models at most `CHUNK_CAP` 1,000 parts; part sizes 0.01 to 2,048.
-- The form today is `seoul_towers_loft` (convex rings, at most 5 degrees of twist a section, `design_centre`'s search
-  stops at the pad's archive spot). It can't express GUST's 30 degree block turns, NEEDLE's fins or SKY GATE's two
-  legs.
-- Other sections read a tower's face through `seoul_towers_roof_seat.face_band` (`outline_at`, `edges_at`), which
-  refuses z under LOBBY_TOP 40; the tie also runs `seoul_towers_facade_recess` on a scratch writer.
+- A section emits rows through `seoul_rows.RowWriter` (`ctx.rows()`); geometry helpers `seoul_towers_rows` (`member`,
+  `triangle`, `right_triangle`, `HouseIds`). Plan studs, z above the street.
+- `seoul_towers.py` runs `MODULES`; one Persistent model per tower (`Needle`, `Gust`, `SkyGate`); models at most
+  `CHUNK_CAP` 1,000 parts; part sizes 0.01 to 2,048. A tower with a module file builds through `seoul_towers_kit.py`.
 - Sizes for Seoul live in Python dims modules; Python reads Kit by text (`seoul_stadium_checks.kit_number(table,
-  name)`, precedent `seoul_below_kit`). Colours are `K:<Table>.<entry>` (Kit[table].Finish[entry]).
+  name)`). Colours are `K:<Table>.<entry>` (Kit[table].Finish[entry]).
 - CityLights (`studio/sky/client/CityLights.client.luau`) switches parts named `Lit` (`context_plan.CITY.panel`) under
   `Workspace.DalbitSeoul.Towers`, grouped in floor lines by their bottom (within `key_step` 0.1); about 30% of lines
   stay lit all day, the rest come on from dusk, every line by blue hour. An unnamed Glow part stays lit always.
-- The stadium as built has no light stone: its outer wall is Oak, P:Fin bronze and P:Charcoal, its band a 3-stud white
-  show strip on a Charcoal carrier. The drum's top is 67 studs (ring beam 55 to 67); 129.5 is the roof's mouth crown.
+- The stadium has no light stone: its outer wall is Oak, P:Fin bronze and P:Charcoal. The towers' palette is the layered
+  one in "Kit values".
 
 ## Ownership
 
 | Owner | What |
 |---|---|
-| b2 (kit) | every `seoul_towerkit_*` module; the switch of `seoul_towers.py`'s core (MODULES, footprints, joint, placement, the loft checks) from the loft to the kit's form, done once; `face_band` retired in favour of `face_at` |
+| b2 (kit) | every `seoul_towerkit_*` module; `seoul_towers_kit.py` (the glue that runs a tower module and publishes its show lines); the tower core's use of the kit's form (MODULES, footprints, joint, placement); `face_at` |
 | b1 | `seoul_tower_gust.py`: GUST's spec (data) and its `add`, composing kit calls |
-| b3 | `seoul_tower_needle.py`; the forks' and tie's re-landing on `face_at`; the collars' meeting with the drum |
-| b2 | `seoul_tower_skygate.py`; the roof seat and tower edges on `face_at`; the site's roads and paths |
+| b3 | `seoul_tower_needle.py`; the forks' and tie's landing on `face_at`; the roof's seats and edges; the collars' meeting with the drum |
+| b2 | `seoul_tower_skygate.py`; the site's roads and paths |
 
 A tower module holds only its numbers (from brief 60's items 6 to 8, 10, 13, 15) and the order of its calls. A
 change to how a piece looks is a kit change, sent to b2.
@@ -62,31 +54,40 @@ change to how a piece looks is a kit change, sent to b2.
 All Python 3 stdlib, `--strict`-equivalent discipline (typed signatures, no magic strings: roles and names are
 constants in `seoul_towerkit_values`). Every function writes through a `Sink` and returns what later calls need.
 
-1. `seoul_towerkit_values`: Kit values (below) read once by `kit_number("SeoulTowerKit", NAME)`; finish keys; role
-   names; the CityLights panel name from `context_plan.CITY["panel"]`.
+1. `seoul_towerkit_values`: Kit values (below) read once by `kit(name)` / `kit_int(name)` (through
+   `kit_number("SeoulTowerKit", NAME)`); the finish keys; the piece names `PIECE_*`; the lattice `PATTERNS` (`bitsal`,
+   `ajasal`, `tteulsal`, `x`); the tower keys; the face-query kinds (`EDGE_STONE | EDGE_BAND | EDGE_FIN | EDGE_COLLAR |
+   EDGE_RECESS`); the cut kinds (`CUT_STONE`, `CUT_OPEN`); the show roles (`eave_line`, `chamfer_line`);
+   `accent_metal(tower_key)`, `grade_z(tower_key)`; the CityLights panel name.
 2. `seoul_towerkit_form`: the form.
-   - `chamfered(centre, w, d, chamfer, turn_deg) -> Outline` (CCW plan points; `chamfer` is the cut's leg as a share
-     of the shorter side, so 0.293 makes a square a regular octagon; to be confirmed against the massing, below).
-   - `Block(bottom: Outline, top: Outline, z0, z1)`: a frustum, same vertex count; a prism when equal.
-   - `Form(blocks)`: `outlines_at(z) -> list[Outline]` (a list: SKY GATE's legs are two), `faces(block) ->
-     list[Face]` (`Face`: bottom a, b; top a, b; z0, z1; outward normal; kind `main` or `chamfer`), `top`.
-   - `place(ctx, form, bearing) -> centre`: the tower against the drum on its bearing (replaces `design_centre` for the
-     three towers; whether the shaft or the collar meets the drum is question 9).
-   - `checks(form)`: closed, CCW, blocks rising and touching, sizes in the part limits.
-3. `seoul_towerkit_sink`: `Sink(rows, ids, parent_model, prefix)`: chunked models of at most CHUNK_CAP, `meta(role)`,
-   and a part count per piece (the estimates).
-4. `seoul_towerkit_eave`: the one eave law: `eave_ring(outline, z, h, proj, lift, run, tip, segs) -> list[Segment]`:
-   a band round an outline that lifts by `lift` over the last `run` before each corner and projects `tip` further at
-   the vertex, in `segs` short straight segments per side of a corner (the director's call: a real curve, not a
-   facet). The band and the roof stone are two presets of it.
-5. `seoul_towerkit_band`: `band(sink, outline, z) -> BandOut(corners, eave_line)`: the fascia (BAND_H tall,
-   BAND_PROUD proud, the band colour), the bronze edge on the lifted top, the warm Glow line under it (steady), and the
-   cool-white eave line as a polyline for the show (item 14).
-6. `seoul_towerkit_cap`: `cap(sink, outer: Outline, inner: Outline | None, z, *, soffit=False)`: the horizontal stone
-   where a block steps in (GUST's turns, SKY GATE's setback), a tier steps (NEEDLE), or an opening shows an underside
-   or reveal (SKY GATE's lintel and legs).
-7. `seoul_towerkit_bracket`: `bracket(sink, at, normal, top_z)` and `brackets(sink, piers, top_z)`: an oak and bronze
-   gongpo cluster under a band, one over each pier (item 9).
+   - `chamfered(centre, w, d, chamfer, turn_deg) -> Shape`: a rectangle with each corner cut by a leg of
+     `chamfer * min(w, d)`, 8 points, edges alternating `main` and `chamfer`; `CHAMFER_OCTAGON = 1 / (2 + sqrt(2))` makes
+     a square a regular octagon. `shape(points, kinds=None) -> Shape`: a plain outline.
+   - `Block(bottom, top, z0, z1)` (a frustum between two outlines of the same vertex count) and `Form(blocks)`:
+     `outlines_at(z)` (a list, SKY GATE's legs are two), `faces`, `top`; `Face` carries its bottom and top edges, heights,
+     outward normal and kind; `face_span` and `edge_span` turn a world rectangle into a span along a face.
+   - `place(ctx, form, bearing_deg, meets) -> Point2`: the tower against the drum on its bearing, the least distance
+     where the meeting outlines clear the drum's outer line by SET (`MEETS_SHAFT` or `MEETS_COLLAR`; the collar meets the
+     drum on all three towers). `bearing(ctx, tower_key, radius)` is the slid pad's bearing; `place_on_pad(ctx,
+     tower_key, build_form, meets) -> (centre, bearing_deg)` is what tower modules call.
+   - `checks(form)`: counter-clockwise, rising, same vertex count and kinds top and bottom, sizes in the part limits.
+3. `seoul_towerkit_sink`: `Sink(rows, ids, parent_model, prefix, stream)`: chunked models of at most CHUNK_CAP,
+   `meta(role, component)`, `box`/`wedge`/`cyl`/`member`/`triangle`/`right_triangle`, and `counts()` (parts per piece,
+   the estimates); a `piece` outside `PIECES` raises.
+4. `seoul_towerkit_eave`: the one eave law: `eave_ring(shape, z, h, proj, lift, run, tip, segs) -> list[EaveSegment]`: a
+   band round a Shape or Outline that lifts by `lift` over the last `run` before each corner and projects `tip` further
+   at the vertex, in `segs` straight segments per side of a corner (a chamfer face is the corner; reflex vertices stay
+   level). `stone(sink, piece, seg, *, skin, finish, underside, meta, component, gaps, flags, breaks)` is the one writer
+   that turns segments into parts (the band's, the collar's, the roof stone's); `split`, `eave_ease`, `slab_polygon`.
+5. `seoul_towerkit_band`: `band(sink, shape, z, *, accent) -> BandOut(corners, eave_line)`: z is the band's top; the
+   fascia (BAND_H tall, BAND_PROUD proud, finish BAND, soffit underside), a recessed brass line (BAND_LINE), the edge in
+   the tower's accent metal on the lifted top, the warm Glow line under it (steady), and the cool-white eave line
+   returned as show nodes. `edge` and `chain` are the shared line writers.
+6. `seoul_towerkit_cap`: `cap(sink, outer, inner, z, *, soffit=False, finish) -> list[int]`: the horizontal stone where
+   a block steps in, a tier steps, or an opening shows an underside or reveal (CAP_T thick; the outlines need not nest);
+   `pieces(outer, inner)` and `triangles(poly)` are pure.
+7. `seoul_towerkit_bracket`: `bracket(sink, at, normal, top_z, *, width=PIER_W)` and `brackets(sink, piers, top_z)`: a
+   dark bronze gongpo cluster (no wood) under a band, one over each pier; `layout(width)` is pure.
 8. `seoul_towerkit_lattice`: pure, `bars(pattern, w, h) -> list[Segment2]` for `bitsal` (GUST), `ajasal` (NEEDLE),
    `tteulsal` (SKY GATE): one frame, one bar section, one glow (item 9).
 9. `seoul_towerkit_skin`: `skin(sink, face, z0, z1, *, pattern, cuts=()) -> SkinOut(piers, slots)`: stone piers and
@@ -95,117 +96,134 @@ constants in `seoul_towerkit_values`). Every function writes through a `Sink` an
    NIGHT_PANEL_H and named `Lit`, NIGHT_DARK_SHARE of slots (seeded per tower) built dark with no glow. `cuts`:
    face rectangles (s0, s1, z0, z1) left as stone surrounds (collar, junction, truss holes, shoes). A `chamfer` face is
    solid stone with the cool-white chamfer line (item 14).
-10. `seoul_towerkit_face`: the one query other sections read (b3's signature):
-    - `face_at(ctx, tower_key, z) -> FaceSection(outlines, edges)`: the outermost built stone at z (collar where it is,
-      else piers, bands, fins), not necessarily convex; each edge `(a, b, normal, kind, depth)`, kind `stone | band |
-      fin | collar | recess`, depth 0 for stone, how far the glass or lattice lies behind for a recess, negative for a
-      proud trim; valid from 0 to the top.
-    - `solid_distance(ctx, tower_key, p) -> float`: signed distance from a point to the built stone (negative inside).
-    - The skin places its piers through the same function, so the query and the build can't disagree.
-11. `seoul_towerkit_seal` and `seoul_towerkit_glyphs`: `seal(sink, centre, normal, name_key)`: the SEAL_SIZE red block,
-    the name's square seal-script Hangul strokes as white bars inset in it (the director's call), steady, inside the
-    display margin (rules.md "Screen UI" spacing); glyph grids for 바람, 바늘, 하늘문.
-12. `seoul_towerkit_fin`: `fin(sink, face, z0, z1, thick, proj0, proj1)`: a stone buttress on a face's middle,
-    tapering in projection (NEEDLE, item 7).
-13. `seoul_towerkit_roofstone`: `roof_stone(sink, outline, z, *, wraps=())`: the pagoda roof stone (eave preset), wrapping
-    fins' footprints (item 7).
-14. `seoul_towerkit_crown`: `tier(sink, centre, w, z0, z1)` (octagon block with its roof stone) and `finial(sink,
-    centre, d, z0, z1, ring_d)` (bronze, item 7).
-15. `seoul_towerkit_collar`: `collar(sink, outline, z0, z1, *, holes=()) -> CollarOut`: COLLAR_PROUD stone ring with eave
-    corners, the X-lattice inside it, holes with steel collars for the rig's trusses (item 13).
+10. `seoul_towerkit_face`: the one query other sections read:
+    - `face_at(ctx, tower_key, z, *, cuts=True) -> FaceSection(outlines, edges)`: the outermost built stone at z (collar
+      where it is, else piers, bands, fins), not necessarily convex; each edge `FaceEdge(a, b, normal, kind, depth)`,
+      kind one of `EDGE_KINDS`, depth `GLASS_SET` for a slot's recess, `SLOT_RECESS` for an open cut's, 0 otherwise;
+      valid from 0 to the top. `cuts=False` (placement) reads the tower's `base_spec`, so an exporter never re-enters
+      `spec`.
+    - `solid_distance(ctx, tower_key, p, *, cuts=True) -> float`: signed distance from `(x, y, z)` to the built stone
+      (negative inside); `section_distance(section, p)` is the pure form.
+    - `face_section(spec, z)`, `slots_at`, `cuts_on`, `span_at`, `open_span`, `load_spec`, `tower_spec`: the skin places
+      its piers through `slots_at`, so the query and the build can't disagree.
+11. `seoul_towerkit_seal` and `seoul_towerkit_glyphs`: `seal(sink, centre, normal, name_key, *, accent) -> list[int]`:
+    the SEAL_SIZE red block, the name's square seal-script Hangul strokes (TowerSealStroke) proud of it, the frame in the
+    tower's accent metal, steady, inside the display margin; glyph grids for 바람, 바늘, 하늘문 read left to right.
+12. `seoul_towerkit_fin`: `fin(sink, face, z0, z1, thick, proj0, proj1) -> FinOut`: a stone buttress on a face's middle,
+    tapering in projection (NEEDLE, item 7); `FinOut.proj_at(z)` and `footprint(z)`. `pilaster(sink, face, envelope, z0,
+    z1) -> PilasterOut`: a plumb stone pilaster housing a rig column (PILASTER_COVER round it, capped by `cap`), and
+    `pilaster_plan(...)`, the same outline, top and cut without writing parts, for a tower's spec.
+13. `seoul_towerkit_roofstone`: `roof_stone(sink, shape, z, *, accent, wraps=(), proj=None) -> RoofStoneOut(parts, run,
+    corners, eave_line)`: the pagoda roof stone (eave preset ROOF_*), wrapping fins' footprints.
+14. `seoul_towerkit_crown`: `tier(sink, centre, w, z0, z1, *, accent, turn_deg=0.0) -> TierOut` (an octagon block with
+    its roof stone) and `finial(sink, centre, d, z0, z1, ring_d, *, accent, turn_deg=0.0)` (bronze, with an accent ring,
+    item 7); `octagon` is the prism.
+15. `seoul_towerkit_collar`: `collar(sink, outline, z0, z1, *, accent, holes=(), openings=(), wraps=(), deck_holes=())
+    -> CollarOut(parts, outline, eave_lines)`: COLLAR_PROUD stone ring from the street to the drum's top (67) with an
+    eave of lifted corners, the X lattice on it, holes with surrounds for the rig, and openings (b3's quads, `Cut`s or
+    rectangles); `outer_outline(outline, wraps)`.
 16. `seoul_towerkit_junction`: `junction(sink, lower, upper, z0, z1)`: GUST's shell (item 15): its band, glazing, X
     accents, floor and ceiling slabs, JUNCTION_INSET inside the block below.
-17. `seoul_towerkit_show`: `show_line(sink, runs, role, polyline)` on `seoul_towers_lines`' Runs API: the eave and
-    chamfer lines as show runs (item 14; question 8).
+17. `seoul_towerkit_show`: `show(sink, runs, lines, outline)` and `show_line(sink, runs, role, polyline)` on
+    `seoul_towers_lines`' Runs API through `ShowRuns`: the eave and chamfer lines as show runs of cold cyan (item 14),
+    each one run with its own model, run ids `house.<TowerKey>.<role>.NNN`; `Node = (point, normal)`; `corner_trim`.
+18. `seoul_towerkit_rhythm`: the one pier and slot rule the skin builds by and the face query reads: `PIER_W`, `PITCH`,
+    `slots(face_len)`, `end_pier(face_len)`, `kept_piers(count, keep_every)` (which piers stand through a zone that keeps
+    every n-th: 2,3,2 on 7 slots, 2,1,2 on 5).
+19. `seoul_towerkit_spec`: what a tower module declares: `TowerSpec(key, form, bands, pattern, collar, proud, cuts=(),
+    zones=())`, `Zone(z0, z1, keep_every)`, `Proud(kind, z0, z1, outlines)`, `Cut(a, b, z0, z1, kind=CUT_STONE)`. A tower
+    module exposes `spec(ctx)` and may expose `base_spec(ctx)` (no exported cuts).
+20. `seoul_towerkit_prism`: a convex plan prism cut by convex regions and written as level slabs: `Solid`, `Region`,
+    `clip(solids, regions, only=None)`, `write(sink, piece, solid)`, `ccw`, `overlaps`, `width` (the collar's stone).
+21. `seoul_towerkit_planter`: `planter(sink, outline, z, *, depth) -> list[int]`: a planted bed on a stone ledge (stone,
+    lawn, shrubs), for SKY GATE's ledge and the terrace on a collar's top.
+22. `seoul_towerkit_stair`: `stair(sink, foot, heading_deg, top_z, *, width, landing=None) -> StairOut`: the open
+    stair, two equal flights about a stone spine and a mid landing, bronze stringers, a glass and brass guard;
+    `layout(...)` is the same plan without parts, `risers_for(rise)`, `plan_size(rise, width)`.
+23. `seoul_towerkit_sample`: scratch generators for look checks, run through `seoul_scratch.py` into a test place only
+    (`seals(ctx, writer)`: the three seals side by side); no section or build reads it.
+24. `seoul_towers_kit` (the glue, not a piece): `MODULES`, `is_kit`, `spec(ctx, key)`, `build(ctx, rows, ids, record,
+    ts)` runs a tower module's `add(ctx, rows, ids, parent_model, stream) -> AddOut(counts, eave_lines, chamfer_lines)`
+    and publishes its show lines; a tower module also exposes `RUN_COUNTS {eave_line, chamfer_line}`.
 
-Composition, for a tower module: `form = Form([...])`; `centre = place(...)`; per block `skin` each face between its
-bands, `band` and `brackets` at each band, `cap` at each step; then the tower's own pieces (fins, roof stones, crown,
-legs, junction), the collar, the seal; the show lines from the returned polylines.
+Composition, for a tower module: `form = Form([...])`; `centre = place_on_pad(...)`; per block `skin` each face between
+its bands, `band` and `brackets` at each band, `cap` at each step; then the tower's own pieces (fins, pilasters, roof
+stones, crown, legs, junction), the collar, the seal; the show lines from the returned polylines through `show`.
 
-## Kit values (`Kit.SeoulTowerKit`, studs, flat; read only by the Python generators, so they merge with the kit)
+## Kit values (`Kit.SeoulTowerKit`, studs, flat; read only by the Python generators)
 
-From the user (brief 60) or the accepted massing:
+Each name is defined once in Kit (`studio/build/Kit.luau`) and read through `seoul_towerkit_values`.
 
-| Name | Value | Source |
+| Name | Value | Meaning |
 |---|---|---|
-| GLASS_SET | 8 | item 11 |
-| PIER_SLOTS | 2 | item 11 (piers twice the slots) |
-| SEAL_SIZE | 80 | item 10 |
-| COLLAR_PROUD | 25 | item 13 |
+| GLASS_SET, SCREEN_SET | 8, 3 | the glass behind the pier face; the screen behind the glass |
+| PIER_SLOTS, SLOT_W | 2, 14 | a pier is two slots wide; a slot's width |
+| LATTICE_CELL, FRAME_W | 12, 1.5 | the pattern's repeat; the screen's frame |
+| NIGHT_PANEL_H, NIGHT_DARK_SHARE | 40, 0.15 | glow panel height (floor lines); the share of slots built dark |
+| BAND_H, BAND_PROUD | 30, 7 | the band's height and projection |
+| BAND_LIFT, BAND_LIFT_RUN, BAND_TIP | 25, 120, 15 | a band corner's lift, its run, its extra projection at the vertex |
+| EAVE_SEGS | 5 | segments per side of a corner |
+| EDGE_BRONZE_H, EDGE_BRONZE_D | 2, 1 | the accent-metal edge on the lifted top |
+| BAND_LINE_H, BAND_LINE_SET | 1, 0.5 | the band's recessed brass line: height, depth |
+| CAP_T | 4 | a cap stone's thickness |
+| BRACKET_TIERS, BRACKET_STEP, BRACKET_TIER_H | 3, 2, 6 | stepped arms per bracket set |
+| SEAL_SIZE, SEAL_DEPTH, SEAL_RELIEF, SEAL_FRAME_W | 80, 4, 0.5, 2 | the seal block and its relief |
 | ROOF_STONE_T, ROOF_STONE_PROJ | 30, 60 | item 7 |
 | ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP | 40, 150, 25 | item 7 |
-| CROWN_ROOF_PROJ | 40 | item 7 |
+| CROWN_ROOF_PROJ, FINIAL_RING_H | 40, 10 | a crown tier's roof projection; the finial ring's height |
+| PILASTER_COVER | 2 | stone round a housed rig column (at least `Kit.Detail.COPLANAR_SET`) |
+| COLLAR_PROUD | 25 | item 13 |
+| SHRUBS, SHRUB_W, SHRUB_H | 3, 2, 3 | a planter's shrubs per row, side, height |
+| SHOW_EAVE_ON, SHOW_CHAMFER_ON | 1, 1 | the cool line on every band and roof stone eave; up every chamfer face |
+| JOINT_PITCH, JOINT_PITCH_WIDE, JOINT_CAP | 40, 80, 3000 | recessed panel joints every pitch; the wide pitch past the cap |
+| JOINT_H, JOINT_D | 0.4, 0.3 | a panel joint's height and depth |
+| GRADE_Z_GUST, GRADE_Z_NEEDLE, GRADE_Z_SKYGATE | 1988, 2250, 1700 | where each tower's top segment starts (height grading) |
 | JUNCTION_INSET | 30 | item 15 |
-| BAND_H, BAND_PROUD | 30, 7 | the accepted massing (`docs/ops/massing.md`) |
 
-Proposed by b2 (question 5 for the densities):
+Shared by meaning, read from their owners rather than restated: `LATTICE_BAR` (the stadium's louvre blade,
+`seoul_stadium_wall_dims.LOUVRE_T`), the cool line's section (`seoul_stadium_wall_lines.LINE_W` / `LINE_T`), the warm
+line (`seoul_roof_dims.EDGE_LIGHT_W` / `EDGE_LIGHT_T`), the planter's height (`Plan.BALUSTRADE_H`) and lawn inset.
 
-| Name | Value | Why |
+Finishes (`Kit.SeoulTowers.Finish`; built-in materials; the layered palette):
+
+| Entry | Material, colour | Where |
 |---|---|---|
-| SLOT_W | 14 | pier 28, pitch 42: slots read as slots from the plaza at a third glass; see the budget |
-| LATTICE_CELL | 12 | the pattern's repeat; fewer, bolder bars read from afar |
-| LATTICE_BAR | 1.2 | the stadium's louvre thickness (`seoul_stadium_wall_dims.LOUVRE_T`), read from there, not restated |
-| SCREEN_SET | 3 | the screen behind the glass line (the director's call) |
-| FRAME_W | 1.5 | the screen's bronze frame |
-| NIGHT_PANEL_H | 40 | three 4 m storeys: the screens light by the city's floor lines in this step |
-| NIGHT_DARK_SHARE | 0.15 | "most slots warm, a few dark" (item 11) |
-| BAND_LIFT, BAND_LIFT_RUN, BAND_TIP | 25, 120, 15 | the accepted massing K's band corners |
-| EAVE_SEGS | 5 | segments per side of a corner |
-| EDGE_BRONZE_H, EDGE_BRONZE_D | 2, 1 | the bronze edge on the lifted top |
-| BRACKET_TIERS, BRACKET_STEP, BRACKET_TIER_H | 3, 2, 6 | three stepped arms reaching the band's proud face |
-| SEAL_DEPTH, SEAL_RELIEF, SEAL_FRAME_W | 4, 0.5, 2 | the block proud of the stone; the strokes and frame proud of the red; the frame's width (the stroke width follows each name's glyph grid) |
+| TowerPlinth | Marble 196,190,178, Reflectance 0.05 | the base and collar, 0 to 67 |
+| TowerStone | Granite 214,208,196 | the main piers |
+| TowerFin | Limestone 226,220,208 | fins, pilasters, SKY GATE's legs and lintel faces |
+| TowerBand | Metal 46,48,54 | bands, eaves, roof stones, crown roofs; the top segment's pier returns |
+| TowerBronze | Metal 78,56,36 | brackets, lattice frames |
+| TowerGlass | Glass 40,44,50, the house glass transparency | the slot glass |
+| TowerSoffit | Concrete 170,168,162 | undersides, soffits, service faces |
+| TowerJoint | SmoothPlastic 150,145,135 | the pier faces' panel joints |
+| TowerAccentMetalGust, ...Needle, ...SkyGate | Metal 150,156,164 (titanium); 110,78,46 (dark bronze); 176,140,72 (brass) | each tower's eave lip, seal frame, finial ring |
+| TowerGlow | `Kit.Palette.Glow` | the lit lattice screens, the warm line under a band |
+| TowerSeal | Neon 255,40,50 | the seal block |
+| TowerSealStroke | Neon 150,150,146 | the seal's strokes (soft, so the glow fills no gap) |
+| TowerAccent | Neon 80,230,255 | the cold cyan show lines on eaves and chamfers |
+| TowerWhite | Neon 236,244,255 | the towers' existing white |
 
-Shared by meaning, read from their owners rather than restated: the cool-white line section (the stadium wall's
-`LINE_W` / `LINE_T`), the warm line (`seoul_roof_dims.EDGE_LIGHT`), the collar's X member (the forks' oak branch
-section) and its spacing (the drum's 26-stud pier rhythm).
+The band's brass line is `P:Brass`; a dark slot's screen `P:Hood`; planter lawn and shrubs `P:Lawn` and `P:Foliage`.
 
-Finishes: question 1 to 4.
+## Settled
 
-## Sample bay (TestPlace2)
+1. Tower stone: the layered palette above replaces the single stone (brief 60, "The layered material palette").
+2. Band colour: `TowerBand`, the dark giwa metal, with a recessed brass line on the fascia.
+3. Bronze: `TowerBronze` for brackets and frames; each tower's eave lip, seal frame and finial ring are its accent metal.
+4. Seal red: `TowerSeal` Neon 255,40,50 (the user's swatch), strokes `TowerSealStroke`, steady.
+5. Density: SLOT_W 14 and LATTICE_CELL 12 (the director's call).
+6. Sample spacing: moot; the sample bay was dropped.
+7. Collar top: 67, the drum's top (the user).
+8. Show roles: `eave_line` and `chamfer_line`, added once for all three towers through `seoul_towers_kit.tower_runs`.
+9. Meeting the drum: the collar meets the drum on all three towers (the director's call).
+10. Core ownership: b2 owns the switch of the towers' core to the kit's form (`seoul_towers_kit.py`).
 
-A Model under `Workspace.DalbitSeoul.Towers` (so CityLights switches its screens), on clear ground away from the towers,
-built by `SeoulRows.build` from a scratch run of the kit (no section change, nothing in SeoulPlan). Content: one corner of
-GUST's block 1 (the 15% chamfer, about 4 pitches of each face either side), two bands high at the spacing question 6
-settles, brackets under both bands, the eave curve at the corner, three adjacent slots in each of the three patterns, a
-seal on one face, a cap where the upper band steps. Captures (`docs/60-captures/`, local): the arrival's eye level,
-close up, and one dusk view (one Play run with the SkySync cue). Then per-piece part counts from the Sink, scaled to
-each tower.
+## Sample bay
 
-## Budget (rough, from brief 60's numbers; the sample bay measures it)
+Dropped (brief 60, "Expedite again"): the user chose the colours from a swatch and judges the whole towers from their
+captures. `seoul_towerkit_sample` keeps a seal-only scratch generator for a test place.
 
-Headroom: the place cap of about 500,000 less the live 396,402, plus whatever today's tower shells free (their
-lobbies, rings, lifts and sky floors stay). The skins dominate. Skin parts (lattice, glow panels, glass, frames, piers) for
-all three towers:
+## Budget
 
-| SLOT_W (pitch) | LATTICE_CELL 8 | 12 | 16 |
-|---|---|---|---|
-| 10 (30) | 84,000 | 60,000 | 48,000 |
-| 14 (42) | 60,000 | 43,000 | 34,000 |
-| 18 (54) | 46,000 | 33,000 | 26,000 |
-
-At 14 and 12: GUST about 19,000, NEEDLE 8,000, SKY GATE 15,000, plus bands, brackets, caps, collars and crowns.
-
-## Questions for the director (each with b2's recommendation)
-
-1. **Tower stone.** The stadium has no light stone to go "one shade deeper" from; the accepted massing used
-   214,196,164. Recommend a new `Kit.SeoulTowers.Finish.Stone` = Limestone 196,178,148 (the massing's stone one shade
-   deeper). Alternative: `P:Stone@-18` (196,186,168, greyer), no new entry.
-2. **Band colour** ("the stadium's band colour"). As built the stadium's band is a white strip on a P:Charcoal carrier;
-   the massing's band was 110,90,68. Options: (a) P:Charcoal, as built, with the white eave line; (b) the massing's
-   brown, which is a third new colour (nearest existing P:Walnut 104,74,52, a wood). Recommend (a): it is the
-   stadium's real band and adds no colour.
-3. **Bronze.** Recommend P:Fin (92,84,74), the stadium's dark bronze, over the massing's warmer 90,61,34 (a new colour).
-4. **Seal red.** Recommend `Kit.SeoulTowers.Finish.Seal` = Neon 150,30,18: a low-value Neon (as P:Glow) that reads as a
-   lit deep vermilion without blooming; strokes in `K:SeoulTowers.TowerWhite`, steady (not a show run). P:SealRed
-   (178,40,30, the scrolls') stays theirs.
-5. **Density.** Recommend SLOT_W 14 and LATTICE_CELL 12 (about 43,000 skin parts for the three).
-6. **Sample spacing.** Recommend true spacing (bands at 680 and 1,340, GUST's blocks 1 and 2, without the turn), so
-   the user judges the real slot proportion; the alternative, bands 150 apart, makes squat slots that no tower has.
-7. **Collar top.** Brief 60 says "up to the drum's top band (about 130)"; the drum's top is 67 and 129.5 is the roof's
-   mouth crown. To be checked (b3 has asked).
-8. **Show roles.** The eave and chamfer lines are new roles in `seoul_show_runs.TOWER_RUNS` (s3's contract, validated
-   exactly; the movement-data procedure applies). Recommend the kit adds them once for all three towers.
-9. **Meeting the drum.** b3 found no room for a 25-proud collar on the drum side (the faces sit 0.02 off the drum's
-   outer line). Whether the shaft or the collar meets the drum decides `place`; b3 has asked.
-10. **Core ownership.** Recommend b2 does the switch of `seoul_towers.py`'s core to the kit's form once (above), so b1
-    and b3 never edit it at the same time.
+The parts per tower and per piece are in `docs/detail-notes/60-towers/deploy.md`'s parts table; a piece's count comes from
+`Sink.counts()`.
