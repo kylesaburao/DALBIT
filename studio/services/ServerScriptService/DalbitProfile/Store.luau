@@ -26,7 +26,7 @@
 --   Policy (StorePolicy): mayGift and mayBuy.
 --
 --   Store.new(d) -> Store       d: { cfg (Kit.Store), rules (StoreRules), Rules (ProfileRules), R, market, data, sessions,
---                               policyOf, key, StoreRetry, wait, say, warn, Decision, momentOk? (kind -> (boolean, reason?):
+--                               policyOf, key, StoreRetry, wait, say, warn, Decision, momentOk? ((kind, buyerId) -> (boolean, reason?):
 --                               the moments queue's own checks), disconnects (a list the connections' disconnects join) }
 --   store.start()               sets the receipt handler and listens for the finished events
 --   store.join(userId)          loads the player's policy and checks their passes (yields: spawn it); store.leave(userId)
@@ -90,7 +90,7 @@ export type Deps = {
 	wait: (seconds: number) -> (),
 	say: (reason: string, message: string) -> (),
 	Decision: StoreTypes.Decision,
-	momentOk: ((kind: string) -> (boolean, string?))?,
+	momentOk: ((kind: string, userId: number) -> (boolean, string?))?,
 	disconnects: { () -> () },
 }
 export type Store = {
@@ -344,7 +344,7 @@ function Store.new(d: Deps): Store
 			return view.passes[key] == nil, if view.passes[key] ~= nil then REASON.Owned else nil
 		elseif kind == kinds.Moment then
 			if d.momentOk ~= nil then
-				local ok = d.momentOk(key)
+				local ok = d.momentOk(key, userId)
 				return ok, if ok then nil else REASON.Moment
 			end
 			return true, nil

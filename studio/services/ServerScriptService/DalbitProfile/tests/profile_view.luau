@@ -36,6 +36,9 @@ local deps: ProfileView.Deps = {
 	},
 	R = {},
 	passKeys = { "Vip", "Dj", "Chef" },
+	momentsOf = function(_: any, _staff: boolean): any
+		return { next = {}, full = false, freeConfetti = false }
+	end,
 }
 
 test(
@@ -57,6 +60,7 @@ test(
 		eq(captured.equipped[1].slot, "HAND", "equipped")
 		eq(captured.saving, true, "saving")
 		eq(captured.balance, 5, "balance")
+		eq(captured.moments.full, false, "the moments view is in the State")
 	end
 )
 

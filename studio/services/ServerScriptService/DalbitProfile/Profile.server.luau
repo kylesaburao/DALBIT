@@ -90,6 +90,9 @@ local ProfileView = require("./ProfileView")
 local ProfileWatch = require("./ProfileWatch")
 local ProfileHooks = require("./ProfileHooks")
 local Store = require("./Store")
+local Moments = require("./Moments")
+local MomentsRuntime = require("./MomentsRuntime")
+local MomentRules = require("./MomentRules")
 local ProfileAreaRun = require("./ProfileAreaRun")
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
@@ -220,6 +223,10 @@ local function applyPublic(player: Player, s, v)
 	end
 end
 
+-- the bought moments (MomentsRuntime.start, after the store): nil until then
+local moments: Moments.Moments? = nil
+local NO_MOMENTS = MomentRules.view(nil, {}, false, false)
+
 local viewDeps: ProfileView.Deps = {
 	encode = function(value)
 		return HttpService:JSONEncode(value)
@@ -228,6 +235,9 @@ local viewDeps: ProfileView.Deps = {
 	Rules = ProfileRules,
 	R = R,
 	passKeys = storeRules.passKeys(),
+	momentsOf = function(v, staff: boolean)
+		return if moments ~= nil then moments.view(v, staff) else NO_MOMENTS
+	end,
 }
 
 local function publish(player: Player, s)
@@ -419,6 +429,12 @@ local robux = Store.new({
 		Granted = Enum.ProductPurchaseDecision.PurchaseGranted,
 		NotProcessedYet = Enum.ProductPurchaseDecision.NotProcessedYet,
 	},
+	momentOk = function(kind: string, userId: number): (boolean, string?)
+		if moments == nil then
+			return false, nil
+		end
+		return moments.canBuy(kind, userId)
+	end,
 	disconnects = disconnects,
 })
 robux.start()
@@ -426,6 +442,25 @@ for _, disconnect in disconnects do
 	scope:add(disconnect)
 end
 local saySkipped = SayOnce.new(warn)
+moments = MomentsRuntime.start({
+	cfg = Kit.Store,
+	watch = watch,
+	scope = scope,
+	store = robux,
+	ProfileRules = ProfileRules,
+	R = R,
+	liveState = liveState,
+	changed = changed,
+	publishAll = function()
+		for player, s in states do
+			if s.ready then
+				publish(player, s)
+			end
+		end
+	end,
+	now = now,
+	say = SayOnce.new(warn),
+})
 
 -- a grant rule's result: its points toasted (a rule's debit, SPILL's price, toasted as taken), the change published
 local function grant(player: Player, s, ok, e): boolean
@@ -514,6 +549,9 @@ local function join(player: Player)
 		end
 	end
 	s.ready = true
+	if moments ~= nil then
+		moments.playerReady(player.UserId)
+	end
 	task.spawn(robux.join, player.UserId) -- the player's policy and passes, which ask Roblox
 	if not grant(player, s, ProfileRules.daily(s.session, now(), R)) then
 		publish(player, s)
@@ -592,6 +630,16 @@ scope:add(request.OnServerEvent:Connect(function(player, action, a, b, c)
 		end
 	elseif name == ACTION.Hold and (a == nil or type(a) == "string") then
 		hold(player, s, a)
+	elseif name == ACTION.FreeMoment then
+		if moments ~= nil then
+			local ok, reason = moments.freeRequest(player.UserId)
+			if not ok then
+				saySkipped(
+					"FreeMoment:" .. tostring(reason),
+					"DalbitProfile: a FreeMoment request is refused: " .. tostring(reason)
+				)
+			end
+		end
 	elseif name == ACTION.BuyRobux and type(a) == "string" and type(b) == "string" and isUserId(c) then
 		local ok, reason = robux.buy(player.UserId, a, b, c)
 		if not ok then
