@@ -12,8 +12,8 @@
 #      the range itself) prints those reasons as "director cleared: <reason>" and continues;
 #   3. the gate, then the suites: tools/rs/bin/which_suites's list for the range and the hold's verdict (seconds);
 #      then the code-quality gate, once, as docs/ops/rules.md gives it, so a gate failure stops the landing before
-#      minutes of suites; then the listed suites, through run_suites.py and its machine lock, the gate's own suite left
-#      out because the gate has run; then tools/rs/check.sh (fmt, clippy, test) when the range touches tools/rs/, which
+#      minutes of suites; then the listed suites, through run_suites.py and its machine lock; then tools/rs/check.sh
+#      (fmt, clippy, test) when the range touches tools/rs/, which
 #      no suite checks. While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing during a hold") its line
 #      prints before step 3; when which_suites' verdict is that the branch lands after the clear, it prints the verdict
 #      and stops with `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`, before the gate; otherwise the
@@ -37,7 +37,6 @@ set -u
 zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
 
 GATE=(tools/rs/bin/code_quality)  # the gate (docs/ops/gates.md "Code quality")
-GATE_SUITE=gates/tests/code_quality_test.py  # run_suites.py's name for the Python gate's suite, left out of the suites
 WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
 RUN_LINE="python3 studio/gates/run_suites.py"
 NO_SUITES="no suites to run"
@@ -168,17 +167,17 @@ suite_plan() {  # which_suites' output -> `RUN <run_suites command>`, `NONE <why
   if [[ $first == $NO_SUITES ]]; then
     print -r -- "NONE which_suites: $NO_SUITES"
   elif grep -q "^$FULL_REASON" $out; then
-    print -r -- "RUN $RUN_LINE --skip $GATE_SUITE"  # the full suite; step 3 runs the gate first
+    print -r -- "RUN $RUN_LINE"  # the full suite; step 3 runs the gate first
   elif [[ $first == $RUN_LINE* ]]; then
     local -a words=(${(z)first}) only
     local i
     for (( i = 1; i <= $#words; i++ )); do
-      [[ ${words[i]} == --only && ${words[i+1]-} != $GATE_SUITE ]] && only+=(--only ${words[i+1]})
+      [[ ${words[i]} == --only ]] && only+=(--only ${words[i+1]})
     done
     if (( $#only )); then
       print -r -- "RUN $RUN_LINE $only"
     else
-      print -r -- "NONE which_suites listed only the gate, which step 3 runs"
+      print -r -- "NONE which_suites printed a run line with no suites"
     fi
   else
     print -r -- "BAD $first"

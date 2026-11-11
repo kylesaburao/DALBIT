@@ -53,7 +53,7 @@ run in parallel and none depends on another; the
 `PASS`/`FAIL` lines print in suite order. When no slot is free a run prints
 `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, each
 holder named as `pid <pid> in <worktree> since <start> (<n> slots)`, then `lock taken`.
-The gate run as a suite counts the slot its parent holds for it as its first worker
+A gate run whose parent holds a slot for it (mjob's gate check) counts that slot as its first worker
 (`MOONLIGHT_LOCK_HELD`), so it always progresses. `--self-test-lock` checks the pool
 (holders, waiters, a killed holder) on a small temporary pool in seconds. A full run (no `--only`) also takes a machine-wide exclusive lock,
 `/private/tmp/moonlight-full-suite.lock.fullsuite`, before any suite starts, so only one full suite runs on the

@@ -8,7 +8,7 @@
   before touching those. ECLIPSE stays identical on every shared path.
 - **Peers:** the director `main`. Current holder b12. Club and rig b9 `a20906e0e0e81fcf7`, lasers b5 `ae60eb3904fabae8f`, renderer b4 `aa99d600e14a0e1ba`, rings b8 `a99118af520abc45f`.
 - **Test place:** TestPlace2 (placeId 72231162201649), Rojo-served on 34873; the director moves its checkout.
-- **Landing:** every merge goes through a script that merges main, runs the slice's suites, `code_quality_test.py --rebaseline`
+- **Landing:** every merge goes through a script that merges main, runs the slice's suites, `tools/rs/bin/code_quality --rebaseline`
   and numerics `--check`, and pushes only if all pass. A generated numerics conflict takes either side and regenerates. A wait on a
   numerics-and-suites log must key on the suites' own end line: `DONE scene numerics` isn't the end.
 
