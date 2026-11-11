@@ -9,7 +9,8 @@ A TowerFace, per tower:
   may be more than one), which the shoe's plate keeps COPLANAR_SET off;
 - trim_at(z0, z1): the proud trim rows (corner lists) on the facade between those heights, which the plate keeps
   COPLANAR_SET off as well (the shoe keeps only the rows under its footprint);
-- distance(p): the signed distance from a 3D point to the tower's stone (negative inside), for the checks.
+- distance(p): the signed distance from a 3D point to the tower's stone as built (negative inside), for the checks:
+  a member apart from outlines_at, which places the shoe on the designed stone (today both are the one outline).
 
 Today's faces (today): the roof's tower outline (seoul_roof.inputs(ctx).towers' outline_at) as a one-polygon list, the
 facade recess fill rows (seoul_towers_facade_recess.add, which stand proud of that outline at their edges) as the
@@ -87,6 +88,7 @@ def facade_trim(ctx: Any) -> TrimRows:
 
 
 # --- from_kit: brief 60's tower kit (b2's seoul_towerkit_face, kit.md piece 10) ---------------------------------------
-# When the kit lands, its faces are built here as from_kit(ctx) -> [TowerFace] in the same seat order: outlines_at from
-# face_at(ctx, key, z).outlines, trim_at from that section's edges of negative depth (proud trim), distance from
-# solid_distance(ctx, key, p); towers(ctx) then returns from_kit(ctx).
+# When the kit lands, its faces are built here as from_kit(ctx) -> [TowerFace] in the same seat order. Placement reads
+# the designed stone: outlines_at from face_at(ctx, key, z, cuts=False).outlines, trim_at from that section's edges of
+# negative depth (proud trim). The checks read the stone as built, with its slots under the shoes: distance from
+# solid_distance(ctx, key, p, cuts=True). towers(ctx) then returns from_kit(ctx).
