@@ -16,8 +16,9 @@ and whenever the director asks. You can't be compacted, so when the user asks fo
 tells you to reach a safe point and update the file; a new builder then takes your area over cold from it.
 
 **Start (and after any resume where you've lost track)**
-1. Run `/moonlight-builder` (the Skill tool), then read `docs/HANDOFF.md`, `docs/BUILDER.md` and
-   `docs/ops/rules.md`, then your brief and the handoff notes the director names.
+1. Read `docs/HANDOFF.md`, `docs/BUILDER.md`, your area file and your brief, then `docs/ops/rules.md` by section: its
+   opening and the sections your brief touches, never the whole file. `/moonlight-builder` is a refresher for later,
+   not start reading.
 2. Read `Workspace.README` (mirror `studio/Workspace.README.lua`) by section before any place work: the opening,
    sections 1 to 4, 17 and the sections your task touches; never the whole file (CLAUDE.md). Offline work needs none.
 

@@ -5,7 +5,7 @@ description: Fresh reminder of the Moonlight builder role. Use when starting a b
 
 # Moonlight builder: reminder
 
-Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override everything below them), `docs/ops/rules.md` and your brief. Then come back to this list.
+A refresher for a builder already at work (when the director asks, or when you've lost track); a starting builder subagent reads `.claude/agents/builder.md`'s start list instead and skips this. Re-read the parts of `docs/BUILDER.md` (its process rules override everything below) and the `docs/ops/rules.md` sections your work touches, then this list.
 
 **Working**
 - Work in your own worktree. Never start, stop or repoint Rojo, and never check out a served test checkout; ask the director to move it.

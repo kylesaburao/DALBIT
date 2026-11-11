@@ -1,9 +1,14 @@
 # Binding build rules
 
-Open before your first build or code change in a phase. These bind every
-session and every brief; each brief restates the ones that matter for its
-phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
-[`DIRECTOR.md`](../DIRECTOR.md) override anything here.
+These bind every agent and every brief. Read by section: this opening, then each section your brief or task
+touches, in full (an implementer always reads "Code quality" in full). The process rules at the top of
+[`BUILDER.md`](../BUILDER.md) and [`DIRECTOR.md`](../DIRECTOR.md) override anything here.
+
+Sections (`grep -n '^## ' docs/ops/rules.md`): Layout and clearance; Values have one home; Saved movement data for
+ECLIPSE and Hanmadang; Code quality (with the gate); Architecture patterns; Asset names; Materials and geometry;
+Building in the place (when build code goes live and merges); Play and players (the part cap); Screen UI; The user's
+global rules; No invented checks; Computed-result cache; Tooling is Rust; Construction architecture; Hooks; When a rule
+gets in the way.
 
 ## Layout and clearance
 
@@ -307,8 +312,7 @@ that don't change between rounds (the Seoul sections before the one being fixed,
   can't be read.
 - **Deleting is always safe:** removing the `cache/` folder costs only a rebuild; a tool never depends on an entry
   being there.
-- **Deliveries:** the train owner's pre-merge `seoul_plan --check` runs cold (no cache) until a cold and a warm run of the
-  same sha have once been compared and match; the director records that result here before warm delivery runs start.
+- **Deliveries:** cold `--check` runs until a cold and a warm run match: brief 62 rule 6.
 - Generated files the repo already tracks are unaffected (the committed `numerics_manifest.json` included). State a
   cost or saving only once it's measured.
 
@@ -326,9 +330,7 @@ switched in, everyone uses it and the Python or zsh one is gone; meanwhile the R
 use (`mwait` for every wait, `mjob` for queued checks). New building work (a new generator, section, element or check)
 is written against the Rust crates (the `seoul` crate, the kernel, graph, checks, cache, kit and luaupage crates), never
 added to a Python generator the rewrite is replacing; a fix to a Python generator stays a fix and b4 carries its intent
-into the Rust design. Brief 62 is b4's top priority: b4 runs as many parallel helpers as the machine pool allows,
-runs its parity batches without asking the director first (one heavy run at a time, never beside a delivery
-regeneration), and starts the Rust seoul rewrite (order item 3) now, beside the remaining tooling items.
+into the Rust design. b4's priority and how it runs: brief 62 rule 5.
 **Algorithmic and runtime improvements are in scope** (the user, 2026-11-11: "In scope for rust tooling is also
 algorithmic and runtime improvements"): a rewrite is not a line-by-line port. Better algorithms and data structures,
 spatial indexes, incremental and cached work, parallelism and lower start-up cost are all part of it. Parity is on the
