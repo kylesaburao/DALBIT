@@ -119,7 +119,7 @@ def check_no_shared_plane():
         n = normal_at(deg)
         stone = sink.box(V.PIECE_SEAL, CENTRE[0] - n[0] * V.SEAL_DEPTH / 2, CENTRE[1] - n[1] * V.SEAL_DEPTH / 2,
                          CENTRE[2], 2 * V.SEAL_SIZE, V.SEAL_DEPTH, 2 * V.SEAL_SIZE,
-                         math.degrees(math.atan2(n[0], -n[1])), finish=V.STONE, meta=0)
+                         math.degrees(math.atan2(n[0], -n[1])), finish=V.STONE, meta=0, flags=V.LOCKED)
         decoded = rows.decoded()[SR.KEY_PARTS]
         found = SC.coplanar(decoded, SR.corners)["offenders"]
         if len(found) > 0:
