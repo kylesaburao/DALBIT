@@ -186,9 +186,7 @@ def _cut_spans(spec: SP.TowerSpec, z: float) -> dict[Tuple[int, int], list[Span]
             continue
         mid = _along(cut.a, cut.b, 0.5)
         bi, fi, a, b = min(edges, key=lambda e: _seg_dist(mid, e[2], e[3]))
-        u = _unit(_sub(b, a))
-        sa, sb = _dot(_sub(cut.a, a), u), _dot(_sub(cut.b, a), u)
-        out.setdefault((bi, fi), []).append((min(sa, sb), max(sa, sb)))
+        out.setdefault((bi, fi), []).append(F.edge_span(a, b, cut.a, cut.b))
     return out
 
 

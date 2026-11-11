@@ -112,6 +112,12 @@ class Face:
     normal: Point2
     kind: str
 
+    def edge_at(self, z: float) -> Tuple[Point2, Point2]:
+        """The face's plan edge (a, b) at height z, linear between its bottom (z0) and top (z1) edges."""
+        t = (z - self.z0) / (self.z1 - self.z0)
+        return ((self.a0[0] + (self.a1[0] - self.a0[0]) * t, self.a0[1] + (self.a1[1] - self.a0[1]) * t),
+                (self.b0[0] + (self.b1[0] - self.b0[0]) * t, self.b0[1] + (self.b1[1] - self.b0[1]) * t))
+
 
 @dataclass(frozen=True)
 class Form:
@@ -218,6 +224,15 @@ def checks(form: Form) -> list[tuple[bool, str]]:
         out += _shape_checks(label + " bottom", b.bottom)
         out += _shape_checks(label + " top", b.top)
     return out
+
+
+def edge_span(ea: Point2, eb: Point2, a: Point2, b: Point2) -> Tuple[float, float]:
+    """World points a and b projected onto the edge ea -> eb, measured from ea, as (lo, hi): the one rule by which a
+    world cut becomes a span along a face (the skin and the face query both use it, at the height they work at)."""
+    u = _unit((eb[0] - ea[0], eb[1] - ea[1]))
+    sa = (a[0] - ea[0]) * u[0] + (a[1] - ea[1]) * u[1]
+    sb = (b[0] - ea[0]) * u[0] + (b[1] - ea[1]) * u[1]
+    return (min(sa, sb), max(sa, sb))
 
 
 def face_span(face: Face, a: Point2, b: Point2) -> Tuple[float, float]:
