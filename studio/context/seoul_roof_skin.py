@@ -47,6 +47,8 @@ What it owns
   plate, a plate dims.RAISED_PROUD thick on the shingle's top, inset RAISED_LIP from its edges (and SHINGLE_LAP more on
   a low course, clear of the high courses' laps), so the shingle shows as a lip round it; none under a cap or the
   crown.
+- The fins' holes: a part entering a kit tower's fin (NEEDLE's drum-side fin rises through the roof) is left out, so
+  the skin stops COPLANAR_SET off its faces (seoul_roof_fin_holes; seoul_roof_curb covers the rim).
 - Every part is P:<dims.SKIN> (Stainless, answer 138). Shingles, their ends and the caps are structural (locked,
   walkable); raised tiles are trim (FLAG_DECOR). Every part lies on S: its underside DECK_T over S or more, its top
   dims.skin_up() at most.
@@ -77,8 +79,10 @@ import math
 from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 import seoul_memo
+import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_roof_lattice as lattice
+import seoul_roof_ribs_layout as rlay   # its WARN level
 import seoul_roof_skin_corner as corner
 import seoul_rows as rows
 import seoul_stadium_checks as sc
@@ -164,6 +168,7 @@ class Layout(NamedTuple):
     hub_r: float               # the crown cap's radius
     joint_max: float           # the widest head joint opening (at a joint's farther corners)
     joints: list[tuple[float, Point2]]   # every head joint's opening and plan point
+    fin_cut: tuple[fin_holes.Dropped, ...] = ()   # the parts a fin's hole left out (seoul_roof_fin_holes)
 
 
 # --------------------------------------------------------------------------------------------- vectors
@@ -950,7 +955,18 @@ def _layout(shell: geom.Shell, d: Any) -> Layout:
     for k in range(len(shell.seats)):
         _courses(lay, k, count)
     _caps(lay, crown)
-    return Layout(lay.out, lay.cells, lay.dropped, crown.hub_r, max((g for g, _ in lay.gaps), default=0.0), lay.gaps)
+    kept, cut = fin_holes.cut(fin_holes.of(shell, d.TOWER_SAMPLES), lay.out, part_corners)
+    if len(cut) > 0:
+        print("%s %s" % (rlay.WARN, fin_holes.warn_line("seoul_roof_skin", cut)))
+    return Layout(kept, lay.cells, lay.dropped, crown.hub_r, max((g for g, _ in lay.gaps), default=0.0), lay.gaps,
+                  tuple(cut))
+
+
+def part_corners(p: SkinPart) -> list[Vec]:
+    """A part's corners (x, y, z) as build writes it (seoul_rows.corners)."""
+    yaw, pitch, roll = angles(p.x_axis, p.y_axis)
+    return rows.corners([p.shape, p.centre[0], p.centre[1], p.centre[2], p.size[0], p.size[1], p.size[2], yaw, pitch,
+                         roll, "", 0, "", 0])
 
 
 # --------------------------------------------------------------------------------------------- build
