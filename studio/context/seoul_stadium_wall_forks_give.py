@@ -15,7 +15,8 @@ The suite: python3 studio/context/tests/seoul_stadium_wall_forks_give_test.py
   its arriving branches).
 
 API
-    member_solids(ctx) -> [seoul_roof_checks.Solid]: the members (above); [] without the roof's bearer.
+    member_solids(ctx) -> [seoul_roof_checks.Solid]: the members (above); [] without the roof's bearer, or when the
+        return's tower builds a loft other than the design one (seoul_towers_roof_seat builds no bearer there).
     gaps(pieces, up, depth, members) -> [(a, b)]: per piece (p0, p1) of a branch the member stretches cut from it, as
         points on its axis (a nearer p0), in order; [] when every piece stays COPLANAR_SET or more off every member.
     split(pieces, cuts) -> the pieces with each cut (a, b) taken out of the piece holding it.
@@ -43,11 +44,14 @@ def member_solids(ctx: Any) -> list[Any]:
     import seoul_roof_checks as rc
     import seoul_rows as rows
     import seoul_towers as towers
+    import seoul_towers_loft as loft
     import seoul_towers_roof_brace as brace
 
     with seoul_face_cuts.placing(ctx):
         key = roof.roof_return(ctx)[brace.RET_TOWER]
         tower = next(t for t in towers.tower_records(ctx) if t["key"] == key)
+        if tower["source"] != loft.DESIGN:   # as seoul_towers_roof_seat.seat_plans: no bearer on another loft
+            return []
         bearer, _ = brace.bearer_of(ctx, roof, tower, tr.HouseIds())
     if bearer is None:
         return []
