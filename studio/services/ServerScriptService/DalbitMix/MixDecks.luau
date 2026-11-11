@@ -8,9 +8,12 @@
 --   MixDecks.new(deps) -> decks              deps: env, onRated(deck, rating, owners), onLouder(deck?), onFilled(deck),
 --                                            onRequest(player) (each accepted control), and an optional judge step (tests)
 --   decks:take(owner)       the players take the hall over: Env.playlists.hand(now + Takeback.HandLeadSeconds) stops the house music
---                           and returns its track and start; deck A plays it from there at speed 1, from the lead on, owned by `owner`,
---                           the crossfader at A; the hall is claimed (Env.claimHall, once); the tick starts. Already taken: nothing
---                           (warned once). No playlists seam or no track back: warned once, nothing taken
+--                           and returns its track and start; deck A plays it from there at speed 1, from the lead on; `owner` owns
+--                           both decks and the crossfader, which sits at A; the hall is claimed (Env.claimHall, once); the tick starts.
+--                           Already taken: nothing is handed, and `owner` is given both decks and the crossfader as they are (a
+--                           handover: the outgoing DJ stays locked); while the house holds the decks (fadeToHouse) its fade stops
+--                           where it is and the judge and the silence rule start afresh. No playlists seam or no track back:
+--                           warned once, nothing taken
 --   decks:setOwners(a, b)   who owns deck A and deck B (nil: nobody); the crossfader's last mover is a's, else b's; a player set an
 --                           owner is no longer locked
 --   decks:lockHandover(outgoing)   that player's every request is refused (a read-only panel) until they are set an owner or a new
@@ -35,6 +38,7 @@
 -- Types are MixDecksTypes'. Tested by tests/mix_decks.luau.
 local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
+local MixJudge = require("../../ReplicatedStorage/DalbitMix/MixJudge")
 local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
 local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
 local Core = require("./MixDecksCore")
@@ -96,10 +100,22 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 
 	local decks = {} :: Decks<P>
 
+	-- the players already hold the hall: the new DJ is given both decks where they stand (a handover, or the house's hold)
+	local function retake(owner: P)
+		if core.houseHeld then
+			core.fade = nil
+			core.houseHeld = false
+			core.silentSince = nil
+			MixJudge.reset(core.judge)
+		end
+		setOwnerIds(core, owner, owner)
+		Core.flush(core)
+	end
+
 	function decks.take(_self: Decks<P>, owner: P)
 		local playlists = env.playlists
 		if core.active then
-			core.say("taken", MODULE .. "take asked while the players already hold the hall; nothing changed")
+			retake(owner)
 			return
 		end
 		if playlists == nil then
@@ -117,7 +133,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		deckA.track, deckA.anchor, deckA.pos, deckA.playing = handed.key, at, math.max(at - handed.start, 0), true
 		state.crossfader = Fade.crossfaderToward(Deck.A)
 		Core.reset(core, state)
-		setOwnerIds(core, owner, nil)
+		setOwnerIds(core, owner, owner)
 		core.active = true
 		if core.unclaim == nil then
 			core.unclaim = env.claimHall()

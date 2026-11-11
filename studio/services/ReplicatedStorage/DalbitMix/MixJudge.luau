@@ -16,6 +16,8 @@
 --   MixJudge.nearestMultiplier(bpmIn, bpmOut)                  -- (multiplier, share): the Sync.Multipliers entry nearest the pair, and how far off
 --   MixJudge.gridGap(incoming, outgoing, multiplier)           -- (gap, beatSeconds): GridSide = { track, pos, bpm }; the signed grid gap in the faster deck's beats
 --   MixJudge.isAudible(level), MixJudge.louderOf(levelA, levelB)  -- above Silence.Audible; the louder deck id (A on a tie), nil with neither audible
+--   MixJudge.heldFrom(id, deck, track, channel, crossfader)    -- the first song second from which that deck's level holds at or above
+--       Silence.Audible for Silence.FillSeconds (where a house fill starts, so it is not silence itself); nil when it never does
 --   MixJudge.setWord(ratings)                                   -- GREAT SET, GOOD SET or SET DONE for a turn's ratings (no blend: SET DONE)
 -- Decisions where the doc leaves room:
 --   A blend opens when the incoming deck is audible while the on-air deck is, and stays open until the outgoing deck is inaudible
@@ -173,6 +175,41 @@ function MixJudge.louderOf(levelA: number, levelB: number): string?
 		return if levelA >= levelB then Deck.A else Deck.B
 	end
 	return nil
+end
+
+-- The first knot of the track's rms curve from which the deck's level (deckLevels through this strip and crossfader) holds at or
+-- above Silence.Audible, the silence rule's own test, at every knot for Silence.FillSeconds. A house fill started there is not
+-- silence itself, whatever the phase of the ticks that read it. Past its last knot a curve reads its last value (MixBeat.curvesAt),
+-- so a hold that reaches the last knot holds on. nil when the track never holds that long, or has no rms curve.
+function MixJudge.heldFrom(
+	id: DeckId,
+	deck: MixState.DeckState,
+	track: MixBeat.Track,
+	channel: MixState.ChannelState,
+	crossfader: number
+): number?
+	local rms = track.curves.rms
+	if rms == nil or rms.hop <= 0 then
+		return nil
+	end
+	local span = math.ceil(MixConfig.Silence.FillSeconds / rms.hop)
+	local heldSince: number? = nil
+	for i = 1, #rms.values do
+		local t = rms.start + (i - 1) * rms.hop
+		local level = MixJudge.deckLevels(id, deck, MixBeat.curvesAt(track, t), channel, crossfader).level
+		if level < MixConfig.Silence.Audible then
+			heldSince = nil
+		elseif heldSince == nil then
+			heldSince = i
+		end
+		if heldSince ~= nil and i - heldSince >= span then
+			break
+		end
+	end
+	if heldSince == nil then
+		return nil
+	end
+	return rms.start + (heldSince - 1) * rms.hop
 end
 
 -- The signed distance to the nearest whole number, in -0.5 up to 0.5.

@@ -73,8 +73,37 @@ local function trackOf(spacing: number): MixDecks.TrackInfo
 	local grid = { beats = beats, firstBeat = 0, phrases = { 0 } }
 	return { analysis = MixBeat.track(grid, flat(), flat(), flat(), flat()), duration = (BEATS - 1) * spacing }
 end
-local TRACKS: { [string]: MixDecks.TrackInfo } =
-	{ t1 = trackOf(SPACING), t2 = trackOf(FAST_SPACING), t3 = trackOf(SPACING), t4 = trackOf(FAST_BEAT) }
+-- Track t5's level: a quiet intro of QUIET_SECONDS under Silence.Audible, one knot of it over (a blip a tick may or may not read),
+-- then LEVEL. A fill that starts it from 0 is silence itself.
+local KNOT = MixConfig.Judge.SampleSeconds -- the analysis's curve spacing
+local QUIET, BLIP = MixConfig.Silence.Audible / 2, MixConfig.Silence.Audible * 1.4
+local QUIET_SECONDS = MixConfig.Silence.FillSeconds * 2
+local BLIP_KNOT = 3
+local OFF_PHASE = KNOT * 1.2 -- a tick step off the curve's knots, as a live server's ticks are
+local function quietIntro(): MixDecks.TrackInfo
+	local info = trackOf(SPACING)
+	local values: { number } = {}
+	for i = 1, math.floor(info.duration / KNOT) + 1 do
+		local t = (i - 1) * KNOT
+		values[i] = if t >= QUIET_SECONDS then LEVEL elseif i == BLIP_KNOT then BLIP else QUIET
+	end
+	info.analysis.curves.rms = { hop = KNOT, start = 0, values = values }
+	return info
+end
+-- Track t6 never holds over Silence.Audible: a fill has no audible place to start from
+local function quietThroughout(): MixDecks.TrackInfo
+	local info = trackOf(SPACING)
+	info.analysis.curves.rms = { hop = KNOT, start = 0, values = { QUIET, QUIET } }
+	return info
+end
+local TRACKS: { [string]: MixDecks.TrackInfo } = {
+	t1 = trackOf(SPACING),
+	t2 = trackOf(FAST_SPACING),
+	t3 = trackOf(SPACING),
+	t4 = trackOf(FAST_BEAT),
+	t5 = quietIntro(),
+	t6 = quietThroughout(),
+}
 
 local function harness(withPlaylists: boolean): Harness
 	local h: Harness = {
@@ -200,6 +229,13 @@ local function tickFor(h: Harness, seconds: number)
 	while elapsed < seconds - 1e-9 do
 		advance(h, step)
 		elapsed += step
+		h.tick()
+	end
+end
+local function tickEvery(h: Harness, step: number, seconds: number)
+	local stop = h.clock.now + seconds
+	while h.clock.now < stop do
+		advance(h, step)
 		h.tick()
 	end
 end
@@ -563,6 +599,91 @@ test(
 		advance(h, 0.2)
 		press(h, DJ, Verb.Pause, Deck.A)
 		expect(h.decks:endsAt(Deck.A) == nil, "a paused deck had an end")
+	end
+)
+
+test(
+	"a solo take gives the DJ both decks and the crossfader (every deck B and channel B request was refused as not the owner)",
+	function()
+		local h = started()
+		expect(
+			attr(h, Deck.A, Attr.Deck.Owner) == DJ.UserId and attr(h, Deck.B, Attr.Deck.Owner) == DJ.UserId,
+			"the solo DJ does not own both decks"
+		)
+		expect(h.attrs[Attr.Shared.CrossOwner] == DJ.UserId, "the solo DJ does not own the crossfader")
+		load(h, DJ, Deck.B, "t2")
+		expect(attr(h, Deck.B, Attr.Deck.Track) == "t2", "the solo DJ could not load deck B")
+		send(
+			h,
+			DJ,
+			{ [Field.Verb] = Verb.Channel, [Field.Deck] = Deck.B, [Field.Control] = Control.Low, [Field.Value] = 0 }
+		)
+		expect(attr(h, Deck.B, Control.Low) == 0, "the solo DJ could not move channel B")
+	end
+)
+
+test(
+	"a take while the house holds the decks gives them to the new DJ, stops the hand-back fade and turns the judge and the silence fill back on (the next DJ owned nothing and the hall could fall silent)",
+	function()
+		local h = started()
+		tickFor(h, MixConfig.Takeback.HandLeadSeconds + MixConfig.Judge.SampleSeconds)
+		h.decks:fadeToHouse()
+		tickFor(h, MixConfig.Judge.SampleSeconds * 2)
+		h.decks:take(GUEST)
+		expect(#h.hands == 1 and #h.claims == 1, "the take handed the hall over or claimed it again")
+		expect(
+			attr(h, Deck.A, Attr.Deck.Owner) == GUEST.UserId and attr(h, Deck.B, Attr.Deck.Owner) == GUEST.UserId,
+			"the new DJ does not own both decks"
+		)
+		local crossfader = h.attrs[Attr.Shared.Crossfader]
+		tickFor(h, MixConfig.Takeback.ChannelSeconds)
+		expect(h.attrs[Attr.Shared.Crossfader] == crossfader, "the hand-back fade kept moving the crossfader")
+		press(h, GUEST, Verb.Pause, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "the new DJ's press was refused")
+		tickFor(h, MixConfig.Silence.FillSeconds + MixConfig.Judge.SampleSeconds * 2)
+		expect(#h.filled == 1, "the silence rule stayed off after the take")
+	end
+)
+
+test(
+	"a take while another DJ holds the decks (the handover) passes both to the incoming DJ and leaves the locked outgoing DJ read-only (else nobody could mix)",
+	function()
+		local h = started()
+		h.decks:lockHandover(DJ)
+		h.decks:take(GUEST)
+		expect(#h.hands == 1, "the handover handed the hall over again")
+		press(h, DJ, Verb.Pause, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "the outgoing DJ paused during the handover")
+		press(h, GUEST, Verb.Pause, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "the incoming DJ's press was refused")
+	end
+)
+
+test(
+	"a house fill starts where its track's level holds at or above Silence.Audible, so its quiet intro is not a second silence (a second fill ends the turn)",
+	function()
+		local h = started()
+		h.nextTrack.key = "t5"
+		press(h, DJ, Verb.Pause, Deck.A)
+		tickEvery(h, OFF_PHASE, MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
+		expect(#h.filled == 1, "the silence was not filled")
+		local pos = attr(h, Deck.A, Attr.Deck.Pos)
+		expect(pos == QUIET_SECONDS, "the fill started at " .. tostring(pos) .. ", not where its level holds")
+		expect(#h.warns == 0, "a fill with an audible place to start warned")
+		tickEvery(h, OFF_PHASE, MixConfig.Silence.FillSeconds * 3)
+		expect(#h.filled == 1, "the fill's own intro was read as silence and filled again")
+	end
+)
+
+test(
+	"a fill whose track never holds over Silence.Audible starts at 0 and warns (the odd start must be heard)",
+	function()
+		local h = started()
+		h.nextTrack.key = "t6"
+		press(h, DJ, Verb.Pause, Deck.A)
+		tickFor(h, MixConfig.Silence.FillSeconds + MixConfig.Judge.SampleSeconds * 2)
+		expect(#h.filled == 1 and attr(h, Deck.A, Attr.Deck.Pos) == 0, "the fill did not start at 0")
+		expect(#h.warns == 1, "expected one warning, got " .. #h.warns)
 	end
 )
 
