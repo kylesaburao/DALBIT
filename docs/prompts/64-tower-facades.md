@@ -68,3 +68,13 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     - **The terraces** on the opening's inner faces project three times as far (about 100 studs instead of 34), each with
       its own paved patio, seating (benches, tables, a few umbrellas or a pergola), planters and a glass balustrade, the
       levels staggered so the two faces' terraces don't meet across the gap.
+14. **The Sky Garden moves to SKY GATE** (the user: "Essentially, transfer over the moonlight tower sky garden into the
+    skygate park, and the moonlight skygarden roof painting into the sky gate void roof area"; asked move or copy, "Move to
+    SKY GATE"): the park in item 13 is the Sky Garden of MOONLIGHT's own tower (README 24: the stone axis walk from the
+    lift lobby, the reflecting pool with the jeongja tea pavilion reached by stepping stones, the low stacked-stone
+    terraces with planting, rocks and moss, the observation deck with its telescopes and tower plates, the perimeter walk
+    behind low glass guards), re-laid on SKY GATE's ledge (325 x 220, at 1,700); and the lintel's underside over the
+    opening carries the Sky Garden's lit ceiling painting (README 27: the ink landscape after Jeong Seon's Geumgang
+    jeondo, its tiles and its night glow, under that ceiling's colour and neon exception, which moves with it). Both leave
+    floor 181 of MOONLIGHT's tower. A follow-on brief covers moving the garden's runtime (the jeongja route, the tea
+    service, the garden sound, the ceiling glow) and what floor 181 becomes.
