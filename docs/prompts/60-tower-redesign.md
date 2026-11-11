@@ -477,3 +477,13 @@ withdrawn: **no tower mass enters the stadium**; each tower stops at the stadium
 the drum wall and the rig's clearance), and the roof closes over the bowl with no tower hole. The same holds for GUST's and
 SKY GATE's pilasters where they meet the stadium. Owner b3 (NEEDLE); the fix rides towerfix2's regeneration and Towers turn; the Rust Towers reserve the stadium and rig
 as keep-outs (b5), and a blocking tower-into-stadium check covers it.
+- **How (the user, "Lower the rig columns"; b3's report scratchpad/b3/needle-roof.md):** NEEDLE's drum-side fin
+  (house.skyscrapers.fin.001, 106 inside the drum line, up to 80.6 under the roof skin, into light ring
+  outer_annulus.002) housed portal columns 001 and 002, whose tops (122.5) rise about 14 over the roof skin; GUST's 005
+  and 006 and SKY GATE's 004 (and collecting beam 002) likewise. The rig's portal columns and that beam are lowered to stop
+  under the roof's underside less FIXTURE_CLEAR (about 89.5), following the saved movement-data update procedure (show
+  data regenerated); every tower element then stops at the stadium's outer envelope and the roof closes over the bowl
+  (its fin holes and curb go; the dropped rib, deck and skin rows return). The director's call: above the roof the fin
+  stands on the skin with a sloped foot following the roof. The new blocking check towers.clear-stadium-envelope (b3's
+  spec) guards it; the roof seat's bearer and shoe and the terrace-band collar eaves are exempt as named roof-seat
+  classes.
