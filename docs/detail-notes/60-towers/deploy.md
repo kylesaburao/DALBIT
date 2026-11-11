@@ -183,6 +183,14 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   name, plate bounds, the rig_envelopes loop; split seoul_roof_deck.py (1,304 lines) and seoul_roof_checks.py (1,103);
   a rib fill standing 0.1045 over S under a deck board against RIB_RISE 0.005, which no check catches; the geom corner
   bridge could fire at many points on a future concave tower face.
+- **Roof misses under 0.1 stud, warnings this delivery (the user, brief 60 Corrections):** E, the near-foot shingles at
+  GUST's and SKY GATE's spine feet stop 1.957 off the slot against 2 (and 1.977 against the towers, 9 pairs); a 0.07
+  setback uncovers (1563.5, 40.0) beside GUST's spine cap, so try trimming the end wedges' slot-side corners. J, the
+  landing pair at the return's beak (1518.2, -400.5): 0.0738 deep at the seats (102 touching pairs) and edges 508, 509,
+  511 into skin plate 39617.
+- **Roof, more:** seoul_roof_skin.py and seoul_roof_edges.py over 1,000 lines; the roof-seat suite's kit-tower FAILs and
+  a StopIteration at check_seat 599; the curb (30 tall, 28 to 45 wide; GUST's curb boxes stand above its pilaster tops
+  at 128.47).
 - **The code-quality gate on the train's files** (the user dropped it for this delivery): any count the train raised is
   fixed in code, never rebaselined upward.
 - **Failing suites carried (the user: ship on essentials):** facade_recess (old cases), crown, lines, sky_floor, raft,
