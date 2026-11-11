@@ -23,6 +23,8 @@ soffit rising from the wall line at z - BAND_H):
   COPLANAR_SET (seoul_towers_values.SET) shallower top and bottom, so its laps at the joints never share a face plane
   with its neighbours';
 - not the cool show line: it is returned as eave_line for seoul_towerkit_show.
+The fascia, the brass line and the edge are structure, locked (FLAGS: seoul_rows.FLAG_STRUCTURAL); the warm line,
+a light, stays editable.
 The lines run one member per segment, meeting the next on the joint (shared mitre points where the line keeps its
 offset from the face; the bronze sits square on each segment's arris), each end lengthened by its section's reach
 across the bend times tan(half the bend) so the outside of the bend closes.
@@ -35,12 +37,13 @@ API
         plain Outline (each vertex a corner), seoul_towerkit_eave's law; z is the band's top on its level runs, and the
         band runs from z - BAND_H.
     edge(sink, piece, segs, *, finish, meta, closed=True) -> list[int]: the edge above along eave segments (the band's,
-        the collar's): a ring round a closed ring, or with closed False a path along an open run of consecutive
-        segments (a broken ring), each free end drawn back so the edge's back stops on the end's station line.
+        the collar's), FLAGS: a ring round a closed ring, or with closed False a path along an open run of
+        consecutive segments (a broken ring), each free end drawn back so the edge's back stops on the end's station
+        line.
     chain(sink, piece, runs, w, d, finish, meta, flags="", *, alternate=False, closed=True, free=(0, 0)) -> list[int]:
         line members along runs ((p0, p1, up): its end points and depth direction, seoul_towers_rows.member's `up`),
         w across and d deep, meeting at the joints as above; a path's two free ends lengthened by `free`.
-    SKIN: the fascia's skin.
+    SKIN: the fascia's skin. FLAGS: the locked parts' flags. GLOW_FLAGS: the warm line's.
     BandOut(corners, eave_line): corners, the lifted top-outer point (the eave tip) at each outline vertex in outline
         order; eave_line, the closed ring of seoul_towerkit_show Nodes (point, outward plan normal) along the fascia's
         top-outer edge, counter-clockwise from vertex 0, its first node repeated last: one node per segment end, the
@@ -71,6 +74,7 @@ COMPONENT_FASCIA = "band_fascia"
 COMPONENT_LINE = "band_line"
 COMPONENT_EDGE = "band_edge"
 COMPONENT_GLOW = "band_glow"
+FLAGS = SR.FLAG_STRUCTURAL                           # stone, brass and the bronze edge are structure, locked
 GLOW_FLAGS = SR.FLAG_DECOR + SR.FLAG_NO_SHADOW       # a light line: no collision, no shadow (the roof's edge light)
 BRASS_ACROSS = V.BAND_LINE_H + 2 * V.BAND_LINE_SET   # the groove plus a lap behind each course
 SKIN = V.BAND_LINE_SET                               # the fascia's skin: the groove's depth, so its walls are the skin
@@ -155,7 +159,7 @@ def edge(sink: SK.Sink, piece: str, segs: Sequence[E.EaveSegment], *, finish: st
     if not closed:
         free = (min(0.0, V.EDGE_BRONZE_D * _station_beyond(segs[0], 0)),
                 min(0.0, V.EDGE_BRONZE_D * _station_beyond(segs[-1], 1)))
-    return chain(sink, piece, _bronze_runs(segs), V.EDGE_BRONZE_H, V.EDGE_BRONZE_D, finish, meta, "", closed=closed,
+    return chain(sink, piece, _bronze_runs(segs), V.EDGE_BRONZE_H, V.EDGE_BRONZE_D, finish, meta, FLAGS, closed=closed,
                  free=free)
 
 
@@ -228,9 +232,9 @@ def band(sink: SK.Sink, shape: Union[F.Shape, F.Outline], z: float, *, accent: s
     fascia = sink.meta(V.PIECE_BAND, COMPONENT_FASCIA)
     for seg in ring:
         E.stone(sink, V.PIECE_BAND, seg, skin=SKIN, finish=V.BAND, underside=V.SOFFIT, meta=fascia,
-                component=COMPONENT_FASCIA, gaps=(_groove(seg),))
+                component=COMPONENT_FASCIA, gaps=(_groove(seg),), flags=FLAGS)
     chain(sink, V.PIECE_BAND, _brass_runs(ring), BRASS_ACROSS, V.BAND_LINE_SET, V.BAND_LINE,
-          sink.meta(V.PIECE_BAND, COMPONENT_LINE))
+          sink.meta(V.PIECE_BAND, COMPONENT_LINE), FLAGS)
     edge(sink, V.PIECE_BAND, ring, finish=accent, meta=sink.meta(V.PIECE_BAND, COMPONENT_EDGE))
     chain(sink, V.PIECE_BAND, _glow_runs(ring), V.GLOW_LINE_W, V.GLOW_LINE_T, V.GLOW,
           sink.meta(V.PIECE_BAND, COMPONENT_GLOW), GLOW_FLAGS, alternate=True)
