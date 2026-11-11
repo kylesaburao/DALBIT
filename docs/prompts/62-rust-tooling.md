@@ -78,3 +78,17 @@ tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test pl
 
 b4 reports to the director at each step's end: crate, sha, parity result (byte-identical or the first difference),
 measured run time against the Python tool, and what it unblocks.
+
+## Rust roof decisions (2026-11-11 night)
+
+The user: SKY GATE's crest joint (0.608 at course 85) closes with **a seam along the crest**: S's crease lines become
+cell edges, so the ridge carries a deliberate joint line ("Seam along the crest"). The director's calls on b5's Roof
+survey (scratchpad survey-{A,B,C}), all as b5 recommended: fin holes cut exactly at each fin's keep-out (the curb's four
+widths 44.85, 40.46, 45.11, 27.89 kept as named constants); exact slot_edge by offset union and sweep; the slot as a
+deck and skin keep-out at GUST and SKY GATE; skin in skin by shared end planes within a course and a `rise` lap clearance
+across courses (skin lifts over tower-edge and beam tops at SKY GATE); one tower-edge node (the shipped variant); rib ends
+cut against the real member solids; resolve's loser order becomes a reservation order; rib stations keep the settle
+candidate rule (the 2,141 station joints stay); curb heights in one exact pass; per-element lattice models; skin rim ends
+keep the Python decomposition on the exact cell (the three kept deck boards stay); boards lift exactly over pads (no pad
+cap). Tiers: roof.edges-light-line, roof.edges-uplights and roof.edges-uplight-window block; roof.height-probes warns;
+INFO lines become notes, not checks. The flag_lines brass rule is enforced.
