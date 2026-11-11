@@ -1,6 +1,6 @@
 """The stadium walls' shared values (brief 56, items 1 to 46; w1's contract,
 docs/detail-notes/56-stadium-walls/contract.md): every value more than one wall module reads, each with its brief
-item. Pure: it imports only seoul_stadium_dims, seoul_roof_dims and math.
+item. Pure: it imports only seoul_stadium_dims, seoul_roof_dims, math and seoul_stadium_checks (for Kit.Detail.COPLANAR_SET alone).
 
 Units: every value keeps its source's unit, named beside it.
 - Bearings are archive degrees, counter-clockwise from archive +x (seoul_stadium_dims').
@@ -30,6 +30,11 @@ API
 - joint_beam_r(ctx) -> (r0, r1): the joint beam's inner and outer faces, vertex radii (item 34): from the pier's inner
   face to the seam (the glazing's outer face, dims.FIN_R0), so it stays out of the towers' crescent, which s2's joint
   check keeps clear below the ring top; the over-joint piers' outer part stands on the terrace there.
+- joint_line_apothem(ctx) -> float: the joint line's apothem in plan studs (brief 60): pier_r(ctx)[1] +
+  PIER_SHOE_MARGIN + COPLANAR_SET, so a tower's collar placed on it clears every pier's shoe by COPLANAR_SET.
+- joint_line(ctx) -> [(x, y)]: the joint line, plan studs, CCW: a PIER_COUNT-gon with a facet centred on each pier
+  bearing (its vertices half a pitch either side) at joint_line_apothem(ctx). The towers' collars are placed SET
+  off the drum by it, and the joint block (seoul_stadium_joint_block) closes the crescent from it to the shaft.
 """
 from __future__ import annotations
 
@@ -37,6 +42,7 @@ import math
 from typing import Any
 
 import seoul_roof_dims as rdims
+import seoul_stadium_checks as sc
 import seoul_stadium_dims as dims
 
 FULL_TURN = 360.0
@@ -89,6 +95,9 @@ SHOE_END_REACH_ALONG = 14.0
 # every plate this long and raises if its seats reach further). The ring beam's cap stops round it at each fork.
 BASE_HALF_ALONG = PIER_W / 2
 
+# --- the joint line (brief 60) -------------------------------------------------------------------------------------
+COPLANAR_SET = sc.kit_detail("COPLANAR_SET")   # Kit.Detail.COPLANAR_SET: two faces this far apart never read as one
+
 
 def pier_bearings() -> tuple[float, ...]:
     """The pier bearings (archive degrees, in [0, 360)), PIER_PHASE_DEG + n PIER_PITCH_DEG."""
@@ -137,3 +146,19 @@ def ring_beam_z(ctx: Any) -> tuple[float, float]:
 def joint_beam_r(ctx: Any) -> tuple[float, float]:
     """The joint beam's inner and outer faces, vertex radii in plan studs."""
     return pier_r(ctx)[0], ctx.studs(dims.FIN_R0)
+
+
+def joint_line_apothem(ctx: Any) -> float:
+    """The joint line's apothem, plan studs: a pier's outer face, its shoe's margin and COPLANAR_SET."""
+    return pier_r(ctx)[1] + PIER_SHOE_MARGIN + COPLANAR_SET
+
+
+def joint_line(ctx: Any) -> list[tuple[float, float]]:
+    """The joint line (module docstring), plan studs, CCW from the vertex half a pitch past the first pier bearing."""
+    half = math.radians(PIER_PITCH_DEG / 2)
+    vertex_m = joint_line_apothem(ctx) / ctx.studs(1.0) / math.cos(half)
+    out = []
+    for k in range(PIER_COUNT):
+        a = math.radians(PIER_PHASE_DEG + PIER_PITCH_DEG / 2 + k * PIER_PITCH_DEG)
+        out.append(ctx.xy(vertex_m * math.cos(a), vertex_m * math.sin(a)))
+    return out
