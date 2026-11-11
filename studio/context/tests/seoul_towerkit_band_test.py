@@ -28,11 +28,12 @@ GRID = (0.25, 0.5, 0.75)            # sample shares across a surface
 NEAR_JOINT = 0.02                   # share of a segment from its joint where the lines are probed
 COPLANAR_TOL = SC.kit_number("Detail", "SEAM_W") / 10   # Kit.Detail.COPLANAR_TOL (SEAM_W / 10): the joints gate's
 COL = G.COL
+ACCENT = V.accent_metal(V.TOWER_GUST)   # the test band's tower accent metal (its edge)
 
 
 def build():
     rows, sink, _ = G.fresh()
-    out = B.band(sink, G.shape(), TOP)
+    out = B.band(sink, G.shape(), TOP, accent=ACCENT)
     ring = E.eave_ring(G.shape(), TOP - V.BAND_H, V.BAND_H, V.BAND_PROUD, V.BAND_LIFT, V.BAND_LIFT_RUN, V.BAND_TIP,
                        V.EAVE_SEGS)
     parts = [rows.part(i + 1) for i in range(rows.count())]
@@ -102,12 +103,14 @@ def check_count(sink, out, ring, parts):
 
 
 def check_surfaces(sink, out, ring, parts):
-    """Catches a gap in the fascia's face, underside or top (a probe inside finds no stone) or stone proud of them
-    (a probe outside lands in a part)."""
+    """Catches a gap in the fascia's face, underside or top (a probe inside finds no stone of its finish: BAND, the
+    underside SOFFIT) or stone proud of them (a probe outside lands in a part)."""
     gaps, proud = [], []
     for k, seg in enumerate(ring):
-        for p, n in face_samples(seg) + under_samples(seg) + top_samples(seg):
-            if not hits(parts, TR.add(p, TR.scale(n, -PROBE)), V.BAND):
+        samples = [(p, n, V.BAND) for p, n in face_samples(seg) + top_samples(seg)]
+        samples += [(p, n, V.SOFFIT) for p, n in under_samples(seg)]
+        for p, n, finish in samples:
+            if not hits(parts, TR.add(p, TR.scale(n, -PROBE)), finish):
                 gaps.append((k, tuple(round(x, 2) for x in p)))
             if hits(parts, TR.add(p, TR.scale(n, PROBE))):
                 proud.append((k, tuple(round(x, 2) for x in p)))
@@ -148,7 +151,7 @@ def check_lines(sink, out, ring, parts):
             glow = TR.add(o, (-n[0] * V.GLOW_LINE_W / 2, -n[1] * V.GLOW_LINE_W / 2, -V.GLOW_LINE_T / 2))
             mid = sum(groove(seg, u)) / 2
             brass = TR.add((o[0], o[1], mid), TR.scale(n, -V.BAND_LINE_SET * 1.5))
-            for p, finish in ((bronze, V.BRONZE), (glow, V.GLOW), (brass, V.BAND_LINE)):
+            for p, finish in ((bronze, ACCENT), (glow, V.GLOW), (brass, V.BAND_LINE)):
                 if not hits(parts, p, finish):
                     bad.append((k, u, finish))
     glow_flags = all(r[COL["flags"]] == B.GLOW_FLAGS for r in parts if r[COL["finish"]] == V.GLOW)
