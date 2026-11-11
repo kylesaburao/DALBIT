@@ -31,6 +31,13 @@ holds NEEDLE, the roof and the Stadium.
   gate, Rust which_suites and hold file (kit finishes; no seoul-core). Not started: tower interiors and anything
   else queued below. **Changed later the same evening (the user): expedite b4; all future work is based on the Rust tooling;
   the Rust seoul rewrite starts now** (rules.md "Tooling is Rust").
+- **Late night:** b5 replaced (past 400k; new b5 from b5-rust-seoul.md, integration of seven Roof branches in flight).
+  Dashboard up (brief 63, `places.sh dash`, http://127.0.0.1:34900/; every task checks in with mcheck); b4 fixing its
+  sections. Open user threads: brief 64 tower facades (3D studies by a Fable agent, scratchpad facade-3d.html, to
+  publish to the facade-studies artifact); brief 65 Hanmadang dark (b3: zone and doors now, glass with b5's Rust
+  Stadium); NEEDLE through the stadium roof (b3, rides towerfix2: no tower mass enters the stadium, roof closes);
+  towerfix2 now also locks Below, Site and Production (the DalbitSeoul hover lag) and carries ribfill's Roof pages: one
+  regeneration, one MOONLIGHT turn. b4: gate switch, then Kit-section narrowing (BUILDER 3a), run_suites switch.
 - **Parallel push (the user, 2026-11-11 night, on a usage reset: "expedite and parallelize for thoroughness and clear
   improvements"):** new builder **b5** (no test place) owns the Rust seoul rewrite and then the other generators (brief 62
   items 3 and 5); b4 keeps the tools (fast gate, Rust which_suites, hold file, mjob). b2 (fresh) lands the train d32db22d
