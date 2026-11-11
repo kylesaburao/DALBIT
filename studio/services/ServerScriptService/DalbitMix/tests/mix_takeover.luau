@@ -14,7 +14,7 @@ local MixDecks = require("../MixDecks")
 local MixLine = require("../MixLine")
 local MixLineDecks = require("../MixLineDecks")
 
-local Attr, Deck, Field, Verb = MixNames.Attr, MixNames.Deck, MixNames.Field, MixNames.Verb
+local Attr, Control, Deck, Field, Verb = MixNames.Attr, MixNames.Control, MixNames.Deck, MixNames.Field, MixNames.Verb
 
 type P = { UserId: number }
 type Rig = {
@@ -372,6 +372,80 @@ test(
 		expect(
 			math.abs(rig.releases[1] - trackEnd) < 1e-6,
 			"released at " .. rig.releases[1] .. ", not at the fill track's end " .. trackEnd
+		)
+	end
+)
+
+-- a solo DJ on, past the house track's break (just past HOUSE_STARTED), so deck A is the louder one
+local function soloOnAir(): Rig
+	local rig = newRig()
+	lineOf(rig).join(DJ)
+	lineOf(rig).takeDecks(DJ)
+	run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
+	while rig.louder == nil do
+		run(rig, OFF_PHASE)
+	end
+	run(rig, LINE_TICK * 2) -- clear of the break's quiet tail
+	return rig
+end
+local function send(rig: Rig, id: number, request: { [string]: unknown })
+	rig.handler(rig.people[id], request)
+end
+local function knob(rig: Rig, deck: string, control: string): MixState.AttrValue?
+	return rig.attrs[Attr.key(deck, control)]
+end
+
+test(
+	"a solo DJ who leaves with the line empty hands the decks back with the fade: the louder deck's strip goes flat, the crossfader comes to it and the other deck fades out (the release stopped the tick and froze the mix)",
+	function()
+		local rig = soloOnAir()
+		send(rig, DJ, {
+			[Field.Verb] = Verb.Load,
+			[Field.Deck] = Deck.B,
+			[Field.Track] = QUIET_INTRO_KEY,
+			[Field.At] = rig.clock.now,
+		})
+		run(rig, OFF_PHASE)
+		press(rig, DJ, Verb.Play, Deck.B)
+		send(rig, DJ, {
+			[Field.Verb] = Verb.Channel,
+			[Field.Deck] = Deck.A,
+			[Field.Control] = Control.Filter,
+			[Field.Value] = 0.1,
+		})
+		run(rig, OFF_PHASE)
+		send(rig, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = MixConfig.Defaults.Crossfader })
+		run(rig, OFF_PHASE)
+		expect(rig.louder == Deck.A and playing(rig, Deck.B) == true, "deck A is not the louder one with B playing")
+		lineOf(rig).leaveDecks(DJ)
+		run(rig, 30)
+		expect(knob(rig, Deck.A, Control.Filter) == MixConfig.Defaults.Knob, "deck A's filter did not go flat")
+		expect(rig.attrs[Attr.Shared.Crossfader] == 0, "the crossfader did not come to deck A")
+		expect(knob(rig, Deck.B, Control.Fader) == 0, "deck B did not fade out")
+	end
+)
+
+test(
+	"a solo DJ who leaves on a loop: the loop exits as the strip goes flat and the house is released at the deck's end after it, not at once (the loop played forever under the house music)",
+	function()
+		local rig = soloOnAir()
+		press(rig, DJ, Verb.Loop4, Deck.A)
+		local loopLength = rig.attrs[Attr.key(Deck.A, Attr.Deck.LoopLength)]
+		expect(type(loopLength) == "number" and loopLength ~= MixNames.Encoding.NoLoop, "LOOP 4 set no loop")
+		lineOf(rig).leaveDecks(DJ)
+		local leftAt = rig.clock.now
+		expect(#rig.releases == 1 and rig.releases[1] > leftAt + LINE_TICK, "the house was released at once")
+		local releaseAt = rig.releases[1]
+		run(rig, 30)
+		expect(rig.attrs[Attr.key(Deck.A, Attr.Deck.LoopLength)] == MixNames.Encoding.NoLoop, "the loop did not exit")
+		expect(playing(rig, Deck.A) == true, "deck A stopped after its loop")
+		local info = trackInfo(HOUSE_KEY) :: MixDecks.TrackInfo
+		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
+		local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
+		local trackEnd = anchor + (info.duration - pos)
+		expect(
+			math.abs(releaseAt - trackEnd) < 1e-6,
+			"released at " .. releaseAt .. ", not at the deck's end " .. trackEnd
 		)
 	end
 )

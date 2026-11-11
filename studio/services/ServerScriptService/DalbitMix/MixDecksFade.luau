@@ -5,7 +5,8 @@
 --                                    Takeback.FlatBars bars at its effective tempo (Takeback.ChannelSeconds when it has none), its loop
 --                                    is released when they are flat, its fader and the crossfader come to it over Takeback.ChannelSeconds
 --                                    and the other deck's fader goes to zero over Takeback.OtherFadeSeconds
---   Fade.step(core, plan, now)    -- moves each ramp to its value at `now` (and releases the loop once due); true when all are done
+--   Fade.step(core, plan, now)    -- moves each ramp to its value at `now` (and releases the loop once due, at its due time); true
+--                                    when all are done
 --   Fade.crossfaderToward(deck)   -- the crossfader's end for a deck: A at 0, B at 1
 -- Types are MixDecksTypes'.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
@@ -91,7 +92,9 @@ function Fade.step<P>(core: Core<P>, plan: Types.FadePlan, now: number): boolean
 	local deck = core.state.decks[plan.loopDeck]
 	if now >= plan.loopExitAt then
 		if deck.loop ~= nil then
-			core.state.decks[plan.loopDeck] = DeckMath.reanchor(deck, now, { verb = Verb.LoopExit })
+			-- released at its due time, so the deck's end is the one MixDecks.endsAt gave for it
+			local at = math.max(plan.loopExitAt, deck.anchor)
+			core.state.decks[plan.loopDeck] = DeckMath.reanchor(deck, at, { verb = Verb.LoopExit })
 		end
 	else
 		done = false
