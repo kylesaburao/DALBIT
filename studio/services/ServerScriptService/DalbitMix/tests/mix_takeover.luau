@@ -26,9 +26,15 @@ type Rig = {
 	filled: { string },
 	unseated: { string },
 	releases: { number },
+	zone: Zone,
+	louder: string?, -- the louder deck as MixDecks last called onLouder
 	people: { [number]: P },
 	fillKey: { key: string },
 }
+
+-- the hall zone as Playlists keeps it: whether the decks have it, the end of a release pending (nil with none) and the
+-- releases that reached their end and gave the house its music back
+type Zone = { handed: boolean, pendingEnd: number?, fired: { number } }
 
 local passed, failed = 0, {}
 local function test(name: string, fn: () -> ())
@@ -93,6 +99,8 @@ local function newRig(): Rig
 		filled = {},
 		unseated = {},
 		releases = {},
+		zone = { handed = false, pendingEnd = nil, fired = {} },
+		louder = nil,
 		people = { [DJ] = { UserId = DJ }, [NEXT] = { UserId = NEXT } },
 		fillKey = { key = QUIET_INTRO_KEY },
 	}
@@ -124,11 +132,18 @@ local function newRig(): Rig
 			return rig.fillKey.key
 		end,
 		playlists = {
-			hand = function(at: number)
-				return { key = HOUSE_KEY, start = at - HOUSE_STARTED }
+			-- as Playlists.hand: a zone still handed calls its pending release off and stays the decks'
+			hand = function(at: number): (MixDecks.Handed?, boolean)
+				if rig.zone.handed then
+					rig.zone.pendingEnd = nil
+					return nil, true
+				end
+				rig.zone.handed = true
+				return { key = HOUSE_KEY, start = at - HOUSE_STARTED }, true
 			end,
 			release = function(endsAt: number)
 				table.insert(rig.releases, endsAt)
+				rig.zone.pendingEnd = endsAt
 			end,
 		},
 		claimHall = function()
@@ -144,6 +159,7 @@ local function newRig(): Rig
 		env = env,
 		onRated = function() end,
 		onLouder = function(deck)
+			rig.louder = deck
 			lineOf(rig).onLouder(deck)
 		end,
 		onFilled = function(deck)
@@ -197,12 +213,17 @@ local function newRig(): Rig
 	return rig
 end
 
--- the server's ticks every OFF_PHASE and the line's every LINE_TICK, for `seconds`
+-- the server's ticks every OFF_PHASE and the line's every LINE_TICK, for `seconds`; a pending release fires at its end
 local function run(rig: Rig, seconds: number)
 	local stop = rig.clock.now + seconds
 	local lineAt = rig.clock.now
 	while rig.clock.now < stop do
 		rig.clock.now += OFF_PHASE
+		local pendingEnd = rig.zone.pendingEnd
+		if pendingEnd ~= nil and rig.clock.now >= pendingEnd then
+			rig.zone.handed, rig.zone.pendingEnd = false, nil
+			table.insert(rig.zone.fired, pendingEnd)
+		end
 		rig.tick()
 		if rig.clock.now - lineAt >= LINE_TICK then
 			lineAt = rig.clock.now
@@ -296,6 +317,37 @@ test(
 		expect(#rig.filled == 1, "filled " .. #rig.filled .. " times, not once")
 		expect(#rig.unseated == 0, "the turn ended: " .. table.concat(rig.unseated, ", "))
 		expect(#rig.releases == 0, "the house took the hall back")
+	end
+)
+
+test(
+	"a solo DJ who leaves with the line empty and takes the decks again before the on-air track ends owns both and acts; the zone stays handed and no release fires (the DJ was seated with no decks)",
+	function()
+		local rig = newRig()
+		lineOf(rig).join(DJ)
+		lineOf(rig).takeDecks(DJ)
+		run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
+		-- the house track's break (just past HOUSE_STARTED) passes, so the house holds an audible deck with a track end
+		while rig.louder == nil do
+			run(rig, OFF_PHASE)
+		end
+		lineOf(rig).leaveDecks(DJ)
+		local oldEnd = rig.zone.pendingEnd
+		expect(
+			oldEnd ~= nil and oldEnd > rig.clock.now + LINE_TICK and #rig.releases == 1,
+			"leaving with an empty line set no release pending at the on-air track's end"
+		)
+		run(rig, LINE_TICK)
+		lineOf(rig).join(DJ)
+		lineOf(rig).takeDecks(DJ)
+		expect(owner(rig, Deck.A) == DJ and owner(rig, Deck.B) == DJ, "the taker does not own both decks")
+		expect(rig.zone.handed and rig.zone.pendingEnd == nil, "the zone is not kept handed with its release off")
+		run(rig, OFF_PHASE)
+		press(rig, DJ, Verb.Pause, Deck.A)
+		expect(playing(rig, Deck.A) == false, "the taker's press was refused")
+		run(rig, (oldEnd :: number) - rig.clock.now + LINE_TICK)
+		expect(#rig.zone.fired == 0, "a release fired at the old end")
+		expect(rig.zone.handed, "the zone was handed back under the taker")
 	end
 )
 

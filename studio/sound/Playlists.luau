@@ -67,9 +67,9 @@
 -- one or a pick with no track.
 -- The player DJ's hand-over (brief 61, docs/detail-notes/61/dj-workflow.md section 3; DalbitMix calls these): hand(zone)
 -- stops the zone's player and calls off its next track's preload and start, marks the zone handed and returns the track
--- that was on and its TrackStart (a paused one's start as a resume would set it now), for the decks to take over. While
--- nothing of its list plays (the built track looping) it hands nothing: it warns once, returns nil and nil, and the zone
--- plays on unhanded. That start is a server time (workspace:GetServerTimeNow's clock) at which the
+-- that was on and its TrackStart (a paused one's start as a resume would set it now), for the decks to take over, and
+-- true (the zone is the decks'). While nothing of its list plays (the built track looping) it hands nothing: it warns
+-- once, returns nil, nil and false, and the zone plays on unhanded. That start is a server time (workspace:GetServerTimeNow's clock) at which the
 -- track was at 0 s playing at speed 1 (the zone's players never change PlaybackSpeed), so its position at server time t
 -- is t - start; for a paused track it is now less PausedAt, so its position now is where it held. While handed the zone's own transport refuses: skip, pick, pause, resume,
 -- seek and staff each warn once and do nothing, and a setList takes the list (published) but starts nothing, so an
@@ -77,8 +77,10 @@
 -- force) loads and starts at the decks' end, endsAt (server seconds), less the decks' default CROSSFADE
 -- (DalbitWork's WorkConfig Decks.Fade.Default), so it rises under their last seconds; loaded past that, one reach on
 -- (PlaylistRules.releaseAt). The handed mark clears as it starts (its TrackStart already set, so no client restarts the
--- old track), or as the built track loops when none loads. A hand while handed changes nothing (a release under way
--- carries on, so the zone is never left handed with nothing to release it) and returns nil; a release of a zone not handed, or with no finite end time, warns once and does nothing. handed(zone)
+-- old track), or as the built track loops when none loads. A hand while handed (the decks left, a release pending)
+-- calls that release off, and its next track's NextStart, and returns nil, nil and true: the zone is still the decks',
+-- they carry on with what they hold, and the caller owns its release again. A release of a zone not handed, or with no
+-- finite end time, warns once and does nothing. handed(zone)
 -- returns whether the zone is handed (nil for no such zone).
 -- For the STAFF panel (which can't rely on the players, as they stream), ReplicatedStorage.SoundSync carries each
 -- zone's Track_<zone> (the key playing), Paused_<zone> (true while paused), List_<zone> (its list, comma-joined) and
@@ -696,28 +698,29 @@ local function handBack(z: Zone, my: number, endsAt: number)
 	end
 end
 
-function Playlists.hand(zone: string): (string?, number?)
+function Playlists.hand(zone: string): (string?, number?, boolean)
 	local z = zoneFor(zone, "hand")
 	if z == nil then
-		return nil, nil
+		return nil, nil, false
 	end
 	local act, key, start = rules.hand(z, workspace:GetServerTimeNow())
 	if act == Act.Warn then
 		warnOnce(zone, "hand with nothing of the list playing: nothing handed, the zone plays on")
-		return nil, nil
-	elseif act == Act.Refuse then
-		warnOnce(zone, "hand while already handed: nothing more handed; a release under way carries on")
-		return nil, nil
+		return nil, nil, false
 	end
-	-- calls off the next track's preload and start, and a skip or pick loading
+	-- calls off the next track's preload and start, a skip or pick loading, and a release pending (handBack)
 	z.token += 1
 	z.cued = nil
+	if act == Act.Keep then
+		z.player:SetAttribute(N.Attr.NextStart, nil)
+		return nil, nil, true
+	end
 	z.handed = true
 	local p = z.player
 	p:SetAttribute(N.Attr.NextStart, nil)
 	p:Stop()
 	publish(z)
-	return key, start
+	return key, start, true
 end
 
 function Playlists.release(zone: string, endsAt: number)

@@ -12,8 +12,10 @@
 --                           both decks and the crossfader, which sits at A; the hall is claimed (Env.claimHall, once); the tick starts.
 --                           Already taken: nothing is handed, and `owner` is given both decks and the crossfader as they are (a
 --                           handover: the outgoing DJ stays locked); while the house holds the decks (fadeToHouse) its fade stops
---                           where it is and the judge and the silence rule start afresh. No playlists seam or no track back:
---                           warned once, nothing taken
+--                           where it is and the judge and the silence rule start afresh. Released but the zone still handed (its
+--                           release pending, which Playlists.hand calls off): `owner` is given both decks and the crossfader as
+--                           the house left them, the house's fade stops, the judge and the silence rule start afresh and the
+--                           tick starts again. No playlists seam or nothing handed: warned once, nothing taken
 --   decks:setOwners(a, b)   who owns deck A and deck B (nil: nobody); the crossfader's last mover is a's, else b's; a player set an
 --                           owner is no longer locked
 --   decks:lockHandover(outgoing)   that player's every request is refused (a read-only panel) until they are set an owner or a new
@@ -100,16 +102,31 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 
 	local decks = {} :: Decks<P>
 
+	-- the house's hold ends: its fade stops where it is, and the judge and the silence rule start afresh
+	local function unhold()
+		core.fade = nil
+		core.houseHeld = false
+		core.silentSince = nil
+		MixJudge.reset(core.judge)
+	end
+
 	-- the players already hold the hall: the new DJ is given both decks where they stand (a handover, or the house's hold)
 	local function retake(owner: P)
 		if core.houseHeld then
-			core.fade = nil
-			core.houseHeld = false
-			core.silentSince = nil
-			MixJudge.reset(core.judge)
+			unhold()
 		end
 		setOwnerIds(core, owner, owner)
 		Core.flush(core)
+	end
+
+	-- the players hold the hall from now: claimed (once) and ticking
+	local function hold()
+		core.active = true
+		if core.unclaim == nil then
+			core.unclaim = env.claimHall()
+		end
+		stopTick()
+		core.stopTick = env.every(MixConfig.Judge.SampleSeconds, tick)
 	end
 
 	function decks.take(_self: Decks<P>, owner: P)
@@ -123,8 +140,16 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 			return
 		end
 		local at = env.now() + MixConfig.Takeback.HandLeadSeconds
-		local handed = playlists.hand(at)
+		local handed, held = playlists.hand(at)
 		if handed == nil then
+			if held then
+				-- still the decks' (the release it had pending is called off): they carry on as the house left them
+				unhold()
+				setOwnerIds(core, owner, owner)
+				hold()
+				Core.flush(core)
+				return
+			end
 			core.say("handnone", MODULE .. "Playlists.hand returned no track, so the players cannot take the hall over")
 			return
 		end
@@ -134,12 +159,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		state.crossfader = Fade.crossfaderToward(Deck.A)
 		Core.reset(core, state)
 		setOwnerIds(core, owner, owner)
-		core.active = true
-		if core.unclaim == nil then
-			core.unclaim = env.claimHall()
-		end
-		stopTick()
-		core.stopTick = env.every(MixConfig.Judge.SampleSeconds, tick)
+		hold()
 		Core.flush(core)
 	end
 
