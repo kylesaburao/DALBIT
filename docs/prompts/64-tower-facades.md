@@ -18,5 +18,11 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
 2. **Stone at the base, the bands and the crowns** ("Base, bands and crowns"): the base collar, the eave bands and the
    crowns stay stone (and NEEDLE's piers); the faces between become glass and metal.
 3. **Each tower keeps its own visual language** (brief 62, "Rust roof decisions"): the facade details differ per tower.
-4. **Glass share and the horizontal windows:** the user asked for drawings ("Draw me images to communicate"); the
-   director's facade studies follow, then the answers go here.
+4. **Not a glass office grid** (the user, on the director's first studies of glass share and window bands: "I don't
+   want to regress to the look of the other office tower. Redesign again. The whole point of the massing and tower
+   rebuild was the old version looked like a direct copy of the generic tower."). The facades read as these towers'
+   own, not the district's generic glass grid; the horizontal windows sit inside a distinctive, Korean-derived facade
+   system per tower. The director's second studies follow.
+5. **Life cues, all four** ("Balconies up high", "Terraces at setbacks", "Plant floors", "Lit rooms vary"): recessed
+   balconies on the upper blocks; a planted terrace with railings at each block step; louvred plant floors every 25 to
+   35 floors; lit rooms that vary by floor and night (some dark, some blinds part-way).
