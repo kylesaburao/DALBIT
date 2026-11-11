@@ -178,6 +178,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Nobody waits on a sha** (the user: "Expedite with parallelization where possible"). Every piece, tower module and
   site step starts now against kit.md's names on a stub commit, dropped at the rebase. Each builder runs its helpers in
   parallel up to its cap; no step waits on another builder's helper.
+- **MOONLIGHT first, details after** (the user: "dont block on the lobby planners, get the builder rebuild in moonlight
+  then worry about minor details after"). Nothing waits on the lobby designs or on capture rounds. The train ships
+  what passes its suites, the gate, the rehearsal and one Play; the MOONLIGHT turns run back to back. GUST's junction
+  facade ships in whatever state its suite passes at the train cut, and its polish, the X screens' fate, the lobbies
+  and other look details come in a second pass after the towers are live.
 - **Expedite again** (the user: "Please continue to expedite"; the director's calls): the sample bay is dropped, since
   the user chose the colours from a swatch and judges the whole towers from their captures; b2 opens the train branch
   now and merges each piece as it passes, not at the end; the regeneration is rehearsed offline on the train as soon as
