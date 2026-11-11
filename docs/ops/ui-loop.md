@@ -31,6 +31,11 @@ cap, whichever comes first; what is still open at the cap goes to the user as a 
   - spacing on one scale (the Kit.Display Unit and its multiples), consistent gaps between like elements, and room
     around groups that is larger than the room inside them;
   - visual hierarchy: one primary action per view, and size, weight and alpha ranked by importance;
+  - text hierarchy and alignment (the user, 2026-11-11, on the MOON moments pane: "text itself should have hiearchy and
+    consistent alignment"): a small set of text tiers (title, item, value, label, hint) told apart by size, weight and
+    alpha, never by spacing alone; a name and its price or value are separate elements on their tiers, not one run of
+    text; every column of values and status words aligns to one edge (right-aligned values and status words share
+    the right edge, as the header's tag does); letter-spacing is one value per tier;
   - alignment to a shared grid and edges, and consistent placement of like controls across tabs and states;
   - feedback and state: every action shows its result (pressed, pending, done, failed), with empty, loading,
     unavailable and error states drawn;

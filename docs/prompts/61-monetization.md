@@ -553,3 +553,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
 123. An empty OWNED tab shows NOTHING YET with OPEN SHOP (PRIMARY). STATS and EVENTS keep the header's 880 px minimum
     width (about 250 px clear on the right is accepted; the tab row never moves between tabs). The director's call:
     the gift list leaves out players who already own the item.
+124. **Text hierarchy and alignment** (the user, 2026-11-11, on the MOON moments pane: "text itself should have hiearchy
+    and consistent alignment"): the pane's rows ran name and price together ("DRONE SHOW R$ 99") at one size, with the
+    status words (FULL, IN ECLIPSE ONLY) floating mid-row instead of on the right edge under MOMENT. A standing UI
+    principle now (`docs/ops/ui-loop.md`); every MOON and DJ board gets a pass for it.
