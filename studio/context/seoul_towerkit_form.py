@@ -128,8 +128,12 @@ class Form:
     def _covers(self, b: Block, z: float) -> bool:
         return b.z0 <= z < b.z1 or (z == b.z1 and b.z1 == self.top)
 
+    def blocks_at(self, z: float) -> list[int]:
+        """The indices of the blocks covering z (z0 <= z < z1; the form's top belongs to the blocks ending there)."""
+        return [i for i, b in enumerate(self.blocks) if self._covers(b, z)]
+
     def shapes_at(self, z: float) -> list[Shape]:
-        return [b.shape_at(z) for b in self.blocks if self._covers(b, z)]
+        return [self.blocks[i].shape_at(z) for i in self.blocks_at(z)]
 
     def outlines_at(self, z: float) -> list[Outline]:
         return [s.points for s in self.shapes_at(z)]

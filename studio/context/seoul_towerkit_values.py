@@ -11,7 +11,7 @@ What it owns
   changes in Kit only: GLASS_SET, PIER_SLOTS, SLOT_W, BAND_H, BAND_PROUD, BAND_LIFT, BAND_LIFT_RUN, BAND_TIP,
   EAVE_SEGS, EDGE_BRONZE_H, EDGE_BRONZE_D, BAND_LINE_H, BAND_LINE_SET, BRACKET_TIERS, BRACKET_STEP, BRACKET_TIER_H,
   LATTICE_CELL, SCREEN_SET, FRAME_W, NIGHT_PANEL_H, NIGHT_DARK_SHARE, SEAL_SIZE, SEAL_DEPTH, SEAL_STROKE,
-  ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, CROWN_ROOF_PROJ, COLLAR_PROUD, JUNCTION_INSET.
+  ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, CROWN_ROOF_PROJ, COLLAR_PROUD, JUNCTION_INSET, JUNCTION_BAY.
   KIT_NAMES lists them; INT_NAMES the counts among them.
 - Sizes shared by meaning, read from their owners rather than restated: LATTICE_BAR (the stadium's louvre blade,
   seoul_stadium_wall_dims.LOUVRE_T); ACCENT_LINE_W, ACCENT_LINE_T (the cool-white line's breadth and proudness, the
@@ -78,7 +78,7 @@ KIT_NAMES = (
     "LATTICE_CELL", "SCREEN_SET", "FRAME_W", "NIGHT_PANEL_H", "NIGHT_DARK_SHARE",
     "SEAL_SIZE", "SEAL_DEPTH", "SEAL_STROKE",
     "ROOF_STONE_T", "ROOF_STONE_PROJ", "ROOF_LIFT", "ROOF_LIFT_RUN", "ROOF_TIP", "CROWN_ROOF_PROJ",
-    "COLLAR_PROUD", "JUNCTION_INSET",
+    "COLLAR_PROUD", "JUNCTION_INSET", "JUNCTION_BAY",
 )
 
 # form and rhythm
@@ -121,6 +121,7 @@ CROWN_ROOF_PROJ = kit("CROWN_ROOF_PROJ")
 COLLAR_PROUD = kit("COLLAR_PROUD")
 # junction
 JUNCTION_INSET = kit("JUNCTION_INSET")
+JUNCTION_BAY = kit("JUNCTION_BAY")
 
 # ---------------------------------------------------------------------------------------------------- sizes (owners)
 LATTICE_BAR = WD.LOUVRE_T          # the lattice's bar section: the stadium's louvre blade

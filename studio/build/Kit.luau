@@ -12182,6 +12182,7 @@ Kit.SeoulTowerKit = {
 	COLLAR_PROUD = 25, -- brief 60 item 13: the collar this far proud of the shaft
 	-- junction
 	JUNCTION_INSET = 30, -- brief 60 item 15: the junction shell this far inside the block below
+	JUNCTION_BAY = 70, -- b1: the junction glazing's bay, near its 68 clear height, so each X accent runs at about 45 degrees
 }
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
