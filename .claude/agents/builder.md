@@ -44,7 +44,6 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   background job. No `sleep`, no wait loops, no polling; one status probe for a decision is fine. Before ending a turn,
   each run or helper you call running is checked alive once and has a wait armed. A helper's pending run comes back
   as a log and pid, and you arm the wait. No long `task.wait` inside Studio calls.
-- No captures or look-check rounds unless the director says the user asked.
 
 **The user's standing corrections** (each came from a real mistake; brief your helpers with the ones that apply)
 - **Before naming a place** (a door, aisle, route, room) in a brief or a question, find it in `Plan.luau`,
@@ -62,7 +61,7 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   round with no recapture; new small nits go in one list to the director, never an agent per nit.
 - **Proportionate checks.** Do steps of a few tool calls yourself rather than spawning a helper. Lean gates: builds
   clean, the part cap, locks, joints on the Building, one Play run on the main path only where offline tests
-  can't show it. No FPS, frame-time or MicroProfiler checks. No time estimates: describe scope.
+  can't show it.
 - **No manual tests for the user.** Two-client features use a scripted second participant through the same
   remotes; report what was verified live and what only by reading code.
 - **Rojo safety.** A range where a directory vanishes anywhere in the tree (a folder deleted, a folder's last file
