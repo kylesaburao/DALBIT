@@ -13195,6 +13195,90 @@ do
 	V.TileIcon = 14 * U
 	V.TileColumns = 3
 end
+-- The item pane, SHOP and OWNED (brief 61 S4; ReplicatedStorage.DalbitPlayer.MoonPane, MoonPaneRules, MoonShopRules,
+-- MoonShopTab and MoonOwnedTab; the boards Shop, Owned, States A to S and the Phone* item boards): the pane's words,
+-- the slot headings' counts and the wait for the server's answer
+do
+	local V = Kit.MoonPanel
+	-- the preview's views and its hint (the pane's ON ME / ON SHOW track)
+	V.OnMe = "ON ME"
+	V.OnShow = "ON SHOW"
+	V.OnTable = "ON TABLE"
+	V.DragToTurn = "DRAG TO TURN"
+	-- the EQUIP row's label: a worn item ON ME, a table item AT YOUR TABLE (the Owned board)
+	V.AtYourTable = "AT YOUR TABLE"
+	-- a slot heading's count on the right ("7 ITEMS"), and a played slot's (MOVE, EMOTE: played, never worn)
+	V.ItemsFormat = "%d ITEMS"
+	V.ItemFormat = "%d ITEM"
+	V.PlayedNotWorn = "PLAYED, NOT WORN"
+	-- the pane's line for the kinds whose catalogue entry has no look of its own (MoonPreviewRules.Kind)
+	V.KindLine_Dance = "PLAYED FROM THE DANCE PANEL"
+	V.KindLine_Emote = "PLAYED FROM THE EMOTE WHEEL"
+	V.KindLine_Title = "SHOWN UNDER YOUR NAME TO EVERYONE"
+	-- the price row's right end, and a Robux price's (Roblox's own prompt is the confirm: States C)
+	V.YouHaveFormat = "YOU HAVE %s"
+	V.RobloxConfirms = "ROBLOX CONFIRMS THE PRICE"
+	-- the confirm (States A and G; brief 61 items 109 and 134 Q4): the question on its own row, the price on CONFIRM
+	V.QuestionBuyFormat = "BUY %s?"
+	V.QuestionGiftFormat = "GIFT TO %s?"
+	V.LeavesFormat = "%s MOON LEAVES %s"
+	V.UsernameFormat = "@%s"
+	V.Cancel = "CANCEL"
+	V.Back = "BACK"
+	-- waiting for the server (P) or Roblox's prompt (C)
+	V.Buying = "BUYING"
+	V.PendingLine = "WAITING FOR THE SERVER; NOTHING IS SPENT YET"
+	V.Waiting = "WAITING"
+	-- bought (D), failed (Q), sent (R), recipient left (S)
+	V.AlsoInOwned = "ALSO IN OWNED"
+	V.DidntGoThrough = "DIDN'T GO THROUGH"
+	V.TryAgain = "TRY AGAIN"
+	V.SentToFormat = "SENT TO %s"
+	V.Done = "DONE"
+	V.ForSomeoneElse = "FOR SOMEONE ELSE"
+	V.LeftFormat = "%s LEFT"
+	V.PickAgain = "PICK AGAIN"
+	V.NothingSpent = "NOTHING WAS SPENT"
+	-- short of MOON (B), a premium gift without the GIFT PASS (H1), nobody to gift to (H2), not on sale (E)
+	V.MoreMoonFormat = "%s MORE MOON"
+	V.GetMoon = "GET MOON"
+	V.NeedsMoon = "NEEDS MOON"
+	V.GiftNeedsMoon = "GIFT NEEDS MOON"
+	V.GiftNeedsPass = "GIFT NEEDS GIFT PASS"
+	V.ViewPass = "VIEW PASS"
+	V.NoOneWithout = "NO ONE HERE WITHOUT IT"
+	V.NotOnSale = "NOT ON SALE YET"
+	-- OWNED with nothing (States N)
+	V.OpenShop = "OPEN SHOP"
+	-- a failed answer's line, one per ProfileResult.Reason (studio/player/tests/moon_pane.luau checks each has one), and
+	-- NoAnswer for a request the server never answered within BuyAnswerSeconds
+	V.Reason_NoAnswer = "THE SERVER DIDN'T ANSWER; NO MOON WAS SPENT"
+	V.Reason_Limited = "TOO QUICK; NOTHING WAS SPENT"
+	V.Reason_Unknown = "NOT IN THE SHOP; NOTHING WAS SPENT"
+	V.Reason_NotSold = "NOT ON SALE; NOTHING WAS SPENT"
+	V.Reason_Owned = "YOU HAVE IT ALREADY; NOTHING WAS SPENT"
+	V.Reason_Short = "NOT ENOUGH MOON; NOTHING WAS SPENT"
+	V.Reason_Self = "NOT TO YOURSELF; NOTHING WAS SPENT"
+	V.Reason_RecipientOwns = "THEY HAVE IT ALREADY; NOTHING WAS SPENT"
+	V.Reason_NotReady = "YOUR PROFILE IS LOADING; NOTHING WAS SPENT"
+	V.Reason_NotSaving = "SAVING IS OFF; NOTHING WAS SPENT"
+	V.Reason_BuyOff = "BUYING IS OFF FOR THIS ACCOUNT"
+	V.Reason_GiftOff = "GIFTING IS OFF FOR THIS ACCOUNT"
+	V.Reason_NoGiftPass = "GIFT NEEDS GIFT PASS"
+	V.Reason_NotGiftable = "THIS CAN'T BE GIFTED"
+	V.Reason_MomentFull = "THE QUEUE IS FULL; NOTHING WAS SPENT"
+	V.Reason_Cancelled = "CANCELLED; NOTHING WAS SPENT"
+	-- the longest the pane waits for the server's first answer to a Buy, Gift, BuyRobux or GiftTargets before it shows
+	-- NoAnswer (the request was dropped unanswered: ReplicatedStorage.DalbitPlayer.MoonPane's header). The client sends
+	-- one request each RequestGap, so a few queued ones and a round trip fit well inside it; a Pending answer (a Roblox
+	-- prompt open, a gift held for its save) stops the clock, so a slow save or a player reading Roblox's prompt never
+	-- times out
+	V.BuyAnswerSeconds = 8
+	assert(
+		V.BuyAnswerSeconds > V.RequestGap and V.BuyAnswerSeconds > V.PendingDelaySeconds,
+		"Kit.MoonPanel.BuyAnswerSeconds: not past the request gap and the pending delay"
+	)
+end
 
 -- The panel's item previews (brief 61 S3; ReplicatedStorage.DalbitPlayer.MoonPreview and MoonPreviewRules; note n1
 -- "Live previews" and "Inputs"; the States board's C, D, J and K). The camera's lens, fill, yaw and pitch are the shop
