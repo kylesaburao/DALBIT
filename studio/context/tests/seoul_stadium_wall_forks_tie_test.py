@@ -14,7 +14,12 @@ Each check names the failure it catches:
 - face_shoe on a made-up square tower, upright and leaning: a plate inside the outline or off it, a plate not held
   COPLANAR_SET off a proud facade trim row under it (or held off a row clear of the facade's line), its seat's sloping
   face not square to the tie through its end, the seat's footprint off the plate, caps not square, seated or inside;
-  a run that misses the tower gets no shoe.
+  a run that misses the tower gets no shoe;
+- face_shoe on made-up faces that aren't one convex polygon (a square with two fins standing proud of its face, a
+  channel between them; a square with a separate block in front of it, listed second): a hit taken on the convex hull
+  (the shoe left standing in the channel's mouth off its back wall) or on the first polygon only (the shoe on the
+  square behind the block, inside the block), a back corner in the re-entrant channel read as inside, a plate not
+  COPLANAR_SET off the facet the run meets, or a back corner inside any polygon.
 Ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
@@ -47,6 +52,9 @@ RUN_SLOPE = 8.0                  # degrees: the made-up run's fall
 TRIM_PROUD = 0.5                 # the made-up facade trim row stands this far proud of the face
 LEAN = 0.02                      # the leaning tower's face moves out this much per stud of height
 N: tie.Vec = (0.0, -1.0, 0.0)    # the made-up lattice's normal (the lattice in the x-z plane)
+FIN_PROUD = 6.0                  # the made-up fins stand this far proud of the square's face
+SPARE = 3.0                      # a made-up channel or fin is the plate's width and this much more each side
+BLOCK_GAP = 4.0                  # the made-up separate block stands this far in front of the square
 
 results: list[tuple[bool, str]] = []
 
@@ -133,11 +141,18 @@ def test_tabs() -> None:
 
 
 def square(lean: float):
-    def outline(z: float) -> list[tie.Vec2]:
+    def outlines(z: float) -> list[list[tie.Vec2]]:
         r = TOWER_HALF + lean * z
         c = (TOWER_AT, 0.0)
-        return [(c[0] - r, c[1] - r), (c[0] + r, c[1] - r), (c[0] + r, c[1] + r), (c[0] - r, c[1] + r)]
-    return outline
+        return [[(c[0] - r, c[1] - r), (c[0] + r, c[1] - r), (c[0] + r, c[1] + r), (c[0] - r, c[1] + r)]]
+    return outlines
+
+
+def run(turn_deg: float) -> tuple[tie.Vec, tie.Vec]:
+    """A made-up end run from the origin, turn_deg off the tower face's normal in plan, falling RUN_SLOPE: (d, up)."""
+    turn, slope = math.radians(turn_deg), math.radians(RUN_SLOPE)
+    d = tr.unit((math.cos(turn) * math.cos(slope), math.sin(turn) * math.cos(slope), -math.sin(slope)))
+    return d, tie.chord_up(d, [tr.unit((0.0, 0.3, 1.0))])
 
 
 def test_face_shoe() -> None:
@@ -151,7 +166,7 @@ def test_face_shoe() -> None:
         if shoe is None:
             check(False, "face_shoe, %s: the run meets the tower" % label)
             continue
-        gaps = [rgeom.polygon_distance(outline(p[2]), (p[0], p[1])) for p in tie.back_corners(shoe.plate)]
+        gaps = [tie.outlines_distance(outline(p[2]), (p[0], p[1])) for p in tie.back_corners(shoe.plate)]
         check(abs(min(gaps) - tie.SET) <= tie.FIT_TOL, "face_shoe, %s: the plate's back COPLANAR_SET off the tower's "
               "face, none of it inside (gaps %.4f to %.4f, pushed %.3f)" % (label, min(gaps), max(gaps), shoe.push))
         hyp = tr.unit(tr.sub(shoe.seat.a, shoe.seat.b))
@@ -185,7 +200,7 @@ def test_face_shoe() -> None:
         trim = [[(x0 + dx, y, z) for dx in (-TRIM_PROUD, TRIM_PROUD) for y in (min(p[1] for p in back) - 1.0,
                  max(p[1] for p in back) + 1.0) for z in (min(p[2] for p in back), max(p[2] for p in back))]]
         far = [[(x0 - 2 * TOWER_HALF + q[0] - x0, q[1], q[2]) for q in trim[0]]]   # in front, off the facade's line
-        shoe = tie.face_shoe(square(0.0), at, d, up, trim + far)
+        shoe = tie.face_shoe(square(0.0), at, d, up, lambda z0, z1: trim + far)
         gap = None if shoe is None else min((x0 - TRIM_PROUD) - p[0] for p in tie.back_corners(shoe.plate))
         check(gap is not None and abs(gap - tie.SET) <= tie.FIT_TOL, "face_shoe: a facade trim row proud of the "
               "face under the plate holds it COPLANAR_SET off (gap %s), a row clear of the facade's line doesn't"
@@ -194,12 +209,58 @@ def test_face_shoe() -> None:
     check(away is None, "face_shoe: a run that misses the tower gets no shoe")
 
 
+def seated(label: str, outlines: tie.OutlinesAt, d: tie.Vec, up: tie.Vec, facet_x: float) -> None:
+    """The shoe on the facet at x = facet_x (square to x): its back COPLANAR_SET off that facet, no back corner inside
+    any polygon."""
+    shoe = tie.face_shoe(outlines, (0.0, 0.0, 0.0), d, up)
+    if shoe is None:
+        check(False, "face_shoe, %s: the run meets the face" % label)
+        return
+    back = tie.back_corners(shoe.plate)
+    off = [facet_x - p[0] for p in back]
+    gaps = [g for p in back for g in (rgeom.polygon_distance(poly, (p[0], p[1])) for poly in outlines(p[2]))]
+    check(abs(shoe.face.facet[0][0] - facet_x) < TOL and all(abs(o - tie.SET) <= tie.FIT_TOL for o in off)
+          and min(gaps) >= tie.SET - tie.FIT_TOL,
+          "face_shoe, %s: seated on the facet at x %g, its back COPLANAR_SET off it (%.4f to %.4f), no back corner "
+          "inside a polygon (the least gap %.4f)" % (label, facet_x, min(off), max(off), min(gaps)))
+
+
+def test_face_shoe_shapes() -> None:
+    d0, up0 = run(0.0)
+    plain = tie.face_shoe(square(0.0), (0.0, 0.0, 0.0), d0, up0)
+    if plain is None:
+        check(False, "face_shoe: the straight run meets the square")
+        return
+    x0 = TOWER_AT - TOWER_HALF
+    ch = plain.plate.sx / 2 + SPARE               # the channel's half width
+    fin = plain.plate.sx + 2 * SPARE              # each fin's width
+    xf = x0 - FIN_PROUD
+    sq = square(0.0)(0.0)[0]
+    finned = [sq[0], sq[1], sq[2], sq[3], (x0, ch + fin), (xf, ch + fin), (xf, ch), (x0, ch), (x0, -ch), (xf, -ch),
+              (xf, -ch - fin), (x0, -ch - fin)]
+
+    def channel(z: float) -> list[list[tie.Vec2]]:
+        return [finned]
+
+    seated("into the channel between two fins (non-convex)", channel, d0, up0, x0)
+    d1, up1 = run(math.degrees(math.atan2(ch + fin / 2, xf)))
+    seated("onto a fin's face (non-convex)", channel, d1, up1, xf)
+    block = [(x0 - BLOCK_GAP - FIN_PROUD, -ch), (x0 - BLOCK_GAP, -ch), (x0 - BLOCK_GAP, ch),
+             (x0 - BLOCK_GAP - FIN_PROUD, ch)]
+
+    def two(z: float) -> list[list[tie.Vec2]]:
+        return [sq, block]
+
+    seated("two polygons, the nearer listed second", two, d0, up0, x0 - BLOCK_GAP - FIN_PROUD)
+
+
 def main() -> int:
     test_chord_up()
     test_fit_end()
     test_split_packs()
     test_tabs()
     test_face_shoe()
+    test_face_shoe_shapes()
     failed = [m for ok, m in results if not ok]
     if failed:
         print("%d FAIL" % len(failed))
