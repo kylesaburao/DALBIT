@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_roof_checks.py (the stadium roof's whole-section checks): each pure check on
 fake rows written through seoul_rows, a violating and a passing case each (the exact distance, the clearance rules,
-the wall's fork family's exception (brief 56 items 21 and 40: the rows' classes, the shoes' contact, the rib and
-tower-edge clearances, the fork lines only when a fork row is near), SKY GATE's tip beam (seoul_roof_tower_rules:
-the return bears on it, the light line keeps the reveal, the bearer's other rows the slot),
+the housed columns' rows left out of the rig's clearance over their housed range only, the wall's fork family's
+exception (brief 56 items 21 and 40: the rows' classes, the shoes' contact, the rib and tower-edge clearances, the
+fork lines only when a fork row is near), SKY GATE's tip beam (seoul_roof_tower_rules: the return bears on it, the
+light line keeps the reveal, the bearer's other rows the slot),
 the terraces' headroom, the towers' outlines and slot, coplanar faces and interpenetration, the budget, the heights,
 the Lowest, the flags, the rows' owners from the section's MODULE_ROWS), then checks(ctx, ...) on the real archive: with no Roof row every line
 passes, and with one fake member over the stage the lines run against the real Stadium, Production and Towers rows.
@@ -106,6 +107,14 @@ def test_clearance():
           and tr.tower_tag(bearer_id, brace.BEARER_BEAM_ROLE) == tr.PEER_BEARER
           and tr.tower_tag(bearer_id, brace.BEARER_ROLE) == tr.PEER_TOWER and tr.tower_tag("", "") == tr.PEER_TOWER,
           "tower_tag tells a shoe's rows and the tip beam's from the tower's others (the bearer's plates and brace)")
+    stone_parts = sorted(tr.stone_components())
+    check(all(tr.tower_tag("", c) == tr.PEER_STONE for c in stone_parts) and len(stone_parts) == 3,
+          "tower_tag classes the kit's fin, pilaster and cap stone by their Meta components")
+    stone = box((50, 4.02, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_STONE)
+    check(passes(rc.clearance_lines([loose], [stone], V), tr.LBL_STONE)[0],
+          "a Roof row a hair off the kit's stone passes (the roof stops COPLANAR_SET off it)")
+    stone_in = box((50, 3, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_STONE)
+    check(not passes(rc.clearance_lines([loose], [stone_in], V), tr.LBL_STONE)[0], "a row 1 into the kit's stone fails")
     check(rc.grown_zones([(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)], 2.0) == [(-2.0, -2.0, -2.0, 3.0, 3.0, 3.0)],
           "grown_zones grows a zone on every side")
     glass_far = box((50, 7, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_TOWER)
@@ -208,6 +217,38 @@ def test_fork_classes():
     got = fr.family(forks, None)
     check(got.models == (FORK_PREFIX,) and got.shoe == C_SHOE and got.rib == 7.5 and got.tower_edge == 4.25,
           "family reads the forks module's FAMILY and fork_clearances: %s" % (got,))
+
+
+def test_housed():
+    """A housed column's rows are left out of the rig's clearance over its housed range only; an exposed one is
+    caught."""
+    housed_id, exposed_id = "rig.column.001", "rig.column.002"
+    w = sr.RowWriter()
+    for source in (housed_id, exposed_id):
+        meta = w.meta(source, "rig", "portal_column", "Production")
+        w.box(0, 0, 88, 1, 1, 16, finish=OAK, meta=meta, model=0)    # a shaft z 80 to 96, 2 under the roof
+        w.box(0, 0, 96.5, 1, 1, 1, finish=OAK, meta=meta, model=0)   # its cap z 96 to 97, 1 under it
+    ranges = {housed_id: ((0.0, 97.0),)}
+    roof_row = box((0, 0, 100), (4, 4, 4))
+    region, pad = roof_row.box, 20.0
+    tag_of = lambda *_: rc.PEER_RIG   # noqa: E731
+    got = rc.peer_solids(w.tables(), rc.PRODUCTION, tag_of, region, pad, (), housed=ranges)
+    check([x.tag for x in got] == [rc.PEER_HOUSED, rc.PEER_HOUSED, rc.PEER_RIG, rc.PEER_RIG],
+          "peer_solids tags the housed column's rows in its range: %s" % [x.tag for x in got])
+    check(not passes(rc.clearance_lines([roof_row], got, V), rc.LBL_RIG)[0], "the exposed column 1 under fails")
+    housed_only = got[:2]
+    ok, msg = passes(rc.clearance_lines([roof_row], housed_only, V), rc.LBL_RIG)
+    check(ok and "no pair" in msg, "the housed column in its range is left out: " + msg)
+    line = rc.housed_line(ranges, got)
+    check(len(line) == 1 and housed_id in line[0][1] and exposed_id not in line[0][1], "the INFO line names it")
+    lower = {housed_id: ((0.0, 90.0),)}   # the range ends under the shaft's top: its top 6 studs stay checked
+    got = rc.peer_solids(w.tables(), rc.PRODUCTION, tag_of, region, pad, (), housed=lower)[:3]
+    check([(x.tag, x.box[2], x.box[5]) for x in got[:2]] == [(rc.PEER_HOUSED, 80.0, 90.0), (rc.PEER_RIG, 90.0, 96.0)],
+          "a shaft crossing the range's end is cut there: %s" % [(x.tag, x.box[2], x.box[5]) for x in got])
+    check(not passes(rc.clearance_lines([roof_row], got, V), rc.LBL_RIG)[0], "the shaft over its range is caught")
+    seated = box((0, 0, 100), (4, 4, 4), zones=[(-5.0, -5.0, 90.0, 5.0, 5.0, 110.0)])
+    check(not passes(rc.clearance_lines([seated], housed_only, V), rc.LBL_SEATS)[0],
+          "a housed row keeps the seats' gap")
 
 
 def test_fork_clearance():
@@ -421,6 +462,7 @@ def main():
     test_clearance()
     test_bearer()
     test_fork_classes()
+    test_housed()
     test_fork_clearance()
     test_terraces()
     test_towers()

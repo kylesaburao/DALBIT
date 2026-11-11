@@ -13,7 +13,11 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   whole board lies inside the layer and under the skin's plates, which dip up to SKIN_DIP under its line.
   A board that would still meet a lattice part or a member's row past PEN_TOL (a member's top standing over S: a spine's
   spring end keeps its height) has its underside lifted along its normal by what it meets (_add_lifts, LIFT_ROUNDS
-  rounds), thinner by the lift down to LIFT_THIN_MIN of its thickness so its top stays under the skin's plates.
+  rounds), thinner by the lift down to LIFT_THIN_MIN of its thickness so its top stays under the skin's plates. A
+  board still meeting a rib's fill after those rounds (a fill's sliver reaching farther into it than the sliver is
+  thick, so each round lifts it by the overlap the solids test reads, short of the reach) has its region clipped
+  COPLANAR_SET clear of the fill's corners by whichever cut along its run or across it keeps the most of the board
+  (_clear, CLEAR_ROUNDS rounds); slivers left under COPLANAR_SET go as any board's do.
 - The cover: each lobe of seoul_roof_lattice.lobe_bounds whole, over its members' tops (every member's top is on S, so
   the layer above it is the deck's: the boards run to the spines' lines, each mouth's edge line chord by chord at
   dims.EDGE_SAMPLES and each tower edge's chain, and the skin never stands off the deck over a member), less the
@@ -99,6 +103,7 @@ N_RUNS, N_BOARDS, N_BOXES, N_WEDGES = "runs", "boards", "boxes", "wedges"
 N_SPLIT, N_MISFIT, N_DROPPED = "boards split for S's curve", "misfits", "slices under COPLANAR_SET left out"
 N_EMPTY = "boards with no cover in their window"
 N_FIN = "parts left out round a kit tower's fin"
+N_CLEARED = "boards clipped clear of a rib's fill"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
 DECK_SAG_SHARE = 0.5      # S strays at most this share of dims.DECK_T from a board's plane; the board is the rest thick,
@@ -120,6 +125,7 @@ LIFT_THIN_MIN = 0.25      # a lifted board keeps at least this share of its thic
 LIFT_STEP = sc.kit_detail("JOINT_TOL")   # consecutive boards' lifts differ by at most this, their centre lines
                           # within half of it (seoul_roof_deck_joints)
 LIFT_ROUNDS = 4           # rounds of lifting boards off what they meet (a lift can change the axis their overlap reads on)
+CLEAR_ROUNDS = 2          # rounds of clipping boards clear of the fills they still meet (a clipped edge can reach another)
 CHAIN_SHARE = 0.5         # a construction parameter: a board at least this share of a joint member's aspect
                           # (Kit.Detail.JOINT_ASPECT) long for its width shares its end lines with such neighbours, so
                           # boards near the gate's member length already meet it on one line before they reach it
@@ -485,6 +491,21 @@ def _clip_sw(pts: list[P2], line: Line3) -> list[P2]:
             k = fp / (fp - fq)
             out.append((p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k))
     return out
+
+
+def _clear(fr: Frame, region: list[P2], fills: Sequence[Sequence[Vec]]) -> list[P2]:
+    """A board's region clipped COPLANAR_SET clear of each fill's corners (seen square to the board's plane, along
+    which its parts stand), by whichever cut along its run or across it keeps the most of the board."""
+    for cs in fills:
+        if len(region) < 3:
+            return []
+        ss = [_dot(_sub(c, fr.o), fr.t) for c in cs]
+        ws = [_dot(_sub(c, fr.o), fr.b) for c in cs]
+        lines = ((1.0, 0.0, -max(ss) - COPLANAR_SET), (-1.0, 0.0, min(ss) - COPLANAR_SET),
+                 (0.0, 1.0, -max(ws) - COPLANAR_SET), (0.0, -1.0, min(ws) - COPLANAR_SET))
+        region = max((_clip_sw(region, line) for line in lines),
+                     key=lambda r: abs(geom.polygon_area(r)) if len(r) >= 3 else 0.0)
+    return region
 
 
 # --------------------------------------------------------------------------------------------- one board
@@ -898,7 +919,7 @@ def _lifted(f: Fit, bay: Bay, ends: Ends, sz: Sizes, lift: float) -> tuple[list[
 
 
 def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int], lifts: dict[str, float],
-         held: dict[str, CutRun]) -> list[Board]:
+         held: dict[str, CutRun], clears: dict[str, list[list[Vec]]]) -> list[Board]:
     # Exact: _cut_run reads only the shell (one per _deck), the bay and the sizes, whose repr tells apart every value,
     # and never the lifts, and nothing below edits its result; so a later lay of an equal bay gets the same run. Its
     # one effect, the splits it counts, is added again per lay.
@@ -919,10 +940,17 @@ def _run(shell: geom.Shell, bay: Bay, sz: Sizes, counts: dict[str, int], lifts: 
         sid = BOARD_ID % (bay.lobe, bay.pass_, bay.index, number)
         owner = (C_BOARD, bay.lobe, (bay.pass_ * OWNER_STRIDE + bay.index) * OWNER_STRIDE + number)
         region, under, fitted = _lifted(f, bay, ends[k], sz, lifts.get(sid, 0.0))
+        fills = clears.get(sid, [])
+        if len(fills) > 0:
+            region = _clear(f.fr, region, fills)
+            counts[N_CLEARED] += 1
         got, dropped = pieces(region)
         counts[N_DROPPED] += dropped
         parts = [_part(f.fr, pc, under, fitted, sid, owner) for pc in got]
         if len(parts) == 0:
+            if len(fills) > 0:
+                print("%s seoul_roof_deck: clearing %d fills leaves nothing of the board at (%.1f, %.1f)"
+                      % (WARN, len(fills), f.fr.o[0], f.fr.o[1]))
             continue
         misfit = _misfit(f, sz)
         counts[N_MISFIT] += 1 if misfit else 0
@@ -938,18 +966,26 @@ def deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], cu
 
 
 def _deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], curves: Any) -> Deck:
-    """The boards, laid again with their lifts until they meet nothing under them, LIFT_ROUNDS rounds at most."""
-    others = [ribs.part_row(p) for p in ribs.lattice(shell, dims, spines).parts]
+    """The boards, laid again with their lifts until they meet nothing under them, LIFT_ROUNDS rounds at most, then
+    with the fills they still meet cleared (_clear), CLEAR_ROUNDS rounds at most."""
+    lat_parts = ribs.lattice(shell, dims, spines).parts
+    others = [ribs.part_row(p) for p in lat_parts]
+    fills = [ribs.part_row(p) for p in lat_parts if p.component == rlay.C_FILL]
     if curves is not None:
         others += _member_rows(shell, dims, curves)
     lifts: dict[str, float] = {}
     held: dict[str, CutRun] = {}
-    d = _lay_deck(shell, dims, spines, lifts, held)
+    clears: dict[str, list[list[Vec]]] = {}
+    d = _lay_deck(shell, dims, spines, lifts, held, clears)
     for _ in range(LIFT_ROUNDS):
         met = _add_lifts(d, others, lifts)
         if not (joints_of.even(_runs(d), lifts, LIFT_STEP) or met):
             break
-        d = _lay_deck(shell, dims, spines, lifts, held)
+        d = _lay_deck(shell, dims, spines, lifts, held, clears)
+    for _ in range(CLEAR_ROUNDS):
+        if not _add_clears(d, fills, clears):
+            break
+        d = _lay_deck(shell, dims, spines, lifts, held, clears)
     return _holed(shell, dims, d)
 
 
@@ -989,16 +1025,31 @@ def _add_lifts(d: Deck, others: list[list[Any]], lifts: dict[str, float]) -> boo
     return len(deepest) > 0
 
 
+def _add_clears(d: Deck, fills: list[list[Any]], clears: dict[str, list[list[Vec]]]) -> bool:
+    """Each board meeting a fill's row past PEN_TOL takes that fill's corners to clear (_clear); whether any took one."""
+    mine = [ribs.part_row(p) for p in d.parts]
+    added = False
+    for i, j, _ in sc.solids(mine + fills, rows.corners)["offenders"]:
+        if i <= len(mine) < j:
+            got = clears.setdefault(d.parts[i - 1].sid, [])
+            cs = [tuple(c) for c in rows.corners(fills[j - len(mine) - 1])]
+            if cs not in got:
+                got.append(cs)
+                added = True
+    return added
+
+
 def _lay_deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], lifts: dict[str, float],
-              held: dict[str, CutRun]) -> Deck:
-    """The boards with these lifts; held: the bays' cut runs so far, across this shell's lays (_run)."""
+              held: dict[str, CutRun], clears: dict[str, list[list[Vec]]]) -> Deck:
+    """The boards with these lifts and fills to clear; held: the bays' cut runs so far, across this shell's lays
+    (_run)."""
     sz = sizes(dims)
     covers = cover(shell, dims, spines)
-    counts = {k: 0 for k in (N_RUNS, N_BOARDS, N_BOXES, N_WEDGES, N_SPLIT, N_MISFIT, N_DROPPED, N_EMPTY)}
+    counts = {k: 0 for k in (N_RUNS, N_BOARDS, N_BOXES, N_WEDGES, N_SPLIT, N_MISFIT, N_DROPPED, N_EMPTY, N_CLEARED)}
     boards: list[Board] = []
     for k, (firsts, _) in enumerate(lattice.ribs(shell, dims.EDGE_SAMPLES)):
         for bay in bays(shell, dims, k, firsts, covers[k]):
-            got = _run(shell, bay, sz, counts, lifts, held)
+            got = _run(shell, bay, sz, counts, lifts, held, clears)
             counts[N_RUNS] += 1 if len(got) > 0 else 0
             boards += got
     parts = [p for b in boards for p in b.parts]

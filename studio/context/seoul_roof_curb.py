@@ -17,13 +17,17 @@ What it builds (plan studs, z above the street)
 - Each run in short boxes, as many as keep each at most the width long, Kit's band height tall (seoul_towerkit_values
   BAND_H), in the kit's band stone (seoul_towerkit_values.BAND). A box follows the shell: its bottom is the plane
   through its run's two stations, tilted across with S's slope over its width, every point of it at least
-  COPLANAR_SET over the roof's top (S plus dims.skin_up() along S's normal, read plumb) at its corners, its edges'
-  middles and its centre; a run's stations rise until every box clears (each rise only lifts the boxes beside it).
+  COPLANAR_SET over the roof's top (S plus dims.skin_up() along S's normal, read plumb) and SKIN_STRAY more (the
+  skin's plates stand up to that over it) at its corners, its edges' middles and its centre; a run's stations rise until every box clears (each rise only lifts the boxes beside it).
   Its inner side stays on the face at the box's own heights (the fin's footprint read at its bottom and its top, the
   further out), so no box enters the fin.
 - Two boxes of a run, or a corner's carry and the next run, that meet past JOINT_TOL are each drawn back from the
   joint by what they meet (seoul_stadium_checks.solids), CURB_ROUNDS rounds at most; what still meets is printed
   (WARN).
+- Two boxes of one tower's different fins that meet (GUST's two pilasters' curbs reach toward each other) are each
+  narrowed from their outer side until no corner stands further from its fin than half the clear gap between the two
+  fins' footprints less COPLANAR_SET; a pair that still meets (a corner's carry running into the other's) loses its
+  shorter box (WARN).
 - Every box is structural (locked, walkable). Models: CURB_MODEL (Atomic, parent 0); Meta: source id SOURCE % (tower,
   fin), group GROUP, component C_CURB.
 
@@ -47,6 +51,7 @@ from typing import Any, NamedTuple, Optional, Sequence
 import seoul_roof_fin_holes as fin_holes
 import seoul_roof_geom as geom
 import seoul_roof_ribs_layout as rlay
+import seoul_roof_skin as skin
 import seoul_rows as rows
 import seoul_stadium_checks as sc
 import seoul_towerkit_values as V
@@ -70,6 +75,8 @@ JOINT_TOL = sc.kit_detail("JOINT_TOL")   # Kit.Detail.JOINT_TOL: the most two pa
 CURB_ROUNDS = 8           # rounds of raising a run's stations, and of drawing two meeting boxes back from a joint
 SQUARE_EPS = 1e-9         # two faces' directions whose dot is within this of 0 meet square
 SPAN_TOL = 1e-3           # studs: a run's ends over the roof are found by halving to within this
+SKIN_STRAY = skin.SAG_MAX   # a skin plate's corners stand at most this over the roof's top (seoul_roof_skin_checks' on-S
+                            # bound), so the boxes clear it too
 BOTTOM_CORNERS = tuple(k for k in range(8) if k not in rlay.TOP_CORNERS)   # a box's bottom face (seoul_rows.corners)
 
 
@@ -208,17 +215,18 @@ def _bottom_points(o: Vec, ex: Vec, ez: Vec, length: float, width: float) -> lis
 
 
 def _shortfall(shell: Any, dims: Any, pts: Sequence[Vec]) -> float:
-    return max(top_at(shell, dims, p[0], p[1]) + TV.SET - p[2] for p in pts)
+    return max(top_at(shell, dims, p[0], p[1]) + SKIN_STRAY + TV.SET - p[2] for p in pts)
 
 
 def _offset(fins: Any, fin: int, edge: int, foot: Sequence[Point2], z0: float, z1: float) -> float:
-    """How far out past the reference footprint's edge the fin's footprint edge stands at z0 and z1, the further."""
+    """How far out past the reference footprint's edge the fin's footprint edge stands at z0 and z1, the further (a
+    height the fin doesn't hold adds nothing)."""
     a, _, _, n, _ = _edge(foot, edge)
     best = 0.0
     for z in (z0, z1):
-        feet = fins.footprints(z)
-        if fin < len(feet):
-            q = feet[fin][edge]
+        at = fins.footprint(fin, z)
+        if at is not None:
+            q = at[edge]
             best = max(best, (q[0] - a[0]) * n[0] + (q[1] - a[1]) * n[1])
     return best
 
@@ -241,7 +249,7 @@ def _run_parts(shell: Any, dims: Any, run: _Run, fins: Any, foot: Sequence[Point
     out = _offset(fins, run.fin, run.edge, foot, *_z_range(shell, dims, a, t, n, run))
     base = (a[0] + n[0] * out, a[1] + n[1] * out)
     pts = [(base[0] + t[0] * s, base[1] + t[1] * s) for s in run.stations]
-    zs = [top_at(shell, dims, *p) + TV.SET for p in pts]
+    zs = [top_at(shell, dims, *p) + SKIN_STRAY + TV.SET for p in pts]
     for _ in range(CURB_ROUNDS):
         raised = False
         for j in range(len(pts) - 1):
@@ -339,40 +347,102 @@ def _widths(cut: Sequence[fin_holes.Dropped]) -> dict[FinKey, float]:
 
 
 def _fin_parts(shell: Any, dims: Any, fk: FinKey, width: float, cut: Sequence[fin_holes.Dropped],
-               notes: list[str]) -> tuple[list[rlay.Part], list[tuple[int, int]]]:
-    """One fin's boxes in run order and its joints (consecutive boxes of a run, a corner's carry and the next run's
-    first box), read at the left-out parts' middle height."""
+               notes: list[str]) -> tuple[list[rlay.Part], list[tuple[int, int]], list[Point2]]:
+    """One fin's boxes in run order, its joints (consecutive boxes of a run, a corner's carry and the next run's
+    first box) and the footprint they stand on, read at the left-out parts' middle height."""
     key, fin = fk
     fins = _seat(shell, key).fins
     mine = [d for d in cut if (d.key, d.fin) == fk]
     z = (min(d.z0 for d in mine) + max(d.z1 for d in mine)) / 2
-    feet, exposed = fins.footprints(z), fins.exposed(z)
-    if fin >= len(feet):
+    places = fins.places(z)
+    if fin not in places:
         notes.append("%s seoul_roof_curb: %s has no fin %d at z %.2f; its curb is left out" % (WARN, key, fin, z))
-        return [], []
+        return [], [], []
+    at = places.index(fin)
+    foot, exposed = fins.footprints(z)[at], fins.exposed(z)[at]
     parts: list[rlay.Part] = []
     joints: list[tuple[int, int]] = []
     ends: dict[int, tuple[int, int]] = {}   # an edge's run -> its first and last box
-    for run in _runs(shell, key, fin, feet[fin], exposed[fin], width, notes):
-        got = _trimmed(shell, _run_parts(shell, dims, run, fins, feet[fin], notes), notes)
+    for run in _runs(shell, key, fin, foot, exposed, width, notes):
+        got = _trimmed(shell, _run_parts(shell, dims, run, fins, foot, notes), notes)
         first = len(parts)
         parts += got
         joints += [(first + j, first + j + 1) for j in range(len(got) - 1)]
         ends[run.edge] = (first, len(parts) - 1)
     for k, (_, last) in ends.items():
-        nxt = (k + 1) % len(feet[fin])
+        nxt = (k + 1) % len(foot)
         if nxt in ends:
             joints.append((last, ends[nxt][0]))
-    return parts, joints
+    return parts, joints, foot
+
+
+def _meet(a: rlay.Part, b: rlay.Part) -> bool:
+    return len(sc.solids([rlay.part_row(a), rlay.part_row(b)], rows.corners, tol=JOINT_TOL)["offenders"]) > 0
+
+
+def _gap(a: Sequence[Point2], b: Sequence[Point2]) -> float:
+    """The clear plan gap between two disjoint convex footprints (a corner of one to an edge of the other)."""
+    def one_way(p: Sequence[Point2], q: Sequence[Point2]) -> float:
+        return min(geom._point_segment(v, q[k], q[(k + 1) % len(q)]) for v in p for k in range(len(q)))
+
+    return min(one_way(a, b), one_way(b, a))
+
+
+def _narrowed(p: rlay.Part, foot: Sequence[Point2], reach: float) -> Optional[rlay.Part]:
+    """The box narrowed from its outer side (its inner side, on the fin's face, kept) until no corner stands further
+    than reach in plan from the fin's footprint (its lean across included; CURB_ROUNDS rounds at most, a corner
+    reading off the footprint's corner moves in less than the cut); None when no width is left."""
+    ez = _cross(p.ex, p.ey)   # across, out from the face (_frame: ey = ez x ex)
+    for _ in range(CURB_ROUNDS):
+        far = max(geom.polygon_distance(foot, (q[0], q[1])) for q in rows.corners(rlay.part_row(p)))
+        cut = (far - reach) / max(math.hypot(ez[0], ez[1]), SQUARE_EPS)
+        if cut <= 0.0:
+            return p
+        width = p.sy - cut
+        if width <= SPAN_TOL:
+            return None
+        p = p._replace(c=_at(p.c, (ez, -cut / 2)), sy=width)
+    return p
+
+
+def _between_fins(parts: list[rlay.Part], fin_of: Sequence[int], foot_of: Sequence[Sequence[Point2]],
+                  notes: list[str]) -> list[rlay.Part]:
+    """One tower's boxes with each pair of different fins' boxes that meet narrowed to half the fins' clear gap less
+    COPLANAR_SET, the shorter of a pair that still meets left out (module docstring); foot_of: each box's fin's
+    footprint as its runs read it (_fin_parts)."""
+    out: list[Optional[rlay.Part]] = list(parts)
+    for i in range(len(parts)):
+        for j in range(i + 1, len(parts)):
+            a, b = out[i], out[j]
+            if a is None or b is None or fin_of[i] == fin_of[j] or not _meet(a, b):
+                continue
+            half = _gap(foot_of[i], foot_of[j]) / 2 - TV.SET
+            a, b = _narrowed(a, foot_of[i], half), _narrowed(b, foot_of[j], half)
+            if a is not None and b is not None and _meet(a, b):
+                a, b = (None, b) if a.sx < b.sx else (a, None)
+            for k, got in ((i, a), (j, b)):
+                if got is None:
+                    notes.append("%s seoul_roof_curb: a box at %s meets another fin's curb; left out"
+                                 % (WARN, tuple(round(v, 1) for v in parts[k].c)))
+                out[k] = got
+    return [p for p in out if p is not None]
 
 
 def layout(shell: Any, dims: Any, cut: Sequence[fin_holes.Dropped]) -> Curb:
     widths = _widths(cut)
     notes: list[str] = []
     parts: list[rlay.Part] = []
-    for fk in sorted(widths):
-        got, joints = _fin_parts(shell, dims, fk, widths[fk], cut, notes)
-        parts += _resolve(got, joints, notes)
+    for key in sorted({k for k, _ in widths}):
+        mine: list[rlay.Part] = []
+        fin_of: list[int] = []
+        foot_of: list[list[Point2]] = []
+        for fk in sorted(fk for fk in widths if fk[0] == key):
+            got, joints, foot = _fin_parts(shell, dims, fk, widths[fk], cut, notes)
+            got = _resolve(got, joints, notes)
+            mine += got
+            fin_of += [fk[1]] * len(got)
+            foot_of += [foot] * len(got)
+        parts += _between_fins(mine, fin_of, foot_of, notes)
     return Curb(parts, widths, notes)
 
 
