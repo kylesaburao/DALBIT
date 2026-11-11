@@ -39,7 +39,6 @@ BLOCK_TURN = 30.0             # brief 60 item 6: each block turns this much furt
 Z0, Z1 = 1988.0, 2080.0       # the user's answer: GUST's junction is MOONLIGHT's full storey, 1,988 to 2,080
 PREFIX = "Junction"
 ACCENTS_PER_BAY = 2           # item 12: one X a bay, two diagonals
-ACCENT = V.accent_metal(V.TOWER_GUST)   # GUST's accent metal, passed to the band
 _P = {c: i for i, c in enumerate(SR.FIELDS[SR.KEY_PARTS])}
 _COMPONENT = SR.FIELDS[SR.KEY_META].index("component")
 _FINISH = _P["finish"]
@@ -49,16 +48,16 @@ class Recorder:
     """Stands in for the band and the cap: records each call's arguments."""
 
     def __init__(self) -> None:
-        self.bands: list[tuple[F.Outline, float, str]] = []
-        self.caps: list[tuple[F.Outline, Optional[F.Outline], float, bool, str]] = []
+        self.bands: list[tuple[F.Outline, float]] = []
+        self.caps: list[tuple[F.Outline, Optional[F.Outline], float, bool]] = []
 
-    def band(self, sink: SK.Sink, outline: F.Outline, z: float, *, accent: str) -> B.BandOut:
-        self.bands.append((outline, z, accent))
+    def band(self, sink: SK.Sink, outline: F.Outline, z: float) -> B.BandOut:
+        self.bands.append((outline, z))
         return B.BandOut([], [])
 
     def cap(self, sink: SK.Sink, outer: F.Outline, inner: Optional[F.Outline], z: float, *,
-            soffit: bool = False, finish: str) -> list[int]:
-        self.caps.append((outer, inner, z, soffit, finish))
+            soffit: bool = False) -> list[int]:
+        self.caps.append((outer, inner, z, soffit))
         return []
 
 
@@ -69,8 +68,7 @@ class Built:
         self.lower = F.chamfered(CENTRE, LOWER_WD[0], LOWER_WD[1], CHAMFER, LOWER_TURN).points
         self.upper = F.chamfered(CENTRE, UPPER_WD[0], UPPER_WD[1], CHAMFER, LOWER_TURN + BLOCK_TURN).points
         self.rec = Recorder()
-        self.out = _with_recorder(self.rec, lambda: J.junction(self.sink, self.lower, self.upper, Z0, Z1,
-                                                                                accent=ACCENT))
+        self.out = _with_recorder(self.rec, lambda: J.junction(self.sink, self.lower, self.upper, Z0, Z1))
         metas = self.rows.decoded()[SR.KEY_META]
         self.role = {i: metas[self.rows.part(i)[_P["meta"]] - 1][_COMPONENT] for i in range(1, self.rows.count() + 1)}
 
@@ -174,16 +172,15 @@ def check_storey(b: Built) -> tuple[bool, str]:
 
 
 def check_stone_calls(b: Built) -> tuple[bool, str]:
-    """Catches the band off block 3's outline or the storey's foot or without the tower's accent, or a cap that isn't
-    block 3's top (from z0 up, STONE) or block 4's underside (down to z1, SOFFIT) round the glass line, so stone would
-    float or overlap the decks."""
+    """Catches the band off block 3's outline or the storey's foot, or a cap that isn't block 3's top (from z0 up)
+    or block 4's underside (down to z1) round the glass line, so stone would float or overlap the decks."""
     glazing = b.out.glazing
-    want_caps = [(b.lower, glazing, Z0, False, V.STONE), (b.upper, glazing, Z1, True, V.SOFFIT)]
-    if b.rec.bands != [(b.lower, Z0, ACCENT)]:
+    want_caps = [(b.lower, glazing, Z0, False), (b.upper, glazing, Z1, True)]
+    if b.rec.bands != [(b.lower, Z0)]:
         return False, "band calls %r" % (b.rec.bands,)
     if b.rec.caps != want_caps:
         return False, "cap calls %r" % (b.rec.caps,)
-    return True, "band on lower at z0 with the accent; caps on z0 (STONE) and under z1 (SOFFIT) round the glazing"
+    return True, "band on lower at z0; caps on z0 and under z1 round the glazing"
 
 
 def check_slabs_within(b: Built) -> tuple[bool, str]:
@@ -201,7 +198,7 @@ def check_storey_guard(b: Built) -> tuple[bool, str]:
     rows = SR.RowWriter()
     sink = SK.Sink(rows, TR.HouseIds(), 0, PREFIX, SR.STREAM_ATOMIC)
     try:
-        _with_recorder(Recorder(), lambda: J.junction(sink, b.lower, b.upper, Z0, Z1 + 1, accent=ACCENT))
+        _with_recorder(Recorder(), lambda: J.junction(sink, b.lower, b.upper, Z0, Z1 + 1))
     except ValueError:
         return True, "a storey one stud taller raises"
     return False, "a storey one stud taller built %d parts" % rows.count()
