@@ -10,8 +10,9 @@ MCHECK_ROOT, or --root) into one state (hub.py) and serves, on HOST only:
     GET /events   Server-Sent Events: the whole state on connect, then one message per change, and a KEEPALIVE
                   comment every KEEPALIVE_S
     POST /notify  one journal line (mcheck's notify); applied at once, a seen id is a no-op; 400 for a malformed line
-It tails every journal every POLL_S, so a lost notify still shows within LIVE_TARGET_S, and writes
-`<root>/status/snapshot.json` (journal.write_snapshot) at most every SNAPSHOT_S while something changed, and on a stop.
+It tails every journal every POLL_S, so a lost notify still shows within LIVE_TARGET_S, and, in a loop of its own,
+writes `<root>/status/snapshot.json` (journal.write_snapshot) every SNAPSHOT_S while a journal read is not in it, and on
+a stop.
 On start it restores the snapshot and reads only the journals' new bytes; a snapshot it can't use means a fold of every
 journal from byte 0, and the state's server.snapshot says which happened and why.
 
@@ -36,7 +37,6 @@ import shlex
 import signal
 import sys
 import threading
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -80,7 +80,6 @@ class Tail:
     def __init__(self, root: str, hub: hub_mod.Hub) -> None:
         self.root = root
         self.hub = hub
-        self._last_snapshot = 0.0
 
     def poll(self) -> int:
         """Reads each journal once; returns how many new events were applied."""
@@ -96,11 +95,8 @@ class Tail:
     def snapshot(self, force: bool = False) -> None:
         if not (self.hub.dirty or force):
             return
-        if not force and time.monotonic() - self._last_snapshot < SNAPSHOT_S:
-            return
         health, seen = self.hub.capture()
         journal.write_snapshot(journal.snapshot_path(self.root), health, seen)
-        self._last_snapshot = time.monotonic()
 
 
 def restore(root: str, hub: hub_mod.Hub) -> None:
@@ -210,11 +206,14 @@ class App:
         self.speed = speed.SpeedReader(root, args.progress)
         places = shlex.split(args.places_cmd) if args.places_cmd is not None else list(observe.PLACES_COMMAND)
         self.watch = watch.Watch(root, self.hub, args.lock_path, places)
-        self.loops: list = [(POLL_S, self._tail_once), (speed.SPEED_S, self._speed_once),
-                            (watch.RECONCILE_S, self.watch.reconcile), (observe.PLACES_S, self.watch.places)]
+        self.loops: list = [(POLL_S, self._tail_once), (SNAPSHOT_S, self._snapshot_once),
+                            (speed.SPEED_S, self._speed_once), (watch.RECONCILE_S, self.watch.reconcile),
+                            (observe.PLACES_S, self.watch.places)]
 
     def _tail_once(self) -> None:
         self.tail.poll()
+
+    def _snapshot_once(self) -> None:
         self.tail.snapshot()
 
     def _speed_once(self) -> None:
@@ -261,7 +260,8 @@ def once(root: str) -> dict:
 def main(argv: list) -> int:
     parser = argparse.ArgumentParser(description="The status dashboard's server (brief 63).")
     parser.add_argument("--port", type=int, default=PORT)
-    parser.add_argument("--root", help=f"the root holding status/ (default: ${journal.ROOT_ENV}, else the main checkout)")
+    parser.add_argument("--root",
+                        help=f"the root holding status/ (default: ${journal.ROOT_ENV}, else the main checkout)")
     parser.add_argument("--once", action="store_true", help="fold every journal, print the folded state, exit")
     parser.add_argument("--mcheck", default=flush.MCHECK, help="the mcheck binary the flush runs")
     parser.add_argument("--flush-delay-s", type=float, default=flush.FLUSH_DELAY_S, help="the flush window (tests)")

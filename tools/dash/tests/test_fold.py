@@ -52,6 +52,9 @@ class FoldTest(unittest.TestCase):
         self.assertEqual(task["notes"][-1]["text"], "half way")
         self.assertEqual([n["nid"] for n in result.needs_user], ["main:2"])
 
+    def test_seq_zero_accepted(self) -> None:
+        self.assertEqual(ev.parse_line(dt.line("b4", 0, "t", "note", text="first"))["seq"], 0)
+
     def test_blocked_until_next_step(self) -> None:
         result = self.folded(parsed(*self.lines()[:3]))
         task = result.tasks["brief63:server"]
@@ -63,7 +66,7 @@ class FoldTest(unittest.TestCase):
         twice = self.folded(events + parsed(*self.lines()))
         self.assertEqual(once.tasks, twice.tasks)
         self.assertEqual(once.needs_user, twice.needs_user)
-        self.assertIsNone(twice.add(events[0]))
+        self.assertFalse(twice.add(events[0]))
 
     def test_out_of_order(self) -> None:
         events = parsed(*self.lines())

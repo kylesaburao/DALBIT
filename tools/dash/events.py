@@ -76,8 +76,8 @@ def _check_header(event: dict) -> None:
     writer, seq = event.get("writer"), event.get("seq")
     if not isinstance(writer, str) or not WRITER_PATTERN.match(writer):
         raise Malformed("writer missing or not a writer name")
-    if not _is_type(seq, int) or seq < 1:
-        raise Malformed("seq missing or not a positive integer")
+    if not _is_type(seq, int) or seq < 0:
+        raise Malformed("seq missing or negative")
     if event.get("id") != ID_FORMAT.format(writer=writer, seq=seq):
         raise Malformed("id is not <writer>:<seq>")
     if not isinstance(event.get("t"), str):

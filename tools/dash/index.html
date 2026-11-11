@@ -172,7 +172,8 @@ function renderLanes() {
     nodes.push(el("h2", group));
     for (const owner of owners) {
       const lane = lanes[owner];
-      lane.shown.sort((a, b) => (a.ended ? 1 : 0) - (b.ended ? 1 : 0) || (b.updated || "").localeCompare(a.updated || ""));
+      lane.shown.sort((a, b) => (a.ended ? 1 : 0) - (b.ended ? 1 : 0)
+                                || (b.updated || "").localeCompare(a.updated || ""));
       nodes.push(el("h3", lane.old ? `${owner}  done+${lane.old}` : owner));
       nodes.push(table(["task", "state", "stage", "n/N", "elapsed", "age", "ref", "log", "title", "last"],
                        lane.shown.map(taskRow)));
@@ -204,7 +205,8 @@ function renderUnclaimed() {
   if (u.error) nodes.push(errorLine(u.error));
   const rows = u.runs.map(r => [{text: r.pid, cls: "bad"}, r.source, r.slots, r.cwd || "", r.since || "",
                                 {text: r.command, cls: "wrap muted"}]);
-  nodes.push(rows.length ? table(["pid", "source", "slots", "cwd", "since", "command"], rows) : el("div", "none", "muted"));
+  nodes.push(rows.length ? table(["pid", "source", "slots", "cwd", "since", "command"], rows)
+                          : el("div", "none", "muted"));
   section("unclaimed", "unclaimed", nodes);
 }
 
@@ -215,9 +217,9 @@ function renderMachine() {
   const hold = m.hold || {};
   const slots = pool.error ? {text: pool.error, cls: "bad"} : {text: `${pool.free}/${pool.size}`,
                                                                cls: pool.free ? "" : "warn"};
-  const holdText = hold.error ? {text: hold.error, cls: "bad"} : {text: hold.line || "none", cls: hold.line ? "warn" : "muted"};
-  const nodes = [table(["load", "free", "regen", "hold"],
-                       [[m.load.join(" "), slots, hold.regen || "", Object.assign(holdText, {cls: holdText.cls + " wrap"})]])];
+  const holdCls = hold.error ? "bad" : hold.line ? "warn" : "muted";
+  const holdCell = {text: hold.error || hold.line || "none", cls: holdCls + " wrap"};
+  const nodes = [table(["load", "free", "regen", "hold"], [[m.load.join(" "), slots, hold.regen || "", holdCell]])];
   if ((pool.unparsed || []).length) nodes.push(errorLine(`unparsed holders: ${pool.unparsed.join("; ")}`));
   section("machine", "machine", nodes);
 }
@@ -317,8 +319,13 @@ function connect() {
   };
 }
 
+function tick() {
+  if (String(window.getSelection ? window.getSelection() : "")) return;  // a selection being copied stays put
+  render();
+}
+
 connect();
-setInterval(render, RENDER_MS);
+setInterval(tick, RENDER_MS);
 </script>
 </body>
 </html>

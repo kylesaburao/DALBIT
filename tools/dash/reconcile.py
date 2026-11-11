@@ -2,9 +2,9 @@
 
 flags() marks each open task (running or blocked, no done) with, in this order:
     FLAG_LOST     its start gave a pid and that process is gone
-    FLAG_LANDED   landed, not closed: its branch's head is on main or origin/main and was committed at or after the
-                  task's start (a branch just made at main already has its head on main; it counts once it has a
-                  commit of its own that landed)
+    FLAG_LANDED   landed, not closed: its branch (never main itself) has work of its own since the task's start and
+                  its head is on main or origin/main (watch.Watch decides: a branch made at main, or fast-forwarded
+                  to it, has its head on main with no work of its own)
     FLAG_OVERDUE  its start gave expect_s and that long has passed since the start
 The flags are an overlay: the folded tasks are never changed, so a late done clears them on the next pass.
 
