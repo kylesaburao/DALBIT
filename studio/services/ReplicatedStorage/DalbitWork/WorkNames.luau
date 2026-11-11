@@ -27,6 +27,7 @@ local WorkNames = table.freeze({
 		Close = "Close",
 		Ready = "Ready",
 		Do = "Do",
+		Hold = "Hold",
 		Match = "Match",
 		Call = "Call",
 		Mix = "Mix",

@@ -7,7 +7,7 @@
 -- request is warned once per verb. ModuleScript at ServerScriptService.DalbitWork.WorkRequests.
 --
 -- Verbs (WorkNames.Request): ClockIn (chip id), ClockOut, Close (panel: nil closes all three), Ready (the client is
--- listening: its State is sent again whole), Do (offer verb, offer id), Match (plate id, ticket id), Call (ticket id),
+-- listening: its State is sent again whole), Do (offer verb, offer id), Hold (offer verb, offer id: a held step's hold-begin), Match (plate id, ticket id), Call (ticket id),
 -- Mix (taps, method), Assign (request id, grill key: the player host's pick; a failure's line), Deck (deck verb, value).
 -- A new character has its State sent again whole, as a Ready does.
 --

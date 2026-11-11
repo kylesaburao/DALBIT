@@ -66,6 +66,15 @@ test("Do wants an offer verb and an id, counted per offer verb", function()
 	eq(args.check(R.Do, WorkNames.Offer.Cook, 4), nil, "a numeric id")
 end)
 
+test("Hold wants the Step offer verb and an id, one act", function()
+	-- catches a Hold for a non-Step offer, or without a text id, reaching the handler
+	eq(args.check(R.Hold, WorkNames.Offer.Step, "S1"), R.Hold)
+	eq(args.check(R.Hold, WorkNames.Offer.Cook, "Cook:1"), nil, "not a Step offer")
+	eq(args.check(R.Hold, "Fly", "x"), nil, "no such offer")
+	eq(args.check(R.Hold, WorkNames.Offer.Step, nil), nil, "no id")
+	eq(args.check(R.Hold, WorkNames.Offer.Step, 4), nil, "a numeric id")
+end)
+
 test("Match, Call and Assign want whole numbers (no NaN, no fraction, no infinity)", function()
 	eq(args.check(R.Match, 3, 4), R.Match)
 	eq(args.check(R.Match, 3, 4.5), nil)
@@ -125,6 +134,7 @@ test("acts lists every act check can return, once each", function()
 			"ClockOut",
 			"Close",
 			"Ready",
+			"Hold",
 			"Match",
 			"Call",
 			"Mix",
