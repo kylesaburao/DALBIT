@@ -44,6 +44,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 - **Each deck:**
   - the track list: all six hall tracks with title, BPM and length; a REACH mark on each track whose BPM is within ±8% (half and double tempo included) of the other deck's current BPM; a PLAYED mark for tracks played this turn **(addition)**, never a block. Both marks are neutral words in the panel's normal colour, information only, as in rekordbox;
   - LOAD, PLAY/PAUSE and CUE;
+  - HOT CUE 1 to 4 (item 115; below);
   - the tempo fader (±8%), SYNC, NUDGE − and NUDGE +, LOOP 4 and LOOP 8;
   - the screen: waveform, BPM and tempo % to one decimal, time elapsed and remaining.
 - **The mixer:**
@@ -87,6 +88,37 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
   - playing, it jumps back to the cue and pauses;
   - held while paused, it previews from the cue and returns on release.
 - Cues aren't snapped to the beat. The ticks are there to aim at.
+
+**Hot cues (item 115).** Four pads per deck, numbered 1 to 4, under the deck screen.
+- **Why four.** Four pads of 83 px fit the 358 px deck column with 44 px targets and room for the cue time. On the phone
+  deck tab they fit as a 2 x 2 of 64 px. Eight would make every pad narrower than a 44 px target on the desktop panel.
+  A three-song turn needs about four marks a track: the intro, the drop, the break and the outro.
+- **Set.** Pressing an empty pad sets that hot cue at the playhead, whether the deck is playing or paused. Like CUE, it
+  isn't snapped to the beat.
+- **Recall.** Pressing a set pad moves the deck there.
+  - Playing: the deck jumps there and plays on.
+  - Paused: the playhead moves there and the deck stays paused.
+  - A recall re-anchors the deck at the press time, as every transport change does, inside the same 0 to 0.3 s press
+    window (section 3).
+- **Clear.** One of these:
+  - Ctrl-click (Cmd-click on a Mac), which is the panel's fine modifier;
+  - LB held with A on a gamepad;
+  - on touch, a long press of 0.8 s on a set pad while the deck is paused. A press on a playing deck is always a recall,
+    so a long press can't clear a cue in the middle of a mix.
+  An empty pad ignores a clear.
+- **Keys.** None. Item 66 names the keyed controls, and the free keys are spoken for. One table in `MixConfig` would
+  hold them if they're wanted later.
+- **What the server keeps.**
+  - Per deck, four positions in song seconds (nil when empty), as part of the deck state in `HallMix`. They are four
+    attributes per deck, named in `MixNames`.
+  - LOAD empties all four. They belong to the deck's loaded track, and nothing is saved between turns or tracks.
+  - At a handover, and when a guest's deck returns to the host, the cues stay with the deck, as the CUE point does.
+  - The owner checks and rate limits are the transport's (8 presses a second). Positions are clamped to the track
+    length, and a NaN is refused.
+- **What the judge sees.** A recall is a transport change like any other. A jump on air during a blend breaks the
+  grids, and the judge rates that blend as it would any other.
+- **Marks.** A numbered 2 px line on the waveform lane and a dot over the overview, both in the LED white (the boards,
+  States).
 
 **Beatmatching.**
 - The tempo fader moves in 0.05% steps, or 0.02% fine.
