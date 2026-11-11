@@ -16589,60 +16589,151 @@ end
 -- places the pieces and Build/HallGear builds them; a client (the booth's live screens) finds each part, model and
 -- gui by Names. Every unit is a Model of its own (Names.Model) so a fingerprint covers one unit.
 Kit.HallGear = {
-	AvatarMetres = 1.75,       -- the adult the avatar's height stands for
-	PlanScale = 2,             -- plan size over real
-	HeightScale = 1.4,         -- height over real: low enough for the hall DJ's DjDecks hands loop
+	AvatarMetres = 1.75, -- the adult the avatar's height stands for
+	PlanScale = 2, -- plan size over real
+	HeightScale = 1.4, -- height over real: low enough for the hall DJ's DjDecks hands loop
 	-- real sizes, millimetres (the units' spec sheets, cdj-research.md): a player, a jog wheel and a two-channel mixer
 	Mm = { PlayerW = 329, PlayerD = 453, PlayerH = 118, JogD = 206, MixerW = 254, MixerD = 458, MixerH = 108 },
-	RowGap = 0.2,              -- between a player and the mixer
-	FootS = 0.06,              -- a foot's side and height
-	LipDepth = 0.3,            -- the near edge's sloped lip: its run
-	PlateInset = 0.04,         -- the top plate in from the body's edges
-	PlateT = 0.03,             -- and proud of the body
-	ScreenW = 1.25, ScreenH = 0.70, ScreenT = 0.03, ScreenLean = 25, -- degrees toward the DJ
-	RiserH = 0.12,             -- the screen's riser over the plate
-	JogBaseT = 0.06, JogRimGrow = 0.02, JogRimT = 0.02, JogPlatterT = 0.04, JogCentreD = 0.62, JogCentreT = 0.02,
-	CapD = 0.20, CapH = 0.04,  -- a round transport cap; PadS a square loop pad's side
-	PadS = 0.18, GridCols = 2, GridRows = 3, GridPitch = 0.24,
-	TempoSlotW = 0.08, TempoSlotL = 1.1, TempoSlotT = 0.02, TempoCapW = 0.16, TempoCapL = 0.1, TempoCapH = 0.05,
-	TempoTickW = 0.12, TempoTickL = 0.02, TempoTickT = 0.02,
-	BrowseR = 0.10, BrowseH = 0.06,
-	JackW = 0.2, JackD = 0.1, JackH = 0.12, JackIn = 0.5, -- a rear jack block; its centre in from the unit's middle
-	CableT = 0.06, CableRun = 1.0, -- the cables' section; the mixer's mains cable's length behind it
-	RiserD = 0.12,             -- the screen's riser, front to back
-	DisplayW = 1.0, DisplayH = 0.30, DisplayT = 0.03, DisplayLean = 20,
+	RowGap = 0.2, -- between a player and the mixer
+	FootS = 0.06, -- a foot's side and height
+	LipDepth = 0.3, -- the near edge's sloped lip: its run
+	PlateInset = 0.04, -- the top plate in from the body's edges
+	PlateT = 0.03, -- and proud of the body
+	ScreenW = 1.25,
+	ScreenH = 0.70,
+	ScreenT = 0.03,
+	ScreenLean = 25, -- degrees toward the DJ
+	RiserH = 0.12, -- the screen's riser over the plate
+	JogBaseT = 0.06,
+	JogRimGrow = 0.02,
+	JogRimT = 0.02,
+	JogPlatterT = 0.04,
+	JogCentreD = 0.62,
+	JogCentreT = 0.02,
+	CapD = 0.20,
+	CapH = 0.04, -- a round transport cap; PadS a square loop pad's side
+	PadS = 0.18,
+	GridCols = 2,
+	GridRows = 3,
+	GridPitch = 0.24,
+	TempoSlotW = 0.08,
+	TempoSlotL = 1.1,
+	TempoSlotT = 0.02,
+	TempoCapW = 0.16,
+	TempoCapL = 0.1,
+	TempoCapH = 0.05,
+	TempoTickW = 0.12,
+	TempoTickL = 0.02,
+	TempoTickT = 0.02,
+	BrowseR = 0.10,
+	BrowseH = 0.06,
+	JackW = 0.2,
+	JackD = 0.1,
+	JackH = 0.12,
+	JackIn = 0.5, -- a rear jack block; its centre in from the unit's middle
+	CableT = 0.06,
+	CableRun = 1.0, -- the cables' section; the mixer's mains cable's length behind it
+	RiserD = 0.12, -- the screen's riser, front to back
+	DisplayW = 1.0,
+	DisplayH = 0.30,
+	DisplayT = 0.03,
+	DisplayLean = 20,
 	Channels = 2,
-	KnobR = 0.09, KnobH = 0.08, PointerW = 0.02, PointerL = 0.08, PointerT = 0.02, KnobCols = 2, KnobPitch = 0.36,
-	FaderSlotW = 0.06, FaderSlotL = 0.7, FaderSlotT = 0.02, FaderCapW = 0.14, FaderCapL = 0.08, FaderCapH = 0.05,
-	MeterW = 0.10, MeterL = 0.5, MeterT = 0.02, MeterPitch = 0.2, -- the two meters side by side in the middle
+	KnobR = 0.09,
+	KnobH = 0.08,
+	PointerW = 0.02,
+	PointerL = 0.08,
+	PointerT = 0.02,
+	KnobCols = 2,
+	KnobPitch = 0.36,
+	FaderSlotW = 0.06,
+	FaderSlotL = 0.7,
+	FaderSlotT = 0.02,
+	FaderCapW = 0.14,
+	FaderCapL = 0.08,
+	FaderCapH = 0.05,
+	MeterW = 0.10,
+	MeterL = 0.5,
+	MeterT = 0.02,
+	MeterPitch = 0.2, -- the two meters side by side in the middle
 	CrossSlotL = 1.0,
-	InlayT = 0.03,             -- the brass house line on the mixer's lip
+	InlayT = 0.03, -- the brass house line on the mixer's lip
 	-- a mixer knob's name from its cell: the far row left and right, then the near row
 	KnobSlots = { "High", "Mid", "Low", "Filter" },
 	-- the mixer's rows from its near edge, as shares of its depth
 	Rows = { Cross = 0.19, Fader = 0.35, Cue = 0.55, KnobNear = 0.68, KnobFar = 0.78 },
 	-- the headphones lying on the console beside the row
-	PhonesGap = 1.0, BandL = 0.9, BandW = 0.12, BandT = 0.04, CupR = 0.28, CupH = 0.18, PhonesCableL = 0.8,
+	PhonesGap = 1.0,
+	BandL = 0.9,
+	BandW = 0.12,
+	BandT = 0.04,
+	CupR = 0.28,
+	CupH = 0.18,
+	PhonesCableL = 0.8,
 	-- the console volumes nothing here may enter: the DJ's standing space at Plan.DJ_SPOT, and the console's front out to
 	-- Plan.DJ_FRONT (the line prompt and the walkway), each up to Plan.AVATAR_H
-	StandHalf = 1.5, FrontHalf = 3,
-	GuiPPS = 40, GuiLightInfluence = 0, -- the screens' pixels per stud; lit by themselves, never by the room
+	StandHalf = 1.5,
+	FrontHalf = 3,
+	GuiPPS = 40,
+	GuiLightInfluence = 0, -- the screens' pixels per stud; lit by themselves, never by the room
 	Names = {
-		Model = { PlayerA = "HallGearPlayerA", PlayerB = "HallGearPlayerB", Mixer = "HallGearMixer",
-			Cables = "HallGearCables", Phones = "HallGearPhones" },
+		Model = {
+			PlayerA = "HallGearPlayerA",
+			PlayerB = "HallGearPlayerB",
+			Mixer = "HallGearMixer",
+			Cables = "HallGearCables",
+			Phones = "HallGearPhones",
+		},
 		Part = {
-			Foot = "Foot", Body = "Body", Front = "Front", Lip = "Lip", Plate = "Plate", Riser = "Riser",
-			Screen = "Screen", JogBase = "JogBase", JogRim = "JogRim", JogPlatter = "JogPlatter",
-			JogCentre = "JogCentre", Load = "Load", Cue = "Cue", Play = "Play", Sync = "Sync", Loop4 = "Loop4",
-			Loop8 = "Loop8", TempoSlot = "TempoSlot", TempoCap = "TempoCap", TempoTick = "TempoTick",
-			Browse = "Browse", Jack = "Jack", Display = "Display", Knob = "Knob", Pointer = "Pointer",
-			MixCue = "MixCue", FaderSlot = "FaderSlot", FaderCap = "FaderCap", Meter = "Meter",
-			CrossSlot = "CrossSlot", CrossCap = "CrossCap", PhonesKnob = "PhonesKnob", PhonesPointer = "PhonesPointer",
-			Inlay = "Inlay", Cable = "Cable", Mains = "Mains", Band = "Band", Cup = "Cup", PhonesCable = "PhonesCable",
+			Foot = "Foot",
+			Body = "Body",
+			Front = "Front",
+			Lip = "Lip",
+			Plate = "Plate",
+			Riser = "Riser",
+			Screen = "Screen",
+			JogBase = "JogBase",
+			JogRim = "JogRim",
+			JogPlatter = "JogPlatter",
+			JogCentre = "JogCentre",
+			Load = "Load",
+			Cue = "Cue",
+			Play = "Play",
+			Sync = "Sync",
+			Loop4 = "Loop4",
+			Loop8 = "Loop8",
+			TempoSlot = "TempoSlot",
+			TempoCap = "TempoCap",
+			TempoTick = "TempoTick",
+			Browse = "Browse",
+			Jack = "Jack",
+			Display = "Display",
+			Knob = "Knob",
+			Pointer = "Pointer",
+			MixCue = "MixCue",
+			FaderSlot = "FaderSlot",
+			FaderCap = "FaderCap",
+			Meter = "Meter",
+			CrossSlot = "CrossSlot",
+			CrossCap = "CrossCap",
+			PhonesKnob = "PhonesKnob",
+			PhonesPointer = "PhonesPointer",
+			Inlay = "Inlay",
+			Cable = "Cable",
+			Mains = "Mains",
+			Band = "Band",
+			Cup = "Cup",
+			PhonesCable = "PhonesCable",
 		},
 		-- the self-lit screens' SurfaceGuis, on the part named beside each
-		Gui = { Screen = "PlayerScreen", Jog = "JogCentre", Plate = "TopPlate", Display = "MixerDisplay", Meter = "Meter" },
-		Backing = "Backing",   -- the black Frame filling each gui; a client draws over it
+		Gui = {
+			Screen = "PlayerScreen",
+			Jog = "JogCentre",
+			Plate = "TopPlate",
+			Display = "MixerDisplay",
+			Meter = "Meter",
+		},
+		Backing = "Backing", -- the black Frame filling each gui; a client draws over it
 	},
 }
 do
@@ -16653,11 +16744,11 @@ do
 	end
 	G.StudsPerMetre = perMetre
 	G.NearInset = Kit.Detail.EQUIP_INSET -- the row's near edge in from the console's DJ edge, as ECLIPSE's gear
-	G.PlayerW, G.PlayerD, G.PlayerH = studs(G.Mm.PlayerW, G.PlanScale), studs(G.Mm.PlayerD, G.PlanScale),
-		studs(G.Mm.PlayerH, G.HeightScale)
+	G.PlayerW, G.PlayerD, G.PlayerH =
+		studs(G.Mm.PlayerW, G.PlanScale), studs(G.Mm.PlayerD, G.PlanScale), studs(G.Mm.PlayerH, G.HeightScale)
 	G.JogD = studs(G.Mm.JogD, G.PlanScale)
-	G.MixerW, G.MixerD, G.MixerH = studs(G.Mm.MixerW, G.PlanScale), studs(G.Mm.MixerD, G.PlanScale),
-		studs(G.Mm.MixerH, G.HeightScale)
+	G.MixerW, G.MixerD, G.MixerH =
+		studs(G.Mm.MixerW, G.PlanScale), studs(G.Mm.MixerD, G.PlanScale), studs(G.Mm.MixerH, G.HeightScale)
 end
 
 -- The hall's light fixtures that follow the player mix (brief 61 items 130 and 131; docs/detail-notes/61/hall-lights.md):
@@ -16670,28 +16761,32 @@ end
 Kit.HallLights = {
 	Rest = 0.4,
 	StripRest = 0.6,
-	WashInset = 1,             -- the wash strip in from the console's ends
-	WashLip = 0.1,             -- the wash strip's top under the block above the kick: its height is KICK_H less this
-	WashT = 0.05,              -- the strip's depth against the kick face
-	WashCarriers = 2,          -- hidden carriers, each with one light, spread along the strip
-	WashTilt = 30,             -- degrees down from horizontal
-	KerbSegments = 8,          -- along each inner kerb, from the first to the last of Plan.CHANNEL_CUBE_Y
-	KerbGap = 0,               -- between a kerb's neighbouring segments: none, so the strip reads as one line
-	KerbT = 0.05,              -- a segment's depth proud of the kerb face
-	CanCols = 3, CanRows = 2, CanPitch = 16, CanY0 = 16, -- the grid about the console's axis; the first row's y
-	CanR = 0.6, CanDepth = 0.6,
-	CanServiceClear = 4,       -- from the nearest ceiling service point (Kit.Detail.SERVICE_ORIGIN and _PITCH grid)
+	WashInset = 1, -- the wash strip in from the console's ends
+	WashLip = 0.1, -- the wash strip's top under the block above the kick: its height is KICK_H less this
+	WashT = 0.05, -- the strip's depth against the kick face
+	WashCarriers = 2, -- hidden carriers, each with one light, spread along the strip
+	WashTilt = 30, -- degrees down from horizontal
+	KerbSegments = 8, -- along each inner kerb, from the first to the last of Plan.CHANNEL_CUBE_Y
+	KerbGap = 0, -- between a kerb's neighbouring segments: none, so the strip reads as one line
+	KerbT = 0.05, -- a segment's depth proud of the kerb face
+	CanCols = 3,
+	CanRows = 2,
+	CanPitch = 16,
+	CanY0 = 16, -- the grid about the console's axis; the first row's y
+	CanR = 0.6,
+	CanDepth = 0.6,
+	CanServiceClear = 4, -- from the nearest ceiling service point (Kit.Detail.SERVICE_ORIGIN and _PITCH grid)
 	Names = {
 		Model = { Wash = "HallLightsWash", Kerb = "HallLightsKerb", Cans = "HallLightsCans" },
 		Part = { Strip = "HallWashStrip", Carrier = "HallWashCarrier", Kerb = "HallKerbStrip", Can = "HallCanBody" },
-		Segment = "Segment",   -- the kerb strips' attribute: the number, 1 nearest the booth
+		Segment = "Segment", -- the kerb strips' attribute: the number, 1 nearest the booth
 		Panel = "HallPulsePanel", -- Hall.moonField's panels' attribute (true) in the main floor's hall
 	},
 }
 Kit.HallLights.CarrierT = Kit.Detail.CARRIER_T -- the wash's hidden carriers' side
-Kit.Light.HallCan = { class = "SpotLight", Face = Enum.NormalId.Left, Brightness = 2, Range = 60, Angle = 40,
-	Shadows = false } -- Left is a Kit.cylinder's down
-Kit.Light.HallBoothWash = { class = "SurfaceLight", Face = Enum.NormalId.Front, Brightness = 1.5, Range = 16, Angle = 120,
-	Shadows = false }
+Kit.Light.HallCan =
+	{ class = "SpotLight", Face = Enum.NormalId.Left, Brightness = 2, Range = 60, Angle = 40, Shadows = false } -- Left is a Kit.cylinder's down
+Kit.Light.HallBoothWash =
+	{ class = "SurfaceLight", Face = Enum.NormalId.Front, Brightness = 1.5, Range = 16, Angle = 120, Shadows = false }
 
 return Kit
