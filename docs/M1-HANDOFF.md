@@ -9,10 +9,9 @@ work, then stop; start nothing new.
 
 - **g1** (`docs/builders/mb1.md`): stopped after landing the DJ fixes 258fcf72e and the wide MOON panel 7391c25f8;
   its open items are in mb1.md.
-- **g2** (`docs/builders/mb2.md`): restarted fresh for item 141 only (the user's published-game report: the DJ panel
-  layout is broken, the buttons do nothing, the panel flickers, and the decks are heard only through HEADPHONE). A Fable
-  reviewer, dj-review, is reviewing the DJ code, sending causes to g2 and writing docs/reviews/61-dj-review.md
-  (uncommitted; I commit it).
+- **g2** (`docs/builders/mb2.md`): the first g2 of this session landed items 141 to 152 and the bug loop's fixes,
+  then handed over (cb356a2e1). A fresh g2 runs from mb2.md's hand-over: one Play verification batch first, then
+  item 151 parts 2 and 3 (the rail), 154, 153, the item 150 follow-ups and the logged Lows.
 - **g3** (`docs/builders/g3.md`): stopped. Tool-based jobs slice 1 is on main (ce11e5fa0). Slices 2 (bars) and
   3 (tableside and front roles) are next session, planned in g3.md.
 
@@ -30,9 +29,8 @@ work, then stop; start nothing new.
 
 ## Live work (items 143 to 148)
 
-- **Bug-fix loop (item 143):** bug-review (Opus, read-only) sends confirmed bugs to g2; g2 fixes with failing-first
-  tests and lands by hand per BUILDER.md 3a. Log: docs/reviews/61-bug-loop.md (uncommitted until the loop ends).
-  Areas: the DJ, then the MOON panel and DalbitWork, then tool jobs slice 1.
+- **Bug-fix loop (item 143): done.** All three areas closed with no High or Medium bugs left; the log is
+  docs/reviews/61-bug-loop.md (ba6d6425e). Its Lows and open points are in mb2.md's queue.
 - **Venue DJ (items 140, 144, 146 to 148):** prep in docs/detail-notes/61/venue-dj-prep.md; the design round is done.
   HANMADANG first, starting from main after director-1's towerfix2 regeneration and its MOONLIGHT turn (director-1
   messages when). Then ECLIPSE. Build per prep section 7. The stadium NPC hold stays runtime-only; anything touching
