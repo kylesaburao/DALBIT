@@ -13,6 +13,8 @@
 --       the chip's tool keys in order: its jobs (WorkConfig.Chips' jobs) in order, each verb's tools in
 --       WorkGearNames.ToolOrder (Verb.Cook's are the distinct tools of WorkGearConfig.Steps), each tool once. work is
 --       WorkConfig.build's Config. A chip or a verb the config does not have is an error
+--   WorkGearRules.liveKit(chipId, work) -> { string }
+--       kitFor's kit from only the chip's verbs in WorkGearConfig.Live (the tools this slice issues), in the same order
 --   WorkGearRules.targetKey(kind, id?) -> string
 --       a target's key: the kind, then WorkGearNames.TargetSep and the id when there is one (an id may hold the
 --       separator)
@@ -114,16 +116,19 @@ local function verbTools(verb: string, work: WorkConfig.Config): { string }
 	return list
 end
 
-function WorkGearRules.kitFor(chipId: string, work: WorkConfig.Config): { string }
+-- the chip's tools in order, from its verbs that `keep` keeps; an unknown chip is an error
+local function chipKit(chipId: string, work: WorkConfig.Config, keep: (verb: string) -> boolean): { string }
 	for _, chip in work.Chips do
 		if chip.id == chipId then
 			local out: { string } = {}
 			local seen: { [string]: boolean } = {}
 			for _, verb in chip.jobs do
-				for _, tool in verbTools(verb, work) do
-					if not seen[tool] then
-						seen[tool] = true
-						table.insert(out, tool)
+				if keep(verb) then
+					for _, tool in verbTools(verb, work) do
+						if not seen[tool] then
+							seen[tool] = true
+							table.insert(out, tool)
+						end
 					end
 				end
 			end
@@ -131,6 +136,22 @@ function WorkGearRules.kitFor(chipId: string, work: WorkConfig.Config): { string
 		end
 	end
 	error(`WorkGearRules: no chip {chipId}`)
+end
+
+local function every(_verb: string): boolean
+	return true
+end
+
+local function live(verb: string): boolean
+	return Gear.Live[verb] == true
+end
+
+function WorkGearRules.kitFor(chipId: string, work: WorkConfig.Config): { string }
+	return chipKit(chipId, work, every)
+end
+
+function WorkGearRules.liveKit(chipId: string, work: WorkConfig.Config): { string }
+	return chipKit(chipId, work, live)
 end
 
 function WorkGearRules.targetKey(kind: string, id: string?): string

@@ -121,6 +121,27 @@ test("the kits follow the design", function()
 	eq(pcall(R.kitFor, "Nobody", W), false, "an unknown chip")
 end)
 
+-- catches: a slice issuing a tool whose job is not worked with tools yet (TONGS before tableside, the bar's tools
+-- before the bars), or a live verb's tool left out
+test("the live kits issue only this slice's tools", function()
+	eq(list(R.liveKit("Cook", W)), "Knife,Spatula,Ladle,Chopsticks", "COOK: no TONGS until tableside")
+	eq(list(R.liveKit("Pass", W)), "Cloth,Tray", "PASS")
+	eq(list(R.liveKit("Server", W)), "Tray", "SERVER")
+	eq(list(R.liveKit("Runner", W)), "Tray", "RUNNER")
+	eq(list(R.liveKit("GlassBar", W)), "Tray", "GLASS BAR: its Carry's TRAY only")
+	eq(#R.liveKit("VipHost", W), 0, "VIP HOST")
+	eq(#R.liveKit("CoatCheck", W), 0, "COAT CHECK")
+	eq(#R.liveKit("HallDj", W), 0, "the DJ")
+	eq(pcall(R.liveKit, "Nobody", W), false, "an unknown chip")
+	for verb in WorkGearConfig.Live do
+		local known = false
+		for _, v in WorkNames.Verb do
+			known = known or v == verb
+		end
+		assert(known, tostring(verb) .. " is no WorkNames.Verb")
+	end
+end)
+
 -- catches: a chip verb WorkConfig gains with no kit, a slice 1 press whose tool the chip's kit lacks (a job no one
 -- on the chip could do), or a kit over the hotbar's room
 test("every chip's verbs are covered by its kit", function()

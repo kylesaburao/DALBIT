@@ -11,6 +11,8 @@
 --           not here: its tool is Steps'
 --   VerbKit the tools a chip's verb puts in its kit (a WorkNames.Verb), in WorkGearNames.ToolOrder. Verb.Cook is not
 --           here: its tools are the distinct tools of Steps. A verb with an empty list (the DJ's Decks) adds none
+--   Live    the chip verbs whose jobs are worked with the tools in this slice (a set of WorkNames.Verb): WorkGear issues
+--           only their tools (WorkGearRules.liveKit). Slice 1: Cook, Plate, Run and Carry; slices 2 and 3 add the rest
 --   Tools   each tool's word (screen text, upper case), parts (or kitModel, a Kit-owned model WorkGear reads), gesture
 --           and grip. A part's size and at are { x, y, z } in studs in the tool's own frame: y up the handle, the
 --           fist at the origin, -z ahead. finish is a Kit.Palette key, read by WorkGear at run time. round: a cylinder
@@ -45,6 +47,7 @@ export type Gear = {
 	Steps: { [string]: { [string]: string } },
 	Uses: { [string]: string },
 	VerbKit: { [string]: { string } },
+	Live: { [string]: boolean },
 	Tools: { [string]: ToolSpec },
 	Pass: { SlotPitch: number },
 	Bar: {
@@ -261,6 +264,13 @@ local Gear: Gear = {
 		[Verb.TakeCoat] = { T.Hanger },
 		[Verb.ReturnCoat] = { T.Hanger },
 		[Verb.Decks] = {}, -- the DJs work the decks, not tools (item 88 leaves the DJ out)
+	},
+	-- slice 1: the kitchen (COOK's LINE, PASS's MATCH and CALL) and the trays (RUN, every Carry and its DELIVER)
+	Live = {
+		[Verb.Cook] = true,
+		[Verb.Plate] = true,
+		[Verb.Run] = true,
+		[Verb.Carry] = true,
 	},
 	Tools = tools(),
 	-- Plan.KITCHEN_PASS's length holds twice ORDER RUSH's On (LineRush) in plates at this pitch

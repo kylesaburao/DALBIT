@@ -42,6 +42,7 @@ local TablesideHooks = require("./TablesideHooks")
 local Uniform = require("./Uniform")
 local WorkAccess = require("./WorkAccess")
 local WorkClocks = require("./WorkClocks")
+local WorkGear = require("./WorkGear")
 local WorkHost = require("./WorkHost")
 local WorkPaths = require("./WorkPaths")
 local WorkRemotes = require("./WorkRemotes")
@@ -92,6 +93,20 @@ for _, id in leftOut do
 end
 local state = WorkState.new(W, chips)
 local remotes = WorkRemotes.make(W, chips, scope)
+-- the role kits' work Tools (WorkGear): given at each clock-in, taken back at every clock-out and on leaving
+local gear = WorkGear.start({
+	Kit = Kit,
+	Catalogue = Catalogue,
+	W = W,
+	chipOf = function(player: Player): string?
+		local shift = state.book.shifts[player]
+		return if shift ~= nil then shift.chip else nil
+	end,
+	shift = remotes.shift,
+	profile = ProfileApi,
+	staffBus = StaffBus,
+	say = say,
+})
 
 -- a job finished: its stat and MOON through the profile's seam, the idle clock restarted
 local function done(player: Player, verb: string)
@@ -224,7 +239,15 @@ local jobs = Jobs.new({
 	done = done,
 	front = front,
 	team = team,
+	heldTool = WorkGear.held,
 })
+-- the shared props (WorkProps, the props task's module beside this script): started with the jobs they read once found
+WorkWatch.at(scope, "ServerScriptService.DalbitWork.WorkProps", function(m)
+	local props = WorkWatch.module(m, { "start" }, say)
+	if props ~= nil then
+		props.start({ Kit = Kit, Plan = Plan, W = W, jobs = jobs, say = say, scope = scope })
+	end
+end)
 -- clocking a player out is WorkShifts' (made below, once the decks it takes exist)
 local clockOut: ((player: Player, line: string?) -> ())? = nil
 local decks = Decks.new({
@@ -365,6 +388,7 @@ script.Destroying:Connect(function()
 	state.alive = false
 	front.destroy()
 	shifts.destroy()
+	gear.destroy()
 	host.release()
 	uniform.destroy()
 	decks.destroy()
