@@ -3,9 +3,10 @@
 //! gate; the wide Kit set and the Seoul suites run only when a touched section is build-read ([`crate::buildread`]).
 //!
 //! The rule narrows when the change has line ranges, every changed line is on a section ([`crate::kitmap::sections`]:
-//! not a function's code, an array item, a whole block's opening, a statement that writes no one section, or a local
-//! that reaches none), no hunk deletes a key, section or local, Kit.Palette didn't change, and the build's inputs can be
-//! read. Otherwise every Kit reader stays, as without the rule.
+//! not a function's code, a whole block's opening, a line in a statement that writes no Kit value, a local that reaches
+//! none, or a line past Kit's last statement; a keyless value such as an array item counts for the table that holds
+//! it), no hunk deletes a key, section or local, Kit.Palette didn't change, and the build's inputs can be read.
+//! Otherwise every Kit reader stays, as without the rule.
 
 use crate::buildread::{BuildReads, build_files};
 use crate::consts::KIT_ENTRY;
