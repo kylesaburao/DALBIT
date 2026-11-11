@@ -99,23 +99,23 @@ ENTRIES: tuple[Accepted, ...] = (
              SKIN_SUITES),
     Accepted(K_EDGES_SKIN,
              "3 interpenetrations over 0.01, 3 of them skin plates (at most 2, within 51.5 of a mouth spring: brief "
-             "46 item 26) (first [(508, 39622, 0.20000000000004547), (509, 39622, 0.0479443477249788), (511, 39622, "
+             "46 item 26) (first [(508, 39528, 0.20000000000004547), (509, 39528, 0.0479443477249788), (511, 39528, "
              "0.07709175376339772)])",
              (SUITE_ROOF,)),
     Accepted(K_OUTSIDE_GUST,
              "least 0.001 studs outside its outline (seoul_roof_spines row 719; at most 0.01 in), off the seats "
-             "least 1.957 studs (seoul_roof_skin row 34229) (the slot 2)",
+             "least 1.957 studs (seoul_roof_skin row 34135) (the slot 2)",
              (SUITE_ROOF,)),
     Accepted(K_OUTSIDE_SKY_GATE,
-             "least 1.957 studs outside its outline (seoul_roof_skin row 41106; at most 0.01 in), off the seats "
-             "least 1.957 studs (seoul_roof_skin row 41106) (the slot 2)",
+             "least 1.957 studs outside its outline (seoul_roof_skin row 41012; at most 0.01 in), off the seats "
+             "least 1.957 studs (seoul_roof_skin row 41012) (the slot 2)",
              (SUITE_ROOF,)),
     Accepted(K_INTERPENETRATION,
-             "325 offending pairs among 42077 box and wedge rows (5717 cylinders and balls skipped; tolerance "
-             "0.01), 74 past the figures of brief 46 item 26: seoul_roof_deck x seoul_roof_skin 251, "
+             "322 offending pairs among 41983 box and wedge rows (5717 cylinders and balls skipped; tolerance "
+             "0.01), 74 past the figures of brief 46 item 26: seoul_roof_deck x seoul_roof_skin 248, "
              "seoul_roof_skin x seoul_roof_skin 67, seoul_roof_ribs x seoul_roof_skin 4, seoul_roof_edges x "
-             "seoul_roof_skin 3; e.g. rows 11881 and 38765 (0.1295), rows 11882 and 38720 (0.2000), rows 11882 and "
-             "38765 (0.2000), rows 11883 and 38768 (0.0731), rows 25711 and 32287 (0.0926) studs",
+             "seoul_roof_skin 3; e.g. rows 11881 and 38671 (0.1295), rows 11882 and 38626 (0.2000), rows 11882 and "
+             "38671 (0.2000), rows 11883 and 38674 (0.0731), rows 25676 and 32193 (0.0926) studs",
              (SUITE_ROOF,)),
 )
 
