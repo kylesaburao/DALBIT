@@ -13,6 +13,9 @@
 --   cache.get(id) -> T?                     the template when ready; else nil, and the first call for an id starts its
 --                                           one build. A finished build serves new requests only; what callers already
 --                                           built stays as built (no hot-swap).
+--   cache.onReady(fn) -> disconnect         fn(id) is called each time an item's template becomes ready (once per item,
+--                                           after get(id) returns it); the returned function stops the calls. No
+--                                           polling: callers rebuild what they showed as parts when it fires.
 --   cache.fault(id, reason)                 the item shows its parts version for `reason`: warned once per item per
 --                                           session, whatever else warned for it
 -- Types: Seam, Cache. Owner: the profile (mb1). Offline test: tests/mesh_cache.luau.
@@ -28,10 +31,12 @@ export type Seam<M, T> = {
 }
 export type Cache<T> = {
 	get: (id: string) -> T?,
+	onReady: (fn: (id: string) -> ()) -> () -> (),
 	fault: (id: string, reason: string) -> (),
 }
 
 local STATE = table.freeze({ Building = "building", Ready = "ready", Failed = "failed" })
+local LISTENER_WARNING = "ProfileMeshCache: a ready listener for %s failed: %s"
 local WARNING = "ProfileMeshCache: %s shows its parts version: %s"
 
 type Entry<T> = { state: string, value: T? }
@@ -39,6 +44,8 @@ type Entry<T> = { state: string, value: T? }
 function ProfileMeshCache.new<M, T>(seam: Seam<M, T>): Cache<T>
 	local entries: { [string]: Entry<T> } = {}
 	local say = SayOnce.new(seam.warn)
+	local listeners: { [number]: (id: string) -> () } = {}
+	local nextToken = 0
 
 	local function fault(id: string, reason: string)
 		say(id, string.format(WARNING, id, reason))
@@ -49,6 +56,13 @@ function ProfileMeshCache.new<M, T>(seam: Seam<M, T>): Cache<T>
 		if ok then
 			entry.value = result :: T
 			entry.state = STATE.Ready
+			for _, fn in table.clone(listeners) do
+				local run: (string) -> ...unknown = fn
+				local called, why = pcall(run, id)
+				if not called then
+					seam.warn(string.format(LISTENER_WARNING, id, tostring(why)))
+				end
+			end
 		else
 			entry.state = STATE.Failed
 			fault(id, tostring(result))
@@ -76,7 +90,16 @@ function ProfileMeshCache.new<M, T>(seam: Seam<M, T>): Cache<T>
 		return nil
 	end
 
-	return { get = get, fault = fault }
+	local function onReady(fn: (id: string) -> ()): () -> ()
+		nextToken += 1
+		local token = nextToken
+		listeners[token] = fn
+		return function()
+			listeners[token] = nil
+		end
+	end
+
+	return { get = get, onReady = onReady, fault = fault }
 end
 
 return table.freeze(ProfileMeshCache)

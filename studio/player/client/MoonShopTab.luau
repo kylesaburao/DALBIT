@@ -45,6 +45,9 @@ local NAMES = table.freeze({
 	MenuCard = "MenuCard",
 })
 
+-- the card template key's format for an item built from meshes
+local KEY = table.freeze({ Meshed = "%s.meshes" })
+
 local shared = ReplicatedStorage:WaitForChild(NAMES.Shared)
 local PlaceNames = require(shared:WaitForChild(NAMES.PlaceNames) :: ModuleScript) :: PlaceNamesT
 local Kit = require(shared:WaitForChild(PlaceNames.Kit) :: ModuleScript) :: KitT
@@ -91,6 +94,15 @@ local function cardsFor(body: ScrollingFrame, draw: Draw): Cards
 		return made
 	end
 	return cards
+end
+
+-- a card's template key: the item's id, with the meshes' mark once its mesh template is ready (so a card drawn after
+-- that builds its preview from the meshes, and the parts template, if cached, is not reused)
+local function cardKey(id: string): string
+	if ProfileMeshes.session().get(id) ~= nil then
+		return string.format(KEY.Meshed, id)
+	end
+	return id
 end
 
 -- an item's model on show, built when its card first scrolls into view
@@ -190,7 +202,7 @@ local function itemCard(cards: Cards, grid: Frame, cardBox: CardBox, order: numb
 	local look, state, V = draw.look, draw.state, draw.V
 	local picked = state.pickedItem == r.item
 	local card = cards.card(grid, cardBox, {
-		key = r.item,
+		key = cardKey(r.item),
 		name = r.name,
 		order = order,
 		wholeCard = true,
