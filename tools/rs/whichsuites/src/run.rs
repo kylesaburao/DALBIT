@@ -8,19 +8,17 @@ use std::path::Path;
 
 use crate::analyze::analyze;
 use crate::cli::{self, Action};
+use crate::closures::{Repo, reach};
 use crate::consts::{BASE_PLACEHOLDER, UPSTREAM, is_kit_file};
 use crate::diffs::{KitDiff, changed_between, default_base};
-use crate::discover::{STUDIO, SuiteFiles, discover, test_files};
 use crate::disk::Disk;
 use crate::error::Error;
-use crate::git::{Git, toplevel};
 use crate::hold::{HoldError, UNREADABLE_EXIT, read_hold};
-use crate::holdreport::{hold_report, suite_reach};
+use crate::holdreport::hold_report;
 use crate::kitmap::KitChange;
 use crate::numerics::read_numerics;
 use crate::patterns::Patterns;
-use crate::py::path::{join, normpath};
-use crate::py::text::{decode, splitlines};
+use crate::py::path::normpath;
 use crate::report::{dash_lines, full_lines, numerics_lines, proof_lines, report_lines, rust_lines};
 use crate::tree::Tree;
 
@@ -33,7 +31,7 @@ pub const EXIT_USAGE: i32 = 2;
 /// How many characters of the merge-base's sha label the reminders.
 const SHORT_SHA: usize = 8;
 /// The prefix of the tool's own error line.
-const ERROR_PREFIX: &str = "which_suites: error: ";
+pub const ERROR_PREFIX: &str = "which_suites: error: ";
 /// What separates a `--reach` line's names.
 pub const REACH_SEPARATOR: &str = "\t";
 
@@ -76,66 +74,21 @@ fn run_parsed(place: &Place<'_>, parsed: &cli::Args) -> Result<(Vec<String>, i32
     }
 }
 
-/// The test files on disk, read as run_suites.py reads them.
-struct RepoFiles<'a> {
-    repo: &'a str,
-}
-
-impl SuiteFiles for RepoFiles<'_> {
-    fn read(&self, path: &str) -> Result<String, Error> {
-        let full = join(self.repo, path);
-        fs::read(&full)
-            .map(|bytes| decode(&bytes))
-            .map_err(|source| Error::Io { what: full, source })
-    }
-
-    fn exists(&self, path: &str) -> bool {
-        Path::new(&join(self.repo, path)).exists()
-    }
-}
-
-/// The repo a run reads: its root, git, and its files (tracked, and untracked but not ignored).
-struct Repo {
-    path: std::path::PathBuf,
-    root: String,
-    git: Git,
-    files: Vec<String>,
-}
-
-impl Repo {
-    fn at(place: &Place<'_>) -> Result<Self, Error> {
-        let path = toplevel(place.cwd)?;
-        let root = path.to_string_lossy().into_owned();
-        let git = Git::new(&path);
-        let listed = git.run(&["ls-files", "--cached", "--others", "--exclude-standard"])?;
-        let files = splitlines(&listed.stdout).into_iter().map(str::to_owned).collect();
-        Ok(Self { path, root, git, files })
-    }
-
-    /// The suites, as run_suites.py discovers them.
-    fn suites(&self, p: &Patterns) -> Result<Vec<(String, String)>, Error> {
-        let studio = self.git.checked(&["ls-files", "--", STUDIO])?;
-        discover(p, &test_files(&splitlines(&studio)), &RepoFiles { repo: &self.root })
-    }
-}
-
 /// For `--reach`: one line per named suite that discovery finds, in discovery order, holding its name and then each
 /// suite its closure reaches (whose own script it reads), sorted, joined by REACH_SEPARATOR. run_suites.py reads it
 /// to refuse a run that reaches a held suite.
 fn reach_lines(place: &Place<'_>, names: &[String]) -> Result<Vec<String>, Error> {
-    let repo = Repo::at(place)?;
+    let repo = Repo::open(place.cwd)?;
     let p = Patterns::new()?;
-    let disk = Disk::new(&repo.root);
-    let tree = Tree::new(&disk, &repo.files);
     let suites = repo.suites(&p)?;
     let wanted: BTreeSet<String> = names.iter().cloned().collect();
-    let reach = suite_reach(&tree, &p, &suites, &wanted);
+    let reached = reach(&repo, &p, &suites, &wanted);
     Ok(suites
         .iter()
-        .filter_map(|(name, _)| reach.get(name).map(|reached| (name, reached)))
-        .map(|(name, reached)| {
+        .filter_map(|(name, _)| reached.get(name).map(|theirs| (name, theirs)))
+        .map(|(name, theirs)| {
             std::iter::once(name.as_str())
-                .chain(reached.iter().map(String::as_str))
+                .chain(theirs.iter().map(String::as_str))
                 .collect::<Vec<_>>()
                 .join(REACH_SEPARATOR)
         })
@@ -144,7 +97,7 @@ fn reach_lines(place: &Place<'_>, names: &[String]) -> Result<Vec<String>, Error
 
 /// The lines to print and the exit code.
 fn answer(place: &Place<'_>, base_arg: Option<&str>, files: Option<&[String]>) -> Result<(Vec<String>, i32), Error> {
-    let repo = Repo::at(place)?;
+    let repo = Repo::open(place.cwd)?;
     let (repo_path, git, tree_files) = (&repo.path, &repo.git, &repo.files);
     let p = Patterns::new()?;
     let disk = Disk::new(&repo.root);

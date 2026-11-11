@@ -13,11 +13,11 @@ use std::time::Instant;
 
 use common::machine_lock::{LOCK_HELD_ENV, Pool};
 
-use crate::discover::Suite;
 use crate::outcome::{Outcome, Verdict, judge};
 use crate::patterns::Patterns;
 use crate::printer::Printer;
 use crate::procs::{Processes, SuiteRun};
+use crate::select::Suite;
 
 /// The verdict line of a suite whose slot couldn't be taken.
 const SLOT_FAILED: &str = "the machine slot couldn't be taken: ";

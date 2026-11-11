@@ -5,7 +5,7 @@ use crate::consts::{BUNDLE_RUNNER, PY_EXT, SH_EXT};
 use crate::error::Error;
 use crate::patterns::Patterns;
 use crate::py::re::{findall0, findall1, group, sub_first};
-use crate::py::text::{rstrip, split_whitespace, splitlines};
+use crate::py::text::{rstrip, split_whitespace, splitlines, strip};
 
 /// The folder suites live under (`STUDIO`, studio/gates/run_suites.py:69).
 pub const STUDIO: &str = "studio";
@@ -14,7 +14,7 @@ const TESTS_SEGMENT: &str = "tests";
 /// A suite's file extensions (`SUITE_EXTS`, studio/gates/run_suites.py:71).
 const SUITE_EXTS: [&str; 3] = [".luau", ".sh", ".py"];
 /// The header's length in lines (`HEADER_LINES`, studio/gates/run_suites.py:72).
-const HEADER_LINES: usize = 60;
+pub const HEADER_LINES: usize = 60;
 /// What joins commands in a suite's command line.
 const AND_THEN: &str = "&&";
 /// A header line's continuation mark.
@@ -35,7 +35,7 @@ pub fn test_files(listed: &[&str]) -> Vec<String> {
         .filter(|p| SUITE_EXTS.iter().any(|e| p.ends_with(e)))
         .filter(|p| {
             let segments: Vec<&str> = p.split('/').collect();
-            segments[..segments.len() - 1].contains(&TESTS_SEGMENT)
+            segments[..segments.len().saturating_sub(1)].contains(&TESTS_SEGMENT)
         })
         .map(|p| (*p).to_owned())
         .collect()
@@ -75,6 +75,19 @@ pub fn header_command(p: &Patterns, path: &str, text: &str) -> Option<String> {
         return Some(split_whitespace(&parts.join(" ")).join(" "));
     }
     None
+}
+
+/// `(line number, text)` of the lines past [`HEADER_LINES`] that match the header command pattern, a placeholder
+/// usage line aside (run_suites.py `late_commands`): run_suites would not see such a command, so the file would
+/// silently not run.
+pub fn late_commands(p: &Patterns, path: &str, text: &str) -> Vec<(usize, String)> {
+    splitlines(text)
+        .into_iter()
+        .enumerate()
+        .skip(HEADER_LINES)
+        .filter(|(_, line)| command_match(p, path, line).is_some_and(|cmd| !p.placeholder.is_match(cmd)))
+        .map(|(i, line)| (i + 1, strip(line).to_owned()))
+        .collect()
 }
 
 /// A suite's name: the path under studio/ of the script its command runs last (`suite_name`).
@@ -130,4 +143,89 @@ pub fn discover(p: &Patterns, files: &[String], reader: &dyn SuiteFiles) -> Resu
         suites.push((suite_name(p, cmd), cmd.clone()));
     }
     Ok(suites)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    struct Files(BTreeMap<&'static str, &'static str>);
+
+    impl SuiteFiles for Files {
+        fn read(&self, path: &str) -> Result<String, Error> {
+            self.0.get(path).map(|t| (*t).to_owned()).ok_or_else(|| Error::Io {
+                what: path.to_owned(),
+                source: std::io::ErrorKind::NotFound.into(),
+            })
+        }
+        fn exists(&self, path: &str) -> bool {
+            self.0.contains_key(path)
+        }
+    }
+
+    #[test]
+    fn discovers_names_commands_and_wrapped_tests() {
+        let p = Patterns::new().unwrap();
+        let files = Files(BTreeMap::from([
+            ("studio/a/tests/one.luau", "-- luau studio/a/tests/one.luau\n"),
+            ("studio/a/tests/two.luau", "-- luau studio/a/tests/two.luau\n"),
+            (
+                "studio/a/tests/run.sh",
+                "# sh studio/a/tests/run.sh [args]\nluau studio/a/tests/two.luau\n",
+            ),
+            (
+                "studio/a/tests/b.py",
+                "\"\"\"x\n    python3 studio/gates/luau_bundle.py studio/a/tests/one.luau \\\n      kit\n\"\"\"\n",
+            ),
+            ("studio/a/tests/usage.py", "# python3 studio/a/tests/usage.py <test>\n"),
+        ]));
+        let listed: Vec<&str> = files.0.keys().copied().collect();
+        let found = discover(&p, &test_files(&listed), &files).unwrap();
+        let pairs: Vec<(&str, &str)> = found.iter().map(|(n, c)| (n.as_str(), c.as_str())).collect();
+        assert_eq!(
+            pairs,
+            [
+                (
+                    "a/tests/one.luau",
+                    "python3 studio/gates/luau_bundle.py studio/a/tests/one.luau kit"
+                ),
+                ("a/tests/one.luau", "luau studio/a/tests/one.luau"),
+                ("a/tests/run.sh", "sh studio/a/tests/run.sh"),
+            ]
+        );
+    }
+
+    #[test]
+    fn late_commands_are_found_past_the_header() {
+        let p = Patterns::new().unwrap();
+        let mut text = "\n".repeat(HEADER_LINES);
+        text.push_str("-- luau studio/x/tests/late.luau  \n-- luau studio/x/tests/<test>\n");
+        assert_eq!(
+            late_commands(&p, "studio/x/tests/late.luau", &text),
+            [(HEADER_LINES + 1, "-- luau studio/x/tests/late.luau".to_owned())]
+        );
+        let held = format!(
+            "-- luau studio/x/tests/held.luau\n{}",
+            "-- filler\n".repeat(HEADER_LINES)
+        );
+        assert!(late_commands(&p, "studio/x/tests/held.luau", &held).is_empty());
+        let usage = format!(
+            "{}    python3 studio/x/tests/usage.py <test>\n",
+            "-- filler\n".repeat(HEADER_LINES)
+        );
+        assert!(late_commands(&p, "studio/x/tests/usage.py", &usage).is_empty());
+    }
+
+    #[test]
+    fn test_files_need_a_tests_folder() {
+        let listed = [
+            "studio/a/tests/x.luau",
+            "studio/a/x.luau",
+            "studio/tests.luau",
+            "studio/a/tests/x.json",
+        ];
+        assert_eq!(test_files(&listed), ["studio/a/tests/x.luau"]);
+    }
 }

@@ -7,15 +7,16 @@ use std::io::{self, Write};
 use std::path::Path;
 
 use common::machine_lock::Pool;
+use whichsuites::consts::{FULL_SUITE_FILES, KIT_FILES};
 
 use crate::batch::{budget, plan, weight};
-use crate::closure::{ClosureSource, Manifest};
-use crate::discover::Suite;
+use crate::closure::Closures;
 use crate::hooks::{Modes, SuiteKey};
 use crate::key::{KeyContext, Keyed};
 use crate::patterns::Patterns;
 use crate::record::{Results, Times};
 use crate::repo;
+use crate::select::Suite;
 
 /// Starts this tool's warnings on stderr.
 const WARN_PREFIX: &str = "run_suites: ";
@@ -44,58 +45,38 @@ pub fn stores(root: &Path) -> (Option<Results>, Option<Times>) {
     }
 }
 
-/// Each suite's key whenever there is a manifest (the times file shows keys with the cache off too, which the replay
-/// compares); `None` for a suite with no fresh closure. Warns once for a missing manifest when the modes need keys,
-/// and once for the suites without a fresh closure.
-pub fn keys(root: &Path, suites: &[Suite], manifest: &Result<Manifest, String>, modes: Modes) -> Vec<Option<SuiteKey>> {
+/// Each suite's key, when the modes need keys or `logged` (the times file shows keys with the cache off too, which the
+/// replay compares); all `None` otherwise, so a plain run walks nothing. The closures are walked here, in-process, for
+/// these suites only. Warns once, and runs every suite uncached, when the walk or the key's shared part fails.
+pub fn keys(root: &Path, suites: &[Suite], patterns: &Patterns, modes: Modes, logged: bool) -> Vec<Option<SuiteKey>> {
     let none = || suites.iter().map(|_| None).collect();
-    let needed = modes.cache || modes.known_red;
-    let source = match manifest {
-        Ok(source) => source,
-        Err(why) => {
-            if needed {
-                warn(&format!("every suite runs uncached: {why}"));
-            }
-            return none();
-        }
-    };
-    let context = match KeyContext::new(root, source.infra(), source.kit_files()) {
-        Ok(context) => context,
+    if !(modes.cache || modes.known_red || logged) {
+        return none();
+    }
+    let walked = Closures::walk(root, patterns, suites).and_then(|c| Ok((c, KeyContext::new(root)?)));
+    let (closures, context) = match walked {
+        Ok(found) => found,
         Err(error) => {
             warn(&format!("every suite runs uncached: {error}"));
             return none();
         }
     };
-    let mut stale = Vec::new();
-    let keys = suites
+    suites
         .iter()
         .map(|suite| {
-            let closure = match source.closure(suite) {
-                Ok(closure) => closure,
-                Err(why) => {
-                    stale.push(why);
-                    return None;
-                }
-            };
-            let keyed = match context.key(suite, &closure) {
+            let closure = closures.get(suite)?;
+            let keyed = match context.key(suite, closure) {
                 Ok(keyed) => keyed,
                 Err(error) => Keyed::Uncacheable(error.to_string()),
             };
             let mut files: BTreeSet<String> = closure.files.clone();
-            files.extend(source.infra().iter().cloned());
+            files.extend(FULL_SUITE_FILES.iter().map(|f| (*f).to_owned()));
             if closure.takes_kit {
-                files.extend(source.kit_files().iter().cloned());
+                files.extend(KIT_FILES.iter().map(|f| (*f).to_owned()));
             }
             Some(SuiteKey { keyed, files })
         })
-        .collect();
-    if let Some(first) = stale.first() {
-        warn(&format!(
-            "{} suites run uncached, their closure stale or unknown (first: {first})",
-            stale.len()
-        ));
-    }
-    keys
+        .collect()
 }
 
 /// The work items: light suites batched on one slot by their last measured seconds and the pool's free slots now
@@ -111,7 +92,7 @@ pub fn items(suites: &[Suite], times: Option<&Times>, patterns: &Patterns, pool:
                     None
                 }
             });
-            weight(measured, patterns.plain_luau.is_match(&suite.cmd))
+            weight(measured, patterns.which.plain_luau.is_match(&suite.cmd))
         })
         .collect();
     let free = match pool.probe_held() {

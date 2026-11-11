@@ -3,16 +3,12 @@
 //! `MOONLIGHT_POOL_FILE`, so no machine lock file is touched.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use common::machine_lock::{FULL_SUITE_HELD_ENV, LOCK_HELD_ENV};
 use suites::app::POOL_FILE_ENV;
-use suites::app::tree_listing;
-use suites::closure::{Closure, Manifest};
-use suites::discover::Suite;
 
 const BIN: &str = env!("CARGO_BIN_EXE_run_suites");
 const PASS: &str = "x/tests/a_pass.sh";
@@ -27,13 +23,6 @@ struct Repo {
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git").args(args).current_dir(dir).output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-}
-
-fn suite(name: &str) -> Suite {
-    Suite {
-        name: name.to_owned(),
-        cmd: format!("sh studio/{name}"),
-    }
 }
 
 impl Repo {
@@ -66,24 +55,6 @@ impl Repo {
         git(&dir, &["add", "."]);
         git(&dir, &["commit", "-q", "-m", "suites"]);
         Self { dir, out }
-    }
-
-    fn manifest(&self) -> PathBuf {
-        let suites = [PASS, FAIL, CLOCK]
-            .iter()
-            .map(|n| {
-                let closure = Closure {
-                    files: BTreeSet::from([format!("studio/{n}")]),
-                    ..Closure::default()
-                };
-                (suite(n), closure)
-            })
-            .collect();
-        let listing = tree_listing(&self.dir).unwrap();
-        let m = Manifest::build(&self.dir, &listing, Vec::new(), Vec::new(), suites).unwrap();
-        let path = self.out.join("closures.txt");
-        fs::write(&path, m.render()).unwrap();
-        path
     }
 
     fn run(&self, args: &[&str], log: &str) -> (Output, String) {
@@ -128,9 +99,7 @@ fn sources(times: &str) -> Vec<String> {
 #[test]
 fn warm_runs_replay_the_cold_lines() {
     let repo = Repo::new("warm");
-    let m = repo.manifest();
-    let m = m.to_str().unwrap();
-    let args = ["--only", "x/tests/", "--cache", "--closures", m];
+    let args = ["--only", "x/tests/", "--cache"];
     let (cold, times) = repo.run(&args, "cold.log");
     assert_eq!(
         stdout(&cold),
@@ -153,10 +122,7 @@ fn warm_runs_replay_the_cold_lines() {
         status.contains("step 3 of 3") && status.ends_with("done exit 1\n"),
         "{status}"
     );
-    let (fresh, times) = repo.run(
-        &["--only", "x/tests/", "--cache", "--no-cache", "--closures", m],
-        "fresh.log",
-    );
+    let (fresh, times) = repo.run(&["--only", "x/tests/", "--cache", "--no-cache"], "fresh.log");
     assert_eq!(stdout(&fresh), stdout(&cold));
     assert!(sources(&times).iter().all(|s| s.ends_with(" run")));
 }
@@ -164,16 +130,14 @@ fn warm_runs_replay_the_cold_lines() {
 #[test]
 fn a_changed_closure_file_is_a_miss() {
     let repo = Repo::new("miss");
-    let m = repo.manifest();
-    let args = ["--only", "a_pass", "--cache", "--closures", m.to_str().unwrap()];
+    let args = ["--only", "a_pass", "--cache"];
     repo.run(&args, "one.log");
     fs::write(
         repo.dir.join("studio/x/tests/a_pass.sh"),
         "# sh studio/x/tests/a_pass.sh\necho ok 2\n",
     )
     .unwrap();
-    let m = repo.manifest();
-    let args = ["--only", "a_pass", "--cache", "--closures", m.to_str().unwrap()];
+    let args = ["--only", "a_pass", "--cache"];
     let (out, times) = repo.run(&args, "two.log");
     assert_eq!(stdout(&out), "PASS x/tests/a_pass.sh (ok 2)\nDONE 1 passed, 0 failed\n");
     assert_eq!(sources(&times), [format!("{PASS} run")]);
@@ -182,11 +146,9 @@ fn a_changed_closure_file_is_a_miss() {
 #[test]
 fn a_fail_stored_on_main_is_a_known_red() {
     let repo = Repo::new("red");
-    let m = repo.manifest();
-    let m = m.to_str().unwrap();
-    repo.run(&["--only", "b_fail", "--cache", "--closures", m], "main.log");
+    repo.run(&["--only", "b_fail", "--cache"], "main.log");
     git(&repo.dir, &["checkout", "-q", "-b", "topic"]);
-    let (out, _) = repo.run(&["--only", "b_fail", "--known-red", "--closures", m], "topic.log");
+    let (out, _) = repo.run(&["--only", "b_fail", "--known-red"], "topic.log");
     let sha = String::from_utf8(
         Command::new("git")
             .args(["rev-parse", "--short=9", "main"])
@@ -204,7 +166,7 @@ fn a_fail_stored_on_main_is_a_known_red() {
         )
     );
     assert_eq!(out.status.code(), Some(0));
-    let (plain, _) = repo.run(&["--only", "b_fail", "--closures", m], "plain.log");
+    let (plain, _) = repo.run(&["--only", "b_fail"], "plain.log");
     assert_eq!(
         stdout(&plain),
         "FAIL x/tests/b_fail.sh (exit 1)\n     FAIL b\nDONE 0 passed, 1 failed\n"

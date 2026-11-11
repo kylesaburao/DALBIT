@@ -14,8 +14,8 @@ pub enum Error {
     Io(String, io::Error),
     /// A regular expression constant didn't compile (a bug in a constant).
     Pattern(regex::Error),
-    /// The closure manifest is unreadable or stale: why.
-    Manifest(String),
+    /// The whichsuites crate's discovery or walk failed.
+    Which(whichsuites::error::Error),
     /// The result cache failed: why.
     Cache(String),
 }
@@ -34,7 +34,7 @@ impl fmt::Display for Error {
             Self::Git(cmd, why) => write!(f, "{cmd} failed: {why}"),
             Self::Io(what, error) => write!(f, "{what}: {error}"),
             Self::Pattern(error) => write!(f, "a pattern didn't compile: {error}"),
-            Self::Manifest(why) => write!(f, "closure manifest: {why}"),
+            Self::Which(error) => write!(f, "{error}"),
             Self::Cache(why) => write!(f, "result cache: {why}"),
         }
     }
@@ -51,5 +51,11 @@ impl From<regex::Error> for Error {
 impl From<cache::CacheError> for Error {
     fn from(error: cache::CacheError) -> Self {
         Self::Cache(error.to_string())
+    }
+}
+
+impl From<whichsuites::error::Error> for Error {
+    fn from(error: whichsuites::error::Error) -> Self {
+        Self::Which(error)
     }
 }

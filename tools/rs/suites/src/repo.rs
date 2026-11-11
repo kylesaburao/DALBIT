@@ -1,4 +1,4 @@
-//! The repo on disk: its root, git's file list and state, and file reads as Python's text mode gives them.
+//! The repo on disk: its root, and git's file list and state.
 //!
 //! The Python finds the repo from its own path (`REPO`, two folders above studio/gates); a binary has no such path, so
 //! this tool's repo is the git top folder of the folder it is run in.
@@ -7,10 +7,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use crate::consts::STUDIO;
-use crate::discover::SuiteFiles;
+use whichsuites::discover::STUDIO;
+
 use crate::error::Error;
-use crate::py::text::decode;
 
 /// The git program.
 const GIT: &str = "git";
@@ -99,31 +98,4 @@ pub fn dirty_paths(root: &Path) -> Result<BTreeSet<String>, Error> {
         .filter_map(|line| line.get(PORCELAIN_PATH_AT..))
         .map(|path| path.rsplit(RENAME_ARROW).next().unwrap_or(path).to_owned())
         .collect())
-}
-
-/// Reads files under the repo root as Python's text mode does (UTF-8 with replacement, universal newlines).
-#[derive(Debug)]
-pub struct Disk {
-    root: PathBuf,
-}
-
-impl Disk {
-    /// Reads under `root`.
-    pub fn new(root: &Path) -> Self {
-        Self {
-            root: root.to_path_buf(),
-        }
-    }
-}
-
-impl SuiteFiles for Disk {
-    fn read(&self, path: &str) -> Result<String, Error> {
-        std::fs::read(self.root.join(path))
-            .map(|bytes| decode(&bytes))
-            .map_err(|e| Error::Read(path.to_owned(), e.to_string()))
-    }
-
-    fn exists(&self, path: &str) -> bool {
-        self.root.join(path).exists()
-    }
 }

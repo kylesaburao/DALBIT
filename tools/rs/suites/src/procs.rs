@@ -16,10 +16,11 @@ use std::sync::{Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use whichsuites::py::text::{decode, rstrip, splitlines};
+
 use crate::consts::{
     SHELL, SHELL_COMMAND, STATUS_EXIT, STATUS_NOT_STARTED, STATUS_TIMED_OUT, STOP_GRACE, STOP_POLL, SUITE_TIMEOUT_S,
 };
-use crate::py::text::{decode, rstrip, splitlines};
 use crate::template::fill;
 
 /// The program that sends signals.

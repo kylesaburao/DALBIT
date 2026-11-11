@@ -9,8 +9,8 @@
 //! 4. the suite's name and command;
 //! 5. its closure ([`crate::closure::closure_digest`]): every file it reads, transitively, by content, and each
 //!    folder it reads by name, by listing and content;
-//! 6. the shared test infrastructure (which_suites.py `FULL_SUITE_FILES`), by content;
-//! 7. Kit's files when it takes Kit;
+//! 6. the shared test infrastructure (whichsuites' `FULL_SUITE_FILES`), by content;
+//! 7. Kit's files (whichsuites' `KIT_FILES`) when it takes Kit;
 //! 8. each `git:<ref>:<path>` source in its command, by the blob the ref resolves to now;
 //! 9. for a suite run through luau_bundle.py, which clones all of studio/: the ignored files under studio/ (not in the
 //!    walk's tree), by path and content, but the OS's and Python's own caches ([`IGNORED_NOT_READ`]);
@@ -24,14 +24,14 @@ use std::process::{Command, Stdio};
 use std::sync::{Mutex, PoisonError};
 
 use cache::{Fingerprint, FingerprintBuilder};
+use whichsuites::consts::{BUNDLE_RUNNER, FULL_SUITE_FILES, KIT_FILES};
 
 use crate::closure::{Closure, FileHashes, add_file, closure_digest};
-use crate::consts::BUNDLE_RUNNER;
-use crate::discover::Suite;
 use crate::error::Error;
 use crate::hold::{HOLD_FILE, HOLD_FILE_ENV};
 use crate::repo;
 use crate::scan::{Marks, Scanner, scanned};
+use crate::select::Suite;
 
 /// This tool's code hash (`build.rs`).
 pub const CODE_HASH: &str = env!("CODE_HASH");
@@ -95,8 +95,6 @@ pub struct KeyContext {
     root: std::path::PathBuf,
     files: FileHashes,
     base: Fingerprint,
-    infra: Vec<String>,
-    kit_files: Vec<String>,
     scanner: Scanner,
     marks: Mutex<BTreeMap<String, Marks>>,
     ignored: Mutex<Option<Fingerprint>>,
@@ -139,12 +137,11 @@ pub fn tools_fingerprint() -> Result<Fingerprint, Error> {
 }
 
 impl KeyContext {
-    /// The shared part of every key for the repo at `root`, with the infrastructure and Kit files a closure source
-    /// names.
+    /// The shared part of every key for the repo at `root`.
     ///
     /// # Errors
     /// When an interpreter can't be read, or a pattern doesn't compile.
-    pub fn new(root: &Path, infra: &[String], kit_files: &[String]) -> Result<Self, Error> {
+    pub fn new(root: &Path) -> Result<Self, Error> {
         let mut b = FingerprintBuilder::new(KEY_DOMAIN)
             .str(CODE_HASH)
             .fingerprint(&tools_fingerprint()?);
@@ -157,8 +154,6 @@ impl KeyContext {
             root: root.to_path_buf(),
             files: FileHashes::new(root),
             base: b.finish(),
-            infra: infra.to_vec(),
-            kit_files: kit_files.to_vec(),
             scanner: Scanner::new()?,
             marks: Mutex::new(BTreeMap::new()),
             ignored: Mutex::new(None),
@@ -184,7 +179,7 @@ impl KeyContext {
         let files: Vec<(&str, Marks)> = closure
             .files
             .iter()
-            .filter(|f| scanned(f) && !self.infra.contains(f))
+            .filter(|f| scanned(f) && !FULL_SUITE_FILES.contains(&f.as_str()))
             .map(|f| (f.as_str(), self.marks(f)))
             .collect();
         let deep = closure.folders.iter().any(|(_, deep)| *deep);
@@ -243,11 +238,11 @@ impl KeyContext {
             .str(&suite.name)
             .str(&suite.cmd)
             .fingerprint(&closure_digest(&self.files, closure)?);
-        for path in &self.infra {
+        for path in FULL_SUITE_FILES {
             b = add_file(b, &self.files, path)?;
         }
         if closure.takes_kit {
-            for path in &self.kit_files {
+            for path in KIT_FILES {
                 b = add_file(b, &self.files, path)?;
             }
         }

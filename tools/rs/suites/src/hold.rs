@@ -14,11 +14,11 @@ use serde_json::Value;
 
 use crate::template::fill;
 
-/// The hold file, beside machine_lock.py's lock files (`HOLD_FILE`).
+/// The hold file, beside machine_lock.py's lock files (`HOLD_FILE`, studio/gates/hold.py:43).
 pub const HOLD_FILE: &str = "/private/tmp/moonlight-hold.json";
-/// Overrides [`HOLD_FILE`]'s path, so a test never touches the real one (`HOLD_FILE_ENV`).
+/// Overrides [`HOLD_FILE`]'s path, so a test never touches the real one (`HOLD_FILE_ENV`, studio/gates/hold.py:44).
 pub const HOLD_FILE_ENV: &str = "MOONLIGHT_HOLD_FILE";
-/// The file's keys (`KEY_*`).
+/// The file's keys (`KEY_*`, studio/gates/hold.py:46 to 51).
 pub const KEY_SUITES: &str = "suites";
 /// Who set it.
 pub const KEY_USER: &str = "user";
@@ -30,37 +30,37 @@ pub const KEY_REASON: &str = "reason";
 pub const KEY_SINCE: &str = "since";
 /// The regeneration's tag, or null.
 pub const KEY_REGEN: &str = "regen";
-/// The keys holding text (`TEXT_KEYS`).
+/// The keys holding text (`TEXT_KEYS`, studio/gates/hold.py:52).
 const TEXT_KEYS: [&str; 4] = [KEY_USER, KEY_WHERE, KEY_REASON, KEY_SINCE];
-/// run_suites exits with this when the hold refuses it (`HOLD_EXIT`).
+/// run_suites exits with this when the hold refuses it (`HOLD_EXIT`, studio/gates/hold.py:55).
 pub const HOLD_EXIT: i32 = 3;
-/// Joins suite names and reaches (`SUITE_SEPARATOR`).
+/// Joins suite names and reaches (`SUITE_SEPARATOR`, studio/gates/hold.py:57).
 const SUITE_SEPARATOR: &str = ", ";
-/// A hold of no suite, in its summary (`NO_SUITES`).
+/// A hold of no suite, in its summary (`NO_SUITES`, studio/gates/hold.py:58).
 const NO_SUITES: &str = "no suites";
-/// A hold with no reason, in its summary (`NO_REASON`).
+/// A hold with no reason, in its summary (`NO_REASON`, studio/gates/hold.py:59).
 const NO_REASON: &str = "no reason given";
-/// The setter in a summary (`SETTER`).
+/// The setter in a summary (`SETTER`, studio/gates/hold.py:61).
 const SETTER: &str = "{user} in {where}";
-/// A hold's summary (`SUMMARY`).
+/// A hold's summary (`SUMMARY`, studio/gates/hold.py:62).
 const SUMMARY: &str = "{suites} ({setter}, {reason})";
-/// The line of a hold file that can't be read (`UNREADABLE`).
+/// The line of a hold file that can't be read (`UNREADABLE`, studio/gates/hold.py:64).
 pub const UNREADABLE: &str = "REFUSED by the hold: the hold file {path} can't be read: {why}";
-/// The line of a refused `--only` run (`REFUSED`).
+/// The line of a refused `--only` run (`REFUSED`, studio/gates/hold.py:65).
 pub const REFUSED: &str = "REFUSED by the hold: {reaches}; hold: {summary}";
-/// A selected suite that is held (`REACH_HELD`).
+/// A selected suite that is held (`REACH_HELD`, studio/gates/hold.py:66).
 const REACH_HELD: &str = "{held} is held";
-/// A selected suite reaching a held one (`REACH_VIA`).
+/// A selected suite reaching a held one (`REACH_VIA`, studio/gates/hold.py:67).
 const REACH_VIA: &str = "{via} reaches held {held}";
-/// The line of a refused full run (`FULL_REFUSED`).
+/// The line of a refused full run (`FULL_REFUSED`, studio/gates/hold.py:68).
 pub const FULL_REFUSED: &str = "REFUSED by the hold: a full run runs every held suite; hold: {summary}";
-/// This tool's line for an `--only` run under a hold of suites when it has no closure to check reach with (the
-/// Python always has one: it walks the tree).
-pub const NO_CLOSURE_REFUSED: &str =
-    "REFUSED by the hold: no closure manifest to check what the run reaches ({why}); hold: {summary}";
-/// Python's message for a value that isn't a JSON object.
+/// The line of an `--only` run under a hold of suites whose closures the walk couldn't give (`REACH_FAILED`,
+/// studio/gates/run_suites.py:102): the Python runs `which_suites --reach`, this tool the same walk in-process, so
+/// `code` is which_suites' exit on an error and `why` its error line.
+pub const REACH_FAILED: &str = "REFUSED by the hold: which_suites --reach failed (exit {code}): {why}";
+/// Python's message for a value that isn't a JSON object (studio/gates/hold.py:115).
 const NOT_OBJECT: &str = "not a JSON object";
-/// Python's messages for bad keys (`parse_hold`), each with the key's repr.
+/// Python's messages for bad keys (`parse_hold`, studio/gates/hold.py:118 to 126), each with the key's repr.
 const BAD_SUITES: &str = "{key} is not a list of suite names";
 const BAD_TEXT: &str = "{key} is missing or not text";
 const MISSING: &str = "{key} is missing";
@@ -228,7 +228,8 @@ fn reach_text(reach: &Reach) -> String {
 
 /// The one refusal line for a run of `selected` (`only`: an `--only` run), or `None` to run (`hold_refusal`). A hold
 /// of no suite refuses nothing; else a full run is refused, and an `--only` run when [`held_in`] finds a held suite.
-/// `reach` is called only then; its `Err` is why there is no closure, and refuses with [`NO_CLOSURE_REFUSED`].
+/// `reach` is called only then; its `Err` is the refusal line itself ([`REACH_FAILED`]'s, as the Python's
+/// `suite_reach` raises it).
 pub fn hold_refusal(
     hold: &Hold,
     only: bool,
@@ -244,7 +245,7 @@ pub fn hold_refusal(
     }
     let reach = match reach(selected) {
         Ok(reach) => reach,
-        Err(why) => return Some(fill(NO_CLOSURE_REFUSED, &[("why", &why), ("summary", &summary)])),
+        Err(line) => return Some(line),
     };
     let reaches = held_in(hold, selected, &reach);
     if reaches.is_empty() {

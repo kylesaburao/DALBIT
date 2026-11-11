@@ -1,12 +1,13 @@
 //! A suite's verdict and the lines it prints (run_suites.py `run_suite`), and the run's DONE line.
 
+use whichsuites::py::text::strip;
+
 use crate::consts::{
     DONE_KNOWN, DONE_LINE, FAIL_HEAD, FAIL_LABEL, INDENT, KNOWN, KNOWN_LABEL, KNOWN_PASSES, KNOWN_REASON, PASS_LINE,
     TAIL_LINES,
 };
 use crate::patterns::Patterns;
 use crate::procs::SuiteRun;
-use crate::py::text::strip;
 use crate::template::fill;
 
 /// A suite's verdict.
