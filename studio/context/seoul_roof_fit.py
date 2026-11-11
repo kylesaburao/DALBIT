@@ -45,8 +45,11 @@ API
         line's boxes; seoul_roof_checks' seat zones).
     terrace_of(tables, key) -> (its ends' points, floor z) or None; terrace_outline_of(tables, key) -> (its ledge's
         outline, floor z) or None: a tower's Terraces row (seoul_roof_checks' terrace region).
-    housed_ids(ctx, envelopes) -> frozenset of rig envelope Ids whose columns their towers house (the rig rules'
-        HOUSED columns, and each collecting beam that frames into one: frames_into).
+    housed_ranges(ctx, envelopes) -> {column Id: ((z0, z1), ...)}: each rig column its tower houses (a COLUMN
+        envelope every rule covering it HOUSED) and those rules' z ranges, clipped to the envelope (rules_for) and
+        merged; seoul_roof_checks leaves the column's rows out of its rig clearance over them.
+    housed_ids(ctx, envelopes) -> frozenset of rig envelope Ids whose columns their towers house (housed_ranges'
+        columns, and each collecting beam that frames into one: frames_into).
     frames_into(beam, column) -> whether a collecting beam's envelope has an end (along its yaw) in the column
         envelope's plan box.
 """
@@ -65,6 +68,7 @@ import seoul_stadium as stadium
 import seoul_stadium_dims as sdims
 
 Check = tuple[bool, str]
+Range = tuple[float, float]   # a z range, z0 to z1
 Box = tuple[Sequence[float], Sequence[float], float]   # (centre, size, yaw): rig_envelopes' C, S and Yaw
 INFO = True
 PRODUCTION, RIG, RINGS, FIXTURES = "Production", "Rig", "Rings", "Fixtures"
@@ -375,18 +379,39 @@ def frames_into(beam: dict[str, Any], column: dict[str, Any]) -> bool:
     return any(geom.point_in_polygon(box, (beam[E_C][0] + k * half[0], beam[E_C][1] + k * half[1])) for k in (-1, 1))
 
 
-def housed_ids(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> frozenset:
-    """The rig envelopes whose columns their towers house (seoul_towers_venue_checks.RIG_RULES, HOUSED over every
-    rule covering them): each such column (tower_of's tower's rules), and each collecting beam framing into one."""
+def merged(ranges: Sequence[Range]) -> tuple[Range, ...]:
+    """The z ranges joined where they meet or overlap, lowest first."""
+    out: list[Range] = []
+    for z0, z1 in sorted(ranges):
+        if len(out) > 0 and z0 <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], z1))
+        else:
+            out.append((z0, z1))
+    return tuple(out)
+
+
+def housed_ranges(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> dict[str, tuple[Range, ...]]:
+    """The rig columns their towers house (seoul_towers_venue_checks.RIG_RULES, HOUSED over every rule covering a
+    COLUMN envelope, tower_of's tower's rules) -> those rules' z ranges, clipped to the envelope and merged."""
     import seoul_towers as towers_mod   # lazily: the tower modules read the roof back
     import seoul_towers_venue_checks as venue
 
     records = towers_mod.tower_records(ctx)
-    housed = []
+    found: dict[str, list[Range]] = {}
     for e in (e for e in envelopes if e[E_ROLE] == venue.PR.ENVELOPE_COLUMN):
         rules = venue.rules_for(e, venue.tower_of(e[E_C][:2], records)["key"])
         if len(rules) > 0 and all(r.mode == venue.HOUSED for r, _, _ in rules):
-            housed.append(e)
+            found.setdefault(e[E_ID], []).extend((z0, z1) for _, z0, z1 in rules)
+    return {key: merged(ranges) for key, ranges in found.items()}
+
+
+def housed_ids(ctx: Any, envelopes: Sequence[dict[str, Any]]) -> frozenset:
+    """The rig envelopes whose columns their towers house (housed_ranges' columns), and each collecting beam framing
+    into one."""
+    import seoul_towers_venue_checks as venue   # lazily: the tower modules read the roof back
+
+    columns = housed_ranges(ctx, envelopes)
+    housed = [e for e in envelopes if e[E_ROLE] == venue.PR.ENVELOPE_COLUMN and e[E_ID] in columns]
     beams = [e for e in envelopes if e[E_ROLE] == venue.PR.ENVELOPE_BEAM and any(frames_into(e, c) for c in housed)]
     return frozenset(e[E_ID] for e in housed + beams)
 
