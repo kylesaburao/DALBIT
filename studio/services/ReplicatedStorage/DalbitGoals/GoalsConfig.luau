@@ -162,7 +162,7 @@ local GoalsConfig = {
 	},
 	FirstOrder = { F.Order, F.Meal, F.Toast, F.Buy, F.Shift, F.Eclipse },
 	First = {
-		[F.Order] = def("SIT AND ORDER", 1, { K.Order }),
+		[F.Order] = def("SIT AND ORDER", 1, { K.Order, K.Meal }), -- a meal also counts: the profile has no tablet-order hook yet
 		[F.Meal] = def("EAT A MEAL", 1, { K.Meal }),
 		[F.Toast] = def("RAISE A TOAST", 1, { K.Toast }),
 		[F.Buy] = def("BUY YOUR FIRST ITEM", 1, { K.Purchase }, { currency = N.Currency.Moon }),
