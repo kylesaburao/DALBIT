@@ -115,15 +115,36 @@ local function overlaps(a: MixPanelLayout.Rect, b: MixPanelLayout.Rect): boolean
 	return a.x < b.x + b.w - EPS and b.x < a.x + a.w - EPS and a.y < b.y + b.h - EPS and b.y < a.y + a.h - EPS
 end
 
-test("mode: tabs exactly under the width and height thresholds (item 129), whatever the kind", function()
-	local width, height = MixConfig.Input.TabsBelowWidth, MixConfig.Input.TabsBelowHeight
-	expect(width == 1200 and height == 640, "the thresholds are item 129's 1200 x 640")
+test("mode: tabs exactly under the derived width and the height floor, whatever the kind", function()
+	local width = MixPanelLayout.fullMinWidth(DISPLAY)
+	local height = MixConfig.Input.TabsBelowHeight
+	expect(
+		width == MixPanelConfig.Full.Width + 2 * DISPLAY.ScreenMargin + DISPLAY.ButtonSize + DISPLAY.ButtonGap,
+		"the width is the panel, both margins, the disc and its gap, all read from Kit.Display"
+	)
 	for _, kind in { InputKind.Mouse, InputKind.Touch, InputKind.Gamepad } do
-		expect(layout(width - 1, 900, kind).mode == Mode.Tabs, "one px under the width threshold is not tabs")
-		expect(layout(width, 900, kind).mode == Mode.Full, "at the width threshold it is the full panel")
-		expect(layout(1400, height - 1, kind).mode == Mode.Tabs, "one px under the height threshold is not tabs")
-		expect(layout(1400, height, kind).mode == Mode.Full, "at the height threshold it is the full panel")
+		expect(layout(width - 1, 900, kind).mode == Mode.Tabs, "one px under the derived width is not tabs")
+		expect(layout(width, 900, kind).mode == Mode.Full, "at the derived width it is the full panel")
+		expect(layout(1400, height - 1, kind).mode == Mode.Tabs, "one px under the height floor is not tabs")
+		expect(layout(1400, height, kind).mode == Mode.Full, "at the height floor it is the full panel")
 	end
+end)
+
+test("disc column: just above and just below the derived width nothing overlaps the DECKS disc column", function()
+	local width = MixPanelLayout.fullMinWidth(DISPLAY)
+	for _, w in { width - 1, width, width + 1 } do
+		local result = layout(w, 800, InputKind.Mouse)
+		local discX = w - DISPLAY.ScreenMargin - DISPLAY.ButtonSize
+		local right = result.panel.x + result.panel.w
+		for name, entry in result.elements do
+			expect(entry.rect.x + entry.rect.w <= discX + EPS, `{w}: {name} reaches into the disc column at x {discX}`)
+		end
+		if result.mode == Mode.Full then
+			expect(right + DISPLAY.ButtonGap <= discX + EPS, `{w}: the full panel is not a gap clear of the discs`)
+		end
+	end
+	expect(layout(width, 800, InputKind.Mouse).mode == Mode.Full, "the derived width is full")
+	expect(layout(width - 1, 800, InputKind.Mouse).mode == Mode.Tabs, "one under it is tabs")
 end)
 
 test(
