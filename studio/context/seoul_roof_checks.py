@@ -18,7 +18,8 @@ API (seoul_roof's module contract)
                      the tower edges' rows and their measured rib clearance from every other Roof row (WALL_FORKS'
                      fork_clearances(ctx));
                    Towers by seoul_roof_tower_rules: every row at least the slot (seoul_roof.slot_w), but the
-                     shoes, SKY GATE's tip beam and, a Roof row meeting a seat (seoul_roof_fit.seat_boxes: a spring's
+                     shoes, SKY GATE's tip beam, the kit's fin, pilaster and cap stone and, a Roof row meeting a
+                     seat (seoul_roof_fit.seat_boxes: a spring's
                      shoe and member end), a Towers row within two slot widths of that seat may touch, overlapping at
                      most JOINT_TOL; the light line, fills and housings keep LINE_REVEAL off the tip beam;
                    Production: the rings at least dims.RING_CLEAR, the exposed members' rows (s3's rig_envelopes
@@ -118,7 +119,7 @@ ID, CENTRE, SIZE, YAW = "Id", "C", "S", "Yaw"   # the rig tables' and b3's shoes
 
 # a peer row's class (Solid.tag)
 PEER_DRUM = "drum"
-TOWER_TAGS = (tr.PEER_TOWER, tr.PEER_SHOE, tr.PEER_BEARER)   # a Towers row's classes (seoul_roof_tower_rules)
+TOWER_TAGS = (tr.PEER_TOWER, tr.PEER_SHOE, tr.PEER_BEARER, tr.PEER_STONE)   # a Towers row's classes (seoul_roof_tower_rules)
 PEER_RIG, PEER_RING, PEER_HANGER, PEER_TRUSS, PEER_DROPPED, PEER_EXPOSED = (
     "rig", "ring", "hanger", "truss", "dropped", "exposed")
 EXEMPT = (PEER_TRUSS, PEER_DROPPED)

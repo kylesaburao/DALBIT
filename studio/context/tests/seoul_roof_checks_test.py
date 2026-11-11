@@ -106,6 +106,14 @@ def test_clearance():
           and tr.tower_tag(bearer_id, brace.BEARER_BEAM_ROLE) == tr.PEER_BEARER
           and tr.tower_tag(bearer_id, brace.BEARER_ROLE) == tr.PEER_TOWER and tr.tower_tag("", "") == tr.PEER_TOWER,
           "tower_tag tells a shoe's rows and the tip beam's from the tower's others (the bearer's plates and brace)")
+    stone_parts = sorted(tr.stone_components())
+    check(all(tr.tower_tag("", c) == tr.PEER_STONE for c in stone_parts) and len(stone_parts) == 3,
+          "tower_tag classes the kit's fin, pilaster and cap stone by their Meta components")
+    stone = box((50, 4.02, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_STONE)
+    check(passes(rc.clearance_lines([loose], [stone], V), tr.LBL_STONE)[0],
+          "a Roof row a hair off the kit's stone passes (the roof stops COPLANAR_SET off it)")
+    stone_in = box((50, 3, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_STONE)
+    check(not passes(rc.clearance_lines([loose], [stone_in], V), tr.LBL_STONE)[0], "a row 1 into the kit's stone fails")
     check(rc.grown_zones([(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)], 2.0) == [(-2.0, -2.0, -2.0, 3.0, 3.0, 3.0)],
           "grown_zones grows a zone on every side")
     glass_far = box((50, 7, 5), (4, 4, 4), owner="Towers", tag=tr.PEER_TOWER)
