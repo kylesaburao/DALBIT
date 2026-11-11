@@ -18,7 +18,10 @@ The composition (docs/detail-notes/60-towers/kit.md "Composition"):
 3. the ledges: at each course step (spec.LEDGE_Z; between the blocks a roof stone fills the gap instead), the kit's
    cap (STONE) on the lower course's top round the upper course: the massing's setback, which has no ledge parts and
    never projects past the lower face;
-4. the fins, one piece per course (spec.fin_pieces), each from its course's face out to the fin's outer line;
+4. the fins, one piece per course (spec.fin_pieces), each from its course's face out to the fin's outer line; the
+   drum-side fin cut to its trim (fin_trim: brief 60, "NEEDLE through the stadium roof": it stops at the stadium's
+   outer envelope, standing on the roof's top skin on a sloped foot, with a stub under the roof housing the portal
+   columns);
 5. the roof stones in the course gaps (spec.ROOF_STONE_Z), each round the Shape of the course standing on it (the
    massing's stone projects ROOF_STONE_PROJ past item 7's straight taper at the stone's top, which that course's face
    is nearer than the face under the stone, and the stone's inner side closes against it) and wrapping the fins whose
@@ -48,9 +51,18 @@ API
     build_form(bearing) -> Form: NEEDLE's form about the origin, turned for bearing (place_on_pad's builder)
     placed(ctx) -> (centre, bearing): place_on_pad's answer for NEEDLE
     joint_quad(ctx, form, centre, bearing) -> Quad: the collar's opening over the drum span
-    site(ctx, inputs=Inputs(), door=None) -> Site(centre, bearing, form, door, terrace, joint, cuts):
+    site(ctx, inputs=Inputs(), door=None) -> Site(centre, bearing, form, door, terrace, joint, cuts, trim):
         NEEDLE placed
-        with every world cut the skin and the spec read; add() and spec() share it
+        with every world cut the skin and the spec read, and trim() the drum-side fin's trim (fin_trim, worked out
+        once, on its first call outside a placement; None inside one, seoul_face_cuts.is_placing: the roof's inputs
+        are a placement, and they read this spec, so the trim it reads them through never runs there); add() and
+        spec() share it
+    fin_trim(ctx, form, bearing) -> seoul_towerkit_fin.Trim or None: what the drum-side fin keeps at the stadium
+        (seoul_towers_stadium, the keep-out): its foot (seoul_towers_stadium.foot over the fin's width and runs, to
+        Kit.Detail.COPLANAR_SET) on the roof's top skin, and its stub from the face to the drum's outer line
+        (strip_reach) up to the top of the portal columns it houses (seoul_towers_venue_checks.RIG_RULES' HOUSED ids for
+        NEEDLE, their rig envelopes) plus the kit's PILASTER_COVER; None when the roof's plan doesn't reach the fin.
+        It reads the roof's inputs, so the spec's proud stone reads it only when asked
     spec_of(site) -> TowerSpec
     base_spec(ctx) -> TowerSpec: NEEDLE's own (form, placement, proud stone, its own cuts); never calls an exporter,
         since the exporters read it (seoul_towerkit_face.tower_spec(..., cuts=False))
@@ -69,7 +81,9 @@ API
 """
 from __future__ import annotations
 
+import functools
 import importlib
+import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -77,6 +91,7 @@ from typing import Any, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_face_cuts as FC  # noqa: E402
 import seoul_tower_needle_plan as P  # noqa: E402
 import seoul_tower_needle_spec as S  # noqa: E402
 import seoul_towerkit_bracket as BR  # noqa: E402
@@ -92,6 +107,7 @@ import seoul_towerkit_skin as SKN  # noqa: E402
 import seoul_towerkit_spec as SP  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_terrace_ledge as TLG  # noqa: E402
+import seoul_towers_values as TV  # noqa: E402
 
 ORIGIN = (0.0, 0.0)            # build_form's centre: place_on_pad translates the form from there
 Cuts = Tuple[SP.Cut, ...]
@@ -124,6 +140,7 @@ class Site:
     terrace: TLG.TerraceDoor
     joint: Any                  # seoul_stadium_joint_block.Quad
     cuts: Cuts
+    trim: P.Trimmer = lambda: None   # the drum-side fin's trim (fin_trim; site()'s docstring line)
 
 
 @dataclass(frozen=True)
@@ -188,12 +205,50 @@ def site(ctx: Any, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -
     quad = joint_quad(ctx, fm, centre, bearing)
     fins = tuple(P.fin_cut(centre, bearing, k, p.z0, p.z1) for k in range(len(S.FIN_TOPS)) for p in S.fin_pieces(k))
     own = (P.terrace_cut(terrace, bearing, size.terrace_h), P.seal_cut(centre, bearing))
-    return Site(centre, bearing, fm, street, terrace, quad, fins + own + inputs.ties + inputs.shoes)
+    found = functools.lru_cache(maxsize=1)(lambda: fin_trim(ctx, fm, bearing))
+
+    def trim() -> Optional[FIN.Trim]:   # a placement reads the designed stone (seoul_face_cuts): no trim there
+        return None if FC.is_placing(ctx) else found()
+    return Site(centre, bearing, fm, street, terrace, quad, fins + own + inputs.ties + inputs.shoes, trim)
+
+
+def _housed_tops(ctx: Any) -> list[float]:
+    """The tops of the rig columns NEEDLE houses (seoul_towers_venue_checks.RIG_RULES' HOUSED ids), from their rig
+    envelopes."""
+    import seoul_production as SPD   # lazily: the rig reads the roof, which reads this spec
+    import seoul_towers_venue_checks as VC   # lazily: it loads the towers' section
+
+    ids = {i for rule in VC.RIG_RULES[S.TOWER_KEY] if rule.mode == VC.HOUSED for i in rule.ids or ()}
+    return [VC.envelope_block(e)[2] for e in SPD.rig_envelopes(ctx)
+            if e[VC.ENV_ROLE] == VC.PR.ENVELOPE_COLUMN and e[VC.ENV_ID] in ids]
+
+
+def fin_trim(ctx: Any, fm: F.Form, bearing: float) -> Optional[FIN.Trim]:
+    """The module docstring's fin_trim."""
+    import seoul_towers_stadium as STAD   # lazily: it reads the roof, which reads this spec
+
+    st = STAD.of(ctx)
+    n = S.fin_normal(S.FIN_DRUM, bearing)
+    across, half = (-n[1], n[0]), S.FIN_THICK / 2
+
+    def run(face: F.Face, z: float) -> float:
+        a, b = FIN.face_line(face, z)
+        return ((a[0] + b[0]) / 2 - origin[0]) * n[0] + ((a[1] + b[1]) / 2 - origin[1]) * n[1]
+
+    pieces = [(p, P.main_face(fm, p.i, n)) for p in S.fin_pieces(S.FIN_DRUM)]
+    a, b = FIN.face_line(pieces[0][1], pieces[0][0].z0)
+    origin = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    backs = [(run(face, z), proj) for p, face in pieces for z, proj in ((p.z0, p.proj0), (p.z1, p.proj1))]
+    foot = STAD.foot(st, origin, n, across, half, min(q for q, _ in backs), max(q + proj for q, proj in backs), TV.SET)
+    if len(foot) == 0:
+        return None
+    reach = STAD.strip_reach(st.drum, origin, n, across, half)
+    return FIN.Trim(origin, foot, math.inf if reach is None else reach, max(_housed_tops(ctx)) + KV.PILASTER_COVER)
 
 
 def spec_of(st: Site) -> SP.TowerSpec:
     return SP.TowerSpec(S.TOWER_KEY, st.form, (), S.PATTERN, (S.COLLAR_Z0, S.COLLAR_TOP),
-                        tuple(P.proud(st.centre, st.bearing)), st.cuts)
+                        tuple(P.proud(st.centre, st.bearing, st.trim)), st.cuts)
 
 
 def base_spec(ctx: Any) -> SP.TowerSpec:
@@ -257,12 +312,13 @@ def _ledges(sink: SK.Sink, fm: F.Form) -> None:
         CAP.cap(sink, fm.blocks[i].top.points, fm.blocks[i + 1].bottom.points, z, finish=KV.STONE)
 
 
-def _fins(sink: SK.Sink, fm: F.Form, bearing: float) -> Tuple[FinPiece, ...]:
+def _fins(sink: SK.Sink, fm: F.Form, bearing: float, trim: Optional[FIN.Trim]) -> Tuple[FinPiece, ...]:
     out = []
     for k in range(len(S.FIN_TOPS)):
         for p in S.fin_pieces(k):
             face = P.main_face(fm, p.i, S.fin_normal(k, bearing))
-            built = FIN.fin(sink, face, p.z0, p.z1, S.FIN_THICK, p.proj0, p.proj1)
+            built = FIN.fin(sink, face, p.z0, p.z1, S.FIN_THICK, p.proj0, p.proj1,
+                            trim if k == S.FIN_DRUM else None)
             out.append(FinPiece(k, p.z0, p.z1, face, built))
     return tuple(out)
 
@@ -305,7 +361,7 @@ def build(ctx: Any, sink: SK.Sink, *, inputs: Optional[Inputs] = None, door: Opt
     for z in S.ROOF_STONE_Z:
         BR.brackets(sink, piers[S.course_at(z, below=True)], z)
     _ledges(sink, fm)
-    fins = _fins(sink, fm, brg)
+    fins = _fins(sink, fm, brg, st.trim())
     eaves = _roof_stones(sink, fm, brg)
     eaves += _crown(sink, fm, centre, brg)
     collar = _collar(sink, st)
