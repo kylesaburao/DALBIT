@@ -14,3 +14,8 @@
 {"id":"b4:14","writer":"b4","seq":14,"t":"2026-11-11T22:39:11.635Z","task":"land:b4-62-checksh","kind":"start","owner":"b4","title":"brief62 land checkset (check.sh narrowing)","expect_s":1200,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":53288}
 {"id":"b4:15","writer":"b4","seq":15,"t":"2026-11-11T22:45:58.939Z","task":"land:b4-62-checksh","kind":"done","result":"pass","sha":"335e9ce55"}
 {"id":"b4:16","writer":"b4","seq":16,"t":"2026-11-11T22:47:42.709Z","task":"b4:gate-switch","kind":"step","stage":"delete-python","n":4,"total":4}
+{"id":"b4:17","writer":"b4","seq":17,"t":"2026-11-11T22:56:41.310Z","task":"land:b4-63-dashfix","kind":"start","owner":"b4","title":"brief63 dash sections fix ea50f7e5a","log":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b4n/land-dashfix/run.log","expect_s":1800,"cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":82543}
+{"id":"b4:18","writer":"b4","seq":18,"t":"2026-11-11T22:56:41.325Z","task":"b4:dash-sections","kind":"note","text":"taken over by the new b4; landing as land:b4-63-dashfix"}
+{"id":"b4:19","writer":"b4","seq":19,"t":"2026-11-11T22:56:41.341Z","task":"b4:gate-switch","kind":"note","text":"taken over by the new b4"}
+{"id":"b4:20","writer":"b4","seq":20,"t":"2026-11-11T22:56:41.357Z","task":"b4:kit-narrowing","kind":"note","text":"taken over by the new b4"}
+{"id":"b4:21","writer":"b4","seq":21,"t":"2026-11-11T22:56:41.372Z","task":"b4:run-suites-adapter","kind":"note","text":"taken over by the new b4"}
