@@ -1,0 +1,24 @@
+[package]
+name = "suites"
+version = "0.1.0"
+description = "Runs every offline suite by the command its header gives (a port of studio/gates/run_suites.py at byte parity), with batched slot takes and a per-suite result cache."
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "run_suites"
+path = "src/main.rs"
+
+[[bin]]
+name = "run_suites_parity"
+path = "src/bin/run_suites_parity.rs"
+
+[dependencies]
+cache = { path = "../cache" }
+common = { path = "../common" }
+regex.workspace = true
+serde_json.workspace = true
+signal-hook.workspace = true
+
+[lints]
+workspace = true
