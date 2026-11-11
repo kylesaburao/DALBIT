@@ -28,12 +28,18 @@ work, then stop; start nothing new.
   rounds unless asked, reports only at landings); mwait is the only wait; the fast gate and Kit-section which_suites
   are b4's (Rust); all new tooling is Rust.
 
-## Next session (not started)
+## Live work (items 143 to 148)
 
-- Item 140: the player DJ in ECLIPSE and HANMADANG, with lights that work through a mix. This is a design round with
-  the user and director-1 first. The user never ruled the stadium NPC-only (corrected in the brief).
-- Tool jobs slices 2 and 3 (g3.md).
-- The MixPanelLayout split (mb2.md).
+- **Bug-fix loop (item 143):** bug-review (Opus, read-only) sends confirmed bugs to g2; g2 fixes with failing-first
+  tests and lands by hand per BUILDER.md 3a. Log: docs/reviews/61-bug-loop.md (uncommitted until the loop ends).
+  Areas: the DJ, then the MOON panel and DalbitWork, then tool jobs slice 1.
+- **Venue DJ (items 140, 144, 146 to 148):** prep in docs/detail-notes/61/venue-dj-prep.md; the design round is done.
+  HANMADANG first, starting from main after director-1's towerfix2 regeneration and its MOONLIGHT turn (director-1
+  messages when). Then ECLIPSE. Build per prep section 7. The stadium NPC hold stays runtime-only; anything touching
+  SeoulShowPlan or numerics inputs goes to director-1 first.
+- **Smog (DECISIONS gd-1):** done; Kit 1032e2843 and MOONLIGHT's saved Lighting.Atmosphere.
+- Still open after the loop: tool jobs slices 2 and 3 (g3.md), the MixPanelLayout split (mb2.md), and the 667 x 375
+  DJ panel under the rail (a design call).
 
 ## Waiting on the user
 
