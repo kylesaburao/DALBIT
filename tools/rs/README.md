@@ -202,8 +202,9 @@ also ends the log on `DONE exit 125`. If mjob is killed, the OS frees its slot l
 Each stage of the status file is also a check-in (`mcheck::checkin` below; `runner::Config::checkin`): a start of the
 task `mjob:<job id>` (its pid and log; writer and owner `MCHECK_WRITER`, else `runner::CHECKIN_WRITER`, `mjob`), a step
 per stage (n of 5) and a done after the status's (`pass` on exit 0, else `fail`, with the job's sha when it resolved).
-The check runs with `MCHECK_TASK` set to that task, so a `run_suites --log` under it steps it; an mjob under a parent
-task writes only `mjob: <stage>` steps of it and passes the parent on.
+The check runs with `MCHECK_TASK` set to that task, so its run_suites (`--log` in the job's folder,
+`checks::SUITES_LOG`) steps it; an mjob under a parent task writes only `mjob: <stage>` steps of it and passes the
+parent on.
 SIGTERM and SIGINT stop the job (`mjob::stop`, through signal-hook): mjob sends SIGTERM to the check's process group,
 then SIGKILL when anything of it is still alive after `stop::STOP_GRACE`; a stop while the slots are awaited or before
 the check starts means the check never starts. The report and cleanup still run, and the job ends on
@@ -213,8 +214,8 @@ The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the tab
 
 | Check | Command (in the job's worktree) | Slots mjob holds |
 |---|---|---|
-| `suites <name>...` | `tools/rs/bin/run_suites --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
-| `full-suite` | `tools/rs/bin/run_suites` | 0 (it takes its own) |
+| `suites <name>...` | `tools/rs/bin/run_suites --log <jobdir>/run_suites.log --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
+| `full-suite` | `tools/rs/bin/run_suites --log <jobdir>/run_suites.log` | 0 (it takes its own) |
 | `gate` | `zsh tools/rs/bin/code_quality` | 0 (it takes its own) |
 | `seoul-check` | `python3 studio/context/seoul_plan.py --check` | `WORKERS_MAX` of the job's `studio/context/seoul_fork.py` (an error if missing) |
 | `numerics` | `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check` | 1 |
