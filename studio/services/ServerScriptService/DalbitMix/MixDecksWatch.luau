@@ -172,10 +172,7 @@ local function judgeAndWatch<P>(core: Core<P>, deps: Deps<P>, now: number)
 	end
 	local a, b = levels[Deck.A].level, levels[Deck.B].level
 	local audible = MixConfig.Silence.Audible
-	local louder: MixNames.DeckId? = nil
-	if a > audible or b > audible then
-		louder = if a >= b then Deck.A else Deck.B
-	end
+	local louder: MixNames.DeckId? = MixJudge.louderOf(a, b)
 	if louder ~= core.louder then
 		core.louder = louder
 		deps.onLouder(louder)

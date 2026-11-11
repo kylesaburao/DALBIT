@@ -15,6 +15,7 @@
 --   MixJudge.reset(judge)                                       -- forget the open blend and the on-air deck (a new turn, a handover)
 --   MixJudge.nearestMultiplier(bpmIn, bpmOut)                  -- (multiplier, share): the Sync.Multipliers entry nearest the pair, and how far off
 --   MixJudge.gridGap(incoming, outgoing, multiplier)           -- (gap, beatSeconds): GridSide = { track, pos, bpm }; the signed grid gap in the faster deck's beats
+--   MixJudge.isAudible(level), MixJudge.louderOf(levelA, levelB)  -- above Silence.Audible; the louder deck id (A on a tie), nil with neither audible
 --   MixJudge.setWord(ratings)                                   -- GREAT SET, GOOD SET or SET DONE for a turn's ratings (no blend: SET DONE)
 -- Decisions where the doc leaves room:
 --   A blend opens when the incoming deck is audible while the on-air deck is, and stays open until the outgoing deck is inaudible
@@ -157,8 +158,21 @@ function MixJudge.reset(judge: Judge)
 	judge.silent = nil
 end
 
+-- Whether a deck's level is audible (above Silence.Audible).
+function MixJudge.isAudible(level: number): boolean
+	return level > MixConfig.Silence.Audible
+end
+
 local function audible(input: DeckInput): boolean
-	return input.level > MixConfig.Silence.Audible
+	return MixJudge.isAudible(input.level)
+end
+
+-- The louder deck of the two levels, nil while neither is audible: deck A on a tie. The server's on-air deck and the panel's ON AIR tag.
+function MixJudge.louderOf(levelA: number, levelB: number): string?
+	if MixJudge.isAudible(levelA) or MixJudge.isAudible(levelB) then
+		return if levelA >= levelB then Deck.A else Deck.B
+	end
+	return nil
 end
 
 -- The signed distance to the nearest whole number, in -0.5 up to 0.5.

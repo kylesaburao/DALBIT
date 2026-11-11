@@ -16,6 +16,8 @@
 --                                                  pitch (the key-lock shifter, 1 over rate when key lock is on and rate is not 1,
 --                                                  else 1), makeupGain (KeyLock.MakeupDb as a gain while the state's speed is
 --                                                  not 1, else 1) and volume (channel fader x makeupGain x level)
+--   MixAudioRules.loadFailed(startedAt, known, now), MixAudioRules.loadStatus(startedAt, failedAt, ready, now)  -- a set track that did not become ready; the
+--                                                  MixNames.LoadStatus word the panel shows (Failed for Load.FailedSeconds), nil when none
 --   MixAudioRules.Action, MixAudioRules.Names   -- the decision names; the instance, attribute and tag names the runtime uses
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_audio_rules.luau.
 local DeckMath = require("./DeckMath")
@@ -46,6 +48,7 @@ local Action = table.freeze({ Seek = "Seek", Bend = "Bend", Hold = "Hold" })
 
 local Names = table.freeze({
 	Container = "HallMixAudio", -- the folder under SoundService that holds the client's copy of the chain
+	LoadAttribute = "MixLoad", -- on the local Player: MixLoad_<deck>, the MixNames.LoadStatus word while loading or failed
 	ErrorAttribute = "MixErrorMs", -- on the local Player: MixErrorMs_<deck>, local TimePosition minus target, in ms
 	PhonesAttribute = "MixPhones", -- on the local Player: MixPhones_<deck> (a boolean) and MixPhonesLevel_<deck> (0..1)
 	PhonesLevelAttribute = "MixPhonesLevel",
@@ -124,6 +127,23 @@ function MixAudioRules.sync(localPosition: number, target: DeckTarget): Decision
 		return { action = Action.Bend, seekTo = nil, bend = bend, errorMs = errorMs }
 	end
 	return { action = Action.Hold, seekTo = nil, bend = 1, errorMs = errorMs }
+end
+
+-- Whether a track that was set at startedAt and is still not ready has failed: Kit has no asset for it, or Load.TimeoutSeconds ran out.
+function MixAudioRules.loadFailed(startedAt: number, known: boolean, now: number): boolean
+	return not known or now - startedAt >= MixConfig.Load.TimeoutSeconds
+end
+
+-- The deck's load as the panel shows it: Failed for Load.FailedSeconds after failedAt, Loading while a set track is not ready,
+-- else nil.
+function MixAudioRules.loadStatus(startedAt: number?, failedAt: number?, ready: boolean, now: number): string?
+	if failedAt ~= nil and now - failedAt < MixConfig.Load.FailedSeconds then
+		return MixNames.LoadStatus.Failed
+	end
+	if startedAt ~= nil and not ready then
+		return MixNames.LoadStatus.Loading
+	end
+	return nil
 end
 
 function MixAudioRules.playback(target: DeckTarget, decision: Decision, level: number): Playback

@@ -478,6 +478,16 @@ test(
 	end
 )
 
+test("louderOf is the louder audible deck, A on a tie, nil with neither audible", function()
+	local audible = MixConfig.Silence.Audible
+	expect(MixJudge.louderOf(0, 0) == nil, "silence has no louder deck")
+	expect(MixJudge.louderOf(audible, audible) == nil, "exactly Audible is not audible")
+	expect(MixJudge.louderOf(0.5, 0.2) == "A", "A is louder")
+	expect(MixJudge.louderOf(0.2, 0.5) == "B", "B is louder")
+	expect(MixJudge.louderOf(0.4, 0.4) == "A", "a tie is deck A")
+	expect(MixJudge.louderOf(0, audible + 0.01) == "B", "one audible deck is on air")
+end)
+
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
