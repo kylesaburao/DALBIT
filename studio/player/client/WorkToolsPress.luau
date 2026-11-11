@@ -13,8 +13,10 @@
 --     deps.holdSeconds(offer) -> number   a held step's cap
 --     deps.blink(plateKey, ticketKey)     a wrong MATCH's blink
 --     deps.changed()    the picked plate may have changed (the outline redraws)
---   press.press(key, r, heldTool, input)  a use press on key (r: what it takes now; nil sends nothing)
---   press.release(input)                  an input ended: the held use it began, if any, ends (its Do goes)
+--   press.press(key, r, heldTool, input)  a use press on key (r: what it takes now; nil sends nothing); input is
+--                                         WorkToolsRules.holdBy's for the press's input
+--   press.release(input)                  an input ended (WorkToolsRules.holdBy's for it): the held use it began, if
+--                                         any, ends (its Do goes)
 --   press.stop()                          the tool went away: a held use ends (its Do goes)
 --   press.two                             the PASS's two-step state (WorkToolsRules.twoStep), for prune and the outline
 --   press.Holding.changed                 RBXScriptSignal fired with (key: string?, startedAt: number?) as a held use
@@ -36,7 +38,7 @@ local WorkToolsRules = require("./WorkToolsRules")
 
 local WorkToolsPress = {}
 
-export type Input = Enum.UserInputType | Enum.KeyCode
+export type Input = InputObject | Enum.UserInputType | Enum.KeyCode
 export type Holding = { changed: RBXScriptSignal, get: () -> (string?, number?) }
 export type Deps = {
 	rules: WorkToolsRules.Rules,

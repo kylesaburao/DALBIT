@@ -227,23 +227,28 @@ local function pressKey(l: Live, key: string?, input: WorkToolsPress.Input)
 	l.press.press(key, l.aim.resolvedOf(key), l.heldTool, input)
 end
 
+-- the input a held use ends on (WorkToolsRules.holdBy): a touch's own InputObject, else its key
+local function holdBy(input: InputObject): WorkToolsPress.Input
+	return WorkToolsRules.holdBy(input, input.UserInputType, input.KeyCode, Enum.UserInputType.Touch, Enum.KeyCode.None)
+end
+
 local function onBegan(l: Live, input: InputObject, processed: boolean)
 	if not reaches(l, processed) then
 		return -- no tool out, a UI or photo mode has it
 	end
 	local t = input.UserInputType
 	if t == Enum.UserInputType.MouseButton1 then
-		pressKey(l, l.aim.pickAt(input.Position.X, input.Position.Y, false, l.root), t)
+		pressKey(l, l.aim.pickAt(input.Position.X, input.Position.Y, false, l.root), holdBy(input))
 	elseif t == Enum.UserInputType.Touch then
 		-- a held step begins with the touch on its target; a tap's press waits for TouchTap
 		local key = l.aim.pickAt(input.Position.X, input.Position.Y, false, l.root)
 		local r = l.aim.resolvedOf(key)
 		if r ~= nil and r.held then
 			setAimed(l, key)
-			pressKey(l, key, t)
+			pressKey(l, key, holdBy(input))
 		end
 	elseif l.use ~= nil and input.KeyCode == l.use then
-		pressKey(l, l.aimedKey, input.KeyCode)
+		pressKey(l, l.aimedKey, holdBy(input))
 	end
 end
 
@@ -275,8 +280,7 @@ local function wireInput(l: Live, scope: Scope.Scope)
 		onBegan(l, input, processed)
 	end))
 	scope:add(UserInputService.InputEnded:Connect(function(input: InputObject)
-		l.press.release(input.UserInputType)
-		l.press.release(input.KeyCode)
+		l.press.release(holdBy(input))
 	end))
 	scope:add(UserInputService.TouchTap:Connect(function(positions: { Vector2 }, processed: boolean)
 		onTap(l, positions, processed)

@@ -34,6 +34,11 @@
 --   rules.step(ordered, current, dir) -> string?
 --       the key dir steps to along ordered (left to right on screen): the neighbour of current, held at either end; from
 --       a key not in ordered, the first (dir 1) or last (dir -1); nil for an empty row
+--   WorkToolsRules.holdBy(object, kind, code, touch, none) -> the input a held use ends on: a touch's own InputObject
+--       (kind == touch; each finger is its own, so lifting another ends nothing), else its KeyCode when it has one
+--       (code ~= none: a key or a gamepad button), else its UserInputType (a mouse button). The glue passes an input's
+--       InputObject, UserInputType and KeyCode, with Enum.UserInputType.Touch and Enum.KeyCode.None, at its begin and
+--       its end; the hold ends when the two agree
 -- Names: WorkToolsRules.Kind, Act, Why. Types: Vec, OfferBase, Offer, PassLite, Resolved, Action, TwoStep, Deps, Rules.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkToolsRules. Mirror of studio/player/client/WorkToolsRules.luau.
 local WorkToolsRules = {}
@@ -100,6 +105,13 @@ export type Rules = {
 	flick: (rest: boolean, x: number, y: number, dead: number) -> (number, boolean),
 	step: (ordered: { string }, current: string?, dir: number) -> string?,
 }
+
+function WorkToolsRules.holdBy<O, K, C>(object: O, kind: K, code: C, touch: K, none: C): O | K | C
+	if kind == touch then
+		return object
+	end
+	return if code ~= none then code else kind
+end
 
 local NONE: Action = table.freeze({ act = Act.None })
 local WRONG: Action = table.freeze({ act = Act.Wrong })
