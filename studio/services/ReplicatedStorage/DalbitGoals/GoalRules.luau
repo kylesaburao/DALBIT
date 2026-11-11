@@ -1,0 +1,337 @@
+--!strict
+-- GoalRules: TONIGHT (three goals a UTC day, one per pool, one free SWAP per slot) and THIS WEEK (five goals, Monday
+-- 00:00 UTC), and the view of every section. Pure Luau on plain values, no Roblox API: the clock and the player's
+-- context are passed in. ReplicatedStorage.DalbitGoals.GoalRules. Values: GoalsConfig; names: GoalsNames.
+--
+-- Context (Ctx), read by the runtime from the profile and Kit and passed in:
+--   now, daySeconds (Kit.Profile.DaySeconds), seed (the player's id: draws are a seeded hash per player and period, no
+--   Random), roles (the usable work role ids), umbraFound, missingCard (a photocard is still missing), nextRank and
+--   shiftsToRank (the next rank and the shifts to reach it; nil at the top rank).
+--
+--   GoalRules.dayKey(now, daySeconds) -> number, GoalRules.weekKey(now, daySeconds) -> number
+--   GoalRules.ensure(state?, now, ctx) -> State   a new state, or the state with TONIGHT drawn afresh on a new day and
+--                                                 THIS WEEK on a new week (mutates and returns it)
+--   GoalRules.apply(state, event, ctx) -> (State, {Reward})   advances every unfinished goal; a reward for each goal
+--                                                 just done and, once a day or week, for all of them
+--   GoalRules.swap(state, slot, now, ctx) -> (State, boolean)   replaces an unfinished slot's goal, once a slot a day
+--   GoalRules.view(state) -> View                 sections of rows { words, have, need, points, done, slot?, swap? }
+-- The state is JSON-safe: { v, first: FirstNight state?, milestones, tonight: { day, slots, allPaid }, week: { week,
+-- goals (an array), allPaid } }. A slot is { goals (one entry, or two for an either-goal), done, swapped }.
+local FirstNightRules = require("./FirstNightRules")
+local GoalMatch = require("./GoalMatch")
+local GoalsConfig = require("./GoalsConfig")
+local GoalsNames = require("./GoalsNames")
+local MilestoneRules = require("./MilestoneRules")
+
+export type Ctx = {
+	now: number,
+	daySeconds: number,
+	seed: number,
+	roles: { string },
+	umbraFound: boolean,
+	missingCard: boolean,
+	nextRank: string?,
+	shiftsToRank: number?,
+}
+export type Reward = { id: string, points: number, word: string }
+export type Slot = { goals: { GoalMatch.Entry }, done: boolean, swapped: boolean }
+export type State = {
+	v: number,
+	first: FirstNightRules.State?,
+	milestones: MilestoneRules.State,
+	tonight: { day: number, slots: { [string]: Slot }, allPaid: boolean },
+	week: { week: number, goals: { GoalMatch.Entry }, allPaid: boolean },
+}
+export type Row = GoalMatch.Row
+export type Section = { id: string, words: string, rows: { Row }, bonus: number? }
+export type View = { sections: { Section } }
+
+local GoalRules = {}
+
+function GoalRules.dayKey(now: number, daySeconds: number): number
+	return math.floor(now / daySeconds)
+end
+
+function GoalRules.weekKey(now: number, daySeconds: number): number
+	return math.floor((GoalRules.dayKey(now, daySeconds) + GoalsConfig.Day.WeekOffsetDays) / GoalsConfig.Day.WeekDays)
+end
+
+-- a deterministic integer from the seed, the period and a label (a polynomial hash kept inside a double's exact range)
+local function hash(seed: number, period: number, label: string): number
+	local text = string.format("%d:%d:%s", seed, period, label)
+	local h = 0
+	for i = 1, #text do
+		h = (h * GoalsConfig.SeedMul + string.byte(text, i)) % GoalsConfig.SeedMod
+	end
+	return h
+end
+
+local function qualifies(def: GoalsConfig.Def, ctx: Ctx): boolean
+	local need = def.requires
+	if need == nil then
+		return true
+	elseif need == GoalsNames.Need.UmbraFound then
+		return ctx.umbraFound
+	elseif need == GoalsNames.Need.Roles then
+		if def.roles == nil or #def.roles == 0 then
+			return #ctx.roles > 0
+		end
+		for _, role in def.roles do
+			if GoalMatch.contains(ctx.roles, role) then
+				return true
+			end
+		end
+		return false
+	elseif need == GoalsNames.Need.ManyRoles then
+		return #ctx.roles >= GoalsConfig.MinRoles
+	elseif need == GoalsNames.Need.MissingCard then
+		return ctx.missingCard
+	elseif need == GoalsNames.Need.RankNear then
+		return ctx.nextRank ~= nil and ctx.shiftsToRank ~= nil and ctx.shiftsToRank <= GoalsConfig.RankWithinShifts
+	end
+	warn(`[GoalRules] unknown need {need}: goal not drawn`)
+	return false
+end
+
+-- the goals of a pool the context allows, minus the excluded ids, and minus either-goals when plain is set
+local function candidates(
+	pool: { string },
+	defs: { [string]: GoalsConfig.Def },
+	ctx: Ctx,
+	skip: { string },
+	plain: boolean
+): { string }
+	local out: { string } = {}
+	for _, id in pool do
+		local def = defs[id]
+		if not GoalMatch.contains(skip, id) and qualifies(def, ctx) and not (plain and def.either == true) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+local function drawSlot(slotName: string, ctx: Ctx, day: number, label: string, skip: { string }): { GoalMatch.Entry }?
+	local list = candidates(GoalsConfig.Pools[slotName], GoalsConfig.Tonight, ctx, skip, false)
+	if #list == 0 then
+		return nil
+	end
+	local id = list[hash(ctx.seed, day, label .. slotName) % #list + 1]
+	local goals = { GoalMatch.newEntry(id) }
+	if GoalsConfig.Tonight[id].either == true then
+		local others = candidates(GoalsConfig.Pools[slotName], GoalsConfig.Tonight, ctx, skip, true)
+		if #others > 0 then
+			table.insert(goals, GoalMatch.newEntry(others[hash(ctx.seed, day, label .. slotName .. id) % #others + 1]))
+		else
+			goals = { GoalMatch.newEntry(id) }
+		end
+	end
+	return goals
+end
+
+local function drawTonight(day: number, ctx: Ctx): { day: number, slots: { [string]: Slot }, allPaid: boolean }
+	local slots: { [string]: Slot } = {}
+	for _, name in GoalsConfig.SlotOrder do
+		local goals = drawSlot(name, ctx, day, GoalsConfig.Labels.Draw, {})
+		if goals ~= nil then
+			slots[name] = { goals = goals, done = false, swapped = false }
+		end
+	end
+	return { day = day, slots = slots, allPaid = false }
+end
+
+local function drawWeek(week: number, ctx: Ctx): { week: number, goals: { GoalMatch.Entry }, allPaid: boolean }
+	local ids = candidates(GoalsConfig.WeekOrder, GoalsConfig.Week, ctx, {}, false)
+	while #ids > GoalsConfig.WeekGoals do
+		table.remove(ids, hash(ctx.seed, week, GoalsConfig.Labels.Drop .. #ids) % #ids + 1)
+	end
+	local goals: { GoalMatch.Entry } = {}
+	for _, id in ids do
+		table.insert(goals, GoalMatch.newEntry(id))
+	end
+	return { week = week, goals = goals, allPaid = false }
+end
+
+function GoalRules.ensure(state: State?, now: number, ctx: Ctx): State
+	local day, week = GoalRules.dayKey(now, ctx.daySeconds), GoalRules.weekKey(now, ctx.daySeconds)
+	local s: State
+	if state == nil then
+		s = {
+			v = GoalsConfig.Version,
+			milestones = MilestoneRules.new(),
+			tonight = drawTonight(day, ctx),
+			week = drawWeek(week, ctx),
+		}
+		return s
+	end
+	if state.tonight.day ~= day then
+		state.tonight = drawTonight(day, ctx)
+	end
+	if state.week.week ~= week then
+		state.week = drawWeek(week, ctx)
+	end
+	return state
+end
+
+local function applyTonight(state: State, event: GoalMatch.Event, day: number, rewards: { Reward })
+	local tonight = state.tonight
+	local allDone = true
+	for _, name in GoalsConfig.SlotOrder do
+		local slot = tonight.slots[name]
+		if slot ~= nil and not slot.done then
+			for _, entry in slot.goals do
+				if GoalMatch.advance(entry, GoalsConfig.Tonight[entry.id], event, day) then
+					slot.done = true
+					table.insert(rewards, {
+						id = string.format(GoalsNames.RewardId.Slot, tonight.day, name),
+						points = GoalsConfig.Points.Tonight,
+						word = GoalsConfig.Words.Goal,
+					})
+					break
+				end
+			end
+		end
+		if slot ~= nil and not slot.done then
+			allDone = false
+		end
+	end
+	if allDone and not tonight.allPaid and next(tonight.slots) ~= nil then
+		tonight.allPaid = true
+		table.insert(rewards, {
+			id = string.format(GoalsNames.RewardId.TonightAll, tonight.day),
+			points = GoalsConfig.Points.TonightAll,
+			word = GoalsConfig.Words.Goal,
+		})
+	end
+end
+
+local function applyWeek(state: State, event: GoalMatch.Event, day: number, rewards: { Reward })
+	local week = state.week
+	local allDone = true
+	for n, entry in week.goals do
+		if GoalMatch.advance(entry, GoalsConfig.Week[entry.id], event, day) then
+			table.insert(rewards, {
+				id = string.format(GoalsNames.RewardId.Week, week.week, n),
+				points = GoalsConfig.Points.Week,
+				word = GoalsConfig.Words.Goal,
+			})
+		end
+		if not entry.done then
+			allDone = false
+		end
+	end
+	if allDone and not week.allPaid and #week.goals > 0 then
+		week.allPaid = true
+		table.insert(rewards, {
+			id = string.format(GoalsNames.RewardId.WeekAll, week.week),
+			points = GoalsConfig.Points.WeekAll,
+			word = GoalsConfig.Words.Goal,
+		})
+	end
+end
+
+function GoalRules.apply(state: State, event: GoalMatch.Event, ctx: Ctx): (State, { Reward })
+	local rewards: { Reward } = {}
+	local day = GoalRules.dayKey(ctx.now, ctx.daySeconds)
+	applyTonight(state, event, day, rewards)
+	applyWeek(state, event, day, rewards)
+	return state, rewards
+end
+
+function GoalRules.swap(state: State, slotName: string, now: number, ctx: Ctx): (State, boolean)
+	GoalRules.ensure(state, now, ctx)
+	local slot = state.tonight.slots[slotName]
+	if slot == nil or slot.done or slot.swapped then
+		return state, false
+	end
+	local skip: { string } = {}
+	for _, entry in slot.goals do
+		table.insert(skip, entry.id)
+	end
+	local goals = drawSlot(slotName, ctx, state.tonight.day, GoalsConfig.Labels.Swap, skip)
+	if goals == nil then
+		return state, false
+	end
+	slot.goals, slot.swapped = goals, true
+	return state, true
+end
+
+local function slotRow(name: string, slot: Slot): Row
+	local best = slot.goals[1]
+	local words: { string } = {}
+	for _, entry in slot.goals do
+		table.insert(words, GoalsConfig.Tonight[entry.id].words)
+		if entry.have > best.have then
+			best = entry
+		end
+	end
+	return {
+		words = table.concat(words, GoalsConfig.Words.EitherJoin),
+		have = best.have,
+		need = GoalsConfig.Tonight[best.id].need,
+		points = GoalsConfig.Points.Tonight,
+		done = slot.done,
+		slot = name,
+		swap = not slot.done and not slot.swapped,
+	}
+end
+
+local function tonightSection(state: State): Section
+	local rows: { Row } = {}
+	for _, name in GoalsConfig.SlotOrder do
+		local slot = state.tonight.slots[name]
+		if slot ~= nil then
+			table.insert(rows, slotRow(name, slot))
+		end
+	end
+	return {
+		id = GoalsNames.Section.Tonight,
+		words = GoalsConfig.Words.Tonight,
+		rows = rows,
+		bonus = GoalsConfig.Points.TonightAll,
+	}
+end
+
+local function weekSection(state: State): Section
+	local rows: { Row } = {}
+	for _, entry in state.week.goals do
+		local def = GoalsConfig.Week[entry.id]
+		table.insert(rows, {
+			words = def.words,
+			have = entry.have,
+			need = def.need,
+			points = GoalsConfig.Points.Week,
+			done = entry.done,
+		})
+	end
+	return {
+		id = GoalsNames.Section.Week,
+		words = GoalsConfig.Words.Week,
+		rows = rows,
+		bonus = GoalsConfig.Points.WeekAll,
+	}
+end
+
+function GoalRules.view(state: State): View
+	local sections: { Section } = {}
+	local first = state.first
+	if first ~= nil and not FirstNightRules.finished(first) then
+		table.insert(sections, {
+			id = GoalsNames.Section.First,
+			words = GoalsConfig.Words.First,
+			rows = FirstNightRules.rows(first),
+			bonus = GoalsConfig.Points.FirstAll,
+		})
+	end
+	table.insert(sections, tonightSection(state))
+	table.insert(sections, weekSection(state))
+	local rows: { Row } = {}
+	local nextNights = MilestoneRules.nextNights(state.milestones)
+	if nextNights ~= nil then
+		table.insert(rows, nextNights)
+	end
+	table.insert(sections, { id = GoalsNames.Section.Nights, words = GoalsConfig.Words.NightsOut, rows = rows })
+	return { sections = sections }
+end
+
+return GoalRules

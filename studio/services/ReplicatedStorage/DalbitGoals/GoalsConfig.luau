@@ -1,0 +1,152 @@
+--!strict
+-- GoalsConfig: every number and word of the retention rules, and the goal definitions. Pure data. Names come from
+-- GoalsNames. ReplicatedStorage.DalbitGoals.GoalsConfig.
+--
+-- A goal definition (Def): words (the row's words), need (the count), kinds (the event kinds that advance it), and
+-- optionally stat (a Stat event's stat), area, roles (any of these; empty or absent means any role), minCount (a Toast's
+-- people), gift and currency (a Purchase's), distinct ("role" or "area": count different values), perDay (the distinct
+-- values reset each UTC day), requires (a Need the context must meet), either (offered only as one of two goals in a slot).
+-- TONIGHT's NIGHT pool has no dance goal: no per-song signal exists for a player dancing (DanceSession reports only
+-- dancing or not); a goal for it joins Pools.Night when one does.
+local N = require("./GoalsNames")
+
+export type Def = {
+	words: string,
+	need: number,
+	kinds: { string },
+	stat: string?,
+	area: string?,
+	roles: { string }?,
+	minCount: number?,
+	gift: boolean?,
+	currency: string?,
+	distinct: string?,
+	perDay: boolean?,
+	requires: string?,
+	either: boolean?,
+}
+
+local T, W, F = N.Tonight, N.Week, N.First
+local K = N.Kind
+local R = N.Role
+
+local function def(words: string, need: number, kinds: { string }, extra: { [string]: any }?): Def
+	local d: { [string]: any } = { words = words, need = need, kinds = kinds }
+	if extra ~= nil then
+		for k, v in extra do
+			d[k] = v
+		end
+	end
+	return d :: any
+end
+
+local GoalsConfig = {
+	Day = { WeekDays = 7, WeekOffsetDays = 3 }, -- day 0 (1970-01-01) is a Thursday: Monday is day 4
+	Version = 1,
+	Labels = { Draw = "draw", Swap = "swap", Drop = "drop" }, -- the hash's labels: a swap and a draw never share a roll
+	SeedMul = 65599,
+	SeedMod = 4294967296,
+	Points = {
+		Step = 25,
+		FirstAll = 50,
+		Tonight = 20,
+		TonightAll = 20,
+		Week = 40,
+		WeekAll = 100,
+		Set = { [N.Set.Unbroken] = 150, [N.Set.All] = 300 },
+	},
+	WeekGoals = 5,
+	RankWithinShifts = 3,
+	MinRoles = 2,
+	Nights = {
+		{ nights = 3, points = 50 },
+		{ nights = 7, points = 100 },
+		{ nights = 14, points = 150 },
+		{ nights = 30, points = 300 },
+	},
+	Words = {
+		Goal = "GOAL",
+		First = "FIRST NIGHT",
+		NightsOut = "NIGHTS OUT",
+		Set = "SET",
+		Tonight = "TONIGHT",
+		Week = "THIS WEEK",
+		NightsRow = "%d NIGHTS OUT",
+		EitherJoin = " OR ",
+		FirstBonus = "ALL SIX",
+		TonightBonus = "ALL THREE",
+		WeekBonus = "ALL FIVE",
+		SetRow = { [N.Set.Unbroken] = "ALL FIVE UNBROKEN CARDS", [N.Set.All] = "ALL ELEVEN CARDS" },
+	},
+	SlotOrder = { N.Slot.Table, N.Slot.Work, N.Slot.Night },
+	Pools = {
+		[N.Slot.Table] = { T.Meals, T.Perfect, T.ToastThree, T.UmbraMeal, T.TerraceMeal },
+		[N.Slot.Work] = { T.Carry, T.Seat, T.Coats, T.Wave, T.Welcome, T.Mix, T.Cook, T.Call, T.Play, T.Feed },
+		[N.Slot.Night] = { T.Photo, T.SkyGarden, T.Star, T.Gift },
+	},
+	Tonight = {
+		[T.Meals] = def("EAT 2 MEALS", 2, { K.Meal }),
+		[T.Perfect] = def("GRILL 6 PIECES PERFECTLY", 6, { K.Stat }, { stat = N.Stat.PerfectPieces }),
+		[T.ToastThree] = def("TOAST WITH 3 PEOPLE", 1, { K.Toast }, { minCount = 3 }),
+		[T.UmbraMeal] = def("EAT IN UMBRA", 1, { K.Meal }, { area = N.Area.Umbra, requires = N.Need.UmbraFound }),
+		[T.TerraceMeal] = def("EAT ON THE TERRACE", 1, { K.Meal }, { area = N.Area.Terrace }),
+		[T.Carry] = def(
+			"SERVER CARRY 8 TRAYS",
+			8,
+			{ K.Job },
+			{ roles = { R.Server, R.LowerServer, R.Runner }, requires = N.Need.Roles }
+		),
+		[T.Seat] = def("HOST SEAT 4 PARTIES", 4, { K.Job }, { roles = { R.Host }, requires = N.Need.Roles }),
+		[T.Coats] = def("COAT CHECK TAKE 6 COATS", 6, { K.Job }, { roles = { R.CoatCheck }, requires = N.Need.Roles }),
+		[T.Wave] = def("SECURITY WAVE IN 6 GROUPS", 6, { K.Job }, { roles = { R.Security }, requires = N.Need.Roles }),
+		[T.Welcome] = def(
+			"VIP HOST WELCOME 6 GUESTS",
+			6,
+			{ K.Job },
+			{ roles = { R.VipHost }, requires = N.Need.Roles }
+		),
+		[T.Mix] = def(
+			"BARTENDER MIX 6 DRINKS",
+			6,
+			{ K.Job },
+			{ roles = { R.GlassBar, R.UmbraBar, R.Cart, R.EclipseBar }, requires = N.Need.Roles }
+		),
+		[T.Cook] = def("COOK COOK 6 DISHES", 6, { K.Job }, { roles = { R.Cook }, requires = N.Need.Roles }),
+		[T.Call] = def("PASS CALL 8 PLATES", 8, { K.Job }, { roles = { R.Pass }, requires = N.Need.Roles }),
+		[T.Play] = def("DJ PLAY 3 TRACKS", 3, { K.Job }, { roles = { R.HallDj }, requires = N.Need.Roles }),
+		[T.Feed] = def("FEED A PLAYER", 1, { K.Team }, { requires = N.Need.Roles }),
+		[T.Photo] = def("TAKE A PHOTO", 1, { K.Stat }, { stat = N.Stat.PhotoTaken }),
+		[T.SkyGarden] = def("SEE THE SKY GARDEN AT NIGHT", 1, { K.Stat }, { stat = N.Stat.SkyGardenNights }),
+		[T.Star] = def("MEET A STAR", 1, { K.Celeb }, { either = true }),
+		[T.Gift] = def("GIFT SOMEONE", 1, { K.Purchase }, { gift = true }),
+	},
+	WeekOrder = { W.Shifts, W.Roles, W.Meals, W.Venues, W.Card, W.Rank },
+	Week = {
+		[W.Shifts] = def("WORK 3 SHIFTS", 3, { K.Shift }),
+		[W.Roles] = def("WORK 2 DIFFERENT ROLES", 2, { K.Shift }, { distinct = "role", requires = N.Need.ManyRoles }),
+		[W.Meals] = def("EAT 6 MEALS", 6, { K.Meal }),
+		[W.Venues] = def("VISIT 4 VENUES IN ONE NIGHT", 4, { K.Visit, K.Enter }, { distinct = "area", perDay = true }),
+		[W.Card] = def("COLLECT A NEW PHOTOCARD", 1, { K.Card }, { requires = N.Need.MissingCard }),
+		[W.Rank] = def("REACH A NEW RANK", 1, { K.Rank }, { requires = N.Need.RankNear }),
+	},
+	FirstOrder = { F.Order, F.Meal, F.Toast, F.Buy, F.Shift, F.Eclipse },
+	First = {
+		[F.Order] = def("SIT AND ORDER", 1, { K.Order }),
+		[F.Meal] = def("EAT A MEAL", 1, { K.Meal }),
+		[F.Toast] = def("RAISE A TOAST", 1, { K.Toast }),
+		[F.Buy] = def("BUY YOUR FIRST ITEM", 1, { K.Purchase }, { currency = N.Currency.Moon }),
+		[F.Shift] = def("WORK YOUR FIRST SHIFT", 1, { K.Shift }),
+		[F.Eclipse] = def("FIND ECLIPSE", 1, { K.Visit, K.Enter }, { area = N.Area.Eclipse }),
+	},
+}
+
+local function freezeDeep(t: any): any
+	for _, v in t do
+		if type(v) == "table" then
+			freezeDeep(v)
+		end
+	end
+	return table.freeze(t)
+end
+
+return freezeDeep(GoalsConfig) :: typeof(GoalsConfig)
