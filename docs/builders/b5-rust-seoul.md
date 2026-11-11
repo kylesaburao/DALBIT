@@ -19,6 +19,10 @@ file at each step end and before the director stops or compacts. The earlier b5'
 - **Shared with b4:** the workspace `tools/rs/` and its shared crates (`geom`, `poly`, `planar`, `spatial`, `graph`,
   `cache`, `checks`, `kit`, `luaupage`, `pyrandom`, `common`). b4 keeps the tools (the fast gate, Rust which_suites,
   the hold file, mjob and mstatus). An interface change in a shared crate goes to b4 first (SendMessage "b4").
+- **The Luau side of the switch** (the director, 2026-11-11): `SeoulRows.build`'s element filter and stamps,
+  `SeoulGraft` pairing by element id, and the deploy reading the Elements table. Game-side Edit-time Luau, written by
+  implementers: it merges at its MOONLIGHT turn (`docs/ops/rules.md` "When studio/build merges"), new files enter the
+  code-quality gate at 0, and it runs in a test place before any MOONLIGHT use (ask the director for one then).
 - **Not mine:** the Python seoul generators keep their owners until the switch (b2: towers, site, roof by area; b3:
   the roof's brief 60 second pass). Their fixes land in Python and b5 carries each one's intent into the Rust design
   (the list below).
@@ -29,7 +33,9 @@ file at each step end and before the director stops or compacts. The earlier b5'
   and arch-fable's adopted proposals) and "Rust seoul hand-over".
 - The tier source: `docs/detail-notes/62/check-review.md` and `check-review-corrections.md`, plus a whole-place part-cap
   check, blocking.
-- Helper conventions for every crate brief: `scratchpad/crate-conventions.md` (b4's; the quality bar, the machine, git).
+- Helper conventions for every crate brief: `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/crate-conventions.md` (b4's; the quality bar, the machine, git).
+- Scratchpad paths in this file are session-local (this session's scratchpad above) and may be gone in a later session;
+  everything durable is in the repo.
 
 ## Branches taken over from b4 (each one commit from main 1f942d9d6; b4 sends the shas)
 
@@ -38,7 +44,7 @@ file at each step end and before the director stops or compacts. The earlier b5'
 | `b4-62-score` | `../k-bbq-roblox-b4-score` | `seoul-core`: archive load and frames, the row model, `ElementId` and `ElementRows`, page assembly at element boundaries with an Elements table, per-element compaction, the tolerance table, a decode and re-assemble round trip of the committed pages |
 | `b4-62-tiers` | `../k-bbq-roblox-b4-tiers` | the Seoul tier table (CheckId allows `-`; a `retired` tier refused at report time; the whole-place part-cap check, blocking) |
 | `b4-62-diff` | `../k-bbq-roblox-b4-diff` | `plandiff`: per element, parts added, removed and moved over 0.1 stud, joined counts, regions ("former ACCEPT regions"), named cases (SKY GATE's seat-line corner), text and CSV |
-| (spec) | `scratchpad/roof-interfaces-spec.md` | a read-only port spec for Roof's interface nodes: the tower face query over the roof band, `joints_at`, `rig_envelopes`, the seat constants, roof `inputs` |
+| (spec) | `/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/roof-interfaces-spec.md` | a read-only port spec for Roof's interface nodes: the tower face query over the roof band, `joints_at`, `rig_envelopes`, the seat constants, roof `inputs` |
 
 ## Acceptance (brief 62 order item 3; no byte parity)
 
@@ -76,11 +82,22 @@ Kept from b4's list (none with design intent since e25a6f24c) and added to as fi
    against 2.0 by GUST and SKY GATE; landing seats 0.0738.
 4. **Roof module split** (b3): `seoul_roof_deck` into base/cover/board/run/lay/write/checks and `seoul_roof_checks`
    into names/solids/clearance/outlines/lines/peers; pure moves, identical output (a module map for the port).
-5. **Pending:** b3's second-pass notes for E, the near-foot slot at GUST and SKY GATE (`scratchpad/b3/impl-E.md`).
+5. **The bronze tie's end landings** (b3, the director's call; no Python fix): landing targets in the Rust Towers'
+   keep-out design. Brief 60's Corrections re-aim GUST's two runs and GustSkyGate's last leg from their last crossing to
+   the shaft's drum face (turns of 6.2 to 6.7 degrees, plates whole on stone at z 74 to 79). On the built towers none are
+   re-aimed (`studio/context/tests/seoul_stadium_wall_forks_land_test.py` holds the AIMED set): NeedleGust at Gust meets
+   the column 005/006 pilaster face at (1618.07, 60.47, 78.32); GustSkyGate at Gust (1514.44, 2.21, 78.17) on a 16.62
+   facet; GustSkyGate at SkyGate lands on the shaft at (1537.07, -428.31, 69.58), plate z 67.51 to 73.34, below the band;
+   SkyGateNeedle at SkyGate meets the column 004 pilaster at (1618.08, -460.45, 78.32); the NEEDLE ends sit at z 78.33 on
+   the fin-side facets. The rule: each plate seats whole on one face within COPLANAR_SET, re-aimed per the brief's list.
+6. **Pending:** b3's second-pass notes for E, the near-foot slot at GUST and SKY GATE (`/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/7656958b-deba-4828-824b-f7ba40cf4a1c/scratchpad/b3/impl-E.md`).
 
 ## Live state
 
-- **Landed:** this file and the README row (docs only).
-- **In flight:** the Roof survey and its element design; the four b4 branches above (b4's helpers).
+- **Landed:** this file and the README row (main 2be6f748d).
+- **In flight:** three Roof surveys (A primaries, B ribs, lattice and curb, C deck, skin and checks) read at b3's
+  897f13bc5; the `keepout` crate (`b5r-62-keepout`, worktree `../k-bbq-roblox-b5r-keepout`: KeepOut, the registry,
+  keep-out tiles, clear_linear, clear_panel, first_clear, violations; adds geom's optional `serde` feature); the four
+  b4 branches above (b4's helpers).
 - **Next:** Roof's module map and interfaces, then parallel implementers per element family against seoul-core and the
   interface spec; then Towers, Production, Stadium, Below, Site.
