@@ -22,6 +22,8 @@
 --       pieces taken onto the plate of an occupied seat that has one, at most Kit.Food.Grill.VisitPieces; the pieces
 --       taken. No CHEF credit
 --   turn(key, id, actor) -> piece?   a staff actor's turn: Grill.flip with the actor (a player's UserId), the slab turned
+--   takeCredited(key, id, seat) -> piece?   a take onto seat's plate credited as the Grill remote's is (a Done piece's CHEF and a
+--       perfect piece for the piece's actor); the staff visit's take
 --   onClear(fn)                 fn(key) when clearTable ends a table's sitting
 --   spotsOf(key) -> { Vector3 } the cooking area's spots for the largest cut (FoodRules.grillSpots, Table.GrillGap
 --       between), nearest the centre first; caps the grill's record at its count
@@ -83,6 +85,7 @@ export type FoodGrill = {
 	load: (key: string) -> (number, number),
 	visit: (key: string) -> number,
 	turn: (key: string, id: any, actor: any) -> Piece?,
+	takeCredited: (key: string, id: any, seat: Inst?) -> Piece?,
 	onClear: (fn: ((key: string) -> ())?) -> (),
 	spotsOf: (key: string) -> { any },
 	mirrorPlace: (key: string, piece: Piece) -> (),
@@ -474,6 +477,7 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		load = load,
 		visit = visit,
 		turn = turn,
+		takeCredited = takeCredited,
 		onClear = function(fn: ((key: string) -> ())?)
 			cleared = fn
 		end,
