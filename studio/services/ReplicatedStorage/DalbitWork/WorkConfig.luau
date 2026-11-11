@@ -30,7 +30,7 @@ export type Chip = {
 	role: string?,
 	fade: boolean?, -- a deck with CROSSFADE (the hall's: its music overlaps its tracks; ECLIPSE's saved shows follow one track at a time)
 	seat: boolean?, -- a seat chip: no roster entry stands behind it (the player takes a seat the club clears); its role is given
-	line: boolean?, -- the chip a DJ line takes over (the hall's: DeckHooks.claimHall); its press joins the line while claimed
+	line: boolean?, -- the chip a DJ line takes over (the hall's: DeckHooks.claimHall); it reads Line from server start, its press joins the line
 }
 export type VerbEntry = { kind: string?, word: string, deliver: string?, stat: string? }
 export type Clock = {
@@ -746,7 +746,7 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		Chips = chips(kit),
 		Open = "OPEN",
 		Full = "FULL",
-		-- the line chip's word while a DJ line holds the hall (WorkNames.State.Line): a press joins the line
+		-- the line chip's word (WorkNames.State.Line, from server start): a press joins the line
 		JoinLine = "JOIN DJ LINE",
 		Verbs = verbTable,
 		-- the words of the prompts a held GRILL FOR GUESTS shows at the table (WorkNames.Offer's Turn, Take and GrillDone)
