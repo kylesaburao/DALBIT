@@ -179,7 +179,9 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   fin openings so the terrace segments past fins 019/034/047 are reachable; storey window lines on all towers; the
   steeper course step; lifts at any heading; the three grand lobbies; NEEDLE's 6 lost spine-light stations.
 - **Roof:** seat FAILs, the brace, the spine kink, the curb look, the seoul_roof_edges split, the placing guard, roof_cuts'
-  name, plate bounds, the rig_envelopes loop.
+  name, plate bounds, the rig_envelopes loop; split seoul_roof_deck.py (1,304 lines) and seoul_roof_checks.py (1,103);
+  a rib fill standing 0.1045 over S under a deck board against RIB_RISE 0.005, which no check catches; the geom corner
+  bridge could fire at many points on a future concave tower face.
 - **Failing suites carried (the user: ship on essentials):** facade_recess (old cases), crown, lines, sky_floor, raft,
   loft (ROAD_ROOM 7.52 against 7.7), and any suite the train's regeneration leaves red outside the plan checks (listed
   here at the merge).
