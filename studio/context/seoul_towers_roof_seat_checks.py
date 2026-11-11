@@ -4,7 +4,8 @@ shoe in the rows; no shoe meets another Towers row or the facade rule's parts ou
 an exposed rig member's face (its back wholly on the face, answer 142) or in the facade (its spring on or outside
 face_band's stepped outline, a corner inside it, brief 46 item 15); every roof envelope clears every Towers row and the rule's
 facade (touching a face is allowed: that is where a member lands on its shoe) but the kit's fin and pilaster stone
-(STONE_THROUGH: it passes through the roof, which stops COPLANAR_SET off it, seoul_roof_checks' fin check); where the roof's edge stands SLOT_W
+(STONE_THROUGH: it passes through the roof, which stops COPLANAR_SET off it, seoul_roof_checks' fin check), a kit
+tower having no facade rule; where the roof's edge stands SLOT_W
 off the (stepped) outline through the roof's band below it (seoul_towers_roof_seat.slot_gap) and no spine passes, the
 slot's lit glass follows it within SLOT_TOL (a sample within the fill's merge distance of a shoe's opening is at the
 shoe, brief 46 item 15), in the recess fill's cuts or the seat's own windows, and no slot is left where the edge no
@@ -313,7 +314,8 @@ def check_envelopes(ctx, roof, view, tables, towers):
         rows = hits_rows(view, corners_of(env), skip=through)
         rule = []
         for t in towers:
-            rule += [(t["key"], k, z) for k, z in rule_hits(t, tower_windows(tables, t["key"]), env)]
+            if not ST.is_kit(t):   # a kit tower has no loft facade rule: its face is stone (the roof's fin check)
+                rule += [(t["key"], k, z) for k, z in rule_hits(t, tower_windows(tables, t["key"]), env)]
         out.append((not rows and not rule, f"roof envelope {env[RS.ENV_ID]} ({env[RS.ENV_ROLE]}): meets {len(rows)} "
                                            f"Towers rows {rows[:5]} and the facade rule at {len(rule)} facet "
                                            f"heights {rule[:3]} (touching allowed; the kit's fin and pilaster "
