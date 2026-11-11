@@ -10,7 +10,7 @@
 -- BindToClose), due (os.clock of the next save, nil when none is set), token (the save timer's), equipsDirty (an equip
 -- unsaved), title (the title shown, "" for none), flairKey (the flair last sent to Setting), welcomeSent, welcomeSaved (a
 -- save granted the welcome), areas (entered this session), umbraEntered, skyNight (the night last counted in the Sky
--- Garden), warned (load and save warnings given), worn (by wearable slot: { id, model, top (its highest point over its
+-- Garden), area (the area the player's root is in, nil when none: ProfileAreaRun's Enter), warned (load and save warnings given), worn (by wearable slot: { id, model, top (its highest point over its
 -- rig part's centre) }) and wornIn (the character they are on).
 -- Types: Worn, State. Owner: the profile server (ServerScriptService.DalbitProfile.Profile). No test of its own: every
 -- profile suite that builds a state goes through it.
@@ -37,6 +37,7 @@ export type State = {
 	areas: { [string]: boolean },
 	umbraEntered: boolean,
 	skyNight: number?,
+	area: string?,
 	warned: { [string]: boolean },
 	worn: { [string]: Worn },
 	wornIn: Model?,
@@ -61,6 +62,7 @@ function ProfileState.new(session: any): State
 		areas = {},
 		umbraEntered = false,
 		skyNight = nil,
+		area = nil,
 		warned = {},
 		worn = {},
 		wornIn = nil,

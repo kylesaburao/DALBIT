@@ -3,7 +3,7 @@
 -- the wearable pieces welded on the rig (decisions 23 and 25, 6a-14). The profile server owns the states and passes each
 -- one in.
 --   Title: a BillboardGui on the character's head (Kit.Profile.Title), its text the equipped title's name; none without
---     a title. It stands over any item worn on the head, raised when a big head's item would reach it.
+--     a title. The VIP title (Kit.Store.VipTitle) is in gold (Kit.Profile.Finish.Gold's colour), every other in Led. It stands over any item worn on the head, raised when a big head's item would reach it.
 --   Wearables: each equipped PIN, NECK, HEAD, FACE, POCKET and HAND item (the catalogue's PartSlots with a rig part) is
 --     built by ProfileParts and welded to the character's rig part, one Model per slot under the character, rebuilt when
 --     the slot's item changes or its Model is gone, removed when cleared. An item whose rig part is missing is tried
@@ -15,7 +15,7 @@
 --   look.showTitle(player, s)           the title for s.title on the head, or none
 --   look.flairOf(v) -> (set, key)       the table flair Setting.equip takes (ProfileParts.flairSet) and a key for it
 -- Types: Deps, Look. Owner: the profile server. Values: Kit.Profile.Title (Name, Width, Height, Offset, MaxDistance),
--- Kit.Display (LabelFont, LabelFontWeight, Led, Glass, GlassTransparency). Offline test: none (Instances only).
+-- Kit.Display (LabelFont, LabelFontWeight, Led, Glass, GlassTransparency), Kit.Store.VipTitle, Kit.Profile.Finish.Gold. Offline test: none (Instances only).
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileLook. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileLook.luau.
 local ProfileState = require("./ProfileState")
@@ -113,6 +113,7 @@ function ProfileLook.new(d: Deps): Look
 		local label = shown:FindFirstChild(NAME.Label)
 		if label ~= nil and label:IsA("TextLabel") then
 			label.Text = item.name
+			label.TextColor3 = if item.id == Kit.Store.VipTitle then Kit.Profile.Finish.Gold[2] else Kit.Display.Led
 		end
 	end
 

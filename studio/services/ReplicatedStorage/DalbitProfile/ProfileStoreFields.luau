@@ -7,15 +7,18 @@
 --   the buyer's name? } } the gift a buyer is about to pay for, one per product, the latest wins; `owedMoments` a list of
 --   { kind, purchaseId }: the moments paid for and not yet shown.
 --
---   ProfileStoreFields.decode(raw, p)   reads the four fields of a stored value `raw` into the decoded profile `p`; a
---                                       missing or wrongly typed field becomes empty
+--   ProfileStoreFields.decode(raw, p)   reads the four fields, and `sections` (ProfileSections), of a stored value `raw`
+--                                       into the decoded profile `p`; a missing or wrongly typed field becomes empty
 --   ProfileStoreFields.apply(out, e)    applies an entry's store fields to the profile being merged: `passes` { [key] =
 --                                       held } sets or clears passes, `intent` { product, recipient, from } sets a gift
 --                                       intent and `intentClear` (a product id) clears one, `owed` { kind, purchaseId }
---                                       adds an owed moment and `owedDone` (a purchaseId) removes it
+--                                       adds an owed moment and `owedDone` (a purchaseId) removes it, and
+--                                       `sections` { [name] = data } replaces each named section whole
 -- Owner: ProfileRules (the profile's merge). Offline test: tests/profile.luau and the store's (tests/store.luau).
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileStoreFields. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileStoreFields.luau.
+local ProfileSections = require("./ProfileSections")
+
 local ProfileStoreFields = {}
 
 local function isCount(x: any): boolean
@@ -64,9 +67,15 @@ function ProfileStoreFields.decode(raw: any, p: any)
 	p.receipts = setOf(raw.receipts)
 	p.pendingGifts = intentsOf(raw.pendingGifts)
 	p.owedMoments = momentsOf(raw.owedMoments)
+	p.sections = ProfileSections.decode(raw.sections)
 end
 
 function ProfileStoreFields.apply(out: any, e: any)
+	if e.sections ~= nil then
+		for name, data in e.sections do
+			out.sections[name] = ProfileSections.copy(data) -- the later entry replaces the whole section
+		end
+	end
 	if e.passes ~= nil then
 		for key, held in e.passes do
 			out.passes[key] = if held then true else nil

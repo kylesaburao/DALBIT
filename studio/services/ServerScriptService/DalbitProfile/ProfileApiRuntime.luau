@@ -1,0 +1,222 @@
+--!strict
+-- ProfileApiRuntime: the working side of ProfileApi, on the profile server's own functions. It makes the grants other
+-- systems ask for (through ProfileRules, so each is checked and counted once), reads sections and the profile, and
+-- publishes the signals when the server tells it a grant landed, an area was entered or a purchase was made. Every
+-- server function it needs comes in through the Deps, so the offline tests drive it with fakes.
+--
+--   ProfileApiRuntime.new(d) -> Runtime    binds ProfileApi to the profile's rules (d.api.bind)
+--   ProfileApiRuntime.rolesOf(staff) -> { string }   the distinct roles of Kit.Npc.Staff's roster, in its order
+--   runtime.landed(player, entry)          a grant rule's entry landed in the ledger: fires granted (the entry's Grant)
+--                                          and stat (each stat it carries)
+--   runtime.enter(player, state, area)     the player entered an area: fires granted with an Enter grant
+--   runtime.purchased(player, itemId, currency, gift)   fires purchased
+--   runtime.storeItem(player, state, itemId, gifted, buyer)   a Robux store item landed for the player: fires granted
+--                                          (GiftReceived for a gift, else Premium) and purchased for its buyer (the
+--                                          player; for a gift, `buyer`, nil when they are not in this server)
+--   runtime.storeMoon(player, state, moon, itemId)   MOON bought with Robux landed (a pack, or a premium item the player
+--                                          already owned, itemId): fires granted (Pack) and purchased
+-- d: { api (ProfileApi), Rules, R, Catalogue, roles, stateOf, viewOf, isStaff, grant, changed, say } (grant and changed the
+-- server's: the toast and the save; stateOf(player) the state of a player whose profile is loaded here, else nil; say(key,
+-- message) a warning, once per key). A call for a player with no loaded profile warns and gives false or nil.
+-- Types: Deps, Runtime. Owner: the profile server. Offline test: tests/profile_api.luau.
+-- ModuleScript at ServerScriptService.DalbitProfile.ProfileApiRuntime. Mirror of
+-- studio/services/ServerScriptService/DalbitProfile/ProfileApiRuntime.luau.
+local ProfileApi = require("./ProfileApi")
+local ProfileGrant = require("./ProfileGrant")
+local ProfileKinds = require("../../ReplicatedStorage/DalbitProfile/ProfileKinds")
+local ProfileState = require("./ProfileState")
+
+local ProfileApiRuntime = {}
+
+export type Deps = {
+	api: typeof(ProfileApi),
+	Rules: any,
+	R: any,
+	Catalogue: any,
+	roles: { string },
+	stateOf: (player: Player) -> ProfileState.State?,
+	viewOf: (player: Player, s: ProfileState.State) -> any,
+	isStaff: (player: Player) -> boolean,
+	grant: (player: Player, s: ProfileState.State, ok: boolean, e: any) -> boolean,
+	changed: (player: Player, s: ProfileState.State) -> (),
+	say: (key: string, message: string) -> (),
+}
+export type Runtime = {
+	landed: (player: Player, entry: any) -> (),
+	enter: (player: Player, s: ProfileState.State, area: string) -> (),
+	purchased: (player: Player, itemId: string, currency: string, gift: boolean) -> (),
+	storeItem: (player: Player, s: ProfileState.State, itemId: string, gifted: boolean, buyer: Player?) -> (),
+	storeMoon: (player: Player, s: ProfileState.State, moon: number, itemId: string?) -> (),
+}
+
+-- the rule reasons that are not worth a warning: a repeat of a grant already counted
+local QUIET = table.freeze({ granted = true, owned = true, same = true })
+
+function ProfileApiRuntime.rolesOf(staff: { any }): { string }
+	local seen: { [string]: boolean } = {}
+	local roles: { string } = {}
+	for _, member in staff do
+		local role = member.role
+		if type(role) == "string" and not seen[role] then
+			seen[role] = true
+			table.insert(roles, role)
+		end
+	end
+	return roles
+end
+
+function ProfileApiRuntime.new(d: Deps): Runtime
+	local Rules, R = d.Rules, d.R
+	local enters = 0
+	local stored = 0
+	local K = ProfileKinds.Kind
+
+	-- a grant of the store's, which has no ledger entry here: its id from the session's and a count
+	local function storeGrant(player: Player, s: ProfileState.State, kind: string, points: number, itemId: string?)
+		stored += 1
+		local id = string.format("%s:store:%d", s.session.id, stored)
+		d.api.granted:Fire(player, { kind = kind, points = points, id = id, item = itemId })
+	end
+
+	local function stateFor(call: string, player: Player): ProfileState.State?
+		local s = d.stateOf(player)
+		if s == nil then
+			d.say(
+				call,
+				"DalbitProfile: ProfileApi." .. call .. " for " .. tostring(player) .. ", who has no profile here"
+			)
+		end
+		return s
+	end
+
+	-- the rule's result: its reason warned unless it is a quiet one
+	local function outcome(call: string, player: Player, ok: boolean, why: any): boolean
+		if not ok and QUIET[why] ~= true then
+			d.say(
+				call .. ":" .. tostring(why),
+				"DalbitProfile: ProfileApi." .. call .. " for " .. tostring(player) .. ": " .. tostring(why)
+			)
+		end
+		return ok
+	end
+
+	local function earn(
+		call: string,
+		rule: (any, any, any) -> (boolean, any)
+	): (Player, string, number, string) -> boolean
+		return function(player: Player, id: string, points: number, word: string): boolean
+			local s = stateFor(call, player)
+			if s == nil then
+				return false
+			end
+			local ok, e = rule(s.session, { id = id, points = points, word = word }, R)
+			if not outcome(call, player, ok, e) then
+				return false
+			end
+			return d.grant(player, s, ok, e)
+		end
+	end
+
+	local function grantTitle(player: Player, titleId: string): boolean
+		local s = stateFor("grantTitle", player)
+		if s == nil then
+			return false
+		end
+		local ok, e = Rules.title(s.session, titleId, R)
+		if not outcome("grantTitle", player, ok, e) then
+			return false
+		end
+		return d.grant(player, s, ok, e)
+	end
+
+	local function section(player: Player, name: string): { [string]: any }?
+		local s = stateFor("section", player)
+		if s == nil then
+			return nil
+		end
+		return Rules.section(s.session, name, R)
+	end
+
+	local function setSection(player: Player, name: string, data: { [string]: any }): boolean
+		local s = stateFor("setSection", player)
+		if s == nil then
+			return false
+		end
+		local ok, e = Rules.setSection(s.session, name, data, R)
+		if not outcome("setSection", player, ok, e) then
+			return false
+		end
+		return d.grant(player, s, ok, e)
+	end
+
+	local function read(player: Player): ProfileApi.Read?
+		local s = stateFor("read", player)
+		if s == nil then
+			return nil
+		end
+		local v = d.viewOf(player, s)
+		local staff = d.isStaff(player)
+		local album: { string } = {}
+		for star in v.album do
+			table.insert(album, star)
+		end
+		table.sort(album)
+		local titles: { string } = {}
+		for _, item in d.Catalogue.List do
+			if item.slot == d.Catalogue.Title and Rules.usable(v, item.id, staff, R) then
+				table.insert(titles, item.id)
+			end
+		end
+		return {
+			nightsOut = Rules.stat(v, "nightsOut"),
+			album = album,
+			titles = titles,
+			roles = table.clone(d.roles),
+			ranks = {},
+		}
+	end
+
+	d.api.bind({
+		grantFixed = earn("grantFixed", Rules.fixed),
+		grantPlay = earn("grantPlay", Rules.play),
+		grantTitle = grantTitle,
+		section = section,
+		setSection = setSection,
+		read = read,
+	})
+
+	return {
+		landed = function(player: Player, entry: any)
+			local grant = ProfileGrant.of(entry)
+			if grant ~= nil then
+				d.api.granted:Fire(player, grant)
+			end
+			for name, n in ProfileGrant.stats(entry) do
+				d.api.stat:Fire(player, name, n)
+			end
+		end,
+		enter = function(player: Player, s: ProfileState.State, area: string)
+			enters += 1
+			d.api.granted:Fire(player, ProfileGrant.enter(string.format("%s:enter:%d", s.session.id, enters), area))
+		end,
+		purchased = function(player: Player, itemId: string, currency: string, gift: boolean)
+			d.api.purchased:Fire(player, itemId, currency, gift)
+		end,
+		storeItem = function(player: Player, s: ProfileState.State, itemId: string, gifted: boolean, buyer: Player?)
+			storeGrant(player, s, if gifted then K.GiftReceived else K.Premium, 0, itemId)
+			if not gifted then
+				d.api.purchased:Fire(player, itemId, d.api.Currency.Robux, false)
+			elseif buyer ~= nil then
+				d.api.purchased:Fire(buyer, itemId, d.api.Currency.Robux, true)
+			end
+		end,
+		storeMoon = function(player: Player, s: ProfileState.State, moon: number, itemId: string?)
+			storeGrant(player, s, K.Pack, moon, itemId)
+			if itemId ~= nil then
+				d.api.purchased:Fire(player, itemId, d.api.Currency.Robux, false)
+			end
+		end,
+	}
+end
+
+return table.freeze(ProfileApiRuntime)

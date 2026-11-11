@@ -6,8 +6,10 @@
 -- night). The server owns the states and the grant function; this only decides who is where.
 --
 --   ProfileAreaRun.start(d)   d: { K (Kit.Profile), states, boxes, Areas (ProfileAreas), Rules (ProfileRules), R, grant,
---                             night () -> (count, dark), now () -> seconds, serverId (game.JobId), badge (userId, badgeId) -> ()
---                             }
+--                             night () -> (count, dark), now () -> seconds, serverId (game.JobId), badge (userId, badgeId) ->
+--                             (), enter (player, state, area) -> () }
+--                             enter is called each time a player's root comes into an area from outside any area or
+--                             from another (ProfileApi's Enter grant), whether or not it earns anything
 --                             starts the loop; it runs for the server's life
 -- Types: Deps. Owner: the profile server. Values: Kit.Profile (AreaTick, UmbraBadgeId). Offline test: none (a loop over
 -- Instances; ProfileAreas' own test covers the boxes).
@@ -29,6 +31,7 @@ export type Deps = {
 	now: () -> number,
 	serverId: string,
 	badge: (player: Player, badgeId: number) -> (),
+	enter: (player: Player, s: ProfileState.State, area: string) -> (),
 }
 
 -- the areas' names this module acts on (Kit.Profile.VisitAreas' words) and the root part's name
@@ -67,6 +70,12 @@ function ProfileAreaRun.start(d: Deps)
 				local area = if root ~= nil and root:IsA("BasePart")
 					then d.Areas.areaOf(root.Position, d.boxes)
 					else nil
+				if area ~= s.area then
+					s.area = area
+					if area ~= nil then
+						d.enter(player, s, area)
+					end
+				end
 				if area ~= nil then
 					enterArea(d, player, s, area)
 				end

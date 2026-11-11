@@ -29,9 +29,17 @@
 -- bought with Robux (added to the balance, never to `earned`). A first-ever profile written by one of these entries (a
 -- gift to a player who has never joined) gets the welcome MOON in that same merge, as any first write does, and shows no
 -- welcome when they first join.
+-- The play multiplier (ProfileMultiplier, Kit.Store.Multiplier): a grant of a kind earned by play (ProfileKinds.Multiplied)
+-- is credited with its points already multiplied, by the factor the server gives the session (`setFactor`), so the entry
+-- and the toast carry the final points; the merge adds them as they are. `fixed` and `play` are the grants other systems
+-- make through ProfileApi (a fixed reward, never multiplied; a play earning, multiplied), each counted once per id.
+-- `sections` (ProfileSections) are saved sub-tables another system keeps: `section` and `setSection`.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau in the project folder.
 local ProfileStoreFields = require("./ProfileStoreFields")
+local ProfileKinds = require("./ProfileKinds")
+local ProfileMultiplier = require("./ProfileMultiplier")
+local ProfileSections = require("./ProfileSections")
 
 local ProfileRules = {}
 
@@ -39,7 +47,8 @@ local ProfileRules = {}
 ProfileRules.Upgrades = {}
 
 -- the ledger kinds of the CHEF and SPILL rules (Kit.Profile.ToastWords' keys)
-ProfileRules.KIND = table.freeze({ Chef = "Chef", Spill = "Spill" })
+ProfileRules.KIND = table.freeze({ Chef = ProfileKinds.Kind.Chef, Spill = ProfileKinds.Kind.Spill })
+local KIND = ProfileKinds.Kind
 
 -- the stats the rules themselves write (each must be one of Kit.Profile.Counters or Best; `new` checks)
 local MEALS, TOASTS, NIGHTS_OUT, SKY_NIGHTS = "meals", "toasts", "nightsOut", "skyGardenNights"
@@ -67,6 +76,7 @@ local KNOWN = {
 	receipts = true,
 	pendingGifts = true,
 	owedMoments = true,
+	sections = true,
 }
 
 local function set(list)
@@ -98,7 +108,7 @@ end
 
 -- The rules' values: Kit.Profile (K), the catalogue (Catalogue: Items, Slots, Title, Played) and the stars
 -- (Kit.Celeb.Stars: id -> { group, ... }; nil until the roster lands, when no card or star rule can hold).
-function ProfileRules.new(K, catalogue, stars, vipPass: string?)
+function ProfileRules.new(K, catalogue, stars, vipPass: string?, store: any?)
 	local R = {
 		version = K.Version,
 		earn = K.Earn,
@@ -120,6 +130,7 @@ function ProfileRules.new(K, catalogue, stars, vipPass: string?)
 		stars = stars or {},
 		sale = catalogue.Sale or {},
 		vipPass = vipPass,
+		multiplier = if store ~= nil then ProfileMultiplier.new(store) else nil,
 	}
 	for _, name in { MEALS, TOASTS, NIGHTS_OUT, SKY_NIGHTS } do
 		assert(R.counters[name], "ProfileRules: " .. name .. " is not in Kit.Profile.Counters")
@@ -152,6 +163,7 @@ function ProfileRules.fresh()
 		receipts = {},
 		pendingGifts = {},
 		owedMoments = {},
+		sections = {},
 	}
 end
 
@@ -476,8 +488,9 @@ function ProfileRules.session(id: string, stored, loaded: boolean)
 		stored = stored,
 		ledger = { loaded = loaded, entries = {}, equips = {} },
 		-- this session's memory, never stored: each seat's last sitting ({ left, granted }), the meals (by meal id)
-		-- that earned a toast, the shift on, the entry count for grant ids, the gifts held for their payment (gift)
-		memory = { seats = {}, toasted = {}, shift = nil, seq = 0, gifts = {} },
+		-- that earned a toast, the shift on, the entry count for grant ids, the gifts held for their payment (gift), the
+		-- play multiplier's function (setFactor)
+		memory = { seats = {}, toasted = {}, shift = nil, seq = 0, gifts = {}, factor = nil },
 	}
 end
 
@@ -572,6 +585,21 @@ local function add(session, e)
 	return true, e
 end
 
+-- The play multiplier's factor of a session: `factor()` is called at each credit and gives the number the session's
+-- play points are multiplied by now (the server's: ProfileMultiplier.of on the passes held and STAFF). Without one, 1.
+function ProfileRules.setFactor(session, factor: (() -> number)?)
+	session.memory.factor = factor
+end
+
+-- an entry added with its points multiplied when its kind is earned by play
+local function credit(session, e, R)
+	local factor = session.memory.factor
+	if e.points ~= nil and R.multiplier ~= nil and factor ~= nil then
+		e.points = R.multiplier.scale(e.kind, e.points, factor())
+	end
+	return add(session, e)
+end
+
 -- An entry of the Robux store's (see the header): `fields` are its fields (receipt, bought, passes, intent and the
 -- rest), `kind` its ledger kind, `id` its grant id (a receipt's is its own: `receipt:<PurchaseId>`, so the same receipt
 -- is never added twice), else a session-unique one. Returns (true, entry), or (false, "granted") when that id counts.
@@ -621,7 +649,11 @@ function ProfileRules.meal(session, ev, now: number, R)
 		return false, "seating"
 	end
 	sitting.granted = true
-	return add(session, { id = id, kind = "Meal", points = R.earn.Meal, stats = { [MEALS] = 1 } })
+	return credit(
+		session,
+		{ id = id, kind = KIND.Meal, points = R.earn.Meal, stats = { [MEALS] = 1 }, tableKey = ev.seat },
+		R
+	)
 end
 
 -- CHEF (brief 22 item 43, interfaces C7), on MealComplete: ev = { id = mealId, checked = the check was asked for,
@@ -648,7 +680,7 @@ function ProfileRules.chef(session, ev, _now: number, R)
 	if known(session, id) then
 		return false, "granted"
 	end
-	return add(session, { id = id, kind = ProfileRules.KIND.Chef, points = R.earn.Chef })
+	return credit(session, { id = id, kind = KIND.Chef, points = R.earn.Chef }, R)
 end
 
 -- SPILL (brief 22 item 43, interfaces C7), on each spill in a meal: ev = { id = mealId, count = the meal's spills so
@@ -670,7 +702,7 @@ function ProfileRules.spill(session, ev, _now: number, R)
 	if price <= 0 then
 		return false, "balance"
 	end
-	return add(session, { id = id, kind = ProfileRules.KIND.Spill, price = price })
+	return add(session, { id = id, kind = KIND.Spill, price = price })
 end
 
 -- a toast (decision 17): ev = { meal = the toaster's meal id (the MealComplete id it will end with) while their meal
@@ -680,16 +712,17 @@ function ProfileRules.toast(session, ev, now: number, R)
 	if type(ev) ~= "table" then
 		return false, "event"
 	end
-	local e = { id = newId(session, "toast"), kind = "Toast", points = 0, stats = { [TOASTS] = 1 } }
+	local e = { id = newId(session, "toast"), kind = KIND.Toast, points = 0, stats = { [TOASTS] = 1 } }
 	local at = count(ev.atTable)
 	if at then
 		e.best = { [TOAST_TABLE] = at }
+		e.people = at
 	end
 	if type(ev.meal) == "string" and not session.memory.toasted[ev.meal] then
 		session.memory.toasted[ev.meal] = true
 		e.points = R.earn.Toast
 	end
-	return add(session, e)
+	return credit(session, e, R)
 end
 
 -- clocking in for a role (Kit.Npc.Staff's role names)
@@ -713,10 +746,12 @@ function ProfileRules.job(session, ev, now: number, R)
 		return false, "stat"
 	end
 	shift.jobs += 1
-	return add(
-		session,
-		{ id = newId(session, "job"), kind = "Job", points = R.earn.Job, stats = if stat then { [stat] = 1 } else nil }
-	)
+	return credit(session, {
+		id = newId(session, "job"),
+		kind = KIND.Job,
+		points = R.earn.Job,
+		stats = if stat then { [stat] = 1 } else nil,
+	}, R)
 end
 
 -- clocking out (or the idle clock-out): SHIFT (decision 18) when clocked in MinMinutes with MinJobs jobs at least,
@@ -733,9 +768,10 @@ function ProfileRules.clockOut(session, now: number, R)
 	if shift.jobs < R.shift.MinJobs then
 		return false, "jobs"
 	end
-	return add(
+	return credit(
 		session,
-		{ id = newId(session, "shift"), kind = "Shift", points = R.earn.Shift, shifts = { [shift.role] = 1 } }
+		{ id = newId(session, "shift"), kind = KIND.Shift, points = R.earn.Shift, shifts = { [shift.role] = 1 } },
+		R
 	)
 end
 
@@ -747,10 +783,12 @@ function ProfileRules.visit(session, area: string, now: number, R)
 	if ProfileRules.view(session, R).visits[area] then
 		return false, "once"
 	end
-	return add(
-		session,
-		{ id = newId(session, "visit"), kind = "Visit", points = R.earn.Visit, once = { set = "visits", key = area } }
-	)
+	return credit(session, {
+		id = newId(session, "visit"),
+		kind = KIND.Visit,
+		points = R.earn.Visit,
+		once = { set = "visits", key = area },
+	}, R)
 end
 
 -- the UTC day number of a time: turns at 00:00 UTC
@@ -766,7 +804,11 @@ function ProfileRules.daily(session, now: number, R)
 	if known(session, id) or (last and last >= day) then
 		return false, "day"
 	end
-	return add(session, { id = id, kind = "Daily", points = R.earn.Daily, day = day, stats = { [NIGHTS_OUT] = 1 } })
+	return credit(
+		session,
+		{ id = id, kind = KIND.Daily, points = R.earn.Daily, day = day, stats = { [NIGHTS_OUT] = 1 } },
+		R
+	)
 end
 
 -- meeting a celebrity (decision 17: an autograph or a toast with them): Celeb MOON once per star per server night
@@ -779,7 +821,7 @@ function ProfileRules.celeb(session, star: string, server: string, night: number
 	if known(session, id) then
 		return false, "night"
 	end
-	return add(session, { id = id, kind = "Celeb", points = R.earn.Celeb, met = { star } })
+	return credit(session, { id = id, kind = KIND.Celeb, points = R.earn.Celeb, met = { star } }, R)
 end
 
 -- a photocard for the album (decision 29), on builder4's CardGranted: once per star, kept with the time
@@ -790,9 +832,10 @@ function ProfileRules.card(session, star: string, now: number, R)
 	if ProfileRules.view(session, R).album[star] then
 		return false, "once"
 	end
-	return add(
+	return credit(
 		session,
-		{ id = newId(session, "card"), kind = "Card", once = { set = "album", key = star, value = now } }
+		{ id = newId(session, "card"), kind = KIND.Card, once = { set = "album", key = star, value = now } },
+		R
 	)
 end
 
@@ -801,7 +844,7 @@ function ProfileRules.umbra(session, now: number, R)
 	if ProfileRules.view(session, R).umbra then
 		return false, "once"
 	end
-	return add(session, { id = newId(session, "umbra"), kind = "Umbra", points = R.earn.Umbra, umbra = now })
+	return credit(session, { id = newId(session, "umbra"), kind = KIND.Umbra, points = R.earn.Umbra, umbra = now }, R)
 end
 
 -- a night in the Sky Garden (CLOUD WATCHER): once per server night
@@ -820,6 +863,65 @@ function ProfileRules.count(session, stat: string, n: number, now: number, R)
 		return false, "stat"
 	end
 	return add(session, { id = newId(session, "count"), stats = { [stat] = n } })
+end
+
+-- A grant another system makes (ProfileApi.grantFixed and grantPlay): ev = { id, points, word }, a whole number of MOON
+-- above 0 and the toast's word; counted once per id and kind ("granted" after), "event" when malformed.
+local function outside(session, kind: string, ev, R)
+	if type(ev) ~= "table" or type(ev.id) ~= "string" or ev.id == "" or type(ev.word) ~= "string" then
+		return false, "event"
+	end
+	local points = count(ev.points)
+	if points == nil or points <= 0 or points ~= math.floor(points) then
+		return false, "event"
+	end
+	local id = string.lower(kind) .. ":" .. ev.id
+	if known(session, id) then
+		return false, "granted"
+	end
+	return credit(session, { id = id, kind = kind, points = points, word = ev.word }, R)
+end
+
+-- a fixed reward (a goal's, FIRST NIGHT, a rank-up, a set, a NIGHTS OUT milestone): never multiplied
+function ProfileRules.fixed(session, ev, R)
+	return outside(session, KIND.Fixed, ev, R)
+end
+
+-- a play earning of another system (a team's, a job's): multiplied like the rules' own
+function ProfileRules.play(session, ev, R)
+	return outside(session, KIND.Play, ev, R)
+end
+
+-- an earned Catalogue title given by another system: the title is owned from then on. Refused ("item") for an id that
+-- is not an earned title of the catalogue, ("owned") for one held already.
+function ProfileRules.title(session, id: string, R)
+	local item = R.items[id]
+	if item == nil or item.earn == nil then
+		return false, "item"
+	end
+	if ProfileRules.view(session, R).owned[id] ~= nil then
+		return false, "owned"
+	end
+	return ProfileRules.record(session, KIND.Title, { item = id })
+end
+
+-- a section's saved table as the session sees it: a copy, nil when none is saved
+function ProfileRules.section(session, name: string, R)
+	local data = ProfileRules.view(session, R).sections[name]
+	return if data ~= nil then ProfileSections.copy(data) else nil
+end
+
+-- save a section: a JSON-safe table under a name, replacing the section whole when it differs from what is saved
+-- ("event" for a bad name or value, "same" when nothing would change)
+function ProfileRules.setSection(session, name: string, data, R)
+	if type(name) ~= "string" or name == "" or type(data) ~= "table" or not ProfileSections.safe(data) then
+		return false, "event"
+	end
+	local current = ProfileRules.view(session, R).sections[name]
+	if current ~= nil and ProfileSections.equal(current, data) then
+		return false, "same"
+	end
+	return ProfileRules.record(session, KIND.Section, { sections = { [name] = ProfileSections.copy(data) } })
 end
 
 -- ---------------------------------------------------------------- the shop
@@ -850,7 +952,7 @@ function ProfileRules.buy(session, id: string, now: number, R)
 		return false, "balance"
 	end
 	local blind = not session.ledger.loaded -- bought while the load had failed: merge keeps it (b25-15)
-	return add(session, { id = newId(session, "buy"), kind = "Buy", item = id, price = item.price, blind = blind })
+	return add(session, { id = newId(session, "buy"), kind = KIND.Buy, item = id, price = item.price, blind = blind })
 end
 
 -- GIFT (decision 28): the sender pays; the item lands in the recipient's ledger with the sender's name (the ribbon);
@@ -875,8 +977,8 @@ function ProfileRules.gift(sender, recipient, id: string, fromName: string, now:
 	end
 	local blind = not sender.ledger.loaded -- paid while the sender's load had failed: merge keeps it (b25-15)
 	local _, paid =
-		add(sender, { id = newId(sender, "gave"), kind = "Gift", price = item.price, gave = id, blind = blind })
-	local got = { id = newId(recipient, "gift"), kind = "Gifted", item = id, from = fromName }
+		add(sender, { id = newId(sender, "gave"), kind = KIND.Gift, price = item.price, gave = id, blind = blind })
+	local got = { id = newId(recipient, "gift"), kind = KIND.Gifted, item = id, from = fromName }
 	if hold == true and not blind then
 		sender.memory.gifts[paid.id] = { recipient = recipient, entry = got, price = item.price }
 		return true, paid, got, true
@@ -894,7 +996,7 @@ end
 -- back to the giver as a ledger entry of its own, `refund` MOON added to the balance and not to `earned`, counted once
 -- by its grant id like any entry. `g` is saved's deliver record.
 function ProfileRules.refund(sender, g)
-	return add(sender, { id = newId(sender, "refund"), kind = "Refund", refund = g.price })
+	return add(sender, { id = newId(sender, "refund"), kind = KIND.Refund, refund = g.price })
 end
 
 -- EQUIP (decision 26): a usable item (usable: owned, or sold in the shop for a STAFF player, `staff`) in its own

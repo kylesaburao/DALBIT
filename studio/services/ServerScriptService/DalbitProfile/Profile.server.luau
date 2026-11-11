@@ -39,6 +39,11 @@
 --     use every item the shop sells without owning it (ProfileRules.usable): their view shows those equips, the save
 --     never stores them, and when the attribute goes the session's equips of items they don't own are dropped
 --     (ProfileRules.revoke). GIFT still costs the giver MOON; earned things stay earned.
+--   Play multiplier (ProfileMultiplier, Kit.Store.Multiplier): VIP 1.5x, DOUBLE MOON 2x, both 3x, STAFF none, applied when
+--     a play grant is credited (ProfileRules.setFactor reads the passes held and STAFF at each credit), so the entry, the
+--     toast and State's `multiplier` carry the final value.
+--   ProfileApi (ProfileApiRuntime): the grants, sections and signals other systems use; grant() tells it each grant that
+--     lands, ProfileAreaRun each area entry, and the request and store paths each purchase.
 -- State's JSON (ProfileView), to its own player only (points and stats stay private).
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Profile. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Profile.server.luau in the project folder.
@@ -91,6 +96,8 @@ local ProfileWatch = require("./ProfileWatch")
 local ProfileHooks = require("./ProfileHooks")
 local Store = require("./Store")
 local ProfileAreaRun = require("./ProfileAreaRun")
+local ProfileApi = require("./ProfileApi")
+local ProfileApiRuntime = require("./ProfileApiRuntime")
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 -- the shared helpers' names under ReplicatedStorage
@@ -103,7 +110,7 @@ local H = K.Hooks
 -- the star roster (builder4's Kit.Celeb.Stars), empty until it lands: no card or star grant holds without it
 local stars = Kit.Celeb and Kit.Celeb.Stars or nil
 local storeRules = StoreRules.new(Kit.Store)
-local R = ProfileRules.new(K, Catalogue, stars, Kit.Store.VipPass)
+local R = ProfileRules.new(K, Catalogue, stars, Kit.Store.VipPass, Kit.Store)
 
 local clubMin, clubMax = Kit.clubBox()
 local umbraMin, umbraMax = Kit.umbraBox()
@@ -228,6 +235,7 @@ local viewDeps: ProfileView.Deps = {
 	Rules = ProfileRules,
 	R = R,
 	passKeys = storeRules.passKeys(),
+	multiplier = R.multiplier,
 }
 
 local function publish(player: Player, s)
@@ -310,6 +318,7 @@ local function liveState(userId: number)
 	return player, s
 end
 
+local api -- ProfileApiRuntime's (below, once grant exists): the signals' firing
 local NO_STORE = "no DataStore"
 local EVENT_ITEM, EVENT_MOON = "Item", "Moon" -- Store's notify kinds (StoreTypes.Event)
 local disconnects = {}
@@ -391,6 +400,12 @@ local robux = Store.new({
 				toast(player, string.format(K.PointsToast, event.moon, K.ToastWords.Pack))
 			end
 			publish(player, s)
+			if event.kind == EVENT_ITEM and event.item ~= nil then
+				local buyer = if event.buyer ~= nil then Players:GetPlayerByUserId(event.buyer) else nil
+				api.storeItem(player, s, event.item, event.from ~= nil, buyer)
+			elseif event.kind == EVENT_MOON and event.moon ~= nil then
+				api.storeMoon(player, s, event.moon, event.item)
+			end
 		end,
 		isStaff = function(userId)
 			local player = Players:GetPlayerByUserId(userId)
@@ -432,18 +447,36 @@ local function grant(player: Player, s, ok, e): boolean
 	if not ok then
 		return false
 	end
+	api.landed(player, e)
 	if s.leaving then
 		changed(player, s) -- counted and saved by the leave; nobody to toast
 		return true
 	end
 	if type(e) == "table" and (e.points or 0) > 0 then
-		toast(player, string.format(K.PointsToast, e.points, K.ToastWords[e.kind] or ""))
+		toast(player, string.format(K.PointsToast, e.points, e.word or K.ToastWords[e.kind] or ""))
 	elseif type(e) == "table" and (e.price or 0) > 0 then
 		toast(player, string.format(K.DebitToast, e.price, K.ToastWords[e.kind] or ""))
 	end
 	changed(player, s)
 	return true
 end
+
+-- ProfileApi: its grants and sections through this server's grant and changed, and its signals fired as they land
+api = ProfileApiRuntime.new({
+	api = ProfileApi,
+	Rules = ProfileRules,
+	R = R,
+	Catalogue = Catalogue,
+	roles = ProfileApiRuntime.rolesOf(Kit.Npc.Staff),
+	stateOf = stateOf,
+	viewOf = function(player: Player, s)
+		return (viewOf(player, s))
+	end,
+	isStaff = isStaff,
+	grant = grant,
+	changed = changed,
+	say = say,
+})
 
 -- the night count (SkySync's): the night under way, and whether it is dark
 local function night(): (number, boolean)
@@ -481,6 +514,9 @@ local function join(player: Player)
 	end
 	local id = string.format("%s:%d:%d", game.JobId, player.UserId, math.floor(now() * 1000))
 	local s = ProfileState.new(ProfileRules.session(id, nil, false))
+	ProfileRules.setFactor(s.session, function(): number
+		return R.multiplier.of((viewOf(player, s)).passes, isStaff(player))
+	end)
 	states[player] = s
 	local ok, raw = false, nil
 	if store then
@@ -547,6 +583,7 @@ local function giftTo(player: Player, s, id: string, userId: number, t: number)
 		return
 	end
 	changed(player, s)
+	api.purchased(player, id, ProfileApi.Currency.Moon, true)
 	if isHeld == true then
 		schedule(player, s, 0) -- the payment's save at once: the gift lands when it does (landed)
 	else
@@ -582,6 +619,7 @@ scope:add(request.OnServerEvent:Connect(function(player, action, a, b, c)
 	if name == ACTION.Buy and type(a) == "string" then
 		if ProfileRules.buy(s.session, a, t, R) then
 			changed(player, s)
+			api.purchased(player, a, ProfileApi.Currency.Moon, false)
 		end
 	elseif name == ACTION.Gift and type(a) == "string" and type(b) == "number" and b == math.floor(b) then
 		giftTo(player, s, a, b, t)
@@ -616,6 +654,9 @@ ProfileAreaRun.start({
 	night = night,
 	now = now,
 	serverId = game.JobId,
+	enter = function(player: Player, s, area: string)
+		api.enter(player, s, area)
+	end,
 	badge = function(player: Player, badgeId: number)
 		local ok, err = pcall(BadgeService.AwardBadge, BadgeService, player.UserId, badgeId)
 		if not ok then

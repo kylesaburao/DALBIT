@@ -10794,6 +10794,12 @@ Kit.Store = {
 	PassOrder = { "Vip", "DoubleMoon", "GiftItems", "PhotoExtras", "Bartender", "Chef", "Dj" }, -- the order listed
 	VipPass = "Vip",             -- the pass the VIP set and title are held by (Catalogue.Sale.Vip)
 	GiftPass = "GiftItems",      -- the pass that lets its holder gift premium items
+	DoublePass = "DoubleMoon",   -- the pass that doubles the MOON earned by play
+	VipTitle = "title_vip",      -- the Catalogue title the VIP pass holds, shown in gold under the name
+	-- the multiplier on MOON earned by play (ProfileMultiplier): VIP alone, DOUBLE MOON alone, both passes together;
+	-- STAFF earn none. The welcome, goal rewards, rank-ups, set rewards, milestones, packs, gifts and refunds are never
+	-- multiplied, nor is any debit
+	Multiplier = { Vip = 1.5, DoubleMoon = 2, Both = 3 },
 	PassAttributePrefix = "Pass_", -- each held pass is published on its Player as the attribute Pass_<PassKey> (true or false)
 	MoonRate = "Moon500",        -- the pack whose MOON per Robux a premium item is worth as MOON when it can't be granted
 	-- the bounded retry of the store's own DataStore and MarketplaceService calls: a call that fails is tried again
@@ -10847,6 +10853,7 @@ table.freeze(Kit.Store.Kinds)
 table.freeze(Kit.Store.PassOrder)
 table.freeze(Kit.Store.Retry)
 table.freeze(Kit.Store.PolicyKeys)
+table.freeze(Kit.Store.Multiplier)
 -- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
 -- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
 -- colour, each with its reason. Built-in materials only.
