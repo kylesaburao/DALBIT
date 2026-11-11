@@ -1,14 +1,16 @@
 --!strict
--- MixLineHudView: the DJ line's rows on the screen, one ScreenGui in the player's PlayerGui (docs/detail-notes/61/dj-workflow.md
--- sections 1 and 2; the HallStrip and Moments boards). One vertical stack, centred at the top in TopStack's Dj slot, holding the
--- rows MixLineView.model gives: each a glass plate with its parts in one line, RowGap apart, StripPaddingX in from the plate's
--- ends and SectionGap between parts (all Kit.Display through HudLook). A text part is a HudText label, Secondary when dim; a
--- button is a HudChips chip in the Lit ring (the LED), a PRIMARY one also filled, a DANGER one in the danger ring with its words
--- still Led. A row is rebuilt only when its shape (its parts' kinds and verbs) changes; otherwise only the words change, so a
--- clock ticking never replaces a button under a press. The stack scales with the HUD (SettingsRules.scale) and hides while it
--- has no rows. It stands centred, or in the strip left of an open edge panel (GoalsPillRules.centreX, as the FIRST NIGHT pill
--- does), moved again when the panel's box, the stack or the screen changes; the hall DJ panel (Kit.Display.EdgeDecks), with
--- a layout of its own, leaves it centred. Its instances and connections are the scope's.
+-- MixLineHudView: the DJ line's rows on the screen, one ScreenGui in the player's PlayerGui
+-- (docs/detail-notes/61/dj-workflow.md sections 1 and 2; the HallStrip and Moments boards). One vertical stack, centred at the
+-- top in TopStack's Dj slot, holding the rows MixLineView.model gives, each drawn as MixLineView.rowLook says: a row with words
+-- a glass plate with its parts in one line, RowGap apart, StripPaddingX in from the plate's ends and SectionGap between parts
+-- (all Kit.Display through HudLook). A text part is a HudText label, Secondary when dim; a button is a HudChips chip in the Lit
+-- ring (the LED), a PRIMARY one also filled, a DANGER one in the danger ring with its words still Led. A row of Spacer parts
+-- (the strip's kept place) is a clear frame of the same height with nothing drawn: no fill, no stroke, no words. A row is
+-- rebuilt only when its shape (its parts' kinds and verbs) changes; otherwise only the words change, so a clock ticking never
+-- replaces a button under a press. The stack scales with the HUD (SettingsRules.scale) and hides while it has no rows. It
+-- stands centred, or in the strip left of an open edge panel (GoalsPillRules.centreX, as the FIRST NIGHT pill does), moved
+-- again when the panel's box, the stack or the screen changes; the hall DJ panel (Kit.Display.EdgeDecks), with a layout of its
+-- own, leaves it centred. Its instances and connections are the scope's.
 --
 --   MixLineHudView.new(playerGui, deps, scope) -> View
 --     deps.send(verb)    a button's MixNames.Verb was pressed
@@ -51,6 +53,25 @@ local function shapeOf(row: MixLineView.Row): string
 		table.insert(keys, part.kind .. (if part.verb ~= nil then part.verb else ""))
 	end
 	return table.concat(keys, SHAPE_SEPARATOR)
+end
+
+-- a row Kit.Display's sizes stand for in MixLineView.rowLook
+local function sizes(): MixLineView.Sizes
+	return { ChipHeight = HudLook.number(N.ChipHeight), RowGap = HudLook.number(N.RowGap) }
+end
+
+-- a row that only keeps its height: a clear frame, no plate, stroke or parts
+local function newSpacer(stack: Frame, order: number, look: MixLineView.RowLook): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = NAME.Row
+	local clear = look.transparency
+	assert(clear ~= nil, "MixLineHudView: a spacer row's look names its transparency")
+	frame.BackgroundTransparency = clear
+	frame.BorderSizePixel = 0
+	frame.Size = UDim2.fromOffset(0, look.height)
+	frame.LayoutOrder = order
+	frame.Parent = stack
+	return frame
 end
 
 local function newRow(stack: Frame, order: number): Frame
@@ -118,8 +139,15 @@ local function newChip(frame: Frame, part: MixLineView.Part, order: number, deps
 end
 
 local function build(stack: Frame, row: MixLineView.Row, order: number, deps: Deps): Built
-	local frame = newRow(stack, order)
+	local look = MixLineView.rowLook(row, sizes())
 	local handles: { Handle } = {}
+	if not look.plate then
+		for _ in row.parts do
+			table.insert(handles, { label = nil, chip = nil })
+		end
+		return { frame = newSpacer(stack, order, look), shape = shapeOf(row), handles = handles }
+	end
+	local frame = newRow(stack, order)
 	for i, part in row.parts do
 		if part.kind == PartKind.Button then
 			table.insert(handles, { label = nil, chip = newChip(frame, part, i, deps) })

@@ -282,11 +282,34 @@ test(
 		end
 		local empty = rowOf(MixLineView.model(strip({}), m, NOW, true), RowId.Strip)
 		expect(
-			empty ~= nil and #empty.parts == 1 and empty.parts[1].kind == PartKind.Text and empty.parts[1].text == "",
-			"the reserved strip must be one empty text part, so it keeps a label's height"
+			empty ~= nil and #empty.parts == 1 and empty.parts[1].kind == PartKind.Spacer and empty.parts[1].text == "",
+			"the reserved strip must be one Spacer part, so it keeps a row's height with no words"
 		)
 	end
 )
+
+test("the kept strip draws nothing (no fill, no stroke) and stands as tall as a filled strip", function()
+	local sizes: MixLineView.Sizes = { ChipHeight = 10, RowGap = 3 } -- the tests' own sizes, not Kit's: only the comparison matters
+	local m = mine({ [M.State] = LineState.Waiting, [M.Place] = "YOU ARE 3RD" })
+	local kept = rowOf(MixLineView.model(strip({}), m, NOW, true), RowId.Strip)
+	local filled = rowOf(MixLineView.model(DECKS, m, NOW, true), RowId.Strip)
+	expect(kept ~= nil and filled ~= nil, "both strips drawn")
+	local keptLook = MixLineView.rowLook(kept :: MixLineView.Row, sizes)
+	local filledLook = MixLineView.rowLook(filled :: MixLineView.Row, sizes)
+	expect(
+		not keptLook.plate and keptLook.transparency == 1,
+		"the kept strip must have no fill (BackgroundTransparency 1)"
+	)
+	expect(not keptLook.stroke, "the kept strip must have no stroke")
+	expect(keptLook.height == filledLook.height, "the kept strip must be as tall as a filled strip")
+	expect(
+		filledLook.plate and filledLook.stroke and filledLook.transparency == nil,
+		"a filled strip keeps its glass plate"
+	)
+	for _, part in (kept :: MixLineView.Row).parts do
+		expect(part.text == "", "the kept strip must draw no words")
+	end
+end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
