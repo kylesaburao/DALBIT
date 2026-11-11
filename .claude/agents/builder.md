@@ -18,7 +18,8 @@ tells you to reach a safe point and update the file; a new builder then takes yo
 **Start (and after any resume where you've lost track)**
 1. Run `/moonlight-builder` (the Skill tool), then read `docs/HANDOFF.md`, `docs/BUILDER.md` and
    `docs/ops/rules.md`, then your brief and the handoff notes the director names.
-2. Read `Workspace.README` (mirror `studio/Workspace.README.lua`) before any place work.
+2. Read `Workspace.README` (mirror `studio/Workspace.README.lua`) by section before any place work: the opening,
+   sections 1 to 4, 17 and the sections your task touches; never the whole file (CLAUDE.md). Offline work needs none.
 
 **How you work**
 - You orchestrate; keep your own context lean. Delegate with the Agent tool:

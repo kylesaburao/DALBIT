@@ -324,10 +324,16 @@ test("THIS WEEK draws five of what qualifies, and fewer when fewer qualify", fun
 		#GoalRules.ensure(nil, MONDAY, ctx(MONDAY, { roles = { GoalsNames.Role.Cook, GoalsNames.Role.Host } })).week.goals
 			== GoalsConfig.WeekGoals
 	)
-	expect(#few.week.goals == 3, "shifts, meals, venues only")
+	expect(#few.week.goals == 4, "shifts, meals, venues and the cook's PERFECT DISHES")
 	for _, g in few.week.goals do
 		expect(g.id ~= W.Card and g.id ~= W.Rank and g.id ~= W.Roles)
 	end
+	local noRole = GoalRules.ensure(
+		nil,
+		MONDAY,
+		ctx(MONDAY, { missingCard = false, shiftsToRank = GoalsConfig.RankWithinShifts + 1, roles = {} })
+	)
+	expect(#noRole.week.goals == 3, "shifts, meals, venues only without a usable role")
 	local far = GoalRules.ensure(
 		nil,
 		MONDAY,
@@ -367,6 +373,34 @@ test("WORK 2 DIFFERENT ROLES needs two roles, not two shifts", function()
 		s.week.goals[1].done and #r == 2 and r[1].points == GoalsConfig.Points.Week,
 		"the goal, then the week's bonus (it was the only goal)"
 	)
+end)
+
+-- catches: COOK 3 PERFECT DISHES drawn for a player with no usable cook role, or a perfectDishes stat not advancing it
+test("COOK 3 PERFECT DISHES is drawn only with the cook role usable and counts perfectDishes stat events", function()
+	local def = GoalsConfig.Week[W.PerfectDishes]
+	local function offered(roles: { string }): boolean
+		local ids = GoalRules.ensure(nil, MONDAY, ctx(MONDAY, { missingCard = false, roles = roles })).week.goals
+		for _, g in ids do
+			if g.id == W.PerfectDishes then
+				return true
+			end
+		end
+		return false
+	end
+	expect(not offered({}), "no role, not offered")
+	expect(not offered({ GoalsNames.Role.Host }), "a host's roles, not offered")
+	expect(offered({ GoalsNames.Role.Cook }), "the cook role, offered")
+	local s = GoalRules.ensure(nil, MONDAY, ctx(MONDAY, { roles = { GoalsNames.Role.Cook } }))
+	s.week.goals = { GoalMatch.newEntry(W.PerfectDishes) }
+	local stat = GoalsNames.Stat.PerfectDishes
+	expect(
+		GoalMatch.amount(def, ev(K.Stat, { stat = GoalsNames.Stat.PerfectPieces, delta = 3 })) == 0,
+		"pieces are not dishes"
+	)
+	GoalRules.apply(s, ev(K.Stat, { stat = stat, delta = 2 }), ctx(MONDAY, { roles = { GoalsNames.Role.Cook } }))
+	expect(s.week.goals[1].have == 2 and not s.week.goals[1].done)
+	GoalRules.apply(s, ev(K.Stat, { stat = stat, delta = 1 }), ctx(MONDAY, { roles = { GoalsNames.Role.Cook } }))
+	expect(s.week.goals[1].done, "three perfectDishes finish it")
 end)
 
 test("all five week goals pay the weekly bonus once, ids unique", function()

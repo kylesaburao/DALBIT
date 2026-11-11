@@ -64,7 +64,7 @@ place's `Workspace.README`.
 
 | What | Where | Notes |
 |---|---|---|
-| Design language (canonical, inside the place) | Roblox Studio place **MOONLIGHT**, placeId `104997607967276`, script `Workspace.README` | Disabled, comment-only Script. Read it in full before touching the place (user's global rule). |
+| Design language (canonical, inside the place) | Roblox Studio place **MOONLIGHT**, placeId `104997607967276`, script `Workspace.README` | Disabled, comment-only Script. Read it by section before touching the place (CLAUDE.md: the opening, sections 1 to 4 and 17, and the sections the task touches). |
 | Same README, verbatim copy | [`studio/Workspace.README.lua`](../studio/Workspace.README.lua) | Rojo pushes it (through `studio/readme/README.server.lua`, a symlink). |
 | Plan coordinates (source of truth) | [`plans/render_plan.py`](../plans/render_plan.py) | Every coordinate, the drawing, and the clearance and walkability checks ([`ops/plan.md`](ops/plan.md)). |
 | Plan sheet | [`plans/sky-junction-c3.png`](../plans/sky-junction-c3.png) / `.svg` | Main floor, lower floor, section A–A, legend, key decisions. Regenerate, never hand-edit. |

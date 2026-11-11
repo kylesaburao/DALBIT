@@ -4,7 +4,7 @@
 -- model's footprint (FoodModels.footprint), clear of the places; entries laid again on another table; the finished
 -- dishes cleared.
 --
---   FoodLay.new(m, world) -> Lay   m: { Kit, Tables, Setting, FoodRules, FoodModels, TableItems }; world: FoodWorld's
+--   FoodLay.new(m, world) -> Lay   m: { Kit, Tables, Setting, FoodRules, FoodModels, TableItems, LineRules, LineNames }; world: FoodWorld's
 --   Lay.spotFor(key, kind, cutKind?, n?) -> x, y, z, yaw   the next spot on the table for a model of a kind
 --   Lay.banchanOf(key)          the table's banchan dishes: the setting's (Settings/<key>) and any laid (Tables/<key>)
 --   Lay.plan(tray) -> Plan      what a tray lays, decided once: FoodRules.layPieces' pieces (each with its Seed), whether
@@ -16,7 +16,9 @@
 --                               on the spot after the plan's first piece; a tray for a player whose payload names its
 --                               cook or bartender (Kit.Food.Models.GiftCard.KitchenKey, TEAM) lays a KitchenCard entry
 --                               there the same way, carrying GiftName only (it is no gift); a player's entries carry Owner
---                               (their UserId).
+--                               (their UserId); a tray whose payload
+--                               marks its dish Perfect (m.LineRules.payloadKey() = m.LineNames.Mark.Perfect) lays entries
+--                               carrying the boolean m.LineNames.GlintAttr.
 --                               Returns the entries it laid; lays nothing for a key with no grill (a tablet place's
 --                               tray, which DalbitBars lays at the seat)
 --   Lay.lay(tray) -> { entry }  a delivered tray at its grill table: place(tray.key, plan(tray)); nothing for a key with
@@ -42,6 +44,7 @@ export type Plan = {
 	gift: any?, -- the gift's payload ({ giftFrom, giftName }), else nil
 	kitchen: string?, -- the display name of the player cook or bartender a tray for a player carries a card of, else nil
 	owner: any?, -- the Player of a player's tray, else nil
+	glint: boolean, -- the tray's payload marks its dish Perfect (THE LINE): its entries carry LineNames.GlintAttr
 }
 
 export type Lay = {
@@ -115,7 +118,8 @@ function FoodLay.new(m: any, world: any): Lay
 	end
 
 	local function plan(tray: any): Plan
-		local out: Plan = { pieces = {}, refill = false, refilled = false, gift = nil, kitchen = nil, owner = nil }
+		local out: Plan =
+			{ pieces = {}, refill = false, refilled = false, gift = nil, kitchen = nil, owner = nil, glint = false }
 		local key = tray.key
 		if type(key) ~= "string" then
 			return out
@@ -124,6 +128,7 @@ function FoodLay.new(m: any, world: any): Lay
 		out.gift = if type(payload) == "table" and payload.giftFrom ~= nil then payload else nil
 		local from = if type(payload) == "table" then payload[MODELS.GiftCard.KitchenKey] else nil
 		out.kitchen = if type(from) == "string" and from ~= "" then from else nil
+		out.glint = type(payload) == "table" and payload[m.LineRules.payloadKey()] == m.LineNames.Mark.Perfect
 		local owner = tray.owner
 		out.owner = if typeof(owner) == "Instance" and owner:IsA("Player") then owner else nil
 		local pieces, refill, unknown = FoodRules.layPieces(tray, world.menuItems, Kit, #banchanOf(key) > 0, pick)
@@ -162,6 +167,9 @@ function FoodLay.new(m: any, world: any): Lay
 		local marks: { [string]: any } = {}
 		if gift ~= nil then
 			marks[A.GiftFrom], marks[A.GiftName] = gift.giftFrom, gift.giftName
+		end
+		if p.glint then
+			marks[m.LineNames.GlintAttr] = true
 		end
 		-- a player's tray: each entry carries its orderer's UserId (their own drinks follow them to another table)
 		if p.owner ~= nil then
