@@ -161,7 +161,17 @@ function WorkPropsCues.new(ctx: Ctx): Cues
 		local stage, fraction, share = WorkPropsRules.flipLook(fryAt, now, seconds)
 		local color, material = FoodModels.tone(cut, stage, fraction)
 		piece.Color = color
-		piece.Material = (Enum.Material :: any)[material]
+		local mat = Enum.Material:FromName(material)
+		if mat ~= nil then
+			piece.Material = mat
+		else
+			say(
+				"material " .. material,
+				"DalbitWork.WorkPropsCues: FoodModels.tone gave an unknown material "
+					.. material
+					.. ", so FLIP's piece keeps its material"
+			)
+		end
 		if sizzle ~= nil then
 			sizzle.PlaybackSpeed = C.Flip.SizzleFrom + (C.Flip.SizzleTo - C.Flip.SizzleFrom) * share
 		end

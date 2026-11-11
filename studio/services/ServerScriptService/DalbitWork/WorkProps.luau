@@ -213,7 +213,7 @@ local function traysOf(
 	snap: WorkPropsRules.Snapshot,
 	say: (reason: string, message: string) -> ()
 )
-	local km, bus = seams.Kitchen :: any, seams.StaffBus
+	local km, bus = seams.Kitchen, seams.StaffBus
 	for _, t in km.lamps(k) do
 		local job = jobs[t.id]
 		if job ~= nil and job.staff == nil and job.waiting ~= true and (job.kind == K.Carry or job.kind == K.Lift) then
@@ -380,7 +380,7 @@ function WorkProps.start(deps: Deps)
 			say("kitchen", "DalbitWork.WorkProps: no kitchen on the FoodBus yet, so only the bell stands")
 			return snap
 		end
-		local km = seams.Kitchen :: any
+		local km = seams.Kitchen
 		local jobs = jobsOf(k)
 		snap.rail = railOf(km, k, stations, menu)
 		snap.cooks = cooksOf(deps, km, k, menu)
@@ -428,7 +428,7 @@ function WorkProps.start(deps: Deps)
 		end
 		local ctx: WorkPropsRules.Ctx = {
 			work = deps.W,
-			states = (seams.Kitchen :: any).STATE,
+			states = seams.Kitchen.STATE,
 			names = menu.names,
 			cookSeconds = function(dish: string?): number?
 				return WorkPropsRules.cookSeconds(dish, menu.classOf, Kit.Food)
