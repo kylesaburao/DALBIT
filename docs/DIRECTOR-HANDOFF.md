@@ -19,6 +19,10 @@ Both resume from the pause record below.
 pool on the first job error (a crash now surfaces only after every job ends); seoul_plan prints a per-check FAIL tally at
 the end (output only); a `--only <section>` mode from b3's section probe. The user said yes (2026-11-11, after brief 60): seoul_fork's
 workers take slots from machine_lock's pool (shared with the gate) so concurrent runs queue instead of oversubscribing.
+Also the user's yes (2026-11-11): a deterministic local job runner. A builder queues a check (seoul_plan --check,
+district checks, numerics --check, suites, the gate) against a sha; the runner takes a worktree at that sha, runs on the
+machine pool, writes the full log plus a grouped report (one line per distinct failing check), and notifies the builder.
+No LLM on the runner's side. Its interface stays the same if it later points at a remote or containerized runner.
 
 **Queued after brief 60 is live (the user, 2026-11-11):** merge the builder process docs (`.claude/agents/builder.md`,
 the builder skill, `docs/BUILDER.md`, `docs/ops/rules.md`, `docs/HANDOFF.md`, about 21k tokens with repeats) into one
