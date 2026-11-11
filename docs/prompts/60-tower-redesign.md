@@ -296,7 +296,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
     within each course; a defect, fixed before the train cut if it passes, else first in the second pass.
     - Against the massing (old b3's course work; the director's calls, the massing being the base look): the roof
       stones sit 720 to 750, 1,470 to 1,500 and 2,220 to 2,250 (their tops at item 7's heights), and their wraps reach
-      about 25 past each fin tip; the massing's fins are single smooth wedges, so they stay unstepped.
+      20 past each fin tip (measured on the massing); the massing's fins are single smooth wedges, so they stay
+      unstepped.
+    - After the rebuild (b3's captures Kc and K3): the roof stones, crown and finial read as the massing's; the
+      courses read faintly. The second pass adds a visible joint line at each course step. The brackets under the
+      roof stones stay (the user's bracket sets), and the drum-side fin runs down to the collar.
   - **The ribbed face stays** (the user, on GUST's face reading as ribbed pale stone with dark slots against the
     massing's plain stone: "Keep the ribbed face").
 - **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
