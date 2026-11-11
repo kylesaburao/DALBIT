@@ -16,12 +16,15 @@
 --   MixLineView.playedKeys(played) -> { string }   the track keys of a Strip's played text, in order
 --   MixLineView.clock(secondsLeft) -> "0:24"   whole seconds, rounded up
 --   MixLineView.model(strip, mine, now, inHall) -> Model   the rows to draw: Strip (the hall's one row while a player DJs or a result
---       shows, only while inHall; while inHall and any other row shows it keeps its place as one empty text part, so a skip or
---       the decks emptying moves no card), Line (the waiting place with LEAVE DJ LINE, or the call-up with TAKE THE DECKS), Invite (B2B WITH
+--       shows, only while inHall; while inHall and any other row shows it keeps its place as one Spacer part, so a skip or the
+--       decks emptying moves no card), Line (the waiting place with LEAVE DJ LINE, or the call-up with TAKE THE DECKS), Invite (B2B WITH
 --       <NAME> with ACCEPT and DECLINE), Set (the finished turn's GREAT SET, GOOD SET or SET DONE, with REJOIN LINE for a player not in the line), Notice (a refusal's words). Each part is Text (dim or not) or Button (a MixNames.Verb the
---       press sends, a PartRole). refreshAt is the server time the words next change (a clock's next second or an expiry), nil when
---       they never do on their own.
--- Types: Strip, Mine, Result, Part, Row, Model. Names: RowId, PartKind, PartRole.
+--       press sends, a PartRole) or Spacer (no words: the row only keeps its height). refreshAt is the server time the words next
+--       change (a clock's next second or an expiry), nil when they never do on their own.
+--   MixLineView.rowLook(row, sizes) -> RowLook   how a row is drawn, from Kit.Display's sizes passed in (ChipHeight, RowGap): a row
+--       with words is a glass plate (plate, its own fill, stroke); a row of Spacer parts draws nothing (no plate, background
+--       transparency 1, no stroke); every row is `height` tall, its parts' line (ChipHeight) with RowGap above and below.
+-- Types: Strip, Mine, Result, Part, Row, Model, Sizes, RowLook. Names: RowId, PartKind, PartRole.
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixLineView. Tested through the server's tests/mix_line.luau and tests/mix_line_hud.luau.
 local MixConfig = require("./MixConfig")
 local MixLineNames = require("./MixLineNames")
@@ -54,6 +57,9 @@ export type Mine = {
 export type Part = { kind: string, text: string, dim: boolean, verb: string?, role: string? }
 export type Row = { id: string, parts: { Part } }
 export type Model = { rows: { Row }, refreshAt: number? }
+export type Sizes = { ChipHeight: number, RowGap: number }
+-- plate: the glass plate draws (its fill and edge); transparency: the row's BackgroundTransparency, nil for the plate's own
+export type RowLook = { plate: boolean, transparency: number?, stroke: boolean, height: number }
 type Line = MixLineRules.Line
 
 local Action, Words, LineState = MixLineNames.Action, MixNames.Words, MixNames.LineState
@@ -65,10 +71,11 @@ local WORDS: { [string]: string } = table.freeze({
 })
 
 local RowId = table.freeze({ Strip = "Strip", Line = "Line", Invite = "Invite", Notice = "Notice", Set = "Set" })
-local PartKind = table.freeze({ Text = "Text", Button = "Button" })
+local PartKind = table.freeze({ Text = "Text", Button = "Button", Spacer = "Spacer" })
 local PartRole = table.freeze({ Primary = "Primary", Secondary = "Secondary", Danger = "Danger" })
 local Format = table.freeze({ Question = "%s?" })
 local SECONDS_PER_MINUTE = 60
+local CLEAR = 1 -- a BackgroundTransparency that draws nothing
 
 local MixLineView = {}
 MixLineView.RowId = RowId
@@ -163,6 +170,10 @@ end
 
 local function button(words: string, verb: string, role: string): Part
 	return { kind = PartKind.Button, text = words, dim = false, verb = verb, role = role }
+end
+
+local function spacer(): Part
+	return { kind = PartKind.Spacer, text = "", dim = false, verb = nil, role = nil }
 end
 
 local function str(get: (string) -> unknown, name: string): string?
@@ -351,11 +362,11 @@ local function setRow(mine: Mine, now: number): Draft?
 	return d
 end
 
--- the strip's kept place while any card shows: one empty text part, so it keeps a label's height and a skip result or the decks
--- emptying never moves the cards under it
+-- the strip's kept place while any card shows: one Spacer part, so it keeps a row's height, draws nothing, and a skip result or the
+-- decks emptying never moves the cards under it
 local function keptStrip(): Draft
 	local d = draft()
-	add(d, text("", false))
+	add(d, spacer())
 	return d
 end
 
@@ -392,6 +403,16 @@ function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolea
 		end
 	end
 	return model
+end
+
+function MixLineView.rowLook(row: Row, sizes: Sizes): RowLook
+	local height = sizes.ChipHeight + 2 * sizes.RowGap
+	for _, part in row.parts do
+		if part.kind ~= PartKind.Spacer then
+			return { plate = true, transparency = nil, stroke = true, height = height }
+		end
+	end
+	return { plate = false, transparency = CLEAR, stroke = false, height = height }
 end
 
 return table.freeze(MixLineView)
