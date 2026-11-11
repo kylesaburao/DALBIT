@@ -174,6 +174,9 @@ def check_built(out: N.NeedleOut) -> None:
         present = S.roof_wraps(z)
         wraps = kw["wraps"]
         facing = sorted(_facing(w) for w in wraps)
+        shape = kw["args"][1]
+        check(isinstance(shape, F.Shape) and F.FACE_CHAMFER in shape.kinds,
+              "the roof stone at %g gets the shaft's chamfered Shape, so its eave reads the chamfers" % z)
         check(kw["args"][2] == z and facing == present,
               "the roof stone at %g wraps fins %s (spec.roof_wraps: %s)" % (z, facing, present))
 
@@ -240,7 +243,7 @@ def check_collar(out: N.NeedleOut) -> None:
     check(wrapped == outer, "the collar wraps fins %s (the fins standing in it: %s)" % (wrapped, outer))
     door = out.door
     side = (door.a[1] - CENTRE[1]) * S.DOOR_TOWARD[1] + (door.a[0] - CENTRE[0]) * S.DOOR_TOWARD[0]
-    check(kw["openings"][0] == door and door.z0 == 0.0 and side > S.FIN_THICK / 2,
+    check(kw["openings"][0] == (door.a, door.b, door.z0, door.z1) and door.z0 == 0.0 and side > S.FIN_THICK / 2,
           "the east door is a collar opening from the street, on the fin's DOOR_TOWARD side (%.1f past the centre)"
           % side)
 

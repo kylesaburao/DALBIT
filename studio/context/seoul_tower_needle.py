@@ -172,13 +172,13 @@ def _footprint(fins: Tuple[FinPiece, ...], k: int, z: float) -> F.Outline:
 
 
 def _roof_stones(sink: SK.Sink, fm: F.Form, fins: Tuple[FinPiece, ...]) -> list[list[P.Node]]:
-    """Each roof stone round the shaft and its wrapped fins, both taken at the stone's top (the kit's rule for a
-    leaning shaft)."""
+    """Each roof stone round the shaft's chamfered Shape and its wrapped fins, both taken at the stone's top (the kit's
+    rule for a leaning shaft)."""
     eaves = []
     for z in S.ROOF_STONE_Z:
         top = z + KV.ROOF_STONE_T
         wraps = tuple(_footprint(fins, k, top) for k in S.roof_wraps(z))
-        eaves.append(RS.roof_stone(sink, fm.outlines_at(top)[0], z, wraps=wraps).eave_line)
+        eaves.append(RS.roof_stone(sink, fm.shapes_at(top)[0], z, wraps=wraps).eave_line)
     return eaves
 
 
@@ -197,7 +197,7 @@ def _crown(sink: SK.Sink, fm: F.Form, centre: F.Point2, bearing: float) -> list[
 def _collar(sink: SK.Sink, fm: F.Form, fins: Tuple[FinPiece, ...], inputs: Inputs, door: SP.Cut) -> COL.CollarOut:
     wraps = tuple(_footprint(fins, k, S.COLLAR_Z0) for k in range(len(S.FIN_TOPS)) if S.fin_start(k) == S.COLLAR_Z0)
     return COL.collar(sink, fm.outlines_at(S.COLLAR_Z0)[0], S.COLLAR_Z0, S.COLLAR_TOP,
-                      openings=(door,) + inputs.joint, wraps=wraps)
+                      openings=tuple((c.a, c.b, c.z0, c.z1) for c in (door,) + inputs.joint), wraps=wraps)
 
 
 def _show(sink: SK.Sink, runs: Any, chamfers: list[list[P.Node]], eaves: list[list[P.Node]]) -> None:
