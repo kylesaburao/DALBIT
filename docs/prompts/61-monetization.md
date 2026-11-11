@@ -56,3 +56,45 @@ Status: design interview with the user. No build work is briefed yet.
 11. **Robux: a pass per role** (rec): Bartender pass 149, Chef pass 199 (cook and the pass), DJ pass 299 Robux, each
     unlocking its role for good. MOON packs are the other way to jump ahead.
 12. **Players with a saved shift in a role that becomes locked keep it** (rec), free.
+
+## Answers, rounds 4 and 5: contents, store, moments, photo, prices, icons (the user, 2026-11-10)
+
+13. **VIP set: as proposed** (rec), VIP holders only, never sold for MOON: the VIP title in gold under the name, GOLD
+    MOON CHOPSTICKS (gold with an engraved crescent), GOLD MOON CUP (crystal soju cup with a gold rim and an etched
+    moon), VIP CRESCENT PIN (gold crescent on black enamel), MIDNIGHT VELVET SCARF (black with a thin gold edge).
+14. **Premium line: these 12** (rec), each bought with Robux, for yourself or as a gift:
+    - part-built: GOLD-LEAF GRILL PLATE, OBSIDIAN CHOPSTICKS (a lit seam), JADE TONGS, MOON HALO (a softly glowing ring
+      above the head), STARLIGHT SHADES (glinting lenses), AURORA SCARF (its colour slowly drifts), NEON FAN, HOLO
+      LIGHTSTICK (shimmering, pulses on the beat in ECLIPSE), LANTERN UMBRELLA (paper lantern glow);
+    - animations the user uploads: the dances SKY STEP and FLOAT and the emote FIREWORK CHEERS.
+15. **Store: a STORE tab in the MOON panel** (rec), after SHOP, with three sections: PASSES (VIP, Double MOON, Gift, Photo
+    extras, the three role passes), MOON PACKS (with GIFT) and MOMENTS. Premium items sit in SHOP beside the MOON items
+    with a Robux price. Locked roles in the WORK panel show UNLOCK with the MOON price and the role pass.
+16. **Moments: as proposed** (rec). One at a time per server, later ones queued and shown as NEXT; confetti only while
+    the buyer is in ECLIPSE and the champagne tower only while seated, otherwise unavailable; a toast for everyone, for
+    example "<NAME> STARTED A DRONE SHOW"; VIP's free daily moment is the confetti, once per UTC day.
+17. **Photo extras: as proposed** (rec). A FILTER row with six looks (FILM, NOIR, NEON NIGHT, WARM HANJI, CITY CYAN,
+    SOFT GLOW), a FRAME row with four frames (PHOTOCARD, FILMSTRIP, INSTANT, BLACK BORDER) and a STAMP chip putting the
+    달빛 MOONLIGHT wordmark in a corner, on the photographing client only; without the pass the rows show dimmed with the
+    price.
+18. **Premium prices: as proposed** (rec), in Robux: 49 JADE TONGS, OBSIDIAN CHOPSTICKS; 79 GOLD-LEAF GRILL PLATE,
+    STARLIGHT SHADES, NEON FAN; 99 AURORA SCARF, LANTERN UMBRELLA, FIREWORK CHEERS; 149 HOLO LIGHTSTICK; 199 MOON HALO,
+    SKY STEP, FLOAT.
+19. **Icons: we render them** (rec). A builder renders each pass and product icon from the item in a test place, on the
+    house black with the gold or cyan edge, and puts the files in one upload folder with the name, price and description
+    to paste for each (`USER_REQUIRED_ACTIONS.md`).
+
+## The director's decisions (m1, invisible matters; the user may overrule any)
+
+- VIP's 1.5x and Double MOON's 2x (3x together) multiply MOON earned by play only, not packs, gifts, refunds or the
+  first-join welcome.
+- STAFF (the group's admins, who already use every MOON item) may also use every Robux item, the VIP set and the photo
+  extras and every role, for testing; they get no MOON multiplier.
+- Every Robux grant goes through one receipt handler that records each purchase in the player's saved profile before
+  granting it, so a purchase is never lost or granted twice; owned premium items, passes held and unlocked roles save
+  with the profile.
+- Gift MOON offers the same three packs, sent to a player in the server, with the GIFT FROM <NAME> toast.
+- The moments queue holds at most five per server; beyond that MOMENTS reads FULL.
+- Players who bought the VIP title for MOON keep it after it becomes pass-only.
+- New finishes for the VIP set and the premium line come from the existing Palette and Kit.Profile.Finish; any new
+  Palette colour goes to the user first (Palette is frozen).
