@@ -8,11 +8,20 @@
 --   JobPress.request(env, player, verb, a, b) -> boolean   a press of WorkNames.Request's Do, Hold, Match, Call, Mix or Close;
 --                          true when the view may have changed
 --
+-- The tools (brief 61 item 88; mech-design.md section 2): a press on an offer with a target (JobRules.offers) needs a work
+-- Tool out (ctx.heldTool, WorkGear.held: the server reads it, never the client's word), and the offer's tool when it names
+-- one (WorkGearRules.toolOk); a Hold is checked as its Step. MATCH needs the CLOTH. A refusal takes, loses and locks
+-- nothing (the client plays its own soft tick). An offer with no target (the bars, tableside, the front roles) is pressed
+-- with any tool or none, as today.
 -- The presses (offer verbs): Cook (COOK at the ticket rail: the oldest Cook job in the entry's zones, its method by
--- JobRules.cookMethod), Step (a cook step at its station; the last finishes the Cook), Run (RUN at the service lift on 151: a
--- Lift job taken and finished, the tray loaded), Carry (TAKE TRAY at the entry's pickup: the oldest ready Carry in its zones
--- whose table has a place, a lower tray taken off the car by StaffBus.unload), Deliver (at the ticket's table: the Carry
--- finished; Food lays the tray), Mix (at the bar's counter: the lane's Plate job taken and the mixer opened with its drink, or
+-- JobRules.cookMethod), Step (a cook step at its station; the last finishes the Cook), Run in two presses (TRAY on a
+-- matched tray at the pass: that ticket's Lift job taken and its boards held, StaffBus.carry; then TRAY on the service
+-- car's rack at the lift on 151, Plan.SVC_LIFT, StaffBus.liftLoad's point: the Lift job finished with Kit.Npc.Anim's
+-- LiftLoad, and the set goes back for the rack's load by TrayCarry's rule; an offer with no ticket takes and finishes at
+-- once, today's RUN), Carry (TAKE TRAY at the entry's pickup: the oldest ready Carry in its zones whose table has a place,
+-- of the offer's target's kind (JobRules.carryFrom), a lower tray taken off the car by StaffBus.unload; then
+-- StaffBus.carry holds the set, a lower tray's once it is off the rack), Deliver (at the ticket's table: the Carry
+-- finished, then StaffBus.setDown lays the set with Kit.Npc.Anim's TraySetDown; Food lays the tray), Mix (at the bar's counter: the lane's Plate job taken and the mixer opened with its drink, or
 -- the mixer opened for free mixing with none), Greet (at the host desk: StaffBus.greet; with an arrival the player bows,
 -- the line goes up over their head as the house's host). The PASS card (decision 9): Match takes and finishes a Ready
 -- ticket's Plate job when the plate is its own (a wrong one takes nothing); Call rings the bell at the ticket rail and marks
@@ -29,6 +38,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LineRules = require(ReplicatedStorage.DalbitLine.LineRules)
 local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
+local WorkGearNames = require(ReplicatedStorage.DalbitWork.WorkGearNames)
+local WorkGearRules = require(ReplicatedStorage.DalbitWork.WorkGearRules)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local JobOffers = require("./JobOffers")
 local JobTypes = require("./JobTypes")
@@ -40,7 +51,15 @@ local TablesidePress = require("./TablesidePress")
 local WorkPaths = require("./WorkPaths")
 
 local Kind, Verb, Offer, Request = WorkNames.Kind, WorkNames.Verb, WorkNames.Offer, WorkNames.Request
+local Target = WorkGearNames.Target
 local ASSET_URI = "rbxassetid://" -- an uploaded asset's content URI, before its id
+-- ctx.say's reasons (each said once)
+local SAY = table.freeze({
+	NoHeldTool = "noHeldTool",
+	NoCarry = "noCarry",
+	NoSetDown = "noSetDown",
+	SetDown = "setDown",
+})
 
 local JobPress = {}
 
@@ -127,6 +146,104 @@ local function carryCan(env: JobTypes.Env, k: JobTypes.Kitchen): (JobTypes.Job) 
 	end
 end
 
+-- StaffBus.carry for the ticket the player now holds: the set in hand (false while a lower tray is still on the rack:
+-- the next Life step takes it)
+local function carryTray(env: JobTypes.Env, p: JobTypes.PlayerJob, ticket: number)
+	local carry = env.ctx.StaffBus.carry
+	if carry == nil then
+		env.ctx.say(SAY.NoCarry, "DalbitWork.JobPress: no StaffBus.carry, so the tray is not in the player's hand")
+		return
+	end
+	local ok, err = pcall(carry, p.player, ticket)
+	if not ok then
+		env.ctx.say(SAY.NoCarry, "DalbitWork.JobPress: StaffBus.carry failed: " .. tostring(err))
+	end
+end
+
+-- RUN: the first press takes the offer's ticket's Lift job and holds its boards; the second, holding it, loads the car
+local function pressRun(env: JobTypes.Env, p: JobTypes.PlayerJob, q: { jobs: { JobTypes.Job } }, offer: JobRules.Offer)
+	if p.job ~= nil and p.job.kind == Kind.Lift then
+		finish(env, p, q, Verb.Run)
+		PlayerBody.bow(p.player, env.ctx.Kit.Npc.Anim.LiftLoad, env.ctx.say)
+		return
+	end
+	if offer.ticket == nil then
+		if take(env, p, q, Kind.Lift) ~= nil then
+			finish(env, p, q, Verb.Run) -- an offer with no ticket: taken and loaded in one press
+		end
+		return
+	end
+	if take(env, p, q, Kind.Lift, { ticket = offer.ticket }) ~= nil then
+		carryTray(env, p, offer.ticket)
+	end
+end
+
+-- TAKE TRAY: the oldest ready Carry of the offer's kind (the pass's, the rack's; any for an offer with no target)
+local function pressCarry(
+	env: JobTypes.Env,
+	p: JobTypes.PlayerJob,
+	q: { jobs: { JobTypes.Job } },
+	k: JobTypes.Kitchen,
+	offer: JobRules.Offer
+)
+	local ctx = env.ctx
+	local placed = carryCan(env, k)
+	local from = if offer.target ~= nil then WorkGearRules.parseTarget(offer.target) else nil
+	local zone = ctx.Kit.Food.Kitchen.Zone
+	local job = take(env, p, q, Kind.Carry, {
+		can = function(j: JobTypes.Job): boolean
+			if not placed(j) then
+				return false
+			end
+			local t = if j.ticket ~= nil then ctx.KitchenModule.get(k, j.ticket) else nil
+			return from == nil or (t ~= nil and JobRules.carryFrom(t, zone) == from)
+		end,
+	})
+	local t = if job ~= nil and job.ticket ~= nil then ctx.KitchenModule.get(k, job.ticket) else nil
+	if t == nil then
+		return
+	end
+	local unload = ctx.StaffBus.unload
+	if t.lift == true and unload ~= nil then
+		pcall(unload, t.id)
+	end
+	carryTray(env, p, t.id)
+end
+
+-- DELIVER: the Carry finished, then the set laid at the table (setDown before the next Life step, while it is still
+-- the player's)
+local function pressDeliver(env: JobTypes.Env, p: JobTypes.PlayerJob, q: { jobs: { JobTypes.Job } })
+	local ticket = p.ticket
+	finish(env, p, q, Verb.Carry)
+	if ticket == nil then
+		return
+	end
+	local setDown = env.ctx.StaffBus.setDown
+	if setDown == nil then
+		env.ctx.say(SAY.NoSetDown, "DalbitWork.JobPress: no StaffBus.setDown, so the tray is not laid by the player")
+		return
+	end
+	local ok, laid = pcall(setDown, p.player, ticket)
+	if not ok or laid == nil then
+		env.ctx.say(SAY.SetDown, "DalbitWork.JobPress: StaffBus.setDown laid no set: " .. tostring(laid))
+	end
+	PlayerBody.bow(p.player, env.ctx.Kit.Npc.Anim.TraySetDown, env.ctx.say)
+end
+
+-- the tool check: an offer with a target needs a work tool out, and its own tool when it names one
+local function toolPasses(env: JobTypes.Env, player: Player, target: string?, tool: string?): boolean
+	if target == nil then
+		return true
+	end
+	local heldTool = env.ctx.heldTool
+	if heldTool == nil then
+		env.ctx.say(SAY.NoHeldTool, "DalbitWork.JobPress: no heldTool, so every press on a world target is refused")
+		return false
+	end
+	local held = heldTool(player)
+	return held ~= nil and WorkGearRules.toolOk(tool, held)
+end
+
 -- a press on an offer that is current and in reach
 local function press(
 	env: JobTypes.Env,
@@ -179,18 +296,11 @@ local function press(
 			end
 		end
 	elseif verb == Offer.Run then
-		if take(env, p, q, Kind.Lift) ~= nil then
-			finish(env, p, q, Verb.Run)
-		end
+		pressRun(env, p, q, offer)
 	elseif verb == Offer.Carry then
-		local job = take(env, p, q, Kind.Carry, { can = carryCan(env, k) })
-		local t = if job ~= nil and job.ticket ~= nil then ctx.KitchenModule.get(k, job.ticket) else nil
-		local unload = ctx.StaffBus.unload
-		if t ~= nil and t.lift ~= nil and unload ~= nil then
-			pcall(unload, t.id)
-		end
+		pressCarry(env, p, q, k, offer)
 	elseif verb == Offer.Deliver then
-		finish(env, p, q, Verb.Carry)
+		pressDeliver(env, p, q)
 	elseif verb == Offer.Mix then
 		-- an NPC guest waiting at ECLIPSE's bar is served before the kitchen's lane (FrontJobs)
 		local order = if p.job == nil then ctx.front.claimOrder(p.player) else nil
@@ -245,8 +355,8 @@ local function doPress(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unkn
 	end
 	for _, o in JobOffers.offers(env, p) do
 		if o.id == offerId and o.verb == offerVerb then
-			if not inReach(env, p.player, o.at) then
-				return false
+			if not inReach(env, p.player, o.at) or not toolPasses(env, p.player, o.target, o.tool) then
+				return false -- out of reach, or the wrong tool out: nothing taken
 			end
 			press(env, p, q, k, o)
 			return true
@@ -260,7 +370,13 @@ local function doHold(env: JobTypes.Env, p: JobTypes.PlayerJob, offerVerb: unkno
 	if p.cook == nil then
 		return false
 	end
-	local step = LinePress.holdStep(JobOffers.offers(env, p), offerVerb, offerId, Offer.Step, function(at: Vector3?)
+	local offers = JobOffers.offers(env, p)
+	for _, o in offers do
+		if o.id == offerId and o.verb == offerVerb and not toolPasses(env, p.player, o.target, o.tool) then
+			return false -- the wrong tool out: the hold does not begin
+		end
+	end
+	local step = LinePress.holdStep(offers, offerVerb, offerId, Offer.Step, function(at: Vector3?)
 		return inReach(env, p.player, at)
 	end)
 	if step == nil then
@@ -280,6 +396,11 @@ local function doMatch(env: JobTypes.Env, p: JobTypes.PlayerJob, plateId: unknow
 		or type(plateId) ~= "number"
 		or type(ticketId) ~= "number"
 	then
+		return false
+	end
+	-- MATCH is the CLOTH's (its target is the pass's plate and ticket)
+	local cloth = WorkGearRules.toolFor(Request.Match)
+	if not toolPasses(env, p.player, WorkGearRules.targetKey(Target.Ticket, tostring(ticketId)), cloth) then
 		return false
 	end
 	if rail == nil or not inReach(env, p.player, rail.Position) or not JobRules.match(plateId, ticketId) then

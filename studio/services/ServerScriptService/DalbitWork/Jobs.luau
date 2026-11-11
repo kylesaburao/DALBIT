@@ -18,10 +18,17 @@
 --                           could take, WorkRules.stalled) is taken by the house and finished after its act time
 --                           (job.duration, else Kit.Npc.ActTime), a lower tray's taken off the car first; the called trays
 --                           and passing lines expire
---   jobs.view(player) -> JobView?  State.job: { offers, card, pass, mix, line }, nil off shift; every point a { x, y, z }
+--   jobs.view(player) -> JobView?  State.job: { offers, card, pass, mix, line }, nil off shift; every point a { x, y, z }.
+--                           The card and the pass stay for the roles not yet on tools (brief 61 item 88)
+--   jobs.floor() -> Floor   the jobs' server state for the shared props (WorkProps reads it, never writes): plates (the
+--                           Ready tickets' ids in the pass's one order, JobRules.plates with the pass's seed), called
+--                           (the called trays' ticket ids, sorted) and held ({ HeldJob }: each clocked-in player's job
+--                           in hand, its kind, ticket, and for a Cook its method and current step's index)
+-- One shuffle seed per pass (Jobs.new's), so two PASS workers see one pass. Jobs.new registers StaffBus.setPlayerTickets:
+-- the ticket a player's Carry or Lift holds now (lift true for a Lift's), so Life steps the player's tray hand with it.
 --   jobs.request(player, verb, a, b) -> boolean  a press (JobPress.request); true when the view may have changed
 --   jobs.numberOf(key) -> number?  a table's number for the HOST panel
--- Types: Jobs, JobView.
+-- Types: Jobs, JobView, HeldJob, Floor.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local JobRules = require(ReplicatedStorage.DalbitWork.JobRules)
@@ -43,6 +50,8 @@ export type JobView = {
 	mix: JobTypes.Mix?,
 	line: string?,
 }
+export type HeldJob = { player: Player, kind: string, ticket: number?, method: string?, step: number? }
+export type Floor = { plates: { number }, called: { number }, held: { HeldJob } }
 export type Jobs = {
 	start: (player: Player, chip: WorkConfig.Chip, entry: WorkRules.RosterEntry?) -> (),
 	stop: (player: Player) -> (),
@@ -50,9 +59,13 @@ export type Jobs = {
 	view: (player: Player) -> JobView?,
 	request: (player: Player, verb: string, a: unknown, b: unknown) -> boolean,
 	numberOf: (key: unknown) -> number?,
+	floor: () -> Floor,
 }
 
 local Jobs = {}
+
+-- ctx.say's reasons (each said once)
+local SAY = table.freeze({ NoTicketGetter = "noPlayerTickets" })
 
 local function point(v: Vector3?): { number }?
 	return if v ~= nil then { v.X, v.Y, v.Z } else nil
@@ -63,7 +76,8 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 	local KITCHEN = ctx.Kit.Food.Kitchen
 	local Service, KitchenModule = ctx.Service, ctx.KitchenModule
 	local stations = JobStations.new({ Kit = ctx.Kit, Plan = ctx.Plan, W = W, hooks = ctx.hooks, say = ctx.say })
-	local env: JobTypes.Env = { ctx = ctx, stations = stations, players = {}, called = {} }
+	-- the pass's one shuffle seed: the server's start time, so each server's pass has its own order
+	local env: JobTypes.Env = { ctx = ctx, stations = stations, players = {}, called = {}, passSeed = os.time() }
 	-- the house's own hand on a job it covers (Service's taker key)
 	local cover = table.freeze({ name = "DalbitWork.Cover" })
 
@@ -178,6 +192,70 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 		stepCover(k, q, now)
 	end
 
+	-- the tickets a player's Carry or Lift holds now, for StaffBus's tray hands
+	local function playerTickets(taker: any): ({ number }, boolean)
+		local p = env.players[taker]
+		local job = if p ~= nil then p.job else nil
+		if p == nil or job == nil or p.ticket == nil then
+			return {}, false
+		end
+		if job.kind == WorkNames.Kind.Carry or job.kind == WorkNames.Kind.Lift then
+			return { p.ticket }, job.kind == WorkNames.Kind.Lift
+		end
+		return {}, false
+	end
+	local setPlayerTickets = ctx.StaffBus.setPlayerTickets
+	if setPlayerTickets ~= nil then
+		setPlayerTickets(playerTickets)
+	else
+		ctx.say(
+			SAY.NoTicketGetter,
+			"DalbitWork.Jobs: no StaffBus.setPlayerTickets, so a player's tray is let go each step"
+		)
+	end
+
+	-- the Ready tickets in the rail's order
+	local function readyOf(k: JobTypes.Kitchen): { JobTypes.Ticket }
+		local ready: { JobTypes.Ticket } = {}
+		for _, t in KitchenModule.rail(k) do
+			if t.state == KitchenModule.STATE.Ready then
+				table.insert(ready, t)
+			end
+		end
+		return ready
+	end
+
+	local function calledIds(): { number }
+		local calls: { number } = {}
+		for id in env.called do
+			table.insert(calls, id)
+		end
+		table.sort(calls)
+		return calls
+	end
+
+	local function floor(): Floor
+		local k = ctx.kitchen()
+		local held: { HeldJob } = {}
+		for player, p in env.players do
+			if p.job ~= nil then
+				local cook = p.cook
+				table.insert(held, {
+					player = player,
+					kind = p.job.kind,
+					ticket = p.ticket,
+					method = if cook ~= nil then cook.method else nil,
+					step = if cook ~= nil then cook.i else nil,
+				})
+			end
+		end
+		return {
+			plates = if k ~= nil then JobRules.plates(readyOf(k), env.passSeed) else {},
+			called = calledIds(),
+			held = held,
+		}
+	end
+
 	local function view(player: Player): JobView?
 		local p = env.players[player]
 		if p == nil then
@@ -213,18 +291,7 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 		end
 		local pass: JobRules.PassCard? = nil
 		if p.verbs[WorkNames.Verb.Plate] == true and k ~= nil then
-			local ready: { JobTypes.Ticket } = {}
-			for _, t in KitchenModule.rail(k) do
-				if t.state == KitchenModule.STATE.Ready then
-					table.insert(ready, t)
-				end
-			end
-			local calls: { number } = {}
-			for id in env.called do
-				table.insert(calls, id)
-			end
-			table.sort(calls)
-			pass = JobRules.passCard(ready, ctx.menu, player.UserId, stations.numberOf, p.picked, calls)
+			pass = JobRules.passCard(readyOf(k), ctx.menu, env.passSeed, stations.numberOf, p.picked, calledIds())
 		end
 		return { offers = offers, card = card, pass = pass, mix = p.mix, line = p.line }
 	end
@@ -238,6 +305,7 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 			return JobPress.request(env, player, verb, a, b)
 		end,
 		numberOf = stations.numberOf,
+		floor = floor,
 	}
 end
 

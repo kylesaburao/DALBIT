@@ -1,0 +1,379 @@
+--!strict
+-- Offline tests of JobPress's presses on the work tools (brief 61 item 88; mech-design.md sections 2 and 3): the tool
+-- check (the right tool, a wrong one, an offer with no tool, no tool out), RUN as two presses, TAKE TRAY calling
+-- StaffBus.carry, DELIVER calling StaffBus.setDown, and an unconverted verb (MIX) pressed with no tool. Run from the repo
+-- root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitWork/tests/jobpress.luau studio/services/ServerScriptService/DalbitWork/JobPress.luau
+-- The Luau command line can't give a required module globals, so JobPress comes in as text and loads here behind a fake
+-- environment: its pure requires (JobRules, WorkGearRules, the names, npc Service) are the real modules, its Roblox ones
+-- (JobOffers, LineHooks, LinePress, PlayerBody, the tableside seams) fakes that record what they are asked.
+local pressSrc = ...
+assert(pressSrc ~= nil, "pass JobPress.luau's source (see the header)")
+
+local JobRules = require("../../../ReplicatedStorage/DalbitWork/JobRules")
+local LineRules = require("../../../ReplicatedStorage/DalbitLine/LineRules")
+local WorkGearNames = require("../../../ReplicatedStorage/DalbitWork/WorkGearNames")
+local WorkGearRules = require("../../../ReplicatedStorage/DalbitWork/WorkGearRules")
+local WorkNames = require("../../../ReplicatedStorage/DalbitWork/WorkNames")
+local WorkPaths = require("../WorkPaths")
+local Service = require("../../../../npc/Service")
+
+local Kind, Offer, Request, Verb = WorkNames.Kind, WorkNames.Offer, WorkNames.Request, WorkNames.Verb
+local T, Target, key = WorkGearNames.Tool, WorkGearNames.Target, WorkGearRules.targetKey
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(a: unknown, b: unknown, what: string?)
+	if a ~= b then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(b), tostring(a)), 2)
+	end
+end
+
+-- a point whose difference from any other is 0 studs: every offer is in reach
+local POINT: any = setmetatable({}, {
+	__sub = function()
+		return { Magnitude = 0 }
+	end,
+})
+local ZONE, ROLE = "Kitchen", "Runner"
+local LIFT_LOAD, SET_DOWN = 11, 22 -- the fake Kit.Npc.Anim ids, told apart by the gesture fake
+
+-- the module's Roblox side: requires by instance path give the real pure modules, by string the fakes
+local function harness(): any
+	local h: any =
+		{ tool = nil, offers = {}, carried = {}, laid = {}, unloaded = {}, gestures = {}, done = {}, said = {} }
+	local function path(name: string): any
+		return setmetatable({ name = name }, {
+			__index = function(t: any, k: string): any
+				return path(t.name .. "." .. k)
+			end,
+		})
+	end
+	local byPath: { [string]: any } = {
+		["ReplicatedStorage.DalbitLine.LineRules"] = LineRules,
+		["ReplicatedStorage.DalbitWork.JobRules"] = JobRules,
+		["ReplicatedStorage.DalbitWork.WorkGearNames"] = WorkGearNames,
+		["ReplicatedStorage.DalbitWork.WorkGearRules"] = WorkGearRules,
+		["ReplicatedStorage.DalbitWork.WorkNames"] = WorkNames,
+	}
+	local q: any = { jobs = {} }
+	local k: any = { q = q, tickets = {} }
+	h.q, h.k = q, k
+	local fakes: { [string]: any } = {
+		["./JobOffers"] = {
+			queueOf = function(): (any, any)
+				return k, q
+			end,
+			offers = function(): any
+				return h.offers
+			end,
+		},
+		["./JobTypes"] = {},
+		["./LineHooks"] = {
+			stopped = function() end,
+			began = function() end,
+			holdBegan = function()
+				h.holdBegan = true
+			end,
+			step = function(): boolean
+				return true
+			end,
+		},
+		["./LinePress"] = {
+			stamp = function() end,
+			holdStep = function(offers: any, verb: any, id: any, stepVerb: string, _: any): string?
+				for _, o in offers do
+					if o.id == id and o.verb == verb and verb == stepVerb then
+						return o.step
+					end
+				end
+				return nil
+			end,
+		},
+		["./PlayerBody"] = {
+			rootOf = function(): any
+				return { Position = POINT }
+			end,
+			bow = function(_: any, id: number)
+				table.insert(h.gestures, id)
+			end,
+		},
+		["./TablesideHooks"] = { stopped = function() end },
+		["./TablesidePress"] = {
+			is = function(): boolean
+				return false
+			end,
+		},
+		["./WorkPaths"] = WorkPaths,
+	}
+	local env: any = {
+		type = type,
+		table = table,
+		string = string,
+		os = os,
+		math = math,
+		pcall = pcall,
+		tostring = tostring,
+		setmetatable = setmetatable,
+		game = {
+			GetService = function(_: any, service: string): any
+				return path(service)
+			end,
+		},
+		workspace = {
+			GetServerTimeNow = function(): number
+				return 0
+			end,
+		},
+		require = function(m: any): any
+			local got = if type(m) == "string" then fakes[m] else byPath[m.name]
+			assert(
+				got ~= nil,
+				"JobPress requires an unfaked module: " .. tostring(if type(m) == "string" then m else m.name)
+			)
+			return got
+		end,
+	}
+	local chunk, err = loadstring(pressSrc, "JobPress")
+	assert(chunk ~= nil, tostring(err))
+	setfenv(chunk, env)
+	h.JobPress = chunk()
+	h.player = { UserId = 1 }
+	h.p = {
+		player = h.player,
+		verbs = { [Verb.Run] = true, [Verb.Carry] = true, [Verb.Plate] = true, [Verb.Mix] = true, [Verb.Cook] = true },
+		role = ROLE,
+		zones = { [ZONE] = true },
+		steppedAt = 0,
+		lineAt = 0,
+	}
+	local roles = { [ROLE] = true }
+	h.env = {
+		ctx = {
+			W = { StationReach = 1, ReachSlack = 1, Client = {}, Pass = {}, Cook = {}, Bar = { Recipes = {} } },
+			Kit = {
+				Npc = {
+					JobRoles = { [Kind.Lift] = roles, [Kind.Carry] = roles, [Kind.Plate] = roles, [Kind.Cook] = roles },
+					Anim = { LiftLoad = LIFT_LOAD, TraySetDown = SET_DOWN },
+				},
+				Food = { Kitchen = { Zone = ZONE } },
+				Sound = { Assets = {} },
+			},
+			say = function(reason: string)
+				table.insert(h.said, reason)
+			end,
+			kitchen = function(): any
+				return k
+			end,
+			Service = Service,
+			KitchenModule = {
+				get = function(_: any, id: number): any
+					return k.tickets[id]
+				end,
+				STATE = { Ready = "Ready" },
+			},
+			menu = {},
+			done = function(_: any, verb: string)
+				table.insert(h.done, verb)
+			end,
+			team = { hand = function() end },
+			front = {
+				press = function(): boolean?
+					return nil
+				end,
+				claimOrder = function(): any
+					return nil
+				end,
+			},
+			StaffBus = {
+				carry = function(_: any, id: number): boolean
+					table.insert(h.carried, id)
+					return true
+				end,
+				setDown = function(_: any, id: number): boolean?
+					table.insert(h.laid, id)
+					return true
+				end,
+				unload = function(id: number)
+					table.insert(h.unloaded, id)
+				end,
+			},
+			heldTool = function(): string?
+				return h.tool
+			end,
+		},
+		stations = {
+			station = function(): any
+				return { Position = POINT }
+			end,
+			tableAt = function(): any
+				return POINT
+			end,
+			numberOf = function(): number?
+				return nil
+			end,
+		},
+		players = { [h.player] = h.p },
+		called = {},
+		passSeed = 1,
+	}
+	-- an open job of kind for ticket id on the queue, its ticket on the kitchen
+	function h.post(kind: string, id: number, ticket: any?)
+		table.insert(q.jobs, { kind = kind, ticket = id, zone = ZONE, posted = 0, priority = 0 })
+		local t = ticket or {}
+		t.id = id
+		k.tickets[id] = t
+	end
+	function h.press(verb: string, a: unknown, b: unknown): boolean
+		return h.JobPress.request(h.env, h.player, verb, a, b)
+	end
+	return h
+end
+
+local function deliverOffer(ticket: number): any
+	return {
+		id = string.format(WorkNames.OfferId.Deliver, tostring(ticket)),
+		verb = Offer.Deliver,
+		at = POINT,
+		tool = T.Tray,
+		target = key(Target.Table),
+		ticket = ticket,
+	}
+end
+
+test("tool check: the offer's tool takes it; a wrong tool, or none out, takes nothing", function()
+	-- catches a press the server takes with the wrong tool, or with no work tool out
+	local h = harness()
+	h.post(Kind.Carry, 5, { lane = ZONE })
+	local o =
+		{ id = key(Target.PassTray), verb = Offer.Carry, at = POINT, tool = T.Tray, target = key(Target.PassTray) }
+	h.offers = { o }
+	h.tool = T.Knife
+	eq(h.press(Request.Do, o.verb, o.id), false, "a wrong tool")
+	eq(h.p.job, nil, "nothing taken")
+	h.tool = nil
+	eq(h.press(Request.Do, o.verb, o.id), false, "no tool out")
+	eq(h.p.job, nil, "nothing taken")
+	eq(h.q.jobs[1].staff, nil, "the job still open")
+	h.tool = T.Tray
+	eq(h.press(Request.Do, o.verb, o.id), true, "the right tool")
+	eq(h.p.job, h.q.jobs[1], "taken")
+end)
+
+test("tool check: COOK names no tool, but a work tool must be out", function()
+	-- catches a COOK taken bare-handed, or one refused for a tool it does not name
+	local h = harness()
+	h.post(Kind.Cook, 7)
+	local o = { id = Offer.Cook, verb = Offer.Cook, at = POINT, target = key(Target.Slip) }
+	h.offers = { o }
+	eq(h.press(Request.Do, o.verb, o.id), false, "no tool out")
+	eq(h.p.job, nil)
+	h.tool = T.Ladle
+	eq(h.press(Request.Do, o.verb, o.id), true, "any kitchen tool")
+	eq(h.done[1], Verb.Cook, "taken (nothing on it cooks, so done at the rail)")
+end)
+
+test("tool check: a hold begins only with the step's tool", function()
+	-- catches a held step (SIMMER) begun with the wrong tool
+	local h = harness()
+	h.p.cook = { method = "Stew", i = 2 }
+	local o = {
+		id = "s",
+		verb = Offer.Step,
+		at = POINT,
+		step = "Simmer",
+		tool = T.Ladle,
+		target = key(Target.Food, "7"),
+	}
+	h.offers = { o }
+	h.tool = T.Knife
+	eq(h.press(Request.Hold, o.verb, o.id), false, "the knife")
+	eq(h.holdBegan, nil)
+	h.tool = T.Ladle
+	eq(h.press(Request.Hold, o.verb, o.id), true, "the ladle")
+	eq(h.holdBegan, true)
+end)
+
+test("an unconverted verb (MIX) is pressed with no tool out", function()
+	-- catches the tool check reaching a job still on its prompt (the bars until slice 2)
+	local h = harness()
+	h.offers = { { id = Offer.Mix, verb = Offer.Mix, at = POINT } }
+	h.tool = nil
+	eq(h.press(Request.Do, Offer.Mix, Offer.Mix), true)
+	eq(h.p.mix ~= nil, true, "the mixer opens")
+	eq(#h.said, 0, "nothing said")
+end)
+
+test("RUN: TRAY on the matched tray takes its Lift job and boards; TRAY on the rack loads it", function()
+	-- catches a RUN finished in one press, the wrong ticket taken, or a load with no LiftLoad gesture
+	local h = harness()
+	h.post(Kind.Lift, 3)
+	h.post(Kind.Lift, 9)
+	local first = key(Target.PassTray, "9")
+	h.offers = { { id = first, verb = Offer.Run, at = POINT, tool = T.Tray, target = first, ticket = 9 } }
+	h.tool = T.Tray
+	eq(h.press(Request.Do, Offer.Run, first), true)
+	eq(h.p.ticket, 9, "the pressed tray's ticket, not the oldest")
+	eq(h.p.job.kind, Kind.Lift)
+	eq(h.carried[1], 9, "its boards in hand")
+	eq(#h.done, 0, "not finished yet")
+	local rack = key(Target.LiftRack)
+	h.offers = { { id = Offer.Run, verb = Offer.Run, at = POINT, tool = T.Tray, target = rack, ticket = 9 } }
+	eq(h.press(Request.Do, Offer.Run, Offer.Run), true)
+	eq(h.done[1], Verb.Run, "finished as a RUN")
+	eq(h.p.job, nil)
+	eq(h.gestures[1], LIFT_LOAD)
+	eq(#h.laid, 0, "the rack's load is TrayCarry's, not a set-down")
+end)
+
+test("TAKE TRAY: carry holds the set; at the rack the tray comes off the car first; DELIVER sets it down", function()
+	-- catches a carry never called, a pass press taking a lower tray, or a delivery with no set-down
+	local h = harness()
+	h.post(Kind.Carry, 4, { lift = true, lane = ZONE })
+	h.post(Kind.Carry, 6, { lift = false, lane = ZONE })
+	h.tool = T.Tray
+	local pass = key(Target.PassTray)
+	h.offers = { { id = pass, verb = Offer.Carry, at = POINT, tool = T.Tray, target = pass } }
+	eq(h.press(Request.Do, Offer.Carry, pass), true)
+	eq(h.p.ticket, 6, "the pass's tray, not the lower one")
+	eq(h.carried[1], 6)
+	eq(#h.unloaded, 0, "nothing off the car")
+	local d = deliverOffer(6)
+	h.offers = { d }
+	eq(h.press(Request.Do, d.verb, d.id), true)
+	eq(h.done[1], Verb.Carry, "the Carry finished")
+	eq(h.laid[1], 6, "set down")
+	eq(h.gestures[1], SET_DOWN)
+	local rack = key(Target.LiftRack)
+	h.offers = { { id = rack, verb = Offer.Carry, at = POINT, tool = T.Tray, target = rack } }
+	eq(h.press(Request.Do, Offer.Carry, rack), true)
+	eq(h.p.ticket, 4)
+	eq(h.unloaded[1], 4, "off the rack")
+	eq(h.carried[2], 4, "then held")
+end)
+
+test("MATCH needs the CLOTH", function()
+	-- catches a PASS match made with another tool or none
+	local h = harness()
+	h.post(Kind.Plate, 8, { state = "Ready", lane = ZONE })
+	h.tool = T.Tray
+	eq(h.press(Request.Match, 8, 8), false, "the tray")
+	eq(#h.done, 0)
+	h.tool = T.Cloth
+	eq(h.press(Request.Match, 8, 8), true, "the cloth")
+	eq(h.done[1], Verb.Plate)
+end)
+
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("jobpress tests failed: " .. table.concat(failed, ", "))
+end
