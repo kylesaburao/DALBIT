@@ -7,11 +7,15 @@ The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL styl
 - Runs: s3's seoul_show_runs.venue_checks(ctx, towers) (answer 63), its lines as they come; towers the towers' run
   table, seoul_towers_kit.tower_runs(TOWER_RUNS) (a kit tower's runs its kit roles, brief 60).
 - (a) Rows clear of the rig: no Towers Parts row reaches more than SET into a rig envelope (s3's
-  seoul_production.rig_envelopes, answer 90), one line per envelope naming the rows' source ids. RAFT_HOSTS is the one
-  exemption, by design: a tower's raft (every raft piece, by its Meta component FOUNDATION_COMPONENT, the archive's
-  first piece and the RAFT_PIECE pieces its slots cut) hosts the portal footings and the
-  foot of each column standing in it, so a raft row is tested against a FOOTING envelope not at all and against a
-  COLUMN envelope only above the raft's top (seoul_towers.foundation_top).
+  seoul_production.rig_envelopes, answer 90), one line per envelope naming the rows' source ids. Two exemptions, by
+  design:
+  - RAFT_HOSTS: a tower's raft (every raft piece, by its Meta component FOUNDATION_COMPONENT, the archive's first piece
+    and the RAFT_PIECE pieces its slots cut) hosts the portal footings and the foot of each column standing in it, so a
+    raft row is tested against a FOOTING envelope not at all and against a COLUMN envelope only above the raft's top
+    (seoul_towers.foundation_top).
+  - Housed members: an envelope a HOUSED rule covers (rules_for) stands in its tower's stone, the stone (b) proves, so
+    a row of that tower (tower_of its plan centre) counts against it only where it reaches in outside the HOUSED
+    ranges; another tower's rows count everywhere.
 - (b) The columns and the tower (answers 90, 117, 118; brief 60). Each COLUMN, COLUMN_FOOT and collecting BEAM
   envelope belongs to the tower whose base ring is nearest its plan centre (tower_of) and is checked by its tower's
   rules (RIG_RULES): per tower a list of RigRule(mode, ids, z0, z1), each covering the envelopes whose Id is in ids
@@ -27,9 +31,9 @@ The checks (each a (passed, message) line in seoul_towers.checks' PASS/FAIL styl
     columns, so an exposed range wholly below gets an INFO line).
   The entries: NEEDLE's megacolumns 001 and 002 are HOUSED from the street to their top (brief 60: in the collar to
   the drum's top, in the drum-side fin above). GUST's megacolumns 005 and 006 are HOUSED from the street to their top
-  (the director's call: in the collar to its top, in a stone pilaster on block 1's drum-side face above; until the kit's
-  pilaster lands, their check fails above the collar). SKY GATE's are EXPOSED over their full height for now: b2 fills
-  them from SKY GATE's spec.
+  (the director's call: in the collar to its top, in a stone pilaster on block 1's drum-side face above). SKY GATE's housed columns (seoul_tower_skygate.HOUSED_IDS,
+  each in a stone pilaster) are HOUSED from the street to their top; its other exposed members
+  (seoul_production_rigtable.EXPOSED's SKY GATE ids less those) are EXPOSED over their full height.
 - (c) The radial trusses (Role TRUSS; answers 123 and 127: roof spines ending at bronze shoes on the facade): no truss
   reaches into its tower, its envelope's plan polygon overlapping the tower's outline by no more than SET at the
   heights of its band, with its centre line's crossings of the outline (crossings) named.
@@ -43,6 +47,7 @@ API
         (seoul_towerkit_face.tower_spec when None)
     RigRule(mode, ids, z0, z1), RIG_RULES {tower key: (RigRule, ...)}: (b)'s rules
     rules_for(env, key) -> [(rule, z0, z1)]: the rules covering an envelope, each clipped to it
+    uncovered(z0, z1, ranges) -> [(z0, z1)]: the stretches of z0..z1 no range covers, in order
     tower_of(centre, towers) -> record: the tower whose base ring is nearest a plan point (0 inside it)
     heights(z0, z1, ring_zs, step) -> [z]: z0, z1, every ring z between and z0 + k * step below z1, sorted
     depth_into(poly, p) -> float: how far a plan point lies inside a convex CCW polygon (its least distance to an edge
@@ -64,6 +69,7 @@ sys.path.insert(0, str(HERE))
 import seoul_production_rig as PR  # noqa: E402
 import seoul_production_rigtable as RT  # noqa: E402
 import seoul_rows as SR  # noqa: E402
+import seoul_tower_skygate as SG  # noqa: E402
 import seoul_towerkit_face as FQ  # noqa: E402
 import seoul_towers as ST  # noqa: E402
 import seoul_towers_layout as LY  # noqa: E402
@@ -98,7 +104,10 @@ RIG_RULES = {
     NEEDLE: (RigRule(HOUSED, (_megacolumn(1), _megacolumn(2)), STREET_Z, None),),
     # the director's call: GUST's portal columns stand in its collar, then in a stone pilaster on block 1's drum side
     GUST: (RigRule(HOUSED, (_megacolumn(5), _megacolumn(6)), STREET_Z, None),),
-    SKY_GATE: (RigRule(EXPOSED, None, None, None),),   # b2's to fill from SKY GATE's spec (brief 60)
+    # brief 60's later answers: SKY GATE's pilaster columns housed, its other members standing exposed
+    SKY_GATE: (RigRule(HOUSED, SG.HOUSED_IDS, STREET_Z, None),
+               RigRule(EXPOSED, tuple(i for i, key in RT.EXPOSED.items()
+                                      if key == RT.TOWER_SKY_GATE and i not in SG.HOUSED_IDS), None, None)),
 }
 # The raft hosts the portal footings and the columns' feet (module docstring): the envelope roles a raft row may meet.
 RAFT_HOSTS = (PR.ENVELOPE_FOOTING, PR.ENVELOPE_COLUMN)
@@ -183,9 +192,22 @@ def _raft_rows(view):
             if view.col(i, "meta") != 0 and view.metas[view.col(i, "meta") - 1][comp] == ST.FOUNDATION_COMPONENT}
 
 
-def row_hits(view, env, rafts, raft_top, candidates=None, z_from=None):
+def uncovered(z0, z1, ranges):
+    """The stretches of z0..z1 no (a, b) of ranges covers, in order."""
+    out, z = [], z0
+    for a, b in sorted(ranges):
+        if a > z:
+            out.append((z, min(a, z1)))
+        z = max(z, b)
+        if z >= z1:
+            return [r for r in out if r[0] < r[1]]
+    return [r for r in out + [(z, z1)] if r[0] < r[1]]
+
+
+def row_hits(view, env, rafts, raft_top, candidates=None, z_from=None, housed=None):
     """Parts indices (of candidates, else every row) reaching more than SET into the envelope (above z_from when
-    given), RAFT_HOSTS applied."""
+    given), RAFT_HOSTS applied; housed (own(i), [(z0, z1)]) when given: a row own(i) holds counts only where it
+    reaches in outside those ranges."""
     poly, z0, z1 = envelope_block(env)
     z0 = z0 if z_from is None else max(z0, z_from)
     if z0 >= z1:
@@ -197,8 +219,25 @@ def row_hits(view, env, rafts, raft_top, candidates=None, z_from=None):
                 continue
         elif not hits_poly(view, i, poly, z0, z1):
             continue
+        if housed is not None and housed[0](i) and not any(hits_poly(view, i, poly, a, b)
+                                                           for a, b in uncovered(z0, z1, housed[1])):
+            continue
         out.append(i)
     return out
+
+
+def _housed(view, env, tower, towers):
+    """row_hits' housed for an envelope: (a row of its tower, its HOUSED rules' ranges), or None without one."""
+    if env[ENV_ROLE] not in TOWER_ROLES or tower["key"] not in RIG_RULES:
+        return None
+    ranges = [(z0, z1) for rule, z0, z1 in rules_for(env, tower["key"]) if rule.mode == HOUSED]
+    if not ranges:
+        return None
+
+    def own(i):
+        a = view.aabb(i)
+        return tower_of(((a[0] + a[3]) / 2, (a[1] + a[4]) / 2), towers)["key"] == tower["key"]
+    return own, ranges
 
 
 def check_rows(view, envelopes, towers, rafts, raft_top):
@@ -206,12 +245,13 @@ def check_rows(view, envelopes, towers, rafts, raft_top):
     out = []
     hits = []
     for env in envelopes:
-        found = row_hits(view, env, rafts, raft_top)
-        hits.append(found)
         tower = tower_of(env[ENV_C][:2], towers)
+        found = row_hits(view, env, rafts, raft_top, housed=_housed(view, env, tower, towers))
+        hits.append(found)
         out.append((len(found) == 0, f"(a) rig envelope {_name(env, tower)} clear of the Towers rows (by SET "
                                      f"{ST.SET}; "
-                                     f"RAFT_HOSTS: the raft holds the footings and the columns' feet): "
+                                     f"RAFT_HOSTS: the raft holds the footings and the columns' feet; a housed "
+                                     f"member's own tower's rows count only outside its HOUSED ranges): "
                                      f"{len(found)} rows reach in {_ids(view, found)}"))
     return out, hits
 
