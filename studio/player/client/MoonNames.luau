@@ -88,6 +88,11 @@ MoonNames.Module = table.freeze({
 	MoonRing = MODULE.MoonRing,
 	MoonVenueEvents = MODULE.MoonVenueEvents,
 	MoonScroll = MODULE.MoonScroll,
+	MoonLayout = MODULE.MoonLayout,
+	MoonType = MODULE.MoonType,
+	MoonParts = MODULE.MoonParts,
+	MoonCard = MODULE.MoonCard,
+	MoonScroller = MODULE.MoonScroller,
 })
 
 return table.freeze(MoonNames)

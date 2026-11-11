@@ -48,7 +48,7 @@
 --                                keep (a HudText.Keep reason), compact (true: the Figure at Kit.MoonPanel's
 --                                CompactFigureSize, HudText.scale)
 --   look.track(parent?, labels, opts?) -> HudTracks.Track   a pick-one selection track (HudTracks.track) of TargetHeight
---                                options: across (the tab track) by default;
+--                                options: across (the tab track, TabPaddingX inside each option's sides) by default;
 --                                opts.vertical the slot index (its options
 --                                the parent's width, a NEW pill, Kit.MoonPanel.New with NewPillIndexPaddingX, on each label
 --                                in opts.pills); opts.selected, opts.onSelect(index, label) as HudTracks.track's
@@ -446,6 +446,7 @@ local function tiers(look: Look, V: any, D: any)
 		return HudTracks.track(parent, {
 			labels = labels,
 			height = D.TargetHeight,
+			padX = if o.vertical == true then nil else V.TabPaddingX,
 			selected = o.selected,
 			vertical = o.vertical,
 			pill = V.New,
