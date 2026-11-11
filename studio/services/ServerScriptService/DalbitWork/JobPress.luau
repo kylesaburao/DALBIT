@@ -286,7 +286,7 @@ local function doMatch(env: JobTypes.Env, p: JobTypes.PlayerJob, plateId: unknow
 		return false -- a wrong match takes nothing (the card flashes on the client)
 	end
 	local t = env.ctx.KitchenModule.get(k, ticketId)
-	if t == nil or t.state ~= env.ctx.Kit.Food.Kitchen.Ready or t.lane ~= env.ctx.Kit.Food.Kitchen.Zone then
+	if t == nil or t.state ~= env.ctx.KitchenModule.STATE.Ready or t.lane ~= env.ctx.Kit.Food.Kitchen.Zone then
 		return false
 	end
 	if take(env, p, q, Kind.Plate, { ticket = ticketId }) ~= nil then
