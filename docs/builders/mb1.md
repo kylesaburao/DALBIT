@@ -63,7 +63,7 @@ decks. Ranks are CREW, SENIOR, LEAD (item 49). Role locks have no trial (answer 
 Every Kit.Store id is nil until the user creates the passes and products, so every Robux row shows unavailable and
 the role passes can't be bought yet (MOON unlocks work).
 
-**In flight:** nothing.
+**In flight:** nothing. Since the hand-over: b04d2f3a (a full coat rail's floor guest collects a coat), 0fb6382c (WorkGoal reads GoalsNames.Attr.Work).
 
 **On hold:** item 37 (the icon renders and the Play run) until a test place opens.
 
@@ -72,10 +72,7 @@ the role passes can't be bought yet (MOON unlocks work).
 - The user's ids: passes and products into Kit.Store (through m1); mesh ids into `tools/meshes/ids.json` and a
   regenerated CatalogueMeshes (mb3); the three premium animations' ids, then their catalogue entries and DanceBeats
   entries (period 2, 4 beats, phase 0, not airborne) for SKY STEP and FLOAT.
-- mb2's GoalsWork attribute: `WorkGoal.attribute()` (`studio/player/client/WorkGoal.luau`) returns nil until mb2's
-  DalbitGoals names module is on main; then wire it there (P5 typed require).
 - SEAT VIP serves VIP-pass players' requests at the host desk only: no NPC party is routed to a VIP booth.
-- The coat post gets no floor guest while its rail is full (its window still resets).
 - `Profile.server.luau`, `ProfileRules.luau` and `ProfileParts.luau` are not `--!strict` (each at 0 new diagnostics;
   strict needs a typed rewrite). `HostDesk.luau` is 1,209 lines, unchanged by this brief (its VIP seams are in
   `HostDeskVip.luau`); it still wants a split.
