@@ -1,21 +1,55 @@
 #!/usr/bin/env python3
-"""STUB (drop on merge with origin/b3-60-collar, whose seoul_stadium_joint_block is the real module): the collar's
-opening over the drum span only (Joint, Quad, opening and the helpers it reads), so a tower module builds its collar's
-drum-side opening on a base without b3's joint block. The definitions are the real module's (5c81f8f1), except that
-oriented() turns each outline counter-clockwise without the real module's convexity check (seoul_stadium_geom's
-convex_ccw isn't on this base).
+"""How a tower's stone collar meets the stadium drum (brief 60, "Corrections and later answers": the collar meets the
+drum; b3's design): the joint block and the collar's opening over the drum span, for any
+of the three towers given as a Joint (its collar outline, shaft outline, centre and joint bearing). Geometry is pure
+(plan studs through ctx); build() writes the stone through a seoul_towerkit_sink.Sink; checks() holds the block
+against the stadium's parts.
 
-The opening: the end rays from the drum's centre at the joint's bearing plus and minus seoul_stadium_dims
-.JOINT_HALF_DEG; where each first crosses the collar's outline coming from the drum (both on one edge) and the
-shaft's; from the street to DRUM_TOP.
+The joint, in plan studs about the drum's centre (ctx.root):
+- The end rays: from the drum's centre at the joint's bearing plus and minus seoul_stadium_dims.JOINT_HALF_DEG (the
+  rays that bound the drum's joint opening and s4's crescent).
+- The joint line: seoul_stadium_wall_dims.joint_line, COPLANAR_SET past every pier's shoe; the collar is placed on it.
+- The joint block (stone, the collar's finish seoul_towerkit_values.STONE): closes the crescent between the drum and
+  the tower from end ray to end ray, from the joint line out to the shaft's face (the crescent to the collar's face and,
+  inside the collar band, the opening's quad), from the neck's top (the drum
+  opening's head, seoul_stadium_dims.JOINT_HEAD, plus the opening's frame, OPENING_FRAME: the neck roof's top) to
+  the drum's top (DRUM_TOP, flush with the ring beam's top). It is the passage's lintel. Its two end faces (the
+  cheeks) lie on the end rays; outside the collar each runs from the joint line to the collar's corner.
+- The collar's drum face: where each end ray first crosses the collar's outline coming from the drum (the outline
+  may be non-convex, wrapping fins or pilasters elsewhere); both rays must cross it on one edge.
+- The collar's opening: a plan quad (Quad) from the street to DRUM_TOP: its face edge corner to corner on the collar's
+  drum face (so the collar's X lattice stops at the corners), its sides along the end rays and its inner edge on the
+  shaft's face. The tower module passes it to the collar, which removes its stone inside the quad; the collar's own
+  stone beyond the rays forms the passage's jambs (z 0 to JOINT_HEAD) along the rays. Inside the collar band the
+  block fills the quad above the neck's top, the passage's lintel.
 
 API (plan studs; z above the street; polygons counter-clockwise)
-    Joint(collar, shaft, centre, bearing): a tower at its joint; bearing the joint's axis in plan degrees about
-        ctx.root (its gallery's), not the tower's slid placement bearing.
-    Quad(face_a, face_b, shaft_a, shaft_b, z0, z1): the opening, a on the lo end ray and b on the hi.
-    oriented(joint) -> Joint; collar_hit(collar, origin, deg) -> (distance, edge); end_rays(joint) -> (lo, hi);
-    joint_head(ctx); block_z(ctx) -> (z0, z1); opening(ctx, joint) -> Quad (ValueError when the two end rays cross
-        the collar's face on different edges); quad_poly(quad) -> its plan polygon.
+    Joint(collar, shaft, centre, bearing): a tower at its joint. bearing is the joint's axis in plan degrees about
+        ctx.root (its gallery's, seoul_towers_joint.joint's bearing), not the tower's slid placement bearing. The
+        shaft's outline must be convex at the street (every function below raises ValueError naming it when not);
+        the collar's may be any simple polygon (a wrapped collar).
+    oriented(joint) -> Joint: its outlines counter-clockwise, ValueError when the shaft's is not convex.
+    collar_hit(collar, origin, deg) -> (distance, edge): where the ray from origin at plan deg first crosses a simple
+        polygon's boundary, and that edge's index (ValueError when it misses).
+    end_rays(joint) -> (lo, hi): the end rays' plan degrees.
+    block_z(ctx) -> (z0, z1): the block's soffit (the neck's top) and top (DRUM_TOP); joint_head(ctx) -> the passage's
+        head (JOINT_HEAD).
+    block_pieces(ctx, joint) -> [poly]: the block's footprint as convex pieces, split on every ray through a vertex of
+        the joint line or the shaft inside the span. ValueError when a ray finds the shaft at or inside the joint line.
+    cheeks(ctx, joint) -> [Cheek(deg, inner, outer)]: per end ray (lo, hi), the cheek's ends: on the joint line and at
+        the collar's corner.
+    opening(ctx, joint) -> Quad(face_a, face_b, shaft_a, shaft_b, z0, z1): the collar's opening (above), a on the lo
+        end ray and b on the hi. ValueError when the two end rays cross the collar's face on different edges.
+        quad_poly(quad) -> its plan polygon.
+    build(sink, ctx, joint) -> [Parts index]: the block (z block_z), PIECE_COLLAR, STONE, structural, named
+        NAME_BLOCK.
+    checks(ctx, joint, solids, label) -> [(passed, message)]: solids are seoul_stadium_joints.Solid rows (the Stadium
+        section's parts, seoul_stadium_joints.solids): the block clips none of them, and every one whose
+        height overlaps theirs stands at least COPLANAR_SET off them (within JOINT_TOL), so no face of theirs meets or
+        z-fights a stadium face (INFO the nearest rows).
+    stadium_checks(ctx, joint, tables, label) -> checks() on a built Stadium section table.
+
+The suite: python3 studio/context/tests/seoul_stadium_joint_block_test.py
 """
 from __future__ import annotations
 
@@ -26,25 +60,49 @@ from typing import Any, NamedTuple, Sequence
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_rows as SR  # noqa: E402
+import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
+import seoul_stadium_geom as geom  # noqa: E402
+import seoul_stadium_wall_dims as WD  # noqa: E402
+import seoul_towerkit_sink as SK  # noqa: E402
+import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
-from seoul_towers_layout import ccw  # noqa: E402
+from seoul_towers_layout import ccw, plate  # noqa: E402
 
 Point = tuple[float, float]
+Check = tuple[bool, str]
 
+SET = WD.COPLANAR_SET                     # Kit.Detail.COPLANAR_SET
+JOINT_TOL = sc.kit_detail("JOINT_TOL")    # Kit.Detail.JOINT_TOL
 HALF_DEG = dims.JOINT_HALF_DEG            # the end rays' half-angle about the joint's bearing
 STREET = 0.0                              # the street: the collar's foot and the passage's floor
+FLAGS = SR.FLAG_STRUCTURAL
 PARALLEL = 1e-12                          # a ray and an edge whose cross product is under this are parallel
+ROLE = "joint_block"                      # the Meta role and component of the block
+NAME_BLOCK = "JointBlock"
+MAX_LISTED = 5
+PREFIX = "joint block: "
 
 
 class Joint(NamedTuple):
+    """A tower at its joint (module docstring)."""
     collar: Sequence[Point]
     shaft: Sequence[Point]
     centre: Point
     bearing: float
 
 
+class Cheek(NamedTuple):
+    """A cheek on end ray `deg`: inner on the joint line, outer the collar's corner."""
+    deg: float
+    inner: Point
+    outer: Point
+
+
 class Quad(NamedTuple):
+    """The collar's opening (module docstring): plan points on the collar's face and the shaft's on the lo and hi end
+    rays, z0 to z1."""
     face_a: Point
     face_b: Point
     shaft_a: Point
@@ -53,6 +111,20 @@ class Quad(NamedTuple):
     z1: float
 
 
+class _PieceRows:
+    """seoul_towers_layout.plate's writer: its boxes and wedges go through the sink as PIECE_COLLAR."""
+
+    def __init__(self, sink: SK.Sink) -> None:
+        self.sink = sink
+
+    def box(self, *args: Any, **kw: Any) -> int:
+        return self.sink.box(V.PIECE_COLLAR, *args, **kw)
+
+    def wedge(self, *args: Any, **kw: Any) -> int:
+        return self.sink.wedge(V.PIECE_COLLAR, *args, **kw)
+
+
+# ---------------------------------------------------------------------------------------------------- rays
 def _root(ctx: Any) -> Point:
     return (ctx.root.x, ctx.root.y)
 
@@ -71,11 +143,11 @@ def _hit(poly: Sequence[Point], root: Point, deg: float, side: int, what: str) -
 
 
 def oriented(joint: Joint) -> Joint:
-    return joint._replace(collar=ccw(list(joint.collar)), shaft=ccw(list(joint.shaft)))
+    return joint._replace(collar=ccw(list(joint.collar)), shaft=geom.convex_ccw(joint.shaft, "shaft"))
 
 
 def collar_hit(collar: Sequence[Point], origin: Point, deg: float) -> tuple[float, int]:
-    """Where the ray from origin at plan deg first crosses the polygon's boundary, and that edge's index."""
+    """The module docstring's collar_hit."""
     a = math.radians(deg)
     d = (math.cos(a), math.sin(a))
     best: tuple[float, int] | None = None
@@ -108,7 +180,43 @@ def block_z(ctx: Any) -> tuple[float, float]:
     return joint_head(ctx) + ctx.studs(dims.OPENING_FRAME), ctx.z(dims.DRUM_TOP)
 
 
+def _breaks(ctx: Any, joint: Joint, polys: Sequence[Sequence[Point]]) -> list[float]:
+    """The end rays and every ray through a vertex of polys strictly inside the span, in increasing plan degrees."""
+    lo, hi = end_rays(joint)
+    inside = {joint.bearing + DL.wrap(DL.angle_of(ctx, v) - joint.bearing) for poly in polys for v in poly}
+    return [lo] + sorted(a for a in inside if lo < a < hi) + [hi]
+
+
+def block_pieces(ctx: Any, joint: Joint) -> list[list[Point]]:
+    """The module docstring's block_pieces."""
+    joint = oriented(joint)
+    root = _root(ctx)
+    line = WD.joint_line(ctx)
+    out = []
+    rays = _breaks(ctx, joint, (line, joint.shaft))
+    for a0, a1 in zip(rays, rays[1:]):
+        ends = []
+        for a in (a0, a1):
+            r_in, r_out = _hit(line, root, a, 1, "joint line"), _hit(joint.shaft, root, a, 0, "shaft")
+            if r_out <= r_in:
+                raise ValueError("seoul_stadium_joint_block: at %.4f degrees the shaft (%.4f) stands at or inside the "
+                                 "joint line (%.4f)" % (a, r_out, r_in))
+            ends.append((_at(root, a, r_in), _at(root, a, r_out)))
+        out.append(ccw([ends[0][0], ends[1][0], ends[1][1], ends[0][1]]))
+    return out
+
+
+def cheeks(ctx: Any, joint: Joint) -> list[Cheek]:
+    joint = oriented(joint)
+    root = _root(ctx)
+    line = WD.joint_line(ctx)
+    return [Cheek(a, _at(root, a, _hit(line, root, a, 1, "joint line")),
+                  _at(root, a, collar_hit(joint.collar, root, a)[0])) for a in end_rays(joint)]
+
+
+# ---------------------------------------------------------------------------------------------------- the opening
 def opening(ctx: Any, joint: Joint) -> Quad:
+    """The module docstring's opening."""
     joint = oriented(joint)
     root = _root(ctx)
     hits = [(a, collar_hit(joint.collar, root, a)) for a in end_rays(joint)]
@@ -124,3 +232,59 @@ def opening(ctx: Any, joint: Joint) -> Quad:
 def quad_poly(quad: Quad) -> list[Point]:
     """The opening's plan quad, counter-clockwise."""
     return ccw([quad.face_a, quad.face_b, quad.shaft_b, quad.shaft_a])
+
+
+# ---------------------------------------------------------------------------------------------------- build
+def _yaw_long(poly: Sequence[Point]) -> float:
+    n = len(poly)
+    a, b = max(((poly[k], poly[(k + 1) % n]) for k in range(n)), key=lambda e: math.dist(e[0], e[1]))
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+
+def build(sink: SK.Sink, ctx: Any, joint: Joint) -> list[int]:
+    """The block (module docstring)."""
+    meta = sink.meta(ROLE, ROLE)
+    writer = _PieceRows(sink)
+    z0, z1 = block_z(ctx)
+    out: list[int] = []
+    for poly in block_pieces(ctx, joint):
+        for part in plate(writer, poly, z0, z1, _yaw_long(poly), finish=V.STONE, meta=meta, flags=FLAGS):
+            sink.name(part, NAME_BLOCK)
+            out.append(part)
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- checks
+def _listed(items: Sequence[str]) -> str:
+    more = " and %d more" % (len(items) - MAX_LISTED) if len(items) > MAX_LISTED else ""
+    return ", ".join(items[:MAX_LISTED]) + more
+
+
+def checks(ctx: Any, joint: Joint, solids: Sequence[Any], label: str) -> list[Check]:
+    """The module docstring's checks."""
+    import seoul_stadium_joints as SJ   # lazily: the stadium's modules load the towers' modules
+
+    z0, z1 = block_z(ctx)
+    pieces = [(p, z0, z1) for p in block_pieces(ctx, joint)]
+    clipped = sorted({s.source or str(s.index) for p, a, b in pieces for s in SJ.hits(solids, [p], a, b)})
+    near: list[tuple[float, str]] = []
+    for s in solids:
+        gaps = [DL.clearance(p, list(s.hull)) for p, a, b in pieces
+                if min(b, s.z1) - max(a, s.z0) > sc.COPLANAR_TOL]
+        if len(gaps) > 0:
+            near.append((min(gaps), s.source or str(s.index)))
+    near.sort()
+    tight = ["%s %.4f" % (src, gap) for gap, src in near if gap < SET - JOINT_TOL]
+    least = ", ".join("%s %.3f" % (src, gap) for gap, src in near[:MAX_LISTED]) or "none"
+    return [(len(clipped) == 0, PREFIX + "%s's block clips no stadium part%s"
+             % (label, "" if len(clipped) == 0 else " (they clip " + _listed(clipped) + ")")),
+            (len(tight) == 0, PREFIX + "%s's block stands at least COPLANAR_SET %g (within JOINT_TOL %g) off "
+             "every stadium part over their height%s; INFO the nearest: %s"
+             % (label, SET, JOINT_TOL, "" if len(tight) == 0 else " (nearer: " + _listed(tight) + ")", least))]
+
+
+def stadium_checks(ctx: Any, joint: Joint, tables: dict[str, Any], label: str) -> list[Check]:
+    import seoul_stadium_joints as SJ   # lazily, as checks()
+
+    read = SR.reader(tables)
+    return checks(ctx, joint, SJ.solids(read, read.decoded()), label)

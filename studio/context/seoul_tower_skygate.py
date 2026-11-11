@@ -15,31 +15,32 @@ The tower (the user's numbers, brief 60 item 8)
   (SLAB_W - OPENING_W) / 2 each, their outer faces the slab's own (its chamfered outer corners), their inner faces
   (the opening's sides) square. The lintel is the slab's outline from LINTEL_FOOT to the top.
 - The top: the archive's 800 m, ctx.z(seoul_towers_crown_gate.TOP_M).
-- Bands: one on each BANDED block's top (band() round the block's top Shape, so its chamfers lift): block 0's,
-  block 1's and the lintel's (the roof band). TowerSpec.bands are their tops. The legs carry none: the kit's band
-  refuses a square corner (seoul_towerkit_eave.stone) and the legs' inner corners are square, so their skins run up
-  to the lintel.
+- Bands: one on each BANDED block's top (band() round the block's top Shape, so its chamfers lift and its square
+  corners meet on their mitres): block 0's, block 1's, each leg's at LINTEL_FOOT (round the whole leg, its inner face
+  on the opening included) and the lintel's (the roof band). TowerSpec.bands are their tops.
 - Caps: STONE on the tops (where block 1 steps in at BASE_TOP, the opening's sill at SLAB_TOP, the roof), SOFFIT
   under the lintel over the opening (its underside at LINTEL_FOOT).
 - The planted ledge: LEDGE_W x LEDGE_D, centred in the opening on the sill's cap (seoul_towerkit_planter, a solid bed).
 - The seal: on the arrival-side leg's main face whose normal leans most toward the arrival (seoul_towers_loft
   axis_side ALONG_AXIS), centred on it at SEAL_Z; the skin leaves a stone surround one rhythm PIER_W wide round it.
 - The collar: round block 0 from the street to the drum's top (seoul_stadium_dims.DRUM_TOP via ctx.studs), meeting
-  the drum (seoul_towerkit_form.place_on_pad, MEETS_COLLAR), with the drum-side opening of
-  seoul_stadium_joint_block.opening through it (as its face edge from the street to the collar's head: the collar
-  takes rectangles under its head, JOINT_NOTE).
+  the drum (seoul_towerkit_form.place_on_pad, MEETS_COLLAR). Two openings through it: the drum-side one, the Quad of
+  seoul_stadium_joint_block.opening from the street to DRUM_TOP, passed to the collar as it is; and the street door,
+  plain, seoul_towers_layout.ENTRANCE_W wide (the lobby's entrance), centred on block 0's main face leaning most away
+  from the drum, from the street to the collar's head (its top less seoul_towerkit_collar.HEAD_H). The door is a
+  spec.Cut on that shaft face (site(ctx).door, which the lobby's hall reads, and one of the spec's cuts); the collar
+  takes it moved out COLLAR_PROUD onto its outer face.
 - Rig column 004 (HOUSED_COLUMN): housed in a stone pilaster (seoul_towerkit_fin.pilaster, FIN) on block 0's main face
   nearest it, from the collar's top to the column's shaft envelope's top + PILASTER_COVER; its cut runs to the cap's
   top. The bronze tie from NEEDLE lands on its side.
 - The lattice pattern: tteulsal.
 
-The palette (brief 60 "The layered material palette"): each piece writes its values role. The collar is PLINTH, the
-piers STONE through the skin (the legs' and lintel's too: the skin takes no pier finish, so their FIN faces wait on
-the kit), the pilaster FIN, the bands carry SKY GATE's accent metal (V.accent_metal), the caps STONE on tops and
-SOFFIT under the lintel, the seal's frame the accent metal. A kit piece whose signature doesn't take the keyword for
-its role (`accent`, `finish`) is called without it, with a NOTE line naming it (KIT_KEYWORD_NOTE). The skin spans
-from V.grade_z(SKY GATE) up are graded; every skin uses one joint pitch, V.joint_pitch of the tower's joint parts at
-V.JOINT_PITCH.
+The palette (brief 60 "The layered material palette"): each piece writes its values role. The collar's stone is
+PLINTH (the collar's own role) with SKY GATE's accent metal (V.accent_metal) on its eave's lip, the piers STONE
+through the skin, the pilaster FIN, the bands carry the accent metal, the caps STONE on tops and SOFFIT under the
+lintel, the seal's frame the accent metal. The legs' and lintel's piers are STONE where FIN is the design: the skin on
+this base takes no pier finish, and add() prints PIER_FIN_NOTE saying so. The skin spans from V.grade_z(SKY GATE) up
+are graded; every skin uses one joint pitch, V.joint_pitch of the tower's joint parts at V.JOINT_PITCH.
 
 API
     KEY: the tower key. RUN_COUNTS: {role: lines} add() returns, per seoul_towers_kit's contract.
@@ -64,9 +65,14 @@ API
         (seoul_towerkit_fin.pilaster run on a dropped writer: spec() has no sink); pilaster_cut(plan) -> Cut.
     joint_bearing(ctx) -> plan degrees: the joint's axis, its pad's gallery (seoul_towers_joint's rule).
     joint_quad(ctx, form, centre) -> seoul_stadium_joint_block.Quad: the collar's drum-side opening.
+    door_face(form, out) -> Face: block 0's main face whose normal leans most along out (the plan direction away from
+        the drum); street_door(face, head) -> Cut: the street door on it (above); collar_door(door, face) -> Cut: the
+        door moved out COLLAR_PROUD onto the collar's outer face.
+    site(ctx) -> Site(frame, form, door, joint): SKY GATE placed, its street door (a Cut on block 0's face, what the
+        lobby's hall reads as site(ctx).door) and its joint's Quad; spec() and add() share it.
     spec(ctx) -> TowerSpec: the form, the band tops, the pattern, the collar's heights, the collar as a Proud (its
         outline a callable) and the cuts (the seal's, the pilaster's raised to its cap's top, the joint opening's
-        shaft edge).
+        shaft edge, the street door).
     rings(form, z) -> [Shape]: the top shapes of the BANDED blocks whose top is z (the shapes a band at z rings).
     band_tops(form) -> (z, ...): the BANDED blocks' tops, ascending.
     skin_spans(spec) -> [(block, z0, z1)]: each block's skin: from its foot (the collar's top on block 0, the cap's top
@@ -76,15 +82,15 @@ API
     terrace_site(ctx) -> TerraceSite: the terrace's default door (seoul_towers_terrace_ledge.default_site: where the
         line along plan x from the lift hall's mouth meets block 0's face), the lift laid out from the tower's centre.
     add(ctx, rows, ids, parent_model, stream) -> AddOut(counts, eave_lines, chamfer_lines): the tower through its own
-        seoul_towerkit_sink.Sink (prefix KEY): the collar, the skins and brackets, the bands, the caps, the ledge, the
-        pilaster and the seal. The show lines are returned for the core's show step.
+        seoul_towerkit_sink.Sink (prefix KEY): the collar with its two openings, the skins and brackets, the bands, the
+        caps, the ledge, the pilaster and the seal. The show lines are returned for the core's show step: an eave line
+        per band ring (RUN_COUNTS: one per BANDED block) and a chamfer line per chamfer face.
     BLOCKS: BLOCK_BASE, BLOCK_SLAB, BLOCK_LEG_ARRIVAL, BLOCK_LEG_FAR, BLOCK_LINTEL (the form's block indices).
 
 The suite: python3 studio/context/tests/seoul_tower_skygate_test.py
 """
 from __future__ import annotations
 
-import inspect
 import math
 import sys
 from dataclasses import dataclass
@@ -152,19 +158,16 @@ BLOCK_BASE, BLOCK_SLAB, BLOCK_LEG_ARRIVAL, BLOCK_LEG_FAR, BLOCK_LINTEL = range(5
 BLOCKS = (BLOCK_BASE, BLOCK_SLAB, BLOCK_LEG_ARRIVAL, BLOCK_LEG_FAR, BLOCK_LINTEL)
 LEGS = (BLOCK_LEG_ARRIVAL, BLOCK_LEG_FAR)
 ON_CAP = (BLOCK_SLAB,) + LEGS    # the blocks standing on a cap (block 0's step, the sill): their skins start on it
-BANDED = (BLOCK_BASE, BLOCK_SLAB, BLOCK_LINTEL)   # the blocks with a band on their top (module docstring "Bands")
-ACCENT = "accent"                # the kit pieces' keyword for the tower's accent metal
-FINISH = "finish"                # the kit pieces' keyword for a piece's values role
-KIT_KEYWORD_NOTE = "NOTE seoul_tower_skygate: %s takes no %s keyword, so it builds without %s"
-JOINT_NOTE = ("NOTE seoul_tower_skygate: the collar takes rectangular openings under its head, so the joint's opening "
-              "goes as its quad's face edge from the street to the head")
+BANDED = (BLOCK_BASE, BLOCK_SLAB) + LEGS + (BLOCK_LINTEL,)   # the blocks with a band on their top (docstring "Bands")
+PIER_FIN_NOTE = ("NOTE seoul_tower_skygate: the skin takes no pier finish on this base, so the legs' and lintel's "
+                 "piers build in %s, not %s" % (V.STONE, V.FIN))
 PARTS_META = SR.FIELDS[SR.KEY_PARTS].index("meta")          # seoul_rows' Parts column naming a part's Meta row
 META_COMPONENT = SR.FIELDS[SR.KEY_META].index("component")  # seoul_rows' Meta column naming its component
 TOWER_KEY_COL, TOWER_GALLERY_COL = 0, 7                     # seoul_towers_values.TOWERS columns: key, gallery
 # seoul_towers_lift.lift_layout's fields the terrace's default door reads
 LAY_SIDE, LAY_X, LAY_MOUTH, LAY_CY, LAY_V0, LAY_V1 = "s", "x", "um", "cy", "v0", "v1"
 
-# the show lines add() returns (seoul_towers_kit's contract): an eave line per band (one per BANDED block), and a
+# the show lines add() returns (seoul_towers_kit's contract): an eave line per band ring (one per BANDED block), and a
 # chamfer line per chamfer face: CORNERS on a whole chamfered block (base, slab, lintel), half of them on each leg (the
 # opening takes the inner ones)
 CORNERS = 4
@@ -202,6 +205,16 @@ class Pilaster:
     z0: float
     z1: float
     plan: FN.PilasterOut
+
+
+@dataclass(frozen=True)
+class Site:
+    """SKY GATE placed, with its street door and its joint's opening: what spec() and add() share."""
+
+    frame: Frame
+    form: F.Form
+    door: SP.Cut                 # the street door on block 0's face (the lobby's hall reads it)
+    joint: Any                   # seoul_stadium_joint_block.Quad: the collar's drum-side opening
 
 
 @dataclass(frozen=True)
@@ -446,21 +459,52 @@ def joint_quad(ctx: Any, fm: F.Form, centre: F.Point2) -> Any:
     return JB.opening(ctx, JB.Joint(CL.outer_outline(shaft), shaft, centre, joint_bearing(ctx)))
 
 
+# ---------------------------------------------------------------------------------------------------- the street door
+def door_face(fm: F.Form, out: F.Point2) -> F.Face:
+    """Block 0's main face whose outward normal leans most along out (away from the drum)."""
+    return max((f for f in fm.faces(BLOCK_BASE) if f.kind == F.FACE_MAIN), key=lambda f: _dot(f.normal, out))
+
+
+def street_door(face: F.Face, head: float) -> SP.Cut:
+    """The street door: ENTRANCE_W wide, centred on the face's bottom edge, from the street to head."""
+    u = _unit(_sub(face.b0, face.a0))
+    mid = ((face.a0[0] + face.b0[0]) * HALF, (face.a0[1] + face.b0[1]) * HALF)
+    half = TLY.ENTRANCE_W * HALF
+    return SP.Cut((mid[0] - u[0] * half, mid[1] - u[1] * half), (mid[0] + u[0] * half, mid[1] + u[1] * half),
+                  STREET, head)
+
+
+def collar_door(door: SP.Cut, face: F.Face) -> SP.Cut:
+    """The door moved out COLLAR_PROUD along its face's normal: the collar's opening on its outer face."""
+    n, k = face.normal, V.COLLAR_PROUD
+    return SP.Cut((door.a[0] + n[0] * k, door.a[1] + n[1] * k), (door.b[0] + n[0] * k, door.b[1] + n[1] * k),
+                  door.z0, door.z1)
+
+
 # ---------------------------------------------------------------------------------------------------- the spec
 def _collar_heights(ctx: Any) -> Tuple[float, float]:
     return (STREET, ctx.studs(SDIM.DRUM_TOP))
 
 
-def spec(ctx: Any) -> SP.TowerSpec:
+def site(ctx: Any) -> Site:
     fr = frame(ctx)
     fm = _form_of(ctx, fr)
+    head = _collar_heights(ctx)[1] - CL.HEAD_H
+    return Site(fr, fm, street_door(door_face(fm, fr.out), head), joint_quad(ctx, fm, fr.centre))
+
+
+def _spec_of(ctx: Any, st: Site) -> SP.TowerSpec:
+    fm, quad = st.form, st.joint
     collar = _collar_heights(ctx)
     meets = F.meeting_outlines(fm, F.MEETS_COLLAR)
     proud = SP.Proud(V.EDGE_COLLAR, collar[0], collar[1], lambda z: list(meets))
-    quad = joint_quad(ctx, fm, fr.centre)
     cuts = (seal_cut(seal_face(ctx, fm)), pilaster_cut(pilaster(ctx, fm).plan),
-            SP.Cut(quad.shaft_a, quad.shaft_b, quad.z0, quad.z1))
+            SP.Cut(quad.shaft_a, quad.shaft_b, quad.z0, quad.z1), st.door)
     return SP.TowerSpec(KEY, fm, band_tops(fm), V.PATTERN_TTEULSAL, collar, (proud,), cuts)
+
+
+def spec(ctx: Any) -> SP.TowerSpec:
+    return _spec_of(ctx, site(ctx))
 
 
 def skin_spans(ts: SP.TowerSpec) -> list[Tuple[int, float, float]]:
@@ -478,14 +522,6 @@ def skin_spans(ts: SP.TowerSpec) -> list[Tuple[int, float, float]]:
 
 
 # ---------------------------------------------------------------------------------------------------- the build
-def _keyword(piece: Any, name: str, value: str) -> dict[str, str]:
-    """{name: value} when the kit piece's signature takes it, else {} with a NOTE line."""
-    if name in inspect.signature(piece).parameters:
-        return {name: value}
-    print(KIT_KEYWORD_NOTE % ("%s.%s" % (piece.__module__, piece.__name__), name, value))
-    return {}
-
-
 def _skin(sink: SK.Sink, ts: SP.TowerSpec, i: int, face: F.Face, z0: float, z1: float,
           pitch: float) -> SN.SkinOut:
     cuts = FQ.cuts_on(ts, i, face.index, z0, z1) if face.kind == F.FACE_MAIN else ()
@@ -526,21 +562,17 @@ def _skins(sink: SK.Sink, ts: SP.TowerSpec) -> Tuple[dict[float, list[SN.Pier]],
 def _caps(sink: SK.Sink, fm: F.Form) -> None:
     """STONE on the tops (block 0's step, the sill, the roof), SOFFIT under the lintel over the opening."""
     gap = opening(fm)
-    stone, soffit = _keyword(CP.cap, FINISH, V.STONE), _keyword(CP.cap, FINISH, V.SOFFIT)
-    CP.cap(sink, fm.blocks[BLOCK_BASE].top.points, fm.blocks[BLOCK_SLAB].bottom.points, BASE_TOP, **stone)
-    CP.cap(sink, gap, None, SLAB_TOP, **stone)
-    CP.cap(sink, gap, None, LINTEL_FOOT, soffit=True, **soffit)
-    CP.cap(sink, fm.blocks[BLOCK_LINTEL].top.points, None, fm.top, **stone)
+    CP.cap(sink, fm.blocks[BLOCK_BASE].top.points, fm.blocks[BLOCK_SLAB].bottom.points, BASE_TOP, finish=V.STONE)
+    CP.cap(sink, gap, None, SLAB_TOP, finish=V.STONE)
+    CP.cap(sink, gap, None, LINTEL_FOOT, soffit=True, finish=V.SOFFIT)
+    CP.cap(sink, fm.blocks[BLOCK_LINTEL].top.points, None, fm.top, finish=V.STONE)
 
 
-def _collar(sink: SK.Sink, ctx: Any, ts: SP.TowerSpec, centre: F.Point2) -> CL.CollarOut:
-    """The collar round block 0, PLINTH with the accent metal, the joint's opening through it."""
+def _collar(sink: SK.Sink, ctx: Any, st: Site) -> CL.CollarOut:
+    """The collar round block 0 with the accent metal, the joint's opening and the street door through it."""
     z0, z1 = _collar_heights(ctx)
-    quad = joint_quad(ctx, ts.form, centre)
-    print(JOINT_NOTE)
-    joint = (quad.face_a, quad.face_b, quad.z0, z1 - CL.HEAD_H)
-    return CL.collar(sink, ts.form.outlines_at(STREET)[0], z0, z1, openings=(joint,),
-                     **_keyword(CL.collar, FINISH, V.PLINTH), **_keyword(CL.collar, ACCENT, ACCENT_METAL))
+    door = collar_door(st.door, door_face(st.form, st.frame.out))
+    return CL.collar(sink, st.form.outlines_at(STREET)[0], z0, z1, accent=ACCENT_METAL, openings=(st.joint, door))
 
 
 def _ledge(sink: SK.Sink, fr: Frame, fm: F.Form) -> None:
@@ -551,18 +583,18 @@ def _ledge(sink: SK.Sink, fr: Frame, fm: F.Form) -> None:
 
 def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> AddOut:
     """SKY GATE through the kit (module docstring)."""
-    fr = frame(ctx)
-    ts = spec(ctx)
-    fm = ts.form
+    st = site(ctx)
+    fr, fm = st.frame, st.form
+    ts = _spec_of(ctx, st)
     sink = SK.Sink(rows, ids, parent_model, KEY, stream)
-    _collar(sink, ctx, ts, fr.centre)
+    _collar(sink, ctx, st)
+    print(PIER_FIN_NOTE)
     piers, chamfers = _skins(sink, ts)
-    band_accent = _keyword(BD.band, ACCENT, ACCENT_METAL)
     eaves: list[Line] = []
     for z in ts.bands:
         BR.brackets(sink, piers.get(z - V.BAND_H, []), z - V.BAND_H)
         for shape in rings(fm, z):
-            eaves.append(BD.band(sink, shape, z, **band_accent).eave_line)
+            eaves.append(BD.band(sink, shape, z, accent=ACCENT_METAL).eave_line)
     _caps(sink, fm)
     _ledge(sink, fr, fm)
     p = pilaster(ctx, fm)
