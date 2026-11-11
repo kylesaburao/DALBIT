@@ -284,11 +284,13 @@ do
 	D.SelectedFillTransparency = 0.86
 	-- the panel glass by daylight (brief 61 item 125): the glass darkens (grows more opaque) while the world behind it
 	-- is bright, so text and rings keep their contrast without raising their own alpha. GlassDaylight.transparency
-	-- picks GlassTransparencyDay while the sun is up at the sky's ClockTime (Kit.Atmosphere.Sun) and more than
-	-- GlassDayMarginHours past sunrise and before sunset, else GlassTransparencyNight
-	D.GlassTransparencyDay = D.GlassTransparency -- placeholder (item 125): moon-designer states the value
-	D.GlassTransparencyNight = D.GlassTransparency -- placeholder (item 125): moon-designer states the value
-	D.GlassDayMarginHours = 0 -- placeholder (item 125): moon-designer states the value
+	-- picks GlassTransparencyDay while the player is in one of GlassDayAreas (the outdoor places, comma-separated
+	-- Kit.Profile.VisitAreas names; brief 61 item 136) and the sun is up at the sky's ClockTime (Kit.Atmosphere.Sun),
+	-- more than GlassDayMarginHours past sunrise and before sunset; else GlassTransparencyNight (indoors, and by night)
+	D.GlassTransparencyDay = 0.05 -- 95%: the Bright board's glass, the 55% text 4.77:1 over a white world (note n1)
+	D.GlassTransparencyNight = D.GlassTransparency -- the house glass
+	D.GlassDayMarginHours = 0 -- from sunrise to sunset (note n1)
+	D.GlassDayAreas = "Terrace,SkyGarden,Street"
 	-- an LED strip's glow line at 10% (brief 36 answer 14): fainter than RuleTransparency, a glow, never a divider
 	D.StripGlowTransparency = 0.9
 	-- a list box's scrollbar thumb: its smallest share of the track (the spec's calculations, section 3), so a long
@@ -514,6 +516,24 @@ do
 	D.ButtonDangerRingLitTransparency = D.RingLitTransparency
 	D.ButtonDangerFocus = red
 	D.ButtonDangerHeight = D.ChipHeight
+	-- the MOON boards' control sizes (brief 61 items 112 and 134): a view's main action is MainButtonHeight tall, every
+	-- other target (a ring button, a tab, a track option) TargetHeight, the house's 44 px touch target
+	D.MainButtonHeight = 13 * U
+	D.TargetHeight = 11 * U
+	-- SpendMain and RobuxMain: Spend and Robux as the view's main action (note n1), filled in their colour with dark
+	-- ink, MainButtonHeight tall; Spend and Robux are their ring looks, when the action steps back beside another
+	D.ButtonSpendMainFill, D.ButtonSpendMainFillTransparency = brass, 0
+	D.ButtonSpendMainTextRest, D.ButtonSpendMainTextLit = D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit
+	D.ButtonSpendMainRing, D.ButtonSpendMainRingTransparency = brass, 0
+	D.ButtonSpendMainRingLitTransparency = D.RingLitTransparency
+	D.ButtonSpendMainFocus = brass
+	D.ButtonSpendMainHeight = D.MainButtonHeight
+	D.ButtonRobuxMainFill, D.ButtonRobuxMainFillTransparency = robux, 0
+	D.ButtonRobuxMainTextRest, D.ButtonRobuxMainTextLit = D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit
+	D.ButtonRobuxMainRing, D.ButtonRobuxMainRingTransparency = robux, 0
+	D.ButtonRobuxMainRingLitTransparency = D.RingLitTransparency
+	D.ButtonRobuxMainFocus = robux
+	D.ButtonRobuxMainHeight = D.MainButtonHeight
 	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Robux,Danger"
 	-- the gamepad focus ring (a button's SelectionImageObject): RingWidth wide in its role's Focus colour, this many
 	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
@@ -13079,6 +13099,87 @@ do
 	V.ToastFade = B.Fade
 	V.BannerAttribute, V.BannerHold, V.BannerFade = "BannerAt", B.Hold, B.Fade
 	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.MoonPanel: SkySync has no attribute " .. V.BannerAttribute)
+end
+-- The wide panel (brief 61 items 107 to 113 and 134 to 136; the boards docs/detail-notes/61/moon-ui and their note n1;
+-- ReplicatedStorage.DalbitPlayer.MoonLayout reads the geometry), px at ReferenceHeight on the spacing system's grid
+-- unless named otherwise
+do
+	local V, D = Kit.MoonPanel, Kit.Display
+	local U = D.Unit
+	-- the Roblox topbar's height the boards are drawn under; the panel reads GuiService.TopbarInset at run time
+	V.TopbarReference = 58
+	-- a full-height tab (SHOP, OWNED, STORE): the reference screen under the topbar, ScreenMargin above and below
+	V.PanelHeightFull = D.ReferenceHeight - V.TopbarReference - 2 * D.ScreenMargin
+	-- SHOP's lanes, left to right: the slot index (its widest slot word with a NEW pill, brief 61 item 136), the card
+	-- grid flexing GridMin..GridMax (two cards across hold the catalogue's longest name at GridMin) and the item pane,
+	-- ColumnGap apart inside PanelPadding
+	V.IndexWidth = 40 * U
+	V.GridMin = 128 * U
+	V.GridMax = 145 * U
+	V.PaneWidth = 89 * U
+	V.ColumnGap = 4 * U
+	local fixed = 2 * D.PanelPadding + V.IndexWidth + V.PaneWidth + 2 * V.ColumnGap
+	V.PanelWidthMin = fixed + V.GridMin -- the narrowest wide panel: below it the panel goes compact
+	V.PanelWidthMax = fixed + V.GridMax
+	assert(V.PanelWidthMin == 275 * U and V.PanelWidthMax == 292 * U,
+		"Kit.MoonPanel: the lanes don't sum to the boards' widths")
+	-- the edge disc column beside the panel (EdgeSlot's spacing): ScreenMargin at the screen's edge and at the panel's,
+	-- a disc and ButtonGap between the disc and the panel
+	V.DiscColumn = 2 * D.ScreenMargin + D.ButtonSize + D.ButtonGap
+	assert(V.DiscColumn == 28 * U, "Kit.MoonPanel: the disc column isn't the boards' width")
+	-- the header (MOON, the balance's figure, the tab track) and the narrowest a content-sized tab gets
+	V.HeaderHeight = D.TitleTextSize
+	V.HeaderMinWidth = 220 * U
+	-- the figure at the compact size (device px: phone and tablet), and the balance from which it reads in millions
+	V.CompactFigureSize = 24
+	V.FigureCompactUnit = 1000000
+	V.FigureCompactFrom = 10 * V.FigureCompactUnit
+	V.FigureCompactFormat = "%.1fM"
+	-- the 2-across item cards: picture over name over price, the hover ring at the edge discs' hover strength
+	V.CardColumns = 2
+	V.CardHeight = 52 * U
+	V.CardPicture = 36 * U
+	V.CardGap = 2 * U
+	V.CardHoverRingTransparency = D.HoverRingTransparency
+	-- the NEW pill on a slot word in the index (a tag's height) and on a card (a small pill's)
+	V.NewPillIndexHeight = D.TagHeight
+	V.NewPillCardHeight = D.PillSmallHeight
+	-- the pane: its preview, the gap between its rows, its main button and the confirm button, sized for the worst
+	-- case's words (studio/player/tests/moon_layout.luau measures SpendActionFormat with Confirm and MOON's
+	-- MoonWidestPrice)
+	V.PreviewHeight = 60 * U
+	V.PaneGap = 3 * U
+	V.MainButtonWidth = D.RowActionWidth
+	V.ConfirmWidth = 53 * U
+	V.Confirm = "CONFIRM"
+	V.SpendActionFormat = "%s %s" -- a MOON spend's button: its word, then its MOON price ("CONFIRM MOON 450")
+	V.MoonWidestPrice = 12500 -- the worst-case MOON price every view fits (note n1, the Worst board)
+	-- a scroller's pad round its rows (room for a focus ring ButtonFocusGap out) and its bar's lane on the right
+	V.ScrollPad = 2 * U
+	V.ScrollLane = 2 * U
+	assert(V.ScrollPad >= D.ButtonFocusGap + D.RingWidth, "Kit.MoonPanel: ScrollPad clips a focus ring")
+	-- a content-sized tab's columns (STATS, GOALS, EVENTS): the longest label, this gap, the value; groups this
+	-- far apart
+	V.LabelValueGap = 6 * U
+	V.ContentGroupGap = 12 * U
+	-- motion, seconds (note n1 "Motion"): the panel's resize between tabs, the body's cross-fade, CONFIRM's input
+	-- guard, the wait before BUYING shows, one turn of a preview
+	V.ResizeSeconds = 0.16
+	V.CrossFadeSeconds = 0.12
+	V.ConfirmGuardSeconds = 0.4
+	V.PendingDelaySeconds = 0.3
+	V.PreviewTurnSeconds = 12
+	-- the live previews updated per frame (the pane and the hovered or focused card; compact: the pane alone), and the
+	-- grid rows built past those in view
+	V.LivePreviewsWide = 2
+	V.LivePreviewsCompact = 1
+	V.RowsAhead = 1
+	-- the header's word while the profile can't save
+	V.SavingOff = "SAVING OFF"
+	-- the day glass's outdoor places are profile areas
+	for _, area in string.split(D.GlassDayAreas, ",") do
+		assert(table.find(Kit.Profile.VisitAreas, area), "Kit.Display.GlassDayAreas: no profile area " .. area)
+	end
 end
 
 -- ===== phase 6b1: the food loop (docs/detail-notes/6b-design.md; brief 22) =====
