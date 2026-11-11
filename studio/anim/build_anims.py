@@ -35,7 +35,7 @@ import multiprocessing
 import os
 import sys
 
-from anims.emit import FILE_NAMES, FOOD_DIR, HARDSTYLE_DIR, OUT_DIR, SHOP_DIR
+from anims.emit import FILE_NAMES, FOOD_DIR, HARDSTYLE_DIR, OUT_DIR, PREMIUM_DIR, SHOP_DIR
 from anims.npc import build_upper_set, MOUTH, SEAT_HIP, STAND_HIP, box_corners
 from anims.rig import (
     BODY_BOXES, ELBOW, HIP_X, LEG, SHOULDER, SIDES, TREE, add, app, fk, interpolate, mul, self_test, sole,
@@ -47,6 +47,7 @@ from anims.sets.dj import DJ_ANIMATIONS, DJ_BEATS, GEAR_BOX, build_dj
 from anims.sets.features34 import build_features34
 from anims.sets.food import FOOD_ANIMATIONS
 from anims.sets.portraits import build_portraits
+from anims.sets.premium import PREMIUM_ANIMATIONS, build_premium
 from anims.sets.restaurant import NPC_ANIMATIONS
 from anims.sets.shop import SHOP, SHOP_EMOTES, build_shop_emotes
 from anims.sets.tools import build_tools
@@ -58,7 +59,7 @@ RESTAURANT_ANIMATIONS = {**NPC_ANIMATIONS, **FOOD_ANIMATIONS}   # every upper-bo
 __all__ = [
     "AIRBORNE", "ANIMATIONS", "BEATS", "BODY_BOXES", "CELEB_ANIMATIONS", "DJ_ANIMATIONS", "DJ_BEATS", "ELBOW",
     "FOOD_ANIMATIONS", "GEAR_BOX", "HIP_X", "LEG", "MOUTH", "NPC_ANIMATIONS", "REPO", "RESTAURANT_ANIMATIONS",
-    "SEAT_HIP", "SHOP", "SHOP_EMOTES", "SHOULDER", "SIDES", "STAND_HIP", "TREE", "add", "app", "box_corners", "fk",
+    "PREMIUM_ANIMATIONS", "SEAT_HIP", "SHOP", "SHOP_EMOTES", "SHOULDER", "SIDES", "STAND_HIP", "TREE", "add", "app", "box_corners", "fk",
     "interpolate", "mul", "sole",
     "main",
 ]
@@ -93,6 +94,7 @@ def set_name_checks():
 BUILDS = (
     ("dances", build_dances, 2),
     ("shop emotes", lambda periods: build_shop_emotes(), 2),
+    ("premium", lambda periods: build_premium(), 2),
     ("dj", build_dj, 0),
     ("npc", lambda periods: build_upper_set(NPC_ANIMATIONS, OUT_DIR), 1),
     ("food", lambda periods: build_upper_set(FOOD_ANIMATIONS, FOOD_DIR), 1),
@@ -131,6 +133,7 @@ def main():
     os.makedirs(HARDSTYLE_DIR, exist_ok=True)
     os.makedirs(FOOD_DIR, exist_ok=True)
     os.makedirs(SHOP_DIR, exist_ok=True)
+    os.makedirs(PREMIUM_DIR, exist_ok=True)
     failed = set_name_checks()
     sys.stdout.flush()
     periods = {}

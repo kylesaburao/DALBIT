@@ -116,6 +116,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
     floor as a reachable shell with its lift stop (the director's call). Item 17 ends the shells.
 17. **The towers' interiors** (placeholder, owner: the director). A design interview and a brief of their own after
     this one: lobbies, sky floors and their bars, in the stadium's language.
+    - **Grand lobbies first** (the user, 2026-11-10: "begin doing automated design elaboration for how to produce a
+      highly detailed and architecturally sensible grand lobby for each of the towers. The prior lobbies were claimed
+      to be made, but it was literally just an elevator in a empty floor. Use a sonnet agent for each of the automated
+      planners to judge the design"; "Don't use a workflow"). One planner per tower drafts, a Sonnet judge scores it,
+      the planner revises; the director brings the results and their questions to the user.
 18. **MOONLIGHT's move into GUST** (placeholder, owner: the director). The user, 2026-11-10: "Long term I'm thinking of
     moving the MOONLIGHT bbq, club, etc into one of these new towers". A brief when the user asks.
 
@@ -216,6 +221,35 @@ show the three stone towers round the drum from the arrival, from above and NEED
   the 80 seal at 2,925 (2,885 to 2,965) overlaps the brackets hanging to 2,952 under the 2,970 band. The brackets are
   left out over the seal's width, so the seal reads as a plaque hung under the band, the skin cut behind it. The
   sample bay shows a seal hung this way under a bracketed band.
+- **More modern highrise, in balance** (the user, 2026-11-10, asked whether the stone monolith look was intended:
+  "Modern highrises, but I don't want it to every other tower. There should be a balance. Allow the current iteration
+  build to proceed, then we can discuss later"). The current design builds as specified; after the first whole-tower
+  captures the director discusses with the user how to shift toward a modern highrise without looking like the city's
+  other towers. The levers (the glass share, the pier width, the cyan lines) stay Kit values so the shift is cheap.
+- **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
+  then "Prep this material change" of the director's proposal). Built-in materials only; each is a named finish in
+  Kit.SeoulTowers.Finish, replacing the stone and concrete placeholders:
+  - **TowerPlinth**, the base and collar from 0 to 67: Marble, near-black 28,30,34, a slight reflectance (0.08);
+  - **TowerStone**, the main piers: Slate, near-black 38,40,46;
+  - **TowerFin**, NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces: Basalt 30,31,35;
+  - **TowerBand**, the bands, eaves and roof stones: Metal, gunmetal 58,60,66;
+  - **TowerBronze**, the brackets and lattice frames: Metal, dark bronze 78,56,36;
+  - **TowerGlass**, the slot glass: Glass, smoked charcoal 40,44,50, the house glass transparency;
+  - **TowerSoffit**, undersides, soffits and service faces only: Concrete 70,72,76;
+  - **TowerJoint**, the panel joints: SmoothPlastic 14,15,17;
+  - **one accent metal per tower** (TowerAccentMetal per tower) on each eave's lifted lip, the seal's frame and the
+    finial ring: GUST titanium Metal 150,156,164; NEEDLE dark bronze Metal 110,78,46; SKY GATE brass Metal 176,140,72;
+  - unchanged: the hanji glow, the cyan lines, the seal red.
+  - **Height grading:** the plinth finish below 67, the slate body above; in each tower's top segment (GUST's block 4
+    above the junction, NEEDLE above its 2,250 roof stone and the crown tiers, SKY GATE's legs and lintel above 1,700)
+    the piers' side returns into the slots turn TowerBand metal, so the tower lightens as it rises.
+  - **Panel joints:** a recessed horizontal joint (TowerJoint, 0.4 tall, 0.3 deep) across each pier face every 40
+    studs, so the faces read as cladding; at most about 3,000 parts a tower, else every 80.
+  - The sample bay shows this palette.
+- **The seals read left to right** (the user, on a capture of NEEDLE's seal, "this doesn't seem right", then "Left to
+  right"): 바늘 and 바람 read as written, 바 on the left; 하늘문 sets 하늘 on top and 문 below, centred. The glyphs are
+  redrawn on a proper grid: every jamo whole and legible (늘's ㄴ, ㅡ and ㄹ distinct; ㅂ and ㅏ apart), gaps at least as
+  wide as the strokes, and the glow soft enough that no gap fills.
 - **The terrace's lift stop is 5층 테라스 TERRACE** on all three towers (the user: "5층 테라스 TERRACE"), by answer 67's
   4 m storey rule at the collar top's 67; this replaces answer 104's 3층.
 - **The terrace ledge stops short of the roof** (b3; the director's call): on all three towers the ledge at 67 ends
@@ -225,6 +259,14 @@ show the three stone towers round the drum from the arrival, from above and NEED
   from 27.67 to 67, the lintel over the passage through the collar (0 to 26.67, the drum opening's head); the X lattice
   runs on the visible collar face; the white band at 27 to 30 runs round the collar and bridges to the drum's band
   unbroken. The tower-ring show runs go from 9 to 3 at the regeneration.
+- **GUST houses rig columns 005 and 006 in stone pilasters** (b1; the director's call, the same move as NEEDLE's fin):
+  from the collar top at 67 to just over each column's top (122.47) on block 1's drum-side face, the skin cut behind;
+  the rig doesn't move and GUST doesn't move off the drum. The rig rules read both housed over their full height.
+- **The bronze tie's end runs on the new towers** (b3's probe; the director's call): GUST's two runs and the GUST to
+  SKY GATE run's last leg re-aim from their last crossing at the shaft's drum face, 1.21 off the tower's bearing on
+  their own side (turns of 6.2 to 6.7 degrees), plates whole on stone at z 74 to 79, level with NEEDLE's fin-side
+  plates. SKY GATE's rig column 004 is housed in a stone pilaster like GUST's (b2), and the SKY GATE to NEEDLE run
+  keeps its straight line, landing on the pilaster's side at about 77.8.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round

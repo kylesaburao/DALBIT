@@ -206,3 +206,83 @@ Report format: `docs/ops/merge-and-record.md` "The report".
     MOONLIGHT) and marked where it would change an answer already given in items 1 to 24. mb1 keeps building items 25 to
     33; item 35 (role locks) and the role parts of 34 wait for the user's answers on the proposal, while the shift port
     itself goes ahead.
+
+## Answers, round 7 (the user, 2026-11-10; mb1's survey questions)
+
+40. **Animation folder: `premium`** (`studio/anim/out/premium`, ServerStorage.DalbitAnims.premium) for SKY STEP, FLOAT and
+    FIREWORK CHEERS.
+41. **Names kept: BARTENDER PASS and FIREWORK CHEERS** (against the rec of BAR SHIFT PASS and FIREWORK SALUTE).
+
+m1's decisions on mb1's survey (invisible; the user may overrule):
+- MOON multipliers round each grant to the nearest whole, halves up (TOAST 5 at 1.5x is 8).
+- PolicyService: GIFT for Robux items and Gift MOON is hidden when the buyer's or recipient's IsPaidItemTradingAllowed
+  is false; IsEligibleToPurchaseCommerceProduct is checked too; the MOON cosmetic gift is unchanged.
+- The gift recipient is saved in the buyer's profile before the prompt; with no intent found the grant goes to the buyer.
+- A paid consumable is never refused after the charge: the checks run before the prompt; at receipt a confetti still
+  fires, the queue may pass five, a gift whose recipient got the item meanwhile goes to the buyer, and if both own it
+  the buyer gets MOON at the 99 pack's rate.
+- A paid moment is saved as owed until it runs, and re-queues on the buyer's next join if the server dies first.
+- Kit.Work lives in DalbitWork's own WorkConfig, out of studio/build.
+- The ECLIPSE and stadium player DJ (which conflicts with briefs 41 and 53) is not built now; it goes to item 39's
+  proposal. The hall DJ's DECKS ports with the shifts.
+
+42. **The UNBROKEN LIGHTSTICK's beat glow** (6c-design item 25: "glows on the beat in ECLIPSE"): found by mb1 never built
+    (lit steadily only). mb1 builds the beat pulse with the HOLO LIGHTSTICK's (item 29). Owner: mb1, this brief.
+
+## Answers, round 8: the strategy proposal (the user, 2026-11-10)
+
+43. **"Take every recommendation"** for the 22 questions of `docs/detail-notes/61/strategy.md` (0c9c2af4, 38f3c5af7),
+    **except question 7: "No 10 minute trial"** (against the rec): locked roles have no free trial, so answer 9 stands
+    unchanged. Every other question takes its recommended option as written there (questions 1 to 6 and 8 to 22).
+    m1's decision on the multiplier scope (mb2's open point): VIP's and Double MOON's multipliers apply to MOON earned by
+    play, DAILY, VISIT and TEAM included; not to goal rewards (question 21), FIRST NIGHT, rank-ups, set rewards, NIGHTS
+    OUT milestones, packs, gifts, refunds or the welcome.
+
+## Work items from the strategy (m1, 2026-11-10)
+
+44. **mb1, with the shifts (items 34, 35, now released):** the front roles' jobs (q1), flat pay (q2), ECLIPSE bar NPC
+    orders while a player tends it (q3), ranks REGULAR, SENIOR, LEAD (q4), FIRST SHIFT (q5), TEAM (q6), the player DJ decks (q8 as
+    the user took it: the ECLIPSE deck built with CROSSFADE off, the NPC DJ stepping aside and swaps pausing while a
+    player holds it; the hall deck with CROSSFADE), and the role locks of item 35 with no trial.
+45. **mb2, retention (new modules, profile seams through mb1, who owns `DalbitProfile`'s existing files):** FIRST NIGHT
+    (q11), the GOALS tab with TONIGHT and THIS WEEK (q12, q13), NIGHTS OUT milestones and the LOCAL title (q14), event
+    nights unchanged (q15), WITH FRIENDS and INVITE (q16), photocard set rewards (q17), the offer rules (q19 to q22).
+46. **mb2, the first NEW IN SHOP batch** (q18): four new MOON items, proposed to the user through m1 before they are
+    built, featured first in the vitrine. Later monthly batches: m1 briefs each month's four (standing owner: the
+    monetization director).
+47. **The DJ and chef game systems, phases 2 and 3** (q9, q10): MIX and THE LINE, then TABLESIDE GRILL with REQUEST
+    GRILL. Owner: mb2 after items 45 and 46; each phase's design comes to the user through m1 before it is built. The
+    stadium stays NPC-only.
+
+## Answers, round 9 (the user, 2026-11-10)
+
+48. **NEW IN SHOP, the first four: taken as proposed** (rec; item 46): GAT 2100 (HEAD, 450 MOON: the scholar's black
+    brimmed hat in a sleek modern form, BlackCloth with a thin BrassShade band), NAJEON CHOPSTICKS (CHOPSTICKS, 300: black
+    lacquer with Nacre inlay), NORIGAE CHARM (POCKET, 250: a Moonstone bead knot over a SignalRed silk tassel),
+    MUGUNGHWA BOUQUET (HAND, 350: white rose-of-sharon, Pearl with SignalRed centres, in BlackCloth wrap). MOON only, from
+    existing finishes, each NEW for its month and first in the vitrine's daily six.
+49. **Shift ranks read CREW, SENIOR, LEAD** (rec): the first rank is CREW, not REGULAR, so it doesn't repeat the bought
+    title REGULAR (150 MOON), which stays as it is.
+
+## Answers, round 10: cosmetics as meshes (the user, 2026-11-10)
+
+50. The user: "Note, I think the current items and clothing were constructed from parts. They should be meshes with
+    textures. I can upload the assets later." Then: **"I installed blender"** (Blender 5.3.0 at
+    `/Applications/Blender.app/Contents/MacOS/Blender`) and **every cosmetic** (rec): the about 60 MOON shop items, the
+    VIP set, the 9 premium part-built items and the 4 NEW IN SHOP items, wearables and table flair alike. This is an
+    exception, for cosmetics only, to the built-in-materials rule.
+    - The builders model each item from Blender Python scripts (sources in the repo outside Rojo's mapping), bake and
+      paint its textures, and export FBX plus texture PNGs, plain asset names, into one upload folder per batch outside
+      git (the user uploads; outputs are regenerated from the scripts, never committed). Batches: the new items first
+      (the VIP set, the premium line, the 4 new), then the existing shop by slot.
+    - Each item keeps its parts version until its mesh and texture ids arrive; then the Catalogue carries the ids and the
+      worn item, the table flair, the shop's 3D preview and the boutique and vitrine displays use the mesh (built at run
+      time, e.g. AssetService:CreateMeshPartAsync, so no Build change).
+    - Owner: builder **mb3** (Opus; every agent under it on Sonnet). It owns the Blender scripts and the upload batches;
+      the runtime switch to meshes in ProfileParts and the displays goes through mb1, who owns those files.
+51. **Mesh uploads: "Upload files, send ids"** (against the rec of Studio's 3D Importer into a ServerStorage folder). The
+    user uploads each FBX and PNG on the Creator Dashboard and sends back every id; the ids go to
+    `tools/meshes/ids.json`, which generates `CatalogueMeshes.luau` (mb3's), and the game builds each mesh at run time
+    (AssetService:CreateMeshPartAsync, CreateSurfaceAppearanceAsync), parts as the fallback until an item's ids are all
+    set and whenever a build fails. That runtime path is unverified until a test place opens: it joins item 37's Play
+    run (owner: this brief). Each batch folder's list file gives every file its upload name and the slot for its id.
