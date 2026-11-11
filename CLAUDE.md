@@ -61,6 +61,8 @@ Then open a topic doc only when your task needs it:
 - **Improvements become rules at once** (the user, 2026-11-11: "if process improvements or efficiencies are identified, they should automatically be written into the agent rules and processes"): when anyone finds a process improvement or
   efficiency, it is written into the rule or procedure doc that owns it straight away, not left in a report or chat.
   Builders and helpers send it to their director, who writes it (`docs/DIRECTOR.md` "Improvements become rules").
+  It edits or replaces the owning rule without growing the doc, and a rule a tool enforces shrinks to a pointer (the user,
+  2026-11-11: "Yes, trim").
 - **Tooling is Rust** (the user, 2026-11-11): new tools are Rust crates in `tools/rs/`; existing Python tools are
   rewritten whole, one at a time, to byte-identical parity (`docs/ops/rules.md` "Tooling is Rust", brief 62).
   **All future work is based on the Rust tooling** (the user, 2026-11-11): use the Rust tools on main (`mwait`, `mjob`, and
