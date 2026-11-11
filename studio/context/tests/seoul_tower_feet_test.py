@@ -12,7 +12,8 @@ The below-street heads are left out: the Towers BelowHeads rows' stair, shaft an
 A check fails for a tower when an open 4-connected component holds a FIT by FIT block of cells (an opening PLAYER_W wide,
 Plan.PLAYER_W, the narrowest a player collides, at any alignment to the grid) and touches a walkable cell, and lists each
 such component's area and extent. FRINGE is one PLAYER_W round the footprint. A self-test plants a gap (one Gust walk tile
-and its bed dropped) and requires the check to report one.
+and its bed dropped: the Stone tile at grade, at least a player wide each way, outside GUST's footprint and nearest its
+edge, with a bed under it) and requires the check to report one.
 Run from the repo root:
     python3 studio/context/tests/seoul_tower_feet_test.py
 Prints PASS or FAIL per tower, then ALL PASS or the failure count; exits 1 on a failure.
@@ -46,8 +47,7 @@ WIDTH = PLAN["CP"]["P"]["PLAYER_W"]   # studs: the narrowest a player collides; 
 FIT = int(WIDTH / CELL)   # cells: an opening WIDTH wide holds at least this many cell centres each way, at any alignment
 FRINGE = WIDTH        # studs: the band round the footprint the grid covers, one player width
 PLANT_TOWER = "GUST"  # the planted gap's tower (nameEn)
-PLANT_TILE = (1341.548, 38.478)   # plan x, y of the Gust walk tile the self-test drops
-PLANT_TOL = 0.01      # studs: the match to PLANT_TILE
+PLANT_FINISH = "P:Stone"   # the walk tiles' finish (seoul_landscape_base.path: Stone tiles on a Concrete bed)
 PLANT_MIN_AREA = 1.0  # studs squared: the planted gap must report more than this
 PLATE_CUTS = "PlateCuts"   # seoul_site's District key of the ground plate's cuts (rects {x0, y0, x1, y1})
 RECT = ("x0", "y0", "x1", "y1")
@@ -182,15 +182,20 @@ def inside(xs, ys, poly):
     return out
 
 
-def near(xs, ys, poly, d):
-    """The grid points within d of a closed polygon's boundary."""
+def edge_distance(xs, ys, poly):
+    """Each grid point's distance to a closed polygon's boundary."""
     best = np.full(xs.shape, np.inf)
     for k in range(len(poly)):
         (x1, y1), (x2, y2) = poly[k], poly[(k + 1) % len(poly)]
         vx, vy = x2 - x1, y2 - y1
         t = np.clip(((xs - x1) * vx + (ys - y1) * vy) / max(vx * vx + vy * vy, TLY.EPS), 0, 1)
         best = np.minimum(best, np.hypot(xs - (x1 + t * vx), ys - (y1 + t * vy)))
-    return best <= d
+    return best
+
+
+def near(xs, ys, poly, d):
+    """The grid points within d of a closed polygon's boundary."""
+    return edge_distance(xs, ys, poly) <= d
 
 
 def rect_poly(r):
@@ -295,22 +300,35 @@ def tower_gaps(plan, parts, report=False):
     return {name: gaps(*classify(foot, parts, grade, cuts, holes)) for name, foot in feet}
 
 
-def plant(parts):
-    """The rows without one Gust walk tile (found by its position) and the beds under it (a Concrete part whose
-    footprint holds the tile's centre and whose top is no higher than the tile's bottom)."""
-    tiles = [p for p in parts if abs(p[0][P["cx"]] - PLANT_TILE[0]) < PLANT_TOL
-             and abs(p[0][P["cy"]] - PLANT_TILE[1]) < PLANT_TOL]
-    check(len(tiles) == 1, f"the planted tile is found by position: {len(tiles)}")
-    if len(tiles) != 1:
-        return parts
-    tile = tiles[0]
+def beds_under(parts, tile):
+    """The beds under a tile: each Concrete part whose footprint holds the tile's centre and whose top is no higher
+    than the tile's bottom."""
     cx, cy = tile[0][P["cx"]], tile[0][P["cy"]]
+    return [p for p in parts if p is not tile and str(p[0][P["finish"]]).endswith("Concrete")
+            and p[1][0] <= cx <= p[1][3] and p[1][1] <= cy <= p[1][4] and p[1][5] <= tile[1][2] + TLY.EPS]
 
-    def bed(p):
-        return (p is not tile and str(p[0][P["finish"]]).endswith("Concrete") and p[1][0] <= cx <= p[1][3]
-                and p[1][1] <= cy <= p[1][4] and p[1][5] <= tile[1][2] + TLY.EPS)
-    beds = [p for p in parts if bed(p)]
-    check(len(beds) > 0, f"the planted tile has a bed under it: {len(beds)}")
+
+def plant(parts, foot, grade):
+    """The rows without one Gust walk tile and the beds under it: the PLANT_FINISH tile with its top at grade (within
+    a riser), at least a player wide each way, its centre outside the footprint, a bed under it, nearest the footprint's
+    edge."""
+    tiles = [p for p in parts if p[0][P["finish"]] == PLANT_FINISH and abs(p[1][5] - grade) <= STEP
+             and min(p[0][P["sx"]], p[0][P["sz"]]) >= WIDTH]
+    xs = np.array([p[0][P["cx"]] for p in tiles])
+    ys = np.array([p[0][P["cy"]] for p in tiles])
+    far = np.where(inside(xs, ys, foot), np.inf, edge_distance(xs, ys, foot))
+    tile, beds = None, []
+    for k in np.argsort(far, kind="stable"):
+        if not np.isfinite(far[k]):
+            break
+        beds = beds_under(parts, tiles[k])
+        if beds:
+            tile = tiles[k]
+            break
+    check(tile is not None, f"a walk tile at {PLANT_TOWER}'s foot with a bed under it: "
+          + ("none" if tile is None else f"({tile[0][P['cx']]:.3f}, {tile[0][P['cy']]:.3f}), {len(beds)} beds"))
+    if tile is None:
+        return parts
     return [p for p in parts if p is not tile and p not in beds]
 
 
@@ -321,7 +339,8 @@ def main():
     for name, gap_list in found.items():
         check(len(gap_list) == 0, f"{name}: {len(gap_list)} gaps a player fits through at the tower's foot"
               + "".join("\n    area %.2f at x %.1f..%.1f y %.1f..%.1f" % g for g in gap_list))
-    planted = tower_gaps(plan, plant(parts)).get(PLANT_TOWER, [])
+    feet, grade, _, _ = tower_setup(plan)
+    planted = tower_gaps(plan, plant(parts, dict(feet)[PLANT_TOWER], grade)).get(PLANT_TOWER, [])
     check(any(g[0] > PLANT_MIN_AREA for g in planted),
           f"self-test: the planted gap at {PLANT_TOWER} is reported (areas {[round(g[0], 2) for g in planted]})")
     failed = results.count(False)
