@@ -70,7 +70,7 @@ def _ring(outline: F.Outline, z: float) -> list[tuple[F.Point3, F.Point3]]:
 
 
 def _collar_out(sink: Any, outline: F.Outline, z0: float, z1: float, **_: Any) -> COL.CollarOut:
-    return COL.CollarOut([], outline, _ring(outline, z1))
+    return COL.CollarOut([], outline, [_ring(outline, z1)])
 
 
 def _fin_out(sink: Any, face: F.Face, z0: float, z1: float, thick: float, proj0: float, proj1: float) -> Any:
@@ -96,11 +96,6 @@ def _joint_quad(ctx: Any, fm: F.Form, centre: F.Point2, bearing: float) -> Any:
                            shaft_a=a, shaft_b=b, z0=S.COLLAR_Z0, z1=S.COLLAR_TOP)
 
 
-def _joint_soffit(ctx: Any) -> float:
-    """A fake joint block soffit, under the collar's head (the real one is the drum's passage head)."""
-    return S.COLLAR_TOP / 2
-
-
 def install() -> None:
     N.SKN.skin = _recorder("skin", _skin_out)
     N.BR.brackets = _recorder("brackets")
@@ -113,7 +108,6 @@ def install() -> None:
     N.SEAL.seal = _recorder("seal")
     N.F.place_on_pad = _place_on_pad
     N.joint_quad = _joint_quad
-    N.joint_soffit = _joint_soffit
 
 
 def of(name: str) -> list[dict[str, Any]]:
@@ -237,6 +231,17 @@ def check_skin(out: N.NeedleOut) -> None:
         check(len(centred) == 1, "fin %d's cut is centred on its face in span %d (half length %.2f)" % (f.k, i, half))
 
 
+def check_skin_foot() -> None:
+    """Catches skin built behind the solid collar (or none above it), or a skin cut below the collar's top (the street
+    door and the joint passage are the collar's openings, not the skin's)."""
+    spans = S.skin_spans()
+    lows = [c.z0 for kw in of("skin") for c in kw["cuts"]]
+    check(spans[0][0] == S.COLLAR_TOP and min(z0 for z0, _ in spans) == S.COLLAR_TOP
+          and all(z >= S.COLLAR_TOP for z in lows),
+          "the skin starts at the collar's top %.2f and no skin cut reaches below it (lowest %.2f)"
+          % (spans[0][0], min(lows)))
+
+
 def check_crown() -> None:
     """Catches a gap or overlap in the crown's stack, or a finial top other than 1,000 m."""
     stack = [S.TOP_Z] + [z for _, z0, z1 in S.TIERS for z in (z0, z1)] + [S.FINIAL_Z0]
@@ -271,9 +276,8 @@ def check_collar(out: N.NeedleOut) -> None:
           % side)
     joint = kw["openings"][1]
     quad = _joint_quad(None, out.form, CENTRE, BEARING)
-    check(joint == (quad.face_a, quad.face_b, quad.z0, min(quad.z1, _joint_soffit(None))),
-          "the joint's opening reaches the collar as its quad's face edge up to the joint block's soffit (the collar "
-          "takes rects)")
+    check(joint == quad and kw.get("accent") == S.ACCENT,
+          "the joint's opening reaches the collar as the joint block's Quad, the collar in NEEDLE's accent metal")
 
 
 def check_place() -> None:
@@ -289,6 +293,9 @@ def check_caps() -> None:
     overhangs)."""
     steps = [S.TOP_Z] + [z1 for _, _, z1 in S.TIERS]
     caps = [(kw["args"][3], kw.get("soffit", False)) for kw in of("cap")]
+    check(all("finish" in kw for kw in of("cap")), "no cap call omits its finish")
+    roles = {kw.get("soffit", False): kw.get("finish") for kw in of("cap")}
+    check(roles == {False: KV.STONE, True: KV.SOFFIT}, "the caps' finishes by role: tops STONE, soffits SOFFIT")
     want = [(z, soffit) for z in steps for soffit in (False, True)]
     check(caps == want, "caps both ways at each crown step: %s" % caps)
 
@@ -399,6 +406,7 @@ def main() -> int:
     check_built(out)
     check_wrap_rule()
     check_skin(out)
+    check_skin_foot()
     check_crown()
     check_collar(out)
     check_place()
