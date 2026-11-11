@@ -13,7 +13,8 @@ f85c90af14d0 except Site d4f7db12a036 and Below dd17f0bee30e, 396,402 parts); Te
 TestPlace3 34875 (b3, at 8113b8179); TestPlace 34874 (gameplay's g1, at 5d4760e69); TestPlace4
 34876 (gameplay's g2, at 5d4760e69). All connected by the user.
 
-**Builders (the user: two; subagents of this session, message by name).** b2 holds the kit, SKY GATE, the site and
+**Builders (subagents of this session, message by name).** b4 (from 2026-11-11, no test place) holds Rust tooling, brief 62
+(`docs/builders/b4-rust.md`); tell it when b2's regeneration ends (it builds with CARGO_BUILD_JOBS=2 until then). b2 holds the kit, SKY GATE, the site and
 roads, Below, the train and the deploy pack, plus GUST and Production (laser_aim_windows after the regeneration). b3
 holds NEEDLE, the roof and the Stadium.
 
