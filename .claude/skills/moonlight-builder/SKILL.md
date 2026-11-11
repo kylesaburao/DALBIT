@@ -18,15 +18,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 
 **Code quality** (`docs/ops/rules.md` "Code quality")
 - **Code changes run on an `implementer` subagent** (`subagent_type: "implementer"`, `.claude/agents/implementer.md`), one per sub-task, briefed with scope, worktree, branch, owned files and contract. It enforces these rules and the gate.
-- No magic strings: names come from a constant table.
-- `--!strict` with typed APIs in new modules.
-- Small composed modules, pure logic apart from runtime glue.
-- No globals.
-- Explicit nil checks; no silent failures.
-- Every connection tied to a lifetime.
-- Remotes validate everything; external calls go in `pcall`.
-- No deprecated APIs; events over polling.
-- Migrate what you touch and lower the gate baseline in the same commit.
+- The rules are that section's: read it, don't work from memory. Migrate what you touch and lower the gate baseline in the same commit.
 
 **The place**
 - MOONLIGHT only at your turn, given by the director.
