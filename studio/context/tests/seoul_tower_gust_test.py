@@ -49,7 +49,9 @@ Each check names the failure it catches:
 - the collar gets two openings: the street door moved COLLAR_PROUD out along its face's normal, and the passage on
   seoul_towers_joint's axis with its inner edge on block 1 (a missing opening, or the passage on the wrong axis);
 - no part add() builds lies inside the street door's opening through the collar or inside the terrace door's opening
-  RECESS deep behind the face (a collar or skin that walls a door).
+  RECESS deep behind the face (a collar or skin that walls a door);
+- base_spec reads no exporter and spec is base_spec plus the shoes' cuts (the spec -> exporters -> joints -> spec
+  cycle); the face section halfway up the pilasters holds each pilaster (a pilaster missing from the proud list).
 Run from the repo root:
     python3 studio/context/tests/seoul_tower_gust_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -470,7 +472,8 @@ def check_spec(ctx):
     check(s.bands == (680.0, 1340.0, G.SPEC.junction[0], s.form.top) and s.collar == (G.STREET, G.SPEC.collar_top),
           "spec: band tops %r, collar %r" % (s.bands, s.collar))
     kinds = [p.kind for p in s.proud]
-    check(kinds == [KV.EDGE_COLLAR], "spec: the collar's proud solid (%r)" % kinds)
+    check(kinds == [KV.EDGE_COLLAR] + [KV.EDGE_FIN] * len(G.HOUSED_COLUMNS),
+          "spec: the collar's proud solid and one EDGE_FIN per pilaster (%r)" % kinds)
     check(G.seal_cut(G.seal_face(ctx, s.form)) in s.cuts, "spec: the seal's cut is among the spec's cuts")
 
 
@@ -590,6 +593,48 @@ def check_doors_clear(ctx, form):
           % (KSK.RECESS, len(terrace), terrace[:5]))
 
 
+def check_base_spec(ctx):
+    """base_spec never reads the exporters (the forks' and the roof seat's face_cuts), and spec is base_spec plus
+    exactly their cuts (catches the cycle spec -> exporters -> joints -> spec through the face query's cuts=False
+    path, or an exported cut missing from spec or leaking into base_spec)."""
+    def refuse(_ctx):
+        raise AssertionError("base_spec read an exporter")
+
+    real = G.FORKS.face_cuts, G.SEAT.face_cuts
+    G.FORKS.face_cuts, G.SEAT.face_cuts = refuse, refuse
+    try:
+        base, why = G.base_spec(ctx), ""
+    except AssertionError as e:
+        base, why = None, str(e)
+    finally:
+        G.FORKS.face_cuts, G.SEAT.face_cuts = real
+    check(base is not None, "base_spec reads no exporter %s" % why)
+    if base is None:
+        return
+    full = G.spec(ctx)
+    same = [(q.kind, q.z0, q.z1) for q in full.proud] == [(q.kind, q.z0, q.z1) for q in base.proud]
+    check(full.cuts == base.cuts + tuple(G.shoe_cuts(ctx)) and same,
+          "spec is base_spec plus the shoes' cuts (%d own, %d in all)" % (len(base.cuts), len(full.cuts)))
+
+
+def check_pilaster_section(ctx, form):
+    """The face query's section halfway up the lower pilaster holds each pilaster's footprint: its middle inside the
+    stone and every corner within SET of it (catches a pilaster missing from spec's proud list, so the roof's edge
+    and deck would run through it)."""
+    import seoul_towerkit_face as FQ
+
+    plans = G.pilasters(ctx, form)
+    z = (G.SPEC.collar_top + min(p.plan.top for p in plans)) / 2
+    section = FQ.face_section(G.spec(ctx), z)
+    for p in plans:
+        pts = p.plan.outline
+        mid = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
+        worst = max(FQ.section_distance(section, q) for q in pts)
+        check(FQ.section_distance(section, mid) < 0 and worst <= TV.SET,
+              "the face section at z %.1f holds %s's pilaster (its corners at most %.4f outside, SET %g)"
+              % (z, p.column.id, worst, TV.SET))
+
+
 def main():
     install()
     ctx = make_ctx()
@@ -611,6 +656,8 @@ def main():
     check_site(ctx, form)
     check_collar_openings(ctx, form)
     check_doors_clear(ctx, form)
+    check_base_spec(ctx)
+    check_pilaster_section(ctx, form)
     centre, bearing = G.placement(ctx)
     print("INFO GUST's bearing %.3f, centre (%.1f, %.1f), %.1f from the drum's centre"
           % (bearing, centre[0], centre[1], math.hypot(centre[0] - ctx.root.x, centre[1] - ctx.root.y)))
