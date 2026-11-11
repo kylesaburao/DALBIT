@@ -1,7 +1,9 @@
 """CELADON MAKGEOLLI BOWL (CUP slot): a wide celadon bowl on a foot ring with a recessed base, the bowl opening to a
 rolled lip, a white sanggam (inlaid) band set flush under the lip and six sanggam clouds inlaid round its side. One
-textured mesh CeladonBowl (Celadon glaze and the white Ceramic inlay, uniform roughness) and the KIND_LIQUID
-CeladonBowlFill shaped to the bowl.
+textured mesh CeladonBowl (Celadon glaze and the white Ceramic inlay; a colour map, uniform roughness and metalness) and the KIND_LIQUID CeladonBowlFill shaped to the bowl. Colour: the glaze's jade tone clouds, pools deeper
+green where it runs thick (the foot, the inlay's edges, the inside floor and the lower body) and thins paler over the
+lip, with a faint crackle; the inlay is a slightly uneven slip white. (No normal map: the crackle's relief falls below
+a texel at this bowl's size, so it lives in the colour only.)
 
 Item units (origin the centre of the base underside, y up); Blender axes: item y is Blender Z."""
 import math
@@ -12,7 +14,7 @@ import mathutils
 from items import _cup_kit as kit
 from items._cup_kit import P
 from lib import geometry
-from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from lib.ctx import KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_ROUGHNESS
 
 BODY_NAME = "CeladonBowl"
 FILL_NAME = "CeladonBowlFill"
@@ -31,10 +33,17 @@ CLOUD_PUFFS = ((-0.04, 0.0, 0.031), (0.0, 0.02, 0.039), (0.04, 0.0, 0.031))  # (
 CLOUD_FLAT = -0.02  # the cloud's flat base, below its centre
 CLOUD_RAYS = 48
 
+GLAZE_TONE = (12.5, 0.06, 0.07)  # (cells per item unit, value swing, saturation swing)
+GLAZE_POOL = (0.05, 0.16, 0.18)  # (reach item units, value, saturation): thick glaze pooled in hollows
+GLAZE_LOW = (0.45, 0.12, 0.06, 0.08)  # (full at y, fades by y, value, saturation): glaze run thick down the body
+LIP_THIN = (0.66, 0.72, 0.1, 0.12)  # (from y, full at y, value, -saturation): thin over the lip
+CRACKLE = (80.0, 0.025, 0.07)  # (cells per item unit, line width, value)
+INLAY_TONE = (50.0, 0.04, 0.0)
+
 DETAILS = (
-    ("inlay cloud and band", (0.44, 0.52, -0.76), 0.5, 30, 12),
+    ("inlay cloud and band", (0.43, 0.5, -0.74), 0.5, 30, -60),
     ("rolled lip, inside", (0.0, 0.7, 0.0), 1.1, 0, 55),
-    ("foot ring, underside", (0.0, 0.0, 0.0), 1.0, 0, -55),
+    ("foot ring", (0.35, 0.12, -0.55), 0.6, 30, -60),
 )
 
 
@@ -127,6 +136,19 @@ def clouds_cutter(outer, mat_slot, unit):
     return obj
 
 
+def glaze_surface(mat, u):
+    kit.mottle(mat, u, GLAZE_TONE[0], GLAZE_TONE[1], GLAZE_TONE[2])
+    kit.shift(mat, kit.height(mat, u, GLAZE_LOW[1], GLAZE_LOW[0]), value=-GLAZE_LOW[2], sat=GLAZE_LOW[3])
+    kit.shift(mat, kit.hollows(mat, u, GLAZE_POOL[0]), value=-GLAZE_POOL[1], sat=GLAZE_POOL[2])
+    kit.shift(mat, kit.height(mat, u, LIP_THIN[0], LIP_THIN[1]), value=LIP_THIN[2], sat=-LIP_THIN[3])
+    crack = kit.crackle(mat, u, CRACKLE[0], CRACKLE[1])
+    kit.shift(mat, crack, value=-CRACKLE[2])
+
+
+def inlay_surface(mat, u):
+    kit.mottle(mat, u, INLAY_TONE[0], INLAY_TONE[1], INLAY_TONE[2])
+
+
 def build(ctx):
     u = ctx.unit
     base = kit.chaikin(profile(), CHAIKIN_PASSES)
@@ -147,8 +169,12 @@ def build(ctx):
     m.material_mode = "INDEX"
     geometry.apply_modifiers(body)
     geometry.bpy.data.objects.remove(cutter)
+    kit.drop_empty_slots(body)
     kit.shade(body, 30)
     glaze = ctx.material("Celadon")
-    ctx.tag(body, KIND_TEXTURED, uniform={MAP_METALNESS: 0.0, MAP_ROUGHNESS: kit.roughness_of(glaze)})
+    rough = kit.roughness_of(glaze)
+    glaze_surface(glaze, u)
+    inlay_surface(ctx.material("Ceramic"), u)
+    ctx.tag(body, KIND_TEXTURED, maps=[MAP_COLOR], uniform={MAP_METALNESS: 0.0, MAP_ROUGHNESS: rough})
     fill = kit.fill_mesh(ctx, FILL_NAME, base, SEGMENTS)
     return [body, fill]
