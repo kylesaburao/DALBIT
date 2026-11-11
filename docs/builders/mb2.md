@@ -43,44 +43,59 @@ FIRST NIGHT, rank-ups, set rewards, NIGHTS OUT milestones, packs, gifts, refunds
 - 0d03f9c95: the PerfectPiece producer (FoodNames.EVENT.Perfect; mb1 counts perfectPieces, so GRILL MASTER can unlock).
 - 37d0a501c: items 45 and 48 (retention and the first NEW IN SHOP batch). mb1 wired WorkGoal to `GoalsNames.Attr.Work`
   (0fb6382c9).
+- 821e513de: mb2-plancount (district_plan.py's sold count and line-break-proof `catalogue_field`); 22 boutique, district
+  and seoul suites PASS.
+- 30afb04d9: TABLESIDE GRILL, the offline part (item 57): TablesideRules, Grill.visitStep, LineRules and LineRush (THE
+  LINE's pure rules), LineRules.pieceMark, the REQUEST GRILL chip and remotes, the GrillFor job with the NPC answer
+  (FoodGrillFor), the staff seams `Tables.staffReach`, `FoodGrill.turn`, `FoodMeals.setOnShift` (not yet wired), CHEF
+  and perfect credit for a Grill-remote take, GAT 2100's fallback refit, and Goals' Order event through ProfileApi's
+  grant (the duplicate OrderPlaced listener dropped). Gate and the 12 seoul suites green.
+- From mb1 for MIX (4dd0da090, e725df8d8): `DalbitWork/DeckHooks` (bind({ played, padFired, stopped }) -> unbind;
+  hype(player) -> boolean), `WorkClientNames.Gui.MixSlot` (AutomaticSize Y; the section shows only while the slot has a
+  child, so MixHud parents its strip in and out), `ProfileApi.bump(player, stat, delta)` (stat-only),
+  `Kit.Profile.Counters.greatSets` (also STATS Work's GREAT SETS row, m1: kept), HEADLINER at greatSets 10.
 
-**In flight (branches in the old session's scratchpad `mb2/`):**
-- `mb2-plancount` 94a240063 (worktree `plancount`): the district_plan.py sold-count and catalogue_field fix, director-1's
-  yes to merge alone (DistrictPlan byte-identical by cmp, plan checks PASS). Its seoul and district suite loop was still
-  running at the hand-over (log `mb2/plancount2.log`): merge to main once it ends with no FAIL, ahead of tableside (b2
-  waits on it).
-- `mb2-tableside` (see below) (worktree `tableside`): phase 3 offline (TablesideRules, Grill.visitStep,
-  LineRules.pieceMark, REQUEST GRILL chip and remotes, the GrillFor job with the NPC answer, staff seams
-  `Tables.staffReach`, `FoodGrill.turn`, `FoodMeals.setOnShift`, CHEF and perfect credit for a Grill-remote take), GAT
-  2100's fallback refit to mb3's approved shape, the duplicate OrderPlaced listener dropped. Its full suite failed 13: 12 seoul context suites because StyLua reflowed
-  Catalogue.Slots, which main's district_plan.py reads with a regex, plus the gate test. Restoring the old line form
-  costs a StyLua hunk over the rebaselined 0, so the branch keeps StyLua's form (last commit on mb2-tableside) and needs
-  mb2-plancount on main first: merge main in, rerun the gate and those 12 seoul suites, then the folder check and push.
-- `origin/mb2-boutique` c8e30dcef: item 53 for b2's train (district_plan `_ROOM` per slot with spares, the spare hide
-  through `Kit.Profile.Display.Spare` and `DisplaySpare`). Not merged by mb2. b2 regenerates DistrictPlan in its train.
-  It will conflict with mb2-plancount's port of the same sold-count parse: take mb2-boutique's version.
-- `mb2-mix` 9f5685cca: MixRules (pure) and the hall track generator change (second list, HallTrackData.luau written only
-  when hall logs exist; TrackData byte-identical; director-1 approved). Not merged.
-- `mb2-line` aee2d9d7d: LineRules and LineRush (pure). Folded into mb2-tableside.
+**MIX (item 52, ECLIPSE deck first): WIP, paused at the session close, on `origin/mb2-mix` b4de46958 (main merged in
+at d02549111; not on main).** Its suites pass (mix 27, mix_session 11, mix_beat 2, mix_hud 10, goals 26, goals_run 33,
+goals_client, work, djmix, screen_text, prompt_text). The gate is not yet green: the 14 new MIX files need their downward
+`--rebaseline` (each must enter at 0), and Goals.server's selene and analyze error (ServerStorage dropped in the main
+merge) is fixed in b4de46958 but not re-gated. Next: `--rebaseline` in the branch, one gate run and the which_suites list,
+merge main, the folder check, merge to main, then send mb1 the sha for the onPad switch.
+- Server `ServerScriptService/DalbitMix/{Mix.server,MixSession,MixBeat,MixClub}`; pure `ReplicatedStorage/DalbitMix/
+  {MixRules,MixConfig,MixNames,MixHudRules,MixHudConfig}`; client `studio/player/client/{MixHud.client,MixHudView,
+  MixHudTrack,MixHudToast}`; tests mix, mix_session, mix_beat, mix_hud; goals' PLAY A GOOD SET (Kind.Set, roles HallDj
+  and EclipseDj) through ServerStorage.DalbitMix's SetRated bus.
+- Contract: one `MixReport` per track, sent at the RISER press: { trackStart, offsetsMs (up to 8), dropMs } (the drop is
+  judged on the DJ's own clock; the server pairs it with DeckHooks' padFired within `MixConfig.Report.PressWindow`);
+  with no RISER press, the taps alone at the track change (the old track stays open `LateSeconds`). `MixRated` { zone,
+  words, own }: GOOD to the DJ, GREAT and LEGENDARY to every client hearing the zone (`MusicState.find(zone)`). A CLEAN
+  drop calls DeckHooks.hype. greatSets through ProfileApi.bump. Pips use the house ring roles (m1: kept, listed for the
+  user to overrule).
+- `MixRules.landed` is the DROP job's rule, owned once: mb1 switches `FrontJobs.onPad` from `JobRules.dropLanded` to it
+  once MIX is on main (JobRules.dropLanded stays, unused).
+- Not verified in Studio or Play (no test place): the item 37 Play run covers it.
+
+**Other branches (pushed):** `origin/mb2-boutique` c8e30dcef: item 53 for b2's train (district_plan `_ROOM` per slot with
+spares, the spare hide through `Kit.Profile.Display.Spare` and `DisplaySpare`); not merged by mb2; take its version of
+the sold-count parse over mb2-plancount's on conflict. `origin/mb2-boutique-plan-old` 92df498f8: an older boutique plan
+attempt, superseded. mb2-line, mb2-perfect, mb2-shop, mb2-retention, mb2-debtfix and mb2-risers are merged or stale.
 
 **Open items (next steps):**
-1. Push mb2-tableside if not pushed (see Its full suite failed 13 (12 seoul context suites from a StyLua reflow of
-  Catalogue.Slots, now restored to main's form at 93d88be3e, and the gate test before the baseline commit); the gate and
-  those 13 were rerunning at the hand-over (log `mb2/table13.log`). If they pass: merge main, folder check, push. above).
-2. MIX runtime, ECLIPSE deck first: DECKS and the ECLIPSE player deck are on main (mb1); MixSession on the deck's
-   track-change and pad events (agree the seam with mb1 in Decks.luau), the MIX strip in DecksHud's slot, CrowdLevel and
-   ClubShake at ECLIPSE, set toasts, HEADLINER (new title, Catalogue through mb1), PLAY A GOOD SET weekly goal.
-3. Hall MIX: the hall band-log run in TestPlace2 (director-1 lends it for one run; ask m1 for the gap; the band-logger
-   playtest may set HttpEnabled true for that run only and back to false before its report), then generate
-   HallTrackData.luau and ship the hall deck's MIX.
-4. THE LINE runtime: timed steps measured on the server through mb1's JobPress (step seam: hold begin and end, FRY to
-   FLIP time, the finish carrying the mark), the rings in a LineHud, the glint, ORDER RUSH light, perfectDishes and
-   HEAD CHEF's either-or earn (25 cook shifts OR 40 PERFECT dishes; mb1 adds the earn form), COOK 3 PERFECT DISHES goal.
-5. TABLESIDE staff paths with mb1's port on main: the player GRILL FOR GUESTS offer and presses (TURN, TAKE through the
-   credited take path), `FoodMeals.setOnShift` wired by mb1, the cook role in `JobRoles.GrillFor`, unrequested-visit pay
-   (`TableGap` 300 s), PERFECT tableside marks to perfectDishes.
-6. mb2-risers (3e95c6810) is a stale empty branch: the spare hide went into mb2-boutique instead.
-7. At close-out: Workspace.README (a section for retention and goals; section 30 and the food loop section updated for
-   REQUEST GRILL), DECISIONS (items 43 to 57 with the user's words).
-8. Item 46's monthly batches: each month m1 briefs four MOON items; propose with mb3's meshes first, fallback parts
+0. Finish MIX's merge (above).
+1. THE LINE runtime (item 52). Proposed to mb1 at the close (not started): a `DalbitWork/LineHooks` (stepBegan,
+   stepEnded, finished -> mark) called by JobPress with server arrival times, a hold-begin Request verb for SIMMER,
+   STEAM and BREW, the mark kept on the ticket payload under a LineNames key, perfectDishes on a PERFECT Cook finish
+   and HEAD CHEF's either-or earn (25 cook shifts OR 40 perfectDishes; mb1's), JobOffers marking timed steps for a
+   LineHud ring. Then mb2's Line.server, LineSteps, LineHud (rings, glint, ORDER RUSH light) and COOK 3 PERFECT DISHES.
+2. TABLESIDE staff paths (item 57), proposed to mb1 in the same message: WorkNames/WorkConfig Verb.Grill, Offer.Grill,
+   the verb in the COOK, SERVER, LOWER SERVER and RUNNER chips, the cook's table zones for GrillFor; offers GRILL FOR
+   GUESTS, TURN and TAKE calling a mb2 `TablesideHooks` (turn, take, finish) over FoodGrill.turn and take; FoodMeals.
+   setOnShift wired; `Kit.Npc.JobRoles.GrillFor.Cook`; unrequested-visit pay gap (TableGap 300 s); PERFECT visits to
+   perfectDishes.
+3. Hall MIX: the hall band-log run in TestPlace2 (ask m1 for the gap; that playtest may set HttpEnabled true for its
+   run only, false before its report), then generate HallTrackData.luau and give the hall deck MIX with its own CROWD
+   meter.
+4. At close-out of the brief: Workspace.README (a section for retention and goals, MIX; section 30 and the food loop
+   section for REQUEST GRILL), DECISIONS (items 43 to 57 with the user's words).
+5. Item 46's monthly batches: each month m1 briefs four MOON items; propose with mb3's meshes first, fallback parts
    fitted to them, `new` month field, featured first in the vitrine.

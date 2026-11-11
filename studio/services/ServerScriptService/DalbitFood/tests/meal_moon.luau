@@ -118,6 +118,13 @@ test("perfectPieces: grilled pieces count only for the open meal", function()
 	eq(MealMoon.perfectPieces(true, true, 0.5), 0, "a fraction counts none")
 end)
 
+test("staffSkips: only a player on shift with no meal is skipped quietly", function()
+	eq(MealMoon.staffSkips(false, true), true, "staff with no meal")
+	eq(MealMoon.staffSkips(false, false), false, "a diner with no meal is warned of")
+	eq(MealMoon.staffSkips(true, true), false, "a meal counts")
+	eq(MealMoon.staffSkips(true, false), false, "a diner's meal counts")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))

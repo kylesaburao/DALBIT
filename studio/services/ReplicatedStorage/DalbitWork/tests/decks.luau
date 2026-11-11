@@ -3,6 +3,7 @@
 --     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitWork/tests/decks.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expected numbers
 -- are worked by hand from the config's values as the tests read them.
+local DeckHooks = require("../../../ServerScriptService/DalbitWork/DeckHooks")
 local DeckRules = require("../DeckRules")
 local WorkConfig = require("../WorkConfig")
 
@@ -262,6 +263,97 @@ test("shake: full at the press, eased out to nothing", function()
 	eq(DeckRules.shake(s, s), 0)
 	eq(DeckRules.shake(s * 2, s), 0, "past it")
 	near(DeckRules.shake(s / 2, s), 0.25, "a quarter at the half")
+end)
+
+-- ---------------------------------------------------------------- DeckHooks (the MIX seam)
+-- Decks.step passes `played` mixed = not DeckRules.seen(...), and Decks.pad calls `padFired` only after DeckRules.pad accepts.
+test("played mixed: true for the deck's own pick, false for a foreign track", function()
+	local deck = DeckRules.new(nil)
+	deck.picked = "B"
+	eq(not DeckRules.seen(deck, "B"), true, "the pick played: a failure marks the deck's own pick as foreign")
+	eq(deck.picked, nil, "the pick is spent")
+	eq(not DeckRules.seen(deck, "C"), false, "a staff skip or shuffle: a failure counts it as the player's mix")
+end)
+
+test("padFired: only an accepted pad reaches the bound handler", function()
+	local deck = DeckRules.new(nil)
+	local fired = {}
+	local unbind = DeckHooks.bind({
+		padFired = function(_player, zone, pad, at)
+			table.insert(fired, zone .. pad .. at)
+		end,
+	})
+	local function press(pad: string, now: number)
+		if DeckRules.pad(deck, pad, now, D) then
+			DeckHooks.padFired(nil :: any, "hall", pad, now)
+		end
+	end
+	press(D.Pads[1], 100)
+	press(D.Pads[1], 100 + D.PadSeconds / 2) -- still playing: refused
+	press("NoSuchPad", 100)
+	eq(#fired, 1, "a refused or unknown pad fired the hook")
+	eq(fired[1], "hall" .. D.Pads[1] .. 100, "the hook carries the zone, the pad and the time")
+	unbind()
+	press(D.Pads[1], 100 + D.PadSeconds * 2)
+	eq(#fired, 1, "an unbound handler still fires")
+end)
+
+test("stopped forwards to the bound handler and stops after unbind; unbound calls are no-ops", function()
+	local count = 0
+	DeckHooks.stopped(nil :: any) -- nothing bound: must not error
+	local unbind = DeckHooks.bind({
+		stopped = function(_p)
+			count += 1
+		end,
+	})
+	DeckHooks.stopped(nil :: any)
+	eq(count, 1, "stopped not forwarded")
+	unbind()
+	DeckHooks.stopped(nil :: any)
+	eq(count, 1, "an unbound handler still fires")
+end)
+
+test("played forwards to the bound handler and stops after unbind; unbound calls are no-ops", function()
+	local got = nil
+	DeckHooks.played(nil :: any, "hall", "A", 1, true) -- nothing bound: must not error
+	local unbind = DeckHooks.bind({
+		played = function(_p, zone, key, start, mixed)
+			got = { zone, key, start, mixed }
+		end,
+	})
+	DeckHooks.played(nil :: any, "hall", "A", 7, true)
+	eq(got ~= nil and got[4], true, "played not forwarded with mixed")
+	got = nil
+	unbind()
+	DeckHooks.played(nil :: any, "hall", "A", 7, true)
+	eq(got, nil, "played fired after unbind")
+end)
+
+test("hype: false with no decks attached; forwards once attached; detach is stale-safe", function()
+	local warned = 0
+	DeckHooks.warn = function()
+		warned += 1
+	end
+	eq(DeckHooks.hype(nil :: any), false, "hype without decks must refuse")
+	DeckHooks.hype(nil :: any)
+	eq(warned, 1, "the refusal warns once, not on every call")
+	local first = {
+		hype = function(_p)
+			return true
+		end,
+	}
+	local second = {
+		hype = function(_p)
+			return false
+		end,
+	}
+	local detachFirst = DeckHooks.attach(first)
+	eq(DeckHooks.hype(nil :: any), true, "attached decks' hype not reached")
+	local detachSecond = DeckHooks.attach(second)
+	detachFirst() -- stale: must not unseat the newer attach
+	eq(DeckHooks.hype(nil :: any), false, "a stale detach removed the newer decks (or a refusal was lost)")
+	detachSecond()
+	eq(DeckHooks.hype(nil :: any), false, "detached")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

@@ -33,6 +33,12 @@ FoodNames.MODULE = table.freeze({
 	FoodRules = "FoodRules",
 	MenuServer = "MenuServer",
 	Eat = "Eat",
+	FoodGrillFor = "FoodGrillFor",
+	-- ReplicatedStorage.DalbitTableside (REQUEST GRILL's rules), beside DalbitFood
+	Tableside = "DalbitTableside",
+	TablesideRules = "TablesideRules",
+	TablesideConfig = "TablesideConfig",
+	TablesideNames = "TablesideNames",
 	-- ReplicatedStorage.DalbitFood and its modules
 	Shared = "DalbitFood",
 	Grill = "Grill",
