@@ -481,6 +481,33 @@ def check_thickness():
                                         f"soffits at BAND_LIFT, mid-side at z; off {bad[:3]})")
 
 
+def check_back_closed():
+    """Catches a lifted segment left open at the wall line above the wall's top (the level top, z + h): the band at a
+    step under a turned block read as a thin lip with a dark trough behind it, its hollow showing through its back.
+    Round the Shape and the wrapped outline, at every lifted segment, a probe just outside the wall line at every
+    height of the lift there (between the level top and the stone's top) must find stone."""
+    import seoul_towerkit_band_test as BT
+    bad, seen = [], 0
+    for of in (shape(), wrapped()):
+        ring = band_ring(of)
+        parts = _stone_rows(ring)
+        for k, seg in enumerate(ring):
+            if seg.level:
+                continue
+            for u in BT.GRID:
+                lift = seg.lift[0] + (seg.lift[1] - seg.lift[0]) * u
+                if lift <= BT.PROBE:
+                    continue
+                wall = BT.lerp(seg.top_inner[0], seg.top_inner[1], u)
+                for h in BT.GRID:
+                    seen += 1
+                    p = (wall[0] + seg.normal[0] * BT.PROBE, wall[1] + seg.normal[1] * BT.PROBE, wall[2] - lift * h)
+                    if not BT.hits(parts, p, V.BAND):
+                        bad.append((k, u, h))
+    return len(bad) == 0 and seen > 0, (f"lifted stone closed at the wall line through the lift: {seen} probes, "
+                                        f"{len(bad)} open {bad[:3]}")
+
+
 def check_slabs():
     """Catches a slab whose footprint read back from its rows isn't the polygon given (a mirrored or misplaced
     wedge), or more parts than the shape needs."""
@@ -543,7 +570,7 @@ def main():
     results = [check_joints(), check_joints(shape()), check_joints(wrapped()), check_count(), check_lift_law(),
                check_ease(), check_chamfer_share(), check_shape_corners(), check_shape_clamp(), check_mitre(),
                check_refusals(), check_reflex(), check_split(), check_slabs(), check_course(), check_reflex_stone(),
-               check_square_corners(), check_breaks(), check_thickness()]
+               check_square_corners(), check_breaks(), check_thickness(), check_back_closed()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
