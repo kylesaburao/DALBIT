@@ -403,8 +403,11 @@ that cannot be missed or hidden in tmp)". This replaces the earlier "don't persi
 scratch-file exception for section fixes. Still make the computation itself cheaper first; the cache is for results
 that don't change between rounds (the Seoul sections before the one being fixed, a section whose inputs are unchanged).
 
-- **One place:** `cache/` at the worktree's root, listed in `.gitignore` (`/cache/`). Never a computed result in
-  the scratchpad, `/tmp` or any other folder, never a hidden folder, and never committed (`git add -f` included).
+- **One place, shared** (the user, 2026-11-11: "One shared cache"): `cache/` at the **main checkout's** root
+  (`/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox/cache/`, found from any worktree as the parent of `git rev-parse
+  --git-common-dir`), listed in `.gitignore` (`/cache/`); every worktree and job reads and writes that one folder. Never
+  a computed result in a worktree's own cache/, the scratchpad, `/tmp` or any other folder, never a hidden folder, and
+  never committed (`git add -f` included).
 - **Keyed by every input:** each entry's name carries a fingerprint (a hash) of everything that produced it: the source
   of every module it imports and every parameter. A read uses an entry only on an exact fingerprint match; anything
   else is a miss, recomputed.
