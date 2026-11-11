@@ -143,6 +143,11 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
 - **Reporting** (one rule: the user, 2026-10-31, after a builder went idle without reporting and the user had to prompt it; the user, 2026-11-06: "What other process improvements can be made? Implement them", report results, not waiting).
   - **Never go idle silently.** Every turn ends with a final message, your step report: what finished (shas, suite and gate results), what waits and on what, then `helpers N/8; pool runs: <which>` and your live background jobs in one line (`jobs`, pids). A wait with nothing new ends the turn with one line.
   - **SendMessage the director (`main`)** only for a sha, a decision, a question, a block, a move or release request, or a delivery's milestone: five lines at most, everything for one event in one message, since each message wakes the receiver's whole context. Never "still running", never the director's or the user's words echoed back; a forced hand-back says only what changed. When a peer woke you, your final message goes to that peer, so send the director what it must know.
+  - **Check in with `mcheck`** (brief 63; the dashboard at http://127.0.0.1:34900/): every task starts with `mcheck
+    start <owner>:<id> --owner <you> --title <text> [--pid N] [--log path] [--expect 40m]` and ends with `mcheck done
+    <task> pass|fail [--sha X]`, with `mcheck step` at each stage and `mcheck block` when it waits on someone. Task ids
+    start with their kind (`land:`, `regen:`, `turn:`, `suites:`) or carry `brief<NN>`. Helpers and implementers check in
+    under their builder's name as owner.
   - **Peers:** message a builder directly when the next step is theirs or a fact changes their work.
   - **Helpers:** their completion reports may reach the director instead of you, so before you hand back with helpers still running, arm your own wait ("Runs and waits") and carry on without the director.
 - **Code quality** (the user, 2026-10-31): follow `docs/ops/rules.md` "Code quality" in all new and changed code: no magic strings, `--!strict` with typed APIs, small composed modules, no globals. Migrate what you touch, and lower the gate's baseline in the same commit. A review that finds a magic string, an untyped new module or a grown super-file is a finding against you.
