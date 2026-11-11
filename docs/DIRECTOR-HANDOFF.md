@@ -1,122 +1,72 @@
 # Director handoff
 
-## Live state (2026-11-10; director-1, the only director): brief 59 complete, all five items live
+## Live state (2026-11-10; director-1 manages Rojo, MOONLIGHT turns and brief 60; m1 directs monetization, brief 61, builders Opus, agents under them Sonnet)
 
-**Places and serves (on; the director owns them).** MOONLIGHT on Rojo 34872 from the main checkout plus the main
-auto-pull; TestPlace 34874, TestPlace2 34873, TestPlace3 34875, each checkout detached at main ab9475f3 (moved while
-unserved) serving an untracked `testplace.project.json`. The user connected all four. Logs in the session scratchpad
-(`rojo-<port>.log`, `autopull.log`). f5 and d2 are gone.
+**Places and serves (on; the director owns them; compaction keeps them on).**
+- MOONLIGHT: Rojo 34872 from the main checkout, plus the main auto-pull loop.
+- TestPlace: 34874; TestPlace2: 34873; TestPlace3: 34875. Each checkout is detached at main 4f0eed60 and serves an
+  untracked `testplace.project.json`.
+- All four places are open and connected (the user restarted MOONLIGHT, TestPlace and TestPlace3 after they dropped out
+  of Studio).
+- Logs are in the session scratchpad (`rojo-<port>.log`, `autopull.log`).
+- Before moving a served checkout: the folder check from its real HEAD, the project unchanged, `checkout --detach`, then
+  `curl :PORT/api/rojo` returns 200.
 
-**Builders (subagents; message by name).**
-- b1 (TestPlace): the laser engine, rig and STAFF (`b1.md`), plus the stadium crowd (`b3-stadium-crowd.md`). Brief 59
-  items 1 (crowd fill: about 2 min, fill from the stage out) and 2 (laser clean-up; bar units on all four sets, Edge
-  posts).
-- b2 (TestPlace2): the roof, site, DJ podium, ring LEDs (`b2.md`), plus `seoul_towers_roof_seat` for item 4. Brief 59
-  item 4's roof half.
-- b3 (TestPlace3): the stadium walls (`w1.md`, its state under a "b3" heading). Item 3 closed (already live in brief 56
-  v2); item 4's wall half (brief 56 item 67).
+**Live in MOONLIGHT.** Brief 59, all five items: the crowd fill, the laser clean-up with bars and Edge, the fork foot, the
+roof mouth and the bronze tie. Seoul sections read f85c90af14d0; the place totals 396,402 parts.
 
-**Brief:** `docs/prompts/59-stadium-queue.md`, every answer recorded. Items 1 to 3 are done and live.
+**Brief 60, the three towers' redesign** (`docs/prompts/60-tower-redesign.md`; read it in full, including "Expedited"
+and "Corrections and later answers").
+- **Form:** accepted massing option A at the middle-ground width.
+  - GUST: the pinwheel.
+  - NEEDLE: the obelisk with buttresses, pagoda tiers and the pagoda crown with a bronze finial.
+  - SKY GATE: the gate.
+- **Korean layer:** eave corners, gongpo brackets, lattice screens, and red seals.
+- **Palette** (the user's Blade Runner 2049 direction): near-black slate, warm white hanji slot glow, cold cyan show
+  edges, hot neon red seals.
+- **Fit:** the collar meets the drum, its top at 67, with the terrace on it; GUST's junction is MOONLIGHT's full storey,
+  1,988 to 2,080; the sky floors are empty shells.
+- **Order:** the shared kit is split three ways (b2 owns its API and merges), then the sample bay for the user's
+  acceptance, then the towers in parallel; b1 and b3 may build in their test places from the kit branch.
+- **Documents:**
+  - the method: `docs/ops/massing.md`;
+  - the kit contract: `docs/detail-notes/60-towers/kit.md` on branch b2-60-kit (2aba2d14).
 
-**Items 4 and 5 live (2026-11-10).** All four sections now read f85c90af14d0, deployed from ed27c03b. The MOONLIGHT Play
-passed and the backups are deleted (detail in brief 59). The user restarted MOONLIGHT and TestPlace and reconnected both;
-TestPlace3 is still not open, and its serve 34875 is up. No work in flight. b1, b2 and b3 are idle; their area files are
-current (b2's bbeec4dc, w1's a63712f5). Next: wait for the user's next phase.
+**Builders (fresh, started for brief 60).** They are not registered by name; the names b1, b2 and b3 point to the old,
+stopped builders. Always message by id; they reach me at "main".
+- **b1 (GUST), TestPlace, a1b81caae02d28765:**
+  - kit pieces: lattice, skin (slot unit), junction;
+  - the seoul_tower_gust.py spec;
+  - worktree k-bbq-roblox-b1-60;
+  - told to start implementers against kit.md without waiting for b2's skeleton.
+- **b2 (the kit, then SKY GATE, the roof seats and the site), TestPlace2, a66719d0c5ec26c3a:**
+  - writes the kit's skeleton (values, sink, form, face types), plus the band and eave, bracket, seal and collar;
+  - does the seoul_towers.py core switch and adds the TOWER_RUNS eave and chamfer roles;
+  - builds the terrace module;
+  - proposes the slate, cyan and seal-red values with the sample bay.
+- **b3 (NEEDLE, the forks' and tie's re-landing on face_at, the collar-to-drum meeting), TestPlace3,
+  a66440fa0389fec1a:**
+  - kit pieces: fin, roof stone, tier, finial;
+  - a tie face-seam implementer on b3-60-shoes;
+  - worktree k-bbq-roblox-b3-60;
+  - told to start against kit.md.
+- The old builders' area files: b1.md 6d86561b, b2.md bf6b5541, w1.md (the "b3" heading) ae26bc5b.
 
-**Brief 60 (the tower redesign) started 2026-11-10** (`docs/prompts/60-tower-redesign.md`, 535a869b). The user chose
-fresh builders; the old b1, b2 and b3 wound down (area files 6d86561b, bf6b5541, ae26bc5b). The fresh builders aren't
-registered by name, so they are messaged by id:
-- b1, GUST, TestPlace: a1b81caae02d28765;
-- b2, the shared kit then SKY GATE, the roof seats and the site, TestPlace2: a66719d0c5ec26c3a;
-- b3, NEEDLE, the forks' and tie's re-landing and the collars, TestPlace3: a66440fa0389fec1a.
-All three test checkouts were at main 535a869b, and all four places were open and connected. Next: b2's kit plan and
-sample bay, then the user's acceptance, then the towers in parallel.
+**Pending.**
+- From b2: the skeleton sha, sent to b1 and b3.
+- Then the sample bay's captures, for me to check and send to the user for acceptance, with b2's proposed palette values
+  and the band carrier (my call: board-formed concrete with a brass line).
+- No question to the user is open.
 
-**The design discussion that led to brief 60 (now recorded in the brief):** (the user, 2026-11-10: unify the towers with the
-stadium's design language; "remain bold"; "thick and chunky super massive"; the build came out generic against the
-reference image). Answers so far:
-- stone-dominant skin, with glass set deep between thick stone piers;
-- the oak and bronze lattice: accents only (superseding the first answer's full-height recessed lattice; see below);
-- stepped monoliths, bold (over the reference forms);
-- heights kept: NEEDLE 3,333, GUST 3,000, SKY GATE 2,667;
-- names kept;
-- part budget raised as needed;
-- massing option A (picked over B):
-  - GUST "pinwheel": four blocks, each turned 30 degrees on the one below;
-  - NEEDLE "lean": sheer toward the drum, every step-back taken away from it, stepped stone crown and bronze mast;
-  - SKY GATE "gate": an opening through the top third facing the drum, over a planted ledge;
-- about twice as wide: bases about 600 to 660 studs, tower centres at r 620;
-- moves moderately harder: turns of 30 degrees, step-backs of about 100;
-- middle-ground thickness (the user: "too excessive on thickness. Scale in middleground"): bases about 530 to 565,
-  centres at r 560;
-- NEEDLE redone (the user: "Not a large fan of it"): the eye was dropped ("too similar to the sky gate"); the user then
-  asked to "Combine concepts from Obelisk and Buttresses. Make the crown/peak thicker, I don't want a thin top":
-  - the body is an obelisk tapering 550 to 430, its chamfer growing to an octagon;
-  - four buttress fins spiral to 2,600, 2,200, 1,800 and 1,400;
-  - two crowns are being compared: a broad bronze pyramidion, or a stepped stone capital;
-- a techno-modern Korean layer (the user: "Maintain the general shapes and design language, but also add in
-  techno-modern futuristic korean influence"):
-  - upturned eave corners on every fascia band;
-  - oak and bronze bracket sets (gongpo) under the bands;
-  - lit lattice screens (changsal) in the glass slots, warm like hanji;
-  - NEEDLE's bands become pagoda roof stones with upturned corners;
-  - no five-colour accents; the palette is kept;
-- a lit red dojang (seal) on each tower (the user's own addition):
-  - it shows the tower's name in seal-script Hangul, its strokes glowing white out of the red;
-  - it sits high, near the crown, on the face toward the arrival;
-  - it is about 80 studs square;
-  - the user's yes adds one seal red (deep vermilion) to the palette, for the seals only;
-- the scratch model Massing59_A, at 1/10 scale, stays in TestPlace (unsaved); its sizes are in b1's messages.
-- How it gets built (the user: "Once screencaptures are accepted and design is settled, consider developing a common
-  construct kit or system to ensure consistency where it matters, then build in tower in parallel to expedite"):
-  1. A shared tower kit comes first, owned by one builder. It covers the stone band with eave corners, the bracket set,
-     the slot (pier, deep glass, recessed lattice, lattice screen), the seal, the buttress fin, the crown pieces and their
-     Kit values.
-  2. Then one builder per tower builds in parallel, each in its own test place.
-- Fit and skin (the user, 2026-11-10):
-  - MOONLIGHT reserve: GUST, at a block joint moved to about 2,000 studs; a double-height junction built as a shell
-    only;
-  - joint: a visible stone collar round each tower's base, up to the drum's top band (about 130), with eave corners;
-  - show light: the eave and chamfer edges play with the show; the band warm lines and lattice screens stay steady;
-  - interiors: redesigned in a follow-on phase; this brief keeps the lobbies and lifts working, refitted;
-  - NEEDLE's crown: C2 as a pagoda top (its tiers become roof stones), under a short, thick bronze finial;
-  - slots: tall vertical slots between thick stone piers;
-  - glass: about a third of each face, set 8 studs deep;
-  - night: most lattice screens glow warm;
-  - stone: one shade deeper than the stadium's (a palette change, the user's yes).
-  - lattice screens: one classic pattern per tower, in one family: GUST diagonal bitsal, NEEDLE the 亞-shaped ajasal,
-    SKY GATE the open square tteulsal;
-  - brackets: a row of oak and bronze gongpo under every band, one over each stone pier;
-  - the oak X-diagonals are accents only (the user: "The X diagonal should not visually clutter the design. They only
-    exist as accents"): in the base collars and across GUST's MOONLIGHT junction, nowhere else.
-- Open: b1's massing round K (eaves, pagoda tiers, seals, collar, GUST junction); then the brief, the shared tower kit, and the towers in parallel.
+**Next actions.**
+1. Relay the builders' results.
+2. Answer their questions; the user's design questions go through AskUserQuestion and are recorded in brief 60.
+3. On the sample bay's acceptance, release the towers.
+4. Later: one regenerate on the combined sha, a rehearsal and a Play in a test place, then the MOONLIGHT turns serially
+   (Towers, Roof, Stadium, Production, the district), then one look round.
 
-Next: b1 builds two massing options per tower in TestPlace (scratch, no repo change), and b2 captures today's towers from
-the reference's viewpoint. I check both before they go to the user. Then a brief, once the user asks.
-
-History of the wait (kept for the record):
-- Main is at f99fd99e, b3's train: b3's wall half, b2's roof 8be1a44d and one regenerate.
-- f99fd99e passes 167 suites and the gate, numerics are fresh, and the folder check is clean.
-- MOONLIGHT and TestPlace dropped out of Studio (MCP: two unnamed instances, "Place is not open"). The user can't
-  reopen them now. Nothing was written.
-- b3 holds the place for one writer run in the order Stadium, Towers, Roof, Production, all on f99fd99e. Its expected
-  diffs are ready: Stadium root 000d3e04bfd7 to cb4fe4cd156b, Roof 56,534 to 55,685, Towers 70,594 to 70,475.
-- The SKY GATE RoofSeat drop from 160 to 65 is explained (b2): the shortened span's rows, plus the tip bearer's 15.
-- The user: "MOONLIGHT will be handled in a few hours. Do not block for this"; "Use the remaining test places for
-  development so that once MOONLIGHT is established, deployment can proceed immediately". TestPlace2/3 checkouts moved to
-  main 9bd5a34b (folder check clean). b3 rehearses the full writer run plus one Play in TestPlace3; b2 builds the arrival
-  sections in TestPlace2 for its capture. Fixes land on a new sha.
-- The user: "Just focus on getting everything settled assuming MOONLIGHT doesn't come back. When it does come back, I
-  want the deploy to run immediately." Item 5 (bronze beam through the forks' crossings) folds into the same deploy. b3
-  settles both offline and in TestPlace2 (TestPlace3 dropped mid-rehearsal) and leaves a ready writer brief in
-  scratchpad `b3/turn/`.
-- **Ready (b3):** main ed27c03b, plan f85c90af14d0, carries items 4 and 5. Checks: seoul_plan ALL PASS, numerics
-  --check PASS, 164 suites, gate ALL PASS. Rehearsed in TestPlace2: all four sections grafted equal, gates passed, and two
-  fresh Sonnet Plays passed. Stadium is 16,829 parts. The writer brief is final at scratchpad
-  `b3/turn/MOONLIGHT-writer-brief.md`. The arrival captures with the tie were sent to the user.
-- When MOONLIGHT is open (Rojo 34872 connected, main synced), send b3 "MOONLIGHT OPEN" at once.
-- After the turns: b2's arrival capture in MOONLIGHT, one error-gated Play on a new Sonnet playtest, then the records
-  (brief 59, ROADMAP).
+**Scratch.** The massing model Massing59_K (and earlier variants) is in TestPlace, unsaved. Its captures are in
+`../k-bbq-roblox-b1-59caps/docs/59-captures/`.
 
 ## Live state (2026-11-09, late; d1): scope closed
 
