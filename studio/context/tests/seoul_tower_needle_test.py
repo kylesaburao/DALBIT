@@ -38,9 +38,9 @@ ROOT = SimpleNamespace(x=1700.0, y=-200.0)   # a fake drum centre: any point ser
 DOOR = N.DoorSize(1.0, 1.0, 1.0)   # a fake door size: the composition doesn't read it
 CENTRE = (ROOT.x + S.SHAFT_FOOT, ROOT.y)      # the fake place_on_pad's answer: any point on the bearing serves
 SECTION_Z = (30.0, 100.0, 1600.0, 2900.0)     # the face query's heights: collar, drum fin, three fins, no fin
-# the pieces in kit.md's composition order (form and place, skin, brackets, fins, roof stones, crown, collar, seal,
-# show), each run of one piece's calls counted once
-ORDER = ("place", "skin", "brackets", "fin", "roof_stone", "tier", "cap", "finial", "collar", "seal")
+# the pieces in kit.md's composition order (form and place, skin, brackets, the ledges' caps, fins, roof stones,
+# crown, collar, seal, show), each run of one piece's calls counted once
+ORDER = ("place", "skin", "brackets", "cap", "fin", "roof_stone", "tier", "cap", "finial", "collar", "seal")
 
 results: list[tuple[bool, str]] = []
 
@@ -137,31 +137,99 @@ def near(a: float, b: float) -> bool:
 
 
 # ---------------------------------------------------------------------------------------------------- the checks
+def _item7(z: float) -> tuple[float, float]:
+    """Item 7's straight taper and chamfer at z, written out here so the spec's laws are checked against the brief."""
+    t = z / S.TOP_Z
+    return (S.SHAFT_FOOT + (S.SHAFT_TOP - S.SHAFT_FOOT) * t, S.CHAMFER_FOOT + (S.CHAMFER_TOP - S.CHAMFER_FOOT) * t)
+
+
 def check_shaft() -> None:
-    """Catches a wrong taper or chamfer law: width and chamfer at the foot, the first roof stone and the top, and a
-    shaft top that isn't a regular octagon."""
-    for z in (0.0, S.ROOF_STONE_Z[0], S.TOP_Z):
-        t = z / S.TOP_Z
-        w = S.SHAFT_FOOT + (S.SHAFT_TOP - S.SHAFT_FOOT) * t
-        c = S.CHAMFER_FOOT + (S.CHAMFER_TOP - S.CHAMFER_FOOT) * t
-        check(near(S.width_at(z), w) and near(S.chamfer_at(z), c),
-              "shaft at z %g: width %.3f, chamfer %.4f (expected %.3f, %.4f)" % (z, S.width_at(z), S.chamfer_at(z), w, c))
-    top = P.shaft((0.0, 0.0), BEARING, S.TOP_Z).points
-    sides = [math.dist(top[i], top[(i + 1) % len(top)]) for i in range(len(top))]
-    check(max(sides) - min(sides) <= EPS and near(S.width_at(S.TOP_Z), S.SHAFT_TOP),
-          "the shaft's top is a regular octagon %g across (sides %.4f..%.4f)" % (S.SHAFT_TOP, min(sides), max(sides)))
+    """Catches a wrong taper or chamfer law at the street and the top, and a course table that has drifted from item
+    7 (each massing course is item 7's width and chamfer at its mid-height, within the export's rounding)."""
+    for z in (0.0, S.TOP_Z):
+        w, c = _item7(z)
+        check(near(S.taper_at(z), w), "the straight taper at z %g: %.3f (expected %.3f)" % (z, S.taper_at(z), w))
+    check(near(_item7(S.TOP_Z)[1], F.CHAMFER_OCTAGON), "item 7's chamfer reaches a regular octagon at the top")
+    for i, (z0, z1, w, c) in enumerate(S.COURSES):
+        w7, c7 = _item7((z0 + z1) / 2)
+        check(abs(w - w7) <= S.MASSING_W_TOL and abs(c - c7) <= S.MASSING_CHAMFER_TOL
+              and near(S.width_at(z0), w7) and near(S.chamfer_at(z0), c7),
+              "course %d (%g to %g): the massing's %.2f, %.5f is item 7's %.3f, %.5f at its middle, and the spec's"
+              % (i, z0, z1, w, c, w7, c7))
+
+
+def check_courses() -> None:
+    """Catches the form off the massing's course table: per course a prism from SPANS whose outline is the table's
+    chamfered square, stepping in from the course below with a larger chamfer; SPANS keeping every course's foot and
+    top but running the course under each roof stone on to the stone's underside (the massing's stone sat lower)."""
     fm = P.form((0.0, 0.0), BEARING)
-    joined = all(fm.blocks[i].top == fm.blocks[i + 1].bottom for i in range(len(fm.blocks) - 1))
-    check(joined and fm.top == S.TOP_Z and all(ok for ok, _ in F.checks(fm)),
-          "the form's %d blocks touch at the roof stones, rise to %g and pass the kit's form checks"
+    passes = all(ok for ok, _ in F.checks(fm))
+    check(len(fm.blocks) == len(S.COURSES) == len(S.SPANS) and fm.top == S.TOP_Z and passes,
+          "the form has one block per course (%d), rises to %g and passes the kit's form checks"
           % (len(fm.blocks), S.TOP_Z))
+    for i, (blk, (z0, z1, w, c)) in enumerate(zip(fm.blocks, S.COURSES)):
+        want = F.chamfered((0.0, 0.0), w, w, c, BEARING).points
+        off = max(math.dist(a, b) for a, b in zip(blk.bottom.points, want))
+        gap = i + 1 < len(S.COURSES) and S.COURSES[i + 1][0] > z1
+        top = S.COURSES[i + 1][0] if gap else z1
+        check(blk.bottom == blk.top and (blk.z0, blk.z1) == (z0, top) and off <= S.MASSING_W_TOL
+              and (not gap or (z1 in S.MASSING_ROOF_Z and top in S.ROOF_STONE_Z)),
+              "course %d: a prism from %g to %g, its outline the table's within %.3f" % (i, blk.z0, blk.z1, off))
+        if i > 0:
+            below = S.COURSES[i - 1]
+            check(w < below[2] and c > below[3], "course %d steps in %.2f a side and its chamfer grows %.5f"
+                  % (i, (below[2] - w) / 2, c - below[3]))
+
+
+def check_ledges(out: N.NeedleOut) -> None:
+    """Catches a course step left open: a STONE cap on every step but those under a roof stone, round the course above
+    on the course below's top."""
+    caps = {kw["args"][3]: kw for kw in of("cap") if kw["args"][3] in S.LEDGE_Z}
+    steps = [z1 for _, z1 in S.SPANS[:-1]]
+    check(sorted(set(steps) - set(S.ROOF_STONE_Z)) == list(S.LEDGE_Z) and len(S.LEDGE_Z) > 0,
+          "a ledge at every course step but the roof stones': %s" % (S.LEDGE_Z,))
+    for z in S.LEDGE_Z:
+        i = S.course_at(z, below=True)
+        kw = caps.get(z)
+        ok = kw is not None and kw["args"][1] == out.form.blocks[i].top.points
+        ok = ok and kw["args"][2] == out.form.blocks[i + 1].bottom.points and kw.get("finish") == KV.STONE
+        check(ok and not kw.get("soffit", False),
+              "the ledge at %g: a STONE cap round course %d on course %d" % (z, i + 1, i))
+
+
+def check_skin_courses() -> None:
+    """Catches a skin span running past a ledge or a roof stone: every skin call lies inside one course's span."""
+    for kw in of("skin"):
+        z0, z1 = kw["args"][2], kw["args"][3]
+        inside = [i for i, (a, b) in enumerate(S.SPANS) if a <= z0 and z1 <= b]
+        crossed = [z for z in S.LEDGE_Z + S.ROOF_STONE_Z if z0 < z < z1]
+        if len(inside) != 1 or len(crossed) > 0:
+            check(False, "the skin from %g to %g crosses %s" % (z0, z1, crossed))
+            return
+    check(True, "no skin span crosses a ledge or a roof stone (%d calls)" % len(of("skin")))
 
 
 def check_fin_taper() -> None:
-    """Catches a fin law that doesn't start at FIN_PROJ at the street or doesn't reach 0 at its top."""
+    """Catches a fin law that doesn't start at FIN_PROJ past the straight taper at the street or doesn't reach 0 at
+    its top, and fins that don't step per course: one piece per course from the fin's foot, each from its course's
+    face out to the one straight outer line (so the projection jumps by the course's setback at each step), ending at
+    FIN_TOPS or where that line meets the course's face."""
     for k, top in enumerate(S.FIN_TOPS):
         check(near(S.fin_proj(top, 0.0), S.FIN_PROJ) and S.fin_proj(top, top) == 0.0,
               "fin %d: projection %g at the street, 0 at its top %g" % (k, S.fin_proj(top, 0.0), top))
+        pieces = S.fin_pieces(k)
+        ok = pieces[0].z0 == S.fin_start(k) and pieces[-1].z1 <= top
+        ok = ok and (pieces[-1].z1 == top or pieces[-1].proj1 == 0.0)
+        for a, b in zip(pieces, pieces[1:]):
+            ha, hb = S.COURSES[a.i][2] / 2, S.COURSES[b.i][2] / 2
+            met = a.proj1 == 0.0 and b.z0 == S.SPANS[b.i][0]   # the line met a's face; b's narrower course shows it
+            line = abs((a.proj1 + ha) - (b.proj0 + hb)) <= S.MASSING_W_TOL
+            ok = ok and b.i == a.i + 1 and ((a.z1 == b.z0 and line) or met) and b.proj0 > a.proj1
+        for pc in pieces:
+            half = S.width_at(pc.z0) / 2
+            ok = ok and near(pc.proj0 + half, S.fin_tip(k, pc.z0)) and pc.proj0 > 0.0 and pc.proj1 >= 0.0
+        check(ok, "fin %d steps per course: %d pieces from %.2f to %.2f, its outer line one straight line"
+              % (k, len(pieces), pieces[0].z0, pieces[-1].z1))
 
 
 def check_compass() -> None:
@@ -186,18 +254,22 @@ def check_built(out: N.NeedleOut) -> None:
     for k in range(len(S.FIN_TOPS)):
         mine = [f for f in out.fins if f.k == k]
         low, high = min(f.z0 for f in mine), max(f.z1 for f in mine)
-        check(near(low, S.fin_start(k)) and near(high, S.FIN_TOPS[k]),
-              "fin %d built from %g to %g (expected %g to %g)" % (k, low, high, S.fin_start(k), S.FIN_TOPS[k]))
+        check(near(low, S.fin_start(k)) and near(high, S.fin_end(k)) and high <= S.FIN_TOPS[k],
+              "fin %d built from %g to %g (expected %g to %g, its top %g)"
+              % (k, low, high, S.fin_start(k), S.fin_end(k), S.FIN_TOPS[k]))
         check(all(math.dist(f.face.normal, S.fin_normal(k, BEARING)) <= EPS for f in mine),
               "fin %d stands on the face it faces" % k)
     check(near(S.fin_start(S.FIN_DRUM), SDIM.DRUM_TOP / S.M_PER_STUD) and len(fins) == len(out.fins),
           "the drum-side fin springs from the collar's top %.2f" % S.fin_start(S.FIN_DRUM))
-    for k, top in enumerate(S.FIN_TOPS):
+    for k in range(len(S.FIN_TOPS)):
         mine = [kw["args"] for kw in fins if math.dist(kw["args"][1].normal, S.fin_normal(k, BEARING)) <= EPS]
-        joined = all(near(mine[j][3], mine[j + 1][2]) for j in range(len(mine) - 1))
-        check(joined and near(mine[0][5], S.fin_proj(top, S.fin_start(k))) and mine[-1][6] == 0.0,
-              "fin %d's pieces are contiguous, projecting %.2f at its foot and 0 at its top"
-              % (k, mine[0][5]))
+        want = [(p.z0, p.z1, S.FIN_THICK, p.proj0, p.proj1) for p in S.fin_pieces(k)]
+        on_course = all(a[1].z0 == S.SPANS[p.i][0] for a, p in zip(mine, S.fin_pieces(k)))
+        check([tuple(a[2:]) for a in mine] == want and on_course,
+              "fin %d is built as its %d course pieces, each on its course's face" % (k, len(want)))
+    rows = [(kw["args"][2], {p.centre[2] for p in kw["args"][1]}) for kw in of("brackets")]
+    check(rows == [(z, {z}) for z in S.ROOF_STONE_Z],
+          "each roof stone's brackets hang over the piers of the course under it: %s" % rows)
     stones = of("roof_stone")
     check(len(stones) == len(S.ROOF_STONE_Z), "%d roof stones built (%d in the spec)" % (len(stones), len(S.ROOF_STONE_Z)))
     for kw, z in zip(stones, S.ROOF_STONE_Z):
@@ -216,7 +288,7 @@ def check_wrap_rule() -> None:
     standing at a roof stone is wrapped exactly when its projection at the stone's top passes the stone's own."""
     for z in S.ROOF_STONE_Z:
         top = z + KV.ROOF_STONE_T
-        projs = {k: S.fin_proj(S.FIN_TOPS[k], top) for k in S.fins_at(z)}
+        projs = {k: S.fin_reach(k, top) for k in S.fins_at(z)}
         want = [k for k, p in projs.items() if p > KV.ROOF_STONE_PROJ]
         check(S.roof_wraps(z) == want, "the roof stone at %g (projecting %g) wraps fins %s of %s"
               % (z, KV.ROOF_STONE_PROJ, S.roof_wraps(z), {k: round(p, 1) for k, p in projs.items()}))
@@ -310,7 +382,7 @@ def check_caps() -> None:
     """Catches a crown step left without its cap both ways (the top where the upper piece steps in, the soffit where it
     overhangs)."""
     steps = [S.TOP_Z] + [z1 for _, _, z1 in S.TIERS]
-    caps = [(kw["args"][3], kw.get("soffit", False)) for kw in of("cap")]
+    caps = [(kw["args"][3], kw.get("soffit", False)) for kw in of("cap") if kw["args"][3] not in S.LEDGE_Z]
     check(all("finish" in kw for kw in of("cap")), "no cap call omits its finish")
     roles = {kw.get("soffit", False): kw.get("finish") for kw in of("cap")}
     check(roles == {False: KV.STONE, True: KV.SOFFIT}, "the caps' finishes by role: tops STONE, soffits SOFFIT")
@@ -320,8 +392,8 @@ def check_caps() -> None:
 
 def check_show(out: N.NeedleOut) -> None:
     """Catches a chamfer or eave line left out of what build() returns for the show (one chamfer line per chamfer face
-    per block, one eave line per roof stone, tier and the collar), or RUN_COUNTS saying otherwise."""
-    chamfers = sum(1 for i in range(len(S.BLOCKS)) for f in out.form.faces(i) if f.kind == F.FACE_CHAMFER)
+    per course, one eave line per roof stone, tier and the collar), or RUN_COUNTS saying otherwise."""
+    chamfers = sum(1 for i in range(len(S.SPANS)) for f in out.form.faces(i) if f.kind == F.FACE_CHAMFER)
     eaves = len(S.ROOF_STONE_Z) + len(S.TIERS) + 1
     got = {KV.SHOW_EAVE: len(out.eave_lines), KV.SHOW_CHAMFER: len(out.chamfer_lines)}
     check(got == {KV.SHOW_EAVE: eaves, KV.SHOW_CHAMFER: chamfers} and got == N.RUN_COUNTS,
@@ -353,7 +425,7 @@ def check_sections(out: N.NeedleOut) -> None:
         collar = KV.COLLAR_PROUD if z < S.COLLAR_TOP else 0.0
         for k in range(len(S.FIN_TOPS)):
             fin_z = S.COLLAR_Z0 if collar > 0 else z
-            fin = S.fin_proj(S.FIN_TOPS[k], fin_z) if S.fin_start(k) <= fin_z < S.FIN_TOPS[k] else 0.0
+            fin = S.fin_reach(k, fin_z) if k in S.fins_at(fin_z) else 0.0
             want = S.width_at(S.COLLAR_Z0 if collar > 0 else z) / 2 + fin + collar
             got = _reach(section, S.fin_normal(k, BEARING))
             check(near(got, want), "face_section at z %g reaches %.2f toward fin %d's face (%.2f wanted)"
@@ -436,6 +508,9 @@ def main() -> int:
     ctx = SimpleNamespace(root=ROOT)
     out = N.build(ctx, SimpleNamespace(), door=DOOR)
     check_shaft()
+    check_courses()
+    check_ledges(out)
+    check_skin_courses()
     check_fin_taper()
     check_compass()
     check_built(out)
