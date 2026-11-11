@@ -25,7 +25,7 @@ Shared helpers in `items/_*.py`; a mesh shared by several items (silk scarf, ton
 by `map_prefix`; `FRAME_FROM` borrows a sibling's frame for an item with no parts spec yet (the 4 NEW items).
 
 **Batches:** all 57 cosmetics (4 VIP, 9 premium, 40 MOON shop, 4 NEW IN SHOP) modelled, then refined by an Opus pass
-(brief 61 item 56) and approved by the user in one review. Exported by `scratchpad/mb3/export_all.sh` into
+(brief 61 item 56) and approved by the user in one review. Exported by `tools/meshes/export_all.sh <out root> <specs.json>` into
 `/Users/kyle/Documents/MOONLIGHT/uploads/`: cosmetics-vip, -premium, -shop-chopsticks, -shop-cup, -shop-tongs,
 -shop-plate, -shop-pin, -shop-neck, -shop-head, -shop-face, -shop-pocket, -shop-hand, -new, in that order, each listing
 the files an earlier folder already uploads. Chopsticks bake at 1024 px (`TEX_SIZE` in their modules); the rest at 512.
@@ -42,9 +42,16 @@ so helpers' uncommitted files in `wt` never meet a rebase). Exports go to `mb3/o
 
 **Live:** tools/meshes and CatalogueMeshes on main; mb1's runtime switch (ProfileMeshes, ProfileMeshRules, ProfileMeshCache) on main at 53e5e5f0. No ids yet, so every item still shows its parts.
 
-**Open items:**
-- ids come back from the user through m1 into `tools/meshes/ids.json`; then run `gen_catalogue_meshes.py` with every
-  `--out` under `scratchpad/mb3/out/final/` and merge.
-- mb2 builds the 4 NEW items' parts to the sizes mb3 sent; the bouquet's box grew in the refinement (0.645 x 0.695 x
-  0.485 units) and mb2 has the new size.
-- the item 37 Play run (mb1's list) checks the meshes in Studio: AssetService key names, Size scaling and axes.
+**Open items** (state at close-out, 2026-11-11: all 13 folders exported, 265 files (95 meshes, 170 images); the upload
+note is with m1; CatalogueMeshes on main lists all 57 items with every id null):
+- When the user's ids come back through m1 (by upload name), fill `tools/meshes/ids.json`, then regenerate:
+  `python3 tools/meshes/gen_catalogue_meshes.py --out <root>/vip --out <root>/premium ...` (one `--out` per batch).
+  The manifests it reads were in the old session's scratchpad (`out/final/`), which may be gone: if so, first dump the
+  specs (`python3 tools/meshes/dump_specs.py --local --out <specs.json>` on a worktree at main) and rerun
+  `tools/meshes/export_all.sh <root> <specs.json>` into a scratch root with `--upload` folders you then discard (or
+  point it at a scratch uploads path): the upload names are the same, so the ids still match. Run the meshes suite and
+  merge CatalogueMeshes.
+- mb2 refits the GAT 2100 parts fallback to the mesh shape (crown radius 0.51 down to 0.475 over y -0.2..0.36, 0.96
+  brim, chin strings to y -1.018); the other 3 NEW items' parts are on main (37d0a501c).
+- The item 37 Play run (mb1's list) checks the meshes in Studio: AssetService key names, Size scaling and axes, and
+  whether a shared mesh id loads once.
