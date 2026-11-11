@@ -48,21 +48,29 @@ While this trial runs, the director starts it on its own, without asking:
 
 ## The area map
 
-| Builder | Test place (port) | Area | Owns |
+| Builder | Test place (port) | Area | Area file |
 |---|---|---|---|
-| b1 | TestPlace (34874) | NPCs, staff and animation | `studio/npc` (Life and its modules, Staff, Service, Kitchen, Seating, walking, looks), `studio/anim`, tipsy (`Tipsy.luau` and its effects), celebrity visits (`DalbitCeleb`) |
-| b2 | TestPlace2 (34873) | Food, ordering and the MOON shop | `DalbitFood` (Menu, Eat, Interact, Grill, Stew, Setting, PlaceClient, TableItems, FoodModels, MenuPanel and the rest), `DalbitBars`, `DalbitProfile` (MOON, the shop) |
-| b3 | TestPlace3 (34875) | Player features and sound | `studio/player` (settings and the mixer, sprint, emotes and the wheel, dance sessions, photo mode, events, the updraft, `HudText`, `EdgeSlot`), `studio/sound` (playlists, ambience, music sync, footsteps), `studio/first` (the loading screen) |
-| b4 | TestPlace4 (34876) | The ECLIPSE club | `studio/club` (club NPCs, DJs and cues, dances, the rig and lights, the DANCE HUD, glowsticks, the camera shake) |
-| b4 (from 2026-11-11) | none (offline only) | Rust tooling (brief 62) | `tools/rs/` and each Python tool it rewrites until the switch; area file `b4-rust.md` (the earlier b4's club record stays in `b4.md`) |
-| b5 | TestPlace5 (34877) | Lifts, sky, streets and display | `studio/lifts`, `studio/sky`, `studio/streets`, `studio/display` |
-| b5 (from 2026-11-11) | none (offline only) | The Rust seoul rewrite, then the other building generators (brief 62 items 3 and 5) | the `seoul` crates in `tools/rs/` and each Python generator they replace until its switch; area file `b5-rust-seoul.md` (the earlier b5's records stay in `b5.md` and `b5-lasers.md`) |
-| b6 | none (offline only) | The building code, gate tools and loose service scripts | `studio/build`, `studio/context`, `plans/`, `studio/gates`, `tools/luau`, and the unowned `studio/services` folders (Lighting, SoundService, StarterGui, StarterPack, StarterPlayer, Teams, TextChatService, `DoorWords`) |
+| b2 | TestPlace2 (34873) | The towers, the Seoul site, Below and the train | `b2.md` |
+| b3 | TestPlace3 (34875) | NEEDLE, the stadium roof and the Stadium | `b3.md` |
+| b4 | none (offline only) | The Rust tools (brief 62): `tools/rs/` and each Python tool it rewrites until the switch | `b4-rust.md` |
+| b5 | none (offline only) | The Rust seoul rewrite, then the other building generators (brief 62 items 3 and 5): the `seoul` crates in `tools/rs/` and each Python generator they replace until its switch | `b5-rust-seoul.md` |
+| g1 | TestPlace (34874) | Gameplay (brief 61): monetization, player shifts and the DJ fixes | `mb1.md` |
+| g2 | TestPlace4 (34876) | Gameplay (brief 61): retention, the DJ and chef game systems, TABLESIDE GRILL | `mb2.md` |
+| g3 | see `docs/M1-HANDOFF.md` | Gameplay (brief 61): tool-based jobs | `g3.md` |
 
-The brief 41 session (2026-11-02 to 11-03) split differently. b1 had the club show integration and the venue runner
-(`studio/club`, ClubRig). b2 had the show core (`studio/club/client/Show/`, the scenes and song registration). b3
-had sound and lifts (`studio/sound`, `studio/lifts`, the sky STAFF rows, CityLights). b4 had the club crowd and the
-NPC seating (ClubSpots, LifeClub, `studio/npc` seating). Each one's state is in its own file.
+g1 to g3 report to the gameplay director (`docs/M1-HANDOFF.md`), never to this director. Each file's `*-history-*.md`
+files hold its earlier sessions.
+
+Areas with no builder now. The director routes their work to the closest builder; the record is the last owner's file:
+
+| Area | Owns | Record |
+|---|---|---|
+| NPCs, staff and animation | `studio/npc` (Life and its modules, Staff, Service, Kitchen, Seating, walking, looks), `studio/anim`, tipsy (`Tipsy.luau` and its effects), celebrity visits (`DalbitCeleb`) | `b1.md` |
+| Food, ordering and the MOON shop | `DalbitFood` (Menu, Eat, Interact, Grill, Stew, Setting, PlaceClient, TableItems, FoodModels, MenuPanel and the rest), `DalbitBars`, `DalbitProfile` (MOON, the shop) | `b2-history-food.md`, `b2-history-moon.md` |
+| Player features and sound | `studio/player` (settings and the mixer, sprint, emotes and the wheel, dance sessions, photo mode, events, the updraft, `HudText`, `EdgeSlot`), `studio/sound` (playlists, ambience, music sync, footsteps), `studio/first` (the loading screen) | git history (`b3-history-ordering.md` names it) |
+| The ECLIPSE club | `studio/club` (club NPCs, DJs and cues, dances, the rig and lights, the DANCE HUD, glowsticks, the camera shake) | `b4.md`, `b6-club.md` |
+| Lifts, sky, streets and display | `studio/lifts`, `studio/sky`, `studio/streets`, `studio/display` | `b5.md` |
+| The building code, gate tools and loose service scripts | `studio/build`, `studio/context`, `plans/`, `studio/gates`, `tools/luau`, and the unowned `studio/services` folders (Lighting, SoundService, StarterGui, StarterPack, StarterPlayer, Teams, TextChatService, `DoorWords`) | `b6.md` |
 
 The Seoul 2100 areas (brief 42) have their own files. The director takes them over next session, with no second
 director (the user, 2026-11-03). `docs/D2-HANDOFF.md` maps their places and next steps:
@@ -72,10 +80,10 @@ director (the user, 2026-11-03). `docs/D2-HANDOFF.md` maps their places and next
 | `s1.md` | Core, Site and district (`seoul_plan.py`, the rows, the Build5o `seoul` kind, the district roads) |
 | `s2.md` | Stadium shell (the drum, the concourse wells, the tower joints) |
 | `s3.md` | Production and show data (the stage, pylons, ladders, well guards, the stadium's show entry) |
-| `s4.md` | Towers (the v2 placement and footprints, the shells, lines and crowns, the lobbies, terraces and sky floors) |
+| `s4.md`, `s4-interiors.md` | Towers (the v2 placement and footprints, the shells, lines and crowns; the lobbies, terraces and sky floors) |
 | `s5.md` | Technical levels below the street (Below, its lifts' lobbies, the service ramps) |
 
-This session's split (the user, 2026-11-03, three test places): b1 (TestPlace) `s2.md` and `s3.md`; b2 (TestPlace2)
+The brief 42 session's split (the user, 2026-11-03, three test places): b1 (TestPlace) `s2.md` and `s3.md`; b2 (TestPlace2)
 `s5.md`; b5 (TestPlace5) `s1.md`; b3 (TestPlace3) `s4.md` (shells, placement, lines, crowns); b4 (TestPlace4) the tower
 interiors, `s4-interiors.md` (lobbies, terraces, sky floors).
 
