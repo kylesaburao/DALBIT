@@ -1,14 +1,18 @@
 //! The cache's entries: a missing folder is a miss, hits need the exact fingerprint, a put replaces the item's other
 //! entries (and only that item's), corrupt entries are reported misses, names never collide, and every entry lives
-//! under `<root>/cache/`, which the repo's `.gitignore` names. Every root is a fresh folder under the target's temp
+//! under `<root>/cache/`, which the repo's `.gitignore` names; every worktree resolves to the main checkout's shared
+//! cache, and writers of one item in parallel never delete a newer entry or fail on one that vanished. Every root is a fresh folder under the target's temp
 //! dir.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, SystemTime};
 
 use cache::{
-    CACHE_DIR, Cache, CacheError, CorruptReason, ENTRY_SUFFIX, Fingerprint, HEADER_BYTES, Lookup, Replaced, TEMP_SUFFIX,
+    CACHE_DIR, Cache, CacheError, CorruptReason, ENTRY_SUFFIX, Fingerprint, HEADER_BYTES, Lookup, Replaced,
+    TEMP_SUFFIX, shared_root,
 };
 
 /// The tool name the tests cache under.
@@ -209,4 +213,123 @@ fn bad_names_are_errors() {
         cache.put(&long, &fp("1"), b"x"),
         Err(CacheError::ItemTooLong(_))
     ));
+}
+
+// The shared cache: every worktree of a repo resolves to the main checkout's `cache/`, and writers of one item in
+// parallel never delete a newer entry or fail on one that vanished.
+
+/// The tool name the shared-cache tests cache under.
+const SHARED_TOOL: &str = "shared-test";
+
+fn shared_test_root(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("cache-shared-tests")
+        .join(name);
+    if dir.exists() {
+        fs::remove_dir_all(&dir).unwrap();
+    }
+    fs::create_dir_all(&dir).unwrap();
+    dir.canonicalize().unwrap()
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let status = Command::new("git")
+        .args([
+            "-c",
+            "user.name=cache-test",
+            "-c",
+            "user.email=cache-test@invalid",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?}");
+}
+
+#[test]
+fn a_linked_worktree_resolves_to_the_main_checkout() {
+    let root = shared_test_root("worktree");
+    let main = root.join("main");
+    fs::create_dir_all(main.join("sub")).unwrap();
+    fs::write(main.join("sub/file.txt"), "x").unwrap();
+    git(&main, &["init", "-q"]);
+    git(&main, &["add", "-A"]);
+    git(&main, &["commit", "-qm", "first"]);
+    git(&main, &["worktree", "add", "-q", "--detach", "../linked"]);
+    let linked = root.join("linked");
+    assert_eq!(shared_root(&main).unwrap(), main);
+    assert_eq!(shared_root(&main.join("sub")).unwrap(), main);
+    assert_eq!(shared_root(&linked).unwrap(), main);
+    assert_eq!(shared_root(&linked.join("sub")).unwrap(), main);
+    let cache = Cache::open_shared(&linked, SHARED_TOOL).unwrap();
+    assert_eq!(cache.dir(), main.join(CACHE_DIR).join(SHARED_TOOL));
+}
+
+#[test]
+fn a_newer_entry_from_another_writer_is_kept() {
+    let root = shared_test_root("newer");
+    let cache = Cache::open(&root, SHARED_TOOL).unwrap();
+    cache.put("item", &fp("old"), b"old").unwrap();
+    // Another process's entry, written after the put below starts: its time is in the future.
+    cache.put("other", &fp("theirs"), b"theirs").unwrap();
+    let theirs = cache.entry_path("item", &fp("theirs")).unwrap();
+    fs::rename(cache.entry_path("other", &fp("theirs")).unwrap(), &theirs).unwrap();
+    let later = SystemTime::now() + Duration::from_secs(3600);
+    fs::File::options()
+        .write(true)
+        .open(&theirs)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    cache.put("item", &fp("mine"), b"mine").unwrap();
+    assert!(
+        matches!(cache.get("item", &fp("old")).unwrap(), Lookup::Miss),
+        "the older entry goes"
+    );
+    assert!(
+        matches!(cache.get("item", &fp("theirs")).unwrap(), Lookup::Hit { .. }),
+        "the newer entry stays"
+    );
+    assert!(matches!(cache.get("item", &fp("mine")).unwrap(), Lookup::Hit { .. }));
+}
+
+#[test]
+fn writers_of_one_item_in_parallel_never_fail() {
+    const WRITERS: usize = 8;
+    const PUTS: usize = 40;
+    let root = shared_test_root("parallel");
+    let cache = Cache::open(&root, SHARED_TOOL).unwrap();
+    std::thread::scope(|scope| {
+        for writer in 0..WRITERS {
+            let cache = &cache;
+            scope.spawn(move || {
+                for put in 0..PUTS {
+                    let key = format!("{writer}-{put}");
+                    cache.put("item", &fp(&key), key.as_bytes()).unwrap();
+                }
+            });
+        }
+    });
+    let mut left = 0;
+    for writer in 0..WRITERS {
+        for put in 0..PUTS {
+            let key = format!("{writer}-{put}");
+            match cache.get("item", &fp(&key)).unwrap() {
+                Lookup::Hit { bytes, .. } => {
+                    assert_eq!(bytes, key.as_bytes());
+                    left += 1;
+                }
+                Lookup::Miss => {}
+                Lookup::Corrupt(warning) => panic!("a corrupt entry: {warning:?}"),
+            }
+        }
+    }
+    assert!(left >= 1, "the item keeps an entry");
+    let temps = fs::read_dir(cache.dir())
+        .unwrap()
+        .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with(TEMP_SUFFIX));
+    assert_eq!(temps.count(), 0, "no temp file is left behind");
 }
