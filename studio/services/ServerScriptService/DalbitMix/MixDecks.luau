@@ -25,13 +25,16 @@
 --                           requests are refused and Attr.Flag.NextDj is published for it (until the next setOwners)
 --   decks:capLock(owner)    that player's transport and loop-in verbs are refused (Hype and the releases stay); a held loop of
 --                           theirs is released when it next reaches its end
---   decks:fadeToHouse()     case 1: nobody owns either deck; the held deck (decks:airDeck) is the house's (decks:heldDeck); its EQ, filter and loop go flat over Takeback.FlatBars bars,
---                           its fader and the crossfader come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
+--   decks:fadeToHouse()     case 1: nobody owns either deck; the held deck (decks:airDeck) is the house's (decks:heldDeck) and the
+--                           louder one; its EQ, filter and loop go flat over Takeback.FlatBars bars, its fader and the crossfader
+--                           come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
 --                           is rated after, a held track that runs out is filled for the house (MixDecksWatch; the fill becomes
 --                           the held deck), and a DJ's pause grace ends. Not taken: warned, nothing
 --   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared
 --                           and the tick stops (with a hand-back fade running, once it is done). Not taken: warned, nothing
---   decks:louder() -> deck?   the deck that is the louder one now (nil while neither is audible)
+--   decks:louder() -> deck?   the louder deck as the server holds it (MixDecksWatch: a change holds Judge.HoldSeconds; nil while
+--                           neither is audible; while the house holds the decks, its held deck), published as the state's louder
+--                           (Attr.Shared.Louder), which the panel's ON AIR and the hall lights read
 --   decks:airDeck() -> deck   the held-deck rule now: the louder deck; with none, A when it plays, else B (fadeToHouse holds it, and a
 --                           back to back guest takes the other one)
 --   decks:heldDeck() -> deck?   the deck the house holds since fadeToHouse (or its fill since), whose end a release waits for; nil when the house
@@ -207,6 +210,9 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 		end
 		local target = Core.airDeck(core)
 		core.heldDeck = target
+		-- the held deck is the louder one while the house holds the decks (the panel and the lights read it)
+		core.state.louder = target
+		core.louderNext, core.louderSince = nil, nil
 		setOwnerIds(core, nil, nil)
 		core.state.crossOwner = 0
 		core.pausedAt = nil
@@ -227,7 +233,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 			playlists.release(endsAt)
 		end
 		core.active = false
-		core.louder = nil
+		core.state.louder = nil
 		core.heldDeck = nil
 		if core.fade == nil then
 			stopTick()
@@ -246,7 +252,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 	end
 
 	function decks.louder(_self: Decks<P>): MixNames.DeckId?
-		return core.louder
+		return core.state.louder
 	end
 
 	function decks.heldDeck(_self: Decks<P>): MixNames.DeckId?

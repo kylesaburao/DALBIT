@@ -73,7 +73,7 @@ end
 
 -- The outgoing DJ's (or pair's) deck that is not on air locks once it is inaudible.
 local function lockIdleDeck<P>(core: Core<P>, now: number)
-	local louder = core.louder
+	local louder = core.state.louder
 	if louder == nil then
 		return
 	end
@@ -197,7 +197,7 @@ local function fill<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [str
 	core.loadSerial[id] += 1
 	core.armed[id], core.loadAgainUntil[id] = nil, nil
 	-- the fill is the louder deck from its start, so a turn the fill ends holds it (and is released at its end)
-	core.louder = id
+	core.state.louder = id
 	core.louderNext, core.louderSince = nil, nil
 	if core.houseHeld then
 		-- nobody's song: the house holds the fill, and the hand-back fade starts again toward it
@@ -232,7 +232,7 @@ end
 -- at Silence.Audible through a moving crossfader does not flip it
 local function watchLouder<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [string]: MixJudge.DeckLevels })
 	local reading: MixNames.DeckId? = MixJudge.louderOf(levels[Deck.A].level, levels[Deck.B].level)
-	if reading == core.louder then
+	if reading == core.state.louder then
 		core.louderNext, core.louderSince = nil, nil
 		return
 	end
@@ -240,10 +240,10 @@ local function watchLouder<P>(core: Core<P>, deps: Deps<P>, now: number, levels:
 		core.louderNext, core.louderSince = reading, now
 	end
 	local since = core.louderSince :: number
-	if core.louder ~= nil and now - since < MixConfig.Judge.HoldSeconds then
+	if core.state.louder ~= nil and now - since < MixConfig.Judge.HoldSeconds then
 		return
 	end
-	core.louder = reading
+	core.state.louder = reading
 	core.louderNext, core.louderSince = nil, nil
 	deps.onLouder(reading)
 end

@@ -76,9 +76,8 @@ export type Core<P> = {
 	locked: { [number]: boolean },
 	pending: { [string]: Pending<P> },
 	judge: MixJudge.Judge,
-	louder: MixNames.DeckId?,
-	louderNext: MixNames.DeckId?, -- the louder deck the levels read now, while it differs from louder (nil: none audible)
-	louderSince: number?, -- since when the levels have read louderNext; nil while they read louder
+	louderNext: MixNames.DeckId?, -- the louder deck the levels read now, while it differs from state.louder (nil: none audible)
+	louderSince: number?, -- since when the levels have read louderNext; nil while they read state.louder
 	silentSince: number?,
 	pausedAt: number?, -- a DJ's PAUSE, or a CUE that stopped it, of a deck the hall heard: the fill waits Silence.PauseGraceSeconds from it
 	active: boolean, -- the players hold the hall

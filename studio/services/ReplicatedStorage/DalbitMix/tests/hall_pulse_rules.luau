@@ -5,6 +5,7 @@
 -- (any consistent set works: the rules read none of Kit); the tests read the design's numbers from HallPulseRules.Config.
 local HallPulseRules = require("../HallPulseRules")
 local MixConfig = require("../MixConfig")
+local MixNames = require("../MixNames")
 
 local R, C = HallPulseRules, MixConfig.Lights
 local params: HallPulseRules.Params = { flashOn = 0.05, capRate = 10, calmRate = 3, rest = 0.4, stripRest = 0.6 }
@@ -276,6 +277,16 @@ test("changed writes only past the share of the range", function()
 	expect(not R.changed(1, 1 + C.WriteStep * 0.5, 1), "a small move is not written")
 	expect(R.changed(1, 1 + C.WriteStep * 1.01, 1), "a move past the step is")
 end)
+
+test(
+	"the lead feed is the server's held louder deck (MixState.louder) by its id, and none with none (the lights picked their own louder deck from this client's levels and flipped before the judge's hold)",
+	function()
+		local a, b = MixNames.Deck.A, MixNames.Deck.B
+		expect(R.lead(a, a, b) == 1, "the louder deck A is not the lead")
+		expect(R.lead(b, a, b) == 2, "the louder deck B is not the lead")
+		expect(R.lead(nil, a, b) == nil, "a lead with no louder deck")
+	end
+)
 
 print(("%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
