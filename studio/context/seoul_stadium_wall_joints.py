@@ -20,9 +20,11 @@ seoul_stadium_wall_fork_runs publishes with the drum's lines (seoul_stadium_wall
 API
     JointTower(key, joint, neck, ring): one tower's inputs (above).
     towers(ctx) -> [JointTower]: every tower's, [] while the seam is off.
+    block_keys(ctx) -> {key}: the keys of the towers towers(ctx) gives (each with its joint block), without
+        building their joints; empty while the seam is off.
     build(ctx, w) -> int: the blocks' and bands' rows on writer w, their part count (0 while the seam is off).
-    checks(ctx, tables) -> [(passed, message)]: per tower seoul_stadium_joint_block.stadium_checks on the section's
-        parts but the blocks' and the bands' own; [] while the seam is off.
+    checks(ctx, tables) -> [(passed, message)]: per tower seoul_stadium_joint_block.checks on the section's parts but
+        the blocks' and the bands' own, its plumb cylinders as discs (plumb_discs); [] while the seam is off.
 
 The suite: python3 studio/context/tests/seoul_stadium_wall_joints_test.py
 """
@@ -90,6 +92,11 @@ def towers(ctx: Any) -> list[JointTower]:
     return out
 
 
+def block_keys(ctx: Any) -> set[str]:
+    """The module docstring's block_keys."""
+    return set(faces.tower_keys(ctx)) if faces.FACES_FROM_KIT else set()
+
+
 def build_towers(ctx: Any, w: Any, found: Sequence[JointTower]) -> int:
     """The blocks and bands of the towers given, on writer w: their part count."""
     count = 0
@@ -114,8 +121,10 @@ def checks_towers(ctx: Any, tables: dict[str, Any], found: Sequence[JointTower])
     import seoul_stadium_joints as SJ   # lazily, as seoul_stadium_joint_block reads it
 
     read = rows.reader(tables)
-    solids = [s for s in SJ.solids(read, read.decoded()) if not _own(s.source)]
-    return [c for t in found for c in JB.checks(ctx, t.joint, solids, t.key)]
+    decoded = read.decoded()
+    solids = [s for s in SJ.solids(read, decoded) if not _own(s.source)]
+    discs = JB.plumb_discs(decoded)
+    return [c for t in found for c in JB.checks(ctx, t.joint, solids, t.key, discs)]
 
 
 def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
