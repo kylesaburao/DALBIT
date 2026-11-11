@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The shared tower kit's eave law (brief 60 item 9; docs/detail-notes/60-towers/kit.md "Pieces" 4): the one curve
 every band and roof stone follows round an outline, and the one writer that turns its segments into parts (stone:
-the band's, the collar's and the roof stone's). Pure Python 3, stdlib
-plus seoul_towers_rows (geometry) and the kit modules. The band (seoul_towerkit_band: BAND_H, BAND_PROUD, BAND_LIFT,
-BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS) and the roof stone (seoul_towerkit_roofstone: ROOF_STONE_T, ROOF_STONE_PROJ,
-ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, EAVE_SEGS) are two presets of it.
+the band's, the collar's and the roof stone's). Pure Python 3, stdlib plus seoul_towers_rows (geometry) and the kit
+modules. The band (seoul_towerkit_band.band_eave: BAND_H, BAND_PROUD, BAND_LIFT, BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS,
+shared by the band, the collar's eave and the face query) and the roof stone (seoul_towerkit_roofstone:
+ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, EAVE_SEGS) are two presets of it.
 
 Units: plan studs; z is above the street. The outline (a plain Outline, or a seoul_towerkit_form.Shape's points) is
 counter-clockwise; it may be non-convex (a collar wrapping fins): a vertex turning left is convex, one turning right
@@ -16,7 +16,8 @@ The law (b2's ruling with b3, 2026-11-10, for a Shape; a plain Outline is a Shap
   face's ends must be convex.
 - A chamfer face is one segment, lifted the full lift and standing proj + tip out along its whole length (its ends on
   the mitres with the main faces beside it).
-- Along each side the outer face stands `proj` out of the outline, its bottom at z and its top at z + h.
+- Along each side the outer face stands `proj` out of the outline, its bottom at z and its top at z + h where it
+  doesn't lift.
 - At distance d from the nearer vertex, under `run`, the stone lifts by L = lift * e(d) and the face stands
   proj + tip * e(d) out, with the quarter-sine ease e(d) = 1 - cos(pi / 2 * (1 - d / run)): level where the lift
   starts (tangent to the straight run) and steepest at the vertex. e is 0 at d = run and 1 at the vertex.
@@ -90,13 +91,12 @@ API
         neither the plate nor the face stands proud of the other's surface by more than about MIN_LEG.
         Each end is built on a mitre: the joint's (seg.mitre) where the joint turns outward, the end's station line
         (its outer point to its inner one) where it turns inward or at a break, so a level neighbour's prism and this
-        skin meet on one line. At an end whose
-        mitre's point skin in lies inside the segment (a corner) the face slab stops skin * tan(half the turn) short
-        and a right-triangle prism fills it to the mitre; where that point lies past the end (a joint turning inward,
-        a reflex vertex) the face slab ends square at the outer point and a right-triangle prism fills its half of the
-        corner between the two slabs out to the mitre. Each prism is level over the course's narrower extent there, so
-        where the course slopes it falls short of the sloping edge by at most its length times the slope. The back,
-        on the outline, is left to the wall.
+        skin meet on one line. At an end whose mitre's point skin in lies inside the segment (a corner) the face slab
+        stops skin * tan(half the turn) short and a right-triangle prism fills it to the mitre; where that point lies
+        past the end (a joint turning inward, a reflex vertex) the face slab ends square at the outer point and a
+        right-triangle prism fills its half of the corner between the two slabs out to the mitre. Each prism is level
+        over the course's narrower extent there, so where the course slopes it falls short of the sloping edge by at
+        most its length times the slope. The back, on the outline, is left to the wall.
         `gaps`: ((lo0, lo1), (hi0, hi1)) height bands of the outer face left open (the band's brass line sits in
         one); the courses fill the rest of the face. `breaks`: the ends (0, 1) where the ring breaks (no neighbour is
         built): each is closed by an end plate, the end's quad (seg.quad) as a slab skin thick standing out of it, with
