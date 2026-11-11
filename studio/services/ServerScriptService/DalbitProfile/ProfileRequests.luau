@@ -7,14 +7,16 @@
 -- table flair or the photocard faster. Pure Luau with no Roblox API: the limiter's allow and the warning are passed in,
 -- so the offline tests drive it.
 --
---   ProfileRequests.requestGaps(actions, gap) -> Gaps   the limiter's gaps: gap for each action, nothing else
+--   ProfileRequests.requestGaps(actions, gap, extra?) -> Gaps   the limiter's gaps: gap for each action and each name in
+--                                       `extra` (actions another module names: ProfileResult.Names.GiftTargets), nothing else
 --   ProfileRequests.requestAction(action, gaps) -> (string?, string?)   the action, or nil and why it is dropped (one
 --                                       of Dropped): NotText when it is not a string, NoAction when it is a string with
 --                                       no gap
---   ProfileRequests.admit(action, gaps, allow, say) -> string?   the action to apply, or nil: a dropped action is warned
---                                       through say(reason, message) under its fixed reason and never reaches allow; an
---                                       action goes to allow(action) (the limiter, which records it when it lets it
---                                       through); one the limiter holds back is warned under Dropped.Limited
+--   ProfileRequests.admit(action, gaps, allow, say) -> (string?, string?)   the action to apply, or nil: a dropped
+--                                       action is warned through say(reason, message) under its fixed reason and never
+--                                       reaches allow; an action goes to allow(action) (the limiter, which records it when
+--                                       it lets it through); one the limiter holds back is warned under Dropped.Limited
+--                                       and named as the second value, so the server can answer it (ProfileResult)
 --   ProfileRequests.Dropped             why a message is not applied: NotText, NoAction, Limited
 -- Types: Actions, Gaps. Owner: the profile server (ServerScriptService.DalbitProfile.Profile). Offline test:
 -- tests/profile_requests.luau.
@@ -47,8 +49,8 @@ local DROPPED_SAY: { [string]: string } = table.freeze({
 	[ProfileRequests.Dropped.Limited] = "DalbitProfile: a Request sent again within its action's gap is dropped",
 })
 
-function ProfileRequests.requestGaps(actions: Actions, gap: number): Gaps
-	return table.freeze({
+function ProfileRequests.requestGaps(actions: Actions, gap: number, extra: { string }?): Gaps
+	local gaps: Gaps = {
 		[actions.Buy] = gap,
 		[actions.Gift] = gap,
 		[actions.Equip] = gap,
@@ -56,7 +58,13 @@ function ProfileRequests.requestGaps(actions: Actions, gap: number): Gaps
 		[actions.BuyRobux] = gap,
 		[actions.FreeMoment] = gap,
 		[actions.UnlockRole] = gap,
-	})
+	}
+	if extra ~= nil then
+		for _, name in extra do
+			gaps[name] = gap
+		end
+	end
+	return table.freeze(gaps)
 end
 
 function ProfileRequests.requestAction(action: unknown, gaps: Gaps): (string?, string?)
@@ -74,20 +82,20 @@ function ProfileRequests.admit(
 	gaps: Gaps,
 	allow: (action: string) -> boolean,
 	say: (reason: string, message: string) -> ()
-): string?
+): (string?, string?)
 	local name, reason = ProfileRequests.requestAction(action, gaps)
 	if name == nil then
 		if reason ~= nil then
 			say(reason, DROPPED_SAY[reason])
 		end
-		return nil
+		return nil, nil
 	end
 	if not allow(name) then
 		local limited = ProfileRequests.Dropped.Limited
 		say(limited, DROPPED_SAY[limited])
-		return nil
+		return nil, name
 	end
-	return name
+	return name, nil
 end
 
 return table.freeze(ProfileRequests)
