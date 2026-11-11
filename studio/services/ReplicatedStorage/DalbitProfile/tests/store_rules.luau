@@ -51,7 +51,8 @@ test("an entry with no Id is unavailable and a product id finds what it sells (a
 	eq(r.productOf(5).kind, "Pack", "pack by id")
 	eq(r.productOf(0), nil, "unknown product id")
 	eq(r.giftable("Item"), true, "items are giftable")
-	eq(r.giftable("Pack"), false, "packs are not")
+	eq(r.giftable("Pack"), true, "packs too")
+	eq(r.giftable("Pass"), false, "a pass is not")
 end)
 
 test("an id used twice is refused when the rules load (two products must never share a receipt path)", function()

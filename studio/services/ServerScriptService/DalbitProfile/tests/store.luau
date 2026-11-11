@@ -593,6 +593,29 @@ test("a recipient on a pass or moment request is refused (it would be silently i
 	truthy(ok, "without one it is fine")
 end)
 
+test("a pack gift prompts without the gift pass and grants the recipient the MOON, with the gift toast", function()
+	local w = newWorld()
+	w.join(BUYER)
+	w.join(FRIEND)
+	w.policy[BUYER] = { IsPaidItemTradingAllowed = true }
+	w.policy[FRIEND] = { IsPaidItemTradingAllowed = true }
+	w.store.join(BUYER)
+	w.store.join(FRIEND)
+	local ok, reason = w.store.buy(BUYER, "Pack", "Moon500", FRIEND)
+	truthy(ok, "the pack gift prompt: " .. tostring(reason))
+	eq(w.prompts[#w.prompts].product, PACK_PRODUCT, "prompted")
+	eq(w.store.process({ PurchaseId = "pg1", PlayerId = BUYER, ProductId = PACK_PRODUCT }), DECISION.Granted, "granted")
+	eq(w.stored(FRIEND).balance, K.Earn.Welcome + CFG.Packs.Moon500.Moon, "the recipient has the MOON")
+	eq(w.stored(BUYER).balance, K.Earn.Welcome, "the buyer none")
+	eq(w.stored(BUYER).pendingGifts[tostring(PACK_PRODUCT)], nil, "the intent cleared")
+	local note = w.notes[#w.notes]
+	truthy(note.userId == FRIEND and note.event.from == "name" .. BUYER, "the recipient's gift toast")
+	truthy(not w.store.canPrompt(BUYER, "Pack", "Moon500", BUYER), "not to oneself")
+	w.policy[FRIEND] = { IsPaidItemTradingAllowed = false }
+	w.store.join(FRIEND)
+	truthy(not w.store.canPrompt(BUYER, "Pack", "Moon500", FRIEND), "refused when a policy is off")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "))

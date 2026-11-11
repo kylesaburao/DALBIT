@@ -22,10 +22,14 @@
 --   extras.leave(): off: the effects destroyed, the shot layer hidden (the choices are kept for next time)
 --   extras.scale(s): the HUD scale (the stamp's, the frame's line)
 --   extras.destroy(): ends the extras' connections and removes what it made
--- Values: ctx.config (Kit.PhotoMode as published); Names (PhotoNames). requestPass fires nothing yet (the store's
--- purchase request is wired by the store core): it warns once, "store not wired".
+-- Values: ctx.config (Kit.PhotoMode as published); Names (PhotoNames). requestPass asks the profile server to prompt the
+-- pass: ProfileState.send of BuyRobux (Kit.Store.Kinds.Pass, Kit.PhotoMode.PassKey), which the MOON panel's request
+-- queue sends; a repeated tap sends again (the panel's queue spaces them and the store prompts once a purchase is open).
+-- ProfileState is required on the first tap and only once the MOON Configuration is published (else one warning and no
+-- request: the rows stay as they are).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.PhotoExtras. Mirror of studio/player/client/PhotoExtras.luau in the
 -- project folder.
+local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
 local HudChips = require("./HudChips")
 local HudLook = require("./HudLook")
@@ -33,6 +37,10 @@ local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local PhotoExtrasRules = require("./PhotoExtrasRules")
 local PhotoNames = require("./PhotoNames")
+local PlayerNames = require("./PlayerNames")
+
+-- ProfileState waits for Moon.server's Configuration without a limit, so it is required only once that exists
+type ProfileStateT = typeof(require("./ProfileState"))
 
 local WARN = "DalbitPlayer.PhotoExtras: "
 local A, LOOK, INST = PhotoNames.Attr, PhotoNames.Look, PhotoNames.Inst
@@ -62,7 +70,7 @@ export type Extras = {
 }
 
 -- an entry of Filters or Frames: Look's values and its chip's words
-type Entry = PhotoExtrasRules.Look & { Text: string }
+type Entry = PhotoExtrasRules.Look & { Chip: string }
 
 -- one entry from its child Configuration's attributes
 local function entryOf(child: Instance): Entry
@@ -70,7 +78,7 @@ local function entryOf(child: Instance): Entry
 		return child:GetAttribute(name)
 	end
 	return {
-		Text = attr(LOOK.Text),
+		Chip = attr(LOOK.Chip),
 		Order = attr(LOOK.Order),
 		Brightness = attr(LOOK.Brightness),
 		Contrast = attr(LOOK.Contrast),
@@ -133,12 +141,17 @@ function PhotoExtras.new(ctx: Context): Extras
 	local hudScale = 1
 	local warnedPass = false
 
-	-- the purchase request: fires nothing yet, the store core wires it
+	-- the purchase request: BuyRobux for the pass, through the profile client's request path
 	local function requestPass()
-		if not warnedPass then
-			warnedPass = true
-			warn(WARN .. "store not wired: the PHOTO EXTRAS pass can't be bought yet")
+		if script.Parent:FindFirstChild(PlayerNames.Config.Moon) == nil then
+			if not warnedPass then
+				warnedPass = true
+				warn(WARN .. "the MOON panel's Configuration is not published: the PHOTO EXTRAS pass can't be bought")
+			end
+			return
 		end
+		local ProfileState: ProfileStateT = require("./ProfileState")
+		ProfileState.send(Kit.Profile.Actions.BuyRobux, Kit.Store.Kinds.Pass, Kit.PhotoMode.PassKey)
 	end
 
 	-- ------------------------------------------------------------ the shot layer
@@ -357,7 +370,7 @@ function PhotoExtras.new(ctx: Context): Extras
 
 	local filterRow = newRow(cfg(A.FilterText), ctx.firstOrder)
 	for i, id in PhotoExtrasRules.ordered(orders(filters)) do
-		filterChips[id] = newChip(filterRow, filters[id].Text, i, function()
+		filterChips[id] = newChip(filterRow, filters[id].Chip, i, function()
 			filter = PhotoExtrasRules.pick(filter, id)
 		end)
 	end
@@ -365,7 +378,7 @@ function PhotoExtras.new(ctx: Context): Extras
 	local frameCount = 0
 	for i, id in PhotoExtrasRules.ordered(orders(frames)) do
 		frameCount = i
-		frameChips[id] = newChip(frameRow, frames[id].Text, i, function()
+		frameChips[id] = newChip(frameRow, frames[id].Chip, i, function()
 			frame = PhotoExtrasRules.pick(frame, id)
 		end)
 	end

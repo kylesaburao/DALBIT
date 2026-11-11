@@ -248,6 +248,8 @@ local viewDeps: ProfileView.Deps = {
 	end,
 }
 
+local mayGift: (buyerId: number, recipientId: number) -> boolean -- the store's (set where it is made, below)
+
 local function publish(player: Player, s)
 	if states[player] ~= s or s.leaving then
 		return -- gone: nothing to show, and nobody to send it to
@@ -259,7 +261,17 @@ local function publish(player: Player, s)
 		s.welcomeSent = true
 		toast(player, string.format(K.PointsToast, K.Earn.Welcome, K.ToastWords.Welcome))
 	end
-	stateRemote:FireClient(player, ProfileView.json(viewDeps, v, s.session.ledger.loaded, welcome, isStaff(player)))
+	stateRemote:FireClient(
+		player,
+		ProfileView.json(
+			viewDeps,
+			v,
+			s.session.ledger.loaded,
+			welcome,
+			isStaff(player),
+			mayGift(player.UserId, player.UserId)
+		)
+	)
 end
 
 local schedule -- ProfileSaves' (below)
@@ -404,7 +416,7 @@ local robux = Store.new({
 			if player == nil then
 				return
 			end
-			if event.kind == EVENT_ITEM and event.from ~= nil then
+			if event.from ~= nil and (event.kind == EVENT_ITEM or event.kind == EVENT_MOON) then
 				toast(player, string.format(K.GiftToast, event.from))
 			elseif event.kind == EVENT_MOON and event.moon ~= nil then
 				toast(player, string.format(K.PointsToast, event.moon, K.ToastWords.Pack))
@@ -452,6 +464,7 @@ local robux = Store.new({
 	end,
 	disconnects = disconnects,
 })
+mayGift = robux.mayGift
 robux.start()
 for _, disconnect in disconnects do
 	scope:add(disconnect)
@@ -592,7 +605,11 @@ local function join(player: Player)
 	if moments ~= nil then
 		moments.playerReady(player.UserId)
 	end
-	task.spawn(robux.join, player.UserId) -- the player's policy and passes, which ask Roblox
+	-- the player's policy and passes, which ask Roblox; the State is sent again once they are known (canGift)
+	task.spawn(function()
+		robux.join(player.UserId)
+		publish(player, s)
+	end)
 	if not grant(player, s, ProfileRules.daily(s.session, now(), R)) then
 		publish(player, s)
 	end

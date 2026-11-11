@@ -145,7 +145,7 @@ PhotoNames.Attr = table.freeze({
 
 -- the fields of one entry of Kit.PhotoMode.Filters or Frames (a child Configuration's attributes)
 PhotoNames.Look = table.freeze({
-	Text = "Text",
+	Chip = "Chip",
 	Order = "Order",
 	Brightness = "Brightness",
 	Contrast = "Contrast",
