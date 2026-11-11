@@ -45,7 +45,13 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      landings and a suite run each spawned many `seoul_plan_check.py` processes, load 77 on 18 cores, and seoul_plan got
      about 20% of a core). While the managing director has announced a deploy regeneration, no session starts a landing or
      suite run that includes `seoul_plan_check` or `prepared_freshness`, nor a full plan run; single-module suites,
-     docs and Studio work go on. The director announces the end.
+     docs and Studio work go on. The director announces the end. **The hold is a file the tools read** (g3's proposal via gameplay, 2026-11-11, after
+     a held suite started through a closure): the director sets it with `tools/director/places.sh hold <suites>` and
+     ends it with `places.sh hold --clear`; it is one machine-wide file beside the machine-lock files
+     (`/private/tmp/moonlight-hold.json`: the held suites, who set it, why, since when). While it exists, `run_suites.py`,
+     `land.sh` and `which_suites.py` expand each run's suites through their closures and refuse to start any held
+     one (land.sh stops before step 3, printing the hold), and `seoul_plan.py` refuses a full run unless it is the
+     regeneration the hold names. Until b4's change lands, the director's message is the hold.
   4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it with TaskStop on its task (an implementer that hands back stops its own heavy Monitor first); never kill by pid. If a run can't be stopped that way, report it to the director with its pids. **A stop takes the whole tree** (2026-11-11: TERM to
      two landings and a suite run left their `seoul_plan_check` pool workers running as orphans beside a delivery
      regeneration): `land.sh`, `run_suites.py` and `seoul_plan_check.py` trap TERM and INT, end their own process group
