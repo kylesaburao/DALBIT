@@ -70,6 +70,7 @@ local LINE_TICK = 1 -- seconds between the line's own ticks, as Mix.server runs 
 -- the probe's crossfade: from deck A to deck B in 1/16 steps every half second
 local CROSSFADE_STEPS, CROSSFADE_STEP_SECONDS = 16, 0.5
 -- a bound on waiting for the louder deck to read none once both decks are shut: the louder deck's hold, well inside the fill's wait
+local UNTIL_ON_AIR_SECONDS = 30 -- a bound on waiting for the house track to settle on air: its break is a few seconds
 local UNTIL_QUIET_SECONDS = MixConfig.Judge.HoldSeconds * 2
 -- a DJ's PAUSE silences the hall: the house fills after the silence rule's own wait and the pause's grace, whichever is longer
 local PAUSE_FILL = math.max(MixConfig.Silence.FillSeconds, MixConfig.Silence.PauseGraceSeconds)
@@ -397,16 +398,28 @@ test(
 	end
 )
 
--- a solo DJ on, past the house track's break (just past HOUSE_STARTED), so deck A is the louder one
+-- runs until deck A has been the louder deck, with no change, for twice the louder deck's hold (past the house track's break
+-- just after HOUSE_STARTED), within UNTIL_ON_AIR_SECONDS
+local function untilAOnAir(rig: Rig)
+	local steady = MixConfig.Judge.HoldSeconds * 2
+	local calls, since = rig.louderCalls, rig.clock.now
+	local stop = rig.clock.now + UNTIL_ON_AIR_SECONDS
+	while rig.clock.now < stop and not (rig.louder == Deck.A and rig.clock.now - since >= steady) do
+		run(rig, OFF_PHASE)
+		if rig.louderCalls ~= calls then
+			calls, since = rig.louderCalls, rig.clock.now
+		end
+	end
+	expect(rig.louder == Deck.A, "deck A did not settle as the louder deck")
+end
+
+-- a solo DJ on, past the house track's break, so deck A is the louder one
 local function soloOnAir(): Rig
 	local rig = newRig()
 	lineOf(rig).join(DJ)
 	lineOf(rig).takeDecks(DJ)
 	run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
-	while rig.louder == nil do
-		run(rig, OFF_PHASE)
-	end
-	run(rig, LINE_TICK * 2) -- clear of the break's quiet tail
+	untilAOnAir(rig)
 	return rig
 end
 test(
@@ -644,9 +657,7 @@ test(
 local function pairOnAir(): Rig
 	local rig = withLine()
 	run(rig, MixConfig.Takeback.HandLeadSeconds + LINE_TICK)
-	while rig.louder == nil do
-		run(rig, OFF_PHASE)
-	end
+	untilAOnAir(rig)
 	lineOf(rig).setInHall(GUEST, true)
 	lineOf(rig).invite(DJ, GUEST)
 	lineOf(rig).accept(GUEST)
