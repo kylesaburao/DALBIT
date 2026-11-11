@@ -22,8 +22,7 @@ const CONTINUATION: char = '\\';
 
 /// What discovery reads.
 pub trait SuiteFiles {
-    /// A test file's text as `open(path, errors="replace").read()` gives it; an error stops the run, as Python's
-    /// traceback does.
+    /// A test file's text as `open(path, errors="replace").read()` gives it; an error stops the run.
     fn read(&self, path: &str) -> Result<String, Error>;
     /// Whether `path` exists (`os.path.exists`).
     fn exists(&self, path: &str) -> bool;

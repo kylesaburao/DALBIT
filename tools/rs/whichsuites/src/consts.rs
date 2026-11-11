@@ -1,5 +1,4 @@
-//! which_suites.py's named constants, under their Python names (and those it takes from run_suites.py and
-//! kit_source.py, named for their files).
+//! The tool's named constants (and those it shares with run_suites.py and kit_source.py, named for their files).
 
 /// Kit's source files, the entry module first (`KIT_MODULES`, kit_source.py).
 pub const KIT_MODULES: [&str; 2] = [

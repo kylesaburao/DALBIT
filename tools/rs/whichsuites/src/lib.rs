@@ -1,6 +1,72 @@
-//! `which_suites`: lists the offline suites to run for a diff. A whole rewrite of studio/gates/which_suites.py (with
-//! which_suites_kit.py and the parts of run_suites.py and kit_source.py it uses) at byte parity: the same arguments
-//! give the same stdout, stderr and exit code. The Python module docstrings are the spec.
+//! `which_suites`: lists the suites to run for a diff, so "the suites that read what changed" isn't guesswork. It's a
+//! suggestion that errs toward running more, never a gate; it reads text only, and runs no luau and no suite. Run it
+//! through its wrapper, which builds it from the checkout it is run in (tools/rs/README.md "whichsuites"):
+//!
+//! ```text
+//! tools/rs/bin/which_suites [<base-ref>]
+//! tools/rs/bin/which_suites --files a b c
+//! tools/rs/bin/which_suites --reach <suite>...
+//! ```
+//!
+//! The default base is the merge-base with origin/main, and uncommitted and untracked files count. The first line
+//! printed is a ready-to-paste run_suites.py line; then how many suites of the total, one short reason per suite, and
+//! the reminders the diff calls for (numerics, ECLIPSE's two proofs, the Rust tools' check). When a change can't be
+//! attributed it prints the plain run line, then "run the full suite" with the reason, then FULL_ONLY: the full run
+//! replaces the list, never runs on top of it (the user, 2026-11-09, docs/BUILDER.md "Heavy runs" item 2), so that
+//! answer names no suites, only how many read the change. When a Kit change narrows (below), the second line is the
+//! wider set with its own command.
+//!
+//! A suite is what run_suites.py's discovery finds ([`discover`]), and what it reads is, walked transitively:
+//! - its command's source arguments (luau_bundle's paths, `kit`, `ls:<dir>`, `git:<ref>:<path>`);
+//! - Luau requires: `require("./x")`, `require("../x")`, and any other form by its last name (`script.Parent.X`,
+//!   `shared:WaitForChild("X")`), looked up beside the file, then by file stem across the repo;
+//! - Python imports by stem, and repo paths in string literals and `os.path.join` calls;
+//! - sh scripts' named paths, their `VAR=` expansions, and words naming a `.luau` in a folder they name.
+//!
+//! Tiers, each included in the command: direct (the suite's command or test file is the changed file), closure (reads
+//! it transitively), kit-field (below), folder (a read this can't name: a glob, a name built at run time, a `cp -R`, so
+//! anything in that folder counts; those folders are listed but not walked).
+//!
+//! Kit, by field: [`kitmap`] maps a diff's Kit hunks to top-level blocks. A suite that takes Kit (the `kit` source,
+//! kit_source.py, a Kit file, or a folder holding one) is listed when its closure's text names a changed block: `.X` or
+//! a quoted "X" in Luau, the word X in Python and sh. A Python or sh file reads Kit by regex, so a changed key's name
+//! counts for it too, and such a reader needs no block name. Otherwise it is listed for every hunk when: a hunk reaches
+//! no block, its closure names no block at all, its Luau indexes Kit by a variable or iterates it, it reads a whole
+//! tree, or EVERY_KIT_FIELD names it. The Kit loader and the stubs' host don't count as naming fields.
+//!
+//! Kit, by key: when every changed Kit line is attributed to a key ([`kitmap`] says how, with what they derive), the
+//! run command's kit-field suites are only those whose closure's text names one of those keys, those in
+//! EVERY_KIT_FIELD, and the readers of a block holding a comment-only hunk. The set above follows on the line `wider,
+//! if the field is read generically`: a suite that iterates Kit or a table, or names only the block, reads the field by
+//! no name text can see. A hunk that can't be attributed makes the set above the run command, with no wider line. The
+//! ECLIPSE proofs' reminders use the set above either way.
+//!
+//! Shared test infrastructure (FULL_SUITE_FILES) means the full suite, and so does a changed code or data file no suite
+//! is found to read, since that can't be attributed. Other docs and assets say nothing. A changed file counts as read
+//! when any suite reads it at any tier, whatever tier that suite is listed at: a test fixture its suite requires is
+//! read when the suite's own test file changed too.
+//!
+//! The Rust tools under RUST_TOOLS_PREFIX are checked by RUST_CHECK (fmt, clippy, test), never by run_suites: a path
+//! there lists no suite and gives no full-suite reason, and a diff touching one prints a reminder to run RUST_CHECK.
+//!
+//! --only matches any name containing its argument, so a selected name inside another suite's name would run that one
+//! too; the output names any such extra.
+//!
+//! While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Heavy runs" item 3), the run line leaves out each pick
+//! whose --only would run a held suite or one that reaches a held suite (`suite_reach`: a suite whose closure reads
+//! another suite's own script reaches it; run_suites.py refuses by the same closure, which it asks for with
+//! `--reach`), with a LEFT_OUT line each; then the hold's line and the landing verdict ("Landing during a hold",
+//! `apply_hold`): VERDICT_WAITS when the diff touches a Kit file, Plan.luau, studio/context/ or studio/build/, show
+//! data (the folders SHOW_GENERATOR's GENERATED_SINKS names, and the manifests in NUMERICS_TOOLS) or a numerics input,
+//! or when the answer is the full suite and the hold holds a suite; else VERDICT_LANDS. The first line stays a ready
+//! run line. A hold file that can't be read is an error (exit UNREADABLE_EXIT).
+//!
+//! `--reach <suite>...` prints, for each named suite discovery finds, one line: its name, then each suite it reaches,
+//! sorted, tab-separated. It takes neither a base nor `--files`.
+//!
+//! Its output was byte-identical to the Python tool it replaced (studio/gates/which_suites.py) on the parity corpus;
+//! the [`py`] module keeps the CPython behaviour that output depends on. A change to what it selects is proved with
+//! [`parity`], which replays the corpus on a reference build and this one and lists every case whose output changed.
 //!
 //! - [`run`]: a whole run, from the command line to the printed lines;
 //! - [`cli`]: argparse's parse of the command line;
@@ -8,12 +74,12 @@
 //! - [`reads`] and [`suites`]: the transitive read walk and each suite's closure;
 //! - [`kitmap`] and [`kitreaders`]: Kit's changed blocks and fields, and the suites that read them;
 //! - [`report`] and [`numerics`]: the printed lines and the reminders;
-//! - [`hold`] and [`holdreport`]: the hold (hold.py) and which_suites under it;
+//! - [`hold`] and [`holdreport`]: the hold and which_suites under it;
 //! - [`discover`]: run_suites.py's suite discovery;
 //! - [`diffs`], [`git`] and [`disk`]: git and file access, kept out of the pure core;
 //! - [`py`]: the CPython runtime behaviour the output depends on;
-//! - [`parity`]: the parity harness against the Python tool;
-//! - [`consts`] and [`patterns`]: the Python's named constants and patterns.
+//! - [`parity`]: the replay of the parity corpus on two builds;
+//! - [`consts`] and [`patterns`]: the named constants and patterns.
 
 pub mod analyze;
 pub mod cli;

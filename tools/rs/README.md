@@ -49,7 +49,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int and str seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
 | `seoul-core` | none (library) | nothing: what every Seoul section crate shares: the archive (typed objects with their source lines, scene constants, lookups), `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from `datum` with its fingerprints, `Ctx`'s frame helpers, the `seoul_rows` row model element-local on the lattice with its writer, element ids and rows, page assembly in element-id order with the Elements table and the part ledger, the page decoder and element split, per-element compaction and the tolerance table |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
-| `whichsuites` | `which_suites`, `which_suites_parity` | `studio/gates/which_suites.py` (with `which_suites_kit.py` and the parts of `hold.py` it uses), at byte parity; the switch commit comes later: the suites to run for a diff, the same arguments, output and exit codes. `which_suites_parity` runs both on the parity cases at the current sha and compares them byte for byte, with times |
+| `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites.py` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects |
 
 ### common
 
@@ -308,36 +308,46 @@ return "# " .. #rows .. " rows\n" .. table.concat(rows, "\n", FROM, math.min(#ro
 ### whichsuites
 
 ```
-tools/rs/target/release/which_suites [<base-ref>]
-tools/rs/target/release/which_suites --files a b c
-tools/rs/target/release/which_suites_parity [--commits N] [--scratch DIR]
+tools/rs/bin/which_suites [<base-ref>]
+tools/rs/bin/which_suites --files a b c
+tools/rs/bin/which_suites --reach <suite>...
+tools/rs/target/release/which_suites_parity --reference <which_suites build> [--commits N] [--scratch DIR]
 ```
 
-`which_suites` is `studio/gates/which_suites.py` rewritten whole (its docstring is the spec, with
-`which_suites_kit.py`'s, `hold.py`'s and the parts of `run_suites.py` and `kit_source.py` it uses). Run it from anywhere
-in a checkout: it reads the repo of the current folder (`git rev-parse --show-toplevel`), where the Python reads the
-checkout holding its own file. It reads the hold file as `hold.py` does (`MOONLIGHT_HOLD_FILE` overrides the path) and,
-under a hold, leaves out the held and reaching picks and prints the hold's line and the landing verdict (`hold`,
-`holdreport`). `analyze` is the pure core, on a `Tree` whose texts, bytes and real paths come from a `Source` (the
-disk, or a test's fixture). The `py` module ports the CPython 3.9 behaviour the output depends on: `posixpath`,
-text-mode reads (universal newlines, UTF-8 with replacement), `str.splitlines` and `isspace`, `shlex`, argparse's parse
-and messages, `re`'s lookbehinds and wider `\s`, `json.loads` with its error messages, and the exception texts the tool
-prints (`repr` of an OSError or a UnicodeDecodeError, `str` of an OSError).
+`which_suites` lists the suites to run for a diff; its crate docs (`whichsuites/src/lib.rs`, with `kitmap`'s for Kit)
+are the spec. Every caller (`tools/land.sh`, `run_suites.py`'s hold check, the docs' commands) runs it through the
+wrapper `bin/which_suites`, which builds the crate of the checkout it is run in with
+`cargo build --release -q -p whichsuites` into one target folder shared by every worktree, the main checkout's
+`tools/rs/target` (found through `git rev-parse --git-common-dir`; `CARGO_TARGET_DIR` replaces it when set), then runs
+it with the caller's arguments. The binary reads the repo of the current folder (`git rev-parse --show-toplevel`), so
+the tool that reads a tree is the one built from that tree. Cargo uplifts every worktree's build to the same
+`release/which_suites`, so under a lock (`which_suites.lock` in the target folder) the wrapper hard-links the binary it
+just built to `which_suites-trees/<checkout path>/which_suites` and runs that link: another worktree's build can't
+swap the binary between the build and the run. A warm build is a no-op check, about 0.16 s; a cold one builds the
+crate and its dependencies (about 20 s).
 
-Known differences, all on paths no caller takes: a stop the Python shows as a traceback (a test file that can't be
-read, a manifest of the wrong shape, a hold file that isn't UTF-8) is one `which_suites: error: <reason>` line on stderr
-(exit 1, as Python's); Unicode letters outside `\w`'s shared core may class differently; the help text is laid out for
-78 columns.
+It reads the hold file as `hold.py` does (`MOONLIGHT_HOLD_FILE` overrides the path) and, under a hold, leaves out the
+held and reaching picks and prints the hold's line and the landing verdict (`hold`, `holdreport`; their one home).
+`--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: run_suites.py
+reads it to refuse a run that reaches a held suite. `analyze` is the pure core, on a `Tree` whose texts, bytes and real
+paths come from a `Source` (the disk, or a test's fixture). Its output was byte-identical to the Python tool it
+replaced on the parity corpus, and the `py` module keeps the CPython 3.9 behaviour that output is defined by:
+`posixpath`, text-mode reads (universal newlines, UTF-8 with replacement), `str.splitlines` and `isspace`, `shlex`,
+argparse's parse and messages, `re`'s lookbehinds and wider `\s`, `json.loads` with its error messages, and the
+exception texts the tool prints (`repr` of an OSError or a UnicodeDecodeError, `str` of an OSError). A stop (a test
+file that can't be read, a manifest of the wrong shape, a hold file that isn't UTF-8) is one
+`which_suites: error: <reason>` line on stderr, exit 1.
 
-`which_suites_parity` checks parity at the current sha: in a scratch worktree (removed after) it runs the Python and
-the binary (through a link named `which_suites.py`, so argparse's program name matches) on the base-ref forms, hand
-cases (Kit, Kit.Palette, tools/rs, docs and new-file edits made in the scratch tree and undone, and `--files` cases),
-argparse's forms, hold cases (a temp hold file holding a picked, a reached and an unpicked suite or none, both
-verdicts, and corrupt holds; `MOONLIGHT_HOLD_FILE` points at it for every case) and `--files` with each of the last 150
-code commits on `origin/main` (docs-only commits skipped). It
-prints `SAME` or `DIFF` per case, then the counts, the first difference and both tools' average and maximum times, and
-exits 0 only when every case is byte-identical. It takes a few seconds of Python per case: run it in the background
-with a log.
+`which_suites_parity` proves a change to what the tool selects: in a scratch worktree at the current sha (removed
+after) it runs a reference build (`--reference`, for example a copy of the binary built before the change) and the
+`which_suites` beside it, both through links named `which_suites`, on the base-ref forms, hand cases (Kit, Kit.Palette,
+tools/rs, docs and new-file edits made in the scratch tree and undone, and `--files` cases), argparse's forms, hold
+cases (a temp hold file holding a picked, a reached and an unpicked suite or none, both verdicts, and corrupt holds;
+`MOONLIGHT_HOLD_FILE` points at it for every case) and `--files` with each of the last 150 code commits on
+`origin/main` (docs-only commits skipped). It prints `SAME` per identical case, and `DIFF` with the first difference
+and the stdout lines only one build printed (`- ` the reference's, `+ ` the new build's), then the counts, the first
+difference and both builds' average and maximum times, and exits 0 only when every case is byte-identical. Run it in
+the background with a log.
 
 ## Installed binaries
 

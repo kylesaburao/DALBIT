@@ -10,12 +10,12 @@
 #      default.project.json change, a folder that vanishes (docs/ops/rojo.md "Rojo quirks"), or deletes and adds in one
 #      folder (named, so the director runs the Source-size check after); --director (only the director, after clearing
 #      the range itself) prints those reasons as "director cleared: <reason>" and continues;
-#   3. the suites studio/gates/which_suites.py lists for the range, through run_suites.py and its machine lock, the
+#   3. the suites tools/rs/bin/which_suites lists for the range, through run_suites.py and its machine lock, the
 #      gate's own suite left out because step 4 runs the gate; then tools/rs/check.sh (fmt, clippy, test) when the range
 #      touches tools/rs/, which no suite checks. While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Landing
-#      during a hold") its line prints before step 3; when which_suites.py's verdict is that the branch lands after the
+#      during a hold") its line prints before step 3; when which_suites' verdict is that the branch lands after the
 #      clear, it prints the verdict and stops with `STOPPED at step 3: hold: <held suites> (<setter>, <reason>)`;
-#      otherwise the listed suites run without the held ones (which_suites.py leaves them out), and the summary's
+#      otherwise the listed suites run without the held ones (which_suites leaves them out), and the summary's
 #      suites line says so;
 #   4. the code-quality gate, once, as docs/ops/rules.md gives it;
 #   5. git push origin <branch>:main, a fast-forward or nothing (never forced); --dry-run stops before it. If main moved
@@ -26,7 +26,7 @@
 #      the landed sha, its TSV in the logs dir), which prints its TSV and the compare command for the place side.
 # Logs go to a new temp dir, named in each stop line. Never run in the main checkout or a served test-place checkout.
 # A stop takes the whole tree (docs/BUILDER.md "Heavy runs" item 4): each long child (git fetch, rebase and push,
-# which_suites.py, run_suites.py, check.sh, the gate) runs through child(), as the leader of a process group of its own
+# which_suites, run_suites.py, check.sh, the gate) runs through child(), as the leader of a process group of its own
 # (NEW_GROUP), in the background while land.sh waits on it, so a trap runs at once. On TERM or INT, land.sh sends
 # SIGTERM to each running child's group, SIGKILL to the groups still alive after STOP_GRACE_S (longer than
 # run_suites.py's STOP_GRACE_S, so its own stop ends its suites first), prints `STOPPED by signal SIG<name>` and exits
@@ -37,7 +37,7 @@ zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
 
 GATE=(python3 studio/gates/tests/code_quality_test.py)
 GATE_SUITE=gates/tests/code_quality_test.py
-WHICH=(python3 studio/gates/which_suites.py)
+WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
 RUN_LINE="python3 studio/gates/run_suites.py"
 NO_SUITES="no suites to run"
 FULL_REASON="run the full suite: "
@@ -59,8 +59,8 @@ SIZES=msizes                              # the Source-size check, on PATH (tool
 SIZES_TSV=sizes.tsv                       # its disk TSV in the logs dir
 HOLD_READER=(python3 studio/gates/hold.py)  # prints the hold's line, or nothing; exits nonzero when it can't read it
 HOLD_SUMMARY_FLAG=--summary                 # hold.py's SUMMARY_FLAG: `<held suites> (<setter>, <reason>)`
-HOLD_WAITS="hold verdict: lands after the clear: "  # hold.py's VERDICT_WAITS, before its reason
-HOLD_LEFT_OUT="hold: left out "                     # hold.py's LEFT_OUT, before the pick's name
+HOLD_WAITS="hold verdict: lands after the clear: "  # which_suites' VERDICT_WAITS (its hold.rs), before the reason
+HOLD_LEFT_OUT="hold: left out "                     # which_suites' LEFT_OUT, before the pick's name
 NEW_GROUP=(python3 -c 'import os, sys; os.setpgid(0, 0); os.execvp(sys.argv[1], sys.argv[1:])')  # runs its arguments as a group's leader
 STOP_GRACE_S=10       # a child's group's time to end on SIGTERM before it gets SIGKILL
 STOP_POLL_S=0.2       # how often a stop checks whether the children's groups have ended
@@ -161,11 +161,11 @@ director_reasons() {  # what base..head holds that docs/DIRECTOR.md "Several dir
   return 0
 }
 
-suite_plan() {  # which_suites.py's output -> `RUN <run_suites command>`, `NONE <why>` or `BAD <its first line>`
+suite_plan() {  # which_suites' output -> `RUN <run_suites command>`, `NONE <why>` or `BAD <its first line>`
   local out=$1
   local first=$(head -1 $out)
   if [[ $first == $NO_SUITES ]]; then
-    print -r -- "NONE which_suites.py: $NO_SUITES"
+    print -r -- "NONE which_suites: $NO_SUITES"
   elif grep -q "^$FULL_REASON" $out; then
     print -r -- "RUN $RUN_LINE --skip $GATE_SUITE"  # the full suite; step 4 runs the gate
   elif [[ $first == $RUN_LINE* ]]; then
@@ -177,7 +177,7 @@ suite_plan() {  # which_suites.py's output -> `RUN <run_suites command>`, `NONE 
     if (( $#only )); then
       print -r -- "RUN $RUN_LINE $only"
     else
-      print -r -- "NONE which_suites.py listed only the gate, which step 4 runs"
+      print -r -- "NONE which_suites listed only the gate, which step 4 runs"
     fi
   else
     print -r -- "BAD $first"
@@ -204,16 +204,16 @@ rust_check() {  # step 3's Rust half: $RUST_CHECK when $UPSTREAM..HEAD touches $
   return 0
 }
 
-listed_suites() {  # run what which_suites.py lists for $UPSTREAM..HEAD; sets the caller's suites_line
+listed_suites() {  # run what which_suites lists for $UPSTREAM..HEAD; sets the caller's suites_line
   local logs=$1 plan rc done_line kind hold_note
   local -a run
-  child ${WHICH[@]} $UPSTREAM > $logs/which.txt 2>&1 || { stop 3 "which_suites.py failed ($logs/which.txt)"; return 1 }
+  child ${WHICH[@]} $UPSTREAM > $logs/which.txt 2>&1 || { stop 3 "which_suites failed ($logs/which.txt)"; return 1 }
   hold_step $logs/which.txt || return 1
   plan=$(suite_plan $logs/which.txt)
   case $plan in
     RUN\ *) run=(${(z)plan#RUN }) ;;
     NONE\ *) suites_line="suites: none (${plan#NONE })$hold_note"; return 0 ;;
-    *) stop 3 "which_suites.py printed an unexpected first line: ${plan#BAD }"; return 1 ;;
+    *) stop 3 "which_suites printed an unexpected first line: ${plan#BAD }"; return 1 ;;
   esac
   child ${run[@]} > $logs/suites.log 2>&1
   rc=$?
@@ -223,12 +223,12 @@ listed_suites() {  # run what which_suites.py lists for $UPSTREAM..HEAD; sets th
     stop 3 "suites failed: ${done_line:-no DONE line, exit $rc} ($logs/suites.log)"
     return 1
   fi
-  kind="listed by which_suites.py"
-  [[ ${run[(Ie)--skip]} != 0 ]] && kind="the full suite (which_suites.py: ${$(grep "^$FULL_REASON" $logs/which.txt)#$FULL_REASON})"
+  kind="listed by which_suites"
+  [[ ${run[(Ie)--skip]} != 0 ]] && kind="the full suite (which_suites: ${$(grep "^$FULL_REASON" $logs/which.txt)#$FULL_REASON})"
   suites_line="suites: ${done_line#DONE } ($kind)$hold_note"
 }
 
-hold_step() {  # under a hold, which_suites.py's output $1 -> a stop when its verdict waits, else the caller's hold_note
+hold_step() {  # under a hold, which_suites' output $1 -> a stop when its verdict waits, else the caller's hold_note
   local out=$1 waits
   local -a left
   hold_note=""
@@ -269,7 +269,7 @@ land() {
     [[ ${top:A} == ${served:A} ]] && { stop 0 "this is the served checkout $served; land from your own worktree"; return 1 }
   done
   [[ $(git symbolic-ref --short -q HEAD) == $branch ]] || { stop 0 "check out $branch in this worktree first (HEAD is $(git symbolic-ref --short -q HEAD || git rev-parse --short HEAD))"; return 1 }
-  [[ -z $(git status --porcelain) ]] || { stop 0 "uncommitted or untracked files in $top: commit or remove them (which_suites.py counts them)"; return 1 }
+  [[ -z $(git status --porcelain) ]] || { stop 0 "uncommitted or untracked files in $top: commit or remove them (which_suites counts them)"; return 1 }
   local logs=$(mktemp -d -t moonlight-land)
 
   # 1. fetch and rebase
@@ -320,7 +320,7 @@ land() {
     until child git push -q origin "$branch:main" > $logs/push.log 2>&1; do
       # main moved during the suites and gate. When the new main commits change only docs/ .md files, nothing the suites or
       # the gate read changed: rebase and retry. When they change other files but none of this branch's, rebase and rerun
-      # step 3 (which_suites.py on the rebased range also lists main's new suites that read this branch's files), then
+      # step 3 (which_suites on the rebased range also lists main's new suites that read this branch's files), then
       # retry; the gate charges each file only its own diagnostics, so disjoint files keep their result. A shared file
       # (the gate's baseline included) reruns the whole landing.
       (( ++tries > PUSH_RETRIES )) && { stop 5 "push rejected $tries times ($logs/push.log); rerun tools/land.sh $branch"; return 1 }

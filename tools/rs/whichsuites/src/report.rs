@@ -1,4 +1,4 @@
-//! The printed lines (which_suites.py `report_lines`, `full_lines`, `numerics_lines`, `proof_lines` and
+//! The printed lines (`report_lines`, `full_lines`, `numerics_lines`, `proof_lines` and
 //! `rust_lines`), from an [`Analysis`] and the tree.
 
 use std::collections::BTreeSet;

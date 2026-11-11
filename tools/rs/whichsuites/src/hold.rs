@@ -1,6 +1,7 @@
-//! The hold (studio/gates/hold.py, whose docstring is the spec): the machine-wide file that holds suites while a
-//! delivery's regeneration runs alone, and the parts which_suites uses: reading it, which picks it leaves out, the
-//! landing blockers and the verdict. Pure but for [`hold_path`]: the file's bytes are passed in.
+//! The hold: the machine-wide file that holds suites while a delivery's regeneration runs alone (studio/gates/hold.py's
+//! docstring is the file's spec), read as hold.py reads it; and which_suites under it: which picks it leaves out, the
+//! landing blockers and the verdict, whose one home this is. Pure but for [`hold_path`]: the file's bytes are passed
+//! in.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -145,7 +146,7 @@ pub fn parse_hold(data: &Value) -> Result<Hold, String> {
 pub enum HoldError {
     /// `HoldError`: the line which_suites prints (`UNREADABLE`) before exiting UNREADABLE_EXIT.
     Unreadable(String),
-    /// The file isn't UTF-8: Python's read raises past `read_hold`, a traceback.
+    /// The file isn't UTF-8: a `which_suites: error:` line (exit 1).
     NotUtf8,
 }
 
@@ -299,6 +300,49 @@ mod tests {
         assert_eq!(
             read_hold("/h", Err(io::Error::from_raw_os_error(21))),
             unreadable("[Errno 21] Is a directory: '/h'")
+        );
+    }
+
+    fn strings(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn landing_blockers_block_named_files_and_folders_only() {
+        let changed = strings(&["blocked/X.luau", "free/Y.luau", "show/data.luau", "data/in.csv"]);
+        let blocked = landing_blockers(
+            &changed.into_iter().collect(),
+            &strings(&["data/in.csv"]).into_iter().collect(),
+            &strings(&["blocked/", "show/"]),
+        );
+        assert_eq!(blocked, strings(&["blocked/X.luau", "data/in.csv", "show/data.luau"]));
+    }
+
+    #[test]
+    fn left_out_names_picks_reaching_a_held_suite_and_keeps_the_rest() {
+        let hold = Hold {
+            suites: strings(&["a/tests/held.py"]),
+            user: String::new(),
+            place: String::new(),
+            reason: String::new(),
+            since: String::new(),
+            regen: None,
+        };
+        let names = strings(&["a/tests/held.py", "b/tests/reaches.py", "c/tests/free.py"]);
+        let reach = BTreeMap::from([
+            (
+                "b/tests/reaches.py".to_owned(),
+                BTreeSet::from(["a/tests/held.py".to_owned()]),
+            ),
+            ("c/tests/free.py".to_owned(), BTreeSet::new()),
+        ]);
+        let out = left_out(&hold, &strings(&["reaches", "c/tests/free.py"]), &names, &reach);
+        assert_eq!(
+            out,
+            [(
+                "reaches".to_owned(),
+                format!("{LEFT_OUT}reaches: b/tests/reaches.py reaches held a/tests/held.py")
+            )]
         );
     }
 

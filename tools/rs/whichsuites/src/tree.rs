@@ -1,4 +1,4 @@
-//! The files the analysis reads (which_suites.py `Tree`): the repo-relative paths, their folders and stems, and each
+//! The files the analysis reads (`Tree`): the repo-relative paths, their folders and stems, and each
 //! file's text and real path through a [`Source`], so the analysis is pure and a test drives it with a fixture.
 
 use std::cell::RefCell;

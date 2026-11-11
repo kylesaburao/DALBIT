@@ -1,7 +1,8 @@
-//! The parity harness (brief 62 rules 2 and 3): runs studio/gates/which_suites.py and the `which_suites` binary on
-//! the same cases in one scratch worktree at the current sha, and compares stdout, stderr and the exit code byte for
-//! byte, timing each run. The binary runs through a link named like the Python script, so argparse's program name
-//! (argv[0]'s basename) matches too.
+//! The parity harness (brief 62 rules 2 and 3): runs a reference build of `which_suites` and this one on the same
+//! cases in one scratch worktree at the current sha, and compares stdout, stderr and the exit code byte for byte,
+//! timing each run. A narrowing is proved with it: every case whose output changed is listed with the stdout lines
+//! only one build printed. Both run through links named `which_suites`, so argparse's program name (`argv[0]`'s
+//! basename) is the same.
 
 pub mod cases;
 pub mod compare;
@@ -18,12 +19,14 @@ use crate::git::Git;
 use crate::hold::HOLD_FILE_ENV;
 use crate::py::text::splitlines;
 use cases::{Case, Edit, HoldFile, commit_case, docs_only, edit_cases, fixed_cases};
-use compare::{Outcome, Timing, first_difference};
+use compare::{Outcome, Timing, changed_lines, first_difference};
 
-/// The Python tool, from a worktree's root.
-pub const PYTHON_TOOL: &str = "studio/gates/which_suites.py";
-/// The Python interpreter.
-const PYTHON: &str = "python3";
+/// The name both builds run under.
+pub const TOOL_NAME: &str = "which_suites";
+/// The link folders' names under the scratch folder's `bin`.
+const REFERENCE_DIR: &str = "reference";
+/// This build's link folder.
+const CURRENT_DIR: &str = "current";
 /// The upstream branch whose history gives the commit cases.
 const UPSTREAM: &str = "origin/main";
 /// How far back the commit cases look (`git log -n`).
@@ -35,9 +38,11 @@ pub const COMMIT_CASES: usize = 150;
 pub struct Config {
     /// The repo to take the sha and history from.
     pub repo: PathBuf,
-    /// The `which_suites` binary.
-    pub rust_bin: PathBuf,
-    /// Where the scratch worktree and the binary's link go (made and removed by the harness).
+    /// The reference build of `which_suites`.
+    pub reference: PathBuf,
+    /// This build of `which_suites`.
+    pub current: PathBuf,
+    /// Where the scratch worktree and the builds' links go (made and removed by the harness).
     pub scratch: PathBuf,
     /// How many commit cases.
     pub commits: usize,
@@ -49,10 +54,12 @@ pub struct CaseResult {
     pub name: String,
     /// The first difference, or None when byte-identical.
     pub difference: Option<String>,
-    /// The Python's run time in seconds.
-    pub python_s: f64,
-    /// The Rust's run time in seconds.
-    pub rust_s: f64,
+    /// The stdout lines only one build printed (`- ` the reference's, `+ ` this build's), when they differ.
+    pub changed_lines: Vec<String>,
+    /// The reference's run time in seconds.
+    pub reference_s: f64,
+    /// This build's run time in seconds.
+    pub current_s: f64,
 }
 
 /// The hold file every case's runs read, beside the scratch worktree so it is never an untracked file in it.
@@ -179,22 +186,52 @@ fn clear_hold(hold: &Path, file: Option<&HoldFile>) -> Result<(), Error> {
     }
 }
 
-/// Runs one case on both tools.
-fn run_case(case: &Case, scratch: &Path, link: &Path, hold: &Path) -> Result<CaseResult, Error> {
+/// The two builds' links.
+struct Links {
+    reference: PathBuf,
+    current: PathBuf,
+}
+
+impl Links {
+    /// Links `config`'s builds under `scratch/bin`, each named TOOL_NAME.
+    fn make(config: &Config) -> Result<Self, Error> {
+        let bin = config.scratch.join("bin");
+        let link = |dir: &str, target: &Path| -> Result<PathBuf, Error> {
+            let folder = bin.join(dir);
+            fs::create_dir_all(&folder).map_err(io_error(&folder))?;
+            let path = folder.join(TOOL_NAME);
+            std::os::unix::fs::symlink(target, &path).map_err(io_error(&path))?;
+            Ok(path)
+        };
+        Ok(Self {
+            reference: link(REFERENCE_DIR, &config.reference)?,
+            current: link(CURRENT_DIR, &config.current)?,
+        })
+    }
+
+    fn remove(&self) -> Result<(), Error> {
+        for path in [&self.reference, &self.current] {
+            fs::remove_file(path).map_err(io_error(path))?;
+        }
+        Ok(())
+    }
+}
+
+/// Runs one case on both builds.
+fn run_case(case: &Case, scratch: &Path, links: &Links, hold: &Path) -> Result<CaseResult, Error> {
     let restore = apply(scratch, &case.edits)?;
     place_hold(hold, case.hold.as_ref())?;
-    let mut python_args = vec![PYTHON_TOOL.to_owned()];
-    python_args.extend(case.args.iter().cloned());
-    let python = timed(Path::new(PYTHON), &python_args, scratch, hold);
-    let rust = timed(link, &case.args, scratch, hold);
+    let reference = timed(&links.reference, &case.args, scratch, hold);
+    let current = timed(&links.current, &case.args, scratch, hold);
     clear_hold(hold, case.hold.as_ref())?;
     undo(restore)?;
-    let ((python, python_s), (rust, rust_s)) = (python?, rust?);
+    let ((reference, reference_s), (current, current_s)) = (reference?, current?);
     Ok(CaseResult {
         name: case.name.clone(),
-        difference: first_difference(&python, &rust),
-        python_s,
-        rust_s,
+        difference: first_difference(&reference, &current),
+        changed_lines: changed_lines(&reference.stdout, &current.stdout),
+        reference_s,
+        current_s,
     })
 }
 
@@ -203,16 +240,7 @@ pub fn run(config: &Config, out: &mut dyn Write) -> Result<Vec<CaseResult>, Erro
     let git = Git::new(&config.repo);
     let sha = crate::py::text::strip(&git.checked(&["rev-parse", "HEAD"])?).to_owned();
     let worktree = config.scratch.join("wt");
-    let link_dir = config.scratch.join("bin");
-    fs::create_dir_all(&link_dir).map_err(|source| Error::Io {
-        what: link_dir.display().to_string(),
-        source,
-    })?;
-    let link = link_dir.join(Path::new(PYTHON_TOOL).file_name().unwrap_or_default());
-    std::os::unix::fs::symlink(&config.rust_bin, &link).map_err(|source| Error::Io {
-        what: link.display().to_string(),
-        source,
-    })?;
+    let links = Links::make(config)?;
     let hold = config.scratch.join(HOLD_NAME);
     git.checked(&["worktree", "add", "--detach", &worktree.to_string_lossy(), &sha])?;
     let results = all_cases(&git, &worktree, config.commits).and_then(|cases| {
@@ -223,24 +251,24 @@ pub fn run(config: &Config, out: &mut dyn Write) -> Result<Vec<CaseResult>, Erro
         writeln!(out, "sha {sha}, {} cases", cases.len()).map_err(io)?;
         let mut results = Vec::new();
         for case in &cases {
-            let result = run_case(case, &worktree, &link, &hold)?;
+            let result = run_case(case, &worktree, &links, &hold)?;
             let line = match &result.difference {
                 None => format!(
-                    "SAME {} (python {:.2}s, rust {:.2}s)",
-                    result.name, result.python_s, result.rust_s
+                    "SAME {} (reference {:.2}s, current {:.2}s)",
+                    result.name, result.reference_s, result.current_s
                 ),
                 Some(diff) => format!("DIFF {}: {diff}", result.name),
             };
             writeln!(out, "{line}").map_err(io)?;
+            for changed in &result.changed_lines {
+                writeln!(out, "  {changed}").map_err(io)?;
+            }
             results.push(result);
         }
         Ok(results)
     });
     let removed = git.checked(&["worktree", "remove", "--force", &worktree.to_string_lossy()]);
-    fs::remove_file(&link).map_err(|source| Error::Io {
-        what: link.display().to_string(),
-        source,
-    })?;
+    links.remove()?;
     let results = results?;
     removed?;
     let timing = Timing::of(&results);

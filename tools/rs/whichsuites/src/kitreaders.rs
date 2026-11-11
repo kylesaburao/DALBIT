@@ -1,5 +1,5 @@
 //! Which Kit block names each file's text gives, and why a Kit-taking suite is listed for a Kit change
-//! (which_suites.py `KitReaders`, `kit_hit` and `field_hit`).
+//! (`KitReaders`, `kit_hit` and `field_hit`).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;

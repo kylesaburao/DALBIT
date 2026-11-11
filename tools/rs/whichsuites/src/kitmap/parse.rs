@@ -1,5 +1,5 @@
-//! Kit's text as top-level statements, and the per-line questions the change mapping asks of them (which_suites_kit.py
-//! from `code_of` to `_changed_key`).
+//! Kit's text as top-level statements, and the per-line questions the change mapping asks of them (from
+//! `code_of` to `changed_key`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -7,7 +7,7 @@ use crate::patterns::Patterns;
 use crate::py::re::{findall1, group, sub};
 use crate::py::text::strip;
 
-/// The words and characters that close a statement at column 0 (`COLUMN_ZERO_CLOSERS`, which_suites_kit.py).
+/// The words and characters that close a statement at column 0 (`COLUMN_ZERO_CLOSERS`).
 const COLUMN_ZERO_CLOSERS: [&str; 7] = ["}", "end", ")", "]", "else", "elseif", "until"];
 /// A Luau comment's start (`COMMENT`).
 pub const COMMENT: &str = "--";

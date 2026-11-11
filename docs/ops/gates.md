@@ -33,7 +33,7 @@ suite's script, is a Studio script, or is a tool run by hand (`eclipse_proofs.sh
 and its two dumps, whose header reads `Usage:` or `Run by:` first). It prints `PASS <name> (<last line>)` or
 `FAIL <name>` with the tail of the output, then `DONE <n> passed, <m> failed`,
 and exits nonzero on a failure. `--list` names the suites; `--only` and
-`--skip` pick them by name or part of it; `python3 studio/gates/which_suites.py
+`--skip` pick them by name or part of it; `tools/rs/bin/which_suites
 [<base-ref>]` lists the suites a diff's files and Kit fields reach, as a ready
 `--only` line, with a wider line for suites that may read a changed Kit key
 generically. A suite that fails on main for a
@@ -58,7 +58,7 @@ The gate run as a suite counts the slot its parent holds for it as its first wor
 (holders, waiters, a killed holder) on a small temporary pool in seconds. A full run (no `--only`) also takes a machine-wide exclusive lock,
 `/private/tmp/moonlight-full-suite.lock.fullsuite`, before any suite starts, so only one full suite runs on the
 machine at a time (the user, 2026-11-09); a second prints `waiting for the full-suite lock ...` naming the holder.
-`--only` runs and the standalone gate don't take it. When `which_suites.py` says to run the full suite, it prints
+`--only` runs and the standalone gate don't take it. When `which_suites` says to run the full suite, it prints
 only the full run line and `FULL_ONLY`: the full run replaces the listed suites, never runs on top of them.
 
 Bundled suites and numerics generation run `luau -O2 --codegen`; `studio/gates/luau_bundle.py` owns those flags and its

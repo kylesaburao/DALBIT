@@ -1,4 +1,4 @@
-//! The git calls, as the Python makes them: the same argv in the repo's folder, stdout read in text mode (UTF-8 with
+//! The git calls: the same argv in the repo's folder, stdout read in text mode (UTF-8 with
 //! replacement, universal newlines), stderr captured and dropped, and the exit status reported, not raised.
 
 use std::path::{Path, PathBuf};
@@ -31,7 +31,7 @@ impl Git {
         }
     }
 
-    /// Runs `git <args>` in the repo (which_suites.py `git`).
+    /// Runs `git <args>` in the repo.
     pub fn run(&self, args: &[&str]) -> Result<GitOutput, Error> {
         let output = Command::new(GIT)
             .args(args)

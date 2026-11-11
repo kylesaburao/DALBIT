@@ -5,9 +5,9 @@ use super::cases::{Case, HoldFile};
 use crate::consts::{KIT_ENTRY, RUN_LINE};
 
 /// A suite `--files` of its own test file picks directly.
-const PICKED: &str = "gates/tests/which_suites_test.py";
+const PICKED: &str = "gates/tests/hold_test.py";
 /// The test file that picks it.
-const PICKED_FILE: &str = "studio/gates/tests/which_suites_test.py";
+const PICKED_FILE: &str = "studio/gates/tests/hold_test.py";
 /// A suite many Kit readers reach: their closures read its script (studio/npc/tests/kit.luau).
 const REACHED: &str = "npc/tests/kit.luau";
 /// A suite that reaches it, by its own test file.

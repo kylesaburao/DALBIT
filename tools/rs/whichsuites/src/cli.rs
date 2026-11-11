@@ -1,6 +1,7 @@
-//! The command line, as CPython 3.9's argparse parses which_suites.py's: an optional positional `base` and
-//! `--files PATH [PATH ...]`, with argparse's abbreviations, `--`, `=` values, help text and error lines. The program
-//! name is the basename of argv[0], as argparse takes it, and the help is laid out for its default 78 columns.
+//! The command line, parsed as CPython 3.9's argparse parses it: an optional positional `base`,
+//! `--files PATH [PATH ...]` and `--reach NAME [NAME ...]` (which takes neither of the others), with argparse's
+//! abbreviations, `--`, `=` values, help text and error lines. The program name is the basename of `argv[0]`, as
+//! argparse takes it, and the help is laid out for its default 78 columns.
 
 use crate::py::errors::str_repr;
 use crate::py::path::basename;
@@ -11,12 +12,18 @@ const HELP_SHORT: &str = "-h";
 const HELP_LONG: &str = "--help";
 /// The files option.
 const FILES: &str = "--files";
+/// The reach option.
+const REACH: &str = "--reach";
+/// The positional's name in errors.
+const BASE_NAME: &str = "base";
 /// The end of options.
 const END_OF_OPTIONS: &str = "--";
 /// The option prefix.
 const PREFIX: char = '-';
 /// The separator of an option's explicit value.
 const EQUALS: char = '=';
+/// The column the help's descriptions start at.
+const HELP_COLUMN: usize = 24;
 /// argparse's name for the help action in errors.
 const HELP_NAME: &str = "-h/--help";
 
@@ -38,6 +45,8 @@ pub struct Args {
     pub base: Option<String>,
     /// The paths to take instead of a diff.
     pub files: Option<Vec<String>>,
+    /// The suites whose reach to print instead of a run line.
+    pub reach: Option<Vec<String>>,
 }
 
 /// The program's name as argparse takes it: argv[0]'s basename.
@@ -45,18 +54,24 @@ pub fn prog(argv0: &str) -> String {
     basename(argv0).to_owned()
 }
 
-/// The usage line.
+/// The usage lines, wrapped before `[base]` as argparse wraps them.
 pub fn usage(prog: &str) -> String {
-    format!("usage: {prog} [-h] [--files PATH [PATH ...]] [base]\n")
+    let indent = " ".repeat(prog.chars().count() + "usage:  ".len());
+    format!("usage: {prog} [-h] [--files PATH [PATH ...]] [--reach NAME [NAME ...]]\n{indent}[base]\n")
 }
 
 /// The help text.
 pub fn help(prog: &str) -> String {
+    let column = " ".repeat(HELP_COLUMN);
     format!(
-        "{}\nList the suites to run for a diff (see the module docstring).\n\npositional arguments:\n  base                  \
-         base ref (default: the merge-base with origin/main)\n\noptional arguments:\n  -h, --help            show this \
-         help message and exit\n  --files PATH [PATH ...]\n                        take these paths instead of a diff\n",
-        usage(prog)
+        "{usage}\nList the suites to run for a diff (see tools/rs/README.md).\n\npositional arguments:\n  \
+         base{pad}base ref (default: the merge-base with origin/main)\n\noptional arguments:\n  -h, \
+         --help{pad_help}show this help message and exit\n  --files PATH [PATH ...]\n{column}take these paths \
+         instead of a diff\n  --reach NAME [NAME ...]\n{column}print each named suite and the suites its \
+         closure\n{column}reaches, tab-separated, one line each\n",
+        usage = usage(prog),
+        pad = " ".repeat(HELP_COLUMN - "  base".len()),
+        pad_help = " ".repeat(HELP_COLUMN - "  -h, --help".len()),
     )
 }
 
@@ -70,6 +85,7 @@ pub fn error_text(prog: &str, message: &str) -> String {
 enum Opt {
     Help,
     Files,
+    Reach,
     Unknown,
 }
 
@@ -89,6 +105,7 @@ fn exact(arg: &str) -> Option<Opt> {
     match arg {
         HELP_SHORT | HELP_LONG => Some(Opt::Help),
         FILES => Some(Opt::Files),
+        REACH => Some(Opt::Reach),
         _ => None,
     }
 }
@@ -140,9 +157,14 @@ fn classify(arg: &str) -> Class {
     }
 }
 
-/// `_get_option_tuples`: the one option `arg` abbreviates (neither of ours abbreviates the other, so never several).
+/// `_get_option_tuples`: the one option `arg` abbreviates (no two of ours share a first letter, so never several).
 fn prefix_match(arg: &str) -> Option<Class> {
-    let names = [(HELP_SHORT, Opt::Help), (HELP_LONG, Opt::Help), (FILES, Opt::Files)];
+    let names = [
+        (HELP_SHORT, Opt::Help),
+        (HELP_LONG, Opt::Help),
+        (FILES, Opt::Files),
+        (REACH, Opt::Reach),
+    ];
     if arg.starts_with(END_OF_OPTIONS) {
         let (prefix, explicit) = match arg.split_once(EQUALS) {
             Some((prefix, value)) => (prefix, Some(value.to_owned())),
@@ -259,25 +281,50 @@ impl Parse<'_> {
                     str_repr(rest)
                 )))
             }
-            (Opt::Files, Some(value)) => {
-                self.parsed.files = Some(vec![value]);
+            (Opt::Files | Opt::Reach, Some(value)) => {
+                *self.list(opt) = Some(vec![value]);
                 Ok(start + 1)
             }
-            (Opt::Files, None) => {
+            (Opt::Files | Opt::Reach, None) => {
                 let count = self.classes[start + 1..]
                     .iter()
                     .take_while(|c| **c == Class::Positional)
                     .count();
                 if count == 0 {
+                    let name = if opt == Opt::Reach { REACH } else { FILES };
                     return Err(Action::Error(format!(
-                        "argument {FILES}: expected at least one argument"
+                        "argument {name}: expected at least one argument"
                     )));
                 }
-                self.parsed.files = Some(self.args[start + 1..start + 1 + count].to_vec());
+                *self.list(opt) = Some(self.args[start + 1..start + 1 + count].to_vec());
                 Ok(start + 1 + count)
             }
         }
     }
+
+    /// The list a `nargs="+"` option fills.
+    fn list(&mut self, opt: Opt) -> &mut Option<Vec<String>> {
+        if opt == Opt::Reach {
+            &mut self.parsed.reach
+        } else {
+            &mut self.parsed.files
+        }
+    }
+}
+
+/// argparse's error for `--reach` beside another argument (a mutually exclusive group's message), or None.
+fn exclusive(parsed: &Args) -> Option<Action> {
+    parsed.reach.as_ref()?;
+    let other = if parsed.files.is_some() {
+        FILES
+    } else if parsed.base.is_some() {
+        BASE_NAME
+    } else {
+        return None;
+    };
+    Some(Action::Error(format!(
+        "argument {REACH}: not allowed with argument {other}"
+    )))
 }
 
 /// Parses the arguments after argv[0].
@@ -313,7 +360,7 @@ pub fn parse(args: &[String]) -> Action {
     if !state.extras.is_empty() {
         return Action::Error(format!("unrecognized arguments: {}", state.extras.join(" ")));
     }
-    Action::Run(state.parsed)
+    exclusive(&state.parsed).unwrap_or(Action::Run(state.parsed))
 }
 
 #[cfg(test)]
@@ -324,11 +371,41 @@ mod tests {
         parse(&args.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>())
     }
 
+    fn owned(list: Option<&[&str]>) -> Option<Vec<String>> {
+        list.map(|f| f.iter().map(|s| (*s).to_owned()).collect())
+    }
+
     fn ok(base: Option<&str>, files: Option<&[&str]>) -> Action {
         Action::Run(Args {
             base: base.map(str::to_owned),
-            files: files.map(|f| f.iter().map(|s| (*s).to_owned()).collect()),
+            files: owned(files),
+            reach: None,
         })
+    }
+
+    #[test]
+    fn reach_takes_names_and_nothing_else() {
+        let reach = |names: &[&str]| {
+            Action::Run(Args {
+                reach: owned(Some(names)),
+                ..Args::default()
+            })
+        };
+        assert_eq!(run(&["--reach", "a", "b"]), reach(&["a", "b"]));
+        assert_eq!(run(&["--r", "a"]), reach(&["a"]));
+        assert_eq!(run(&["--reach=a"]), reach(&["a"]));
+        assert_eq!(
+            run(&["--reach"]),
+            Action::Error("argument --reach: expected at least one argument".to_owned())
+        );
+        assert_eq!(
+            run(&["--reach", "a", "--files", "b"]),
+            Action::Error("argument --reach: not allowed with argument --files".to_owned())
+        );
+        assert_eq!(
+            run(&["HEAD", "--reach", "a"]),
+            Action::Error("argument --reach: not allowed with argument base".to_owned())
+        );
     }
 
     /// Outcomes from CPython 3.9's argparse on the same parser.

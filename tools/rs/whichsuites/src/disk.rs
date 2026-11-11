@@ -1,5 +1,5 @@
 //! The disk as a [`Source`]: file texts under the repo's root (`Tree.text`) and real paths through symlinks
-//! (`Tree.real`), and the raw bytes behind the strict reads the Python makes with `open(..., encoding="utf-8")`.
+//! (`Tree.real`), and the raw bytes behind the strict reads made as `open(..., encoding="utf-8")`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

@@ -1,4 +1,4 @@
-//! A suite's roots from its command, and its closure (which_suites.py `build_suite` and `takes_kit`).
+//! A suite's roots from its command, and its closure (`build_suite` and `takes_kit`).
 
 use std::collections::BTreeSet;
 

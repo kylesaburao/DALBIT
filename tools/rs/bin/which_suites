@@ -1,0 +1,30 @@
+#!/bin/zsh
+# which_suites (tools/rs/README.md "whichsuites"): builds the whichsuites crate of the checkout it is run in, then runs
+# its binary with the caller's arguments, so the tool that reads a tree is always the one built from that tree.
+#   tools/rs/bin/which_suites [<base-ref>]
+#   tools/rs/bin/which_suites --files a b c
+#   tools/rs/bin/which_suites --reach <suite>...
+# The build goes to one target folder shared by every worktree, the main checkout's tools/rs/target (found through
+# git's common dir; CARGO_TARGET_DIR, cargo's own override, replaces it when set), with
+# `cargo build --release -q -p whichsuites`: a warm build is a no-op check. Cargo puts every
+# worktree's build of the binary at the same path, so under a lock on LOCK_NAME in that folder the wrapper links the
+# binary it just built to a path of this checkout's own (TREES_DIR) and runs that one: another worktree's build can't
+# replace it between the build and the run. A failed build prints cargo's errors on stderr and exits with cargo's code.
+set -u
+zmodload zsh/system  # zsystem flock
+
+LOCK_NAME=which_suites.lock
+TREES_DIR=which_suites-trees  # in the target folder: one folder per checkout, named by its path
+BIN_NAME=which_suites
+CRATE=whichsuites
+
+where=(${(f)"$(git rev-parse --path-format=absolute --show-toplevel --git-common-dir)"}) || exit $?
+top=${where[1]}
+target=${CARGO_TARGET_DIR:-${where[2]:h}/tools/rs/target}
+own=$target/$TREES_DIR/${top//\//%}/$BIN_NAME
+mkdir -p ${own:h} && : >> $target/$LOCK_NAME || exit $?  # flock opens the lock file but doesn't create it
+zsystem flock -f lock_fd $target/$LOCK_NAME || exit $?
+(cd $top/tools/rs && CARGO_TARGET_DIR=$target cargo build --release -q -p $CRATE) || exit $?
+ln -f $target/release/$BIN_NAME $own.$$ && mv -f $own.$$ $own || exit $?
+zsystem flock -u $lock_fd
+exec $own "$@"

@@ -1,6 +1,6 @@
-//! What a diff changed, from git: the changed paths and Kit's changed lines (which_suites.py `default_base`,
+//! What a diff changed, from git: the changed paths and Kit's changed lines (`default_base`,
 //! `changed_between`, `kit_change_between`, `_file_change`, `_palette_change`, `_show` and `parse_hunks`). The
-//! working tree is always the head side, as the Python's only caller passes.
+//! working tree is always the head side.
 
 use std::collections::BTreeSet;
 use std::path::Path;

@@ -1,4 +1,4 @@
-//! Each file's own reads, memoised, and a suite's closure over them (which_suites.py `Reader`): Luau requires, Python
+//! Each file's own reads, memoised, and a suite's closure over them (`Reader`): Luau requires, Python
 //! imports by stem, repo paths in string literals and `join` calls, and sh scripts' paths and `VAR=` expansions.
 
 use std::collections::{BTreeSet, HashMap};
