@@ -96,6 +96,7 @@ local ProfileLook = require("./ProfileLook")
 local ProfileView = require("./ProfileView")
 local ProfileWatch = require("./ProfileWatch")
 local ProfileHooks = require("./ProfileHooks")
+local FoodNames = require("../DalbitFood/FoodNames")
 local Store = require("./Store")
 local Moments = require("./Moments")
 local MomentsRuntime = require("./MomentsRuntime")
@@ -737,8 +738,14 @@ ProfileAreaRun.start({
 	end,
 })
 
+local foodFolder = Kit.Food.Eat.ServerFolder
 ProfileHooks.connect({
 	H = H,
+	foodEvents = {
+		Order = ProfileHooks.eventPath(foodFolder, FoodNames.EVENT.Order),
+		Perfect = ProfileHooks.eventPath(foodFolder, FoodNames.EVENT.Perfect),
+	},
+	say = say,
 	watch = watch,
 	scope = scope,
 	Rules = ProfileRules,
@@ -746,6 +753,7 @@ ProfileHooks.connect({
 	now = now,
 	grantState = grantState,
 	grant = grant,
+	order = api.order,
 	met = met,
 })
 

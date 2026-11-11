@@ -10,10 +10,9 @@
 --                           item?, tableKey?, count? }. Kinds are ProfileApi.Kind: Meal, Toast, Job, Shift, Visit,
 --                           Daily, Celeb, Card, Umbra, Chef, Spill, Fixed, Play, Buy, Gift, GiftReceived, Refund, Pack,
 --                           Premium and Title fire as grants land. Enter (points 0, area) fires on every entry to an
---                           area, not only the once-ever Visit. Order, Rank and Team are declared and not fired yet:
---                           the profile has no hook on a tablet order (the food loop's events it hooks are the meal's
---                           end, a spill, a toast and a card; the order is only a callback, FoodHooks' hooks.onOrder), Rank comes with the roles slice, Team grants arrive as
---                           Play through grantPlay.
+--                           area, not only the once-ever Visit. Order (points 0, tableKey) fires on each accepted
+--                           tablet order. Rank and Team are declared and not fired yet: Rank comes with the roles
+--                           slice, Team grants arrive as Play through grantPlay.
 --     ProfileApi.loaded     (player)   once per session, when the player's saved profile has loaded (at join, or later
 --                           when the first load failed and a retry succeeded); read and the grants work from then on
 --     ProfileApi.stat       (player, statName, delta)   on every stat bump (a counter a grant carries)
@@ -31,7 +30,8 @@
 --     ProfileApi.setSection(player, name, data) -> boolean          save a JSON-safe table; the last write in a session
 --                           wins per section; false for a bad name or value, or data equal to what is saved
 --   Reading
---     ProfileApi.read(player) -> Read?   { nightsOut, meals (the saved meals-eaten count), album (the card ids, the star
+--     ProfileApi.read(player) -> Read?   { nightsOut, meals (the saved meals-eaten count), umbraFound (UMBRA found
+--                           once ever, the flag UMBRA INITIATE reads), album (the card ids, the star
 --                           ids, sorted), titles (the title ids the player can use: owned,
 --                           earned, VIP's through the pass), roles (the roster roles usable: every role for now),
 --                           ranks ({} for now) }; nil without a loaded profile
@@ -50,6 +50,7 @@ export type Rank = { shifts: number, rank: string, nextAt: number? }
 export type Read = {
 	nightsOut: number,
 	meals: number,
+	umbraFound: boolean,
 	album: { string },
 	titles: { string },
 	roles: { string },

@@ -4,6 +4,7 @@
 --   ProfileGrant.of(e) -> Grant?        the grant of a ledger entry (ProfileRules'), nil for an entry that is the
 --                                       profile's bookkeeping (ProfileKinds.Silent) or has no kind (a counted stat)
 --   ProfileGrant.enter(id, area) -> Grant   the Enter grant: points 0, the area entered
+--   ProfileGrant.order(id, tableKey) -> Grant   the Order grant: points 0, the table ordered at
 --   ProfileGrant.stats(e) -> { [string]: number }   the stat increments an entry carries (empty when none)
 -- Grant: { kind (ProfileKinds.Kind), points (final, after the multiplier), id, area?, role?, rank?, star?, item?,
 -- tableKey?, count? }. From the entry: points its points (0 when none); area a Visit's area; role a Shift's role; star
@@ -67,6 +68,10 @@ end
 
 function ProfileGrant.enter(id: string, area: string): Grant
 	return { kind = K.Enter, points = 0, id = id, area = area }
+end
+
+function ProfileGrant.order(id: string, tableKey: string): Grant
+	return { kind = K.Order, points = 0, id = id, tableKey = tableKey }
 end
 
 function ProfileGrant.stats(e: any): { [string]: number }
