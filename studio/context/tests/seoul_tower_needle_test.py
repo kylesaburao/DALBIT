@@ -243,8 +243,13 @@ def check_collar(out: N.NeedleOut) -> None:
     check(wrapped == outer, "the collar wraps fins %s (the fins standing in it: %s)" % (wrapped, outer))
     door = out.door
     side = (door.a[1] - CENTRE[1]) * S.DOOR_TOWARD[1] + (door.a[0] - CENTRE[0]) * S.DOOR_TOWARD[0]
-    check(kw["openings"][0] == (door.a, door.b, door.z0, door.z1) and door.z0 == 0.0 and side > S.FIN_THICK / 2,
-          "the east door is a collar opening from the street, on the fin's DOOR_TOWARD side (%.1f past the centre)"
+    opening = kw["openings"][0]
+    out_n = S.fin_normal(S.DOOR_FIN, BEARING)
+    pushed = all(near((o[0] - c[0]) * out_n[0] + (o[1] - c[1]) * out_n[1], KV.COLLAR_PROUD)
+                 for o, c in ((opening[0], door.a), (opening[1], door.b)))
+    check(pushed and opening[2:] == (door.z0, door.z1) and door.z0 == 0.0 and side > S.FIN_THICK / 2,
+          "the east door is a collar opening on its outer face (COLLAR_PROUD out) from the street, on the fin's "
+          "DOOR_TOWARD side (%.1f past the centre)"
           % side)
 
 
