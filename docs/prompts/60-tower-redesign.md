@@ -163,6 +163,14 @@ show the three stone towers round the drum from the arrival, from above and NEED
    needs its expected diff from the generated plans, short calls, and the Roof in slices (brief 59's lessons).
 5. **One look round:** captures of each tower and the arrival, checked, then sent to the user.
 
+**Expedited** (the user, 2026-11-10: "Expedite work where possible"):
+- **The kit is built in parallel.** b2 owns its API, layout and consistency, and writes the band and eave, the bracket
+  set, the seal and the collar. b1 writes the slot unit and the junction shell. b3 writes the buttress fin, the pagoda
+  roof stone and the crown pieces. b2 reviews and merges.
+- **The sample bay** goes up once the band, slot and seal exist.
+- **Test places don't wait for the merge.** Once the API is fixed, b1 and b3 build their towers in their test places
+  from the kit branch. Main and MOONLIGHT wait for the merged kit and the user's acceptance of the sample bay.
+
 ## Checks
 
 - The plan checks (seoul_plan ALL PASS) and the walkability of every lobby, the concourse joint and the plaza.

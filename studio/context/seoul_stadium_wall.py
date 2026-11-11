@@ -16,8 +16,9 @@ and the white show lines' models, seoul_stadium_wall_strips)
   between them under the fork's plate (item 67).
 - the ring beam (seoul_stadium_wall_beams): full round, wdims.ring_beam_r(ctx) by wdims.ring_beam_z(ctx), oak lengths
   per facet jointed at every bay line by a reveal where a bronze core shows, capped in Stainless shingle courses (bare
-  over each fork's bearing plate), a white RING_LINE show line under it (item 55) and a warm Kit.Light.Soffit on its
-  underside about every seoul_roof_edges.LIGHT_PITCH (item 60).
+  over each fork's bearing plate, stopping COPLANAR_SET off any tower's stone on the wall top), a white RING_LINE
+  show line under it (item 55) and a warm Kit.Light.Soffit on its underside about every seoul_roof_edges.LIGHT_PITCH
+  (item 60).
 - the joint beams (seoul_stadium_wall_beams): one oak beam across each joint, wdims.joint_beam_r(ctx), its top at the
   tower ring's top, down to the concourse roof's top it sits on (at least JOINT_BEAM_H deep), from the flanking grade
   pier's face (or the joint's edge where the flank is on the arch) to the other, jointed as the ring beam.
