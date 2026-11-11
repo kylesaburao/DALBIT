@@ -49,6 +49,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int and str seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
 | `seoul-core` | none (library) | nothing: what every Seoul section crate shares: the archive (typed objects with their source lines, scene constants, lookups), `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from `datum` with its fingerprints, `Ctx`'s frame helpers, the `seoul_rows` row model element-local on the lattice with its writer, element ids and rows, page assembly in element-id order with the Elements table and the part ledger, the page decoder and element split, per-element compaction and the tolerance table |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
+| `whichsuites` | `which_suites`, `which_suites_parity` | `studio/gates/which_suites.py` (with `which_suites_kit.py`), at byte parity; the switch commit comes later: the suites to run for a diff, the same arguments, output and exit codes. `which_suites_parity` runs both on the parity cases at the current sha and compares them byte for byte, with times |
 
 ### common
 
@@ -303,6 +304,35 @@ end
 table.sort(rows)
 return "# " .. #rows .. " rows\n" .. table.concat(rows, "\n", FROM, math.min(#rows, FROM + COUNT - 1))
 ```
+
+### whichsuites
+
+```
+tools/rs/target/release/which_suites [<base-ref>]
+tools/rs/target/release/which_suites --files a b c
+tools/rs/target/release/which_suites_parity [--commits N] [--scratch DIR]
+```
+
+`which_suites` is `studio/gates/which_suites.py` rewritten whole (its docstring is the spec, with
+`which_suites_kit.py`'s and the parts of `run_suites.py` and `kit_source.py` it uses). Run it from anywhere in a
+checkout: it reads the repo of the current folder (`git rev-parse --show-toplevel`), where the Python reads the checkout
+holding its own file. `analyze` is the pure core, on a `Tree` whose texts and real paths come from a `Source` (the disk,
+or a test's fixture). The `py` module ports the CPython 3.9 behaviour the output depends on: `posixpath`, text-mode
+reads (universal newlines, UTF-8 with replacement), `str.splitlines` and `isspace`, `shlex`, argparse's parse and
+messages, and `re`'s lookbehinds and wider `\s`.
+
+Known differences, all on paths no caller takes: a stop the Python shows as a traceback is one
+`which_suites: error: <reason>` line on stderr (exit 1, as Python's); the numerics inputs' unreadable-manifest line
+gives Python's repr for an OS error or a missing key, but not the exact text of a JSON or UTF-8 decode error; Unicode
+letters outside `\w`'s shared core may class differently; the help text is laid out for 78 columns.
+
+`which_suites_parity` checks parity at the current sha: in a scratch worktree (removed after) it runs the Python and
+the binary (through a link named `which_suites.py`, so argparse's program name matches) on the base-ref forms, hand
+cases (Kit, Kit.Palette, tools/rs, docs and new-file edits made in the scratch tree and undone, and `--files` cases),
+argparse's forms and `--files` with each of the last 150 code commits on `origin/main` (docs-only commits skipped). It
+prints `SAME` or `DIFF` per case, then the counts, the first difference and both tools' average and maximum times, and
+exits 0 only when every case is byte-identical. It takes a few seconds of Python per case: run it in the background
+with a log.
 
 ## Installed binaries
 
