@@ -11,47 +11,47 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-Brief 61 (monetization, for mb1): create these on the Roblox Creator Dashboard for MOONLIGHT, then send m1 each one's id
-by name. Icons follow later (we render them once a test place is open); create them without icons now.
+Brief 61 (monetization), everything at once (the user: one request when every batch is ready). Send m1 every id by name.
 
-Game passes (name / Robux / description):
-- VIP / 499 / The gold VIP title, the VIP set (gold moon chopsticks, gold moon cup, VIP crescent pin, midnight velvet scarf), 1.5x MOON from play, a free confetti moment every day and first call on the ECLIPSE VIP booths.
-- DOUBLE MOON / 299 / Earn 2x MOON from everything you do in MOONLIGHT. 3x with VIP.
-- GIFT PASS / 99 / Gift premium items to anyone in your server.
-- PHOTO EXTRAS / 149 / Six photo filters, four frames and the MOONLIGHT stamp for photo mode.
-
-Developer products (name / Robux / description):
-- 500 MOON / 99 / 500 MOON for the MOONLIGHT shop.
-- 1,650 MOON / 249 / 1,500 MOON plus 150 bonus.
-- 6,250 MOON / 699 / 5,000 MOON plus 1,250 bonus.
-- DRONE SHOW / 99 / Start a drone show over the skyline for the whole server.
-- CONFETTI / 25 / Fire a confetti burst over the ECLIPSE floor.
-- JADE TONGS / 49 / Grill tongs with carved jade handles.
-- OBSIDIAN CHOPSTICKS / 49 / Black chopsticks with a softly lit seam.
-- GOLD-LEAF GRILL PLATE / 79 / A grill plate finished in gold leaf.
-- STARLIGHT SHADES / 79 / Shades with glinting lenses.
-- NEON FAN / 79 / A hand fan edged in neon.
-- AURORA SCARF / 99 / A scarf whose colour slowly drifts.
-- LANTERN UMBRELLA / 99 / An umbrella with a paper lantern glow.
-- FIREWORK CHEERS / 99 / An emote that ends in a burst of fireworks.
-- HOLO LIGHTSTICK / 149 / A shimmering lightstick that pulses on the beat in ECLIPSE.
-- MOON HALO / 199 / A softly glowing ring above your head.
-- SKY STEP / 199 / A dance that steps across the sky.
-- FLOAT / 199 / A dance that drifts as if weightless.
-
-Brief 61 animations (for mb1, the premium line): `ServerStorage.DalbitAnims.premium` (repo `studio/anim/out/premium`,
-main 1d4e109d). Save each to Roblox under its own name and send m1 the three ids by name: SkyStep, Float,
-FireworkCheers.
-
+1. **Game passes** on the Creator Dashboard for MOONLIGHT (name / Robux / description). Icons follow later; create them
+   without icons now.
+   - VIP / 499 / The gold VIP title, the VIP set (gold moon chopsticks, gold moon cup, VIP crescent pin, midnight velvet scarf), 1.5x MOON from play, a free confetti moment every day and first call on the ECLIPSE VIP booths.
+   - DOUBLE MOON / 299 / Earn 2x MOON from everything you do in MOONLIGHT. 3x with VIP.
+   - GIFT PASS / 99 / Gift premium items to anyone in your server.
+   - PHOTO EXTRAS / 149 / Six photo filters, four frames and the MOONLIGHT stamp for photo mode.
+   - BARTENDER PASS / 149 / Unlock the bartender shift for good.
+   - CHEF PASS / 199 / Unlock the cook and pass shifts for good.
+   - DJ PASS / 299 / Unlock the DJ shift for good.
+2. **Developer products** (name / Robux / description):
+   - 500 MOON / 99 / 500 MOON for the MOONLIGHT shop.
+   - 1,650 MOON / 249 / 1,500 MOON plus 150 bonus.
+   - 6,250 MOON / 699 / 5,000 MOON plus 1,250 bonus.
+   - DRONE SHOW / 99 / Start a drone show over the skyline for the whole server.
+   - CONFETTI / 25 / Fire a confetti burst over the ECLIPSE floor.
+   - JADE TONGS / 49 / Grill tongs with carved jade handles.
+   - OBSIDIAN CHOPSTICKS / 49 / Black chopsticks with a softly lit seam.
+   - GOLD-LEAF GRILL PLATE / 79 / A grill plate finished in gold leaf.
+   - STARLIGHT SHADES / 79 / Shades with glinting lenses.
+   - NEON FAN / 79 / A hand fan edged in neon.
+   - AURORA SCARF / 99 / A scarf whose colour slowly drifts.
+   - LANTERN UMBRELLA / 99 / An umbrella with a paper lantern glow.
+   - FIREWORK CHEERS / 99 / An emote that ends in a burst of fireworks.
+   - HOLO LIGHTSTICK / 149 / A shimmering lightstick that pulses on the beat in ECLIPSE.
+   - MOON HALO / 199 / A softly glowing ring above your head.
+   - SKY STEP / 199 / A dance that steps across the sky.
+   - FLOAT / 199 / A dance that drifts as if weightless.
+3. **Animations**: `ServerStorage.DalbitAnims.premium` in MOONLIGHT (repo `studio/anim/out/premium`). Save each to Roblox
+   under its own name (SkyStep, Float, FireworkCheers) under the DALBIT group.
+4. **Cosmetic meshes and textures** (mb3, main 3ea3fb607): 265 files, 95 meshes (.fbx) and 170 images (.png), in 13
+   folders under `/Users/kyle/Documents/MOONLIGHT/uploads/`, in this order: cosmetics-vip, cosmetics-premium,
+   cosmetics-shop-chopsticks, -shop-cup, -shop-tongs, -shop-plate, -shop-pin, -shop-neck, -shop-head, -shop-face,
+   -shop-pocket, -shop-hand, cosmetics-new. In Studio (MOONLIGHT): View > Asset Manager > Bulk Import, under the DALBIT
+   group, names exactly as in each folder's `upload_list.md`; images need their Image ids, not Decal ids. Fill the id
+   column of each `upload_list.md` (or `.tsv`); files under "Already uploaded" are in an earlier folder, upload once.
 
 ## Coming (not ready yet)
 
-- Brief 61 role passes (BARTENDER PASS 149, CHEF PASS 199, DJ PASS 299): wait for the strategy proposal's answers
-  (item 39), which may change them.
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
-- Brief 61 cosmetic meshes, all batches together (the user, 2026-11-10: "Don't tell me to upload until everywhere is
-  ready"): the VIP set (`uploads/cosmetics-vip`), the premium line with the MOON HALO add-on (`uploads/cosmetics-premium`)
-  are exported; the 4 new items and the existing shop are being modelled. One upload request when every batch is exported.
 
 ## Done
 
