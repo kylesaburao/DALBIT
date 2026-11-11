@@ -1,6 +1,6 @@
 # b3: the show core's room generators (brief 41 item 19) and the Seoul 2100 liaison (brief 42)
 
-b3's durable state (docs/builders/README.md). Written 2026-11-02 by the replacement b3 (aaaeeb973843f1ab7) at the phase end; the overlapped hand-over is at 53e39afd. The earlier b3 area (ordering and tables, 2026-11-01) is in `docs/builders/b3-history-ordering.md`.
+b3's durable state (docs/builders/README.md). Written 2026-11-02 by the replacement b3 (aaaeeb973843f1ab7) at the phase end; the overlapped hand-over is at 53e39afd. The earlier b3 area (ordering and tables, 2026-11-01) is in `docs/builders/history/b3-history-ordering.md`.
 
 ## The area
 - **Test place:** none of its own now: TestPlace2, 3 and 4 are d2's (see "Places"). Play only on a new Sonnet

@@ -2,7 +2,7 @@
 
 b2's durable state (docs/builders/README.md). Started 2026-11-02 for brief 41. Last session's state (MOON and the
 profile, rate limits, player, sound, club, lifts, sky, streets, display, gates, build and context) and its open items
-are in `docs/builders/b2-history-moon.md`.
+are in `docs/builders/history/b2-history-moon.md`.
 
 ## The area (this session)
 - **The portable show core**: `studio/club/client/Show/` (ReplicatedStorage.DalbitClub.Show), pure `--!strict` Luau,
@@ -138,4 +138,4 @@ New b1 a389c446c53e42e2f (adapter, integration branch b1-41-cand / b1-41-full, t
 - Grip: the transient hand-held copy (hold/holdFood before it becomes a Tool) wasn't measured in Play; the steel
   water bottle (the one lasting hand-held copy) wasn't in the test place. Bars' coupe fallback doesn't warn.
   LEFT-HANDED sip and bite animations may still move the right arm (one-sided animations).
-- Last session's open items: `docs/builders/b2-history-moon.md` "Open items".
+- Last session's open items: `docs/builders/history/b2-history-moon.md` "Open items".

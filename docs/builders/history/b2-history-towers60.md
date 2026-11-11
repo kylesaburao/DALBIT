@@ -51,7 +51,7 @@ facade_recess (old cases), crown, lines, sky_floor, raft, loft (ROAD_ROOM 7.52 v
 
 b2's durable state (docs/builders/README.md), written 2026-11-09. b2 took over b3's area this session from
 `docs/builders/b3.md`, which stays as history. The earlier b2 area (brief 51's laser engine, brief 48's show tools) is now
-b1's, and its notes are in `docs/builders/b2-history-laser51.md`.
+b1's, and its notes are in `docs/builders/history/b2-history-laser51.md`.
 
 ### The area
 - **Test place:** TestPlace2 (placeId 72231162201649, Rojo 34873, checkout `~/Documents/MOONLIGHT/k-bbq-roblox-testplace2`).

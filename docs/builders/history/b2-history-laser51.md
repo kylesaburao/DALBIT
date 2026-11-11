@@ -1,7 +1,7 @@
 # b2 history: the laser engine (brief 51) and the show tools (brief 48), to 2026-11-07 (now b1's area)
 
 b2's durable state (docs/builders/README.md), written 2026-11-07 at a safe point for a fresh b2. The previous
-session's state (brief 41's show core and music logging) is in `docs/builders/b2-history-show41.md`; brief 48's show
+session's state (brief 41's show core and music logging) is in `docs/builders/history/b2-history-show41.md`; brief 48's show
 tool speed is in `docs/builders/b11-show-tools.md`.
 
 ## The area
