@@ -8,8 +8,8 @@
 -- ProximityPrompt (found under Workspace by MixLineNames.Console), so each player's prompt reads their own words, and turns the
 -- prompt off for a player on the decks.
 -- It redraws when an attribute changes (coalesced to once a frame) and once on each second boundary of a clock on screen (the
--- model's refreshAt); nothing runs per frame. The DANGER ring's colour is Kit.Display's RingDanger; while Kit.Display lacks it the
--- danger buttons keep the LED ring, with one warning. Hall presence is not published to clients yet, so the strip shows wherever a
+-- model's refreshAt); nothing runs per frame. The DANGER ring's colour is MixDanger's (shared with the DJ panel); without it the
+-- danger buttons keep the LED ring. Hall presence is not published to clients yet, so the strip shows wherever a
 -- player DJs, with one warning. Every connection and instance is the script's scope's.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MixLineHud. Mirror of
 -- studio/player/client/MixLineHud.client.luau in the project folder.
@@ -21,8 +21,8 @@ local MixLineNames = require("../DalbitMix/MixLineNames")
 local MixLineView = require("../DalbitMix/MixLineView")
 local MixNames = require("../DalbitMix/MixNames")
 local Scope = require("../DalbitShared/Scope")
-local HudLook = require("./HudLook")
 local LineWhenChild = require("./LineWhenChild")
+local MixDanger = require("./MixDanger")
 local MixLineHudView = require("./MixLineHudView")
 local PlayerNames = require("./PlayerNames")
 
@@ -30,7 +30,6 @@ type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 
 local MODULE = "MixLineHud: "
-local DANGER_RING = "RingDanger" -- Kit.Display's DANGER ring colour (brief 61 item 128)
 
 local player = Players.LocalPlayer
 local SHARED = PlayerNames.Shared
@@ -44,15 +43,6 @@ local function warnOnce(reason: string, message: string)
 		warned[reason] = true
 		warn(MODULE .. message)
 	end
-end
-
-local function dangerRing(): Color3?
-	local ok, colour = pcall(HudLook.color, DANGER_RING)
-	if ok then
-		return colour
-	end
-	warnOnce("danger", "Kit.Display has no " .. DANGER_RING .. ", so danger buttons keep the LED ring")
-	return nil
 end
 
 -- ---------------------------------------------------------------- presses
@@ -84,7 +74,7 @@ end)
 local config: Instance? = nil
 local view = MixLineHudView.new(player:WaitForChild(PlayerNames.Roblox.PlayerGui), {
 	send = send,
-	danger = dangerRing(),
+	danger = MixDanger.ring(),
 	player = player,
 	edgeOpen = Kit.Display.EdgeOpenAttribute,
 	edgeBox = Kit.Display.EdgeBoxAttribute,
