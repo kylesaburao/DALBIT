@@ -193,3 +193,16 @@ runs on Sonnet (pass `model: "sonnet"` for every implementer, playtest, studio-r
 (this session), never to the user, and never messages director-1 except through m1.
 
 Report format: `docs/ops/merge-and-record.md` "The report".
+
+## Strategy planning (the user, 2026-11-10)
+
+39. The user: "Have a builder work with 2 opus agents that constantly communicate to each other to plan out the player
+    role system, in-depth monetization and game playstrategy. How to optimize and enable player session retention and
+    return, etc." A second builder, **mb2** (Opus), runs two Opus planners that message each other throughout: one on
+    the player role system (the shifts, the skilled roles and the user's future DJ and chef game systems) and the
+    progression around them; one on monetization depth and retention (session length, return loops, daily and weekly
+    goals, events, social pulls). They propose; nothing is decided until the user answers through m1. Their output is
+    one proposal, `docs/detail-notes/61/strategy.md`, every recommendation concrete (numbers, names, where in
+    MOONLIGHT) and marked where it would change an answer already given in items 1 to 24. mb1 keeps building items 25 to
+    33; item 35 (role locks) and the role parts of 34 wait for the user's answers on the proposal, while the shift port
+    itself goes ahead.
