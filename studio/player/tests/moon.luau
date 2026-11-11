@@ -266,7 +266,8 @@ test("shop: by slot, priced items only, price chips, BUY and GIFT by the balance
 	-- an item at exactly the balance can be bought
 	local exact = MoonRules.shop(cat, assert(MoonRules.state({ balance = 250 })), W)
 	eq(exact[3].buy, true, "250 at a balance of 250")
-	-- the house catalogue: 13 slots and the 55 priced items (65 less the 10 earned titles)
+	-- the house catalogue: 13 slots and the 54 items with a MOON price (the earned titles, the premium items and the VIP
+	-- set have none)
 	local house = MoonRules.shop(assert(MoonRules.catalogue(houseJson())), assert(MoonRules.state({})), W)
 	local headings, items = 0, 0
 	for _, r in house do
@@ -278,7 +279,7 @@ test("shop: by slot, priced items only, price chips, BUY and GIFT by the balance
 		end
 	end
 	eq(headings, 13, "every slot sells something")
-	eq(items, 55, "the priced items")
+	eq(items, 54, "the priced items")
 end)
 
 -- ---------------------------------------------------------------- OWNED
@@ -678,7 +679,7 @@ end)
 
 -- a SHOP item as MoonRules.shop gives it, with `over` written over it
 local function shopItem(over: { [string]: any })
-	local r = { item = "cup_a", name = "CUP A", slot = "CUP", price = 150, chip = "M150", owned = false, buy = true,
+	local r = { item = "cup_a", name = "CUP A", slot = "CUP", price = 150, robux = false, priceText = "M150", chip = "M150", owned = false, buy = true,
 		gift = true, equip = false, worn = false }
 	for k, v in over do
 		r[k] = v

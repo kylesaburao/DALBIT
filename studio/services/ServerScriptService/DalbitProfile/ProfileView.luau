@@ -2,15 +2,15 @@
 -- ProfileView: the State the profile server sends a player, as JSON (to its own player only: points and stats stay
 -- private). Pure Luau on the values passed in: the encoder is a function, so the offline tests drive it.
 --
---   ProfileView.json(d, v, saving, welcome, staff) -> string
+--   ProfileView.json(d, v, saving, welcome, staff, canGift) -> string
 --       d: { encode, Catalogue, Rules, R, passKeys } (Rules: ProfileRules' statRows and R its values; passKeys: the
 --       game passes in the order they are listed); v: ProfileRules.view's value; saving: the store is known, so this
 --       session saves; welcome: true in the one State that first shows the welcome; staff: STAFF, every sold item usable,
---       none of it owned unless in owned.
+--       none of it owned unless in owned; canGift: the player's own policy lets them gift Robux items (Store.mayGift).
 -- The JSON: { balance: number, earned: number, owned: [{ id, from (the giver's display name, absent unless a gift) }] in
 -- the catalogue's order, equipped: [{ slot, id }] in Catalogue.Slots' order, album: [{ star, at (the card's time) }]
 -- oldest first, statRows: [{ group, name, value }] in the STATS tab's order, passes: [pass key] the game passes held, in
--- passKeys' order, saving, welcome, staff }. Arrays throughout: JSON makes an empty table an array.
+-- passKeys' order, saving, welcome, staff, canGift }. Arrays throughout: JSON makes an empty table an array.
 -- Types: Deps. Owner: the profile server. Offline test: tests/profile_view.luau.
 -- ModuleScript at ServerScriptService.DalbitProfile.ProfileView. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/ProfileView.luau.
@@ -24,7 +24,7 @@ export type Deps = {
 	passKeys: { string },
 }
 
-function ProfileView.json(d: Deps, v: any, saving: boolean, welcome: boolean, staff: boolean): string
+function ProfileView.json(d: Deps, v: any, saving: boolean, welcome: boolean, staff: boolean, canGift: boolean): string
 	local owned, equipped, album, passes = {}, {}, {}, {}
 	for _, item in d.Catalogue.List do
 		if v.owned[item.id] ~= nil then
@@ -58,6 +58,7 @@ function ProfileView.json(d: Deps, v: any, saving: boolean, welcome: boolean, st
 		saving = saving,
 		welcome = welcome,
 		staff = staff,
+		canGift = canGift,
 	})
 end
 

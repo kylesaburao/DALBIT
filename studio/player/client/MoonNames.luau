@@ -41,9 +41,11 @@ MoonNames.Gui = table.freeze({
 
 MoonNames.Tab = table.freeze({
 	Shop = "Shop",
+	Store = "Store",
 	Owned = "Owned",
 	Album = "Album",
 	Stats = "Stats",
+	Goals = "Goals",
 	Events = "Events",
 })
 
@@ -83,6 +85,10 @@ MoonNames.Module = table.freeze({
 	MoonRing = MODULE.MoonRing,
 	MoonVenueEvents = MODULE.MoonVenueEvents,
 	MoonScroll = MODULE.MoonScroll,
+	-- the STORE tab's and the tab registry's modules: named here, beside MoonHud
+	MoonTabs = "MoonTabs",
+	MoonStoreRules = "MoonStoreRules",
+	MoonStoreTab = "MoonStoreTab",
 })
 
 return table.freeze(MoonNames)
