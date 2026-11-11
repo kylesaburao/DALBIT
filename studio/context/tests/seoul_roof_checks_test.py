@@ -257,6 +257,10 @@ def test_terraces():
     check(not rc.terrace_lines([low], [t], 40.0)[0][0], "a Roof row 30 over the terrace fails")
     check(rc.terrace_lines([box((5, 5, 90), (4, 4, 4))], [t], 40.0)[0][0], "a Roof row 48 over it passes")
     check(rc.terrace_lines([box((50, 5, 50), (4, 4, 4))], [t], 40.0)[0][0], "a Roof row beside it is not over it")
+    ell = rc.Terrace("Needle", [(0.0, 0.0), (30.0, 0.0), (30.0, 10.0), (10.0, 10.0), (10.0, 30.0), (0.0, 30.0)], 40.0)
+    check(rc.terrace_lines([box((20, 20, 50), (4, 4, 4))], [ell], 40.0)[0][0],
+          "a Roof row in the notch of an L-shaped ledge (inside its hull) is not over it")
+    check(not rc.terrace_lines([box((5, 20, 50), (4, 4, 4))], [ell], 40.0)[0][0], "one over the L's arm is")
 
 
 def test_towers():

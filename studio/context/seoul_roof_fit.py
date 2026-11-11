@@ -40,6 +40,8 @@ API
           estimate  the lattice's ribs, nodes and shingle cells and the part estimate against answers 130 and 145 (INFO)
     seat_boxes(ctx, ins, springs) -> [(name, (centre, size, yaw), spring)]: each spring's end box and shoe (the seats
         line's boxes; seoul_roof_checks' seat zones).
+    terrace_of(tables, key) -> (its ends' points, floor z) or None; terrace_outline_of(tables, key) -> (its ledge's
+        outline, floor z) or None: a tower's Terraces row (seoul_roof_checks' terrace region).
 """
 from __future__ import annotations
 
@@ -64,6 +66,7 @@ FX_ID, FX_POS, FX_SIZE = "Id", "Position", "Size"
 X, Y, Z = "x", "y", "z"
 TOWERS, TERRACES = "Towers", "Terraces"   # seoul_plan.SECTIONS' key; seoul_towers_layout.KEY_TERRACES
 TERRACE_ENDS = "ends"     # a Terraces row's ends (seoul_towers_terrace.terrace_row); its z is Z, its points X and Y
+TERRACE_OUTLINE = "outline"   # a Terraces row's ledge outline (seoul_towers_terrace.terrace_row), points X and Y
 E_ID, E_ROLE, E_C, E_S, E_YAW = "Id", "Role", "C", "S", "Yaw"
 K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION, K_POINTS = "tower", "role", "point", "dir", "section", "points"
 ROLE_SPINE = "spine"      # seoul_roof.ROLE_SPINE
@@ -257,6 +260,15 @@ def _fins(ctx: Any, ins: Any, depth: float) -> list[Check]:
              "underside S less %.1f; at least %g)" % (band, top, depth, dims.OPEN_BAND_MIN)),
             (reach >= dims.DRY_MARGIN, "roof dry over the drum: the mouths and the return reach at least %.1f studs past "
              "the fins (r %.1f; at least %g)" % (reach, fin_r, dims.DRY_MARGIN))]
+
+
+def terrace_outline_of(tables: dict[str, Any], key: str) -> Optional[tuple[list[geom.Point2], float]]:
+    """The tower's terrace ledge as the Towers section built it (its Terraces row's outline, the ledge less the joint
+    it leaves out) and its floor z; None when the tables hold no row for it."""
+    row = tables.get(TOWERS, {}).get(TERRACES, {}).get(key)
+    if row is None:
+        return None
+    return [(p[X], p[Y]) for p in row[TERRACE_OUTLINE]], row[Z]
 
 
 def terrace_of(tables: dict[str, Any], key: str) -> Optional[tuple[list[geom.Point2], float]]:
