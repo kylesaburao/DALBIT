@@ -241,7 +241,7 @@ def column(face):
 
 def check_pilaster():
     """Catches a pilaster that doesn't cover its column by PILASTER_COVER on every side but the face's, stands off
-    the face plane, or whose cut doesn't span its width and height."""
+    the face plane, lacks its cap (CAP_T on z1), or whose cut doesn't span its width and height."""
     face = gust_face()
     env = column(face)
     rows = SR.RowWriter()
@@ -264,15 +264,16 @@ def check_pilaster():
     cut = (abs(math.dist(out.cut.a, out.cut.b) - width) <= TOL and (out.cut.z0, out.cut.z1) == HOUSED
            and all(abs(line_distance(p, a, b)) <= TOL for p in (out.cut.a, out.cut.b)))
     ok = all(abs(c - V.PILASTER_COVER) <= TOL for c in cover) and back <= TOL and plan and heights and cut
-    ok = ok and out.top == HOUSED[1] and V.PILASTER_COVER >= TV.SET
+    capped = out.top == HOUSED[1] + V.CAP_T and len(out.parts) > 1 and sink.counts().get(V.PIECE_CAP, 0) > 0
+    ok = ok and capped and V.PILASTER_COVER >= TV.SET
     try:
         FN.pilaster(sink, face, tuple((p[0] - 30 * F.edge_normal(a, b)[0], p[1] - 30 * F.edge_normal(a, b)[1])
                                       for p in env), *HOUSED)
         ok = False
     except ValueError:
         pass
-    return ok, "pilaster covers its column by %s, its back on the face (%.2g), one box, cut %.1f wide %s" % (
-        cover, back, width, (out.cut.z0, out.cut.z1))
+    return ok, "pilaster covers its column by %s, its back on the face (%.2g), capped to %.1f, cut %.1f wide %s" % (
+        cover, back, out.top, width, (out.cut.z0, out.cut.z1))
 
 
 def main():
