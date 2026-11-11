@@ -10672,6 +10672,21 @@ Kit.Profile = {
 	Held = { item = "HeldItem", kind = "HeldKind", card = "Card" },
 	-- the wearables' and the table flair's parts (Catalogue.Parts, built by ReplicatedStorage.DalbitProfile's
 	-- ProfileParts; decision 25 and 6a-14: part-built, welded on, the flair at the owner's seat)
+	-- the moving looks of worn pieces (script-only: ProfileFxClient and ProfileFxRules read it; no Build constructor
+	-- does), keyed by Catalogue.Fx's names. A piece carries its effect as the attribute Attr (a Drift piece's target
+	-- finish as ToAttr) and a worn one the tag Tag. A glow's level runs 1 (as built) down to 1 - Depth, shown by
+	-- raising the part's transparency that far toward clear
+	Effects = {
+		Tag = "ProfileFx",
+		Attr = "Fx",
+		ToAttr = "FxTo",
+		Pulse = { Depth = 0.55 },                  -- the beat's dip: a glow falls this far and returns with each beat
+		Shimmer = { PeriodA = 1.7, PeriodB = 2.9,  -- seconds: two slow sparkles that drift in and out of step
+		            Depth = 0.35,                  -- their dip
+		            BeatDepth = 0.4 },             -- the beat's dip over them in ECLIPSE
+		Breathe = { Period = 5, Depth = 0.5 },     -- seconds a swell and fade of the glow takes
+		Drift = { Period = 18 },                   -- seconds the colour takes to travel to its target and back
+	},
 	Parts = {
 		Model = "Profile_%s",    -- a worn slot's Model under the character, and a flair piece's, by Catalogue slot
 		Liquid = "Liquid",       -- a cup's liquid: the name FoodModels.setFill looks for, so the house's sip and pour

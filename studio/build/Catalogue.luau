@@ -27,6 +27,12 @@ local Catalogue = {}
 -- Kit.Store.Items[id]); Vip, an item of the VIP set, held by VIP pass holders and never sold
 Catalogue.Sale = table.freeze({ Robux = "Robux", Vip = "Vip" })
 
+-- the moving looks a worn piece can carry (a piece's `fx` field; client-side only, ProfileFxClient drives them):
+-- Pulse, its lit glow dips and returns on the beat in ECLIPSE (steady elsewhere); Shimmer, a slow sparkle, with the
+-- beat's pulse in ECLIPSE too; Breathe, a gentle swell and fade of its glow; Drift, its colour moving slowly toward
+-- the finish named by the piece's `fxTo` and back
+Catalogue.Fx = table.freeze({ Pulse = "Pulse", Shimmer = "Shimmer", Breathe = "Breathe", Drift = "Drift" })
+
 -- the slots in the order the SHOP and OWNED tabs show them (decision 26: by slot)
 Catalogue.Slots =
 	{ "CHOPSTICKS", "CUP", "TONGS", "PLATE", "PIN", "NECK", "HEAD", "FACE", "POCKET", "HAND", "MOVE", "EMOTE", "TITLE" }
@@ -93,8 +99,17 @@ Catalogue.PartSlots = {
 --   spokes p hub, from to, k, r0 r1 from the hub, w, t, pleat (degrees, alternating), axis normal (Z)
 --   beads path { points }, d, k (ends included)   links  path, k, w, t, n the flat links' normal
 --   liquid p its bottom's centre, d, h full (a cup's liquid, filled by the house's pour)
--- mirror = true builds a piece again mirrored across X = 0.
+-- mirror = true builds a piece again mirrored across X = 0. fx = a Catalogue.Fx name animates the built part on the
+-- client (a worn item only); a Drift piece's fxTo names the Kit.Profile.Finish whose colour it drifts toward.
 -- shared shapes of several items (local to the catalogue: they build its data)
+-- the pieces with fx (and, for Drift, fxTo) set on each
+local function moving(pieces, fx, fxTo)
+	for _, piece in pieces do
+		piece.fx = fx
+		piece.fxTo = fxTo
+	end
+	return pieces
+end
 -- n copies of piece at radius r round the Y axis at height y, starting on +X (its p set, the rest kept)
 local function around(n, r, y, piece)
 	local out = {}
@@ -313,8 +328,9 @@ end
 -- fist): a slim handle in finish handle inside a brushed-steel grip sleeve from inside the fist to the collar (the part
 -- of the handle seen, so it reads against dark clothes and grounds and the head never floats), a steel collar, the
 -- glowing head in finish glow with a rounded top; a steel butt cap and a wrist loop at its foot under the fist; extra
--- pieces after, given the point s along the stick (the unit: the hand's height) as a function
-local function lightstick(handle, glow, extra)
+-- pieces after, given the point s along the stick (the unit: the hand's height) as a function; the glowing head
+-- moves as fx says
+local function lightstick(handle, glow, fx, extra)
 	local grip, tilt = -0.083, math.rad(20) -- the grip a little under the fist's centre; the tilt over level
 	local function at(s)
 		return { 0, grip + s * math.sin(tilt), -s * math.cos(tilt) }
@@ -324,8 +340,8 @@ local function lightstick(handle, glow, extra)
 		{ "rod", "Grip", a = at(0.3), b = at(0.56), d = 0.115, f = "Stainless" },
 		{ "rod", "Butt", a = at(-0.14), b = at(-0.1), d = 0.115, f = "Stainless" },
 		{ "rod", "Collar", a = at(0.56), b = at(0.6), d = 0.13, f = "Stainless" },
-		{ "rod", "Glow", a = at(0.6), b = at(0.86), d = 0.17, f = glow },
-		{ "ball", "GlowTop", d = 0.17, p = at(0.86), f = glow },
+		{ "rod", "Glow", a = at(0.6), b = at(0.86), d = 0.17, f = glow, fx = fx },
+		{ "ball", "GlowTop", d = 0.17, p = at(0.86), f = glow, fx = fx },
 		{ "ring", "Loop", p = at(-0.18), d = 0.12, h = 0.025, t = 0.02, k = 8, axis = "X", f = handle },
 	}
 	if extra ~= nil then
@@ -820,7 +836,11 @@ Catalogue.Parts = {
 	},
 	-- a teal silk scarf, two bands of royal silk and lit violet across its tails, as the northern lights' colours
 	aurora_scarf = {
-		pieces = join(scarf("SilkTeal").pieces, tailBand(0.62, 0.05, "SilkRoyal"), tailBand(0.85, 0.045, "VisorEdge")),
+		pieces = join(
+			moving(scarf("SilkTeal").pieces, Catalogue.Fx.Drift, "SilkRoyal"),
+			moving(tailBand(0.62, 0.05, "SilkRoyal"), Catalogue.Fx.Drift, "SilkTeal"),
+			tailBand(0.85, 0.045, "VisorEdge")
+		),
 	},
 	-- a heavy blackened chain: round the back of the neck on the shoulders, down each side of the chest to a ring
 	neck_black_chain = {
@@ -1002,7 +1022,17 @@ Catalogue.Parts = {
 	-- a halo: a thin lit ring floating over the crown with a softer glass ring round it
 	moon_halo = {
 		pieces = {
-			{ "ring", "Halo", p = { 0, 0.3, 0 }, d = 0.9, h = 0.025, t = 0.03, k = 20, f = "LitTip" },
+			{
+				"ring",
+				"Halo",
+				p = { 0, 0.3, 0 },
+				d = 0.9,
+				h = 0.025,
+				t = 0.03,
+				k = 20,
+				f = "LitTip",
+				fx = Catalogue.Fx.Breathe,
+			},
 			{ "ring", "Soft", p = { 0, 0.3, 0 }, d = 1, h = 0.02, t = 0.07, k = 20, f = "Glass" },
 		},
 	},
@@ -1456,10 +1486,10 @@ Catalogue.Parts = {
 	-- over the fist): a slim graphite handle in a brushed-steel grip sleeve from inside the fist to the collar (the part
 	-- of the handle seen, so it reads against dark clothes and grounds and the head never floats), a steel collar, the
 	-- signal-red glowing head with a rounded top; a steel butt cap and a wrist loop at its foot under the fist
-	hand_unbroken_lightstick = lightstick("Graphite", "SignalGlow"),
+	hand_unbroken_lightstick = lightstick("Graphite", "SignalGlow", Catalogue.Fx.Pulse),
 	-- a lightstick of the same build in black lacquer with a cool-white lit head inside a clear crystal shell, rings of
 	-- lit violet round the shell
-	holo_lightstick = lightstick("Lacquer", "LitTip", function(at)
+	holo_lightstick = lightstick("Lacquer", "LitTip", Catalogue.Fx.Shimmer, function(at)
 		return {
 			{ "rod", "Shell", a = at(0.6), b = at(0.86), d = 0.21, f = "Crystal" },
 			{
@@ -1473,6 +1503,7 @@ Catalogue.Parts = {
 				axis = "Z",
 				r = { -20, 0, 0 },
 				f = "VisorEdge",
+				fx = Catalogue.Fx.Shimmer,
 			},
 			{
 				"ring",
@@ -1485,6 +1516,7 @@ Catalogue.Parts = {
 				axis = "Z",
 				r = { -20, 0, 0 },
 				f = "VisorEdge",
+				fx = Catalogue.Fx.Shimmer,
 			},
 		}
 	end),
