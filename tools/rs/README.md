@@ -329,7 +329,8 @@ crate and its dependencies (about 20 s).
 It reads the hold file as `hold.py` does (`MOONLIGHT_HOLD_FILE` overrides the path) and, under a hold, leaves out the
 held and reaching picks and prints the hold's line and the landing verdict (`hold`, `holdreport`; their one home).
 `--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: run_suites.py
-reads it to refuse a run that reaches a held suite. `analyze` is the pure core, on a `Tree` whose texts, bytes and real
+reads it to refuse a run that reaches a held suite. Paths under `tools/rs/` and `tools/dash/` list no suite and never
+ask for the full suite: `check.sh` and `tools/dash/tests` check them, and a diff touching them prints a reminder. `analyze` is the pure core, on a `Tree` whose texts, bytes and real
 paths come from a `Source` (the disk, or a test's fixture). Its output was byte-identical to the Python tool it
 replaced on the parity corpus, and the `py` module keeps the CPython 3.9 behaviour that output is defined by:
 `posixpath`, text-mode reads (universal newlines, UTF-8 with replacement), `str.splitlines` and `isspace`, `shlex`,

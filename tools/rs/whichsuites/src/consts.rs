@@ -115,6 +115,11 @@ pub const RUST_TOOLS_PREFIX: &str = "tools/rs/";
 /// `RUST_CHECK`.
 pub const RUST_CHECK: &str = "tools/rs/check.sh";
 
+/// The dashboard's tools (brief 63's server): their own tests check them, never run_suites.
+pub const DASH_TOOLS_PREFIX: &str = "tools/dash/";
+/// The dashboard tools' tests, each file run on its own.
+pub const DASH_TESTS: &str = "tools/dash/tests";
+
 /// `SCOPE_ROOT_ALL`.
 pub const SCOPE_ROOT_ALL: &str = "studio";
 /// `LUAU_MODULE_SUFFIXES`.
@@ -145,6 +150,17 @@ pub fn is_kit_file(path: &str) -> bool {
 /// the plan.
 pub fn is_not_walked(path: &str) -> bool {
     (is_full_suite_file(path) && path != BUILD_MOCK_FILE) || is_kit_file(path) || path == PLAN_FILE
+}
+
+/// True for a path under DASH_TOOLS_PREFIX, which DASH_TESTS check instead of any suite.
+pub fn is_dash_tool(path: &str) -> bool {
+    path.starts_with(DASH_TOOLS_PREFIX)
+}
+
+/// True for a path checked outside run_suites (the Rust tools and the dashboard's tools): it lists no suite and gives
+/// no full-suite reason, only its reminder.
+pub fn is_self_checked(path: &str) -> bool {
+    is_rust_tool(path) || is_dash_tool(path)
 }
 
 /// True for a path under RUST_TOOLS_PREFIX, which RUST_CHECK checks instead of any suite (`is_rust_tool`).

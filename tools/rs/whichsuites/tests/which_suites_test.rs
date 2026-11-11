@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use whichsuites::analyze::{Analysis, Tier, analyze};
-use whichsuites::consts::{FULL_ONLY, FULL_REASON, FULL_UNREAD, ONLY, RUN_LINE, RUST_CHECK, RUST_TOOLS_PREFIX};
+use whichsuites::consts::{DASH_TESTS, DASH_TOOLS_PREFIX, FULL_ONLY, FULL_REASON, FULL_UNREAD, ONLY, RUN_LINE};
 use whichsuites::consts::{NUMERICS_DEPENDENCIES, NUMERICS_MANIFEST, NUMERICS_README};
+use whichsuites::consts::{RUST_CHECK, RUST_TOOLS_PREFIX};
 use whichsuites::disk::Disk;
 use whichsuites::hold::{self, Hold, VERDICT_LANDS, VERDICT_WAITS, WAITS_FULL};
 use whichsuites::holdreport::{
@@ -19,7 +20,7 @@ use whichsuites::patterns::Patterns;
 use whichsuites::py::json;
 use whichsuites::py::path::normpath;
 use whichsuites::reads::Reader;
-use whichsuites::report::{numerics_lines, report_lines, rust_lines};
+use whichsuites::report::{dash_lines, numerics_lines, report_lines, rust_lines};
 use whichsuites::tree::{Source, Tree};
 
 const KIT_PATH: &str = "studio/build/Kit.luau";
@@ -738,5 +739,33 @@ fn a_sys_path_entry_is_not_a_folder_read() {
         data.folders.contains(&("studio/lib".to_owned(), false)),
         "a join outside sys.path stops counting as a folder read: {:?}",
         data.folders
+    );
+}
+
+#[test]
+fn dashboard_tools_are_checked_by_their_own_tests_alone() {
+    let f = Fixture::new();
+    let server = format!("{DASH_TOOLS_PREFIX}server.py");
+    let test = format!("{DASH_TESTS}/server_test.py");
+    let (got, result) = f.picks(&[server.as_str(), test.as_str()], None);
+    assert!(
+        got.is_empty() && result.full.is_empty() && result.unread.is_empty(),
+        "a dashboard change pulls the full suite: {:?}",
+        report_lines(&result)
+    );
+    let (got, result) = f.picks(&[server.as_str(), LEAF], None);
+    let (leaf_got, leaf_result) = f.picks(&[LEAF], None);
+    assert!(
+        got == leaf_got && report_lines(&result) == report_lines(&leaf_result),
+        "tools/dash paths change the rest"
+    );
+    assert_eq!(
+        dash_lines(&BTreeSet::from([server.clone(), LEAF.to_owned()])),
+        ["reminder, not run: tools/dash/tests (each file: python3 tools/dash/tests/<file>.py)"],
+        "a dashboard change goes unchecked"
+    );
+    assert!(
+        dash_lines(&BTreeSet::from([LEAF.to_owned()])).is_empty() && rust_lines(&BTreeSet::from([server])).is_empty(),
+        "a reminder for a diff that doesn't touch its tools"
     );
 }

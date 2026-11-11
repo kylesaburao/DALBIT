@@ -4,7 +4,8 @@
 use std::collections::BTreeSet;
 
 use crate::consts::{
-    ATTRIBUTED_EXTS, DOCS_PREFIX, DOCS_TOOLS, KIT_ENTRY, ends_with_any, is_full_suite_file, is_kit_file, is_rust_tool,
+    ATTRIBUTED_EXTS, DOCS_PREFIX, DOCS_TOOLS, KIT_ENTRY, ends_with_any, is_full_suite_file, is_kit_file,
+    is_self_checked,
 };
 use crate::kitmap::{self, KitChange};
 use crate::kitreaders::{KitReaders, field_hit, kit_hit};
@@ -100,7 +101,7 @@ pub fn analyze(
     let real_changed: BTreeSet<String> = changed
         .iter()
         .map(|c| tree.real(c))
-        .filter(|r| !is_rust_tool(r))
+        .filter(|r| !is_self_checked(r))
         .collect();
     let full: Vec<String> = real_changed.iter().filter(|c| is_full_suite_file(c)).cloned().collect();
     let suites: Vec<Suite> = suite_list
