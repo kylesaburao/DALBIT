@@ -1,0 +1,288 @@
+# Brief 61: monetization (m1, 2026-11-10)
+
+The user, through director-1, 2026-11-10: m1 takes the role of director for monetization: "monetization concept for
+MOONLIGHT (e.g. game passes, developer products, VIP, cosmetics), designed with the user first."
+
+Status: design interview with the user. No build work is briefed yet.
+
+## What's there today
+
+- **MOON points** (6c1, `docs/detail-notes/6c-design.md` items 17 to 29; Workspace.README section 30): a free currency
+  earned by meals, shifts, visits, the daily join, celebrities and UMBRA, spent in the MOON panel's SHOP on about 60
+  cosmetics (table flair, wearables, dances, emotes, bought titles), with GIFT to a player in the server, the boutique at
+  G and the 151 vitrine. STAFF use every sold item without buying.
+- Nothing uses Robux: no game passes, developer products or MarketplaceService code, and no earlier decision on
+  monetization (DECISIONS, the briefs and the detail notes searched 2026-11-10). `docs/detail-notes/6a/catalog.md`'s Robux
+  findings are about free catalogue items for NPC looks and do not bear on this brief.
+
+## Answers (the user, 2026-11-10)
+
+1. **Model: both, MOON stays earnable** (rec). Robux can buy MOON packs and passes; every item already in the shop stays
+   earnable for free, and Robux only gets a player there faster or buys extras.
+2. **Fairness: "Looks, fun, soft perks."** Purchases are cosmetic, social, server-wide moments or soft perks. The user
+   added: "I have future idea for players can become DJ, or become chef. Each role has a particular game system such as
+   DJ mixing tracks, chefs cooking orders, etc." (recorded; how it bears on this brief is asked in round 2).
+3. **Game passes: VIP, Double MOON, Gift Robux items, Photo mode extras** (all four).
+   - VIP (as proposed): a VIP title, a VIP-only cosmetic set, 1.5x MOON from everything; the VIP title sold today for
+     1,000 MOON becomes pass-only, and anyone who bought it keeps it.
+   - Double MOON: 2x MOON from every source, stacking with VIP for 3x.
+   - Gift Robux items: gift Robux-only items to someone in the server through the existing GIFT.
+   - Photo mode extras: extra photo mode filters, frames and a MOONLIGHT stamp.
+4. **Developer products: MOON packs, Server moments, Gift MOON** (not "Call a celebrity").
+   - MOON packs: bundles such as 500, 1,500 and 5,000, the bigger ones with a bonus.
+   - Server moments: a drone show over the skyline, a confetti burst in ECLIPSE, a champagne tower at your table, with
+     the buyer's name on a toast for everyone.
+   - Gift MOON: send a MOON pack to another player in the server.
+5. **Roles: "Moon to unlock role, gameplay engagement required to earn moon, robux as pass and way to jump ahead."**
+   Against the rec (roles free, Robux role kits). This changes 6c item 1 ("any player can clock in, no group or level
+   gate"): roles are unlocked with MOON, MOON is earned by playing, and Robux buys a pass or MOON to get there sooner.
+   Which roles, the costs and the passes are asked in round 3.
+6. **VIP soft perks: VIP booths first, and a free daily server moment** (not host desk priority, not the arrival line).
+   - VIP booths first: the two booths on ECLIPSE's VIP ledge hold for VIP holders while one is in the club; anyone may
+     sit there when no VIP holder wants them.
+   - Free daily server moment: one small server moment a day, such as the confetti burst, at no charge.
+7. **Robux items: a small premium line** (rec): about 12 items bought one by one with Robux, shown in SHOP with a Robux
+   price, things MOON can't buy (for example a gold-leaf grill plate, a glowing moon halo, a neon fan, a holographic
+   lightstick), each buyable for yourself or as a gift.
+8. **Prices: as proposed** (rec), in Robux. Passes: VIP 499, Double MOON 299, Gift Robux items 99, Photo extras 149.
+   MOON packs: 500 MOON for 99, 1,650 for 249, 6,250 for 699. Moments: confetti 25, champagne tower 49, drone show 99.
+   Premium items 49 to 199. Prices can change later on the Roblox site.
+
+## Answers, round 3: roles (the user, 2026-11-10)
+
+9. **Locked roles: the skilled ones** (rec). Host, server, runner, coat check, security and VIP host stay free, so a new
+   player earns MOON by working from the first day; bartender, cook (with the pass) and DJ need unlocking.
+10. **Unlock costs: bartender 1,000, cook 1,500, DJ 2,500 MOON** (rec).
+11. **Robux: a pass per role** (rec): Bartender pass 149, Chef pass 199 (cook and the pass), DJ pass 299 Robux, each
+    unlocking its role for good. MOON packs are the other way to jump ahead.
+12. **Players with a saved shift in a role that becomes locked keep it** (rec), free.
+
+## Answers, rounds 4 and 5: contents, store, moments, photo, prices, icons (the user, 2026-11-10)
+
+13. **VIP set: as proposed** (rec), VIP holders only, never sold for MOON: the VIP title in gold under the name, GOLD
+    MOON CHOPSTICKS (gold with an engraved crescent), GOLD MOON CUP (crystal soju cup with a gold rim and an etched
+    moon), VIP CRESCENT PIN (gold crescent on black enamel), MIDNIGHT VELVET SCARF (black with a thin gold edge).
+14. **Premium line: these 12** (rec), each bought with Robux, for yourself or as a gift:
+    - part-built: GOLD-LEAF GRILL PLATE, OBSIDIAN CHOPSTICKS (a lit seam), JADE TONGS, MOON HALO (a softly glowing ring
+      above the head), STARLIGHT SHADES (glinting lenses), AURORA SCARF (its colour slowly drifts), NEON FAN, HOLO
+      LIGHTSTICK (shimmering, pulses on the beat in ECLIPSE), LANTERN UMBRELLA (paper lantern glow);
+    - animations the user uploads: the dances SKY STEP and FLOAT and the emote FIREWORK CHEERS.
+15. **Store: a STORE tab in the MOON panel** (rec), after SHOP, with three sections: PASSES (VIP, Double MOON, Gift, Photo
+    extras, the three role passes), MOON PACKS (with GIFT) and MOMENTS. Premium items sit in SHOP beside the MOON items
+    with a Robux price. Locked roles in the WORK panel show UNLOCK with the MOON price and the role pass.
+16. **Moments: as proposed** (rec). One at a time per server, later ones queued and shown as NEXT; confetti only while
+    the buyer is in ECLIPSE and the champagne tower only while seated, otherwise unavailable; a toast for everyone, for
+    example "<NAME> STARTED A DRONE SHOW"; VIP's free daily moment is the confetti, once per UTC day.
+17. **Photo extras: as proposed** (rec). A FILTER row with six looks (FILM, NOIR, NEON NIGHT, WARM HANJI, CITY CYAN,
+    SOFT GLOW), a FRAME row with four frames (PHOTOCARD, FILMSTRIP, INSTANT, BLACK BORDER) and a STAMP chip putting the
+    달빛 MOONLIGHT wordmark in a corner, on the photographing client only; without the pass the rows show dimmed with the
+    price.
+18. **Premium prices: as proposed** (rec), in Robux: 49 JADE TONGS, OBSIDIAN CHOPSTICKS; 79 GOLD-LEAF GRILL PLATE,
+    STARLIGHT SHADES, NEON FAN; 99 AURORA SCARF, LANTERN UMBRELLA, FIREWORK CHEERS; 149 HOLO LIGHTSTICK; 199 MOON HALO,
+    SKY STEP, FLOAT.
+19. **Icons: we render them** (rec). A builder renders each pass and product icon from the item in a test place, on the
+    house black with the gold or cyan edge, and puts the files in one upload folder with the name, price and description
+    to paste for each (`USER_REQUIRED_ACTIONS.md`).
+
+## The director's decisions (m1, invisible matters; the user may overrule any)
+
+- VIP's 1.5x and Double MOON's 2x (3x together) multiply MOON earned by play only, not packs, gifts, refunds or the
+  first-join welcome.
+- STAFF (the group's admins, who already use every MOON item) may also use every Robux item, the VIP set and the photo
+  extras and every role, for testing; they get no MOON multiplier.
+- Every Robux grant goes through one receipt handler that records each purchase in the player's saved profile before
+  granting it, so a purchase is never lost or granted twice; owned premium items, passes held and unlocked roles save
+  with the profile.
+- Gift MOON offers the same three packs, sent to a player in the server, with the GIFT FROM <NAME> toast.
+- The moments queue holds at most five per server; beyond that MOMENTS reads FULL.
+- Players who bought the VIP title for MOON keep it after it becomes pass-only.
+- New finishes for the VIP set and the premium line come from the existing Palette and Kit.Profile.Finish; any new
+  Palette colour goes to the user first (Palette is frozen).
+
+## Answers, round 6 (the user, 2026-11-10)
+
+20. **Champagne moment: dropped.** The champagne tower is already a free ECLIPSE menu item on the VIP booth table
+    (Workspace.README "Bar tablets and the champagne tower"), so answer 16's champagne tower is not built. The moments
+    are the drone show and the ECLIPSE confetti.
+21. **VIP booths: never move anyone** (rec). Whoever is seated stays. A free VIP booth is held only while a VIP holder is
+    in ECLIPSE and no one sits in it; others see it as reserved. With no VIP holder in the club, anyone sits there.
+22. **Showcase: store only for now** (rec). Premium and VIP items show only in the MOON panel, with turning 3D previews as
+    the shop cards have; no world display, no rebuild. The boutique and the vitrine keep the MOON items only.
+23. **Build now, offline only.** One builder writes and tests the code offline. The icon renders (answer 19) and the
+    Play runs wait for a test place (item 37).
+24. **Shifts ship in brief 61** (against the rec, which was to move the role items to a later roles brief). The m1
+    director had told the user in round 3 that any player can clock in today; that was wrong: player shifts (6c2: the
+    time clocks, the WORK panel, the jobs) were built on `origin/6c2-builder5` (10 commits, 5,034 behind main at
+    2026-11-10) and never merged, and `Profile.server.luau` keeps its `Shifts` seams "unhooked until 6c2". So brief 61
+    brings player shifts in, to `docs/detail-notes/6c-design.md` items 1 to 16, and answers 9 to 11 lock the skilled
+    roles on top of them. Answer 12 (players with a saved shift keep the role) stays the rule, but since shifts and the
+    locks ship together it applies to no one at launch.
+
+## Work items (m1, 2026-11-10)
+
+Every builder: read `docs/BUILDER.md` (its process rules at the top), `docs/ops/rules.md` (binding build rules, "Code
+quality", no gate tampering), `docs/detail-notes/6c-design.md` (MOON, the shop, shifts) and this brief in full. Never
+change `HttpEnabled`, never load code over HTTP. No test place is open: everything is offline, focused suites while
+iterating, the full suite and the gate once per candidate, then merge to main (code-only, no deletes of a folder; Rojo
+makes it live). Kit values that no Build or context constructor reads merge with their scripts. No item here changes
+the Build, the context, Palette or Lighting; if one turns out to need any of those, stop and report to m1. Brief 60
+(director-1) owns `studio/context` seoul_tower* and the Hanmadang site; nothing here touches them.
+
+25. **The store core** (`DalbitProfile`). One MarketplaceService owner on the server: a single `ProcessReceipt` for every
+    developer product, game-pass ownership (`UserOwnsGamePassAsync`, re-checked on `PromptGamePassPurchaseFinished`),
+    and one table in Kit (`Kit.Store`) naming every pass and product with its words, its Robux price for display and its
+    Roblox id, nil until the user creates it (item 36). An item whose id is nil shows unavailable, never errors. Each
+    receipt is recorded in the player's saved profile, inside the same `UpdateAsync` that grants it, before
+    `PurchaseGranted` is returned, so nothing is lost or granted twice (decisions list). Roblox can't gift game passes,
+    so everything that can be bought for someone else (premium items, MOON packs) is a developer product, its
+    ownership saved in the profile; a gift's recipient is recorded on the server before the prompt and the grant lands
+    in the recipient's saved profile even if they have left. No paid random items exist, so PolicyService's paid-random
+    flag doesn't apply; the builder checks `IsPaidItemTradingAllowed` and the other PolicyService flags and reports
+    whether any applies to gifting.
+26. **MOON packs and Gift MOON** (answers 4, 8; decisions): 500 for 99, 1,650 for 249, 6,250 for 699 Robux, for yourself
+    or for a player in the server, with the existing GIFT FROM <NAME> toast.
+27. **VIP pass** (answers 3, 6, 13, 21): the VIP title in gold under the name, the VIP set (GOLD MOON CHOPSTICKS, GOLD
+    MOON CUP, VIP CRESCENT PIN, MIDNIGHT VELVET SCARF; part-built from the house finishes), 1.5x MOON earned by play,
+    the free daily confetti (item 31) and VIP booths first (item 32). The VIP title leaves the MOON shop (the one
+    exception to answer 1's "everything stays earnable"); players who bought it with MOON keep it.
+28. **Double MOON pass** (answer 3): 2x MOON earned by play, 3x with VIP; packs, gifts and the welcome are not
+    multiplied.
+29. **The premium line** (answers 7, 14, 18): the nine part-built items in the Catalogue and ProfileParts, with their
+    Robux prices, each its own developer product; buying for someone else needs the Gift Robux items pass (answer 3).
+    The three animations (SKY STEP, FLOAT, FIREWORK CHEERS) are built as `.rbxmx` in a `studio/anim/out` subfolder the
+    user names (ask m1), go to main, and are left out of the lists until their ids arrive (the existing rule for a shop
+    dance not yet uploaded).
+30. **The STORE tab** (answer 15), in the MOON panel after SHOP, in the HUD spec's look with the shared components:
+    PASSES (VIP, Double MOON, Gift Robux items, Photo extras, Bartender, Chef, DJ), MOON PACKS (each with BUY and GIFT)
+    and MOMENTS. Premium items in SHOP carry their Robux price beside the MOON items'. Every text one row, with
+    Kit.Display's margin and padding; no middle dot; the name is always MOONLIGHT.
+31. **Moments** (answers 4, 8, 16, 20): the drone show (99, through `studio/sky`'s existing start path, as staff start one)
+    and the ECLIPSE confetti (25, through `studio/club`'s existing CONFETTI cue path, only while the buyer is in
+    ECLIPSE). One at a time per server, up to five queued and shown as NEXT, FULL beyond that; a toast for everyone
+    ("<NAME> STARTED A DRONE SHOW"); VIP's free confetti once per UTC day. No show data, cue map or repertoire changes;
+    if one turns out to be needed, stop and report to m1 (the movement-data procedure goes through director-1).
+32. **VIP booths first** (answers 6, 21): the two ECLIPSE VIP booths, held for a VIP holder in the club only while empty,
+    shown reserved to others, nobody ever moved; NPC parties also leave a held booth free.
+33. **Photo extras** (answers 3, 17): FILTER (FILM, NOIR, NEON NIGHT, WARM HANJI, CITY CYAN, SOFT GLOW), FRAME (PHOTOCARD,
+    FILMSTRIP, INSTANT, BLACK BORDER) and STAMP rows in the photo mode overlay, on the photographing client only; dimmed
+    with the price without the pass.
+34. **Player shifts** (answer 24): bring 6c2 in to `6c-design.md` items 1 to 16 on today's code, porting from
+    `origin/6c2-builder5` where it still fits and meeting "Code quality" and the gate (new files start at 0
+    diagnostics). The time clocks are built objects: if they need a Build change, that part waits for a MOONLIGHT turn
+    through director-1 and the rest ships first; report it to m1 as soon as it is known. The ECLIPSE player DJ must fit
+    today's club and stadium DJ systems (briefs 41, 53); report any conflict to m1 before building it.
+35. **Role locks** (answers 9 to 12): bartender 1,000, cook with the pass 1,500, DJ 2,500 MOON, or the Bartender 149,
+    Chef 199, DJ 299 Robux pass; host, server, runner, coat check, security and VIP host free. The WORK panel shows a
+    locked role with UNLOCK, its MOON price and its pass. STAFF use every role.
+36. **The user's list** (answer 19): the passes and products, each with its name, price and description to paste, go to
+    m1 for `USER_REQUIRED_ACTIONS.md` as soon as item 25's table is settled; the ids come back to Kit.Store.
+37. **Waiting for a test place** (answers 19, 23; owner: this brief): the icon renders (each pass and product rendered
+    from its item on the house black with the gold or cyan edge, into one upload folder) and the Play run (a fresh
+    Sonnet `playtest` subagent: purchases through Studio's test purchases, gifts with a scripted second participant,
+    the moments, the booths, the photo rows, a shift in each role) run when the user opens a test place and director-1
+    serves it. Until then the builder does not start them.
+38. **Records**: Workspace.README (a new section for the store; section 30 and the photo mode and shifts sections
+    updated), DECISIONS (this brief's answers with the user's words), the builder's area file.
+
+## Builder
+
+One builder, **mb1** (Opus), owns the monetization area for this brief: `DalbitProfile` (the store, MOON, the shop),
+the photo mode extras in `studio/player`, the moment hooks in `studio/sky` and `studio/club`, the VIP booth hold, and
+player shifts (with their `studio/npc` StaffBus seams). Its area file is `docs/builders/mb1.md`. Every agent under mb1
+runs on Sonnet (pass `model: "sonnet"` for every implementer, playtest, studio-reader and helper). mb1 reports to m1
+(this session), never to the user, and never messages director-1 except through m1.
+
+Report format: `docs/ops/merge-and-record.md` "The report".
+
+## Strategy planning (the user, 2026-11-10)
+
+39. The user: "Have a builder work with 2 opus agents that constantly communicate to each other to plan out the player
+    role system, in-depth monetization and game playstrategy. How to optimize and enable player session retention and
+    return, etc." A second builder, **mb2** (Opus), runs two Opus planners that message each other throughout: one on
+    the player role system (the shifts, the skilled roles and the user's future DJ and chef game systems) and the
+    progression around them; one on monetization depth and retention (session length, return loops, daily and weekly
+    goals, events, social pulls). They propose; nothing is decided until the user answers through m1. Their output is
+    one proposal, `docs/detail-notes/61/strategy.md`, every recommendation concrete (numbers, names, where in
+    MOONLIGHT) and marked where it would change an answer already given in items 1 to 24. mb1 keeps building items 25 to
+    33; item 35 (role locks) and the role parts of 34 wait for the user's answers on the proposal, while the shift port
+    itself goes ahead.
+
+## Answers, round 7 (the user, 2026-11-10; mb1's survey questions)
+
+40. **Animation folder: `premium`** (`studio/anim/out/premium`, ServerStorage.DalbitAnims.premium) for SKY STEP, FLOAT and
+    FIREWORK CHEERS.
+41. **Names kept: BARTENDER PASS and FIREWORK CHEERS** (against the rec of BAR SHIFT PASS and FIREWORK SALUTE).
+
+m1's decisions on mb1's survey (invisible; the user may overrule):
+- MOON multipliers round each grant to the nearest whole, halves up (TOAST 5 at 1.5x is 8).
+- PolicyService: GIFT for Robux items and Gift MOON is hidden when the buyer's or recipient's IsPaidItemTradingAllowed
+  is false; IsEligibleToPurchaseCommerceProduct is checked too; the MOON cosmetic gift is unchanged.
+- The gift recipient is saved in the buyer's profile before the prompt; with no intent found the grant goes to the buyer.
+- A paid consumable is never refused after the charge: the checks run before the prompt; at receipt a confetti still
+  fires, the queue may pass five, a gift whose recipient got the item meanwhile goes to the buyer, and if both own it
+  the buyer gets MOON at the 99 pack's rate.
+- A paid moment is saved as owed until it runs, and re-queues on the buyer's next join if the server dies first.
+- Kit.Work lives in DalbitWork's own WorkConfig, out of studio/build.
+- The ECLIPSE and stadium player DJ (which conflicts with briefs 41 and 53) is not built now; it goes to item 39's
+  proposal. The hall DJ's DECKS ports with the shifts.
+
+42. **The UNBROKEN LIGHTSTICK's beat glow** (6c-design item 25: "glows on the beat in ECLIPSE"): found by mb1 never built
+    (lit steadily only). mb1 builds the beat pulse with the HOLO LIGHTSTICK's (item 29). Owner: mb1, this brief.
+
+## Answers, round 8: the strategy proposal (the user, 2026-11-10)
+
+43. **"Take every recommendation"** for the 22 questions of `docs/detail-notes/61/strategy.md` (0c9c2af4, 38f3c5af7),
+    **except question 7: "No 10 minute trial"** (against the rec): locked roles have no free trial, so answer 9 stands
+    unchanged. Every other question takes its recommended option as written there (questions 1 to 6 and 8 to 22).
+    m1's decision on the multiplier scope (mb2's open point): VIP's and Double MOON's multipliers apply to MOON earned by
+    play, DAILY, VISIT and TEAM included; not to goal rewards (question 21), FIRST NIGHT, rank-ups, set rewards, NIGHTS
+    OUT milestones, packs, gifts, refunds or the welcome.
+
+## Work items from the strategy (m1, 2026-11-10)
+
+44. **mb1, with the shifts (items 34, 35, now released):** the front roles' jobs (q1), flat pay (q2), ECLIPSE bar NPC
+    orders while a player tends it (q3), ranks REGULAR, SENIOR, LEAD (q4), FIRST SHIFT (q5), TEAM (q6), the player DJ decks (q8 as
+    the user took it: the ECLIPSE deck built with CROSSFADE off, the NPC DJ stepping aside and swaps pausing while a
+    player holds it; the hall deck with CROSSFADE), and the role locks of item 35 with no trial.
+45. **mb2, retention (new modules, profile seams through mb1, who owns `DalbitProfile`'s existing files):** FIRST NIGHT
+    (q11), the GOALS tab with TONIGHT and THIS WEEK (q12, q13), NIGHTS OUT milestones and the LOCAL title (q14), event
+    nights unchanged (q15), WITH FRIENDS and INVITE (q16), photocard set rewards (q17), the offer rules (q19 to q22).
+46. **mb2, the first NEW IN SHOP batch** (q18): four new MOON items, proposed to the user through m1 before they are
+    built, featured first in the vitrine. Later monthly batches: m1 briefs each month's four (standing owner: the
+    monetization director).
+47. **The DJ and chef game systems, phases 2 and 3** (q9, q10): MIX and THE LINE, then TABLESIDE GRILL with REQUEST
+    GRILL. Owner: mb2 after items 45 and 46; each phase's design comes to the user through m1 before it is built. The
+    stadium stays NPC-only.
+
+## Answers, round 9 (the user, 2026-11-10)
+
+48. **NEW IN SHOP, the first four: taken as proposed** (rec; item 46): GAT 2100 (HEAD, 450 MOON: the scholar's black
+    brimmed hat in a sleek modern form, BlackCloth with a thin BrassShade band), NAJEON CHOPSTICKS (CHOPSTICKS, 300: black
+    lacquer with Nacre inlay), NORIGAE CHARM (POCKET, 250: a Moonstone bead knot over a SignalRed silk tassel),
+    MUGUNGHWA BOUQUET (HAND, 350: white rose-of-sharon, Pearl with SignalRed centres, in BlackCloth wrap). MOON only, from
+    existing finishes, each NEW for its month and first in the vitrine's daily six.
+49. **Shift ranks read CREW, SENIOR, LEAD** (rec): the first rank is CREW, not REGULAR, so it doesn't repeat the bought
+    title REGULAR (150 MOON), which stays as it is.
+
+## Answers, round 10: cosmetics as meshes (the user, 2026-11-10)
+
+50. The user: "Note, I think the current items and clothing were constructed from parts. They should be meshes with
+    textures. I can upload the assets later." Then: **"I installed blender"** (Blender 5.3.0 at
+    `/Applications/Blender.app/Contents/MacOS/Blender`) and **every cosmetic** (rec): the about 60 MOON shop items, the
+    VIP set, the 9 premium part-built items and the 4 NEW IN SHOP items, wearables and table flair alike. This is an
+    exception, for cosmetics only, to the built-in-materials rule.
+    - The builders model each item from Blender Python scripts (sources in the repo outside Rojo's mapping), bake and
+      paint its textures, and export FBX plus texture PNGs, plain asset names, into one upload folder per batch outside
+      git (the user uploads; outputs are regenerated from the scripts, never committed). Batches: the new items first
+      (the VIP set, the premium line, the 4 new), then the existing shop by slot.
+    - Each item keeps its parts version until its mesh and texture ids arrive; then the Catalogue carries the ids and the
+      worn item, the table flair, the shop's 3D preview and the boutique and vitrine displays use the mesh (built at run
+      time, e.g. AssetService:CreateMeshPartAsync, so no Build change).
+    - Owner: builder **mb3** (Opus; every agent under it on Sonnet). It owns the Blender scripts and the upload batches;
+      the runtime switch to meshes in ProfileParts and the displays goes through mb1, who owns those files.
+51. **Mesh uploads: "Upload files, send ids"** (against the rec of Studio's 3D Importer into a ServerStorage folder). The
+    user uploads each FBX and PNG on the Creator Dashboard and sends back every id; the ids go to
+    `tools/meshes/ids.json`, which generates `CatalogueMeshes.luau` (mb3's), and the game builds each mesh at run time
+    (AssetService:CreateMeshPartAsync, CreateSurfaceAppearanceAsync), parts as the fallback until an item's ids are all
+    set and whenever a build fails. That runtime path is unverified until a test place opens: it joins item 37's Play
+    run (owner: this brief). Each batch folder's list file gives every file its upload name and the slot for its id.

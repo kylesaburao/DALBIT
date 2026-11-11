@@ -1,0 +1,173 @@
+--!strict
+-- The hall DJ's DECKS as rules (6c-design.md decisions 12-13): NOW PLAYING's time, NEXT's queue and when it plays, the
+-- pads' and HYPE's gaps, and the staff's override. Pure Luau on plain values, no game access and no requires, so the
+-- offline tests drive it (studio/services/ReplicatedStorage/DalbitWork/tests/decks.luau). decks is WorkConfig's Decks.
+-- ModuleScript at ReplicatedStorage.DalbitWork.DeckRules.
+--
+--   DeckRules.new()                         -- a deck's state { next = nil, picked = nil, hypeAt, padAt = {} }
+--   DeckRules.clock(start, length, now)     -- seconds played and left (left nil with no length), never below 0
+--   DeckRules.queue(deck, key, list)        -- NEXT: key queued when it is on the zone's list; ok
+--   DeckRules.due(deck, start, length, now, lead) -- the queued key to pick now (lead seconds before the track's end,
+--                                           -- so it starts as the playing one ends), or nil; it leaves the queue
+--   DeckRules.seen(deck, track)             -- a track change seen: true when it was not the deck's own pick (the
+--                                           -- admin STAFF tools or the shuffle), which clears NEXT (the staff tools
+--                                           -- override the deck)
+--   DeckRules.hype(deck, now, decks)        -- true when HYPE may fire now (HypeGap since the last), and marks it
+--   DeckRules.pad(deck, pad, now, decks)    -- true when a pad may play now (not while it plays), and marks it; false
+--                                           -- for a name that is no pad (a request's argument, refused)
+--   DeckRules.plan(deck, start, length, now, lead, within) -- the queued key and the seconds from now to pick it, when
+--                                           -- its pick (lead before the track's end) falls within `within` seconds;
+--                                           -- it leaves the queue as due's does; else nil
+--   DeckRules.changed(seenTrack, seenStart, track, start, picked) -- whether a track change is to be told to seen: a
+--                                           -- new key, or the deck's own pick of the key already playing starting
+--                                           -- again (a seek or resume of the same key is not one)
+--   DeckRules.running(deck, now, decks)     -- { [pad] = the server time it ends } for the pads playing now
+--   DeckRules.hypeReady(deck, decks)        -- the time HYPE may fire again, or nil when it may now (never fired)
+--   DeckRules.time(seconds)                 -- "M:SS" (whole seconds, never below 0)
+--   DeckRules.fired(at, now, seconds)       -- seconds since a pad or HYPE fired at server time `at`, while that is
+--                                           -- inside `seconds` (a late joiner's old time is not a firing); else nil
+--   DeckRules.sweep(age, seconds, high, low) -- FILTER's cut-off `age` seconds in: high down to low at the middle and
+--                                           -- back, even in pitch (geometric)
+--   DeckRules.shake(age, seconds)           -- HYPE's shake envelope, 1 at the press easing to 0 at `seconds`
+-- Types: Deck.
+local DeckRules = {}
+
+export type Deck = { next: string?, picked: string?, hypeAt: number?, padAt: { [string]: number } }
+
+local SECONDS_PER_MINUTE = 60
+
+function DeckRules.new(): Deck
+	return { next = nil, picked = nil, hypeAt = nil, padAt = {} }
+end
+
+function DeckRules.clock(start: number, length: number?, now: number): (number, number?)
+	local played = math.max(0, now - start)
+	if length == nil then
+		return played, nil
+	end
+	return math.min(played, length), math.max(0, length - played)
+end
+
+function DeckRules.queue(deck: Deck, key: string, list: { string }): boolean
+	if table.find(list, key) == nil then
+		return false
+	end
+	deck.next = key
+	return true
+end
+
+function DeckRules.due(deck: Deck, start: number, length: number?, now: number, lead: number): string?
+	local key = deck.next
+	if key == nil or length == nil then
+		return nil
+	end
+	if now < start + length - lead then
+		return nil
+	end
+	deck.next, deck.picked = nil, key
+	return key
+end
+
+function DeckRules.seen(deck: Deck, track: string?): boolean
+	if track ~= nil and track == deck.picked then
+		deck.picked = nil
+		return false
+	end
+	deck.next = nil
+	return true
+end
+
+function DeckRules.hype(deck: Deck, now: number, decks: { HypeGap: number }): boolean
+	local at = deck.hypeAt
+	if at ~= nil and now - at < decks.HypeGap then
+		return false
+	end
+	deck.hypeAt = now
+	return true
+end
+
+function DeckRules.pad(deck: Deck, pad: string, now: number, decks: { Pads: { string }, PadSeconds: number }): boolean
+	if table.find(decks.Pads, pad) == nil then
+		return false
+	end
+	local at = deck.padAt[pad]
+	if at ~= nil and now - at < decks.PadSeconds then
+		return false
+	end
+	deck.padAt[pad] = now
+	return true
+end
+
+function DeckRules.plan(
+	deck: Deck,
+	start: number,
+	length: number?,
+	now: number,
+	lead: number,
+	within: number
+): (string?, number?)
+	local key = deck.next
+	if key == nil or length == nil then
+		return nil, nil
+	end
+	local at = start + length - lead
+	if at - now > within then
+		return nil, nil
+	end
+	deck.next, deck.picked = nil, key
+	return key, math.max(0, at - now)
+end
+
+function DeckRules.changed(
+	seenTrack: string?,
+	seenStart: number?,
+	track: string?,
+	start: number?,
+	picked: string?
+): boolean
+	if track ~= seenTrack then
+		return true
+	end
+	return picked ~= nil and track == picked and start ~= seenStart
+end
+
+function DeckRules.running(deck: Deck, now: number, decks: { PadSeconds: number }): { [string]: number }
+	local out = {}
+	for pad, at in deck.padAt do
+		if now - at < decks.PadSeconds then
+			out[pad] = at + decks.PadSeconds
+		end
+	end
+	return out
+end
+
+function DeckRules.hypeReady(deck: Deck, decks: { HypeGap: number }): number?
+	local at = deck.hypeAt
+	return if at ~= nil then at + decks.HypeGap else nil
+end
+
+function DeckRules.time(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", s // SECONDS_PER_MINUTE, s % SECONDS_PER_MINUTE)
+end
+
+function DeckRules.fired(at: unknown, now: number, seconds: number): number?
+	if type(at) ~= "number" then
+		return nil
+	end
+	local age = now - at
+	return if age >= 0 and age < seconds then age else nil
+end
+
+function DeckRules.sweep(age: number, seconds: number, high: number, low: number): number
+	local t = math.clamp(age / seconds, 0, 1)
+	local depth = 1 - math.abs(2 * t - 1)
+	return high * (low / high) ^ depth
+end
+
+function DeckRules.shake(age: number, seconds: number): number
+	local left = 1 - math.clamp(age / seconds, 0, 1)
+	return left * left
+end
+
+return DeckRules

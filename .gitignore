@@ -11,3 +11,6 @@ docs/*-captures/**/*.jpeg
 docs/*-captures/**/*.PNG
 docs/*-captures/**/*.JPG
 docs/feedback-screenshots/
+
+# Scratch pages studio/context/seoul_scratch.py writes into a served test checkout (never committed)
+studio/context/Scratch*.luau
