@@ -13001,7 +13001,10 @@ Kit.MoonPanel = {
 	DateFormat = "!%Y.%m.%d",       -- that day: os.date's format of the card's time, in UTC
 	SetFormat = "%d OF %d",         -- a set's heading: string.format with the cards held and the set's size
 	Missing = "?",                  -- a silhouette's one glyph
-	AlbumColumns = 3,               -- cards across the panel
+	AlbumColumns = 6,               -- cards across a section of the grid (the wide panel's grid lane and a phone's panel)
+	AlbumStars = "STARS",           -- the heading over the solo stars' cards, beside its SetFormat count
+	Flip = "FLIP",                  -- the pane's button that turns the shown card to its back and again to its front
+	Back = "BACK",                  -- a phone's large card: back to the grid
 	CardAspect = 4 / 3,             -- a card's height over its width: a portrait photocard
 	-- STATS' and EVENTS' label-and-value rows (a heading row is LabelHeight): the spec's fact row, a little taller than
 	-- its one line of LabelTextSize so a long group of them reads as a list
