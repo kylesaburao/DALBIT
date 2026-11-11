@@ -291,22 +291,93 @@ test(
 	end
 )
 
+-- a press that flips deck A's play state, so every press that lands shows
+local function toggle(h: Harness)
+	press(h, DJ, if attr(h, Deck.A, Attr.Deck.Playing) == true then Verb.Pause else Verb.Play, Deck.A)
+end
+-- the rolling second of the transport limit has passed since every earlier press
+local function clearWindow(h: Harness)
+	advance(h, 1 + 0.001)
+end
+-- deck B loaded (paused) under the DJ, with the transport window clear
+local function bothDecks(): Harness
+	local h = started()
+	h.decks:setOwners(DJ, DJ)
+	load(h, DJ, Deck.B, "t2")
+	clearWindow(h)
+	return h
+end
+
 test(
-	"transport is rate limited per player, the release verbs have their own act and the latest continuous value lands on the next tick (a spam would flood the state; a dropped last drag value would stick)",
+	"two transport presses on both decks inside one second both land (a dropped PLAY B after PAUSE A silences the hall)",
 	function()
-		local h = started()
+		local h = bothDecks()
+		expect(attr(h, Deck.B, Attr.Deck.Track) == "t2", "deck B did not load")
 		press(h, DJ, Verb.Pause, Deck.A)
+		advance(h, 0.08)
+		press(h, DJ, Verb.Play, Deck.B)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "PAUSE A did not land")
+		expect(attr(h, Deck.B, Attr.Deck.Playing) == true, "PLAY B 80 ms after PAUSE A was dropped")
 		press(h, DJ, Verb.Play, Deck.A)
-		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "a second press inside the gap went through")
-		advance(h, 1 / MixConfig.Rate.TransportPerSecond + 0.001)
-		press(h, DJ, Verb.Play, Deck.A)
-		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "a press after the gap was refused")
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "a third press at the same instant was dropped")
+	end
+)
+
+test(
+	"transport allows Rate.TransportPerSecond presses in any rolling second per player and drops the next (a spam would flood the state)",
+	function()
+		local h = bothDecks()
+		local step = 1 / (MixConfig.Rate.TransportPerSecond * 2)
+		for _ = 1, MixConfig.Rate.TransportPerSecond do
+			local before = attr(h, Deck.A, Attr.Deck.Playing)
+			toggle(h)
+			expect(attr(h, Deck.A, Attr.Deck.Playing) ~= before, "a press within the per-second count was dropped")
+			advance(h, step)
+		end
+		local before = attr(h, Deck.A, Attr.Deck.Playing)
+		toggle(h)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == before, "a press over the per-second count went through")
+		clearWindow(h)
+		toggle(h)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) ~= before, "a press once the second rolled on was refused")
+	end
+)
+
+test(
+	"a release always follows its press, even with the transport count spent, and two releases on both decks land together (a dropped release leaves a CUE or nudge held)",
+	function()
+		local h = bothDecks()
+		press(h, DJ, Verb.CueHold, Deck.B)
+		press(h, DJ, Verb.CueRelease, Deck.B)
+		expect(attr(h, Deck.B, Attr.Deck.Preview) == false, "a CUE release right after its hold was dropped")
+		press(h, DJ, Verb.CueHold, Deck.B)
 		press(h, DJ, Verb.NudgeUp, Deck.A)
-		press(h, DJ, Verb.NudgeRelease, Deck.A)
 		expect(
-			attr(h, Deck.A, Attr.Deck.Nudge) == 0,
-			"a release right after a press was dropped, leaving the nudge held"
+			attr(h, Deck.B, Attr.Deck.Preview) == true and attr(h, Deck.A, Attr.Deck.Nudge) == 1,
+			"a CUE hold and a nudge inside one second did not both land"
 		)
+		local spent = 3 -- the two CUE holds and the nudge; the paired release is not counted
+		for _ = spent + 1, MixConfig.Rate.TransportPerSecond do
+			press(h, DJ, Verb.NudgeUp, Deck.A)
+		end
+		press(h, DJ, Verb.CueRelease, Deck.B)
+		press(h, DJ, Verb.NudgeRelease, Deck.A)
+		expect(attr(h, Deck.B, Attr.Deck.Preview) == false, "a CUE release with the count spent was dropped")
+		expect(attr(h, Deck.A, Attr.Deck.Nudge) == 0, "a nudge release with the count spent was dropped")
+		press(h, DJ, Verb.Pause, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "the releases opened room over the per-second count")
+	end
+)
+
+test(
+	"a release with nothing held is a transport press, and the latest continuous value lands on the next tick (release spam would flood the state; a dropped last drag value would stick)",
+	function()
+		local h = bothDecks()
+		for _ = 1, MixConfig.Rate.TransportPerSecond do
+			press(h, DJ, Verb.NudgeRelease, Deck.A)
+		end
+		press(h, DJ, Verb.Pause, Deck.A)
+		expect(attr(h, Deck.A, Attr.Deck.Playing) == true, "releases with nothing held were not counted")
 		send(h, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = 0.2 })
 		send(h, DJ, { [Field.Verb] = Verb.Crossfader, [Field.Value] = 0.9 })
 		expect(h.attrs[Attr.Shared.Crossfader] == 0.2, "the first continuous value was not applied at once")

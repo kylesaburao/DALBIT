@@ -3,8 +3,12 @@
 -- shape (MixState.parseRequest), whose it is to send (the deck's owner, the crossfader to either owner, a locked sender
 -- nothing), the per-player rate limit (DalbitShared.Limiter, gaps from MixConfig.Rate and Load), then the change itself. The
 -- line verbs (join, leave, invite, vote, take) are MixLine's and are ignored here without a warning or a limit spent.
---   Requests.gaps()                       -- the limiter's gaps: transport and release at 1 / Rate.TransportPerSecond, continuous at
---                                            1 / Rate.ControlPerSecond, Load.GapSeconds per deck (act Requests.loadAct(deck))
+-- Transport: at most Rate.TransportPerSecond presses in any rolling second per player, across both decks and every verb.
+-- The limiter holds that count as Rate.TransportPerSecond slot acts with a gap of one second each; a press takes the first
+-- free slot. A release (CueRelease, NudgeRelease) of something the deck holds (a CUE preview, a nudge) is never limited, so
+-- a held CUE or nudge always lets go; each such release follows an allowed press. A release with nothing held counts as a press.
+--   Requests.gaps()                       -- the limiter's gaps: one second per transport slot, continuous at 1 / Rate.ControlPerSecond,
+--                                            Load.GapSeconds per deck (act Requests.loadAct(deck))
 --   Requests.loadAct(deck)                -- the limiter's act of one deck's LOAD
 --   Requests.handle(core, onRequest, player, raw)   -- one request as the remote delivers it; an accepted control publishes the
 --                                            state and calls onRequest(player)
@@ -29,6 +33,8 @@ type Flat = { verb: string, deck: string?, at: number?, track: string?, value: n
 
 local MODULE = Core.MODULE
 local ACT_TRANSPORT, ACT_RELEASE, ACT_CONTINUOUS, ACT_LOAD = "transport", "release", "continuous", "load"
+-- the window of Rate.TransportPerSecond: the "per second" of its name
+local TRANSPORT_WINDOW_SECONDS = 1
 
 local function verbSet(verbs: { string }): { [string]: boolean }
 	local set: { [string]: boolean } = {}
@@ -63,12 +69,18 @@ function Requests.loadAct(deck: string): string
 	return ACT_LOAD .. MixNames.Attr.Separator .. deck
 end
 
+-- the limiter's act of one transport slot (1 .. Rate.TransportPerSecond)
+local function slotAct(slot: number): string
+	return ACT_TRANSPORT .. MixNames.Attr.Separator .. slot
+end
+
 function Requests.gaps(): { [string]: number }
 	local gaps: { [string]: number } = {
-		[ACT_TRANSPORT] = 1 / MixConfig.Rate.TransportPerSecond,
-		[ACT_RELEASE] = 1 / MixConfig.Rate.TransportPerSecond,
 		[ACT_CONTINUOUS] = 1 / MixConfig.Rate.ControlPerSecond,
 	}
+	for slot = 1, MixConfig.Rate.TransportPerSecond do
+		gaps[slotAct(slot)] = TRANSPORT_WINDOW_SECONDS
+	end
 	for _, id in Deck.Ids do
 		gaps[Requests.loadAct(id)] = MixConfig.Load.GapSeconds
 	end
@@ -84,6 +96,38 @@ local function actOf(verb: string): string?
 		return ACT_CONTINUOUS
 	end
 	return nil
+end
+
+-- whether a transport press fits in the sender's rolling second: it takes the first slot free for a second
+local function allowPress<P>(core: Core<P>, player: P, now: number): boolean
+	for slot = 1, MixConfig.Rate.TransportPerSecond do
+		if core.limiter.allow(player, slotAct(slot), now) then
+			return true
+		end
+	end
+	return false
+end
+
+-- whether a release lets go of something its deck holds (a CUE preview, a nudge)
+local function releasesHeld<P>(core: Core<P>, flat: Flat): boolean
+	local deckId = flat.deck
+	local deck = if deckId ~= nil then core.state.decks[deckId] else nil
+	if deck == nil then
+		return false
+	elseif flat.verb == Verb.CueRelease then
+		return deck.preview
+	end
+	return deck.nudge ~= 0
+end
+
+-- whether the rate limit lets this request through now
+local function allowed<P>(core: Core<P>, player: P, act: string, flat: Flat, now: number): boolean
+	if act == ACT_RELEASE and releasesHeld(core, flat) then
+		return true
+	elseif act == ACT_CONTINUOUS then
+		return core.limiter.allow(player, act, now)
+	end
+	return allowPress(core, player, now)
 end
 
 -- whether the sender may do this: a deck's own verbs are its owner's, the shared ones (crossfader, HYPE) any owner's
@@ -264,7 +308,7 @@ local function run<P>(core: Core<P>, onRequest: (P) -> (), player: P, request: M
 		)
 		return
 	end
-	if not core.limiter.allow(player, act, now) then
+	if not allowed(core, player, act, flat, now) then
 		if act == ACT_CONTINUOUS then
 			core.pending[pendingKey(flat)] = { player = player, request = request }
 		end
