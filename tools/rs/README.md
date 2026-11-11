@@ -31,8 +31,10 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 
 | Crate | Binary | Replaces |
 |---|---|---|
+| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs`, and atomic entries at `<worktree>/cache/<tool>/<item>.<fingerprint>.bin` |
 | `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table with named exception pairs), their PASS, FAIL, WARN and EXCEPTED lines, the tally and the exit code |
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
+| `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
 | `mjob` | `mjob` | nothing (a new tool): runs a named check against a sha in its own worktree on the machine pool |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
 | `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
