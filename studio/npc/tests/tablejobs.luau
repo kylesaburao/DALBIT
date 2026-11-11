@@ -367,6 +367,50 @@ test("standPoints: a point extent stands reach round the point", function()
 	at(pts[4], 5, 1, 3, "-look")
 end)
 
+-- ---------------------------------------------------------------- GrillFor waits for a player on shift
+-- The failure these catch: a diner's REQUEST GRILL is taken by an NPC server at once, so a player on shift with the Grill
+-- verb never gets the visit. Times are the test's own: a job posted at 100, cover 90.
+local function grillJob(posted: number)
+	return { kind = K.GrillFor, posted = posted }
+end
+
+test("skipGrillFor: a fresh GrillFor is passed over while staff are on", function()
+	eq(TableJobs.skipGrillFor(grillJob(100), 100, true, 90), true, "just posted")
+	eq(TableJobs.skipGrillFor(grillJob(100), 189, true, 90), true, "a second short of the cover")
+end)
+
+test("skipGrillFor: a cover-old GrillFor is taken", function()
+	eq(TableJobs.skipGrillFor(grillJob(100), 190, true, 90), false, "exactly cover old")
+	eq(TableJobs.skipGrillFor(grillJob(100), 400, true, 90), false, "long after")
+end)
+
+test("skipGrillFor: with no staff on it is taken at once", function()
+	eq(TableJobs.skipGrillFor(grillJob(100), 100, false, 90), false)
+end)
+
+test("skipGrillFor: no other kind is ever passed over", function()
+	for _, kind in { K.WipeSpill, K.SwapGrate, K.ClearPot, K.Order, K.Bill } do
+		eq(TableJobs.skipGrillFor({ kind = kind, posted = 100 }, 100, true, 90), false, tostring(kind))
+	end
+end)
+
+test("Staff.update: a server at its post leaves a passed-over GrillFor open and takes it once not passed over", function()
+	local q = Service.new()
+	local s = Staff.newServer(1, ZONES, 0)
+	Staff.update(s, q, 0, CFG)
+	Service.post(q, K.GrillFor, "G1", "Dining", 100, { priority = CFG.Priority.Player })
+	local cfg = { Priority = CFG.Priority, ActTime = CFG.ActTime, JobRoles = { GrillFor = { Server = true } } }
+	local pass = function(job)
+		return TableJobs.skipGrillFor(job, 100, true, 90)
+	end
+	Staff.update(s, q, 100, cfg, pass)
+	eq(s.job, nil, "passed over")
+	Staff.update(s, q, 190, cfg, function(job)
+		return TableJobs.skipGrillFor(job, 190, true, 90)
+	end)
+	truthy(s.job ~= nil, "taken once cover old")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)

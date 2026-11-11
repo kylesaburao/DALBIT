@@ -22,6 +22,7 @@ local TablesideNames = table.freeze({
 		Npcs = "DalbitNpcs",
 		FoodBus = "FoodBus",
 		Work = "DalbitWork",
+		Plan = "Plan",
 		TablesideHooks = "TablesideHooks",
 		Profile = "DalbitProfile",
 		ProfileApi = "ProfileApi",

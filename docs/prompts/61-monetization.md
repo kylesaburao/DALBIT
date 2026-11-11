@@ -447,3 +447,34 @@ three rounds (final A-). It is the player DJ's spec, with these answers:
 86. **PERFECT DISHES: counter only** (rec), no STATS row; it feeds HEAD CHEF.
 87. Top-centre pills overlapped (the user's capture: ON SHIFT over FIRST NIGHT). One TopStack module (store and shifts
     area) stacks every top-centre pill: ON SHIFT, then GOALS, a Kit.Display row gap apart.
+88. The user (2026-11-11): "Note, game play mechanisms other than DJ should leverage traditional roblox game play UI
+    design elements and tool usage rather than being purely press a button on the screen. Research on this aspect and
+    apply it". Applies to the shifts and their jobs (THE LINE, TABLESIDE, bar, serving, front roles): in-world tools
+    (Roblox Tools in the backpack, held and used on the world), proximity prompts, carried objects and world feedback,
+    not screen buttons. Next: research (ops/ui-loop.md stage 1), then a design with a judge, then the user's answers,
+    before any rework.
+    The user's examples: "i.e. a knife tool is used on a piece of meat, drinks on carried on a tray tool, etc."
+
+## Answers, round 16: the player DJ UI (the user, 2026-11-11)
+
+The UI wireframes (canvas https://claude.ai/artifact/QMFyyPeTZzkTCGR9cTu6dx, sources in `docs/detail-notes/61/dj-ui/`)
+passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's spec, with these answers:
+
+89. **Phone layout: tabs on short or narrow screens** (rec): under 500 px tall or under 700 px wide; the full panel scales
+    down between 700 and 1280 px wide.
+90. **Waveforms in real CDJ colours** (against the rec of white brightness tiers): blue bass, amber mids, white highs,
+    as Pioneer's RGB waveform. The user opens the palette for the DJ panel's waveforms only.
+91. **Screen coverage as drawn** (rec): the open mixer covers about the bottom two thirds; the DECKS disc closes and
+    reopens it without leaving the decks.
+92. **Fine tempo buttons on touch** (rec): TEMPO - and + beside each phone tempo fader, 0.05% a step.
+93. The director's calls from the loop (the user may overrule): the vote reads YES 2 OF 3 NEEDED (the needed count, not
+    the voters); LOAD AGAIN TO REPLACE shows in the deck's name row for 2 s.
+94. The user (2026-11-11): "I want the CDJ equipment to follow design language from pioneer, Serato, etc, while still
+    keeping the futuristic seoul feel". **Both** (rec): the on-screen mixer panel (jog wheels, hot cue pads, the RGB
+    waveform, the DJM channel strip) and the hall booth's gear in the world, remodelled to match, both keeping the house's
+    smoked glass and LED of 2100 Seoul. The panel goes back through the UI loop (research, design with a judge) before
+    its build; the booth gear is a Build change at its owner's MOONLIGHT turn.
+95. **Deep Hotel Lobby (MusicDj, 135 BPM, 2:14) is replaced** (rec; the user asked "Should deep hotel lobby even be in the
+    hall?"). A deep house track of about 122 BPM and 3 to 5 minutes from the Roblox library: a builder shortlists by
+    `docs/ops/adding-music.md`, the user picks by ear, the new track gets its hall beat-log run, and the playlist change
+    goes through director-1 (Kit.Sound feeds the hashed show-data inputs). The ±8% tempo range stays.
