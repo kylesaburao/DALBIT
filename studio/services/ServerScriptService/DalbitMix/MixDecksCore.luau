@@ -11,7 +11,7 @@
 --   Core.setControl(channel, control, value) / Core.getControl(channel, control)   -- one knob of a channel by MixNames.Control name
 --   Core.ownerIds(core)               -- the distinct nonzero owners of both decks, deck A's first
 --   Core.playersOf(core)              -- those owners as players (an owner never seen as a player is warned of and left out)
---   Core.reset(core, state)           -- a fresh turn on `state`: serials, arms, locks, pending, judge, louder and silence cleared
+--   Core.reset(core, state)           -- a fresh turn on `state`: serials, arms, locks, pending, judge, louder, silence and pause cleared
 --   Core.MODULE                       -- the prefix every warning of the mixer server starts with
 -- Types are MixDecksTypes'. Tested by tests/mix_decks.luau through MixDecks.
 local DeckMath = require("../../ReplicatedStorage/DalbitMix/DeckMath")
@@ -55,6 +55,7 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 		judge = MixJudge.new(),
 		louder = nil,
 		silentSince = nil,
+		pausedAt = nil,
 		active = false,
 		houseHeld = false,
 		unclaim = nil,
@@ -188,6 +189,7 @@ function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
 	core.loadSerial = { [Deck.A] = 0, [Deck.B] = 0 }
 	core.louder = nil
 	core.silentSince = nil
+	core.pausedAt = nil
 	core.fade = nil
 	core.houseHeld = false
 	MixJudge.reset(core.judge)

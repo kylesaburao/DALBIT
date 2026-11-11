@@ -77,6 +77,7 @@ export type Core<P> = {
 	judge: MixJudge.Judge,
 	louder: MixNames.DeckId?,
 	silentSince: number?,
+	pausedAt: number?, -- a DJ's PAUSE that left the hall silent: the fill waits Silence.PauseGraceSeconds from it
 	active: boolean, -- the players hold the hall
 	houseHeld: boolean, -- the decks are handed back: no rating, no fill
 	unclaim: (() -> ())?,

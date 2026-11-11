@@ -78,6 +78,10 @@ end
 local KNOT = MixConfig.Judge.SampleSeconds -- the analysis's curve spacing
 local QUIET, BLIP = MixConfig.Silence.Audible / 2, MixConfig.Silence.Audible * 1.4
 local QUIET_SECONDS = MixConfig.Silence.FillSeconds * 2
+-- a DJ's PAUSE silences the hall: the house fills after the silence rule's own wait and the pause's grace, whichever is longer
+local PAUSE_FILL = math.max(MixConfig.Silence.FillSeconds, MixConfig.Silence.PauseGraceSeconds)
+-- a PAUSE pressed before the taken deck A starts lands at its start, Takeback.HandLeadSeconds ahead, and the grace runs from there
+local FIRST_PAUSE_FILL = PAUSE_FILL + MixConfig.Takeback.HandLeadSeconds
 local BLIP_KNOT = 3
 local OFF_PHASE = KNOT * 1.2 -- a tick step off the curve's knots, as a live server's ticks are
 local function quietIntro(): MixDecks.TrackInfo
@@ -464,7 +468,7 @@ test(
 	function()
 		local h = started()
 		press(h, DJ, Verb.Pause, Deck.A)
-		tickFor(h, MixConfig.Silence.FillSeconds - MixConfig.Judge.SampleSeconds * 2)
+		tickFor(h, FIRST_PAUSE_FILL - MixConfig.Judge.SampleSeconds * 2)
 		expect(#h.filled == 0, "filled before the silence had lasted long enough")
 		tickFor(h, MixConfig.Judge.SampleSeconds * 3)
 		expect(#h.filled == 1 and h.filled[1] == Deck.A, "the silent deck was not filled")
@@ -482,7 +486,7 @@ test("a fill with no next track warns and changes nothing (a silent skip would h
 	local h = started()
 	h.nextTrack.key = nil
 	press(h, DJ, Verb.Pause, Deck.A)
-	tickFor(h, MixConfig.Silence.FillSeconds + MixConfig.Judge.SampleSeconds * 2)
+	tickFor(h, FIRST_PAUSE_FILL + MixConfig.Judge.SampleSeconds * 2)
 	expect(#h.filled == 0 and #h.warns > 0, "no warning and no fill was expected")
 end)
 
@@ -718,7 +722,7 @@ test(
 		expect(h.attrs[Attr.Shared.Crossfader] == crossfader, "the hand-back fade kept moving the crossfader")
 		press(h, GUEST, Verb.Pause, Deck.A)
 		expect(attr(h, Deck.A, Attr.Deck.Playing) == false, "the new DJ's press was refused")
-		tickFor(h, MixConfig.Silence.FillSeconds + MixConfig.Judge.SampleSeconds * 2)
+		tickFor(h, PAUSE_FILL + MixConfig.Judge.SampleSeconds * 2)
 		expect(#h.filled == 1, "the silence rule stayed off after the take")
 	end
 )
@@ -743,7 +747,7 @@ test(
 		local h = started()
 		h.nextTrack.key = "t5"
 		press(h, DJ, Verb.Pause, Deck.A)
-		tickEvery(h, OFF_PHASE, MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
+		tickEvery(h, OFF_PHASE, FIRST_PAUSE_FILL + OFF_PHASE * 2)
 		expect(#h.filled == 1, "the silence was not filled")
 		local pos = attr(h, Deck.A, Attr.Deck.Pos)
 		expect(pos == QUIET_SECONDS, "the fill started at " .. tostring(pos) .. ", not where its level holds")
@@ -759,7 +763,7 @@ test(
 		local h = started()
 		h.nextTrack.key = "t6"
 		press(h, DJ, Verb.Pause, Deck.A)
-		tickFor(h, MixConfig.Silence.FillSeconds + MixConfig.Judge.SampleSeconds * 2)
+		tickFor(h, FIRST_PAUSE_FILL + MixConfig.Judge.SampleSeconds * 2)
 		expect(#h.filled == 1 and attr(h, Deck.A, Attr.Deck.Pos) == 0, "the fill did not start at 0")
 		expect(#h.warns == 1, "expected one warning, got " .. #h.warns)
 	end

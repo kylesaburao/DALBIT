@@ -238,6 +238,10 @@ local function performTransport<P>(core: Core<P>, flat: Flat, now: number): bool
 		core.say("refusal:" .. refusal, MODULE .. "request refused: " .. refusal)
 		return false
 	end
+	-- a PAUSE of a playing deck is the DJ's own silence: the house fill waits Silence.PauseGraceSeconds from it
+	if flat.verb == Verb.Pause and deck.playing and not moved.playing then
+		core.pausedAt = t
+	end
 	core.state.decks[deckId] = moved
 	return true
 end

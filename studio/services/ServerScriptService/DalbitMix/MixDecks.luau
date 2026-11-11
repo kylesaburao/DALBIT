@@ -26,7 +26,7 @@
 --                           theirs is released when it next reaches its end
 --   decks:fadeToHouse()     case 1: nobody owns either deck; the louder deck's EQ, filter and loop go flat over Takeback.FlatBars bars,
 --                           its fader and the crossfader come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
---                           is rated or filled after. Not taken: warned, nothing
+--                           is rated or filled after, and a DJ's pause grace (MixDecksWatch) ends. Not taken: warned, nothing
 --   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared
 --                           and the tick stops (with a hand-back fade running, once it is done). Not taken: warned, nothing
 --   decks:louder() -> deck?   the deck that is the louder one now (nil while neither is audible)
@@ -202,6 +202,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 			else Deck.B
 		setOwnerIds(core, nil, nil)
 		core.state.crossOwner = 0
+		core.pausedAt = nil
 		core.fade = Fade.plan(core, target, env.now())
 		core.houseHeld = true
 		Core.flush(core)
