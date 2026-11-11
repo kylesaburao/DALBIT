@@ -54,6 +54,10 @@ file is the builder's side of that arrangement; a brief's own rules add to it.
      or the show data reads. Until `which_suites` picks suites by Kit section (b4), land such a branch by hand: rebase
      (`git rebase origin/main || exit`), run those suites through `run_suites --only`, run the gate, push, and
      name the sections and suites in the commit or report.
+     **A landing by hand pushes only when every step passed** (g2, 2026-11-11, after a push went out with its suites
+     never run: the suite runner had moved and the chain checked only the rebase and the gate). Chain every step with
+     `&&` (or `set -e`): rebase, `tools/rs/bin/run_suites --only ...`, the gate, then `git push`; never `;` or a
+     chain that tests only the last step. A missing tool is a failure, never a skip.
   4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites`, `seoul_plan.py`,
      `seoul_plan_check.py` or `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
      confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never

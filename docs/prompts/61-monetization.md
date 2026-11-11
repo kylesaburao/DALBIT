@@ -752,3 +752,12 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        measured from the real button rect, not estimated: the rail moves up or into its two columns until it clears.
     3. The rail's discs keep at least 8 px between them at every matrix size (metric 6); where one column can't, it
        takes two.
+152. **DJ rulings for g2-srv2** (the director, from dj-workflow.md; each the recommended option):
+    1. CUE on a playing deck pauses it and starts the 30 s pause grace too, as a DJ-made silence.
+    2. One rating per load also spends the outgoing deck's load, so blending back into the handed house track never
+       rates; the house track isn't the DJ's song.
+    3. A refused take that rolls back keeps the player's misses and resets only the 45 s call window.
+    4. The blend and louder-flip hold stays in seconds (Judge.HoldSeconds), since a deck may have no tempo.
+    5. A B2B guest takes the held deck by the held-deck rule when no deck is louder at accept.
+    The client readers of the louder deck (MixPanelAir, HallPulse) use the server's held deck, so the panel and the
+    lights agree with the judge.
