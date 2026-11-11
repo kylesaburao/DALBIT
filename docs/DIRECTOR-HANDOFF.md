@@ -1,6 +1,6 @@
 # Director handoff
 
-## Live state (2026-11-10; director-1, the only director): brief 59 running
+## Live state (2026-11-10; director-1, the only director): brief 59 complete, all five items live
 
 **Places and serves (on; the director owns them).** MOONLIGHT on Rojo 34872 from the main checkout plus the main
 auto-pull; TestPlace 34874, TestPlace2 34873, TestPlace3 34875, each checkout detached at main ab9475f3 (moved while
@@ -18,7 +18,12 @@ unserved) serving an untracked `testplace.project.json`. The user connected all 
 
 **Brief:** `docs/prompts/59-stadium-queue.md`, every answer recorded. Items 1 to 3 are done and live.
 
-**Item 4 (the roof mouth), waiting on MOONLIGHT being reopened.**
+**Items 4 and 5 live (2026-11-10).** All four sections now read f85c90af14d0, deployed from ed27c03b. The MOONLIGHT Play
+passed and the backups are deleted (detail in brief 59). The user restarted MOONLIGHT and TestPlace and reconnected both;
+TestPlace3 is still not open, and its serve 34875 is up. No work in flight. b1, b2 and b3 are idle; their area files are
+current (b2's bbeec4dc, w1's a63712f5). Next: wait for the user's next phase.
+
+History of the wait (kept for the record):
 - Main is at f99fd99e, b3's train: b3's wall half, b2's roof 8be1a44d and one regenerate.
 - f99fd99e passes 167 suites and the gate, numerics are fresh, and the folder check is clean.
 - MOONLIGHT and TestPlace dropped out of Studio (MCP: two unnamed instances, "Place is not open"). The user can't
