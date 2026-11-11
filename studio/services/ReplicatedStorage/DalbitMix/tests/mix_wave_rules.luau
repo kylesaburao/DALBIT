@@ -1,0 +1,299 @@
+--!strict
+-- Offline test of the waveform arithmetic (DalbitMix/MixWaveRules.luau). Each test names the failure it catches. Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitMix/tests/mix_wave_rules.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails. The synthetic track has a beat every
+-- 0.5 s and flat curves; the real tracks are the club's HallTrackData.
+local HallTrackData = require("../../../../club/client/HallTrackData")
+local MixBeat = require("../MixBeat")
+local MixConfig = require("../MixConfig")
+local MixJudge = require("../MixJudge")
+local MixPanelConfig = require("../MixPanelConfig")
+local MixWaveRules = require("../MixWaveRules")
+
+local Wave = MixConfig.Wave
+local passed, failed = 0, {}
+local function expect(ok: boolean, what: string?)
+	if not ok then
+		error(what or "expectation failed", 2)
+	end
+end
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(function(): string?
+		fn()
+		return nil
+	end)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function near(a: number, b: number, eps: number?): boolean
+	return math.abs(a - b) <= (eps or 1e-9)
+end
+
+local SPACING = 0.5
+local BEATS = 400
+local DURATION = (BEATS - 1) * SPACING
+local COLORS: MixWaveRules.Colors =
+	{ Low = Wave.Colors.Low, Mid = Wave.Colors.Mid, High = { r = 255, g = 255, b = 255 } }
+
+local function flat(value: number): MixBeat.Curve
+	return { hop = Wave.CurveHopSeconds, start = 0, values = table.create(BEATS * 2 + 2, value) }
+end
+local function trackOf(rms: number, bass: number, mid: number, high: number, offset: number?): MixBeat.Track
+	local beats = {}
+	for i = 1, BEATS do
+		beats[i] = (i - 1) * SPACING + (offset or 0)
+	end
+	return MixBeat.track(
+		{ beats = beats, firstBeat = 0, phrases = { 0 } },
+		flat(rms),
+		flat(bass),
+		flat(mid),
+		flat(high)
+	)
+end
+
+test("the window is WindowSeconds across WindowBars bars with the playhead PlayheadShare in", function()
+	expect(near(MixWaveRules.barSeconds(), Wave.CurveHopSeconds), "a bar is not one curve bin")
+	expect(
+		near(MixWaveRules.windowStart(100), 100 - Wave.WindowSeconds * Wave.PlayheadShare),
+		"playhead not a third in"
+	)
+	local lo, hi = MixWaveRules.binRange(MixWaveRules.windowStart(100))
+	expect(hi - lo == Wave.WindowBars, "window does not span WindowBars bins: " .. (hi - lo))
+	expect(near(MixWaveRules.stripOffset(32), -32 / Wave.WindowSeconds), "strip offset wrong")
+end)
+
+test(
+	"the strip's offset puts a song time at its playhead share of the lane (a strip drawn at the wrong scale drifts off the beat)",
+	function()
+		local duration, pos = 200, 80
+		local ws = MixWaveRules.windowStart(pos)
+		local laneX = MixWaveRules.stripOffset(ws) + (pos / duration) * (duration / Wave.WindowSeconds)
+		expect(near(laneX, Wave.PlayheadShare, 1e-9), "playing position not at the playhead: " .. laneX)
+	end
+)
+
+test(
+	"enterRange makes only the entering bins when moving forward, and every bin after a jump or a move back",
+	function()
+		local from, to = MixWaveRules.enterRange(10, 74, 11, 75)
+		expect(from == 75 and to == 75, "forward step drew more than the entering bin")
+		from, to = MixWaveRules.enterRange(10, 74, 10, 74)
+		expect(from > to, "an unchanged window drew bars")
+		from, to = MixWaveRules.enterRange(10, 74, 200, 264)
+		expect(from == 200 and to == 264, "a seek did not redraw the window")
+		from, to = MixWaveRules.enterRange(10, 74, 5, 69)
+		expect(from == 5 and to == 69, "a loop jump back did not redraw the window")
+		from, to = MixWaveRules.enterRange(nil, nil, 3, 67)
+		expect(from == 3 and to == 67, "a fresh strip did not draw the window")
+		from, to = MixWaveRules.enterRange(10, 74, 14, 78)
+		expect(from == 75 and to == 78, "a four bin step skipped or repeated bins")
+	end
+)
+
+test(
+	"a bar's height is the rms and its stack splits it by the band shares, bottom up, LOW then MID then HIGH",
+	function()
+		local profile = MixWaveRules.profile(trackOf(0.8, 0.5, 0.3, 0.2), DURATION)
+		local low, mid, high = MixWaveRules.binStack(profile, 4)
+		expect(near(low + mid + high, 0.8, 1e-6), "stack does not sum to the rms")
+		expect(near(low, 0.4, 1e-6) and near(mid, 0.24, 1e-6) and near(high, 0.16, 1e-6), "band shares wrong")
+		low, mid, high = MixWaveRules.binStack(profile, -1)
+		expect(low == 0 and mid == 0 and high == 0, "a bin before the track has height")
+		low, mid, high = MixWaveRules.binStack(profile, profile.count)
+		expect(low == 0 and mid == 0 and high == 0, "a bin after the track has height")
+	end
+)
+
+test("a silent bin draws no bar, not a divide by zero", function()
+	local profile = MixWaveRules.profile(trackOf(0, 0, 0, 0), DURATION)
+	local low, mid, high = MixWaveRules.binStack(profile, 3)
+	expect(low == 0 and mid == 0 and high == 0, "silence has height")
+	expect(low == low and mid == mid and high == high, "NaN from silence")
+end)
+
+test("a bar's colour is the weighted mean of the three band colours, HIGH from the caller", function()
+	local r, g, b = MixWaveRules.blendRgb(1, 0, 0, COLORS)
+	expect(r == Wave.Colors.Low.r and g == Wave.Colors.Low.g and b == Wave.Colors.Low.b, "pure bass is not LOW")
+	r, g, b = MixWaveRules.blendRgb(0, 0, 1, COLORS)
+	expect(r == 255 and g == 255 and b == 255, "pure highs are not the passed HIGH colour")
+	r = MixWaveRules.blendRgb(1, 1, 0, COLORS)
+	expect(near(r, (Wave.Colors.Low.r + Wave.Colors.Mid.r) / 2, 1e-9), "an even mix is not the mean")
+end)
+
+test(
+	"the overview has the requested bar count, each the mean of its stretch, and the played part counts the bars passed",
+	function()
+		local profile = MixWaveRules.profile(trackOf(0.6, 1, 0, 0), DURATION)
+		local view = MixWaveRules.overview(profile, Wave.OverviewBars, COLORS)
+		expect(#view.height == Wave.OverviewBars and #view.r == Wave.OverviewBars, "wrong bar count")
+		for i = 1, Wave.OverviewBars do
+			expect(near(view.height[i], 0.6, 1e-6), "bar " .. i .. " is not the mean rms")
+			expect(near(view.r[i], Wave.Colors.Low.r, 1e-6), "bar " .. i .. " is not the bass colour")
+		end
+		local bars = Wave.OverviewBars
+		expect(MixWaveRules.playedBars(0, DURATION, bars) == 0, "nothing played at 0")
+		expect(MixWaveRules.playedBars(DURATION / 2, DURATION, bars) == bars / 2, "half the track is not half the bars")
+		expect(MixWaveRules.playedBars(DURATION * 2, DURATION, bars) == bars, "past the end is not all played")
+		expect(MixWaveRules.playedBars(-5, DURATION, bars) == 0, "before the start is not none played")
+		expect(MixWaveRules.playedBars(10, 0, bars) == 0, "a zero length track divides by zero")
+	end
+)
+
+test("a track shorter than the overview has bars all the same, never an out of range read", function()
+	local profile = MixWaveRules.profile(trackOf(0.5, 1, 1, 1), 2)
+	local view = MixWaveRules.overview(profile, Wave.OverviewBars, COLORS)
+	expect(#view.height == Wave.OverviewBars, "short track dropped bars")
+	for i = 1, #view.height do
+		expect(view.height[i] == view.height[i], "NaN bar " .. i)
+	end
+end)
+
+test("markRange finds exactly the beats inside the window, edges included, and none off the ends", function()
+	local times = { 0, 0.5, 1, 1.5, 2, 2.5 }
+	local first, last = MixWaveRules.markRange(times, 0.5, 2)
+	expect(first == 2 and last == 5, "edges not included: " .. first .. " " .. last)
+	first, last = MixWaveRules.markRange(times, 0.6, 1.9)
+	expect(first == 3 and last == 4, "interior wrong: " .. first .. " " .. last)
+	first, last = MixWaveRules.markRange(times, 9, 12)
+	expect(first > last, "beats found past the end")
+	first, last = MixWaveRules.markRange(times, -5, -1)
+	expect(first > last, "beats found before the start")
+	first, last = MixWaveRules.markRange(times, -5, 99)
+	expect(first == 1 and last == 6, "whole track not found")
+end)
+
+test("a window never holds more beat ticks or phrase marks than the pools, on any real track", function()
+	local worst = 0
+	for key, analysis in HallTrackData do
+		local curves = analysis.curves
+		local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
+		local starts = MixBeat.phraseStarts(track, MixConfig.Judge.Phrase.Units[1])
+		local t = 0
+		while t < analysis.duration do
+			local ws = MixWaveRules.windowStart(t)
+			local first, last = MixWaveRules.markRange(track.beats, ws, ws + Wave.WindowSeconds)
+			worst = math.max(worst, last - first + 1)
+			local pf, pl = MixWaveRules.markRange(starts, ws, ws + Wave.WindowSeconds)
+			expect(pl - pf + 1 <= MixWaveRules.Look.MaxPhraseMarks, key .. " phrase marks exceed the pool")
+			t += 1
+		end
+	end
+	expect(worst > 0, "no beats found in any window")
+	expect(worst <= MixWaveRules.Look.MaxMarks, "beat ticks exceed the pool: " .. worst)
+end)
+
+test("every real track's profile is finite and in range, with an overview of the right size", function()
+	local keys = 0
+	for key, analysis in HallTrackData do
+		keys += 1
+		local curves = analysis.curves
+		local track = MixBeat.track(analysis, curves.rms, curves.bass, curves.mid, curves.high)
+		local profile = MixWaveRules.profile(track, analysis.duration)
+		expect(profile.count == math.ceil(analysis.duration / Wave.CurveHopSeconds), key .. " bin count")
+		for i = 1, profile.count do
+			local sum = profile.low[i] + profile.mid[i] + profile.high[i]
+			expect(profile.rms[i] >= 0 and profile.rms[i] <= 1, key .. " rms out of range at " .. i)
+			expect(sum == 0 or near(sum, 1, 1e-6), key .. " band shares do not sum to 1 at " .. i)
+		end
+		expect(
+			#MixWaveRules.overview(profile, Wave.OverviewBars, COLORS).height == Wave.OverviewBars,
+			key .. " overview"
+		)
+	end
+	expect(keys > 0, "HallTrackData is empty")
+end)
+
+test("a level lights cells from the bottom: none at silence, all at full, never past the count, monotone", function()
+	local cells = MixPanelConfig.Count.MeterCells
+	expect(MixWaveRules.litCells(0, cells) == 0, "silence lit a cell")
+	expect(MixWaveRules.litCells(1, cells) == cells, "full level did not light every cell")
+	expect(MixWaveRules.litCells(5, cells) == cells, "an over range level lit past the meter")
+	expect(MixWaveRules.litCells(-1, cells) == 0, "a negative level lit a cell")
+	local previous = 0
+	for i = 0, 100 do
+		local lit = MixWaveRules.litCells(i / 100, cells)
+		expect(lit >= previous, "lit count fell as the level rose at " .. i)
+		previous = lit
+	end
+	expect(MixWaveRules.litCells(0.5, cells) == math.floor(cells / 2 + 0.5), "half level is not the middle cell")
+end)
+
+test("the phase offset is the judge's: the same gap in ms as a cut's gapMs, same tempo or half or double", function()
+	local base = trackOf(0.5, 0.5, 0.5, 0.5)
+	local cases = {
+		{ posOut = 100.0, posIn = 100.03, bpmOut = 120, bpmIn = 120 },
+		{ posOut = 100.0, posIn = 99.95, bpmOut = 120, bpmIn = 120 },
+		{ posOut = 100.0, posIn = 100.02, bpmOut = 120, bpmIn = 240 },
+		{ posOut = 100.1, posIn = 100.0, bpmOut = 240, bpmIn = 120 },
+	}
+	for _, case in cases do
+		local judge = MixJudge.new()
+		local function sample(time: number, levelA: number, levelB: number): MixJudge.Sample
+			return {
+				time = time,
+				decks = {
+					A = { track = base, pos = case.posOut, bpm = case.bpmOut, level = levelA, bass = 0 },
+					B = { track = base, pos = case.posIn, bpm = case.bpmIn, level = levelB, bass = 0 },
+				},
+			}
+		end
+		MixJudge.step(judge, sample(0, 1, 0))
+		MixJudge.step(judge, sample(0.25, 0, 0))
+		local event = MixJudge.step(judge, sample(0.5, 0, 1))
+		expect(event ~= nil and event.gapMs ~= nil, "no cut event to compare")
+		local offset = MixWaveRules.phaseOffset(
+			{ track = base, pos = case.posIn, bpm = case.bpmIn },
+			{ track = base, pos = case.posOut, bpm = case.bpmOut }
+		)
+		local judged = (event :: MixJudge.Event).gapMs :: number
+		expect(
+			near(math.abs(offset.ms), judged, 1e-6),
+			`meter {offset.ms} ms against the judge's {judged} ms at {case.bpmOut}/{case.bpmIn}`
+		)
+	end
+end)
+
+test(
+	"the phase offset sign: a later incoming beat reads positive, an earlier one negative, locked reads zero",
+	function()
+		local a = trackOf(0.5, 0.5, 0.5, 0.5)
+		local b = trackOf(0.5, 0.5, 0.5, 0.5, 0.05)
+		local bpm = MixBeat.bpmOf(a)
+		local locked = MixWaveRules.phaseOffset({ track = a, pos = 10, bpm = bpm }, { track = a, pos = 10, bpm = bpm })
+		expect(near(locked.ms, 0, 1e-9) and near(locked.beats, 0, 1e-12), "locked decks are not zero")
+		-- the grid of b is 50 ms after a's, so at the same song time b's next beat is 50 ms later than a's
+		local late = MixWaveRules.phaseOffset({ track = b, pos = 10, bpm = bpm }, { track = a, pos = 10, bpm = bpm })
+		expect(near(late.ms, 50, 1e-6), "a late grid is not +50 ms: " .. late.ms)
+		local early = MixWaveRules.phaseOffset({ track = a, pos = 10, bpm = bpm }, { track = b, pos = 10, bpm = bpm })
+		expect(near(early.ms, -50, 1e-6), "an early grid is not -50 ms: " .. early.ms)
+		expect(math.abs(late.beats) <= 0.5, "the gap left -0.5..0.5")
+	end
+)
+
+test("the phase bars close when locked and clamp inside the meter when far out", function()
+	local ref, moving = MixWaveRules.phaseBars(0)
+	expect(ref == moving, "locked bars do not overlap")
+	local _, far = MixWaveRules.phaseBars(0.5)
+	expect(far == 1, "half a beat late is not the meter's edge")
+	_, far = MixWaveRules.phaseBars(7)
+	expect(far == 1, "an out of range gap left the meter")
+	_, far = MixWaveRules.phaseBars(-7)
+	expect(far == 0, "an out of range early gap left the meter")
+end)
+
+test("the phase text names the deck, the sign and whole ms, and never shows -0", function()
+	expect(MixWaveRules.phaseText("B", 12.4) == "B +12 MS", MixWaveRules.phaseText("B", 12.4))
+	expect(MixWaveRules.phaseText("A", -7.6) == "A -8 MS", MixWaveRules.phaseText("A", -7.6))
+	expect(MixWaveRules.phaseText("A", -0.2) == "A +0 MS", MixWaveRules.phaseText("A", -0.2))
+end)
+
+print(("%d passed, %d failed"):format(passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, ", "))
+end
