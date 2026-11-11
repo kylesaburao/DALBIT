@@ -596,3 +596,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     a result channel (pending, failed, sent, recipient left) and a gift-target list that leaves out owners; the
     index lane 160 with the grid 512 to 580 makes room for NEW on Wide1440; Roblox text has no letter-spacing, so the
     tiers drop their em spacing; a Robux gift goes CONFIRM, then Roblox's prompt; the hidden pills follow item 135.
+137. **Landing first; the user play-tests** (the user, 2026-11-11: "Just focus on getting things in and I can look at
+    play test myself"). For brief 61's remaining work, builders land finished branches without their own Play runs and
+    without ui-loop stage 4's capture and verify rounds; the user play-tests and reports. Offline suites and the gate
+    still apply, and a MOONLIGHT writer turn keeps its own gates.
