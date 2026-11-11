@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline test of studio/context/seoul_roof_kit_faces.py on a made-up kit tower (a square block with a fin on its
-drum-side face): the stone is the face query's outline with the fin in it, the seat line stands the standoff off every
+drum-side face): the stone is the face query's outline with the fin in it, the edge stone without it, the seat line stands the standoff off every
 edge of it (the fin's sides and toe included), a member inside the fin reads as housed, and the standoff is the shoe's
 depth plus COPLANAR_SET.
 Run from the repo root: python3 studio/context/tests/seoul_roof_kit_faces_test.py
@@ -66,6 +66,9 @@ def test_stone_and_seat():
     check(stone(z) is not stone(z) and stone(z) == stone(z), "each call gets its own list of the held outline")
     check(RK.housed(stone, (-HALF - FIN_P / 2, 0.0), z), "a member inside the fin is housed")
     check(not RK.housed(stone, (-HALF - FIN_P - 1.0, 0.0), z), "a member in front of the fin isn't")
+    bare = RK.edge_stone_at(spec, ROOT)(z)
+    check(abs(geom.boundary_distance(bare, (-HALF, 0.0))) < TOL and not geom.point_in_polygon(bare, toe),
+          "the edge stone leaves the fin out: its face runs across the fin's root")
 
 
 def test_pushed():
