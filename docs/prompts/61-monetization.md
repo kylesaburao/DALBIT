@@ -602,3 +602,12 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     still apply, and a MOONLIGHT writer turn keeps its own gates. The user, 2026-11-11: "Dont pause on for me to do playtest":
     nothing waits on the user's play test; builders go straight on to the next item, and the user's findings come back as
     new work.
+138. **Less process, more work** (the user, 2026-11-11: "Improve whatever necessary. This project has bloated to checks and
+    processes rather than actually getting work done"). For brief 61's remaining work:
+    - no new design or judge rounds unless the user asks; approved boards and specs are built as they stand, and gaps
+      are settled by the builder with a one-line note, not a question round;
+    - builders report only at a landing (sha, what is in) and when blocked; no status-only reports;
+    - each branch lands once, when whole; sub-branches merge into it locally, never separately to main;
+    - a builder runs its branch's direct suites while working and the landing checks once at the end;
+    - the tooling asks (incremental cached gate, one gate pass per landing, Kit-section which_suites) are with
+      director-1's b4.
