@@ -194,7 +194,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
   drum** on all three towers (the director's call, from b1's and b3's surveys). The rig's columns stand inside the
   collar band.
 - **Item 13's trusses:** none exist on main; the roof spines replaced them (answer 127). The spines land in their shoes
-  on the collar's face, and megacolumns pass inside the collar.
+  on the shaft's face just above the collar (springs about 97, edges 99, deck 105, all over the collar's top at 67),
+  in skin cuts snapped to whole piers with stone round each shoe; the tie's shoes (about 74 to 80) likewise. The live
+  roof doesn't move (the director's call, from b1's and b3's measurements). Megacolumns pass inside the collar.
 - **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
   level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
 - **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
