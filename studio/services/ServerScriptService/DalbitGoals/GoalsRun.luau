@@ -38,7 +38,7 @@ export type Deps = {
 	playersAt: (tableKey: string) -> { Who },
 	isFriend: (a: Who, b: Who) -> boolean,
 	publish: (player: Who, payload: GoalsTypes.Payload) -> (),
-	setWork: (player: Who, text: string) -> (),
+	setWork: (player: Who, text: string, id: string?) -> (),
 	spawn: (fn: () -> ()) -> (),
 	say: (reason: string, message: string) -> (),
 }
@@ -103,7 +103,8 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 	local function save(player: Who, entry: Entry)
 		api.setSection(player, N.Section.Saved, { [N.Field.State] = entry.state, [N.Field.Hidden] = entry.hidden })
 		deps.publish(player, GoalsText.payload(rules, entry.state, entry.hidden))
-		deps.setWork(player, GoalsText.work(rules, entry.state))
+		local workText, workId = GoalsText.work(rules, entry.state)
+		deps.setWork(player, workText, workId)
 	end
 
 	local function pay(player: Who, rewards: { Reward })
