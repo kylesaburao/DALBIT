@@ -26,3 +26,13 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
 5. **Life cues, all four** ("Balconies up high", "Terraces at setbacks", "Plant floors", "Lit rooms vary"): recessed
    balconies on the upper blocks; a planted terrace with railings at each block step; louvred plant floors every 25 to
    35 floors; lit rooms that vary by floor and night (some dark, some blinds part-way).
+6. **The second studies failed too** (the user: "It literally looks the same as the generic towers. You have seemed to
+   improve nothing."). The director's diagnosis: both rounds drew a flat per-floor grid (floor lines, mullions,
+   spandrel trim) that at any distance reads as the generic tower's texture. What sets towers like Central Park Tower
+   and 111 West 57th apart works above the floor: a **giant order** (frames, piers or bays spanning 6 to 15 floors),
+   **real depth** (elements metres proud, with shadow), **change with height** (each block its own variation, finer
+   toward the top, punctuated by plant floors, terraces and crowns), and the Korean language at that scale (eaves and
+   brackets at the giant order's capitals, lattice as large screens over groups of floors).
+7. **Next round: whole towers drawn at tower scale** ("Redraw at tower scale"): each tower in 3D with depth and light,
+   beside a generic tower, before anything is built.
+8. **Dark glass** (the user: "if anything, at least use black/dark tinted glass"): the glazing is black or dark-tinted.
