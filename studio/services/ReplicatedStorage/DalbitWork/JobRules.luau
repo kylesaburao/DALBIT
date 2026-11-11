@@ -1,0 +1,428 @@
+--!strict
+-- The roles' jobs as rules (6c-design.md decisions 8-11): a ticket's cook method and its steps, a step's check, the
+-- pass's plates and rail, and a drink's mix and how it looks. Pure Luau on plain values, no game access; its only
+-- require is WorkNames, so the offline tests drive it (studio/services/ReplicatedStorage/DalbitWork/tests/jobs.luau).
+-- ModuleScript at ReplicatedStorage.DalbitWork.JobRules.
+--
+-- config is WorkConfig's (Cook, Bar, Verbs); menu maps an item key to its menu class (MenuData's items); food is Kit.Food
+-- (its Table.KitchenClass maps a menu class to the kitchen's, its Kitchen.Classes give each kitchen class's cook
+-- seconds). A ticket is Kitchen's (items: kitchen class -> count; payload: a player's { basket = { [itemKey] = n } } or
+-- nil).
+--
+--   JobRules.cookMethod(ticket, menu, config, food) -- method (a config.Cook.Methods key), item (the basket's item it
+--                                           -- cooks, nil for an NPC party's ticket), or nil when nothing on it is
+--                                           -- cooked: the ticket's slowest cooked class decides, and of a basket's
+--                                           -- items of that class the first by key
+--   JobRules.steps(method, config)          -- its steps in order and its station (a config.Cook.Stations key); a method
+--                                           -- the config doesn't have is an error
+--   JobRules.newCook(method)                -- a cook's progress { method, i = 1 }
+--   JobRules.step(progress, step, config)   -- ok (the expected step), done (that was the last)
+--   JobRules.holdOf(step, config)           -- a step's hold in seconds, or nil for a tap
+--   JobRules.dish(ticket, menu)             -- the word a ticket shows as a plate: its basket's first item by key, or
+--                                           -- its first kitchen class by name for an NPC party's
+--   JobRules.plates(tickets, seed)          -- the pass's plates: the Ready tickets' ids in a shuffled order (the match
+--                                           -- is the job: the rail keeps the tickets' own order), stable for a seed
+--   JobRules.match(plateId, ticketId)       -- a plate goes with its own ticket
+--   JobRules.mix(item, taps, method, config) -- how the drink comes out: WorkNames.Look's Right, Off (the taps are
+--                                           -- wrong) or Cloudy (only the method is); an item with no recipe is Right
+--   JobRules.drinkOf(ticket, config)        -- the first item of a player's basket with a recipe, or nil
+--   JobRules.named(taps, method, config)    -- free mixing (no drink ordered): the first recipe by key whose taps these
+--                                           -- are, and how it came out (Right, or Cloudy for another method); nil when
+--                                           -- they make no recipe
+-- The station prompts (Jobs builds a player's from these each pass):
+--   JobRules.skip(kind, opts)               -- Service.take's skip for a press: passes over every job but an open one
+--                                           -- of kind, a waiting one (a tray still riding), one of another ticket
+--                                           -- (opts.ticket) and one opts.can(job) refuses (a table with no place)
+--   JobRules.offers(s, config)              -- the prompts to show: s = { verbs (the chip's, a set of WorkNames.Verb),
+--                                           -- job (the one held, or nil), cook (its progress), open = { [kind] =
+--                                           -- true } (an open job of that kind the player may take), glow (a called
+--                                           -- tray at the pickup), at = { rail, lift, pickup, bar, desk, table,
+--                                           -- station = fn(key) } }; each { id, verb (a WorkNames.Offer), step?, at,
+--                                           -- hold?, glow? }, where a place is nil none is offered. Holding a job: its
+--                                           -- next step (a cook step at its station, DELIVER at the table, MIX at the
+--                                           -- bar); else COOK at the rail, RUN at the lift, TAKE TRAY at the pickup
+--                                           -- while one is open, MIX at the bar and GREET at the desk always (free
+--                                           -- mixing; a greeting finds its own arrival)
+--   JobRules.card(job, ticket, cook, menu, config, number, extra) -- the job card: { verb, dish, steps?, step?, table?,
+--                                           -- key?, look?, called? } (extra: { look, called }), nil with no job
+--   JobRules.passCard(ready, menu, seed, numberOf, picked, called) -- the PASS card from the Ready tickets in the rail's
+--                                           -- order: plates { { id, dish } } shuffled (JobRules.plates), tickets
+--                                           -- { { id, dish, table?, key? } } in order, picked, called (a list of ids)
+-- Types: Ticket, Menu, Progress, Job, Offer, AtPlaces, OfferState, Extra, Card, Plate, RailTicket, PassCard.
+local WorkNames = require("./WorkNames")
+
+local Kind, Verb, OfferName, OfferId = WorkNames.Kind, WorkNames.Verb, WorkNames.Offer, WorkNames.OfferId
+
+local JobRules = {}
+
+export type Ticket = { id: number, key: any?, items: { [string]: number }?, payload: any? }
+export type Menu = { [string]: string }
+export type Progress = { method: string, i: number }
+export type Job = { kind: string, ticket: number?, waiting: boolean? }
+export type Offer = { id: string, verb: string, at: any, step: string?, hold: number?, glow: boolean? }
+export type AtPlaces = {
+	rail: any?,
+	lift: any?,
+	pickup: any?,
+	bar: any?,
+	desk: any?,
+	table: any?,
+	station: ((string) -> any)?,
+}
+export type OfferState = {
+	verbs: { [string]: boolean },
+	job: Job?,
+	cook: Progress?,
+	open: { [string]: boolean }?,
+	glow: boolean?,
+	at: AtPlaces?,
+}
+export type Extra = { look: string?, called: boolean? }
+export type Card = {
+	verb: string,
+	table: number?,
+	dish: string?,
+	key: string?,
+	steps: { string }?,
+	step: number?,
+	look: string?,
+	called: boolean?,
+}
+export type Plate = { id: number, dish: string? }
+export type RailTicket = { id: number, dish: string?, table: number?, key: string? }
+export type PassCard = { plates: { Plate }, tickets: { RailTicket }, picked: number?, called: { number } }
+type CookConfig = {
+	Cook: {
+		Methods: { [string]: { station: string, steps: { string } } },
+		Holds: { [string]: number },
+		Items: { [string]: string },
+		Classes: { [string]: string },
+	},
+}
+type BarConfig = {
+	Bar: { Recipes: { [string]: { taps: { string }, method: string, ordered: boolean? } } },
+}
+type Food = { Kitchen: { Classes: { [string]: { cook: number? } } }, Table: { KitchenClass: { [string]: string } } }
+
+local function sortedKeys(t: { [string]: any }): { string }
+	local keys = {}
+	for k in t do
+		table.insert(keys, k)
+	end
+	table.sort(keys)
+	return keys
+end
+
+local function basketOf(ticket: Ticket): { [string]: number }?
+	local payload = ticket.payload
+	if type(payload) ~= "table" then
+		return nil
+	end
+	local basket = payload.basket
+	if type(basket) ~= "table" then
+		return nil
+	end
+	return basket
+end
+
+-- a kitchen class's cook seconds, nil for a fast class (no cook step)
+local function cookTime(food: Food, class: string): number?
+	local c = food.Kitchen.Classes[class]
+	if c == nil then
+		return nil
+	end
+	return c.cook
+end
+
+function JobRules.cookMethod(ticket: Ticket, menu: Menu, config: CookConfig, food: Food): (string?, string?)
+	-- the slowest cooked class on the ticket
+	local slowest, best = nil, -1
+	for _, class in sortedKeys(ticket.items or {}) do
+		local t = cookTime(food, class)
+		if t ~= nil and t > best then
+			slowest, best = class, t
+		end
+	end
+	if slowest == nil then
+		return nil, nil
+	end
+	local basket = basketOf(ticket)
+	if basket ~= nil then
+		for _, key in sortedKeys(basket) do
+			local class = menu[key]
+			if class ~= nil and food.Table.KitchenClass[class] == slowest then
+				local method = config.Cook.Items[key]
+				if method == nil then
+					method = config.Cook.Classes[slowest]
+				end
+				return method, key
+			end
+		end
+	end
+	return config.Cook.Classes[slowest], nil
+end
+
+function JobRules.steps(method: string, config: CookConfig): ({ string }, string)
+	local m = assert(config.Cook.Methods[method], "JobRules.steps: no cook method")
+	return m.steps, m.station
+end
+
+function JobRules.newCook(method: string): Progress
+	return { method = method, i = 1 }
+end
+
+function JobRules.step(progress: Progress, step: string, config: CookConfig): (boolean, boolean)
+	local steps = JobRules.steps(progress.method, config)
+	if steps[progress.i] ~= step then
+		return false, false
+	end
+	progress.i += 1
+	return true, progress.i > #steps
+end
+
+function JobRules.holdOf(step: string, config: CookConfig): number?
+	return config.Cook.Holds[step]
+end
+
+function JobRules.dish(ticket: Ticket, menu: Menu): string?
+	local basket = basketOf(ticket)
+	if basket ~= nil then
+		for _, key in sortedKeys(basket) do
+			if menu[key] ~= nil then
+				return key
+			end
+		end
+	end
+	return sortedKeys(ticket.items or {})[1]
+end
+
+-- a small deterministic shuffle (a linear congruential step per swap, the C library's rand constants: any full-period
+-- pair would do), so a client and a test agree for a seed
+local LCG_MUL, LCG_ADD, LCG_MOD = 1103515245, 12345, 2147483648
+
+function JobRules.plates(tickets: { Ticket }, seed: number): { number }
+	local ids = {}
+	for _, t in tickets do
+		table.insert(ids, t.id)
+	end
+	local s = seed
+	for i = #ids, 2, -1 do
+		s = (s * LCG_MUL + LCG_ADD) % LCG_MOD
+		local j = s % i + 1
+		ids[i], ids[j] = ids[j], ids[i]
+	end
+	return ids
+end
+
+function JobRules.match(plateId: number, ticketId: number): boolean
+	return plateId == ticketId
+end
+
+local function sameSet(a: { string }, b: { string }): boolean
+	if #a ~= #b then
+		return false
+	end
+	local count: { [string]: number } = {}
+	for _, x in a do
+		count[x] = (count[x] or 0) + 1
+	end
+	for _, x in b do
+		local left = count[x]
+		if left == nil or left == 0 then
+			return false
+		end
+		count[x] = left - 1
+	end
+	return true
+end
+
+local function sameList(a: { string }, b: { string }): boolean
+	if #a ~= #b then
+		return false
+	end
+	for i, x in a do
+		if b[i] ~= x then
+			return false
+		end
+	end
+	return true
+end
+
+function JobRules.mix(item: string, taps: { string }, method: string, config: BarConfig): string
+	local r = config.Bar.Recipes[item]
+	if r == nil then
+		return WorkNames.Look.Right
+	end
+	local right = if r.ordered == true then sameList(r.taps, taps) else sameSet(r.taps, taps)
+	if not right then
+		return WorkNames.Look.Off
+	end
+	return if method == r.method then WorkNames.Look.Right else WorkNames.Look.Cloudy
+end
+
+function JobRules.drinkOf(ticket: Ticket, config: BarConfig): string?
+	local basket = basketOf(ticket)
+	if basket == nil then
+		return nil
+	end
+	for _, key in sortedKeys(basket) do
+		if config.Bar.Recipes[key] ~= nil then
+			return key
+		end
+	end
+	return nil
+end
+
+function JobRules.named(taps: { string }, method: string, config: BarConfig): (string?, string?)
+	for _, key in sortedKeys(config.Bar.Recipes) do
+		local look = JobRules.mix(key, taps, method, config)
+		if look ~= WorkNames.Look.Off then
+			return key, look
+		end
+	end
+	return nil, nil
+end
+
+-- ---------------------------------------------------------------- the station prompts
+
+function JobRules.skip(kind: string, opts: { ticket: number?, can: ((Job) -> boolean)? }?): (Job) -> boolean
+	return function(job: Job): boolean
+		if job.kind ~= kind or job.waiting == true then
+			return true
+		end
+		if opts == nil then
+			return false
+		end
+		if opts.ticket ~= nil and job.ticket ~= opts.ticket then
+			return true
+		end
+		return opts.can ~= nil and not opts.can(job)
+	end
+end
+
+local function offerAt(out: { Offer }, id: string, verb: string, where: any?, extra: { [string]: any }?)
+	if where == nil then
+		return
+	end
+	local o: Offer = { id = id, verb = verb, at = where }
+	if extra ~= nil then
+		o.step, o.hold, o.glow = extra.step, extra.hold, extra.glow
+	end
+	table.insert(out, o)
+end
+
+-- the next prompt of the job in hand: its next cook step, DELIVER at the table, MIX at the bar
+local function heldOffers(out: { Offer }, s: OfferState, job: Job, at: AtPlaces, config: CookConfig)
+	if job.kind == Kind.Cook and s.cook ~= nil then
+		local steps, station = JobRules.steps(s.cook.method, config)
+		local step = steps[s.cook.i]
+		if step ~= nil and at.station ~= nil then
+			offerAt(
+				out,
+				string.format(OfferId.Step, tostring(job.ticket), s.cook.i),
+				OfferName.Step,
+				at.station(station),
+				{ step = step, hold = JobRules.holdOf(step, config) }
+			)
+		end
+	elseif job.kind == Kind.Carry then
+		offerAt(out, string.format(OfferId.Deliver, tostring(job.ticket)), OfferName.Deliver, at.table)
+	elseif job.kind == Kind.Plate and s.verbs[Verb.Mix] == true then
+		offerAt(out, OfferName.Mix, OfferName.Mix, at.bar)
+	end
+end
+
+function JobRules.offers(s: OfferState, config: CookConfig): { Offer }
+	local out: { Offer } = {}
+	local at: AtPlaces = s.at or {}
+	if s.job ~= nil then
+		heldOffers(out, s, s.job, at, config)
+		return out
+	end
+	local open = s.open or {}
+	if s.verbs[Verb.Cook] == true and open[Kind.Cook] == true then
+		offerAt(out, OfferName.Cook, OfferName.Cook, at.rail)
+	end
+	if s.verbs[Verb.Run] == true and open[Kind.Lift] == true then
+		offerAt(out, OfferName.Run, OfferName.Run, at.lift)
+	end
+	if s.verbs[Verb.Carry] == true and open[Kind.Carry] == true then
+		local glow = if s.glow == true then true else nil
+		offerAt(out, OfferName.Carry, OfferName.Carry, at.pickup, { glow = glow })
+	end
+	if s.verbs[Verb.Mix] == true then
+		offerAt(out, OfferName.Mix, OfferName.Mix, at.bar)
+	end
+	if s.verbs[Verb.Greet] == true then
+		offerAt(out, OfferName.Greet, OfferName.Greet, at.desk)
+	end
+	return out
+end
+
+-- the card's verb word by job kind: a Plate job in hand is the bartender's MIX
+local CARD_VERB: { [string]: string } = {
+	[Kind.Cook] = Verb.Cook,
+	[Kind.Carry] = Verb.Carry,
+	[Kind.Plate] = Verb.Mix,
+}
+
+function JobRules.card(
+	job: Job?,
+	ticket: Ticket?,
+	cook: Progress?,
+	menu: Menu,
+	config: CookConfig & BarConfig,
+	number: number?,
+	extra: Extra?
+): Card?
+	if job == nil then
+		return nil
+	end
+	local verb = CARD_VERB[job.kind]
+	if verb == nil then
+		verb = job.kind
+	end
+	local card: Card = { verb = verb, table = number }
+	if ticket ~= nil then
+		local drink = if job.kind == Kind.Plate then JobRules.drinkOf(ticket, config) else nil
+		card.dish = if drink ~= nil then drink else JobRules.dish(ticket, menu)
+		card.key = if type(ticket.key) == "string" then ticket.key else nil
+	end
+	if job.kind == Kind.Cook and cook ~= nil then
+		card.steps = (JobRules.steps(cook.method, config))
+		card.step = cook.i
+	end
+	if extra ~= nil then
+		card.look, card.called = extra.look, extra.called
+	end
+	return card
+end
+
+function JobRules.passCard(
+	ready: { Ticket },
+	menu: Menu,
+	seed: number,
+	numberOf: (any) -> number?,
+	picked: number?,
+	called: { number }?
+): PassCard
+	local byId: { [number]: Ticket } = {}
+	for _, t in ready do
+		byId[t.id] = t
+	end
+	local plates, tickets = {}, {}
+	for _, id in JobRules.plates(ready, seed) do
+		table.insert(plates, { id = id, dish = JobRules.dish(byId[id], menu) })
+	end
+	for _, t in ready do
+		table.insert(tickets, {
+			id = t.id,
+			dish = JobRules.dish(t, menu),
+			table = numberOf(t.key),
+			key = if type(t.key) == "string" then t.key else nil,
+		})
+	end
+	return { plates = plates, tickets = tickets, picked = picked, called = called or {} }
+end
+
+return JobRules

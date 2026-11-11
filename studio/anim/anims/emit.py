@@ -13,6 +13,7 @@ HARDSTYLE_DIR = os.path.join(OUT_DIR, "Hardstyle")   # the brief 18 item 16 danc
 DJ_DIR = os.path.join(OUT_DIR, "DJ")                 # the brief 18 item 52 gear animations (DJ_ANIMATIONS)
 FOOD_DIR = os.path.join(OUT_DIR, "Food")             # the phase 6b1 food animations (FOOD_ANIMATIONS)
 CELEB_DIR = os.path.join(OUT_DIR, "Celeb")           # the phase 6b2 Celeb set (CELEB_ANIMATIONS; the user named the folder)
+PREMIUM_DIR = os.path.join(OUT_DIR, "premium")       # the brief 61 item 29 premium set (PREMIUM_ANIMATIONS; the user named the folder)
 SHOP_DIR = os.path.join(OUT_DIR, "Shop")             # the phase 6c shop's moves and emotes (SHOP)
 DINING_DIR = os.path.join(OUT_DIR, "Dining")         # the phase 6b3 Dining set (DINING_ANIMATIONS; the user named the folder)
 FEATURES34_DIR = os.path.join(OUT_DIR, "features34")  # brief 34's area features (FEATURES34_ANIMATIONS; the user named the folder)

@@ -116,6 +116,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
     floor as a reachable shell with its lift stop (the director's call). Item 17 ends the shells.
 17. **The towers' interiors** (placeholder, owner: the director). A design interview and a brief of their own after
     this one: lobbies, sky floors and their bars, in the stadium's language.
+    - **Grand lobbies first** (the user, 2026-11-10: "begin doing automated design elaboration for how to produce a
+      highly detailed and architecturally sensible grand lobby for each of the towers. The prior lobbies were claimed
+      to be made, but it was literally just an elevator in a empty floor. Use a sonnet agent for each of the automated
+      planners to judge the design"; "Don't use a workflow"). One planner per tower drafts, a Sonnet judge scores it,
+      the planner revises; the director brings the results and their questions to the user.
 18. **MOONLIGHT's move into GUST** (placeholder, owner: the director). The user, 2026-11-10: "Long term I'm thinking of
     moving the MOONLIGHT bbq, club, etc into one of these new towers". A brief when the user asks.
 
@@ -162,6 +167,118 @@ show the three stone towers round the drum from the arrival, from above and NEED
 4. **MOONLIGHT turns, one writer at a time:** Towers, Roof, Stadium, Production, and the district if roads move. Each
    needs its expected diff from the generated plans, short calls, and the Roof in slices (brief 59's lessons).
 5. **One look round:** captures of each tower and the arrival, checked, then sent to the user.
+
+**Expedited** (the user, 2026-11-10: "Expedite work where possible"):
+- **The kit is built in parallel.** b2 owns its API, layout and consistency, and writes the band and eave, the bracket
+  set, the seal and the collar. b1 writes the slot unit and the junction shell. b3 writes the buttress fin, the pagoda
+  roof stone and the crown pieces. b2 reviews and merges.
+- **The sample bay** goes up once the band, slot and seal exist.
+- **Test places don't wait for the merge.** Once the API is fixed, b1 and b3 build their towers in their test places
+  from the kit branch. Main and MOONLIGHT wait for the merged kit and the user's acceptance of the sample bay.
+- **Nobody waits on a sha** (the user: "Expedite with parallelization where possible"). Every piece, tower module and
+  site step starts now against kit.md's names on a stub commit, dropped at the rebase. Each builder runs its helpers in
+  parallel up to its cap; no step waits on another builder's helper.
+- **Through to the final build** (the user: "progress to final build"): the sample bay no longer gates anything. It
+  still goes up, and its captures go to the user, but the towers, the one regeneration, the Play and the MOONLIGHT
+  turns proceed without waiting for its acceptance; colour or detail changes from the user land afterwards as Kit
+  values and a rebuild.
+
+## Corrections and later answers (2026-11-10, after the builders' surveys)
+
+- **The stadium has no light stone.** Its warm fascia and panels are oak, with charcoal bands and dark bronze (b2's
+  survey). The user: "I don't want the towers to be wooden", then "Elaborate a dark color design similar to moonlight",
+  then "I was thinking of a futuristic color palette (still korean inspired) like in Bladerunner 2049". This replaces
+  item 11's "one shade deeper" stone. The palette (the user's answers):
+  - **mass:** near-black slate ("Near-black slate");
+  - **lattice slots:** a warm white hanji glow ("Warm white hanji"); by day the patterns read faintly through the glass
+    ("Faintly, as pattern");
+  - **the show-lit eave and chamfer edge lines:** cold cyan ("Cold cyan");
+  - **seals:** a hot neon red with white Hangul strokes ("Hot neon red").
+
+  It is a deliberate exception to the README's "quiet future, no neon" tone, for the Seoul towers, by the user's
+  direction. New palette values (the slate, the cyan and the seal red) are the user's yes. The bronze stays P:Fin. The
+  band carrier and its brass line are the director's call: board-formed concrete with a brass line, MOONLIGHT's deck
+  edge, for the user to overrule at the sample bay.
+- **The collar's top is the drum's top, 67** (the user: "The drum's top, 67"), not about 130. **The collar meets the
+  drum** on all three towers (the director's call, from b1's and b3's surveys). The rig's columns stand inside the
+  collar band.
+- **Item 13's trusses:** none exist on main; the roof spines replaced them (answer 127). The spines land in their shoes
+  on the shaft's face just above the collar (springs about 97, edges 99, deck 105, all over the collar's top at 67),
+  in skin cuts snapped to whole piers with stone round each shoe; the tie's shoes (about 74 to 80) likewise. The live
+  roof doesn't move (the director's call, from b1's and b3's measurements). Megacolumns pass inside the collar.
+- **NEEDLE's drum-side fin** (b3's probe; the director's call, as the less visible option): the fin houses NEEDLE's two
+  portal columns from 67 up, as the collar does below; NEEDLE's spine springs from the fin's toe face (about x 1846,
+  z 97); the roof's drum-side tower edge, deck, skin and lattice stop against the fin's three faces (b2); the drum
+  wall's top cladding is cut round the fin's foot (b3); pylon lasers 040 and 043 and the Compound03/04 pylon caps move
+  clear of the fin's sides by at most 5.6 (b1's rig, under the movement-data procedure; its regeneration comes through
+  the director). The fin is not notched.
+- **NEEDLE past the district's east edge** (b2's survey; the director's call): nothing lies east of x 2416, where the
+  ground plate ends (the district's bounds grown by the haze reach). The ground plate extends east only, to about
+  x 2780 over the site's y band, covering NEEDLE's footprint, the 30 setback and a lawn margin; the site's lawn and
+  walk carry round NEEDLE's east face, and the haze fade carries on beyond. The NE service stair moves to (1840, 150),
+  59 clear of NEEDLE and inside T_MAX. The plan regeneration comes through the director.
+- **GUST's seal meets block 4's brackets** (b1; the director's call, shown in the sample bay for the user's acceptance):
+  the 80 seal at 2,925 (2,885 to 2,965) overlaps the brackets hanging to 2,952 under the 2,970 band. The brackets are
+  left out over the seal's width, so the seal reads as a plaque hung under the band, the skin cut behind it. The
+  sample bay shows a seal hung this way under a bracketed band.
+- **More modern highrise, in balance** (the user, 2026-11-10, asked whether the stone monolith look was intended:
+  "Modern highrises, but I don't want it to every other tower. There should be a balance. Allow the current iteration
+  build to proceed, then we can discuss later"). The current design builds as specified; after the first whole-tower
+  captures the director discusses with the user how to shift toward a modern highrise without looking like the city's
+  other towers. The levers (the glass share, the pier width, the cyan lines) stay Kit values so the shift is cheap.
+- **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
+  then "Prep this material change" of the director's proposal). Built-in materials only; each is a named finish in
+  Kit.SeoulTowers.Finish, replacing the stone and concrete placeholders:
+  - **TowerPlinth**, the base and collar from 0 to 67: Marble, near-black 28,30,34, a slight reflectance (0.08);
+  - **TowerStone**, the main piers: Slate, near-black 38,40,46;
+  - **TowerFin**, NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces: Basalt 30,31,35;
+  - **TowerBand**, the bands, eaves and roof stones: Metal, gunmetal 58,60,66;
+  - **TowerBronze**, the brackets and lattice frames: Metal, dark bronze 78,56,36;
+  - **TowerGlass**, the slot glass: Glass, smoked charcoal 40,44,50, the house glass transparency;
+  - **TowerSoffit**, undersides, soffits and service faces only: Concrete 70,72,76;
+  - **TowerJoint**, the panel joints: SmoothPlastic 14,15,17;
+  - **one accent metal per tower** (TowerAccentMetal per tower) on each eave's lifted lip, the seal's frame and the
+    finial ring: GUST titanium Metal 150,156,164; NEEDLE dark bronze Metal 110,78,46; SKY GATE brass Metal 176,140,72;
+  - unchanged: the hanji glow, the cyan lines, the seal red.
+  - **Height grading:** the plinth finish below 67, the slate body above; in each tower's top segment (GUST's block 4
+    above the junction, NEEDLE above its 2,250 roof stone and the crown tiers, SKY GATE's legs and lintel above 1,700)
+    the piers' side returns into the slots turn TowerBand metal, so the tower lightens as it rises.
+  - **Panel joints:** a recessed horizontal joint (TowerJoint, 0.4 tall, 0.3 deep) across each pier face every 40
+    studs, so the faces read as cladding; at most about 3,000 parts a tower, else every 80.
+  - The sample bay shows this palette.
+- **The seals read left to right** (the user, on a capture of NEEDLE's seal, "this doesn't seem right", then "Left to
+  right"): 바늘 and 바람 read as written, 바 on the left; 하늘문 sets 하늘 on top and 문 below, centred. The glyphs are
+  redrawn on a proper grid: every jamo whole and legible (늘's ㄴ, ㅡ and ㄹ distinct; ㅂ and ㅏ apart), gaps at least as
+  wide as the strokes, and the glow soft enough that no gap fills.
+- **The terrace's lift stop is 5층 테라스 TERRACE** on all three towers (the user: "5층 테라스 TERRACE"), by answer 67's
+  4 m storey rule at the collar top's 67; this replaces answer 104's 3층.
+- **The terrace ledge stops short of the roof** (b3; the director's call): on all three towers the ledge at 67 ends
+  where the stadium roof's underside reaches TERRACE_HEADROOM (40) over it, about 28.4 degrees either side of the drum
+  bearing, so the horseshoe skips a slightly wider drum side; the ends stay clear of the rig columns and the fin.
+- **The collar meets the drum** (b3's design, with b2): a stone joint block closes the crescent between drum and collar
+  from 27.67 to 67, the lintel over the passage through the collar (0 to 26.67, the drum opening's head); the X lattice
+  runs on the visible collar face; the white band at 27 to 30 runs round the collar and bridges to the drum's band
+  unbroken. The tower-ring show runs go from 9 to 3 at the regeneration.
+- **GUST houses rig columns 005 and 006 in stone pilasters** (b1; the director's call, the same move as NEEDLE's fin):
+  from the collar top at 67 to just over each column's top (122.47) on block 1's drum-side face, the skin cut behind;
+  the rig doesn't move and GUST doesn't move off the drum. The rig rules read both housed over their full height.
+- **The bronze tie's end runs on the new towers** (b3's probe; the director's call): GUST's two runs and the GUST to
+  SKY GATE run's last leg re-aim from their last crossing at the shaft's drum face, 1.21 off the tower's bearing on
+  their own side (turns of 6.2 to 6.7 degrees), plates whole on stone at z 74 to 79, level with NEEDLE's fin-side
+  plates. SKY GATE's rig column 004 is housed in a stone pilaster like GUST's (b2), and the SKY GATE to NEEDLE run
+  keeps its straight line, landing on the pilaster's side at about 77.8.
+- **GUST's junction is MOONLIGHT's full storey** (the user: "Full 92"): 1,988 to 2,080, its floor on MOONLIGHT's floor
+  level; block 4 starts above it. This replaces item 15's 2,000 to 2,045.
+- **The terrace is rebuilt on the collar's top** (the user: "Rebuild on the collar top"): a 25-wide ledge at 67 round
+  each tower, behind a glass rail with planters, its lift stop moved up to it (answers 96 to 107 kept).
+- **The sky floors are empty shells until item 17** (the user: "Empty shells, interiors next"): floor, glazing, ceiling
+  and the lift stop, with today's bars, sofas and telescopes removed. Item 17 furnishes them.
+- **The director's calls:**
+  - GUST's seal is centred at 2,925, clear of its sky floor's glazing.
+  - NEEDLE's drum-side fin springs from the collar's top, with the roof's skin cut round it.
+  - NEEDLE's entrance is one door on its east face beside the fin.
+  - NEEDLE's finial top is 3,333, and today's mast goes.
+  - The slots are 14 wide with a 12-stud lattice cell.
 
 ## Checks
 
