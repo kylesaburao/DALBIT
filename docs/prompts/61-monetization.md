@@ -478,3 +478,7 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     hall?"). A deep house track of about 122 BPM and 3 to 5 minutes from the Roblox library: a builder shortlists by
     `docs/ops/adding-music.md`, the user picks by ear, the new track gets its hall beat-log run, and the playlist change
     goes through director-1 (Kit.Sound feeds the hashed show-data inputs). The ±8% tempo range stays.
+96. **The candidate band-log run in TestPlace4** (the user, 2026-11-11, "Yes, this run"): measuring the three
+    replacement candidates (item 95) runs the beat logger's sender as an ordinary Script in TestPlace4, with HttpEnabled
+    on for that run only and off before the report, sending only to 127.0.0.1:8791, deleted after, nothing saved. This is
+    a one-run exception to the TestPlace2-only rule; later runs need the user's yes again.
