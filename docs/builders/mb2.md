@@ -80,21 +80,38 @@ spares, the spare hide through `Kit.Profile.Display.Spare` and `DisplaySpare`); 
 the sold-count parse over mb2-plancount's on conflict. `origin/mb2-boutique-plan-old` 92df498f8: an older boutique plan
 attempt, superseded. mb2-line, mb2-perfect, mb2-shop, mb2-retention, mb2-debtfix and mb2-risers are merged or stale.
 
+**Builder g2 (gameplay director's brief 61 session, 2026-11-11):** worktrees under that session's scratchpad `g2/`
+(line, steps, goal, hud, server, table, halldata); every branch below is merged. Seams agreed with g1 (mb1's area).
+- 8165847e1: LineRules.holdOf/holdCap and LineConfig `capTo` (decision 74: a hold caps one amber band past amberTo, a
+  full hold grades PLAIN and completes). 0bb3212fb: LineSteps (pure per-cook state; ring taps take a `lead`).
+- 73d2182ae: COOK 3 PERFECT DISHES (THIS WEEK, `drawRoles` Cook; stat perfectDishes through ProfileApi.stat) and the
+  glint attribute (FoodLay marks a laid PERFECT dish's entries `LineNames.GlintAttr`).
+- 177b968de: LineHud (rings, FLIP bar, glint sheen; monochrome Led bands by Kit.Display transparency: lit, strong, rest,
+  disabled; restricted Palette colours avoided).
+- 20309cecb: ServerScriptService.DalbitLine (Line.server binds g1's LineHooks; LineSession; the station resolved through
+  JobStations; ring lead = half GetNetworkPing, decision 75; perfectDishes via ProfileApi.bump; ORDER RUSH light and
+  bell at the rail on a 1 s Heartbeat check).
+- e4c43873f, f10b0b9b3: ServerScriptService.DalbitTableside (Tableside.server binds g1's TablesideHooks incl. done;
+  TablesideVisit; FoodBus.grillSeam from DalbitFood's FoodTableside; FoodGrill.takeCredited; FoodGrillFor.requester;
+  FoodMeals.setOnShift wired).
+- 222eccee5: HallTrackData (the 6 hall tracks' analysis, from the band-log run of 2026-11-11 with 0 lost batches; it
+  lives at studio/club/client/HallTrackData.luau, beside Show/, since the saved show data hashes every Show/*.luau; raw
+  logs kept outside the repo in the session scratchpad `g2/hallclean`). TrackData byte-identical.
+- g1's side on main: LineHooks, Request.Hold, Holds from holdCap, perfectDishes, HEAD CHEF `any` (646aa6164);
+  TablesideHooks, the Grill verb and offers (db7b0ebfd); step only when next, began's dish from cookMethod, `done`
+  (0c4653066).
+- Band-log note: the relay must run as an ordinary Script in ServerScriptService (the user's yes, 2026-11-11); run
+  through execute_luau in the Play server it fails with "Assistant HTTP permissions are not configured".
+
 **Open items (next steps):**
-0. Finish MIX's merge (above).
-1. THE LINE runtime (item 52). Proposed to mb1 at the close (not started): a `DalbitWork/LineHooks` (stepBegan,
-   stepEnded, finished -> mark) called by JobPress with server arrival times, a hold-begin Request verb for SIMMER,
-   STEAM and BREW, the mark kept on the ticket payload under a LineNames key, perfectDishes on a PERFECT Cook finish
-   and HEAD CHEF's either-or earn (25 cook shifts OR 40 perfectDishes; mb1's), JobOffers marking timed steps for a
-   LineHud ring. Then mb2's Line.server, LineSteps, LineHud (rings, glint, ORDER RUSH light) and COOK 3 PERFECT DISHES.
-2. TABLESIDE staff paths (item 57), proposed to mb1 in the same message: WorkNames/WorkConfig Verb.Grill, Offer.Grill,
-   the verb in the COOK, SERVER, LOWER SERVER and RUNNER chips, the cook's table zones for GrillFor; offers GRILL FOR
-   GUESTS, TURN and TAKE calling a mb2 `TablesideHooks` (turn, take, finish) over FoodGrill.turn and take; FoodMeals.
-   setOnShift wired; `Kit.Npc.JobRoles.GrillFor.Cook`; unrequested-visit pay gap (TableGap 300 s); PERFECT visits to
-   perfectDishes.
-3. Hall MIX: the hall band-log run in TestPlace2 (ask m1 for the gap; that playtest may set HttpEnabled true for its
-   run only, false before its report), then generate HallTrackData.luau and give the hall deck MIX with its own CROWD
-   meter.
+0. MIX is superseded by the DJ redesign (brief 61 items 59 to 82, docs/detail-notes/61/dj-workflow.md): no DJ build
+   until the director sends it; `origin/mb2-mix` stays unmerged for reuse.
+1. One Play run (TestPlace4, fresh Sonnet playtest) of THE LINE and TABLESIDE: cook a SIMMER, FRY/FLIP and PLATE dish
+   (rings, marks, a PERFECT dish's glint and perfectDishes), ORDER RUSH at 6 tickets; REQUEST GRILL, a staff visit's
+   TURN, TAKE, DONE, paid and unpaid ends. Needs TestPlace4 moved to current main.
+2. Proposed values for the user's look (all marked proposed in LineConfig): STEAM and BREW bands, capTo, the ring bands,
+   FlipShares, Hud sizes, GlintSeconds 3; LineServerConfig.RushCheckSeconds 1.
+3. Retention and goals, NEW IN SHOP: Play checks in TestPlace4 as the director asks.
 4. At close-out of the brief: Workspace.README (a section for retention and goals, MIX; section 30 and the food loop
    section for REQUEST GRILL), DECISIONS (items 43 to 57 with the user's words).
 5. Item 46's monthly batches: each month m1 briefs four MOON items; propose with mb3's meshes first, fallback parts
