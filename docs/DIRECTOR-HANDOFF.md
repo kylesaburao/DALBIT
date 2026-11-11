@@ -58,6 +58,12 @@ reference image). Answers so far:
   - it is about 80 studs square;
   - the user's yes adds one seal red (deep vermilion) to the palette, for the seals only;
 - the scratch model Massing59_A, at 1/10 scale, stays in TestPlace (unsaved); its sizes are in b1's messages.
+- How it gets built (the user: "Once screencaptures are accepted and design is settled, consider developing a common
+  construct kit or system to ensure consistency where it matters, then build in tower in parallel to expedite"):
+  1. A shared tower kit comes first, owned by one builder. It covers the stone band with eave corners, the bracket set,
+     the slot (pier, deep glass, recessed lattice, lattice screen), the seal, the buttress fin, the crown pieces and their
+     Kit values.
+  2. Then one builder per tower builds in parallel, each in its own test place.
 - Open: the NEEDLE crown pick; then a massing round with eaves, pagoda tiers and seals; then the remaining questions (the
   MOONLIGHT floor reserve, the skin and the stadium joint) and the brief.
 
