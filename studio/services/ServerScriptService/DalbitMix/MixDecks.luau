@@ -1,0 +1,191 @@
+--!strict
+-- MixDecks: the hall player DJ's authoritative deck server (docs/detail-notes/61/dj-workflow.md sections 1, 3 and 4). A module,
+-- not a script: MixLine's Mix.server builds it with an Env (MixDecksEnv.runtime at runtime, fakes in tests) and callbacks.
+-- It holds both decks and the mixer as one MixState, publishes it (only the keys that changed) through Env.publish, takes the
+-- client's requests from Env.connect (owner checks, rate limits, press times, every DeckMath transition: MixDecksRequests),
+-- ticks every MixConfig.Judge.SampleSeconds (the judge, the louder deck, the silence fill, nudge release, track end, the
+-- hand-back fade: MixDecksWatch, MixDecksFade) while the players hold the hall, and gives the house its music back.
+--   MixDecks.new(deps) -> decks              deps: env, onRated(deck, rating, owners), onLouder(deck?), onFilled(deck),
+--                                            onRequest(player) (each accepted control), and an optional judge step (tests)
+--   decks:take(owner)       the players take the hall over: Env.playlists.hand(now + Takeback.HandLeadSeconds) stops the house music
+--                           and returns its track and start; deck A plays it from there at speed 1, from the lead on, owned by `owner`,
+--                           the crossfader at A; the hall is claimed (Env.claimHall, once); the tick starts. Already taken: nothing
+--                           (warned once). No playlists seam or no track back: warned once, nothing taken
+--   decks:setOwners(a, b)   who owns deck A and deck B (nil: nobody); the crossfader's last mover is a's, else b's; a player set an
+--                           owner is no longer locked
+--   decks:lockHandover(outgoing)   that player's every request is refused (a read-only panel) until they are set an owner or a new
+--                           take starts
+--   decks:fadeToHouse()     case 1: nobody owns either deck; the louder deck's EQ, filter and loop go flat over Takeback.FlatBars bars,
+--                           its fader and the crossfader come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
+--                           is rated or filled after. Not taken: warned, nothing
+--   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared
+--                           and the tick stops. Not taken: warned, nothing
+--   decks:louder() -> deck?   the deck that is the louder one now (nil while neither is audible)
+--   decks:forget(player)    drops the player's rate-limit record (call it when they leave)
+--   decks:destroy()         stops the tick, disconnects the remote, drops the hall claim, closes the Env
+-- Rating, JOB and HYPE: a Blend or Cut event goes to every owner's client (Env.tell) and to onRated; CLEAN or SMOOTH pays Env.job per
+-- owner once per loaded song; CLEAN starts Env.hype. greatSets are MixLine's (at the turn's end).
+-- Types are MixDecksTypes'. Tested by tests/mix_decks.luau.
+local MixConfig = require("../../ReplicatedStorage/DalbitMix/MixConfig")
+local MixNames = require("../../ReplicatedStorage/DalbitMix/MixNames")
+local MixState = require("../../ReplicatedStorage/DalbitMix/MixState")
+local Core = require("./MixDecksCore")
+local Fade = require("./MixDecksFade")
+local Requests = require("./MixDecksRequests")
+local Types = require("./MixDecksTypes")
+local Watch = require("./MixDecksWatch")
+
+local Deck = MixNames.Deck
+
+export type Decks<P> = Types.Decks<P>
+export type Deps<P> = Types.Deps<P>
+export type Env<P> = Types.Env<P>
+export type Playlists = Types.Playlists
+export type Handed = Types.Handed
+export type TrackInfo = Types.TrackInfo
+
+local MODULE = Core.MODULE
+
+local MixDecks = {}
+
+local function owned<P>(core: Types.Core<P>, player: P?): number
+	if player == nil then
+		return 0
+	end
+	local userId = core.env.idOf(player)
+	core.people[userId] = player
+	core.locked[userId] = nil
+	return userId
+end
+
+local function setOwnerIds<P>(core: Types.Core<P>, a: P?, b: P?)
+	local idA, idB = owned(core, a), owned(core, b)
+	core.state.decks[Deck.A].owner, core.state.decks[Deck.B].owner = idA, idB
+	core.state.crossOwner = if idA ~= 0 then idA else idB
+end
+
+function MixDecks.new<P>(deps: Deps<P>): Decks<P>
+	local env = deps.env
+	local core = Core.new(env, Requests.gaps())
+	local function tick()
+		Requests.drain(core, deps.onRequest)
+		Watch.tick(core, deps)
+	end
+	local disconnect = env.connect(function(player: P, raw: unknown)
+		Requests.handle(core, deps.onRequest, player, raw)
+	end)
+
+	local function stopTick()
+		local stop = core.stopTick
+		if stop ~= nil then
+			core.stopTick = nil
+			stop()
+		end
+	end
+
+	local decks = {} :: Decks<P>
+
+	function decks.take(_self: Decks<P>, owner: P)
+		local playlists = env.playlists
+		if core.active then
+			core.say("taken", MODULE .. "take asked while the players already hold the hall; nothing changed")
+			return
+		end
+		if playlists == nil then
+			core.say("nohand", MODULE .. "no Playlists.hand seam, so the players cannot take the hall over")
+			return
+		end
+		local at = env.now() + MixConfig.Takeback.HandLeadSeconds
+		local handed = playlists.hand(at)
+		if handed == nil then
+			core.say("handnone", MODULE .. "Playlists.hand returned no track, so the players cannot take the hall over")
+			return
+		end
+		local state = MixState.empty()
+		local deckA = state.decks[Deck.A]
+		deckA.track, deckA.anchor, deckA.pos, deckA.playing = handed.key, at, math.max(at - handed.start, 0), true
+		state.crossfader = Fade.crossfaderToward(Deck.A)
+		Core.reset(core, state)
+		core.paidSerial[Deck.A] = core.loadSerial[Deck.A]
+		setOwnerIds(core, owner, nil)
+		core.active = true
+		if core.unclaim == nil then
+			core.unclaim = env.claimHall()
+		end
+		stopTick()
+		core.stopTick = env.every(MixConfig.Judge.SampleSeconds, tick)
+		Core.flush(core)
+	end
+
+	function decks.setOwners(_self: Decks<P>, a: P?, b: P?)
+		setOwnerIds(core, a, b)
+		Core.flush(core)
+	end
+
+	function decks.lockHandover(_self: Decks<P>, outgoing: P)
+		local userId = env.idOf(outgoing)
+		core.people[userId] = outgoing
+		core.locked[userId] = true
+	end
+
+	function decks.fadeToHouse(_self: Decks<P>)
+		if not core.active then
+			core.say("fadeidle", MODULE .. "fadeToHouse asked while the players do not hold the hall; nothing changed")
+			return
+		end
+		local louder = core.louder
+		local target: MixNames.DeckId = if louder ~= nil
+			then louder
+			elseif core.state.decks[Deck.A].playing then Deck.A
+			else Deck.B
+		setOwnerIds(core, nil, nil)
+		core.state.crossOwner = 0
+		core.fade = Fade.plan(core, target, env.now())
+		core.houseHeld = true
+		Core.flush(core)
+	end
+
+	function decks.release(_self: Decks<P>, endsAt: number)
+		if not core.active then
+			core.say("releaseidle", MODULE .. "release asked while the players do not hold the hall; nothing changed")
+			return
+		end
+		local playlists = env.playlists
+		if playlists == nil then
+			core.say("norelease", MODULE .. "no Playlists.release seam, so the house is not handed its music back")
+		else
+			playlists.release(endsAt)
+		end
+		core.active = false
+		core.louder = nil
+		stopTick()
+		setOwnerIds(core, nil, nil)
+		table.clear(core.locked)
+		Core.flush(core)
+	end
+
+	function decks.louder(_self: Decks<P>): MixNames.DeckId?
+		return core.louder
+	end
+
+	function decks.forget(_self: Decks<P>, player: P)
+		core.limiter.forget(player)
+	end
+
+	function decks.destroy(_self: Decks<P>)
+		stopTick()
+		disconnect()
+		local unclaim = core.unclaim
+		if unclaim ~= nil then
+			core.unclaim = nil
+			unclaim()
+		end
+		core.active = false
+		env.close()
+	end
+
+	Core.flush(core)
+	return decks
+end
+
+return table.freeze(MixDecks)
