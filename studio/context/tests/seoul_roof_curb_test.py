@@ -115,6 +115,40 @@ def test_layout():
     check(curb.layout(shell, dims, []).parts == [], "no curb where the hole left nothing out")
 
 
+GAP = 8.0   # the clear gap between two fins on one face (narrower than both curbs' widths together)
+
+
+def fin_pair(z):
+    """Two fins on the face, GAP apart: the curbs on their facing sides reach into each other unless drawn back."""
+    other = [(x, y + FIN_W + GAP) for x, y in fin(z)]
+    return [fin(z), other]
+
+
+def test_two_fins():
+    """Two fins of one tower whose curbs reach toward each other across GAP: the facing boxes are narrowed to half the
+    gap less COPLANAR_SET, so they meet nowhere and none is left out."""
+    square = ((-HALF, -HALF), (HALF, -HALF), (HALF, HALF), (-HALF, HALF))
+    shape = F.Shape(square, (F.FACE_MAIN,) * len(square))
+    form = F.Form((F.Block(shape, shape, 0.0, TOP),))
+    spec = SP.TowerSpec(KEY, form, (), V.PATTERN_TTEULSAL, None, (SP.Proud(V.EDGE_FIN, 0.0, TOP, fin_pair),))
+    shell, dims = Roof(spec), Dims()
+    cut = dropped() + [d._replace(fin=1, hull=[(x, y + FIN_W + GAP) for x, y in d.hull]) for d in dropped()]
+    c = curb.layout(shell, dims, cut)
+    check({f for _, f in c.widths} == {0, 1}, "both fins have a curb (%r)" % (c.widths,))
+    got = [rlay.part_row(p) for p in c.parts]
+    deep = [m for ok, m in curb.check_rows(shell, dims, c, got) if not ok]
+    check(len(deep) == 0, "two fins' curbs meet nowhere: %s" % deep)
+    feet = shell.seats[0].fins.footprints(ROOF_Z)   # the fins' footprints the curb stands on (COPLANAR_SET off)
+    half = curb._gap(feet[0], feet[1]) / 2 - TV.SET
+    between = [p for p in c.parts if -HALF - FIN_P < p.c[0] < -HALF and FIN_W / 2 < p.c[1] < FIN_W / 2 + GAP / 2]
+    reach = max((geom.polygon_distance(feet[0], (q[0], q[1])) for p in between for q in _hull(p)), default=math.inf)
+    check(len(between) > 0 and reach <= half + 1e-3,
+          "the facing boxes reach at most half the gap less COPLANAR_SET from their fin (%.4f)" % reach)
+    gone = [n for n in c.notes if "another fin's curb" in n]
+    check(all(float(n.split("(")[1].split(",")[0]) < -HALF - FIN_P for n in gone),
+          "only the toes' carries, running into each other, are left out (%s)" % gone)
+
+
 def _hull_xy(p):
     """A box's plan footprint (its bottom corners), counter-clockwise."""
     cs = rows.corners(rlay.part_row(p))
@@ -125,6 +159,7 @@ def _hull_xy(p):
 
 def main():
     test_layout()
+    test_two_fins()
     if failures:
         print("%d FAILED" % len(failures))
         sys.exit(1)

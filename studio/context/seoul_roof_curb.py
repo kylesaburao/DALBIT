@@ -24,6 +24,10 @@ What it builds (plan studs, z above the street)
 - Two boxes of a run, or a corner's carry and the next run, that meet past JOINT_TOL are each drawn back from the
   joint by what they meet (seoul_stadium_checks.solids), CURB_ROUNDS rounds at most; what still meets is printed
   (WARN).
+- Two boxes of one tower's different fins that meet (GUST's two pilasters' curbs reach toward each other) are each
+  narrowed from their outer side until no corner stands further from its fin than half the clear gap between the two
+  fins' footprints less COPLANAR_SET; a pair that still meets (a corner's carry running into the other's) loses its
+  shorter box (WARN).
 - Every box is structural (locked, walkable). Models: CURB_MODEL (Atomic, parent 0); Meta: source id SOURCE % (tower,
   fin), group GROUP, component C_CURB.
 
@@ -366,13 +370,70 @@ def _fin_parts(shell: Any, dims: Any, fk: FinKey, width: float, cut: Sequence[fi
     return parts, joints
 
 
+def _meet(a: rlay.Part, b: rlay.Part) -> bool:
+    return len(sc.solids([rlay.part_row(a), rlay.part_row(b)], rows.corners, tol=JOINT_TOL)["offenders"]) > 0
+
+
+def _gap(a: Sequence[Point2], b: Sequence[Point2]) -> float:
+    """The clear plan gap between two disjoint convex footprints (a corner of one to an edge of the other)."""
+    def one_way(p: Sequence[Point2], q: Sequence[Point2]) -> float:
+        return min(geom._point_segment(v, q[k], q[(k + 1) % len(q)]) for v in p for k in range(len(q)))
+
+    return min(one_way(a, b), one_way(b, a))
+
+
+def _narrowed(p: rlay.Part, foot: Sequence[Point2], reach: float) -> Optional[rlay.Part]:
+    """The box narrowed from its outer side (its inner side, on the fin's face, kept) until no corner stands further
+    than reach in plan from the fin's footprint (its lean across included; CURB_ROUNDS rounds at most, a corner
+    reading off the footprint's corner moves in less than the cut); None when no width is left."""
+    ez = _cross(p.ex, p.ey)   # across, out from the face (_frame: ey = ez x ex)
+    for _ in range(CURB_ROUNDS):
+        far = max(geom.polygon_distance(foot, (q[0], q[1])) for q in rows.corners(rlay.part_row(p)))
+        cut = (far - reach) / max(math.hypot(ez[0], ez[1]), SQUARE_EPS)
+        if cut <= 0.0:
+            return p
+        width = p.sy - cut
+        if width <= SPAN_TOL:
+            return None
+        p = p._replace(c=_at(p.c, (ez, -cut / 2)), sy=width)
+    return p
+
+
+def _between_fins(fins: Any, parts: list[rlay.Part], fin_of: Sequence[int], notes: list[str]) -> list[rlay.Part]:
+    """One tower's boxes with each pair of different fins' boxes that meet narrowed to half the fins' clear gap less
+    COPLANAR_SET, the shorter of a pair that still meets left out (module docstring)."""
+    out: list[Optional[rlay.Part]] = list(parts)
+    for i in range(len(parts)):
+        for j in range(i + 1, len(parts)):
+            a, b = out[i], out[j]
+            if a is None or b is None or fin_of[i] == fin_of[j] or not _meet(a, b):
+                continue
+            feet = fins.footprints((a.c[2] + b.c[2]) / 2)
+            half = _gap(feet[fin_of[i]], feet[fin_of[j]]) / 2 - TV.SET
+            a, b = _narrowed(a, feet[fin_of[i]], half), _narrowed(b, feet[fin_of[j]], half)
+            if a is not None and b is not None and _meet(a, b):
+                a, b = (None, b) if a.sx < b.sx else (a, None)
+            for k, got in ((i, a), (j, b)):
+                if got is None:
+                    notes.append("%s seoul_roof_curb: a box at %s meets another fin's curb; left out"
+                                 % (WARN, tuple(round(v, 1) for v in parts[k].c)))
+                out[k] = got
+    return [p for p in out if p is not None]
+
+
 def layout(shell: Any, dims: Any, cut: Sequence[fin_holes.Dropped]) -> Curb:
     widths = _widths(cut)
     notes: list[str] = []
     parts: list[rlay.Part] = []
-    for fk in sorted(widths):
-        got, joints = _fin_parts(shell, dims, fk, widths[fk], cut, notes)
-        parts += _resolve(got, joints, notes)
+    for key in sorted({k for k, _ in widths}):
+        mine: list[rlay.Part] = []
+        fin_of: list[int] = []
+        for fk in sorted(fk for fk in widths if fk[0] == key):
+            got, joints = _fin_parts(shell, dims, fk, widths[fk], cut, notes)
+            got = _resolve(got, joints, notes)
+            mine += got
+            fin_of += [fk[1]] * len(got)
+        parts += _between_fins(_seat(shell, key).fins, mine, fin_of, notes)
     return Curb(parts, widths, notes)
 
 
