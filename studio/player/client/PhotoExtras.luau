@@ -23,8 +23,10 @@
 --   extras.scale(s): the HUD scale (the stamp's, the frame's line)
 --   extras.destroy(): ends the extras' connections and removes what it made
 -- Values: ctx.config (Kit.PhotoMode as published); Names (PhotoNames). requestPass asks the profile server to prompt the
--- pass: ProfileState.send of BuyRobux (Kit.Store.Kinds.Pass, Kit.PhotoMode.PassKey), which the MOON panel's request queue
--- sends; a repeated tap sends again (the panel's queue spaces them and the store prompts once a purchase is open).
+-- pass: ProfileState.send of BuyRobux (Kit.Store.Kinds.Pass, Kit.PhotoMode.PassKey), which the MOON panel's request
+-- queue sends; a repeated tap sends again (the panel's queue spaces them and the store prompts once a purchase is open).
+-- ProfileState is required on the first tap and only once the MOON Configuration is published (else one warning and no
+-- request: the rows stay as they are).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.PhotoExtras. Mirror of studio/player/client/PhotoExtras.luau in the
 -- project folder.
 local Kit = require("../DalbitShared/Kit")
@@ -35,7 +37,10 @@ local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local PhotoExtrasRules = require("./PhotoExtrasRules")
 local PhotoNames = require("./PhotoNames")
-local ProfileState = require("./ProfileState")
+local PlayerNames = require("./PlayerNames")
+
+-- ProfileState waits for Moon.server's Configuration without a limit, so it is required only once that exists
+type ProfileStateT = typeof(require("./ProfileState"))
 
 local WARN = "DalbitPlayer.PhotoExtras: "
 local A, LOOK, INST = PhotoNames.Attr, PhotoNames.Look, PhotoNames.Inst
@@ -134,9 +139,18 @@ function PhotoExtras.new(ctx: Context): Extras
 	local stampOn = false
 	local camera: Camera? = nil -- the camera photo mode flies; nil when it is off
 	local hudScale = 1
+	local warnedPass = false
 
 	-- the purchase request: BuyRobux for the pass, through the profile client's request path
 	local function requestPass()
+		if script.Parent:FindFirstChild(PlayerNames.Config.Moon) == nil then
+			if not warnedPass then
+				warnedPass = true
+				warn(WARN .. "the MOON panel's Configuration is not published: the PHOTO EXTRAS pass can't be bought")
+			end
+			return
+		end
+		local ProfileState: ProfileStateT = require("./ProfileState")
 		ProfileState.send(Kit.Profile.Actions.BuyRobux, Kit.Store.Kinds.Pass, Kit.PhotoMode.PassKey)
 	end
 
