@@ -508,7 +508,8 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		end
 	end
 
-	local function renderDeck(id: string, now: number, extras: Extras, deck: MixState.DeckState)
+	-- louder: the server's held louder deck (MixState.louder), which ON AIR follows
+	local function renderDeck(id: string, now: number, extras: Extras, deck: MixState.DeckState, louder: string?)
 		local deckName = if id == Deck.A then Words.DeckA else Words.DeckB
 		setText(MixPanelNames.deck(id, DeckPart.Name), deckName)
 		local flags = extras.flags[id]
@@ -542,6 +543,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 				nextDj = flags ~= nil and flags.nextDj,
 				load = load,
 				levels = extras.levels,
+				louder = louder,
 			})
 		)
 		local notice = MixPanelNames.deck(id, DeckPart.Notice)
@@ -577,7 +579,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			return
 		end
 		for _, id in Deck.Ids do
-			renderDeck(id, now, extras, state.decks[id])
+			renderDeck(id, now, extras, state.decks[id], state.louder)
 			local channel = state.channels[id]
 			for _, part in MixPanelInputRules.listOf(MixPanelNames.ChannelPart) do
 				local v = channelValue(channel, part)
