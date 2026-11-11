@@ -83,7 +83,7 @@ local function world()
 	end
 	function w.boothOf(seat)
 		if table.find(booth, seat) then
-			return { id = "VIP", at = "table centre", seats = booth }
+			return { id = "VIP", at = "table centre", seats = booth, vip = w.vip }
 		end
 		return nil
 	end
@@ -213,6 +213,73 @@ test("sweep: the tower goes once its seats have stood empty for Clear; a new one
 	r.deliver("s2", ana)
 	eq(#w.removed, 2, "the first replaced")
 	eq(#w.built, 3, "three built in all")
+end)
+
+-- ---------------------------------------------------------------- the VIP host's stack and pour
+test("host: a VIP booth's order waits unstacked while a host is on, is listed, and stack stands it as deliver does", function()
+	local w = world()
+	w.vip = true
+	local r = Tower.new(TW, w)
+	local ana = player("Ana")
+	r.host(30)
+	eq(r.deliver("s1", ana), "VIP", "the order's booth")
+	eq(#w.built, 0, "not stacked yet")
+	local open = r.open()
+	eq(#open, 1, "one open order")
+	eq(open[1].stacked, false, "pending")
+	eq(open[1].at, "table centre", "at the booth's place")
+	eq(r.stack("VIP"), true, "stacked")
+	eq(r.stack("VIP"), false, "only once")
+	eq(#w.built, 1, "one tower")
+	eq(w.prompts[w.built[1]].owner, ana, "the prompt is still the orderer's")
+	eq(r.open()[1].stacked, true, "now a stacked tower to pour")
+end)
+
+test("pour byHost: the VIP host pours a VIP booth's tower for its owner; another guest never does", function()
+	local w = world()
+	w.vip = true
+	local r = Tower.new(TW, w)
+	local ana, ben, host = player("Ana"), player("Ben"), player("Host")
+	r.host(30)
+	r.deliver("s1", ana)
+	r.stack("VIP")
+	w.occupants.s2 = ben.character
+	eq(select(2, r.pour("VIP", ben)), Tower.WHY.NotOwner, "a guest is not the owner")
+	eq(select(2, r.pour("VIP", host)), Tower.WHY.NotOwner, "a host without byHost is not the owner")
+	eq((r.pour("VIP", host, true)), true, "the host pours")
+	eq(w.toasts[1].origin, ana.character, "the toast is from the owner")
+	eq(#w.toasts[1].members, 2, "the seated guest and the owner")
+	eq(select(2, r.pour("VIP", host, true)), Tower.WHY.Poured, "once")
+	eq(#r.open(), 0, "nothing left to pour")
+end)
+
+test("host: a tower nobody pours is never held back: the wait ends it, a host leaving stacks it, a booth that is not a VIP one never waits", function()
+	local w = world()
+	w.vip = true
+	local r = Tower.new(TW, w)
+	local ana = player("Ana")
+	r.host(30)
+	r.deliver("s1", ana)
+	w.t = 29
+	r.sweep()
+	eq(#w.built, 0, "inside the wait")
+	w.t = 31
+	r.sweep()
+	eq(#w.built, 1, "past the wait the house stacks it")
+	r.deliver("s2", ana)
+	eq(#w.built, 1, "waiting again")
+	r.host(nil)
+	eq(#w.built, 2, "the host leaving stacks what waited")
+	eq(next(r.pending), nil, "none pending")
+	r.deliver("s3", ana)
+	eq(#w.built, 3, "no host: stacked on delivery")
+	local w2 = world()
+	local r2 = Tower.new(TW, w2)
+	r2.host(30)
+	r2.deliver("s1", ana)
+	eq(#w2.built, 1, "not a VIP booth: stacked on delivery")
+	eq(#r2.open(), 0, "and not the host's to pour")
+	eq(select(2, r2.pour("VIP", player("Host"), true)), Tower.WHY.NotOwner, "byHost does not open an ordinary tower")
 end)
 
 -- ---------------------------------------------------------------- totals

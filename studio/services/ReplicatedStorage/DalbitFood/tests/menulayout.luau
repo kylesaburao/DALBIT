@@ -689,6 +689,10 @@ test("the gift card: FROM over a 20-character name, each one row, Gap apart, Mar
 		return measure(words, "Label") / D.LabelTextSize * g.Text
 	end
 	truthy(studs(g.From) <= room + EPS, "FROM at full size")
+	-- the kitchen's card (TEAM): its heading is capitals and one row; wider than the face it is set smaller, as a name is
+	truthy(g.KitchenFrom == string.upper(g.KitchenFrom) and not string.find(g.KitchenFrom, "\u{B7}"), "the heading's words")
+	print(string.format("      %s %.3f studs in the face's %.3f less margins: set at %.0f%%", g.KitchenFrom, studs(g.KitchenFrom),
+		room, 100 * math.min(1, room / studs(g.KitchenFrom))))
 	-- the longest Roblox display name, 20 characters, in letters of every width (the alphabet's first 20), at full size
 	local name = string.sub("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 1, 20)
 	truthy(studs(name) <= room + EPS, string.format("%s (%.3f studs) in the face's %.3f less margins", name,

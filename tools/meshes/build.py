@@ -56,6 +56,7 @@ def build_item(item_id, specs):
     ctx = Ctx(getattr(mod, "ITEM_ID", item_id), specs, getattr(mod, "FRAME_FROM", None))
     refs = reference.build(ctx)
     ctx.details = list(getattr(mod, "DETAILS", ()))  # close-up views for the turnaround sheet
+    ctx.tex_size = getattr(mod, "TEX_SIZE", None)  # an item whose fine normal detail needs a larger atlas
     objs = list(mod.build(ctx))
     names = set()
     for o in objs:
@@ -87,11 +88,12 @@ def main():
         if a.export:
             for o in objs:
                 geometry.apply_modifiers(o)
+            size = ctx.tex_size or a.tex_size
             maps = {}
             for o in objs:
                 if o["kind"] == KIND_TEXTURED:
-                    maps[o.name] = bake.bake_object(ctx, o, a.tex_size, d)
-            m = export.export_item(ctx, objs, maps, d, a.tex_size, os.path.join(a.out, bake.SWATCH_DIR))
+                    maps[o.name] = bake.bake_object(ctx, o, size, d)
+            m = export.export_item(ctx, objs, maps, d, size, os.path.join(a.out, bake.SWATCH_DIR))
             for mesh in m["meshes"]:
                 print("exported", mesh["file"], "tris", mesh["triangles"], "box", mesh["box_size"], "centre",
                       mesh["box_centre"], "reimport_ok", mesh["reimport_ok"], "err", mesh["reimport_error_studs"])

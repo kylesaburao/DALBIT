@@ -8,6 +8,7 @@
 -- party's, so NPC parties skip its table; SeatPrompt.shown leaves the Sit prompt shown on it, so anyone may sit there.
 --   HostRules.hold(kind, fields)        -- a new owner record: fields copied, kind set, marked a player hold
 --   HostRules.isPlayerHold(owner)       -- whether a Claims owner is one (any other value, an Instance too, is not)
+--   HostRules.vipBound(pending, isVip)  -- the pending requests whose first player isVip, in order (the VIP host's SEAT)
 --
 -- Groups (decision 32): entries are the players at the desk, each { id, party (their PartyId, "" or nil for none),
 -- at (when they reached the desk) }, in a stable order; friends(a, b) says whether two ids are friends. Two entries
@@ -280,6 +281,18 @@ end
 
 function HostRules.expired(request, now: number, cfg): boolean
 	return now - request.at > cfg.RequestTimeout
+end
+
+-- the requests whose first player passes isVip (the VIP pass's holders: they are bound for the VIP booths), in the
+-- order given (arrival order)
+function HostRules.vipBound(pending: { any }, isVip: (any) -> boolean): { any }
+	local out = {}
+	for _, r in pending do
+		if r.players[1] ~= nil and isVip(r.players[1]) then
+			table.insert(out, r)
+		end
+	end
+	return out
 end
 
 function HostRules.expiredOf(pending: { any }, now: number, cfg): { any }

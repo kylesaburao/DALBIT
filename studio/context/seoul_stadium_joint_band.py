@@ -13,11 +13,16 @@ seoul_stadium_joint_block.oriented):
   stops on the cheek strips' outer faces);
 - the cheeks: at each end it turns along the joint block's cheek, LINE_T proud of the end ray (the side away from the
   joint), from the collar's corner toward the drum to the plane of the nearest grade pier's front band strip's outer
-  face (band_fronts; the drum's band wraps that pier); where it stands over the neck's roof (within COPLANAR_SET of
-  its footprint, the roof between the passage's head and the block's soffit reaching the band's height) its
-  underside stands COPLANAR_SET over the roof's top;
-- the returns: on that plane, LINE_T deep, from the cheek's landing to the front strip's end (return_strip), so the
-  collar's band joins the drum's unbroken.
+  face (band_fronts; the drum's band wraps that pier) of those whose plane the cheek meets on its way in (between the
+  collar's corner and the drum's centre, along both its long edges: a pier across the joint is never one). Where no
+  such pier stands (the arch's side of an arch tower's joint: the arch beam springs from the joint's edge, so no
+  grade pier stands there), it stops flush on the arch beam's outer face (arch_face), as the drum's band stops flush
+  against the arch beam. Where it stands over the neck's roof (within COPLANAR_SET of its footprint, the roof
+  between the passage's head and the block's soffit reaching the band's height) its underside stands COPLANAR_SET
+  over the roof's top;
+- the returns: on a pier's front plane, LINE_T deep, from the cheek's landing to the front strip's end
+  (return_strip), so the collar's band joins the drum's unbroken; a cheek on the arch beam has none (the arch's own
+  show line carries the light on).
 Samples (one strip each, seoul_stadium_wall_lines' naming contract): every piece split evenly in strips at most a
 drum bay (a bay at the drum's glazing radius) long, clockwise about the tower from the band's counter-clockwise end.
 The run is RING_BAND number ring (the tower's joint's place, seoul_stadium_wall_lines.ring_number).
@@ -29,13 +34,17 @@ API (plan studs; polygons counter-clockwise)
         half its half-length along t); front_local(root, front, q) -> (along, out); front_of(root, polys, fronts) ->
         the Front an end's pieces join (the nearest along to their point nearest root, of those beyond it);
         front_box(root, front, a0, a1, r0, r1) -> the polygon from along a0 to a1 and out r0 to r1.
+    arch_face(ctx, deg) -> Front: the arch beam's outer face on the drum facet the plan ray at deg crosses (the ring
+        beam's outer apothem, seoul_stadium_wall_dims.ring_beam_r: the arch beam stands in the ring beam's depth), its
+        half infinite: no front strip ends on it, so no return.
     return_strip(root, front, on) -> (poly, side, far) or None: the return from the front strip's end to the farthest
         landing `on` (alongs on the front's plane), None when every landing lies on the front strip.
     face_box(poly, nrm) -> (centre, tangent, length, depth); normal_of(poly) -> its outward normal along its face.
     split(faces, bay) -> [(centre, tangent, length, z0, z1)]: each (poly, z0, z1) face piece in equal strips at most
         bay long.
     clockwise(centre, root, items, where) -> items in show sample order about centre, from root's direction.
-    Piece(poly, z0, z1, front): a band piece; front the Front a cheek lands on, else None.
+    Piece(poly, z0, z1, front): a band piece; front the Front a cheek lands on (a pier's or arch_face's), else
+        None.
     pieces(ctx, joint, neck, fronts) -> [Piece]: the face and cheek pieces; neck the neck roof's footprint (None for
         none). returns(ctx, joint, neck, fronts) -> [Piece] the returns.
     samples(ctx, joint, neck, fronts) -> [(centre, tangent, length, z0, z1)]: every strip in sample order.
@@ -126,6 +135,17 @@ def front_of(root: Point, polys: Sequence[Sequence[Point]], fronts: Sequence[Fro
 def front_box(root: Point, front: Front, a0: float, a1: float, r0: float, r1: float) -> list[Point]:
     return ccw([(root[0] + front.t[0] * a + front.u[0] * r, root[1] + front.t[1] * a + front.u[1] * r)
                 for a, r in ((a0, r0), (a1, r0), (a1, r1), (a0, r1))])
+
+
+def arch_face(ctx: Any, deg: float) -> Front:
+    """The module docstring's arch_face."""
+    import seoul_stadium as stadium   # lazily, as band_fronts' table: it loads the towers' modules
+
+    a = math.radians(deg)
+    on_ray = (ctx.root.x + math.cos(a), ctx.root.y + math.sin(a))
+    k = math.floor((stadium.archive_angle(ctx, on_ray) - dims.RING_PHASE) / dims.BAY_DEG)
+    mid = math.radians(DL.archive_dir(ctx, dims.RING_PHASE + (k + 0.5) * dims.BAY_DEG))
+    return Front((math.cos(mid), math.sin(mid)), (-math.sin(mid), math.cos(mid)), WD.ring_beam_r(ctx)[1], math.inf)
 
 
 def return_strip(root: Point, front: Front, on: Sequence[float]) -> Optional[tuple[list[Point], float, float]]:
@@ -222,19 +242,30 @@ def _over_neck(ctx: Any, poly: Sequence[Point], neck: Optional[Sequence[Point]])
     return under < z1 and top > z0 and DL.clearance(list(poly), ccw(hull(list(neck)))) < SET
 
 
+def _landing(root: Point, f: Front, o: Point, d: Point) -> float:
+    """How far along d from o the line meets f's plane (math.inf when it runs parallel or away from it)."""
+    den = vdot(f.u, d)
+    return (f.face - vdot(f.u, vsub(o, root))) / den if den > EPS else math.inf
+
+
 def _cheek(ctx: Any, joint: JB.Joint, deg: float, nrm: Point, neck: Optional[Sequence[Point]],
            fronts: Sequence[Front]) -> Piece:
-    """The cheek strip on end ray deg (nrm away from the span): from the collar toward the drum to the front plane."""
+    """The cheek strip on end ray deg (nrm away from the span): from the collar toward the drum to the plane it
+    lands on (module docstring)."""
     root = (ctx.root.x, ctx.root.y)
     side = (root[0] + nrm[0] * LINE_T, root[1] + nrm[1] * LINE_T)
     a = math.radians(deg)
     d = (math.cos(a), math.sin(a))
     starts = [(o, JB.collar_hit(joint.collar, o, deg)[0]) for o in (root, side)]
     reach = [(o[0] + d[0] * r, o[1] + d[1] * r) for o, r in starts]
-    f = front_of(root, [reach], fronts)
+    met = [f for f in fronts if all(0.0 < _landing(root, f, o, d) < r for o, r in starts)]
+    f = front_of(root, [reach], met) if len(met) > 0 else arch_face(ctx, deg)
     lands = []
-    for o, _ in starts:
-        s = (f.face - vdot(f.u, vsub(o, root))) / vdot(f.u, d)
+    for o, r in starts:
+        s = _landing(root, f, o, d)
+        if not 0.0 < s < r:
+            raise ValueError("seoul_stadium_joint_band: the cheek on the ray at %.4f degrees meets no grade pier's "
+                             "front and not the arch beam's face between the collar and the drum" % deg)
         lands.append((o[0] + d[0] * s, o[1] + d[1] * s))
     poly = ccw([lands[0], reach[0], reach[1], lands[1]])
     z0, z1 = band_z(ctx)

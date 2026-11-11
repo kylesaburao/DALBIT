@@ -26,6 +26,7 @@
 -- ECLIPSE (VenueNames.Default): its set is built at the start and runs wherever the player is, so its jolt and hands-up
 -- do too. With its switch false, or no set, no song position, no Track or no AudioPlayer streamed in, the signal is
 -- the Rig's: ClubRig's Beat, Swell and Drop on its Rig model, and no Rig, no shake.
+-- A player DJ's HYPE (ClubDeckNames.Attr.HypeAt on ReplicatedStorage.ClubLife, ClubDeck) gives ECLIPSE the same jolt.
 -- Each peak (and each Rig jolt) plays the venue's primary DJ's hands-up (DjHandsUp over its Configuration).
 -- Any other venue: its set runs only while the player is in it, and each entry starts it with a new follower and no
 -- jolt, so nothing crossed while away replays (a follower that sees the track run on would fire all of it). It has no
@@ -42,6 +43,7 @@ local N = require("./ClubClientNames")
 local ClubNames = require("./ClubNames")
 local ShakeMath = require("./ShakeMath")
 local ClubWarn = require("./ClubWarn")
+local ClubDeckNames = require("./ClubDeckNames")
 local ClubBeat = require("./ClubBeat")
 local ClubBeatPlace = require("./ClubBeatPlace")
 local DanceTempo = require("./DanceTempo")
@@ -150,6 +152,13 @@ grids.get(DEFAULT)
 
 -- each venue's drop jolt
 local jolts: { [string]: number } = { [DEFAULT] = 0 }
+-- a player DJ's HYPE on ECLIPSE's deck (ClubDeck: the shift server sets Attr.HypeAt on the club's Configuration): the jolt a
+-- drop gives, so the strength, the player's own scale and reduce motion apply as they do to any jolt
+scope:add(life:GetAttributeChangedSignal(ClubDeckNames.Attr.HypeAt):Connect(function()
+	if type(life:GetAttribute(ClubDeckNames.Attr.HypeAt)) == "number" then
+		jolts[DEFAULT] = 1
+	end
+end))
 local applied = CFrame.identity
 local lastHere: string? = nil
 local start = os.clock()

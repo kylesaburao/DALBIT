@@ -478,14 +478,46 @@ EDGE_SIDEWALK = 8
 # as deep as the boulevard's. The service road's last leg runs on into s5's truck ramp with no kerb across its end
 # (seoul_site), its east walk stopping at the loading yard, whose whole frontage is a driveway. The boulevard's south
 # walk starts at BVxEE's box (the T's far kerb runs across it); its north walk at the east edge frontage row's back
-# (the edge row carries it from Saebyeok-gil). The regions (a
+# (the edge row carries it from Saebyeok-gil). Each of the boulevard's two walks ends where it would come within
+# SETBACK of a Seoul footprint (bv_walk_ends: the towers' corners beside the boulevard's last stretch); the Seoul
+# site's forecourt paves on from there to the entry plaza (seoul_landscape.forecourt). The regions (a
 # block-sized model each) meet only at the middles of the service road's straight runs, never at a fillet's end, so
 # each region's curb runs on past its fillets. Rows: (region, rect, sidewalks by side, streets by side).
+def setback_end(r):
+    """The x a walk rect r (x0, y0, x1, y1) running east ends at: x1 when r keeps SETBACK off every Seoul footprint,
+    else the last whole stud east of x0 where it does (the gap only shrinks as the walk runs on east)."""
+    geom, fps = SEOUL["GEOM"], [f[SEOUL["FP_POINTS"]] for f in SITE[SEOUL["FOOTPRINTS_KEY"]]]
+
+    def clear(x1):
+        return all(geom["dist_poly_poly"](f, geom["box_poly"]((r[0], r[1], x1, r[3]))) >= SETBACK for f in fps)
+    if clear(r[2]):
+        return r[2]
+    lo, hi = math.floor(r[0]), math.floor(r[2])   # clear(lo): the walk's own start; not clear(hi)
+    if not clear(lo):
+        raise ValueError(f"district_plan: the walk {r} comes within {SETBACK} of a Seoul footprint at its start")
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (mid, hi) if clear(mid) else (lo, mid)
+    return float(lo)
+
+
+def bv_walk_ends():
+    """(south, north): the x where the boulevard's south walk (east of the T) and north walk end, each at its paving's
+    end or short of it to keep SETBACK off the Seoul footprints (setback_end); the site's forecourt runs on east of
+    each."""
+    bv, hg = street_at(ST["BV"], 0), street_at(ST[SERVICE[0]], 0)
+    nb, sb = ST["BV"]["sw"][1], ST["BV"]["sw"][0]
+    end = SITE["Boulevard"]["endX"]
+    x_row = street_at(ST["EE"], 0)[2] + EDGE_SIDEWALK + EDGE_DEPTH
+    return (setback_end((hg[2] + FILLET, bv[1] - sb, end, bv[1])), setback_end((x_row, bv[3], end, bv[3] + nb)))
+
+
 def site_walks():
     bv, hg, he, hy = (street_at(ST[k], 0) for k in ("BV",) + SERVICE)
     nb, sb = ST["BV"]["sw"][1], ST["BV"]["sw"][0]
     w, F = ST[SERVICE[0]]["sw"][0], FILLET
     end = SITE["Boulevard"]["endX"]
+    end_s, end_n = bv_walk_ends()
     x_ee = NODES["BVx" + ST["EE"]["id"]]["box"][0]
     x_row = street_at(ST["EE"], 0)[2] + EDGE_SIDEWALK + EDGE_DEPTH
     mid = (hg[0] + hy[2]) / 2            # the regions' seams: half way along the east leg,
@@ -502,9 +534,9 @@ def site_walks():
         row("BVX_S", (x_ee, bv[1] - sb, hg[0] - F, bv[1]), N="BV"),
         row("BVX_S", (hg[0] - F, bv[1] - F, hg[0], bv[1]), N="BV", E="HG"),
         row("BVX_S", (hg[0] - w, mid_y, hg[0], bv[1] - F), E="HG"),
-        row("BVX_N", (x_row, bv[3], end, bv[3] + nb), S="BV"),
+        row("BVX_N", (x_row, bv[3], end_n, bv[3] + nb), S="BV"),
         row("BVX_N", (bv[2], bv[1], end, bv[3]), W="BV"),
-        row("BVX_N", (hg[2] + F, bv[1] - sb, end, bv[1]), N="BV"),
+        row("BVX_N", (hg[2] + F, bv[1] - sb, end_s, bv[1]), N="BV"),
         row("BVX_N", (hg[2], bv[1] - F, hg[2] + F, bv[1]), N="BV", W="HG"),
         row("BVX_N", (hg[2], mid_y, hg[2] + w, bv[1] - F), W="HG"),
         row("HG_W", (hg[0] - w, he[1], hg[0], mid_y), E="HG"),
@@ -525,6 +557,7 @@ def site_walks():
 SITE_BLOCKS = [dict(id=region, rect=r, sw=sw, tower=None, density=None, site=True, **streets)
                for region, r, sw, streets in site_walks()]
 BLOCKS += SITE_BLOCKS
+BV_WALK_ENDS = bv_walk_ends()   # (south, north): read by the Seoul site (seoul_site.landscape_district)
 CORE_BLOCKS = [b for b in BLOCKS if not b.get("site")]
 
 
@@ -1907,7 +1940,7 @@ _CAT_TEXT = (HERE.parent / "build" / "Catalogue.luau").read_text()
 def catalogue_field(name):
     """Catalogue.<name> in studio/build/Catalogue.luau: a list of strings ({ "A", "B" }) in order, a set's keys
     ({ A = true }) in order, or a string ("A")."""
-    m = re.search(r"^Catalogue\." + name + r" = (\{.*?\}|\"[A-Z]+\")", _CAT_TEXT, re.M | re.S)
+    m = re.search(r"^Catalogue\." + name + r"\s*=\s*(\{.*?\}|\"[A-Z]+\")", _CAT_TEXT, re.M | re.S)
     body = m.group(1)
     if body.startswith('"'):
         return body.strip('"')

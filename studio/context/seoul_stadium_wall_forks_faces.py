@@ -37,6 +37,7 @@ API
     FACES_FROM_KIT: the switch (above).
     towers(ctx) -> [TowerFace]: the faces the forks and the tie's checks read, in the shell's seat order (mouth k runs
         from tower k to tower k + 1): from_kit(ctx) when FACES_FROM_KIT, else today(ctx).
+    tower_keys(ctx) -> [key]: the keys of towers(ctx)'s faces, in its order, without resolving a face.
     today(ctx) -> [TowerFace]: the faces from what is built now (above), in that order.
     from_kit(ctx) -> [TowerFace]: the kit's faces (above), in that order (seoul_roof.inputs(ctx).towers' keys).
     kit_face(spec) -> TowerFace: one tower's face from its seoul_towerkit_spec.TowerSpec (pure).
@@ -69,6 +70,11 @@ class TowerFace(NamedTuple):
 def towers(ctx: Any) -> list[TowerFace]:
     """The tower faces the forks' tie lands on and its checks probe: the one place that chooses their source."""
     return from_kit(ctx) if FACES_FROM_KIT else today(ctx)
+
+
+def tower_keys(ctx: Any) -> list[str]:
+    """The keys of towers(ctx)'s faces in its order (both sources read the shell's seats), no face resolved."""
+    return [t.key for t in roof.inputs(ctx).towers]
 
 
 def today(ctx: Any) -> list[TowerFace]:

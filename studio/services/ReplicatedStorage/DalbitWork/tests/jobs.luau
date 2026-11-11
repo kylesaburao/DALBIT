@@ -222,6 +222,16 @@ test("passCard: every Ready ticket as a plate, shuffled, and on the rail in orde
 	eq(card.tickets[2].dish, "Japchae", "a ticket names its dish, as its plate")
 	eq(card.picked, 5)
 	eq(card.called[1], 3)
+	eq(card.tickets[1].player, false, "a party's ticket has no moon")
+end)
+
+test("passCard: a ticket for a player's table carries the moon flag (the PASS card draws a moon glyph)", function()
+	local ready = { { id = 3, key = "A", items = { Drink = 1 }, isPlayer = true }, { id = 4, key = "B", items = { Drink = 1 } } }
+	local card = JobRules.passCard(ready, menu, 1, function()
+		return 1
+	end, nil, {})
+	eq(card.tickets[1].player, true, "a player's ticket")
+	eq(card.tickets[2].player, false, "a party's ticket")
 end)
 
 test("named: free mixing names the recipe the taps make", function()

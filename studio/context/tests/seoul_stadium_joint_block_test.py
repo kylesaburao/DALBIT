@@ -17,6 +17,7 @@ from typing import Any
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 import seoul_plan  # noqa: E402
+import seoul_roof_dims as rdims  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_stadium_checks as sc  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
@@ -253,6 +254,49 @@ def check_checks(ctx: Any, j: JB.Joint) -> None:
     check(all(o for o, _ in under), "a part under the block's soffit, in the passage, passes")
 
 
+def _cap_rows(ctx: Any, j: JB.Joint) -> tuple[SR.RowWriter, int, int]:
+    """A stand-in bolt cap (a plumb cylinder, seoul_stadium_wall_piers' place and size) in the middle of the bearing's
+    pier shoe's outer margin, and a level cylinder beside it: the writer and the two rows."""
+    w = SR.RowWriter()
+    model = w.model("Test", stream=SR.STREAM_PERSISTENT)
+    a = math.radians(j.bearing)
+    r = WD.pier_r(ctx)[1] + WD.PIER_SHOE_MARGIN / 2
+    x, y = ctx.root.x + r * math.cos(a), ctx.root.y + r * math.sin(a)
+    z = JB.block_z(ctx)[0] + SHOE_H
+    plumb = w.member(x, y, z, x, y, z + rdims.BOLT_CAP_H, rdims.BOLT_CAP_D, rdims.BOLT_CAP_D, shape=SR.SHAPE_CYL,
+                     finish=V.STONE, model=model)
+    level = w.member(x, y, z, x + rdims.BOLT_CAP_H, y, z, rdims.BOLT_CAP_D, rdims.BOLT_CAP_D, shape=SR.SHAPE_CYL,
+                     finish=V.STONE, model=model)
+    return w, plumb, level
+
+
+def check_discs(ctx: Any, j: JB.Joint) -> None:
+    """Catches a plumb cylinder measured by its yaw-0 bounding square (whose corner, on a bearing off the plan's axes,
+    reaches past the round cap into the reveal or the block) instead of its disc, or a level cylinder or a box taken
+    for a disc. The cap's square is stood on a corner toward the block, as on a bearing 45 degrees off the axes."""
+    w, plumb, level = _cap_rows(ctx, j)
+    discs = JB.plumb_discs(w.decoded())
+    disc = discs.get(plumb)
+    check(set(discs) == {plumb} and disc is not None and abs(disc.radius - rdims.BOLT_CAP_D / 2) < TOL,
+          "plumb_discs finds the plumb cap (radius %s) and not the level one" % (disc.radius if disc else None))
+    if disc is None:
+        return
+    a = math.radians(j.bearing)
+    corner = disc.radius * math.sqrt(2)
+    turns = [a + k * math.pi / 2 for k in range(4)]
+    hull = [(disc.centre[0] + corner * math.cos(t), disc.centre[1] + corner * math.sin(t)) for t in turns]
+    z0 = JB.block_z(ctx)[0] + SHOE_H
+    cap = SJ.Solid(plumb, hull, z0, z0 + rdims.BOLT_CAP_H, "test.cap")
+    as_square = JB.checks(ctx, j, [cap], "NEEDLE")
+    as_disc = JB.checks(ctx, j, [cap], "NEEDLE", discs)
+    check(not all(o for o, _ in as_square) and all(o for o, _ in as_disc),
+          "the cap's square on its corner fails, its disc passes: " + "; ".join(m for _, m in as_disc))
+    pushed = JB.Disc((disc.centre[0] + WD.PIER_SHOE_MARGIN * math.cos(a),
+                      disc.centre[1] + WD.PIER_SHOE_MARGIN * math.sin(a)), disc.radius)
+    into = JB.checks(ctx, j, [cap], "NEEDLE", {plumb: pushed})
+    check(not into[0][0] and not into[1][0], "a disc pushed into the block fails both: " + into[0][1])
+
+
 def check_build(ctx: Any, j: JB.Joint, pieces: list[list[tuple[float, float]]]) -> None:
     """Catches the block written outside its footprint or height, in another finish, piece or name, or
     not structural."""
@@ -292,6 +336,7 @@ def main() -> int:
     check_bad_placements(ctx)
     check_wrapped(ctx, j)
     check_checks(ctx, j)
+    check_discs(ctx, j)
     check_build(ctx, j, pieces)
     if failures:
         print("%d FAILED" % len(failures))

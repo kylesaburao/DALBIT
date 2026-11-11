@@ -6355,9 +6355,10 @@ Scripts       ServerScriptService.DalbitPlayer: Moon publishes
 Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               (the catalogue and the star roster as JSON), State (the
               player's view as JSON: balance, owned with gift ribbons,
-              equipped, album, statRows, saving, welcome, staff), Toast
+              equipped, album, statRows, saving, welcome, staff, passes,
+              multiplier, moments, canGift), Toast
               (finished words) and Request (Kit.Profile.Actions: Buy, Gift,
-              Equip, Hold; sent in order, at most one each RequestGap; the
+              Equip, Hold, BuyRobux, FreeMoment, UnlockRole; sent in order, at most one each RequestGap; the
               server, ProfileRequests and DalbitShared.Limiter, drops any
               other action and applies at most one of an action per player
               each Kit.Profile.Client.ServerGap, a little under RequestGap
@@ -6496,7 +6497,8 @@ STORE         What MOONLIGHT sells for Robux (brief 61 item 15;
               BUY sends BuyRobux (kind, key, recipient?) through the panel's
               request queue.
 Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
-and flair     or HAND item is built from Parts (built-in materials) and
+and flair     or HAND item is built from Parts (built-in materials; its
+              uploaded meshes instead once an item's ids are set, section 34) and
               welded to the character's R15 part, one Model per slot named
               Profile_<SLOT> under the character, by the profile server
               (ReplicatedStorage.DalbitProfile.ProfileParts, from
@@ -8509,4 +8511,238 @@ Rain           studio/sky's DryZone reads SeoulShowPlan.Roof.DryZone and
                StreetRain scales its rate to zero under it (b1-dryroof), through
                DryZoneLive, which the weather sounds read too: muffled thunder
                and dry steps under the roof.
+
+34. THE STORE (brief 61)
+------------------------
+Brief 61 items 25 to 33, 42, 50 and 51 (docs/prompts/61-monetization.md).
+What MOONLIGHT sells for Robux. Every value is Kit.Store (script-only: no Build or
+context constructor reads it); the user's words for each product are its Name,
+Line and Description. MOON stays earnable: Robux only gets a player there faster
+or buys extras (answer 1).
+Store core    ServerScriptService.DalbitProfile.Store is the one owner of
+              MarketplaceService: it alone sets ProcessReceipt and listens to the
+              purchase-finished events (StorePasses: pass ownership; StorePolicy:
+              PolicyService; StoreSaves: the direct write for a player who is not
+              here; StoreTypes: the ports). The rules are pure,
+              ReplicatedStorage.DalbitProfile.StoreRules. Every call to Roblox or
+              the DataStore is in pcall with Kit.Store.Retry.
+Receipts      A receipt is granted by one write that also records its PurchaseId
+              in the profile's `receipts`, and PurchaseGranted is returned only
+              after that write landed. Any failure, an unknown product, a product
+              with no Id or a profile that can't be read returns NotProcessedYet
+              and Roblox delivers it again. A receipt already recorded returns
+              PurchaseGranted without granting twice. A buyer or recipient with a
+              live profile gets the entry in the session ledger and a forced save;
+              anyone else is written to their key directly. A paid purchase is
+              never refused after the charge: every check (canPrompt) runs before
+              the prompt.
+Gift intents  Roblox can't gift game passes, so what can be bought for someone
+              else (premium items, MOON packs) is a developer product. Before the
+              prompt the buyer's profile saves the intent (recipient and giver by
+              product id, `pendingGifts`); the receipt sends the grant to the
+              recipient's saved profile even if they have left, then records the
+              buyer's receipt and clears the intent. One intent per product: a
+              second prompt replaces the first. With no intent the buyer gets it.
+              A gift whose recipient got the item meanwhile goes to the buyer; if
+              both own it the buyer gets MOON at Kit.Store.MoonRate's pack rate.
+              Buying premium items for someone needs the GIFT PASS (or STAFF).
+PolicyService GIFT for premium items and for Gift MOON hides when the buyer's or the
+              recipient's IsPaidItemTradingAllowed is false, and
+              IsEligibleToPurchaseCommerceProduct is checked before any prompt
+              (Kit.Store.PolicyKeys; StorePolicy.mayGift, mayBuy). The MOON
+              cosmetic gift is unchanged. No paid random items exist.
+Passes        Kit.Store.Passes (PassOrder): VIP 499, DOUBLE MOON 299, GIFT PASS
+              99, PHOTO EXTRAS 149, BARTENDER PASS 149, CHEF PASS 199, DJ PASS 299.
+              Ownership is checked at join and again when a pass purchase
+              finishes (a finished purchase marks the pass held without asking
+              Roblox again); held passes save in the profile (`passes`). The
+              profile server publishes each as the Player attribute
+              Kit.Store.PassAttributePrefix .. key (Pass_Vip, Pass_PhotoExtras
+              and so on, true or false). STAFF use every pass and get no
+              multiplier.
+Products      Kit.Store.Packs: 500 MOON for 99, 1,650 for 249, 6,250 for 699 Robux
+              (the same three for Gift MOON, sent to a player here with the GIFT
+              FROM toast). Kit.Store.Moments: DRONE SHOW 99 and CONFETTI 25.
+              Kit.Store.Items: the premium items by Catalogue id (below). Every
+              Id is nil until the user creates the passes and products
+              (USER_REQUIRED_ACTIONS.md) and the ids come back to Kit.Store; an
+              entry with no Id shows dimmed and unavailable, never an error.
+MOON          Kit.Store.Multiplier: VIP 1.5x, DOUBLE MOON 2x, both 3x
+multipliers  (ProfileMultiplier; STAFF none), each grant rounded to the nearest
+              whole, halves up (5 at 1.5x is 8). They multiply MOON earned by
+              play (meals, toasts, jobs, shifts, visits, DAILY, celebrity visits,
+              UMBRA, TEAM; ProfileKinds.Multiplied) and are applied when a grant
+              is credited, so the ledger and the toast carry the final points.
+              Never multiplied: packs, gifts, refunds, the welcome, rank-ups
+              and the other fixed grants (goal rewards, FIRST NIGHT, set rewards,
+              NIGHTS OUT milestones).
+VIP set       Catalogue items with Sale.Vip, held while the VIP pass is held and
+              never sold: the title_vip title (gold under the name; owners who
+              bought it with MOON keep it), GOLD MOON CHOPSTICKS, GOLD MOON CUP,
+              VIP CRESCENT PIN and MIDNIGHT VELVET SCARF. A Catalogue item has
+              exactly one of price (MOON), earn (an earned title) or sale
+              (Catalogue.Sale.Robux or Sale.Vip), so the boutique and the vitrine
+              (items with a price) leave the Robux and VIP items out.
+Premium items Catalogue items with Sale.Robux, each its own developer product:
+              JADE TONGS and OBSIDIAN CHOPSTICKS 49; GOLD-LEAF GRILL PLATE,
+              STARLIGHT SHADES and NEON FAN 79; AURORA SCARF and LANTERN UMBRELLA
+              99; HOLO LIGHTSTICK 149; MOON HALO 199. Their worn effects
+              (ProfileFxRules, ProfileFxClient; values Kit.Profile.Effects, the
+              Catalogue's fx and fxTo fields): the UNBROKEN and HOLO lightsticks
+              pulse on the beat in ECLIPSE (read from the club rig's Beat
+              attribute, only for parts inside ECLIPSE), the aurora scarf's
+              colour drifts, the moon halo breathes; REDUCE MOTION holds them at
+              rest. The three animations SKY STEP, FLOAT and FIREWORK CHEERS are
+              built in studio/anim/out/premium (the user uploads them) and stay
+              out of the catalogue and the lists until their ids arrive.
+Moments       SkyMoments (studio/sky) starts a drone show, ClubMoments
+              (studio/club) fires the confetti cue only for a buyer in ECLIPSE.
+              DalbitProfile's Moments runs the queue (MomentQueue, MomentRules,
+              MomentsRuntime finds the two modules by Kit.Store.MomentModules):
+              one at a time per server, up to Kit.Store.MomentQueueMax (5)
+              waiting, shown as NEXT in the STORE tab and FULL beyond that (the
+              check is before the prompt; a paid receipt can pass it). A toast
+              for everyone ("<NAME> STARTED A DRONE SHOW"). A paid moment is
+              saved as owed (`owedMoments`) until it runs and re-queues on the
+              buyer's next join. VIP's free daily confetti: the FreeMoment
+              action, once per UTC day (`lastFreeMoment`), in ECLIPSE only. The
+              champagne tower is not a moment (it is a free ECLIPSE menu item).
+VIP booths    studio/npc VipBooths (pure rules in client/VipBooth): the seats of
+              each chunk named VipBooth_* are held as one claim while a VIP
+              holder (Pass_Vip) is inside Kit.clubBox() and nobody sits in the
+              booth, with the seat attribute VipHeld; NPC parties skip a held
+              booth and anyone else's sit press is refused (the prompt reads
+              RESERVED, VipBoothClient). Nobody is ever moved; the claim ends on
+              any sit, foreign claim or when no VIP holder is in the club.
+Photo extras  Section 28's Extras row (PHOTO EXTRAS pass); BuyRobux (Pass,
+              PhotoExtras) from its dimmed chips.
+Meshes        Cosmetics are built from parts until an item's meshes are
+              uploaded. CatalogueMeshes (generated by tools/meshes/
+              gen_catalogue_meshes.py from tools/meshes/ids.json, never
+              hand-edited) lists each item's mesh and map asset ids; ProfileMeshes
+              builds an item's template at run time (AssetService:
+              CreateMeshPartAsync, CreateSurfaceAppearanceAsync; pure parts
+              ProfileMeshRules and ProfileMeshCache) and ProfileParts clones it
+              for the worn item, the table flair, the shop's preview and the
+              boutique and vitrine displays. An item with no entry, with ids not
+              all set, or whose build fails shows its parts version (one warning
+              per item for the last two); an item built before its template is
+              ready stays parts until it is worn or shown again, and the displays
+              rebuild on onReady. This path is unverified until the Play run.
+ProfileApi    ServerScriptService.DalbitProfile.ProfileApi is the profile's
+              owner API for other server systems (the goals, the titles). Signals
+              granted, loaded, stat, purchased; grants grantFixed (never
+              multiplied, each id once), grantPlay (multiplied) and grantTitle
+              (an earned title); the saved sections section and setSection;
+              read. Grant kinds are ProfileApi.Kind; Enter and Rank fire,
+              Order and Team are declared and not fired (Team grants arrive as
+              Play). Offline tests: ReplicatedStorage/DalbitProfile/tests/store*.luau,
+              profile_earn, profile_api, moments, mesh_*, fx and the rest of
+              DalbitProfile's tests.
+Open          Nothing here has run in a place: the purchases, gifts, moments,
+              booths, photo rows, worn effects and meshes wait for the Play run
+              (the item 37 list in docs/builders/mb1.md).
+
+
+35. PLAYER SHIFTS (brief 61; 6c design items 1-16)
+-------------------------------------------------
+Brief 61 items 34, 35, 43, 44, 49 and 58 (docs/detail-notes/6c-design.md items 1 to 16).
+Any player can work a role: a shift is clocked in at a time clock and runs the
+role's jobs against the NPC job queue, paid in MOON. ReplicatedStorage.DalbitWork
+(pure: WorkConfig, WorkNames, WorkRules, JobRules, DeckRules, FrontConfig,
+FrontRules, TeamRules, WorkLocks, WorkPiping, WorkArgs and WorkViewRules) and
+ServerScriptService.DalbitWork (Work.server, thin wiring over WorkShifts, Jobs,
+Decks, the front jobs, WorkTeam, WorkClocks and the rest). The values are
+DalbitWork's own WorkConfig (not Kit); offline tests in each folder's tests/.
+Time clocks   One brass punch clock per floor, built at run time under
+              Workspace by WorkClocks from WorkRules.clocks' places: the main
+              floor on the core's west face south of the main service door, the
+              lower floor on the core's north face west of its door, each with
+              one ProximityPrompt (the HUD shows the clock-out words on its own
+              copy while the player is on shift). A press opens the WORK panel
+              or clocks the player out. Shift times are the server clock.
+WORK panel    WorkHud, BarHud, HostHud and DecksHud (studio/player/client)
+              with WorkState, WorkUi, WorkPills, WorkPrompts, WorkCard: the
+              chips by group (Kitchen, Floor, Bars, Club, Front), each OPEN,
+              FULL or LOCKED, the ON SHIFT pill with the role, its rank word and
+              the goal line, the job prompts at stations. The client builds
+              WorkConfig locally and talks to the server through one State
+              remote and one Request remote (WorkRemotes; WorkArgs checks every
+              argument, DalbitShared.Limiter rate-limits).
+Roles         Kitchen: COOK, PASS. Floor: SERVER, LOWER SERVER, RUNNER. Bars:
+              GLASS BAR, UMBRA BAR, CART. Club: ECLIPSE BAR, HALL DJ, ECLIPSE DJ.
+              Front: HOST, VIP HOST, SECURITY, COAT CHECK. Clocking in takes the
+              chip's NPC off the floor (StaffBus.clockIn through LifeClock; the
+              house retires one and may refuse) and dresses the player in the
+              role's uniform. Clocking out, or leaving, sends the NPC back.
+Front roles   COAT CHECK: a coat rail built at run time from Plan.COAT_CHECK; TAKE
+              COAT and RETURN COAT for guests. SECURITY: WAVE IN at the podium
+              (a guest waits at most FrontConfig.AutoSeconds, then walks on),
+              HOLD BACK (Celeb.holdBack steps a visit's fans back once per
+              visit). VIP HOST: WELCOME on the ledge (once per guest), SEAT VIP
+              (HostDesk.seatVip walks a VIP-pass request to a free VIP booth;
+              nothing is moved) and POUR TOWER (Tower.stack and pour for a VIP
+              booth's champagne tower; with a VIP host on shift the tower waits
+              up to AutoSeconds, then the house stacks it). HOST greets and
+              seats through the host desk.
+ECLIPSE bar   While a player tends it, every FrontConfig.BarOneIn-th club
+orders         arrival (one in twenty) walks to the bar and orders a drink from
+              MenuData's ECLIPSE drinks, in turn; the player's MIX serves it and
+              is paid as a MIX job (FrontJobs).
+Guest floor   A worked coat check, security podium or ECLIPSE bar sees a guest
+              at least every FrontConfig.GuestFloorSeconds (120) even at a Low
+              crowd, sent by FrontRules.floor when no natural job came in that
+              time (the user's rule, item 58). The rest of the crowd is unchanged.
+              With the coat rail full, the coat post's guest collects the oldest
+              NPC coat and waits for RETURN COAT; none hanging, no guest.
+DJ decks      The HALL DJ chip (Decks, hall zone; DecksHud): NEXT, SKIP, the
+              pads FILTER, ECHO and RISER, HYPE and CROSSFADE (the overlap of one
+              track's end and the next's start, Decks.Fade 4 to 16 s, default 8;
+              Playlists.fade, the client's MusicFade lays a ghost of the old
+              track under the new, equal power; skip and pause cut hard). The
+              ECLIPSE DJ chip is a seat chip (DeckClub, club ClubDeck and
+              ClubLifeDeck): Hina walks to the free B.Wait spot and the booth's
+              rotation pauses while the player holds the deck; CROSSFADE is off
+              (the saved shows follow one track at a time). The deck is open
+              only when no event and no guest set run and Hina is in the booth;
+              when an event or a guest B2B set starts the club takes the deck
+              back and clocks the player out with a line. The chip shows FULL
+              in B2B. HYPE plays the licensed crowd cheer (Kit.Sound.Assets.
+              HypeCheer, asset 9120974708) at both decks; in ECLIPSE it also
+              fires the dancers' drop moment and ClubShake's camera shake
+              (the HYPE listener on DeckHypeAt; reduce motion and the slider are
+              ClubShake's). A DJ DROP (a RISER landing within DropBeats of a
+              phrase start) pays as a job.
+Pay           Flat in every role: JOB 5 per job and SHIFT 50 once a shift has
+              lasted Kit.Profile.Shift.MinMinutes (15) with MinJobs (3) jobs
+              (Kit.Profile.Earn; both multiplied as play). FIRST SHIFT: the first
+              shift a profile ever saves pays SHIFT after Kit.Profile.FirstShift's
+              5 minutes and 3 jobs. ProfileRoles pays from the shift event
+              ServerStorage.DalbitWork.Shift (ClockIn, Job, ClockOut).
+Ranks         Per roster role, by shifts saved in that role (Kit.Profile.Ranks):
+              NEW, CREW (5), SENIOR (15), LEAD (30). Each rank-up grants 25 MOON
+              once ever (grantFixed, never multiplied); the ON SHIFT pill shows
+              the rank word, and SENIOR and LEAD put brass then gold piping on
+              the uniform (WorkPiping). LEAD earns the role's title.
+TEAM          +5 MOON (Kit.Profile.Team, played so multiplied, toast TEAM) to
+              each player in a dish's chain (cook, pass, carrier, diner) of at
+              least two players, at most once a minute each (TeamRules, WorkTeam);
+              a player cook's dish for a player diner carries the cook's name
+              card "FROM THE KITCHEN". Chains of NPCs alone pay nothing.
+Role locks    Host, server, runner, coat check, security and VIP host are free;
+              the bartender role costs 1,000 MOON,
+              COOK and PASS 1,500, the DJ chips 2,500, or the BARTENDER, CHEF or
+              DJ PASS (Kit.Profile.RoleLocks, ProfileLocks, WorkLocks; the
+              UnlockRole action spends the MOON, never charging twice). No trial.
+              A locked chip shows LOCKED with UNLOCK, its price and its pass.
+              A profile with a saved shift in a role keeps it; STAFF use every
+              role. WorkAccess.may is the only gate to a shift.
+Idle          A player with no job done and no move past WorkConfig.IdleMove
+clock-out     for WorkConfig.IdleSeconds (300) is clocked out softly (the
+              pill's last line CLOCKED OUT). A job a player took and left goes
+              back to the NPCs after HoldSeconds (45); an open job no NPC can
+              take is finished by the house after CoverSeconds (90).
+Open          Nothing here has run in a place (the item 37 Play list). The goals
+              tab's WORK goal line reads the attribute WorkGoal.attribute()
+              names, GoalsNames.Attr.Work (wired; WorkHud passes GoalsNames in).
 ]==]
