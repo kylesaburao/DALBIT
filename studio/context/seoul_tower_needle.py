@@ -7,24 +7,29 @@ writes only through a seoul_towerkit_sink.Sink.
 Units: plan studs, z above the street.
 
 The composition (docs/detail-notes/60-towers/kit.md "Composition"):
-1. the form (one frustum per block between the roof stones) placed on NEEDLE's pad against the drum, the collar
-   meeting it (seoul_towerkit_form.place_on_pad, MEETS_COLLAR);
-2. per block, the skin (ajasal) on each face from its foot (the lowest from the collar's top: below it the solid
-   collar is the wall, the street door and the joint passage its openings) to the roof stone over it, at one joint
-   pitch for the tower (seoul_towerkit_values.joint_pitch of the joint count at JOINT_PITCH) and graded from GRADE_Z
-   up, given the world cuts on that face (the terrace door, open; the fins' footprints, the seal, the tie plates and
-   the roof's shoes, stone); the bracket row under each roof stone, one over each pier;
-3. the fins, per block, each tapering from its projection at its foot to 0 at its top;
-4. the roof stones at ROOF_STONE_Z, each round the shaft's Shape and wrapping the fins that project past it there
-   (spec.roof_wraps; their FinOut footprints), with NEEDLE's accent metal;
-5. the crown: the three octagonal tiers (each from the one below's z1, rising through its roof stone), a cap at each
+1. the form (one prism per course of the massing, seoul_tower_needle_spec.SPANS) placed on NEEDLE's pad against the
+   drum, the collar meeting it (seoul_towerkit_form.place_on_pad, MEETS_COLLAR);
+2. per course, the skin (ajasal) on each face from its foot (the lowest from the collar's top: below it the solid
+   collar is the wall, the street door and the joint passage its openings; over a roof stone from the stone's top)
+   to its top, so no skin runs past a ledge, at one joint pitch for the tower (seoul_towerkit_values.joint_pitch of
+   the joint count at JOINT_PITCH) and graded from GRADE_Z up, given the world cuts on that face (the terrace door,
+   open; the fins' footprints, the seal, the tie plates and the roof's shoes, stone); the bracket row under each
+   roof stone, one over each pier of the course under it;
+3. the ledges: at each course step but those under a roof stone (spec.LEDGE_Z), the kit's cap (STONE) on the lower
+   course's top round the upper course: the massing's setback, which has no ledge parts and never projects past the
+   lower face;
+4. the fins, one piece per course (spec.fin_pieces), each from its course's face out to the fin's outer line;
+5. the roof stones at ROOF_STONE_Z, each round the Shape of the course it stands on and wrapping the fins that
+   project past it there (spec.roof_wraps; their FinOut footprints), with NEEDLE's accent metal;
+6. the crown: the three octagonal tiers (each from the one below's z1, rising through its roof stone), a cap at each
    step (the top where the upper piece steps in, the soffit where it overhangs: both are asked at every step, the kit
    builds what each leaves) and the bronze finial, with NEEDLE's accent metal;
-6. the collar from the street to the drum's top round the shaft, wrapping the three outer fins (their footprints at
+7. the collar from the street to the drum's top round the shaft, wrapping the three outer fins (their footprints at
    the street), with the street door (a plain rect) and the joint's opening (seoul_stadium_joint_block.opening's
    Quad) through it, in NEEDLE's accent metal;
-7. the seal on the drum-side face, facing the arrival;
-8. the show lines (item 14) are returned, not built: the chamfer line the skin gives up each chamfer face per block and
+8. the seal on the drum-side face, facing the arrival;
+9. the show lines (item 14) are returned, not built: the chamfer line the skin gives up each chamfer face per course
+   (the massing's chamfer steps at every course, so no line runs past a ledge) and
    the eave lines of the roof stones, the tiers and the collar; the Towers core (seoul_towers_kit) publishes them.
 
 The TowerSpec (seoul_towerkit_spec): the placed form; no `bands` (NEEDLE's bands are its roof stones, whose
@@ -178,8 +183,7 @@ def site(ctx: Any, inputs: Inputs = Inputs(), door: Optional[DoorSize] = None) -
     street = P.door_cut(centre, bearing, size.w, size.h)
     terrace = P.terrace_door(centre, bearing, size.w)
     quad = joint_quad(ctx, fm, centre, bearing)
-    fins = tuple(P.fin_cut(centre, bearing, k, z0, z1)
-                 for k in range(len(S.FIN_TOPS)) for _, z0, z1 in P.fin_segments(k))
+    fins = tuple(P.fin_cut(centre, bearing, k, p.z0, p.z1) for k in range(len(S.FIN_TOPS)) for p in S.fin_pieces(k))
     own = (P.terrace_cut(terrace, bearing, size.terrace_h), P.seal_cut(centre, bearing))
     return Site(centre, bearing, fm, street, terrace, quad, fins + own + inputs.ties + inputs.shoes)
 
@@ -225,7 +229,7 @@ def terrace_site(ctx: Any) -> TLG.TerraceSite:
 
 
 def _skins(sink: SK.Sink, fm: F.Form, all_cuts: Cuts) -> Tuple[list[list[SKN.Pier]], list[list[P.Node]]]:
-    """Step 2's skin, per block, at one joint pitch for the tower and graded from GRADE_Z up; returns each block's
+    """Step 2's skin, per course, at one joint pitch for the tower and graded from GRADE_Z up; returns each course's
     piers and every chamfer face's line."""
     spans = S.skin_spans()
     pitch = KV.joint_pitch(P.joints_at_base(fm, spans))
@@ -243,13 +247,20 @@ def _skins(sink: SK.Sink, fm: F.Form, all_cuts: Cuts) -> Tuple[list[list[SKN.Pie
     return piers, chamfers
 
 
+def _ledges(sink: SK.Sink, fm: F.Form) -> None:
+    """Step 3: the cap on each course step but those under a roof stone, round the course above."""
+    for z in S.LEDGE_Z:
+        i = S.course_at(z, below=True)
+        CAP.cap(sink, fm.blocks[i].top.points, fm.blocks[i + 1].bottom.points, z, finish=KV.STONE)
+
+
 def _fins(sink: SK.Sink, fm: F.Form, bearing: float) -> Tuple[FinPiece, ...]:
     out = []
-    for k, top in enumerate(S.FIN_TOPS):
-        for i, z0, z1 in P.fin_segments(k):
-            face = P.main_face(fm, i, S.fin_normal(k, bearing))
-            built = FIN.fin(sink, face, z0, z1, S.FIN_THICK, S.fin_proj(top, z0), S.fin_proj(top, z1))
-            out.append(FinPiece(k, z0, z1, face, built))
+    for k in range(len(S.FIN_TOPS)):
+        for p in S.fin_pieces(k):
+            face = P.main_face(fm, p.i, S.fin_normal(k, bearing))
+            built = FIN.fin(sink, face, p.z0, p.z1, S.FIN_THICK, p.proj0, p.proj1)
+            out.append(FinPiece(k, p.z0, p.z1, face, built))
     return tuple(out)
 
 
@@ -259,8 +270,8 @@ def _footprint(fins: Tuple[FinPiece, ...], k: int, z: float) -> F.Outline:
 
 
 def _roof_stones(sink: SK.Sink, fm: F.Form, fins: Tuple[FinPiece, ...]) -> list[list[P.Node]]:
-    """Each roof stone round the shaft's chamfered Shape and its wrapped fins, both taken at the stone's top (the kit's
-    rule for a leaning shaft)."""
+    """Each roof stone round the chamfered Shape of the course it stands in and its wrapped fins, both taken at the
+    stone's top (the kit's rule)."""
     eaves = []
     for z in S.ROOF_STONE_Z:
         top = z + KV.ROOF_STONE_T
@@ -293,8 +304,9 @@ def build(ctx: Any, sink: SK.Sink, *, inputs: Optional[Inputs] = None, door: Opt
     st = site(ctx, exported_inputs(ctx) if inputs is None else inputs, door)
     fm, centre, brg = st.form, st.centre, st.bearing
     piers, chamfers = _skins(sink, fm, st.cuts)
-    for z, row in zip(S.ROOF_STONE_Z, piers):
-        BR.brackets(sink, row, z)
+    for z in S.ROOF_STONE_Z:
+        BR.brackets(sink, piers[S.course_at(z, below=True)], z)
+    _ledges(sink, fm)
     fins = _fins(sink, fm, brg)
     eaves = _roof_stones(sink, fm, fins)
     eaves += _crown(sink, fm, centre, brg)
@@ -313,12 +325,12 @@ def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> AddOut
 
 # the show lines add() returns per role (seoul_towers_kit's RUN_COUNTS): an eave line per roof stone and per tier, and
 # the collar's (one path round the one opening that reaches its top, the joint: seoul_towerkit_collar's rule); a
-# chamfer line per chamfer face per block
+# chamfer line per chamfer face per course
 COLLAR_EAVE_LINES = 1
 RUN_COUNTS = {
     KV.SHOW_EAVE: len(S.ROOF_STONE_Z) + len(S.TIERS) + COLLAR_EAVE_LINES,
     KV.SHOW_CHAMFER: sum(1 for kind in P.shaft(ORIGIN, 0.0, S.COLLAR_Z0).kinds if kind == F.FACE_CHAMFER)
-    * len(S.BLOCKS),
+    * len(S.SPANS),
 }
 
 
