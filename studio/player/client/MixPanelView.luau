@@ -43,8 +43,9 @@ local DANGER_RING = "Danger" -- the DANGER role's ring in Kit.Display's RingRole
 local CLEAR = 1
 local HALF = 0.5
 
+export type Tracks = { [string]: ShowTypes.TrackAnalysis }
 export type Extras = {
-	tracks: { [string]: ShowTypes.TrackAnalysis },
+	tracks: Tracks,
 	titles: { [string]: string }, -- a track key's title
 	title: string?, -- the panel's title row
 	flags: { [string]: { loadAgainUntil: number, syncRefusedAt: number, nextDj: boolean } }, -- by deck id
@@ -164,7 +165,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		HudText.ringRole(piece.ring :: UIStroke, role)
 	end
 
-	local function makeKnob(name: string, entry: MixPanelLayout.Entry): Piece
+	local function makeKnob(entry: MixPanelLayout.Entry): Piece
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = CLEAR
 		frame.Active = true
@@ -248,7 +249,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local function makePiece(name: string, entry: MixPanelLayout.Entry): Piece
 		local k = entry.kind
 		if k == Kind.Knob then
-			return makeKnob(name, entry)
+			return makeKnob(entry)
 		elseif k == Kind.Fader then
 			return makeFader()
 		elseif k == Kind.Meter then
@@ -379,6 +380,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			local entry = result.elements[name]
 			local piece = ensure(name, entry)
 			entries[name] = entry
+			piece.frame.Visible = true
 			piece.frame.ZIndex = index
 			rect(piece.frame, entry.rect)
 			if entry.kind == Kind.Knob then

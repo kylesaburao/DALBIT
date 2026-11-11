@@ -17,7 +17,10 @@ local function expect(ok: boolean, what: string?)
 	end
 end
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function(): string?
+		fn()
+		return nil
+	end)
 	if ok then
 		passed += 1
 		print("PASS " .. name)
