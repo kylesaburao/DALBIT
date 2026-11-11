@@ -6,10 +6,10 @@ toward running more, never a gate; it reads text only, and runs no luau and no s
 
 The default base is the merge-base with origin/main, and uncommitted and untracked files count. The first line printed is a
 ready-to-paste run_suites.py line; then how many suites of the total, one short reason per suite, and the reminders the
-diff calls for (numerics, ECLIPSE's two proofs). When a change can't be attributed it prints the plain run line, then
-"run the full suite" with the reason, then FULL_ONLY: the full run replaces the list, never runs on top of it (the user,
-2026-11-09, docs/BUILDER.md "Heavy runs" item 2), so that answer names no suites, only how many read the change. When a
-Kit change narrows (below), the second line is the wider set with its own command.
+diff calls for (numerics, ECLIPSE's two proofs, the Rust tools' check). When a change can't be attributed it prints the
+plain run line, then "run the full suite" with the reason, then FULL_ONLY: the full run replaces the list, never runs on
+top of it (the user, 2026-11-09, docs/BUILDER.md "Heavy runs" item 2), so that answer names no suites, only how many
+read the change. When a Kit change narrows (below), the second line is the wider set with its own command.
 
 A suite is what run_suites.discover() finds, and what it reads is, walked transitively:
 - its command's source arguments (luau_bundle's paths, `kit`, `ls:<dir>`, `git:<ref>:<path>`);
@@ -40,6 +40,9 @@ Shared test infrastructure (FULL_SUITE_FILES) means the full suite, and so does 
 found to read, since that can't be attributed. Other docs and assets say nothing. A changed file counts as read when any
 suite reads it at any tier, whatever tier that suite is listed at: a test fixture its suite requires is read when the
 suite's own test file changed too.
+
+The Rust tools under RUST_TOOLS_PREFIX are checked by RUST_CHECK (fmt, clippy, test), never by run_suites: a path there
+lists no suite and gives no full-suite reason, and a diff touching one prints a reminder to run RUST_CHECK.
 
 --only matches any name containing its argument, so a selected name inside another suite's name would run that one too; the
 output names any such extra. analyze() is the pure core: it takes a Tree and the changed files, for the offline test.
@@ -126,6 +129,8 @@ PROOFS = (("studio/club/tests/show/eclipse_proofs.sh", "studio/club/tests/show/e
           ("studio/club/tests/rave_golden.sh", "studio/club/tests/rave_golden.luau"))
 STADIUM_DATA = ("studio/club/client/PreparedNumerics/Hanmadang", "studio/club/client/PreparedNumerics/Index.luau")
 STADIUM_NOTE = " (skip if stadium-only: see the numerics README)"
+RUST_TOOLS_PREFIX = "tools/rs/"
+RUST_CHECK = RUST_TOOLS_PREFIX + "check.sh"
 
 REPO_TOPS = "(?:studio|docs|plans|tools)"
 SH_PATH = re.compile(r"(?<![\w/.-])" + REPO_TOPS + r"/[\w./$*{}+-]*")
@@ -512,7 +517,7 @@ def analyze(tree, suite_list, changed, kit_changes=None):
     """The suites for changed paths. suite_list is [(name, command)]; kit_changes is a KitChange for the Kit files in
     changed (None: no line ranges, so every suite that takes Kit)."""
     reader = Reader(tree)
-    real_changed = {tree.real(p) for p in changed}
+    real_changed = {real for real in map(tree.real, changed) if not is_rust_tool(real)}  # RUST_CHECK covers those
     full = sorted(real_changed & FULL_SUITE_FILES)
     suites = [build_suite(tree, reader, name, cmd) for name, cmd in suite_list]
     kit_touched = real_changed & KIT_FILES
@@ -672,6 +677,19 @@ def proof_lines(tree, changed, kit_change, base):
     return lines
 
 
+def is_rust_tool(path: str) -> bool:
+    """True for a path under RUST_TOOLS_PREFIX, which RUST_CHECK checks instead of any suite."""
+    return path.startswith(RUST_TOOLS_PREFIX)
+
+
+def rust_lines(changed: set[str]) -> list[str]:
+    """The RUST_CHECK reminder, when changed touches the Rust tools."""
+    touched = sorted(p for p in changed if is_rust_tool(p))
+    if not touched:
+        return []
+    return ["reminder, not run: %s (the diff touches the Rust tools: %s)" % (RUST_CHECK, _one_reason(touched))]
+
+
 def git(args):
     return subprocess.run(["git", *args], capture_output=True, text=True, errors="replace", cwd=REPO)
 
@@ -790,8 +808,9 @@ def main():
         if {tree.real(p) for p in changed} & KIT_FILES:
             kit_change = kit_change_between(base, None)
     result = analyze(tree, run_suites.discover(), changed, kit_change)
-    for line in report_lines(result) + numerics_lines(REPO, {tree.real(p) for p in changed}) \
-            + proof_lines(tree, changed, kit_change, base_label):
+    real_changed = {tree.real(p) for p in changed}
+    for line in report_lines(result) + numerics_lines(REPO, real_changed) \
+            + proof_lines(tree, changed, kit_change, base_label) + rust_lines(real_changed):
         print(line)
     return 0
 
