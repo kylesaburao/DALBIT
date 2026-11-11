@@ -11,8 +11,10 @@ section's tables (decoded through seoul_towers_layout.View). Per tower:
 - the guard continuous from the face along end 0's ray, round the collar's edge and back along end 1's ray to the face
   (but where it breaks round a rig envelope), its rail's top GUARD_H over the ledge;
 - nothing of the terrace past an end's ray;
-- a CLEAR_PRIMARY walk from each door's lane to both ends, and every seat reachable (Kit.House.AgentRadius); each door's
-  lane clear; a CLEAR_PRIMARY route in the hall from each door and from the stair's head to the lift hall's mouth;
+- a CLEAR_PRIMARY walk from each door's lane to both ends, or to a kit tower's fin or pilaster where one stands across
+  the walk that way (seoul_towers_terrace_plan.fins, reach_span), and every seat reachable (Kit.House.AgentRadius);
+  each door's lane clear; a CLEAR_PRIMARY route in the hall from each door and from the stair's head to the lift
+  hall's mouth;
 - the open stair (answer 97, the director's answer (a)): its parts under Terrace.Stair, two equal flights of the kit's
   risers from the lobby's floor to the ledge's z, and AVATAR_H clear over every tread and the landing of every part
   but the stair's own (the wells through the lobby's ceiling and the hall's floor);
@@ -156,13 +158,15 @@ def check_ends(view, led, parts):
 
 
 # ---------------------------------------------------------------------------------------------------- routes
-def _walk_points(led, door):
+def _walk_points(led, door, walls):
     """On the walk's clear middle (walk_mid): the point the door's lane meets it, and both ends: where the walk's middle
-    stands half a CLEAR_PRIMARY and a route cell clear of each end planter's cut, measured square to the cut."""
+    stands half a CLEAR_PRIMARY and a route cell clear of each end planter's cut, measured square to the cut, or of the
+    first wall that way (TP.reach_span)."""
     c = Chain(TP.terrace_chain(led, TP.walk_mid()))
     start = c.point(c.nearest(door["at"]))[0]
     ends = TP.terrace_chain(led, TP.walk_mid(), TP.TRIM + CLEAR_PRIMARY / 2 + DP.DESIGN_ROUTE_CELL)
-    return start, [ends[0], ends[-1]]
+    s0, s1 = TP.reach_span(c, door["at"], walls)
+    return start, [ends[0] if s0 <= 0.0 else c.point(s0)[0], ends[-1] if s1 >= c.length else c.point(s1)[0]]
 
 
 def _seats_lost(view, parts, walk, x0, y0, step):
@@ -179,7 +183,7 @@ def _seats_lost(view, parts, walk, x0, y0, step):
     return seats, lost
 
 
-def check_walk(view, led, parts, spots):
+def check_walk(view, led, parts, spots, walls):
     key = led.key
     step = DP.DESIGN_ROUTE_CELL
     half = CLEAR_PRIMARY / 2
@@ -187,9 +191,10 @@ def check_walk(view, led, parts, spots):
     out = []
     walk = set()
     for d, door in enumerate(spots, start=1):
-        start, ends = _walk_points(led, door)
+        start, ends = _walk_points(led, door, walls)
         wide = reach(grid, x0, y0, start, half, step)
-        out += [(cell(x0, y0, p, step) in wide, f"{key}: a {CLEAR_PRIMARY}-wide walk from door {d} to terrace end {n}")
+        out += [(cell(x0, y0, p, step) in wide, f"{key}: a {CLEAR_PRIMARY}-wide walk from door {d} to terrace end {n} "
+                                               f"(or its first fin, {len(walls)} on the ledge)")
                 for n, p in enumerate(ends, start=1)]
         walk |= reach(grid, x0, y0, start, AGENT_R, step)
         lane = [i for i in parts if SR.FLAG_DECOR not in view.col(i, "flags") and _role(view, i) != T.ROLE["door"]
@@ -211,9 +216,7 @@ def check_hall(view, led, lay, site, spots, st):
     wide = reach(grid, x0, y0, mouth, half, step)
     out = []
     for d, door in enumerate(spots, start=1):
-        inward = TH.HALL_IN + half + step
-        start = (door["at"][0] - door["n"][0] * inward, door["at"][1] - door["n"][1] * inward)
-        out.append((cell(x0, y0, start, step) in wide,
+        out.append((cell(x0, y0, TH.door_start(door), step) in wide,
                     f"{key}: a {CLEAR_PRIMARY}-wide route in the hall from door {d} to the lift hall"))
     out.append((cell(x0, y0, st.head, step) in wide,
                 f"{key}: a {CLEAR_PRIMARY}-wide route in the hall from the stair's head to the lift hall"))
@@ -246,9 +249,9 @@ def check_stair(view, led, st, parts, lobby):
 
 
 # ---------------------------------------------------------------------------------------------------- answer 107
-def check_features(view, tables, led, parts, spots, keep):
+def check_features(view, tables, led, parts, spots, keep, walls):
     key = led.key
-    fe = TP.features(led, spots, keep)
+    fe = TP.features(led, spots, keep, walls)
     b0, b1 = TP.bands()[TP.BAND_BAYS]
     mid = Chain(TP.terrace_chain(led, (b0 + b1) / 2))
     s = sorted(mid.nearest(p) for p, _ in fe[TP.TREES])
@@ -349,16 +352,17 @@ def checks(ctx, view, tables, tower, plan, lay, site, st):
     underside = TP.roof_underside(ctx)
     led = TP.ledge_of(ctx, tower, plan)
     keep = TP.keep_outs(led, site)
+    walls = TP.fins(ctx, tower, led)
     spots = [TP.door_spot(led, d) for d in TP.site_of(ctx, tower, led, lay).doors]
     lobby = view.under(view.model_named(M_LOBBY, view.model_named(tower["key"], 0)))
     out = check_lifts(ctx, view, tables, tower, led)
     out += check_ledge(ctx, led, underside)
     out += check_guard(view, led, parts, keep)
     out += check_ends(view, led, parts)
-    out += check_walk(view, led, parts, spots)
+    out += check_walk(view, led, parts, spots, walls)
     out += check_hall(view, led, lay, site, spots, st)
     out += check_stair(view, led, st, parts, lobby)
-    out += check_features(view, tables, led, parts, spots, keep)
+    out += check_features(view, tables, led, parts, spots, keep, walls)
     out += check_rig(view, led.key, site, parts)
     out += check_solids(view, led.key, parts, lobby)
     out += check_counts(view, led.key, parts)
