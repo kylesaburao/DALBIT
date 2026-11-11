@@ -1,11 +1,14 @@
 """NAJEON CHOPSTICKS (CHOPSTICKS flair): the house pair in black lacquer with mother-of-pearl inlay (najeonchilgi): a
-trailing vine of five-petalled pearl flowers and small leaves along each grip's top, a pearl ring at the grip's foot.
-One textured mesh, colour map only (lacquer and nacre are both glossy and non-metal, so
-roughness and metalness are uniform swatches).
+trailing vine of five-petalled pearl flowers along each grip's top, joined by a fine meandering stem with paired leaves
+and end buds, all thin flat shell set into the lacquer a hair proud; a pearl ring at the grip's foot.
+One textured mesh, colour map only: the lacquer in a slow deep drift of value with faint brush lines and a lighter
+sheen on its edges, the shell in thin layered bands and patches of shimmer (value and saturation of the Nacre finish
+only). Lacquer and nacre are both glossy and non-metal, so roughness and metalness are uniform swatches.
 
 Frame and unit come from chopsticks_lacquer (FRAME_FROM): the pair as dumped, grips toward -X, tips toward +X, a stick
 at z = +-0.037, flat underside at y = 0, 1 unit = 0.95 studs (house chopsticks X). Sticks are lofted rounded
-rectangles like gold_moon_chopsticks's; the inlay stands a hair proud of the lacquer, half sunk in it."""
+rectangles (the chopstick kit's knots and rounded ends); the inlay stands a hair proud of the lacquer, mostly sunk in
+it."""
 import math
 
 import bmesh
@@ -16,6 +19,7 @@ from lib import geometry, materials
 from lib.ctx import KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
 
 from . import _batch3_common as C
+from . import _chop_kit as K
 
 ITEM_ID = "chopsticks_najeon"
 FRAME_FROM = "chopsticks_lacquer"
@@ -30,50 +34,30 @@ DETAILS = (
     ("ring and shank", (-0.15, 0.015, 0.037), 0.24, 30, 30),
 )
 
-TIP_X = 0.5  # the pair's end, as dumped (houseSize/2 of the unit)
 STATION = 0.02  # x spacing of the lofted sections
 CORNER_FRACTION = 0.25
 CORNER_SEGMENTS = 4
-GRIP_ROUND = ((0.0, 0.8), (0.005, 0.92), (0.02, 1.0))
-TIP_ROUND = ((0.0, 0.3), (0.003, 0.6), (0.012, 0.85), (0.025, 1.0))
-TIP_SCALE = 0.55
 RING_CHAMFER = 0.0015  # x run of the ring's chamfered shoulder
 # inlay (item units)
 FLOWER_PETALS = 5
 FLOWER_R = 0.0105  # petal ring radius to the petal centre
-PETAL = (0.0065, 0.0042, 0.0038)  # petal half sizes: out along the petal, across it, and up out of the surface
+PETAL = (0.0065, 0.0042, 0.0013)  # petal half sizes: out along the petal, across it, and up out of the surface
 FLOWER_CENTRE = 0.0042  # radius of the flower's heart
-INLAY_SINK = 0.0016  # how far the inlay's centre sits above the stick's top: half sunk, a hair proud
-LEAF = (0.0085, 0.0030, 0.0026)
-VINE_DOT = 0.0026
+INLAY_SINK = -0.0005  # the inlay's centre sits this far above the stick's top (below it: mostly sunk, a hair proud)
+LEAF = (0.0062, 0.0024, 0.0011)
+LEAF_ANGLE = math.radians(40)  # a leaf's turn off the stem
+LEAF_OFFSET = 0.0045  # a leaf's centre off the stem's line
+BUD = (0.004, 0.0035, 0.0012)
+STEM_R = 0.0011  # the stem's radius
+STEM_LIFT = -0.0004  # the stem's centre line relative to the stick's top (mostly sunk)
+STEM_SWAY = (0.0055, 0.07)  # the stem's meander across the grip: (amplitude, wavelength) item units
+STEM_STEP = 0.003
+STEM_SIDES = 6
 SHARP = math.radians(35)
 
 
 def _piece(ctx, name):
     return [p for p in ctx.worn_pieces() if p["name"] == name]
-
-
-def _knots(ctx):
-    grip, shank, tip = (_piece(ctx, n)[0] for n in (GRIP_PIECE, SHANK_PIECE, TIP_PIECE))
-    gx, sx, tx = (p["cf"]["pos"][0] for p in (grip, shank, tip))
-    gs, ss, ts = grip["size"], shank["size"], tip["size"]
-    return [(gx - gs[0] / 2, gs[2], gs[1]), (gx + gs[0] / 2 - 0.1, gs[2], gs[1]), (sx, ss[2], ss[1]), (tx, ts[2], ts[1]),
-            (TIP_X, ts[2] * TIP_SCALE, ts[1] * TIP_SCALE)]
-
-
-def _lerp(knots, x):
-    for (x0, w0, h0), (x1, w1, h1) in zip(knots, knots[1:]):
-        if x <= x1:
-            t = (x - x0) / (x1 - x0)
-            return w0 + (w1 - w0) * t, h0 + (h1 - h0) * t
-    return knots[-1][1], knots[-1][2]
-
-
-def _ramp(table, d):
-    for (d0, s0), (d1, s1) in zip(table, table[1:]):
-        if d <= d1:
-            return s0 + (s1 - s0) * (d - d0) / (d1 - d0)
-    return table[-1][1]
 
 
 def _ring_spec(ctx):
@@ -85,16 +69,16 @@ def _stations(ctx, knots):
     rx, rlen, rw, rh = _ring_spec(ctx)
     x0, x1 = knots[0][0], knots[-1][0]
     xs = {round(x0 + (x1 - x0) * i / int((x1 - x0) / STATION), 5) for i in range(int((x1 - x0) / STATION) + 1)}
-    xs |= {round(x0 + d, 5) for d, _ in GRIP_ROUND} | {round(x1 - d, 5) for d, _ in TIP_ROUND}
+    xs |= {round(x0 + d, 5) for d, _ in K.GRIP_ROUND} | {round(x1 - d, 5) for d, _ in K.TIP_ROUND}
     xs |= {round(x, 5) for x in (rx - rlen / 2, rx - rlen / 2 + RING_CHAMFER, rx + rlen / 2 - RING_CHAMFER, rx + rlen / 2)}
     rows = []
     for x in sorted(xs):
-        w, h = _lerp(knots, x)
+        w, h = K.size_at(knots, x)
         scale = 1.0
-        if x - x0 <= GRIP_ROUND[-1][0]:
-            scale = _ramp(GRIP_ROUND, x - x0)
-        if x1 - x <= TIP_ROUND[-1][0]:
-            scale = _ramp(TIP_ROUND, x1 - x)
+        if x - x0 <= K.GRIP_ROUND[-1][0]:
+            scale = K.ramp(K.GRIP_ROUND, x - x0)
+        if x1 - x <= K.TIP_ROUND[-1][0]:
+            scale = K.ramp(K.TIP_ROUND, x1 - x)
         w, h = w * scale, h * scale
         in_ring = rx - rlen / 2 - 1e-6 <= x <= rx + rlen / 2 + 1e-6
         if in_ring:
@@ -157,31 +141,42 @@ def _flower(bm, x, y, z):
         a = 2 * math.pi * k / FLOWER_PETALS + math.pi / 2  # one petal points along -x (toward the grip's end)
         centre = (x + FLOWER_R * math.cos(a), y, z + FLOWER_R * math.sin(a))
         _blob(bm, centre, PETAL, -a)
-    _blob(bm, (x, y + 0.0005, z), (FLOWER_CENTRE, FLOWER_CENTRE, PETAL[2] * 1.1), 0.0, segs=8, rings=4, material=LACQUER_SLOT)
+    _blob(bm, (x, y + 0.0002, z), (FLOWER_CENTRE, FLOWER_CENTRE, PETAL[2] * 1.1), 0.0, segs=8, rings=4,
+          material=LACQUER_SLOT)
+
+
+def _sway(x, x0, z):
+    return z + STEM_SWAY[0] * math.sin(2 * math.pi * (x - x0) / STEM_SWAY[1])
 
 
 def _inlay(bm, ctx, z, top, x_ring):
-    """A vine along the grip: flowers at the dumped Inlay x's with leaves and dots between, all in the pearl slot."""
+    """A vine along the grip: flowers at the dumped Inlay x's on a fine meandering stem, a pair of leaves either side of
+    the stem between flowers and toward the ring, a bud at each end; all in the pearl slot."""
     flowers = sorted({p["cf"]["pos"][0] for p in _piece(ctx, INLAY_PIECE)})
     y = top + INLAY_SINK
+    first, last = flowers[0] - 0.036, flowers[-1] + 0.043
+    n = int(round((last - first) / STEM_STEP))
+    path = [mathutils.Vector((first + (last - first) * k / n, top + STEM_LIFT, 0.0)) for k in range(n + 1)]
+    for v in path:
+        v.z = _sway(v.x, first, z)
+    C.tube_bm(bm, path, [STEM_R * min(1.0, 0.4 + 0.6 * min(k, n - k) / 4) for k in range(n + 1)], sides=STEM_SIDES,
+              material=NACRE_SLOT)
     for fx in flowers:
-        _flower(bm, fx, y, z)
-    for a, b in zip(flowers, flowers[1:]):
-        mid = (a + b) / 2
-        _blob(bm, (mid, y, z), LEAF, 0.0)  # a leaf lying along the vine
-        for d in (-1, 1):
-            _blob(bm, (mid + d * 0.02, y, z), (VINE_DOT,) * 3, 0.0, segs=6, rings=4)
-    # the vine also trails out past the last flower toward the ring and ends in a bud
-    last = flowers[-1]
-    _blob(bm, ((last + x_ring) / 2, y, z), LEAF, 0.0)
-    _blob(bm, (last + 0.043, y, z), (0.004, 0.0035, 0.003), 0.0, segs=6, rings=4)
-    # and before the first flower, a bud toward the end cap
-    _blob(bm, (flowers[0] - 0.036, y, z), (0.004, 0.0035, 0.003), 0.0, segs=6, rings=4)
+        _flower(bm, fx, y, _sway(fx, first, z))
+    leaf_x = [(a + b) / 2 for a, b in zip(flowers, flowers[1:])] + [(flowers[-1] + x_ring) / 2]
+    for i, mx in enumerate(leaf_x):
+        for side, dx in ((1, -0.008), (-1, 0.008)):
+            lx = mx + dx * (1 if i % 2 else -1)
+            th = side * LEAF_ANGLE
+            cz = _sway(lx, first, z) + side * LEAF_OFFSET
+            _blob(bm, (lx + LEAF_OFFSET * 0.4, y, cz), LEAF, -th, segs=8, rings=4)
+    for bx in (first, last):
+        _blob(bm, (bx, y, _sway(bx, first, z)), BUD, 0.0, segs=8, rings=4)
 
 
 def build(ctx):
     u = ctx.unit
-    knots = _knots(ctx)
+    knots = K.stick_knots(ctx)
     stations = _stations(ctx, knots)
     rx, *_ = _ring_spec(ctx)
     bm = bmesh.new()
@@ -190,9 +185,16 @@ def build(ctx):
         z = g["cf"]["pos"][2]
         _stick(bm, z, stations)
         _inlay(bm, ctx, z, top, rx)
-    mesh = C.to_object(MESH_NAME, bm, [ctx.material(LACQUER_FINISH), ctx.material(NACRE_FINISH)], u)
+    lacquer, nacre = ctx.material(LACQUER_FINISH), ctx.material(NACRE_FINISH)
+    mesh = C.to_object(MESH_NAME, bm, [lacquer, nacre], u)
     C.sharpen(mesh, SHARP)
+    K.convexity(mesh)
+    K.unwrap(mesh)
     geometry.smooth(mesh)
     rough = materials.SURFACE["SmoothPlastic"][0] * (1 - materials.REFLECT_SMOOTHING * ctx.specs["finishes"][LACQUER_FINISH]["reflectance"])
+    for m in (lacquer, nacre):
+        K.set_surface(m, round(rough, 2), 0.0)
+    K.lacquer(lacquer)
+    K.nacre(nacre)
     C.render_rim()
     return [ctx.tag(mesh, KIND_TEXTURED, uniform={MAP_METALNESS: 0.0, MAP_ROUGHNESS: round(rough, 2)})]
