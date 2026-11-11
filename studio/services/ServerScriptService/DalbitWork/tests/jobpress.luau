@@ -49,8 +49,17 @@ local LIFT_LOAD, SET_DOWN = 11, 22 -- the fake Kit.Npc.Anim ids, told apart by t
 
 -- the module's Roblox side: requires by instance path give the real pure modules, by string the fakes
 local function harness(): any
-	local h: any =
-		{ tool = nil, offers = {}, carried = {}, laid = {}, unloaded = {}, gestures = {}, done = {}, said = {} }
+	local h: any = {
+		now = 0,
+		tool = nil,
+		offers = {},
+		carried = {},
+		laid = {},
+		unloaded = {},
+		gestures = {},
+		done = {},
+		said = {},
+	}
 	local function path(name: string): any
 		return setmetatable({ name = name }, {
 			__index = function(t: any, k: string): any
@@ -131,7 +140,7 @@ local function harness(): any
 		},
 		workspace = {
 			GetServerTimeNow = function(): number
-				return 0
+				return h.now
 			end,
 		},
 		require = function(m: any): any
@@ -304,6 +313,34 @@ test("tool check: a hold begins only with the step's tool", function()
 	eq(h.holdBegan, true)
 end)
 
+test("the cook's times: stepAt at each step's press, holdAt from the hold until its Do", function()
+	-- catches a pot that keeps its hold after the release, or a FLIP timed from the take instead of the FRY
+	local h = harness()
+	h.post(Kind.Cook, 7)
+	h.q.jobs[1].staff = h.player
+	h.p.job, h.p.ticket = h.q.jobs[1], 7
+	h.p.cook = { method = "Fry", i = 1 }
+	h.env.ctx.W.Cook = { Methods = { Fry = { steps = { "Fry", "Flip", "Plate" }, station = "Grill" } }, Holds = {} }
+	h.tool = T.Spatula
+	local function stepOffer(step: string, i: number): any
+		local id = string.format(WorkNames.OfferId.Step, "7", i)
+		return { id = id, verb = Offer.Step, at = POINT, step = step, tool = T.Spatula, target = key(Target.Food, "7") }
+	end
+	h.now = 10
+	h.offers = { stepOffer("Fry", 1) }
+	eq(h.press(Request.Do, Offer.Step, h.offers[1].id), true)
+	eq(h.p.cook.i, 2, "FRY done")
+	eq(h.p.stepAt, 10, "FLIP's clock starts at the FRY")
+	h.now = 12
+	h.offers = { stepOffer("Flip", 2) }
+	eq(h.press(Request.Hold, Offer.Step, h.offers[1].id), true)
+	eq(h.p.holdAt, 12, "the hold's begin")
+	h.now = 15
+	eq(h.press(Request.Do, Offer.Step, h.offers[1].id), true)
+	eq(h.p.holdAt, nil, "cleared by its Do")
+	eq(h.p.stepAt, 15, "PLATE's clock")
+end)
+
 test("an unconverted verb (MIX) is pressed with no tool out", function()
 	-- catches the tool check reaching a job still on its prompt (the bars until slice 2)
 	local h = harness()
@@ -361,6 +398,23 @@ test("TAKE TRAY: carry holds the set; at the rack the tray comes off the car fir
 	eq(h.p.ticket, 4)
 	eq(h.unloaded[1], 4, "off the rack")
 	eq(h.carried[2], 4, "then held")
+end)
+
+test("a bar lane's Carry stays on its prompt: no carry on the take, no set-down on the delivery", function()
+	-- catches a drink pushed through the player's tray hand before slice 2 converts the bars
+	local h = harness()
+	h.post(Kind.Carry, 12, { lift = false, lane = "SomeBar" })
+	h.offers = { { id = Offer.Carry, verb = Offer.Carry, at = POINT } }
+	h.tool = nil
+	eq(h.press(Request.Do, Offer.Carry, Offer.Carry), true, "taken with no tool")
+	eq(h.p.ticket, 12)
+	eq(#h.carried, 0, "no carry")
+	h.offers =
+		{ { id = string.format(WorkNames.OfferId.Deliver, "12"), verb = Offer.Deliver, at = POINT, ticket = 12 } }
+	eq(h.press(Request.Do, Offer.Deliver, h.offers[1].id), true, "delivered with no tool")
+	eq(h.done[1], Verb.Carry)
+	eq(#h.laid, 0, "no set-down")
+	eq(#h.gestures, 0, "no gesture")
 end)
 
 test("MATCH needs the CLOTH", function()
