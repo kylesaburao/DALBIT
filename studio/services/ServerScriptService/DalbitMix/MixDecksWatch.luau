@@ -4,13 +4,15 @@
 -- played out paused at its end, the hand-back fade stepped), then the judge (MixJudge over both decks' state and the hall
 -- analysis), which deck is the louder one, and the silence rule. Requires the pure DalbitMix modules; no Roblox API.
 --   Watch.tick(core, deps)   -- one tick. Released (core.active false): only a hand-back fade still running steps. Hands back
---                               (core.houseHeld): the fade steps, nothing is
---                               rated or filled. Otherwise: a Blend or Cut event is told to the owners of both decks (the pair, B2B
+--                               (core.houseHeld): the fade steps and nothing is judged, but the silence rule runs: its fill is the
+--                               house's (it becomes the held deck, the hand-back fade starts again toward it, and neither
+--                               deps.onFilled nor deps.onLouder is called). Otherwise: a Blend or Cut event is told to the owners of both decks (the pair, B2B
 --                               included), pays one JOB per owner on CLEAN or SMOOTH for the first rated blend of a loaded song
 --                               (a deck's load serial pays once), starts a HYPE on CLEAN, and calls deps.onRated(deck, rating,
 --                               owners); a change of the louder deck calls deps.onLouder; Silence.FillSeconds of summed level under
 --                               Silence.Audible (after a DJ's PAUSE left the hall silent, Silence.PauseGraceSeconds from the
---                               pause at the earliest; an audible sample or a fill ends that grace) loads Env.nextTrack onto the stopped or quieter deck, plays it with its strip flat
+--                               pause at the earliest; an audible sample or a fill ends that grace) loads Env.nextTrack onto the
+--                               stopped or quieter deck, plays it with its strip flat
 --                               and the crossfader at it from where its level holds (MixJudge.heldFrom; from 0, warned once per
 --                               track, when it never holds), makes it the louder deck and calls deps.onFilled(deck), then (while the
 --                               players still hold the hall) deps.onLouder(deck)
@@ -182,9 +184,32 @@ local function fill<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [str
 	core.armed[id], core.loadAgainUntil[id] = nil, nil
 	-- the fill is the louder deck from its start, so a turn the fill ends holds it (and is released at its end)
 	core.louder = id
+	if core.houseHeld then
+		-- nobody's song: the house holds the fill, and the hand-back fade starts again toward it
+		core.heldDeck = id
+		core.fade = Fade.plan(core, id, now)
+		return
+	end
 	deps.onFilled(id)
 	if core.active then
 		deps.onLouder(id)
+	end
+end
+
+-- Silence.FillSeconds of summed level under Silence.Audible fills (after a DJ's PAUSE, not before its grace is over)
+local function watchSilence<P>(core: Core<P>, deps: Deps<P>, now: number, levels: { [string]: MixJudge.DeckLevels })
+	local a, b = levels[Deck.A].level, levels[Deck.B].level
+	if a + b >= MixConfig.Silence.Audible then
+		core.silentSince, core.pausedAt = nil, nil
+		return
+	end
+	if core.silentSince == nil then
+		core.silentSince = now
+	end
+	local since, pausedAt = core.silentSince, core.pausedAt
+	local graceOver = pausedAt == nil or now - pausedAt >= MixConfig.Silence.PauseGraceSeconds
+	if since ~= nil and now - since >= MixConfig.Silence.FillSeconds and graceOver then
+		fill(core, deps, now, levels)
 	end
 end
 
@@ -197,25 +222,21 @@ local function judgeAndWatch<P>(core: Core<P>, deps: Deps<P>, now: number)
 	if event ~= nil then
 		rated(core, deps, event)
 	end
-	local a, b = levels[Deck.A].level, levels[Deck.B].level
-	local audible = MixConfig.Silence.Audible
-	local louder: MixNames.DeckId? = MixJudge.louderOf(a, b)
+	local louder: MixNames.DeckId? = MixJudge.louderOf(levels[Deck.A].level, levels[Deck.B].level)
 	if louder ~= core.louder then
 		core.louder = louder
 		deps.onLouder(louder)
 	end
-	if a + b >= audible then
-		core.silentSince, core.pausedAt = nil, nil
-		return
+	watchSilence(core, deps, now, levels)
+end
+
+-- the house holds the decks: nothing is judged, but a held track that runs out is filled
+local function holdSilence<P>(core: Core<P>, deps: Deps<P>, now: number)
+	local levels: { [string]: MixJudge.DeckLevels } = {}
+	for _, id in Deck.Ids do
+		levels[id] = Core.levels(core, id, now)
 	end
-	if core.silentSince == nil then
-		core.silentSince = now
-	end
-	local since, pausedAt = core.silentSince, core.pausedAt
-	local graceOver = pausedAt == nil or now - pausedAt >= MixConfig.Silence.PauseGraceSeconds
-	if since ~= nil and now - since >= MixConfig.Silence.FillSeconds and graceOver then
-		fill(core, deps, now, levels)
-	end
+	watchSilence(core, deps, now, levels)
 end
 
 local function stepFade<P>(core: Core<P>, now: number)
@@ -240,7 +261,9 @@ function Watch.tick<P>(core: Core<P>, deps: Deps<P>)
 	releaseCappedLoops(core, now)
 	lockIdleDeck(core, now)
 	stepFade(core, now)
-	if not core.houseHeld then
+	if core.houseHeld then
+		holdSilence(core, deps, now)
+	else
 		judgeAndWatch(core, deps, now)
 	end
 	Core.flush(core)

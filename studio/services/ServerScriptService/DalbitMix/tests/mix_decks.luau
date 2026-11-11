@@ -606,7 +606,7 @@ test(
 		expect(h.attrs[Attr.Shared.Crossfader] == 0, "the crossfader did not come to deck A")
 		table.insert(h.events, event(Rating.Clean, Deck.B))
 		h.tick()
-		expect(#h.rated == 0 and #h.filled == 0, "a handed-back blend was rated or filled")
+		expect(#h.rated == 0 and #h.filled == 0, "a handed-back blend was rated, or a fill was told to the line")
 	end
 )
 
