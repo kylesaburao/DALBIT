@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """The shared tower kit's eave law (brief 60 item 9; docs/detail-notes/60-towers/kit.md "Pieces" 4): the one curve
-every band and roof stone follows round an outline, and the slab writer that builds its stone. Pure Python 3, stdlib
+every band and roof stone follows round an outline, and the one writer that turns its segments into parts (stone:
+the band's, the collar's and the roof stone's). Pure Python 3, stdlib
 plus seoul_towers_rows (geometry) and the kit modules. The band (seoul_towerkit_band: BAND_H, BAND_PROUD, BAND_LIFT,
 BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS) and the roof stone (seoul_towerkit_roofstone: ROOF_STONE_T, ROOF_STONE_PROJ,
 ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, EAVE_SEGS) are two presets of it.
 
 Units: plan studs; z is above the street. The outline (a plain Outline, or a seoul_towerkit_form.Shape's points) is
-counter-clockwise and convex (every vertex turns left).
+counter-clockwise; it may be non-convex (a collar wrapping fins): a vertex turning left is convex, one turning right
+is reflex, and no vertex is straight.
 
 The law (b2's ruling with b3, 2026-11-10, for a Shape; a plain Outline is a Shape with every edge a main face)
-- A corner is a chamfer face (kind FACE_CHAMFER) where the Shape has one, else a vertex between two main faces.
+- A corner is a chamfer face (kind FACE_CHAMFER) where the Shape has one, else a convex vertex between two main
+  faces. A reflex vertex is no corner: it stands level (lift 0) and proj out on its plain mitre (no tip). A chamfer
+  face's ends must be convex.
 - A chamfer face is one segment, lifted the full lift and standing proj + tip out along its whole length (its ends on
   the mitres with the main faces beside it).
 - Along each side the outer face stands `proj` out of the outline, its bottom at z and its top at z + h.
@@ -22,17 +26,21 @@ The law (b2's ruling with b3, 2026-11-10, for a Shape; a plain Outline is a Shap
 - A plain Outline's side shorter than 2 * run (an outline whose chamfers are plain edges) follows the same law,
   truncated at its middle: the two corners' curves meet there at the law's value for half the side, so the cut stays
   lifted (lift * e(L / 2)) rather than dropping to the level run.
-- Each corner's curve is `segs` straight segments over min(run, L / 2) on each side of the corner; a side longer
-  than 2 * run has one level segment between its two curves.
-- At a vertex both sides share one outer point on the bisector, proj + tip square out from each side (the mitre),
-  lifted to z + h + lift. The top is level across the band's depth: a station's top-inner point is at its top-outer
-  point's height.
+- A side with one corner end (its other end reflex) eases over min(run, L) from the corner, so it comes down to
+  the plain projection at the reflex end; a side between two reflex vertices is one level segment.
+- Each corner's curve is `segs` straight segments over min(run, L / 2) on each side of the corner (min(run, L) on a
+  side with one corner); a side longer than 2 * run (than run, with one corner) has one level segment beside its
+  curves.
+- At a convex vertex both sides share one outer point on the bisector, proj + tip square out from each side (the
+  mitre), lifted to z + h + lift; at a reflex vertex the shared point is proj square out from each side, at z + h.
+  The top is level across the band's depth: a station's top-inner point is at its top-outer point's height.
 
 API
     eave_ring(shape, z, h, proj, lift, run, tip, segs) -> list[EaveSegment]: the band round `shape` (a Shape or a
-        plain Outline), its segments counter-clockwise from vertex 0 (the first segment starts at its first point). Consecutive segments share their end
-        points exactly (the same tuples), round the closed ring. ValueError for an outline that isn't convex and
-        counter-clockwise, or for a size out of range (h, proj, run > 0; lift, tip >= 0; segs >= 1).
+        plain Outline), its segments counter-clockwise from vertex 0 (the first segment starts at its first point).
+        Consecutive segments share their end points exactly (the same tuples), round the closed ring. ValueError for
+        an outline that isn't counter-clockwise or has a straight vertex, a chamfer face with a reflex end, or a size
+        out of range (h, proj, run > 0; lift, tip >= 0; segs >= 1).
     EaveSegment: one straight segment.
         side: the outline edge index it lies along (points[side] -> points[side + 1]);
         inner: (Point2, Point2) its two ends on the outline (where it meets the wall);
@@ -43,23 +51,36 @@ API
         normal: Point2, the outward plan normal of its outer face;
         mitre: (Point2, Point2) at each end, the joint's mitre vector (n_a + n_b) / (1 + n_a . n_b) of the two outer
             faces meeting there: an end's outer point less t * mitre lies t square inside both faces;
-        level: True for a side's level run (no lift, projection proj at both ends): a plain box.
+        level: True for a level run (no lift, projection proj at both ends): a solid prism in stone().
         quad(end) -> (bottom-inner, bottom-outer, top-outer, top-inner) at end 0 or 1.
         Segment k's end 1 equals segment k + 1's end 0 in inner, bottom, top, top_inner, bottom_inner and mitre.
     eave_ease(d, run) -> float: e(d) above.
-    stone(sink, piece, seg, *, skin, finish, meta, gaps=(), flags="") -> list[int]: the segment as stone. A level
-        segment is solid boxes (one per course). Any other is a closed skin `skin` thick, laid inward from its
-        surfaces: the outer face in courses (vertical slabs: a box and at most two right-triangle wedges each), the
-        underside as one plate under the whole segment (it owns the bottom arris, so the face starts `skin` above it),
-        the top as a plate inset by `skin` from the outer face on the joints' mitres (the face owns the top arris).
-        At a corner (a joint turning outward) each face slab stops skin * tan(half the turn) short of the joint and a
-        right-triangle prism fills it to the mitre, so the two faces' slabs meet on the mitre instead of overlapping;
-        the prism is level over the course's narrower extent there, so where the course slopes it falls short of the
-        sloping edge by at most its length times the slope. The back, on the outline, is left to the wall.
+    split(seg, t) -> (EaveSegment, EaveSegment): seg cut at the share t (0 < t < 1) of its length, every field
+        interpolated along its straight lines; the halves share the cut exactly, and its mitre there is straight (the
+        segment's own normal). For a break in a ring at a point inside a segment.
+    stone(sink, piece, seg, *, skin, finish, underside, meta, component, gaps=(), flags="", breaks=()) -> list[int]:
+        the shared segment-to-parts writer: every eave ring's segments (the band's, the collar's, the roof stone's)
+        become parts here. `meta` is the caller's Meta index for `component` (its Meta component), which stone names
+        in its refusals; `underside` is the underside's finish (the soffit), `finish` the rest.
+        A level segment is solid: an underside plate skin thick, then each course a prism over the segment's plan quad
+        (its ends on the joints: a rectangle one box, a reflex vertex's mitred end a box and a wedge).
+        Any other is a closed skin `skin` thick, laid inward from its surfaces: the outer face in courses (vertical
+        slabs: a box and at most two right-triangle wedges each), the underside as one plate under the whole segment
+        (it owns the bottom arris, so the face starts `skin` above it), the top as a plate inset by `skin` from the
+        outer face on the ends' mitres (the face owns the top arris). Each end is built on a mitre: the joint's
+        (seg.mitre) where the joint turns outward, the end's station line (its outer point to its inner one) where it
+        turns inward or at a break, so a level neighbour's prism and this skin meet on one line. At an end whose
+        mitre's point skin in lies inside the segment (a corner) the face slab stops skin * tan(half the turn) short
+        and a right-triangle prism fills it to the mitre; where that point lies past the end (a joint turning inward,
+        a reflex vertex) the face slab ends square at the outer point and a right-triangle prism fills its half of the
+        corner between the two slabs out to the mitre. Each prism is level over the course's narrower extent there, so
+        where the course slopes it falls short of the sloping edge by at most its length times the slope. The back,
+        on the outline, is left to the wall.
         `gaps`: ((lo0, lo1), (hi0, hi1)) height bands of the outer face left open (the band's brass line sits in
-        one); the courses fill the rest of the face. Visible faces are exact; the skins lap inside the stone at their
-        folds. The outline's interior angles must exceed 90 degrees for the skin (a face slab's end at a square corner
-        would lie in the next face): ValueError otherwise.
+        one); the courses fill the rest of the face. `breaks`: the ends (0, 1) where the ring breaks (no neighbour is
+        built): each is closed by an end plate, the end's quad (seg.quad) as a slab skin thick standing out of it.
+        Visible faces are exact; the skins lap inside the stone at their folds. ValueError for a segment too short
+        for its corners' skin (the two face cuts would meet) or a break end other than 0 or 1.
     face_course(sink, piece, outer, lo, hi, normal, thickness, *, finish, meta, flags="") -> list[int]: a vertical
         slab whose outer face is the quad over the plan points outer = (o0, o1) between heights lo = (lo0, lo1) and
         hi = (hi0, hi1), `thickness` inward (against `normal`): a box and at most two right-triangle wedges.
@@ -95,6 +116,7 @@ QUARTER_TURN = math.pi / 2         # the ease's quarter sine
 RIGHT_TOL = TR.RIGHT_TOL           # legs' unit dot product at most this: square
 MIN_LEG = TR.MIN_LEG               # a wedge side under this is degenerate
 SQUARE_MITRE = 2.0                 # |mitre|^2 = 2 / (1 + cos) of the faces' turn: 2 at a square corner
+STRAIGHT_TOL = TR.RIGHT_TOL        # a vertex whose unit turn (sine) is at most this is straight
 MODULE = "seoul_towerkit_eave"
 
 
@@ -164,7 +186,9 @@ def eave_ease(d: float, run: float) -> float:
     return 1.0 - math.cos(QUARTER_TURN * (1.0 - d / run))
 
 
-def _check(outline: F.Outline, h: float, proj: float, lift: float, run: float, tip: float, segs: int) -> None:
+def _check(outline: F.Outline, h: float, proj: float, lift: float, run: float, tip: float,
+           segs: int) -> list[bool]:
+    """Refuses sizes out of range, a clockwise outline or a straight vertex; returns which vertices are convex."""
     if h <= 0 or proj <= 0 or run <= 0 or lift < 0 or tip < 0 or segs < 1:
         raise ValueError("%s.eave_ring: sizes out of range (h %r, proj %r, run %r > 0; lift %r, tip %r >= 0; segs %r "
                          ">= 1)" % (MODULE, h, proj, run, lift, tip, segs))
@@ -172,32 +196,56 @@ def _check(outline: F.Outline, h: float, proj: float, lift: float, run: float, t
     if n < F.MIN_POINTS or F.signed_area(outline) <= 0:
         raise ValueError("%s.eave_ring: the outline must be counter-clockwise with at least %d points"
                          % (MODULE, F.MIN_POINTS))
+    convex = []
     for i in range(n):
         a, b, c = outline[i - 1], outline[i], outline[(i + 1) % n]
-        if _cross2(_sub2(b, a), _sub2(c, b)) <= 0:
-            raise ValueError("%s.eave_ring: the outline isn't convex at vertex %d" % (MODULE, i))
+        turn = _cross2(_sub2(b, a), _sub2(c, b)) / (math.dist(a, b) * math.dist(b, c))
+        if abs(turn) <= STRAIGHT_TOL:
+            raise ValueError("%s.eave_ring: the outline doesn't turn at vertex %d" % (MODULE, i))
+        convex.append(turn > 0)
+    return convex
 
 
 def _side_stations(p: F.Point2, q: F.Point2, n: F.Point2, proj: float, lift: float, run: float, tip: float,
-                   segs: int, clamp: bool) -> list[_Station]:
-    """The stations strictly inside side p -> q, in order (the caller adds the vertices). A side too short for two
-    runs truncates the law at its middle, or with clamp eases over half the side instead (a Shape's main face)."""
+                   segs: int, clamp: bool, ends: Tuple[bool, bool]) -> list[_Station]:
+    """The stations strictly inside side p -> q, in order (the caller adds the vertices). ends: whether each end is
+    a corner. A side with two corners too short for two runs truncates the law at its middle, or with clamp eases over
+    half the side instead (a Shape's main face); a side with one corner eases over min(run, its length), so it comes
+    down to the plain projection at its other end."""
     length = math.dist(p, q)
     t = ((q[0] - p[0]) / length, (q[1] - p[1]) / length)
-    long_side = 2 * run < length
-    reach = run if long_side else length / 2
-    if clamp:
-        run = reach
 
-    def station(s: float, d: float) -> _Station:
-        e = eave_ease(d, run)
+    def station(s: float, d: float, ease_run: float) -> _Station:
+        e = eave_ease(d, ease_run)
         inner = _add2(p, t, s)
         return _Station(inner, _add2(inner, n, proj + tip * e), proj + tip * e, lift * e)
 
-    out = [station(reach * j / segs, reach * j / segs) for j in range(1, segs + 1)]
+    if ends[0] != ends[1]:
+        reach = min(run, length)
+        ds = [reach * j / segs for j in range(1, segs + 1 if run < length else segs)]
+        out = [station(d if ends[0] else length - d, d, reach) for d in ds]
+        return out if ends[0] else out[::-1]
+    if not ends[0]:
+        return []
+    long_side = 2 * run < length
+    reach = run if long_side else length / 2
+    ease_run = reach if clamp else run
+    out = [station(reach * j / segs, reach * j / segs, ease_run) for j in range(1, segs + 1)]
     for j in range(0 if long_side else 1, segs):   # a long side's level run ends at a new station
         d = reach * (segs - j) / segs
-        out.append(station(length - d, d))
+        out.append(station(length - d, d, ease_run))
+    return out
+
+
+def _corners(outline: F.Outline, normals: Sequence[F.Point2], convex: Sequence[bool], proj: float, lift: float,
+             tip: float) -> list[_Station]:
+    """Each vertex's station: a convex vertex lifted and proj + tip out on the mitre, a reflex one level and proj out
+    on its plain mitre."""
+    out = []
+    for i, p in enumerate(outline):
+        m = _mitre(normals[i - 1], normals[i])
+        out.append(_Station(p, _add2(p, m, proj + tip), proj + tip, lift) if convex[i]
+                   else _Station(p, _add2(p, m, proj), proj, 0.0))
     return out
 
 
@@ -207,15 +255,18 @@ def eave_ring(shape: Union[F.Shape, F.Outline], z: float, h: float, proj: float,
     is_shape = isinstance(shape, F.Shape)
     outline = shape.points if isinstance(shape, F.Shape) else tuple(shape)
     chamfers = [k == F.FACE_CHAMFER for k in shape.kinds] if isinstance(shape, F.Shape) else [False] * len(outline)
-    _check(outline, h, proj, lift, run, tip, segs)
+    convex = _check(outline, h, proj, lift, run, tip, segs)
     n = len(outline)
+    for i in range(n):
+        if chamfers[i] and not (convex[i] and convex[(i + 1) % n]):
+            raise ValueError("%s.eave_ring: chamfer face %d has a reflex end" % (MODULE, i))
     normals = [F.edge_normal(outline[i], outline[(i + 1) % n]) for i in range(n)]
-    corners = [_Station(outline[i], _add2(outline[i], _mitre(normals[i - 1], normals[i]), proj + tip), proj + tip,
-                        lift) for i in range(n)]
+    corners = _corners(outline, normals, convex, proj, lift, tip)
     spans: list[Tuple[int, _Station, _Station]] = []
     for i in range(n):
+        ends = (convex[i], convex[(i + 1) % n])
         inside = [] if chamfers[i] else _side_stations(outline[i], outline[(i + 1) % n], normals[i], proj, lift, run,
-                                                       tip, segs, is_shape)
+                                                       tip, segs, is_shape, ends)
         line = [corners[i]] + inside + [corners[(i + 1) % n]]
         spans += [(i, line[k], line[k + 1]) for k in range(len(line) - 1)]
     faces = [F.edge_normal(a.outer, b.outer) for _, a, b in spans]
@@ -236,6 +287,33 @@ def eave_ring(shape: Union[F.Shape, F.Outline], z: float, h: float, proj: float,
                                (a.lift, b.lift), (pa[3], pb[3]), (pa[0], pb[0]), faces[k],
                                (joints[k], joints[(k + 1) % len(spans)]), level))
     return out
+
+
+def _lerp3(a: F.Point3, b: F.Point3, t: float) -> F.Point3:
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+
+def split(seg: EaveSegment, t: float) -> Tuple[EaveSegment, EaveSegment]:
+    """seg cut at the share t of its length (module docstring)."""
+    if not 0.0 < t < 1.0:
+        raise ValueError("%s.split: the share %r isn't inside the segment" % (MODULE, t))
+
+    def cut(pair: Tuple[F.Point3, F.Point3]) -> F.Point3:
+        return _lerp3(pair[0], pair[1], t)
+
+    inner = (seg.inner[0][0] + (seg.inner[1][0] - seg.inner[0][0]) * t,
+             seg.inner[0][1] + (seg.inner[1][1] - seg.inner[0][1]) * t)
+    proj = seg.proj[0] + (seg.proj[1] - seg.proj[0]) * t
+    lift = seg.lift[0] + (seg.lift[1] - seg.lift[0]) * t
+    b, tp, ti, bi = cut(seg.bottom), cut(seg.top), cut(seg.top_inner), cut(seg.bottom_inner)
+    straight = _mitre(seg.normal, seg.normal)
+    first = EaveSegment(seg.side, (seg.inner[0], inner), (seg.bottom[0], b), (seg.top[0], tp), (seg.proj[0], proj),
+                        (seg.lift[0], lift), (seg.top_inner[0], ti), (seg.bottom_inner[0], bi), seg.normal,
+                        (seg.mitre[0], straight), seg.level)
+    second = EaveSegment(seg.side, (inner, seg.inner[1]), (b, seg.bottom[1]), (tp, seg.top[1]), (proj, seg.proj[1]),
+                         (lift, seg.lift[1]), (ti, seg.top_inner[1]), (bi, seg.bottom_inner[1]), seg.normal,
+                         (straight, seg.mitre[1]), seg.level)
+    return first, second
 
 
 # ---------------------------------------------------------------------------------------------------- slabs
@@ -363,81 +441,128 @@ def _courses(seg: EaveSegment, gaps: Sequence[Slice], above: float) -> list[Slic
     return out
 
 
-def _level(sink: SK.Sink, piece: str, seg: EaveSegment, courses: Sequence[Slice], finish: str, meta: int,
+def _quad_at(seg: EaveSegment, z: float) -> list[F.Point3]:
+    """The segment's plan quad (inner start, outer start, outer end, inner end) at height z."""
+    return [_at(seg.bottom_inner[0][:2], z), _at(seg.bottom[0][:2], z), _at(seg.bottom[1][:2], z),
+            _at(seg.bottom_inner[1][:2], z)]
+
+
+def _prism(sink: SK.Sink, piece: str, seg: EaveSegment, lo: float, hi: float, finish: str, meta: int,
            flags: str) -> list[int]:
-    """A level segment's courses as solid boxes (its plan a rectangle)."""
-    bi, bo = seg.bottom_inner, seg.bottom
-    out = []
-    for lo, hi in courses:
-        z = (lo[0] + hi[0]) * HALF
-        p0 = _at(_mid2(bi[0][:2], bo[0][:2]), z)
-        p1 = _at(_mid2(bi[1][:2], bo[1][:2]), z)
-        out.append(sink.member(piece, p0, p1, seg.proj[0], hi[0] - lo[0], finish=finish, meta=meta, flags=flags))
+    """The segment's plan quad standing from lo to hi (seoul_towerkit_eave.slab_polygon, its ends on the joints)."""
+    quad = _quad_at(seg, lo)
+    c = TR.scale(TR.add(TR.add(quad[0], quad[1]), TR.add(quad[2], quad[3])), 1 / QUAD)
+    return slab_polygon(sink, piece, quad, hi - lo, TR.add(c, (0.0, 0.0, hi - lo)), finish=finish, meta=meta,
+                        flags=flags)
+
+
+def _level(sink: SK.Sink, piece: str, seg: EaveSegment, skin: float, gaps: Sequence[Slice], finish: str,
+           underside: str, meta: int, flags: str) -> list[int]:
+    """A level segment: the underside plate, then each course a prism over the plan quad."""
+    z = seg.bottom[0][2]
+    out = _prism(sink, piece, seg, z, z + skin, underside, meta, flags)
+    for lo, hi in _courses(seg, gaps, skin):
+        out += _prism(sink, piece, seg, lo[0], hi[0], finish, meta, flags)
     return out
 
 
-def _check_corners(seg: EaveSegment) -> None:
-    for m in seg.mitre:
-        if _dot2(m, m) >= SQUARE_MITRE - RIGHT_TOL:
-            raise ValueError("%s.stone: a corner at %r is square or sharper (the skin needs it wider)"
-                             % (MODULE, seg.inner))
+def _station_mitre(seg: EaveSegment, end: int) -> F.Point2:
+    """The mitre vector along the end's station line (its outer point to its inner one): m . normal = 1."""
+    u = _sub2(seg.bottom_inner[end][:2], seg.bottom[end][:2])
+    k = 1.0 / _dot2(u, seg.normal)
+    return (u[0] * k, u[1] * k)
 
 
-def _plates(sink: SK.Sink, piece: str, seg: EaveSegment, skin: float, finish: str, meta: int,
-            flags: str) -> list[int]:
-    """The underside (the whole bottom: it owns the bottom arris) and the top, inset skin from the outer face on the
-    joints' mitres (the face owns the top arris)."""
-    inset = [_add2(seg.bottom[e][:2], seg.mitre[e], -skin) for e in (0, 1)]
+def _beyond(m: F.Point2, t: F.Point2, end: int) -> float:
+    """How far past the end (along the segment, outward from it) the mitre m's point skin in lies, per unit skin:
+    negative at a corner turning outward (the face slab stops short), positive at one turning inward."""
+    return _dot2(m, t) if end == 0 else -_dot2(m, t)
+
+
+def _end_mitres(seg: EaveSegment, t: F.Point2, skin: float, breaks: Sequence[int]) -> Tuple[F.Point2, F.Point2]:
+    """The mitre each end is built on: the station line at a break or a joint turning inward (where a level
+    neighbour ends on it), else the joint's mitre."""
+    out = []
+    for e in (0, 1):
+        inward = skin * _beyond(seg.mitre[e], t, e) >= MIN_LEG
+        out.append(_station_mitre(seg, e) if e in breaks or inward else seg.mitre[e])
+    return out[0], out[1]
+
+
+def _plates(sink: SK.Sink, piece: str, seg: EaveSegment, skin: float, mitres: Tuple[F.Point2, F.Point2],
+            finish: str, underside: str, meta: int, flags: str) -> list[int]:
+    """The underside (the whole bottom, in `underside`: it owns the bottom arris) and the top, inset skin from the
+    outer face on the ends' mitres (the face owns the top arris)."""
+    inset = [_add2(seg.bottom[e][:2], mitres[e], -skin) for e in (0, 1)]
     under = (seg.bottom_inner[0], seg.bottom[0], seg.bottom[1], seg.bottom_inner[1])
     top = (seg.top_inner[0], _at(inset[0], seg.top[0][2]), _at(inset[1], seg.top[1][2]), seg.top_inner[1])
     out = []
-    for quad, up in ((under, skin), (top, -skin)):
+    for quad, up, fin in ((under, skin, underside), (top, -skin, finish)):
         c = TR.scale(TR.add(TR.add(quad[0], quad[1]), TR.add(quad[2], quad[3])), 1 / QUAD)
-        out += slab_polygon(sink, piece, quad, skin, TR.add(c, (0.0, 0.0, up)), finish=finish, meta=meta,
-                            flags=flags)
+        out += slab_polygon(sink, piece, quad, skin, TR.add(c, (0.0, 0.0, up)), finish=fin, meta=meta, flags=flags)
     return out
 
 
-def _cuts(seg: EaveSegment, skin: float, length: float) -> Pair:
-    """How far the face slab stops short of each end: skin * tan(half the turn) at a joint that turns outward (a
-    corner), where square-ended slabs would overlap; 0 at a joint turning inward or under a part's least side."""
-    t = ((seg.bottom[1][0] - seg.bottom[0][0]) / length, (seg.bottom[1][1] - seg.bottom[0][1]) / length)
-    cut = (skin * max(0.0, -_dot2(seg.mitre[0], t)), skin * max(0.0, _dot2(seg.mitre[1], t)))
-    return (cut[0] if cut[0] >= MIN_LEG else 0.0, cut[1] if cut[1] >= MIN_LEG else 0.0)
-
-
-def _corner(sink: SK.Sink, piece: str, seg: EaveSegment, end: int, cut: float, skin: float, lo: float, hi: float,
-            finish: str, meta: int, flags: str) -> list[int]:
-    """The face slab's corner piece between its square end and the joint's mitre: a right-triangle prism standing
-    from lo to hi (the course's narrower extent over the piece, so it never stands proud of the course)."""
+def _corner(sink: SK.Sink, piece: str, seg: EaveSegment, end: int, m: F.Point2, t: F.Point2, skin: float,
+            lo: float, hi: float, finish: str, meta: int, flags: str) -> list[int]:
+    """The right-triangle prism, lo to hi (level over the course's narrower extent there, so it never stands proud),
+    closing the face slab's end on the end's mitre m. At an end turning outward it lies inside the segment, from the
+    slab's square end (stopped skin * |m . t| short) to the mitre; at one turning inward it lies past the end, from
+    the slab's square end at the outer point to the mitre (its half of the corner between the two slabs)."""
     o = seg.bottom[end][:2]
-    length = math.dist(seg.bottom[0][:2], seg.bottom[1][:2])
-    t = ((seg.bottom[1][0] - seg.bottom[0][0]) / length, (seg.bottom[1][1] - seg.bottom[0][1]) / length)
-    a = _add2(o, t, -cut if end == 1 else cut)
+    sign = 1.0 if end == 0 else -1.0
     zm = (lo + hi) * HALF
-    c = _add2(a, seg.normal, -skin)
-    return [TR.right_triangle(_WedgeWriter(sink, piece), _at(a, zm), _at(o, zm), _at(c, zm), hi - lo, finish=finish,
-                              meta=meta, flags=flags, model=0)]
+    c = _add2(o, m, -skin)
+    if _beyond(m, t, end) < 0:
+        a = _add2(o, t, sign * skin * -_beyond(m, t, end))
+        right = _add2(a, seg.normal, -skin)
+        return [TR.right_triangle(_WedgeWriter(sink, piece), _at(a, zm), _at(o, zm), _at(right, zm), hi - lo,
+                                  finish=finish, meta=meta, flags=flags, model=0)]
+    right = _add2(o, seg.normal, -skin)
+    return [TR.right_triangle(_WedgeWriter(sink, piece), _at(right, zm), _at(o, zm), _at(c, zm), hi - lo,
+                              finish=finish, meta=meta, flags=flags, model=0)]
 
 
-def stone(sink: SK.Sink, piece: str, seg: EaveSegment, *, skin: float, finish: str, meta: int,
-          gaps: Sequence[Slice] = (), flags: str = "") -> list[int]:
+def _end_plate(sink: SK.Sink, piece: str, seg: EaveSegment, end: int, t: F.Point2, skin: float, finish: str,
+               meta: int, flags: str) -> list[int]:
+    """A break's end plate: the end's quad (on its station line) as a slab skin thick standing out of the end."""
+    quad = seg.quad(end)
+    c = TR.scale(TR.add(TR.add(quad[0], quad[1]), TR.add(quad[2], quad[3])), 1 / QUAD)
+    away = -skin if end == 0 else skin
+    return slab_polygon(sink, piece, quad, skin, TR.add(c, (t[0] * away, t[1] * away, 0.0)), finish=finish,
+                        meta=meta, flags=flags)
+
+
+def stone(sink: SK.Sink, piece: str, seg: EaveSegment, *, skin: float, finish: str, underside: str, meta: int,
+          component: str, gaps: Sequence[Slice] = (), flags: str = "", breaks: Sequence[int] = ()) -> list[int]:
     """The segment as stone (module docstring)."""
+    for e in breaks:
+        if e not in (0, 1):
+            raise ValueError("%s.stone (%s %s): break end %r isn't 0 or 1" % (MODULE, piece, component, e))
     if seg.level:
-        return _level(sink, piece, seg, _courses(seg, gaps, 0.0), finish, meta, flags)
-    _check_corners(seg)
+        return _level(sink, piece, seg, skin, gaps, finish, underside, meta, flags)
     o0, o1 = seg.bottom[0][:2], seg.bottom[1][:2]
     length = math.dist(o0, o1)
-    cut = _cuts(seg, skin, length)
+    t = ((o1[0] - o0[0]) / length, (o1[1] - o0[1]) / length)
+    mitres = _end_mitres(seg, t, skin, breaks)
+    cut = [skin * max(0.0, -_beyond(mitres[e], t, e)) for e in (0, 1)]
+    cut = [c if c >= MIN_LEG else 0.0 for c in cut]
+    if cut[0] + cut[1] >= length - MIN_LEG:
+        raise ValueError("%s.stone (%s %s): side %d's segment at %r is too short for its corners' skin"
+                         % (MODULE, piece, component, seg.side, seg.inner))
     s0, s1 = cut[0] / length, 1.0 - cut[1] / length
     outer = (_add2(o0, _sub2(o1, o0), s0), _add2(o0, _sub2(o1, o0), s1))
+    fill = [skin * abs(_beyond(mitres[e], t, e)) >= MIN_LEG for e in (0, 1)]
     out = []
     for lo, hi in _courses(seg, gaps, skin):
         at_lo = (lo[0] + (lo[1] - lo[0]) * s0, lo[0] + (lo[1] - lo[0]) * s1)
         at_hi = (hi[0] + (hi[1] - hi[0]) * s0, hi[0] + (hi[1] - hi[0]) * s1)
         out += face_course(sink, piece, outer, at_lo, at_hi, seg.normal, skin, finish=finish, meta=meta, flags=flags)
-        for end in (0, 1):
-            if cut[end] > 0:
-                low, high = max(lo[end], at_lo[end]), min(hi[end], at_hi[end])
-                out += _corner(sink, piece, seg, end, cut[end], skin, low, high, finish, meta, flags)
-    return out + _plates(sink, piece, seg, skin, finish, meta, flags)
+        for e in (0, 1):
+            if fill[e]:
+                low, high = max(lo[e], at_lo[e]), min(hi[e], at_hi[e])
+                out += _corner(sink, piece, seg, e, mitres[e], t, skin, low, high, finish, meta, flags)
+    out += _plates(sink, piece, seg, skin, mitres, finish, underside, meta, flags)
+    for e in breaks:
+        out += _end_plate(sink, piece, seg, e, t, skin, finish, meta, flags)
+    return out
