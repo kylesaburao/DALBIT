@@ -171,7 +171,10 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
    floats.
 6. **Show:** force a show state with the venue's force attribute or the Server command bar line, never a player seek.
    The eave and chamfer lines and the 3 tower-ring runs play, with no aim, span, FlashGuard or numerics warnings.
-7. **Report:** PASS or FAIL per item, with raw console lines. Stop Play and leave Studio in Edit.
+7. **Roof gaps:** from where a player can stand, look at the roof skin round (1526 to 1532, -416 to -409), by the
+   return's landing beak at about (1518, -400), and at the widest open skin head joint (0.608). Say whether either is
+   visible. No captures.
+8. **Report:** PASS or FAIL per item, with raw console lines. Stop Play and leave Studio in Edit.
 
 ## The second pass (after the towers are live; not blocking this delivery)
 
@@ -188,6 +191,13 @@ The backups stay until this passes. A FAIL goes back to the section that owns it
   setback uncovers (1563.5, 40.0) beside GUST's spine cap, so try trimming the end wedges' slot-side corners. J, the
   landing pair at the return's beak (1518.2, -400.5): 0.0738 deep at the seats (102 touching pairs) and edges 508, 509,
   511 into skin plate 39617.
+- **Roof plan-check FAILs shipped as warnings (the user, "Ship now, all warn"; regeneration on 1bc09b9c, seoul.log
+  lines 3106 to 3197):** a lattice part inside a spine's or edge's volume (17, deepest 0.123); the skin leaves 4 samples
+  uncovered at (1526.5, -416), (1530.5, -411), (1531.5, -410), (1531.5, -409) by J's beak; a skin head joint opens 0.608
+  (at most 0.1, 28 wider); skin in skin, 67 pairs (65 allowed near the mouths), deepest 0.200; edges 508, 509 and 511
+  into skin plate 39622, deepest 0.200; roof clear of the towers at the slot 1.977 (at least 2, 9 pairs); at the seats
+  0.0738 deep (102 touching, 2 past); outside GUST and SKY GATE off the seats 1.957 (the slot 2); interpenetration 74
+  pairs past brief 46's figures (deck x skin 251, skin x skin 67, ribs x skin 4, edges x skin 3), deepest 0.200.
 - **Roof, more:** seoul_roof_skin.py and seoul_roof_edges.py over 1,000 lines; the roof-seat suite's kit-tower FAILs and
   a StopIteration at check_seat 599; the curb (30 tall, 28 to 45 wide; GUST's curb boxes stand above its pilaster tops
   at 128.47).
