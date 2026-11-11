@@ -18,6 +18,7 @@ export type Real<P> = {
 	endsAt: (self: Real<P>, deck: string) -> number?,
 	louder: (self: Real<P>) -> string?,
 	heldDeck: (self: Real<P>) -> string?,
+	airDeck: (self: Real<P>) -> string,
 	trackOf: (self: Real<P>, deck: string) -> string?,
 	destroy: (self: Real<P>) -> (),
 }
@@ -82,6 +83,9 @@ function MixLineDecks.wrap<P>(
 		end,
 		heldDeck = function(_self)
 			return decks:heldDeck()
+		end,
+		airDeck = function(_self)
+			return decks:airDeck()
 		end,
 		trackOf = function(_self, deckId)
 			return decks:trackOf(deckId)

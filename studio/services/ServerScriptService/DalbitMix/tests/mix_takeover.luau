@@ -712,6 +712,22 @@ test(
 	end
 )
 
+test(
+	"a guest who accepts while no deck is louder takes the deck the held-deck rule leaves: the host keeps the playing deck A (the guest was given the playing deck)",
+	function()
+		local rig = withLine()
+		expect(rig.louder == nil, "a deck was already the louder one at the take")
+		lineOf(rig).setInHall(GUEST, true)
+		lineOf(rig).invite(DJ, GUEST)
+		lineOf(rig).accept(GUEST)
+		expect(playing(rig, Deck.A) == true, "deck A does not play the handed track")
+		expect(
+			owner(rig, Deck.A) == DJ and owner(rig, Deck.B) == GUEST,
+			"the host does not keep the playing deck A with the guest on deck B"
+		)
+	end
+)
+
 -- a back to back pair on, the host's house track on air (so the guest takes the other deck), NEXT in line
 local function pairOnAir(): Rig
 	local rig = withLine()

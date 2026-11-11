@@ -25,14 +25,15 @@
 --                           requests are refused and Attr.Flag.NextDj is published for it (until the next setOwners)
 --   decks:capLock(owner)    that player's transport and loop-in verbs are refused (Hype and the releases stay); a held loop of
 --                           theirs is released when it next reaches its end
---   decks:fadeToHouse()     case 1: nobody owns either deck; the held deck (the louder one; with none, A when it plays, else B)
---                           is the house's (decks:heldDeck); its EQ, filter and loop go flat over Takeback.FlatBars bars,
+--   decks:fadeToHouse()     case 1: nobody owns either deck; the held deck (decks:airDeck) is the house's (decks:heldDeck); its EQ, filter and loop go flat over Takeback.FlatBars bars,
 --                           its fader and the crossfader come to it over Takeback.ChannelSeconds and the other deck fades out; nothing
 --                           is rated after, a held track that runs out is filled for the house (MixDecksWatch; the fill becomes
 --                           the held deck), and a DJ's pause grace ends. Not taken: warned, nothing
 --   decks:release(endsAt)   the house takes the music back: Env.playlists.release(endsAt) (no seam: warned once), the owners are cleared
 --                           and the tick stops (with a hand-back fade running, once it is done). Not taken: warned, nothing
 --   decks:louder() -> deck?   the deck that is the louder one now (nil while neither is audible)
+--   decks:airDeck() -> deck   the held-deck rule now: the louder deck; with none, A when it plays, else B (fadeToHouse holds it, and a
+--                           back to back guest takes the other one)
 --   decks:heldDeck() -> deck?   the deck the house holds since fadeToHouse (or its fill since), whose end a release waits for; nil when the house
 --                           holds none (taken again, released or never faded)
 --   decks:trackOf(deck) -> string?   the hall track key loaded on that deck; nil when it is empty
@@ -204,11 +205,7 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 			core.say("fadeidle", MODULE .. "fadeToHouse asked while the players do not hold the hall; nothing changed")
 			return
 		end
-		local louder = core.louder
-		local target: MixNames.DeckId = if louder ~= nil
-			then louder
-			elseif core.state.decks[Deck.A].playing then Deck.A
-			else Deck.B
+		local target = Core.airDeck(core)
 		core.heldDeck = target
 		setOwnerIds(core, nil, nil)
 		core.state.crossOwner = 0
@@ -254,6 +251,10 @@ function MixDecks.new<P>(deps: Deps<P>): Decks<P>
 
 	function decks.heldDeck(_self: Decks<P>): MixNames.DeckId?
 		return core.heldDeck
+	end
+
+	function decks.airDeck(_self: Decks<P>): MixNames.DeckId
+		return Core.airDeck(core)
 	end
 
 	function decks.endsAt(_self: Decks<P>, deck: MixNames.DeckId): number?

@@ -13,7 +13,8 @@
 --                  outgoing DJ's controls on a handover
 --   HandoverBegan  the outgoing DJ's (and guest's) idle deck locks; at the turn cap their transport and loop-in lock too
 --   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
---   GuestJoined    seat the guest beside the host; the guest takes the deck that is not on air
+--   GuestJoined    seat the guest beside the host; the guest takes the deck the held-deck rule does not pick (decks:airDeck: the
+--                  louder deck; with none, A when it plays, else B)
 --   GuestLeft      the guest is unseated as Left and both decks go back to the host (an incoming DJ holding them keeps them); during
 --                  a handover the host's idle-deck lock (and at the cap the cap lock) stays on
 --   HostLeft       the host is unseated; the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
@@ -133,11 +134,12 @@ local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 	ctx.houseHeld = false
 end
 
--- the host and a guest hold the decks: the guest takes the one that is not on air; with no guest the host holds both
+-- the host and a guest hold the decks: the host keeps the deck the held-deck rule picks (decks:airDeck) and the guest takes
+-- the other; with no guest the host holds both
 local function ownPair(ctx: Ctx, host: number, guest: number?)
 	if guest == nil then
 		ctx.deps.decks:setOwners(host, host)
-	elseif ctx.deps.decks:louder() == MixNames.Deck.A then
+	elseif ctx.deps.decks:airDeck() == MixNames.Deck.A then
 		ctx.deps.decks:setOwners(host, guest)
 	else
 		ctx.deps.decks:setOwners(guest, host)
