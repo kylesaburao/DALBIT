@@ -5,6 +5,9 @@
 //!   is a miss. Every crate that uses a code hash from its `build.rs` includes the workspace's `Cargo.lock`
 //!   ([`CARGO_LOCK`], [`WORKSPACE_LOCK`]), so a dependency's version change is a miss too; [`code_hash`] is the
 //!   sources alone;
+//! - [`shared_root`] and [`Cache::open_shared`]: the one shared cache every worktree and job uses, `cache/` at the main
+//!   checkout's root (the parent of `git rev-parse --git-common-dir`), so every tool opens it with
+//!   `Cache::open_shared(<any folder of the repo>, tool)`;
 //! - [`Cache`]: entries at `<worktree>/cache/<tool>/<item>.<fingerprint hex>.bin`, used only on an exact fingerprint
 //!   match. A write goes to a temp file in the same folder, is flushed and renamed into place, and deletes the item's
 //!   other entries, so each item has at most one entry and a stale one can't be read. A missing folder is a miss and
@@ -25,4 +28,4 @@ pub use entry::{ENTRY_MAGIC, HEADER_BYTES};
 pub use error::{CacheError, CacheWarning, CorruptReason};
 pub use fingerprint::{FINGERPRINT_BYTES, FINGERPRINT_HEX_LEN, Fingerprint, FingerprintBuilder, SHORT_HEX_LEN};
 pub use name::{ENTRY_SUFFIX, ITEM_CHARS, MAX_ITEM_BYTES, TEMP_SUFFIX, TOOL_CHARS};
-pub use store::{CACHE_DIR, Cache, Lookup, Replaced};
+pub use store::{CACHE_DIR, Cache, Lookup, Replaced, shared_root};

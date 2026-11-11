@@ -31,10 +31,11 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 
 | Crate | Binary | Replaces |
 |---|---|---|
-| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs` (a crate's sources and the workspace's `Cargo.lock`), and atomic entries at `<worktree>/cache/<tool>/<item>.<fingerprint>.bin` |
+| `cache` | none (library) | nothing; the computed-result cache (`docs/ops/rules.md` "Computed-result cache"): sha256 fingerprints, crate code hashes for `build.rs` (a crate's sources and the workspace's `Cargo.lock`), and atomic entries at `<main checkout>/cache/<tool>/<item>.<fingerprint>.bin`, the one cache every worktree shares (`shared_root`, `Cache::open_shared`) |
 | `checks` | none (library) | nothing; the plan generators' check tiers (a checked-in tier table of blocking, warning and retired checks with named exception pairs; a retired check can't be reported), their PASS, FAIL, WARN and EXCEPTED lines (only a failure's line holds FAIL, only a warning's WARN), the tally, the summary and the exit code. `tables/seoul.tiers` is the Seoul plan's table from the user's check review (brief 62), hand-curated, until a seoul crate takes it |
 | `common` | none (library) | nothing; it shares `studio/gates/machine_lock.py`'s pool, so Python and Rust runs take slots from one pool |
 | `datum` | none (library) | nothing; layer 0 of the construction graph: `studio/context/context_plan.py`'s values the plan generators read (its constants, `TOWERS`, `DESIGNS`, `TIER`, `OWN`, `DETAIL`, `CITY`, `TAXI_ROUTES`, `P` through `kit` and what derives from it, and the helpers `rect`, `extents`, `rect_dist`, `catmull`) as typed values with Python's bits (CPython's `math` through `geom::pymath`, re-exported), each a fingerprinted graph source item; a live parity test against the Python |
+| `gate` | `code_quality` | `studio/gates/tests/code_quality_test.py`, at the switch commit: the code-quality gate's runner, incremental and cached, its output byte for byte the Python's |
 | `geom` | none (library) | nothing: the shared construction kernel (vectors, the output lattice, row frames, solids, SAT, GJK, `cut_linear` whose kept pieces never overlap a keep-out deeper than `tol` under SAT, `cut_linear_prepared` on prepared keep-outs with the same results, `Prepared` solids built once for repeated SAT and GJK tests, and `pymath`, CPython 3.9's `hypot`, `radians` and `degrees` with the Python's bits for ported code), pure, no I/O; an optional `serde` feature (off by default) derives serde on the values a `Solid` holds |
 | `graph` | none (library) | nothing; the shared build engine: element nodes keyed by fingerprints, early cutoff, a parallel deterministic executor on the machine pool, and the manifest |
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
@@ -81,6 +82,35 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 - `machine_lock::lock_line` reads a log line as a lock line (`LockLine::Waiting` or `Taken` of a `Lock`: `Machine`,
   `FullSuite` or `Multi`), matching `LOCK_WAITING`, `FULL_SUITE_WAITING` and `MULTI_WAITING` by their text before the
   first field, and `LOCK_TAKEN` and `FULL_SUITE_TAKEN` whole.
+
+### gate
+
+```
+tools/rs/target/release/code_quality [--rebaseline [--allow-raise]] [--self-test] [--per-file] [--dump-analyze OUT_JSON] [--full]
+```
+
+The code-quality gate's runner: `studio/gates/tests/code_quality_test.py` ported whole, with the two speed changes the
+user approved (`docs/ops/rules.md` "The fast gate"). Its checks, counts, file list, ratchet, baseline file, messages,
+exit codes and modes are the Python's, and its output is byte for byte the Python's (`--self-test` included); the
+argument parser is argparse's, abbreviations included (`--rebase` is `--rebaseline`), plus `--full`. Run it from inside
+the repo: the repo is the working directory's git toplevel. The Python stays the gate until the switch commit.
+
+- **Incremental and cached.** Entries live in the shared cache, `cache/gate/` at the main checkout's root
+  (`cache::Cache::open_shared`): one per analyze target (its count or too-complex) and one per scope file (selene's
+  errors and warnings, StyLua's hunks), each keyed by everything that can move it; the crate docs (`gate/src/lib.rs`)
+  list each key's parts and argue each is needed and enough. A run analyzes only the targets whose key misses (a
+  changed file and, through its require closure, every reverse dependent) and lints only the files whose key misses.
+  A change to the sourcemap (a file added, removed or renamed) re-analyzes every target. Failures, timeouts, parse
+  errors and runs with tool errors are never cached. A cache problem is a `NOTE cache` line on stderr and a re-run,
+  never a count.
+- **One pass per landing.** The gate and a downward `--rebaseline` of the same tree share one analysis: the second
+  run reads every record from the first's entries.
+- **`--full`** reads and writes no entry: every file measured, as the Python does. `--per-file` analyzes every file
+  (no analyze entries) and still uses the lint entries.
+- **Parity.** `gate/parity/parity.sh` runs the Python gate, `--full` and the incremental run (warm from a run at the
+  previous sha) at one sha, as the gate and as `--dump-analyze` (and `--rebaseline` with `--with-rebaseline`, each in
+  a fresh worktree), and compares stdout, stderr, the exit code, the dump and the written baseline byte for byte;
+  `gate/parity/fixture.sh` makes a small fixture repo to run it on. Both scripts' headers give their commands.
 
 ### mjob
 
