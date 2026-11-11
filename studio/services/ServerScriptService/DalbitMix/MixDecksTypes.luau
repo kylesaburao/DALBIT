@@ -80,7 +80,7 @@ export type Core<P> = {
 	louderNext: MixNames.DeckId?, -- the louder deck the levels read now, while it differs from louder (nil: none audible)
 	louderSince: number?, -- since when the levels have read louderNext; nil while they read louder
 	silentSince: number?,
-	pausedAt: number?, -- a DJ's PAUSE that left the hall silent: the fill waits Silence.PauseGraceSeconds from it
+	pausedAt: number?, -- a DJ's PAUSE of a deck the hall heard: the fill waits Silence.PauseGraceSeconds from it
 	active: boolean, -- the players hold the hall
 	houseHeld: boolean, -- the decks are handed back: no rating; a fill is the house's
 	heldDeck: MixNames.DeckId?, -- the deck the house hands back from (fadeToHouse's target, or the house's fill), nil with none

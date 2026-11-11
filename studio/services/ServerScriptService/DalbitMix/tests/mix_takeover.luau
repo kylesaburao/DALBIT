@@ -459,6 +459,41 @@ local function knob(rig: Rig, deck: string, control: string): MixState.AttrValue
 end
 
 test(
+	"a PAUSE of a deck nobody hears (a cue with its fader down) after the on-air track ran out gives no pause grace: the fill comes after Silence.FillSeconds (the pause held the hall silent 30 s)",
+	function()
+		local rig = soloOnAir()
+		local info = trackInfo(HOUSE_KEY) :: MixDecks.TrackInfo
+		local anchor = rig.attrs[Attr.key(Deck.A, Attr.Deck.Anchor)] :: number
+		local pos = rig.attrs[Attr.key(Deck.A, Attr.Deck.Pos)] :: number
+		local trackEnd = anchor + (info.duration - pos)
+		-- the DJ cues deck B with its fader down shortly before the on-air track's end
+		run(rig, trackEnd - rig.clock.now - MixConfig.Silence.FillSeconds * 2)
+		send(rig, DJ, {
+			[Field.Verb] = Verb.Load,
+			[Field.Deck] = Deck.B,
+			[Field.Track] = QUIET_INTRO_KEY,
+			[Field.At] = rig.clock.now,
+		})
+		send(
+			rig,
+			DJ,
+			{ [Field.Verb] = Verb.Channel, [Field.Deck] = Deck.B, [Field.Control] = Control.Fader, [Field.Value] = 0 }
+		)
+		run(rig, OFF_PHASE)
+		press(rig, DJ, Verb.Play, Deck.B)
+		run(rig, trackEnd - rig.clock.now + OFF_PHASE)
+		expect(#rig.filled == 0 and playing(rig, Deck.B) == true, "the house filled, or deck B stopped, before the end")
+		press(rig, DJ, Verb.Pause, Deck.B)
+		expect(playing(rig, Deck.B) == false, "the pause of the cueing deck was refused")
+		run(rig, MixConfig.Silence.FillSeconds + OFF_PHASE * 2)
+		expect(
+			#rig.filled == 1,
+			"the house did not fill " .. MixConfig.Silence.FillSeconds .. " s after the track's end"
+		)
+	end
+)
+
+test(
 	"a solo DJ who leaves with the line empty hands the decks back with the fade: the louder deck's strip goes flat, the crossfader comes to it and the other deck fades out (the release stopped the tick and froze the mix)",
 	function()
 		local rig = soloOnAir()
