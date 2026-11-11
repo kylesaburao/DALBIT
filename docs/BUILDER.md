@@ -37,64 +37,44 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
 - **Never write into the main checkout** (2026-11-01, after capture helpers left untracked PNGs in `k-bbq-roblox/` that a later commit tracked, so the main auto-pull failed and MOONLIGHT's Rojo fell 9 commits behind): builders, implementers and helpers write only in their own worktree or the session scratchpad. The main checkout belongs to the director's serve and auto-pull.
 - **No forced discards** (2026-11-11, after a builder's `git worktree remove --force` and `git checkout -- . && git clean -fd` were flagged as irreversible local destruction): remove a worktree with plain `git worktree remove` (git refuses while it holds changes; commit and push or report them first). `git checkout -- .`, `git reset --hard` and `git clean` run only on a worktree whose every change is generated output you are about to regenerate, and the report says so.
 - **No `git stash` in worktrees** (2026-11-01, after an implementer's `git stash pop` applied another session's stash): the stash list is shared by every worktree of the repo, so a pop can apply someone else's work. Commit work in progress to the branch instead.
-- **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool, 0 of 16 slots free, and the builders' kills by pid were denied). The code-quality gate (any mode, `--rebaseline` included) and the full suite are heavy runs.
+- **Heavy runs: one per merge candidate, never superseded** (the user, 2026-11-01: "Please devise a rule to avoid this test jam in the future", after redundant per-branch gate runs filled the machine pool). The code-quality gate (any mode, `--rebaseline` included) and the full suite are heavy runs. `tools/land.sh` ("Landing on main") does the rebase, picks the suites, runs the gate once and retries when main moves; the items say what you still decide.
   1. Implementers never start a heavy run. They run only the suites their change touches (`run_suites.py --only <name>`) and check the files they changed with the gate's per-file tools (`luau-lsp analyze` with the pinned definitions, selene and StyLua on those files, as `ops/rules.md` "luau-lsp" gives it), which must show no new diagnostic.
-  2. The builder runs the gate once per merge candidate (the branch it is about to fast-forward main to, rebased onto main), together with the suites `which_suites.py` lists for that diff: `tools/land.sh` ("Landing on main") does both. When the diff touches `tools/rs/`, it also runs `tools/rs/check.sh` (fmt, clippy, cargo test); `which_suites.py` lists no Python suites for `tools/rs/` paths. A `--rebaseline` (downward only) happens in that branch, once, before the run, so new files enter the baseline at 0. The full suite runs once per delivery batch (the rule above), only when `which_suites.py` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites, never runs on top of them. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time: `run_suites.py` takes a machine-wide lock for a full run and waits for it (`docs/ops/gates.md`).
+  2. One gate run per merge candidate, by `tools/land.sh`. A `--rebaseline` (downward only) happens in that branch, once, before the run, so new files enter the baseline at 0. The full suite runs once per delivery batch (the rule above), only when `which_suites.py` says so, or when the director names a builder to run it on main before a MOONLIGHT turn; then it replaces the listed suites. Proofs and golden runs happen once, on the final candidate. At most one full suite runs on the machine at a time (`run_suites.py` holds the lock, `ops/gates.md`).
   3. Each builder has at most two heavy runs queued or running at once, across all its worktrees.
-     **A delivery's regeneration runs alone** (2026-11-11: with b2's brief 60 regeneration on the critical path, two
-     landings and a suite run each spawned many `seoul_plan_check.py` processes, load 77 on 18 cores, and seoul_plan got
-     about 20% of a core). While the managing director has announced a deploy regeneration, no session starts a landing or
-     suite run that includes `seoul_plan_check` or `prepared_freshness`, nor a full plan run; single-module suites,
-     docs and Studio work go on. The director announces the end. **The hold is a file the tools read** (g3's proposal via gameplay, 2026-11-11, after
-     a held suite started through a closure): the director sets it with `tools/director/places.sh hold <suites>` and
-     ends it with `places.sh hold --clear`; it is one machine-wide file beside the machine-lock files
-     (`/private/tmp/moonlight-hold.json`: the held suites, who set it, why, since when). While it exists, `run_suites.py`,
-     `land.sh` and `which_suites.py` expand each run's suites through their closures and refuse to start any held
-     one (land.sh stops before step 3, printing the hold), and `seoul_plan.py` refuses a full run unless it is the
-     regeneration the hold names. Until b4's change lands, the director's message is the hold. **Landing during a hold** (the user via gameplay, 2026-11-11: "why is
+     **A delivery's regeneration runs alone.** The hold is a file the tools read: the director sets it with
+     `tools/director/places.sh hold <suites>` and ends it with `places.sh hold --clear`. While it exists, `run_suites.py`,
+     `land.sh` and `which_suites.py` expand each run's suites through their closures and refuse to start a held one, and
+     `seoul_plan.py` refuses a full run that isn't the regeneration the hold names; single-module suites, docs and Studio
+     work go on. **Landing during a hold** (the user via gameplay, 2026-11-11: "why is
      gameplay held when none of it needs a place rebuild"): a branch whose diff touches no Kit file (`Kit.luau`,
      `KitPalette.luau`, the Kit modules), no `Plan.luau`, nothing under `studio/context/` or `studio/build/`, and no show
-     data or numerics input lands beside the regeneration on its own direct suites plus the gate, skipping the held suites
-     that `which_suites.py` adds; the landing message says so. A branch that touches a Kit file needs
-     `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear, with its direct suites and
-     `prepared_freshness` but no `seoul_*` suite unless it touches what the Seoul generators read. Until `land.sh`
-     takes this from the hold file, such a landing is done by hand: rebase, the gate, `run_suites.py --only` on the
-     direct suites, fast-forward push.
-  4. Before starting a heavy run that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant. Whoever started a run stops it: TaskStop ends only the wrapper shell, so first send `kill -TERM <pid>` to the run's own
-     `land.sh`, `run_suites.py`, `seoul_plan.py`, `seoul_plan_check.py` or `mjob` pid (TERM only, only a run you started),
-     then TaskStop the task (an implementer that hands back stops its own heavy Monitor first). Never `kill -9`, never another
-     agent's run: report those to the director with their pids. **A stop takes the whole tree** (2026-11-11: TERM to two
-     landings and a suite run left their `seoul_plan_check` pool workers running as orphans beside a delivery
-     regeneration): `land.sh`, `run_suites.py`, `seoul_fork.py` (seoul_plan and seoul_plan_check) and `mjob` trap TERM and
-     INT, end each child's process group (every suite and pool worker, KILL after a grace), print `STOPPED by signal`
-     and exit 128+n.
+     data or numerics input lands beside the regeneration on its own direct suites plus the gate. A branch that touches a
+     Kit file needs `prepared_freshness` (it hashes Kit's whole text), so it lands after the clear. `land.sh` prints
+     which of the two applies and what it left out.
+  4. Stop only a run you started: `kill -TERM <pid>` to the run's own `land.sh`, `run_suites.py`, `seoul_plan.py`,
+     `seoul_plan_check.py` or `mjob` pid, then TaskStop its task (TaskStop alone ends only the wrapper shell), and
+     confirm with `kill -0 <pid>`. The tools trap TERM and end their whole tree, printing `STOPPED by signal`. Never
+     `kill -9`, never another agent's run: report those to the director with their pids. Before starting a heavy run
+     that contains another branch's code, stop that branch's heavy run first: a run whose code is in another run is redundant.
   5. A failed heavy run is fixed and rerun on the same candidate, never started again on each sub-branch.
   6. **A green run stays valid when main gains only other files** (the user, 2026-11-01, after a builder reran its
-     full suite three times as other merges landed: "Merge if no shared files"). If main moved after the candidate's
-     green heavy run, merge main in; if the merge is clean and main's new commits change no file the candidate also
-     changes, rerun only the candidate's own suites (`run_suites.py --only`) and fast-forward. A shared file whose
-     merge is clean and where main changed no line or entry the candidate itself changed (for example other entries
-     in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only when the
-     merge had conflicts, or main changed a line or entry the candidate also changed.
+     full suite three times as other merges landed: "Merge if no shared files"). `land.sh` applies this when its push
+     finds main moved. By hand (a train, a fold): merge main in; if the merge is clean and main's new commits change no
+     file the candidate also changes, rerun only the candidate's own suites (`run_suites.py --only`) and fast-forward. A
+     shared file whose merge is clean and where main changed no line or entry the candidate itself changed (for example
+     other entries in Kit.luau) counts as not shared (the user, 2026-11-01: "Yes, relax it"). A full heavy run again only
+     when the merge had conflicts, or main changed a line or entry the candidate also changed.
      Generated output (PreparedNumerics, SeoulPlan*, SeoulShowPlan, SeoulNames and the like) never counts as shared
      (the user, 2026-11-09): regenerate it on the merged main, then rerun only the freshness and `--check` steps and the
      candidate's own suites. A conflict in a source file still means a full rerun.
-  7. **A merge train on a shared integration branch** (the director, 2026-11-03, on the user's "identify optimization or
-     improvement on coordination, and apply it", after five builders' full suites queued on one saturated pool and one
-     was killed after 33 of 335 suites): when several builders feed one integration branch (brief 42's `seoul`), only its
-     owner (the core's builder) runs heavy runs on it. A section owner sends the owner a candidate sha once its own
-     `--only <its suites>`, `--check` and the gate's per-file tools on its changed files pass. The owner folds every
-     ready candidate in the agreed merge order into one train branch, runs one full suite and gate on it, and
-     fast-forwards the integration branch to it; a failure goes back to the section whose files fail. The full suite and
-     gate still run on every sha that reaches the integration branch; several branches reach it as one sha (item 4:
-     a run whose code is inside another is redundant). The owner's whole-merge scratch check is the train's pre-check;
-     section owners run no scratch merges of everyone's branches.
-- **One machine-wide pool of 2 x (cores minus 2) slots** (doubled by the user, 2026-11-02: "Increase the builder
-  lock limit to 2x what it is now", the luau checkers; the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2
-  parallel "threads" could be happening at the same time, instead of an insane 1 thread at a given time"): every
-  gate luau-lsp worker and every suite process takes one slot from `studio/gates/machine_lock.py`'s pool, shared by
-  all worktrees; full runs run their suites in parallel. A branch uses the pool only once it holds main at or after
-  09cb4694 (older code holds the whole queue), so merge main into a branch before running its gate or full suite.
+  7. **A merge train on a shared integration branch** (the director, 2026-11-03): when several builders feed one
+     integration branch, only its owner runs heavy runs on it. A section owner sends the owner a candidate sha once its
+     own `--only <its suites>`, `--check` and the gate's per-file tools pass. The owner folds every ready candidate in
+     the agreed order into one train branch, runs one full suite and gate on it, and fast-forwards the integration
+     branch; a failure goes back to the section whose files fail. Section owners run no scratch merges of everyone's
+     branches.
+- **One machine-wide pool** of 2 x (cores minus 2) slots, shared by all worktrees: every gate luau-lsp worker and every
+  suite process takes one slot (`studio/gates/machine_lock.py`; the user's words are in `ops/gates.md` "Every offline suite").
 - **Delivery mode: critical path, little ceremony** (the user, 2026-11-03: "I want expedited delivery efficiently with
   less token usage and ceremony"; "Critical path only"; "One combined trial"). While a delivery is the goal:
   1. Helpers run only on work the delivery needs (its features, gate and check fixes, merges, the turn's prep);
@@ -119,9 +99,7 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      fixed and only that check reruns; at most one Play per delivery, with no repeat Plays or re-measurements once a
      result is in unless something failed; and never re-verify a result another agent reported.
   7. **Spend fewer tokens** (the user, 2026-11-03: "Tell the builders to be more efficient"):
-     - **Seoul plan runs** (the director's pipeline measurement, 2026-11-11: brief 60's paused evening ran about 31 full
-       seoul_plan runs in under 4 hours, 2 to 4 at once for long stretches, so each took 4 to 24 min against 3.2 alone;
-       failures came in 12 waves because the first combined run was cut at `head -60`):
+     - **Seoul plan runs** (the hook denies a full run piped through `head` or `tail`, and a second full run):
        - Only the train owner runs the full plan or `--check`; other builders iterate with the section probe
          (with the earlier sections from `cache/`, `docs/ops/rules.md` "Computed-result cache") and send shas. Never two full runs at once.
        - No base-and-candidate pairs: main's base is known, so run only the candidate and compare its FAIL list.
@@ -153,9 +131,6 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
        integration.
      - Mechanical runs (a regenerate, a clean fold, one suite with its results grepped) are the builder's own
        background Bash job, or a Sonnet `general-purpose` helper, not an Opus implementer.
-     - A wait on a run ends on its DONE line or when the run's process is gone, whichever comes first (`mwait <log>
-       <pid> <deadline>` ends on either, "A run is its own background job"). A wait keyed only on DONE hangs when the
-       run dies before writing it (b4's merge helper, 2026-11-03: its tests had passed but the wait never woke).
   8. **Start what's ready** (the user, 2026-11-03: "ensure work is started, rather than realizing too late"). At
      each fold and each wait, list the steps left through the MOONLIGHT turn and start every one whose inputs are
      final. A suite, gate or rave.sh whose input folders no pending sha touches (check with `git diff --name-only
@@ -168,47 +143,15 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
   studio-readers and playtests, not with suite runs. Every step report opens with `helpers N/8; pool runs: <which>`,
   so the director sees idle slots without asking.
 - **At most eight subagents at a time** (the user, 2026-11-02, raising the cap of five to eight to expedite brief 41): a builder has no more than eight of its own subagents (implementers, playtests, readers, writers, helpers) running at once. Queue the rest.
-- **Report every step's end to the director** (the user, 2026-10-31, after a builder went idle without reporting and the user had to prompt it): when a step ends, you're waiting on someone, or you're about to go idle, SendMessage the director with the state, even when nothing is needed. Never go idle silently. Send it to `main` whoever woke you: a hand-back after a peer's message goes to that peer, not to the director. Your helpers' completion reports may reach the director instead of you, so before you hand back with helpers still running, arm your own background wait (`mwait <log> <pid> <deadline>` as a Bash `run_in_background` job, "A run is its own background job") so you wake and carry on without the director.
+- **Report every step's end to the director** (the user, 2026-10-31, after a builder went idle without reporting and the user had to prompt it): when a step ends, you're waiting on someone, or you're about to go idle, SendMessage the director with the state, even when nothing is needed. Never go idle silently. Send it to `main` whoever woke you: a hand-back after a peer's message goes to that peer, not to the director. Your helpers' completion reports may reach the director instead of you, so before you hand back with helpers still running, arm your own background wait ("Runs and waits") so you wake and carry on without the director.
 - **Code quality** (the user, 2026-10-31): follow `docs/ops/rules.md` "Code quality" in all new and changed code: no magic strings, `--!strict` with typed APIs, small composed modules, no globals. Migrate what you touch, and lower the gate's baseline in the same commit. A review that finds a magic string, an untyped new module or a grown super-file is a finding against you.
-- **Never block on long runs** (the user, 2026-10-31, after a builder's inline suite run and sleeps stalled its session: "Please don't run test suite with a blocking call - you just received 2 notifications"; a blocked session can't take messages): short single-file checks (luau-compile, one test) may run inline. Run long suites and gates in the background with a log, and watch them with Monitor (FAIL lines, a stall after a quiet spell, DONE with counts). The Monitor ends itself on the DONE line or the process's exit (never a bare `tail -f`) and is stopped once its result is read. A wait that wakes you emits only the end line or a FAIL line, never per-test PASS lines: each event wakes you and costs tokens. No inline `sleep`, no `pgrep` wait loops and no foreground `until` loops used to get around the sleep block, in your session or in agent briefs. The wait on a run is `mwait` ("A run is its own background job"). In Studio, no long `task.wait` inside an `execute_luau` call (a few seconds at most; the user, 2026-10-31, on a `task.wait(100)` call): anything that unfolds over minutes is recorded server-side with timestamps and read back by short calls, with the waiting done outside Studio.
-- **No polling while you wait** (the user, 2026-11-02: "your agent has been wasting tokens like crazy polling 20 times with spam like 'echo w'"): once a run's Monitor is armed, make no call just to pass time or check on it: no `echo`, no status or `ps` checks, no re-reading its log, no second Monitor on the same run, no restarting a run that is still going. The Monitor's FAIL or DONE event wakes you; until then do other work or end your turn. Ending your turn does not end your run: a background job or Monitor that finishes resumes you (an implementer that believed otherwise spent about 80 calls waiting, the user, 2026-11-02). If you doubt that, hand back at once with the run's log path and what to read in it; never keep a turn alive with no-op calls, since each one re-sends the whole conversation. **A status probe is allowed** (the user, 2026-11-11: "Ideally scripts should be probable on status", after a builder ended its turn unsure whether a probe had already imported the module it wanted to edit): when a decision depends on where a run is (has it loaded its sources, which section is it on), read its status once with one call (the run's `<log>.status` file when the script writes one, else `tail -3 <log>`), decide, and go on; that is a probe, not polling. Polling is repeating it to pass time. **Before ending a turn on a wait** (2026-11-11: b3 reported a probe "still in its checks" and a helper still trying, then went idle; the probe had ended 10 minutes earlier and the helper had stopped, which stalled the deploy): every run or helper the report calls running is checked alive with one call (`kill -0 <pid>`, or the helper's task still listed as running), and each has a wait armed that will resume you. A run that has ended is read and acted on now, and a helper that stopped without its result is restarted or reported, never waited on. Never edit code a running job will read while you need its result. If a run is still pending when your work is done, hand back with its log path. A helper that hands back with a check run pending gives the run's log path and pid, and the builder arms one wait on it at once (Bash `run_in_background`: `mwait <log> <pid> <deadline>`) and carries on from the result, not expecting the helper to resume itself (b2, 2026-11-11: a helper handed back mid-run and never resumed, costing a round and a re-brief).
-- **Runs that can outlast a Monitor run as background jobs** (the director, 2026-11-03, after a full suite under a
-  Monitor was killed by its 30-minute cap while it waited for pool slots): a Monitor's timeout is at most 30 minutes
-  and ends its job. A full suite, a gate, or any run that may wait on the pool runs as a Bash `run_in_background` job
-  (no cap) writing its log, for example `python3 studio/gates/run_suites.py > <scratchpad>/<name>/full.log 2>&1;
-  echo "DONE exit $?" >> <scratchpad>/<name>/full.log`; its exit wakes you, so it needs no Monitor. Short runs keep the rule below.
-- **A run is its own background job; a wait watches it** (b3, 2026-11-11: a probe started as a helper's Monitor command died when the helper ended, losing J's probe after its Roof build; earlier, 2026-11-01, Monitors tailing a log from a killed run left orphaned `tail -F` processes and idle helpers): start each long run as its own Bash `run_in_background` job, `<job> > <scratchpad>/<name>/run.log 2>&1; echo "DONE exit $?" >> <log>`, and note its pid, so the run outlives whoever started it. Watch it with a Monitor or wait that ends on the DONE line or on the pid's exit, never on the log alone: `mwait <log> <pid> <deadline>` as its own Bash `run_in_background` job. Its timeout is the shortest that covers the run. Never stop a run just to hand back: hand back with its log and pid, and whoever resumes arms the wait ("No polling while you wait"). A held lock, or another agent's run that needs stopping, goes to your parent at once with its pids; a run you started you stop yourself ("Heavy runs" item 4). A wait on a marker another agent promised (an ALLDONE line, a commit) gets a deadline (`timeout` or a loop count) and also ends when that agent's process exits; before reporting or shutting down, stop any wait whose target finished another way (the user, 2026-11-09, after such a wait outlived `/exit`: "Why is there a shell running").
-  - **`mwait` is the one wait** (brief 62; `tools/rs/README.md` "mwait"). `<pid>` may instead be an mjob job id or
-    job folder, with `-` as the log; `<deadline>` is `90s`, `20m`, `2h` or bare seconds. It checks the log's new
-    bytes, the pid and the clock at a short fixed interval, never stops the run, and ends on exactly one of three exits, each one stdout
-    line: **0** the log has a line starting `DONE exit N` (`mwait: DONE exit N (<log>)`, then the log's grouped FAIL
-    lines, so the result arrives in the same notification; 0 whatever N is); **3** the pid is gone with no DONE line
-    (`mwait: ended without DONE: pid P is gone (<log>)`); **4** the deadline passed (`mwait: deadline <d> passed; the
-    run is <state> (<log>)`, the state `queued for the machine lock`, `queued for the full-suite lock`, `queued for
-    the multi-slot lock` or `running`, with the status file's stage and step when there is one). A bad command line exits 2 and an unreadable log or pid 1, each with one line.
-  - It is installed once for the machine, on PATH at `~/.cargo/bin/mwait`; after a change to it lands, b4 reinstalls
-    from `tools/rs` in its own worktree at main's sha (never the main checkout): `CARGO_BUILD_JOBS=2 cargo install
-    --locked --path mjob --bin mwait`.
-  - Hand-written `until` wait loops on a run's log or pid (`until grep -q DONE <log> || ! kill -0 <pid>` and its
-    variants) are no longer allowed, in your session or in agent briefs.
-  - Waits mwait can't express (a commit marker, an ALLDONE line) still follow "Every wait ends by itself" below: a
-    deadline and a pid check in the same loop.
-- **Every wait ends by itself; nothing outlives its owner** (the user, 2026-11-11: "Why are there so many stale loops
-  and shells etc that I have to ask to clean up?"; a helper's `until grep DONE <log>` loop ran 22 minutes on a log
-  whose run never started, because it was queued for the lock, and outlived the helper). Three rules, for builders and every helper:
-  1. A wait has three exits: the DONE line, the run's pid gone, and a deadline no longer than the run's expected length
-     plus its lock wait (`mwait <log> <pid> <deadline>`, "A run is its own background job"). A wait on a log alone is
-     forbidden; if the run has no pid yet (queued for the lock), the wait also ends when the queue's own process ends.
-  2. Before any helper hands back, it stops every wait, Monitor and loop it started (TaskStop on each, then
-     `kill -0` to confirm). A run it leaves going is named in its report with log and pid, and its parent arms the wait.
-  3. At each step report, a builder lists its live background jobs in one line (`jobs`, pids) and stops any whose target
-     has ended. The director asks only when a report omits it.
-- **Holds name suites; closures count** (g1, 2026-11-11, during b2's regeneration hold on seoul_plan_check and
-  prepared_freshness): (1) a held suite can be pulled in through another suite's closure (clublife runs
-  seoul_plan_check), so grepping `which_suites`' printed list misses it. During a hold, treat any branch whose files
-  reach Kit, studio/club or studio/sound as touching the held suites, and ask the director before starting it.
-  (2) TaskStop on a background job ends only its wrapper shell. Stop a run you started as "Heavy runs" item 4 says
-  (`kill -TERM <pid>`, then TaskStop), and check with `kill -0 <pid>`; another agent's run goes to the director with its pids.
+- **Runs and waits** (one rule; hooks and tools cite its parts by the bold names).
+  - **Never block on long runs** (the user, 2026-10-31, after a builder's inline suite run and sleeps stalled its session: "Please don't run test suite with a blocking call - you just received 2 notifications"; a blocked session can't take messages). Short single-file checks (luau-compile, one test) may run inline; the hook denies a full suite, a full `seoul_plan.py`, the gate and `land.sh` in the foreground. No inline `sleep`, no `pgrep` loops and no wait loops, in your session or in agent briefs. In Studio, no long `task.wait` inside an `execute_luau` call (a few seconds at most; the user, 2026-10-31, on a `task.wait(100)` call): anything that unfolds over minutes is recorded server-side with timestamps and read back by short calls, with the waiting done outside Studio.
+  - **A run is its own background job; a wait watches it.** Start each long run as its own Bash `run_in_background` job, `<job> > <scratchpad>/<name>/run.log 2>&1; echo "DONE exit $?" >> <log>`, and note its pid, so it outlives whoever started it (never inside a Monitor: the Monitor's 30-minute cap or its owner's end kills the run). **`mwait` is the one wait**: `mwait <log> <pid> <deadline>` as its own Bash `run_in_background` job, with the shortest deadline that covers the run and its lock wait. It ends on the log's `DONE exit N` line (with the grouped FAIL lines), on the pid gone, or at the deadline (with the run's state), and never stops the run (`tools/rs/README.md` "mwait"). Hand-written `until` loops on a run's log or pid are not allowed.
+  - **Every wait ends by itself; nothing outlives its owner** (the user, 2026-11-11: "Why are there so many stale loops
+    and shells etc that I have to ask to clean up?"). A wait on a log alone is forbidden. A wait `mwait` can't express (a commit or an ALLDONE line another agent promised) has a deadline and a pid check in the same loop. Before a helper hands back, and before you report or shut down, stop every wait, Monitor and loop whose target has ended or that you started and no longer need (TaskStop, then `kill -0` to confirm; the user, 2026-11-09, after such a wait outlived `/exit`: "Why is there a shell running"). Never stop a run just to hand back: name it in the report with its log and pid, and the parent arms one `mwait` on it at once and carries on from the result, not expecting the helper to resume. At each step report, list your live background jobs in one line (`jobs`, pids).
+  - **No polling while you wait** (the user, 2026-11-02: "your agent has been wasting tokens like crazy polling 20 times with spam like 'echo w'"): once a wait is armed, make no call just to pass time or check on the run: no `echo`, no status or `ps` checks, no re-reading its log, no second wait on it, no restarting a run that is still going. Do other work or end your turn. Ending your turn does not end your run: the wait's exit resumes you (an implementer that believed otherwise spent about 80 calls waiting, the user, 2026-11-02). **A status probe is allowed** (the user, 2026-11-11: "Ideally scripts should be probable on status"): when a decision depends on where a run is, read its status once with one call (the run's `<log>.status` file when the script writes one, else `tail -3 <log>`), decide, and go on. **Before ending a turn on a wait**, every run or helper the report calls running is checked alive with one call (`kill -0 <pid>`, or the helper's task still listed as running) and has a wait armed that will resume you; a run that has ended is read and acted on now, and a helper that stopped without its result is restarted or reported, never waited on. Never edit code a running job will read while you need its result.
+  - Stopping a run is "Heavy runs" item 4. A held lock goes to your parent at once with its pids.
 - **No captures or look-check rounds unless the user asks** (2026-10-31: "this again is wasting tokens"), and **Play runs only where offline tests can't show the result** ("do not require play tests if they do not provide meaningful value").
 - **No time estimates** (the user, 2026-10-31: "the time estimates provided by Claude look like estimates derived from human works. LLMs are substantially much faster so please stop trying to estimate time"): don't give hours or days in plans, reports or rebalancing requests. Describe scope instead (what's in, how it splits, what it blocks).
 - **Report every placeholder** (the user, 2026-11-06): when your work leaves a user's request behind an "until X", "for now" or a stand-in, or covers less than an earlier answer, tell the director at once, so it gets a numbered brief item and an owner (`ops/briefs.md`). A note in a contract, area file, README or comment isn't tracking.
@@ -270,9 +213,8 @@ Talking to people:
 ## Landing on main
 
 `tools/land.sh [--dry-run] <branch>` lands a branch on main from your own
-worktree, with the branch checked out and the tree clean. It replaces the
-manual merge candidate steps: run it as a Bash `run_in_background` job with a
-log (a hook denies it in the foreground). It stops at the first failure with
+worktree, with the branch checked out and the tree clean: run it as a Bash
+`run_in_background` job with a log ("Runs and waits"). It stops at the first failure with
 one line:
 
 1. fetches and rebases the branch onto `origin/main`; a conflict aborts the
@@ -283,10 +225,13 @@ one line:
    `default.project.json` change, a folder that vanishes, or deletes and adds
    in one folder. Send that line to the director;
 3. runs the suites `which_suites.py` lists for the range (the full suite when
-   it says so), through `run_suites.py` and its machine lock;
+   it says so), through `run_suites.py` and its machine lock, and
+   `tools/rs/check.sh` when the range touches `tools/rs/`;
 4. runs the code-quality gate once;
 5. pushes `<branch>:main`, a fast-forward or nothing, never forced; if main
-   moved meanwhile it stops, and you rerun it;
+   moved meanwhile it rebases and retries (rerunning the suites when main's new
+   commits hold code), and stops for a rerun only when main changed one of the
+   branch's files;
 6. prints five lines: what happened, the suites, the gate, main's sha and
    what the director must do.
 

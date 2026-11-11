@@ -23,7 +23,7 @@ checklist in the brief that asked for this run. Then follow this list.
 - Every `execute_luau` call stays short, a few seconds at most, with no long `task.wait` inside. For
   anything that unfolds over minutes (a visit, a set, an NPC evening), install a server-side recorder that
   logs events with timestamps, then read it back with short calls. Do the waiting outside Studio
-  (run_in_background or Monitor), never with inline `sleep`, `pgrep` loops or foreground `until` loops.
+  (run_in_background or a Monitor that ends itself), never with inline `sleep` or wait loops (BUILDER.md "Runs and waits").
 - Two-player checks use a scripted second participant in Play, through the same remotes and handlers. The user never
   runs manual tests (the user, 2026-10-31: "I am not going to be testing manually"); report what was verified live and
   what only by reading code.

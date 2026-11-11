@@ -20,7 +20,7 @@ them aside and judge from the code.
   No `execute_luau`, Play mode, captures or saves.
 - Bash only for reading and offline checks: `git log`/`diff`/`show`, `luau` tests, `run_suites.py`, the
   code-quality gate in check mode (never `--rebaseline`), `render_plan.py` and `export_luau.py` to a scratch path
-  you `cmp`. Long runs go in the background with a Monitor that ends itself; never block the foreground.
+  you `cmp`. Long runs are background jobs waited on with `mwait` (BUILDER.md "Runs and waits").
 
 **What to check**
 - Spec: does the code do what the brief's numbered items and the user's recorded answers say, no more and no less?
