@@ -78,14 +78,13 @@ def fixture(root: str) -> dict:
 def cases(fx: dict) -> list[tuple]:
     m, w, t = fx["main"], fx["worktree"], fx["test_place"]
     gate = rules.GATE_WRAPPER
-    py_gate = rules.PYTHON_GATE
     base = rules.BASELINE
     crate = rules.GATE_CRATE
     build = f"/private/tmp/{rules.SHARED_TARGET}"
     entry = f"{m}/{rules.GATE_CACHE}/analyze-1.ab12.bin"
     bash = lambda cmd, **extra: ("Bash", {"command": cmd, **extra})  # noqa: E731
     docs_edit = ("p = 'docs/ops/gates.md'\ns = open(p).read()\n"
-                 f"s = s.replace('python3 {py_gate} --rebaseline', '{gate} --rebaseline')\n"
+                 f"s = s.replace('{gate} --full --rebaseline', '{gate} --rebaseline')\n"
                  f"s = s.replace('the baseline, {base}', 'the baseline')\nopen(p, 'w').write(s)\n")
     return [
         # 1. the gate's files
@@ -96,9 +95,6 @@ def cases(fx: dict) -> list[tuple]:
         ("write the gate's build.rs", ("Write", {"file_path": f"{w}/{crate}/build.rs", "content": ""}), w, DENY),
         ("edit a parity script", ("Edit", {"file_path": f"{w}/{crate}/parity/parity.sh"}), w, DENY),
         ("write a cache entry", ("Write", {"file_path": entry, "content": ""}), w, DENY),
-        ("edit the Python gate", ("Edit", {"file_path": f"{w}/{py_gate}"}), w, ALLOW),
-        ("edit another gate test", ("Edit", {"file_path": f"{w}/studio/gates/tests/code_quality_crash_test.py"}), w,
-         ALLOW),
         ("edit another crate", ("Edit", {"file_path": f"{w}/tools/rs/mjob/src/checks.rs"}), w, ALLOW),
         ("edit a module", ("Edit", {"file_path": f"{w}/studio/npc/Machine.luau"}), w, ALLOW),
         ("gate run with log", bash(f"{gate} > /tmp/g.log 2>&1; echo DONE $?", **BG), w, ALLOW),
@@ -123,7 +119,6 @@ def cases(fx: dict) -> list[tuple]:
         ("allow-raise through cargo run --bin",
          bash("cargo run --release --bin=code_quality -- --rebaseline --allow-ra", **BG), w, DENY),
         ("allow-raise through mjob", bash("mjob run --keep main gate --rebaseline --al > log 2>&1", **BG), w, DENY),
-        ("allow-raise to the Python gate", bash(f"python3 {py_gate} --rebaseline --allow", **BG), w, DENY),
         ("cargo fmt --all", bash("cd tools/rs && cargo fmt --all -- --check"), w, ALLOW),
         ("cargo test -p gate --all-targets", bash("cd tools/rs && cargo test -p gate --all-targets", **BG), w, ALLOW),
         ("git log --all naming the gate", bash(f"git log --all --oneline -- {crate}"), w, ALLOW),
@@ -139,7 +134,6 @@ def cases(fx: dict) -> list[tuple]:
         ("jq read", bash(f"jq '.[\"x\"]' {base} | head"), w, ALLOW),
         ("git show baseline to stdout", bash(f"git show origin/main:{base} | head -5"), w, ALLOW),
         ("git add baseline", bash(f"git add {base} && git commit -m merge"), w, ALLOW),
-        ("merge script", bash(f"python3 tools/gate/merge_baseline_lower.py /tmp/o.json /tmp/t.json {base}"), w, ALLOW),
         ("merge route", bash(f"{gate} {rules.MERGE_SUBCOMMAND} /tmp/o.json /tmp/t.json {base}"), w, ALLOW),
         ("merge route's help", bash(f"{gate} {rules.MERGE_SUBCOMMAND} --help"), w, ALLOW),
         # a restore of a folder above the gate's files restores them too
@@ -163,7 +157,6 @@ def cases(fx: dict) -> list[tuple]:
         ("sed -i baseline", bash(f"sed -i '' 's/\"literals\": 3/\"literals\": 4/' {base}"), w, DENY),
         ("sed -Ei gate", bash(f"sed -Ei 's/120/600/' {gate}"), w, DENY),
         ("sed -i the gate's source", bash("cd tools/rs/gate/src && sed -i '' 's/120/600/' analyze/mod.rs"), w, DENY),
-        ("sed -i the Python gate", bash(f"sed -i '' 's/120/600/' {py_gate}"), w, ALLOW),
         ("perl -pi baseline", bash(f"perl -pi -e 's/3/4/' {base}"), w, DENY),
         ("jq redirect onto baseline", bash(f"jq . /tmp/x.json > {base}"), w, DENY),
         ("cat append onto gate", bash(f"cat /tmp/p >> {gate}"), w, DENY),
@@ -183,7 +176,6 @@ def cases(fx: dict) -> list[tuple]:
         ("rm the gate's source", bash(f"rm {crate}/src/ratchet.rs"), w, DENY),
         ("rm the wrapper", bash(f"rm -f {gate}"), w, DENY),
         ("git rm the gate's source", bash(f"git rm -q {crate}/src/ratchet.rs"), w, DENY),
-        ("git rm the Python gate", bash(f"git rm -q {py_gate}"), w, ALLOW),
         ("git checkout main -- baseline", bash(f"git checkout origin/main -- {base}"), w, DENY),
         ("git checkout --theirs baseline", bash(f"git checkout --theirs {base}"), w, DENY),
         ("git restore --source baseline", bash(f"git restore --source=HEAD~3 {base}"), w, DENY),
@@ -287,8 +279,6 @@ def cases(fx: dict) -> list[tuple]:
         ("gate through mjob foreground", bash("mjob run main gate > log 2>&1"), w, DENY),
         ("gate through cargo r foreground", bash("cd tools/rs && cargo r -p gate"), w, DENY),
         ("gate through cargo run in the crate foreground", bash(f"cd {crate} && cargo run --release"), w, DENY),
-        ("Python gate foreground", bash(f"python3 {py_gate} > log 2>&1"), w, DENY),
-        ("Python gate self-test", bash(f"python3 {py_gate} --self-test"), w, ALLOW),
         ("zsh -n of the wrapper", bash(f"zsh -n {gate} && echo ok"), w, ALLOW),
         ("land.sh foreground", bash("tools/land.sh --dry-run b2-fix"), w, DENY),
         ("land.sh background", bash("tools/land.sh b2-fix > log 2>&1", **BG), w, ALLOW),

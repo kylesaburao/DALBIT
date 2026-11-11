@@ -24,8 +24,7 @@ EDITS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 EXECUTE_LUAU = "mcp__Roblox_Studio__execute_luau"
 # A Bash command naming none of these can't trip a rule (prefilter only; the rules parse the command). "gate" covers the
 # gate's crate and cache folders, `cargo run -p gate` and `mjob run <ref> gate`.
-BASH_WORDS = ("code_quality", rules.GATE_PACKAGE, rules.ALLOW_RAISE, "git", "seoul_plan", "run_suites", "land.sh", "rm",
-              "merge_baseline")
+BASH_WORDS = ("code_quality", rules.GATE_PACKAGE, rules.ALLOW_RAISE, "git", "seoul_plan", "run_suites", "land.sh", "rm")
 
 
 def deny(reason: str) -> None:
