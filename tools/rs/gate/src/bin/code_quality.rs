@@ -1,5 +1,5 @@
-//! The `code_quality` binary: the code-quality gate (`studio/gates/tests/code_quality_test.py`'s arguments, plus
-//! `--full`) over the repo of the working directory, on the machine pool. Run it from inside the repo.
+//! The `code_quality` binary: the code-quality gate (its arguments are in the crate docs) over the repo of the working
+//! directory, on the machine pool. Run it from inside the repo, through `tools/rs/bin/code_quality`, which builds it.
 
 use std::path::Path;
 use std::process;

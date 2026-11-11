@@ -1,8 +1,65 @@
-//! The code-quality gate's runner: `studio/gates/tests/code_quality_test.py` ported whole (docs/ops/rules.md "Code
-//! quality"), with the two speed changes the user approved ("The fast gate"): incremental, cached analysis, and one
-//! pass per landing. Its checks, counts, thresholds, file list, ratchet, baseline file and format, messages, exit
-//! codes and modes are the Python's; the module docstring of code_quality_test.py describes them and stays the
-//! reference.
+//! The code-quality gate (docs/ops/rules.md "Code quality"; docs/ops/gates.md "Code quality"): a per-file ratchet over
+//! every Luau file Rojo serves, run as `tools/rs/bin/code_quality`. It is `studio/gates/tests/code_quality_test.py`
+//! ported whole, with the two speed changes the user approved (gates.md "The fast gate"): incremental, cached
+//! analysis, and one pass per landing. Its checks, counts, thresholds, file list, ratchet, baseline file and format,
+//! messages, exit codes and modes are the Python's, byte for byte (`tests/selftest.expected` is the Python's
+//! `--self-test` output); this header is their contract.
+//!
+//! # The checks
+//!
+//! Scope ([`scope`]): every `.luau` file under `studio/` that git tracks, except a path with a `tests` directory
+//! segment (Rojo ignores those). The baseline, [`baseline::BASELINE`], records per file ([`record`]):
+//! - `strict`: the file starts with `--!strict` on its first line (a BOM or a blank line before it doesn't count);
+//! - `literals`: literal-string name accesses: `GetAttribute`, `SetAttribute`, `GetAttributeChangedSignal`,
+//!   `WaitForChild`, `FindFirstChild`, `FindFirstChildOfClass` and the CollectionService tag calls (`GetTagged`,
+//!   `HasTag`, `AddTag`, `RemoveTag`, `GetInstanceAddedSignal`, `GetInstanceRemovedSignal`) whose name argument is a
+//!   quoted string, and `.Name == "x"` / `~=` either way round; comments and string contents don't count ([`counts`]);
+//! - `analyze`: `luau-lsp analyze --formatter=plain` with the Roblox type definitions pinned at
+//!   `tools/luau/globalTypes.None.d.luau` and a sourcemap that `rojo sourcemap default.project.json` writes once per
+//!   run: the diagnostics on the file's own lines (luau-lsp also reports the modules the file requires; those lines and
+//!   its `[INFO]`/`[WARN]` log lines don't count), or `too-complex` when it reports the file too complex to typecheck
+//!   (its count is then partial and not ratcheted). A symlinked mirror (the DalbitShared links into `studio/build`) is
+//!   analyzed as its real file, the path the sourcemap records; the count is charged to the mirror's own entry;
+//! - `selene_errors`, `selene_warnings`: selene's diagnostics with the repo's `selene.toml`;
+//! - `stylua_hunks`: the hunks StyLua's check mode would change with the repo's `stylua.toml` (hunks, not lines).
+//!   StyLua never runs in write mode here;
+//! - `any_casts`: `:: any` casts, a `::` followed directly by the type name `any` as a whole word (`x :: any`,
+//!   `x::any`, `x :: any?` and `x :: any | nil` count; `:: anything` and `:: {any}` don't); comments and string
+//!   contents don't count.
+//!
+//! The analyze step ([`analyze`]) runs luau-lsp on batches of files ("I want the lock to compass a batch for
+//! parallelism rather than waste trying to pipeline one script at a time", the user, 2026-11-01): up to the pool's size
+//! times [`analyze::ANALYZE_BATCHES_PER_SLOT`] batches, largest files dealt first, one luau-lsp process per batch
+//! holding one slot of the machine pool (`common::machine_lock`, shared with every worktree's gates and suites), with
+//! [`analyze::ANALYZE_TIMEOUT_S`] per file. A sentinel file after each file ends its block of output, and each file is
+//! charged only the diagnostics on its own lines in its own block. A batch that times out, whose sentinels are missing
+//! or out of order, or that writes a diagnostic to stderr is analyzed again file by file (a NOTE line says so). When no
+//! slot is free the gate prints `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, then
+//! `lock taken`; run as a suite, its first slot is the one its parent holds for it.
+//!
+//! A run fails on: a file not in the baseline (record it with `--rebaseline`; it must be strict); a file recorded
+//! strict that isn't; any count above its baseline; a file with a numeric analyze count that becomes too complex; a
+//! missing tool; a baseline entry that lacks a count key; a failed tool run, never read as zero diagnostics (a luau-lsp
+//! run that exits nonzero or logs `[ERROR]`, a selene run that exits nonzero with no diagnostic, is killed by a
+//! signal, writes to stderr or writes a line that isn't JSON).
+//!
+//! ```text
+//! tools/rs/bin/code_quality [--full]
+//! tools/rs/bin/code_quality --rebaseline
+//! tools/rs/bin/code_quality --self-test
+//! tools/rs/bin/code_quality --dump-analyze <out.json> [--per-file]
+//! ```
+//!
+//! `--rebaseline` only ever lowers the baseline: counts go down and strict goes from false to true. It writes nothing
+//! and fails if any count rose, if a new file isn't strict or has any non-zero count (a new file starts at 0), or if
+//! any file failed to measure; on success it prints a `RATCHET DOWN ONLY` line listing what went down. Deleted files
+//! are removed. A count key an entry lacks is filled from the measured count and printed as a FILLED line: when the
+//! key is absent from every entry in scope (a count newly added to the gate) each entry is filled whatever its count;
+//! otherwise only at 0, and a non-zero count fails as a new file's debt does. `--allow-raise` (only with
+//! `--rebaseline`) records raises; only the user may accept one (CLAUDE.md "Gate tampering is forbidden"), so every run
+//! with it prints a GATE TAMPERING WARNING. `--dump-analyze` writes each file's analyze record and too-complex flag and
+//! exits, writing nothing else, so `--per-file` and the batches can be compared on one commit. `--self-test` checks
+//! the counters, the strict check, the ratchet and the batches on fixtures.
 //!
 //! # What is cached
 //!
@@ -25,8 +82,9 @@
 //! # The analyze key, and why it is enough
 //!
 //! luau-lsp's record for a target is a function of what it reads. Every part it reads is in the key:
-//! 1. **The gate's code** (`CODE_HASH`, every source file of this crate, from `build.rs`): the command line, the
-//!    attribution of lines to files, the batch sentinels, the timeout and the payload format.
+//! 1. **The gate's code** (`CODE_HASH` from `build.rs`: every source file of this crate and of the cache crate, and
+//!    the workspace's `Cargo.lock`): the command line, the attribution of lines to files, the batch sentinels, the
+//!    timeout, the payload format and the entry format.
 //! 2. **luau-lsp's version** (`luau-lsp --version`): the checker itself.
 //! 3. **The definitions file** (`tools/luau/globalTypes.None.d.luau`, its bytes): the Roblox types.
 //! 4. **The sourcemap's bytes**, Rojo's one-shot `rojo sourcemap default.project.json` of this run: luau-lsp types

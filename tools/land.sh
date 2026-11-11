@@ -35,8 +35,8 @@
 set -u
 zmodload zsh/datetime  # EPOCHREALTIME, for a stop's grace period
 
-GATE=(python3 studio/gates/tests/code_quality_test.py)
-GATE_SUITE=gates/tests/code_quality_test.py
+GATE=(tools/rs/bin/code_quality)  # the gate (docs/ops/gates.md "Code quality")
+GATE_SUITE=gates/tests/code_quality_test.py  # run_suites.py's name for the Python gate's suite, left out of step 3
 WHICH=(tools/rs/bin/which_suites)  # builds the Rust tool from this checkout, then runs it
 RUN_LINE="python3 studio/gates/run_suites.py"
 NO_SUITES="no suites to run"

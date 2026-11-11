@@ -1,7 +1,7 @@
 [package]
 name = "gate"
 version = "0.1.0"
-description = "The code-quality gate's runner (studio/gates/tests/code_quality_test.py ported whole), incremental and cached under <worktree>/cache/gate/."
+description = "The code-quality gate (tools/rs/bin/code_quality), incremental and cached in the shared cache's gate/ folder."
 edition.workspace = true
 publish.workspace = true
 
