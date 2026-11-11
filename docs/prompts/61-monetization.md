@@ -364,3 +364,18 @@ is on main.
       5. Which tracks: the zone's existing playlists only (no uploads), and whether the hall's 6 tracks' beat analysis
          (TestPlace2 band-log run) is still needed (yes, for beat alignment).
     - The stadium stays NPC-only (item 52).
+
+## Answers, round 12: the player DJ redesign (the user, 2026-11-11; item 59's design round, gameplay director)
+
+60. **Where: hall first, ECLIPSE after** (rec). The hall's DJ deck gets the full mixer now. ECLIPSE keeps today's deck
+    until a show rule is agreed with director-1, then gets the mixer, with the show following whichever track is louder.
+    director-1 agreed (2026-11-11); any change to the club show's hashed inputs (Show/Transport, TrackData) is a show-data
+    regeneration through director-1.
+61. **Controls: the full CDJ set** (rec). Each deck: load any of the zone's tracks, PLAY, CUE, a tempo fader (±8%),
+    nudge, 4- and 8-beat loops. The mixer: LOW, MID and HIGH EQ, a filter knob and a volume fader per deck, a crossfader.
+62. **SYNC matches tempo only** (rec). A SYNC button sets the tempo to the other deck's; the DJ drops the track in on the
+    beat with PLAY timing and nudge. Tempo changes keep the track's pitch (key lock).
+63. **A good mix pays a job, plus the crowd** (rec). A good mix (tempos matched, beats lined up, the change at a phrase
+    start, no two basslines clashing at full volume, no silence) pays like any shift job (JOB, 5 MOON, multiplied as
+    play) and replaces the DROP job. The crowd reacts, a rating word shows after the blend, and good sets count toward
+    HEADLINER. This overrides item 52's "a rating must pay nothing" for mixes.
