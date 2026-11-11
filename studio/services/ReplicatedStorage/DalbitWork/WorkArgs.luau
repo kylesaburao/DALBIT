@@ -9,8 +9,8 @@
 --       name -> name map)
 --   args.check(verb, a, b) -> act?   the act (a string key) the request counts as when its arguments are well formed:
 --       ClockIn (a: a chip id, text); ClockOut and Ready (none); Close (a: nil or a panel name); Do (a: an offer verb,
---       b: the offer's id, text) counted per a; Hold (a: the Step offer verb, b: the offer's id, text: the hold-begin press of a held step); Match (a, b: whole numbers: a plate's and a ticket's id); Call (a: a ticket's
---       id); Mix (a: a list of at most maxTaps tap names, text; b: a method name, text); Assign (a: a whole number, b: a
+--       b: the offer's id, text) counted per a; Hold (a: the Step offer verb, b: the offer's id, text: the hold-begin press of a held step); Match (a, b: whole numbers: a plate's and a ticket's id); Call (a: nil, a ring
+--       only, or a ticket's id); Mix (a: a list of at most maxTaps tap names, text; b: a method name, text); Assign (a: a whole number, b: a
 --       grill key, text); Deck (a: a deck verb; b: Pad a pad name, Next a track key as text, Fade a finite number, else nil) counted per a, and a
 --       Pad per its pad. Else nil. Text is a string of at most maxText characters. What a name or id means (is it a chip, a
 --       tap, a method) is the handlers' to check against the config
@@ -105,7 +105,7 @@ function WorkArgs.new(spec: Spec): Args
 		elseif v == R.Match then
 			return if isWhole(a) and isWhole(b) then v else nil
 		elseif v == R.Call then
-			return if isWhole(a) then v else nil
+			return if a == nil or isWhole(a) then v else nil
 		elseif v == R.Mix then
 			return if taps(a) and isText(b) then v else nil
 		elseif v == R.Assign then

@@ -24,7 +24,8 @@
 --       is Act.Do { verb, id }, or Act.Hold { verb, id } when it is held (the glue sends Hold, then the one Do at the
 --       release or the cap). A plate picks it (Act.Pick, id) or, picked already, unpicks it (Act.Unpick). A ticket with
 --       a plate picked is Act.Match { plate, ticket, right } and unpicks; with none, Act.None. The bell is Act.Call
---       { ticket } for the ticket of the last right MATCH sent, else Act.None with why = Why.NoTicket
+--       { ticket } at any time: it rings for everyone near, and ticket (the last right MATCH sent, else nil) is the
+--       tray it calls
 --   rules.twoStep() -> TwoStep         the PASS's two-step state { picked: number?, matched: number? }, which press updates
 --   rules.prune(two, pass)             drops a picked plate or a matched ticket no longer on the PASS
 --   rules.centre(r, boxCentre) -> Vec  a candidate's centre: the offer's point for deps.big kinds, else the box's
@@ -54,7 +55,7 @@ WorkToolsRules.Act = table.freeze({
 	Match = "Match",
 	Call = "Call",
 })
-WorkToolsRules.Why = table.freeze({ NoTicket = "NoTicket", NoPick = "NoPick" })
+WorkToolsRules.Why = table.freeze({ NoPick = "NoPick" })
 
 local Kind, Act, Why = WorkToolsRules.Kind, WorkToolsRules.Act, WorkToolsRules.Why
 
@@ -212,11 +213,7 @@ function WorkToolsRules.new(deps: Deps): Rules
 			end
 			return { act = Act.Match, plate = plate, ticket = id, right = right }
 		elseif r.kind == Kind.Bell then
-			local ticket = two.matched
-			if ticket == nil then
-				return { act = Act.None, why = Why.NoTicket }
-			end
-			return { act = Act.Call, ticket = ticket }
+			return { act = Act.Call, ticket = two.matched }
 		end
 		return NONE
 	end

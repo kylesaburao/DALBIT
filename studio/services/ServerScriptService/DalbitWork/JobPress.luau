@@ -27,8 +27,9 @@
 -- finished once StaffBus.setDown has laid the set with Kit.Npc.Anim's TraySetDown; Food lays the tray), Mix (at the bar's counter: the lane's Plate job taken and the mixer opened with its drink, or
 -- the mixer opened for free mixing with none), Greet (at the host desk: StaffBus.greet; with an arrival the player bows,
 -- the line goes up over their head as the house's host). The PASS card (decision 9): Match takes and finishes a Ready
--- ticket's Plate job when the plate is its own (a wrong one takes nothing); Call rings the bell at the ticket rail and marks
--- the tray called for CallGlow seconds. Mix (the mixer's SHAKE, STIR or POUR): with a lane's job, JobRules.mix's look is
+-- ticket's Plate job when the plate is its own (a wrong one takes nothing); Call rings the bell at the ticket rail at any
+-- time (no ticket: a ring and nothing more, brief 61 item 150.2) and marks the tray of a ticket the kitchen has called for
+-- CallGlow seconds. Mix (the mixer's SHAKE, STIR or POUR): with a lane's job, JobRules.mix's look is
 -- kept on the ticket's payload under Bar.LookKey and the Plate finished; without one, free mixing names the recipe
 -- (JobRules.named) and finishes nothing. Every finish of a ticket's job tells the TEAM bonus (ctx.team.hand) whose hand it
 -- was. THE LINE's LineHooks hear a Cook job taken with a method (began, its dish the basket item the method was chosen for), each Step press of the current step before it advances (step:
@@ -452,23 +453,18 @@ local function doMatch(env: JobTypes.Env, p: JobTypes.PlayerJob, plateId: unknow
 	return true
 end
 
+-- the bell: a PASS worker in reach rings it at any time; a ticket the kitchen has (a matched tray) is called too
 local function doCall(env: JobTypes.Env, p: JobTypes.PlayerJob, ticketId: unknown): boolean
-	local k = env.ctx.kitchen()
 	local rail = env.stations.station(WorkPaths.Station.Rail)
-	if
-		k == nil
-		or p.verbs[Verb.Plate] ~= true
-		or type(ticketId) ~= "number"
-		or env.ctx.KitchenModule.get(k, ticketId) == nil
-	then
+	if p.verbs[Verb.Plate] ~= true or rail == nil or not inReach(env, p.player, rail.Position) then
 		return false
 	end
-	if rail ~= nil and inReach(env, p.player, rail.Position) then
+	local k = env.ctx.kitchen()
+	if type(ticketId) == "number" and k ~= nil and env.ctx.KitchenModule.get(k, ticketId) ~= nil then
 		env.called[ticketId] = os.clock() + env.ctx.W.Pass.CallGlow
-		bell(env)
-		return true
 	end
-	return false
+	bell(env)
+	return true
 end
 
 local function doMix(env: JobTypes.Env, p: JobTypes.PlayerJob, taps: unknown, method: unknown): boolean
