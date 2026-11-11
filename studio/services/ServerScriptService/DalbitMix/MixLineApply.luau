@@ -14,8 +14,9 @@
 --   HandoverBegan  the outgoing DJ's (and guest's) idle deck locks; at the turn cap their transport and loop-in lock too
 --   HandoverCancelled   the turn's DJ (and guest) get the decks back with those locks lifted
 --   GuestJoined    seat the guest beside the host; the guest takes the deck that is not on air
---   GuestLeft      the guest is unseated as Left and both decks go back to the host (an incoming DJ holding them keeps them)
---   HostLeft       the host is unseated; the guest holds both decks (an incoming DJ holding them keeps them)
+--   GuestLeft      the guest is unseated as Left and both decks go back to the host (an incoming DJ holding them keeps them); during
+--                  a handover the host's idle-deck lock (and at the cap the cap lock) stays on
+--   HostLeft       the host is unseated; the guest holds both decks (an incoming DJ holding them keeps them), locked as GuestLeft
 --   IncomingLeft   the incoming DJ is unseated as Left; the turn's DJ (and guest) get the decks back unlocked, and their idle deck
 --                  locks again while the handover goes on (another player is called); with no turn the house holds the decks
 --   TurnEnd        a Completed turn with a GOOD or GREAT SET bumps the stat and fires the Goals bus for each paid player; the turn's
@@ -153,27 +154,6 @@ local function onGuestJoined(ctx: Ctx, event: Event, now: number, more: { Event 
 	ownPair(ctx, host, guest)
 end
 
--- an incoming DJ who has taken the decks keeps them while the outgoing pair leaves
-local function onGuestLeft(ctx: Ctx, event: Event)
-	unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
-	if ctx.line.incoming == nil then
-		local host = event.other :: number
-		ctx.deps.decks:setOwners(host, host)
-	end
-end
-
-local function onHostLeft(ctx: Ctx, event: Event)
-	local outcome = ctx.deps.outcomes.Left
-	if (event.count or 0) >= Songs then
-		outcome = ctx.deps.outcomes.Completed
-	end
-	unseat(ctx, event.id :: number, outcome)
-	if ctx.line.incoming == nil then
-		local guest = event.other :: number
-		ctx.deps.decks:setOwners(guest, guest)
-	end
-end
-
 -- the outgoing DJ's (and guest's) idle deck locks for the handover, and at the turn cap their transport and loop-in too
 local function lockOutgoing(ctx: Ctx, dj: number, guest: number?, now: number)
 	local turn = ctx.line.turn
@@ -187,6 +167,34 @@ local function lockOutgoing(ctx: Ctx, dj: number, guest: number?, now: number)
 		if capped then
 			ctx.deps.decks:capLock(id)
 		end
+	end
+end
+
+-- the one of a pair who stays holds both decks, still locked while the handover goes on
+local function keepPair(ctx: Ctx, stays: number, now: number)
+	ctx.deps.decks:setOwners(stays, stays)
+	local turn = ctx.line.turn
+	if turn ~= nil and turn.handover then
+		lockOutgoing(ctx, stays, nil, now)
+	end
+end
+
+-- an incoming DJ who has taken the decks keeps them while the outgoing pair leaves
+local function onGuestLeft(ctx: Ctx, event: Event, now: number)
+	unseat(ctx, event.id :: number, ctx.deps.outcomes.Left)
+	if ctx.line.incoming == nil then
+		keepPair(ctx, event.other :: number, now)
+	end
+end
+
+local function onHostLeft(ctx: Ctx, event: Event, now: number)
+	local outcome = ctx.deps.outcomes.Left
+	if (event.count or 0) >= Songs then
+		outcome = ctx.deps.outcomes.Completed
+	end
+	unseat(ctx, event.id :: number, outcome)
+	if ctx.line.incoming == nil then
+		keepPair(ctx, event.other :: number, now)
 	end
 end
 
@@ -322,9 +330,9 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 	elseif kind == Kind.GuestJoined then
 		onGuestJoined(ctx, event, now, more)
 	elseif kind == Kind.GuestLeft then
-		onGuestLeft(ctx, event)
+		onGuestLeft(ctx, event, now)
 	elseif kind == Kind.HostLeft then
-		onHostLeft(ctx, event)
+		onHostLeft(ctx, event, now)
 	elseif kind == Kind.IncomingLeft then
 		onIncomingLeft(ctx, event, now)
 	elseif kind == Kind.HandoverBegan then

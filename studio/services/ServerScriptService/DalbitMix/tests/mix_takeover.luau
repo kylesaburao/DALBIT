@@ -755,6 +755,28 @@ test(
 
 for _, leaving in { GUEST, DJ } do
 	test(
+		"at a back to back pair's cap with someone waiting, the "
+			.. (if leaving == GUEST then "guest" else "host")
+			.. " leaving keeps the cap lock on the one who stays (their transport came back unlocked)",
+		function()
+			local rig = pairOnAir()
+			local staying = if leaving == GUEST then DJ else GUEST
+			rig.clock.now += MixConfig.Turn.CapFallbackTrackSeconds * MixConfig.Turn.Songs + MixConfig.Turn.CapExtraSeconds
+			lineOf(rig).tick()
+			lineOf(rig).leaveDecks(leaving)
+			expect(
+				owner(rig, Deck.A) == staying and owner(rig, Deck.B) == staying,
+				"the one who stays does not hold both decks"
+			)
+			-- the press lands before the next server tick, so deck A still plays
+			press(rig, staying, Verb.Pause, Deck.A)
+			expect(playing(rig, Deck.A) == true, "the one who stays paused at the cap")
+		end
+	)
+end
+
+for _, leaving in { GUEST, DJ } do
+	test(
 		"in a back to back handover, the outgoing "
 			.. (if leaving == GUEST then "guest" else "host")
 			.. " leaving changes no deck: the incoming DJ keeps both and acts (the decks went back to the outgoing pair)",
