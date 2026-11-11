@@ -14,6 +14,8 @@
 --   TablesideHooks.can(key) -> Can   which held offers to show at the table now
 --   TablesideHooks.finished(player, key) -> (boolean, boolean)   (done, paid): the visit is over, and counts as a job. Asked
 --                                 after each turn or take, after a DONE press and on each Jobs.step pass while the visit is held
+--   TablesideHooks.pressedDone(player, key)   the player's DONE press at the held visit's table, told before finished is
+--                                 asked; nothing with no handler
 --   TablesideHooks.stopped(player, key)   the held visit left the player's hand by any path: finished, dropped, released
 --                                 as stale, gone from the queue, the player clocked out or left
 --   TablesideHooks.attachOnShift(fn) -> () -> ()   Work.server: whether a player holds a shift seat; returns the detach (a
@@ -31,6 +33,7 @@ export type Handlers = {
 	take: ((player: Player, key: string) -> boolean)?,
 	can: ((key: string) -> Can)?,
 	finished: ((player: Player, key: string) -> (boolean, boolean))?,
+	done: ((player: Player, key: string) -> ())?,
 	stopped: ((player: Player, key: string) -> ())?,
 }
 
@@ -96,6 +99,13 @@ function TablesideHooks.finished(player: Player, key: string): (boolean, boolean
 		return h.finished(player, key)
 	end
 	return false, false
+end
+
+function TablesideHooks.pressedDone(player: Player, key: string)
+	local h = bound
+	if h ~= nil and h.done ~= nil then
+		h.done(player, key)
+	end
 end
 
 function TablesideHooks.stopped(player: Player, key: string)

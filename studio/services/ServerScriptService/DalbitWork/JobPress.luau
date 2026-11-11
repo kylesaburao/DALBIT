@@ -19,8 +19,8 @@
 -- the tray called for CallGlow seconds. Mix (the mixer's SHAKE, STIR or POUR): with a lane's job, JobRules.mix's look is
 -- kept on the ticket's payload under Bar.LookKey and the Plate finished; without one, free mixing names the recipe
 -- (JobRules.named) and finishes nothing. Every finish of a ticket's job tells the TEAM bonus (ctx.team.hand) whose hand it
--- was. THE LINE's LineHooks hear a Cook job taken with a method (began), each Step press before it advances (step: false
--- keeps the step), the last step's finish (finished: the mark kept on the ticket's payload under LineRules.payloadKey()) and every
+-- was. THE LINE's LineHooks hear a Cook job taken with a method (began, its dish the basket item the method was chosen for), each Step press of the current step before it advances (step:
+-- false keeps the step; a press of any other step is not asked), the last step's finish (finished: the mark kept on the ticket's payload under LineRules.payloadKey()) and every
 -- exit of the held Cook job (stopped: JobPress.drop); Hold (the hold-begin of the current Step offer, checked as a Do press,
 -- advancing nothing) tells holdBegan. A GRILL FOR GUESTS visit (TablesidePress: Grill, Turn, Take and GrillDone offers) is held in
 -- the player's record; its exits all pass JobPress.drop, which tells TablesideHooks.stopped, and a paid finish counts as the
@@ -143,12 +143,16 @@ local function press(
 	elseif verb == Offer.Cook then
 		local job = take(env, p, q, Kind.Cook)
 		local t = if job ~= nil and job.ticket ~= nil then ctx.KitchenModule.get(k, job.ticket) else nil
-		local method = if t ~= nil then JobRules.cookMethod(t, ctx.menu, W, F) else nil
+		local method, item = nil, nil
+		if t ~= nil then
+			method, item = JobRules.cookMethod(t, ctx.menu, W, F)
+		end
 		if job ~= nil and method ~= nil then
 			p.cook = JobRules.newCook(method)
+			local dish = if item ~= nil then item else JobRules.dish(t, ctx.menu)
 			LineHooks.began(
 				p.player,
-				{ ticket = job.ticket :: number, method = method, dish = JobRules.dish(t, ctx.menu) },
+				{ ticket = job.ticket :: number, method = method, dish = dish },
 				workspace:GetServerTimeNow()
 			)
 		elseif job ~= nil then
@@ -156,6 +160,9 @@ local function press(
 		end
 	elseif verb == Offer.Step then
 		if p.cook ~= nil and offer.step ~= nil then
+			if not JobRules.isNext(p.cook, offer.step, W) then
+				return -- not the current step: the hooks are not asked and nothing advances
+			end
 			if not LineHooks.step(p.player, offer.step, workspace:GetServerTimeNow()) then
 				return -- a handler refused the step: it stays current
 			end
