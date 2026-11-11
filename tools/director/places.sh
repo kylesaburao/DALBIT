@@ -6,14 +6,20 @@
 #                               at <sha>, verify the serve answers, then run the disk side of the Source-size check
 #                               (msizes, docs/ops/rojo.md "Rojo quirks"), which prints its TSV and the compare
 #                               command for the place side; on a fail, print why and move nothing
-#   places.sh status            every serve and the auto-pull: pid, HTTP code, checkout HEAD; the hold's line, if any
-#   places.sh stop              stop every serve and the auto-pull (close-up only, docs/PAUSE.md)
+#   places.sh status            every serve and the auto-pull: pid, HTTP code, checkout HEAD; the dashboard's line; the
+#                               hold's line, if any
+#   places.sh stop              run a final `mcheck flush` and stop the dashboard, then stop every serve and the
+#                               auto-pull (close-up only, docs/PAUSE.md)
 #   places.sh hold <suite>... [--reason <text>] [--regen <tag>]
 #                               set the machine-wide hold (docs/BUILDER.md "Heavy runs" item 3), replacing any: each
 #                               name must match a suite as run_suites.py's --only matches; --regen is the tag
 #                               seoul_plan.py's full run needs in SEOUL_REGEN while the hold lasts
 #   places.sh hold --clear      end the hold
 #   places.sh hold              print the hold's line
+#   places.sh dash start|stop|status
+#                               the status dashboard (tools/dash/server.py, run from the main checkout): start it unless
+#                               its recorded pid lives or /state answers, then verify it answers 200; stop its recorded
+#                               pid; print its one line
 # The PORTS table is the one source for port, checkout and placeId. The hold file's path, keys and format are
 # studio/gates/hold.py's; its HOLD_FILE_ENV overrides the path here as in every tool that reads it.
 set -u
@@ -23,7 +29,7 @@ LOGS=/private/tmp/moonlight-director
 mkdir -p $LOGS
 SIZES=msizes  # the Source-size check, on PATH (tools/rs/README.md "msizes")
 SIZES_TSV=sizes  # its disk TSV in $LOGS: <this>-<port>-<short sha>.tsv
-USAGE_LINES=2,18  # the header's command lines, printed for an unknown command
+USAGE_LINES=2,24  # the header's command lines, printed for an unknown command
 
 # hold.py's HOLD_FILE, HOLD_FILE_ENV and KEY_* names
 HOLD_FILE_DEFAULT=/private/tmp/moonlight-hold.json
@@ -51,6 +57,22 @@ with os.fdopen(fd, "w", encoding="utf-8") as f:
 os.chmod(tmp, 0o644)
 os.replace(tmp, path)
 '
+
+# the status dashboard: tools/dash/server.py and its HOST and PORT; its pid and log in $LOGS; its flush command,
+# tools/dash/flush.py's MCHECK and FLUSH_ARGS. DASH_PORT, DASH_SERVER and DASH_MCHECK in the environment override the
+# port, the server file and the mcheck command, for a test.
+DASH_PORT=${DASH_PORT:-34900}
+DASH_SERVER=${DASH_SERVER:-$MAIN/tools/dash/server.py}
+DASH_MCHECK=${DASH_MCHECK:-mcheck}
+DASH_FLUSH=flush
+DASH_URL=http://127.0.0.1:$DASH_PORT/
+DASH_STATE=${DASH_URL}state
+DASH_PID=$LOGS/dash.pid
+DASH_LOG=$LOGS/dash.log
+DASH_CURL_S=2  # each /state curl's limit: the server runs `places.sh status`, which curls it
+DASH_UP_S=10   # how long start waits for /state to answer 200
+DASH_DOWN_S=5  # how long stop waits for the pid to exit after TERM
+DASH_USAGE="usage: places.sh dash start|stop|status"
 
 typeset -A DIR PLACE
 DIR=(34872 k-bbq-roblox 34873 k-bbq-roblox-testplace2 34874 k-bbq-roblox-testplace 34875 k-bbq-roblox-testplace3
@@ -127,8 +149,72 @@ status() {
   else
     echo "autopull: none"
   fi
+  dash_line
   [[ -f $HOLD ]] && ${HOLD_READER[@]}
   return 0
+}
+
+dash_code() { curl -s -o /dev/null --max-time $DASH_CURL_S -w '%{http_code}' $DASH_STATE }
+# the recorded pid is a live dashboard server: a pid file from an old session may name a reused pid
+dash_alive() { [[ -f $DASH_PID ]] && ps -p $(<$DASH_PID) -o command= 2>/dev/null | grep -qF ${DASH_SERVER:t} }
+
+dash_line() {  # the dashboard's one line
+  local c=$(dash_code)
+  if [[ $c == 200 ]]; then
+    echo "dash: up (pid $([[ -f $DASH_PID ]] && cat $DASH_PID || echo unrecorded), http $c)"
+  elif dash_alive; then
+    echo "dash: down (pid $(<$DASH_PID) running, http $c)"
+  elif [[ -f $DASH_PID ]]; then
+    echo "dash: down (pid $(<$DASH_PID) gone; last log line: $(tail -n 1 $DASH_LOG 2>/dev/null))"
+  else
+    echo "dash: down"
+  fi
+}
+
+dash_start() {  # never a second server: a live recorded pid is up or starting
+  [[ $(dash_code) == 200 ]] && { echo "dash: already up"; return 0 }
+  dash_alive && { echo "dash: starting (pid $(<$DASH_PID))"; return 0 }
+  ( cd $MAIN || exit 1; nohup python3 $DASH_SERVER --port $DASH_PORT > $DASH_LOG 2>&1 & echo $! > $DASH_PID )
+  local i
+  for i in {1..$DASH_UP_S}; do
+    [[ $(dash_code) == 200 ]] && { echo "dash: up, $DASH_URL (pid $(<$DASH_PID))"; return 0 }
+    dash_alive || break
+    sleep 1
+  done
+  echo "dash: NOT UP: /state did not answer 200 (pid $(<$DASH_PID)); see $DASH_LOG"
+  return 1
+}
+
+dash_stop() {  # TERM the recorded pid only, never by name or port
+  [[ -f $DASH_PID ]] || { echo "dash: not running (no pid file)"; return 0 }
+  local pid=$(<$DASH_PID) i
+  if dash_alive; then
+    kill $pid
+    for i in {1..$DASH_DOWN_S}; do kill -0 $pid 2>/dev/null || break; sleep 1; done
+    if kill -0 $pid 2>/dev/null; then echo "dash: pid $pid still running after TERM"; else echo "dash: stopped pid $pid"; fi
+  else
+    echo "dash: pid $pid not running"
+  fi
+  rm -f -- $DASH_PID
+}
+
+dash_flush() {  # one `mcheck flush` from the main checkout, as the server runs it, so the progress branch is current
+  command -v $DASH_MCHECK > /dev/null || { echo "flush: NOT RUN: $DASH_MCHECK is not on PATH"; return 0 }
+  local out rc
+  local -a lines
+  out=$(cd $MAIN && $DASH_MCHECK $DASH_FLUSH 2>&1)
+  rc=$?
+  lines=(${(f)out})
+  if (( rc )); then echo "flush: FAILED, exit $rc: ${lines[-1]-}"; else echo "flush: ${lines[-1]-ok}"; fi
+}
+
+dash() {
+  case ${1-} in
+    start) dash_start ;;
+    stop) dash_stop ;;
+    status) dash_line ;;
+    *) echo $DASH_USAGE; return 2 ;;
+  esac
 }
 
 hold() {  # set, clear or print the hold (the header's usage)
@@ -165,6 +251,8 @@ hold() {  # set, clear or print the hold (the header's usage)
 
 stop() {
   local f
+  dash_flush
+  dash_stop
   for f in $LOGS/rojo-*.pid(N) $LOGS/autopull.pid(N); do
     # kill only a live serve or auto-pull: a pid file from an old session may name a reused pid
     if ps -p $(<$f) -o command= 2>/dev/null | grep -qE 'rojo serve|git fetch -q origin main|autopull'; then
@@ -176,4 +264,4 @@ stop() {
 }
 
 cmd=${1-status}; shift 2>/dev/null
-case $cmd in serve|move|status|stop|hold) $cmd "$@";; *) sed -n ${USAGE_LINES}p $0;; esac
+case $cmd in serve|move|status|stop|hold|dash) $cmd "$@";; *) sed -n ${USAGE_LINES}p $0;; esac
