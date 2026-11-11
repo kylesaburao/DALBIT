@@ -70,14 +70,17 @@ local function pauseEnded<P>(core: Core<P>, now: number)
 	end
 end
 
--- The outgoing DJ's deck that is not on air locks once it is inaudible.
+-- The outgoing DJ's (or pair's) deck that is not on air locks once it is inaudible.
 local function lockIdleDeck<P>(core: Core<P>, now: number)
-	local owner, louder = core.idleOwner, core.louder
-	if owner == nil or louder == nil then
+	local louder = core.louder
+	if louder == nil then
 		return
 	end
 	local id = if louder == Deck.A then Deck.B else Deck.A
-	if core.state.decks[id].owner == owner and Core.levels(core, id, now).level <= MixConfig.Silence.Audible then
+	if
+		core.idleOwners[core.state.decks[id].owner] == true
+		and Core.levels(core, id, now).level <= MixConfig.Silence.Audible
+	then
 		core.nextDj[id] = true
 	end
 end

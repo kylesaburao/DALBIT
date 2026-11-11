@@ -88,7 +88,7 @@ export type Core<P> = {
 	stopTick: (() -> ())?,
 	fade: FadePlan?,
 	warnedHand: boolean,
-	idleOwner: number?, -- the outgoing DJ whose inaudible non-air deck locks (lockIdle)
+	idleOwners: { [number]: boolean }, -- the outgoing DJs (a pair: both) whose inaudible non-air deck locks (lockIdle)
 	nextDj: { [string]: boolean }, -- per deck: locked and reading NEXT DJ
 	capLocked: { [number]: boolean }, -- owners whose transport and loop-in are locked (capLock)
 }
