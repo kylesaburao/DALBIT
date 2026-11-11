@@ -1,9 +1,8 @@
 -- Offline tests for the MOON panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and
 -- 29): the pure module studio/player/client/MoonRules.luau (numbers, the decoding of State and Config in the profile
--- server's shapes, the tabs, SHOP's and OWNED's rows with STAFF use, the ALBUM's sets, STATS' lines, the disc's look,
--- the toast queue and the layout arithmetic, the panel's state and its transitions (MoonHudState), the names
--- (MoonNames, MoonRules' name tables), the use of the shop's dances and
--- emotes outside the panel (usable, playable; EmoteList.shop on the house catalogue) and Kit.MoonPanel as published.
+-- server's shapes, the tabs, GIFT TO's rows, SHOP's premium cards on Kit.Store (MoonShopRules), the ALBUM's sets,
+-- STATS' lines, the disc's look, the toast queue and the layout arithmetic, the panel's state and its transitions
+-- (MoonHudState), the names (MoonNames, MoonRules' name tables), the use of the shop's dances and emotes outside the panel (usable, playable; EmoteList.shop on the house catalogue) and Kit.MoonPanel as published.
 -- Plan.luau and Kit.luau are passed in as source text and loaded in a shim
 -- environment (as studio/player/tests/events.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/moon.luau studio/build/Plan.luau kit
@@ -13,6 +12,7 @@
 local MoonRules = require("../client/MoonRules")
 local MoonNames = require("../client/MoonNames")
 local MoonHudState = require("../client/MoonHudState")
+local MoonShopRules = require("../client/MoonShopRules")
 local HudLayout = require("../client/HudLayout")
 local Catalogue = require("../../build/Catalogue")
 local EmoteList = require("../EmoteList")
@@ -81,13 +81,6 @@ end
 local function truthy(v, what: string)
 	if not v then
 		error(what, 2)
-	end
-end
-
-local CLOSE = 1e-9 -- a float's rounding, for values worked through a scale and back
-local function near(actual: number, expected: number, what: string)
-	if math.abs(actual - expected) > CLOSE * math.max(1, math.abs(expected)) then
-		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
 	end
 end
 
@@ -235,99 +228,6 @@ test("tabs: EVENTS alone before any State, every tab after; the chosen one while
 	eq(MoonRules.tab("Gone", order, true, "Events"), "Shop", "an unknown tab")
 end)
 
--- ---------------------------------------------------------------- SHOP
-test("shop: by slot, priced items only, price chips, BUY and GIFT by the balance and what is owned", function()
-	local cat = assert(MoonRules.catalogue(SMALL))
-	local view = assert(MoonRules.state({ balance = 200, owned = { { id = "cup_a" } } }))
-	local rows = MoonRules.shop(cat, view, W)
-	local want = {
-		{ heading = "CUP" },
-		{ item = "cup_a", chip = "OWNED", owned = true, buy = false, gift = true },
-		{ item = "cup_b", chip = "M250", owned = false, buy = false, gift = false },
-		{ heading = "MOVE" },
-		{ item = "move_a", chip = "M300", owned = false, buy = false, gift = false },
-		{ heading = "TITLE" },
-		{ item = "title_reg", chip = "M150", owned = false, buy = true, gift = true },
-	}
-	eq(#rows, #want, "rows (the earned title not sold)")
-	for i, w in want do
-		for k, v in w do
-			eq(rows[i][k], v, "row " .. i .. "'s " .. k)
-		end
-	end
-	eq(rows[3].name, "CUP B", "a name")
-	for _, r in rows do
-		eq(r.equip or false, false, "no EQUIP in SHOP without STAFF")
-	end
-	-- STAFF: EQUIP on every sold item outside a played slot, lit on what's worn
-	local staff = MoonRules.shop(cat, assert(MoonRules.state({ staff = true, equipped = { { slot = "CUP", id = "cup_b" } } })), W)
-	eq(staff[2].equip, true, "cup_a usable by STAFF")
-	eq(staff[3].worn, true, "cup_b worn")
-	eq(staff[5].equip, false, "a MOVE is played, never equipped")
-	eq(staff[7].equip, true, "a bought title")
-	-- an item at exactly the balance can be bought
-	local exact = MoonRules.shop(cat, assert(MoonRules.state({ balance = 250 })), W)
-	eq(exact[3].buy, true, "250 at a balance of 250")
-	-- the house catalogue: a heading per slot that sells something and a row per item with a MOON price (the earned
-	-- titles, the premium items and the VIP set have none)
-	local sellingSlots, pricedItems = {}, 0
-	for _, item in Catalogue.List do
-		if item.price ~= nil then
-			pricedItems += 1
-			sellingSlots[item.slot] = true
-		end
-	end
-	local sellingCount = 0
-	for _ in sellingSlots do
-		sellingCount += 1
-	end
-	local house = MoonRules.shop(assert(MoonRules.catalogue(houseJson())), assert(MoonRules.state({})), W)
-	local headings, items = 0, 0
-	for _, r in house do
-		if r.heading then
-			headings += 1
-		else
-			items += 1
-			eq(r.buy, false, r.item .. " unaffordable at 0")
-		end
-	end
-	eq(headings, sellingCount, "a heading per selling slot")
-	eq(items, pricedItems, "the priced items")
-end)
-
--- ---------------------------------------------------------------- OWNED
-test("owned: by slot, EQUIP lit on what's worn, none in a played slot, a gift's ribbon, titles among them", function()
-	local cat = assert(MoonRules.catalogue(SMALL))
-	local view = assert(MoonRules.state({
-		owned = { { id = "cup_a" }, { id = "cup_b" }, { id = "move_a", from = "MINA" }, { id = "title_won" } },
-		equipped = { { slot = "CUP", id = "cup_b" } },
-	}))
-	local rows = MoonRules.owned(cat, view, W)
-	local want = {
-		{ heading = "CUP" },
-		{ item = "cup_a", worn = false, equip = true },
-		{ item = "cup_b", worn = true, equip = true },
-		{ heading = "MOVE" },
-		{ item = "move_a", worn = false, equip = false, from = "FROM MINA" },
-		{ heading = "TITLE" },
-		{ item = "title_won", worn = false, equip = true },
-	}
-	eq(#rows, #want, "rows")
-	for i, w in want do
-		for k, v in w do
-			eq(rows[i][k], v, "row " .. i .. "'s " .. k)
-		end
-	end
-	eq(rows[2].from, nil, "no ribbon on a bought item")
-	eq(#MoonRules.owned(cat, assert(MoonRules.state({})), W), 0, "nothing owned: no rows")
-	-- STAFF: every sold item usable, so all of SHOP's (and an earned title only once owned)
-	local staff = MoonRules.owned(cat, assert(MoonRules.state({ staff = true })), W)
-	eq(#staff, 3 + 4, "three slots and the four sold items")
-	for _, r in staff do
-		truthy(r.item ~= "title_won", "an earned title isn't sold")
-	end
-end)
-
 -- ---------------------------------------------------------------- ALBUM
 test("usable and playable: owned, or sold to STAFF; free slices always; nothing usable without a State", function()
 	local v = assert(MoonRules.state({ owned = { { id = "move_a" } } }))
@@ -379,35 +279,6 @@ test("shop dances and emotes: dances on their style's tab, emotes on their page,
 	eq(MoonRules.usable(nil, list[1].item, true), false, "dimmed without a State")
 end)
 
-test("scrollTo: the row's place on the canvas, clamped to it, whatever the HUD scale and the scroll", function()
-	-- the SHOP canvas as a frame under a UIScale reports it: a row `down` canvas units under the canvas's top, the
-	-- canvas `tall` and the window `window` canvas units, read at HUD scale s with the canvas scrolled `scrolled` screen
-	-- px and the panel's top at screen y `top`
-	local function reading(s: number, down: number, tall: number, window: number, scrolled: number, top: number)
-		local canvasTop = top - scrolled
-		return canvasTop + down * s, canvasTop, tall * s, window * s
-	end
-	for _, s in { 1, 0.7, 0.96, 1.4 } do
-		-- CanvasPosition in screen px (px 1)
-		local rowY, topY, canvasH, windowH = reading(s, 2236, 2820, 520, 0, 150)
-		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, 1), 2236 * s, "far down the list at scale " .. s)
-		rowY, topY, canvasH, windowH = reading(s, 988, 2820, 520, 300, 141)
-		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, 1), 988 * s, "from a scrolled canvas at scale " .. s)
-		rowY, topY, canvasH, windowH = reading(s, 24, 2820, 520, 0, 150)
-		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, 1), 24 * s, "near the top at scale " .. s)
-		rowY, topY, canvasH, windowH = reading(s, 2780, 2820, 520, 0, 150)
-		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, 1), (2820 - 520) * s, "the last row: the canvas's end")
-		-- CanvasPosition in canvas units (px the HUD scale)
-		rowY, topY, canvasH, windowH = reading(s, 2236, 2820, 520, 100, 150)
-		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, s), 2236, "in canvas units at scale " .. s)
-		rowY, topY, canvasH, windowH = reading(s, 2780, 2820, 520, 0, 150)
-		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, s), 2820 - 520, "clamped in canvas units")
-	end
-	eq(MoonRules.scrollTo(100, 100, 2000, 500, 1), 0, "the first row: no scroll")
-	eq(MoonRules.scrollTo(400, 100, 300, 500, 1), 0, "a canvas shorter than its window never scrolls")
-	eq(MoonRules.scrollTo(90, 100, 2000, 500, 1), 0, "never above the canvas's top")
-end)
-
 test("grid's row: three cells and two RowGaps, under the content by less than three Units", function()
 	for contentW = 300, 360 do
 		local w, _, row = MoonRules.grid(contentW, W)
@@ -441,15 +312,6 @@ test("toastX: the screen's middle; with a panel open, the strip left of it, neve
 	eq(MoonRules.toastX(1280, 200, 800, 0.7, W), (800 - 16 * 0.7) / 2, "the gap at the HUD scale")
 	eq(MoonRules.toastX(700, 300, 260, 1, W), 16 + 150, "a narrow strip: its left end at the margin")
 	eq(MoonRules.toastX(700, 300, 260, 0.7, W), 16 * 0.7 + 150, "the margin at the HUD scale")
-end)
-
-test("settled: two frames' readings alike", function()
-	local a = { at = 900, canvas = 2800, window = 500 }
-	eq(MoonRules.settled(nil, a), false, "the first frame")
-	eq(MoonRules.settled(a, { at = 900, canvas = 2800, window = 500 }), true, "alike")
-	eq(MoonRules.settled(a, { at = 944, canvas = 2800, window = 500 }), false, "the row moved")
-	eq(MoonRules.settled(a, { at = 900, canvas = 2844, window = 500 }), false, "the canvas grew")
-	eq(MoonRules.settled(a, { at = 900, canvas = 2800, window = 480 }), false, "the window shrank")
 end)
 
 test("pricedWidth: a name, RowGap and its price on one row, ChipPaddingX each side, up to Unit", function()
@@ -600,6 +462,7 @@ test("state: new is closed with nothing picked, no profile, PanelWidth wide at s
 	eq(s.pickedItem, nil, "no item")
 	eq(s.scrollItem, nil, "no scroll")
 	eq(s.giftFor, nil, "no gift picker")
+	eq(s.storeAt, nil, "no STORE section")
 	eq(s.panelW, 320, "the width given")
 	eq(s.hudScale, 1, "scale 1")
 	truthy(MoonHudState.new(320).flipped ~= s.flipped, "each its own flipped set")
@@ -636,6 +499,22 @@ test("state: a shop request picks and scrolls to its item; a tap toggles an item
 	eq(s.scrollItem, nil, "scroll dropped")
 	MoonHudState.pickItem(s, "b")
 	eq(s.pickedItem, nil, "untapped")
+end)
+
+test("state: GET MOON or VIEW PASS asks STORE at its section; a tab tap or closing drops it", function()
+	local s = MoonHudState.new(320)
+	s.view, s.shown, s.scrollItem = {} :: any, "Shop", "a"
+	MoonHudState.askStore(s, "Packs", "Store")
+	eq(s.chosen, "Store", "STORE")
+	eq(s.storeAt, "Packs", "at MOON PACKS")
+	eq(s.scrollItem, nil, "SHOP's scroll dropped")
+	s.shown = "Store"
+	eq(MoonHudState.chooseTab(s, "Shop", "Events"), true, "another tab")
+	eq(s.storeAt, nil, "the section dropped with a tab tap")
+	MoonHudState.askStore(s, "GiftPass", "Store")
+	eq(s.storeAt, "GiftPass", "at GIFT PASS")
+	MoonHudState.setOpen(s, false)
+	eq(s.storeAt, nil, "the section dropped on close")
 end)
 
 test("state: GIFT toggles its picker, a card flips each tap, closing drops the scroll", function()
@@ -693,95 +572,25 @@ test("track: labels in order, the shown tab selected, EVENTS alone enabled befor
 	eq(MoonRules.track(nil, {}, true, "Events", W).selected, nil, "no tabs: none selected")
 end)
 
--- a SHOP item as MoonRules.shop gives it, with `over` written over it
-local function shopItem(over: { [string]: any })
-	local r = { item = "cup_a", name = "CUP A", slot = "CUP", price = 150, robux = false, priceText = "M150", chip = "M150", owned = false, buy = true,
-		gift = true, equip = false, worn = false }
-	for k, v in over do
-		r[k] = v
-	end
-	return r
-end
 local ACT, LOOK = MoonRules.Act, MoonRules.Look
 
-test("opened: the price lit, FOR YOU with BUY, FOR SOMEONE HERE with GIFT; GIFT TO only while open", function()
-	local o = MoonRules.opened(shopItem({}), false, {}, W)
-	eq(o.title, "CUP A", "its name")
-	eq(o.price.text, "M150", "its price")
-	eq(o.price.look, LOOK.Lit, "the price lit")
-	eq(o.price.act, ACT.Close, "a tap on the price closes it")
-	eq(#o.lines, 2, "BUY and GIFT")
-	eq(o.lines[1].label, "FY", "FOR YOU")
-	eq(o.lines[1].action.act, ACT.Buy, "BUY")
-	eq(o.lines[1].action.look, LOOK.Rest, "BUY at rest")
-	eq(o.lines[2].label, "FS", "FOR SOMEONE HERE")
-	eq(o.lines[2].action.act, ACT.Gift, "GIFT")
-	eq(o.lines[2].action.look, LOOK.Rest, "GIFT at rest while closed")
-	eq(o.giftTo, nil, "no GIFT TO while closed")
-	local poor = MoonRules.opened(shopItem({ buy = false, gift = false }), true, {}, W)
-	eq(poor.lines[1].action.look, LOOK.Unavailable, "BUY unavailable")
-	eq(poor.lines[2].action.look, LOOK.Unavailable, "GIFT unavailable")
-	eq(poor.giftTo, nil, "no GIFT TO when it can't be given")
-	local owned = MoonRules.opened(shopItem({ owned = true, buy = false }), false, {}, W)
-	eq(owned.price.look, LOOK.Status, "OWNED as status in the price's place")
-	eq(owned.price.text, "OWNED", "OWNED")
-	eq(owned.lines[1].action.look, LOOK.Status, "OWNED as status beside FOR YOU")
-	eq(owned.lines[1].action.act, ACT.None, "OWNED does nothing")
-end)
-
-test("opened: GIFT lit with GIFT TO, each player with SEND to its id, NO ONE ELSE HERE alone; STAFF's EQUIP", function()
-	local o = MoonRules.opened(shopItem({}), true, { { id = 7, name = "Minji" }, { id = 9, name = "Haru" } }, W)
-	eq(o.lines[2].action.look, LOOK.Lit, "GIFT lit while open")
-	local to = assert(o.giftTo, "GIFT TO")
-	eq(to.heading, "TO", "its heading")
-	eq(to.empty, nil, "players to pick")
-	eq(#to.lines, 2, "a line each")
-	eq(to.lines[1].label, "Minji", "the name as typed")
-	eq(to.lines[1].typed, true, "a typed name")
-	eq(to.lines[1].action.act, ACT.Send, "SEND")
-	eq(to.lines[1].action.text, "S", "SEND's word")
-	eq(to.lines[1].action.target, 7, "to that player")
-	local alone = assert(MoonRules.opened(shopItem({}), true, {}, W).giftTo)
-	eq(#alone.lines, 0, "nobody to pick")
-	eq(alone.empty, "NONE", "NO ONE ELSE HERE")
-	local staff = MoonRules.opened(shopItem({ equip = true }), false, {}, W)
-	eq(#staff.lines, 3, "STAFF's row")
-	eq(staff.lines[3].label, "FT", "FOR STAFF")
-	eq(staff.lines[3].action.text, "E", "EQUIP")
-	eq(staff.lines[3].action.look, LOOK.Rest, "EQUIP at rest")
-	local worn = MoonRules.opened(shopItem({ equip = true, worn = true }), false, {}, W)
-	eq(worn.lines[3].action.text, "W", "WORN")
-	eq(worn.lines[3].action.look, LOOK.Lit, "WORN lit")
-end)
-
-test("opened: MOON BUY and SEND are MOON spends; a premium item's are Robux spends, its price on them", function()
-	local moon = MoonRules.opened(shopItem({}), true, { { id = 7, name = "Minji" } }, W)
-	eq(moon.lines[1].action.robux, nil, "MOON BUY")
-	eq(moon.lines[1].action.text, "B", "MOON BUY's word alone")
-	eq(assert(moon.giftTo).lines[1].action.robux, nil, "MOON SEND")
-	local premium = shopItem({ robux = true, price = 49, priceText = "R49", chip = "R49" })
-	local o = MoonRules.opened(premium, true, { { id = 7, name = "Minji" } }, W)
-	eq(o.lines[1].action.robux, true, "Robux BUY")
-	eq(o.lines[1].action.text, string.format(W.RobuxActionFormat, "B", "R49"), "BUY with its R$ price")
-	eq(o.lines[1].action.act, ACT.Buy, "still a BUY")
-	local send = assert(o.giftTo).lines[1].action
-	eq(send.robux, true, "Robux SEND")
+test("giftTo: each player with SEND to its id, a MOON spend or a Robux one at its price; NoPlayers alone", function()
+	local moon = MoonRules.giftTo({ { id = 7, name = "Minji" }, { id = 9, name = "Haru" } }, W)
+	eq(moon.heading, "TO", "the heading")
+	eq(#moon.lines, 2, "a line per player")
+	eq(moon.lines[1].label, "Minji", "the player's name")
+	eq(moon.lines[1].typed, true, "typed in its own case")
+	eq(moon.lines[1].action.act, ACT.Send, "SEND")
+	eq(moon.lines[1].action.look, LOOK.Rest, "at rest")
+	eq(moon.lines[2].action.target, 9, "to that player")
+	eq(moon.lines[1].action.robux, nil, "a MOON SEND")
+	eq(moon.empty, nil, "players: no NoPlayers")
+	local send = MoonRules.giftTo({ { id = 7, name = "Minji" } }, W, "R49").lines[1].action
+	eq(send.robux, true, "a Robux SEND")
 	eq(send.text, string.format(W.RobuxActionFormat, "S", "R49"), "SEND with its R$ price")
-	eq(send.target, 7, "to that player")
-end)
-
-test("ownedAction: WORN lit on what's worn, EQUIP otherwise, none in a played slot", function()
-	local base = { item = "cup_a", name = "CUP A", slot = "CUP", worn = false, equip = true, from = nil }
-	local equip = assert(MoonRules.ownedAction(base, W))
-	eq(equip.text, "E", "EQUIP")
-	eq(equip.look, LOOK.Rest, "at rest")
-	eq(equip.act, ACT.Equip, "a tap equips")
-	base.worn = true
-	local worn = assert(MoonRules.ownedAction(base, W))
-	eq(worn.text, "W", "WORN")
-	eq(worn.look, LOOK.Lit, "lit")
-	base.equip = false
-	eq(MoonRules.ownedAction(base, W), nil, "none in a played slot")
+	local alone = MoonRules.giftTo({}, W)
+	eq(#alone.lines, 0, "nobody: no lines")
+	eq(alone.empty, "NONE", "NoPlayers alone")
 end)
 
 test("disc: lit while open; still with reduce motion or open; pulse while something is new; else breathe", function()
@@ -902,11 +711,7 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 		truthy(M["Stat_" .. name], "a yes-or-no stat is a stat: " .. name)
 	end
 	eq(MoonRules.header(assert(MoonRules.state({ balance = 1240 })), M).label, M.ButtonText, "Kit's header label")
-	local o = MoonRules.opened(shopItem({ equip = true }), true, {}, M)
-	for _, l in o.lines do
-		truthy(type(l.label) == "string" and type(l.action.text) == "string", "Kit's words for an opened line")
-	end
-	truthy(type(assert(o.giftTo).empty) == "string", "Kit's NO ONE ELSE HERE")
+	truthy(type(MoonRules.giftTo({}, M).empty) == "string", "Kit's NO ONE ELSE HERE")
 	eq(MoonRules.price(300, M), "MOON 300", "Kit's price chip")
 	eq(MoonRules.welcomeUntil(0, M), Kit.Profile.Client.PulseBreaths * Kit.Events.PulsePeriod, "Kit's welcome")
 	eq(MoonRules.bannerUntil(0, M), Kit.Atmosphere.Banner.Hold + Kit.Atmosphere.Banner.Fade, "Kit's banner")
@@ -928,18 +733,41 @@ test("Kit: the STORE tab and SHOP's premium rows on Kit.Store as it stands (a pr
 	end
 	local store = MoonStoreRules.shopStore(Kit.Store, Catalogue.Sale)
 	local cat = assert(MoonRules.catalogue(houseJson()))
-	local premium = 0
-	for _, r in MoonRules.shop(cat, v, M, store) do
-		if r.robux == true then
-			premium += 1
-			eq(r.priceText, MoonRules.robux(r.price, M), "a premium item's chip")
+	local premium, priced, sections = 0, 0, 0
+	for _, section in MoonShopRules.shop(cat, v, M, store, function()
+		return false
+	end) do
+		sections += 1
+		for _, card in section.cards do
+			if card.robux then
+				premium += 1
+				eq(card.priceText, MoonRules.robux(assert(card.price, "a premium price"), M), "a premium item's chip")
+			else
+				priced += 1
+			end
 		end
 	end
 	local want = 0
 	for _ in Kit.Store.Items do
 		want += 1
 	end
-	eq(premium, want, "every Kit.Store item is a premium row in SHOP")
+	eq(premium, want, "every Kit.Store item is a premium card in SHOP")
+	-- the house catalogue: a section per slot that sells something, a card per item with a MOON price (the earned
+	-- titles, the premium items and the VIP set have none)
+	local sellingSlots, pricedItems, sellingCount = {}, 0, 0
+	for _, item in Catalogue.List do
+		if item.price ~= nil or (store.items[item.id] ~= nil and item.sale == store.sale.Robux) then
+			sellingSlots[item.slot] = true
+		end
+		if item.price ~= nil then
+			pricedItems += 1
+		end
+	end
+	for _ in sellingSlots do
+		sellingCount += 1
+	end
+	eq(priced, pricedItems, "a card per item with a MOON price")
+	eq(sections, sellingCount, "a section per selling slot")
 end)
 
 -- docs/ops/ui-loop.md's worst case: no real string is cut short. STORE's row actions' column (MoonRules.spendWidth at

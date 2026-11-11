@@ -5,14 +5,16 @@
 -- the preview on top (MoonPreview: the item turning, its ON ME / ON SHOW track, NEW, DRAG TO TURN), the item's name with
 -- its slot or gift tag, its line, an edge line, the price row, the action rows and GIFT TO. Sizes are px at
 -- ReferenceHeight under the panel's UIScale; every word a Kit.MoonPanel word on a MoonType tier through MoonLook.text.
---   MoonPane.new(look, draw, preview?) -> Pane   the panel's pane (MoonHud makes it; draw: the panel's MoonLook.Draw;
---       preview: the panel's MoonPreview, else the pane makes one on the panel's ScreenGui at its first show)
---   MoonPane.of(draw) -> Pane   the pane made for this draw, made now when there is none (the tabs reach the pane this way
---       until the panel's draw carries it as draw.pane)
+--   MoonPane.new(look, draw, preview?) -> Pane   the panel's pane (MoonHud makes it with the panel's MoonPreview and
+--       hands both on as draw.pane and draw.preview; draw: the panel's MoonLook.Draw; preview nil: the pane makes one on
+--       the panel's ScreenGui at its first show, and destroys it with itself)
+--   MoonPane.of(draw) -> Pane   the pane made for this draw (MoonHud's), made now when there is none (a test's draw)
 --   pane.show(item, into)       the item (MoonPaneRules.PaneItem) drawn into `into` (the pane's lane, or the compact
 --                               item view), filling it; the same item again keeps its preview and its state
 --   pane.detach()               the pane taken out of its frame, kept (a tab's MoonLook.beforeClear calls it)
 --   pane.clear()                no item: the state dropped, the preview and the drawing destroyed
+--   pane.back() -> boolean      B while the pane shows in its tab (MoonPaneRules.back): true when it stepped back (a
+--                               confirm cancelled, GIFT TO closed), false when there was nothing to step back from
 --   pane.state() -> MoonPaneRules.Machine
 --   pane.preview(gui?) -> MoonPreview.Preview?   the panel's preview (the grids mount their cards through it), made on
 --                               `gui`'s ScreenGui when there is none yet
@@ -451,6 +453,16 @@ local function newPane(look: MoonLook.Look, draw: MoonLook.Draw, given: MoonPrev
 
 	function pane.state(): MoonPaneRules.Machine
 		return m
+	end
+
+	function pane.back(): boolean
+		local d = drawn
+		if d == nil or d.root.Parent == nil or item == nil or not MoonPaneRules.back(m, os.clock()) then
+			return false
+		end
+		redraw()
+		schedule()
+		return true
 	end
 
 	function pane.preview(gui: Instance?): MoonPreview.Preview?

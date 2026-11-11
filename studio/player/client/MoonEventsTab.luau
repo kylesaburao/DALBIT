@@ -6,8 +6,8 @@
 -- Kit.Events words (EventsRules): the three groups side by side, a divider between them (MoonContentView, brief 61 S6;
 -- the Tabs board and PhoneEvents), each heading with its state Secondary over its fact rows. The tab is content-sized
 -- (the "Content" sizing MoonHud registers it with). Built once into its tab box and updated in place.
---   MoonEventsTab.new(b, look, E, sync, rainLevel, venues, V?) -> Events
---       b the tab's box, look MoonLook's, V Kit.MoonPanel by name (Kit.MoonPanel when none), E Kit.Events read by name
+--   MoonEventsTab.new(b, look, E, sync, rainLevel, venues, V) -> Events
+--       b the tab's box, look MoonLook's, V Kit.MoonPanel by name, E Kit.Events read by name
 --       (its words, formats and cadence), sync
 --       ReplicatedStorage.SkySync (the event's state through ReplicatedStorage.DalbitSky.SkyEvent; the night count and
 --       its dark, SkyNames.Attr's NightCount and NightDark), rainLevel DalbitSky's RainLevel (the weather from SkySync
@@ -27,7 +27,6 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Kit = require("../DalbitShared/Kit")
 local SkyEvent = require("../DalbitSky/SkyEvent")
 local SkyNames = require("../DalbitSky/SkyNames")
 local EventsRules = require("./EventsRules")
@@ -93,10 +92,10 @@ function MoonEventsTab.new(
 	sync: Instance,
 	rainLevel: (Instance, number) -> number,
 	venues: MoonVenueEvents.Venues,
-	V: MoonContentView.Panel?
+	V: MoonContentView.Panel
 ): Events
 	local src = sources(E, sync, rainLevel, venues)
-	local content = MoonContentView.new(b, look, if V ~= nil then V else Kit.MoonPanel)
+	local content = MoonContentView.new(b, look, V)
 	-- EVENT: the state on the heading; STARTED BY over ENDS, both only while on; a venue's row only while its event is on
 	local first = src.status()
 	local whileOn = EventsRules.status(true, true, E) -- the rows' words while off, hidden until an event is on

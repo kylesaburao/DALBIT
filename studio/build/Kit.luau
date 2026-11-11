@@ -13004,7 +13004,7 @@ Kit.MoonPanel = {
 	AlbumColumns = 6,               -- cards across a section of the grid (the wide panel's grid lane and a phone's panel)
 	AlbumStars = "STARS",           -- the heading over the solo stars' cards, beside its SetFormat count
 	Flip = "FLIP",                  -- the pane's button that turns the shown card to its back and again to its front
-	Back = "BACK",                  -- a phone's large card: back to the grid
+	Back = "BACK",                  -- a phone's large card or item view: back to its grid
 	CardAspect = 4 / 3,             -- a card's height over its width: a portrait photocard
 	-- STATS' and EVENTS' label-and-value rows (a heading row is LabelHeight): the spec's fact row, a little taller than
 	-- its one line of LabelTextSize so a long group of them reads as a list
@@ -13246,7 +13246,6 @@ do
 	V.LeavesFormat = "%s MOON LEAVES %s"
 	V.UsernameFormat = "@%s"
 	V.Cancel = "CANCEL"
-	V.Back = "BACK"
 	-- waiting for the server (P) or Roblox's prompt (C)
 	V.Buying = "BUYING"
 	V.PendingLine = "WAITING FOR THE SERVER; NOTHING IS SPENT YET"

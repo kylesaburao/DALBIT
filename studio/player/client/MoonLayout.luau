@@ -32,13 +32,12 @@
 --   MoonLayout.Sizing.<z>                     Full, Pane, Content: how a tab sizes the panel (MoonTabs.register)
 --   MoonLayout.tabSize(sizing, content, headerW, room, V) -> (w, h)   the wide panel's size in reference px for a tab
 --                                             of that sizing: Full the room's width and height; Pane the room's width
---                                             and the content's height; Content the widest of HeaderMinWidth, the
---                                             header's own width (headerW: MOON, the figure and the tab track) and the
---                                             content's, by the content's height; never past the room (`room`: the
---                                             panel's width and full height; `content`: the tab's measured size)
---   MoonLayout.contentColumns(groups, V) -> { px }   each group's width in a content-sized tab: its longest label,
---                                             LabelValueGap, its longest value (each group { labels, values } of
---                                             measured widths)
+--                                             and the content's height; Content MoonContentRules.panelWidth's (the
+--                                             widest of HeaderMinWidth, the header's own width (headerW: MOON, the
+--                                             figure and the tab track) and the content's), by the content's height;
+--                                             never past the room (`room`: the panel's width and full height;
+--                                             `content`: the tab's measured size). A content tab's columns are
+--                                             MoonContentRules'
 --   MoonLayout.figure(n, T) -> words          the balance's figure: grouped ("9,999,999"), or from FigureCompactFrom
 --                                             in millions by FigureCompactFormat ("10.0M")
 --   MoonLayout.toastSlot(screenW, toast, open, topInset, s, D) -> (x, y)   the points toast's top centre in the
@@ -49,6 +48,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonLayout. Mirror of studio/player/client/MoonLayout.luau in the
 -- project folder.
 local EdgeSlot = require("./EdgeSlot")
+local MoonContentRules = require("./MoonContentRules")
 local MoonRules = require("./MoonRules")
 local SettingsRules = require("./SettingsRules")
 
@@ -75,6 +75,7 @@ export type Panel = {
 	ColumnGap: number,
 	HeaderMinWidth: number,
 	LabelValueGap: number,
+	ContentGroupGap: number,
 }
 
 export type Mode = "Wide" | "Compact"
@@ -87,8 +88,6 @@ export type DiscColumn = { left: number, gap: number }
 export type Sizing = "Full" | "Pane" | "Content"
 -- a size in px (reference px for the panel and its content, device px for the toast)
 export type Size = { width: number, height: number }
--- a content-sized tab's group: its labels' and values' measured widths
-export type Group = { labels: { number }, values: { number } }
 -- Kit.MoonPanel's figure words, as far as MoonLayout.figure reads them
 export type FigureWords = {
 	Thousands: string,
@@ -193,15 +192,9 @@ function MoonLayout.tabSize(sizing: Sizing, content: Size, headerW: number, room
 	if sizing == SIZING.Pane then
 		return room.width, h
 	end
-	return math.min(room.width, math.max(V.HeaderMinWidth, headerW, content.width)), h
-end
-
-function MoonLayout.contentColumns(groups: { Group }, V: Panel): { number }
-	local out: { number } = {}
-	for i, g in groups do
-		out[i] = math.max(0, table.unpack(g.labels)) + V.LabelValueGap + math.max(0, table.unpack(g.values))
-	end
-	return out
+	-- the header's width past HeaderMinWidth is the figure's extra width MoonContentRules.panelWidth allows for
+	local figureExtra = math.max(0, headerW - V.HeaderMinWidth)
+	return math.min(room.width, MoonContentRules.panelWidth(content.width, figureExtra, V)), h
 end
 
 function MoonLayout.figure(n: number, T: FigureWords): string

@@ -1,13 +1,13 @@
 --!strict
 -- The MOON panel's input while it is open (brief 61; the Focus board's tab track, LB/RB and B rows; note n1
--- "Inputs"): a gamepad's LB and RB step to the previous and next tab and B closes the panel, bound through
+-- "Inputs"): a gamepad's LB and RB step to the previous and next tab and B steps back or closes, bound through
 -- ContextActionService one step over Roblox's High priority and sunk, only while the panel is open; the touch controls
 -- (the thumbstick and jump) are hidden while it is open and given back as they were on close; after a tab switch the
 -- gamepad's selection lands on the tab's first focus (MoonLook.Draw's focus.first). On a desktop the panel's plate
 -- sinks clicks (MoonPanel), never keys.
 --   MoonInput.new(opts) -> Input   opts: keys { back, next, close } (Kit.MoonPanel's TabBackKey, TabNextKey, CloseKey:
 --                                  Enum.KeyCode names), step(by) (by -1 or 1: the tab before or after the shown one),
---                                  close() (the panel closed)
+--                                  close() (B: the caller steps back in the shown tab, or closes the panel)
 --   input.setOpen(on)              binds or unbinds the keys, hides or gives back the touch controls
 --   input.focus(first, fromPad)    the gamepad's selection to `first` after a tab switch, when the switch came from the
 --                                  pad or the selection is already in a GUI; nothing for a nil `first`

@@ -12,6 +12,9 @@
 --   MoonPaneRules.press(m, act, item, ctx, target?) -> Effect?   a press on the pane's button `act` (Act): the phase
 --       moves and the request or STORE hand-off to make is returned (nil: none). CONFIRM is ignored until
 --       ConfirmGuardSeconds after it appeared; a press the phase has no button for is ignored
+--   MoonPaneRules.back(m, now) -> boolean       B in the pane (the Focus board: B is CANCEL): a confirm steps back as
+--       CANCEL does (A to Browse, G to GIFT TO), an open GIFT TO closes as GIFT does; false when the phase has no step
+--       back, so B closes the panel
 --   MoonPaneRules.answer(m, payload, item, ctx) -> boolean   a Result payload (ProfileResult's shape, already checked by
 --       ProfileResult.valid): applied when it answers this item's request in flight; true when the phase changed
 --   MoonPaneRules.tick(m, item, ctx) -> boolean  the clock's checks at ctx.now: a request unanswered after
@@ -247,6 +250,7 @@ export type View = {
 export type Pane = {
 	show: (item: PaneItem, into: Frame) -> (),
 	state: () -> Machine,
+	back: () -> boolean,
 	clear: () -> (),
 }
 
@@ -384,6 +388,24 @@ local function equip(m: Machine, item: PaneItem): Effect?
 	}
 end
 
+-- a step back from the phase: a confirm as CANCEL takes it (A to Browse, G to the list), the GIFT TO list closed as
+-- GIFT closes it; false when the phase has none
+local function stepBack(m: Machine, now: number): boolean
+	local phase = m.phase
+	if phase == Phase.Confirm then
+		enter(m, Phase.Browse, now)
+	elseif phase == Phase.GiftConfirm then
+		enter(m, Phase.GiftList, now)
+		m.recipient = nil
+	elseif phase == Phase.GiftList then
+		enter(m, Phase.Browse, now)
+		m.asking, m.targets = false, nil
+	else
+		return false
+	end
+	return true
+end
+
 -- the presses each phase takes: Act -> what it does
 local function pressIn(m: Machine, act: Act, item: PaneItem, ctx: Ctx, target: number?): Effect?
 	local phase = m.phase
@@ -396,8 +418,7 @@ local function pressIn(m: Machine, act: Act, item: PaneItem, ctx: Ctx, target: n
 	elseif act == Act.Buy and (phase == Phase.Browse or phase == Phase.GiftList or phase == Phase.Bought) then
 		return buy(m, item, ctx)
 	elseif act == Act.Gift and phase == Phase.GiftList then
-		enter(m, Phase.Browse, ctx.now)
-		m.asking, m.targets = false, nil
+		stepBack(m, ctx.now)
 		return nil
 	elseif act == Act.Gift and (phase == Phase.Browse or phase == Phase.Bought or phase == Phase.Sent) then
 		return if item.giftable then openList(m, item, ctx) else nil
@@ -405,11 +426,8 @@ local function pressIn(m: Machine, act: Act, item: PaneItem, ctx: Ctx, target: n
 		return pick(m, target, ctx)
 	elseif act == Act.Confirm and (phase == Phase.Confirm or phase == Phase.GiftConfirm) then
 		return confirm(m, item, ctx)
-	elseif act == Act.Cancel and phase == Phase.Confirm then
-		enter(m, Phase.Browse, ctx.now)
-	elseif act == Act.Cancel and phase == Phase.GiftConfirm then
-		enter(m, Phase.GiftList, ctx.now)
-		m.recipient = nil
+	elseif act == Act.Cancel and (phase == Phase.Confirm or phase == Phase.GiftConfirm) then
+		stepBack(m, ctx.now)
 	elseif act == Act.PickAgain and phase == Phase.Left then
 		return openList(m, item, ctx)
 	elseif act == Act.TryAgain and phase == Phase.Failed then
@@ -420,6 +438,10 @@ local function pressIn(m: Machine, act: Act, item: PaneItem, ctx: Ctx, target: n
 		return buy(m, item, ctx)
 	end
 	return nil
+end
+
+function MoonPaneRules.back(m: Machine, now: number): boolean
+	return stepBack(m, now)
 end
 
 function MoonPaneRules.press(m: Machine, act: Act, item: PaneItem, ctx: Ctx, target: number?): Effect?

@@ -66,19 +66,8 @@ type Tokens = MoonPreviewRules.Tokens
 type Vec = MoonPreviewRules.Vec
 type Box = MoonPreviewRules.Box
 
-export type Handle = {
-	setView: (view: View) -> (),
-	live: (on: boolean) -> (),
-	turnBy: (degrees: number) -> (),
-	filter: (id: string?) -> (),
-	destroy: () -> (),
-}
-export type Preview = {
-	mount: (frame: GuiObject, spec: Spec, role: Role) -> Handle,
-	setMode: (mode: MoonLayout.Mode) -> (),
-	liveCount: () -> number,
-	destroy: () -> (),
-}
+export type Handle = MoonPreviewRules.Handle
+export type Preview = MoonPreviewRules.Preview
 
 local KIND, VIEW, ROLE, SOURCE =
 	MoonPreviewRules.Kind, MoonPreviewRules.View, MoonPreviewRules.Role, MoonPreviewRules.Source

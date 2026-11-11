@@ -9,6 +9,9 @@
 --   TopStack      the top-centre HUD rows, hidden while the panel is open (the staff's banner hides itself by the
 --                 open edge panel's attribute)
 --   MoonLook      the drawing kit the panel and its tabs are made of, with the seam to the spec's shared components
+--   MoonPane, MoonPreview   the panel's one item pane (SHOP, OWNED and STORE show their picked item in it) and its one
+--                 item preview with the live budget, made here and handed to the tabs as draw.pane and draw.preview;
+--                 the pane's GET MOON and VIEW PASS show STORE at the section asked for (MoonHudState.askStore)
 --   MoonShopTab, MoonStoreTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
 --                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab), each registered with MoonTabs (the registry any client
 --                 module adds a tab through: GOALS is the goals' own) with its sizing: SHOP, STORE and OWNED Full,
@@ -23,8 +26,10 @@
 -- the panel is open (MoonRing).
 -- The panel. The disc toggles it (an edge disc's panel has no close key), and it is one of the edge panels of which one
 -- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tap on the tab track, or a gamepad's LB or
--- RB, shows its tab (the profile tabs unavailable until a State arrives; EVENTS always); B closes the panel. The profile tabs are drawn anew from the state on
--- each change (render); the EVENTS tab updates in place. ALBUM is one MoonAlbumTab for the panel's life, hidden (its
+-- RB, shows its tab (the profile tabs unavailable until a State arrives; EVENTS always); B steps back in the shown tab
+-- (draw.back: a confirm cancelled, GIFT TO closed, a compact item back to its grid) and else closes the panel. The
+-- profile tabs are drawn anew from the state on each change (render); the EVENTS tab updates in place. ALBUM is one
+-- MoonAlbumTab for the panel's life, hidden (its
 -- living cards still and out of view) whenever the panel closes or another tab shows, destroyed with the HUD's GUI. A
 -- tap on a dimmed dance or emote (ProfileState.openShop, from the DANCE panel or the emote wheel) opens the panel on
 -- SHOP (Kit.MoonPanel.ShopTab) with that item tapped and scrolled to (MoonScroll); a tap on another item, a tab or the
@@ -88,7 +93,10 @@ local MoonInput = require("./MoonInput")
 local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonOwnedTab = require("./MoonOwnedTab")
+local MoonPane = require("./MoonPane")
+local MoonPaneRules = require("./MoonPaneRules")
 local MoonPanel = require("./MoonPanel")
+local MoonPreview = require("./MoonPreview")
 local MoonRequests = require("./MoonRequests")
 local MoonRing = require("./MoonRing")
 local MoonVenueEvents = require("./MoonVenueEvents")
@@ -160,23 +168,27 @@ local input: MoonInput.Input
 local edge: EdgeSlot.Panel
 local panel: MoonPanel.Panel
 -- a tab the track or LB/RB chose: it is shown from the top, laid out for its sizing, and the gamepad lands on its focus
-local function showTab(name: string, fromPad: boolean)
-	if not MoonHudState.chooseTab(state, name, ALWAYS) then
-		render() -- the track shows the tab shown again
-		return
-	end
+-- the tab just chosen, shown from the top and laid out for its sizing; the gamepad lands on its focus
+local function showChosen(fromPad: boolean)
 	panel.body.CanvasPosition = Vector2.zero
 	render()
 	placeAll()
 	local focus = draw.focus
 	input.focus(if focus ~= nil then focus.first else nil, fromPad)
 end
+local function showTab(name: string, fromPad: boolean)
+	if not MoonHudState.chooseTab(state, name, ALWAYS) then
+		render() -- the track shows the tab shown again
+		return
+	end
+	showChosen(fromPad)
+end
 panel = MoonPanel.new(V, D, look, TABS, MoonTabs.names(TABS), function(name: string)
 	showTab(name, false)
 end)
 local requests = MoonRequests.new(V.RequestGap)
 local venueEvents = MoonVenueEvents.new(Kit.ShowCrowd)
-local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel, venueEvents)
+local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel, venueEvents, V)
 local album = MoonAlbumTab.new(look, player)
 MoonTabs.register(TAB.Album, album.render, { sizing = SIZING.Pane })
 MoonTabs.register(TAB.Events, function()
@@ -226,7 +238,7 @@ function render()
 		return
 	end
 	local renderer = MoonTabs.get(shown)
-	draw.mode, draw.p, draw.focus = state.mode, state.p, { first = nil }
+	draw.mode, draw.p, draw.focus, draw.back = state.mode, state.p, { first = nil }, nil
 	if shown == ALWAYS then
 		if renderer ~= nil then
 			renderer(panel.tabBoxes[shown], draw)
@@ -255,6 +267,11 @@ draw = {
 	type = MoonType,
 	focus = { first = nil },
 }
+-- the panel's one item preview and item pane (MoonPane.of(draw) is this pane for every tab that draws with draw)
+local preview = MoonPreview.new(panel.gui, look, V)
+preview.setMode(state.mode)
+local pane = MoonPane.new(look, draw, preview)
+draw.pane, draw.preview = pane, preview
 
 -- the panel's track follows the registrations: once now (what ALBUM and EVENTS added), then on each later one
 panel.setTabs(MoonTabs.names(TABS))
@@ -275,6 +292,7 @@ function placeAll()
 		toast.place()
 	end
 	if state.mode ~= mode then
+		preview.setMode(state.mode) -- the live budget for the mode
 		render() -- the tab drawn for the other mode, the figure at its size
 	end
 end
@@ -326,9 +344,18 @@ input = MoonInput.new({
 		end
 	end,
 	close = function()
+		local back = draw.back
+		if back ~= nil and back() then
+			return -- the shown tab stepped back
+		end
 		edge.close() -- the panel's edge, made below before any key can reach this
 	end,
 })
+-- GET MOON and VIEW PASS in the pane: STORE at the section asked for (state.storeAt, which the STORE tab shows)
+pane.setStore(function(at: MoonPaneRules.Store)
+	MoonHudState.askStore(state, at, TAB.Store)
+	showChosen(false)
+end)
 -- shows or hides the panel and lights the disc (EdgeSlot.panel calls it on each change of its state); while it is open
 -- its glass follows the daylight, its keys are bound and the top-centre rows hide
 local function showPanel(on: boolean)
@@ -510,6 +537,8 @@ panel.gui.Destroying:Once(function()
 	eventsTab.setShown(false)
 	album.destroy()
 	flashNotice.destroy()
+	pane.destroy()
+	preview.destroy()
 	glass.destroy()
 	input.destroy()
 	TopStack.hide(false)

@@ -41,7 +41,8 @@
 --       spread and its transparency, stacked so the middle shows PreviewGlowAlpha
 --   MoonPreviewRules.lift(r, g, b, V) -> (r, g, b)   a lit colour (0..1 channels) PreviewGlowColorBoost toward white
 -- Values: V is Kit.MoonPanel's preview tokens (Tokens). Types: Kind, View, Role, Source, Item, Kinds, Spec, Change,
--- Arbiter, Camera, CardLayout, Vec, Box, Layer, Tokens.
+-- Arbiter, Camera, CardLayout, Vec, Box, Layer, Tokens; and Preview and Handle, MoonPreview's handles, typed here so
+-- MoonLook's Draw can name them without a require cycle (MoonPreview requires MoonLook).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPreviewRules. Mirror of studio/player/client/MoonPreviewRules.luau
 -- in the project folder.
 local MoonLayout = require("./MoonLayout")
@@ -116,6 +117,20 @@ export type Spec = {
 	icon: number?,
 }
 export type Change = { id: string, live: boolean }
+-- MoonPreview's handles (its header is their contract)
+export type Handle = {
+	setView: (view: View) -> (),
+	live: (on: boolean) -> (),
+	turnBy: (degrees: number) -> (),
+	filter: (id: string?) -> (),
+	destroy: () -> (),
+}
+export type Preview = {
+	mount: (frame: GuiObject, spec: Spec, role: Role) -> Handle,
+	setMode: (mode: MoonLayout.Mode) -> (),
+	liveCount: () -> number,
+	destroy: () -> (),
+}
 export type Arbiter = {
 	want: (id: string, role: Role, on: boolean) -> { Change },
 	drop: (id: string) -> { Change },

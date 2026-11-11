@@ -9,6 +9,8 @@
 --   pane; a slot in the index scrolls the grid to its heading.
 --   Compact (phone and tablet): the slot words in a horizontal track over the grid of tiles (MoonCard.tile, two across);
 --   a tap opens the item full width under BACK (TERTIARY), its preview on top (the pane); BACK returns to the grid.
+--   B (draw.back) steps back in the pane first (MoonPane.back: a confirm cancelled, GIFT TO closed), then from a compact
+--   open item to the grid; with neither, B closes the panel.
 --   The tab opens on the picked item's slot, else the slot last shown (remembered between opens, metric 12), else the
 --   first; a shop request (state.scrollItem: a dimmed dance or emote, a ShopPrompt) opens on its item, scrolled to its
 --   row, and ends there. The gamepad's first body control (draw.focus.first) is the shown slot's first card.
@@ -354,13 +356,20 @@ local function compactView(l: Lanes, b: Frame, root: Frame, slot: number?)
 	look.list(root, draw.D.RowGap)
 	local open = cardOf(l, l.memo.open[l.place])
 	if open ~= nil then
+		local function toGrid()
+			l.memo.open[l.place] = nil
+			draw.render()
+		end
+		draw.back = function(): boolean
+			if not l.pane.back() then
+				toGrid()
+			end
+			return true
+		end
 		local back = HudChips.chip(nil, {
 			text = draw.V.Back,
 			role = HudNames.ButtonRole.Tertiary,
-			onActivated = function()
-				l.memo.open[l.place] = nil
-				draw.render()
-			end,
+			onActivated = toGrid,
 		})
 		look.place(back.root, root)
 		local holder = clearFrame()
@@ -401,6 +410,7 @@ function MoonShopTab.lanes(b: Frame, draw: Draw, list: { Section }, place: MoonS
 		gridHeights = {},
 		lane = {},
 	}
+	draw.back = pane.back
 	local root = clearFrame()
 	root.Size = UDim2.new(UDim.new(1, 0), laneHeight(b, draw))
 	draw.look.place(root, b)

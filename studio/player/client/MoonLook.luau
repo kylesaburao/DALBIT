@@ -55,8 +55,12 @@
 --   MoonLook.Draw (a type)       what a tab's module draws with: the Look, the panel's state (MoonHudState), Kit.MoonPanel
 --                                and Kit.Display by name, send (MoonRequests) and render (the shown tab drawn anew); and,
 --                                once the wide panel's frame sets them (each optional until then): mode
---                                (MoonLayout.Mode), p (the panel's scale), type (MoonType) and focus ({ first }: the
---                                GuiObject the tab wants focused after a tab switch)
+--                                (MoonLayout.Mode), p (the panel's scale), type (MoonType), focus ({ first }: the
+--                                GuiObject the tab wants focused after a tab switch), pane (the panel's item pane,
+--                                MoonPaneRules.Pane: SHOP, OWNED and STORE show their item in it), preview (the panel's
+--                                MoonPreview, MoonPreviewRules.Preview) and back (the shown tab's step back for B: true
+--                                when it stepped back, so B closes the panel only when it returns false or is nil; MoonHud
+--                                drops it before each draw, and the tab sets it)
 -- Text roles and chip states are HudText's role and ring-role names.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonLook. Mirror of studio/player/client/MoonLook.luau in the project
 -- folder.
@@ -68,6 +72,8 @@ local HudText = require("./HudText")
 local HudTracks = require("./HudTracks")
 local MoonHudState = require("./MoonHudState")
 local MoonLayout = require("./MoonLayout")
+local MoonPaneRules = require("./MoonPaneRules")
+local MoonPreviewRules = require("./MoonPreviewRules")
 local MoonRules = require("./MoonRules")
 local MoonType = require("./MoonType")
 
@@ -144,6 +150,9 @@ export type Draw = {
 	p: number?,
 	type: typeof(MoonType)?,
 	focus: { first: GuiObject? }?,
+	pane: MoonPaneRules.Pane?,
+	preview: MoonPreviewRules.Preview?,
+	back: (() -> boolean)?,
 }
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right

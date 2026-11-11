@@ -1,6 +1,6 @@
--- Offline tests for the MOON panel's STORE tab and the Robux items in SHOP and OWNED (brief 61 items 15, 26, 27, 29, 30): the
--- pure modules studio/player/client/MoonStoreRules.luau and the Robux parts of studio/player/client/MoonRules.luau
--- (State's passes, canGift and moments; SHOP's premium rows; OWNED's VIP set). They run on their own words and a fake store
+-- Offline tests for the MOON panel's STORE tab (brief 61 items 15, 26, 27, 29, 30): the pure modules
+-- studio/player/client/MoonStoreRules.luau and the Robux parts of studio/player/client/MoonRules.luau (State's passes,
+-- canGift and moments; SHOP's premium cards and OWNED's VIP set are studio/player/tests/moon_shop.luau's). They run on their own words and a fake store
 -- (the shape of Kit.Store), so the expectations don't move when Kit's are tuned. Run from the repo root:
 --     luau studio/player/tests/moon_store.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -59,7 +59,6 @@ local S = {
 	EclipseMoments = { "Burst" },
 	Items = { jade = { Robux = 49, Id = 41 }, halo = { Robux = 199 } },
 }
-local SALE = { Robux = "Robux", Vip = "Vip" }
 local order = MoonStoreRules.orderOf(S)
 
 local function view(raw: any): MoonRules.View
@@ -154,77 +153,6 @@ test("NOW and NEXT lines", function()
 	)
 	eq(s.next[1], "SHOW / MINJI", "next by the moment's name")
 	eq(s.next[2], "Gone / HARU", "an unknown kind by its key")
-end)
-
-local cat = assert(MoonRules.catalogue({
-	slots = { "HAND", "NECK" },
-	items = {
-		{ id = "cup", name = "CUP", slot = "HAND", price = 100 },
-		{ id = "jade", name = "JADE", slot = "HAND", sale = "Robux" },
-		{ id = "halo", name = "HALO", slot = "HAND", sale = "Robux" },
-		{ id = "pin", name = "PIN", slot = "NECK", sale = "Vip" },
-		{ id = "tongs", name = "TONGS", slot = "HAND", sale = "Robux" },
-	},
-}))
-local STORE = MoonStoreRules.shopStore(S, SALE)
-
-local function shopOf(raw: any, withStore: boolean?): { [string]: MoonRules.ShopItem }
-	local out = {}
-	for _, r in MoonRules.shop(cat, view(raw), T, if withStore == false then nil else STORE) do
-		local item = (r :: MoonRules.ShopItem).item
-		if item ~= nil then
-			out[item] = r :: MoonRules.ShopItem
-		end
-	end
-	return out
-end
-
-test("SHOP lists premium items by slot with a Robux chip; the VIP set and unknown sales stay out", function()
-	local rows = shopOf({})
-	eq(rows.jade.priceText, "R 49", "Robux chip")
-	eq(rows.jade.robux, true, "robux")
-	eq(rows.cup.priceText, "M 100", "MOON chip")
-	eq(rows.cup.robux, false, "moon")
-	eq(rows.pin, nil, "VIP set not in SHOP")
-	eq(rows.tongs, nil, "a premium item the store doesn't list")
-	eq(shopOf({}, false).jade, nil, "without a store, no premium items")
-	eq(rows.jade.chip, "R 49", "chip")
-	eq(shopOf({ owned = { { id = "jade" } } }).jade.chip, "OWNED", "owned chip")
-end)
-
-test("SHOP's premium BUY needs a product id and no copy; GIFT needs the pass, the policy and an id", function()
-	local rows = shopOf({ balance = 0 })
-	eq(rows.jade.buy, true, "buy with no MOON at all")
-	eq(rows.halo.buy, false, "no product id: unavailable")
-	eq(rows.jade.gift, false, "no pass, no policy")
-	eq(shopOf({ canGift = true }).jade.gift, false, "policy without the pass")
-	eq(shopOf({ passes = { "Gift" } }).jade.gift, false, "pass without the policy")
-	eq(shopOf({ canGift = true, passes = { "Gift" } }).jade.gift, true, "both")
-	eq(shopOf({ canGift = true, staff = true }).jade.gift, true, "STAFF need no pass")
-	eq(shopOf({ canGift = true, staff = true }).halo.gift, false, "an unavailable item can't be gifted")
-	eq(shopOf({ owned = { { id = "jade" } } }).jade.buy, false, "owned: no BUY")
-	local o = MoonRules.opened(shopOf({}).jade, false, {}, T)
-	eq(o.price.text, "R 49", "the opened row shows the Robux price")
-end)
-
-test("OWNED lists the VIP set for a VIP holder and STAFF, and premium items once owned", function()
-	local function owned(raw: any): { [string]: boolean }
-		local out = {}
-		for _, r in MoonRules.owned(cat, view(raw), T, STORE) do
-			local item = (r :: MoonRules.OwnedItem).item
-			if item ~= nil then
-				out[item] = true
-			end
-		end
-		return out
-	end
-	eq(owned({}).pin, nil, "no pass")
-	eq(owned({ passes = { "Gold" } }).pin, true, "VIP holder")
-	eq(owned({ passes = { "Gift" } }).pin, nil, "another pass")
-	eq(owned({ staff = true }).pin, true, "STAFF")
-	eq(owned({ staff = true }).jade, true, "STAFF use a premium item")
-	eq(owned({ owned = { { id = "jade" } } }).jade, true, "owned premium item")
-	eq(owned({}).jade, nil, "unowned premium item")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -244,15 +244,6 @@ test("tabSize: Full the room, Pane the room's width by its rows, Content its row
 	eq(MoonLayout.tabSize(SZ.Content, { width = 1300, height = 281 }, 700, room, V), 1168, "never past the room")
 end)
 
-test("contentColumns: the longest label, LabelValueGap and the longest value per group", function()
-	local widths = MoonLayout.contentColumns({
-		{ labels = { 100, 140 }, values = { 30, 60 } },
-		{ labels = { 80 }, values = { 20 } },
-	}, V)
-	eq(widths[1], 140 + 24 + 60, "the first group")
-	eq(widths[2], 80 + 24 + 20, "the second group")
-end)
-
 test("figure: grouped up to 9,999,999, in millions from 10,000,000", function()
 	eq(MoonLayout.figure(1240, V), "1,240", "1,240")
 	eq(MoonLayout.figure(9999999, V), "9,999,999", "the worst case grouped")
