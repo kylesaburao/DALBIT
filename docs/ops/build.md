@@ -153,10 +153,10 @@ changing the template.
    nothing, takes no backup and writes the stamp alone, so a section compared equal
    is stamped by calling `apply` on its plan. `BuildVersion` stays the last
    whole-root build.
-8. **Backups.** Old units stay in ServerStorage as `SeoulGraft_<label>` until after
-   the user saves. The director tells the writer when the save is done; then the
-   writer destroys them. Name the label `<turn>_<section>`: a label already there
-   refuses the apply.
+8. **Backups.** Old units stay in ServerStorage as `SeoulGraft_<label>` until the
+   section's gates pass; then the writer destroys them. No turn waits on a save
+   (`DIRECTOR.md` "No save gates"). Name the label `<turn>_<section>`: a label
+   already there refuses the apply.
 
 ```lua
 -- call 1: the fresh tree
