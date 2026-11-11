@@ -26,7 +26,7 @@ are to be measured in item 37's Play run.
 - **Player with player:** TEAM, +5 MOON to every player in a cook, pass, carrier, diner chain of at least two players,
   with the cook's name on the tray.
 - **DJ and chef as game systems, phased:** DECKS now (brief 61), then MIX (beat-matched drops and rated sets) and THE
-  LINE (timed station steps, PERFECT dishes), then TABLESIDE GRILL. The Hanmadang stadium stays NPC-only.
+  LINE (timed station steps, PERFECT dishes), then TABLESIDE GRILL. A Hanmadang stadium player DJ is undecided (the user never ruled it NPC-only).
 - **First session:** FIRST NIGHT, a six-step checklist that teaches by doing (sit and order, eat, toast, buy an item,
   work a shift, find ECLIPSE), 200 MOON in all. By minute 15 the player owns an item they chose, by minute 25 they have
   worked a shift, and they end the hour holding about 440 MOON.
@@ -213,7 +213,7 @@ nobody is ever restricted.
   are replaced (6c 3).
 - NPC colleagues pick up what a player leaves (45 s hold, then the house's 90 s cover). A player who wanders off never
   costs a table its food, and the player is never told off.
-- Hina steps aside for a player ECLIPSE DJ and hypes by the booth (6c 13). The stadium's 7-DJ roster stays NPC-only
+- Hina steps aside for a player ECLIPSE DJ and hypes by the booth (6c 13). The stadium's 7-DJ roster: a player DJ there is undecided
   (below).
 - A new staff line: when a player clocks in beside working NPCs of the same role, one NPC colleague says a short
   welcome line through the existing staff speech (`studio/npc/StaffSpeech.luau`, `StaffLines.luau`), for example
@@ -512,7 +512,7 @@ Each has the recommended option first.
    - Build the overlap and regenerate whatever the show check asks for.
    - No CROSSFADE anywhere: tracks change on the phrase.
 9. **The DJ and chef game systems.**
-   - Recommended: three phases each: DECKS now; MIX and THE LINE next; then TABLESIDE GRILL. The stadium stays NPC-only.
+   - Recommended: three phases each: DECKS now; MIX and THE LINE next; then TABLESIDE GRILL. A stadium player DJ is undecided.
    - DJ first, chef later.
    - Chef first, since more players reach the kitchen than the decks.
    - A player DJ at the stadium too, which needs the movement-data procedure.
