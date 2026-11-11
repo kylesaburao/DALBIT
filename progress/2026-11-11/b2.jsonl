@@ -6,3 +6,4 @@
 {"id":"b2:6","writer":"b2","seq":6,"t":"2026-11-11T22:26:29.431Z","task":"towerfix2","kind":"note","text":"waits for b3's NEEDLE roof fix commit and the three lock branches before the regeneration"}
 {"id":"b2:7","writer":"b2","seq":7,"t":"2026-11-11T22:42:28.616Z","task":"towerfix2","kind":"note","text":"also carries b3's NEEDLE-through-roof fix (rig columns lowered, fins trimmed, roof closed): show data and numerics regenerate"}
 {"id":"b2:8","writer":"b2","seq":8,"t":"2026-11-11T22:56:05.644Z","task":"lock-prod","kind":"done","result":"pass","sha":"1ab17a462"}
+{"id":"b2:9","writer":"b2","seq":9,"t":"2026-11-11T23:01:25.692Z","task":"towerfix2","kind":"note","text":"also folds b3-65-dark eda3572af (Kit darkness zone, SkyCycle) with the NEEDLE batch; its sky suites in the --only set"}

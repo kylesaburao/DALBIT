@@ -29,3 +29,5 @@
 {"id":"b4:29","writer":"b4","seq":29,"t":"2026-11-11T23:00:32.793Z","task":"b4:gate-delete","kind":"step","stage":"stopped","n":2,"total":7}
 {"id":"b4:30","writer":"b4","seq":30,"t":"2026-11-11T23:00:51.396Z","task":"b4:gate-delete","kind":"step","stage":"script","n":2,"total":7}
 {"id":"b4:31","writer":"b4","seq":31,"t":"2026-11-11T23:00:56.032Z","task":"b4:gate-delete","kind":"step","stage":"landsh","n":3,"total":7}
+{"id":"b4:32","writer":"b4","seq":32,"t":"2026-11-11T23:01:33.779Z","task":"b4:gate-delete","kind":"step","stage":"gitkeep-docs","n":4,"total":7}
+{"id":"b4:33","writer":"b4","seq":33,"t":"2026-11-11T23:01:42.437Z","task":"b4:gate-delete","kind":"step","stage":"hookdiff","n":5,"total":7}
