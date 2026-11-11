@@ -210,14 +210,15 @@ def test_return_smooth(s, e, j):
     check(got <= worst, "S's crease across E's ray stays within the springs' worst without the return (%.4f, %.4f)"
           % (got, worst))
     ray, h = s.bearing(e), geom.TANGENT_STEP
-    r = s.edge_radius(ray) - dims.OUTLINE_BAND * CREASE_SHARES[0]
+    beak = _arrival_mouth(s) in s._e_bridges   # E's corner points away from the root: bridged, read a band in as J's
+    r = s.edge_radius(ray) - dims.OUTLINE_BAND * (1.0 if beak else CREASE_SHARES[0])
 
     def turn(window):
         return abs(window(ray + h) - 2.0 * window(ray) + window(ray - h)) / h
 
     eased, raw = turn(lambda t: s._window(t, r)), turn(lambda t: s._window_in(s.edge_radius(t), r))
-    check(eased <= EASE_SHARE * raw, "the outline window turns smoothly across E's corner, which points at the root "
-          "(%.2e, %.2e following R)" % (eased, raw))
+    check(eased <= EASE_SHARE * raw, "the outline window turns smoothly across E's corner, which points %s the root%s "
+          "(%.2e, %.2e following R)" % ("away from" if beak else "at", ", a band in" if beak else "", eased, raw))
     test_return_bridge(s, j)
     nxt = _arrival_tower(s)
     full = list(s.seats[nxt].edge)
@@ -251,12 +252,9 @@ def test_return_bridge(s, j):
     shut = [(a, d) for a in (b.start + b.width * q / OPEN_STEPS for q in range(OPEN_STEPS + 1))
             for d in (dims.OUTLINE_BAND * q / OPEN_STEPS for q in range(1, OPEN_STEPS + 1))
             if s._window(a, s.edge_radius(a) - d) <= 0.0]
-    deepest = max(s.edge_radius(b.start + b.width * q / OPEN_STEPS) - b.radius(b.width * q / OPEN_STEPS)
-                  for q in range(OPEN_STEPS + 1))
-    # Catches a blend that takes back more than the depth in (a beak deeper than the band allows), shutting the window.
-    check(len(shut) == 0 and deepest * window.BLEND_PEAK < dims.OUTLINE_BAND, "the outline window stays open inside the "
-          "outline over J's bridge (%d shut; the bridge %.2f under R at most, against the band over BLEND_PEAK %.2f)"
-          % (len(shut), deepest, dims.OUTLINE_BAND / window.BLEND_PEAK))
+    # Catches a blend that takes back more than the depth in, shutting the window short of the outline.
+    check(len(shut) == 0, "the outline window stays open inside the outline over J's bridge (%d shut of %d)"
+          % (len(shut), (OPEN_STEPS + 1) * OPEN_STEPS))
 
 
 def test_heights(ctx):

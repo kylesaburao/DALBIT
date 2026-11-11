@@ -39,9 +39,10 @@ The parametrisation. S is the deck line (seoul_roof_dims' layers): the top of ev
     R - r) / r for r < R (so near the outline w opens with the distance in from it, whatever R_in is), and 0 past the
     outline. At the return's corners the window reads an R that turns smoothly where R turns a corner, which would
     otherwise crease S along the corner's ray (seoul_roof_window): on the return's first half R eased off E's corner
-    where it points at the root; from the return's middle as far again past J's ray a bridge across J's beak where
-    J's corner points away from the root, blended in with the depth over outline_band, so the window still closes on
-    the outline. K is
+    where it points at the root; a bridge across a corner that points away from the root (a beak), blended in with the
+    depth on the bridge's own depth under R, so the window still closes on the outline and stays open inside it: across
+    J's from the return's middle as far again past J's ray, across E's from as far before E's ray to the return's
+    middle. K is
     eased into K(theta) (a smoothstep) over the first BLEND_STEPS grid steps of w. The triangular weight leaves
     the mean's second derivative in bearing on K's values alone (never its slope, which jumps at the tower edges'
     corners and steps and runs steep at the springs). The outline window spreads what a step in a tower edge's radius
@@ -78,7 +79,7 @@ from __future__ import annotations
 
 import bisect
 import math
-from typing import NamedTuple, Optional, Sequence
+from typing import Any, NamedTuple, Optional, Sequence
 
 import seoul_roof_window as window
 
@@ -143,6 +144,7 @@ class Seat(NamedTuple):
     deck_z: float
     spine_start: Optional[Point2] = None   # where the spine starts when it doesn't start at the tower edge (a beam)
     members: Sequence[Member] = ()         # the exposed rig members standing in the roof's band (a return lands on one)
+    fins: Optional[Any] = None             # a kit tower's fins (seoul_roof_fin_holes.KitFins): the roof's holes
 
 
 # --------------------------------------------------------------------------------------------- plane helpers
@@ -425,6 +427,7 @@ class Shell:
         self._fans = {id(e.chain): Fan(self.root, e.chain) for e in self.edges}   # by the edges' chains (held)
         self._eases = {k: window.corner_rise(self.edge_radius, r.ray, TANGENT_STEP) for k, r in self._returns.items()}
         self._bridges = {k: b for k in self._returns for b in [self._bridge(k)] if b is not None}
+        self._e_bridges = {k: b for k in self._returns for b in [self._e_bridge(k)] if b is not None}
         self.r_in = min(self._grid_radii()) - EPS
         self._table()
 
@@ -662,10 +665,19 @@ class Shell:
             return None
         return window.bridge_of(self.edge_radius, aj - half, aj + half, TANGENT_STEP)
 
+    def _e_bridge(self, k: int) -> Optional[window.Bridge]:
+        """Return k's bridge across E's beak, from as far before E's ray as the return's middle lies past it
+        (seoul_roof_window), or None where E's corner doesn't point away from the root."""
+        ret = self._returns[k]
+        half = ret.width / 2
+        if window.corner_fall(self.edge_radius, ret.ray, TANGENT_STEP) <= 0.0:
+            return None
+        return window.bridge_of(self.edge_radius, ret.ray - half, ret.ray + half, TANGENT_STEP)
+
     def _window_radius(self, sector: tuple[str, int, float], theta: float, radius: float, r: float) -> float:
         """The R the outline window reads at (theta, r) (theta wrapped; sector(theta)'s, R radius there): R, eased off
-        E's corner over a return's first half and bridged under J's beak (seoul_roof_window)."""
-        for b in self._bridges.values():
+        E's corner over a return's first half and bridged under a beak at E or J (seoul_roof_window)."""
+        for b in list(self._bridges.values()) + list(self._e_bridges.values()):
             off = ccw_from(b.start, theta)
             if off < b.width:
                 return window.blended(radius, b.radius(off), radius - r, self.params.outline_band)

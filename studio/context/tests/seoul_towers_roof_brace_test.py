@@ -181,8 +181,10 @@ def check_slide(ctx, tower, b, tip):
 
 
 def check_bearer(ctx):
-    tower = next(t for t in ST.tower_records(ctx, sources={k: TL.DESIGN for k in RS.TOWER_KEYS})
-                 if t["key"] == TIP_TOWER)
+    # The stand-in returns on the design facade's nose facet: the record off the kit (ST.KIT None), so the bearer
+    # stands on the facade's loft, not on the roof's kit stone (with_stone, which reads the real roof).
+    tower = {**next(t for t in ST.tower_records(ctx, sources={k: TL.DESIGN for k in RS.TOWER_KEYS})
+                    if t["key"] == TIP_TOWER), ST.KIT: None}
     tip = tip_on(ctx, tower)
     ids = TR.HouseIds()
     none = RB.bearer_of(ctx, SimpleNamespace(), tower, ids)

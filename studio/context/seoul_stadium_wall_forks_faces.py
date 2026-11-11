@@ -17,7 +17,7 @@ A TowerFace, per tower:
   pilasters, bands): its centre and drum face, which a re-aimed tie end run aims at (seoul_stadium_wall_forks_land).
 
 Two sources, one chosen by FACES_FROM_KIT (towers(ctx) reads it):
-- today(ctx), while FACES_FROM_KIT is False: the roof's tower outline (seoul_roof.inputs(ctx).towers' outline_at) as a
+- today(ctx), while FACES_FROM_KIT is False: the roof's tower stone (seoul_roof.stone_at of seoul_roof.inputs(ctx).towers) as a
   one-polygon list, the facade recess fill rows (seoul_towers_facade_recess.add, which stand proud of that outline at
   their edges) as the trim, read once on first use, and distance the outline's own
   (seoul_stadium_wall_forks_tie.outlines_distance); the shaft that outline too.
@@ -74,7 +74,7 @@ def towers(ctx: Any) -> list[TowerFace]:
 def today(ctx: Any) -> list[TowerFace]:
     """The faces from the roof's tower outlines and the facade recess fill, in the shell's seat order."""
     trims: Callable[[], TrimRows] = functools.cache(lambda: facade_trim(ctx))
-    return [_today_face(t.key, t.outline_at, trims) for t in roof.inputs(ctx).towers]
+    return [_today_face(t.key, roof.stone_at(t), trims) for t in roof.inputs(ctx).towers]
 
 
 def _today_face(key: str, outline_at: Callable[[float], Sequence[tie.Vec2]], trims: Callable[[], TrimRows]

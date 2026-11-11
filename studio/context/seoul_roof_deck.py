@@ -34,6 +34,8 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   side of its top and underside), so its ends lie flush on the roof's edge, a spine's line or the hub; where a face
   crosses the board obliquely the board is a box and the oak wedges filling to the face (the board's region cut at
   its outline's corners into trapezoids, each a box and up to two right-angled wedges in the board's plane).
+- The fins' holes: a part entering a kit tower's fin (NEEDLE's drum-side fin rises through the roof) is left out, so
+  the deck stops COPLANAR_SET off its faces (seoul_roof_fin_holes; its curb, seoul_roof_curb, covers the rim).
 - Misfits: a board still over the share at BOARD_MIN, or over a crease of S (a bend sharper than a BOARD_MIN board
   can follow within the share, Sizes.crease), is kept at that size and listed with its plan point (WARN): S's creases
   along the tower edges are the shell's to smooth, never worked round with smaller boards. Their count and places are
@@ -72,6 +74,7 @@ import seoul_memo
 import seoul_roof_geom as geom
 import seoul_roof_lattice as lattice
 import seoul_roof_deck_joints as joints_of   # the board joints under the joints gate
+import seoul_roof_fin_holes as fin_holes
 import seoul_roof_ribs as ribs
 import seoul_roof_ribs_corner as corr   # the gate's corner measure's boxes
 import seoul_roof_ribs_layout as rlay
@@ -95,6 +98,7 @@ LOCKED = rows.FLAG_STRUCTURAL
 N_RUNS, N_BOARDS, N_BOXES, N_WEDGES = "runs", "boards", "boxes", "wedges"
 N_SPLIT, N_MISFIT, N_DROPPED = "boards split for S's curve", "misfits", "slices under COPLANAR_SET left out"
 N_EMPTY = "boards with no cover in their window"
+N_FIN = "parts left out round a kit tower's fin"
 
 # --- sizes (each derived from dims or Kit; the shares are the design's proportions) ---------------------------------
 DECK_SAG_SHARE = 0.5      # S strays at most this share of dims.DECK_T from a board's plane; the board is the rest thick,
@@ -243,6 +247,7 @@ class Deck(NamedTuple):
     boards: list[Board]
     counts: dict[str, int]
     cover: list[Poly]
+    fin_cut: tuple[fin_holes.Dropped, ...] = ()   # the parts a fin's hole left out (seoul_roof_fin_holes)
 
 
 # --------------------------------------------------------------------------------------------- the cover
@@ -945,7 +950,21 @@ def _deck(shell: geom.Shell, dims: Any, spines: Sequence[tuple[float, float]], c
         if not (joints_of.even(_runs(d), lifts, LIFT_STEP) or met):
             break
         d = _lay_deck(shell, dims, spines, lifts, held)
-    return d
+    return _holed(shell, dims, d)
+
+
+def _holed(shell: geom.Shell, dims: Any, d: Deck) -> Deck:
+    """The deck less its parts entering a kit tower's fin (seoul_roof_fin_holes), each board keeping the rest."""
+    holes = fin_holes.of(shell, dims.TOWER_SAMPLES)
+    kept, cut = fin_holes.cut(holes, d.parts, lambda p: rows.corners(ribs.part_row(p)))
+    if len(cut) == 0:
+        return d
+    print("%s %s" % (WARN, fin_holes.warn_line("seoul_roof_deck", cut)))
+    keep = {id(p) for p in kept}
+    boards = [b._replace(parts=[p for p in b.parts if id(p) in keep]) for b in d.boards]
+    counts = dict(d.counts)
+    counts[N_FIN] = len(cut)
+    return d._replace(parts=kept, boards=[b for b in boards if len(b.parts) > 0], counts=counts, fin_cut=tuple(cut))
 
 
 def _runs(d: Deck) -> list[list[str]]:
@@ -1146,11 +1165,14 @@ def _check_cover(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]]
             tops.append([(q[0], q[1]) for q in sc.hull([(cs[x][0], cs[x][1]) for x in ribs.TOP_CORNERS])])
     fh, th = _hash(feet), _hash(tops)
     spine_tops = _spine_tops(shell, dims, spines)
-    total, missed, creased, no_rib = 0, [], [], []
+    total, missed, creased, no_rib, opened = 0, [], [], [], 0
     for p in (q for poly in d.cover for q in _grid([v for v, _ in poly])):
         total += 1
         if (_covered(p, feet, fh, COVER_TOL) or _covered(p, tops, th, 0.0)
                 or any(_seg_dist(a, b, p) <= half for a, b, half in spine_tops)):
+            continue
+        if fin_holes.left_open(d.fin_cut, p, COVER_TOL):
+            opened += 1
             continue
         if any(of[i] in misfit for i in _near(p, feet, fh, BOARD_MIN)):
             creased.append(p)
@@ -1162,7 +1184,8 @@ def _check_cover(shell: geom.Shell, dims: Any, d: Deck, corners: list[list[Vec]]
              "spine's top or within COVER_TOL of a board, outside misfit boards (%d not: %s)"
              % (COVER_STEP, total, len(missed), missed[:10])),
             (INFO, "%s deck cover: %d points not covered within BOARD_MIN of misfit boards (%s); %d on a seam's rib "
-             "line with no rib top over them (%s)" % (WARN, len(creased), creased[:12], len(no_rib), no_rib[:12]))]
+             "line with no rib top over them (%s); %d left open round a kit tower's fin (seoul_roof_fin_holes)"
+             % (WARN, len(creased), creased[:12], len(no_rib), no_rib[:12], opened))]
 
 
 def _above(shell: geom.Shell, cs: Sequence[Vec]) -> float:
