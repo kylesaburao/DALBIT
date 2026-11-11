@@ -26,6 +26,7 @@ button{font-family:inherit;font-weight:500}
 <span style="color: rgba(222,228,236,.55);">NEXT JOON +2</span>
 </div>
 
+<div aria-label="Chat window while the panel is open: top-left under the topbar, ending 8 px above the key row" style="position: absolute; left: 16px; top: 58px; width: 360px; height: 106px; box-sizing: border-box; border: 1px dashed rgba(222,228,236,.4); border-radius: 8px; display: flex; align-items: center; justify-content: center;"><span style="color: rgba(222,228,236,.55);">CHAT, WHILE THE PANEL IS OPEN</span></div>
 <div aria-label="Right-edge disc column" style="position: absolute; right: 16px; top: 160px; display: flex; flex-direction: column; gap: 16px;">
 <sc-for list="{{discs}}" as="d" hint-placeholder-count="6"><button type="button" aria-label="{{d.aria}}" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid {{d.ring}}; background: rgba(20,22,24,.85); box-sizing: border-box;"></button></sc-for>
 </div>
@@ -100,7 +101,7 @@ button{font-family:inherit;font-weight:500}
 <sc-for list="{{deck.hot}}" as="h" hint-placeholder-count="4"><button type="button" style="height: 44px; border-radius: 10px; border: 2px solid {{h.ring}}; background: {{h.fill}}; color: {{h.ink}}; font-size: 12px; letter-spacing: 0.02em; padding: 0; display: flex; align-items: center; justify-content: center; gap: 8px;"><span style="font-size: 14px;">{{h.n}}</span><span>{{h.t}}</span></button></sc-for>
 </div>
 <div style="display: flex; align-items: center; gap: 8px; flex-grow: 1; min-height: 0;">
-<div aria-label="Pads and transport" style="width: 156px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, 44px); gap: 6px 8px;">
+<div aria-label="Pads and transport" style="width: 156px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, 44px); gap: 8px;">
 <sc-for list="{{deck.buttons}}" as="b" hint-placeholder-count="6">
 <button type="button" style="height: 44px; border-radius: {{b.radius}}; border: 2px solid {{b.ring}}; outline: {{b.focus}}; outline-offset: 4px; background: transparent; color: {{b.ink}}; font-size: 12px; letter-spacing: 0.02em; padding: 0;">{{b.label}}</button>
 </sc-for>
@@ -125,8 +126,8 @@ button{font-family:inherit;font-weight:500}
 <div style="display: flex; justify-content: space-between; flex-grow: 1; min-height: 0;">
 <sc-for list="{{strips}}" as="s" hint-placeholder-count="2">
 <div aria-label="{{s.aria}}" style="display: flex; gap: 4px; flex-direction: {{s.dir}};">
-<div style="display: flex; flex-direction: column; gap: 6px; width: 110px;">
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; align-content: start;">
+<div style="display: flex; flex-direction: column; gap: 8px; width: 110px;">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 6px; align-content: start;">
 <sc-for list="{{s.knobs}}" as="k" hint-placeholder-count="4">
 <div style="display: flex; flex-direction: column; align-items: center; gap: 2px;">
 <div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid {{k.ring}}; outline: {{k.focus}}; outline-offset: 4px; position: relative; box-sizing: border-box;"><div aria-label="Centre click, lit at centre" style="position: absolute; left: 18px; top: -7px; width: 4px; height: 3px; border-radius: 1px; background: {{k.centre}};"></div><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: #DEE4EC; transform-origin: 1px 16px; transform: rotate({{k.deg}}deg);"></div></div>
@@ -181,7 +182,7 @@ button{font-family:inherit;font-weight:500}
 <sc-for list="{{deck.hot}}" as="h" hint-placeholder-count="4"><button type="button" style="height: 44px; border-radius: 10px; border: 2px solid {{h.ring}}; background: {{h.fill}}; color: {{h.ink}}; font-size: 12px; letter-spacing: 0.02em; padding: 0; display: flex; align-items: center; justify-content: center; gap: 8px;"><span style="font-size: 14px;">{{h.n}}</span><span>{{h.t}}</span></button></sc-for>
 </div>
 <div style="display: flex; align-items: center; gap: 8px; flex-grow: 1; min-height: 0;">
-<div aria-label="Pads and transport" style="width: 156px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, 44px); gap: 6px 8px;">
+<div aria-label="Pads and transport" style="width: 156px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, 44px); gap: 8px;">
 <sc-for list="{{deck.buttons}}" as="b" hint-placeholder-count="6">
 <button type="button" style="height: 44px; border-radius: {{b.radius}}; border: 2px solid {{b.ring}}; outline: {{b.focus}}; outline-offset: 4px; background: transparent; color: {{b.ink}}; font-size: 12px; letter-spacing: 0.02em; padding: 0;">{{b.label}}</button>
 </sc-for>
