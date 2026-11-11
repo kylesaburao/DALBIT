@@ -68,6 +68,9 @@ Then open a topic doc only when your task needs it:
   **All future work is based on the Rust tooling** (the user, 2026-11-11): use the Rust tools on main (`mwait`, `mjob`, and
   each rewrite once switched), and write new building work against the Rust crates, never into a Python generator being
   replaced (`docs/ops/rules.md` "Tooling is Rust").
+- **An accepted design artifact is the spec** (the user, 2026-11-11): once the user accepts a design artifact, the game
+  build matches it, not an approximation; differences ship only with the user's word (`docs/ops/rules.md` "Building in
+  the place").
 - **Construction architecture** (the user, 2026-11-11): every building script, generator or constructor reserves
   keep-out volumes first, builds per fingerprinted element with the cache, checks locally, and blocks only on visible
   FAILs; no fix-up loops (`docs/ops/rules.md` "Construction architecture").

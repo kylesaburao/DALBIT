@@ -186,6 +186,17 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 
 ## Building in the place
 
+**An accepted design artifact is the spec** (the user, 2026-11-11: "Enforce the rule that once the design artifact is
+accepted, the game build MUST match it. I am approving what I see in the artifact, not an approximation by a builder").
+- When the user accepts a design shown in an artifact (a 3D study, a render, a drawing), its source is committed beside
+  its brief (`docs/detail-notes/<brief>/`) at the accepted version, and the brief records that version.
+- The build takes its geometry, proportions, counts, materials and colours from that source, not from a description of
+  it; a value the artifact does not fix is the builder's, recorded as such.
+- Acceptance compares the build with the artifact from the same named views (a capture of each beside the artifact's
+  view); every visible difference is listed. A difference ships only with the user's word; otherwise the build is fixed.
+- A builder who finds the artifact can't be built as drawn (a part cap, a clearance, an engine limit) stops and brings it
+  to the director, who asks the user before anything is built differently.
+
 - Build in chunks (`Kit.chunk`/`flush`). Gate with snapshots at the phase
   start and end. `Build.slice` must keep reproducing
   `studio/snapshots/vertical-slice.sums`. Recipes in [build.md](build.md).
