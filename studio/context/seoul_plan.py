@@ -116,12 +116,18 @@ order and each section's luau_types by key (ctx.luau_types, checked by section_t
 names other scripts read from here (normalise, lua_string, DIGITS, MODULE_CAP, MODULE_EXT, PLAN_MODULE, PLAN_OUT,
 SHOW_OUT, SHOW_ROOT_FIELDS, SHOW_PLAN_MODULE, SHOW_PLAN_TYPE, SHOW_PLAN_LOCAL).
 studio/context/tests/seoul_plan_check.py checks that the committed files are what this script writes now.
+
+The hold (studio/gates/hold.py, docs/BUILDER.md "Heavy runs" item 3): while one exists, a run from the command line,
+--check included (both generate in full), prints one REFUSED line and exits hold.HOLD_EXIT unless the environment's
+hold.SEOUL_REGEN_ENV is the hold's regeneration tag (hold.regen_refusal); a hold file that can't be read refuses too.
+Loading this module and calling generate() (seoul_plan_check.py, the section suites) never reads the hold.
 """
 import collections
 import copy
 import functools
 import json
 import math
+import os
 import runpy
 import sys
 from pathlib import Path
@@ -826,7 +832,24 @@ def generate(log=print):
                                types=ctx.luau_types)
 
 
+GATES_DIR = "gates"  # studio/gates, beside this folder: hold.py, appended to the path so no module here is shadowed
+
+
+def hold_refusal():
+    """hold.regen_refusal for this process's environment under the hold file's hold, or a HoldError's line."""
+    sys.path.append(str(HERE.parent / GATES_DIR))
+    import hold  # loaded only by a run from the command line, never by generate()'s callers
+    try:
+        return hold.regen_refusal(hold.read_hold(), os.environ), hold.HOLD_EXIT
+    except hold.HoldError as e:
+        return str(e), hold.HOLD_EXIT
+
+
 def main(argv):
+    refusal, refused_exit = hold_refusal()
+    if refusal is not None:
+        print(refusal)
+        return refused_exit
     check_only = "--check" in argv
     ok, texts = generate()
     if not check_only:

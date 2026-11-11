@@ -4,14 +4,49 @@
 #                               200 and pins its own placeId; then the user presses Connect in each place
 #   places.sh move <port> <sha> run the folder check and the project-file check; on a pass, detach the checkout
 #                               at <sha> and verify the serve answers; on a fail, print why and move nothing
-#   places.sh status            every serve and the auto-pull: pid, HTTP code, checkout HEAD
+#   places.sh status            every serve and the auto-pull: pid, HTTP code, checkout HEAD; the hold's line, if any
 #   places.sh stop              stop every serve and the auto-pull (close-up only, docs/PAUSE.md)
-# The PORTS table is the one source for port, checkout and placeId.
+#   places.sh hold <suite>... [--reason <text>] [--regen <tag>]
+#                               set the machine-wide hold (docs/BUILDER.md "Heavy runs" item 3), replacing any: each
+#                               name must match a suite as run_suites.py's --only matches; --regen is the tag
+#                               seoul_plan.py's full run needs in SEOUL_REGEN while the hold lasts
+#   places.sh hold --clear      end the hold
+#   places.sh hold              print the hold's line
+# The PORTS table is the one source for port, checkout and placeId. The hold file's path, keys and format are
+# studio/gates/hold.py's; its HOLD_FILE_ENV overrides the path here as in every tool that reads it.
 set -u
 MAIN=${0:A:h:h:h}
 ROOT=${MAIN:h}
 LOGS=/private/tmp/moonlight-director
 mkdir -p $LOGS
+USAGE_LINES=2,16  # the header's command lines, printed for an unknown command
+
+# hold.py's HOLD_FILE, HOLD_FILE_ENV and KEY_* names
+HOLD_FILE_DEFAULT=/private/tmp/moonlight-hold.json
+HOLD_FILE_ENV=MOONLIGHT_HOLD_FILE
+HOLD=${(P)HOLD_FILE_ENV:-$HOLD_FILE_DEFAULT}
+KEY_SUITES=suites KEY_USER=user KEY_WHERE=where KEY_REASON=reason KEY_SINCE=since KEY_REGEN=regen
+HOLD_READER=(python3 -I $MAIN/studio/gates/hold.py)
+SUITE_LISTER=(python3 studio/gates/run_suites.py --list)  # run in $MAIN: one `<name>: <command>` line per suite
+HOLD_USAGE="usage: places.sh hold <suite>... [--reason <text>] [--regen <tag>] | hold --clear | hold"
+NO_HOLD="no hold"
+# Writes argv's hold atomically, a temp file beside it renamed over it. argv: the path, the suites key, the regeneration
+# key, the suites' count, the suites, then key and value pairs; an empty regeneration tag is null.
+HOLD_WRITER='
+import json, os, sys, tempfile
+path, suites_key, regen_key, count = sys.argv[1:5]
+suites = sys.argv[5:5 + int(count)]
+pairs = sys.argv[5 + int(count):]
+hold = dict(zip(pairs[0::2], pairs[1::2]))
+hold[suites_key] = suites
+hold[regen_key] = hold[regen_key] or None
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=os.path.basename(path) + ".")
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    json.dump(hold, f, indent=2)
+    f.write("\n")
+os.chmod(tmp, 0o644)
+os.replace(tmp, path)
+'
 
 typeset -A DIR PLACE
 DIR=(34872 k-bbq-roblox 34873 k-bbq-roblox-testplace2 34874 k-bbq-roblox-testplace 34875 k-bbq-roblox-testplace3
@@ -79,6 +114,40 @@ status() {
   else
     echo "autopull: none"
   fi
+  [[ -f $HOLD ]] && ${HOLD_READER[@]}
+  return 0
+}
+
+hold() {  # set, clear or print the hold (the header's usage)
+  (( $# )) || { if [[ -f $HOLD ]]; then ${HOLD_READER[@]}; else echo $NO_HOLD; fi; return }
+  local reason="" regen="" clear=0 name
+  local -a suites names unknown
+  while (( $# )); do
+    case $1 in
+      --clear) clear=1 ;;
+      --reason) (( $# > 1 )) || { echo $HOLD_USAGE; return 2 }; shift; reason=$1 ;;
+      --regen) (( $# > 1 )) || { echo $HOLD_USAGE; return 2 }; shift; regen=$1 ;;
+      -*) echo $HOLD_USAGE; return 2 ;;
+      *) suites+=($1) ;;
+    esac
+    shift
+  done
+  if (( clear )); then
+    (( $#suites )) || [[ -n $reason$regen ]] && { echo $HOLD_USAGE; return 2 }
+    if [[ -f $HOLD ]]; then rm -f -- $HOLD; echo "hold cleared"; else echo $NO_HOLD; fi
+    return 0
+  fi
+  names=(${(f)"$(cd $MAIN && ${SUITE_LISTER[@]} | cut -d: -f1)"})
+  (( $#names )) || { echo "NOT HELD: run_suites.py --list in $MAIN listed no suites"; return 1 }
+  for name in $suites; do
+    (( ${names[(I)*$name*]} )) || unknown+=($name)
+  done
+  (( $#unknown )) && { echo "NOT HELD: no suite matches ${(j:, :)unknown}"; return 1 }
+  local where=$(git rev-parse --show-toplevel 2>/dev/null || print -r -- $PWD)
+  python3 -I -c $HOLD_WRITER $HOLD $KEY_SUITES $KEY_REGEN $#suites "${suites[@]}" $KEY_USER "$USER" \
+    $KEY_WHERE "$where" $KEY_REASON "$reason" $KEY_SINCE "$(date -u +%Y-%m-%dT%H:%M:%SZ)" $KEY_REGEN "$regen" \
+    || { echo "NOT HELD: $HOLD could not be written"; return 1 }
+  ${HOLD_READER[@]}
 }
 
 stop() {
@@ -94,4 +163,4 @@ stop() {
 }
 
 cmd=${1-status}; shift 2>/dev/null
-case $cmd in serve|move|status|stop) $cmd "$@";; *) sed -n 2,9p $0;; esac
+case $cmd in serve|move|status|stop|hold) $cmd "$@";; *) sed -n ${USAGE_LINES}p $0;; esac

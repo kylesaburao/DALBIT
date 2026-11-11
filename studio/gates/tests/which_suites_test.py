@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline checks of studio/gates/which_suites.py on a small temporary tree, plus one read of the real numerics README and
-manifest. Each check names the failure it catches. Prints PASS or FAIL per check, then DONE, and exits nonzero on a failure. Run from the repo root:
+manifest and of the real show generator's data folders. The hold's checks pass a hold in; the real hold file is never read. Each check names the failure it catches. Prints PASS or FAIL per check, then DONE, and exits nonzero on a failure. Run from the repo root:
     python3 studio/gates/tests/which_suites_test.py
 """
 import json
@@ -11,6 +11,7 @@ import tempfile
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+import hold as holds  # noqa: E402
 import which_suites as ws  # noqa: E402
 import which_suites_kit as kit_map  # noqa: E402
 
@@ -84,6 +85,8 @@ GLOB_DRIVER = "studio/d/tests/globs.py"
 USES_FIXTURE = "studio/g/tests/uses_fixture.luau"
 FIXTURE = "studio/g/tests/fixtures/shape.luau"
 NAMES_RUST = "studio/h/tests/names_rust.py"
+WRAPS = "studio/i/tests/wraps.luau"  # runs b/tests/transitive.luau's script: it reaches that suite
+WRAPS_SUITE = ("i/tests/wraps.luau", "luau " + WRAPS)
 RUST_MANIFEST = ws.RUST_TOOLS_PREFIX + "Cargo.toml"
 RUST_SOURCE = ws.RUST_TOOLS_PREFIX + "common/src/lib.rs"
 RUST_DIFF = [RUST_MANIFEST, ws.RUST_CHECK, RUST_SOURCE]
@@ -115,6 +118,7 @@ FILES = {
     RUST_MANIFEST: "[workspace]\n",
     ws.RUST_CHECK: "cargo test\n",
     RUST_SOURCE: "pub fn one() {}\n",
+    WRAPS: 'local Transitive = require("../../b/tests/transitive")\nprint(Transitive)\n',
 }
 SUITES = [
     ("a/tests/reads_alpha.luau", BUNDLE + READS_ALPHA + " kit"),
@@ -201,6 +205,46 @@ def check_rust_tools(tree):
           lines)
     check("a diff with no tools/rs path prints no Rust reminder", ws.rust_lines({"studio/b/Leaf.luau"}) == [],
           ws.rust_lines({"studio/b/Leaf.luau"}))
+
+
+def check_hold(tree):
+    """A hold on b/tests/transitive.luau against the fixture, with i/tests/wraps.luau, which reaches it."""
+    suites = SUITES + [WRAPS_SUITE]
+    names = [name for name, _ in suites]
+    held = holds.parse_hold({holds.KEY_SUITES: ["b/tests/transitive.luau"], holds.KEY_USER: "someone",
+                             holds.KEY_WHERE: "/w", holds.KEY_REASON: "why", holds.KEY_SINCE: "now",
+                             holds.KEY_REGEN: None})
+    result = ws.analyze(tree, suites, ["studio/b/Leaf.luau", NO_KIT])
+    reach = ws.suite_reach(tree, suites, holds.selected_by([p.name for p in result.picks], names))
+    check("a suite whose closure reads another suite's script reaches it, or a held suite starts through a closure",
+          reach.get("i/tests/wraps.luau") == {"b/tests/transitive.luau"} and reach.get("c/tests/no_kit.luau") == set(),
+          reach)
+    kept, lines = ws.apply_hold(result, held, reach, names, [])
+    first = ws.report_lines(kept)[0]
+    check("under a hold the run line leaves out the held suite and the one reaching it, and stays a ready run line",
+          first == ws.RUN_LINE + " " + ws.ONLY + " c/tests/no_kit.luau", first)
+    left = [line for line in lines if line.startswith(holds.LEFT_OUT.split("{")[0])]
+    check("each left-out suite gets a line saying it is held or what held suite it reaches",
+          len(left) == 2 and any("b/tests/transitive.luau is held" in line for line in left)
+          and any("i/tests/wraps.luau reaches held b/tests/transitive.luau" in line for line in left), left)
+    check("the hold's line and the verdict follow, landing beside the hold with no blocked path",
+          lines[-2:] == [held.line(), holds.VERDICT_LANDS], lines)
+    _, lines = ws.apply_hold(result, held, reach, names, [KIT_PATH])
+    check("a Kit path in the diff makes the verdict land after the clear",
+          lines[-1].startswith(holds.VERDICT_WAITS.split("{")[0]) and KIT_PATH in lines[-1], lines[-1])
+    full = ws.analyze(tree, suites, ["studio/f/Unread.luau"])
+    _, lines = ws.apply_hold(full, held, {}, names, [])
+    check("a full-suite answer lands after the clear while a suite is held, or land.sh starts a refused full run",
+          lines[-1] == holds.VERDICT_WAITS.format(why=holds.WAITS_FULL), lines[-1])
+    blocked = ws.hold_blockers(tree, {"studio/context/x.py", "studio/b/Leaf.luau"})
+    check("a path under studio/context or studio/build blocks the landing, and another path doesn't",
+          "studio/context/x.py" in blocked and "studio/b/Leaf.luau" not in blocked, blocked)
+    blockers = ws.hold_blockers(tree, {"studio/b/Leaf.luau"})
+    check("a landing rule input that can't be read blocks the landing, or a missing manifest lets anything land",
+          blockers == [ws.UNREADABLE_INPUT % ws.NUMERICS_MANIFEST, ws.UNREADABLE_INPUT % ws.SHOW_GENERATOR], blockers)
+    prefixes = ws.show_data_prefixes(ws.repo_tree())
+    check("the real show generator's data folders and the numerics manifest are show data, or show data lands during "
+          "a hold", "studio/club/client/PreparedNumerics/" in prefixes and ws.NUMERICS_MANIFEST in prefixes, prefixes)
 
 
 def main():
@@ -342,6 +386,7 @@ def main():
         check("a --only name inside another suite's name is reported, or the run picks up an extra silently",
               result.extras == ["x/b/tests/transitive.luau"], result.extras)
         check_rust_tools(tree)
+        check_hold(tree)
     print("DONE %d checks, %d failed" % (len(results), results.count(False)))
     return 0 if all(results) else 1
 
