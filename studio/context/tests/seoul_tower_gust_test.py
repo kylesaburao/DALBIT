@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """GUST's spec and composition (studio/context/seoul_tower_gust.py) on the plan core's real ctx, through the kit's real
-placement, skin, junction and seal. The pieces whose bodies the kit doesn't have yet (band, cap, collar, brackets) are
-recording doubles returning their documented shapes; the real skin and junction are wrapped to record their calls.
+placement, skin, junction, seal and pilaster. The pieces whose bodies the kit doesn't have yet (band, cap, collar,
+brackets) are recording doubles returning their documented shapes; the real skin, junction and pilaster are wrapped to
+record their calls.
 Each check names the failure it catches:
 - the blocks rise and touch with no gap, the junction storey a block of its own (a gap or overlap that floats or
   z-fights a block);
@@ -20,7 +21,19 @@ Each check names the failure it catches:
   junction) to under its band (a skin under the collar, or an end in a cap face's plane, z-fighting);
 - the junction builds block 3's top band and the storey's caps, and add() builds no band or cap there (twice built);
 - spec() gives the band tops, the collar and its proud solid, and the seal's cut (the face query reading GUST wrong);
-- add() makes every call kit.md's composition names, the show lines are the kit's Nodes, and checks() passes.
+- add() makes every call kit.md's composition names, the show lines are the kit's Nodes, and checks() passes;
+- scratch() returns None (seoul_scratch raises TypeError on a returned value);
+- rig columns 005 and 006 (the director's call), read from rig_envelopes, each stand nearest a main face of block 1
+  facing the drum, and add() builds exactly one pilaster for each with the plan spec() cut (a pilaster missing, on
+  the wrong face, or built where the face query doesn't cut);
+- every corner of each column's shaft envelope lies at least SET inside the built stone from the collar's top to the
+  shaft's top: inside the pilaster in front of the face, or inside the stone the skin leaves RECESS deep behind the
+  pilaster's cut, and the pilaster's top at least SET over the shaft's (a column poking out of its pilaster's sides,
+  front, back or top);
+- no slot of block 1's skin lies behind a pilaster, and only the pilaster's face gets its cut (glass behind the stone,
+  or a stray cut on another face);
+- each pilaster stands on the collar's top: its foot at the collar's top, every corner over the collar's built
+  outline, its back on block 1's face line within the face (a pilaster floating over the collar or off the face).
 Run from the repo root:
     python3 studio/context/tests/seoul_tower_gust_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -39,8 +52,10 @@ import seoul_towerkit_band as KB  # noqa: E402
 import seoul_towerkit_bracket as KBR  # noqa: E402
 import seoul_towerkit_cap as KC  # noqa: E402
 import seoul_towerkit_collar as KCO  # noqa: E402
+import seoul_towerkit_fin as KFI  # noqa: E402
 import seoul_towerkit_form as KF  # noqa: E402
 import seoul_towerkit_junction as KJ  # noqa: E402
+import seoul_towerkit_sink as KSI  # noqa: E402
 import seoul_towerkit_skin as KSK  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
@@ -94,7 +109,7 @@ def fake_brackets(sink, piers, top_z):
     return []
 
 
-REAL_SKIN, REAL_JUNCTION = KSK.skin, KJ.junction
+REAL_SKIN, REAL_JUNCTION, REAL_PILASTER = KSK.skin, KJ.junction, KFI.pilaster
 
 
 def wrapped_skin(sink, face, z0, z1, *, pattern, cuts=()):
@@ -113,8 +128,16 @@ def wrapped_junction(sink, lower, upper, z0, z1):
     return out
 
 
+def wrapped_pilaster(sink, face, envelope, z0, z1):
+    out = REAL_PILASTER(sink, face, envelope, z0, z1)
+    if isinstance(sink, KSI.Sink):          # built, not spec()'s plan (seoul_towerkit_fin.pilaster_plan)
+        _record("pilaster", (face, out))
+    return out
+
+
 DOUBLES = ((KB, "band", fake_band), (KC, "cap", fake_cap), (KCO, "collar", fake_collar),
-           (KBR, "brackets", fake_brackets), (KSK, "skin", wrapped_skin), (KJ, "junction", wrapped_junction))
+           (KBR, "brackets", fake_brackets), (KSK, "skin", wrapped_skin), (KJ, "junction", wrapped_junction),
+           (KFI, "pilaster", wrapped_pilaster))
 
 
 def install():
@@ -223,7 +246,7 @@ def check_skin_ranges(form, skins):
 
 def check_add(ctx, form):
     CALLS.clear()
-    out = G.scratch(ctx, ctx.rows())
+    out = G.add(ctx, G.sink_on(ctx.rows()))
     skins = gust_calls("skin")
     check_seal_skin(ctx, form, skins)
     check_skin_ranges(form, skins)
@@ -244,6 +267,96 @@ def check_add(ctx, form):
     nodes = all(len(n) == 2 and len(n[0]) == 3 and len(n[1]) == 3 for line in out.chamfer_lines for n in line)
     check(len(out.chamfer_lines) == chamfers and nodes, "the skin's chamfer line Nodes, one per chamfer face (%d)"
           % len(out.chamfer_lines))
+    return out, skins
+
+
+# ---------------------------------------------------------------------------------------------------- the pilasters
+def _frame(face):
+    """The face's line at its foot: its start, its unit direction and its outward unit normal."""
+    a, b = face.a0, face.b0
+    length = math.dist(a, b)
+    u = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+    return a, u, KF.edge_normal(a, b)
+
+
+def _local(face, p):
+    """p as (along the face, out of the face) from the face's foot line."""
+    a, u, n = _frame(face)
+    d = (p[0] - a[0], p[1] - a[1])
+    return d[0] * u[0] + d[1] * u[1], d[0] * n[0] + d[1] * n[1]
+
+
+def _inside_convex(outline, p):
+    """The least depth of p inside a convex CCW outline (negative: outside)."""
+    n = len(outline)
+    return min(-_local_edge(outline[k], outline[(k + 1) % n], p) for k in range(n))
+
+
+def _local_edge(a, b, p):
+    nx, ny = KF.edge_normal(a, b)
+    return (p[0] - a[0]) * nx + (p[1] - a[1]) * ny
+
+
+def check_pilaster_columns(ctx, form, out):
+    columns = G.housed_columns(ctx)
+    check([c.id for c in columns] == ["rigging.portal_column.005", "rigging.portal_column.006"],
+          "GUST houses rig columns 005 and 006 (%r)" % [c.id for c in columns])
+    drum = (ctx.root.x, ctx.root.y)
+    plans = G.pilasters(ctx, form)
+    for p in plans:
+        face = form.faces(0)[p.face]
+        mid = ((face.a0[0] + face.b0[0]) / 2, (face.a0[1] + face.b0[1]) / 2)
+        toward = (drum[0] - mid[0]) * face.normal[0] + (drum[1] - mid[1]) * face.normal[1]
+        check(face.kind == KF.FACE_MAIN and toward > 0, "%s's pilaster on block 1's main face %d, facing the drum"
+              % (p.column.id, p.face))
+    built = gust_calls("pilaster")
+    check(len(built) == len(columns) == len(out.pilasters), "one pilaster per housed column (%d built)" % len(built))
+    spec_cuts = G.spec(ctx).cuts
+    for p, (face, b) in zip(plans, built):
+        check(face == form.faces(0)[p.face] and b.outline == p.plan.outline and b.cut == p.plan.cut
+              and b.cut in spec_cuts and b.top == p.plan.top,
+              "%s's built pilaster is the plan spec() cuts" % p.column.id)
+    return plans, built
+
+
+def check_housed(ctx, plans, built):
+    for p, (face, b) in zip(plans, built):
+        along = [_local(face, q)[0] for q in b.outline]
+        front = max(_local(face, q)[1] for q in b.outline)
+        s0, s1 = min(along), max(along)
+        depths = []
+        for q in p.column.envelope:
+            s, d = _local(face, q)
+            depths.append(min(s - s0, s1 - s, front - d, d + KSK.RECESS))
+        least = min(depths)
+        top = b.top - p.column.top
+        check(least >= TV.SET and top >= TV.SET and p.z0 == G.SPEC.collar_top,
+              "%s lies %.3f inside its pilaster and the stone behind its cut (SET %g), its top %.3f under the "
+              "pilaster's, from the collar's top %g" % (p.column.id, least, TV.SET, top, p.z0))
+
+
+def check_no_slot_behind(form, built, skins):
+    for face, b in built:
+        s0, s1 = KF.face_span(face, b.cut.a, b.cut.b)
+        on_face = [(cuts, sk) for f, cuts, _, _, sk in skins if f == face]
+        behind = [sl for _, sk in on_face for sl in sk.slots
+                  if _overlaps(*KF.face_span(face, sl.a, sl.b), s0, s1) and _overlaps(sl.z0, sl.z1, b.cut.z0, b.cut.z1)]
+        stray = [f for f, cuts, _, _, _ in skins if f != face and b.cut in cuts]
+        check(len(on_face) == 1 and b.cut in on_face[0][0] and not behind and not stray,
+              "no slot behind the pilaster at %.1f to %.1f on its face (%d), no other face gets its cut (%d)"
+              % (s0, s1, len(behind), len(stray)))
+
+
+def check_on_collar(form, built):
+    collar = KF.meeting_outlines(form, KF.MEETS_COLLAR)
+    for face, b in built:
+        over = min(max(_inside_convex(o, q) for o in collar) for q in b.outline)
+        backs = [_local(face, q) for q in b.outline if abs(_local(face, q)[1]) <= TV.SET]
+        length = math.dist(face.a0, face.b0)
+        on_face = len(backs) == 2 and all(0 <= s <= length for s, _ in backs)
+        check(b.cut.z0 == G.SPEC.collar_top and over >= 0 and on_face,
+              "the pilaster stands on the collar's top %g (foot %g), %.3f inside the collar's outline, its back on "
+              "block 1's face" % (G.SPEC.collar_top, b.cut.z0, over))
 
 
 def check_spec(ctx):
@@ -263,7 +376,12 @@ def main():
     check_turns(ctx, form)
     check_seal(ctx, form)
     check_collar_and_junction(ctx)
-    check_add(ctx, form)
+    out, skins = check_add(ctx, form)
+    plans, built = check_pilaster_columns(ctx, form, out)
+    check_housed(ctx, plans, built)
+    check_no_slot_behind(form, built, skins)
+    check_on_collar(form, built)
+    check(G.scratch(ctx, ctx.rows()) is None, "scratch returns None (seoul_scratch's harness takes no value)")
     check_spec(ctx)
     for passed, message in G.checks(ctx):
         check(passed, message)
