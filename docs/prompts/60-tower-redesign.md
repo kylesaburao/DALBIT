@@ -421,6 +421,10 @@ show the three stone towers round the drum from the arrival, from above and NEED
   2.0 beside GUST and SKY GATE; the J landing pair touching 0.0738) counts as a warning: listed in the merge message and on
   deploy.md's second-pass list, never hidden by changing a check, threshold or tolerance. Any bigger or visible FAIL still
   blocks.
+- **SKY GATE's skin hole and open joint wait for the Rust roof (the user, 2026-11-11, "Wait for Rust roof").** No skin-only
+  Python fix closes the 4-sample hole and the 0.608 joint by the beak without breaking on-S or part-in-part (seven
+  variants, `scratchpad/b3/impl-gaps.md`); the cause is SKY GATE's 10-stud step at the seat-line corner. Both stay as
+  accepted warnings in MOONLIGHT until brief 62's Rust roof closes the skin by construction. No more Python attempts.
 - **Keep, resolve, resume (the user, 2026-11-11: "Don't abort and revert if issue, keep and resolve then resume").** An
   issue during the MOONLIGHT turns pauses the writer; applied sections and backups stay, the issue is resolved, and the
   turns resume from the pause. No revert unless the user asks (`.claude/agents/moonlight-writer.md`).
