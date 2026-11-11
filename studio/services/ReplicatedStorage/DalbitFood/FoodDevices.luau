@@ -6,7 +6,7 @@
 --   FoodDevices.tablet(parent, x, y, z, yaw)          the table tablet; .tablet (the slab), .screen for a SurfaceGui
 --   FoodDevices.note(screen, name?, parent?) -> SurfaceGui   the tablet's note on its screen (with parent, a client's
 --                                                     own, adorned); FoodDevices.setNote(note, lines?)
---   FoodDevices.giftCard(parent, x, y, z, yaw, name)  a folded paper tent card reading FROM over <NAME> on both faces
+--   FoodDevices.giftCard(parent, x, y, z, yaw, name, heading?)  a folded paper tent card reading FROM (or `heading`) over <NAME> on both faces
 --   FoodDevices.tabletStand(parent, x, y, z, yaw)     the tablet's brass stand where there's no grill table; .z its top
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDevices. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDevices.luau in the project folder.
@@ -237,7 +237,15 @@ end
 -- A folded paper tent card (6c-design 28): two cream panels meeting at a fold Base apart at their feet, each foot edged
 -- in a brass strip, FROM over <NAME> in dark lettering (a SurfaceGui, the house sign type as the table numbers') on each
 -- panel's outer face so a diner on either side reads it. Its local +x is the way its front faces; yaw turns it.
-function FoodDevices.giftCard(parent: Instance, x: number, y: number, z: number, yaw: number, name: string): any
+function FoodDevices.giftCard(
+	parent: Instance,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	name: string,
+	heading: string?
+): any
 	local D = S.D
 	local v = S.V.GiftCard
 	local m = newModel(parent, "GiftCard", x, y, z, yaw)
@@ -249,9 +257,13 @@ function FoodDevices.giftCard(parent: Instance, x: number, y: number, z: number,
 	-- FROM over the name, each one row Row tall, Gap apart, the block centred on the face; the name at Text high, or
 	-- smaller when too wide for the face less its margins
 	local text = string.upper(name)
+	local top = if heading ~= nil then string.upper(heading) else v.From
 	local full, room = v.Text * v.Pps, (v.W - 2 * v.Margin) * v.Pps
-	local wide = TextService:GetTextSize(text, full, D.SIGN_FONT, Vector2.new(math.huge, full)).X
-	local nameSize = if wide > room then full * room / wide else full
+	local function sizeFor(words: string): number
+		local wide = TextService:GetTextSize(words, full, D.SIGN_FONT, Vector2.new(math.huge, full)).X
+		return if wide > room then full * room / wide else full
+	end
+	local nameSize, topSize = sizeFor(text), sizeFor(top)
 	local rowPx, gapPx = v.Row * v.Pps, v.Gap * v.Pps
 	for _, side in { 1, -1 } do
 		-- the panel's centre is a quarter of the base off the fold; its top tips toward the fold
@@ -267,7 +279,7 @@ function FoodDevices.giftCard(parent: Instance, x: number, y: number, z: number,
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = v.Pps
 		gui.LightInfluence = D.WORDMARK_LIGHT
-		for i, row in { { words = v.From, size = full }, { words = text, size = nameSize } } do
+		for i, row in { { words = top, size = topSize }, { words = text, size = nameSize } } do
 			local label = Instance.new("TextLabel")
 			label.BackgroundTransparency = 1
 			label.Text = row.words

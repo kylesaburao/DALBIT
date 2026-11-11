@@ -9,8 +9,9 @@ import math
 import bmesh
 import mathutils
 
+from items import _cup_kit as kit
 from lib import geometry
-from lib.ctx import KIND_LIQUID, KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from lib.ctx import KIND_LIQUID, KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_ROUGHNESS
 
 CRYSTAL_NAME = "MoonCup"
 RIM_NAME = "MoonCupRim"
@@ -18,7 +19,7 @@ FILL_NAME = "MoonCupFill"
 FILL_GAP = 0.004  # item units between the fill and the glass, so they never z-fight
 FILL_WALL_SHARE = 0.9  # the fill's top radius is at most the floor's inner radius plus this share of the wall there
 FILL_RING_HEIGHTS = 6  # rings along the fill's side
-SEGMENTS = 40  # a multiple of 8, so the foot's facets land on whole segments
+SEGMENTS = 64  # a multiple of 8, so the foot's facets land on whole segments
 CHAIKIN_PASSES = 2  # corner rounding of the hand-placed control polygons
 RELIEF_HEIGHT = 0.02  # the cutter reaches this far (item units) outside the wall, so it cuts clean through
 RELIEF_EMBED = 0.012  # the etching is recessed this far into the wall (a matte frosted patch)
@@ -41,6 +42,16 @@ STAR_OUTER, STAR_INNER = 0.05, 0.022
 STAR_AT = (0.1, 0.7)
 MOON_AT = (0.0765, 0.66)
 MOON_R, MOON_INNER_R, MOON_INNER_D = 0.1815, 0.29, 0.1387  # the lune through the parts' etching arc
+ETCH_ROUGHNESS = 0.6  # the etching is acid-frosted: matte against the polished crystal (hence the roughness map)
+CRYSTAL_TONE = (12.5, 0.03)  # (cells per item unit, value swing): faint thickness variation in the clear glass
+ETCH_GRAIN = (150.0, 0.35, 0.06)  # (flecks per item unit, density, value): the frosting's sparkle
+GOLD_TONE = (45.0, 0.07, 0.04)  # (cells per item unit, value swing, saturation swing): hand-laid gold, uneven
+
+DETAILS = (
+    ("etched moon and star", (0.0, 0.7, -0.5), 0.42, 0, 4),
+    ("gold rim", (-0.2, 0.92, -0.5), 0.42, 25, 30),
+    ("faceted foot, from below", (0.0, 0.05, -0.42), 0.5, 0, -45),
+)
 
 
 def chaikin(pts, passes, closed=False):
@@ -108,6 +119,10 @@ def relief(name, face_pts, centre, outer, mat, unit):
         rr = r0 - RELIEF_EMBED + z
         v.co = mathutils.Vector((rr * math.sin(ang), rr * math.cos(ang), iy)) * unit
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # the wrap mirrors the patch (its x runs along +X while it extrudes along +Y), so it can come out inside out; an
+    # inside-out cutter makes the DIFFERENCE add it as a bump instead of cutting the recess
+    if bm.calc_volume(signed=True) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     mesh = geometry.bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -190,16 +205,21 @@ def build(ctx):
     cup.name = cup.data.name = CRYSTAL_NAME
     star_cut(cup, u)
     geometry.smooth(cup, weighted=False)  # a revolved wall shades cleanly without the weighting
-    glassy(ctx.material("Crystal"))
-    rough = ctx.material("Crystal").node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value
-    ctx.tag(cup, KIND_TEXTURED, uniform={MAP_METALNESS: 0.0, MAP_ROUGHNESS: rough})
+    crystal_mat, etch_mat = ctx.material("Crystal"), ctx.material("Nacre")
+    glassy(crystal_mat)
+    kit.mottle(crystal_mat, u, CRYSTAL_TONE[0], CRYSTAL_TONE[1])
+    kit.principled(etch_mat).inputs["Roughness"].default_value = ETCH_ROUGHNESS
+    kit.speckle(etch_mat, u, ETCH_GRAIN[0], ETCH_GRAIN[1], ETCH_GRAIN[2])
+    ctx.tag(cup, KIND_TEXTURED, maps=[MAP_COLOR, MAP_ROUGHNESS], uniform={MAP_METALNESS: 0.0})
 
     r0, r1, y0, y1 = RIM_BOX
     band = chaikin([(r0, y0), (r1, y0), (r1, y1), (r0, y1)], CHAIKIN_PASSES, closed=True)
     rim = geometry.lathe(RIM_NAME, scaled(band, u), segments=SEGMENTS, closed=True)
     rim.data.materials.append(ctx.material("Gold"))
     geometry.smooth(rim)
-    gold = ctx.material("Gold").node_tree.nodes["Principled BSDF"]
+    gold_mat = ctx.material("Gold")
+    kit.mottle(gold_mat, u, GOLD_TONE[0], GOLD_TONE[1], GOLD_TONE[2])
+    gold = kit.principled(gold_mat)
     ctx.tag(rim, KIND_TEXTURED, uniform={MAP_METALNESS: gold.inputs["Metallic"].default_value,
                                          MAP_ROUGHNESS: gold.inputs["Roughness"].default_value})
     fill = geometry.lathe(FILL_NAME, scaled(fill_profile(ctx, profile, outer), u), segments=SEGMENTS)

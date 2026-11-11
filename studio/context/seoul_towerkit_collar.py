@@ -35,9 +35,9 @@ What it builds
 - The eave: seoul_towerkit_band.band_eave round the outer outline (the band's preset: BAND_H tall, BAND_PROUD out,
   BAND_LIFT over BAND_LIFT_RUN, BAND_TIP, EAVE_SEGS), from the head to z1 on its level runs, lifting at the convex
   vertices (the whole slab: its face BAND_H tall, its soffit rising from the head at the outer outline) and level at
-  the reflex ones; each segment through seoul_towerkit_eave.stone (the band's skin,
-  seoul_towerkit_band.SKIN), and where its lifted lip rises above the deck a back plate SKIN thick on its inner face,
-  from z1 up to the top plate. Its lip carries the band's edge (seoul_towerkit_band.edge) in `accent`.
+  the reflex ones; each segment through seoul_towerkit_eave.stone (the band's skin, seoul_towerkit_band.SKIN), whose
+  back plate closes the lifted lip's back over the deck (z1). Its lip carries the band's edge
+  (seoul_towerkit_band.edge) in `accent`.
 - Holes: each a rectangle on the outer face left open through the collar's full depth, with stone jambs PIER_W wide
   each side, a stone lintel and sill, and a bronze surround (FRAME_W wide, EDGE_BRONZE_D proud) on the face round it
   (where a member passes: the roof spines' shoes). Piers and glass the hole's span (jambs included) crosses are cut
@@ -743,35 +743,6 @@ def _runs(marked: list[Tuple[E.EaveSegment, bool]]) -> Tuple[list[list[E.EaveSeg
     return [r for r in runs if len(r) > 0], False
 
 
-def _back(sink: SK.Sink, seg: E.EaveSegment, z1: float, meta: int) -> list[int]:
-    """The lifted lip's back above the deck (z1): a plate SKIN thick on the eave's inner face, from z1 up to the top
-    plate's underside there (SKIN under the top along the normal of the plate's triangle on the inner edge)."""
-    if seg.level:
-        return []
-    inset = (seg.top[0][0] - seg.mitre[0][0] * SKIN, seg.top[0][1] - seg.mitre[0][1] * SKIN, seg.top[0][2])
-    normal = TR.unit(TR.cross(TR.sub(inset, seg.top_inner[0]), TR.sub(seg.top_inner[1], seg.top_inner[0])), "collar")
-    drop = SKIN / max(abs(normal[2]), TR.UNIT_EPS)
-    hs = [seg.top_inner[e][2] - drop for e in (0, 1)]
-    if max(hs) - z1 < TR.MIN_LEG:
-        return []
-    i0, i1 = seg.inner
-    pts: list[F.Point3]
-    if min(hs) - z1 >= TR.MIN_LEG:
-        pts = [(i0[0], i0[1], z1), (i1[0], i1[1], z1), (i1[0], i1[1], hs[1]), (i0[0], i0[1], hs[0])]
-    else:
-        lo, hi = (0, 1) if hs[0] < hs[1] else (1, 0)
-        t = (z1 - hs[lo]) / (hs[hi] - hs[lo])
-        x = (seg.inner[lo][0] + (seg.inner[hi][0] - seg.inner[lo][0]) * t,
-             seg.inner[lo][1] + (seg.inner[hi][1] - seg.inner[lo][1]) * t)
-        if math.dist(x, seg.inner[hi]) < TR.MIN_LEG:
-            return []
-        pts = [(x[0], x[1], z1), (seg.inner[hi][0], seg.inner[hi][1], z1),
-               (seg.inner[hi][0], seg.inner[hi][1], hs[hi])]
-    c = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts), sum(p[2] for p in pts) / len(pts))
-    inside = (c[0] + seg.normal[0] * SKIN, c[1] + seg.normal[1] * SKIN, c[2])
-    return E.slab_polygon(sink, PIECE, pts, SKIN, inside, finish=V.PLINTH, meta=meta)
-
-
 def _eave_line(run: list[E.EaveSegment], closed: bool) -> list[SH.Node]:
     """A run's top outer points with their outward normals (the mean of the two faces at a joint); a ring closed."""
     nodes: list[SH.Node] = []
@@ -800,7 +771,6 @@ def _eave(sink: SK.Sink, outer: F.Outline, edges: list[_Edge], opens: list[_Open
             ends = () if closed else tuple(e for e, last in ((0, k == 0), (1, k == len(run) - 1)) if last)
             parts += E.stone(sink, PIECE, seg, skin=SKIN, finish=V.PLINTH, underside=V.SOFFIT,
                              meta=meta[COMPONENT_EAVE], component=COMPONENT_EAVE, breaks=ends)
-            parts += _back(sink, seg, z1, meta[COMPONENT_EAVE])
         parts += B.edge(sink, PIECE, run, finish=accent, meta=meta[COMPONENT_EDGE], closed=closed)
         lines.append(_eave_line(run, closed))
     return parts, lines

@@ -1907,7 +1907,7 @@ _CAT_TEXT = (HERE.parent / "build" / "Catalogue.luau").read_text()
 def catalogue_field(name):
     """Catalogue.<name> in studio/build/Catalogue.luau: a list of strings ({ "A", "B" }) in order, a set's keys
     ({ A = true }) in order, or a string ("A")."""
-    m = re.search(r"^Catalogue\." + name + r" = (\{.*?\}|\"[A-Z]+\")", _CAT_TEXT, re.M | re.S)
+    m = re.search(r"^Catalogue\." + name + r"\s*=\s*(\{.*?\}|\"[A-Z]+\")", _CAT_TEXT, re.M | re.S)
     body = m.group(1)
     if body.startswith('"'):
         return body.strip('"')

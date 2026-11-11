@@ -4,7 +4,7 @@
 -- the profile server's grants and ProfileApi (which publishes them as ProfileApi.Kind).
 --
 --   ProfileKinds.Kind        every kind a grant, a purchase or a store entry can have
---   ProfileKinds.Stat        the stat names ProfileApi.read reports: Meals, NightsOut
+--   ProfileKinds.Stat        the stat names ProfileApi.read reports and the hooks count: Meals, NightsOut, PerfectPieces
 --   ProfileKinds.Multiplied  { [kind]: true } the kinds earned by play: the multiplier applies to their points (MEAL,
 --                            TOAST, JOB, SHIFT, VISIT, DAILY, CELEB, CARD, UMBRA, CHEF, TEAM and PLAY, the grants
 --                            another system makes through ProfileApi.grantPlay)
@@ -35,6 +35,7 @@ ProfileKinds.Kind = table.freeze({
 	Fixed = "Fixed",
 	Order = "Order",
 	Rank = "Rank",
+	Unlock = "Unlock",
 	Title = "Title",
 	Buy = "Buy",
 	Gift = "Gift",
@@ -51,7 +52,7 @@ ProfileKinds.Kind = table.freeze({
 })
 
 -- the counted stats ProfileApi.read reports (Kit.Profile.Counters' names)
-ProfileKinds.Stat = table.freeze({ Meals = "meals", NightsOut = "nightsOut" })
+ProfileKinds.Stat = table.freeze({ Meals = "meals", NightsOut = "nightsOut", PerfectPieces = "perfectPieces" })
 
 local K = ProfileKinds.Kind
 

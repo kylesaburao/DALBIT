@@ -588,6 +588,25 @@ test(
 	end
 )
 
+test(
+	"vipBound: the requests whose asker holds the VIP pass, in arrival order; a request with no player is none",
+	function()
+		local a, b, c = { vip = true }, { vip = false }, { vip = true }
+		local pending = {
+			{ id = 1, players = { a, b } },
+			{ id = 2, players = { b } },
+			{ id = 3, players = { c } },
+			{ id = 4, players = {} },
+		}
+		local got = HostRules.vipBound(pending, function(p)
+			return p.vip
+		end)
+		eq(#got, 2, "two VIP requests")
+		eq(got[1].id, 1, "the first asker decides: request 1 (a VIP with a guest)")
+		eq(got[2].id, 3, "then request 3; request 2 (not a VIP) and 4 (nobody) are not")
+	end
+)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hostdesk: " .. table.concat(failed, "; "))

@@ -5,14 +5,19 @@
 -- fixed cast and the house's guests never take it; set onto it, the reason warned, when the walk fails, so it never
 -- dances at the lift front), and dances there stint after stint, drifting like the cast
 -- (ClubLifeDancer.extraLoop); sent out, it stops dancing, walks to a clear point of the lift front's row
--- (ClubLifeExit.walkOut) and is removed once no player sees it. State in the venue's ClubLifeState, S first; each
--- body's own record lives in the adapter's closure.
+-- (ClubLifeExit.walkOut) and is removed once no player sees it. Before its spot an arrival makes the stops the front roles'
+-- jobs ask of it (ClubFront.arrive: the coat counter, the podium, the bar), and the way out is told to ClubFront.leaving;
+-- with the slots empty it does neither. State in the venue's ClubLifeState, S first; each body's own record lives in the
+-- adapter's closure.
 --
 --   ClubLifeExtras.points(S) -> { Point }
 --       -- the pit's spots as the runner's points (world x and z as plan x and y, world y as the height), in the pit
 --       -- area's order, so spot i is S.geo.pitArea's spot i
 --   ClubLifeExtras.point(v) -> Point, ClubLifeExtras.world(p) -> Vector3 -- the same mapping for one point and back
 --   ClubLifeExtras.free(S) -> (spot) -> boolean   -- the pit spot no one holds in Claims (VenueCrowd's free)
+--   ClubLifeExtras.visitor(S, looks) -> (make) -> boolean
+--       -- ClubFront.visit's body: a guest in the next of looks comes in by the lift front only to make the stops make(npc) gives
+--       -- and leave; false when its body could not be built. It holds no dancing spot
 --   ClubLifeExtras.adapter(S, looks, points) -> VenueCrowd.Adapter
 --       -- the runner's bodies in looks (the venue's Crowd.Looks list, worn in turn by arrival), on points
 -- Mirror of studio/club/ClubLifeExtras.luau in the project folder.
@@ -22,6 +27,7 @@ local Spots = require("./ClubLifeSpots")
 local Dancer = require("./ClubLifeDancer")
 local Exit = require("./ClubLifeExit")
 local Sight = require("./ClubLifeSight")
+local ClubFront = require("./ClubFront")
 local VenueCrowd = require("./VenueCrowd")
 local VenueLooks = require("./VenueLooks")
 
@@ -77,6 +83,55 @@ local function enter(S: S, b: Body)
 	b.entered = came
 end
 
+-- the stops the front roles' jobs ask of an arrival (ClubFront.arrive: the coat counter, the podium, the bar), each walked to
+-- and held until its wait ends, which it does by itself within a bound; nothing asked, nothing changes. Gives up the moment
+-- the body is retired or walked elsewhere
+local function walkStops(S: S, b: Body, mine: number, stops: { ClubFront.Stop }): boolean
+	local npc = b.npc
+	local function over(): boolean
+		return b.walks ~= mine or b.retired or npc.model.Parent == nil
+	end
+	-- the stops are legs before the spot: the door line the walk to the spot holds is the arrival's own, kept as it was
+	local outside = npc.outside
+	for _, stop in stops do
+		if not over() then
+			Exit.through(S, npc, function(): boolean
+				return (NpcWalk.walkTo(npc, stop.at, C.SpotReach))
+			end)
+			hold(function(): boolean
+				local waiting, holds = pcall(stop.wait)
+				return not over() and waiting and holds
+			end)
+		end
+		local finished, why: unknown = pcall(stop.finish)
+		if not finished then
+			warn("ClubLifeExtras: a ClubFront stop's finish failed for " .. tostring(npc.name) .. ": " .. tostring(why))
+		end
+	end
+	npc.outside = outside
+	return not over()
+end
+
+-- the stops the arrival's front roles ask for (ClubFront.arrive), walked
+local function frontStops(S: S, b: Body, mine: number): boolean
+	local arrive = ClubFront.arrive
+	if arrive == nil then
+		return true
+	end
+	local npc = b.npc
+	local ok, stops = pcall(arrive, npc)
+	if not ok then
+		warn(
+			"ClubLifeExtras: ClubFront.arrive failed, so "
+				.. tostring(npc.name)
+				.. " makes no stop: "
+				.. tostring(stops)
+		)
+		return true
+	end
+	return walkStops(S, b, mine, stops)
+end
+
 -- the arrival: to its spot (claimed when still free; set onto it only when truly stuck, the reason warned), then
 -- dancing until it is sent out
 local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, done: () -> ())
@@ -84,6 +139,11 @@ local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, d
 	b.busy = true
 	if spot ~= nil and Claims.claim(S.geo.pitArea.key(spot), npc) then
 		npc.spot = spot
+	end
+	if not frontStops(S, b, mine) then
+		Spots.release(npc)
+		b.busy = false
+		return
 	end
 	local ok: boolean, why: string? = false, nil
 	Exit.through(S, npc, function(): boolean
@@ -117,6 +177,10 @@ end
 local function depart(S: S, b: Body, mine: number, done: () -> ())
 	local npc = b.npc
 	npc.leaving = true
+	local leaving = ClubFront.leaving
+	if leaving ~= nil then
+		pcall(leaving, npc)
+	end
 	hold(function(): boolean
 		return b.busy and npc.model.Parent ~= nil
 	end)
@@ -142,6 +206,51 @@ local function retire(S: S, b: Body)
 		return npc.model.Parent ~= nil and not Sight.unseen(S, npc.root.Position)
 	end)
 	Exit.remove(S, npc)
+end
+
+-- a visitor's whole stay: in at the lift front, the stops make gives, then out by the lift front and removed there once no
+-- player sees it
+local function visitStay(S: S, b: Body, make: (npc: any) -> { ClubFront.Stop })
+	enter(S, b)
+	if not b.entered then
+		return
+	end
+	local npc = b.npc
+	b.busy = true
+	local ok, stops = pcall(make, npc)
+	if ok then
+		walkStops(S, b, 0, stops)
+	else
+		warn("ClubLifeExtras: a visitor's stops failed for " .. tostring(npc.name) .. ": " .. tostring(stops))
+	end
+	if npc.model.Parent ~= nil then
+		local leaving = ClubFront.leaving
+		if leaving ~= nil then
+			pcall(leaving, npc)
+		end
+		Exit.walkOut(S, npc, function(): boolean
+			return npc.model.Parent == nil
+		end)
+	end
+	b.busy = false
+	retire(S, b)
+end
+
+-- the visitor's way in (ClubFront.visit): a guest in the next of looks, brought in only to make make's stops and leave; false,
+-- the reason warned by the spawn, when its body could not be built
+function ClubLifeExtras.visitor(S: S, looks: { VenueLooks.Look }): (make: (npc: any) -> { ClubFront.Stop }) -> boolean
+	local count = 0
+	return function(make: (npc: any) -> { ClubFront.Stop }): boolean
+		count += 1
+		local npc = Spots.spawnNpc(S, looks[(count - 1) % #looks + 1])
+		if npc == nil then
+			return false
+		end
+		npc.area = S.geo.pitArea
+		local b: Body = { npc = npc, walks = 0, entered = false, busy = false, retired = false }
+		task.spawn(visitStay, S, b, make)
+		return true
+	end
 end
 
 function ClubLifeExtras.adapter(S: S, looks: { VenueLooks.Look }, points: { Point }): VenueCrowd.Adapter
