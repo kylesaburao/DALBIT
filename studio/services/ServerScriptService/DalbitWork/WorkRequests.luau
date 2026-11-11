@@ -1,7 +1,7 @@
 --!strict
 -- WorkRequests: the Request remote's server side (docs/ops/rules.md "Remotes trust nothing"). Every request is checked
 -- (WorkArgs: the verb, each argument's type and bounds), rate limited per player and act (DalbitShared.Limiter: a repeat inside
--- Client.RequestGap is dropped, a Do per its offer verb, a Deck per its verb and a Pad per its pad), then handled. What it
+-- Client.ServerGap (a share of the client's send gap) is dropped, a Do per its offer verb, a Deck per its verb and a Pad per its pad), then handled. What it
 -- trusts of the client is nothing: a chip is booked by WorkRules, a press is checked against the player's own offers and
 -- their reach by Jobs, a host pick by the host desk. No WORK action can block, eject or touch another player. A dropped
 -- request is warned once per verb. ModuleScript at ServerScriptService.DalbitWork.WorkRequests.
@@ -60,7 +60,7 @@ function WorkRequests.new(ctx: Ctx)
 	})
 	local gaps: Limiter.Gaps = {}
 	for _, act in args.acts() do
-		gaps[act] = W.Client.RequestGap :: number
+		gaps[act] = W.Client.ServerGap :: number
 	end
 	local limiter = Limiter.new(gaps, ctx.say) :: Limiter.Limiter<Player>
 
@@ -92,10 +92,22 @@ function WorkRequests.new(ctx: Ctx)
 	local function deck(player: Player, verb: unknown, value: unknown)
 		local shift = state.book.shifts[player]
 		if shift == nil or state.chipById[shift.chip].deck == nil or type(verb) ~= "string" then
+			ctx.say(
+				"deckoff:" .. player.Name,
+				"DalbitWork.WorkRequests: a Deck request from " .. player.Name .. " off the decks dropped"
+			)
 			return
 		end
 		local ok, reason = ctx.decks.request(player, verb, value)
 		if not ok then
+			local word = if reason ~= nil then W.Decks.RefusalWords[reason] else nil
+			if word == nil then
+				ctx.say(
+					"deckword:" .. tostring(reason),
+					"DalbitWork.WorkRequests: no word for a DECKS refusal " .. tostring(reason)
+				)
+			end
+			WorkState.sayDeck(state, player, word)
 			ctx.say(
 				"deck:" .. tostring(reason),
 				"DalbitWork: a DECKS " .. verb .. " from " .. player.Name .. " refused: " .. tostring(reason)

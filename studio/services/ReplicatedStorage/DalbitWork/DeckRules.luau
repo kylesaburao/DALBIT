@@ -23,16 +23,42 @@
 --                                           -- again (a seek or resume of the same key is not one)
 --   DeckRules.running(deck, now, decks)     -- { [pad] = the server time it ends } for the pads playing now
 --   DeckRules.hypeReady(deck, decks)        -- the time HYPE may fire again, or nil when it may now (never fired)
+--   DeckRules.view(deck, zone, music, list, titles, now, decks, line) -- State.deck as the server sends it: { zone, track,
+--                                           -- title, start, length, paused (the music's: Music), list (the zone's track
+--                                           -- keys), titles (by key), next, pads (running), hypeAt (HYPE's next time) },
+--                                           -- plus line (a passing word for a refused press) when given
 --   DeckRules.time(seconds)                 -- "M:SS" (whole seconds, never below 0)
 --   DeckRules.fired(at, now, seconds)       -- seconds since a pad or HYPE fired at server time `at`, while that is
 --                                           -- inside `seconds` (a late joiner's old time is not a firing); else nil
 --   DeckRules.sweep(age, seconds, high, low) -- FILTER's cut-off `age` seconds in: high down to low at the middle and
 --                                           -- back, even in pitch (geometric)
 --   DeckRules.shake(age, seconds)           -- HYPE's shake envelope, 1 at the press easing to 0 at `seconds`
--- Types: Deck.
+-- Types: Deck, Music, View.
 local DeckRules = {}
 
 export type Deck = { next: string?, picked: string?, hypeAt: number?, padAt: { [string]: number } }
+
+export type Music = {
+	track: string?,
+	title: string?,
+	start: number?,
+	length: number?,
+	paused: number?,
+}
+export type View = {
+	zone: string,
+	track: string?,
+	title: string?,
+	start: number?,
+	length: number?,
+	paused: number?,
+	list: { string },
+	titles: { [string]: string },
+	next: string?,
+	pads: { [string]: number },
+	hypeAt: number?,
+	line: string?,
+}
 
 local SECONDS_PER_MINUTE = 60
 
@@ -144,6 +170,32 @@ end
 function DeckRules.hypeReady(deck: Deck, decks: { HypeGap: number }): number?
 	local at = deck.hypeAt
 	return if at ~= nil then at + decks.HypeGap else nil
+end
+
+function DeckRules.view(
+	deck: Deck,
+	zone: string,
+	music: Music,
+	list: { string },
+	titles: { [string]: string },
+	now: number,
+	decks: { PadSeconds: number, HypeGap: number },
+	line: string?
+): View
+	return {
+		zone = zone,
+		track = music.track,
+		title = music.title,
+		start = music.start,
+		length = music.length,
+		paused = music.paused,
+		list = list,
+		titles = titles,
+		next = deck.next,
+		pads = DeckRules.running(deck, now, decks),
+		hypeAt = DeckRules.hypeReady(deck, decks),
+		line = line,
+	}
 end
 
 function DeckRules.time(seconds: number): string

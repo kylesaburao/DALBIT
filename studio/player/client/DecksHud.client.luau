@@ -10,7 +10,8 @@
 -- while paused); NEXT, a chip with the queued title or NONE (lit while one is queued) that opens the picker: a chip per
 -- track of the zone's list, the queued one lit, a tap queueing it (the queued one again unqueues it) and closing the
 -- picker; SKIP; the pads (Client.Pads), each lit while it plays (the deck's pads, until their end times); HYPE, dimmed
--- until the deck's hypeAt. Every press goes to the server as (WorkNames.Request.Deck, a DeckVerb, its value), queued
+-- until the deck's hypeAt; then one row for the server's word on a refused press (the deck's line), shown while it has one.
+-- Every press goes to the server as (WorkNames.Request.Deck, a DeckVerb, its value), queued
 -- one each RequestGap (WorkState.send); the server's answer is the next State. The time reads again only when its
 -- second changes, on a Heartbeat connected only while the panel shows.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.DecksHud. Mirror of
@@ -152,6 +153,11 @@ for _, name in pads do
 	padChips[name] = held
 end
 
+-- the server's word for a refused press, one row, shown while it has one
+local refusedBox = section()
+local refusedLine = line(refusedBox, "", ROLE.Secondary)
+refusedBox.Visible = false
+
 -- HYPE
 local hypeChip = chip(section(), deckWord(DECK.Hype))
 scope:add(hypeChip.button.Activated:Connect(function()
@@ -230,6 +236,8 @@ local function show()
 	for key, held in pickChips do
 		setState(held, if key == queued then STATE.Lit else STATE.Rest)
 	end
+	HudText.text(refusedLine, d.line or "")
+	refusedBox.Visible = d.line ~= nil
 	shownSecond = nil
 	tick()
 	if beat == nil then

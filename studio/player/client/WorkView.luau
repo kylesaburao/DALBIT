@@ -32,7 +32,7 @@
 --   rules.tap(taps, key) / untap(taps)     the mixer's taps after a back-bar tap (at most T.MaxTaps) or a tap on those held
 --   rules.recipe(recipes, drink) -> { string }?   a drink's recipe as words (its taps, then its method)
 --   rules.host(host) -> Host?              the HOST panel: { open, parties = { { id, party, size?, tables } } }
---   rules.deck(raw) -> Deck?               the DECKS panel's view of a State's deck
+--   rules.deck(raw) -> Deck?               the DECKS panel's view of a State's deck (with line: a refused press's word)
 --   rules.panelWidth(cellW, cols) -> number   a panel cols chips cellW wide across, RowGap apart, inside PanelPadding
 -- Types: Names, Values, Recipe, ChipRow, View, Group, GroupChip, OfferRaw, Diff, Card, CardStep, PassView, Host, Party, Deck, Rules.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.WorkView. Mirror of studio/player/client/WorkView.luau in the project
@@ -101,6 +101,7 @@ export type Deck = {
 	next: string?,
 	pads: { [string]: number },
 	hypeAt: number?,
+	line: string?,
 }
 export type Rules = {
 	list: (text: unknown) -> { string },
@@ -236,6 +237,7 @@ local function deckOf(raw: { [any]: any }?): Deck?
 		next = str(raw.next),
 		pads = pads,
 		hypeAt = num(raw.hypeAt),
+		line = str(raw.line),
 	}
 end
 

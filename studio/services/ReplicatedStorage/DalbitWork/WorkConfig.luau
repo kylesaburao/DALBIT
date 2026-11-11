@@ -78,6 +78,7 @@ export type Decks = {
 	HypeAttribute: string,
 	Fx: { [string]: string | number },
 	Words: { [string]: string },
+	RefusalWords: { [string]: string },
 }
 export type ClientValue = string | number | boolean
 export type Config = {
@@ -116,7 +117,7 @@ export type KitView = {
 	Settings: { Client: { ChangeGap: number, PanelWidth: number, RailHeight: number } },
 	Sound: { Sync: { PressLead: number }, Playlists: { [string]: { string } } },
 	Detail: { WASH_BPM: number },
-	Profile: { Client: { ToastSeconds: number } },
+	Profile: { Client: { ToastSeconds: number, ServerGapShare: number } },
 	Atmosphere: { Banner: { Fade: number } },
 	ClubLife: { Client: { DisplayOrder: number, ReduceMotion: string, ShakeFreq: number } },
 }
@@ -492,6 +493,14 @@ local function decks(kit: KitView): Decks
 			None = "NONE",
 			Seconds = "S",
 		},
+		-- the DECKS panel's one-row line for a refused press, by WorkNames.DeckRefusal
+		RefusalWords = {
+			Bad = "NOT THAT ONE",
+			Busy = "WAIT A MOMENT",
+			NoMusic = "NO MUSIC HERE",
+			NotListed = "NOT ON THE LIST",
+			NotOn = "NOT ON THE DECKS",
+		},
 	}
 end
 
@@ -549,6 +558,9 @@ local function clientDerived(client: { [string]: ClientValue }, c: Config, kit: 
 	end
 	client.DisplayOrder = kit.ClubLife.Client.DisplayOrder
 	client.RequestGap = kit.Settings.Client.ChangeGap -- a tap's repeat inside it is dropped, as the settings' changes
+	-- the server's gap between a player's requests of one act: a share of RequestGap, so requests the client sends one
+	-- RequestGap apart never meet a timer jitter's drop (as Kit.Profile.Client.ServerGap)
+	client.ServerGap = kit.Settings.Client.ChangeGap * kit.Profile.Client.ServerGapShare
 	client.HoldSeconds, client.StationReach, client.Tick = c.HoldSeconds, c.StationReach, c.Tick
 	client.Open, client.Full = c.Open, c.Full
 	client.Groups = table.concat(c.Groups, ",")
