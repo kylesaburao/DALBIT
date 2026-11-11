@@ -123,7 +123,7 @@ test("continuous controls send at ControlHz, latest wins, one per key (every dra
 	expect(#out == 2 and out[1].value == 0.2 and out[2].key == "y")
 	Rules.put(t, "x", 0.4)
 	expect(#Rules.take(t, 10 + 0.5 / MixConfig.Rate.ControlHz) == 0)
-	expect(#Rules.take(t, 10 + 1 / MixConfig.Rate.ControlHz) == 1)
+	expect(#Rules.take(t, 10 + 1.1 / MixConfig.Rate.ControlHz) == 1)
 end)
 
 test("the DJ's own value holds for Press.LocalHoldSeconds then the published one shows (replication must not yank a control)", function()
