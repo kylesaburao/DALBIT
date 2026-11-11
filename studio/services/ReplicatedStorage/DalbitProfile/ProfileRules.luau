@@ -21,7 +21,8 @@
 -- "owned", "balance", "self", "slot", "checked", "pieces", "burnt", "free". CHEF earns; SPILL takes MOON back as a priced entry.
 -- The Robux store (brief 61; ServerScriptService.DalbitProfile.Store builds the entries through `record`) adds stored
 -- fields changed only by ledger entries (ProfileStoreFields): passes, receipts, pendingGifts, owedMoments, lastFreeMoment
--- and unlocked (a role lock opened with MOON, a priced entry with `unlock`, refused like a purchase). An entry with
+-- and unlocked (a role lock opened with MOON, a priced entry with `unlock`, refused like a purchase), and the MOON owed
+-- back to a dropped gift's giver (ProfileOwed: a merge records it, settleOwed refunds it once). An entry with
 -- `receipt` counts only when that id is not in `receipts`; `bought` is MOON bought with Robux (never `earned`). A first-ever
 -- profile written by one of these entries gets the welcome MOON in that same merge and shows no welcome when it joins.
 -- The play multiplier (ProfileMultiplier, Kit.Store.Multiplier): a grant of a kind earned by play (ProfileKinds.Multiplied)
@@ -33,6 +34,7 @@
 local ProfileStoreFields = require("./ProfileStoreFields")
 local ProfileKinds = require("./ProfileKinds")
 local ProfileMultiplier = require("./ProfileMultiplier")
+local ProfileOwed = require("./ProfileOwed")
 local ProfileSections = require("./ProfileSections")
 local ProfileShift = require("./ProfileShift")
 local ProfileShop = require("./ProfileShop")
@@ -74,6 +76,8 @@ local KNOWN = {
 	owedMoments = true,
 	sections = true,
 	lastFreeMoment = true,
+	owedOut = true,
+	owedMoon = true,
 }
 
 local function set(list)
@@ -164,6 +168,8 @@ function ProfileRules.fresh()
 		owedMoments = {},
 		sections = {},
 		lastFreeMoment = nil,
+		owedOut = {},
+		owedMoon = {},
 	}
 end
 
@@ -438,7 +444,14 @@ function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 			e.item, e.from = nil, nil
 			e.bought = e.ownedBought
 		end
+		if e.settleOwed ~= nil then
+			e = ProfileOwed.take(out, e) -- settled from the stored record, or nothing when it is gone
+			if e == nil then
+				continue
+			end
+		end
 		if not claim(out, e) then
+			ProfileOwed.dropped(out, e) -- a dropped MOON gift: its giver is owed (ProfileOwed)
 			continue
 		end
 		local points, price = e.points or 0, e.price or 0
@@ -491,10 +504,12 @@ end
 local shop: ProfileShop.Shop -- the shop rules, built below on the entry helpers
 
 -- A player's session: `id` unique across servers and joins (the server's JobId, the UserId and the join time), the
--- decoded stored value (nil: none stored, or the load failed) and whether the load succeeded.
-function ProfileRules.session(id: string, stored, loaded: boolean)
+-- decoded stored value (nil: none stored, or the load failed), whether the load succeeded and the player's UserId (a
+-- held gift's giver, owed its MOON back if the gift is dropped: ProfileOwed).
+function ProfileRules.session(id: string, stored, loaded: boolean, userId: number?)
 	return {
 		id = id,
+		userId = userId,
 		stored = stored,
 		ledger = { loaded = loaded, entries = {}, equips = {} },
 		-- this session's memory, never stored: each seat's last sitting ({ left, granted }), the meals (by meal id)
@@ -648,6 +663,23 @@ function ProfileRules.release(session): { ProfileShop.Held }
 		end
 	end
 	return released
+end
+
+-- A loaded session's MOON owed back for dropped gifts (its stored `owedMoon`, ProfileOwed): one settle entry per record,
+-- each refunding the record's amount once in the merge that clears it. Returns the entries added (none: nothing owed, or
+-- each already in the ledger).
+function ProfileRules.settleOwed(session): { any }
+	local added = {}
+	if not session.ledger.loaded then
+		return added
+	end
+	for _, e in ProfileOwed.settles(session.stored) do
+		local ok, entry = ProfileRules.record(session, e.kind, e.fields, e.id)
+		if ok then
+			table.insert(added, entry)
+		end
+	end
+	return added
 end
 
 -- An entry of the Robux store's (see the header): `fields` are its fields (receipt, bought, passes, intent and the

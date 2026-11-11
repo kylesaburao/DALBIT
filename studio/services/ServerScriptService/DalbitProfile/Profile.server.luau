@@ -44,6 +44,8 @@
 --     toast and State's `multiplier` carry the final value.
 --   ProfileApi (ProfileApiRuntime): the grants, sections and signals other systems use; grant() tells it each grant that
 --     lands, ProfileAreaRun each area entry, and the request and store paths each purchase.
+--   Owed MOON (ProfileOwedRun): a held gift dropped at its recipient's save is repaid to its giver once, at once when
+--     they are here, else at their next load, with the line Kit.MoonPanel.Reason_RecipientOwns.
 --   Result (ProfileResultRuntime, the contract ReplicatedStorage.DalbitProfile.ProfileResult): each Buy, Gift, BuyRobux and
 --     GiftTargets request answered to its sender: pending, ok, failed with a reason, sent, recipient left; GiftTargets
 --     answers who a gift can go to (never the asker, an owner of the item or one it is held for: ProfileRules.owns).
@@ -111,6 +113,7 @@ local ProfileApi = require("./ProfileApi")
 local ProfileApiRuntime = require("./ProfileApiRuntime")
 local ProfileRoles = require("./ProfileRoles")
 local ProfileResultRuntime = require("./ProfileResultRuntime")
+local ProfileOwedRun = require("./ProfileOwedRun")
 local Limiter = require(ReplicatedStorage.DalbitShared.Limiter)
 local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 -- the shared helpers' names under ReplicatedStorage
@@ -288,6 +291,7 @@ end
 
 local schedule -- ProfileSaves' (below)
 local result: ProfileResultRuntime.Runtime<Player> -- the Result remote's answers (below, once the store exists)
+local owed: ProfileOwedRun.Run<Player> -- the MOON owed back for dropped gifts (below, once the store exists)
 
 -- a held gift whose payment landed (ProfileRules.saved's deliver): the item into its recipient's ledger, if they are
 -- still here (their state stays while they leave) and don't own it already; else the gift is cancelled and the giver
@@ -333,6 +337,7 @@ local function landed(player: Player, s, outcome)
 	for _, g in outcome.cancelled do
 		result.giftRefused(g.entry)
 	end
+	owed.check(player, s)
 end
 
 -- the saves (ProfileSaves): scheduled, on leaving and at shutdown
@@ -499,6 +504,19 @@ local robux = Store.new({
 	disconnects = disconnects,
 })
 mayGift = robux.mayGift
+owed = ProfileOwedRun.new({
+	settleOwed = ProfileRules.settleOwed,
+	repay = robux.repay,
+	userIdOf = function(player: Player): number
+		return player.UserId
+	end,
+	liveState = liveState,
+	changed = changed,
+	toast = toast,
+	line = Kit.MoonPanel.Reason_RecipientOwns,
+	spawn = task.spawn,
+	say = SayOnce.new(warn),
+})
 result = ProfileResultRuntime.new({
 	actions = Kit.Profile.Actions,
 	kinds = Kit.Store.Kinds,
@@ -632,6 +650,7 @@ local function retryLoad(player: Player, s)
 			ProfileRules.loaded(s.session, ProfileRules.decode(raw, R))
 			changed(player, s)
 			api.loaded(player, s)
+			owed.check(player, s)
 			return
 		end
 	end
@@ -642,7 +661,7 @@ local function join(player: Player)
 		return
 	end
 	local id = string.format("%s:%d:%d", game.JobId, player.UserId, math.floor(now() * 1000))
-	local s = ProfileState.new(ProfileRules.session(id, nil, false))
+	local s = ProfileState.new(ProfileRules.session(id, nil, false, player.UserId))
 	ProfileRules.setFactor(s.session, function(): number
 		return R.multiplier.of((viewOf(player, s)).passes, isStaff(player))
 	end)
@@ -681,6 +700,7 @@ local function join(player: Player)
 	s.ready = true
 	if s.session.ledger.loaded then
 		api.loaded(player, s)
+		owed.check(player, s)
 	end
 	if moments ~= nil then
 		moments.playerReady(player.UserId)

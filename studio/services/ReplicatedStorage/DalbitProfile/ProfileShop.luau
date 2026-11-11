@@ -5,7 +5,8 @@
 -- held gift. Each adds a ledger entry through ProfileRules' own `add`.
 -- A held gift is the sender's (memory.gifts, by the payment's id); the recipient's memory.incoming names it (the
 -- payment's id -> the item) until it settles, so a held item counts as owned (`owns`) for a second gift, the recipient's
--- own BUY and GiftTargets: one item is never paid for twice (MOON-R1-1).
+-- own BUY and GiftTargets: one item is never paid for twice (MOON-R1-1). A held gift's entry carries `refundTo` (the
+-- sender's session has a userId), so a save that drops it owes the sender the MOON back (ProfileOwed).
 --
 --   ProfileShop.owns(view, incoming, id) -> boolean   owned in the view, or held for the session (its memory.incoming)
 --   ProfileShop.new(deps) -> Shop
@@ -25,6 +26,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileShop. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileShop.luau.
 local ProfileKinds = require("./ProfileKinds")
+local ProfileOwed = require("./ProfileOwed")
 
 local ProfileShop = {}
 
@@ -134,6 +136,9 @@ function ProfileShop.new(deps: Deps): Shop
 		)
 		local got = { id = deps.newId(recipient, "gift"), kind = KIND.Gifted, item = id, from = fromName }
 		if hold == true and not blind then
+			if sender.userId ~= nil then
+				got.refundTo = ProfileOwed.tag(paid.id, sender.userId, item.price) -- owed back if a save drops it
+			end
 			sender.memory.gifts[paid.id] = { recipient = recipient, entry = got, price = item.price }
 			recipient.memory.incoming[paid.id] = id
 			return true, paid, got, true
