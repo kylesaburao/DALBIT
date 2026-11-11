@@ -12385,6 +12385,20 @@ Kit.ClubLife.BodyFolders = Kit.Seats.BodyFolders
 -- call is never offered and the lift call wins its key (E); a seat further off keeps its prompt, the nearer prompt
 -- taking E where the two reaches overlap
 Kit.Seats.CallClear = Kit.Lifts.CallDistance
+
+-- The two ECLIPSE VIP booths' hold (brief 61 item 32; script-only: no Build reads it). A booth with nobody seated in it
+-- is held while at least one VIP holder (a Player whose VipAttribute is true) is in ECLIPSE (Kit.clubBox): its seats are
+-- held in Claims as a player hold (NPC parties skip them), a non-VIP, non-staff player's press is refused and their
+-- prompt reads Reserved. VIP holders and staff (Kit.Atmosphere.Staff.attribute) sit freely. The booths are the chunk
+-- Models whose name starts with ChunkPrefix (Build names them ChunkPrefix .. Plan.VIP_BOOTH_X); their Seats are found
+-- by their sit prompts (Kit.Seats.Name).
+Kit.VipBooths = {
+	VipAttribute = "Pass_Vip", -- true on a Player holding the VIP pass (the store core sets it)
+	ChunkPrefix = "VipBooth_",
+	HeldAttribute = "VipHeld", -- true on a booth Seat while its booth is held
+	HoldKind = "Vip", -- the kind of the hold record the seats are claimed with (HostRules.hold)
+	Reserved = "RESERVED", -- a held seat's prompt text for a player who may not sit there
+}
 -- the swing doors' prompt (Walls.swing builds each with a ProximityPrompt and a clone of the DoorSwing template): its
 -- words, which ServerScriptService.DoorWords sets on every swing door at run start, so a built door shows them without
 -- a rebuild
