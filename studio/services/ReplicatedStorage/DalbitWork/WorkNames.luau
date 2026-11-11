@@ -1,0 +1,78 @@
+--!strict
+-- WorkNames: the names the shift rules (WorkRules, JobRules, DeckRules) and WorkConfig share, each defined once and
+-- frozen. Pure data, requires nothing. ReplicatedStorage.DalbitWork.WorkNames.
+--
+--   WorkNames.State    a chip's state as WorkRules.state returns it (WorkConfig.Open and Full are its words)
+--   WorkNames.Refusal  why WorkRules.clockIn refuses: already on a shift, the entry not free, a chip with no role
+--   WorkNames.Kind     the job kinds of the NPC job queue (Service.KINDS; Kit.Npc.JobRoles has a key for each)
+--   WorkNames.Verb     the prompts a chip's player is offered (WorkConfig.Verbs has an entry for each)
+--   WorkNames.Offer    the verbs of an offered prompt (JobRules.offers): the Verb names, plus Step (a cook step) and
+--                      Deliver (the tray at its table)
+--   WorkNames.OfferId  string.format patterns of the prompts' ids that carry the ticket (and the step)
+--   WorkNames.Look     how a mixed drink came out
+--   WorkNames.Prefix   the prefixes of WorkConfig.Client's per-name keys the HUDs read as attributes
+local WorkNames = table.freeze({
+	State = table.freeze({ Open = "Open", Full = "Full" }),
+	-- the Request remote's first argument (client to server), and its second for Close and Deck
+	Request = table.freeze({
+		ClockIn = "ClockIn",
+		ClockOut = "ClockOut",
+		Close = "Close",
+		Ready = "Ready",
+		Do = "Do",
+		Match = "Match",
+		Call = "Call",
+		Mix = "Mix",
+		Assign = "Assign",
+		Deck = "Deck",
+	}),
+	Panel = table.freeze({ Work = "Work", Host = "Host", Mix = "Mix" }),
+	DeckVerb = table.freeze({ Next = "Next", Skip = "Skip", Pad = "Pad", Hype = "Hype" }),
+	DeckRefusal = table.freeze({
+		Bad = "Bad",
+		Busy = "Busy",
+		NoMusic = "NoMusic",
+		NotListed = "NotListed",
+		NotOn = "NotOn",
+	}),
+	Refusal = table.freeze({ Shift = "shift", Full = "full", Role = "role" }),
+	Kind = table.freeze({ Order = "Order", Cook = "Cook", Plate = "Plate", Lift = "Lift", Carry = "Carry" }),
+	Verb = table.freeze({
+		Cook = "Cook",
+		Plate = "Plate",
+		Run = "Run",
+		Carry = "Carry",
+		Mix = "Mix",
+		Greet = "Greet",
+		Seat = "Seat",
+		Decks = "Decks",
+	}),
+	Offer = table.freeze({
+		Cook = "Cook",
+		Run = "Run",
+		Carry = "Carry",
+		Mix = "Mix",
+		Greet = "Greet",
+		Step = "Step",
+		Deliver = "Deliver",
+	}),
+	OfferId = table.freeze({ Step = "Step:%s:%d", Deliver = "Deliver:%s" }),
+	Look = table.freeze({ Right = "Right", Off = "Off", Cloudy = "Cloudy" }),
+	Prefix = table.freeze({
+		Group = "Group_",
+		Verb = "Verb_",
+		Step = "Step_",
+		Hold = "Hold_",
+		Bar = "Bar_",
+		Pad = "Pad_",
+		Deck = "Deck_",
+		Fx = "Fx_",
+		Player = "Player_",
+		Class = "Class_",
+		Look = "Look_",
+	}),
+})
+
+export type Names = typeof(WorkNames)
+
+return WorkNames
