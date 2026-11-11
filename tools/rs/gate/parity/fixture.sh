@@ -9,22 +9,38 @@
 #   lint: (on sha) a file with selene warnings, so the totals carry selene counts;
 #   down: (on prev, branch `down`) a clean new file and Chain deleted, so --rebaseline writes the baseline (ADDED,
 #         REMOVED, RATCHET DOWN ONLY).
-# Then, each pair a run of its own (the gate file given is only read, fed on stdin):
-#   P=studio/gates/tests/code_quality_test.py
+# The Python gate is taken from <ref>, a commit of the real repo from before the switch deleted it (671063080, the
+# acceptance's base, has it): its code_quality_test.py and the machine_lock.py it imports are written with `git show`
+# into <dir>.python-gate/ (which must not exist either), and the last line prints that copy as `python-gate <path>`.
+# Nothing reads the live tree's Python gate. Then, each pair a run of its own (the copy is only read, fed on stdin):
+#   P=<the python-gate path>
 #   tools/rs/gate/parity/parity.sh --python-gate $P <dir> <prev> <sha> <out1>
 #   tools/rs/gate/parity/parity.sh --python-gate $P <dir> <sha> <lint> <out2>
 #   tools/rs/gate/parity/parity.sh --with-rebaseline --python-gate $P <dir> <prev> <down> <out3>
-#   tools/rs/gate/parity/fixture.sh <dir>
+#   tools/rs/gate/parity/fixture.sh <ref> <dir>
 
 emulate -L zsh
 setopt err_exit no_unset
 
+# The Python gate's files at <ref>, by their repo paths.
+PYTHON_GATE=studio/gates/tests/code_quality_test.py
+PYTHON_LOCK=studio/gates/machine_lock.py
+GATE_COPY_SUFFIX=.python-gate
+
 here=${0:A:h}
 real=${here:h:h:h:h}
 source $here/python_gate.zsh
-(( $# == 1 )) || { print -u2 "fixture: usage: fixture.sh <dir>"; exit 2 }
-dir=${1:A}
+(( $# == 2 )) || { print -u2 "fixture: usage: fixture.sh <ref> <dir>"; exit 2 }
+ref=$1
+dir=${2:A}
+copy=$dir$GATE_COPY_SUFFIX
 [[ -e $dir ]] && { print -u2 "fixture: $dir exists"; exit 2 }
+[[ -e $copy ]] && { print -u2 "fixture: $copy exists"; exit 2 }
+for f in $PYTHON_GATE $PYTHON_LOCK; do
+  git -C $real cat-file -e $ref:$f 2>/dev/null || { print -u2 "fixture: $ref has no $f"; exit 2 }
+  mkdir -p $copy/${f:h}
+  git -C $real show $ref:$f > $copy/$f
+done
 mkdir -p $dir/studio/src/tests $dir/studio/mirror $dir/studio/gates/tests $dir/tools/luau
 for f in selene.toml moonlight.yml roblox.yml stylua.toml tools/luau/globalTypes.None.d.luau; do
   cp $real/$f $dir/$f
@@ -43,7 +59,7 @@ git init -q
 gitc() { git -c user.name=gate-fixture -c user.email=gate-fixture@invalid -c commit.gpgsign=false "$@" }
 gitc add -A
 gitc commit -qm "fixture: a clean tree"
-python_gate_run $real/studio/gates/tests/code_quality_test.py --rebaseline > rebaseline.log 2>&1
+python_gate_run $copy/$PYTHON_GATE --rebaseline > rebaseline.log 2>&1
 gitc add studio/gates
 gitc commit -qm "fixture: its baseline, by the gate's --rebaseline"
 rm rebaseline.log
@@ -69,3 +85,4 @@ print -r -- "prev $prev"
 print -r -- "sha $sha"
 print -r -- "lint $lint"
 print -r -- "down $(git rev-parse HEAD)"
+print -r -- "python-gate $copy/$PYTHON_GATE"
