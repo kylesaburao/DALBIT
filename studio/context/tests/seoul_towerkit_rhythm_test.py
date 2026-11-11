@@ -22,11 +22,11 @@ KEEP_STEPS = (1, 2, 3)   # the keep_every values tried
 PIER_COUNTS = 16    # pier counts tried: 1 up to this (exclusive)
 
 
-def lengths():
+def lengths() -> list[float]:
     return [k * STEP for k in range(1, int(LONGEST / STEP) + 1)]
 
 
-def check_spans():
+def check_spans() -> tuple[bool, str]:
     """Catches a slot not SLOT_W wide, or an inner pier not PIER_SLOTS slots wide."""
     for L in lengths():
         s = R.slots(L)
@@ -37,7 +37,7 @@ def check_spans():
     return True, "slots SLOT_W wide, inner piers PIER_SLOTS * SLOT_W"
 
 
-def check_centred():
+def check_centred() -> tuple[bool, str]:
     """Catches an off-centre run or an end pier thinner than a pier."""
     for L in lengths():
         s = R.slots(L)
@@ -49,7 +49,7 @@ def check_centred():
     return True, "the run centred, both end piers equal and at least a pier wide"
 
 
-def check_most():
+def check_most() -> tuple[bool, str]:
     """Catches a face given fewer slots than fit (one more slot would still leave pier-wide ends)."""
     for L in lengths():
         n = len(R.slots(L))
@@ -58,7 +58,7 @@ def check_most():
     return True, "every face gets as many slots as fit"
 
 
-def check_short():
+def check_short() -> tuple[bool, str]:
     """Catches a slot on a face too short for one (a chamfer-sized face)."""
     short = 2 * R.PIER_W + V.SLOT_W - STEP
     return R.slots(short) == [] and R.end_pier(short) == short / 2, f"a {short} face gets no slot, all pier"
@@ -97,7 +97,7 @@ def check_kept_piers() -> tuple[bool, str]:
     return False, "kept_piers(%d, 0) did not raise" % PIER_COUNTS
 
 
-def main():
+def main() -> int:
     results = [check_spans(), check_centred(), check_most(), check_short(), check_kept_runs(), check_kept_piers()]
     bad = 0
     for passed, msg in results:
