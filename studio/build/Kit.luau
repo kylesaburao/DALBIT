@@ -10792,6 +10792,22 @@ Kit.Profile.Display = {
 	PromptTag = "DalbitShopPrompt",    -- CollectionService tag of every prompt that opens SHOP
 	DisplayAttribute = "Display",      -- an anchor's place: one of Places
 	Places = { Boutique = "Boutique", Lift = "Lift" },
+	-- the boutique's display risers and pads, by the names Shops builds them under and DisplaySpare reads: Riser the
+	-- black block, Top the plate over it (an anchor's part), Link the ObjectValue under Top that points at Riser; Pad
+	-- and Step the flair group's pad and row steps (an anchor's part), Rim the pad's brass edge. DisplaySpare hides an
+	-- empty anchor's parts (HiddenTransparency, not queryable) and keeps each part's built Transparency and CanQuery in
+	-- the SavedTransparency and SavedCanQuery attributes until it is shown again
+	Spare = {
+		Riser = "Riser",
+		Top = "RiserTop",
+		Link = "RiserBlock",
+		Pad = "FlairPad",
+		Step = "FlairStep",
+		Rim = "PadRim",
+		SavedTransparency = "SpareTransparency",
+		SavedCanQuery = "SpareCanQuery",
+		HiddenTransparency = 1,
+	},
 	SlotAttribute = "Slot",            -- a boutique anchor's (and its prompt's) catalogue slot
 	IndexAttribute = "Index",          -- a lift anchor's place in the night's featured list, 1 .. Featured; a boutique
 	                                   -- anchor's place among its slot's anchors, which take the slot's items in order
@@ -12281,6 +12297,20 @@ Kit.ClubLife.BodyFolders = Kit.Seats.BodyFolders
 -- call is never offered and the lift call wins its key (E); a seat further off keeps its prompt, the nearer prompt
 -- taking E where the two reaches overlap
 Kit.Seats.CallClear = Kit.Lifts.CallDistance
+
+-- The two ECLIPSE VIP booths' hold (brief 61 item 32; script-only: no Build reads it). A booth with nobody seated in it
+-- is held while at least one VIP holder (a Player whose VipAttribute is true) is in ECLIPSE (Kit.clubBox): its seats are
+-- held in Claims as a player hold (NPC parties skip them), a non-VIP, non-staff player's press is refused and their
+-- prompt reads Reserved. VIP holders and staff (Kit.Atmosphere.Staff.attribute) sit freely. The booths are the chunk
+-- Models whose name starts with ChunkPrefix (Build names them ChunkPrefix .. Plan.VIP_BOOTH_X); their Seats are found
+-- by their sit prompts (Kit.Seats.Name).
+Kit.VipBooths = {
+	VipAttribute = "Pass_Vip", -- true on a Player holding the VIP pass (the store core sets it)
+	ChunkPrefix = "VipBooth_",
+	HeldAttribute = "VipHeld", -- true on a booth Seat while its booth is held
+	HoldKind = "Vip", -- the kind of the hold record the seats are claimed with (HostRules.hold)
+	Reserved = "RESERVED", -- a held seat's prompt text for a player who may not sit there
+}
 -- the swing doors' prompt (Walls.swing builds each with a ProximityPrompt and a clone of the DoorSwing template): its
 -- words, which ServerScriptService.DoorWords sets on every swing door at run start, so a built door shows them without
 -- a rebuild
