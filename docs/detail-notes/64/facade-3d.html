@@ -787,6 +787,7 @@ function ceilingArt() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   ceilMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
   var me = new THREE.Mesh(geo, ceilMat); me.frustumCulled = false;
+  me.userData.ex = { positions: P, uvs: U, palette: pal };   // read by the #export view
   return me;
 }
 
@@ -1033,7 +1034,7 @@ var TOWERS = {
 };
 Object.keys(TOWERS).forEach(function (k) {
   var t = TOWERS[k], T = new Tower();
-  t.build(T);
+  T.seed0 = seed; t.build(T); T.seed1 = seed; t.T = T;
   mount(T, MAT, t.x, t.H, t.name, k === 'generic' ? '' : 'ORIGINAL');
   if (t.px !== undefined) propLabels.push(mount(T, PM[k], t.px, t.H, t.name, ''));
 });
@@ -1108,6 +1109,71 @@ function fromHash() {
 if (window.ResizeObserver) new ResizeObserver(function () { resize(); request(); }).observe(view);
 else window.addEventListener('resize', function () { resize(); request(); });
 window.addEventListener('hashchange', fromHash);
+var wantExport = location.hash === '#export';   // read before fromHash rewrites the hash
 resize(); applyPalette(0); setDusk(false); fromHash();
+
+/* ---------- #export: every piece each build draws, as JSON, for the port to be proved against ---------- */
+function r4(v) { return Math.round(v * 1e4) / 1e4; }
+function nums(a) { var o = new Array(a.length); for (var i = 0; i < a.length; i++) o[i] = r4(a[i]); return '[' + o.join(',') + ']'; }
+function towerJSON(key, T) {
+  var t = TOWERS[key], order = Object.keys(TOWERS), k, parts = [], cnt = { boxes: {}, triangles: {}, blobs: {} }, mats = {};
+  function used(m) {
+    if (mats[m] || !MAT[m]) return;
+    var c = MAT[m].color.clone().convertLinearToSRGB();
+    mats[m] = { hex: '#' + c.getHexString(), roughness: MAT[m].roughness === undefined ? null : MAT[m].roughness, metalness: MAT[m].metalness === undefined ? null : MAT[m].metalness, lit: !MAT[m].isMeshBasicMaterial };
+  }
+  var bx = [], tr = [], bl = [];
+  Object.keys(T.boxes).sort().forEach(function (m) { used(m); cnt.boxes[m] = T.boxes[m].length / 16; bx.push(JSON.stringify(m) + ':' + nums(T.boxes[m])); });
+  Object.keys(T.tris).sort().forEach(function (m) {
+    used(m); cnt.triangles[m] = T.tris[m].pos.length / 9;
+    tr.push(JSON.stringify(m) + ':{"pos":' + nums(T.tris[m].pos) + ',"nor":' + nums(T.tris[m].nor) + ',"uv":' + nums(T.tris[m].uv) + '}');
+  });
+  Object.keys(T.blobs).sort().forEach(function (m) { used(m); cnt.blobs[m] = T.blobs[m].length / 6; bl.push(JSON.stringify(m) + ':' + nums(T.blobs[m])); });
+  var meta = {
+    tower: key, name: t.name, units: 'studs', floor: F,
+    axes: 'right-handed, +y up, the tower\'s axis at x = z = 0, ground at y = 0; this is the tower\'s local frame, before the study\'s display offset',
+    front: { gust: '+z is block 1\'s long face (560 wide), the face the study\'s camera sees; each block above turns 30 degrees more about +y', needle: '+z is the arrival face: the fin that tops out at 2,600 and the seal', gate: '+z and -z are the two open ends of the gate (the opening runs through along z); the legs stand at -x and +x; the Sky Garden\'s deck (plan west) and the painting\'s top face +z' }[key],
+    boxes: 'per material key, 16 floats per box: a THREE.Matrix4 in column-major order applied to a unit cube centred on the origin',
+    triangles: 'per material key: pos and nor are 9 floats per triangle; uv is 6 floats per triangle, present only on the glass keys (u, v index the lit-room texture: one cell is 28 studs by one floor, 256 cells each way, wrapped)',
+    blobs: 'per material key, 6 floats per blob: centre x, y, z then scale sx, sy, sz of a unit icosahedron (radius 1)',
+    glassKeys: 'glass0, glass1 and glass2 are one dark glass with three lit-room textures (busier low, sparser high); sig_* keys take the tower\'s signature metal in a palette and are bronze/dark/rail/abronze in ORIGINAL',
+    rnd: 'seed = (seed * 1664525 + 1013904223) mod 2^32; rnd() = seed / 2^32. One global seed, initial value 20261111',
+    buildOrder: order, orderIndex: order.indexOf(key), seedStart: T.seed0, seedEnd: T.seed1,
+    seedNote: 'the seed is global: the three lit-room textures draw from it first, then the towers build in buildOrder (generic draws nothing). Setting seed = seedStart and running this tower\'s build alone reproduces this file',
+    rounding: 'every float is rounded to 4 decimals',
+    counts: cnt, materials: mats
+  };
+  parts.push('"meta":' + JSON.stringify(meta));
+  parts.push('"boxes":{' + bx.join(',') + '}', '"tris":{' + tr.join(',') + '}', '"blobs":{' + bl.join(',') + '}');
+  T.meshes.forEach(function (me) {
+    if (!me.userData.ex) return;
+    var rows = [], row = '', re = /(\d+)([a-m.])/g, m;
+    while ((m = re.exec(CEIL))) { var n = +m[1]; while (n > 0) { var take = Math.min(n, 240 - row.length); row += new Array(take + 1).join(m[2]); n -= take; if (row.length === 240) { rows.push(row); row = ''; } } }
+    parts.push('"ceiling":' + JSON.stringify({
+      note: 'the Sky Garden\'s ceiling painting on the lintel\'s underside: two triangles, with uv (0,0) at plan (0,0) and (1,1) at plan (240,240). rows[0] is plan y = 239 (v = 1); each letter is one 1-stud tile, a = palette[0] up to m = palette[12]; a dot is a cut-out in the source plan, drawn as paper (palette[0]). Faint seams every 10 tiles are drawn at 9% black',
+      roles: ['Paper', 'Ink6', 'Ink5', 'Ink4', 'Ink3', 'Ink2', 'Ink1', 'Indigo', 'Ochre', 'Moon', 'Halo', 'Seal', 'Pavilion'],
+      positions: me.userData.ex.positions.map(r4), uvs: me.userData.ex.uvs.map(r4),
+      palette: me.userData.ex.palette.map(function (c) { return [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])]; }), rows: rows
+    }));
+  });
+  return '{' + parts.join(',') + '}';
+}
+function runExport() {
+  var panel = document.createElement('div'), keep = seed, keepMat = ceilMat;
+  panel.id = 'export';
+  panel.style.cssText = 'position:absolute;left:0;top:0;right:0;padding:8px 16px;background:var(--panel);color:var(--fg);border-bottom:1px solid var(--line);z-index:5;display:flex;flex-wrap:wrap;gap:6px 16px';
+  ['gust', 'needle', 'gate'].forEach(function (key) {
+    var t = TOWERS[key], json = towerJSON(key, t.T), T2 = new Tower();
+    seed = t.T.seed0; t.build(T2); T2.seed0 = t.T.seed0; T2.seed1 = seed;       // build it again from the same seed: the export must not change
+    var same = towerJSON(key, T2) === json;
+    var sc = document.createElement('script'); sc.type = 'application/json'; sc.id = 'export-' + key; sc.textContent = json; document.body.appendChild(sc);
+    var a = document.createElement('a'); a.textContent = key + '.json ' + json.length + (same ? ' SAME' : ' DIFFERS'); a.style.color = 'inherit';
+    try { a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = key + '.json'; } catch (e) { /* a local convenience only */ }
+    a.setAttribute('data-same', same ? '1' : '0'); panel.appendChild(a);
+  });
+  seed = keep; ceilMat = keepMat;
+  view.appendChild(panel);
+}
+if (wantExport) runExport();
 })();
 </script>
