@@ -40,6 +40,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `keepout` | none (library) | nothing: keep-outs for every plan generator (`docs/ops/rules.md` "Construction architecture"): `KeepOut` (owner, a named class, its solid grown by a named clearance), a `Registry` on `spatial`'s grid answering in key order with each solid prepared once, keep-out tiles for the graph (`TileGrid`, tile node ids and inputs through `graph::tile_inputs`, `TileKeepOuts`, merging), placement by construction (`clear_linear` on the prepared solids, `clear_panel`, `first_clear`) and the `violations` assertion, with one overlap predicate shared by placement and checks; serde values for the graph cache (it turns on geom's `serde` feature), pure, no I/O |
 | `kit` | none (library) | nothing; Kit's values (`studio/build/Kit.luau`, its sibling modules as `studio/gates/kit_source.py` lists them, and `Plan.luau`) read statically as typed values by path, each with a fingerprint of the source text that decides it; a value Kit only knows when it runs is a typed error naming its line |
 | `luaupage` | none (library) | nothing; the generated Luau data pages every plan generator writes: a value model, a writer already in StyLua's format for the repo's `stylua.toml` (no StyLua per run), paging under a byte cap at element boundaries, and the reader (the diff report's and the Roof-first inputs') |
+| `mcheck` | `mcheck` | nothing (a new tool): the check-in tool of brief 63; each call appends one status event to its writer's journal (`<main checkout>/status/journal/<writer>.jsonl`, flock, one write, fsync) and notifies the dashboard (`tools/dash/server.py`) within 200 ms, never blocking or failing on it |
 | `mjob` | `mjob`, `mwait` | nothing (a new tool): `mjob` runs a named check against a sha in its own worktree on the machine pool; `mwait` is the one wait on a run (DONE, the pid's exit or a deadline), in this crate because it reads mjob's job folders and groups FAIL lines as mjob's report does |
 | `msizes` | `msizes` | nothing (a new tool): the Source-size and duplicate check of `docs/ops/rojo.md` "Rojo quirks": every script Rojo maps from a checkout with its Source size, compared with the place's rows |
 | `mstatus` | `mstatus` | status messages: one screen of unlanded branches, jobs, the pool and the places |
@@ -174,6 +175,41 @@ the deadline.
   with one `mwait: <reason>` line.
 
 It is on PATH ("Installed binaries" below). `runlog::WAIT_PROGRAM` is the command name `runlog::wait_command` prints.
+
+### mcheck
+
+The check-in tool (brief 63, `docs/prompts/63-status-dashboard.md`), on PATH like `mwait`:
+
+```
+mcheck start <task> --owner <name> --title <text> [--pid N] [--log path] [--expect 40m]
+mcheck step <task> <stage> <n>/<N>
+mcheck block <task> <reason>
+mcheck done <task> pass|fail [--sha X]
+mcheck note <task> <text>
+mcheck needs-user <text> [--id X]
+mcheck needs-user --clear <id>
+```
+
+- **The journal:** each call appends one JSON line to `<root>/status/journal/<writer>.jsonl`. The root is the main
+  checkout, the parent of `git rev-parse --git-common-dir`, so every worktree writes to one place; `MCHECK_ROOT`
+  overrides it. `/status/` is gitignored.
+- **The writer:** `--writer <name>`, else `MCHECK_WRITER`, else a start's `--owner` (for the other kinds, the owner of
+  the task's latest start found in the last `journal::OWNER_SCAN_BYTES` of each journal), else `anon`. Names are
+  `[A-Za-z0-9._-]`, at most 64; a task is `[A-Za-z0-9._:/-]`, at most 128. A text is one line: a line break is a
+  usage error.
+- **The line:** `{"id":"<writer>:<seq>","writer":...,"seq":...,"t":"<UTC ms>Z","task":...,"kind":...,<fields>}`, keys
+  in that order (`event::render`); the kinds and their fields are the contract's (start, step, block, done, note,
+  needs-user, needs-user-clear). `seq` is per writer and strictly increasing: under an exclusive flock on the
+  journal, mcheck reads only the journal's end back to the last complete line's `seq`, appends the next line in one
+  write (on a fresh line when the journal ends in a half-written one, which it leaves alone), fsyncs and unlocks.
+- **The notify:** then one `POST /notify` to `127.0.0.1:34900` (`MCHECK_DASH_ADDR` overrides it, for tests and
+  timings) with the journal line as the body, within `notify::NOTIFY_BUDGET` (200 ms) for connect, write and read.
+  Every failure is ignored: the server also tails the journals.
+- **Exit codes:** 0 written (whatever the notify did), 1 the journal couldn't be written (one `mcheck: ` line on
+  stderr), 2 usage.
+- **Cost:** one process start, one flock, a tail read, one write with fsync and the notify attempt; about 11 ms a
+  call measured with the server down and with a listener up (release build, of which about 8 ms is starting a
+  process).
 
 ### mstatus
 
@@ -353,12 +389,12 @@ the background with a log.
 
 ## Installed binaries
 
-`mwait`, `mstatus` and `msizes` are installed once for the machine, on PATH at `~/.cargo/bin/`, so every worktree and
+`mwait`, `mstatus`, `msizes` and `mcheck` are installed once for the machine, on PATH at `~/.cargo/bin/`, so every worktree and
 agent runs the same build without one of its own (`target/` is per worktree and gitignored). After a change to any of
-them lands, b4 reinstalls all three from `tools/rs` in its own worktree at main's sha (never the main checkout):
+them lands, b4 reinstalls them from `tools/rs` in its own worktree at main's sha (never the main checkout):
 
 ```
-CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait && CARGO_BUILD_JOBS=2 cargo install --locked --path mstatus && CARGO_BUILD_JOBS=2 cargo install --locked --path msizes
+CARGO_BUILD_JOBS=2 cargo install --locked --path mjob --bin mwait && CARGO_BUILD_JOBS=2 cargo install --locked --path mstatus && CARGO_BUILD_JOBS=2 cargo install --locked --path msizes && CARGO_BUILD_JOBS=2 cargo install --locked --path mcheck
 ```
 
 ## The jobs root

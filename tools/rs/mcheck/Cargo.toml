@@ -1,0 +1,13 @@
+[package]
+name = "mcheck"
+version = "0.1.0"
+description = "The check-in tool of brief 63: appends one status event to the writer's journal, then notifies the dashboard without ever blocking on it."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+common = { path = "../common" }
+chrono = { workspace = true }
+
+[lints]
+workspace = true

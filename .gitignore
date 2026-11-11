@@ -18,3 +18,5 @@ docs/feedback-screenshots/
 
 # Scratch pages studio/context/seoul_scratch.py writes into a served test checkout (never committed)
 studio/context/Scratch*.luau
+# The check-in journals and the dashboard snapshot, local to the main checkout (brief 63, tools/rs mcheck)
+/status/
