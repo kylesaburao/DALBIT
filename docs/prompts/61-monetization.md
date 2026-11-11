@@ -47,3 +47,12 @@ Status: design interview with the user. No build work is briefed yet.
 8. **Prices: as proposed** (rec), in Robux. Passes: VIP 499, Double MOON 299, Gift Robux items 99, Photo extras 149.
    MOON packs: 500 MOON for 99, 1,650 for 249, 6,250 for 699. Moments: confetti 25, champagne tower 49, drone show 99.
    Premium items 49 to 199. Prices can change later on the Roblox site.
+
+## Answers, round 3: roles (the user, 2026-11-10)
+
+9. **Locked roles: the skilled ones** (rec). Host, server, runner, coat check, security and VIP host stay free, so a new
+   player earns MOON by working from the first day; bartender, cook (with the pass) and DJ need unlocking.
+10. **Unlock costs: bartender 1,000, cook 1,500, DJ 2,500 MOON** (rec).
+11. **Robux: a pass per role** (rec): Bartender pass 149, Chef pass 199 (cook and the pass), DJ pass 299 Robux, each
+    unlocking its role for good. MOON packs are the other way to jump ahead.
+12. **Players with a saved shift in a role that becomes locked keep it** (rec), free.
