@@ -157,8 +157,11 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local values: { [string]: number } = {}
 	local entries: { [string]: MixPanelLayout.Entry } = {}
 	local lit: { [string]: boolean } = {}
-	local hidden: { [string]: boolean } = {} -- pieces render() hides (a notice out of its time); layout keeps them hidden
-	local dimmed: { [Frame]: boolean } = {} -- meter cells already given their unlit look; slots() never resets them
+	-- pieces render() shows and hides (a notice in its time); layout keeps them as render left them, hidden until it shows one
+	local hidden: { [string]: boolean } = {}
+	for _, id in Deck.Ids do
+		hidden[MixPanelNames.deck(id, DeckPart.Notice)] = true
+	end
 	local focused: string? = nil
 	local scale = 1
 	local warned: { [string]: boolean } = {}
@@ -425,6 +428,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		for name, piece in pieces do
 			if result.elements[name] == nil then
 				piece.frame.Visible = false
+				entries[name] = nil -- dropped: render() must not show it again
 			end
 		end
 		local panelRadii = radii()
@@ -622,8 +626,8 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 				for index = 1, count do
 					local cell = meter.frame:FindFirstChild(tostring(index))
 					if cell ~= nil and cell:IsA("Frame") then
-						if ledDim ~= nil and dimmed[cell] ~= true then
-							dimmed[cell] = true -- once: a later call must not undo the lit cells MixWave drew
+						-- only a cell nothing has drawn yet: a later call must not undo the cells MixWave lit
+						if ledDim ~= nil and cell.BackgroundTransparency == CLEAR then
 							cell.BackgroundTransparency = ledDim
 						end
 						table.insert(cells, cell)

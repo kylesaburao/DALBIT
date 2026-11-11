@@ -36,7 +36,8 @@ local Wave, Look = MixConfig.Wave, MixWaveRules.Look
 local MODULE = "MixWave"
 local OPAQUE, CLEAR = 0, 1
 local HALF = 0.5 -- a centred anchor or position
-local BAND_LAYER = table.freeze({ Low = 1, Mid = 2, High = 3 }) -- the bands' draw order in a bar, LOW at the back
+-- the draw order in a lane: a bar's bands, LOW at the back, then the beat ticks, phrase marks and playhead over them
+local BAND_LAYER = table.freeze({ Low = 1, Mid = 2, High = 3, Marks = 4 })
 local BAR_POOL = Wave.WindowBars + 2
 local PHRASE_UNIT = MixConfig.Judge.Phrase.Units[1]
 
@@ -122,6 +123,7 @@ local function lineBars(parent: Instance, count: number, pixels: number, colour:
 		local line = newFrame(parent, colour, alpha)
 		line.AnchorPoint = Vector2.new(HALF, 0)
 		line.Size = UDim2.new(0, pixels, 1, 0)
+		line.ZIndex = BAND_LAYER.Marks
 		line.Visible = false
 		pool[i] = line
 	end
@@ -159,6 +161,7 @@ local function buildStrip(ctx: Context, view: View, lane: Frame)
 	head.AnchorPoint = Vector2.new(HALF, 0)
 	head.Position = UDim2.fromScale(Wave.PlayheadShare, 0)
 	head.Size = UDim2.new(0, Look.PhrasePixels, 1, 0)
+	head.ZIndex = BAND_LAYER.Marks
 	table.insert(ctx.created, head)
 end
 
