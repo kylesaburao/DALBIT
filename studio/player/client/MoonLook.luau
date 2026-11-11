@@ -23,7 +23,8 @@
 --   look.action(f, a, onTap)     a MoonRules.Action as a row action (HudChips RowAction, RowActionWidth) at row f's
 --                                right end, the row actions' one column: Lit, Rest or Unavailable (no tap), or Status as
 --                                plain Secondary words centred in the column; onTap on a tap (the chip's own
---                                connection, ended with it)
+--                                connection, ended with it). A Buy (MoonRules.Act.Buy) takes the Spend button role
+--                                (HudNames.ButtonRole); every other action the default
 --   look.tag(parent, words, keep?)  a tag (HudChips.tag: GIFT FROM and the sender's name) as parent's next row, in its
 --                                own case with a HudText.Keep reason `keep`
 --   look.nameText(f, name, maxW, keep?)  a player's name as plain words (Primary at ChipTextSize, HudText.Size.Chip, in
@@ -296,7 +297,7 @@ local function words(look: Look, D: any)
 end
 
 -- the shared components (see the header)
-local ROLE, LOOK, STATE = HudText.Role, MoonRules.Look, HudNames.State
+local ROLE, LOOK, STATE, ACT = HudText.Role, MoonRules.Look, HudNames.State, MoonRules.Act
 local CENTRE = Enum.TextXAlignment.Center
 local RIGHT_MIDDLE = Vector2.new(1, 0.5)
 local LEFT_MIDDLE = Vector2.new(0, 0.5)
@@ -307,6 +308,11 @@ local CHIP_STATE: { [string]: HudNames.State } = {
 	[LOOK.Rest] = STATE.Rest,
 	[LOOK.Unavailable] = STATE.Unavailable,
 }
+
+-- an Action's button role: a Buy spends MOON or Robux; every other action the default (HudChips.chip's)
+local ACT_ROLE: { [string]: HudNames.ButtonRole } = table.freeze({
+	[ACT.Buy] = HudNames.ButtonRole.Spend,
+})
 
 -- inst at row f's right end, centred down it
 local function rightEnd(inst: GuiObject, f: Frame)
@@ -325,10 +331,13 @@ local function parts(look: Look)
 			rightEnd(t, f)
 			return t
 		end
-		local chip = HudChips.chip(
-			nil,
-			{ kind = HudNames.ChipKind.RowAction, text = a.text, state = state, onActivated = onTap }
-		)
+		local chip = HudChips.chip(nil, {
+			kind = HudNames.ChipKind.RowAction,
+			text = a.text,
+			state = state,
+			role = ACT_ROLE[a.act],
+			onActivated = onTap,
+		})
 		rightEnd(chip.root, f)
 		return chip.root
 	end

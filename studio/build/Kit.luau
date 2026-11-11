@@ -449,6 +449,56 @@ do
 	D.PlateSolid = Kit.Palette.PlateBlack[2]
 	D.PlateRoles = "Panel,Solid"
 end
+-- The button roles (brief 61 item 112, the user: "Buttons of different semantic meaning should have different colors,
+-- sizing, focus, etc"): every HUD button takes one (HudNames.ButtonRole; HudChips.chip's `role`), as Button<Role><Token>
+-- (studio/player/client/ButtonRoles.luau names them): Fill and FillTransparency (the face), TextRest and TextLit (the
+-- text roles of its words at rest and lit), Ring, RingTransparency and RingLitTransparency (its ring, at rest and lit),
+-- Focus (the gamepad focus ring's colour) and Height (px, on the grid). An unavailable button of any role is the glass
+-- with the Disabled ring and text. Primary: the view's one main action, a solid Led face with dark ink, taller than
+-- the base target; Secondary: the Led ring, the house's button and the default; Tertiary: minor or navigation, words
+-- only, still a full touch target; Spend: anything that spends MOON or Robux, a ring in the house's brass; Danger: risky
+-- or irreversible, a ring in the seal red.
+do
+	local D = Kit.Display
+	local U = D.Unit
+	local brass, red = Kit.Palette.Brass[2], Kit.Palette.SealRed[2]
+	D.ButtonPrimaryFill, D.ButtonPrimaryFillTransparency = D.Led, 0
+	D.ButtonPrimaryTextRest, D.ButtonPrimaryTextLit = "Inverted", "Inverted"
+	D.ButtonPrimaryRing, D.ButtonPrimaryRingTransparency = D.Led, 0
+	D.ButtonPrimaryRingLitTransparency = D.RingLitTransparency
+	D.ButtonPrimaryFocus = D.Led
+	D.ButtonPrimaryHeight = 12 * U -- a step past Tertiary's full touch target
+	D.ButtonSecondaryFill, D.ButtonSecondaryFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonSecondaryTextRest, D.ButtonSecondaryTextLit = "Secondary", "Primary"
+	D.ButtonSecondaryRing, D.ButtonSecondaryRingTransparency = D.RingRest, D.RingRestTransparency
+	D.ButtonSecondaryRingLitTransparency = D.RingLitTransparency
+	D.ButtonSecondaryFocus = D.Led
+	D.ButtonSecondaryHeight = D.ChipHeight
+	D.ButtonTertiaryFill, D.ButtonTertiaryFillTransparency = D.Button, 1 -- no face: words only
+	D.ButtonTertiaryTextRest, D.ButtonTertiaryTextLit = "Secondary", "Primary"
+	D.ButtonTertiaryRing, D.ButtonTertiaryRingTransparency = D.Ring, 1 -- no ring in any state
+	D.ButtonTertiaryRingLitTransparency = 1
+	D.ButtonTertiaryFocus = D.Led
+	D.ButtonTertiaryHeight = 11 * U -- the 44 px touch target the role keeps without a face
+	D.ButtonSpendFill, D.ButtonSpendFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonSpendTextRest, D.ButtonSpendTextLit = "Secondary", "Primary"
+	D.ButtonSpendRing = brass
+	D.ButtonSpendRingTransparency = 0.3 -- brass at 70%: plainly brass on the glass, short of lit
+	D.ButtonSpendRingLitTransparency = D.RingLitTransparency
+	D.ButtonSpendFocus = brass
+	D.ButtonSpendHeight = D.ChipHeight
+	D.ButtonDangerFill, D.ButtonDangerFillTransparency = D.Button, D.ButtonTransparency
+	D.ButtonDangerTextRest, D.ButtonDangerTextLit = "Secondary", "Primary"
+	D.ButtonDangerRing = red
+	D.ButtonDangerRingTransparency = 0.2 -- the dark red at 80%: it reads as red on the glass, where fainter turns brown
+	D.ButtonDangerRingLitTransparency = D.RingLitTransparency
+	D.ButtonDangerFocus = red
+	D.ButtonDangerHeight = D.ChipHeight
+	D.ButtonRoles = "Primary,Secondary,Tertiary,Spend,Danger"
+	-- the gamepad focus ring (a button's SelectionImageObject): RingWidth wide in its role's Focus colour, this many
+	-- px outside the button's edge, so a RingWidth of clear shows between it and the button's own ring
+	D.ButtonFocusGap = 2 * D.RingWidth
+end
 
 -- Light fixtures, one entry per type: the light's class and its properties (brightness,
 -- range in studs, angle in degrees). Kit.light builds one, named by its type, in

@@ -9,6 +9,10 @@
 --                          the chip text size)
 --   HudNames.Motion.<m>    an edge disc's ring: Still, Breathe (BreathePeriod), Pulse (PulsePeriod)
 --   HudNames.IconSize.<i>  an icon's size: S (IconSmall), M (IconMedium), Default (IconRegular), L (IconLarge)
+--   HudNames.ButtonRole.<r>  a button's semantic role (brief 61 item 112; its look is Kit.Display's
+--                          Button<Role><Token>, ButtonRoles): Primary (the view's one main action), Secondary (the
+--                          default: the Led ring), Tertiary (minor or navigation: words only), Spend (spends MOON or
+--                          Robux), Danger (risky or irreversible)
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
 --                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
 --                          HousePrompts: true = restyled by it, false = given back to Roblox's style)
@@ -20,6 +24,7 @@ export type ChipKind = "Chip" | "RowAction" | "Footer" | "Cancel" | "Square"
 export type PillSize = "Small" | "Large"
 export type Motion = "Still" | "Breathe" | "Pulse"
 export type IconSize = "S" | "M" | "Default" | "L"
+export type ButtonRole = "Primary" | "Secondary" | "Tertiary" | "Spend" | "Danger"
 
 local State: { Rest: State, Lit: State, Unavailable: State } = table.freeze({
 	Rest = "Rest" :: State,
@@ -54,6 +59,21 @@ local IconSize: { S: IconSize, M: IconSize, Default: IconSize, L: IconSize } = t
 	L = "L" :: IconSize,
 })
 
+local ButtonRole: {
+	Primary: ButtonRole,
+	Secondary: ButtonRole,
+	Tertiary: ButtonRole,
+	Spend: ButtonRole,
+	Danger: ButtonRole,
+} =
+	table.freeze({
+		Primary = "Primary" :: ButtonRole,
+		Secondary = "Secondary" :: ButtonRole,
+		Tertiary = "Tertiary" :: ButtonRole,
+		Spend = "Spend" :: ButtonRole,
+		Danger = "Danger" :: ButtonRole,
+	})
+
 local Attr = table.freeze({
 	PromptOff = "PromptOff",
 	PromptHouse = "PromptHouse",
@@ -65,5 +85,6 @@ return table.freeze({
 	PillSize = PillSize,
 	Motion = Motion,
 	IconSize = IconSize,
+	ButtonRole = ButtonRole,
 	Attr = Attr,
 })

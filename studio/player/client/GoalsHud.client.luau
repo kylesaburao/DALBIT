@@ -96,6 +96,7 @@ pill.root.LayoutOrder = 1
 local hide = HudChips.chip(row, {
 	text = GoalsConfig.Words.Hide,
 	state = HudNames.State.Rest,
+	role = HudNames.ButtonRole.Tertiary,
 	onActivated = function()
 		request(GoalsNames.Action.Hide, nil)
 	end,

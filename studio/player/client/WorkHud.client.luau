@@ -8,12 +8,12 @@
 -- centre: WORK and a CLOSE chip, then the groups in Client.Groups' order, each its word over a grid of WorkColumns
 -- chips, each chip its word at the left and OPEN or FULL at the right. An OPEN chip is at rest and a tap clocks in
 -- (WorkNames.Request.ClockIn, chip); on shift a tap on another OPEN chip clocks out and in there (ClockOut, then
--- ClockIn, chip); a FULL chip is dimmed and takes no tap; a chip the player's roles don't open (a role lock) reads LOCKED, dimmed;
--- the chip on shift is lit. After the groups, each lock covering a locked chip has a row (brief 61 item 35): its pass's name, then
--- an UNLOCK chip with the MOON price (a tap sends the profile's UnlockRole) and a PASS chip with the Robux price (a tap sends
--- BuyRobux, Pass, the key; UNAVAILABLE and dimmed while the pass has no Id). CLOSE shuts it at once and sends
--- (Close, Panel.Work); it stays shut until the server's State has shut it too, so a State already on its way doesn't
--- open it again.
+-- ClockIn, chip); a FULL chip is dimmed and takes no tap; a chip the player's roles don't open (a role lock) reads
+-- LOCKED, dimmed; the chip on shift is lit. After the groups, each lock covering a locked chip has a row (brief 61 item
+-- 35): its pass's name, then an UNLOCK chip with the MOON price (the Spend button role; a tap sends the profile's
+-- UnlockRole) and a PASS chip with the Robux price (a tap sends BuyRobux, Pass, the key; UNAVAILABLE and dimmed while
+-- the pass has no Id). CLOSE shuts it at once and sends (Close, Panel.Work); it stays shut until the server's State has
+-- shut it too, so a State already on its way doesn't open it again.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale. Nothing waits on the shift server: the HUD builds
 -- itself from the config at once, and the widths of its chips a moment later (HudText.width yields).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.WorkHud. Mirror of
@@ -23,6 +23,7 @@ local Players = game:GetService("Players")
 local WorkNames = require("../DalbitWork/WorkNames")
 local Kit = require("../DalbitShared/Kit")
 local Scope = require("../DalbitShared/Scope")
+local HudChips = require("./HudChips")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MoonRules = require("./MoonRules")
@@ -120,7 +121,7 @@ local function lockRow(row: WorkView.LockRow)
 	local unlock, unlockRing =
 		ui.pairChip(grid, 0, T.Unlock, MoonRules.price(row.moon, Kit.MoonPanel), ui.role(CHIP.Rest))
 	unlock.Size = UDim2.fromScale(1, 1)
-	ui.chipState(unlock, unlockRing, CHIP.Rest)
+	HudChips.dress(unlock, unlockRing, HudNames.ButtonRole.Spend, CHIP.Rest)
 	look.place(unlock, grid)
 	look.connect(
 		drawn,

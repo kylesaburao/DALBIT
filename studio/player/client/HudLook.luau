@@ -11,12 +11,15 @@
 --                             Text<Role>Transparency; a HudText.Role name)
 --   HudLook.corner(gui, radiusPx?) -> UICorner: radiusPx px corners, or fully round when nil
 --   HudLook.stroke(gui, colour, transparency, width) -> UIStroke round gui's border (never round its text)
+--   HudLook.role(role) -> ButtonRoles.Tokens: a button role's tokens (HudNames.ButtonRole; Kit.Display's
+--                              Button<Role><Token>, named by ButtonRoles.attr)
 --   HudLook.iconPx(size) -> px: an icon size (HudNames.IconSize: S IconSmall, M IconMedium, Default IconRegular,
 --                              L IconLarge) or a px number as it is
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudLook. Mirror of studio/player/client/HudLook.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ButtonRoles = require("./ButtonRoles")
 local HudNames = require("./HudNames")
 local PlayerNames = require("./PlayerNames")
 
@@ -40,6 +43,7 @@ HudLook.Name = table.freeze({
 	Button = "Button",
 	Ring = "Ring",
 	InvertInk = "InvertInk",
+	RingDisabled = "RingDisabled", -- an unavailable button's ring, whatever its role
 	PlatePanel = "PlatePanel",
 	PlateSolid = "PlateSolid",
 	-- strengths (transparencies)
@@ -94,6 +98,7 @@ HudLook.Name = table.freeze({
 	PillSmallHeight = "PillSmallHeight",
 	KeyCapSize = "KeyCapSize",
 	KeyCapRadius = "KeyCapRadius",
+	ButtonFocusGap = "ButtonFocusGap", -- a gamepad focus ring's px outside its button
 	TagHeight = "TagHeight",
 	StripHeight = "StripHeight",
 	TabHeight = "TabHeight",
@@ -155,6 +160,24 @@ local TEXT_ROLE = table.freeze({ Prefix = "Text", Transparency = "Transparency" 
 function HudLook.textLook(role: string): (Color3, number)
 	local name = TEXT_ROLE.Prefix .. role
 	return HudLook.color(name), HudLook.number(name .. TEXT_ROLE.Transparency)
+end
+
+function HudLook.role(role: HudNames.ButtonRole): ButtonRoles.Tokens
+	local T = ButtonRoles.Token
+	local function at(token: string): string
+		return ButtonRoles.attr(role, token)
+	end
+	return {
+		fill = HudLook.color(at(T.Fill)),
+		fillTransparency = HudLook.number(at(T.FillTransparency)),
+		textRest = HudLook.text(at(T.TextRest)),
+		textLit = HudLook.text(at(T.TextLit)),
+		ring = HudLook.color(at(T.Ring)),
+		ringTransparency = HudLook.number(at(T.RingTransparency)),
+		ringLitTransparency = HudLook.number(at(T.RingLitTransparency)),
+		focus = HudLook.color(at(T.Focus)),
+		height = HudLook.number(at(T.Height)),
+	}
 end
 
 -- a fully round corner: half the shorter side (UDim's scale is a share of it)
