@@ -108,7 +108,6 @@ local function onTookDecks(ctx: Ctx, event: Event, now: number, more: { Event })
 		ctx.deps.decks:lockHandover(outgoing)
 	end
 	ctx.houseHeld = false
-	ctx.heldDeck = nil
 	ctx.deps.decks:take(id)
 end
 
@@ -170,7 +169,6 @@ local function onIncomingLeft(ctx: Ctx, event: Event, now: number)
 	local turn = ctx.line.turn
 	if turn == nil then
 		ctx.deps.say("incomingleft", MODULE .. "an incoming DJ left with no turn on, so the house holds the decks")
-		ctx.heldDeck = ctx.deps.decks:louder()
 		ctx.deps.decks:fadeToHouse()
 		ctx.houseHeld = true
 		return
@@ -248,7 +246,6 @@ local function onTurnEnd(ctx: Ctx, event: Event, now: number, more: { Event })
 	if nextDj ~= nil then
 		ctx.deps.decks:setOwners(nextDj, nextDj)
 	else
-		ctx.heldDeck = ctx.deps.decks:louder()
 		ctx.deps.decks:fadeToHouse()
 		ctx.houseHeld = true
 	end
@@ -319,13 +316,13 @@ local function handle(ctx: Ctx, event: Event, now: number, more: { Event })
 	end
 end
 
--- with nobody on, called, waiting or incoming, the house that holds the decks plays the on-air track out and takes the music back
+-- with nobody on, called, waiting or incoming, the house that holds the decks plays its held deck (decks:heldDeck) out and takes the
+-- music back
 local function settle(ctx: Ctx, now: number)
 	local line = ctx.line
 	if ctx.houseHeld and line.turn == nil and line.incoming == nil and #line.queue == 0 then
 		ctx.houseHeld = false
-		local held = ctx.heldDeck
-		ctx.heldDeck = nil
+		local held = ctx.deps.decks:heldDeck()
 		local endsAt = if held ~= nil then ctx.deps.decks:endsAt(held) else nil
 		local releaseAt = now
 		if endsAt == nil then

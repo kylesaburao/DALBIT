@@ -106,6 +106,9 @@ local function newRig(renewMode: string?): Rig
 		louder = function(_self)
 			return onAir.deck
 		end,
+		heldDeck = function(_self)
+			return onAir.deck
+		end,
 		trackOf = function(_self, deckId)
 			return tracks[deckId]
 		end,
