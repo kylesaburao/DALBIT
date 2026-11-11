@@ -23,3 +23,5 @@
 {"id":"b5:23","writer":"b5","seq":23,"t":"2026-11-11T23:39:17.085Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"follow-up: hermetic oracle inputs, graph closure","n":1,"total":3}
 {"id":"b5:24","writer":"b5","seq":24,"t":"2026-11-11T23:42:00.541Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"follow-up: check.sh","n":2,"total":3}
 {"id":"b5:25","writer":"b5","seq":25,"t":"2026-11-11T23:47:28.718Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"follow-up: check.sh (rerun after the manifest-dir fix)","n":2,"total":3}
+{"id":"b5:26","writer":"b5","seq":26,"t":"2026-11-11T23:52:08.607Z","task":"b5:brief62-roof-hash-oracle","kind":"step","stage":"follow-up: commit and report","n":3,"total":3}
+{"id":"b5:27","writer":"b5","seq":27,"t":"2026-11-11T23:52:08.632Z","task":"b5:brief62-roof-hash-oracle","kind":"done","result":"pass","sha":"4495f69c6"}
