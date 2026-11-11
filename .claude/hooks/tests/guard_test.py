@@ -59,8 +59,7 @@ def fixture(root: str) -> dict:
     ps_one = os.path.join(root, "ps-one.txt")
     with open(ps_none, "w") as f:
         f.write("  101     1 /bin/zsh -c python3 studio/context/seoul_plan.py --check > log 2>&1\n"
-                "  102   101 /usr/bin/python3 studio/context/seoul_plan_diff.py a b\n"
-                "  103     1 /usr/bin/python3 studio/context/seoul_plan.py --only roof\n")
+                "  102   101 /usr/bin/python3 studio/context/seoul_plan_diff.py a b\n")
     with open(ps_one, "w") as f:
         f.write("  201     1 /bin/zsh -c python3 studio/context/seoul_plan.py --check > log 2>&1\n"
                 "  202   201 /Library/Frameworks/Python.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python "
@@ -151,8 +150,8 @@ def cases(fx: dict) -> list[tuple]:
         ("seoul_plan_diff to head", bash("python3 studio/context/seoul_plan_diff.py a b | head"), w, ALLOW, "ps_none"),
         ("second full run", bash("python3 studio/context/seoul_plan.py --check > log 2>&1", **BG), w, DENY, "ps_one"),
         ("first full run", bash("python3 studio/context/seoul_plan.py --check > log 2>&1", **BG), w, ALLOW, "ps_none"),
-        ("section probe while a full run runs", bash("python3 studio/context/seoul_plan.py --only roof > log 2>&1"), w,
-         ALLOW, "ps_one"),
+        ("--only is full until seoul_plan has a section mode", bash("python3 studio/context/seoul_plan.py --only roof > log 2>&1"),
+         w, DENY, "ps_one"),
         # 4. long runs in the foreground
         ("full suite foreground", bash("python3 studio/gates/run_suites.py > log 2>&1"), w, DENY),
         ("full suite with skip foreground", bash("python3 studio/gates/run_suites.py --skip seoul > log 2>&1"), w,
