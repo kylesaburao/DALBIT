@@ -13,6 +13,12 @@
 --       the chip's tool keys in order: its jobs (WorkConfig.Chips' jobs) in order, each verb's tools in
 --       WorkGearNames.ToolOrder (Verb.Cook's are the distinct tools of WorkGearConfig.Steps), each tool once. work is
 --       WorkConfig.build's Config. A chip or a verb the config does not have is an error
+--   WorkGearRules.liveChips(work) -> { [string]: boolean }
+--       the ids of the chips live this slice (WorkConfig.Chips'): every verb the chip holds is in WorkGearConfig.Live
+--       or Beside, and at least one is in Live
+--   WorkGearRules.liveKit(chipId, work) -> { string }
+--       for a live chip, kitFor's kit from only its verbs in WorkGearConfig.Live (the tools this slice issues), in the
+--       same order; for any other known chip none
 --   WorkGearRules.targetKey(kind, id?) -> string
 --       a target's key: the kind, then WorkGearNames.TargetSep and the id when there is one (an id may hold the
 --       separator)
@@ -114,20 +120,71 @@ local function verbTools(verb: string, work: WorkConfig.Config): { string }
 	return list
 end
 
-function WorkGearRules.kitFor(chipId: string, work: WorkConfig.Config): { string }
+-- the chip's tools in order, from its verbs that `keep` keeps; an unknown chip is an error
+local function chipKit(chipId: string, work: WorkConfig.Config, keep: (verb: string) -> boolean): { string }
 	for _, chip in work.Chips do
 		if chip.id == chipId then
 			local out: { string } = {}
 			local seen: { [string]: boolean } = {}
 			for _, verb in chip.jobs do
-				for _, tool in verbTools(verb, work) do
-					if not seen[tool] then
-						seen[tool] = true
-						table.insert(out, tool)
+				if keep(verb) then
+					for _, tool in verbTools(verb, work) do
+						if not seen[tool] then
+							seen[tool] = true
+							table.insert(out, tool)
+						end
 					end
 				end
 			end
 			return out
+		end
+	end
+	error(`WorkGearRules: no chip {chipId}`)
+end
+
+local function every(_verb: string): boolean
+	return true
+end
+
+local function live(verb: string): boolean
+	return Gear.Live[verb] == true
+end
+
+function WorkGearRules.kitFor(chipId: string, work: WorkConfig.Config): { string }
+	return chipKit(chipId, work, every)
+end
+
+-- whether every verb the chip holds is worked this slice (Live) or kept on its prompts (Beside), one at least Live
+local function chipLive(chip: WorkConfig.Chip): boolean
+	local any = false
+	for _, verb in chip.jobs do
+		if Gear.Live[verb] == true then
+			any = true
+		elseif Gear.Beside[verb] ~= true then
+			return false
+		end
+	end
+	return any
+end
+
+function WorkGearRules.liveChips(work: WorkConfig.Config): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for _, chip in work.Chips do
+		if chipLive(chip) then
+			out[chip.id] = true
+		end
+	end
+	return out
+end
+
+local function none(_verb: string): boolean
+	return false
+end
+
+function WorkGearRules.liveKit(chipId: string, work: WorkConfig.Config): { string }
+	for _, chip in work.Chips do
+		if chip.id == chipId then
+			return chipKit(chipId, work, if chipLive(chip) then live else none)
 		end
 	end
 	error(`WorkGearRules: no chip {chipId}`)
