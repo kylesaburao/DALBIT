@@ -44,6 +44,7 @@ export type Coats = {
 local FrontCoats = {}
 
 local TWO = 2
+local SLOT_CENTRE = 0.5 -- a hook's middle, as a share of a slot
 local TICKET_DEPTH = 0.05 -- the tag's thickness
 local TICKET_GAP = 0.03 -- the tag's distance off the coat's face
 
@@ -90,7 +91,7 @@ local function ticketLabel(ctx: Ctx, tag: Part, number: number)
 	gui.Parent = tag
 end
 
-local function prompt(ctx: Ctx, bar: Part, name: string, word: string, press: (Player) -> ())
+local function prompt(ctx: Ctx, bar: Part, along: number, name: string, word: string, press: (Player) -> ())
 	local R = ctx.W.Front.Rail
 	local p = Instance.new("ProximityPrompt")
 	p.Name = name
@@ -100,7 +101,12 @@ local function prompt(ctx: Ctx, bar: Part, name: string, word: string, press: (P
 	p.RequiresLineOfSight = false
 	p.Enabled = false
 	ctx.scope:add(p.Triggered:Connect(press))
-	p.Parent = bar
+	-- on an attachment along the bar, so the two prompts stand apart and each shows by its own end
+	local at = Instance.new("Attachment")
+	at.Name = name
+	at.Position = Vector3.new(along * bar.Size.X, 0, 0)
+	at.Parent = bar
+	p.Parent = at
 	return p
 end
 
@@ -137,12 +143,12 @@ function FrontCoats.new(ctx: Ctx): Coats
 		barAt,
 		R.RailFinish :: FinishEntry
 	)
-	local give = prompt(ctx, bar, R.Names.Give, R.Words.Give, ctx.onGive)
-	local back = prompt(ctx, bar, R.Names.Return, R.Words.Return, ctx.onReturn)
+	local give = prompt(ctx, bar, -R.PromptAlong, R.Names.Give, R.Words.Give, ctx.onGive)
+	local back = prompt(ctx, bar, R.PromptAlong, R.Names.Return, R.Words.Return, ctx.onReturn)
 	local shown: { [number]: Model } = {}
 
 	local function show(coat: FrontRules.Coat)
-		local x = x0 + R.Inset + (coat.slot - 0.5) * slotWidth
+		local x = x0 + R.Inset + (coat.slot - SLOT_CENTRE) * slotWidth
 		local hangAt = Kit.world(x, y1 - R.Inset, floor + R.Height - R.CoatLength / TWO)
 		local model = Instance.new("Model")
 		model.Name = string.format(R.Names.Coat, coat.ticket)

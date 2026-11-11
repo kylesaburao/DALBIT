@@ -9,6 +9,7 @@
 --   FrontRules.oneIn(unit, n) -> boolean    a keyed draw unit in [0, 1) is the one in n; n below 1 is every one
 --   FrontRules.unit(n) -> number           the n-th value of a fixed low-discrepancy sequence in [0, 1): a keyed draw that takes
 --                                           nothing from any Random, so the same night draws the same
+--   FrontRules.pick(list, n) -> string?     the n-th order's drink: the list in turn, so orders spread over it
 --   FrontRules.drinks(items, place, class, skip) -> { string }  the keys of items (MenuData's: key, class, places) of class
 --                                           served at place, but those in skip, sorted
 --   FrontRules.rectOf(plan, name) -> { number }?  the plan's rect of that name { x0, y0, x1, y1 }; nil when it is none
@@ -70,6 +71,10 @@ end
 
 function FrontRules.unit(n: number): number
 	return (n * GOLDEN) % 1
+end
+
+function FrontRules.pick(list: { string }, n: number): string?
+	return list[(n - 1) % #list + 1]
 end
 
 function FrontRules.drinks(items: { Item }, place: string, class: string, skip: { string }): { string }

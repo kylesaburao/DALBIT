@@ -45,6 +45,7 @@ export type Front = {
 		CoatThick: number,
 		Ticket: number,
 		Reach: number,
+		PromptAlong: number,
 		RailFinish: Finish,
 		CoatFinish: Finish,
 		TicketMargin: number,
@@ -111,6 +112,7 @@ function FrontConfig.build(kit: FrontKit, plan: FrontPlan): Front
 			CoatThick = 0.6,
 			Ticket = 0.8, -- the ticket tag's side
 			Reach = 8, -- the GIVE and RETURN prompts' reach, a station's
+			PromptAlong = 0.25, -- each prompt's place along the bar from its middle, a share of its length
 			RailFinish = kit.Palette.Brass,
 			CoatFinish = kit.Palette.Hood,
 			TicketMargin = 0.1, -- the number's margin inside its tag, a share of the tag
