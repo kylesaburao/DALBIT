@@ -10,6 +10,9 @@ Each check names the failure it catches:
   catches a terrace stop left at the old foot ring's height or a stop in the shell;
 - the terrace's door on a main face of block 1, square out from the lift hall's mouth, facing the hall's side and away
   from the drum: catches a door on the wrong side of the core, on a chamfer, or off the face;
+- GUST's megacolumns are the portal columns standing in its collar's footprint, the housed ones, the same with no
+  rig member Exposed: catches a column chosen by another tower's decision (a column another tower houses counted as
+  GUST's) or a column standing in GUST that it doesn't house;
 - each megacolumn housed in the collar below its top (its corners inside the collar's outer edge) and in its pilaster
   from the collar's top to its top (its corners at least SET inside the built stone, the pilaster's top at least SET
   over it): catches a column the collar or its pilaster doesn't enclose.
@@ -27,6 +30,8 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
+import seoul_production as SPD  # noqa: E402
+import seoul_production_rigtable as RT  # noqa: E402
 import seoul_stadium_dims as sdims  # noqa: E402
 import seoul_tower_gust as GUST  # noqa: E402
 import seoul_tower_gust_interior as GI  # noqa: E402
@@ -96,6 +101,10 @@ def test_columns(ctx, it):
     fits = GI.column_fits(ctx, it)
     check([f.id for f in fits] == list(GUST.HOUSED_IDS), "GUST's megacolumns are the housed ones %r: %r"
           % (GUST.HOUSED_IDS, [f.id for f in fits]))
+    bare = [{k: v for k, v in e.items() if k != RT.EXPOSED_KEY} for e in SPD.rig_envelopes(ctx)]
+    picked = sorted(GI.gust_columns(bare, it.collar))
+    check(picked == list(GUST.HOUSED_IDS), "GUST's megacolumns come from its collar's footprint, not the rig's Exposed "
+                                           "towers: with no member Exposed, still %r" % picked)
     for f in fits:
         check(f.collar_in > 0, f"{f.id} is housed in the collar below its top z {it.terrace.z:.2f}: "
                                f"{f.collar_in:.2f} inside its outer edge")
