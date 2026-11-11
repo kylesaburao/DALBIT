@@ -65,11 +65,10 @@ export type Ctx = {
 	shiftsToRank: number?,
 }
 
--- the rules' State and View types, taken from GoalRules itself (a type position only; nothing here runs them)
-local rulesForTypes = (nil :: any) :: Rules
-local ctxForTypes = (nil :: any) :: Ctx
-export type State = typeof(rulesForTypes.GoalRules.ensure(nil, 0, ctxForTypes))
-export type RulesView = typeof(rulesForTypes.GoalRules.view((nil :: any) :: State))
+-- the rules' State and View types, as GoalRules exports them
+local GoalRules = require("../../ReplicatedStorage/DalbitGoals/GoalRules")
+export type State = GoalRules.State
+export type RulesView = GoalRules.View
 
 export type Payload = { view: RulesView, pill: string }
 

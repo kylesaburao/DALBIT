@@ -27,18 +27,39 @@ export type Def = {
 	either: boolean?,
 }
 
+-- the optional fields of a Def, passed to def()
+export type Extra = {
+	stat: string?,
+	area: string?,
+	roles: { string }?,
+	minCount: number?,
+	gift: boolean?,
+	currency: string?,
+	distinct: string?,
+	perDay: boolean?,
+	requires: string?,
+	either: boolean?,
+}
+
 local T, W, F = N.Tonight, N.Week, N.First
 local K = N.Kind
 local R = N.Role
 
-local function def(words: string, need: number, kinds: { string }, extra: { [string]: any }?): Def
-	local d: { [string]: any } = { words = words, need = need, kinds = kinds }
+local function def(words: string, need: number, kinds: { string }, extra: Extra?): Def
+	local d: Def = { words = words, need = need, kinds = kinds }
 	if extra ~= nil then
-		for k, v in extra do
-			d[k] = v
-		end
+		d.stat = extra.stat
+		d.area = extra.area
+		d.roles = extra.roles
+		d.minCount = extra.minCount
+		d.gift = extra.gift
+		d.currency = extra.currency
+		d.distinct = extra.distinct
+		d.perDay = extra.perDay
+		d.requires = extra.requires
+		d.either = extra.either
 	end
-	return d :: any
+	return d
 end
 
 local GoalsConfig = {

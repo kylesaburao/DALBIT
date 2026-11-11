@@ -114,7 +114,28 @@ local function playersAt(tableKey: string): { Player }
 end
 
 local run = GoalsRun.new(rules, {
-	api = ProfileApi,
+	api = {
+		Kind = ProfileApi.Kind,
+		grantFixed = ProfileApi.grantFixed,
+		grantPlay = ProfileApi.grantPlay,
+		section = ProfileApi.section,
+		setSection = function(player, name, data)
+			ProfileApi.setSection(player, name, data)
+		end,
+		read = function(player): GoalsTypes.View?
+			local got = ProfileApi.read(player)
+			if got == nil then
+				return nil
+			end
+			return {
+				nightsOut = got.nightsOut,
+				meals = got.meals,
+				album = got.album,
+				roles = got.roles,
+				ranks = got.ranks,
+			}
+		end,
+	},
 	now = function()
 		return workspace:GetServerTimeNow()
 	end,
