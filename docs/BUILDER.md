@@ -92,6 +92,16 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
      fixed and only that check reruns; at most one Play per delivery, with no repeat Plays or re-measurements once a
      result is in unless something failed; and never re-verify a result another agent reported.
   7. **Spend fewer tokens** (the user, 2026-11-03: "Tell the builders to be more efficient"):
+     - **Seoul plan runs** (the director's pipeline measurement, 2026-11-11: brief 60's paused evening ran about 31 full
+       seoul_plan runs in under 4 hours, 2 to 4 at once for long stretches, so each took 4 to 24 min against 3.2 alone;
+       failures came in 12 waves because the first combined run was cut at `head -60`):
+       - Only the train owner runs the full plan or `--check`; other builders iterate with the section probe
+         (`docs/ops/rules.md` "No disk caches", the section exception) and send shas. Never two full runs at once.
+       - No base-and-candidate pairs: main's base is known, so run only the candidate and compare its FAIL list.
+       - Every run writes its whole output to a log (never through `head` or another cap) and takes its exit code from
+         the run, not the pipe (`${pipestatus[1]}` in zsh). Read the FAILs grouped, one line per distinct check:
+         `grep FAIL <log> | sed -E 's/[0-9.-]+/#/g' | sort | uniq -c | sort -rn`.
+       - Before a full run, run the touched modules' own suites (seconds each): a crash costs the whole run.
      - **Unit tests are not done** (b3, 2026-11-11: the roof curb's unit suite passed while the real roof crashed): a fix
        is called done only after one run of its section on the real plan; the full `--check` stays for the final run.
      - One regenerate per builder per round: fix helpers run their unit tests only; the builder's one integrator

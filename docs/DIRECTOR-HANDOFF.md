@@ -15,6 +15,11 @@ logs and pids are in this session's scratchpad (`rojo/`).
 GUST and Production (b1's area; laser_aim_windows after the regeneration). b3 holds NEEDLE, the roof and the Stadium.
 Both resume from the pause record below.
 
+**Queued after brief 60 (tool speed, from the pipeline measurement, 2026-11-11):** seoul_fork's `run_ordered` stops the
+pool on the first job error (a crash now surfaces only after every job ends); seoul_plan prints a per-check FAIL tally at
+the end (output only); a `--only <section>` mode from b3's section probe. Needs the user's yes: seoul_fork's workers taking
+slots from machine_lock's pool (shared with the gate) so concurrent runs queue instead of oversubscribing.
+
 **Queued after brief 60 is live (the user, 2026-11-11):** merge the builder process docs (`.claude/agents/builder.md`,
 the builder skill, `docs/BUILDER.md`, `docs/ops/rules.md`, `docs/HANDOFF.md`, about 21k tokens with repeats) into one
 shorter doc, keeping every rule; a reviewer checks no rule was lost. Each builder splits its area file into a short live
