@@ -19,6 +19,7 @@
 --                           server time a SYNC found no tempo that fits; the BPM readout flashes when it changes) and NextDj (a
 --                           boolean: the outgoing DJ's other deck is locked and its name row reads Words.NextDj)
 --   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop) and NoHotCue (a hot cue pad's value when empty)
+--   MixNames.LoadStatus  -- a deck's track load as the local audio sees it: Loading, Failed
 --   MixNames.Filter      -- what the filter knob does: Lowpass, Highpass, Flat
 --   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest, Pad
 --   MixNames.Rating      -- a blend's rating, only to its DJ: Clean, Smooth, Rough
@@ -158,6 +159,9 @@ local Attr = table.freeze({
 	end,
 })
 
+-- A deck's track load as this client's audio sees it (MixEngine.loadStatus): still loading, or failed
+local LoadStatus = table.freeze({ Loading = "Loading", Failed = "Failed" })
+
 local Encoding = table.freeze({ NoTrack = "", NoLoop = 0, NoHotCue = -1 })
 
 local Filter = table.freeze({
@@ -229,6 +233,17 @@ local Words = table.freeze({
 	HotCue = "HOT CUE",
 	HotCueClear = "CLEAR",
 	Reach = "REACH",
+	OnAir = "ON AIR",
+	InMix = "IN MIX",
+	Loading = "LOADING",
+	LoadFailed = "LOAD FAILED",
+	PanelTitle = "HALL DECKS",
+	LoadTo = "LOAD TO %s", -- the deck's word: DECK B
+	OtherIs = "%s IS %s", -- the other deck's letter and its BPM: A IS 122.0
+	BpmUnit = "BPM",
+	OnDeck = "ON DECK %s",
+	ListSeparator = " | ",
+	NoGuests = "NO ONE ELSE IN THE HALL",
 	Played = "PLAYED",
 	Party = "PARTY",
 	-- the mixer
@@ -278,6 +293,7 @@ local MixNames = table.freeze({
 	State = State,
 	Attr = Attr,
 	Encoding = Encoding,
+	LoadStatus = LoadStatus,
 	Filter = Filter,
 	Reject = Reject,
 	Rating = Rating,

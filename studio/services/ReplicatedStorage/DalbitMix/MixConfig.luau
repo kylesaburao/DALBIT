@@ -6,7 +6,7 @@
 --   Press       WindowSeconds (a press older than this at the server falls back to the receipt time), LocalHoldSeconds
 --   Listener    CheckSeconds, SeekSeconds, BandSeconds, BendMax, SkewSeconds (a listener's copy against the state)
 --   Tempo       Range, Step, FineStep, TouchStep; Nudge: Bend, MaxSeconds; Sync: Multipliers (tried in order)
---   Loop        Short, Long (beats); HotCue: Count (pads per deck), ClearHoldSeconds; Load: ReplaceSeconds, GapSeconds
+--   Loop        Short, Long (beats); HotCue: Count (pads per deck), ClearHoldSeconds; Load: ReplaceSeconds, GapSeconds, TimeoutSeconds, FailedSeconds
 --   Eq          MinDb, MaxDb, CentreKnob, CutExponent, Bands (centre Hz of low, mid, high)
 --   Filter      DeadZone, Lowpass and Highpass (OpenHz, ClosedHz)
 --   Defaults    Knob, Fader, Crossfader, Tempo
@@ -43,7 +43,7 @@ export type MixConfig = {
 	Sync: { Multipliers: { number } },
 	Loop: { Short: number, Long: number },
 	HotCue: { Count: number, ClearHoldSeconds: number },
-	Load: { ReplaceSeconds: number, GapSeconds: number },
+	Load: { ReplaceSeconds: number, GapSeconds: number, TimeoutSeconds: number, FailedSeconds: number },
 	Eq: { MinDb: number, MaxDb: number, CentreKnob: number, CutExponent: number, Bands: { number } },
 	Filter: {
 		DeadZone: number,
@@ -192,6 +192,8 @@ local MixConfig: MixConfig = {
 	Load = table.freeze({
 		ReplaceSeconds = 2, -- LOAD AGAIN TO REPLACE shows 2 s, and a second press inside it loads over an audible deck (item 93)
 		GapSeconds = 2, -- the most one deck loads: once per 2 s
+		TimeoutSeconds = 10, -- a track still not ready this long after it was set has failed to load
+		FailedSeconds = 4, -- LOAD FAILED shows this long in the deck's name row (the States board)
 	}),
 	Eq = table.freeze({
 		MinDb = -80, -- the kill
