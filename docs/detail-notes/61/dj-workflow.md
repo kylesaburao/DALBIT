@@ -1,0 +1,360 @@
+# The hall player DJ: gameplay workflow (final)
+
+**In short.**
+- You join the DJ line at the hall booth. When you're up, you get two real decks and a mixer, and you play a turn of 3 songs (or 2: question 1).
+- You mix by ear and by the deck screens, with nothing on screen telling you when to do anything. The server quietly rates each blend CLEAN, SMOOTH or ROUGH, shown to you only. Good blends pay a JOB, and good sets count toward HEADLINER.
+- Everyone in the hall hears the same mix in sync and sees who is on and who is next. NPC guests near the booth raise a glass at a good blend.
+- A turn ends with a handover to the next in line, or carries on if the line is empty. A SKIP DJ vote, or staff, can remove a DJ.
+- Four questions for you are at the end. Everything else is settled below as a proposal.
+
+Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything here is a proposal for the user. Anything beyond the lists in items 61, 62, 64, 67 and 71 is marked **(addition)**. The pitch is a real two-deck CDJ and mixer for adults (item 76): no tutorials, no target windows, no praise pop-ups. The system judges quietly and pays for what a working DJ would call a clean mix. Every number below lives once, in `MixConfig`.
+
+## 1. The player's journey
+
+**The booth.**
+- `Plan.DJ_CONSOLE`: x 58 to 78, z 10 to 15, on the main floor, back to the façade.
+- The DJ stands at `DJ_SPOT` (68, 7) and faces `DJ_FRONT` (68, 22). That is where the NPC HallDj stands today (`LifePlaces.HallDj`).
+
+**Entry is the booth (recommended).**
+- A prompt on the console front reads JOIN DJ LINE.
+- A turn is still booked as a HALL DJ shift, so the uniform, ranks and pay run as they do today. The player never visits a punch clock for it.
+- The WORK panel's HALL DJ chip turns into a JOIN DJ LINE button that works from anywhere.
+- Reason: the line is the queue, and a separate clock-in step would only gate it. The alternative (clock in, then join the line) adds a step and nothing else.
+
+**Role lock.** Checked at join through `WorkAccess.may`, unchanged: 2,500 MOON or the DJ PASS. Staff bypass it, and a saved Dj shift keeps the role. A locked player sees the chip's UNLOCK row.
+
+**Waiting.**
+- You join at the back, and your strip reads YOU ARE 3RD.
+- The same prompt then reads LEAVE DJ LINE.
+- The line has no cap.
+
+**Called up.** When the DJ ahead puts their last song on air, or leaves, the head of the line gets YOU'RE UP, TAKE THE DECKS. The console prompt then reads TAKE THE DECKS for them alone.
+- **The window is 45 s.** The hall's far corner is about 180 studs from the booth, roughly 11 s at walking pace, so that leaves slack.
+- **A miss** sends you to the back once. A second miss drops you.
+- **Taking the decks** places you at DJ_SPOT, books the shift and opens the panel. You can close the panel and move around; the decks stay yours.
+
+**The first turn of a night.** The house track becomes deck A and keeps playing from where it was, at speed 1. You mix out of it with your first track on deck B. That house track isn't one of your songs.
+
+**The turn's songs.**
+- A turn is **3 songs** (recommended; open question 1).
+- A song counts once its deck has been the louder one ("on air") for **30 s**, so flicking the crossfader doesn't burn songs.
+- Every counted song arrives through one blend, and that blend is rated.
+
+**The panel (items 61 and 64).** Two deck sections with the mixer between them. Labels are upper case, one row each, with `Kit.Display` margins and padding.
+- **Each deck:**
+  - the track list: all six hall tracks with title, BPM and length; a REACH mark on each track whose BPM is within ±8% (half and double tempo included) of the other deck's current BPM; a PLAYED mark for tracks played this turn **(addition)**, never a block. Both marks are neutral words in the panel's normal colour, information only, as in rekordbox;
+  - LOAD, PLAY/PAUSE and CUE;
+  - the tempo fader (±8%), SYNC, NUDGE − and NUDGE +, LOOP 4 and LOOP 8;
+  - the screen: waveform, BPM and tempo % to one decimal, time elapsed and remaining.
+- **The mixer:**
+  - per channel: LOW, MID and HIGH; a FILTER knob (low-pass left of centre, high-pass right, flat in a ±5% dead zone); a channel fader;
+  - the crossfader;
+  - the phase meter: two beat bars and the live offset in ms;
+  - HYPE, which keeps today's cheer and gap.
+- **PHONES per deck (addition).** A DJ-only monitor of that deck before its fader, with a PHONES LEVEL knob. Nobody else hears it. Real beatmatching is done in headphones (open question 4).
+
+**The waveform.** Built from the hall analysis's 0.25 s curves.
+- **The scrolling view:** one bar per bin; height from rms; colour from the bass, mid and high balance (deep for bass, bright for highs).
+- **The window:** 16 s across 64 bars, about one 32-beat phrase at 120 BPM, with the playhead a third of the way in.
+- **Marks:** thin beat ticks and heavy phrase marks, from the analysis's beats and phrases.
+- **Below it:** a 128-bar overview of the whole track, with the played part dimmed.
+- **Rendering:** the strip moves by its Position every frame, and bars are made only as they enter the window. Deck state drives it at 10 Hz.
+
+**The inputs (item 66).** Keys work only while the panel is open and no text box has focus.
+- **Binding:** they are bound through ContextActionService above the prompts' priority and return Sink, so the panel always wins and nothing leaks through.
+- **Keys this deliberately overrides:** the star visits' F, V and G, the host desk's F and the champagne POUR's C, all only while the panel is open.
+- **Keys it avoids:** WASD, the space bar, E (the default prompt key), / (chat) and the number keys (the backpack).
+- **Where the keys are named:** one table in `MixConfig`.
+- **Deck A:** Z CUE, X PLAY, C NUDGE −, V NUDGE +.
+- **Deck B:** N NUDGE −, M NUDGE +, comma CUE, period PLAY.
+- **Crossfader:** F left, G right. A tap moves it 1/16 of its travel. Holding moves it the full travel in 0.8 s.
+- **Fine moves:** Ctrl (or Cmd on a Mac, where Ctrl-click is a right-click) with a drag or a hold moves at a quarter of the rate. Not Shift, because Shift is Sprint.
+- **Mouse:** drag a knob vertically, the full turn over 200 px whatever its drawn size, so small knobs stay precise. Faders follow the pointer. Double-click resets a knob or tempo fader to centre.
+- **Touch:** the same drags. Every target is at least 44 px. Below 700 px of screen width the panel splits into three tabs (DECK A, MIXER, DECK B), with the crossfader and both PLAY buttons pinned along the bottom on every tab.
+- **Gamepad:**
+  - the D-pad moves focus through a grid, in this order: deck A (top to bottom), channel A, the crossfader, channel B, deck B;
+  - A presses the focused button;
+  - the right stick moves a focused knob or fader, the full travel in 1 s, and holding LB slows that to a quarter;
+  - LT and RT move the crossfader, analog;
+  - X is CUE and Y is PLAY for the deck in focus, both sunk above the house prompts' pad keys while the panel is open;
+  - B closes the panel.
+
+**Loading and cueing.**
+- LOAD puts a track on a paused deck at 0:00.
+- Loading onto a deck that is audible on air needs a second press within 2 s (the button reads LOAD AGAIN TO REPLACE). That is a safety catch, not a block.
+- CUE works as on a CDJ:
+  - paused, it sets the cue at the playhead;
+  - playing, it jumps back to the cue and pauses;
+  - held while paused, it previews from the cue and returns on release.
+- Cues aren't snapped to the beat. The ticks are there to aim at.
+
+**Beatmatching.**
+- The tempo fader moves in 0.05% steps, or 0.02% fine.
+- SYNC (item 62) sets this deck's speed to the other deck's effective BPM, trying half and double tempo too. If none of those fits within ±8%, SYNC does nothing and the BPM readout flashes once.
+- Phase is yours: drop the track in with PLAY on the beat, then hold NUDGE (a ±4% bend while held, released after 2 s at most) until the meter closes.
+- **Trust the meter.** It is computed from the same server state and analysis as the judge, so it is the truth even while your local copy is still settling (section 3).
+- Key lock is always on (item 62).
+
+**Tempo range (as intended).** A pair of tracks that no tempo setting can match (beyond ±8% even at half or double tempo) can only be mixed by a cut, which rates SMOOTH at best. That is a real DJ's situation, not a dead end, and the REACH marks show it before loading. The hall BPMs are unknown until the band-log run. If the four lounge tracks and the two party tracks turn out to sit far apart, the cut will be the only bridge between those families.
+
+**Blending.** The usual craft:
+- bring the incoming channel up;
+- swap the basses with the LOW knobs on a phrase line;
+- clean up with HIGH or the filter;
+- let the outgoing deck fall away.
+
+LOOP 4 and LOOP 8 start on the nearest beat to the press and exit seamlessly on a second press. They stretch an intro or an outro to fit a phrase.
+
+**The rating word (item 67).**
+- Once the outgoing deck is inaudible, the incoming deck shows CLEAN, SMOOTH or ROUGH for 4 s, to you only.
+- CLEAN and SMOOTH pay a JOB (5 MOON, multiplied as play), once per counted song, so a turn pays at most 3 JOBs.
+- There is no breakdown of why; you learn it by ear.
+
+**The set word.** At the turn's end, to you only:
+- **GREAT SET:** every blend good and at least two CLEAN;
+- **GOOD SET:** every blend good;
+- **SET DONE:** otherwise.
+
+GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good sets count toward HEADLINER", item 63; HEADLINER comes at 10). Both also fire the weekly goal's set-rated event (from mb2-mix). The SET DONE row carries one button, REJOIN LINE. Rejoining is never automatic.
+
+**Turn end and handover.**
+- **When your last song goes on air with someone in line,** they are called up.
+- **Until they take the decks,** you keep your on-air deck. Your other deck locks once it is inaudible and reads NEXT DJ.
+- **When they take the decks,** the whole mixer passes to them and your panel turns read-only. That rules out sabotage during the hand-over: no pause, no CUE, no kill, no crossfader snatch. They mix out of your last song.
+- **When their first song becomes the louder deck,** you are clocked out with the turn's pay.
+- **If your last song runs out before they blend,** the house fills your deck (case 2 in section 4). The fill is nobody's song and isn't rated, and they mix out of it as out of a house track.
+- **With nobody in line,** you carry on and your next song starts a new turn (item 69). Each turn is its own shift.
+- **The NPC DJ** stays off the floor while players hold the booth back to back. It returns only when the house takes the music back.
+
+**The turn cap.** While the line isn't empty, a turn lasts at most (songs per turn × the longest hall track's length) + 3 minutes for blends.
+- The longest length comes from the hall analysis once it exists. Until then 5 minutes stands in, which gives 18 minutes for 3 songs and 13 for 2.
+- At the cap the handover starts as if the last song had gone on air: the next DJ is called up and your transport and loop-in lock.
+- Any held loop is released at its next end.
+- This stops a DJ holding the room on an endless LOOP 8 while the line waits. With an empty line there is no cap.
+
+**Back to back (item 72).**
+- **The invite:** INVITE B2B lists players in the hall who may take the shift (open question 3). One invite is pending at a time, and it expires after 20 s.
+- **Accepting:** the guest sees B2B WITH <NAME>, ACCEPT, DECLINE. On accepting they stand beside you (DJ_SPOT, 3 studs to the side) on the same shift booking.
+- **Controls:** each of you runs one deck and its channel strip, and the crossfader is shared, last move wins. Whoever's deck is free loads the next track, so control alternates with each blend.
+- **Counting and pay:** songs count for the pair's turn. A good blend pays the JOB to both.
+- **Leaving:** a guest who leaves gives their deck back to the host. A host who leaves makes the guest the DJ for the rest of the turn.
+- **The line:** a guest keeps their own place in it.
+
+**Leaving.** LEAVE DECKS ends the turn now. The on-air deck plays out under the house and the next DJ is called up. A turn left early pays no SHIFT; the JOBs it earned stay.
+
+## 2. Everyone else in the hall
+
+**What they hear.** The mix, through the hall's emitters and the `MusicRooms` fader. It is level-matched to today's hall music and fades into the dining rooms and down the stair exactly as now. Nobody hears PHONES or a preview with its channel down.
+
+**What they see.**
+- A one-row strip at the top edge (`EdgeSlot`), shown while the listener is in the hall and a player is DJing: ON THE DECKS MINA, then NEXT JOON +2, then SKIP DJ when a vote may start.
+- Nobody else sees a rating (item 67).
+
+**Joining the line.** The console prompt or the WORK chip.
+
+**SKIP DJ (item 71, applied as written).** Inside those rules:
+- **Who votes (my proposal):** the voters are frozen at the vote's start as the players then in the hall, minus the DJ and any guest. The starter's press counts as YES.
+- **The prompt:** each voter's strip reads SKIP DJ? YES NO 0:24, then YES 2 OF 4 NEEDED. Not voting counts as no.
+- **Too few voters:** with fewer than 3 eligible voters SKIP DJ isn't offered, since it couldn't pass. Staff can still remove.
+- **The result:** DJ SKIPPED or VOTE FAILED, shown in the hall for 3 s.
+- **What a pass does to the decks:** the same as section 4's case 1 without a guest. The DJ's controls lock at once. The louder deck plays out under the house to its end (item 71's "the playing track finishes"), the other fades out over 4 s, and the next DJ is called up. REMOVE DJ by staff does the same.
+
+**NPC crowd.**
+- **On CLEAN:** NPC guests in the hall within 40 studs of DJ_FRONT raise a glass (the `Toast` gesture), staggered over 0 to 1.5 s, and the HYPE cheer plays once through `Hype_Dj`.
+- **On SMOOTH:** the glasses only.
+- **On ROUGH:** nothing.
+- **HYPE:** the DJ's own HYPE button raises the glasses too, so one signal drives every reaction.
+- **To check at build:** which hall seats fall within those 40 studs is unchecked.
+
+## 3. The system's view
+
+**Authority.** The server holds both decks and the mixer.
+- **Per deck:** the track key, the anchor (a server time) and the song position at it, the speed (1 + tempo + nudge), playing or paused, the cue, and the loop.
+- **Per channel:** LOW, MID, HIGH, filter and fader.
+- **Shared:** the crossfader and who owns each control.
+- **PHONES** is local and never sent.
+
+Position at time t is `pos + (t − anchor) × speed`, wrapped inside a loop. Every transport change (PLAY, PAUSE, CUE, a tempo move, a nudge press or release, a loop in or out) re-anchors at the press time. The state is published as attributes on one Configuration, `ReplicatedStorage.HallMix`.
+
+**Press latency.**
+- The client sends its press time (`GetServerTimeNow()` at the press). The server accepts it when it is 0 to **0.3 s** old, so a bad ping still lands on the beat the DJ heard, and otherwise uses the receipt time.
+- Listeners get the change one ping later and start that far in, missing 50 to 150 ms of an intro, which isn't heard.
+- A scripted client could send ideal press times inside that window and always land in phase. That is accepted on purpose: the gain is capped at 3 JOBs a turn, so no anti-cheat work is planned.
+- The DJ's client applies its own presses at once and keeps its local value for 0.5 s after each touch, so replication never yanks a control back.
+
+**Listeners in sync.** `Kit.Sound.Sync.tolerance` (0.5 s) is too loose for two decks. Deck players use their own rule:
+- every 0.25 s, each client compares its copy's `TimePosition` with the state;
+- over **80 ms** off, it seeks;
+- from **10 to 80 ms**, it bends `PlaybackSpeed` by up to **±1%** until it is back within 10 ms (about 10 ms gained per second), with the key-lock shifter covering the bend;
+- the target is the two decks within about **20 ms** of each other on every client, under the 20 to 30 ms at which kicks flam.
+
+This is unverified until a two-client Play run. Seek accuracy and `TimePosition` readback are the risk. The rating never depends on it: the judge and the phase meter both read the state, never client audio.
+
+**The audio chain, per client.** Built locally from the state, as `MusicFade` and `DecksFx` already build local players on the zone's wiring:
+- **Per deck:** deck AudioPlayer → AudioPitchShifter → AudioEqualizer → low-pass AudioFilter → high-pass AudioFilter → channel AudioFader → crossfader AudioFader → the targets the hall zone's player is wired to, so the `MusicRooms` levels still apply.
+- **PHONES:** a local branch from the equalizer's input to an AudioDeviceOutput, on the DJ's client only.
+
+**The audio API.** The pinned definitions (`tools/luau/globalTypes.None.d.luau`) confirm these properties:
+- AudioPitchShifter: Pitch, WindowSize, Bypass;
+- AudioEqualizer: LowGain, MidGain, HighGain, MidRange;
+- AudioFilter: FilterType, Frequency, Q, Gain, Bypass;
+- AudioFader: Volume;
+- AudioPlayer: PlaybackSpeed, LoopRegion, Looping, TimePosition.
+
+My knowledge of their behaviour, and how sure I am:
+- **PlaybackSpeed** moves tempo and pitch together. High confidence.
+- **Key lock** is Pitch = 1 / speed (Pitch runs about 0.5 to 2). High confidence that it works. Its sound at ±8% is unknown.
+- **The EQ** runs about −80 to +10 dB. Kill sits at −80 and the top at +6 **(proposal)**, as on club mixers. High confidence.
+- **AudioFilter** holds one type at a time, hence two filters, each bypassed in the knob's dead zone. High confidence.
+- **The crossfader** uses an equal-power curve on AudioFader.Volume. High confidence.
+
+**The key-lock spike, before the build.** Key lock is the user's decision, so its fallback is the user's too. In TestPlace2, a hall track and a party track each play through the shifter at Pitch 1, 1/1.08 and 1/0.92 and are measured with an AudioAnalyzer against the plain track. The spike passes when all of these hold:
+- the shifter's delay is constant and equal across the three settings, within one analyzer frame (about 17 ms). It is measured by cross-correlating the RMS envelopes of the plain and shifted copies over 60 s. A granular shifter's delay should follow WindowSize, not Pitch, so both decks always use one WindowSize, which makes their delays equal by construction; the measurement only confirms that;
+- the RMS level is within 1 dB;
+- the bass, mid and high levels track the plain copy within 2 dB over 60 s;
+- no dropouts.
+
+The user then hears it at their normal Play review. If it fails, it goes to the user as a question: no key lock (pitch follows tempo, at most about 1.3 semitones), or a narrower fader.
+
+**Pitch 1:** both decks' shifters stay in the chain at all times, so both carry the same delay. If the spike finds that Pitch 1 colours the sound, the two shifters are bypassed together, only while both decks sit at 0% tempo. Bypassing both together leaves their alignment untouched, and PHONES taps after the shifter, so nothing needs compensating.
+
+**The hall playlist.**
+- **Handing over:** a new `Playlists.hand(zone)` stops the zone's player and its preload and returns the key and start. Deck A takes them over at a stated server time 1 s ahead, and every client switches on that instant.
+- **While handed:** `SoundSync` carries `Handed_Dj`, and the STAFF panel's hall verbs read PLAYER DJ ON with REMOVE DJ.
+- **Taking back:** a new `Playlists.release(zone, endsAt)` starts the next drawn track at the on-air deck's end, overlapped by `Decks.Fade.Default` (8 s).
+- **Events:** an event's `setList` made while handed waits for the release.
+
+**The beat data.**
+- The six hall tracks are analysed in the TestPlace2 band-log run, through mb2-mix's second output of `track_analysis.py` (`Show/HallTrackData.luau`). It gives beats, phrases and the rms, bass, mid and high curves.
+- Track lengths and BPMs aren't recorded yet. I've assumed 3 to 5 minutes and roughly 100 to 128 BPM.
+- **Show data:** the hashed manifest covers `TrackData.luau` and the club's `Show/Transport.luau`, plus Kit reads of `Kit.Sound.Playlists` and `Party`, `.Eclipse` and `.Hanmadang`. This build touches none of them and no `Kit.ClubLife` key. HallTrackData is a new file and TrackData stays byte-identical. director-1 confirms the generator change (item 59).
+
+**The judge.** It samples every 0.25 s, server side, and shows nothing while it runs.
+
+**Deck level** comes from the state and the curves, with the EQ and filter folded in:
+- each band's effective level is its curve × its EQ gain (linear) × the filter's pass at that band's centre (100 Hz, 1 kHz and 8 kHz);
+- a low-pass passes (cutoff / centre)² above its cutoff and fully below it; a high-pass mirrors that;
+- level = rms × (the effective band energy ÷ the plain band energy) × fader × crossfader gain.
+
+A deck with all three bands killed, or its filter shut, is therefore silent.
+
+Definitions from that level:
+- **Audible:** level above 0.1.
+- **A blend:** opens when the incoming deck becomes audible while the outgoing one is, and closes when the outgoing one goes inaudible.
+- **A cut:** the incoming deck becomes audible within 1 s of the outgoing going silent, with no overlap.
+
+**What a blend is measured on:**
+- **Tempo:** the effective BPMs (half or double allowed) within **0.5%**, under a tenth of a beat of drift over 16 beats.
+- **Beats:** the phase gap between the grids, weighted by the quieter deck's level. The mean is within **25 ms** and the worst sample within 50 ms.
+- **Phrase:** when the incoming deck becomes the louder one, both decks' positions within their phrases agree within **1 beat**. 16-beat units are accepted as well as 32, because the analysis's phrase grid may be noisy on lounge house.
+- **Bass:** both decks' effective bass above 0.5 for no more than **4 beats** in all, which allows the swap.
+- **Silence:** the summed level never under 0.1 for more than **1 s**.
+- **Length:** an overlap of at least **16 beats**.
+
+**The ratings:**
+- **CLEAN:** every measure passes.
+- **SMOOTH:** tempo within 1.5%, mean beat gap within 60 ms, no silence, at most one of phrase and bass missed, and at least 4 beats of overlap. A cut that lands within 60 ms of the outgoing grid's continuation, on a phrase line, with no gap over 1 s, is also SMOOTH, and never better.
+- **ROUGH:** the rest.
+
+## 4. Edge cases
+
+1. **The DJ leaves or disconnects mid-blend.**
+   - **With a guest:** the guest takes both decks.
+   - **Without one:** the louder deck becomes the house's. Its EQ, filter and loop go flat over 2 bars, and its channel and the crossfader come to it over 4 s. The other deck fades out in those 4 s. The blend is unrated, no SHIFT is paid, and the next DJ is called up. With an empty line, the house takes back at that track's end.
+2. **Silence.** After **4 s** of summed level under 0.1, the house fills: the next shuffle track loads on the silent or stopped deck and plays on air at full.
+   - **During a turn:** it counts as one of the turn's songs, rated ROUGH, so silence can't stall a turn. A second fill in one turn ends the turn softly, with no cooldown.
+   - **During a handover:** it belongs to nobody (section 1).
+3. **AFK.** The 300 s idle rule (`WorkRules.idle`) stays.
+   - Every accepted control stamps `jobAt`.
+   - So does each tick in which a deck is on air and its owner stands within 12 studs of DJ_SPOT, so a DJ letting a long track breathe is never idled.
+   - A DJ who walks off is ended by silence or by the idle rule.
+4. **Party mode or an event.** The DJ keeps the decks. The track list marks the two party tracks PARTY while the event runs. A staff event never removes a DJ.
+5. **Staff.**
+   - Staff take the line like anyone and bypass the lock.
+   - REMOVE DJ (STAFF panel or `/dj remove`) is a passed vote without the bar. REMOVE AND BAR adds the 15 minutes.
+   - Hall skip, pick and pause are refused while a player DJs.
+6. **A line holder leaves the hall.** Over **60 s** out drops them (item 70), with LEFT THE DJ LINE. Leaving the server drops them at once. A called-up player keeps their 45 s wherever they are.
+7. **A vote while back to back.** It covers the pair (item 72): both are clocked out without SHIFT and both are barred. Neither of them votes.
+8. **A vote and the turn's end.**
+   - **Start:** a vote may start from the 2-minute mark until the handover begins (last song on air or the cap).
+   - **Running:** a vote already running finishes. If it passes, it still forfeits SHIFT and bars the DJ.
+   - **Failed:** a failed vote spends the turn's one vote.
+9. **Spam and rate limits** (`DalbitShared.Limiter`):
+   - transport: 8 presses a second per player;
+   - LOAD: once per 2 s per deck;
+   - continuous controls: sent at 10 Hz each, latest value wins, at most 30 messages a second per player;
+   - JOIN and LEAVE: once per 3 s;
+   - invites: once per 10 s, and two declines block that pair for the turn.
+
+   Values are clamped, and a NaN or a wrong type is refused (`WorkArgs` style).
+10. **A track ends with nothing cued.** If the other deck is audible, it simply carries the room. Otherwise it is case 2.
+
+## 5. Ownership
+
+**DalbitWork (mb1)** keeps:
+- the lock (`WorkAccess.may`);
+- shifts (`WorkShifts`), the uniform and StaffBus;
+- the pay event (`ProfileRoles`);
+- the idle rule.
+
+**DeckHooks** stays the one seam, now both ways. Work.server registers:
+- `seat(player, chip, retireNpc)`: books the shift without the WORK panel; a guest or an incoming DJ books without retiring a second NPC, so the one-name HALL DJ chip never reads FULL to them;
+- `unseat(player, line, forfeit)`;
+- `job(player)`;
+- `active(player)`.
+
+**Forfeit** is a new ClockOut argument that `ProfileShift` answers with `Why.Forfeit`.
+
+**Retired from the hall chip:** NEXT, SKIP, the pads, CROSSFADE and the hall DROP job in `FrontJobs`. Decks keeps the ECLIPSE chip and owns `Hype_<zone>`.
+
+**DalbitMix:**
+- **ReplicatedStorage, pure, each with offline tests:**
+  - `MixConfig` and `MixNames`;
+  - `DeckMath` (anchor, position, loops, SYNC, key-lock pitch);
+  - `MixJudge` (levels, the measures, ratings and set words);
+  - `LineRules` (the line, turns, the cap, handover, B2B, the vote and bars);
+  - `MixBeat` (moved here from mb2-mix's server copy): the one beat lookup over `ClubBeat` and HallTrackData, used by the server's judge and the client's meter and waveform alike.
+- **Server:**
+  - `Mix.server` (wiring);
+  - `MixDecks` (authoritative state, requests, `HallMix`, hand and release, stepping the judge, JOB and bump through the seams, HYPE);
+  - `MixLine` (the line, call-up, turns, B2B, the vote, staff remove, and hall presence).
+- **Client:**
+  - `MixAudio` (chains and sync);
+  - `MixPanel` (the mixer and inputs);
+  - `MixWave` (waveform and meter);
+  - `MixLineHud` (the strip and vote).
+
+**Hall presence.** It comes from a new pure `RoomAt` in `ReplicatedStorage.DalbitSound`, which reads the `Room<i>` rects that `MusicRooms` reads. MixLine uses it now. `MusicRooms` (studio/build) moves onto it at its owner's next Build turn, under the merge rule.
+
+**studio/sound:**
+- `Playlists.hand` and `release`, and `Handed_<zone>`;
+- `MusicSync` leaves a handed zone stopped;
+- the staff verbs refuse while handed.
+
+**NPC system:** the glass raise on `Hype_Dj`.
+
+**From origin/mb2-mix.**
+- **Kept:**
+  - the `track_analysis.py` second output and `hallkeys.luau`;
+  - `MixBeat`;
+  - the Goals set-rated bus and its PLAY A GOOD SET goal;
+  - the main-branch DeckHooks, `ProfileApi.bump`, `greatSets` and HEADLINER.
+- **Dropped:**
+  - `MixRules`' windows, taps, drops and crowd meter;
+  - `MixSession`;
+  - `MixClub`;
+  - `MixHud*`;
+  - the hall's use of the DecksHud `MixSlot`, which stays for ECLIPSE later.
+
+## 6. Open questions for the user
+
+1. **Songs per turn. Recommended: 3.** Three rated blends make a set worth judging, and a turn runs roughly 10 to 15 minutes. Alternative: 2, which moves the line twice as fast (roughly 7 to 10 minutes) with sets of two blends.
+2. **SHIFT for a turn.** Today SHIFT needs 15 minutes and 3 jobs, which a turn may never reach. **Recommended:** a completed turn (all its songs, not voted off, not left) pays SHIFT and saves a Dj shift, whatever the ratings: the songs are the work, and JOBs pay for the quality.
+   - **3 songs:** a turn of about 12 minutes pays 50 + up to 15 = 65, about 325 MOON an hour before the play multiplier.
+   - **2 songs:** about 8 minutes pays 50 + up to 10 = 60, about 450 an hour.
+   - **A server's 15-minute shift:** 50 + 5 per job, so 260 an hour at the minimum 3 jobs and 400 at 10 jobs.
+   - So 3 songs sits inside the existing roles' range, and 2 songs pays above it, another reason for 3.
+
+   Alternatives: keep 15 minutes and 3 jobs, so most turns pay only JOBs; or require at least one good blend.
+3. **B2B guests. Recommended:** only players who hold the DJ lock, or staff, since the guest earns JOBs. Alternative: anyone in the hall, earning nothing.
+4. **PHONES (addition). Recommended:** include it, since it is how real DJs beatmatch. Alternative: item 61's list exactly.
