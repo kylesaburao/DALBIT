@@ -11,11 +11,41 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-Nothing right now.
+Brief 61 (monetization, for mb1): create these on the Roblox Creator Dashboard for MOONLIGHT, then send m1 each one's id
+by name. Icons follow later (we render them once a test place is open); create them without icons now.
+
+Game passes (name / Robux / description):
+- VIP / 499 / The gold VIP title, the VIP set (gold moon chopsticks, gold moon cup, VIP crescent pin, midnight velvet scarf), 1.5x MOON from play, a free confetti moment every day and first call on the ECLIPSE VIP booths.
+- DOUBLE MOON / 299 / Earn 2x MOON from everything you do in MOONLIGHT. 3x with VIP.
+- GIFT PASS / 99 / Gift premium items to anyone in your server.
+- PHOTO EXTRAS / 149 / Six photo filters, four frames and the MOONLIGHT stamp for photo mode.
+
+Developer products (name / Robux / description):
+- 500 MOON / 99 / 500 MOON for the MOONLIGHT shop.
+- 1,650 MOON / 249 / 1,500 MOON plus 150 bonus.
+- 6,250 MOON / 699 / 5,000 MOON plus 1,250 bonus.
+- DRONE SHOW / 99 / Start a drone show over the skyline for the whole server.
+- CONFETTI / 25 / Fire a confetti burst over the ECLIPSE floor.
+- JADE TONGS / 49 / Grill tongs with carved jade handles.
+- OBSIDIAN CHOPSTICKS / 49 / Black chopsticks with a softly lit seam.
+- GOLD-LEAF GRILL PLATE / 79 / A grill plate finished in gold leaf.
+- STARLIGHT SHADES / 79 / Shades with glinting lenses.
+- NEON FAN / 79 / A hand fan edged in neon.
+- AURORA SCARF / 99 / A scarf whose colour slowly drifts.
+- LANTERN UMBRELLA / 99 / An umbrella with a paper lantern glow.
+- FIREWORK CHEERS / 99 / An emote that ends in a burst of fireworks.
+- HOLO LIGHTSTICK / 149 / A shimmering lightstick that pulses on the beat in ECLIPSE.
+- MOON HALO / 199 / A softly glowing ring above your head.
+- SKY STEP / 199 / A dance that steps across the sky.
+- FLOAT / 199 / A dance that drifts as if weightless.
 
 ## Coming (not ready yet)
 
-Nothing right now.
+- Brief 61 role passes (BARTENDER PASS 149, CHEF PASS 199, DJ PASS 299): wait for the strategy proposal's answers
+  (item 39), which may change them.
+- Brief 61 animations SKY STEP, FLOAT, FIREWORK CHEERS in `ServerStorage.DalbitAnims.premium`
+  (`studio/anim/out/premium`): once mb1 merges them.
+- Brief 61 icons for every pass and product: once a test place is open for the renders.
 
 ## Done
 
