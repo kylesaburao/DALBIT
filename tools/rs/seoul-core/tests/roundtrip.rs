@@ -33,10 +33,9 @@ fn the_archive_loads_with_scene_indexs_counts() {
     assert!(f.root.z < 0.0 && f.fall_z < f.root.z && f.m_per_stud > 0.0);
     let datum = datum::Datum::load(&repo()).unwrap();
     assert_eq!(f.fall_z, datum.derived().fall_z);
-    assert_eq!(
-        f.fall_z_fingerprint,
-        datum.source(datum::Item::FallZ).unwrap().fingerprint
-    );
+    assert_eq!(f, Frames::from_datum(&datum).unwrap());
+    let fall = &seoul_core::sources::frames_sources(&datum).unwrap()[2];
+    assert_eq!(fall.1, datum.source(datum::Item::FallZ).unwrap().fingerprint);
 }
 
 #[test]

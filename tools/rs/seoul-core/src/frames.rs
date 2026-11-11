@@ -9,8 +9,7 @@
 
 use std::path::Path;
 
-use cache::Fingerprint;
-use datum::{Datum, GROUND_Z, Item, M_PER_STUD};
+use datum::{Datum, GROUND_Z, M_PER_STUD};
 use geom::{Vec2, Vec3};
 
 use crate::archive::{Geometry, Object};
@@ -32,9 +31,9 @@ const RIM_MIN: usize = 2;
 /// A box's outline corners as half-size signs (`Ctx.outline`'s order).
 const BOX_SIGNS: [(f64, f64); 4] = [(1.0, 1.0), (1.0, -1.0), (-1.0, -1.0), (-1.0, 1.0)];
 
-/// The frame values: the root and the scale, each with the fingerprint of what decides it. `context_plan.py`'s
-/// `GROUND_Z`, `M_PER_STUD` and `FALL_Z` come from their one owner, the `datum` crate, and each fingerprint is datum's
-/// source fingerprint of that value ([`datum::DatumSource::fingerprint`]).
+/// The frame values: the root and the scale. `context_plan.py`'s `GROUND_Z`, `M_PER_STUD` and `FALL_Z` come from their
+/// one owner, the `datum` crate; a node reads them as datum's source items (`datum.GROUND_Z`, `datum.M_PER_STUD`,
+/// `datum.FALL_Z`, [`crate::sources::frames_inputs`]), whose fingerprints follow what decides each.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frames {
     /// Root(x, y, z): the DJ platform's centre and the street's world height (GROUND_Z).
@@ -43,12 +42,6 @@ pub struct Frames {
     pub m_per_stud: f64,
     /// context_plan's FALL_Z (world height).
     pub fall_z: f64,
-    /// GROUND_Z's fingerprint (datum's `datum.GROUND_Z` source item).
-    pub ground_z_fingerprint: Fingerprint,
-    /// M_PER_STUD's fingerprint (datum's `datum.M_PER_STUD`).
-    pub m_per_stud_fingerprint: Fingerprint,
-    /// FALL_Z's fingerprint (datum's `datum.FALL_Z`, which follows the Plan entries it derives from).
-    pub fall_z_fingerprint: Fingerprint,
 }
 
 /// A beam in plan studs: its ends (z above the street), its section's width and height (`ctx.beam`).
@@ -97,14 +90,17 @@ impl Frames {
 
     /// The frames from a loaded datum and [`ROOT_XY`].
     pub fn from_datum(datum: &Datum) -> Result<Self> {
-        Ok(Self {
-            root: Vec3::new(ROOT_XY.0, ROOT_XY.1, GROUND_Z),
-            m_per_stud: M_PER_STUD,
-            fall_z: datum.derived().fall_z,
-            ground_z_fingerprint: datum.source(Item::GroundZ)?.fingerprint,
-            m_per_stud_fingerprint: datum.source(Item::MPerStud)?.fingerprint,
-            fall_z_fingerprint: datum.source(Item::FallZ)?.fingerprint,
-        })
+        Ok(Self::from_values(GROUND_Z, M_PER_STUD, datum.derived().fall_z))
+    }
+
+    /// The frames from the three datum values and [`ROOT_XY`] (a node's inputs give them as datum's source items).
+    #[must_use]
+    pub fn from_values(ground_z: f64, m_per_stud: f64, fall_z: f64) -> Self {
+        Self {
+            root: Vec3::new(ROOT_XY.0, ROOT_XY.1, ground_z),
+            m_per_stud,
+            fall_z,
+        }
     }
 
     /// A length in metres as studs (`ctx.studs`).
@@ -308,19 +304,10 @@ fn wrong_kind(obj: &Object, what: &str) -> SeoulError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cache::FingerprintBuilder;
 
-    /// Frames from datum's constants, with a stand-in FALL_Z and fingerprints (no Kit is loaded).
+    /// Frames from datum's constants, with a stand-in FALL_Z (no Kit is loaded).
     fn frames() -> Frames {
-        let fp = FingerprintBuilder::new("seoul-core.frames.test").finish();
-        Frames {
-            root: Vec3::new(ROOT_XY.0, ROOT_XY.1, GROUND_Z),
-            m_per_stud: M_PER_STUD,
-            fall_z: GROUND_Z,
-            ground_z_fingerprint: fp,
-            m_per_stud_fingerprint: fp,
-            fall_z_fingerprint: fp,
-        }
+        Frames::from_values(GROUND_Z, M_PER_STUD, GROUND_Z)
     }
 
     fn obj(kind: &str, geometry: &str) -> Object {

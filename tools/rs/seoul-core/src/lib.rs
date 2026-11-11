@@ -14,18 +14,30 @@
 //!   trip's and the diff report's reader.
 //! - [`compact`]: `seoul_rows_compact` per element.
 //! - [`tolerance`]: the one tolerance table.
+//! - [`facts`]: the cross-section fact types one section's nodes export and another's read.
+//! - [`consts`]: the datum constants, each under its Python name with its line and fingerprint.
+//! - [`pyround`]: Python's `round(x, nd)`, re-exported from its home, `geom::pymath`.
+//! - [`oracle`]: the oracle fixtures' inputs: their fingerprint, the `.inputs` sidecar and the stale check that keeps
+//!   an oracle test hermetic.
+//! - [`sources`]: the graph source ids every section reads (archive objects, Kit paths, datum items) and the source
+//!   items for archive objects and the frames' datum items.
 
 pub mod archive;
 pub mod assemble;
 pub mod compact;
+pub mod consts;
 pub mod decode;
 pub mod element;
 pub mod error;
+pub mod facts;
 pub mod frames;
+pub mod oracle;
 pub mod rows;
+pub mod sources;
 pub mod tolerance;
 
 pub use archive::Archive;
 pub use element::{ElementId, ElementRows};
 pub use error::{Result, SeoulError};
 pub use frames::Frames;
+pub use geom::pymath::pyround;

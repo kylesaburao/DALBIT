@@ -61,7 +61,7 @@ pub enum SeoulError {
     Luau(luaupage::Error),
     /// Kit couldn't give a value.
     Kit(kit::KitError),
-    /// The datum (`context_plan.py`'s values) couldn't be loaded or give a source item.
+    /// The datum (`context_plan.py`'s values) couldn't be loaded or give a value or its source item.
     Datum(datum::DatumError),
     /// The graph's codec failed (an element's output hash).
     Codec(graph::CodecError),

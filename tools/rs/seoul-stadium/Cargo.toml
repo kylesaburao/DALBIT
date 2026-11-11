@@ -1,0 +1,23 @@
+[package]
+name = "seoul-stadium"
+version = "0.1.0"
+description = "The Seoul stadium's interface nodes: the three joints in GALLERIES order, each gallery with the tower standing at it (seoul.stadium.joints.all), ported from seoul_stadium.joints_at."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+cache = { path = "../cache" }
+geom = { path = "../geom", features = ["serde"] }
+graph = { path = "../graph" }
+seoul-core = { path = "../seoul-core" }
+
+[build-dependencies]
+cache = { path = "../cache" }
+
+[dev-dependencies]
+pysource = { path = "../pysource" }
+# The oracle dump's floats are JSON numbers: float_roundtrip parses each to its exact double.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[lints]
+workspace = true

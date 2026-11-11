@@ -33,6 +33,16 @@ pub enum CacheError {
         /// What git said.
         why: String,
     },
+    /// A `Cargo.toml` the code-hash closure ([`crate::code_closure_of`]) can't read with certainty, or a dependency
+    /// in it that it can't resolve.
+    Manifest {
+        /// The manifest.
+        path: PathBuf,
+        /// The 1-based line, when one line is at fault.
+        line: Option<usize>,
+        /// What it couldn't read.
+        reason: &'static str,
+    },
 }
 
 impl CacheError {
@@ -42,6 +52,15 @@ impl CacheError {
             op,
             path: path.into(),
             source,
+        }
+    }
+
+    /// A [`CacheError::Manifest`] for `path`, at `line` when one line is at fault.
+    pub fn manifest(path: impl Into<PathBuf>, line: Option<usize>, reason: &'static str) -> Self {
+        Self::Manifest {
+            path: path.into(),
+            line,
+            reason,
         }
     }
 }
@@ -56,6 +75,10 @@ impl fmt::Display for CacheError {
             Self::BadHex(text) => write!(f, "cache: not a fingerprint: {text:?}"),
             Self::NonUtf8Path(path) => write!(f, "cache: path is not UTF-8: {}", path.display()),
             Self::NoRepo { start, why } => write!(f, "cache: no repo holds {}: {why}", start.display()),
+            Self::Manifest { path, line, reason } => match line {
+                Some(line) => write!(f, "cache: {}:{line}: {reason}", path.display()),
+                None => write!(f, "cache: {}: {reason}", path.display()),
+            },
         }
     }
 }

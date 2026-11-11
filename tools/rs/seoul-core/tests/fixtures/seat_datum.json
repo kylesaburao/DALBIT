@@ -1,0 +1,35 @@
+{
+ "SLOT_W": "2.0",
+ "SHOE_DEPTH": "3.3",
+ "STONE_SHOE_DEPTH": "0.0",
+ "SHOE_MARGIN": "1.0",
+ "ROOF_DIMS_SHOE_MARGIN": "1.0",
+ "SET": "0.02",
+ "GLAZING_R": "74.6",
+ "GLAZING_T": "0.42",
+ "FIN_R0": "74.81",
+ "FIN_R1": "75.6",
+ "DRUM_TOP": "20.1",
+ "GALLERIES": [
+  [
+   "GalleryA",
+   "90.0",
+   "operations.public_entry_route.001"
+  ],
+  [
+   "GalleryB",
+   "330.0",
+   "operations.public_entry_route.002"
+  ],
+  [
+   "GalleryC",
+   "210.0",
+   "operations.public_entry_route.003"
+  ]
+ ],
+ "ARRIVAL": [
+  "Arrival",
+  "270.0",
+  "house.stadium.arrival_portal.001"
+ ]
+}
