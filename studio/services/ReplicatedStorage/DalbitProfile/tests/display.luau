@@ -95,8 +95,9 @@ test("slotItems: a slot's sold items in the catalogue's order", function()
 		.. "cup_smoke_glass_soju,cup_celadon_makgeolli,cup_crystal_tumbler,cup_gold_rim_coupe", "CUP")
 	eq(table.concat(DisplayRules.slotItems("PLATE", Catalogue), ","), "plate_black_stoneware,plate_celadon,"
 		.. "plate_bangjja_brass", "PLATE")
-	eq(table.concat(DisplayRules.slotItems("POCKET", Catalogue), ","), "pocket_umbra_square", "POCKET")
-	eq(#DisplayRules.slotItems("HEAD", Catalogue), 5, "HEAD's count")
+	eq(table.concat(DisplayRules.slotItems("POCKET", Catalogue), ","), "pocket_umbra_square,pocket_norigae_charm",
+		"POCKET")
+	eq(#DisplayRules.slotItems("HEAD", Catalogue), 6, "HEAD's count")
 	eq(#DisplayRules.slotItems("NOSUCH", Catalogue), 0, "an unknown slot")
 end)
 
@@ -170,9 +171,57 @@ test("featured: each day's six differ from the day before's", function()
 	end
 end)
 
+-- whether the day's month has an item new in it (the vitrine then leads with those, so its kinds need not alternate)
+local function monthHasNew(day)
+	local key = DisplayRules.monthKey(day)
+	for _, item in Catalogue.List do
+		if Catalogue.isNew(item, key) then
+			return true
+		end
+	end
+	return false
+end
+
+test("monthKey: the UTC month of a day number", function()
+	eq(DisplayRules.monthKey(0), "1970-01", "the epoch")
+	eq(DisplayRules.monthKey(30), "1970-01", "31 January 1970")
+	eq(DisplayRules.monthKey(31), "1970-02", "1 February 1970")
+	eq(DisplayRules.monthKey(11016), "2000-02", "29 February 2000")
+	eq(DisplayRules.monthKey(11017), "2000-03", "1 March 2000")
+	eq(DisplayRules.monthKey(20758), "2026-11", "1 November 2026")
+	eq(DisplayRules.monthKey(20757), "2026-10", "31 October 2026")
+	eq(DisplayRules.monthKey(20787), "2026-11", "30 November 2026")
+	eq(DisplayRules.monthKey(20788), "2026-12", "1 December 2026")
+end)
+
+test("featured: the month's new items first, one a slot, the rest the day's picks", function()
+	local found = 0
+	for day = DAY0, DAY0 + DAYS - 1 do
+		local key = DisplayRules.monthKey(day)
+		local f = DisplayRules.featured(day, Catalogue, COUNT)
+		local news = {}
+		for _, item in Catalogue.List do
+			if Catalogue.isNew(item, key) and Catalogue.PartSlots[item.slot] and item.price then
+				table.insert(news, item.id)
+			end
+		end
+		for i, id in news do
+			eq(f[i], id, "day " .. day .. "'s new item " .. i .. " first")
+			found += 1
+		end
+		for i = #news + 1, #f do
+			truthy(not Catalogue.isNew(Catalogue.Items[f[i]], key), "day " .. day .. ": a new item past the first")
+		end
+	end
+	truthy(found > 0, "a month in the window has new items")
+end)
+
 test("featured: one item a slot, three wearables and three flair, alternating", function()
 	for day = DAY0, DAY0 + DAYS - 1 do
 		local f = DisplayRules.featured(day, Catalogue, COUNT)
+		if monthHasNew(day) then
+			continue
+		end
 		local slots, wear = {}, 0
 		for i, id in f do
 			local slot = Catalogue.Items[id].slot

@@ -9,6 +9,8 @@
 --                                                            order: the boutique's anchors of that slot take them in
 --                                                            their Index order, one each
 --   DisplayRules.featured(day, catalogue, count) -> { string }  the vitrine's items on that day, in its Index order
+--   DisplayRules.monthKey(day) -> string                     the "YYYY-MM" month (UTC) of a UTC day number, the key
+--                                                            Catalogue.isNew compares an item's `new` with
 --   DisplayRules.fit(lo, hi, room, most) -> number           the scale that fills an anchor's room with an item, up
 --                                                            to most: lo and hi its lowest and highest points in the
 --                                                            anchor's frame, room the room it may fill ({ X, Y, Z }
@@ -22,7 +24,9 @@
 -- and three flair, never two from one slot while slots remain. Each slot's item steps through its sold items one a
 -- day from the slot's own start (its name's hash), so a slot shown on two days running shows two items, and as every
 -- slot but one has two or more, the night after shows a different six. Past one item per slot (a count over the slots) the next round takes
--- each slot's next item, until the count or the sold items run out.
+-- each slot's next item, until the count or the sold items run out. The items new in the day's month (Catalogue.isNew,
+-- sold, one a slot) come first, in the slots' order, in place of their slots' picks, so the vitrine leads with the
+-- month's new items and still shows one item a slot.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.DisplayRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/DisplayRules.luau in the project folder.
 local DisplayRules = {}
@@ -78,6 +82,48 @@ function DisplayRules.slotItems(slot: string, catalogue): { string }
 	return out
 end
 
+-- the "YYYY-MM" month of a day number counted from 1970-01-01 (the proleptic Gregorian calendar, Hinnant's civil
+-- from days: years of 400 years' 146097 days, the year starting in March)
+function DisplayRules.monthKey(day: number): string
+	local z = day + 719468
+	local era = math.floor(z / 146097)
+	local doe = z - era * 146097
+	local yoe = math.floor((doe - math.floor(doe / 1460) + math.floor(doe / 36524) - math.floor(doe / 146096)) / 365)
+	local doy = doe - (365 * yoe + math.floor(yoe / 4) - math.floor(yoe / 100))
+	local mp = math.floor((5 * doy + 2) / 153)
+	local month = if mp < 10 then mp + 3 else mp - 9
+	local year = yoe + era * 400 + (if month <= 2 then 1 else 0)
+	return string.format("%04d-%02d", year, month)
+end
+
+-- the day's picks with the month's new items first (one a slot), then the picks of the slots without a new item, then
+-- the picks of the slots that have one (only past one item a slot), each pick once
+local function newFirst(picks: { string }, day: number, catalogue, count: number): { string }
+	local month = DisplayRules.monthKey(day)
+	local out, shown, covered, later = {}, {}, {}, {}
+	for _, slot in DisplayRules.slots(catalogue) do
+		for _, id in DisplayRules.slotItems(slot, catalogue) do
+			if catalogue.isNew(catalogue.Items[id], month) and covered[slot] == nil then
+				covered[slot] = true
+				shown[id] = true
+				table.insert(out, id)
+			end
+		end
+	end
+	for _, id in picks do
+		if shown[id] == nil then
+			table.insert(if covered[catalogue.Items[id].slot] == nil then out else later, id)
+		end
+	end
+	for _, id in later do
+		table.insert(out, id)
+	end
+	while #out > count do
+		table.remove(out)
+	end
+	return out
+end
+
 function DisplayRules.featured(day: number, catalogue, count: number): { string }
 	local draw = generator(day)
 	-- each kind's slots with a sold item, shuffled
@@ -120,7 +166,7 @@ function DisplayRules.featured(day: number, catalogue, count: number): { string 
 		end
 		round += 1
 	end
-	return out
+	return newFirst(out, day, catalogue, count)
 end
 
 -- the room's share of what the item needs along one axis, or none when it needs nothing there
