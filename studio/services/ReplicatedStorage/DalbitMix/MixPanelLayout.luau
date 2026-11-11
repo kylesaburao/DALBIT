@@ -12,7 +12,7 @@
 --              parents first), colors (the DJ waveforms'), tab (tabs mode only); a closed panel has no elements
 --   Modes:    full when the screen is fullMinWidth (the panel, the margins and the DECKS disc column) by MixConfig.Input.TabsBelowHeight or more (item 129): the Main board at
 --             clamp(height / ReferenceHeight, 1, MaxScale) and never wider than the room left of the disc column, anchored bottom left, with the hall chat window and the key hint
---             row placed clear above it. Under either size the DECK A, MIXER and DECK B tabs: the Tablet board's 750 px
+--             row kept clear above it (Kind.Region rects, not drawn). Under either size the DECK A, MIXER and DECK B tabs: the Tablet board's 750 px
 --             wide panel at max(1, min((width - 2 margins) / 750, (height - chat top and gap) / 325, MaxScale)), centred at
 --             the bottom, or the PhoneCompact board's (MixPanelConfig.Tabs.Compact) when the room is under 750. Both PLAY
 --             buttons and the crossfader are pinned along the bottom of every tab. The panel never scales below 1, so text
@@ -874,7 +874,8 @@ local function isFull(input: Input): boolean
 end
 
 -- The hall chat window and the key hint row, in screen px, clear above the panel (the Main board): the key row 8 px over
--- the panel on a keyboard, the chat window top left under the topbar down to 8 px over whichever is lowest above.
+-- the panel on a keyboard, the chat window top left under the topbar down to 8 px over whichever is lowest above. Both
+-- are Kind.Region: rects kept clear for what fills them (the chat window), never drawn by the panel.
 local function addClearance(result: Result, input: Input)
 	local d, m = input.display, MixPanelConfig
 	local panel = result.panel
@@ -884,7 +885,7 @@ local function addClearance(result: Result, input: Input)
 		ceiling = panel.y - d.RowGap - keyH
 		result.elements[Element.KeyRow] = {
 			rect = { x = panel.x, y = ceiling, w = panel.w, h = keyH },
-			kind = Kind.Graphic,
+			kind = Kind.Region,
 			role = Role.Plain,
 			interactive = false,
 		}
@@ -894,7 +895,7 @@ local function addClearance(result: Result, input: Input)
 	if chatH > 0 then
 		result.elements[Element.Chat] = {
 			rect = { x = d.ScreenMargin, y = m.Chat.Top, w = m.Chat.Width, h = chatH },
-			kind = Kind.Graphic,
+			kind = Kind.Region,
 			role = Role.Plain,
 			interactive = false,
 		}

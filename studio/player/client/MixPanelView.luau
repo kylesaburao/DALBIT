@@ -5,13 +5,16 @@
 --   MixPanelView.display() -> Display          the layout's Kit.Display values (HudLook)
 --   MixPanelView.new(parent, scope, onCreate) -> View
 --     view.layout(result)         places every element by its rect and role: frames are made once per element name, kept
---                                 (hidden when the layout drops them) and moved on each call; text sizes follow result.scale
+--                                 (hidden when the layout drops them) and moved on each call; text sizes and corners follow
+--                                 result.scale (MixPanelPieces: the panel's corners Kit.Display.CornerRadius, buttons round);
+--                                 a Region is never drawn. Idempotent: a piece render() hid stays hidden, cells keep their state
 --     view.render(state, now, extras)  puts the decoded state and the flags on the frames: knob and fader values (the DJ's
 --                                 own held values first), hot cue pads lit, the PLAY and PHONES lit states, the deck name
 --                                 rows (BPM, TEMPO, time, track title, air tag), LOAD AGAIN TO REPLACE while the flag's time
 --                                 is ahead, the SYNC flash, the rating word. extras: Extras
 --     view.frames[name]           the GuiObject of an element; onCreate(name, frame, entry) is called once as each is made
---     view.value(name)            the value shown on a knob or fader (0..1)
+--     view.value(name)            the value shown on a knob or fader (0..1); before the state gives one, its default
+--                                 (MixPanelPieces.defaultValue)
 --     view.setValue(name, v)      a knob or fader's shown value (the DJ's drag)
 --     view.setFocus(name?)        the gamepad focus ring
 --     view.slots(ledDim) -> Slots the Frames MixWave draws into: per deck waveform, overview and the meter's cells (bottom
@@ -31,17 +34,19 @@ local MixPanelClientConfig = require("../DalbitMix/MixPanelClientConfig")
 local MixPanelInputRules = require("../DalbitMix/MixPanelInputRules")
 local MixPanelLayout = require("../DalbitMix/MixPanelLayout")
 local MixPanelNames = require("../DalbitMix/MixPanelNames")
+local MixPanelPieces = require("../DalbitMix/MixPanelPieces")
 local MixState = require("../DalbitMix/MixState")
 local Scope = require("../DalbitShared/Scope")
 local ShowTypes = require("../DalbitClub/Show/ShowTypes")
 
 local Element, DeckPart, ChannelPart = MixPanelNames.Element, MixPanelNames.DeckPart, MixPanelNames.ChannelPart
 local Kind, Role = MixPanelNames.Kind, MixPanelNames.Role
+local Surface = MixPanelPieces.Surface
 local Deck, Words = MixNames.Deck, MixNames.Words
 local Name = HudLook.Name
 local MODULE = "MixPanelView"
 local SIZE_SUFFIX = "TextSize" -- Kit.Display's <size>TextSize, the way HudText names a text size
-local PIECE_CHILD = table.freeze({ Dial = "Dial", Rail = "Rail" }) -- the named parts a control piece keeps
+local PIECE_CHILD = table.freeze({ Dial = "Dial", Rail = "Rail", Handle = "Handle" }) -- the named parts a control piece keeps
 local CLEAR = 1
 local HALF = 0.5
 
@@ -114,7 +119,30 @@ local function glass(frame: GuiObject)
 	frame.BorderSizePixel = 0
 end
 
-type Piece = { frame: GuiObject, ring: UIStroke?, mark: Frame?, handle: Frame?, label: TextLabel? }
+-- A fader handle's corners at scale 1: a cap (the Main board), not a pill.
+local function handleRadius(): number
+	return MixPanelClientConfig.Look.HandleRadiusUnits * HudLook.number(Name.Unit)
+end
+
+-- The corner radii MixPanelPieces.corner reads (Kit.Display's, at scale 1).
+local function radii(): MixPanelPieces.Radii
+	return {
+		CornerRadius = HudLook.number(Name.CornerRadius),
+		TrackRadius = HudLook.number(Name.TrackRadius),
+		ListRadius = HudLook.number(Name.ListRadius),
+		Unit = HudLook.number(Name.Unit),
+	}
+end
+
+type Piece = {
+	frame: GuiObject,
+	ring: UIStroke?,
+	mark: Frame?,
+	handle: Frame?,
+	rail: Frame?,
+	label: TextLabel?,
+	corner: UICorner?, -- a plate's or handle's corners, sized again on each layout as the scale changes
+}
 
 local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate): View
 	local root = Instance.new("Frame")
@@ -129,6 +157,8 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	local values: { [string]: number } = {}
 	local entries: { [string]: MixPanelLayout.Entry } = {}
 	local lit: { [string]: boolean } = {}
+	local hidden: { [string]: boolean } = {} -- pieces render() hides (a notice out of its time); layout keeps them hidden
+	local dimmed: { [Frame]: boolean } = {} -- meter cells already given their unlit look; slots() never resets them
 	local focused: string? = nil
 	local scale = 1
 	local warned: { [string]: boolean } = {}
@@ -194,20 +224,27 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = CLEAR
 		frame.Active = true
+		-- the Main board's fader: a slider rail (its fill and border) with a glass cap ringed in Led riding on it
 		local rail = Instance.new("Frame")
 		rail.BackgroundColor3 = HudLook.color(Name.Led)
 		rail.BackgroundTransparency = HudLook.number(Name.RailFillTransparency)
 		rail.BorderSizePixel = 0
+		HudLook.corner(rail)
+		HudLook.stroke(
+			rail,
+			HudLook.color(Name.Led),
+			HudLook.number(Name.RailBorderTransparency),
+			HudLook.number(Name.Hairline)
+		)
 		rail.Name = PIECE_CHILD.Rail
 		rail.Parent = frame
 		local handle = Instance.new("Frame")
 		glass(handle)
-		handle.BackgroundColor3 = HudLook.color(Name.Led)
-		handle.BackgroundTransparency = 0
-		HudLook.corner(handle, HudLook.number(Name.CornerRadius))
-		handle.Name = "Handle"
+		local corner = HudLook.corner(handle, handleRadius())
+		HudText.ring(handle, ringRole.Lit)
+		handle.Name = PIECE_CHILD.Handle
 		handle.Parent = frame
-		return { frame = frame, handle = handle }
+		return { frame = frame, handle = handle, rail = rail, corner = corner }
 	end
 
 	local function makeMeter(entry: MixPanelLayout.Entry): Piece
@@ -229,12 +266,24 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		return { frame = frame }
 	end
 
-	local function makeGraphic(): Piece
+	-- A waveform lane or the phase meter sits in a faint track well (the Main board); the overview has no plate. Their
+	-- contents are MixWave's.
+	local function makeGraphic(name: string, entry: MixPanelLayout.Entry): Piece
 		local frame = Instance.new("Frame")
-		frame.BackgroundColor3 = HudLook.color(Name.PlateSolid)
-		frame.BackgroundTransparency = HudLook.number(Name.PlateSolidTransparency)
+		frame.BackgroundTransparency = CLEAR
 		frame.BorderSizePixel = 0
 		frame.ClipsDescendants = true
+		if MixPanelPieces.surface(name, entry.kind) == Surface.Well then
+			frame.BackgroundColor3 = HudLook.color(Name.Led)
+			frame.BackgroundTransparency = HudLook.number(Name.TrackFillTransparency)
+			HudLook.stroke(
+				frame,
+				HudLook.color(Name.Led),
+				HudLook.number(Name.TrackBorderTransparency),
+				HudLook.number(Name.Hairline)
+			)
+			return { frame = frame, corner = HudLook.corner(frame, MixPanelPieces.corner(name, entry.kind, radii(), 1)) }
+		end
 		return { frame = frame }
 	end
 
@@ -260,7 +309,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		elseif k == Kind.Meter then
 			return makeMeter(entry)
 		elseif k == Kind.Graphic then
-			return makeGraphic()
+			return makeGraphic(name, entry)
 		elseif k == Kind.Button then
 			return makeButton(name, entry)
 		elseif k == Kind.Jog then
@@ -270,24 +319,27 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			HudLook.corner(frame)
 			return { frame = frame, ring = HudText.ring(frame, ringRole.Rest) }
 		elseif k == Kind.Text then
+			-- one row: a long title is cut at its own field's end, never run into the next field
 			local label = HudText.new("TextLabel", nil, { text = entry.text, size = HudText.Size.Label })
 			label.TextXAlignment = Enum.TextXAlignment.Left
+			label.TextTruncate = Enum.TextTruncate.AtEnd
+			label.ClipsDescendants = true
 			return { frame = label, label = label }
 		end
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = CLEAR
 		frame.BorderSizePixel = 0
-		if name == Element.Panel then
-			HudText.plate(frame, HudText.PlateRole.Panel)
-			HudLook.corner(frame)
-		elseif k == Kind.Overlay or name == Element.Tabs then
-			HudText.plate(frame, HudText.PlateRole.Solid)
-			HudLook.corner(frame)
+		local look = MixPanelPieces.surface(name, k)
+		if look == Surface.Panel or look == Surface.Solid then
+			HudText.plate(frame, if look == Surface.Panel then HudText.PlateRole.Panel else HudText.PlateRole.Solid)
+			local corner = HudLook.corner(frame, MixPanelPieces.corner(name, k, radii(), 1))
 			if entry.text ~= nil then
 				local label = HudText.new("TextLabel", frame, { text = entry.text, size = HudText.Size.Label })
 				label.Size = UDim2.fromScale(1, 1)
-				return { frame = frame, label = label }
+				label.TextTruncate = Enum.TextTruncate.AtEnd
+				return { frame = frame, label = label, corner = corner }
 			end
+			return { frame = frame, corner = corner }
 		end
 		return { frame = frame }
 	end
@@ -305,36 +357,29 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		return piece
 	end
 
+	-- The dial and its label from MixPanelPieces.knob: the label under the dial, or beside it when the rect is one row.
 	local function arrangeKnob(piece: Piece, r: MixPanelLayout.Rect)
-		local dial = piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame
-		local dialPx = math.min(r.w, MixConfig.Input.TouchTarget * scale)
-		dial.Size = UDim2.fromOffset(dialPx, dialPx)
-		dial.Position = UDim2.fromOffset((r.w - dialPx) / 2, 0)
-		local mark = piece.mark :: Frame
 		local unit = HudLook.number(Name.Unit) * scale
-		mark.Size = UDim2.fromOffset(MixPanelClientConfig.Look.MarkUnits * unit, dialPx / 2 - unit)
+		local parts = MixPanelPieces.knob({ w = r.w, h = r.h }, {
+			dial = MixConfig.Input.TouchTarget * scale,
+			labelRow = (HudLook.number(HudText.Size.Label .. SIZE_SUFFIX) + 2 * HudLook.number(Name.Unit)) * scale,
+			gap = HudLook.number(Name.RowGap) * scale,
+		})
+		local dial = piece.frame:FindFirstChild(PIECE_CHILD.Dial) :: Frame
+		rect(dial, parts.dial)
+		local mark = piece.mark :: Frame
+		mark.Size = UDim2.fromOffset(MixPanelClientConfig.Look.MarkUnits * unit, parts.dial.w / 2 - unit)
 		mark.Position = UDim2.fromScale(HALF, HALF)
 		local label = piece.label :: TextLabel
-		label.Position = UDim2.fromOffset(0, dialPx)
-		label.Size = UDim2.fromOffset(r.w, r.h - dialPx)
+		rect(label, parts.label)
+		label.TextXAlignment = if parts.beside then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center
 		HudText.scale(label, scale)
 	end
 
 	local function arrangeFader(piece: Piece, r: MixPanelLayout.Rect)
-		local unit = HudLook.number(Name.Unit) * scale
-		local rail = piece.frame:FindFirstChild(PIECE_CHILD.Rail) :: Frame
-		local handle = piece.handle :: Frame
-		local horizontal = r.w > r.h
-		if horizontal then
-			rail.Size = UDim2.new(1, 0, 0, MixPanelClientConfig.Look.TrackUnits * unit)
-			rail.AnchorPoint = Vector2.new(0, HALF)
-			rail.Position = UDim2.fromScale(0, HALF)
-			handle.Size = UDim2.fromOffset(MixPanelClientConfig.Look.HandleUnits * unit, r.h)
-		else
-			rail.Size = UDim2.new(0, MixPanelClientConfig.Look.TrackUnits * unit, 1, 0)
-			rail.AnchorPoint = Vector2.new(HALF, 0)
-			rail.Position = UDim2.fromScale(HALF, 0)
-			handle.Size = UDim2.fromOffset(r.w, MixPanelClientConfig.Look.HandleUnits * unit)
+		rect(piece.rail :: Frame, MixPanelPieces.rail({ w = r.w, h = r.h }, HudLook.number(Name.RailHeight) * scale))
+		if piece.corner ~= nil then
+			piece.corner.CornerRadius = UDim.new(0, handleRadius() * scale)
 		end
 	end
 
@@ -354,9 +399,12 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 
 	local function showValue(name: string)
 		local piece, entry = pieces[name], entries[name]
-		local v = values[name]
-		if piece == nil or entry == nil or v == nil then
+		if piece == nil or entry == nil then
 			return
+		end
+		local v = values[name]
+		if v == nil then
+			v = MixPanelPieces.defaultValue(name) -- before the state gives one: the control's own default, never 0
 		end
 		if entry.kind == Kind.Knob and piece.mark ~= nil then
 			local sweep = MixPanelClientConfig.Look.KnobSweepDegrees
@@ -365,13 +413,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			mark.Rotation = (v - HALF) * sweep
 			dial.Rotation = 0
 		elseif entry.kind == Kind.Fader and piece.handle ~= nil then
-			local handle = piece.handle :: Frame
-			local r = entry.rect
-			if r.w > r.h then
-				handle.Position = UDim2.fromOffset(v * (r.w - handle.AbsoluteSize.X), 0)
-			else
-				handle.Position = UDim2.fromOffset(0, (1 - v) * (r.h - handle.AbsoluteSize.Y))
-			end
+			-- from the handle's computed thickness, not its AbsoluteSize (0 until the GUI has laid it out)
+			local thickness = MixPanelClientConfig.Look.HandleUnits * HudLook.number(Name.Unit) * scale
+			rect(piece.handle :: Frame, MixPanelPieces.handle({ w = entry.rect.w, h = entry.rect.h }, v, thickness))
 		end
 	end
 
@@ -379,15 +423,25 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		scale = result.scale
 		root.Visible = result.open
 		for name, piece in pieces do
-			piece.frame.Visible = result.elements[name] ~= nil
+			if result.elements[name] == nil then
+				piece.frame.Visible = false
+			end
 		end
+		local panelRadii = radii()
 		for index, name in result.order do
 			local entry = result.elements[name]
+			if entry.kind == Kind.Region then
+				continue -- kept clear for another system (the chat window), never drawn
+			end
 			local piece = ensure(name, entry)
 			entries[name] = entry
-			piece.frame.Visible = true
+			piece.frame.Visible = hidden[name] ~= true
 			piece.frame.ZIndex = index
 			rect(piece.frame, entry.rect)
+			local radius = MixPanelPieces.corner(name, entry.kind, panelRadii, scale)
+			if piece.corner ~= nil and radius ~= nil then
+				piece.corner.CornerRadius = UDim.new(0, radius)
+			end
 			if entry.kind == Kind.Knob then
 				arrangeKnob(piece, entry.rect)
 			elseif entry.kind == Kind.Fader then
@@ -420,8 +474,9 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 	end
 
 	local function setVisible(name: string, shown: boolean)
+		hidden[name] = not shown
 		local piece = pieces[name]
-		if piece ~= nil and entries[name] ~= nil then
+		if piece ~= nil and entries[name] ~= nil and piece.frame.Visible ~= shown then
 			piece.frame.Visible = shown
 		end
 	end
@@ -461,10 +516,8 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 			else nil
 		local fmt = MixPanelClientConfig.Format
 		local bpmWord = leadWord(MixPanelNames.Text[DeckPart.Bpm])
-		setText(
-			MixPanelNames.deck(id, DeckPart.Bpm),
-			if bpm ~= nil then `{bpmWord} {string.format(fmt.Bpm, bpm)}` else bpmWord
-		)
+		local bpmValue = if bpm ~= nil then string.format(fmt.Bpm, bpm) else MixPanelNames.Text.EmptyReadout
+		setText(MixPanelNames.deck(id, DeckPart.Bpm), `{bpmWord} {bpmValue}`)
 		setText(
 			MixPanelNames.deck(id, DeckPart.Tempo),
 			`{leadWord(MixPanelNames.Text[DeckPart.Tempo])} {string.format(fmt.Tempo, deck.tempo * 100)}`
@@ -569,7 +622,8 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 				for index = 1, count do
 					local cell = meter.frame:FindFirstChild(tostring(index))
 					if cell ~= nil and cell:IsA("Frame") then
-						if ledDim ~= nil then
+						if ledDim ~= nil and dimmed[cell] ~= true then
+							dimmed[cell] = true -- once: a later call must not undo the lit cells MixWave drew
 							cell.BackgroundTransparency = ledDim
 						end
 						table.insert(cells, cell)
@@ -598,7 +652,7 @@ local function newView(parent: Instance, scope: Scope.Scope, onCreate: OnCreate)
 		value = function(name: string): number
 			local v = values[name]
 			if v == nil then
-				return MixConfig.Defaults.Knob
+				return MixPanelPieces.defaultValue(name)
 			end
 			return v
 		end,
