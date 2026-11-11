@@ -599,4 +599,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
 137. **Landing first; the user play-tests** (the user, 2026-11-11: "Just focus on getting things in and I can look at
     play test myself"). For brief 61's remaining work, builders land finished branches without their own Play runs and
     without ui-loop stage 4's capture and verify rounds; the user play-tests and reports. Offline suites and the gate
-    still apply, and a MOONLIGHT writer turn keeps its own gates.
+    still apply, and a MOONLIGHT writer turn keeps its own gates. The user, 2026-11-11: "Dont pause on for me to do playtest":
+    nothing waits on the user's play test; builders go straight on to the next item, and the user's findings come back as
+    new work.
