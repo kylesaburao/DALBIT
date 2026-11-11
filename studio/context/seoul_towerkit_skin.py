@@ -16,7 +16,7 @@ span and lie in the face's plane, tilted with it; on a frustum only the two end 
 stone triangle each, two wedges, which seoul_towers_rows.triangle refuses as near-right when the widening is under
 about sqrt(MIN_LEG x the span's height)), so the slot count is fixed per span. A main face too short for one slot is one pier.
 
-A slot, from the pier face inward, full height unless a cut stops it:
+A slot, from the pier face inward, between its stone head and sill unless a cut stops it:
 - the glass (GLASS), its outer face GLASS_SET back, GLASS_T thick;
 - the bronze screen frame (BRONZE), FRAME_W square, its front SCREEN_SET behind the glass line, round the screen;
 - the lattice (seoul_towerkit_lattice.bars of the tower's pattern, BRONZE, LATTICE_BAR square), centred in the frame;
@@ -24,7 +24,9 @@ A slot, from the pier face inward, full height unless a cut stops it:
   panels share the city's floor lines, each named PANEL so CityLights switches them; a dark slot has none;
 - behind them the slot's back (DARK_SCREEN), so an unlit panel (CityLights makes it transparent) shows dark.
 The piers run RECESS deep (the back's back face), so they close every slot's reveals. The glow panels and the back
-are SCREEN_PANEL_T thick. A slot's recess is open at z0 and z1, where the band closes it.
+are SCREEN_PANEL_T thick. The slot owns its pocket: at each end of the span a stone head (at z1) and sill (at z0),
+SILL_H up the face, fill the slot's width RECESS deep, so the pocket is closed whatever stands above or below it (a
+band, a cap). A cut that reaches a span end closes the pocket there itself.
 
 The night rule: NIGHT_DARK_SHARE of a span's slots (rounded to whole slots) are dark, drawn by a random generator
 seeded from the sink's prefix (it starts with the tower key), the face's bottom edge and z0, so every build of a
@@ -37,12 +39,12 @@ and snaps outward to whole piers: every slot it overlaps along the face (by more
 RECESS deep (the slot's stone head and sill), so no slot opens inside one and none is left part open. A slot run
 left shorter than its frame raises.
 
-A chamfer face: solid stone RECESS deep, and the chamfer line up its centre as show nodes (seoul_towerkit_show.Node,
-each point ACCENT_LINE_T / 2 proud of the face, where the strip's centre lies), for show_line with
-seoul_towerkit_values.SHOW_CHAMFER. The skin builds no line part itself.
+A chamfer face: solid stone RECESS deep, and the chamfer line up its centre as show nodes (seoul_towerkit_show.Node:
+each point on the chamfer's stone face, with the face's outward normal), for show_line with
+seoul_towerkit_values.SHOW_CHAMFER, which builds the strip ACCENT_LINE_T proud. The skin builds no line part.
 
 API
-    RECESS: a slot's depth behind the pier face.
+    RECESS: a slot's depth behind the pier face. SILL_H: a slot's stone head and sill, up the face.
     skin(sink, face, z0, z1, *, pattern, cuts=()) -> SkinOut; pattern one of seoul_towerkit_values.PATTERNS. Raises
         ValueError on a span outside the face, an unknown face kind or pattern, a face that isn't a symmetric planar
         trapezoid, or a slot run too short for its frame.
@@ -87,6 +89,7 @@ FRAME_D = V.GLASS_SET + V.SCREEN_SET
 GLOW_D = FRAME_D + V.FRAME_W
 BACK_D = GLOW_D + V.SCREEN_PANEL_T
 RECESS = BACK_D + V.SCREEN_PANEL_T
+SILL_H = V.FRAME_W          # the stone head and sill: the screen frame's width, so they read as the pocket's lip
 
 SOLID = SR.FLAG_STRUCTURAL
 TRIM = SR.FLAG_DECOR
@@ -229,8 +232,7 @@ def _chamfer(sink: SK.Sink, fr: _Frame) -> SkinOut:
     meta = sink.meta(V.PIECE_SLOT, V.PIECE_SLOT)
     _stone(sink, fr, meta, -fr.half_n, fr.half_n, 0.0, fr.height)
     _tapers(sink, fr, meta)
-    proud = -V.ACCENT_LINE_T * HALF
-    return SkinOut([], [], [(fr.at(0.0, 0.0, proud), fr.n), (fr.at(0.0, fr.height, proud), fr.n)])
+    return SkinOut([], [], [(fr.at(0.0, 0.0, 0.0), fr.n), (fr.at(0.0, fr.height, 0.0), fr.n)])
 
 
 # ---------------------------------------------------------------------------------------------------- main
@@ -282,7 +284,8 @@ def _stops_of(face: F.Face, z: float, cuts: Tuple[SP.Cut, ...]) -> list[_Stop]:
 
 
 def _runs(fr: _Frame, s0: float, s1: float, cuts: list[_Stop]) -> list[tuple[float, float]]:
-    """The slot's z stretches left open by the cuts that overlap it in s (each snapped out to whole piers)."""
+    """The slot's z stretches left open by the cuts that overlap it in s (each snapped out to whole piers) and by its
+    stone head and sill at the span's ends."""
     stops = sorted((max(c[2], fr.z0), min(c[3], fr.z1)) for c in cuts
                    if c[0] < s1 - FQ.EPS and c[1] > s0 + FQ.EPS and c[2] < fr.z1 and c[3] > fr.z0)
     runs, z = [], fr.z0
@@ -292,11 +295,16 @@ def _runs(fr: _Frame, s0: float, s1: float, cuts: list[_Stop]) -> list[tuple[flo
         z = max(z, c1)
     if z < fr.z1:
         runs.append((z, fr.z1))
+    lip = SILL_H * (fr.z1 - fr.z0) / fr.height       # SILL_H up the face, as a height
+    if len(runs) > 0 and runs[0][0] == fr.z0:
+        runs[0] = (fr.z0 + lip, runs[0][1])
+    if len(runs) > 0 and runs[-1][1] == fr.z1:
+        runs[-1] = (runs[-1][0], fr.z1 - lip)
     return runs
 
 
 def _stops(sink: SK.Sink, fr: _Frame, meta: int, s: tuple[float, float], runs: list[tuple[float, float]]) -> None:
-    """Stone over a slot's z where cuts stop it: its heads and sills."""
+    """Stone over a slot's z where it isn't open: its heads and sills at the span's ends and round the cuts."""
     z = fr.z0
     for r0, r1 in runs + [(fr.z1, fr.z1)]:
         if r0 > z:

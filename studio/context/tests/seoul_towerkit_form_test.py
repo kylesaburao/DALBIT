@@ -15,7 +15,6 @@ import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
 import seoul_towers_drum_line as DL  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
-from seoul_towers_values import SET  # noqa: E402
 
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
 
@@ -28,10 +27,11 @@ Z0, Z1, Z2 = 0.0, 680.0, 1340.0
 PROBE = 1.0               # studs: a probe this far along an outward normal lies outside
 FACING = 90.0             # degrees: a kit block's turn less its bearing puts its local +y along the bearing
 NEAR = 0.05               # studs: a placement reproduces a probe's recorded centre this close
-# b2's collar probe (brief 60 item 6, GUST 560x430 on the loft's code chamfer and camber, the slide recomputed at the
-# placed radius): its recorded centres, the collar at the drum and the shaft at the drum (the latter b1's figure)
-PROBE_COLLAR = (1459.307, 232.89)
-PROBE_SHAFT = (1471.81, 211.234)
+# GUST's probe (brief 60 item 6, GUST 560x430 on the loft's code chamfer and camber, the slide recomputed at the
+# placed radius): the centres with the collar and with the shaft meeting the drum's joint line
+# (seoul_stadium_wall_dims.joint_line), recorded from place_on_pad when the joint line replaced the outer line
+PROBE_COLLAR = (1458.950, 233.509)
+PROBE_SHAFT = (1471.448, 211.862)
 
 
 def inside(points, p):
@@ -175,20 +175,23 @@ def check_place_probe(ctx):
 
 
 def clearance_at(ctx, form, centre, meets):
-    drum = DL.outer_line(ctx)
+    drum, _ = F.meeting_line(ctx)
     return min(DL.clearance([(centre[0] + p[0], centre[1] + p[1]) for p in o], drum)
                for o in F.meeting_outlines(form, meets))
 
 
 def check_place_clears_by_set(ctx):
-    """Catches a collar placed short of SET or standing further off than the bisection's tolerance."""
+    """Catches a collar placed short of the meeting line's clearance (seoul_towerkit_form.meeting_line: SET off the
+    drum's outer line, or touching the joint line) or standing further off than the bisection's tolerance."""
     out = []
     for key, build in ((V.TOWER_GUST, kit_form(W, D, SHARE)), (V.TOWER_NEEDLE, kit_form(550.0, 550.0, SHARE)),
                        (V.TOWER_SKYGATE, kit_form(565.0, 395.0, 0.0))):
         centre, b = F.place_on_pad(ctx, key, build, F.MEETS_COLLAR)
         out.append(clearance_at(ctx, build(b), centre, F.MEETS_COLLAR))
-    ok = all(SET <= c <= SET + F.PLACE_TOL for c in out)
-    return ok, "each collar clears the drum by SET, not more: %s (SET %r)" % (["%.5f" % c for c in out], SET)
+    _, need = F.meeting_line(ctx)
+    ok = all(need <= c <= need + F.PLACE_TOL and c > 0 for c in out)
+    return ok, "each collar clears the meeting line by its clearance, not more: %s (%r)" % (["%.5f" % c for c in out],
+                                                                                         need)
 
 
 def check_shaft_closer(ctx):

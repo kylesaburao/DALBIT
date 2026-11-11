@@ -12127,9 +12127,20 @@ Kit.SeoulTowers = {
 	Finish = {
 		TowerWhite = { M.Neon, rgb(236, 244, 255) },
 		LiftDoor = Kit.Finish.LiftDoorDark, -- the tower lift lobbies' door leaves: Moonlight's own leaf finish, by name
-		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py), each an existing swatch by name
-		TowerStone = Kit.Palette.BlackStone, -- placeholder: brief 60's colours are open with the user
-		TowerBand = Kit.Palette.Concrete, -- placeholder: brief 60's colours are open with the user
+		-- the brief 60 tower kit's finishes (studio/context/seoul_towerkit_values.py): the layered material palette (brief
+		-- 60, "The layered material palette", the user: "Prep this material change"), built-in materials only
+		TowerPlinth = { M.Marble, rgb(28, 30, 34), Reflectance = 0.08 }, -- the base and collar, 0 to 67: near-black
+		TowerStone = { M.Slate, rgb(38, 40, 46) }, -- the main piers: near-black slate
+		TowerFin = { M.Basalt, rgb(30, 31, 35) }, -- NEEDLE's fins, GUST's pilasters, SKY GATE's legs and lintel faces
+		TowerBand = { M.Metal, rgb(58, 60, 66) }, -- the bands, eaves and roof stones: gunmetal
+		TowerBronze = { M.Metal, rgb(78, 56, 36) }, -- the brackets and the lattice frames: dark bronze
+		TowerGlass = { M.Glass, rgb(40, 44, 50), Transparency = Kit.Palette.Glass.Transparency }, -- smoked charcoal
+		TowerSoffit = { M.Concrete, rgb(70, 72, 76) }, -- undersides, soffits and service faces only
+		TowerJoint = { M.SmoothPlastic, rgb(14, 15, 17) }, -- the pier faces' recessed panel joints
+		-- one accent metal per tower, on each eave's lifted lip, the seal's frame and the finial ring
+		TowerAccentMetalGust = { M.Metal, rgb(150, 156, 164) }, -- titanium
+		TowerAccentMetalNeedle = { M.Metal, rgb(110, 78, 46) }, -- dark bronze
+		TowerAccentMetalSkyGate = { M.Metal, rgb(176, 140, 72) }, -- brass
 		TowerGlow = Kit.Palette.Glow, -- placeholder: brief 60's colours are open with the user
 		TowerSeal = Kit.Palette.SealRed, -- placeholder: brief 60's colours are open with the user
 		TowerAccent = Kit.Palette.LedWhite, -- the cool show line; placeholder: brief 60's cyan is open with the user
@@ -12156,9 +12167,10 @@ Kit.SeoulTowerKit = {
 	BAND_LINE_H = 1, -- b2 (the user's palette answers): the band's recessed brass line, its height
 	BAND_LINE_SET = 0.5, -- b2: the brass line's recess depth into the band face
 	-- cap
+	CAP_T = 4, -- b2 (proposed): a cap stone's thickness where a block steps in or an opening shows its underside
 	-- bracket
 	BRACKET_TIERS = 3, -- kit.md (a count): stepped arms per bracket set
-	BRACKET_STEP = 4, -- kit.md: each arm reaches this much further than the one below
+	BRACKET_STEP = 2, -- each arm reaches this much further than the one below; (TIERS - 1) * STEP + the plate stays under BAND_PROUD
 	BRACKET_TIER_H = 6, -- kit.md: each arm's height
 	-- slot and lattice
 	LATTICE_CELL = 12, -- kit.md (b2's proposal, the density question): the pattern's repeat
@@ -12171,7 +12183,8 @@ Kit.SeoulTowerKit = {
 	SEAL_DEPTH = 4, -- kit.md: the seal block proud of the stone
 	SEAL_RELIEF = 0.5, -- the seal's strokes and frame this far proud of its red face: a clear step, not an inlay
 	SEAL_FRAME_W = 2, -- the seal's bronze frame round the block's edge, its width in the face's plane
-	-- fin
+	-- fin and pilaster (PILASTER_COVER is at least Kit.Detail.COPLANAR_SET, so the housed rig check passes)
+	PILASTER_COVER = 2, -- b2: a stone pilaster's cover round the rig column it houses
 	-- roof stone and crown
 	ROOF_STONE_T = 30, -- brief 60 item 7: the pagoda roof stone's thickness
 	ROOF_STONE_PROJ = 60, -- brief 60 item 7: its projection past the shaft
@@ -12179,11 +12192,28 @@ Kit.SeoulTowerKit = {
 	ROOF_LIFT_RUN = 150, -- brief 60 item 7: the run over which a corner lifts
 	ROOF_TIP = 25, -- brief 60 item 7: the further projection at the vertex
 	CROWN_ROOF_PROJ = 40, -- brief 60 item 7: a crown tier's roof stone projection
+	FINIAL_RING_H = 10, -- b3: the bronze finial's ring height
 	-- collar
 	COLLAR_PROUD = 25, -- brief 60 item 13: the collar this far proud of the shaft
 	-- junction
 	JUNCTION_INSET = 30, -- brief 60 item 15: the junction shell this far inside the block below
 	JUNCTION_BAY = 70, -- b1: the junction glazing's bay, near its 68 clear height, so each X accent runs at about 45 degrees
+	-- planter
+	SHRUBS = 3, -- brief 42 answer 71's planted ledge (a count): shrubs in each row, evenly along it
+	SHRUB_W = 2, -- brief 42 answer 71's planted ledge: a shrub's side
+	SHRUB_H = 3, -- brief 42 answer 71's planted ledge: a shrub's height, low against the guard-tall planter
+	-- show lines (brief 60 item 14): where the cool line runs, one switch per placement, so a later restyle is a value
+	SHOW_EAVE_ON = 1, -- 1: a line along every band's and roof stone's lifted top edge; 0: none
+	SHOW_CHAMFER_ON = 1, -- 1: a line up every chamfer face; 0: none
+	-- the layered palette's tunables (brief 60, "The layered material palette")
+	JOINT_PITCH = 40, -- a recessed panel joint across each pier face this often
+	JOINT_PITCH_WIDE = 80, -- the pitch when JOINT_PITCH would pass JOINT_CAP joints on a tower
+	JOINT_CAP = 3000, -- (a count) about the most joint parts a tower carries
+	JOINT_H = 0.4, -- a panel joint's height
+	JOINT_D = 0.3, -- a panel joint's depth into the pier face
+	GRADE_Z_GUST = 2080, -- height grading: GUST's top segment (block 4 above the junction) from here
+	GRADE_Z_NEEDLE = 2250, -- NEEDLE's top segment (above its 2,250 roof stone, the crown tiers)
+	GRADE_Z_SKYGATE = 1700, -- SKY GATE's top segment (its legs and lintel)
 }
 
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
