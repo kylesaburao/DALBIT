@@ -18,6 +18,7 @@
 --   Sep       the separator of a prop's key and its signature's fields
 --   RackId    the two racks' ids in their keys
 --   Refresh   seconds between two diffs of the wanted props
+--   Loops     the house sizzle loops the cues reuse
 --   Slip, Clip, Dish, Plate, Bell, Tray, Rack, Table, Hold, Flip, Gui: the props' sizes and the cues' values
 local Kind = table.freeze({
 	Slip = "Slip",
@@ -107,7 +108,6 @@ local WorkPropsConfig = table.freeze({
 		Gap = 0.4, -- between two carry-ready trays at the hot end
 		Box = 1.5, -- the PassTray pick box
 		Glow = 3, -- a called tray's lamp: this many times the heat lamp's brightness, plain from the floor
-		GlowLift = 1.5, -- the lamp over the tray
 	}),
 	Rack = table.freeze({ Lift = 3, Box = 2 }), -- the rack's tray at a car's waist height, its box a tray and more
 	Table = table.freeze({ Lift = 0.5, Box = 3 }), -- a table top's box: a seat's table is found from any side
@@ -120,7 +120,16 @@ local WorkPropsConfig = table.freeze({
 		Rattle = 2, -- the lid's tilt at greenFrom (degrees, the design's)
 		RattleSeconds = 0.15, -- the tilt's length: one knock
 		Volume = 0.5, -- the simmer loop under the room
+		BubbleSize = 0.08, -- a bubble breaking the surface of one serving
+		BubbleLife = 0.4, -- it pops at once
+		BubbleSpeed = 0.6, -- it rises a hand's width
+		SteamSize = 0.5, -- a puff the width of the pot
+		SteamLife = 1.6, -- it clears the hood's lip before it fades
+		SteamSpeed = 1.2, -- a slow rise
 	}),
+	-- the house sizzle loops (Kit.Sound.Sizzle.loops, by place) each cue reuses: FLIP's griddle the first, the hiss the
+	-- second, the softest the simmer under the lid
+	Loops = table.freeze({ Griddle = 1, Hiss = 2, Simmer = 3 }),
 	Flip = table.freeze({ SizzleFrom = 0.9, SizzleTo = 1.4 }), -- the piece's sizzle speed raw, then burnt: it sharpens
 	Gui = table.freeze({ PixelsPerStud = 64 }), -- a slip's words: Kit.Display's spacing reads at this density
 })
