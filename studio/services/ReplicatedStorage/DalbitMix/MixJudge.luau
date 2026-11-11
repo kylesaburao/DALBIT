@@ -13,6 +13,8 @@
 --       both decks, every Judge.SampleSeconds. DeckInput = { track, pos (song seconds), bpm (effective), level, bass }. Returns an
 --       Event when a blend closes or a cut lands, else nil.
 --   MixJudge.reset(judge)                                       -- forget the open blend and the on-air deck (a new turn, a handover)
+--   MixJudge.nearestMultiplier(bpmIn, bpmOut)                  -- (multiplier, share): the Sync.Multipliers entry nearest the pair, and how far off
+--   MixJudge.gridGap(incoming, outgoing, multiplier)           -- (gap, beatSeconds): GridSide = { track, pos, bpm }; the signed grid gap in the faster deck's beats
 --   MixJudge.setWord(ratings)                                   -- GREAT SET, GOOD SET or SET DONE for a turn's ratings (no blend: SET DONE)
 -- Decisions where the doc leaves room:
 --   A blend opens when the incoming deck is audible while the on-air deck is, and stays open until the outgoing deck is inaudible
@@ -24,7 +26,7 @@
 --   measure passing. A cut is rated SMOOTH when the incoming grid is within Cut.GridMs of the outgoing grid's continuation and the
 --   incoming deck sits within Phrase.Beats of a phrase line; otherwise ROUGH. Overlap and bass beats count at the outgoing deck's
 --   effective tempo.
--- Types: DeckInput, Sample, Measures, Event, Judge. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_judge.luau.
+-- Types: GridSide, DeckInput, Sample, Measures, Event, Judge. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_judge.luau.
 local DeckMath = require("./DeckMath")
 local MixBeat = require("./MixBeat")
 local MixConfig = require("./MixConfig")
@@ -37,6 +39,7 @@ local Filter = MixNames.Filter
 type DeckId = MixNames.DeckId
 type RatingName = MixNames.RatingName
 
+export type GridSide = { track: MixBeat.Track, pos: number, bpm: number }
 export type DeckInput = { track: MixBeat.Track, pos: number, bpm: number, level: number, bass: number }
 export type Sample = { time: number, decks: { [string]: DeckInput } }
 export type DeckLevels = { level: number, bass: number }
@@ -164,7 +167,7 @@ local function wrapUnit(x: number): number
 end
 
 -- The multiplier in Sync.Multipliers (incoming tempo = outgoing tempo x it) nearest the pair, and the share it is off by.
-local function nearestMultiplier(bpmIn: number, bpmOut: number): (number, number)
+function MixJudge.nearestMultiplier(bpmIn: number, bpmOut: number): (number, number)
 	local best, bestShare = 1, math.huge
 	for _, multiplier in MixConfig.Sync.Multipliers do
 		local share = math.abs(bpmIn / (bpmOut * multiplier) - 1)
@@ -176,7 +179,7 @@ local function nearestMultiplier(bpmIn: number, bpmOut: number): (number, number
 end
 
 -- The gap between the two grids at this sample, in the faster deck's beats (signed), and that deck's beat length in seconds.
-local function gridGap(incoming: DeckInput, outgoing: DeckInput, multiplier: number): (number, number)
+function MixJudge.gridGap(incoming: GridSide, outgoing: GridSide, multiplier: number): (number, number)
 	local posIn = MixBeat.beatNumberAt(incoming.track, incoming.pos)
 	local posOut = MixBeat.beatNumberAt(outgoing.track, outgoing.pos)
 	if multiplier >= 1 then
@@ -232,8 +235,8 @@ end
 -- Folds one sample where both decks are audible into the blend's sums.
 local function accumulateBoth(blend: Blend, incoming: DeckInput, outgoing: DeckInput, dt: number)
 	local weight = math.min(incoming.level, outgoing.level)
-	local multiplier, share = nearestMultiplier(incoming.bpm, outgoing.bpm)
-	local gap, beatSeconds = gridGap(incoming, outgoing, multiplier)
+	local multiplier, share = MixJudge.nearestMultiplier(incoming.bpm, outgoing.bpm)
+	local gap, beatSeconds = MixJudge.gridGap(incoming, outgoing, multiplier)
 	local previous = blend.rawGap
 	if previous ~= nil then
 		blend.unwrapped += wrapUnit(gap - previous)
@@ -277,7 +280,7 @@ local function measuresOf(blend: Blend, incoming: DeckInput, outgoing: DeckInput
 	if blend.phraseOk ~= nil then
 		phraseOk = blend.phraseOk
 	else
-		phraseOk = phrasesAgree(incoming, outgoing, (nearestMultiplier(incoming.bpm, outgoing.bpm)))
+		phraseOk = phrasesAgree(incoming, outgoing, (MixJudge.nearestMultiplier(incoming.bpm, outgoing.bpm)))
 	end
 	return {
 		tempoShare = if weight > 0 then blend.tempoWeighted / weight else math.huge,
@@ -353,8 +356,8 @@ end
 
 local function cutEvent(judge: Judge, silent: Silent, sample: Sample, incomingId: DeckId): Event
 	local incoming, outgoing = sample.decks[incomingId], sample.decks[silent.outgoing]
-	local multiplier = nearestMultiplier(incoming.bpm, outgoing.bpm)
-	local gap, beatSeconds = gridGap(incoming, outgoing, multiplier)
+	local multiplier = MixJudge.nearestMultiplier(incoming.bpm, outgoing.bpm)
+	local gap, beatSeconds = MixJudge.gridGap(incoming, outgoing, multiplier)
 	local gapMs = math.abs(gap) * beatSeconds * MS
 	local onLine = onPhraseLine(incoming)
 	judge.silent = nil
