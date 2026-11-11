@@ -25,7 +25,6 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 PLAN = runpy.run_path(str(CONTEXT / "seoul_plan.py"), run_name="notmain")
-import seoul_roof_geom as RG  # noqa: E402
 import seoul_stadium_dims as sdims  # noqa: E402
 import seoul_tower_gust as GUST  # noqa: E402
 import seoul_tower_gust_interior as GI  # noqa: E402
@@ -48,6 +47,12 @@ def check(ok, what):
 
 def pt(p):
     return f"({p[0]:.2f}, {p[1]:.2f})"
+
+
+def seg_distance(p, a, b):
+    ex, ey = b[0] - a[0], b[1] - a[1]
+    u = max(0.0, min(1.0, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey)))
+    return math.dist(p, (a[0] + ex * u, a[1] + ey * u))
 
 
 def test_core(ctx, it, form):
@@ -74,7 +79,7 @@ def test_stops(ctx, it, form):
 def test_terrace(ctx, it):
     t = it.terrace
     mids = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(t.face, t.face[1:])]
-    widths = [RG.boundary_distance(it.collar, m) for m in mids]
+    widths = [min(seg_distance(m, a, b) for a, b in zip(t.rail, t.rail[1:])) for m in mids]
     check(bool(widths) and all(abs(w - KV.COLLAR_PROUD) <= TOL for w in widths),
           f"the terrace ledge is COLLAR_PROUD {KV.COLLAR_PROUD} wide on the drum-free side at {len(widths)} face edges "
           f"({min(widths):.3f} to {max(widths):.3f})")
@@ -95,16 +100,13 @@ def test_columns(ctx, it):
 
 
 def print_shoes(ctx, it, form):
-    faces = form.faces(0)
     for kind, shoes in (("roof", GI.roof_shoes(ctx, it)), ("tie", GI.tie_shoes(ctx, it))):
         for s in shoes:
             (a, b, z0, z1) = s.rect
-            line = f"INFO {kind} shoe {s.source}: moved {s.moved:.2f}, rect {pt(a)} to {pt(b)} z {z0:.2f} to {z1:.2f}"
-            if z0 < it.terrace.z:
-                print(line + f"; NOTE below the collar's top {it.terrace.z:.2f}: no cut on block 1's skin")
-                continue
-            (f, s0, s1, _, _), = GI.face_cuts(faces, [s.rect])
-            print(line + f"; face cut (face {f.index} {f.kind}, s {s0:.2f} to {s1:.2f}, z {z0:.2f} to {z1:.2f})")
+            print(f"INFO {kind} shoe {s.source}: moved {s.moved:.2f}, rect {pt(a)} to {pt(b)} z {z0:.2f} to {z1:.2f}")
+    for key, rects in GI.shoe_rects(ctx).items():
+        for f, s0, s1, z0, z1 in GI.face_cuts(form.faces(0), rects):
+            print(f"INFO {key} face cut: face {f.index} {f.kind}, s {s0:.2f} to {s1:.2f}, z {z0:.2f} to {z1:.2f}")
 
 
 def main():

@@ -50,7 +50,8 @@ API
         outline from each end run's line (seoul_stadium_wall_forks.layout), moved the change in the run's length
     shoe_rects(ctx) -> {towerKey: [WorldRect]}: GUST's shoe rects, the roof's then the tie's (seoul_stadium_wall_forks.
         face_cuts' form): (a, b, z0, z1), a and b on the face's plane, a before b along the face, z0 and z1 its bottom
-        and top; ValueError when a shoe reaches below the collar's top (block 1's face there is the collar's)
+        and top; a shoe reaching below the collar's top is left out with a NOTE line (it meets the collar there,
+        not block 1's skin)
     face_cuts(faces, rects) -> [(Face, s0, s1, z0, z1)]: each rect on the face of faces (the kit's Form.faces) it lies
         on, its span by the kit's face_span: the skin's cuts
 The suite: python3 studio/context/tests/seoul_tower_gust_interior_test.py
@@ -299,7 +300,7 @@ def _sky(form: KF.Form, z: float) -> SkyFloor:
 
 def interior(ctx: Any) -> Interior:
     form = GUST.form(ctx)
-    key = GUST.SPEC.key
+    key = KV.TOWER_GUST
     block1 = _one(form, form.blocks[0].z0)
     centre = (sum(p[0] for p in block1) / len(block1), sum(p[1] for p in block1) / len(block1))
     collar = _offset(block1, KV.COLLAR_PROUD)
@@ -415,12 +416,14 @@ def tie_shoes(ctx: Any, it: Interior) -> list[ShoeRect]:
 
 def shoe_rects(ctx: Any) -> dict[str, list[WorldRect]]:
     it = interior(ctx)
-    shoes = roof_shoes(ctx, it) + tie_shoes(ctx, it)
-    low = [f"{s.source} from z {s.rect[2]:.2f}" for s in shoes if s.rect[2] < it.terrace.z]
-    if low:
-        raise ValueError(f"seoul_tower_gust_interior: shoes reach below the collar's top {it.terrace.z:.2f} on block "
-                         f"1's face: {', '.join(low)}")
-    return {it.key: [s.rect for s in shoes]}
+    out = []
+    for s in roof_shoes(ctx, it) + tie_shoes(ctx, it):
+        if s.rect[2] < it.terrace.z:
+            print(f"NOTE seoul_tower_gust_interior: {s.source}'s shoe reaches z {s.rect[2]:.2f}, below the collar's top "
+                  f"{it.terrace.z:.2f}: left out of block 1's cuts (it meets the collar, not block 1's skin)")
+            continue
+        out.append(s.rect)
+    return {it.key: out}
 
 
 def _off_line(face: KF.Face, p: Point2) -> float:
