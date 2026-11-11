@@ -13280,6 +13280,32 @@ do
 	)
 end
 
+-- STORE (brief 61 S5; ReplicatedStorage.DalbitPlayer.MoonStoreTab and MoonStoreRules; the boards Store, StoreToday,
+-- PhoneStore and States L, M and O): the groups' tags, the tiles' marks and icons, the pane's kind words
+do
+	local V = Kit.MoonPanel
+	-- each group's tag at its heading's right (MOMENTS shows StoreNow and the moment on show there instead)
+	V.StoreTagPasses = "YOURS FOR GOOD"
+	V.StoreTagPacks = "FOR YOU OR SOMEONE HERE"
+	-- the lane's one line while no product has an id (StoreToday)
+	V.StoreOffSale = "ROBUX ITEMS ARE NOT ON SALE YET"
+	-- an ECLIPSE moment's status outside ECLIPSE, and the VIP's daily confetti's line under its name
+	V.StoreEclipseOnly = "ECLIPSE ONLY"
+	V.StoreFreeOnce = "FREE ONCE A DAY"
+	-- the tag beside a STORE item's name in the pane
+	V.StorePass = "PASS"
+	V.StorePack = "PACK"
+	V.StoreMoment = "MOMENT"
+	-- a pack's tile mark: its bonus MOON (StoreBonus_<pack key>), the part of its Moon over the base its Line names
+	V.StoreBonusFormat = "+%s"
+	V.StoreBonus_Moon1650 = 150
+	V.StoreBonus_Moon6250 = 1250
+	for key, pack in Kit.Store.Packs do
+		local bonus = V["StoreBonus_" .. key]
+		assert(bonus == nil or (bonus > 0 and bonus < pack.Moon), "Kit.MoonPanel.StoreBonus_" .. key .. ": not a bonus")
+	end
+end
+
 -- The panel's item previews (brief 61 S3; ReplicatedStorage.DalbitPlayer.MoonPreview and MoonPreviewRules; note n1
 -- "Live previews" and "Inputs"; the States board's C, D, J and K). The camera's lens, fill, yaw and pitch are the shop
 -- card's (Kit.Food.Menu.Card); these are the preview's own
