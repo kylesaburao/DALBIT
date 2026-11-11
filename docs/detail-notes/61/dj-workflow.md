@@ -31,6 +31,7 @@ Scope: the hall booth only (item 60). ECLIPSE keeps today's DECKS. Everything he
 **Called up.** When the DJ ahead puts their last song on air, or leaves, the head of the line gets YOU'RE UP, TAKE THE DECKS. The console prompt then reads TAKE THE DECKS for them alone.
 - **The window is 45 s.** The hall's far corner is about 180 studs from the booth, roughly 11 s at walking pace, so that leaves slack.
 - **A miss** sends you to the back once. A second miss drops you.
+- **A refused take.** If the decks refuse your take (the house hands nothing over), the take rolls back: you are off the decks, back at the head of the line and called again with a fresh 45 s window. Your earlier misses stay, so a take refused after one miss leaves you one miss from the drop.
 - **Taking the decks** places you at DJ_SPOT, books the shift and opens the panel, closing any other edge panel (MOON, EMOTE, settings, photo and the rest: one edge panel is open at a time). You can close the panel (B, or the DECKS disc in the right rail) and move around; the decks stay yours. Opening another edge panel closes the DJ panel; the DECKS disc opens it again.
 
 **The first turn of a night.** The house track becomes deck A and keeps playing from where it was, at speed 1. You mix out of it with your first track on deck B. That house track isn't one of your songs.
@@ -144,6 +145,7 @@ LOOP 4 and LOOP 8 start on the nearest beat to the press and exit seamlessly on 
 **The rating word (item 67).**
 - Once the outgoing deck is inaudible, the incoming deck shows CLEAN, SMOOTH or ROUGH for 4 s, to you only.
 - CLEAN and SMOOTH pay a JOB (5 MOON, multiplied as play), once per counted song, so a turn pays at most 3 JOBs.
+- **One rating per loaded song.** A rated blend spends the load of both decks, the incoming and the outgoing. Blending again into a load a rated blend already went into or out of is a re-blend: no word, no HYPE, no JOB. So fading back into the handed house track, or into a song you just faded out, is never rated; the house track isn't your song. A new LOAD on a deck is a new song and can be rated again.
 - There is no breakdown of why; you learn it by ear.
 
 **The set word.** At the turn's end, to you only:
@@ -169,10 +171,12 @@ GOOD SET and GREAT SET both bump `greatSets` through `ProfileApi.bump` ("good se
 - This stops a DJ holding the room on an endless LOOP 8 while the line waits. With an empty line there is no cap.
 
 **Back to back (item 72).**
+- **The decks:** the host keeps the deck on air and the guest takes the other. The deck on air is the louder one; when no deck is louder at the accept, it is deck A while A plays, else deck B (the same rule as the house's held deck, section 4 case 1).
 - **The invite:** INVITE B2B lists players in the hall who may take the shift (open question 3). One invite is pending at a time, and it expires after 20 s.
 - **Accepting:** the guest sees B2B WITH <NAME>, ACCEPT, DECLINE. On accepting they stand beside you (DJ_SPOT, 3 studs to the side) on the same shift booking.
 - **Controls:** each of you runs one deck and its channel strip, and the crossfader is shared, last move wins. Whoever's deck is free loads the next track, so control alternates with each blend.
 - **Counting and pay:** songs count for the pair's turn. A good blend pays the JOB to both.
+- **Handover and cap locks** cover both of you: during a handover each of you has the idle deck lock (NEXT DJ), and at the turn cap both of your transports and loop-ins lock. If one of you leaves during the handover, the one who stays holds both decks and keeps those locks.
 - **Leaving:** a guest who leaves gives their deck back to the host. A host who leaves makes the guest the DJ for the rest of the turn.
 - **The line:** a guest keeps their own place in it.
 
@@ -278,6 +282,8 @@ Definitions from that level:
 - **Audible:** level above 0.1.
 - **A blend:** opens when the incoming deck becomes audible while the outgoing one is, and closes when the outgoing one goes inaudible.
 - **A cut:** the incoming deck becomes audible within 1 s of the outgoing going silent, with no overlap.
+- **The hold:** a level change counts only once it has held for **1 s** (`Judge.HoldSeconds`). A blend closes once the outgoing deck has stayed inaudible, with the incoming audible, for the hold. A cut is raised once the incoming deck has stayed audible, and the outgoing inaudible, for the hold. A blend whose incoming deck falls back under audible for the hold is dropped with no rating. The louder deck changes once the new reading holds (at once from none). So one crossfade is one rating and one louder change, however the levels wobble around 0.1 on the way. The hold is in seconds, not beats, because a deck may have no tempo.
+- **The louder deck** the server holds is published with the state. The panel's ON AIR and the hall lights read it, so they agree with the judge.
 
 **What a blend is measured on:**
 - **Tempo:** the effective BPMs (half or double allowed) within **0.5%**, under a tenth of a beat of drift over 16 beats.
@@ -297,7 +303,9 @@ Definitions from that level:
 1. **The DJ leaves or disconnects mid-blend.**
    - **With a guest:** the guest takes both decks.
    - **Without one:** the louder deck becomes the house's. Its EQ, filter and loop go flat over 2 bars, and its channel and the crossfader come to it over 4 s. The other deck fades out in those 4 s. The blend is unrated, no SHIFT is paid, and the next DJ is called up. With an empty line, the house takes back at that track's end.
-2. **Silence.** After **4 s** of summed level under 0.1, the house fills: the next shuffle track loads on the silent or stopped deck and plays on air at full.
+2. **Silence.** After **4 s** (`Silence.FillSeconds`) of summed level under 0.1, the house fills: the next shuffle track loads on the silent or stopped deck and plays on air at full.
+   - **A silence the DJ made:** a PAUSE, or a CUE that stops a playing deck, of a deck the hall hears gives **30 s** (`Silence.PauseGraceSeconds`, one 16-bar phrase at the hall's tempo) before any fill. Silence the DJ didn't make (a track ending, an empty deck, a pause of a deck nobody hears) keeps the 4 s. An audible moment or a fill ends the grace.
+   - **While the house holds the decks** (a turn that ends with no next DJ on the decks: LEAVE DECKS, a passed vote or staff removal, as in case 1 above): a held track that runs out is filled for the house. The fill becomes the held deck, belongs to nobody and isn't rated.
    - **During a turn:** it counts as one of the turn's songs, rated ROUGH, so silence can't stall a turn. A second fill in one turn ends the turn softly, with no cooldown.
    - **During a handover:** it belongs to nobody (section 1).
 3. **AFK.** The 300 s idle rule (`WorkRules.idle`) stays.
