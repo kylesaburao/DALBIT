@@ -84,6 +84,23 @@ tests and the gate, one Play per batch through the director.
      of the strips' lit faces, the uplights and the edge beam's line.
    - Owner: b3 (the wall's forks). Turn: Stadium, with item 4's turn if it is ready by then, or the next one.
 
+**Items 4 and 5 done, live in MOONLIGHT** (2026-11-10). MOONLIGHT and TestPlace dropped out of Studio before the turn;
+the user: "Just focus on getting everything settled assuming MOONLIGHT doesn't come back. When it does come back, I want
+the deploy to run immediately." Both items were settled on main ed27c03b (seoul_plan ALL PASS, numerics --check PASS, 164
+suites, gate ALL PASS) and rehearsed in TestPlace2 (every section grafted equal, two fresh Sonnet Plays passed). TestPlace3
+dropped mid-rehearsal, so the MOONLIGHT brief keeps every call short. After the user restarted MOONLIGHT, b3's
+moonlight-writer ran one SeoulGraft run, every apply equal:
+- Stadium: 18 chunks, 16,829 parts.
+- Towers: 77 units, 70,475 parts.
+- Roof: 61 chunks, 55,685 parts. Its live stamp was 0950e37f's, whose pages are identical to 6a7f2ea7's.
+- Production: Frame/Hangers only, 11,728 parts.
+
+Every section's stamp now reads f85c90af14d0. The gates passed, the backups were deleted, and the place totals 396,402
+parts. The MOONLIGHT Play (a fresh Sonnet run) passed every item: no errors; no roof, fork, tie or show warnings; the
+arrival approach walked; music read through the AudioPlayer. The arrival captures (b2's mouth, b3's tie, local only, not
+kept) were sent to the user. Look notes the user may raise later: the mouth's warm line reads as dashes from the plaza
+where the fork top shoes hide it, and SKY GATE's white show line passes in front of the return's shoe.
+
 ## The roof interview (2026-11-10)
 
 (answers recorded here as the user gives them)
