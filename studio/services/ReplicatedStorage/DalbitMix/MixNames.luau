@@ -11,7 +11,6 @@
 --   MixNames.Pad      -- the deck pad the drop is pressed on: Riser (WorkConfig.Decks.Pads' spelling)
 --   MixNames.Path     -- the dotted paths (from a service) of the other systems' modules MIX finds when they appear: DeckHooks,
 --                        ProfileApi, ClubBeat, ClubBeatPlace, TrackData
---   MixNames.Slot     -- the name of the Frame under the DECKS plate that MIX's strip mounts in (the DECKS HUD makes it)
 --   MixNames.Stat     -- the profile counter a GREAT or LEGENDARY set adds to: GreatSets (Kit.Profile.Counters' spelling)
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixNames. Mirror of studio/services/ReplicatedStorage/DalbitMix/MixNames.luau.
 -- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix.luau.
@@ -37,7 +36,6 @@ export type MixNames = {
 	Remote: { Report: "MixReport", Rated: "MixRated" },
 	Bus: { Folder: "DalbitMix", SetRated: "SetRated" },
 	Pad: { Riser: "Riser" },
-	Slot: "MixSlot",
 	Stat: { GreatSets: "greatSets" },
 	Path: {
 		DeckHooks: string,
@@ -97,7 +95,6 @@ local MixNames: MixNames = {
 	Remote = table.freeze(Remote),
 	Bus = table.freeze(Bus),
 	Pad = table.freeze(Pad),
-	Slot = "MixSlot",
 	Stat = table.freeze(Stat),
 	Path = table.freeze(Path),
 }

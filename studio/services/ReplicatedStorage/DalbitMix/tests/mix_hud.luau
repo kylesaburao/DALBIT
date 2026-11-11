@@ -46,7 +46,10 @@ test("pips show each grade in order and fill the rest empty", function()
 end)
 
 test("the offset reads EARLY below zero and LATE from zero", function()
-	check(MixHudRules.offsetWords(-12.4) == string.format(MixHudConfig.Words.Offset, 12, MixHudConfig.Words.Early), "early")
+	check(
+		MixHudRules.offsetWords(-12.4) == string.format(MixHudConfig.Words.Offset, 12, MixHudConfig.Words.Early),
+		"early"
+	)
 	check(MixHudRules.offsetWords(30) == string.format(MixHudConfig.Words.Offset, 30, MixHudConfig.Words.Late), "late")
 	check(MixHudRules.offsetWords(0) == string.format(MixHudConfig.Words.Offset, 0, MixHudConfig.Words.Late), "zero")
 end)

@@ -75,7 +75,6 @@ local provider = MixHudTrack.new(eclipse.Id, timing, say)
 local view: MixHudView.View? = nil
 local held: Held? = nil
 local reportRemote: RemoteEvent? = nil
-local ratedRemote: RemoteEvent? = nil
 
 -- sends a track's report once; the report's own shape is MixHudRules.finish's
 local function send(round: MixHudRules.Round, dropMs: number?)
@@ -192,7 +191,17 @@ local function hold(zone: string): Held?
 		say("audio", MODULE .. zone .. "'s music isn't on this client: no MIX strip")
 		return nil
 	end
-	local h: Held = { audio = audio, key = "", start = 0, plan = nil, round = nil, grades = {}, tracksDone = 0, beat = nil, changes = {} }
+	local h: Held = {
+		audio = audio,
+		key = "",
+		start = 0,
+		plan = nil,
+		round = nil,
+		grades = {},
+		tracksDone = 0,
+		beat = nil,
+		changes = {},
+	}
 	h.changes = MusicState.changed(audio, refresh)
 	return h
 end
@@ -207,7 +216,7 @@ function refresh()
 	local h = held
 	if h == nil or h.audio.Parent == nil then
 		release()
-		h = hold(deck.zone)
+		h = hold(eclipse.Zone)
 		held = h
 	end
 	local music = if h ~= nil then MusicState.read(h.audio, nil, nil) else nil
@@ -233,7 +242,9 @@ local function tap()
 		say("grid", MODULE .. "a tap before the beat grid starts isn't graded")
 		return
 	end
-	if MixHudRules.tapCounts(pos, plan.rowStart, plan.riserAt, #round.offsetsMs) and MixHudRules.addTap(round, offset) then
+	if
+		MixHudRules.tapCounts(pos, plan.rowStart, plan.riserAt, #round.offsetsMs) and MixHudRules.addTap(round, offset)
+	then
 		table.insert(h.grades, MixRules.gradeTap(offset, plan.period))
 		v.pips(MixHudRules.pips(h.grades, MixConfig.Tap.RowTaps))
 	end
@@ -256,7 +267,10 @@ end
 -- the press of TAP: its button (down, not release) and its key
 local function bindTap(v: MixHudView.View)
 	scope:add(v.tap.InputBegan:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
 			tap()
 		end
 	end))
@@ -285,7 +299,7 @@ end
 local function watchSlot()
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local function consider(inst: Instance)
-		if inst.Name == MixNames.Slot and inst:IsA("Frame") then
+		if inst.Name == WorkClientNames.Gui.MixSlot and inst:IsA("Frame") then
 			mount(inst)
 		end
 	end
@@ -295,7 +309,7 @@ local function watchSlot()
 	end
 	task.delay(WAIT, function()
 		if view == nil then
-			warn(MODULE .. MixNames.Slot .. " isn't under the DECKS plate: no MIX strip")
+			warn(MODULE .. WorkClientNames.Gui.MixSlot .. " isn't under the DECKS plate: no MIX strip")
 		end
 	end)
 end
@@ -321,7 +335,11 @@ local function watchCrowd()
 			local level = config:GetAttribute(attribute)
 			if view ~= nil then
 				view.crowd(
-					MixHudRules.crowdShare(if type(level) == "string" then level else nil, order, Kit.ShowCrowd.Level.Low)
+					MixHudRules.crowdShare(
+						if type(level) == "string" then level else nil,
+						order,
+						Kit.ShowCrowd.Level.Low
+					)
 				)
 			end
 		end
@@ -355,7 +373,7 @@ local function watchRemotes()
 			warn(MODULE .. "MIX's remotes aren't there: no report goes out and no set toast shows")
 			return
 		end
-		reportRemote, ratedRemote = report, rated
+		reportRemote = report
 		scope:add(rated.OnClientEvent:Connect(function(payload: unknown)
 			if type(payload) ~= "table" then
 				return

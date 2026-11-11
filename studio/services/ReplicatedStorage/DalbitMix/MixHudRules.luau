@@ -47,7 +47,15 @@ function MixHudRules.pips(grades: { MixNames.TapGrade }, count: number): { PipSt
 	local out: { PipState } = {}
 	for i = 1, count do
 		local grade = grades[i]
-		out[i] = if grade == nil then Pip.Empty else grade
+		if grade == MixNames.Tap.On then
+			out[i] = Pip.On
+		elseif grade == MixNames.Tap.Close then
+			out[i] = Pip.Close
+		elseif grade == MixNames.Tap.Miss then
+			out[i] = Pip.Miss
+		else
+			out[i] = Pip.Empty
+		end
 	end
 	return out
 end
