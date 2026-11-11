@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """The shared tower kit's form (brief 60; docs/detail-notes/60-towers/kit.md "Pieces" 2): a tower as stacked plan
 blocks, each a frustum between two outlines with the same vertex count. Pure Python 3, stdlib plus
-seoul_towerkit_values (part limits). Every tower module builds its Form here, and every piece and the face query
-read it, so no section reads a tower two ways.
+seoul_towerkit_values (part limits, COLLAR_PROUD); the placement reads the drum and the pads through ctx alone, from
+seoul_towers_drum_line (the drum's outer line, clearance, offset), seoul_towers_loft (the archive pads, PAD_SLIDE),
+seoul_stadium_dims (the arrival axis) and seoul_towers_values (SET). Every tower module builds its Form here, and
+every piece and the face query read it, so no section reads a tower two ways.
 
 Units: plan studs; z is above the street. Outlines are counter-clockwise seen from above (+z).
 
@@ -37,10 +39,28 @@ API
         (block heights aren't parts: NEEDLE's shaft is one block 3,000 tall). Blocks need not touch.
     face_span(face, a, b) -> (s0, s1): the plan points a and b projected onto the face's bottom edge (a0 -> b0),
         measured from a0 along it, s0 <= s1 (a face rectangle's run along the face; z is not an input).
-    place(ctx, form, bearing_deg, meets) -> Point2: NOT IMPLEMENTED (raises). Its contract: the plan centre that puts
-        the form against the stadium drum on its bearing from the drum's centre (replacing seoul_towers'
-        design_centre for the three towers); `meets` names what meets the drum. Settled by the director: the collar
-        meets the drum (its top is the drum's top, seoul_stadium_dims.DRUM_TOP via ctx.studs).
+    edge_span(ea, eb, a, b) -> (s0, s1): plan points a and b projected onto the edge ea -> eb, from ea: the one
+        rule turning a world cut into a span along a face at a height (Face.edge_at(z) gives the edge).
+    place(ctx, form, bearing_deg, meets) -> Point2: the plan centre that puts `form` (built about the origin, already
+        turned: the tower module decides its faces' orientation, place only translates) against the stadium drum on
+        bearing_deg (plan degrees about ctx.root): along the bearing outward, the least distance where every meeting
+        outline clears the drum's outer line (seoul_towers_drum_line.outer_line) by SET, by bisection to PLACE_TOL,
+        unrounded (rounding could take the clearance under SET), with no cap at the pad's radius. The meeting
+        outlines are the form's outlines at GRADE_Z (convex): MEETS_SHAFT those, MEETS_COLLAR each offset
+        COLLAR_PROUD outward, mitred (the collar's outline). ValueError for another `meets` or a form with no
+        outline at GRADE_Z. Replaces seoul_towers_loft.design_centre for the three towers. Settled by the director:
+        the collar meets the drum on all three (its top is the drum's top, seoul_stadium_dims.DRUM_TOP via
+        ctx.studs).
+    meeting_outlines(form, meets) -> list[Outline]: place's meeting outlines, about the form's own origin.
+    bearing(ctx, tower_key, radius) -> plan degrees: answer 112's slid pad bearing at radius, as
+        seoul_towers_loft.pad_slide computes it: the bearing of seoul_towers_loft.archive_pad(tower_key) from
+        ctx.root, turned PAD_SLIDE studs of arc on radius away from the arrival axis (dims.ARRIVAL through ctx.root);
+        the archive bearing itself for a pad on the axis (NEEDLE), whatever the radius.
+    place_on_pad(ctx, tower_key, build_form, meets) -> (centre, bearing_deg): the tower placed on its slid pad, the
+        slide's arc measured on the placed radius: place on the unslid pad's bearing, then bearing at that radius and
+        place again, until the radius moves PLACE_TOL or less (at most PLACE_ROUNDS rounds; ValueError when it
+        hasn't settled). build_form(bearing_deg) -> Form: the tower's form about the origin turned for that bearing
+        (the form turns with the pad, so it is rebuilt each round). Tower modules call this.
 
 The suite: python3 studio/context/tests/seoul_towerkit_form_test.py
 """
@@ -50,11 +70,15 @@ import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import seoul_stadium_dims as dims  # noqa: E402
 import seoul_towerkit_values as V  # noqa: E402
+import seoul_towers_drum_line as DL  # noqa: E402
+import seoul_towers_loft as TL  # noqa: E402
+from seoul_towers_values import SET  # noqa: E402
 
 Point2 = Tuple[float, float]
 Point3 = Tuple[float, float, float]
@@ -68,6 +92,12 @@ FACE_KINDS = (FACE_MAIN, FACE_CHAMFER)
 CHAMFER_MAX = 0.5                          # a cut leg of half the shorter side leaves that side no main edge
 CHAMFER_OCTAGON = 1 / (2 + math.sqrt(2))   # the leg share that makes a square a regular octagon
 MIN_POINTS = 3
+MEETS_COLLAR = "collar"                    # place: the collar's outline meets the drum
+MEETS_SHAFT = "shaft"                      # place: the form's own outline meets the drum
+MEETS = (MEETS_COLLAR, MEETS_SHAFT)
+GRADE_Z = 0.0                              # the street: the height whose outlines meet the drum
+PLACE_TOL = 1e-4                           # studs: the bisection and the pad's fixed point stop this close
+PLACE_ROUNDS = 5                           # place_on_pad's most bearing rounds (it settles in two)
 
 
 @dataclass(frozen=True)
@@ -243,6 +273,65 @@ def face_span(face: Face, a: Point2, b: Point2) -> Tuple[float, float]:
     return (min(sa, sb), max(sa, sb))
 
 
+def meeting_outlines(form: Form, meets: str) -> list[Outline]:
+    """The outlines that meet the drum (place): the form's at GRADE_Z, offset COLLAR_PROUD for MEETS_COLLAR."""
+    if meets not in MEETS:
+        raise ValueError("seoul_towerkit_form.place: meets %r is not one of %r" % (meets, MEETS))
+    outlines = form.outlines_at(GRADE_Z)
+    if not outlines:
+        raise ValueError("seoul_towerkit_form.place: the form has no outline at %r to meet the drum" % (GRADE_Z,))
+    if meets == MEETS_SHAFT:
+        return [tuple(o) for o in outlines]
+    return [tuple(DL.offset(o, V.COLLAR_PROUD)) for o in outlines]
+
+
 def place(ctx: Any, form: Form, bearing_deg: float, meets: str) -> Point2:
-    """The plan centre putting `form` against the drum on bearing_deg (module docstring). Not implemented yet."""
-    raise NotImplementedError("seoul_towerkit_form.place: placement against the drum is not implemented yet")
+    """The plan centre putting `form` against the drum on bearing_deg (module docstring)."""
+    outlines = meeting_outlines(form, meets)
+    drum = DL.outer_line(ctx)
+    root = (ctx.root.x, ctx.root.y)
+    ex, ey = math.cos(math.radians(bearing_deg)), math.sin(math.radians(bearing_deg))
+
+    def clear(s: float) -> bool:
+        x, y = root[0] + s * ex, root[1] + s * ey
+        return all(DL.clears([(x + p[0], y + p[1]) for p in o], drum, SET) for o in outlines)
+
+    # far: past the drum's reach plus the outlines' reach plus SET, so every outline clears there
+    far = (max(math.dist(p, root) for p in drum) + max(math.hypot(p[0], p[1]) for o in outlines for p in o) + SET)
+    near = 0.0
+    while far - near > PLACE_TOL:
+        mid = (near + far) / 2
+        near, far = (near, mid) if clear(mid) else (mid, far)
+    return (root[0] + far * ex, root[1] + far * ey)
+
+
+def bearing(ctx: Any, tower_key: str, radius: float) -> float:
+    """Answer 112's slid pad bearing at radius (module docstring)."""
+    if radius <= 0:
+        raise ValueError("seoul_towerkit_form.bearing: radius %r is not positive" % (radius,))
+    pad = TL.archive_pad(ctx, tower_key)
+    px, py = pad[0] - ctx.root.x, pad[1] - ctx.root.y
+    own = DL.angle_of(ctx, pad)
+    arrival = math.radians(DL.archive_dir(ctx, dims.ARRIVAL[1]))
+    ax, ay = math.cos(arrival), math.sin(arrival)
+    along = px * ax + py * ay
+    ox, oy = px - along * ax, py - along * ay
+    if math.hypot(ox, oy) <= TL.ON_AXIS:
+        return own
+    sign = 1.0 if -py * ox + px * oy > 0 else -1.0     # an anticlockwise turn's direction at the pad, (-py, px)
+    return DL.wrap(own + sign * math.degrees(TL.PAD_SLIDE / radius))
+
+
+def place_on_pad(ctx: Any, tower_key: str, build_form: Callable[[float], Form], meets: str) -> tuple[Point2, float]:
+    """The tower placed on its slid pad, the slide measured on the placed radius (module docstring)."""
+    root = (ctx.root.x, ctx.root.y)
+    b = DL.angle_of(ctx, TL.archive_pad(ctx, tower_key))
+    radius = math.dist(place(ctx, build_form(b), b, meets), root)
+    for _ in range(PLACE_ROUNDS):
+        b = bearing(ctx, tower_key, radius)
+        centre = place(ctx, build_form(b), b, meets)
+        moved, radius = abs(math.dist(centre, root) - radius), math.dist(centre, root)
+        if moved <= PLACE_TOL:
+            return centre, b
+    raise ValueError("seoul_towerkit_form.place_on_pad: %s's radius still moved after %d rounds"
+                     % (tower_key, PLACE_ROUNDS))
