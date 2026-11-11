@@ -53,8 +53,11 @@ API
     fin_start(k): COLLAR_TOP for the drum-side fin, 0 for the others
     fin_normal(k, bearing) -> unit plan vector: fin k's face normal, k quarter turns clockwise from the drum side
     fins_at(z) -> [k]: the fins standing at z (a piece with z0 <= z < z1)
-    roof_wraps(z) -> [k]: the fins the roof stone at z wraps: those standing on its top (z + ROOF_STONE_T) whose reach
-        there past the face of the course over it is greater than ROOF_STONE_PROJ; the rest sit inside its ring
+    wrap_reach(k, z): fin k's outer line at the roof stone's underside z, past the face of the course standing on the
+        stone's top (z + ROOF_STONE_T): the fin's section the stone wraps (the massing's wedge runs on through it)
+    roof_wraps(z) -> [k]: the fins the roof stone at z wraps: those standing on its top whose wrap (wrap_reach plus
+        ROOF_WRAP_PROJ) passes the stone's ring (ROOF_STONE_PROJ past that face); the rest sit inside the ring, as
+        the massing's own blocks round them do
     skin_spans() -> [(z0, z1)]: the skin's heights per span: the lowest from the collar's top (the collar is solid
         stone below it), each other from its foot, to its top: the skin never runs past a ledge or a roof stone
     TIERS ((w, z0, z1), ...), FINIAL_*: the crown, each piece standing on the one below
@@ -246,11 +249,15 @@ def fins_at(z: float) -> list[int]:
     return [k for k in range(len(FIN_TOPS)) if any(p.z0 <= z < p.z1 for p in fin_pieces(k))]
 
 
+def wrap_reach(k: int, z: float) -> float:
+    return fin_tip(k, z) - width_at(z + KV.ROOF_STONE_T) / 2
+
+
 def roof_wraps(z: float) -> list[int]:
-    """The fins the roof stone at z wraps (b3's rule): those standing on its top that reach past the stone's own
-    projection there, both measured from the face of the course over it; any other sits inside the ring."""
+    """The fins the roof stone at z wraps (the massing's): those standing on its top whose wrap passes the ring, both
+    measured from the face of the course over it; any other sits inside the ring."""
     top = z + KV.ROOF_STONE_T
-    return [k for k in fins_at(top) if fin_reach(k, top) > KV.ROOF_STONE_PROJ]
+    return [k for k in fins_at(top) if wrap_reach(k, z) + KV.ROOF_WRAP_PROJ > KV.ROOF_STONE_PROJ]
 
 
 def skin_spans() -> list[Tuple[float, float]]:

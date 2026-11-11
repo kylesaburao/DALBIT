@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The shared tower kit's pagoda roof stone (brief 60 item 7; docs/detail-notes/60-towers/kit.md "Pieces" 13): the
 eave law's roof preset (seoul_towerkit_eave.eave_ring with ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN,
-ROOF_TIP, EAVE_SEGS), wrapping fins' footprints. Writes through a seoul_towerkit_sink.Sink (piece PIECE_ROOFSTONE):
+ROOF_TIP, EAVE_SEGS), wrapping fins' footprints (ROOF_WRAP_PROJ). Writes through a seoul_towerkit_sink.Sink (piece PIECE_ROOFSTONE):
 the stone in BAND (the layered palette's roof stones), structural; its lifted lip in the tower's accent metal
 (`accent`, seoul_towerkit_values.accent_metal). The underside is BAND too: the shared stone writer and a level box
 take one finish, so SOFFIT under the stone waits on seoul_towerkit_eave.stone taking an underside finish. Pure Python 3, stdlib plus the kit modules.
@@ -34,8 +34,8 @@ API
     roof_stone(sink, shape, z, *, accent, wraps=(), proj=None, wrap_proj=None) -> RoofStoneOut. `accent` is the
         lip's finish (the tower's seoul_towerkit_values.accent_metal). `shape` is a seoul_towerkit_form.Shape (or a
         plain Outline, every edge a main face). proj overrides ROOF_STONE_PROJ (the crown's tiers pass
-        CROWN_ROOF_PROJ; an addition to kit.md's signature); wrap_proj is the wraps' reach past each fin's front and
-        beside it (the ring's projection when None).
+        CROWN_ROOF_PROJ; an addition to kit.md's signature); wrap_proj overrides ROOF_WRAP_PROJ, the wraps' reach
+        past each fin's front and beside it.
     RoofStoneOut(parts, run, corners, eave_line):
         parts: the Parts indices written;
         run: the lift run the ring used;
@@ -247,7 +247,7 @@ def roof_stone(sink: SK.Sink, shape: Union[F.Shape, F.Outline], z: float, *, acc
                wrap_proj: Optional[float] = None) -> RoofStoneOut:
     """The roof stone (module docstring)."""
     p = V.ROOF_STONE_PROJ if proj is None else proj
-    wp = p if wrap_proj is None else wrap_proj
+    wp = V.ROOF_WRAP_PROJ if wrap_proj is None else wrap_proj
     if min(p, wp) < V.MIN_SIZE:
         raise ValueError("seoul_towerkit_roofstone: projection %r or wrap %r under MIN_SIZE" % (p, wp))
     outline = shape.points if isinstance(shape, F.Shape) else tuple(shape)

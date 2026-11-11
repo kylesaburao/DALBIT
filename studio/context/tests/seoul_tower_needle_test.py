@@ -43,6 +43,7 @@ DOOR = N.DoorSize(1.0, 1.0, 1.0)   # a fake door size: the composition doesn't r
 CENTRE = (ROOT.x + S.SHAFT_FOOT, ROOT.y)      # the fake place_on_pad's answer: any point on the bearing serves
 SECTION_Z = (30.0, 100.0, 1600.0, 2900.0)     # the face query's heights: collar, drum fin, three fins, no fin
 ROOF_TOPS = (750.0, 1500.0, 2250.0)           # brief 60 item 7's roof stone heights (the director: the stones' tops)
+MASSING_WRAPS = ([0, 1, 2, 3], [0, 1], [])    # the fins whose wrap shows past each roof stone's ring in the massing
 # the pieces in kit.md's composition order (form and place, skin, brackets, the ledges' caps, fins, roof stones,
 # crown, collar, seal, show), each run of one piece's calls counted once
 ORDER = ("place", "skin", "brackets", "cap", "fin", "roof_stone", "tier", "cap", "finial", "collar", "seal")
@@ -295,17 +296,23 @@ def check_built(out: N.NeedleOut) -> None:
               "the roof stone at %g goes round course %d, which stands on its top" % (z, over))
         check(kw["args"][2] == z and facing == present,
               "the roof stone at %g wraps fins %s (spec.roof_wraps: %s)" % (z, facing, present))
+        fronts = sorted((_facing(w), round(max(math.dist(p, CENTRE) for p in w[:2]) ** 2 - (S.FIN_THICK / 2) ** 2, 6))
+                        for w in wraps)
+        want = [(k, round(S.fin_tip(k, z) ** 2, 6)) for k in present]
+        check(fronts == want, "the roof stone at %g wraps each fin at its outer line at the underside" % z)
 
 
 def check_wrap_rule() -> None:
-    """Catches a roof stone wrapping a fin that sits inside its ring, or leaving out one that projects past it: a fin
-    standing on a roof stone's top is wrapped exactly when its projection there passes the stone's own."""
-    for z in S.ROOF_STONE_Z:
+    """Catches a roof stone wrapping a fin whose wrap would sit inside its ring, or leaving out one whose wrap passes
+    it: a fin standing on a roof stone's top is wrapped exactly when its line at the underside plus ROOF_WRAP_PROJ
+    passes the stone's own projection, which gives the massing's set."""
+    for z, seen in zip(S.ROOF_STONE_Z, MASSING_WRAPS):
         top = z + KV.ROOF_STONE_T
-        projs = {k: S.fin_reach(k, top) for k in S.fins_at(top)}
-        want = [k for k, p in projs.items() if p > KV.ROOF_STONE_PROJ]
-        check(S.roof_wraps(z) == want, "the roof stone at %g (projecting %g) wraps fins %s of %s"
-              % (z, KV.ROOF_STONE_PROJ, S.roof_wraps(z), {k: round(p, 1) for k, p in projs.items()}))
+        projs = {k: S.wrap_reach(k, z) for k in S.fins_at(top)}
+        want = [k for k, p in projs.items() if p + KV.ROOF_WRAP_PROJ > KV.ROOF_STONE_PROJ]
+        check(S.roof_wraps(z) == want == seen, "the roof stone at %g (projecting %g, wraps %g) wraps fins %s of %s "
+              "(the massing's %s)" % (z, KV.ROOF_STONE_PROJ, KV.ROOF_WRAP_PROJ, S.roof_wraps(z),
+                                      {k: round(p, 1) for k, p in projs.items()}, seen))
 
 
 def _facing(outline: F.Outline) -> int:
