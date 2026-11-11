@@ -38,6 +38,7 @@ local WorkConfig = require(ReplicatedStorage.DalbitWork.WorkConfig)
 local WorkNames = require(ReplicatedStorage.DalbitWork.WorkNames)
 local FrontCoats = require("./FrontCoats")
 local PlayerBody = require("./PlayerBody")
+local WorkPaths = require("./WorkPaths")
 
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type PlanT = typeof(require(ServerStorage.DalbitBuild.Plan))
@@ -101,6 +102,7 @@ type Npc = any
 local FrontJobs = {}
 
 local SECONDS_PER_MINUTE = 60
+local TWO = 2
 
 function FrontJobs.new(ctx: Ctx): FrontJobs
 	local W, Kit = ctx.W, ctx.Kit
@@ -117,9 +119,9 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	local claimedAt: { [Npc]: number } = {}
 	local leaving: { [Npc]: boolean } = {}
 	local goneAt: { [any]: number } = {}
-	local ledge = { known = {} :: { [any]: boolean }, seeded = false }
+	local ledge = { known = {} :: { [any]: boolean }, welcomed = {} :: { [any]: boolean }, seeded = false }
 	local lastDrop: { [Player]: number } = {}
-	local counts = { coat = 0, bar = 0 }
+	local counts = { coat = 0, bar = 0, orders = 0 }
 	local drinks = FrontRules.drinks(ctx.items, F.BarPlace, F.BarClass, F.BarSkip)
 	local plan = (ctx.Plan :: unknown) :: { [string]: unknown }
 	local floor = plan.Z_LOWER
@@ -168,12 +170,12 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 	for _, name in { F.Places.Podium, F.Places.Coat } do
 		local r = placeRect(name)
 		if r ~= nil then
-			stands[name] = Kit.world((r[1] + r[3]) / 2, r[2] - F.StandOff, floor)
+			stands[name] = Kit.world((r[1] + r[3]) / TWO, r[2] - F.StandOff, floor)
 		end
 	end
 	local barRect, barFront = placeRect(F.Places.Bar), FrontRules.numberOf(plan, F.Places.BarFront)
 	if barRect ~= nil and barFront ~= nil then
-		stands[F.Places.Bar] = Kit.world(barFront + F.StandOff, (barRect[2] + barRect[4]) / 2, floor)
+		stands[F.Places.Bar] = Kit.world(barFront + F.StandOff, (barRect[2] + barRect[4]) / TWO, floor)
 	end
 	local ledgeRect = placeRect(F.Places.Ledge)
 
@@ -211,9 +213,18 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		coats.setOpen(workerWith(Offer.TakeCoat) ~= nil)
 	end
 
-	-- a stop's wait: true while the guest is in the queue (and, for an order, until it is out); it ends by itself
-	local function waits(queue: FrontRules.Queue, npc: Npc): () -> boolean
+	-- a stop's wait: the guest joins the queue when it first asks (it has reached the stop) and only while the role is
+	-- worked; it holds while it is in the queue (and, for an order, until it is out) and ends by itself
+	local function waits(queue: FrontRules.Queue, npc: Npc, worked: () -> boolean): () -> boolean
+		local joined = false
 		return function(): boolean
+			if not joined then
+				joined = true
+				if not worked() then
+					return false
+				end
+				FrontRules.join(queue, npc, os.clock())
+			end
 			local since = queue.since[npc]
 			if since == nil then
 				return false
@@ -229,11 +240,10 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		end
 	end
 
-	local function stopOf(at: Vector3, queue: FrontRules.Queue, npc: Npc, now: number): any
-		FrontRules.join(queue, npc, now)
+	local function stopOf(at: Vector3, queue: FrontRules.Queue, npc: Npc, worked: () -> boolean): any
 		return {
 			at = at,
-			wait = waits(queue, npc),
+			wait = waits(queue, npc, worked),
 			finish = function()
 				FrontRules.leave(queue, npc)
 				drinkOf[npc], claimed[npc], claimedAt[npc] = nil, nil, nil
@@ -241,12 +251,22 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		}
 	end
 
+	local function hasWave(): boolean
+		return workerWith(Offer.WaveIn) ~= nil
+	end
+	local function hasCoat(): boolean
+		return workerWith(Offer.TakeCoat) ~= nil
+	end
+	local function hasBar(): boolean
+		return barWorker() ~= nil
+	end
+
 	local function arrive(npc: Npc): { any }
 		local now = os.clock()
 		local out: { any } = {}
 		local podium: Vector3? = stands[F.Places.Podium]
 		if podium ~= nil and workerWith(Offer.WaveIn) ~= nil and spend(Offer.WaveIn, Gate.Wave, now) then
-			table.insert(out, stopOf(podium, waveQ, npc, now))
+			table.insert(out, stopOf(podium, waveQ, npc, hasWave))
 		end
 		local counter: Vector3? = stands[F.Places.Coat]
 		if counter ~= nil and workerWith(Offer.TakeCoat) ~= nil and not FrontRules.full(rail) then
@@ -254,15 +274,19 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 			if
 				FrontRules.oneIn(FrontRules.unit(counts.coat), F.CoatOneIn) and spend(Offer.TakeCoat, Gate.Coat, now)
 			then
-				table.insert(out, stopOf(counter, coatQ, npc, now))
+				table.insert(out, stopOf(counter, coatQ, npc, hasCoat))
 			end
 		end
 		local bar: Vector3? = stands[F.Places.Bar]
 		if bar ~= nil and barWorker() ~= nil and #drinks > 0 then
 			counts.bar += 1
 			if FrontRules.oneIn(FrontRules.unit(counts.bar), F.BarOneIn) then
-				drinkOf[npc] = drinks[math.floor(FrontRules.unit(counts.bar) * #drinks) % #drinks + 1]
-				table.insert(out, stopOf(bar, orderQ, npc, now))
+				counts.orders += 1
+				local drink = FrontRules.pick(drinks, counts.orders)
+				if drink ~= nil then
+					drinkOf[npc] = drink
+					table.insert(out, stopOf(bar, orderQ, npc, hasBar))
+				end
 			end
 		end
 		return out
@@ -283,7 +307,8 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 
 	local function nod(npc: Npc)
 		local body, m = hooks.body, modelOf(npc)
-		local animator = if m ~= nil then m:FindFirstChildWhichIsA("Animator", true) else nil
+		local found = if m ~= nil then m:FindFirstChildWhichIsA(WorkPaths.Class.Animator, true) else nil
+		local animator = if found ~= nil and found:IsA("Animator") then found else nil
 		if body ~= nil and animator ~= nil then
 			local track = body.loadTrack(animator, Kit.Npc.Anim.Bow, Enum.AnimationPriority.Action, false)
 			if track ~= nil then
@@ -362,6 +387,12 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 
 	local function offers(w: Worker): { FrontRules.Offer }
 		local at: { [string]: any } = {}
+		if w.counter == nil then
+			ctx.say(
+				"counter:" .. w.chip.id,
+				"DalbitWork.FrontJobs: " .. w.chip.id .. " has no post stand, so it is offered no prompt"
+			)
+		end
 		for offer in handlers do
 			at[offer] = w.counter
 		end
@@ -457,12 +488,19 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 
 	local function stepLedge(now: number)
 		if workerWith(Offer.Welcome) == nil then
-			ledge.known, ledge.seeded = {}, false
+			ledge.known, ledge.welcomed, ledge.seeded = {}, {}, false
 			return
 		end
 		-- the first look only seeds: those already on the ledge are not newcomers
+		for id in ledge.welcomed do
+			if gone(id) then
+				ledge.welcomed[id] = nil
+			end
+		end
 		for _, id in FrontRules.newcomers(ledge.known, onLedge()) do
-			if ledge.seeded and spend(Offer.Welcome, Gate.Welcome, now) then
+			-- the first time only: a guest stepping off and back is not welcomed again
+			if ledge.seeded and ledge.welcomed[id] ~= true and spend(Offer.Welcome, Gate.Welcome, now) then
+				ledge.welcomed[id] = true
 				FrontRules.join(welcomeQ, id, now)
 			end
 		end
@@ -560,6 +598,15 @@ function FrontJobs.new(ctx: Ctx): FrontJobs
 		offers = offers,
 		press = press,
 		claimOrder = function(player: Player): string?
+			local w = workers[player]
+			if w == nil or w.chip.id ~= F.BarChip then
+				return nil
+			end
+			for _, p in claimed do
+				if p == player then
+					return nil
+				end
+			end
 			for _, npc in orderQ.ids do
 				local holder: Player? = claimed[npc]
 				if holder == nil then

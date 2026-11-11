@@ -57,6 +57,14 @@ test(
 	end
 )
 
+test("successive orders take successive drinks: one drink always would be no list", function()
+	local list = { "A", "B", "C" }
+	eq(FrontRules.pick(list, 1), "A")
+	eq(FrontRules.pick(list, 2), "B")
+	eq(FrontRules.pick(list, 4), "A")
+	eq(FrontRules.pick({}, 1), nil, "no list, no drink")
+end)
+
 test("the bar's list is the drinks served at the place, minus the skipped: the tower is a booth's order", function()
 	local items = {
 		{ key = "Eclipse", class = "Drink", places = { "Grill", "Eclipse" } },

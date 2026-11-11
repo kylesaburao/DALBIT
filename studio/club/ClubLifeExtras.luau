@@ -83,10 +83,10 @@ end
 -- the stops the front roles' jobs ask of an arrival (ClubFront.arrive: the coat counter, the podium, the bar), each walked to
 -- and held until its wait ends, which it does by itself within a bound; nothing asked, nothing changes. Gives up the moment
 -- the body is retired or walked elsewhere
-local function frontStops(S: S, b: Body, mine: number)
+local function frontStops(S: S, b: Body, mine: number): boolean
 	local arrive = ClubFront.arrive
 	if arrive == nil then
-		return
+		return true
 	end
 	local npc = b.npc
 	local ok, stops = pcall(arrive, npc)
@@ -97,23 +97,30 @@ local function frontStops(S: S, b: Body, mine: number)
 				.. " makes no stop: "
 				.. tostring(stops)
 		)
-		return
+		return true
 	end
 	local function over(): boolean
 		return b.walks ~= mine or b.retired or npc.model.Parent == nil
 	end
+	-- the stops are legs before the spot: the door line the walk to the spot holds is the arrival's own, kept as it was
+	local outside = npc.outside
 	for _, stop in stops do
-		Exit.through(S, npc, function(): boolean
-			return (NpcWalk.walkTo(npc, stop.at, C.SpotReach))
-		end)
-		hold(function(): boolean
-			return not over() and stop.wait()
-		end)
-		stop.finish()
-		if over() then
-			return
+		if not over() then
+			Exit.through(S, npc, function(): boolean
+				return (NpcWalk.walkTo(npc, stop.at, C.SpotReach))
+			end)
+			hold(function(): boolean
+				local waiting, holds = pcall(stop.wait)
+				return not over() and waiting and holds
+			end)
+		end
+		local finished, why: unknown = pcall(stop.finish)
+		if not finished then
+			warn("ClubLifeExtras: a ClubFront stop's finish failed for " .. tostring(npc.name) .. ": " .. tostring(why))
 		end
 	end
+	npc.outside = outside
+	return not over()
 end
 
 -- the arrival: to its spot (claimed when still free; set onto it only when truly stuck, the reason warned), then
@@ -124,7 +131,11 @@ local function arrive(S: S, b: Body, spot: number?, at: Vector3, mine: number, d
 	if spot ~= nil and Claims.claim(S.geo.pitArea.key(spot), npc) then
 		npc.spot = spot
 	end
-	frontStops(S, b, mine)
+	if not frontStops(S, b, mine) then
+		Spots.release(npc)
+		b.busy = false
+		return
+	end
 	local ok: boolean, why: string? = false, nil
 	Exit.through(S, npc, function(): boolean
 		ok, why = NpcWalk.walkTo(npc, at, C.SpotReach)
