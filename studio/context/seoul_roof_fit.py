@@ -15,7 +15,8 @@ API
                     face less slot_w along dir) on or outside its tower's outlines over its height (plate_gap, the
                     springs' one set-back rule) and its end face (the point plus slot_w along dir) at least slot_w
                     outside it; a spring landing on a member (the return's root, answer 142) is its own end face
-          soffit    over SKY GATE's spine seat: the roof seat's recess soffit (face_band's SEAT_SOFFIT field, the
+          soffit    over SKY GATE's spine seat (an iteration 2 tower's; INFO on a kit tower's stone, which has no
+                    recess): the roof seat's recess soffit (face_band's SEAT_SOFFIT field, the
                     built recess's soffit z, None when nothing roofs the seat) at least the higher of the spine's top
                     plus the seat's SHOE_MARGIN and the slot band's top (the deck line plus half
                     seoul_towers_fill_cuts.SLOT_H); a lower soffit FAILs
@@ -67,7 +68,7 @@ E_ID, E_ROLE, E_C, E_S, E_YAW = "Id", "Role", "C", "S", "Yaw"
 K_TOWER, K_ROLE, K_POINT, K_DIR, K_SECTION, K_POINTS = "tower", "role", "point", "dir", "section", "points"
 ROLE_SPINE = "spine"      # seoul_roof.ROLE_SPINE
 ROOF_MODULE = "seoul_roof"   # its plate_gap and band_outlines, read in the checks (it loads this module lazily)
-ROOF_SEAT, SEAT_SHOES = "seoul_towers_roof_seat", "shoes"
+ROOF_SEAT, SEAT_SHOE_PAIRS = "seoul_towers_roof_seat", "shoe_pairs"
 SEAT_SOFFIT = "FB_SOFFIT"   # the roof seat's name for face_band's soffit() -> the built recess's soffit z over a seat
 FILL_CUTS = "seoul_towers_fill_cuts"   # b4's SLOT_H
 RIG_MODULE = "seoul_production_rig"
@@ -187,6 +188,14 @@ def _soffit(ins: Any, springs: list[dict[str, Any]], band: dict[str, Any]) -> li
     if soffit is None or soffit >= need - dims.FIT_TOL:
         return [(True, "roof %s (clear)" % what)]
     return [(False, "roof %s: %.2f studs too low" % (what, need - soffit))]
+
+
+def _soffit_lines(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[Check]:
+    """_soffit over SKY GATE's spine seat; a kit tower's stone has no recess, so no soffit (INFO)."""
+    tower = next(t for t in ins.towers if t.key == dims.SEAT_BEAM_TOWER)
+    if tower.stone_at is not None:
+        return [(INFO, "roof seat over %s's spine: a kit tower's stone, no recess soffit over it" % tower.key)]
+    return _soffit(ins, springs, _seat_band(ctx, ins, springs))
 
 
 # --------------------------------------------------------------------------------------------- the towers
@@ -366,7 +375,7 @@ def _prism(c: Sequence[float], size: Sequence[float], yaw: float) -> tuple[list[
 
 def seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple[str, Box, dict[str, Any]]]:
     """Per spring (roof_springs' records, in their order) its end box, SPRING_BOX_L along dir from the roof's edge
-    (slot_w out), and its shoe (seoul_towers_roof_seat.shoes(ctx), in the springs' order). Each
+    (slot_w out), and its shoe (seoul_towers_roof_seat.shoe_pairs(ctx): none where a kit tower's stone takes the spring). Each
     entry is (name, (centre, size, yaw), spring); the checks module's seat zones are these boxes."""
     out: list[tuple[str, Box, dict[str, Any]]] = []
     for r in springs:
@@ -375,11 +384,8 @@ def seat_boxes(ctx: Any, ins: Any, springs: list[dict[str, Any]]) -> list[tuple[
         a = ins.slot_w + dims.SPRING_BOX_L / 2
         end = ((p[0] + d[0] * a, p[1] + d[1] * a, p[2]), (dims.SPRING_BOX_L, w, h), yaw)
         out.append(("%s %s %s" % (r[K_TOWER], r[K_ROLE], END_SUFFIX), end, r))
-    shoes = getattr(_seat_module(), SEAT_SHOES)(ctx)
-    if len(shoes) != len(springs):
-        raise ValueError("seoul_roof_fit.seat_boxes: %d shoes for %d springs" % (len(shoes), len(springs)))
     out += [("shoe %s" % e[E_ID], (e[E_C], e[E_S], e[E_YAW]), r)
-            for e, r in zip(shoes, springs)]   # the shoes follow the springs' order
+            for e, r in getattr(_seat_module(), SEAT_SHOE_PAIRS)(ctx)]   # a kit tower's stone takes none
     return out
 
 
@@ -432,8 +438,7 @@ def _estimate(ins: Any) -> list[Check]:
 
 def checks(ctx: Any, tables: dict[str, Any], ins: Any, springs: list[dict[str, Any]], spines: list[dict[str, Any]],
            depth: float, envelopes: list[dict[str, Any]]) -> list[Check]:
-    band = _seat_band(ctx, ins, springs)
-    return (_heights(ctx, ins, springs) + _springs_on_faces(ins, springs) + _soffit(ins, springs, band)
+    return (_heights(ctx, ins, springs) + _springs_on_faces(ins, springs) + _soffit_lines(ctx, ins, springs)
             + _tower_clear(ins, depth) + _fins(ctx, ins, depth) + _terraces(tables, ins, depth)
             + _rings(tables, ins, spines, depth)
             + _dropped(envelopes) + _rig_clear(tables, ins, depth, envelopes) + _seats(ctx, ins, springs, envelopes)

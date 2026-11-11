@@ -25,7 +25,12 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
                roof's band below the edge (slot_gap: wider at the edge's own height on a tapering tower); where the
                edge passes in front of an exposed rig member (farther than SLOT_ON_TOL off that), or a roof spine
                passes through it (spine_boxes), the slot breaks
-    face_band(ctx, tower, z0, z1) -> dict: the design tower's facade between z0 and z1 (z0 < z1, inside the loft
+    STONE_SHOE_DEPTH  the shoe's depth on a kit tower's stone: 0 (b2's ruling), so no shoe box is built there
+    kit_members(ctx, tower, z0, z1, stone) -> {FB_MEMBER_FACES, FB_MEMBER_SIDES}: a kit tower's exposed rig members
+        standing in z0..z1 that its stone (z -> outline, seoul_roof_kit_faces.stone_at) doesn't house; the roof reads
+        a kit tower through seoul_roof_kit_faces and these, never face_band; kit_band(ctx, tower, roof=None) -> the
+        same over the roof's band on the roof's stone for it (the seat checks')
+    face_band(ctx, tower, z0, z1) -> dict: an iteration 2 (loft) tower's facade between z0 and z1 (z0 < z1, inside the loft
         above the lobby), whatever SOURCE builds (as seoul_towers_joint.joint). The roof places its edge on it, so it
         never reads the roof: its recess is seoul_towers_facade_recess.plan without the roof's spring band (the heads
         the band raises stand higher in the built facade, a recess the roof's edge passes in front of):
@@ -89,7 +94,9 @@ API (plan studs; z above the street; a tower is its key, "Needle", "Gust" or "Sk
         boxes, the slot's lit band along its roof edge (SLOT_W each side of each run, SLOT_H tall over its heights)
         and the roof's envelopes; {} without a roof. seoul_towers_facade_recess raises a recess's head over every
         element meeting a member's keep-out (RECESS_ROOF_GAP)
-    shoes(ctx, roof=None) -> [{ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW}]: one per spring in roof_springs' order (each
+    shoes(ctx, roof=None) -> [{ENV_ID, ENV_ROLE, ENV_C, ENV_S, ENV_YAW}]: one per spring in roof_springs' order but a
+        kit tower's springs bearing on its stone (STONE_SHOE_DEPTH: no shoe box there); shoe_pairs(ctx, roof=None) ->
+        [(shoe, spring)] the same shoes with their springs (each
         shoe_box with its spring_proud on the design tower, none for a shoe whose back seats on an exposed member's
         face, seoul_towers_roof_seat_checks.seat_of; an edge shoe off any member, ROOF_EDGE_ROLES, reaches the face:
         reach_proud on the tower's stepped outline), ENV_ID house.skyscrapers.roofseat_shoe.NNN
@@ -169,6 +176,8 @@ SLOT_W = 2.0   # answer 127: "a narrow lit glass slot runs between the roof's oa
 SHOE_MARGIN = 1.0      # answer 127's shoe: its lip round the member's section, each side and above and below (s4's)
 SHOE_DEPTH = RF.DEEP   # the shoe's depth back from the bearing face: from the outline to the glass's inner face, so
                        # the facade's glass beside it meets its sides (a spring's point is on the outline)
+STONE_SHOE_DEPTH = 0.0  # b2's ruling (brief 60): on a kit tower's stone the shoe has no recess to sit in: the roof's
+                        # members bear on the stone COPLANAR_SET off it (seoul_roof_kit_faces.standoff), no shoe box
 SHOE_ROOF_GAP = 0.1    # studs: a shoe cut at the roof's edge line stops this far on the tower's side of it (s4's: the
                        # roof's shingles lap the line by less)
 SLOT_ON_TOL = 1.0      # studs: a roof edge point this near SLOT_W off the (stepped) outline has the slot under it;
@@ -286,6 +295,29 @@ def face_band(ctx, tower, z0, z1):
             FB_FIN_D: ST.TIER["fin_d"], FB_SLAB_OUT: ST.TIER["slab_out"], FB_SET: ST.SET,
             FB_SLABS: [z for _, z in ST.floor_lines(t) if z0 <= z <= z1],
             FB_DRUM_SIDE: sorted(facing), FB_CENTRE: j[TJ.J_CENTRE]}
+
+
+def kit_members(ctx, tower, z0, z1, stone):
+    """A kit tower's exposed rig members standing in z0..z1 (seoul_towers_facade_recess.exposed on its record) but
+    those its stone houses (seoul_roof_kit_faces.housed: the member's plan centre inside stone(z) at the middle of its
+    heights within z0..z1, as NEEDLE's portal columns in its fin): {FB_MEMBER_FACES, FB_MEMBER_SIDES} as face_band's."""
+    import seoul_roof_kit_faces as RK   # lazily: the roof reads this module through its own import
+
+    standing = []
+    for e, _ in RC.exposed(design_record(ctx, tower), RC.rig_envelopes(ctx)):
+        lo, hi = max(RC.zrange(e)[0], z0), min(RC.zrange(e)[1], z1)
+        if lo < hi and not RK.housed(stone, tuple(e[ENV_C][:2]), (lo + hi) / 2):
+            standing.append(e)
+    return {FB_MEMBER_FACES: [member_face(ctx, e) for e in standing],
+            FB_MEMBER_SIDES: [f for e in standing for f in member_sides(ctx, e)]}
+
+
+def kit_band(ctx, tower, roof=None):
+    """kit_members over the roof's band (seoul_roof.roof_band) on the roof's stone for it (seoul_roof.stone_at)."""
+    roof = load_roof() if roof is None else roof
+    t = next(t for t in roof.inputs(ctx).towers if t.key == tower)
+    z0, z1 = roof.roof_band(ctx, roof.trusses(ctx))
+    return kit_members(ctx, tower, z0, z1, roof.stone_at(t))
 
 
 def seat_soffit(ctx, tower, envelopes, roof=None):
@@ -465,7 +497,7 @@ def roof_bands(ctx, roof=None):
     if roof is None:
         return {}
     out = {}
-    for box, spring in zip(shoes(ctx, roof), roof.roof_springs(ctx)):
+    for box, spring in shoe_pairs(ctx, roof):
         out.setdefault(spring[SP_TOWER], []).append((box_rect(box), *box_z(box)))
     envelopes = [(box_rect(env), *box_z(env)) for env in roof.roof_envelopes(ctx)]
     for band in out.values():
@@ -497,6 +529,10 @@ def spine_boxes(ctx, roof):
 
 
 def shoes(ctx, roof=None):
+    return [shoe for shoe, _ in shoe_pairs(ctx, roof)]
+
+
+def shoe_pairs(ctx, roof=None):
     roof = load_roof() if roof is None else roof
     if roof is None:
         return []
@@ -510,12 +546,14 @@ def shoes(ctx, roof=None):
     for spring in roof.roof_springs(ctx):
         key = spring[SP_TOWER]
         seated = RSC.seat_of(shoe_box(spring), faces[key]) is not None   # answer 142: its back on a member's face
+        if not seated and ST.is_kit(towers[key]):   # STONE_SHOE_DEPTH: the member bears on the stone, no shoe box
+            continue
         proud = 0.0 if seated else spring_proud(towers[key], spring)
         if not seated and spring[SP_ROLE] in edges:      # an edge shoe reaches the face (b2's rule)
             if key not in recess:
                 recess[key] = RC.plan(towers[key], envelopes)   # face_band's outline: the plan without the roof's band
             proud = reach_proud(spring, proud, RC.stepped(towers[key], recess[key], spring[SP_POINT][2])[0])
-        out.append({ENV_ID: ids.next(SHOE_ROLE), ENV_ROLE: SHOE_ROLE, **shoe_box(spring, proud)})
+        out.append(({ENV_ID: ids.next(SHOE_ROLE), ENV_ROLE: SHOE_ROLE, **shoe_box(spring, proud)}, spring))
     return out
 
 
@@ -526,7 +564,7 @@ def check_shoe_fronts(ctx, roof=None):
     if roof is None:
         return []
     off, deep = [], {}
-    for shoe, spring in zip(shoes(ctx, roof), roof.roof_springs(ctx)):
+    for shoe, spring in shoe_pairs(ctx, roof):
         (px, py, pz), (dx, dy) = spring[SP_POINT], spring[SP_DIR]
         half = shoe[ENV_S][0] / 2
         front = (shoe[ENV_C][0] + dx * half, shoe[ENV_C][1] + dy * half, shoe[ENV_C][2])
@@ -680,6 +718,8 @@ def seat_plan(tower, pairs, edge, recess=None, spines=(), root=None, oak_h=0.0, 
     a root each shoe builds whole), and its bearer under the roof's return (seoul_towers_roof_brace.Bearer or None:
     the facade's holes take its plates)."""
     plates = () if bearer is None else bearer.plates
+    if ST.is_kit(tower):   # a kit tower's stone: no facade fill, recess or slot glass, only the shoes and bearer
+        return _kit_plan(tower, pairs, edge, root, oak_h, bearer)
     held = set() if recess is None else set(recess["held"])
     plain = RC.Lines(tower, {})
     everywhere = (-math.inf, math.inf)
@@ -696,10 +736,19 @@ def seat_plan(tower, pairs, edge, recess=None, spines=(), root=None, oak_h=0.0, 
             if got:
                 rec[row] = got
     fills = [own_fill(tower, cuts, zs) for cuts, zs in parts if cuts]
-    pieces = {s[ENV_ID]: (shoe_pieces(s, edge, root, oak_h) if root is not None
-                          else [(box_rect(s), *box_z(s))]) for s, _ in pairs}
+    pieces = _shoe_pieces(pairs, edge, root, oak_h)
     return {P_TOWER: tower, P_SHOES: pairs, P_FILLS: fills, P_RECESS: rec or None, P_PLAN: recess, P_PIECES: pieces,
             P_OAK: oak_of(edge, oak_h), P_BEARER: bearer}
+
+
+def _shoe_pieces(pairs, edge, root, oak_h):
+    return {s[ENV_ID]: (shoe_pieces(s, edge, root, oak_h) if root is not None else [(box_rect(s), *box_z(s))])
+            for s, _ in pairs}
+
+
+def _kit_plan(tower, pairs, edge, root, oak_h, bearer):
+    return {P_TOWER: tower, P_SHOES: pairs, P_FILLS: [], P_RECESS: None, P_PLAN: None,
+            P_PIECES: _shoe_pieces(pairs, edge, root, oak_h), P_OAK: oak_of(edge, oak_h), P_BEARER: bearer}
 
 
 def own_fill(tower, cuts, zs):
@@ -727,9 +776,8 @@ def recess_plans(ctx, towers, roof=None):
 
 def seat_plans(ctx, roof, towers, note=True, recess=None):
     recess = recess_plans(ctx, towers, roof) if recess is None else recess
-    springs = list(roof.roof_springs(ctx))
     by_key = {}
-    for shoe, spring in zip(shoes(ctx, roof), springs):
+    for shoe, spring in shoe_pairs(ctx, roof):
         by_key.setdefault(spring[SP_TOWER], []).append((shoe, spring))
     spines = spine_boxes(ctx, roof)
     import seoul_towers_roof_brace as RB   # lazily: it imports this module at its top level
