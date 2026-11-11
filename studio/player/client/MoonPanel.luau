@@ -1,40 +1,61 @@
 --!strict
--- The MOON panel's shell (README section 30): the ScreenGui, the MOON disc, the panel beside it with its header (MOON
--- and the big figure at TitleTextSize on one baseline, the Label-size words lifted by MoonRules.baselineLift on
--- Kit.Display.HudFontDescent, or PROFILE UNAVAILABLE in the figure's place: MoonRules.header;
--- the warn icon at the row's right end while saving is off: look.warn; the tab track, HudTracks.tabs), the edge line
--- and the scrolling body with one box per tab; and their layout on the screen. MoonHud makes it once with new() and
--- draws the tabs into its boxes.
+-- The MOON panel's shell (README section 30; brief 61 items 107 to 113 and 134 to 136, the boards Shop, Tabs, Wide1440,
+-- Tablet, States and the phone shells): the ScreenGui, the MOON disc, and the panel with its header, edge line and body
+-- of one box per tab, laid out wide or compact (MoonLayout). MoonHud makes it once with new() and draws the tabs into
+-- its boxes.
 --   MoonPanel.new(V, D, look, order, tabs, onTab) -> Panel
---                                                V Kit.MoonPanel and D Kit.Display read by name; order Kit.MoonPanel.Tabs
---                                                (a box for each); tabs the registered ones (MoonTabs.names) the track
---                                                starts with; onTab(name) on a tap on a selectable tab not shown
---   panel.setTabs(tabs)                          the track anew for these tabs (a registration changed them); nothing when
---                                                they are the ones shown
---   panel.drawHeader(state, always)              the header from the state (MoonHudState): the figure, the warn icon,
---                                                the tab track (MoonRules.track; the tab shown written to state.shown):
---                                                the profile tabs unavailable until a State arrives, the shown one
---                                                selected, each tab's box visible while shown
---   panel.layout(player, s) -> boolean           the disc at its edge slot (EdgeSlot.place among the discs present)
---                                                and the panel beside it at HUD scale s (SettingsRules.panel), the
---                                                body's scroll bar only while the screen cuts it short; false when
---                                                the disc has no slot (hidden)
---   panel.left(state) -> number?                 the open panel's left edge in screen px; nil while closed
--- The disc is an EdgeDisc (the moon icon, MOON its hover label; MoonRing lights it and sets its motion), sized in
--- screen px from EdgeSlot.place (its GUI has no UIScale); the panel is one glass plate (the Panel plate role, CornerRadius), PanelPadding at its top and
--- bottom and inside the header's, the edge line's and the body's sides, so the body's scroll bar rides in that lane.
+--                                    V Kit.MoonPanel and D Kit.Display read by name; order Kit.MoonPanel.Tabs (a box
+--                                    for each); tabs the registered ones (MoonTabs.names) the track starts with;
+--                                    onTab(name) on a tap on a tab not shown
+--   panel.setTabs(tabs)              the track anew for these tabs (a registration changed them); nothing when they are
+--                                    the ones shown
+--   panel.drawHeader(state, always)  the header from the state (MoonHudState): MOON and the figure (MoonLayout.figure;
+--                                    the compact figure size while compact) or PROFILE UNAVAILABLE in its place, the
+--                                    warn icon with SAVING OFF at the right end while saving is off (MoonRules.header),
+--                                    the tab track (MoonRules.track; the tab shown written to state.shown): the profile
+--                                    tabs unavailable (Disabled words, no input) until a State arrives, the shown one
+--                                    chosen, each tab's box visible while shown
+--   panel.layout(player, state, sizing, still) -> boolean   the disc at its edge slot (EdgeSlot.place) and the panel
+--                                    for the shown tab's sizing (MoonTabs.sizing): wide, left-anchored ScreenMargin x s in
+--                                    and ScreenMargin x s under the top inset, under UIScale p, its size MoonLayout.tabSize
+--                                    (Full: the panel's widest by its full height; Pane: the widest by its rows; Content:
+--                                    its rows' size), or compact, UIScale 1 in MoonLayout.compact's rect beside the
+--                                    disc column EdgeSlot places (MoonLayout.discColumn). A new size tweens over
+--                                    ResizeSeconds (ease out) with the top edge and header still, or is set at once when
+--                                    `still` (reduce motion, the panel closed) or the mode or screen changed. It writes
+--                                    state's mode, p, hudScale, panelW, bodyH, lanes and topInset; false when the disc
+--                                    has no slot (hidden)
+--   panel.contentChanged(state, sizing) -> boolean   whether the shown box's size, as far as its sizing reads it, moved
+--                                    since the last layout (a Full tab's never does)
+--   panel.paintGlass(transparency)   the panel's glass at that transparency (MoonGlass: day or night glass)
+--   panel.watched                    the instances whose AbsoluteSize changes call for a new layout: the screen areas,
+--                                    the header's words and track, SAVING OFF
+-- The panel is one glass plate (the Panel plate role, CornerRadius) with PanelPadding (compact: CompactPadding) at its
+-- top and bottom and inside the header's, the edge line's and the body's sides; compact, the header's gaps and the
+-- tabs' padding tighten as the phone and Tablet boards draw them. The header is HeaderHeight tall: MOON (Title tier) and the figure
+-- (Figure tier) SectionGap apart on one baseline (the Title words lifted by MoonRules.baselineLift), then HeaderGap, then
+-- the tab track (MoonLook.track at TargetHeight); SAVING OFF stands at its right end. The edge line has PaneGap clear
+-- above and below; the body scrolls only while its box is taller than it, the bar in the padding's lane.
+-- Coordinates. The panel's ScreenGui keeps to the core UI's safe insets (ScreenInsets CoreUISafeInsets, as the other edge
+-- discs' GUIs); a second, empty ScreenGui (`probe`, ScreenInsets None) spans the whole viewport, so the insets are the
+-- two GUIs' areas' difference, read from their frames (never the boards' topbar height).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonPanel. Mirror of studio/player/client/MoonPanel.luau in the project
 -- folder.
+local TweenService = game:GetService("TweenService")
+
 local EdgeDisc = require("./EdgeDisc")
 local EdgeSlot = require("./EdgeSlot")
 local HudIcons = require("./HudIcons")
+local HudLines = require("./HudLines")
+local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local HudTracks = require("./HudTracks")
 local MoonHudState = require("./MoonHudState")
+local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonNames = require("./MoonNames")
 local MoonRules = require("./MoonRules")
-local SettingsRules = require("./SettingsRules")
+local MoonType = require("./MoonType")
 
 type State = MoonHudState.State
 type Look = MoonLook.Look
@@ -43,56 +64,167 @@ local MoonPanel = {}
 
 export type Panel = {
 	gui: ScreenGui,
+	probe: ScreenGui,
 	disc: EdgeDisc.Disc,
 	frame: Frame,
 	header: Frame,
 	body: ScrollingFrame,
 	bodyLayout: UIListLayout,
-	tabs: HudTracks.Tabs,
+	tabs: HudTracks.Track,
 	tabBoxes: { [string]: Frame },
+	watched: { GuiObject },
 	setTabs: (tabs: { string }) -> (),
 	drawHeader: (state: State, always: string) -> (),
-	layout: (player: Player, s: number) -> boolean,
-	left: (state: State) -> number?,
+	layout: (player: Player, state: State, sizing: MoonLayout.Sizing, still: boolean) -> boolean,
+	contentChanged: (state: State, sizing: MoonLayout.Sizing) -> boolean,
+	paintGlass: (transparency: number) -> (),
 }
 
-local LEFT = Enum.TextXAlignment.Left
-local ROLE, SIZE = HudText.Role, HudText.Size
-local GUI = MoonNames.Gui
+-- the header's words: MOON, the figure, PROFILE UNAVAILABLE, SAVING OFF and the frames they stand in
+type Header = {
+	root: Frame,
+	left: Frame,
+	label: TextLabel,
+	figure: TextLabel,
+	unavailable: TextLabel,
+	saving: Frame,
+	across: UIListLayout,
+	wordsList: UIListLayout,
+	lifts: { UIPadding },
+}
 
-local function makeGui(V: any): ScreenGui
+local GUI = MoonNames.Gui
+local MODE, SIZING = MoonLayout.Mode, MoonLayout.Sizing
+local TIER, STRENGTH = MoonType.Tier, MoonType.Strength
+local CLEAR = 1
+local AUTO_X, AUTO_Y, AUTO_XY = Enum.AutomaticSize.X, Enum.AutomaticSize.Y, Enum.AutomaticSize.XY
+
+local function screen(name: string, insets: Enum.ScreenInsets, V: any): (ScreenGui, Frame)
 	local gui = Instance.new("ScreenGui")
-	gui.Name = GUI.DalbitMoon
+	gui.Name = name
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false -- the screen under the topbar, as the other edge discs' GUIs
+	gui.ScreenInsets = insets
 	gui.DisplayOrder = V.DisplayOrder
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	return gui
+	-- an empty frame over the GUI's whole area: its AbsolutePosition and AbsoluteSize are the area's
+	local area = Instance.new("Frame")
+	area.Name = GUI.Area
+	area.BackgroundTransparency = CLEAR
+	area.Size = UDim2.fromScale(1, 1)
+	area.Parent = gui
+	return gui, area
 end
 
-local function makeDisc(V: any, gui: ScreenGui): EdgeDisc.Disc
-	local disc = EdgeDisc.new(nil, { name = V.EdgeSelf, icon = HudIcons.Name.moon, label = V.ButtonText })
-	disc.root.AnchorPoint = Vector2.new(1, 0.5)
-	disc.root.Parent = gui
-	return disc
+local function clear(name: string, size: UDim2, auto: Enum.AutomaticSize): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundTransparency = CLEAR
+	f.BorderSizePixel = 0
+	f.Size = size
+	f.AutomaticSize = auto
+	return f
+end
+
+-- a Title word bottom-aligned on the figure's baseline: its lift is a UIPadding the layout sets per figure size
+local function titleWord(look: Look, parent: Frame, order: number, strength: MoonType.Strength?): (TextLabel, UIPadding)
+	local t = look.text(nil, TIER.Title, "", { strength = strength })
+	t.LayoutOrder = order
+	local lift = Instance.new("UIPadding")
+	lift.Parent = t
+	t.Parent = parent
+	return t, lift
+end
+
+local function makeHeader(V: any, look: Look, frame: Frame): Header
+	local root = clear(GUI.Header, UDim2.new(1, 0, 0, V.HeaderHeight), Enum.AutomaticSize.None)
+	look.padTwo(root, look.panelPad, true)
+	look.place(root, frame)
+	local left = clear(GUI.HeaderLeft, UDim2.fromScale(0, 1), AUTO_X)
+	local across = look.list(left, V.HeaderGap, true)
+	across.VerticalAlignment = Enum.VerticalAlignment.Center
+	left.Parent = root
+	local words = clear(GUI.HeaderWords, UDim2.fromScale(0, 1), AUTO_X)
+	words.LayoutOrder = 1
+	local wordsList = look.list(words, look.sectionGap, true)
+	wordsList.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	words.Parent = left
+	local label, liftLabel = titleWord(look, words, 1, nil)
+	local figure = look.text(nil, TIER.Figure, "")
+	figure.LayoutOrder = 2
+	figure.Parent = words
+	-- PROFILE UNAVAILABLE stands in the figure's place, so the header keeps its height when State arrives
+	local unavailable, liftUnavailable = titleWord(look, words, 3, STRENGTH.Dim)
+	-- SAVING OFF at the right end: the warn icon and its words, RowGap apart
+	local saving = clear(GUI.SavingOff, UDim2.fromScale(0, 1), AUTO_X)
+	saving.AnchorPoint = Vector2.new(1, 0)
+	saving.Position = UDim2.fromScale(1, 0)
+	saving.Visible = false
+	look.list(saving, look.rowGap, true).VerticalAlignment = Enum.VerticalAlignment.Center
+	HudIcons.new(saving, HudIcons.Name.warn, { size = HudNames.IconSize.M }).LayoutOrder = 1
+	local savingWords = look.text(nil, TIER.Title, V.SavingOff)
+	savingWords.LayoutOrder = 2
+	savingWords.Parent = saving
+	saving.Parent = root
+	return {
+		root = root,
+		left = left,
+		label = label,
+		figure = figure,
+		unavailable = unavailable,
+		saving = saving,
+		across = across,
+		wordsList = wordsList,
+		lifts = { liftLabel, liftUnavailable },
+	}
+end
+
+-- the tab track: the tabs' words in Kit's order; a tap on a tab not chosen names its tab to onTab
+local function makeTrack(
+	V: any,
+	look: Look,
+	left: Frame,
+	tabs: { string },
+	onTab: (name: string) -> ()
+): HudTracks.Track
+	local labels: { string } = {}
+	for i, name in tabs do
+		labels[i] = V["Tab_" .. name]
+	end
+	local track = look.track(nil, labels, {
+		onSelect = function(index: number)
+			onTab(tabs[index])
+		end,
+	})
+	track.root.LayoutOrder = 2
+	track.root.Parent = left
+	return track
 end
 
 local function makeFrame(V: any, look: Look, gui: ScreenGui): (Frame, UIScale)
 	local frame = Instance.new("Frame")
 	frame.Name = GUI.Panel
-	frame.AnchorPoint = Vector2.new(1, 0)
-	frame.Size = UDim2.fromOffset(V.PanelWidth, 0)
-	frame.AutomaticSize = Enum.AutomaticSize.Y
+	frame.Size = UDim2.fromOffset(V.PanelWidthMax, V.PanelHeightFull)
 	frame.Visible = false
 	frame.Active = true -- the plate sinks input: a press or hover on it never reaches the hand or a tool behind it
 	HudText.plate(frame, HudText.PlateRole.Panel)
 	look.corner(frame, look.cardCorner)
 	look.padTwo(frame, look.panelPad) -- its sides' PanelPadding is the header's, the edge line's and the body's own
 	look.list(frame, 0)
-	frame.Parent = gui
 	local scale = Instance.new("UIScale")
 	scale.Parent = frame
+	frame.Parent = gui
 	return frame, scale
+end
+
+-- the edge line under the header, PaneGap clear above and below
+local function makeRule(V: any, look: Look, frame: Frame): Frame
+	local row = look.row(frame, 2 * V.PaneGap)
+	look.padTwo(row, look.panelPad, true)
+	local line = HudLines.rule(nil)
+	line.AnchorPoint = Vector2.new(0, 0.5)
+	line.Position = UDim2.fromScale(0, 0.5)
+	line.Parent = row
+	return row
 end
 
 local function makeBody(
@@ -103,13 +235,13 @@ local function makeBody(
 ): (ScrollingFrame, UIListLayout, { [string]: Frame })
 	local body = Instance.new("ScrollingFrame")
 	body.Name = GUI.Body
-	body.BackgroundTransparency = 1
+	body.BackgroundTransparency = CLEAR
 	body.BorderSizePixel = 0
 	body.Size = UDim2.fromScale(1, 0)
 	body.CanvasSize = UDim2.new()
-	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	body.AutomaticCanvasSize = AUTO_Y
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
-	body.ScrollBarThickness = 0 -- RingWidth only while the screen cuts the panel short (layout)
+	body.ScrollBarThickness = 0 -- RingWidth only while the box is taller than the body (layout)
 	body.ScrollBarImageColor3 = D.RingRest
 	body.ScrollBarImageTransparency = D.RingRestTransparency
 	look.place(body, frame)
@@ -125,26 +257,30 @@ local function makeBody(
 	return body, bodyLayout, boxes
 end
 
--- the tab track: the tabs' words in Kit's order; a tap on a selectable tab not shown names its tab to onTab
-local function makeTabs(
-	V: any,
-	look: Look,
-	header: Frame,
-	tabs: { string },
-	onTab: (name: string) -> ()
-): HudTracks.Tabs
-	local labels: { string } = {}
-	for i, name in tabs do
-		labels[i] = V["Tab_" .. name]
+-- a box shaped for its tab's sizing: Full at least the body's height, Pane the body's width, Content from a floor
+-- across (the header's width) and down; compact boxes take the body's width whatever the sizing
+local function shapeBox(box: Frame, sizing: MoonLayout.Sizing, compact: boolean, floorW: number, bodyH: number)
+	local size, auto
+	if sizing == SIZING.Content and not compact then
+		size, auto = UDim2.fromOffset(floorW, 0), AUTO_XY
+	elseif sizing == SIZING.Full then
+		size, auto = UDim2.new(1, 0, 0, bodyH), AUTO_Y
+	else
+		size, auto = UDim2.fromScale(1, 0), AUTO_Y
 	end
-	local track = HudTracks.tabs(nil, {
-		labels = labels,
-		onSelect = function(index: number)
-			onTab(tabs[index])
-		end,
-	})
-	look.place(track.root, header)
-	return track
+	if box.Size ~= size then
+		box.Size = size
+	end
+	if box.AutomaticSize ~= auto then
+		box.AutomaticSize = auto
+	end
+end
+
+-- the safe insets: the panel GUI's area inside the probe's (the whole viewport), device px
+local function insetsOf(area: Frame, whole: Frame): MoonLayout.Insets
+	local a, b = area.AbsolutePosition, whole.AbsolutePosition
+	local aEnd, bEnd = a + area.AbsoluteSize, b + whole.AbsoluteSize
+	return { top = a.Y - b.Y, left = a.X - b.X, right = bEnd.X - aEnd.X, bottom = bEnd.Y - aEnd.Y }
 end
 
 function MoonPanel.new(
@@ -156,54 +292,35 @@ function MoonPanel.new(
 	onTab: (name: string) -> ()
 ): Panel
 	local tabs = initial
-	local gui = makeGui(V)
-	local disc = makeDisc(V, gui)
+	local gui, area = screen(GUI.DalbitMoon, Enum.ScreenInsets.CoreUISafeInsets, V)
+	local probe, whole = screen(GUI.DalbitMoonScreen, Enum.ScreenInsets.None, V)
+	local disc = EdgeDisc.new(nil, { name = V.EdgeSelf, icon = HudIcons.Name.moon, label = V.ButtonText })
+	disc.root.AnchorPoint = Vector2.new(1, 0.5)
+	disc.root.Parent = gui
 	local frame, scale = makeFrame(V, look, gui)
-
-	-- the header: MOON and the big figure (or PROFILE UNAVAILABLE) on one baseline, the warn mark, the tab track
-	local header = look.box(frame, look.rowGap)
-	local totalRow = look.row(header, V.TitleTextSize)
-	local words = Instance.new("Frame")
-	words.BackgroundTransparency = 1
-	words.Size = UDim2.fromScale(1, 1)
-	look.list(words, look.sectionGap, true).VerticalAlignment = Enum.VerticalAlignment.Bottom
-	words.Parent = totalRow
-	-- the Label-size words' lift onto the figure's baseline (each bottom-aligned stands its size's descent over the foot)
-	local labelLift = MoonRules.baselineLift(D.HudFontDescent, V.TitleTextSize, V.LabelTextSize)
-	local function word(size: string, role: string, lift: number): TextLabel
-		local t = HudText.new("TextLabel", nil, { text = "", size = size, role = role }) :: TextLabel
-		t.AutomaticSize = Enum.AutomaticSize.X
-		t.Size = UDim2.fromScale(0, 1)
-		t.TextXAlignment = LEFT
-		t.TextYAlignment = Enum.TextYAlignment.Bottom
-		if lift > 0 then
-			local pad = Instance.new("UIPadding")
-			pad.PaddingBottom = UDim.new(0, lift)
-			pad.Parent = t
-		end
-		look.place(t, words)
-		return t
-	end
-	local labelWord = word(SIZE.Label, ROLE.Primary, labelLift)
-	local figureWord = word(SIZE.Title, ROLE.Primary, 0)
-	-- PROFILE UNAVAILABLE stands in the figure's place, so the header keeps its height when State arrives
-	local unavailableWord = word(SIZE.Label, ROLE.Disabled, labelLift)
-	local warnMark = look.warn(totalRow)
-	warnMark.Visible = false
-	local track = makeTabs(V, look, header, tabs, onTab)
-	look.padTwo(header, look.panelPad, true)
-	look.padTwo(look.rule(frame), look.panelPad, true)
+	local header = makeHeader(V, look, frame)
+	local track = makeTrack(V, look, header.left, tabs, onTab)
+	local rule = makeRule(V, look, frame)
 	local body, bodyLayout, tabBoxes = makeBody(D, look, frame, order)
+	local resize = TweenInfo.new(V.ResizeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local target: Vector2? = nil -- the panel's size as last laid out (its own px)
+	local laidFor: { mode: MoonLayout.Mode?, screen: Vector2 } = { mode = nil, screen = Vector2.zero }
+	local measured = Vector2.zero -- the shown box's size as last laid out, in the panel's px
+	local tween: Tween? = nil
+	local spacedFor: MoonLayout.Mode? = nil -- the mode the padding and gaps were last set for
+	local pad = look.panelPad -- the panel's padding now: PanelPadding wide, CompactPadding compact
 
 	local p = {
 		gui = gui,
+		probe = probe,
 		disc = disc,
 		frame = frame,
-		header = header,
+		header = header.root,
 		body = body,
 		bodyLayout = bodyLayout,
 		tabs = track,
 		tabBoxes = tabBoxes,
+		watched = { area, whole, header.left, header.saving },
 	} :: Panel
 
 	function p.setTabs(names: { string })
@@ -212,62 +329,204 @@ function MoonPanel.new(
 		end
 		tabs = names
 		track.root:Destroy()
-		track = makeTabs(V, look, header, tabs, onTab)
+		track = makeTrack(V, look, header.left, tabs, onTab)
 		p.tabs = track
+		spacedFor = nil -- the new track's options take the mode's padding at the next layout
+	end
+
+	-- the padding and gaps for the mode (the phone and Tablet boards' tighter header: CompactPadding round the panel
+	-- and inside its rows' sides, CompactHeaderGap before the track, RowGap between MOON and the figure, CompactTabPaddingX
+	-- inside each tab), set again only when the mode changes
+	local function space(mode: MoonLayout.Mode)
+		if spacedFor == mode then
+			return
+		end
+		spacedFor = mode
+		local compact = mode == MODE.Compact
+		pad = if compact then V.CompactPadding else look.panelPad
+		local px = UDim.new(0, pad)
+		local edge = frame:FindFirstChildOfClass("UIPadding")
+		if edge ~= nil then
+			edge.PaddingTop, edge.PaddingBottom = px, px
+		end
+		local rows: { GuiObject } = { header.root, rule, body }
+		for _, row in rows do
+			local inner = row:FindFirstChildOfClass("UIPadding")
+			if inner ~= nil then
+				inner.PaddingLeft, inner.PaddingRight = px, px
+			end
+		end
+		header.across.Padding = UDim.new(0, if compact then V.CompactHeaderGap else V.HeaderGap)
+		header.wordsList.Padding = UDim.new(0, if compact then look.rowGap else look.sectionGap)
+		local tabPad = UDim.new(0, if compact then V.CompactTabPaddingX else V.TabPaddingX)
+		for _, button in track.buttons do
+			local inner = button:FindFirstChildOfClass("UIPadding")
+			if inner ~= nil then
+				inner.PaddingLeft, inner.PaddingRight = tabPad, tabPad
+			end
+		end
+	end
+
+	-- MOON and the figure (or PROFILE UNAVAILABLE), on the figure's baseline at the mode's figure size
+	local function drawWords(state: State)
+		local h = MoonRules.header(state.view, V)
+		local compact = state.mode == MODE.Compact
+		local figureSize = if compact then V.CompactFigureSize else V.TitleTextSize
+		HudText.scale(header.figure, if compact then MoonType.figureScale(D, V) else 1)
+		local lift = UDim.new(0, MoonRules.baselineLift(D.HudFontDescent, figureSize, V.LabelTextSize))
+		for _, liftPad in header.lifts do
+			liftPad.PaddingBottom = lift
+		end
+		HudText.text(header.label, h.label)
+		header.figure.Visible = state.view ~= nil
+		header.unavailable.Visible = h.unavailable ~= nil
+		if state.view ~= nil then
+			HudText.text(header.figure, MoonLayout.figure(state.view.balance, V))
+		end
+		if h.unavailable ~= nil then
+			HudText.text(header.unavailable, h.unavailable)
+		end
+		header.saving.Visible = h.savingOff ~= nil
 	end
 
 	function p.drawHeader(state: State, always: string)
-		local h = MoonRules.header(state.view, V)
-		HudText.text(labelWord, h.label)
-		figureWord.Visible = h.figure ~= nil
-		unavailableWord.Visible = h.unavailable ~= nil
-		if h.figure ~= nil then
-			HudText.text(figureWord, h.figure)
-		end
-		if h.unavailable ~= nil then
-			HudText.text(unavailableWord, h.unavailable)
-		end
-		warnMark.Visible = h.warn
+		drawWords(state)
 		local t = MoonRules.track(state.chosen, tabs, state.view ~= nil, always, V)
 		state.shown = if t.selected ~= nil then t.names[t.selected] else nil
+		HudTracks.pick(track, t.selected)
 		for i, name in t.names do
-			local label = t.labels[i]
-			-- availability first (on a change), so the selection below is allowed
-			if (track.unavailable[label] == true) == t.enabled[i] then
-				HudTracks.available(track, label, t.enabled[i])
+			-- an unavailable tab takes no input and reads Disabled (the pick above painted the rest)
+			track.buttons[i].Interactable = t.enabled[i]
+			if not t.enabled[i] then
+				HudText.role(track.texts[i], HudText.Role.Disabled)
 			end
 			tabBoxes[name].Visible = i == t.selected
 		end
-		if t.selected ~= nil and track.selected ~= t.selected then
-			HudTracks.select(track, t.selected)
+	end
+
+	-- the header's own width across, in the panel's px (MOON, the figure, the track; SAVING OFF while it shows)
+	local function headerWidth(px: number): number
+		local w = header.left.AbsoluteSize.X / px
+		if header.saving.Visible then
+			w += V.HeaderGap + header.saving.AbsoluteSize.X / px
+		end
+		return w + 2 * pad
+	end
+
+	local function boxSize(state: State): Vector2
+		local box = if state.shown ~= nil then tabBoxes[state.shown] else nil
+		return if box ~= nil then box.AbsoluteSize / state.p else Vector2.zero
+	end
+
+	function p.contentChanged(state: State, sizing: MoonLayout.Sizing): boolean
+		if sizing == SIZING.Full or state.mode == MODE.Compact then
+			return false
+		end
+		local now = boxSize(state)
+		return math.abs(now.Y - measured.Y) >= 1 or (sizing == SIZING.Content and math.abs(now.X - measured.X) >= 1)
+	end
+
+	-- the frame at its size: at once when still, on the first layout, or when the mode or screen changed; else tweened
+	local function sizeTo(w: number, h: number, still: boolean, mode: MoonLayout.Mode, screenSize: Vector2)
+		local size = Vector2.new(w, h)
+		local jump = still or target == nil or laidFor.mode ~= mode or laidFor.screen ~= screenSize
+		laidFor.mode, laidFor.screen = mode, screenSize
+		if target == size then
+			return
+		end
+		target = size
+		if tween ~= nil then
+			tween:Cancel()
+			tween = nil
+		end
+		if jump then
+			frame.Size = UDim2.fromOffset(w, h)
+		else
+			local t = TweenService:Create(frame, resize, { Size = UDim2.fromOffset(w, h) })
+			tween = t
+			t:Play()
 		end
 	end
 
-	function p.layout(player: Player, s: number): boolean
-		local screen = gui.AbsoluteSize
-		local slot = EdgeSlot.place(D.EdgeButtons, V.EdgeSelf, EdgeSlot.shown(player, D.EdgePresence), screen.Y, s, V)
+	-- the wide panel's place and size (its own px under UIScale p), and the compact one's (UIScale 1)
+	local function wideRect(state: State, sizing: MoonLayout.Sizing, view: Vector2, insets: MoonLayout.Insets)
+		local px, s = MoonLayout.panelScale(view.X, view.Y, V, V)
+		local room = {
+			width = MoonLayout.panelWidth(view.X, view.Y, V, V),
+			height = MoonLayout.fullHeight(view.Y - insets.bottom, insets.top, px, V, V),
+		}
+		state.p = px
+		local floorW = math.max(V.HeaderMinWidth, headerWidth(px)) - 2 * look.panelPad
+		if state.shown ~= nil then
+			shapeBox(tabBoxes[state.shown], sizing, false, floorW, room.height - V.PanelChrome)
+		end
+		measured = boxSize(state)
+		local content = { width = measured.X + 2 * look.panelPad, height = measured.Y + V.PanelChrome }
+		local w, h = MoonLayout.tabSize(sizing, content, headerWidth(px), room, V)
+		local x, y = MoonLayout.wideOrigin(insets, s, V)
+		return x, y, w, h, room.width
+	end
+
+	local function compactRect(player: Player, state: State, insets: MoonLayout.Insets, s: number)
+		local _, count = EdgeSlot.index(D.EdgeButtons, V.EdgeSelf, EdgeSlot.shown(player, D.EdgePresence))
+		local screenSize = area.AbsoluteSize
+		local column = MoonLayout.discColumn(screenSize.X, screenSize.Y, s, count, V)
+		column = { left = column.left + insets.left, gap = column.gap }
+		local rect = MoonLayout.compact(whole.AbsoluteSize.Y, insets, column, V)
+		state.p = 1
+		measured = Vector2.zero
+		return rect.x, rect.y, rect.width, rect.height
+	end
+
+	-- the disc at its edge slot among the discs present; false when it has none
+	local function placeDisc(player: Player, s: number): boolean
+		local screenSize = area.AbsoluteSize
+		local slot =
+			EdgeSlot.place(D.EdgeButtons, V.EdgeSelf, EdgeSlot.shown(player, D.EdgePresence), screenSize.Y, s, V)
 		disc.root.Visible = slot ~= nil
 		if slot == nil then
 			return false
 		end
 		disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 		disc.root.Size = UDim2.fromOffset(slot.size, slot.size) -- screen px: EdgeDisc scales its drawing to it
-		-- the body as tall as its content, at most what the screen less its margins leaves under the header; the
-		-- scroll bar only when that cuts it short
-		local right, centre = screen.X - slot.inset, screen.Y / 2 - slot.rise
-		local above = header.AbsoluteSize.Y + (look.sectionGap + 2 * look.panelPad) * s
-		local content = above + bodyLayout.AbsoluteContentSize.Y
-		local pRight, top, h, cut = SettingsRules.panel(right, centre, slot.size, content, screen.Y, s, V)
-		frame.Position = UDim2.fromOffset(pRight, top)
-		scale.Scale = s
-		body.Size = UDim2.new(1, 0, 0, math.max(0, (h - above) / s))
-		body.ScrollBarThickness = if cut then look.ringWidth else 0
 		return true
 	end
 
-	-- the panel's left edge: its right edge (AnchorPoint 1) less its width at the HUD scale, as layout set them
-	function p.left(state: State): number?
-		return if state.open then frame.Position.X.Offset - state.panelW * state.hudScale else nil
+	function p.layout(player: Player, state: State, sizing: MoonLayout.Sizing, still: boolean): boolean
+		local view = whole.AbsoluteSize
+		local insets = insetsOf(area, whole)
+		local s = MoonLayout.hudScale(view.Y, V)
+		state.hudScale, state.topInset = s, insets.top
+		if not placeDisc(player, s) then
+			return false
+		end
+		local mode: MoonLayout.Mode = MoonLayout.mode(view.X, view.Y, V, V)
+		state.mode = mode
+		space(mode)
+		local chrome = if mode == MODE.Compact then V.CompactChrome else V.PanelChrome
+		local x, y, w, h
+		if mode == MODE.Wide then
+			local widest
+			x, y, w, h, widest = wideRect(state, sizing, view, insets)
+			state.lanes = MoonLayout.columns(widest, V)
+		else
+			x, y, w, h = compactRect(player, state, insets, s)
+			state.lanes = MoonLayout.columns(w, V)
+			if state.shown ~= nil then
+				shapeBox(tabBoxes[state.shown], sizing, true, 0, h - chrome)
+			end
+		end
+		state.panelW, state.bodyH = w, math.max(0, h - chrome)
+		frame.Position = UDim2.fromOffset(x - insets.left, y - insets.top)
+		scale.Scale = state.p
+		sizeTo(w, h, still, mode, view)
+		body.Size = UDim2.new(1, 0, 0, state.bodyH)
+		body.ScrollBarThickness = if boxSize(state).Y > state.bodyH then look.ringWidth else 0
+		return true
+	end
+
+	function p.paintGlass(transparency: number)
+		frame.BackgroundTransparency = transparency
 	end
 
 	return p

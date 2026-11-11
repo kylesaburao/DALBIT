@@ -10,8 +10,11 @@
 --   MoonNames.Config.<c>   -- the Configurations under ReplicatedStorage.DalbitPlayer the servers publish and MoonHud
 --                          -- reads (PlayerNames.Config): Moon (Kit.MoonPanel), Events (Kit.Events)
 --   MoonNames.Roblox.<n>   -- Roblox's own child names MoonHud waits for (the player's PlayerGui; PlayerNames.Roblox)
---   MoonNames.Gui.<n>      -- the names the panel gives its own instances: the ScreenGui, the panel, its body and
---                          -- the toast (the disc is named by its EdgeButtons name, Kit.MoonPanel.EdgeSelf)
+--   MoonNames.Gui.<n>      -- the names the panel gives its own instances: the ScreenGui and its whole-screen probe,
+--                          -- each one's Area frame, the panel, its header's frames, its body and the toast (the
+--                          -- disc is named by its EdgeButtons name, Kit.MoonPanel.EdgeSelf)
+--   MoonNames.Action.<a>   -- the ContextActionService actions MoonInput binds while the panel is open: MoonTabs (LB
+--                          -- and RB), MoonClose (B)
 --   MoonNames.Tab.<t>      -- the panel's tabs (Kit.Profile.Client.Tabs, whose order Kit.MoonPanel.Tabs carries):
 --                          -- MoonHud's renderer for each
 --   MoonNames.Module.<m>   -- the modules beside MoonHud it requires (its own and the shared ones), each waited for
@@ -34,9 +37,20 @@ MoonNames.Roblox = table.freeze({
 
 MoonNames.Gui = table.freeze({
 	DalbitMoon = "DalbitMoon",
+	DalbitMoonScreen = "DalbitMoonScreen",
+	Area = "Area",
 	Panel = "Panel",
+	Header = "Header",
+	HeaderLeft = "HeaderLeft",
+	HeaderWords = "HeaderWords",
+	SavingOff = "SavingOff",
 	Body = "Body",
 	Toast = "Toast",
+})
+
+MoonNames.Action = table.freeze({
+	MoonTabs = "MoonTabs",
+	MoonClose = "MoonClose",
 })
 
 MoonNames.Tab = table.freeze({
@@ -93,6 +107,11 @@ MoonNames.Module = table.freeze({
 	MoonParts = MODULE.MoonParts,
 	MoonCard = MODULE.MoonCard,
 	MoonScroller = MODULE.MoonScroller,
+	GlassDaylight = MODULE.GlassDaylight,
+	MoonGlass = MODULE.MoonGlass,
+	MoonInput = MODULE.MoonInput,
+	TopStackRules = MODULE.TopStackRules,
+	TopStack = MODULE.TopStack,
 })
 
 return table.freeze(MoonNames)

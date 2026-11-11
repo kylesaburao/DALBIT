@@ -8,7 +8,7 @@
 --   MoonRules.header(view, T)              -- the header's row: { label (ButtonText, "MOON"), figure (the balance as
 --                                          -- MoonRules.number gives it, drawn at TitleTextSize) or unavailable
 --                                          -- (Unavailable in its place without a view), warn (State isn't saving:
---                                          -- the warn icon) }
+--                                          -- the warn icon) and savingOff (SavingOff, its words beside the icon) }
 --   MoonRules.state(raw)                   -- the one decoding of State's JSON (after JSONDecode; the profile server's
 --                                          -- shape: balance, owned [{ id, from? }], equipped [{ slot, id }], album
 --                                          -- [{ star, at }], statRows [{ group, name, value }], saving, welcome,
@@ -180,17 +180,18 @@ function MoonRules.robux(price: number, T: Words): string
 	return string.format(T.RobuxFormat, MoonRules.number(price, T.Thousands))
 end
 
-export type Header = { label: string, figure: string?, unavailable: string?, warn: boolean }
+export type Header = { label: string, figure: string?, unavailable: string?, warn: boolean, savingOff: string? }
 
 function MoonRules.header(view: View?, T: Words): Header
 	if view == nil then
-		return { label = T.ButtonText, figure = nil, unavailable = T.Unavailable, warn = false }
+		return { label = T.ButtonText, figure = nil, unavailable = T.Unavailable, warn = false, savingOff = nil }
 	end
 	return {
 		label = T.ButtonText,
 		figure = MoonRules.number(view.balance, T.Thousands),
 		unavailable = nil,
 		warn = not view.saving,
+		savingOff = if view.saving then nil else T.SavingOff,
 	}
 end
 

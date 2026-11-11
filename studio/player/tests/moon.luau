@@ -93,6 +93,7 @@ end
 
 -- the tests' own words and sizes (Kit.MoonPanel's shape)
 local W = {
+	SavingOff = "SO",
 	PriceFormat = "M%s", RobuxActionFormat = "%s+%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
 	DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
 	Group_Table = "TABLE", Group_Work = "WORK", Group_Night = "NIGHT",
@@ -672,6 +673,9 @@ test("header: MOON and the balance's figure, the warn mark while not saving; PRO
 	eq(none.figure, nil, "no figure without a view")
 	eq(none.unavailable, "NA", "PROFILE UNAVAILABLE in its place")
 	eq(none.warn, false, "no warn mark without a view")
+	eq(none.savingOff, nil, "no SAVING OFF without a view")
+	eq(h.savingOff, nil, "saving: no SAVING OFF")
+	eq(MoonRules.header(assert(MoonRules.state({ saving = false })), W).savingOff, "SO", "not saving: SAVING OFF")
 end)
 
 test("track: labels in order, the shown tab selected, EVENTS alone enabled before a State", function()
@@ -816,6 +820,7 @@ test("names: MoonNames' tables, MoonRules' name tables and Kit.Profile.Actions f
 	names(MoonNames.Gui, "Gui")
 	names(MoonNames.Tab, "Tab")
 	names(MoonNames.Module, "Module")
+	names(MoonNames.Action, "Action")
 	names(MoonRules.Motion, "Motion")
 	names(MoonRules.Act, "Act")
 	names(MoonRules.Look, "Look")
@@ -868,7 +873,9 @@ end)
 
 test("Kit: the words are upper-case English, no middle dot, every tab and stat has its words", function()
 	for name, value in M do
-		if type(value) == "string" and not string.match(name, "Attribute$") and name ~= "Tabs" and name ~= "EdgeSelf"
+		-- a name ending Key is an Enum.KeyCode name (the gamepad's keys), not words
+		if type(value) == "string" and not string.match(name, "Attribute$") and not string.match(name, "Key$")
+			and name ~= "Tabs" and name ~= "EdgeSelf"
 			and name ~= "EventsTab" and name ~= "ShopTab" and name ~= "EmotePage"
 			and name ~= "YesNoStats" and name ~= "DateFormat" and name ~= "HeldCard"
 			and name ~= "ShopPromptTag"
