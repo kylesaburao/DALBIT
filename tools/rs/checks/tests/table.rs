@@ -35,14 +35,14 @@ except tool.other.check a.b c.d # an exception needs no tier line
 fn parses_tiers_and_sources() {
     let table = TierTable::parse(TABLE).unwrap();
     assert_eq!(
-        table.tier_of(&id("tool.deck.clear_of_fills")),
+        table.tier_of(&id("tool.deck.clear_of_fills")).unwrap(),
         TierOf {
             tier: Tier::Blocking,
             source: TierSource::Table { line: 3 }
         }
     );
     assert_eq!(
-        table.tier_of(&id("tool.deck.gap")),
+        table.tier_of(&id("tool.deck.gap")).unwrap(),
         TierOf {
             tier: Tier::Warning,
             source: TierSource::Table { line: 4 }
@@ -62,14 +62,14 @@ fn parses_tiers_and_sources() {
 fn unlisted_check_is_blocking_by_default() {
     let table = TierTable::parse(TABLE).unwrap();
     assert_eq!(
-        table.tier_of(&id("tool.new.check")),
+        table.tier_of(&id("tool.new.check")).unwrap(),
         TierOf {
             tier: Tier::Blocking,
             source: TierSource::Default
         }
     );
     assert_eq!(
-        TierTable::parse("").unwrap().tier_of(&id("tool.x")),
+        TierTable::parse("").unwrap().tier_of(&id("tool.x")).unwrap(),
         TierOf {
             tier: checks::DEFAULT_TIER,
             source: TierSource::Default
@@ -148,7 +148,7 @@ fn error_text_names_the_line() {
     let err = TierTable::parse("tool.a blocking\ntool.a warning\n").unwrap_err();
     assert_eq!(
         err.to_string(),
-        "tier table line 2: the check's tier is already on line 1"
+        "tier table line 2: the check is already listed on line 1"
     );
 }
 
@@ -159,9 +159,60 @@ fn load_reads_a_file_and_names_a_missing_one() {
     let path = dir.join("tiers.txt");
     std::fs::write(&path, TABLE).unwrap();
     assert_eq!(
-        TierTable::load(&path).unwrap().tier_of(&id("tool.deck.gap")).tier,
+        TierTable::load(&path)
+            .unwrap()
+            .tier_of(&id("tool.deck.gap"))
+            .unwrap()
+            .tier,
         Tier::Warning
     );
     let missing = dir.join("missing.txt");
     assert!(matches!(TierTable::load(&missing), Err(Error::Read { path, .. }) if path == missing));
+}
+
+#[test]
+fn retired_checks_have_no_tier() {
+    let text = "tool.a-b blocking\ntool.old.check retired  # always passed\n";
+    let table = TierTable::parse(text).unwrap();
+    let old = id("tool.old.check");
+    assert_eq!(table.retired_line(&old), Some(2));
+    assert_eq!(table.retired_line(&id("tool.a-b")), None);
+    assert!(matches!(table.tier_of(&old), Err(Error::Retired { check, line: 2 }) if check == old));
+    let retired: Vec<String> = table.retired().map(ToString::to_string).collect();
+    assert_eq!(retired, vec!["tool.old.check"]);
+    let listed: Vec<String> = table.checks().map(|(c, _)| c.to_string()).collect();
+    assert_eq!(listed, vec!["tool.a-b"]);
+    assert_eq!(
+        table.tier_of(&old).unwrap_err().to_string(),
+        "check tool.old.check is retired on tier table line 2 and is never reported"
+    );
+}
+
+#[test]
+fn a_check_is_listed_once_whether_tiered_or_retired() {
+    assert_eq!(
+        error_of("tool.a retired\ntool.a warning\n"),
+        (2, TableProblem::DuplicateCheck { first: 1 })
+    );
+    assert_eq!(
+        error_of("tool.a blocking\n\ntool.a retired\n"),
+        (3, TableProblem::DuplicateCheck { first: 1 })
+    );
+    assert_eq!(
+        error_of("tool.a retired\ntool.a retired\n"),
+        (2, TableProblem::DuplicateCheck { first: 1 })
+    );
+    assert_eq!(
+        error_of("tool.a Retired\n"),
+        (1, TableProblem::UnknownTier("Retired".to_string()))
+    );
+}
+
+#[test]
+fn a_retired_check_has_no_exceptions() {
+    // The exception names its own line, whether it comes before or after the retired line.
+    let after = "tool.a retired\nexcept tool.b x.1 y.2 # fine\nexcept tool.a x.1 y.2 # dead\n";
+    assert_eq!(error_of(after), (3, TableProblem::ExceptsRetired { retired: 1 }));
+    let before = "except tool.a x.1 y.2 # dead\nexcept tool.a x.3 y.4 # dead too\ntool.a retired\n";
+    assert_eq!(error_of(before), (1, TableProblem::ExceptsRetired { retired: 3 }));
 }

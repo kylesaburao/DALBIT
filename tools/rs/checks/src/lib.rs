@@ -4,10 +4,11 @@
 //! - [`CheckId`] names a check (`tool.section.part.clear_of_fills`), [`ElementId`] the element it looked at; both are
 //!   validated.
 //! - [`TierTable`] reads a generator's checked-in table ([`table`] gives the format): each check's [`Tier`],
-//!   [`Tier::Blocking`] or [`Tier::Warning`], and accepted exceptions as named element pairs. A check the table
-//!   doesn't list is blocking until the user's check review assigns it; [`TierTable::tier_of`] says which.
+//!   [`Tier::Blocking`] or [`Tier::Warning`], the checks it retires, and accepted exceptions as named element pairs.
+//!   A check the table doesn't list is blocking until the user's check review assigns it; [`TierTable::tier_of`] says
+//!   which. A retired check is never reported: [`Report::add`] refuses it ([`Error::Retired`]).
 //! - [`Outcome`] is one result: check, element (and the partner element of a check between two), passed, message.
-//! - [`Report`] collects outcomes and `INFO`/`GATED` notes and writes the run's lines. [`Report::exit_code`] is 1 only
+//! - [`Report`] collects outcomes (deciding each one's [`Verdict`] as it is added) and `INFO`/`GATED` notes and writes the run's lines. [`Report::exit_code`] is 1 only
 //!   when a blocking check failed.
 //!
 //! # The lines
@@ -60,5 +61,5 @@ pub use report::{
     Counts, EXCEPTED_WORD, FAIL_EXIT, FAIL_WORD, GATED_WORD, INFO_WORD, PASS_EXIT, PASS_WORD, RESERVED_WORDS, Report,
     SUMMARY_FAILURES, SUMMARY_PASSED, SUMMARY_WARNINGS, SUMMARY_WORD, Verdict, WARN_WORD,
 };
-pub use table::TierTable;
+pub use table::{RETIRED_WORD, TierTable};
 pub use tier::{BLOCKING_WORD, DEFAULT_TIER, Tier, TierOf, TierSource, WARNING_WORD};
