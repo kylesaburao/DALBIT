@@ -54,9 +54,10 @@ Each check names the failure it catches:
 - no part add() builds lies inside the street door's opening through the collar or inside the terrace door's opening
   RECESS deep behind the face (a collar or skin that walls a door);
 - base_spec reads no exporter and spec is base_spec plus the shoes' cuts (the spec -> exporters -> joints -> spec
-  cycle); the face section halfway up the pilasters holds each pilaster (a pilaster missing from the proud list).
-Run from the repo root:
-    python3 studio/context/tests/seoul_tower_gust_test.py
+  cycle); the face section halfway up the pilasters holds each pilaster (a pilaster missing from the proud list);
+- base_spec's zones are the skin's screens (two values); columns 005 and 006 rise in the joint passage, which clears
+  the deck, each CLEAR_PRIMARY off its sides and the other below DOOR_H (a column walled in, or narrowing a route).
+Run from the repo root: python3 studio/context/tests/seoul_tower_gust_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
 import functools
@@ -81,7 +82,11 @@ import seoul_towerkit_junction as KJ  # noqa: E402
 import seoul_towerkit_lattice as KL  # noqa: E402
 import seoul_towerkit_skin as KSK  # noqa: E402
 import seoul_towerkit_values as KV  # noqa: E402
+import seoul_production as SPD  # noqa: E402
+import seoul_towerkit_prism as KPR  # noqa: E402
 import seoul_towers_kit as KT  # noqa: E402
+import seoul_towers_layout as LY  # noqa: E402
+import seoul_towers_roof_seat as SEAT  # noqa: E402
 import seoul_towers_rows as TR  # noqa: E402
 import seoul_towers_loft as TL  # noqa: E402
 import seoul_towers_sky_floor as SF  # noqa: E402
@@ -661,6 +666,75 @@ def check_base_spec(ctx):
           "spec is base_spec plus the shoes' cuts (%d own, %d in all)" % (len(base.cuts), len(full.cuts)))
 
 
+def check_zones(ctx):
+    """base_spec carries zones(): the junction storey, keeping every KEEP_EVERY-th pier; the skin's screens are those
+    zones with their heights and keep_every (catches the face query and the skin reading two values)."""
+    base = G.base_spec(ctx)
+    zones = G.zones()
+    check(base.zones == zones and [(z.z0, z.z1, z.keep_every) for z in zones] == [G.SPEC.junction + (G.KEEP_EVERY,)],
+          "base_spec's zones are zones(), the junction storey keeping one pier in %d (%r)" % (G.KEEP_EVERY, zones))
+    screens = G.screens(base)
+    check([(s.z0, s.z1, s.keep_every) for s in screens] == [(z.z0, z.z1, z.keep_every) for z in base.zones]
+          and all((s.pattern, s.role) == (G.JUNCTION_PATTERN, G.JUNCTION_ROLE) for s in screens),
+          "the skin's screens are the spec's zones in GUST's pattern and role (%r)" % (screens,))
+
+
+def _segment_gap(p, a, b):
+    """p's distance to the segment a b."""
+    ab = (b[0] - a[0], b[1] - a[1])
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2)))
+    return math.dist(p, (a[0] + ab[0] * t, a[1] + ab[1] * t))
+
+
+def _outline_gap(p, q):
+    """The least distance between two outlines that don't overlap: corner to edge, both ways."""
+    def to_edges(points, outline):
+        n = len(outline)
+        return min(_segment_gap(c, outline[k], outline[(k + 1) % n]) for c in points for k in range(n))
+
+    return min(to_edges(p, q), to_edges(q, p))
+
+
+def _walk_envelopes(ctx, form, passage):
+    """Each housed column's envelopes standing below DOOR_H over the passage's floor (the shaft and its foot), each
+    the part in front of its pilaster's face (G.in_front), by column id."""
+    columns = {c.id: c for c in G.housed_columns(ctx)}
+    out = {cid: [] for cid in columns}
+    for e in SPD.rig_envelopes(ctx):
+        cid = e[SEAT.ENV_ID]
+        z0, z1 = SEAT.box_z(e)
+        if cid in columns and z0 < passage.z0 + LY.DOOR_H and z1 > passage.z0:
+            face = form.faces(0)[G.pilaster_face(form, columns[cid])]
+            out[cid].append(G.in_front(face, tuple(SEAT.box_rect(e))))
+    return out
+
+
+def check_passage_columns(ctx, form):
+    """Rig columns 005 and 006 rise inside the joint passage, which reaches the collar's top and so clears the deck
+    round them; in plan each column (its shaft and foot below DOOR_H) leaves CLEAR_PRIMARY to the nearer side of the
+    passage, and the two columns stand CLEAR_PRIMARY apart (catches a column through a whole deck, or one narrowing
+    the passage under the towers' primary route)."""
+    passage = G.joint_opening(ctx, form)
+    quad = KPR.ccw((passage.face_a, passage.face_b, passage.shaft_b, passage.shaft_a))
+    for column in G.housed_columns(ctx):
+        envelope = G.in_front(form.faces(0)[G.pilaster_face(form, column)], column.envelope)
+        depth = min(_inside_convex(quad, p) for p in envelope)
+        check(depth > 0 and math.isclose(passage.z1, G.SPEC.collar_top, abs_tol=TV.SET),
+              "%s rises inside the joint passage (%.2f in), which clears the deck to the collar's top %g"
+              % (column.id, depth, passage.z1))
+    walks = _walk_envelopes(ctx, form, passage)
+    sides = ((passage.face_a, passage.shaft_a), (passage.face_b, passage.shaft_b))
+    for cid, envelopes in walks.items():
+        gap = min(min(_segment_gap(p, a, b) for env in envelopes for p in env) for a, b in sides)
+        check(len(envelopes) > 0 and gap >= LY.CLEAR_PRIMARY,
+              "%s (%d envelopes below DOOR_H %g) leaves %.2f to the passage's nearer side (CLEAR_PRIMARY %g)"
+              % (cid, len(envelopes), LY.DOOR_H, gap, LY.CLEAR_PRIMARY))
+    first, second = walks.values()
+    apart = min(_outline_gap(p, q) for p in first for q in second)
+    check(apart >= LY.CLEAR_PRIMARY, "the two columns stand %.2f apart in the passage (CLEAR_PRIMARY %g)"
+          % (apart, LY.CLEAR_PRIMARY))
+
+
 def check_pilaster_section(ctx, form):
     """The face query's section halfway up the lower pilaster holds each pilaster's footprint: its middle inside the
     stone and every corner within SET of it (catches a pilaster missing from spec's proud list, so the roof's edge
@@ -702,6 +776,8 @@ def main():
     check_doors_clear(ctx, form)
     check_base_spec(ctx)
     check_pilaster_section(ctx, form)
+    check_zones(ctx)
+    check_passage_columns(ctx, form)
     centre, bearing = G.placement(ctx)
     print("INFO GUST's bearing %.3f, centre (%.1f, %.1f), %.1f from the drum's centre"
           % (bearing, centre[0], centre[1], math.hypot(centre[0] - ctx.root.x, centre[1] - ctx.root.y)))
