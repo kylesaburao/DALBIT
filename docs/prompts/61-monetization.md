@@ -391,3 +391,19 @@ is on main.
     crowd reaction stays (NPC guests near the booth raise a glass, the HYPE cheer).
 68. The user: "Ensure this dj gameplay is consider multiplayer gameplay too. A player can't be DJ indefinitely, and there
     should be a voting mechanism to kick a DJ." Settled in round 14 below.
+
+## Answers, round 14: the player DJ in multiplayer (the user, 2026-11-11)
+
+69. **Turn length: "These options are too long, I was thinking of 2 or 3 songs then back to queue or the player if queue
+    is empty."** A turn is 2 or 3 songs; then the deck passes to the next in the DJ line, or stays with the same DJ when
+    the line is empty. (The exact count goes back to the user in the gameplay workflow, below.)
+70. **A DJ line at the booth** (rec). A JOIN DJ LINE prompt at the hall booth; everyone in the hall sees who is on the deck
+    and who is next; leaving the hall for more than a minute drops you from the line.
+71. **Vote kick: a majority of the hall** (rec). Anyone in the hall can start a SKIP DJ vote; it passes when more than
+    half the players in the hall vote yes within 30 seconds, with at least 3 yes votes. The DJ is clocked out with no
+    shift pay for that turn, the playing track finishes, the next in line takes over, and that player can't DJ for 15
+    minutes. One vote per DJ turn, none in the DJ's first 2 minutes. Staff can remove a DJ directly.
+72. **Back to back: yes** (rec). The DJ can invite a second player into the booth; each runs one deck on the shared mixer;
+    a good mix pays the JOB to both; the turn and the vote cover the pair.
+73. The user: "Use an opus agent to elaborate out the entire gameplay workflow first." The gameplay director has an Opus
+    agent write out the whole player DJ workflow; it comes back to the user in chat before any build.
