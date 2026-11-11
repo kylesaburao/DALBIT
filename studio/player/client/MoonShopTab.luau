@@ -18,6 +18,10 @@
 -- State: this module owns one MenuCard set per panel body (the ScrollingFrame holding tab box b; weak keys), made at
 -- the first render so each item's model template is built once; each render ends its cards' connections and pending
 -- pictures (cards.clear) before the cards are drawn anew.
+-- A premium item (Catalogue.Sale.Robux, Kit.Store.Items) is listed by its slot beside the MOON items with its Robux price
+-- chip ("R$ 49"); BUY sends BuyRobux (Item, id) and SEND BuyRobux (Item, id, user id); GIFT shows only with the GIFT PASS
+-- held (or STAFF) and the player's own gifting policy on (State's canGift). The VIP set (Catalogue.Sale.Vip) is not here:
+-- OWNED lists it for VIP holders.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonShopTab. Mirror of studio/player/client/MoonShopTab.luau in the
 -- project folder.
 local Players = game:GetService("Players")
@@ -27,6 +31,7 @@ local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
 local MoonLook = require("./MoonLook")
 local MoonRules = require("./MoonRules")
+local MoonStoreRules = require("./MoonStoreRules")
 
 type Draw = MoonLook.Draw
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
@@ -65,6 +70,8 @@ local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local ROLE, RING = HudText.Role, HudText.RingRole
 local ACT, REQUEST = MoonRules.Act, Kit.Profile.Actions
 local COLUMNS: number = Kit.Food.Menu.Card.ShopColumns
+local STORE = MoonStoreRules.shopStore(Kit.Store, Catalogue.Sale)
+local BOUGHT = Kit.Store.Kinds.Item -- what a premium item is, in a BuyRobux request
 
 -- a card set scrolling in `body`, its looks read from Kit.Display by name (D)
 local function newCards(body: ScrollingFrame, D: Display)
@@ -117,7 +124,11 @@ local function tapFor(a: MoonRules.Action, r: MoonRules.ShopItem, draw: Draw): (
 	local state, act = draw.state, a.act
 	if act == ACT.Buy then
 		return function()
-			draw.send(REQUEST.Buy, r.item)
+			if r.robux then
+				draw.send(REQUEST.BuyRobux, BOUGHT, r.item)
+			else
+				draw.send(REQUEST.Buy, r.item)
+			end
 		end
 	elseif act == ACT.Gift then
 		return function()
@@ -131,7 +142,11 @@ local function tapFor(a: MoonRules.Action, r: MoonRules.ShopItem, draw: Draw): (
 	elseif act == ACT.Send then
 		local target = a.target
 		return function()
-			draw.send(REQUEST.Gift, r.item, target)
+			if r.robux then
+				draw.send(REQUEST.BuyRobux, BOUGHT, r.item, target)
+			else
+				draw.send(REQUEST.Gift, r.item, target)
+			end
 			state.giftFor = nil
 			draw.render()
 		end
@@ -214,7 +229,7 @@ local function itemCard(cards: Cards, grid: Frame, cardBox: CardBox, order: numb
 	})
 	card.ring(if picked then RING.Lit elseif r.buy or r.gift then RING.Rest else RING.Disabled)
 	HudText.role(card.name, if picked then ROLE.Primary elseif r.gift then ROLE.Secondary else ROLE.Disabled)
-	look.label(card.footer, LEFT, ROLE.Secondary, MoonRules.price(r.price, V))
+	look.label(card.footer, LEFT, ROLE.Secondary, r.priceText)
 	if r.worn or r.owned then
 		look.label(card.footer, RIGHT, ROLE.Primary, if r.worn then V.Worn else V.Owned)
 	end
@@ -239,7 +254,7 @@ function MoonShopTab.render(b: Frame, draw: Draw)
 	local cardBox = cards.box(state.panelW - 2 * look.panelPad, COLUMNS, look.labelH)
 	local nextSection = look.sections(b)
 	local sec: Frame?, grid: Frame?, pickedSec: Frame?, pickedRow: MoonRules.ShopItem? = nil, nil, nil, nil
-	for i, row in MoonRules.shop(catalogue, view, V) do
+	for i, row in MoonRules.shop(catalogue, view, V, STORE) do
 		local heading = (row :: MoonRules.Heading).heading
 		if heading ~= nil then
 			local into = nextSection()

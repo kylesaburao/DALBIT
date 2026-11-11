@@ -41,9 +41,11 @@ MoonNames.Gui = table.freeze({
 
 MoonNames.Tab = table.freeze({
 	Shop = "Shop",
+	Store = "Store",
 	Owned = "Owned",
 	Album = "Album",
 	Stats = "Stats",
+	Goals = "Goals",
 	Events = "Events",
 })
 
@@ -69,6 +71,9 @@ MoonNames.Module = table.freeze({
 	MoonPanel = MODULE.MoonPanel,
 	MoonShopTab = MODULE.MoonShopTab,
 	MoonOwnedTab = MODULE.MoonOwnedTab,
+	MoonTabs = MODULE.MoonTabs,
+	MoonStoreRules = MODULE.MoonStoreRules,
+	MoonStoreTab = MODULE.MoonStoreTab,
 	MoonAlbumTab = MODULE.MoonAlbumTab,
 	MoonAlbumFace = MODULE.MoonAlbumFace,
 	MoonAlbumParts = MODULE.MoonAlbumParts,

@@ -64,7 +64,8 @@ test(
 			album = {},
 			passes = { Chef = true, Vip = true },
 		}
-		ProfileView.json(deps, v, true, false, false)
+		ProfileView.json(deps, v, true, false, false, true)
+		eq(captured.canGift, true, "canGift")
 		eq(table.concat(captured.passes, ","), "Vip,Chef", "passes in order")
 		eq(#captured.owned, 1, "owned")
 		eq(captured.owned[1].from, "Zed", "the ribbon")
