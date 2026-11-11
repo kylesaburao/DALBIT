@@ -14,6 +14,10 @@ queued (Subscriber.queue, at most QUEUE_MAX); a subscriber whose queue is full i
 the stream so the page reconnects and reads the whole state again. No socket is written under the lock.
 
 on_event callbacks run after each new event is applied (outside the lock), with the event.
+
+The snapshot (capture) holds the events read from the journals, which are exactly the lines before the journals'
+offsets; an event only a notify has brought is left out, so a restart keeps only what a fresh fold of the journals
+gives. A notified line the tail has not reached yet is read again after a restart, from the offset.
 """
 from __future__ import annotations
 
@@ -54,7 +58,8 @@ class Hub:
         self.health: dict = {}
         self.server = dict(server_info, notify_rejected=0)
         self.parts: dict = {}
-        self.dirty = False   # a change not yet in the snapshot
+        self.dirty = False   # a journal read not yet in the snapshot
+        self._journal_ids: dict = {}   # the ids read from journals, in reading order
         self.on_event: list = []
         self._subscribers: set = set()
 
@@ -87,21 +92,11 @@ class Hub:
                 self._subscribers.discard(sub)
 
     def _apply_locked(self, new_events: list) -> list:
-        applied, tasks, needs = [], [], False
-        for event in new_events:
-            change = self.fold.add(event)
-            if change is None:
-                continue
-            applied.append(event)
-            if change[0] == fold.CHANGED_NEEDS:
-                needs = True
-            elif change[1] not in tasks:
-                tasks.append(change[1])
+        applied, tasks, needs = self.fold.add_many(new_events)
         for name in tasks:
             self._broadcast(message(EVENT_TASK, {"task": name, "value": self.fold.tasks[name]}))
         if needs:
             self._broadcast(message(EVENT_PART, {"key": KEY_NEEDS, "value": self.fold.needs_user}))
-        self.dirty = self.dirty or bool(applied)
         return applied
 
     def _after(self, applied: list) -> None:
@@ -120,6 +115,7 @@ class Hub:
         """Applies a journal read and records the journal's health after it, together."""
         with self.lock:
             applied = self._apply_locked(chunk.events)
+            self._journal_ids.update(dict.fromkeys(e["id"] for e in chunk.events))
             if self.health.get(chunk.writer) != chunk.health:
                 self.health[chunk.writer] = chunk.health
                 self.dirty = True
@@ -144,15 +140,17 @@ class Hub:
     # Snapshot and subscribers
 
     def capture(self) -> tuple:
-        """(health copy, events) as of now, taken together, and clears dirty."""
+        """(health copy, the events read from journals) as of now, taken together, and clears dirty."""
         with self.lock:
             self.dirty = False
-            return dict(self.health), list(self.fold.events.values())
+            return dict(self.health), [self.fold.events[i] for i in self._journal_ids]
 
     def restore(self, health: dict, seen: list) -> None:
+        """Restores a snapshot's journal health and its events, which were read from journals."""
         with self.lock:
             self.health = dict(health)
             self._apply_locked(seen)
+            self._journal_ids.update(dict.fromkeys(e["id"] for e in seen))
             self.dirty = False
 
     def subscribe(self) -> tuple:

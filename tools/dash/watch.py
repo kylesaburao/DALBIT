@@ -36,11 +36,19 @@ class Watch:
         self.git = observe.GitView(root)
 
     def _landed(self, task: dict) -> bool:
+        """The task's branch (never main itself) holds work of its own since the task's start, and its head is on
+        main: its reflog shows a commit since the start, or, with no reflog, its head was committed since then."""
+        if task["branch"] == observe.MAIN_BRANCH:
+            return False
         head = self.git.branch_head(task["branch"])
         if head is None:
             return False
         sha, committed = head
-        return committed >= int(ev.epoch(task["started"])) and self.git.on_main(sha)
+        since = int(ev.epoch(task["started"]))
+        own = self.git.own_work_since(task["branch"], since)
+        if own is None:
+            own = committed >= since
+        return own and self.git.on_main(sha)
 
     def _pool(self) -> dict:
         try:

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The reconciler: a task whose process dies without a done shows lost within RECONCILE_TARGET_S, and a late done clears it;
-overdue; landed, not closed (a temp git repo as the main checkout); an unclaimed run from a live holder of a temp
-machine-lock slot, claimed once a task names its pid; the machine block (pool, hold) and main's commits.
+"""The reconciler: a task whose process dies without a done shows lost within RECONCILE_TARGET_S, and a late done
+clears it; overdue; landed, not closed (a temp git repo as the main checkout), never for a task on main or a branch
+only fast-forwarded to main; an unclaimed run from a live holder of a temp machine-lock slot, claimed once a task names
+its pid; the machine block (pool, hold) and main's commits.
 Run from the repo root: python3 tools/dash/tests/test_reconcile.py
 """
 from __future__ import annotations
@@ -112,8 +113,8 @@ class ServerReconcileTest(unittest.TestCase):
     def test_reconciled_states(self) -> None:
         self.git("init", "-q", "-b", "main")
         self.commit("base", when="2026-01-01T00:00:00")
-        self.git("branch", "feat")
-        self.git("branch", "fresh")
+        for branch in ("feat", "fresh", "follow"):
+            self.git("branch", branch)
         with open(os.path.join(self.root, dt.TEST_HOLD), "w") as f:
             json.dump(HOLD, f)
         sleeper = self.spawn("-c", "import time; time.sleep(120)")
@@ -125,6 +126,8 @@ class ServerReconcileTest(unittest.TestCase):
         self.post(dt.line("b4", 2, "late", "start", owner="b4", title="l", expect_s=1, t=dt.stamp(-30)))
         self.post(dt.line("b4", 3, "landing", "start", owner="b4", title="land", branch="feat"))
         self.post(dt.line("b4", 4, "fresh", "start", owner="b4", title="new", branch="fresh"))
+        self.post(dt.line("b4", 5, "follow", "start", owner="b4", title="ff only", branch="follow"))
+        self.post(dt.line("b4", 6, "director", "start", owner="main", title="on main", branch="main"))
         self.flags_within(lambda f: f.get("late") == [reconcile.FLAG_OVERDUE], watch.RECONCILE_S + MARGIN_S)
 
         # unclaimed: the slot holder until a task names its pid
@@ -137,7 +140,7 @@ class ServerReconcileTest(unittest.TestCase):
         self.assertEqual(state["machine"]["hold"]["regen"], "r1")
         self.assertIn("seoul_plan_check", state["machine"]["hold"]["line"])
         self.assertEqual([c["subject"] for c in state["main"]["commits"]], ["base"])
-        self.post(dt.line("b4", 5, "claim", "start", owner="b4", title="c", pid=holder.pid))
+        self.post(dt.line("b4", 7, "claim", "start", owner="b4", title="c", pid=holder.pid))
         self.server.wait_state(
             lambda s: holder.pid not in [r["pid"] for r in s["unclaimed"]["runs"]], watch.RECONCILE_S + MARGIN_S)
 
@@ -149,7 +152,7 @@ class ServerReconcileTest(unittest.TestCase):
         lost_after = time.monotonic() - died
         print(f"\nlost shown {lost_after:.1f}s after the process died (target {watch.RECONCILE_TARGET_S:.0f}s)")
         self.assertLess(lost_after, watch.RECONCILE_TARGET_S)
-        self.post(dt.line("b4", 6, "work", "done", result="fail"))
+        self.post(dt.line("b4", 8, "work", "done", result="fail"))
         self.flags_within(lambda f: "work" not in f, watch.RECONCILE_S + MARGIN_S)
 
         # landed, not closed: a commit of the branch's own lands on main; the fresh branch at main is not flagged
@@ -157,8 +160,14 @@ class ServerReconcileTest(unittest.TestCase):
         self.commit("feature")
         self.git("checkout", "-q", "main")
         self.git("merge", "-q", "--ff-only", "feat")
+        self.git("checkout", "-q", "follow")
+        self.git("merge", "-q", "--ff-only", "main")
+        self.git("checkout", "-q", "main")
         state = self.flags_within(lambda f: f.get("landing") == [reconcile.FLAG_LANDED], watch.RECONCILE_S + MARGIN_S)
-        self.assertNotIn("fresh", state["flags"])
+        time.sleep(watch.RECONCILE_S)  # one more pass sees follow's fast-forward too
+        state = self.server.state()
+        for name in ("fresh", "follow", "director"):
+            self.assertNotIn(name, state["flags"])
         self.assertEqual(state["main"]["commits"][0]["subject"], "feature")
 
     def test_held_slot_probe_leaves_free_slots_alone(self) -> None:

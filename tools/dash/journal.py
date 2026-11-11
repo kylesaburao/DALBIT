@@ -132,7 +132,7 @@ def write_snapshot(path: str, health: dict, seen: list) -> None:
     fd, temp = tempfile.mkstemp(dir=folder, prefix=SNAPSHOT_TEMP_PREFIX, suffix=SNAPSHOT_TEMP_SUFFIX)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(body, f, separators=(",", ":"))
+            f.write(json.dumps(body, separators=(",", ":")))
             f.flush()
             os.fsync(f.fileno())
         os.replace(temp, path)

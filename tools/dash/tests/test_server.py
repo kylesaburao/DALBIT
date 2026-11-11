@@ -95,6 +95,19 @@ class ServerTest(unittest.TestCase):
         finally:
             sse.close()
 
+    def test_notify_only_event_not_kept_across_restart(self) -> None:
+        dt.append(self.root, "b4", dt.line("b4", 1, "kept", "start", owner="b4", title="journal"))
+        first = self.start()
+        first.notify(dt.line("b4", 2, "ghost", "start", owner="b4", title="notify only"))
+        first.wait_state(lambda s: "ghost" in s["tasks"] and "kept" in s["tasks"], FOLD_WAIT_S)
+        time.sleep(server.SNAPSHOT_S * 2)
+        first.stop()
+        second = self.start()
+        state = second.wait_state(lambda s: "kept" in s["tasks"], FOLD_WAIT_S)
+        self.assertEqual(state["server"]["snapshot"], server.SNAPSHOT_LOADED)
+        self.assertNotIn("ghost", state["tasks"])
+        self.assertEqual(folded_part(state), dt.once(self.root))
+
     def test_bad_notify_rejected(self) -> None:
         s = self.start()
         self.assertEqual(s.notify(b"{\"id\":\"x\"}")[0], 400)
