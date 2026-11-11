@@ -4,8 +4,8 @@
 -- item), and the draw modules HotbarSlot (one slot) and HotbarModel (its turning model). Every value is
 -- Kit.Food.Tools.Hotbar's or Kit.Display's; every name Kit's, ToolNames' or a table below.
 --   The bar lists every Tool the player carries, in the Backpack or in hand: food and drink (Kit.Food.Tools.ToolAttr) and
--- gear (Kit.Food.Tools.GearAttribute, glowsticks among them), one slot each, a new one in the first free slot from the
--- left (HotbarRules.sync, on a deferred resync so a Tool moving between the Backpack and the hand keeps its slot).
+-- gear (Kit.Food.Tools.GearAttribute: glowsticks, and a role kit's work tools in the WORK tone), one slot each, a new
+-- one in the first free slot from the left (HotbarRules.sync, on a deferred resync so a Tool moving between the Backpack and the hand keeps its slot).
 -- Roblox's own backpack is off (StarterGui:SetCoreGuiEnabled(Backpack, false), again whenever photo mode ends, since
 -- photo mode puts back the core UI it found). The bar shows while anything is carried and not in photo mode
 -- (Kit.PhotoMode.Attribute on the LocalPlayer); its frame hides, so photo mode's own hold on the ScreenGui is untouched.
@@ -99,6 +99,7 @@ local ITEM_NAMES: HotbarItem.Names = table.freeze({
 	Empty = T.ToolAttr.Empty,
 	Gear = T.GearAttribute,
 	GearDance = T.GearDance,
+	GearWork = ToolNames.GEAR.Work,
 })
 local ICONS: HotbarItem.Icons =
 	table.freeze({ gear = HudIcons.Name.glow, vessel = HudIcons.Name.glass, food = HudIcons.Name.chopsticks })
@@ -201,6 +202,7 @@ local slotDeps: HotbarSlot.Deps = {
 	V = V,
 	inset = D.Unit,
 	led = HudLook.color(HudLook.Name.Led),
+	work = Kit.Food.Hand.GlowColor,
 	HudText = HudText,
 	HudIcons = HudIcons,
 	HudLook = HudLook,
