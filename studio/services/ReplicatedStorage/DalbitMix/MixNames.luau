@@ -1,0 +1,266 @@
+--!strict
+-- MixNames: every name the hall player DJ shares between its rules, server, audio, panel and HUD, defined once, in
+-- frozen tables (docs/detail-notes/61/dj-workflow.md sections 1, 3 and 4). Pure Luau, no Roblox API; requires nothing.
+--   MixNames.Deck        -- the two decks: A, B; Deck.Ids lists them in order
+--   MixNames.Control     -- a channel strip's controls: Low, Mid, High, Filter, Fader (each a knob 0..1)
+--   MixNames.Verb        -- every request the client sends: the transport (Load, Play, Pause, Cue, CueHold, CueRelease, Tempo,
+--                           Sync, NudgeDown, NudgeUp, NudgeRelease, Loop4, Loop8, LoopExit), the mixer (Channel, Crossfader,
+--                           Hype), and the line and the turn (Leave, Invite, Accept, Decline, JoinLine, LeaveLine, TakeDecks,
+--                           VoteStart, VoteYes, VoteNo)
+--   MixNames.Remote      -- the one RemoteEvent the client's requests go through: Request, under ReplicatedStorage.DalbitMix
+--   MixNames.Field       -- the keys of a request table: Verb, Deck, At (the press time), Track, Value, Control, Guest
+--   MixNames.State       -- the state's Configuration: Name (HallMix) and Parent (ReplicatedStorage)
+--   MixNames.Attr        -- the attribute keys of the published state: Deck (per-deck fields), Control (a channel's, the Control
+--                           names), Shared (Crossfader, CrossOwner), Separator, and Attr.key(deck, field) joins them
+--   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop)
+--   MixNames.Filter      -- what the filter knob does: Lowpass, Highpass, Flat
+--   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest
+--   MixNames.Rating      -- a blend's rating, only to its DJ: Clean, Smooth, Rough
+--   MixNames.SetWord     -- a turn's closing word: GreatSet, GoodSet, SetDone
+--   MixNames.LineState   -- a player's place in the DJ line: Waiting, CalledUp, OnDecks, Guest, HandingOver, Dropped
+--   MixNames.Words       -- the screen words, upper case, no middle dot; formats take %s and %d
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixNames. Tested by studio/services/ReplicatedStorage/DalbitMix/tests/mix_names.luau.
+
+export type DeckId = string -- "A" or "B": MixNames.Deck
+export type ControlName = string -- MixNames.Control
+export type VerbName =
+	"Load"
+	| "Play"
+	| "Pause"
+	| "Cue"
+	| "CueHold"
+	| "CueRelease"
+	| "Tempo"
+	| "Sync"
+	| "NudgeDown"
+	| "NudgeUp"
+	| "NudgeRelease"
+	| "Loop4"
+	| "Loop8"
+	| "LoopExit"
+	| "Channel"
+	| "Crossfader"
+	| "Hype"
+	| "Leave"
+	| "Invite"
+	| "Accept"
+	| "Decline"
+	| "JoinLine"
+	| "LeaveLine"
+	| "TakeDecks"
+	| "VoteStart"
+	| "VoteYes"
+	| "VoteNo"
+export type FilterMode = string -- MixNames.Filter
+export type RejectReason = string -- MixNames.Reject
+export type RatingName = "CLEAN" | "SMOOTH" | "ROUGH"
+export type SetWordName = "GREAT SET" | "GOOD SET" | "SET DONE"
+export type LineStateName = "Waiting" | "CalledUp" | "OnDecks" | "Guest" | "HandingOver" | "Dropped"
+
+local A, B = "A", "B"
+local deckIds: { string } = { A, B }
+local Deck = table.freeze({ A = A, B = B, Ids = table.freeze(deckIds) })
+
+local controlIds: { string } = { "Low", "Mid", "High", "Filter", "Fader" }
+local Control = table.freeze({
+	Low = "Low" :: "Low",
+	Mid = "Mid" :: "Mid",
+	High = "High" :: "High",
+	Filter = "Filter" :: "Filter",
+	Fader = "Fader" :: "Fader",
+	Ids = table.freeze(controlIds),
+})
+
+local Verb = table.freeze({
+	Load = "Load" :: "Load",
+	Play = "Play" :: "Play",
+	Pause = "Pause" :: "Pause",
+	Cue = "Cue" :: "Cue",
+	CueHold = "CueHold" :: "CueHold",
+	CueRelease = "CueRelease" :: "CueRelease",
+	Tempo = "Tempo" :: "Tempo",
+	Sync = "Sync" :: "Sync",
+	NudgeDown = "NudgeDown" :: "NudgeDown",
+	NudgeUp = "NudgeUp" :: "NudgeUp",
+	NudgeRelease = "NudgeRelease" :: "NudgeRelease",
+	Loop4 = "Loop4" :: "Loop4",
+	Loop8 = "Loop8" :: "Loop8",
+	LoopExit = "LoopExit" :: "LoopExit",
+	Channel = "Channel" :: "Channel",
+	Crossfader = "Crossfader" :: "Crossfader",
+	Hype = "Hype" :: "Hype",
+	Leave = "Leave" :: "Leave",
+	Invite = "Invite" :: "Invite",
+	Accept = "Accept" :: "Accept",
+	Decline = "Decline" :: "Decline",
+	JoinLine = "JoinLine" :: "JoinLine",
+	LeaveLine = "LeaveLine" :: "LeaveLine",
+	TakeDecks = "TakeDecks" :: "TakeDecks",
+	VoteStart = "VoteStart" :: "VoteStart",
+	VoteYes = "VoteYes" :: "VoteYes",
+	VoteNo = "VoteNo" :: "VoteNo",
+})
+
+local Field = table.freeze({
+	Verb = "verb",
+	Deck = "deck",
+	At = "at",
+	Track = "track",
+	Value = "value",
+	Control = "control",
+	Guest = "guest",
+})
+local Remote = table.freeze({ Request = "MixRequest" })
+local State = table.freeze({ Name = "HallMix", Parent = "ReplicatedStorage" })
+
+local DeckAttr = table.freeze({
+	Track = "Track",
+	Anchor = "Anchor",
+	Pos = "Pos",
+	Playing = "Playing",
+	Preview = "Preview",
+	Tempo = "Tempo",
+	Nudge = "Nudge",
+	Cue = "Cue",
+	LoopStart = "LoopStart",
+	LoopLength = "LoopLength",
+	Owner = "Owner",
+})
+local SEPARATOR = "_"
+local Attr = table.freeze({
+	Deck = DeckAttr,
+	Control = Control,
+	Shared = table.freeze({ Crossfader = "Crossfader", CrossOwner = "CrossOwner" }),
+	Separator = SEPARATOR,
+	-- the attribute key of one deck's field or control, for example key("A", "Low")
+	key = function(deck: string, field: string): string
+		return deck .. SEPARATOR .. field
+	end,
+})
+
+local Encoding = table.freeze({ NoTrack = "", NoLoop = 0 })
+
+local Filter = table.freeze({
+	Lowpass = "Lowpass",
+	Highpass = "Highpass",
+	Flat = "Flat",
+})
+
+local Reject = table.freeze({
+	Shape = "shape",
+	Verb = "verb",
+	Deck = "deck",
+	Control = "control",
+	Value = "value",
+	Track = "track",
+	Guest = "guest",
+})
+
+local Rating = table.freeze({
+	Clean = "CLEAN" :: "CLEAN",
+	Smooth = "SMOOTH" :: "SMOOTH",
+	Rough = "ROUGH" :: "ROUGH",
+})
+
+local SetWord = table.freeze({
+	GreatSet = "GREAT SET" :: "GREAT SET",
+	GoodSet = "GOOD SET" :: "GOOD SET",
+	SetDone = "SET DONE" :: "SET DONE",
+})
+
+local LineState = table.freeze({
+	Waiting = "Waiting" :: "Waiting",
+	CalledUp = "CalledUp" :: "CalledUp",
+	OnDecks = "OnDecks" :: "OnDecks",
+	Guest = "Guest" :: "Guest",
+	HandingOver = "HandingOver" :: "HandingOver",
+	Dropped = "Dropped" :: "Dropped",
+})
+
+-- Screen words: upper case, one row, no middle dot. A word with %s or %d is a format (string.format).
+local Words = table.freeze({
+	-- the booth and the line
+	JoinLine = "JOIN DJ LINE",
+	LeaveLine = "LEAVE DJ LINE",
+	TakeDecks = "TAKE THE DECKS",
+	CalledUp = "YOU'RE UP, TAKE THE DECKS",
+	YourPlace = "YOU ARE %s", -- the place as an ordinal: 3RD
+	LeftLine = "LEFT THE DJ LINE",
+	Unlock = "UNLOCK",
+	LeaveDecks = "LEAVE DECKS",
+	NextDj = "NEXT DJ",
+	-- a deck
+	DeckA = "DECK A",
+	DeckB = "DECK B",
+	Mixer = "MIXER",
+	Load = "LOAD",
+	LoadAgain = "LOAD AGAIN TO REPLACE",
+	Play = "PLAY",
+	Pause = "PAUSE",
+	Cue = "CUE",
+	Sync = "SYNC",
+	NudgeDown = "NUDGE -",
+	NudgeUp = "NUDGE +",
+	TempoDown = "TEMPO -",
+	TempoUp = "TEMPO +",
+	Loop4 = "LOOP 4",
+	Loop8 = "LOOP 8",
+	Reach = "REACH",
+	Played = "PLAYED",
+	Party = "PARTY",
+	-- the mixer
+	Low = "LOW",
+	Mid = "MID",
+	High = "HIGH",
+	Filter = "FILTER",
+	Fader = "FADER",
+	Crossfader = "CROSSFADER",
+	Headphone = "HEADPHONE",
+	HeadphoneLevel = "HEADPHONE LEVEL",
+	Hype = "HYPE",
+	-- the ratings and the set
+	Clean = "CLEAN",
+	Smooth = "SMOOTH",
+	Rough = "ROUGH",
+	GreatSet = "GREAT SET",
+	GoodSet = "GOOD SET",
+	SetDone = "SET DONE",
+	RejoinLine = "REJOIN LINE",
+	-- the hall's strip and the vote
+	OnTheDecks = "ON THE DECKS %s",
+	NextInLine = "NEXT %s +%d",
+	SkipDj = "SKIP DJ",
+	SkipVote = "SKIP DJ? YES NO",
+	Clock = "%d:%02d",
+	Yes = "YES",
+	No = "NO",
+	VoteTally = "YES %d OF %d NEEDED",
+	DjSkipped = "DJ SKIPPED",
+	VoteFailed = "VOTE FAILED",
+	RemoveDj = "REMOVE DJ",
+	RemoveAndBar = "REMOVE AND BAR",
+	-- back to back
+	InviteB2b = "INVITE B2B",
+	B2bWith = "B2B WITH %s",
+	Accept = "ACCEPT",
+	Decline = "DECLINE",
+})
+
+local MixNames = table.freeze({
+	Deck = Deck,
+	Control = Control,
+	Verb = Verb,
+	Field = Field,
+	Remote = Remote,
+	State = State,
+	Attr = Attr,
+	Encoding = Encoding,
+	Filter = Filter,
+	Reject = Reject,
+	Rating = Rating,
+	SetWord = SetWord,
+	LineState = LineState,
+	Words = Words,
+})
+
+return MixNames

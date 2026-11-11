@@ -1,0 +1,249 @@
+--!strict
+-- DeckMath: the arithmetic of two decks and a mixer, pure (values passed in, no Roblox API); requires MixConfig, MixNames
+-- and MixState (types). Every number is MixConfig's. The server, the judge, the client's audio and its panel all call it, so
+-- they agree on where a deck is and what the knobs do.
+--   speed(deck)                           -- 1 + tempo + nudge x Nudge.Bend
+--   position(deck, t, duration?)          -- anchor + (t - anchor) x speed while playing, wrapped inside a loop, held at duration
+--   reanchor(deck, t, change)             -- (new deck, nil), or (the deck unchanged, a refusal reason): re-anchors at t. A Change is
+--                                            { verb = Load, track } | Play | Pause | Cue | CueHold | CueRelease | Tempo, Sync
+--                                            ({ value = the tempo fraction }, clamped to Tempo.Range; Sync takes DeckMath.sync's)
+--                                            | NudgeDown | NudgeUp | NudgeRelease | Loop4, Loop8 ({ beats = the track's beat
+--                                            times }) | LoopExit
+--   acceptPress(at, now)                  -- the press time the server uses: at when 0 to Press.WindowSeconds old, else now
+--   nudgeEndsAt(deck)                     -- when a held nudge is released at the latest, or nil
+--   effectiveBpm(baseBpm, tempo, nudge)   -- baseBpm x (1 + tempo + nudge)
+--   sync(thisBpm, otherEffBpm, range)     -- the tempo fraction that matches the other deck at x1, x0.5 or x2 (first inside range), or nil
+--   stepTempo(tempo, direction, size)     -- one fader step up (1) or down (-1) of Tempo.Step or FineStep, on the step grid, clamped
+--   keyLockPitch(speed)                   -- 1 / speed: the pitch shifter's setting that keeps the key
+--   nearestBeat(beats, seconds)           -- (index, time) of the beat nearest seconds, or nil when there are none
+--   crossfaderGains(x)                    -- (gain A, gain B), equal power: cos and sin of x x pi/2
+--   filter(knob)                          -- { mode = MixNames.Filter.*, cutoffHz? }: low-pass left of centre, high-pass right, Flat in the dead zone
+--   eqDb(knob), eqGain(knob)              -- the EQ knob as dB (MinDb..MaxDb, 0 dB at CentreKnob), and as a linear gain (0 at the kill)
+-- Tested by studio/services/ReplicatedStorage/DalbitMix/tests/deck_math.luau.
+local MixConfig = require("./MixConfig")
+local MixNames = require("./MixNames")
+local MixState = require("./MixState")
+
+local Verb, Filter = MixNames.Verb, MixNames.Filter
+
+type DeckState = MixState.DeckState
+export type Change = { verb: MixNames.VerbName, value: number?, track: string?, beats: { number }? }
+export type FilterSetting = { mode: MixNames.FilterMode, cutoffHz: number? }
+
+local DeckMath = {}
+
+local DB_PER_BEL = 20 -- amplitude ratio from dB
+
+function DeckMath.speed(deck: DeckState): number
+	return 1 + deck.tempo + deck.nudge * MixConfig.Nudge.Bend
+end
+
+function DeckMath.position(deck: DeckState, t: number, duration: number?): number
+	if not deck.playing then
+		return deck.pos
+	end
+	local p = deck.pos + (t - deck.anchor) * DeckMath.speed(deck)
+	local loop = deck.loop
+	if loop ~= nil and loop.length > 0 and p >= loop.start + loop.length then
+		p = loop.start + (p - loop.start) % loop.length
+	end
+	if duration ~= nil and p > duration then
+		p = duration
+	end
+	return math.max(p, 0)
+end
+
+function DeckMath.acceptPress(at: number, now: number): number
+	local age = now - at
+	if age >= 0 and age <= MixConfig.Press.WindowSeconds then
+		return at
+	end
+	return now
+end
+
+function DeckMath.nudgeEndsAt(deck: DeckState): number?
+	if deck.nudge == 0 then
+		return nil
+	end
+	return deck.anchor + MixConfig.Nudge.MaxSeconds
+end
+
+function DeckMath.effectiveBpm(baseBpm: number, tempo: number, nudge: number): number
+	return baseBpm * (1 + tempo + nudge)
+end
+
+function DeckMath.sync(thisBpm: number, otherEffBpm: number, range: number): number?
+	if thisBpm <= 0 or otherEffBpm <= 0 then
+		return nil
+	end
+	for _, multiplier in MixConfig.Sync.Multipliers do
+		local tempo = otherEffBpm * multiplier / thisBpm - 1
+		if math.abs(tempo) <= range then
+			return tempo
+		end
+	end
+	return nil
+end
+
+local function clampTempo(tempo: number): number
+	local range = MixConfig.Tempo.Range
+	return math.clamp(tempo, -range, range)
+end
+
+function DeckMath.stepTempo(tempo: number, direction: number, size: number): number
+	local steps = math.round(tempo / size) + (if direction >= 0 then 1 else -1)
+	return clampTempo(steps * size)
+end
+
+function DeckMath.keyLockPitch(speed: number): number
+	return 1 / speed
+end
+
+function DeckMath.nearestBeat(beats: { number }, seconds: number): (number?, number?)
+	local count = #beats
+	if count == 0 then
+		return nil, nil
+	end
+	local lo, hi = 1, count
+	while lo < hi do
+		local mid = (lo + hi) // 2
+		if beats[mid] < seconds then
+			lo = mid + 1
+		else
+			hi = mid
+		end
+	end
+	if lo > 1 and seconds - beats[lo - 1] <= beats[lo] - seconds then
+		lo -= 1
+	end
+	return lo, beats[lo]
+end
+
+function DeckMath.crossfaderGains(x: number): (number, number)
+	local angle = math.clamp(x, 0, 1) * math.pi / 2
+	return math.cos(angle), math.sin(angle)
+end
+
+local function logSweep(fromHz: number, toHz: number, share: number): number
+	return fromHz * (toHz / fromHz) ^ share
+end
+
+function DeckMath.filter(knob: number): FilterSetting
+	local centre, dead = MixConfig.Defaults.Knob, MixConfig.Filter.DeadZone
+	local offset = knob - centre
+	if math.abs(offset) <= dead then
+		return { mode = Filter.Flat, cutoffHz = nil }
+	end
+	local travel = centre - dead
+	local share = math.clamp((math.abs(offset) - dead) / travel, 0, 1)
+	local sweep = if offset < 0 then MixConfig.Filter.Lowpass else MixConfig.Filter.Highpass
+	local mode: MixNames.FilterMode = if offset < 0 then Filter.Lowpass else Filter.Highpass
+	return { mode = mode, cutoffHz = logSweep(sweep.OpenHz, sweep.ClosedHz, share) }
+end
+
+function DeckMath.eqDb(knob: number): number
+	local eq = MixConfig.Eq
+	local k = math.clamp(knob, 0, 1)
+	if k >= eq.CentreKnob then
+		return eq.MaxDb * (k - eq.CentreKnob) / (1 - eq.CentreKnob)
+	end
+	return eq.MinDb * (1 - k / eq.CentreKnob) ^ eq.CutExponent
+end
+
+function DeckMath.eqGain(knob: number): number
+	local db = DeckMath.eqDb(knob)
+	if db <= MixConfig.Eq.MinDb then
+		return 0
+	end
+	return 10 ^ (db / DB_PER_BEL)
+end
+
+-- A copy of the deck anchored at t on `pos`, with the given fields changed (and its loop dropped when dropLoop).
+local function moved(deck: DeckState, t: number, pos: number, patch: { [string]: any }, dropLoop: boolean?): DeckState
+	local out: { [string]: any } = table.clone(deck :: any)
+	out.anchor, out.pos = t, pos
+	if dropLoop == true then
+		out.loop = nil
+	end
+	for k, v in patch do
+		out[k] = v
+	end
+	return out :: any
+end
+
+-- The loop of `beats` beats from the beat nearest `pos`: its length is the track's own beat spacing there.
+local function loopFrom(beats: { number }, pos: number, count: number): MixState.Loop?
+	local index, start = DeckMath.nearestBeat(beats, pos)
+	if index == nil or start == nil or #beats < 2 then
+		return nil
+	end
+	local last = beats[index + count]
+	if last == nil then
+		local spacing = (beats[#beats] - beats[1]) / (#beats - 1)
+		last = start + count * spacing
+	end
+	return { start = start, length = last - start }
+end
+
+local function transport(deck: DeckState, t: number, pos: number, verb: string): (DeckState?, string?)
+	if verb == Verb.Play then
+		return moved(deck, t, pos, { playing = true, preview = false }), nil
+	elseif verb == Verb.Pause then
+		return moved(deck, t, pos, { playing = false, preview = false }), nil
+	elseif verb == Verb.Cue then
+		if deck.playing then
+			return moved(deck, t, deck.cue, { playing = false, preview = false }), nil
+		end
+		return moved(deck, t, pos, { cue = pos }), nil
+	elseif verb == Verb.CueHold then
+		if deck.playing then
+			return nil, "CUE hold while playing"
+		end
+		return moved(deck, t, deck.cue, { playing = true, preview = true }), nil
+	elseif verb == Verb.CueRelease then
+		if not deck.preview then
+			return nil, "CUE release with no preview"
+		end
+		return moved(deck, t, deck.cue, { playing = false, preview = false }), nil
+	end
+	return nil, nil
+end
+
+function DeckMath.reanchor(deck: DeckState, t: number, change: Change): (DeckState, string?)
+	local verb = change.verb
+	local pos = DeckMath.position(deck, t)
+	local result, refusal = transport(deck, t, pos, verb)
+	if result == nil and refusal == nil then
+		if verb == Verb.Load then
+			if change.track == nil then
+				return deck, "Load without a track"
+			end
+			result = moved(deck, t, 0, { track = change.track, playing = false, preview = false, cue = 0 }, true)
+		elseif verb == Verb.Tempo or verb == Verb.Sync then
+			if change.value == nil then
+				return deck, verb .. " without a value"
+			end
+			result = moved(deck, t, pos, { tempo = clampTempo(change.value) })
+		elseif verb == Verb.NudgeDown or verb == Verb.NudgeUp or verb == Verb.NudgeRelease then
+			local direction = if verb == Verb.NudgeDown then -1 elseif verb == Verb.NudgeUp then 1 else 0
+			result = moved(deck, t, pos, { nudge = direction })
+		elseif verb == Verb.Loop4 or verb == Verb.Loop8 then
+			local count = if verb == Verb.Loop4 then MixConfig.Loop.Short else MixConfig.Loop.Long
+			local loop = if change.beats ~= nil then loopFrom(change.beats, pos, count) else nil
+			if loop == nil then
+				return deck, verb .. " without a beat list"
+			end
+			result = moved(deck, t, pos, { loop = loop })
+		elseif verb == Verb.LoopExit then
+			result = moved(deck, t, pos, {}, true)
+		else
+			return deck, "not a transport change: " .. verb
+		end
+	end
+	if result == nil then
+		return deck, refusal
+	end
+	return result, nil
+end
+
+return table.freeze(DeckMath)
