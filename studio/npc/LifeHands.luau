@@ -9,7 +9,7 @@
 -- one-handed Kit.Npc.Anim.CarryTray looped at Kit.Food.Tools.HoldPriority (the hold pose's, which yields to it) while
 -- the hand holds a tray with the TRAY out. Stowed, the trays are parented inside the TRAY Tool (welds kept) and the
 -- animation stops; out again, they come back to the character and the next step re-grips them.
--- Each Life tick (Kit.Npc.Tick) every player's hand is stepped with the tickets DalbitWork's getter
+-- Each Life pass (Kit.Npc.ControlTick, Life.server's) every player's hand is stepped with the tickets DalbitWork's getter
 -- (StaffBus.playerTickets) says the player's Carry or Lift holds now, so a job that ended by any path lets its set go
 -- by TrayCarry's rule. A grip on a body that is gone (a respawn) is made again on the new one; as a character is
 -- removed its trays are taken out of it first, so they outlive the body.
@@ -20,7 +20,7 @@
 --   LifeHands.init()                    StaffBus.carry, setDown, stow and unstow filled, the tick started and each
 --                                       leaving player's hand released (S.trayOps must be set first: LifeJobs.init)
 --   LifeHands.teardown()                the slots cleared and every hand released (the tick ends with S.alive)
--- Kit values: Kit.Npc (Tick, Anim.CarryTray, JobWarnGap), Kit.Food.Eat (GripPart, GripPartR6, GripPartLeft,
+-- Kit values: Kit.Npc (ControlTick, Anim.CarryTray, JobWarnGap), Kit.Food.Eat (GripPart, GripPartR6, GripPartLeft,
 -- GripPartLeftR6), Kit.Food.Hand.LeftHandedAttr, Kit.Food.Tools.HoldPriority.
 -- Mirror of studio/npc/LifeHands.luau in the project folder.
 local Players = game:GetService("Players")
@@ -246,11 +246,14 @@ end
 -- every player's hand stepped each Life tick while the house runs (S.alive: LifeController.teardown ends it)
 local function tick()
 	while S.alive do
-		task.wait(C.Tick)
+		task.wait(C.ControlTick)
+		local book = S.staffBook
 		if not S.alive then
 			return
+		elseif book == nil then
+			continue -- LifeSetup.init has not made the book yet: no hand to step
 		end
-		for player, holder in S.staffBook.hands do
+		for player, holder in book.hands do
 			xpcall(stepPlayer, stepFailed, player, holder)
 		end
 	end
@@ -268,7 +271,11 @@ end
 
 function LifeHands.teardown()
 	StaffBus.carry, StaffBus.setDown, StaffBus.stow, StaffBus.unstow = nil, nil, nil, nil
-	for player in table.clone(S.staffBook.hands) do
+	local book = S.staffBook
+	if book == nil then
+		return
+	end
+	for player in table.clone(book.hands) do
 		release(player)
 	end
 end
