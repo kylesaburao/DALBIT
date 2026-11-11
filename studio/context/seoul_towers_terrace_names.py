@@ -15,3 +15,6 @@ ROLE = dict(floor="terrace_floor", ceiling="terrace_ceiling", core="terrace_core
             bench="terrace_bench", bollard="terrace_bollard", door="terrace_door", well_guard="terrace_well_guard",
             tread="lobby_stair_tread", spine="lobby_stair_spine", stair_guard="lobby_stair_guard")
 N_BOLLARD = ("BollardPost", "BollardLens", "BollardCap")   # the Sky Garden's bollard parts' names
+# STUB (drop on rebase): the terrace's storey, the user's 5층 테라스 TERRACE (brief 60), until b2's terrace module names
+# it in Kit.Lifts.TowerFloors.Terrace.storey
+TERRACE_STOREY = 5
