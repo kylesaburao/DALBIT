@@ -22,14 +22,20 @@ mb1 branches read: `mb1-work`, `mb1-dj` (DecksHud, DecksFx), not main.
    HEAD CHEF `shifts = "Cook", at = 25`; GRILL MASTER is a stat title, `perfectPieces` 100). "Counts toward" needs a decision.
 6. **A rating must pay nothing.** `ProfileRules.job` always adds JOB MOON, even with `ev.stat`. A stat-only event needs a new
    function in a file mb1 owns.
-7. Brief 61 item 44 still reads "ECLIPSE deck built with CROSSFADE off"; the task says the ECLIPSE player DJ is not built.
-   `DeckRules` has no crossfade (a NEXT is a cut, `NextLead` = `PressLead` + `NextLoad`). MIX here is the hall deck only and
-   needs no crossfade.
+7. The ECLIPSE player deck is being built by mb1 (brief 61 item 44: CROSSFADE off, Hina steps aside, swaps pause while a
+   player holds it). `DeckRules` has no crossfade (a NEXT is a cut, `NextLead` = `PressLead` + `NextLoad`), so MIX needs
+   none on either deck.
 
-## MIX (DJ), hall only (the ECLIPSE and stadium decks are not built)
+## MIX (DJ): the ECLIPSE deck and the hall deck (the stadium stays NPC-only)
 
-**Where it runs.** Chip HALL DJ (`WorkConfig` chips: `id = "HallDj"`, `deck = "Dj"`), post `DJ_CONSOLE` (Plan.luau 417), the
-hall's Dj music zone. Only while the player holds the deck; with none, nothing changes.
+**Where it runs.** Two decks, one rule set (`MixRules`), each with its own beat and crowd source:
+- **ECLIPSE** (mb1's ECLIPSE chip, post `DJ_CLUB`): the beat comes from the existing ECLIPSE analyses in `TrackData.luau`
+  through `ClubBeat` (no new data); the CROWD meter reads the club's crowd level (`CrowdLevel`, `Kit.ShowVenues` eclipse),
+  and the reaction is the club's own: the dancers cheer and `ClubShake` fires. This path needs nothing that waits on a test
+  place.
+- **Hall** (chip HALL DJ, `WorkConfig` chips `id = "HallDj"`, `deck = "Dj"`, post `DJ_CONSOLE`, Plan.luau 417): the beat needs
+  hall analyses (finding 1, question 1) and the CROWD meter is MIX's own (below).
+Only while a player holds a deck; with none, nothing changes.
 
 **What the DJ sees (new strip under mb1's DECKS plate; UI words upper case).** A beat ring pulsing on the DJ's local copy of
 the zone's music; MIX appears when the playing track has an upcoming target phrase. Rows: TAP (big button, also a key), a
@@ -50,16 +56,17 @@ report per track start, at most 8 offsets, each within +-P) because the result e
 moment on the same local clock. CLEAN <= 0.25 P, NEAR <= 0.5 P, else MISSED (the riser still plays; "just plays quieter"). On
 CLEAN, mb1's HYPE shake fires on its own (same attribute and gap as a HYPE press).
 
-**CROWD meter (new; not CrowdLevel).** 0 to 1, per player, kept by `MixRules`: +0.34 per CLEAN drop, +0.17 per NEAR, +0.17 per
+**CROWD meter.** At ECLIPSE it shows the club's `CrowdLevel` and a CLEAN drop nudges the dancers' cheer; in the hall (new; no
+CrowdLevel there) it is MIX's own: 0 to 1, per player, kept by `MixRules`: +0.34 per CLEAN drop, +0.17 per NEAR, +0.17 per
 track with 6 of 8 taps CLOSE or better, easing down 0.05 per second otherwise (never below 0). It drives the reaction below and the
-CROWD bar. If the ECLIPSE deck is ever built, that deck would read `CrowdLevel` through its venue instead.
+CROWD bar.
 
 **Track points and set rating.** A track scores 0 to 3: taps 1 (6 of 8 CLOSE or better) plus drop 2 (CLEAN) or 1 (NEAR). A set is 4
 consecutive tracks on the deck. GOOD SET >= 5 of 12, GREAT SET >= 8, LEGENDARY SET = 12 (every tap row and drop perfect).
 A track the DJ did not mix (shuffle, staff skip) scores 0. Fewer than 4 at clock-out: not rated.
 
 **Toasts (existing toast owner to be checked).** GOOD: to the DJ only. GREAT and LEGENDARY: to everyone whose sound zone is the
-hall's Dj, "<NAME> PLAYED A GREAT SET" / "... A LEGENDARY SET" (name upper case; zone gating mechanism to be checked, mb1's
+deck's (ECLIPSE or the hall's Dj), "<NAME> PLAYED A GREAT SET" / "... A LEGENDARY SET" (name upper case; zone gating mechanism to be checked, mb1's
 DecksHud gates the shake the same way).
 
 **HEADLINER (new title, Catalogue).** 10 GREAT SETs (a LEGENDARY counts). New stat `greatSets` in `Kit.Profile.Counters`.
@@ -94,9 +101,11 @@ Phase 1's DROP job (mb1) should call `MixRules` for "landed" rather than its own
 shift's DROP job. Not startable before `mb1-work` lands. Startable now: the hall band logs, generator change, `MixRules`.
 
 **Questions (recommended first).**
-1. Hall beat source: analyse the 6 hall tracks once (needs one TestPlace2 band-log run) into `HallTrackData`; or hand-set bpm and
-   first beat per track; or a nominal 120 bpm.
-2. CROWD meter: MIX's own meter; or hold MIX until the ECLIPSE deck exists and read `CrowdLevel`.
+1. Hall beat source (ECLIPSE already has its analyses): analyse the 6 hall tracks once (needs one TestPlace2 band-log run) into
+   `HallTrackData`, with MIX at ECLIPSE shipping first; or hand-set bpm and first beat per hall track (offline); or MIX at
+   ECLIPSE only, the hall deck without MIX.
+2. CROWD meter: ECLIPSE shows the club's `CrowdLevel` and the hall keeps MIX's own meter; or MIX's own meter on both decks for
+   one look; or no meter in the hall.
 3. Windows: ON 0.12 P, CLOSE 0.25 P, drop CLEAN 0.25 P, NEAR 0.5 P; or looser/tighter?
 4. Set thresholds: GOOD 5, GREAT 8, LEGENDARY 12 of 12; or others?
 5. SELECTA: unchanged (10 DJ shifts), HEADLINER separate; or sets also count toward SELECTA?
