@@ -6,7 +6,7 @@
 --   Press       WindowSeconds (a press older than this at the server falls back to the receipt time), LocalHoldSeconds
 --   Listener    CheckSeconds, SeekSeconds, BandSeconds, BendMax, SkewSeconds (a listener's copy against the state)
 --   Tempo       Range, Step, FineStep, TouchStep; Nudge: Bend, MaxSeconds; Sync: Multipliers (tried in order)
---   Loop        Short, Long (beats); HotCue: Count (pads per deck); Load: ReplaceSeconds, GapSeconds
+--   Loop        Short, Long (beats); HotCue: Count (pads per deck), ClearHoldSeconds; Load: ReplaceSeconds, GapSeconds
 --   Eq          MinDb, MaxDb, CentreKnob, CutExponent, Bands (centre Hz of low, mid, high)
 --   Filter      DeadZone, Lowpass and Highpass (OpenHz, ClosedHz)
 --   Defaults    Knob, Fader, Crossfader, Tempo
@@ -39,7 +39,7 @@ export type MixConfig = {
 	Nudge: { Bend: number, MaxSeconds: number },
 	Sync: { Multipliers: { number } },
 	Loop: { Short: number, Long: number },
-	HotCue: { Count: number },
+	HotCue: { Count: number, ClearHoldSeconds: number },
 	Load: { ReplaceSeconds: number, GapSeconds: number },
 	Eq: { MinDb: number, MaxDb: number, CentreKnob: number, CutExponent: number, Bands: { number } },
 	Filter: {
@@ -165,7 +165,8 @@ local MixConfig: MixConfig = {
 	Sync = table.freeze({ Multipliers = table.freeze({ 1, 0.5, 2 }) }), -- SYNC tries the same, half and double tempo, in this order
 	Loop = table.freeze({ Short = 4, Long = 8 }), -- LOOP 4 and LOOP 8, in beats
 	-- 4 pads per deck, set at the playhead and not snapped to the beat (cues are not snapped); the user chose a row of pads (item 115)
-	HotCue = table.freeze({ Count = 4 }),
+	-- ClearHoldSeconds: a touch long press clears a pad on a paused deck (item 115); Ctrl/Cmd-click and LB+A are the other gestures
+	HotCue = table.freeze({ Count = 4, ClearHoldSeconds = 0.8 }),
 	Load = table.freeze({
 		ReplaceSeconds = 2, -- LOAD AGAIN TO REPLACE shows 2 s, and a second press inside it loads over an audible deck (item 93)
 		GapSeconds = 2, -- the most one deck loads: once per 2 s
