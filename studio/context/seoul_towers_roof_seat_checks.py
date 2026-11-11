@@ -5,7 +5,7 @@ an exposed rig member's face (its back wholly on the face, answer 142) or in the
 face_band's stepped outline, a corner inside it, brief 46 item 15); every roof envelope clears every Towers row and the rule's
 facade (touching a face is allowed: that is where a member lands on its shoe) but the kit's fin and pilaster stone
 (STONE_THROUGH: it passes through the roof, which stops COPLANAR_SET off it, seoul_roof_checks' fin check), a kit
-tower having no facade rule; where the roof's edge stands SLOT_W
+tower having no facade rule; where the roof's edge stands SLOT_W (a kit tower, with no slot glass, left out)
 off the (stepped) outline through the roof's band below it (seoul_towers_roof_seat.slot_gap) and no spine passes, the
 slot's lit glass follows it within SLOT_TOL (a sample within the fill's merge distance of a shoe's opening is at the
 shoe, brief 46 item 15), in the recess fill's cuts or the seat's own windows, and no slot is left where the edge no
@@ -380,6 +380,9 @@ def check_slot(ctx, roof, plans):
     spines = RS.spine_boxes(ctx, roof)
     for p in plans:
         tower = p[RS.P_TOWER]
+        if ST.is_kit(tower):   # a kit tower has no slot glass (seoul_towers_roof_seat._kit_plan): its face is stone
+            out.append((True, f"INFO {tower['key']} slot: a kit tower's face is stone, no slot glass to measure"))
+            continue
         layers = _layers(p)
         reach = RS.band_reach(p[RS.P_SHOES])
         edge = list(roof.roof_edge(ctx, tower["key"]))
