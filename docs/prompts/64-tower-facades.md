@@ -78,3 +78,8 @@ Built by the Rust Towers section (brief 62, b5): "all future work is based on th
     jeondo, its tiles and its night glow, under that ceiling's colour and neon exception, which moves with it). Both leave
     floor 181 of MOONLIGHT's tower. A follow-on brief covers moving the garden's runtime (the jeongja route, the tea
     service, the garden sound, the ceiling glow) and what floor 181 becomes.
+15. **NEEDLE calmer** (the user, on the revised study: "Needle on the left looks particularly super busy compared to the
+    other 2"): NEEDLE keeps its full-height piers and feathering but with fewer, larger elements: fewer piers per face
+    and wider glass bays between them, the oak spandrels only at the pagoda tiers (not every course), the fine filigree
+    only in a few zones, the ajasal screens on the chamfers only in the upper zone, so it reads as calm and vertical
+    beside GUST and SKY GATE.
