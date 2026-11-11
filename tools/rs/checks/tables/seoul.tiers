@@ -1,0 +1,769 @@
+# The Seoul plan's check tiers (brief 62): one line per check, `<check id> <blocking|warning|retired>  # what it
+# checks. Protects: what a failure would break` (a retired line gives why it retired). Hand-curated from here on.
+#
+# Source: the user's check review, docs/detail-notes/62/check-review.md ("Accept, two tweaks", 2026-11-11), with
+# docs/detail-notes/62/check-review-corrections.md applied: the reviewer's tier changes and description fixes, and
+# the director's rulings on top, which win where they differ. The user's two tweaks:
+#   1. data and schema checks the runtime reads block; only always-pass checks, duplicates and pure statistics or
+#      bookkeeping retire;
+#   2. per-section and per-chunk part budgets warn; the whole-place part cap blocks.
+# The three duplicate pairs the corrections name are one check each, under the first-listed id. Ids are the review's,
+# verbatim. Grouped by the review's kinds, in its order; the whole-place part cap, which the review had no row for,
+# closes the file.
+
+# clearance
+roof.spring-edge-plate warning  # Edge-beam end plate and face stay outside the tower outlines. Protects: beam touching or poking into the tower glass
+roof.tower-outline-gap warning  # Roof's nearest approach outside each tower's spine outline. Protects: roof touching tower faces
+roof.open-band warning  # Open band between the fin crown and the roof's underside. Protects: roof dropping onto the fin crown
+roof.dry-over-drum warning  # Mouths and return reach past the fins so the drum stays dry. Protects: rain or sky showing over the drum (roof too short)
+roof.terrace-headroom warning  # Lowest Roof row over each tower terrace's floor. Protects: roof hitting a player on a terrace
+roof.ring-clear warning  # Ring tops stay under the roof and spine underside (hanger length). Protects: roof poking into rig rings
+roof.rig-over warning  # Roof over the rig's lowest footing. Protects: roof touching rig steel
+roof.rig-under-housed warning  # Roof top under the housed rig beam's underside. Protects: roof clipping the exposed beam
+roof.fixture-clear warning  # Roof's underside over show fixtures. Protects: roof touching show lights
+roof.seats-clear-rig warning  # SkyGate edge end stays off the portal column. Protects: beam end touching steel
+roof.spine-hub-clear warning  # Crown hub fits inside the ribs' clearance. Protects: ribs hitting the crown hub
+roof.spine-ring-clear warning  # Spine over each ring. Protects: spine touching rig ring
+roof.spine-rig-clear warning  # Spines clear of rig members and fixtures. Protects: spine touching rig steel
+roof.edges-clear-towers warning  # Tower edges stay clear of the towers. Protects: tower edge touching glass
+roof.edges-uplight-under warning  # Uplight housings stay under the ribs' ends. Protects: housing poking above the roof
+roof.edges-spine-reveal warning  # Tower edges stop off each spine's oak side. Protects: edge touching spine oak
+roof.clear-drum warning  # Roof rows clear of the drum rows. Protects: roof clipping the stadium drum
+roof.clear-towers warning  # Roof rows off the Towers rows. Protects: roof touching tower glass
+roof.clear-tip-beam warning  # Roof clear of the tip beam off the light line. Protects: light line touching the beam
+roof.clear-rig-seats warning  # Roof off the rig from the seats. Protects: roof touching rig
+roof.clear-rig-exposed warning  # Roof off the exposed rig members. Protects: roof touching exposed steel
+roof.clear-rings warning  # Roof off the rig rings (no pair within reach). Protects: roof touching rings
+roof.clear-rig-fixtures warning  # Roof off rig, fixtures, speakers, pylons (no pair within reach). Protects: roof touching fixtures
+roof.wall-shoes-lines warning  # Mouth light lines and housings off wall top shoes. Protects: light line touching shoes
+roof.wall-forks-beams warning  # Mouth edge beams off wall forks (no touch). Protects: beam through a fork
+roof.wall-forks-towers warning  # Tower edges off wall forks. Protects: tower edge touching a fork
+roof.wall-forks-roof warning  # Roof off wall forks (measured rib clearance). Protects: roof touching a fork
+roof.outside-tower warning  # Roof rows inside tower outlines and off the seats at the slot. Protects: roof into tower outline
+roof.lowest warning  # The section's Lowest equals the Roof rows' lowest built z (within tol), and that z is at or over the dry zone's top, the contract's lowest underside. Protects: the roof dipping below the dry zone, or a section Lowest that isn't the rows'
+stadium.rig_megacolumn_clear blocking  # Every stadium part stands the clearance off the rig's megacolumns. Protects: Stadium part clipping a rig column
+stadium.inner_wall_well_opening blocking  # The inner wall opens round each concourse well head: its nearest part at least ROUTE_MIN_STUDS off. Protects: Wall too close to the stair head
+stadium.inner_pier_clear blocking  # Every inner pier part outside the inner fascia's plane and under the concourse clear height; washes clear. Protects: Piers poking through the fascia or into head space
+stadium.lobby_ceiling_height blocking  # Ceiling underside sits over DOOR_H and the arrival's door head. Protects: Ceiling clipping into the doorway head
+stadium.lobby_ceiling_radius warning  # The lobby ceiling reaches out to its radius, short of the inner fascia plane. Protects: Ceiling poking through the fascia
+stadium.stage_deck_openings_inside blocking  # The stage deck's openings lie inside the deck's radius. Protects: An opening spilling past the deck edge
+stadium.joint_block_offset blocking  # Per joint block: stands at least COPLANAR_SET (within JOINT_TOL) off every stadium part over their height; INFO lists the nearest. Protects: Z-fighting between block face and stadium part
+stadium.forks_only_shoes_touch warning  # Only the shoes touch the edge beams; knuckles, sockets, caps more than JOINT_TOL off them. Protects: Z-fighting or poking between fork parts and beams
+stadium.forks_top_row_line_reveal warning  # Top rows clear of the edge beams' light line, fills, uplight housings by LINE_REVEAL less rounding. Protects: Light line or housing hidden or z-fighting
+stadium.forks_top_row_front_light warning  # No top row in front of a line light: LINE_REVEAL off the space 20 under each Soffit-lit strip. Protects: Fork blocking a lit strip's light
+stadium.forks_vs_towers blocking  # Every fork row but the tie's more than JOINT_TOL off the Towers rows. Protects: Z-fighting or poking between forks and towers
+stadium.tie_run_axes_apart warning  # Tie: no two end runs' axes nearer each other than the tie's depth. Protects: Tie runs colliding
+stadium.tie_vs_fork_strips warning  # Tie: clear of the forks' white strips by LINE_REVEAL. Protects: Tie hiding a fork light strip
+stadium.tie_vs_uplights warning  # Tie: clear of the forks' uplight housings by LINE_REVEAL. Protects: Tie touching uplight housings
+stadium.tie_vs_roof blocking  # Tie: more than JOINT_TOL off every Roof row. Protects: Tie clipping the roof
+stadium.tie_vs_light_lines warning  # Tie: LINE_REVEAL (less rounding) off the mouths' and return's light lines, fills and housings and off the space 20 under each Soffit-lit strip. Protects: Tie blocking lit strips
+stadium.tie_vs_towers blocking  # Tie: every tie row more than JOINT_TOL off the Towers rows. Protects: Z-fighting or poking between tie and towers
+stadium.deck_openings_apart blocking  # The stage deck's openings are apart from each other and inside the deck's radius. Protects: Deck opening spilling past the edge
+towers.facade-people-clear warning  # Per tower: every lit-window person figure clears every mullion and facet edge and is at least the minimum width. Protects: A silhouette figure clipped by a mullion or edge fin
+towers.lines-clear-facade warning  # Per design tower: least clearance of a lit band past the facade outer line. Protects: Lit line buried in or z-fighting with the facade
+towers.lines-roof-clear warning  # Per design tower: every lit run breaks ROOF_GAP clear of the roof members and slot band. Protects: Lit line clipping through roof steel
+towers.lift-shaft-void blocking  # Each lift shaft void is the right width, deep enough and tall enough and holds no section parts. Protects: A part sitting where the lift car travels (car clips through it)
+towers.lift-front-clear blocking  # The floor in front of the lift doors is clear of parts. Protects: Obstruction at the lift doors (blocked boarding, NPC waiting spots)
+towers.lift-wall-bare warning  # The lift wall's hall face is bare and the call panel, displays and directory fit clear of doors. Protects: Clutter over the call panel, displays and directory
+towers.lobby-rig-column-gap warning  # Every lobby part reaching a megacolumn's height stays COLUMN_GAP (less SET) from its plan polygon. Protects: A lobby part touching the rig column
+towers.lobby-seating-aisles warning  # Floating seating groups stay CLEAR_AISLE from every other standing part, column, jamb and the arrival zone. Protects: Cramped seating cluster against columns/parts
+towers.arrival-zone-placed warning  # The below-street arrival zone is inside the room, CLEAR_PRIMARY from core/columns/jambs and the axis, on the drum side. Protects: Arrivals spawn crowded against fixtures
+towers.street-door-approach blocking  # Nothing but the lobby's own parts stands under the street door's canopy approach. Protects: Obstruction at the entrance
+towers.ledge-headroom warning  # The roof's underside over each end of the ledge is high enough over the floor. Protects: Roof too low over the terrace
+towers.terrace-stair-headroom blocking  # AVATAR_H clear over every stair tread and landing (no non-decor part). Protects: Head collision on the stair
+towers.terrace-benches warning  # Benches: count within range, one Seat per pitch, each off the glass behind and off the face. Protects: Benches crammed against glass or hanging at the face
+towers.sky-fits warning  # Every sky floor part lies between the slab bottom and the room top and inside the facade glass inner face (or pod box). Protects: Sky floor parts poking through the glass
+towers.kit-exposed-member-clear warning  # Kit tower: no section part within CLEAR of exposed rig members (face rows SET only), housings excepted. Protects: Tower parts crowding exposed steel
+towers.recess-glass-steps warning  # Non-kit: fill parts and rule facets stay CLEAR from rig members the glass steps behind. Protects: Fill clipping steel at recess
+towers.recess-other-parts warning  # Non-kit: no other section part within CLEAR of an exposed rig member. Protects: Parts crowding steel
+towers.recess-roof-head warning  # Non-kit: the recess soffit stands RECESS_ROOF_GAP over the roof spring band. Protects: Recess head too close to roof steel
+towers.archive-lobby-aisles warning  # Archive lobbies: seating groups CLEAR_AISLE apart and off the core and glass. Protects: Cramped seating
+towers.archive-lobby-approach blocking  # Archive lobbies: nothing of other sections under the entrance canopy approach. Protects: Obstructed entrance
+towers.footprint_clear_drum warning  # A tower's footprint edges do not reach inside the drum's outer line (seoul_towers.py). Protects: Tower stone cutting into the stadium drum at ground level
+towers.portal_column_lobby_clear warning  # The nearest lobby part is at least COLUMN_GAP (less SET) from each portal_column and column_foot envelope. Protects: A stone-joint gap between lobby plates and the rig column; below it is a visible hairline or z-fight at the column
+towers.bearer_warm_line warning  # The warm line's rows clear the beam by LINE_REVEAL and the channel stays along the beam. Protects: A lit line clipping the beam
+towers.crown_pod blocking  # SKY GATE pod box lies in the opening's deck, keeps CLEAR_AISLE from the far face and post, under the ribs, with no crown part in its box. Protects: A walkable pod blocked or crossed by crown parts
+towers.frame_clear_facade blocking  # Least clearance of frame members and collars past the facade's outer line. Protects: Steel frame poking through facade glass
+towers.frame_needle_ridges warning  # NEEDLE point's ridges clear the glass and each other at the crown foot. Protects: Ridges poking through the point's glass
+production.laser-lens-min-z warning  # Every laser lens (but a stage set's, which only aims upward) sits at or above LaserMinZ. Protects: laser beams crossing at avatar height
+production.spine-over-drum blocking  # The spines' lowest underside is above the drum top. Protects: A roof spine piercing the stadium drum, visible from the stands
+production.megacolumn-vs-fins blocking  # Megacolumn inner faces stand outside the drum's fins. Protects: A megacolumn cutting through the drum fins
+production.monitor-mast-vs-wells blocking  # Every perimeter monitor mast's clear square is at least keep from each stair well. Protects: A mast blocking a stair well's walking lane
+production.ring-fixture-vs-avatar blocking  # The ring fixtures' lowest part is higher above the floor than a standing avatar. Protects: A hanging fixture a player walks into
+production.ring-vs-pa-compounds warning  # Each ring and its units keep at least FIXTURE_CLEAR from PA hangs and compounds (secondary ring: PA_ACCEPTED_CLEAR from PA hangers and modules). Protects: a ring or its lights nearly touching the PA hangs or compounds
+production.pa-rams-travel warning  # Every PA ram part stays clear of its neighbours over the ring's travel, sampled every 0.25 studs. Protects: A ram clipping the ring or a carrier when the ring moves
+production.centre-vs-deck-opening warning  # Every Centre unit footprint is outside the deck's opening. Protects: A post standing in the hole in the deck
+production.centre-vs-parapet warning  # Every Centre unit is inside the stage parapet's inner face. Protects: A post overhanging the parapet
+production.centre-beam-height warning  # The lowest Centre beam crosses the floor's inner edge at or above the clearance plane. Protects: Beams at crowd head height
+production.edge-vs-stair-wells blocking  # Every Edge post is at least keep from each stair well. Protects: A post blocking a stair well's walking lane
+production.edge-lens-height warning  # Every Edge lens is at or over max(floor+LensMin, LaserMinZ). Protects: Beams at crowd head height
+below.clear-height warning  # Clear height of L1/L2 corridors and rooms is at least DOOR_H plus HEAD_MARGIN. Protects: low ceilings over the corridors and rooms
+below.corridor-width warning  # Corridor and passage width is at least the route class width. Protects: a corridor narrower than its route class
+below.pit-teleport warning  # The pit's staff teleport point is at least AISLE from the spiral's square and from the wall. Protects: A staff teleport landing next to geometry
+below.ramp-width warning  # The ramp's width takes the road's carriageway. Protects: A ramp narrower than the road
+below.dock-hall-clear warning  # The dock hall's clear height over the apron is at least a truck's height. Protects: A truck not fitting under the portal
+below.head-plaza warning  # Each plaza head is on the plaza and SETBACK from every tower footprint. Protects: A service head too near a tower
+below.head-exit-band warning  # Each s1 head with its walls is clear of every public exit's paved band. Protects: A service pavilion over an exit route
+below.dock-ends warning  # The dock's steps and trolley ramp are on the platform's ends, off the end wall and clear of the bay's door post and bollards. Protects: Steps jammed against a wall or post
+below.dock-setback warning  # Every plate opening and the dock hall is at least SETBACK from every tower footprint. Protects: Service structure too near a tower
+below.plate-vs-gallery warning  # Every plate opening is a kerb width clear of the tower galleries' footprints. Protects: An opening touching a gallery
+core.clearance_bamboo warning  # Least distance from the development (outline and footprints) to the Bamboo Prism slot. Protects: the towers crowding the Bamboo Prism slot's plaza
+core.clearance_jade warning  # Least distance from the development to the Jade Pagoda slot. Protects: the towers crowding the Jade Pagoda slot's plaza
+core.clearance_plate_east blocking  # The development's east extent stays inside the ground plate's east edge. Protects: A tower standing past the ground plate, floating in the sky with no ground under its plaza
+core.clearance_district_east warning  # The development's west extent stays east of the district's east edge. Protects: Tower footprints overlapping district buildings
+core.clearance_taxi_waypoints warning  # Least distance from the development to the east taxi route's waypoints. Protects: Taxis flying through a tower
+core.taxi_spline warning  # Least distance from the east taxi route's flown Catmull-Rom spline (TAXI_SAMPLES samples) to the development. Protects: A taxi clipping into a tower on its curve
+site.road_leg_setback warning  # Each service road leg's sidewalk backs against the development (towers, archive objects). Protects: Road crowding a tower plaza
+site.road_west_curb warning  # The service road's west curb east of the Bamboo Prism slot. Protects: Road crowding the prism's plaza
+site.road_t_room warning  # Room for a south leg between the Bamboo Prism slot and the south tower once setback, half width and sidewalk are taken. Protects: A route that cannot be laid out; a generator feasibility test
+site.ramp_setback warning  # The TruckRamp opening's gap to the east tower footprint (a WARN, not FAIL, on s1's fallback copy of the ramp). Protects: Ramp crowding NEEDLE's plaza
+site.yard_clear_footings warning  # The portal footings are off the yard. Protects: Yard overlapping rig footings
+site.yard_setback warning  # The yard's gap to the east tower footprint. Protects: Yard crowding NEEDLE's plaza
+site.over_footings warning  # The site's lowest part stays above the portal footings' tops. Protects: Paving poking through rig footings
+site.piece_reach warning  # Every piece keeps its reach off every owner's outline. Protects: Trees and grates clipping into towers or roads
+site.north_promenade warning  # The north promenade's gap to the north tower footprint. Protects: Promenade crowding GUST's plaza
+site.underside_height warning  # The site's underside does not reach below the plate's underside. Protects: Site parts poking below the plate
+site.ramp_fallback_warn warning  # WARN: the ramp setback is short on s1's fallback copy. Protects: Ramp crowding a tower
+district.tower_setbacks warning  # Each tower's nearest curb on each face. Protects: A tower plaza too tight to the street
+district.traffic_car_on_road warning  # Every car body stays on the roadway through each turn. Protects: A car clipping a kerb
+district.traffic_bumper_gap warning  # The bumper gap between cars in a lane, sampled over the whole schedule, is at least MIN_GAP. Protects: Cars overlapping
+district.traffic_body_gap warning  # Body gap between cars of different loops in adjacent lanes. Protects: Cars sideswiping
+district.deck_underside warning  # Deck and bridge undersides clear the tallest vehicle with a margin. Protects: Buses clipping decks
+district.canopy_clear warning  # The lobby canopy stays over the plaza, or clears the bus. Protects: Canopy over a road
+district.boutique_cases warning  # Every case is under the cove's ledge and clear of the wordmark plate. Protects: A case clipping the ledge
+district.boutique_flair_cells warning  # Every flair group cell is large enough. Protects: Props too cramped
+district.street_maple_cars warning  # Median maple leaves over a lane clear the tallest car. Protects: Trees scraping buses
+district.street_keeper_spot warning  # No street piece within the walker clearance of a shopkeeper's spot. Protects: A prop blocking a keeper
+district.roadways_tower_slots warning  # Every roadway and site walk is at least SETBACK off each of 12 tower slots, and no sidewalk stands on one. Protects: Roads too close to tower plazas
+district.roadways_footprints warning  # Every roadway and site walk is at least SETBACK off each of 3 Seoul footprints. Protects: Roads crowding Seoul towers
+
+# overlap
+roof.spine-coplanar blocking  # Coplanar overlaps between spine parts and other roof parts. Protects: z-fighting on the spines
+roof.spine-interpen warning  # Interpenetrations of spine parts with other roof parts. Protects: a part poking through a spine face
+roof.lattice-coplanar blocking  # Coplanar overlaps among lattice parts. Protects: z-fighting on ribs
+roof.lattice-interpen warning  # Interpenetration among lattice parts. Protects: rib poking through a rib
+roof.lattice-in-member warning  # Lattice parts inside a spine, edge beam or tower edge volume. Protects: rib or fill poking into spine/edge beam
+roof.deck-coplanar blocking  # Coplanar overlaps of deck with deck, lattice and members. Protects: z-fighting on boards
+roof.deck-interpen warning  # Deck part into another, lattice or member. Protects: board poking through a rib
+roof.deck-volumes warning  # Meetings and coplanar overlaps at misfit boards and lattice parts over S (WARN notes). Protects: boards at creases touching ribs
+roof.skin-coplanar blocking  # Coplanar overlaps among skin parts. Protects: z-fighting on shingles
+roof.skin-interpen warning  # Skin part into another skin part. Protects: shingle poking through a shingle
+roof.curb-overlap warning  # No curb box into another. Protects: curb boxes poking through each other
+roof.curb-over-roof blocking  # Every curb box bottom stays over the roof's top. Protects: z-fighting where the curb meets the roof
+roof.edges-coplanar blocking  # Coplanar face overlaps among edge parts. Protects: z-fighting on edge beams
+roof.edges-interpen warning  # Edge parts and skin plates interpenetrate. Protects: skin plate poking into edge top at SkyGate step
+roof.clear-towers-seats warning  # Roof rows touching Towers rows at the seats overlap no deeper. Protects: skin poking into the tower at a seat
+roof.clear-kit-stone warning  # Roof against the kit's fin, pilaster, cap stone (touching allowed). Protects: roof poking into fin stone
+roof.clear-hangers warning  # Roof against the primary hangers (touching allowed). Protects: roof poking through hangers
+roof.wall-shoes-beams warning  # Roof mouth beams against wall top shoes (touching allowed). Protects: beam poking into shoes
+roof.out-of-fins warning  # Roof rows inside a tower's fins. Protects: roof poking into a fin
+roof.coplanar-global blocking  # Coplanar faces among all roof box and wedge rows. Protects: z-fighting anywhere on the roof
+roof.interpen-global warning  # Interpenetration among all roof box and wedge rows. Protects: parts poking through each other
+stadium.floor_openings_apart retired  # The 48 floor openings do not overlap each other. Retired: cut-list self-consistency, no player-visible effect
+stadium.floor_no_row_over_opening blocking  # No floor row sits over any of the 48 openings. Protects: A floor part covering a hole or blocking the well/opening
+stadium.floor_coplanar blocking  # No coplanar overlap among the floor's parts. Protects: Z-fighting shimmer on the floor
+stadium.floor_interpenetrate blocking  # No two floor parts interpenetrate. Protects: Part poking through a face
+stadium.drum_coplanar blocking  # No coplanar overlap among the drum's parts. Protects: Z-fighting on drum/concourse faces
+stadium.entrances_coplanar blocking  # No coplanar overlap among the entrances' parts. Protects: Z-fighting at doors
+stadium.entrances_interpenetrate blocking  # No interpenetration among the entrances' parts. Protects: Parts poking through faces at doors
+stadium.lobby_light_clear warning  # The LobbyCeiling light sits on its glow, and nothing stands over the glow below the ceiling. Protects: Part hiding or blocking the ceiling glow
+stadium.lobby_ceiling_coplanar blocking  # No coplanar overlap (COPLANAR_TOL) between the lobby ceiling's parts and the parts round them. Protects: Ceiling z-fighting
+stadium.lobby_ceiling_interpenetrate blocking  # No interpenetration between the ceiling's parts and its neighbours. Protects: Ceiling poking through faces
+stadium.stage_openings_clear blocking  # Openings cut clear: no parts over an opening, none overlapping another. Protects: Part covering a deck opening
+stadium.stage_coplanar blocking  # No coplanar overlap among the stage's parts. Protects: Z-fighting on the stage
+stadium.stage_volume_overlap blocking  # No overlapping volume among the stage's parts. Protects: Parts poking through each other on the stage
+stadium.wall_drum_coplanar blocking  # No coplanar overlap among the wall's and the drum's parts. Protects: Z-fighting between wall and drum
+stadium.wall_drum_interpenetrate blocking  # No two of the wall's and the drum's parts interpenetrate. Protects: Parts poking through
+stadium.joint_block_clips blocking  # Per joint block: the block clips no stadium part. Protects: Joint block poking through a stadium part
+stadium.forks_shoe_penetration warning  # No shoe reaches into the edge beam past JOINT_TOL. Protects: Shoe poking through the beam
+stadium.tie_shoe_on_tower_face blocking  # Tie: every end run's shoe plate on its tower's face, none inside the outline, at least COPLANAR_SET off it. Protects: Z-fighting or plate sunk into tower facade
+stadium.tie_shoe_plate_off_stone blocking  # Tie: shoe plate off the tower's stone (TowerFace.distance at the plate's back). Protects: Z-fighting with the tower stone
+stadium.tie_row_penetration blocking  # Tie: no row of the tie, node plates or packs reaches into another row past the tolerance. Protects: Tie parts poking through
+stadium.tie_row_coplanar blocking  # Tie: no row shares a face plane with another. Protects: Z-fighting on the tie
+stadium.global_coplanar blocking  # Section-wide: no coplanar overlap. Protects: Z-fighting anywhere in the stadium
+stadium.global_interpenetrate blocking  # Section-wide: no two parts interpenetrate. Protects: Parts poking through faces
+stadium.lobby_floor_overlap blocking  # Per tower lobby: no stadium part at the lobby floor z overlaps the lobby outline by more than the area tolerance. Protects: Z-fighting between stadium parts and the tower lobby floor
+towers.facade-lit-panels warning  # Per tower: no lit panel corner falls inside a facet edge member's footprint and the narrowest panel is at least the minimum. Protects: Lit panel clipping into an edge fin (visible interpenetration)
+towers.lobby-rig-footing-clear warning  # No lobby part inside a rig footing or collecting-beam envelope. Protects: Lobby geometry intersecting the rig's footing steel
+towers.portal-jamb-clear warning  # No lobby part inside an archive portal jamb prism. Protects: Lobby part intersecting the stadium portal jamb
+towers.stadium-overlap warning  # No lobby or terrace part overlaps a Stadium row outside the opening's span. Protects: Coplanar/intersecting faces with the drum (z-fighting)
+towers.production-overlap warning  # No lobby or terrace part overlaps a Production (rig) row. Protects: Lobby or terrace geometry clipping rig parts
+towers.lobby-self-overlap blocking  # No two lobby non-decor parts overlap except named corner joints and assembly pieces. Protects: Coplanar z-fight or interpenetration inside the lobby
+towers.terrace-nothing-past-ends warning  # No terrace edge, planting or seating part reaches past an end's ray. Protects: Terrace parts spilling past the terrace ends
+towers.terrace-rig-clear warning  # No terrace part in any s3 rig envelope. Protects: Terrace parts intersecting rig steel
+towers.terrace-solids blocking  # No two solids overlap where one is the terrace's (unrelated sources). Protects: Interpenetration or z-fighting in the terrace
+towers.rig-rows-clear warning  # (a) No Towers parts row reaches into a rig envelope by more than SET, with raft and housed exemptions. Protects: Tower rows clipping rig footings, columns or beams
+towers.rig-exposed-clear warning  # (b) An exposed rig member is clear of every Towers row above the lobby band. Protects: Tower rows clipping exposed rig steel
+towers.rig-trusses-outside warning  # (c) Radial truss envelopes overlap their tower's outline by no more than SET at their band heights. Protects: Truss steel inside a tower's stone
+towers.recess-fill-vs-roof-seat blocking  # Non-kit: recess fill and roof seat fill never both fill one cell (parts overlap). Protects: Duplicate coincident parts (z-fighting)
+towers.recess-fill-spill warning  # Non-kit: no fill part reaches the rule facade on a facet no window holds. Protects: Fill parts poking onto bare facade
+towers.roof_envelope_clear warning  # Each roof envelope box (shell, tower_edge, spine, mouth_edge) meets no Towers part row and breaks no facade rule at facet heights (seoul_towers_roof_seat_checks.check_envelopes). Protects: Roof boxes poking through tower stone or glass; a coarse box proxy, the Roof section measures the real parts
+towers.raft_no_overlap warning  # No two raft pieces overlap and none reaches into a slot opening. Protects: Raft slabs z-fighting or blocking a slot (visible only in the below-ground slots)
+towers.rig_envelope_clear_of_rows warning  # (a) A rig envelope (footing, column, column_foot, collecting_beam) has no Towers row reaching more than SET into it, outside the raft/housed exceptions (seoul_towers_venue_checks). Protects: Tower or lobby stone overlapping a rig column or footing
+towers.rig_member_exposed_clear warning  # (b) An exposed column or collecting beam is clear of every Towers row over its exposed height. Protects: An exposed member intersecting tower stone
+towers.portal_footing_lobby_clear warning  # No lobby part lies inside a portal_footing or portal_collecting_beam envelope. Protects: Lobby floor or wall running through a rig footing or beam
+towers.portal_jamb_lobby_clear warning  # No lobby part inside a stadium.portal_jamb volume. Protects: Lobby parts intruding into a stadium portal jamb
+towers.roof_seat_shoe_clear warning  # A shoe meets no Towers row and no facade rule. Protects: A shoe z-fighting with tower stone or glass
+towers.bearer_plates_back warning  # Bearer plate backs sit COPLANAR_SET off the kit tower's stone at every height. Protects: Plate z-fighting with stone
+towers.crown_coplanar blocking  # No crown face is coplanar with the facade's top (rebuilt facade parts against crown parts within a floor of the foot). Protects: Z-fighting between crown and facade top
+towers.frame_aperture_pod warning  # No SKY GATE frame part overlaps the sky pod's box by more than NODE_TOL on every axis. Protects: Frame beams through the sky pod
+production.spines-outside-towers blocking  # No beam or truss envelope of the rig lies inside a tower's outline (exposed members excepted). Protects: a rig beam poking through a tower
+production.riser-in-plinth warning  # Every riser sits inside its plinth in the compound's frame. Protects: A riser hanging off its plinth edge
+production.fence-on-plinth warning  # Every fence line stands on its plinth within its edge. Protects: A fence overhanging the plinth
+production.riser-in-fence warning  # Every riser's hatch is inside its fence. Protects: A hatch poking through its fence
+production.riser-clear-of-cabinets warning  # Every riser's hatch is clear of its cabinets. Protects: A hatch overlapping a cabinet
+production.cabinets-in-fence warning  # Every cabinet is inside its fence and clear of the others. Protects: Cabinets overlapping or outside the fence
+production.led-vs-carrier warning  # No LED strip part touches or overlaps a PA carrier part. Protects: A lit strip intersecting a carrier
+production.strips-vs-fixtures warning  # No Tower white or LED strip part touches or overlaps any fixture part. Protects: A lit strip intersecting a fixture
+production.ring-window-clear warning  # Every ring window is clear of the cross members and hangers. Protects: A cross member blocking a laser window
+production.centre-vs-counters warning  # Every Centre unit is clear of the DJ sets' counters. Protects: A post inside a DJ counter
+production.edge-vs-exclusions warning  # Every Edge post is clear of the floor exclusions. Protects: A post inside a fence or on a mast
+below.space-overlap blocking  # No two spaces overlap (a space's clear never reaches into another's walls) unless joined. Protects: Rooms and corridors interpenetrating
+below.others-clear blocking  # My spaces, stairs, shafts, columns clear every other section's solids and the perimeter footing. Protects: Rooms colliding with tower rafts, pads, footings
+below.disc-rising blocking  # Inside the stadium disc nothing of mine rises past the slab underside except the pit and s2's heads. Protects: Geometry poking through the stage deck
+below.s1-heads-vs-towers blocking  # Every s1 head with its walls is outside every tower and gallery footprint. Protects: A service head inside a tower
+below.deck-heads blocking  # Nothing but the lifts' parts rises over s2's deck heads above their floor. Protects: Geometry rising through the stage deck
+below.deck-lifts warning  # Every lift part over a deck stop stays inside its footprint grown by s2's deck trim. Protects: A lift part in the step-off lane
+below.sign-plates warning  # No two sign plates of one facing overlap or stand within SIGN_GAP in front of each other. Protects: Doubled or overlapping door plates
+below.coplanar-guards blocking  # No two stair glass guards or cap rails show coplanar overlapping faces. Protects: Z-fighting guard faces
+below.coplanar-core blocking  # No face of a stair core block is on one plane with another part. Protects: Z-fighting at stair cores
+below.module-overlap warning  # No solid parts of two different modules overlap (spatial hash, oriented test). Protects: Parts of different modules interpenetrating
+site.yard_outside_disc warning  # The loading yard stays outside the stadium drum disc. Protects: Yard under the stadium
+site.yard_clear_east_leg warning  # The yard's south edge is north of the east leg's north walk back. Protects: Yard overlapping a road walk (z-fight)
+site.yard_clear_development warning  # Nothing of the development stands inside the yard. Protects: Yard overlapping a tower
+site.yard_beside_ramp warning  # The yard does not overlap the ramp's opening. Protects: Yard paving over the ramp hole
+site.no_overlap_owners blocking  # No site part overlaps another owner's outline (drum, galleries, portal columns, foundations, district roads, Bamboo Prism slot and setback). Protects: Site paving z-fighting or interpenetrating towers, roads or the drum
+landscape.head_meets_road warning  # WARN: a service head meets the service road's roadway or band, so the road band stays whole and the head is cut against it (two messages). Protects: A cut-back head beside the road
+district.tower_footprints_clear warning  # No street, building, deck, stair, walk or median piece overlaps a tower footprint except its own forecourt or deck link. Protects: Buildings or roads clipping into a tower
+district.traffic_platoon_spill warning  # A stopped platoon's tail never reaches back into the previous node. Protects: Stopped cars queued across a junction
+district.deck_node_clear warning  # No deck or bridge spans a signal node or its crosswalks (mast arms). Protects: Signals under decks
+district.ground_deck_columns warning  # No deck column stands in a lane, a node or a crosswalk. Protects: A column in the roadway
+district.ground_pavilion warning  # Nothing of the ground (furniture, columns) stands in a street lobby pavilion. Protects: Props inside a pavilion
+district.car_kit_fit warning  # Every car type's wheels, arches, glass, seats and seams fit its body. Protects: A car part sticking out of the body
+district.boutique_linings warning  # Every fitting stands inside the linings. Protects: Fittings through the walls
+district.street_hall_trees warning  # The G hall's maples and tree crowns stay inside its walls. Protects: Tree leaves through the hall wall
+district.street_tree_overhead warning  # No tree crown or maple reaches under a deck span or the entrance canopy. Protects: A tree growing through a deck
+district.street_plaza_pieces warning  # Street pieces on the plaza clear its benches, totem, inlay and axis. Protects: Props on top of benches
+district.roadways_clear blocking  # No lot, building, sidewalk, edge strip or site walk overlaps any street's roadway. Protects: Buildings or sidewalks overlapping a road: visible z-fight and clipping
+
+# coverage
+roof.fin-holes warning  # Parts left out round kit tower fins (ribs, deck, skin; edge uplights too). Protects: intended hole around fin crowns; hole in roof there
+roof.rib-fill-edge warning  # A rib fill that cannot clear an edge row. Protects: fill left overlapping an edge
+roof.rib-cross-bearing warning  # A lobe with no crossing to take a bearing for a diamond cross piece. Protects: missing cross piece
+roof.spine-web-short warning  # A bay too short for its web diagonal; none written. Protects: missing diagonal on a spine
+roof.deck-cover blocking  # Every point of a 2 stud grid is under a board, rib or spine top. Protects: a hole in the deck
+roof.deck-cover-misfit warning  # Cover points open near misfit boards or on a seam rib line. Protects: thin open slits at creases
+roof.deck-board-lost warning  # A lift or clip empties a board (lift or fills leave nothing). Protects: missing deck board
+roof.skin-closes-outline blocking  # Samples 1 stud apart inside the outline are under a skin part. Protects: hole in the roof skin
+roof.skin-strips blocking  # Every strip stretch is laid. Protects: missing shingle runs
+roof.curb-box-left-out warning  # A curb box that leaves the roof whole, meets another fin's curb or has no fin, or a corner left open (WARN notes). Protects: missing curb box beside a fin
+roof.edges-tile-band warning  # Tower-edge parts tile the edge's band area. Protects: gap or overlap in the tower edge strip
+stadium.floor_slab_area blocking  # Slab plan area equals the rings' area less the openings, counting strips under STRIP_MIN left open. Protects: Holes or double cover in the floor skin
+stadium.archive_arc_no_cut warning  # No surviving archive arc is cut by an opening, each a full bay. Protects: A half-bay stub of fascia or arc at an opening
+stadium.roof_fascia_whole blocking  # The roof and its inner fascia exist in all bays. Protects: A missing bay of roof or fascia
+stadium.end_screens_built blocking  # The end screens are built over their bay ranges. Protects: A missing end screen
+stadium.portal_jamb_built blocking  # Every archive portal_jamb is built in one model. Protects: A missing jamb
+stadium.exit_threshold_built blocking  # Every archive exit_threshold is built in one model. Protects: A missing threshold
+stadium.wall_piers_built blocking  # Every pier the grid builds is built. Protects: A missing pier under the wall
+stadium.wall_fork_plate_bearing blocking  # Every fork's plate on the ring beam bears on a pier head, tie, fork saddle or merged arch beam. Protects: A fork floating over the beam
+stadium.wall_line_runs_strips warning  # Every white show line run has its strips and one sample. Protects: A line of light missing along the wall
+stadium.forks_branch_foot_shoe blocking  # Every branch has a foot and a shoe. Protects: A branch hanging free
+stadium.forks_shoe_touches_beam warning  # Every shoe touches its mouth's edge beam. Protects: A shoe floating off the beam
+stadium.fork_runs_strips blocking  # Every fork strip carries its run's ShowDomain and a ShowSample in 1..sampleCount, each a branch's two faces. Protects: Fork strips not animating in the show
+stadium.line_runs_strips blocking  # Every line-run strip is Tower white and LIT, carries its run's ShowDomain and its place as ShowSample, sampleCount equals its strips, at most seoul_plan.CHUNK a run. Protects: wall lines not animating in the show, or a dark strip: the club runtime reads ShowDomain and ShowSample
+stadium.archive_s2_built warning  # Every s2 archive object is built or omitted. Protects: A missing archive object
+towers.lift-head-infill blocking  # The infill above each lift door spans from LIFT_DOOR_H to DOOR_H. Protects: A visible gap above the lift door (missing part)
+towers.lobby-floor-seam blocking  # The lobby floor edge covers the seam over the opening (sampled points) and no part reaches past it by more than SET. Protects: A hole in the floor along the seam, or floor poking into the Stadium opening
+towers.arrival-zone-open blocking  # Only the heads' parts stand in the arrival zone and the floor is whole over it (sampled). Protects: Floor hole or obstacle where arrivals land
+towers.stair-cut-and-shaft-holes blocking  # For the below-street stair's cut and the service shaft: no floor inside, floor round it, nothing but allowed parts in it. Protects: A floor that covers the stair/shaft opening or leaves a hole beside it
+towers.stair-arrival-floor warning  # The floor reaches the stair's arrival edge (points SET past it covered). Protects: A sub-stud gap behind the top nosing
+towers.stair-guard blocking  # A guard of at least BALUSTRADE_H stands over every sample of the stair wall except the open arrival. Protects: A missing guard beside the stair drop (a fall)
+towers.service-lift-walls blocking  # Service lift walls round its centre line to the ceiling, 2 door leaves of the house width and height on the door side, nothing inside. Protects: Missing wall or door at the service lift
+towers.service-lift-landing blocking  # The service lift landing is floored (sampled) and clear of parts. Protects: A floor hole or obstruction at the service lift
+towers.terrace-guard blocking  # The terrace guard is continuous round the collar edge (sampled every step) and the rail top is at ledge z + GUARD_H. Protects: A missing guard at a 600 m drop
+towers.sky-pod-rails warning  # One guard rail per pod/landing guard run. Protects: A missing rail at an edge
+towers.recess-window-bands warning  # Non-kit: the recess window is on the facade and the fill keeps the clear bands. Protects: Facade glass hole or filler gaps at the recess
+towers.raft_volume warning  # Raft pieces' summed volume equals the raft's volume less its openings (no hole, no double piece). Protects: A hole or double slab in the raft
+towers.roof_seat_slot_glass warning  # Lit slot glass under every roof edge sample on the glass; a kit tower has none, so an INFO line. Protects: A gap in the lit slot under the roof edge (design towers only)
+towers.roof_seat_slot_reach warning  # Every lit slot point stays within SLOT_W + glass depth + SLOT_ON_TOL of the roof edge (no slot where the edge does not run). Protects: Lit slot left hanging where the roof edge ends
+towers.warn_roof_fins_left_out warning  # WARN seoul_roof_ribs, seoul_roof_deck, seoul_roof_skin: parts left out round Gust, Needle and SkyGate's kit-tower fins (the roof's hole). Protects: Intentional hole in the roof round each fin
+production.ring-hung-from-every-spine warning  # Every ring is hung from every spine (hanger count per ring equals spine count). Protects: A ring missing hangers at a spine
+production.led-strip-run-count retired  # One LED strip run per ring per sector. Retired: count bookkeeping
+production.tower-white-columns warning  # Each megacolumn has the expected 4 Tower white strips. Protects: A missing trim strip on a column
+production.tower-white-rings warning  # Tower white runs under every ring piece, broken round its mounts. Protects: A gap in the white trim under a ring
+production.ring-window-per-band blocking  # Every band between two rings has a window. Protects: A missing laser window
+production.edge-rim-band warning  # Every Edge post stands inside the floor's rim band. Protects: A post out in the crowd floor or off the floor
+below.perimeter-footing warning  # Every perimeter column stands on a footing segment. Protects: A column without footing; below ground
+below.raft-slot blocking  # Each tower raft slot exists, is clear of megacolumn foot zones and footings, and holds its stair, lift, lobby and passage. Protects: A slot cut through a megacolumn foot or missing its room
+site.yard_on_plate blocking  # The yard lies wholly within the ground plate. Protects: A yard hanging off the plate: floating paving over the void
+site.boulevard_end warning  # The boulevard's paving ends where the entry plaza starts. Protects: A gap or overlap between boulevard and plaza paving
+site.plate_cuts_roads blocking  # Every roadway and site walk stays on the ground plate and off its cuts and openings. Protects: Road with a hole under it: missing road paving
+site.within_bounds warning  # Every part and piece lies inside the site rectangle plus the ground's run east. Protects: Stray parts off the site
+site.heads_on_site warning  # Every service head's opening lies on the site, outside other owners (INFO if heads are lost). Protects: A missing service stair head
+site.heads_door_face warning  # Every service head has a door face clear of other owners. Protects: A service stair head with no door
+site.exit_route_plaza warning  # Each exit route is paved from its threshold across the plaza to its edge. Protects: Gap in paving on a player's exit path
+site.exit_route_tower warning  # Each exit route is paved from its threshold up to the tower's face. Protects: Gap in paving on the path to a tower lobby
+site.no_holes blocking  # Every sampled point of the plaza and grounds is paved, planted, an opening or another owner's. Protects: Missing paving: holes where players would walk or fall
+site.cut_closed_below blocking  # Each plate cut is closed from below by the site. Protects: Looking up through the street into the site's underside: open sky or fall
+site.kerbs warning  # Kerbs frame the ramp's trench, the s5 openings and the heads. Protects: An unprotected edge round a hole
+site.yard_no_place warning  # WARN: no yard place keeps the setback off the east tower. Protects: Yard crowding NEEDLE
+landscape.door_span_unplaced warning  # WARN: a service head's door span meets another owner, so its door falls back to the centred door. Protects: A door in a different place from its design
+landscape.door_face_moved warning  # WARN: a service head's door opens on another face because its given face meets another owner. Protects: A door facing a different side
+landscape.head_inside_owner warning  # WARN: a service head's opening lies inside another owner's outline, so the head is not built. Protects: A missing service stair head
+landscape.door_no_face warning  # WARN: no walled face clears the other owners for a door (lost_doors; fails the heads_door_face row). Protects: A service head with no door
+landscape.sign_not_built warning  # WARN: a head's sign is not built because another owner's outline lies across it. Protects: A missing sign
+district.ground_escalators warning  # The escalator for each of S-H1, S-H2, S-JADE, S-H5 exists, landing on the deck clear of roads, sidewalks, lots, stairs and walker routes. Protects: A missing escalator
+district.ground_car_heads blocking  # Every approach of every node has its car (signal) heads. Protects: A junction with no signal heads
+district.roadways_on_plate blocking  # Every roadway and site walk is on the plate, off the Seoul site's cuts and openings. Protects: A road with a hole under it
+
+# alignment
+roof.spring-spine-plate warning  # Spine end plate sits on the tower face and the spring on the outline. Protects: gap or poke at the spine's bearing on the tower
+roof.spine-record retired  # Each spine's centre matches its spine_curves record over all bays. Guards: spine drifting from the plan. Retired: data self-consistency
+roof.spine-plate-face warning  # Spine end plate face lies on the spring, size equals the section. Protects: gap at the spine's end
+roof.spine-flush warning  # Spine members flush at each panel point. Protects: step or gap between spine members
+roof.spine-hub-face warning  # Spine ends on the crown hub's face. Protects: gap between spine and hub
+roof.rib-station-centre warning  # Two rib pieces at a station pass through its centre point. Protects: misaligned rib joints
+roof.rib-end-touch blocking  # Every rib piece end off a station touches a member or lattice part. Protects: a floating rib piece
+roof.node-plate-square warning  # Node plates square to S and set under it. Protects: misaligned or poking node plate
+roof.deck-layer warning  # Deck part corners inside the deck layer S to S+DECK_T. Protects: board sunk or standing proud of the roof
+roof.deck-layer-misfit warning  # Parts of misfit boards past the deck layer (WARN note). Protects: board stray at S's creases
+roof.deck-misfit-count warning  # Boards S strays from past DECK_SAG_SHARE at BOARD_MIN. Protects: uneven boards at creases
+roof.deck-run-ends warning  # A run's end lines did not settle in CHAIN_ROUNDS; a board lifts off its end lines. Protects: a board slightly lifted at one run
+roof.skin-tables blocking  # Skin tables hold the layout's parts in order, counts match. Protects: shipped skin rows that differ from the module's layout (row consistency)
+roof.skin-on-s warning  # Skin parts sit within ON_S_TOL over the surface S. Protects: shingle sunk or floating off the roof
+roof.skin-head-joints warning  # Widest head joint between shingles. Protects: visible gap between shingles
+roof.curb-rising warning  # A fin face's stations still rising after CURB_ROUNDS; joints still meet. Protects: curb step or overlap on SkyGate fin
+roof.edges-lengths warning  # Oak lengths meet on their stations; reveals between lengths. Protects: misaligned or gapped edge beams
+roof.edges-end-face warning  # Edge-beam end face centre and direction match the spring. Protects: gap at the beam's end
+roof.edges-uplight-window blocking  # One uplight housing in each clear window, centred. Protects: misplaced light housing
+roof.height-probes blocking  # Built top at the stage centre and each mouth crown within the design band. Protects: roof too high or low versus design
+stadium.inner_fascia_face_clear warning  # The inner fascia face is clear of parts over the CONCOURSE_CLEAR band (none proud). Protects: Parts sticking out of the inner fascia face
+stadium.arch_springs_crowns warning  # Arch springs and crowns sit at the expected angles and heights. Protects: Misplaced arch against the joints
+stadium.exit_angles warning  # Exits sit on their archive thresholds' angles. Protects: Exit offset from its door
+stadium.lobby_ceiling_kit warning  # The lobby slats match Kit.LiftHall's ceiling section on a 0.05 backing. Protects: Ceiling looking unlike the lift hall's
+stadium.lobby_slat_spacing warning  # Slat count and spacing follow the G hall rule. Protects: Uneven slat pitch
+stadium.stage_equipment_arc warning  # Mixer and 4 players on the counter top along the arc, square to bearing, DJ side EQUIP_INSET past the brass edge. Protects: Gear floating or crooked on the counter
+stadium.stage_laptops warning  # Laptops and headphones at both ends of the run, on the counter top. Protects: Gear floating off the counter
+stadium.stage_djfront_lights warning  # One DjFront light per DJ on the cabinet facet holding that DJ's bearing. Protects: Light on the wrong facet or missing
+stadium.wall_louvre_band warning  # Every louvre corner lies inside the wall's set-back band. Protects: Louvres off the wall plane or poking out
+stadium.forks_foot_socket_axis warning  # Every foot socket sits on its branch's axis. Protects: Crooked socket (sub-stud)
+stadium.forks_plate_on_beam warning  # Every bearing plate on the ring beam's top, inside it and within the pier's width of its bearing. Protects: Plate off the beam (sub-stud)
+stadium.forks_plate_bolt_caps warning  # Every plate's 180 bolt caps square to it, seated on its top and inside it. Protects: Crooked bolt caps
+stadium.forks_top_socket_axis warning  # Every top socket on its branch's axis. Protects: Crooked socket (sub-stud)
+stadium.forks_knuckle_hang warning  # Every top knuckle hangs from its shoe (widest gap). Protects: Floating knuckle
+stadium.forks_shoe_reach warning  # Every shoe within SHOE_REACH_ALONG of its landing along the beam, first and last within SHOE_END_REACH_ALONG. Protects: Roof uplight housings colliding with shoes
+stadium.forks_shoe_bolt_caps warning  # Every top shoe's 4 bolt caps square to its bottom, seated, inside a cheek. Protects: Crooked bolt caps
+stadium.forks_shoe_row_inside_beam warning  # Every top shoe row inside the edge beam over it (largest overhang). Protects: Shoe overhanging the beam
+stadium.tie_crossing_axes warning  # Tie: both pieces' axes pass through every crossing's centre. Protects: Crooked tie crossing (sub-stud)
+stadium.tie_node_plates_enclose warning  # Tie: node plates enclose the pieces' ends and fills on both faces and between them. Protects: Tie piece poking past its node plate
+stadium.tie_plate_bolt_caps warning  # Tie: every shoe plate's 4 bolt caps square, seated on its front, inside it. Protects: Crooked bolt caps
+stadium.tie_end_square warning  # Tie: every end run's square end meets its seat's face (widest gap). Protects: Gap at the tie end
+stadium.joint_geometry warning  # Per joint: half-angle from its exits equals the tower's record, opening width at the seam, face-to-plinth gaps. Protects: Joint opening mismatched with the tower
+stadium.head_opening_matches blocking  # Per slab/deck opening: opening matches its Heads points within JOINT_TOL, material over it at most a small area. Protects: Hole in the slab not matching the stairwell (gap or slab covering)
+towers.gallery-geometry warning  # Per gallery: axis on the drum's vertex grid, starts SET off the drum face, 2 jambs, walls ok, no corner inside the drum. Protects: A gallery misaligned with the drum or poking into it
+towers.lift-doors warning  # Each lift door has 2 leaves and a seam of the house width and height, leaves not structural. Protects: A lift door of the wrong size or solid leaves that block the doorway
+towers.lift-wall-fields warning  # A landing's Lifts row wall values equal the other landings'; terrace/sky also storey. Protects: Lift HUD or call panel misplaced on that floor
+towers.lobby-floor-top warning  # The lobby floor parts' tops sit at the Stadium slab top. Protects: A step or lip between the lobby floor and the slab
+towers.street-door-faces-out warning  # The street door's outward normal points away from the drum and the door sits farther out than the tower centre. Protects: A street door on the wrong side of the tower
+towers.band-ends warning  # Design non-kit towers: foot band stops END_GAP short of each end run's glazing at both ends. Protects: Sub-stud gap or overlap at the band's ends
+towers.ring-roof-flat warning  # Design non-kit towers: the ring's roof is flat at TERRACE_Z, nothing sits on it, Terraces row exists. Protects: Uneven or cluttered ring roof
+towers.terrace-lift-row warning  # The terrace's LiftLobby model and Lifts row path exist, storey equals the Kit storey, z equals the ledge z. Protects: Terrace lift landing mis-registered
+towers.ledge-height warning  # The terrace ledge's z equals the collar top (the drum top). Protects: A step between collar top and ledge
+towers.ledge-width warning  # The ledge width is the house ledge width, square to every face edge. Protects: Uneven ledge/walkable band
+towers.sky-level warning  # Sky floor z lies at the requested metre level (or its module's z), has the clear band and agrees with crown pod/room tops. Protects: Sky floor at the wrong height relative to facade glass or loft
+towers.sky-pod warning  # SkyGate pod: box inside the frame, ends/slot SET inside the posts, no part inside a post. Protects: Pod walls clipping posts
+towers.sky-pod-landing warning  # Pod floor and landing tops sit at the floor z and door sill. Protects: A step at the pod door
+towers.rig-housed-in-stone warning  # (b) Every corner of a housed rig column envelope is at least SET inside the built stone at sampled heights. Protects: Steel column poking out of its stone housing
+towers.raft_pieces_on_yaw warning  # Raft pieces lie on the raft's yaw and inside its extent. Protects: a raft piece turned off or reaching past its raft
+towers.raft_note_slot_turn retired  # NOTE: a slot turns off its raft's axes, so it is cut by its bounding box. Retired: a deliberate design handling, not a pass/fail
+towers.rig_column_housed blocking  # (b) A column inside its tower's stone stays at least SET inside at every sampled height. Protects: A rig column pulled out of its housing, leaving a gap or a floating member
+towers.roof_seat_shoes_built blocking  # Every roof-seat shoe is built as its shoe_box rows and sits on its spring's bearing face. Protects: A roof shoe missing or off its bearing, so the roof edge floats
+towers.roof_seat_shoes_seat blocking  # Each shoe seats wholly on a member's face or in the stepped facade. Protects: A shoe hanging off the member that carries it
+towers.roof_seat_shoe_front warning  # Each shoe's front face is SLOT_W from its spring's member end. Protects: A visibly wrong gap of the roof's lit slot at a shoe
+towers.bearer_beam_square warning  # The bearer beam is square to its facet and level, its top at the return's underside, the knee brace at 45 degrees meeting the beam 16 out. Protects: A tilted or drooping bearer beam under the roof return
+towers.crown_loft_top warning  # A design tower's loft top equals its crown's foot. Protects: A step or gap between loft and crown
+towers.crown_heights warning  # The crown's apex, lamp top, roof top or beam underside match the archive heights. Protects: A crown taller or shorter than the archive tower
+towers.frame_nodes warning  # Every member end is on a node and every collar is shared by two members. Protects: A frame member floating off its node
+towers.frame_needle_top warning  # NEEDLE frame's highest part and table top match the point's apex. Protects: A frame top off the crown apex
+towers.frame_aperture_boxes warning  # SKY GATE aperture frame parts equal the archive's boxes in position, size and yaw. Protects: An aperture frame off its archive shape
+production.ring-sag warning  # A ring's polygon chord sag stays under Detail.RingSag. Protects: a visibly faceted ring
+production.gate-fit warning  # Every compound gate is no wider than its gap and no taller than its fence. Protects: A gate overlapping its fence posts
+production.spines-on-sector-bounds warning  # Each spine's azimuth lies on a sector boundary. Protects: a spine off its sector boundary, out of step with the sectors
+production.spine-seats warning  # Each spine curve starts at its seat (or each truss ends at its seat), within SEAT_TOL. Protects: a spine or truss end off its seat
+production.ring-heights warning  # Each ring's top is at the archive height and its depth is THICKEN times the archive's. Protects: a ring off its archive height or depth
+production.hanger-on-spine warning  # Every ring hanger's top is on a spine Hang line (SEAT_TOL) and its foot inside its ring's band. Protects: a hanger off its spine
+production.riser-square warning  # Every riser is square to its compound (a whole quarter turn). Protects: A crooked riser hatch
+production.riser-access-faces-centre retired  # Every riser's access wall faces its pad's centre. Guards: Hatch facing the wrong way. Retired: orientation boolean, nothing a player relies on
+production.monitor-on-ring warning  # Each moved monitor stays on its archive ring and height. Protects: A moved monitor off its ring by under a stud
+production.fixture-mount-gap warning  # Every fixture's mount part touches its mount within MOUNT_TOL. Protects: a fixture floating off its mount
+production.led-strip-on-ring warning  # Every LED strip part meets its ring within MOUNT_TOL. Protects: a strip floating off its ring
+production.centre-low-derived retired  # Kit's Low equals the clearance rule's derived lowest tilt. Retired: self-consistency
+below.road-meets-ramp warning  # The service road's last leg runs on the ramp's axis into its head. Protects: A truck road off the ramp axis by under a stud
+below.head-concourse warning  # Each concourse stair head is inside the band's outer face and within the maximum arc. Protects: A stair head poking out of the concourse band
+below.lobby-heads warning  # My lobby stair, landing and shaft sit on the tower interiors' cut and are held by the slot grown by RWT. Protects: A lobby opening misaligned with the tower's by under a joint
+below.street-stop-flush warning  # Each street lift stop is flush with the lobby floor top or the plaza. Protects: A hundredth-of-a-stud step at a lift
+below.street-surface warning  # Each lift stop's landing surface in Towers/Site is at the stop's z (or notes none yet). Protects: A hundredth-of-a-stud step; or missing owner surface
+below.ramp-stable warning  # TruckRamp's plate opening is the same before and after the sections. Protects: Road and ramp not meeting
+below.head-doors warning  # Every head door span lies on its face's edge. Protects: A door span off its edge by a hair
+core.slab_heights retired  # Stage_base, grade_slab and concourse_slab tops sit at the archive's stage_z / floor_z. Retired: archive data, not the built output
+core.entrance_landmark retired  # The grand-entrance landmark is within tolerance of the user-approved point. Retired: compares to an approval figure, not a player-visible fault
+core.tower_landmarks retired  # Gust, SkyGate and Needle landmarks against the approved points (only INFO once seoul_towers owns the footprints). Retired: already demoted to INFO
+core.tower_a_axis retired  # Tower A lands east of the centre and within tolerance of the east-west axis. Retired: archive sanity check
+core.dj_yaw retired  # DJ01's archive facing azimuth maps to plan yaw 0 (the axis mapping holds). Guards: a DJ facing the wrong way. Retired: single-constant mapping test; Play shows a wrong facing
+site.ramp_orientation warning  # The TruckRamp runs north-south with its head at its south end where the road comes up. Protects: Truck road meeting its ramp backwards
+site.ramp_last_leg retired  # The east leg lies south of the ramp's head, so the last leg runs north into it. Guards: Road geometry feasibility. Retired: layout bookkeeping
+site.ramp_carriageway warning  # The carriageway's width fits inside the ramp opening, both edges inside. Protects: Road overhanging the ramp opening edge, a visible gap or overlap
+site.ramp_axis_leg retired  # The last leg ends on the ramp's axis x at its head y. Guards: the road meeting its ramp. Retired: float-tolerance equality
+site.daero_centre warning  # Dalbit-daero's centre line equals the root's y. Protects: Boulevard off the stadium axis
+site.extension_reach retired  # The boulevard's extension reaches about 440 east of Saebyeok-gil. Retired: approval figure
+landscape.link_unsettled warning  # WARN: the boulevard's link did not settle in LINK_STEPS passes. Protects: A slightly misaligned link
+district.stair_run warning  # Every stair's run is its rise times TREAD. Protects: A stair with uneven risers
+district.ground_stairs_flush warning  # No stair or escalator reaches under a deck span: each meets its deck edge flush. Protects: A stair clipping into a deck
+
+# budget
+roof.estimate retired  # INFO: the lattice's estimated part count before the spines and edges, against the Roof's BUDGET_MIN to BUDGET_MAX. Guards: part cap overrun predicted before building. Retired: always passes (an INFO line)
+roof.spine-model-size warning  # Parts per spine model. Protects: streaming chunk size
+roof.lattice-model-size warning  # Parts per Lattice model. Protects: streaming chunk size
+roof.deck-model-size warning  # Parts per Deck model. Protects: streaming chunk size
+roof.skin-model-size warning  # Parts per skin chunk model. Protects: streaming chunk size
+roof.parts warning  # Total roof parts within the budget. Protects: the Roof's part budget, its share of the place's part cap
+stadium.model_holds_parts retired  # Per-model part count printed for every stadium model (Floor, Drum, Concourse, Gallery, Exit, InnerWall, Wall, WallLine*, WallForks*, JointBlock*, Stage, Reveal, Set; xN instances). Retired: bookkeeping, the cap rows below are the real check
+stadium.floor_model_cap warning  # Every floor model holds at most MAX_PARTS parts (seoul_stadium_floor). Protects: Part cap per model
+stadium.floor_total_aim retired  # Floor total vs the aim. Retired: aim figure, the group budget row governs
+stadium.drum_model_cap warning  # Every drum and concourse model holds at most seoul_plan.CHUNK parts. Protects: Part cap per model
+stadium.drum_total_budget warning  # Drum plus concourse parts total vs the budget; also counts lights and sliver omissions. Protects: part count creep in the drum
+stadium.entrances_model_cap warning  # Every entrances model holds fewer than MAX_PARTS parts (seoul_stadium_entrances_checks). Protects: Part cap per model
+stadium.inner_wall_models warning  # Every inner wall and inner pier line model holds at most seoul_plan.CHUNK parts. Protects: Part cap per model
+stadium.lobby_ceiling_parts retired  # Prints the parts the lobby ceiling adds to Arrival (backing and slats). Retired: count bookkeeping
+stadium.stage_model_cap warning  # Every stage model holds at most MODEL_PART_CAP parts (seoul_stadium_stage). Protects: Part cap per model
+stadium.wall_model_cap warning  # Every wall model holds at most seoul_plan.CHUNK parts. Protects: Part cap per model
+stadium.wall_total_budget warning  # Wall parts against WALL_BUDGET; lights and the component breakdown printed. Protects: part count creep in the wall
+stadium.forks_part_count_item18 retired  # INFO: the fork part count against item 18's range for the whole wall. Retired: INFO against a brief estimate
+stadium.forks_model_cap warning  # Every wall fork model holds at most seoul_plan.CHUNK parts. Protects: Part cap per model
+stadium.global_model_cap warning  # Every stadium model holds at most seoul_plan.CHUNK parts. Protects: Part cap per model
+stadium.group_budget_drum warning  # Drum, concourse and entrances parts against their budget, at most BUDGET_LIMIT times it. Protects: part count creep
+stadium.group_budget_wall warning  # Outer wall parts against WALL_BUDGET, at most BUDGET_LIMIT times it. Protects: part count creep
+stadium.group_budget_forks warning  # The wall's fork parts against FORKS_BUDGET, at most BUDGET_LIMIT times it. Protects: part count creep
+stadium.group_budget_floor warning  # Floor and DJ platform parts against their budget, at most BUDGET_LIMIT times it. Protects: part count creep
+stadium.total_parts retired  # Total stadium parts, printed. Retired: informational total
+towers.part-size-range blocking  # Every part row's sizes lie within the minimum and Roblox's maximum part size. Protects: Parts Roblox cannot build (oversize/degenerate), a build error or missing part
+towers.model-chunk-cap warning  # No Parts model in the Towers section holds more than the chunk cap. Protects: Part-cap overrun per model (streaming/build cost)
+towers.facade-glass-builds blocking  # Per tower: facade glass triangles all build (none degenerate or oversize) and the part count equals the FacadeCount table. Protects: Missing facade glass panes (a pane that cannot be built is absent)
+towers.lines-part-size blocking  # Per design tower: largest lit-line part within the Roblox part-size limit. Protects: Unbuildable oversize part
+towers.lobby-part-count warning  # Per tower lobby: parts counted; every model within the chunk cap. Protects: Part cap overrun
+towers.terrace-part-count warning  # Terrace parts per model within the chunk cap. Protects: Part cap overrun
+towers.sky-part-count warning  # Sky floor parts at or under the sky budget and each model within the chunk cap. Protects: Part budget
+towers.archive-lobby-budget warning  # Archive lobbies: parts within the lobby budget and each model within the chunk cap. Protects: Part cap
+towers.kit_block_edges warning  # Each block shape edge length is a legal part size. Protects: a kit form edge that no legal part size can build
+towers.crown_sizes warning  # Every crown part side is a legal part size and the crown has parts. Protects: Parts below the build limit or above 2048
+towers.crown_chunks warning  # Crown parts sit in Persistent crown models under the tower's Persistent model, none above CHUNK_CAP. Protects: A chunk model beyond the parts cap
+towers.frame_part_size warning  # Every frame part is within MAX_SIZE. Protects: A part above the engine limit
+towers.frame_chunks warning  # Frame chunk count equals the table and the largest chunk is within CHUNK_CAP. Protects: Chunk part-count overflow
+production.fixture-family-count retired  # Each fixture family (Head, Laser, LedBar, Haze, Speaker, Wash, Reveal) has the briefed row count. Retired: counts against a brief, not a player-visible rule
+production.fixture-group-count retired  # Each pylon/ring group of Head, Laser, Speaker has the briefed row count. Retired: counts against a brief
+production.pylon-part-counts retired  # Every pylon has the expected count of Columns, Horizontals, Diagonals, Stiles, Rungs, Platforms, Guards, Modules. Retired: count bookkeeping
+production.model-part-cap warning  # Every Production model is at or under the part cap. Protects: Part cap exceeded in a model
+below.part-estimate retired  # Estimated total parts against the range (WARN text only; always passes). Retired: superseded by below.fit-out-count
+below.model-cap warning  # Every model has at most MODEL_CAP parts. Protects: Part cap exceeded
+below.fit-out-count warning  # The fit-out's total parts against answer 39's range: over PARTS_RANGE max fails; under the min is a WARN. Protects: part count creep in the Below fit-out, against its range
+core.fall_limit blocking  # The lowest built part's world y is above FALL_Z (FallenPartsDestroyHeight, context_plan.FALL_Z). Protects: Parts destroyed by the engine's fall height or players dying under the world
+site.chunk_parts warning  # Every chunk model holds at most CHUNK parts (seoul_plan.CHUNK), and no part sits at the section root. Protects: Slow loading of big models
+site.part_count warning  # Site rows plus estimated piece parts under the plaza, boulevard and landscaping budget. Protects: the Site's part budget, its share of the place's part cap
+district.ground_plate_size blocking  # No ground plate exceeds the largest Roblox part dimension. Protects: A build error from an oversize part
+district.fall_height blocking  # FallenPartsDestroyHeight lies under the district's lowest built part (market slab, plate underside, pool bed). Protects: Parts destroyed by the engine's fall height or players dying under the world
+district.parts_estimate warning  # The district's estimated part total (printed, not gated: no pass or fail). Protects: the district's share of the place's part cap (core.place_part_cap checks the whole place)
+
+# paths
+stadium.floor_well_lanes blocking  # Nothing above the floor inlays in the 12 lanes round the well heads. Protects: Stair heads blocked by floor furniture
+stadium.opening_span_head blocking  # Nothing inside an opening's span below its head. Protects: A door or opening blocked by a part
+stadium.glazing_span_clear_height blocking  # Nothing in the glazing line inside a span below the concourse's clear height. Protects: Head-bumping or blocked concourse span
+stadium.entrance_door_path blocking  # Per grand/joint entrance: door clear width, path free of parts, inner wall cut at least the door width. Protects: Doorway too narrow or blocked, wall cut narrower than the door
+stadium.exit_door_path blocking  # Per exit: door clear width at least EXIT_CLEAR, path free of parts, inner wall cut at least that. Protects: Exit too narrow or blocked
+stadium.inner_wall_well_heads blocking  # Inner wall clear of the 4 well heads; nothing below the door head over a well. Protects: Stair heads blocked
+stadium.arrival_stair_lanes blocking  # Arrival stair's lanes from its head at least ROUTE_MIN_STUDS, nothing over it. Protects: Arrival stair too tight or blocked
+stadium.inner_pier_lanes blocking  # Inner piers: no part below the door head in a well lane, joint lane, joint clear arc, inner wall cut, or the arrival lobby. Protects: Piers blocking doors or stair lanes
+stadium.inner_pier_lines_lanes warning  # Inner pier line strips: none below the door head in a lane, joint arc, cut or the lobby. Protects: Strips blocking a doorway
+stadium.dj_walk_set_approaches blocking  # Per DJ set: each approach along the DJs' walk band is clear of the stair guard. Protects: DJ cannot walk to the set
+stadium.dj_walk_between_sets blocking  # The walk between the DJ sets along the walk band is clear of the stair guard. Protects: DJ cannot walk between decks
+stadium.wall_exit_clear_width blocking  # No pier, louvre or beam inside an exit's, arrival's or joint's clear width below its head. Protects: Wall parts blocking an exit
+stadium.wall_exit_lane blocking  # Per exit and the arrival: a lane on its axis through the outer wall is clear of the wall below its head. Protects: Exit lane blocked by the outer wall
+stadium.joint_arc_clear blocking  # Per joint: the arc from the concourse to the seam is clear to its height, but for free-standing jambs and columns. Protects: Joint passage blocked
+stadium.joint_middle_lane blocking  # Per joint: a lane on its angle from inside the inner wall through the lobby to the tower's face is clear to its height. Protects: Joint middle lane blocked
+stadium.joint_exit_lane blocking  # Per exit in a joint gallery: a lane clear into the lobby. Protects: Exit leading into a joint blocked
+stadium.well_walkable blocking  # Walkable round each stairwell: clearance, step-off lane, ring of samples clear. Protects: Stair head blocked or too tight
+stadium.below_stair_treads blocking  # Per Below stair: no stadium part in its treads' volumes (riser under each to DOOR_H over it). Protects: A stadium part blocking a stair
+towers.gallery-heads blocking  # Per gallery (seoul_towers_heads.check_gallery): nothing in stair cut/opening/shaft/landing, floor area equals region less cuts, primary route at least CLEAR_PRIMARY wide. Protects: Blocked or holed gallery floor, narrow walk past the stair heads
+towers.lobby-routes blocking  # A CLEAR_PRIMARY-wide route from the street door to the opening, lift hall, exits, below stair, service lift and open stair foot. Protects: Unreachable destinations inside the lobby
+towers.lobby-seats-reachable blocking  # Every lobby seat is reachable from the street door at agent radius. Protects: Unseatable chairs
+towers.terrace-walk-routes blocking  # A CLEAR_PRIMARY-wide walk from each door to each terrace end (or its first fin). Protects: Blocked terrace walk
+towers.terrace-door-lane blocking  # Each door's CLEAR_PRIMARY-wide lane across the bays is free of parts. Protects: Obstruction at the terrace doors
+towers.terrace-seats-reachable blocking  # Every terrace seat is reachable from a door. Protects: Unreachable benches
+towers.terrace-hall-routes blocking  # A CLEAR_PRIMARY-wide route in the terrace hall from each door and the stair head to the lift hall. Protects: Hall unreachable from the doors or stair
+towers.terrace-stair blocking  # The open stair has the right risers (equal, not above the house riser max) and its top landing meets the ledge. Protects: A stair that does not reach the terrace or has bad risers
+towers.sky-route-out blocking  # A CLEAR_PRIMARY-wide route out of the lift hall's mouth. Protects: Blocked exit from the sky lift hall
+towers.sky-core-aisle warning  # An aisle of CLEAR_AISLE round the core reaches all four core faces. Protects: Cannot walk round the core
+towers.sky-pod-door blocking  # Pod door clear way is free of parts and the walk through is at least CLEAR_PRIMARY wide; route continues from the hall mouth through the door. Protects: Blocked pod door
+towers.archive-lobby-routes blocking  # Archive lobbies: CLEAR_PRIMARY-wide routes from the street entrance to the lift hall and the gallery. Protects: Lobby unreachable
+towers.archive-lobby-seats blocking  # Archive lobbies: every seat reachable. Protects: Unreachable seats
+towers.warn_below_service_stair warning  # WARN seoul_below_service: the north-east service stair does not fit at its preferred head corner (within SETBACK of a tower's footprint). Protects: The stair is placed at a searched fallback corner; walkable
+production.ladder-pitch warning  # Every pylon ladder's largest rung gap is within the climb pitch. Protects: An unclimbable ladder (inside the compound fences, not on a public route)
+production.spot-approaches warning  # One DJ approach per stand, each ending at its stand. Protects: A DJ approach path that stops short of its stand
+production.centre-vs-walk-band blocking  # Every Centre unit is outside the DJs' walk band. Protects: A post in the DJs' walking band
+production.centre-vs-approaches blocking  # Every Centre unit stands off every DJ approach line (lane width LANE_W). Protects: A post on the DJs' approach route
+below.stair blocking  # Each stair's riser height, tread run, headroom, spiral rules, turn rise and width. Protects: An unclimbable or head-bumping stair
+below.ramp-slope warning  # The truck ramp's slope is at most RAMP_SLOPE. Protects: A steeper ramp; still walkable
+below.head-stage blocking  # Each stage spiral flight/landing head stays within s2's head radius. Protects: A stair head outside its cut in the deck
+below.head-lobby blocking  # Each tower lobby head (stair, shaft, landing) is inside its tower footprint and raft slot. Protects: A lobby stair or lift outside its slot
+below.door-joins blocking  # Every door/opening joins two spaces and every room has a door (no door into the earth). Protects: A room without a door or a door into rock
+below.walk blocking  # Every arrival reaches every target on each level's walkable grid. Protects: Unreachable rooms, stairs or lifts
+below.yard-stair blocking  # The yard service stair is placed beside the ramp at least BOH wide. Protects: A missing or narrow yard stair
+below.lift-exit blocking  # Each lift stop's exit lane (AISLE x AISLE) is clear of parts from a riser to DOOR_H and has a floor at its middle. Protects: A blocked lift door or no floor outside it
+below.flight-heads blocking  # Every flight's head meets a walking surface within HEAD_GAP of its last riser line. Protects: A stair arriving at nothing
+site.path_widths warning  # Primary routes and other paths are wide enough. Protects: Pinched paths on the site
+site.links_built warning  # Every link to a tower's walk (boulevard links, north promenade, yard) was built. Protects: A disconnected tower walk
+site.walk_reach blocking  # Walkable over paving from the entry plaza to all targets (exits, tower walks, lobby sides, yard, service heads, heads' doors). Protects: A place players cannot walk to
+site.goods_lift_door_approach warning  # GoodsLiftPlaza's door has a paved approach on its E side. Protects: A door with no approach
+landscape.link_not_built warning  # WARN: a link, path or yard door path is not built (lost_links; fails the links row) or a door lies beside the yard. Protects: A missing walk link
+landscape.path_cut_back warning  # WARN: a path is cut back or not built because another owner's outline lies across it. Protects: A shortened path
+district.deck_links warning  # Every near tower has a deck link to its base at DECK_Z. Protects: A tower with no deck connection
+district.min_widths warning  # Every sidewalk, alley, deck, bridge and stair meets its minimum width. Protects: Pinched walkways
+district.walk_network blocking  # One breadth-first network from Dalbit's lobby reaches every target (lobbies, transit stop, sunken market, every deck span, shop doors). Protects: A place players cannot walk to
+district.ped_routes warning  # Each pedestrian route stays on walkable pieces, changes level only on stairs, crosses roads only on crosswalks. Protects: NPC walkers cutting across roads or off walkable ground
+district.walk_room_goals warning  # Every walker route goal keeps room off every obstacle. Protects: NPC walkers brushing walls
+district.walk_room_legs warning  # Every leg between obstacles keeps room off each. Protects: NPC walkers clipping walls
+district.places_clear warning  # Plaza benches, totem, lanterns, pool, market tents, deck posts and deck columns keep room off every walker leg and the G hall exit line. Protects: Props in the walking path
+district.keeper_spot warning  # Each shop keeper stands behind the counter with clear sides, inside the shop, off the customers' way in. Protects: A shopkeeper blocking the door or standing in a wall
+district.boutique_door_aisle blocking  # The door's opening and parked leaves clear an aisle deep. Protects: A blocked boutique doorway
+district.boutique_fittings_reached blocking  # From the door at the aisle width, all 13 fittings are reachable. Protects: A fitting the player cannot reach
+district.boutique_loop warning  # A loop round the table keeps aisles and its ring. Protects: Cramped movement round the table
+district.street_clear_legs warning  # Every solid street piece keeps room off the walker legs and the G hall door exit line. Protects: A prop in the way of NPC walkers
+district.street_deck_width warning  # Deck pieces leave the deck's least width clear beside them. Protects: A pinched deck
+
+# other
+roof.centre-height retired  # Roof surface S at the stage centre equals the lowered design height. Retired: self-consistency of two constants
+roof.mouth-crown retired  # Each mouth's crown S and archive bearing match the design. Retired: restates constants
+roof.arrival-mouth retired  # Arrival mouth's crown bearing equals the stadium's arrival angle. Retired: restates constants
+roof.spring-section retired  # Each spring's point, direction and section size (INFO line, always passes). Retired: informational print
+roof.seat-soffit retired  # SkyGate's seat is stone with no recess soffit over it. Retired: restates a design fact
+roof.terrace-ends retired  # A terrace's ends lie outside the roof's plan. Retired: no player consequence
+roof.lattice-parts retired  # Lattice part counts by kind (INFO). Retired: informational
+roof.rib-counts retired  # Counts of ribs, pieces, nodes and every part left out, shortened or conflicting. Retired: counter dump, real conflicts covered by overlap checks
+roof.deck-parts retired  # Deck part counts (INFO). Retired: informational
+roof.deck-counts retired  # Deck counts line plus misfit list (WARN note). Retired: counter dump, covered by deck-misfit-count
+roof.skin-tile-count retired  # Raised tiles match one in 7 whole cells. Retired: statistic
+roof.skin-tile-spread warning  # Raised-tile share per band stays near one in 7. Protects: visible clumping of tiles
+roof.skin-parts retired  # Skin part counts (INFO). Retired: informational
+roof.curb-rows blocking  # Curb rows hold the layout's boxes in order. Protects: shipped curb rows that differ from the module's layout (row consistency)
+roof.curb-widths retired  # Curb box counts and widths (INFO). Retired: informational
+roof.edges-section blocking  # Edges section holds the module's models and parts. Protects: a shipped Edges section that differs from the module's models and parts (row consistency)
+roof.edges-light-line blocking  # Soffit lights on each mouth: count equals plan, gaps within one step. Protects: uneven light spacing
+roof.edges-uplights blocking  # Uplight counts on mouths, return, tower edges, spines equal the plan. Protects: missing warm uplights
+roof.edges-tags warning  # No show tags on the module's parts. Protects: a stray show tag putting roof architecture under the runtime show
+roof.housed-columns retired  # Housed columns left out over their housed z ranges. Retired: informational
+roof.flags-structural retired  # Roof members on the deck line flagged structural and not decor. Retired: flag bookkeeping
+roof.flags-decor retired  # Glow rows flagged decor, brass rows counted. Retired: flag bookkeeping
+roof.meta retired  # Every Roof row has a Meta row. Retired: schema bookkeeping
+roof.lock retired  # Every Roof row carries the structural lock flag. Retired: schema bookkeeping
+stadium.floor_slab_archive_ids retired  # The slab carries the archive ids site.grade_slab, concourse_slab, drainage_channel. Retired: id bookkeeping
+stadium.floor_stair_signs warning  # One stair sign per well. Protects: A stair without a sign (minor wayfinding)
+stadium.floor_rows_rebuild retired  # The Built table's floor part count equals the part count of the floor built again (counts only; the rows themselves aren't compared). Retired: self-consistency bookkeeping (part counts)
+stadium.perimeter_fascia_meta retired  # Every surviving perimeter_fascia id is in exactly one Meta row. Retired: id bookkeeping
+stadium.perimeter_fascia_omitted retired  # Omitted perimeter_fascia ids are absent. Retired: id bookkeeping
+stadium.perimeter_column_meta retired  # Every surviving perimeter_column id is in exactly one Meta row. Retired: id bookkeeping
+stadium.perimeter_column_omitted retired  # Omitted perimeter_column ids are absent. Retired: id bookkeeping
+stadium.entrance_records retired  # Entrance record count and keys. Retired: data bookkeeping
+stadium.entrance_kinds retired  # Entrance kind counts. Retired: data bookkeeping
+stadium.entrances_table_match retired  # The section's entrances table equals this module's records. Retired: self-consistency
+stadium.sign_middle_dot warning  # Entrance sign text holds no middle dot. Protects: the user's rule against the middle dot in game text (the row writer already refuses one, so this can't fail)
+stadium.sign_text_middle_dot retired  # No sign text anywhere in the section holds the middle dot (the section-wide superset of stadium.sign_middle_dot). Guards: the user's rule against the middle dot in game text. Retired: always passes: the row writer refuses a middle dot
+stadium.inner_pier_count retired  # Inner piers: the built piers and their parts each equal the expected count. Retired: per-model count bookkeeping
+stadium.inner_pier_lines warning  # Inner pier lines: runs, lit piers, 90 strips each Tower white and LIT, clockwise, at most 0.2 studs inside the plane, under the washes. Protects: Light strip colour/lit flag wrong or floating off the pier face
+stadium.stage_archive_ids retired  # Every stage.* archive id and DJ set built in its own models. Retired: id bookkeeping
+stadium.stage_unbuilt_ids retired  # Access_lift, stage_service_pit and the counters and consoles are deliberately not built here. Retired: omission bookkeeping
+stadium.stage_source_ids retired  # No source id outside the stage's archive and house ids. Retired: id bookkeeping
+stadium.stage_reveal_models blocking  # 2 Reveal models, one per DJ set, 8 strip facets over 48 degrees, attribute Station. Protects: Missing or wrong reveal strips and attribute for the show
+stadium.stage_set_models blocking  # 2 Set models at 270 and 90 deg with Station and FacingYaw attributes, counter over 8 facets with 4 media players. Protects: Missing DJ counter or attributes the show reads
+stadium.forks_parts_by_family retired  # Wall forks: total parts with a breakdown by family. Retired: INFO count bookkeeping
+stadium.forks_counts retired  # Wall forks: forks, branches, crossings, shoes, tie pieces; branches not built are listed (INFO). Retired: INFO bookkeeping
+stadium.forks_rows_under_light retired  # Other fork rows under a line light within that space (INFO count). Retired: INFO only
+stadium.tie_end_reach_info retired  # Tie: farthest an end reaches along a node plate's sides against its half side (INFO; plates grow tabs). Retired: INFO only
+stadium.tie_sliver_info warning  # Tie: widest sliver left open at a piece's end corners against its node (INFO). Protects: A small visible gap at tie end corners
+stadium.tie_plate_gap_info warning  # Tie: widest gap behind a shoe's plate to its tower face (INFO; facet lean). Protects: A small gap behind the plate
+stadium.fork_runs_id_format blocking  # Fork show runs: every run and domain id is in the venue's id formats. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.fork_runs_unique_ids blocking  # Fork show runs: ids unique across runs and domains. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.fork_runs_one_to_one blocking  # Fork show runs: runs and domains one to one by id. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.fork_runs_domain_rows blocking  # Fork show runs: every domain row has the required fields (DOMAIN_FIELDS), DOMAIN_ORIGIN, DOMAIN_DIRECTION, a known topology and a group key; a tower or stadium domain's radius equals its house radius, the rig's is in (0, RADIUS_MAX]. Protects: the show breaking on a malformed domain row
+stadium.fork_runs_sample_count blocking  # Fork show runs: every sampleCount at least SAMPLE_MIN. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.fork_runs_agreed_set blocking  # Fork show runs: the stadium fork runs are exactly the agreed set. Protects: Show runs missing for the fork lines
+stadium.fork_runs_venue blocking  # Show's venue is hanmadang. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.fork_runs_model_names blocking  # Each fork run's model is its fork line model. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.fork_runs_no_stray_domain blocking  # No part outside its run's model carries a fork run's ShowDomain. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.line_runs_id_format blocking  # Line show runs: every run and domain id is in the venue's id formats. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.line_runs_unique_ids blocking  # Line show runs: ids unique across runs and domains. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.line_runs_one_to_one blocking  # Line show runs: runs and domains one to one by id. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.line_runs_domain_rows blocking  # Line show runs: every domain row has the required fields (DOMAIN_FIELDS), DOMAIN_ORIGIN, DOMAIN_DIRECTION, a known topology and a group key; a tower or stadium domain's radius equals its house radius, the rig's is in (0, RADIUS_MAX]. Protects: the show breaking on a malformed domain row
+stadium.line_runs_sample_count blocking  # Line show runs: every sampleCount at least SAMPLE_MIN. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.line_runs_agreed_set blocking  # Line show runs: the stadium line runs are exactly the agreed set. Protects: Show runs missing for the wall lines
+stadium.line_runs_venue blocking  # Show's venue is hanmadang. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.line_runs_model_names blocking  # Each line run's model is its line model. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.line_runs_no_stray_domain blocking  # No part outside its run's model carries a line run's ShowDomain. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+stadium.meta_row_every_part retired  # Every part carries a Meta row. Retired: metadata bookkeeping
+stadium.structural_lock warning  # Every part carries the structural-lock flag but the 4 fixture models'. Protects: parts that can be moved or destroyed in play
+stadium.no_other_builder_ids retired  # No other builder's archive id appears in the stadium. Retired: id ownership bookkeeping
+stadium.answer64_exit_columns warning  # Answer 64: the columns on the exit axes are exactly the dropped ones. Protects: A column left standing in an exit
+stadium.compact_info retired  # INFO: stadium parts before and after compacting, and how many were joined. Retired: INFO only
+towers.archive-objects retired  # Every archive object the tower modules need is present in the loaded archive. Retired: input bookkeeping; a missing object throws in the builders anyway
+towers.meta-model-refs blocking  # Every part row points at a valid Meta row and Model row. Protects: a part row pointing at no Meta or Model row, which fails the section's load
+towers.galleries-one-per-archive retired  # A gallery table entry exists for each archive tower and none for a design tower. Retired: bookkeeping of which towers have galleries
+towers.rows-total-info retired  # Prints bespoke row count plus facade count. Retired: informational only
+towers.lines-none retired  # Design-tower lit lines: nothing to check when no tower is a design tower. Retired: always passes (no design tower); also listed in the review as towers.lines_none
+towers.lines-run-bookkeeping blocking  # Per design tower: venue id, unique run ids, runs by role as expected, every run a named model with its domain and white Tower finish, samples 1..sampleCount, part count equals table. Protects: a missing or extra lit line: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+towers.lobby-model-present blocking  # A tower's Lobby, Terrace or SkyFloor model (and Arrivals/BelowHeads/Terraces rows) exists; else a FAIL line. Protects: A whole lobby, terrace or sky floor missing
+towers.module-has-checks retired  # Every tower module returns a checks function; else FAIL. Retired: code-structure assertion
+towers.lobby-lift-row blocking  # The lobby's LiftLobby model exists and its Lifts row path matches. Protects: a lift that doesn't register or run on the lobby landing: the runtime refuses a bad row
+towers.rig-envelopes-read retired  # At least one rig envelope was read for the lobby, with a count meeting the lobby plan. Retired: input bookkeeping; also listed in the review as towers.rig_envelopes_read
+towers.stadium-span-info retired  # Lists Stadium parts inside the opening's span that overlap (INFO). Retired: informational only
+towers.below-heads-row retired  # The BelowHeads row equals below_heads(ctx, tower) and each record is flush with the floor top. Retired: row self-consistency
+towers.kit-ring-info retired  # Notes that a kit tower has no foot ring, so band/ring checks are skipped. Retired: INFO
+towers.city-feature-names warning  # No lobby or sky part takes a CITY feature, panel or person name. Protects: City scripts treating a lobby part as a lit feature or person
+towers.sign-rows warning  # Sign rows pair Korean then English, are on brass plates and carry no middle dot. Protects: Sign text order, glyph or plate finish wrong
+towers.ring-frame warning  # Design non-kit towers: ring piers and louvres as planned, none on a pier, beam cap at the terrace floor, models within the chunk cap. Protects: Misplaced ring piers or louvres; part cap
+towers.street-door-absent-note retired  # Note that a kit module gives no street door, so no door checks run. Retired: INFO
+towers.terrace-trees warning  # Tree spacing along the bays lies within the design range. Protects: Planting rhythm
+towers.terrace-bollards warning  # Every bollard is lit (has a light row); counts printed. Protects: A dark bollard
+towers.terraces-row warning  # The Terraces row's z, door count and door fields match the plan and ledge. Protects: The skin's cut for terrace doors
+towers.sky-lift-row warning  # The SkyFloor LiftLobby model and Lifts row path and z. Protects: Sky lift not registered
+towers.sky-widest-agent retired  # Prints the widest agent that fits round the core (INFO). Retired: INFO
+towers.sky-empty-shell retired  # The sky floor has no Seats and no models other than shell, glazing, core and lift. Retired: bookkeeping
+towers.venue-run-ids blocking  # Show-run and domain ids all follow the house id formats. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+towers.venue-run-ids-unique blocking  # Ids unique across runs and domains. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+towers.venue-runs-domains-1to1 blocking  # Runs and domains pair one to one by id. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+towers.venue-domain-fields blocking  # Venue show runs: every domain row has the required fields (DOMAIN_FIELDS), DOMAIN_ORIGIN, DOMAIN_DIRECTION, a known topology and a group key; a tower or stadium domain's radius equals its house radius, the rig's is in (0, RADIUS_MAX]. Protects: the show breaking on a malformed domain row
+towers.venue-sample-count blocking  # Every run has at least one sample. Protects: Empty lit run
+towers.venue-tower-runs-agreed blocking  # The tower runs equal the agreed set (count and topology). Protects: A missing or extra lit line
+towers.venue-stadium-runs-agreed blocking  # The stadium runs equal the agreed set (count and topology). Protects: A missing or extra stadium lit line
+towers.venue-runs-info retired  # Prints the run totals by section (INFO). Retired: INFO
+towers.rig-wholly-below-lobby retired  # (b) INFO: an exposed range wholly below the lobby band is left to the lobby's check. Retired: always passes (INFO); also listed in the review as towers.rig_member_below_band
+towers.rig-rule-coverage retired  # (b) Every column or beam envelope has a RIG_RULES entry; else FAIL. Retired: table completeness
+towers.recess-info-and-none retired  # Recess INFO line, or "no rig member stands at a tower's facade", or rig role-name mismatch FAIL. Retired: INFO/bookkeeping
+towers.kit_form_has_blocks retired  # A kit tower's form has at least one block. Retired: self-consistency of the form data
+towers.kit_block_rises retired  # Each form block's bottom z is below its top z. Retired: data sanity
+towers.kit_block_same_vertices retired  # A block's bottom and top shapes have the same vertex count and edge kinds. Retired: data sanity
+towers.kit_block_points retired  # Each block bottom and top shape has enough points. Retired: data sanity
+towers.kit_block_ccw retired  # Each block bottom and top outline winds counter-clockwise. Retired: data sanity
+towers.kit_form_info retired  # INFO line: block count, height and reach of each kit form. Retired: information only
+towers.footprint_simple_ccw retired  # The footprint polygon is simple (no self crossing) and counter-clockwise. Retired: data sanity
+towers.footprint_info retired  # INFO: the least footprint edge distance from the root. Retired: information only
+towers.raft_info retired  # INFO: piece count and opening boxes per raft. Retired: information only
+towers.raft_note_slot_small retired  # NOTE: a slot ends within MIN_SIZE of a raft face so the opening is dropped. Retired: note only
+towers.roof_seat_window retired  # Each seat window is in the Facade table with no clear band and a straight glass. Retired: table consistency
+towers.roof_seat_counts retired  # INFO: parts, shoes and lit wedges of a seat model; passes only if the model exists. Retired: information and part-count bookkeeping
+towers.bearer_plates_room warning  # A design tower's plates sit wholly on a facet's plain stretch at every height and off floor lines. Protects: Plates straddling facet corners or floor lines
+towers.bearer_row_count retired  # The bearer's row count is as built and meets no Towers row or facade rule. Retired: per-model count bookkeeping
+towers.crown_reserved_names retired  # No crown part carries a CityLights reserved name, and the Needle has exactly one mast lamp. Retired: naming
+towers.crown_info retired  # INFO: crown part and chunk counts, runs, core offset. Retired: information only
+towers.crown_runs_ids blocking  # Crown run ids are unique and each has one well formed ArchDomains row (format, topology, origin, direction, radius, sampleCount). Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+towers.crown_runs_models blocking  # Each crown run model holds exactly its white strips, samples 1..sampleCount once. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+towers.crown_none retired  # INFO: no tower's loft is the design source, so no crowns to check. Retired: information only
+towers.frame_counts retired  # A frame's member and part counts equal its table entry; a missing frame entry fails. Retired: per-model count bookkeeping
+towers.frame_info retired  # INFO: frame part, member, node, leg counts; and the total over archive towers. Retired: information only
+towers.frame_show_lines blocking  # Frame show lines: domain ids unique, one ShowLines row per white strip, samples 1..sampleCount, one unique name per strip, venue id. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+towers.note_roofstone retired  # NOTE seoul_towerkit_roofstone: the corner lift's run is shortened by the wraps. Retired: note only
+towers.note_frame_crown_lines retired  # NOTEs: seoul_towers_frame v2 and lines are built by the kit tower modules (Needle, Gust, SkyGate skipped here); crown builds none. Retired: notes only
+production.one-for-one warning  # Each archive object of a role is built exactly once (none missing, none doubled). Protects: an archive object missing or built twice
+production.dropped-beams retired  # The collecting beams the user dropped (answer 137) are not built. Retired: records a past decision
+production.dropped-ring-heads retired  # The ring heads dropped in brief 46 are not built. Retired: records a past decision
+production.built-id-once retired  # No built id appears twice, over every built id, including roles production.one-for-one does not list (a superset of it, not a duplicate). Guards: a doubled part. Retired: id bookkeeping, as the review tiered it
+production.fixture-ids-unique warning  # Fixture row ids are unique. Protects: a fixture Id keying two runtime rig rows (RigTypes)
+production.fixture-sector blocking  # Every fixture's Sector is in 1..SECTOR_COUNT. Protects: Sector groups the runtime patterns (StadiumLedPatterns, Show/Groupings)
+production.fixture-mount-exists blocking  # Every fixture's Mount names an existing member. Protects: Mount is read at runtime (StadiumRings, StadiumLaserStops)
+production.fixture-ref-built warning  # Every haze and speaker row names a built member. Protects: haze and speaker rows referencing members that were not built
+production.added-laser-speaker blocking  # Each speaker-aimed added laser names a Speaker row on another pylon. Protects: an added laser aimed at no speaker: AimSpeaker is a runtime field (RigTypes)
+production.added-laser-unique retired  # No two lasers of one pylon aim at the same pylon. Guards: Variety of aims only. Retired: design preference
+production.no-radial-trusses retired  # The roof's spines stand for the radial trusses: none built. Retired: records a decision
+production.truss-member-counts retired  # Each radial truss has the archive's chords/verticals/diagonals (only when trusses are built). Retired: dormant while no trusses are built
+production.spine-seat-source retired  # Reports how many spines there are and where their seats come from (always passes). Retired: always passes
+production.pa-modules retired  # Each central PA hang has 6 modules and counts match the archive hangers. Retired: count bookkeeping
+production.spot-dj-sets blocking  # The Spots DJ sets have s2's stand counts. Protects: Spots.Sets Stands are read at runtime by VenueGeometry.fromPlan for the DJs' walk
+production.spot-walk-band blocking  # The DJ walk band is a positive width and the floor's inner edge equals s2's podium stage radius. Protects: Spots.Walk R0/R1 and Floor.InnerR are read at runtime by VenueGeometry (lane derivation)
+production.sound-point-count retired  # There are exactly 18 sound points. Retired: count bookkeeping
+production.monitor-moved-set retired  # The moved monitors are exactly those whose archive point is within keep of a well. Retired: self-consistency of the mover
+production.monitor-archive-rows retired  # Each row's Archive is the archive point and every unmoved monitor sits at it. Retired: bookkeeping
+production.monitor-exclusions retired  # The floor's mast exclusion boxes are where the masts stand. Retired: self-consistency
+production.archive-ids-in-meta blocking  # Every archive object of the roles carries its id in Meta. Protects: Meta's SourceObjectId is read at runtime by StadiumRings (StadiumRigNames.PartAttr) for the rings' ride
+production.no-dropped-id-parts retired  # No part carries a dropped beam's id. Retired: duplicate of dropped-beams
+production.part-total retired  # Reports total Production parts per group (always passes). Retired: always passes
+production.frame-locked retired  # Every part under the rig's Frame carries the structural-lock flag. Retired: flag bookkeeping
+production.gate-count retired  # The rows hold 8 gates, one per compound. Retired: count bookkeeping
+production.lights-dark warning  # Every Light, Beam and Emitter row is disabled in the build. Protects: A lamp or beam left on in the static build
+production.fixture-model-names blocking  # The fixture models are the fixture rows' BindingKeys, one for one. Protects: BindingKey binds fixture models at runtime (RigRows, StadiumFixtures, LaserScan read it)
+production.led-domain-ids blocking  # Every run id is a domain, a Fixtures row and a Show.Runs entry, and its model is named by the row's BindingKey. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+production.led-strip-attrs blocking  # Every LED strip part carries ShowDomain and ShowSample, samples 1..sampleCount without gaps. Protects: an LED segment the show skips: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+production.tower-white-total retired  # All Tower white strips are on the columns and rings. Retired: count bookkeeping
+production.ring-window-bands blocking  # Every laser window's band lies strictly between two ring bands. Protects: a laser window outside its ring band: a misplaced laser window
+production.set-emitter-count retired  # A new laser set has Kit's Count of emitters. Retired: count bookkeeping
+production.centre-stage-exempt retired  # A stage set aims only upward: the named exception to the lens-height rule. Retired: restates a rule exception
+production.material-finish retired  # Every archive material used has a finish. Retired: schema
+production.finish-known blocking  # Every finish names a Kit.Palette entry or a Kit table's Finish entry. Protects: SeoulRowsRead errors the build on a finish key naming no swatch
+production.stadium-placeholders retired  # Reports the stadium values still placeholders (always passes). Retired: always passes
+production.show-run-ids blocking  # Run and domain ids match the venue's formats, are unique, and match one to one. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+production.show-run-domain-rows blocking  # Every domain row has the required fields, origin, direction, a known topology and a valid radius. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+production.show-run-samples blocking  # Every sampleCount is at least SAMPLE_MIN. Protects: show-run data the club runtime reads (StadiumStrips reads ShowDomain and ShowSample, Show/ArchFields.new rejects a bad domain row, the run models carry Run and Venue)
+below.choices retired  # Lists the layout choices of this run (always passes). Retired: always passes
+below.layout-notes blocking  # No layout note says 'no layout passes' or 'no place'. Protects: A room the layout could not place
+below.head-arrival retired  # Arrival stair D's head radius is reported (always passes). Retired: always passes
+below.lift-record warning  # Each lift record is buildable (id, shaft, car, door yaw, stops). Protects: A lift that cannot be built
+below.tower-sign blocking  # Each gallery's lift way sign names the tower it meets. Protects: Wrong sign text
+below.lowest-z retired  # Reports the lowest z (always passes). Retired: always passes
+below.plate-opening retired  # Prints each plate opening's rect (always passes). Retired: always passes
+below.s4-heads-in-tower warning  # Every head s4 owns is inside a tower footprint. Protects: A lobby head outside its tower
+below.rooms-built-once retired  # Every room record is built by exactly one module. Retired: bookkeeping
+below.envelope blocking  # Every part lies between Lowest and the roof top, or inside a space zone or declared head up to its top. Protects: Parts poking through the plaza or falling below the world
+below.flight-head-note warning  # NOTE: flights arriving through their heads where the upper floor leaves a gap. Protects: Possibly a small gap at a stair top; info only
+below.corridor-sign-no-room warning  # WARN: a corridor opening has no room over it for its sign (corridor module). Protects: A doorway without its sign plate
+below.corridor-blade-no-room warning  # WARN: no room for a blade sign at u (corridor module). Protects: A missing blade sign
+below.corridor-blade-past-end warning  # WARN: a blade sign would stand past the corridor's end; none there. Protects: a blade sign past the corridor end (the sign is left out there)
+below.service-stair-corner warning  # WARN: the NE service stair doesn't fit at its preferred head corner; search outward. Protects: Stair head placed at a fallback spot; no gap
+below.corridor-sign-no-destination warning  # WARN: no destination through an end / no destination for an opening; no sign. Protects: A doorway without a sign
+below.corridor-opening-unnamed warning  # WARN: an opening names nothing in the layout; built as a plain opening. Protects: A plain opening where a door was meant
+below.corridor-no-free-cut warning  # WARN: no free cut near u; one longer model there. Protects: a corridor model longer than planned where no free cut is found
+below.corridor-hose-cabinet warning  # WARN: no free wall for a hose cabinet / extinguisher near u. Protects: A missing wall prop
+below.corridor-cable-cabinet warning  # WARN: vestibule has no free wall for its cable cabinet; none built. Protects: A missing cabinet
+below.dock-steps-left-out warning  # WARN: dock platform ends leave too little room for steps or trolley ramp; left out. Protects: Dock without steps or trolley ramp (the dock-ends check then FAILs 'none')
+below.dock-props-no-room warning  # WARN: dock platform has no room for N of its props. Protects: Fewer dock props
+core.archive_role_counts retired  # Count of archive objects per role (compound plinths, DJ counters and consoles, portal columns, tower masses, production annulus) against the archive's constants. Retired: archive data self-consistency, not a built result
+core.production_ring_radius retired  # The production annulus's outer radius equals the archive constant. Retired: archive data self-consistency
+core.object_count retired  # Object count equals scene_index.json's. Retired: bookkeeping
+core.group_counts retired  # Per-group object counts equal scene_index.json's. Retired: bookkeeping
+core.span_approved retired  # The development's span x0, y0, x1, y1 against the user-approved extents (INFO once footprints pass the archive span). Retired: approval figures, already INFO
+core.clearance_approved retired  # The five measured clearances against the user-approved figures (bamboo, jade, plate, district, taxi). Retired: approval figures, already INFO
+site.tables_fresh blocking  # The Site tables the checks read equal a fresh generation from the same inputs. Protects: shipped Site tables that differ from a fresh generation (row consistency)
+site.no_galleries_note retired  # A PASS line saying gallery checks do not apply because towers have no galleries. Retired: always true
+landscape.door_span_invalid retired  # WARN: a door span that is not from < to is ignored, so the door is centred. Retired: data validation
+district.ped_walker_count retired  # Walker count equals routes x walkers per route. Retired: count bookkeeping
+district.ped_crosswalk_time blocking  # The longest crosswalk is walked within the walk plus flash time. Protects: An NPC caught mid-road when the signal changes
+district.traffic_loops_close retired  # Prints that every car loop closes in a whole number of signal cycles; the closure and cycle tests fail the section without a line of their own. Guards: A traffic loop that jumps at its seam. Retired: always passes
+district.traffic_lap_end_red blocking  # Every leader reaches its lap-end line on red. Protects: A car hanging at a green
+district.traffic_car_slots retired  # Car count equals the slot figure. Retired: count bookkeeping
+district.traffic_lane_ownership warning  # No two loops share a lane between nodes. Protects: Cars driving through each other
+district.traffic_signal_conflicts blocking  # Crossing or touching movements are never green together. Protects: Cars crossing through each other at junctions
+district.traffic_ped_phase blocking  # No car movement is green in the pedestrian phase. Protects: Cars driving through walking pedestrians
+district.traffic_green_entry blocking  # Every car enters on green (or within AMBER_ENTRY of amber) and clears before the next phase. Protects: A car running a red
+district.ground_deck_span retired  # The longest free deck span is within the limit. Retired: structural bookkeeping
+district.boutique_unit retired  # The boutique is the glazed shopfront nearest the G hall door. Retired: design bookkeeping
+district.boutique_signs blocking  # The boutique's signs are lit (blade and lit fascia light box). Protects: An unlit sign
+district.boutique_items_on_show blocking  # Every slot shown in the boutique has room for at least one item (its place's item count above 0). Protects: an empty boutique display DalbitProfile/Displays fills by Slot
+district.boutique_slots blocking  # One place per equipped slot. Protects: A missing display
+district.boutique_slot_room blocking  # Every slot's room holds its sold items with spare. Protects: A missing display
+district.street_lamp_slots retired  # Bronze poles plus seokdeung equal the lamp slots. Guards: A missing lamp. Retired: count bookkeeping
+district.street_walk_room_report retired  # Counts pieces at WALK_ROOM or more off the legs (always PASS). Retired: always true report
+numerics.inputs_fresh warning  # The saved numerical package's formatVersion, sourceDigest and dependencies match the current compiler, plan and generator inputs. Protects: Stale precomputed show data: shows may not match current stage geometry
+numerics.kit_reads_fresh warning  # The Kit read paths recorded in the manifest equal the current Kit's read digests. Protects: Show data computed from old Kit values
+numerics.coverage_inventory blocking  # The compiled key and scene-stage inventory equals the saved coverage. Protects: Missing shows
+numerics.tracks_valid blocking  # Each shipped track has the expected venue, key, scenes, duration, analysisRevision, kind, schemaVersion and inputVersion. Protects: A song with missing or stale show data
+numerics.scope blocking  # The package scope is all (the first-song experiment is not publish coverage). Protects: Partial show data shipped
+numerics.module_hashes blocking  # Every generated numerical module is present, unmodified and the directory inventory and mapped byte total match the manifest. Protects: missing or corrupt show data: the runtime loads these generated modules
+numerics.plain_mode retired  # The manifest was generated on plain Luau (only with --plain; otherwise a NOTE). Retired: delivery bookkeeping
+
+# the whole place
+core.place_part_cap blocking  # The place's total parts (every Seoul section's built parts with the district, the Building and the Sky Garden) are at most the part cap in docs/ops/rules.md "The part cap", its single source; no code constant holds it. Protects: a place over the part budget the user set

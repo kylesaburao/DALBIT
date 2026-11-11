@@ -6,15 +6,18 @@
 //! # A comment line; blank lines are skipped.
 //! <check id> blocking            # an optional comment
 //! <check id> warning
+//! <check id> retired
 //! except <check id> <element a> <element b>  # the reason, required
 //! ```
 //!
-//! A tier line gives a check its [`Tier`]; a check the table doesn't list is [`DEFAULT_TIER`]. An `except` line
-//! accepts one check's failure between two named elements (arch-fable's proposal 7, accepted by the director): the
-//! pair matches in either order, and its failure prints `EXCEPTED` and fails nothing. The excepted check needn't
-//! have a tier line. Errors name the line: a line without its kind's fields, an unknown tier word, an invalid id, a
-//! check given a tier twice, a pair excepted twice for one check (in either order), an exception without a reason,
-//! and an element paired with itself.
+//! A tier line gives a check its [`Tier`]; a check the table doesn't list is [`DEFAULT_TIER`]. A `retired` line
+//! ([`RETIRED_WORD`]) names a check that is never reported: [`TierTable::tier_of`] and [`crate::Report::add`] refuse it
+//! with [`Error::Retired`], so a ported generator can't keep a retired check by accident. An `except` line accepts one
+//! check's failure between two named elements (arch-fable's proposal 7, accepted by the director): the pair matches in
+//! either order, and its failure prints `EXCEPTED` and fails nothing. The excepted check needn't have a tier line, but
+//! can't be retired. Errors name the line: a line without its kind's fields, an unknown tier word, an invalid id, a
+//! check given a tier (or retired) twice, a pair excepted twice for one check (in either order), an exception without
+//! a reason, an element paired with itself, and an exception of a retired check.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -28,14 +31,29 @@ use crate::tier::{DEFAULT_TIER, Tier, TierOf, TierSource};
 pub const COMMENT: char = '#';
 /// The first word of an exception line.
 pub const EXCEPT_WORD: &str = "except";
+/// The table word of a retired check, in a tier line's place for the tier: a check that is never reported.
+pub const RETIRED_WORD: &str = "retired";
 
 /// An exception's two elements, the lesser first, so a pair matches in either order.
 type Pair = (ElementId, ElementId);
 
-/// The tiers and accepted exceptions of a generator's checks.
+/// What a tier line gives its check.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Listing {
+    /// The check is reported at this tier.
+    Tier(Tier),
+    /// The check is never reported.
+    Retired,
+}
+
+/// The tiers, retired checks and accepted exceptions of a generator's checks.
 #[derive(Clone, Debug, Default)]
 pub struct TierTable {
+    /// Each listed check's tier, with its line.
     tiers: BTreeMap<CheckId, (Tier, usize)>,
+    /// Each retired check's line.
+    retired: BTreeMap<CheckId, usize>,
+    /// Each excepted check's pairs, with their lines.
     exceptions: BTreeMap<CheckId, BTreeMap<Pair, usize>>,
 }
 
@@ -58,12 +76,20 @@ impl TierTable {
                 .parse_line(raw, line)
                 .map_err(|problem| Error::Table { line, problem })?;
         }
+        table.refuse_retired_exceptions()?;
         Ok(table)
     }
 
-    /// The tier of `check` and its source: the table's line, or [`DEFAULT_TIER`] for a check it doesn't list.
-    pub fn tier_of(&self, check: &CheckId) -> TierOf {
-        match self.tiers.get(check) {
+    /// The tier of `check` and its source: the table's line, or [`DEFAULT_TIER`] for a check it doesn't list. A
+    /// retired check has no tier: [`Error::Retired`].
+    pub fn tier_of(&self, check: &CheckId) -> Result<TierOf, Error> {
+        if let Some(&line) = self.retired.get(check) {
+            return Err(Error::Retired {
+                check: check.clone(),
+                line,
+            });
+        }
+        Ok(match self.tiers.get(check) {
             Some(&(tier, line)) => TierOf {
                 tier,
                 source: TierSource::Table { line },
@@ -72,7 +98,12 @@ impl TierTable {
                 tier: DEFAULT_TIER,
                 source: TierSource::Default,
             },
-        }
+        })
+    }
+
+    /// The line that retires `check`, if the table retires it.
+    pub fn retired_line(&self, check: &CheckId) -> Option<usize> {
+        self.retired.get(check).copied()
     }
 
     /// Whether the table excepts `check`'s failure between `a` and `b`, in either order.
@@ -82,9 +113,14 @@ impl TierTable {
             .is_some_and(|pairs| pairs.contains_key(&ordered(a, b)))
     }
 
-    /// The checks the table gives a tier, in id order.
+    /// The checks the table gives a tier, in id order (not the retired ones).
     pub fn checks(&self) -> impl Iterator<Item = (&CheckId, Tier)> {
         self.tiers.iter().map(|(id, &(tier, _))| (id, tier))
+    }
+
+    /// The checks the table retires, in id order.
+    pub fn retired(&self) -> impl Iterator<Item = &CheckId> {
+        self.retired.keys()
     }
 
     /// Every excepted pair, by check id, then pair (the lesser element first).
@@ -108,20 +144,48 @@ impl TierTable {
         }
     }
 
-    /// A tier line's two fields: the check id and the tier word.
+    /// A tier line's two fields: the check id and the tier word or [`RETIRED_WORD`].
     fn add_tier(&mut self, fields: &[&str], line: usize) -> Result<(), TableProblem> {
         let [id, word] = fields else {
             return Err(TableProblem::Malformed(
-                "a tier line is `<check id> <blocking|warning>`",
+                "a tier line is `<check id> <blocking|warning|retired>`",
             ));
         };
         let id = check_id(id)?;
-        let tier = Tier::from_word(word).ok_or_else(|| TableProblem::UnknownTier((*word).to_string()))?;
-        if let Some(&(_, first)) = self.tiers.get(&id) {
+        let listing = match Tier::from_word(word) {
+            Some(tier) => Listing::Tier(tier),
+            None if *word == RETIRED_WORD => Listing::Retired,
+            None => return Err(TableProblem::UnknownTier((*word).to_string())),
+        };
+        let earlier = self.tiers.get(&id).map(|&(_, first)| first);
+        if let Some(first) = earlier.or_else(|| self.retired.get(&id).copied()) {
             return Err(TableProblem::DuplicateCheck { first });
         }
-        self.tiers.insert(id, (tier, line));
+        match listing {
+            Listing::Tier(tier) => {
+                self.tiers.insert(id, (tier, line));
+            }
+            Listing::Retired => {
+                self.retired.insert(id, line);
+            }
+        }
         Ok(())
+    }
+
+    /// Refuses an exception of a retired check, naming the exception's first line.
+    fn refuse_retired_exceptions(&self) -> Result<(), Error> {
+        let first = self
+            .exceptions
+            .iter()
+            .filter_map(|(id, pairs)| Some((pairs.values().min()?, self.retired.get(id)?)))
+            .min();
+        match first {
+            Some((&line, &retired)) => Err(Error::Table {
+                line,
+                problem: TableProblem::ExceptsRetired { retired },
+            }),
+            None => Ok(()),
+        }
     }
 
     /// An exception line's three fields after [`EXCEPT_WORD`] (the check id and the two elements) and its comment.
