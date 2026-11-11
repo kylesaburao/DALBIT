@@ -1,0 +1,212 @@
+//! The pure core (which_suites.py `analyze`): the suites for a set of changed paths, at their tiers, with the wider set
+//! when a Kit change narrows.
+
+use std::collections::BTreeSet;
+
+use crate::consts::{
+    ATTRIBUTED_EXTS, DOCS_PREFIX, DOCS_TOOLS, KIT_ENTRY, ends_with_any, is_full_suite_file, is_kit_file, is_rust_tool,
+};
+use crate::kitmap::{self, KitChange};
+use crate::kitreaders::{KitReaders, field_hit, kit_hit};
+use crate::patterns::Patterns;
+use crate::py::path::dirname;
+use crate::reads::{Folder, Reader};
+use crate::suites::{Suite, build_suite, takes_kit};
+use crate::tree::Tree;
+
+/// A tier, in the order the report lists them (`TIERS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tier {
+    /// The suite's command or test file is the changed file (`TIER_DIRECT`).
+    Direct,
+    /// It reads the changed file transitively (`TIER_CLOSURE`).
+    Closure,
+    /// It reads a changed Kit field (`TIER_KIT`).
+    Kit,
+    /// It reads a folder holding the changed file by a name it can't resolve (`TIER_FOLDER`).
+    Folder,
+}
+
+impl Tier {
+    /// Every tier in report order.
+    pub const ALL: [Tier; 4] = [Tier::Direct, Tier::Closure, Tier::Kit, Tier::Folder];
+
+    /// The tier's name as printed.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Tier::Direct => "direct",
+            Tier::Closure => "closure",
+            Tier::Kit => "kit-field",
+            Tier::Folder => "folder",
+        }
+    }
+}
+
+/// A suite listed at a tier, with its reason (`Pick`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pick {
+    /// The suite's name.
+    pub name: String,
+    /// Its tier.
+    pub tier: Tier,
+    /// Why.
+    pub reason: String,
+}
+
+/// What `analyze` finds (`Result`).
+#[derive(Debug, Clone)]
+pub struct Analysis {
+    /// The run command's suites.
+    pub picks: Vec<Pick>,
+    /// How many suites there are.
+    pub total: usize,
+    /// The changed shared test infrastructure, sorted.
+    pub full: Vec<String>,
+    /// The changed code or data files no suite reads, sorted.
+    pub unread: Vec<String>,
+    /// The Kit change, when a Kit file changed.
+    pub kit_change: Option<KitChange>,
+    /// Suites `--only` would also run for the picks.
+    pub extras: Vec<String>,
+    /// The whole wider set when a Kit change narrows and it holds more, else empty.
+    pub wider: Vec<Pick>,
+    /// Suites `--only` would also run for the wider set.
+    pub wider_extras: Vec<String>,
+}
+
+/// The first of `paths` in order, and how many more (`_one_reason`).
+pub fn one_reason<'a, I: IntoIterator<Item = &'a String>>(paths: I) -> String {
+    let ordered: BTreeSet<&String> = paths.into_iter().collect();
+    let mut it = ordered.iter();
+    let first = it.next().map_or("", |s| s.as_str());
+    let more = it.count();
+    if more > 0 {
+        format!("{first} and {more} more")
+    } else {
+        first.to_owned()
+    }
+}
+
+/// The suites for `changed`. `suite_list` is [(name, command)]; `kit_changes` is the Kit files' change (None: no line
+/// ranges, so every suite that takes Kit) (`analyze`).
+pub fn analyze(
+    tree: &Tree<'_>,
+    p: &Patterns,
+    suite_list: &[(String, String)],
+    changed: &[String],
+    kit_changes: Option<&KitChange>,
+) -> Analysis {
+    let mut reader = Reader::new(tree, p);
+    let real_changed: BTreeSet<String> = changed
+        .iter()
+        .map(|c| tree.real(c))
+        .filter(|r| !is_rust_tool(r))
+        .collect();
+    let full: Vec<String> = real_changed.iter().filter(|c| is_full_suite_file(c)).cloned().collect();
+    let suites: Vec<Suite> = suite_list
+        .iter()
+        .map(|(name, cmd)| build_suite(tree, p, &mut reader, name, cmd))
+        .collect();
+    let kit_touched = real_changed.iter().any(|c| is_kit_file(c));
+    let plain: BTreeSet<String> = real_changed.iter().filter(|c| !is_kit_file(c)).cloned().collect();
+    let every = KitChange::every();
+    let change = kit_changes.unwrap_or(&every);
+    let all_blocks = kitmap::block_names(p, &tree.text(KIT_ENTRY));
+    let mut readers = KitReaders::new(tree, p);
+    let narrow = kit_touched && kitmap::narrows(change);
+    let mut picks = Vec::new();
+    let mut wide_picks = Vec::new();
+    let mut read_paths: BTreeSet<String> = full.iter().cloned().collect();
+    for suite in &suites {
+        let mut wide_reason = None;
+        let mut main_reason = None;
+        if kit_touched && takes_kit(suite, &mut reader) {
+            wide_reason = kit_hit(suite, &mut readers, change, &all_blocks);
+            main_reason = if narrow {
+                field_hit(suite, &mut readers, change)
+            } else {
+                wide_reason.clone()
+            };
+        }
+        let pick = pick(suite, &plain, main_reason.clone(), &mut read_paths);
+        let wide = self::pick(suite, &plain, wide_reason.or(main_reason), &mut read_paths);
+        picks.extend(pick);
+        wide_picks.extend(wide);
+    }
+    let unread = plain
+        .iter()
+        .filter(|p| !read_paths.contains(*p) && needs_a_reader(p))
+        .cloned()
+        .collect();
+    let names: BTreeSet<&str> = suites.iter().map(|s| s.name.as_str()).collect();
+    let wider = if wide_picks.len() > picks.len() {
+        wide_picks
+    } else {
+        Vec::new()
+    };
+    Analysis {
+        extras: extras(&names, &picks),
+        wider_extras: extras(&names, &wider),
+        picks,
+        total: suites.len(),
+        full,
+        unread,
+        kit_change: kit_touched.then(|| change.clone()),
+        wider,
+    }
+}
+
+/// Suites `--only` would also run for `picks`: those whose name holds a selected name (`_extras`).
+fn extras(names: &BTreeSet<&str>, picks: &[Pick]) -> Vec<String> {
+    let selected: BTreeSet<&str> = picks.iter().map(|p| p.name.as_str()).collect();
+    names
+        .iter()
+        .filter(|n| !selected.contains(*n) && selected.iter().any(|s| n.contains(s)))
+        .map(|n| (*n).to_owned())
+        .collect()
+}
+
+fn needs_a_reader(path: &str) -> bool {
+    ends_with_any(path, &ATTRIBUTED_EXTS) && (!path.starts_with(DOCS_PREFIX) || path.contains(DOCS_TOOLS))
+}
+
+/// The suite's pick at its first tier that holds a changed path; every changed path it reads at any tier goes into
+/// `read_paths` (`_pick`).
+fn pick(
+    suite: &Suite,
+    plain: &BTreeSet<String>,
+    kit_reason: Option<String>,
+    read_paths: &mut BTreeSet<String>,
+) -> Option<Pick> {
+    let direct: Vec<&String> = plain.intersection(&suite.roots).collect();
+    let closure: Vec<&String> = plain.intersection(&suite.files).collect();
+    let in_folder: Vec<&String> = plain.iter().filter(|p| under(p, &suite.reach_folders)).collect();
+    read_paths.extend(direct.iter().chain(&closure).chain(&in_folder).map(|p| (*p).clone()));
+    let make = |tier, reason| {
+        Some(Pick {
+            name: suite.name.clone(),
+            tier,
+            reason,
+        })
+    };
+    if !direct.is_empty() {
+        return make(Tier::Direct, one_reason(direct));
+    }
+    if !closure.is_empty() {
+        return make(Tier::Closure, one_reason(closure));
+    }
+    if let Some(reason) = kit_reason {
+        return make(Tier::Kit, reason);
+    }
+    if !in_folder.is_empty() {
+        return make(Tier::Folder, one_reason(in_folder));
+    }
+    None
+}
+
+fn under(path: &str, folders: &BTreeSet<Folder>) -> bool {
+    let parent = dirname(path);
+    folders.iter().any(|(folder, recursive)| {
+        parent == *folder || (*recursive && path.strip_prefix(folder.as_str()).is_some_and(|r| r.starts_with('/')))
+    })
+}
