@@ -253,6 +253,25 @@ test("a gap in a curve is found by its span", function()
 	expect(not R.inGap(gaps, 12) and not R.inGap(gaps, 9.9) and not R.inGap(nil, 11), "outside or no gaps")
 end)
 
+test(
+	"the house track drives the lights whenever the players don't hold the hall, the decks only while they do",
+	function()
+		-- the HallMix state is published for the server's whole life, so its presence must not choose the decks
+		local decks, scale = R.source(false, true, false)
+		expect(not decks and scale == C.HouseScale, "no player DJ: the house track at HouseScale, not the idle decks")
+		decks, scale = R.source(false, true, true)
+		expect(not decks and scale == C.HouseScale, "released (a stale owner in the state): the house track")
+		decks, scale = R.source(true, true, true)
+		expect(decks and scale == 1, "a player holds the hall: the decks at full height")
+		decks, scale = R.source(true, true, false)
+		expect(decks and scale == C.HouseScale, "the house holds the decks (fadeToHouse): the decks at HouseScale")
+		decks, scale = R.source(true, false, true)
+		expect(not decks and scale == C.HouseScale, "handed but the state unreadable: the house track")
+		decks = R.source(false, false, false)
+		expect(not decks, "nothing published: the house track")
+	end
+)
+
 test("changed writes only past the share of the range", function()
 	expect(not R.changed(1, 1 + C.WriteStep * 0.5, 1), "a small move is not written")
 	expect(R.changed(1, 1 + C.WriteStep * 1.01, 1), "a move past the step is")

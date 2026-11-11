@@ -8,6 +8,10 @@
 --   HallPulseRules.PhraseUnit                  -- the phrase line's length in beats (MixConfig.Judge.Phrase.Units[1])
 --   HallPulseRules.bassFull(curves)            -- the 95th percentile of every bass value in the curves (a list of value lists),
 --                                                 nil when there are none: the bass that counts as full level, taken from HallTrackData
+--   HallPulseRules.source(handed, hasState, anyOwner) -- (decks, scale): what drives the lights. The decks only while the hall
+--                                                 zone is handed to them (SoundSync's Handed_<zone>) and their state reads, the
+--                                                 house track otherwise (no player DJ, or after a release); full height while a
+--                                                 player owns a deck, Config.HouseScale while the house holds the decks or plays
 --   HallPulseRules.inGate(x, y, z, gate)       -- true when a plan-space point is on the main floor and within the radius of DJ_FRONT
 --   HallPulseRules.inGap(gaps, time)           -- true when the time is inside one of a curve's unknown spans
 --   HallPulseRules.weights(levelA, levelB)     -- the two decks' shares of the room (each level over the sum), 0 and 0 when silent
@@ -76,6 +80,11 @@ function HallPulseRules.bassFull(curves: { { number } }): number?
 		return nil
 	end
 	return sortedPercentile(all, Config.BassPercentile)
+end
+
+function HallPulseRules.source(handed: boolean, hasState: boolean, anyOwner: boolean): (boolean, number)
+	local decks = handed and hasState
+	return decks, if decks and anyOwner then 1 else Config.HouseScale
 end
 
 function HallPulseRules.inGate(x: number, y: number, z: number, gate: Gate): boolean
