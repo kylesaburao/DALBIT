@@ -10,6 +10,7 @@
 --       runtime, the offline test's Kit) and plan the Plan values (KitView and PlanView below); nothing else is read,
 --       so a value Kit or Plan owns is never copied here.
 -- Types: Config and its parts, KitView, PlanView.
+local FrontConfig = require("./FrontConfig")
 local WorkNames = require("./WorkNames")
 
 local Verb, Kind, Look, Prefix = WorkNames.Verb, WorkNames.Kind, WorkNames.Look, WorkNames.Prefix
@@ -104,6 +105,7 @@ export type Config = {
 	Pass: { Bell: string, CallGlow: number },
 	Bar: BarSection,
 	Decks: Decks,
+	Front: FrontConfig.Front,
 	Client: { [string]: ClientValue },
 	ClassWords: { [string]: string },
 	LookWords: { [string]: string },
@@ -228,13 +230,20 @@ local function chips(): { Chip }
 			jobs = { Verb.Greet, Verb.Seat },
 			uniform = "Blazer",
 		},
-		{ id = "VipHost", group = "Front", word = "VIP HOST", names = { "VipHost" }, jobs = {}, uniform = "Blazer" },
+		{
+			id = "VipHost",
+			group = "Front",
+			word = "VIP HOST",
+			names = { "VipHost" },
+			jobs = { Verb.Welcome, Verb.SeatVip, Verb.PourTower },
+			uniform = "Blazer",
+		},
 		{
 			id = "Security",
 			group = "Front",
 			word = "SECURITY",
 			names = { "Security" },
-			jobs = {},
+			jobs = { Verb.WaveIn, Verb.HoldBack },
 			uniform = "Security",
 		},
 		{
@@ -242,7 +251,7 @@ local function chips(): { Chip }
 			group = "Front",
 			word = "COAT CHECK",
 			names = { "CoatCheck" },
-			jobs = {},
+			jobs = { Verb.TakeCoat, Verb.ReturnCoat },
 			uniform = "Vest",
 		},
 	}
@@ -261,6 +270,24 @@ local function verbs(): { [string]: VerbEntry }
 		[Verb.Seat] = { word = "SEAT", stat = "guestsSeated" },
 		[Verb.Decks] = { word = "DECKS", stat = "tracksPlayed" },
 	}
+end
+
+-- the front roles' prompts (FrontConfig's words): no profile stat, a finished job pays its MOON only
+local FRONT_VERBS = {
+	Verb.TakeCoat,
+	Verb.ReturnCoat,
+	Verb.GiveCoat,
+	Verb.WaveIn,
+	Verb.HoldBack,
+	Verb.Welcome,
+	Verb.SeatVip,
+	Verb.PourTower,
+	Verb.Drop,
+}
+local function frontVerbs(verbs: { [string]: VerbEntry }, front: FrontConfig.Front)
+	for _, verb in FRONT_VERBS do
+		verbs[verb] = { word = front.Words[verb] }
+	end
 end
 
 local function clock(kit: KitView, plan: PlanView): Clock
@@ -628,6 +655,9 @@ local function clientDecks(client: { [string]: ClientValue }, c: Config, kit: Ki
 end
 
 function WorkConfig.build(kit: KitView, plan: PlanView): Config
+	local front = FrontConfig.build(kit, plan)
+	local verbTable = verbs()
+	frontVerbs(verbTable, front)
 	local c: Config = {
 		Groups = { "Kitchen", "Floor", "Bars", "Club", "Front" },
 		GroupWords = { Kitchen = "KITCHEN", Floor = "FLOOR", Bars = "BARS", Club = "CLUB", Front = "FRONT" },
@@ -639,7 +669,7 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		Chips = chips(),
 		Open = "OPEN",
 		Full = "FULL",
-		Verbs = verbs(),
+		Verbs = verbTable,
 		-- decision 4, "an ignored job is picked up by an NPC colleague after a while": a job a player took and hasn't
 		-- stepped on for HoldSeconds goes back open for the NPCs (Service.release). Three walks the length of the
 		-- main floor (some 10 s each) and a step's work: room to walk a tray to the far terrace, short enough that a
@@ -688,6 +718,8 @@ function WorkConfig.build(kit: KitView, plan: PlanView): Config
 		-- taps and method by menu item. Garnish is the garnish tray (the stick, the smoke); Stack the coupe tower
 		Bar = bar(),
 		Decks = decks(kit),
+		-- the front roles' jobs: the coat rail, the podium, the ledge, the bar's orders and the DROP (FrontConfig)
+		Front = front,
 		Client = clientWords(),
 		-- the dish words of an NPC party's ticket (JobRules.dish gives its kitchen class, Kit.Food.Table.KitchenClass's
 		-- values, where a player's basket gives a menu item, whose name MenuData holds)
