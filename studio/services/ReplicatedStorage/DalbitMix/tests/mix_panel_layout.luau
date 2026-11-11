@@ -554,6 +554,88 @@ test("roles: only LEAVE DECKS is a danger button, and no colour is named here", 
 	end
 end)
 
+local function withList(case: Case, tab: string, deck: string?, picker: boolean?): Result
+	return MixPanelLayout.compute({
+		viewport = { w = case.w, h = case.h },
+		kind = case.kind,
+		display = DISPLAY,
+		open = true,
+		tab = tab,
+		moreOpen = picker == true,
+		listDeck = deck,
+		pickerOpen = picker,
+	})
+end
+
+local function inside(inner: MixPanelLayout.Rect, outer: MixPanelLayout.Rect): boolean
+	return inner.x >= outer.x - EPS
+		and inner.y >= outer.y - EPS
+		and inner.x + inner.w <= outer.x + outer.w + EPS
+		and inner.y + inner.h <= outer.y + outer.h + EPS
+end
+
+test(
+	"track list: only the open deck's list exists, inside the panel, over its own deck column in full and its tab in tabs",
+	function()
+		for _, case in CASES do
+			for _, id in { Deck.A, Deck.B } do
+				local tab = if id == Deck.A then Tab.DeckA else Tab.DeckB
+				local result = withList(case, tab, id)
+				local name = MixPanelNames.deck(id, DeckPart.TrackList)
+				local other = MixPanelNames.deck(if id == Deck.A then Deck.B else Deck.A, DeckPart.TrackList)
+				local entry = result.elements[name]
+				expect(entry ~= nil, case.name .. ": no list for deck " .. id)
+				expect(result.elements[other] == nil, case.name .. ": a list for the other deck")
+				expect(entry.kind == Kind.Overlay, case.name .. ": the list is not an overlay")
+				expect(inside(entry.rect, result.panel), case.name .. ": the list leaves the panel")
+				expect(
+					entry.rect.w <= MixPanelConfig.List.Width * result.scale + EPS,
+					case.name .. ": the list is wider than the board's"
+				)
+				if result.mode == Mode.Full then
+					local screen = result.elements[MixPanelNames.deck(id, DeckPart.Screen)].rect
+					expect(
+						math.abs(entry.rect.x - screen.x) < EPS,
+						case.name .. ": the list is not over its deck's column"
+					)
+				end
+			end
+		end
+		local none = withList(CASES[1], Tab.DeckA, nil)
+		expect(none.elements[MixPanelNames.deck(Deck.A, DeckPart.TrackList)] == nil, "a list with none asked")
+		local wrongTab = withList(CASES[5], Tab.DeckB, Deck.A)
+		expect(
+			wrongTab.elements[MixPanelNames.deck(Deck.A, DeckPart.TrackList)] == nil,
+			"deck A's list on deck B's tab"
+		)
+		-- failure caught: the list off the panel, over the wrong column, or both decks' lists at once
+	end
+)
+
+test("track list: it shows the board's four rows when the room allows and fewer when it does not", function()
+	local full = withList(CASES[1], Tab.DeckA, Deck.A)
+	local entry = full.elements[MixPanelNames.deck(Deck.A, DeckPart.TrackList)]
+	local rowH = MixConfig.Input.TouchTarget * full.scale
+	expect(entry.rect.h >= (MixPanelConfig.List.Rows + 1) * rowH - EPS, "the full list shows under four rows")
+	local tabs = withList(CASES[9], Tab.DeckA, Deck.A)
+	expect(tabs.elements[MixPanelNames.deck(Deck.A, DeckPart.TrackList)].rect.h > 0, "the tabs list has no height")
+end)
+
+test("guest picker: beside the MORE menu inside the viewport, only when asked and the menu is open", function()
+	for _, case in CASES do
+		local result = withList(case, Tab.Mixer, nil, true) -- MORE is on the Mixer tab in the tabs mode
+		local picker = result.elements[Element.GuestPicker]
+		expect(picker ~= nil, case.name .. ": no picker")
+		local menu = result.elements[Element.MoreMenu].rect
+		expect(picker.rect.x + picker.rect.w <= menu.x + EPS, case.name .. ": the picker overlaps the MORE menu")
+		expect(picker.rect.x >= -EPS and picker.rect.y >= -EPS, case.name .. ": the picker is off screen")
+		expect(
+			withList(case, Tab.DeckA, nil, false).elements[Element.GuestPicker] == nil,
+			case.name .. ": a picker unasked"
+		)
+	end
+end)
+
 print(`{passed} passed, {#failed} failed`)
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

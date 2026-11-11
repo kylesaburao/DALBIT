@@ -4,7 +4,9 @@
 -- requires MixConfig, MixNames, MixPanelConfig and MixPanelNames. A thin client script reads the result and places the GUI.
 --   MixPanelLayout.compute(input): Result
 --     input    viewport (px), kind (InputKind: mouse, touch, gamepad), display (the Kit.Display values it reads), open,
---              tab (Tab: which tab shows in the tabs mode), moreOpen (the MORE menu is open)
+--              tab (Tab: which tab shows in the tabs mode), moreOpen (the MORE menu is open), listDeck (the deck whose LOAD list is
+--              open: DeckN.TrackList over the deck's column and waveform lane, or its tab's body), pickerOpen (the INVITE B2B
+--              guest picker beside the MORE menu); both optional
 --     result   mode (Mode: full, tabs), scale, panel (the panel's rect in viewport px), elements (name to Entry: rect in
 --              viewport px, kind, role, interactive, parent, text and textSize in px, cells for a meter), order (names,
 --              parents first), colors (the DJ waveforms'), tab (tabs mode only); a closed panel has no elements
@@ -57,6 +59,8 @@ export type Input = {
 	open: boolean,
 	tab: string,
 	moreOpen: boolean,
+	listDeck: string?, -- the deck whose LOAD list is open, nil for none
+	pickerOpen: boolean?, -- the INVITE B2B guest picker is open
 }
 export type Entry = {
 	rect: Rect,
@@ -93,7 +97,7 @@ type Metrics = {
 	advance: number,
 	fine: boolean,
 }
-type Ctx = { m: Metrics, entries: { [string]: Entry }, order: { string } }
+type Ctx = { m: Metrics, entries: { [string]: Entry }, order: { string }, listDeck: string?, pickerOpen: boolean }
 type Extra = { parent: string?, text: string?, cells: number?, role: string?, root: boolean? }
 type Profile = { Cell: number, Hot: number, Jog: number, Fine: number, Gap: number, Lane: number }
 
@@ -108,7 +112,7 @@ local function textWidth(m: Metrics, text: string): number
 	return math.ceil(#text * m.textSize * m.advance)
 end
 
-local function newCtx(display: Display, fine: boolean): Ctx
+local function newCtx(display: Display, fine: boolean, listDeck: string?): Ctx
 	local touch = MixConfig.Input.TouchTarget
 	return {
 		m = {
@@ -126,6 +130,8 @@ local function newCtx(display: Display, fine: boolean): Ctx
 		},
 		entries = {},
 		order = {},
+		listDeck = listDeck,
+		pickerOpen = false,
 	}
 end
 
@@ -216,6 +222,14 @@ local function addMore(ctx: Ctx, x: number, y: number, band: number): number
 	return w
 end
 
+-- A scrolling list (the LOAD list or the guest picker): a header row, then Rows rows, in a plate padded by the row gap; no taller
+-- than maxH, then fewer rows show. Overlay, so it may cover what is under it.
+local function addList(ctx: Ctx, name: string, area: Rect, maxH: number)
+	local m, list = ctx.m, MixPanelConfig.List
+	local h = math.min(2 * m.gap + m.rowH + list.Rows * (m.rowH + m.gap), maxH)
+	put(ctx, name, Kind.Overlay, area.x, area.y, math.min(list.Width, area.w), h)
+end
+
 -- The MORE menu opens below the MORE button, right-aligned with it, over whatever is under it.
 local function addMoreMenu(ctx: Ctx)
 	local more = ctx.entries[Element.More]
@@ -231,6 +245,10 @@ local function addMoreMenu(ctx: Ctx)
 		parent = Element.MoreMenu,
 		text = Text[Element.MoreInvite],
 	})
+	if ctx.pickerOpen then
+		local width = math.min(MixPanelConfig.List.Width, x - m.gap)
+		addList(ctx, Element.GuestPicker, { x = x - m.gap - width, y = y, w = width, h = 0 }, math.huge)
+	end
 	put(ctx, Element.MoreLeave, Kind.Button, x + m.gap, y + 2 * m.gap + m.rowH, itemW, m.rowH, {
 		parent = Element.MoreMenu,
 		text = Text[Element.MoreLeave],
@@ -542,9 +560,20 @@ local function buildFull(ctx: Ctx): number
 	local bodyY = lanesY + lanesH + m.gap
 	local mixerMin = 2 * (m.knob + m.gap) + stripMinHeight(m)
 	local bodyH = math.max(deckMinHeight(m), mixerMin)
-	addFullDeck(ctx, Deck.A, pad, bodyY, deckW, bodyH)
+	local deckX = { [Deck.A] = pad, [Deck.B] = pad + deckW + 2 * m.section + full.MixerWidth }
+	addFullDeck(ctx, Deck.A, deckX[Deck.A], bodyY, deckW, bodyH)
 	addFullMixer(ctx, pad + deckW + m.section, bodyY, full.MixerWidth, bodyH)
-	addFullDeck(ctx, Deck.B, pad + deckW + 2 * m.section + full.MixerWidth, bodyY, deckW, bodyH)
+	addFullDeck(ctx, Deck.B, deckX[Deck.B], bodyY, deckW, bodyH)
+	local open = ctx.listDeck
+	if open ~= nil then
+		-- over the deck's column and its waveform lane
+		addList(
+			ctx,
+			deckName(open, DeckPart.TrackList),
+			{ x = deckX[open], y = lanesY, w = deckW, h = 0 },
+			bodyY + bodyH - lanesY
+		)
+	end
 	local height = bodyY + bodyH + pad
 	ctx.entries[Element.Panel].rect.h = height
 	return height
@@ -753,7 +782,11 @@ local function buildTabs(ctx: Ctx, tab: string, panelW: number): number
 	if tab == Tab.Mixer then
 		addMixerBody(ctx, pad, bodyY, inner, bodyH, profile)
 	else
-		addDeckBody(ctx, if tab == Tab.DeckA then Deck.A else Deck.B, pad, bodyY, inner, bodyH, profile)
+		local id = if tab == Tab.DeckA then Deck.A else Deck.B
+		addDeckBody(ctx, id, pad, bodyY, inner, bodyH, profile)
+		if ctx.listDeck == id then
+			addList(ctx, deckName(id, DeckPart.TrackList), { x = pad, y = bodyY, w = inner, h = 0 }, bodyH)
+		end
 	end
 	addPinned(ctx, pad, pinnedY, inner)
 	return tabs.Height
@@ -865,7 +898,8 @@ end
 
 local function computeFull(input: Input): Result
 	local d, view = input.display, input.viewport
-	local ctx = newCtx(d, input.kind == InputKind.Touch)
+	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck)
+	ctx.pickerOpen = input.pickerOpen == true
 	local height = buildFull(ctx)
 	local scale = math.clamp(view.h / d.ReferenceHeight, 1, d.MaxScale)
 	scale = math.min(scale, (view.w - fullMinWidth(d) + MixPanelConfig.Full.Width) / MixPanelConfig.Full.Width)
@@ -883,7 +917,8 @@ end
 
 local function computeTabs(input: Input): Result
 	local d, view, tabs = input.display, input.viewport, MixPanelConfig.Tabs
-	local ctx = newCtx(d, input.kind == InputKind.Touch)
+	local ctx = newCtx(d, input.kind == InputKind.Touch, input.listDeck)
+	ctx.pickerOpen = input.pickerOpen == true
 	local room = view.w - 2 * d.ScreenMargin
 	local panelW = math.min(tabs.Width, room)
 	local height = buildTabs(ctx, input.tab, panelW)

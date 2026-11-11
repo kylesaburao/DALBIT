@@ -6,6 +6,7 @@
 -- decides, in px at scale 1.
 --   Full      Width, Pad, MixerWidth, TransportCell
 --   Tabs      Width, Height, Pad, Tablet and Compact (the cluster's sizes at 750 wide and under it)
+--   List      Width, Rows (the LOAD list and the guest picker)
 --   Chat      Width, Top (the hall chat window, top left under the topbar)
 --   Units     Overview, Meter, Phase, Lane, LaneTag, KeyRow (multiples of Kit.Display.Unit)
 --   Count     MeterCells, KnobColumns
@@ -25,6 +26,10 @@ return table.freeze({
 		-- from 611 to 749 px of room: pads 78, hot cues 52, jog 86, TEMPO buttons 82, lanes 27 (Metrics board)
 		Compact = table.freeze({ Cell = 78, Hot = 52, Jog = 86, Fine = 82, Gap = 8, Lane = 27 }),
 		PlayWidth = 96, -- the pinned PLAY buttons' width
+	}),
+	List = table.freeze({
+		Width = 358, -- the LOAD list and the guest picker: the deck column's width on the States board
+		Rows = 4, -- rows showing before the list scrolls
 	}),
 	Chat = table.freeze({
 		Width = 360, -- the hall chat window while the panel is open (Main board)
