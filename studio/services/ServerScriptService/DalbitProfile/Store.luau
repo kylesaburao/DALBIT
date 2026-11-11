@@ -444,7 +444,10 @@ function Store.new(d: Deps): Store
 			d.market.promptPass(player, id)
 			return true, nil
 		end
-		if (kind == kinds.Item or kind == kinds.Pack) and not saveIntent(userId, id, recipientId, d.sessions.nameOf(userId)) then
+		if
+			(kind == kinds.Item or kind == kinds.Pack)
+			and not saveIntent(userId, id, recipientId, d.sessions.nameOf(userId))
+		then
 			d.say("intent:" .. userId, "Store: gift intent of " .. userId .. " not saved: no prompt")
 			return false, REASON.Saving
 		end
