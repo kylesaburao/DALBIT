@@ -1,0 +1,12 @@
+[package]
+name = "common"
+version = "0.1.0"
+description = "Shared pieces of the Moonlight tools: the machine-lock pool, run logs and their status files."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[lints]
+workspace = true

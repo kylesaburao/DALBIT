@@ -1,0 +1,15 @@
+# The Rust tooling workspace (brief 62, docs/ops/rules.md "Tooling is Rust"). One crate per tool; README.md lists them.
+[workspace]
+resolver = "3"
+members = ["common"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
