@@ -215,7 +215,7 @@ function Jobs.new(ctx: JobTypes.Ctx): Jobs
 		if p.verbs[WorkNames.Verb.Plate] == true and k ~= nil then
 			local ready: { JobTypes.Ticket } = {}
 			for _, t in KitchenModule.rail(k) do
-				if t.state == KITCHEN.Ready then
+				if t.state == KitchenModule.STATE.Ready then
 					table.insert(ready, t)
 				end
 			end
