@@ -245,7 +245,10 @@ function WorkShifts.new(ctx: Ctx): Shifts
 	local function renew(player: Player, why: string?)
 		local shift = state.book.shifts[player]
 		if shift == nil then
-			ctx.say("renew:off", "DalbitWork.WorkShifts: renew asked of " .. player.Name .. ", who is on no shift; nothing changed")
+			ctx.say(
+				"renew:off",
+				"DalbitWork.WorkShifts: renew asked of " .. player.Name .. ", who is on no shift; nothing changed"
+			)
 			return
 		end
 		ctx.event:Fire(player, ShiftEvent.ClockOut, why)

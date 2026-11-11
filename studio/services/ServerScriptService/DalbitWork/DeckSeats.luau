@@ -135,7 +135,15 @@ function DeckSeats.new(ctx: Ctx): DeckHooks.WorkSeam
 		return djChip(player) ~= nil
 	end
 
-	return table.freeze({ seat = seat, unseat = unseat, renew = renew, job = job, busy = busy, active = active, may = ctx.mayRole })
+	return table.freeze({
+		seat = seat,
+		unseat = unseat,
+		renew = renew,
+		job = job,
+		busy = busy,
+		active = active,
+		may = ctx.mayRole,
+	})
 end
 
 return table.freeze(DeckSeats)
