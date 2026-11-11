@@ -688,3 +688,6 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     reserved place that doesn't push them, and stack only among themselves. Fixed in the bug loop (item 143) at the
     owner of that stack, with a layout test that a message's arrival and departure leave every control's position
     unchanged.
+    Applied by the director under the same rule: a control keeps its height while it is up. The ON SHIFT pill
+    reserves its goal row for the whole shift (the row empty when there is no goal), and the DJ line's strip row
+    keeps its place when no DJ is on the decks (drawn empty), so a goal's completion or a skip never moves the cards.
