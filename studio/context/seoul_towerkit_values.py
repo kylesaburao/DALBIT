@@ -13,7 +13,7 @@ What it owns
   BRACKET_TIER_H, LATTICE_CELL, SCREEN_SET, FRAME_W, NIGHT_PANEL_H, NIGHT_DARK_SHARE, SEAL_SIZE, SEAL_DEPTH,
   SEAL_RELIEF, SEAL_FRAME_W,
   ROOF_STONE_T, ROOF_STONE_PROJ, ROOF_LIFT, ROOF_LIFT_RUN, ROOF_TIP, CROWN_ROOF_PROJ, FINIAL_RING_H,
-  PILASTER_COVER, COLLAR_PROUD, JUNCTION_INSET, JUNCTION_BAY, SHRUBS, SHRUB_W, SHRUB_H, SHOW_EAVE_ON, SHOW_CHAMFER_ON, JOINT_PITCH,
+  PILASTER_COVER, COLLAR_PROUD, SHRUBS, SHRUB_W, SHRUB_H, SHOW_EAVE_ON, SHOW_CHAMFER_ON, JOINT_PITCH,
   JOINT_PITCH_WIDE, JOINT_CAP, JOINT_H, JOINT_D, GRADE_Z_GUST, GRADE_Z_NEEDLE, GRADE_Z_SKYGATE.
   KIT_NAMES lists them; INT_NAMES the counts among them.
 - Sizes shared by meaning, read from their owners rather than restated: LATTICE_BAR (the stadium's louvre blade,
@@ -22,9 +22,9 @@ What it owns
   the roof's edge light, seoul_roof_dims.EDGE_LIGHT_W, EDGE_LIGHT_T); PLANTER_H (a planter's height, the house's
   guard height: Plan.BALUSTRADE_H, through context_plan's P); LAWN_INSET, LAWN_H (a planter's lawn in from the
   stone's edge, and its height: context_plan.DETAIL's lawn). All already studs.
-- The finish keys (seoul_rows finish keys). The K: entries are named Kit.SeoulTowers.Finish placeholders, so a
-  colour the user settles drops into Kit with no code change: STONE (the tower stone), BAND (the band), ACCENT (the
-  cool-white show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block),
+- The finish keys (seoul_rows finish keys). The K: entries are named Kit.SeoulTowers.Finish entries, so a
+  colour the user changes drops into Kit with no code change: STONE (the tower stone), BAND (the band), ACCENT (the
+  cold cyan show lines on eaves and chamfers), GLOW (the warm lines and lit screens), SEAL (the seal block),
   SEAL_STROKE_FINISH (the seal's steady strokes, a low-value Neon so the glow fills no gap). WHITE is the towers'
   existing Tower white (K:SeoulTowers.TowerWhite). The palette ones: BRONZE (P:Fin, approved), BAND_LINE (P:Brass,
   the band's recessed line), GLASS, DARK_SCREEN (a dark slot's screen, P:Hood), LAWN (P:Lawn) and FOLIAGE
@@ -90,7 +90,7 @@ KIT_NAMES = (
     "SEAL_SIZE", "SEAL_DEPTH", "SEAL_RELIEF", "SEAL_FRAME_W",
     "ROOF_STONE_T", "ROOF_STONE_PROJ", "ROOF_LIFT", "ROOF_LIFT_RUN", "ROOF_TIP", "CROWN_ROOF_PROJ",
     "FINIAL_RING_H", "PILASTER_COVER",
-    "COLLAR_PROUD", "JUNCTION_INSET", "JUNCTION_BAY",
+    "COLLAR_PROUD",
     "SHRUBS", "SHRUB_W", "SHRUB_H",
     "SHOW_EAVE_ON", "SHOW_CHAMFER_ON",
     "JOINT_PITCH", "JOINT_PITCH_WIDE", "JOINT_CAP", "JOINT_H", "JOINT_D",
@@ -141,9 +141,6 @@ FINIAL_RING_H = kit("FINIAL_RING_H")
 PILASTER_COVER = kit("PILASTER_COVER")
 # collar
 COLLAR_PROUD = kit("COLLAR_PROUD")
-# junction
-JUNCTION_INSET = kit("JUNCTION_INSET")
-JUNCTION_BAY = kit("JUNCTION_BAY")
 # planter
 SHRUBS = kit_int("SHRUBS")
 SHRUB_W = kit("SHRUB_W")
@@ -182,7 +179,7 @@ MIN_SIZE = TV.MIN_SIZE             # the smallest part side
 MAX_SIZE = TV.MAX_SIZE             # the largest part side
 
 # ---------------------------------------------------------------------------------------------------- finishes
-# The K: entries are placeholders in Kit.SeoulTowers.Finish: brief 60's colours are open with the user.
+# The K: entries are named entries in Kit.SeoulTowers.Finish, so a colour changes in Kit only.
 _K = SR.FINISH_KIT + TOWERS_TABLE + SR.FINISH_KIT_SEP
 # the layered material palette's roles (brief 60): each piece writes the role it is, never a material
 PLINTH = _K + "TowerPlinth"        # the base and collar, 0 to the collar's top

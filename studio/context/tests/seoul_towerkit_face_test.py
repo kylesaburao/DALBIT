@@ -253,8 +253,9 @@ setback = spec([block(chamfer=0.0, z1=MID), block(w=W * TAPER / 2, d=D * TAPER /
 check(len(FACE.face_section(setback, MID + V.BAND_LIFT * LIFTED).outlines) == 1 + len(sq),
       "over a setback the lifted corners stand apart: the upper block and one outline per corner")
 
-# --- zones: in a zone the rhythm keeps every keep_every-th pier, the end piers always; outside it, and with no zones,
-# the designed slots (catches end piers dropped, the wrong piers kept, or a zone leaking past its heights)
+# --- zones: in a zone the rhythm keeps the piers rhythm.kept_piers names, the end piers always and symmetric on the
+# face; outside it, and with no zones, the designed slots (catches end piers dropped, the wrong piers kept, or a zone
+# leaking past its heights)
 ZONE_HALF = V.BAND_H   # test data: a zone's half height about MID
 sq_face = math.dist(sq[0], sq[1])
 plain = R.slots(sq_face)
@@ -271,8 +272,8 @@ check(same_spans(FACE.slots_at(zoned, 0, 0, MID + ZONE_HALF), plain)
       and FACE.face_section(zoned, MID + ZONE_HALF) == FACE.face_section(spec([block(chamfer=0.0)]), MID + ZONE_HALF),
       "outside the zone the designed slots, the section as with no zones")
 odd = [(float(k), k + 0.5) for k in range(5)]
-check(FACE._screen(odd, 2) == [(0.0, 1.5), (2.0, 3.5), (4.0, 4.5)] and FACE._screen(odd, 1) == odd,
-      "an odd run keeps its last slot alone; keep_every 1 keeps every pier")
+check(FACE._screen(odd, 2) == [(0.0, 1.5), (2.0, 2.5), (3.0, 4.5)] and FACE._screen(odd, 1) == odd,
+      "an odd run is symmetric (2, 1, 2 on 5 slots), not counted from one end; keep_every 1 keeps every pier")
 for bad, label in ((lambda: SP.Zone(0.0, 1.0, 0), "keep_every 0"),
                    (lambda: spec([block()], zones=(SP.Zone(0.0, 2.0, 2), SP.Zone(1.0, 3.0, 2))), "overlapping zones")):
     try:

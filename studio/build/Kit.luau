@@ -12141,12 +12141,11 @@ Kit.SeoulTowers = {
 		TowerAccentMetalGust = { M.Metal, rgb(150, 156, 164) }, -- titanium
 		TowerAccentMetalNeedle = { M.Metal, rgb(110, 78, 46) }, -- dark bronze
 		TowerAccentMetalSkyGate = { M.Metal, rgb(176, 140, 72) }, -- brass
-		TowerGlow = Kit.Palette.Glow, -- placeholder: brief 60's colours are open with the user
-		TowerSeal = Kit.Palette.SealRed, -- placeholder: brief 60's colours are open with the user
-		-- brief 60: the seal's white strokes, softened so the glow fills no gap (a low-value Neon, as Kit.Palette.Glow);
-		-- value pending the user's look
+		TowerGlow = Kit.Palette.Glow, -- the hanji glow of the lit lattice screens (the user's swatch)
+		TowerSeal = { M.Neon, rgb(255, 40, 50) }, -- the seals' hot neon red (the user's swatch)
+		-- brief 60: the seal's white strokes, softened so the glow fills no gap (a low-value Neon, as Kit.Palette.Glow)
 		TowerSealStroke = { M.Neon, rgb(150, 150, 146) },
-		TowerAccent = Kit.Palette.LedWhite, -- the cool show line; placeholder: brief 60's cyan is open with the user
+		TowerAccent = { M.Neon, rgb(80, 230, 255) }, -- the cold cyan show line on eaves and chamfers (the user's swatch)
 	},
 }
 
@@ -12198,9 +12197,6 @@ Kit.SeoulTowerKit = {
 	FINIAL_RING_H = 10, -- b3: the bronze finial's ring height
 	-- collar
 	COLLAR_PROUD = 25, -- brief 60 item 13: the collar this far proud of the shaft
-	-- junction
-	JUNCTION_INSET = 30, -- brief 60 item 15: the junction shell this far inside the block below
-	JUNCTION_BAY = 70, -- b1: the junction glazing's bay, near its 68 clear height, so each X accent runs at about 45 degrees
 	-- planter
 	SHRUBS = 3, -- brief 42 answer 71's planted ledge (a count): shrubs in each row, evenly along it
 	SHRUB_W = 2, -- brief 42 answer 71's planted ledge: a shrub's side
