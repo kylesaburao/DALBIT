@@ -26,7 +26,7 @@ local function test(name: string, fn: () -> ())
 end
 
 -- stand-ins for the Kit values the HUD passes
-local T: GoalsPillRules.Place = { ScreenMargin = 8, ButtonGap = 8, ToastRowHeight = 18, RowGap = 4 }
+local T: GoalsPillRules.Place = { ScreenMargin = 8, ButtonGap = 8 }
 
 test("pill: shown only with words and no banner up", function()
 	expect(GoalsPillRules.shown("FIRST NIGHT", 0, 10), "words, no banner")
@@ -34,16 +34,12 @@ test("pill: shown only with words and no banner up", function()
 	expect(not GoalsPillRules.shown("FIRST NIGHT", 20, 10), "banner up")
 	expect(GoalsPillRules.shown("FIRST NIGHT", 20, 20), "banner gone")
 end)
-test("pill: one toast row and a gap below the toast, at the HUD scale", function()
-	local _, y = GoalsPillRules.position(1000, 100, nil, 2, T)
-	expect(y == (T.ScreenMargin + T.ToastRowHeight + T.RowGap) * 2, "y")
-end)
 test("pill: centred with no panel, left of an open panel, never past the margin", function()
-	local x = GoalsPillRules.position(1000, 100, nil, 1, T)
+	local x = GoalsPillRules.centreX(1000, 100, nil, 1, T)
 	expect(x == 500, "centred")
-	local xp = GoalsPillRules.position(1000, 100, 600, 1, T)
+	local xp = GoalsPillRules.centreX(1000, 100, 600, 1, T)
 	expect(xp < 600 and xp - 50 >= T.ScreenMargin, "clear of the panel")
-	local tight = GoalsPillRules.position(1000, 400, 300, 1, T)
+	local tight = GoalsPillRules.centreX(1000, 400, 300, 1, T)
 	expect(tight - 200 >= T.ScreenMargin, "kept inside the margin")
 end)
 

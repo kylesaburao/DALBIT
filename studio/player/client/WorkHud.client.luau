@@ -29,6 +29,7 @@ local MoonRules = require("./MoonRules")
 local WorkCard = require("./WorkCard")
 local WorkClientNames = require("./WorkClientNames")
 local WorkGoal = require("./WorkGoal")
+local GoalsConfig = require("../DalbitGoals/GoalsConfig")
 local GoalsNames = require("../DalbitGoals/GoalsNames")
 local WorkPills = require("./WorkPills")
 local WorkPrompts = require("./WorkPrompts")
@@ -49,10 +50,24 @@ local ACTION, KINDS, CHIP = Kit.Profile.Actions, Kit.Store.Kinds, HudNames.State
 
 local pills = WorkPills.new(ui, state, gui, scope)
 local goalName = WorkGoal.attribute(GoalsNames)
+local readGoal: () -> ()
 do
 	local me = Players.LocalPlayer
-	local function readGoal()
-		pills.goal(WorkGoal.words(me:GetAttribute(goalName)))
+	local warned = false
+	function readGoal()
+		local view = state.view()
+		local chip = if view ~= nil and view.shift ~= nil then view.shift.chip else nil
+		local raw = me:GetAttribute(goalName)
+		local text = WorkGoal.words(raw)
+		if text ~= nil and WorkGoal.def(text, GoalsConfig.Tonight) == nil and not warned then
+			warned = true
+			warn(
+				"WorkHud: the work goal "
+					.. text
+					.. " is in no GoalsConfig.Tonight def: it is not shown on the ON SHIFT pill"
+			)
+		end
+		pills.goal(WorkGoal.shown(raw, GoalsConfig.Tonight, chip))
 	end
 	scope:add(me:GetAttributeChangedSignal(goalName):Connect(readGoal))
 	readGoal()
@@ -160,6 +175,7 @@ local function render()
 		dismissed = false
 	end
 	renderWork(view)
+	readGoal()
 	pills.shift(rules.shiftWord(view))
 	card.render(view)
 	prompts.render(view)
