@@ -12,8 +12,8 @@ The composition (docs/detail-notes/60-towers/kit.md "Composition"):
 2. per block, the skin (ajasal) on each face from its foot (the lowest from the collar's top: below it the solid
    collar is the wall, the street door and the joint passage its openings) to the roof stone over it, at one joint
    pitch for the tower (seoul_towerkit_values.joint_pitch of the joint count at JOINT_PITCH) and graded from GRADE_Z
-   up, given the world cuts on that face (the fins' footprints, the terrace door, the seal, the tie plates and the
-   roof's shoes); the bracket row under each roof stone, one over each pier;
+   up, given the world cuts on that face (the terrace door, open; the fins' footprints, the seal, the tie plates and
+   the roof's shoes, stone); the bracket row under each roof stone, one over each pier;
 3. the fins, per block, each tapering from its projection at its foot to 0 at its top;
 4. the roof stones at ROOF_STONE_Z, each round the shaft's Shape and wrapping the fins that project past it there
    (spec.roof_wraps; their FinOut footprints), with NEEDLE's accent metal;
@@ -80,8 +80,6 @@ import seoul_towerkit_values as KV  # noqa: E402
 import seoul_towers_terrace_ledge as TLG  # noqa: E402
 
 ORIGIN = (0.0, 0.0)            # build_form's centre: place_on_pad translates the form from there
-NOTE_TERRACE_CUT = ("NOTE seoul_tower_needle: the terrace door is a stone-surround skin cut until the skin's open cut "
-                    "kind lands (b1, on b2's ruling)")
 Cuts = Tuple[SP.Cut, ...]
 
 
@@ -260,7 +258,6 @@ def build(ctx: Any, sink: SK.Sink, *, inputs: Inputs = Inputs(), door: Optional[
     """The composition (module docstring) through sink."""
     st = site(ctx, inputs, door)
     fm, centre, brg = st.form, st.centre, st.bearing
-    print(NOTE_TERRACE_CUT)
     piers, chamfers = _skins(sink, fm, st.cuts)
     for z, row in zip(S.ROOF_STONE_Z, piers):
         BR.brackets(sink, row, z)
