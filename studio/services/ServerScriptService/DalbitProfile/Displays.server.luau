@@ -19,6 +19,8 @@
 --   Prompts: every ProximityPrompt tagged PromptTag gets the Item attribute the MOON panel's SHOP opens at (the client
 --     reads it): a boutique prompt's (its Slot attribute) the slot's first item, the vitrine's (no Slot) the day's
 --     first featured item.
+--     An item shown before its mesh template is ready (ProfileMeshes) is its parts version; an unchanged item keeps its
+--     Model, so it stays parts until its anchor's item changes.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitProfile.Displays. Mirror of
 -- studio/services/ServerScriptService/DalbitProfile/Displays.server.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -33,7 +35,10 @@ local D = K.Display
 local folder = ReplicatedStorage:WaitForChild(K.Client.Folder)
 local ProfileRules = require(folder:WaitForChild("ProfileRules"))
 local DisplayRules = require(folder:WaitForChild("DisplayRules"))
-local ProfileParts = require(folder:WaitForChild("ProfileParts"))
+-- the profile folder's modules this script finds by name
+local NAME = table.freeze({ Parts = "ProfileParts", Meshes = "ProfileMeshes" })
+local ProfileParts = require(folder:WaitForChild(NAME.Parts))
+local ProfileMeshes = require(folder:WaitForChild(NAME.Meshes))
 
 -- the rules' values for the day alone (no star roster needed)
 local R = ProfileRules.new(K, Catalogue, nil)
@@ -107,7 +112,7 @@ local function show(a: Attachment, id: string?)
 		return
 	end
 	clear(a)
-	local model = if id then ProfileParts.display(id, Kit, Catalogue) else nil
+	local model = if id then ProfileParts.display(id, Kit, Catalogue, ProfileMeshes.session()) else nil
 	if id and not model then
 		warnOnce(id, id .. " has no parts to show")
 	end
