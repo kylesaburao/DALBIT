@@ -718,3 +718,13 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
        up the player is moved onto the stage, and back to the floor after the turn, as the lifts move riders.
     4. The role: **one DJ role and unlock for all three venues** (the hall, ECLIPSE and HANMADANG), with the hall's
        pay rules.
+148. **Venue DJ design round, batch 3** (the user, 2026-11-11), every recommendation:
+    1. HANMADANG turns are **3 songs**, as the hall's.
+    2. **One DJ line at a time**: joining another venue's line leaves the first.
+    3. The decks load **every song the venue plays**, its hard set included, any time (ECLIPSE 10, HANMADANG 33).
+    4. **Only the players in that venue** can vote to skip its DJ (needs hall presence, gap G1, wired per venue).
+    Good sets at ECLIPSE and HANMADANG pay and count toward HEADLINER as the hall's, under the one DJ role (item
+    147.4). With items 146 and 147 the design round is complete; the build follows
+    `docs/detail-notes/61/venue-dj-prep.md` section 7, HANMADANG first, from main after the towerfix2 regeneration.
+    Applied by the director (item 59, the hall's DJ job is the line): the HALL DJ chip reads the line from server
+    start, so the DJ line is the only way to be hall DJ and no one clocks into it the old way (bug-review DJ-R2-2).
