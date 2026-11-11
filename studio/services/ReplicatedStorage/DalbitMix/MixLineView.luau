@@ -8,8 +8,19 @@
 --   MixLineView.actionOf(line, id) -> a MixLineNames.Action name: Join for a stranger, Leave for a waiting player, Take for a
 --       called-up one, None for anyone on the decks
 --   MixLineView.actionWord(action) -> the prompt's words (MixNames.Words), "" for None
--- Types: Strip, Mine, Result.
--- ModuleScript at ReplicatedStorage.DalbitMix.MixLineView. Tested through the server's tests/mix_line.luau.
+-- What a client draws from the published attributes (all pure; a client reads the attributes and passes them in):
+--   MixLineView.stripOf(get) -> Strip    get(name) is the value of the HallMixLine attribute MixLineNames.Strip names (any type; a
+--       value of the wrong type counts as absent)
+--   MixLineView.mineOf(get) -> Mine      get(name) is the local Player's attribute MixLineNames.Mine names; no Action attribute
+--       reads as Join (a stranger), an empty one as None
+--   MixLineView.clock(secondsLeft) -> "0:24"   whole seconds, rounded up
+--   MixLineView.model(strip, mine, now, inHall) -> Model   the rows to draw: Strip (the hall's one row while a player DJs or a result
+--       shows, only while inHall), Line (the waiting place with LEAVE DJ LINE, or the call-up with TAKE THE DECKS), Invite (B2B WITH
+--       <NAME> with ACCEPT and DECLINE), Notice (a refusal's words). Each part is Text (dim or not) or Button (a MixNames.Verb the
+--       press sends, a PartRole). refreshAt is the server time the words next change (a clock's next second or an expiry), nil when
+--       they never do on their own.
+-- Types: Strip, Mine, Result, Part, Row, Model. Names: RowId, PartKind, PartRole.
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLineView. Tested through the server's tests/mix_line.luau and tests/mix_line_hud.luau.
 local MixConfig = require("./MixConfig")
 local MixLineNames = require("./MixLineNames")
 local MixLineRules = require("./MixLineRules")
@@ -35,6 +46,9 @@ export type Mine = {
 	inviteEndsAt: number?,
 	notice: string?, -- a refusal's words (UNLOCK), set by the caller
 }
+export type Part = { kind: string, text: string, dim: boolean, verb: string?, role: string? }
+export type Row = { id: string, parts: { Part } }
+export type Model = { rows: { Row }, refreshAt: number? }
 type Line = MixLineRules.Line
 
 local Action, Words, LineState = MixLineNames.Action, MixNames.Words, MixNames.LineState
@@ -45,7 +59,16 @@ local WORDS: { [string]: string } = table.freeze({
 	[Action.None] = "",
 })
 
+local RowId = table.freeze({ Strip = "Strip", Line = "Line", Invite = "Invite", Notice = "Notice" })
+local PartKind = table.freeze({ Text = "Text", Button = "Button" })
+local PartRole = table.freeze({ Primary = "Primary", Secondary = "Secondary", Danger = "Danger" })
+local Format = table.freeze({ Question = "%s?" })
+local SECONDS_PER_MINUTE = 60
+
 local MixLineView = {}
+MixLineView.RowId = RowId
+MixLineView.PartKind = PartKind
+MixLineView.PartRole = PartRole
 
 function MixLineView.actionOf(line: Line, id: number): string
 	local state = MixLineRules.stateOf(line, id)
@@ -124,6 +147,197 @@ function MixLineView.mine(line: Line, id: number, now: number, nameOf: (number) 
 		mine.invite, mine.inviteEndsAt = nameOf(turn.dj), invite.expiresAt
 	end
 	return mine
+end
+
+local function text(words: string, dim: boolean): Part
+	return { kind = PartKind.Text, text = words, dim = dim, verb = nil, role = nil }
+end
+
+local function button(words: string, verb: string, role: string): Part
+	return { kind = PartKind.Button, text = words, dim = false, verb = verb, role = role }
+end
+
+local function str(get: (string) -> unknown, name: string): string?
+	local value = get(name)
+	return if type(value) == "string" then value else nil
+end
+
+local function num(get: (string) -> unknown, name: string): number?
+	local value = get(name)
+	return if type(value) == "number" then value else nil
+end
+
+local function flag(get: (string) -> unknown, name: string): boolean
+	return get(name) == true
+end
+
+function MixLineView.stripOf(get: (string) -> unknown): Strip
+	local S = MixLineNames.Strip
+	return {
+		onDecks = str(get, S.OnDecks),
+		next = str(get, S.Next),
+		canSkip = flag(get, S.CanSkip),
+		voteText = str(get, S.VoteText),
+		voteEndsAt = num(get, S.VoteEndsAt),
+		result = str(get, S.Result),
+		resultEndsAt = num(get, S.ResultEndsAt),
+	}
+end
+
+local ACTION_OF_WORD: { [string]: string } = {}
+for action, word in WORDS do
+	ACTION_OF_WORD[word] = action
+end
+
+function MixLineView.mineOf(get: (string) -> unknown): Mine
+	local M = MixLineNames.Mine
+	local word = str(get, M.Action)
+	local action = if word == nil
+		then Action.Join
+		elseif ACTION_OF_WORD[word] ~= nil then ACTION_OF_WORD[word]
+		else Action.None
+	return {
+		state = str(get, M.State),
+		place = str(get, M.Place),
+		action = action,
+		calledEndsAt = num(get, M.CalledEndsAt),
+		canVote = flag(get, M.CanVote),
+		invite = str(get, M.Invite),
+		inviteEndsAt = num(get, M.InviteEndsAt),
+		notice = str(get, M.Notice),
+	}
+end
+
+function MixLineView.clock(secondsLeft: number): string
+	local whole = math.max(0, math.ceil(secondsLeft))
+	return string.format(Words.Clock, whole // SECONDS_PER_MINUTE, whole % SECONDS_PER_MINUTE)
+end
+
+-- the server time a clock to `endsAt` next shows other words: the next second boundary, or the end; nil once it has ended
+local function nextChange(endsAt: number, now: number): number?
+	local left = endsAt - now
+	if left <= 0 then
+		return nil
+	end
+	return endsAt - (math.ceil(left) - 1)
+end
+
+-- one row's parts, with the times its words next change
+type Draft = { parts: { Part }, changes: { number } }
+
+local function draft(): Draft
+	return { parts = {}, changes = {} }
+end
+
+local function add(d: Draft, part: Part)
+	table.insert(d.parts, part)
+end
+
+local function addClock(d: Draft, endsAt: number?, now: number)
+	if endsAt == nil then
+		return
+	end
+	local change = nextChange(endsAt, now)
+	if change ~= nil then
+		table.insert(d.changes, change)
+		add(d, text(MixLineView.clock(endsAt - now), true))
+	end
+end
+
+local function running(endsAt: number?, now: number): boolean
+	return endsAt ~= nil and now < endsAt
+end
+
+local function onTheDecks(mine: Mine): boolean
+	return mine.state == LineState.OnDecks or mine.state == LineState.Guest
+end
+
+local function voteRow(tally: string, endsAt: number?, mine: Mine, now: number): Draft
+	local d = draft()
+	if mine.canVote then
+		add(d, text(string.format(Format.Question, Words.SkipDj), false))
+		add(d, button(Words.Yes, MixNames.Verb.VoteYes, PartRole.Danger))
+		add(d, button(Words.No, MixNames.Verb.VoteNo, PartRole.Secondary))
+	else
+		add(d, text(tally, false))
+	end
+	addClock(d, endsAt, now)
+	return d
+end
+
+local function stripRow(strip: Strip, mine: Mine, now: number): Draft?
+	local d = draft()
+	local resultEnds = strip.resultEndsAt
+	if strip.result ~= nil and resultEnds ~= nil and now < resultEnds then
+		add(d, text(strip.result, false))
+		table.insert(d.changes, resultEnds)
+	elseif strip.voteText ~= nil and running(strip.voteEndsAt, now) then
+		return voteRow(strip.voteText, strip.voteEndsAt, mine, now)
+	elseif strip.onDecks ~= nil then
+		add(d, text(strip.onDecks, false))
+		if strip.next ~= nil then
+			add(d, text(strip.next, true))
+		end
+		if strip.canSkip and not onTheDecks(mine) then
+			add(d, button(Words.SkipDj, MixNames.Verb.VoteStart, PartRole.Danger))
+		end
+	else
+		return nil
+	end
+	return d
+end
+
+local function lineRow(mine: Mine, now: number): Draft?
+	local d = draft()
+	if mine.state == LineState.Waiting then
+		if mine.place ~= nil then
+			add(d, text(mine.place, false))
+		end
+		add(d, button(Words.LeaveLine, MixNames.Verb.LeaveLine, PartRole.Danger))
+	elseif mine.state == LineState.CalledUp then
+		add(d, button(Words.CalledUp, MixNames.Verb.TakeDecks, PartRole.Primary))
+		addClock(d, mine.calledEndsAt, now)
+	else
+		return nil
+	end
+	return d
+end
+
+local function inviteRow(mine: Mine, now: number): Draft?
+	if mine.invite == nil or not running(mine.inviteEndsAt, now) then
+		return nil
+	end
+	local d = draft()
+	add(d, text(string.format(Words.B2bWith, mine.invite), false))
+	add(d, button(Words.Accept, MixNames.Verb.Accept, PartRole.Primary))
+	add(d, button(Words.Decline, MixNames.Verb.Decline, PartRole.Secondary))
+	addClock(d, mine.inviteEndsAt, now)
+	return d
+end
+
+function MixLineView.model(strip: Strip, mine: Mine, now: number, inHall: boolean): Model
+	local drafts: { { id: string, draft: Draft? } } = {
+		{ id = RowId.Strip, draft = if inHall then stripRow(strip, mine, now) else nil },
+		{ id = RowId.Line, draft = lineRow(mine, now) },
+		{ id = RowId.Invite, draft = inviteRow(mine, now) },
+		{
+			id = RowId.Notice,
+			draft = if mine.notice ~= nil then { parts = { text(mine.notice, false) }, changes = {} } else nil,
+		},
+	}
+	local model: Model = { rows = {}, refreshAt = nil }
+	for _, entry in drafts do
+		local d = entry.draft
+		if d ~= nil then
+			table.insert(model.rows, { id = entry.id, parts = d.parts })
+			for _, change in d.changes do
+				if model.refreshAt == nil or change < model.refreshAt then
+					model.refreshAt = change
+				end
+			end
+		end
+	end
+	return model
 end
 
 return table.freeze(MixLineView)
