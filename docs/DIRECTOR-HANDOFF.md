@@ -10,7 +10,7 @@ DJ work (brief 61, `docs/M1-HANDOFF.md`).
 **Places.** All five serves and the main auto-pull run under `tools/director/places.sh` (pids and logs in
 `/private/tmp/moonlight-director/`; `places.sh status`). MOONLIGHT 34872 (main, unchanged since brief 59: Seoul
 f85c90af14d0 except Site d4f7db12a036 and Below dd17f0bee30e, 396,402 parts); TestPlace2 34873 (b2, at 1d5c014ca);
-TestPlace3 34875 (b3, at 8113b8179); TestPlace 34874 (gameplay's g1, at 0c4653066, stale scripts cleaned); TestPlace4
+TestPlace3 34875 (b3, at 8113b8179); TestPlace 34874 (gameplay's g1, at 5d4760e69); TestPlace4
 34876 (gameplay's g2, at 1852fb6de). All connected by the user.
 
 **Builders (the user: two; subagents of this session, message by name).** b2 holds the kit, SKY GATE, the site and
@@ -36,7 +36,9 @@ holds NEEDLE, the roof and the Stadium.
   corner smoothing). The user kept brief 60 on "plan checks must pass" (visible-only blocking starts after it).
 - Gameplay's hall MusicDj track change (brief 61 item 95) touches the show-data hash: fold it into b2's regeneration if
   ready, else its own regeneration after the deploy.
-- A helper is building the project hooks and `tools/land.sh` on its own branch; review it before merging.
+- Project hooks (`.claude/hooks/guard.py`, `docs/ops/rules.md` "Hooks") and `tools/land.sh` are on main 7d1fe04b2.
+- gameplay asked: move TestPlace4 to 5d4760e69 when g2's band-log run (brief 61 item 96, the user's one-run HttpEnabled
+  exception in TestPlace4) ends; gameplay sends that request.
 
 **Queued after brief 60 (tool speed, from the pipeline measurement, 2026-11-11):** seoul_fork's `run_ordered` stops the
 pool on the first job error (a crash now surfaces only after every job ends); seoul_plan prints a per-check FAIL tally at
