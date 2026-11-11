@@ -243,6 +243,20 @@ local function run<P>(core: Core<P>, onRequest: (P) -> (), player: P, request: M
 		)
 		return
 	end
+	if flat.deck ~= nil and core.nextDj[flat.deck] == true then
+		core.say(
+			"nextdj:" .. flat.deck,
+			MODULE .. flat.verb .. " on deck " .. flat.deck .. " refused: it is locked for the next DJ"
+		)
+		return
+	end
+	if core.capLocked[userId] == true and TRANSPORT[flat.verb] and flat.verb ~= Verb.Hype then
+		core.say(
+			"cap:" .. userId,
+			MODULE .. flat.verb .. " from " .. userId .. " refused: the turn is at its cap, transport is locked"
+		)
+		return
+	end
 	if not mayDo(core, userId, flat) then
 		core.say(
 			"owner:" .. userId .. flat.verb,

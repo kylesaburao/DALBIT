@@ -62,6 +62,36 @@ local function pauseEnded<P>(core: Core<P>, now: number)
 	end
 end
 
+-- The outgoing DJ's deck that is not on air locks once it is inaudible.
+local function lockIdleDeck<P>(core: Core<P>, now: number)
+	local owner, louder = core.idleOwner, core.louder
+	if owner == nil or louder == nil then
+		return
+	end
+	local id = if louder == Deck.A then Deck.B else Deck.A
+	if core.state.decks[id].owner == owner and Core.levels(core, id, now).level <= MixConfig.Silence.Audible then
+		core.nextDj[id] = true
+	end
+end
+
+-- A capped owner's held loop is released as it reaches its end, and the deck plays on past it.
+local function releaseCappedLoops<P>(core: Core<P>, now: number)
+	for _, id in Deck.Ids do
+		local deck = core.state.decks[id]
+		local loop = deck.loop
+		if loop ~= nil and deck.playing and core.capLocked[deck.owner] == true then
+			local loopEnd = loop.start + loop.length
+			local speed = DeckMath.speed(deck)
+			local reachedAt = deck.anchor + (loopEnd - deck.pos) / speed
+			if now >= reachedAt then
+				local freed = table.clone(DeckMath.reanchor(deck, reachedAt, { verb = Verb.LoopExit }))
+				freed.pos = loopEnd
+				core.state.decks[id] = freed
+			end
+		end
+	end
+end
+
 local function sampleOf<P>(core: Core<P>, now: number): (MixJudge.Sample, { [string]: MixJudge.DeckLevels })
 	local decks: { [string]: MixJudge.DeckInput } = {}
 	local levels: { [string]: MixJudge.DeckLevels } = {}
@@ -179,6 +209,8 @@ function Watch.tick<P>(core: Core<P>, deps: Deps<P>)
 	expireArms(core, now)
 	releaseNudges(core, now)
 	pauseEnded(core, now)
+	releaseCappedLoops(core, now)
+	lockIdleDeck(core, now)
 	local plan = core.fade
 	if plan ~= nil and Fade.step(core, plan, now) then
 		core.fade = nil

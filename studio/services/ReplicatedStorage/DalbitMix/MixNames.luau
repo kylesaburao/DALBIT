@@ -16,7 +16,8 @@
 --                           Attr.hotCue(deck, pad) is one hot cue pad's key (Attr.Deck.HotCue and the pad number), and
 --                           Attr.Flag the server's two timestamps per deck (key(deck, Flag.x)): LoadAgainUntil (the server time
 --                           LOAD AGAIN TO REPLACE shows until; the name row shows it while it is ahead) and SyncRefusedAt (the
---                           server time a SYNC found no tempo that fits; the BPM readout flashes when it changes)
+--                           server time a SYNC found no tempo that fits; the BPM readout flashes when it changes) and NextDj (a
+--                           boolean: the outgoing DJ's other deck is locked and its name row reads Words.NextDj)
 --   MixNames.Encoding    -- NoTrack (the Track attribute's value for an empty deck) and NoLoop (LoopLength's value for no loop) and NoHotCue (a hot cue pad's value when empty)
 --   MixNames.Filter      -- what the filter knob does: Lowpass, Highpass, Flat
 --   MixNames.Reject      -- why a request is refused: Shape, Verb, Deck, Control, Value, Track, Guest, Pad
@@ -139,7 +140,7 @@ local DeckAttr = table.freeze({
 	Owner = "Owner",
 	HotCue = "HotCue",
 })
-local FlagAttr = table.freeze({ LoadAgainUntil = "LoadAgainUntil", SyncRefusedAt = "SyncRefusedAt" })
+local FlagAttr = table.freeze({ LoadAgainUntil = "LoadAgainUntil", SyncRefusedAt = "SyncRefusedAt", NextDj = "NextDj" })
 local SEPARATOR = "_"
 local Attr = table.freeze({
 	Deck = DeckAttr,

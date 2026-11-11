@@ -63,6 +63,9 @@ function MixDecksCore.new<P>(env: Env<P>, gaps: Limiter.Gaps): Core<P>
 		stopTick = nil,
 		fade = nil,
 		warnedHand = false,
+		idleOwner = nil,
+		nextDj = {},
+		capLocked = {},
 	}
 end
 
@@ -71,6 +74,7 @@ function MixDecksCore.flush<P>(core: Core<P>)
 	for _, id in Deck.Ids do
 		local loadUntil, refusedAt = core.loadAgainUntil[id], core.syncRefusedAt[id]
 		attrs[Attr.key(id, Attr.Flag.LoadAgainUntil)] = if loadUntil ~= nil then loadUntil else NO_TIME
+		attrs[Attr.key(id, Attr.Flag.NextDj)] = core.nextDj[id] == true
 		attrs[Attr.key(id, Attr.Flag.SyncRefusedAt)] = if refusedAt ~= nil then refusedAt else NO_TIME
 	end
 	local changed: { [string]: MixState.AttrValue } = {}
@@ -179,6 +183,9 @@ function MixDecksCore.reset<P>(core: Core<P>, state: MixState.MixState)
 	table.clear(core.loadAgainUntil)
 	table.clear(core.syncRefusedAt)
 	table.clear(core.locked)
+	table.clear(core.nextDj)
+	table.clear(core.capLocked)
+	core.idleOwner = nil
 	table.clear(core.pending)
 	core.loadSerial = { [Deck.A] = 0, [Deck.B] = 0 }
 	core.paidSerial = { [Deck.A] = 0, [Deck.B] = 0 }
