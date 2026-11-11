@@ -76,3 +76,4 @@
 {"id":"b4:76","writer":"b4","seq":76,"t":"2026-11-11T23:37:07.763Z","task":"b4:process-narrowing","kind":"step","stage":"design","n":1,"total":5}
 {"id":"b4:77","writer":"b4","seq":77,"t":"2026-11-11T23:37:55.610Z","task":"regen:numerics-b4","kind":"step","stage":"land","n":2,"total":2}
 {"id":"b4:78","writer":"b4","seq":78,"t":"2026-11-11T23:38:12.540Z","task":"regen:numerics-b4","kind":"block","reason":"land.sh: needs the director (show data)"}
+{"id":"b4:79","writer":"b4","seq":79,"t":"2026-11-11T23:39:06.575Z","task":"b4:brief63-wiring","kind":"step","stage":"rust","n":2,"total":5}
