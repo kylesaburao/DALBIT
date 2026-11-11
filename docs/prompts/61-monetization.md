@@ -647,7 +647,9 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     panel redraws or flashes continuously. Find both causes (input reaching the server and the deck state, and what
     rebuilds or toggles the panel) before any layout work. Also the user: "Audio does not play either": no deck's audio
     is heard (check Playlists.hand/release, the deck Sounds' parent, ids and SoundGroup, and whether the zone
-    playlist is still holding the hall).
+    playlist is still holding the hall). The user, refining it: "the music only plays with headphone mode on, not in
+    the hall itsel": the DJ hears the decks only through HEADPHONE (the cue path); the hall output (the master,
+    heard by the room) is silent.
     The fix brings the built panel to the approved DJ boards (`docs/detail-notes/61/dj-ui/`) at this window size and
     the screen-size matrix in `docs/ops/ui-loop.md`, hides or clears the hotbar while the panel is open, and gives each
     rail button its own slot. Checked offline through the layout module at 1000 x 585 and the other matrix sizes.
