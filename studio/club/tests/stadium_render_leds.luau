@@ -431,10 +431,12 @@ local function staffCueChecks()
 	end
 end
 staffCueChecks()
--- the tower lines and the stadium wall's runs (its Stadium.Show.Runs and the towers' ring lines, Towers.WallLineDomains)
--- have no parts in this rig, so their fixtures are all StadiumStrips says
-local TOWER_GAP =
-	`{#K.SeoulShowPlan.Towers.ArchDomains + #K.SeoulPlan.Stadium.Show.Runs + #K.SeoulPlan.Towers.WallLineDomains} of `
+-- the tower lines and the stadium wall's runs (its Stadium.Show.Runs and the towers' collar band, Towers.WallLineDomains,
+-- present only while the Towers section publishes it) have no parts in this rig, so their fixtures are all StadiumStrips
+-- says
+local towerLines = K.SeoulPlan.Towers.WallLineDomains
+local towerLineCount = if towerLines ~= nil then #towerLines else 0
+local TOWER_GAP = `{#K.SeoulShowPlan.Towers.ArchDomains + #K.SeoulPlan.Stadium.Show.Runs + towerLineCount} of `
 local noWarn = true
 for _, message in K.Mock.warnings do
 	local towerGap = string.find(message, TOWER_GAP, 1, true) ~= nil
