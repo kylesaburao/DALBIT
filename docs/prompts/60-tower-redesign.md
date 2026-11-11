@@ -272,6 +272,12 @@ show the three stone towers round the drum from the arrival, from above and NEED
   - GUST's first check (b1's captures K1 and K2): blocks, turns, plan size and bands match the massing. The eave
     corners lifted 15 over 100 against the massing's 25 over 120, a defect; the kit takes 25 over 120 for all three
     towers. The X accents read as oak; they are dark bronze metal (TowerBronze), since the towers have no wood.
+  - **NEEDLE's shaft lost the massing's stepping** (the user, on a close capture of the 1/10 pair: "\"needle real\" is
+    missing significant details in the column compared to needle massing"). The massing's shaft and fins rise in
+    stacked courses, each a small setback with a ledge line, the octagon's chamfer growing course by course, and the
+    fins step back at each course; the real NEEDLE is a smooth frustum with smooth wedge fins. The real build takes the
+    massing's courses (about 150 tall, the same setbacks and ledges) on both shaft and fins, the skin and slots running
+    within each course; a defect, fixed before the train cut if it passes, else first in the second pass.
   - **The ribbed face stays** (the user, on GUST's face reading as ribbed pale stone with dark slots against the
     massing's plain stone: "Keep the ribbed face").
 - **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
