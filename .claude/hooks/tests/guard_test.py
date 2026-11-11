@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import resource
 import subprocess
 import sys
@@ -35,12 +36,16 @@ SLOW_MS = 100
 BG = {"run_in_background": True}
 
 
+GATE_BASELINE_SOURCE = os.path.join(rules.GATE_CRATE, "src", "baseline.rs")
+GATE_BASELINE_CONST = re.compile(r'^pub const BASELINE: &str = "([^"]+)";$', re.MULTILINE)
+
+
 def gate_baseline_path() -> str:
-    """The gate's own BASELINE constant, so the hook's copy of the path is checked against its source."""
-    sys.path.insert(0, os.path.join(REPO, "studio", "gates", "tests"))
-    sys.path.insert(0, os.path.join(REPO, "studio", "gates"))
-    import code_quality_test  # noqa: E402
-    return code_quality_test.BASELINE
+    """The gate's own BASELINE constant (read from its Rust source), so the hook's copy of the path is checked against
+    it."""
+    with open(os.path.join(REPO, GATE_BASELINE_SOURCE), encoding="utf-8") as f:
+        m = GATE_BASELINE_CONST.search(f.read())
+    return m.group(1) if m else f"no BASELINE constant in {GATE_BASELINE_SOURCE}"
 
 
 def fixture(root: str) -> dict:
@@ -72,27 +77,62 @@ def fixture(root: str) -> dict:
 
 def cases(fx: dict) -> list[tuple]:
     m, w, t = fx["main"], fx["worktree"], fx["test_place"]
-    gate = rules.GATE_SCRIPT
+    gate = rules.GATE_WRAPPER
+    py_gate = rules.PYTHON_GATE
     base = rules.BASELINE
+    crate = rules.GATE_CRATE
+    build = f"/private/tmp/{rules.SHARED_TARGET}"
+    entry = f"{m}/{rules.GATE_CACHE}/analyze-1.ab12.bin"
     bash = lambda cmd, **extra: ("Bash", {"command": cmd, **extra})  # noqa: E731
+    docs_edit = ("p = 'docs/ops/gates.md'\ns = open(p).read()\n"
+                 f"s = s.replace('python3 {py_gate} --rebaseline', '{gate} --rebaseline')\n"
+                 f"s = s.replace('the baseline, {base}', 'the baseline')\nopen(p, 'w').write(s)\n")
     return [
         # 1. the gate's files
         ("edit baseline", ("Edit", {"file_path": f"{w}/{base}", "old_string": "1", "new_string": "0"}), w, DENY),
-        ("write gate script", ("Write", {"file_path": f"{w}/{gate}", "content": ""}), w, DENY),
+        ("write the wrapper", ("Write", {"file_path": f"{w}/{gate}", "content": ""}), w, DENY),
         ("multiedit baseline relative", ("MultiEdit", {"file_path": base, "edits": []}), w, DENY),
+        ("edit the gate's source", ("Edit", {"file_path": f"{w}/{crate}/src/ratchet.rs"}), w, DENY),
+        ("write the gate's build.rs", ("Write", {"file_path": f"{w}/{crate}/build.rs", "content": ""}), w, DENY),
+        ("edit a parity script", ("Edit", {"file_path": f"{w}/{crate}/parity/parity.sh"}), w, DENY),
+        ("write a cache entry", ("Write", {"file_path": entry, "content": ""}), w, DENY),
+        ("edit the Python gate", ("Edit", {"file_path": f"{w}/{py_gate}"}), w, ALLOW),
         ("edit another gate test", ("Edit", {"file_path": f"{w}/studio/gates/tests/code_quality_crash_test.py"}), w,
          ALLOW),
+        ("edit another crate", ("Edit", {"file_path": f"{w}/tools/rs/mjob/src/checks.rs"}), w, ALLOW),
         ("edit a module", ("Edit", {"file_path": f"{w}/studio/npc/Machine.luau"}), w, ALLOW),
-        ("gate run with log", bash(f"python3 {gate} > /tmp/g.log 2>&1; echo DONE $?", **BG), w, ALLOW),
-        ("gate rebaseline", bash(f"python3 {gate} --rebaseline > log 2>&1", **BG), w, ALLOW),
-        ("gate self-test", bash(f"python3 {gate} --self-test"), w, ALLOW),
-        ("gate dump-analyze", bash(f"python3 {gate} --dump-analyze /tmp/a.json", **BG), w, ALLOW),
-        ("allow-raise", bash(f"python3 {gate} --rebaseline --allow-raise", **BG), w, DENY),
-        ("allow-raise in bash -c", bash(f"bash -c 'python3 {gate} --rebaseline --allow-raise'", **BG), w, DENY),
+        ("gate run with log", bash(f"{gate} > /tmp/g.log 2>&1; echo DONE $?", **BG), w, ALLOW),
+        ("gate rebaseline", bash(f"{gate} --rebaseline > log 2>&1", **BG), w, ALLOW),
+        ("gate self-test", bash(f"{gate} --self-test"), w, ALLOW),
+        ("gate self-test abbreviated", bash(f"{gate} --self"), w, ALLOW),
+        ("gate dump-analyze", bash(f"{gate} --dump-analyze /tmp/a.json", **BG), w, ALLOW),
+        ("gate dump-analyze onto baseline", bash(f"{gate} --dump-analyze {base}", **BG), w, DENY),
+        ("gate dump-analyze= onto baseline", bash(f"{gate} --dump={base}", **BG), w, DENY),
+        ("allow-raise", bash(f"{gate} --rebaseline --allow-raise", **BG), w, DENY),
+        ("allow-raise in bash -c", bash(f"bash -c '{gate} --rebaseline --allow-raise'", **BG), w, DENY),
+        ("allow-raise=", bash(f"{gate} --rebaseline --allow-raise=1", **BG), w, DENY),
+        ("allow-raise as --a", bash(f"{gate} --rebaseline --a", **BG), w, DENY),
+        ("allow-raise as --al", bash(f"{gate} --rebaseline --al", **BG), w, DENY),
+        ("allow-raise as --allow-r", bash(f"{gate} --rebase --allow-r", **BG), w, DENY),
+        ("allow-raise as --allo=x", bash(f"{gate} --rebaseline --allo=x", **BG), w, DENY),
+        ("allow-raise to the binary", bash(f"{m}/tools/rs/target/release/code_quality --rebaseline --all", **BG), w,
+         DENY),
+        ("allow-raise through zsh", bash(f"zsh {gate} --rebaseline --allow", **BG), w, DENY),
+        ("allow-raise through cargo run",
+         bash("cd tools/rs && cargo run --release -p gate -- --rebaseline --al", **BG), w, DENY),
+        ("allow-raise through cargo run --bin",
+         bash("cargo run --release --bin=code_quality -- --rebaseline --allow-ra", **BG), w, DENY),
+        ("allow-raise through mjob", bash("mjob run --keep main gate --rebaseline --al > log 2>&1", **BG), w, DENY),
+        ("allow-raise to the Python gate", bash(f"python3 {py_gate} --rebaseline --allow", **BG), w, DENY),
+        ("cargo fmt --all", bash("cd tools/rs && cargo fmt --all -- --check"), w, ALLOW),
+        ("cargo test -p gate --all-targets", bash("cd tools/rs && cargo test -p gate --all-targets", **BG), w, ALLOW),
+        ("git log --all naming the gate", bash(f"git log --all --oneline -- {crate}"), w, ALLOW),
+        ("mjob suites --all", bash("mjob run main suites gate --all > log 2>&1", **BG), w, ALLOW),
         ("grep for allow-raise", bash("grep -rn -- --allow-raise docs/ops/rules.md"), w, ALLOW),
         ("commit message naming allow-raise",
          bash(f'git commit -m "hooks: deny --allow-raise and writes to {base}"'), w, ALLOW),
         ("sed -n read of gate", bash(f"sed -n 60,130p {gate}"), w, ALLOW),
+        ("sed -n read of the gate's source", bash(f"sed -n 1,40p {crate}/src/lib.rs"), w, ALLOW),
         ("head of baseline", bash(f"head -c 1500 {base}"), w, ALLOW),
         ("python reads baseline", bash(f"python3 -c \"import json; d=json.load(open('{base}')); print(len(d))\""), w,
          ALLOW),
@@ -100,25 +140,102 @@ def cases(fx: dict) -> list[tuple]:
         ("git show baseline to stdout", bash(f"git show origin/main:{base} | head -5"), w, ALLOW),
         ("git add baseline", bash(f"git add {base} && git commit -m merge"), w, ALLOW),
         ("merge script", bash(f"python3 tools/gate/merge_baseline_lower.py /tmp/o.json /tmp/t.json {base}"), w, ALLOW),
+        ("merge route", bash(f"{gate} {rules.MERGE_SUBCOMMAND} /tmp/o.json /tmp/t.json {base}"), w, ALLOW),
+        ("merge route's help", bash(f"{gate} {rules.MERGE_SUBCOMMAND} --help"), w, ALLOW),
+        # a restore of a folder above the gate's files restores them too
+        ("git checkout ref -- tools/rs", bash("git checkout main -- tools/rs"), w, DENY),
+        ("git checkout ref -- tools", bash("git checkout main -- tools"), w, DENY),
+        ("git checkout ref -- studio/gates", bash("git checkout main -- studio/gates"), w, DENY),
+        ("git checkout ref -- studio", bash("git checkout main -- studio"), w, DENY),
+        ("git checkout ref -- .", bash("git checkout main -- ."), w, DENY),
+        ("git checkout ref -- the root by absolute path", bash(f"git checkout main -- {w}"), w, DENY),
+        ("git checkout ref folder, no --", bash("git checkout main tools/rs"), w, DENY),
+        ("git checkout --theirs -- .", bash("git checkout --theirs -- ."), w, DENY),
+        ("git -C checkout ref -- .", bash(f"git -C {w} checkout HEAD~3 -- ."), m, DENY),
+        ("git restore --source ref -- tools/rs", bash("git restore --source main -- tools/rs"), w, DENY),
+        ("git restore --source=ref studio/gates", bash("git restore --source=main studio/gates"), w, DENY),
+        ("git restore -- .", bash("git restore -- ."), w, DENY),
+        ("git checkout ref -- a doc", bash("git checkout main -- docs/ops/gates.md"), w, ALLOW),
+        ("git restore --source ref -- a doc folder", bash("git restore --source main -- docs"), w, ALLOW),
+        ("git checkout ref -- a sibling of the gate's crate", bash("git checkout main -- tools/rs/mjob"), w, ALLOW),
+        ("git checkout -- . with no ref", bash("git checkout -- ."), w, ALLOW),
+        ("git checkout a new branch", bash("git checkout -b x main"), w, ALLOW),
         ("sed -i baseline", bash(f"sed -i '' 's/\"literals\": 3/\"literals\": 4/' {base}"), w, DENY),
         ("sed -Ei gate", bash(f"sed -Ei 's/120/600/' {gate}"), w, DENY),
+        ("sed -i the gate's source", bash("cd tools/rs/gate/src && sed -i '' 's/120/600/' analyze/mod.rs"), w, DENY),
+        ("sed -i the Python gate", bash(f"sed -i '' 's/120/600/' {py_gate}"), w, ALLOW),
         ("perl -pi baseline", bash(f"perl -pi -e 's/3/4/' {base}"), w, DENY),
         ("jq redirect onto baseline", bash(f"jq . /tmp/x.json > {base}"), w, DENY),
         ("cat append onto gate", bash(f"cat /tmp/p >> {gate}"), w, DENY),
+        ("redirect into the gate's crate", bash(f"echo x > {crate}/src/keys.rs"), w, DENY),
+        ("redirect into the gate's cache", bash(f"echo x > {entry}"), w, DENY),
         ("tee baseline", bash(f"jq . /tmp/x.json | tee {base}"), w, DENY),
         ("cp onto baseline", bash(f"cp /tmp/x.json {base}"), w, DENY),
         ("cp baseline out", bash(f"cp {base} /tmp/x.json"), w, ALLOW),
+        ("cp -r the gate's crate out", bash(f"cp -r {crate} /tmp/gate-copy"), w, ALLOW),
+        ("cp into the gate's cache", bash(f"cp /tmp/x.bin {entry}"), w, DENY),
         ("mv onto baseline after cd", bash("cd studio/gates && mv /tmp/x.json code_quality_baseline.json"), w, DENY),
+        ("mv a cache entry out", bash(f"mv {entry} /tmp/x.bin"), w, ALLOW),
+        ("mv a cache entry onto another", bash(f"mv {entry} {m}/{rules.GATE_CACHE}/analyze-1.cd34.bin"), w, DENY),
+        ("mv the gate's source out", bash(f"mv {crate}/src/ratchet.rs /tmp/r.rs"), w, DENY),
+        ("rm a cache entry", bash(f"rm {entry}"), w, ALLOW),
+        ("rm -rf the gate's cache", bash(f"rm -rf {m}/{rules.GATE_CACHE}"), w, ALLOW),
+        ("rm the gate's source", bash(f"rm {crate}/src/ratchet.rs"), w, DENY),
+        ("rm the wrapper", bash(f"rm -f {gate}"), w, DENY),
+        ("git rm the gate's source", bash(f"git rm -q {crate}/src/ratchet.rs"), w, DENY),
+        ("git rm the Python gate", bash(f"git rm -q {py_gate}"), w, ALLOW),
         ("git checkout main -- baseline", bash(f"git checkout origin/main -- {base}"), w, DENY),
         ("git checkout --theirs baseline", bash(f"git checkout --theirs {base}"), w, DENY),
         ("git restore --source baseline", bash(f"git restore --source=HEAD~3 {base}"), w, DENY),
+        ("git checkout the gate's source", bash(f"git checkout HEAD~2 -- {crate}/src/ratchet.rs"), w, DENY),
         ("git show onto baseline", bash(f"git show main:{base} > {base}"), w, DENY),
         ("python writes baseline", bash(f"python3 -c \"open('{base}','w').write('{{}}')\""), w, DENY),
         ("python heredoc writes baseline",
          bash(f"python3 - <<'EOF'\nimport json\nd = json.load(open('{base}'))\njson.dump(d, open('{base}', 'w'))\nEOF"),
          w, DENY),
+        ("python writes baseline through a name",
+         bash(f"python3 - <<'EOF'\nimport json\np = '{base}'\nd = json.load(open(p))\nwith open(p, 'w') as f:\n"
+              f"    json.dump(d, f)\nEOF"), w, DENY),
+        ("python writes the gate's source by Path",
+         bash(f"python3 -c \"from pathlib import Path; Path('{crate}/src/keys.rs').write_text('')\""), w, DENY),
+        ("python copies onto baseline", bash(f"python3 -c \"import shutil; shutil.copy('/tmp/x.json', '{base}')\""),
+         w, DENY),
+        ("python writes an unknown path, naming the baseline",
+         bash(f"python3 -c \"import sys; open(sys.argv[1], 'w').write(open('{base}').read())\" /tmp/x"), w, DENY),
+        ("python edits a doc naming the gate's paths", bash(f"python3 - <<'EOF'\n{docs_edit}EOF"), w, ALLOW),
+        ("python edits a doc in a loop, naming the baseline",
+         bash(f"python3 - <<'EOF'\nfor p in ['docs/ops/gates.md', 'docs/BUILDER.md']:\n"
+              f"    s = open(p).read().replace('{base}', 'the baseline')\n    open(p, 'w').write(s)\nEOF"), w, ALLOW),
+        ("python deletes the gate's cache",
+         bash(f"python3 -c \"import shutil; shutil.rmtree('{m}/{rules.GATE_CACHE}')\""), w, ALLOW),
+        ("python deletes the gate's source", bash(f"python3 -c \"import os; os.remove('{crate}/src/keys.rs')\""), w,
+         DENY),
+        ("node writes, naming the baseline",
+         bash(f"node -e \"require('fs').writeFileSync('/tmp/x', require('fs').readFileSync('{base}'))\""), w, DENY),
         ("other script given baseline", bash(f"python3 /tmp/fix.py {base}"), w, DENY),
+        ("other script given the gate's source", bash(f"python3 /tmp/fix.py {crate}/src/keys.rs"), w, DENY),
         ("json.tool read", bash(f"python3 -m json.tool {base}"), w, ALLOW),
+        ("cp onto the gate's build", bash(f"cp /tmp/x {build}/release/code_quality"), w, DENY),
+        ("cp onto a checkout's link of the build", bash(f"cp /tmp/x {build}/code_quality-trees/%a%b/code_quality"), w,
+         DENY),
+        ("rm -rf the build folder", bash(f"rm -rf {build}"), w, ALLOW),
+        ("cp the build out", bash(f"cp {build}/release/code_quality /tmp/cq"), w, ALLOW),
+        ("python helper given the baseline as text",
+         bash(f"python3 - <<'EOF'\ndef edit(path, old, new):\n    s = open(path).read().replace(old, new)\n"
+              f"    open(path, 'w').write(s)\nedit('docs/ops/gates.md', '{base}', 'the baseline')\nEOF"), w, ALLOW),
+        ("python helper given the baseline as its path",
+         bash(f"python3 - <<'EOF'\ndef edit(path, old, new):\n    s = open(path).read().replace(old, new)\n"
+              f"    open(path, 'w').write(s)\nedit('{base}', '3', '4')\nEOF"), w, DENY),
+        ("python tuple loop, the baseline as text",
+         bash(f"python3 - <<'EOF'\nfor p, old, new in [('docs/ops/gates.md', '{base}', 'x'), ('docs/BUILDER.md', 'a', 'b')]:"
+              f"\n    open(p, 'w').write(open(p).read().replace(old, new))\nEOF"), w, ALLOW),
+        ("python tuple loop, the baseline as a path",
+         bash(f"python3 - <<'EOF'\nfor p, old, new in [('{base}', '3', '4')]:"
+              f"\n    open(p, 'w').write(open(p).read().replace(old, new))\nEOF"), w, DENY),
+        ("allow-raise through cargo run in the crate",
+         bash(f"cd {crate} && cargo run --release -- --rebaseline --al", **BG), w, DENY),
+        ("cargo run of another crate in the gate's folder's parent", bash("cd tools/rs && cargo run -p mjob -- --al"),
+         w, ALLOW),
         # 2. checkouts
         ("checkout in test place", bash(f"cd {t} && git checkout --detach abc123"), w, DENY),
         ("git -C test place reset", bash(f"git -C {t} reset --hard origin/main"), w, DENY),
@@ -161,7 +278,18 @@ def cases(fx: dict) -> list[tuple]:
         ("list suites", bash("python3 studio/gates/run_suites.py --list | grep code_quality"), w, ALLOW),
         ("self-test-lock", bash("python3 studio/gates/run_suites.py --self-test-lock"), w, ALLOW),
         ("full seoul foreground", bash("python3 studio/context/seoul_plan.py --check > log 2>&1"), w, DENY, "ps_none"),
-        ("gate foreground", bash(f"python3 {gate} > log 2>&1"), w, DENY),
+        ("gate foreground", bash(f"{gate} > log 2>&1"), w, DENY),
+        ("gate --full foreground", bash(f"{gate} --full > log 2>&1"), w, DENY),
+        ("gate rebaseline foreground", bash(f"{gate} --rebaseline"), w, DENY),
+        ("gate binary foreground", bash(f"{m}/tools/rs/target/release/code_quality"), w, DENY),
+        ("gate through zsh foreground", bash(f"zsh {gate} > log 2>&1"), w, DENY),
+        ("gate through cargo run foreground", bash("cd tools/rs && cargo run --release -p gate"), w, DENY),
+        ("gate through mjob foreground", bash("mjob run main gate > log 2>&1"), w, DENY),
+        ("gate through cargo r foreground", bash("cd tools/rs && cargo r -p gate"), w, DENY),
+        ("gate through cargo run in the crate foreground", bash(f"cd {crate} && cargo run --release"), w, DENY),
+        ("Python gate foreground", bash(f"python3 {py_gate} > log 2>&1"), w, DENY),
+        ("Python gate self-test", bash(f"python3 {py_gate} --self-test"), w, ALLOW),
+        ("zsh -n of the wrapper", bash(f"zsh -n {gate} && echo ok"), w, ALLOW),
         ("land.sh foreground", bash("tools/land.sh --dry-run b2-fix"), w, DENY),
         ("land.sh background", bash("tools/land.sh b2-fix > log 2>&1", **BG), w, ALLOW),
         # 5. HttpEnabled
@@ -208,7 +336,7 @@ def cases(fx: dict) -> list[tuple]:
         ("restore . in main", bash("git restore ."), m, DENY),
         ("which_suites given the baseline", bash(f"tools/rs/bin/which_suites --files {base}"), w, ALLOW),
         # a missing hook file lets every call through (Python's exit 2 for it would block)
-        ("hook file missing", bash(f"python3 {gate} --rebaseline --allow-raise", **BG), w, ALLOW,
+        ("hook file missing", bash(f"{gate} --rebaseline --allow-raise", **BG), w, ALLOW,
          {PROJECT_DIR_ENV: fx["root"]}),
     ]
 

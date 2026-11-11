@@ -1,8 +1,9 @@
 """The guard hook's rules (docs/ops/rules.md "Hooks"). Each check takes the hook's tool input and a Places, and returns
 the one-line reason to deny, or None to allow. Every reason names the rule doc it enforces.
 
-  gate_files     Edit/Write/MultiEdit/NotebookEdit or a Bash write of the code-quality baseline or gate script; any
-                 --allow-raise (docs/ops/rules.md "No working around the gate")
+  gate_files     Edit/Write/MultiEdit/NotebookEdit or a Bash write or delete of the gate's files (the baseline, the
+                 wrapper, the gate's crate) or a write into its cache folder; any --allow-raise, and any abbreviation of
+                 it given to the gate (docs/ops/rules.md "No working around the gate")
   checkouts      git checkout/switch/pull/reset/rebase/merge/stash/restore in a served test-place checkout, or a
                  checkout, switch, restore or stash that changes the main checkout's studio/ (docs/ops/rojo.md)
   seoul_runs     seoul_plan.py piped through head or tail; a second full seoul_plan.py run (docs/BUILDER.md "Seoul plan
@@ -19,15 +20,42 @@ from __future__ import annotations
 import os
 import re
 
+from code_writes import python_targets
 from shell_parse import SHELLS, WRITE_REDIRECTS, Command, parse, resolve
 
-# The gate's own files, by their repo paths (the gate script names its baseline in BASELINE; guard_test checks they agree).
+# The gate's own files, by their repo paths (the gate names its baseline in tools/rs/gate/src/baseline.rs's BASELINE;
+# guard_test checks they agree). Writes and deletes of PROTECTED_FILES and of anything under PROTECTED_DIRS are denied;
+# of WRITE_ONLY_PATHS and anything under them only writes are (deleting a cache entry or a build costs only a re-run).
 BASELINE = "studio/gates/code_quality_baseline.json"
-GATE_SCRIPT = "studio/gates/tests/code_quality_test.py"
-PROTECTED = (BASELINE, GATE_SCRIPT)
-MERGE_SCRIPT = "tools/gate/merge_baseline_lower.py"
+GATE_WRAPPER = "tools/rs/bin/code_quality"   # every caller's command for the gate: it builds and runs the binary
+GATE_CRATE = "tools/rs/gate"                 # the gate's source, constants, build.rs, tests and parity scripts
+GATE_CACHE = "cache/gate"                    # the gate's entries in the shared cache, at the main checkout's root
+GATE_BINARY = "code_quality"                 # the gate's binary, and the wrapper's file name
+GATE_PACKAGE = "gate"                        # its Cargo package
+# The wrapper's build folder (tools/rs/bin/code_quality's SHARED_TARGET, by its last part): the binary cargo builds, and
+# the per-checkout links the wrapper runs (its TREES_DIR).
+SHARED_TARGET = "moonlight-rs-target"
+GATE_BUILDS = (f"{SHARED_TARGET}/release/{GATE_BINARY}", f"{SHARED_TARGET}/{GATE_BINARY}-trees")
+PROTECTED_FILES = (BASELINE, GATE_WRAPPER)
+PROTECTED_DIRS = (GATE_CRATE,)
+WRITE_ONLY_PATHS = (GATE_CACHE, *GATE_BUILDS)
+PYTHON_GATE = "studio/gates/tests/code_quality_test.py"  # the Python gate: a gate run while the file exists
+MERGE_SUBCOMMAND = "merge-baseline-lower"  # the gate's baseline merge (tools/rs/gate/src/merge.rs's SUBCOMMAND)
+MERGE_SCRIPT = "tools/gate/merge_baseline_lower.py"  # its Python form, allowed while the file exists
 ALLOW_RAISE = "--allow-raise"
 SELF_TEST = "--self-test"
+OPTION_VALUE = "="
+ABBREV_MIN = len("--a")  # argparse takes a unique prefix of a long option; each gate option has its own first letter
+CARGO = "cargo"
+CARGO_RUN = {"run", "r"}  # cargo's subcommand and its alias
+CARGO_PACKAGE_FLAGS = ("-p", "--package")
+CARGO_BIN_FLAG = "--bin"
+MJOB = "mjob"
+MJOB_RUN = "run"
+MJOB_GATE_CHECK = "gate"
+# Text that names a protected path in code: a file's name, or a folder's last two parts; DELETE_MENTIONS for a delete.
+DELETE_MENTIONS = (os.path.basename(BASELINE), "bin/" + GATE_BINARY, "rs/" + GATE_PACKAGE)
+MENTIONS = (*DELETE_MENTIONS, GATE_CACHE, *(path.split("/", 1)[1] for path in GATE_BUILDS))
 RUN_SUITES = "run_suites.py"
 SUITES_NOT_FULL = ("--only", "--list", "--self-test-lock")
 SEOUL_PLAN = "seoul_plan.py"
@@ -53,16 +81,19 @@ SED = {"sed", "gsed"}
 IN_PLACE = re.compile(r"^-[A-Za-z]*i|^--in-place")
 PERL = "perl"
 COPIERS = {"cp", "install", "ln", "rsync", "ditto"}  # the destination is the last argument
-MOVERS = {"mv"}
-WRITERS = {"tee", "sponge", "truncate", "rm", "unlink", "shred", "ed", "ex"}
+MOVERS = {"mv"}  # the sources are deleted and the destination (the last argument) written
+WRITERS = {"tee", "sponge", "truncate", "ed", "ex"}
+DELETERS = {"rm", "unlink", "shred"}
 DD = "dd"
 DD_OUT = "of="
 GIT = "git"
 GIT_WRITES_PATH = {"checkout", "restore", "reset", "rm", "mv", "merge-file", "checkout-index"}
 INTERPRETERS = re.compile(r"^(python[0-9.]*|pypy[0-9.]*|node|ruby|perl|osascript)$", re.IGNORECASE)
+PYTHONS = re.compile(r"^(python[0-9.]*|pypy[0-9.]*)$", re.IGNORECASE)  # their inline code is read by code_writes
 INLINE_FLAGS = {"-c", "-e", "-E"}
 SHELL_NOT_RUN = {"c", "n"}  # shell flags: run a string instead of the script, or only parse it
 MODULE_FLAG = "-m"
+# Other interpreters' code writes the gate's files when it names one anywhere and writes anything.
 CODE_WRITES = re.compile(r"""open\([^)]*,\s*(?:mode\s*=\s*)?['"][rbt]*[wax+][wax+rbt]*['"]|write_text|write_bytes|(?<!stdout)(?<!stderr)\.write\(|"""
                          r"""json\.dump\(|os\.replace|"""
                          r"""os\.rename|shutil\.|writeFile|File\.write""")
@@ -73,6 +104,9 @@ STASH_READS = {"list", "show"}
 RESTORE_STAGED = {"--staged", "-S"}
 RESTORE_WORKTREE = {"--worktree", "-W"}
 RESTORE_SOURCE = {"--source", "-s"}
+RESTORE = "restore"
+CHECKOUT = "checkout"
+CHECKOUT_SIDES = {"--ours", "--theirs"}  # a conflict's side: a source like a ref
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 WORK_TREE = "--work-tree"
 GIT_DIR_FLAG = "-C"
@@ -152,14 +186,21 @@ def _commands(tool_input: dict, cwd: str) -> list[Command]:
     return parse(tool_input.get("command", "") or "", cwd)
 
 
-def _protected(word: str, cwd: str) -> str | None:
+def _protected(word: str, cwd: str, deleting: bool = False) -> str | None:
+    """The gate's file or folder a word names (as a path against cwd, or after a `ref:`), or None. A delete
+    (deleting) of a WRITE_ONLY_PATHS path is allowed, so those count only for a write."""
+    dirs = PROTECTED_DIRS if deleting else PROTECTED_DIRS + WRITE_ONLY_PATHS
     for candidate in {word, word.rsplit(":", 1)[-1]}:
         if not candidate:
             continue
         full = resolve(candidate, cwd)
-        for p in PROTECTED:
+        for p in PROTECTED_FILES:
             if full.endswith(os.sep + p) or candidate == p:
                 return p
+        for d in dirs:
+            if full.endswith(os.sep + d) or (os.sep + d + os.sep) in full or candidate in (d, d + os.sep) \
+                    or candidate.startswith(d + os.sep):
+                return d + os.sep
     return None
 
 
@@ -232,10 +273,65 @@ def _runs(cmd: Command, script: str) -> list[str] | None:
 
 # --- gate files -------------------------------------------------------------------------------------------------
 
+RAISE_REASON = (f"Blocked: {ALLOW_RAISE} (or an abbreviation of it) records raised counts; only the user can accept a "
+                f"raise ({GATE_RULE}). Fix the code, or report the count to the director.")
+
+
 def _gate_reason(what: str) -> str:
     return (f"Blocked: {what} ({GATE_RULE}). The baseline changes only by a downward "
-            f"`python3 {GATE_SCRIPT} --rebaseline` or, in a merge conflict, `python3 {MERGE_SCRIPT} <ours> <theirs> "
-            f"<out>`; a raise or a gate change is the user's call, through the director.")
+            f"`{GATE_WRAPPER} --rebaseline` or, in a merge conflict, `{GATE_WRAPPER} {MERGE_SUBCOMMAND} <ours> "
+            f"<theirs> <out>`; a raise or a gate change is the user's call, through the director.")
+
+
+def _abbreviates(word: str, option: str) -> bool:
+    """Whether argparse reads word as option: the option, or a prefix of it at least ABBREV_MIN long, with or without
+    a `=value`."""
+    key = word.split(OPTION_VALUE, 1)[0]
+    return len(key) >= ABBREV_MIN and option.startswith(key)
+
+
+def _names_gate_package(opts: list[str]) -> bool:
+    """Whether cargo options select the gate's package or binary (`-p gate`, `-pgate`, `--package=gate`, `--bin
+    code_quality`)."""
+    for i, w in enumerate(opts):
+        value = opts[i + 1] if i + 1 < len(opts) else ""
+        for flags, name in ((CARGO_PACKAGE_FLAGS, GATE_PACKAGE), ((CARGO_BIN_FLAG,), GATE_BINARY)):
+            for flag in flags:
+                if (w == flag and value == name) or w in (flag + OPTION_VALUE + name, flag + name):
+                    return True
+    return False
+
+
+def _gate_args(cmd: Command) -> list[str] | None:
+    """The gate's arguments when cmd runs the gate (_gate_run_args), else None; the merge route (MERGE_SUBCOMMAND)
+    isn't a gate run: it is quick, and writes the <out> it is given."""
+    args = _gate_run_args(cmd)
+    return None if args is not None and args[:1] == [MERGE_SUBCOMMAND] else args
+
+
+def _gate_run_args(cmd: Command) -> list[str] | None:
+    """The arguments when cmd runs the gate's binary, else None: the wrapper or the binary (by path, or through a
+    shell), `cargo run` (or `cargo r`) of its package or binary, or with neither named from inside its crate (the words
+    after `--`), mjob's gate check (the words after it), or the Python gate while it exists."""
+    if not cmd.words:
+        return None
+    for runner in (GATE_WRAPPER, PYTHON_GATE):
+        args = _runs(cmd, runner)
+        if args is not None:
+            return args
+    words = _args(cmd)
+    sub = next((w for w in words if not w.startswith(("-", "+"))), "")
+    if cmd.name == CARGO and sub in CARGO_RUN:
+        cut = words.index(PATHSPEC_SEP) if PATHSPEC_SEP in words else len(words)
+        opts = words[:cut]
+        named = any(w.startswith(flag) for w in opts for flag in (*CARGO_PACKAGE_FLAGS, CARGO_BIN_FLAG))
+        in_crate = _protected(cmd.cwd, cmd.cwd, deleting=True) == GATE_CRATE + os.sep
+        return words[cut + 1:] if _names_gate_package(opts) or (in_crate and not named) else None
+    if cmd.name == MJOB and words[:1] == [MJOB_RUN]:
+        positional = [k for k, w in enumerate(words) if k > 0 and not w.startswith("-")]
+        if len(positional) >= 2 and words[positional[1]] == MJOB_GATE_CHECK:
+            return words[positional[1] + 1:]
+    return None
 
 
 def gate_files_edit(tool_input: dict, cwd: str) -> str | None:
@@ -252,10 +348,79 @@ def gate_files_bash(tool_input: dict, cwd: str) -> str | None:
     return None
 
 
+def _repo_root(path: str) -> str | None:
+    """The checkout holding path: the nearest folder at or above it with a `.git` (a folder, or a worktree's file)."""
+    p = path
+    while True:
+        if os.path.exists(os.path.join(p, GIT_MARKER)):
+            return p
+        parent = os.path.dirname(p)
+        if parent == p:
+            return None
+        p = parent
+
+
+def _restored_ancestor(sub: str, rest: list[str], base: str) -> str | None:
+    """The path of a `git checkout <ref> [--] <path>` (a ref, `--ours` or `--theirs`) or a `git restore [--source
+    <ref>] [--] <path>` that is a folder above one of the gate's files in its checkout (`.`, `studio`, `tools/rs`, the
+    root by absolute path), or None. Such a path restores the gate's files with everything else."""
+    if sub == RESTORE:
+        paths = _positionals([w for k, w in enumerate(rest) if not (k > 0 and rest[k - 1] in RESTORE_SOURCE)])
+    elif sub == CHECKOUT:
+        if PATHSPEC_SEP in rest:
+            cut = rest.index(PATHSPEC_SEP)
+            before, paths = rest[:cut], rest[cut + 1:]
+            has_source = bool(_positionals(before)) or bool(CHECKOUT_SIDES & set(before))
+        else:
+            positional = _positionals(rest)
+            has_source, paths = len(positional) > 1 or bool(CHECKOUT_SIDES & set(rest)), positional[1:]
+            if CHECKOUT_SIDES & set(rest):
+                paths = positional
+        if not has_source:
+            return None
+    else:
+        return None
+    for word in paths:
+        path = resolve(word, base)
+        root = _repo_root(path)
+        if root is None:
+            continue
+        for entry in PROTECTED_FILES + PROTECTED_DIRS:
+            target = os.path.join(root, entry)
+            if target != path and _within(target, path):
+                return word
+    return None
+
+
+def _code_writes(name: str, code: str) -> bool:
+    """Whether inline code writes or deletes the gate's files: for Python, a write or delete whose target names one,
+    or whose target code_writes can't know while the code names one; for other interpreters (and Python that doesn't
+    parse), any write in code that names one."""
+    targets = python_targets(code) if PYTHONS.match(name) else None
+    if targets is None:
+        return any(m in code for m in MENTIONS) and CODE_WRITES.search(code) is not None
+    for t in targets:
+        mentions = DELETE_MENTIONS if t.deleting else MENTIONS
+        texts = [*t.texts, os.sep.join(t.texts)]
+        if any(m in text for m in mentions for text in texts):
+            return True
+        if t.unknown and any(m in code for m in mentions):
+            return True
+    return False
+
+
 def _gate_write(cmd: Command) -> str | None:
-    if ALLOW_RAISE in cmd.words and cmd.name not in READERS:
-        return (f"Blocked: {ALLOW_RAISE} records raised counts; only the user can accept a raise ({GATE_RULE}). "
-                f"Fix the code, or report the count to the director.")
+    if cmd.name not in READERS and any(w == ALLOW_RAISE or w.startswith(ALLOW_RAISE + OPTION_VALUE)
+                                       for w in cmd.words):
+        return RAISE_REASON
+    gate = _gate_args(cmd)
+    if gate is not None:
+        if any(_abbreviates(w, ALLOW_RAISE) for w in gate):
+            return RAISE_REASON
+        for w in gate:
+            hit = _protected(w.split(OPTION_VALUE, 1)[-1], cmd.cwd)
+            if hit:
+                return _gate_reason(f"the gate given {hit}, which its --dump-analyze would write")
     for op, target in cmd.redirects:
         if (op in WRITE_REDIRECTS or op == ">&") and _protected(target, cmd.cwd):
             return _gate_reason(f"a redirect writes {_protected(target, cmd.cwd)}")
@@ -263,31 +428,37 @@ def _gate_write(cmd: Command) -> str | None:
         return None
     name, args, cwd = cmd.name, _args(cmd), cmd.cwd
     hits = [h for h in (_protected(a, cwd) for a in args) if h]
+    deletes = [h for h in (_protected(a, cwd, deleting=True) for a in args) if h]
     if name in SED and hits and any(IN_PLACE.match(a) for a in args):
         return _gate_reason(f"sed -i on {hits[0]}")
     if name == PERL and hits and any(IN_PLACE.match(a) or (a.startswith("-") and "i" in a) for a in args):
         return _gate_reason(f"perl -i on {hits[0]}")
-    if name in COPIERS:
+    if name in COPIERS or name in MOVERS:
         pos = _positionals(args)
         if pos and _protected(pos[-1], cwd):
             return _gate_reason(f"{name} onto {_protected(pos[-1], cwd)}")
-    if name in MOVERS and hits:
-        return _gate_reason(f"mv of {hits[0]}")
+    if name in MOVERS and deletes:
+        return _gate_reason(f"mv of {deletes[0]}")
     if name in WRITERS and hits:
         return _gate_reason(f"{name} on {hits[0]}")
+    if name in DELETERS and deletes:
+        return _gate_reason(f"{name} on {deletes[0]}")
     if name == DD and any(a.startswith(DD_OUT) and _protected(a[len(DD_OUT):], cwd) for a in args):
         return _gate_reason("dd of= the gate's file")
     if name == GIT:
         base, sub, rest = _git_parts(cmd)
-        if sub in GIT_WRITES_PATH and any(_protected(a, base) for a in rest):
+        if sub in GIT_WRITES_PATH and any(_protected(a, base, deleting=sub == RM) for a in rest):
             return _gate_reason(f"git {sub} of the gate's file (restoring a count from another ref counts)")
+        ancestor = _restored_ancestor(sub, rest, base)
+        if ancestor:
+            return _gate_reason(f"git {sub} of {ancestor}, which holds the gate's files (restoring a count from "
+                                f"another ref counts; name the files you mean)")
     if INTERPRETERS.match(name):
         code, rest, script, module = _script(cmd)
         if code is not None:
-            if any(os.path.basename(p) in code for p in PROTECTED) and CODE_WRITES.search(code):
+            if _code_writes(name, code):
                 return _gate_reason(f"inline {name} code that writes the gate's file")
-        elif script is not None and os.path.basename(script) not in {os.path.basename(GATE_SCRIPT),
-                                                                     os.path.basename(MERGE_SCRIPT)}:
+        elif script is not None and os.path.basename(script) not in {os.path.basename(MERGE_SCRIPT)}:
             positional = _positionals(rest)
             for k, a in enumerate(positional):
                 if _protected(a, cwd) and not (k == 0 and module):
@@ -399,8 +570,8 @@ def foreground(tool_input: dict, cwd: str) -> str | None:
         suites = _runs(cmd, RUN_SUITES)
         if suites is not None and not any(a.startswith(SUITES_NOT_FULL) for a in suites):
             what = "a full run_suites.py run"
-        gate = _runs(cmd, GATE_SCRIPT)
-        if gate is not None and SELF_TEST not in gate:
+        gate = _gate_args(cmd)
+        if gate is not None and not any(_abbreviates(a, SELF_TEST) for a in gate):
             what = "the code-quality gate"
         if _runs(cmd, LAND) is not None:
             what = "tools/land.sh"

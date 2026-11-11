@@ -127,8 +127,8 @@ its own scope.
     "known" to get past it;
   - reasoning that a raise "isn't really a raise", "only matches HEAD" or "is just noise".
   If the code can't meet the count, stop and report it up; only the user can accept a raise. A baseline merge
-  conflict takes the lower count per entry (`python3 tools/gate/merge_baseline_lower.py <ours> <theirs> <out>`), then
-  the code is fixed.
+  conflict takes the lower count per entry (`tools/rs/bin/code_quality merge-baseline-lower <ours> <theirs> <out>`),
+  then the code is fixed.
   A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
   adding debt). With the gate's pinned Roblox type definitions (`tools/luau/globalTypes.None.d.luau`), runtime scripts
   reach 0 too.
@@ -370,10 +370,14 @@ points 1 to 6 in Luau when a task touches them, with element sums in `Snapshot.l
 Project hooks (`.claude/settings.json`, checked in) run `.claude/hooks/guard.py` before every Bash, Edit, Write,
 MultiEdit, NotebookEdit and `execute_luau` call. A call that breaks one of these rules is denied with a one-line reason
 naming the rule and the allowed route:
-- **The gate's files** ("No working around the gate" above): an edit of the gate's baseline or script, a Bash
-  write of either (in place, a redirect, a copy, a git restore, inline code that writes it, a script handed its path),
-  and any `--allow-raise`. Allowed: the gate's own `--rebaseline`,
-  and `python3 tools/gate/merge_baseline_lower.py <ours> <theirs> <out>` for a baseline merge conflict.
+- **The gate's files** ("No working around the gate" above): an edit, a Bash write or a delete of the gate's baseline,
+  its wrapper `tools/rs/bin/code_quality` or anything in its crate `tools/rs/gate/` (in place, a redirect, a copy, a
+  move, a git restore, a `git checkout <ref>` or `git restore` of a folder above one (`.`, `studio`, `tools/rs`, the
+  root by absolute path), inline code whose write or delete targets one, a script handed its path, the gate's own
+  `--dump-analyze` aimed at one), a write into its cache folder `cache/gate/` or onto its build (`release/code_quality`
+  and `code_quality-trees/` in `/private/tmp/moonlight-rs-target`; deleting entries or builds is safe), any
+  `--allow-raise`, and any abbreviation of it given to the gate. Allowed: the gate's own `--rebaseline`,
+  and `tools/rs/bin/code_quality merge-baseline-lower <ours> <theirs> <out>` for a baseline merge conflict.
 - **Served checkouts** ([rojo.md](rojo.md) "The test places' project files"; BUILDER.md "Never write into the main
   checkout"): a git command that moves a test-place checkout `tools/director/places.sh` serves, or changes the main
   checkout's `studio/`. Allowed: `places.sh move` (the director), MCP source writes, and every git command in your own
@@ -381,7 +385,8 @@ naming the rule and the allowed route:
 - **Seoul plan runs** (BUILDER.md "Seoul plan runs"): `seoul_plan.py` piped through `head` or `tail`, and a second full
   run (not `--only`) while one is running.
 - **Long runs in the foreground** (BUILDER.md "Runs and waits", "Never block on long runs"): a full `run_suites.py`, a
-  full `seoul_plan.py`, the gate (other than `--self-test`) or `tools/land.sh` without `run_in_background`.
+  full `seoul_plan.py`, the gate (the wrapper, its binary, `cargo run` of it or `mjob run <ref> gate`; other than
+  `--self-test`) or `tools/land.sh` without `run_in_background`.
 - **HttpEnabled** ([adding-music.md](adding-music.md) step 3): `execute_luau` code that sets `HttpEnabled` to anything
   but `false`, except the band-logger playtest in TestPlace2 (marker comment `-- band-log run TestPlace2`).
 - **Folder deletes** ([rojo.md](rojo.md) "Rojo quirks"): `rm -r`, `rmdir` or `git rm -r` of a folder inside a served
