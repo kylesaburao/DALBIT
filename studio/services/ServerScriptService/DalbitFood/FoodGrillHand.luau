@@ -21,6 +21,8 @@
 --   hand.room(key, slots) -> boolean, hand.capacity(key) -> number   Grill.fits and the record's slots
 --   hand.douse(key) -> boolean                        Grill.douse: water puts out the live flare (the Part's
 --                                                    flare attributes rewritten at once)
+--   hand.noteTaken(piece, wasDone)                    CHEF for a Done piece taken off the grill (lift's rule, shared with
+--                                                    FoodGrill's credited take)
 --   hand.step(t), hand.setChef(fn), hand.onSwapGrate(fn), hand.swapGrate(key)   FoodGrill's step, setChef, onSwapGrate
 --                                                    and swapGrate (its header)
 --   FoodGrillHand.onPlane(plane, pos) -> Vector3       a plane point as a world point
@@ -91,6 +93,14 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 	end
 	function hand.onSwapGrate(fn: ((key: string) -> ())?)
 		swapDue = fn
+	end
+
+	-- a piece lifted off the grill: a Done one that needs no cut counts for CHEF (and a perfect piece, FoodMeals.noteChef)
+	-- for the piece's actor; wasDone is whether it was Done when it was lifted
+	function hand.noteTaken(piece: Piece, wasDone: boolean)
+		if wasDone and not Grill.needsCut(piece, G) then
+			noteChef(piece, 1, 0)
+		end
 	end
 
 	local function swapGrate(key: string)
@@ -191,9 +201,7 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 			return nil
 		end
 		mirrors.forget(key, piece.id)
-		if wasDone and not Grill.needsCut(piece, G) then
-			noteChef(piece, 1, 0)
-		end
+		hand.noteTaken(piece, wasDone)
 		return piece
 	end
 

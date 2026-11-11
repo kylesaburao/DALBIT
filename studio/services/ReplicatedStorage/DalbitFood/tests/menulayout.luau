@@ -592,6 +592,20 @@ test("the order bar (OrderBarRules): YOU and TABLE at their widest in their colu
 	inChip(measure(V.JoinText, "Chip"), B.halfW, "JOIN")
 end)
 
+test("REQUEST GRILL's row: its three words across the bar, and the bar and the panel grow by that row", function()
+	local B, G = OrderBarRules.layout(V), OrderBarRules.layout(V, false, true)
+	for _, words in { V.GrillText, V.GrillAskedText, V.GrillOrderFirstText } do
+		inChip(measure(words, "Chip"), G.innerW, words)
+	end
+	eq(G.buttonsH, B.buttonsH + V.RowGap + V.ChipHeight, "ORDER, CHECK and JOIN, RowGap, REQUEST GRILL")
+	eq(G.height, B.height + V.RowGap + V.ChipHeight, "the bar")
+	eq(L.bar(false, true), G.height, "the panel's bar section with the row")
+	eq(L.fixed(40, 2, false, true), L.fixed(40, 2, false) + V.RowGap + V.ChipHeight, "the panel's fixed height")
+	local plain = MenuLayout.fit(L, V, V.ChipColumns, 10000, false)
+	local grill = MenuLayout.fit(L, V, V.ChipColumns, 10000, false, true)
+	eq(grill.contentH, plain.contentH + V.RowGap + V.ChipHeight, "a tall screen: the same list, the row added")
+end)
+
 test("an open order's line: its first item, then +N MORE for its other kinds", function()
 	eq(MenuLayout.orderLine(V, {}), "", "no items")
 	local one = { count = 2, name = "SOJU" }

@@ -63,7 +63,7 @@ local K = {
 	VisitAreas = { "HwaMain", "Umbra" },
 	Stats = { Table = { "meals" } },
 	StatGroups = { "Table" },
-	Counters = { "meals", "toasts", "nightsOut", "skyGardenNights" },
+	Counters = { "meals", "toasts", "greatSets", "nightsOut", "skyGardenNights" },
 	Best = { "toastTable" },
 }
 local STORE = { Multiplier = { Vip = 1.5, DoubleMoon = 2, Both = 3 }, VipPass = "Vip", DoublePass = "DoubleMoon" }
@@ -125,6 +125,9 @@ local function rig(factor: number, loaded: boolean)
 		Rules = ProfileRules,
 		R = R,
 		Catalogue = Catalogue,
+		now = function(): number
+			return NOW
+		end,
 		usable = function(_v: any, _staff: boolean): { string }
 			return { "Host", "Server" }
 		end,
@@ -244,6 +247,32 @@ test("grantTitle gives an earned title once and read lists it; roles and ranks a
 	eq(table.concat(r.roles, ","), "Host,Server", "roles")
 	eq(r.ranks.Host.rank, "NEW", "ranks come from the roles module")
 	eq(r.nightsOut, 0, "nights out")
+end)
+
+test("bump: a known counter lands and fires stat, no MOON; an unknown stat or a bad delta is refused", function()
+	local player, s, b, _, log = rig(1, true)
+	eq(b.bump(player, "toasts", 2), true, "known counter")
+	eq(ProfileRules.view(s.session, R).stats.toasts, 2, "counted")
+	eq(ProfileRules.view(s.session, R).balance, 0, "no MOON")
+	eq(log.stat[1].name, "toasts", "stat name fired")
+	eq(log.stat[1].n, 2, "stat delta fired")
+	eq(b.bump(player, "balance", 1), false, "unknown stat")
+	eq(b.bump(player, "toasts", 0), false, "zero")
+	eq(b.bump(player, "toasts", -1), false, "negative")
+	eq(b.bump(player, "toasts", 1.5), false, "fraction")
+	eq(ProfileRules.view(s.session, R).stats.toasts, 2, "refusals counted nothing")
+	eq(#log.warns, 4, "each refusal warned")
+	local gone, _, gb = rig(1, false)
+	eq(gb.bump(gone, "toasts", 1), false, "no profile")
+end)
+
+test("bump: HEADLINER is earned at the Catalogue's greatSets count, not before", function()
+	local player, s, b = rig(1, true)
+	local rule = assert(Catalogue.Items.title_headliner.earn, "HEADLINER has no earn rule")
+	eq(b.bump(player, rule.stat, rule.at - 1), true, "one short")
+	eq(ProfileRules.view(s.session, R).owned.title_headliner, nil, "not yet")
+	eq(b.bump(player, rule.stat, 1), true, "the last")
+	eq(ProfileRules.view(s.session, R).owned.title_headliner, true, "earned")
 end)
 
 test("read: nightsOut counts, album lists the star ids sorted", function()
