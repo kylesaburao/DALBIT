@@ -15,10 +15,10 @@ API
     box / wedge / cyl(piece, cx, cy, cz, sx, sy, sz, yaw=0, pitch=0, roll=0, *, finish, meta, flags="") -> Parts index
     member(piece, p0, p1, w, d, *, finish, meta, flags="", centre=None, up=None, extend=0) -> Parts index
         (seoul_towers_rows.member)
-    triangle(piece, a, b, c, thickness, *, finish, meta, flags="", inside=None); right_triangle(piece, corner, a, b,
-        thickness, *, finish, meta, flags="", inside=None) -> one wedge
-    -> [wedge, wedge]
+    triangle(piece, a, b, c, thickness, *, finish, meta, flags="", inside=None) -> [wedge, wedge]
         (seoul_towers_rows.triangle)
+    right_triangle(piece, corner, a, b, thickness, *, finish, meta, flags="", inside=None) -> wedge
+        (seoul_towers_rows.right_triangle)
     name(part, name); attr(part, name, value): the writer's.
     counts() -> {piece: parts}: parts written per piece (a copy).
     chunks() -> [Models index]: the chunk models opened, in order.
