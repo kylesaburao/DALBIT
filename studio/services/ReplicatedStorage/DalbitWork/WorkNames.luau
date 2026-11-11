@@ -33,7 +33,7 @@ local WorkNames = table.freeze({
 		Deck = "Deck",
 	}),
 	Panel = table.freeze({ Work = "Work", Host = "Host", Mix = "Mix" }),
-	DeckVerb = table.freeze({ Next = "Next", Skip = "Skip", Pad = "Pad", Hype = "Hype" }),
+	DeckVerb = table.freeze({ Next = "Next", Skip = "Skip", Pad = "Pad", Hype = "Hype", Fade = "Fade" }),
 	DeckRefusal = table.freeze({
 		Bad = "Bad",
 		Busy = "Busy",
@@ -41,6 +41,7 @@ local WorkNames = table.freeze({
 		NotListed = "NotListed",
 		NotOn = "NotOn",
 		Closed = "Closed",
+		NoFade = "NoFade",
 	}),
 	-- the roster role a seat chip (a chip no NPC entry stands behind) works as, the profile's Dj ladder
 	Role = table.freeze({ Dj = "Dj" }),

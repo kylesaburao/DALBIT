@@ -4,7 +4,11 @@
 -- offline tests drive it (studio/services/ReplicatedStorage/DalbitWork/tests/decks.luau). decks is WorkConfig's Decks.
 -- ModuleScript at ReplicatedStorage.DalbitWork.DeckRules.
 --
---   DeckRules.new()                         -- a deck's state { next = nil, picked = nil, hypeAt, padAt = {} }
+--   DeckRules.new(fade)                     -- a deck's state { next = nil, picked = nil, hypeAt, padAt = {}, fade }: fade the
+--                                           -- CROSSFADE seconds a deck with one starts at, nil for a deck with none
+--   DeckRules.setFade(deck, seconds, fade)  -- CROSSFADE set: true (and the deck's fade now seconds) when the deck has one and
+--                                           -- seconds is a finite number from fade.Least to fade.Most; else false, nothing
+--                                           -- changed (NaN, infinity, out of range, or a deck with none)
 --   DeckRules.clock(start, length, now)     -- seconds played and left (left nil with no length), never below 0
 --   DeckRules.queue(deck, key, list)        -- NEXT: key queued when it is on the zone's list; ok
 --   DeckRules.due(deck, start, length, now, lead) -- the queued key to pick now (lead seconds before the track's end,
@@ -25,18 +29,28 @@
 --   DeckRules.hypeReady(deck, decks)        -- the time HYPE may fire again, or nil when it may now (never fired)
 --   DeckRules.view(deck, zone, music, list, titles, now, decks, line) -- State.deck as the server sends it: { zone, track,
 --                                           -- title, start, length, paused (the music's: Music), list (the zone's track
---                                           -- keys), titles (by key), next, pads (running), hypeAt (HYPE's next time) },
+--                                           -- keys), titles (by key), next, pads (running), hypeAt (HYPE's next time), fade
+--                                           -- (CROSSFADE seconds, nil for a deck with none) },
 --                                           -- plus line (a passing word for a refused press) when given
 --   DeckRules.time(seconds)                 -- "M:SS" (whole seconds, never below 0)
 --   DeckRules.fired(at, now, seconds)       -- seconds since a pad or HYPE fired at server time `at`, while that is
 --                                           -- inside `seconds` (a late joiner's old time is not a firing); else nil
 --   DeckRules.sweep(age, seconds, high, low) -- FILTER's cut-off `age` seconds in: high down to low at the middle and
 --                                           -- back, even in pitch (geometric)
+--   DeckRules.fadeShare(seconds, fade)      -- the slider's place (0 at fade.Least to 1 at fade.Most) for a CROSSFADE of seconds
+--   DeckRules.fadeSeconds(share, fade)      -- the whole seconds a slider place stands for, from Least to Most
+--   DeckRules.fadeSnaps(fade)               -- the slider's places for each whole second from Least to Most, in order
 --   DeckRules.shake(age, seconds)           -- HYPE's shake envelope, 1 at the press easing to 0 at `seconds`
 -- Types: Deck, Music, View.
 local DeckRules = {}
 
-export type Deck = { next: string?, picked: string?, hypeAt: number?, padAt: { [string]: number } }
+export type Deck = {
+	next: string?,
+	picked: string?,
+	hypeAt: number?,
+	padAt: { [string]: number },
+	fade: number?,
+}
 
 export type Music = {
 	track: string?,
@@ -57,13 +71,25 @@ export type View = {
 	next: string?,
 	pads: { [string]: number },
 	hypeAt: number?,
+	fade: number?,
 	line: string?,
 }
 
 local SECONDS_PER_MINUTE = 60
 
-function DeckRules.new(): Deck
-	return { next = nil, picked = nil, hypeAt = nil, padAt = {} }
+function DeckRules.new(fade: number?): Deck
+	return { next = nil, picked = nil, hypeAt = nil, padAt = {}, fade = fade }
+end
+
+function DeckRules.setFade(deck: Deck, seconds: unknown, fade: { Least: number, Most: number }): boolean
+	if deck.fade == nil or type(seconds) ~= "number" or seconds ~= seconds then
+		return false
+	end
+	if seconds < fade.Least or seconds > fade.Most then
+		return false -- also refuses infinity
+	end
+	deck.fade = seconds
+	return true
 end
 
 function DeckRules.clock(start: number, length: number?, now: number): (number, number?)
@@ -194,6 +220,7 @@ function DeckRules.view(
 		next = deck.next,
 		pads = DeckRules.running(deck, now, decks),
 		hypeAt = DeckRules.hypeReady(deck, decks),
+		fade = deck.fade,
 		line = line,
 	}
 end
@@ -215,6 +242,23 @@ function DeckRules.sweep(age: number, seconds: number, high: number, low: number
 	local t = math.clamp(age / seconds, 0, 1)
 	local depth = 1 - math.abs(2 * t - 1)
 	return high * (low / high) ^ depth
+end
+
+function DeckRules.fadeShare(seconds: number, fade: { Least: number, Most: number }): number
+	return math.clamp((seconds - fade.Least) / (fade.Most - fade.Least), 0, 1)
+end
+
+function DeckRules.fadeSeconds(share: number, fade: { Least: number, Most: number }): number
+	local span = fade.Most - fade.Least
+	return math.clamp(math.floor(fade.Least + math.clamp(share, 0, 1) * span + 0.5), fade.Least, fade.Most)
+end
+
+function DeckRules.fadeSnaps(fade: { Least: number, Most: number }): { number }
+	local out: { number } = {}
+	for seconds = fade.Least, fade.Most do
+		table.insert(out, DeckRules.fadeShare(seconds, fade))
+	end
+	return out
 end
 
 function DeckRules.shake(age: number, seconds: number): number

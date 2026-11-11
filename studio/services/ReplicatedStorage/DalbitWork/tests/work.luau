@@ -313,16 +313,22 @@ test("the ECLIPSE deck is a seat chip: kept whole with its role, OPEN until held
 	eq(WorkRules.state(book, seat), WorkNames.State.Full, "FULL while held")
 	local hall = chipOf(chips, "HallDj")
 	eq(WorkRules.state(book, hall), WorkNames.State.Open, "the hall deck is its own chip")
-	eq(WorkRules.clockOut(book, "p1").chip, "EclipseDj")
+	local ended = WorkRules.clockOut(book, "p1")
+	assert(ended ~= nil and ended.chip == "EclipseDj", "the seat's shift ends")
 	eq(WorkRules.state(book, seat), WorkNames.State.Open, "open again")
 end)
 
-test("the ECLIPSE deck has no CROSSFADE: the seat chip's zone is not a crossfade zone", function()
+test("CROSSFADE is the hall deck's alone: ECLIPSE's seat chip has none", function()
 	for _, chip in W.Chips do
-		if chip.seat == true then
-			assert(chip.deck == Kit.ClubLife.SoundZone, chip.id .. ": a seat deck is ECLIPSE's")
+		if chip.fade == true then
+			assert(chip.deck ~= nil and chip.seat ~= true, chip.id .. ": a CROSSFADE deck is a roster chip with a zone")
+			assert(chip.deck ~= Kit.ClubLife.SoundZone, chip.id .. ": ECLIPSE's saved shows follow one track at a time")
 		end
 	end
+	eq(chipOf(W.Chips, "HallDj").fade, true, "the hall keeps CROSSFADE")
+	eq(chipOf(W.Chips, "EclipseDj").fade, nil, "ECLIPSE has none")
+	eq(W.Decks.Fade.Least, 4, "4 to 16 s")
+	eq(W.Decks.Fade.Most, 16, "4 to 16 s")
 end)
 
 test("clockIn refuses an entry the chip doesn't have or one held", function()
