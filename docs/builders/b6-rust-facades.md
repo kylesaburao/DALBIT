@@ -5,11 +5,12 @@ arranges one for the look).
 
 ## The area
 
-- **The Towers section's built parts, in Rust:** GUST, NEEDLE and SKY GATE, rebuilt whole from the study by porting
-  its build functions (brief 64 item 20), with parity against the study's per-tower export
-  (scratchpad/facade-export/, from the Fable agent). This includes SKY GATE's park, terraces and lintel ceiling
-  painting; their runtime is a later brief. Today's built tower parts are replaced, and only site position and turn
-  come from the plan.
+- **The Towers section's built parts, in Rust:** GUST, NEEDLE and SKY GATE, rebuilt whole from the study (brief 64
+  item 20). The study's design is the floor: every piece in its per-tower export (scratchpad/facade-export/, from the
+  Fable agent) has its game counterpart at its place and size. On top of that come the game's own detail (real trees,
+  lit rooms, walkable decks, collision, streaming) and the ground level (lobbies, entrances, plaza, streets,
+  drop-offs, Below, the train, the stadium envelope). The park, terraces and lintel painting are included; their
+  runtime is a later brief. Today's tower parts are replaced, and only site position and turn come from the plan.
 - **The spec:** `docs/detail-notes/64/facade-3d.html` (accepted, item 18) and brief 64 items 1 to 18. The game matches
   the study (`docs/ops/rules.md` "Building in the place"). The study wins everywhere (the user, 2026-11-11: "I am approving
   the artifact design, not an adaptation of the design onto existing constraints"): its massing, dimensions, counts and
