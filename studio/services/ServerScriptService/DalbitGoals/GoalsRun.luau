@@ -281,7 +281,6 @@ function GoalsRun.new(rules: Rules, deps: Deps): Run
 		advance(player, GoalsSignals.eventOfSong(rules))
 	end
 
-
 	function run.request(player: Who, action: string, slot: string?)
 		local entry = entryOf(player)
 		if entry == nil then

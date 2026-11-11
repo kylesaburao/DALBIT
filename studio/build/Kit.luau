@@ -13418,7 +13418,7 @@ Kit.Food = {
 		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
 		RemoteGift = "Gift",         -- client to server: the table to send to and the item
 		RemoteGiftResult = "GiftResult", -- server to client: whether the gift went, and why not when it did not
-		RemoteGrill = "Grill",       -- client to server: the table's key (REQUEST GRILL; a second press cancels)
+		RemoteGrill = "Grill", -- client to server: the table's key (REQUEST GRILL; a second press cancels)
 		RemoteGrillState = "GrillState", -- server to client: the table's key and its chip's state (TablesideNames.Chip)
 		States = "Sent,Cooking,ChefPlate,OnItsWay", -- an open order's states, in the order it passes through them
 		                             -- (ChefPlate in place of Cooking and OnItsWay once 6b2's chef plates it)
