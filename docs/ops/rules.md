@@ -391,6 +391,12 @@ files the repo already tracks are unaffected, including the Kit path list in the
 (the user: "do whatever is most efficient"). If a case looks like an exception, ask first, and state a cost or saving
 only once it's measured.
 
+**One exception: section fix iterations** (the user, 2026-11-11, "Allow scratch file", on b3's probe: rebuilding every
+earlier Seoul section on each try cost 213 s for the roof). While fixing one section's FAILs, a builder may build the
+sections before it once into a scratch file in its scratchpad and rerun only the section being fixed against it. The
+file is never committed and never read by the final full `seoul_plan --check`, which still builds everything. It is
+rebuilt when any file an earlier section imports changes, and deleted when the fix is done.
+
 ## When a rule gets in the way
 
 Process rules serve the work. When a documented rule forces a slow or clumsy
