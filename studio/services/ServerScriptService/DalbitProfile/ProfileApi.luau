@@ -30,7 +30,8 @@
 --     ProfileApi.setSection(player, name, data) -> boolean          save a JSON-safe table; the last write in a session
 --                           wins per section; false for a bad name or value, or data equal to what is saved
 --   Reading
---     ProfileApi.read(player) -> Read?   { nightsOut, meals (the saved meals-eaten count), album (the card ids, the star
+--     ProfileApi.read(player) -> Read?   { nightsOut, meals (the saved meals-eaten count), umbraFound (UMBRA found
+--                           once ever, the flag UMBRA INITIATE reads), album (the card ids, the star
 --                           ids, sorted), titles (the title ids the player can use: owned,
 --                           earned, VIP's through the pass), roles (the roster roles usable: every role for now),
 --                           ranks ({} for now) }; nil without a loaded profile
@@ -49,6 +50,7 @@ export type Rank = { shifts: number, rank: string, nextAt: number? }
 export type Read = {
 	nightsOut: number,
 	meals: number,
+	umbraFound: boolean,
 	album: { string },
 	titles: { string },
 	roles: { string },

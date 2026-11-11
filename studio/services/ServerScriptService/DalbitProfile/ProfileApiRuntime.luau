@@ -178,6 +178,7 @@ function ProfileApiRuntime.new(d: Deps): Runtime
 		return {
 			nightsOut = Rules.stat(v, ProfileKinds.Stat.NightsOut),
 			meals = Rules.stat(v, ProfileKinds.Stat.Meals),
+			umbraFound = v.umbra ~= nil,
 			album = album,
 			titles = titles,
 			roles = table.clone(d.roles),
