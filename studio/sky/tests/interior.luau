@@ -149,6 +149,73 @@ test("step: an ease time of 0 cuts", function()
 	truthy(not moving, "at rest")
 end)
 
+-- a shaped entry with Scale factors (Kit.Atmosphere.Interiors' Stadium shape, the tests' own numbers)
+local bowl = {
+	AmbientScale = 0.1,
+	Exposure = -0.2,
+	Scale = { Atmosphere = { Density = 0.2 }, Lighting = { EnvironmentSpecularScale = 0.5 } },
+	Shape = "Round",
+}
+local haze = { AmbientScale = 1, Exposure = 0, Scale = { Atmosphere = { Density = 0.6 } } }
+
+test("pick: a held entry counts with the boxes, the darkest winning", function()
+	truthy(Interior.pick(v3(0, 50, 0), { hall }, entries, { bowl }) == bowl, "held alone, outside every box")
+	truthy(Interior.pick(v3(0, 5, 0), { hall }, entries, { bowl }) == bowl, "darker than the hall")
+	truthy(Interior.pick(v3(8, 5, 0), { hall, cab }, entries, { entries.Hall }) == entries.Cab, "the cab still wins")
+	truthy(Interior.pick(v3(0, 5, 0), { hall }, entries, {}) == entries.Hall, "none held")
+end)
+
+test("shaped: the entries naming the shape", function()
+	local all: { [string]: Interior.Entry } = { Hall = entries.Hall, Bowl = bowl :: Interior.Entry }
+	local got = Interior.shaped(all, "Round")
+	truthy(#got == 1 and got[1] == bowl, "the bowl")
+	truthy(#Interior.shaped(all, "Square") == 0, "no other shape")
+end)
+
+test("step: Scale factors ease in from 1 and back out to 1", function()
+	local s = Interior.new()
+	local _, _, moving, scales = Interior.step(s, bowl, 0.5, 1)
+	near(scales.Atmosphere.Density, 1 + (0.2 - 1) * 0.5, "half-way density")
+	near(scales.Lighting.EnvironmentSpecularScale, 1 + (0.5 - 1) * 0.5, "half-way specular")
+	truthy(moving, "moving")
+	_, _, moving, scales = Interior.step(s, bowl, 0.5, 1)
+	near(scales.Atmosphere.Density, 0.2, "in")
+	truthy(not moving, "at rest in")
+	_, _, moving, scales = Interior.step(s, nil, 0.5, 1)
+	near(scales.Atmosphere.Density, 0.2 + (1 - 0.2) * 0.5, "half-way out")
+	truthy(moving, "moving out")
+	_, _, moving, scales = Interior.step(s, nil, 0.5, 1)
+	near(scales.Atmosphere.Density, 1, "out")
+	near(scales.Lighting.EnvironmentSpecularScale, 1, "specular out")
+	truthy(not moving, "at rest out")
+end)
+
+test("step: an entry differing only in its Scale is a new target", function()
+	local s = Interior.new()
+	Interior.step(s, haze, 1, 1)
+	local other = { AmbientScale = 1, Exposure = 0, Scale = { Atmosphere = { Density = 0.4 } } }
+	local _, _, moving, scales = Interior.step(s, other, 0.5, 1)
+	near(scales.Atmosphere.Density, 0.6 + (0.4 - 0.6) * 0.5, "half way to the new density")
+	truthy(moving, "moving")
+end)
+
+test("step: the same Scale read again keeps its ease; a factor of 1 is a factor left out", function()
+	local s = Interior.new()
+	Interior.step(s, haze, 0.5, 1)
+	local again = { AmbientScale = 1, Exposure = 0, Scale = { Atmosphere = { Density = 0.6, Haze = 1 } } }
+	local _, _, moving, scales = Interior.step(s, again, 0.5, 1)
+	near(scales.Atmosphere.Density, 0.6, "finished, not restarted")
+	truthy(not moving, "at rest")
+end)
+
+test("step: moving between two Scale entries eases each factor from the one shown", function()
+	local s = Interior.new()
+	Interior.step(s, bowl, 1, 1)
+	local _, _, _, scales = Interior.step(s, haze, 0.5, 1)
+	near(scales.Atmosphere.Density, 0.2 + (0.6 - 0.2) * 0.5, "density toward the haze's")
+	near(scales.Lighting.EnvironmentSpecularScale, 0.5 + (1 - 0.5) * 0.5, "specular toward 1, the haze has none")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error(#failed .. " test(s) failed: " .. table.concat(failed, ", "))
