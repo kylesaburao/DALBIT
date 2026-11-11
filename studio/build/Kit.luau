@@ -12717,6 +12717,7 @@ Kit.MoonPanel = {
 	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
 	Owned = "OWNED",                -- an owned item's price chip, and the mark on its card
 	Worn = "WORN",                  -- the mark on a card of the item worn in its slot
+	New = "NEW",                    -- the chip on the card of an item new in this month (Catalogue.isNew)
 	Buy = "BUY",
 	Gift = "GIFT",
 	GiftHeading = "GIFT TO",        -- over the picker of the other players in this server
