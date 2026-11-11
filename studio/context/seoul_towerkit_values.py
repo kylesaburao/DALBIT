@@ -123,6 +123,9 @@ CROWN_ROOF_PROJ = kit("CROWN_ROOF_PROJ")
 COLLAR_PROUD = kit("COLLAR_PROUD")
 # junction
 JUNCTION_INSET = kit("JUNCTION_INSET")
+# STUB (drop on rebase): the cap stone's thickness, b2's value (a cap on z..z+CAP_T, a soffit z-CAP_T..z), here until
+# b2 adds it to Kit.SeoulTowerKit
+CAP_T = 4.0
 JUNCTION_BAY = kit("JUNCTION_BAY")
 
 # ---------------------------------------------------------------------------------------------------- sizes (owners)
