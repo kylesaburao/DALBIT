@@ -4900,6 +4900,8 @@ DETAIL_GROUND = dict(
     plate_t=0.05,             # plates laid on a surface (markings, bands, aprons, grates): flush to the eye
     ground_t=2,               # the ground plate under the asphalt
     reach=CP["FADE_GONE"],    # the ground runs on past the district to where the haze ends
+    east_lawn=4 * DETAIL_PLACES["joint_step"],   # where a Seoul tower stands past the plate's east edge, the ground
+                              # runs on east (g_plate_east) this much lawn past its setback: four of the house's tiles
     max_part=2048,            # Roblox's largest part dimension
     curb_w=0.6,               # 18 cm granite curb
     turns=6,                  # turns in each curb fillet: 15 degrees each, chords about 6 studs
@@ -5078,8 +5080,28 @@ def g_district_bounds():
 
 
 def g_plate_tiles():
-    """The ground's tiling: the district's bounds grown to the haze, in plates no larger than a part may be."""
-    return g_split_long(grow(g_district_bounds(), G["reach"]), G["max_part"])
+    """The ground's tiling: the district's bounds grown to the haze, and its run east (g_plate_east), in plates no
+    larger than a part may be."""
+    east = g_plate_east()
+    tiles = g_split_long(grow(g_district_bounds(), G["reach"]), G["max_part"])
+    return tiles if east is None else tiles + g_split_long(east, G["max_part"])
+
+
+def g_plate_east():
+    """The ground's run east of the plate's east edge (the district's bounds grown by the haze reach), or None: under
+    the Seoul tower whose footprint reaches furthest east, when it stands within SETBACK and east_lawn of that edge or
+    past it; east to its footprint's east edge plus both, across its footprint's y range grown by both. The haze fade
+    carries on beyond; the Seoul site's lawn and walks run on over it (seoul_landscape_base.Site)."""
+    plate = grow(g_district_bounds(), G["reach"])
+    towers = [f[FP_POINTS] for f in SITE[SEOUL["FOOTPRINTS_KEY"]] if f[FP_PART] == SEOUL["PART_TOWER"]]
+    if not towers:
+        return None
+    pts = max(towers, key=lambda q: max(p[0] for p in q))
+    reach = SETBACK + G["east_lawn"]
+    x1 = max(p[0] for p in pts) + reach
+    if x1 <= plate[2]:
+        return None
+    return (plate[2], min(p[1] for p in pts) - reach, x1, max(p[1] for p in pts) + reach)
 
 
 def rect_of(d):
