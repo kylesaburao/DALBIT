@@ -3,13 +3,20 @@
 -- 26, 28 and 29; brief 25 Answers 1; README section 30), on each client, for every player. This script wires the
 -- panel's modules together; each module's header is the contract for its part:
 --   MoonPanel     the ScreenGui, the disc, the panel's header (MOON and the big figure or PROFILE UNAVAILABLE, the
---                 warn mark while saving is off, the tab track) and body, and their layout at the disc's edge slot
---                 (EdgeSlot) at the HUD scale
+--                 warn mark with SAVING OFF while saving is off, the tab track) and body, laid out wide (UIScale p) or
+--                 compact (UIScale 1) by MoonLayout for the shown tab's sizing (MoonTabs), the disc at its edge slot
+--   MoonGlass     the panel's glass by daylight, while it is open; MoonInput its gamepad keys and touch controls
+--   TopStack      the top-centre HUD rows, hidden while the panel is open (the staff's banner hides itself by the
+--                 open edge panel's attribute)
 --   MoonLook      the drawing kit the panel and its tabs are made of, with the seam to the spec's shared components
+--   MoonPane, MoonPreview   the panel's one item pane (SHOP, OWNED and STORE show their picked item in it) and its one
+--                 item preview with the live budget, made here and handed to the tabs as draw.pane and draw.preview;
+--                 the pane's GET MOON and VIEW PASS show STORE on the tile asked for (MoonStoreTab.focusOn)
 --   MoonShopTab, MoonStoreTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
 --                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab), each registered with MoonTabs (the registry any client
---                 module adds a tab through: GOALS is the goals' own). The panel's track shows the registered tabs in
---                 Kit's order and is made anew when a registration comes
+--                 module adds a tab through: GOALS is the goals' own) with its sizing: SHOP, STORE and OWNED Full,
+--                 ALBUM Pane, STATS and EVENTS Content. The panel's track shows the registered tabs in Kit's order and
+--                 is made anew when a registration comes
 --   MoonStoreRules the STORE tab's rows
 --   MoonRing      the disc's look (EdgeDisc lit and motion); MoonToast the points toast; MoonScroll a shop request's scroll; MoonRequests the
 --                 requests to the profile server; FlashNotice the flashing-lights notice, shown through the toast
@@ -18,18 +25,20 @@
 -- placed among the discs present on every rescale and whenever a disc comes or goes (EdgeSlot.watch). It is lit while
 -- the panel is open (MoonRing).
 -- The panel. The disc toggles it (an edge disc's panel has no close key), and it is one of the edge panels of which one
--- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tap on the tab track shows its tab (the
--- profile tabs unavailable until a State arrives; EVENTS always). The profile tabs are drawn anew from the state on
--- each change (render); the EVENTS tab updates in place. ALBUM is one MoonAlbumTab for the panel's life, hidden (its
+-- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). A tap on the tab track, or a gamepad's LB or
+-- RB, shows its tab (the profile tabs unavailable until a State arrives; EVENTS always); B steps back in the shown tab
+-- (draw.back: a confirm cancelled, GIFT TO closed, a compact item back to its grid) and else closes the panel. The
+-- profile tabs are drawn anew from the state on each change (render); the EVENTS tab updates in place. ALBUM is one
+-- MoonAlbumTab for the panel's life, hidden (its
 -- living cards still and out of view) whenever the panel closes or another tab shows, destroyed with the HUD's GUI. A
 -- tap on a dimmed dance or emote (ProfileState.openShop, from the DANCE panel or the emote wheel) opens the panel on
 -- SHOP (Kit.MoonPanel.ShopTab) with that item tapped and scrolled to (MoonScroll); a tap on another item, a tab or the
 -- disc drops the request; without a State the panel opens on EVENTS as ever, SHOP chosen for when one arrives. A
 -- display's prompt in the world (the boutique's vitrines and table, the 151 lift hall's vitrine: a ProximityPrompt
 -- tagged Kit.MoonPanel.ShopPromptTag) opens SHOP the same way, at the item its ShopPromptItemAttribute names. ALBUM,
--- while shown, redraws when the character's held-item attributes change (HOLD); no other tab does. SHOP's gift picker
--- redraws when a player joins or leaves. While the panel shows it publishes its box (EdgeBox), so the tools' hotbar
--- keeps clear of it.
+-- while shown, redraws when the character's held-item attributes change (HOLD); no other tab does (the pane's GIFT TO
+-- follows the players itself). While the panel shows it publishes its box (EdgeBox), so the tools' hotbar keeps clear
+-- of it.
 -- The profile. ReplicatedStorage.<Folder> (Kit.Profile.Client) is the profile server's: its Config (the catalogue and
 -- the star roster, each JSON, by Kit.MoonPanel's CatalogueAttribute and StarsAttribute), State (the player's view as
 -- JSON), Toast (finished words) and Request. State's one listener is ReplicatedStorage.DalbitPlayer.ProfileState, which
@@ -38,8 +47,11 @@
 -- are unavailable and EVENTS is shown, so the disc and its EVENTS tab stand in a place without the server. A Config
 -- attribute that doesn't decode is warned once per attribute and reads as empty (SHOP and OWNED show PROFILE
 -- UNAVAILABLE, the ALBUM nothing).
--- Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped
--- to MinScale..MaxScale: SettingsRules.scale).
+-- Sizes are px at ReferenceHeight under the panel's UIScale p while wide (MoonLayout.panelScale), device px while compact.
+-- The layout is worked anew on a change of the screen, the discs present, the header's width, the shown tab, or the
+-- shown box's size as far as its sizing reads it (MoonPanel.contentChanged), and the tab is drawn anew when the mode
+-- flips. While the panel is open the toast stands in the topbar strip above it. Each draw hands the tab its mode, p,
+-- MoonType and a fresh focus record; a switch by the track or LB/RB then lands the gamepad on its focus.first.
 -- Connections: the ones this script makes for its own lifetime are held in `connections`, the camera's and the
 -- character's replaced with them, and all of them (the modules' too) end when the HUD's GUI is destroyed (it never
 -- resets); a tab's rows' are MoonLook's, ended when the tab is drawn anew.
@@ -75,10 +87,16 @@ local EdgeSlot = require("./EdgeSlot")
 local FlashNotice = require("./FlashNotice")
 local MoonAlbumTab = require("./MoonAlbumTab")
 local MoonEventsTab = require("./MoonEventsTab")
+local MoonGlass = require("./MoonGlass")
 local MoonHudState = require("./MoonHudState")
+local MoonInput = require("./MoonInput")
+local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
 local MoonOwnedTab = require("./MoonOwnedTab")
+local MoonPane = require("./MoonPane")
+local MoonPaneRules = require("./MoonPaneRules")
 local MoonPanel = require("./MoonPanel")
+local MoonPreview = require("./MoonPreview")
 local MoonRequests = require("./MoonRequests")
 local MoonRing = require("./MoonRing")
 local MoonVenueEvents = require("./MoonVenueEvents")
@@ -89,9 +107,10 @@ local MoonStatsTab = require("./MoonStatsTab")
 local MoonStoreTab = require("./MoonStoreTab")
 local MoonTabs = require("./MoonTabs")
 local MoonToast = require("./MoonToast")
+local MoonType = require("./MoonType")
 local ProfileState = require("./ProfileState")
-local SettingsRules = require("./SettingsRules")
 local SkyNames = require("../DalbitSky/SkyNames")
+local TopStack = require("./TopStack")
 
 local config = folder:WaitForChild(PlayerNames.Config.Moon)
 local events = folder:WaitForChild(PlayerNames.Config.Events)
@@ -111,7 +130,7 @@ local function attributes(inst: Instance): any
 		end,
 	})
 end
--- Kit.MoonPanel (MoonRules' words and sizes, the spacing EdgeSlot and SettingsRules read), Kit.Events (the EVENTS tab's
+-- Kit.MoonPanel (MoonRules' words and sizes, the spacing EdgeSlot and MoonLayout read), Kit.Events (the EVENTS tab's
 -- words and formats, EventsRules') and Kit.Display (the look), each read by name
 local V = attributes(config)
 local E = attributes(events)
@@ -135,36 +154,60 @@ local connections: { RBXScriptConnection } = {}
 -- ---------------------------------------------------------------- the parts
 -- the tabs drawn from the state alone register before the panel is made; ALBUM and EVENTS, which keep instances of
 -- their own, register below
-MoonTabs.register(TAB.Shop, MoonShopTab.render)
-MoonTabs.register(TAB.Store, MoonStoreTab.render)
-MoonTabs.register(TAB.Owned, MoonOwnedTab.render)
-MoonTabs.register(TAB.Stats, MoonStatsTab.render)
-local state = MoonHudState.new(V.PanelWidth)
+local SIZING = MoonLayout.Sizing
+MoonTabs.register(TAB.Shop, MoonShopTab.render, { sizing = SIZING.Full })
+MoonTabs.register(TAB.Store, MoonStoreTab.render, { sizing = SIZING.Full })
+MoonTabs.register(TAB.Owned, MoonOwnedTab.render, { sizing = SIZING.Full })
+MoonTabs.register(TAB.Stats, MoonStatsTab.render, { sizing = SIZING.Content })
+local state = MoonHudState.new(V.PanelWidthMax)
 local look = MoonLook.new(V, D)
 local render: () -> () -- the header and the shown tab drawn anew (below)
+local placeAll: () -> () -- the panel laid out anew (below)
+local draw: MoonLook.Draw -- what each tab draws with (below)
+local input: MoonInput.Input
+local edge: EdgeSlot.Panel
 local panel: MoonPanel.Panel
--- a tap on a tab the track allows: it is shown from the top
-local function tabTapped(name: string)
-	if MoonHudState.chooseTab(state, name, ALWAYS) then
-		panel.body.CanvasPosition = Vector2.zero
-		render()
+-- a tab the track or LB/RB chose: it is shown from the top, laid out for its sizing, and the gamepad lands on its focus
+local function showTab(name: string, fromPad: boolean)
+	if not MoonHudState.chooseTab(state, name, ALWAYS) then
+		render() -- the track shows the tab shown again
+		return
 	end
+	panel.body.CanvasPosition = Vector2.zero
+	render()
+	placeAll()
+	local focus = draw.focus
+	input.focus(if focus ~= nil then focus.first else nil, fromPad)
 end
-panel = MoonPanel.new(V, D, look, TABS, MoonTabs.names(TABS), tabTapped)
+panel = MoonPanel.new(V, D, look, TABS, MoonTabs.names(TABS), function(name: string)
+	showTab(name, false)
+end)
 local requests = MoonRequests.new(V.RequestGap)
 local venueEvents = MoonVenueEvents.new(Kit.ShowCrowd)
-local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel, venueEvents)
+local eventsTab = MoonEventsTab.new(panel.tabBoxes[ALWAYS], look, E, sync, rainLevel, venueEvents, V)
 local album = MoonAlbumTab.new(look, player)
-MoonTabs.register(TAB.Album, album.render)
+MoonTabs.register(TAB.Album, album.render, { sizing = SIZING.Pane })
 MoonTabs.register(TAB.Events, function()
 	eventsTab.refresh()
-end)
+end, { sizing = SIZING.Content })
 local ring = MoonRing.new(panel.disc, state, V, sync, venueEvents)
 local scroll = MoonScroll.new(state, panel.body, panel.tabBoxes, V.ScrollSettleFrames)
-local toast = MoonToast.new(panel.gui, look, state, V, sync, function(): number?
-	return panel.left(state)
-end)
-panel.gui.Parent = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
+local toast = MoonToast.new(panel.gui, look, state, V, sync)
+local playerGui = player:WaitForChild(PlayerNames.Roblox.PlayerGui)
+panel.probe.Parent = playerGui
+panel.gui.Parent = playerGui
+-- the glass by daylight while open (Kit.Atmosphere.Sun, Kit.Display's glass and outdoor areas, the profile's area tick)
+local glass = MoonGlass.new({
+	sun = Kit.Atmosphere.Sun,
+	glass = {
+		day = Kit.Display.GlassTransparencyDay,
+		night = Kit.Display.GlassTransparencyNight,
+		marginHours = Kit.Display.GlassDayMarginHours,
+	},
+	outdoorAreas = string.split(Kit.Display.GlassDayAreas, ","),
+	tick = Kit.Profile.AreaTick,
+	paint = panel.paintGlass,
+})
 local flashNotice = FlashNotice.new({
 	player = player,
 	folder = folder,
@@ -177,7 +220,7 @@ local flashNotice = FlashNotice.new({
 })
 
 -- ---------------------------------------------------------------- the shown tab
-local draw: MoonLook.Draw
+local REDUCE_MOTION: string = Kit.House.ReduceMotion -- the player's attribute: true holds the panel's motion still
 
 -- the header and the shown tab drawn anew from the state (the EVENTS tab updates in place)
 function render()
@@ -191,6 +234,7 @@ function render()
 		return
 	end
 	local renderer = MoonTabs.get(shown)
+	draw.mode, draw.p, draw.focus, draw.back = state.mode, state.p, { first = nil }, nil
 	if shown == ALWAYS then
 		if renderer ~= nil then
 			renderer(panel.tabBoxes[shown], draw)
@@ -207,7 +251,23 @@ function render()
 		scroll.settle()
 	end
 end
-draw = { look = look, state = state, V = V, D = D, send = requests.send, render = render }
+draw = {
+	look = look,
+	state = state,
+	V = V,
+	D = D,
+	send = requests.send,
+	render = render,
+	mode = state.mode,
+	p = state.p,
+	type = MoonType,
+	focus = { first = nil },
+}
+-- the panel's one item preview and item pane (MoonPane.of(draw) is this pane for every tab that draws with draw)
+local preview = MoonPreview.new(panel.gui, look, V)
+preview.setMode(state.mode)
+local pane = MoonPane.new(look, draw, preview)
+draw.pane, draw.preview = pane, preview
 
 -- the panel's track follows the registrations: once now (what ALBUM and EVENTS added), then on each later one
 panel.setTabs(MoonTabs.names(TABS))
@@ -217,20 +277,38 @@ local stopTabWatch = MoonTabs.changed(function()
 end)
 
 -- ---------------------------------------------------------------- the layout
-local function placeAll()
-	local camera = workspace.CurrentCamera
-	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else V.ReferenceHeight, V)
-	state.hudScale = s
-	if panel.layout(player, s) then
+-- the shown tab's sizing (EVENTS' before any tab is shown)
+local function sizing(): MoonLayout.Sizing
+	return MoonTabs.sizing(if state.shown ~= nil then state.shown else ALWAYS)
+end
+function placeAll()
+	local mode = state.mode
+	local still = not state.open or player:GetAttribute(REDUCE_MOTION) == true
+	if panel.layout(player, state, sizing(), still) then
 		toast.place()
+	end
+	if state.mode ~= mode then
+		preview.setMode(state.mode) -- the live budget for the mode
+		render() -- the tab drawn for the other mode, the figure at its size
 	end
 end
 for _, c in EdgeSlot.watch(player, D.EdgePresence, placeAll) do
 	table.insert(connections, c)
 end
-table.insert(connections, panel.gui:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(placeAll))
-table.insert(connections, panel.header:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(placeAll))
-table.insert(connections, panel.bodyLayout:GetPropertyChangedSignal(PROPS.AbsoluteContentSize):Connect(placeAll))
+for _, gui in panel.watched do
+	table.insert(connections, gui:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(placeAll))
+end
+-- a shown box's rows changing its size, as far as its sizing reads it
+for _, box in panel.tabBoxes do
+	table.insert(
+		connections,
+		box:GetPropertyChangedSignal(PROPS.AbsoluteSize):Connect(function()
+			if state.open and panel.contentChanged(state, sizing()) then
+				placeAll()
+			end
+		end)
+	)
+end
 local cameraWatch: RBXScriptConnection? = nil -- the current camera's viewport, replaced with the camera
 local function watchCamera()
 	if cameraWatch ~= nil then
@@ -247,19 +325,52 @@ table.insert(connections, workspace:GetPropertyChangedSignal(PROPS.CurrentCamera
 watchCamera()
 
 -- ---------------------------------------------------------------- open and close
--- shows or hides the panel and lights the disc (EdgeSlot.panel calls it on each change of its state)
+-- LB and RB step through the tabs the track allows, in its order; B closes
+input = MoonInput.new({
+	keys = { back = V.TabBackKey, next = V.TabNextKey, close = V.CloseKey },
+	step = function(by: number)
+		local t = MoonRules.track(state.chosen, MoonTabs.names(TABS), state.view ~= nil, ALWAYS, V)
+		local at = if t.selected ~= nil then t.selected else 1
+		for k = 1, #t.names - 1 do
+			local i = (at - 1 + by * k) % #t.names + 1
+			if t.enabled[i] then
+				showTab(t.names[i], true)
+				return
+			end
+		end
+	end,
+	close = function()
+		local back = draw.back
+		if back ~= nil and back() then
+			return -- the shown tab stepped back
+		end
+		edge.close() -- the panel's edge, made below before any key can reach this
+	end,
+})
+-- GET MOON and VIEW PASS in the pane: STORE on the tile asked for, laid out for its sizing, the gamepad on its focus
+pane.setStore(function(at: MoonPaneRules.Store)
+	MoonStoreTab.focusOn(draw, at)
+	placeAll()
+	local focus = draw.focus
+	input.focus(if focus ~= nil then focus.first else nil, false)
+end)
+-- shows or hides the panel and lights the disc (EdgeSlot.panel calls it on each change of its state); while it is open
+-- its glass follows the daylight, its keys are bound and the top-centre rows hide
 local function showPanel(on: boolean)
 	MoonHudState.setOpen(state, on)
 	panel.frame.Visible = on
 	render()
+	placeAll()
+	glass.setOpen(on)
+	input.setOpen(on)
+	TopStack.hide(on)
 	ring.update()
-	toast.place()
 	if not on then
 		task.spawn(flashNotice.check) -- a notice held for the panel
 	end
 end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
-local edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, V.EdgeSelf, showPanel)
+edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, V.EdgeSelf, showPanel)
 table.insert(connections, panel.disc.root.Activated:Connect(edge.toggle))
 -- its box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar)
 for _, c in EdgeBox.publish(player, panel.frame, EdgeBox.name(D.EdgeBoxAttribute, V.EdgeSelf)) do
@@ -315,19 +426,6 @@ table.insert(connections, player.CharacterAdded:Connect(watchCharacter))
 if player.Character ~= nil then
 	watchCharacter(player.Character)
 end
--- the gift picker's players
-local function playersChanged()
-	if state.open and state.giftFor ~= nil then
-		render()
-	end
-end
-table.insert(connections, Players.PlayerAdded:Connect(playersChanged))
-table.insert(
-	connections,
-	Players.PlayerRemoving:Connect(function()
-		task.defer(playersChanged)
-	end)
-)
 
 -- ---------------------------------------------------------------- the profile server (never waited on)
 -- the view, after each State (ProfileState's, the one listener); and once now, for a State that came before this script
@@ -424,4 +522,10 @@ panel.gui.Destroying:Once(function()
 	eventsTab.setShown(false)
 	album.destroy()
 	flashNotice.destroy()
+	pane.destroy()
+	preview.destroy()
+	glass.destroy()
+	input.destroy()
+	TopStack.hide(false)
+	panel.probe:Destroy()
 end)

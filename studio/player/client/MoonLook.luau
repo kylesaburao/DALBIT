@@ -5,6 +5,7 @@
 --   MoonLook.new(V, D) -> Look   V reads Kit.MoonPanel by name, D Kit.Display (each a Configuration's attributes)
 --   look.<spacing>               panelPad, sectionGap, rowGap, labelH, chipH (Kit.MoonPanel), ringWidth and actionW (a
 --                                row action's width, RowActionWidth) (Kit.Display)
+--   look.spendW(price)           a Robux spend's row action px at `price` (MoonRules.spendWidth: never under actionW)
 --   look.nameKeep                how the panel shows a player's name: a HudText.Keep reason (Typed, the name as typed) or
 --                                nil (the house capitals, as now); GIFT TO's names and OWNED's GIFT FROM tags read it
 --   look.round, look.cardCorner  a full round (the disc, chips and the toast's pill) and a card's CornerRadius
@@ -20,10 +21,13 @@
 --                                the house's flush key; its state ("Lit", "Rest" or "Disabled"); one at a row's right end
 --   look.sections(b)             a tab's sections: the first, then an edge line before each next one
 -- The spec's shared components the panel draws (brief 36; b3's HudChips, HudLines, HudIcons), one function each:
---   look.action(f, a, onTap)     a MoonRules.Action as a row action (HudChips RowAction, RowActionWidth) at row f's
+--   look.action(f, a, onTap, width?)  a MoonRules.Action as a row action (HudChips RowAction, `width` px, default
+--                                actionW: STORE's column and a SHOP Robux spend pass look.spendW's) at row f's
 --                                right end, the row actions' one column: Lit, Rest or Unavailable (no tap), or Status as
 --                                plain Secondary words centred in the column; onTap on a tap (the chip's own
---                                connection, ended with it)
+--                                connection, ended with it). A Buy or a Send (MoonRules.Act) takes the Spend button
+--                                role (HudNames.ButtonRole), or Robux when the Action is a Robux spend; every other
+--                                action the default
 --   look.tag(parent, words, keep?)  a tag (HudChips.tag: GIFT FROM and the sender's name) as parent's next row, in its
 --                                own case with a HudText.Keep reason `keep`
 --   look.nameText(f, name, maxW, keep?)  a player's name as plain words (Primary at ChipTextSize, HudText.Size.Chip, in
@@ -38,8 +42,25 @@
 --                                connections disconnected, its counter reset
 --   look.beforeClear(box, fn) -> disconnect   fn run at each look.clear(box) before its rows are destroyed (a tab
 --                                that keeps instances across draws takes them out there), until disconnect() is called
+--   look.text(parent?, tier, words, opts?) -> TextLabel   words on a MoonType tier (MoonType.look: its HudText size and
+--                                role), as wide and tall as they are (AutomaticSize XY), on one line; opts: strength
+--                                (MoonType.Strength), align (an Enum.TextXAlignment, default Left; a Tag is always Right),
+--                                keep (a HudText.Keep reason), compact (true: the Figure at Kit.MoonPanel's
+--                                CompactFigureSize, HudText.scale)
+--   look.track(parent?, labels, opts?) -> HudTracks.Track   a pick-one selection track (HudTracks.track) of TargetHeight
+--                                options: across (the tab track, TabPaddingX inside each option's sides) by default;
+--                                opts.vertical the slot index (its options
+--                                the parent's width, a NEW pill, Kit.MoonPanel.New with NewPillIndexPaddingX, on each label
+--                                in opts.pills); opts.selected, opts.onSelect(index, label) as HudTracks.track's
 --   MoonLook.Draw (a type)       what a tab's module draws with: the Look, the panel's state (MoonHudState), Kit.MoonPanel
---                                and Kit.Display by name, send (MoonRequests) and render (the shown tab drawn anew)
+--                                and Kit.Display by name, send (MoonRequests) and render (the shown tab drawn anew); and,
+--                                once the wide panel's frame sets them (each optional until then): mode
+--                                (MoonLayout.Mode), p (the panel's scale), type (MoonType), focus ({ first }: the
+--                                GuiObject the tab wants focused after a tab switch), pane (the panel's item pane,
+--                                MoonPaneRules.Pane: SHOP, OWNED and STORE show their item in it), preview (the panel's
+--                                MoonPreview, MoonPreviewRules.Preview) and back (the shown tab's step back for B: true
+--                                when it stepped back, so B closes the panel only when it returns false or is nil; MoonHud
+--                                drops it before each draw, and the tab sets it)
 -- Text roles and chip states are HudText's role and ring-role names.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonLook. Mirror of studio/player/client/MoonLook.luau in the project
 -- folder.
@@ -48,10 +69,29 @@ local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
 local HudNames = require("./HudNames")
 local HudText = require("./HudText")
+local HudTracks = require("./HudTracks")
 local MoonHudState = require("./MoonHudState")
+local MoonLayout = require("./MoonLayout")
+local MoonPaneRules = require("./MoonPaneRules")
+local MoonPreviewRules = require("./MoonPreviewRules")
 local MoonRules = require("./MoonRules")
+local MoonType = require("./MoonType")
 
 local MoonLook = {}
+
+export type TextOptions = {
+	strength: MoonType.Strength?,
+	align: Enum.TextXAlignment?,
+	keep: string?,
+	compact: boolean?,
+}
+
+export type TrackOptions = {
+	selected: number?,
+	vertical: boolean?,
+	pills: { [string]: boolean }?,
+	onSelect: ((index: number, label: string) -> ())?,
+}
 
 export type Look = {
 	panelPad: number,
@@ -61,6 +101,7 @@ export type Look = {
 	chipH: number,
 	ringWidth: number,
 	actionW: number,
+	spendW: (price: number) -> number,
 	nameKeep: string?,
 	round: UDim,
 	cardCorner: UDim,
@@ -86,7 +127,7 @@ export type Look = {
 	chipState: (c: TextButton, ring: UIStroke, state: string) -> (),
 	rightChip: (f: Frame, words: string, w: number, state: string, x: number?) -> TextButton,
 	sections: (b: Frame) -> () -> Frame,
-	action: (f: Frame, a: MoonRules.Action, onTap: (() -> ())?) -> GuiObject,
+	action: (f: Frame, a: MoonRules.Action, onTap: (() -> ())?, width: number?) -> GuiObject,
 	tag: (parent: Instance, words: string, keep: string?) -> GuiObject,
 	nameText: (f: Frame, name: string, maxW: number, keep: string?) -> TextLabel,
 	highlight: (parent: Instance) -> Frame,
@@ -94,6 +135,8 @@ export type Look = {
 	connect: (b: Instance, connection: RBXScriptConnection) -> (),
 	clear: (b: Frame) -> (),
 	beforeClear: (box: GuiObject, fn: () -> ()) -> () -> (),
+	text: (parent: Instance?, tier: MoonType.Tier, words: string, opts: TextOptions?) -> TextLabel,
+	track: (parent: Instance?, labels: { string }, opts: TrackOptions?) -> HudTracks.Track,
 }
 
 export type Draw = {
@@ -103,6 +146,13 @@ export type Draw = {
 	D: any,
 	send: (...any) -> (),
 	render: () -> (),
+	mode: MoonLayout.Mode?,
+	p: number?,
+	type: typeof(MoonType)?,
+	focus: { first: GuiObject? }?,
+	pane: MoonPaneRules.Pane?,
+	preview: MoonPreviewRules.Preview?,
+	back: (() -> boolean)?,
 }
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
@@ -296,7 +346,7 @@ local function words(look: Look, D: any)
 end
 
 -- the shared components (see the header)
-local ROLE, LOOK, STATE = HudText.Role, MoonRules.Look, HudNames.State
+local ROLE, LOOK, STATE, ACT = HudText.Role, MoonRules.Look, HudNames.State, MoonRules.Act
 local CENTRE = Enum.TextXAlignment.Center
 local RIGHT_MIDDLE = Vector2.new(1, 0.5)
 local LEFT_MIDDLE = Vector2.new(0, 0.5)
@@ -308,6 +358,17 @@ local CHIP_STATE: { [string]: HudNames.State } = {
 	[LOOK.Unavailable] = STATE.Unavailable,
 }
 
+-- the Actions that spend: a Buy or a Send, its button Spend (MOON) or Robux (a Robux spend, Action.robux); every other
+-- action the default (HudChips.chip's)
+local SPENDS: { [string]: boolean } = table.freeze({ [ACT.Buy] = true, [ACT.Send] = true })
+
+local function roleOf(a: MoonRules.Action): HudNames.ButtonRole?
+	if SPENDS[a.act] ~= true then
+		return nil
+	end
+	return if a.robux == true then HudNames.ButtonRole.Robux else HudNames.ButtonRole.Spend
+end
+
 -- inst at row f's right end, centred down it
 local function rightEnd(inst: GuiObject, f: Frame)
 	inst.AnchorPoint = RIGHT_MIDDLE
@@ -316,19 +377,24 @@ local function rightEnd(inst: GuiObject, f: Frame)
 end
 
 local function parts(look: Look)
-	function look.action(f: Frame, a: MoonRules.Action, onTap: (() -> ())?): GuiObject
+	function look.action(f: Frame, a: MoonRules.Action, onTap: (() -> ())?, width: number?): GuiObject
+		local w = if width ~= nil then width else look.actionW
 		local state: HudNames.State? = CHIP_STATE[a.look]
 		if state == nil then -- Status: words in the column, no button
 			local t = HudText.new("TextLabel", nil, { text = a.text, size = HudText.Size.Label, role = ROLE.Secondary })
 			t.TextXAlignment = CENTRE
-			t.Size = UDim2.new(0, look.actionW, 1, 0)
+			t.Size = UDim2.new(0, w, 1, 0)
 			rightEnd(t, f)
 			return t
 		end
-		local chip = HudChips.chip(
-			nil,
-			{ kind = HudNames.ChipKind.RowAction, text = a.text, state = state, onActivated = onTap }
-		)
+		local chip = HudChips.chip(nil, {
+			kind = HudNames.ChipKind.RowAction,
+			text = a.text,
+			state = state,
+			role = roleOf(a),
+			width = w,
+			onActivated = onTap,
+		})
 		rightEnd(chip.root, f)
 		return chip.root
 	end
@@ -367,6 +433,39 @@ local function parts(look: Look)
 	end
 end
 
+-- the MOON tiers and the selection track (see the header)
+local function tiers(look: Look, V: any, D: any)
+	function look.text(parent: Instance?, tier: MoonType.Tier, text: string, opts: TextOptions?): TextLabel
+		local o: TextOptions = if opts ~= nil then opts else {}
+		local t = MoonType.look(tier, o.strength)
+		local made: HudText.Options = { text = text, size = t.size, role = t.role, keep = o.keep }
+		local label: TextLabel = HudText.new("TextLabel", nil, made)
+		label.Size = UDim2.new()
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.TextWrapped = false
+		label.TextXAlignment = if tier == MoonType.Tier.Tag then RIGHT elseif o.align ~= nil then o.align else LEFT
+		if o.compact == true and tier == MoonType.Tier.Figure then
+			HudText.scale(label, MoonType.figureScale(D, V))
+		end
+		label.Parent = parent
+		return label
+	end
+	function look.track(parent: Instance?, labels: { string }, opts: TrackOptions?): HudTracks.Track
+		local o: TrackOptions = if opts ~= nil then opts else {}
+		return HudTracks.track(parent, {
+			labels = labels,
+			height = D.TargetHeight,
+			padX = if o.vertical == true then nil else V.TabPaddingX,
+			selected = o.selected,
+			vertical = o.vertical,
+			pill = V.New,
+			pillPadX = V.NewPillIndexPaddingX,
+			pills = o.pills,
+			onSelect = o.onSelect,
+		})
+	end
+end
+
 function MoonLook.new(V: any, D: any): Look
 	local look = {
 		panelPad = V.PanelPadding,
@@ -380,9 +479,13 @@ function MoonLook.new(V: any, D: any): Look
 		round = UDim.new(0.5, 0),
 		cardCorner = UDim.new(0, V.CornerRadius),
 	} :: Look
+	function look.spendW(price: number): number
+		return MoonRules.spendWidth(price, V, D.RowActionWidth, D.TextAdvanceEstimate)
+	end
 	frames(look)
 	words(look, D)
 	parts(look)
+	tiers(look, V, D)
 	return look
 end
 

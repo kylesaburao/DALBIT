@@ -321,7 +321,9 @@ test("the fit shrinks YOUR ORDERS before it folds the rails, and stops at its ai
 	eq(f.lines, 0, "folded to its heading")
 	eq(L.orders(0), V.LabelHeight, "the heading alone")
 	eq(L.window(0), 0, "no window")
-	f = MenuLayout.fit(L, V, MOST_TABS, heading + L.list(cardRows), true)
+	-- room for MinListRows rows on the one-row track, one line open and the rails folded: no card row in reach
+	local _, scrollHeadH = L.head(MOST_TABS, true)
+	f = MenuLayout.fit(L, V, MOST_TABS, L.fixed(scrollHeadH, 1, true) + L.list(V.MinListRows), true)
 	-- opened by a tap: never folded to its heading; with no card row in reach the fit stops at MinListRows rows
 	truthy(f.lines >= 1, "opened by a tap: at least one line")
 	truthy(f.listH < L.cardH and f.rows >= V.MinListRows, "opened: MinListRows rows, no card row in reach")
@@ -364,7 +366,11 @@ test("the tab track: a gated tab off the track until held, then last on it; two 
 		eq(table.find(t.labels, gated), nil, p .. ": not held, off the track")
 		truthy(MenuTabs.rows(t, V.ChipColumns) <= 2, string.format("%s: %d tabs, past two rows", p, #t.labels))
 		for _, screen in SCREENS do
-			eq(at(screen, #t.labels).scroll, false, p .. ", " .. screen.name .. ": the tabs stand in their grid")
+			-- in their grid unless that grid would leave the list under MinListRows rows (Kit.Food.Menu.MinListRows)
+			local a = at(screen, #t.labels)
+			local gridRows = math.floor((a.sh / a.s - 2 * V.ScreenMargin - L.fixed(select(2, L.head(#t.labels)), 0, true)
+				+ gap) / (V.RowHeight + gap))
+			eq(a.scroll, gridRows < V.MinListRows, p .. ", " .. screen.name .. ": the tabs stand in their grid, else scroll")
 		end
 	end
 end)
