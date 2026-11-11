@@ -465,3 +465,11 @@ show the three stone towers round the drum from the arrival, from above and NEED
 
 What merged (shas), the part counts, the checks, the captures (paths, said in words), and what's open. Never ask the
 user anything directly.
+
+## NEEDLE through the stadium roof (the user, 2026-11-11)
+
+"your builders thought it was acceptable for NEEDLE tower to rip through the stadium roof and collide into the lighting
+rings. That monolithic block should not break through the roof" (a Play capture from the bowl: a NEEDLE mass inside the
+roof, against the rig's light rings). A blocking failure: no tower part enters the stadium's roof, bowl or rig volume.
+Owner b3 (NEEDLE); the fix rides towerfix2's regeneration and Towers turn; the Rust Towers reserve the stadium and rig
+as keep-outs (b5), and a blocking tower-into-stadium check covers it.
