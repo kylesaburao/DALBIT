@@ -9,14 +9,14 @@ filled in build order) under the tower's Lobby model, one Meta per role (ROLES):
   to the band, a Charcoal block through the band and oak above it (two halves either side of the bronze core in the
   reveal); inside, oak; its two bronze shoes and their brass bolt caps, and the pane closing the glass's slot over its
   inside half;
-- the louvres: dark bronze blades (FIN_FIN, LOUVRE_T thick) between the piers, running on behind the band;
+- the louvres: dark bronze blades (FIN_FIN, LOUVRE_T thick) between the piers, running on behind the band (no show
+  line: the RING_LOUVRE and RING_GROOVE runs retired with brief 60's collar band);
 - the band's Charcoal carrier between the piers;
 - the ring beam: its oak lengths, the bronze cores at the stations, the Stainless shingle cap and the warm Glow line
   under it with its Kit.Light.Soffit lights.
-The ring's white show lines (items 50, 52 and 59; seoul_stadium_wall_lines' naming contract), each run one model
-under the tower's model, named line_model(role, ring), stream STREAM, one strip a sample in clockwise order:
-RING_BAND the band's strips, RING_LOUVRE a strip on each louvre's inner edge face, RING_GROOVE a strip in each pier's
-groove. seoul_stadium_wall_line_runs publishes them.
+The ring's white show line (item 59; seoul_stadium_wall_lines' naming contract): RING_BAND, the band's strips, one
+model under the tower's model (seoul_stadium_joint_band.Lines), one strip a sample in clockwise order.
+seoul_stadium_wall_line_runs publishes it.
 The foot band (its plinth fluted Charcoal), the glazing and the slabs round the ring stay seoul_towers_lobby_design's
 (which reads the plan's glass_cuts, shoe_half, plinth_flutes and slab_regions).
 
@@ -37,6 +37,7 @@ sys.path.insert(0, str(HERE))
 import seoul_roof_edges as RE  # noqa: E402
 import seoul_rows as SR  # noqa: E402
 import seoul_towers as ST  # noqa: E402
+import seoul_stadium_joint_band as JBD  # noqa: E402
 import seoul_stadium_wall_lines as WL  # noqa: E402
 import seoul_towers_ring_plan as RP  # noqa: E402
 from seoul_towers_layout import (  # noqa: E402
@@ -51,7 +52,7 @@ ROLES = {PIER: "lobby_ring_pier", LOUVRE: "lobby_ring_louvre", BEAM: "lobby_ring
 NAMES = {RP.KIND_OAK: "PierOak", RP.KIND_CORE: "PierCore", RP.KIND_SHOE: "PierShoe", RP.KIND_BOLT: "BoltCap",
          RP.KIND_PANE: "PierPane", RP.KIND_CHARCOAL: "PierCharcoal", RP.KIND_GROOVE: "PierGroove", LOUVRE: "Louvre",
          BEAM: "BeamOak", "beam_core": "BeamCore", "beam_cap": "BeamCap", LIGHT: "BeamLight", CARRIER: "BandCarrier",
-         WL.RING_BAND: "BandStrip", WL.RING_LOUVRE: "LouvreStrip", WL.RING_GROOVE: "GrooveStrip"}
+         WL.RING_BAND: JBD.NAME_STRIP}
 FIN_CHARCOAL = SR.FINISH_PALETTE + "Charcoal"   # item 49: Kit.Palette.Charcoal, the wall's charcoal concrete
 FINISH = {RP.KIND_OAK: FIN_OAK, RP.KIND_CORE: FIN_FIN, RP.KIND_SHOE: FIN_FIN, RP.KIND_BOLT: FIN_BRASS,
           RP.KIND_PANE: FIN_GLASS, RP.KIND_CHARCOAL: FIN_CHARCOAL, RP.KIND_GROOVE: FIN_CHARCOAL}
@@ -115,27 +116,8 @@ def _pier(rows, chunks, plan, pier, meta):
     return len(solids)
 
 
-class Lines:
-    """The ring's white show line models (module docstring): one per role, made on its first strip."""
-
-    def __init__(self, rows, parent, ring):
-        self.rows, self.parent, self.ring = rows, parent, ring
-        self.models, self.metas = {}, {}
-
-    def strip(self, role, c, z0, z1, sx, sy, yaw):
-        """One strip (one sample) of role's run: a box centred on plan point c, z0 to z1, sx along yaw, sy across."""
-        if role not in self.models:
-            name = WL.line_model(role, self.ring)
-            self.models[role] = self.rows.model(name, self.parent, WL.STREAM)
-            self.metas[role] = self.rows.meta(WL.run_id(role, self.ring), WL.GROUP, WL.STRIP_COMPONENT, name)
-        part = self.rows.box(c[0], c[1], (z0 + z1) / 2, sx, sy, z1 - z0, yaw, finish=WL.WHITE,
-                             meta=self.metas[role], flags=WL.LIT, model=self.models[role])
-        self.rows.name(part, NAMES[role])
-        return part
-
-
-def _louvres(rows, chunks, lines, plan, piers, meta):
-    """The louvres and their inner edge strips (clockwise, as RING_LOUVRE's samples): the louvres' count."""
+def _louvres(rows, chunks, plan, piers, meta):
+    """The louvres: their count."""
     top = RP.beam_z(plan)[0]
     front, back = RP.louvre_depths(plan)
     spots = RP.clockwise(plan, RP.louvre_spots(plan, piers), lambda s: s[0])
@@ -143,34 +125,28 @@ def _louvres(rows, chunks, lines, plan, piers, meta):
         part = rows.box(p[0], p[1], (z0 + top) / 2, back - front, RP.LOUVRE_T, top - z0, _yaw(nrm), finish=FIN_FIN,
                         meta=meta, flags=S, model=chunks.take(1))
         rows.name(part, NAMES[LOUVRE])
-        c = RP.centroid(RP.louvre_strip(plan, p, nrm))
-        lines.strip(WL.RING_LOUVRE, c, z0, top, RP.LINE_T, RP.LOUVRE_LINE_W, _yaw(nrm))
     return len(spots)
 
 
 def _band(rows, chunks, lines, plan, piers, meta, stops):
-    """The band's carriers and its strips (RING_BAND) and each pier's groove strip (RING_GROOVE): the carriers'
-    part count."""
+    """The band's carriers and its strips (RING_BAND): the carriers' part count."""
     count = 0
     for poly, z0, z1 in RP.band_carriers(plan, piers, stops.obstacles, stops.fronts):
         count += len(_plate(rows, chunks, poly, z0, z1, _yaw_long(poly), NAMES[CARRIER], finish=FIN_CHARCOAL,
                             meta=meta, flags=S))
     for c, t, length, z0, z1 in RP.band_samples(plan, stops.obstacles, stops.fronts):
-        lines.strip(WL.RING_BAND, c, z0, z1, length, RP.LINE_T, _yaw(t))
-    for pier in RP.clockwise(plan, piers, lambda p: p.at):
-        poly, z0, z1 = RP.groove_strip(plan, pier)
-        lines.strip(WL.RING_GROOVE, RP.centroid(poly), z0, z1, RP.LINE_W, RP.LINE_T, _yaw(pier.t))
+        lines.strip(WL.RING_BAND, NAMES[WL.RING_BAND], c, z0, z1, length, RP.LINE_T, _yaw(t))
     return count
 
 
 def build(rows, plan, lobby, metas, tower_model, ring, stops):
     chunks = Chunks(rows, lobby)
-    lines = Lines(rows, tower_model, ring)
+    lines = JBD.Lines(rows, tower_model, ring)
     piers = RP.pier_spots(plan)
     count = {PIER: 0, LOUVRE: 0, BEAM: 0, LIGHT: 0, CARRIER: 0}
     for pier in piers:
         count[PIER] += _pier(rows, chunks, plan, pier, metas(PIER))
-    count[LOUVRE] = _louvres(rows, chunks, lines, plan, piers, metas(LOUVRE))
+    count[LOUVRE] = _louvres(rows, chunks, plan, piers, metas(LOUVRE))
     count[CARRIER] = _band(rows, chunks, lines, plan, piers, metas(CARRIER), stops)
     b = RP.beam(plan, piers)
     kw = dict(meta=metas(BEAM), flags=S)
