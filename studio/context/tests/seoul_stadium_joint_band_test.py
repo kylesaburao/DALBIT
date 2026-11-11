@@ -200,6 +200,11 @@ def main() -> int:
     found = check_samples(ctx, j, fronts, neck)
     check_unbroken(ctx, j, fronts, neck)
     check_build(ctx, j, neck, found)
+    w = BT.wrapped(j)   # NEEDLE-like, its collar wrapping three outer fins: catches a wrapped collar refused or broken
+    check_face(ctx, w, fronts)
+    check_unbroken(ctx, w, fronts, neck)
+    check([p for p in JBD.pieces(ctx, w, neck, fronts) if p.front is not None] == cheeks,
+          "the wrapped collar's cheeks are the plain collar's")
     if failures:
         print("%d FAILED" % len(failures))
         return 1

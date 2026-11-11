@@ -4,8 +4,8 @@ collar; b3's design, README 33.4 "the band stays unbroken"): its strips, the hel
 (the grade piers' front strips, the returns onto them, the strips' sample split and order) and the show line models
 the strips go into. Geometry is pure (plan studs through ctx); build() writes the strips.
 
-The band, for a tower given as a seoul_stadium_joint_block.Joint (its outlines convex: pieces, returns and samples
-raise ValueError naming the outline when one is not):
+The band, for a tower given as a seoul_stadium_joint_block.Joint (its shaft convex, its collar any simple polygon:
+seoul_stadium_joint_block.oriented):
 - its height: the drum's band's (seoul_stadium_wall_strips.band_z: seoul_stadium_wall_lines.BAND_H under the
   concourse roof's top), so the two read as one line;
 - the face: LINE_T proud of the collar's outer face, the long way round the tower from end ray to end ray: every
@@ -192,13 +192,6 @@ def _away(joint: JB.Joint) -> list[tuple[float, Point]]:
     return [(lo, (math.sin(a), -math.cos(a))), (hi, (-math.sin(b), math.cos(b)))]
 
 
-def _rays_hit(poly: Sequence[Point], origin: Point, deg: float) -> float:
-    hits = DL.ray_hits(list(poly), origin, deg)
-    if hits is None:
-        raise ValueError("seoul_stadium_joint_band: the ray at %.4f degrees misses the collar" % deg)
-    return hits[0]
-
-
 def _face_pieces(ctx: Any, joint: JB.Joint) -> list[list[Point]]:
     """The collar's offset ring LINE_T deep, per edge, less the drum side within LINE_T of the end rays."""
     root = (ctx.root.x, ctx.root.y)
@@ -236,7 +229,7 @@ def _cheek(ctx: Any, joint: JB.Joint, deg: float, nrm: Point, neck: Optional[Seq
     side = (root[0] + nrm[0] * LINE_T, root[1] + nrm[1] * LINE_T)
     a = math.radians(deg)
     d = (math.cos(a), math.sin(a))
-    starts = [(o, _rays_hit(joint.collar, o, deg)) for o in (root, side)]
+    starts = [(o, JB.collar_hit(joint.collar, o, deg)[0]) for o in (root, side)]
     reach = [(o[0] + d[0] * r, o[1] + d[1] * r) for o, r in starts]
     f = front_of(root, [reach], fronts)
     lands = []
@@ -251,7 +244,7 @@ def _cheek(ctx: Any, joint: JB.Joint, deg: float, nrm: Point, neck: Optional[Seq
 
 
 def pieces(ctx: Any, joint: JB.Joint, neck: Optional[Sequence[Point]], fronts: Sequence[Front]) -> list[Piece]:
-    joint = JB.convex(joint)
+    joint = JB.oriented(joint)
     z0, z1 = band_z(ctx)
     out = [Piece(q, z0, z1, None) for q in _face_pieces(ctx, joint)]
     return out + [_cheek(ctx, joint, deg, nrm, neck, fronts) for deg, nrm in _away(joint)]
