@@ -33,3 +33,4 @@
 {"id":"b4:33","writer":"b4","seq":33,"t":"2026-11-11T23:01:42.437Z","task":"b4:gate-delete","kind":"step","stage":"hookdiff","n":5,"total":7}
 {"id":"b4:34","writer":"b4","seq":34,"t":"2026-11-11T23:05:36.751Z","task":"b4:gate-delete","kind":"step","stage":"checks","n":6,"total":7}
 {"id":"b4:35","writer":"b4","seq":35,"t":"2026-11-11T23:05:52.825Z","task":"b4:gate-delete","kind":"step","stage":"commit","n":7,"total":7}
+{"id":"b4:36","writer":"b4","seq":36,"t":"2026-11-11T23:09:12.857Z","task":"b4:gate-delete","kind":"step","stage":"gate","n":5,"total":7}
