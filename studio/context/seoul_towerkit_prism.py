@@ -17,9 +17,9 @@ API
         between them, into the convex pieces of its plan outside the region (seoul_towerkit_cap.pieces, their straight
         vertices dropped); a piece thinner than a part can be (seoul_towers_rows.MIN_LEG) is dropped, as no part can
         hold it. A solid a region doesn't reach is kept whole.
-    write(sink, piece, solid) -> list[int]: the solid as parts: its plan (a triangle or quad, else cut into triangles
-        by seoul_towerkit_cap.triangles) as level slabs from z0 to z1 (seoul_towerkit_eave.slab_polygon: a rectangle
-        one box, a right triangle one wedge).
+    write(sink, piece, solid, *, flags="") -> list[int]: the solid as parts carrying `flags`: its plan (a triangle or
+        quad, else cut into triangles by seoul_towerkit_cap.triangles) as level slabs from z0 to z1
+        (seoul_towerkit_eave.slab_polygon: a rectangle one box, a right triangle one wedge).
 
 The suite: python3 studio/context/tests/seoul_towerkit_prism_test.py
 """
@@ -132,7 +132,7 @@ def clip(solids: Sequence[Solid], regions: Sequence[Region], only: Optional[int]
     return out
 
 
-def write(sink: SK.Sink, piece: str, sd: Solid) -> list[int]:
+def write(sink: SK.Sink, piece: str, sd: Solid, *, flags: str = "") -> list[int]:
     """The solid as parts (module docstring)."""
     polys: list[Sequence[F.Point2]] = [sd.poly] if len(sd.poly) <= QUAD else list(CP.triangles(sd.poly))
     out = []
@@ -140,5 +140,5 @@ def write(sink: SK.Sink, piece: str, sd: Solid) -> list[int]:
         cx = sum(p[0] for p in poly) / len(poly)
         cy = sum(p[1] for p in poly) / len(poly)
         out += E.slab_polygon(sink, piece, [(p[0], p[1], sd.z0) for p in poly], sd.z1 - sd.z0, (cx, cy, sd.z1),
-                              finish=sd.finish, meta=sd.meta)
+                              finish=sd.finish, meta=sd.meta, flags=flags)
     return out
