@@ -1,224 +1,164 @@
 """obsidian_chopsticks: a pair of square-section chopsticks of black volcanic glass. Each stick is one lofted bar with a
-flat underside and a faceted, chamfered section whose facets vary slightly along the length (conchoidal flaking),
-tapering to a fine tip. Three meshes: the glass sticks (colour map, glossy uniform roughness, no metal), the gold
-collars (their own metalness, so their own mesh), and the lit seam along each grip (a glow mesh the game colours)."""
-import bmesh
-import bpy
+flat underside, knapped down every long edge: a run of shallow concave flake scars, each scar widest at its middle and
+meeting the next in a crisp ridge, tapering to a fine tip. Three meshes:
+- ObsidianChopsticks (textured): colour (the black glass in soft flow bands of value, lighter on its thin knapped
+  edges) and normal (the ripple rings each conchoidal flake leaves). Glossy and non-metal: uniform roughness and
+  metalness.
+- ObsidianCollars (textured): turned gold collars with two cut lines, colour only (gold in soft value drift, rubbed
+  brighter); their own metalness, so their own mesh.
+- ObsidianSeam (glow): the lit seam along each grip, untextured; the game colours it."""
 import math
+import random
 
-import mathutils
-
-from lib import frames, geometry, materials
-from lib.ctx import KIND_GLOW, KIND_TEXTURED, MAP_METALNESS, MAP_ROUGHNESS
+from items import _chop_kit as K
+from lib import materials
+from lib.ctx import KIND_GLOW, KIND_TEXTURED, MAP_COLOR, MAP_METALNESS, MAP_NORMAL, MAP_ROUGHNESS
 
 DETAILS = (
     ("grip: seam and collar", (-0.24, 0.015, 0.0), 0.5, 30, 45),
     ("grip end, top", (-0.4, 0.015, 0.0), 0.2, 0, 80),
-    ("tips", (0.42, 0.005, 0.0), 0.3, 25, 30),
+    ("tips: knapped edges", (0.38, 0.008, 0.0), 0.3, 25, 30),
 )
 
 STICKS_MESH, RINGS_MESH, SEAM_MESH = "ObsidianChopsticks", "ObsidianCollars", "ObsidianSeam"
 BODY_PIECE, SEAM_PIECE, RING_PIECE = "Grip", "Seam", "Ring"
-TIP_X = 0.5
-STATION = 0.01  # spacing along the body (item units)
-GRIP_ROUND = ((0.0, 0.8), (0.005, 0.92), (0.02, 1.0))
-TIP_ROUND = ((0.0, 0.3), (0.003, 0.6), (0.012, 0.85), (0.025, 1.0))
-TIP_SCALE = 0.55
-CHAMFER = 0.3  # facet size as a fraction of the thinner side
-CHAMFER_SEGMENTS = 2
-FLAKE = 0.35  # variation of each facet's size along the stick (fraction), the conchoidal flaking
-FLAKE_STEPS = 2  # flake sizes are quantised to this many steps each way, so facets break crisply
-FLAKE_PERIOD = (0.13, 0.071, 0.097, 0.053)  # per corner, item units: out of step so facets never line up
+STATION = 0.008  # item units: every flake scar gets a few rows besides its ridges
+CHAMFER = 0.2  # a ridge's facet size as a fraction of the thinner side
+SCAR_DEPTH = 0.55  # how much wider a facet is at the middle of its scar (fraction)
+SCAR_SCOOP = 0.22  # how far a facet's middle is hollowed in, as a fraction of its width (the concave flake)
+SCAR_LENGTH = (0.025, 0.06)  # item units, a scar's length range
+SEED = 2100
 GLASS_ROUGHNESS = 0.12  # polished volcanic glass, glossier than the lacquer finish's plastic
 SHARP_ANGLE = math.radians(30)
-RING_BEVEL = 0.004  # item units
+COLLAR_CORNER, COLLAR_SEGMENTS = 0.3, 3
+COLLAR_LINES = ((0.28, 0.07), (0.72, 0.07))
+COLLAR_LINE_DEPTH = 0.05
 SEAM_SINK = 0.0005  # the seam's underside sits this far inside the grip's top (item units)
 SEAM_UNDER_RING = 0.0008  # the seam's top is this far under the collar's top so they never share a plane
 SEAM_ROUND = ((0.0, 0.35), (0.004, 0.8), (0.012, 1.0))
+SEAM_STATION = 0.01
+# surface (studs)
+FLAKE = 1 / 0.03  # flake cells per stud
+RIPPLE_PITCH = 0.004
+RIPPLE_RELIEF = 0.0003
 
 
-def _pieces(ctx, name):
-    return [p for p in ctx.worn_pieces() if p["name"] == name]
-
-
-def _ramp(table, d):
-    for (d0, s0), (d1, s1) in zip(table, table[1:]):
-        if d <= d1:
-            return s0 + (s1 - s0) * (d - d0) / (d1 - d0)
-    return table[-1][1]
-
-
-def _knots(ctx):
-    grip, shank, tip = (_pieces(ctx, n)[0] for n in ("Grip", "Shank", "Tip"))
-    gx, gs = grip["cf"]["pos"][0], grip["size"]
-    return [
-        (gx - gs[0] / 2, gs[2], gs[1]),
-        (gx + gs[0] / 2 - 0.1, gs[2], gs[1]),
-        (shank["cf"]["pos"][0], shank["size"][2], shank["size"][1]),
-        (tip["cf"]["pos"][0], tip["size"][2], tip["size"][1]),
-        (TIP_X, tip["size"][2] * TIP_SCALE, tip["size"][1] * TIP_SCALE),
-    ]
-
-
-def _size_at(knots, x):
-    for (x0, w0, h0), (x1, w1, h1) in zip(knots, knots[1:]):
-        if x <= x1:
-            t = (x - x0) / (x1 - x0)
-            return w0 + (w1 - w0) * t, h0 + (h1 - h0) * t
-    return knots[-1][1], knots[-1][2]
-
-
-def _profile(w, h, x, phase):
-    """Chamfered rectangle (z, y), flat underside at y = 0, counter-clockwise. Each corner's chamfer size drifts with x
-    (its own period), flaking the facets irregularly."""
-    pts = []
-    corners = ((w / 2, 0, 90), (w / 2, h, 180), (-w / 2, h, 270), (-w / 2, 0, 0))  # corner, direction the facet turns
-    for i, (cz, cy, _) in enumerate(corners):
-        flake = 1.0 + FLAKE * round(FLAKE_STEPS * math.sin(2 * math.pi * x / FLAKE_PERIOD[i] + phase + i)) / FLAKE_STEPS
-        c = CHAMFER * min(w, h) * flake
-        sz, sy = (-1 if cz > 0 else 1), (1 if cy == 0 else -1)
-        # leave along the side before the corner, then along the side after it (a short arc of CHAMFER_SEGMENTS)
-        for k in range(CHAMFER_SEGMENTS + 1):
-            a = (math.pi / 2) * k / CHAMFER_SEGMENTS
-            pts.append((cz + sz * c * (1 - math.sin(a)), cy + sy * c * (1 - math.cos(a))))
-    return pts
-
-
-def _loft(ctx, name, z, rows, profile_of):
-    """rows: (x, w, h, y0) in item units; profile_of(x, w, h) -> [(z, y)] relative to the row's centre and y0."""
-    u = ctx.unit
-    bm = bmesh.new()
-    rings = []
-    for x, w, h, y0 in rows:
-        rings.append([bm.verts.new(tuple(frames.to_blender(((x) * u, (y0 + py) * u, (z + pz) * u))))
-                      for pz, py in profile_of(x, w, h)])
-    m = len(rings[0])
-    for a, b in zip(rings, rings[1:]):
-        for j in range(m):
-            bm.faces.new((a[j], a[(j + 1) % m], b[(j + 1) % m], b[j]))
-    bm.faces.new(rings[0][::-1])
-    bm.faces.new(rings[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh)
-    bm.free()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    return obj
-
-
-def _body_rows(knots):
-    x0, x1 = knots[0][0], knots[-1][0]
-    n = int(round((x1 - x0) / STATION))
-    xs = {round(x0 + (x1 - x0) * i / n, 5) for i in range(n + 1)}
-    xs |= {round(x0 + d, 5) for d, _ in GRIP_ROUND} | {round(x1 - d, 5) for d, _ in TIP_ROUND}
-    rows = []
-    for x in sorted(xs):
-        w, h = _size_at(knots, x)
-        s = 1.0
-        if x - x0 <= GRIP_ROUND[-1][0]:
-            s = _ramp(GRIP_ROUND, x - x0)
-        if x1 - x <= TIP_ROUND[-1][0]:
-            s = _ramp(TIP_ROUND, x1 - x)
-        rows.append((x, w * s, h * s, 0.0))
-    return rows
-
-
-def _sharpen(obj):
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    for e in bm.edges:
-        if len(e.link_faces) == 2 and e.calc_face_angle(0) > SHARP_ANGLE:
-            e.smooth = False
-    bm.to_mesh(obj.data)
-    bm.free()
-
-
-def _seam_profile(w, h):
-    """A low rounded bead: half-width w/2, height h, sunk base."""
-    pts = []
-    n = 6
-    for k in range(n + 1):
-        a = math.pi * k / n
-        pts.append((w / 2 * math.cos(a), h * math.sin(a) ** 0.6))
-    pts.append((-w / 2, 0.0))
-    pts.append((w / 2, 0.0))
-    return pts[:-0] if False else _dedupe_ccw(pts)
-
-
-def _dedupe_ccw(pts):
-    out = []
-    for p in pts:
-        if not out or abs(p[0] - out[-1][0]) + abs(p[1] - out[-1][1]) > 1e-9:
-            out.append(p)
+def _scars(rng, x0, x1):
+    """Scar boundaries along one edge: [(start, end)]."""
+    out, x = [], x0 - rng.uniform(0, SCAR_LENGTH[1])
+    while x < x1:
+        n = x + rng.uniform(*SCAR_LENGTH)
+        out.append((x, n))
+        x = n
     return out
 
 
+def _scar_at(scars, x):
+    """0 at a ridge between scars, 1 at a scar's middle."""
+    for a, b in scars:
+        if a <= x <= b:
+            return math.sin(math.pi * (x - a) / (b - a)) ** 0.7
+    return 0.0
+
+
+def _profile(w, h, x, scars):
+    """Square section (z, y), flat underside at y = 0, counter-clockwise; each corner cut by a facet that widens and
+    hollows through each flake scar."""
+    pts = []
+    corners = ((w / 2, 0.0), (w / 2, h), (-w / 2, h), (-w / 2, 0.0))
+    for i, (cz, cy) in enumerate(corners):
+        s = _scar_at(scars[i], x)
+        c = CHAMFER * min(w, h) * (1 + SCAR_DEPTH * s)
+        sz, sy = (-1 if cz > 0 else 1), (1 if cy == 0 else -1)
+        # the facet's end on the side arriving at the corner, its hollowed middle, its end on the side leaving it
+        a, b = (cz + sz * c, cy), (cz, cy + sy * c)
+        if i % 2:
+            a, b = b, a
+        mid = ((a[0] + b[0]) / 2 + sz * c * SCAR_SCOOP * s * 0.5, (a[1] + b[1]) / 2 + sy * c * SCAR_SCOOP * s * 0.5)
+        pts += [a, mid, b]
+    return pts
+
+
+def _glass(mat):
+    t = K.Tex(mat)
+    flow = t.noise(t.coords((22.0, 6.0, 6.0)), 1.0, 5.0, 0.6, distortion=1.5)  # flow bands along the stick
+    wear = t.wear(0.04, 0.3)
+    value = t.mul(t.remap(flow, 0.3, 0.7, 0.8, 1.1), t.math("MULTIPLY_ADD", wear, 0.18, 1.0))
+    t.colour(value, t.remap(flow, 0.3, 0.7, 0.9, 1.12))
+    cells = t.voronoi(t.coords(), FLAKE, out="Distance")
+    rings = t.math("SINE", t.mul(cells, 2 * math.pi / (RIPPLE_PITCH * FLAKE)))
+    t.bump(t.mul(rings, t.remap(cells, 0.0, 0.7, 1.0, 0.2)), RIPPLE_RELIEF)
+
+
+def _gold(mat):
+    t = K.Tex(mat)
+    drift = t.noise(t.coords(offset=(0.9, 1.4, 0.2)), 40.0, 4.0, 0.5)
+    wear = t.wear()
+    t.colour(t.mul(t.remap(drift, 0.3, 0.7, 0.92, 1.05), t.math("MULTIPLY_ADD", wear, 0.12, 1.0)),
+             t.remap(drift, 0.3, 0.7, 1.04, 0.96))
+
+
 def build(ctx):
-    knots = _knots(ctx)
-    rows = _body_rows(knots)
-    body = _pieces(ctx, BODY_PIECE)
+    knots = K.stick_knots(ctx)
+    body = K.pieces(ctx, BODY_PIECE)
     glass = ctx.material(body[0]["finish"])
+    rng = random.Random(SEED)
+    x0, x1 = knots[0][0], knots[-1][0]
     sticks = []
     for i, g in enumerate(body):
-        z = g["cf"]["pos"][2]
-        sticks.append(_loft(ctx, "Stick%d" % i, z, rows, lambda x, w, h, i=i: _profile(w, h, x, i * 1.7)))
-    stick_mesh = geometry.join(STICKS_MESH, sticks)
-    stick_mesh.data.materials.append(glass)
-    _sharpen(stick_mesh)
-    geometry.smooth(stick_mesh)
-    b = materials.principled(glass)
-    b.inputs["Roughness"].default_value = GLASS_ROUGHNESS
+        scars = [_scars(rng, x0, x1) for _ in range(4)]
+        ridges = [a for edge in scars for a, _ in edge]
+        sticks.append(K.loft(ctx, "Stick%d" % i, K.stick_rows(knots, g["cf"]["pos"][2], STATION, extra=ridges),
+                             lambda w, h, x, sc=scars: _profile(w, h, x, sc)))
+    stick_mesh = K.finish_mesh(STICKS_MESH, sticks, (glass,), sharp=SHARP_ANGLE)
     metal = materials.SURFACE[ctx.specs["finishes"][body[0]["finish"]]["material"]][1]
-    b.inputs["Metallic"].default_value = metal
+    K.set_surface(glass, GLASS_ROUGHNESS, metal)
+    _glass(glass)
 
-    # gold collars
-    u = ctx.unit
-    gold = ctx.material(_pieces(ctx, RING_PIECE)[0]["finish"])
-    rings = []
-    ring_top = 0.0
-    for r in _pieces(ctx, RING_PIECE):
-        sx, sy, sz = r["size"]
-        ring_top = r["cf"]["pos"][1] + sy / 2
-        o = geometry.bevelled_box("Collar", (sx * u, sz * u, sy * u), RING_BEVEL * u, 3)
-        geometry.apply_modifiers(o)
-        o.data.transform(mathutils.Matrix.Translation(frames.to_blender(tuple(c * u for c in r["cf"]["pos"]))))
-        rings.append(o)
-    ring_mesh = geometry.join(RINGS_MESH, rings)
-    ring_mesh.data.materials.append(gold)
-    geometry.smooth(ring_mesh)
+    ring_p = K.pieces(ctx, RING_PIECE)
+    gold = ctx.material(ring_p[0]["finish"])
+
+    def lines(t):
+        return 1.0 - sum(COLLAR_LINE_DEPTH * math.exp(-((t - c) / w) ** 2) for c, w in COLLAR_LINES)
+
+    rings = [K.collar(ctx, "Collar", p, knots, COLLAR_CORNER, COLLAR_SEGMENTS, steps=16, crown=lines) for p in ring_p]
+    ring_mesh = K.finish_mesh(RINGS_MESH, rings, (gold,))
     foil_rough = materials.SURFACE["Foil"][0]
-    gold_metal = materials.SURFACE[ctx.specs["finishes"][_pieces(ctx, RING_PIECE)[0]["finish"]]["material"]][1]
-    bg = materials.principled(gold)
-    bg.inputs["Roughness"].default_value = foil_rough
-    bg.inputs["Metallic"].default_value = gold_metal
+    gold_metal = materials.SURFACE[ctx.specs["finishes"][ring_p[0]["finish"]]["material"]][1]
+    K.set_surface(gold, foil_rough, gold_metal)
+    _gold(gold)
 
-    # seam
+    ring_top = max(p["cf"]["pos"][1] + p["size"][1] / 2 for p in ring_p)
     seams = []
-    for s in _pieces(ctx, SEAM_PIECE):
+    for s in K.pieces(ctx, SEAM_PIECE):
         sx, sy, sz = s["size"]
         cx, cy, cz = s["cf"]["pos"]
         base = cy - sy / 2 - SEAM_SINK
         top = min(cy + sy / 2, ring_top - SEAM_UNDER_RING)
-        x0, x1 = cx - sx / 2, cx + sx / 2
-        n = int(round(sx / STATION))
-        xs = {round(x0 + sx * i / n, 5) for i in range(n + 1)}
-        xs |= {round(x0 + d, 5) for d, _ in SEAM_ROUND} | {round(x1 - d, 5) for d, _ in SEAM_ROUND}
+        a, b = cx - sx / 2, cx + sx / 2
+        n = int(round(sx / SEAM_STATION))
+        xs = {round(a + sx * k / n, 5) for k in range(n + 1)}
+        xs |= {round(a + d, 5) for d, _ in SEAM_ROUND} | {round(b - d, 5) for d, _ in SEAM_ROUND}
         srows = []
         for x in sorted(xs):
             sc = 1.0
-            if x - x0 <= SEAM_ROUND[-1][0]:
-                sc = _ramp(SEAM_ROUND, x - x0)
-            if x1 - x <= SEAM_ROUND[-1][0]:
-                sc = _ramp(SEAM_ROUND, x1 - x)
-            srows.append((x, sz * sc, (top - base) * sc, base))
-        seams.append(_loft(ctx, "Seam", cz, srows, lambda x, w, h: _seam_profile(w, h)))
-    seam_mesh = geometry.join(SEAM_MESH, seams)
-    lit = _pieces(ctx, SEAM_PIECE)[0]["finish"]
-    seam_mesh.data.materials.append(ctx.material(lit))
-    geometry.smooth(seam_mesh)
+            if x - a <= SEAM_ROUND[-1][0]:
+                sc = K.ramp(SEAM_ROUND, x - a)
+            if b - x <= SEAM_ROUND[-1][0]:
+                sc = K.ramp(SEAM_ROUND, b - x)
+            srows.append((x, cz, sz * sc, (top - base) * sc, base))
+        seams.append(K.loft(ctx, "Seam", srows, lambda w, h, x: _seam_profile(w, h)))
+    lit = K.pieces(ctx, SEAM_PIECE)[0]["finish"]
+    seam_mesh = K.finish_mesh(SEAM_MESH, seams, (ctx.material(lit),))
     return [
-        ctx.tag(stick_mesh, KIND_TEXTURED, uniform={MAP_METALNESS: metal, MAP_ROUGHNESS: GLASS_ROUGHNESS}),
+        ctx.tag(stick_mesh, KIND_TEXTURED, maps=(MAP_COLOR, MAP_NORMAL),
+                uniform={MAP_METALNESS: metal, MAP_ROUGHNESS: GLASS_ROUGHNESS}),
         ctx.tag(ring_mesh, KIND_TEXTURED, uniform={MAP_METALNESS: gold_metal, MAP_ROUGHNESS: foil_rough}),
         ctx.tag(seam_mesh, KIND_GLOW, glow_finish=lit),
     ]
+
+
+def _seam_profile(w, h):
+    """A low rounded bead (z, y) on a flat base, counter-clockwise."""
+    n = 6
+    return [(w / 2 * math.cos(math.pi * k / n), h * math.sin(math.pi * k / n) ** 0.6) for k in range(n + 1)]
