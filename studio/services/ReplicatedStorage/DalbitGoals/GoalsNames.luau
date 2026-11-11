@@ -1,0 +1,126 @@
+--!strict
+-- GoalsNames: every name the retention rules (GoalRules, FirstNightRules, MilestoneRules, GoalMatch) and GoalsConfig
+-- share, each defined once and frozen. Pure data, requires nothing. ReplicatedStorage.DalbitGoals.GoalsNames.
+--
+--   Section    the profile section the goals' state is saved under, and the view's section ids
+--   Kind       the normalized event kinds the runtime turns each profile signal into (GoalRules.apply)
+--   Slot       TONIGHT's slots, one per pool
+--   Role       the work roles' ids: copied from DalbitWork's WorkConfig.Roles (the chips' ids)
+--   Area       the visit areas the goals name: Kit.Profile.VisitAreas' own spellings
+--   Stat       the counted stats the goals read: Kit.Profile.Counters' own spellings (PhotoTaken is the photo mode's)
+--   Currency   the purchase currencies (ProfileApi.purchased)
+--   Rank       the work ranks, lowest first
+--   Set        the photocard sets
+--   Title      the title ids the view names (the earn rule is the Catalogue's, not this system's)
+--   Need       what a goal needs from the player's context to be drawn
+--   Tonight, Week, First   the goals' and steps' ids
+local GoalsNames = table.freeze({
+	Section = table.freeze({
+		Saved = "goals",
+		First = "FirstNight",
+		Tonight = "Tonight",
+		Week = "Week",
+		Nights = "NightsOut",
+	}),
+	Kind = table.freeze({
+		Order = "Order",
+		Meal = "Meal",
+		Toast = "Toast",
+		Job = "Job",
+		Shift = "Shift",
+		Visit = "Visit",
+		Enter = "Enter",
+		Celeb = "Celeb",
+		Card = "Card",
+		Team = "Team",
+		Rank = "Rank",
+		Purchase = "Purchase",
+		Stat = "Stat",
+	}),
+	Slot = table.freeze({ Table = "Table", Work = "Work", Night = "Night" }),
+	Role = table.freeze({
+		Cook = "Cook",
+		Pass = "Pass",
+		Server = "Server",
+		LowerServer = "LowerServer",
+		Runner = "Runner",
+		GlassBar = "GlassBar",
+		UmbraBar = "UmbraBar",
+		Cart = "Cart",
+		EclipseBar = "EclipseBar",
+		HallDj = "HallDj",
+		Host = "Host",
+		VipHost = "VipHost",
+		Security = "Security",
+		CoatCheck = "CoatCheck",
+	}),
+	Area = table.freeze({ Eclipse = "Eclipse", Umbra = "Umbra", Terrace = "Terrace" }),
+	Stat = table.freeze({
+		PerfectPieces = "perfectPieces",
+		PhotoTaken = "PhotoTaken",
+		SkyGardenNights = "skyGardenNights",
+	}),
+	Currency = table.freeze({ Moon = "Moon", Robux = "Robux" }),
+	Rank = table.freeze({ Crew = "CREW", Senior = "SENIOR", Lead = "LEAD" }),
+	Set = table.freeze({ Unbroken = "unbroken", All = "all" }),
+	Title = table.freeze({ Local = "title_local" }),
+	Need = table.freeze({
+		UmbraFound = "UmbraFound",
+		Roles = "Roles",
+		ManyRoles = "ManyRoles",
+		MissingCard = "MissingCard",
+		RankNear = "RankNear",
+	}),
+	Tonight = table.freeze({
+		Meals = "TonightMeals",
+		Perfect = "TonightPerfect",
+		ToastThree = "TonightToastThree",
+		UmbraMeal = "TonightUmbraMeal",
+		TerraceMeal = "TonightTerraceMeal",
+		Carry = "TonightCarry",
+		Seat = "TonightSeat",
+		Coats = "TonightCoats",
+		Wave = "TonightWave",
+		Welcome = "TonightWelcome",
+		Mix = "TonightMix",
+		Cook = "TonightCook",
+		Call = "TonightCall",
+		Play = "TonightPlay",
+		Feed = "TonightFeed",
+		Photo = "TonightPhoto",
+		SkyGarden = "TonightSkyGarden",
+		Star = "TonightStar",
+		Gift = "TonightGift",
+	}),
+	Week = table.freeze({
+		Shifts = "WeekShifts",
+		Roles = "WeekRoles",
+		Meals = "WeekMeals",
+		Venues = "WeekVenues",
+		Card = "WeekCard",
+		Rank = "WeekRank",
+	}),
+	First = table.freeze({
+		Order = "Order",
+		Meal = "Meal",
+		Toast = "Toast",
+		Buy = "Buy",
+		Shift = "Shift",
+		Eclipse = "Eclipse",
+	}),
+	-- the reward id patterns, string.format'd with the period and the part
+	RewardId = table.freeze({
+		Slot = "tonight:%d:%s",
+		TonightAll = "tonight:%d:all",
+		Week = "week:%d:%d",
+		WeekAll = "week:%d:all",
+		First = "first:%s",
+		FirstAll = "first:all",
+		Nights = "nights:%d",
+		Set = "set:%s",
+	}),
+})
+
+export type Names = typeof(GoalsNames)
+
+return GoalsNames
