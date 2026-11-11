@@ -401,6 +401,10 @@ show the three stone towers round the drum from the arrival, from above and NEED
   - NEEDLE's entrance is one door on its east face beside the fin.
   - NEEDLE's finial top is 3,333, and today's mast goes.
   - The slots are 14 wide with a 12-stud lattice cell.
+  - **Housed rig columns in the Towers rig check** (2026-11-11, b2 and b3): the check that no Towers row sits more than
+    SET into a rig envelope leaves out a housed member's envelope, over its housed height, against its own tower's
+    stone. The HOUSED check still proves the stone wraps the steel, as with the roof's housed-rig exemption. SKY GATE's
+    rig rules follow the spec: 004 housed, 003 exposed. No geometry changes.
 
 ## Checks
 
