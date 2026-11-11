@@ -67,7 +67,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int and str seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
 | `seoul-core` | none (library) | nothing: what every Seoul section crate shares: the archive (typed objects with their source lines, scene constants, lookups), `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from `datum` with its fingerprints, `Ctx`'s frame helpers, the `seoul_rows` row model element-local on the lattice with its writer, element ids and rows, page assembly in element-id order with the Elements table and the part ledger, the page decoder and element split, per-element compaction and the tolerance table |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
-| `suites` | `run_suites`, `run_suites_parity` | `studio/gates/run_suites.py` (not switched yet): runs every offline suite by its header's command on the machine pool, at byte parity; `run_suites_parity` is its parity harness |
+| `suites` | `run_suites`, `run_suites_parity` | `studio/gates/run_suites.py` (not switched yet): runs every offline suite by its header's command on the machine pool, at byte parity, with light suites batched on one slot, a per-suite result cache (off by default) and per-suite times; `run_suites_parity` is its parity and replay harness |
 | `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites.py` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects |
 
 ### common
@@ -506,10 +506,32 @@ What differs from the Python:
 - A suite runs in a process group of its own (`process_group(0)`), not a new session: safe Rust has no `setsid`.
 - An unreadable hold file's reason is serde_json's text for a file that isn't JSON (CPython's otherwise).
 
+Beyond the Python (none of it changes a line on stdout):
+- **Batched slot takes** (`batch`): a suite whose last measured run took at most `LIGHT_MAX_SECONDS` is light, and
+  consecutive light suites share one slot while their seconds add up to at most `BATCH_BUDGET_SECONDS`; a suite never
+  measured counts as light (`UNMEASURED_LUAU_SECONDS`) when its command is a plain `luau <test>`, else heavy. Each
+  suite's last seconds live in the shared cache (`cache/run_suites_times/`, keyed by its command), written by every run.
+- **Per-suite result cache** (`--cache`, off by default until the director turns it on; `--no-cache` wins): a suite
+  whose key (`key`: the code hash, the `luau`, `python3` and `sh` binaries and `sys.version`, `SUITE_ENV`, its name and
+  command, its closure's files and folders by content, `FULL_SUITE_FILES`, Kit's files when it takes Kit, each
+  `git:<ref>:<path>` blob, the ignored files under studio/ for a luau_bundle suite, the hold file when its closure holds
+  hold.py) has a stored result prints that result's lines without running; PASS and FAIL are stored alike, in the main
+  checkout's `cache/run_suites/`. A suite the scan marks (`scan`: the time, unseeded randomness, entropy, the network,
+  git or an external tool in its closure's code, comments left out; a whole-subtree read; `FORCE_UNCACHEABLE`) always
+  runs; `FORCE_CACHEABLE` overrides a wrong mark. Keys need `--closures`.
+- **Known reds** (`--known-red`): a FAIL whose key has a FAIL stored at a commit on `main` (its key files all as that
+  commit has them) prints `KNOWN RED on main <sha>: <name>` in place of its FAIL line, counts as `, N known red on main`
+  in the DONE line and doesn't fail the run.
+- **`--log <path>`**: `<path>.status` (common's format; the stage names the last suite's seconds and slot wait, the
+  step counts suites done) and `<path>.times` (one tab-separated line per suite: name, `run` or `hit`, seconds, slot
+  wait, verdict, key, a hash of its lines).
+
 `run_suites_parity` (never under `check.sh`; it runs real suites): `cases <case file> <run_suites binary> <scratch>`
 runs both tools on each case and compares stdout, stderr and the exit code after masking the pool's waiting and taken
 lines, the self-test's pids, times and temp folder, and luau_bundle's temp folder; `manifest <out>` writes the closure
-manifest.
+manifest; `replay <run_suites binary> <scratch> <args file> <sha>...` runs a cached and a fresh run at each commit in a
+worktree of its own and checks they print alike and that a key met at an earlier commit gives the same lines;
+`uncacheable <manifest>` lists the suites the cache never reuses.
 
 ## Installed binaries
 

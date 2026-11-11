@@ -15,7 +15,7 @@ pub const USAGE: &str =
 /// The help text after the usage line.
 pub const HELP_BODY: &str = "\nRun every offline suite (see the module docstring).\n\noptional arguments:\n  -h, --help        show this help message and exit\n  --only NAME       run only suites matching NAME\n  --skip NAME       skip suites matching NAME\n  --list            print the suites' names and commands\n  --self-test-lock  check the machine pool of thread slots and exit\n";
 /// The help lines of the options this tool adds.
-pub const EXTRA_HELP: &str = "\nrun_suites (Rust) options, not in the usage line:\n  --closures PATH   the suites' closure manifest (the hold's reach)\n";
+pub const EXTRA_HELP: &str = "\nrun_suites (Rust) options, not in the usage line:\n  --cache           reuse and store per-suite results in the shared cache (off by default)\n  --no-cache        neither reuse nor store results (wins over --cache)\n  --closures PATH   the suites' closure manifest (the hold's reach and the cache key)\n  --log PATH        the run's log: progress to PATH.status, per-suite times to PATH.times\n  --known-red       a FAIL whose fingerprint matches a FAIL cached at a commit on main prints KNOWN RED\n";
 /// argparse's error line.
 const ERROR_LINE: &str = "{prog}: error: {message}\n";
 /// The exit code of a bad command line (argparse's).
@@ -48,23 +48,31 @@ enum Opt {
     Skip,
     List,
     SelfTestLock,
+    Cache,
+    NoCache,
     Closures,
+    Log,
+    KnownRed,
 }
 
 /// An option's strings, whether it takes a value, and the option.
 type OptionSpec = (&'static [&'static str], bool, Opt);
 
 /// Each option's spec.
-const OPTIONS: [OptionSpec; 6] = [
+const OPTIONS: [OptionSpec; 10] = [
     (&["-h", "--help"], false, Opt::Help),
     (&["--only"], true, Opt::Only),
     (&["--skip"], true, Opt::Skip),
     (&["--list"], false, Opt::List),
     (&["--self-test-lock"], false, Opt::SelfTestLock),
+    (&["--cache"], false, Opt::Cache),
+    (&["--no-cache"], false, Opt::NoCache),
     (&["--closures"], true, Opt::Closures),
+    (&["--log"], true, Opt::Log),
+    (&["--known-red"], false, Opt::KnownRed),
 ];
 /// The options this tool adds to the Python's.
-pub const EXTRA_OPTIONS: [&str; 1] = ["--closures"];
+pub const EXTRA_OPTIONS: [&str; 5] = ["--cache", "--no-cache", "--closures", "--log", "--known-red"];
 
 /// A parsed command line.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -77,8 +85,16 @@ pub struct Args {
     pub list: bool,
     /// `--self-test-lock`.
     pub self_test_lock: bool,
+    /// `--cache`.
+    pub cache: bool,
+    /// `--no-cache`.
+    pub no_cache: bool,
     /// `--closures`.
     pub closures: Option<PathBuf>,
+    /// `--log`.
+    pub log: Option<PathBuf>,
+    /// `--known-red`.
+    pub known_red: bool,
 }
 
 /// What the command line asks for.
@@ -223,9 +239,13 @@ fn apply(args: &mut Args, opt: Opt, value: Option<String>) -> bool {
         (Opt::Only, Some(v)) => args.only.push(v),
         (Opt::Skip, Some(v)) => args.skip.push(v),
         (Opt::Closures, Some(v)) => args.closures = Some(PathBuf::from(v)),
+        (Opt::Log, Some(v)) => args.log = Some(PathBuf::from(v)),
         (Opt::List, _) => args.list = true,
         (Opt::SelfTestLock, _) => args.self_test_lock = true,
-        (Opt::Only | Opt::Skip | Opt::Closures, None) => {}
+        (Opt::Cache, _) => args.cache = true,
+        (Opt::NoCache, _) => args.no_cache = true,
+        (Opt::KnownRed, _) => args.known_red = true,
+        (Opt::Only | Opt::Skip | Opt::Closures | Opt::Log, None) => {}
     }
     false
 }
@@ -281,11 +301,11 @@ mod tests {
 
     #[test]
     fn values_and_prefixes() {
-        let Parsed::Run(args) = run(&["--only", "a", "--only=b", "--sk", "-1", "--li", "--closures", "m"]) else {
+        let Parsed::Run(args) = run(&["--only", "a", "--only=b", "--sk", "-1", "--li", "--no-cache"]) else {
             panic!()
         };
         assert_eq!(args.only, ["a", "b"]);
         assert_eq!(args.skip, ["-1"]);
-        assert!(args.list && args.closures.is_some());
+        assert!(args.list && args.no_cache && !args.cache);
     }
 }

@@ -25,12 +25,12 @@ pub const STOP_SIGNALS: [(i32, &str); 2] = [(SIGTERM, "SIGTERM"), (SIGINT, "SIGI
 /// The flag's value while no signal has come.
 const NO_SIGNAL: usize = 0;
 
-/// Makes [`STOP_SIGNALS`] stop the run from now on: a watcher thread ends `procs`' groups, prints the STOPPED line
-/// and exits.
+/// Makes [`STOP_SIGNALS`] stop the run from now on: a watcher thread ends `procs`' groups, prints the STOPPED line,
+/// calls `on_stop` with the exit code (the status file's `done`) and exits.
 ///
 /// # Errors
 /// When signal-hook can't register a handler.
-pub fn trap(procs: Arc<Processes>, printer: Arc<Printer>) -> io::Result<()> {
+pub fn trap(procs: Arc<Processes>, printer: Arc<Printer>, on_stop: Box<dyn Fn(i32) + Send>) -> io::Result<()> {
     let received = Arc::new(AtomicUsize::new(NO_SIGNAL));
     for (signal, _) in STOP_SIGNALS {
         let value = usize::try_from(signal).map_err(io::Error::other)?;
@@ -52,6 +52,7 @@ pub fn trap(procs: Arc<Processes>, printer: Arc<Printer>) -> io::Result<()> {
             let mut out = io::stdout().lock();
             let _ = writeln!(out, "{line}");
             let _ = out.flush();
+            on_stop(SIGNAL_EXIT_BASE + signal);
             std::process::exit(SIGNAL_EXIT_BASE + signal);
         }
     });

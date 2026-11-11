@@ -1,6 +1,6 @@
 //! The binary and the runner on a temporary repo of fake suites. No test touches the machine's lock files: the binary
 //! runs one suite at a time under `MOONLIGHT_LOCK_HELD` (the inherited slot, no slot file) and `MOONLIGHT_FULL_SUITE_HELD`
-//! (no full-suite lock), and the runner tests use a pool under the temp folder.
+//! (no full-suite lock) and `MOONLIGHT_POOL_FILE` (a pool under the temp folder), and the runner tests use a pool under the temp folder.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use common::machine_lock::{FULL_SUITE_HELD_ENV, LOCK_HELD_ENV, Pool};
+use suites::app::POOL_FILE_ENV;
 use suites::discover::Suite;
 use suites::outcome::Outcome;
 use suites::patterns::Patterns;
@@ -63,13 +64,18 @@ fn run(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Output {
         .current_dir(dir)
         .env(LOCK_HELD_ENV, std::process::id().to_string())
         .env(FULL_SUITE_HELD_ENV, std::process::id().to_string())
+        .env(
+            POOL_FILE_ENV,
+            std::env::temp_dir().join(format!("suites-test-pool-{}", std::process::id())),
+        )
         .envs(env.iter().copied())
         .output()
         .unwrap()
 }
 
+/// The run's stdout without the pool's waiting and taken lines.
 fn stdout(out: &Output) -> String {
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    suites::parity::mask(&String::from_utf8_lossy(&out.stdout))
 }
 
 #[test]

@@ -6,6 +6,8 @@
 //!   a marker file, then sends SIGTERM.
 //! - `manifest <out>`: writes the closure manifest ([`crate::closure::Manifest`]) of the repo of the current folder,
 //!   from the Python's `which_suites.build_suite`, for `--closures`.
+//! - `replay <run_suites binary> <scratch> <args file> <sha>...`: the cache's replay over commits ([`replay`]).
+//! - `uncacheable <manifest>`: lists the suites the cache never reuses ([`uncacheable`]).
 //!
 //! A case file has one case per line, fields joined by ` | `: a label; the environment added (`K=V` words, or `-`);
 //! the arguments both get (whitespace-split); optionally arguments only this tool gets (`--closures <path>`); and
@@ -14,10 +16,14 @@
 mod cases;
 mod manifest;
 mod mask;
+mod replay;
+mod uncacheable;
 
 pub use cases::{Case, compare_case, parse_cases, run_cases};
 pub use manifest::write_manifest;
 pub use mask::mask;
+pub use replay::run_replay;
+pub use uncacheable::list_uncacheable;
 
 /// The Python tool, from the repo root.
 pub const PYTHON: &str = "python3";
