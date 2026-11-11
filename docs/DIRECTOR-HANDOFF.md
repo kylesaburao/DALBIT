@@ -48,7 +48,10 @@ Also the user's yes (2026-11-11): a deterministic local job runner. A builder qu
 district checks, numerics --check, suites, the gate) against a sha; the runner takes a worktree at that sha, runs on the
 machine pool, writes the full log plus a grouped report (one line per distinct failing check), and notifies the builder.
 No LLM on the runner's side. Its interface stays the same if it later points at a remote or containerized runner.
-Also queued with the user's yes (2026-11-11), after brief 60: a Studio deploy driver (one Luau module running each
+Also queued (the user, 2026-11-11: "Ideally scripts should be probable on status"): every long run (seoul_plan, the section
+probes, run_suites, the gate, numerics, land.sh) writes a one-line `<log>.status` beside its log, rewritten at each stage:
+pid, stage, step n of N, elapsed, and `sources loaded` once its imports are done (so a builder knows when it may edit);
+the `status` command below lists them. Also queued with the user's yes (2026-11-11), after brief 60: a Studio deploy driver (one Luau module running each
 section's sibling build, trial diff, graft and gates as one short call from a generated call plan, returning a structured
 verdict); `places.sh move` ending with the script-to-disk size and duplicate check; a generated expected-diff list from the
 live build stamps; a fixed console error gate for Play runs; and a `status` command from git, jobs and places instead of
