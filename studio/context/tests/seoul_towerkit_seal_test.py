@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The shared tower kit's seal (studio/context/seoul_towerkit_seal.py): the block, its frame and its strokes, read back
-through the writer's own transform (seoul_rows.corners), on faces turned every way. Run from the repo root:
+through the writer's own transform (seoul_rows.corners), on faces turned every way: the name reads left to right
+from in front, every gap between strokes at least a stroke. Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_seal_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -25,6 +26,11 @@ TURNS = (0.0, 30.0, 135.0, 270.0)  # degrees of the face's outward normal: squar
 FRAME_PARTS = 4
 BLOCK, FIRST_STROKE = 0, 1 + FRAME_PARTS   # seal()'s return order
 ATTRS = SR.KEY_PART_ATTRS
+# the reading order, by syllable index in HANGUL: (left, right) pairs side by side, (upper, lower) pairs stacked, and
+# the syllable centred across the face (하늘문: 하 left of 늘, both above 문, 문 centred below)
+LEFT_OF = {G.NAME_GUST: ((0, 1),), G.NAME_NEEDLE: ((0, 1),), G.NAME_SKYGATE: ((0, 1),)}
+ABOVE = {G.NAME_GUST: (), G.NAME_NEEDLE: (), G.NAME_SKYGATE: ((0, 2), (1, 2))}
+CENTRED = {G.NAME_GUST: (), G.NAME_NEEDLE: (), G.NAME_SKYGATE: (2,)}
 
 
 def names():
@@ -39,7 +45,7 @@ def build(key, deg, length=1.0):
     rows = SR.RowWriter()
     parent = rows.model(PREFIX, stream=SR.STREAM_PERSISTENT)
     sink = SK.Sink(rows, TR.HouseIds(), parent, PREFIX, SR.STREAM_PERSISTENT)
-    parts = S.seal(sink, CENTRE, normal_at(deg, length), key)
+    parts = S.seal(sink, CENTRE, normal_at(deg, length), key, accent=V.accent_metal(key))
     return rows, sink, parts
 
 
@@ -138,7 +144,7 @@ def check_relief():
 
 def check_reads_from_front():
     """Catches a mirrored or upside-down face: each stroke's glyph x runs to the right of a viewer facing the seal and
-    its y up, on every turn of the face (so 바 sits on the viewer's right)."""
+    its y up, on every turn of the face (so 바 sits on the viewer's left)."""
     bad = []
     for key, deg, (rows, _, parts) in every_case():
         span = G.modules(key) * S.module(key)
@@ -148,6 +154,65 @@ def check_reads_from_front():
             if any(abs(a - b) > TOL for a, b in zip((u0, u1, z0, z1), want)):
                 bad.append((G.HANGUL[key], deg, p))
     return len(bad) == 0, "every stroke sits where its glyph puts it, read from in front (off: %s)" % (bad[:2],)
+
+
+def face_strokes(rows, parts, deg):
+    """Each stroke's (u0, u1, z0, z1) on the face, in glyph order."""
+    out = []
+    for p in parts[FIRST_STROKE:]:
+        (u0, u1), _, (z0, z1) = extent(rows, p, deg)
+        out.append((u0, u1, z0, z1))
+    return out
+
+
+def check_gaps_in_studs():
+    """Catches two strokes closer than a stroke's width on the face without joining (the glow fills such a gap): every
+    two strokes share an edge or stand at least module(key) clear, measured in studs at every turn."""
+    bad, least = [], {}
+    for key, deg, (rows, _, parts) in every_case():
+        ext = face_strokes(rows, parts, deg)
+        for i in range(len(ext)):
+            for j in range(i + 1, len(ext)):
+                ou = min(ext[i][1], ext[j][1]) - max(ext[i][0], ext[j][0])
+                oz = min(ext[i][3], ext[j][3]) - max(ext[i][2], ext[j][2])
+                if (abs(ou) <= TOL and oz > TOL) or (abs(oz) <= TOL and ou > TOL):
+                    continue
+                gap = max(-ou, -oz)
+                least[key] = gap if key not in least else min(least[key], gap)
+                if gap < S.module(key) - TOL:
+                    bad.append((G.HANGUL[key], deg, i, j, round(gap, 3)))
+    measured = ", ".join("%s %.2f (stroke %.2f)" % (G.HANGUL[k], least[k], S.module(k)) for k in names())
+    return len(bad) == 0, "every gap between strokes is at least a stroke, in studs: %s (off: %s)" % (
+        measured, bad[:2])
+
+
+def syllable_extents(key, rows, parts, deg):
+    """Each syllable's (u0, u1, z0, z1) on the face: the extent of the strokes inside its glyph box."""
+    boxes = [box for _, box in G.SYLLABLES[key]]
+    ext = [None] * len(boxes)
+    for r, f in zip(G.strokes(key), face_strokes(rows, parts, deg)):
+        for i, b in enumerate(boxes):
+            if r[0] >= b[0] - TOL and r[1] >= b[1] - TOL and r[2] <= b[2] + TOL and r[3] <= b[3] + TOL:
+                e = ext[i]
+                ext[i] = f if e is None else (min(e[0], f[0]), max(e[1], f[1]), min(e[2], f[2]), max(e[3], f[3]))
+    return ext
+
+
+def check_reading_order():
+    """Catches the name reading right to left or mirrored: on every turn, 바 lies left of 늘 and 람 as the viewer sees
+    it, 하 left of 늘 and both above 문, and 문 centred across the face."""
+    bad = []
+    for key, deg, (rows, _, parts) in every_case():
+        ext = syllable_extents(key, rows, parts, deg)
+        if any(e is None for e in ext):
+            bad.append((G.HANGUL[key], deg, "empty syllable"))
+            continue
+        ok = all(ext[a][1] < ext[b][0] for a, b in LEFT_OF[key])
+        ok = ok and all(ext[a][2] > ext[b][3] for a, b in ABOVE[key])
+        ok = ok and all(abs(ext[c][0] + ext[c][1]) <= TOL for c in CENTRED[key])
+        if not ok:
+            bad.append((G.HANGUL[key], deg))
+    return len(bad) == 0, "each name reads left to right and top to bottom from in front (off: %s)" % (bad[:2],)
 
 
 def check_frame():
@@ -170,10 +235,11 @@ def check_finishes_and_counts():
     for key, deg, (rows, sink, parts) in every_case():
         decoded = rows.decoded()
         fin = [decoded[SR.KEY_PARTS][p - 1][SR.FIELDS[SR.KEY_PARTS].index("finish")] for p in parts]
-        want = [V.SEAL] + [V.BRONZE] * FRAME_PARTS + [V.WHITE] * len(G.strokes(key))
+        want = [V.SEAL] + [V.accent_metal(key)] * FRAME_PARTS + [V.SEAL_STROKE_FINISH] * len(G.strokes(key))
         if fin != want or sink.counts() != {V.PIECE_SEAL: len(parts)} or len(decoded.get(ATTRS, [])) > 0:
             bad.append((G.HANGUL[key], deg))
-    return len(bad) == 0, "block SEAL, frame BRONZE, strokes WHITE, all counted as seal, no attributes (off: %s)" % (
+    return len(bad) == 0, ("block SEAL, frame the tower's accent metal, strokes SEAL_STROKE_FINISH, all counted as "
+                           "seal, no attributes (off: %s)") % (
         bad[:2],)
 
 
@@ -198,8 +264,8 @@ def report_counts():
 
 def main():
     results = [check_block(), check_strokes_in_margin(), check_strokes_apart(), check_no_shared_plane(),
-               check_relief(), check_reads_from_front(), check_frame(), check_finishes_and_counts(), check_normal(),
-               report_counts()]
+               check_relief(), check_reads_from_front(), check_gaps_in_studs(), check_reading_order(), check_frame(),
+               check_finishes_and_counts(), check_normal(), report_counts()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1

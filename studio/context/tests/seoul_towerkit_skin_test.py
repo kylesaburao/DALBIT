@@ -2,7 +2,9 @@
 """The kit's skin (studio/context/seoul_towerkit_skin.py) on sample faces: a main face's piers and slots where the
 rhythm puts them, its glass GLASS_SET back, its dark slots deterministic per tower, cuts leaving no slot part inside
 them and stopping whole slots, the glow panels named for CityLights on the night grid, a chamfer face with no slot and
-its show line, and a frustum's span keeping the narrower length's slots with only the end piers widening.
+its show line, a frustum's span keeping the narrower length's slots with only the end piers widening, each part kind's
+palette role, the piers' recessed panel joints at every joint_pitch with no coplanar faces, and grading turning only
+the reveals BAND.
 Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_skin_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -58,10 +60,22 @@ def frustum(bottom: float, top: float) -> F.Face:
 
 
 def build(f: F.Face, tower: str = V.TOWER_GUST, z0: float = Z0, z1: float = Z1,
-          cuts: tuple[SP.Cut, ...] = (), pattern: str = V.PATTERN_BITSAL) -> tuple[SR.RowWriter, SK.Sink, S.SkinOut]:
+          cuts: tuple[SP.Cut, ...] = (), pattern: str = V.PATTERN_BITSAL, graded: bool = False,
+          joint_pitch: float = V.JOINT_PITCH) -> tuple[SR.RowWriter, SK.Sink, S.SkinOut]:
     rows = SR.RowWriter()
     sink = SK.Sink(rows, TR.HouseIds(), rows.model(tower, stream=SR.STREAM_PERSISTENT), tower, SR.STREAM_PERSISTENT)
-    return rows, sink, S.skin(sink, f, z0, z1, pattern=pattern, cuts=cuts)
+    return rows, sink, S.skin(sink, f, z0, z1, pattern=pattern, joint_pitch=joint_pitch, graded=graded, cuts=cuts)
+
+
+_FINISH = SR.FIELDS[SR.KEY_PARTS].index("finish")
+_META = SR.FIELDS[SR.KEY_PARTS].index("meta")
+_COMPONENT = SR.FIELDS[SR.KEY_META].index("component")
+
+
+def components(rows: SR.RowWriter) -> dict[int, str]:
+    """Each part's Meta component."""
+    metas = rows.decoded()[SR.KEY_META]
+    return {i: metas[rows.part(i)[_META] - 1][_COMPONENT] for i in range(1, rows.count() + 1)}
 
 
 def parts(rows: SR.RowWriter, keep: Callable[[str], bool]) -> list[int]:
@@ -249,17 +263,19 @@ def check_counts() -> tuple[bool, str]:
 
 
 def check_refuses() -> tuple[bool, str]:
-    """Catches a skewed face, an unknown pattern, or a span off the face building silently."""
+    """Catches a skewed face, an unknown pattern, a span off the face, or a joint pitch leaving no course between
+    joints building silently."""
     skew = face((-100.0, 0.0), (100.0, 0.0), (-60.0, 0.0), (140.0, 20.0))
-    cases = ((skew, Z0, Z1, V.PATTERN_BITSAL), (prism(LEN), Z0, Z1, "lattice"),
-             (prism(LEN), Z0, Z1 + SPAN[0], V.PATTERN_BITSAL))
-    for f, z0, z1, pattern in cases:
+    cases = ((skew, Z0, Z1, V.PATTERN_BITSAL, V.JOINT_PITCH), (prism(LEN), Z0, Z1, "lattice", V.JOINT_PITCH),
+             (prism(LEN), Z0, Z1 + SPAN[0], V.PATTERN_BITSAL, V.JOINT_PITCH),
+             (prism(LEN), Z0, Z1, V.PATTERN_BITSAL, V.JOINT_H))
+    for f, z0, z1, pattern, pitch in cases:
         try:
-            build(f, z0=z0, z1=z1, pattern=pattern)
+            build(f, z0=z0, z1=z1, pattern=pattern, joint_pitch=pitch)
         except ValueError:
             continue
-        return False, "skin(%r, %r, %r, %r) did not raise" % (f, z0, z1, pattern)
-    return True, "a skewed face, an unknown pattern and a span off the face raise"
+        return False, "skin(%r, %r, %r, %r, joint_pitch=%r) did not raise" % (f, z0, z1, pattern, pitch)
+    return True, "a skewed face, an unknown pattern, a span off the face and a joint pitch of JOINT_H raise"
 
 
 # ---------------------------------------------------------------------------------------------------- real faces
@@ -340,9 +356,131 @@ def check_real_cut() -> tuple[bool, str]:
     return True, "a cut on NEEDLE's tapering face stops the same slot in the skin and slots_at"
 
 
+# ---------------------------------------------------------------------------------------------------- palette
+# the slot's layers by depth behind the pier face (the skin's module docstring), each with its palette role
+LAYERS = (((S.GLASS_D, S.GLASS_D + V.GLASS_T), V.GLASS), ((S.FRAME_D, S.GLOW_D), V.BRONZE),
+          ((S.GLOW_D, S.BACK_D), V.GLOW), ((S.BACK_D, S.RECESS), V.DARK_SCREEN), ((0.0, S.RECESS), V.STONE))
+
+
+def kinds(rows: SR.RowWriter) -> dict[int, str]:
+    """Each part's kind: its Meta component, and for the slot's own parts its layer's role."""
+    comp, out = components(rows), {}
+    for i, c in comp.items():
+        if c != V.PIECE_SLOT:
+            out[i] = c
+            continue
+        d = extent(rows, i, 1)
+        out[i] = next((role for (d0, d1), role in LAYERS if close(d[0], d0) and close(d[1], d1)), "unknown")
+    return out
+
+
+def check_roles() -> tuple[bool, str]:
+    """Catches a part kind writing a role other than the palette's (brief 60): piers, heads and sills not STONE, the
+    reveals not STONE ungraded, the joints not JOINT, the glass not GLASS, the screen frame or lattice not BRONZE, or a
+    part of no known kind."""
+    rows, _, _ = build(prism(LEN))
+    want = {V.STONE: {V.STONE}, V.GLASS: {V.GLASS}, V.BRONZE: {V.BRONZE}, V.GLOW: {V.GLOW},
+            V.DARK_SCREEN: {V.DARK_SCREEN}, V.PIECE_LATTICE: {V.BRONZE}, S.COMPONENT_REVEAL: {V.STONE},
+            S.COMPONENT_JOINT: {V.JOINT}}
+    got: dict[str, set[str]] = {}
+    for i, kind in kinds(rows).items():
+        got.setdefault(kind, set()).add(rows.part(i)[_FINISH])
+    if got != want:
+        return False, "roles per kind %r, expected %r" % (got, want)
+    return True, "every part kind writes its palette role: %d kinds" % len(want)
+
+
+def pier_faces(out: S.SkinOut) -> list[tuple[float, float]]:
+    """Each pier's stone face along the sample face (x), between its reveals."""
+    edges = [-LEN / 2] + [x for sp in spans(out, LEN) for x in (sp[0] - LEN / 2, sp[1] - LEN / 2)] + [LEN / 2]
+    last = len(edges) // 2 - 1
+    return [(edges[2 * k] + (S.REVEAL_W if k > 0 else 0.0), edges[2 * k + 1] - (S.REVEAL_W if k < last else 0.0))
+            for k in range(last + 1)]
+
+
+def check_joints() -> tuple[bool, str]:
+    """Catches a pier missing a joint at a multiple of joint_pitch (or a stray one), a joint not JOINT_H tall,
+    not set JOINT_D back to RECESS, not across the pier's whole stone face, or off the world grid on a span that
+    doesn't start at a multiple of the pitch."""
+    total = 0
+    for f, (z0, z1) in ((prism(LEN), (Z0, Z1)), (face((-LEN / 2, 0.0), (LEN / 2, 0.0), (-LEN / 2, 0.0),
+                                                      (LEN / 2, 0.0), z1=SHAFT), SPAN)):
+        rows, _, out = build(f, z0=z0, z1=z1)
+        comp = components(rows)
+        joints = sorted((extent(rows, i, 0), extent(rows, i, 1), extent(rows, i, 2)) for i, c in comp.items()
+                        if c == S.COMPONENT_JOINT)
+        levels = [k * V.JOINT_PITCH for k in range(math.floor(z0 / V.JOINT_PITCH) + 1, math.ceil(z1 / V.JOINT_PITCH))
+                  if z0 + V.JOINT_H / 2 + V.MIN_SIZE <= k * V.JOINT_PITCH <= z1 - V.JOINT_H / 2 - V.MIN_SIZE]
+        want = sorted(((x0, x1), (V.JOINT_D, S.RECESS), (z - V.JOINT_H / 2, z + V.JOINT_H / 2))
+                      for x0, x1 in pier_faces(out) for z in levels)
+        if len(levels) == 0 or len(joints) != len(want) or not all(
+                close(a, b) for g, w in zip(joints, want) for ga, wa in zip(g, w) for a, b in zip(ga, wa)):
+            return False, "span %g..%g: %d joints, expected %d (%d piers x %d levels)" % (
+                z0, z1, len(joints), len(want), len(out.piers), len(levels))
+        total += len(joints)
+    return True, "%d joints: one per pier at every multiple of JOINT_PITCH (%g), JOINT_H tall, JOINT_D to RECESS " \
+        "deep, across each pier's stone face, on two spans" % (total, V.JOINT_PITCH)
+
+
+def faces_of(rows: SR.RowWriter, i: int) -> list[tuple[int, int, float, tuple[float, float], tuple[float, float]]]:
+    """A box's six faces on the sample face's axes: (axis, outward sign, plane, and its extents on the other two)."""
+    ext = [extent(rows, i, a) for a in range(3)]
+    out = []
+    for a in range(3):
+        u, v = (a + 1) % 3, (a + 2) % 3
+        for sign, plane in ((-1, ext[a][0]), (1, ext[a][1])):
+            out.append((a, sign, plane, ext[u], ext[v]))
+    return out
+
+
+def overlap(p: tuple[float, float], q: tuple[float, float]) -> float:
+    return min(p[1], q[1]) - max(p[0], q[0])
+
+
+def check_coplanar() -> tuple[bool, str]:
+    """Catches z-fighting: two parts' faces facing the same way in one plane over a shared area (a joint flush with
+    the pier face, a reveal on a course). Faces that touch back to back or only meet at an edge are fine; the lattice's
+    turned bars are left out (they lie inside the frame)."""
+    rows, _, _ = build(prism(LEN))
+    comp = components(rows)
+    buckets: dict[tuple[int, int, float], list[tuple[int, tuple[float, float], tuple[float, float]]]] = {}
+    for i, c in comp.items():
+        if c == V.PIECE_LATTICE:
+            continue
+        for a, sign, plane, eu, ev in faces_of(rows, i):
+            buckets.setdefault((a, sign, round(plane, 4)), []).append((i, eu, ev))
+    for key, faces in buckets.items():
+        for k, (i, eu, ev) in enumerate(faces):
+            for j, fu, fv in faces[k + 1:]:
+                if overlap(eu, fu) > TOL and overlap(ev, fv) > TOL:
+                    return False, "parts %d (%s) and %d (%s) share a face in plane %r" % (i, comp[i], j, comp[j], key)
+    return True, "no two of %d parts share a face over any area" % rows.count()
+
+
+def check_graded() -> tuple[bool, str]:
+    """Catches grading that moves a part, changes any part but the reveals, or leaves a reveal STONE."""
+    plain, _, _ = build(prism(LEN))
+    graded, _, _ = build(prism(LEN), graded=True)
+    comp = components(plain)
+    if plain.count() != graded.count():
+        return False, "graded built %d parts, ungraded %d" % (graded.count(), plain.count())
+    flipped = 0
+    for i in range(1, plain.count() + 1):
+        a, b = plain.part(i), graded.part(i)
+        reveal = comp[i] == S.COMPONENT_REVEAL
+        want = (a[:_FINISH] + [V.BAND] + a[_FINISH + 1:]) if reveal else a
+        if b != want:
+            return False, "part %d (%s): %r graded, %r ungraded" % (i, comp[i], b, a)
+        flipped += 1 if reveal else 0
+    if flipped == 0:
+        return False, "no reveal parts"
+    return True, "graded turns only the %d reveals BAND; every other part is the same" % flipped
+
+
 CHECKS = (check_rhythm, check_glass_set, check_dark, check_cuts, check_pockets, check_panels, check_chamfer,
           check_frustum,
           check_real_faces, check_real_cut,
+          check_roles, check_joints, check_coplanar, check_graded,
           check_counts, check_refuses)
 
 
