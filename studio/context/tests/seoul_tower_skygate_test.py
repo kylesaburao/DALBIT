@@ -5,8 +5,8 @@ legs' facing edges, the legs' outer faces flush with the slab's, the placement o
 the drum's joint line, the bands on the banded block tops and the lintel's foot (none on the legs), the street door
 and the cuts' kinds, the seal's face on the arrival side and its cut, the tower module contract (seoul_towers_kit:
 Cuts, callable Proud outlines, RUN_COUNTS against add's lines, base_spec), every finish add() writes a values role, the
-pilaster round rig column 004 and its proud stone, the piers' courses (FIN on the legs and the lintel, STONE on block
-0), the terrace's door and its open cut, and the sky floor's level in the lintel. Run from the repo root:
+pilasters round rig columns 004 and 003 and their proud stone, the piers' courses (FIN on the legs and the lintel,
+STONE on block 0), the terrace's door and its open cut, and the sky floor's level in the lintel. Run from the repo root:
     python3 studio/context/tests/seoul_tower_skygate_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -202,11 +202,11 @@ def test_door(ctx, ts):
 
 
 def test_kinds(ctx, ts):
-    """Catches the seal's or the pilaster's cut left open (the skin would build nothing there), or the joint
+    """Catches the seal's or a pilaster's cut left open (the skin would build nothing there), or the joint
     opening's shaft edge as stone."""
     fm = ts.form
-    stone = [SG.seal_cut(SG.seal_face(ctx, fm)), SG.pilaster_cut(SG.pilaster(ctx, fm).plan)]
-    check(all(c in ts.cuts and c.kind == V.CUT_STONE for c in stone), "the seal's and the pilaster's cuts are stone")
+    stone = [SG.seal_cut(SG.seal_face(ctx, fm))] + [SG.pilaster_cut(p.plan) for p in SG.pilasters(ctx, fm)]
+    check(all(c in ts.cuts and c.kind == V.CUT_STONE for c in stone), "the seal's and the pilasters' cuts are stone")
     quad = SG.site(ctx).joint
     joint = [c for c in ts.cuts if (c.a, c.b) == (quad.shaft_a, quad.shaft_b)]
     check(len(joint) == 1 and joint[0].kind == V.CUT_OPEN, "the joint opening's shaft edge is an open cut")
@@ -294,23 +294,28 @@ def test_piers(rows, ts):
 
 
 def test_pilaster(ctx, ts):
-    """Catches a pilaster too shallow for the tie to land on its side, off the collar's top or short of the column, or
-    its cut missing from the spec."""
-    p = SG.pilaster(ctx, ts.form)
-    a, b = FN.face_line(p.face, p.face.z0)
-    n = F.edge_normal(a, b)
-    depth = min(_dot(_sub(q, a), n) for q in p.plan.outline[:2])
-    check(depth >= TIE_SIDE_REACH, "the pilaster's sides stand %.3f proud of the shaft's face (the tie needs %.1f)"
-          % (depth, TIE_SIDE_REACH))
-    column = SG.housed_column(ctx)
-    check(p.z0 == ts.collar[1] and p.z1 == column.top + V.PILASTER_COVER,
-          "the pilaster runs from the collar's top %.2f to the column's top + PILASTER_COVER %.2f" % (p.z0, p.z1))
-    cut = SG.pilaster_cut(p.plan)
-    check(cut in ts.cuts and cut.z1 == p.plan.top, "the pilaster's cut, to its cap's top, is in the spec's cuts")
+    """Catches a housed column without its pilaster, the tie's pilaster (004's) too shallow for the tie to land on its
+    side, a pilaster off the collar's top or short of its column, or its cut or proud stone missing from the spec."""
+    pils = SG.pilasters(ctx, ts.form)
     fins = [q for q in ts.proud if q.kind == V.EDGE_FIN]
-    check(len(fins) == 1 and (fins[0].z0, fins[0].z1) == (p.z0, p.plan.top)
-          and fins[0].outlines(p.z0) == [tuple(p.plan.outline)],
-          "the pilaster is one EDGE_FIN proud solid, its plan's outline from %.2f to its cap's top" % p.z0)
+    check(len(pils) == len(SG.HOUSED_IDS) == len(fins), "one pilaster and one EDGE_FIN proud solid per housed column %s"
+          % (SG.HOUSED_IDS,))
+    tie = pils[0]   # HOUSED_IDS' first, 004: the bronze tie from NEEDLE lands on its side
+    a, b = FN.face_line(tie.face, tie.face.z0)
+    n = F.edge_normal(a, b)
+    depth = min(_dot(_sub(q, a), n) for q in tie.plan.outline[:2])
+    check(depth >= TIE_SIDE_REACH, "004's pilaster's sides stand %.3f proud of the shaft's face (the tie needs %.1f)"
+          % (depth, TIE_SIDE_REACH))
+    for cid, p in zip(SG.HOUSED_IDS, pils):
+        column = SG.housed_column(ctx, cid)
+        check(p.z0 == ts.collar[1] and p.z1 == column.top + V.PILASTER_COVER,
+              "%s's pilaster runs from the collar's top %.2f to the column's top + PILASTER_COVER %.2f"
+              % (cid, p.z0, p.z1))
+        cut = SG.pilaster_cut(p.plan)
+        check(cut in ts.cuts and cut.z1 == p.plan.top, "%s's pilaster's cut, to its cap's top, is in the spec's cuts"
+              % cid)
+        check(any((q.z0, q.z1) == (p.z0, p.plan.top) and q.outlines(p.z0) == [tuple(p.plan.outline)] for q in fins),
+              "%s's pilaster is an EDGE_FIN proud solid, its plan's outline from %.2f to its cap's top" % (cid, p.z0))
 
 
 def test_terrace(ctx, ts):

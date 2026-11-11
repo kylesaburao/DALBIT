@@ -28,7 +28,8 @@ on it. What it builds, in the Model `Terrace` (stream default) of the tower's Pe
 
 API
     stair_plan(ctx, tower, plan, lay, zone, site, spots) -> seoul_towers_terrace_hall.StairSpot: the stair's spot, for
-        the lobby's ceiling (its lobby_well) before its rows
+        the lobby's ceiling (its lobby_well) before its rows, kept off the terrace doors' approaches (the tower's
+        site_of doors' door_spot)
     build_terrace(ctx, rows, tower, ids, plan, lay, site, st) -> (Lifts row, Terraces row): the Terraces row {z, outline,
         outerEdge, ends, holes, door, doors}: the ledge's walkable outline, the collar's edge between the ends, the two
         ends' {inner, outer} (CCW about the root: the roof's headroom ends), the rig columns' holes in it, the first door
@@ -250,7 +251,9 @@ def door_set(rows, spot, kw):
 
 # ---------------------------------------------------------------------------------------------------- the stair
 def stair_plan(ctx, tower, plan, lay, zone, site, spots):
-    return TH.stair_place(plan, lay, zone, site, spots, TP.ledge_of(ctx, tower, plan))
+    led = TP.ledge_of(ctx, tower, plan)
+    doors = [TP.door_spot(led, d) for d in TP.site_of(ctx, tower, led, lay).doors]
+    return TH.stair_place(plan, lay, zone, site, spots, led, doors)
 
 
 def stair_rows(rows, ids, terrace, led, st, kw):
@@ -288,7 +291,7 @@ def build_terrace(ctx, rows, tower, ids, plan, lay, site, st):
     planter_strip(rows, led, keep, meta(ROLE["planter"], M_PLANTING))
     for quad in TP.end_planters(led):
         bed(rows, quad, led.z, meta(ROLE["planter"], M_PLANTING))
-    bays(rows, led, TP.features(led, spots, keep), meta)
+    bays(rows, led, TP.features(led, spots, keep, TP.fins(ctx, tower, led)), meta)
     hall(rows, led, lay, site, spots, st, plan["bearing"], meta)
     stair_rows(rows, ids, terrace, led, st, meta(ROLE["well_guard"], M_GUARD))
     for spot in spots:

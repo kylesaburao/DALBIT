@@ -36,12 +36,12 @@ The tower (the user's numbers, brief 60 item 8)
 - The terrace door: seoul_towers_terrace_ledge.default_site's door moved onto block 0's nearest main face, ENTRANCE_W
   or more from its ends (terrace_site; the default can fall on a chamfer, where no open cut builds), as an open cut
   from the collar's top: seoul_towers_terrace_plan.door_row's cut for a door DOOR_H tall (terrace_cut).
-- Rig column 004 (HOUSED_COLUMN): housed in a stone pilaster (seoul_towerkit_fin.pilaster, FIN) on block 0's main face
-  nearest it, from the collar's top to the column's shaft envelope's top + PILASTER_COVER; its cut runs to the cap's
-  top, and the spec carries it as proud stone (an EDGE_FIN Proud, seoul_towerkit_fin.pilaster_plan's outline, from the
-  collar's top to the cap's top). The bronze tie from NEEDLE lands on its side. The collar's deck has no hole for the
-  column: the pilaster stands on the collar's top over the column's footprint, so the column passes through stone there
-  (the rig rule's housed case).
+- Rig columns 004 and 003 (HOUSED_COLUMNS): each housed in a stone pilaster (seoul_towerkit_fin.pilaster, FIN) on block
+  0's main face nearest it, from the collar's top to the column's shaft envelope's top + PILASTER_COVER; its cut runs to
+  the cap's top, and the spec carries it as proud stone (an EDGE_FIN Proud, seoul_towerkit_fin.pilaster_plan's outline,
+  from the collar's top to the cap's top). The bronze tie from NEEDLE lands on 004's side. The collar's deck has no hole
+  for the columns: each pilaster stands on the collar's top over its column's footprint, so the column passes through
+  stone there (the rig rule's housed case).
 - The lattice pattern: tteulsal.
 - The sky floor: an empty shell in the lintel, its floor's slab standing on LINTEL_FOOT, so the floor's level is
   LINTEL_FOOT plus the sky shell's slab (seoul_towers_sky_values.SLAB_T); seoul_towers_sky_floor.design_level reads it
@@ -49,7 +49,7 @@ The tower (the user's numbers, brief 60 item 8)
 
 The palette (brief 60 "The layered material palette"): each piece writes its values role. The collar's stone is
 PLINTH (the collar's own role) with SKY GATE's accent metal (V.accent_metal) on its eave's lip, the piers through the
-skin STONE on blocks 0 and 1 and FIN on the legs and the lintel (FIN_PIERED, the skin's pier_finish), the pilaster
+skin STONE on blocks 0 and 1 and FIN on the legs and the lintel (FIN_PIERED, the skin's pier_finish), the pilasters
 FIN, the bands carry the accent metal, the caps STONE on tops and SOFFIT under the lintel, the seal's frame the accent
 metal. The skin spans from V.grade_z(SKY GATE) up are graded (their reveals the skin's graded finish); every skin uses
 one joint pitch, V.joint_pitch of the tower's joint parts at V.JOINT_PITCH.
@@ -70,12 +70,13 @@ API
     opening(form) -> Outline: the opening's plan rectangle (the slab less both legs), the sill's and soffit's outline.
     ledge_outline(form, along) -> Outline: the planted ledge's plan, centred in the opening.
     seal_face(ctx, form) -> Face; seal_point(face) -> Point3; seal_cut(face) -> Cut.
-    housed_column(ctx) -> Column(id, envelope, top): column 004's shaft envelope's plan corners and top
-        (seoul_production.rig_envelopes, role ENVELOPE_COLUMN); ValueError unless exactly one.
+    housed_column(ctx, column_id) -> Column(id, envelope, top): a HOUSED_IDS column's shaft envelope's plan corners and
+        top (seoul_production.rig_envelopes, role ENVELOPE_COLUMN); ValueError unless exactly one.
     pilaster_face(form, column) -> Face: block 0's main face nearest the column's centre (ValueError on a chamfer).
     in_front(face, envelope) -> Outline: the envelope's corners, those behind the face's line moved square onto it.
-    pilaster(ctx, form) -> Pilaster(face, envelope, z0, z1, plan): the pilaster's inputs and its plan
-        (seoul_towerkit_fin.pilaster run on a dropped writer: spec() has no sink); pilaster_cut(plan) -> Cut.
+    pilaster(ctx, form, column_id) -> Pilaster(face, envelope, z0, z1, plan): a housed column's pilaster's inputs and
+        its plan (seoul_towerkit_fin.pilaster_plan: spec() has no sink); pilasters(ctx, form) -> (Pilaster, ...): one
+        per HOUSED_IDS column, in that order; pilaster_cut(plan) -> Cut.
     joint_bearing(ctx) -> plan degrees: the joint's axis, its pad's gallery (seoul_towers_joint's rule).
     joint_quad(ctx, form, centre) -> seoul_stadium_joint_block.Quad: the collar's drum-side opening.
     door_face(form, out) -> Face: block 0's main face whose normal leans most along out (the plan direction away from
@@ -85,9 +86,9 @@ API
         what the lobby's hall reads as site(ctx).door), its terrace door's cut and its joint's Quad; spec() and add()
         share it.
     terrace_cut(ctx, form, door) -> Cut: a TerraceDoor's open cut (above).
-    pilaster_proud(plan, z0) -> Proud: the pilaster as proud stone (above).
+    pilaster_proud(plan, z0) -> Proud: a pilaster as proud stone (above).
     base_spec(ctx) -> TowerSpec: the form, the band tops, the pattern, the collar's heights, the proud solids (the
-        collar and the pilaster, their outlines callables) and SKY GATE's own cuts (the seal's, the pilaster's raised
+        collar and the pilasters, their outlines callables) and SKY GATE's own cuts (the seal's, the pilasters' raised
         to its cap's top, the joint opening's shaft edge, the street door, the terrace door); no cut another module
         exports. spec(ctx) -> TowerSpec: base_spec, since SKY GATE takes no exported cuts.
     rings(form, z) -> [Shape]: the shapes a band whose top is z rings: the foot shapes of the FOOT_BANDED blocks whose
@@ -102,7 +103,7 @@ API
         line along plan x from the lift hall's mouth meets block 0's face), the lift laid out from the tower's centre.
     add(ctx, rows, ids, parent_model, stream) -> AddOut(counts, eave_lines, chamfer_lines): the tower through its own
         seoul_towerkit_sink.Sink (prefix KEY): the collar with its two openings, the skins and brackets, the bands, the
-        caps, the ledge, the pilaster and the seal. The show lines are returned for the core's show step: an eave line
+        caps, the ledge, the pilasters and the seal. The show lines are returned for the core's show step: an eave line
         per band ring (RUN_COUNTS: one per BANDED block) and a chamfer line per chamfer face.
     BLOCKS: BLOCK_BASE, BLOCK_SLAB, BLOCK_LEG_ARRIVAL, BLOCK_LEG_FAR, BLOCK_LINTEL (the form's block indices).
 
@@ -162,14 +163,14 @@ CHAMFER = 0.15                   # item 8 (as GUST's): each cut's leg, a share o
 LEDGE_W = OPENING_W              # item 8: the planted ledge spans the opening
 LEDGE_D = 220.0                  # item 8: the ledge's depth through the opening
 SEAL_Z = 2400.0                  # item 10: the seal's centre on the arrival-side leg
-HOUSED_COLUMN = 4                # brief 60's later answers: rig column 004 housed in a stone pilaster (b2)
+HOUSED_COLUMNS = (4,)            # brief 60's later answers (b2): rig column 004 housed in a stone pilaster
 
 # ---------------------------------------------------------------------------------------------------- sources
 TOP_M = GATE.TOP_M               # the archive's 800 m: today's SKY GATE top (seoul_towers_crown_gate)
 PIER_W = RH.PIER_W               # a stone pier's width: the seal's surround
 GRADE_Z = V.grade_z(KEY)         # height grading: a skin span from here up is graded
 ACCENT_METAL = V.accent_metal(KEY)
-HOUSED_ID = RT.RIG_ID % (RT.Role.MEGACOLUMN, HOUSED_COLUMN)
+HOUSED_IDS = tuple(RT.RIG_ID % (RT.Role.MEGACOLUMN, n) for n in HOUSED_COLUMNS)
 STREET = 0.0
 
 # ---------------------------------------------------------------------------------------------------- names
@@ -437,11 +438,11 @@ def seal_cut(face: F.Face) -> SP.Cut:
 
 
 # ---------------------------------------------------------------------------------------------------- the pilaster
-def housed_column(ctx: Any) -> Column:
-    mine = [e for e in SPD.rig_envelopes(ctx) if e[SEAT.ENV_ROLE] == PR.ENVELOPE_COLUMN and e[SEAT.ENV_ID] == HOUSED_ID]
+def housed_column(ctx: Any, column_id: str) -> Column:
+    mine = [e for e in SPD.rig_envelopes(ctx) if e[SEAT.ENV_ROLE] == PR.ENVELOPE_COLUMN and e[SEAT.ENV_ID] == column_id]
     if len(mine) != 1:
-        raise ValueError("seoul_tower_skygate: %s has %d shaft envelopes, not one" % (HOUSED_ID, len(mine)))
-    return Column(HOUSED_ID, tuple(SEAT.box_rect(mine[0])), SEAT.box_z(mine[0])[1])
+        raise ValueError("seoul_tower_skygate: %s has %d shaft envelopes, not one" % (column_id, len(mine)))
+    return Column(column_id, tuple(SEAT.box_rect(mine[0])), SEAT.box_z(mine[0])[1])
 
 
 def _segment_distance(p: F.Point2, a: F.Point2, b: F.Point2) -> float:
@@ -471,12 +472,16 @@ def in_front(face: F.Face, envelope: F.Outline) -> F.Outline:
     return tuple(out)
 
 
-def pilaster(ctx: Any, fm: F.Form) -> Pilaster:
-    column = housed_column(ctx)
+def pilaster(ctx: Any, fm: F.Form, column_id: str) -> Pilaster:
+    column = housed_column(ctx, column_id)
     face = pilaster_face(fm, column)
     envelope = in_front(face, column.envelope)
     z0, z1 = ctx.studs(SDIM.DRUM_TOP), column.top + V.PILASTER_COVER
     return Pilaster(face, envelope, z0, z1, FN.pilaster_plan(face, envelope, z0, z1))
+
+
+def pilasters(ctx: Any, fm: F.Form) -> Tuple[Pilaster, ...]:
+    return tuple(pilaster(ctx, fm, cid) for cid in HOUSED_IDS)
 
 
 def pilaster_proud(plan: FN.PilasterOut, z0: float) -> SP.Proud:
@@ -545,9 +550,10 @@ def _spec_of(ctx: Any, st: Site) -> SP.TowerSpec:
     fm, quad = st.form, st.joint
     collar = _collar_heights(ctx)
     meets = F.meeting_outlines(fm, F.MEETS_COLLAR)
-    pil = pilaster(ctx, fm)
-    proud = (SP.Proud(V.EDGE_COLLAR, collar[0], collar[1], lambda z: list(meets)), pilaster_proud(pil.plan, pil.z0))
-    cuts = (seal_cut(seal_face(ctx, fm)), pilaster_cut(pil.plan),
+    pils = pilasters(ctx, fm)
+    proud = (SP.Proud(V.EDGE_COLLAR, collar[0], collar[1], lambda z: list(meets)),
+             *(pilaster_proud(p.plan, p.z0) for p in pils))
+    cuts = (seal_cut(seal_face(ctx, fm)), *(pilaster_cut(p.plan) for p in pils),
             SP.Cut(quad.shaft_a, quad.shaft_b, quad.z0, quad.z1, V.CUT_OPEN), st.door, st.terrace)
     return SP.TowerSpec(KEY, fm, band_tops(fm), V.PATTERN_TTEULSAL, collar, proud, cuts)
 
@@ -655,8 +661,8 @@ def add(ctx: Any, rows: Any, ids: Any, parent_model: int, stream: str) -> AddOut
             eaves.append(BD.band(sink, shape, z, accent=ACCENT_METAL).eave_line)
     _caps(sink, fm)
     _ledge(sink, fr, fm)
-    p = pilaster(ctx, fm)
-    FN.pilaster(sink, p.face, p.envelope, p.z0, p.z1)
+    for p in pilasters(ctx, fm):
+        FN.pilaster(sink, p.face, p.envelope, p.z0, p.z1)
     face = seal_face(ctx, fm)
     SL.seal(sink, seal_point(face), face.normal, GL.NAME_SKYGATE, accent=ACCENT_METAL)
     return AddOut(sink.counts(), eaves, chamfers)
