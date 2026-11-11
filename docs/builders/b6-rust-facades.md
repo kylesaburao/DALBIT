@@ -1,0 +1,66 @@
+# b6: the Rust tower facades (brief 64)
+
+Started 2026-11-11 by k-bbq-roblox-5c (brief 64 items 17 and 18). Offline; no test place of its own (the director
+arranges one for the look).
+
+## The area
+
+- **The Towers section's built parts, in Rust:** GUST, NEEDLE and SKY GATE. That means brief 60's massing (blocks, heights,
+  setbacks, crowns, unchanged) dressed in brief 64's facades, plus SKY GATE's park, terraces and lintel ceiling painting
+  (items 13 and 14; their runtime is a later brief).
+- **The spec:** `docs/detail-notes/64/facade-3d.html` (accepted, item 18) and brief 64 items 1 to 18. The game matches
+  the study (`docs/ops/rules.md` "Building in the place"). Its plan and dimensions come from the real forms: where
+  the study's simplified massing differs from `seoul-towers`' forms, the forms win, and the facade system is laid on
+  them at the study's proportions (bays, tiers in floors, depths, element sizes). Every such difference goes in the plan.
+- **Moved from b5** (`docs/builders/b5-rust-seoul.md` "The Luau side of the switch"): the Folders and Models package
+  and the deploy tooling (the deploy driver and the generated expected diff). The towers are the first Rust deploy.
+- **Crates:** b6 owns the new `tools/rs/seoul-facades`. It builds on b5's crates (`geom`, `poly`, `planar`, `spatial`,
+  `graph`, `checks`, `luaupage`, `kit`, `keepout`, `datum`, `seoul-core`, `seoul-towers`, `seoul-towerkit`) and b4's
+  (`common`, `cache`). Message the owner first before changing either's crate.
+- **Not b6's:** the Python towers generators stay b2's until the Towers switch. Python Roof, Production, Stadium,
+  Below and Site keep their owners.
+
+## Fixed calls (the director)
+
+1. **The interim interface:** b6 replaces only the Towers section's pages, the built tower parts. The Python
+   towers code stays the data source that the Python Roof, Production and Stadium read (forms, rig envelopes, shoes,
+   housed ranges) until those sections switch. The plan lists every Towers page and every reader of one, and keeps
+   each reader's inputs unchanged or lists the difference.
+2. **Construction architecture** (`docs/ops/rules.md`): keep-outs come first:
+   - the stadium's outer envelope, with the blocking check `towers.clear-stadium-envelope`;
+   - the roof and its seats;
+   - the rig envelopes at 79.058;
+   - MOONLIGHT's junction and its covered roof (item 12);
+   - the cores and the lifts.
+   Elements are fingerprinted per tower, block, face and tier, built with the cache and checked locally. Only visible
+   FAILs block, and there are no fix-up loops.
+3. **Structure:** `DalbitSeoul` and its sections are Folders, and each element is its own Model. Every part is locked
+   except the lights and the planting (the hover-lag fix).
+4. **Materials:** the colours are ORIGINAL, from today's frozen `Kit.Palette` and `Kit.Finish`. The plan maps every study
+   material to a Kit entry. A study material with no Kit entry is listed for the user; there is no new Palette entry
+   without the user's word.
+5. **Carry towerfix2:** carry the Python changes it lands (brief 60's director's calls, its section "NEEDLE through the
+   stadium roof", and the lock flags). b2 sends the shas when it lands.
+6. **Part count:** the plan gives the parts per tower against today's Towers section (MOONLIGHT is at 404,612 parts).
+   The director brings the count to the user before the build.
+
+## Order
+
+1. Read: `docs/HANDOFF.md`, `docs/BUILDER.md`, `docs/ops/rules.md` ("Tooling is Rust", "Construction architecture",
+   "Building in the place", "Code quality"), briefs 60 and 64, the spec file, `tools/rs/README.md`,
+   `docs/detail-notes/62/rust-roof.md` (its package table is the model for yours) and `seoul-towers` on b5's branch
+   `b5r-62-seoul` (landing soon).
+2. Write the plan `docs/detail-notes/64/rust-facades.md`. It covers:
+   - packages with signatures, dependencies and tests, as in rust-roof.md;
+   - the page interface (call 1);
+   - the material map (call 4);
+   - the part counts (call 6);
+   - the study-to-form differences.
+   Send it to the director, and dispatch no implementer before the director's review.
+3. Packages in parallel from a landed skeleton (`docs/BUILDER.md`).
+4. A Play look in a test place built from the Rust pages, which the director arranges. Then the expected diff, the
+   hold and one MOONLIGHT turn by a `moonlight-writer`.
+
+## Live state
+
+- Starting: step 1.
