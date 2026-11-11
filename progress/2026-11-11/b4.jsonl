@@ -45,3 +45,4 @@
 {"id":"b4:45","writer":"b4","seq":45,"t":"2026-11-11T23:11:13.982Z","task":"b4:suites-switch","kind":"step","stage":"rebase","n":1,"total":6}
 {"id":"b4:46","writer":"b4","seq":46,"t":"2026-11-11T23:11:44.462Z","task":"b4:suites-switch","kind":"step","stage":"callsites","n":2,"total":6}
 {"id":"b4:47","writer":"b4","seq":47,"t":"2026-11-11T23:14:26.404Z","task":"b4:kit-narrowing2","kind":"step","stage":"rebase","n":2,"total":5}
+{"id":"b4:48","writer":"b4","seq":48,"t":"2026-11-11T23:15:24.718Z","task":"b4:kit-narrowing2","kind":"step","stage":"replay","n":3,"total":5}
