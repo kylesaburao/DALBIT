@@ -27,7 +27,7 @@ API (seoul_roof's module contract)
                      dims.FIXTURE_CLEAR, a Roof row at a seat at least dims.BEAM_GAP from any; the primary hangers
                      and their saddles (the spine-hanger contacts) may touch; the radial trusses (the spines replace them) and answer
                      137's dropped beams (dims.DROPPED_RIG) are left out (INFO);
-                   and every Roof row over a terrace (the hull of its ends, the Towers section's Terraces row) at least
+                   and every Roof row over a terrace (its ledge outline, the Towers section's Terraces row) at least
                      dims.TERRACE_HEADROOM over its floor (the row's z)
       fins       no deck, skin, lattice, curb or edge row (FIN_OWNERS) inside a kit tower's fin
                  (seoul_roof_fin_holes.KitFins' stone, at dims.TOWER_SAMPLES heights through the row's z range) by
@@ -421,7 +421,7 @@ def clearance_lines(roof_solids: Sequence[Solid], peers: Sequence[Solid], v: Val
 
 class Terrace(NamedTuple):
     key: str
-    region: list[geom.Point2]   # the hull of its terrace's end points (its Terraces row, seoul_roof_fit.terrace_of)
+    region: list[geom.Point2]   # its ledge's outline (its Terraces row, seoul_roof_fit.terrace_outline_of)
     floor: float                # the terrace's floor z
 
 
@@ -440,7 +440,7 @@ def terrace_lines(roof_solids: Sequence[Solid], terraces: Sequence[Terrace], hea
         x1, y1 = max(p[0] for p in t.region), max(p[1] for p in t.region)
         least, worst, over = math.inf, "", 0
         for s in roof_solids:
-            if _plan_box_apart(s.box, x0, y0, x1, y1) or sc.polygon_distance(_plan_hull(s), t.region) > 0.0:
+            if _plan_box_apart(s.box, x0, y0, x1, y1) or plan_gap(_plan_hull(s), t.region) > 0.0:
                 continue
             over += 1
             if s.box[2] - t.floor < least:
@@ -948,9 +948,9 @@ def peer_solids(tables: dict[str, Any], owner: str, tag_of: Callable[[str, str],
 def _terraces(tables: dict[str, Any], ins: Any) -> list[Terrace]:
     out = []
     for t in ins.towers:
-        terrace = fit.terrace_of(tables, t.key)
+        terrace = fit.terrace_outline_of(tables, t.key)
         if terrace is not None:
-            out.append(Terrace(t.key, sc.hull(terrace[0]), terrace[1]))
+            out.append(Terrace(t.key, terrace[0], terrace[1]))
     return out
 
 
