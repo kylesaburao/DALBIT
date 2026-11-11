@@ -31,6 +31,9 @@ holds NEEDLE, the roof and the Stadium.
   checks, the gate, the folder check, **a message to the director with the sha before the merge**, the merge, then the
   director runs the Source-size check on MOONLIGHT (PreparedNumerics delete+add) before b2's release request; one
   moonlight-writer for every section, one fresh Sonnet Play in MOONLIGHT.
+- No code-quality gate on the train's merge (the user, 2026-11-11; brief 60 Corrections): b2 lands it with a plain
+  fast-forward push after the plan checks and the suites; the gate runs in the second pass (fixes in code, never an upward
+  rebaseline). Until then the director lands gameplay's branches if main's gate fails on the train's files only.
 - Director's calls this session are in brief 60 "The director's calls" (housed columns, slot check, beam end, G,
   corner smoothing). The user kept brief 60 on "plan checks must pass" (visible-only blocking starts after it).
 - Gameplay's hall MusicDj change (g2-musicdj fa4df13fb, brief 61 items 95 and 97) needs no regeneration: no constructor
