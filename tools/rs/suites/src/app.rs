@@ -13,6 +13,7 @@ use common::machine_lock::{
 
 use whichsuites::hold::{self, HOLD_EXIT, HOLD_FILE_ENV, HoldError};
 
+use crate::checkin::RunCheckIn;
 use crate::cli::{self, Args, Parsed, USAGE_EXIT};
 use crate::closure;
 use crate::consts::{FAIL_EXIT, LIST_LINE};
@@ -128,7 +129,7 @@ fn run(args: &Args) -> Result<i32, Error> {
         return Ok(HOLD_EXIT);
     }
     let suites: Vec<Suite> = selected.into_iter().cloned().collect();
-    let timing = Arc::new(timing_for(args, suites.len()));
+    let timing = Arc::new(timing_for(args, &root, suites.len()));
     let procs = Arc::new(Processes::new());
     let printer = Arc::new(Printer::new(suites.len()));
     let on_stop = Arc::clone(&timing);
@@ -172,19 +173,26 @@ fn run(args: &Args) -> Result<i32, Error> {
     Ok(code)
 }
 
-/// The status and times files beside `--log`'s path; none (with a warning when they can't be written) otherwise.
-fn timing_for(args: &Args, suites: usize) -> Timing {
+/// The status and times files beside `--log`'s path, with the run's check-ins attached; none (with a warning when they
+/// can't be written) otherwise.
+fn timing_for(args: &Args, root: &Path, suites: usize) -> Timing {
     let Some(log) = &args.log else {
         return Timing::none();
     };
-    Timing::beside(log, suites).unwrap_or_else(|error| {
+    let timing = Timing::beside(log, suites).unwrap_or_else(|error| {
         let _ = writeln!(
             io::stderr(),
             "{ERROR_PREFIX}no status or times file beside {}: {error}",
             log.display()
         );
         Timing::none()
-    })
+    });
+    if let Some((started, steps)) = timing.started_and_steps()
+        && let Some(checkin) = RunCheckIn::begin(root, log, started, steps, repo::head(root).ok())
+    {
+        timing.check_in(checkin);
+    }
+    timing
 }
 
 /// The commit checked out and the paths that differ from it, for stored results' commit; `None` with a warning when

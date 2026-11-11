@@ -6,6 +6,12 @@
 //! the leader of a process group of its own, and on a stop the runner ends that group ([`crate::stop::end_group`]),
 //! starts no check that hasn't started, writes the report as far as the log goes, removes the worktree (unless
 //! `--keep`), and ends the log on `DONE exit <SIGNAL_EXIT_BASE + the signal>` and the status on that done field.
+//!
+//! Check-ins (brief 63 item 2, `mcheck::checkin`, with [`Config::checkin`]): once the job's files are made, the job
+//! checks in at each stage it writes to its status file: a start (task `mjob:<job id>`, its pid and log), a step per
+//! stage (n of [`STEPS`]) and a done (`pass` on exit 0, else `fail`, with the job's sha when it resolved). The check
+//! runs with the task in `MCHECK_TASK`, so a `run_suites --log` under it steps that task; under a parent task of its
+//! own, mjob writes only `mjob: <stage>` steps of the parent's and passes the parent on. Nothing is printed for them.
 
 mod job;
 
@@ -17,6 +23,8 @@ use common::deadline::{Deadline, SECONDS_PER_HOUR};
 use common::jobs::{self, JobMeta, JobPaths, UNRESOLVED_SHA};
 use common::runlog::{RunLog, wait_command};
 use common::status::{StatusFile, unix_now};
+
+use mcheck::checkin::{CheckIn, Identity, Settings};
 
 use crate::checks::{Check, find};
 use crate::git;
@@ -44,6 +52,12 @@ pub const STEP_FAILED_EXIT: i32 = 125;
 /// Added to the signal number of a check killed by a signal, or of a signal that stopped the job, as the shell
 /// reports it.
 pub const SIGNAL_EXIT_BASE: i32 = 128;
+/// The writer and the start's owner of a job's check-ins when `MCHECK_WRITER` isn't set.
+pub const CHECKIN_WRITER: &str = "mjob";
+/// The label on a job's steps under a parent task.
+pub const CHECKIN_LABEL: &str = "mjob";
+/// A job's own task id's kind: `mjob:<job id>`.
+pub const CHECKIN_TASK_KIND: &str = "mjob";
 /// The most job ids tried when jobs start in the same second on the same sha and check (`<id>-2`, `<id>-3`, ...).
 pub const ID_ATTEMPTS: usize = 100;
 
@@ -85,6 +99,8 @@ pub struct Config<'a> {
     pub keep: bool,
     /// The job's stop: `mjob` traps SIGTERM and SIGINT into it ([`Stop::trap`]).
     pub stop: Stop,
+    /// The check-ins' settings (`Settings::from_process` on the machine); `None` checks in nothing.
+    pub checkin: Option<Settings>,
 }
 
 /// One `mjob run`.
@@ -172,9 +188,32 @@ pub fn run(config: &Config<'_>, request: &Request, out: &mut dyn Write) -> Resul
     if let Err(error) = std::fs::write(&paths.meta, meta.to_string()).and_then(|()| print_start(out, &id, &paths)) {
         return Err(abandon(log, Some(status), error));
     }
-    let job = Job::new(config, check, request, meta, paths.clone(), log, status);
+    let checkin = begin_checkin(config, &meta, &paths);
+    let job = Job::new(config, check, request, meta, paths.clone(), log, status).with_checkin(checkin);
     let exit = job.run(resolved)?;
     Ok(Outcome { id, paths, exit })
+}
+
+/// The job's check-ins, when the config asks for them and they start.
+fn begin_checkin(config: &Config<'_>, meta: &JobMeta, paths: &JobPaths) -> Option<CheckIn> {
+    let settings = config.checkin.clone()?;
+    let task = format!("{CHECKIN_TASK_KIND}:{}", meta.id);
+    let short = meta.sha.get(..jobs::SHORT_SHA_LEN).unwrap_or(&meta.sha);
+    let mut title = format!("{CHECKIN_LABEL} {}", meta.check);
+    for arg in &meta.args {
+        title.push(' ');
+        title.push_str(arg);
+    }
+    title.push_str(&format!(" at {short}"));
+    let identity = Identity {
+        default_writer: CHECKIN_WRITER,
+        label: CHECKIN_LABEL,
+        task: &task,
+        title: &title,
+        log: Some(&paths.log),
+        cwd: &config.cwd,
+    };
+    CheckIn::begin(settings, &identity)
 }
 
 /// Makes the job's folder under `root` and returns its id and path: `<base>`, or `<base>-<n>` when a job of the same

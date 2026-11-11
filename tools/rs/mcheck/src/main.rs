@@ -9,10 +9,11 @@ use std::process;
 use std::time::Instant;
 
 use mcheck::call::{self, Env};
+use mcheck::checkin::{self, Delivery};
 use mcheck::cli::{self, Caller, Command, USAGE};
 use mcheck::error::{McheckError, WRITTEN_EXIT};
 use mcheck::flush::{self, FlushPaths, Mode, due};
-use mcheck::notify::{self, NOTIFY_BUDGET_ENV, NOTIFY_TRACE_ENV, NOTIFY_TRACE_PREFIX, SERVER_ADDR_ENV};
+use mcheck::notify::{NOTIFY_TRACE_ENV, NOTIFY_TRACE_PREFIX};
 
 /// Starts mcheck's own messages on stderr.
 const ERROR_PREFIX: &str = "mcheck: ";
@@ -38,13 +39,9 @@ fn run(argv: &[String]) -> i32 {
         }
         Ok(Command::Event(request)) => match call::write(request, &caller, &Env::from_process()) {
             Ok(written) => {
-                let addr_override = std::env::var(SERVER_ADDR_ENV).ok();
-                let budget_override = std::env::var(NOTIFY_BUDGET_ENV).ok();
+                let delivery = Delivery::from_process(checkin::own_program());
                 let began = Instant::now();
-                let notified = notify::address(addr_override.as_deref()).and_then(|addr| {
-                    notify::budget(budget_override.as_deref())
-                        .and_then(|budget| notify::notify(addr, &written.line, budget))
-                });
+                let notified = checkin::notify_line(&written, &delivery);
                 if std::env::var_os(NOTIFY_TRACE_ENV).is_some() {
                     let _ = writeln!(
                         io::stderr().lock(),
@@ -52,10 +49,8 @@ fn run(argv: &[String]) -> i32 {
                         began.elapsed().as_micros()
                     );
                 }
-                if notified.is_err()
-                    && let Ok(paths) = FlushPaths::from_env(&written.root)
-                {
-                    due::spawn_self_flush(&paths);
+                if notified.is_err() {
+                    checkin::self_flush(&written, &delivery);
                 }
                 WRITTEN_EXIT
             }

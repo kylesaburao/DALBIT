@@ -71,6 +71,7 @@ fn fake_mjob() {
         checks: TABLE,
         keep: false,
         stop,
+        checkin: None,
     };
     let request = Request {
         reference: "HEAD".to_owned(),

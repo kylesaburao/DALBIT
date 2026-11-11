@@ -5,6 +5,8 @@
 //! (`tools/dash/server.py`) reads.
 //!
 //! - [`call`]: one event call, from the root and the writer to the written line;
+//! - [`checkin`]: the delivery after the journal (notify, then the self-flush), and check-ins from inside another
+//!   tool (run_suites, mjob) with the parent-task scheme;
 //! - [`cli`]: the command line, parsed into a [`cli::Command`];
 //! - [`names`]: what a writer, a task, a text and the other values may hold;
 //! - [`root`]: the shared root (the main checkout) and the caller's branch;
@@ -18,6 +20,7 @@
 //!   self-flush a call starts when the server is down.
 
 pub mod call;
+pub mod checkin;
 pub mod cli;
 pub mod discover;
 pub mod error;

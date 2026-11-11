@@ -7,6 +7,7 @@ publish.workspace = true
 
 [dependencies]
 common = { path = "../common" }
+mcheck = { path = "../mcheck" }
 signal-hook = { workspace = true }
 
 [lints]
