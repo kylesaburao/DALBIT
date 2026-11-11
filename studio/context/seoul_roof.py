@@ -74,7 +74,10 @@ API (seoul_plan's section contract; plan studs, z above the street):
   the roof's band (band_members).
 
 Peers (each read through its owner):
-  the towers' joints (seoul_stadium.joints_at, its lines through `log`), each tower's outline at a height (s4's
+  the towers' joints (seoul_stadium.joints_at, its lines through `log`); a kit tower (seoul_towers_kit.is_kit) as its
+  stone from the kit's face query, face_section(spec, z, cuts=False), and its seat line that stone pushed out by the
+  seat's STONE_SHOE_DEPTH plus COPLANAR_SET (seoul_roof_kit_faces), its exposed members the seat's kit_members (no
+  facets: nothing steps); an iteration 2 tower's outline at a height (s4's
   seoul_towers_roof_seat.face_band(ctx, key, z0, z1)'s FB_OUTLINE_AT, the facade stepped in where it recesses behind an
   exposed rig member (answers 117, 118, 137), with FB_EDGES_AT and the exposed members' FB_MEMBER_FACES, one call per
   tower over roof_band's heights (face_band reads s3's rig_envelopes itself)), the slot and the shoe depth (its
@@ -102,6 +105,7 @@ if HERE not in sys.path:
 import seoul_roof_dims as dims  # noqa: E402
 import seoul_roof_envelopes as envs  # noqa: E402
 import seoul_roof_geom as geom  # noqa: E402
+import seoul_roof_kit_faces as kit_faces  # noqa: E402
 import seoul_roof_pieces as roof_pieces  # noqa: E402
 import seoul_roof_ribs_layout as ribs_layout  # noqa: E402
 import seoul_roof_skin as skin  # noqa: E402
@@ -155,6 +159,8 @@ SEAT_SHOE_MARGIN = "SHOE_MARGIN"   # answer 127's shoe: its lip round the member
 SEAT_BAND, SEAT_OUTLINE_KEY = "face_band", "FB_OUTLINE_AT"
 SEAT_EDGES_KEY, SEAT_MEMBERS_KEY = "FB_EDGES_AT", "FB_MEMBER_FACES"
 SEAT_MEMBER_FIELDS = ("MF_A", "MF_B", "MF_OUT", "MF_Z0", "MF_Z1")   # a member face's fields, in Member's order
+SEAT_KIT_MEMBERS = "kit_members"   # the seat's kit tower members (FB_MEMBER_FACES' records), not housed in stone
+SEAT_STONE_SHOE_DEPTH = "STONE_SHOE_DEPTH"   # the seat's shoe depth on a kit tower's stone (b2's ruling: 0)
 EDGES_MODULE = "seoul_roof_edges"         # the edge beams' end frames (loaded lazily: its checks read this facade)
 
 class Member(NamedTuple):
@@ -170,7 +176,9 @@ class Member(NamedTuple):
 class Tower(NamedTuple):
     """A tower as the roof reads it: s4's key and English name, its joint's bearing (archive degrees), its joint
     record, its outline at a height (plan points, CCW), the outline's facets at a height (face_band's FB_EDGES_AT: they
-    change where the facade steps in at a recess; None when the outline doesn't step) and its exposed rig members."""
+    change where the facade steps in at a recess; None when the outline doesn't step), its exposed rig members and,
+    for a kit tower, its stone at a height (the outline is then its seat line, seoul_roof_kit_faces, the members bear
+    on; None for an iteration 2 tower, whose outline is its facade)."""
     key: str
     name: str
     bearing: float
@@ -178,9 +186,11 @@ class Tower(NamedTuple):
     outline_at: Callable[[float], list[geom.Point2]]
     edges_at: Optional[Callable[[float], list]] = None
     members: tuple[Member, ...] = ()
+    stone_at: Optional[Callable[[float], list[geom.Point2]]] = None
 
 
-OutlineSource = tuple[Callable[[float], list[geom.Point2]], Optional[Callable[[float], list]], tuple[Member, ...]]
+OutlineAt = Callable[[float], list[geom.Point2]]
+OutlineSource = tuple[OutlineAt, Optional[Callable[[float], list]], tuple[Member, ...]]
 
 
 class Truss(NamedTuple):
@@ -241,15 +251,43 @@ def _seat() -> Any:
     return seat
 
 
+def _kit_source(seat: Any, ctx: Any, key: str, band: tuple[float, float]) -> tuple[OutlineSource, OutlineAt]:
+    """A kit tower's seat line, no facets (nothing steps), its exposed members standing in band (the roof seat's
+    kit_members: none its stone houses), and its stone (seoul_roof_kit_faces)."""
+    import seoul_towerkit_face as kitface   # lazily: the face query loads the tower modules, which read this facade
+
+    stone = kit_faces.stone_at(kitface.tower_spec(ctx, key), (ctx.root.x, ctx.root.y))
+    found = getattr(seat, SEAT_KIT_MEMBERS)(ctx, key, band[0], band[1], stone)
+    fields = [getattr(seat, f) for f in SEAT_MEMBER_FIELDS]
+    members = tuple(Member(*(m[f] for f in fields)) for m in found[getattr(seat, SEAT_MEMBERS_KEY)])
+    seat_line = kit_faces.seat_at(stone, kit_faces.standoff(float(getattr(seat, SEAT_STONE_SHOE_DEPTH))))
+    return (seat_line, None, members), stone
+
+
+def _is_kit(key: str) -> bool:
+    import seoul_towers_kit as kit   # lazily: it loads the tower modules
+
+    return kit.is_kit(key)
+
+
 def towers(ctx: Any, band: tuple[float, float], log: Optional[Log] = None) -> list[Tower]:
-    """The towers, each outline_at good for any z in band (roof_band)."""
+    """The towers, each outline_at good for any z in band (roof_band): a kit tower's from the kit's face query
+    (_kit_source), an iteration 2 tower's from the roof seat's face_band."""
     keys = _tower_keys()
     out = []
     for j in stadium.joints_at(ctx, log):
         key = keys[j.name]
-        outline_at, edges_at, members = _face_band(_seat(), ctx, key, band)
-        out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members))
+        if _is_kit(key):
+            (outline_at, edges_at, members), stone = _kit_source(_seat(), ctx, key, band)
+        else:
+            (outline_at, edges_at, members), stone = _face_band(_seat(), ctx, key, band), None
+        out.append(Tower(key, j.name, j.deg, j.record, outline_at, edges_at, members, stone))
     return out
+
+
+def stone_at(tower: Tower) -> Callable[[float], list[geom.Point2]]:
+    """The tower's stone at a height: a kit tower's (seoul_roof_kit_faces.stone_at), else its outline."""
+    return tower.outline_at if tower.stone_at is None else tower.stone_at
 
 
 def slot_w() -> float:
