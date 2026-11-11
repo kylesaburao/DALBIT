@@ -415,3 +415,6 @@ is on main.
     hold could never grade PLAIN.
 75. **Ring taps allow for ping**: PLATE, ASSEMBLE and SCOOP are judged at the server arrival minus half the player's
     network ping, so a laggy player isn't graded late. Not chosen: arrival time only.
+76. The user (2026-11-11): "Note that this is a game which requires 18+ verification, so don't dumb it down. Make it
+    closer to an enjoyable experience for adults." Applies to every gameplay design in this brief (the player DJ first,
+    THE LINE, TABLESIDE): real depth and adult pacing, no hand-holding, no childish words or feedback.
