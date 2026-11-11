@@ -2,10 +2,10 @@
 """하늘문 SKY GATE (studio/context/seoul_tower_skygate.py) on the plan core's real ctx: the form's sections (one block at
 500, two legs at 2,000, the lintel at 2,600), the opening's width and its axis on the drum's centre measured from the
 legs' facing edges, the legs' outer faces flush with the slab's, the placement on the slid pad with the collar meeting
-the drum's joint line, the bands on the banded block tops (the legs' at the lintel's foot), the street door, the seal's
-face on the arrival side and its cut, the tower module contract (seoul_towers_kit: 4-field Cuts, callable Proud
-outlines, RUN_COUNTS against add's lines), every finish add() writes a values role, the pilaster round rig column 004
-and the terrace's door. Run from the repo root:
+the drum's joint line, the bands on the banded block tops and the lintel's foot (none on the legs), the street door
+and the cuts' kinds, the seal's face on the arrival side and its cut, the tower module contract (seoul_towers_kit:
+Cuts, callable Proud outlines, RUN_COUNTS against add's lines, base_spec), every finish add() writes a values role, the
+pilaster round rig column 004 and its proud stone, and the terrace's door and its open cut. Run from the repo root:
     python3 studio/context/tests/seoul_tower_skygate_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 """
@@ -155,15 +155,23 @@ def test_placement(ctx, ts):
 
 
 def test_bands(ts):
-    """Catches a band off a banded block top, the legs without their band at the lintel's foot (or one band round
-    both), or a leg's skin running into its band."""
-    tops = sorted({ts.form.blocks[i].z1 for i in SG.BANDED})
-    check(list(ts.bands) == tops, "a band on each banded block's top %s" % [round(z, 3) for z in ts.bands])
-    legs = [ts.form.blocks[i].top for i in SG.LEGS]
-    check(SG.LINTEL_FOOT in ts.bands and SG.rings(ts.form, SG.LINTEL_FOOT) == legs,
-          "a band round each leg at the lintel's foot %.0f" % SG.LINTEL_FOOT)
-    ends = [z1 for i, _, z1 in SG.skin_spans(ts) if i in SG.LEGS]
-    check(ends == [SG.LINTEL_FOOT - V.BAND_H] * len(SG.LEGS), "the legs' skins run to their band's underside %s" % ends)
+    """Catches a band off a banded block top, a band on the legs (their inner faces are the opening's sides), the
+    lintel's foot band missing or round another shape, a skin running into a band, or brackets on the opening's
+    sides."""
+    lintel = ts.form.blocks[SG.BLOCK_LINTEL]
+    foot = SG.LINTEL_FOOT + V.BAND_H
+    tops = sorted({ts.form.blocks[i].z1 for i in SG.BANDED} | {foot})
+    check(list(ts.bands) == tops, "a band on each banded block's top and the lintel's foot %s"
+          % [round(z, 3) for z in ts.bands])
+    check(SG.rings(ts.form, foot) == [lintel.bottom] and SG.rings(ts.form, SG.LINTEL_FOOT) == [],
+          "one band round the lintel's foot outline, its top at %.0f, none round the legs" % foot)
+    spans = {i: (z0, z1) for i, z0, z1 in SG.skin_spans(ts)}
+    ends = [spans[i][1] for i in SG.LEGS]
+    check(ends == [SG.LINTEL_FOOT] * len(SG.LEGS), "the legs' skins run to the lintel's foot %s" % ends)
+    start = spans[SG.BLOCK_LINTEL][0]
+    check(start == foot, "the lintel's skin starts on its foot band (%.2f)" % start)
+    sides = [sum(1 for f in ts.form.faces(i) if SG.opening_side(ts.form, i, f)) for i in SG.LEGS]
+    check(sides == [1] * len(SG.LEGS), "one opening side per leg, no brackets on it %s" % sides)
 
 
 def test_door(ctx, ts):
@@ -188,6 +196,20 @@ def test_door(ctx, ts):
     check(door.z0 == ts.collar[0] and door.z1 == head,
           "the door runs from the street to the collar's head (%.2f to %.2f)" % (door.z0, door.z1))
     check(door in ts.cuts, "the door is one of the spec's cuts")
+    check(door.kind == V.CUT_OPEN, "the door is an open cut")
+
+
+def test_kinds(ctx, ts):
+    """Catches the seal's or the pilaster's cut left open (the skin would build nothing there), or the joint
+    opening's shaft edge as stone."""
+    fm = ts.form
+    stone = [SG.seal_cut(SG.seal_face(ctx, fm)), SG.pilaster_cut(SG.pilaster(ctx, fm).plan)]
+    check(all(c in ts.cuts and c.kind == V.CUT_STONE for c in stone), "the seal's and the pilaster's cuts are stone")
+    quad = SG.site(ctx).joint
+    joint = [c for c in ts.cuts if (c.a, c.b) == (quad.shaft_a, quad.shaft_b)]
+    check(len(joint) == 1 and joint[0].kind == V.CUT_OPEN, "the joint opening's shaft edge is an open cut")
+    base = SG.base_spec(ctx)
+    check(base.cuts == ts.cuts, "base_spec carries the spec's own cuts (SKY GATE takes no exported ones)")
 
 
 def test_seal(ctx, ts):
@@ -249,14 +271,27 @@ def test_pilaster(ctx, ts):
           "the pilaster runs from the collar's top %.2f to the column's top + PILASTER_COVER %.2f" % (p.z0, p.z1))
     cut = SG.pilaster_cut(p.plan)
     check(cut in ts.cuts and cut.z1 == p.plan.top, "the pilaster's cut, to its cap's top, is in the spec's cuts")
+    fins = [q for q in ts.proud if q.kind == V.EDGE_FIN]
+    check(len(fins) == 1 and (fins[0].z0, fins[0].z1) == (p.z0, p.plan.top)
+          and fins[0].outlines(p.z0) == [tuple(p.plan.outline)],
+          "the pilaster is one EDGE_FIN proud solid, its plan's outline from %.2f to its cap's top" % p.z0)
 
 
 def test_terrace(ctx, ts):
-    """Catches a terrace door off block 0's face at the collar's top."""
+    """Catches a terrace door off block 0's face at the collar's top, or its cut missing, stone, narrower than the
+    door or not from the collar's top."""
     site = SG.terrace_site(ctx)
     face = ts.form.outlines_at(ts.collar[1])[0]
-    worst = min(_on_line(site.doors[0].at, *e) for e in _edges(face))
+    door = site.doors[0]
+    worst = min(_on_line(door.at, *e) for e in _edges(face))
     check(len(site.doors) == 1 and worst <= ON_LINE, "the terrace's door stands on block 0's face (%.2e)" % worst)
+    cut = SG.site(ctx).terrace
+    on = max(min(_on_line(p, *e) for e in _edges(face)) for p in (cut.a, cut.b))
+    check(cut in ts.cuts and cut.kind == V.CUT_OPEN and on <= ON_LINE,
+          "the terrace door's open cut is in the spec's cuts, on block 0's face (%.2e)" % on)
+    check(math.dist(cut.a, cut.b) > door.width and cut.z0 == ts.collar[1] and cut.z1 > cut.z0,
+          "the cut spans the door (%.2f over %.2f) from the collar's top %.2f" % (math.dist(cut.a, cut.b), door.width,
+                                                                                cut.z0))
 
 
 def main():
@@ -269,6 +304,7 @@ def main():
     test_placement(ctx, ts)
     test_bands(ts)
     test_door(ctx, ts)
+    test_kinds(ctx, ts)
     test_seal(ctx, ts)
     test_contract(ctx, ts)
     test_add(ctx)
