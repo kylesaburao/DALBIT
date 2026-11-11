@@ -1,28 +1,31 @@
---!strict
--- The MOON panel's ALBUM tab (README section 30; brief 36 panel 08): the star roster's cards in a grid AlbumColumns
--- across, centred (MoonRules.album, MoonRules.grid), a group's members as a set under its name and SetFormat (the set
--- Secondary, MoonStatsRows.heading); each card as MoonAlbumFace draws it: a collected card is its living photocard
--- (ReplicatedStorage.DalbitCeleb.LivingCard: the star's card design with the 3D person on its front, turning as the
--- cursor crosses it; the user's answers 7 and 15) inside the card's ring and padding, face up at rest, flipped by a tap
--- to its painted back under the full ring, the person moving only on the hovered or tapped card
--- (MoonAlbumFace.living); a missing one its faint ring round the Missing glyph; under the grid HOLD alone and full
--- width, for the tapped card (lit while the character holds it: its HeldKind and HeldItem attributes, Kit.Profile.Held,
--- MoonRules.heldCard), a tap on it putting the card away, dimmed with no collected card tapped; NOTHING YET with no
--- cards.
+-- The MOON panel's ALBUM tab (README section 30; brief 36 panel 08; brief 61 S6, the Album and PhoneAlbum boards): the
+-- star roster's cards AlbumColumns across (MoonRules.album, MoonRules.grid), a section's heading over its cards (the
+-- solo stars under STARS, a group under its name, each with its SetFormat count; MoonAlbumFace.headings); each card as
+-- MoonAlbumFace draws it: a collected card is its living photocard (ReplicatedStorage.DalbitCeleb.LivingCard: the
+-- star's card design with the 3D person on its front, the user's answers 7 and 15) inside the card's ring and
+-- padding, still until the cursor crosses it (where the budget allows), a missing one its faint ring round the Missing
+-- glyph. A tap on a collected card selects it. A wide panel (draw.mode Wide) puts the pane (MoonAlbumPane) in the lane
+-- at the grid's right: the selected card, else the first collected, large, with its name, group and role (Kit.Celeb.Stars
+-- `role`, item 110), COLLECTED and its day, FLIP (turns the pane's card to its back and again to its front) and HOLD
+-- (lit while the character holds the card: its HeldKind and HeldItem attributes, Kit.Profile.Held, MoonRules.heldCard; a
+-- tap on it puts the card away). A phone shows the grid alone, and a tap opens the large card with the same details and
+-- BACK. NOTHING YET with no cards. The tab is pane-sized (the "Pane" sizing MoonHud registers it with): the panel's
+-- width and the content's height.
 --   MoonAlbumTab.new(look, player) -> Album   once per panel (MoonHud), for player's living cards
 --   album.render(b, draw)   tab box b drawn from draw.state (b already cleared by look.clear)
 --   album.hide()            the tab is off screen (the panel closed or another tab shown): every living card still and
---                           out of the box, so no view runs hidden
+--                           out of the box, so no view runs hidden, and a phone's large card closed
 --   album.destroy()         the living cards and their holders gone, the box's beforeClear disconnected (the HUD's GUI
 --                           going)
--- The living cards: one LivingCard for the album's life and one holder Frame per collected star, kept across draws
--- (MoonAlbumFace.kept); each draw puts the holder in that star's new card button and sets its side and live. Before
--- MoonHud clears the box (look.beforeClear) the holders are taken out of it, so they outlive the rows; a star no longer
--- collected has its card and holder destroyed (MoonAlbumFace.dropped). A collected star LivingCard doesn't know (no
--- Kit.Celeb.Stars entry) keeps the drawn words, its name over its group or COLLECTED and its day on its back, warned
--- once per star.
--- HOLD sends the profile server's Hold action (Kit.Profile.Actions; the card's id, or nil to put it away) through draw.send. The footer
--- and the icons are MoonAlbumParts' (the shared components' seam).
+-- The living cards: one LivingCard for the album's life, one holder Frame per collected star in the grid and one for
+-- the pane's card, kept across draws (MoonAlbumFace.kept); each draw puts a holder in its new card and sets its side
+-- and live. The live budget is MoonAlbumFace.live over MoonPreviewRules.cap(draw.mode): the pane's card, and in Wide a
+-- hovered grid card. Before MoonHud clears the box (look.beforeClear) the holders are taken out of it, so they outlive
+-- the rows; a star no longer collected has its card and holder destroyed (MoonAlbumFace.dropped). A collected star
+-- LivingCard doesn't know (no Kit.Celeb.Stars entry) keeps the drawn words, its name over its group or COLLECTED and its
+-- day on its back, warned once per star. A draw with no draw.mode is laid out as Compact (the narrow panel).
+-- HOLD sends the profile server's Hold action (Kit.Profile.Actions; the card's id, or nil to put it away) through draw.send.
+-- The buttons and the icons are MoonAlbumParts' (the shared components' seam).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonAlbumTab. Mirror of studio/player/client/MoonAlbumTab.luau in
 -- the project folder.
 local Players = game:GetService("Players")
@@ -31,33 +34,41 @@ local CelebNames = require("../DalbitCeleb/CelebNames")
 local Kit = require("../DalbitShared/Kit")
 local LivingCard = require("../DalbitCeleb/LivingCard")
 
+local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MoonAlbumFace = require("./MoonAlbumFace")
+local MoonAlbumPane = require("./MoonAlbumPane")
 local MoonAlbumParts = require("./MoonAlbumParts")
 local MoonHudState = require("./MoonHudState")
+local MoonLayout = require("./MoonLayout")
 local MoonLook = require("./MoonLook")
+local MoonPreviewRules = require("./MoonPreviewRules")
 local MoonRules = require("./MoonRules")
-local MoonStatsRows = require("./MoonStatsRows")
+local MoonType = require("./MoonType")
 
 type Draw = MoonLook.Draw
 type Look = MoonLook.Look
 type Parts = MoonAlbumParts.Parts
 type Alive = MoonAlbumFace.Living
-type Held = { holder: Frame, handle: LivingCard.Handle }
+type Held = { holder: Frame, handle: LivingCard.Handle, hover: boolean }
 export type Album = {
 	render: (b: Frame, draw: Draw) -> (),
 	hide: () -> (),
 	destroy: () -> (),
 }
--- the album's living cards across draws: one holder and handle per collected star
+-- the album's living cards across draws: one holder and handle per collected star, and the pane's
 type Cards = {
-	place: (card: TextButton, starId: string, alive: Alive) -> (),
+	place: (card: GuiObject, starId: string, alive: Alive, hover: boolean) -> (),
+	pane: (slot: GuiObject, starId: string, alive: Alive) -> (),
+	clearPane: () -> (),
 	keep: (sections: { MoonRules.AlbumSection }) -> (),
 	known: (c: MoonRules.Card) -> boolean,
 	watch: (b: Frame) -> (),
 	hide: () -> (),
 	destroy: () -> (),
 }
+-- what the album remembers between draws: the selected card, and the box it is drawn in
+type Memory = { selected: string? }
 
 local MoonAlbumTab = {}
 
@@ -66,6 +77,9 @@ local ACTIONS = Kit.Profile.Actions -- the profile server's Request actions
 local ICON, ICON_SIZE = MoonAlbumParts.Icon, MoonAlbumParts.IconSize
 local ROLE, SIZE = HudText.Role, HudText.Size
 local SIDE = CelebNames.Face -- LivingCard's sides
+local TIER = MoonType.Tier
+local STATE = HudNames.State
+local MIDDLE = 0.5
 
 -- the card the character holds (MoonRules.heldCard), nil when none
 local function heldCard(V: any): string?
@@ -90,7 +104,7 @@ local function cardLine(look: Look, into: Frame, l: MoonAlbumFace.Line)
 	look.place(t, into)
 end
 
--- a section's grid: cards cardW by cardH, RowGap apart, AlbumColumns across, centred
+-- a section's grid: cards cardW by cardH, RowGap apart, `columns` across, centred
 local function grid(look: Look, sec: Frame, cardW: number, cardH: number, columns: number): Frame
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = 1
@@ -108,7 +122,7 @@ local function grid(look: Look, sec: Frame, cardW: number, cardH: number, column
 end
 
 -- a card's words (the crescent over them on its back), centred in a frame across the card inside its padding
-local function cardWords(look: Look, parts: Parts, card: TextButton, face: MoonAlbumFace.Face)
+local function cardWords(look: Look, parts: Parts, card: GuiObject, face: MoonAlbumFace.Face)
 	local words = Instance.new("Frame")
 	words.BackgroundTransparency = 1
 	words.Size = UDim2.fromScale(1, 1)
@@ -140,10 +154,14 @@ local function sideOf(alive: Alive): CelebNames.Side
 	return if alive.back then SIDE.Back else SIDE.Front
 end
 
+-- the pane's living card: its star, holder and handle
+type PaneHeld = { starId: string, holder: Frame, handle: LivingCard.Handle }
+
 -- the album's living cards for player: one LivingCard, a holder per collected star kept across draws
 local function newCards(look: Look, player: Player): Cards
 	local living = LivingCard.new({ Kit = Kit, player = player })
 	local held: { [string]: Held } = {}
+	local paneHeld: PaneHeld? = nil
 	local warned: { [string]: true } = {}
 	local unwatch: (() -> ())? = nil
 	local cards = {} :: Cards
@@ -153,13 +171,33 @@ local function newCards(look: Look, player: Player): Cards
 			h.handle.setLive(false)
 			h.holder.Parent = nil
 		end
+		if paneHeld ~= nil then
+			paneHeld.handle.setLive(false)
+			paneHeld.holder.Parent = nil
+		end
 	end
-	function cards.place(card: TextButton, starId: string, alive: Alive)
+	local function dropPane()
+		if paneHeld ~= nil then
+			paneHeld.handle.destroy()
+			paneHeld.holder:Destroy()
+			paneHeld = nil
+		end
+	end
+	function cards.place(card: GuiObject, starId: string, alive: Alive, hover: boolean)
 		local h = held[starId]
+		if h ~= nil and h.hover ~= hover then
+			h.handle.destroy()
+			h.holder:Destroy()
+			h = nil
+		end
 		if h == nil then
 			local holder = newHolder()
 			holder.Parent = card -- in the card first, so the paint reads its size
-			h = { holder = holder, handle = living.mount(holder, starId, { side = sideOf(alive), hover = true }) }
+			h = {
+				holder = holder,
+				handle = living.mount(holder, starId, { side = sideOf(alive), hover = hover }),
+				hover = hover,
+			}
 			held[starId] = h
 		else
 			h.holder.Parent = card
@@ -167,11 +205,33 @@ local function newCards(look: Look, player: Player): Cards
 		end
 		h.handle.setLive(alive.live)
 	end
+	function cards.pane(slot: GuiObject, starId: string, alive: Alive)
+		local p = paneHeld
+		if p ~= nil and p.starId ~= starId then
+			dropPane()
+			p = nil
+		end
+		if p == nil then
+			local holder = newHolder()
+			holder.Parent = slot
+			p = { starId = starId, holder = holder, handle = living.mount(holder, starId, { side = sideOf(alive) }) }
+			paneHeld = p
+		else
+			p.holder.Parent = slot
+			p.handle.setSide(sideOf(alive))
+		end
+		(p :: PaneHeld).handle.setLive(alive.live)
+	end
+	cards.clearPane = dropPane
 	function cards.keep(sections: { MoonRules.AlbumSection })
-		for _, id in MoonAlbumFace.dropped(held, MoonAlbumFace.kept(sections, Kit.Celeb.Stars)) do
+		local kept = MoonAlbumFace.kept(sections, Kit.Celeb.Stars)
+		for _, id in MoonAlbumFace.dropped(held, kept) do
 			held[id].handle.destroy()
 			held[id].holder:Destroy()
 			held[id] = nil
+		end
+		if paneHeld ~= nil and kept[paneHeld.starId] == nil then
+			dropPane()
 		end
 	end
 	function cards.known(c: MoonRules.Card): boolean
@@ -199,22 +259,65 @@ local function newCards(look: Look, player: Player): Cards
 			h.holder:Destroy()
 		end
 		table.clear(held)
+		if paneHeld ~= nil then
+			paneHeld.holder:Destroy()
+			paneHeld = nil
+		end
 	end
 	return cards
 end
 
--- one card in the grid as MoonAlbumFace draws it, a tap flipping a collected one
-local function cardButton(b: Frame, into: Frame, c: MoonRules.Card, parts: Parts, draw: Draw, cards: Cards)
-	local look, state, D = draw.look, draw.state, draw.D
-	local flipped = state.flipped[c.id] == true
-	local face = MoonAlbumFace.face(c, flipped, draw.V)
-	local alive = MoonAlbumFace.living(c, flipped, state.pickedCard, cards.known(c))
+-- a section's heading: its words (Title) with its set (Tag) at the right
+local function headingRow(look: Look, sec: Frame, h: MoonAlbumFace.Heading)
+	local f = look.row(sec, look.labelH)
+	local words = look.text(f, TIER.Title, h.words)
+	words.AnchorPoint, words.Position = Vector2.new(0, MIDDLE), UDim2.fromScale(0, MIDDLE)
+	local set = look.text(f, TIER.Tag, h.set)
+	set.AnchorPoint, set.Position = Vector2.new(1, MIDDLE), UDim2.fromScale(1, MIDDLE)
+end
+
+-- a clear frame across its parent, as tall as its children, listing them down (or across, `across`) `gap` apart; the
+-- children centred across it when `centred`
+local function stack(look: Look, parent: Instance, gap: number, across: boolean, centred: boolean): Frame
+	local f = Instance.new("Frame")
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.Size = UDim2.fromScale(1, 0)
+	f.AutomaticSize = Enum.AutomaticSize.Y
+	local list = look.list(f, gap, across)
+	list.VerticalAlignment = Enum.VerticalAlignment.Top
+	if centred then
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	end
+	look.place(f, parent)
+	return f
+end
+
+-- what a draw's grid cards need: whether they mount hover-capable, whether the panel is wide, the shown card
+type Grid = { hover: boolean, wide: boolean, shown: string? }
+type Context = { draw: Draw, parts: Parts, cards: Cards, memory: Memory, grid: Grid }
+
+-- one card in the grid as MoonAlbumFace draws it, a tap on a collected one selecting it
+local function cardButton(
+	b: Frame,
+	into: Frame,
+	c: MoonRules.Card,
+	parts: Parts,
+	draw: Draw,
+	cards: Cards,
+	g: Grid,
+	memory: Memory
+)
+	local look, D, V = draw.look, draw.D, draw.V
+	local face = MoonAlbumFace.face(c, false, V)
+	local alive = MoonAlbumFace.gridLiving(c, cards.known(c))
 	local card = HudText.new("TextButton", nil, { text = "" }) :: TextButton
 	card.BackgroundColor3 = D.Button
 	card.BackgroundTransparency = if face.glass then D.ButtonTransparency else 1 -- a missing card: its ring alone
 	card.BorderSizePixel = 0
 	look.corner(card, look.cardCorner)
-	parts.ring(card, face.state)
+	local ringState = if g.shown == c.id then STATE.Lit else face.state
+	local ring = parts.ring(card, ringState)
 	look.padAll(card, look.rowGap)
 	if alive == nil then
 		cardWords(look, parts, card, face)
@@ -226,31 +329,121 @@ local function cardButton(b: Frame, into: Frame, c: MoonRules.Card, parts: Parts
 	end
 	look.place(card, into)
 	if alive ~= nil then
-		cards.place(card, c.id, alive) -- once the card is in the grid, so the paint reads its size
+		cards.place(card, c.id, alive, g.hover) -- once the card is in the grid, so the paint reads its size
+	end
+	if g.wide and c.collected and ringState ~= STATE.Lit then
+		local rest = ring.Transparency
+		look.connect(
+			b,
+			card.MouseEnter:Connect(function()
+				ring.Transparency = V.CardHoverRingTransparency
+			end)
+		)
+		look.connect(
+			b,
+			card.MouseLeave:Connect(function()
+				ring.Transparency = rest
+			end)
+		)
 	end
 	look.connect(
 		b,
 		card.Activated:Connect(function()
 			if c.collected then
-				MoonHudState.flipCard(state, c.id)
+				memory.selected = c.id
 				draw.render()
 			end
 		end)
 	)
 end
 
--- HOLD under the grid, full width: lit while the tapped card is in hand, a tap puts it away; Unavailable with none
--- tapped (the footer takes no taps then)
-local function holdRow(b: Frame, parts: Parts, picked: MoonRules.Card?, draw: Draw)
-	parts.footer(b, draw.V.Hold, MoonAlbumFace.hold(picked), function()
-		if picked ~= nil then
-			draw.send(ACTIONS.Hold, if picked.held then nil else picked.id)
+-- the grid: each section's heading over its cards, in `lane` (a frame `laneW` px wide)
+local function drawGrid(b: Frame, lane: Frame, laneW: number, album: { MoonRules.AlbumSection }, ctx: Context)
+	local draw, parts, g = ctx.draw, ctx.parts, ctx.grid
+	local look, V = draw.look, draw.V
+	local cardW, cardH = MoonRules.grid(laneW, V) -- centred, any slack split either side
+	for i, heading in MoonAlbumFace.headings(album, V) do
+		if i > 1 then
+			look.row(lane, look.rowGap) -- the gap between two sections
 		end
-	end)
+		headingRow(look, lane, heading)
+		local into = grid(look, lane, cardW, cardH, V.AlbumColumns)
+		for _, c in album[i].cards do
+			cardButton(b, into, c, parts, draw, ctx.cards, g, ctx.memory)
+		end
+	end
+end
+
+-- the shown card in its frame (the living card, or its words), details under or beside it
+local function drawPane(into: Frame, card: MoonRules.Card, ctx: Context, compact: boolean)
+	local draw, parts, cards, memory = ctx.draw, ctx.parts, ctx.cards, ctx.memory
+	local look, state, V = draw.look, draw.state, draw.V
+	local flipped = state.flipped[card.id] == true
+	local frame = MoonAlbumPane.card(draw, parts, into)
+	local alive = MoonAlbumFace.paneLiving(card, flipped, cards.known(card))
+	if alive ~= nil then
+		cards.pane(frame, card.id, alive)
+	else
+		cards.clearPane()
+		cardWords(look, parts, frame, MoonAlbumFace.face(card, flipped, V))
+	end
+	local pane = MoonAlbumFace.pane(card, MoonAlbumFace.role(card.id, Kit.Celeb.Stars), V)
+	local details = MoonAlbumPane.details(draw, parts, into, pane, {
+		flip = function()
+			MoonHudState.flipCard(state, card.id)
+			draw.render()
+		end,
+		hold = function()
+			draw.send(ACTIONS.Hold, if card.held then nil else card.id)
+		end,
+		back = if compact
+			then function()
+				memory.selected = nil
+				draw.render()
+			end
+			else nil,
+	})
+	if compact then
+		local w = MoonAlbumPane.cardSize(V)
+		details.Size = UDim2.new(1, -(w + V.ColumnGap), 0, 0)
+	end
 end
 
 -- the tab drawn into box b from draw.state, the living cards from `cards`
-local function render(b: Frame, draw: Draw, cards: Cards)
+-- the tab's layout in box b: a wide panel's grid lane and pane lane, a phone's large card or its grid alone
+local function layout(
+	b: Frame,
+	album: { MoonRules.AlbumSection },
+	shown: MoonRules.Card?,
+	picked: MoonRules.Card?,
+	ctx: Context
+)
+	local draw, cards = ctx.draw, ctx.cards
+	local look, state, V = draw.look, draw.state, draw.V
+	if ctx.grid.wide then
+		local lanes = MoonAlbumFace.lanes(state.panelW, V)
+		local root = stack(look, b, V.ColumnGap, true, false)
+		local gridLane = stack(look, root, look.rowGap, false, false)
+		gridLane.Size = UDim2.fromOffset(lanes.grid, 0)
+		drawGrid(b, gridLane, lanes.grid, album, ctx)
+		local paneLane = stack(look, root, V.PaneGap, false, true)
+		paneLane.Size = UDim2.fromOffset(lanes.pane, 0)
+		if shown ~= nil then
+			drawPane(paneLane, shown, ctx, false)
+		else
+			cards.clearPane()
+			look.note(paneLane, ROLE.Secondary, V.NothingOwned)
+		end
+	elseif picked ~= nil then
+		drawPane(stack(look, b, V.ColumnGap, true, false), picked, ctx, true)
+	else
+		cards.clearPane()
+		local root = stack(look, b, look.rowGap, false, false)
+		drawGrid(b, root, state.panelW - 2 * look.panelPad - V.ScrollPad - V.ScrollLane, album, ctx)
+	end
+end
+
+local function render(b: Frame, draw: Draw, cards: Cards, memory: Memory)
 	local look, state, V = draw.look, draw.state, draw.V
 	cards.watch(b)
 	local view = state.view
@@ -264,29 +457,33 @@ local function render(b: Frame, draw: Draw, cards: Cards)
 		look.note(b, ROLE.Secondary, V.NothingOwned)
 		return
 	end
-	local parts = MoonAlbumParts.new(look)
-	local cardW, cardH = MoonRules.grid(state.panelW - 2 * look.panelPad, V) -- centred, any slack split either side
-	local nextSection = look.sections(b)
-	for _, s in album do
-		local sec = nextSection()
-		if s.group ~= nil and s.set ~= nil then
-			MoonStatsRows.heading(look, sec, s.group, s.set)
-		end
-		local into = grid(look, sec, cardW, cardH, V.AlbumColumns)
-		for _, c in s.cards do
-			cardButton(b, into, c, parts, draw, cards)
-		end
-	end
-	holdRow(b, parts, MoonAlbumFace.picked(album, state.pickedCard), draw)
+	local mode = if draw.mode ~= nil then draw.mode else MoonLayout.Mode.Compact
+	local wide = mode == MoonLayout.Mode.Wide
+	local budget = MoonAlbumFace.live(MoonPreviewRules.cap(mode, V), true, true)
+	local picked = MoonAlbumFace.picked(album, memory.selected)
+	memory.selected = if picked ~= nil then picked.id else nil
+	local shown = if wide then MoonAlbumFace.shown(album, memory.selected) else picked
+	local ctx: Context = {
+		draw = draw,
+		parts = MoonAlbumParts.new(look),
+		cards = cards,
+		memory = memory,
+		grid = { hover = budget.hover, wide = wide, shown = if shown ~= nil then shown.id else nil },
+	}
+	layout(b, album, shown, picked, ctx)
 end
 
 function MoonAlbumTab.new(look: Look, player: Player): Album
 	local cards = newCards(look, player)
+	local memory: Memory = { selected = nil }
 	return {
 		render = function(b: Frame, draw: Draw)
-			render(b, draw, cards)
+			render(b, draw, cards, memory)
 		end,
-		hide = cards.hide,
+		hide = function()
+			memory.selected = nil
+			cards.hide()
+		end,
 		destroy = cards.destroy,
 	}
 end

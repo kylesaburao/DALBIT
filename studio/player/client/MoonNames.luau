@@ -115,6 +115,9 @@ MoonNames.Module = table.freeze({
 	MoonPaneRules = MODULE.MoonPaneRules,
 	MoonPane = MODULE.MoonPane,
 	MoonShopRules = MODULE.MoonShopRules,
+	MoonContentRules = MODULE.MoonContentRules,
+	MoonContentView = MODULE.MoonContentView,
+	MoonAlbumPane = MODULE.MoonAlbumPane,
 })
 
 return table.freeze(MoonNames)
