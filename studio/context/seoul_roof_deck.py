@@ -37,8 +37,6 @@ What it builds (plan studs, z above the street; every size from seoul_roof_dims,
   side of its top and underside), so its ends lie flush on the roof's edge, a spine's line or the hub; where a face
   crosses the board obliquely the board is a box and the oak wedges filling to the face (the board's region cut at
   its outline's corners into trapezoids, each a box and up to two right-angled wedges in the board's plane).
-- The fins' holes: a part entering a kit tower's fin (NEEDLE's drum-side fin rises through the roof) is left out, so
-  the deck stops COPLANAR_SET off its faces (seoul_roof_fin_holes; its curb, seoul_roof_curb, covers the rim).
 - Misfits: a board still over the share at BOARD_MIN, or over a crease of S (a bend sharper than a BOARD_MIN board
   can follow within the share, Sizes.crease), is kept at that size and listed with its plan point (WARN): S's creases
   along the tower edges are the shell's to smooth, never worked round with smaller boards. Their count and places are
@@ -73,7 +71,7 @@ Files (this module is the facade seoul_roof calls; each part is a sibling module
     seoul_roof_deck_board.py    one board: its frame's coordinates, its region, S's stray under it, its pieces
     seoul_roof_deck_run.py      one run: its cuts, its chords' fit, its splits, its boards with their lifts
     seoul_roof_deck_joints.py   the board joints under the joints gate
-    seoul_roof_deck_lay.py      the layout: the lift rounds and their measure, the fins' holes, the members' rows
+    seoul_roof_deck_lay.py      the layout: the lift rounds and their measure, the members' rows
     seoul_roof_deck_write.py    writing the parts and the printed lines
     seoul_roof_deck_checks.py   the checks
     this file                   build, and the names the deck's importers and its suite read

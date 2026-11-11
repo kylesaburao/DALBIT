@@ -1,13 +1,13 @@
-"""The stadium roof's checks against the towers' outlines and the kit towers' fins (brief 42; b1's section `Roof`;
-the towers and fins lines of seoul_roof_checks' header), pure (Solids and values passed in, no ctx) but for
+"""The stadium roof's checks against the towers' outlines (brief 42; b1's section `Roof`; the towers line of
+seoul_roof_checks' header), pure (Solids and values passed in, no ctx) but for
 _held_outlines, which reads seoul_roof.band_outlines. seoul_roof_checks re-exports this module's API. Plan studs, z
 above the street.
 The suite: python3 studio/context/tests/seoul_roof_checks_test.py
 
 API
-    TowerBand, FinBand: a tower's stepped outlines and its fins' stone, as the lines read them.
+    TowerBand: a tower's stepped outlines, as the lines read them.
     plan_gap(hull, outline) -> float: how far a convex footprint stays outside an outline.
-    tower_lines(roof_solids, bands, slot, tol) -> [Check]; fin_lines(roof_solids, bands, owners, tol) -> [Check].
+    tower_lines(roof_solids, bands, slot, tol) -> [Check].
     _held_outlines(tower) -> BandOutlines: seoul_roof.band_outlines for the tower, each z range's worked out once.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 import seoul_roof as roof
 import seoul_roof_geom as geom
-from seoul_roof_checks_names import INFO, MAX_LISTED, Check
+from seoul_roof_checks_names import INFO, Check
 from seoul_roof_checks_solids import Solid, _plan_box_apart, _plan_hull
 
 
@@ -25,7 +25,6 @@ from seoul_roof_checks_solids import Solid, _plan_box_apart, _plan_hull
 GAP_SLACK = 1e-6          # studs over a gap's lower bound before it rules an outline out: far above their rounding
 OutlineAt = Callable[[float], list[geom.Point2]]
 BandOutlines = Callable[[float, float], list[list[geom.Point2]]]
-BandStone = Callable[[float], list[list[geom.Point2]]]
 
 
 class TowerBand(NamedTuple):
@@ -132,45 +131,4 @@ def tower_lines(roof_solids: Sequence[Solid], bands: Sequence[TowerBand], slot: 
         off = "none" if free[1] == "" else "%.3f studs (%s)" % free
         out.append((ok, "roof outside %s: least %.3f studs outside its outline (%s; at most %g in), off the seats "
                     "least %s (the slot %g)" % (band.key, inside[0], inside[1], tol, off, slot)))
-    return out
-
-
-class FinBand(NamedTuple):
-    key: str
-    stone: BandStone             # z -> the tower's fins' stone outlines there (seoul_roof_fin_holes.KitFins.stone)
-    samples: int                 # heights sampled through a row's z range (dims.TOWER_SAMPLES)
-
-
-def _fin_gap(s: Solid, band: FinBand) -> float:
-    """The least plan_gap from the row's footprint to the tower's fins at its heights (inf where none holds)."""
-    hull: Optional[list[geom.Point2]] = None
-    least = math.inf
-    for k in range(band.samples):
-        z = s.box[2] + (s.box[5] - s.box[2]) * k / (band.samples - 1)
-        for outline in band.stone(z):
-            hull = _plan_hull(s) if hull is None else hull
-            least = min(least, plan_gap(hull, outline))
-    return least
-
-
-def fin_lines(roof_solids: Sequence[Solid], bands: Sequence[FinBand], owners: Sequence[str], tol: float
-              ) -> list[Check]:
-    """No row of the owners inside a kit tower's fin by more than tol (module docstring)."""
-    out: list[Check] = []
-    mine = [s for s in roof_solids if s.owner in owners]
-    for band in bands:
-        if len(mine) == 0:
-            out.append((INFO, "roof out of %s's fins: no %s rows measured" % (band.key, ", ".join(owners))))
-            continue
-        pts = [p for s in mine for z in (s.box[2], s.box[5]) for o in band.stone(z) for p in o]
-        if len(pts) == 0:
-            out.append((INFO, "roof out of %s's fins: none at the rows' heights" % band.key))
-            continue
-        x0, y0 = min(p[0] for p in pts) - tol, min(p[1] for p in pts) - tol
-        x1, y1 = max(p[0] for p in pts) + tol, max(p[1] for p in pts) + tol
-        gaps = sorted((_fin_gap(s, band), s.owner, s.index) for s in mine if not _plan_box_apart(s.box, x0, y0, x1, y1))
-        inside = [g for g in gaps if g[0] < -tol]
-        least = "none near" if len(gaps) == 0 else "least %.3f studs outside (%s row %d)" % gaps[0]
-        out.append((len(inside) == 0, "roof out of %s's fins: %d %s rows inside past %g (%s); %s"
-                    % (band.key, len(inside), "/".join(owners), tol, inside[:MAX_LISTED], least)))
     return out
