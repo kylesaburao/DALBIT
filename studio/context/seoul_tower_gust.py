@@ -46,9 +46,14 @@ API
         terrace_door's door, ENTRANCE_W wide (seoul_towers_layout, the default site's width), and its lift side
     door_cut(face, door) -> Cut: STUB, b2's seoul_towers_terrace_plan.door_row rule (use its cut once it lands): the
         door's opening and frame on the face, FIN2_W jambs each side, from the collar's top to DOOR_H + HEAD_H over it
-    spec(ctx) -> seoul_towerkit_spec.TowerSpec: the placed form, the band tops (680, 1,340, the junction's band on
-        block 3 at its foot, the top), the pattern, the collar (its outline place's meeting outline) and the cuts (the
-        seal's, the pilasters', the terrace door's and the tie's and roof seat's shoes)
+    base_spec(ctx) -> seoul_towerkit_spec.TowerSpec: the placed form, the band tops (680, 1,340, the junction's band
+        on block 3 at its foot, the top), the pattern, the collar (its outline place's meeting outline), the proud
+        stone (the collar, and each pilaster as EDGE_FIN, pilaster_proud) and GUST's own cuts (the seal's, the
+        pilasters', the terrace door's); it never reads the exporters (the face query's cuts=False path reads it, so
+        spec -> exporters -> joints -> spec doesn't cycle)
+    spec(ctx) -> TowerSpec: base_spec plus the exported cuts, the tie's and roof seat's shoes (shoe_cuts)
+    pilaster_proud(f, pilaster) -> seoul_towerkit_spec.Proud: kind EDGE_FIN from the collar's top to the pilaster's
+        capped top, its PilasterOut outline with the corners on block 1's face line moved TV.SET into the block
     skin_range(form, i) -> (z0, z1): block i's skin, to the bottom of its band, from: the collar's top on block 1 (no
         skin under the collar); its foot + CAP_T where the block below carries a top cap (its stone z to z + CAP_T);
         its foot over the junction storey (only the junction's soffit, below the foot)
@@ -97,7 +102,7 @@ from __future__ import annotations
 import inspect
 import math
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -418,13 +423,19 @@ def door_cuts(ctx: Any, f: F.Form) -> list[KSP.Cut]:
     return [door_cut(f.faces(0)[k], d) for d in site.doors]
 
 
-def spec(ctx: Any) -> KSP.TowerSpec:
+def base_spec(ctx: Any) -> KSP.TowerSpec:
     f = form(ctx)
     collar = F.meeting_outlines(f, F.MEETS_COLLAR)
     proud = KSP.Proud(V.EDGE_COLLAR, STREET, SPEC.collar_top, lambda z: list(collar))
-    cuts = (seal_cut(seal_face(ctx, f)),) + tuple(pilaster_cut(p.plan) for p in pilasters(ctx, f)) \
-        + tuple(door_cuts(ctx, f)) + tuple(shoe_cuts(ctx))
-    return KSP.TowerSpec(SPEC.key, f, band_tops(), SPEC.pattern, (STREET, SPEC.collar_top), (proud,), cuts)
+    plans = pilasters(ctx, f)
+    fins = tuple(pilaster_proud(f, p) for p in plans)
+    cuts = (seal_cut(seal_face(ctx, f)),) + tuple(pilaster_cut(p.plan) for p in plans) + tuple(door_cuts(ctx, f))
+    return KSP.TowerSpec(SPEC.key, f, band_tops(), SPEC.pattern, (STREET, SPEC.collar_top), (proud,) + fins, cuts)
+
+
+def spec(ctx: Any) -> KSP.TowerSpec:
+    s = base_spec(ctx)
+    return replace(s, cuts=s.cuts + tuple(shoe_cuts(ctx)))
 
 
 # ---------------------------------------------------------------------------------------------------- add
@@ -675,3 +686,18 @@ def collar_openings(ctx: Any, f: F.Form) -> tuple[Any, ...]:
     never needs a skin cut: the collar refuses a door reaching its head, and block 1's skin starts at its top."""
     st = _site(ctx, f)
     return (_collar_opening(st.door, f.faces(0)[st.face].normal), joint_opening(ctx, f))
+
+
+# ---------------------------------------------------------------------------------------------------- the pilasters' stone
+def pilaster_proud(f: F.Form, p: Pilaster) -> KSP.Proud:
+    """A pilaster as proud stone for the face query (kind EDGE_FIN): its plan outline from the collar's top to its
+    capped top, the corners on block 1's face line moved TV.SET (the house's coplanar step) into the block, so the
+    outline reaches into the stone as seoul_towerkit_spec.Proud asks."""
+    a, b = KFI.face_line(f.faces(0)[p.face], p.z0)
+    n = F.edge_normal(a, b)
+    outline = []
+    for q in p.plan.outline:
+        d = (q[0] - a[0]) * n[0] + (q[1] - a[1]) * n[1]
+        outline.append((q[0] - n[0] * TV.SET, q[1] - n[1] * TV.SET) if abs(d) <= TV.SET else q)
+    fixed = tuple(outline)
+    return KSP.Proud(V.EDGE_FIN, p.z0, p.plan.top, lambda z: [fixed])
