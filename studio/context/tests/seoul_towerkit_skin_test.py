@@ -689,24 +689,6 @@ def check_zone_glass() -> tuple[bool, str]:
         "close the depth change on the deeper side" % len(steps)
 
 
-def check_kept_piers() -> tuple[bool, str]:
-    """Catches a keep rule that drops an end pier, isn't symmetric on the face, or isn't every keep_every-th."""
-    for count in range(1, 16):
-        for k in (1, 2, 3):
-            kept = S.kept_piers(count, k)
-            if not (kept[0] and kept[-1]) or kept != kept[::-1]:
-                return False, "kept_piers(%d, %d) = %r" % (count, k, kept)
-            if k == 1 and not all(kept):
-                return False, "kept_piers(%d, 1) leaves a pier out" % count
-            if any(kept[i] for i in range(1, min(k, count // 2))):
-                return False, "kept_piers(%d, %d) keeps a pier within keep_every of an end" % (count, k)
-    try:
-        S.kept_piers(5, 0)
-    except ValueError:
-        return True, "end piers always kept, symmetric, every keep_every-th from each end; 0 raises"
-    return False, "kept_piers(5, 0) did not raise"
-
-
 def pier_parts(rows: SR.RowWriter, comp: dict[int, str], x: tuple[float, float]) -> list[int]:
     """The pier parts (courses, joints, reveals) over x along the face: the stone courses lie RECESS deep from the
     face, the joints and reveals are their own components."""
@@ -726,7 +708,7 @@ def check_keep_every() -> tuple[bool, str]:
     plain = spans(build(prism(LEN))[2], LEN)
     rows, _, out = build(prism(LEN), screens=(KEEP_ZONE,))
     comp = components(rows)
-    kept = S.kept_piers(len(plain) + 1, KEEP_ZONE.keep_every)
+    kept = RH.kept_piers(len(plain) + 1, KEEP_ZONE.keep_every)
     edges = [0.0] + [e for sp in plain for e in sp] + [LEN]
     for k, keep in enumerate(kept):
         x = (edges[2 * k] - LEN / 2, edges[2 * k + 1] - LEN / 2)
@@ -749,6 +731,32 @@ def check_keep_every() -> tuple[bool, str]:
         return False, "%d panes in %d openings, not one across each" % (len(panes), len(merged))
     return True, "%d of %d piers stand through, the others stop at the opening %r; %d openings %g wide, a pane each" % (
         sum(kept), len(kept), OPENING, len(merged), width)
+
+
+def check_zone_query() -> tuple[bool, str]:
+    """Catches the skin and the face query keeping different piers in a keep_every zone: a face with an odd slot count
+    (where a rule counted from one end differs from the symmetric one) whose skin openings over KEEP_ZONE's opening
+    aren't the openings slots_at reads in the matching spec.Zone, so its piers (the stone between them) differ too."""
+    gust = towers()[0]
+    zoned = SP.TowerSpec(gust.key, gust.form, (), gust.pattern, None, (), (),
+                         (SP.Zone(KEEP_ZONE.z0, KEEP_ZONE.z1, KEEP_ZONE.keep_every),))
+    z = (OPENING[0] + OPENING[1]) / 2
+    odd = 0
+    for f in gust.form.faces(0):
+        if f.kind != F.FACE_MAIN:
+            continue
+        out = build(f, gust.key, f.z0, f.z1, pattern=gust.pattern, screens=(KEEP_ZONE,))[2]
+        half = math.dist(*edge(gust, f.index, z)) / 2
+        want = [(s0 - half, s1 - half) for s0, s1 in FQ.slots_at(zoned, 0, f.index, z, cuts=False)]
+        got = [(centred(gust, f.index, x.a, x.z0), centred(gust, f.index, x.b, x.z0)) for x in out.slots
+               if x.z0 < z < x.z1]
+        if not same(got, want):
+            return False, "%s face %d at z %g: skin openings %r, slots_at %r" % (gust.key, f.index, z, got, want)
+        odd += len(FQ.slots_at(gust, 0, f.index, z, cuts=False)) % 2
+    if odd == 0:
+        return False, "no main face with an odd slot count: the check can't tell the rules apart"
+    return True, "keep_every %d: the skin's openings (and so its piers) are slots_at's on every main face of a " \
+        "turned GUST block, %d of them with an odd slot count" % (KEEP_ZONE.keep_every, odd)
 
 
 def check_pier_finish() -> tuple[bool, str]:
@@ -789,7 +797,7 @@ CHECKS = (check_rhythm, check_glass_set, check_dark, check_cuts, check_cut_field
           check_frustum,
           check_real_faces, check_real_cut,
           check_roles, check_joints, check_joint_count, check_coplanar, check_graded,
-          check_counts, check_refuses, check_zone_screens, check_zone_glass, check_kept_piers, check_keep_every,
+          check_counts, check_refuses, check_zone_screens, check_zone_glass, check_keep_every, check_zone_query,
           check_pier_finish, check_zone_refuses)
 
 

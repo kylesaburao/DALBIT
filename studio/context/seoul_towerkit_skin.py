@@ -46,10 +46,11 @@ finish, BRONZE by default), and its glass_set (the glass's outer face behind the
 move forward with it and the back thickens to RECESS, so the pocket stays closed). The piers and slots run on
 unbroken across a zone line: no head or sill there, only the slot's layers (its screen panel) split. Where the glass
 depth changes at a zone line, a step plate (pier_finish, SILL_H up the face, on the deeper side) closes the pocket from
-the shallower glass's face back to the deeper glass's. A zone's keep_every keeps the piers kept_piers names and leaves
-the others out over its opening (z0 to z1 unless it names a narrower one): each left-out pier stands as stubs below and
-above the opening, courses, joints and reveals as any pier, their ends closing the pocket, and the slots either side
-of it merge over the opening into one, its glass, screen, glow and back the whole width. A cut may not overlap a zone
+the shallower glass's face back to the deeper glass's. A zone's keep_every keeps the piers
+seoul_towerkit_rhythm.kept_piers names (the face query reads the same rule) and leaves the others out over its opening
+(z0 to z1 unless it names a narrower one): each left-out pier stands as stubs below and above the opening, courses,
+joints and reveals as any pier, their ends closing the pocket, and the slots either side of it merge over the opening
+into one, its glass, screen, glow and back the whole width. A cut may not overlap a zone
 in z (ValueError).
 
 The night rule: NIGHT_DARK_SHARE of a span's slots (rounded to whole slots) are dark, drawn by a random generator
@@ -84,9 +85,6 @@ API
     ScreenZone(z0, z1, pattern, role, glass_set=None, keep_every=1, opening=None): a screen zone (above); pattern
         one of seoul_towerkit_values.PATTERNS or None, role one of its FINISHES, glass_set in (0, GLASS_SET] or None
         (GLASS_SET), keep_every at least 1, opening (o0, o1) inside z0..z1 or None (z0..z1).
-    kept_piers(count, keep_every) -> tuple[bool, ...]: which of a face's count piers (a end to b end) stand through
-        a zone: pier k when min(k, count - 1 - k) is a multiple of keep_every, so the end piers always stand and the
-        run is symmetric on the face. Pure; ValueError when keep_every is under 1.
     skin(sink, face, z0, z1, *, pattern, joint_pitch, graded=False, cuts=(), screens=(), pier_finish=STONE) ->
         SkinOut; pattern one of seoul_towerkit_values.PATTERNS; joint_pitch the panel joints' pitch in z; graded makes
         the reveals BAND; screens the ScreenZones (they may reach past the span; only their part in it counts);
@@ -188,7 +186,7 @@ class ScreenZone(NamedTuple):
     pattern: Optional[str]                         # the zone's lattice; None: the frame alone
     role: str                                      # its frame's and lattice's finish
     glass_set: Optional[float] = None              # its glass's outer face behind the pier face; None: GLASS_SET
-    keep_every: int = 1                            # kept_piers' step: the piers that stand through the opening
+    keep_every: int = 1                            # rhythm.kept_piers' step: the piers that stand through the opening
     opening: Optional[tuple[float, float]] = None  # where the other piers are left out; None: z0..z1
 
 
@@ -231,13 +229,6 @@ class _Zone:
     screen: _Screen
     opening: tuple[float, float]
     kept: tuple[bool, ...]
-
-
-def kept_piers(count: int, keep_every: int) -> tuple[bool, ...]:
-    """Which of count piers stand through a zone (module docstring)."""
-    if keep_every < 1:
-        raise ValueError("seoul_towerkit_skin.kept_piers: keep_every %r is under 1" % keep_every)
-    return tuple(min(k, count - 1 - k) % keep_every == 0 for k in range(count))
 
 
 def skin(sink: SK.Sink, face: F.Face, z0: float, z1: float, *, pattern: str, joint_pitch: float,
@@ -324,7 +315,7 @@ def _zones(fr: _Frame, screens: Tuple[ScreenZone, ...], piers: int) -> list[_Zon
         glass = zone.glass_set if zone.glass_set is not None else V.GLASS_SET
         opening = (max(fr.t_of(o0), SILL_H), min(fr.t_of(o1), fr.height - SILL_H))   # stubs keep the span-end lips
         out.append(_Zone(fr.t_of(max(zone.z0, fr.z0)), fr.t_of(min(zone.z1, fr.z1)),
-                         _Screen(zone.pattern, zone.role, glass), opening, kept_piers(piers, zone.keep_every)))
+                         _Screen(zone.pattern, zone.role, glass), opening, RH.kept_piers(piers, zone.keep_every)))
     return out
 
 
