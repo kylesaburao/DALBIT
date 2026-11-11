@@ -43,11 +43,18 @@ Brief 61 animations (for mb1, the premium line): `ServerStorage.DalbitAnims.prem
 main 1d4e109d). Save each to Roblox under its own name and send m1 the three ids by name: SkyStep, Float,
 FireworkCheers.
 
+Brief 61 cosmetic meshes, batch 1 (the VIP set, for mb3): `/Users/kyle/Documents/MOONLIGHT/uploads/cosmetics-vip/`, 20
+files (7 .fbx meshes, 13 .png images). The easiest way: in Studio (MOONLIGHT), View > Asset Manager > Bulk Import, select
+all 20 files, upload under the DALBIT group; then right-click each and Copy Asset ID. Images must be sent as Image ids,
+not Decal ids (a Creator Dashboard decal upload gives a Decal id, which won't work). Fill the id column of
+`upload_list.md` (or `.tsv`) in that folder and tell m1; the names must match the list.
+
 ## Coming (not ready yet)
 
 - Brief 61 role passes (BARTENDER PASS 149, CHEF PASS 199, DJ PASS 299): wait for the strategy proposal's answers
   (item 39), which may change them.
 - Brief 61 icons for every pass and product: once a test place is open for the renders.
+- Brief 61 cosmetic meshes, later batches (the premium line, the 4 new items, then the shop by slot): after each look review.
 
 ## Done
 
