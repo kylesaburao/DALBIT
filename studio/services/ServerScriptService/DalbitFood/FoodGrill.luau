@@ -12,11 +12,16 @@
 --   act.place(key, entryId) / act.flip(key, pieceId) / act.take(key, pieceId, seat?) -> piece?   the grill's three acts
 --       (FoodNames.GRILL_ACT), on its record and its mirrors: place takes a piece off the MeatPlate entry entryId
 --   onRemote(player, action, key, arg)   a player's Grill remote act: seated at that table (anyone seated there, any
---       piece), Kit.Food.Eat.Gaps.grill apart; forgetPlayer(player) drops their rate record
+--       piece; a take is credited as a hand's lift is: CHEF and a perfect piece for the piece's actor), Kit.Food.Eat.Gaps.grill apart; forgetPlayer(player) drops their rate record
 --   npcGrill(key, rng) -> { action }   an NPC diner's turn (FoodBus.npcGrill): a place when the grill holds fewer than
 --       Table.NpcOnGrill and Table.NpcPlaceGap has passed, then Grill.npcStep's flips, takes (onto the plate of an
 --       occupied seat that has one, FoodGrill.takerSeat; with none, the piece stays on the grill) and burns
 --   help(key) -> action?        a passing server's flip (FoodBus.help, Grill.helpStep)
+--   visit(key) -> number        an NPC server's tableside visit (FoodBus.visit, Grill.visitStep): neglected pieces turned, done
+--       pieces taken onto the plate of an occupied seat that has one, at most Kit.Food.Grill.VisitPieces; the pieces
+--       taken. No CHEF credit
+--   turn(key, id, actor) -> piece?   a staff actor's turn: Grill.flip with the actor (a player's UserId), the slab turned
+--   onClear(fn)                 fn(key) when clearTable ends a table's sitting
 --   spotsOf(key) -> { Vector3 } the cooking area's spots for the largest cut (FoodRules.grillSpots, Table.GrillGap
 --       between), nearest the centre first; caps the grill's record at its count
 --   mirrorPlace(key, piece), forget(key, id), onPlate(key, piece, seat?)   a piece's slab placed, a slab gone, a taken
@@ -74,6 +79,9 @@ export type FoodGrill = {
 	forgetPlayer: (player: Inst) -> (),
 	npcGrill: (key: string, r: any) -> { any },
 	help: (key: string) -> any?,
+	visit: (key: string) -> number,
+	turn: (key: string, id: any, actor: any) -> Piece?,
+	onClear: (fn: ((key: string) -> ())?) -> (),
 	spotsOf: (key: string) -> { any },
 	mirrorPlace: (key: string, piece: Piece) -> (),
 	forget: (key: string, id: number) -> (),
@@ -270,19 +278,34 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		end
 		return piece or nil
 	end
-	local function take(key: string, id: any, seat: Inst?): Piece?
+	-- a take of a piece onto a seat's plate; credited, a Done piece counts for CHEF and a perfect piece as a hand's lift does
+	-- (FoodGrillHand.noteTaken: the piece's actor, FoodMeals.noteChef); an NPC's take is not
+	local noteTaken: (piece: Piece, wasDone: boolean) -> () = function(_piece: Piece, _wasDone: boolean) end
+	local function takeOnto(key: string, id: any, seat: Inst?, credited: boolean): Piece?
 		local rec = Tables.grillOf(key)
-		local piece = rec and type(id) == "number" and Grill.take(rec, id, now())
+		local t = now()
+		local before = if rec ~= nil and type(id) == "number" then Grill.find(rec, id) else nil
+		local wasDone = before ~= nil and Grill.state(before, t, G) == Grill.STATE.Done
+		local piece = rec and type(id) == "number" and Grill.take(rec, id, t)
 		if piece then
 			forget(key, piece.id)
 			onPlate(key, piece, seat)
+			if credited then
+				noteTaken(piece, wasDone)
+			end
 		end
 		return piece or nil
 	end
+	local function take(key: string, id: any, seat: Inst?): Piece?
+		return takeOnto(key, id, seat, false)
+	end
+	local function takeCredited(key: string, id: any, seat: Inst?): Piece?
+		return takeOnto(key, id, seat, true)
+	end
 	local act: Acts = { place = place, flip = flip, take = take }
-	-- the acts by name, as the remote names them
+	-- the acts by name, as the player's remote names them: a seated diner's take is credited
 	local acts: { [string]: (key: string, id: any, seat: Inst?) -> Piece? } =
-		{ [GRILL_ACT.place] = place, [GRILL_ACT.flip] = flip, [GRILL_ACT.take] = take }
+		{ [GRILL_ACT.place] = place, [GRILL_ACT.flip] = flip, [GRILL_ACT.take] = takeCredited }
 
 	-- a player's grill act: seated at that table (the contract: anyone seated there, any piece)
 	local lastGrill: { [Inst]: number } = {}
@@ -313,6 +336,7 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		log = log,
 	})
 	EatGrill.set(hand)
+	noteTaken = hand.noteTaken
 
 	-- ------------------------------------------------------------ NPC diners and staff at the grill (Life calls these)
 	local function meatPlate(key: string): Inst?
@@ -364,6 +388,45 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		return nil
 	end
 
+	-- a staff actor's turn of a piece (a player on shift: the actor is their UserId): Grill.flip with the actor, the slab turned
+	local function turn(key: string, id: any, actor: any): Piece?
+		local rec = Tables.grillOf(key)
+		local piece = rec and type(id) == "number" and Grill.flip(rec, id, now(), actor)
+		if piece then
+			mirrorUpdate(key, piece)
+		end
+		return piece or nil
+	end
+
+	-- one NPC server's tableside visit (FoodBus.visit, Grill.visitStep): neglected pieces turned, done pieces taken onto a
+	-- seated diner's plate, at most Kit.Food.Grill.VisitPieces of them (a piece with no plate to go to stays); nobody is
+	-- credited with CHEF. The pieces taken
+	local function visit(key: string): number
+		local rec = Tables.grillOf(key)
+		if rec == nil then
+			return 0
+		end
+		local taken = 0
+		for _, a in Grill.visitStep(rec, now(), G) do
+			if a.kind == ACTION.Flip then
+				act.flip(key, a.id)
+			elseif a.kind == ACTION.Take then
+				local seat = FoodGrillModule.takerSeat(world.occupiedSeats(key), function(other: Inst): boolean
+					return Setting.plateOf(key, other) ~= nil
+				end, function(n: number): number
+					return rng:NextInteger(1, n)
+				end)
+				if seat ~= nil and act.take(key, a.id, seat) then
+					taken += 1
+				end
+			end
+		end
+		return taken
+	end
+
+	-- a sitting's end (clearTable) tells onClear's fn, so a request for the table closes with it
+	local cleared: ((key: string) -> ())? = nil
+
 	-- ------------------------------------------------------------ a sitting's end
 	local function clearTable(key: string)
 		local rec = Tables.grillOf(key)
@@ -380,6 +443,10 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		for _, entry in TableItems.entries(world.tablesRoot:FindFirstChild(key)) do
 			TableItems.remove(entry)
 		end
+		local fn = cleared
+		if fn ~= nil then
+			fn(key)
+		end
 	end
 
 	return {
@@ -390,6 +457,11 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 		end,
 		npcGrill = npcGrill,
 		help = help,
+		visit = visit,
+		turn = turn,
+		onClear = function(fn: ((key: string) -> ())?)
+			cleared = fn
+		end,
 		spotsOf = spotsOf,
 		mirrorPlace = mirrorPlace,
 		forget = forget,

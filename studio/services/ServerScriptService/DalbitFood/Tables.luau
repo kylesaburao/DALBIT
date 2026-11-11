@@ -56,6 +56,8 @@
 --                               -- T.ClassAttribute (Open, or Assigned where it says so or says nothing); nil for no key
 --   Tables.isMember(player, key) -- Open: true. Assigned: Setting.assigned (a held place, or the party's lead) or seated
 --                               -- on one of its seats
+--   Tables.staffReach(character, key) -- the root within Kit.Food.Open.Reach of the table's edge, standing or not, seated or
+--                               -- not (the staff presses of TABLESIDE GRILL); Tables.staffReachOf(distance?, O) is its pure rule
 --   Tables.near(character, key) -- Assigned: seated at key. Open: the root within Kit.Food.Open.Reach of the surface's
 --                               -- edge (boxOf), standing still or not (who keeps an Open table from clearing)
 --   Tables.inReach(character, key) -- near, and at an Open table standing still (the root's flat speed under
@@ -390,6 +392,11 @@ function Tables.reachOf(class: Class, seatedHere: boolean, distance: number?, sp
 	return speed == nil or speed < o.StillSpeed
 end
 
+-- a staff player's reach at any table: within O.Reach of its edge, standing or not, seated or not (O: Kit.Food.Open)
+function Tables.staffReachOf(distance: number?, o: OpenCfg): boolean
+	return distance ~= nil and distance <= o.Reach
+end
+
 -- ---------------------------------------------------------------- classes and access: the game's
 function Tables.classOf(key: string): Class?
 	local C = Tables.CLASS
@@ -469,6 +476,16 @@ local function reach(character: Inst, key: string, still: boolean): boolean
 	local distance, speed = rootFacts(character, key)
 	local moving = if still then (if speed ~= nil then speed else math.huge) else nil
 	return Tables.reachOf(class, seatedAt(character, key), distance, moving, O)
+end
+
+-- the character's root is within Kit.Food.Open.Reach of the table's edge, standing or not: the staff presses' reach (never
+-- the diner's hand, which stays seated-only at an Assigned table)
+function Tables.staffReach(character: Inst, key: string): boolean
+	if Tables.classOf(key) == nil or O == nil then
+		return false
+	end
+	local distance = rootFacts(character, key)
+	return Tables.staffReachOf(distance, O)
 end
 
 function Tables.near(character: Inst, key: string): boolean
