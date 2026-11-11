@@ -67,7 +67,7 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
 | `pyrandom` | none (library) | nothing; CPython 3.9's `random.Random` reproduced exactly (MT19937, int and str seeds and the methods the plan generators call), so seeded parts don't move between the Python and Rust plans |
 | `seoul-core` | none (library) | nothing: what every Seoul section crate shares: the archive (typed objects with their source lines, scene constants, lookups), `context_plan.py`'s GROUND_Z, M_PER_STUD and FALL_Z from `datum` with its fingerprints, `Ctx`'s frame helpers, the `seoul_rows` row model element-local on the lattice with its writer, element ids and rows, page assembly in element-id order with the Elements table and the part ledger, the page decoder and element split, per-element compaction and the tolerance table |
 | `spatial` | none (library) | nothing: one deterministic 3D index (a uniform grid over AABBs) for keep-outs and local checks |
-| `suites` | `run_suites`, `run_suites_parity` | `studio/gates/run_suites.py` (not switched yet): runs every offline suite by its header's command on the machine pool, at byte parity, with light suites batched on one slot, a per-suite result cache (off by default) and per-suite times; `run_suites_parity` is its parity and replay harness |
+| `suites` | `run_suites` (run through `bin/run_suites`), `run_suites_parity` | `studio/gates/run_suites.py`, whole: runs every offline suite by its header's command on the machine pool, at byte parity when it switched, with light suites batched on one slot, a per-suite result cache (off by default) and per-suite times; `run_suites_parity` is its cache harness (replay, uncacheable) |
 | `whichsuites` | `which_suites` (run through `bin/which_suites`), `which_suites_parity` | `studio/gates/which_suites.py` with `which_suites_kit.py`, whole: the suites to run for a diff, and with `--reach` the closure `run_suites.py` refuses a run under a hold by. `which_suites_parity` replays the parity cases on a reference build and this one to prove a change to what it selects; also the library `suites` takes discovery and closures from |
 
 ### common
@@ -86,8 +86,8 @@ From this folder (`rust-toolchain.toml` pins the toolchain, 1.99.1 with rustfmt 
   slots, and every other holder takes one slot and never waits while holding it. The lock file holds its holder's
   details; a taker that has to wait for it prints `waiting for the multi-slot lock <path>: one multi-slot taker at a
   time; held by <holder>` once (`MULTI_WAITING`). `take_many(0)` takes nothing and `take_many(1)` is a plain `take`
-  (a single taker can't hold and wait); more than the pool's size is an error. Python's users (`machine_lock.py`,
-  `run_suites.py`) take one slot per process, so they need no change and never touch the multi-take lock.
+  (a single taker can't hold and wait); more than the pool's size is an error. Python's users (`machine_lock.py`'s
+  callers) take one slot per process, so they need no change and never touch the multi-take lock.
 - `runlog`: a run's log (`RunLog`, open in append mode), whose final line is the run's DONE line, and the wait
   command a caller prints. `RunLog::writer` hands out another append handle (a child's stdout and stderr).
 - `status`: the `<log>.status` file (`StatusFile` writes it; `parse` and `read` read it).
@@ -192,8 +192,8 @@ The checks (`mjob checks`; one constant each in `mjob/src/checks.rs`, in the tab
 
 | Check | Command (in the job's worktree) | Slots mjob holds |
 |---|---|---|
-| `suites <name>...` | `python3 studio/gates/run_suites.py --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
-| `full-suite` | `python3 studio/gates/run_suites.py` | 0 (it takes its own) |
+| `suites <name>...` | `tools/rs/bin/run_suites --only <n1> --only <n2> ...` (at least one name) | 0 (it takes its own) |
+| `full-suite` | `tools/rs/bin/run_suites` | 0 (it takes its own) |
 | `gate` | `zsh tools/rs/bin/code_quality` | 0 (it takes its own) |
 | `seoul-check` | `python3 studio/context/seoul_plan.py --check` | `WORKERS_MAX` of the job's `studio/context/seoul_fork.py` (an error if missing) |
 | `numerics` | `python3 docs/detail-notes/45-precomputed-shows/tools/generate_numerics.py --check` | 1 |
@@ -451,7 +451,7 @@ tools/rs/target/release/which_suites_parity --reference <which_suites build> [--
 ```
 
 `which_suites` lists the suites to run for a diff; its crate docs (`whichsuites/src/lib.rs`, with `kitmap`'s for Kit)
-are the spec. Every caller (`tools/land.sh`, `run_suites.py`'s hold check, the docs' commands) runs it through the
+are the spec. Every caller (`tools/land.sh`, the docs' commands) runs it through the
 wrapper `bin/which_suites`, which builds the crate of the checkout it is run in with
 `cargo build --release -q -p whichsuites` into one target folder shared by every worktree, `/private/tmp/moonlight-rs-target`
 (outside every checkout, so a sandbox that blocks writes into one can't stop it; `CARGO_TARGET_DIR` replaces it when
@@ -465,8 +465,8 @@ crate and its dependencies (about 20 s).
 
 It reads the hold file as `hold.py` does (`MOONLIGHT_HOLD_FILE` overrides the path) and, under a hold, leaves out the
 held and reaching picks and prints the hold's line and the landing verdict (`hold`, `holdreport`; their one home).
-`--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: run_suites.py
-reads it to refuse a run that reaches a held suite. Paths under `tools/rs/` and `tools/dash/` list no suite and never
+`--reach <suite>...` prints, per named suite, its name and each suite its closure reaches, tab-separated: the reach
+run_suites refuses a run by (walked in-process through the `closures` module). Paths under `tools/rs/` and `tools/dash/` list no suite and never
 ask for the full suite: `check.sh` and `tools/dash/tests` check them, and a diff touching them prints a reminder. `analyze` is the pure core, on a `Tree` whose texts, bytes and real
 paths come from a `Source` (the disk, or a test's fixture). Its output was byte-identical to the Python tool it
 replaced on the parity corpus, and the `py` module keeps the CPython 3.9 behaviour that output is defined by:
@@ -489,11 +489,15 @@ the background with a log.
 
 ### suites
 
-`run_suites` is `studio/gates/run_suites.py` rewritten whole (its module docstring is the spec): the same options,
-discovery, `--only`/`--skip` matching, hold refusal (hold.py's file and `MOONLIGHT_HOLD_FILE`), machine pool and
-full-suite lock (`common::machine_lock`, `MOONLIGHT_LOCK_HELD` to each suite), one process group per suite, the stop on
-SIGTERM and SIGINT (`STOPPED by signal ...`, exit 128 + n), timeouts, and the same lines in the same order. Run it from
-inside the repo: its repo is the git top folder of the current folder (the Python's is its own path's).
+`run_suites` runs every offline suite (docs/ops/gates.md "Every offline suite"). Run it through its wrapper,
+`tools/rs/bin/run_suites [--only NAME ...] [--skip NAME ...] [--list] [--self-test-lock]`, which builds the crate of
+the checkout it is run in into the shared target folder and runs that build, under a lock and a link per checkout as
+`bin/which_suites` does (`run_suites.lock`, `run_suites-trees/`). It replaced `studio/gates/run_suites.py`, rewritten
+whole at byte parity: the same options, discovery, `--only`/`--skip` matching, hold refusal (hold.py's file and
+`MOONLIGHT_HOLD_FILE`), machine pool and full-suite lock (`common::machine_lock`, `MOONLIGHT_LOCK_HELD` to each
+suite), one process group per suite, the stop on SIGTERM and SIGINT (`STOPPED by signal ...`, exit 128 + n), timeouts,
+and the same lines in the same order; its usage and error lines still name `run_suites.py`, as argparse printed them.
+Its repo is the git top folder of the current folder.
 
 Discovery and closures have one owner, the whichsuites crate: this crate uses its `discover` (the suites and the run
 commands past the header), its `closures` module (the tree and suites as `--reach` reads them, each suite's reach,
@@ -503,7 +507,7 @@ when `--cache`, `--known-red` or `--log` needs keys; a plain run walks nothing. 
 closures take about 0.6 s, and a key over the tree's contents would cost as much (reading the tracked tree is about
 0.6 s).
 
-What differs from the Python:
+What differed from the Python at the switch:
 - `--help` adds a section for the options the Python lacks; those options are left out of the usage line and match
   only when written in full, so every command line the Python takes parses and errs byte for byte as it does.
 - The hold's reach is the same walk `which_suites --reach` runs, in-process; when it can't list the repo, the run is
@@ -513,7 +517,7 @@ What differs from the Python:
 - The hold is the whichsuites crate's port of hold.py (its CPython JSON errors included); a hold file that isn't
   UTF-8 stops the run with an error line, where the Python's `read_hold` raises.
 
-Beyond the Python (none of it changes a line on stdout):
+Beyond the Python (none of it changes a line on stdout but `KNOWN RED`):
 - **Batched slot takes** (`batch`): a suite whose last measured run took at most `LIGHT_MAX_SECONDS` is light, and
   consecutive light suites share one slot while their seconds add up to at most `BATCH_BUDGET_SECONDS`; a suite never
   measured counts as light (`UNMEASURED_LUAU_SECONDS`) when its command is a plain `luau <test>`, else heavy. Each
@@ -537,13 +541,12 @@ Beyond the Python (none of it changes a line on stdout):
   step counts suites done) and `<path>.times` (one tab-separated line per suite: name, `run` or `hit`, seconds, slot
   wait, verdict, key, a hash of its lines).
 
-`run_suites_parity` (never under `check.sh`; it runs real suites): `cases <case file> <run_suites binary> <scratch>`
-runs both tools on each case and compares stdout, stderr and the exit code after masking the pool's waiting and taken
-lines, the self-test's pids, times and temp folder, and luau_bundle's temp folder; `replay <run_suites binary> <scratch>
-<args file> <sha>...` runs a cached and a fresh run at each commit in a worktree of its own and checks they print alike
+`run_suites_parity` (never under `check.sh`; it runs real suites): `replay <run_suites binary> <scratch> <args file>
+<sha>...` runs a cached and a fresh run at each commit in a worktree of its own and checks they print alike (after
+masking the pool's waiting and taken lines, the self-test's pids, times and temp folder, and luau_bundle's temp folder)
 and that a key met at an earlier commit gives the same lines, starting cold (run it from a fresh `git clone
---no-checkout`, whose `cache/` is its own; a hit at the first commit fails it); `uncacheable` lists the suites the cache never reuses,
-with the walk's seconds on stderr.
+--no-checkout`, whose `cache/` is its own; a hit at the first commit fails it); `uncacheable` lists the suites the
+cache never reuses, with the walk's seconds on stderr. Its byte-parity cases against the Python went with the Python.
 
 ## Installed binaries
 

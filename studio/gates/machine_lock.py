@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The machine-wide pool of thread slots that shares the machine between the heavy offline processes of every
-worktree: the code-quality gate's luau-lsp processes and its one-shot rojo sourcemap, and run_suites.py's suite
+worktree: the code-quality gate's luau-lsp processes and its one-shot rojo sourcemap, and run_suites' suite
 processes. The pool has pool_size() slots, SLOTS_PER_CORE times the CPU cores minus ANALYZE_FREE_CORES; one slot is
 one running heavy process.
 
@@ -21,7 +21,7 @@ slot. A Pool made with inherited=inherited_slots(os.environ) hands that slot to 
 machine pool, so a gate run as a suite under a full run always has one slot and never deadlocks on its parent.
 Pool.slot() is a context manager around take() and release().
 
-Apart from the pool, hold_full_suite() takes FULL_SUITE_LOCK, one exclusive flock file: a full run_suites.py (no --only)
+Apart from the pool, hold_full_suite() takes FULL_SUITE_LOCK, one exclusive flock file: a full run_suites (no --only)
 holds it for its whole run, so at most one full suite runs on the machine at a time. A second full run prints
 `waiting for the full-suite lock <path>: ...; held by <holder>` once and waits, then `full-suite lock taken`. --only
 runs and the code-quality gate never take it. A full run's suites carry FULL_SUITE_HELD_ENV, so a full run nested under one

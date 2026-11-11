@@ -25,7 +25,7 @@ not, with each symlink replaced by a copy of its target, since luau's require re
 own tree and may write anywhere in it. It is an APFS copy-on-write clone (clonefile(2) on the folder), so it shares
 disk blocks with the repo until written; where a clone isn't possible (another volume, not APFS, not macOS) mirror()
 warns on stderr and makes the full copy, which has the same content.
-luau's output streams through unchanged and the runner exits with luau's status, so run_suites.py reads the
+luau's output streams through unchanged and the runner exits with luau's status, so run_suites reads the
 same PASS and FAIL lines.
 """
 import ctypes

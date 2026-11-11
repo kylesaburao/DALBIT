@@ -30,7 +30,7 @@ pub const KNOWN: &[(&str, &str)] = &[];
 /// A passing suite's line (`f"PASS {name} ({last})"`, studio/gates/run_suites.py:276).
 pub const PASS_LINE: &str = "PASS {name} ({last})";
 /// Under a passing KNOWN suite (`f"     {name} passes: take it off run_suites.py's KNOWN"`, studio/gates/run_suites.py:278).
-pub const KNOWN_PASSES: &str = "     {name} passes: take it off run_suites.py's KNOWN";
+pub const KNOWN_PASSES: &str = "     {name} passes: take it off run_suites' KNOWN";
 /// A failing suite's first line (`f"{label} {name} ({status})"`, studio/gates/run_suites.py:281).
 pub const FAIL_HEAD: &str = "{label} {name} ({status})";
 /// The label of a failing suite (studio/gates/run_suites.py:280).

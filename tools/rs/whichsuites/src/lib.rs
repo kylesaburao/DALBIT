@@ -9,14 +9,14 @@
 //! ```
 //!
 //! The default base is the merge-base with origin/main, and uncommitted and untracked files count. The first line
-//! printed is a ready-to-paste run_suites.py line; then how many suites of the total, one short reason per suite, and
+//! printed is a ready-to-paste run_suites line (`tools/rs/bin/run_suites`); then how many suites of the total, one short reason per suite, and
 //! the reminders the diff calls for (numerics, ECLIPSE's two proofs, the Rust tools' check). When a change can't be
 //! attributed it prints the plain run line, then "run the full suite" with the reason, then FULL_ONLY: the full run
 //! replaces the list, never runs on top of it (the user, 2026-11-09, docs/BUILDER.md "Heavy runs" item 2), so that
 //! answer names no suites, only how many read the change. When a Kit change narrows (below), the second line is the
 //! wider set with its own command.
 //!
-//! A suite is what run_suites.py's discovery finds ([`discover`]), and what it reads is, walked transitively:
+//! A suite is what run_suites' discovery finds ([`discover`]), and what it reads is, walked transitively:
 //! - its command's source arguments (luau_bundle's paths, `kit`, `ls:<dir>`, `git:<ref>:<path>`);
 //! - Luau requires: `require("./x")`, `require("../x")`, and any other form by its last name (`script.Parent.X`,
 //!   `shared:WaitForChild("X")`), looked up beside the file, then by file stem across the repo;
@@ -58,8 +58,8 @@
 //!
 //! While a hold exists (studio/gates/hold.py, docs/BUILDER.md "Heavy runs" item 3), the run line leaves out each pick
 //! whose --only would run a held suite or one that reaches a held suite (`suite_reach`: a suite whose closure reads
-//! another suite's own script reaches it; run_suites.py refuses by the same closure, which it asks for with
-//! `--reach`), with a LEFT_OUT line each; then the hold's line and the landing verdict ("Landing during a hold",
+//! another suite's own script reaches it; run_suites refuses by the same closure, walked in-process
+//! by [`closures`]), with a LEFT_OUT line each; then the hold's line and the landing verdict ("Landing during a hold",
 //! `apply_hold`): VERDICT_WAITS when the diff touches a Kit file, Plan.luau, studio/context/ or studio/build/, show
 //! data (the folders SHOW_GENERATOR's GENERATED_SINKS names, and the manifests in NUMERICS_TOOLS) or a numerics input,
 //! or when the answer is the full suite and the hold holds a suite; else VERDICT_LANDS. The first line stays a ready
@@ -79,7 +79,7 @@
 //! - [`kitmap`] and [`kitreaders`]: Kit's changed blocks and fields, and the suites that read them;
 //! - [`report`] and [`numerics`]: the printed lines and the reminders;
 //! - [`hold`] and [`holdreport`]: the hold and which_suites under it;
-//! - [`discover`]: run_suites.py's suite discovery, and the run commands past the header it would miss;
+//! - [`discover`]: run_suites' suite discovery (ported from run_suites.py), and the run commands past the header it would miss;
 //! - [`closures`]: the walk for another tool (run_suites in Rust, `tools/rs/suites`, its one source of discovery,
 //!   closures and reach): [`closures::Repo`] (the tree and the suites), [`closures::reach`] (what `--reach` prints)
 //!   and [`closures::closures`] (owned closures, with [`consts::FULL_SUITE_FILES`] and [`consts::KIT_FILES`] the

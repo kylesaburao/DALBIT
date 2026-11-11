@@ -13,7 +13,7 @@
 //! part of the pool and wait on each other forever (hold and wait). [`Pool::take_many`] holds the multi-take lock
 //! ([`multi_path`], beside the queue file) while it takes its slots, so multi-slot takers go one at a time, and only
 //! one of them ever waits while holding slots. Every other holder takes one slot and never waits while holding it, so
-//! the waiting taker always gets its slots. Python's users (machine_lock.py's callers, run_suites.py) take one slot
+//! the waiting taker always gets its slots. Python's users (machine_lock.py's callers) take one slot
 //! per process and need no multi-take lock.
 //!
 //! Every constant of the port carries the Python name and value; the interop tests compare them with the Python
