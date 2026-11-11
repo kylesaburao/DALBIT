@@ -8,6 +8,7 @@ unit (no unit scaling).
 import json
 import os
 import re
+import shutil
 
 import bpy
 
@@ -26,6 +27,9 @@ NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*$")
 MANIFEST = "manifest.json"
 UPLOAD_MESH = "Mesh"
 UPLOAD_IMAGE = "Image"
+SHARED = "shared"  # the item column of a swatch: one upload serves every mesh with that value
+LIST_TSV = "upload_list.tsv"
+LIST_MD = "upload_list.md"
 
 
 def check_name(name):
@@ -67,7 +71,7 @@ def reimport_box(path):
     return lo, hi
 
 
-def export_item(ctx, objs, maps_by_obj, directory, size_px):
+def export_item(ctx, objs, maps_by_obj, directory, size_px, swatch_dir):
     """Exports every textured and glow mesh; returns the item's manifest (a dict, also written as manifest.json)."""
     meshes = []
     for obj in objs:
@@ -81,11 +85,18 @@ def export_item(ctx, objs, maps_by_obj, directory, size_px):
         export_fbx(obj, fbx)
         r_lo, r_hi = reimport_box(fbx)
         err = max(max(abs(a - b) for a, b in zip(r_lo, lo)), max(abs(a - b) for a, b in zip(r_hi, hi)))
+        # per map kind: its upload name, its file (relative to the item folder) and whether the swatch is shared
+        maps = {k: {"upload": os.path.splitext(os.path.basename(p))[0], "file": os.path.basename(p), "shared": False}
+                for k, p in maps_by_obj.get(obj.name, {}).items()}
+        for k, v in (obj.get("uniform") or {}).items():
+            name, path = bake.write_swatch(k, v, swatch_dir)
+            maps[k] = {"upload": name, "file": os.path.relpath(path, directory), "shared": True, "value": round(
+                v * bake.SWATCH_PERCENT) / bake.SWATCH_PERCENT}
         entry = {
             "name": obj.name,
             "kind": kind,
             "file": os.path.basename(fbx),
-            "maps": {k: os.path.basename(p) for k, p in maps_by_obj.get(obj.name, {}).items()},
+            "maps": maps,
             "triangles": tris,
             "box_size": [(h - l) / ctx.unit for l, h in zip(lo, hi)],
             "box_centre": [(h + l) / 2 / ctx.unit for l, h in zip(lo, hi)],
@@ -105,33 +116,40 @@ def export_item(ctx, objs, maps_by_obj, directory, size_px):
 # ---------------------------------------------------------------- batch list and ids
 
 def upload_rows(out_root):
-    """One row per file the user uploads, from every manifest under out_root: (upload name, kind, file, item id)."""
-    rows = []
+    """One row per file the user uploads, from every manifest under out_root: (upload name, type, file relative to
+    out_root, item id). A swatch appears once, its item column "shared"."""
+    rows = {}
     for item in sorted(os.listdir(out_root)):
         path = os.path.join(out_root, item, MANIFEST)
         if not os.path.isfile(path):
             continue
         m = json.load(open(path))
         for mesh in m["meshes"]:
-            rows.append((mesh["name"], UPLOAD_MESH, os.path.join(item, mesh["file"]), m["item"]))
-            for png in mesh["maps"].values():
-                rows.append((os.path.splitext(png)[0], UPLOAD_IMAGE, os.path.join(item, png), m["item"]))
-    return rows
+            rows.setdefault(mesh["name"], (mesh["name"], UPLOAD_MESH, os.path.join(item, mesh["file"]), m["item"]))
+            for mp in mesh["maps"].values():
+                rows.setdefault(mp["upload"], (mp["upload"], UPLOAD_IMAGE, os.path.normpath(os.path.join(item, mp["file"])),
+                                               SHARED if mp["shared"] else m["item"]))
+    return list(rows.values())
 
 
-def write_batch(out_root, ids_path):
-    """Writes upload_list.tsv and upload_list.md (the id column blank for the user to fill) under out_root, and adds
-    every upload name to ids_path (a JSON object name -> id, null until filled; filled ids are kept)."""
-    rows = upload_rows(out_root)
+def _write_lists(directory, rows):
     head = ("upload name", "type", "file", "item", "id")
-    with open(os.path.join(out_root, "upload_list.tsv"), "w") as f:
+    with open(os.path.join(directory, LIST_TSV), "w") as f:
         f.write("\t".join(head) + "\n")
         for r in rows:
             f.write("\t".join(r) + "\t\n")
-    with open(os.path.join(out_root, "upload_list.md"), "w") as f:
+    with open(os.path.join(directory, LIST_MD), "w") as f:
         f.write("| " + " | ".join(head) + " |\n|" + "---|" * len(head) + "\n")
         for r in rows:
             f.write("| " + " | ".join(r) + " |  |\n")
+
+
+def write_batch(out_root, ids_path):
+    """Writes upload_list.tsv and upload_list.md (the id column blank for the user to fill) under out_root, one list
+    for every item exported there, and adds every upload name to ids_path (a JSON object name -> id, null until
+    filled; filled ids are kept, so a swatch already filled keeps its id)."""
+    rows = upload_rows(out_root)
+    _write_lists(out_root, rows)
     ids = json.load(open(ids_path)) if os.path.isfile(ids_path) else {}
     for r in rows:
         ids.setdefault(r[0], None)
@@ -139,3 +157,19 @@ def write_batch(out_root, ids_path):
         json.dump(dict(sorted(ids.items())), f, indent=2)
         f.write("\n")
     return rows
+
+
+def write_upload_folder(out_root, upload_dir):
+    """Copies exactly the files to upload (FBX, PNG) flat into upload_dir, plus the list files (file column = the bare
+    file name). Nothing else: no manifests, no renders."""
+    rows = upload_rows(out_root)
+    os.makedirs(upload_dir, exist_ok=True)
+    flat = []
+    seen = {}
+    for name, typ, rel, item in rows:
+        base = os.path.basename(rel)
+        assert seen.setdefault(base, rel) == rel, "two different files named %s: %s, %s" % (base, seen[base], rel)
+        shutil.copyfile(os.path.join(out_root, rel), os.path.join(upload_dir, base))
+        flat.append((name, typ, base, item))
+    _write_lists(upload_dir, flat)
+    return flat

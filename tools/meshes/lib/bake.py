@@ -23,11 +23,38 @@ SUFFIX = {ctxmod.MAP_COLOR: "Color", ctxmod.MAP_NORMAL: "Normal", ctxmod.MAP_ROU
 EMIT_INPUT = {ctxmod.MAP_COLOR: "Base Color", ctxmod.MAP_METALNESS: "Metallic"}
 NON_COLOR = "Non-Color"
 UV_NAME = "UVMap"
+SWATCH_PX = 4  # side of a uniform-value swatch PNG
+SWATCH_PERCENT = 100  # a swatch's value is quantised to whole percent
+SWATCH_DIR = "swatches"  # under the out dir, shared by every item exported there
 
 
 def map_name(mesh_name, map_kind):
     """The upload name of a map: the mesh's name plus its kind (GoldMoonCupColor)."""
     return mesh_name + SUFFIX[map_kind]
+
+
+def swatch_name(map_kind, value):
+    """The upload name of the shared swatch for a uniform roughness or metalness: kind plus whole percent
+    (SwatchMetalness100, SwatchRoughness030). Equal values share one upload across meshes and batches."""
+    return "Swatch%s%03d" % (SUFFIX[map_kind], round(value * SWATCH_PERCENT))
+
+
+def write_swatch(map_kind, value, directory):
+    """Writes the swatch PNG (a small grey square, grey level = the quantised value, no colour transform); returns
+    (upload name, path). Roblox resamples a map over the whole UV, so a tiny uniform image is exact: the mesh gets
+    that one value everywhere, with no bake and one shared upload."""
+    name = swatch_name(map_kind, value)
+    level = round(value * SWATCH_PERCENT) / SWATCH_PERCENT
+    img = bpy.data.images.new(name, SWATCH_PX, SWATCH_PX, alpha=False)
+    img.colorspace_settings.name = NON_COLOR
+    img.pixels = [level, level, level, 1.0] * (SWATCH_PX * SWATCH_PX)
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, name + ".png")
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+    return name, path
 
 
 def ensure_uv(obj):
