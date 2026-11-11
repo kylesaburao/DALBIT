@@ -45,6 +45,7 @@ local N: HotbarItem.Names = {
 	Empty = "IsEmpty",
 	Gear = "G",
 	GearDance = "Dancey",
+	GearWork = ToolNames.GEAR.Work,
 }
 local ICONS: HotbarItem.Icons = { gear = "gearIcon", vessel = "glassIcon", food = "foodIcon" }
 
@@ -116,10 +117,22 @@ test("glowsticks: gear in the DANCE tone (44)", function()
 	)
 end)
 
+test("a work tool: gear in the WORK tone (brief 61)", function()
+	local item, problem = HotbarItem.of(reader({ G = ToolNames.GEAR.Work }), N)
+	eq(problem, nil, "problem")
+	eq(item.gear, true, "gear")
+	eq(item.dance, false, "dance")
+	eq(item.work, true, "work")
+	eq(HotbarItem.icon(item, ICONS), "gearIcon", "icon")
+	local sticks = HotbarItem.of(reader({ G = "Dancey" }), N)
+	eq(sticks.work, false, "glowsticks are no work tool")
+end)
+
 test("other gear and a Tool with no attributes: plain gear (16)", function()
 	local other = HotbarItem.of(reader({ G = "Torch" }), N)
 	eq(other.gear, true, "gear")
 	eq(other.dance, false, "dance")
+	eq(other.work, false, "work")
 	local bare = HotbarItem.of(reader({}), N)
 	eq(bare.gear, true, "bare gear")
 	local odd = HotbarItem.of(reader({ K = "Water" }), N)
