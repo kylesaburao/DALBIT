@@ -3,8 +3,8 @@
 rhythm puts them, its glass GLASS_SET back, its dark slots deterministic per tower, cuts leaving no slot part inside
 them and stopping whole slots, the glow panels named for CityLights on the night grid, a chamfer face with no slot and
 its show line, a frustum's span keeping the narrower length's slots with only the end piers widening, each part kind's
-palette role, the piers' recessed panel joints at every joint_pitch with no coplanar faces, and grading turning only
-the reveals BAND.
+palette role, the piers' recessed panel joints at every joint_pitch with no coplanar faces, joint_count matching the
+joints the skin builds, and grading turning only the reveals BAND.
 Run from the repo root:
     python3 studio/context/tests/seoul_towerkit_skin_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
@@ -143,9 +143,9 @@ def check_dark() -> tuple[bool, str]:
     return True, "the same dark slots on every build, NIGHT_DARK_SHARE of them, drawn per tower"
 
 
-def on_face(cut: tuple[float, float, float, float]) -> SP.Cut:
+def on_face(cut: tuple[float, float, float, float], kind: str = V.CUT_STONE) -> SP.Cut:
     """A sample face's (s0, s1, z0, z1) as the world cut on it (the face runs along plan +x at y 0)."""
-    return SP.Cut((cut[0] - LEN / 2, 0.0), (cut[1] - LEN / 2, 0.0), cut[2], cut[3])
+    return SP.Cut((cut[0] - LEN / 2, 0.0), (cut[1] - LEN / 2, 0.0), cut[2], cut[3], kind)
 
 
 def check_cuts() -> tuple[bool, str]:
@@ -169,6 +169,95 @@ def check_cuts() -> tuple[bool, str]:
         if x0 < whole[1] - TOL and x1 > whole[0] + TOL and z0 < whole[3] - TOL and z1 > whole[2] + TOL:
             return False, "a %s part inside the snapped cut %r" % (rows.part(i)[10], whole)
     return True, "a cut over half a slot stops the whole slot with stone; one inside a pier stops none"
+
+
+def check_cut_fields() -> tuple[bool, str]:
+    """Catches the kind field breaking a 4-field Cut (every existing caller), defaulting to anything but stone, or
+    taking an unknown kind."""
+    a, b = (0.0, 0.0), (1.0, 0.0)
+    if SP.Cut(a, b, Z0, Z1).kind != V.CUT_STONE or SP.Cut(a, b, Z0, Z1, V.CUT_OPEN).kind != V.CUT_OPEN:
+        return False, "a 4-field Cut isn't CUT_STONE, or a 5-field Cut drops its kind"
+    try:
+        SP.Cut(a, b, Z0, Z1, "door")
+    except ValueError:
+        return True, "a 4-field Cut constructs as CUT_STONE; an unknown kind raises"
+    return False, "a Cut of unknown kind constructs"
+
+
+def check_stone_cut() -> tuple[bool, str]:
+    """Catches a CUT_STONE cut no longer filling: the slot it overlaps must be stone RECESS deep over its heights, and
+    an explicit CUT_STONE must build exactly what a 4-field cut does."""
+    s0, s1 = spans(build(prism(LEN))[2], LEN)[3]
+    cut = (s0 + SKIP, s1 - SKIP, 200.0, 260.0)
+    rows = build(prism(LEN), cuts=(on_face(cut, V.CUT_STONE),))[0]
+    plain = build(prism(LEN), cuts=(SP.Cut((cut[0] - LEN / 2, 0.0), (cut[1] - LEN / 2, 0.0), cut[2], cut[3]),))[0]
+    if rows.count() != plain.count() or any(rows.part(i) != plain.part(i) for i in range(1, rows.count() + 1)):
+        return False, "an explicit CUT_STONE builds differently from a 4-field cut"
+    x = (s0 - LEN / 2, s1 - LEN / 2)
+    filled = any(close(xs[0], x[0]) and close(xs[1], x[1]) and close(ds[0], 0.0) and close(ds[1], S.RECESS)
+                 and zs[0] <= cut[2] + TOL and zs[1] >= cut[3] - TOL
+                 for xs, ds, zs in ((extent(rows, i, 0), extent(rows, i, 1), extent(rows, i, 2))
+                                    for i in parts(rows, lambda f: f == V.STONE)))
+    if not filled:
+        return False, "no stone fills the slot %r over the stone cut's %g..%g" % (x, cut[2], cut[3])
+    return True, "a stone cut fills its slot with stone RECESS deep, as a 4-field cut does"
+
+
+OPEN_Z = (200.0, 300.0)    # the sample opening's heights: a door's, well inside the span
+
+
+def open_build(z: tuple[float, float], *more: tuple[float, float]) -> tuple[SR.RowWriter, tuple[float, float], SP.Cut]:
+    """A prism with an open cut over z (and one over each of more, stacked on the same slots) from inside a pier to
+    inside a slot, the opening's x it snaps out to, and the first cut."""
+    plain = spans(build(prism(LEN))[2], LEN)
+    lo, hi = plain[2][1] + SKIP, plain[5][1] - SKIP          # inside the pier after slot 2, inside slot 5
+    cuts = tuple(on_face((lo, hi, h[0], h[1]), V.CUT_OPEN) for h in (z,) + more)
+    return build(prism(LEN), cuts=cuts)[0], (plain[2][1] - LEN / 2, plain[5][1] - LEN / 2), cuts[0]
+
+
+def boxes(rows: SR.RowWriter) -> list[tuple[int, tuple[float, float], tuple[float, float], tuple[float, float]]]:
+    return [(i, extent(rows, i, 0), extent(rows, i, 1), extent(rows, i, 2)) for i in range(1, rows.count() + 1)]
+
+
+def check_open_void() -> tuple[bool, str]:
+    """Catches an open cut that still builds glass, screen, slot, pier, course or joint inside it (a walled-off door):
+    no part may reach into the opening between its reveals, its sill and its head, at any depth; the same at the span's
+    foot, where it has no sill, and for two openings stacked on the same slots (each column's stone between them)."""
+    gap = 2 * S.SILL_H + 2 * V.FRAME_W + 2 * V.MIN_SIZE      # head, a slot run just over its frame, sill
+    above = (OPEN_Z[1] + gap, OPEN_Z[1] + gap + (OPEN_Z[1] - OPEN_Z[0]))
+    for zs_open in ((OPEN_Z,), ((Z0, OPEN_Z[1]),), (OPEN_Z, above)):
+        rows, (x0, x1), _ = open_build(*zs_open)
+        clear = (x0 + S.REVEAL_W, x1 - S.REVEAL_W)
+        for z in zs_open:
+            for i, xs, _ds, zs in boxes(rows):
+                if overlap(xs, clear) > TOL and overlap(zs, z) > TOL:
+                    return False, "a %s part %r x %r inside the opening %r x %r" % (rows.part(i)[10], xs, zs, clear, z)
+    return True, "nothing inside an open cut's opening, mid-span, at the span's foot or stacked two on one column"
+
+
+def check_open_lining() -> tuple[bool, str]:
+    """Catches an opening left unlined (the slots' pockets and the pier cores showing): a reveal plate on each jamb, a
+    stone head above and a sill below, each RECESS deep from the pier face; no sill at the span's foot; joint_count
+    still matching the joints built; and no two faces fighting."""
+    rows, (x0, x1), cut = open_build(OPEN_Z)
+    comp = components(rows)
+    z0, z1 = OPEN_Z
+    want = [((x0, x0 + S.REVEAL_W), (z0, z1), S.COMPONENT_REVEAL),
+            ((x1 - S.REVEAL_W, x1), (z0, z1), S.COMPONENT_REVEAL),
+            ((x0, x1), (z1, z1 + S.SILL_H), V.PIECE_SLOT), ((x0, x1), (z0 - S.SILL_H, z0), V.PIECE_SLOT)]
+    for xw, zw, kind in want:
+        if not any(comp[i] == kind and rows.part(i)[10] == V.STONE and close(xs[0], xw[0]) and close(xs[1], xw[1])
+                   and close(zs[0], zw[0]) and close(zs[1], zw[1]) and close(ds[0], 0.0) and close(ds[1], S.RECESS)
+                   for i, xs, ds, zs in boxes(rows)):
+            return False, "no %s stone %r x %r RECESS deep lining the opening" % (kind, xw, zw)
+    foot = open_build((Z0, z1))[0]
+    if any(overlap(xs, (x0, x1)) > TOL and zs[1] < z1 - TOL for _i, xs, _ds, zs in boxes(foot)):
+        return False, "an opening at the span's foot has stone under it"
+    built = sum(1 for k in comp.values() if k == S.COMPONENT_JOINT)
+    if S.joint_count(prism(LEN), Z0, Z1, V.JOINT_PITCH, cuts=(cut,)) != built:
+        return False, "joint_count misses the joints the opening removes (%d built)" % built
+    ok, msg = coplanar(rows)
+    return ok, "jamb reveals, head and sill RECESS deep line the opening, none at the foot; %s" % msg if ok else msg
 
 
 def check_pockets() -> tuple[bool, str]:
@@ -335,8 +424,9 @@ def check_real_faces() -> tuple[bool, str]:
         "GLASS_SET, all within RECESS, the slots as slots_at reads them at both ends" % faces
 
 
-def check_real_cut() -> tuple[bool, str]:
-    """Catches the skin and the face query stopping different slots for one world cut on a tapered face."""
+def real_cut() -> tuple[SP.TowerSpec, F.Face, SP.Cut]:
+    """NEEDLE's first main face and a world cut on it round CUT_Z, CUT_H tall, over half its second slot and SKIP
+    of the pier past it."""
     spec = towers()[1]
     f = next(x for x in spec.form.faces(0) if x.kind == F.FACE_MAIN)
     s0, s1 = FQ.slots_at(spec, 0, f.index, CUT_Z, cuts=False)[1]
@@ -344,11 +434,16 @@ def check_real_cut() -> tuple[bool, str]:
     u = TR.unit((b[0] - a[0], b[1] - a[1], 0.0))
     pa = (a[0] + u[0] * (s0 + s1) / 2, a[1] + u[1] * (s0 + s1) / 2)
     pb = (a[0] + u[0] * (s1 + SKIP), a[1] + u[1] * (s1 + SKIP))
-    z0, z1 = CUT_Z - CUT_H / 2, CUT_Z + CUT_H / 2
-    cut = SP.TowerSpec(spec.key, spec.form, (), spec.pattern, None, (), (SP.Cut(pa, pb, z0, z1),))
-    half = math.dist(a, b) / 2
+    return spec, f, SP.Cut(pa, pb, CUT_Z - CUT_H / 2, CUT_Z + CUT_H / 2)
+
+
+def check_real_cut() -> tuple[bool, str]:
+    """Catches the skin and the face query stopping different slots for one world cut on a tapered face."""
+    spec, f, c = real_cut()
+    cut = SP.TowerSpec(spec.key, spec.form, (), spec.pattern, None, (), (c,))
+    half = math.dist(*edge(spec, f.index, CUT_Z)) / 2
     want = [(q0 - half, q1 - half) for q0, q1 in FQ.slots_at(cut, 0, f.index, CUT_Z)]
-    out = build(f, spec.key, f.z0, f.z1, cuts=(SP.Cut(pa, pb, z0, z1),), pattern=spec.pattern)[2]
+    out = build(f, spec.key, f.z0, f.z1, cuts=(c,), pattern=spec.pattern)[2]
     got = sorted((centred(spec, f.index, s.a, s.z0), centred(spec, f.index, s.b, s.z0)) for s in out.slots
                  if s.z0 <= CUT_Z < s.z1)
     if not same(got, want) or len(want) != len(FQ.slots_at(spec, 0, f.index, CUT_Z, cuts=False)) - 1:
@@ -422,6 +517,30 @@ def check_joints() -> tuple[bool, str]:
         "deep, across each pier's stone face, on two spans" % (total, V.JOINT_PITCH)
 
 
+def check_joint_count() -> tuple[bool, str]:
+    """Catches joint_count drifting from the skin: a count that misses or adds a pier, a joint band or a part of a
+    split strip, counts joints on a chamfer face, or reads a cut the skin doesn't, on every face of a turned GUST
+    block and NEEDLE's tapering shaft (whole and over SPAN, off the pitch grid), at JOINT_PITCH and JOINT_PITCH_WIDE,
+    and on NEEDLE's face with a cut."""
+    spec, f, c = real_cut()
+    cases = [(s, x, z0, z1, ()) for s in towers() for x in s.form.faces(0)
+             for z0, z1 in ((x.z0, x.z1), SPAN) if z1 <= x.z1] + [(spec, f, f.z0, f.z1, (c,))]
+    total = 0
+    for s, x, z0, z1, cuts in cases:
+        for pitch in (V.JOINT_PITCH, V.JOINT_PITCH_WIDE):
+            rows = build(x, s.key, z0, z1, cuts=cuts, pattern=s.pattern, joint_pitch=pitch)[0]
+            built = sum(1 for k in components(rows).values() if k == S.COMPONENT_JOINT)
+            counted = S.joint_count(x, z0, z1, pitch, cuts=cuts)
+            if counted != built:
+                return False, "%s face %d (%s) %g..%g at pitch %g with %d cuts: joint_count %d, the skin built %d" % (
+                    s.key, x.index, x.kind, z0, z1, pitch, len(cuts), counted, built)
+            total += built
+    if total == 0:
+        return False, "no joints built on any of %d spans" % len(cases)
+    return True, "joint_count matches the %d joints the skin builds over %d spans at two pitches, one with a cut" % (
+        total, len(cases))
+
+
 def faces_of(rows: SR.RowWriter, i: int) -> list[tuple[int, int, float, tuple[float, float], tuple[float, float]]]:
     """A box's six faces on the sample face's axes: (axis, outward sign, plane, and its extents on the other two)."""
     ext = [extent(rows, i, a) for a in range(3)]
@@ -441,7 +560,10 @@ def check_coplanar() -> tuple[bool, str]:
     """Catches z-fighting: two parts' faces facing the same way in one plane over a shared area (a joint flush with
     the pier face, a reveal on a course). Faces that touch back to back or only meet at an edge are fine; the lattice's
     turned bars are left out (they lie inside the frame)."""
-    rows, _, _ = build(prism(LEN))
+    return coplanar(build(prism(LEN))[0])
+
+
+def coplanar(rows: SR.RowWriter) -> tuple[bool, str]:
     comp = components(rows)
     buckets: dict[tuple[int, int, float], list[tuple[int, tuple[float, float], tuple[float, float]]]] = {}
     for i, c in comp.items():
@@ -477,10 +599,11 @@ def check_graded() -> tuple[bool, str]:
     return True, "graded turns only the %d reveals BAND; every other part is the same" % flipped
 
 
-CHECKS = (check_rhythm, check_glass_set, check_dark, check_cuts, check_pockets, check_panels, check_chamfer,
+CHECKS = (check_rhythm, check_glass_set, check_dark, check_cuts, check_cut_fields, check_stone_cut, check_open_void,
+          check_open_lining, check_pockets, check_panels, check_chamfer,
           check_frustum,
           check_real_faces, check_real_cut,
-          check_roles, check_joints, check_coplanar, check_graded,
+          check_roles, check_joints, check_joint_count, check_coplanar, check_graded,
           check_counts, check_refuses)
 
 

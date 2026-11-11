@@ -6,9 +6,10 @@ Run from the repo root: python3 studio/context/tests/seoul_stadium_wall_test.py
 It builds the wall, checks what the module's checks don't measure (the ring beam's faces and top, a grade pier's foot,
 shaft and faces, an arch pier's shoe on the arch beam, the joint beams' top inside the seam, the arch beam under the
 ring beam, the cap bare over every pier bearing, no louvre on a built pier's bearing, the fork saddles up to the ring
-beam's underside and mirrored about the arrival's axis, build and emit agreeing; brief 56's material pass: a grade
-pier Charcoal below the concourse roof's top and oak above, the louvres dark bronze, the band's three strips round a
-grade pier at the band's height, the ring line's strips under the ring beam), runs seoul_stadium_wall_checks through
+beam's underside and mirrored about the arrival's axis, build and emit agreeing; brief 60's cap round a made-up tower
+fin on the wall top; brief 56's material pass: a grade pier Charcoal below the concourse roof's top and oak above,
+the louvres dark bronze, the band's three strips round a grade pier at the band's height, the ring line's strips under
+the ring beam), runs seoul_stadium_wall_checks through
 seoul_stadium_wall.checks, prints the parts per model, and ends `ALL PASS` (exit 0) or lists each FAIL (exit 1).
 """
 from __future__ import annotations
@@ -23,9 +24,12 @@ CONTEXT = os.path.dirname(HERE)
 sys.path.insert(0, CONTEXT)
 
 import seoul_plan  # noqa: E402
+import seoul_roof_edges as redges  # noqa: E402
+import seoul_roof_geom as rgeom  # noqa: E402
 import seoul_rows as rows  # noqa: E402
 import seoul_stadium_dims as dims  # noqa: E402
 import seoul_stadium_drum as drum  # noqa: E402
+import seoul_stadium_drum_checks as drum_checks  # noqa: E402
 import seoul_stadium_wall as wall  # noqa: E402
 import seoul_stadium_wall_beams as beams  # noqa: E402
 import seoul_stadium_wall_dims as wdims  # noqa: E402
@@ -40,6 +44,10 @@ ARCH_DEG = 246.0     # an arch pier's
 
 FINISH = rows.FIELDS[rows.KEY_PARTS].index("finish")
 WRAP = 3             # the band's strips round a grade pier: its two sides and its front
+FIN_SKEW_DEG = 20.0  # the made-up fin's faces turned this far off its bay line's ray, so no face is square to a chord
+FIN_REACH = 3.0      # the made-up fin runs this many ring beam depths across the drum's line, past both its faces
+CLEAR_FACETS = 2     # the made-up fin's bay line stands at least this many facets from any fork's
+SET = redges.COPLANAR_SET
 
 results: list[tuple[bool, str]] = []
 
@@ -185,6 +193,70 @@ def test_materials(ctx: Any, probe: Probe, plan: wall.Plan) -> None:
     check(set(probe.rec.written) == set(strips.ROLES), "the strips of %s" % ", ".join(sorted(probe.rec.written)))
 
 
+def _cap_parts(ctx: Any, plan: wall.Plan, stones: Any) -> list[tuple[tuple[float, float, float], ...]]:
+    """The ring's cap shingles and raised tiles (corner tuples) built with the beams round these stones."""
+    rec = wall.Record(ctx.rows())
+    beams.build(ctx, rec, plan, stones)
+    return [tuple(tuple(p) for p in rec.w.corners(i)) for i in rec.parts
+            if rec.kinds.get(i) in (wall.C_SHINGLE, wall.C_RAISED)]
+
+
+def _fin(ctx: Any, plan: wall.Plan, j: int) -> tuple[list[tuple[float, float]], Any, tuple[float, float]]:
+    """A made-up tower fin across the ring beam on bay line j, skewed off its ray, standing only above the ring beam's
+    top (as a fin springing from the drum's top): its plan outline, its outlines_at and its across direction (plan)."""
+    a0, a1 = plan.ring_a
+    mid = wall.at(drum.theta(j), 0.0, (a0 + a1) / 2 / beams.COS_H)
+    d = wall.unit(drum.theta(j) + FIN_SKEW_DEG)
+    t = (-d[1], d[0])
+    reach, half = FIN_REACH * (a1 - a0) / 2, plan.m(wall.SHINGLE_MAX) / 2
+    corners = [(mid[0] + u * reach * d[0] + v * half * t[0], mid[1] + u * reach * d[1] + v * half * t[1])
+               for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    outline = [ctx.xy(*c) for c in corners]
+    top = ctx.z(plan.ring_z[1])
+    o, tip = ctx.xy(0.0, 0.0), ctx.xy(*t)
+    across = (tip[0] - o[0], tip[1] - o[1])
+
+    def outlines_at(z: float) -> list[list[tuple[float, float]]]:
+        return [outline] if z > top else []
+
+    return outline, outlines_at, across
+
+
+def test_cap_round_stone(ctx: Any, plan: wall.Plan) -> None:
+    """The cap round a made-up tower fin crossing the ring beam's top (brief 60): no shingle or raised tile nearer than
+    COPLANAR_SET to it, the pieces either side of the cut ending exactly COPLANAR_SET off its skewed faces, and every
+    cap piece clear of it built as without it. It catches the cap running into a tower's stone on the wall top, a cut
+    left short of or past the SET spacing, a stone read only at the shingles' underside (the fin is absent there), and
+    a cut that reshuffles the cap or its tile scatter elsewhere on the ring."""
+    forks = beams.fork_bearings(ctx)
+    j = next(j for j in range(dims.RING_FACETS)
+             if all(abs(wall.stadium.wrap(drum.theta(j) - f)) > CLEAR_FACETS * drum.FACET_DEG for f in forks))
+    outline, outlines_at, across = _fin(ctx, plan, j)
+    centre = (sum(p[0] for p in outline) / len(outline), sum(p[1] for p in outline) / len(outline))
+
+    def gap(part: Any) -> float:
+        return rgeom.plan_distance(drum_checks.hull([(p[0], p[1]) for p in part]), outline)
+
+    def side(part: Any) -> bool:
+        return sum((p[0] - centre[0]) * across[0] + (p[1] - centre[1]) * across[1] for p in part) > 0
+
+    clear, cut = _cap_parts(ctx, plan, []), _cap_parts(ctx, plan, [outlines_at])
+    crossed = [q for q in clear if gap(q) < SET]
+    nearest = {s: min((gap(q) for q in cut if side(q) == s), default=math.inf) for s in (False, True)}
+    worst = min(gap(q) for q in cut)
+    kept = set(cut)
+
+    def same(q: Any, r: Any) -> bool:   # a cut shingle's far part, rebuilt from its new end, within the rows' rounding
+        return len(q) == len(r) and all(abs(u - v) <= redges.FIT_TOL for a, b in zip(q, r) for u, v in zip(a, b))
+
+    moved = [q for q in clear if gap(q) >= SET and q not in kept and not any(same(q, r) for r in cut)]
+    check(len(crossed) > 0 and worst >= SET - redges.FIT_TOL
+          and all(abs(g - SET) <= redges.FIT_TOL for g in nearest.values()) and len(moved) == 0,
+          "the cap round a fin on bay line %d: %d pieces crossed it unclipped; clipped, the nearest %.4f off it "
+          "(want COPLANAR_SET %g, %.4f and %.4f either side), %d clear pieces changed" % (
+              j, len(crossed), worst, SET, nearest[False], nearest[True], len(moved)))
+
+
 def main() -> int:
     objects, constants, _ = seoul_plan.load_archive()
     ctx = seoul_plan.Ctx(objects, constants)
@@ -201,6 +273,7 @@ def main() -> int:
     test_piers(ctx, probe, plan)
     test_beams(ctx, probe, plan)
     test_materials(ctx, probe, plan)
+    test_cap_round_stone(ctx, plan)
     for passed, msg in wall.checks(ctx, {}):
         check(passed, msg)
     failed = [m for ok, m in results if not ok]

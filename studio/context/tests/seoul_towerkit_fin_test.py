@@ -243,7 +243,8 @@ def column(face):
 
 def check_pilaster():
     """Catches a pilaster that doesn't cover its column by PILASTER_COVER on every side but the face's, stands off
-    the face plane, lacks its cap (CAP_T on z1), or whose cut doesn't span its width and height."""
+    the face plane, lacks its cap (CAP_T on z1), whose cut doesn't span its width and height, or whose plan
+    (pilaster_plan, no sink) differs from what pilaster() builds."""
     face = gust_face()
     env = column(face)
     rows = SR.RowWriter()
@@ -266,7 +267,9 @@ def check_pilaster():
     cut = (abs(math.dist(out.cut.a, out.cut.b) - width) <= TOL and (out.cut.z0, out.cut.z1) == HOUSED
            and all(abs(line_distance(p, a, b)) <= TOL for p in (out.cut.a, out.cut.b)))
     ok = all(abs(c - V.PILASTER_COVER) <= TOL for c in cover) and back <= TOL and plan and heights and cut
-    capped = out.top == HOUSED[1] + V.CAP_T and len(out.parts) > 1 and sink.counts().get(V.PIECE_CAP, 0) > 0
+    plan = FN.pilaster_plan(face, env, *HOUSED)
+    same = (plan.outline, plan.top, plan.cut, plan.parts) == (out.outline, out.top, out.cut, ())
+    capped = same and out.top == HOUSED[1] + V.CAP_T and len(out.parts) > 1 and sink.counts().get(V.PIECE_CAP, 0) > 0
     capped = capped and rows.part(out.parts[0])[PART_FIELDS.index("finish")] == V.FIN
     ok = ok and capped and V.PILASTER_COVER >= TV.SET
     try:
