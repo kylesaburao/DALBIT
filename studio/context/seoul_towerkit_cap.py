@@ -2,7 +2,7 @@
 """The shared tower kit's cap (brief 60 items 6 to 8; docs/detail-notes/60-towers/kit.md "Pieces" 6): the horizontal
 stone where a block steps in (GUST's turns, SKY GATE's setback), a tier steps (NEEDLE's crown), or an opening shows an
 underside or reveal (SKY GATE's lintel and legs). Pure Python 3, stdlib plus the kit modules; writes through a
-seoul_towerkit_sink.Sink (piece PIECE_CAP), finish STONE, CAP_T thick (Kit.SeoulTowerKit.CAP_T).
+seoul_towerkit_sink.Sink (piece PIECE_CAP), in the finish the caller gives, CAP_T thick (Kit.SeoulTowerKit.CAP_T).
 
 Units: plan studs; z is above the street. Outlines are counter-clockwise and convex.
 
@@ -14,13 +14,15 @@ piece is a level slab through seoul_towerkit_eave.slab_polygon: a rectangle one 
 other triangle two; a piece of more than four points is cut into triangles by ears, the fattest ear first.
 
 API
-    cap(sink, outer, inner, z, *, soffit=False) -> list[int]: the stone covering `outer` less `inner` (None: all of
-        outer), sitting on z (from z to z + CAP_T); with soffit, hanging below z (from z - CAP_T to z: an underside,
-        its top face at z), the ruled heights the junction reads.
+    cap(sink, outer, inner, z, *, soffit=False, finish) -> list[int]: the stone covering `outer` less `inner` (None:
+        all of outer), sitting on z (from z to z + CAP_T); with soffit, hanging below z (from z - CAP_T to z: an
+        underside, its top face at z), the ruled heights the junction reads. finish is the piece's role (STONE on a
+        block top, SOFFIT on a soffit, FIN on a pilaster's top).
         Returns the Parts indices ([] when inner covers outer). ValueError for an outline that isn't convex and
         counter-clockwise, or a piece thinner than a part can be (seoul_towers_rows.MIN_LEG).
-    pieces(outer, inner) -> list[Outline]: the disjoint convex pieces above, counter-clockwise (pure; the tests and
-        the face query read it).
+    pieces(outer, inner) -> list[Outline]: the disjoint convex pieces above, counter-clockwise (pure; the tests, the
+        face query and the collar read it).
+    triangles(poly) -> list of triangles: a convex polygon cut into triangles by ears, the fattest ear first (pure).
 
 The suite: python3 studio/context/tests/seoul_towerkit_cap_test.py
 """
@@ -122,7 +124,7 @@ def _width(poly: Sequence[F.Point2]) -> float:
     return best
 
 
-def _triangles(poly: Sequence[F.Point2]) -> list[tuple[F.Point2, F.Point2, F.Point2]]:
+def triangles(poly: Sequence[F.Point2]) -> list[tuple[F.Point2, F.Point2, F.Point2]]:
     """A convex polygon cut into triangles by ears, the fattest ear first."""
     ring = list(poly)
     out = []
@@ -134,7 +136,8 @@ def _triangles(poly: Sequence[F.Point2]) -> list[tuple[F.Point2, F.Point2, F.Poi
     return out
 
 
-def cap(sink: SK.Sink, outer: F.Outline, inner: Optional[F.Outline], z: float, *, soffit: bool = False) -> list[int]:
+def cap(sink: SK.Sink, outer: F.Outline, inner: Optional[F.Outline], z: float, *, soffit: bool = False,
+        finish: str) -> list[int]:
     """The cap stone (module docstring)."""
     meta = sink.meta(V.PIECE_CAP, COMPONENT_CAP)
     up = -CAP_T if soffit else CAP_T
@@ -142,10 +145,10 @@ def cap(sink: SK.Sink, outer: F.Outline, inner: Optional[F.Outline], z: float, *
     for piece in pieces(outer, inner):
         if _width(piece) < TR.MIN_LEG:
             raise ValueError("%s.cap: a piece of the region is thinner than %r studs: %r" % (MODULE, TR.MIN_LEG, piece))
-        polys: list[Sequence[F.Point2]] = [piece] if len(piece) <= QUAD else list(_triangles(piece))
+        polys: list[Sequence[F.Point2]] = [piece] if len(piece) <= QUAD else list(triangles(piece))
         for poly in polys:
             cx = sum(p[0] for p in poly) / len(poly)
             cy = sum(p[1] for p in poly) / len(poly)
             pts = [(p[0], p[1], z) for p in poly]
-            out += E.slab_polygon(sink, V.PIECE_CAP, pts, CAP_T, (cx, cy, z + up), finish=V.STONE, meta=meta)
+            out += E.slab_polygon(sink, V.PIECE_CAP, pts, CAP_T, (cx, cy, z + up), finish=finish, meta=meta)
     return out

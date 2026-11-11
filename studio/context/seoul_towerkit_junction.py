@@ -24,12 +24,13 @@ What it builds, in the storey z0 to z1 (the caller's levels; the kit types none)
   The section is the stadium forks' oak branch (seoul_stadium_wall_dims.BRANCH_SECTION: across, deep). One diagonal
   runs through; the other is COPLANAR_SET shallower on each face, so the two cross in one plane with no coplanar faces.
 - The stone, through the kit's pieces: the band round lower with its top at z0 (band); block 3's top from lower to the
-  glass line, from z0 to z0 + CAP_T (cap); block 4's underside outside the glass line, from z1 - CAP_T to z1 (cap,
-  soffit), so the decks' edges show between them. The caps' stone lies in the storey, outside the glass line.
+  glass line, from z0 to z0 + CAP_T (cap, STONE); block 4's underside outside the glass line, from z1 - CAP_T to z1
+  (cap, soffit, SOFFIT), so the decks' edges show between them. The caps' stone lies in the storey, outside the glass line.
 
 API
-    junction(sink, lower, upper, z0, z1) -> JunctionOut: lower and upper CCW convex outlines (block 3's top and block
-        4's bottom), z0 and z1 the storey. ValueError on a clockwise outline, a storey that isn't MOONLIGHT's, or a bay
+    junction(sink, lower, upper, z0, z1, *, accent) -> JunctionOut: lower and upper CCW convex outlines (block 3's top
+        and block 4's bottom), z0 and z1 the storey; accent, the tower's accent metal (the band's edge,
+        seoul_towerkit_values.accent_metal). ValueError on a clockwise outline, a storey that isn't MOONLIGHT's, or a bay
         too small for its X.
     JunctionOut(glazing, floor_deck, ceiling_deck, band, bays, parts): the glass line (an Outline), each deck's
         (bottom, top), the band's BandOut (its eave_line is the show polyline), each Bay (side index into glazing, the
@@ -240,16 +241,16 @@ def _check(lower: F.Outline, upper: F.Outline, z0: float, z1: float) -> None:
                          % (z0, z1, STOREY))
 
 
-def junction(sink: SK.Sink, lower: F.Outline, upper: F.Outline, z0: float, z1: float) -> JunctionOut:
+def junction(sink: SK.Sink, lower: F.Outline, upper: F.Outline, z0: float, z1: float, *, accent: str) -> JunctionOut:
     _check(lower, upper, z0, z1)
     base = z0 - Z_DECK_BOT                           # MOONLIGHT's plan z 0 in the tower's z
     floor_deck, ceiling_deck = (z0, base + Z_LOWER), (base + Z_SOFFIT, z1)
     glazing = tuple(TL.inset(list(lower), V.JUNCTION_INSET))
     sides = _sides(glazing)
     bays = _bays(sides)
-    band = B.band(sink, lower, z0)
-    C.cap(sink, lower, glazing, z0)
-    C.cap(sink, upper, glazing, z1, soffit=True)
+    band = B.band(sink, lower, z0, accent=accent)
+    C.cap(sink, lower, glazing, z0, finish=V.STONE)
+    C.cap(sink, upper, glazing, z1, soffit=True, finish=V.SOFFIT)
     parts = _decks(sink, glazing, [(floor_deck, DECK), (ceiling_deck, CEILING)])
     parts += _glazing(sink, sides, floor_deck[1], ceiling_deck[0])
     parts += _accents(sink, sides, bays, floor_deck[1], ceiling_deck[0])

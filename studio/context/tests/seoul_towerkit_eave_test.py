@@ -3,7 +3,8 @@
     python3 studio/context/tests/seoul_towerkit_eave_test.py
 Prints PASS or FAIL per check, then ALL PASS or the failure count; exits 1 on a failure.
 
-Also the kit tests' part geometry, read back from the emitted rows (seoul_towerkit_band_test and
+The surface and z-fight checks on a non-convex outline borrow seoul_towerkit_band_test's probes (imported where used,
+as that suite imports this one). Also the kit tests' part geometry, read back from the emitted rows (seoul_towerkit_band_test and
 seoul_towerkit_cap_test import it): part_faces(row) and inside(row, p).
 """
 import math
@@ -13,6 +14,7 @@ from pathlib import Path
 CONTEXT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(CONTEXT))
 import seoul_rows as SR  # noqa: E402
+import seoul_towerkit_band as B  # noqa: E402
 import seoul_towerkit_eave as E  # noqa: E402
 import seoul_towerkit_form as F  # noqa: E402
 import seoul_towerkit_sink as SK  # noqa: E402
@@ -120,7 +122,7 @@ def check_joints(of=None):
         nxt = ring[(k + 1) % len(ring)]
         for field in ("inner", "bottom", "top", "top_inner", "bottom_inner", "mitre"):
             bad += 0 if getattr(seg, field)[1] == getattr(nxt, field)[0] else 1
-    what = "plain outline" if of is None else "Shape"
+    what = "plain outline" if of is None else ("Shape" if isinstance(of, F.Shape) else "wrapped outline")
     return bad == 0, f"{what}: segment ends shared exactly round the ring ({len(ring)} segments, {bad} off)"
 
 
@@ -242,16 +244,148 @@ def check_mitre():
 
 
 def check_refusals():
-    """Catches a clockwise or non-convex outline accepted (the skin and the mitres assume convex)."""
+    """Catches a clockwise outline or one with a straight vertex accepted (no mitre there)."""
     square = ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
-    dent = ((0.0, 0.0), (10.0, 0.0), (5.0, 2.0), (10.0, 10.0), (0.0, 10.0))
+    straight = ((0.0, 0.0), (5.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
     refused = 0
-    for pts in (tuple(reversed(square)), dent):
+    for pts in (tuple(reversed(square)), straight):
         try:
             E.eave_ring(pts, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1)
         except ValueError:
             refused += 1
     return refused == 2, f"{refused} of 2 bad outlines refused"
+
+
+def wrapped():
+    """A block with a fin wrapped on its south side: two reflex vertices where the fin meets the block, its two
+    sides shorter than BAND_LIFT_RUN (one corner each) and its front shorter than two runs."""
+    run = V.BAND_LIFT_RUN
+    w, d, fin, out = 6 * run, 4 * run, 0.4 * run, 0.5 * run
+    a, b = (w - fin) / 2, (w + fin) / 2
+    return ((0.0, 0.0), (a, 0.0), (a, -out), (b, -out), (b, 0.0), (w, 0.0), (w, d), (0.0, d))
+
+
+REFLEX = (1, 4)          # wrapped()'s reflex vertices
+FIN_SIDES = (1, 3)       # its sides with one corner (the fin's sides)
+
+
+def check_reflex():
+    """Catches a reflex vertex that lifts or takes the tip (it must stand level, BAND_PROUD out on its plain mitre), a
+    one-corner side whose ease doesn't come down to the plain projection at its reflex end, or a reflex vertex whose
+    neighbours don't share its station exactly."""
+    pts = wrapped()
+    ring = band_ring(pts)
+    bad = []
+    for k, seg in enumerate(ring):
+        for e in (0, 1):
+            i = pts.index(seg.inner[e]) if seg.inner[e] in pts else None
+            if i in REFLEX:
+                n0 = F.edge_normal(pts[i - 1], pts[i])
+                n1 = F.edge_normal(pts[i], pts[(i + 1) % len(pts)])
+                m = E._mitre(n0, n1)
+                want = (pts[i][0] + m[0] * V.BAND_PROUD, pts[i][1] + m[1] * V.BAND_PROUD)
+                if seg.lift[e] != 0.0 or seg.proj[e] != V.BAND_PROUD or math.dist(seg.bottom[e][:2], want) > TOL:
+                    bad.append((k, e))
+    for side in FIN_SIDES:
+        segs = [s for s in ring if s.side == side]
+        lifted = [s for s in segs if not s.level]
+        if len(lifted) != V.EAVE_SEGS or len(segs) != V.EAVE_SEGS:
+            bad.append(("side", side, len(segs)))
+    return len(bad) == 0, f"reflex vertices level at BAND_PROUD on their mitres; the fin's sides ease over their length ({bad})"
+
+
+def check_split():
+    """Catches a split segment whose halves don't share the cut exactly or don't lie on the segment."""
+    seg = [s for s in band_ring() if not s.level][2]
+    a, b = E.split(seg, 0.25)
+    ok = a.bottom[1] == b.bottom[0] and a.top[1] == b.top[0] and a.inner[1] == b.inner[0]
+    ok = ok and a.bottom[0] == seg.bottom[0] and b.top[1] == seg.top[1]
+    want = tuple(seg.top[0][k] + (seg.top[1][k] - seg.top[0][k]) * 0.25 for k in range(3))
+    ok = ok and math.dist(a.top[1], want) <= TOL and a.normal == seg.normal
+    return ok, "split at a quarter: halves meet on the segment's own lines"
+
+
+def _stone_rows(ring, breaks=None):
+    """Every segment of ring through stone with the band's skin (no gaps), and the rows."""
+    rows, sink, meta = fresh()
+    for k, seg in enumerate(ring):
+        ends = () if breaks is None else breaks.get(k, ())
+        E.stone(sink, V.PIECE_EAVE, seg, skin=B.SKIN, finish=V.BAND, underside=V.SOFFIT, meta=meta,
+                component=COMPONENT, breaks=ends)
+    return [rows.part(i + 1) for i in range(rows.count())]
+
+
+def _samples(seg):
+    """(point, outward normal, finish) on the segment's outer face, underside and top (seoul_towerkit_band_test's)."""
+    import seoul_towerkit_band_test as BT
+    n = (seg.normal[0], seg.normal[1], 0.0)
+    out = []
+    for u in BT.GRID:
+        o = BT.lerp(seg.bottom[0], seg.bottom[1], u)
+        top = seg.top[0][2] + (seg.top[1][2] - seg.top[0][2]) * u
+        out += [((o[0], o[1], o[2] + (top - o[2]) * h), n, V.BAND) for h in BT.GRID]
+        for h in BT.GRID:
+            i = BT.lerp(seg.bottom_inner[0], seg.bottom_inner[1], u)
+            out.append((BT.lerp(i, o, h), (0.0, 0.0, -1.0), V.SOFFIT))
+    return out + [(p, nn, V.BAND) for p, nn in BT.top_samples(seg)]
+
+
+def _surface_faults(ring, parts):
+    import seoul_towerkit_band_test as BT
+    gaps, proud = [], []
+    for k, seg in enumerate(ring):
+        for p, n, finish in _samples(seg):
+            if not BT.hits(parts, TR.add(p, TR.scale(n, -BT.PROBE)), finish):
+                gaps.append(k)
+            if BT.hits(parts, TR.add(p, TR.scale(n, BT.PROBE))):
+                proud.append(k)
+    return gaps, proud
+
+
+def check_reflex_stone():
+    """Catches stone on a non-convex outline (the fin's square corners, its reflex vertices) with a gap in its
+    surfaces, stone proud of them, or two faces z-fighting (the joints gate's rule, seoul_towerkit_band_test)."""
+    import seoul_towerkit_band_test as BT
+    ring = band_ring(wrapped())
+    parts = _stone_rows(ring)
+    gaps, proud = _surface_faults(ring, parts)
+    fights = BT.zfights(parts)
+    ok = len(gaps) == 0 and len(proud) == 0 and len(fights) == 0
+    return ok, (f"stone round the wrapped outline: {len(parts)} parts, {len(gaps)} gaps, {len(proud)} proud, "
+                f"{len(fights)} z-fights {fights[:3]}")
+
+
+def check_breaks():
+    """Catches a broken ring's end left open (a probe just inside the end's station plane finds no stone), stone past
+    it, or a z-fight at the end plates: the fin's front side dropped, its neighbours broken at the fin's corners."""
+    import seoul_towerkit_band_test as BT
+    ring = band_ring(wrapped())
+    front = 2
+    keep = [k for k, s in enumerate(ring) if s.side != front]
+    kept = [ring[k] for k in keep]
+    breaks = {}
+    for j, k in enumerate(keep):
+        if ring[(k + 1) % len(ring)].side == front:
+            breaks[j] = (1,)
+        if ring[k - 1].side == front:
+            breaks[j] = (0,)
+    parts = _stone_rows(kept, breaks)
+    bad = []
+    for j, ends in breaks.items():
+        seg = kept[j]
+        for e in ends:
+            q = seg.quad(e)
+            t = TR.unit(TR.sub(seg.bottom[1], seg.bottom[0]))
+            away = TR.scale(t, -1.0 if e == 0 else 1.0)
+            for wa, wb in ((0.25, 0.5), (0.5, 0.25), (0.75, 0.75)):
+                p = BT.lerp(BT.lerp(q[0], q[1], wa), BT.lerp(q[3], q[2], wa), wb)
+                if not BT.hits(parts, TR.add(p, TR.scale(away, BT.PROBE)), V.BAND):
+                    bad.append((j, e, "open"))
+                if BT.hits(parts, TR.add(p, TR.scale(away, 3 * BT.PROBE + B.SKIN))):
+                    bad.append((j, e, "past"))
+    fights = BT.zfights(parts)
+    return len(bad) == 0 and len(fights) == 0 and len(breaks) == 2, (
+        f"a broken ring's {len(breaks)} ends closed by their plates ({bad[:4]}), {len(fights)} z-fights")
 
 
 def check_slabs():
@@ -313,9 +447,10 @@ def check_course():
 
 
 def main():
-    results = [check_joints(), check_joints(shape()), check_count(), check_lift_law(), check_ease(),
-               check_chamfer_share(), check_shape_corners(), check_shape_clamp(), check_mitre(),
-               check_refusals(), check_slabs(), check_course()]
+    results = [check_joints(), check_joints(shape()), check_joints(wrapped()), check_count(), check_lift_law(),
+               check_ease(), check_chamfer_share(), check_shape_corners(), check_shape_clamp(), check_mitre(),
+               check_refusals(), check_reflex(), check_split(), check_slabs(), check_course(), check_reflex_stone(),
+               check_breaks()]
     bad = 0
     for passed, msg in results:
         bad += 0 if passed else 1
