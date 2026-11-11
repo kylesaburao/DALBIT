@@ -181,6 +181,7 @@ show the three stone towers round the drum from the arrival, from above and NEED
 - **Nobody waits on a sha** (the user: "Expedite with parallelization where possible"). Every piece, tower module and
   site step starts now against kit.md's names on a stub commit, dropped at the rebase. Each builder runs its helpers in
   parallel up to its cap; no step waits on another builder's helper.
+- **The open colours** (the director's call, the values the user saw on the swatch they chose from): the cyan show line Neon 80,230,255; the seals' hot red Neon 255,40,50; the hanji glow P:Glow; the seal strokes Neon 150,150,146. The second pass may change them.
 - **SKY GATE's sky floor sits in the lintel** (b2's lift check; the director's call): its archive stop at 2,340 stood
   in the gate's opening (1,700 to 2,560), where there is no floor. The sky floor shell goes inside the lintel, from
   2,560 to the top, at the core's x,y, looking down through the gate; the core stays put (the lifts are teleport rides).
@@ -287,6 +288,9 @@ show the three stone towers round the drum from the arrival, from above and NEED
     fins step back at each course; the real NEEDLE is a smooth frustum with smooth wedge fins. The real build takes the
     massing's courses (about 150 tall, the same setbacks and ledges) on both shaft and fins, the skin and slots running
     within each course; a defect, fixed before the train cut if it passes, else first in the second pass.
+    - Against the massing (old b3's course work; the director's calls, the massing being the base look): the roof
+      stones sit 720 to 750, 1,470 to 1,500 and 2,220 to 2,250 (their tops at item 7's heights), and their wraps reach
+      about 25 past each fin tip; the massing's fins are single smooth wedges, so they stay unstepped.
   - **The ribbed face stays** (the user, on GUST's face reading as ribbed pale stone with dark slots against the
     massing's plain stone: "Keep the ribbed face").
 - **The layered material palette** (the user: "Just going with raw concrete for the vast majority of it seems lazy",
