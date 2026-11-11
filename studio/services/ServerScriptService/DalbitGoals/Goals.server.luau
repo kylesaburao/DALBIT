@@ -212,6 +212,10 @@ end))
 scope:add(ProfileApi.purchased:Connect(function(player: Player, _itemId: string, currency: string, gift: boolean)
 	run.purchased(player, currency, gift)
 end))
+-- a loaded profile publishes its goals at once, so the GOALS tab and the FIRST NIGHT pill show before any other signal
+scope:add(ProfileApi.loaded:Connect(function(player: Player)
+	run.load(player)
+end))
 
 local limiter = Limiter.new(GoalsRequests.gaps(rules), say)
 scope:add(requestRemote.OnServerEvent:Connect(function(player: Player, action: unknown, slot: unknown)
