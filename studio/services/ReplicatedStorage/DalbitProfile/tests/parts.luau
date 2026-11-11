@@ -380,9 +380,9 @@ test("every wearable and flair item has a spec, and only those", function()
 		check(item, "a spec for no item: " .. id)
 		check(kindOf(item.slot), "a spec in a slot without parts: " .. id)
 	end
-	-- decision 25's list: 23 wearables (4 PIN, 7 NECK, 5 HEAD, 3 FACE, 1 POCKET, 3 HAND) and 17 flair (4 CHOPSTICKS,
-	-- 6 CUP, 4 TONGS, 3 PLATE)
-	check(n == 40, "decision 25's 23 wearables and 17 flair items, got " .. n)
+	-- decision 25's list and brief 61's VIP set and premium line: 31 wearables (5 PIN, 9 NECK, 6 HEAD, 4 FACE, 1 POCKET,
+	-- 6 HAND) and 22 flair (6 CHOPSTICKS, 7 CUP, 5 TONGS, 4 PLATE)
+	check(n == 53, "31 wearables and 22 flair items, got " .. n)
 end)
 
 test("every slot with parts names its part, anchor and unit; every flair slot is a Kit.Profile.Flair slot", function()
