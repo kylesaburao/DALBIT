@@ -76,6 +76,8 @@ pub struct RunReport {
     pub(crate) nodes: BTreeMap<NodeId, NodeResult>,
     pub(crate) warnings: Vec<RunWarning>,
     pub(crate) workers: usize,
+    /// Per evaluated node, the evaluated nodes it reads (distinct, in id order); the edges the critical path follows.
+    pub(crate) inputs: BTreeMap<NodeId, Vec<NodeId>>,
 }
 
 impl RunReport {

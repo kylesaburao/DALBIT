@@ -218,6 +218,22 @@ impl<'g> State<'g> {
         }
     }
 
+    /// The node inputs of `id` (distinct, in id order).
+    fn node_inputs(&self, id: &NodeId) -> Vec<NodeId> {
+        let inputs: BTreeSet<&NodeId> = self
+            .graph
+            .node(id)
+            .map(|node| node.inputs())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|input| match input {
+                InputId::Node(input) => Some(input),
+                InputId::Source(_) => None,
+            })
+            .collect();
+        inputs.into_iter().cloned().collect()
+    }
+
     /// The report, or the run's error: a fatal error first, then every build error in id order, then any node left
     /// unevaluated.
     pub fn into_report(mut self, mut warnings: Vec<RunWarning>, workers: usize) -> Result<RunReport, GraphError> {
@@ -239,10 +255,12 @@ impl<'g> State<'g> {
         }
         self.warnings.sort_by(|a, b| warning_key(a).cmp(&warning_key(b)));
         warnings.append(&mut self.warnings);
+        let inputs = self.done.keys().map(|id| (id.clone(), self.node_inputs(id))).collect();
         Ok(RunReport {
             nodes: self.done,
             warnings,
             workers,
+            inputs,
         })
     }
 }

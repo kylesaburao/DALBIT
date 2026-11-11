@@ -23,7 +23,8 @@
 //! [`Graph`] validates duplicate ids, missing inputs and cycles (a cycle error names every node on it in order).
 //! [`Graph::select_all`], [`Graph::select_only`] (a section prefix) and [`Graph::select_element`] choose the nodes;
 //! [`Executor::run`] evaluates them and their inputs, returning a [`RunReport`] in id order with per-node outcomes and
-//! times, a summary line (`built N, from cache M, cut off K`) and the [`Manifest`] (id, fingerprint, output hash per
+//! times, a summary line (`built N, from cache M, cut off K`; [`RunReport::summary_with_timing`] adds the slowest nodes and the
+//! critical path) and the [`Manifest`] (id, fingerprint, output hash per
 //! node, one line each), the seed of the pages' Elements table and the expected diff.
 //!
 //! # The code hash
@@ -53,6 +54,7 @@ mod key;
 mod node;
 mod report;
 mod tiles;
+mod timing;
 
 pub use cache::{Cache, Fingerprint, FingerprintBuilder};
 pub use codec::{CodecError, Output, decode, encode};
@@ -66,6 +68,7 @@ pub use key::{NODE_DOMAIN, node_fingerprint};
 pub use node::{BuildError, BuildFn, BuildInputs, Node};
 pub use report::{MANIFEST_SEPARATOR, Manifest, ManifestEntry, NodeResult, Outcome, RunReport, RunWarning};
 pub use tiles::{AXES, Bounds, tile_inputs};
+pub use timing::{CriticalPath, SLOWEST_SHOWN};
 
 /// The code hash of this crate's and the cache crate's sources and the workspace's `Cargo.lock`, in hex (made by
 /// `build.rs`).
