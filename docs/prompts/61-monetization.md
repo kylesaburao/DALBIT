@@ -520,3 +520,79 @@ passed the UI loop's judge at A- (rounds D+, B, B-, A-). They are the DJ UI's sp
     - SPEND (anything that spends MOON or Robux: BUY, CONFIRM, GET MOON, pass and pack buys): Palette Brass;
     - DANGER (risky or irreversible: SKIP DJ, REMOVE DJ, CLOCK OUT, LEAVE, forfeit): a ring in Palette SealRed;
     each role with its own focus ring for gamepad. Colours are named in Kit.Display from Kit.Palette, never literals.
+113. **Icons render the meshes, not the parts** (the user, 2026-11-11: "We generated meshes. This icons should use the
+    meshes, not blocs"). Every pass and product icon in `uploads/icons-61/` that shows a cosmetic is re-rendered from its
+    generated mesh (`tools/meshes/`, Blender, textured), same framing, house black and Brass ring; icons with no mesh
+    (moments, packs) stay. The current set is not uploaded until the re-render replaces it.
+114. **The CDJ redesign (item 94)**: cdj-designer's boards (graded A- by cdj-judge; DJ canvas
+    https://claude.ai/artifact/QMFyyPeTZzkTCGR9cTu6dx), research `cdj-research.md`, booth `cdj-booth.md`. The user's
+    answers (2026-11-11):
+115. Hot cues (the user's pick, not the rec): add a row of hot cue pads per deck now; the panel grows to fit, and the spec
+    gains their set, recall and clear rules.
+116. Waveforms are 3-band (rec): LOW #3D7BFF, MID #F2A43A, HIGH the house Led; DJ waveforms only (item 90's exception).
+117. The panel additions are accepted (rec): mixer level meters, LOADING and LOAD FAILED, drag-round nudge on the jog, the
+    empty-deck crescent, and the 1152 x 432 size (item 91 updated; it grows for item 115). The user: "Accept all, but
+    the NUDGE text is way too large and probably not even required": the jog's NUDGE labels go (or shrink to a small
+    hint), the jog halves carry the action.
+118. The booth gear as proposed (rec): hall-only HallGear at about 2x plan and 1.4x height, house finishes, SurfaceGui
+    light and no Neon, screens mirror HallMix in 3-band colour, moving caps, idle screens show the house track; ECLIPSE
+    unchanged; Build at its owner's MOONLIGHT turn through director-1.
+119. **The hall's lights follow the player mix** (rec; the user, 2026-11-11: "Go"). A live, client-side light layer in
+    the hall driven by HallMix and HallTrackData, no saved show: beat pulses on the louder deck's grid (the pulse follows
+    the crossfader through a blend), level from the mix's effective bass after the faders and EQ (a bass kill calms the
+    room), a larger lift on phrase lines, and an honest mess when the grids clash. The lightsticks' beat pulse extends to
+    the hall. Needs hall fixtures (a Build change at a MOONLIGHT turn through director-1, inside the frozen palette;
+    Lighting untouched); ECLIPSE unchanged. Design first: cdj-designer proposes the fixtures and behaviour for the
+    user's approval before any build.
+120. **The MOON boards after the Fable review** (moon-judge-fable, A- in round 3; boards `docs/detail-notes/61/moon-ui/`,
+    22 boards; canvas https://claude.ai/artifact/EhCCG39hu7i3Qub2knAEPM). Item 107's 1168 x 630 holds for SHOP, OWNED
+    and STORE; STATS, GOALS, EVENTS and ALBUM size to their content. The user's answers (2026-11-11), all rec:
+121. Selected tabs and chips, house-wide: a 14% Led tint in the track, not a solid fill (solid Led means PRIMARY, item
+    112). This changes HUD spec 5.5 for every panel's tab track.
+122. Resting (secondary) text, house-wide: 55% Led, not 50%, so it passes 4.5:1 on the glass and the card fill.
+123. An empty OWNED tab shows NOTHING YET with OPEN SHOP (PRIMARY). STATS and EVENTS keep the header's 880 px minimum
+    width (about 250 px clear on the right is accepted; the tab row never moves between tabs). The director's call:
+    the gift list leaves out players who already own the item.
+124. **Text hierarchy and alignment** (the user, 2026-11-11, on the MOON moments pane: "text itself should have hiearchy
+    and consistent alignment"): the pane's rows ran name and price together ("DRONE SHOW R$ 99") at one size, with the
+    status words (FULL, IN ECLIPSE ONLY) floating mid-row instead of on the right edge under MOMENT. A standing UI
+    principle now (`docs/ops/ui-loop.md`); every MOON and DJ board gets a pass for it.
+125. **Daylight contrast** (rec; the user, 2026-11-11): the panel glass darkens (grows more opaque) when the world behind
+    it is bright, so text and rings keep 4.5:1 and 3:1 in daylight without raising their alpha. House-wide; the glass
+    values are Kit.Display tokens.
+126. **Robux spends get their own colour** (the user's pick over the rec): MOON spends stay Brass; a Robux spend (passes,
+    products, MOON packs, moments) is a muted Robux green, about #3FA66B, with the R$ price on the button. A palette
+    addition for the HUD only (refines item 112).
+127. **Console is not a target now** (rec): desktop and phone, with gamepad on PC; TV sizes leave the screen-size matrix.
+    The UI's production metrics are `docs/ops/ui-loop.md` (from moon-judge-fable, applied at the user's word).
+128. **DANGER red** (rec; the user, 2026-11-11): DANGER rings and text use #D24A3A (about 3.65 to 4.18:1 on the glass;
+    Palette SealRed measured 2.45 to 2.81, under 3:1). A HUD-only palette addition; refines item 112.
+129. **The DJ panel never scales below 1** (rec; updates item 89): the full CDJ panel keeps 12 device px text; below
+    1200 x 640 (and on touch below the full panel's 44 px targets) it switches to the DECK A / MIXER / DECK B tabs at real
+    size. A deliberate exception to Kit's MinScale 0.7 for this panel.
+130. **Hall lights (item 119): the proposal** is `docs/detail-notes/61/hall-lights.md` (cdj-designer, judged A- by
+    lights-judge). Fixtures (rec): a booth kick wash, 16 kerb segments along the water channels, six hidden ceiling cans
+    on the hall's axis, the three hanji panels modulated; 25 parts and 8 shadowless lights.
+131. Hall lights behaviour (all rec): the hall's warm tone, not LedWhite; with no player DJ the house track drives them at
+    half height; a clash of 100 ms or more shows as a double pulse; the lightsticks pulse on the hall's beat (HallPulse).
+    Kit's flash caps apply; reduce motion turns the pulses off. Build through director-1 at a MOONLIGHT turn; g2's
+    client merges after it.
+132. **DANGER words stay Led** (rec; the user, 2026-11-11; refines item 128): the DANGER role is a #D24A3A ring (and
+    focus ring) with Led words, since red words measure about 3.7 to 4.2:1, under the 4.5:1 text bar. The ring alone
+    carries the danger.
+133. The director's calls on g2's layout points (the user may overrule): item 129's tabs threshold is derived, not 1200:
+    the full DJ panel shows only where it fits beside the disc column with house margins (panel width + 2 ScreenMargin +
+    ButtonSize + ButtonGap, from Kit.Display, at scale 1) and the height is 640 or more; the board's 1200 overlapped the
+    disc column. On tablets the LOAD AGAIN TO REPLACE notice takes the track-title row for its 2 s, never BPM and TEMPO.
+134. **HUD control sizes, house-wide** (rec; the user, 2026-11-11): every HUD panel moves to 44 px chips and tabs and
+    52 px PRIMARY buttons (the MOON boards' sizes and the house 44 px touch rule), as Kit.Display tokens; each panel's
+    layout is re-checked as it moves.
+135. **While the wide MOON panel is open** (rec): the FIRST NIGHT and ON SHIFT pills and the staff banner hide, and come
+    back when it closes.
+136. The director's calls for the MOON build (the user may overrule): the compact layout uses UIScale 1 (board numbers
+    are device px); with the price on CONFIRM the question line names the item ("BUY GAT 2100?"); day glass applies
+    only where the world behind is bright (outdoor places during sky day: the terrace, the Sky Garden, the street), night
+    glass indoors; the lit look uses stacked translucent frames until a glow image is uploaded; the profile server gets
+    a result channel (pending, failed, sent, recipient left) and a gift-target list that leaves out owners; the
+    index lane 160 with the grid 512 to 580 makes room for NEW on Wide1440; Roblox text has no letter-spacing, so the
+    tiers drop their em spacing; a Robux gift goes CONFIRM, then Roblox's prompt; the hidden pills follow item 135.

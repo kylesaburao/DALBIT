@@ -252,6 +252,7 @@ def landscape_district(ctx, v):
     return dict(
         boulevard_end_x=v["Boulevard"]["endX"],
         boulevard=(v["Boulevard"]["y"] - reach, v["Boulevard"]["y"] + reach),
+        boulevard_walk_ends=tuple(ctx.district()["BV_WALK_ENDS"]),
         service_road=dict(legs=[(q["x"], q["y"]) for q in road["legs"]], half=road["half"], sidewalk=road["sidewalk"]),
         yard=yd,
         plate_cuts=[as_rect(c) for c in v["PlateCuts"]],

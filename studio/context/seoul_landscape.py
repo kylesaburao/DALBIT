@@ -18,6 +18,9 @@ API
 district: the district-facing values, in plan studs
     boulevard_end_x   where Dalbit-daero's roadway and sidewalks end at the entry plaza
     boulevard         (y0, y1): the boulevard's outer sidewalk edges
+    boulevard_walk_ends (south, north): the x where the district's south walk (east of the T) and north walk end,
+                      short of the paving's end where a tower's corner comes within the setback (district_plan's
+                      bv_walk_ends); the site's forecourt paves each walk's strip on from there to the entry plaza
     service_road      dict(legs=[(x, y), ...] its centre line, half=the roadway's half width, sidewalk=a walk's width)
     yard              (x0, y0, x1, y1): the loading yard
     plate_cuts        [(x0, y0, x1, y1), ...]: where the plate is cut: the site paves all of it outside the drum at
@@ -33,7 +36,11 @@ district: the district-facing values, in plan studs
                       of a tower in their way (axis_x)
 The site runs from the district's east edge (district_plan's g_district_bounds) to the plate's (that plus G.reach), and
 from the service road's south leg's outer walk edge to its mirror about the axis (further north by as much as the
-north promenade moves past its mirror).
+north promenade moves past its mirror); where the ground runs on east of the plate's edge under the east tower
+(district_plan's g_plate_east, Site.east), the lawn, the groves and the walk round the tower run on over it. The
+boulevard's links run their link off its walks, nearer where a tower's footprint comes over a link's run, so its walk
+fits between (link_line); where it doesn't fit and the forecourt paves that side's strip, the tower's link starts
+from the forecourt instead.
 
 Section keys of its own (all-number rows, as the encoding): Pieces {kind, x, y, z, yaw, seed}, kind an index into
 PieceKinds (StreetKit's constructors: tree, grate, lamp, bench, bollard, bin, planter), z above the street, yaw the
@@ -75,9 +82,9 @@ from seoul_landscape_entry import (  # noqa: E402
     entry,
 )
 from seoul_landscape_geom import (  # noqa: E402
-    BAND_EPS, Index, band_overlap_xrange, box_poly, carve_all, ccw, in_poly, clip_all, clip_fit, convex_hull,
-    disc_clear, disc_span, dist_pt_poly, edge_hit, fit_all, frange, free_spans, cut_round, grow_box, lower_spans,
-    nearest_in, overlap, poly_center, rect_pts,
+    BAND_EPS, Index, band_overlap_xrange, band_yrange, box_poly, carve_all, ccw, in_poly, clip_all, clip_fit,
+    convex_hull, disc_clear, disc_span, dist_pt_poly, edge_hit, fit_all, frange, free_spans, cut_round, grow_box,
+    lower_spans, nearest_in, overlap, poly_center, rect_pts,
 )
 
 JOINT_TOL = kit_detail("JOINT_TOL")   # the joint gate's tolerance (Kit.Detail.JOINT_TOL)
@@ -558,6 +565,19 @@ def kerb_pieces(centre, radius, p, u, span, across, near):
     return out
 
 
+def forecourt(s, o):
+    """The forecourt: each boulevard walk's strip from where the district's walk ends short of a tower's corner
+    (Site.forecourt) to the entry plaza, paved as a primary route at z 0 like the walk it carries on, a joint off the
+    district's walk end and roadway and off the entry plaza."""
+    for k, court in enumerate(s.forecourt):
+        if court is None:
+            continue
+        x0, y0, x1, y1 = court
+        ya, yb = (y0, y1 - JOINT / 2) if k == 0 else (y0 + JOINT / 2, y1)   # off the roadway between the strips
+        path(o, f"forecourt{k + 1}", (x0 + JOINT / 2, (ya + yb) / 2), (x1 - JOINT / 2, (ya + yb) / 2), yb - ya,
+             "primary")
+
+
 def footpaths(s, o):
     """The paths: the plaza south to the service road's walk; the boulevard's walks to the plaza west of the stadium (a
     leg off each walk, then a primary link to the plaza, the south one from the service road's walk), on to the south
@@ -572,20 +592,55 @@ def footpaths(s, o):
     xw = (max(west) + s.reach + JOINT) if west else s.bounds[0] + JOINT
     xl = xw + D["link_in"]
     for k, (sg, edge_y) in enumerate(((-1, s.d["boulevard"][0]), (1, s.d["boulevard"][1]))):
-        yl = edge_y + sg * D["link"]
         x_start = xw if sg < 0 else xl - P1 / 2
+        yl = link_line(s, sg, edge_y, x_start)
+        side = [f for f in s.foundations if (poly_center(f)[1] - s.cy) * sg > 0]
+        found = min(side, key=lambda f: poly_center(f)[0]) if side else None
+        if (yl - edge_y) * sg < P1 / 2 + JOINT:
+            court = s.forecourt[0 if sg < 0 else 1]
+            if court is not None and found is not None:   # the forecourt is the link: the tower's link starts on it
+                tower_link(s, o, f"tower_link{k + 1}", court[0] + JOINT / 2 + P2 / 2, edge_y + sg * JOINT, found,
+                           upper=sg < 0)
+                continue
+            lose_link(s, f"link{k + 1}", f"a tower's footprint leaves no room for it between the boulevard's walk "
+                                         f"(y {edge_y:.1f}) and the tower's walk (its line y {yl:.1f})")
+            continue
         x_end = s.circle_x(yl, R)
         path(o, f"link{k + 1}", (x_start, yl), (x_end, yl), P1, "primary")
         path(o, f"link_leg{k + 1}", (xl, edge_y + sg * JOINT), (xl, yl), P2, "path")
         pad(o, xl, yl, P1 + 2 * pd, P1 + 2 * pd, 0, "link")
-        side = [f for f in s.foundations if (poly_center(f)[1] - s.cy) * sg > 0]
-        if not side:
+        if found is None:
             continue
-        found = min(side, key=lambda f: poly_center(f)[0])
         tx = x_end - P1
         pad(o, tx, yl, P1 + 2 * pd, P1 + 2 * pd, 0, "link")
         tower_link(s, o, f"tower_link{k + 1}", tx, yl, found, upper=sg < 0)
     yard_link(s, o, max(s.foundations, key=lambda f: poly_center(f)[0]))
+
+
+LINK_STEPS = 16   # why: link_line's fixed-point passes at most (each pass shortens the run, so it settles in a few)
+
+
+def link_line(s, sg, edge_y, x_start):
+    """The y a boulevard's link runs along on side sg (+1 north, -1 south) of the walk edge edge_y: link off it, or
+    nearer where a tower's footprint on that side comes over the link's run (x_start to where the line meets the
+    plaza's edge and a joint), so the link stands its half width, a walk and two joints off the footprint (the tower's
+    walk between, each with a joint). The run's end moves with the line, so it is found to a fixed point."""
+    R = D["plaza_r"] + JOINT
+    gap = D["primary"] / 2 + D["walk"] + 2 * JOINT
+    parts = [q for parts in s.foundation_parts for q in parts if (poly_center(q)[1] - s.cy) * sg > 0]
+    far = edge_y + sg * D["link"]
+    yl = far
+    for _ in range(LINK_STEPS):
+        run = (x_start, s.circle_x(yl, R))
+        over = [b for b in (band_yrange(q, *run) for q in parts) if b is not None]
+        near = far
+        if over:
+            near = min(far, min(b[0] for b in over) - gap) if sg > 0 else max(far, max(b[1] for b in over) + gap)
+        if abs(near - yl) < BAND_EPS:
+            return near
+        yl = near
+    print(f"WARN seoul_landscape: the boulevard's link on side {sg} didn't settle in {LINK_STEPS} passes (y {yl:.2f})")
+    return yl
 
 
 def yard_link(s, o, needle):
@@ -712,8 +767,9 @@ def booth(o, cx, cy):
 def service_heads(s, o):
     """The service entrance heads, each a pavilion over one of s5's stairs (district heads). A head off the plaza gets
     a path from its door, past its kerb: from a north or south door east or west to the yard's path to NEEDLE
-    (s.yard_link_x), under a pad there; from an east or west door south or north along the kerb to the yard's edge.
-    Each path is cut back clear of the other owners (clear_path). The north-east one opens onto the plaza."""
+    (s.yard_link_x), under a pad there; from an east or west door south or north along the kerb to the yard's edge,
+    or to the ring plaza's edge where the plaza lies between (to_plaza). Each path is cut back clear of the other
+    owners (clear_path). A head whose door is on the plaza opens onto it."""
     owners = [p for _, p in s.owners()]
     for head in s.heads:
         face, edge, g0, g1 = pavilion_over(s, o, head)
@@ -729,12 +785,23 @@ def service_heads(s, o):
             continue
         _, yy0, _, yy1 = s.yard
         if g0 >= yy1:
-            clear_path(o, name, (off, g1), (off, yy1 + JOINT), owners)
+            clear_path(o, name, (off, g1), to_plaza(s, (off, g1), (off, yy1 + JOINT)), owners)
         elif g1 <= yy0:
-            clear_path(o, name, (off, g0), (off, yy0 - JOINT), owners)
+            clear_path(o, name, (off, g0), to_plaza(s, (off, g0), (off, yy0 - JOINT)), owners)
         else:
             print(f"WARN seoul_landscape: {name} isn't built: {head['name']}'s {face} door lies beside the yard "
                   f"(y {g0:.1f} to {g1:.1f}), not north or south of it")
+
+
+def to_plaza(s, a, b):
+    """b, or where a path D path wide from a toward b first meets the ring plaza (its edge and a joint): a head's path
+    ends on the plaza's paving rather than crossing it and the drum."""
+    ln = math.dist(a, b)
+    u = ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln)
+    span = disc_span((s.cx, s.cy), D["plaza_r"] + JOINT, a, u, -D["path"] / 2, D["path"] / 2)
+    if span is None or not 0.0 < span[0] < ln:
+        return b
+    return a[0] + u[0] * span[0], a[1] + u[1] * span[0]
 
 
 def clear_path(o, name, a, b, owners):
@@ -903,15 +970,27 @@ def kerb_lengths(box, step):
 
 def approaches(s, o):
     """A dark-stone landing (an overlay, approach square) before each door s5's heads open onto the site, from the
-    door's face out, so the way to it is paved at least a primary route wide; cut clear of the other owners."""
+    door's face out, so the way to it is paved at least a primary route wide; cut clear of the other owners. An east or
+    west door whose way out faces the yard's path to NEEDLE (s.yard_link_x) beside its run gets a path on from its
+    landing to it, under a pad there, as a service head's north or south door does."""
     meta = house_meta(o, "approach", "site")
     a = D["approach"]
+    owners = [p for _, p in s.owners()]
     for box, name, face in s.doors:
         x, y = door_point(box, face, JOINT + a / 2)
-        r = clip_all((x, y, a / 2, a / 2, 0), [p for _, p in s.owners()] + s.long_blocks, JOINT)
+        r = clip_all((x, y, a / 2, a / 2, 0), owners + s.long_blocks, JOINT)
         if r is None:
             raise ValueError(f"seoul_landscape: no room for a landing before {name}'s door")
         o.box(r, -D["tile_t"], L(L_PAD), F_DARK, "Kerbs", meta, surface=SURF_OVER, base=True)
+        run = [(min(pa[1], pb[1]), max(pa[1], pb[1])) for n, _, _, pa, pb, _ in o.paths if n == YARD_LINK]
+        link_x = getattr(s, "yard_link_x", None)
+        if face not in ("E", "W") or link_x is None or not any(y0 <= r[1] <= y1 for y0, y1 in run):
+            continue
+        out = 1 if face == "E" else -1
+        edge = r[0] + out * (r[2] + JOINT)   # the landing's outer edge and a joint
+        if (link_x - edge) * out > D["path"] / 2:
+            if clear_path(o, f"{name} path", (edge, r[1]), (link_x, r[1]), owners) is not None:
+                pad(o, link_x, r[1], D["path"] + 2 * D["pad"], D["path"] + 2 * D["pad"], 0, "approach")
 
 
 def rail(o, r, side, meta):
@@ -939,7 +1018,9 @@ def lawn_rows(s):
     as a road's band ending short of a service head, give the same line up to rounding)."""
     y0, y1 = s.bounds[1], s.bounds[3]
     cuts = set()
-    for y in sorted(y for b in s.district_boxes + s.block_boxes for y in (b[1] - JOINT, b[3] + JOINT) if y0 < y < y1):
+    edges = [y for b in s.district_boxes + s.block_boxes for y in (b[1] - JOINT, b[3] + JOINT)]
+    edges += [] if s.east is None else [s.east[1], s.east[3]]   # the ground's run east: its rows end flush with it
+    for y in sorted(y for y in edges if y0 < y < y1):
         if not cuts or y - max(cuts) > BAND_EPS:
             cuts.add(y)
     grid = [y for y in frange(y0, y1, D["lawn_strip"]) if all(abs(y - c) >= D["min_piece"] for c in cuts)]
@@ -952,7 +1033,7 @@ def lawn(s, o):
     heads and every other owner's outline; and a polar ring of lawn past the plaza's edge under the strips' stepped
     ends. Tops lawn_drop under the paving (the paths and walks lie over it)."""
     meta = house_meta(o, "lawn", "grounds")
-    x0, x1 = s.bounds[0], s.bounds[2]
+    x0 = s.bounds[0]
     z = -D["lawn_drop"]
     R = D["plaza_r"] + JOINT
     keep = lawn_keep_out(s)
@@ -967,7 +1048,7 @@ def lawn(s, o):
         if dy < R:
             hw = math.sqrt(R * R - dy * dy)
             cuts.append((s.cx - hw, s.cx + hw))
-        for a, b in free_spans(x0, x1, cuts):
+        for a, b in free_spans(x0, s.east_x1(a_, b_), cuts):
             while b - a > 1e-6:
                 e = min(b, a + MAX_PART)
                 o.box(((a + e) / 2, (a_ + b_) / 2, (e - a) / 2, (b_ - a_) / 2, 0), ROAD_Z, z, F_LAWN, "Lawn", meta,
@@ -1012,7 +1093,7 @@ def groves(s, o):
     """Groves of street trees on the lawn: seeded grove centres, trees on a jittered grid within grove_r of one, each
     trunk tree_clear from every path, walk, plaza, yard, building and other owner's outline, tree_pitch apart."""
     rng = random.Random(D["seed"])
-    x0, y0, x1, y1 = s.bounds
+    x0, y0, x1, y1 = s.bounds[0], s.bounds[1], max(r[2] for r in s.areas()), s.bounds[3]
     clear, pitch = D["tree_clear"], D["tree_pitch"]
     hard = Index([r for r, fam in o.surfaces if fam != SURF_LAWN], 32)
     lawns = Index([r for r, fam in o.surfaces if fam == SURF_LAWN], 32)
@@ -1021,7 +1102,7 @@ def groves(s, o):
     def ok(p):
         if math.hypot(p[0] - s.cx, p[1] - s.cy) < D["plaza_r"] + clear:
             return False
-        if not (x0 + clear <= p[0] <= x1 - clear and y0 + clear <= p[1] <= y1 - clear):
+        if not s.inside(p, clear):
             return False
         if not lawns.covered(p) or hard.covered(p, clear):
             return False
@@ -1050,6 +1131,7 @@ def generate(ctx, district):
     o.blocks = s.blocks
     plaza(s, o)
     entry(s, o)
+    forecourt(s, o)
     exits(s, o)
     walks(s, o)
     face_kerbs(s, o)

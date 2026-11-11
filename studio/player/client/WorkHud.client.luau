@@ -6,14 +6,15 @@
 -- and the clock's words); this script is the WORK panel and the wiring.
 -- The WORK panel (a time clock's CLOCK IN prompt opens it: the State's open). One black-glass panel at the screen's
 -- centre: WORK and a CLOSE chip, then the groups in Client.Groups' order, each its word over a grid of WorkColumns
--- chips, each chip its word at the left and OPEN or FULL at the right. An OPEN chip is at rest and a tap clocks in
+-- chips, each chip its word at the left and OPEN, FULL or JOIN DJ LINE at the right. An OPEN chip is at rest and a tap clocks in
 -- (WorkNames.Request.ClockIn, chip); on shift a tap on another OPEN chip clocks out and in there (ClockOut, then
--- ClockIn, chip); a FULL chip is dimmed and takes no tap; a chip the player's roles don't open (a role lock) reads
--- LOCKED, dimmed; the chip on shift is lit. After the groups, each lock covering a locked chip has a row (brief 61 item
--- 35): its pass's name, then an UNLOCK chip with the MOON price (the Spend button role; a tap sends the profile's
--- UnlockRole) and a PASS chip with the Robux price (the Robux button role; a tap sends BuyRobux, Pass, the key;
--- UNAVAILABLE and dimmed while the pass has no Id). CLOSE shuts it at once and sends (Close, Panel.Work); it stays shut
--- until the server's State has shut it too, so a State already on its way doesn't open it again.
+-- ClockIn, chip); a JOIN DJ LINE chip (the hall's while a DJ line holds it) is at rest and a tap sends ClockIn alone, from any
+-- shift (the server puts the player in the line); a FULL chip is dimmed and takes no tap; a chip the player's roles don't
+-- open (a role lock) reads LOCKED, dimmed; the chip on shift is lit. After the groups, each lock covering a locked chip has
+-- a row (brief 61 item 35): its pass's name, then an UNLOCK chip with the MOON price (the Spend button role; a tap sends
+-- the profile's UnlockRole) and a PASS chip with the Robux price (the Robux button role; a tap sends BuyRobux, Pass, the
+-- key; UNAVAILABLE and dimmed while the pass has no Id). CLOSE shuts it at once and sends (Close, Panel.Work); it stays
+-- shut until the server's State has shut it too, so a State already on its way doesn't open it again.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale. Nothing waits on the shift server: the HUD builds
 -- itself from the config at once, and the widths of its chips a moment later (HudText.width yields).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.WorkHud. Mirror of
@@ -201,7 +202,7 @@ task.spawn(function()
 	for _, c in config.Chips do
 		wordW = math.max(wordW, HudText.width(c.word, HudText.Size.Chip))
 	end
-	for _, w in { config.Open, config.Full, T.Locked, T.PassUnavailable, T.Unlock, T.PassWord } do
+	for _, w in { config.Open, config.Full, T.JoinLine, T.Locked, T.PassUnavailable, T.Unlock, T.PassWord } do
 		stateW = math.max(stateW, HudText.width(w, HudText.Size.Chip))
 	end
 	for key, lock in Kit.Profile.RoleLocks do

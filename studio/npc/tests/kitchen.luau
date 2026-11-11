@@ -1350,6 +1350,13 @@ test("rekey then drop at the new table: the old table's open orders count only i
 	eq(#k.batches, 0, "no batch left behind")
 end)
 
+test("Kitchen.STATE names every state in STATES", function()
+	eq(Kitchen.STATE.Ready, "Ready")
+	for _, name in Kitchen.STATES do
+		eq(Kitchen.STATE[name], name, "STATE." .. name)
+	end
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)

@@ -1,8 +1,8 @@
 """The stadium wall's show runs (brief 56 items 10, 17, 23, 31 and 63; w1's contract,
 docs/detail-notes/56-stadium-walls/contract.md): a Stadium section module (seoul_stadium's module contract) that
 publishes the forks' white strips (seoul_stadium_wall_forks' line models) as Hanmadang show runs, in the towers' run
-pattern (seoul_towers_lines), then the wall's drum and arch lines (seoul_stadium_wall_line_runs.publish on
-seoul_stadium_wall_lines.STADIUM_ROLES), after the forks' in ArchDomains and Show.Runs. It runs last of the Stadium's
+pattern (seoul_towers_lines), then the wall's drum and arch lines and, with the face seam on, the towers' collar bands
+(seoul_stadium_wall_line_runs.publish on its stadium_roles()), after the forks' in ArchDomains and Show.Runs. It runs last of the Stadium's
 modules, after every line's emitter, on the same writer, and writes no part.
 The suite: python3 studio/context/tests/seoul_stadium_wall_fork_runs_test.py
 
@@ -33,7 +33,7 @@ API
         seoul_show_runs.validate with the forks' STADIUM_RUNS; Show's venue; each run's model its line model; every
         part of a run's model carrying its run's ShowDomain and a ShowSample, the samples 1..sampleCount each a
         branch's two faces; no other part carrying a run's ShowDomain; then seoul_stadium_wall_line_runs.line_checks
-        on STADIUM_ROLES. One PENDING line when the table has no Show.
+        on stadium_roles(). One PENDING line when the table has no Show.
 """
 from __future__ import annotations
 
@@ -45,7 +45,6 @@ import seoul_rows as rows
 import seoul_show_runs as show_runs
 import seoul_stadium_wall_forks as forks
 import seoul_stadium_wall_line_runs as line_runs
-import seoul_stadium_wall_lines as lines
 import seoul_stadium_wall_forks_geom as geom
 
 Check = tuple[bool, str]
@@ -128,7 +127,7 @@ def build(ctx: Any, w: Any, openings: Any) -> dict[str, Any]:
             w.attr(part, rows.ATTR_SHOW_SAMPLE, sample)
         domains.append(show_runs.stadium_domain(run.id, max(marks, default=0)))
         show.append({show_runs.SHOW_MODEL: run.model, show_runs.SHOW_RUN: run.id})
-    line_domains, line_show = line_runs.publish(w, lines.STADIUM_ROLES)
+    line_domains, line_show = line_runs.publish(w, line_runs.stadium_roles())
     if len(show) + len(line_show) == 0:
         return {}
     return {show_runs.DOMAINS_KEY: domains + line_domains,
@@ -197,4 +196,4 @@ def checks(ctx: Any, tables: dict[str, Any]) -> list[Check]:
                      if i not in mine and a.get(rows.ATTR_SHOW_DOMAIN) in runs})
     out.append((len(strays) == 0, PREFIX + "no part outside its run's model carries a fork run's ShowDomain%s"
                 % _named(strays)))
-    return out + line_runs.line_checks(tables, lines.STADIUM_ROLES, show_runs.DOMAINS_KEY)
+    return out + line_runs.line_checks(tables, line_runs.stadium_roles(), show_runs.DOMAINS_KEY)

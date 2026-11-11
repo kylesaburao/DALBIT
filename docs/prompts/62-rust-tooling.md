@@ -1,0 +1,72 @@
+# Brief 62: Rust tooling
+
+The user, 2026-11-11: "Immediately begin Rust tooling adoption, and new tooling is Rust". Answers the same day: existing
+tools move by "Full rewrite per tool"; the owner is "New builder b4" (no test place). Rule text: `docs/ops/rules.md`
+"Tooling is Rust". Owner b4, area file `docs/builders/b4-rust.md`.
+
+## The rules
+
+1. **New tooling is Rust.** Every new tool, checker, generator or runner is a crate in the Cargo workspace `tools/rs/`
+   (one crate per tool, binaries built to `tools/rs/target/`, which is gitignored). Not Rust: the game's Luau code;
+   one-line shell glue in a doc; fixes to an existing Python or zsh tool until its Rust rewrite replaces it.
+2. **Existing tools are rewritten whole, one tool at a time** (no Python and Rust mixed in one tool, no PyO3). The Python
+   tool stays the one everyone runs until the Rust tool reaches parity; then one switch commit moves every call site
+   (docs, land.sh, hooks, which_suites, briefs' commands) to the Rust binary and deletes the Python tool and its tests.
+3. **Parity** (every tool but seoul, which order item 3 covers) means the same inputs give byte-identical outputs at the same sha: every generated page, and every
+   PASS, FAIL and WARN line with its numbers. A parity run compares both on main's head; the tool's tests are ported.
+4. **Quality:** `rust-toolchain.toml` pins the installed toolchain (1.99.1); `cargo fmt --check`, `cargo clippy
+   --all-targets -- -D warnings` and `cargo test` pass on every commit; no `unsafe`; no `unwrap` or `expect` outside
+   tests; named constants carrying the Python names (no magic values); small modules. `tools/rs/README.md` lists each
+   crate, its binary and what it replaces.
+5. **The machine:** while the director has announced a delivery regeneration (`docs/BUILDER.md` "Heavy runs" item 3),
+   b4 builds with `CARGO_BUILD_JOBS=2` and starts no Python seoul_plan run. A Python seoul_plan parity run is a heavy
+   run: one at a time, on a sha, never beside a delivery regeneration, and the director is told before it starts.
+6. **The cache** follows `docs/ops/rules.md` "Computed-result cache"; the Rust tools implement it in `cache/`.
+
+## The order (the director's calls, for the user to overrule)
+
+1. **The workspace:** `tools/rs/` with the toolchain pin, a shared `common` crate (logs that end on a DONE line, the
+   `<log>.status` file, the machine-lock slots that `studio/gates/machine_lock.py` uses, so Python and Rust runs share
+   one pool), the README and `tools/rs/check.sh` (fmt, clippy, test).
+2. **The job runner and status** (new tools, queued in `DIRECTOR-HANDOFF.md`): `mjob` queues a check against a sha, takes
+   a worktree at that sha, runs on the machine pool, writes the full log plus a grouped report (one line per distinct
+   failing check) and its `<log>.status`; `mstatus` lists git branches, running jobs and places (`places.sh` table) in one
+   screen. Every long run reachable through `mjob` writes `<log>.status` (pid, stage, step n of N, elapsed, sources
+   loaded).
+3. **seoul_plan, rewritten whole and re-architected** (the user, 2026-11-11, "Proceed" on the director's proposal: the
+   compute hog, 3.2 min alone and 4 to 24 min under contention, whose checks find problems after the fact and whose
+   generators patch them in fix-up loops). A `seoul` crate holding the plan, its six sections, the checks and the page
+   writer, built this way:
+   - **Keep-out first:** every tower, column, rig member and fixture reserves its keep-out volume (its clearance
+     included) before the sections that must clear it are placed; roof, deck and skin pieces are cut against those
+     volumes as they're placed, so a clearance holds by construction. Checks stay, as cheap assertions that should never
+     fire, not as the search that finds problems.
+   - **A dependency graph with fingerprints:** each element (a tower, a roof bay, a deck run, a district block) is a node
+     with its inputs; a change rebuilds only its node and what reads it, everything else comes from `cache/`
+     (`docs/ops/rules.md` "Computed-result cache"). `--only <section>` and `--element <id>` from the start.
+   - **Local checks:** a spatial index, so a changed element is checked only against its neighbours.
+   - **Two tiers:** a check is marked blocking (a player could see it: a gap, a hole, a part through a face) or warning;
+     only blocking FAILs stop a merge. The check review the user approved for after brief 60 assigns the tiers.
+   - **The expected diff** for a deploy comes from the graph: the elements whose fingerprints changed, as chunks.
+   **No byte-identical parity for seoul** (it can't hold once parts are cut by construction). It replaces the Python
+   tool when, at one main sha: every section has zero blocking FAILs; a diff report against the Python output lists,
+   per element, every part added, removed or moved more than 0.1 stud, and the director has reviewed it; and a Play in a
+   test place built from the Rust pages passes a look at the changed elements. The rest of brief 62 keeps byte parity.
+   **Development order:** the shared geometry kernel and the graph, then Roof first (most of brief 60's rounds were
+   there; during development it reads the earlier sections' committed pages as inputs), then Towers, Production,
+   Stadium, Below, Site. The tool switches whole, once all six are done ("Full rewrite per tool"). Python Seoul fixes
+   keep landing meanwhile (brief 60's second pass); b4 keeps the list of Seoul commits on main since it started and
+   carries each one's intent into the Rust design.
+4. **Beside 3, by helpers:** `which_suites` rewritten whole with narrower selection (it reads which Kit section and
+   which plan page a change touches, so a Kit.Sound edit runs the sound and club suites, not seoul_plan_check), parity
+   first on the current cases, then the narrowing; the cache crate.
+5. **Every other building generator, re-architected the same way** (the user, 2026-11-11: "I want this improved process
+   to be applied to all building scripts now and in the future"; `docs/ops/rules.md` "Construction architecture"):
+   district_plan, skygarden_plan, skyceiling_plan, render_plan and the remaining `*_plan.py`, one at a time after
+   seoul, each as a Rust crate on the shared kernel and graph, with item 3's acceptance (no byte parity). Then the
+   gate's runner (byte parity).
+
+## Report
+
+b4 reports to the director at each step's end: crate, sha, parity result (byte-identical or the first difference),
+measured run time against the Python tool, and what it unblocks.

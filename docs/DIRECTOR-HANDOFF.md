@@ -13,11 +13,15 @@ f85c90af14d0 except Site d4f7db12a036 and Below dd17f0bee30e, 396,402 parts); Te
 TestPlace3 34875 (b3, at 8113b8179); TestPlace 34874 (gameplay's g1, at 5d4760e69); TestPlace4
 34876 (gameplay's g2, at 5d4760e69). All connected by the user.
 
-**Builders (the user: two; subagents of this session, message by name).** b2 holds the kit, SKY GATE, the site and
+**Builders (subagents of this session, message by name).** b4 (from 2026-11-11, no test place) holds Rust tooling, brief 62
+(`docs/builders/b4-rust.md`); tell it when b2's regeneration ends (it builds with CARGO_BUILD_JOBS=2 until then). b2 holds the kit, SKY GATE, the site and
 roads, Below, the train and the deploy pack, plus GUST and Production (laser_aim_windows after the regeneration). b3
 holds NEEDLE, the roof and the Stadium.
 
 **Brief 60 in flight (2026-11-11 evening).**
+- **NOW: the train is on main 37ce675e (SeoulPlan ea47fef26d93); the Source-size check passed (1257/1257); b2 holds the
+  released MOONLIGHT turn (one writer for a1 to g, then one Sonnet Play). Keep, resolve, resume on any issue. Held until
+  it ends: other landings touching studio/build or studio/context (gameplay told; my g2-musicdj landing waits).**
 - b2's train `origin/b2-60-train` 69dd52fc (b2-60-rig 9d3d18c1 folded: Towers probe 32 PASS; gust_interior_test's
   TypeError is on deploy.md's second-pass suite list). Earlier train content, from 80dc526f: main 2be31e08, deploy.md (no rehearsal, one writer, Play in MOONLIGHT after
   the last section, backups kept until it passes), towerfix 3b5e466c, below 32290776 (dock off column lines; ramp at x
@@ -27,6 +31,8 @@ holds NEEDLE, the roof and the Stadium.
   parallel helpers: J (corner smoothing in seoul_roof_geom, approved), E (`b3-60-roofE`), the deck/rib pair
   (`b3-60-roofdeck`), G (`b3-60-roofG`); H clears with b2-60-rig. b3 folds them, runs one Roof section probe, sends b2
   the sha.
+- Expedited (the user, 2026-11-11): roof misses under 0.1 stud warn this delivery (brief 60 Corrections); b2 regenerates
+  on roofskin 8f0ac2570 (deck pair, G, J) without waiting for E; E and the J landing pair go to the second pass.
 - Then b2: one full regeneration (numerics included, the 19 obsolete SharedFamilyScene deletes approved), the plan
   checks, the gate, the folder check, **a message to the director with the sha before the merge**, the merge, then the
   director runs the Source-size check on MOONLIGHT (PreparedNumerics delete+add) before b2's release request; one
@@ -36,9 +42,16 @@ holds NEEDLE, the roof and the Stadium.
   rebaseline). Until then the director lands gameplay's branches if main's gate fails on the train's files only.
 - Director's calls this session are in brief 60 "The director's calls" (housed columns, slot check, beam end, G,
   corner smoothing). The user kept brief 60 on "plan checks must pass" (visible-only blocking starts after it).
+- **Regeneration runs alone** (BUILDER.md "Heavy runs" item 3): gameplay holds landings and suites with seoul_plan_check
+  or prepared_freshness until I say b2's regeneration is done; tell gameplay then. My g2-musicdj landing (scratch worktree
+  scratchpad/land-musicdj, branch g2-musicdj-land) was stopped for it: rerun `tools/land.sh --director g2-musicdj-land` after.
 - Gameplay's hall MusicDj change (g2-musicdj fa4df13fb, brief 61 items 95 and 97) needs no regeneration: no constructor
   reads it and TrackData is unchanged. Gameplay lands it with land.sh.
 - Project hooks (`.claude/hooks/guard.py`, `docs/ops/rules.md` "Hooks") and `tools/land.sh` are on main 7d1fe04b2.
+
+**MOONLIGHT turns queued after brief 60's deploy and Play:** gameplay's hall Build turn (brief 61 items 118, 130, 131:
+HallGear about 93 parts; the hall's mix-driven fixtures, 25 parts and 8 lights). Gameplay's side writes the constructors on
+an unmerged branch and sends the sha, expected diff and counts; I release the turn and its builder runs one writer.
 
 **Queued after brief 60 (tool speed, from the pipeline measurement, 2026-11-11):** seoul_fork's `run_ordered` stops the
 pool on the first job error (a crash now surfaces only after every job ends); seoul_plan prints a per-check FAIL tally at
@@ -48,11 +61,20 @@ Also the user's yes (2026-11-11): a deterministic local job runner. A builder qu
 district checks, numerics --check, suites, the gate) against a sha; the runner takes a worktree at that sha, runs on the
 machine pool, writes the full log plus a grouped report (one line per distinct failing check), and notifies the builder.
 No LLM on the runner's side. Its interface stays the same if it later points at a remote or containerized runner.
-Also queued with the user's yes (2026-11-11), after brief 60: a Studio deploy driver (one Luau module running each
+Also queued (the user, 2026-11-11: "Ideally scripts should be probable on status"): every long run (seoul_plan, the section
+probes, run_suites, the gate, numerics, land.sh) writes a one-line `<log>.status` beside its log, rewritten at each stage:
+pid, stage, step n of N, elapsed, and `sources loaded` once its imports are done (so a builder knows when it may edit);
+the `status` command below lists them. Also queued with the user's yes (2026-11-11), after brief 60: a Studio deploy driver (one Luau module running each
 section's sibling build, trial diff, graft and gates as one short call from a generated call plan, returning a structured
 verdict); `places.sh move` ending with the script-to-disk size and duplicate check; a generated expected-diff list from the
 live build stamps; a fixed console error gate for Play runs; and a `status` command from git, jobs and places instead of
 status messages. Built now (the user): project hooks that block rule violations, and `land.sh` for builders.
+Also queued (the user, 2026-11-11, after brief 60): **narrower test selection**: which_suites.py reads which Kit
+section (and which plan page) a change touches, so a Kit.Sound edit runs the sound and club suites, not seoul_plan_check
+(a one-line MusicDj change ran the whole Seoul plan suite); and **the computed-result cache** (`docs/ops/rules.md`
+"Computed-result cache", rule written): a `cache/` helper keyed by input fingerprints, written atomically with the old
+entry deleted, used first by the Seoul section runs; a hook check that refuses `git add` of `cache/`; one cold and warm
+comparison before deliveries use it.
 After brief 60, first (the user, 2026-11-11, `DIRECTOR.md` "Game-scale checks"): the check review (each Seoul check, what it
 protects, would a player notice; the user picks block, warn or retire), then the blocking/warning split in seoul_plan's
 output, then the changed-rows-only iteration mode.

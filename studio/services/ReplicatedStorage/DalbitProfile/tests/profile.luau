@@ -8,6 +8,7 @@
 -- and a stand-in star roster with builder4's ids; every expected number is worked by hand from those. Kit.Profile is
 -- checked against the design at the end.
 local ProfileRules = require("../ProfileRules")
+local ProfileShift = require("../ProfileShift")
 local Catalogue = require("../../../../build/Catalogue")
 
 local planSrc, kitSrc = ...
@@ -760,6 +761,29 @@ test("a session whose load failed is held to the normal bar, never the first shi
 	end
 	local ok, e = ProfileRules.clockOut(s, T0 + 1900, R)
 	truthy(ok and e.points == 50, "15 min pays SHIFT even blind")
+end)
+
+test("a DJ turn: Completed pays SHIFT whatever its length and jobs, Forfeit pays none and ends the shift", function()
+	-- catches a completed turn held to the bar (item 78), a forfeited one paid, or a forfeit that leaves the shift open
+	local s = loaded(stored({ shifts = { Dj = 1 } }))
+	ProfileRules.clockIn(s, "Dj", T0)
+	local ok, e = ProfileRules.clockOut(s, T0 + 60, R, ProfileShift.How.Completed)
+	truthy(ok and e.points == 50, "a minute with no jobs, completed: a SHIFT of 50")
+	eq(view(s).shifts.Dj, 2, "saved as a Dj shift")
+	ProfileRules.clockIn(s, "Dj", T0 + 100)
+	for _ = 1, 3 do
+		ProfileRules.job(s, {}, T0, R)
+	end
+	refused(
+		"forfeit",
+		"a forfeit after 15 min with 3 jobs",
+		ProfileRules.clockOut(s, T0 + 1100, R, ProfileShift.How.Forfeit)
+	)
+	eq(view(s).shifts.Dj, 2, "not saved")
+	eq(view(s).balance, 50 + 15, "the SHIFT and the jobs only")
+	refused("shift", "the forfeit ended the shift", ProfileRules.clockOut(s, T0 + 1200, R))
+	ProfileRules.clockIn(s, "Dj", T0 + 2000)
+	refused("short", "no reason: the bar as ever", ProfileRules.clockOut(s, T0 + 2060, R))
 end)
 
 test("visit: each area once ever", function()

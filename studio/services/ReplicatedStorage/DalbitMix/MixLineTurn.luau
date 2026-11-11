@@ -1,0 +1,213 @@
+--!strict
+-- MixLineTurn: the DJ's turn and the handover. Pure Luau, no Roblox API; requires MixConfig, MixLineNames, MixLineData and
+-- MixLineQueue. Time is passed in; each function appends the Events it caused to the list it is given.
+-- "On air" is the doc's own 30 s of being the louder deck, so the last song going on air is its count. A turn that has counted all its
+-- songs with nobody waiting is spent: the DJ's next song (or fill) starts a new turn, while a join, or the cap, begins the handover.
+-- At the cap the handover begins as if the last song had gone on air, so it ends Completed. An incoming DJ's turn starts when their
+-- first song is the louder deck.
+--   advance(line, now, events)         -- begins or cancels a handover and calls the next player; runs after every change
+--   takeDecks(line, id, now, events)   -- the called-up player (with a DJ still on, the incoming one waits)
+--   onAir(line, now, events), offAir(line), fill(line, now, events), count(line, now, events)
+--   leaveDecks(line, id, now, events)  -- the DJ, the guest or the incoming DJ gives up the decks
+--   finish(line, outcome, now, events) -- ends the turn; an incoming DJ becomes the turn
+-- ModuleScript at ReplicatedStorage.DalbitMix.MixLineTurn. Tested through tests/mix_line_rules.luau.
+local MixConfig = require("./MixConfig")
+local MixLineData = require("./MixLineData")
+local MixLineNames = require("./MixLineNames")
+local MixLineQueue = require("./MixLineQueue")
+
+type Line = MixLineData.Line
+type Turn = MixLineData.Turn
+type Event = MixLineData.Event
+
+local Kind, Outcome, Refusal, Reason =
+	MixLineNames.Kind, MixLineNames.Outcome, MixLineNames.Refusal, MixLineNames.Reason
+local Turns, LineCfg = MixConfig.Turn, MixConfig.Line
+local emit, refuse, isSpent = MixLineData.emit, MixLineData.refuse, MixLineData.isSpent
+
+local MixLineTurn = {}
+
+local function beginHandover(t: Turn, events: { Event })
+	t.handover = true
+	emit(events, { kind = Kind.HandoverBegan, id = t.dj, other = t.guest })
+end
+
+function MixLineTurn.advance(line: Line, now: number, events: { Event })
+	local t = line.turn
+	if t ~= nil and line.incoming == nil then
+		local due = isSpent(t) or (not t.handover and now - t.startedAt >= MixLineData.capSeconds(line))
+		if due and not t.handover and MixLineQueue.hasCallable(line) then
+			beginHandover(t, events)
+		elseif t.handover and not MixLineQueue.anyCalled(line) and not MixLineQueue.hasCallable(line) then
+			t.handover = false
+			emit(events, { kind = Kind.HandoverCancelled, id = t.dj })
+		end
+	end
+	MixLineQueue.callNext(line, now, events)
+end
+
+-- all songs counted is Completed, else Short (a soft end)
+local function softOutcome(t: Turn): string
+	if t.counted >= Turns.Songs then
+		return Outcome.Completed
+	end
+	return Outcome.Short
+end
+
+function MixLineTurn.finish(line: Line, outcome: string, now: number, events: { Event })
+	local t = line.turn :: Turn
+	if t.vote ~= nil then
+		emit(events, { kind = Kind.VoteFailed, id = t.dj, reason = Reason.Ended })
+		t.vote = nil
+	end
+	emit(events, { kind = Kind.TurnEnd, id = t.dj, other = t.guest, outcome = outcome, count = t.counted })
+	line.turn = line.incoming
+	line.incoming = nil
+	local nextTurn = line.turn
+	if nextTurn ~= nil then
+		nextTurn.startedAt = now
+	end
+end
+
+local function rollover(line: Line, now: number, events: { Event })
+	local old = line.turn :: Turn
+	emit(events, {
+		kind = Kind.TurnEnd,
+		id = old.dj,
+		other = old.guest,
+		outcome = Outcome.Completed,
+		count = old.counted,
+		carryOn = true,
+	})
+	local fresh = MixLineTurn.newTurn(old.dj, now)
+	fresh.guest, fresh.may, fresh.invite = old.guest, old.may, old.invite
+	fresh.vote = old.vote
+	fresh.voteSpent = old.vote ~= nil
+	if fresh.vote ~= nil then
+		fresh.vote.turn = fresh
+	end
+	line.turn = fresh
+end
+
+function MixLineTurn.newTurn(dj: number, now: number): Turn
+	return {
+		dj = dj,
+		guest = nil,
+		may = false,
+		startedAt = now,
+		counted = 0,
+		onAirSince = nil,
+		fills = 0,
+		handover = false,
+		voteSpent = false,
+		vote = nil,
+		invite = nil,
+		declines = {},
+	}
+end
+
+function MixLineTurn.takeDecks(line: Line, id: number, now: number, events: { Event })
+	local entry = line.entries[id]
+	if entry == nil or entry.calledAt == nil then
+		refuse(events, id, Refusal.NotCalled)
+	elseif now - entry.calledAt >= LineCfg.CallUpSeconds then
+		refuse(events, id, Refusal.Expired)
+	else
+		MixLineQueue.dequeue(line, id)
+		local turn = MixLineTurn.newTurn(id, now)
+		local outgoing = line.turn
+		if outgoing == nil then
+			line.turn = turn
+		else
+			line.incoming = turn
+		end
+		emit(events, { kind = Kind.TookDecks, id = id, other = if outgoing ~= nil then outgoing.dj else nil })
+	end
+end
+
+-- a deck became the louder one: starts the 30 s clock; with an incoming DJ their first song ends the handover
+function MixLineTurn.onAir(line: Line, now: number, events: { Event })
+	local t = line.turn
+	if t == nil then
+		refuse(events, 0, Refusal.NoTurn)
+	elseif line.incoming ~= nil then
+		MixLineTurn.finish(line, Outcome.Completed, now, events)
+		local nextTurn = line.turn
+		if nextTurn ~= nil then
+			nextTurn.onAirSince = now
+		end
+	elseif not t.handover then
+		if isSpent(t) then
+			rollover(line, now, events)
+			t = line.turn :: Turn
+		end
+		t.onAirSince = now
+	end
+end
+
+function MixLineTurn.offAir(line: Line)
+	local t = line.turn
+	if t ~= nil then
+		t.onAirSince = nil
+	end
+end
+
+local function countSong(t: Turn, rough: boolean, events: { Event })
+	t.counted += 1
+	t.onAirSince = nil
+	emit(events, { kind = Kind.SongCounted, id = t.dj, count = t.counted, rough = rough })
+end
+
+-- the on-air song counts once its clock has run
+function MixLineTurn.count(line: Line, now: number, events: { Event })
+	local t = line.turn
+	if t ~= nil and t.onAirSince ~= nil and t.counted < Turns.Songs and now - t.onAirSince >= Turns.OnAirSeconds then
+		countSong(t, false, events)
+	end
+end
+
+-- the house filled silence: one ROUGH song, nobody's during a handover; a second fill ends the turn softly
+function MixLineTurn.fill(line: Line, now: number, events: { Event })
+	local t = line.turn
+	if t == nil then
+		refuse(events, 0, Refusal.NoTurn)
+	elseif line.incoming == nil and not t.handover then
+		if isSpent(t) then
+			rollover(line, now, events)
+			t = line.turn :: Turn
+		end
+		t.fills += 1
+		countSong(t, true, events)
+		if t.fills >= Turns.Fills then
+			MixLineTurn.finish(line, softOutcome(t), now, events)
+		end
+	end
+end
+
+function MixLineTurn.leaveDecks(line: Line, id: number, now: number, events: { Event })
+	local t, incoming = line.turn, line.incoming
+	if t ~= nil and t.dj == id then
+		local guest = t.guest
+		if guest ~= nil then
+			emit(events, { kind = Kind.HostLeft, id = id, other = guest, count = t.counted })
+			t.dj, t.guest = guest, nil
+			t.invite = nil
+		else
+			local outcome = Outcome.Left
+			if t.counted >= Turns.Songs then
+				outcome = Outcome.Completed
+			end
+			MixLineTurn.finish(line, outcome, now, events)
+		end
+	elseif t ~= nil and t.guest == id then
+		t.guest = nil
+		emit(events, { kind = Kind.GuestLeft, id = id, other = t.dj })
+	elseif incoming ~= nil and incoming.dj == id then
+		line.incoming = nil
+		emit(events, { kind = Kind.IncomingLeft, id = id })
+	else
+		refuse(events, id, Refusal.NotDj)
+	end
+end
+
+return table.freeze(MixLineTurn)

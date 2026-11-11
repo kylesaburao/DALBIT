@@ -140,8 +140,9 @@ changing the template.
    patch route below.
 5. **Apply** (call 3). `result.equal` must be true. `apply` compares the section
    again after its moves and lists anything else in `result.differs`; it never
-   reverts by itself. On anything else stop, and `SeoulGraft.revert(result, deps)`
-   puts the old units and the stamp back.
+   reverts by itself. On anything else pause and report, keeping what was applied ("Keep, resolve, resume", the user,
+   2026-11-11, `.claude/agents/moonlight-writer.md`): the issue is resolved and the turn resumes from the pause.
+   `SeoulGraft.revert(result, deps)`, which puts the old units and the stamp back, runs only on the user's word.
 6. **Gates on the section:** the locks gate with `_G.gateRoots = { section }`
    (a section whose kit counts show `structural 0` reads `no structural parts`,
    as its build does), `Build5o.counts(section)` against the kit's counts from
