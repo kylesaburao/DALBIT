@@ -10,3 +10,4 @@
 {"id":"b2:10","writer":"b2","seq":10,"t":"2026-11-11T23:02:02.101Z","task":"lock-below","kind":"done","result":"pass","sha":"a1a2e11ea"}
 {"id":"b2:11","writer":"b2","seq":11,"t":"2026-11-11T23:12:20.622Z","task":"towerfix2","kind":"step","stage":"folds: prod, below, site in; NEEDLE batch and b3-65-dark pending","n":2,"total":5}
 {"id":"b2:12","writer":"b2","seq":12,"t":"2026-11-11T23:12:20.637Z","task":"lock-site","kind":"note","text":"folded as d490eb531; seoul_site_test pid 23492 running"}
+{"id":"b2:13","writer":"b2","seq":13,"t":"2026-11-11T23:23:47.003Z","task":"towerfix2","kind":"note","text":"b3-65-dark-r folded (52649ee9c, 42b341e8e); NEEDLE batch pending; send b6 the shas and change list at landing"}
