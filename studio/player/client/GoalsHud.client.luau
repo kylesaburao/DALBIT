@@ -2,8 +2,8 @@
 -- The retention HUD (brief 61 item 45), on each client: it listens to the goals server's View remote
 -- (ReplicatedStorage.DalbitGoals.View, GoalsNames.Remote) into one GoalsStore, registers the GOALS tab with the MOON panel
 -- (MoonGoalsTab.install), and shows the FIRST NIGHT pill: a small black-glass pill ("FIRST NIGHT 2/6: EAT A MEAL") with a
--- HIDE chip, one row below the points toast (GoalsPillRules.position: ScreenMargin under the top bar, a toast row and a row
--- gap down), centred or in the strip left of an open edge panel, hidden once FIRST NIGHT is finished or hidden (the payload's
+-- HIDE chip in one row, its top TopStack's (the Goals slot, under the ON SHIFT rows), centred or in the strip left of an
+-- open edge panel (GoalsPillRules.centreX), hidden once FIRST NIGHT is finished or hidden (the payload's
 -- pill is empty) and while the staff banner holds the top (MoonRules.bannerUntil). HIDE and a tab's SWAP go to the goals
 -- server's Request remote (GoalsNames.Action).
 -- Connections: every one is held in `connections` and ended when the HUD's GUI is destroyed (it never resets).
@@ -26,6 +26,7 @@ local MoonRules = require("./MoonRules")
 local PlayerNames = require("./PlayerNames")
 local SettingsRules = require("./SettingsRules")
 local SkyNames = require("../DalbitSky/SkyNames")
+local TopStack = require("./TopStack")
 
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
@@ -101,12 +102,11 @@ local hide = HudChips.chip(row, {
 })
 hide.root.LayoutOrder = 2
 row.Parent = gui
+local releaseSlot = TopStack.claim(TopStack.Slot.Goals, row)
 
 local PLACE: GoalsPillRules.Place = {
 	ScreenMargin = V.ScreenMargin,
 	ButtonGap = V.ButtonGap,
-	ToastRowHeight = HudLook.number(HudLook.Name.ChipHeight),
-	RowGap = HudLook.number(HudLook.Name.RowGap),
 }
 
 -- the open edge panel's left edge in this GUI's px, nil while none is open (the toast's own clearance)
@@ -123,8 +123,8 @@ local function place()
 	local camera = workspace.CurrentCamera
 	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else V.ReferenceHeight, V)
 	scale.Scale = s
-	local x, y = GoalsPillRules.position(gui.AbsoluteSize.X, row.AbsoluteSize.X, panelLeft(), s, PLACE)
-	row.Position = UDim2.fromOffset(x, y)
+	local x = GoalsPillRules.centreX(gui.AbsoluteSize.X, row.AbsoluteSize.X, panelLeft(), s, PLACE)
+	row.Position = UDim2.new(0, x, row.Position.Y.Scale, row.Position.Y.Offset)
 end
 
 local bannerWait: thread? = nil
@@ -174,6 +174,7 @@ table.insert(
 		for _, c in connections do
 			c:Disconnect()
 		end
+		releaseSlot()
 		HudChips.destroy(hide)
 	end)
 )

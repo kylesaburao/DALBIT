@@ -21,8 +21,6 @@
 --   rules.chipWord(id) -> string?          a chip's word
 --   rules.line(view) -> string?            the passing line on show: job.line, else the State's own line
 --   rules.lineNew(prev, now) -> string?    now when it is words and not the last one shown
---   rules.pillTop() -> number              the ON SHIFT pill's top, px under the topbar at HUD scale 1: ScreenMargin and a
---                                          Large pill (ChipHeight inside its ring) and RowGap below it, up to a whole Unit
 --   rules.offerWord(offer) / offerHold(offer) / offerPoint(offer) / offerKey(offer)
 --                                          a station prompt's ActionText (Step_<step>, Verb_<verb>, then T[verb] for
 --                                          Deliver, else the verb), its HoldDuration (the offer's hold, else Hold_<step>,
@@ -120,7 +118,6 @@ export type Rules = {
 	shiftWord: (view: View?) -> string?,
 	line: (view: View?) -> string?,
 	lineNew: (prev: string?, now: string?) -> string?,
-	pillTop: () -> number,
 	offerWord: (offer: OfferRaw) -> string,
 	offerHold: (offer: OfferRaw) -> number,
 	offerPoint: (offer: OfferRaw) -> { number },
@@ -388,13 +385,6 @@ function WorkView.new(N: Names, T: Values, chips: { ChipRow }): Rules
 			return now
 		end
 		return nil
-	end
-
-	-- under the band the MOON toast and the staff's banner take: ScreenMargin, a Large pill (ChipHeight in its ring),
-	-- RowGap below it, up to a whole Unit
-	function R.pillTop(): number
-		local band = T.ChipHeight + 2 * T.RingWidth
-		return math.ceil((T.ScreenMargin + band + T.RowGap) / T.Unit) * T.Unit
 	end
 
 	function R.offerWord(offer: OfferRaw): string

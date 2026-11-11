@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hall mixer panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#DEE4EC}a:hover{color:#ffffff}
+button{font-family:inherit;font-weight:500}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; position: relative; overflow: hidden; background: #0B0C0D; font-family: 'Montserrat', system-ui, sans-serif; font-weight: 500; color: #DEE4EC; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px;">
+
+<div style="position: absolute; left: 0; top: 0; width: 1280px; height: 230px; background: #101214; display: flex; align-items: center; justify-content: center;">
+<span style="color: rgba(222,228,236,.5);">THE HALL AND THE BOOTH STAY VISIBLE ABOVE THE PANEL</span>
+</div>
+
+<div aria-label="Hall strip, as everyone in the hall sees it" style="position: absolute; left: 50%; top: 16px; transform: translateX(-50%); height: 52px; box-sizing: border-box; padding: 0 20px; display: flex; align-items: center; gap: 14px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 26px; font-size: 14px; white-space: nowrap;">
+<span>ON THE DECKS MINA</span>
+<span style="color: rgba(222,228,236,.5);">NEXT JOON +2</span>
+</div>
+
+<div aria-label="Right-edge disc column" style="position: absolute; right: 16px; top: 160px; display: flex; flex-direction: column; gap: 16px;">
+<sc-for list="{{discs}}" as="d" hint-placeholder-count="6"><button type="button" aria-label="{{d.aria}}" style="width: 64px; height: 64px; border-radius: 50%; border: 2px solid {{d.ring}}; background: rgba(20,22,24,.85); box-sizing: border-box;"></button></sc-for>
+</div>
+
+<div aria-label="Keyboard keys, shown while a keyboard is in use" style="position: absolute; left: 24px; top: 236px; height: 40px; box-sizing: border-box; padding: 0 14px; display: flex; align-items: center; gap: 10px; color: rgba(222,228,236,.5); background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 20px;">
+<sc-for list="{{keys}}" as="k" hint-placeholder-count="10">
+<sc-if value="{{k.isCap}}" hint-placeholder-val="{{true}}"><span style="min-width: 28px; height: 28px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; border-radius: 6px; border: 2px solid rgba(222,228,236,.5); color: #DEE4EC;">{{k.t}}</span></sc-if>
+<sc-if value="{{k.isWord}}" hint-placeholder-val="{{false}}"><span style="margin-right: 10px;">{{k.t}}</span></sc-if>
+</sc-for>
+</div>
+
+<section aria-label="Hall mixer" style="position: absolute; left: 24px; top: 284px; width: 1136px; height: 420px; box-sizing: border-box; padding: 14px 16px 16px; background: rgba(20,22,24,.85); border: 2px solid rgba(222,228,236,.3); border-radius: 12px; display: flex; flex-direction: column; gap: 10px;">
+
+<div style="display: flex; align-items: center; gap: 20px; height: 44px;">
+<span style="font-size: 14px;">HALL DECKS</span>
+<span>SONG 2 OF 3</span>
+<span style="color: rgba(222,228,236,.5);">TURN CAP IN 9:19</span>
+<div style="flex-grow: 1;"></div>
+<span style="color: rgba(222,228,236,.5);">HEADPHONE LEVEL</span>
+<div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(222,228,236,.4); position: relative; box-sizing: border-box;"><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: #DEE4EC; transform-origin: 1px 16px; transform: rotate(40deg);"></div></div>
+<button type="button" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: #DEE4EC; font-size: 12px; letter-spacing: 0.04em;">HYPE</button>
+<button type="button" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: transparent; color: #DEE4EC; font-size: 12px; letter-spacing: 0.04em;">INVITE B2B</button>
+<button type="button" style="height: 44px; padding: 0 20px; border-radius: 22px; border: 2px solid rgba(222,228,236,.4); background: rgba(222,228,236,.16); color: #DEE4EC; font-size: 12px; letter-spacing: 0.04em;">LEAVE DECKS</button>
+</div>
+
+<div aria-label="Parallel waveforms and phase" style="display: flex; flex-direction: column; gap: 4px;">
+<sc-for list="{{lanes}}" as="lane" hint-placeholder-count="3">
+<sc-if value="{{lane.isWave}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; align-items: center; gap: 10px;">
+<span style="width: 18px;">{{lane.tag}}</span>
+<div style="position: relative; flex-grow: 1; height: 34px; box-sizing: border-box; border-radius: 8px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.1); display: flex; align-items: center; gap: 1px; padding: 0 4px; overflow: hidden;">
+<sc-if value="{{lane.loopShow}}" hint-placeholder-val="{{true}}"><div aria-label="Loop region" style="position: absolute; left: {{lane.loopL}}%; width: {{lane.loopW}}%; top: 0; bottom: 0; background: rgba(222,228,236,.08); border-left: 1px solid #DEE4EC; border-right: 1px solid #DEE4EC;"></div></sc-if>
+<sc-for list="{{lane.wave}}" as="bar" hint-placeholder-count="64"><div style="flex: 1 1 0; height: {{bar.h}}px; background: {{bar.c}}; border-radius: 1px;"></div></sc-for>
+<sc-for list="{{lane.ticks}}" as="t" hint-placeholder-count="32"><div style="position: absolute; left: {{t.x}}%; top: 0; width: {{t.w}}px; height: {{t.len}}px; background: {{t.c}};"></div></sc-for>
+<sc-if value="{{lane.cueShow}}" hint-placeholder-val="{{true}}"><div aria-label="Cue point" style="position: absolute; left: {{lane.cueX}}%; bottom: 0; width: 2px; height: 10px; background: #DEE4EC;"></div></sc-if>
+<div aria-label="Playhead" style="position: absolute; left: 33%; top: 0; bottom: 0; width: 2px; background: #DEE4EC;"></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{lane.isPhase}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 10px;">
+<span style="width: 18px; line-height: 15px;">A<br>B</span>
+<div aria-label="Phase meter" style="flex-grow: 1; display: flex; flex-direction: column; gap: 3px;">
+<div style="display: flex; gap: 3px;"><sc-for list="{{lane.cellsA}}" as="p" hint-placeholder-count="16"><div style="flex: 1 1 0; height: 12px; border-radius: 2px; background: {{p.c}};"></div></sc-for></div>
+<div style="display: flex; gap: 3px;"><sc-for list="{{lane.cellsB}}" as="p" hint-placeholder-count="16"><div style="flex: 1 1 0; height: 12px; border-radius: 2px; background: {{p.c}};"></div></sc-for></div>
+</div>
+<span style="width: 120px; text-align: right; font-size: 14px;">A +12 MS</span>
+</div>
+</sc-if>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 352px minmax(0, 1fr); gap: 16px; flex-grow: 1; min-height: 0;">
+<sc-for list="{{decks}}" as="deck" hint-placeholder-count="1">
+<sc-if value="{{deck.isA}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; gap: 12px; min-width: 0;">
+<div aria-label="Tempo fader A" style="width: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px;">
+<span style="color: rgba(222,228,236,.5);">-8</span>
+<div style="position: relative; flex-grow: 1; width: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div style="position: absolute; left: -8px; top: 50%; width: 26px; height: 2px; background: rgba(222,228,236,.4);"></div>
+<div style="position: absolute; left: -16px; top: {{deck.faderTop}}%; margin-top: -8px; width: 44px; height: 16px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<span style="color: rgba(222,228,236,.5);">+8</span>
+</div>
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+<div style="display: flex; align-items: center; gap: 10px; height: 20px;">
+<span style="font-size: 14px;">{{deck.name}}</span>
+<span style="padding: 0 8px; border-radius: 10px; border: 2px solid {{deck.airRing}}; color: {{deck.airText}};">{{deck.air}}</span>
+<span style="flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{deck.track}}</span>
+</div>
+<div style="display: flex; gap: 12px; height: 20px; align-items: center; white-space: nowrap;">
+<span>BPM <span style="font-size: 14px;">{{deck.bpm}}</span></span>
+<span>TEMPO <span style="font-size: 14px;">{{deck.tempo}}</span></span>
+<span style="color: rgba(222,228,236,.5);">{{deck.time}}</span>
+</div>
+<div aria-label="Track overview, 128 bars" style="position: relative; height: 14px; display: flex; align-items: center; gap: 1px;">
+<sc-for list="{{deck.over}}" as="o" hint-placeholder-count="128"><div style="flex: 1 1 0; height: {{o.h}}px; background: {{o.c}};"></div></sc-for>
+<div aria-label="Cue point" style="position: absolute; left: {{deck.cueOver}}%; top: 0; bottom: 0; width: 2px; background: #DEE4EC;"></div>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 112px; gap: 6px;">
+<sc-for list="{{deck.buttons}}" as="b" hint-placeholder-count="9">
+<button type="button" style="height: 44px; border-radius: 22px; border: 2px solid {{b.ring}}; outline: {{b.focus}}; outline-offset: 4px; background: transparent; color: {{b.ink}}; font-size: 12px; letter-spacing: 0.02em;">{{b.label}}</button>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+</sc-for>
+
+<div aria-label="Mixer" style="display: flex; flex-direction: column; gap: 8px; padding: 0 10px; border-left: 1px solid rgba(222,228,236,.18); border-right: 1px solid rgba(222,228,236,.18);">
+<div style="display: flex; justify-content: space-between; flex-grow: 1; min-height: 0;">
+<sc-for list="{{strips}}" as="s" hint-placeholder-count="2">
+<div aria-label="{{s.aria}}" style="display: flex; gap: 8px; flex-direction: {{s.dir}};">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; width: 110px; align-content: start;">
+<sc-for list="{{s.knobs}}" as="k" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 2px;">
+<div style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid {{k.ring}}; outline: {{k.focus}}; outline-offset: 4px; position: relative; box-sizing: border-box;"><div style="position: absolute; left: 19px; top: 4px; width: 2px; height: 14px; background: #DEE4EC; transform-origin: 1px 16px; transform: rotate({{k.deg}}deg);"></div></div>
+<span style="color: rgba(222,228,236,.5);">{{k.label}}</span>
+</div>
+</sc-for>
+</div>
+<div aria-label="Channel fader" style="width: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px;">
+<div style="position: relative; flex-grow: 1; width: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: {{s.level}}%; background: rgba(222,228,236,.5); border-radius: 6px;"></div>
+<div style="position: absolute; left: -16px; top: {{s.top}}%; width: 44px; height: 16px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<span>{{s.tag}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+<div aria-label="Crossfader" style="display: flex; align-items: center; gap: 10px; height: 44px;">
+<span>A</span>
+<div style="position: relative; flex-grow: 1; height: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div style="position: absolute; top: -16px; left: 44%; width: 22px; height: 44px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<span>B</span>
+</div>
+</div>
+
+<sc-for list="{{decks}}" as="deck" hint-placeholder-count="1">
+<sc-if value="{{deck.isB}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 12px; min-width: 0;">
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+<div style="display: flex; align-items: center; gap: 10px; height: 20px;">
+<span style="font-size: 14px;">{{deck.name}}</span>
+<span style="padding: 0 8px; border-radius: 10px; border: 2px solid {{deck.airRing}}; color: {{deck.airText}};">{{deck.air}}</span>
+<span style="flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{deck.track}}</span>
+</div>
+<div style="display: flex; gap: 12px; height: 20px; align-items: center; white-space: nowrap;">
+<span>BPM <span style="font-size: 14px;">{{deck.bpm}}</span></span>
+<span>TEMPO <span style="font-size: 14px;">{{deck.tempo}}</span></span>
+<span style="color: rgba(222,228,236,.5);">{{deck.time}}</span>
+</div>
+<div aria-label="Track overview, 128 bars" style="position: relative; height: 14px; display: flex; align-items: center; gap: 1px;">
+<sc-for list="{{deck.over}}" as="o" hint-placeholder-count="128"><div style="flex: 1 1 0; height: {{o.h}}px; background: {{o.c}};"></div></sc-for>
+<div aria-label="Cue point" style="position: absolute; left: {{deck.cueOver}}%; top: 0; bottom: 0; width: 2px; background: #DEE4EC;"></div>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 112px; gap: 6px;">
+<sc-for list="{{deck.buttons}}" as="b" hint-placeholder-count="9">
+<button type="button" style="height: 44px; border-radius: 22px; border: 2px solid {{b.ring}}; outline: {{b.focus}}; outline-offset: 4px; background: transparent; color: {{b.ink}}; font-size: 12px; letter-spacing: 0.02em;">{{b.label}}</button>
+</sc-for>
+</div>
+</div>
+<div aria-label="Tempo fader B" style="width: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px;">
+<span style="color: rgba(222,228,236,.5);">-8</span>
+<div style="position: relative; flex-grow: 1; width: 12px; border-radius: 6px; background: rgba(222,228,236,.06); border: 1px solid rgba(222,228,236,.2);">
+<div style="position: absolute; left: -8px; top: 50%; width: 26px; height: 2px; background: rgba(222,228,236,.4);"></div>
+<div style="position: absolute; left: -16px; top: {{deck.faderTop}}%; margin-top: -8px; width: 44px; height: 16px; border-radius: 4px; background: #141618; border: 2px solid #DEE4EC; box-sizing: border-box;"></div>
+</div>
+<span style="color: rgba(222,228,236,.5);">+8</span>
+</div>
+</div>
+</sc-if>
+</sc-for>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  wave(seed) {
+    const out = [];
+    let s = seed;
+    for (let i = 0; i < 64; i++) {
+      s = (s * 9301 + 49297) % 233280;
+      const r = s / 233280;
+      const beat = i % 2 === 0;
+      const h = Math.round(10 + r * 18 + (beat ? 8 : 0));
+      // Bar fills are the waveform colour, an open item for the user.
+      out.push({ h: Math.round(h * 34 / 40), c: beat ? 'rgba(222,228,236,.95)' : (r > 0.6 ? 'rgba(222,228,236,.7)' : 'rgba(222,228,236,.45)') });
+    }
+    return out;
+  }
+  ticks(offset, phraseAt) {
+    const out = [];
+    for (let i = 0; i < 32; i++) {
+      const phrase = i === phraseAt;
+      out.push({ x: offset + i * 3.1, w: phrase ? 3 : 1, len: phrase ? 34 : 8, c: phrase ? '#DEE4EC' : 'rgba(222,228,236,.5)' });
+    }
+    return out;
+  }
+  over(seed, upto) {
+    const out = [];
+    let s = seed;
+    for (let i = 0; i < 128; i++) {
+      s = (s * 9301 + 49297) % 233280;
+      out.push({ h: Math.round(4 + (s / 233280) * 10), c: i < upto ? 'rgba(222,228,236,.2)' : 'rgba(222,228,236,.5)' });
+    }
+    return out;
+  }
+  btn(label, lit, focus) {
+    return { label, ring: lit ? '#DEE4EC' : 'rgba(222,228,236,.4)', ink: lit ? '#DEE4EC' : 'rgba(222,228,236,.5)', focus: focus ? '2px solid #DEE4EC' : 'none' };
+  }
+  renderVals() {
+    const cellsA = [], cellsB = [];
+    for (let i = 0; i < 16; i++) {
+      // One cell is a 16th of a bar, about 123 ms at 122 BPM, so A +12 MS lights the same cell on both rows.
+      cellsA.push({ c: i === 8 ? '#DEE4EC' : 'rgba(222,228,236,.2)' });
+      cellsB.push({ c: i === 8 ? 'rgba(222,228,236,.5)' : 'rgba(222,228,236,.2)' });
+    }
+    const knob = (label, deg, lit, focus) => ({ label, deg, ring: lit ? '#DEE4EC' : 'rgba(222,228,236,.4)', focus: focus ? '2px solid #DEE4EC' : 'none' });
+    const keys = [];
+    const cap = (t) => keys.push({ isCap: true, t });
+    const word = (t) => keys.push({ isWord: true, t });
+    cap('Z'); word('CUE A'); cap('X'); word('PLAY A'); cap('C'); cap('V'); word('NUDGE A');
+    cap('F'); cap('G'); word('CROSSFADER');
+    cap('N'); cap('M'); word('NUDGE B'); cap(','); word('CUE B'); cap('.'); word('PLAY B');
+    cap('CTRL'); word('FINE');
+    return {
+      discs: [
+        { aria: 'DECKS, lit while you hold the decks; closes and reopens this panel', ring: '#DEE4EC' },
+        { aria: 'MOON', ring: 'rgba(222,228,236,.4)' }, { aria: 'WORK', ring: 'rgba(222,228,236,.4)' },
+        { aria: 'MENU', ring: 'rgba(222,228,236,.4)' }, { aria: 'DANCE', ring: 'rgba(222,228,236,.4)' },
+        { aria: 'SETTINGS', ring: 'rgba(222,228,236,.4)' }
+      ],
+      keys,
+      lanes: [
+        // LOOP 8 on deck A: 8 beats at 122 BPM is 3.9 s, 16 of the 64 bars in the 16 s window.
+        { isWave: true, tag: 'A', wave: this.wave(7), ticks: this.ticks(1.2, 20), loopShow: true, loopL: 25, loopW: 25, cueShow: true, cueX: 8 },
+        { isPhase: true, cellsA, cellsB },
+        { isWave: true, tag: 'B', wave: this.wave(3), ticks: this.ticks(1.4, 20), loopShow: false, cueShow: false }
+      ],
+      decks: [
+        { isA: true, name: 'DECK A', air: 'ON AIR', airRing: '#DEE4EC', airText: '#DEE4EC', track: 'DEEP HOTEL LOBBY', bpm: '122.0', tempo: '+0.0%', time: '1:58 / -0:16', faderTop: 50, over: this.over(11, 113), cueOver: 85,
+          buttons: [this.btn('LOAD'), this.btn('CUE'), this.btn('PLAY', true), this.btn('SYNC'), this.btn('NUDGE -'), this.btn('NUDGE +'), this.btn('LOOP 4'), this.btn('LOOP 8', true), this.btn('HEADPHONE')] },
+        { isB: true, name: 'DECK B', air: 'IN MIX', airRing: 'rgba(222,228,236,.4)', airText: 'rgba(222,228,236,.5)', track: 'AFTERHOURS', bpm: '122.0', tempo: '+1.6%', time: '0:40 / -2:20', faderTop: 60, over: this.over(5, 28), cueOver: 0,
+          buttons: [this.btn('LOAD'), this.btn('CUE'), this.btn('PLAY', true), this.btn('SYNC'), this.btn('NUDGE -'), this.btn('NUDGE +'), this.btn('LOOP 4'), this.btn('LOOP 8'), this.btn('HEADPHONE', true)] }
+      ],
+      strips: [
+        { aria: 'Channel A', dir: 'row', tag: 'A', top: 12, level: 80, knobs: [knob('HIGH', 0), knob('MID', 0), knob('LOW', 0), knob('FILTER', 0)] },
+        { aria: 'Channel B', dir: 'row-reverse', tag: 'B', top: 20, level: 70, knobs: [knob('HIGH', -40, true), knob('MID', 0), knob('LOW', -135, true, true), knob('FILTER', 0)] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
