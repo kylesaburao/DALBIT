@@ -7,7 +7,8 @@
 --   Tab, Mode, InputKind, Kind   the tab, layout mode, input kind and element kind names
 --   Names.deck(id, part), Names.channel(id, part)   an element's name for one deck or channel
 --   Text        the longest words each element holds (upper case, no middle dot), what the layout sizes against
---   DeckGroups  a deck's buttons in rows of related controls, in order; KnobOrder the channel knobs' order
+--   TransportFull, TransportTabs   a deck's transport pads by column (full, six) or by row (tabs, five); KnobOrder the knobs' order
+--   Role        what a button means to the house colours (Plain, Danger); the client maps a role to its token
 --   focusColumns / focusGraph   the D-pad grid (dj-workflow.md "The inputs"): deck A, channel A, the crossfader and the
 --               panel's own controls, channel B, deck B; a column is rows, a row is names left to right
 -- ModuleScript at ReplicatedStorage.DalbitMix.MixPanelNames. Tested by tests/mix_panel_layout.luau.
@@ -31,6 +32,7 @@ local Element = table.freeze({
 	TabDeckA = "TabDeckA",
 	TabMixer = "TabMixer",
 	TabDeckB = "TabDeckB",
+	DecksDisc = "DecksDisc",
 	More = "More",
 	MoreMenu = "MoreMenu",
 	MoreInvite = "MoreInvite",
@@ -38,13 +40,18 @@ local Element = table.freeze({
 	HeadphoneLevel = "HeadphoneLevel",
 	Hype = "Hype",
 	PhaseMeter = "PhaseMeter",
+	PhaseReadout = "PhaseReadout",
 	Crossfader = "Crossfader",
+	Chat = "Chat",
+	KeyRow = "KeyRow",
 })
 
 local DeckPart = table.freeze({
 	Screen = "Screen",
-	NameRow = "NameRow",
+	Name = "Name",
 	TrackRow = "TrackRow",
+	Air = "Air",
+	Notice = "Notice",
 	Bpm = "Bpm",
 	Tempo = "Tempo",
 	Time = "Time",
@@ -55,11 +62,8 @@ local DeckPart = table.freeze({
 	Cue = "Cue",
 	Play = "Play",
 	Sync = "Sync",
-	Headphone = "Headphone",
 	Loop4 = "Loop4",
 	Loop8 = "Loop8",
-	NudgeDown = "NudgeDown",
-	NudgeUp = "NudgeUp",
 	TempoFader = "TempoFader",
 	TempoFineDown = "TempoFineDown",
 	TempoFineUp = "TempoFineUp",
@@ -70,12 +74,13 @@ local ChannelPart = table.freeze({
 	Mid = "Mid",
 	Low = "Low",
 	Filter = "Filter",
+	Headphone = "Headphone",
 	Fader = "Fader",
 	Meter = "Meter",
 })
 
 local Tab = table.freeze({ DeckA = "DeckA", Mixer = "Mixer", DeckB = "DeckB" })
-local Mode = table.freeze({ Full = "full", Scaled = "scaled", Tabs = "tabs" })
+local Mode = table.freeze({ Full = "full", Tabs = "tabs" })
 local InputKind = table.freeze({ Mouse = "mouse", Touch = "touch", Gamepad = "gamepad" })
 local Kind = table.freeze({
 	Container = "Container", -- holds other elements (they name it as parent); may overlap them
@@ -88,6 +93,9 @@ local Kind = table.freeze({
 	Graphic = "Graphic",
 	Meter = "Meter",
 })
+
+-- What a button means to the house colours: the client maps a role to its token, never a literal here.
+local Role = table.freeze({ Plain = "Plain", Danger = "Danger" })
 
 local function padPart(index: number): string
 	return PAD_PREFIX .. tostring(index)
@@ -118,7 +126,10 @@ local Text: { [string]: string } = table.freeze({
 	[Element.TabDeckA] = "DECK A",
 	[Element.TabMixer] = "MIXER",
 	[Element.TabDeckB] = "DECK B",
-	[DeckPart.NameRow] = "LOAD AGAIN TO REPLACE",
+	[Element.PhaseReadout] = "A +12 MS",
+	[DeckPart.Name] = "DECK A",
+	[DeckPart.Air] = "LOAD FAILED", -- the longest of ON AIR, IN MIX, LOADING and LOAD FAILED
+	[DeckPart.Notice] = "LOAD AGAIN TO REPLACE", -- shown 2 s over the air tag's end
 	[DeckPart.Bpm] = "BPM 122.0",
 	[DeckPart.Tempo] = "TEMPO +0.0%",
 	[DeckPart.Time] = "1:58 / -0:16",
@@ -126,23 +137,34 @@ local Text: { [string]: string } = table.freeze({
 	[DeckPart.Cue] = "CUE",
 	[DeckPart.Play] = "PLAY",
 	[DeckPart.Sync] = "SYNC",
-	[DeckPart.Headphone] = "HEADPHONE",
 	[DeckPart.Loop4] = "LOOP 4",
 	[DeckPart.Loop8] = "LOOP 8",
-	[DeckPart.NudgeDown] = "NUDGE -",
-	[DeckPart.NudgeUp] = "NUDGE +",
+	[DeckPart.TempoFineDown] = "TEMPO -",
+	[DeckPart.TempoFineUp] = "TEMPO +",
 	[ChannelPart.High] = "HIGH",
 	[ChannelPart.Mid] = "MID",
 	[ChannelPart.Low] = "LOW",
 	[ChannelPart.Filter] = "FILTER",
+	[ChannelPart.Headphone] = "HEADPHONE",
+	-- the stacked fine buttons in the full panel's 44 px tempo column
+	FineDownShort = "-",
+	FineUpShort = "+",
+	-- the pinned PLAY buttons name their deck
+	PlayA = "PLAY A",
+	PlayB = "PLAY B",
 	-- the title in a tab, where the screen is narrower: the song and the cap
-	TitleTabs = "SONG 2 OF 3  TURN CAP IN 9:19",
+	TitleTabs = "SONG 2 OF 3",
 })
 
-local DeckGroups: { { string } } = table.freeze({
-	PadParts,
-	table.freeze({ DeckPart.Load, DeckPart.Cue, DeckPart.Play, DeckPart.Sync, DeckPart.Headphone }),
-	table.freeze({ DeckPart.Loop4, DeckPart.Loop8, DeckPart.NudgeDown, DeckPart.NudgeUp }),
+-- The deck's transport pads in the full panel: two columns of three, column by column, and in the tabs: three columns of
+-- two (PLAY is pinned along the bottom), row by row. CUE sits bottom left, nearest the jog (the boards).
+local TransportFull: { { string } } = table.freeze({
+	table.freeze({ DeckPart.Load, DeckPart.Cue, DeckPart.Play }),
+	table.freeze({ DeckPart.Sync, DeckPart.Loop4, DeckPart.Loop8 }),
+})
+local TransportTabs: { { string } } = table.freeze({
+	table.freeze({ DeckPart.Load, DeckPart.Loop4, DeckPart.Loop8 }),
+	table.freeze({ DeckPart.Cue, DeckPart.Sync }),
 })
 
 local KnobOrder: { string } = table.freeze({ ChannelPart.High, ChannelPart.Mid, ChannelPart.Low, ChannelPart.Filter })
@@ -155,24 +177,24 @@ local function freezeRows(rows: { { string } }): { { string } }
 end
 
 local function deckColumn(id: string): { { string } }
-	local transport: { string } = {}
-	for _, part in DeckGroups[2] do
-		table.insert(transport, deck(id, part))
-	end
-	local loops: { string } = {}
-	for _, part in DeckGroups[3] do
-		table.insert(loops, deck(id, part))
-	end
 	local padRow: { string } = {}
 	for _, part in pads do
 		table.insert(padRow, deck(id, part))
 	end
+	local function pair(left: string, right: string): { string }
+		return { deck(id, left), deck(id, right) }
+	end
 	return freezeRows({
-		{ deck(id, DeckPart.Jog) },
 		padRow,
-		transport,
-		loops,
-		{ deck(id, DeckPart.TempoFineDown), deck(id, DeckPart.TempoFader), deck(id, DeckPart.TempoFineUp) },
+		pair(DeckPart.Load, DeckPart.Sync),
+		pair(DeckPart.Cue, DeckPart.Loop4),
+		pair(DeckPart.Play, DeckPart.Loop8),
+		{
+			deck(id, DeckPart.Jog),
+			deck(id, DeckPart.TempoFineDown),
+			deck(id, DeckPart.TempoFader),
+			deck(id, DeckPart.TempoFineUp),
+		},
 	})
 end
 
@@ -180,6 +202,7 @@ local function channelColumn(id: string): { { string } }
 	return freezeRows({
 		{ channel(id, ChannelPart.High), channel(id, ChannelPart.Mid) },
 		{ channel(id, ChannelPart.Low), channel(id, ChannelPart.Filter) },
+		{ channel(id, ChannelPart.Headphone) },
 		{ channel(id, ChannelPart.Fader) },
 	})
 end
@@ -188,8 +211,8 @@ local focusColumns: { { { string } } } = table.freeze({
 	deckColumn(Deck.A),
 	channelColumn(Deck.A),
 	freezeRows({
-		{ Element.TabDeckA, Element.TabMixer, Element.TabDeckB, Element.More },
-		{ Element.HeadphoneLevel, Element.Hype },
+		{ Element.TabDeckA, Element.TabMixer, Element.TabDeckB, Element.Hype, Element.More, Element.DecksDisc },
+		{ Element.HeadphoneLevel },
 		{ Element.Crossfader },
 	}),
 	channelColumn(Deck.B),
@@ -283,7 +306,9 @@ return table.freeze({
 	InputKind = InputKind,
 	Kind = Kind,
 	Text = Text,
-	DeckGroups = DeckGroups,
+	TransportFull = TransportFull,
+	TransportTabs = TransportTabs,
+	Role = Role,
 	KnobOrder = KnobOrder,
 	focusColumns = focusColumns,
 	deck = deck,

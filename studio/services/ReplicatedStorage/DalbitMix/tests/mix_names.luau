@@ -109,7 +109,7 @@ test("the name tables are frozen (a stray write would change every module's view
 	for _, tbl in tables do
 		expect(table.isfrozen(tbl))
 	end
-	expect(table.isfrozen(MixConfig) and table.isfrozen(MixConfig.Judge) and table.isfrozen(MixConfig.Wave.Colors.Bass))
+	expect(table.isfrozen(MixConfig) and table.isfrozen(MixConfig.Judge) and table.isfrozen(MixConfig.Wave.Colors.Low))
 end)
 
 test(

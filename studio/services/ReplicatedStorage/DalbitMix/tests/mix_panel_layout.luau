@@ -45,13 +45,17 @@ end
 
 local CASES: { Case } = {
 	{ name = "1920x1080", w = 1920, h = 1080, kind = InputKind.Mouse },
+	{ name = "1366x768", w = 1366, h = 768, kind = InputKind.Mouse },
 	{ name = "1280x720", w = 1280, h = 720, kind = InputKind.Mouse },
-	{ name = "1024x768", w = 1024, h = 768, kind = InputKind.Mouse },
-	{ name = "700x500", w = 700, h = 500, kind = InputKind.Mouse },
-	{ name = "667x375 touch", w = 667, h = 375, kind = InputKind.Touch },
-	{ name = "390x844 touch", w = 390, h = 844, kind = InputKind.Touch },
-	{ name = "1280x720 touch", w = 1280, h = 720, kind = InputKind.Touch },
-	{ name = "1024x768 touch", w = 1024, h = 768, kind = InputKind.Touch },
+	{ name = "1280x640 lowest full", w = 1280, h = 640, kind = InputKind.Mouse },
+	{ name = "1280x600 tabs", w = 1280, h = 600, kind = InputKind.Mouse },
+	{ name = "1199x900 tabs", w = 1199, h = 900, kind = InputKind.Mouse },
+	{ name = "1024x768 Tablet", w = 1024, h = 768, kind = InputKind.Mouse },
+	{ name = "844x390 Phone", w = 844, h = 390, kind = InputKind.Touch },
+	{ name = "667x375 PhoneCompact", w = 667, h = 375, kind = InputKind.Touch },
+	{ name = "667x375 PhoneCompact mouse", w = 667, h = 375, kind = InputKind.Mouse },
+	{ name = "1024x768 Tablet touch", w = 1024, h = 768, kind = InputKind.Touch },
+	{ name = "1366x1024 touch full", w = 1366, h = 1024, kind = InputKind.Touch },
 	{ name = "1920x1080 pad", w = 1920, h = 1080, kind = InputKind.Gamepad },
 }
 local TABS = { Tab.DeckA, Tab.Mixer, Tab.DeckB }
@@ -111,32 +115,51 @@ local function overlaps(a: MixPanelLayout.Rect, b: MixPanelLayout.Rect): boolean
 	return a.x < b.x + b.w - EPS and b.x < a.x + a.w - EPS and a.y < b.y + b.h - EPS and b.y < a.y + a.h - EPS
 end
 
-test("mode: tabs exactly under the width and height thresholds, in px and kind", function()
-	local width, height = MixConfig.Input.TabsBelowWidth, MixPanelConfig.Design.TabsBelowHeight
-	expect(layout(width - 1, 900, InputKind.Mouse).mode == Mode.Tabs, "one px under the width threshold is not tabs")
-	expect(layout(width, 900, InputKind.Mouse).mode ~= Mode.Tabs, "at the width threshold it is still the full panel")
-	expect(layout(1200, height - 1, InputKind.Mouse).mode == Mode.Tabs, "one px under the height threshold is not tabs")
-	expect(
-		layout(1200, height, InputKind.Mouse).mode ~= Mode.Tabs,
-		"at the height threshold it is still the full panel"
-	)
-	expect(
-		layout(width, height, InputKind.Gamepad).mode ~= Mode.Tabs,
-		"a gamepad at the thresholds gets the full panel"
-	)
+test("mode: tabs exactly under the width and height thresholds (item 129), whatever the kind", function()
+	local width, height = MixConfig.Input.TabsBelowWidth, MixConfig.Input.TabsBelowHeight
+	expect(width == 1200 and height == 640, "the thresholds are item 129's 1200 x 640")
+	for _, kind in { InputKind.Mouse, InputKind.Touch, InputKind.Gamepad } do
+		expect(layout(width - 1, 900, kind).mode == Mode.Tabs, "one px under the width threshold is not tabs")
+		expect(layout(width, 900, kind).mode == Mode.Full, "at the width threshold it is the full panel")
+		expect(layout(1400, height - 1, kind).mode == Mode.Tabs, "one px under the height threshold is not tabs")
+		expect(layout(1400, height, kind).mode == Mode.Full, "at the height threshold it is the full panel")
+	end
 end)
 
-test("mode: full at a scale of 1 or more, scaled under it, touch falls to tabs rather than shrink a target", function()
-	expect(layout(1920, 1080, InputKind.Mouse).mode == Mode.Full, "1920x1080 should be the full panel")
-	expect(layout(1280, 720, InputKind.Mouse).mode == Mode.Full, "1280x720 should be the full panel")
-	expect(layout(1024, 768, InputKind.Mouse).mode == Mode.Scaled, "1024x768 should be the scaled panel")
-	expect(layout(700, 500, InputKind.Mouse).mode == Mode.Scaled, "700x500 should be the scaled panel")
-	expect(layout(1024, 768, InputKind.Touch).mode == Mode.Tabs, "1024x768 on touch would shrink a target: tabs")
-	expect(layout(667, 375, InputKind.Touch).mode == Mode.Tabs, "667x375 phone landscape should be tabs")
-	expect(layout(390, 844, InputKind.Touch).mode == Mode.Tabs, "390x844 phone portrait should be tabs")
-	local huge = layout(1920, 1080, InputKind.Mouse)
-	expect(huge.scale <= DISPLAY.MaxScale + EPS, "the scale passed Kit.Display.MaxScale")
-	expect(layout(667, 375, InputKind.Touch).scale == 1, "tabs lay out in real px at scale 1")
+test(
+	"scale: never under 1; full is clamp(height / 720, 1, MaxScale); tabs follow the Metrics board's formula",
+	function()
+		for _, case in CASES do
+			for _, result in states(case) do
+				expect(result.scale >= 1 - EPS, `{label(case, result)}: scale {result.scale} is under 1`)
+				expect(result.scale <= DISPLAY.MaxScale + EPS, `{label(case, result)}: scale passes MaxScale`)
+			end
+		end
+		expect(
+			math.abs(layout(1920, 1080, InputKind.Mouse).scale - DISPLAY.MaxScale) < EPS,
+			"1920x1080 is MaxScale (1.4)"
+		)
+		expect(layout(1280, 720, InputKind.Mouse).scale == 1, "1280x720 is 1")
+		expect(layout(1280, 640, InputKind.Mouse).scale == 1, "1280x640 is 1, not under it")
+		local tablet = layout(1024, 768, InputKind.Mouse)
+		local want = (1024 - 2 * DISPLAY.ScreenMargin) / MixPanelConfig.Tabs.Width
+		expect(math.abs(tablet.scale - want) < EPS, `1024x768 tablet scale should be {want}, got {tablet.scale}`)
+		expect(layout(667, 375, InputKind.Touch).scale == 1, "PhoneCompact 667x375 is 1: the height would shrink it")
+	end
+)
+
+test("mode: the tablet panel is 750 wide at scale 1, the compact one fills the room under 750", function()
+	local tablet = layout(1024, 768, InputKind.Mouse)
+	expect(
+		math.abs(tablet.panel.w / tablet.scale - MixPanelConfig.Tabs.Width) < EPS,
+		"tablet panel is not 750 at scale 1"
+	)
+	local compact = layout(667, 375, InputKind.Touch)
+	expect(math.abs(compact.panel.w - (667 - 2 * DISPLAY.ScreenMargin)) < EPS, "compact panel does not fill the room")
+	expect(
+		math.abs(compact.panel.y + compact.panel.h - (375 - DISPLAY.ScreenMargin)) < EPS,
+		"the panel is not 16 px from the bottom"
+	)
 end)
 
 test("overlap: no two elements overlap, containers aside, at every size and tab", function()
@@ -194,31 +217,58 @@ test("margin: every rect, the MORE menu included, sits inside the viewport by Ki
 	end
 end)
 
-test("margin: the panel keeps to its share of the screen's bottom and its own padding holds", function()
+test("margin: the panel's own padding holds on every side of its children", function()
 	eachState(false, function(case, result)
-		local top = result.panel.y
-		local share = MixPanelConfig.Design.MaxHeightShare
-		expect(
-			top >= case.h * (1 - share) - 1 or result.mode == Mode.Tabs,
-			`{label(case, result)}: the panel passes its height share`
-		)
-		local pad = DISPLAY.PanelPadding * result.scale
+		local pad = (if result.mode == Mode.Full then MixPanelConfig.Full.Pad else MixPanelConfig.Tabs.Pad)
+			* result.scale
 		for name, entry in result.elements do
-			if entry.parent == Element.Panel then
+			if entry.parent == Element.Panel and entry.kind ~= Kind.Overlay then
 				local r = entry.rect
 				expect(
 					r.x >= result.panel.x + pad - EPS and r.x + r.w <= result.panel.x + result.panel.w - pad + EPS,
 					`{label(case, result)}: {name} crowds the panel's side padding`
+				)
+				expect(
+					r.y >= result.panel.y + pad - EPS and r.y + r.h <= result.panel.y + result.panel.h - pad + EPS,
+					`{label(case, result)}: {name} crowds the panel's top or bottom padding`
 				)
 			end
 		end
 	end)
 end)
 
-test("touch: every interactive element is at least the touch target on both sides in touch mode", function()
-	local target = MixConfig.Input.TouchTarget
-	for _, case in CASES do
-		if case.kind == InputKind.Touch then
+test("chat: the chat window and the key row are placed clear above the full panel, 8 px apart", function()
+	local full = layout(1280, 720, InputKind.Mouse)
+	local chat, keys = full.elements[Element.Chat], full.elements[Element.KeyRow]
+	expect(chat ~= nil and keys ~= nil, "a keyboard sees the chat window and the key row")
+	expect(
+		math.abs(chat.rect.y + chat.rect.h + DISPLAY.RowGap - keys.rect.y) < EPS,
+		"the chat window ends 8 px over the key row"
+	)
+	expect(
+		math.abs(keys.rect.y + keys.rect.h + DISPLAY.RowGap - full.panel.y) < EPS,
+		"the key row is 8 px over the panel"
+	)
+	expect(
+		chat.rect.x == DISPLAY.ScreenMargin and chat.rect.y == MixPanelConfig.Chat.Top,
+		"the chat window is top left under the topbar"
+	)
+	local touch = layout(1366, 1024, InputKind.Touch)
+	expect(touch.elements[Element.KeyRow] == nil, "no key row without a keyboard")
+	expect(touch.elements[Element.Chat] ~= nil, "touch still keeps the chat window clear")
+	local low = layout(1280, 640, InputKind.Mouse)
+	expect(
+		low.elements[Element.KeyRow].rect.y >= MixPanelConfig.Chat.Top - EPS,
+		"at 1280x640 the key row stays under the topbar"
+	)
+	expect(layout(1024, 768, InputKind.Mouse).elements[Element.Chat] == nil, "the tabs have no chat window placed")
+end)
+
+test(
+	"touch: every interactive element is at least the touch target on both sides, at every viewport and kind",
+	function()
+		local target = MixConfig.Input.TouchTarget
+		for _, case in CASES do
 			for _, result in states(case) do
 				for name, entry in result.elements do
 					if entry.interactive then
@@ -231,7 +281,7 @@ test("touch: every interactive element is at least the touch target on both side
 			end
 		end
 	end
-end)
+)
 
 test(
 	"text: a text row is as tall as its text, the text is the house size at scale 1, and its words fit the row",
@@ -263,17 +313,15 @@ test("text: every word is upper case, with no middle dot", function()
 	end
 end)
 
-test("text: where the panel is not scaled down the text is at least 12 px on screen", function()
+test("text: on every viewport the text is at least 12 px on screen", function()
 	for _, case in CASES do
 		for _, result in states(case) do
-			if result.scale >= 1 then
-				for name, entry in result.elements do
-					if entry.textSize ~= nil then
-						expect(
-							entry.textSize >= HOUSE_MIN_TEXT - EPS,
-							`{label(case, result)}: {name} text is {entry.textSize} px on screen`
-						)
-					end
+			for name, entry in result.elements do
+				if entry.textSize ~= nil then
+					expect(
+						entry.textSize >= HOUSE_MIN_TEXT - EPS,
+						`{label(case, result)}: {name} text is {entry.textSize} px on screen`
+					)
 				end
 			end
 		end
@@ -314,11 +362,11 @@ end)
 test("tabs: the tab buttons exist and each tab shows only its own deck or the mixer", function()
 	for _, tab in TABS do
 		local result = layout(667, 375, InputKind.Touch, tab)
-		for _, name in { Element.TabDeckA, Element.TabMixer, Element.TabDeckB, Element.More } do
+		for _, name in { Element.TabDeckA, Element.TabMixer, Element.TabDeckB, Element.DecksDisc } do
 			expect(result.elements[name] ~= nil, `{tab}: {name} missing`)
 		end
-		local deckA = result.elements[MixPanelNames.deck(Deck.A, DeckPart.Screen)] ~= nil
-		local deckB = result.elements[MixPanelNames.deck(Deck.B, DeckPart.Screen)] ~= nil
+		local deckA = result.elements[MixPanelNames.deck(Deck.A, DeckPart.Overview)] ~= nil
+		local deckB = result.elements[MixPanelNames.deck(Deck.B, DeckPart.Overview)] ~= nil
 		local mixer = result.elements[Element.PhaseMeter] ~= nil
 		expect(
 			deckA == (tab == Tab.DeckA) and deckB == (tab == Tab.DeckB) and mixer == (tab == Tab.Mixer),
@@ -326,6 +374,7 @@ test("tabs: the tab buttons exist and each tab shows only its own deck or the mi
 		)
 	end
 	expect(layout(1280, 720, InputKind.Mouse).elements[Element.Tabs] == nil, "the full panel has no tabs")
+	expect(layout(1024, 768, InputKind.Mouse).elements[Element.DecksDisc] ~= nil, "the tabs carry the DECKS disc")
 end)
 
 test("content: 4 hot cue pads and a 15-cell meter per channel, fine tempo buttons only on touch", function()
@@ -362,9 +411,13 @@ test("MORE menu: opens over the panel with both items inside it, and only when a
 	for _, case in CASES do
 		for _, result in states(case, true) do
 			local menu = result.elements[Element.MoreMenu]
-			expect(menu ~= nil and menu.kind == Kind.Overlay, `{label(case, result)}: no overlay menu`)
-			for _, name in { Element.MoreInvite, Element.MoreLeave } do
-				expect(result.elements[name].parent == Element.MoreMenu, `{name} is not in the menu`)
+			if result.elements[Element.More] ~= nil then
+				expect(menu ~= nil and menu.kind == Kind.Overlay, `{label(case, result)}: no overlay menu`)
+				for _, name in { Element.MoreInvite, Element.MoreLeave } do
+					expect(result.elements[name].parent == Element.MoreMenu, `{name} is not in the menu`)
+				end
+			else
+				expect(menu == nil, `{label(case, result)}: a menu without a MORE button`)
 			end
 		end
 		for _, result in states(case, false) do
@@ -453,19 +506,31 @@ test("focus: the columns run deck A, channel A, the crossfader, channel B, deck 
 	local lastPad = MixPanelNames.PadParts[#MixPanelNames.PadParts]
 	local padRight = graph[MixPanelNames.deck(Deck.A, lastPad)].Right
 	expect(
-		padRight == MixPanelNames.channel(Deck.A, ChannelPart.Low),
-		`deck A's pads continue into channel A's second row, got {padRight}`
+		padRight == MixPanelNames.channel(Deck.A, ChannelPart.High),
+		`deck A's pads continue into channel A, got {padRight}`
 	)
 	local filterRight = graph[MixPanelNames.channel(Deck.A, ChannelPart.Filter)].Right
 	expect(filterRight == Element.HeadphoneLevel, `channel A continues into the middle column, got {filterRight}`)
 	expect(graph[Element.Crossfader].Up == Element.HeadphoneLevel, "the crossfader sits under the headphone level")
+	local moreRight = graph[Element.More].Right
 	expect(
-		graph[Element.Hype].Right == MixPanelNames.channel(Deck.B, ChannelPart.Low),
-		"the middle column continues into channel B"
+		moreRight == MixPanelNames.channel(Deck.B, ChannelPart.High),
+		`the middle column continues into channel B, got {moreRight}`
 	)
-	local jogA = MixPanelNames.deck(Deck.A, DeckPart.Jog)
-	expect(graph[jogA].Left == nil, "nothing is left of deck A's first row")
-	expect(graph[jogA].Down ~= nil, "deck A goes top to bottom")
+	local firstPad = graph[MixPanelNames.deck(Deck.A, MixPanelNames.PadParts[1])]
+	expect(firstPad.Left == nil, "nothing is left of deck A's first row")
+	expect(firstPad.Down == MixPanelNames.deck(Deck.A, DeckPart.Load), "deck A goes top to bottom, pads first")
+end)
+
+test("roles: only LEAVE DECKS is a danger button, and no colour is named here", function()
+	for _, case in CASES do
+		for _, result in states(case, true) do
+			for name, entry in result.elements do
+				local danger = entry.role == MixPanelNames.Role.Danger
+				expect(danger == (name == Element.MoreLeave), `{label(case, result)}: {name} has role {entry.role}`)
+			end
+		end
+	end
 end)
 
 print(`{passed} passed, {#failed} failed`)
