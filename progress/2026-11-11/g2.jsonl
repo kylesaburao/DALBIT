@@ -38,3 +38,4 @@
 {"id":"g2:38","writer":"g2","seq":38,"t":"2026-11-11T23:54:06.754Z","task":"land:g2-item152","kind":"done","result":"pass","sha":"340f56c25"}
 {"id":"g2:39","writer":"g2","seq":39,"t":"2026-11-11T23:54:08.803Z","task":"land:g2-handover","kind":"start","owner":"g2","title":"mb2.md hand-over","cwd":"/private/tmp/claude-501/-Users-kyle-Documents-MOONLIGHT-k-bbq-roblox/ed802cba-6335-40cb-913d-9a71ff2abf39/scratchpad/g2/djfix","branch":"g2-handover","host_pid":76101}
 {"id":"g2:40","writer":"g2","seq":40,"t":"2026-11-11T23:54:13.185Z","task":"land:g2-handover","kind":"done","result":"pass","sha":"cb356a2e1"}
+{"id":"g2:41","writer":"g2","seq":41,"t":"2026-11-11T23:55:21.345Z","task":"brief61:g2-verify","kind":"start","owner":"g2","title":"Play verification batch (fixes since be289b63d, left cards, rail, pills)","cwd":"/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox","branch":"main","host_pid":88758}
